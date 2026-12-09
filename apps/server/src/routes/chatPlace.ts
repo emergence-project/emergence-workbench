@@ -19,8 +19,8 @@ import type { RouteContext } from './context.js'
 
 /** 서버로 넘기는 경로: 에이전트 대화 · 중앙 · 방 · 토론 · 지금 도는 일 · 대화가 만든 시안 (토론이 빠져 있어 서버의 토론을 끝내거나 설정하면 이 컴퓨터가 받아 「대화가 없음」이 됐다, 11/21) */
 export const CHAT_PREFIXES = ['/api/agent-chats', '/api/agent-central', '/api/agent-room', '/api/agent-debate', '/api/agent-work', '/api/agent-mockups']
-/** 서버로 넘기는 낱 경로: 피드백을 에이전트에게 맡기기 (맡기는 것은 서버 한 곳에서, 11/20), 앱 밖 에이전트의 피드백 맡기 · 처리 기록 (맡은 대화를 아는 서버에서, 12/1) */
-export const CHAT_PATHS = ['/api/feedback/hand-off', '/api/agent-feedback/take', '/api/agent-feedback/answer']
+/** 서버로 넘기는 낱 경로: 피드백을 에이전트에게 맡기기 (맡기는 것은 서버 한 곳에서, 11/20), 앱 밖 에이전트의 피드백 맡기 · 처리 기록 (맡은 대화를 아는 서버에서, 12/1) · 맡음 풀기 (12/8) */
+export const CHAT_PATHS = ['/api/feedback/hand-off', '/api/agent-feedback/take', '/api/agent-feedback/answer', '/api/agent-feedback/release']
 /** 서버 알림 가운데 대화 알림만 모양을 확인해 꺼낸다 */
 export function relayed(v: unknown): WorkbenchEvent | null {
   if (!v || typeof v !== 'object') return null

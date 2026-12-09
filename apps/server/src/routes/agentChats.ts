@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import { groupRoomOn, LIBRARY_RID, type KindChat } from '@rw/core'
 import fs from 'node:fs'
-import { MCP_NAME, type AgentRunner, type OneShot } from '../agentChats.js'
+import { handedAt, MCP_NAME, type AgentRunner, type OneShot } from '../agentChats.js'
 import { DebateChats } from '../agentDebate.js'
 import { registerAgentRoom } from './agentRoom.js'
 import { publishPaths } from '../pathsync.js'
@@ -32,9 +32,11 @@ import { commitChecker, prChecker } from '../commitsInApp.js'
 import { repeat } from '../scheduler.js'
 import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
 import { machineName } from '../backup.js'
-import { publishFeedback } from '../feedback.js'
+import { listAllFeedback, publishFeedback } from '../feedback.js'
 import { remoteServer } from '../serverRelay.js'
-import { claimedElsewhere, claimFeedback, releaseClaims } from '../feedbackClaims.js'
+import { claimedElsewhere, claimFeedback, lastTouched, readClaims, releaseClaims } from '../feedbackClaims.js'
+import { keysOf } from '../feedbackGroups.js'
+import { otherDevices } from '../devices.js'
 import { hubOf } from '../deviceServer.js'
 import { agentAnswer } from '../ask.js'
 import { agentLang, t, HERE } from '../i18n.js'
@@ -346,6 +348,24 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     return chats.takeFeedback(b.key, b.me)
   })
   app.post('/api/agent-feedback/answer', replies(C.FeedbackAnswered), async (req): Promise<C.FeedbackAnswered> => chats.agentFeedbackAnswer(parseBody(C.AgentFeedbackAnswerBody, req.body)))
+  // 맡음 풀기 (12/8 #926): pnpm agent:feedback --release와 같다. 이 이름(me)의 맡음만 푼다 (다른 이름 · 앱 대화의 맡음은 그대로). 개인 저장소가 있으면 받은 뒤 풀고 올린다.
+  // 12/9: 컴퓨터 이름(이 컴퓨터 · 개인 저장소에 적힌 다른 컴퓨터)은 앱 대화가 맡을 때 쓰는 이름이라 받지 않고, 이 컴퓨터의 대화가 맡은 키는 이름이 같아도 그대로 둔다
+  app.post('/api/agent-feedback/release', replies(C.AgentFeedbackReleased), async (req): Promise<C.AgentFeedbackReleased> => {
+    const b = parseBody(C.AgentFeedbackReleaseBody, req.body)
+    if (!fbDir) throw new WorkbenchError(400, t('피드백 폴더가 없습니다', 'There is no feedback folder'))
+    const here = machineName()
+    const devices = ctx.opts.backup ? otherDevices(ctx.opts.backup.dir, here).map((d) => d.name) : []
+    if (b.me === here || devices.includes(b.me)) throw new WorkbenchError(400, t('컴퓨터 이름의 맡음은 풀 수 없습니다. 앱 밖 에이전트가 맡을 때 쓴 이름을 주세요', 'Claims under a computer name cannot be released here. Give the name the outside agent used when it took the items'))
+    const shared = !!(claims && !('local' in claims))
+    if (shared) await pull?.().catch(() => undefined)
+    // 이번 차례를 이 컴퓨터의 대화가 맡은 키만 둔다 (맡기기의 outsideTurn과 같은 잣대: 그 대화를 맡긴 때가 항목이 마지막으로 바뀐 때 뒤). 예전 차례를 다룬 대화는 막지 않는다
+    const items = new Map(listAllFeedback(fbDir).map((e) => [e.key, e]))
+    const rows = chats.list()
+    const heldHere = (k: string) => { const e = items.get(k); return !!e && rows.some((c) => keysOf(c).includes(k) && handedAt(c) >= lastTouched(e)) }
+    const mine = Object.entries(readClaims(fbDir)).filter(([k, c]) => c?.machine === b.me && (!b.key || k === b.key) && !heldHere(k)).map(([k]) => k)
+    const released = mine.length ? releaseClaims(fbDir, mine, b.me) : 0
+    return { released, shared: released > 0 && shared && await publishFeedback(fbDir).then(() => true, () => false) }
+  })
 
   registerAgentCentral(app, chats, ctx)
   registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })

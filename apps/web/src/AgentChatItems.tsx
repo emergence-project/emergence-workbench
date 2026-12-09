@@ -322,7 +322,7 @@ function EditLine({ chat, it, onChanges }: { chat: Chat; it: Extract<ChatItem, {
       {onChanges && <TextButton sm className="ac-edit-go" data-ui="바뀐 곳 보기" onClick={() => { openChangeFile(chat.id, it.file); onChanges() }}>{t('변경사항 보기', 'View changes')}</TextButton>}
       {inline && <TextButton sm className="ac-edit-go" data-ui="바뀐 곳 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('고친 곳 접기', 'Hide changes') : t('고친 곳 검토 ›', 'Review changes ›')}</TextButton>}
       {it.reason && <span className="muted ac-hint ac-edit-why">{it.reason}</span>}
-      {inline && open && <div className="ac-edit-inline"><InlineEdits rid={chat.rid} files={[it.file]} /></div>}
+      {inline && open && <div className="ac-edit-inline"><InlineEdits rid={chat.rid} files={[it.file]} archived={!!chat.archived} /></div>}
     </li>
   )
 }

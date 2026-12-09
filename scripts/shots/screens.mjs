@@ -216,6 +216,12 @@ export const DEFAULT_SCREENS = [
   // 나란히 (#233): 끝난 대화를 연 패널의 머리줄에서 노트 옆 칸의 탭으로. 작업 화면 아래 자리는 11/28에 없앰
   ['agent-panel-chat', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   ['agent-panel-answer', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 패널"] [data-ui="에이전트 답"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
+  // 끝난 대화의 노트 고침 줄에서 「고친 곳 검토」를 편 모습 (12/8 사용자 결정 #925, 12/9 「진행 중 = 보관하지 않은 대화」): 그 노트에 내 문단 제안이 기다리면,
+  // 보관하지 않은 대화(쉬는 대화도)는 판단 카드를 그대로 두고, 보관한 대화는 카드 대신 「수정 검토에서 보기 ›」 한 줄 (shots.mjs가 그 노트의 제안 하나를 가로채 넣고, -archived · -open은 그 대화를 잠시 보관한다)
+  ['agent-panel-suggestion', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 패널"] [data-ui="기록 안 수정 검토"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="노트 고침 줄"] [data-ui="바뀐 곳 보기"]']],
+  ['agent-panel-suggestion-archived', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 패널"] [data-ui="기록 안 수정 검토"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="노트 고침 줄"] [data-ui="바뀐 곳 보기"]']],
+  // 그 한 줄을 누르면 그 노트를 열고 오른쪽 「수정 검토」 칸의 그 제안 카드로 간다
+  ['agent-panel-suggestion-open', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="제안"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="노트 고침 줄"] [data-ui="바뀐 곳 보기"]', '대화 안 제안 열기']],
   // 사이드바 대화의 검토 (11/30 화면 결정 2b A): 머리의 검토 아이콘을 누른 작은 메뉴(검토자 체크 · 검토하기 · 지난 검토 n)
   ['agent-panel-review', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="대화 헤더"] [data-ui="검토 버튼"]']],
   ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],
@@ -300,6 +306,8 @@ export const DEFAULT_SCREENS = [
   // 소개 › 실험 (11/27 "추천대로"): 실험 표 · 에이전트 규칙 표(대상 × 방식, 결정 필요 줄만 주황으로 펼침)
   ['about-research', '#/about/research', '실험과 판정'],
   ['about-rules', '#/about/rules', '규칙 목록'],
+  // 소개 › 참조 › 이름 사전 (STATUS 할 일 16): docs/names.yaml을 보이는 표
+  ['about-names', '#/about/refs/names', '이름 사전'],
   // 기능 소개 절의 이식 안내서 줄 (11/19, 11/30부터 정보 칸의 「구현」 절. 오른쪽 칸을 열므로 칸 없이 찍는 소개 그림들 뒤에): 에이전트 대화 절 → docs/ports/agent-chat.md
   ['about-port-link', '#/about/agents/conversations', '이식 안내서', '+맥락 칸 켜고 끄기'],
   // 11/30 정보 칸의 기본정보(「화면 결정 모음」 8a): 기능 절(구현 파일 · MCP)과 참조 절(종류 · 확인만), 다크. 이력은 머리줄 시계를 켜야 보인다

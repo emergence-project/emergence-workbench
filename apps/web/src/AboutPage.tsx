@@ -213,19 +213,21 @@ export function AboutSidebar({ part: partIn, anchor: anchorIn }: { part?: string
                     {navRuns(secs).map((run, _, runs) => {
                       // 소제목이 있는 쪽에서는 혼자인 절 줄도 꺾쇠 자리를 비워 소제목 글자와 맞춘다
                       const pad = runs.some((r) => r.group && r.items.length > 1)
+                      // 혼자인 절 줄도 구성요소 이름을 보인다. 절 제목은 마우스를 올리면 보인다 (12/9 사용자 결정)
                       const row = ({ sec, i }: { sec: AboutSection; i: number }, inGroup = false) => {
+                        const label = (!inGroup && sec.card?.group) || sec.title
                         const on = i === at
                         const unchecked = states[i]?.state === 'unchecked'
                         return (
                           <a key={sectionAnchor(sec, i)} href={href({ page: 'about', part: p.id, ...(i > 0 && { anchor: sectionAnchor(sec, i) }) })}
                             className={`nav tree-note about-nav-row${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="소개 절 줄" data-ui-item={sec.ui ?? sec.title} title={sec.title}>
                             {pad && !inGroup && <span className="tree-chev" aria-hidden />}
-                            <span className="label">{sec.title}</span>
+                            <span className="label">{label}</span>
                             {unchecked && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} sec={i} tip={t('확인 전인 절: 눌러 이력에서 보기', 'Section not reviewed. Click to see it in History')}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
                           </a>
                         )
                       }
-                      // 같은 구성요소의 절이 둘 이상이면 접는 소제목 아래로 (12/7 사용자 결정 「소제목 방식」). 하나뿐이면 절 줄 그대로
+                      // 같은 구성요소의 절이 둘 이상이면 접는 소제목 아래로 (12/7 사용자 결정 「소제목 방식」). 하나뿐이면 구성요소 이름의 절 줄
                       if (!run.group || run.items.length < 2) return run.items.map((x) => row(x))
                       const key = `${p.id}/${run.group}`
                       const has = run.items.some((x) => x.i === at)

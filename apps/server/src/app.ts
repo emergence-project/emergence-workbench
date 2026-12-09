@@ -34,6 +34,7 @@ import { appendFeedback, feedbackKey, listAllFeedback } from './feedback.js'
 import { registerAbout } from './routes/about.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
 import { registerRules } from './routes/rules.js'
+import { registerNames } from './routes/names.js'
 import { registerPlugins } from './routes/plugins.js'
 import { registerTutorial } from './routes/tutorial.js'
 import { registerPluginRoutes, setPluginStates, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
@@ -158,6 +159,8 @@ export interface AppOptions {
   ask?: AskRunner
   /** false면 에이전트 저장을 에이전트 이름으로 커밋해 올리지 않는다 (agentCommit.ts, 테스트) */
   agentCommits?: boolean
+  /** 제안을 만든 대화가 의견을 맡을 시간 (밀리초, 테스트). 없으면 CLAIM_MIN분 (agentSuggest.ts, routes/agentEdits.ts) */
+  opinionClaimMs?: number
   /** 분류 전 기록을 나눌 작은 모델 (테스트에서는 가짜 실행기로 바꿈) */
   classify?: AskRunner
   /** 등록 창의 GitHub 저장소 목록이 쓰는 gh·로그인·GitHub API (테스트에서 바꿈) */
@@ -446,6 +449,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerFeedback(app, ctx)
   registerAbout(app, ctx)
   registerRules(app, ctx)
+  registerNames(app)
   registerPlugins(app, ctx)
   registerTutorial(app, ctx)
   registerRecordsPublish(app, ctx)

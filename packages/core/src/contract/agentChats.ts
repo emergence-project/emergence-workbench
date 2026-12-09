@@ -163,6 +163,12 @@ export const FeedbackAnswered = z.object({ key: z.string(), state: z.string().op
 const AgentName = z.string().trim().min(1).max(60).regex(/^[\w.@-]+$/)
 export const AgentFeedbackTakeBody = z.object({ key: z.string().min(1), me: AgentName }).strict()
 export const AgentFeedbackTaken = z.object({ key: z.string(), by: z.string(), until: z.string().optional(), shared: z.boolean() }).strict()
+/**
+ * POST /agent-feedback/release: 앱 밖 에이전트가 맡음을 푼다 (MCP feedback_release, 12/8 #926 · pnpm agent:feedback --release와 같다).
+ * key가 있으면 그 항목만, 없으면 이 이름(me)의 맡음을 모두. released = 푼 수, shared = 개인 저장소에 올렸다
+ */
+export const AgentFeedbackReleaseBody = z.object({ key: z.string().min(1).optional(), me: AgentName }).strict()
+export const AgentFeedbackReleased = z.object({ released: z.number(), shared: z.boolean() }).strict()
 export const AgentFeedbackAnswerBody = z.object({
   key: z.string().min(1),
   me: AgentName,
@@ -181,6 +187,8 @@ export const AgentFeedbackAnswerBody = z.object({
 }).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length || specSent(b), { message: 'state needs note; without state send replies or spec fields (done_when, scope, target, verify)' })
 export type AgentFeedbackTakeBody = z.infer<typeof AgentFeedbackTakeBody>
 export type AgentFeedbackTaken = z.infer<typeof AgentFeedbackTaken>
+export type AgentFeedbackReleaseBody = z.infer<typeof AgentFeedbackReleaseBody>
+export type AgentFeedbackReleased = z.infer<typeof AgentFeedbackReleased>
 export type AgentFeedbackAnswerBody = z.infer<typeof AgentFeedbackAnswerBody>
 
 export type ChatKind = (typeof CHAT_KINDS)[number]

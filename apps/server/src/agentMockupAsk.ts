@@ -112,6 +112,11 @@ export function takeMockupAnswers(c: Stored): string[] {
   return undelivered(c).map((it) => { it.delivered = true; cancel(it.id); return answerPrompt(it) })
 }
 
+/** prompt에 실려 간 시안 카드의 답 글 (undeliverDropped가 되돌릴 것들) */
+export function mockupAnswersIn(c: Stored, prompt: string): string[] {
+  return c.items.flatMap((it) => (it.kind === 'ask' && it.mockup && it.delivered && !it.expired && prompt.includes(`Your mockup card ${it.id} `) ? [answerPrompt(it)] : []))
+}
+
 /** 버린 줄 선 차례(prompt)에 실려 있던 답을 아직 가지 않은 것으로 되돌린다. 되돌렸으면 true */
 export function undeliverDropped(c: Stored, prompt: string | undefined): boolean {
   let n = 0

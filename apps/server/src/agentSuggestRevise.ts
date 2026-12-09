@@ -1,6 +1,7 @@
 // 다시 제안 상태를 앱 설정 폴더에 남긴다 (#936 남은 일 13). 그 전에는 서버 메모리에만 있어 앱을 다시 켜면 「다시 제안 중」과 실패 까닭이 사라졌다.
 // 연구 저장소의 파일은 그대로다: 제안과 같은 곳(<설정 폴더>/agent-edits/)에 파일 하나를 둔다.
 // 앱을 다시 켜면 한 번짜리 실행은 이미 죽었으므로 「다시 제안 중」을 실패로 바꾼다. 대화에 맡긴 것은 그대로 두고 라우트가 그 대화가 끝났는지 다시 본다.
+// 대화가 맡을 시간(until)과 보낸 의견(text)도 함께 남아, 다시 켠 뒤에도 그 시간이 지나면 맡음이 풀린다 (12/8 #928).
 import fs from 'node:fs'
 import path from 'node:path'
 import { writeAtomic } from './fsutil.js'
@@ -8,8 +9,14 @@ import { t } from './i18n.js'
 
 /** 의견을 보낸 대화 (그 제안을 만든 대화) */
 export type InChat = { id: string; rid: string }
-/** 다시 쓰는 중: chat = 의견을 보낸 대화(없으면 한 번짜리 실행), at = 보낼 때 제안의 시각(그 뒤 바뀌면 새 글이 온 것) */
-export type Revising = { chat?: InChat; at: string }
+/**
+ * 다시 쓰는 중: chat = 의견을 보낸 대화(없으면 한 번짜리 실행), at = 보낼 때 제안의 시각(그 뒤 바뀌면 새 글이 온 것).
+ * 12/8 #928 맡을 시간: until = 그 대화가 이때까지 의견을 맡지(읽기 시작하지) 않으면 맡음이 풀린다, taken = 그 대화가 맡았다,
+ * text = 보낸 의견(풀리면 한 번짜리 실행에 넘긴다), released = 풀려서 한 번짜리 실행이 고치는 중.
+ * 12/9: 보낸 지시를 다시 그려 찾지 않고 보낸 그대로 찾는다. prompt = 에이전트에게 넘긴 글, line = 대화에 남은 의견 줄의 열쇠(시각과 글, agentChatsWithdraw.ts lineKeyOf).
+ * 맡은 뒤에도 until을 남긴다: 그 차례가 읽지 못하고 끝나 의견이 다시 다음 차례를 기다리면 맡음을 거두고 그 시간을 다시 건다
+ */
+export type Revising = { chat?: InChat; at: string; until?: string; taken?: true; text?: string; prompt?: string; line?: string; released?: true }
 /** 마지막 다시 제안이 실패한 까닭 */
 export type ReviseFailure = { why: string; chat?: InChat; at?: string }
 
@@ -54,7 +61,8 @@ export class ReviseState {
       const o = rec(v)
       if ((live && !live.has(id)) || typeof o.at !== 'string') { dropped = true; continue }
       const chat = chatOf(o.chat)
-      if (chat) this.revising.load(id, { chat, at: o.at })
+      if (chat) this.revising.load(id, { chat, at: o.at, ...(typeof o.until === 'string' && { until: o.until }), ...(o.taken === true && { taken: true as const }), ...(typeof o.text === 'string' && { text: o.text }),
+        ...(typeof o.prompt === 'string' && { prompt: o.prompt }), ...(typeof o.line === 'string' && { line: o.line }) })
       else { this.failed.load(id, { why: RESTART_WHY() }); dropped = true } // 한 번짜리 실행은 앱과 함께 끝났다
     }
     this.loading = false

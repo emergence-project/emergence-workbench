@@ -24,6 +24,7 @@ import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
 import { AgentChatsBase, type Answer, keptPlan, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, rowOf, wireOf } from './agentChatsBase.js'
+import { type MessageState, messageStateOf, withdrawFrom } from './agentChatsWithdraw.js'
 import { limitLeft } from './agentMockupAsk.js'
 import { apiLimitNotice } from './agentApiLimit.js'
 import { anchorOf } from './agentAnchor.js'
@@ -34,6 +35,20 @@ import type { GuideKind } from './agentGuide.js'
 
 /** 차례 하나 돌리기와 끝난 뒤 처리 (agentChats.ts에서 나눔) */
 export abstract class AgentChatsRun extends AgentChatsBase {
+  /** 앱이 보낸 지시 하나가 에이전트에게 읽혔는가 (12/9 #928 맡을 시간, agentChatsWithdraw.ts) */
+  messageState(id: string, prompt: string, line: string): MessageState {
+    return messageStateOf(this.chats.get(id), this.sessions.get(id), prompt, line)
+  }
+
+  /** 아직 읽지 않은 지시 하나를 거두고 그 줄 자리에 note를 남긴다 (12/9 #928, agentChatsWithdraw.ts). 거뒀는가를 돌려준다 */
+  withdraw(id: string, prompt: string, line: string, note: string): boolean {
+    const c = this.chats.get(id)
+    const r = c ? withdrawFrom(c, this.queue, prompt, line, note) : 'kept'
+    if (c && r === 'ended') this.finish(c, 'idle') // 다음 차례를 기다리던 다른 지시가 있으면 이어서 읽는다
+    else if (c && r === 'cut') this.touch(c)
+    return r !== 'kept'
+  }
+
   /** 에이전트가 첫 답을 마치며 짓는 제목 (chat_title, 12/2 agentChatTitle.ts): 첫 줄 제목일 때 한 번만, 사용자가 바꾼 제목 · 준 제목은 그대로 */
   nameByAgent(id: string, title: string): Chat {
     const c = this.must(id)

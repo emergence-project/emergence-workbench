@@ -13,14 +13,17 @@ import { buildApp } from './app.js'
 import { sampleAppWork } from './appWorktree.js'
 import { judge, type PolicyCtx } from './agentChats.js'
 import { isResearchWrite } from './mcpToolKinds.js'
+import { machineName } from './backup.js'
+import { thisDevice, writeDevice } from './devices.js'
+import { addFeedbackComment } from './feedback.js'
 
 useSampleApp()
 
 const textOf = (r: Awaited<ReturnType<Client['callTool']>>) => (r.content as { type: string; text: string }[])[0]!.text
 
-async function setup(name: string) {
+async function setup(name: string, more: Partial<Parameters<typeof buildApp>[0]> = {}) {
   const dir = path.join(tmp, `feedback-${name}`)
-  const fb = buildApp({ configDir: path.join(tmp, `config-${name}`), feedbackDir: dir, agentApp: sampleAppWork(path.join(tmp, `wt-${name}`)), agentRunner: async function* () { yield { type: 'session', id: 's1' }; yield { type: 'text', text: 'ok' }; yield { type: 'result', ok: true } } })
+  const fb = buildApp({ ...more, configDir: path.join(tmp, `config-${name}`), feedbackDir: dir, agentApp: sampleAppWork(path.join(tmp, `wt-${name}`)), agentRunner: async function* () { yield { type: 'session', id: 's1' }; yield { type: 'text', text: 'ok' }; yield { type: 'result', ok: true } } })
   const f = (async (input: string | URL, init?: RequestInit) => {
     const u = new URL(String(input))
     const res = await fb.inject({ method: init?.method === 'POST' ? 'POST' : 'GET', url: u.pathname + u.search, ...(init?.body !== undefined && { payload: String(init.body), headers: { 'content-type': 'application/json' } }) })
@@ -54,7 +57,7 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     const { fb, c, add, status, claims } = await setup('mcp-out')
     const names = (await c.listTools()).tools.map((x) => x.name).filter((n) => /feedback/.test(n)).sort()
     // 피드백을 남기는 카드(feedback_add)는 중앙에만
-    expect(names).toEqual(['feedback_answer', 'feedback_read', 'feedback_report', 'feedback_report_results', 'feedback_turns'])
+    expect(names).toEqual(['feedback_answer', 'feedback_read', 'feedback_release', 'feedback_report', 'feedback_report_results', 'feedback_turns'])
     expect(c.getInstructions()).toContain('feedback_turns → feedback_read with take: true')
     const key = await add('질문', '달력의 점은 무슨 뜻인가요?')
     const turns = JSON.parse(textOf(await c.callTool({ name: 'feedback_turns', arguments: {} }))) as { key: string; reasons: string[]; by?: string; group?: number }[]
@@ -112,6 +115,79 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     await fb.close()
   })
 
+  it('맡음 풀기: 이 이름의 맡음만 푼다 (12/8 #926, pnpm agent:feedback --release와 같다)', async () => {
+    const { fb, c, dir, add, claims } = await setup('mcp-release')
+    const k1 = await add('질문', '달력의 주는 어디서 시작하나요?')
+    const k2 = await add('질문', '달력의 오늘은 어떻게 보이나요?')
+    const k3 = await add('질문', '달력을 접을 수 있나요?')
+    for (const k of [k1, k2]) expect(textOf(await c.callTool({ name: 'feedback_read', arguments: { key: k, take: true, me: 'agent-test' } }))).toMatch(/^Taken as agent-test/)
+    // 다른 이름의 맡음은 그대로 둔다
+    const at = new Date()
+    const doc = YAML.parse(fs.readFileSync(path.join(dir, 'handoff.yaml'), 'utf8')) as Record<string, unknown>
+    fs.writeFileSync(path.join(dir, 'handoff.yaml'), YAML.stringify({ ...doc, [k3]: { machine: 'agent-other', at: at.toISOString(), until: new Date(at.getTime() + 3600_000).toISOString() } }))
+    // key 하나만
+    expect(textOf(await c.callTool({ name: 'feedback_release', arguments: { key: k1, me: 'agent-test' } }))).toBe('Released 1 item taken as agent-test.')
+    expect(Object.keys(claims()).sort()).toEqual([k2, k3].sort())
+    // key 없이: 이 이름의 남은 맡음 모두
+    expect(textOf(await c.callTool({ name: 'feedback_release', arguments: { me: 'agent-test' } }))).toBe('Released 1 item taken as agent-test.')
+    expect(Object.keys(claims())).toEqual([k3])
+    expect(textOf(await c.callTool({ name: 'feedback_release', arguments: { me: 'agent-test' } }))).toBe('Nothing is taken as agent-test.')
+    // 푼 항목은 다시 맡을 수 있다
+    expect(textOf(await c.callTool({ name: 'feedback_read', arguments: { key: k1, take: true, me: 'agent-again' } }))).toMatch(/^Taken as agent-again/)
+    await fb.close()
+  })
+
+  it('맡음 풀기는 컴퓨터 이름을 받지 않고, 이 컴퓨터의 대화가 맡은 항목은 이름이 같아도 그대로 둔다 (12/9 #928 지적 5)', async () => {
+    const backup = path.join(tmp, 'backup-mcp-release-guard')
+    writeDevice(backup, thisDevice('other-mac', undefined))
+    const { fb, c, dir, add, claims } = await setup('mcp-release-guard', { backup: { dir: backup, remote: null } })
+    const k1 = await add('질문', '달력의 주는 어디서 시작하나요?')
+    const k2 = await add('질문', '달력의 오늘은 어떻게 보이나요?')
+    // k2는 이 컴퓨터의 피드백 대화가 맡았다
+    expect((await fb.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key: k2 } })).statusCode).toBe(200)
+    const at = new Date(), until = new Date(at.getTime() + 3600_000).toISOString()
+    fs.writeFileSync(path.join(dir, 'handoff.yaml'), YAML.stringify({ [k1]: { machine: 'agent-test', at: at.toISOString(), until }, [k2]: { machine: 'agent-test', at: at.toISOString(), until } }))
+    // 이 컴퓨터 · 다른 컴퓨터의 이름은 거절한다 (앱 대화가 맡을 때 쓰는 이름)
+    for (const me of [machineName(), 'other-mac']) {
+      const r = await c.callTool({ name: 'feedback_release', arguments: { me } })
+      expect(r.isError, me).toBe(true)
+      expect(textOf(r)).toMatch(/^400 /)
+    }
+    expect(Object.keys(claims()).sort()).toEqual([k1, k2].sort())
+    // 이 이름의 맡음 가운데 앱 대화가 맡은 k2는 두고 k1만 푼다
+    expect(textOf(await c.callTool({ name: 'feedback_release', arguments: { me: 'agent-test' } }))).toBe('Released 1 item taken as agent-test.')
+    expect(Object.keys(claims())).toEqual([k2])
+    expect(textOf(await c.callTool({ name: 'feedback_release', arguments: { key: k2, me: 'agent-test' } }))).toMatch(/^Nothing is taken as agent-test/)
+    await fb.close()
+  })
+
+  it('앞 차례를 앱 대화가 다룬 항목도, 그 뒤 앱 밖 에이전트가 맡았으면 풀 수 있다 (12/9 #928 N2)', async () => {
+    const { fb, c, dir, add, claims } = await setup('mcp-release-later')
+    const k = await add('질문', '달력의 주 번호를 보일 수 있나요?')
+    expect((await fb.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key: k } })).statusCode).toBe(200)
+    // 그 뒤(코멘트 시각은 분 단위라 한 시간 뒤로) 사용자가 코멘트를 달아 새 차례가 되고, 앱 밖 에이전트가 맡는다
+    addFeedbackComment(dir, k, '주 번호는 왼쪽에요', new Date(Date.now() + 3600_000))
+    expect(textOf(await c.callTool({ name: 'feedback_read', arguments: { key: k, take: true, me: 'agent-test' } }))).toMatch(/^Taken as agent-test/)
+    expect(textOf(await c.callTool({ name: 'feedback_release', arguments: { me: 'agent-test' } }))).toBe('Released 1 item taken as agent-test.')
+    expect(claims()[k]).toBeUndefined()
+    await fb.close()
+  })
+
+  it('앱 고치기 · 피드백 대화는 차례 목록(feedback_turns)을 보되 맡기 · 풀기 도구는 없다 (12/8 #926)', async () => {
+    const { fb, add, other } = await setup('mcp-app-turns')
+    const key = await add('질문', '달력의 칸 수는?')
+    const app = await other({ appChat: 'c-1', chat: 'c-1' })
+    const names = (await app.listTools()).tools.map((x) => x.name)
+    expect(names).toContain('feedback_turns')
+    expect(names).not.toContain('feedback_release')
+    const turns = JSON.parse(textOf(await app.callTool({ name: 'feedback_turns', arguments: {} }))) as { key: string; group?: number }[]
+    expect(turns.find((x) => x.key === key)).toBeTruthy()
+    expect(turns.every((x) => x.group === undefined)).toBe(true)
+    // 프로젝트 대화에는 없다
+    expect((await (await other({ chat: 'p-1' })).listTools()).tools.some((x) => x.name === 'feedback_turns')).toBe(false)
+    await fb.close()
+  })
+
   it('맡기 · 처리 기록 도구는 outside로 밝힌 입구에만: id 없이 열린 입구와 중앙 · 앱 대화에는 없다 (12/1 검토)', async () => {
     const { fb, other } = await setup('mcp-kinds')
     const tools = async (o: Parameters<typeof other>[0]) => (await (await other(o)).listTools()).tools
@@ -120,6 +196,7 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
       const read = ts.find((x) => x.name === 'feedback_read')
       expect(read?.inputSchema.properties ?? {}, JSON.stringify(o)).not.toHaveProperty('take')
       expect(ts.some((x) => x.name === 'feedback_answer' && !o.appChat), JSON.stringify(o)).toBe(false)
+      expect(ts.some((x) => x.name === 'feedback_release'), JSON.stringify(o)).toBe(false)
     }
     expect((await (await other({})).getInstructions())).not.toContain('feedback_turns')
     await fb.close()
@@ -157,6 +234,10 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     expect(judge(ctx('_central'), 'mcp__workbench__feedback_read', { key: 'k' }).kind).toBe('allow')
     expect(judge(ctx('_central'), 'mcp__workbench__feedback_turns', {}).kind).toBe('allow')
     expect(judge(ctx('_central'), 'mcp__workbench__feedback_answer', {}).kind).toBe('deny')
+    // 앱 고치기 · 피드백 대화도 차례 목록을 부른다 (12/8 #926)
+    const app: PolicyCtx = { rid: '_app', write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'app' }, repo: '/w/x', readable: [], claimedBy: () => undefined }
+    expect(judge(app, 'mcp__workbench__feedback_turns', {}).kind).toBe('allow')
+    expect(isResearchWrite('feedback_release')).toBe(false)
   })
 
   it('맡는 이름의 기본값은 pnpm agent:feedback과 같다', () => {
