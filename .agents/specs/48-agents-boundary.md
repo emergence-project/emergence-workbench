@@ -64,3 +64,10 @@
   - CI `protected`는 경로 앞부분이 같으면 보호로 본다(`scripts/ci/protected.mjs` `isProtected`). 목록은 main의 `.agents/rules/development.md`에서 읽는다. 그래서 보호를 푸는 PR도 자기 자신은 옛 목록으로 검사받는다.
   - 소개 › 개발 원칙의 영어 보호 줄이 한국어 목록과 같기를 테스트가 요구하고, 소개를 고치면 소개 조각이 필요하다(#1158에서 겪음). 소개는 고정이라 이 충돌은 할 일 47이다.
 - **ci.yml.** `.agents/skills`는 `.md`여도 전체 검사를 돈다(`highRisk.test.ts` · `centralRules.test.ts`가 `rw-pr`을 읽음). `.agents/goals` · `.agents/specs`만 바뀐 PR은 문서 PR로 남게 예외를 확인한다.
+
+## 고침
+
+- 고침: 2026-12-09 · 디자인 문서 둘(`design-system.md` · 바꾼 기록)을 `reference/`가 아니라 새 폴더 `.agents/design/`(에이전트가 고침)에 둠 · 화면 PR이 자주 고치고 화면 기준 검사가 이 문서를 고치라고 시킴. 사용자: 「옮기고 보호 풀기」.
+- 고침: 2026-12-09 · 폴더 표(`.agents/README.md`)와 명세 규칙(`.agents/specs/README.md`)을 보호 목록에 더하고, 명세 규칙의 글을 3보다 조임 · 독립 검토가 명세 규칙이 열려 있으면 에이전트가 스스로 허락을 넓힐 수 있음을 찾음. 사용자: 「받아들이고 합치기」.
+- 고침: 2026-12-09 · 소개 › 개발 원칙의 영어 보호 줄을 견주는 검사(`scripts/ci/protected.test.mjs`)를 뺌 · 고정한 소개와 부딪힘(할 일 47). 사용자: 「추천대로 빼자」.
+- 고침: 2026-12-09 · 화면 그림의 지어낸 예시 파일 이름(`scripts/shots/shots.mjs`)은 바꾸지 않음 · 바꾸면 그림이 달라짐.
