@@ -16,7 +16,7 @@ export type PluginStage = (typeof PLUGIN_STAGES)[number]
 
 export interface PluginText { ko: string; en: string }
 
-/** 플러그인이 나타나는 자리 (docs/design-system.md 6절 「확장의 자리」) */
+/** 플러그인이 나타나는 자리 (.agents/design/design-system.md 6절 「확장의 자리」) */
 export const PLUGIN_PLACES = ['sidebar-row', 'info-section', 'toolbar-action', 'turns'] as const
 export type PluginPlaceKind = (typeof PLUGIN_PLACES)[number]
 /** 자리의 범위: 프로젝트 안에서 연 것(노트)인지 개념노트인지 */

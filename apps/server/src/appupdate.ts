@@ -332,7 +332,7 @@ export function webRemote(url: string): string {
 }
 
 /**
- * 앱 저장소의 새 이슈 주소 (피드백 모드 "GitHub에 보내기", 2026-10-08 결정 docs/maintaining.md).
+ * 앱 저장소의 새 이슈 주소 (피드백 모드 "GitHub에 보내기", 2026-10-08 결정 .agents/reference/maintaining.md).
  * github.com 저장소일 때만. 다른 곳이면 null
  */
 export async function appIssuesUrl(root: string): Promise<string | null> {

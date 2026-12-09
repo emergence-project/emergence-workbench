@@ -67,7 +67,7 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
             <section id="latex-templates" data-ui="서식 모음">
               <div className="sec-head">
                 <h2>{t('서식', 'Templates')}</h2><span className="count">{t(`${templates.length}개`, `${templates.length}`)}</span><span className="sp" />
-                {/* 선택지가 넷 이상이면 고르기 상자, 셋 이하면 버튼 묶음 (docs/design-system.md 3절) */}
+                {/* 선택지가 넷 이상이면 고르기 상자, 셋 이하면 버튼 묶음 (.agents/design/design-system.md 3절) */}
                 {tags.length >= 3 ? (
                   <label className="fbp-pick">{t('태그', 'Tag')}
                     <Select mini aria-label={t('태그 필터', 'Tag filter')} data-ui="서식 거르기" value={tag ?? ''} onChange={(e) => setTag(e.target.value || null)}>

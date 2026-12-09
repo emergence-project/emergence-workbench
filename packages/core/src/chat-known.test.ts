@@ -1,4 +1,4 @@
-// 끝까지 읽은 명령만 묻지 않고 지나가기 (11/26 사용자 결정, 설계 docs/specs/2026-11-26-command-verdict-read-fully.md)
+// 끝까지 읽은 명령만 묻지 않고 지나가기 (11/26 사용자 결정, 설계 .agents/notes/designs/2026-11-26-command-verdict-read-fully.md)
 import { describe, expect, it } from 'vitest'
 import { dataHeredocsRemoved, unreadWhy } from './chat-known.js'
 

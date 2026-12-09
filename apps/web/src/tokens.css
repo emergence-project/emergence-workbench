@@ -1,4 +1,4 @@
-/* 디자인 토큰. 쓰는 법은 docs/design-system.md, 화면의 정본은 main의 pnpm shots 그림이다 (v0.html 목업은 첫 기록일 뿐).
+/* 디자인 토큰. 쓰는 법은 .agents/design/design-system.md, 화면의 정본은 main의 pnpm shots 그림이다 (v0.html 목업은 첫 기록일 뿐).
    여기 밖의 스타일 파일에 색·글자 크기·굵기·모서리 값을 직접 쓰면 pnpm test(scripts/ci/check-design.mjs)가 실패한다. */
 :root {
   --bg: #ffffff;

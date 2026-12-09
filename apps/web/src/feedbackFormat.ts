@@ -11,7 +11,7 @@ export function feedbackWhen(date: string, time: string, year = new Date().getFu
 }
 
 /**
- * 공개 저장소의 버그 양식(.github/ISSUE_TEMPLATE/bug.yml)을 미리 채운 새 이슈 주소 (2026-10-08 결정, docs/maintaining.md).
+ * 공개 저장소의 버그 양식(.github/ISSUE_TEMPLATE/bug.yml)을 미리 채운 새 이슈 주소 (2026-10-08 결정, .agents/reference/maintaining.md).
  * 칸 이름은 양식의 id. 화면 그림은 넣지 않는다: 연구 내용이 공개될 수 있어서 올리는 사람이 직접 판단해 붙인다
  */
 export function issueDraftUrl(base: string, f: { text: string; area: string; snippet?: string; route: string; version?: string | null; environment: string }): string {

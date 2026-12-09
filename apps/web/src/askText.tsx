@@ -6,7 +6,7 @@ import { Button } from './parts/Button'
 
 /**
  * 이름·제목·짧은 글 하나를 받는 앱 모양의 작은 창. 브라우저 기본 입력창(prompt) 대신 쓴다
- * (docs/design-system.md 4절: 같은 일은 같은 모양). 취소하면 null, 아니면 적은 글(앞뒤 공백 그대로).
+ * (.agents/design/design-system.md 4절: 같은 일은 같은 모양). 취소하면 null, 아니면 적은 글(앞뒤 공백 그대로).
  */
 export type AskText = {
   title: string
@@ -27,7 +27,7 @@ export type AskText = {
 /** 예·아니오 확인 (지우기·버리기). 브라우저 confirm 대신: 에이전트가 화면 창으로 다룰 수 있게 */
 export type AskConfirm = {
   title: string
-  /** 무엇이 남는지 한두 문장 (docs/design-system.md 4절) */
+  /** 무엇이 남는지 한두 문장 (.agents/design/design-system.md 4절) */
   hint?: string
   /** 확인 버튼 말 (예: "지우기") */
   ok: string

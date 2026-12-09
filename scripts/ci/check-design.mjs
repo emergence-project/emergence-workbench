@@ -1,4 +1,4 @@
-// 화면 기준 검사: 화면 스타일이 tokens.css의 값만 쓰는지 본다 (docs/design-system.md "지키는 장치").
+// 화면 기준 검사: 화면 스타일이 tokens.css의 값만 쓰는지 본다 (.agents/design/design-system.md "지키는 장치").
 // 어기면 줄 번호와 함께 실패한다. 꼭 필요한 예외는 그 줄에 `/* 디자인 예외: 이유 */`를 적는다.
 import { readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -60,7 +60,7 @@ for (const f of code) readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
   if (!system || !chosen || system !== chosen) problems.push('tokens.css  다크 값 두 곳(prefers-color-scheme · data-theme="dark")이 다르다. 함께 고친다')
 }
 
-// 기호와 행동 말 (docs/design-system.md "기호와 행동"): 화면 코드(.tsx)에서 한 행동에 다른 이름·기호를 쓰지 않는다.
+// 기호와 행동 말 (.agents/design/design-system.md "기호와 행동"): 화면 코드(.tsx)에서 한 행동에 다른 이름·기호를 쓰지 않는다.
 // 버튼 줄(<button … 이 있는 줄)의 글자와 title·aria-label만 본다. 설명 글·주석은 보지 않는다.
 /** @type {[RegExp, string][]} */
 const WORDS = [
@@ -109,7 +109,7 @@ for (const f of tsx) {
     const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1
     problems.push(`${f.slice(root.length)}:${line}  버튼·제목·도움말의 문서 종류는 "메인 노트" 대신 "원고"로\n    ${text.replace(/\0/g, '…').replace(/\s+/g, ' ').trim().slice(0, 140)}`)
   }
-  // 용어표 (docs/design-system.md 5절, 10/7): 화면에 보이는 글에 예전 이름을 쓰지 않는다. data-ui 값은 보지 않는다.
+  // 용어표 (.agents/design/design-system.md 5절, 10/7): 화면에 보이는 글에 예전 이름을 쓰지 않는다. data-ui 값은 보지 않는다.
   const checkTerms = (node, text) => {
     for (const [re, use] of OLD_TERMS) if (re.test(text)) {
       const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1
@@ -154,10 +154,10 @@ function labelText(node) {
 {
   const iconSrc = readFileSync(join(root, 'icons.tsx'), 'utf8')
   const names = [...iconSrc.matchAll(/^  ([a-zA-Z]+): <svg/gm)].map((m) => m[1])
-  const doc = readFileSync(new URL('../../docs/design-system.md', import.meta.url), 'utf8')
+  const doc = readFileSync(new URL('../../.agents/design/design-system.md', import.meta.url), 'utf8')
   const code = tsx.filter((f) => !f.endsWith('icons.tsx')).map((f) => readFileSync(f, 'utf8')).join('\n')
   for (const n of names) {
-    if (!doc.includes(`Icon.${n}\``) && !doc.includes(`\`${n}\``)) problems.push(`icons.tsx  Icon.${n}의 뜻을 docs/design-system.md 4절 표(또는 화면 태그 기호 줄)에 적는다`)
+    if (!doc.includes(`Icon.${n}\``) && !doc.includes(`\`${n}\``)) problems.push(`icons.tsx  Icon.${n}의 뜻을 .agents/design/design-system.md 4절 표(또는 화면 태그 기호 줄)에 적는다`)
     if (!new RegExp(`Icon\\.${n}\\b`).test(code)) problems.push(`icons.tsx  Icon.${n}을 화면 어디에서도 쓰지 않는다. 쓰지 않는 그림은 지운다`)
   }
 }

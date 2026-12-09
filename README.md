@@ -109,8 +109,8 @@ Download [`EmergenceWorkbench_x64-setup.exe`](https://github.com/emergence-proje
 | [docs/mac-setup.md](docs/mac-setup.md) | Running it every day on a Mac: service, app icon, updates, app folder and work folder |
 | [docs/agent-mcp.md](docs/agent-mcp.md) | The MCP entry point Claude Code and Codex use, and its tools |
 | [docs/repo-format.md](docs/repo-format.md) | The files the app reads and writes in research and library repositories |
-| [docs/release-contract.md](docs/release-contract.md) | What every downloadable build must satisfy |
-| [docs/design-system.md](docs/design-system.md) | Screen reference for contributors |
+| [.agents/reference/release-contract.md](.agents/reference/release-contract.md) | What every downloadable build must satisfy |
+| [.agents/design/design-system.md](.agents/design/design-system.md) | Screen reference for contributors |
 | [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md) | What leaves your computer and when · reporting vulnerabilities |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Questions in Discussions, bugs and requests in Issues, code through a fork |
 
@@ -228,6 +228,6 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 
 ### 문서
 
-[맥에서 늘 쓰기](docs/mac-setup.ko.md) · [에이전트 MCP 입구](docs/agent-mcp.ko.md) · [파일 형식](docs/repo-format.md) · [내려받는 앱의 계약](docs/release-contract.md#한국어) · [화면 기준](docs/design-system.md) · [개인정보](PRIVACY.md#한국어) · [보안](SECURITY.md#한국어) · [기여](CONTRIBUTING.md#한국어). 앱의 소개 화면(레일의 ⓘ 단추)이 화면마다 무엇을 하고 왜 그렇게 정했고 어느 파일로 되어 있는지를 적습니다.
+[맥에서 늘 쓰기](docs/mac-setup.ko.md) · [에이전트 MCP 입구](docs/agent-mcp.ko.md) · [파일 형식](docs/repo-format.md) · [내려받는 앱의 계약](.agents/reference/release-contract.md#한국어) · [화면 기준](.agents/design/design-system.md) · [개인정보](PRIVACY.md#한국어) · [보안](SECURITY.md#한국어) · [기여](CONTRIBUTING.md#한국어). 앱의 소개 화면(레일의 ⓘ 단추)이 화면마다 무엇을 하고 왜 그렇게 정했고 어느 파일로 되어 있는지를 적습니다.
 
 라이선스: [MIT](LICENSE).

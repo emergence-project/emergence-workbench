@@ -1,4 +1,4 @@
-// 릴리스 관문 (docs/release-contract.md): 사람이 받을 파일 그대로를 CI의 새 기계에서 검사한다. .github/workflows/desktop.yml이 부른다.
+// 릴리스 관문 (.agents/reference/release-contract.md): 사람이 받을 파일 그대로를 CI의 새 기계에서 검사한다. .github/workflows/desktop.yml이 부른다.
 //   node scripts/ci/release-gate.mjs --dmg <파일.dmg> | --app <…app> | --dir <윈도우 설치 폴더>
 //        [--version 0.3.3] [--arch arm64|x64] [--require-trusted] [--launch] [--out gate.json]
 // 검사 (번호는 계약의 절):

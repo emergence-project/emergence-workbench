@@ -518,7 +518,7 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
 }
 
 /**
- * 끝까지 읽은 명령만 묻지 않고 지나가기 (11/26 사용자 결정, 설계 docs/specs/2026-11-26-command-verdict-read-fully.md):
+ * 끝까지 읽은 명령만 묻지 않고 지나가기 (11/26 사용자 결정, 설계 .agents/notes/designs/2026-11-26-command-verdict-read-fully.md):
  * 판정이 허락한 Bash 명령도 줄을 끝까지 읽지 못했으면(unreadWhy) 한 번 묻는다. 묻거나 막는 판정은 그대로 둔다 (이 검사로 가벼워지는 줄은 없다).
  * 모르는 프로그램은 지금의 실행 묻기와 같다(「늘」 있음, 열쇠 run:<프로그램>). 그 밖은 「읽지 못한 명령 · 까닭」으로 「늘」 없이 묻는다
  */
