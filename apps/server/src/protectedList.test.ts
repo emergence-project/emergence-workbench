@@ -74,7 +74,7 @@ describe('보호 경로', () => {
     const got: ToolDecision[] = []
     const runner: AgentRunner = async function* (input) {
       yield { type: 'session', id: 's1' }
-      for (const f of ['goals/x.md', 'apps/web/src/a.css', 'goals/y.md']) got.push(await input.canUseTool('Edit', { file_path: `${input.cwd}/${f}`, old_string: 'a', new_string: 'b' }))
+      for (const f of ['.agents/goals/x.md', 'apps/web/src/a.css', '.agents/goals/y.md']) got.push(await input.canUseTool('Edit', { file_path: `${input.cwd}/${f}`, old_string: 'a', new_string: 'b' }))
       yield { type: 'result', ok: true }
     }
     const app = buildApp({ configDir: path.join(tmp, 'config'), agentRunner: runner, agentApp: sampleAppWork(path.join(tmp, 'wt')) })
@@ -89,10 +89,10 @@ describe('보호 경로', () => {
         })
         await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/answer`, payload: { ask: ask?.id, answer: a } })
       }
-      await answer('goals/x.md', 'allow')
-      await answer('goals/y.md', 'deny')
+      await answer('.agents/goals/x.md', 'allow')
+      await answer('.agents/goals/y.md', 'deny')
       await vi.waitFor(() => expect(got).toHaveLength(3))
-      expect(got[0]).toMatchObject({ allow: true, note: expect.stringContaining('goals/x.md') })
+      expect(got[0]).toMatchObject({ allow: true, note: expect.stringContaining('.agents/goals/x.md') })
       expect(got[1]).toEqual({ allow: true })
       expect(got[2]).toMatchObject({ allow: false })
       expect(got[2]).not.toHaveProperty('note')

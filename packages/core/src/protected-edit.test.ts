@@ -44,7 +44,7 @@ describe('보호 목록 고치기 (할 일 33)', () => {
     expect(() => editProtected(md, g.map((x, i) => (i ? x : [])))).toThrow()
     expect(() => editProtected(md, g.slice(1))).toThrow()
     expect(() => editProtected(md, g.map((x) => [...x, 'test-only/']))).toThrow()
-    expect(() => editProtected(md, g.map((x) => x.filter((p) => p !== 'goals/')))).toThrow(/goals/)
+    expect(() => editProtected(md, g.map((x) => x.filter((p) => p !== '.agents/goals/')))).toThrow(/goals/)
     for (const p of ['/etc/', '../x/', 'a/../b/', 'src', 'a b/', 'a`b/', '~', '~/', 'a//b/', '**/', 'a,b/', 'a<!--/', '@a/']) expect(okProtectedPath(p), p).toBe(false)
     for (const p of ['.github/', 'a/b.ts', '~/.config/x/', 'AGENTS.md']) expect(okProtectedPath(p), p).toBe(true)
   })

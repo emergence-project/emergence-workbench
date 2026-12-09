@@ -1,11 +1,13 @@
 {
   "permissions": {
     "ask": [
-      "Edit(/.agents/**)",
+      "Edit(/.agents/rules/**)",
+      "Edit(/.agents/skills/**)",
       "Edit(/apps/web/src/about/principles/**)",
       "Edit(/app-guide/**)",
-      "Edit(/goals/**)",
-      "Edit(/specs/**)",
+      "Edit(/.agents/goals/**)",
+      "Edit(/.agents/reference/**)",
+      "Edit(/.agents/README.md)",
       "Edit(/AGENTS.md)",
       "Edit(/CLAUDE.md)",
       "Edit(/.github/**)",

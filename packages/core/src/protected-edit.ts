@@ -41,7 +41,7 @@ export const askRules = (paths: readonly string[]): string[] => paths.map((p) =>
 })
 
 /** 설정에서 빼지 못하는 경로: 검사(scripts/ci/protected.test.mjs)가 목록에 있어야 한다고 정한 것. 빼면 그 PR은 CI를 지나지 못한다 */
-export const FIXED_PROTECTED = ['.agents/', 'app-guide/', 'apps/web/src/about/principles/', 'goals/', 'specs/', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/'] as const
+export const FIXED_PROTECTED = ['.agents/rules/', '.agents/skills/', 'app-guide/', 'apps/web/src/about/principles/', '.agents/goals/', '.agents/reference/', '.agents/README.md', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/'] as const
 
 /** 목록에 적을 수 있는 경로 (PR 설명에도 적으므로 < > @ 는 안 된다): 저장소 기준이거나 ~/ 로 시작하고, 폴더는 / 로 끝나고 파일은 확장자가 있다 */
 export const okProtectedPath = (p: string): boolean =>

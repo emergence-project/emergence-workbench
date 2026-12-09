@@ -13,7 +13,7 @@ const md = fs.readFileSync(path.join(root, LIST_FILE), 'utf8')
 
 test('보호 목록에서 경로만 읽는다 (영어 부분과 경로가 아닌 백틱은 빼고)', () => {
   const paths = protectedPaths(md)
-  for (const p of ['.agents/', 'app-guide/', 'apps/web/src/about/principles/', 'goals/', 'specs/', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/']) assert.ok(paths.includes(p), p)
+  for (const p of ['.agents/rules/', '.agents/skills/', 'app-guide/', 'apps/web/src/about/principles/', '.agents/goals/', '.agents/reference/', '.agents/README.md', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/']) assert.ok(paths.includes(p), p)
   assert.ok(!paths.includes('baseHash'))
   assert.equal(new Set(paths).size, paths.length)
   assert.throws(() => protectedPaths('- **다른 항목.** 글\n'))
@@ -41,14 +41,7 @@ test('손으로 고치는 묻기 규칙(.claude/settings.json)이 보호 목록�
   assert.deepEqual(settings.permissions?.ask, askRules(protectedPaths(md)), '.claude/settings.json의 permissions.ask를 보호 목록 차례대로 고치세요')
 })
 
-test('소개 › 개발 원칙의 영어 보호 목록이 정본(한국어)과 같은 경로다 (12/7 독립 검토: 설정에서 고치면 영어가 어긋날 수 있다)', () => {
-  const about = fs.readFileSync(path.join(root, 'apps/web/src/about/principles/development-principles.md'), 'utf8')
-  const en = about.split('<!-- en -->')[1] ?? ''
-  const rows = en.slice(en.indexOf('- **Never changed without permission.**')).split('\n').slice(1)
-  const stop = rows.findIndex((l) => l.trim() && !/^\s/.test(l))
-  const paths = rows.slice(0, stop < 0 ? undefined : stop).flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? '')).filter((p) => p.endsWith('/') || /\.[a-z]+$/i.test(p))
-  assert.deepEqual(paths, protectedPaths(md))
-})
+// 소개 › 개발 원칙의 영어 보호 줄을 정본과 견주던 검사는 소개를 고정해 둔 동안 뺐다 (12/9 사용자 결정 「추천대로 빼자」, 할 일 47). 고정을 풀 때 되살린다.
 
 test('.claude/skills는 .agents/skills를 가리키는 링크다 (지침 정본은 하나)', () => {
   assert.equal(fs.readlinkSync(path.join(root, '.claude/skills')), '../.agents/skills')
@@ -83,10 +76,10 @@ test('check 명령: 바뀐 파일 목록 파일과 PR_BODY로 판정하고 종�
       return spawnSync('node', ['scripts/ci/protected.mjs', 'check', list], { cwd: root, encoding: 'utf8', env: { ...process.env, PR_BODY: body } })
     }
     assert.equal(run(['README.md'], '').status, 0)
-    const no = run(['goals/a.md', 'README.md'], '설명만')
+    const no = run(['.agents/goals/a.md', 'README.md'], '설명만')
     assert.equal(no.status, 1)
-    assert.match(no.stdout, /- goals\/a\.md/)
+    assert.match(no.stdout, /- \.agents\/goals\/a\.md/)
     assert.match(no.stdout, /허락:/)
-    assert.equal(run(['goals/a.md'], '허락: 12/4 「진행」').status, 0)
+    assert.equal(run(['.agents/goals/a.md'], '허락: 12/4 「진행」').status, 0)
   } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 })

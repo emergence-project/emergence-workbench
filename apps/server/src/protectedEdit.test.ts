@@ -49,7 +49,7 @@ describe('보호 목록을 설정에서 고치기', () => {
   })
   it('main의 목록이 다르면 올리지 않고, 치운 뒤 다시 고칠 수 있다', async () => {
     open = false
-    main = md.replaceAll('`goals/`', '`goals/`, `new/`')
+    main = md.replaceAll('`.agents/goals/`', '`.agents/goals/`, `new/`')
     const e = editor()
     e.save(groups())
     await e.idle()
