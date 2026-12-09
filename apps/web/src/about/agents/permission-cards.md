@@ -66,6 +66,7 @@ code:
 - 2026-12-09 허락을 가볍고 무거운 둘로 나눈다: git으로 되돌릴 수 없는 일은 「사용자는 <대상>을 허용합니다」를 쳐서 허락하고, 그 밖은 한 번 누른다. 까닭: 되돌릴 수 없는 일을 번호 하나로 허락하지 않게(사용자 결정 12/5).
 - 2026-12-09 무거운 보내기는 남에게 닿는 것(메일 · 메시지 · 공개 게시 · 공개 저장소 push)만이다. 내 개인 저장소 push와 PR 열기는 가볍다. 대상은 그 일 하나다(사용자 결정 12/8). 앱은 아직 공개 저장소 push를 가려내지 못한다.
 - 2026-12-09 지우기는 모두 무겁다. git 상태로 좁히던 것을 뺀다(사용자 결정 12/9 「좁히기를 뺀」). 까닭: 카드를 잴 때 git을 돌리면 에이전트가 고친 설정의 명령이 서버에서 돌고, 에이전트 셸의 자리를 알 수 없다.
+- 2026-12-09 이 앱 저장소의 `claude/*` 브랜치 push는 공개 저장소지만 묻지 않는다. 그 브랜치는 PR 검토를 거쳐야 main에 들어간다(사용자 결정 「예외로 둠」). main push와 남의 저장소 push는 그대로 묻는다.
 
 <!-- en -->
 - **Permission names**: each conversation picks one of Read only, Ask, Plan, Auto edit and Auto (before 12/1 named Manual and Auto-accept edits). The app judges commands by what they do (read, edit, delete, run, web view, outside) ([Command checks](#/about/agents/command-verdict)).
@@ -109,3 +110,4 @@ code:
 - 2026-12-09 Approvals are split into light and heavy: a step that git cannot undo is allowed by typing "The user allows <target>", and everything else takes one click. Why: a step that cannot be undone should not be allowed with one number key (user decision 12/5).
 - 2026-12-09 Heavy sending is only sending that reaches other people (email, messages, public posts, pushing to a public repository). Pushing to your own personal repository and opening a pull request are light. The target is that one step (user decision 12/8). The app cannot yet tell pushes to a public repository.
 - 2026-12-09 Every delete is heavy. Narrowing by git state is removed (user decision 12/9). Why: running git while weighing a card would run commands from config the agent controls on the server, and the app cannot see the agent shell's directory.
+- 2026-12-09 Pushing a `claude/*` branch of this app's repository is not asked about, although the repository is public. Such a branch reaches main only through a reviewed PR (user decision). Pushing main or another repository is still asked about.
