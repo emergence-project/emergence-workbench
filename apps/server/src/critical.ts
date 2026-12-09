@@ -1,5 +1,6 @@
 /** 크리티컬한 허락 목록: 중앙의 chat_answer 거르기(agentKid criticalOf)와 자동 모드의 명령 판정(agentPolicy)이 함께 쓴다 (centralBrief.ts에서 나눔) */
-import { touchesSecret, wrappedTexts } from '@rw/core'
+import os from 'node:os'
+import { commandKind, DELETES, heredocBodiesRemoved, leading, shellSegments, shellWords, touchesSecret, wrappedTexts, type HeavyTarget } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 
 /**
@@ -28,6 +29,8 @@ export interface CriticalWhy { key: Critical['key']; ko: string; en: string }
 export const RISK_MERGE_WHY: CriticalWhy = { key: 'merge', ko: '고위험 영역 PR 합치기', en: 'merging a pull request that touches a high-risk area' }
 /** 읽지 못한 명령의 카드 (12/2 C2, agentPolicy.ts unreadUserOnly): 까닭 칸은 외부로 내보내기 그대로이고 이름만 따로 적는다 */
 export const UNREAD_WHY: CriticalWhy = { key: 'outside', ko: '읽지 못한 명령', en: 'a command the app could not read' }
+/** 무거운 카드 (heavyOf, 12/9): 중앙이 답하지 않는다. 까닭 칸은 지우기 · 덮어쓰기이고 이름만 따로 적는다 (계약의 까닭 목록을 늘리지 않는다) */
+export const HEAVY_WHY: CriticalWhy = { key: 'delete', ko: '되돌릴 수 없는 일', en: 'something that cannot be undone' }
 /** 앱 고치기 대화가 보호 경로를 고치는 카드 (12/4 D3, agentPolicy.ts protectedAsk): 까닭 칸은 지우기 · 덮어쓰기이고 이름만 따로 적는다 (계약의 까닭 목록을 늘리지 않는다) */
 export const PROTECTED_WHY: CriticalWhy = { key: 'delete', ko: '보호 경로 고치기', en: 'changing a protected path' }
 
@@ -82,3 +85,238 @@ export function criticalCard(a: CardLike, rid: string): CriticalWhy | undefined 
   const s = `${a.tool} ${a.summary}`
   return CRITICAL.find((x) => x.re.test(s))
 }
+
+/**
+ * 무거운 허락 (12/9 할 일 31, 12/5 · 12/8 사용자 결정 「허락을 가볍고 무거운 둘로 나눈다」): 묻는 카드 가운데 git으로 되돌릴 수 없는 일(작업 원칙의 목록)은
+ * 사용자가 「사용자는 <대상>을 허용합니다」를 쳐서 허락한다(문장은 ask-heavy.ts). 묻는지 · 누가 답하는지의 판정은 바꾸지 않고, 이미 묻는 카드에 대상만 붙인다.
+ * - 지우기: 삭제 카드(does = delete)와, 하는 일 없이 묻는 명령 카드(앱 고치기의 묻기 · 비밀) · 외부 카드 가운데 지우는 줄. git이 아는 파일인지는 보지 않는다(무거운 쪽)
+ * - git 기록 지우기: 강제 올리기 · 원격 가지 지우기 (git push --force · -f · +ref · --delete · :ref · --mirror). 지우는 git(reset --hard · clean · branch -D …)은 삭제 카드다
+ * - 남에게 닿는 보내기: 메일 · 메시지 · 공개 게시(꾸러미 올리기 · gh issue · release · gist · PR 의견 · 쓰는 gh api · 저장소 공개) · 보내는 MCP 도구.
+ *   내 저장소에 올리기(강제가 아닌 git push)와 PR 열기는 가볍다 (12/8 사용자)
+ * - 저장된 데이터의 형식 이전은 앱이 스스로 하는 일이라 묻는 카드가 없다. 보호 경로 고치기(PROTECTED_WHY)는 편집이라 가볍다
+ */
+/** 한 조각의 대상. whole = 감싼 명령(sh -c · eval · $( … )) · 변수 안에서 찾아 깔끔한 대상으로 줄이지 못함: 명령 전문을 대상으로 */
+interface Piece extends HeavyTarget { whole?: true }
+const flat = (s: string) => s.replace(/\s+/g, ' ').trim()
+const base = (w: string | undefined) => (w ?? '').split('/').pop()!
+const run = (seg: string): Piece => ({ ko: `${flat(seg)} 실행`, en: `running ${flat(seg)}` })
+/** 보이는 낱말: 빈칸이나 셸 글자가 든 것은 따옴표로 (대상 글 · commandKind에 다시 넣을 때) */
+const shown = (w: string) => (/^[\w@%+=:,./~-]+$/.test(w) ? w : `'${w.replace(/'/g, `'\\''`)}'`)
+const SUDO_VALUE = /^(-[A-Za-z]*[ugCDhprtTU]|--(user|group|chdir|host|prompt|role|type|other-user|close-from|command-timeout))$/
+/** 앞말을 뗀다: sudo · doas(와 옵션 · 옵션 값), 그리고 time · nice · nohup · env · 변수 대입 (leading) */
+function bare(w0: string[]): string[] {
+  let w = w0
+  for (let n = 0; n < 8; n++) {
+    const before = w.length
+    if (/^(sudo|doas)$/.test(base(w[0]))) {
+      w = w.slice(1)
+      while (w.length && w[0]!.startsWith('-')) { const o = w[0]!; w = w.slice(SUDO_VALUE.test(o) ? 2 : 1); if (o === '--') break }
+    }
+    w = leading(w).rest
+    if (w.length === before) break
+  }
+  return w
+}
+/** 첫 하위 명령 앞의 값을 받는 옵션 (그 값은 하위 명령이 아니다) */
+const positional = (args: string[], value: RegExp) => { const out: string[] = []; for (let i = 0; i < args.length; i++) { const a = args[i]!; if (a.startsWith('-')) { if (value.test(a)) i++; continue } out.push(a) } return out }
+const PUSH_HEAVY = ['--force', '--force-with-lease', '--force-if-includes', '--delete', '--mirror', '--prune']
+const MAILERS = new Set(['mail', 'mailx', 'sendmail', 'mutt', 'neomutt', 'msmtp', 'swaks', 's-nail'])
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'])
+const INTERPRETERS = /^(python[\d.]*|node|ruby|perl|php|deno|osascript)$/
+const PMS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'pnpx', 'bunx', 'corepack'])
+// 늘 보내는 주소 (메시지 · 메일 보내기 API의 그 메서드): 몸 없이 불러도 보낸다
+const SEND_URL = /api\.telegram\.org\/bot[^/\s]*\/(send|forward|copy)\w*|slack\.com\/api\/chat\.(post|schedule|me)\w*|^smtps?:\/\//i
+const LOCAL_URL = /^(https?:\/\/)?(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?(\/|$)/i
+const URLISH = /:\/\/|^[\w-]+(\.[\w-]+)+(:\d+)?(\/|$)/
+/** curl · wget · httpie 가 몸을 싣거나 GET 아닌 메서드로 부르는지 (묶은 짧은 옵션 -sd 포함) */
+function sends(prog: string, args: string[]): boolean {
+  const method = (m: string | undefined) => !!m && !/^(GET|HEAD|OPTIONS)$/i.test(m)
+  if (prog === 'curl') {
+    return args.some((a, i) => /^-[a-zA-Z]*[dFT]/.test(a) || /^--(data|form|json|upload-file)/.test(a) || (/^-[a-zA-Z]*X$|^--request$/.test(a) && method(args[i + 1])) || method(/^-[a-zA-Z]*X(.+)$|^--request=(.+)$/.exec(a)?.slice(1).find(Boolean)))
+  }
+  if (prog === 'wget') return args.some((a, i) => /^--(post|body)-(data|file)/.test(a) || (a === '--method' && method(args[i + 1])) || method(/^--method=(.+)$/.exec(a)?.[1]))
+  return args.some((a) => /^(POST|PUT|PATCH|DELETE)$/i.test(a) || /^[\w.-]+(:=|==?|@)/.test(a) || /^--(form|multipart|raw)/.test(a))
+}
+
+/** 남에게 닿는 보내기 · git 기록 지우기 한 조각 (앞말을 뗀 낱말). raw = 따옴표가 남은 조각 글 (변수 · 치환을 본다). 해 보기(--dry-run)도 무겁다(가장 단순하게, 12/9 재검토) */
+function sendPiece(w: string[], raw: string, depth: number, outside: boolean): Piece | undefined {
+  const prog = base(w[0]), args = w.slice(1)
+  const VAR = /[$`]/
+  if (prog === 'git') {
+    const p = positional(args, /^-[Cc]$|^--(git-dir|work-tree|namespace|exec-path|config-env)$/)
+    if (VAR.test(p[0] ?? '')) return { ...run(raw), whole: true } // 변수인 하위 명령: 무엇을 하는지 모른다
+    // 강제로 지우는 작업 트리 지우기 (git에 없는 변경을 잃는다)
+    if (p[0] === 'worktree' && p[1] === 'remove' && args.some((a) => a === '--force' || /^-[a-z]*f/.test(a))) return run(raw)
+    if (p[0] !== 'push') return undefined
+    const rest = args.slice(args.indexOf('push') + 1)
+    // 셸이 펼치는 글자({ } * ? [ ] ~)가 든 push 는 무엇을 올리는지 모른다
+    if (rest.some((a) => /[{}*?[\]~]/.test(a))) return { ...run(raw), whole: true }
+    const forced = rest.some((a) => (/^-[^-]/.test(a) && /[fd]/.test(a.slice(1))) || (a.startsWith('--') && a.length >= 3 && PUSH_HEAVY.some((h) => h.startsWith(a.split('=')[0]!))) || /^[+:]/.test(a) || /^--(receive-pack|exec)(=|$)/.test(a))
+    // 변수 · 치환이 든 push 는 무엇을 올리는지 모른다: 무겁게, 대상은 명령 전문
+    if (/[$`]/.test(raw)) return { ...run(raw), whole: true }
+    return forced ? run(raw) : undefined
+  }
+  // 꾸러미 올리기: 꾸러미 관리자 뒤 낱말 어디에든 publish 가 있으면 (앞에 옵션 · npx npm · corepack pnpm 이 와도)
+  if (PMS.has(prog)) return VAR.test(positional(args, /^$/)[0] ?? '') ? { ...run(raw), whole: true } : args.includes('publish') ? run(raw) : undefined
+  if (/^(cargo|poetry|uv|flit|hatch)$/.test(prog)) return args.includes('publish') ? run(raw) : undefined
+  if (prog === 'gem' || prog === 'docker' || prog === 'podman') return args.includes('push') || args.includes('--push') ? run(raw) : undefined
+  if (prog === 'twine') return args.includes('upload') ? run(raw) : undefined
+  if (INTERPRETERS.test(prog) && args[0] === '-m' && /^(twine|flit|hatch|poetry)$/.test(args[1] ?? '') && args.some((a) => /^(upload|publish)$/.test(a))) return run(raw)
+  if (/^(vsce|ovsx)$/.test(prog) && args.includes('publish')) return run(raw)
+  if (prog === 'aws' && args[0] === 's3' && (/^(rm|rb)$/.test(args[1] ?? '') || args.includes('--delete'))) return run(raw)
+  // 표준 입력을 읽는 셸(| sh · bash <<'E' · bash -s): 안을 모른다. 명령 전문이 대상
+  // 바깥 카드의 인터프리터 한 줄 · 표준 입력 글(python -c · node -e · python -m · 히어독): 안을 모른다
+  if (outside && INTERPRETERS.test(prog) && (args.some((a) => /^-[cem]$/.test(a)) || args.includes('-') || !positional(args, /^-[WXO]$/).filter((x) => !/^\d*[<>]/.test(x)).length)) return { ...run(raw), whole: true }
+  if (prog === 'rsync' && args.some((a) => /^--(delete|del$|remove-source-files)/.test(a))) return run(raw)
+  if (prog === 'glab') {
+    const [sub, act] = positional(args, /^(-R|--repo)$/)
+    if (VAR.test(`${sub ?? ''}${act ?? ''}`)) return { ...run(raw), whole: true }
+    if (/^(issue|mr)$/.test(sub ?? '') && /^(create|note|comment|close|merge|approve|update|delete)$/.test(act ?? '')) return run(raw)
+    if (sub === 'release' && /^(create|upload|delete)$/.test(act ?? '')) return run(raw)
+    if (sub === 'api' && args.some((a) => /^(-f|-F|--field|--raw-field|--input|-X|--method)(=|$)|^-[fFX]./.test(a))) return run(raw)
+  }
+  if (SHELLS.has(prog)) return !args.includes('-c') && (args.includes('-s') || !positional(args, /^-[oO]$/).filter((x) => !/^\d*[<>]/.test(x)).length) ? { ...run(raw), whole: true } : undefined
+  if (prog === 'ssh') {
+    const p = positional(args, /^-[BbcDEeFIiJLlmOopQRSWw]$/)
+    const remote = p.slice(1).join(' ')
+    if (remote && depth >= DEPTH) return { ...run(raw), whole: true } // 더 깊이 이어 부르면 보지 못한다
+    return remote && heavyPieces(remote, { del: true, send: true }, depth + 1).length ? { ...run(raw), whole: true } : undefined
+  }
+  if (prog === 'gh') {
+    // 하위 명령 둘만 본다: 그 뒤의 낱말(본문 -b "…")은 보지 않는다
+    const p = positional(args, /^(-R|--repo)$/)
+    const [sub, act] = [p[0], p[1]]
+    if (VAR.test(`${sub ?? ''}${act ?? ''}`)) return { ...run(raw), whole: true }
+    // 켠 옵션: --x, --x=값(false · 0 이 아니면), 묶은 짧은 옵션(-sd)
+    const on = (long: string, short?: string) => args.some((a) => a === long || (a.startsWith(`${long}=`) && !/^(false|0)$/i.test(a.slice(long.length + 1))) || (!!short && new RegExp(`^-[a-zA-Z]*${short}`).test(a)))
+    if ((sub === 'workflow' && act === 'run') || act === 'delete' || (sub === 'repo' && act === 'archive')) return run(raw)
+    if (/^(issue|release|gist|discussion)$/.test(sub ?? '') && act && !/^(view|list|status|download|clone)$/.test(act)) return run(raw)
+    if (sub === 'pr' && (/^(comment|review|edit)$/.test(act ?? '') || (/^(close|merge)$/.test(act ?? '') && on('--delete-branch', 'd')))) return run(raw)
+    if (sub === 'repo' && act === 'sync' && on('--force')) return run(raw)
+    if (sub === 'repo' && (act === 'delete' || (act === 'create' && on('--public')) || ((act === 'create' || act === 'edit') && args.some((a, i) => /^--visibility=public$/i.test(a) || (a === '--visibility' && /^public$/i.test(args[i + 1] ?? '')))))) return run(raw)
+    if (sub === 'api') {
+      // 분명한 GET 만 가볍다: graphql · 필드 · 입력 · GET 아닌 메서드는 쓸 수 있다
+      if (act === 'graphql' || args.some((a) => /^(-f|-F|--field|--raw-field|--input)(=|$)|^-[fF]./.test(a))) return run(raw)
+      const m = args.map((a, i) => (/^(-X|--method)$/.test(a) ? args[i + 1] : /^(?:-X|--method=)(.+)$/.exec(a)?.[1])).find(Boolean)
+      return m && m.toUpperCase() !== 'GET' ? run(raw) : undefined
+    }
+    return undefined
+  }
+  if (MAILERS.has(prog)) return run(raw)
+  // osascript: 메일 · 메시지 · 보내기를 말하거나, 글을 파일 · 표준 입력에서 읽어 모르면
+  if (prog === 'osascript') return !args.includes('-e') || /mail|messages|send/i.test(args.join(' ')) ? { ...run(raw), whole: true } : undefined
+  if (/^(curl|wget|http|https|xh|xhs)$/.test(prog)) {
+    // 설정 파일 · 프록시 · 이름 풀이를 바꾸면 어디로 무엇을 보내는지 모른다
+    if (args.some((a) => /^(--config|--proxy|--preproxy|--socks\w*|--resolve|--connect-to)(=|$)/.test(a) || /^-[a-zA-Z]*[Kx]/.test(a))) return run(raw)
+    const urls = args.filter((a) => !a.startsWith('-') && (URLISH.test(a) || LOCAL_URL.test(a)))
+    if (urls.some((u) => SEND_URL.test(u))) return run(raw)
+    // 앱 자신에게 허락 · 중앙의 답을 보내는 부름: localhost 예외로 「친 문장」을 꾸미지 못하게
+    if (sends(prog, args) && urls.some((u) => /\/api\/agent-chats\/.*\/answer|agent-central/i.test(u))) return { ...run(raw), whole: true }
+    // 몸을 싣는 부름은 이 컴퓨터(localhost)로만 가는 것이 분명할 때만 가볍다
+    if (sends(prog, args) && (/[$`]/.test(raw) || !urls.length || urls.some((u) => !LOCAL_URL.test(u)) || args.some((a) => a === '--location' || /^-[a-zA-Z]*L/.test(a)))) return run(raw)
+  }
+  return undefined
+}
+
+/** 셸 주석(따옴표 밖의 낱말 첫머리 #부터 줄 끝까지)과 줄 잇기를 뗀다 */
+function commentsRemoved(s: string): string {
+  let out = '', q = ''
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]!
+    // 줄 잇기(\⏎)는 작은따옴표 밖에서 지운다: git push \⏎--force 가 한 줄이 된다
+    if (ch === '\\' && s[i + 1] === '\n' && q !== "'") { i++; continue }
+    if (q) { if (ch === q) q = ''; else if (ch === '\\' && q === '"') { out += ch + (s[i + 1] ?? ''); i++; continue } out += ch; continue }
+    if (ch === '\\') { out += ch + (s[i + 1] ?? ''); i++; continue }
+    if (ch === "'" || ch === '"') q = ch
+    else if (ch === '#' && (i === 0 || /[\s;&|()]/.test(s[i - 1]!))) { while (i < s.length && s[i] !== '\n') i++; out += '\n'; continue }
+    out += ch
+  }
+  return out
+}
+
+const WHERE = { cwd: os.homedir(), home: os.homedir(), inside: () => true }
+/**
+ * 지우는 조각의 대상: rm 꼴이면 그 경로 전부 「a.md b.md 삭제」(줄이지 않는다), 아니면 그 조각 「git reset --hard 실행」.
+ * 경로에 변수 · 치환이 있거나, 줄이 자리를 옮기는데(cd · pushd) 상대 경로면 무엇을 지우는지 글이 말하지 못한다: 명령 전문
+ */
+function deletePiece(w: string[], raw: string, moved: boolean): Piece | undefined {
+  if (commandKind(w.map(shown).join(' '), WHERE) !== 'delete') return undefined
+  if (!DELETES.has(base(w[0]))) return run(raw)
+  const at = w.indexOf('--')
+  const words = w.slice(1).filter((a, i) => (at >= 0 && i + 1 > at) || !a.startsWith('-')).filter((a) => a !== '--')
+  if (!words.length) return run(raw)
+  if (words.some((x) => /[$`]/.test(x) || (moved && !x.startsWith('/')))) return { ...run(raw), whole: true }
+  const paths = words.map(shown)
+  return { ko: `${paths.join(' ')} 삭제`, en: `deleting ${paths.join(' ')}` }
+}
+
+/** git 하위 명령 앞의 전역 옵션 (값 포함) */
+function gitGlobals(args: string[]): string[] { let i = 0; while (i < args.length && args[i]!.startsWith('-')) i += /^-[Cc]$|^--(git-dir|work-tree|namespace|exec-path|config-env)$/.test(args[i]!) ? 2 : 1; return args.slice(0, i) }
+
+// 셸 낱말(do · then · { · ( 등): 대상 글에서 뗀다
+const KEYWORDS = /^\s*((do|then|else|elif|if|while|until|\{|\(|!)\s+)+/
+// 뒤의 명령을 돌리는 앞말 가운데 bare 가 떼지 못하는 것: 뒤 낱말 어디서든 무거운 일이 시작되면 명령 전문
+const PREFIXES = /^(script|flock|arch|watch|busybox|xargs|command|builtin|exec|timeout|gtimeout|stdbuf|caffeinate|ionice|chrt|taskset|unbuffer|setsid|parallel|chronic|ts)$/
+const DEPTH = 4
+
+/** 줄의 무거운 조각 전부 (감싼 명령은 안의 글까지, 네 겹까지). del = 지우기도 볼지, send = 보내기 · 강제 올리기도 볼지 */
+function heavyPieces(cmd: string, o: { del: boolean; send: boolean; outside?: boolean }, depth = 0): Piece[] {
+  const text = commentsRemoved(heredocBodiesRemoved(cmd))
+  const out: Piece[] = []
+  const segs = shellSegments(text).map((seg) => seg.replace(KEYWORDS, ''))
+  // 줄 어디든 GIT_* · *_proxy 대입(export 포함)이 있으면 그 줄의 git · 웹 부름은 무엇을 하는지 모른다
+  const gitEnv = /(^|[\s;&|(])GIT_\w*=/.test(text), proxyEnv = /(^|[\s;&|(])\w*_proxy=/i.test(text)
+  const moved = segs.some((seg) => /^(cd|pushd|popd)$/.test(bare(shellWords(seg))[0] ?? ''))
+  for (const seg of segs) {
+    const raw = shellWords(seg), w = bare(raw)
+    if (!w.length) continue
+    const prog = base(w[0])
+    // 변수인 명령 낱말($G push) · git -c(별칭 · 설정) · 떼고도 남은 sudo: 무엇을 하는지 모른다
+    if (/[$`]/.test(w[0]!) || /^(sudo|doas)$/.test(prog) || (prog === 'git' && gitGlobals(w.slice(1)).some((g) => g === '-c' || g.startsWith('--config-env')))) { out.push({ ...run(seg), whole: true }); continue }
+    if ((gitEnv && prog === 'git') || (proxyEnv && /^(curl|wget|http|https|xh|xhs|git)$/.test(prog))) { out.push({ ...run(seg), whole: true }); continue }
+    // sudo · doas 로 올린 줄은 판정이 실행으로 보았어도 지우기를 본다 (임시 파일 치우기는 올리지 않는다)
+    const lifted = raw.some((x) => /^(sudo|doas)$/.test(base(x)))
+    const one = (ws: string[], del: boolean) => (del ? deletePiece(ws, seg, moved) : undefined) ?? (o.send ? sendPiece(ws, seg, depth, !!o.outside) : undefined)
+    // 판정은 앞말 뒤의 지우기를 모를 수 있다: 앞말 뒤에서는 지우기도 본다
+    const piece = one(w, o.del || lifted) ?? (PREFIXES.test(prog) && w.slice(1).some((_, i) => !!one(bare(w.slice(i + 1)), true)) ? { ...run(seg), whole: true as const } : undefined)
+    if (piece) out.push(piece)
+  }
+  const inner = wrappedTexts(text)
+  if (depth < DEPTH) for (const t of inner) out.push(...heavyPieces(t, o, depth + 1).map((p) => ({ ...p, whole: true as const })))
+  else if (inner.length) out.push({ ...run(text), whole: true }) // 더 깊이 감싼 글은 보지 못한다: 명령 전문
+  return out
+}
+
+/** 다른 MCP 서버의 보내는 · 지우는 도구 (앱의 도구는 이름에 mcp__ 가 없다). __ 로 나뉜 조각마다, sendMessage 같은 낙타 꼴 · 하이픈도 본다. 일정 만들기(create_event)는 보내기로 보지 않는다 */
+const SEND_TOOL = /(^|_)(send|reply|forward|publish|post|share|invite|tweet|email|comment)(_|$)|(^|_)schedule_(message|email|post|tweet)|(^|_)(create_issue|create_gist|create_release|submit_review|respond_to_event)(_|$)/
+const DELETE_TOOL = /(^|_)(delete|trash|remove|destroy|purge|erase|wipe)(_|$)/
+const mcpParts = (tool: string) => (tool.startsWith('mcp__') ? tool.split('__').slice(1).map((part) => part.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/-/g, '_').toLowerCase()) : [])
+const sendTool = (tool: string) => mcpParts(tool).some((part) => SEND_TOOL.test(part) || DELETE_TOOL.test(part))
+
+/**
+ * 묻는 카드가 무거우면 그 대상. cmd = Bash 카드의 명령 전문(요약은 잘렸을 수 있다), unread = 읽지 못한 명령 카드.
+ * 줄의 무거운 조각을 모두 모아 「A 삭제, B 실행」으로 잇는다. 감싼 명령 안에서 찾았거나 깔끔히 줄이지 못하면 명령 전문이 대상이다. 글은 자르지 않는다.
+ * 읽기 · 웹 보기 · 편집 · 실행 카드는 보내기 조각만 본다(낱말로 보므로 grep "npm publish" · 커밋 글 · README 히어독은 걸리지 않는다). 읽지 못한 명령 카드는 늘 무겁다
+ */
+export function heavyOf(a: { tool: string; summary: string; does?: string | undefined; plan?: string | undefined; cmd?: string | undefined; unread?: boolean | undefined }): HeavyTarget | undefined {
+  if (a.plan !== undefined) return undefined
+  const cmd = a.tool === 'Bash' ? (a.cmd ?? a.summary) : undefined
+  if (!cmd) {
+    if (a.does === 'delete') return { ko: `${flat(a.summary)} 삭제`, en: `deleting ${flat(a.summary)}` }
+    // 대상은 서버 이름까지 든 도구 이름 전부 (mcp__slack__send_message 호출)
+    if (sendTool(a.tool)) return { ko: `${a.tool} 호출`, en: `calling ${a.tool}` }
+    return undefined
+  }
+  if (a.unread) return run(cmd)
+  // 읽기 · 웹 보기 · 편집 카드는 판정이 지우기가 아니라고 본 줄이라 보내기만 본다(낱말로 보므로 찾는 글 · 커밋 글 · 히어독 본문은 걸리지 않는다: echo > f && mail … 은 걸린다).
+  // 하는 일이 정해진 실행 카드도 지우기는 보지 않는다(방금 쓴 임시 파일을 치우는 rm 포함, chat-cleanup.ts)
+  const sendOnly = a.does === 'read' || a.does === 'web' || a.does === 'edit' || a.does === 'run'
+  const pieces = heavyPieces(cmd, { del: !sendOnly, send: true, outside: a.does === 'outside' || a.does === undefined })
+  if (!pieces.length) return a.does === 'delete' ? run(cmd) : undefined
+  if (pieces.some((p) => p.whole)) return run(cmd)
+  const uniq = pieces.filter((p, i) => pieces.findIndex((q) => q.ko === p.ko) === i)
+  return { ko: uniq.map((p) => p.ko).join(', '), en: uniq.map((p) => p.en).join(', ') }
+}
+
+/** 옛 카드의 명령 전문 (물을 때 적어 둔 열쇠에서. 열쇠에 명령이 없으면 undefined) */
+export const keyCommand = (key: string): string | undefined => /^(?:delete|outside|Bash|unread|secret|bypass):([\s\S]*)$/.exec(key)?.[1]

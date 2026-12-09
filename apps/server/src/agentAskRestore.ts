@@ -155,3 +155,17 @@ export function sinceText(s: AskSince | undefined): string {
   ]
   return `In the meantime these changed:\n${lines.join('\n')}`
 }
+
+/**
+ * 다시 켠 뒤 답한 카드의 이어 갈 말 (agentChats.ts answerRestored에서 나눔, 12/9): 거절 · 계획 승인 · 허락마다.
+ * 허락이면 같은 호출 하나만 묻지 않고 통과한다(preAllowed)고 알린다. 중앙이 답한 허락 카드는 중앙의 말로 적는다(계획 카드는 사용자만 답한다)
+ */
+export function restoredPrompt(it: { tool: string; summary: string; plan?: string | undefined; by?: 'central' | undefined; since?: AskSince | undefined }, answer: 'allow' | 'always' | 'deny', note?: string): string {
+  const plan = it.plan !== undefined
+  const what = plan ? 'your plan' : `this call: ${it.tool} · ${it.summary}`
+  const who = !plan && it.by === 'central' ? 'The central conversation (not the user)' : 'The user' // 계획 카드는 사용자만 답한다 (11/30)
+  const changed = sinceText(it.since)
+  if (answer === 'deny') return `The app restarted while you were waiting for the user's answer about ${what}. ${who} declined${note ? ` and said: ${note}` : '.'} ${plan ? 'Revise the plan and ask again. Change nothing yet.' : 'Do not try it again in another way; continue without it or ask the user.'}\n\n${changed}`
+  if (plan) return `The app restarted while your plan was waiting for approval. ${who} has now approved the plan; carry it out.\n\n${changed}\nCheck these changes first and adjust if they affect the plan.`
+  return `The app restarted while you were waiting for permission for ${what}. ${who} has now allowed it.\n\n${changed}\nFirst check that the call is still right given these changes. If it is, make exactly the same call again (same tool, same input); it will run once without asking. If something else is right now, do that instead; a different call asks the user again.`
+}

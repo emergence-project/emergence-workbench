@@ -17,11 +17,11 @@ import { APP_RID, startModel } from '@rw/core/contract/agentChats'
 import type { AppChecks, AppSubmitBody, AppSubmitted, AskAnswer, Attach, Chat, ChatItem, ChatMode, ChatRow, ChatSettings, ImageIn, NewChatBody, WorkState } from '@rw/core/contract/agentChats'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
 export { appEnv } from './appWorktree.js'
-import { autoCustom, autoOf, convKindOf } from '@rw/core'
+import { autoCustom, autoOf, convKindOf, heavySentence, heavyTyped } from '@rw/core'
 import { startOf } from './agentStartTrust.js'
 import { AUTO_CELLS, keepOn } from './agentTrustNarrow.js'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
-import { nothingChanged, sinceText } from './agentAskRestore.js'
+import { nothingChanged, restoredPrompt } from './agentAskRestore.js'
 import { interruptedPrompt } from './agentInterrupted.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -251,17 +251,22 @@ export class AgentChats extends AgentChatsRun {
   }
 
   /** 허락 · 계획 · 시안 카드에 답하기. 거절에는 할 말(note), 계획 승인에는 이어 갈 맡기는 정도(mode), 시안 진행에는 고른 안(choice)을 붙일 수 있다 */
-  answer(id: string, ask: string, a: AskAnswer, more: { note?: string; mode?: ChatMode; choice?: number } = {}): Chat {
+  answer(id: string, ask: string, a0: AskAnswer, more: { note?: string; mode?: ChatMode; choice?: number; typed?: string | undefined } = {}): Chat {
     const c = this.must(id)
     const it = c.items.find((x): x is Extract<ChatItem, { kind: 'ask' }> => x.kind === 'ask' && x.id === ask)
-    if (it?.mockup) return answerMockup(c, it, a, more, this.mockupOps())
+    if (it?.mockup) return answerMockup(c, it, a0, more, this.mockupOps())
+    // 무거운 카드 (12/9 할 일 31): 허락은 카드의 문장을 친 때만, 「늘」 없이 한 번. 친 문장은 카드의 허락 줄에 남긴다
+    const typed = it?.heavy && !it.answer && a0 !== 'deny' ? heavyTyped(it.heavy, more.typed) : undefined
+    if (it?.heavy && !it.answer && a0 !== 'deny' && !typed) throw new WorkbenchError(400, t(`되돌릴 수 없는 일이라 「${heavySentence(it.heavy, 'ko')}」를 그대로 쳐야 허락됩니다`, `This cannot be undone: type "${heavySentence(it.heavy, 'en')}" exactly to allow it`))
+    const a: AskAnswer = typed ? 'allow' : a0
     // 계획 카드는 하나만 답한다: 답하기 전에 더 앞의 열린 계획 카드를 닫는다. 이 카드가 옛것이면 이 카드가 닫혀 아래에서 409
     if (it?.plan !== undefined) this.replacePlans(c)
     const resolve = this.asks.get(ask)
-    if (it && !it.answer && !resolve && it.restored) return this.answerRestored(c, it, a, more)
+    if (it && !it.answer && !resolve && it.restored) return this.answerRestored(c, it, a, { ...more, typed })
     if (!it || it.answer || !resolve) throw new WorkbenchError(409, t('이미 답했거나 없는 허락 요청입니다', 'This request was already answered or does not exist'))
     if (more.mode === 'plan') throw new WorkbenchError(400, t('계획을 승인하면 묻기 · 편집 자동 가운데 하나로 이어 갑니다', 'After approving a plan, continue with Ask or Auto edit'))
     it.answer = a
+    if (typed) it.typed = typed
     if (a === 'deny' && more.note) it.note = clip(more.note, 2000)
     if (a !== 'deny' && it.plan !== undefined && more.mode) it.mode = more.mode
     this.asks.delete(ask)
@@ -278,18 +283,19 @@ export class AgentChats extends AgentChatsRun {
    * 앱이 다시 켜지기 전에 물은 카드에 답하기 (11/28): 기다리던 호출은 앱과 함께 끝났으므로, 같은 세션을 이어 답과 그 사이 바뀐 것을 알린다.
    * 허락이면 글자까지 같은 호출 하나만 다음 차례에서 묻지 않고 통과시킨다(preAllowed). 다른 호출이면 새 카드로 다시 묻는다
    */
-  private answerRestored(c: Stored, it: Extract<ChatItem, { kind: 'ask' }>, a: AskAnswer, more: { note?: string; mode?: ChatMode }): Chat {
+  private answerRestored(c: Stored, it: Extract<ChatItem, { kind: 'ask' }>, a: AskAnswer, more: { note?: string; mode?: ChatMode; typed?: string | undefined }): Chat {
     if (more.mode === 'plan') throw new WorkbenchError(400, t('계획을 승인하면 묻기 · 편집 자동 가운데 하나로 이어 갑니다', 'After approving a plan, continue with Ask or Auto edit'))
     if (LIVE.has(c.state)) throw new WorkbenchError(409, t('대화가 이미 다시 일하고 있습니다. 새 카드에 답해 주세요', 'The conversation is working again. Answer the new card'))
     const meta = c.askMeta?.[it.id]
     // 이어 가지 못하면(send가 던지면) 카드와 설정을 답하기 전으로 되돌린다
-    const was = { answer: it.answer, note: it.note, mode: it.mode, askMeta: c.askMeta, alwaysKeys: c.alwaysKeys, auto: c.auto, chatMode: c.mode, modeBy: c.modeBy, narrowTo: c.narrowTo, preAllowed: c.preAllowed }
-    const undo = () => { it.answer = was.answer; it.note = was.note; it.mode = was.mode; c.askMeta = was.askMeta; c.alwaysKeys = was.alwaysKeys; c.auto = was.auto; c.mode = was.chatMode; c.modeBy = was.modeBy; c.narrowTo = was.narrowTo; c.preAllowed = was.preAllowed }
+    const was = { answer: it.answer, note: it.note, mode: it.mode, typed: it.typed, askMeta: c.askMeta, alwaysKeys: c.alwaysKeys, auto: c.auto, chatMode: c.mode, modeBy: c.modeBy, narrowTo: c.narrowTo, preAllowed: c.preAllowed }
+    const undo = () => { it.answer = was.answer; it.note = was.note; it.mode = was.mode; it.typed = was.typed; c.askMeta = was.askMeta; c.alwaysKeys = was.alwaysKeys; c.auto = was.auto; c.mode = was.chatMode; c.modeBy = was.modeBy; c.narrowTo = was.narrowTo; c.preAllowed = was.preAllowed }
     if (c.askMeta) { const { [it.id]: _, ...rest } = c.askMeta; c.askMeta = Object.keys(rest).length ? rest : undefined }
     const plan = it.plan !== undefined
     // 바뀐 것이 있으면 「늘」은 받지 않고 한 번으로 (카드도 그때 「늘」을 숨긴다)
     const answer: AskAnswer = a === 'always' && (it.once || plan || !it.since || !nothingChanged(it.since)) ? 'allow' : a
     it.answer = answer
+    if (answer !== 'deny' && more.typed) it.typed = more.typed
     if (answer === 'deny' && more.note) it.note = clip(more.note, 2000)
     if (answer !== 'deny' && plan && more.mode) it.mode = more.mode
     if (answer === 'always' && meta) {
@@ -298,20 +304,11 @@ export class AgentChats extends AgentChatsRun {
       else if (meta.turnOn) c.auto = { ...autoOf({ write: c.write, mode: c.mode, ...(c.auto && { auto: c.auto }) }), [meta.turnOn]: true }
       else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: meta.key, label: meta.label }]
     }
-    const what = plan ? 'your plan' : `this call: ${it.tool} · ${it.summary}`
-    const who = !plan && it.by === 'central' ? 'The central conversation (not the user)' : 'The user' // 계획 카드는 사용자만 답한다 (11/30)
-    const changed = sinceText(it.since)
-    let prompt: string
-    if (answer === 'deny') {
-      prompt = `The app restarted while you were waiting for the user's answer about ${what}. ${who} declined${more.note ? ` and said: ${more.note}` : '.'} ${plan ? 'Revise the plan and ask again. Change nothing yet.' : 'Do not try it again in another way; continue without it or ask the user.'}\n\n${changed}`
-    } else if (plan) {
+    if (answer !== 'deny' && plan) {
       if (more.mode) { c.mode = more.mode; c.modeBy = 'pick' } // 승인 때 고른 단계는 직접 고른 것
       else if (c.mode === 'plan') c.mode = 'ask'
-      prompt = `The app restarted while your plan was waiting for approval. ${who} has now approved the plan; carry it out.\n\n${changed}\nCheck these changes first and adjust if they affect the plan.`
-    } else {
-      if (meta) c.preAllowed = { match: meta.match, key: meta.key }
-      prompt = `The app restarted while you were waiting for permission for ${what}. ${who} has now allowed it.\n\n${changed}\nFirst check that the call is still right given these changes. If it is, make exactly the same call again (same tool, same input); it will run once without asking. If something else is right now, do that instead; a different call asks the user again.`
-    }
+    } else if (answer !== 'deny' && meta) c.preAllowed = { match: meta.match, key: meta.key, ...(it.heavy && more.typed && { typed: true as const }) } // 무거운 카드는 친 문장이 있어야 (12/9)
+    const prompt = restoredPrompt(it, answer, more.note)
     const text = answer === 'deny' ? t('앱이 다시 켜지기 전에 물은 것을 거절했습니다', 'Declined what it asked before the app restarted') : t('앱이 다시 켜지기 전에 물은 것에 답했습니다. 이어 갑니다', 'Answered what it asked before the app restarted. Continuing')
     try { return this.send(c.id, { text }, prompt) } catch (e) { undo(); this.touch(c); throw e }
   }

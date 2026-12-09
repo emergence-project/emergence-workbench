@@ -466,6 +466,24 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: withAsks(body.chat) } : body })
       })
     }
+    if (name === 'agent-ask-heavy' && done) {
+      // 무거운 허락 카드 (12/9 할 일 31): 끝난 대화에 답할 지우기 카드 하나와, 문장을 쳐서 허락한 강제 올리기 카드 하나가 있는 것처럼 대화 응답만 바꾼다
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const push = { ko: 'git push --force origin claude/old-draft 실행', en: 'running git push --force origin claude/old-draft' }
+      const asks = [
+        { kind: 'ask', at, id: 'shot-heavy-done', tool: 'Bash', summary: 'git push --force origin claude/old-draft', does: 'outside', once: true, critical: 'outside', heavy: push, answer: 'allow', typed: en ? `The user allows ${push.en}` : `사용자는 ${push.ko}을 허용합니다` },
+        { kind: 'ask', at, id: 'shot-heavy-1', tool: 'Bash', summary: 'rm notes/kempe-old.md', does: 'delete', once: true, heavy: { ko: 'notes/kempe-old.md 삭제', en: 'deleting notes/kempe-old.md' } },
+      ]
+      const withAsks = (c) => (c.id === done ? { ...c, state: 'waiting', wait: 'ask', items: [...c.items, ...asks] } : c)
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: withAsks(body.chat) } : body })
+      })
+    }
     if (name.includes('agent-feedback-card') && central) {
       // 피드백 카드 (12/1): 중앙이 feedback_add로 남기려는 글이 카드로 떠 있는 것처럼(done은 올린 것 하나 · 올리지 않은 것 하나) 중앙 대화 응답만 바꾼다
       await page.goto('about:blank') // 앞 화면과 같은 주소라 새 문서로 열어야 대화를 다시 받는다 (고치던 글도 비운다)
@@ -871,6 +889,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
+    if (name === 'agent-ask-heavy') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
