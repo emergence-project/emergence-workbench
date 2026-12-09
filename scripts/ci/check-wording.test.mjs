@@ -31,7 +31,7 @@ test('늘면 실패, 줄면 max를 낮추라고 알리고, max가 없는 말은 
   assert.equal(compareTerms([{ avoid: '고침', use: '수정', max: 1 }], texts).problems.length, 1)
   assert.deepEqual(compareTerms([{ avoid: '고침', use: '수정', max: 3 }], texts), { problems: [], lower: ['"고침" 3 → 2'] })
   assert.deepEqual(compareTerms([{ avoid: '고침', use: '수정', max: 2 }, { avoid: '왜', use: '의의', whole: true, max: 1 }], texts), { problems: [], lower: [] })
-  assert.match(compareTerms([{ avoid: '고침', use: '수정', max: undefined }], texts).problems[0], /max가 없다/)
+  assert.match(compareTerms([{ avoid: '고침', use: '수정', max: undefined }], texts).problems[0] ?? '', /max가 없다/)
 })
 
 /** 저장소 모양의 임시 폴더에서 검사를 돌린다. 화면 글은 비우고, node_modules는 저장소의 것을 잇는다 */
