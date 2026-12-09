@@ -98,7 +98,7 @@ export function openContext(root: string, files: string[], ledger: CentralDecisi
   const about = [...new Map(files.flatMap((f) => aboutFind(entries, { file: f })).map((e) => [e.key, e])).values()]
   const related = ledger.filter((d) => mentions(d, about, files))
   return [
-    ...(about.length ? [`[Added by the app: the About sections (the app's source of truth) for the files this task names. Keep the change consistent with them and update them in the same PR if the behavior changes. Full text: pnpm agent:about <key>]`, ...about.slice(0, ABOUT_MAX).map((e) => aboutText(e))] : []),
+    ...(about.length ? [`[Added by the app: the About sections for the files this task names. Keep the change consistent with them. The About is frozen since 12/9: do not edit them; if the behavior changes, say so in your report. Full text: pnpm agent:about <key>]`, ...about.slice(0, ABOUT_MAX).map((e) => aboutText(e))] : []),
     ...(related.length ? ['[Added by the app: the user\'s lasting decisions on these, verbatim (intent ledger)]', ...related.map((d) => `${d.n}. (${d.date}) "${d.words}"`)] : []),
   ].join('\n\n')
 }

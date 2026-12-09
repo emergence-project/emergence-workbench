@@ -86,9 +86,9 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
     ...(o.feedback
       ? [`The app merges this conversation's pull request by the merge setting once CI is green: do not call ${APP_MERGE}. Except a pull request that touches a high-risk area (About › 「PR과 합치기」, the high-risk list): the app does not merge that one by itself. Say in your report that it is not merged and needs an independent review and a briefing for the user, and call ${APP_MERGE} only after you are told the user approved. ${RISK_MERGE}`]
       : [`When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main. For a pull request that touches a high-risk area (About › 「PR과 합치기」, the high-risk list), say so in your report first. ${RISK_MERGE}`]),
-    // 소개가 정본 (11/27): 고칠 기능의 절을 먼저. 읽은 파일의 절은 훅이 덧붙인다 (agentRunner.ts aboutHook)
-    'The app\'s About pages are its source of truth: before changing a feature, read its section with `pnpm agent:about <file you will change>` (or `pnpm agent:about` for the list). When you read or edit a file, the app adds the summary of the About section that covers it.',
-    `Update tests and docs that the change touches (about sections, uiNames.en.json, design-system.md) as ${o.guide ? 'the guidance' : 'AGENTS.md'} says; app_submit adds the PR number to the about sections you changed.`,
+    // 소개는 12/9부터 고정 (사용자 결정 「떼어 두기」): 참고로 읽고 고치지 않는다. 읽은 파일의 절은 훅이 덧붙인다 (agentRunner.ts aboutHook)
+    'Before changing a feature, read its About section for reference with `pnpm agent:about <file you will change>` (or `pnpm agent:about` for the list). When you read or edit a file, the app adds the summary of the About section that covers it. The About is frozen since 12/9 (user decision): do not edit about sections or apps/web/src/about/prs/; if the behavior no longer matches a section, say so in your report.',
+    `Update tests and docs that the change touches (uiNames.en.json, design-system.md) as ${o.guide ? 'the guidance' : 'AGENTS.md'} says.`,
     'Research projects are read-only here: do not change notes, records, tasks or problems.',
     ...(!o.screen && proposalsOn() ? [PROPOSAL_BRIEF] : []),
   ]
