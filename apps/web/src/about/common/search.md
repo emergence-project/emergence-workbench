@@ -31,7 +31,7 @@ code:
   - 보관한 기록을 누르면 기록 패널의 「보관」을 펼쳐 그 줄을 보입니다. 종류 필터가 걸려 있으면 풉니다.
   - 「보관 포함」을 켜면 보일 자리의 1/3은 보관한 기록 몫으로 남겨, 지금 기록이 많이 맞아도 보관한 기록이 보입니다.
   - 처음에는 6개를 보이고, 더 맞은 것이 있으면 「n개 더 보기」로 30개까지 펼칩니다. 그 뒤로는 수만 보입니다. 다른 것이 맞지 않은 채 기록을 찾는 동안에는 「기록 찾는 중…」이 보입니다.
-- 일지 글, 원고 · 노트 본문, 논문 · 그림 라이브러리, 지시 보고서는 아직 찾지 않습니다.
+- 일지 글, 원고 · 노트 본문, 논문 · 작업물 라이브러리, 지시 보고서는 아직 찾지 않습니다.
 - 지식 첫 화면 맨 위의 찾기 입력란은 **개념노트**(이름 · 다른 이름이 맞는 노트, 이름이 같으면 먼저)와 **본문**(낱말이 모두 든 줄)을 묶어 보이고, 엔터는 첫 노트를 엽니다. 개념노트를 찾는 다른 길은 [개념노트 찾기](#/about/f-library/finding)에 있습니다.
 ### 목적
 - 노트 · 기록 · 개념노트 · 사람이 여러 프로젝트와 라이브러리에 흩어져 있어, 어디에 두었는지 모르면 다시 찾기 어렵습니다.
@@ -64,7 +64,7 @@ code:
   - A click on an archived record opens "Archive" in the Records panel at that row. A kind filter there is cleared.
   - With "Include archived" on, a third of the shown rows is kept for archived records, so they show even when many current records match.
   - Six rows show at first; when more match, "Show n more" opens up to 30, and after that only the count shows. While records are searched and nothing else matched, "Searching records…" shows.
-- Journal text, manuscript and note bodies, the paper and figure libraries, and instruction reports are not searched yet.
+- Journal text, manuscript and note bodies, the paper and output libraries, and instruction reports are not searched yet.
 - The search box at the top of the Knowledge home shows **Concept notes** (notes whose name or other name matches, exact names first) and **In the text** (lines that contain every word) together, and Enter opens the first note. Other ways to find concept notes are in [Finding concept notes](#/about/f-library/finding).
 ### Purpose
 - Notes, records, concept notes and people are spread across many projects and libraries, so they are hard to find again when the user does not know where they put them.

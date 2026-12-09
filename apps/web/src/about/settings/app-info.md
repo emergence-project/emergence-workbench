@@ -54,7 +54,7 @@ code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server
 - The **app folder** is the git repository folder this app runs from. Automatic updates pull into it, so do not edit it.
 - The **work folder** is the folder where the user edits the app's code on this computer. Use it on a Mac that runs the live app from a separate clone that nobody edits. It is optional.
   - Write the work folder as an absolute path (`workFolder` in this computer's `config.yaml`); clearing it and saving removes it. Only a git repository cloned separately from the app folder is accepted, and the app never creates, moves or deletes that folder.
-  - With a work folder set, the central conversation and the app terminal start there, and neighboring repositories (other apps) are looked for next to it (after the app restarts). When none is set, it shows "None" and they start in the app folder.
+  - With a work folder set, the central conversation and the app terminal start there (after the app restarts). When none is set, it shows "None" and they start in the app folder.
   - If the folder is gone or is not a git repository, its row shows an orange dot and the reason ("Folder not found · starting in the app folder"), and the app falls back to the app folder.
   - An app installed from an installer has no app folder or work folder rows, and example mode shows a made-up app folder. The steps to move one computer are in `docs/mac-setup.ko.md`, "App folder and work folder".
 - The **update history** shows update, content, About and time. The update column is the PR number; only a commit pushed without a PR shows commit letters. Click a row to unfold its content and the full About text, and click again to fold it. PR numbers and About links go there.

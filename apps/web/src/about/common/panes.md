@@ -34,7 +34,7 @@ code:
   - 갈래 화면 탭의 ×는 그 화면을 열기 전에 보던 탭으로 돌아갑니다. 그 탭이 없으면 그 패널의 마지막 탭, 패널이 비었으면 옆 패널, 그것도 없으면 첫 화면입니다.
 - 사이드바나 링크로 무엇을 열면 지금 탭이 그 화면으로 바뀝니다(브라우저처럼). ⌘/Ctrl+클릭하면 새 탭으로 열립니다.
 - 오른쪽 레일은 가운데에 열린 것의 면(에이전트 대화 · 정보 · 기록 · 수정 검토)을 골라 오른쪽 사이드바만 바꿉니다. 켜진 패널을 다시 고르면 사이드바가 닫힙니다.
-  - 화면에 없는 패널은 고를 수 없습니다. 지식 · 논문 · 그림 · 소개는 정보와 에이전트 대화, 그 밖의 화면은 에이전트 대화만 있습니다. 수정 검토는 노트 · 개념노트를 열었을 때만 있습니다.
+  - 화면에 없는 패널은 고를 수 없습니다. 지식 · 논문 · 작업물 · 소개는 정보와 에이전트 대화, 그 밖의 화면은 에이전트 대화만 있습니다. 수정 검토는 노트 · 개념노트를 열었을 때만 있습니다.
 - 두 사이드바 모두 폭을 끌어 바꾸고(200–480px), 처음 폭으로 되돌릴 수 있습니다. 폭은 이 컴퓨터에 기억합니다. 오른쪽 사이드바(정보 · 기록 · 에이전트 패널)의 폭은 하나라, 한 화면에서 바꾸면 다른 화면의 오른쪽 사이드바도 그 폭입니다.
 - 어느 화면의 왼쪽 사이드바든 목록과 목차 두 보기를 둡니다. 목차는 가운데 화면의 제목들(노트나 지시 보고서는 그 절, 소개는 지금 쪽의 절, 그 밖의 화면은 구역 제목)이고, 지금 읽는 절을 스크롤을 따라 표시합니다. 고른 보기는 다른 노트를 열어도 그대로입니다.
 ### 목적
@@ -73,7 +73,7 @@ code:
   - The × on a section screen's tab goes back to the tab the user looked at before they opened that screen. If that tab is gone, it goes to the pane's last tab, then to the other pane, then to Home.
 - When the user opens something from a sidebar or a link, the current tab changes to it (like a browser). ⌘/Ctrl+click opens it in a new tab.
 - The right rail picks a view of what is open in the middle (agent conversation, Info, Records, Edit review) and changes only the right sidebar. Picking the lit panel again closes the sidebar.
-  - The user cannot pick a panel the screen does not have. Knowledge, Papers, Figures and About have Info and the agent conversation; other screens have only the agent conversation. Edit review is there only when a note or a concept note is open.
+  - The user cannot pick a panel the screen does not have. Knowledge, Papers, Outputs and About have Info and the agent conversation; other screens have only the agent conversation. Edit review is there only when a note or a concept note is open.
 - The user can drag both sidebars to change their width (200–480px) and reset them to the first width. The width is remembered on this computer. The right sidebar (Info, Records and Agent panels) has one width, so a change on one screen changes the right sidebar on the other screens too.
 - Every left sidebar has two views, list and Contents. Contents is the headings of the middle screen (the sections of a note or an instruction report, the sections of the current About page, the area headings of other screens), and it marks the section the user reads as they scroll. The chosen view stays when the user opens another note.
 ### Purpose
