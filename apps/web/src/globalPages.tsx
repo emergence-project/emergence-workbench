@@ -109,7 +109,8 @@ export const GLOBAL_PAGES: {
       ? <PapersHome info={p.library} rightOpen={p.rightOpen} onSaved={p.onSaved} layout={p.ui.layouts?.papers} onLayout={(next) => p.onLayout('papers', next)} />
       : <PapersPage filter={p.route.page === 'shelf' ? p.route.filter : undefined} open={p.route.page === 'shelf' ? p.route.open : undefined} rightOpen={p.rightOpen} onSaved={p.onSaved} />) },
   // 그림 라이브러리 (10/5, 10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로"). 10/6 L2: 첫 화면(FiguresHome)과 목록(FiguresPage)
-  { page: 'figures', label: '그림', name: t('그림', 'Figures'), aria: t('그림', 'Figures'), tip: t('그림 — 노트에서 함께 쓰는 tikz · svg 그림', 'Figures: tikz and svg figures shared across notes'), icon: Icon.figures, rail: 'top',
+  // 12/9 사용자 결정: 레일 이름 「그림」 → 「작업물」 (아이콘은 프로젝트 자료 › 작업물과 같게). 주소 #/figures · 저장 위치 figures/는 그대로
+  { page: 'figures', label: '작업물', name: t('작업물', 'Outputs'), aria: t('작업물', 'Outputs'), tip: t('작업물 — 노트에서 함께 쓰는 그림과 프로젝트의 그림 작업물', 'Outputs: figures shared across notes and the figure outputs of projects'), icon: Icon.outputs, rail: 'top',
     side: (p) => <FiguresSide filter={p.route.page === 'figures' ? (p.route.open ? figureListFilter() : p.route.filter) : undefined} list={isListRoute(p.route) || (p.route.page === 'figures' && !!p.route.open)} />,
     // 첫 화면의 라이브러리 정보, 그림 보기의 그림 정보 (11/29). 목록에는 고른 것이 없어 정보 칸이 없다
     right: (r) => r.page === 'figures' && (!!r.open || !isListRoute(r)),

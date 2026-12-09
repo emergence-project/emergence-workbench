@@ -93,8 +93,6 @@
 .ocard .kcard-fill .name-tag { gap: 0; font-size: 0; }
 
 /* 라이브러리로 올리기 창 */
-.out-promote { display: flex; flex-direction: column; gap: var(--sp-3); font-size: var(--fs-sm); }
-.out-promote .segmented { align-self: flex-start; }
 
 /* 에이전트 › 작업물 받은편지함 (12/8, OutputsInbox.tsx): 오른쪽 정보 칸은 그림 라이브러리와 같은 폭 */
 .stage.ob.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, 320px); }

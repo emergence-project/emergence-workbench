@@ -14,6 +14,9 @@
 .fg-cards { padding: var(--sp-4); }
 /* 그림 카드 (12/1 카드 틀 .kcard): 미리보기 칸에 그림(흰 종이), 상단줄 이름, 하단줄 형식 · 곳 · 쓰는 노트. 고른 카드는 틀의 바탕 */
 .fg-card .kcard-pv > .fg-pv { margin: 0; border-bottom: 0; }
+/* 라이브러리 › 작업물 › 프로젝트별의 작업물 카드 (12/9): 미리보기 칸은 그림 카드와 같은 높이, 작업물 미리보기(.out-pv)를 그 안에 */
+.fg-out-card > .kcard-pv { position: relative; height: 140px; background: var(--paper); }
+.fg-import { display: flex; flex-direction: column; gap: var(--sp-3); font-size: var(--fs-sm); }
 
 /* 미리보기: 그림 원본 색 그대로, 늘 흰 바탕 (다크 모드에서도 원본이 보이게) */
 .fg-pv { display: flex; align-items: center; justify-content: center; height: 140px; padding: var(--sp-3); margin-bottom: var(--sp-2); background: var(--paper); border-bottom: 1px solid var(--line); overflow: hidden; }

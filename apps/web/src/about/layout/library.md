@@ -17,8 +17,8 @@ summary:
 ### 구성요소
 - **지식** — 개념노트(여러 연구가 다시 쓰는 지식 하나)와, 개념노트 사이의 링크를 그린 지식 지도. 레일 › 지식에서 봅니다.
 - **논문** — 라이브러리의 논문과 책, 그 PDF, 문헌노트(논문 하나의 정리), 논문에 단 기록, 추천 논문. 프로젝트의 참고 자료도 논문 라이브러리로 이어집니다. 레일 › 논문에서 봅니다.
-- **작업물** — 노트에서 함께 쓰는 tikz · svg 등의 그림. 레일 › 그림에서 봅니다.
-- **분류** — 지식 · 논문 · 그림이 함께 쓰는 분류 나무. 항목마다 분류를 1–3개 붙입니다. 지식 · 논문 · 그림의 사이드바에서 봅니다.
+- **작업물** — 노트에서 함께 쓰는 tikz · svg 등의 그림과, 프로젝트의 그림 형식 작업물. 레일 › 작업물에서 봅니다.
+- **분류** — 지식 · 논문 · 그림이 함께 쓰는 분류 나무. 항목마다 분류를 1–3개 붙입니다. 지식 · 논문 · 작업물의 사이드바에서 봅니다.
 ### 지킬 것
 - 정의는 한 곳에만 씁니다. 한 연구에서만 쓰는 것은 그 연구 저장소에, 두 연구 이상이 쓰는 것은 라이브러리에 둡니다.
 - 프로젝트 그림이 같은 이름의 공용 그림보다 앞섭니다.
@@ -27,6 +27,7 @@ summary:
 - 2026-11-08 같은 GitHub 계정의 여러 컴퓨터가 같은 프로젝트 · 라이브러리 · 논문을 본다(#391).
 - 2026-11-28 지식 · 문헌 · 그림은 본체 저장소에 둔다(#782). 까닭: 다른 기능이 읽는 파일 형식의 주인은 본체다.
 - 2026-11-30 개념노트 · 논문 · 그림의 정보 패널을 문서 하나의 양식으로 맞춘다(#832, #834, #836). 까닭: 사용자 결정 「화면 결정 모음」 8d–8f.
+- 2026-12-09 레일 「그림」을 「작업물」로 부른다(사용자 결정). 프로젝트의 그림 형식 작업물도 라이브러리 › 작업물 › 프로젝트별에서 보고 공용으로 가져온다. 저장 위치 `figures/`와 주소는 그대로다.
 
 <!-- en -->
 - The library is one library repository that the `library:` setting points to. Concept notes are in `concepts/`, literature notes in `papers/`, the list of papers in `papers.yaml`, the bibliography in `references.bib`, figures in `figures/`, study in `study/`, subjects in `subjects.yaml`, shared LaTeX headers in `preamble/`, and the records of concept notes and papers in `workbench/comments/`. Format: `docs/repo-format.md` §10.
@@ -38,8 +39,8 @@ summary:
 ### Components
 - **Knowledge** — concept notes (one piece of knowledge that several projects use again) and the knowledge map that draws the links between them. Seen in Rail › Knowledge.
 - **Papers** — the papers and books in the library, their PDFs, literature notes (the summary of one paper), the records on papers, and recommended papers. The reference materials of a project also lead to the paper library. Seen in Rail › Papers.
-- **Outputs** — figures such as tikz and svg that notes share. Seen in Rail › Figures.
-- **Subjects** — one subject tree that knowledge, papers and figures share. Each item carries one to three subjects. Seen in the sidebars of Knowledge, Papers and Figures.
+- **Outputs** — figures such as tikz and svg that notes share, and the figure outputs of projects. Seen in Rail › Outputs.
+- **Subjects** — one subject tree that knowledge, papers and figures share. Each item carries one to three subjects. Seen in the sidebars of Knowledge, Papers and Outputs.
 ### Keep
 - Write a definition in one place only. What one research project uses goes in that project's repository; what two or more use goes in the library.
 - A project figure wins over a shared figure of the same name.
@@ -48,3 +49,4 @@ summary:
 - 2026-11-08 All computers of the same GitHub account see the same projects, library and papers (#391).
 - 2026-11-28 Knowledge, literature and figures stay in the core repositories (#782). Why: the core owns the file formats that other features read.
 - 2026-11-30 The Info panels of concept notes, papers and figures use one document form (#832, #834, #836). Why: the user's decision "screen decisions" 8d–8f.
+- 2026-12-09 Rail › Figures is called Outputs (user decision). The figure outputs of projects also show in Library › Outputs › By project, and the user imports them to the shared figures. The `figures/` folder and the addresses stay the same.

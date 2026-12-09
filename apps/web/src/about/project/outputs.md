@@ -62,6 +62,7 @@ mcp: [list_outputs, add_output]
 - 2026-12-02 에이전트 대화 목록의 「작업물」 받은 편지함과 대화 안 작업물 카드는 다음 업데이트로 미룬다(#993).
 - 2026-12-08 에이전트 대화 목록의 「작업물」 줄 · 받은편지함과 대화 안 작업물 카드를 만든다(12/2 시안 F 안 A). 까닭: 관리는 프로젝트마다 하고, 받은편지함은 기다림만 모아 사용자 차례를 한곳에서 본다. 앱 작업물(시안 · 앱 보고서)은 `add_output`이 프로젝트만 받아 빼 둔다.
 - 2026-12-09 작업물은 파일(사람이 보는 결과)과 데이터(다시 계산에 쓰는 결과)로 나누고, 갈래와 형식은 앱이 확장자로 정한다(사용자 결정). 카드는 종류 대신 확장자를 보인다. 까닭: 옛 종류(그림 · 데이터 · 보고서 · 시안)는 형식과 목적이 섞여, 같은 pdf가 보고서도 그림도 됐다. 옛 `kind`는 읽기만 한다.
+- 2026-12-09 작업물 화면 · 정보 패널 · 받은편지함에서 「라이브러리로 올리기」를 뺀다. 라이브러리가 그림 형식 작업물을 가져온다(사용자 결정, 「작업물을 공용 그림으로 가져오기」).
 
 <!-- en -->
 - Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `add_output` instead of leaving only a path in the conversation, the app moves it to `workbench/outputs/<date>-<name>/` (a git-tracked file is copied) and writes the info file `output.yaml`.
@@ -96,3 +97,4 @@ mcp: [list_outputs, add_output]
 - 2026-12-02 The Outputs inbox in the agent conversation list and output cards inside conversations wait for a later update (#993).
 - 2026-12-08 Build the "Outputs" row and inbox in the agent conversation list and the output cards inside conversations (12/2 mockup F, option A). Reason: management stays per project, and the inbox gathers only waiting outputs so the user sees their turn in one place. App outputs (mockups, app reports) are left out because `add_output` only takes projects.
 - 2026-12-09 Outputs are split into files (results a person looks at) and data (results reused in computation), and the app sets the group and the format from the file extension (user decision). Cards show the extension instead of the kind. Reason: the old kinds (figure, data, report, mockup) mixed format and purpose, so the same pdf was a report or a figure. The old `kind` is only read.
+- 2026-12-09 The Outputs screen, the Info panel and the inbox no longer have "Add to the library". The library imports figure outputs instead (user decision, see "Importing outputs as shared figures").

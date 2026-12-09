@@ -9,7 +9,6 @@ import { qk } from './queries'
 import { plural, t } from './i18n'
 import { bytes } from './outputsView'
 import type { MoreItem } from './parts/MoreMenu'
-import { askPromote } from './OutputPromote'
 import { Button } from './parts/Button'
 
 // ---------- 삭제를 물을 것 (카드 메뉴 · 선택 줄 · 정보 칸이 열고, 작업물 화면이 창을 그린다) ----------
@@ -51,8 +50,7 @@ export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>)
     o.state === 'archived'
       ? { label: t('보관에서 꺼내기', 'Unarchive'), ui: '작업물 꺼내기', onClick: () => void a.unarchive([o]) }
       : { label: t('보관', 'Archive'), ui: '작업물 보관', disabled: o.uses.length > 0, desc: o.uses.length ? t('근거로 쓰이는 동안은 보관하지 않습니다', 'Not while it is used as evidence') : undefined, onClick: () => void a.archive([o]) },
-    { label: t('라이브러리로 올리기', 'Add to the library'), ui: '작업물 올리기', divider: true, onClick: () => askPromote(o.id) },
-    { label: t('폴더에서 보기', 'Show in folder'), ui: '작업물 폴더에서 보기', onClick: () => void a.reveal(o) },
+    { label: t('폴더에서 보기', 'Show in folder'), ui: '작업물 폴더에서 보기', divider: true, onClick: () => void a.reveal(o) },
     { label: t('기본 앱으로 열기', 'Open in the default app'), ui: '작업물 열기', disabled: !!o.missing, onClick: () => void a.open(o) },
     { label: t('삭제', 'Delete'), ui: '작업물 삭제', danger: true, divider: true, disabled: o.uses.length > 0, desc: o.uses.length ? t('근거로 쓰이는 동안은 삭제할 수 없습니다', 'Cannot delete while it is used as evidence') : undefined, onClick: () => askDelete([o.id]) },
   ]

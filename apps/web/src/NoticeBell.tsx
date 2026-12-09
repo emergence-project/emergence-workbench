@@ -228,7 +228,7 @@ export function NoticeBell() {
   const every = useMemo(() => noticesOf({ chats, feedback: fb, errors: store.get(ERRORS, []), records, tidy, issues, counts, update: update ?? undefined, stuck, reviews, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, update, stuck, reviews, errorsTick, agentSeen])
   // 읽은 소식은 목록에서 빠진다
   const all = useMemo(() => unread(every, seen), [every, seen])
-  const placeName = (id: string) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App fixes') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('그림 라이브러리', 'Figure library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)
+  const placeName = (id: string) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App fixes') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('작업물 라이브러리', 'Output library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)
   const placeIcon = (id: string) => (PLACE_ICON[id] ? <span className="tb-bell-pi" aria-hidden>{PLACE_ICON[id]}</span> : <i className="tb-bell-pc" style={{ background: projectColor(id) }} aria-hidden />)
   // 읽지 않은 소식 (끝날 때까지 남는 소식은 읽은 뒤에도 목록에 남지만 새것은 아니다)
   const fresh = (n: Notice) => !n.need && !seen.includes(n.key)

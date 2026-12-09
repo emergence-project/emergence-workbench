@@ -4,6 +4,7 @@
  * 파일 형식은 docs/repo-format.md, 여기는 앱 서버와 화면 사이의 모양이다.
  */
 import { z } from 'zod'
+import { OUTPUT_PREVIEWS } from './outputs.js'
 
 export const FIGURE_KINDS = ['tikz', 'svg', 'png', 'jpg', 'pdf'] as const
 /** 공용 그림의 scope (나머지는 프로젝트 id) */
@@ -50,7 +51,38 @@ export const FigureBrief = z.object({
   stats: z.object({ tikz: z.number(), svg: z.number(), photo: z.number(), pdf: z.number(), unused: z.number(), unclassified: z.number().optional() }).strict(),
   store: z.object({ library: z.number(), projects: z.number(), inProjects: z.number() }).strict(),
 }).strict()
-/** PUT /figures/upload */
+/** 공용 그림을 가져온 곳 (figures.yaml의 from, 12/9): 프로젝트 · 작업물 · 가져온 판 */
+export const FigureFrom = z.object({ project: z.string(), output: z.string(), v: z.number() }).strict()
+/**
+ * 그림 형식인 프로젝트 작업물 하나 (12/9 사용자 결정 「라이브러리 › 작업물 › 프로젝트별」): 라이브러리 화면이 그 프로젝트 줄에 보인다.
+ * 상태(기다림 · 확인함)는 싣지 않는다: 상태는 프로젝트 화면의 것이다
+ */
+export const FigureOutput = z.object({
+  /** 프로젝트 id · 이름 */
+  rid: z.string(),
+  project: z.string(),
+  /** 작업물 폴더 이름 */
+  id: z.string(),
+  /** 지금 판의 파일 이름 · 확장자(점 없이, 소문자) · 그림 종류 */
+  file: z.string(),
+  ext: z.string(),
+  kind: z.enum(FIGURE_KINDS),
+  description: z.string().optional(),
+  /** 지금 판 */
+  v: z.number(),
+  size: z.number(),
+  updated: z.string(),
+  /** 미리보기 (작업물 계약과 같은 값, 파일은 작업물의 file 주소) */
+  preview: z.enum(OUTPUT_PREVIEWS),
+  text: z.string().optional(),
+  /** 공용 그림으로 가져옴: 그 그림 id와 가져온 판 */
+  pulled: z.object({ id: z.string(), v: z.number() }).strict().optional(),
+  /** 가져온 판보다 새 판이 있음 */
+  newer: z.literal(true).optional(),
+}).strict()
+/** GET /figures/outputs[?rid=] */
+export const FigureOutputList = z.object({ outputs: z.array(FigureOutput) }).strict()
+/** PUT /figures/upload · POST /figures/import */
 export const FigureAdded = z.object({ id: z.string() }).strict()
 /** PATCH /figures/meta · POST /figures/open */
 export const FigureOk = z.object({ ok: z.literal(true) }).strict()
@@ -62,6 +94,19 @@ export const FigureMetaBody = z.object({ id: z.string(), name: z.string().option
 /** reveal: Finder에서 보기 (없으면 맥 기본 앱으로 연다) */
 export const FigureOpenBody = z.object({ id: z.string(), reveal: z.boolean().optional() })
 
+/**
+ * POST /figures/import: 프로젝트 작업물의 지금 판을 공용 그림(라이브러리 figures/)으로 가져온다 (12/9).
+ * file = 공용 그림의 파일 이름 (없으면 작업물의 파일 이름, 확장자는 같아야). replace = 이 작업물에서 가져온 그림을 새 판으로 바꾼다
+ */
+export const FigureImportBody = z.object({
+  rid: z.string(),
+  output: z.string(),
+  file: z.string().max(120).optional(),
+  name: z.string().max(200),
+  description: z.string().max(1000).optional(),
+  replace: z.boolean().optional(),
+})
+
 export type FigureKind = (typeof FIGURE_KINDS)[number]
 export type FigureUse = z.infer<typeof FigureUse>
 export type FigureRow = z.infer<typeof FigureRow>
@@ -70,5 +115,9 @@ export type FigureList = z.infer<typeof FigureList>
 export type FigureBrief = z.infer<typeof FigureBrief>
 export type FigureAdded = z.infer<typeof FigureAdded>
 export type FigureOk = z.infer<typeof FigureOk>
+export type FigureFrom = z.infer<typeof FigureFrom>
+export type FigureOutput = z.infer<typeof FigureOutput>
+export type FigureOutputList = z.infer<typeof FigureOutputList>
+export type FigureImportBody = z.input<typeof FigureImportBody>
 export type FigureMetaBody = z.input<typeof FigureMetaBody>
 export type FigureOpenBody = z.input<typeof FigureOpenBody>

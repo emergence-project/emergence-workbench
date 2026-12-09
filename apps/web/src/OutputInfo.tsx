@@ -4,7 +4,6 @@ import { Icon } from './icons'
 import { t } from './i18n'
 import { go } from './router'
 import { OutputPreview, VersionWho } from './OutputPreview'
-import { askPromote } from './OutputPromote'
 import { askDelete, useOutputActions } from './outputActions'
 import { bytes, GROUP_LABEL, STATE_LABEL, STATE_TIP, useOutputs, usePickedOutput, whenLong } from './outputsView'
 import { EmptyBox } from './parts/Empty'
@@ -66,7 +65,6 @@ function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; place?: st
       {used && <p className="out-hint">{t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted')}</p>}
       <div className="out-btns">
         <Button data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</Button>
-        <Button data-ui="작업물 정보 올리기" onClick={() => askPromote(o.id)}>{t('라이브러리로 올리기', 'Add to the library')}</Button>
         {!o.missing && <Button data-ui="작업물 열기" onClick={() => void a.open(o)}>{t('열기', 'Open')}</Button>}
       </div>
     </div>

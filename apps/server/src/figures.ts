@@ -39,10 +39,10 @@ export type FigureSource = Omit<FigureRow, 'uses' | 'subjects' | 'subjectsHash'>
 /** skip: 그림으로 보이지 않을 파일 (프로젝트 카드 그림, 저장소 기준) */
 interface Folder { scope: string; dir: string; repo: string; skip?: string }
 
-const kindOf = (file: string): FigureKind | undefined => KINDS[path.extname(file).toLowerCase() as keyof typeof KINDS]
-const stemOf = (file: string) => file.slice(0, file.length - path.extname(file).length)
+export const kindOf = (file: string): FigureKind | undefined => KINDS[path.extname(file).toLowerCase() as keyof typeof KINDS]
+export const stemOf = (file: string) => file.slice(0, file.length - path.extname(file).length)
 /** 파일 이름: 글자 · 숫자 · 한글 · 공백 · ._-()만, 점으로 시작하지 않게 */
-const SAFE_FILE = /^(?!\.)[\p{L}\p{N} ._()-]{1,120}$/u
+export const SAFE_FILE = /^(?!\.)[\p{L}\p{N} ._()-]{1,120}$/u
 
 function folders(registry: Registry): Folder[] {
   const out: Folder[] = []
@@ -61,10 +61,10 @@ function folders(registry: Registry): Folder[] {
   return out
 }
 
-type FigureMeta = Record<string, { name?: string; description?: string; subjects?: unknown }>
+type FigureMeta = Record<string, { name?: string; description?: string; subjects?: unknown; from?: unknown }>
 
 /** figures.yaml (보여 주기용: 못 읽는 파일·항목은 빈 것으로 본다. 고치기는 setFigureMeta가 따로 엄격히 읽는다) */
-function readMeta(dir: string): FigureMeta {
+export function readMeta(dir: string): FigureMeta {
   const f = path.join(dir, FIGURES_META)
   if (!fs.existsSync(f)) return {}
   try {
@@ -229,13 +229,53 @@ export function addFigure(registry: Registry, scope: unknown, name: unknown, bod
 /** 이름과 설명 (figures.yaml). 빈 글은 지운다 */
 export function setFigureMeta(registry: Registry, id: unknown, patch: { name?: unknown; description?: unknown }): void {
   const { folder, file } = figureFile(registry, id)
-  const f = path.join(folder.dir, FIGURES_META)
-  // 다른 그림의 항목·주석은 그대로 두고 이 그림의 항목만 고친다
+  writeFigureMeta(folder.dir, file, patch)
+}
+
+/** 가져온 곳 (figures.yaml의 from, 12/9): 그 프로젝트 작업물의 몇째 판을 가져왔는지 */
+export interface FigureFrom { project: string; output: string; v: number }
+
+/** figures.yaml의 from 칸을 읽는다 (꼴이 다르면 없는 것으로) */
+export function fromOf(entry: unknown): FigureFrom | undefined {
+  const f = isPlainObject(entry) ? entry.from : undefined
+  if (!isPlainObject(f)) return undefined
+  const v = Number(f.v)
+  return typeof f.project === 'string' && typeof f.output === 'string' && Number.isInteger(v) && v > 0 ? { project: f.project, output: f.output, v } : undefined
+}
+const isPlainObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
+
+/** 그림 이름으로 쓸 글 (공백을 하나로). [ ] | #는 노트의 ![[이름]]과 부딪혀 거절 */
+export function figureName(v: unknown): string {
+  if (typeof v !== 'string') throw new WorkbenchError(400, tl('name는 글이어야 합니다', 'name must be text'))
+  const t = v.replace(/\s+/g, ' ').trim()
+  if (/[[\]|#]/.test(t)) throw new WorkbenchError(400, tl('이름에 [ ] | #는 쓸 수 없습니다 (노트의 ![[이름]]과 부딪힘)', 'Names cannot contain [ ] | # (they clash with ![[name]] in notes)'))
+  return t
+}
+
+/** 같은 폴더의 figures.yaml을 엄격히 읽는다: 못 읽으면 고치지 않고 거절 */
+function metaDoc(dir: string) {
+  const f = path.join(dir, FIGURES_META)
   const doc = fs.existsSync(f) ? YAML.parseDocument(fs.readFileSync(f, 'utf8')) : new YAML.Document({})
   if (doc.errors.length) throw new WorkbenchError(422, tl(`${FIGURES_META}을 읽을 수 없어 고치지 않았습니다. 파일의 YAML을 먼저 고쳐 주세요`, `Could not read ${FIGURES_META}, so nothing was changed. Fix the YAML in the file first`))
   if (doc.contents != null && !YAML.isMap(doc.contents)) {
     throw new WorkbenchError(422, tl(`${FIGURES_META}이 '파일 이름: {name, description}' 꼴이 아니어서 고치지 않았습니다`, `${FIGURES_META} is not in the form 'file name: {name, description}', so nothing was changed`))
   }
+  return { f, doc }
+}
+
+/** 이 그림의 figures.yaml 항목 (엄격히 읽은 값, 없으면 undefined). 가져오기가 from을 본다 */
+export function figureEntry(dir: string, file: string): Record<string, unknown> | undefined {
+  const { doc } = metaDoc(dir)
+  const v = doc.toJS()?.[file] as unknown
+  return isPlainObject(v) ? v : undefined
+}
+
+/**
+ * figures.yaml의 한 그림 항목만 고친다: 다른 그림의 항목 · 모르는 칸 · 주석은 그대로.
+ * 빈 글은 그 칸을 지우고, from이 있으면 가져온 곳을 적는다 (가져오기 · figureImports.ts)
+ */
+export function writeFigureMeta(dir: string, file: string, patch: { name?: unknown; description?: unknown; from?: FigureFrom }): void {
+  const { f, doc } = metaDoc(dir)
   const prev = doc.get(file, true)
   // 'a.svg:'처럼 값이 빈 항목은 없는 것으로 본다
   if (YAML.isScalar(prev) && prev.value == null) doc.delete(file)
@@ -246,11 +286,11 @@ export function setFigureMeta(registry: Registry, id: unknown, patch: { name?: u
     const v = patch[k]
     if (v === undefined) continue
     if (typeof v !== 'string') throw new WorkbenchError(400, tl(`${k}는 글이어야 합니다`, `${k} must be text`))
-    const t = k === 'name' ? v.replace(/\s+/g, ' ').trim() : v.trim()
-    if (k === 'name' && /[[\]|#]/.test(t)) throw new WorkbenchError(400, tl('이름에 [ ] | #는 쓸 수 없습니다 (노트의 ![[이름]]과 부딪힘)', 'Names cannot contain [ ] | # (they clash with ![[name]] in notes)'))
+    const t = k === 'name' ? figureName(v) : v.trim()
     if (t && !(k === 'name' && t === stemOf(file))) doc.setIn([file, k], t)
     else if (doc.hasIn([file, k])) doc.deleteIn([file, k])
   }
+  if (patch.from) doc.setIn([file, 'from'], doc.createNode({ project: patch.from.project, output: patch.from.output, v: patch.from.v }))
   const entry = doc.get(file)
   if (YAML.isMap(entry) && !entry.items.length) doc.delete(file)
   const empty = doc.contents == null || (YAML.isMap(doc.contents) && !doc.contents.items.length)

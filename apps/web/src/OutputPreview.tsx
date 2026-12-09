@@ -39,7 +39,10 @@ export function pageText(html: string): string {
   return [...(title && !body.some((l) => l.replace(/^# /, '') === title) ? [`# ${title}`] : []), ...body].join('\n')
 }
 
-export function OutputPreview({ rid, o }: { rid: string; o: OutputRow }) {
+/** 미리보기에 쓰는 칸만 (라이브러리 › 작업물의 카드도 같은 미리보기를 쓴다) */
+export type OutputPreviewData = Pick<OutputRow, 'id' | 'updated' | 'preview' | 'ext'> & Partial<Pick<OutputRow, 'text' | 'missing'>>
+
+export function OutputPreview({ rid, o }: { rid: string; o: OutputPreviewData }) {
   const url = outputsApi(rid).fileUrl(o.id, undefined, o.updated)
   if (o.missing || o.preview === 'none') return <div className="out-pv out-pv-none"><span className="out-pv-ico" aria-hidden>{Icon.outputs}</span><span>{o.missing ? t('파일이 폴더에 없음', 'File missing from the folder') : t('미리보기 없음', 'No preview')}</span></div>
   if (o.preview === 'image') return <div className="out-pv out-pv-img"><img src={url} alt="" loading="lazy" draggable={false} /></div>

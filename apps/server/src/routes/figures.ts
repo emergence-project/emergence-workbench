@@ -1,4 +1,4 @@
-// 그림 라이브러리 (왼쪽 띠 "그림")
+// 그림 라이브러리 (레일 「작업물」, 12/9 「그림」에서 이름을 바꿈. 주소 · 저장 위치는 그대로)
 import { matchesSubject } from '../subjects.js'
 import { figureBrief } from '../figures.js'
 import type { FastifyInstance } from 'fastify'
@@ -9,6 +9,7 @@ import path from 'node:path'
 import * as H from '@rw/core/contract/history'
 import { lastChangeOf, yamlEntryLines } from '../fileHistory.js'
 import { addFigure, FIGURES_META, figureFile, setFigureMeta, tikzSvg } from '../figures.js'
+import { importOutputFigure, listFigureOutputs } from '../figureImports.js'
 import { openWithSystem, revealInFinder } from '../materials.js'
 import type { RouteContext } from './context.js'
 
@@ -55,6 +56,14 @@ export function registerFigures(app: FastifyInstance, ctx: RouteContext): void {
     const { abs, folder, file } = figureFile(registry, req.query.id)
     const rel = (p: string) => path.relative(folder.repo, p).split(path.sep).join('/')
     return lastChangeOf(folder.repo, [{ rel: rel(abs) }, { rel: rel(path.join(folder.dir, FIGURES_META)), block: yamlEntryLines(file) }])
+  })
+  /** 그림 형식인 프로젝트 작업물 (12/9 라이브러리 › 작업물 › 프로젝트별): 모든 프로젝트 또는 ?rid=, 가져온 것은 pulled · 새 판이 있으면 newer */
+  app.get<{ Querystring: { rid?: string } }>('/api/figures/outputs', replies(C.FigureOutputList), async (req): Promise<C.FigureOutputList> =>
+    listFigureOutputs(registry, ctx.wbOf, req.query.rid))
+  /** 작업물을 공용 그림으로 가져오기: { rid, output, file?, name, description?, replace? } (figures.yaml에 from을 적는다) */
+  app.post('/api/figures/import', replies(C.FigureAdded), async (req): Promise<C.FigureAdded> => {
+    const b = parseBody(C.FigureImportBody, req.body)
+    return importOutputFigure(registry, ctx.wbOf(b.rid), b)
   })
   /** 원본 고치기: 맥의 기본 앱으로 연다 · Finder에서 보기 */
   app.post('/api/figures/open', replies(C.FigureOk), async (req): Promise<C.FigureOk> => {
