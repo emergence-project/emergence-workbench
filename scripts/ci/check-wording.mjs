@@ -1,16 +1,17 @@
 // 화면 문구 검사 (docs/design-system.md 5절 "풀어 쓴 말", 10/30): 화면 글에 풀어 쓴 말이 늘지 않게 한다.
-// 용어집은 scripts/ci/wording.json. 말마다 지금 남은 수(max)보다 많아지면 실패하고, 줄었으면 max를 낮추라고 알린다.
+// 피할 말은 두 곳에서 온다. 하나는 용어집 scripts/ci/wording.json의 terms다. 다른 하나는 이름 사전 docs/names.yaml의 avoid.ko다(12/9 사용자 결정).
+// 사전의 말 가운데 괄호로 뜻을 단 말 · 한 글자 말 · 사전의 이름인 말은 글로 가릴 수 없어 건너뛰고, 건너뛴 말을 한 줄로 알린다.
+// 두 곳에 다 있는 말은 용어집 terms가 맡는다(한 번만 센다).
+// 수는 wording.json 한 곳에 둔다: terms는 말마다 max, 사전의 말은 names의 { 말: max }. 지금 남은 수보다 많아지면 실패하고, 줄었으면 max를 낮추라고 알린다.
+// 사전의 셀 말에 max가 없거나, names에 셀 말이 아닌 것이 남으면 실패한다. 순수 함수는 wording-lib.mjs에 있다.
 // 보는 글: 화면 코드(.ts · .tsx)의 한국어 글자(문자열 · 템플릿 · JSX 글). 소개 본문(about/)과 data-ui 값(부품에 넘기는 ui 포함), 주석, 테스트는 보지 않는다.
 import { readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-
-const ts = createRequire(new URL('../../apps/web/package.json', import.meta.url))('typescript')
-const root = new URL('../../apps/web/src/', import.meta.url).pathname
-const { terms } = JSON.parse(readFileSync(new URL('./wording.json', import.meta.url), 'utf8'))
+import { compareTerms, nameTerms } from './wording-lib.mjs'
 
 /** @returns {{ where: string, text: string }[]} */
-function screenTexts() {
+function screenTexts(ts, root) {
   const files = []
   const walk = (dir) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -39,18 +40,19 @@ function screenTexts() {
   return out
 }
 
-const texts = screenTexts()
-const problems = []
-const lower = []
-for (const term of terms) {
-  const hits = texts.filter(({ text }) => (term.whole ? text === term.avoid : text.includes(term.avoid)))
-  if (hits.length > term.max) problems.push(`"${term.avoid}" → "${term.use}" ${hits.length}곳 (남은 수 ${term.max}보다 많다)\n` + hits.map((h) => `    ${h.where}  ${h.text.slice(0, 120)}`).join('\n'))
-  else if (hits.length < term.max) lower.push(`"${term.avoid}" ${term.max} → ${hits.length}`)
-}
+const ts = createRequire(new URL('../../apps/web/package.json', import.meta.url))('typescript')
+const YAML = createRequire(new URL('../../apps/server/package.json', import.meta.url))('yaml')
+const root = new URL('../../apps/web/src/', import.meta.url).pathname
+const { terms, names: maxes = {} } = JSON.parse(readFileSync(new URL('./wording.json', import.meta.url), 'utf8'))
+const fromNames = nameTerms(YAML.parse(readFileSync(new URL('../../docs/names.yaml', import.meta.url), 'utf8')), terms, maxes)
+console.log(`이름 사전에서 건너뛴 말 ${fromNames.skipped.length}가지: ${fromNames.skipped.join(' · ')}`)
+const all = [...terms, ...fromNames.terms]
+const { problems, lower } = compareTerms(all, screenTexts(ts, root))
+if (fromNames.stale.length) problems.push(`scripts/ci/wording.json names에 사전의 셀 말이 아닌 것이 있다. 지운다: ${fromNames.stale.join(' · ')}`)
 if (lower.length) console.warn(`줄었다: scripts/ci/wording.json의 max를 낮춘다 (${lower.join(' · ')})`)
 if (problems.length) {
-  console.error(`풀어 쓴 화면 문구 ${problems.length}가지가 늘었다. 용어집의 쓸 말로 적는다 (docs/design-system.md 5절):\n` + problems.join('\n'))
+  console.error(`화면 문구 검사 실패 ${problems.length}가지. 용어집이나 이름 사전의 쓸 말로 적는다 (docs/design-system.md 5절):\n` + problems.join('\n'))
   process.exit(1)
 }
-const left = terms.reduce((n, t) => n + t.max, 0)
-console.log(`화면 문구 검사 통과: 용어집 ${terms.length}가지${left ? `, 아직 남은 곳 ${left}` : ''}`)
+const left = all.reduce((n, t) => n + t.max, 0)
+console.log(`화면 문구 검사 통과: 용어집 ${terms.length}가지 · 이름 사전 ${fromNames.terms.length}가지${left ? `, 아직 남은 곳 ${left}` : ''}`)
