@@ -90,6 +90,6 @@ export function guideSkills(kind: GuideKind, repo?: string, root = appFile('')):
   const user = userSkills().map((s) => s.id)
   const dir = kind === 'central' ? undefined : kind === 'project' ? repo : root
   const sections = new Map(kind === 'project' ? [] : readAboutEntries(root).entries.flatMap((e) => (e.md.skill ? [[e.md.skill, e.key] as const] : [])))
-  const list = dir ? repoSkills(dir).filter((s) => !user.includes(s.id)) : []
+  const list = dir ? repoSkills(dir, kind !== 'outside' && dir === root).filter((s) => !user.includes(s.id)) : []
   return { user, repo: list.map((s) => { const section = sections.get(s.id); return { name: s.id, ...(section && { section }) } }) }
 }

@@ -41,7 +41,7 @@ jobs:
           # 이 API는 파일을 3000개까지만 준다. 넘으면 문서만 바뀐 PR로 보지 않는다
           n=$(gh api "repos/$REPO/pulls/$PR" --jq .changed_files)
           [ "$n" -lt 3000 ] || { echo code=true >> "$GITHUB_OUTPUT"; exit 0; }
-          code=$( { printf '%s\n' "$files" | grep -Ev '^docs/|\.md$'; printf '%s\n' "$files" | grep -E '^(fixtures|templates|apps/web/src/about|\.claude/skills|\.agents/skills)/|^(AGENTS|CLAUDE)\.md$'; } || true)
+          code=$( { printf '%s\n' "$files" | grep -Ev '^docs/|\.md$'; printf '%s\n' "$files" | grep -E '^(fixtures|templates|apps/web/src/about|\.claude/skills|\.agents/skills|app-guide)/|^(AGENTS|CLAUDE)\.md$'; } || true)
           if [ -n "$code" ]; then echo code=true; else echo code=false; fi >> "$GITHUB_OUTPUT"
 
   check:
