@@ -250,7 +250,7 @@ async function removeOne(d: TidyDeps, r: Root, name: string): Promise<TidyResult
   }
   let branchDeleted: boolean | undefined
   if (w.branch) {
-    // 확인한 그 커밋에 그대로 있을 때만 (그사이 가지가 나아갔으면 둔다)
+    // 확인한 그 커밋에 그대로 있을 때만 (그사이 브랜치가 나아갔으면 둔다)
     const tip = await quiet(r.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${w.branch}`])
     branchDeleted = tip === seen.head && !DEFAULTS.includes(w.branch) && await git(r.root, ['branch', '-D', '--', w.branch]).then(() => true, () => false)
   }
