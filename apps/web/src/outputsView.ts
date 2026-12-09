@@ -1,7 +1,7 @@
 // 작업물 화면의 순수 계산과 화면끼리 나누는 작은 상태 (12/2 「작업물 · Outputs」, docs/repo-format.md §17)
 import { useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { outputsApi, type OutputKind, type OutputRow, type OutputState } from './api'
+import { outputsApi, type OutputGroup, type OutputRow, type OutputState } from './api'
 import { qk } from './queries'
 import { t } from './i18n'
 
@@ -47,17 +47,17 @@ const localMinute = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${
 
 // ---------- 이름 ----------
 
-/** 필터 메뉴의 차례 (core 계약의 OUTPUT_KINDS와 같은 값: 화면은 계약의 타입만 가져와 zod를 번들에 넣지 않는다) */
-export const OUTPUT_KINDS_UI: readonly OutputKind[] = ['figure', 'data', 'report', 'mockup', 'other']
+/** 필터 메뉴의 차례 (core 계약의 OUTPUT_GROUPS와 같은 값: 화면은 계약의 타입만 가져와 zod를 번들에 넣지 않는다) */
+export const OUTPUT_GROUPS_UI: readonly OutputGroup[] = ['file', 'data']
 export const OUTPUT_STATES_UI: readonly OutputState[] = ['waiting', 'used', 'checked', 'archived']
 
-export const KIND_LABEL: Record<OutputKind, () => string> = {
-  figure: () => t('그림', 'Figure'),
+/** 갈래 (12/9 사용자 결정: 작업물은 파일과 데이터로 나눈다, 확장자로 정함) */
+export const GROUP_LABEL: Record<OutputGroup, () => string> = {
+  file: () => t('파일', 'File'),
   data: () => t('데이터', 'Data'),
-  report: () => t('보고서', 'Report'),
-  mockup: () => t('시안', 'Mockup'),
-  other: () => t('파일', 'File'),
 }
+/** 카드 · 줄의 형식: 확장자 (없으면 갈래) */
+export const formatLabel = (o: Pick<OutputRow, 'ext' | 'group'>) => (o.ext ? o.ext.toUpperCase() : GROUP_LABEL[o.group]())
 export const STATE_LABEL: Record<OutputState, () => string> = {
   waiting: () => t('기다림', 'Waiting'),
   used: () => t('쓰임', 'Used'),
@@ -97,8 +97,8 @@ export function whenLong(stamp: string): string {
 // ---------- 거르기 · 정렬 · 요약 ----------
 
 export type OutputSort = 'recent' | 'name' | 'size'
-export interface OutputFilter { kinds: OutputKind[]; states: OutputState[] }
-export const NO_FILTER: OutputFilter = { kinds: [], states: [] }
+export interface OutputFilter { groups: OutputGroup[]; states: OutputState[] }
+export const NO_FILTER: OutputFilter = { groups: [], states: [] }
 
 /** 차례: 기다림 → 나머지(최근 판부터) — 목록 규칙 「내가 답할 것 → 나머지」 (CLAUDE.md 화면 기준 · 목록) */
 export function sortOutputs(list: readonly OutputRow[], sort: OutputSort): OutputRow[] {
@@ -109,7 +109,7 @@ export function sortOutputs(list: readonly OutputRow[], sort: OutputSort): Outpu
 }
 
 export function filterOutputs(list: readonly OutputRow[], f: OutputFilter): OutputRow[] {
-  return list.filter((o) => (!f.kinds.length || f.kinds.includes(o.kind)) && (!f.states.length || f.states.includes(o.state)))
+  return list.filter((o) => (!f.groups.length || f.groups.includes(o.group)) && (!f.states.length || f.states.includes(o.state)))
 }
 
 /** 나눔: 보관이 아닌 것(격자) · 보관(접힌 칸) */

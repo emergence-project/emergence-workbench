@@ -7,6 +7,8 @@ import { z } from 'zod'
 
 /** 종류: 그림 · 데이터 · 보고서 · 시안 · 그 밖의 파일 (output.yaml에 없으면 확장자로 정한다) */
 export const OUTPUT_KINDS = ['figure', 'data', 'report', 'mockup', 'other'] as const
+/** 갈래: 사람이 보는 파일 · 다시 계산에 쓰는 데이터 (12/9 사용자 결정, 확장자로 정한다) */
+export const OUTPUT_GROUPS = ['file', 'data'] as const
 /** 파일에 적는 상태. 「쓰임」은 적지 않고 근거에서 계산한다 */
 export const OUTPUT_STORED = ['waiting', 'checked', 'archived'] as const
 /** 화면에 보이는 상태: 근거로 쓰이면 쓰임 */
@@ -45,7 +47,10 @@ export const OutputRow = z.object({
   /** 지금 판의 파일 이름 */
   name: z.string(),
   description: z.string().optional(),
+  /** 옛 종류 (output.yaml · add_output의 kind, 화면은 쓰지 않는다) */
   kind: z.enum(OUTPUT_KINDS),
+  /** 갈래: 확장자로 정한다 */
+  group: z.enum(OUTPUT_GROUPS),
   /** 확장자 (점 없이, 소문자) */
   ext: z.string(),
   state: z.enum(OUTPUT_STATES),
@@ -132,6 +137,7 @@ export const OutputAddBody = z.object({
 })
 
 export type OutputKind = (typeof OUTPUT_KINDS)[number]
+export type OutputGroup = (typeof OUTPUT_GROUPS)[number]
 export type OutputStored = (typeof OUTPUT_STORED)[number]
 export type OutputState = (typeof OUTPUT_STATES)[number]
 export type OutputPreview = (typeof OUTPUT_PREVIEWS)[number]

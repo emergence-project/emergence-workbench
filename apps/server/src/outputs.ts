@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { localDate, stamp } from '@rw/core'
-import { OUTPUT_KINDS, type OutputAddBody, type OutputInbox, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
+import { OUTPUT_KINDS, type OutputAddBody, type OutputInbox, type OutputGroup, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
 import { hashOf, isInside, writeAtomic } from './fsutil.js'
 import { outputUses } from './outputUses.js'
 import { t } from './i18n.js'
@@ -41,6 +41,8 @@ const TEXT = new Set(['md', 'txt', 'tex', 'json'])
 const TABLE = new Set(['csv', 'tsv'])
 const extOf = (name: string) => path.extname(name).slice(1).toLowerCase()
 export const kindOfName = (name: string): OutputKind => KIND_BY_EXT[extOf(name)] ?? 'other'
+/** 갈래: 데이터 확장자면 데이터, 나머지는 파일 (12/9) */
+export const groupOfExt = (ext: string): OutputGroup => (KIND_BY_EXT[ext] === 'data' ? 'data' : 'file')
 
 /** output.yaml의 판 한 줄 */
 export interface RawVersion { n: number; at: string; by: string; title?: string; agent?: string; note?: string; size: number; sha?: string }
@@ -191,7 +193,7 @@ function rowOf(wb: Workbench, id: string, dir: string, raw: RawOutput, text: str
   for (const v of raw.versions) total += size(versionFile(dir, v.n, raw.name)) ?? 0
   const state = uses.length ? 'used' : raw.state
   return {
-    id, folder: `${path.relative(wb.repo, dir).split(path.sep).join('/')}/`, name: raw.name, kind: raw.kind ?? kindOfName(raw.name), ext,
+    id, folder: `${path.relative(wb.repo, dir).split(path.sep).join('/')}/`, name: raw.name, kind: raw.kind ?? kindOfName(raw.name), group: groupOfExt(ext), ext,
     state, stored: raw.state, size: bytes ?? raw.versions.at(-1)?.size ?? 0, total, outsideGit: ignored(dir), versions, uses,
     created: raw.created, updated: raw.versions.at(-1)?.at ?? raw.created, hash: hashOf(text),
     ...previewOf(ext, cur, bytes),
