@@ -430,6 +430,10 @@ export const DEFAULT_SCREENS = [
   // 정보 칸 한 양식 (11/30 결정 8d–8f): 기본정보(파일 칸 안에 복사 · 원본 수정) · 그림 절 · 쓰는 노트. 연필을 켜면 이름 · 설명 입력란과 분류 고르기 (다크는 --theme dark로)
   ['figure-info-edit', '#/figures/list', '그림 정보', ['[data-ui="그림 카드"][data-ui-item="Wheel partition"]', '[data-ui="그림 정보"] [data-ui="정보 고치기"]']],
   ['figures-list', '#/figures/list', '그림 줄', '[data-ui="보기 전환"] button:text-matches("^(표|Table)")'],
+  // 라이브러리 › 작업물 › 프로젝트별 (12/9 사용자 결정 「올리기 대신 가져오기」): 프로젝트 줄은 그 프로젝트 전용 그림과 그림 형식인 작업물 카드(상태 없음)를 함께 보인다.
+  // 앞 화면이 표 보기로 바꿔 두었으므로 카드 보기로 되돌린 뒤, 작업물 카드의 ⋯ › 「공용으로 가져오기」 창
+  ['figures-project-outputs', '#/figures/project%3A{rid}', '라이브러리 작업물 카드', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
+  ['figures-import', '#/figures/project%3A{rid}', '공용으로 가져오기 창', ['[data-ui="라이브러리 작업물 카드"] [data-ui="라이브러리 작업물 메뉴"]', '공용으로 가져오기']],
   // 프로젝트 사이드바 참고 자료 (5단계): 맨 위 "논문 N편"이 논문 라이브러리로, 라이브러리에 없는 PDF와 파일만 남는다
   ['materials', '#/r/{rid}/notes', '논문 라이브러리로', '재료'],
   // 맡긴 일 보고서의 정보 칸 (11/30 「화면 결정 모음」 8c): 오른쪽 레일의 정보 버튼으로 연 기본정보(종류 · 파일 · 고친 때)와 보고서 절(프로젝트 · 주제 · 맡긴 날 · 결과), 다크.
@@ -439,8 +443,6 @@ export const DEFAULT_SCREENS = [
   ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(4)', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)']],
   // 삭제 확인 창: 앞 화면(outputs-pick)이 고른 두 개(하나는 쓰임)를 그대로 두고 「삭제」를 누른다 (같은 주소라 고른 것이 남는다)
   ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', '선택 삭제'],
-  // 라이브러리로 올리기 창 (그림 · 지식 둘뿐): 앞 화면의 삭제 창을 닫고 고르기를 끈 뒤 그림 작업물을 골라 정보 칸의 「라이브러리로 올리기」
-  ['outputs-promote', '#/r/{rid}/outputs', '작업물 올리기 창', ['[data-ui="작업물 삭제 창"] [data-ui="아래 버튼"] .btn:not(.danger)', '선택 취소', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(2)', '작업물 정보 올리기']],
   // 오른쪽 칸을 연 채로 남으므로 배치를 비우는 dark-topic 바로 앞에 둔다
   ['task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   ['dark-task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],

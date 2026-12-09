@@ -5,13 +5,13 @@ tier: core
 status: done
 definition: layout/library
 component: 작업물
-title: { ko: 그림, en: Figures }
+title: { ko: 작업물 라이브러리, en: Output library }
 goal:
-  ko: 사용자는 노트에 넣는 그림을 공용과 프로젝트 전용으로 나누어 한 목록에서 찾고, 이름 · 설명 · 분류를 고친다.
-  en: The user finds the figures that they put in notes in one list, split into shared and project figures, and edits their names, descriptions and subjects.
+  ko: 사용자는 노트에 넣는 그림을 공용과 프로젝트별로 나누어 한 목록에서 찾고, 이름 · 설명 · 분류를 고친다.
+  en: The user finds the figures that they put in notes in one list, split into shared figures and figures by project, and edits their names, descriptions and subjects.
 summary:
-  ko: 레일 「그림」은 노트에 넣는 그림을 모읍니다. 그림은 공유 라이브러리나 프로젝트의 저장소에 있고, 이름과 설명은 `figures.yaml`에 있습니다.
-  en: Figures on the rail collects the figures that the user puts in notes. A figure is in the shared library or in the repository of a project, and names and descriptions are in `figures.yaml`.
+  ko: 레일 「작업물」은 노트에 넣는 그림과 프로젝트의 그림 형식 작업물을 모읍니다. 그림은 공유 라이브러리나 프로젝트의 저장소에 있고, 이름과 설명은 `figures.yaml`에 있습니다.
+  en: Outputs on the rail collects the figures that the user puts in notes and the figure outputs of projects. A figure is in the shared library or in the repository of a project, and names and descriptions are in `figures.yaml`.
 code:
   - apps/web/src/FiguresPage.tsx
   - apps/web/src/FigurePreview.tsx
@@ -22,12 +22,16 @@ code:
   - apps/server/src/figureEmbeds.ts
   - apps/web/src/api/figures.ts
   - apps/server/src/routes/figures.ts
+  - packages/core/src/contract/figures.ts
 ---
 <!-- ko -->
-- 그림 라이브러리는 노트에 넣는 그림의 목록입니다.
+- 작업물 라이브러리는 노트에 넣는 그림의 목록입니다. 레일 이름은 「작업물」이고, 주소(`#/figures`)와 저장 위치는 그대로입니다.
 - 그림은 두 곳에 있습니다.
   - 공용 그림은 공유 라이브러리의 `figures/`에 있습니다.
   - 프로젝트 전용 그림은 그 저장소의 `workbench/figures/`에 있습니다.
+- 사이드바의 「프로젝트별」에서 프로젝트를 고르면, 그 프로젝트 전용 그림과 그림 형식(tikz · svg · png · jpg · pdf)인 작업물을 함께 보입니다. 줄의 수도 둘을 더한 것입니다. 데이터 · 다른 파일, 보관한 것, 파일이 없는 작업물은 보이지 않습니다.
+  - 작업물 카드에는 상태(기다림 · 확인함)가 없습니다. 상태는 프로젝트의 자료 › 작업물에서 봅니다.
+  - 작업물 카드를 누르거나 ⋯ › 「프로젝트에서 열기」를 고르면 그 프로젝트의 자료 › 작업물에서 그 작업물을 엽니다. 「공용으로 가져오기」는 「작업물을 공용 그림으로 가져오기」 절에 있습니다.
 - 노트는 그림을 `![[이름]]`이나 그림 문단 `![캡션](이름)`으로 넣습니다.
 - 앱은 그림의 이름과 설명을 `figures.yaml`에 저장합니다.
 - 찾기 입력란은 그림의 이름, 설명, 파일 이름으로 찾습니다. 첫 화면에서 찾으면 앱이 거른 목록을 엽니다. 앱은 찾던 글을 기억합니다.
@@ -43,7 +47,7 @@ code:
 ### 의도
 - 여러 연구가 쓰는 그림은 라이브러리에, 한 연구의 그림은 그 저장소에 두고, 한 목록에서 찾아 노트에 넣습니다.
 ### 종결 조건
-- 사용자는 그림 라이브러리를 실제 연구에 쓴다.
+- 사용자는 작업물 라이브러리를 실제 연구에 쓴다.
 - 사용자는 그림을 찾아 「복사」한 글로 노트에 넣는다.
 - 사용자는 그림의 정보에서 그 그림을 쓰는 노트를 본다.
 ### 범위 밖
@@ -56,12 +60,16 @@ code:
 ### 결정
 - 2026-11-29 그림의 찾기 입력란을 지식 · 논문처럼 본문 맨 위에 둔다(#804).
 - 2026-11-30 그림의 정보 패널은 논문과 같은 양식을 쓴다(#834).
+- 2026-12-09 라이브러리 「그림」을 「작업물」로 부른다. 사이드바의 「프로젝트 전용」은 「프로젝트별」이 되고, 그 프로젝트의 그림 형식 작업물도 보인다(사용자 결정). 까닭: 프로젝트의 작업물을 라이브러리에 올리는 대신 라이브러리에서 가져온다. 라이브러리에는 그림 형식만 보이고, 주소 · 저장 위치는 그대로다.
 
 <!-- en -->
-- The figure library is the list of figures that the user puts in notes.
+- The output library is the list of figures that the user puts in notes. The rail calls it Outputs; its address (`#/figures`) and storage stay the same.
 - A figure is in one of two places.
   - Shared figures are in `figures/` in the shared library.
   - The figures of one project are in `workbench/figures/` in its repository.
+- Pick a project under "By project" in the sidebar to see that project's figures together with its outputs in a figure format (tikz, svg, png, jpg, pdf). The count on the row adds both. Data and other files, archived outputs and outputs whose file is missing do not show.
+  - Output cards show no state (Waiting, Checked). The state is seen in the project's Materials › Outputs.
+  - Click an output card, or choose ⋯ › "Open in project", to open it in that project's Materials › Outputs. "Import to shared" is in the section "Importing outputs as shared figures".
 - Notes put a figure in with `![[name]]` or a figure paragraph `![caption](name)`.
 - The app saves the names and descriptions of figures in `figures.yaml`.
 - The search box searches the name, the description and the file name. A search on the home screen opens the filtered list. The app remembers the search text.
@@ -77,7 +85,7 @@ code:
 ### Intent
 - Keep figures that several projects use in the library and the figures of one project in its repository, find them in one list, and put them in notes.
 ### Done when
-- The user actually uses the figure library in their research.
+- The user actually uses the output library in their research.
 - The user finds a figure and puts it in a note with the text from "Copy".
 - The user sees in the figure's Info the notes that use it.
 ### Out of scope
@@ -90,3 +98,4 @@ code:
 ### Decisions
 - 2026-11-29 The figure search box sits at the top of the body, as in Knowledge and Papers (#804).
 - 2026-11-30 The Info panel of a figure uses the same form as a paper (#834).
+- 2026-12-09 Library › Figures is called Outputs. "Project only" in the sidebar becomes "By project" and also shows that project's figure outputs (user decision). Why: the library pulls a project's outputs instead of the project pushing them. Only figure formats show in the library, and the address and storage stay the same.

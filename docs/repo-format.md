@@ -421,6 +421,15 @@ workbench/notes/
 - 프로젝트 그림 `workbench/figures/`, 공용 그림 `<라이브러리>/figures/`. 맨 위만 본다(하위 폴더 안 봄).
 - 종류: `.tikz`·`.tex`(tikz), `.svg`, `.png`, `.jpg`·`.jpeg`, `.pdf`. 파일 이름 `^(?!\.)[\p{L}\p{N} ._()-]{1,120}$`.
 - 같은 폴더의 `figures.yaml`: 파일 이름 → `{name?, description?, subjects?}`. `name`이 파일 이름(확장자 뺀 것)과 같으면 적지 않는다. `name`에 `[ ] | #`를 쓰지 않는다.
+- 공용 그림의 `from`(2026-12-09~): 프로젝트 작업물(§17)에서 가져온 그림이면 `from: { project: <프로젝트 id>, output: <작업물 폴더>, v: <가져온 판> }`. 앱의 「공용으로 가져오기」(`POST /api/figures/import`)만 쓰고 고친다. 같은 파일 이름의 그림이 같은 작업물에서 왔으면 `replace`로 파일을 덮고 `v`를 고치고, 다른 곳에서 왔거나 `from`이 없으면 거절한다(다른 파일 이름으로). 작업물 하나는 공용 그림 하나로만 가져온다. 가져오는 형식은 위 종류뿐이다(gif · webp는 받지 않는다).
+
+```yaml
+# <라이브러리>/figures/figures.yaml
+euler-check.svg:
+  name: 오일러 식 점검
+  description: 평면 그래프 318개에서 V − E + F
+  from: { project: sample-research, output: 2026-11-27-euler-check, v: 2 }
+```
 - 노트에서 부르기: `![[이름]]`(뒤에 `|폭`). 또는 한 줄짜리 `![설명](파일)`인데 그 파일이 노트 폴더에 없을 때. 프로젝트 그림이 공용 그림보다 앞선다.
 - `\documentclass`가 없는 tikz는 앱이 `standalone`으로 감싼다.
 
@@ -880,4 +889,4 @@ versions:                       # 오래된 것부터
 
 - `GET …/outputs`(목록 · 모든 판 크기 · 정리해도 될 것) · `GET …/outputs/:id` · `GET …/outputs/:id/file?v=<판>`(스크립트는 돌지 않게) · `PATCH …/outputs/:id`(`{ baseHash, state?, description? }`) · `DELETE …/outputs/:id` · `POST …/outputs/:id/reveal`(폴더에서 보기) · `POST …/outputs/:id/open`(`{ v? }`, 기본 앱으로) · `POST …/outputs`(건네기, `{ path, name?, description?, kind?, note?, chat? }`). 계약은 `packages/core/src/contract/outputs.ts`.
 - MCP `list_outputs` · `add_output`(`docs/agent-mcp.md`).
-- **라이브러리로 올리기**(화면만, 12/2): 갈 곳은 둘뿐이다. 그림 파일은 라이브러리 그림(`PUT /api/figures/upload?scope=library` + `figures.yaml` 이름 · 설명)에 사본으로, 지식은 그 이름의 개념노트 초안(`POST /api/library/concepts`)으로. 작업물 폴더는 그대로 두고 기다림이면 확인함으로 바꾼다. 올린 사본은 작업물을 가리키지 않으므로 「쓰임」으로 세지 않는다.
+- **라이브러리에서 가져오기**(화면만, 2026-12-09~, 12/2의 「라이브러리로 올리기」를 바꿈): 라이브러리 › 작업물 › 프로젝트별이 그림 형식(§8의 종류)인 작업물을 보인다(`GET /api/figures/outputs?rid=`, 보관 · 파일 없는 것은 뺀다. 가져온 것은 `pulled: { id, v }`, 그 뒤 새 판이 있으면 `newer: true`). 「공용으로 가져오기」(`POST /api/figures/import`, `{ rid, output, file?, name, description?, replace? }`)가 지금 판을 공용 그림에 사본으로 두고 `figures.yaml`에 `from`을 적는다(§8). 작업물 폴더와 상태는 그대로다. 지식(개념노트 초안)으로 올리는 길은 없앴다. 가져온 사본은 아직 「쓰임」으로 세지 않는다.

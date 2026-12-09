@@ -10,7 +10,6 @@ import { plural, t } from './i18n'
 import { go } from './router'
 import { openRight } from './noteScreen'
 import { OutputPreview, VersionWho } from './OutputPreview'
-import { askPromote, OutputPromoteDialog, useAskingPromote } from './OutputPromote'
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
 import { bytes, filterOutputs, formatLabel, GROUP_LABEL, NO_FILTER, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
 import type { OutputRow } from './api'
@@ -63,7 +62,6 @@ export function OutputsPage({ rid }: { rid: string }) {
   const a = useOutputActions(rid)
   const current = usePickedOutput(rid)
   const asking = useAskingDelete()
-  const promoting = useAskingPromote()
   const [filter, setFilter] = useState<OutputFilter>(NO_FILTER)
   const [sort, setSort] = useState<OutputSort>('recent')
   const [picked, setPicked] = useState<Set<string> | null>(null)
@@ -73,7 +71,7 @@ export function OutputsPage({ rid }: { rid: string }) {
   const { live, archived } = splitArchived(shown)
   const n = stateCounts(all ?? [])
   // 다른 프로젝트로 가거나 이 화면을 떠나면 고름을 푼다
-  useEffect(() => () => { pickOutput(rid, null); askDelete(null); askPromote(null) }, [rid])
+  useEffect(() => () => { pickOutput(rid, null); askDelete(null) }, [rid])
   if (q.error) return <div className="outputs-page"><Empty>{t('작업물을 읽지 못했습니다.', 'Could not read the outputs.')} {q.error.message}</Empty></div>
   if (!all) return <div className="outputs-page"><Empty>{t('불러오는 중…', 'Loading…')}</Empty></div>
   const outside = all.filter((o) => o.outsideGit).length
@@ -129,7 +127,6 @@ export function OutputsPage({ rid }: { rid: string }) {
           <TextButton sm onClick={() => { setPicked(new Set(tidy.ids)); setArchiveOpen(true) }}>{t('고르기', 'Select them')}</TextButton>
         </div>}
       </>}
-      {promoting && (() => { const o = all.find((x) => x.id === promoting); return o ? <OutputPromoteDialog rid={rid} o={o} onDone={() => askPromote(null)} onChecked={() => a.check([o])} /> : null })()}
       {asking && <OutputDeleteDialog list={all.filter((o) => asking.includes(o.id))} onDone={() => askDelete(null)} onDelete={async (ok) => { await a.remove(ok); setPicked(null); if (current && ok.some((o) => o.id === current)) pickOutput(rid, null) }} />}
     </div>
   )

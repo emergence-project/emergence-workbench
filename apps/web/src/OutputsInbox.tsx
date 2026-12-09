@@ -7,7 +7,6 @@ import { outputsInboxApi, type OutputRow } from './api'
 import { InfoOrAgent } from './AgentSide'
 import { OutputCard } from './OutputsPage'
 import { OutputInfo } from './OutputInfo'
-import { askPromote, OutputPromoteDialog, useAskingPromote } from './OutputPromote'
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
 import { bytes, pickOutput, useOutputs, usePickedAny } from './outputsView'
 import { openRight } from './noteScreen'
@@ -45,7 +44,7 @@ export function OutputsInbox({ rightOpen, onSaved }: { rightOpen: boolean; onSav
   const q = useOutputInbox()
   const picked = usePickedAny()
   // 이 화면을 떠나면 고름을 푼다 (프로젝트 작업물 화면과 같게)
-  useEffect(() => () => { pickOutput('', null); askDelete(null); askPromote(null) }, [])
+  useEffect(() => () => { pickOutput('', null); askDelete(null) }, [])
   const titleOf = (rid: string) => q.data?.places.find((p) => p.rid === rid)?.title ?? rid
   const waiting = q.data?.waiting ?? []
   const n = waiting.length
@@ -84,23 +83,20 @@ export function OutputsInbox({ rightOpen, onSaved }: { rightOpen: boolean; onSav
   )
 }
 
-/** 받은편지함의 카드: 그 프로젝트의 행동(⋯)을 쓰고, 메뉴를 누르면 먼저 그 카드를 고른다(삭제 · 올리기 창이 고른 프로젝트에서 열린다) */
+/** 받은편지함의 카드: 그 프로젝트의 행동(⋯)을 쓰고, 메뉴를 누르면 먼저 그 카드를 고른다(삭제 창이 고른 프로젝트에서 열린다) */
 function InboxCard({ rid, o, place, on }: { rid: string; o: OutputRow; place: string; on: boolean }) {
   const a = useOutputActions(rid)
   const menu = outputMenu(o, a).map((it) => ({ ...it, onClick: () => { pickOutput(rid, o.id); it.onClick() } }))
   return <OutputCard rid={rid} o={o} on={on} menu={menu} place={place} onPick={() => { pickOutput(rid, o.id); openRight('info') }} />
 }
 
-/** 고른 프로젝트의 삭제 확인 · 라이브러리로 올리기 창 (프로젝트 작업물 화면과 같은 창) */
+/** 고른 프로젝트의 삭제 확인 창 (프로젝트 작업물 화면과 같은 창) */
 function InboxDialogs({ rid }: { rid: string }) {
   const all = useOutputs(rid).data?.outputs
   const a = useOutputActions(rid)
   const asking = useAskingDelete()
-  const promoting = useAskingPromote()
   if (!all) return null
-  const o = promoting ? all.find((x) => x.id === promoting) : undefined
   return <>
-    {o && <OutputPromoteDialog rid={rid} o={o} onDone={() => askPromote(null)} onChecked={() => a.check([o])} />}
     {asking && <OutputDeleteDialog list={all.filter((x) => asking.includes(x.id))} onDone={() => askDelete(null)} onDelete={async (ok) => { await a.remove(ok); if (ok.length) pickOutput(rid, null) }} />}
   </>
 }

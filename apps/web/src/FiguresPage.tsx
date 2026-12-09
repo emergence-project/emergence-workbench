@@ -25,14 +25,17 @@ import { openRight } from './noteScreen'
 import { Empty } from './parts/Empty'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { FigureImportDialog, FigureOutputCard, matchFigureOutput, useAskingImport, useFigureOutputs } from './FigureOutputs'
+import type { FigureOutput } from './api'
 
 /**
- * 그림 라이브러리 (10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로").
+ * 그림 라이브러리 (10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로"). 12/9 사용자 결정: 화면 이름은 「작업물」(레일 · 사이드바 · 머리줄), 주소 · 저장 위치는 그대로.
  * - 공용 shared-library/figures/, 프로젝트 전용 workbench/figures/. 이름과 설명은 그 폴더의 figures.yaml.
  * - 10/6 L2: 첫 화면은 LibraryHome.tsx, 이 파일은 "목록". 표 | 카드(기본), 보기 단추는 머리줄 가운데. 정렬은 표는 머리를 누르고(경계를 끌면 폭),
  *   카드는 오른쪽 「정렬」 상자(이름 · 최근 더한 순). 머리줄 · 찾기 칸 · 표 · 더하기 · 카드 격자는 목록 페이지 부품(parts/, 12/5).
  * - 찾기는 본문 맨 위 가운데(첫 화면 · 목록, 11/29 결정: 사이드바의 늘 열린 찾기 입력란을 옮김, 지식 · 논문과 같은 .pf-box). 첫 화면에서 적으면 목록으로 가서 거른다.
- * - 왼쪽 사이드바: 맨 위 "그림 라이브러리"(첫 화면) · "목록 n", 공용 · 쓰는 노트 없음, 분류, 프로젝트별.
+ * - 왼쪽 사이드바: 맨 위 "작업물 라이브러리"(첫 화면) · "목록 n", 공용 · 쓰는 노트 없음, 분류, 프로젝트별.
+ *   프로젝트 줄을 고르면 그 프로젝트 전용 그림과 그림 형식인 작업물(FigureOutputs.tsx, 12/9)을 함께 보인다. 줄의 수도 둘을 더한 것이다.
  *   첫 화면 점검 · 통계에서 오는 거르기(원본 종류 · 그림으로 못 바꾼 tikz)는 사이드바에 줄을 두지 않고 머리줄에 이름을 보인다.
  * - 카드·줄을 누르면 그림 보기(#/figures/open/<그림>, 10/15 피드백 "크게 보는 화면" B′): 본문에 크게, 아래에 보던 목록 한 줄, 오른쪽 사이드바에
  *   설명 · 노트에 넣는 글 ![[이름]] · 쓰는 노트 · 원본 고치기 · 파일 경로. ← →로 앞뒤 그림, Esc로 목록.
@@ -85,6 +88,7 @@ const usesLabel = (n: number) => (n ? t(`노트 ${n}개`, plural(n, 'note')) : t
 export function FiguresSide({ filter, list }: { filter?: string; list: boolean }) {
   const data = useFigureList()
   const figs = data?.figures ?? []
+  const outs = useFigureOutputs().data?.outputs ?? []
   const nav = (id: string, label: string, n: number, title?: string, ui = label) => (
     <button key={id} className={`nav${filter === id ? ' on' : ''}`} data-ui="그림 거르기" data-ui-item={ui} title={title}
       onClick={() => go({ page: 'figures', filter: id })}>
@@ -92,18 +96,18 @@ export function FiguresSide({ filter, list }: { filter?: string; list: boolean }
     </button>
   )
   return (
-    <SideTabs label={t('그림', 'Figures')}>
+    <SideTabs label={t('작업물', 'Outputs')}>
     <div className="set-side fg-side" data-ui="그림 목록 거르기">
       <div className="side-quick" data-ui="빠른 이동">
-        <button className={`nav side-row${!list ? ' on' : ''}`} aria-current={!list ? 'page' : undefined} data-ui="그림 라이브러리 줄" title={t('최근 더한 그림 · 점검 · 통계', 'Recently added figures · Checks · Stats')} onClick={() => go({ page: 'figures' })}>
-          <span className="q-ico" aria-hidden>{Icon.figures}</span><span className="label">{t('그림 라이브러리', 'Figure library')}</span></button>
+        <button className={`nav side-row${!list ? ' on' : ''}`} aria-current={!list ? 'page' : undefined} data-ui="작업물 라이브러리 줄" title={t('최근 더한 그림 · 점검 · 통계', 'Recently added figures · Checks · Stats')} onClick={() => go({ page: 'figures' })}>
+          <span className="q-ico" aria-hidden>{Icon.outputs}</span><span className="label">{t('작업물 라이브러리', 'Output library')}</span></button>
         <button className={`nav side-row${list && !filter ? ' on' : ''}`} aria-current={list && !filter ? 'page' : undefined} data-ui="목록 줄" title={t('모든 그림 (카드 · 표)', 'All figures (cards · table)')} onClick={() => go({ page: 'figures', list: true })}>
           <span className="q-ico" aria-hidden>{Icon.list}</span><span className="label">{t('목록', 'List')}</span>{data && <span className="meta">{figs.length}</span>}</button>
       </div>
       {FILTERS.filter((f) => f.side).map((f) => nav(f.id, f.label, figs.filter(f.test).length, undefined, f.ko))}
       <LibrarySubjectSide kind="figures" filter={filter} />
-      {data && data.projects.length > 0 && <div className="side-label">{t('프로젝트 전용', 'Project only')}</div>}
-      {data?.projects.map((p) => nav(`project:${p.id}`, p.title, figs.filter((f) => f.scope === p.id).length, p.id))}
+      {data && data.projects.length > 0 && <div className="side-label">{t('프로젝트별', 'By project')}</div>}
+      {data?.projects.map((p) => nav(`project:${p.id}`, p.title, figs.filter((f) => f.scope === p.id).length + outs.filter((o) => o.rid === p.id).length, p.id))}
     </div>
     </SideTabs>
   )
@@ -146,7 +150,7 @@ export function FigureFind({ list }: { list: boolean }) {
   }, MOVE_AFTER)
   return (
     <div className="pf" data-ui="그림 찾기">
-      <FindBox ref={input} value={q} placeholder={t('그림 이름 · 설명', 'Figure name · description')} aria-label={t('그림 찾기', 'Search figures')}
+      <FindBox ref={input} value={q} placeholder={t('작업물 이름 · 설명', 'Output name · description')} aria-label={t('작업물 찾기', 'Search outputs')}
         onChange={(e) => { setQuery(e.target.value); if (!(e.nativeEvent instanceof InputEvent && e.nativeEvent.isComposing)) toList() }}
         onCompositionStart={() => { composing.current = true }}
         onCompositionEnd={() => { composing.current = false; toList() }}
@@ -220,11 +224,15 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
   // 더할 곳: 프로젝트를 거르고 있으면 그 프로젝트, 아니면 공용
   const addScope = filter?.startsWith('project:') ? filter.slice(8) : LIBRARY_SCOPE
   const pick = (id: string) => showFigure(id, true)
+  // 프로젝트 줄이면 그 프로젝트의 그림 형식 작업물도 (12/9). 라이브러리 화면에는 상태를 보이지 않는다
+  const outputsAll = useFigureOutputs().data?.outputs
+  const outRows = useMemo(() => (addScope !== LIBRARY_SCOPE && outputsAll ? outputsAll.filter((o) => o.rid === addScope && matchFigureOutput(o, q)) : []), [outputsAll, addScope, q])
+  const importing = useAskingImport()
 
   if (open) {
     // 보던 목록에 없는 그림(찾기를 바꾼 뒤 등)이면 모든 그림을 줄에 둔다
     const strip = rows.some((f) => f.id === open) ? rows : data?.figures ?? []
-    return <FigureView open={open} data={data} error={error} strip={strip} listLabel={filterLabel ?? t('모든 그림', 'All figures')} rightOpen={rightOpen} onSaved={onSaved} />
+    return <FigureView open={open} data={data} error={error} strip={strip} listLabel={filterLabel ?? t('모든 작업물', 'All outputs')} rightOpen={rightOpen} onSaved={onSaved} />
   }
 
   const where = (f: FigureRow) => scopeTitle(data, f.scope)
@@ -243,7 +251,7 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
       <section className="pane">
         {/* 찾기는 본문 맨 위 가운데 (논문 목록과 같게, 11/29 사이드바의 찾기를 옮김). 세 구역: 왼쪽 무엇(거르기 · 수) · 가운데 보기 · 오른쪽 카드 정렬 (디자인 시스템 6절) */}
         <PageHead find={<FigureFind list />} titleClass="crumb" view={view} onView={setView}
-          title={<>{filterLabel ?? t('모든 그림', 'All figures')} · {t(`${rows.length}개`, String(rows.length))}{q ? t(` (찾기 "${q}")`, ` (search "${q}")`) : ''}</>}>
+          title={<>{filterLabel ?? t('모든 작업물', 'All outputs')} · {t(`${rows.length + outRows.length}개`, String(rows.length + outRows.length))}{q ? t(` (찾기 "${q}")`, ` (search "${q}")`) : ''}</>}>
           {view === 'cards' && (
             <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" value={sort.col} onChange={(e) => { const s = CARD_SORTS.find(([col]) => col === e.target.value); if (s) setSort({ col: s[0], dir: s[2] }) }}>
               {CARD_SORTS.some(([col]) => col === sort.col) ? null : <option value={sort.col}>{columns.find((c) => c.id === sort.col)?.label}</option>}
@@ -261,14 +269,18 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
               <CardGrid min="190px" className="fg-cards">
                 <AddFigure look="card" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />
                 {rows.map((f) => <FigureCard key={f.id} fig={f} scope={scopeTitle(data, f.scope)} onClick={() => pick(f.id)} />)}
+                {outRows.map((o) => <FigureOutputCard key={`${o.rid}/${o.id}`} o={o} />)}
               </CardGrid>
             )
             : <ListTable rows={rows} cols={columns} rowKey={(f) => f.id} label={t('그림 목록', 'Figure list')} className="fg-table"
               sort={sort.col === 'added' ? undefined : sort} onSort={sortBy} widths={widths} onWidths={setWidths}
               onRow={(f) => pick(f.id)} rowUi="그림 줄" rowItem={(f) => f.name}
               add={<AddFigure look="row" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />} />)}
+          {/* 표 보기에서는 작업물 카드를 표 아래에 (표는 그림의 열만 있다) */}
+          {data && view === 'list' && outRows.length > 0 && <CardGrid min="190px" className="fg-cards fg-out-cards">{outRows.map((o) => <FigureOutputCard key={`${o.rid}/${o.id}`} o={o} />)}</CardGrid>}
         </div>
       </section>
+      {importing && <ImportDialog o={importing} data={data} onSaved={onSaved} />}
     </main>
   )
 }
@@ -350,6 +362,12 @@ export function FigureCard({ fig: f, scope, on, onClick, compact = false }: { fi
   )
 }
 
+/** 가져오기 창: 가져온 것을 바꿀 때는 그 공용 그림의 이름 · 설명 · 파일 이름을 채운다 */
+function ImportDialog({ o, data, onSaved }: { o: FigureOutput; data: FigureList | null; onSaved(m: string): void }) {
+  const fig = o.pulled ? data?.figures.find((f) => f.id === o.pulled!.id) : undefined
+  return <FigureImportDialog key={`${o.rid}/${o.id}`} o={o} shared={fig ? { name: fig.name, file: fig.file, ...(fig.description && { description: fig.description }) } : o.pulled && (() => { const file = o.pulled.id.slice(o.pulled.id.indexOf('/') + 1); return { name: file.replace(/\.[^.]+$/, ''), file } })()} onSaved={onSaved} />
+}
+
 /** 더하기: 파일을 끌어다 놓거나 골라서 */
 export function AddFigure({ look, scope, scopeLabel, onSaved, onAdded, compact = false }: { look: 'card' | 'row'; scope: string; scopeLabel: string; onSaved(m: string): void; onAdded(id: string): void; compact?: boolean }) {
   const [busy, setBusy] = useState(false)
@@ -367,7 +385,7 @@ export function AddFigure({ look, scope, scopeLabel, onSaved, onAdded, compact =
   }
   return <>
     <AddRow card={look === 'card'} className={`fg-add${compact && look === 'card' ? ' lh-add' : ''}`} ui="그림 더하기" onFiles={(files) => void add(files)} disabled={busy} onClick={() => input.current?.click()} error={err}
-      label={t('그림 추가', 'Add figure')} hint={busy ? t('올리는 중…', 'Uploading…') : t(`tikz · svg · png · pdf 끌어다 놓기 · ${scopeLabel}에 둠`, `Drop tikz · svg · png · pdf · goes to ${scopeLabel}`)} />
+      label={t('작업물 추가', 'Add output')} hint={busy ? t('올리는 중…', 'Uploading…') : t(`tikz · svg · png · pdf 끌어다 놓기 · ${scopeLabel}에 둠`, `Drop tikz · svg · png · pdf · goes to ${scopeLabel}`)} />
     <input ref={input} type="file" hidden multiple accept=".tikz,.tex,.svg,.png,.jpg,.jpeg,.pdf" onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = '' }} />
   </>
 }
