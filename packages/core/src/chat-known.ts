@@ -5,7 +5,7 @@
  * 판정을 대신하지 않고 더한다 (서버는 판정이 허락한 줄에만 이 검사를 건다). 그래서 이 검사가 무엇을 놓쳐도 지금보다 가벼워지지 않는다.
  * 인라인 코드(python3 -c · node -e · 코드를 받는 히어독)의 안은 읽지 않는다: 설계 2절의 한계
  */
-import { DELETES, EDITS, leading, noteGroupVars, noteVars, OUTSIDE, READS, variants, wrapped } from './chat-auto.js'
+import { DELETES, EDITS, GIT_DELETE, GIT_EDIT, GIT_OUTSIDE, GIT_READ, leading, noteGroupVars, noteVars, OUTSIDE, READS, variants, wrapped } from './chat-auto.js'
 import { evalFlags, qualifierRuns, qualifiers, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
 import { knownValue, unknownVarArg } from './chat-vars.js'
 
@@ -165,6 +165,12 @@ function shellWhy(prog: string, args: string[]): string | undefined {
   return why
 }
 
+/**
+ * 이름으로 아는 git 하위 명령 (12/9): chat-auto.ts 가 하는 일을 가른 넷과, 「실행」으로 보는 것.
+ * 이 밖의 하위 명령은 글로는 무엇을 할지 모른다: 셸이 펼치는 것(`git "$(echo push)"` · `git $x`), xargs 가 뒤에 붙이는 것(`echo push | xargs git`),
+ * 별칭(`.git/config` 에 적은 `alias.p = push` 뒤의 `git p`). 앱 고치기 대화의 APP_OWNED(agentPolicy.ts)도 글자만 보아, 이것들로 올리기가 카드 없이 지나갔다
+ */
+const GIT_NAMED = new Set([...GIT_READ, ...GIT_EDIT, ...GIT_DELETE, ...GIT_OUTSIDE, 'bisect', 'notes', 'gc', 'fsck', 'prune', 'repack', 'count-objects', 'rev-list', 'for-each-ref', 'show-ref', 'show-branch', 'check-ignore', 'check-attr', 'check-ref-format', 'version', 'help', 'var', 'format-patch', 'archive', 'range-diff', 'ls-remote', 'sparse-checkout', 'maintenance', 'diff-tree', 'diff-index', 'diff-files', 'hash-object', 'update-index', 'write-tree', 'read-tree', 'commit-tree', 'update-ref', 'symbolic-ref', 'mktree', 'verify-commit', 'verify-tag', 'interpret-trailers', 'column', 'stripspace', 'cherry', 'patch-id', 'merge-file', 'merge-tree', 'annotate', 'bundle'])
 /** git: 앞 옵션은 -C 폴더 · --no-pager 따위만, config 는 읽기만, 받은 글을 돌리는 하위 명령 · 옵션은 묻는다 */
 function gitWhy(args: string[]): string | undefined {
   let i = 0
@@ -175,6 +181,8 @@ function gitWhy(args: string[]): string | undefined {
     return `git ${a.replace(/=.*/s, '')}`
   }
   const sub = args[i] ?? '', rest = args.slice(i + 1)
+  // 값을 모르는 변수 하나($x)는 아래의 변수 검사가 「변수」로 짚는다
+  if (!GIT_NAMED.has(sub) && !/^\$(\w+|\{\w+\})$/.test(sub)) return sub ? `git ${sub}` : 'git'
   if (sub === 'config') {
     const opts = rest.filter((a) => a.startsWith('-')), pos = rest.filter((a) => !a.startsWith('-'))
     const reads = /^(--get|--get-all|--get-regexp|--list|-l|--show-origin|--show-scope|--name-only|--local|--null|-z|--type=\w+|--bool|--int|--path|--default=.*)$/

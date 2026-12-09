@@ -199,3 +199,12 @@ describe('생성한 줄의 불변식', () => {
     }
   })
 })
+
+describe('이름으로 모르는 git 하위 명령 (12/9, APP_OWNED 우회)', () => {
+  it('셸이 펼치는 하위 명령 · xargs 가 붙이는 하위 명령 · 별칭은 읽지 못한 줄이다', () => {
+    for (const c of ['git "$(echo push)" --force', 'git $(echo push)', 'git `echo push`', 'echo push | xargs git', 'echo push | xargs git --no-pager', 'git p', 'git pf origin main', 'git']) expect(unreadWhy(c), c).toBeDefined()
+  })
+  it('이름으로 아는 하위 명령은 전과 같다', () => {
+    for (const c of ['git status', 'git log -3', 'git commit -m x', 'git rev-list HEAD', 'git gc', 'git -C . status', 'git push origin x']) expect(unreadWhy(c), c).toBeUndefined()
+  })
+})

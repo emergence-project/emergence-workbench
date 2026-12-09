@@ -79,6 +79,7 @@ code:
 - 2026-11-27 끝까지 읽은 명령만 묻지 않고 지나간다(#725).
 - 2026-11-28 링크를 따라가고, git 내부 쓰기 · 새 주소와 주고받기 · git 설정 쓰기는 묻는다(#768). 까닭: 11/27 앱 전체 보안 검토.
 - 2026-12-02 읽지 못한 명령의 허락 카드는 사용자만 답한다(#971, 사용자 결정).
+- 2026-12-09 이름으로 모르는 git 하위 명령은 읽지 못한 명령이다. 셸이 펼치는 하위 명령(`git "$(echo push)"`) · xargs 가 붙이는 하위 명령 · 별칭으로 앱 고치기 대화의 올리기 막기가 카드 없이 지나갔다(할 일 31 검토).
 
 <!-- en -->
 - **Sorted by what they do** (10/28): the app sorts commands into **read** (ls, cat, grep, git log, inside the project and registered folders), **edit** (sed -i, mv), **delete** (rm, discarding changes), **run** (python, julia, pnpm test, unknown commands too), **web view** (web search, reading pages, and read-only `gh` commands) and **outside** (outside the folders, git push, writing with `gh`, installing, downloading).
@@ -124,3 +125,4 @@ code:
 - 2026-11-27 Only commands read fully pass without asking (#725).
 - 2026-11-28 Follow links, and ask before writing git internals, talking to new addresses and writing git settings (#768). Why: the 11/27 security review of the whole app.
 - 2026-12-02 Only the user answers permission cards for commands not read (#971, user decision).
+- 2026-12-09 A git subcommand that is not known by name is a command not read. A subcommand that the shell expands (`git "$(echo push)"`), a subcommand that xargs adds, or an alias let a push pass the app conversation's push block without a card (found in the to-do 31 review).
