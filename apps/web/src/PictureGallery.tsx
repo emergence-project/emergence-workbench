@@ -6,7 +6,7 @@ import { Segmented } from './parts/Segmented'
 import { IconButton, TextButton } from './parts/Button'
 
 /**
- * fit: 작은 그림(노트의 svg 등)도 창 폭에 맞춰 키운다. pdf: 첫 쪽을 그린다. figure: 그림 라이브러리의 그림이면 그 id ("그림 화면에서 열기"를 보인다).
+ * fit: 작은 그림(노트의 svg 등)도 창 폭에 맞춰 키운다. pdf: 첫 쪽을 그린다. figure: 그림 라이브러리의 그림이면 그 id ("작업물 화면에서 열기"를 보인다).
  * html: 같은 시안의 html 주소. 있으면 그림 대신 html만 칸 안에 띄운다
  * (11/23 피드백 "왜 두 개를 구분해야 해?": 그림은 그 html을 찍은 한 장이라 「html · 그림」 바꿔 보기를 없앴다).
  * 새 창은 작은 그림 아래 「html 새 창에서 열기 ↗」로만 연다: 칸 안에서 html을 그대로 누를 수 있어 크게 본 창에는 두지 않는다 (11/23 피드백).
@@ -23,7 +23,7 @@ const foldedAtStart = () => { try { return localStorage.getItem(FOLD_KEY) === '1
 /**
  * 그림 크게 보기 (10/13 피드백 "갤러리처럼 넘겨 보기"): 누른 그림 하나를 화면 위에 크게 띄우고,
  * 양옆 화살표 · ← → 키로 넘기고, Esc · × · 바깥 누르기로 닫는다. 위에 "전 1/2"처럼 지금 그림을 적는다.
- * 노트의 그림도 같은 창으로 띄운다(10/15 B′): 라이브러리 그림이면 머리에 "그림 화면에서 열기".
+ * 노트의 그림도 같은 창으로 띄운다(10/15 B′): 라이브러리 그림이면 머리에 "작업물 화면에서 열기".
  */
 /** foot: 지금 그림 오른쪽에 둘 것 (피드백 전후 그림 · 시안의 대화와 답 칸, FeedbackViewer.tsx · 대화 시안의 지시 칸, Mockups.tsx).
  * 11/23 피드백 "논의는 오른쪽에 그림은 왼쪽": 아래에 두면 큰 그림이 글칸을 덮었다.
@@ -71,7 +71,7 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
               </Segmented>
             )
             : <span className="gallery-label">{p.label}{n > 1 && <span className="muted"> {at + 1}/{n}</span>}</span>}
-          {p.figure && onOpenFigure && <TextButton type="button" className="gallery-open" data-ui="그림 화면에서 열기" onClick={() => onOpenFigure(p.figure!)}>{t('그림 화면에서 열기', 'Open in figure screen')}</TextButton>}
+          {p.figure && onOpenFigure && <TextButton type="button" className="gallery-open" data-ui="작업물 화면에서 열기" onClick={() => onOpenFigure(p.figure!)}>{t('작업물 화면에서 열기', 'Open in Outputs')}</TextButton>}
           {foot && fold && <IconButton type="button" on={!folded} className="gallery-fold" data-ui="크게 보기 대화 접기" aria-pressed={!folded} data-tip={foldTip} aria-label={foldTip} onClick={() => setFolded(!folded)}>{Icon.panelRight}</IconButton>}
           <IconButton type="button" data-tip={t('닫기 (Esc)', 'Close (Esc)')} aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton>
         </div>
