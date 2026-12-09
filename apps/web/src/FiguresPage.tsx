@@ -365,7 +365,7 @@ export function FigureCard({ fig: f, scope, on, onClick, compact = false }: { fi
 /** 가져오기 창: 가져온 것을 바꿀 때는 그 공용 그림의 이름 · 설명 · 파일 이름을 채운다 */
 function ImportDialog({ o, data, onSaved }: { o: FigureOutput; data: FigureList | null; onSaved(m: string): void }) {
   const fig = o.pulled ? data?.figures.find((f) => f.id === o.pulled!.id) : undefined
-  return <FigureImportDialog key={`${o.rid}/${o.id}`} o={o} shared={fig && { name: fig.name, file: fig.file, ...(fig.description && { description: fig.description }) }} onSaved={onSaved} />
+  return <FigureImportDialog key={`${o.rid}/${o.id}`} o={o} shared={fig ? { name: fig.name, file: fig.file, ...(fig.description && { description: fig.description }) } : o.pulled && (() => { const file = o.pulled.id.slice(o.pulled.id.indexOf('/') + 1); return { name: file.replace(/\.[^.]+$/, ''), file } })()} onSaved={onSaved} />
 }
 
 /** 더하기: 파일을 끌어다 놓거나 골라서 */

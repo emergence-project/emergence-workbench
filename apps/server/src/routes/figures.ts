@@ -63,7 +63,8 @@ export function registerFigures(app: FastifyInstance, ctx: RouteContext): void {
   /** 작업물을 공용 그림으로 가져오기: { rid, output, file?, name, description?, replace? } (figures.yaml에 from을 적는다) */
   app.post('/api/figures/import', replies(C.FigureAdded), async (req): Promise<C.FigureAdded> => {
     const b = parseBody(C.FigureImportBody, req.body)
-    return importOutputFigure(registry, ctx.wbOf(b.rid), b)
+    try { return importOutputFigure(registry, ctx.wbOf(b.rid), b) }
+    finally { ctx.libraryReads.invalidateFigures() }
   })
   /** 원본 고치기: 맥의 기본 앱으로 연다 · Finder에서 보기 */
   app.post('/api/figures/open', replies(C.FigureOk), async (req): Promise<C.FigureOk> => {

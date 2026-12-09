@@ -65,8 +65,10 @@ export function listFigureOutputs(registry: Registry, wbOf: (rid: string) => Wor
 export function importOutputFigure(registry: Registry, wb: Workbench, body: { rid: string; output: string; file?: string; name: string; description?: string; replace?: boolean }): { id: string } {
   const dir = sharedDir(registry)
   if (!dir) throw new WorkbenchError(400, tl('공용 라이브러리 폴더가 없어 가져오지 못합니다', 'There is no shared library folder to import into'))
-  const o = readOutput(wb, body.output)
+  // 폴더에서 고친 판을 먼저 받는다 (listOutputs가 takeUserEdit을 돈다): 옛 판 번호로 적어 거짓 「새 판 있음」이 뜨지 않게
+  const o = listOutputs(wb).outputs.find((x) => x.id === body.output) ?? readOutput(wb, body.output)
   if (!kindOf(o.name)) throw new WorkbenchError(400, tl(`그림은 ${FORMATS} 파일만 가져옵니다 (${o.ext || '확장자 없음'})`, `Only ${FORMATS} files are imported as figures (${o.ext || 'no extension'})`))
+  if (o.outsideGit) throw new WorkbenchError(400, tl('10MB가 넘어 git 밖에 둔 작업물은 공용 그림으로 가져오지 않습니다', 'Outputs over 10 MB kept out of git are not imported as shared figures'))
   if (o.missing) throw new WorkbenchError(404, tl('작업물의 지금 판 파일이 폴더에 없습니다', 'The current version of the output is missing from its folder'))
   const file = path.basename((body.file ?? o.name).normalize('NFC').trim())
   if (!SAFE_FILE.test(file)) throw new WorkbenchError(400, tl(`파일 이름으로 쓸 수 없음: ${file} (글자 · 숫자 · 공백 · ._-()만)`, `Cannot be used as a file name: ${file} (letters, digits, spaces and ._-() only)`))
@@ -78,7 +80,8 @@ export function importOutputFigure(registry: Registry, wb: Workbench, body: { ri
   const same = (f?: FigureFrom) => f?.project === from.project && f.output === from.output
 
   fs.mkdirSync(dir, { recursive: true })
-  const clash = fs.readdirSync(dir).find((f) => f.toLowerCase() === file.toLowerCase())
+  const key = (f: string) => f.normalize('NFC').toLowerCase()
+  const clash = fs.readdirSync(dir).find((f) => key(f) === key(file))
   const already = pulledMap(registry).get(`${from.project}/${from.output}`)
   if (already && already.id !== `${LIBRARY_SCOPE}/${clash ?? file}`) {
     throw new WorkbenchError(409, tl(`이 작업물은 이미 공용 그림 ${already.id.slice(LIBRARY_SCOPE.length + 1)}(으)로 가져왔습니다. 그 그림을 바꾸세요`, `This output was already imported as the shared figure ${already.id.slice(LIBRARY_SCOPE.length + 1)}. Replace that figure instead`))
@@ -89,6 +92,8 @@ export function importOutputFigure(registry: Registry, wb: Workbench, body: { ri
     if (!body.replace) throw new WorkbenchError(409, tl(`이 작업물에서 가져온 공용 그림이 이미 있습니다: ${clash}. 바꾸려면 「공용 그림 바꾸기」를 고르세요`, `A shared figure imported from this output already exists: ${clash}. Choose "Replace shared figure" to update it`))
   }
   const target = clash ?? file
+  // figures.yaml을 먼저 엄격하게 읽는다: 깨져 있으면 파일을 쓰기 전에 멈춰, from 없는 그림이 남지 않게
+  figureEntry(dir, target)
   writeAtomic(path.join(dir, target), fs.readFileSync(outputFile(wb, o.id)))
   writeFigureMeta(dir, target, { name: name || stemOf(target), ...(body.description !== undefined && { description: body.description }), from })
   return { id: `${LIBRARY_SCOPE}/${target}` }

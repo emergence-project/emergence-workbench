@@ -91,6 +91,11 @@ describe('라이브러리에서 작업물 가져오기', () => {
     expect(clash.statusCode).toBe(409)
     expect(clash.json().error).toContain('다른 파일 이름')
     expect(fs.readFileSync(path.join(lib, 'figures', 'Ring.tikz'), 'utf8')).toContain('-- (1,1)')
+    // 디스크의 이름이 NFD여도(맥) NFC로 보낸 같은 이름과 부딪힌다
+    fs.writeFileSync(path.join(lib, 'figures', '고리.tikz'.normalize('NFD')), '\\draw (0,0) -- (2,2);')
+    const nfd = await pull({ rid: 'sample-research', output: id, file: '고리.tikz'.normalize('NFC'), name: '고리' })
+    expect(nfd.statusCode).toBe(409)
+    expect(fs.readFileSync(path.join(lib, 'figures', '고리.tikz'.normalize('NFD')), 'utf8')).toContain('-- (2,2)')
     // 확장자가 다르면 거절
     expect((await pull({ rid: 'sample-research', output: id, file: 'ring-2.png', name: '고리' })).statusCode).toBe(400)
     const ok = await pull({ rid: 'sample-research', output: id, file: 'ring-2.tikz', name: '고리' })
