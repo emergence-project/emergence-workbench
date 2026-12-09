@@ -28,7 +28,7 @@ export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
 
 /**
  * 작업물 카드 하나 (프로젝트 작업물 화면 · 에이전트 › 작업물 · 대화 안이 함께 쓴다, 12/2 시안 F 4차).
- * 하단줄: 종류 · 크기 · 건넨 이 · 시각. place가 있으면(받은편지함) 크기 · 건넨 이 대신 곳, who가 false면(대화 안: 이 대화가 건넴) 건넨 이를 뺀다. menu가 없으면 ⋯도 없다
+ * 하단줄: 형식(확장자) · 크기 · 건넨 이 · 시각. place가 있으면(받은편지함) 크기 · 건넨 이 대신 곳, who가 false면(대화 안: 이 대화가 건넴) 건넨 이를 뺀다. menu가 없으면 ⋯도 없다
  */
 export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, onPick }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; onPick(): void }) {
   const last = o.versions[o.versions.length - 1]

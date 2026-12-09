@@ -23,11 +23,11 @@ export function registerOutputTools(server: McpServer, o: {
   const { project, call, write, ro, writeOnce } = o
   server.registerTool('list_outputs', {
     title: 'List outputs',
-    description: 'Outputs of a project (workbench/outputs/<date>-<name>/: files made here other than notes and manuscripts, i.e. results, data, figures, reports, mockups): id, file name, kind, state (waiting = the user has not looked yet, checked, used = a note or a flow attempt points to it, archived), versions, and where it is used. Point to one as evidence by its path workbench/outputs/<id>/<file>.',
+    description: 'Outputs of a project (workbench/outputs/<date>-<name>/: files made here other than notes and manuscripts, i.e. results, data, figures, reports, mockups): id, file name, group (file = results a person looks at, data = results reused in computation; set from the extension), format (ext), state (waiting = the user has not looked yet, checked, used = a note or a flow attempt points to it, archived), versions, and where it is used. Point to one as evidence by its path workbench/outputs/<id>/<file>.',
     inputSchema: { project },
     annotations: ro,
   }, async ({ project: rid }) => call(`/api/researches/${enc(rid)}/outputs`, (b: { outputs: (Record<string, unknown> & { versions: unknown[]; uses: { label: string }[] })[] }) => ({
-    outputs: b.outputs.map((x) => ({ ...pick(x, ['id', 'folder', 'name', 'kind', 'state', 'description', 'size', 'outsideGit', 'updated']), versions: x.versions.length, uses: x.uses.map((u) => u.label) })),
+    outputs: b.outputs.map((x) => ({ ...pick(x, ['id', 'folder', 'name', 'group', 'ext', 'state', 'description', 'size', 'outsideGit', 'updated']), versions: x.versions.length, uses: x.uses.map((u) => u.label) })),
   })))
 
   server.registerTool('add_output', {
