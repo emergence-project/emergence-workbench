@@ -99,7 +99,7 @@ export function buildReason(e: unknown): string {
 
 const outsideFeedback = (paths: string[]) => paths.filter((p) => p && !p.startsWith(`${FEEDBACK}/`))
 /** 앱이 돌면서 읽지도 빌드하지도 않는 파일: 이 컴퓨터에서 고쳐 두어도 자동 업데이트를 막지 않는다 (12/8) */
-const NOT_APP = [/^docs\//, /^goals\//, /^specs\//, /^\.github\//, /^[^/]+\.md$/]
+const NOT_APP = [/^docs\//, /^\.agents\/(goals|specs)\//, /^\.github\//, /^[^/]+\.md$/]
 export const notApp = (p: string): boolean => NOT_APP.some((r) => r.test(p))
 
 /**
@@ -220,10 +220,10 @@ export function swapNextBuild(root: string, keepAssets: boolean): void {
 
 /**
  * 서버를 다시 켜지 않고 화면만 바꿔 끼워도 되는 파일 (11/19 사용자 결정 "앱에서 에이전트가 동작하면서 앱이 업데이트"):
- * 화면 코드(apps/web, package.json은 빼고), 문서, 목표 문서(goals/, 12/5 사용자 결정) · 작업 명세(specs/, 12/9), 피드백, CI 설정, 맨 위의 .md. 서버가 돌면서 읽는 코드(apps/server · packages · scripts)와
+ * 화면 코드(apps/web, package.json은 빼고), 문서, 목표 문서(.agents/goals/, 12/5 사용자 결정) · 작업 명세(.agents/specs/, 12/9), 피드백, CI 설정, 맨 위의 .md. 서버가 돌면서 읽는 코드(apps/server · packages · scripts)와
  * 의존성(package.json · 잠금 파일)이 하나라도 바뀌면 다시 시작한다.
  */
-const WEB_ONLY = [/^apps\/web\/(?!package\.json$)/, /^docs\//, /^goals\//, /^specs\//, /^feedback\//, /^\.github\//, /^[^/]+\.md$/]
+const WEB_ONLY = [/^apps\/web\/(?!package\.json$)/, /^docs\//, /^\.agents\/(goals|specs)\//, /^feedback\//, /^\.github\//, /^[^/]+\.md$/]
 export const webOnlyPaths = (paths: string[]): boolean => paths.filter(Boolean).every((p) => WEB_ONLY.some((r) => r.test(p)))
 
 export class UpdateError extends Error {}
