@@ -16,13 +16,13 @@ description: "PR을 열고 합칠 때 지킬 것입니다. 묶는 법, PR 설명
 - **합친 뒤.** 실사용 앱이 저장소 폴더에서 도는 맥은 `main`으로 돌아와 `pnpm service:restart`로 다시 시작합니다. 앱을 따로 둔 앱 폴더에서 도는 맥은 10분 안에 새 버전을 스스로 받으니 다시 시작하지 않습니다. 서비스가 도는 폴더는 `zsh scripts/service.sh where`가 알립니다.
 - **바깥 기여.** 바깥 사람의 의견은 Issues · Discussions로, 코드는 fork PR로 받습니다. 이슈 댓글과 바깥 PR 의견은 관리자 승인 뒤에 게시합니다(처리 규칙은 `docs/maintaining.md`).
 - **GitHub 설정.** 자동 합치기와 허락 검사는 저장소 밖의 GitHub 설정 셋에 기댑니다. 하나는 저장소의 자동 합치기 허용(`allow_auto_merge`)입니다. 둘은 main 규칙(ruleset)의 필수 검사 `check` · `shots` · `protected`입니다. 셋은 `.github/workflows/protected.yml`에만 `pull_request_target`을 허용하는 Actions 정책입니다. GitHub는 공개 저장소의 `pull_request_target`을 기본으로 막습니다. 이 정책이 없으면 `protected`가 시작하지 못하고, 필수 검사라 모든 PR이 막힙니다. 설정은 `gh api repos/<저장소>/rulesets`와 `gh api repos/<저장소>/actions/policies`로 봅니다. 규칙을 우회할 사람은 두지 않았습니다.
-- **사용자가 승인하는 고위험 영역.** 아래 파일을 고친 PR은 CI가 초록이어도 곧바로 합치지 않습니다. 목록은 `apps/server/src/highRisk.ts`와 같고, 테스트가 둘을 견줍니다.
+- **사용자가 승인하는 고위험 영역.** 아래 파일을 고친 PR은 자동 합치기를 걸지 않고, 아래 「고위험 PR 합치기」를 거쳐 합칩니다. 목록은 `apps/server/src/highRisk.ts`와 같고, 테스트가 둘을 견줍니다.
   - 권한 · 명령 판정: `packages/core/src/chat-*.ts`, `apps/server/src/agentPolicy.ts`, `apps/server/src/critical.ts`, `apps/server/src/agentLoopback.ts`, `apps/server/src/agentSandbox.ts` (판정이 부르는 나머지 파일은 넣지 않음)
   - 파일이나 브랜치를 저절로 지우는 코드: `agentTidy.ts`, `appWorktreeTidy.ts`와 그런 일을 새로 하는 코드
   - 두 컴퓨터의 파일을 합치는 코드: `feedbackMerge.ts`, `gitsync.ts`, `gitSyncState.ts`
   - 비밀값: `secretStore.ts`
   - CI와 검사 스크립트: `.github/`, `scripts/ci/`
-- **고위험 PR 합치기.** 에이전트는 바꾼 코드와 요구만 받은 다른 모델(Fable)의 독립 검토를 받고, 권한 · 명령 판정이면 main과 나란히 견준 판정 차이를 갖춥니다. 그 결과를 PR 설명에 적습니다. 그다음 사용자에게 짧게 알리고(무엇을 바꿨나 · 검토가 찾은 것과 고친 것 · 남은 위험 · 하지 않은 시험), 사용자가 승인하면 에이전트가 합칩니다.
+- **고위험 PR 합치기.** 에이전트는 바꾼 코드와 요구만 받은 다른 모델(Fable)의 독립 검토를 받고, 권한 · 명령 판정이면 main과 나란히 견준 판정 차이를 갖춥니다. 그 결과를 PR 설명에 적습니다. 승인은 사용자가 승인한 작업 명세입니다(`specs/README.md`). 완료 조건을 채웠고 검토에 「높음」이 남지 않으면, 브리핑(무엇을 바꿨나 · 검토가 찾은 것과 고친 것 · 남은 위험 · 하지 않은 시험)을 PR 설명에 남기고 CI가 초록일 때 합칩니다. 합치기를 다시 묻지 않습니다. 명세와 달라졌거나, 「높음」이 남았거나, 판정 비교에서 가벼워진 칸이 있으면 그것만 묻습니다. PR의 `허락:` 줄에는 명세를 승인한 말을 적습니다.
   - Fable 한도가 다 찼으면 Opus 하위 에이전트가 같은 조건으로 검토하고, PR 설명에 「Opus 검토」라고 적습니다.
   - 독립 검토는 한 번 받습니다. 검토에 「높음」이 있었을 때만 고친 판을 다시 검토받습니다. 「높음」이 없으면 에이전트가 고친 곳을 직접 읽고 판정 비교를 다시 돌리며, 브리핑에 「고친 판은 다시 검토받지 않음」을 적습니다.
 - **내려받는 앱 (11/27).** 설치 파일 · dmg에 드는 것(창 `desktop/`, 묶기 `scripts/bundle-app.mjs`, 묶이는 서버 · 화면 코드)은 `docs/release-contract.md`의 계약을 지킵니다.

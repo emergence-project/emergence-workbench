@@ -13,7 +13,7 @@ const md = fs.readFileSync(path.join(root, LIST_FILE), 'utf8')
 
 test('보호 목록에서 경로만 읽는다 (영어 부분과 경로가 아닌 백틱은 빼고)', () => {
   const paths = protectedPaths(md)
-  for (const p of ['.agents/', 'app-guide/', 'apps/web/src/about/principles/', 'goals/', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/']) assert.ok(paths.includes(p), p)
+  for (const p of ['.agents/', 'app-guide/', 'apps/web/src/about/principles/', 'goals/', 'specs/', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/']) assert.ok(paths.includes(p), p)
   assert.ok(!paths.includes('baseHash'))
   assert.equal(new Set(paths).size, paths.length)
   assert.throws(() => protectedPaths('- **다른 항목.** 글\n'))
