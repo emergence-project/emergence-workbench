@@ -70,7 +70,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
     // 받는 지침은 앱이 끝에 넣는다 (12/4 D1). 없으면(시험 · 옛 배선) 예전처럼 AGENTS.md를 읽게
     o.feedback
       ? (o.guide ? `${GUIDE_AT_END}; it includes the feedback handling rules.` : `Read AGENTS.md first. Feedback handling rules: ${FEEDBACK_RULES}.`)
-      : o.guide ? `${GUIDE_AT_END}. It already holds AGENTS.md and .agents/rules/ of this folder: you need not read them again.` : 'Read AGENTS.md once at the start (not again). The feedback handling rules are for feedback conversations; you do not need them here.',
+      : o.guide ? `${GUIDE_AT_END}. It already holds the app guidance (app-guide/ of this folder, a frozen copy of AGENTS.md and .agents/): you need not read them again.` : 'Read AGENTS.md once at the start (not again). The feedback handling rules are for feedback conversations; you do not need them here.',
     o.write === 'read'
       ? 'This conversation is read-only: do not change files. Tell the user what you would change.'
       : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Start with `pnpm install --frozen-lockfile --prefer-offline` if node_modules is missing. Read large files in parts instead of whole.',

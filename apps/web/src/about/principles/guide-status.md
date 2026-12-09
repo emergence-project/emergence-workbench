@@ -7,7 +7,7 @@ title:
 summary:
   en: Read before adding or changing counts, badges, status tags, progress marks or notices.
 skill: rw-guide-status
-source: .agents/skills/rw-guide-status/SKILL.md
+source: app-guide/skills/rw-guide-status/SKILL.md
 ---
 <!-- ko -->
 <!-- en -->

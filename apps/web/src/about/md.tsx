@@ -8,8 +8,8 @@ import { TextButton } from '../parts/Button'
 // .tsx 절과 같은 AboutSection으로 바꿔 쪽 파일이 그대로 늘어놓는다. 열쇠는 "<쪽>/<절>".
 
 const RAW = import.meta.glob<string>('./*/*.md', { query: '?raw', import: 'default', eager: true })
-// 지침 정본 (12/7): 머리말 source:가 가리키는 .agents/ 파일. 키는 저장소 기준 경로로 바꾼다
-const SOURCES = import.meta.glob<string>('../../../../.agents/**/*.md', { query: '?raw', import: 'default', eager: true })
+// 머리말 source:가 가리키는 앱 지침 파일: 12/9부터 고정 사본 app-guide/ (로컬 .agents/를 다듬는 동안 소개는 고정). 키는 저장소 기준 경로로 바꾼다
+const SOURCES = import.meta.glob<string>('../../../../app-guide/**/*.md', { query: '?raw', import: 'default', eager: true })
 const readSource = (file: string): string | undefined => SOURCES[`../../../../${file}`]
 
 /** "<쪽>/<절>" → 읽은 절 파일 */

@@ -60,6 +60,9 @@ export function withoutAllowedTools(text: string): string {
 
 /** 저장소 스킬 폴더들 (작업 폴더의 .claude/skills, 12/4 D1): 앱 고치기 대화가 rw-pr · rw-contained를, 연구 대화가 그 저장소의 스킬을 받게 */
 export function repoSkills(cwd: string): { id: string; dir: string; name: string; description: string }[] {
+  // 앱 저장소(작업 폴더)는 로컬 지침(.claude/skills → .agents/skills) 대신 고정 사본을 준다 (12/9 「떼어 두기」, core guide.ts APP_GUIDE_DIR)
+  const frozen = path.join(cwd, 'app-guide', 'skills')
+  if (fs.existsSync(frozen)) return skillsIn(frozen)
   return skillsIn(path.join(cwd, '.claude', 'skills'))
 }
 

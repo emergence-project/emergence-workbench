@@ -37,6 +37,19 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     }
   })
 
+  it('12/9 떼어 두기: 앱 안 대화는 고정 사본 app-guide/를, 앱 밖 개발은 로컬 .agents/를 받는다', () => {
+    for (const kind of ['app', 'feedback', 'central', 'project'] as const) {
+      const t = g(kind)
+      expect(t, kind).toContain('(app-guide/rules/working.md)')
+      expect(t, kind).not.toContain('(.agents/rules/')
+    }
+    const out = g('outside')
+    expect(out).toContain('(.agents/rules/working.md)')
+    expect(out).toContain('앱 지침(.agents/)')
+    expect(out).not.toContain('(app-guide/rules/')
+    // 앱 안 개발이 받는 스킬 목록도 고정 사본에서 온다
+    expect(g('app')).toContain('rw-pr')
+  })
   it('프로젝트: 기본 원칙만(개발 원칙 없음), 「모든 에이전트」 · 「연구」, 그 저장소의 AGENTS.md', () => {
     const t = g('project')
     for (const x of ['### 기본 원칙', 'ALL', 'RESEARCH', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', 'REPO']) expect(t, x).toContain(x)

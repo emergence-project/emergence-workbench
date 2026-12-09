@@ -9,7 +9,7 @@ code:
   - packages/core/src/feedback-buckets.ts
 mcp: [feedback_turns, feedback_read, feedback_answer, feedback_release]
 skill: rw-feedback
-source: .agents/skills/rw-feedback/SKILL.md
+source: app-guide/skills/rw-feedback/SKILL.md
 ---
 <!-- ko -->
 ### 결정

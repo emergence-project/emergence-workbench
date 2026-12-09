@@ -7,7 +7,7 @@ title:
 summary:
   en: Read before adding or moving panels, header rows, widgets or buttons, or when text overflows.
 skill: rw-guide-layout
-source: .agents/skills/rw-guide-layout/SKILL.md
+source: app-guide/skills/rw-guide-layout/SKILL.md
 ---
 <!-- ko -->
 <!-- en -->

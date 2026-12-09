@@ -1,9 +1,9 @@
 // 에이전트가 받는 지침 (12/4 D1, 소개 › 에이전트가 받는 지침): 앱 서버가 대화 종류마다 받을 글을 만든다.
 // 앱 안 대화는 대화를 열 때 이 글을 프롬프트에 넣고(agentPrompts.ts), 설정 › 에이전트 › 받는 지침과 프로젝트 정보 › 규칙은 같은 글을 보인다(routes/agentGuide.ts).
-// 계산은 core guide.ts(inAppGuide · GUIDE_FILES). 여기서는 파일 읽기만: 앱 지침 정본(AGENTS.md · .agents/, 12/7), 사용자 원칙(개인 저장소 rules/), 그 저장소의 AGENTS.md
+// 계산은 core guide.ts(inAppGuide · GUIDE_FILES). 여기서는 파일 읽기만: 앱 지침(앱 안: 고정 사본 app-guide/, 앱 밖 개발: 로컬 AGENTS.md · .agents/, 12/9), 사용자 원칙(개인 저장소 rules/), 그 저장소의 AGENTS.md
 import fs from 'node:fs'
 import path from 'node:path'
-import { frontMatter, GUIDE_FILES, inAppGuide, skillPath, stripFrontMatter, type GuideBranch, type GuideFile, type GuideSkill } from '@rw/core'
+import { APP_GUIDE_DIR, frontMatter, GUIDE_FILES, inAppGuide, skillPath, stripFrontMatter, type GuideBranch, type GuideFile, type GuideSkill } from '@rw/core'
 import { AGENT_GUIDE_KINDS, type AgentGuideSkills } from '@rw/core/contract/about'
 import { readAboutEntries } from './aboutFiles.js'
 import { repoSkills, userSkills } from './agentExtras.js'
@@ -52,9 +52,9 @@ function appFiles(root: string, files: readonly string[]): GuideFile[] {
   })
 }
 
-/** 앱 저장소의 스킬 (.agents/skills/<이름>/SKILL.md의 이름 · 설명) */
-function appSkills(root: string): GuideSkill[] {
-  const dir = path.join(root, '.agents/skills')
+/** 앱 저장소의 스킬 (<폴더>/skills/<이름>/SKILL.md의 이름 · 설명). 앱 밖 개발은 로컬 .agents/, 앱 안 개발은 고정 사본 app-guide/ (12/9) */
+function appSkills(root: string, dir0: string): GuideSkill[] {
+  const dir = path.join(root, dir0, 'skills')
   let names: string[]
   try { names = fs.readdirSync(dir).sort() } catch { return [] }
   return names.flatMap((name) => {
@@ -79,7 +79,7 @@ export function agentGuide(o: GuideOpts): string {
   const user = userRules(o.configDir, branch)
   const app = appFiles(root, [...GUIDE_FILES[branch], ...(KIND_FILES[o.kind] ?? [])])
   const repo = o.kind === 'project' ? (o.repo ? projectRules(o.repo).map((r) => ({ file: r.file, text: r.truncated ? `${r.text}\n\n(잘림)` : r.text })) : []) : undefined
-  return inAppGuide({ branch, app, user, ...(repo && { repo }), ...(branch !== 'use' && { skills: appSkills(root) }) })
+  return inAppGuide({ branch, app, user, ...(repo && { repo }), ...(branch !== 'use' && { skills: appSkills(root, branch === 'outside' ? '.agents' : APP_GUIDE_DIR) }) })
 }
 
 /**

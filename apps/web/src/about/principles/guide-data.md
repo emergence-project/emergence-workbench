@@ -7,7 +7,7 @@ title:
 summary:
   en: Read before changing storage formats, sync, updates, moving data, risk verdicts or settings.
 skill: rw-guide-data
-source: .agents/skills/rw-guide-data/SKILL.md
+source: app-guide/skills/rw-guide-data/SKILL.md
 ---
 <!-- ko -->
 <!-- en -->

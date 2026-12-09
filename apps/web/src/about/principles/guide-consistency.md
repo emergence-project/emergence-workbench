@@ -7,7 +7,7 @@ title:
 summary:
   en: Read before adding or changing components, buttons, names or screen text.
 skill: rw-guide-consistency
-source: .agents/skills/rw-guide-consistency/SKILL.md
+source: app-guide/skills/rw-guide-consistency/SKILL.md
 ---
 <!-- ko -->
 <!-- en -->
