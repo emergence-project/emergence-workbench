@@ -16,12 +16,12 @@ describe('라이브러리의 작업물 카드', () => {
     expect(figureOutputMenu(out({ pulled: { id: 'library/바퀴 그림.svg', v: 1 }, newer: true }))[0]!.disabled).toBeFalsy()
   })
 
-  it('하단줄에 형식 · 프로젝트, 가져옴 · 새 판 있음 태그를 보이고 상태는 보이지 않는다', () => {
+  it('하단줄에 형식 · 프로젝트, 가져옴 · 새 버전 있음 태그를 보이고 상태는 보이지 않는다', () => {
     const plain = renderToStaticMarkup(<FigureOutputCard o={out()} />)
     expect(plain).toContain('예제 프로젝트')
-    expect(plain).not.toMatch(/가져옴|새 판 있음|기다림|확인함/)
+    expect(plain).not.toMatch(/가져옴|새 버전 있음|기다림|확인함/)
     expect(renderToStaticMarkup(<FigureOutputCard o={out({ pulled: { id: 'library/a.svg', v: 2 } })} />)).toContain('가져옴')
-    expect(renderToStaticMarkup(<FigureOutputCard o={out({ pulled: { id: 'library/a.svg', v: 1 }, newer: true })} />)).toContain('새 판 있음')
+    expect(renderToStaticMarkup(<FigureOutputCard o={out({ pulled: { id: 'library/a.svg', v: 1 }, newer: true })} />)).toContain('새 버전 있음')
   })
 
   it('찾기는 파일 이름과 설명, 이름 기본값은 확장자를 뗀 파일 이름', () => {

@@ -65,7 +65,7 @@ export function listFigureOutputs(registry: Registry, wbOf: (rid: string) => Wor
 export function importOutputFigure(registry: Registry, wb: Workbench, body: { rid: string; output: string; file?: string; name: string; description?: string; replace?: boolean }): { id: string } {
   const dir = sharedDir(registry)
   if (!dir) throw new WorkbenchError(400, tl('공용 라이브러리 폴더가 없어 가져오지 못합니다', 'There is no shared library folder to import into'))
-  // 폴더에서 고친 판을 먼저 받는다 (listOutputs가 takeUserEdit을 돈다): 옛 판 번호로 적어 거짓 「새 판 있음」이 뜨지 않게
+  // 폴더에서 고친 판을 먼저 받는다 (listOutputs가 takeUserEdit을 돈다): 옛 판 번호로 적어 거짓 「새 버전 있음」이 뜨지 않게
   const o = listOutputs(wb).outputs.find((x) => x.id === body.output) ?? readOutput(wb, body.output)
   if (!kindOf(o.name)) throw new WorkbenchError(400, tl(`그림은 ${FORMATS} 파일만 가져옵니다 (${o.ext || '확장자 없음'})`, `Only ${FORMATS} files are imported as figures (${o.ext || 'no extension'})`))
   if (o.outsideGit) throw new WorkbenchError(400, tl('10MB가 넘어 git 밖에 둔 작업물은 공용 그림으로 가져오지 않습니다', 'Outputs over 10 MB kept out of git are not imported as shared figures'))

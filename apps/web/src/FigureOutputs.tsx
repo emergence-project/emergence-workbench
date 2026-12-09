@@ -57,7 +57,7 @@ export function figureOutputMenu(o: FigureOutput): MoreItem[] {
   return [pull, { label: t('프로젝트에서 열기', 'Open in project'), ui: '프로젝트에서 열기', onClick: () => openInProject(o) }]
 }
 
-/** 작업물 카드 (라이브러리): 미리보기 · 상단줄 파일 이름과 ⋯ · 하단줄 형식 · 프로젝트 · 가져옴/새 판 있음. 누르면 그 프로젝트에서 연다 */
+/** 작업물 카드 (라이브러리): 미리보기 · 상단줄 파일 이름과 ⋯ · 하단줄 형식 · 프로젝트 · 가져옴/새 버전 있음. 누르면 그 프로젝트에서 연다 */
 export function FigureOutputCard({ o }: { o: FigureOutput }) {
   const url = outputsApi(o.rid).fileUrl(o.id, undefined, o.updated)
   return (
@@ -73,7 +73,7 @@ export function FigureOutputCard({ o }: { o: FigureOutput }) {
         <span className="mono">{o.ext}</span>
         <span className="kcard-fill">{o.project}</span>
         {o.pulled && (o.newer
-          ? <Tag line title={t(`가져온 판 ${o.pulled.v} 뒤에 판 ${o.v}이 있습니다`, `Version ${o.v} came after the imported version ${o.pulled.v}`)}>{t('새 판 있음', 'Newer version')}</Tag>
+          ? <Tag line title={t(`가져온 판 ${o.pulled.v} 뒤에 판 ${o.v}이 있습니다`, `Version ${o.v} came after the imported version ${o.pulled.v}`)}>{t('새 버전 있음', 'Newer version')}</Tag>
           : <Tag line title={t(`공용 그림으로 가져옴 (판 ${o.pulled.v})`, `Imported as a shared figure (version ${o.pulled.v})`)}>{t('가져옴', 'Imported')}</Tag>)}
       </>} />
   )
@@ -95,7 +95,7 @@ export function FigureImportDialog({ o, shared, onSaved }: { o: FigureOutput; sh
       forgetFigures()
       await client.invalidateQueries({ queryKey: qk.figureOutputs })
       askImport(null)
-      onSaved(replace ? t('공용 그림을 새 판으로 바꿨습니다', 'Replaced the shared figure with the new version') : t('공용 그림으로 가져왔습니다', 'Imported as a shared figure'))
+      onSaved(replace ? t('공용 그림을 새 버전으로 바꿨습니다', 'Replaced the shared figure with the new version') : t('공용 그림으로 가져왔습니다', 'Imported as a shared figure'))
       go({ page: 'figures', open: id })
     } catch (e) {
       flash(e instanceof Error ? e.message : String(e), undefined, { error: true })
@@ -110,7 +110,7 @@ export function FigureImportDialog({ o, shared, onSaved }: { o: FigureOutput; sh
       </>}>
       <div className="fg-import" data-ui="공용으로 가져오기 내용">
         <p className="out-hint">{replace
-          ? t(`${o.project}의 이 작업물 판 ${o.v}로 공용 그림 파일을 바꿉니다. 그 그림을 넣은 노트는 새 판을 보입니다.`, `Replaces the shared figure file with version ${o.v} of this output from ${o.project}. Notes that use the figure show the new version.`)
+          ? t(`${o.project}의 이 작업물 판 ${o.v}로 공용 그림 파일을 바꿉니다. 그 그림을 넣은 노트는 새 버전을 보입니다.`, `Replaces the shared figure file with version ${o.v} of this output from ${o.project}. Notes that use the figure show the new version.`)
           : t(`${o.project}의 이 작업물(판 ${o.v})의 사본을 공용 그림에 둡니다. 다른 프로젝트 · 노트에서 같은 그림을 씁니다.`, `Puts a copy of this output (version ${o.v}) from ${o.project} in the shared figures, so other projects and notes can use it.`)}</p>
         <label className="field"><span>{t('그림 이름', 'Figure name')}</span>
           <input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>

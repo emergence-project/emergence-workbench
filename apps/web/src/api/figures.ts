@@ -17,7 +17,7 @@ export const figuresApi = {
   upload: (file: File, scope: string) => req(`/api/figures/upload?scope=${enc(scope)}&name=${enc(file.name)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file })
     .then((r) => json<FigureAdded>(r)),
   setMeta: (id: string, patch: { name?: string; description?: string }) => req('/api/figures/meta', send('PATCH', { id, ...patch })).then((r) => json<FigureOk>(r)),
-  /** 그림 형식인 프로젝트 작업물 (12/9 라이브러리 › 작업물 › 프로젝트별): 가져옴(pulled) · 새 판 있음(newer) */
+  /** 그림 형식인 프로젝트 작업물 (12/9 라이브러리 › 작업물 › 프로젝트별): 가져옴(pulled) · 새 버전 있음(newer) */
   outputs: () => req('/api/figures/outputs').then((r) => json<FigureOutputList>(r)),
   /** 작업물의 지금 판을 공용 그림으로 가져오기 (replace: 이 작업물에서 가져온 그림을 새 판으로 바꾼다) */
   importOutput: (body: FigureImportBody) => req('/api/figures/import', send('POST', body)).then((r) => json<FigureAdded>(r)),
