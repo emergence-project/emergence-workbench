@@ -138,7 +138,7 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .rs-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
 .tag.rs-topic .a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 부품 예외: 첫 주제(대표 주제)를 굵게 */
-.tag.rs-topic:first-child { font-weight: var(--fw-strong); }
+.tag.rs-topic:first-child, .tag.rs-topic:first-child .a { font-weight: var(--fw-strong); }
 /* 이름 줄 오른쪽 버튼(설명 고치기 연필): 접기 화살표 앞에 */
 .rs-sec-act { margin-left: auto; display: inline-flex; }
 /* 꺾쇠의 margin-left: auto(.rs-sec > summary .chev)보다 앞서야 버튼이 오른쪽 끝, 꺾쇠 바로 앞에 붙는다 */
