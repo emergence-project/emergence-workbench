@@ -46,10 +46,10 @@ test('손으로 고치는 묻기 규칙(.claude/settings.json)이 보호 목록�
 test('소개 › 개발 원칙의 영어 보호 목록이 그 한국어(app-guide/rules/development.md)와 같은 경로다', () => {
   const about = fs.readFileSync(path.join(root, 'apps/web/src/about/principles/development-principles.md'), 'utf8')
   assert.match(about, /^source: app-guide\/rules\/development\.md$/m)
+  // 영어 항목을 한국어 머리줄로 바꿔 정본 파서(protectedPaths)로 읽는다: 항목이 없거나 경로 꼴이 틀리면 거기서 멈춘다
   const en = about.split('<!-- en -->')[1] ?? ''
-  const rows = en.slice(en.indexOf('- **Never changed without permission.**')).split('\n').slice(1)
-  const stop = rows.findIndex((l) => l.trim() && !/^\s/.test(l))
-  const paths = rows.slice(0, stop < 0 ? undefined : stop).flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? '')).filter((p) => p.endsWith('/') || /\.[a-z]+$/i.test(p))
+  assert.ok(en.includes('- **Never changed without permission.**'), '영어 「Never changed without permission」 항목이 없습니다')
+  const paths = protectedPaths(en.replace('- **Never changed without permission.**', '- **허락 없이 고치지 않는 것.**'))
   assert.deepEqual(paths, protectedPaths(fs.readFileSync(path.join(root, 'app-guide/rules/development.md'), 'utf8')))
 })
 
