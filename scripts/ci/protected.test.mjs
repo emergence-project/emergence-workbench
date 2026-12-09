@@ -41,7 +41,17 @@ test('손으로 고치는 묻기 규칙(.claude/settings.json)이 보호 목록�
   assert.deepEqual(settings.permissions?.ask, askRules(protectedPaths(md)), '.claude/settings.json의 permissions.ask를 보호 목록 차례대로 고치세요')
 })
 
-// 소개 › 개발 원칙의 영어 보호 줄을 정본과 견주던 검사는 소개를 고정해 둔 동안 뺐다 (12/9 사용자 결정 「추천대로 빼자」, 할 일 47). 고정을 풀 때 되살린다.
+// 소개 › 개발 원칙은 한국어를 고정 사본 app-guide/에서 읽는다(source:). 영어 보호 줄은 그 한국어와 같은 경로여야 한다 (12/7 독립 검토, 12/10 할 일 47로 되살림).
+// 로컬 정본(.agents/rules/development.md)과는 견주지 않는다: 앱 안 지침은 사용자가 고른 것만 옮기기 때문이다 (목표 2026-12-10-guide-harness).
+test('소개 › 개발 원칙의 영어 보호 목록이 그 한국어(app-guide/rules/development.md)와 같은 경로다', () => {
+  const about = fs.readFileSync(path.join(root, 'apps/web/src/about/principles/development-principles.md'), 'utf8')
+  assert.match(about, /^source: app-guide\/rules\/development\.md$/m)
+  const en = about.split('<!-- en -->')[1] ?? ''
+  const rows = en.slice(en.indexOf('- **Never changed without permission.**')).split('\n').slice(1)
+  const stop = rows.findIndex((l) => l.trim() && !/^\s/.test(l))
+  const paths = rows.slice(0, stop < 0 ? undefined : stop).flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? '')).filter((p) => p.endsWith('/') || /\.[a-z]+$/i.test(p))
+  assert.deepEqual(paths, protectedPaths(fs.readFileSync(path.join(root, 'app-guide/rules/development.md'), 'utf8')))
+})
 
 test('.agents/ 바로 아래의 파일 · 폴더는 모두 폴더 표(.agents/README.md)에 있다 (표에 없으면 수준이 정해지지 않는다, 명세 49)', () => {
   const table = fs.readFileSync(path.join(root, '.agents/README.md'), 'utf8')

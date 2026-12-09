@@ -17,7 +17,7 @@ source: app-guide/rules/development.md
   - When to ask, and what git cannot undo, follow the core principles (`.agents/rules/working.md`).
 - **Never changed without permission.** Permission is the user's words in the current conversation asking for that change. A PR that changes these paths quotes them on a `허락:` line in its description.
   - The guidance source (principles, skills, this list), About › Principles and the frozen copy of in-app guidance: `.agents/`, `apps/web/src/about/principles/`, `app-guide/`
-  - The top goals of the work, task specs and the guide files: `goals/`, `specs/`, `AGENTS.md`, `CLAUDE.md`
+  - The top goals of the work and the guide files: `.agents/goals/`, `AGENTS.md`, `CLAUDE.md`
   - CI and check scripts, the ask rules and the skills link: `.github/`, `scripts/ci/`, `.claude/`
   - This Mac's settings (personal repository, the user's principles) and app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
   - The body of manuscripts and notes in a real research repository, and the shared library's formats. Even with permission, the agent sends the hash it read as `baseHash` so it never overwrites a change made elsewhere.
