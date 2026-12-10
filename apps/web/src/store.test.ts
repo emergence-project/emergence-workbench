@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { obj, oneOf, store } from './store'
+import { migrateKeys, obj, oneOf, store } from './store'
 
 const saved = new Map<string, string>()
 const memory = { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v), removeItem: (k: string) => void saved.delete(k) }
@@ -56,5 +56,37 @@ describe('store (명세 52)', () => {
     store.set('rw-a', 1)
     store.remove('rw-a')
     expect(store.get('rw-a', 0)).toBe(0)
+  })
+})
+
+describe('옛 키 이름 옮기기 (명세 52 · 3)', () => {
+  const box = () => {
+    const m = new Map<string, string>()
+    return { m, s: { get length() { return m.size }, key: (i: number) => [...m.keys()][i] ?? null, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), clear: () => m.clear() } }
+  }
+  it('옛 키만 있으면 새 키로 옮기고 옛 키를 지운다. 맨 문자열은 JSON이 된다', () => {
+    const { m, s } = box()
+    m.set('rw.aboutSideTab', 'history'); m.set('rw.noteHistory', '1'); m.set('rw.concepts.recent', '["a"]')
+    migrateKeys(s)
+    expect(Object.fromEntries(m)).toEqual({ 'rw-about-side-tab': '"history"', 'rw-note-history': '1', 'rw-concepts-recent': '["a"]' })
+  })
+  it('새 키가 이미 있으면 새 값을 두고 옛 키만 지운다', () => {
+    const { m, s } = box()
+    m.set('rw.accountOrder', '["old"]'); m.set('rw-account-order', '["new"]')
+    migrateKeys(s)
+    expect(Object.fromEntries(m)).toEqual({ 'rw-account-order': '["new"]' })
+  })
+  it('프로젝트별 키도 옮기고, 표에 없는 키와 다른 키는 그대로 둔다', () => {
+    const { m, s } = box()
+    m.set('rw.exportAuthors.p1', '["가"]'); m.set('rw.exportOptions.p2', '{"x":1}'); m.set('rw.unknown', '1'); m.set('rw-home-view', '"card"')
+    migrateKeys(s)
+    expect(Object.fromEntries(m)).toEqual({ 'rw-export-authors-p1': '["가"]', 'rw-export-settings-p2': '{"x":1}', 'rw.unknown': '1', 'rw-home-view': '"card"' })
+  })
+  it('옮긴 값은 새 코드로 같은 값이 읽힌다', () => {
+    const { m, s } = box()
+    m.set('rw.aboutSideTab', 'fix')
+    migrateKeys(s)
+    useStorage(s)
+    expect(store.get('rw-about-side-tab', 'info', oneOf(['info', 'fix', 'history']))).toBe('fix')
   })
 })

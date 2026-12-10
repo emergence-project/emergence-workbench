@@ -328,7 +328,7 @@ export function AboutRailCount() {
 
 /** 기본정보 · 이력 · 수정 가운데 고른 보기 (기본은 기본정보, 11/30). 「확인 전 ›」 등이 켠 이력은 적지 않는다: 다음에 열면 고른 보기로.
  *  사이드바를 여닫는 것은 앱의 오른쪽 사이드바가 기억한다 */
-const TAB_KEY = 'rw.aboutSideTab'
+const TAB_KEY = 'rw-about-side-tab'
 export const tabOn = (): SideTab => store.get<SideTab>(TAB_KEY, 'info', oneOf(['fix', 'history']))
 const keepTab = (v: SideTab) => store.set(TAB_KEY, v)
 

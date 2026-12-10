@@ -36,7 +36,7 @@ function RowTools({ at, count, what, onMove, onRemove }: { at: number; count: nu
  * 후보는 네트워킹의 사람(저자 정보가 있는 사람 먼저). 처음에는 저자 정보가 있는 사람을 그 차례대로 넣고,
  * 고른 것은 연구마다 이 브라우저에 기억한다.
  */
-const memoKey = (rid: string) => `rw.exportAuthors.${rid}`
+const memoKey = (rid: string) => `rw-export-authors-${rid}`
 /** 고른 저자 차례 (글만). 기억이 없으면 null */
 export const readAuthors = (rid: string): string[] | null => store.get<string[] | null>(memoKey(rid), null, strings)
 function useExportAuthors(rid: string, on: boolean) {
@@ -134,7 +134,7 @@ const DEFAULTS: Record<Group, GroupChoice> = {
   paper: { withAuthors: true, dateMode: 'today', date: '', records: 'off' },
   note: { withAuthors: false, dateMode: 'none', date: '', records: 'off' },
 }
-const optKey = (rid: string) => `rw.exportOptions.${rid}`
+const optKey = (rid: string) => `rw-export-settings-${rid}`
 const CHANGED = 'rw-export-options'
 /** 기억이 없으면 처음 값 */
 export const readSaved = (rid: string): Saved => store.get<Saved>(optKey(rid), {}, (v) => obj(v) as Saved | undefined)

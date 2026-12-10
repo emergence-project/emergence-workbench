@@ -5,7 +5,7 @@ import { store } from './store'
 import { t } from './i18n'
 import { Button } from './parts/Button'
 
-const VIEW_KEY = 'rw.notes.editView'
+const VIEW_KEY = 'rw-note-edit-view'
 
 /**
  * 노트 화면의 고치기 흐름 (노트 화면 틀 2단계): 읽기/고치기, 보기, 이름 초안, 저장 시각, 알림,

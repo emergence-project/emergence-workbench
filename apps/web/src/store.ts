@@ -27,6 +27,45 @@ function decode(raw: string): unknown {
   try { return JSON.parse(raw) } catch { return raw }
 }
 
+/** 키는 `rw-` + 소문자 kebab(명세 52). 개발 중에 어긋난 키를 콘솔에 알린다. */
+function checkKey(key: string) {
+  if (import.meta.env.DEV && !key.startsWith('rw-')) console.warn(`저장 키는 rw-로 시작합니다: ${key}`)
+}
+
+/** 옛 이름(rw.camel) → 새 이름. 끝이 `.`인 것은 접두(뒤에 프로젝트 id)다. */
+export const RENAMED: readonly (readonly [string, string])[] = [
+  ['rw.aboutSideTab', 'rw-about-side-tab'],
+  ['rw.accountOrder', 'rw-account-order'],
+  ['rw.concepts.opened', 'rw-concepts-opened'],
+  ['rw.concepts.recent', 'rw-concepts-recent'],
+  ['rw.elsewhere.hidden', 'rw-elsewhere-hidden'],
+  ['rw.noteHistory', 'rw-note-history'],
+  ['rw.notes.editView', 'rw-note-edit-view'],
+  ['rw.exportAuthors.', 'rw-export-authors-'],
+  ['rw.exportOptions.', 'rw-export-settings-'],
+]
+
+type KeyStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
+
+/**
+ * 옛 이름의 값을 새 이름으로 한 번 옮긴다. 새 키가 이미 있으면 새 값을 두고 옛 키만 지운다.
+ * 옛 맨 문자열은 JSON으로 바꿔 둔다. 화면 모듈이 저장값을 읽기 전에 돌도록 이 모듈이 읽힐 때 부른다.
+ */
+export function migrateKeys(s: KeyStorage): void {
+  const keys: string[] = []
+  for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k?.startsWith('rw.')) keys.push(k) }
+  for (const old of keys) {
+    const hit = RENAMED.find(([from]) => (from.endsWith('.') ? old.startsWith(from) : old === from))
+    if (!hit) continue
+    const next = hit[0].endsWith('.') ? hit[1] + old.slice(hit[0].length) : hit[1]
+    const raw = s.getItem(old)
+    if (raw !== null && s.getItem(next) === null) s.setItem(next, decode(raw) === raw ? JSON.stringify(raw) : raw)
+    s.removeItem(old)
+  }
+}
+
+try { migrateKeys(localStorage) } catch { /* 저장소가 없으면 옮길 것도 없다 */ }
+
 const primitive = (v: unknown) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
 
 export const store = {
@@ -35,6 +74,7 @@ export const store = {
    * 읽지 못하거나 꼴이 다르면 fallback.
    */
   get<T>(key: string, fallback: T, ...[parse]: ParseArg<T>): T {
+    checkKey(key)
     let raw: string | null
     try { raw = localStorage.getItem(key) } catch { return fallback }
     if (raw === null) return fallback
@@ -43,6 +83,6 @@ export const store = {
     if (primitive(fallback) && typeof v !== typeof fallback) return fallback
     return v as T
   },
-  set(key: string, value: unknown) { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* 무시 */ } },
+  set(key: string, value: unknown) { checkKey(key); try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* 무시 */ } },
   remove(key: string) { try { localStorage.removeItem(key) } catch { /* 무시 */ } },
 }
