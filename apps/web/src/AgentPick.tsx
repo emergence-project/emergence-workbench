@@ -9,7 +9,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { AgentLogo } from './agentLogos'
 import { qk } from './queries'
-import { store } from './store'
+import { obj, store, str } from './store'
 import { accountLabel, KIND_ACCOUNT, ROLE, useAgentAccounts } from './ClaudeAccountsSettings'
 import { settingsOf, type Settings } from './ChatComposer'
 
@@ -156,7 +156,7 @@ export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
  * 에이전트만 이 브라우저에 기억한다. 고른 에이전트가 이 컴퓨터에 없으면 깔리고 로그인한 첫째로 (11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다)
  */
 export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
-  const [agent, setAgent] = useState<string>(() => store.get<Partial<Settings>>(SETTINGS_KEY, {}).agent ?? 'claude-code')
+  const [agent, setAgent] = useState<string>(() => store.get(SETTINGS_KEY, 'claude-code', (v) => str(obj(v)?.agent)))
   const [picked, setPicked] = useState<Picked>({})
   // 보이는 값 = 그 대화가 도는 컴퓨터의 값: 서버에서 돌면 서버 값(theirs), 「이 맥」이면 이 맥 값(맞춘 맥은 서버 값과 같게 맞춰 둔다, routes/settings.ts)
   const server = useStartKinds(), mine = useAgentPrefs()

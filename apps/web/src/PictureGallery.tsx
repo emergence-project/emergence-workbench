@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './icons'
 import { FigureUrlPreview } from './FigurePreview'
 import { t } from './i18n'
+import { store } from './store'
 import { Segmented } from './parts/Segmented'
 import { IconButton, TextButton } from './parts/Button'
 
@@ -18,7 +19,8 @@ export interface GalleryPicture { src: string; label: string; alt: string; pdf?:
 export interface GalleryFold { count: number }
 
 const FOLD_KEY = 'rw-gallery-folded'
-const foldedAtStart = () => { try { return localStorage.getItem(FOLD_KEY) === '1' } catch { return false } }
+/** 옛 '1'/'0'(수로 읽힘)과 새 참거짓을 다 읽는다 */
+export const foldedAtStart = () => store.get(FOLD_KEY, false, (v) => v === true || v === 1)
 
 /**
  * 그림 크게 보기 (10/13 피드백 "갤러리처럼 넘겨 보기"): 누른 그림 하나를 화면 위에 크게 띄우고,
@@ -36,7 +38,7 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
   const setFolded = (v: boolean) => {
     setFoldedState(v)
     seen.current = fold?.count ?? 0
-    try { localStorage.setItem(FOLD_KEY, v ? '1' : '0') } catch { /* 저장 못 해도 이번에는 접힌다 */ }
+    store.set(FOLD_KEY, v) // 저장 못 해도 이번에는 접힌다
   }
   const n = pictures.length
   // 그림 수가 줄면(시안을 뺌 · 처리가 바뀜) 마지막 그림으로, 하나도 없으면 닫는다 (11/26: 전에는 없는 그림에 머물러 창이 보이지 않는 채 열려 있었다)

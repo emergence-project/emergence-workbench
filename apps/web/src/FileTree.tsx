@@ -7,7 +7,7 @@ import { openAppLabel, plural, t } from './i18n'
 import { useProjectInfo } from './projectQueries'
 import { qk } from './queries'
 import { type Route } from './router'
-import { store } from './store'
+import { store, strings } from './store'
 import { useDismiss } from './useDismiss'
 import { Empty } from './parts/Empty'
 import { IconButton } from './parts/Button'
@@ -78,7 +78,7 @@ const OPEN_KEY = (rid: string) => `rw-repo-open-${rid}`
 export function FileTree({ rid, current, onOpen }: { rid: string; current: string | null; onOpen(path: string): void }) {
   const tree = useQuery({ queryKey: qk.repoTree(rid), queryFn: () => api.research(rid).repoTree() })
   const sources = useProjectInfo(rid).data?.sources
-  const [open, setOpen] = useState<Set<string>>(() => new Set(store.get<string[]>(OPEN_KEY(rid), ['workbench'])))
+  const [open, setOpen] = useState<Set<string>>(() => new Set(store.get<string[]>(OPEN_KEY(rid), ['workbench'], strings)))
   const [query, setQuery] = useState('')
   useEffect(() => store.set(OPEN_KEY(rid), [...open]), [rid, open])
   // 지금 연 파일의 위 폴더를 펼친다

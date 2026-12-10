@@ -15,7 +15,7 @@ import { InfoSection, routeOfNote } from './RightSidebar'
 import { BasicInfo, InfoActs, InfoFacts, lastChangeText, useLastChange } from './DocInfo'
 import { go } from './router'
 import { figureListFilter, rememberFigureList, showFigure, takeFigureInfo } from './figureView'
-import { store } from './store'
+import { obj, store } from './store'
 import { plural, revealLabel, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
 import { SideTabs } from './SectionToc'
@@ -172,16 +172,16 @@ const FIG_COLS: FigCol[] = ['name', 'kind', 'where', 'uses', 'file', 'added']
 const NAME_SORT: FigSort = { col: 'name', dir: 1 }
 const RECENT_SORT: FigSort = { col: 'added', dir: -1 }
 const isFigCol = (c: unknown): c is FigCol => FIG_COLS.some((x) => x === c)
-function readFigSort(): FigSort {
-  const v = store.get<unknown>(ORDER_KEY, null)
+const readFigSort = (): FigSort => store.get(ORDER_KEY, NAME_SORT, (v) => {
   if (v === 'recent') return RECENT_SORT
-  if (v && typeof v === 'object' && 'col' in v && 'dir' in v && isFigCol(v.col) && (v.dir === 1 || v.dir === -1)) return { col: v.col, dir: v.dir }
-  return NAME_SORT
-}
+  const o = obj(v)
+  return o && isFigCol(o.col) && (o.dir === 1 || o.dir === -1) ? { col: o.col, dir: o.dir } : undefined
+})
 /** 카드 정렬 상자의 값 */
 const CARD_SORTS: [FigCol, string, 1 | -1][] = [['name', t('이름', 'Name'), 1], ['added', t('최근 더한 순', 'Recently added'), -1]]
 /** 사용자가 끌어 정한 열 폭 */
 const WIDTHS_KEY = 'rw-figures-columns'
+const widthsOf = (v: unknown): ColumnWidths | undefined => { const o = obj(v); return o && Object.fromEntries(Object.entries(o).filter((e): e is [string, number] => typeof e[1] === 'number')) }
 
 export { figureListFilter, showFigure }
 /** 첫 화면 "최근 더한 그림" 제목: 목록을 최근 더한 순으로 */
@@ -215,7 +215,7 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
   const setView = (v: View) => { setViewState(v); store.set(VIEW_KEY, v) }
   const [sort, setSortState] = useState<FigSort>(readFigSort)
   const setSort = (o: FigSort) => { setSortState(o); store.set(ORDER_KEY, o) }
-  const [widths, setWidthsState] = useState<ColumnWidths>(() => store.get<ColumnWidths>(WIDTHS_KEY, {}) ?? {})
+  const [widths, setWidthsState] = useState<ColumnWidths>(() => store.get<ColumnWidths>(WIDTHS_KEY, {}, widthsOf))
   const setWidths = (w: ColumnWidths) => { setWidthsState(w); store.set(WIDTHS_KEY, w) }
   if (!open) rememberFigureList(routeFilter)
   const filter = open ? figureListFilter() : routeFilter

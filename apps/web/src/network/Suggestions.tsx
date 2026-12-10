@@ -4,12 +4,13 @@ import { networkApi, type PersonSuggestion, type PersonView } from '../api'
 import { Card, CardActions } from '../parts/Card'
 import { Icon } from '../icons'
 import { eulReul, plural, t } from '../i18n'
+import { store, strings } from '../store'
 import { qk } from '../queries'
 import { addedOf, announce, Avatar, FRESH } from './people'
 import { IconButton } from '../parts/Button'
 
 const HIDE_KEY = 'rw-network-hidden-suggestions'
-const readList = (key: string): string[] => { try { return JSON.parse(localStorage.getItem(key) ?? '[]') as string[] } catch { return [] } }
+export const readList = (key: string): string[] => store.get<string[]>(key, [], strings)
 const readHidden = () => readList(HIDE_KEY)
 
 /** 네트워킹 화면에서 이미 본 추천 (이 컴퓨터에 기억). 왼쪽 띠의 수는 보지 않은 추천만 센다 */
@@ -19,7 +20,7 @@ function markSeen(names: string[]) {
   const seen = readList(SEEN_KEY)
   const next = [...seen, ...names.filter((n) => !seen.includes(n))]
   if (next.length === seen.length) return
-  try { localStorage.setItem(SEEN_KEY, JSON.stringify(next)) } catch { /* 기억 못 해도 된다 */ }
+  store.set(SEEN_KEY, next)
   window.dispatchEvent(new Event(SEEN_EVENT))
 }
 
@@ -66,7 +67,7 @@ export function Suggestions({ people, onSaved }: { people: PersonView[]; onSaved
   const hide = (name: string) => {
     const next = [...hidden, name]
     setHidden(next)
-    try { localStorage.setItem(HIDE_KEY, JSON.stringify(next)) } catch { /* 기억 못 해도 된다 */ }
+    store.set(HIDE_KEY, next)
     window.dispatchEvent(new Event(SEEN_EVENT))
   }
   const add = async (s: PersonSuggestion) => {

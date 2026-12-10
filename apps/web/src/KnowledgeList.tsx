@@ -11,7 +11,7 @@ import { KnowledgeStorage, MakeConcept, usePlace } from './KnowledgeHome'
 import { CHECK_NAMES, ISSUE_NAMES, KNOWLEDGE_LAYOUT_KEY, KNOWLEDGE_SORT_KEY, knowledgeListQuery, setKnowledgeListQuery, showKnowledgeList, type KnowledgeFilters, type KnowledgeSort } from './knowledgeListState'
 import { findSubject, subjectBelow, subjectTree, type SubjNode } from './knowledgeSubjects'
 import { go } from './router'
-import { store } from './store'
+import { obj, store } from './store'
 import { tableHiddenColumns } from './tableColumns'
 import { t, locale } from './i18n'
 import { Empty } from './parts/Empty'
@@ -39,15 +39,17 @@ const COLUMNS: { id: ConceptSort; label: string; width: string; num?: boolean }[
 type Layout = { order: ConceptSort[]; hidden: ConceptSort[]; shown: ConceptSort[] }
 const isColumn = (s: unknown): s is ConceptSort => COLUMNS.some((c) => c.id === s)
 function readLayout(): Layout {
-  const saved = store.get<Partial<Layout> | null>(KNOWLEDGE_LAYOUT_KEY, null)
+  const saved = store.get(KNOWLEDGE_LAYOUT_KEY, null, obj)
   const order = Array.isArray(saved?.order) ? [...new Set(saved.order.filter(isColumn))] : []
   return { order: [...order, ...COLUMNS.map((c) => c.id).filter((c) => !order.includes(c))],
     hidden: Array.isArray(saved?.hidden) ? saved.hidden.filter((c) => isColumn(c) && c !== 'title') : ['aliases', 'checked'],
     shown: Array.isArray(saved?.shown) ? saved.shown.filter(isColumn) : [] }
 }
 function readSort(): KnowledgeSort {
-  const saved = store.get<KnowledgeSort | null>(KNOWLEDGE_SORT_KEY, null)
-  return saved && isColumn(saved.col) && (saved.dir === 'asc' || saved.dir === 'desc') ? saved : { col: 'title', dir: 'asc' }
+  return store.get<KnowledgeSort>(KNOWLEDGE_SORT_KEY, { col: 'title', dir: 'asc' }, (v) => {
+    const o = obj(v)
+    return o && isColumn(o.col) && (o.dir === 'asc' || o.dir === 'desc') ? { col: o.col, dir: o.dir } : undefined
+  })
 }
 const checkedName = { none: t('확인 전', 'Not reviewed'), ok: t('확인함', 'Reviewed'), changed: t('확인 뒤 바뀜', 'Changed after review') }
 function cellText(row: ConceptTableRow, col: ConceptSort, subject?: string, tree?: SubjectTree | null): string {

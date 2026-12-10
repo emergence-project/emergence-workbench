@@ -12,7 +12,7 @@ import type { MoreItem } from './parts/MoreMenu'
 import { chatPlaceName } from './PlaceMark'
 import { go } from './router'
 import { SideTabs } from './SectionToc'
-import { store } from './store'
+import { store, strings } from './store'
 import { EmptyBox } from './parts/Empty'
 import { Button, IconButton } from './parts/Button'
 
@@ -49,7 +49,7 @@ export function AgentSide({ id }: { id?: string }) {
   const setTarget = (v: string) => { setTargetState(v); store.set(TARGET_KEY, v) }
   const [archive, setArchiveState] = useState(() => store.get<string>(ARCHIVE_KEY, 'all') === 'archived')
   const setArchive = (v: boolean) => { setArchiveState(v); store.set(ARCHIVE_KEY, v ? 'archived' : 'all') }
-  const [fold, setFoldState] = useState<string[]>(() => store.get<string[]>(FOLD_KEY, ['done']))
+  const [fold, setFoldState] = useState<string[]>(() => store.get<string[]>(FOLD_KEY, ['done'], strings))
   const toggle = (k: string) => { const v = fold.includes(k) ? fold.filter((x) => x !== k) : [...fold, k]; setFoldState(v); store.set(FOLD_KEY, v) }
 
   // 대상: 전체 · 앱 개발(앱 저장소가 있거나 대화가 있으면) · 등록한 프로젝트 · 등록에서 빠졌지만 대화가 있는 프로젝트 · 지식(대화가 있으면)

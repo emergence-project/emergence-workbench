@@ -17,13 +17,13 @@ import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { go } from './router'
-import { NOTICE_ERRORS as ERRORS } from './flash'
+import { NOTICE_ERRORS as ERRORS, readNoticeErrors } from './flash'
 import { NoticeBanners } from './NoticeBanners'
 import { APP_SELF, FIGURES, NETWORK, PAPERS, useNoticeCounts } from './noticeCounts'
 import { openRule, ruleShown, useRuleReviews } from './ResearchTables'
 import { pendingText, restartFromNotice, usePendingRestart, useStuckUpdate, type PendingRestart } from './AppUpdate'
 import type { StuckUpdate } from './updateStuck'
-import { store } from './store'
+import { obj, store, strings } from './store'
 import { useDismiss } from './useDismiss'
 import { usePluginFeedbackBranch } from './plugins'
 import { Select } from './parts/Select'
@@ -69,8 +69,8 @@ const SEEN = 'rw-notice-seen'
 /** 반영 대기 새 버전을 처음 본 때 (그 줄의 시각): { head, at } */
 const READY = 'rw-notice-update-ready'
 const readyAt = (head: string) => {
-  const r = store.get<{ head?: string; at?: string } | null>(READY, null)
-  if (r?.head === head && r.at) return r.at
+  const r = store.get(READY, null, obj)
+  if (r?.head === head && typeof r.at === 'string' && r.at) return r.at
   const at = new Date().toISOString()
   store.set(READY, { head, at })
   return at
@@ -216,7 +216,7 @@ export function NoticeBell() {
   const reviews = useRuleReviews()
   const [errorsTick, setErrorsTick] = useState(0)
   useEffect(() => { const on = () => setErrorsTick((n) => n + 1); window.addEventListener(ERRORS, on); return () => window.removeEventListener(ERRORS, on) }, [])
-  const [seen, setSeen] = useState<string[]>(() => [...store.get<string[]>(SEEN, []), ...store.get<string[]>(OLD_SHIPPED_SEEN, []).map((id) => `shipped:${id}`)])
+  const [seen, setSeen] = useState<string[]>(() => [...store.get<string[]>(SEEN, [], strings), ...store.get<string[]>(OLD_SHIPPED_SEEN, [], strings).map((id) => `shipped:${id}`)])
   const [open, setOpen] = useState(false)
   const [more, setMore] = useState({ need: false, news: false })
   const [picked, setPicked] = useState<string>(() => store.get<string>(PLACE, ''))
@@ -225,7 +225,7 @@ export function NoticeBell() {
   // 대화를 열어 보면(본 기록이 바뀌면) 그 알림이 빠진다
   const agentSeen = useSeen()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const every = useMemo(() => noticesOf({ chats, feedback: fb, errors: store.get(ERRORS, []), records, tidy, issues, counts, update: update ?? undefined, stuck, reviews, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, update, stuck, reviews, errorsTick, agentSeen])
+  const every = useMemo(() => noticesOf({ chats, feedback: fb, errors: readNoticeErrors(), records, tidy, issues, counts, update: update ?? undefined, stuck, reviews, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, update, stuck, reviews, errorsTick, agentSeen])
   // 읽은 소식은 목록에서 빠진다
   const all = useMemo(() => unread(every, seen), [every, seen])
   const placeName = (id: string) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App fixes') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('작업물 라이브러리', 'Output library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)

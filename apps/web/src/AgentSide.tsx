@@ -17,7 +17,7 @@ import { Icon } from './icons'
 import { useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { qk } from './queries'
 import { go } from './router'
-import { store } from './store'
+import { store, str } from './store'
 import { SideResize } from './sideWidth'
 import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './TerminalPane'
 import { IconButton } from './parts/Button'
@@ -29,7 +29,7 @@ const RECENT = 12
 
 /** 프로젝트 밖 화면의 오른쪽 사이드바 에이전트 */
 export function GlobalAgentPanel({ onSaved }: { onSaved(m: string): void }) {
-  const [open, setOpenState] = useState<string | null>(() => store.get<string | null>(KEY, null))
+  const [open, setOpenState] = useState<string | null>(() => store.get<string | null>(KEY, null, str))
   const setOpen = (v: string | null) => { setOpenState(v); store.set(KEY, v) }
   const list = useChatList().data?.chats
   const central = list?.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)

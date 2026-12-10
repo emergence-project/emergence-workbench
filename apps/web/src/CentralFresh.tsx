@@ -14,7 +14,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { go } from './router'
-import { store } from './store'
+import { store, strings } from './store'
 import { showPaneSection } from './WorkAside'
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -95,7 +95,7 @@ export function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) 
  * 닫으면 그 대화에서는 다시 보이지 않는다(이 브라우저가 기억)
  */
 export function LongBand({ chat }: { chat: Chat }) {
-  const [hidden, setHidden] = useState(() => store.get<string[]>(HIDDEN_KEY, []))
+  const [hidden, setHidden] = useState(() => store.get<string[]>(HIDDEN_KEY, [], strings))
   if (!showLongBand(chat, hidden)) return null
   const n = compactsOf(chat.items).count
   const hide = () => { const next = [...hidden.filter((x) => x !== chat.id), chat.id].slice(-20); store.set(HIDDEN_KEY, next); setHidden(next) }

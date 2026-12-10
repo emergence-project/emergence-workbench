@@ -5,6 +5,7 @@ import { NOTE_KIND_LABEL } from './NewNote'
 import { Icon } from './icons'
 import { Avatar } from './NetworkPage'
 import { t, plural } from './i18n'
+import { obj, store, strings } from './store'
 import { localDate } from '@rw/core'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
@@ -36,6 +37,8 @@ function RowTools({ at, count, what, onMove, onRemove }: { at: number; count: nu
  * 고른 것은 연구마다 이 브라우저에 기억한다.
  */
 const memoKey = (rid: string) => `rw.exportAuthors.${rid}`
+/** 고른 저자 차례 (글만). 기억이 없으면 null */
+export const readAuthors = (rid: string): string[] | null => store.get<string[] | null>(memoKey(rid), null, strings)
 function useExportAuthors(rid: string, on: boolean) {
   const [pool, setPool] = useState<PersonView[] | null>(null)
   const [order, setOrderState] = useState<string[]>([])
@@ -44,14 +47,14 @@ function useExportAuthors(rid: string, on: boolean) {
     networkApi.list().then(({ people }) => {
       setPool(people)
       const names = new Set(people.map((p) => p.name))
-      let saved: unknown = null
-      try { saved = JSON.parse(localStorage.getItem(memoKey(rid)) ?? 'null') } catch { /* 기억이 없으면 저자 목록 차례 그대로 */ }
-      setOrderState(Array.isArray(saved) ? saved.filter((n): n is string => typeof n === 'string' && names.has(n)) : people.filter((p) => p.author).map((p) => p.name))
+      // 기억이 없으면 저자 목록 차례 그대로
+      const saved = readAuthors(rid)
+      setOrderState(saved ? saved.filter((n) => names.has(n)) : people.filter((p) => p.author).map((p) => p.name))
     }).catch(() => setPool([]))
   }, [on, rid, pool])
   const setOrder = (next: string[]) => {
     setOrderState(next)
-    try { localStorage.setItem(memoKey(rid), JSON.stringify(next)) } catch { /* 기억하지 못해도 이번에는 그대로 쓴다 */ }
+    store.set(memoKey(rid), next) // 기억하지 못해도 이번에는 그대로 쓴다
   }
   return { pool, order, setOrder }
 }
@@ -133,13 +136,8 @@ const DEFAULTS: Record<Group, GroupChoice> = {
 }
 const optKey = (rid: string) => `rw.exportOptions.${rid}`
 const CHANGED = 'rw-export-options'
-function readSaved(rid: string): Saved {
-  try {
-    const v = JSON.parse(localStorage.getItem(optKey(rid)) ?? 'null') as unknown
-    if (v && typeof v === 'object') return v as Saved
-  } catch { /* 기억이 없으면 처음 값 */ }
-  return {}
-}
+/** 기억이 없으면 처음 값 */
+export const readSaved = (rid: string): Saved => store.get<Saved>(optKey(rid), {}, (v) => obj(v) as Saved | undefined)
 const todayIso = () => localDate()
 const DATE_MODES: [DateMode, string, string][] = [
   ['none', t('없음', 'None'), t('날짜 줄을 넣지 않습니다', 'No date line')],
@@ -154,12 +152,12 @@ const DATE_MODES: [DateMode, string, string][] = [
 export function savedLatexChoice(rid: string, group: Group): ExportChoice {
   const saved = readSaved(rid)
   const choice: GroupChoice = { ...DEFAULTS[group], ...saved[group] }
-  let order: unknown = null
-  try { order = JSON.parse(localStorage.getItem(memoKey(rid)) ?? 'null') } catch { /* 기억이 없으면 서버가 저자 목록 차례대로 */ }
+  // 기억이 없으면 서버가 저자 목록 차례대로
+  const order = readAuthors(rid)
   return {
     ...(saved.template && { template: saved.template }),
     ...(choice.withAuthors
-      ? Array.isArray(order) && { authors: order.filter((n): n is string => typeof n === 'string') }
+      ? order && { authors: order }
       : { authors: [] }),
     date: choice.dateMode === 'pick' ? (choice.date || todayIso()) : choice.dateMode,
     ...(choice.records !== 'off' && { records: choice.records }),
@@ -188,7 +186,7 @@ function useExportChoice(rid: string, group: Group, on: boolean, authorsOn = on)
   const template = saved.template && opts?.templates.some((t) => t.id === saved.template) ? saved.template : base
   const save = (next: Saved) => {
     setSaved(next)
-    try { localStorage.setItem(optKey(rid), JSON.stringify(next)) } catch { /* 기억하지 못해도 이번에는 그대로 쓴다 */ }
+    store.set(optKey(rid), next) // 기억하지 못해도 이번에는 그대로 쓴다
     window.dispatchEvent(new Event(CHANGED))
   }
   const setTemplate = (id: string) => save({ ...saved, template: id })

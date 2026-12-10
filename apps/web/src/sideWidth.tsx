@@ -16,8 +16,7 @@ const FIRST: Record<Edge, number> = { left: LEFT_W, right: 0 }
 const fits = (w: unknown): w is number => typeof w === 'number' && w >= SIDE_MIN && w <= SIDE_MAX
 
 function widthOf(edge: Edge) {
-  const saved = store.get<unknown>(KEY[edge], null)
-  let value = fits(saved) ? saved : FIRST[edge]
+  let value = store.get(KEY[edge], FIRST[edge], (v) => (fits(v) ? v : undefined))
   const listeners = new Set<() => void>()
   return {
     get: () => value,

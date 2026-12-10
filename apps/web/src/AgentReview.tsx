@@ -13,7 +13,7 @@ import { Icon } from './icons'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { t } from './i18n'
 import { qk } from './queries'
-import { store } from './store'
+import { store, strings } from './store'
 import { CardAct, CardActions, CardLabel, cardClass } from './parts/Card'
 import { AgentTag, agentFace } from './parts/NameTag'
 import { fillDraft } from './ChatComposer'
@@ -36,7 +36,7 @@ export function useReviewers(): Reviewer[] {
 
 /** 검토를 맡길 에이전트 고르기 (이 브라우저에 기억). 고른 것이 없으면 쓸 수 있는 첫 검토자 */
 function usePick(avail: Reviewer[]) {
-  const [saved, setSaved] = useState<Reviewer[]>(() => store.get<Reviewer[]>(PICK_KEY, ['codex']))
+  const [saved, setSaved] = useState<Reviewer[]>(() => store.get<Reviewer[]>(PICK_KEY, ['codex'], (v) => strings(v)?.filter(isReviewer)))
   const on = saved.filter((a) => avail.includes(a))
   const pick = on.length ? on : avail.slice(0, 1)
   const toggle = (a: Reviewer) => { const next = pick.includes(a) ? pick.filter((x) => x !== a) : [...pick, a]; if (!next.length) return; setSaved(next); store.set(PICK_KEY, next) }

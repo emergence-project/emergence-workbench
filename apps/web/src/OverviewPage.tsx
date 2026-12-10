@@ -20,7 +20,7 @@ import { go } from './router'
 import { chooseRecordFilter, focusTodo, todoKey } from './workRecords'
 import { reviewStatusLabel } from './reviewStatus'
 import { askText } from './askText'
-import { store } from './store'
+import { oneOf, store } from './store'
 import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID } from './noteKinds'
 import { NewCard, NoteCardView } from './NoteCardView'
 import { TopicCardView } from './TopicCardView'
@@ -291,8 +291,8 @@ export function MainNotePicker({ rapi, more, open, onClose, onDone }: { rapi: Re
 const failText = (e: unknown) => e instanceof ConflictError ? t('다른 곳에서 파일이 바뀌어 고치지 않았습니다. 다시 해 보세요.', 'Not changed: the file changed elsewhere. Try again.') : e instanceof Error ? e.message : String(e)
 
 /** 저장해 두는 고르기 (정렬): 다음에 열어도 그대로 */
-function useStored<T extends string>(key: string, initial: T): [T, (v: T) => void] {
-  const [v, setV] = useState<T>(() => store.get<T>(key, initial))
+function useStored<T extends string>(key: string, initial: T, list: { id: T }[]): [T, (v: T) => void] {
+  const [v, setV] = useState<T>(() => store.get(key, initial, oneOf(list.map((x) => x.id))))
   return [v, (next: T) => { setV(next); store.set(key, next) }]
 }
 
@@ -358,7 +358,7 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
   const overview = useTopicsOverview(rid)
   const data = overview.data ?? null
   const refresh = () => client.invalidateQueries({ queryKey: qk.topicsOverview(rid) })
-  const [topicSort, setTopicSort] = useStored<NoteSort>('rw-overview-topic-sort', 'recent')
+  const [topicSort, setTopicSort] = useStored<NoteSort>('rw-overview-topic-sort', 'recent', SORTS)
   const [editing, setEditing] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
   const fail = (e: unknown) => onSaved(failText(e))
@@ -447,7 +447,7 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
   const api = notesApi(rid)
   const topics = useTopicsOverview(rid).data?.topics ?? []
   const titleOf = (id: string) => topics.find((x) => x.id === id)?.title
-  const [noteSort, setNoteSort] = useStored<RecentSort>('rw-overview-note-sort', 'recent')
+  const [noteSort, setNoteSort] = useStored<RecentSort>('rw-overview-note-sort', 'recent', RECENT_SORTS)
   const [expanded, setExpanded] = useState(false)
   const list = view === 'list'
   const recent = sortRecent(notesInPeriod(notes, period), noteSort)

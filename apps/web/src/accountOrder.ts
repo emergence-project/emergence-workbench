@@ -1,5 +1,5 @@
 // 기기별 계정 표의 줄 순서 (12/4 피드백 「표에서 순서를 조정」): 이 맥의 이 화면에만 남긴다 (store.ts)
-import { store } from './store'
+import { store, strings } from './store'
 
 const KEY = 'rw.accountOrder'
 
@@ -13,7 +13,6 @@ export function ordered(ids: string[], saved: string[]): string[] {
 export const merged = (ids: string[], saved: string[]): string[] => [...ids, ...saved.filter((id) => !ids.includes(id))]
 
 export function readAccountOrder(): string[] {
-  const v = store.get<unknown>(KEY, [])
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  return store.get<string[]>(KEY, [], strings)
 }
 export const saveAccountOrder = (ids: string[]) => store.set(KEY, ids)

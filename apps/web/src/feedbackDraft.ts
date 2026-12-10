@@ -3,6 +3,8 @@
  * 여러 개를 둔다 (10/21 16:29 "그렇게 하자": 적던 글이 많으면 아래 띠 "적던 글 n"의 목록에서 고른다). 새 것이 앞, 많아야 MAX개.
  * 피드백 모드 아래 띠에서 이어 쓰거나 버린다. 등록하면 지운다.
  */
+import { obj, store } from './store'
+
 export interface FeedbackDraft { id: string; text: string; kind: '수정' | '질문' | '제안' | null; path: string; snippet: string; route: string; at: string }
 
 const KEY = 'rw-feedback-drafts'
@@ -10,7 +12,7 @@ const KEY = 'rw-feedback-drafts'
 const OLD_KEY = 'rw-feedback-draft'
 export const MAX_DRAFTS = 20
 
-function clean(v: Partial<FeedbackDraft> | null, fallbackId: string): FeedbackDraft | null {
+function clean(v: Record<string, unknown> | null, fallbackId: string): FeedbackDraft | null {
   if (!v || typeof v.text !== 'string' || !v.text.trim() || typeof v.path !== 'string') return null
   const kind = v.kind === '수정' || v.kind === '질문' || v.kind === '제안' ? v.kind : null
   const at = typeof v.at === 'string' ? v.at : ''
@@ -18,20 +20,16 @@ function clean(v: Partial<FeedbackDraft> | null, fallbackId: string): FeedbackDr
 }
 
 export function readFeedbackDrafts(): FeedbackDraft[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown
-    const out = (Array.isArray(list) ? list : []).map((v, i) => clean(v as Partial<FeedbackDraft>, `d${i}`)).filter((d): d is FeedbackDraft => !!d)
-    const old = clean(JSON.parse(localStorage.getItem(OLD_KEY) ?? 'null') as Partial<FeedbackDraft> | null, '')
-    if (old && !out.some((d) => d.id === old.id)) out.push(old)
-    return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX_DRAFTS)
-  } catch { return [] }
+  const out = store.get<FeedbackDraft[]>(KEY, [], (v) => (Array.isArray(v) ? v.flatMap((x, i) => clean(obj(x) ?? null, `d${i}`) ?? []) : undefined))
+  const old = store.get<FeedbackDraft | null>(OLD_KEY, null, (v) => clean(obj(v) ?? null, '') ?? undefined)
+  if (old && !out.some((d) => d.id === old.id)) out.push(old)
+  return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX_DRAFTS)
 }
 
+/** 저장소를 못 쓰면 지금처럼 창이 열린 동안만 */
 function writeAll(list: FeedbackDraft[]): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX_DRAFTS)))
-    localStorage.removeItem(OLD_KEY)
-  } catch { /* 저장소를 못 쓰면 지금처럼 창이 열린 동안만 */ }
+  store.set(KEY, list.slice(0, MAX_DRAFTS))
+  store.remove(OLD_KEY)
 }
 
 /** 같은 id가 있으면 바꾸고 없으면 맨 앞에 더한다. 바뀐 목록을 돌려준다 */

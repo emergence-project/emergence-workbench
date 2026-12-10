@@ -9,6 +9,7 @@ import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
 import { openRight } from './noteScreen'
 import { t } from './i18n'
+import { store } from './store'
 import { Icon } from './icons'
 import { Button, IconButton } from './parts/Button'
 
@@ -33,7 +34,9 @@ export function HistoryButton({ on, onChange }: { on: boolean; onChange(v: boole
 
 interface HistoryState { on: boolean; key: string; picked: string[] }
 const KEY = 'rw.noteHistory'
-const initial = (): HistoryState => { try { return { on: localStorage.getItem(KEY) === '1', key: '', picked: [] } } catch { return { on: false, key: '', picked: [] } } }
+/** 켬: 옛 '1'/'0'(수로 읽힘)과 새 참거짓을 다 읽는다 */
+export const historyOn = () => store.get(KEY, false, (v) => v === true || v === 1)
+const initial = (): HistoryState => ({ on: historyOn(), key: '', picked: [] })
 let state = initial()
 const listeners = new Set<() => void>()
 const set = (next: HistoryState) => { state = next; listeners.forEach((f) => f()) }
@@ -41,7 +44,7 @@ const subscribe = (f: () => void) => { listeners.add(f); return () => { listener
 export const useNoteHistory = () => useSyncExternalStore(subscribe, () => state)
 
 export function setNoteHistory(on: boolean) {
-  try { localStorage.setItem(KEY, on ? '1' : '0') } catch { /* 기억하지 못해도 지금 화면은 바뀐다 */ }
+  store.set(KEY, on) // 기억하지 못해도 지금 화면은 바뀐다
   set({ on, key: '', picked: [] })
   if (on) openRight('info')
 }

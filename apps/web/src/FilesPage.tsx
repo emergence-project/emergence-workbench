@@ -11,7 +11,7 @@ import { qk } from './queries'
 import { useRepoFile } from './repoPaths'
 import { RepoFileBody } from './RepoFileTab'
 import { go } from './router'
-import { store } from './store'
+import { store, strings } from './store'
 import { Empty } from './parts/Empty'
 import { Button } from './parts/Button'
 
@@ -37,7 +37,7 @@ export function FilesPage({ rid, rapi, root, version }: { rid: string; rapi: Res
   const [more, setMore] = useState(false)
   const side = useSideShown()
   // 연 파일 탭 (VS Code처럼). 프로젝트마다 기억한다
-  const [tabs, setTabs] = useState<string[]>(() => store.get<string[]>(TABS_KEY(rid), []))
+  const [tabs, setTabs] = useState<string[]>(() => store.get<string[]>(TABS_KEY(rid), [], strings))
   const [picked, setPicked] = useState<string | null>(() => tabs[0] ?? null)
 
   const data = tree.data

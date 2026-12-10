@@ -3,6 +3,7 @@ import type { PersonView } from '../api'
 import { fieldIndex } from '../fields'
 import { useFields } from '../FieldTags'
 import { t } from '../i18n'
+import { oneOf, store } from '../store'
 import { PersonCard } from './PersonCard'
 import { byStarThenName, useMe, usePeople } from './people'
 import { Suggestions } from './Suggestions'
@@ -11,6 +12,7 @@ import { Segmented } from '../parts/Segmented'
 type GroupBy = '모두' | '기관별' | '분야별'
 const GROUP_KEY = 'rw-network-group'
 const GROUPS: GroupBy[] = ['모두', '기관별', '분야별']
+export const readGroup = (): GroupBy => store.get<GroupBy>(GROUP_KEY, '모두', oneOf(GROUPS))
 /** 묶기 버튼의 화면 이름 (GroupBy는 저장 값) */
 const GROUP_LABEL: Record<GroupBy, string> = { 모두: t('모두', 'All'), 기관별: t('기관별', 'By institution'), 분야별: t('분야별', 'By field') }
 
@@ -22,10 +24,10 @@ export function Authors({ onSaved }: { onSaved(m: string): void }) {
   const { data: people, error } = usePeople()
   const me = useMe(people)
   const fields = useFields()
-  const [by, setBy] = useState<GroupBy>(() => { try { const v = localStorage.getItem(GROUP_KEY) as GroupBy | null; return v && GROUPS.includes(v) ? v : '모두' } catch { return '모두' } })
+  const [by, setBy] = useState<GroupBy>(readGroup)
   /** 분야별에서 고른 분야 하나 (없으면 모든 분야) */
   const [field, setField] = useState<string | null>(null)
-  const pick = (g: GroupBy) => { setBy(g); setField(null); try { localStorage.setItem(GROUP_KEY, g) } catch { /* 기억 못 해도 된다 */ } }
+  const pick = (g: GroupBy) => { setBy(g); setField(null); store.set(GROUP_KEY, g) }
 
   const others = (people ?? []).filter((p) => p.id !== me?.id).sort(byStarThenName)
   const groups = new Map<string, PersonView[]>()

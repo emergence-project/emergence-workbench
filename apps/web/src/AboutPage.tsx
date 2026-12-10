@@ -12,6 +12,7 @@ import { Tag } from './parts/Tag'
 import { askPart, needsUser, useRuleAsks } from './ResearchTables'
 import { queryClient, qk } from './queries'
 import { t } from './i18n'
+import { oneOf, store } from './store'
 import { go, href, type Route } from './router'
 import { Intro, SymbolTable, Reference, PartTitle, type SectionCheckView, Section } from './AboutParts'
 import { TextButton } from './parts/Button'
@@ -328,8 +329,8 @@ export function AboutRailCount() {
 /** 기본정보 · 이력 · 수정 가운데 고른 보기 (기본은 기본정보, 11/30). 「확인 전 ›」 등이 켠 이력은 적지 않는다: 다음에 열면 고른 보기로.
  *  사이드바를 여닫는 것은 앱의 오른쪽 사이드바가 기억한다 */
 const TAB_KEY = 'rw.aboutSideTab'
-function tabOn(): SideTab { try { const v = localStorage.getItem(TAB_KEY); return v === 'fix' || v === 'history' ? v : 'info' } catch { return 'info' } }
-function keepTab(v: SideTab) { try { localStorage.setItem(TAB_KEY, v) } catch { /* 위와 같다 */ } }
+export const tabOn = (): SideTab => store.get<SideTab>(TAB_KEY, 'info', oneOf(['fix', 'history']))
+const keepTab = (v: SideTab) => store.set(TAB_KEY, v)
 
 /** 다시 정리한 설명: 절마다 항목 목록, 그리고 남은 것 */
 /** .md 절의 지킬 것 · 결정 (11/27 "소개를 에이전트가 읽는 정본으로"): 지킬 것은 펼쳐 두고, 결정은 접는다.

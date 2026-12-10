@@ -1,4 +1,4 @@
-import { store } from './store'
+import { obj, store } from './store'
 
 /** Reuse the app's notification and undo action from nested document views. */
 export type FlashAction = { label: string; run(): void }
@@ -14,9 +14,11 @@ export function flash(message: string, action?: FlashAction, opts?: { error?: bo
 }
 
 export const NOTICE_ERRORS = 'rw-notice-errors'
+type NoticeError = { at: string; text: string }
+/** 남긴 실패 알림 (at · text가 글인 것만) */
+export const readNoticeErrors = (): NoticeError[] => store.get<NoticeError[]>(NOTICE_ERRORS, [], (v) => (Array.isArray(v) ? v.flatMap((x) => { const o = obj(x); return typeof o?.at === 'string' && typeof o.text === 'string' ? [{ at: o.at, text: o.text }] : [] }) : undefined))
 /** 실패 알림을 상단바 알림 종에도 남긴다 (App의 flash가 부른다). 이 브라우저에 최근 30개, 바뀌면 NOTICE_ERRORS 이벤트 */
 export function noteError(message: string): void {
-  const list = store.get<{ at: string; text: string }[]>(NOTICE_ERRORS, [])
-  store.set(NOTICE_ERRORS, [...list, { at: new Date().toISOString(), text: message.slice(0, 300) }].slice(-30))
+  store.set(NOTICE_ERRORS, [...readNoticeErrors(), { at: new Date().toISOString(), text: message.slice(0, 300) }].slice(-30))
   window.dispatchEvent(new Event(NOTICE_ERRORS))
 }
