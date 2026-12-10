@@ -4,10 +4,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
+import { LIBRARY_SCOPE } from '@rw/core/contract/figures'
 import type { OutputUse } from '@rw/core/contract/outputs'
+import { FIGURES_DIR, fromOf, kindOf, listFigures, readMeta } from './figures.js'
 import { listNotes } from './noteList.js'
 import { t } from './i18n.js'
+import type { Registry } from './registry.js'
 import type { Workbench } from './workbench.js'
+
+/** 공용 그림으로 가져온 쓰임을 셀 곳 (명세 51 B): 등록부와 이 작업물들의 프로젝트. 없으면 세지 않는다 */
+export interface OutputLibrary { registry: Registry; rid: string }
 
 /** 글 속 작업물 경로: outputs/<날짜>-<이름> (저장소 기준 workbench/outputs/…, 노트 폴더에서의 ../../outputs/…도 같은 꼴) */
 const IN_TEXT = /(?:^|[^A-Za-z0-9_-])outputs\/(\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*)/g
@@ -20,7 +26,7 @@ const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…
 
 function push(map: Map<string, OutputUse[]>, id: string, use: OutputUse) {
   const list = map.get(id) ?? []
-  if (!list.some((u) => u.kind === use.kind && u.ref === use.ref)) list.push(use)
+  if (!list.some((u) => u.kind === use.kind && u.ref === use.ref && u.rid === use.rid)) list.push(use)
   map.set(id, list)
 }
 
@@ -63,11 +69,37 @@ function fromAttempts(wb: Workbench, ids: Set<string>, map: Map<string, OutputUs
   }
 }
 
-/** 작업물 id → 근거로 쓰는 곳 (없으면 키가 없다) */
-export function outputUses(wb: Workbench, ids: Set<string>): Map<string, OutputUse[]> {
+/**
+ * 공용 그림으로 가져온 작업물 (figures.yaml의 from이 이 프로젝트 · 작업물): 그 그림을 ![[이름]]으로 넣은 노트 · 개념노트.
+ * 어느 노트가 그 그림을 넣었는지는 그림 라이브러리의 사용처(listFigures)를 그대로 쓴다. 노트 하나에 쓰임 하나
+ */
+function fromSharedFigures(lib: OutputLibrary, ids: Set<string>, map: Map<string, OutputUse[]>) {
+  const dir = lib.registry.libraryPath && path.join(lib.registry.libraryPath, FIGURES_DIR)
+  if (!dir) return
+  const pulled = new Map<string, string>()
+  for (const [file, entry] of Object.entries(readMeta(dir))) {
+    const from = fromOf(entry)
+    if (from && from.project === lib.rid && ids.has(from.output) && kindOf(file)) pulled.set(`${LIBRARY_SCOPE}/${file}`, from.output)
+  }
+  // 가져온 그림이 없으면 노트를 읽지 않는다
+  if (!pulled.size) return
+  for (const fig of listFigures(lib.registry).figures) {
+    const id = pulled.get(fig.id)
+    if (!id) continue
+    const via = { id: fig.id, name: fig.name }
+    for (const u of fig.uses) {
+      if (u.type === 'concept') push(map, id, { kind: 'concept', label: t(`개념노트 「${short(u.title, 24)}」`, `Concept note "${short(u.title, 24)}"`), ref: u.id, via })
+      else push(map, id, { kind: 'note', label: t(`노트 「${short(u.title, 24)}」`, `Note "${short(u.title, 24)}"`), ref: u.file, ...(u.rid && u.rid !== lib.rid && { rid: u.rid }), via })
+    }
+  }
+}
+
+/** 작업물 id → 근거로 쓰는 곳 (없으면 키가 없다). lib가 있으면 공용 그림으로 가져와 쓰는 노트도 센다 */
+export function outputUses(wb: Workbench, ids: Set<string>, lib?: OutputLibrary): Map<string, OutputUse[]> {
   const map = new Map<string, OutputUse[]>()
   if (!ids.size) return map
   fromNotes(wb, ids, map)
   fromAttempts(wb, ids, map)
+  if (lib) fromSharedFigures(lib, ids, map)
   return map
 }

@@ -33,10 +33,14 @@ export const OutputVersion = z.object({
 
 /** 근거로 쓰는 곳 하나: 노트(본문에 경로) · 흐름의 시도(files) · 라이브러리 그림(figures.yaml from) */
 export const OutputUse = z.object({
-  kind: z.enum(['note', 'attempt', 'figure']),
+  kind: z.enum(['note', 'concept', 'attempt', 'figure']),
   label: z.string(),
-  /** 노트: 본문 파일 · 시도: <흐름>/<글자> · 그림: 그림 id */
+  /** 노트: 본문 파일 · 개념노트: 개념 id · 시도: <흐름>/<글자> · 그림: 그림 id */
   ref: z.string(),
+  /** 노트가 이 작업물과 다른 프로젝트에 있을 때 그 프로젝트 (공용 그림을 거친 쓰임만) */
+  rid: z.string().optional(),
+  /** 이 작업물을 가져온 공용 그림을 ![[이름]]으로 넣은 노트 · 개념노트: 그 공용 그림 (명세 51 B) */
+  via: z.object({ id: z.string(), name: z.string() }).strict().optional(),
 }).strict()
 
 export const OutputRow = z.object({

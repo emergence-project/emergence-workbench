@@ -1,7 +1,8 @@
 // 작업물 정보 칸 (12/2 「작업물 · Outputs」): 오른쪽 사이드바 › 정보. 고른 작업물의 미리보기 · 상태 · 판 · 근거 사용처 · 폴더에서 보기
 import { outputsApi, type OutputRow } from './api'
+import { showFigure } from './figureView'
 import { Icon } from './icons'
-import { t } from './i18n'
+import { josa, t } from './i18n'
 import { go } from './router'
 import { OutputPreview, VersionWho } from './OutputPreview'
 import { askDelete, useOutputActions } from './outputActions'
@@ -19,10 +20,27 @@ export function OutputInfo({ rid, place }: { rid: string; place?: string }) {
   return <OutputDetail key={o.id} rid={rid} o={o} place={place} />
 }
 
-function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; place?: string }) {
+/** 고른 작업물 하나의 정보 (테스트가 바로 그린다) */
+export function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; place?: string }) {
   const a = useOutputActions(rid)
   const used = o.uses.length > 0
   const versions = [...o.versions].reverse()
+  // 공용 그림으로 가져와 쓰는 노트는 그 그림마다 묶어 「공용 그림 「이름」으로 씀」 줄 아래에 둔다 (명세 51 B)
+  const direct = o.uses.filter((u) => !u.via)
+  const viaFigure = new Map<string, { name: string; uses: OutputRow['uses'] }>()
+  for (const u of o.uses) if (u.via) {
+    const g = viaFigure.get(u.via.id) ?? { name: u.via.name, uses: [] }
+    g.uses.push(u)
+    viaFigure.set(u.via.id, g)
+  }
+  const useTag = (u: OutputRow['uses'][number]) => {
+    const to = () => {
+      if (u.kind === 'note') go({ page: 'part', rid: u.rid ?? rid, file: u.ref })
+      else if (u.kind === 'concept') go({ page: 'concept', rid, id: u.ref })
+      else if (u.kind === 'attempt') { const [flow, attempt] = u.ref.split('/'); go({ page: 'problems', rid, id: flow, ...(attempt && { attempt }) }) }
+    }
+    return <TagButton key={`${u.kind}:${u.rid ?? ''}:${u.ref}`} label line title={u.ref} onClick={to}>{u.label}</TagButton>
+  }
   return (
     <div className="out-info" data-ui="작업물 정보">
       <div className="out-info-pv"><OutputPreview rid={rid} o={o} /></div>
@@ -55,13 +73,13 @@ function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; place?: st
       </div>
       <p className="out-hint">{o.outsideGit ? t('10MB가 넘는 파일은 폴더에서 고쳐도 새 판으로 세지 않습니다', 'Edits to files over 10 MB are not counted as new versions') : t('폴더에서 고쳐 저장하면 「나」의 새 판이 됩니다. 기다림인 파일을 고치면 확인함으로 셉니다', 'Edit and save it in the folder and it becomes a new version by you. Editing a waiting file counts as checked')}</p>
       <h4>{t('근거 사용처', 'Used as evidence in')}</h4>
-      {used ? <div className="out-cite" data-ui="작업물 근거">{o.uses.map((u) => {
-        const to = () => {
-          if (u.kind === 'note') go({ page: 'part', rid, file: u.ref })
-          else if (u.kind === 'attempt') { const [flow, attempt] = u.ref.split('/'); go({ page: 'problems', rid, id: flow, ...(attempt && { attempt }) }) }
-        }
-        return <TagButton key={`${u.kind}:${u.ref}`} label line title={u.ref} onClick={to}>{u.label}</TagButton>
-      })}</div> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'Marked as used when a note or a flow attempt points to workbench/outputs/<folder>/<file>')}</p>}
+      {used ? <>
+        {direct.length > 0 && <div className="out-cite" data-ui="작업물 근거">{direct.map(useTag)}</div>}
+        {[...viaFigure].map(([fid, g]) => <div key={fid} className="out-via-group">
+          <p className="out-via" data-ui="작업물 공용 그림">{t(`공용 그림 「${g.name}」${josa(g.name, '로')} 씀`, `Used as shared figure "${g.name}"`)} · <TextButton sm data-ui="작업물 공용 그림 열기" onClick={() => showFigure(fid)}>{t('그림 열기', 'Open figure')}</TextButton></p>
+          <div className="out-cite" data-ui="작업물 근거">{g.uses.map(useTag)}</div>
+        </div>)}
+      </> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'Marked as used when a note or a flow attempt points to workbench/outputs/<folder>/<file>')}</p>}
       {used && <p className="out-hint">{t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted')}</p>}
       <div className="out-btns">
         <Button data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</Button>

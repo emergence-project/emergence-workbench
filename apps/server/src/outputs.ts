@@ -8,8 +8,9 @@ import YAML from 'yaml'
 import { localDate, stamp } from '@rw/core'
 import { OUTPUT_KINDS, type OutputAddBody, type OutputInbox, type OutputGroup, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
 import { hashOf, isInside, writeAtomic } from './fsutil.js'
-import { outputUses } from './outputUses.js'
+import { outputUses, type OutputLibrary } from './outputUses.js'
 import { t } from './i18n.js'
+import type { Registry } from './registry.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 
 export const OUTPUTS_DIR = 'outputs'
@@ -210,7 +211,8 @@ function folders(wb: Workbench): string[] {
 }
 
 /** 프로젝트의 작업물 (최근 판부터). 읽는 김에 사용자가 폴더에서 고친 것을 판으로 받는다 */
-export function listOutputs(wb: Workbench, now = new Date()): OutputList {
+/** lib: 공용 그림으로 가져와 쓰는 노트도 쓰임으로 센다 (outputUses) */
+export function listOutputs(wb: Workbench, now = new Date(), lib?: OutputLibrary): OutputList {
   const loaded: { id: string; dir: string; raw: RawOutput; text: string }[] = []
   const diagnostics: { id: string; error: string }[] = []
   for (const id of folders(wb)) {
@@ -221,7 +223,7 @@ export function listOutputs(wb: Workbench, now = new Date()): OutputList {
       loaded.push({ id, dir, ...l })
     } catch (e) { diagnostics.push({ id, error: e instanceof Error ? e.message : String(e) }) }
   }
-  const uses = outputUses(wb, new Set(loaded.map((l) => l.id)))
+  const uses = outputUses(wb, new Set(loaded.map((l) => l.id)), lib)
   const outputs = loaded.map((l) => rowOf(wb, l.id, l.dir, l.raw, l.text, uses.get(l.id) ?? [])).sort((a, b) => b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id))
   const tidy = outputs.filter((o) => o.state === 'archived' && daysSince(o.archived, now) > TIDY_DAYS)
   return {
@@ -235,12 +237,12 @@ export function listOutputs(wb: Workbench, now = new Date()): OutputList {
  * 에이전트 › 작업물 받은편지함 (12/8): 프로젝트마다 listOutputs를 모아, 기다림인 것(최근 판부터)과 작업물이 있는 곳마다의 수 · 크기.
  * 읽지 못한 프로젝트(없는 폴더 등)는 건너뛴다
  */
-export function outputInbox(projects: readonly { rid: string; title: string; wb: () => Workbench }[]): OutputInbox {
+export function outputInbox(projects: readonly { rid: string; title: string; wb: () => Workbench }[], registry?: Registry): OutputInbox {
   const waiting: OutputInbox['waiting'] = []
   const places: OutputInbox['places'] = []
   for (const p of projects) {
     let list: OutputList
-    try { list = listOutputs(p.wb()) } catch { continue }
+    try { list = listOutputs(p.wb(), undefined, registry && { registry, rid: p.rid }) } catch { continue }
     if (!list.outputs.length) continue
     const mine = list.outputs.filter((o) => o.state === 'waiting')
     waiting.push(...mine.map((output) => ({ rid: p.rid, output })))
@@ -250,10 +252,10 @@ export function outputInbox(projects: readonly { rid: string; title: string; wb:
   return { waiting, places }
 }
 
-export function readOutput(wb: Workbench, id: string): OutputRow {
+export function readOutput(wb: Workbench, id: string, lib?: OutputLibrary): OutputRow {
   const dir = folderOf(wb, id)
   const { raw, text } = load(dir)
-  return rowOf(wb, id, dir, raw, text, outputUses(wb, new Set([id])).get(id) ?? [])
+  return rowOf(wb, id, dir, raw, text, outputUses(wb, new Set([id]), lib).get(id) ?? [])
 }
 
 /** 판 하나의 파일 (없으면 지금 판). 링크를 따라 폴더 밖으로 나가지 않는다 */
@@ -270,13 +272,13 @@ export function outputFile(wb: Workbench, id: string, v?: number): string {
 }
 
 /** 상태(사용자만) · 설명 고치기 */
-export function patchOutput(wb: Workbench, id: string, body: OutputPatchBody, byUser: boolean): OutputRow {
+export function patchOutput(wb: Workbench, id: string, body: OutputPatchBody, byUser: boolean, lib?: OutputLibrary): OutputRow {
   const dir = folderOf(wb, id)
   const { raw, text } = load(dir)
   if (hashOf(text) !== body.baseHash) throw new ConflictError(t('읽은 뒤 작업물이 바뀌었습니다. 다시 읽고 고르세요', 'The output changed after you read it. Read it again'), hashOf(text))
   if (body.state !== undefined && body.state !== raw.state) {
     if (!byUser) throw new WorkbenchError(403, t('작업물의 상태(확인함 · 보관)는 사용자가 화면에서 바꿉니다', 'The user changes the state of an output (checked, archived) on the screen'))
-    if (body.state === 'archived' && outputUses(wb, new Set([id])).get(id)?.length) throw new WorkbenchError(400, t('근거로 쓰이는 작업물은 보관하지 않습니다. 근거에서 빼면 보관할 수 있습니다', 'An output used as evidence is not archived. Remove it from the evidence first'))
+    if (body.state === 'archived' && outputUses(wb, new Set([id]), lib).get(id)?.length) throw new WorkbenchError(400, t('근거로 쓰이는 작업물은 보관하지 않습니다. 근거에서 빼면 보관할 수 있습니다', 'An output used as evidence is not archived. Remove it from the evidence first'))
     raw.state = body.state
     if (body.state === 'archived') raw.archived = stamp('t')
     else delete raw.archived
@@ -287,19 +289,19 @@ export function patchOutput(wb: Workbench, id: string, body: OutputPatchBody, by
     else delete raw.description
   }
   const next = save(dir, raw)
-  return rowOf(wb, id, dir, raw, next, outputUses(wb, new Set([id])).get(id) ?? [])
+  return rowOf(wb, id, dir, raw, next, outputUses(wb, new Set([id]), lib).get(id) ?? [])
 }
 
 /**
  * 작업물 삭제 (사용자가 확인 창에서 누를 때만): 폴더와 모든 판이 사라진다. git에 올렸던 판은 지난 커밋에만 남는다.
  * 근거로 쓰이는 것은 지우지 않는다. 앱이 저절로 부르는 곳은 없다
  */
-export function deleteOutput(wb: Workbench, id: string, baseHash: string, byUser: boolean): void {
+export function deleteOutput(wb: Workbench, id: string, baseHash: string, byUser: boolean, lib?: OutputLibrary): void {
   if (!byUser) throw new WorkbenchError(403, t('작업물은 사용자가 화면에서 삭제합니다. 에이전트 도구로는 삭제하지 못합니다', 'The user deletes outputs on the screen. An agent tool cannot delete them'))
   const dir = folderOf(wb, id)
   const { text } = load(dir)
   if (hashOf(text) !== baseHash) throw new ConflictError(t('읽은 뒤 작업물이 바뀌었습니다. 다시 읽고 고르세요', 'The output changed after you read it. Read it again'), hashOf(text))
-  if (outputUses(wb, new Set([id])).get(id)?.length) throw new WorkbenchError(400, t('근거로 쓰이는 작업물은 삭제하지 않습니다. 근거에서 빼면 삭제할 수 있습니다', 'An output used as evidence is not deleted. Remove it from the evidence first'))
+  if (outputUses(wb, new Set([id]), lib).get(id)?.length) throw new WorkbenchError(400, t('근거로 쓰이는 작업물은 삭제하지 않습니다. 근거에서 빼면 삭제할 수 있습니다', 'An output used as evidence is not deleted. Remove it from the evidence first'))
   // 폴더가 정말 outputs/ 바로 아래인지 (링크로 다른 곳을 가리키지 않는지) 한 번 더
   const real = fs.realpathSync(dir)
   if (path.dirname(real) !== fs.realpathSync(outputsRoot(wb))) throw new WorkbenchError(403, t('작업물 폴더가 아닙니다', 'Not an output folder'))
@@ -330,6 +332,8 @@ export interface AddDeps {
   tracked(rel: string): Promise<boolean>
   /** 저장소 밖에서 건넬 수 있는 폴더 (임시 폴더) */
   tmpRoots: string[]
+  /** 공용 그림으로 가져와 쓰는 노트도 쓰임으로 센다 (outputUses) */
+  lib?: OutputLibrary
 }
 
 /**
@@ -399,5 +403,5 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
   raw.state = 'waiting'
   delete raw.archived
   const text = save(dir, raw)
-  return rowOf(wb, id, dir, raw, text, outputUses(wb, new Set([id])).get(id) ?? [])
+  return rowOf(wb, id, dir, raw, text, outputUses(wb, new Set([id]), deps.lib).get(id) ?? [])
 }
