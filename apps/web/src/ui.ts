@@ -1,6 +1,7 @@
 import { DEFAULT_UI, normalizeUi, type UiSettings } from '@rw/core'
 import { useSyncExternalStore } from 'react'
 import type { PaintColor } from './api/papers'
+import { store } from './store'
 
 /**
  * 화면 설정을 문서 맨 위(<html>)에 입힌다. 색·크기는 tokens.css가 이 표시를 보고 정한다.
@@ -14,6 +15,7 @@ import type { PaintColor } from './api/papers'
  */
 const CACHE = 'rw-ui'
 const UI_CHANGED = 'rw-ui-changed'
+const OLD_THEME = 'rw-theme'
 let appliedUi: UiSettings | undefined
 
 export const FONT_SCALE: Record<UiSettings['fontSize'], number> = { small: 0.92, normal: 1, large: 1.1 }
@@ -43,7 +45,7 @@ export function applyUi(ui: UiSettings): void {
     if (ui[key] === DEFAULT_UI[key]) root.removeAttribute(attr)
     else root.setAttribute(attr, String(ui[key]))
   }
-  try { localStorage.setItem(CACHE, JSON.stringify(ui)) } catch { /* 무시 */ }
+  store.set(CACHE, ui)
   window.dispatchEvent(new Event(UI_CHANGED))
 }
 
@@ -64,13 +66,10 @@ export function useHighlightColor(): PaintColor {
   return useSyncExternalStore(subscribeUi, () => (appliedUi ?? cachedUi()).highlightColor, () => DEFAULT_UI.highlightColor)
 }
 
+/** 빈 글은 없는 것으로 (전에도 빈 값이면 다음 기록을 읽었다) */
+const filled = (v: unknown) => v !== ''
 export function cachedUi(): UiSettings {
-  try {
-    const raw = localStorage.getItem(CACHE)
-    if (raw) return normalizeUi(JSON.parse(raw))
-    // 예전 테마 기록(rw-theme)을 이어받는다
-    const old = localStorage.getItem('rw-theme')
-    if (old) return normalizeUi({ theme: JSON.parse(old) ?? 'system' })
-  } catch { /* 무시 */ }
-  return DEFAULT_UI
+  const ui = store.get<UiSettings | null>(CACHE, null, (v) => (filled(v) ? normalizeUi(v) : undefined))
+  // 예전 테마 기록(rw-theme)을 이어받는다
+  return ui ?? store.get(OLD_THEME, DEFAULT_UI, (v) => (filled(v) ? normalizeUi({ theme: v ?? 'system' }) : undefined))
 }

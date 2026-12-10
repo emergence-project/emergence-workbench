@@ -13,10 +13,11 @@ import { go } from './router'
 import { splitJudge } from './taskView'
 import { approveTasks } from './TurnConfirmTasks'
 import { TaskDoneLine, TaskRecordCard, type TaskTurn } from './TaskRecordCard'
-import { clearRecordPlace, clearTodoFocus, filterKinds, peekRecordPlace, peekTodoFocus, RECORD_PLACE_EVENT, TODO_FOCUS_EVENT, WORK_FILTER_EVENT, WORK_FILTER_KEY } from './workRecords'
+import { clearRecordPlace, clearTodoFocus, filterKinds, peekRecordPlace, peekTodoFocus, readRecordFilter, RECORD_PLACE_EVENT, TODO_FOCUS_EVENT, WORK_FILTER_EVENT, WORK_FILTER_KEY } from './workRecords'
 import { useJournal, useProjectInfo, useRecords } from './projectQueries'
 import { TaskDiagnostics, TaskDialog, TaskWeek, useTasks, type TaskDraft } from './WorkTasks'
 import { t } from './i18n'
+import { store } from './store'
 import { PendingRecords } from './RecordsPublish'
 import { RecordArchive, useArchivedReveal } from './RecordArchive'
 import { Empty } from './parts/Empty'
@@ -33,8 +34,8 @@ function useJournalEdit(rapi: ResearchApi, reload: () => Promise<unknown>, onSav
 const NO_FILES: RecordFile[] = []
 /** 기록 화면 필터의 종류: 오른쪽 기록 칸의 셋과 지시 (11/29 결정 「기록 화면도 목록 하나로」, 11/30 「안 A」로 맡긴 일 → 지시) */
 const WIDE_KINDS: readonly BoardKind[] = [...SIDE_KINDS, INSTRUCTION_KIND]
-const readKinds = () => { try { return filterKinds(localStorage.getItem(WORK_FILTER_KEY.records), WIDE_KINDS) } catch { return [...WIDE_KINDS] } }
-const forgetKinds = () => { try { localStorage.removeItem(WORK_FILTER_KEY.records) } catch { /* 저장소를 쓸 수 없으면 남은 값도 없다. */ } }
+const readKinds = () => filterKinds(readRecordFilter(), WIDE_KINDS)
+const forgetKinds = () => store.remove(WORK_FILTER_KEY.records)
 
 /** 기록 대상 id → 노트 (옛 블록 노트 id는 같은 이름의 노트 폴더) */
 export function useNoteOf(notes: NoteRow[]): NoteOf {

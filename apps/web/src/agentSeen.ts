@@ -5,7 +5,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ChatRow, ChatState } from './api/agentChats'
-import { store } from './store'
+import { obj, store } from './store'
 
 /** 차례는 끝났지만 백그라운드 명령이 돌아 끝나면 저절로 이어 갈 대화: 「종료」가 아니라 「작업 중」으로 보인다 (11/20 피드백). 넓은 대화 머리는 「작업 중」만 보이고 명령 수는 제목 아래 줄에 둔다(긴 상태 글이 제목을 누르지 않게) */
 export const inBackground = (c: Pick<ChatRow, 'state' | 'tasks'>) => c.state === 'idle' && !!c.tasks
@@ -28,12 +28,19 @@ export function seenWith(seen: Seen, id: string, updated: string): Seen {
   return { ...seen, ids }
 }
 
+/** 저장한 본 기록: since가 글이 아니면 없는 것으로, ids는 글 값만 */
+export const seenOf = (v: unknown): Seen | undefined => {
+  const o = obj(v)
+  if (typeof o?.since !== 'string') return undefined
+  return { since: o.since, ids: Object.fromEntries(Object.entries(obj(o.ids) ?? {}).filter((e): e is [string, string] => typeof e[1] === 'string')) }
+}
+
 let current: Seen | null = null
 const listeners = new Set<() => void>()
 const read = (): Seen => {
   if (current) return current
-  const got = store.get<Seen | null>(KEY, null)
-  current = got && typeof got.since === 'string' ? got : { since: new Date().toISOString(), ids: {} }
+  const got = store.get<Seen | null>(KEY, null, seenOf)
+  current = got ?? { since: new Date().toISOString(), ids: {} }
   if (!got) store.set(KEY, current)
   return current
 }

@@ -8,7 +8,7 @@ import { t } from './i18n'
 import { findInPage, readLinks, readOutline, type FindHit, type OutlineItem, type PdfLink, type TextPiece } from './pdfNav'
 import { PdfFind, PdfToc } from './PdfNavPanels'
 import { publishToc, showSideToc, useSideShown } from './noteScreen'
-import { store } from './store'
+import { obj, store } from './store'
 import { type Annotation, textAt, mergeLines, type PdfNote, NO_NOTES, NoteLayer, measureContext, TextLayer, serverReason } from './pdfLayers'
 import { Empty } from './parts/Empty'
 import { Button, IconButton } from './parts/Button'
@@ -58,6 +58,8 @@ const PLACE_KEY = 'rw-pdf-place'
 /** 쪽으로 옮길 때 쪽 위에 남기는 틈 (px). 머리줄은 PDF 칸 위의 한 줄이라 가리지 않는다 (11/30, 전에는 떠 있던 막대 높이까지 56) */
 const PAGE_GAP = 16
 type Place = { page: number; zoom: number }
+/** 읽던 자리들: page · zoom이 수인 것만 */
+const readPlaces = () => store.get<Partial<Record<string, Place>>>(PLACE_KEY, {}, (v) => { const o = obj(v); return o && Object.fromEntries(Object.entries(o).flatMap(([k, x]) => { const p = obj(x); return typeof p?.page === 'number' && typeof p.zoom === 'number' ? [[k, { page: p.page, zoom: p.zoom }]] : [] })) })
 /**
  * PDF를 폭에 맞춰 그린다. 가운데 위에 도구 막대(코멘트·질문·확대·쪽).
  * SyncTeX 좌표는 PDF 포인트(1/72인치)·왼쪽 위 원점이므로, 화면 좌표 = 포인트 × scale.
@@ -314,7 +316,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
     const id = `${remember}|${url}`
     if (!remember || !pages.length || !width || restored.current === id) return
     restored.current = id
-    const place = store.get<Record<string, Place>>(PLACE_KEY, {})[remember]
+    const place = readPlaces()[remember]
     if (!place || place.page > pages.length) return
     if (ZOOMS.includes(place.zoom)) setZoom(place.zoom)
     if (place.page <= 1) return
@@ -326,7 +328,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
   }, [remember, url, pages.length, width])
   useEffect(() => {
     if (!remember || restored.current !== `${remember}|${url}`) return
-    const all = store.get<Record<string, Place>>(PLACE_KEY, {})
+    const all = readPlaces()
     delete all[remember]
     const keep = Object.entries(all).slice(-199)
     store.set(PLACE_KEY, Object.fromEntries([...keep, [remember, { page: current, zoom }]]))

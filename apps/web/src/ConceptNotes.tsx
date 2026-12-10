@@ -27,6 +27,7 @@ import { useReviewTargetOwner } from './suggestionView'
 import { SideTabs } from './SectionToc'
 import { SideResize } from './sideWidth'
 import { t } from './i18n'
+import { obj, store, strings } from './store'
 export { sourceUrl, citeLabel, ConceptSidePanel } from './ConceptNoteSide'
 import { type ReviewChoice, type DocState, ConceptDocInfo, citeLabel, ConceptSourcesList, ConceptSidePanel } from './ConceptNoteSide'
 import { EmptyBox } from './parts/Empty'
@@ -73,22 +74,18 @@ export function conceptCounts(topics: KnowledgeTopic[]) {
 const RECENT_KEY = 'rw.concepts.recent'
 /** 연 때까지 적은 기록 (지식 첫 화면 "최근 노트"의 "오늘 열었음"). 옛 기록(id만)은 연 때 없이 읽는다 */
 const OPENED_KEY = 'rw.concepts.opened'
-const readRecent = (): string[] => { try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [] } catch { return [] } }
+const readRecent = (): string[] => store.get<string[]>(RECENT_KEY, [], strings)
 /** 최근 연 개념노트 (최근 것부터, 10개까지): id와 연 때(ms, 모르면 없음) */
 export function readOpened(): { id: string; at?: number }[] {
-  let timed: { id: string; at: number }[] = []
-  try {
-    const v = JSON.parse(localStorage.getItem(OPENED_KEY) ?? '[]')
-    if (Array.isArray(v)) timed = v.filter((x): x is { id: string; at: number } => !!x && typeof x.id === 'string' && typeof x.at === 'number')
-  } catch { /* 못 읽으면 옛 기록만 */ }
+  // 못 읽으면 옛 기록만
+  const timed = store.get<{ id: string; at: number }[]>(OPENED_KEY, [], (v) => (Array.isArray(v) ? v.flatMap((x) => { const o = obj(x); return typeof o?.id === 'string' && typeof o.at === 'number' ? [{ id: o.id, at: o.at }] : [] }) : undefined))
   const seen = new Set(timed.map((x) => x.id))
   return [...timed, ...readRecent().filter((id) => !seen.has(id)).map((id) => ({ id }))].slice(0, 10)
 }
+/** 저장 못 해도 목록은 돈다 */
 export const pushRecent = (id: string) => {
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...readRecent().filter((x) => x !== id)].slice(0, 10)))
-    localStorage.setItem(OPENED_KEY, JSON.stringify([{ id, at: Date.now() }, ...readOpened().filter((x) => x.id !== id && x.at !== undefined)].slice(0, 10)))
-  } catch { /* 저장 못 해도 목록은 돈다 */ }
+  store.set(RECENT_KEY, [id, ...readRecent().filter((x) => x !== id)].slice(0, 10))
+  store.set(OPENED_KEY, [{ id, at: Date.now() }, ...readOpened().filter((x) => x.id !== id && x.at !== undefined)].slice(0, 10))
 }
 
 /** 분류만 보이는 나무. 이름은 목록을 거르고, 꺾쇠는 하위 분류를 여닫는다. */

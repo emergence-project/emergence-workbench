@@ -5,6 +5,7 @@ import { type ProjectKind } from './api'
 import { flowTurns } from '@rw/core/plugins/flow'
 import { Icon } from './icons'
 import { t } from './i18n'
+import { oneOf, store } from './store'
 import { ATTEMPT_DOT, AttemptRow, CandidateInput, errorOf, when, who } from './ProblemAttempt'
 import { ClaimInput, ClaimPeek, ClaimRow, ClaimView, Moves } from './ProblemClaim'
 import { CloseDialog, ProblemDialog, RecordDialog, VerdictDialog } from './ProblemDialogs'
@@ -48,12 +49,12 @@ const turnsSaid = (p: ProblemRow) => [p.waiting && STOP_TEXT.decision, p.confirm
 
 /** 고른 보기는 이 브라우저에 남긴다. 주소에 보기가 있으면(보기를 고른 뒤, 찍는 화면) 그것이 앞선다 */
 const VIEW_KEY = 'rw-flow-view'
-const storedView = (): FlowView => { try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'chart' } catch { return 'chart' } }
+export const storedView = (): FlowView => store.get<FlowView>(VIEW_KEY, 'chart', oneOf(['list']))
 
 export function ProblemsPage({ rid, id, kind, view: asked, at, attempt, onSaved }: { rid: string; id?: string; kind?: ProjectKind; view?: FlowView; at?: string; attempt?: string; onSaved(msg: string): void }) {
   const view = asked ?? storedView()
   const pick = (v: FlowView) => {
-    try { localStorage.setItem(VIEW_KEY, v) } catch { /* 무시 */ }
+    store.set(VIEW_KEY, v)
     go({ page: 'problems', rid, ...(id && { id }), view: v })
   }
   const views = (

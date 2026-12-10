@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { oneOf, store } from './store'
+import { obj, oneOf, store } from './store'
 
 const saved = new Map<string, string>()
 const memory = { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v), removeItem: (k: string) => void saved.delete(k) }
@@ -12,7 +12,7 @@ describe('store (명세 52)', () => {
   it('쓴 값을 JSON으로 두고 그대로 읽는다', () => {
     store.set('rw-a', { x: 1 })
     expect(saved.get('rw-a')).toBe('{"x":1}')
-    expect(store.get('rw-a', null)).toEqual({ x: 1 })
+    expect(store.get('rw-a', null, obj)).toEqual({ x: 1 })
   })
   it('없으면 fallback', () => {
     expect(store.get('rw-none', 'cards')).toBe('cards')

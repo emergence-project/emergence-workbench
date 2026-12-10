@@ -8,6 +8,7 @@ import {
 } from './notes'
 import { go } from './router'
 import { t } from './i18n'
+import { obj, store } from './store'
 import { MathText } from './cardParts'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
@@ -22,6 +23,8 @@ import { TextButton } from './parts/Button'
  */
 type Focus = { k: 'statement' | 'derivation'; id: string }
 const FOCUS_KEY = (rid: string) => `rw-map-${rid}`
+/** 저장한 초점: 꼴이 맞을 때만 (없는 id는 화면이 처음 초점으로 바꾼다) */
+export const focusOf = (v: unknown): Focus | undefined => { const o = obj(v); return (o?.k === 'statement' || o?.k === 'derivation') && typeof o.id === 'string' ? { k: o.k, id: o.id } : undefined }
 
 /** 지도에 보일 노트: 진술이 있으면 증명 노트만, 없으면 모두 */
 function mapNotes(ctx: ProofCtx): NoteRow[] {
@@ -40,10 +43,10 @@ export function MapPage({ rid, summary, notes: all }: { rid: string; summary: Re
     ? { k: 'statement', id: (st.find((s) => proofState(ctx, s) === 'in-progress') ?? st[0]!).id }
     : notes[0] ? { k: 'derivation', id: notes[0].id } : null
   const [view, setView] = useState<'focus' | 'list'>('focus')
-  const [focus, setFocus] = useState<Focus | null>(() => { try { return JSON.parse(localStorage.getItem(FOCUS_KEY(rid)) ?? 'null') ?? first } catch { return first } })
+  const [focus, setFocus] = useState<Focus | null>(() => store.get(FOCUS_KEY(rid), first, focusOf))
   const [trail, setTrail] = useState<Focus[]>([])
   const valid = focus && (focus.k === 'statement' ? byS.has(focus.id) : byB.has(focus.id)) ? focus : first
-  useEffect(() => { try { localStorage.setItem(FOCUS_KEY(rid), JSON.stringify(valid)) } catch { /* 무시 */ } }, [rid, valid])
+  useEffect(() => store.set(FOCUS_KEY(rid), valid), [rid, valid])
   const to = (f: Focus) => { setFocus(f); setView('focus'); setTrail((t) => [...t.filter((x) => x.id !== f.id), f].slice(-6)) }
 
   const counts = { st: st.length, dv: notes.length }

@@ -14,6 +14,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { WeekCalendar } from './WeekCalendar'
 import { t, plural, locale } from './i18n'
+import { oneOf, store } from './store'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
@@ -34,10 +35,9 @@ type View = 'list' | 'card'
 const VIEW_KEY = 'rw-home-view'
 const KIND_KEY = 'rw-home-kind'
 const STATE_KEY = 'rw-home-state'
-const read = <T extends string>(key: string, ok: readonly T[], fallback: T): T => {
-  try { const v = localStorage.getItem(key) as T | null; return v && ok.includes(v) ? v : fallback } catch { return fallback }
-}
-const remember = (key: string, v: string) => { try { localStorage.setItem(key, v) } catch { /* 기억 못 해도 된다 */ } }
+/** 옛 맨 글도 그대로 읽는다. 기억 못 해도 된다 */
+export const read = <T extends string>(key: string, ok: readonly T[], fallback: T): T => store.get(key, fallback, oneOf(ok))
+const remember = (key: string, v: string) => store.set(key, v)
 
 export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits = {}, askRecords = {}, flowTurns = {}, layout, onLayout, onReordered, onRegister, onSaved }: {
   researches: ResearchListItem[]

@@ -4,6 +4,7 @@ import { Icon } from './icons'
 import { api, type ResearchApi } from './api'
 import { AutosaveContext, AutosaveGroup, hasClosingTabs } from './autosave'
 import { t } from './i18n'
+import { obj, store } from './store'
 import { dragSideWidth, resetSideWidth, useSideWidth } from './sideWidth'
 import { paneName } from './uiNames'
 export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, hasVisibleManuscriptEditor } from './workspaceTabs'
@@ -51,16 +52,12 @@ export function restoreLayout(v: Layout): Layout {
   return (rest.v ?? 1) < 2 ? { ...DEFAULT, ...rest, panes, focus: 0, ctx: false, v: 2 } : { ...DEFAULT, ...rest, panes, focus: 0 }
 }
 
-function load(rid: string): Layout {
-  try {
-    const v = JSON.parse(localStorage.getItem(storeKey(rid)) ?? 'null') as Layout | null
-    // 판 2 전에 저장한 배치는 맥락 칸을 한 번 접는다 (전에는 늘 켜져 있어 쓰는 칸이 좁았다)
-    if (v && Array.isArray(v.panes) && v.panes.length === 2) {
-      // 전에 저장한 갈래 탭(첫 화면 · 할 일 · 지도 · 기록 …)은 뺀다 (갈래는 이제 탭이 아니다)
-      return restoreLayout(v)
-    }
-  } catch { /* 무시 */ }
-  return DEFAULT
+/** 저장한 배치의 겉꼴: 칸이 둘 (칸 안은 restoreLayout이 거른다) */
+const twoPanes = (v: unknown): v is Layout => { const o = obj(v); return !!o && Array.isArray(o.panes) && o.panes.length === 2 }
+export function load(rid: string): Layout {
+  // 판 2 전에 저장한 배치는 맥락 칸을 한 번 접는다 (전에는 늘 켜져 있어 쓰는 칸이 좁았다)
+  // 전에 저장한 갈래 탭(첫 화면 · 할 일 · 지도 · 기록 …)은 뺀다 (갈래는 이제 탭이 아니다). 꼴이 틀려 되살리다 깨지면 처음 배치
+  try { return store.get(storeKey(rid), DEFAULT, (v) => (twoPanes(v) ? restoreLayout(v) : undefined)) } catch { return DEFAULT }
 }
 
 /** 프로젝트마다 배치를 기억하는 상태. App이 들고 제목줄 단추(칸 켜고 끄기)와 작업 화면이 함께 쓴다 */
@@ -165,7 +162,7 @@ export function useLayout(rid: string | null) {
       if (prev.rid !== rid) return prev
       const next = f(prev.layout)
       if (next === prev.layout) return prev
-      if (rid) try { localStorage.setItem(storeKey(rid), JSON.stringify(next)) } catch { /* 무시 */ }
+      if (rid) store.set(storeKey(rid), next)
       return { rid, layout: next }
     })
   }, [rid])

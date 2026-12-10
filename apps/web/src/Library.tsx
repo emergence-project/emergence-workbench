@@ -15,6 +15,7 @@ import { go } from './router'
 import { Icon } from './icons'
 import { useAutosave } from './autosave'
 import { shown, t } from './i18n'
+import { store, str } from './store'
 import { LibraryLink } from './LibraryLink'
 import { EmptyBox } from './parts/Empty'
 import { Select } from './parts/Select'
@@ -273,9 +274,9 @@ function ReadOnlyMd({ load, path, onClick }: { load(): Promise<{ title: string; 
 
 /** 노트마다 고른 PDF 서식은 이 브라우저에만 기억한다 (없거나 못 읽으면 기본) */
 const pickKey = (kind: string, id: string) => `rw-pdf-template:${kind}/${id}`
-function readPick(kind: string, id: string): string {
-  try { return localStorage.getItem(pickKey(kind, id)) ?? '' } catch { return '' }
-}
+/** 옛 맨 글이 수처럼 보이면(JSON으로 읽혀) 글로 되돌린다 */
+export const readPick = (kind: string, id: string): string => store.get(pickKey(kind, id), '', (v) => (typeof v === 'number' ? String(v) : str(v)))
+// 기억하지 못해도 이번 컴파일은 그대로
 function writePick(kind: string, id: string, v: string): void {
-  try { if (v) localStorage.setItem(pickKey(kind, id), v); else localStorage.removeItem(pickKey(kind, id)) } catch { /* 기억하지 못해도 이번 컴파일은 그대로 */ }
+  if (v) store.set(pickKey(kind, id), v); else store.remove(pickKey(kind, id))
 }

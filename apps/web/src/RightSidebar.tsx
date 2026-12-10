@@ -14,7 +14,7 @@ import { go, type Route } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { SuggestionReviewPane, useReviewItems } from './ReviewPane'
 import { useReviewHere } from './suggestionView'
-import { store } from './store'
+import { store, strings } from './store'
 import { josa, t } from './i18n'
 import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './TerminalPane'
 import { Empty } from './parts/Empty'
@@ -79,7 +79,7 @@ const lengthOf = (s: string) => s.replace(/\n/g, '').length
 
 /** 접어 둔 칸 (data-ui 이름). 이 브라우저에 기억해 다른 노트를 열어도 접힌 채다 */
 const FOLD_KEY = 'rw-rs-folded'
-const foldedNow = () => new Set(store.get<string[]>(FOLD_KEY, []))
+const foldedNow = () => new Set(store.get<string[]>(FOLD_KEY, [], strings))
 
 /**
  * 칸 하나: 이름 옆 개수(또는 짧은 도움말), 칸마다 접을 수 있다 (10/5 시안 "오른쪽 사이드바").

@@ -4,6 +4,7 @@ import { setupApi, type ProjectState, type SetupView } from './api'
 import { Card, CardActions, CardLabel } from './parts/Card'
 import { Icon } from './icons'
 import { plural, t } from './i18n'
+import { store, str } from './store'
 import { PROJECT_STATE_DOT, PROJECT_STATE_LABEL } from './projectProfile'
 import { useMultiDevice } from './multiDevice'
 import { qk } from './queries'
@@ -94,7 +95,8 @@ export function ElsewhereSection({ setup }: { setup?: SetupView }) {
 
 const HIDE_KEY = 'rw.elsewhere.hidden'
 const keyOf = (items: Item[]) => items.map((p) => p.remote ?? p.folder).sort().join('\n')
-const readHidden = () => { try { return localStorage.getItem(HIDE_KEY) ?? '' } catch { return '' } }
+/** 옛 맨 글이 수처럼 보이면(JSON으로 읽혀) 글로 되돌린다 */
+export const readHidden = () => store.get(HIDE_KEY, '', (v) => (typeof v === 'number' ? String(v) : str(v)))
 
 /** 홈 카드: 다른 컴퓨터의 프로젝트가 있을 때. 닫으면 목록이 바뀔 때까지 숨긴다 */
 export function ElsewhereHomeCard({ setup }: { setup?: SetupView }) {
@@ -103,7 +105,7 @@ export function ElsewhereHomeCard({ setup }: { setup?: SetupView }) {
   const multi = useMultiDevice()
   const items = setup?.elsewhere ?? []
   if (!multi || !items.length || hidden === keyOf(items)) return null
-  const hide = () => { const k = keyOf(items); setHidden(k); try { localStorage.setItem(HIDE_KEY, k) } catch { /* 숨김을 기억하지 못할 뿐 */ } }
+  const hide = () => { const k = keyOf(items); setHidden(k); store.set(HIDE_KEY, k) }
   const shown = items.slice(0, 4)
   // 카드 틀 (12/1 「카드 통일」 라 알림 카드): 열지 않으니 가리켜도 그림자 없음. 상단줄 이름 … 모두 받기(채우지 않은 단추) · 닫기 ×, 본문줄 설명과 줄, 하단줄 더 보기 링크
   return (

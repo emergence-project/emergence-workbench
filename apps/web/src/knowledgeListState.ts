@@ -1,6 +1,6 @@
 import type { ConceptCheck, ConceptIssue, ConceptSort } from './api'
 import { go } from './router'
-import { store } from './store'
+import { obj, store } from './store'
 import { t } from './i18n'
 
 export const KNOWLEDGE_LAYOUT_KEY = 'rw-knowledge-columns'
@@ -22,7 +22,7 @@ export function showKnowledgeList(filters: KnowledgeFilters = {}, { recent = fal
   if (fresh) listQuery = ''
   if (recent) {
     store.set(KNOWLEDGE_SORT_KEY, { col: 'mtime', dir: 'desc' })
-    const layout = store.get<{ order?: ConceptSort[]; hidden?: ConceptSort[] } | null>(KNOWLEDGE_LAYOUT_KEY, null)
+    const layout = store.get(KNOWLEDGE_LAYOUT_KEY, null, obj)
     if (Array.isArray(layout?.hidden)) store.set(KNOWLEDGE_LAYOUT_KEY, { ...layout, hidden: layout.hidden.filter((c) => c !== 'mtime') })
   }
   go({ page: 'library', list: true, ...filters })

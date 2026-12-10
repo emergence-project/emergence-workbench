@@ -14,7 +14,7 @@ import { AddRow } from './parts/AddRow'
 import { HeadPick, PageHead, type ListView } from './parts/PageHead'
 import { Icon } from './icons'
 import { go } from './router'
-import { store } from './store'
+import { obj, store } from './store'
 import { tableHiddenColumns } from './tableColumns'
 import { authorLine, colOf, COMPACT, openPdf, PaperTable, readWidths, sortPapers, TABLE, type ColId, type Ctx, type Sort, type Widths } from './PaperTable'
 import { t, HERE } from './i18n'
@@ -145,6 +145,11 @@ const CARD_SORTS: [ColId, string, 1 | -1][] = [['added', t('최근 더한 순', 
 const SORT_KEY = 'rw-papers-sort'
 const VIEW_KEY = 'rw-papers-view'
 type View = ListView
+/** 저장한 정렬: 아는 열 · 방향만 (분류 열의 lead는 글일 때만) */
+const sortOf = (v: unknown): Sort | undefined => {
+  const o = obj(v), c = typeof o?.col === 'string' ? colOf(o.col) : undefined
+  return o && c && (o.dir === 1 || o.dir === -1) ? { col: c.id, dir: o.dir, ...(typeof o.lead === 'string' && { lead: o.lead }) } : undefined
+}
 
 /** 첫 화면에서 목록으로: 고른 논문을 오른쪽 칸에 연 채로 (목록이 처음 그릴 때 한 번 가져간다) */
 let pendingPick: string | null = null
@@ -158,9 +163,9 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
   const q = useQuery()
   const [view, setViewState] = useState<View>(() => (store.get<string>(VIEW_KEY, 'list') === 'cards' ? 'cards' : 'list'))
   const setView = (v: View) => { setViewState(v); store.set(VIEW_KEY, v) }
-  const [widths, setWidthsState] = useState<Widths>(() => readWidths(store.get(LAYOUT_KEY, null)))
+  const [widths, setWidthsState] = useState<Widths>(() => store.get(LAYOUT_KEY, {}, readWidths))
   const setWidths = (w: Widths) => { setWidthsState(w); store.set(LAYOUT_KEY, { width: w }) }
-  const [sort, setSortState] = useState<Sort>(() => { const s = store.get<Sort | null>(SORT_KEY, null); return s && colOf(s.col) && (s.dir === 1 || s.dir === -1) ? s : { col: 'year', dir: -1 } })
+  const [sort, setSortState] = useState<Sort>(() => store.get<Sort>(SORT_KEY, { col: 'year', dir: -1 }, sortOf))
   const setSort = (s: Sort) => { setSortState(s); store.set(SORT_KEY, s) }
   // 주소로 온 안 묶임 · 코멘트 · 질문 거르기(#/papers/none 등)는 「보기」 상자의 값으로 연다 (사이드바는 전체 문헌)
   const filter = isShow(routeFilter) ? undefined : routeFilter

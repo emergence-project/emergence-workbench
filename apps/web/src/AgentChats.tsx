@@ -9,7 +9,7 @@ import { AppLinkProvider, MemoText } from './memo'
 import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
-import { store } from './store'
+import { store, str, strings } from './store'
 import { showChangesNext, useSideColumn, WorkAside, type PaneTab } from './WorkAside'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useUpdateHolding } from './AppUpdate'
@@ -214,7 +214,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   rememberOtherApps(apps)
   const target = app && apps.some((a) => a.id === appPick) ? appPick : ''
   // 고른 프로젝트만 고치고 다른 프로젝트 · 개념노트는 읽기만 (11/19 사용자 결정, '전체' 범위는 없앰). 함께 고칠 프로젝트는 also
-  const [also, setAlso] = useState(() => store.get<string[]>('rw-agent-also', []))
+  const [also, setAlso] = useState(() => store.get<string[]>('rw-agent-also', [], strings))
   const here = useChatHere(), [settings, change, picked] = useChatSettings(app ? 'app' : 'project', here.here), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change)
   const more = fixed || app ? [] : also.filter((r) => r !== rid && projects?.some((p) => p.id === r)), scope: ChatScope = app ? { kind: 'app', ...(target && { app: target }) } : { kind: 'project', ...(more.length && { also: more }) }
   const start = async (m: ChatMessageBody) => {
@@ -358,7 +358,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   recordTarget?: { target: string; title: string; source?: string }
 }) {
   const key = agentPanelKey(rid)
-  const [open, setOpenState] = useState<string | null>(() => store.get<string | null>(key, null))
+  const [open, setOpenState] = useState<string | null>(() => store.get<string | null>(key, null, str))
   const setOpen = (v: string | null) => { setOpenState(v); store.set(key, v) }
   // 기록 · 수정 검토의 「대화 보기」가 이 패널에서 대화를 연다 (agentPanelOpen.ts)
   useEffect(() => {
