@@ -12,8 +12,8 @@ import { projectStamp } from './projectReadCache.js'
 import type { Workbench } from './workbench.js'
 import { listNotes } from './noteList.js'
 import type { Registry } from './registry.js'
-import { writeAtomic, isInside } from './fsutil.js'
-import { WorkbenchError, assertRealInside } from './workbench.js'
+import { hashOf, writeAtomic, isInside } from './fsutil.js'
+import { ConflictError, WorkbenchError, assertRealInside } from './workbench.js'
 import { t as tl } from './i18n.js'
 
 /**
@@ -230,6 +230,41 @@ export function addFigure(registry: Registry, scope: unknown, name: unknown, bod
 export function setFigureMeta(registry: Registry, id: unknown, patch: { name?: unknown; description?: unknown }): void {
   const { folder, file } = figureFile(registry, id)
   writeFigureMeta(folder.dir, file, patch)
+}
+
+/**
+ * 공용 그림 삭제 (명세 51 A, 사용자가 확인 창에서 누를 때만): 그림 파일과 figures.yaml의 그 항목을 지운다. 휴지통은 없다.
+ * 프로젝트 그림 · 에이전트 · 그새 바뀐 figures.yaml(baseHash = 목록 행의 subjectsHash) · 노트나 개념노트가 쓰는 그림은 거절한다.
+ * 가져온 원본 작업물은 그대로 둔다
+ */
+export function deleteFigure(registry: Registry, id: unknown, baseHash: string, byUser: boolean): void {
+  if (!byUser) throw new WorkbenchError(403, tl('공용 그림은 사용자가 화면에서 삭제합니다. 에이전트 도구로는 삭제하지 못합니다', 'The user deletes shared figures on the screen. An agent tool cannot delete them'))
+  const { abs, folder, file, kind } = figureFile(registry, id)
+  if (folder.scope !== LIBRARY_SCOPE) throw new WorkbenchError(400, tl('프로젝트 그림은 앱에서 삭제하지 않습니다', 'Project figures are not deleted in the app'))
+  const { f, doc } = metaDoc(folder.dir)
+  const now = hashOf(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '')
+  if (now !== baseHash) throw new ConflictError(tl('읽은 뒤 figures.yaml이 바뀌었습니다. 다시 읽고 고르세요', 'figures.yaml changed after you read it. Read it again'), now)
+  const uses = listFigures(registry).figures.find((x) => x.id === `${LIBRARY_SCOPE}/${file}`)?.uses ?? []
+  if (uses.length) throw new WorkbenchError(400, tl(`노트 ${uses.length}개가 쓰는 그림은 삭제하지 않습니다. 노트에서 빼면 삭제할 수 있습니다`, `A figure used by ${uses.length} note(s) is not deleted. Remove it from the notes first`))
+  // tikz의 SVG 캐시는 다시 만드는 것이라 함께 지운다
+  const cache = kind === 'tikz' ? tikzCachePath(registry.configDir, abs) : undefined
+  fs.rmSync(abs)
+  if (cache) for (const c of [cache, failMark(cache)]) fs.rmSync(c, { force: true })
+  const map = doc.contents
+  if (!YAML.isMap(map)) return
+  const i = map.items.findIndex((p) => YAML.isScalar(p.key) && p.key.value === file)
+  if (i < 0) return
+  // 지운 항목 위에 손으로 적은 주석은 다음 항목 위(없으면 파일 끝)로 옮겨 남긴다
+  const [gone] = map.items.splice(i, 1)
+  const note = YAML.isScalar(gone?.key) ? gone.key.commentBefore : undefined
+  if (note) {
+    const next = map.items[i]?.key
+    if (YAML.isScalar(next)) next.commentBefore = next.commentBefore ? `${note}\n${next.commentBefore}` : note
+    else doc.comment = doc.comment ? `${doc.comment}\n${note}` : note
+  }
+  const empty = doc.contents == null || (YAML.isMap(doc.contents) && !doc.contents.items.length)
+  if (empty && !doc.commentBefore && !doc.comment) fs.rmSync(f, { force: true })
+  else writeAtomic(f, String(doc))
 }
 
 /** 가져온 곳 (figures.yaml의 from, 12/9): 그 프로젝트 작업물의 몇째 판을 가져왔는지 */
