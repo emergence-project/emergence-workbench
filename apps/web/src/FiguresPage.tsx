@@ -39,6 +39,7 @@ import type { FigureOutput } from './api'
  * - 찾기는 본문 맨 위 가운데(첫 화면 · 목록, 11/29 결정: 사이드바의 늘 열린 찾기 입력란을 옮김, 지식 · 논문과 같은 .pf-box). 첫 화면에서 적으면 목록으로 가서 거른다.
  * - 왼쪽 사이드바: 맨 위 "작업물 라이브러리"(첫 화면) · "목록 n", 공용 · 쓰는 노트 없음, 분류, 프로젝트별.
  *   프로젝트 줄을 고르면 그 프로젝트 전용 그림과 그림 형식인 작업물(FigureOutputs.tsx, 12/9)을 함께 보인다. 줄의 수도 둘을 더한 것이다.
+ *   「목록」은 모든 그림 뒤에 모든 프로젝트의 그림 형식 작업물을 잇는다(명세 51 C). 「목록」 줄과 머리줄의 수도 둘을 더한 것이다. 다른 거르기에는 작업물을 넣지 않는다.
  *   첫 화면 점검 · 통계에서 오는 거르기(원본 종류 · 그림으로 못 바꾼 tikz)는 사이드바에 줄을 두지 않고 머리줄에 이름을 보인다.
  * - 카드·줄을 누르면 그림 보기(#/figures/open/<그림>, 10/15 피드백 "크게 보는 화면" B′): 본문에 크게, 아래에 보던 목록 한 줄, 오른쪽 사이드바에
  *   설명 · 노트에 넣는 글 ![[이름]] · 쓰는 노트 · 원본 고치기 · 파일 경로. ← →로 앞뒤 그림, Esc로 목록.
@@ -104,8 +105,8 @@ export function FiguresSide({ filter, list }: { filter?: string; list: boolean }
       <div className="side-quick" data-ui="빠른 이동">
         <button className={`nav side-row${!list ? ' on' : ''}`} aria-current={!list ? 'page' : undefined} data-ui="작업물 라이브러리 줄" title={t('최근 더한 그림 · 점검 · 통계', 'Recently added figures · Checks · Stats')} onClick={() => go({ page: 'figures' })}>
           <span className="q-ico" aria-hidden>{Icon.outputs}</span><span className="label">{t('작업물 라이브러리', 'Output library')}</span></button>
-        <button className={`nav side-row${list && !filter ? ' on' : ''}`} aria-current={list && !filter ? 'page' : undefined} data-ui="목록 줄" title={t('모든 그림 (카드 · 표)', 'All figures (cards · table)')} onClick={() => go({ page: 'figures', list: true })}>
-          <span className="q-ico" aria-hidden>{Icon.list}</span><span className="label">{t('목록', 'List')}</span>{data && <span className="meta">{figs.length}</span>}</button>
+        <button className={`nav side-row${list && !filter ? ' on' : ''}`} aria-current={list && !filter ? 'page' : undefined} data-ui="목록 줄" title={t('모든 그림과 프로젝트의 그림 형식 작업물 (카드 · 표)', 'All figures and figure-format project outputs (cards · table)')} onClick={() => go({ page: 'figures', list: true })}>
+          <span className="q-ico" aria-hidden>{Icon.list}</span><span className="label">{t('목록', 'List')}</span>{data && <span className="meta">{figs.length + outs.length}</span>}</button>
       </div>
       {FILTERS.filter((f) => f.side).map((f) => nav(f.id, f.label, figs.filter(f.test).length, undefined, f.ko))}
       <LibrarySubjectSide kind="figures" filter={filter} />
@@ -227,9 +228,14 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
   // 더할 곳: 프로젝트를 거르고 있으면 그 프로젝트, 아니면 공용
   const addScope = filter?.startsWith('project:') ? filter.slice(8) : LIBRARY_SCOPE
   const pick = (id: string) => showFigure(id, true)
-  // 프로젝트 줄이면 그 프로젝트의 그림 형식 작업물도 (12/9). 라이브러리 화면에는 상태를 보이지 않는다
+  // 프로젝트 줄이면 그 프로젝트의, 「목록」(거르기 없음)이면 모든 프로젝트의 그림 형식 작업물도 (12/9, 명세 51 C). 다른 거르기에는 넣지 않는다. 라이브러리 화면에는 상태를 보이지 않는다
   const outputsAll = useFigureOutputs().data?.outputs
-  const outRows = useMemo(() => (addScope !== LIBRARY_SCOPE && outputsAll ? outputsAll.filter((o) => o.rid === addScope && matchFigureOutput(o, q)) : []), [outputsAll, addScope, q])
+  const outRows = useMemo(() => {
+    if (!outputsAll) return []
+    const rid = filter?.startsWith('project:') ? filter.slice(8) : undefined
+    if (filter && !rid) return []
+    return outputsAll.filter((o) => (!rid || o.rid === rid) && matchFigureOutput(o, q))
+  }, [outputsAll, filter, q])
   const importing = useAskingImport()
 
   if (open) {
