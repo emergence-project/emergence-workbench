@@ -16,7 +16,10 @@ import { BasicInfo, InfoActs, InfoFacts, lastChangeText, useLastChange } from '.
 import { go } from './router'
 import { figureListFilter, rememberFigureList, showFigure, takeFigureInfo } from './figureView'
 import { obj, store } from './store'
-import { plural, revealLabel, t } from './i18n'
+import { eulReul, plural, revealLabel, t } from './i18n'
+import { askConfirm } from './askText'
+import { useQueryClient } from '@tanstack/react-query'
+import { qk } from './queries'
 import { LibraryLink } from './LibraryLink'
 import { SideTabs } from './SectionToc'
 import { draftMap, markTyped } from './unsent'
@@ -421,11 +424,39 @@ function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: 
   const changed = !!fig && (name !== fig.name || desc !== (fig.description ?? ''))
   const toggle = () => { if (!editing) setEditing(true); else if (!changed) setEditing(false); else if (name.trim()) void save() }
   useEffect(() => { if (!figId) return; if (editing && changed) figDrafts.set(figId, { name, desc }); else figDrafts.delete(figId) }, [figId, editing, changed, name, desc])
+  // 공용 그림 삭제 (명세 51 A): 확인 창 → 그림 파일과 figures.yaml 항목을 지우고 보던 목록으로. 쓰는 노트가 있으면 막는다 (서버도 거절)
+  const client = useQueryClient()
+  const outs = useFigureOutputs().data?.outputs
+  const shared = fig?.scope === LIBRARY_SCOPE
+  const used = !!fig && fig.uses.length > 0
+  const remove = async () => {
+    if (!fig || used) return
+    const pulled = outs?.some((o) => o.pulled?.id === fig.id)
+    const ok = await askConfirm({
+      title: t(`공용 그림 「${fig.name}」${eulReul(fig.name)} 삭제할까요?`, `Delete the shared figure "${fig.name}"?`),
+      hint: [t('그림 파일과 figures.yaml의 항목이 지워집니다. 휴지통이 없어 되돌릴 수 없습니다.', 'The figure file and its figures.yaml entry are deleted. There is no trash, so this cannot be undone.'),
+        pulled && t('이 그림을 가져온 프로젝트 작업물은 그대로 남습니다.', 'The project output it was imported from stays.')].filter(Boolean).join(' '),
+      ok: t('삭제', 'Delete'),
+    })
+    if (!ok) return
+    setBusy(true)
+    try {
+      await figuresApi.remove(fig.id, fig.subjectsHash)
+      figDrafts.delete(fig.id)
+      forgetFigures()
+      void client.invalidateQueries({ queryKey: qk.figureOutputs })
+      onSaved(t(`공용 그림 「${fig.name}」${eulReul(fig.name)} 삭제했습니다`, `Deleted the shared figure "${fig.name}"`))
+      const filter = figureListFilter()
+      go(filter ? { page: 'figures', filter } : { page: 'figures', list: true })
+    } catch (e) { onSaved(`${t('삭제하지 못했습니다', 'Could not delete')}: ${(e as Error).message}`) } finally { setBusy(false) }
+  }
   return (
     <InfoOrAgent ui="그림 정보" infoClass="fg-rs" onSaved={onSaved}>
       <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span>
         {fig && data && <IconButton on={editing} data-ui="정보 고치기" aria-pressed={editing} disabled={busy}
           data-tip={editing ? t('편집 완료', 'Done editing') : t('수정 — 이름 · 설명 · 분류', 'Edit name, description and subjects')} aria-label={t('수정 — 이름 · 설명 · 분류', 'Edit name, description and subjects')} onClick={toggle}>{Icon.pencil}</IconButton>}
+        {fig && data && shared && <IconButton className={used ? 'dim' : ''} data-ui="그림 삭제" disabled={busy || used}
+          data-tip={used ? t('삭제 — 노트가 쓰는 동안은 삭제할 수 없음', 'Delete: used by notes, cannot delete now') : t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} onClick={() => void remove()}>{Icon.trash}</IconButton>}
       </div>
       {fig && data
         ? <FigureInfo fig={fig} data={data} editing={editing} busy={busy} name={name} desc={desc} onName={setName} onDesc={setDesc} onSave={() => void save()} onCancel={() => { setEditing(false); setName(fig.name); setDesc(fig.description ?? '') }} onSaved={onSaved} />

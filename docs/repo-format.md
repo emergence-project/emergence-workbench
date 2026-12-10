@@ -432,6 +432,7 @@ euler-check.svg:
 ```
 - 노트에서 부르기: `![[이름]]`(뒤에 `|폭`). 또는 한 줄짜리 `![설명](파일)`인데 그 파일이 노트 폴더에 없을 때. 프로젝트 그림이 공용 그림보다 앞선다.
 - `\documentclass`가 없는 tikz는 앱이 `standalone`으로 감싼다.
+- 공용 그림 삭제(2026-12-10~): 정보 칸의 휴지통(`DELETE /api/figures`, `{ id, baseHash }`)이 그림 파일과 `figures.yaml`의 그 항목을 지운다. 휴지통이 없어 되돌릴 수 없고, `from`의 원본 작업물은 그대로 남는다. 화면의 사용자만(에이전트 403), 공용 그림만(프로젝트 그림 400), 노트 · 개념노트가 쓰지 않을 때만(400), 읽을 때의 `figures.yaml` hash(목록 행의 `subjectsHash`)가 같을 때만(다르면 409) 지운다.
 
 ## 9. `STATUS.md`
 
@@ -598,6 +599,7 @@ chapters:
 | 프로젝트 개념 넣기·빼기, 주제 그림, 그림 이름·설명(`figures.yaml`), 논문의 관련 프로젝트(`papers.yaml`), 메인 노트 빼기 | 없음. 쓰기 바로 전에 파일을 다시 읽어 그 칸만 바꾼다 (다른 칸·주석은 남는다. 같은 칸을 동시에 고치면 나중 것이 남는다) |
 | arXiv PDF 받기 (`materials/<키>.pdf`) | 이미 있으면 409 (덮지 않는다) |
 | `STATUS.md` | 없음 (앱만 씀) |
+| 공용 그림 삭제 (`figures.yaml`, §8) | `baseHash`(목록 행 `subjectsHash`) 필수 → 다르면 409. 화면의 사용자만, 쓰는 노트가 있으면 거절 |
 | 작업물 상태 · 설명, 삭제 (`outputs/<폴더>/output.yaml`, §17) | `baseHash` 필수 → 다르면 409. 상태 바꾸기 · 삭제는 화면의 사용자만, 근거로 쓰이면 보관 · 삭제 거절. 건네기(새 판)는 없음 |
 
 ## 13. 결정과 프로젝트 규칙 (`decisions/`, `rules/`, 2026-10-13~)
@@ -890,4 +892,4 @@ versions:                       # 오래된 것부터
 
 - `GET …/outputs`(목록 · 모든 판 크기 · 정리해도 될 것) · `GET …/outputs/:id` · `GET …/outputs/:id/file?v=<판>`(스크립트는 돌지 않게) · `PATCH …/outputs/:id`(`{ baseHash, state?, description? }`) · `DELETE …/outputs/:id` · `POST …/outputs/:id/reveal`(폴더에서 보기) · `POST …/outputs/:id/open`(`{ v? }`, 기본 앱으로) · `POST …/outputs`(건네기, `{ path, name?, description?, kind?, note?, chat? }`). 계약은 `packages/core/src/contract/outputs.ts`.
 - MCP `list_outputs` · `add_output`(`docs/agent-mcp.md`).
-- **라이브러리에서 가져오기**(화면만, 2026-12-09~, 12/2의 「라이브러리로 올리기」를 바꿈): 라이브러리 › 작업물 › 프로젝트별이 그림 형식(§8의 종류)인 작업물을 보인다(`GET /api/figures/outputs?rid=`, 보관 · 파일 없는 것은 뺀다. 가져온 것은 `pulled: { id, v }`, 그 뒤 새 판이 있으면 `newer: true`). 「공용으로 가져오기」(`POST /api/figures/import`, `{ rid, output, file?, name, description?, replace? }`)가 지금 판을 공용 그림에 사본으로 두고 `figures.yaml`에 `from`을 적는다(§8). 작업물 폴더와 상태는 그대로다. 지식(개념노트 초안)으로 올리는 길은 없앴다. 가져온 사본은 아직 「쓰임」으로 세지 않는다.
+- **라이브러리에서 가져오기**(화면만, 2026-12-09~, 12/2의 「라이브러리로 올리기」를 바꿈): 라이브러리 › 작업물 › 프로젝트별이 그림 형식(§8의 종류)인 작업물을 보인다(`GET /api/figures/outputs?rid=`, 보관 · 파일 없는 것은 뺀다. 가져온 것은 `pulled: { id, v }`, 그 뒤 새 판이 있으면 `newer: true`). 「공용으로 가져오기」(`POST /api/figures/import`, `{ rid, output, file?, name, description?, replace? }`)가 지금 판을 공용 그림에 사본으로 두고 `figures.yaml`에 `from`을 적는다(§8). 작업물 폴더와 상태는 그대로다. 가져온 공용 그림을 지워도(`DELETE /api/figures`, §8) 작업물은 남는다. 지식(개념노트 초안)으로 올리는 길은 없앴다. 가져온 사본은 아직 「쓰임」으로 세지 않는다.

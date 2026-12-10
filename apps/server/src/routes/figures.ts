@@ -1,17 +1,20 @@
 // 그림 라이브러리 (레일 「작업물」, 12/9 「그림」에서 이름을 바꿈. 주소 · 저장 위치는 그대로)
 import { matchesSubject } from '../subjects.js'
 import { figureBrief } from '../figures.js'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import * as C from '@rw/core/contract/figures'
 import { parseBody, replies } from '../contract.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as H from '@rw/core/contract/history'
 import { lastChangeOf, yamlEntryLines } from '../fileHistory.js'
-import { addFigure, FIGURES_META, figureFile, setFigureMeta, tikzSvg } from '../figures.js'
+import { addFigure, deleteFigure, FIGURES_META, figureFile, setFigureMeta, tikzSvg } from '../figures.js'
 import { importOutputFigure, listFigureOutputs } from '../figureImports.js'
 import { openWithSystem, revealInFinder } from '../materials.js'
 import type { RouteContext } from './context.js'
+
+/** 부른 쪽: MCP 입구가 붙이는 에이전트 이름(x-rw-agent), 없으면 화면의 사용자 (routes/outputs.ts와 같게) */
+const byAgent = (req: FastifyRequest): boolean => { const v = req.headers['x-rw-agent']; return typeof v === 'string' && !!v.trim() }
 
 const TYPES = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', pdf: 'application/pdf' } as const
 
@@ -49,6 +52,13 @@ export function registerFigures(app: FastifyInstance, ctx: RouteContext): void {
   app.patch('/api/figures/meta', replies(C.FigureOk), async (req): Promise<C.FigureOk> => {
     const b = parseBody(C.FigureMetaBody, req.body)
     setFigureMeta(registry, b.id, b)
+    return { ok: true }
+  })
+  /** 공용 그림 삭제 (명세 51 A, 사용자가 확인 창에서 누를 때만): { id, baseHash }. 그림 파일과 figures.yaml 항목을 지운다. 휴지통 없음 */
+  app.delete('/api/figures', replies(C.FigureOk), async (req): Promise<C.FigureOk> => {
+    const b = parseBody(C.FigureDeleteBody, req.body)
+    try { deleteFigure(registry, b.id, b.baseHash, !byAgent(req)) }
+    finally { ctx.libraryReads.invalidateFigures() }
     return { ok: true }
   })
   /** 정보 칸 「기본정보」의 고친 때 (11/30 8e): 그림 파일과 figures.yaml의 그 그림 항목(이름 · 설명 · 분류)을 마지막으로 고친 커밋, 커밋 전 고침 */
