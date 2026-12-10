@@ -908,9 +908,9 @@ try {
     // 고르는 중인 목록이 같은 주소의 뒤 화면(agent-background)에 남지 않게 새 문서로
     if (name === 'knowledge-agent' || name === 'agent-pick-several') await page.goto('about:blank')
     // 소개 정보 칸의 보기(기본정보 · 이력 · 수정)는 기억된다: 수정을 켠 그림 뒤에는 기본정보로 되돌려 폰 그림이 기본정보를 찍게 (11/30)
-    if (name === 'about-fix') await page.evaluate(() => localStorage.removeItem('rw.aboutSideTab'))
+    if (name === 'about-fix') await page.evaluate(() => localStorage.removeItem('rw-about-side-tab'))
     // 노트 이력 보기도 기억된다: 뒤 화면이 정보 칸을 찍게 끈다
-    if (name === 'note-history') await page.evaluate(() => localStorage.removeItem('rw.noteHistory'))
+    if (name === 'note-history') await page.evaluate(() => localStorage.removeItem('rw-note-history'))
     if (name === 'agent-side') { await page.evaluate(() => { localStorage.removeItem('rw-agent-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
     console.log(`찍음 ${name}`)
   }

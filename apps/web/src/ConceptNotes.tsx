@@ -71,9 +71,9 @@ export function conceptCounts(topics: KnowledgeTopic[]) {
   return { notes: notes.length, unfinished: notes.filter(isUnfinished).length, checked: notes.filter(isChecked).length, studyOnly: topics.filter((t) => !t.concept && t.study).length }
 }
 
-const RECENT_KEY = 'rw.concepts.recent'
+const RECENT_KEY = 'rw-concepts-recent'
 /** 연 때까지 적은 기록 (지식 첫 화면 "최근 노트"의 "오늘 열었음"). 옛 기록(id만)은 연 때 없이 읽는다 */
-const OPENED_KEY = 'rw.concepts.opened'
+const OPENED_KEY = 'rw-concepts-opened'
 const readRecent = (): string[] => store.get<string[]>(RECENT_KEY, [], strings)
 /** 최근 연 개념노트 (최근 것부터, 10개까지): id와 연 때(ms, 모르면 없음) */
 export function readOpened(): { id: string; at?: number }[] {

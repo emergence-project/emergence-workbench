@@ -93,7 +93,7 @@ export function ElsewhereSection({ setup }: { setup?: SetupView }) {
   )
 }
 
-const HIDE_KEY = 'rw.elsewhere.hidden'
+const HIDE_KEY = 'rw-elsewhere-hidden'
 const keyOf = (items: Item[]) => items.map((p) => p.remote ?? p.folder).sort().join('\n')
 /** 옛 맨 글이 수처럼 보이면(JSON으로 읽혀) 글로 되돌린다 */
 export const readHidden = () => store.get(HIDE_KEY, '', (v) => (typeof v === 'number' ? String(v) : str(v)))

@@ -64,7 +64,6 @@ updated: 2026-12-09
 
 **목표.** [.agents/goals/2026-12-09-agents-boundary.md](.agents/goals/2026-12-09-agents-boundary.md)
 
-- [ ] **52 브라우저 저장을 `store` 한 입구로 모은다 (12/10).** 명세: [.agents/specs/52-browser-storage.md](.agents/specs/52-browser-storage.md). PR 1 API → PR 2 호출부 옮기기 → PR 3 키 이름.
 - [ ] **50 앱이 아직 `docs/`에서 읽는 네 파일을 소개로 옮긴다 (12/9).** 맡긴 일의 규칙 · 저장소 형식 · 규칙 목록 · 이름표. 소개 고정이 풀린 뒤에 한다.
 
 ### 이 목표 밖

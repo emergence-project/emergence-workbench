@@ -1,7 +1,7 @@
 // 기기별 계정 표의 줄 순서 (12/4 피드백 「표에서 순서를 조정」): 이 맥의 이 화면에만 남긴다 (store.ts)
 import { store, strings } from './store'
 
-const KEY = 'rw.accountOrder'
+const KEY = 'rw-account-order'
 
 /** 저장한 순서대로. 저장한 뒤 생긴 줄은 원래 차례로 끝에 */
 export function ordered(ids: string[], saved: string[]): string[] {

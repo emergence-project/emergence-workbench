@@ -33,7 +33,7 @@ export function HistoryButton({ on, onChange }: { on: boolean; onChange(v: boole
 // ---------- 켬 · 고른 커밋 (머리줄 · 사이드바 · 본문이 함께 본다) ----------
 
 interface HistoryState { on: boolean; key: string; picked: string[] }
-const KEY = 'rw.noteHistory'
+const KEY = 'rw-note-history'
 /** 켬: 옛 '1'/'0'(수로 읽힘)과 새 참거짓을 다 읽는다 */
 export const historyOn = () => store.get(KEY, false, (v) => v === true || v === 1)
 const initial = (): HistoryState => ({ on: historyOn(), key: '', picked: [] })

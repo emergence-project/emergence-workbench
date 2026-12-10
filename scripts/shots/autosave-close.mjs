@@ -89,7 +89,7 @@ async function settleUI(page) {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 }
 async function openNote(context) {
-  await context.addInitScript(() => localStorage.setItem('rw.notes.editView', JSON.stringify('source')))
+  await context.addInitScript(() => localStorage.setItem('rw-note-edit-view', JSON.stringify('source')))
   const page = await context.newPage()
   page.setDefaultTimeout(10000)
   await page.goto(noteURL)
@@ -104,7 +104,7 @@ async function openNote(context) {
   return { page, pane, editor, close }
 }
 async function openConcept(context) {
-  await context.addInitScript(() => localStorage.setItem('rw.notes.editView', JSON.stringify('source')))
+  await context.addInitScript(() => localStorage.setItem('rw-note-edit-view', JSON.stringify('source')))
   const page = await context.newPage()
   page.setDefaultTimeout(10000)
   await page.goto(conceptURL)
