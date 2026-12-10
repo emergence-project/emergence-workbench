@@ -19,13 +19,15 @@ const PLAIN = /\.(md|txt|tex|csv|tsv|json|jsonl|bib|py|js|ts|log)$/i
 
 export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   const { wbOf } = ctx
+  /** 공용 그림으로 가져와 쓰는 노트도 쓰임으로 센다 (명세 51 B) */
+  const lib = (rid: string) => ({ registry: ctx.registry, rid })
   /** 에이전트 › 작업물 받은편지함 (12/8): 등록한 모든 프로젝트의 기다림 작업물과 곳마다의 수 · 크기 */
   app.get('/api/outputs/inbox', replies(C.OutputInbox), async (): Promise<C.OutputInbox> =>
-    outputInbox(ctx.registry.list().map((r) => ({ rid: r.id, title: r.title, wb: () => wbOf(r.id) }))))
+    outputInbox(ctx.registry.list().map((r) => ({ rid: r.id, title: r.title, wb: () => wbOf(r.id) })), ctx.registry))
   /** 프로젝트의 작업물 (최근 판부터) · 모든 판 크기 · 정리해도 될 것 */
-  app.get<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputList), async (req): Promise<C.OutputList> => listOutputs(wbOf(req.params.rid)))
+  app.get<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputList), async (req): Promise<C.OutputList> => listOutputs(wbOf(req.params.rid), undefined, lib(req.params.rid)))
   /** 작업물 하나 */
-  app.get<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOne), async (req): Promise<C.OutputOne> => ({ output: readOutput(wbOf(req.params.rid), req.params.oid) }))
+  app.get<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOne), async (req): Promise<C.OutputOne> => ({ output: readOutput(wbOf(req.params.rid), req.params.oid, lib(req.params.rid)) }))
   /** 판 하나의 파일 (?v=판, 없으면 지금 판): 미리보기 · 보기. 스크립트는 돌지 않게 */
   app.get<{ Params: { rid: string; oid: string }; Querystring: { v?: string } }>('/api/researches/:rid/outputs/:oid/file', async (req, reply) => {
     const v = req.query.v === undefined ? undefined : Number(req.query.v)
@@ -38,12 +40,12 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   /** 상태(확인함 · 보관 · 되돌리기, 사용자만) · 설명: { baseHash, state?, description? } */
   app.patch<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOne), async (req): Promise<C.OutputOne> => {
     const b = parseBody(C.OutputPatchBody, req.body)
-    return { output: patchOutput(wbOf(req.params.rid), req.params.oid, b, agentOf(req) === null) }
+    return { output: patchOutput(wbOf(req.params.rid), req.params.oid, b, agentOf(req) === null, lib(req.params.rid)) }
   })
   /** 삭제 (사용자가 확인 창에서 누를 때만, 근거로 쓰이면 거절): { baseHash } */
   app.delete<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOk), async (req): Promise<C.OutputOk> => {
     const b = parseBody(C.OutputDeleteBody, req.body)
-    deleteOutput(wbOf(req.params.rid), req.params.oid, b.baseHash, agentOf(req) === null)
+    deleteOutput(wbOf(req.params.rid), req.params.oid, b.baseHash, agentOf(req) === null, lib(req.params.rid))
     return { ok: true }
   })
   /** 폴더에서 보기 (맥 Finder · 윈도우 탐색기): 지금 판의 파일을 고른 채로 */
@@ -70,6 +72,7 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
     const output = await addOutput(wb, { ...b, ...(chatTitle && { chatTitle }) }, agentOf(req) ?? 'user', {
       tracked: async (rel) => { try { return (await git(wb.repo, ['ls-files', '--error-unmatch', '--', rel], { timeout: GIT_TIMEOUT.read })) !== '' } catch { return false } },
       tmpRoots: [os.tmpdir(), '/tmp'],
+      lib: lib(req.params.rid),
     })
     return { output }
   })

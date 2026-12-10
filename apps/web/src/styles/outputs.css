@@ -80,6 +80,8 @@
 .out-hint { margin: 0; font-size: var(--fs-2xs); color: var(--text-3); line-height: 1.5; }
 .out-cite { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .out-cite .tag { margin: 0; cursor: pointer; }
+.out-via-group { display: flex; flex-direction: column; gap: var(--sp-1); }
+.out-via { margin: 0; font-size: var(--fs-xs); color: var(--text-2); }
 .out-btns { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
 
 /* 삭제 확인 창 */

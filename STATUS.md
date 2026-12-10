@@ -64,6 +64,7 @@ updated: 2026-12-09
 
 **목표.** [.agents/goals/2026-12-09-agents-boundary.md](.agents/goals/2026-12-09-agents-boundary.md)
 
+- [ ] **51 작업물 라이브러리의 남은 세 가지 (12/10).** 명세: [.agents/specs/51-output-library-leftovers.md](.agents/specs/51-output-library-leftovers.md). B 가져온 그림의 쓰임 → A 공용 그림 삭제 → C 「목록」에 프로젝트 작업물.
 - [ ] **50 앱이 아직 `docs/`에서 읽는 네 파일을 소개로 옮긴다 (12/9).** 맡긴 일의 규칙 · 저장소 형식 · 규칙 목록 · 이름표. 소개 고정이 풀린 뒤에 한다.
 
 ### 이 목표 밖
