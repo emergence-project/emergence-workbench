@@ -18,5 +18,19 @@
       "Edit(~/.config/research-workspace/**)",
       "Edit(~/.local/share/research-workspace/app/**)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/agent-dev-status.mjs\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
   }
 }
