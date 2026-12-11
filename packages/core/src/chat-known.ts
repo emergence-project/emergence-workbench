@@ -5,9 +5,9 @@
  * 판정을 대신하지 않고 더한다 (서버는 판정이 허락한 줄에만 이 검사를 건다). 그래서 이 검사가 무엇을 놓쳐도 지금보다 가벼워지지 않는다.
  * 인라인 코드(python3 -c · node -e · 코드를 받는 히어독)의 안은 읽지 않는다: 설계 2절의 한계
  */
-import { DELETES, EDITS, GIT_DELETE, GIT_EDIT, GIT_OUTSIDE, GIT_READ, leading, noteGroupVars, noteVars, OUTSIDE, READS, variants, wrapped } from './chat-auto.js'
+import { DELETES, EDITS, GIT_DELETE, GIT_EDIT, GIT_OUTSIDE, GIT_READ, leading, noteGroupVars, noteVars, OUTSIDE, READS, variants, wrapped, xargsInner } from './chat-auto.js'
 import { evalFlags, qualifierRuns, qualifiers, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
-import { knownValue, unknownVarArg } from './chat-vars.js'
+import { hashesOnly, knownValue, markQuotedSubst, unknownVarArg } from './chat-vars.js'
 
 /** 읽지 못한 까닭. prog = 모르는 프로그램(이름은 name), 그 밖은 「읽지 못한 명령」으로 한 번 묻는다 */
 export type Unread =
@@ -67,6 +67,7 @@ export function unreadWhy(cmd: string, o: KnownOpts = {}, depth = 0): Unread | u
   const sub = substitutions(text, { proc: true })
   for (const part of sub.inner) { const r = part.startsWith('(') && part.endsWith(')') ? arithWhy(part.slice(1, -1), o, depth + 1) : unreadWhy(part, o, depth + 1); if (r) return r }
   if (sub.left) return { why: 'subst' }
+  const hashes = hashesOnly(sub.inner)
   const vars = new Map<string, string[]>()
   const groupVars = new Map<string, string[]>()
   const safe = new Set<string>()
@@ -80,8 +81,9 @@ export function unreadWhy(cmd: string, o: KnownOpts = {}, depth = 0): Unread | u
     if (variants(raw, vars, 256).partial) return { why: 'var' }
     const r = redirects(seg)
     for (const target of r.out) if (target !== '/dev/null' && unknownIn(target, known)) return { why: 'var' }
-    const all = words(r.rest)
-    for (const group of [all, ...splitGroups(all)]) { const why = wordsWhy(group, o, depth, known); if (why) return why }
+    // 큰따옴표 친 치환은 SUBST 뒤에 QMARK 를 붙여 적는다: git 의 값 자리 예외는 쪼개지지 않는 치환에만 (명세 57)
+    const all = words(markQuotedSubst(r.rest))
+    for (const group of [all, ...splitGroups(all)]) { const why = wordsWhy(group, o, depth, known, 0, hashes); if (why) return why }
     track(all.map(unmask), vars, groupVars, safe)
   }
   return undefined
@@ -308,7 +310,7 @@ function plainBefore(head: string): boolean {
 }
 
 /** 낱말로 나눈 명령 하나 (감싸 돌리는 안의 명령도) */
-function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string) => boolean, wrap = 0): Unread | undefined {
+function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string) => boolean, wrap = 0, hashes = false): Unread | undefined {
   if (wrap > 5) return { why: 'deep' }
   const raw = all.map(unmask)
   // bash는 셈 안의 배열 첨자를 다시 펼친다: (( 'a[$(…)]' )) · x='a[$(…)]'; (( x )) 는 그 안의 명령을 돌린다 (11/26 검토)
@@ -330,6 +332,8 @@ function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string)
     break
   }
   const lead = leading(all)
+  // 꾸러미 도구의 옵션을 다 알지 못하면 안쪽 명령이 어디서 시작하는지 모른다 (명세 57 검토)
+  if (lead.odd) return { why: 'syntax', name: lead.odd }
   const w = lead.rest
   if (!w.length) return undefined
   const first = unmask(w[0]!)
@@ -343,17 +347,23 @@ function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string)
   // export · local · read · printf -v 로 찾는 길 · 폴더 · 낱말 나누기를 바꾸는 이름 (read PATH < f · printf -v IFS _, 11/26 검토)
   for (const a of TAKES.test(prog) ? args : []) { const n = /^(?:-v)?([A-Za-z_]\w*)(\+?=|$)/.exec(a)?.[1]; if (n && (RISKY_ENV.test(n) || n === 'IFS')) return { why: 'env', name: n } }
   // 경로로 적은 프로그램: 시스템 · 패키지 관리자 폴더면 이름으로, 그 밖의 경로는 경로 전체를 이름으로 (「늘」 열쇠도 경로 전체, 11/26 검토)
-  const dir = first.includes('/') && /^[/~]/.test(first) ? first.slice(0, first.lastIndexOf('/')) : undefined
-  if (dir !== undefined && (!BIN_DIRS.test(dir) || dir.split('/').includes('..'))) { if (!o.known?.(first)) return { why: 'prog', name: first } }
-  else if (!knownProg(first, prog, o)) return { why: 'prog', name: prog }
+  // 꾸러미 도구(npx · pnpm exec · uv run …)로 돌린 프로그램은 전처럼 꾸러미 도구의 이름으로 본다 (명세 57: 판정만 안쪽을 보고, 「늘」 · 실행 묻기는 그대로)
+  const shown = lead.wrap ? unmask(lead.wrap[0]!) : first
+  const shownProg = shown.split('/').pop()!
+  const dir = shown.includes('/') && /^[/~]/.test(shown) ? shown.slice(0, shown.lastIndexOf('/')) : undefined
+  if (dir !== undefined && (!BIN_DIRS.test(dir) || dir.split('/').includes('..'))) { if (!o.known?.(shown)) return { why: 'prog', name: shown } }
+  else if (!knownProg(shown, shownProg, o)) return { why: 'prog', name: shownProg }
   const opt = progOptionWhy(prog, args)
   if (opt) return { why: 'syntax', name: opt }
-  if (unknownVarArg(w, prog, known, OPTION_PROGS)) return { why: 'var' }
+  if (unknownVarArg(w, prog, known, OPTION_PROGS, hashes)) return { why: 'var' }
   if (WRITE_PROGS.test(prog) && args.some((a) => !a.startsWith('-') && unknownIn(a, known))) return { why: 'var' }
   // sh -c 의 명령 글은 -c 뒤 첫 낱말이다 (그 뒤는 $0 · $1 값: find -exec sh -c '…' _ {} 의 _ 는 명령이 아니다)
-  const inner = /^(sh|bash|zsh|dash|ksh|fish)$/.test(prog) ? wrapped(prog, args).slice(0, 1) : wrapped(prog, args)
+  // xargs 는 표준 입력의 낱말이 붙는 자리를 값을 모르는 낱말로 채워 본다 (명세 57, xargsInner)
+  // 긴 옵션의 값을 따로 받는 읽기(GNU)로도 본다 (다섯째 검토)
+  const xins = prog === 'xargs' ? [xargsInner(args), xargsInner(args, true)].filter((x) => x.length) : []
+  const inner = /^(sh|bash|zsh|dash|ksh|fish)$/.test(prog) ? wrapped(prog, args).slice(0, 1) : prog === 'xargs' ? xins : wrapped(prog, args)
   for (const x of inner) {
-    const r = typeof x === 'string' ? unreadWhy(x, o, depth + 1) : wordsWhy(x, o, depth, known, wrap + 1)
+    const r = typeof x === 'string' ? unreadWhy(x, o, depth + 1) : wordsWhy(x, o, depth, known, wrap + 1, hashes)
     if (r) return r
   }
   return undefined

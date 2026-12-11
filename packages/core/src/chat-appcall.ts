@@ -203,7 +203,8 @@ function read(text: string, seen: Seen, scan: string[], depth: number): void {
     const redir = redirects(seg)
     const all = words(redir.rest)
     const raw = all.map(unmask)
-    const w = leading(all).rest.map(unmask)
+    // 꾸러미 도구는 떼지 않는다(명세 57 전과 같이): 아래 명령 자리 읽기가 npx · pnpm exec · uv run 을 따로 본다 (셋째 검토: npx grep … localhost:5174)
+    const w = leading(all, false).rest.map(unmask)
     const first = (w[0] ?? '').split('/').pop()!
     let tester = false
     // 명령 자리: 조각의 첫 낱말과, 앞말(npx · pnpm exec · uv run …)과 그 옵션 · 옵션 값만 앞에 둔 낱말. 스크립트 · 다른 프로그램의 인자는 아니다
