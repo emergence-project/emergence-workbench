@@ -29,12 +29,19 @@ export function ConceptTitle({ id, note, disabled, onRenamed }: { id: string; no
       const linkers = m?.concepts.filter((c) => c.id !== id) ?? []
       const writable = linkers.filter((c) => !c.locked)
       const kept = t(`제목을 바꿨습니다. 옛 이름 「${title}」은 별칭으로 남겼습니다`, `Renamed. The old title "${title}" stays as an alias`)
-      if (!writable.length) { flash(kept); return }
+      // 고칠 링크가 없으면 알림의 단추는 「되돌리기」: 제목과 별칭을 바꾸기 전 그대로 돌려놓는다 (명세 83 시안)
+      if (!writable.length) { flash(kept, { label: t('되돌리기', 'Undo'), run: () => void undoRename(title, note.meta.aliases, n.hash) }); return }
       flash(t(`${kept}. 옛 이름을 쓴 링크가 노트 ${linkers.length}개에 있습니다`, `${kept}. ${plural(linkers.length, 'note')} link to the old title`), {
         label: t('새 이름으로 바꾸기', 'Use the new title'),
         run: () => void relink(title, Object.fromEntries(linkers.map((c) => [c.id, c.hash]))),
       })
     } catch (e) { flash((e as Error).message, undefined, { error: true }) } finally { setBusy(false) }
+  }
+  const undoRename = async (old: string, aliases: string[], hash: string) => {
+    try {
+      onRenamed(await conceptsApi.setTitle(id, old, hash, aliases))
+      flash(t(`제목을 「${old}」${josa(old, '로')} 되돌렸습니다`, `Title restored to "${old}"`))
+    } catch (e) { flash(e instanceof Error ? e.message : String(e), undefined, { error: true }) }
   }
   const relink = async (from: string, notes: Record<string, string>) => {
     try {
