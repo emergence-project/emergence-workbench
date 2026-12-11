@@ -10,7 +10,13 @@ import { plural, t } from './i18n'
 import { PluginInfoSections } from './plugins'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
+import { NoteHistorySide, useNoteHistory } from './NoteHistory'
+import { LIBRARY_RID } from '@rw/core'
+
 import { IconButton, TextButton } from './parts/Button'
+
+/** 개념노트 본문 파일 (라이브러리 저장소 기준): 이력 · 노트 문서 경로가 쓴다 */
+export const conceptFile = (id: string) => `concepts/${id}.md`
 
 /**
  * 개념노트의 문서 정보 (10/4 18:09 "미완성 태그와 문서 정보 등은 우측 사이드바로 모으자", 11/30 「화면 결정 모음」 8f 문서 정보 칸 한 양식).
@@ -31,10 +37,13 @@ export function ConceptDocInfo({ id, doc }: { id: string; doc: DocState }) {
   // Existing none/todo/changed values share one on-screen confirmation state.
   const cur: ReviewChoice = note.checked === 'ok' ? 'ok' : 'none'
   const editing = useInfoEditing()
-  useInfoToolsOwner({ history: false, edit: true })
+  // 이력 보기: 정보 머리줄의 시계 (프로젝트 마크다운 노트와 같은 부품, 명세 70)
+  useInfoToolsOwner({ history: true, edit: true })
+  const history = useNoteHistory()
   useEffect(() => () => setInfoEditing(false), [])
   // 고친 때: 노트 파일이 바뀔 때(hash) 다시 읽는다
   const last = useLastChange(`${id}|${note.hash}`, () => conceptsApi.lastChange(id))
+  if (history.on) return <NoteHistorySide key={id} rid={LIBRARY_RID} file={conceptFile(id)} />
   const reviewedAt = (note.checked === 'ok' || note.checked === 'changed') && m.checked?.at
   const state = <div className="cn-review">
     {editing
@@ -139,6 +148,7 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
   onChanged(): void; onSaved(msg: string): void
 }) {
   const [links, setLinks] = useState<{ out: ConceptRow[]; back: ConceptRow[]; missing: string[] } | null>(null)
+  const history = useNoteHistory()
   useEffect(() => {
     let live = true
     conceptsApi.links(id).then((l) => { if (live) setLinks(l) }).catch(() => { if (live) setLinks(null) })
@@ -149,6 +159,8 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
   const out = links?.out ?? []
   const missing = links?.missing ?? []
   const back = links?.back ?? []
+  // 이력 보기가 켜지면 정보 칸 전체가 커밋 목록이 된다 (프로젝트 노트와 같다)
+  if ((doc || slot) && history.on) return <div className="cn-side-panel">{doc ? <ConceptDocInfo id={id} doc={doc} /> : <div ref={setRightSlot} className="rs-slot" />}</div>
   return (
     <div className="cn-side-panel">
       {doc && <ConceptDocInfo id={id} doc={doc} />}
