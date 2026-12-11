@@ -48,12 +48,19 @@ code:
 - 두 분야가 같은 색을 쓰지 않습니다.
 - 그리기는 sigma.js(WebGL) · graphology · d3-force(MIT · ISC)를 의존성으로 씁니다. 고쳐 쓴 사본(fork)을 두지 않습니다.
 ### 결정
-- 2026-11-28 카드에 개념 이름을 박던 지도를 옵시디언식 점 그래프로 바꾼다(#789). 보기는 전체 · 초점 둘, 점 색 = 분야(디자인 기준의 예외), 점 모양 = 노트 상태, 이름은 팝업 · 오른쪽 미리 보기, 초점 보기는 가운데와 바로 이웃만 이름, 범례는 지도 아래 띠(설계 결정 6개 모두 추천대로).
-- 2026-11-28 분야 이름을 지도에 쓰지 않고 군집도 옮기지 않는다. 확대에 한계를 두고, 조작은 위 머리줄 하나, 범례는 접기, 분야 색은 맞바꾸기로 한다. 까닭: 「자유도가 너무 높으면 조작이 복잡해진다」.
-- 2026-11-28 미리 보기의 「열기」 버튼을 제목 오른쪽 아이콘으로 옮긴다(#792).
-- 2026-11-29 범례를 처음에 접는다. 까닭: 늘 펼친 띠가 지도를 가렸다.
-- 2026-11-30 지도 위에 떠 있던 둥근 막대를 머리줄 한 줄(세 구역)로 옮긴다(#859). 출처: 피드백 「떠 있는 툴바」 안 A. PDF 머리줄도 같이.
-- 2026-11-30 미리 보기의 열기 아이콘을 빼고 제목을 누르면 개념노트를 연다(#865). 까닭: 사용자 결정 「상자 밖 화살표는 앱 밖으로만, 앱 안은 대상 이름」.
+- **카드에 개념 이름을 박던 지도를 옵시디언식 점 그래프로 바꾼다. 보기는 전체 · 초점 둘, 점 색 = 분야(디자인 기준의 예외), 점 모양 = 노트 상태, 이름은 팝업 · 오른쪽 미리 보기, 초점 보기는 가운데와 바로 이웃만 이름, 범례는 지도 아래 띠(설계 결정 6개 모두 추천대로).** (2026-11-28)
+  - 출처: #789
+- **분야 이름을 지도에 쓰지 않고 군집도 옮기지 않는다. 확대에 한계를 두고, 조작은 위 머리줄 하나, 범례는 접기, 분야 색은 맞바꾸기로 한다.** (2026-11-28)
+  - 까닭: 「자유도가 너무 높으면 조작이 복잡해진다」.
+- **미리 보기의 「열기」 버튼을 제목 오른쪽 아이콘으로 옮긴다.** (2026-11-28)
+  - 출처: #792
+- **범례를 처음에 접는다.** (2026-11-29)
+  - 까닭: 늘 펼친 띠가 지도를 가렸다.
+- **지도 위에 떠 있던 둥근 막대를 머리줄 한 줄(세 구역)로 옮긴다. PDF 머리줄도 같이.** (2026-11-30)
+  - 출처: 피드백 「떠 있는 툴바」 안 A, #859
+- **미리 보기의 열기 아이콘을 빼고 제목을 누르면 개념노트를 연다.** (2026-11-30)
+  - 까닭: 사용자 결정 「상자 밖 화살표는 앱 밖으로만, 앱 안은 대상 이름」.
+  - 출처: #865
 
 <!-- en -->
 - On the full map, every concept is one dot. Each field (the top of the subject tree) forms its own cluster, placed apart automatically, and linked dots pull together inside a cluster. Positions are not saved; the same data always lands in the same place.
@@ -84,9 +91,16 @@ code:
 - No two fields share a color.
 - Drawing uses sigma.js (WebGL), graphology and d3-force (MIT · ISC) as dependencies. Do not keep a modified copy (fork).
 ### Decisions
-- 2026-11-28 The map that stamped concept names on cards becomes an Obsidian-style dot graph (#789). Two views, full and focus; dot color = field (an exception to the design rule); dot shape = note status; names in a popup and the right preview; focus names only the center and direct neighbors; the legend is a strip under the map (all six design decisions as recommended).
-- 2026-11-28 No field names on the map and no moving clusters. Zoom has limits, controls sit in one top header row, the legend folds, and field colors swap. Why: "too much freedom makes it complicated".
-- 2026-11-28 The preview's "Open" button moves to an icon right of the title (#792).
-- 2026-11-29 The legend starts folded. Why: the always-open strip covered the map.
-- 2026-11-30 The rounded bar floating over the map moves into one header row with three zones (#859). Source: feedback "floating toolbar", option A. The PDF header row too.
-- 2026-11-30 The preview's open icon is gone; clicking the title opens the concept note (#865). Why: the user's decision "the arrow-out-of-a-box only for leaving the app; inside the app, the target's name".
+- **The map that stamped concept names on cards becomes an Obsidian-style dot graph. Two views, full and focus; dot color = field (an exception to the design rule); dot shape = note status; names in a popup and the right preview; focus names only the center and direct neighbors; the legend is a strip under the map (all six design decisions as recommended).** (2026-11-28)
+  - Source: #789
+- **No field names on the map and no moving clusters. Zoom has limits, controls sit in one top header row, the legend folds, and field colors swap.** (2026-11-28)
+  - Why: "too much freedom makes it complicated".
+- **The preview's "Open" button moves to an icon right of the title.** (2026-11-28)
+  - Source: #792
+- **The legend starts folded.** (2026-11-29)
+  - Why: the always-open strip covered the map.
+- **The rounded bar floating over the map moves into one header row with three zones. The PDF header row too.** (2026-11-30)
+  - Source: feedback "floating toolbar", option A, #859
+- **The preview's open icon is gone; clicking the title opens the concept note.** (2026-11-30)
+  - Why: the user's decision "the arrow-out-of-a-box only for leaving the app; inside the app, the target's name".
+  - Source: #865

@@ -46,10 +46,13 @@ code:
 - 지식의 점검은 연구가 쓰는 노트와 에이전트 초안만 셉니다. 라이브러리의 모든 개념노트를 세지 않습니다.
 - 레일과 알림 종은 첫 화면의 점검과 같은 수를 셉니다.
 ### 결정
-- 2026-11-23 라이브러리 점검을 알림 종의 답할 것에 넣는다(#633).
-- 2026-11-27 레일의 지식 · 그림 버튼에도 점검 수를 단다(#750). 까닭: 알림 종에는 있는데 레일에는 없었다.
-- 2026-12-01 지식의 점검에 「수정 검토」 줄과 그 수를 둔다.
-- 2026-12-06 논문 첫 화면의 점검을 PDF 폴더 정하기 · 답이 온 질문으로, 통계를 분류 없음 · PDF 없음 · arXiv로 받을 수 있음 · 프로젝트에 안 묶임 · 논문 · 책으로 둔다.
+- **라이브러리 점검을 알림 종의 답할 것에 넣는다.** (2026-11-23)
+  - 출처: #633
+- **레일의 지식 · 그림 버튼에도 점검 수를 단다.** (2026-11-27)
+  - 까닭: 알림 종에는 있는데 레일에는 없었다.
+  - 출처: #750
+- **지식의 점검에 「수정 검토」 줄과 그 수를 둔다.** (2026-12-01)
+- **논문 첫 화면의 점검을 PDF 폴더 정하기 · 답이 온 질문으로, 통계를 분류 없음 · PDF 없음 · arXiv로 받을 수 있음 · 프로젝트에 안 묶임 · 논문 · 책으로 둔다.** (2026-12-06)
 
 <!-- en -->
 - The Knowledge, Papers and Outputs homes have a **Check** (what the user must look at) and **Stats**. A click on a stats row opens the list of those items.
@@ -74,7 +77,10 @@ code:
 - The Knowledge check counts only notes the user's research uses and agent drafts. It does not count every concept note in the library.
 - The rail and the notice bell count the same as the check on the home screen.
 ### Decisions
-- 2026-11-23 Library checks join To answer in the notice bell (#633).
-- 2026-11-27 The Knowledge and Figures buttons on the rail get check counts too (#750). Why: the bell had them but the rail did not.
-- 2026-12-01 The Knowledge check gets an "Edits to review" row with its count.
-- 2026-12-06 The Papers home check is Choose a PDF folder and Answered questions, and its stats are No subject, No PDF, Available on arXiv, Not linked to a project, Papers and Books.
+- **Library checks join To answer in the notice bell.** (2026-11-23)
+  - Source: #633
+- **The Knowledge and Figures buttons on the rail get check counts too.** (2026-11-27)
+  - Why: the bell had them but the rail did not.
+  - Source: #750
+- **The Knowledge check gets an "Edits to review" row with its count.** (2026-12-01)
+- **The Papers home check is Choose a PDF folder and Answered questions, and its stats are No subject, No PDF, Available on arXiv, Not linked to a project, Papers and Books.** (2026-12-06)

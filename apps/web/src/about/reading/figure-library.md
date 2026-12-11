@@ -58,9 +58,12 @@ code:
 - 프로젝트 그림이 같은 이름의 공용 그림보다 앞섭니다.
 - 그림의 정보 패널은 논문과 같은 양식입니다.
 ### 결정
-- 2026-11-29 그림의 찾기 입력란을 지식 · 논문처럼 본문 맨 위에 둔다(#804).
-- 2026-11-30 그림의 정보 패널은 논문과 같은 양식을 쓴다(#834).
-- 2026-12-09 라이브러리 「그림」을 「작업물」로 부른다. 사이드바의 「프로젝트 전용」은 「프로젝트별」이 되고, 그 프로젝트의 그림 형식 작업물도 보인다(사용자 결정). 까닭: 프로젝트의 작업물을 라이브러리에 올리는 대신 라이브러리에서 가져온다. 라이브러리에는 그림 형식만 보이고, 주소 · 저장 위치는 그대로다.
+- **그림의 찾기 입력란을 지식 · 논문처럼 본문 맨 위에 둔다.** (2026-11-29)
+  - 출처: #804
+- **그림의 정보 패널은 논문과 같은 양식을 쓴다.** (2026-11-30)
+  - 출처: #834
+- **라이브러리 「그림」을 「작업물」로 부른다. 사이드바의 「프로젝트 전용」은 「프로젝트별」이 되고, 그 프로젝트의 그림 형식 작업물도 보인다(사용자 결정).** (2026-12-09)
+  - 까닭: 프로젝트의 작업물을 라이브러리에 올리는 대신 라이브러리에서 가져온다. 라이브러리에는 그림 형식만 보이고, 주소 · 저장 위치는 그대로다.
 
 <!-- en -->
 - The output library is the list of figures that the user puts in notes. The rail calls it Outputs; its address (`#/figures`) and storage stay the same.
@@ -96,6 +99,9 @@ code:
 - A project figure wins over a shared figure of the same name.
 - The Info panel of a figure uses the same form as a paper.
 ### Decisions
-- 2026-11-29 The figure search box sits at the top of the body, as in Knowledge and Papers (#804).
-- 2026-11-30 The Info panel of a figure uses the same form as a paper (#834).
-- 2026-12-09 Library › Figures is called Outputs. "Project only" in the sidebar becomes "By project" and also shows that project's figure outputs (user decision). Why: the library pulls a project's outputs instead of the project pushing them. Only figure formats show in the library, and the address and storage stay the same.
+- **The figure search box sits at the top of the body, as in Knowledge and Papers.** (2026-11-29)
+  - Source: #804
+- **The Info panel of a figure uses the same form as a paper.** (2026-11-30)
+  - Source: #834
+- **Library › Figures is called Outputs. "Project only" in the sidebar becomes "By project" and also shows that project's figure outputs (user decision).** (2026-12-09)
+  - Why: the library pulls a project's outputs instead of the project pushing them. Only figure formats show in the library, and the address and storage stay the same.

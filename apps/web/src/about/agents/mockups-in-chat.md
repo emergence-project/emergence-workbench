@@ -42,10 +42,14 @@ code:
 - 시안 카드는 사용자만 답합니다.
 - 작업 폴더를 치워도 시안은 남기고, 대화를 지울 때 함께 지웁니다.
 ### 결정
-- 2026-11-19 대화 글에 나온 시안(`mockups/`)을 그 아래 그림으로 보이고, 크게 보기 · 새 창 링크를 둔다(#468).
-- 2026-11-23 크게 본 시안에서 바로 에이전트에게 지시한다(#641).
-- 2026-11-25 끝난 앱 고치기 대화의 작업 폴더와 브랜치를 저절로 치우고 시안은 남긴다(#689).
-- 2026-11-30 화면 시안은 사용자만 답하는 카드로 묻는다(#877).
+- **대화 글에 나온 시안(`mockups/`)을 그 아래 그림으로 보이고, 크게 보기 · 새 창 링크를 둔다.** (2026-11-19)
+  - 출처: #468
+- **크게 본 시안에서 바로 에이전트에게 지시한다.** (2026-11-23)
+  - 출처: #641
+- **끝난 앱 고치기 대화의 작업 폴더와 브랜치를 저절로 치우고 시안은 남긴다.** (2026-11-25)
+  - 출처: #689
+- **화면 시안은 사용자만 답하는 카드로 묻는다.** (2026-11-30)
+  - 출처: #877
 
 <!-- en -->
 - **Mockups right in the conversation** (11/19): an app fix puts screen mockups in `mockups/` of its work folder as a picture (png) and, if it made one, html, and writes the path in its text and report. When that path appears in an agent's text or the user's message, a small picture of the mockup shows under it; click it to view it large in the app. "Open in a new window" opens the html, or the picture when there is no html.
@@ -70,7 +74,11 @@ code:
 - Only the user answers mockup cards.
 - Mockups stay when the work folder is cleared, and go when the conversation is deleted.
 ### Decisions
-- 2026-11-19 Mockups (`mockups/`) named in a conversation show as pictures under the text, with a large view and a new-window link (#468).
-- 2026-11-23 The user instructs the agent right from the large mockup view (#641).
-- 2026-11-25 Finished app fixes clear their work folder and branch by themselves and keep the mockups (#689).
-- 2026-11-30 Screen mockups ask with a card only the user answers (#877).
+- **Mockups (`mockups/`) named in a conversation show as pictures under the text, with a large view and a new-window link.** (2026-11-19)
+  - Source: #468
+- **The user instructs the agent right from the large mockup view.** (2026-11-23)
+  - Source: #641
+- **Finished app fixes clear their work folder and branch by themselves and keep the mockups.** (2026-11-25)
+  - Source: #689
+- **Screen mockups ask with a card only the user answers.** (2026-11-30)
+  - Source: #877

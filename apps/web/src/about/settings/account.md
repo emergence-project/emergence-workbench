@@ -53,15 +53,20 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
 - 사용자의 이름 · 소속과 커밋 이름은 더 늦게 고친 컴퓨터를 따릅니다.
 - 일하는 에이전트 대화가 있으면 개인 저장소를 정해도 앱을 다시 시작하지 않습니다.
 ### 결정
-- 2026-10-21 설정 › 계정을 시작 준비 목록으로 바꿔, 내려받은 사람이 바로 쓰게 한다(#219).
-- 2026-10-30 GitHub 로그인을 앱 안에서 코드로 하고 열쇠는 이 컴퓨터의 보안 저장소에 둔다.
-- 2026-10-31 GitHub 로그인을 꼭 할 것에서 선택으로 옮긴다(#341).
-- 2026-11-08 GitHub 로그인은 GitHub 저장소를 받거나 여러 컴퓨터를 맞출 때만 필요하다.
-- 2026-11-19 개인 저장소를 정하면 바로 받아 오고, 커밋 이름을 GitHub 계정으로 채운다(#467).
-- 2026-11-19 계정을 레일의 설정 톱니 위 계정 단추가 여는 한 페이지로 둔다(#470).
-- 2026-11-20 커밋 이름은 앱 설정에 적고 git 전체 설정은 바꾸지 않는다. 사용자 정보(이름 · 소속 · 커밋 이름)를 모든 컴퓨터가 함께 쓴다.
-- 2026-12-01 계정에는 깃허브 · 구글처럼 사용자의 작업 정보를 다루는 것만 두고, 에이전트 계정은 설정 › 에이전트에서 더하고 고른다(사용자 결정, 11/20 「계정 추가는 계정 화면에서, 고르기는 설정에서」를 바꿈). 「선택」 절의 이름을 「연결」로 바꾼다.
-- 2026-12-02 다른 컴퓨터의 프로젝트 절은 여러 기기로 쓰기가 켜져 있을 때만 보인다(#979).
+- **설정 › 계정을 시작 준비 목록으로 바꿔, 내려받은 사람이 바로 쓰게 한다.** (2026-10-21)
+  - 출처: #219
+- **GitHub 로그인을 앱 안에서 코드로 하고 열쇠는 이 컴퓨터의 보안 저장소에 둔다.** (2026-10-30)
+- **GitHub 로그인을 꼭 할 것에서 선택으로 옮긴다.** (2026-10-31)
+  - 출처: #341
+- **GitHub 로그인은 GitHub 저장소를 받거나 여러 컴퓨터를 맞출 때만 필요하다.** (2026-11-08)
+- **개인 저장소를 정하면 바로 받아 오고, 커밋 이름을 GitHub 계정으로 채운다.** (2026-11-19)
+  - 출처: #467
+- **계정을 레일의 설정 톱니 위 계정 단추가 여는 한 페이지로 둔다.** (2026-11-19)
+  - 출처: #470
+- **커밋 이름은 앱 설정에 적고 git 전체 설정은 바꾸지 않는다. 사용자 정보(이름 · 소속 · 커밋 이름)를 모든 컴퓨터가 함께 쓴다.** (2026-11-20)
+- **계정에는 깃허브 · 구글처럼 사용자의 작업 정보를 다루는 것만 두고, 에이전트 계정은 설정 › 에이전트에서 더하고 고른다(사용자 결정, 11/20 「계정 추가는 계정 화면에서, 고르기는 설정에서」를 바꿈). 「선택」 절의 이름을 「연결」로 바꾼다.** (2026-12-01)
+- **다른 컴퓨터의 프로젝트 절은 여러 기기로 쓰기가 켜져 있을 때만 보인다.** (2026-12-02)
+  - 출처: #979
 
 <!-- en -->
 - The account is not a part of Settings but one page opened by the **account button** low on the rail. The old address `#/settings/google` also comes here.
@@ -102,12 +107,17 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
 - The user's name, affiliation and commit name follow the computer that edited them last.
 - While agent conversations are working, setting the personal repository does not restart the app.
 ### Decisions
-- 2026-10-21 Settings › Account becomes the Getting started list, so a person who downloads the app can use it at once (#219).
-- 2026-10-30 GitHub sign-in happens inside the app with a code, and the key is kept in this computer's secure storage.
-- 2026-10-31 GitHub sign-in moves from required to optional (#341).
-- 2026-11-08 GitHub sign-in is needed only to download GitHub repositories or to keep several computers in step.
-- 2026-11-19 Setting the personal repository pulls it at once, and the commit name can be filled from the GitHub account (#467).
-- 2026-11-19 The account is one page opened by the account button above the Settings gear on the rail (#470).
-- 2026-11-20 The commit name is written in the app settings, and the global git settings do not change. The user's details (name, affiliation, commit name) are shared by all their computers.
-- 2026-12-01 The account holds only what handles the user's own work information, such as GitHub and Google, and agent accounts are added and chosen in Settings › Agents (user decision, replacing 11/20 "add accounts on the Account screen, choose them in Settings"). The "Optional" section is renamed "Connections".
-- 2026-12-02 The Projects on your other computers section shows only while Use on several devices is on (#979).
+- **Settings › Account becomes the Getting started list, so a person who downloads the app can use it at once.** (2026-10-21)
+  - Source: #219
+- **GitHub sign-in happens inside the app with a code, and the key is kept in this computer's secure storage.** (2026-10-30)
+- **GitHub sign-in moves from required to optional.** (2026-10-31)
+  - Source: #341
+- **GitHub sign-in is needed only to download GitHub repositories or to keep several computers in step.** (2026-11-08)
+- **Setting the personal repository pulls it at once, and the commit name can be filled from the GitHub account.** (2026-11-19)
+  - Source: #467
+- **The account is one page opened by the account button above the Settings gear on the rail.** (2026-11-19)
+  - Source: #470
+- **The commit name is written in the app settings, and the global git settings do not change. The user's details (name, affiliation, commit name) are shared by all their computers.** (2026-11-20)
+- **The account holds only what handles the user's own work information, such as GitHub and Google, and agent accounts are added and chosen in Settings › Agents (user decision, replacing 11/20 "add accounts on the Account screen, choose them in Settings"). The "Optional" section is renamed "Connections".** (2026-12-01)
+- **The Projects on your other computers section shows only while Use on several devices is on.** (2026-12-02)
+  - Source: #979

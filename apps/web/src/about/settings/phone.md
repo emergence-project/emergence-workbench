@@ -47,15 +47,21 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - 「차례」 탭의 수는 결정 필요만 셉니다.
 - 보내는 동안 카드의 답 단추는 꺼져, 한 번만 보냅니다.
 ### 결정
-- 2026-10-31 Tailscale로 이 컴퓨터의 앱을 폰에서 연다(#337).
-- 2026-10-31 폰 폭에서는 탭 넷을 두고, 처음 화면은 「내 차례」다(#342). 프로젝트 탭과 노트 읽기(#343), 메신저 모양 대화 목록과 ＋ 메모(#344)를 둔다.
-- 2026-11-02 끝난 프로젝트에도 ＋ 메모를 쓰고, 카드 답은 한 번만 보낸다(#360).
-- 2026-11-23 「내 차례」를 결정 필요 · 확인만 두 묶음으로 나누고, 확인만은 그 자리에서 승인한다. 수는 결정 필요만 센다.
-- 2026-11-27 「내 차례」에 지식 라이브러리의 에이전트 질문 · 지시를 맨 아래에 둔다(#759).
-- 2026-11-29 「켜기 · 끄기」 버튼을 폰에서 보기 스위치로 바꾼다.
-- 2026-11-30 「내 차례」를 묶음 머리 없는 한 목록으로 두고, 결정이 필요한 카드를 종류 차례로 놓는다. 「확인만 모두 승인」을 수 줄 오른쪽에 둔다.
-- 2026-12-01 폰 「내 차례」 · 프로젝트 카드를 카드 틀로 맞춘다(#937, 「카드 통일」).
-- 2026-12-02 폰에서 보기는 여러 기기로 쓰기가 켜져 있을 때만 보인다(#979).
+- **Tailscale로 이 컴퓨터의 앱을 폰에서 연다.** (2026-10-31)
+  - 출처: #337
+- **폰 폭에서는 탭 넷을 두고, 처음 화면은 「내 차례」다. 프로젝트 탭과 노트 읽기(#343), 메신저 모양 대화 목록과 ＋ 메모(#344)를 둔다.** (2026-10-31)
+  - 출처: #342
+- **끝난 프로젝트에도 ＋ 메모를 쓰고, 카드 답은 한 번만 보낸다.** (2026-11-02)
+  - 출처: #360
+- **「내 차례」를 결정 필요 · 확인만 두 묶음으로 나누고, 확인만은 그 자리에서 승인한다. 수는 결정 필요만 센다.** (2026-11-23)
+- **「내 차례」에 지식 라이브러리의 에이전트 질문 · 지시를 맨 아래에 둔다.** (2026-11-27)
+  - 출처: #759
+- **「켜기 · 끄기」 버튼을 폰에서 보기 스위치로 바꾼다.** (2026-11-29)
+- **「내 차례」를 묶음 머리 없는 한 목록으로 두고, 결정이 필요한 카드를 종류 차례로 놓는다. 「확인만 모두 승인」을 수 줄 오른쪽에 둔다.** (2026-11-30)
+- **폰 「내 차례」 · 프로젝트 카드를 카드 틀로 맞춘다.** (2026-12-01)
+  - 출처: #937, 「카드 통일」
+- **폰에서 보기는 여러 기기로 쓰기가 켜져 있을 때만 보인다.** (2026-12-02)
+  - 출처: #979
 
 <!-- en -->
 - On your phone is under Settings › Advanced and shows only while Use on several devices is on.
@@ -90,12 +96,18 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - The count on the Turn tab counts only what needs a decision.
 - A card's answer buttons are off while sending, so an answer is sent once.
 ### Decisions
-- 2026-10-31 This computer's app opens on the phone through Tailscale (#337).
-- 2026-10-31 At phone width there are four tabs and the first screen is Your turn (#342). The Projects tab with note reading (#343) and a messenger-style chat list with ＋ Memo (#344) are added.
-- 2026-11-02 ＋ Memo works in finished projects too, and a card answer is sent only once (#360).
-- 2026-11-23 Your turn splits into needs a decision and review only, and review only is approved in place. The count counts only what needs a decision.
-- 2026-11-27 Agent questions and instructions from the knowledge library go at the bottom of Your turn (#759).
-- 2026-11-29 The "Turn on · Turn off" buttons become the On your phone switch.
-- 2026-11-30 Your turn is one list without group headings, with cards that need a decision in order of kind. "Approve all review-only" sits at the right of the count row.
-- 2026-12-01 The phone's Your turn and project cards use the card frame (#937, "one card design").
-- 2026-12-02 On your phone shows only while Use on several devices is on (#979).
+- **This computer's app opens on the phone through Tailscale.** (2026-10-31)
+  - Source: #337
+- **At phone width there are four tabs and the first screen is Your turn. The Projects tab with note reading (#343) and a messenger-style chat list with ＋ Memo (#344) are added.** (2026-10-31)
+  - Source: #342
+- **＋ Memo works in finished projects too, and a card answer is sent only once.** (2026-11-02)
+  - Source: #360
+- **Your turn splits into needs a decision and review only, and review only is approved in place. The count counts only what needs a decision.** (2026-11-23)
+- **Agent questions and instructions from the knowledge library go at the bottom of Your turn.** (2026-11-27)
+  - Source: #759
+- **The "Turn on · Turn off" buttons become the On your phone switch.** (2026-11-29)
+- **Your turn is one list without group headings, with cards that need a decision in order of kind. "Approve all review-only" sits at the right of the count row.** (2026-11-30)
+- **The phone's Your turn and project cards use the card frame.** (2026-12-01)
+  - Source: #937, "one card design"
+- **On your phone shows only while Use on several devices is on.** (2026-12-02)
+  - Source: #979

@@ -41,10 +41,14 @@ code:
 - 개인 저장소에는 사용자의 지시 · 에이전트 글 · 고친 파일 이름만 올립니다. 도구 기록과 고친 내용은 올리지 않습니다.
 - 중앙은 컴퓨터에 하나입니다. 다른 컴퓨터의 중앙을 이어 와 둘이 되게 하지 않습니다.
 ### 결정
-- 2026-11-20 다른 컴퓨터에서 돌린 대화를 보관함에서 읽기만으로 보고, 이 컴퓨터에서 이어 한다(#525, 사용자 결정 「읽기만 보이게」).
-- 2026-11-20 대화 목록에 서버 대화와 이 컴퓨터 대화를 함께 보인다(#538).
-- 2026-11-23 서버의 자리가 차면 넘치는 피드백을 피드백 돕기를 켠 맥에 맡긴다(#643).
-- 2026-11-26 다른 컴퓨터의 중앙을 이어 오면 중앙이 둘이 되던 것을 고친다(#701).
+- **다른 컴퓨터에서 돌린 대화를 보관함에서 읽기만으로 보고, 이 컴퓨터에서 이어 한다.** (2026-11-20)
+  - 출처: #525, 사용자 결정 「읽기만 보이게」
+- **대화 목록에 서버 대화와 이 컴퓨터 대화를 함께 보인다.** (2026-11-20)
+  - 출처: #538
+- **서버의 자리가 차면 넘치는 피드백을 피드백 돕기를 켠 맥에 맡긴다.** (2026-11-23)
+  - 출처: #643
+- **다른 컴퓨터의 중앙을 이어 오면 중앙이 둘이 되던 것을 고친다.** (2026-11-26)
+  - 출처: #701
 
 <!-- en -->
 - **Conversations from the user's other computers** (11/20): sync uploads conversation records to the user's personal repository, so a conversation run on the Mac mini also shows in the MacBook archive, grouped per computer ("On Mac mini"). Only the user's messages, the agent's text and the names of changed files go up, not tool lines or the edits themselves. On this computer they are read-only.
@@ -69,7 +73,11 @@ code:
 - Only the user's messages, the agent's text and the names of changed files go to the personal repository. Tool lines and edits do not.
 - There is one Central per computer. Carrying over another computer's Central never makes two.
 ### Decisions
-- 2026-11-20 Conversations run on another computer show read-only in the archive and can be continued on this computer (#525, user decision "show them read-only").
-- 2026-11-20 The conversation list shows the server's conversations and this computer's together (#538).
-- 2026-11-23 When the server's slots are full, overflow feedback goes to a Mac with feedback help on (#643).
-- 2026-11-26 Fix carrying over another computer's Central making two Centrals (#701).
+- **Conversations run on another computer show read-only in the archive and can be continued on this computer.** (2026-11-20)
+  - Source: #525, user decision "show them read-only"
+- **The conversation list shows the server's conversations and this computer's together.** (2026-11-20)
+  - Source: #538
+- **When the server's slots are full, overflow feedback goes to a Mac with feedback help on.** (2026-11-23)
+  - Source: #643
+- **Fix carrying over another computer's Central making two Centrals.** (2026-11-26)
+  - Source: #701

@@ -40,8 +40,10 @@ code:
 - 가져와도 작업물은 프로젝트에 그대로 남고, 그 상태도 바뀌지 않습니다.
 - 저장 위치(`figures/` · `figures.yaml`)와 노트의 `![[이름]]`은 그대로입니다.
 ### 결정
-- 2026-12-02 작업물을 라이브러리(그림 · 지식)로 올린다(#995).
-- 2026-12-09 올리기 대신 라이브러리에서 가져온다. 지식으로 올리기는 뺀다. 라이브러리에는 그림 형식만 보이고, 저장 위치는 그대로다(사용자 결정). 까닭: 라이브러리에 무엇을 둘지는 라이브러리 쪽에서 고르고, 가져온 그림이 작업물을 가리켜(`from`) 새 판을 알아본다. 개념노트는 「새 개념노트」로 만든다.
+- **작업물을 라이브러리(그림 · 지식)로 올린다.** (2026-12-02)
+  - 출처: #995
+- **올리기 대신 라이브러리에서 가져온다. 지식으로 올리기는 뺀다. 라이브러리에는 그림 형식만 보이고, 저장 위치는 그대로다(사용자 결정).** (2026-12-09)
+  - 까닭: 라이브러리에 무엇을 둘지는 라이브러리 쪽에서 고르고, 가져온 그림이 작업물을 가리켜(`from`) 새 판을 알아본다. 개념노트는 「새 개념노트」로 만든다.
 
 <!-- en -->
 - Importing happens on the library side. The project's Outputs screen, Info panel and inbox have no menu that sends an output to the library.
@@ -67,5 +69,7 @@ code:
 - After an import the output stays in its project, and its state does not change.
 - The storage (`figures/`, `figures.yaml`) and `![[name]]` in notes stay the same.
 ### Decisions
-- 2026-12-02 Add outputs to the library (figures, knowledge) (#995).
-- 2026-12-09 The library pulls outputs instead of the project pushing them. Adding as knowledge is removed. Only figure formats show in the library, and the storage stays the same (user decision). Why: the library side chooses what goes in the library, and an imported figure points to its output (`from`) so a newer version is noticed. Concept notes are made with "New concept note".
+- **Add outputs to the library (figures, knowledge).** (2026-12-02)
+  - Source: #995
+- **The library pulls outputs instead of the project pushing them. Adding as knowledge is removed. Only figure formats show in the library, and the storage stays the same (user decision).** (2026-12-09)
+  - Why: the library side chooses what goes in the library, and an imported figure points to its output (`from`) so a newer version is noticed. Concept notes are made with "New concept note".

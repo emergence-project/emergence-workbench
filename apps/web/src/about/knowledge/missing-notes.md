@@ -41,7 +41,8 @@ code:
 - 확인한 노트는 본문이 바뀌므로 다시 확인할 것이 됩니다.
 - 화면을 연 뒤 다른 곳에서 바뀐 노트가 있으면 아무것도 바꾸지 않습니다.
 ### 결정
-- 2026-11-30 링크한 개념노트가 없으면 「아직 없는 노트」 화면을 연다: 이름 · 가리키는 곳 · 만들기 · 비슷한 노트와 「링크를 이 노트로」(#821).
+- **링크한 개념노트가 없으면 「아직 없는 노트」 화면을 연다: 이름 · 가리키는 곳 · 만들기 · 비슷한 노트와 「링크를 이 노트로」.** (2026-11-30)
+  - 출처: #821
 
 <!-- en -->
 - When the user clicks a [[name]] in the body and no concept note has that name, a screen for that name opens. Clicking a name under "Links without a note" in Info does the same.
@@ -67,4 +68,5 @@ code:
 - A reviewed note needs review again, because its body changes.
 - If a note changed elsewhere after the screen opened, nothing is changed.
 ### Decisions
-- 2026-11-30 A linked concept note that does not exist opens the "Not written yet" screen: name, where it is linked from, create, similar notes and "Link to this note" (#821).
+- **A linked concept note that does not exist opens the "Not written yet" screen: name, where it is linked from, create, similar notes and "Link to this note".** (2026-11-30)
+  - Source: #821

@@ -41,9 +41,14 @@ mcp: [rules]
 - 뜻을 바꾸는 고침, 수식 내용(식 · 부호 · 수치) 바꾸기, 확인된 노트 · 잠긴 개념노트 쓰기는 하지 않고 질문 기록으로 남깁니다.
 - 지침 두 판(한국어 · 영어)은 함께 고칩니다. 지침에 적는 도구 이름은 실제 도구여야 합니다(`mcp.test.ts`가 봅니다).
 ### 결정
-- 2026-12-01 개념노트 · 노트의 검토는 「검토 맡기기」 버튼으로 하지 않고, 「노트 교정」 지침을 두고 대화에서 맡긴다(#890). 까닭: 버튼은 지침도 방향도 없이 「검토하라」만 해서 에이전트가 헷갈립니다.
-- 2026-12-01 지침은 Claude Code 스킬 파일(Claude 대화만 읽음)이 아니라 앱의 도구로 준다(#890). 까닭: Codex · Gemini 대화와 설치판에서도 같아야 하고, 연구 저장소마다 파일을 넣지 않으려고.
-- 2026-12-01 제안은 수정 검토에서 승인 · 거절하고, 의견을 보내면 에이전트가 다시 제안한다(#925).
+- **개념노트 · 노트의 검토는 「검토 맡기기」 버튼으로 하지 않고, 「노트 교정」 지침을 두고 대화에서 맡긴다.** (2026-12-01)
+  - 까닭: 버튼은 지침도 방향도 없이 「검토하라」만 해서 에이전트가 헷갈립니다.
+  - 출처: #890
+- **지침은 Claude Code 스킬 파일(Claude 대화만 읽음)이 아니라 앱의 도구로 준다.** (2026-12-01)
+  - 까닭: Codex · Gemini 대화와 설치판에서도 같아야 하고, 연구 저장소마다 파일을 넣지 않으려고.
+  - 출처: #890
+- **제안은 수정 검토에서 승인 · 거절하고, 의견을 보내면 에이전트가 다시 제안한다.** (2026-12-01)
+  - 출처: #925
 <!-- en -->
 - Reviewing a note or concept note is asked for in a conversation, not with a button. In the agent conversation on a note's page (or a conversation on the agent screen), pick `/proofread` in the input box: it fills in "Read the note proofreading guide and proofread this note", and the user adds the scope in words before sending. So that it can also be found when the user just says "proofread this note", the list in the `rules` tool (which agents read when they start) and the instructions given on connecting name the guide.
 - **Scope**: the scope the user names (a section, a paragraph); without one, the whole document; "only what changed" means the paragraphs changed since the last push (read from git). A request about one sentence or paragraph is better left as a record at that place in the text, which calls the agent.
@@ -69,6 +74,11 @@ mcp: [rules]
 - No edits that change the meaning, no changes to what an equation says (expressions, signs, numbers), no writing to checked notes or locked concept notes; those become question records.
 - Change both versions of the guide (Korean and English) together. Tool names written in the guide must be real tools (`mcp.test.ts` checks).
 ### Decisions
-- 2026-12-01 Reviewing concept notes and notes is not done with a "delegate a review" button; a "note proofreading" guide is kept and the user asks in a conversation (#890). Why: a button only says "review this", with no guide or direction, and confuses the agent.
-- 2026-12-01 The guide is given through the app's tool, not as a Claude Code skill file read only by Claude conversations (#890). Why: it must work the same in Codex and Gemini conversations and in the downloaded app, without adding files to each research repository.
-- 2026-12-01 Suggestions are approved or rejected in the edit review, and sending a comment makes the agent suggest again (#925).
+- **Reviewing concept notes and notes is not done with a "delegate a review" button; a "note proofreading" guide is kept and the user asks in a conversation.** (2026-12-01)
+  - Why: a button only says "review this", with no guide or direction, and confuses the agent.
+  - Source: #890
+- **The guide is given through the app's tool, not as a Claude Code skill file read only by Claude conversations.** (2026-12-01)
+  - Why: it must work the same in Codex and Gemini conversations and in the downloaded app, without adding files to each research repository.
+  - Source: #890
+- **Suggestions are approved or rejected in the edit review, and sending a comment makes the agent suggest again.** (2026-12-01)
+  - Source: #925

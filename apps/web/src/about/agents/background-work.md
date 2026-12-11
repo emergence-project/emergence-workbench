@@ -45,9 +45,13 @@ code:
 - 실패한 일만 실패로 보입니다. 사용자가 멈춘 일은 멈춤입니다.
 - ×는 그 일만 멈추고 대화의 차례는 그대로 둡니다.
 ### 결정
-- 2026-11-21 백그라운드 명령이 도는 대화는 「종료」 대신 「작업 중 · 백그라운드 명령 n개」로 보인다(#555).
-- 2026-11-30 하위 에이전트가 허락을 기다리는데 화면에는 「백그라운드 명령이 도는 중」만 보였다(피드백 10:14 · 10:36). 안 A로 작업 현황에 한 줄씩 보이고, 새 오른쪽 사이드바 단추는 만들지 않는다(#863).
-- 2026-11-30 하위 에이전트의 진행 한 줄(SDK agentProgressSummaries)은 켜지 않는다(#863). 까닭: 30초마다 하위 대화를 갈라 요약하는 값이 들고, 결과 한 줄과 명령 줄로 볼 수 있습니다.
+- **백그라운드 명령이 도는 대화는 「종료」 대신 「작업 중 · 백그라운드 명령 n개」로 보인다.** (2026-11-21)
+  - 출처: #555
+- **하위 에이전트가 허락을 기다리는데 화면에는 「백그라운드 명령이 도는 중」만 보였다(피드백 10:14 · 10:36). 안 A로 작업 현황에 한 줄씩 보이고, 새 오른쪽 사이드바 단추는 만들지 않는다.** (2026-11-30)
+  - 출처: #863
+- **하위 에이전트의 진행 한 줄(SDK agentProgressSummaries)은 켜지 않는다.** (2026-11-30)
+  - 까닭: 30초마다 하위 대화를 갈라 요약하는 값이 들고, 결과 한 줄과 명령 줄로 볼 수 있습니다.
+  - 출처: #863
 
 <!-- en -->
 - When the agent starts a sub-agent (the Agent tool) or runs a command or monitor in the background, it shows as one row under **Background n** in **Work status** (11/30 feedback, option A). A row is the kind (for a sub-agent also its type), the name, the time taken and the state.
@@ -77,6 +81,10 @@ code:
 - Only a failed job shows as failed. A job the user stopped shows as stopped.
 - × stops only that job and leaves the conversation's turn alone.
 ### Decisions
-- 2026-11-21 A conversation with background commands running reads "Working · n background commands" instead of "Ended" (#555).
-- 2026-11-30 A sub-agent was waiting for permission while the screen only said "a background command is running" (feedback 10:14, 10:36). With option A it shows as one row each in Work status, and no new right-sidebar button is added (#863).
-- 2026-11-30 The sub-agent progress line (SDK agentProgressSummaries) stays off (#863). Why: it forks the sub-agent every 30 seconds to summarize, which costs tokens, and the result line and the command line cover it.
+- **A conversation with background commands running reads "Working · n background commands" instead of "Ended".** (2026-11-21)
+  - Source: #555
+- **A sub-agent was waiting for permission while the screen only said "a background command is running" (feedback 10:14, 10:36). With option A it shows as one row each in Work status, and no new right-sidebar button is added.** (2026-11-30)
+  - Source: #863
+- **The sub-agent progress line (SDK agentProgressSummaries) stays off.** (2026-11-30)
+  - Why: it forks the sub-agent every 30 seconds to summarize, which costs tokens, and the result line and the command line cover it.
+  - Source: #863
