@@ -23,13 +23,22 @@ export function protectedFromAsk(ask) {
 // ---- 셸 글을 명령으로 나누기 (따옴표 · 백슬래시만 안다. 완전한 셸 해석기가 아니다) ----
 
 /** 명령 글 → 차례(`&&` `||` `;` 줄바꿈 `&`)로 나눈 파이프라인들. 파이프라인은 명령들, 명령은 { words, redirects } */
+/** @typedef {{ words: string[], redirects: string[], mark?: boolean }} Cmd */
+
+/** @param {string} src @returns {Cmd[][]} */
 export function parse(src) {
+  /** @type {Cmd[][]} */
   const seqs = [[]]
+  const last = () => /** @type {Cmd[]} */ (seqs[seqs.length - 1])
+  /** @type {Cmd} */
   let cmd = { words: [], redirects: [] }
+  /** @type {string | null} */
   let word = null
   let redirectNext = false
   /** 여기 문서(<<EOF): 본문은 그 명령의 낱말 하나가 된다 (python - <<EOF의 본문도 대상이다) */
+  /** @type {{ dash: boolean, delim: string, cmd: Cmd }[]} */
   const heredocs = []
+  /** @type {{ dash: boolean } | null} */
   let heredocNext = null
   const pushWord = () => {
     if (word === null) return
@@ -52,8 +61,8 @@ export function parse(src) {
     }
     return i - 1
   }
-  const endCmd = () => { pushWord(); if (cmd.words.length || cmd.redirects.length) seqs.at(-1).push(cmd); cmd = { words: [], redirects: [] } }
-  const endPipeline = () => { endCmd(); if (seqs.at(-1).length) seqs.push([]) }
+  const endCmd = () => { pushWord(); if (cmd.words.length || cmd.redirects.length) last().push(cmd); cmd = { words: [], redirects: [] } }
+  const endPipeline = () => { endCmd(); if (last().length) seqs.push([]) }
   for (let i = 0; i < src.length; i++) {
     const c = src[i]
     if (c === '\\' && i + 1 < src.length) { word = (word ?? '') + src[++i]; continue }
@@ -107,7 +116,7 @@ export function parse(src) {
     }
     if (c === '<') { pushWord(); while (src[i + 1] === '<') i++; continue } // 읽기 (<, <<<): 뒤 낱말은 보통 낱말로 둔다
     // ( … ) 묶음은 표시 명령으로 남긴다: 안의 cd는 밖으로 새지 않는다
-    if (c === '(' || c === ')') { endCmd(); seqs.at(-1).push({ words: [c], redirects: [], mark: true }); continue }
+    if (c === '(' || c === ')') { endCmd(); last().push({ words: [c], redirects: [], mark: true }); continue }
     // 묶음 { …; }의 괄호는 낱말이 아니다 (a/{b,c} 같은 펼치기는 낱말 안이라 그대로 둔다)
     if ((c === '{' || c === '}') && word === null && /[\s;]/.test(src[i + 1] ?? ' ')) continue
     word = (word ?? '') + c
@@ -141,7 +150,7 @@ export function expandBraces(w) {
     if (out.length >= 64) return
     const m = /\{([^{}]*,[^{}]*)\}/.exec(s)
     if (!m) { out.push(s); return }
-    for (const alt of m[1].split(',')) go(s.slice(0, m.index) + alt + s.slice(m.index + m[0].length))
+    for (const alt of (m[1] ?? '').split(',')) go(s.slice(0, m.index) + alt + s.slice(m.index + m[0].length))
   }
   go(w)
   return out
@@ -225,7 +234,7 @@ export function makeMatcher(paths, { home = os.homedir(), root = '', fsRoot = ro
     // 변수 · 치환으로 시작하는 경로 ($CLAUDE_PROJECT_DIR/x, $(pwd)/x): 저장소 맨 위나 지금 자리에서 잰다. 모르는 변수는 맨 위로 본다
     const v = /^(?:\$\{?([a-z_][a-z0-9_]*)\}?|\$\(([^()]*)\)|`([^`]*)`)(?:\/(.*))?$/.exec(w)
     // 꼬리 없는 변수는 저장소 맨 위 · 지금 자리를 뜻하는 것만 본다 ($TMP · $PID 는 아니다)
-    if (v && v[1] !== 'home' && (v[4] !== undefined || ['claude_project_dir', 'pwd'].includes(v[1]) || (v[2] ?? v[3] ?? '').trim() === 'pwd')) {
+    if (v && v[1] !== 'home' && (v[4] !== undefined || ['claude_project_dir', 'pwd'].includes(v[1] ?? '') || (v[2] ?? v[3] ?? '').trim() === 'pwd')) {
       const here = v[1] === 'pwd' || (v[2] ?? v[3] ?? '').trim() === 'pwd'
       return one(v[4] || '.', here ? ctx : { ...ctx, prefix: '', here: null }, protectedOnly)
     }
@@ -471,6 +480,12 @@ export function classify(words) {
  * 명령 글을 판정한다. 보호 경로를 고칠 수 있으면 그 까닭(글), 아니면 null.
  * cwdProtected: 셸이 이미 보호 폴더 안에 있다(상대 경로 쓰기도 보호 경로다). prefix: 셸이 선 자리의 저장소 기준 경로.
  */
+/**
+ * @param {string} command
+ * @param {any} matches
+ * @param {{ cwdProtected?: boolean, prefix?: string | null, cwd?: string | null, depth?: number }} [opts]
+ * @returns {string | null}
+ */
 export function judgeCommand(command, matches, { cwdProtected = false, prefix = cwdProtected ? null : '', cwd = null, depth = 0 } = {}) {
   // $( … ) · `…` 안의 명령도 따로 판정한다 (echo "$(sed -i … AGENTS.md)")
   if (depth < 4) for (const sub of substitutions(command)) {
@@ -494,13 +509,16 @@ export function judgeCommand(command, matches, { cwdProtected = false, prefix = 
   const unscopedSub = (word) => substitutions(word).some((body) => parse(body).some((pl) => unscopedList(real(pl))))
   const usesSub = (w) => /\$\(|`/.test(w)
   /** ( … ) · pushd 앞의 자리 (닫히면 · popd면 돌아간다) */
+  /** @type {{ at: string | null, here: string | null, inProtected: boolean, sub: boolean }[]} */
   const saved = []
+  /** @param {boolean} sub */
+  const lastSaved = (sub) => { for (let k = saved.length - 1; k >= 0; k--) if (saved[k]?.sub === sub) return k; return -1 }
   for (const pipeline of parse(command)) {
     let mentioned = false
     for (const cmd of pipeline) {
       if (cmd.mark) {
         if (cmd.words[0] === '(') saved.push({ at, here, inProtected, sub: true })
-        else { const k = saved.findLastIndex((x) => x.sub); if (k >= 0) ({ at, here, inProtected } = saved.splice(k)[0]) }
+        else { const k = lastSaved(true); const top = k >= 0 ? saved.splice(k)[0] : undefined; if (top) ({ at, here, inProtected } = top) }
         continue
       }
       const ctx = { prefix: at, here }
@@ -508,7 +526,7 @@ export function judgeCommand(command, matches, { cwdProtected = false, prefix = 
       const unscopedBefore = broad() && unscopedList(before)
       for (const v of assignments(cmd.words)) if (matches(v, ctx) || (usesSub(v) && broad() && unscopedSub(v))) tainted = true
       const words = strip(cmd.words)
-      if (words[0] === 'popd') { const k = saved.findLastIndex((x) => !x.sub); if (k >= 0) ({ at, here, inProtected } = saved.splice(k, 1)[0]); continue }
+      if (words[0] === 'popd') { const k = lastSaved(false); const top = k >= 0 ? saved.splice(k, 1)[0] : undefined; if (top) ({ at, here, inProtected } = top); continue }
       if (words[0] === 'pushd') saved.push({ at, here, inProtected, sub: false })
       if (words[0] === 'cd' || words[0] === 'pushd') {
         const to = words[1] ?? '~'

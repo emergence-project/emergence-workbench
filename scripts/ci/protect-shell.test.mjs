@@ -202,9 +202,9 @@ test('저장소 밖에서 cd로 들어오면 그 자리에서 잰다', () => {
 })
 
 test('나누기: 따옴표 안의 ; | > 는 명령을 가르지 않는다', () => {
-  const [[cmd]] = parse('grep "a;b|c>d" f')
-  assert.deepEqual(cmd.words, ['grep', 'a;b|c>d', 'f'])
-  assert.deepEqual(cmd.redirects, [])
+  const cmd = parse('grep "a;b|c>d" f')[0]?.[0]
+  assert.deepEqual(cmd?.words, ['grep', 'a;b|c>d', 'f'])
+  assert.deepEqual(cmd?.redirects, [])
   assert.deepEqual(parse('a 2>&1 | b > c').map((p) => p.map((x) => x.redirects)), [[[], ['c']]])
 })
 
