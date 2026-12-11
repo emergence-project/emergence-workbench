@@ -105,7 +105,8 @@ export function parse(src) {
       continue
     }
     if (c === '<') { pushWord(); while (src[i + 1] === '<') i++; continue } // 읽기 (<, <<<): 뒤 낱말은 보통 낱말로 둔다
-    if (c === '(' || c === ')') { pushWord(); continue }
+    // ( … ) 묶음은 표시 명령으로 남긴다: 안의 cd는 밖으로 새지 않는다
+    if (c === '(' || c === ')') { endCmd(); seqs.at(-1).push({ words: [c], redirects: [], mark: true }); continue }
     // 묶음 { …; }의 괄호는 낱말이 아니다 (a/{b,c} 같은 펼치기는 낱말 안이라 그대로 둔다)
     if ((c === '{' || c === '}') && word === null && /[\s;]/.test(src[i + 1] ?? ' ')) continue
     word = (word ?? '') + c
@@ -113,6 +114,9 @@ export function parse(src) {
   endPipeline()
   return seqs.filter((p) => p.length)
 }
+
+/** 묶음 표시를 뺀 명령들 */
+const real = (cmds) => cmds.filter((c) => !c.mark)
 
 // ---- 경로가 보이는가 ----
 
@@ -218,10 +222,11 @@ export function makeMatcher(paths, { home = os.homedir(), root = '', fsRoot = ro
     const opt = /^(?:--?[\w-]+|[a-z]+)=(.+)$/.exec(w) // --file=… · dd of=…
     if (opt) w = opt[1]
     // 변수 · 치환으로 시작하는 경로 ($CLAUDE_PROJECT_DIR/x, $(pwd)/x): 저장소 맨 위나 지금 자리에서 잰다. 모르는 변수는 맨 위로 본다
-    const v = /^(?:\$\{?([a-z_][a-z0-9_]*)\}?|\$\(([^()]*)\)|`([^`]*)`)\/(.*)$/.exec(w)
-    if (v) {
+    const v = /^(?:\$\{?([a-z_][a-z0-9_]*)\}?|\$\(([^()]*)\)|`([^`]*)`)(?:\/(.*))?$/.exec(w)
+    // 꼬리 없는 변수는 저장소 맨 위 · 지금 자리를 뜻하는 것만 본다 ($TMP · $PID 는 아니다)
+    if (v && v[1] !== 'home' && (v[4] !== undefined || ['claude_project_dir', 'pwd'].includes(v[1]) || (v[2] ?? v[3] ?? '').trim() === 'pwd')) {
       const here = v[1] === 'pwd' || (v[2] ?? v[3] ?? '').trim() === 'pwd'
-      return one(v[4], here ? ctx : { ...ctx, prefix: '', here: null }, protectedOnly)
+      return one(v[4] || '.', here ? ctx : { ...ctx, prefix: '', here: null }, protectedOnly)
     }
     // 경로 낱말이 아니면(스크립트 글 · 여기 문서 · 치환) 글 어디든 보호 경로가 보이면 센다
     if (/[\s'"(){};,`]/.test(w)) return ps.some((p) => containsPath(w, p))
@@ -330,7 +335,7 @@ export function isLister(words) {
   if (['ls', 'find', 'fd', 'fdfind', 'cat', 'tree'].includes(base)) return true
   if (base === 'git') {
     const sub = args[skipFlags(args, ['-C', '-c', '--git-dir', '--work-tree'])]
-    return sub === 'ls-files' || sub === 'ls-tree' || ((sub === 'diff' || sub === 'show' || sub === 'log') && has('--name-only', '--name-status')) || (sub === 'grep' && has('-l', '-L', '--name-only', '--files-with-matches'))
+    return sub === 'ls-files' || sub === 'ls-tree' || (sub === 'status' && has('--porcelain', '--short', '-s')) || ((sub === 'diff' || sub === 'show' || sub === 'log') && has('--name-only', '--name-status')) || (sub === 'grep' && has('-l', '-L', '--name-only', '--files-with-matches'))
   }
   if (['rg', 'grep', 'egrep', 'ag'].includes(base)) return has('-l', '-L', '--files', '--files-with-matches', '--files-without-match')
   return false
@@ -351,7 +356,7 @@ export function listerPaths(words) {
     return afterDash(rest) // git grep · diff · log · show: -- 뒤만 경로다
   }
   if (['rg', 'grep', 'egrep', 'ag'].includes(base)) {
-    const valued = ['-e', '-f', '--regexp', '--file', '-g', '--glob', '-t', '--type', '-T', '--type-not', '-m', '--max-count', '-A', '-B', '-C', '--include', '--exclude', '--exclude-dir']
+    const valued = ['--sort', '--sortr', '-j', '--threads', '-M', '--max-columns', '--max-depth', '--color', '--colors', '-e', '-f', '--regexp', '--file', '-g', '--glob', '-t', '--type', '-T', '--type-not', '-m', '--max-count', '-A', '-B', '-C', '--include', '--exclude', '--exclude-dir']
     const p = pos(args, valued)
     return args.some((a) => ['-e', '-f', '--regexp', '--file'].includes(a) || /^--(regexp|file)=/.test(a)) ? p : p.slice(1)
   }
@@ -383,6 +388,7 @@ export function classify(words) {
     const sub = args[i]
     targets.push(...args.slice(i + 1))
     if (sub === 'apply' || sub === 'am') return { readOnly: args.includes('--check') || args.includes('--stat'), targets, rootWriter: true }
+    if (sub === 'reset' && !args.some((a) => ['--hard', '--merge', '--keep'].includes(a))) return { readOnly: true, targets }
     if (sub === 'restore' && args.includes('--staged') && !args.includes('--worktree') && !args.includes('-W')) return { readOnly: true, targets }
     return { readOnly: GIT_READ.has(sub), targets }
   }
@@ -484,16 +490,25 @@ export function judgeCommand(command, matches, { cwdProtected = false, prefix = 
   /** 파일 목록을 내는 명령들이 폴더로 좁히지 않았는가 (git ls-files | grep -v x 는 좁히지 않았다) */
   const unscopedList = (cmds) => cmds.some((c) => isLister(c.words)) && !cmds.some((c) => isLister(c.words) && scoped(strip(c.words)))
   /** 치환 본문들 가운데 좁히지 않은 파일 목록이 있는가 ($(git ls-files) 는 맞고 $(date) · $(pgrep x) 는 아니다) */
-  const unscopedSub = (word) => substitutions(word).some((body) => parse(body).some((pl) => unscopedList(pl)))
+  const unscopedSub = (word) => substitutions(word).some((body) => parse(body).some((pl) => unscopedList(real(pl))))
   const usesSub = (w) => /\$\(|`/.test(w)
+  /** ( … ) · pushd 앞의 자리 (닫히면 · popd면 돌아간다) */
+  const saved = []
   for (const pipeline of parse(command)) {
     let mentioned = false
     for (const cmd of pipeline) {
+      if (cmd.mark) {
+        if (cmd.words[0] === '(') saved.push({ at, here, inProtected, sub: true })
+        else { const k = saved.findLastIndex((x) => x.sub); if (k >= 0) ({ at, here, inProtected } = saved.splice(k)[0]) }
+        continue
+      }
       const ctx = { prefix: at, here }
-      const before = pipeline.slice(0, pipeline.indexOf(cmd))
+      const before = real(pipeline.slice(0, pipeline.indexOf(cmd)))
       const unscopedBefore = broad() && unscopedList(before)
       for (const v of assignments(cmd.words)) if (matches(v, ctx) || (usesSub(v) && broad() && unscopedSub(v))) tainted = true
       const words = strip(cmd.words)
+      if (words[0] === 'popd') { const k = saved.findLastIndex((x) => !x.sub); if (k >= 0) ({ at, here, inProtected } = saved.splice(k, 1)[0]); continue }
+      if (words[0] === 'pushd') saved.push({ at, here, inProtected, sub: false })
       if (words[0] === 'cd' || words[0] === 'pushd') {
         const to = words[1] ?? '~'
         const abs = to.startsWith('/') || to.startsWith('~')

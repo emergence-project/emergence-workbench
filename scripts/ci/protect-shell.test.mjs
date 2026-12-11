@@ -107,6 +107,11 @@ test('셸로 보호 경로를 고치면 묻는다', () => {
     "git grep -l docs | xargs sed -i 's/docs/doc/g'",
     "rg -l 'apps/server' | xargs sed -i s/a/b/",
     "sed -i 's/desktop/app/g' $(rg -l desktop)",
+    // 12/11 5차 독립 검토: 괄호 안 · pushd 의 cd 는 밖으로 새지 않는다
+    '(cd apps/web && pnpm test) && echo x >> AGENTS.md',
+    'pushd apps/web && pnpm build && popd && echo x >> AGENTS.md',
+    '(cd .agents/rules && echo x > working.md)',
+    'prettier --write "$PWD"',
   ]) assert.ok(asks(cmd), cmd)
 })
 
@@ -175,6 +180,9 @@ test('읽기와 보통 일은 묻지 않는다', () => {
     'rg -l foo apps/web/src/api | xargs sed -i s/a/b/',
     'git restore --staged AGENTS.md',
     'zip -r /tmp/a.zip .agents',
+    '(cd apps/web && pnpm test)',
+    'git reset HEAD AGENTS.md',
+    'f() { echo hi; }; f',
   ]) assert.ok(!asks(cmd), cmd)
 })
 
