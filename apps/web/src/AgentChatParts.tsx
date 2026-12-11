@@ -119,7 +119,7 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid }: { c:
       <span className="ac-line-top">{pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<ChatLineMark rid={c.rid} projects={projects} dot={<ChatLineDot c={c} />} />
         <span className={`label${editing ? ' hide' : ''}`}>{c.title}</span></span>
       <span className="ac-line-meta">
-        {withRid && c.rid !== withRid && <><Tag className="ac-with" data-ui="함께 봄 태그" title={t(`${projectName(c.rid, projects)}의 대화가 이 프로젝트를 함께 봅니다`, `A ${projectName(c.rid, projects)} conversation that also covers this project`)}>{t('함께 봄', 'Also here')}</Tag> </>}
+        {withRid && c.rid !== withRid && <><Tag dim data-ui="함께 봄 태그" title={t(`${projectName(c.rid, projects)}의 대화가 이 프로젝트를 함께 봅니다`, `A ${projectName(c.rid, projects)} conversation that also covers this project`)}>{t('함께 봄', 'Also here')}</Tag> </>}
         {c.local && <><Tag className="ac-here" data-ui="이 컴퓨터 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</Tag> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{c.machine ?? stateName(c)}
         {(c.added > 0 || c.removed > 0) && <> · <Delta added={c.added} removed={c.removed} /></>}
         {` · ${relativeTime(Date.parse(c.updated))}`}

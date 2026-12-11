@@ -553,7 +553,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-fbcard-field > input, .ac-fbcard-field > textarea { flex: 1; min-width: 0; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); }
 .ac-fbcard-field > textarea { resize: vertical; }
 .ac-fbcard .ac-card-row { margin-top: var(--sp-2); }
-/* 에이전트 칸 목록 아래 「보관한 대화」 접은 묶음, 함께 보는 대화의 「함께 봄」 태그 (명세 59) */
+/* 에이전트 칸 목록 아래 「보관한 대화」 접은 묶음 (명세 59) */
 .ac-archived { margin-top: var(--sp-2); }
 .ac-archived > .set-side { margin-top: var(--sp-1); }
-.ac-with { color: var(--text-2); }
