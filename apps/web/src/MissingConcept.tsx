@@ -3,6 +3,7 @@ import { api, conceptsApi, topicKey, type ConceptMissing, type ConceptSimilar, t
 import { TitleText } from './cardParts'
 import { useKnowledge } from './ConceptNotes'
 import { flash } from './flash'
+import { flashRelinked } from './relinkFlash'
 import { eulReul, josa, plural, t } from './i18n'
 import { go } from './router'
 import { Tag } from './parts/Tag'
@@ -57,25 +58,11 @@ export function MissingConcept({ name, info, rid, onChanged, renderNote }: {
     try {
       const r = await conceptsApi.relink({ from: name, to: to.id, notes: Object.fromEntries(data.concepts.map((c) => [c.id, c.hash])) })
       onChanged(); load()
-      const n = r.changed.length
-      const parts = [r.failed.length ? t(`${n}개 바뀜 · ${r.failed.length}개 실패`, `${n} changed · ${r.failed.length} failed`) : t(`노트 ${n}개의 링크를 [[${r.title}]]${josa(r.title, '로')} 바꿨습니다`, `Changed the links in ${plural(n, 'note')} to [[${r.title}]]`)]
-      if (r.locked.length) parts.push(t(`${r.locked.length}개는 잠겨 그대로`, `${r.locked.length} locked, left as is`))
-      if (r.unchanged.length) parts.push(t(`${r.unchanged.length}개는 바꿀 링크가 없음(코드 안 등)`, `${r.unchanged.length} had no link to change (inside code etc.)`))
-      const undo = r.undo
-      flash(parts.join(' · '), undo ? { label: t('되돌리기', 'Undo'), run: () => void undoRelink(undo) } : undefined, r.failed.length ? { error: true } : undefined)
+      flashRelinked(r, () => { onChanged(); load() })
     } catch (e) {
       // 409: 그 사이 바뀐 노트가 있어 아무것도 쓰지 않았다. 다시 읽어 다음 누름에 새 hash를 보낸다
       flash((e as Error).message, undefined, { error: true }); load()
     } finally { setBusy(null) }
-  }
-  const undoRelink = async (token: string) => {
-    try {
-      const u = await conceptsApi.undoRelink(token)
-      onChanged(); load()
-      flash([t(`노트 ${u.restored.length}개를 되돌렸습니다`, `Restored ${plural(u.restored.length, 'note')}`),
-        u.skipped.length && t(`${u.skipped.length}개는 그 사이 또 바뀌어 그대로`, `${u.skipped.length} changed again since, left as is`),
-        u.failed.length && t(`${u.failed.length}개 실패`, `${u.failed.length} failed`)].filter(Boolean).join(' · '), undefined, u.skipped.length || u.failed.length ? { error: true } : undefined)
-    } catch (e) { flash((e as Error).message, undefined, { error: true }) }
   }
   const relinkTip = (to: ConceptSimilar) => !writable.length
     ? t('바꿀 개념노트가 없습니다 (프로젝트 노트의 링크는 바꾸지 않습니다)', 'No concept notes to change (links in project notes are not changed)')

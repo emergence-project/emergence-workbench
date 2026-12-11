@@ -4,7 +4,7 @@ import { enc, json, req, send } from './http'
 import type { FileLastChange } from '@rw/core/contract/history'
 import type { LibraryGitPlan, LibraryGitStarted, LibraryRepo } from '@rw/core/contract/library'
 
-export type { CheckState, ConceptMd, ConceptSource, ConceptSources, ConceptRow, ConceptIssue, ConceptCheck, ConceptSort, ConceptTableRow, ConceptUse, IdCount, ConceptBrief, ConceptMissing, ConceptSimilar, ConceptLinker } from '@rw/core/contract/concepts'
+export type { CheckState, ConceptMd, ConceptSource, ConceptSources, ConceptRow, ConceptIssue, ConceptCheck, ConceptSort, ConceptTableRow, ConceptUse, IdCount, ConceptBrief, ConceptSameName, ConceptMissing, ConceptSimilar, ConceptLinker } from '@rw/core/contract/concepts'
 
 export type { LibraryGitPlan } from '@rw/core/contract/library'
 

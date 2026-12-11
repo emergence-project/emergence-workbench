@@ -49,6 +49,11 @@ export const DocHeadBody = z.object({
     summary: z.string().nullable().optional(),
     locked: z.boolean().optional(),
     review: DocReviewChoice.optional(),
+    /**
+     * 개념노트만: 다른 이름 목록을 이대로 (이름 바꾸기 되돌리기, 명세 83). 빈 목록이면 칸을 지운다.
+     * 보내지 않고 title만 바꾸면 서버가 옛 제목을 다른 이름에 더한다(링크가 계속 이어지게).
+     */
+    aliases: z.array(z.string()).optional(),
   }).strict(),
   baseHash: z.string(),
 }).strict()

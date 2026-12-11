@@ -172,3 +172,11 @@
 .cn-sim-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); }
 .cn-sim-summary { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-2); }
 .cn-sim-row > .btn { flex: none; }
+/* 읽는 화면 제목 누르면 이름 바꾸기 (명세 83) */
+.cn-head .cn-title-edit { cursor: text; border-radius: var(--r-sm); }
+.cn-head .cn-title-edit:hover { background: var(--bg-hover); }
+.cn-head .cn-title-input { align-self: stretch; max-width: 100%; margin: 0 0 var(--sp-1); font-size: var(--fs-xl); }
+.cn-renamed { flex-wrap: wrap; }
+.cn-renamed-n { font-weight: var(--fw-medium); }
+/* [[노트#절]]로 내려온 절 제목을 잠깐 표시 (명세 83) */
+.cn-body .ob-md :is(h2, h3).flash { animation: cn-flash 1.6s ease-out; border-radius: var(--r-xs); }

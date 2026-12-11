@@ -1709,5 +1709,11 @@
   "칠 허락 문장": "Sentence to type",
   "허락 문장 칸": "Approval sentence box",
   "무거운 허락 버튼": "Typed allow button",
-  "친 허락 문장": "Typed approval sentence"
+  "친 허락 문장": "Typed approval sentence",
+  "노트 제목": "Note title",
+  "이름 바꾼 알림": "Rename notice",
+  "링크를 새 이름으로": "Point links to the new name",
+  "이름 되돌리기": "Undo rename",
+  "같은 이름 묶음": "Same-name group",
+  "같은 이름 노트": "Same-name note"
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { WidgetAmount, WidgetPeriod, WidgetPlace, WidgetView } from '@rw/core'
 import { InfoOrAgent } from './AgentSide'
 import { createPortal } from 'react-dom'
-import { api, conceptsApi, learnApi, type ConceptBrief, type ConceptRow, type ConceptCheck, type ConceptIssue, type IdCount, type LibraryInfo, type SubjectCount } from './api'
+import { api, conceptsApi, learnApi, type ConceptBrief, type ConceptRow, type ConceptSameName, type ConceptCheck, type ConceptIssue, type IdCount, type LibraryInfo, type SubjectCount } from './api'
 import { useAgentEdits } from './projectQueries'
 import { askText } from './askText'
 import { conceptCounts, pushRecent, readOpened, useKnowledge } from './ConceptNotes'
@@ -50,6 +50,7 @@ export function KnowledgeHome({ info, rightOpen = true, layout, onLayout, onChan
     ...EDIT_ROWS.map((r) => ({ key: r.key, label: r.label, text: r.name, tip: r.tip, count: edits[r.key], go: () => go({ page: 'review', scope: 'library' }) })),
     ...CHECK.map((c) => ({ key: c.key, label: c.label, text: c.name, tip: c.tip, count: c.of(brief).count, go: () => showKnowledgeList({ check: c.key as ConceptCheck, showEmpty: true }, { fresh: true }) })),
     unreadRow(brief.check.unreadFiles),
+    sameNameRow(brief.check.sameNames),
   ]
   const stats: StatRow[] | null = brief && STATS.map((c) => ({ key: c.key, label: c.label, text: c.name, tip: c.tip, count: c.of(brief).count, go: () => showKnowledgeList({ issue: c.key as ConceptIssue, showEmpty: true }, { fresh: true }) }))
 
@@ -161,6 +162,25 @@ function unreadRow(files: string[]): StatRow {
     detail: <>
       {files.map((f) => <code key={f}>concepts/{f}</code>)}
       <p>{t('개념노트 파일 이름은 영문 · 숫자로 시작하고 영문 · 숫자 · . _ - 만 씁니다.', 'A concept note file name starts with a letter or digit and uses only letters, digits, ".", "_" and "-".')}</p>
+    </>,
+  }
+}
+
+/**
+ * 점검: 같은 이름 (명세 83). 둘 이상의 노트가 같은 이름(제목 · 다른 이름 · 파일 이름)을 쓰면 [[그 이름]]은 그 가운데 한 노트만 연다.
+ * 고르는 차례는 바꾸지 않고, 어느 노트가 열리는지 알린다. 노트 이름을 누르면 그 노트로
+ */
+const HOW: Record<ConceptSameName['notes'][number]['how'], string> = { title: t('제목', 'title'), alias: t('다른 이름', 'alias'), id: t('파일 이름', 'file name') }
+function sameNameRow(groups: ConceptSameName[]): StatRow {
+  return {
+    key: 'sameNames', label: '같은 이름', text: t('같은 이름', 'Same name'), count: groups.length, go: () => {},
+    tip: t('둘 이상의 노트가 같은 이름을 씁니다. [[그 이름]]은 그 가운데 한 노트만 엽니다', 'Two or more notes use the same name. [[That name]] opens only one of them'),
+    detail: <>
+      {groups.map((g) => <div key={g.name} className="kh-same" data-ui="같은 이름 묶음" data-ui-item={g.name}>
+        「{g.name}」 — {g.notes.map((n, i) => <span key={n.id}>{i > 0 && ' · '}<TextButton sm data-ui="같은 이름 노트" onClick={() => go({ page: 'library', topic: n.id })}>{n.title}</TextButton>
+          {' '}({HOW[n.how]}{n.opens ? t(', 링크가 여는 노트', ', the link opens this') : ''})</span>)}
+      </div>)}
+      <p>{t('[[이름]]은 제목 → 다른 이름 → 파일 이름 차례로 맞는 노트 하나를 엽니다. 다른 노트를 열려면 그 노트의 다른 이름을 바꾸거나 링크를 그 노트의 제목으로 고칩니다.', '[[name]] opens one matching note, by title, then alias, then file name. To open another note, change its alias or point the link to its title.')}</p>
     </>,
   }
 }

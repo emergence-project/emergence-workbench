@@ -133,6 +133,14 @@ export const CommonRules = z.object({ rules: RuleFile.nullable() }).strict()
 
 /** 수와 id 목록 */
 export const IdCount = z.object({ count: z.number(), ids: z.array(z.string()) }).strict()
+/**
+ * 같은 이름 (명세 83): 둘 이상의 노트가 같은 이름(제목 · 다른 이름 · 파일 이름, 링크와 같은 key)을 쓴다.
+ * [[이름]]은 그중 한 노트만 연다(opens). how는 그 노트에서 이 이름이 무엇인지
+ */
+export const ConceptSameName = z.object({
+  name: z.string(),
+  notes: z.array(z.object({ id: z.string(), title: z.string(), how: z.enum(['title', 'alias', 'id']), opens: z.boolean() }).strict()),
+}).strict()
 export const ConceptBrief = z.object({
   total: z.number(),
   /** 최근 고친 개념노트 */
@@ -145,6 +153,8 @@ export const ConceptBrief = z.object({
     draftsToReview: IdCount.extend({ concepts: z.array(z.string()) }).strict(),
     /** 이름 규칙에 맞지 않아 색인이 읽지 않은 concepts/ 안 파일 이름 (명세 54 · B) */
     unreadFiles: z.array(z.string()),
+    /** 같은 이름을 쓰는 노트 묶음 (명세 83). 링크가 고르는 차례는 바꾸지 않고 알리기만 한다 */
+    sameNames: z.array(ConceptSameName),
   }).strict(),
   /** 통계(이상, 에이전트 차례) */
   stats: z.object({ empty: IdCount, emptySection: IdCount, todo: IdCount, brokenLink: IdCount, noSource: IdCount, unknownCite: IdCount }).strict(),
@@ -221,6 +231,7 @@ export type ConceptRules = z.infer<typeof ConceptRules>
 export type CommonRules = z.infer<typeof CommonRules>
 export type IdCount = z.infer<typeof IdCount>
 export type ConceptBrief = z.infer<typeof ConceptBrief>
+export type ConceptSameName = z.infer<typeof ConceptSameName>
 export type ConceptBibEntry = z.infer<typeof ConceptBibEntry>
 export type ConceptSource = z.infer<typeof ConceptSource>
 export type ConceptSources = z.infer<typeof ConceptSources>

@@ -75,12 +75,12 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
     if (n && await head({ locked: true }, n)) onSaved(t('다시 잠갔습니다', 'Locked again'))
   }
 
-  /** 이름 바꾸기. 바꿨으면 새 노트(프로젝트 노트는 폴더가 옮겨 doc이 바뀔 수 있다) */
-  const rename = async (draft: string | null): Promise<NoteDoc | null> => {
+  /** 이름 바꾸기. 바꿨으면 새 노트(프로젝트 노트는 폴더가 옮겨 doc이 바뀔 수 있다). say=false면 알림을 화면이 따로 그린다 */
+  const rename = async (draft: string | null, say = true): Promise<NoteDoc | null> => {
     const name = draft?.replace(/\s+/g, ' ').trim()
     if (!d || !name || name === d.title) return null
     const next = await head({ title: name })
-    if (next) onSaved(t(`이름을 "${name}"${josa(name, '로')} 바꿨습니다`, `Renamed to "${name}"`))
+    if (next && say) onSaved(t(`이름을 "${name}"${josa(name, '로')} 바꿨습니다`, `Renamed to "${name}"`))
     return next
   }
 

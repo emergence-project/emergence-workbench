@@ -108,7 +108,9 @@ export function relinkConcepts(lib: string | undefined, index: ConceptIndex | nu
   index?.refresh(true)
   const hit = index?.resolve(title)
   if (hit && hit.id !== input.to) throw new WorkbenchError(400, t(`[[${title}]]은 다른 노트(${hit.id})를 가리켜 바꾸지 않음`, `[[${title}]] points to another note (${hit.id})`))
-  if (index?.resolve(input.from)) throw new ConflictError(t(`그 사이 「${input.from}」 노트가 생겨 바꾸지 않았습니다. 다시 열어 주세요`, `A note named "${input.from}" now exists, so nothing was changed. Open it again`), '')
+  // 이름을 바꾼 노트(옛 제목이 다른 이름으로 남음, 명세 83)는 옛 이름이 그 노트 자신을 가리키니 바꿔도 된다
+  const now = index?.resolve(input.from)
+  if (now && now.id !== input.to) throw new ConflictError(t(`그 사이 「${input.from}」 노트가 생겨 바꾸지 않았습니다. 다시 열어 주세요`, `A note named "${input.from}" now exists, so nothing was changed. Open it again`), '')
   // 쓰기 전에 모두 대 본다: 하나라도 그 사이 바뀌었으면 아무것도 쓰지 않는다
   const read: { id: string; file: string; raw: string }[] = []
   for (const [id, hash] of Object.entries(input.notes)) {

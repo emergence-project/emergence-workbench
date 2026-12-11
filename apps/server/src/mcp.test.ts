@@ -255,6 +255,34 @@ describe('MCP 입구 (읽기)', () => {
     expect(textOf(refused)).toContain('428')
   })
 
+  it('edit_concept의 title은 노트 문서 경로로 이름을 바꾸고, 확인한 노트는 사용자 뜻을 받은 뒤에만 (명세 83)', async () => {
+    const run = async (review: string, args: Record<string, unknown>) => {
+      const sent: { method: string; url: string; body?: unknown }[] = []
+      const fake = (async (input: string | URL, init?: RequestInit) => {
+        sent.push({ method: init?.method ?? 'GET', url: String(input), ...(init?.body !== undefined && { body: JSON.parse(String(init.body)) }) })
+        if (String(input).includes('/agent-edits/write')) return new Response(JSON.stringify({ ok: true, hash: 'h2', changes: 1 }), { status: 200 })
+        if (String(input).includes('/docs/body')) return new Response(JSON.stringify({ title: 'Old', review, headHash: 'h1' }), { status: 200 })
+        return new Response(JSON.stringify({ title: 'New' }), { status: 200 })
+      }) as typeof fetch
+      const r = await (await connect(fake)).callTool({ name: 'edit_concept', arguments: { id: 'berry', baseHash: 'h1', ...args } })
+      return { r, sent }
+    }
+    const renamed = await run('none', { title: 'New' })
+    expect(textOf(renamed.r)).toContain('[[Old]] links still open this note')
+    expect(renamed.sent.at(-1)).toEqual({ method: 'PATCH', url: 'http://127.0.0.1:1/api/researches/_library/docs/head', body: { doc: 'berry', patch: { title: 'New' }, baseHash: 'h1' } })
+    // 본문을 고친 뒤 바꾸면 고친 뒤 hash로
+    const both = await run('none', { title: 'New', edits: [{ old: 'a', new: 'b', reason: '오타' }] })
+    expect(both.sent.map((x) => x.method)).toEqual(['POST', 'GET', 'PATCH'])
+    expect((both.sent[2]!.body as { baseHash: string }).baseHash).toBe('h2')
+    const checked = await run('ok', { title: 'New' })
+    expect(checked.r.isError).toBe(true)
+    expect(checked.sent.some((x) => x.method === 'PATCH')).toBe(false)
+    expect((await run('ok', { title: 'New', approved: true })).sent.at(-1)!.method).toBe('PATCH')
+    const nothing = await run('none', {})
+    expect(nothing.r.isError).toBe(true)
+    expect(nothing.sent).toEqual([])
+  })
+
   it('바꾼 곳마다 reason이 없으면 보내지 않는다', async () => {
     const sent: unknown[] = []
     const c = await connect((async () => { sent.push(1); return new Response('{}') }) as typeof fetch)

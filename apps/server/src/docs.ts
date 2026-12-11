@@ -4,7 +4,7 @@ import { LIBRARY_RID, topicKey } from '@rw/core'
 import type { DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc } from '@rw/core/contract/docs'
 import { bodyHits } from './bodyHits.js'
 import type { ConceptIndex } from './conceptIndex.js'
-import { CONCEPTS_DIR, MEMO_SUFFIX, noteFile, patchFrontmatter, readConceptMd, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
+import { CONCEPTS_DIR, MEMO_SUFFIX, metaOf, noteFile, patchFrontmatter, readConceptMd, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { listNotes, noteBodies, noteBody, noteLinks, notesLinkingName, writeNoteHead } from './noteList.js'
 import { listTrash, listTrashIn, restoreFiles, restoreNote, trashFiles, trashNote } from './noteTrash.js'
@@ -95,7 +95,19 @@ export function noteFileLocked(wb: Workbench, file: string): boolean {
   return listNotes(wb).some((r) => r.file === norm && r.locked === true)
 }
 
-export interface DocHeadPatch { title?: string; summary?: string | null; locked?: boolean; review?: DocReviewChoice }
+export interface DocHeadPatch { title?: string; summary?: string | null; locked?: boolean; review?: DocReviewChoice; aliases?: string[] }
+
+/**
+ * 개념노트 이름 바꾸기의 다른 이름 (명세 83): 새 제목은 다른 이름에서 빼고, 옛 제목은 더한다.
+ * 그래서 [[옛 제목]] 링크가 같은 노트로 계속 이어진다. 머리말에 title이 없던 노트(옛 제목 = 파일 이름)는 파일 이름이 이미 링크를 받으니 더하지 않는다.
+ * 같은지는 링크와 같은 key(topicKey)로 본다.
+ */
+export function renamedAliases(aliases: string[], oldTitle: string | null, title: string): string[] {
+  const key = topicKey(title)
+  const out = aliases.filter((a) => topicKey(a) !== key)
+  if (oldTitle && topicKey(oldTitle) !== key && !out.some((a) => topicKey(a) === topicKey(oldTitle))) out.push(oldTitle)
+  return out
+}
 
 /** 머리말 고치기: 보낸 칸만. baseHash는 NoteDoc.headHash */
 export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch, baseHash: string): NoteDoc {
@@ -106,14 +118,26 @@ export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: D
       if (!title) throw new WorkbenchError(400, t('이름이 비었음', 'The name is empty'))
       if (title.length > 120) throw new WorkbenchError(400, t('이름은 120자까지', 'Names are up to 120 characters'))
     }
+    const aliases = patch.aliases?.map((a) => a.replace(/\s+/g, ' ').trim()).filter(Boolean)
     patchFrontmatter(place.lib, doc, baseHash, (d, body) => {
-      if (title !== undefined) d.set('title', title)
+      const js: unknown = d.toJS()
+      const fm: Record<string, unknown> = js && typeof js === 'object' && !Array.isArray(js) ? Object.fromEntries(Object.entries(js)) : {}
+      const now = metaOf(fm, doc)
+      if (title !== undefined && title !== now.title) {
+        // 잠긴 노트는 이름도 바꾸지 않는다 (명세 83): 잠금을 풀거나 연필로 고치는 동안 바꾼다.
+        // 같은 patch에 locked를 적어 보내면(사람이 잠금을 정한 되돌리기) 그대로 따른다
+        if (now.locked && patch.locked === undefined) throw new WorkbenchError(423, t('잠긴 노트는 이름을 바꾸지 않음. 잠금을 먼저 풀어 주세요', 'Locked notes are not renamed. Unlock it first'))
+        d.set('title', title)
+        if (!aliases) setAliases(d, renamedAliases(now.aliases, typeof fm.title === 'string' && fm.title.trim() ? now.title : null, title))
+      } else if (title !== undefined) d.set('title', title)
+      if (aliases) setAliases(d, aliases)
       if (patch.summary !== undefined) { const s = (patch.summary ?? '').trim(); if (s) d.set('summary', s); else d.delete('summary') }
       if (patch.locked !== undefined) { if (patch.locked) d.set('locked', true); else d.delete('locked') }
       if (patch.review !== undefined) setReview(d, patch.review, body)
     })
     return readDoc(place, rid, doc)
   }
+  if (patch.aliases !== undefined) throw new WorkbenchError(400, t('다른 이름은 개념노트만 가짐', 'Only concept notes have aliases'))
   const wb = place.wbOf(rid)
   const { row } = mdNote(wb, doc)
   const next = writeNoteHead(wb, row.file, {
@@ -125,7 +149,14 @@ export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: D
   return readDoc(place, rid, next.file)
 }
 
+/** 다른 이름 칸: 빈 목록이면 칸을 지운다 */
+function setAliases(d: YAML.Document, aliases: string[]): void {
+  if (aliases.length) d.set('aliases', d.createNode(aliases))
+  else d.delete('aliases')
+}
+
 /** 이 노트를 [[링크]]한 노트 수: 개념노트는 다른 개념노트와 모든 프로젝트 노트, 프로젝트 노트는 그 프로젝트의 노트 (지우기 전에 보인다) */
+
 export function docBacklinks(place: DocPlace, registry: Registry, index: ConceptIndex | null, rid: string, doc: string): number {
   if (isLibrary(rid)) {
     const c = readConceptMd(place.lib, doc)

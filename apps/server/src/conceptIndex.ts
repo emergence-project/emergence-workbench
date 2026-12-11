@@ -27,7 +27,8 @@ import { firstSentence, parseKnowledgeMarkdown, topicKey, wikiTargets, type Pars
 export type ConceptFilter = 'all' | 'unfinished' | 'checked'
 
 export type { ConceptRow, ConceptTableRow, ConceptCheck, ConceptSort } from '@rw/core/contract/concepts'
-import type { ConceptCheck, ConceptIssue as ContractIssue, ConceptRow, ConceptSort, ConceptTableRow } from '@rw/core/contract/concepts'
+import type { ConceptCheck, ConceptIssue as ContractIssue, ConceptRow, ConceptSameName, ConceptSort, ConceptTableRow } from '@rw/core/contract/concepts'
+import { sameNameGroups } from './conceptSameNames.js'
 
 export const ISSUE_SQL = {
   empty: 'n.is_empty = 1',
@@ -428,6 +429,12 @@ export class ConceptIndex {
     this.refresh()
     const r = this.db.prepare('SELECT n.* FROM names m JOIN notes n ON n.id = m.id WHERE m.key = ? ORDER BY m.rank LIMIT 1').get(key) as Record<string, unknown> | undefined
     return r ? rowOf(r) : null
+  }
+
+  /** 같은 이름 (명세 83): 둘 이상의 노트가 같은 이름을 쓰는 묶음 (conceptSameNames.ts) */
+  sameNames(): ConceptSameName[] {
+    this.refresh()
+    return sameNameGroups(this.db)
   }
 
   /** 이 이름을 본문 [[링크]] · 머리말 related로 가리키는 노트 (없는 개념노트 화면의 「가리키는 곳」) */

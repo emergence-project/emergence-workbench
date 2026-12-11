@@ -1,14 +1,15 @@
 import { SUBJECTS_CHANGED } from './SubjectPicker'
 import { subjectsApi, type SubjectCount } from './api/subjects'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { conceptsApi, knowledgeApi, topicKey, type ConceptMd, type ConceptRow, type ConceptSources, type KnowledgeInfo, type KnowledgeTopic, type LibraryInfo } from './api'
+import { conceptsApi, docsApi, knowledgeApi, topicKey, type ConceptMd, type ConceptRow, type ConceptSources, type KnowledgeInfo, type KnowledgeTopic, type LibraryInfo } from './api'
 import { useConceptMacros } from './conceptMacros'
 import { useFigureUrl } from './figureEmbed'
 import { ConceptEditor } from './ConceptEditor'
 import { useStudyBooks } from './Study'
 import { Icon } from './icons'
 import { type RenderOptions } from './ObsidianMarkdown'
-import { go, type Route } from './router'
+import { go, parseRoute, ROUTE_AGAIN, type Route } from './router'
+import { scrollToSection, splitLinkTarget } from './noteSection'
 import { ConceptRecords, ConceptRecordsPanel, setShownConcept } from './ConceptRecords'
 import { onOutside } from './autosave'
 import { useNoteEdit } from './noteEdit'
@@ -26,7 +27,7 @@ import { LIBRARY_SCOPE } from './SuggestionReview'
 import { useReviewTargetOwner } from './suggestionView'
 import { SideTabs } from './SectionToc'
 import { SideResize } from './sideWidth'
-import { t } from './i18n'
+import { eulReul, josa, t } from './i18n'
 import { obj, store, strings } from './store'
 export { sourceUrl, citeLabel, ConceptSidePanel } from './ConceptNoteSide'
 import { type ReviewChoice, type DocState, ConceptDocInfo, citeLabel, ConceptSourcesList, ConceptSidePanel, conceptFile } from './ConceptNoteSide'
@@ -36,7 +37,9 @@ import { NoteTitleInput } from './NoteToolbar'
 import { useDocTools } from './docTools'
 import { NoteHistoryBody, pickedFor, useNoteHistory } from './NoteHistory'
 import { dropNoteTitle } from './noteNumbers'
-import { TextButton } from './parts/Button'
+import { Button, TextButton } from './parts/Button'
+import { flash } from './flash'
+import { flashRelinked } from './relinkFlash'
 
 /**
  * 개념노트 (2026-10-04 재설계, shared-library/concepts/*.md).
@@ -216,6 +219,8 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
  * rid를 주면 (프로젝트 탭) 그 프로젝트 전체를 이 개념에 잇거나 끊을 수 있고, 본문의 [[링크]]도 프로젝트 탭으로 연다.
  */
 const CONCEPT_SLOTS: RightMode[] = ['info', 'records', 'agent']
+/** 읽는 본문의 절 제목 (목차와 [[노트#절]]) */
+const SECTION_HEADINGS = '.cn-body .ob-md h2, .cn-body .ob-md h3'
 
 export function ConceptNoteView({ id, info, rid, project, side = 'inline', rightOpen = true, tocOwner = null, onChanged, onSaved }: {
   id: string; info: LibraryInfo | null; rid?: string; project?: string
@@ -248,7 +253,25 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     },
   })
   const { saver, state: save, editing, notice, setNotice } = edit
-  useNoteSections(scroller, editing ? null : tocOwner, note?.body ?? '', '.cn-body .ob-md h2, .cn-body .ob-md h3')
+  useNoteSections(scroller, editing ? null : tocOwner, note?.body ?? '', SECTION_HEADINGS)
+  // [[노트#절]]로 열었으면 그 절까지 내린다 (명세 83). 같은 주소 · 같은 절은 한 번만 (저장하며 다시 읽어도 그대로), 못 찾으면 맨 위
+  const sectionDone = useRef<string | null>(null)
+  const hasNote = !!note
+  useEffect(() => {
+    if (!hasNote || editing) return
+    const toSection = () => {
+      const r = parseRoute(location.hash)
+      const section = (r.page === 'concept' && r.id === id) || (r.page === 'library' && r.topic === id) ? r.section : undefined
+      if (!section || sectionDone.current === `${id}#${section}`) return
+      sectionDone.current = `${id}#${section}`
+      requestAnimationFrame(() => scrollToSection(scroller.current, SECTION_HEADINGS, section))
+    }
+    toSection()
+    const again = () => { sectionDone.current = null; toSection() }
+    window.addEventListener('hashchange', again)
+    window.addEventListener(ROUTE_AGAIN, again)
+    return () => { window.removeEventListener('hashchange', again); window.removeEventListener(ROUTE_AGAIN, again) }
+  }, [hasNote, editing, id])
   const render = useConceptRender()
   // 사이드바를 닫아 두어도 오른쪽 레일이 이 화면의 칸(정보 · 기록 · 에이전트)을 보인다
   useRightSlotsOwner(side === 'inline' ? CONCEPT_SLOTS : null)
@@ -304,14 +327,47 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     setInitial(n.body)
     edit.start(n.meta.title, true)
   }
+  /** 방금 바꾼 이름 (명세 83): 머리줄 아래 알림 줄에 옛 이름 · 그 이름을 링크한 노트 · 되돌리기를 보인다 */
+  const [renamed, setRenamed] = useState<Renamed | null>(null)
+  /** 읽는 화면에서 제목을 누르면 고치는 글 (Enter · 칸을 떠나면 저장, Esc 취소) */
+  const [titleDraft, setTitleDraft] = useState<string | null>(null)
+  const renameTo = async (draft: string | null) => {
+    if (!note) return
+    const before = { title: note.meta.title, aliases: note.meta.aliases }
+    const next = await tools.rename(draft, false)
+    if (!next) return
+    onChanged()
+    // 옛 이름을 링크한 라이브러리 개념노트 (이 노트 자신은 빼고). 읽지 못하면 수 없이 알린다
+    const miss = await conceptsApi.missing(before.title).catch(() => null)
+    const linkers = (miss?.concepts ?? []).filter((c) => c.id !== id)
+    setRenamed({ from: before.title, to: next.title, aliases: before.aliases, notes: Object.fromEntries(linkers.map((c) => [c.id, c.hash])), locked: linkers.filter((c) => c.locked).length, counted: !!miss })
+  }
   const finish = () => edit.finish(async (draft) => {
     onChanged()
-    await tools.rename(draft)
+    await renameTo(draft)
     await tools.endEdit()
   })
+  /** 되돌리기: 옛 제목과 옛 다른 이름 그대로 (잠긴 노트는 잠금을 그대로 두고) */
+  const undoRename = async (r: Renamed) => {
+    const cur = await tools.reload()
+    if (!cur) return
+    try {
+      await docsApi(LIBRARY_RID).setHead(id, { title: r.from, aliases: r.aliases, ...(cur.locked && { locked: true }) }, cur.headHash)
+      setRenamed(null); onChanged(); void reload(); void tools.reload()
+      onSaved(t(`이름을 "${r.from}"${josa(r.from, '로')} 되돌렸습니다`, `Renamed back to "${r.from}"`))
+    } catch (e) { flash(e instanceof Error ? e.message : String(e), undefined, { error: true }); void tools.reload() }
+  }
+  /** 링크를 새 이름으로: 옛 이름을 링크한 라이브러리 개념노트만 고친다 (「링크를 이 노트로」와 같은 일) */
+  const relinkRenamed = async (r: Renamed) => {
+    try {
+      const res = await conceptsApi.relink({ from: r.from, to: id, notes: r.notes })
+      setRenamed({ ...r, notes: {}, locked: 0 }); onChanged()
+      flashRelinked(res, onChanged)
+    } catch (e) { flash(e instanceof Error ? e.message : String(e), undefined, { error: true }) }
+  }
   const discardAndReload = () => { edit.setEditing(false); void conceptsApi.read(id).then((n) => { saver.load(n.body, n.hash); adopt(n); setNotice(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.')) }, (e: Error) => setNotice(e.message)) }
   // 다른 노트로 가면 고치기를 끝낸다 (고치던 것은 저장기가 내려가며 저장한다)
-  useEffect(() => { edit.setEditing(false); setNotice(null) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { edit.setEditing(false); setNotice(null); setRenamed(null); setTitleDraft(null) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   /** 본문의 [[링크]]를 누르면 그 개념으로(프로젝트 탭이면 프로젝트 안에서), [@인용]을 누르면 출처로 */
   const follow = (e: React.MouseEvent) => {
     // [1]을 누르면 아래 출처 목록의 그 줄로 (10/4 사용자: 출처로 간 뒤 거기서 논문을 연다)
@@ -324,11 +380,14 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       li?.classList.remove('flash'); void li?.offsetWidth; li?.classList.add('flash')
       return
     }
-    const target = (e.target as HTMLElement).closest('.ob-link')?.getAttribute('title')?.replace(/#.*$/, '').split('/').pop()
-    if (!target) return
+    const link = (e.target as HTMLElement).closest('.ob-link')?.getAttribute('title')
+    if (!link) return
+    // [[노트#절]]은 그 절까지 내린다 (명세 83). [[#절]]은 이 노트 안에서
+    const { target, section } = splitLinkTarget(link)
+    if (!target) { if (section) scrollToSection(scroller.current, SECTION_HEADINGS, section); return }
     // 개념노트는 색인에서 찾고, 없으면 아직 옮기지 않은 Study 노트에서 (Study 노트는 지식 화면에만 있다)
     void conceptsApi.resolve(target).then((r) => {
-      if (r) return go(rid ? { page: 'concept', rid, id: r.id } : { page: 'library', topic: r.id })
+      if (r) return go(rid ? { page: 'concept', rid, id: r.id, ...(section && { section }) } : { page: 'library', topic: r.id, ...(section && { section }) })
       const k = topicKey(target)
       const hit = data?.topics.find((t) => t.names.includes(k))
       if (hit) go({ page: 'library', topic: hit.key })
@@ -349,8 +408,10 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const confirmation = <span className="cn-confirm" title={note.checked === 'changed' ? t('확인 뒤 고침 — 본문을 다시 확인해 주세요', 'Edited after review. Please review the text again') : undefined}><i className="mark-ico" aria-hidden>{note.checked === 'ok' ? Icon.check : Icon.unchecked}</i>{note.checked === 'ok' ? t('확인함', 'Reviewed') : t('확인 전', 'Not reviewed')}</span>
   const status = <>{confirmation}{tools.lockTag}</>
   const shownBody = dropNoteTitle(note.body, m.title)
+  const lockedNow = tools.doc?.locked ?? m.locked
   return (
     <NoteScreen ui="개념노트" className={`cn-doc${side === 'inline' && rightOpen ? ' cn-with-side' : ''}`} notice={notice} onCloseNotice={() => setNotice(null)}
+      banner={renamed && <RenamedBanner r={renamed} busy={tools.busy} onRelink={() => void relinkRenamed(renamed)} onUndo={() => void undoRename(renamed)} onClose={() => setRenamed(null)} />}
       // 프로젝트 탭: 문서 정보는 앱 오른쪽 사이드바 "정보" 맨 위에 (ConceptSidePanel의 slot)
       tocOwner={side === 'external' ? tocOwner : null} side={side === 'external' && <ConceptDocInfo id={id} doc={doc} />}
       toolbar={{
@@ -369,7 +430,12 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
           : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={options} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} editView={edit.view}
             onChange={(body) => saver.edit(body)} onSave={(body) => { saver.edit(body); void edit.saveNow() }} onCancel={() => void finish()} /></ConceptRecords> : <div ref={bodyEl} className="page-body cn-body">
           <header className="cn-head">
-          <h1 className="h-title">{m.title}</h1>
+          {titleDraft !== null
+            ? <ConceptTitleInput value={titleDraft} onDone={(v) => { setTitleDraft(null); if (v !== null) void renameTo(v) }} />
+            : lockedNow
+              ? <h1 className="h-title" data-ui="노트 제목" title={t('잠긴 노트는 제목을 바꾸지 않습니다', 'Locked notes are not renamed')}>{m.title}</h1>
+              : <h1 className="h-title cn-title-edit" data-ui="노트 제목" title={t('눌러서 이름 바꾸기', 'Click to rename')} role="button" tabIndex={0}
+                  onClick={() => setTitleDraft(m.title)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setTitleDraft(m.title) } }}>{m.title}</h1>}
           </header>
           <ConceptRecords note={note} shown={shownBody}><NoteMarkdown text={shownBody} options={options} asset={conceptsApi.assetUrl} /></ConceptRecords>
           {/* 내 문단에 대한 에이전트 제안: 고칠 문단의 하이라이트와 「제안 n」 태그 (연구노트와 같은 부품, 12/1) */}
@@ -395,4 +461,45 @@ function RevealSide() {
   const mark = useRef<HTMLSpanElement>(null)
   useEffect(() => { if (Date.now() - railPressed < 1500) mark.current?.parentElement?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [mode])
   return <span ref={mark} hidden />
+}
+
+/** 이름을 바꾼 뒤 알림 (명세 83) */
+interface Renamed {
+  from: string; to: string
+  /** 바꾸기 전 다른 이름 (되돌리기) */
+  aliases: string[]
+  /** 옛 이름을 링크한 라이브러리 개념노트 {id: hash} (「링크를 새 이름으로」에 보낸다) */
+  notes: Record<string, string>
+  /** 그 가운데 잠긴 노트 수 (그대로 둔다) */
+  locked: number
+  /** 링크한 노트를 셌는가 (못 읽었으면 수를 말하지 않는다) */
+  counted: boolean
+}
+
+/** 머리줄 아래 알림 줄: 옛 이름이 다른 이름으로 남아 링크가 이어진다는 것, 옛 이름을 링크한 노트 수, 링크를 새 이름으로 · 되돌리기 */
+function RenamedBanner({ r, busy, onRelink, onUndo, onClose }: { r: Renamed; busy: boolean; onRelink(): void; onUndo(): void; onClose(): void }) {
+  const n = Object.keys(r.notes).length
+  const writable = n - r.locked
+  return (
+    <div className="banner cn-renamed" data-ui="이름 바꾼 알림" role="status">
+      <span>{t(`제목을 바꿨습니다. 옛 이름 「${r.from}」${josa(r.from, '은')} 다른 이름에 더해 링크가 계속 이어집니다.`, `Renamed. The old name "${r.from}" was added to the aliases, so links keep working.`)}
+        {r.counted && n > 0 && <b className="cn-renamed-n">{' '}{t(`옛 이름을 링크한 개념노트 ${n}개`, `${n} concept note${n === 1 ? '' : 's'} link the old name`)}{r.locked ? t(` (잠김 ${r.locked})`, ` (${r.locked} locked)`) : ''}</b>}</span>
+      <span className="sp" />
+      {r.counted && writable > 0 && <Button sm data-ui="링크를 새 이름으로" disabled={busy}
+        title={t(`라이브러리 개념노트의 [[${r.from}]]${eulReul(r.from)} [[${r.to}]]${josa(r.to, '로')} 고칩니다. 프로젝트 노트는 그대로 둡니다`, `Changes [[${r.from}]] to [[${r.to}]] in library concept notes. Project notes stay as they are`)}
+        onClick={onRelink}>{t('링크를 새 이름으로', 'Point links to the new name')}</Button>}
+      <Button sm data-ui="이름 되돌리기" disabled={busy} onClick={onUndo}>{t('되돌리기', 'Undo')}</Button>
+      <Button ghost sm onClick={onClose}>{t('닫기', 'Close')}</Button>
+    </div>
+  )
+}
+
+/** 읽는 화면의 제목 칸: Enter나 칸을 떠나면 바꾸고, Esc는 취소 (대화 제목 칸과 같은 손놀림) */
+function ConceptTitleInput({ value, onDone }: { value: string; onDone(title: string | null): void }) {
+  const [text, setText] = useState(value)
+  const done = useRef(false)
+  const end = (v: string | null) => { if (done.current) return; done.current = true; onDone(v !== null && v.trim() && v.trim() !== value ? v.trim() : null) }
+  return <input className="note-title-input cn-title-input" data-ui="노트 이름" autoFocus aria-label={t('노트 이름', 'Note name')} value={text} maxLength={120}
+    onFocus={(e) => e.currentTarget.select()} onChange={(e) => setText(e.target.value)} onBlur={() => end(text)}
+    onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); end(text) } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(null) } }} />
 }
