@@ -13,7 +13,7 @@ const HOOK = '.claude/hooks/protect-shell.mjs'
 const settings = JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8'))
 const paths = protectedFromAsk(settings.permissions.ask)
 const HOME = '/Users/me'
-const matches = makeMatcher(paths, { home: HOME, root: '/repo' })
+const matches = makeMatcher(paths, { home: HOME, root: '/repo', fsRoot: root })
 const asks = (cmd, o) => judgeCommand(cmd, matches, o) !== null
 
 test('보호 경로는 묻기 규칙에서 읽는다 (목록은 하나)', () => {
@@ -95,6 +95,14 @@ test('셸로 보호 경로를 고치면 묻는다', () => {
     'fd -e md -x sed -i s/a/b/',
     'git ls-files | parallel sed -i s/a/b/',
     'cp -r /tmp/bk/. .',
+    // 12/11 3차 독립 검토
+    'git diff --name-only origin/main | xargs prettier --write',
+    "git grep -l 'scripts/old.mjs' | xargs sed -i 's#scripts/old.mjs#scripts/new.mjs#g'",
+    'git ls-files | grep -v node_modules/ | xargs sed -i s/a/b/',
+    "sed -i s/a/b/ $(git ls-files ':!:apps/web/*')",
+    'cp /tmp/CLAUDE.md .',
+    'cp /tmp/decisions.md .agents/',
+    "bash -c 'rm -rf .agents'",
   ]) assert.ok(asks(cmd), cmd)
 })
 
@@ -149,9 +157,17 @@ test('읽기와 보통 일은 묻지 않는다', () => {
     'cp /tmp/x.ts apps/web/',
     'mv foo.mjs scripts/',
     'mkdir -p apps/web/src/about',
-    'sed -i s/a/b/ $(git ls-files apps/web/src/lib)',
+    'sed -i s/a/b/ $(git ls-files apps/web/src/api)',
     'cd /tmp && rm -rf *',
     'cat $(git ls-files)',
+    // 12/11 3차 독립 검토: 파일 목록이 아닌 치환
+    'kill $(lsof -ti:3000)',
+    'PID=$(pgrep -f vite); kill $PID',
+    "node -e 'console.log(`v ${process.version}`)'",
+    'TMP=$(mktemp); echo x > $TMP',
+    'git checkout -b fix/$(date +%m%d)',
+    'lsof -ti:3000 | xargs kill -9',
+    'git diff --name-only origin/main -- apps/web/src/api | xargs prettier --write',
   ]) assert.ok(!asks(cmd), cmd)
 })
 

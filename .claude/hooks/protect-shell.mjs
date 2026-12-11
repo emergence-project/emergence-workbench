@@ -204,7 +204,7 @@ const ROOT_WORDS = new Set(['*'])
  * 낱말 하나가 보호 경로를 가리킬 수 있는지 보는 함수. ctx.prefix: 셸이 선 자리의 저장소 기준 경로 ('' 맨 위, null 모름). 상대 경로는 그 자리에서 잰다.
  * protectedOnly: 보호 경로(와 그 아래)만 본다 (cd가 보호 폴더 안으로 들어가는지 볼 때).
  */
-export function makeMatcher(paths, { home = os.homedir(), root = '' } = {}) {
+export function makeMatcher(paths, { home = os.homedir(), root = '', fsRoot = root } = {}) {
   const ps = paths.map((p) => p.toLowerCase())
   const pSegsList = ps.map((p, n) => ({ segs: p.split('/'), dir: !/\.[a-z]+$/.test(paths[n]) || paths[n].endsWith('/') }))
   const parents = parentsOf(ps)
@@ -253,6 +253,16 @@ export function makeMatcher(paths, { home = os.homedir(), root = '' } = {}) {
   /** 절대 경로의 견줄 꼴 */
   matches.tidy = (raw) => path.posix.normalize(tidy(raw, home)).replace(/\/$/, '')
   matches.root = r
+  /** 낱말이 저장소 안의 보호되지 않은 폴더 · 파일을 가리키는가 (목록을 그 폴더로 좁혔는가). 보호 경로 · 그 위 폴더 · 맨 위는 아니다 */
+  matches.narrows = (raw, ctx) => {
+    if (raw.startsWith('-') || raw.startsWith(':') || /[\s$`*?[]/.test(raw) || raw.includes('..') && !raw.includes('/')) return false
+    if (one(raw, ctx, false)) return false
+    let s = tidy(raw, home).replace(/^\.\//, '')
+    if (!(s.startsWith('/') || s.startsWith('~'))) s = ctx.here ? path.posix.join(ctx.here, s) : r ? path.posix.join(r, ctx.prefix ?? '', s) : s
+    const rel = toRepo(path.posix.normalize(s))
+    if (rel == null || rel === '' || rel.startsWith('..') || !fsRoot) return false
+    try { fs.statSync(path.join(fsRoot, rel)); return true } catch { return false }
+  }
   return matches
 }
 
@@ -311,6 +321,21 @@ function skipFlags(args, withValue) {
   return i
 }
 
+/** 파일 이름 목록을 내는 명령인가 (그 목록으로 고치면 목록이 어디까지인지 본다) */
+export function isLister(words) {
+  const w = strip(words)
+  const [name = '', ...args] = w
+  const base = name.split('/').pop()
+  const has = (...f) => args.some((a) => f.includes(a) || f.some((x) => /^-[a-zA-Z]$/.test(x) && /^-[a-zA-Z]+$/.test(a) && a.includes(x[1])))
+  if (['ls', 'find', 'fd', 'fdfind', 'cat', 'tree'].includes(base)) return true
+  if (base === 'git') {
+    const sub = args[skipFlags(args, ['-C', '-c', '--git-dir', '--work-tree'])]
+    return sub === 'ls-files' || sub === 'ls-tree' || ((sub === 'diff' || sub === 'show' || sub === 'log') && has('--name-only', '--name-status')) || (sub === 'grep' && has('-l', '-L', '--name-only', '--files-with-matches'))
+  }
+  if (['rg', 'grep', 'egrep', 'ag'].includes(base)) return has('-l', '-L', '--files', '--files-with-matches', '--files-without-match')
+  return false
+}
+
 /** 값을 받는 깃발(-C apps/web)의 값을 뺀 낱말들 */
 function dropFlagValues(args, withValue) {
   return args.filter((a, k) => !withValue.includes(a) && !withValue.includes(args[k - 1]) && !withValue.some((f) => f.startsWith('--') && a.startsWith(`${f}=`)))
@@ -360,7 +385,7 @@ export function classify(words) {
     const e = args.findIndex((a) => ['-x', '--exec', '-X', '--exec-batch'].includes(a))
     if (e < 0) return { readOnly: true, targets: args }
     const inner = classify(args.slice(e + 1).filter((a) => a !== ';'))
-    return { ...inner, stdinFiles: !inner.readOnly }
+    return { ...inner, stdinFiles: !inner.readOnly, selfList: args.slice(0, e) }
   }
   if (base === 'xargs') {
     const inner = classify(args.slice(skipFlags(args, ['-I', '-n', '-P', '-L', '-d', '-E', '-s', '-a'])))
@@ -401,7 +426,9 @@ export function classify(words) {
     const sources = t >= 0 ? pos : pos.slice(0, -1)
     const recursive = base === 'rsync' || args.some((a) => /^-[a-zA-Z]*[rRa]/.test(a) || a === '--recursive' || a === '--archive')
     const moved = base === 'mv' ? sources : []
-    return recursive ? { readOnly: false, targets: [...moved, ...dest] } : { readOnly: false, targets: moved, leafTargets: dest }
+    // 폴더로 받으면 그 안에 같은 이름이 생긴다 (cp /tmp/AGENTS.md .)
+    const into = dest.flatMap((d) => sources.map((x) => `${d.replace(/\/$/, '')}/${x.split('/').filter(Boolean).pop() ?? ''}`))
+    return recursive ? { readOnly: false, targets: [...moved, ...dest, ...into] } : { readOnly: false, targets: moved, leafTargets: [...dest, ...into] }
   }
   if (base === 'tee' || base === 'mkdir' || base === 'touch') return { readOnly: false, targets: [], leafTargets: args.filter((a) => !a.startsWith('-')) }
   return { readOnly: READ_ONLY.has(base), targets: args }
@@ -427,16 +454,18 @@ export function judgeCommand(command, matches, { cwdProtected = false, prefix = 
   /** 지금 자리에서 폴더로 좁히지 않은 고치기가 보호 경로에 닿을 수 있는가 (맨 위 · 보호 폴더의 위 폴더 · 보호 폴더 안) */
   const broad = () => inProtected || (at != null && (at === '' || matches(at, { prefix: '' })))
   /** 낱말들이 보호 경로가 아닌 폴더로 좁혀졌는가 (git ls-files apps/web/src/lib) */
-  const scoped = (words) => words.slice(1).some((x) => !x.startsWith('-') && x.includes('/') && !/[\s$`]/.test(x) && !matches(x, { prefix: at, here }))
-  /** 치환 본문들 가운데 폴더로 좁히지 않은 것이 있는가 */
-  const unscopedSub = (word) => substitutions(word).some((body) => parse(body).flat().every((c) => !scoped(strip(c.words))))
+  const scoped = (words) => words.slice(1).some((x) => matches.narrows?.(x, { prefix: at, here }))
+  /** 파일 목록을 내는 명령들이 폴더로 좁히지 않았는가 (git ls-files | grep -v x 는 좁히지 않았다) */
+  const unscopedList = (cmds) => cmds.some((c) => isLister(c.words)) && !cmds.some((c) => isLister(c.words) && scoped(strip(c.words)))
+  /** 치환 본문들 가운데 좁히지 않은 파일 목록이 있는가 ($(git ls-files) 는 맞고 $(date) · $(pgrep x) 는 아니다) */
+  const unscopedSub = (word) => substitutions(word).some((body) => parse(body).some((pl) => unscopedList(pl)))
   const usesSub = (w) => /\$\(|`/.test(w)
   for (const pipeline of parse(command)) {
     let mentioned = false
     for (const cmd of pipeline) {
       const ctx = { prefix: at, here }
       const before = pipeline.slice(0, pipeline.indexOf(cmd))
-      const unscopedBefore = before.length > 0 && broad() && !before.some((b) => scoped(strip(b.words)))
+      const unscopedBefore = broad() && unscopedList(before)
       for (const v of assignments(cmd.words)) if (matches(v, ctx) || (usesSub(v) && broad() && unscopedSub(v))) tainted = true
       const words = strip(cmd.words)
       if (words[0] === 'cd' || words[0] === 'pushd') {
@@ -457,6 +486,11 @@ export function judgeCommand(command, matches, { cwdProtected = false, prefix = 
         else inProtected = here != null ? matches(here, ctx, true) : matches(to, ctx, true) || (!abs && inProtected)
         continue
       }
+      // bash -c '…' 의 글도 명령으로 판정한다
+      if (['bash', 'sh', 'zsh'].includes(words[0]) && words.includes('-c')) {
+        const why = depth < 4 && judgeCommand(words[words.indexOf('-c') + 1] ?? '', matches, { cwdProtected: inProtected, prefix: at, cwd: here, depth: depth + 1 })
+        if (why) return why
+      }
       if (cmd.words[0] === 'for' && cmd.words.slice(2).some((x) => matches(x, ctx) || (usesSub(x) && broad() && unscopedSub(x)))) { tainted = true; continue }
       if (words[0] === 'read' && (mentioned || unscopedBefore)) { tainted = true; continue }
       const bad = cmd.redirects.find((r) => !/^\/dev\//.test(r) && (matches(r, ctx) || inProtected && !r.startsWith('/') && !r.startsWith('~') || tainted && r.includes('$')))
@@ -472,7 +506,7 @@ export function judgeCommand(command, matches, { cwdProtected = false, prefix = 
       if (broad() && all.some((t) => usesSub(t) && unscopedSub(t))) return `저장소 파일 목록으로 고칠 수 있는 명령(${words[0]})`
       if (c.rootWriter && broad()) return `저장소 파일을 통째로 고칠 수 있는 명령(${words[0]})`
       // 파일 이름을 앞 명령에서 받아 고친다 (… | xargs sed -i): 앞이 보호 경로를 내거나, 폴더로 좁히지 않았으면 묻는다
-      if (c.stdinFiles && (mentioned || unscopedBefore || (broad() && before.length === 0))) return `보호 경로를 파이프로 받아 고칠 수 있는 명령(${words.join(' ').slice(0, 40)})`
+      if (c.stdinFiles && (mentioned || unscopedBefore || (c.selfList && broad() && !scoped(['fd', ...c.selfList])))) return `보호 경로를 파이프로 받아 고칠 수 있는 명령(${words.join(' ').slice(0, 40)})`
     }
   }
   return null
