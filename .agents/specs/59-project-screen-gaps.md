@@ -72,3 +72,5 @@
 **건드릴 영역.** 없음. 고치는 곳은 `apps/web/src/`, `apps/server/src/comments.ts` · `agentChats.ts`와 그 테스트, `.agents/specs/`, `STATUS.md`다.
 
 **승인.** 2026-12-12 「승인」
+
+고침: 12/12 · `STATUS.md` 할 일 줄을 「이 목표 밖」 끝이 아니라 할 일 36 앞에 넣었다 · 그 끝 쪽을 열린 PR #1190이 고치고 있어 충돌을 피하려고.
