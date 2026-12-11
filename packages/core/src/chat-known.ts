@@ -5,7 +5,7 @@
  * 판정을 대신하지 않고 더한다 (서버는 판정이 허락한 줄에만 이 검사를 건다). 그래서 이 검사가 무엇을 놓쳐도 지금보다 가벼워지지 않는다.
  * 인라인 코드(python3 -c · node -e · 코드를 받는 히어독)의 안은 읽지 않는다: 설계 2절의 한계
  */
-import { DELETES, EDITS, GIT_DELETE, GIT_EDIT, GIT_OUTSIDE, GIT_READ, leading, noteGroupVars, noteVars, OUTSIDE, READS, variants, wrapped } from './chat-auto.js'
+import { DELETES, EDITS, GIT_DELETE, GIT_EDIT, GIT_OUTSIDE, GIT_READ, leading, noteGroupVars, noteVars, OUTSIDE, READS, variants, wrapped, xargsInner } from './chat-auto.js'
 import { evalFlags, qualifierRuns, qualifiers, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
 import { knownValue, unknownVarArg } from './chat-vars.js'
 
@@ -343,15 +343,20 @@ function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string)
   // export · local · read · printf -v 로 찾는 길 · 폴더 · 낱말 나누기를 바꾸는 이름 (read PATH < f · printf -v IFS _, 11/26 검토)
   for (const a of TAKES.test(prog) ? args : []) { const n = /^(?:-v)?([A-Za-z_]\w*)(\+?=|$)/.exec(a)?.[1]; if (n && (RISKY_ENV.test(n) || n === 'IFS')) return { why: 'env', name: n } }
   // 경로로 적은 프로그램: 시스템 · 패키지 관리자 폴더면 이름으로, 그 밖의 경로는 경로 전체를 이름으로 (「늘」 열쇠도 경로 전체, 11/26 검토)
-  const dir = first.includes('/') && /^[/~]/.test(first) ? first.slice(0, first.lastIndexOf('/')) : undefined
-  if (dir !== undefined && (!BIN_DIRS.test(dir) || dir.split('/').includes('..'))) { if (!o.known?.(first)) return { why: 'prog', name: first } }
-  else if (!knownProg(first, prog, o)) return { why: 'prog', name: prog }
+  // 꾸러미 도구(npx · pnpm exec · uv run …)로 돌린 프로그램은 전처럼 꾸러미 도구의 이름으로 본다 (명세 57: 판정만 안쪽을 보고, 「늘」 · 실행 묻기는 그대로)
+  const shown = lead.wrap ? unmask(lead.wrap[0]!) : first
+  const shownProg = shown.split('/').pop()!
+  const dir = shown.includes('/') && /^[/~]/.test(shown) ? shown.slice(0, shown.lastIndexOf('/')) : undefined
+  if (dir !== undefined && (!BIN_DIRS.test(dir) || dir.split('/').includes('..'))) { if (!o.known?.(shown)) return { why: 'prog', name: shown } }
+  else if (!knownProg(shown, shownProg, o)) return { why: 'prog', name: shownProg }
   const opt = progOptionWhy(prog, args)
   if (opt) return { why: 'syntax', name: opt }
   if (unknownVarArg(w, prog, known, OPTION_PROGS)) return { why: 'var' }
   if (WRITE_PROGS.test(prog) && args.some((a) => !a.startsWith('-') && unknownIn(a, known))) return { why: 'var' }
   // sh -c 의 명령 글은 -c 뒤 첫 낱말이다 (그 뒤는 $0 · $1 값: find -exec sh -c '…' _ {} 의 _ 는 명령이 아니다)
-  const inner = /^(sh|bash|zsh|dash|ksh|fish)$/.test(prog) ? wrapped(prog, args).slice(0, 1) : wrapped(prog, args)
+  // xargs 는 표준 입력의 낱말이 붙는 자리를 값을 모르는 낱말로 채워 본다 (명세 57, xargsInner)
+  const xin = prog === 'xargs' ? xargsInner(args) : []
+  const inner = /^(sh|bash|zsh|dash|ksh|fish)$/.test(prog) ? wrapped(prog, args).slice(0, 1) : prog === 'xargs' ? (xin.length ? [xin] : []) : wrapped(prog, args)
   for (const x of inner) {
     const r = typeof x === 'string' ? unreadWhy(x, o, depth + 1) : wordsWhy(x, o, depth, known, wrap + 1)
     if (r) return r

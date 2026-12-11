@@ -3,12 +3,23 @@
 // 다른 데서 온 값($(…) 의 출력 · read · 앞 명령이 남긴 것)은 알 수 없다. 옵션 하나로 지우기 · 쓰기 · 실행이 되는 프로그램에서만 한 번 묻는다
 
 /** 옵션 하나로 하는 일이 바뀌는 프로그램 */
-const VAR_PROGS = /^(g?find|fd|fdfind|git|g?sed)$/
+export const VAR_PROGS = /^(g?find|fd|fdfind|git|g?sed)$/
+/** xargs 가 표준 입력에서 받아 붙이는 낱말의 자리표 (명세 57): 값을 모르는 변수처럼 읽힌다 */
+export const XARGS_WORD = '$__xargs_input'
 /**
  * 낱말 맨 앞의 펼침 ("$x" 의 따옴표는 낱말에서 이미 벗겨졌고, 작은따옴표 안의 $ 는 가려져 있다):
  * ${이름} · ${이름:-기본값} 류(1 · 2번 묶음) | ${이름 뒤에 다른 것: 값을 바꿔 쓴다 ${x#a} · ${x:1} · ${x/a/b}}(1번만) | ${ 뒤가 이름이 아닌 것 ${!y} · ${=x} · ${(z)x} | $이름(3번)
  */
 const VAR_START = /^\$(?:\{([A-Za-z_]\w*|[0-9@*])(\}|:?[-+=?])?|\{|([A-Za-z_]\w*|[0-9@*]))/
+/** 값을 따로 받는 git의 전역 옵션 (chat-auto.ts 가 하위 명령을 찾을 때도 쓴다) */
+export const GIT_VALUE = /^(-C|-c|--git-dir|--work-tree|--namespace|--super-prefix|--attr-source|--config-env)$/
+/**
+ * git 에서 치환($(…) 의 출력)으로 시작해도 값으로 받는 자리 (명세 57): 값을 받는 옵션의 값(-m · -F 와 묶어 쓴 -am 도), 전역 값 옵션의 값.
+ * --message=$(…) 처럼 붙여 쓴 꼴은 낱말이 치환으로 시작하지 않아 처음부터 보지 않는다
+ */
+const GIT_SUBST_VALUE = /^(-m|--message|-F|--file|--author|--date|--grep|--format|--pretty|--since|--until|-[a-zA-Z]*[mF])$/
+/** 치환 뒤에 리비전 꼴이 붙은 낱말: $(…)..HEAD · $(…)...b · $(…)^ · $(…)~2 · $(…)@{u} */
+const GIT_SUBST_REV = /^SUBST(\.\.|\^|~|@\{)/
 /** 경로로 시작하는 환경 변수: 옵션이 되지 못한다 (폴더 밖인지는 경로 판정이 따로 본다) */
 const PATH_VARS = /^(HOME|PWD|OLDPWD|TMPDIR)$/
 
@@ -39,8 +50,9 @@ export function unknownVarArg(rest: string[], prog: string, known: (name: string
       if (!FIND_PLAIN.test(w)) strict = true
     }
     // 치환의 출력($( … ) 은 SUBST 로 적힌다)과 중괄호 안의 펼침({,}$x)도 무엇이 될지 모른다.
-    // git 은 치환을 값으로 받는 흔한 꼴이 많아 뺀다 (git commit -m "$(cat <<EOF …)" · git log $(git merge-base a b)..HEAD)
-    if ((prog !== 'git' && /^SUBST/.test(w)) || (w.startsWith('{') && /\$|SUBST/.test(w))) return true
+    // git 은 값 자리의 치환만 뺀다 (명세 57: 전에는 git 의 치환을 통째로 뺐다): git commit -m "$(cat <<EOF …)" · git -C "$(…)" status · git log $(git merge-base a b)..HEAD
+    if (/^SUBST/.test(w) && !(prog === 'git' && (GIT_SUBST_VALUE.test(rest[i - 1] ?? '') || GIT_VALUE.test(rest[i - 1] ?? '') || GIT_SUBST_REV.test(w)))) return true
+    if (w.startsWith('{') && /\$|SUBST/.test(w)) return true
     const m = VAR_START.exec(w)
     if (!m) continue
     const name = m[2] !== undefined ? m[1] : m[3]

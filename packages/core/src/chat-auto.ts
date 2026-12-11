@@ -7,7 +7,7 @@ import { alternatives, certainHeredoc, evalFlags, expandBraces, expandWords, has
 import { ghReadRemoved } from './chat-gh.js'
 import { uniqNames } from './chat-readonly.js'
 import { sedWrites } from './chat-sed.js'
-import { VarWatch } from './chat-vars.js'
+import { GIT_VALUE, VAR_PROGS, VarWatch, XARGS_WORD } from './chat-vars.js'
 import { codeSpawns, codeTouchesOutside } from './chat-pycode.js'
 import { heredocBodiesRemoved, ownCleanupRemoved } from './chat-cleanup.js'
 import { gitOutside, looksLikePath, pathPart, pathWord, pathWords } from './chat-place.js'
@@ -62,10 +62,13 @@ const INSTALL = /^(install|i|add|remove|uninstall|update|upgrade|publish|link|gl
  * 묶음 말을 떼지 않으면 `for f in a; do rm $f; done`의 rm이 「실행」으로만 보인다. for <이름> in <낱말> · fi · done은 돌리는 것이 없어 빈 것으로.
  * env = 다른 프로그램을 돌리게 할 수 있는 환경 변수가 붙었는지 (GIT_PAGER=… · LESSOPEN=… · PATH=…). 글 모양 변수만 그대로 둔다
  */
-export function leading(all: string[]): { rest: string[]; env: boolean } {
+export function leading(all: string[]): { rest: string[]; env: boolean; wrap?: string[] } {
   let w = all
   let env = false
+  // 꾸러미 도구(npx · pnpm exec · uv run …)를 떼었으면 그 도구와 옵션의 낱말 (맨 바깥 것)
+  let wrap: string[] | undefined
   for (;;) {
+    const pkg = w.length > 1 ? packageRun(w) : undefined
     if (w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]!)) {
       if (!/^(LC_[A-Z]+|LANG|LANGUAGE|TZ|NO_COLOR|FORCE_COLOR|CLICOLOR|CLICOLOR_FORCE|COLUMNS|LINES|TERM)=/.test(w[0]!)) env = true
       w = w.slice(1)
@@ -92,6 +95,8 @@ export function leading(all: string[]): { rest: string[]; env: boolean } {
       if (timed && w.length && /^\d+(\.\d+)?[smhd]?$/.test(w[0]!)) w = w.slice(1)
     }
     else if (w.length > 1 && /^-n$/.test(w[0]!) && /^-?\d+$/.test(w[1]!)) w = w.slice(2)
+    // 꾸러미 도구가 돌리는 안쪽 명령 (명세 57): 도구와 그 옵션을 떼고 안쪽을 본다. 도구 자체도 무엇인가를 돌리므로 부르는 쪽은 「실행」보다 가볍게 보지 않는다 (wrap)
+    else if (pkg) { wrap ??= w.slice(0, pkg.at); w = pkg.rest }
     else if (w.length > 1 && w[0]!.split('/').pop() === 'env') {
       // 옵션을 자리로 건너뛴다 (하나 뗄 때마다 낱말을 통째로 베끼면 옵션 수의 제곱만큼 걸린다)
       let at = 1
@@ -115,17 +120,54 @@ export function leading(all: string[]): { rest: string[]; env: boolean } {
     else if (w.length && /^[({]+[^({]/.test(w[0]!)) w = [w[0]!.replace(/^[({]+/, ''), ...w.slice(1)]
     else break
   }
-  if (w.length && /^(fi|done|esac|\}|\))$/.test(w[0]!)) return { rest: [], env }
+  if (w.length && /^(fi|done|esac|\}|\))$/.test(w[0]!)) return { rest: [], env, wrap }
   // 머리만 있는 것: f() · function f · case 값 in
-  if ((w.length === 1 && /^[A-Za-z_][\w-]*\(\)$/.test(w[0]!)) || (w[0] === 'function' && w.length <= 3) || (w[0] === 'case' && w[2] === 'in' && w.length === 3)) return { rest: [], env }
-  if (w[0] === 'for' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(w[1] ?? '') && (w.length === 2 || w[2] === 'in')) return { rest: [], env }
+  if ((w.length === 1 && /^[A-Za-z_][\w-]*\(\)$/.test(w[0]!)) || (w[0] === 'function' && w.length <= 3) || (w[0] === 'case' && w[2] === 'in' && w.length === 3)) return { rest: [], env, wrap }
+  if (w[0] === 'for' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(w[1] ?? '') && (w.length === 2 || w[2] === 'in')) return { rest: [], env, wrap }
   // 묶음을 닫는 ) 는 떼어 낸다: (cd x && ls) 의 ls)
   while (w.length > 1 && /^[)}]+$/.test(w[w.length - 1]!)) w = w.slice(0, -1)
   // 짝이 없는 닫는 괄호만: 낱말 안에서 짝이 맞는 것(sh -c 'echo $(rm x)' 의 끝)은 그 낱말의 글이다
   const last = w[w.length - 1] ?? ''
   const extra = Math.min(last.split(')').length - last.split('(').length, /\)*$/.exec(last)![0].length)
   if (w.length && extra > 0 && extra < last.length) w = [...w.slice(0, -1), last.slice(0, -extra)]
-  return { rest: w, env }
+  return { rest: w, env, wrap }
+}
+
+/** 꾸러미 도구의 옵션 가운데 값을 따로 받는 것 (도구마다 다르지만 한데 둔다: 값이 프로그램 자리로 잘못 읽히면 그 값을 모르는 프로그램으로 볼 뿐이다) */
+const PACKAGE_VALUE = /^(-p|--package|-w|--workspace|--prefix|--registry|--userconfig|--cache|-C|--dir|--filter|-F|--filter-prod|--workspace-concurrency|--reporter|--loglevel|--with|--with-editable|--with-requirements|--python|--directory|--project|--env-file|--extra|--group|--only-group|--no-group|--index|--default-index|--index-url|--extra-index-url|--find-links|-f|--from|-n|--name|--cwd|--config-file|--cache-dir|--color)$/
+/**
+ * 꾸러미 도구가 돌리는 안쪽 명령 (명세 57): npx · npm exec · npm x · pnpm exec · pnpm dlx(앞에 --filter <값> · -r 같은 옵션이 와도) · yarn exec ·
+ * uv run · uvx · conda run · bun x · bunx. 도구의 옵션과 -- 는 건너뛴다. 셸로 돌리는 꼴(npx -c '…' · npm exec --call '…' · pnpm exec -c …)은 sh -c 로 본다.
+ * 안쪽이 없으면(npx --version) undefined: 떼지 않고 도구 그대로 본다. pnpm run · pnpm <스크립트> · yarn <스크립트> · bun run 은 넣지 않는다(스크립트를 찾는다, 명세 43 추정)
+ */
+function packageRun(w: string[]): { rest: string[]; at: number } | undefined {
+  const prog = w[0]!.split('/').pop()!
+  let at: number
+  if (/^(npx|bunx|uvx)$/.test(prog)) at = 1
+  else if (prog === 'npm' && /^(exec|x)$/.test(w[1] ?? '')) at = 2
+  else if ((prog === 'yarn' && w[1] === 'exec') || (/^(uv|conda)$/.test(prog) && w[1] === 'run') || (prog === 'bun' && w[1] === 'x')) at = 2
+  else if (prog === 'pnpm') {
+    let j = 1
+    while (j < w.length && w[j]!.startsWith('-') && w[j] !== '--') j += PACKAGE_VALUE.test(w[j]!) ? 2 : 1
+    if (!/^(exec|dlx)$/.test(w[j] ?? '')) return undefined
+    at = j + 1
+  }
+  else return undefined
+  let shell = false
+  while (at < w.length && w[at]!.startsWith('-')) {
+    const opt = w[at]!
+    if (opt === '--') { at++; break }
+    // 셸 글을 받는 옵션: npx -c '…' · npm exec --call '…' (값이 명령 글), pnpm exec -c · --shell-mode (뒤 낱말을 셸 글로)
+    if (/^(npx|npm)$/.test(prog) && /^(-c|--call)$/.test(opt)) return w[at + 1] ? { rest: ['sh', '-c', w[at + 1]!], at } : undefined
+    if (/^(npx|npm)$/.test(prog) && opt.startsWith('--call=')) return { rest: ['sh', '-c', opt.slice('--call='.length)], at }
+    if (prog === 'pnpm' && /^(-c|--shell-mode)$/.test(opt)) { shell = true; at++; continue }
+    // uv run -m <모듈>: python -m 으로 돌린다
+    if (prog === 'uv' && opt === '-m') return { rest: ['python', ...w.slice(at)], at }
+    at += PACKAGE_VALUE.test(opt) ? 2 : 1
+  }
+  const rest = w.slice(at)
+  if (!rest.length) return undefined
+  return { rest: shell ? ['sh', '-c', rest.join(' ')] : rest, at }
 }
 
 /**
@@ -246,7 +288,8 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatK
   let worst: ChatKind = 'read'
   const bump = (k: ChatKind) => { if (WEIGHT[k] > WEIGHT[worst]) worst = k }
   const lead = leading(all)
-  if (lead.env) bump('run')
+  // 꾸러미 도구(lead.wrap)는 안쪽이 읽기여도 도구가 무엇인가를 내려받거나 돌린다: 전처럼 「실행」보다 가볍게 보지 않는다 (명세 57)
+  if (lead.env || lead.wrap) bump('run')
   const w = lead.rest
   if (!w.length) return worst
   // 프로그램과 인자는 진짜 글로 본다 (가린 글자를 되돌려서). 경로만 가린 채로: 작은따옴표 안의 $HOME 은 글자다
@@ -405,8 +448,31 @@ function xargsCommand(args: string[]): string[] {
   return args.slice(i)
 }
 
-/** 값을 따로 받는 git의 전역 옵션 */
-export const GIT_VALUE = /^(-C|-c|--git-dir|--work-tree|--namespace|--super-prefix|--attr-source|--config-env)$/
+/**
+ * xargs 가 돌리는 명령에 표준 입력의 낱말이 들어갈 자리를 자리표(XARGS_WORD)로 채운 것 (명세 57).
+ * -I · -J · -i · --replace 로 자리를 글자로 정했으면 그 자리만, 아니면 끝에 붙인다. 앞말을 뗀 프로그램이 VAR_PROGS(git · find · fd · sed)이거나
+ * 자리표가 프로그램 자리에 오면(xargs env · xargs command) 채운 것을, 그 밖에는 안쪽 명령을 그대로 준다 (옵션 하나로 하는 일이 바뀌는 프로그램만 본다)
+ */
+export function xargsInner(args: string[]): string[] {
+  const inner = xargsCommand(args)
+  if (!inner.length) return inner
+  const head = args.slice(0, args.length - inner.length)
+  let repl: string | undefined
+  for (let i = 0; i < head.length; i++) {
+    const a = head[i]!
+    if (a === '-I' || a === '-J') repl = head[i + 1]
+    else if (/^-[IJ]./.test(a)) repl = a.slice(2)
+    else if (a === '-i' || a === '--replace') repl = '{}'
+    else if (/^(-i|--replace=)./.test(a)) repl = a.replace(/^(-i|--replace=)/, '')
+  }
+  const filled = repl ? inner.map((x) => (x.includes(repl) ? x.split(repl).join(XARGS_WORD) : x)) : [...inner, XARGS_WORD]
+  const rest = leading(filled).rest
+  const prog = (rest[0] ?? '').split('/').pop()!
+  return rest[0] === XARGS_WORD || VAR_PROGS.test(prog) ? filled : inner
+}
+
+/** 값을 따로 받는 git의 전역 옵션 (chat-vars.ts 에 둔다: 치환 낱말 검사도 쓴다) */
+export { GIT_VALUE }
 /** git의 전역 옵션(-C <폴더> · -c k=v · --git-dir <폴더> 와 붙여 쓴 꼴 · 다른 -옵션)을 뗀, 하위 명령부터의 인자 */
 function gitArgs(args: string[]): string[] {
   let i = 0
@@ -453,6 +519,10 @@ function kindOf(prog: string, args: string[]): ChatKind {
     if (rest.some((a) => /^--(open-files-in-pager|ext-diff)(=|$)/.test(a)) || (sub === 'grep' && rest.some((a) => /^-[a-zA-Z]*O/.test(a)))) return 'run'
     if (rest.some((a) => /^--output(=|$)/.test(a))) return 'edit'
     if (sub === 'reflog' && /^(expire|delete)$/.test(named[0] ?? '')) return 'delete'
+    // ref 를 지우거나 작업 트리를 덮어쓰는 배관 명령 (명세 57): update-ref -d · --stdin(지우기 줄을 받는다), symbolic-ref -d, read-tree -u(-um · -u --reset)
+    if (sub === 'update-ref' && rest.some((a) => /^(-d|--delete|--stdin)$/.test(a))) return 'delete'
+    if (sub === 'symbolic-ref' && rest.some((a) => /^(-d|--delete)$/.test(a))) return 'delete'
+    if (sub === 'read-tree' && rest.some((a) => /^-[a-zA-Z]*u[a-zA-Z]*$/.test(a))) return 'delete'
     if (GIT_READ.has(sub)) return 'read'
     return 'run'
   }
@@ -560,13 +630,15 @@ export function runPrograms(cmd: string, depth = 0): string[] {
   for (const part of sub.inner) for (const p of runPrograms(part, depth + 1)) if (!out.includes(p)) out.push(p)
   for (const seg of segments(sub.flat)) {
     const all = words(redirects(seg).rest).map(unmask)
-    const { rest: w, env } = leading(all)
+    const { rest: w, env, wrap } = leading(all)
     if (!w.length) continue
     const prog = w[0]!.split('/').pop()!
-    const reads = kindOf(prog, w.slice(1)) === 'read'
+    const reads = !wrap && kindOf(prog, w.slice(1)) === 'read'
     if (!env && reads) continue
+    // 꾸러미 도구 안의 명령은 전처럼 도구의 이름이다 (npx · pnpm exec · uv run): 「늘」 열쇠를 바꾸지 않는다. 안쪽의 지우기 · 바깥은 판정이 따로 묻는다
+    const shown = wrap ?? w
     // 환경 변수를 붙여 돌리는 것은 그 변수 이름까지가 이름이다 (GIT_PAGER= git log)
-    const name = env && reads ? `${all.filter((x) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(x)).map((x) => x.slice(0, x.indexOf('=') + 1)).join(' ')} ${programName(w)}` : programName(w)
+    const name = env && reads ? `${all.filter((x) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(x)).map((x) => x.slice(0, x.indexOf('=') + 1)).join(' ')} ${programName(shown)}` : programName(shown)
     if (!out.includes(name)) out.push(name)
   }
   return out
