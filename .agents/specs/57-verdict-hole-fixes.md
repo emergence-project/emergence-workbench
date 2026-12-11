@@ -43,4 +43,4 @@
 
 **건드릴 영역.** 고위험: `packages/core/src/chat-auto.ts` · `chat-vars.ts` · `chat-known.ts` · `chat-bypass.ts`(앞말을 함께 쓰는 만큼), 판정 테스트. `apps/server/src/agentPolicy.ts`는 테스트만 더하고, `APP_OWNED`가 안쪽 글을 보게 하는 데 코드가 필요하면 그만큼 고친다. 보호: 없음.
 
-**승인.** (사용자 승인 전)
+**승인.** 2026-12-12, 사용자가 이 글을 대화에서 본 뒤: 「승인」
