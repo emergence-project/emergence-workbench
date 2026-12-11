@@ -64,6 +64,18 @@ export function parse(src) {
       for (; j < src.length && src[j] !== '"'; j++) s += src[j] === '\\' && j + 1 < src.length ? src[++j] : src[j]
       word = (word ?? '') + s; i = j; continue
     }
+    // $( … ) · `…` 는 낱말 하나로 둔다 (sed -i … $(git ls-files))
+    if (c === '$' && src[i + 1] === '(') {
+      let depth = 0
+      let j = i + 1
+      for (; j < src.length; j++) {
+        if (src[j] === "'") { const k = src.indexOf("'", j + 1); if (k < 0) break; j = k; continue }
+        if (src[j] === '(') depth++
+        else if (src[j] === ')' && --depth === 0) break
+      }
+      word = (word ?? '') + src.slice(i, j + 1); i = j; continue
+    }
+    if (c === '`') { const j = src.indexOf('`', i + 1); const end = j < 0 ? src.length - 1 : j; word = (word ?? '') + src.slice(i, end + 1); i = end; continue }
     if (c === ' ' || c === '\t') { pushWord(); continue }
     if (c === '\n') { endPipeline(); if (heredocs.length) i = readHeredocs(i + 1); continue }
     if (c === ';') { endPipeline(); continue }
@@ -144,7 +156,12 @@ function containsPath(s, p) {
   return false
 }
 
-const globRe = (seg) => new RegExp(`^${seg.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')}$`)
+const escRe = (t) => t.replace(/[.+^${}()|\\[\]]/g, '\\$&')
+/** glob 한 마디 → 정규식. 짝이 맞지 않는 [ 는 글자 그대로 본다 */
+const globRe = (seg) => {
+  const body = escRe(seg).replace(/\\\*/g, '*').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')
+  try { return new RegExp(`^${body.replace(/\\\[([^\]\\]*)\\\]/g, '[$1]')}$`) } catch { return new RegExp(`^${body}$`) }
+}
 
 /** glob 낱말(.agents/r*\/x.md, .agent*, *.md)이 보호 경로나 그 아래를 가리킬 수 있는가. 상대 낱말은 저장소 맨 위에서만 본다 */
 function globHits(w, pSegsList, atRoot) {
@@ -191,21 +208,35 @@ export function makeMatcher(paths, { home = os.homedir(), root = '' } = {}) {
   const ps = paths.map((p) => p.toLowerCase())
   const pSegsList = ps.map((p, n) => ({ segs: p.split('/'), dir: !/\.[a-z]+$/.test(paths[n]) || paths[n].endsWith('/') }))
   const parents = parentsOf(ps)
+  const homeParents = parents.filter((q) => q.startsWith('~'))
   const r = root ? tidy(root, home).replace(/\/$/, '') : ''
+  const toRepo = (s) => (r && (s === r ? '' : s.startsWith(`${r}/`) ? s.slice(r.length + 1) : null)) ?? null
   /** s가 p 자리에서 시작하는 경로인가 (p 자체 · p 아래 · p 뒤 glob) */
   const startsAt = (s, p) => s === p || s.startsWith(`${p}/`) || (s.startsWith(p) && GLOB.test(s[p.length] ?? ''))
   const one = (raw, ctx, protectedOnly) => {
     let w = tidy(raw, home)
     const opt = /^(?:--?[\w-]+|[a-z]+)=(.+)$/.exec(w) // --file=… · dd of=…
     if (opt) w = opt[1]
-    // 경로 낱말이 아니면(스크립트 글 · 여기 문서) 글 어디든 보호 경로가 보이면 센다
-    if (/[\s'"(){};,]/.test(w)) return ps.some((p) => containsPath(w, p))
-    const abs = w.startsWith('/') || w.startsWith('~')
-    const s = w.replace(/^\.\//, '').replace(/\/$/, '')
-    // 상대 경로는 셸이 선 자리(저장소 맨 위에서 prefix) 기준으로 저장소 경로를 만든다. 모르는 자리면 세지 않는다
-    const repoPath = abs ? (r && (s === r ? '' : s.startsWith(`${r}/`) ? s.slice(r.length + 1) : null)) : ctx.prefix == null ? null : path.posix.normalize(path.posix.join(ctx.prefix, s)).replace(/^\.$/, '')
+    // 변수 · 치환으로 시작하는 경로 ($CLAUDE_PROJECT_DIR/x, $(pwd)/x): 저장소 맨 위나 지금 자리에서 잰다. 모르는 변수는 맨 위로 본다
+    const v = /^(?:\$\{?([a-z_][a-z0-9_]*)\}?|\$\(([^()]*)\)|`([^`]*)`)\/(.*)$/.exec(w)
+    if (v) {
+      const here = v[1] === 'pwd' || (v[2] ?? v[3] ?? '').trim() === 'pwd'
+      return one(v[4], here ? ctx : { ...ctx, prefix: '', here: null }, protectedOnly)
+    }
+    // 경로 낱말이 아니면(스크립트 글 · 여기 문서 · 치환) 글 어디든 보호 경로가 보이면 센다
+    if (/[\s'"(){};,`]/.test(w)) return ps.some((p) => containsPath(w, p))
+    let abs = w.startsWith('/') || w.startsWith('~')
+    let s = w.replace(/^\.\//, '').replace(/\/$/, '')
+    // 셸이 선 자리를 알면 상대 경로를 절대 경로로 바꾼다 (../repo/AGENTS.md)
+    if (!abs && ctx.here) { s = path.posix.join(ctx.here, s); abs = true }
+    if (abs) s = path.posix.normalize(s).replace(/\/$/, '')
+    // 상대 경로는 셸이 선 자리(저장소 맨 위에서 prefix) 기준으로 저장소 경로를 만든다. 저장소 밖이면 세지 않는다
+    const repoPath = abs ? toRepo(s) : ctx.prefix == null ? null : path.posix.normalize(path.posix.join(ctx.prefix, s)).replace(/^\.$/, '')
     if (ps.some((p) => (p.startsWith('~') ? startsAt(s, p) : repoPath != null && startsAt(repoPath, p)))) return true
     if (protectedOnly) return false
+    // leaf: 받는 곳(cp · mv의 끝, mkdir)이 보호 폴더의 위 폴더면 새 파일만 생긴다. 보호 경로 자체만 센다
+    if (ctx.leaf) return repoPath != null && GLOB.test(repoPath) && globHits(repoPath, pSegsList, true)
+    if (abs && homeParents.includes(s)) return true
     if (repoPath == null || repoPath.startsWith('..')) return false
     if (GLOB.test(repoPath) && globHits(repoPath, pSegsList, true)) return true
     return ROOT_WORDS.has(repoPath) || repoPath === '' || parents.some((q) => repoPath === q)
@@ -218,10 +249,10 @@ export function makeMatcher(paths, { home = os.homedir(), root = '' } = {}) {
   /** 저장소 맨 위인가 (cd 판정) */
   matches.isRoot = (raw) => !!r && tidy(raw, home).replace(/\/$/, '') === r
   /** 절대 경로 → 저장소 기준 경로 (밖이면 null) */
-  matches.repoRel = (raw) => {
-    const s = tidy(raw, home).replace(/\/$/, '')
-    return r && (s === r ? '' : s.startsWith(`${r}/`) ? s.slice(r.length + 1) : null)
-  }
+  matches.repoRel = (raw) => toRepo(path.posix.normalize(tidy(raw, home)).replace(/\/$/, ''))
+  /** 절대 경로의 견줄 꼴 */
+  matches.tidy = (raw) => path.posix.normalize(tidy(raw, home)).replace(/\/$/, '')
+  matches.root = r
   return matches
 }
 
@@ -280,8 +311,13 @@ function skipFlags(args, withValue) {
   return i
 }
 
+/** 값을 받는 깃발(-C apps/web)의 값을 뺀 낱말들 */
+function dropFlagValues(args, withValue) {
+  return args.filter((a, k) => !withValue.includes(a) && !withValue.includes(args[k - 1]) && !withValue.some((f) => f.startsWith('--') && a.startsWith(`${f}=`)))
+}
+
 /**
- * 명령 하나: { readOnly, targets, stdinFiles?, rootWriter? }. targets는 보호 경로인지 볼 낱말들이다.
+ * 명령 하나: { readOnly, targets, leafTargets?, stdinFiles?, rootWriter? }. targets는 보호 경로인지 볼 낱말들이다.
  * - 실행할 스크립트 파일(node scripts/ci/x.mjs)과 테스트 파일은 대상이 아니다: 보호 스크립트를 돌리는 것은 그 파일을 고치는 것이 아니다.
  * - cp · rsync · install · ln · tee는 받는 곳만 대상이다.
  * - xargs는 안의 명령으로 가른다. stdinFiles: 고칠 파일 이름을 앞 명령에서 받는다.
@@ -304,12 +340,27 @@ export function classify(words) {
   if (base === 'gh') return { readOnly: !GH_WRITE.some(([a, b]) => args[0] === a && args[1] === b), targets: args }
   if (base === 'npx' || base === 'bunx') return classify(args.slice(skipFlags(args, ['-p', '--package'])))
   if (base === 'pnpm' || base === 'npm' || base === 'yarn') {
-    const i = skipFlags(args, ['--filter', '-F', '-C', '--dir', '--workspace', '-w'])
+    // 어느 패키지에서 도는지(-C apps/web, --filter ./apps/web)는 고칠 대상이 아니다
+    const flags = ['--filter', '-F', '-C', '--dir', '--workspace', '-w', '--prefix', '--cwd']
+    const i = skipFlags(args, flags)
     const sub = args[i]
     if (['exec', 'dlx', 'x'].includes(sub)) return classify(args.slice(i + 1))
     if (['vitest', 'tsc', 'eslint', 'prettier'].includes(sub)) return classify(args.slice(i))
     const s = sub === 'run' ? args[i + 1] : sub
-    return { readOnly: PNPM_READ.has(s), targets: args }
+    return { readOnly: PNPM_READ.has(s), targets: dropFlagValues(args, flags) }
+  }
+  if (base === 'make') return { readOnly: false, targets: dropFlagValues(args, ['-C', '--directory', '-f', '--file', '--makefile']) }
+  if (base === 'unzip') return { readOnly: args.some((a) => /^-[a-zA-Z]*[ltvZ]/.test(a)), targets: args, rootWriter: true }
+  if (base === 'parallel') {
+    const rest = args.slice(skipFlags(args, ['-j', '--jobs', '-a', '--arg-file', '-d', '-S', '--sshlogin']))
+    const inner = classify(rest.slice(0, rest.includes(':::') ? rest.indexOf(':::') : rest.length))
+    return { ...inner, stdinFiles: !inner.readOnly }
+  }
+  if (base === 'fd' || base === 'fdfind') {
+    const e = args.findIndex((a) => ['-x', '--exec', '-X', '--exec-batch'].includes(a))
+    if (e < 0) return { readOnly: true, targets: args }
+    const inner = classify(args.slice(e + 1).filter((a) => a !== ';'))
+    return { ...inner, stdinFiles: !inner.readOnly }
   }
   if (base === 'xargs') {
     const inner = classify(args.slice(skipFlags(args, ['-I', '-n', '-P', '-L', '-d', '-E', '-s', '-a'])))
@@ -342,12 +393,17 @@ export function classify(words) {
     const targets = args.filter((a) => !/\.(mjs|cjs|js|ts|mts|py|sh|zsh)$/.test(a) && !(testing && !a.startsWith('-') && !/\s/.test(a)))
     return { readOnly: false, targets }
   }
-  if (['cp', 'rsync', 'install', 'ln'].includes(base)) {
-    const pos = args.filter((a) => !a.startsWith('-'))
+  if (['cp', 'rsync', 'install', 'ln', 'mv'].includes(base)) {
+    // 받는 곳만 고친다 (mv는 옮겨 가는 것도). 통째로 복사(-r · -a)가 아니면 받는 곳은 그 자리만 본다
     const t = args.findIndex((a) => a === '-t' || a === '--target-directory')
-    return { readOnly: false, targets: t >= 0 ? [args[t + 1] ?? ''] : pos.slice(-1) }
+    const pos = args.filter((a, k) => !a.startsWith('-') && !(t >= 0 && k === t + 1))
+    const dest = t >= 0 ? [args[t + 1] ?? ''] : pos.slice(-1)
+    const sources = t >= 0 ? pos : pos.slice(0, -1)
+    const recursive = base === 'rsync' || args.some((a) => /^-[a-zA-Z]*[rRa]/.test(a) || a === '--recursive' || a === '--archive')
+    const moved = base === 'mv' ? sources : []
+    return recursive ? { readOnly: false, targets: [...moved, ...dest] } : { readOnly: false, targets: moved, leafTargets: dest }
   }
-  if (base === 'tee') return { readOnly: false, targets: args.filter((a) => !a.startsWith('-')) }
+  if (base === 'tee' || base === 'mkdir' || base === 'touch') return { readOnly: false, targets: [], leafTargets: args.filter((a) => !a.startsWith('-')) }
   return { readOnly: READ_ONLY.has(base), targets: args }
 }
 
@@ -355,50 +411,68 @@ export function classify(words) {
  * 명령 글을 판정한다. 보호 경로를 고칠 수 있으면 그 까닭(글), 아니면 null.
  * cwdProtected: 셸이 이미 보호 폴더 안에 있다(상대 경로 쓰기도 보호 경로다). prefix: 셸이 선 자리의 저장소 기준 경로.
  */
-export function judgeCommand(command, matches, { cwdProtected = false, prefix = cwdProtected ? null : '', depth = 0 } = {}) {
+export function judgeCommand(command, matches, { cwdProtected = false, prefix = cwdProtected ? null : '', cwd = null, depth = 0 } = {}) {
   // $( … ) · `…` 안의 명령도 따로 판정한다 (echo "$(sed -i … AGENTS.md)")
   if (depth < 4) for (const sub of substitutions(command)) {
-    const why = judgeCommand(sub, matches, { cwdProtected, prefix, depth: depth + 1 })
+    const why = judgeCommand(sub, matches, { cwdProtected, prefix, cwd, depth: depth + 1 })
     if (why) return why
   }
   let inProtected = cwdProtected
-  /** 셸이 선 자리의 저장소 기준 경로 ('' 맨 위, null 모름 · 저장소 밖) */
+  /** 셸이 선 자리의 저장소 기준 경로 ('' 맨 위, null 저장소 밖). 자리를 모르게 되면(cd "$X", cd -) 맨 위로 본다 */
   let at = prefix
-  /** 보호 경로를 담은 셸 변수가 있다 (F=.agents/x; for f in .agents/rules/*; … | while read f) */
+  /** 셸이 선 자리의 절대 경로 (모르면 null) */
+  let here = cwd ? matches.tidy(cwd) : prefix != null && matches.root ? (prefix ? `${matches.root}/${prefix}` : matches.root) : null
+  /** 보호 경로를 담았을 수 있는 셸 변수가 있다 (F=.agents/x; for f in .agents/rules/*; … | while read f; F=$(git ls-files)) */
   let tainted = false
+  /** 지금 자리에서 폴더로 좁히지 않은 고치기가 보호 경로에 닿을 수 있는가 (맨 위 · 보호 폴더의 위 폴더 · 보호 폴더 안) */
+  const broad = () => inProtected || (at != null && (at === '' || matches(at, { prefix: '' })))
+  /** 낱말들이 보호 경로가 아닌 폴더로 좁혀졌는가 (git ls-files apps/web/src/lib) */
+  const scoped = (words) => words.slice(1).some((x) => !x.startsWith('-') && x.includes('/') && !/[\s$`]/.test(x) && !matches(x, { prefix: at, here }))
+  /** 치환 본문들 가운데 폴더로 좁히지 않은 것이 있는가 */
+  const unscopedSub = (word) => substitutions(word).some((body) => parse(body).flat().every((c) => !scoped(strip(c.words))))
+  const usesSub = (w) => /\$\(|`/.test(w)
   for (const pipeline of parse(command)) {
     let mentioned = false
     for (const cmd of pipeline) {
-      const ctx = { prefix: at }
-      if (assignments(cmd.words).some((v) => matches(v, ctx))) tainted = true
+      const ctx = { prefix: at, here }
+      const before = pipeline.slice(0, pipeline.indexOf(cmd))
+      const unscopedBefore = before.length > 0 && broad() && !before.some((b) => scoped(strip(b.words)))
+      for (const v of assignments(cmd.words)) if (matches(v, ctx) || (usesSub(v) && broad() && unscopedSub(v))) tainted = true
       const words = strip(cmd.words)
       if (words[0] === 'cd' || words[0] === 'pushd') {
         const to = words[1] ?? '~'
         const abs = to.startsWith('/') || to.startsWith('~')
-        if (to === '-') at = null
-        else if (abs) at = matches.repoRel?.(to) ?? null
-        else if (at != null) { at = path.posix.normalize(path.posix.join(at, to)).replace(/^\.$/, ''); if (at.startsWith('..')) at = null }
+        if (to === '-' || /[$`]/.test(to)) {
+          // 갈 곳을 모른다: 맨 위로 보고, 글에 보호 경로가 보이면 그 안으로 본다
+          here = null
+          at = ''
+          inProtected = matches(to, ctx, true)
+          continue
+        }
+        if (abs) here = matches.tidy(to)
+        else if (here != null) here = path.posix.normalize(path.posix.join(here, to))
+        if (here != null) at = matches.repoRel(here)
+        else if (at != null) { at = path.posix.normalize(path.posix.join(at, to)).replace(/^\.$/, ''); if (at.startsWith('..')) at = '' }
         if (at != null) inProtected = at !== '' && matches(at, { prefix: '' }, true)
-        else inProtected = matches(to, ctx, true) || (!abs && inProtected)
+        else inProtected = here != null ? matches(here, ctx, true) : matches(to, ctx, true) || (!abs && inProtected)
         continue
       }
-      if (cmd.words[0] === 'for' && cmd.words.slice(2).some((x) => matches(x, ctx))) { tainted = true; continue }
-      if (words[0] === 'read' && mentioned) { tainted = true; continue }
+      if (cmd.words[0] === 'for' && cmd.words.slice(2).some((x) => matches(x, ctx) || (usesSub(x) && broad() && unscopedSub(x)))) { tainted = true; continue }
+      if (words[0] === 'read' && (mentioned || unscopedBefore)) { tainted = true; continue }
       const bad = cmd.redirects.find((r) => !/^\/dev\//.test(r) && (matches(r, ctx) || inProtected && !r.startsWith('/') && !r.startsWith('~') || tainted && r.includes('$')))
       if (bad) return `보호 경로에 쓰기(> ${bad})`
       const c = classify(cmd.words)
-      const hits = inProtected || c.targets.some((t) => matches(t, ctx))
+      const hits = inProtected || c.targets.some((t) => matches(t, ctx)) || (c.leafTargets ?? []).some((t) => matches(t, { ...ctx, leaf: true }))
       if (hits) mentioned = true
       if (c.readOnly) continue
       if (hits) return `보호 경로를 고칠 수 있는 명령(${words[0]})`
-      if (tainted && c.targets.some((t) => t.includes('$'))) return `보호 경로를 담은 변수로 고치는 명령(${words[0]})`
-      if (c.rootWriter && (at === '' || inProtected)) return `저장소 파일을 통째로 고칠 수 있는 명령(${words[0]})`
+      const all = [...c.targets, ...(c.leafTargets ?? [])]
+      if (tainted && all.some((t) => t.includes('$'))) return `보호 경로를 담았을 수 있는 변수로 고치는 명령(${words[0]})`
+      // 파일 이름을 치환으로 받아 고친다 (sed -i … $(git ls-files)): 폴더로 좁히지 않았으면 묻는다
+      if (broad() && all.some((t) => usesSub(t) && unscopedSub(t))) return `저장소 파일 목록으로 고칠 수 있는 명령(${words[0]})`
+      if (c.rootWriter && broad()) return `저장소 파일을 통째로 고칠 수 있는 명령(${words[0]})`
       // 파일 이름을 앞 명령에서 받아 고친다 (… | xargs sed -i): 앞이 보호 경로를 내거나, 폴더로 좁히지 않았으면 묻는다
-      if (c.stdinFiles) {
-        const before = pipeline.slice(0, pipeline.indexOf(cmd))
-        const scoped = before.some((b) => strip(b.words).slice(1).some((a) => !a.startsWith('-') && a.includes('/') && !matches(a, ctx)))
-        if (mentioned || ((at === '' || inProtected) && !scoped)) return `보호 경로를 파이프로 받아 고칠 수 있는 명령(${words.join(' ').slice(0, 40)})`
-      }
+      if (c.stdinFiles && (mentioned || unscopedBefore || (broad() && before.length === 0))) return `보호 경로를 파이프로 받아 고칠 수 있는 명령(${words.join(' ').slice(0, 40)})`
     }
   }
   return null
@@ -416,7 +490,7 @@ export function decide(input, { root = process.env.CLAUDE_PROJECT_DIR || path.re
   const inRepo = !rel.startsWith('..') && !path.isAbsolute(rel)
   const cwdProtected = (inRepo && !!rel && paths.some((p) => !p.startsWith('~') && (rel === p || rel.startsWith(`${p}/`))))
     || paths.some((p) => p.startsWith('~') && tidy(cwd, home).startsWith(p.toLowerCase()))
-  const why = judgeCommand(command, matches, { cwdProtected, prefix: inRepo ? rel.split(path.sep).join('/') : null })
+  const why = judgeCommand(command, matches, { cwdProtected, prefix: inRepo ? rel.split(path.sep).join('/') : null, cwd })
   return why && ask(`${why}: 보호 영역은 사용자의 허락이 있어야 고칩니다 (개발 원칙 「허락 없이 고치지 않는 것」)`)
 }
 

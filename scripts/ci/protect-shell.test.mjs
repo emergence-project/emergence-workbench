@@ -77,6 +77,24 @@ test('셸로 보호 경로를 고치면 묻는다', () => {
     'git apply /tmp/p.diff',
     'patch -p1 < /tmp/p.diff',
     'dd if=/tmp/x of=AGENTS.md',
+    // 12/11 2차 독립 검토가 찾은 빠지던 것
+    "sed -i 's/a/b/' $(git ls-files)",
+    'sed -i s/a/b/ `git grep -l foo`',
+    'FILES=$(git ls-files); sed -i s/a/b/ $FILES',
+    'git ls-files | while read f; do sed -i s/a/b/ "$f"; done',
+    'cd apps/web && sed -i s/a/b/ $(rg -l foo)',
+    'cd "$(git rev-parse --show-toplevel)" && echo x > AGENTS.md',
+    'cd "$CLAUDE_PROJECT_DIR" && rm -rf .agents',
+    'cd - && echo x > AGENTS.md',
+    'sed -i s/a/b/ "$CLAUDE_PROJECT_DIR/AGENTS.md"',
+    'sed -i s/a/b/ $(pwd)/AGENTS.md',
+    'rm -rf ~/.config',
+    'cd ~/.config && rm -rf research-workspace',
+    'rm -rf /repo/apps/../AGENTS.md',
+    'unzip -o x.zip',
+    'fd -e md -x sed -i s/a/b/',
+    'git ls-files | parallel sed -i s/a/b/',
+    'cp -r /tmp/bk/. .',
   ]) assert.ok(asks(cmd), cmd)
 })
 
@@ -120,6 +138,20 @@ test('읽기와 보통 일은 묻지 않는다', () => {
     'tar czf /tmp/a.tgz .agents',
     'sed -i s/a/b/ packages/x/AGENTS.md',
     'cd /tmp && sed -i s/a/b/ AGENTS.md',
+    // 12/11 2차 독립 검토가 찾은 잘못 묻던 것
+    "grep -n 'items\\[' apps/web/src/foo.ts",
+    "cut -d'[' -f2 x",
+    "awk -F'[' '{print $2}' x",
+    'pnpm -C apps/web test',
+    'pnpm --filter ./apps/web test',
+    'npm --prefix apps/web run build',
+    'make -C apps/web',
+    'cp /tmp/x.ts apps/web/',
+    'mv foo.mjs scripts/',
+    'mkdir -p apps/web/src/about',
+    'sed -i s/a/b/ $(git ls-files apps/web/src/lib)',
+    'cd /tmp && rm -rf *',
+    'cat $(git ls-files)',
   ]) assert.ok(!asks(cmd), cmd)
 })
 
@@ -128,6 +160,12 @@ test('셸이 이미 보호 폴더 안에 있으면 상대 경로 쓰기도 묻�
   assert.ok(asks('echo x > working.md', { cwdProtected: true }))
   assert.ok(!asks('cat working.md', { cwdProtected: true }))
   assert.ok(!asks('cd /tmp && echo x > a.txt', { cwdProtected: true }))
+})
+
+test('저장소 밖에서 cd로 들어오면 그 자리에서 잰다', () => {
+  const at = (cmd, cwd) => decide({ tool_name: 'Bash', tool_input: { command: cmd }, cwd }, { root, home: HOME })
+  assert.ok(at(`cd ${path.basename(root)} && sed -i s/a/b/ AGENTS.md`, path.dirname(root)))
+  assert.equal(at('cd /tmp && echo x > out.txt', path.dirname(root)), null)
 })
 
 test('나누기: 따옴표 안의 ; | > 는 명령을 가르지 않는다', () => {
