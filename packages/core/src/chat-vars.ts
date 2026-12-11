@@ -33,9 +33,9 @@ export const QSUBST = 'SUBST' + QMARK
 const UNQUOTED = /SUBST(?!\uE000)/
 /** 치환 뒤에 리비전 꼴이 붙은 낱말: $(…)..HEAD · $(…)...b · $(…)^ · $(…)~2 · $(…)@{u} */
 const GIT_SUBST_REV = /^SUBST\uE000(\.\.|\^|~|@\{)/
-/** 커밋 이름만 내놓는 git 명령 (옵션으로 읽힐 글을 내놓지 못한다. chat-readonly.ts 의 HASHES 와 같은 꼴) */
+/** 커밋 이름 · 태그 이름 · 저장소 경로만 내놓는 git 명령 (옵션으로 읽힐 글을 내놓지 못한다. chat-readonly.ts 의 HASHES 에 describe · --show-toplevel 을 더한 꼴, 넷째 검토) */
 // 빈칸은 [ \t] 만: 줄바꿈은 다음 명령이다 (재검토: $(git rev-parse HEAD⏎cat opts.txt))
-export const GIT_HASHES = /^[ \t]*git[ \t]+(merge-base([ \t]+--(octopus|fork-point|all))*|rev-parse([ \t]+--(short|verify|abbrev-ref))*)([ \t]+[\w@~^][\w@~^./-]*)+[ \t]*$/
+export const GIT_HASHES = /^[ \t]*git[ \t]+(merge-base([ \t]+--(octopus|fork-point|all))*([ \t]+[\w@~^][\w@~^./-]*)+|rev-parse([ \t]+--(short|verify|abbrev-ref))*([ \t]+[\w@~^][\w@~^./-]*)+|rev-parse[ \t]+--show-toplevel|describe([ \t]+--(tags|all|always|long|abbrev=\d+|exact-match|first-parent))*([ \t]+[\w@~^][\w@~^./-]*)*)[ \t]*$/
 /** 줄의 치환이 모두 커밋 이름만 내놓는가 */
 export const hashesOnly = (inner: string[]): boolean => inner.length > 0 && inner.every((p) => GIT_HASHES.test(p))
 

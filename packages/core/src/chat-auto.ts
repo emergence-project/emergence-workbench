@@ -172,7 +172,8 @@ const TOOL_SUB: Record<string, RegExp> = { npm: /^(exec|x)$/, pnpm: /^(exec|dlx)
  */
 export function packageRun(w: string[]): { rest: string[]; at: number } | { odd: string } | undefined {
   const prog = w[0]!.split('/').pop()!
-  const opts = TOOL_OPTS[prog]
+  // 보통 객체의 열쇠로 찾으면 constructor · toString 같은 이름이 Object.prototype 의 것을 집는다 (넷째 검토)
+  const opts = Object.hasOwn(TOOL_OPTS, prog) ? TOOL_OPTS[prog] : undefined
   if (!opts) return undefined
   let shell = false
   // 옵션 하나를 건너뛴다: 몇 칸인지, 셸 글을 받는지. 표에 없으면 null
@@ -192,7 +193,7 @@ export function packageRun(w: string[]): { rest: string[]; at: number } | { odd:
     return null
   }
   let at = 1
-  const sub = TOOL_SUB[prog]
+  const sub = Object.hasOwn(TOOL_SUB, prog) ? TOOL_SUB[prog] : undefined
   if (sub) {
     while (at < w.length && w[at]!.startsWith('-') && w[at] !== '--') {
       const n = skip(at)
@@ -363,7 +364,8 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number, pkg = 
     // xargs 가 find · fd · git · sed · env · xargs 에 낱말을 붙이면 무엇을 할지 모른다: 읽기로 두지 않는다 (명세 57 ③, 계획 승인 전 격리 대화는 읽기만 허락한다. 셋째 검토)
     if (prog === 'xargs' && xargsInner(args).some((x) => x.includes(XARGS_WORD))) xargsUnknown = true
     if (depth > 5 && inner.length) bump('run')
-    else for (const x of inner) bump(typeof x === 'string' ? commandKind(x, o, outer + 1) : wordsKind(x, o, depth + 1, outer))
+    // 떼지 않은 읽기(pkg = false)는 이 겹만 본다: 안쪽 명령은 뗀 읽기가 이미 두 읽기로 본다 (겹마다 둘로 갈라지면 시간이 곱절씩 는다, 넷째 검토)
+    else if (pkg) for (const x of inner) bump(typeof x === 'string' ? commandKind(x, o, outer + 1) : wordsKind(x, o, depth + 1, outer))
     // 폴더 밖 경로 (읽기라도 폴더 밖이면 외부)
     for (const v of pathWords(ew.slice(1), o.slashes)) if (touchesOutside(v, o)) bump('outside')
     // 따옴표 친 빈칸이 든 중괄호도 펼쳐 본다 (11/26): cat {/etc/passwd,"a b"} 는 따옴표를 벗기면 빈칸이 든 낱말이라 펼치지 않았다
@@ -503,7 +505,7 @@ const CODE_ARG = /^([gmn]?awk|jq|yq|sed|gsed|perl|python3?|node|ruby|grep|egrep|
 /** xargs 뒤의 명령: 값을 받는 옵션(-n 1 · -I {} · -J % · -P 4 …)의 값은 건너뛴다 */
 function xargsCommand(args: string[]): string[] {
   let i = 0
-  while (i < args.length && args[i]!.startsWith('-')) i += /^(-[nIPLsdEaJRS]|--(max-args|arg-file|delimiter|max-procs|max-lines|max-chars|eof|process-slot-var))$/.test(args[i]!) ? 2 : 1
+  while (i < args.length && args[i]!.startsWith('-')) i += /^-[nIPLsdEaJRS]$/.test(args[i]!) ? 2 : 1
   return args.slice(i)
 }
 
@@ -519,7 +521,9 @@ export function xargsInner(args: string[]): string[] {
   let repl: string | undefined
   for (let i = 0; i < head.length; i++) {
     const a = head[i]!
-    if (a === '-I' || a === '-J') repl = head[i + 1]
+    // 값을 받는 옵션의 값은 건너뛴다: xargs -E -Izzz 의 -Izzz 는 -E 의 값이다 (넷째 검토)
+    if (a === '-I' || a === '-J') { repl = head[i + 1]; i++ }
+    else if (/^-[nPLsdEaRS]$/.test(a)) i++
     else if (/^-[IJ]./.test(a)) repl = a.slice(2)
     else if (a === '-i' || a === '--replace') repl = '{}'
     else if (/^(-i|--replace=)./.test(a)) repl = a.replace(/^(-i|--replace=)/, '')

@@ -160,3 +160,21 @@ describe('명세 57 셋째 검토가 찾은 꼴', () => {
     for (const c of ['npm exec --yes true rm -rf x', 'pnpm -r true exec rm -rf x']) expect(k(c), c).toBe('delete')
   })
 })
+
+describe('명세 57 넷째 검토가 찾은 꼴', () => {
+  it('xargs 의 긴 옵션은 다음 낱말을 값으로 먹지 않는다 (--eof · --max-lines 는 붙여 쓸 때만 값)', () => {
+    for (const c of ["find . -name '*.ts' | xargs --eof rm ls", 'ls | xargs --eof rm', 'ls | xargs --max-lines rm ls']) expect(k(c), c).toBe('delete')
+  })
+  it('xargs 의 값 옵션의 값(-E -Izzz)을 자리 지정으로 읽지 않는다', () => {
+    for (const c of ['ls | xargs -E -Izzz git status', 'ls | xargs -E -Izzz find . -name x']) expect(unread(c), c).toBeDefined()
+  })
+  it('Object.prototype 의 이름(constructor · toString …)이 프로그램이어도 판정이 멈추지 않는다', () => {
+    for (const c of ['constructor x', 'toString y', 'valueOf 1', '__proto__ x', 'ls | xargs constructor x']) {
+      expect(() => k(c), c).not.toThrow()
+      expect(() => unread(c), c).not.toThrow()
+    }
+  })
+  it('태그 이름 · 저장소 경로만 내놓는 치환은 따옴표 밖이어도 전과 같다', () => {
+    for (const c of ['git log $(git describe --tags --abbrev=0)..HEAD --oneline', 'git -C $(git rev-parse --show-toplevel) status']) expect(unread(c), c).toBeUndefined()
+  })
+})
