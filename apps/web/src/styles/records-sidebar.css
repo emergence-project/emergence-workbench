@@ -131,3 +131,7 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .task-card-concl { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .task-card-check.bad, .task-card-first { color: var(--text-2); font-weight: var(--fw-medium); }
 @container (max-width: 360px) { .task-card-kv { grid-template-columns: minmax(0, 1fr); gap: 0; } .task-card-kv dd + dt { margin-top: var(--sp-1); } }
+/* 오른쪽 기록 칸 맨 위의 내 차례 묶음 (명세 59) */
+.records-side-turns ul { list-style: none; margin: 0; padding: 0; }
+.records-side-turns li, .records-side-confirm { font-size: var(--fs-sm); margin: 2px 0; }
+.records-side-turns .muted { font-size: var(--fs-xs); }

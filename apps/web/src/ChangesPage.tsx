@@ -8,6 +8,7 @@ import { t, HERE } from './i18n'
 import { InfoShell, SubHead } from './ProjectInfoPage'
 import { Tag } from './parts/Tag'
 import { TextButton } from './parts/Button'
+import { openRecordEntry } from './openRecord'
 
 const KIND: Record<ChangeItem['kind'], string> = {
   note: t('노트', 'Note'), problem: t('흐름', 'Flow'), task: t('지시', 'Instruction'), record: t('기록', 'Records'), file: t('파일', 'File'),
@@ -35,6 +36,7 @@ export function changeRoute(rid: string, i: ChangeItem): Route | null {
     }
     case 'problem': return { page: 'problems', rid, id: i.id }
     case 'task': return { page: 'task', rid, task: i.id }
+    // 화면은 openRecordEntry로 그 기록 파일이 있는 곳(노트 · 주제 · 기록 화면의 그 곳)을 연다 (명세 59). 이 주소는 그 밖의 쓰임에
     case 'record': return { page: 'records', rid }
     case 'file': return { page: 'file', rid, path: i.id }
   }
@@ -88,7 +90,7 @@ export function ChangesPage({ rid }: { rid: string }) {
                   return (
                     <tr key={`${i.kind}:${i.id}`} data-ui="변경사항 줄" data-ui-item={name}>
                       <td className="chg-what">
-                        {to ? <TextButton className="chg-name" title={i.files.join('\n')} onClick={() => go(to)}>{name}</TextButton> : <span className="chg-name" title={i.files.join('\n')}>{name}</span>}
+                        {to ? <TextButton className="chg-name" title={i.files.join('\n')} onClick={() => i.kind === 'record' ? openRecordEntry(rid, { target: i.id }) : go(to)}>{name}</TextButton> : <span className="chg-name" title={i.files.join('\n')}>{name}</span>}
                         <span className="chg-kind"> · {KIND[i.kind]} · {ACTION[i.action]}</span>
                         {i.uncommitted && <Tag className="chg-uncommitted" title={t(`${HERE.ko}에서 아직 커밋하지 않았습니다`, `Not committed on ${HERE.en} yet`)}>{t('커밋 안 됨', 'Not committed')}</Tag>}
                       </td>
