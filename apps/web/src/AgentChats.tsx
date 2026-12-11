@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { autoCustom, LIBRARY_RID } from '@rw/core'
-import { agentChatsApi, APP_RID, CENTRAL_RID, type Attach, type Chat, type ChatMessageBody, type ChatScope } from './api'
+import { agentChatsApi, APP_RID, CENTRAL_RID, type Attach, type Chat, type ChatMessageBody, type ChatRow, type ChatScope } from './api'
 import { askConfirm } from './askText'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -35,7 +35,7 @@ import { hostWhoAt, RoomManage, RoomStrip, useComposerRoom, VerdictLog } from '.
 import { DebatePanel, DebateStrip, debateComposer } from './Debate'
 import { APP_HINT, ChatQuoteMenu, Composer, CUSTOM_NAME, settingsOf, sideQuestion, TRUST_NAME, trustOf, type Fill, type Settings } from './ChatComposer'
 export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName, useChatList, chatTitles, useChat, useProjects, projectName, chatGroupName, rank, ChatLine, useBulkChats, notifyOn, setNotifyOn, notifyPermission, askNotify, notifyWhy, useAgentNotify, AgentRailCount } from './AgentChatParts'
-import { isLive, useChatList, useChat, useProjects, rank, ChatLine, askNotify } from './AgentChatParts'
+import { isLive, useChatList, useChat, useProjects, rank, ChatLine, askNotify, useBulkChats } from './AgentChatParts'
 export { TodoList, reviewOf } from './AgentChatItems'
 import { TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
 import { AnswerView } from './AgentAnswer'
@@ -366,11 +366,14 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
     window.addEventListener(AGENT_PANEL_OPEN, take)
     return () => window.removeEventListener(AGENT_PANEL_OPEN, take)
   }, [rid])
-  const list = useChatList(rid).data?.chats, centralRow = useChatList().data?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
+  // 이 프로젝트를 함께 보는 대화(scope.also)도 목록에 (명세 59): 그런 줄에는 「함께 봄」
+  const list = useChatList(rid, true).data?.chats, centralRow = useChatList().data?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
   const known = open && (list?.some((c) => c.id === open) || open === centralRow?.id)
   const current = open && (known || !list) ? open : null
   const auto: Attach | undefined = note ? { kind: 'note', ref: note.file, label: note.title } : undefined
   const sorted = [...(list ?? [])].filter((c) => !c.archived || c.id === current).sort((a, b) => rank(a) - rank(b) || b.updated.localeCompare(a.updated))
+  // 보관한 대화는 목록 아래 접은 묶음에서 열고 되살린다 (명세 59)
+  const archived = (list ?? []).filter((c) => c.archived && c.id !== current).sort((a, b) => b.updated.localeCompare(a.updated))
   // 머리줄 (11/28 틀): 왼쪽 이름(누르면 넓게 보기, 12/8), 오른쪽에 대화 목록(보기 버튼이라 목록을 볼 때 불) · 변경사항 · 터미널, 나머지(나란히 · 넓게 보기)는 ⋯ 안
   const opened = useChat(current ?? '', !!current).data
   const [added, removed] = (opened?.items ?? []).reduce(([x, y], i) => (i.kind === 'edit' ? [x + i.added, y + i.removed] : [x, y]), [0, 0])
@@ -407,9 +410,30 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
       {head}
       {/* 새 대화의 범위 · 입력란은 연 대화의 입력란처럼 패널 아래에 고정하고, 대화 목록은 그 위에서 스크롤 (10/27 17:06 피드백) */}
       <div className="rs-scroll ac-panel-list"><div className="ac-panel-chats">
-        <div className="set-side"><ChatListError rid={rid} /><CentralLine row={centralRow} on={false} onOpen={centralRow ? setOpen : undefined} />{sorted.map((c) => <ChatLine key={c.id} c={c} on={false} onOpen={() => setOpen(c.id)} />)}</div>
+        <div className="set-side"><ChatListError rid={rid} /><CentralLine row={centralRow} on={false} onOpen={centralRow ? setOpen : undefined} />{sorted.map((c) => <ChatLine key={c.id} c={c} on={false} withRid={rid} onOpen={() => setOpen(c.id)} />)}</div>
+        <ArchivedChats list={archived} rid={rid} onOpen={setOpen} />
       </div></div>
       <div className="ac-compose ac-new-dock"><NewChat rid={rid} note={note} onCreated={(c) => setOpen(c.id)} /></div>
+    </div>
+  )
+}
+
+/** 에이전트 칸 목록 아래의 「보관한 대화」 (명세 59): 처음은 접고, 펼치면 줄을 눌러 열고 「복원」으로 목록에 돌려놓는다 (보관함 화면과 같은 말) */
+function ArchivedChats({ list, rid, onOpen }: { list: ChatRow[]; rid: string; onOpen(id: string): void }) {
+  const [open, setOpen] = useState(false)
+  const { busy, archive } = useBulkChats()
+  if (!list.length) return null
+  return (
+    <div className="ac-archived" data-ui="보관한 대화">
+      <button className={`ctx-fold${open ? ' open' : ''}`} data-ui="보관한 대화 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{Icon.caret}{t('보관한 대화', 'Archived conversations')} <span className="muted">{list.length}</span></button>
+      {open && <div className="set-side">{list.map((c) => (
+        <div key={c.id} className="ac-line-wrap">
+          <ChatLine c={c} on={false} withRid={rid} onOpen={() => onOpen(c.id)} />
+          <span className="ac-line-actions hover-actions" data-ui="보관한 대화 복원">
+            <Button sm disabled={busy} onClick={() => void archive([c.id], false)}>{t('복원', 'Restore')}</Button>
+          </span>
+        </div>
+      ))}</div>}
     </div>
   )
 }

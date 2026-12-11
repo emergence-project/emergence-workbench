@@ -46,7 +46,7 @@ export const isChatPath = (url: string): boolean => {
 }
 
 /** 이 컴퓨터의 대화 (routes/agentChats.ts가 알린다): 그 대화의 요청은 넘기지 않는다 */
-export interface LocalChats { has(id: string): boolean; list(rid?: string): ChatRow[] }
+export interface LocalChats { has(id: string): boolean; list(rid?: string, also?: boolean): ChatRow[] }
 const locals = new WeakMap<FastifyInstance, LocalChats>()
 export function setLocalChats(app: FastifyInstance, l: LocalChats): void { locals.set(app, l) }
 
@@ -152,9 +152,10 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
       error = undefined
       // 목록이면 이 컴퓨터의 대화를 함께
       if (req.method === 'GET' && pathOnly === '/api/agent-chats' && r.ok && local) {
-        const rid = new URL(req.url, 'http://x').searchParams.get('rid') || undefined
+        const q = new URL(req.url, 'http://x').searchParams
+        const rid = q.get('rid') || undefined
         const parsed = ChatListShape.safeParse(JSON.parse(buf.toString('utf8')))
-        if (parsed.success) buf = Buffer.from(JSON.stringify(mergeLists(parsed.data, local.list(rid), machineName())))
+        if (parsed.success) buf = Buffer.from(JSON.stringify(mergeLists(parsed.data, local.list(rid, q.get('also') === '1'), machineName())))
       }
       const type = r.headers.get('content-type')
       if (type) void reply.header('content-type', type)

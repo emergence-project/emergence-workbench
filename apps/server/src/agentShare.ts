@@ -19,6 +19,7 @@ import zlib from 'node:zlib'
 import { CENTRAL_RID, ChatItem, ChatRow, type CentralArchived, type Chat } from '@rw/core/contract/agentChats'
 import { agentAsks } from '@rw/core'
 import { LIVE, rowOf, type Stored } from './agentChats.js'
+import { inList } from './agentChatsList.js'
 import { MockupChats } from './agentMockupChats.js'
 import { packFile } from './agentTidy.js'
 import { RELAY_HEAD, speaker } from './agentRelay.js'
@@ -238,10 +239,10 @@ export class SharedChats extends MockupChats {
   }
 
   /** 이 컴퓨터의 대화와 다른 컴퓨터의 대화 (화면의 목록) */
-  listAll(rid?: string): ChatRow[] {
-    const mine = this.list(rid)
+  listAll(rid?: string, also = false): ChatRow[] {
+    const mine = this.list(rid, also)
     const here = new Set(mine.map((c) => c.id))
-    return [...mine, ...otherMachineChats(this.shareDir).filter((f) => !here.has(f.row.id) && (!rid || f.row.rid === rid)).map((f) => f.row)]
+    return [...mine, ...otherMachineChats(this.shareDir).filter((f) => !here.has(f.row.id) && inList(f.row, rid, also)).map((f) => f.row)]
   }
 
   private foreign(id: string): ForeignChat | undefined {

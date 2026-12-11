@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ChatScope } from '@rw/core/contract/agentChats'
-import { AgentChats, briefFor, SANDBOX_BRIEF, describeStep, editOf, inScope, judge, promptFor, promptOf, scopeDir, sidePrompt, todosOf, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput, type Turn } from './agentChats.js'
+import { AgentChats, inList, briefFor, SANDBOX_BRIEF, describeStep, editOf, inScope, judge, promptFor, promptOf, scopeDir, sidePrompt, todosOf, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput, type Turn } from './agentChats.js'
 import { choicesOf, eventsOf, withoutDefault } from './agentRunner.js'
 import { buildApp } from './app.js'
 import { setUiSource } from './agentUiFiles.js'
@@ -910,3 +910,30 @@ describe('새 대화 id의 날짜 (11/30)', () => {
   })
 })
 
+
+describe('함께 보는 대화 (명세 59)', () => {
+  it('also면 이 프로젝트를 scope.also로 함께 보는 대화도 목록에 넣고, 다른 프로젝트 대화는 뺀다', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-also-'))
+    const at = new Date().toISOString()
+    const chat = (id: string, rid: string, scope: ChatScope) => fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ id, rid, title: id, agent: 'claude-code', scope, write: 'notes', state: 'idle', claims: [], created: at, updated: at, items: [] }))
+    chat('mine', 'p', { kind: 'project' })
+    chat('withP', 'q', { kind: 'project', also: ['p'] })
+    chat('other', 'r', { kind: 'project', also: ['s'] })
+    const chats = new AgentChats({ dir, runner: fake, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+    const ids = (rows: { id: string }[]) => rows.map((r) => r.id).sort()
+    expect(ids(chats.list('p'))).toEqual(['mine'])
+    expect(ids(chats.list('p', true))).toEqual(['mine', 'withP'])
+    expect(ids(chats.listAll('p', true))).toEqual(['mine', 'withP'])
+    expect(ids(chats.list())).toEqual(['mine', 'other', 'withP'])
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('inList: 프로젝트를 고르지 않으면 모두, also가 아니면 제 프로젝트만', () => {
+    const c = { rid: 'q', scope: { also: ['p'] } }
+    expect(inList(c, undefined)).toBe(true)
+    expect(inList(c, 'q')).toBe(true)
+    expect(inList(c, 'p')).toBe(false)
+    expect(inList(c, 'p', true)).toBe(true)
+    expect(inList({ rid: 'q', scope: {} }, 'p', true)).toBe(false)
+  })
+})
