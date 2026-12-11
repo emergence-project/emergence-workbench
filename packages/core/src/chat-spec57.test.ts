@@ -188,7 +188,7 @@ describe('명세 57 다섯째 검토가 찾은 꼴', () => {
     for (const c of ['ls | xargs -0n 1 rm -rf', 'ls | xargs -rn 1 rm -rf', 'ls | xargs -0I {} rm -rf {}']) expect(k(c), c).toBe('delete')
   })
   it('BSD xargs -J 는 자리가 명령에 없으면 끝에 붙는다고 본다', () => {
-    expect(unread('ls | xargs -J % git status')).toBeDefined()
+    for (const c of ['ls | xargs -J % git status', 'ls | xargs -J% find .']) expect(unread(c), c).toBeDefined()
   })
   it('xargs 의 읽기→실행 올림은 줄 전체가 읽기일 때만이다 (편집이 든 줄은 편집 그대로)', () => {
     expect(k('echo hi > f && ls | xargs git status')).toBe('edit')

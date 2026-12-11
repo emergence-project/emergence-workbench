@@ -541,7 +541,7 @@ export function xargsInner(args: string[], long = false): string[] {
     // 값을 받는 옵션의 값은 건너뛴다: xargs -E -Izzz 의 -Izzz 는 -E 의 값이다 (넷째 검토)
     if (a === '-I' || a === '-J' || (long && /^-[0rtpx]+[IJ]$/.test(a))) { repl = head[i + 1]; bsd = a.endsWith('J'); i++ }
     else if (/^-[nPLsdEaRS]$/.test(a) || (long && (XARGS_LONG_VALUE.test(a) || /^-[0rtpx]+[nPLsdEaRS]$/.test(a)))) i++
-    else if (/^-[IJ]./.test(a)) repl = a.slice(2)
+    else if (/^-[IJ]./.test(a)) { repl = a.slice(2); bsd = a[1] === 'J' }
     else if (a === '-i' || a === '--replace') repl = '{}'
     else if (/^(-i|--replace=)./.test(a)) repl = a.replace(/^(-i|--replace=)/, '')
   }
