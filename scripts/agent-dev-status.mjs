@@ -1,6 +1,7 @@
 // pnpm agent:dev-status — 이 저장소의 지금 개발 상태(열린 PR · CI · 최근 합친 PR · 진행 중인 명세 · 피드백 차례 · 이 폴더)를 찍는다 (명세 7).
 // 앱 서버 없이 돌고 아무것도 쓰지 않는다. 로컬 Claude Code의 대화 시작 훅(.claude/settings.json SessionStart)이 이 출력을 대화에 넣는다.
 // 바깥 호출(gh 둘 · 피드백 계산)은 함께 돌리고 각각 5초에서 끊는다. 하나가 실패하면 그 절에 「받지 못함: 까닭」을 적고 나머지를 찍는다.
+// gh pr list는 GraphQL을 쓴다. GraphQL을 막은 곳(클라우드 Claude Code 세션)에서는 같은 것을 REST(gh api)로 다시 받는다.
 // 연구 저장소의 STATUS를 보이는 agent:status와는 다른 명령이다.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -21,8 +22,10 @@ const root = (() => { try { return gitSync(process.env.INIT_CWD ?? process.cwd()
 const run = (cmd, args, opts = {}) => new Promise((resolve) => {
   execFile(cmd, args, { cwd: root, encoding: 'utf8', timeout: LIMIT_MS, maxBuffer: 8 << 20, ...opts }, (err, stdout, stderr) => {
     if (!err) return resolve({ ok: true, out: stdout })
-    const why = err.killed ? `${LIMIT_MS / 1000}초 안에 끝나지 않음` : err.code === 'ENOENT' ? `${cmd} 없음` : (String(stderr).trim().split('\n').pop() || err.message).slice(0, 120)
-    resolve({ ok: false, why })
+    // 까닭은 오류를 말하는 줄을 고른다 (node가 죽으면 마지막 줄은 「Node.js v22…」라 까닭이 보이지 않는다)
+    const lines = String(stderr).split('\n').map((l) => l.trim()).filter((l) => l && !/^Node\.js v\d/.test(l))
+    const why = err.killed ? `${LIMIT_MS / 1000}초 안에 끝나지 않음` : err.code === 'ENOENT' ? `${cmd} 없음` : (lines.findLast((l) => /error/i.test(l)) ?? lines.at(-1) ?? err.message).slice(0, 120)
+    resolve({ ok: false, why, timedOut: Boolean(err.killed) })
   })
 })
 
@@ -37,12 +40,39 @@ const ciOf = (checks) => {
   return states.includes('fail') ? '실패' : states.includes('run') ? '도는 중' : '통과'
 }
 
+// REST로 받기: gh가 이 폴더의 원격에서 {owner}/{repo}를 채운다
+const rest = async (url) => {
+  const r = await run('gh', ['api', url])
+  if (!r.ok) return r
+  try { return { ok: true, data: JSON.parse(r.out) } } catch { return { ok: false, why: 'gh api 출력을 읽지 못함' } }
+}
+const REPO = 'repos/{owner}/{repo}'
+// REST check-runs를 ciOf가 읽는 꼴(GraphQL의 CheckRun)로 바꾼다. 받지 못하면 null
+const restChecks = (r) => (r.ok ? (r.data.check_runs ?? []).map((c) => ({ __typename: 'CheckRun', status: String(c.status).toUpperCase(), conclusion: String(c.conclusion ?? '').toUpperCase() })) : null)
+
+const openPrsRest = async () => {
+  const r = await rest(`${REPO}/pulls?state=open&per_page=100`)
+  if (!r.ok) return r
+  const prs = r.data.sort((a, b) => b.number - a.number)
+  const shown = await Promise.all(prs.slice(0, MAX_PRS).map(async (p) => ({
+    number: p.number, title: p.title, headRefName: p.head?.ref ?? '?', autoMergeRequest: p.auto_merge,
+    statusCheckRollup: restChecks(await rest(`${REPO}/commits/${p.head?.sha}/check-runs?per_page=100`)),
+  })))
+  return { ok: true, prs: [...shown, ...prs.slice(MAX_PRS)] }
+}
+
 const openPrs = async () => {
   const r = await run('gh', ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,headRefName,statusCheckRollup,autoMergeRequest'])
-  if (!r.ok) return [`받지 못함: ${r.why}`]
-  const prs = JSON.parse(r.out).sort((a, b) => b.number - a.number)
+  let prs
+  if (r.ok) prs = JSON.parse(r.out)
+  else {
+    const alt = r.timedOut ? r : await openPrsRest()
+    if (!alt.ok) return [`받지 못함: ${r.why}`]
+    prs = alt.prs
+  }
+  prs.sort((a, b) => b.number - a.number)
   if (!prs.length) return ['없음']
-  const lines = prs.slice(0, MAX_PRS).map((p) => `- #${p.number} ${clip(p.title)} · \`${p.headRefName}\` · CI ${ciOf(p.statusCheckRollup)}${p.autoMergeRequest ? ' · 자동 합치기' : ''}`)
+  const lines = prs.slice(0, MAX_PRS).map((p) => `- #${p.number} ${clip(p.title)} · \`${p.headRefName}\` · CI ${p.statusCheckRollup === null ? '받지 못함' : ciOf(p.statusCheckRollup)}${p.autoMergeRequest ? ' · 자동 합치기' : ''}`)
   if (prs.length > MAX_PRS) lines.push(`- 그 밖에 ${prs.length - MAX_PRS}개`)
   return lines
 }
@@ -52,6 +82,13 @@ const mergedPrs = async () => {
   if (r.ok) {
     const prs = JSON.parse(r.out).sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt)).slice(0, 5)
     return prs.length ? prs.map((p) => `- #${p.number} ${clip(p.title)} · ${p.mergedAt.slice(0, 10)}`) : ['없음']
+  }
+  if (!r.timedOut) {
+    const alt = await rest(`${REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=50`)
+    if (alt.ok) {
+      const prs = alt.data.filter((p) => p.merged_at).sort((a, b) => Date.parse(b.merged_at) - Date.parse(a.merged_at)).slice(0, 5)
+      return prs.length ? prs.map((p) => `- #${p.number} ${clip(p.title)} · ${p.merged_at.slice(0, 10)}`) : ['없음']
+    }
   }
   // gh가 안 되면 로컬에 받아 둔 origin/main 기록으로 대신한다 (받은 때까지만 맞다)
   const local = await run('git', ['log', '--first-parent', '-5', '--format=%h%x09%cs%x09%s', 'origin/main'])

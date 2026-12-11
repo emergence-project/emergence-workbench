@@ -22,7 +22,7 @@ const steps = [
   ['소개와 업데이트', 'node', ['scripts/ci/check-about.mjs']],
   // 결정 기록(.agents/decisions.md)은 줄을 더하기만 한다 (명세 49)
   ['결정 기록', 'node', ['scripts/ci/check-decisions.mjs']],
-  // 지침 사본(AGENTS.md · 스킬 · 묻기 규칙)이 소개에서 만든 글과 같은지 (손으로 고친 사본을 잡는다)
+  // 이식 안내서(docs/ports/)와 소개 절의 짝 · 경로가 맞는지 (11/19 사용자 결정, check-ports.mjs 머리)
   ['이식 안내서', 'node', ['scripts/ci/check-ports.mjs']],
   ['실험 울타리', 'node', ['scripts/ci/check-experiments.mjs']],
   ['React hooks 규칙', 'pnpm', ['--filter', '@rw/web', 'run', 'lint']],
