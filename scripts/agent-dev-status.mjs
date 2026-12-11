@@ -24,7 +24,7 @@ const run = (cmd, args, opts = {}) => new Promise((resolve) => {
     if (!err) return resolve({ ok: true, out: stdout })
     // 까닭은 오류를 말하는 줄을 고른다 (node가 죽으면 마지막 줄은 「Node.js v22…」라 까닭이 보이지 않는다)
     const lines = String(stderr).split('\n').map((l) => l.trim()).filter((l) => l && !/^Node\.js v\d/.test(l))
-    const why = err.killed ? `${LIMIT_MS / 1000}초 안에 끝나지 않음` : err.code === 'ENOENT' ? `${cmd} 없음` : (lines.findLast((l) => /error/i.test(l)) ?? lines.at(-1) ?? err.message).slice(0, 120)
+    const why = err.killed ? `${LIMIT_MS / 1000}초 안에 끝나지 않음` : err.code === 'ENOENT' ? `${cmd} 없음` : ([...lines].reverse().find((l) => /error/i.test(l)) ?? lines.at(-1) ?? err.message).slice(0, 120)
     resolve({ ok: false, why, timedOut: Boolean(err.killed) })
   })
 })
