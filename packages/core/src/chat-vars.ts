@@ -23,6 +23,8 @@ const GIT_MF_SUBS = /^(commit|tag|merge|notes|stash|commit-tree)$/
 const GIT_MF = /^(-m|--message|-F|--file|-a[mF])$/
 // 값을 받는 긴 옵션은 log 무리에서만: rebase --committer 는 --committer-date-is-author-date 의 줄임이다 (재검토)
 const GIT_LOG_SUBS = /^(log|show|shortlog|rev-list|whatchanged|reflog|format-patch)$/
+/** 다음 낱말을 값으로 받는 git 옵션 (값 자리를 가리는 데만 쓴다: 넓게 잡을수록 더 엄하다). -S · -n 은 뺀다(commit -S · -n 은 값을 받지 않는다) */
+const GIT_TAKES = /^(-[cCFmtu]|--(fixup|squash|reuse-message|reedit-message|template|author|date|cleanup|trailer|pathspec-from-file|local-user|ref|file|message|strategy|strategy-option|into-name|format|pretty|grep|since|until|committer|after|before|max-count|skip|notes))$/
 const GIT_LONG_VALUE = /^(--author|--grep|--format|--pretty|--since|--until|--committer|--after|--before)$/
 /** 큰따옴표 친 치환의 자리표 (SUBST 뒤에 붙인다). 쓰지 않는 글자(U+E000)이고, 글에 이미 있으면 붙이지 않는다: $(…)Q 처럼 흉내 낼 수 없다 (재검토) */
 export const QMARK = '\uE000'
@@ -81,7 +83,14 @@ function gitQuotedValue(rest: string[], i: number): boolean {
   const prev = rest[i - 1] ?? ''
   if (i <= j) return i > 1 && GIT_VALUE.test(prev)
   const sub = rest[j] ?? ''
-  return GIT_SUBST_REV.test(w) || (GIT_LOG_SUBS.test(sub) && GIT_LONG_VALUE.test(prev)) || (GIT_MF_SUBS.test(sub) && GIT_MF.test(prev)) || (sub === 'commit' && (prev === '--date' || prev === '--author'))
+  const takes = (name: string) => (GIT_LOG_SUBS.test(sub) && GIT_LONG_VALUE.test(name)) || (GIT_MF_SUBS.test(sub) && GIT_MF.test(name)) || (sub === 'commit' && (name === '--date' || name === '--author'))
+  // 바로 앞 낱말이 값을 받는 옵션이면 이 낱말이 그 값이다: 아래 둘은 성립하지 않는다 (git tag -u -m "$(…)" 의 -m 은 -u 의 값, 셋째 검토)
+  const eaten = (k: number) => k > j && GIT_TAKES.test(rest[k] ?? '')
+  // 붙여 쓴 값: --message="$(…)" · -m"$(…)" · --author="$(…)" (명세 57 ④가 뺀 꼴)
+  const att = /^(--[\w-]+)=/.exec(w) ?? /^(-[mF])./.exec(w)
+  if (att) return takes(att[1]!) && !eaten(i - 1)
+  if (/^-/.test(w)) return false
+  return GIT_SUBST_REV.test(w) || (takes(prev) && !eaten(i - 2))
 }
 
 /** 앞말을 뗀 낱말들(leading().rest)에서, 프로그램이 VAR_PROGS(또는 받은 progs) 이고 인자가 값을 모르는 변수(나 치환)로 시작하는가 */

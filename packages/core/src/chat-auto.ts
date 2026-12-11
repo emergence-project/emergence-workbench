@@ -62,7 +62,8 @@ const INSTALL = /^(install|i|add|remove|uninstall|update|upgrade|publish|link|gl
  * 묶음 말을 떼지 않으면 `for f in a; do rm $f; done`의 rm이 「실행」으로만 보인다. for <이름> in <낱말> · fi · done은 돌리는 것이 없어 빈 것으로.
  * env = 다른 프로그램을 돌리게 할 수 있는 환경 변수가 붙었는지 (GIT_PAGER=… · LESSOPEN=… · PATH=…). 글 모양 변수만 그대로 둔다
  */
-export function leading(all: string[]): { rest: string[]; env: boolean; wrap?: string[]; odd?: string } {
+/** pkg = false: 꾸러미 도구를 떼지 않는다 (명세 57 전의 읽기. 두 읽기 가운데 무거운 쪽을 쓰는 곳에서) */
+export function leading(all: string[], pkg0 = true): { rest: string[]; env: boolean; wrap?: string[]; odd?: string } {
   let w = all
   let env = false
   // 꾸러미 도구(npx · pnpm exec · uv run …)를 떼었으면 그 도구와 옵션의 낱말 (맨 바깥 것)
@@ -70,7 +71,7 @@ export function leading(all: string[]): { rest: string[]; env: boolean; wrap?: s
   // 꾸러미 도구에 표에 없는 옵션이 와서 떼지 못했으면 그 옵션 (받는 쪽이 읽지 못한 명령으로 본다)
   let odd: string | undefined
   for (;;) {
-    const pkg = w.length > 1 ? packageRun(w) : undefined
+    const pkg = pkg0 && w.length > 1 ? packageRun(w) : undefined
     if (w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]!)) {
       if (!/^(LC_[A-Z]+|LANG|LANGUAGE|TZ|NO_COLOR|FORCE_COLOR|CLICOLOR|CLICOLOR_FORCE|COLUMNS|LINES|TERM)=/.test(w[0]!)) env = true
       w = w.slice(1)
@@ -183,8 +184,11 @@ export function packageRun(w: string[]): { rest: string[]; at: number } | { odd:
     if (/^(npm|npx|pnpm)$/.test(prog) && /^--config\.[\w.-]+=/.test(opt)) return 1
     if (prog === 'pnpm' && /^-[rws]{2,}$/.test(opt)) return 1
     if (opt.includes('=') && /^--/.test(opt) && (opts.value.test(opt.split('=')[0]!) || opts.flag.test(opt.split('=')[0]!))) return 1
+    // npm exec 의 -p 는 npx 와 달리 --parseable 일 수 있다: 어느 쪽인지 모르니 모르는 옵션으로 (셋째 검토)
+    if (prog === 'npm' && opt === '-p') return null
     if (opts.value.test(opt)) return 2
-    if (opts.flag.test(opt)) return 1
+    // nopt(npm · pnpm)는 값을 받지 않는 옵션 뒤의 true · false 를 그 값으로 먹는다: npm exec --yes true rm … 의 true 는 프로그램이 아니다
+    if (opts.flag.test(opt)) return /^(npm|npx|pnpm)$/.test(prog) && /^(true|false)$/.test(w[j + 1] ?? '') ? 2 : 1
     return null
   }
   let at = 1
@@ -332,14 +336,17 @@ function kindCore(cmd: string, o: Where, depth: number, watch?: VarWatch): ChatK
 }
 
 /** 낱말로 나눈 명령 하나가 하는 일: 앞말을 떼고, 감싸 돌리는 안의 명령(sh -c · find -exec · xargs · env …)도 끝까지 따라간다 */
-function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatKind {
+function wordsKind(all: string[], o: Where, depth: number, outer: number, pkg = true): ChatKind {
   let worst: ChatKind = 'read'
   const bump = (k: ChatKind) => { if (WEIGHT[k] > WEIGHT[worst]) worst = k }
-  const lead = leading(all)
+  const lead = leading(all, pkg)
+  // xargs 가 값을 모르는 낱말을 붙인다 (아래에서 「읽기」만 「실행」으로 올린다: 편집 · 삭제는 그대로, 계획 승인 전 격리 대화의 거절을 가볍게 하지 않게)
+  let xargsUnknown = false
   // 꾸러미 도구(lead.wrap)는 안쪽이 읽기여도 도구가 무엇인가를 내려받거나 돌린다: 전처럼 「실행」보다 가볍게 보지 않는다 (명세 57)
   if (lead.env || lead.wrap) bump('run')
-  // 벗긴 도구 낱말의 경로 옵션도 본다: yarn --cwd /other exec rm · pnpm -C .. exec cat · npm --prefix /etc exec ls (명세 57 재검토)
-  if (lead.wrap) for (const v of pathWords(lead.wrap.slice(1), o.slashes)) if (touchesOutside(v, o)) bump('outside')
+  // 꾸러미 도구를 떼기 전의 읽기(명세 57 전)로도 보고 무거운 쪽을 쓴다: 도구의 경로 옵션(yarn --cwd /other · pnpm -C ..) · 프로그램 자리의 경로(uv run ../x.py) ·
+  // 겹친 도구 · -c 뒤 낱말까지 전과 같이 본다 (재검토 둘째 · 셋째). 떼어 읽으면 안쪽의 삭제 · 외부를 더 본다
+  if (lead.wrap) bump(wordsKind(all, o, depth, outer, false))
   const w = lead.rest
   if (!w.length) return worst
   // 프로그램과 인자는 진짜 글로 본다 (가린 글자를 되돌려서). 경로만 가린 채로: 작은따옴표 안의 $HOME 은 글자다
@@ -353,6 +360,8 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatK
     // 다른 명령을 감싸 돌리는 것은 안의 명령도 본다: 실행을 자동 허용해도 삭제 · 외부는 묻게 (bash -c "rm -rf x" · find -exec rm · eval).
     // 낱말로 받은 안의 명령도 같은 길로: find -exec sh -c 'rm …' · xargs env rm · find -exec nice rm (11/25 검토)
     const inner = wrapped(prog, args)
+    // xargs 가 find · fd · git · sed · env · xargs 에 낱말을 붙이면 무엇을 할지 모른다: 읽기로 두지 않는다 (명세 57 ③, 계획 승인 전 격리 대화는 읽기만 허락한다. 셋째 검토)
+    if (prog === 'xargs' && xargsInner(args).some((x) => x.includes(XARGS_WORD))) xargsUnknown = true
     if (depth > 5 && inner.length) bump('run')
     else for (const x of inner) bump(typeof x === 'string' ? commandKind(x, o, outer + 1) : wordsKind(x, o, depth + 1, outer))
     // 폴더 밖 경로 (읽기라도 폴더 밖이면 외부)
@@ -364,7 +373,7 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatK
     }
     if (prog === 'cd' && ew[1] && touchesOutside(ew[1], o)) bump('outside')
   }
-  return worst
+  return xargsUnknown && worst === 'read' ? 'run' : worst
 }
 
 /** 값을 넣어 볼 만한 낱말: 글자 그대로이고(변수 · 치환 · 무늬가 없고) 다시 읽어도 뜻이 바뀌지 않는 글자만 */
@@ -494,7 +503,7 @@ const CODE_ARG = /^([gmn]?awk|jq|yq|sed|gsed|perl|python3?|node|ruby|grep|egrep|
 /** xargs 뒤의 명령: 값을 받는 옵션(-n 1 · -I {} · -J % · -P 4 …)의 값은 건너뛴다 */
 function xargsCommand(args: string[]): string[] {
   let i = 0
-  while (i < args.length && args[i]!.startsWith('-')) i += /^-[nIPLsdEaJRS]$/.test(args[i]!) ? 2 : 1
+  while (i < args.length && args[i]!.startsWith('-')) i += /^(-[nIPLsdEaJRS]|--(max-args|arg-file|delimiter|max-procs|max-lines|max-chars|eof|process-slot-var))$/.test(args[i]!) ? 2 : 1
   return args.slice(i)
 }
 
@@ -515,7 +524,8 @@ export function xargsInner(args: string[]): string[] {
     else if (a === '-i' || a === '--replace') repl = '{}'
     else if (/^(-i|--replace=)./.test(a)) repl = a.replace(/^(-i|--replace=)/, '')
   }
-  const filled = repl ? inner.map((x) => (x.includes(repl) ? x.split(repl).join(XARGS_WORD) : x)) : [...inner, XARGS_WORD]
+  // -I 가 없으면 xargs 는 낱말을 여럿 붙인다: 둘을 붙여 둘째가 값 자리를 벗어나게 한다 (find . -name 뒤의 둘째 낱말은 조건 자리, 셋째 검토)
+  const filled = repl ? inner.map((x) => (x.includes(repl) ? x.split(repl).join(XARGS_WORD) : x)) : [...inner, XARGS_WORD, XARGS_WORD]
   const rest = leading(filled).rest
   const prog = (rest[0] ?? '').split('/').pop()!
   // 안쪽이 다시 xargs 면 붙는 낱말이 그 xargs 가 돌릴 명령이 될 수 있다 (xargs xargs · xargs -I{} xargs {}, 명세 57 검토): 프로그램 자리를 모른다

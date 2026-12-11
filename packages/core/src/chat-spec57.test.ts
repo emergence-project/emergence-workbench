@@ -132,3 +132,31 @@ describe('명세 57 재검토(둘째 독립 검토)가 찾은 꼴', () => {
       expect(unread(c), c).toBeUndefined()
   })
 })
+
+describe('명세 57 셋째 검토가 찾은 꼴', () => {
+  it('꾸러미 도구를 떼기 전의 읽기로도 본다: 프로그램 자리 경로 · 겹친 도구 · -c 뒤 낱말', () => {
+    for (const c of ['uv run ../other/script.py', 'npx /etc/passwd', 'pnpm exec /usr/local/evil/bin/x', 'npx pnpm -C /etc exec ls', 'pnpm exec npm --prefix /etc exec ls',
+      "npx -c 'ls' --prefix /etc", 'npm exec -c ls -- /etc/passwd', 'npx X=/etc/shadow tsc', 'npx env -C /etc ls', 'npx -p x /etc/passwd'])
+      expect(k(c), c).toBe('outside')
+  })
+  it('xargs 가 find 의 값 자리에 붙어도 둘째 낱말은 조건 자리다', () => {
+    for (const c of ["printf 'a -delete' | xargs find . -name", "echo 'a -exec rm {} ;' | xargs find . -newer"]) expect(unread(c), c).toBeDefined()
+  })
+  it('xargs 가 find · git · sed · env 에 붙이면 읽기로 두지 않는다 (편집 · 삭제는 그대로)', () => {
+    for (const c of ['echo -D main | xargs git branch', 'echo -delete | xargs find .', 'echo x | xargs sed -n 1p', 'echo x | xargs env']) expect(k(c), c).toBe('run')
+    expect(k('git diff --name-only | xargs git add')).toBe('edit')
+    expect(k('ls | xargs')).toBe('read')
+    expect(k('git ls-files | xargs wc -l')).toBe('read')
+  })
+  it('-m 이 앞 옵션의 값으로 먹히면 값 자리가 아니다', () => {
+    for (const c of ['git tag -u -m "$(echo -d)" v1', 'git commit --fixup -m "$(echo --amend)"', 'git commit -C -m "$(echo --amend)"']) expect(unread(c), c).toBeDefined()
+  })
+  it('붙여 쓴 값 꼴은 전과 같다', () => {
+    for (const c of ['git commit --message="$(cat msg)"', 'git commit -m"$(cat msg)"', 'git log --author="$(git config user.name)"', 'git log --since="$(date -d yesterday)"', 'git commit -S -m "$(cat m)"'])
+      expect(unread(c), c).toBeUndefined()
+  })
+  it('npm exec -p · nopt 의 true 값은 안쪽을 가리지 않는다', () => {
+    expect(unread('npm exec -p rm x')).toBeDefined()
+    for (const c of ['npm exec --yes true rm -rf x', 'pnpm -r true exec rm -rf x']) expect(k(c), c).toBe('delete')
+  })
+})
