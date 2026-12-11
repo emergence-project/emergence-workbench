@@ -83,7 +83,7 @@ export function leading(all: string[], pkg0 = true): { rest: string[]; env: bool
       const lookup = w[0]!.split('/').pop() === 'command' && /^-[vV]+$/.test(w[1] ?? '')
       w = w.slice(1)
       // command -v 이름 은 찾아보기만 한다
-      if (lookup) return { rest: ['type', ...w.slice(1)], env }
+      if (lookup) return { rest: ['type', ...w.slice(1)], env, wrap, odd }
       while (w.length > 1 && w[0]!.startsWith('-')) w = w.slice(/^-[na]$/.test(w[0]!) && w.length > 2 ? 2 : 1)
     }
     // 함수 정의의 머리(f() { … } · function f { … })를 뗀다: 몸의 명령을 본다
@@ -263,6 +263,8 @@ export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
   }
   // 값을 모르는 변수 (VarWatch): 맨 바깥 글에서만 본다. 값을 넣어 다시 읽는 글(variants)에서는 아직 넣지 않은 변수가 모르는 변수로 보인다
   const watch = depth === 0 ? new VarWatch() : undefined
+  const liftBefore = xargsLift.seen
+  if (depth === 0) xargsLift.seen = false
   let kind = kindCore(cmd, o, depth, watch)
   const unknownVar = !!watch?.hit
   if (WEIGHT[code] > WEIGHT[kind]) kind = code
@@ -277,6 +279,10 @@ export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
   // 값을 모르는 변수: 모든 읽기를 합친 판정이 읽기 · 실행 · 웹 보기일 때만 「외부」로 올려 한 번 묻는다. 편집 · 삭제인 줄은 그대로 둔다
   // (읽기 전용 대화는 편집 · 삭제를 막고 외부는 묻는다: 올리면 막던 것이 묻는 것으로 풀린다. 읽기마다 올리면 다른 읽기의 삭제를 가린다, 11/26 검토)
   if (unknownVar && (kind === 'read' || kind === 'run' || kind === 'web')) kind = 'outside'
+  if (depth === 0) {
+    if (xargsLift.seen && kind === 'read') kind = 'run'
+    xargsLift.seen = liftBefore
+  }
   if (ghRead) return kind === 'read' ? 'web' : 'outside'
   return kind
 }
@@ -337,12 +343,15 @@ function kindCore(cmd: string, o: Where, depth: number, watch?: VarWatch): ChatK
 }
 
 /** 낱말로 나눈 명령 하나가 하는 일: 앞말을 떼고, 감싸 돌리는 안의 명령(sh -c · find -exec · xargs · env …)도 끝까지 따라간다 */
+/**
+ * xargs 가 find · fd · git · sed · env · xargs 에 값을 모르는 낱말을 붙였는가 (명세 57 ③). 줄 전체의 판정이 「읽기」일 때만 「실행」으로 올린다:
+ * 계획 승인 전 격리 대화는 읽기만 허락한다. 편집 · 삭제가 든 줄은 그대로 둔다 (올리면 막던 편집이 묻는 것으로 풀린다, 다섯째 검토)
+ */
+const xargsLift = { seen: false }
 function wordsKind(all: string[], o: Where, depth: number, outer: number, pkg = true): ChatKind {
   let worst: ChatKind = 'read'
   const bump = (k: ChatKind) => { if (WEIGHT[k] > WEIGHT[worst]) worst = k }
   const lead = leading(all, pkg)
-  // xargs 가 값을 모르는 낱말을 붙인다 (아래에서 「읽기」만 「실행」으로 올린다: 편집 · 삭제는 그대로, 계획 승인 전 격리 대화의 거절을 가볍게 하지 않게)
-  let xargsUnknown = false
   // 꾸러미 도구(lead.wrap)는 안쪽이 읽기여도 도구가 무엇인가를 내려받거나 돌린다: 전처럼 「실행」보다 가볍게 보지 않는다 (명세 57)
   if (lead.env || lead.wrap) bump('run')
   // 꾸러미 도구를 떼기 전의 읽기(명세 57 전)로도 보고 무거운 쪽을 쓴다: 도구의 경로 옵션(yarn --cwd /other · pnpm -C ..) · 프로그램 자리의 경로(uv run ../x.py) ·
@@ -362,7 +371,7 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number, pkg = 
     // 낱말로 받은 안의 명령도 같은 길로: find -exec sh -c 'rm …' · xargs env rm · find -exec nice rm (11/25 검토)
     const inner = wrapped(prog, args)
     // xargs 가 find · fd · git · sed · env · xargs 에 낱말을 붙이면 무엇을 할지 모른다: 읽기로 두지 않는다 (명세 57 ③, 계획 승인 전 격리 대화는 읽기만 허락한다. 셋째 검토)
-    if (prog === 'xargs' && xargsInner(args).some((x) => x.includes(XARGS_WORD))) xargsUnknown = true
+    if (prog === 'xargs' && [xargsInner(args), xargsInner(args, true)].some((xi) => xi.some((x) => x.includes(XARGS_WORD)))) xargsLift.seen = true
     if (depth > 5 && inner.length) bump('run')
     // 떼지 않은 읽기(pkg = false)는 이 겹만 본다: 안쪽 명령은 뗀 읽기가 이미 두 읽기로 본다 (겹마다 둘로 갈라지면 시간이 곱절씩 는다, 넷째 검토)
     else if (pkg) for (const x of inner) bump(typeof x === 'string' ? commandKind(x, o, outer + 1) : wordsKind(x, o, depth + 1, outer))
@@ -375,7 +384,7 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number, pkg = 
     }
     if (prog === 'cd' && ew[1] && touchesOutside(ew[1], o)) bump('outside')
   }
-  return xargsUnknown && worst === 'read' ? 'run' : worst
+  return worst
 }
 
 /** 값을 넣어 볼 만한 낱말: 글자 그대로이고(변수 · 치환 · 무늬가 없고) 다시 읽어도 뜻이 바뀌지 않는 글자만 */
@@ -476,10 +485,7 @@ export function wrapped(prog: string, args: string[]): (string | string[])[] {
     }
     return out
   }
-  if (prog === 'xargs') {
-    const inner = xargsCommand(args)
-    return inner.length ? [inner] : []
-  }
+  if (prog === 'xargs') return xargsCommands(args).filter((inner) => inner.length)
   // fd -x 명령 · -X 명령 (11/26): 찾은 파일마다(-X는 한꺼번에) 그 명령을 돌린다. 명령은 ; 나 끝까지
   if (prog === 'fd' || prog === 'fdfind') {
     const out: string[][] = []
@@ -502,11 +508,21 @@ export const FD_EXEC = /^(--exec(-batch)?(=.*)?|-[HILsiapgFlu0]*[xX].*)$/
 /** 코드 · 무늬를 낱말로 받는 프로그램: 그 낱말의 중괄호는 셸이 펼치는 것이 아닐 때가 많다 */
 const CODE_ARG = /^([gmn]?awk|jq|yq|sed|gsed|perl|python3?|node|ruby|grep|egrep|rg)$/
 
-/** xargs 뒤의 명령: 값을 받는 옵션(-n 1 · -I {} · -J % · -P 4 …)의 값은 건너뛴다 */
-function xargsCommand(args: string[]): string[] {
+/**
+ * xargs 뒤의 명령: 값을 받는 옵션(-n 1 · -I {} · -J % · -P 4 …)의 값은 건너뛴다.
+ * long: 값이 꼭 있는 긴 옵션(--max-args 1 · --max-procs 4 …)과 묶어 쓴 짧은 옵션의 끝 글자(-0n 1 · -0I {})도 값을 받는 것으로 읽는다.
+ * GNU 는 그렇게 읽고 BSD 는 긴 옵션이 없다: 두 읽기를 다 보고 무거운 쪽을 쓴다 (다섯째 검토)
+ */
+const XARGS_LONG_VALUE = /^--(max-args|max-procs|arg-file|delimiter|max-chars|process-slot-var)$/
+function xargsCommand(args: string[], long = false): string[] {
   let i = 0
-  while (i < args.length && args[i]!.startsWith('-')) i += /^-[nIPLsdEaJRS]$/.test(args[i]!) ? 2 : 1
+  while (i < args.length && args[i]!.startsWith('-')) i += /^-[nIPLsdEaJRS]$/.test(args[i]!) || (long && (XARGS_LONG_VALUE.test(args[i]!) || /^-[0rtpx]+[nIPLsdEaJRS]$/.test(args[i]!))) ? 2 : 1
   return args.slice(i)
+}
+/** xargs 뒤의 명령을 두 읽기로 (같으면 하나) */
+function xargsCommands(args: string[]): string[][] {
+  const a = xargsCommand(args), b = xargsCommand(args, true)
+  return a.length === b.length ? [a] : [a, b]
 }
 
 /**
@@ -514,22 +530,25 @@ function xargsCommand(args: string[]): string[] {
  * -I · -J · -i · --replace 로 자리를 글자로 정했으면 그 자리만, 아니면 끝에 붙인다. 앞말을 뗀 프로그램이 VAR_PROGS(git · find · fd · sed)이거나
  * 자리표가 프로그램 자리에 오면(xargs env · xargs command) 채운 것을, 그 밖에는 안쪽 명령을 그대로 준다 (옵션 하나로 하는 일이 바뀌는 프로그램만 본다)
  */
-export function xargsInner(args: string[]): string[] {
-  const inner = xargsCommand(args)
+export function xargsInner(args: string[], long = false): string[] {
+  const inner = xargsCommand(args, long)
   if (!inner.length) return inner
   const head = args.slice(0, args.length - inner.length)
   let repl: string | undefined
+  let bsd = false
   for (let i = 0; i < head.length; i++) {
     const a = head[i]!
     // 값을 받는 옵션의 값은 건너뛴다: xargs -E -Izzz 의 -Izzz 는 -E 의 값이다 (넷째 검토)
-    if (a === '-I' || a === '-J') { repl = head[i + 1]; i++ }
-    else if (/^-[nPLsdEaRS]$/.test(a)) i++
+    if (a === '-I' || a === '-J' || (long && /^-[0rtpx]+[IJ]$/.test(a))) { repl = head[i + 1]; bsd = a.endsWith('J'); i++ }
+    else if (/^-[nPLsdEaRS]$/.test(a) || (long && (XARGS_LONG_VALUE.test(a) || /^-[0rtpx]+[nPLsdEaRS]$/.test(a)))) i++
     else if (/^-[IJ]./.test(a)) repl = a.slice(2)
     else if (a === '-i' || a === '--replace') repl = '{}'
     else if (/^(-i|--replace=)./.test(a)) repl = a.replace(/^(-i|--replace=)/, '')
   }
   // -I 가 없으면 xargs 는 낱말을 여럿 붙인다: 둘을 붙여 둘째가 값 자리를 벗어나게 한다 (find . -name 뒤의 둘째 낱말은 조건 자리, 셋째 검토)
-  const filled = repl ? inner.map((x) => (x.includes(repl) ? x.split(repl).join(XARGS_WORD) : x)) : [...inner, XARGS_WORD, XARGS_WORD]
+  // BSD 의 -J 는 자리 글자가 명령에 없으면 끝에 붙인다 (다섯째 검토)
+  const placed = !!repl && inner.some((x) => x.includes(repl))
+  const filled = repl && (placed || !bsd) ? inner.map((x) => (x.includes(repl) ? x.split(repl).join(XARGS_WORD) : x)) : [...inner, XARGS_WORD, XARGS_WORD]
   const rest = leading(filled).rest
   const prog = (rest[0] ?? '').split('/').pop()!
   // 안쪽이 다시 xargs 면 붙는 낱말이 그 xargs 가 돌릴 명령이 될 수 있다 (xargs xargs · xargs -I{} xargs {}, 명세 57 검토): 프로그램 자리를 모른다
@@ -619,7 +638,11 @@ function kindOf(prog: string, args: string[]): ChatKind {
   if (prog === 'xxd' && (shortHas('r') || args.filter((a, n) => !a.startsWith('-') && !/^-[lscgon]$/.test(args[n - 1] ?? '')).length > 1)) return 'edit'
   if (prog === 'yq' && (shortHas('i') || args.some((a) => /^--inplace/.test(a)))) return 'edit'
   if (prog === 'pdftotext' && positional.length > 0 && positional[positional.length - 1] !== '-' && !args.includes('-')) return 'edit'
-  if (prog === 'xargs') { const inner = xargsCommand(args); return inner.length ? kindOf(inner[0]!.split('/').pop()!, inner.slice(1)) : 'read' }
+  if (prog === 'xargs') {
+    let worst: ChatKind = 'read'
+    for (const inner of xargsCommands(args)) if (inner.length) { const k = kindOf(inner[0]!.split('/').pop()!, inner.slice(1)); if (WEIGHT[k] > WEIGHT[worst]) worst = k }
+    return worst
+  }
   if (READS.has(prog)) return 'read'
   if (EDITS.has(prog)) return 'edit'
   if (DELETES.has(prog)) return 'delete'
