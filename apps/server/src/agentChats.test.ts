@@ -7,6 +7,7 @@ import { AgentChats, inList, briefFor, SANDBOX_BRIEF, describeStep, editOf, inSc
 import { choicesOf, eventsOf, withoutDefault } from './agentRunner.js'
 import { buildApp } from './app.js'
 import { setUiSource } from './agentUiFiles.js'
+import { SharedChats } from './agentShare.js'
 import { ClaudeAccounts } from './claudeAccounts.js'
 import { fixture } from './testkit.js'
 
@@ -919,7 +920,8 @@ describe('함께 보는 대화 (명세 59)', () => {
     chat('mine', 'p', { kind: 'project' })
     chat('withP', 'q', { kind: 'project', also: ['p'] })
     chat('other', 'r', { kind: 'project', also: ['s'] })
-    const chats = new AgentChats({ dir, runner: fake, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+    // listAll은 다른 컴퓨터 대화까지 합치는 SharedChats의 것이다 (shareDir가 없으면 이 컴퓨터 것만)
+    const chats = new SharedChats({ dir, runner: fake, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
     const ids = (rows: { id: string }[]) => rows.map((r) => r.id).sort()
     expect(ids(chats.list('p'))).toEqual(['mine'])
     expect(ids(chats.list('p', true))).toEqual(['mine', 'withP'])
