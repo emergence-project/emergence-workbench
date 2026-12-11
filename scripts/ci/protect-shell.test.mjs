@@ -112,6 +112,8 @@ test('셸로 보호 경로를 고치면 묻는다', () => {
     'pushd apps/web && pnpm build && popd && echo x >> AGENTS.md',
     '(cd .agents/rules && echo x > working.md)',
     'prettier --write "$PWD"',
+    'cp <(echo x) AGENTS.md',
+    'sed -i -f <(echo s/a/b/) AGENTS.md',
   ]) assert.ok(asks(cmd), cmd)
 })
 

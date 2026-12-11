@@ -65,7 +65,8 @@ export function parse(src) {
       word = (word ?? '') + s; i = j; continue
     }
     // $( … ) · `…` 는 낱말 하나로 둔다 (sed -i … $(git ls-files))
-    if (c === '$' && src[i + 1] === '(') {
+    // <( … ) · >( … ) 도 낱말 하나 (안의 명령은 substitutions로 따로 판정한다)
+    if (c === '$' && src[i + 1] === '(' || (c === '<' || c === '>') && src[i + 1] === '(' && word === null) {
       let depth = 0
       let j = i + 1
       for (; j < src.length; j++) {
