@@ -11,7 +11,7 @@ export type LibraryWidget<K extends LibraryKind> = Omit<WidgetDef, 'id' | 'rende
 const RECENT_AMOUNTS: readonly WidgetAmount[] = ['fit', 6, 12]
 const recentOptions = { options: { period: WIDGET_PERIODS, amount: RECENT_AMOUNTS, view: WIDGET_VIEWS }, defaults: { period: 'all', amount: 'fit', view: 'cards' } } as const
 
-const find = (desc: string) => ({ id: 'find', title: t('찾기', 'Search'), desc, ui: '찾기 위젯', size: { w: 4, h: 1 }, min: { w: 2, h: 1 }, at: { x: 0, y: 0 }, spill: true }) as const
+const find = (desc: string) => ({ id: 'find', title: t('찾기', 'Search'), desc, ui: '찾기 위젯', size: { w: 4, h: 1 }, min: { w: 2, h: 1 }, at: { x: 0, y: 0 }, spill: true, fit: true }) as const
 const check = (desc: string, y: number) => ({ id: 'check', title: t('점검', 'Check'), desc, ui: '점검 위젯', size: { w: 2, h: 2 }, min: { w: 1, h: 2 }, at: { x: 0, y } }) as const
 const stats = (desc: string, y: number) => ({ id: 'stats', title: t('통계', 'Stats'), desc, ui: '통계 위젯', size: { w: 2, h: 3 }, min: { w: 1, h: 2 }, at: { x: 2, y } }) as const
 
