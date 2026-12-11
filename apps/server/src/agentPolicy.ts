@@ -6,10 +6,10 @@ import crypto from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
-import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadWhy, type ChatAutoValues, type Unread, type ChatKind } from '@rw/core'
+import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadLabel, unreadWhy, varOnlyOutside, type ChatAutoValues, type ChatKind } from '@rw/core'
 import { appTreeGit } from './agentAppTree.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
-import { appCallAsk, appCallMark, centralBoxed, loopbackFirst } from './agentLoopback.js'
+import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { placer } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical } from './critical.js'
@@ -536,20 +536,18 @@ function readFully(ctx: PolicyCtx, cmd: string, summary: string, v: Verdict): Ve
  * 이미 크리티컬인 카드 · 지우기 · 비밀 · 우회 카드는 그대로(이름과 장치를 지킨다), 모르는 프로그램만 못 읽은 줄은 그대로다. 묻기만 바뀌고 허락 · 거절은 그대로다
  */
 function unreadUserOnly(ctx: PolicyCtx, cmd: string, v: Verdict): Verdict {
-  if (v.kind !== 'ask' || (v.critical && v.critical !== 'none') || v.does === 'delete' || v.bypass || v.plan || v.key.startsWith('secret:')) return v
+  if (v.kind !== 'ask' || v.does === 'delete' || v.bypass || v.plan || v.key.startsWith('secret:')) return v
+  const outsideOnly = varOutside(ctx, cmd, v)
+  if (v.critical && v.critical !== 'none' && !outsideOnly) return v
   if (v.key.startsWith('unread:')) return { ...v, critical: 'outside' }
-  const why = unreadWhy(cmd, { known: (p) => !!ctx.always?.(`run:${p}`) })
+  const why = unreadWhy(cmd, { known: (p) => !!ctx.always?.(`run:${p}`), ...(outsideOnly && { vars: false }) })
   if (!why || why.why === 'prog') return v
   const [ko, en] = unreadLabel(why)
   return { kind: 'ask', summary: v.summary, key: `unread:${cmd}`, label: t(`읽지 못한 명령 · ${ko}`, `Unread command · ${en}`), does: 'run', once: true, critical: 'outside' }
 }
-function unreadLabel(why: Exclude<Unread, { why: 'prog' }>): [string, string] {
-  switch (why.why) {
-    case 'var-prog': return ['변수로 정한 프로그램', 'program from a variable']
-    case 'subst': return ['풀지 못한 치환', 'unresolved substitution']
-    case 'var': return ['값을 모르는 변수', 'variable with an unknown value']
-    case 'deep': return ['너무 깊이 겹친 명령', 'nested too deep']
-    case 'env': return [`환경 변수 ${why.name}`, `environment variable ${why.name}`]
-    case 'syntax': return [`모르는 문법 ${why.name}`, `unread syntax ${why.name}`]
-  }
+/** 변수 때문에만 「외부」인 카드인가 (할 일 82): 다른 까닭으로도 못 읽은 줄이면 「읽지 못한 명령」으로. 크리티컬 목록 · 앱 서버 부르기 카드는 이름을 지킨다 */
+function varOutside(ctx: PolicyCtx, cmd: string, v: Verdict): boolean {
+  if (v.kind !== 'ask' || v.does !== 'outside' || v.critical !== 'outside' || v.key.startsWith('unread:')) return false
+  if (commandCritical(heredocBodiesRemoved(cmd)) || appCallOf(ctx, cmd)) return false
+  return varOnlyOutside(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true, ...fresh(ctx) })
 }

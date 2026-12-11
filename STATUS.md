@@ -76,7 +76,7 @@ updated: 2026-12-12
 - [ ] **58 개념노트 제목을 바꿔도 링크가 이어지게 하고, `#절`로 가고, 같은 이름을 알린다 (12/12 승인).** 명세: [.agents/specs/58-link-rename-section.md](.agents/specs/58-link-rename-section.md). 다음: 머리줄 제목 바꾸기와 점검 줄의 전후 시안을 보인다.
 - [ ] **58 앱 고치기 대화에 OS 격리를 넣는다 (12/12, 할 일 43에서 나눔).** 설계부터 한다. 먼저 정할 것: worktree를 clone으로 바꿀지, 화면 그림과 이 컴퓨터 접속(루프백) 차단, HEAD가 움직인 뒤 되돌리기(`.agents/notes/2026-12-11-verdict-design-review.md` 3 · 4절).
 - [ ] **82 명령 판정에 남은 것 (12/12, 명세 57에서 나눔).** 사용자가 12/12에 명세 57을 이것만 남기고 합치기로 정했다(#1193).
-  - git 전역 옵션 뒤의 따옴표 밖 치환(`git -C $(…)` · `git --exec-path=… log $(…)`)이 main의 「읽지 못한 명령 · 무거움」에서 「외부 · 가벼움」으로 내려갔다. 둘 다 사용자만 허락한다. `agentPolicy.ts`가 외부로 본 줄에도 읽지 못한 명령 검사를 돌리면 되돌아온다.
+  - git 전역 옵션 뒤의 따옴표 밖 치환(`git -C $(…)` · `git --exec-path=… log $(…)`)이 main의 「읽지 못한 명령 · 무거움」에서 「외부 · 가벼움」으로 내려갔다. 둘 다 사용자만 허락한다. 명세 `.agents/specs/82-git-subst-unread.md`로 고친다.
   - main에도 있던 것: 프로그램 낱말이 `constructor` 같은 Object.prototype 이름이면 `chat-readonly.ts` 판정이 멈춘다. 겹친 `find -exec` · 꾸러미 도구 · xargs는 판정 시간이 지수로 는다.
   - 명세 57이 고르지 않은 것: `mamba run` · `uv tool run` · `yarn dlx` · `poetry run`은 떼지 않는다. `update-ref -dm` · `symbolic-ref -qd`처럼 묶은 짧은 옵션은 삭제로 보지 않는다.
 - [ ] **53 앱에서 받는 지침을 보고 고친다 (옛 할 일 7에서 나눔).** 받는 글 보기 · `AGENTS.md` 연필 고치기 · 공통 규칙 세 부분의 탭. 「할 일」을 둘 곳도 이때 정한다.
