@@ -126,6 +126,32 @@ describe('개념노트 색인: 한글 이름의 [[링크]]', () => {
   })
 })
 
+describe('개념노트 색인: 기호 · 그리스 문자 이름 (명세 54)', () => {
+  it('기호와 그리스 문자를 남겨 가리고, 빈칸 · 줄표는 같게 보며, 기호만 다른 이름은 제안만 한다', () => {
+    const lib = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-cindex-sym-'))
+    fs.mkdirSync(path.join(lib, 'concepts'))
+    const write = (id: string, text: string) => fs.writeFileSync(path.join(lib, 'concepts', `${id}.md`), text)
+    write('sigma', note('σ-algebra', { body: '[[Ω]] and [[Kosterlitz-Thouless transition]] and [[C*-algebra]]. One more sentence to make it long.' }))
+    write('alg', note('Algebra'))
+    write('omega', note('Ω'))
+    write('calg', note('C-algebra'))
+    write('kt', note('Kosterlitz–Thouless transition'))
+    const ix = new ConceptIndex(lib, path.join(lib, '.idx', 'c.sqlite'))
+    try {
+      expect(ix.resolve('σ-algebra')?.id).toBe('sigma')
+      expect(ix.resolve('algebra')?.id).toBe('alg')
+      expect(ix.resolve('Ω')?.id).toBe('omega')
+      expect(ix.resolve('Kosterlitz Thouless transition')?.id).toBe('kt')
+      expect(ix.resolve('C*-algebra')).toBeNull()
+      expect(ix.links('sigma')).toMatchObject({ out: [{ id: 'kt' }, { id: 'omega' }].sort((a, b) => a.id.localeCompare(b.id)), missing: ['C*-algebra'] })
+      expect(ix.similar('C*-algebra')[0]?.id).toBe('calg')
+    } finally {
+      ix.close()
+      fs.rmSync(lib, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('개념노트 색인 API', () => {
   let tmp: string
   let app: ReturnType<typeof buildApp>

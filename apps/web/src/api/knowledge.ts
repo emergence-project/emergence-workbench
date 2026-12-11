@@ -7,5 +7,5 @@ export const knowledgeApi = {
   index: () => req('/api/knowledge').then((r) => json<KnowledgeInfo>(r)),
   review: (path: string) => req(`/api/knowledge/review?path=${enc(path)}`).then((r) => json<KnowledgeReview>(r)),
 }
-/** 서버 topicKey와 같다: 이름 → 비교용 key */
-export const topicKey = (name: string) => name.normalize('NFKD').replace(/[̀-ͯ]/g, '').normalize('NFC').toLowerCase().replace(/[^a-z0-9가-힣]+/g, '')
+/** 서버와 같은 core topicKey: 이름 → 비교용 key (명세 54) */
+export { topicKey } from '@rw/core'

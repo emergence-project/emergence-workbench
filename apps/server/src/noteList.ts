@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { projectStamp } from './projectReadCache.js'
 import path from 'node:path'
-import { sameNoteFile, type BlockStatus } from '@rw/core'
+import { sameNoteFile, topicKey, type BlockStatus } from '@rw/core'
 import YAML from 'yaml'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { wikiTargets } from './knowledge.js'
@@ -232,8 +232,8 @@ export function dropTopicsFromNotes(wb: Workbench, removed: string[]): number {
   return n
 }
 
-/** 링크 비교용 이름: 대소문자·빈칸·기호를 뺀다 (한글은 그대로) */
-export const linkKey = (s: string) => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+/** 링크 비교용 이름: 개념노트와 같은 core topicKey (명세 54) */
+export const linkKey = topicKey
 
 export interface ConceptLookup {
   /** [[이름]] → 개념노트 (없으면 null) */

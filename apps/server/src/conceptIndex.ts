@@ -9,6 +9,7 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { CONCEPTS_DIR, MEMO_SUFFIX, checkStateOf, EMPTY_NOTE, hasSource, inlineCites, metaOf, splitFrontmatter, unfinishedReasons } from './conceptNotes.js'
 import { parseBib } from './materials.js'
+import { looseTopicKey } from '@rw/core'
 import { firstSentence, parseKnowledgeMarkdown, topicKey, wikiTargets, type Parsed } from './knowledge.js'
 
 /**
@@ -64,7 +65,8 @@ export interface ListQuery {
 // 9: ordered note–subject IDs and subjects.yaml-driven classification (L5).
 // 10: 인용 키(cites) — bib에 없는 키 점검 (2026-10-08)
 // 11: 한 줄 요약(summary) — 없는 개념노트 화면의 「비슷한 노트」 (2026-11-30)
-const SCHEMA = 11
+// 12: 이름 key가 기호 · 그리스 문자를 남김(core topicKey, 명세 54), 제안용 느슨한 key(names.loose) (2026-12-11)
+const SCHEMA = 12
 
 export class ConceptIndex {
   private db: DatabaseSync
@@ -94,8 +96,9 @@ export class ConceptIndex {
         CREATE INDEX notes_subject ON notes(subject, title COLLATE NOCASE);
         CREATE INDEX notes_title ON notes(title COLLATE NOCASE);
         CREATE INDEX notes_mtime ON notes(mtime);
-        CREATE TABLE names (key TEXT NOT NULL, id TEXT NOT NULL, rank INTEGER NOT NULL);
+        CREATE TABLE names (key TEXT NOT NULL, id TEXT NOT NULL, rank INTEGER NOT NULL, loose TEXT NOT NULL);
         CREATE INDEX names_key ON names(key, rank);
+        CREATE INDEX names_loose ON names(loose);
         CREATE INDEX names_id ON names(id);
         CREATE TABLE links (src TEXT NOT NULL, key TEXT NOT NULL, name TEXT NOT NULL);
         CREATE INDEX links_src ON links(src);
@@ -180,7 +183,7 @@ export class ConceptIndex {
     const insNote = this.db.prepare('INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     const insSubject = this.db.prepare('INSERT INTO note_subjects VALUES (?,?,?)')
     const insDetails = this.db.prepare('INSERT INTO note_details VALUES (?,?,?)')
-    const insName = this.db.prepare('INSERT INTO names VALUES (?,?,?)')
+    const insName = this.db.prepare('INSERT INTO names VALUES (?,?,?,?)')
     const insLink = this.db.prepare('INSERT INTO links VALUES (?,?,?)')
     const insCite = this.db.prepare('INSERT INTO cites VALUES (?,?)')
     const insFts = this.db.prepare('INSERT INTO fts (rowid, id, title, aliases, subject, body) VALUES (?,?,?,?,?,?)')
@@ -226,7 +229,7 @@ export class ConceptIndex {
           const k = topicKey(n)
           if (k && !names.has(k)) names.set(k, rank)
         }
-        for (const [k, rank] of names) insName.run(k, c.id, rank)
+        for (const [k, rank] of names) insName.run(k, c.id, rank, looseTopicKey(k))
         const targets = new Map<string, string>()
         for (const n of [...wikiTargets(body), ...meta.related]) { const k = topicKey(n); if (k && !targets.has(k)) targets.set(k, n) }
         for (const [k, n] of targets) insLink.run(c.id, k, n)
@@ -451,6 +454,12 @@ export class ConceptIndex {
     this.refresh()
     const max = Math.max(1, Math.min(limit, 20))
     const found = new Map<string, Record<string, unknown>>()
+    // 기호만 다른 이름(C*-algebra ↔ C-algebra)을 맨 앞에: 링크는 잇지 않고 제안만 한다 (명세 54)
+    const loose = looseTopicKey(name)
+    if (loose) {
+      const rows = this.db.prepare('SELECT DISTINCT n.* FROM names m JOIN notes n ON n.id = m.id WHERE m.loose = ? ORDER BY m.rank, n.title COLLATE NOCASE LIMIT ?').all(loose, max) as Record<string, unknown>[]
+      for (const r of rows) found.set(r.id as string, r)
+    }
     const long = words.filter((w) => [...w].length >= 3)
     if (long.length) {
       const match = `{title aliases} : (${long.map((w) => `"${w.replace(/"/g, '""')}"`).join(' OR ')})`

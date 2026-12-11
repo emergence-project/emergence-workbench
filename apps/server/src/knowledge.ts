@@ -6,7 +6,7 @@ import { fileCache } from './readCache.js'
 import type { LibraryNote } from './libraryNotes.js'
 import { WorkbenchError, assertRealInside } from './workbench.js'
 import { t } from './i18n.js'
-import { frontMatter, stripFrontMatter } from '@rw/core'
+import { frontMatter, stripFrontMatter, topicKey } from '@rw/core'
 import type { KnowledgeInfo, KnowledgeReview, KnowledgeTopic } from '@rw/core/contract/knowledge'
 import type { LibraryUse as KnowledgeUse } from '@rw/core/contract/library'
 import { isInside } from './fsutil.js'
@@ -23,10 +23,8 @@ import { isInside } from './fsutil.js'
 export type { KnowledgeStatus, KnowledgeTopic } from '@rw/core/contract/knowledge'
 export type { LibraryUse as KnowledgeUse } from '@rw/core/contract/library'
 
-/** 이름 → 비교용 key: 악센트·대소문자·기호를 뺀다. 한글은 NFKD에서 자모로 풀리므로 NFC로 다시 묶는다 */
-export function topicKey(name: string): string {
-  return name.normalize('NFKD').replace(/[̀-ͯ]/g, '').normalize('NFC').toLowerCase().replace(/[^a-z0-9가-힣]+/g, '')
-}
+/** 이름 → 비교용 key. 정본은 core `topicKey` (명세 54) */
+export { topicKey }
 
 const WIKILINK = /!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g
 /** 본문의 [[링크]] 대상 이름 (그림 embed는 뺀다) */
