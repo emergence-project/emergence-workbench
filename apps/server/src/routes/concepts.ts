@@ -12,8 +12,9 @@ import { conceptSources } from '../conceptSources.js'
 import { conceptUsage } from '../conceptUsage.js'
 import { missingConcept, relinkConcepts, undoRelink } from '../conceptRelink.js'
 import { lastChange } from '../fileHistory.js'
-import { conceptAsset, inlineCites, noteFile, writeConceptBody, readConceptMd, readConceptMemo, readMacros, setConceptLocked, setConceptReview } from '../conceptNotes.js'
-import { contentTypeOf } from '../materials.js'
+import { conceptAsset, inlineCites, noteFile, writeConceptBody, readConceptMd, readConceptMemo, readMacros } from '../conceptNotes.js'
+import { contentTypeOf, listMaterials } from '../materials.js'
+import { LIBRARY_RID } from '@rw/core'
 import { libraryBibEntries } from '../papers.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
@@ -21,6 +22,8 @@ import { t } from '../i18n.js'
 
 export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void {
   const { registry } = ctx
+  /** 프로젝트의 bib (research.yaml의 sources.bib, 없으면 저장소 맨 위 *.bib). 읽지 못하면 빈 목록 */
+  const projectBib = (rid: string) => { try { const wb = registry.get(rid); return listMaterials(wb.root, wb.readResearch().sources).bib } catch { return [] } }
   /** 색인 (노트가 수만 개여도 목록·찾기·링크를 바로): 설정 폴더 안 SQLite, 원본은 .md 그대로 */
   const index = () => {
     const ix = ctx.conceptIndex()
@@ -77,11 +80,15 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   /** 기호 모음: concepts/macros.tex의 \newcommand들을 KaTeX macros로 */
   app.get('/api/concepts/macros', replies(C.ConceptMacros), async (): Promise<C.ConceptMacros> => readMacros(registry.libraryPath))
   /** 편집기의 [@ 찾기: references.bib에서 키·제목·저자·연도로. 띄어 쓴 낱말은 모두 들어 있어야 하고(순서 무관), 키가 그 말로 시작하는 것이 앞 (많아도 20개까지) */
-  app.get<{ Querystring: { q?: string } }>('/api/concepts/bib', replies(C.ConceptBib), async (req): Promise<C.ConceptBib> => {
+  // rid를 주면(프로젝트 노트 편집기) 그 프로젝트 bib의 키를 앞에, 라이브러리 bib을 뒤에 함께 (명세 70 10번). 같은 키는 한 번
+  app.get<{ Querystring: { q?: string; rid?: string } }>('/api/concepts/bib', replies(C.ConceptBib), async (req): Promise<C.ConceptBib> => {
     const words = String(req.query.q ?? '').toLowerCase().split(/\s+/).filter(Boolean)
     const text = (e: { key: string; title?: string; author?: string; year?: string }) => [e.key, e.title, e.author, e.year].join(' ').toLowerCase().replace(/[{}]/g, '')
     // 글자를 칠 때마다 불리므로, 파일이 그대로면 파싱한 것을 다시 쓴다
-    const all = libraryBibEntries(registry.libraryPath).filter((e) => { const t = text(e); return words.every((w) => t.includes(w)) })
+    const rid = req.query.rid
+    const project = rid && rid !== LIBRARY_RID ? projectBib(rid) : []
+    const seen = new Set(project.map((e) => e.key))
+    const all = [...project, ...libraryBibEntries(registry.libraryPath).filter((e) => !seen.has(e.key))].filter((e) => { const t = text(e); return words.every((w) => t.includes(w)) })
     const first = words[0]
     const ranked = first ? [...all.filter((e) => e.key.toLowerCase().startsWith(first)), ...all.filter((e) => !e.key.toLowerCase().startsWith(first))] : all
     const items = ranked.slice(0, 20).map(({ key, title, author, year }) => ({ key, title, author, year }))
@@ -119,17 +126,7 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   app.get<{ Params: { id: string } }>('/api/concepts/:id/sources', replies(C.ConceptSources), async (req): Promise<C.ConceptSources> => sourcesOf(req.params.id))
   /** 쓰는 곳과 인용: 이 개념을 쓰는 프로젝트마다, 개념노트의 출처를 그 프로젝트 bib도 갖고 있는지 */
   app.get<{ Params: { id: string } }>('/api/concepts/:id/usage', replies(C.ConceptUsage), async (req): Promise<C.ConceptUsage> => ({ uses: conceptUsage(registry, req.params.id, sourcesOf(req.params.id).sources) }))
-  /** 고치기 잠금 켜기·끄기. 머리말만 고치고 본문은 그대로 */
-  const flag = (set: typeof setConceptLocked) => async (req: { params: { id: string }; body?: unknown }): Promise<C.ConceptMd> => {
-    const { on, baseHash } = parseBody(C.ConceptFlagBody, req.body)
-    return set(registry.libraryPath, req.params.id, on, baseHash)
-  }
-  app.post<{ Params: { id: string } }>('/api/concepts/:id/locked', replies(C.ConceptMd), flag(setConceptLocked))
-  /** 사용자 확인 고르기: 표시 없음 · 검토 예정 · 확인함 */
-  app.post<{ Params: { id: string } }>('/api/concepts/:id/review', replies(C.ConceptMd), async (req): Promise<C.ConceptMd> => {
-    const { choice, baseHash } = parseBody(C.ConceptReviewBody, req.body)
-    return setConceptReview(registry.libraryPath, req.params.id, choice, baseHash)
-  })
+  // 잠금 · 사용자 확인은 노트 문서 머리말 경로(PATCH /api/researches/_library/docs/head, 명세 70)가 맡는다
   /** 메모: 본문 밖의 옛 메모 파일(concepts/<id>.memo.md) 읽기. 안전 검사(scripts/safety/check-repo.mjs)가 저장 · 복원 비교에 쓴다 */
   app.get<{ Params: { id: string } }>('/api/concepts/:id/memo', replies(C.ConceptMemo), async (req): Promise<C.ConceptMemo> => readConceptMemo(registry.libraryPath, req.params.id))
 }

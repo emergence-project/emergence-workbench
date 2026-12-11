@@ -298,14 +298,6 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const tools = useDocTools({ rid: LIBRARY_RID, doc: note ? id : null, stamp: note?.hash, onSaved,
     onChanged: () => { onChanged(); void reload() },
     onGone: rid ? undefined : () => go({ page: 'library' }) })
-  const review = async (choice: ReviewChoice) => {
-    if (!note) return
-    setBusy(true)
-    try {
-      adopt(await conceptsApi.setReview(id, choice, note.hash)); onChanged()
-      onSaved(choice === 'ok' ? t('확인함으로 표시했습니다', 'Marked as reviewed') : choice === 'todo' ? t('확인 전으로 표시했습니다', 'Marked as not reviewed') : t('확인 표시를 뺐습니다', 'Review mark removed'))
-    } catch (e) { onSaved((e as Error).message); void reload() } finally { setBusy(false) }
-  }
   const startEdit = async () => {
     if (!note || busy || tools.busy) return
     // 잠긴 노트는 고치는 동안만 푼다. 풀면 파일이 바뀌므로 다시 읽은 글로 시작한다
@@ -358,7 +350,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     try { adopt(await subjectsApi.concept(id, ids, note.hash)); onChanged(); onSaved(t('분류를 고쳤습니다', 'Subjects updated')) }
     catch (e) { await reload(); throw e } finally { setBusy(false) }
   }
-  const doc: DocState = { note, onSubjects: setSubjects, busy: busy || editing, onReview: (c: ReviewChoice) => void review(c), onLock: (on: boolean) => void tools.setLocked(on) }
+  const doc: DocState = { note, onSubjects: setSubjects, busy: busy || editing || tools.busy, onReview: (c: ReviewChoice) => void tools.setReview(c), onLock: (on: boolean) => void tools.setLocked(on) }
   const confirmation = <span className="cn-confirm" title={note.checked === 'changed' ? t('확인 뒤 고침 — 본문을 다시 확인해 주세요', 'Edited after review. Please review the text again') : undefined}><i className="mark-ico" aria-hidden>{note.checked === 'ok' ? Icon.check : Icon.unchecked}</i>{note.checked === 'ok' ? t('확인함', 'Reviewed') : t('확인 전', 'Not reviewed')}</span>
   const status = <>{confirmation}{tools.lockTag}</>
   const shownBody = dropTitle(note.body, m.title)

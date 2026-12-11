@@ -191,10 +191,6 @@ export const ConceptBib = z.object({ items: z.array(z.object({ key: z.string(), 
 // baseHash가 지금 파일과 맞는지, 잠금은 서버 conceptNotes.ts가 본다.
 
 export const ConceptBodyBody = z.object({ body: z.string(), baseHash: z.string() })
-/** "확인함" · 고치기 잠금 켜기·끄기 */
-export const ConceptFlagBody = z.object({ on: z.boolean(), baseHash: z.string() })
-/** 사용자 확인 고르기: 표시 없음 · 검토 예정 · 확인함 */
-export const ConceptReviewBody = z.object({ choice: z.enum(['none', 'todo', 'ok']), baseHash: z.string() })
 
 export type CheckState = z.infer<typeof CheckState>
 export type ConceptMeta = z.infer<typeof ConceptMeta>
@@ -232,5 +228,3 @@ export type ConceptUse = z.infer<typeof ConceptUse>
 export type ConceptUsage = z.infer<typeof ConceptUsage>
 export type ConceptBib = z.infer<typeof ConceptBib>
 export type ConceptBodyBody = z.input<typeof ConceptBodyBody>
-export type ConceptFlagBody = z.input<typeof ConceptFlagBody>
-export type ConceptReviewBody = z.input<typeof ConceptReviewBody>

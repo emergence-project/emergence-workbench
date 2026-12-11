@@ -26,7 +26,7 @@ import { t } from './i18n'
  */
 type Mode = 'live' | 'split' | 'source'
 
-export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('정의부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with the definition. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset }: {
+export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('정의부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with the definition. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid }: {
   initial: string; options: RenderOptions; onSave(body: string): void; onCancel(dirty: boolean): void
   /**
    * 보기는 노트 머리줄이 가진다 (10/10 노트 화면 틀): 원문(source) · 원문과 미리보기(split) · 미리보기(live, 커서가 있는 줄만 원문).
@@ -43,6 +43,8 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   /** 연구·계산·보조 노트만 문서 전체의 번호·참조·그림을 읽기 화면과 같이 그린다. */
   notePreview?: boolean
   asset?(name: string): string
+  /** 프로젝트 노트: [@ 인용 찾기가 이 프로젝트 bib의 키도 함께 보인다 */
+  rid?: string
 }) {
   const host = useRef<HTMLDivElement>(null)
   const preview = useRef<HTMLDivElement>(null)
@@ -80,7 +82,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
           // markdown()의 Enter(목록 잇기)보다 앞에 둔다: 목록은 코멘트 입력란과 같은 규칙으로. 자동 완성의 Enter(highest)는 그대로 먼저
           Prec.high(keymap.of([{ key: 'Enter', run: continueListItem }])),
           markdown(),
-          conceptCommands(commands),
+          conceptCommands(commands, rid),
           mathZones(),
           parts.current.mode.of(mode === 'live' ? livePreview() : sourceHighlight()),
           parts.current.macros.of(macrosFacet.of(options.macros)),

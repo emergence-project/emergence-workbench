@@ -39,6 +39,16 @@ describe('대화의 노트 고침 줄에 펼친 제안', () => {
   })
 })
 
+describe('개념노트 고침도 같은 목록 (명세 70 9번)', () => {
+  it('라이브러리 대화가 고친 concepts/<id>.md에 대한 제안도 보인다', () => {
+    const c: EditSuggestion = { ...s, id: 's2', key: 'concept:planar-graph', target: { kind: 'concept', id: 'planar-graph' }, title: 'Planar graph' }
+    const client = new QueryClient()
+    client.setQueryData(qk.agentEdits('library'), { reviews: [], attempts: [], suggestions: [c] } satisfies EditList)
+    const html = renderToStaticMarkup(<QueryClientProvider client={client}><InlineEdits rid="_library" files={['concepts/planar-graph.md']} cards={false} /></QueryClientProvider>)
+    expect(html).toContain('data-ui="기록 안 제안 안내"')
+  })
+})
+
 describe('제안 카드의 맡을 시간', () => {
   const card = (x: EditSuggestion) => render(<SuggestionCard s={x} rid={RID} options={{}} />)
   it('그 대화가 아직 맡지 않았으면 그때까지 기다린다고 적는다', () => {

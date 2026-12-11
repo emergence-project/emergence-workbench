@@ -104,7 +104,8 @@ export interface TargetIo {
 export function readTarget(io: TargetIo, t0: EditTarget): TargetState {
   if (t0.kind === 'concept') {
     const c = readConceptMd(io.lib, t0.id)
-    if (c.meta.locked) throw new WorkbenchError(423, t('잠긴 개념노트는 고치지 않음', 'Locked concept notes are not changed'))
+    // 잠금 판정은 두 노트가 하나 (명세 70 3번)
+    assertUnlocked({ locked: c.meta.locked })
     return { title: c.meta.title || t0.id, text: c.body, hash: c.hash, confirmed: c.checked === 'ok' }
   }
   const row = noteRow(io, t0)

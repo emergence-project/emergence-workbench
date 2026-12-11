@@ -88,3 +88,22 @@ describe('잠금은 다른 길에도 걸린다', () => {
     expect((await get(RID, tex.file)).statusCode).toBe(400)
   })
 })
+
+describe('[@ 인용 찾기', () => {
+  it('프로젝트 노트 편집기는 프로젝트 bib의 키를 앞에, 라이브러리 bib을 뒤에 함께 보인다 (명세 70 10번)', async () => {
+    const wb = app.registry.get(RID)
+    const repo = path.dirname(wb.root)
+    const listed = wb.readResearch().sources.bib
+    const bibFile = path.join(repo, listed[0] ?? 'zz-docs-test.bib')
+    const before = fs.existsSync(bibFile) ? fs.readFileSync(bibFile, 'utf8') : ''
+    fs.writeFileSync(bibFile, `${before}\n@article{zebrafinchProject2024, title = {Zebrafinch project paper}, author = {Sample, Bea}, year = {2024}}\n`)
+    const keys = async (q: string) => (await app.inject({ url: `/api/concepts/bib?${q}` })).json().items.map((e: { key: string }) => e.key) as string[]
+    const library = await keys('q=')
+    expect(library).not.toContain('zebrafinchProject2024')
+    const both = await keys(`q=&rid=${RID}`)
+    expect(both).toContain('zebrafinchProject2024')
+    expect(library.length).toBeGreaterThan(0)
+    expect(both.indexOf('zebrafinchProject2024')).toBeLessThan(both.indexOf(library[0]!))
+    expect(await keys(`q=zebrafinch&rid=${RID}`)).toEqual(['zebrafinchProject2024'])
+  })
+})
