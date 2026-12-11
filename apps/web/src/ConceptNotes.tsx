@@ -35,6 +35,7 @@ import { NoteMarkdown } from './NoteMarkdown'
 import { NoteTitleInput } from './NoteToolbar'
 import { useDocTools } from './docTools'
 import { NoteHistoryBody, pickedFor, useNoteHistory } from './NoteHistory'
+import { dropNoteTitle } from './noteNumbers'
 import { TextButton } from './parts/Button'
 
 /**
@@ -207,12 +208,6 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
   )
 }
 
-/** 본문 맨 앞의 "# 제목"이 노트 제목과 같으면 뺀다 (제목을 크게 두 번 쓰지 않게) */
-function dropTitle(body: string, title: string): string {
-  const m = /^\s*#\s+(.+?)\s*\n/.exec(body)
-  return m && topicKey(m[1]!) === topicKey(title) ? body.slice(m[0].length) : body
-}
-
 /**
  * 개념노트 하나 읽기 · 고치기 (노트 화면 틀, 10/10): 연구노트와 같은 머리줄 · 저장 흐름을 쓴다.
  * 머리줄 왼쪽: 확인함 · 잠김. 오른쪽: 저장 상태 · 연필 · ⋯. 고치는 동안 저절로 저장하고 "편집 완료"(Esc)로 마친다.
@@ -353,7 +348,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const doc: DocState = { note, onSubjects: setSubjects, busy: busy || editing || tools.busy, onReview: (c: ReviewChoice) => void tools.setReview(c), onLock: (on: boolean) => void tools.setLocked(on) }
   const confirmation = <span className="cn-confirm" title={note.checked === 'changed' ? t('확인 뒤 고침 — 본문을 다시 확인해 주세요', 'Edited after review. Please review the text again') : undefined}><i className="mark-ico" aria-hidden>{note.checked === 'ok' ? Icon.check : Icon.unchecked}</i>{note.checked === 'ok' ? t('확인함', 'Reviewed') : t('확인 전', 'Not reviewed')}</span>
   const status = <>{confirmation}{tools.lockTag}</>
-  const shownBody = dropTitle(note.body, m.title)
+  const shownBody = dropNoteTitle(note.body, m.title)
   return (
     <NoteScreen ui="개념노트" className={`cn-doc${side === 'inline' && rightOpen ? ' cn-with-side' : ''}`} notice={notice} onCloseNotice={() => setNotice(null)}
       // 프로젝트 탭: 문서 정보는 앱 오른쪽 사이드바 "정보" 맨 위에 (ConceptSidePanel의 slot)
@@ -370,8 +365,8 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       <div ref={scroller} className={`scroll kn-read${editing ? ' cn-editing' : ''}${tocOwner ? ' cn-toc-scroll' : ''}`} onClick={editing ? undefined : follow}>
         <div className={`cn-layout${side === 'inline' && rightOpen ? ' with-side' : ''}`}>
         {/* 고른 글 하이라이트 · 기록은 읽기와 고치기 모두에서 (기록은 라이브러리 workbench/comments/concept-<id>.md, 10/18) */}
-        {!editing && pickedFor(history, `${LIBRARY_RID}/${conceptFile(id)}`).length ? <div className="page-body cn-body"><NoteHistoryBody rid={LIBRARY_RID} file={conceptFile(id)} options={options} asset={conceptsApi.assetUrl} /></div>
-          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={options} editView={edit.view}
+        {!editing && pickedFor(history, `${LIBRARY_RID}/${conceptFile(id)}`).length ? <div className="page-body cn-body"><NoteHistoryBody rid={LIBRARY_RID} file={conceptFile(id)} options={options} asset={conceptsApi.assetUrl} ownTitle={m.title} /></div>
+          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={options} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} editView={edit.view}
             onChange={(body) => saver.edit(body)} onSave={(body) => { saver.edit(body); void edit.saveNow() }} onCancel={() => void finish()} /></ConceptRecords> : <div ref={bodyEl} className="page-body cn-body">
           <header className="cn-head">
           <h1 className="h-title">{m.title}</h1>

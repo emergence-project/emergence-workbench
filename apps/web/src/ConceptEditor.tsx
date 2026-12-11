@@ -26,7 +26,7 @@ import { t } from './i18n'
  */
 type Mode = 'live' | 'split' | 'source'
 
-export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('정의부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with the definition. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid }: {
+export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('정의부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with the definition. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, noteTitle }: {
   initial: string; options: RenderOptions; onSave(body: string): void; onCancel(dirty: boolean): void
   /**
    * 보기는 노트 머리줄이 가진다 (10/10 노트 화면 틀): 원문(source) · 원문과 미리보기(split) · 미리보기(live, 커서가 있는 줄만 원문).
@@ -40,8 +40,10 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   /** 편집 칸 이름과 빈 칸 안내 */
   label?: string
   hint?: string
-  /** 연구·계산·보조 노트만 문서 전체의 번호·참조·그림을 읽기 화면과 같이 그린다. */
+  /** 문서 전체의 번호 · 참조 · 각주 · 그림을 읽기 화면과 같이 그린다 (연구 · 보조 노트와 개념노트, 명세 70) */
   notePreview?: boolean
+  /** 본문 첫 줄 "# 제목"이 노트 제목이면 그 제목 (개념노트): 절 번호를 세지 않는다 */
+  noteTitle?: string
   asset?(name: string): string
   /** 프로젝트 노트: [@ 인용 찾기가 이 프로젝트 bib의 키도 함께 보인다 */
   rid?: string
@@ -86,7 +88,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
           mathZones(),
           parts.current.mode.of(mode === 'live' ? livePreview() : sourceHighlight()),
           parts.current.macros.of(macrosFacet.of(options.macros)),
-          parts.current.note.of(notePreviewFacet.of(notePreview ? { options, asset } : undefined)),
+          parts.current.note.of(notePreviewFacet.of(notePreview ? { options, asset, title: noteTitle } : undefined)),
           parts.current.records.of([]),
           placeholder(hint),
           keymap.of([
@@ -132,7 +134,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   }, [mode])
   // 기호 모음(macros)은 나중에 도착할 수 있다
   useEffect(() => { view.current?.dispatch({ effects: parts.current.macros.reconfigure(macrosFacet.of(options.macros)) }) }, [options.macros])
-  useEffect(() => { view.current?.dispatch({ effects: parts.current.note.reconfigure(notePreviewFacet.of(notePreview ? { options, asset } : undefined)) }) }, [notePreview, options, asset])
+  useEffect(() => { view.current?.dispatch({ effects: parts.current.note.reconfigure(notePreviewFacet.of(notePreview ? { options, asset, title: noteTitle } : undefined)) }) }, [notePreview, options, asset, noteTitle])
   useEffect(() => {
     const highlights = records?.highlights ?? []
     const contentOffset = records?.contentOffset ?? 0
@@ -174,7 +176,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
     <div className={`cn-edit ${mode === 'live' ? 'cn-edit-live' : mode === 'split' ? 'cn-edit-split' : 'cn-edit-source'}${notePreview ? ' md-note-preview' : ''}`} data-ui="개념노트 편집기">
       <div className="cn-edit-panes">
         <div className="cn-edit-src" ref={host} />
-        {mode === 'split' && <div ref={preview} className="cn-edit-preview page-body cn-body" onMouseUp={selectPreview} onKeyUp={(event) => { if (event.key === 'Shift' || event.shiftKey) selectPreview() }}><RecordContext.Provider value={previewRecords}>{notePreview ? <NoteMarkdown text={shown} options={options} asset={asset} /> : <ObsidianMarkdown text={shown} options={options} />}</RecordContext.Provider></div>}
+        {mode === 'split' && <div ref={preview} className="cn-edit-preview page-body cn-body" onMouseUp={selectPreview} onKeyUp={(event) => { if (event.key === 'Shift' || event.shiftKey) selectPreview() }}><RecordContext.Provider value={previewRecords}>{notePreview ? <NoteMarkdown text={shown} options={options} asset={asset} title={noteTitle} /> : <ObsidianMarkdown text={shown} options={options} />}</RecordContext.Provider></div>}
       </div>
     </div>
   )

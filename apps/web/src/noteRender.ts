@@ -40,10 +40,10 @@ export function renderNoteFootnote(text: string, index: number, options: RenderO
   return `<sup class="md-fn" title="${esc(noteInline(text, options).replace(/<[^>]*>/g, ''))}">${index + 1}</sup>`
 }
 
-/** 원문은 건드리지 않고 문서 전체의 번호를 붙인 뒤 읽기용 HTML만 만든다. */
-export function renderNote(text: string, options: RenderOptions, asset?: (name: string) => string): string {
+/** 원문은 건드리지 않고 문서 전체의 번호를 붙인 뒤 읽기용 HTML만 만든다. title: 본문 첫 줄의 노트 제목은 번호를 달지 않는다 (numberNote) */
+export function renderNote(text: string, options: RenderOptions, asset?: (name: string) => string, title?: string): string {
   options = noteRenderOptions(text, options)
-  const r = numberNote(text)
+  const r = numberNote(text, undefined, title)
   const figure = (k: string) => r.figures[Number(k)] ? renderNoteFigure(r.figures[Number(k)]!, options, asset) : ''
   let html = renderObsidian(r.text, options)
     .replace(/<p>\u0003F(\d+)\u0003<\/p>/g, (_, k: string) => figure(k))

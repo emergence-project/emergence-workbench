@@ -15,13 +15,13 @@ const overlaps = (a: NoteSourceSpan, b: NoteSourceSpan) => a.from < b.to && a.to
 const matches = (src: string, pattern: RegExp): NoteSourceSpan[] => [...src.matchAll(pattern)].map((m) => ({ from: m.index!, to: m.index! + m[0].length }))
 
 /** 원문 자리만 가리키는 노트 미리보기 장식. 읽기의 번호 붙이기를 문서 전체에 한 번 적용한다. */
-export function notePreview(src: string, codeRanges: [number, number][] = []): NotePreview {
+export function notePreview(src: string, codeRanges: [number, number][] = [], title?: string): NotePreview {
   const code = codeRanges.map(([from, to]) => ({ from, to }))
   const comments = matches(src, /<!--[\s\S]*?-->/g)
   // 주석 안의 달러·각주 괄호가 바깥 구문을 닫지 않게 하면서 원문 자리는 유지한다.
   const visible = src.replace(/<!--[\s\S]*?-->/g, (s) => s.replace(/[^\r\n]/g, ' '))
   const details: NoteNumberDetails = { displays: [], figures: [], labels: new Map() }
-  const numbered = numberNote(src, details)
+  const numbered = numberNote(src, details, title)
   const displays = new Map(details.displays.map((m) => [m.from, m]))
   const math = findMath(visible, codeRanges).map((m) => {
     const display = m.block ? displays.get(m.from) : undefined

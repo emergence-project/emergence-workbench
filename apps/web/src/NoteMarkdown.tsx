@@ -9,8 +9,8 @@ import { useFigureZoom } from './figureZoom'
  * 연구노트·보조 노트 읽기 화면: 개념노트처럼 그리고, 식·그림·절·표 번호와 \\ref·\\eqref, 각주, 그림(PDF도)을 더한다.
  * asset: 노트 폴더 안의 그림 주소 (없으면 파일 이름만 보인다)
  */
-export function NoteMarkdown({ text, options, asset }: { text: string; options: RenderOptions; asset?(name: string): string }) {
-  const html = useMemo(() => renderNote(text, options, asset), [text, options, asset])
+export function NoteMarkdown({ text, options, asset, title }: { text: string; options: RenderOptions; asset?(name: string): string; title?: string }) {
+  const html = useMemo(() => renderNote(text, options, asset, title), [text, options, asset, title])
   const ref = useRef<HTMLDivElement>(null)
   const openMark = useRecordPaint(ref, html)
   const zoom = useFigureZoom(ref, html)
