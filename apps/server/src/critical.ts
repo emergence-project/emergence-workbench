@@ -104,7 +104,7 @@ const run = (seg: string): Piece => ({ ko: `${flat(seg)} 실행`, en: `running $
 const shown = (w: string) => (/^[\w@%+=:,./~-]+$/.test(w) ? w : `'${w.replace(/'/g, `'\\''`)}'`)
 const SUDO_VALUE = /^(-[A-Za-z]*[ugCDhprtTU]|--(user|group|chdir|host|prompt|role|type|other-user|close-from|command-timeout))$/
 /** 앞말을 뗀다: sudo · doas(와 옵션 · 옵션 값), 그리고 time · nice · nohup · env · 변수 대입 (leading) */
-function bare(w0: string[]): string[] {
+function bare(w0: string[], pkg = true): string[] {
   let w = w0
   for (let n = 0; n < 8; n++) {
     const before = w.length
@@ -112,7 +112,7 @@ function bare(w0: string[]): string[] {
       w = w.slice(1)
       while (w.length && w[0]!.startsWith('-')) { const o = w[0]!; w = w.slice(SUDO_VALUE.test(o) ? 2 : 1); if (o === '--') break }
     }
-    w = leading(w).rest
+    w = leading(w, pkg).rest
     if (w.length === before) break
   }
   return w
@@ -268,18 +268,24 @@ function heavyPieces(cmd: string, o: { del: boolean; send: boolean; outside?: bo
   const gitEnv = /(^|[\s;&|(])GIT_\w*=/.test(text), proxyEnv = /(^|[\s;&|(])\w*_proxy=/i.test(text)
   const moved = segs.some((seg) => /^(cd|pushd|popd)$/.test(bare(shellWords(seg))[0] ?? ''))
   for (const seg of segs) {
-    const raw = shellWords(seg), w = bare(raw)
-    if (!w.length) continue
+    const raw = shellWords(seg)
+    // 꾸러미 도구(npx · pnpm exec …)를 떼어 읽고, 떼지 않고도(명세 57 전) 읽는다: npx lerna publish 의 publish 는 도구 쪽에서 보인다 (명세 57 셋째 검토)
+    const bares = [bare(raw), bare(raw, false)].filter((w, i, a) => i === 0 || w.join('\0') !== a[0]!.join('\0'))
+    const found = bares.map((w) => piecesOf(seg, raw, w)).find((p) => p)
+    if (found) out.push(found)
+  }
+  function piecesOf(seg: string, raw: string[], w: string[]): Piece | undefined {
+    if (!w.length) return undefined
     const prog = base(w[0])
     // 변수인 명령 낱말($G push) · git -c(별칭 · 설정) · 떼고도 남은 sudo: 무엇을 하는지 모른다
-    if (/[$`]/.test(w[0]!) || /^(sudo|doas)$/.test(prog) || (prog === 'git' && gitGlobals(w.slice(1)).some((g) => g === '-c' || g.startsWith('--config-env')))) { out.push({ ...run(seg), whole: true }); continue }
-    if ((gitEnv && prog === 'git') || (proxyEnv && /^(curl|wget|http|https|xh|xhs|git)$/.test(prog))) { out.push({ ...run(seg), whole: true }); continue }
+    if (/[$`]/.test(w[0]!) || /^(sudo|doas)$/.test(prog) || (prog === 'git' && gitGlobals(w.slice(1)).some((g) => g === '-c' || g.startsWith('--config-env')))) return { ...run(seg), whole: true }
+    if ((gitEnv && prog === 'git') || (proxyEnv && /^(curl|wget|http|https|xh|xhs|git)$/.test(prog))) return { ...run(seg), whole: true }
     // sudo · doas 로 올린 줄은 판정이 실행으로 보았어도 지우기를 본다 (임시 파일 치우기는 올리지 않는다)
     const lifted = raw.some((x) => /^(sudo|doas)$/.test(base(x)))
     const one = (ws: string[], del: boolean) => (del ? deletePiece(ws, seg, moved) : undefined) ?? (o.send ? sendPiece(ws, seg, depth, !!o.outside) : undefined)
     // 판정은 앞말 뒤의 지우기를 모를 수 있다: 앞말 뒤에서는 지우기도 본다
     const piece = one(w, o.del || lifted) ?? (PREFIXES.test(prog) && w.slice(1).some((_, i) => !!one(bare(w.slice(i + 1)), true)) ? { ...run(seg), whole: true as const } : undefined)
-    if (piece) out.push(piece)
+    return piece
   }
   const inner = wrappedTexts(text)
   if (depth < DEPTH) for (const t of inner) out.push(...heavyPieces(t, o, depth + 1).map((p) => ({ ...p, whole: true as const })))
