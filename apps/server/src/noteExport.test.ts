@@ -110,7 +110,7 @@ describe('노트 내보내기', () => {
         expect(body).toContain(`\\begin{center}\n\\input{figure-library/${scope}/clash.tex}\n\\end{center}`)
         expect(body).toContain('\\begin{center}\n\\includegraphics[width=0.8\\linewidth]{figure-library/library/picture.png}\n\\end{center}')
         expect(body).toContain('\\includegraphics[width=0.8\\linewidth]{local.png}')
-        expect(body).toContain('\\fbox{\\texttt{vector.svg}}')
+        expect(body).toContain('\\includegraphics[width=0.8\\linewidth]{figure-library-svg/library/vector.pdf}')
         expect(body).toContain('\\fbox{\\texttt{full}}')
       }
       for (const [file, bytes] of Object.entries(originals)) {
@@ -120,7 +120,9 @@ describe('노트 내보내기', () => {
       }
       for (const file of ['clash.tex', 'local.png', 'full.tex']) expect(tree(root)).not.toContain(`figure-library/library/${file}`)
       const readme = fs.readFileSync(path.join(root, 'README.txt'), 'utf8')
-      expect(readme).toContain('SVG는 LaTeX에 바로 넣을 수 없어 이름 상자로 두었습니다. PDF로 바꿔 넣으세요: figure-library/library/vector.svg')
+      // SVG는 PDF로 바꿔 함께 담으니 README가 바꾸라고 하지 않는다 (명세 73)
+      expect(fs.readFileSync(path.join(root, 'figure-library-svg/library/vector.pdf')).subarray(0, 5).toString()).toBe('%PDF-')
+      expect(readme).not.toContain('SVG는 LaTeX에 바로 넣을 수 없어')
       expect(readme).toContain('\\documentclass')
       expect(readme).toContain('figure-library/library/full.tex')
       expect(snapshot()).toEqual(before)

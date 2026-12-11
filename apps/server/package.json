@@ -16,12 +16,15 @@
     "@rw/core": "workspace:*",
     "chokidar": "^5.0.0",
     "fastify": "^5.12.7",
+    "pdfkit": "^0.17.2",
+    "svg-to-pdfkit": "^0.1.8",
     "unpdf": "2.1.0",
     "yaml": "^2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "@types/pdfkit": "^0.17.7",
     "@types/ws": "^8.18.2",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",

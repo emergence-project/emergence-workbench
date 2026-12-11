@@ -432,6 +432,8 @@ euler-check.svg:
 ```
 - 노트에서 부르기: `![[이름]]`(뒤에 `|폭`). 또는 한 줄짜리 `![설명](파일)`인데 그 파일이 노트 폴더에 없을 때. 프로젝트 그림이 공용 그림보다 앞선다.
 - `\documentclass`가 없는 tikz는 앱이 `standalone`으로 감싼다.
+- tikz 미리 보기(2026-12-12~, 명세 73): 앱이 설정의 컴파일 엔진(`engine`)으로 DVI · XDV를 만들고 `dvisvgm`으로 SVG를 만든다. 감싼 문서는 라이브러리의 공용 서식(`preamble/*.tex`)을 맨 앞 → 뒤쪽 차례로 `\input` 한다. 캐시 이름은 `<원본 해시>-<엔진 · 서식 해시>.svg`라 서식이나 엔진을 바꾸면 다시 만든다.
+- LaTeX 컴파일 · 내보내기의 svg(2026-12-12~, 명세 73): 앱이 PDF로 바꿔 `figure-library-svg/<범위>/<확장자 뺀 이름>.pdf`로 넣는다. 원본 svg는 zip 내보내기에만 담는다. 바꾸지 못한 svg만 이름 상자로 두고 README에 적는다. svg의 `<text>`는 PDF 기본 글꼴로 그려 한글 글자는 깨질 수 있다.
 - 공용 그림 삭제(2026-12-10~): 정보 칸의 휴지통(`DELETE /api/figures`, `{ id, baseHash }`)이 그림 파일과 `figures.yaml`의 그 항목을 지운다. 휴지통이 없어 되돌릴 수 없고, `from`의 원본 작업물은 그대로 남는다. 화면의 사용자만(에이전트 403), 공용 그림만(프로젝트 그림 400), 노트 · 개념노트가 쓰지 않을 때만(400), 읽을 때의 `figures.yaml` hash(목록 행의 `subjectsHash`)가 같을 때만(다르면 409) 지운다.
 
 ## 9. `STATUS.md`
@@ -580,7 +582,7 @@ chapters:
 | `config.yaml` | 등록한 연구(`researches: [{id, path, kind?, fields?, state?, rail?}]`; `rail: true`면 멈춤 · 완료여도 레일에 보인다), `library`, `pdfFolders`(비면 라이브러리의 `pdfs/`), `personalRepo`, `engine`, `ui`(첫 화면 위젯 배치 `ui.layouts: {<화면 종류>: [{id, x, y, w, h, period?, amount?, view?}]}` 포함, 12/5: 화면 종류는 `project`, 라이브러리 첫 화면 `knowledge` · `papers` · `figures`, 앱 홈 `home`(위젯 `projects` · `calendar` · `memos` · `answers` · `notes`)(12/6), 목록에 없는 위젯은 숨김, 화면 종류가 없으면 기본 배치, 모르는 id는 읽을 때 버림), 서식, 내 정보(`authors` · `gitIdentity`, 고친 때 `meAt`)와 네트워킹 사람(`people`, 고친 때 `peopleAt`): 둘 다 개인 저장소의 `_settings/<컴퓨터>/config.yaml`을 거쳐 더 늦게 고친 컴퓨터를 따른다(`meSync.ts`. 사람 목록은 고친 때가 없던 예전 목록끼리 합친다). 켠 기능 `plugins: {<id>: {installed, at}}`(설정 › 기능. 단체방 · 토론은 아직 플러그인이 아니어도 `group-room`으로 적는다)와 새 설치 표식 `firstRun`(ISO 시각, 12/2: 실사용 서버가 처음 켤 때 설정 파일 · `agent-chats/`가 없으면 이것만 적은 파일을 만든다. 있으면 실험인 흐름 · 에이전트 제안 · 단체방 · 토론이 처음에 꺼져 있고, 없으면 옛 설치라 `plugins:`에 적지 않은 그 실험을 켜진 것으로 본다. 파일은 바꾸지 않는다. 화면 언어 `ui.language`를 적지 않았으면 새 설치는 `en`(12/2 「배포 버전은 영어를 기본으로」), 옛 설치는 프로젝트가 있으면 `ko`, 없으면 `system`), 여러 기기로 쓰기 `multiDevice`(true · false, 설정 › 고급, 12/2: 없으면 `firstRun`이 있는 새 설치는 꺼짐, 옛 설치는 켜짐. 개인 저장소에 서버(`_settings/server.yaml`)가 정해져 있거나 폰에서 보기가 켜져 있으면 이 값과 상관없이 켜짐. 꺼져 있으면 여러 기기 칸을 숨길 뿐 서버 알림 · 대화 넘기기는 `server.yaml`을 따른다). 시작하기의 진행 `tutorial: {state?, at?, project?, note?, example?, since?}`(12/2: `state`는 `done` · `skipped`와 그 때 `at`, `project` · `note`는 ② 폴더 고르기에서 고른 프로젝트 id와 노트 파일, `example`은 시작하기가 예제 노트를 만들었으면 true, `since`는 ③에서 질문을 세기 시작한 기록 id 꼴 시각. `firstRun`이 있고 `state`가 없으면 앱이 홈 대신 시작하기를 연다. 다시 보기는 이 키를 지운다). 앱이 저장할 때 전체를 다시 쓰므로 주석은 사라진다. 앱이 모르는 맨 위 키(다른 맥의 새 버전이 더한 설정 등)는 저장할 때 그대로 남긴다 |
 | `latex-files/` | 앱에 싣지 않는 서식 스타일 파일. `config.yaml` 서식의 `files:`에 적은 이름을 앱의 `templates/latex/`에서 먼저, 없으면 여기서 찾는다 |
 | `index/concepts-*.sqlite` | 개념 색인 (지워도 다시 만듦) |
-| `figure-cache/` | tikz 그림 캐시 (지워도 됨) |
+| `figure-cache/` | tikz 그림 캐시, 이름은 `<원본 해시>-<엔진 · 서식 해시>.svg` (지워도 됨) |
 | `agent-edits/edits-*.json` | 에이전트 고침 기록. 깨지면 `.broken-<시각>`으로 옮기고 새로 시작 |
 | `papers-opened.json` | 논문을 연 시각 |
 | `personal/`, `backup/` | 개인 저장소·백업 사본 |

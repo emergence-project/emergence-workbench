@@ -5,6 +5,7 @@ import { escapeLatexText, markdownToLatex } from '@rw/core'
 import { FIGURES_META, LIBRARY_SCOPE, TIKZ_LIBS, figureFile, listFigureSources, resolveFigure, type FigureKind } from './figures.js'
 import type { Registry } from './registry.js'
 import { t } from './i18n.js'
+import { svgToPdf } from './svgPdf.js'
 
 export interface FigureEmbeds {
   figure: (name: string) => string | undefined
@@ -12,6 +13,7 @@ export interface FigureEmbeds {
   image: (target: string, width: string) => string | undefined
   files: { name: string; abs: string; data: Buffer; kind: FigureKind }[]
   preamble: string
+  /** PDF로 바꾸지 못해 이름 상자로 둔 svg (명세 73) */
   svg: string[]
   excluded: string[]
   inputs: string[]
@@ -30,6 +32,9 @@ function localFile(name: string, dirs: string[], allowParent: boolean, graphicsE
   }
   return undefined
 }
+
+/** svg를 바꾼 PDF를 두는 빌드 · 내보내기 폴더. 원본 자리(figure-library/)와 나눠 같은 이름의 pdf 원본과 겹치지 않게 한다 */
+export const SVG_PDF_DIR = 'figure-library-svg'
 
 const centered = (body: string) => `\\begin{center}\n${body}\n\\end{center}`
 const placeholder = (name: string) => `\\fbox{\\texttt{${escapeLatexText(name)}}}`
@@ -79,7 +84,12 @@ export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmb
           const body = /\\begin\{tikzpicture\}/.test(source) ? input : `\\begin{tikzpicture}\n${input}\n\\end{tikzpicture}`
           return () => body
         }
-        if (kind === 'svg') { svg.add(output); return box(name) }
+        if (kind === 'svg') {
+          // LaTeX는 SVG를 넣지 못한다: PDF로 바꿔 넣고, 원본 svg는 zip 내보내기에만 담는다 (명세 73)
+          const pdf = `${SVG_PDF_DIR}/${fig.scope}/${file.slice(0, -path.extname(file).length)}.pdf`
+          try { files.set(pdf, { name: pdf, abs, data: svgToPdf(data), kind: 'pdf' }) } catch { svg.add(output); return box(name) }
+          return (width) => `\\includegraphics[width=${width}]{${pdf}}`
+        }
         return (width) => `\\includegraphics[width=${width}]{${output}}`
       } catch { return undefined /* 없거나 읽지 못하는 원본은 기존 변환으로 둔다. */ }
     }
