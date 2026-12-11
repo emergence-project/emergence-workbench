@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import * as H from '@rw/core/contract/history'
 import { lastChangeOf, yamlEntryLines } from '../fileHistory.js'
-import { addFigure, deleteFigure, FIGURES_META, figureFile, setFigureMeta, tikzSvg } from '../figures.js'
+import { addFigure, deleteFigure, FIGURES_META, figureFile, setFigureMeta, tikzSetupOf, tikzSvg } from '../figures.js'
 import { importOutputFigure, listFigureOutputs } from '../figureImports.js'
 import { openWithSystem, revealInFinder } from '../materials.js'
 import type { RouteContext } from './context.js'
@@ -40,7 +40,7 @@ export function registerFigures(app: FastifyInstance, ctx: RouteContext): void {
     reply.header('content-security-policy', "script-src 'none'")
     if (kind === 'tikz') {
       if (req.query.source === '1') return reply.type('text/plain; charset=utf-8').send(fs.readFileSync(abs, 'utf8'))
-      try { return reply.type(TYPES.svg).send(fs.createReadStream(await tikzSvg(registry.configDir, abs))) }
+      try { return reply.type(TYPES.svg).send(fs.createReadStream(await tikzSvg(registry.configDir, abs, tikzSetupOf(registry)))) }
       finally { ctx.libraryReads.invalidateFigures() }
     }
     return reply.type(TYPES[kind]).send(fs.createReadStream(abs))

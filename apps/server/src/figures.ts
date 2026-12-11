@@ -15,6 +15,8 @@ import type { Registry } from './registry.js'
 import { hashOf, writeAtomic, isInside } from './fsutil.js'
 import { ConflictError, WorkbenchError, assertRealInside } from './workbench.js'
 import { t as tl } from './i18n.js'
+import { listLibraryPreambles } from './library.js'
+import type { Engine } from './latex.js'
 
 /**
  * 그림 라이브러리 (형식: docs/repo-format.md §8).
@@ -23,7 +25,8 @@ import { t as tl } from './i18n.js'
  *     enclosed-country.tex: { name: 고리 지도 (원판), description: 원판 B와 그 바깥 고리 C }
  *   적지 않으면 이름은 파일 이름(확장자 뺌)이다.
  * - 노트에는 ![[이름]]으로 넣는다. 이름 · 파일 이름 · 확장자 뺀 파일 이름 어느 것으로 적어도 찾는다. 같은 이름이면 그 프로젝트 전용 그림이 먼저다.
- * - tikz는 맥의 latex + dvisvgm으로 SVG를 만들어 앱 설정 폴더(figure-cache/)에 둔다. 지워도 다시 만드는 캐시다.
+ * - tikz는 맥의 TeX(설정의 컴파일 엔진) + dvisvgm으로 SVG를 만들어 앱 설정 폴더(figure-cache/)에 둔다. 지워도 다시 만드는 캐시다.
+ *   라이브러리의 공용 서식(preamble/)을 불러, 서식의 기호를 쓴 tikz도 그린다 (명세 73).
  */
 
 export const FIGURES_DIR = 'figures'
@@ -159,6 +162,7 @@ export function listFigureSources(registry: Registry, scopes?: readonly string[]
 }
 
 export function listFigures(registry: Registry): FigureList {
+  const setup = tikzSetupOf(registry)
   const dirs = new Map(folders(registry).map((f) => [f.scope, f.dir]))
   const tree = readSubjects(registry.libraryPath)
   const figs = listFigureSources(registry).map((f) => ({ ...f, subjects: acceptedSubjects(tree, readMeta(dirs.get(f.scope)!)[f.file]?.subjects), subjectsHash: readYamlHash(path.join(dirs.get(f.scope)!, FIGURES_META)) }))
@@ -180,7 +184,7 @@ export function listFigures(registry: Registry): FigureList {
   return {
     library: registry.libraryPath ?? null,
     projects,
-    figures: figs.map((f) => ({ ...f, uses: uses.get(f.id)!, ...(f.kind === 'tikz' && tikzBroken(registry.configDir, path.join(dirs.get(f.scope) ?? '', f.file)) && { broken: true as const }) }))
+    figures: figs.map((f) => ({ ...f, uses: uses.get(f.id)!, ...(f.kind === 'tikz' && tikzBroken(registry.configDir, path.join(dirs.get(f.scope) ?? '', f.file), setup) && { broken: true as const }) }))
       .sort((a, b) => order(a.scope) - order(b.scope) || a.scope.localeCompare(b.scope) || a.name.localeCompare(b.name)),
   }
 }
@@ -247,7 +251,7 @@ export function deleteFigure(registry: Registry, id: unknown, baseHash: string, 
   const uses = listFigures(registry).figures.find((x) => x.id === `${LIBRARY_SCOPE}/${file}`)?.uses ?? []
   if (uses.length) throw new WorkbenchError(400, tl(`노트 ${uses.length}개가 쓰는 그림은 삭제하지 않습니다. 노트에서 빼면 삭제할 수 있습니다`, `A figure used by ${uses.length} note(s) is not deleted. Remove it from the notes first`))
   // tikz의 SVG 캐시는 다시 만드는 것이라 함께 지운다
-  const cache = kind === 'tikz' ? tikzCachePath(registry.configDir, abs) : undefined
+  const cache = kind === 'tikz' ? tikzCachePath(registry.configDir, abs, tikzSetupOf(registry)) : undefined
   fs.rmSync(abs)
   if (cache) for (const c of [cache, failMark(cache)]) fs.rmSync(c, { force: true })
   const map = doc.contents
@@ -335,19 +339,54 @@ export function writeFigureMeta(dir: string, file: string, patch: { name?: unkno
 
 // ---------- tikz → SVG ----------
 
+/**
+ * tikz 미리 보기가 함께 쓰는 것 (명세 73): 설정의 컴파일 엔진과 라이브러리의 공용 서식(preamble/*.tex).
+ * key는 엔진과 서식 글의 해시다. 캐시 이름에 들어가서, 서식을 고치거나 엔진을 바꾸면 미리 보기를 다시 만든다.
+ */
+export interface TikzSetup {
+  engine: Engine
+  /** 공용 서식 파일: 문서 안의 이름(preamble/<이름>.tex)과 실제 파일. listLibraryPreambles 차례(맨 앞 → 뒤쪽) */
+  preambles: { file: string; abs: string }[]
+  key: string
+}
+const preambleSource = fileCache((text) => text)
+export function tikzSetup(library: string | undefined, engine: Engine): TikzSetup {
+  const preambles = listLibraryPreambles(library).map((p) => ({ file: p.file, abs: path.join(library ?? '', p.file) }))
+  const h = crypto.createHash('sha1').update(engine).update('\0').update(TIKZ_LIBS)
+  for (const p of preambles) {
+    let text = ''
+    try { text = preambleSource(p.abs) } catch { /* 사이에 지워진 서식은 빈 글로 본다 */ }
+    h.update('\0').update(p.file).update('\0').update(text)
+  }
+  return { engine, preambles, key: h.digest('hex').slice(0, 12) }
+}
+/** registry가 가리키는 라이브러리와 엔진의 tikz 준비 */
+export const tikzSetupOf = (registry: Registry): TikzSetup => tikzSetup(registry.libraryPath, registry.engine)
+
 export const TIKZ_LIBS = 'arrows.meta,calc,decorations.pathmorphing,decorations.markings,patterns,positioning,shapes.geometric'
-/** tikz 원본을 그대로 컴파일되는 문서로: \documentclass가 있으면 그대로, tikzpicture가 없으면 감싼다 */
-export function tikzDocument(src: string): string {
+/**
+ * tikz 원본을 그대로 컴파일되는 문서로: \documentclass가 있으면 그대로, tikzpicture가 없으면 감싼다.
+ * 공용 서식은 빌드 폴더에 복사한 preamble/<이름>.tex를 \input 한다 (문서에 컴퓨터의 경로가 들어가지 않게).
+ */
+export function tikzDocument(src: string, preambles: readonly string[] = []): string {
   if (/\\documentclass/.test(src)) return src
   const body = /\\begin\{tikzpicture\}/.test(src) ? src : `\\begin{tikzpicture}\n${src}\n\\end{tikzpicture}`
-  return ['\\documentclass[tikz,border=2pt]{standalone}', '\\usepackage{amsmath,amssymb}', `\\usetikzlibrary{${TIKZ_LIBS}}`, '\\begin{document}', body, '\\end{document}', ''].join('\n')
+  return ['\\documentclass[tikz,border=2pt]{standalone}', '\\usepackage{amsmath,amssymb}', ...preambles.map((f) => `\\input{${f}}`), `\\usetikzlibrary{${TIKZ_LIBS}}`, '\\begin{document}', body, '\\end{document}', ''].join('\n')
+}
+
+/** 엔진마다 dvisvgm이 읽는 출력(DVI · XDV)을 내는 명령. 출력 파일 이름은 fig.<확장자> */
+export function tikzCommand(engine: Engine): { cmd: string; args: string[]; out: string } {
+  const common = ['-interaction=nonstopmode', '-halt-on-error']
+  if (engine === 'xelatex') return { cmd: 'xelatex', args: [...common, '-no-pdf', 'fig.tex'], out: 'fig.xdv' }
+  if (engine === 'lualatex') return { cmd: 'lualatex', args: [...common, '--output-format=dvi', 'fig.tex'], out: 'fig.dvi' }
+  return { cmd: 'latex', args: [...common, 'fig.tex'], out: 'fig.dvi' }
 }
 
 type Runner = (cmd: string, args: string[], cwd: string) => Promise<void>
 const execRun: Runner = (cmd, args, cwd) => new Promise((resolve, reject) =>
   execFile(cmd, args, { cwd, timeout: 60_000 }, (e) => (e ? reject(e) : resolve())))
 let runner: Runner = execRun
-/** 테스트가 latex · dvisvgm 대신 쓴다 */
+/** 테스트가 TeX · dvisvgm 대신 쓴다 */
 export function useTikzRunner(r: Runner | null): void { runner = r ?? execRun }
 
 const making = new Map<string, Promise<string>>()
@@ -360,40 +399,46 @@ async function withTikzSlot<T>(work: () => Promise<T>): Promise<T> {
   tikzRunning++
   try { return await work() } finally { tikzRunning--; tikzWaiting.shift()?.() }
 }
-/** tikz 그림의 SVG (캐시: <설정 폴더>/figure-cache/<내용 해시>.svg). 만들지 못하면 422와 로그 끝 */
-const tikzHash = fileCache((raw) => crypto.createHash('sha1').update(tikzDocument(raw)).digest('hex').slice(0, 20))
-export function tikzCachePath(configDir: string, abs: string): string {
-  return path.join(configDir, 'figure-cache', `${tikzHash(abs)}.svg`)
+/** tikz 그림의 SVG (캐시: <설정 폴더>/figure-cache/<내용 해시>-<준비 해시>.svg). 만들지 못하면 422와 로그 끝 */
+const tikzHash = fileCache((raw) => crypto.createHash('sha1').update(raw).digest('hex').slice(0, 20))
+export function tikzCachePath(configDir: string, abs: string, setup: TikzSetup): string {
+  return path.join(configDir, 'figure-cache', `${tikzHash(abs)}-${setup.key}.svg`)
 }
 
-/** 바꾸다 실패한 tikz는 캐시 옆에 <해시>.err를 남긴다 (원본을 고치면 해시가 바뀌어 다시 시도한다) */
+/** 바꾸다 실패한 tikz는 캐시 옆에 <해시>.err를 남긴다 (원본이나 서식을 고치면 해시가 바뀌어 다시 시도한다) */
 const failMark = (cache: string) => cache.replace(/\.svg$/, '.err')
-export function tikzBroken(configDir: string, abs: string): boolean {
+export function tikzBroken(configDir: string, abs: string, setup: TikzSetup): boolean {
   try {
-    const cache = tikzCachePath(configDir, abs)
+    const cache = tikzCachePath(configDir, abs, setup)
     return fs.existsSync(failMark(cache)) && !fs.existsSync(cache)
   } catch { return false }
 }
 
-export function tikzSvg(configDir: string, abs: string): Promise<string> {
-  const doc = tikzDocument(fs.readFileSync(abs, 'utf8'))
-  const cache = tikzCachePath(configDir, abs)
+export function tikzSvg(configDir: string, abs: string, setup: TikzSetup): Promise<string> {
+  const doc = tikzDocument(fs.readFileSync(abs, 'utf8'), setup.preambles.map((p) => p.file))
+  const cache = tikzCachePath(configDir, abs, setup)
   const hash = path.basename(cache, '.svg')
   if (fs.existsSync(cache)) return Promise.resolve(cache)
   const running = making.get(hash)
   if (running) return running
+  const tex = tikzCommand(setup.engine)
   const p = (async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-fig-'))
     try {
       fs.writeFileSync(path.join(dir, 'fig.tex'), doc)
+      // 공용 서식은 원본을 건드리지 않게 빌드 폴더에 복사해 부른다
+      for (const p of setup.preambles) {
+        fs.mkdirSync(path.dirname(path.join(dir, p.file)), { recursive: true })
+        fs.copyFileSync(p.abs, path.join(dir, p.file))
+      }
       try {
         await withTikzSlot(async () => {
-          await runner('latex', ['-interaction=nonstopmode', '-halt-on-error', 'fig.tex'], dir)
-          await runner('dvisvgm', ['--no-fonts', '--exact-bbox', '-o', 'fig.svg', 'fig.dvi'], dir)
+          await runner(tex.cmd, tex.args, dir)
+          await runner('dvisvgm', ['--no-fonts', '--exact-bbox', '-o', 'fig.svg', tex.out], dir)
         })
       } catch (e) {
         const log = fs.existsSync(path.join(dir, 'fig.log')) ? fs.readFileSync(path.join(dir, 'fig.log'), 'utf8') : String((e as Error).message)
-        const err = /^! .*$/m.exec(log)?.[0] ?? ((e as NodeJS.ErrnoException).code === 'ENOENT' ? tl('TeX(latex · dvisvgm)가 없음', 'TeX (latex · dvisvgm) is not installed') : log.split('\n').slice(-6).join('\n'))
+        const err = /^! .*$/m.exec(log)?.[0] ?? ((e as NodeJS.ErrnoException).code === 'ENOENT' ? tl(`TeX(${tex.cmd} · dvisvgm)가 없음`, `TeX (${tex.cmd} · dvisvgm) is not installed`) : log.split('\n').slice(-6).join('\n'))
         try { writeAtomic(failMark(cache), err) } catch { /* 표시만 못 남김 */ }
         throw new WorkbenchError(422, tl(`tikz 그림을 그리지 못했습니다: ${err}`, `Could not draw the tikz figure: ${err}`))
       }

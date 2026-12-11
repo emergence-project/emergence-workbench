@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import YAML from 'yaml'
-import { embedNames, tikzDocument, useTikzRunner } from './figures.js'
+import { embedNames, tikzCachePath, tikzCommand, tikzDocument, tikzSetup, useTikzRunner } from './figures.js'
 import { app, repo, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -32,6 +32,50 @@ describe('figures', () => {
     expect(tikzDocument('\\draw (0,0) -- (1,1);')).toContain('\\begin{tikzpicture}\n\\draw (0,0) -- (1,1);\n\\end{tikzpicture}')
     expect(tikzDocument(TIKZ)).toContain('\\documentclass[tikz')
     expect(tikzDocument('\\documentclass{standalone}x')).toBe('\\documentclass{standalone}x')
+  })
+
+  it('tikz 미리 보기는 공용 서식을 차례대로 부르고, 서식 · 엔진이 바뀌면 캐시 이름이 바뀐다 (명세 73)', async () => {
+    const { lib } = setup('preamble')
+    const pre = path.join(lib, 'preamble')
+    fs.mkdirSync(pre, { recursive: true })
+    fs.writeFileSync(path.join(pre, 'base.tex'), '% ---\n% title: 기본\n% place: first\n% ---\n\\usepackage{amsthm}\n')
+    fs.writeFileSync(path.join(pre, 'symbols.tex'), '\\providecommand{\\ket}[1]{\\lvert #1\\rangle}\n')
+    fs.writeFileSync(path.join(pre, 'Not Valid.tex'), 'skipped: name rule of listLibraryPreambles')
+    const setupA = tikzSetup(lib, 'xelatex')
+    expect(setupA.preambles.map((p) => p.file)).toEqual(['preamble/base.tex', 'preamble/symbols.tex'])
+    const doc = tikzDocument('\\node {$\\ket{0}$};', setupA.preambles.map((p) => p.file))
+    expect(doc.indexOf('\\input{preamble/base.tex}')).toBeLessThan(doc.indexOf('\\input{preamble/symbols.tex}'))
+    expect(doc.indexOf('\\input{preamble/symbols.tex}')).toBeLessThan(doc.indexOf('\\begin{document}'))
+    expect(doc).not.toContain(lib)
+
+    const src = path.join(lib, 'figures', 'ket.tikz')
+    fs.writeFileSync(src, '\\node {$\\ket{0}$};')
+    const before = tikzCachePath(app.registry.configDir, src, setupA)
+    expect(tikzCachePath(app.registry.configDir, src, tikzSetup(lib, 'xelatex'))).toBe(before)
+    expect(tikzCachePath(app.registry.configDir, src, tikzSetup(lib, 'pdflatex'))).not.toBe(before)
+    fs.writeFileSync(path.join(pre, 'symbols.tex'), '\\providecommand{\\ket}[1]{|#1\\rangle}\n')
+    expect(tikzCachePath(app.registry.configDir, src, tikzSetup(lib, 'xelatex'))).not.toBe(before)
+
+    expect(tikzCommand('pdflatex')).toMatchObject({ cmd: 'latex', out: 'fig.dvi' })
+    expect(tikzCommand('xelatex')).toMatchObject({ cmd: 'xelatex', out: 'fig.xdv' })
+    expect(tikzCommand('xelatex').args).toContain('-no-pdf')
+    expect(tikzCommand('lualatex')).toMatchObject({ cmd: 'lualatex', out: 'fig.dvi' })
+    expect(tikzCommand('lualatex').args).toContain('--output-format=dvi')
+
+    // 미리 보기는 설정의 엔진으로 돌고, 서식을 빌드 폴더에 복사해 부른다
+    const calls: { cmd: string; args: string[]; preamble: boolean }[] = []
+    useTikzRunner(async (cmd, args, cwd) => {
+      calls.push({ cmd, args, preamble: fs.existsSync(path.join(cwd, 'preamble/symbols.tex')) })
+      if (cmd === 'dvisvgm') fs.writeFileSync(path.join(cwd, 'fig.svg'), SVG)
+    })
+    const res = await app.inject({ method: 'GET', url: '/api/figures/file?id=library%2Fket.tikz' })
+    expect(res.statusCode).toBe(200)
+    const tex = tikzCommand(app.registry.engine)
+    expect(calls).toEqual([
+      { cmd: tex.cmd, args: tex.args, preamble: true },
+      { cmd: 'dvisvgm', args: ['--no-fonts', '--exact-bbox', '-o', 'fig.svg', tex.out], preamble: true },
+    ])
+    expect(fs.readFileSync(path.join(pre, 'symbols.tex'), 'utf8')).toContain('|#1')
   })
 
   it('lists shared and project figures with the notes that use them', async () => {
@@ -82,7 +126,7 @@ describe('figures', () => {
     expect((await app.inject({ method: 'GET', url: '/api/figures/file?id=library%2Fa0.tikz&source=1' })).body).toBe(TIKZ)
 
     fs.writeFileSync(path.join(lib, 'figures', 'bad.tikz'), '\\draw (0,0) -- ;')
-    useTikzRunner(async (cmd) => { if (cmd === 'latex') throw Object.assign(new Error('spawn latex ENOENT'), { code: 'ENOENT' }) })
+    useTikzRunner(async (cmd) => { if (cmd !== 'dvisvgm') throw Object.assign(new Error('spawn latex ENOENT'), { code: 'ENOENT' }) })
     const bad = await app.inject({ method: 'GET', url: '/api/figures/file?id=library%2Fbad.tikz' })
     expect(bad.statusCode).toBe(422)
     expect(bad.json().error).toContain('TeX')
@@ -96,7 +140,7 @@ describe('figures', () => {
     let release!: () => void
     const gate = new Promise<void>((r) => { release = r })
     useTikzRunner(async (cmd, _args, cwd) => {
-      if (cmd === 'latex') { now++; most = Math.max(most, now); if (now >= 2) release(); await gate; return }
+      if (cmd !== 'dvisvgm') { now++; most = Math.max(most, now); if (now >= 2) release(); await gate; return }
       fs.writeFileSync(path.join(cwd, 'fig.svg'), SVG); now--
     })
     const res = await Promise.all([0, 1, 2, 3, 4].map((i) => app.inject({ method: 'GET', url: `/api/figures/file?id=library%2Fmany${i}.tikz` })))
