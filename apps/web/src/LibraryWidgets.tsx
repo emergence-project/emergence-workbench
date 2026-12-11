@@ -70,7 +70,11 @@ export function useFit(total: number, key: string, lead = 0, ui?: string): Fit {
 }
 
 /** 점검 · 통계 한 줄. turn이면 수가 주황 알약(사용자 차례), 아니면 옅은 수이고 0이면 흐리게 */
-export interface StatRow { key: string; label: string; text: string; tip: string; count: number; go(): void }
+export interface StatRow {
+  key: string; label: string; text: string; tip: string; count: number; go(): void
+  /** 있으면 줄을 눌러 그 자리에서 펼친다(go 대신). 목록 화면이 없는 것 (명세 54 · B 읽지 않은 파일) */
+  detail?: ReactNode
+}
 
 /** 점검 · 통계 위젯: 제목(사용자 차례가 있으면 주황 점), 제목 옆 옅은 글, 줄 목록. 칸에 들어가는 줄만 */
 export function StatWidget({ ui, rowUi, title, tip, note, rows, turn, empty }: {
@@ -82,17 +86,29 @@ export function StatWidget({ ui, rowUi, title, tip, note, rows, turn, empty }: {
   empty?: string
 }) {
   const shown = (rows ?? []).filter((r) => !turn || r.count > 0)
-  const fit = useFit(shown.length, shown.map((r) => `${r.key}${r.count}`).join(' '))
+  const [opened, setOpened] = useState<string | null>(null)
+  const fit = useFit(shown.length, `${shown.map((r) => `${r.key}${r.count}`).join(' ')}|${opened ?? ''}`)
   return (
     <section className="kh-sec" data-ui={ui}>
       <h2 className="kh-h" title={tip}>{turn && shown.length > 0 && <span className="turn-dot kh-dot" aria-hidden />}{title}{note && <span className="kh-h-n">{note}</span>}<span className="sp" />{fit.toggle}</h2>
       {rows && shown.length === 0 && empty && <Empty className="kh-empty">{empty}</Empty>}
       <div ref={fit.ref} className={`kh-rows ${fit.cls}`}>
-        {shown.slice(0, fit.n).map((c) => (
-          <button key={c.key} className="kh-stat" data-ui={rowUi} data-ui-item={c.label} title={c.tip} disabled={!turn && c.count === 0} onClick={c.go}>
-            <span className="kh-stat-name">{c.text}</span><span className={turn ? 'rail-count' : 'kh-count'}>{c.count}</span>
-          </button>
-        ))}
+        {shown.slice(0, fit.n).map((c) => {
+          const row = (onClick: () => void, open?: boolean) => (
+            <button key={c.key} className={`kh-stat${open ? ' on' : ''}`} data-ui={rowUi} data-ui-item={c.label} title={c.tip} disabled={!turn && c.count === 0} onClick={onClick} {...(open !== undefined && { 'aria-expanded': open })}>
+              <span className="kh-stat-name">{c.text}</span><span className={turn ? 'rail-count' : 'kh-count'}>{c.count}</span>
+            </button>
+          )
+          if (!c.detail) return row(c.go)
+          // 펼치는 줄은 줄과 펼친 글을 한 칸으로 묶는다: useFit이 칸 하나를 줄 하나로 센다
+          const open = opened === c.key
+          return (
+            <div key={c.key} className="kh-stat-fold">
+              {row(() => setOpened(open ? null : c.key), open)}
+              {open && <div className="kh-stat-detail" data-ui="점검 줄 펼침">{c.detail}</div>}
+            </div>
+          )
+        })}
       </div>
     </section>
   )

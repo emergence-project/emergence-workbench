@@ -145,6 +145,13 @@ describe('개념노트 색인: 기호 · 그리스 문자 이름 (명세 54)', (
       expect(ix.resolve('C*-algebra')).toBeNull()
       expect(ix.links('sigma')).toMatchObject({ out: [{ id: 'kt' }, { id: 'omega' }].sort((a, b) => a.id.localeCompare(b.id)), missing: ['C*-algebra'] })
       expect(ix.similar('C*-algebra')[0]?.id).toBe('calg')
+      expect(ix.unreadFiles()).toEqual([])
+      // 이름 규칙에 맞지 않는 파일은 읽지 않고 알린다 (명세 54 · B)
+      write('그래프', note('그래프'))
+      write('_draft', note('Draft'))
+      expect(ix.refresh(true).read).toBe(0)
+      expect(ix.unreadFiles()).toEqual(['_draft.md', '그래프.md'].sort((a, b) => a.localeCompare(b)))
+      expect(ix.resolve('그래프')).toBeNull()
     } finally {
       ix.close()
       fs.rmSync(lib, { recursive: true, force: true })

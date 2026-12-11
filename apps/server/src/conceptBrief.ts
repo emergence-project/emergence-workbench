@@ -53,6 +53,7 @@ export function conceptChecks(registry: Registry, index: ConceptIndex, lib: stri
     unchecked: ofIds(used.filter((id) => states.get(id) === 'none')),
     changedAfterCheck: ofIds(used.filter((id) => states.get(id) === 'changed')),
     draftsToReview: { ...ofIds(drafts.map((i) => i.id)), concepts: [...new Set(drafts.map((i) => i.concept!))] },
+    unreadFiles: index.unreadFiles(),
   }
 }
 

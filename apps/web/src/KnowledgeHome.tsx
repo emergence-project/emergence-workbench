@@ -49,6 +49,7 @@ export function KnowledgeHome({ info, rightOpen = true, layout, onLayout, onChan
   const check: StatRow[] | null = brief && [
     ...EDIT_ROWS.map((r) => ({ key: r.key, label: r.label, text: r.name, tip: r.tip, count: edits[r.key], go: () => go({ page: 'review', scope: 'library' }) })),
     ...CHECK.map((c) => ({ key: c.key, label: c.label, text: c.name, tip: c.tip, count: c.of(brief).count, go: () => showKnowledgeList({ check: c.key as ConceptCheck, showEmpty: true }, { fresh: true }) })),
+    unreadRow(brief.check.unreadFiles),
   ]
   const stats: StatRow[] | null = brief && STATS.map((c) => ({ key: c.key, label: c.label, text: c.name, tip: c.tip, count: c.of(brief).count, go: () => showKnowledgeList({ issue: c.key as ConceptIssue, showEmpty: true }, { fresh: true }) }))
 
@@ -152,6 +153,18 @@ const CHECK: BriefRow[] = [
   { key: 'changedAfterCheck', label: '확인 뒤 바뀜', name: t('확인 뒤 바뀜', 'Changed after review'), tip: t('연구가 쓰는 노트 가운데 확인한 뒤 본문이 바뀐 노트. 다시 읽고 "확인함"', 'Notes used by research whose text changed after review. Read again and mark "Reviewed"'), of: (b) => b.check.changedAfterCheck },
   { key: 'draftsToReview', label: '초안 검토', name: t('초안 검토', 'Drafts to review'), tip: t('에이전트가 초안을 다 쓴 개념노트. 읽고 맞으면 "확인함"', 'Concept notes an agent finished drafting. Read and mark "Reviewed" if correct'), of: (b) => b.check.draftsToReview },
 ]
+/** 점검: 이름 규칙에 맞지 않아 색인이 읽지 않은 개념노트 파일 (명세 54 · B). 노트가 아니라 목록 화면이 없으니 그 자리에서 펼친다 */
+function unreadRow(files: string[]): StatRow {
+  return {
+    key: 'unreadFiles', label: '읽지 않은 파일', text: t('읽지 않은 파일', 'Unread files'), count: files.length, go: () => {},
+    tip: t('concepts/ 안의 .md 가운데 파일 이름이 규칙에 맞지 않아 개념노트로 읽지 않은 파일', 'Files in concepts/ whose names do not follow the rule, so they are not read as concept notes'),
+    detail: <>
+      {files.map((f) => <code key={f}>concepts/{f}</code>)}
+      <p>{t('개념노트 파일 이름은 영문 · 숫자로 시작하고 영문 · 숫자 · . _ - 만 씁니다.', 'A concept note file name starts with a letter or digit and uses only letters, digits, ".", "_" and "-".')}</p>
+    </>,
+  }
+}
+
 /** 점검의 에이전트 고침 줄 (10/8): 고침 검토 화면(#/review?scope=library)을 연다 */
 const EDIT_ROWS: { key: 'reviews' | 'attempts'; label: string; name: string; tip: string }[] = [
   { key: 'reviews', label: '고침 검토', name: t('수정 검토', 'Edits to review'), tip: t('에이전트가 고친 개념노트와 내 문단에 대한 제안. 변경사항마다 승인 · 되돌리기 · 수정, 제안은 승인 · 거절', 'Concept notes an agent edited and suggestions on your paragraphs. Approve, revert or edit each change; approve or reject each suggestion') },

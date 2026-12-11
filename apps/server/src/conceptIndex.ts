@@ -73,6 +73,7 @@ export class ConceptIndex {
   private lastRefresh = -Infinity
   private pending: Promise<void> | null = null
   private dirty = false
+  private unread: string[] = [] // 이름 규칙(id)에 맞지 않아 읽지 않은 .md 파일 이름 (명세 54 · B)
   revision = 0
   private treeHash: string | undefined
   /** 마지막으로 읽은 references.bib의 고친 때·크기 (없으면 'none') */
@@ -140,6 +141,9 @@ export class ConceptIndex {
   }
 
   /** 동기 소비자도 같은 갱신 구현을 쓴다. 바뀐 파일만, force가 아니면 1초에 한 번까지. */
+  /** 이름 규칙에 맞지 않아 색인이 건너뛴 개념노트 파일 이름 (concepts/ 안, 이름순) */
+  unreadFiles(): string[] { this.refresh(); return [...this.unread] }
+
   refresh(force = false): { read: number; removed: number } {
     if (this.pending) return { read: 0, removed: 0 }
     const steps = this.refreshSteps(force)
@@ -160,12 +164,13 @@ export class ConceptIndex {
     const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.md') && !f.endsWith(MEMO_SUFFIX) && !f.startsWith('.') && f !== 'README.md') : []
     const known = new Map((this.db.prepare('SELECT id, mtime, size FROM notes').all() as { id: string; mtime: number; size: number }[]).map((r) => [r.id, r]))
     const seen = new Set<string>()
+    const unread: string[] = []
     const changed: { id: string; file: string; mtime: number; size: number }[] = []
     let scanned = 0
     for (const f of files) {
       if (++scanned % 100 === 0) yield
       const id = f.slice(0, -3)
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)) continue
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)) { unread.push(f); continue }
       seen.add(id)
       const file = path.join(dir, f)
       let st: fs.Stats
@@ -173,6 +178,7 @@ export class ConceptIndex {
       const k = known.get(id)
       if (treeChanged || !k || k.mtime !== st.mtimeMs || k.size !== st.size) changed.push({ id, file, mtime: st.mtimeMs, size: st.size })
     }
+    this.unread = unread.sort((a, b) => a.localeCompare(b))
     const removed = [...known.keys()].filter((id) => !seen.has(id))
     if (!changed.length && !removed.length) { this.treeHash = treeHash; this.db.prepare("INSERT OR REPLACE INTO index_meta VALUES ('tree', ?)").run(treeHash); this.lastRefresh = this.dirty ? -Infinity : Date.now(); return { read: 0, removed: 0 } }
     // fts는 notes의 rowid로 지운다 (id 열은 색인이 없어 WHERE id = ?는 전체를 훑는다)
@@ -456,10 +462,7 @@ export class ConceptIndex {
     const found = new Map<string, Record<string, unknown>>()
     // 기호만 다른 이름(C*-algebra ↔ C-algebra)을 맨 앞에: 링크는 잇지 않고 제안만 한다 (명세 54)
     const loose = looseTopicKey(name)
-    if (loose) {
-      const rows = this.db.prepare('SELECT DISTINCT n.* FROM names m JOIN notes n ON n.id = m.id WHERE m.loose = ? ORDER BY m.rank, n.title COLLATE NOCASE LIMIT ?').all(loose, max) as Record<string, unknown>[]
-      for (const r of rows) found.set(r.id as string, r)
-    }
+    if (loose) for (const r of this.db.prepare('SELECT DISTINCT n.* FROM names m JOIN notes n ON n.id = m.id WHERE m.loose = ? ORDER BY m.rank, n.title COLLATE NOCASE LIMIT ?').all(loose, max) as Record<string, unknown>[]) found.set(r.id as string, r)
     const long = words.filter((w) => [...w].length >= 3)
     if (long.length) {
       const match = `{title aliases} : (${long.map((w) => `"${w.replace(/"/g, '""')}"`).join(' OR ')})`
