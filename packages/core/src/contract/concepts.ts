@@ -143,6 +143,8 @@ export const ConceptBrief = z.object({
     unchecked: IdCount,
     changedAfterCheck: IdCount,
     draftsToReview: IdCount.extend({ concepts: z.array(z.string()) }).strict(),
+    /** 이름 규칙에 맞지 않아 색인이 읽지 않은 concepts/ 안 파일 이름 (명세 54 · B) */
+    unreadFiles: z.array(z.string()),
   }).strict(),
   /** 통계(이상, 에이전트 차례) */
   stats: z.object({ empty: IdCount, emptySection: IdCount, todo: IdCount, brokenLink: IdCount, noSource: IdCount, unknownCite: IdCount }).strict(),

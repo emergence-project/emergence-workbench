@@ -26,6 +26,9 @@
 .kh-stat { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 30px; padding: var(--sp-2); border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; font-size: var(--fs-sm); color: var(--text); }
 .kh-stat:hover:not(:disabled), .kh-stat.on { background: var(--bg-hover); }
 .kh-stat:disabled { cursor: default; color: var(--text-3); }
+.kh-stat-detail { padding: var(--sp-2) var(--sp-2) var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-2); }
+.kh-stat-detail code { display: block; }
+.kh-stat-detail p { margin: var(--sp-2) 0 0; color: var(--text-3); }
 .kh-stat-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kh-count { flex: none; font-size: var(--fs-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
 /* 사용자 차례는 주황 하나 (디자인 시스템 2절): 수 · 제목 앞 점. 회색 점은 쓰지 않는 것 */
