@@ -103,6 +103,10 @@ test('셸로 보호 경로를 고치면 묻는다', () => {
     'cp /tmp/CLAUDE.md .',
     'cp /tmp/decisions.md .agents/',
     "bash -c 'rm -rf .agents'",
+    // 12/11 4차 독립 검토: 검색어가 폴더 이름과 같아도 좁히기가 아니다
+    "git grep -l docs | xargs sed -i 's/docs/doc/g'",
+    "rg -l 'apps/server' | xargs sed -i s/a/b/",
+    "sed -i 's/desktop/app/g' $(rg -l desktop)",
   ]) assert.ok(asks(cmd), cmd)
 })
 
@@ -168,6 +172,9 @@ test('읽기와 보통 일은 묻지 않는다', () => {
     'git checkout -b fix/$(date +%m%d)',
     'lsof -ti:3000 | xargs kill -9',
     'git diff --name-only origin/main -- apps/web/src/api | xargs prettier --write',
+    'rg -l foo apps/web/src/api | xargs sed -i s/a/b/',
+    'git restore --staged AGENTS.md',
+    'zip -r /tmp/a.zip .agents',
   ]) assert.ok(!asks(cmd), cmd)
 })
 
