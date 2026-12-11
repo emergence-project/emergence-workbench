@@ -1,0 +1,90 @@
+// 노트 문서 (명세 70): 개념노트와 프로젝트 마크다운 노트가 같은 경로 · 같은 모양으로 동작한다
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { LIBRARY_RID } from '@rw/core'
+import { app, R, tmp, useSampleApp } from './testkit.js'
+
+useSampleApp()
+
+const fixtures = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../fixtures/knowledge')
+const RID = R.split('/').pop()!
+let noteDoc = ''
+
+beforeAll(async () => {
+  const lib = path.join(tmp, 'docs-library')
+  fs.cpSync(path.join(fixtures, 'library'), lib, { recursive: true })
+  app.registry.setLibrary(lib)
+  expect((await app.inject({ method: 'POST', url: `${R}/notes`, payload: { kind: 'note', name: 'Doc parity' } })).statusCode).toBe(200)
+  const notes = (await app.inject({ method: 'GET', url: `${R}/notes` })).json().notes as { file: string; title: string }[]
+  noteDoc = notes.find((n) => n.title === 'Doc parity')!.file
+})
+
+const url = (rid: string, p: string) => `/api/researches/${rid}/docs${p}`
+const get = async (rid: string, doc: string) => app.inject({ method: 'GET', url: url(rid, `/body?doc=${encodeURIComponent(doc)}`) })
+const put = async (rid: string, doc: string, body: string, baseHash: string) => app.inject({ method: 'PUT', url: url(rid, '/body'), payload: { doc, body, baseHash } })
+const head = async (rid: string, doc: string, patch: Record<string, unknown>, baseHash: string) => app.inject({ method: 'PATCH', url: url(rid, '/head'), payload: { doc, patch, baseHash } })
+
+describe.each([
+  { kind: 'concept', rid: LIBRARY_RID, doc: () => 'discharging-method' },
+  { kind: 'note', rid: RID, doc: () => noteDoc },
+])('노트 문서: $kind', ({ kind, rid, doc }) => {
+  it('읽기 · 본문 고치기 · 머리말(이름 · 요약 · 사용자 확인 · 잠금)이 같은 모양으로 동작한다', async () => {
+    const d0 = (await get(rid, doc())).json()
+    expect(d0).toMatchObject({ rid, kind, locked: false })
+    expect(d0.file).toBeTruthy()
+
+    const wrote = await put(rid, doc(), `${d0.body}\n\nZebrafinch paragraph ${kind}.\n`, d0.hash)
+    expect(wrote.statusCode).toBe(200)
+    expect(wrote.json().body).toContain('Zebrafinch paragraph')
+    expect((await put(rid, doc(), 'stale', d0.hash)).statusCode).toBe(409)
+
+    const named = await head(rid, doc(), { title: `Renamed ${kind}`, summary: 'One line.', review: 'ok' }, wrote.json().headHash)
+    expect(named.statusCode).toBe(200)
+    expect(named.json()).toMatchObject({ title: `Renamed ${kind}`, summary: 'One line.', review: 'ok' })
+    expect(named.json().body).toBe(wrote.json().body)
+
+    const edited = await put(rid, named.json().doc, `${named.json().body}More.\n`, named.json().hash)
+    expect(edited.json().review).toBe('changed')
+
+    const locked = await head(rid, edited.json().doc, { locked: true, summary: null }, edited.json().headHash)
+    expect(locked.json()).toMatchObject({ locked: true })
+    expect(locked.json().summary).toBeUndefined()
+    expect((await put(rid, locked.json().doc, 'x', locked.json().hash)).statusCode).toBe(423)
+    const open = await head(rid, locked.json().doc, { locked: false }, locked.json().headHash)
+    expect(open.json().locked).toBe(false)
+  })
+
+  it('찾기 · 링크 수 · 지우기 · 되살리기', async () => {
+    const found = (await app.inject({ method: 'GET', url: '/api/docs/search?q=zebrafinch' })).json().items as { rid: string; kind: string; hits: { text: string }[] }[]
+    expect(found.find((f) => f.rid === rid && f.kind === kind)?.hits[0]?.text).toContain('Zebrafinch')
+
+    const links = await app.inject({ method: 'GET', url: url(rid, `/backlinks?doc=${encodeURIComponent(doc())}`) })
+    expect(typeof links.json().count).toBe('number')
+
+    const del = await app.inject({ method: 'DELETE', url: url(rid, `?doc=${encodeURIComponent(doc())}`) })
+    expect(del.statusCode).toBe(200)
+    expect((await get(rid, doc())).statusCode).toBe(404)
+    const trash = (await app.inject({ method: 'GET', url: url(rid, '/trash') })).json().items as { id: string }[]
+    expect(trash.map((x) => x.id)).toContain(del.json().id)
+    const back = await app.inject({ method: 'POST', url: url(rid, `/trash/${del.json().id}/restore`) })
+    expect(back.json().doc).toBe(doc())
+    expect((await get(rid, doc())).json().body).toContain('Zebrafinch')
+  })
+})
+
+describe('잠금은 다른 길에도 걸린다', () => {
+  it('잠긴 노트는 원고 편집기의 저장도 423', async () => {
+    const d = (await get(RID, noteDoc)).json()
+    const locked = (await head(RID, noteDoc, { locked: true }, d.headHash)).json()
+    const part = (await app.inject({ method: 'GET', url: `${R}/manuscript/part?file=${encodeURIComponent(noteDoc)}` })).json()
+    expect((await app.inject({ method: 'PUT', url: `${R}/manuscript/part`, payload: { file: noteDoc, content: 'x', baseHash: part.hash } })).statusCode).toBe(423)
+    await head(RID, noteDoc, { locked: false }, locked.headHash)
+  })
+
+  it('.tex 노트는 이 경로로 다루지 않는다 (400)', async () => {
+    const tex = ((await app.inject({ method: 'GET', url: `${R}/notes` })).json().notes as { file: string; format: string }[]).find((n) => n.format === 'tex')!
+    expect((await get(RID, tex.file)).statusCode).toBe(400)
+  })
+})

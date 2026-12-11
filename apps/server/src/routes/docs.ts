@@ -1,0 +1,50 @@
+// 노트 문서 (명세 70): 개념노트와 프로젝트 노트를 한 경로로 읽고 고친다 (docs.ts). 옛 경로(/concepts/:id · /notes/meta · /notes/trash)는 화면을 옮길 때까지 둔다
+import type { FastifyInstance } from 'fastify'
+import * as D from '@rw/core/contract/docs'
+import { parseBody, replies } from '../contract.js'
+import { docAbsPath, docBacklinks, listDocTrash, patchDocHead, readDoc, restoreDoc, searchDocs, trashDoc, writeDocBody, type DocPlace } from '../docs.js'
+import { revealInFinder } from '../materials.js'
+import { WorkbenchError } from '../workbench.js'
+import { t } from '../i18n.js'
+import type { RouteContext } from './context.js'
+
+export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
+  const { registry, wbOf, recordsRoot } = ctx
+  const place = (): DocPlace => ({ lib: registry.libraryPath, wbOf, recordsRoot })
+  const docOf = (q: { doc?: unknown }) => {
+    if (typeof q.doc !== 'string' || !q.doc) throw new WorkbenchError(400, t('doc이 없음', 'doc is missing'))
+    return q.doc
+  }
+  type Rid = { Params: { rid: string } }
+  type RidDoc = Rid & { Querystring: { doc?: string } }
+
+  app.get<RidDoc>('/api/researches/:rid/docs/body', replies(D.NoteDoc), async (req): Promise<D.NoteDoc> => readDoc(place(), req.params.rid, docOf(req.query)))
+  /** 본문 고치기 (머리말 글자는 그대로, 잠긴 노트는 423, 다른 곳에서 바뀌었으면 409) */
+  app.put<Rid>('/api/researches/:rid/docs/body', replies(D.NoteDoc), async (req): Promise<D.NoteDoc> => {
+    const { doc, body, baseHash } = parseBody(D.DocBodyBody, req.body)
+    return writeDocBody(place(), req.params.rid, doc, body, baseHash)
+  })
+  /** 머리말 고치기: 이름 · 요약 · 잠금 · 사용자 확인 중 보낸 칸만 */
+  app.patch<Rid>('/api/researches/:rid/docs/head', replies(D.NoteDoc), async (req): Promise<D.NoteDoc> => {
+    const { doc, patch, baseHash } = parseBody(D.DocHeadBody, req.body)
+    return patchDocHead(place(), req.params.rid, doc, patch, baseHash)
+  })
+  app.post<Rid>('/api/researches/:rid/docs/reveal', replies(D.DocOk), async (req): Promise<D.DocOk> => {
+    const file = docAbsPath(place(), req.params.rid, parseBody(D.DocRevealBody, req.body).doc)
+    if (!ctx.opts.sandbox && !process.env.VITEST) await revealInFinder(file)
+    return { ok: true }
+  })
+  app.get<RidDoc>('/api/researches/:rid/docs/backlinks', replies(D.DocBacklinks), async (req): Promise<D.DocBacklinks> => {
+    await ctx.conceptIndex()?.ready()
+    return { count: docBacklinks(place(), registry, ctx.conceptIndex(), req.params.rid, docOf(req.query)) }
+  })
+  /** 지우기 (15일 보관) */
+  app.delete<RidDoc>('/api/researches/:rid/docs', replies(D.DocTrashed), async (req): Promise<D.DocTrashed> => trashDoc(place(), req.params.rid, docOf(req.query)))
+  app.get<Rid>('/api/researches/:rid/docs/trash', replies(D.DocTrashList), async (req): Promise<D.DocTrashList> => ({ items: listDocTrash(place(), req.params.rid) }))
+  app.post<Rid & { Params: { id: string } }>('/api/researches/:rid/docs/trash/:id/restore', replies(D.DocRestored), async (req): Promise<D.DocRestored> => restoreDoc(place(), req.params.rid, req.params.id))
+  /** 두 종류 노트의 본문 찾기 */
+  app.get<{ Querystring: { q?: string; limit?: string } }>('/api/docs/search', replies(D.DocSearch), async (req): Promise<D.DocSearch> => {
+    await ctx.conceptIndex()?.ready()
+    return { items: searchDocs(place(), registry, ctx.conceptIndex(), String(req.query.q ?? ''), Number(req.query.limit) || 20) }
+  })
+}

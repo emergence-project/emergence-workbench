@@ -37,6 +37,8 @@ export const NoteRow = z.object({
   /** 주제 id, 첫째 = 주 주제. 비면 "노트들" */
   topics: z.array(z.string()),
   star: z.boolean(),
+  /** 고치기 잠금 (note.yaml locked: true, 명세 70): 앱과 에이전트가 본문을 고치지 않는다 */
+  locked: z.literal(true).optional(),
   mtime: z.number(),
   /** 머리말 파일의 해시 (고칠 때 baseHash) */
   hash: z.string(),

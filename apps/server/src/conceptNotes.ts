@@ -167,7 +167,7 @@ export function writeConceptBody(lib: string | undefined, id: string, body: stri
  * 머리말만 고친다 (본문 바이트는 그대로). baseHash가 지금 파일과 다르면 고치지 않는다 (바깥 수정을 덮지 않게).
  * 머리말의 다른 키와 순서는 YAML 문서로 읽어 그대로 둔다.
  */
-function patchFrontmatter(lib: string | undefined, id: string, baseHash: string, edit: (doc: YAML.Document, body: string) => void): ConceptMd {
+export function patchFrontmatter(lib: string | undefined, id: string, baseHash: string, edit: (doc: YAML.Document, body: string) => void): ConceptMd {
   const file = noteFile(lib, id)
   if (!fs.existsSync(file)) throw new WorkbenchError(404, t(`개념노트가 없음: ${id}`, `No such concept note: ${id}`))
   const raw = fs.readFileSync(file, 'utf8')
@@ -194,12 +194,22 @@ export function setConceptSubjects(lib: string | undefined, id: string, value: u
  */
 export type ReviewChoice = 'none' | 'todo' | 'ok'
 export function setConceptReview(lib: string | undefined, id: string, choice: ReviewChoice, baseHash: string): ConceptMd {
-  return patchFrontmatter(lib, id, baseHash, (doc, body) => {
-    if (choice === 'ok') doc.set('checked', doc.createNode({ at: localDate(), hash: bodyHash(body) }))
-    else doc.delete('checked')
-    if (choice === 'todo') doc.set('review', 'todo')
-    else doc.delete('review')
-  })
+  return patchFrontmatter(lib, id, baseHash, (doc, body) => setReview(doc, choice, body))
+}
+
+/** 확인 상태를 머리말 문서에 적는다: 개념노트 머리말과 프로젝트 노트의 note.yaml이 같은 칸(checked · review)을 쓴다 (명세 70) */
+export function setReview(doc: YAML.Document, choice: ReviewChoice, body: string): void {
+  if (choice === 'ok') doc.set('checked', doc.createNode({ at: localDate(), hash: bodyHash(body) }))
+  else doc.delete('checked')
+  if (choice === 'todo') doc.set('review', 'todo')
+  else doc.delete('review')
+}
+
+/** 머리말의 확인 상태 (setReview가 적은 칸을 읽는다): ok · changed는 지금 본문의 hash와 견준다 */
+export function reviewOf(fm: Record<string, unknown>, body: string): 'none' | 'todo' | 'ok' | 'changed' {
+  const c = fm.checked as Record<string, unknown> | undefined
+  if (c && typeof c === 'object' && typeof c.hash === 'string' && c.hash.trim()) return c.hash.trim() === bodyHash(body) ? 'ok' : 'changed'
+  return fm.review === 'todo' ? 'todo' : 'none'
 }
 
 /** 고치기 잠금 켜기·끄기 */

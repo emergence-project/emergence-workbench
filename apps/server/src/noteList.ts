@@ -7,6 +7,7 @@ import { hashOf, writeAtomic } from './fsutil.js'
 import { wikiTargets } from './knowledge.js'
 import { msKeyOf } from './manuscript.js'
 import { readNoteMeta } from './noteMeta.js'
+import { setReview, splitFrontmatter, type ReviewChoice } from './conceptNotes.js'
 import { readTopics, takeDescription, type Topic } from './topics.js'
 import { ConflictError, NOTE_DIRS, WorkbenchError, type Workbench } from './workbench.js'
 import { t } from './i18n.js'
@@ -77,7 +78,7 @@ function noteSources(wb: Workbench): Source[] {
         status: meta.state ? STATE_TO_STATUS[meta.state] : 'in-progress', ...(meta.resume && { resume: meta.resume }),
         ...(kind && { kind }), ...(kind && !isNoteCategory(y.kind) && { kindAuto: true as const }),
         ...(meta.summary && { description: meta.summary }), ...(meta.summaryAuto && { descriptionAuto: true as const }),
-        topics: [], star: y.star === true, mtime, hash: hashOf(yamlText),
+        topics: [], star: y.star === true, ...(y.locked === true && { locked: true as const }), mtime, hash: hashOf(yamlText),
       },
       body, headTopics: uniq([...(n.topic ? [n.topic] : []), ...asList(y.topics)]), concepts: uniq(asList(y.concepts)),
     })
@@ -101,6 +102,17 @@ export function listNotes(wb: Workbench, fresh = false): NoteRow[] {
   return sourcesWithTopics(wb, undefined, fresh).map((s) => s.row).sort((a, b) => b.mtime - a.mtime || a.title.localeCompare(b.title))
 }
 
+/** 노트마다 줄과 본문 파일 글 (노트 문서 · 본문 찾기, 명세 70). fresh면 캐시 없이 새로 읽는다 */
+export function noteBodies(wb: Workbench, fresh = false): { row: NoteRow; body: string }[] {
+  return sourcesWithTopics(wb, undefined, fresh).map(({ row, body }) => ({ row, body }))
+}
+
+/** 노트 하나 (file은 노트 목록의 file, 주제 폴더를 옮기기 전의 옛 경로도 받는다). 없으면 404 */
+export function noteBody(wb: Workbench, file: string): { row: NoteRow; body: string } {
+  const src = findSource(sourcesWithTopics(wb, undefined, true), file)
+  if (!src) throw new WorkbenchError(404, t(`노트가 아님: ${file}`, `Not a note: ${file}`))
+  return { row: src.row, body: src.body }
+}
 
 function statsOf(rows: NoteRow[]): TopicStats {
   const byStatus: Record<BlockStatus, number> = { 'in-progress': 0, blocked: 0, stopped: 0, solved: 0 }
@@ -130,7 +142,7 @@ export function topicsOverview(wb: Workbench): { topics: (Topic & TopicStats)[];
 
 export { noteRecordTarget } from '@rw/core'
 
-export interface NoteHeadPatch { title?: unknown; topics?: unknown; kind?: unknown; description?: unknown; star?: unknown }
+export interface NoteHeadPatch { title?: unknown; topics?: unknown; kind?: unknown; description?: unknown; star?: unknown; locked?: unknown; review?: unknown }
 
 /**
  * 노트 머리말 고치기 (이름·주제·성격·설명·★, note.yaml의 name … 10/5 "노트 이름 고치기"). file = NoteRow.file. baseHash를 주면 그 뒤로 머리말 파일이 바뀌었을 때 409.
@@ -144,7 +156,7 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
   if (baseHash !== undefined && baseHash !== null && baseHash !== src.row.hash) {
     throw new ConflictError(t('다른 곳에서 노트가 바뀌어 고치지 않았음', 'The note changed elsewhere, so it was not edited'), src.row.hash)
   }
-  for (const k of Object.keys(patch)) if (!['title', 'topics', 'kind', 'description', 'star'].includes(k)) throw new WorkbenchError(400, t(`고칠 수 없는 키: ${k}`, `Key cannot be edited: ${k}`))
+  for (const k of Object.keys(patch)) if (!['title', 'topics', 'kind', 'description', 'star', 'locked', 'review'].includes(k)) throw new WorkbenchError(400, t(`고칠 수 없는 키: ${k}`, `Key cannot be edited: ${k}`))
 
   let nextTopics: string[] | undefined
   if (patch.topics !== undefined) {
@@ -161,6 +173,11 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
   const description = patch.description === undefined ? undefined : patch.description === null ? '' : takeDescription(patch.description)
   if (patch.star !== undefined && typeof patch.star !== 'boolean') throw new WorkbenchError(400, t('star는 참·거짓이어야 함', 'star must be true or false'))
   const star = patch.star as boolean | undefined
+  // 잠금 · 확인 상태는 개념노트 머리말과 같은 칸에 적는다 (명세 70)
+  if (patch.locked !== undefined && typeof patch.locked !== 'boolean') throw new WorkbenchError(400, t('locked는 참·거짓이어야 함', 'locked must be true or false'))
+  const locked = patch.locked as boolean | undefined
+  if (patch.review !== undefined && !['none', 'todo', 'ok'].includes(patch.review as string)) throw new WorkbenchError(400, t('review는 none · todo · ok 중 하나', 'review must be one of none · todo · ok'))
+  const review = patch.review as ReviewChoice | undefined
   let title: string | undefined
   if (patch.title !== undefined) {
     if (typeof patch.title !== 'string') throw new WorkbenchError(400, t('title은 글이어야 함', 'title must be text'))
@@ -188,6 +205,8 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
       if (description) doc.set('description', description); else doc.delete('description')
     }
     if (star !== undefined) { if (star) doc.set('star', true); else doc.delete('star') }
+    if (locked !== undefined) { if (locked) doc.set('locked', true); else doc.delete('locked') }
+    if (review !== undefined) setReview(doc, review, splitFrontmatter(src.body).body)
     const out = doc.toString({ lineWidth: 0 })
     if (out !== text) writeAtomic(yamlFile, out)
   }
