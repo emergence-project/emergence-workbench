@@ -544,7 +544,7 @@ export const SUBJECT_SCREENS = [
   ['subjects-figures', '#/figures', '통계 줄'],
   ['subjects-figures-filtered', '#/figures/subject%3Amath', '그림 카드'],
   ['subjects-figure-picker', '#/figures/list', '분류 고르기 메뉴', ['[data-ui="그림 카드"][data-ui-item="세 나라 지도"], [data-ui="그림 카드"][data-ui-item="Three-country map"]', '[data-ui="그림 정보"] [data-ui="정보 고치기"]', '분류 더하기']],
-  // 지식 지도의 분야 색 창 (11/28): 분야를 누르면 그 분야만 색 12개
+  // 지식 지도의 분야 색 창 (11/28): 분야를 누르면 그 분야만 색 11개 (회색은 분류 없음 전용, 명세 56)
   ['subjects-knowledge-map-colors', '#/library/map', '분야 색 창', ['분야 색', '[data-ui="분야 색 창"] .kg-crow']],
   ['subjects-papers-filtered', '#/papers/subject%3Amath', '논문 줄'],
   ['subjects-papers-home', '#/papers', '관심 분야'],

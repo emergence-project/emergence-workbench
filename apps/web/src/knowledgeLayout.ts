@@ -1,5 +1,5 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force'
-import { DEFAULT_FIELD_ORDER, type FieldColor } from '@rw/core'
+import { DEFAULT_FIELD_ORDER, FIELD_COLORS, type FieldColor } from '@rw/core'
 import type { KnowledgeTopic } from './api'
 import { t as tl } from './i18n'
 
@@ -58,11 +58,12 @@ export function fieldsBySize(topics: readonly KnowledgeTopic[]): { field: string
 /**
  * 분야 → 색 이름. chosen은 사용자가 고른 색(subjects.yaml `color:`). 안 고른 분야는 큰 분야부터
  * 기본 차례에서 아직 아무도 쓰지 않은 색을 받는다 (다 쓰면 다시 처음부터). 분류 없음은 늘 회색.
+ * 고른 색이 겹치면(손으로 고친 subjects.yaml) 큰 분야가 갖고, 고른 회색은 무시한다 (명세 56). fields는 큰 분야부터.
  */
 export function fieldColors(fields: readonly string[], chosen: ReadonlyMap<string, FieldColor>): Map<string, FieldColor> {
   const out = new Map<string, FieldColor>()
   const used = new Set<FieldColor>()
-  for (const f of fields) { const c = chosen.get(f); if (c && f !== NO_FIELD) { out.set(f, c); used.add(c) } }
+  for (const f of fields) { const c = chosen.get(f); if (c && c !== 'gray' && f !== NO_FIELD && !used.has(c)) { out.set(f, c); used.add(c) } }
   let i = 0
   for (const f of fields) {
     if (out.has(f)) continue
@@ -73,6 +74,11 @@ export function fieldColors(fields: readonly string[], chosen: ReadonlyMap<strin
   }
   return out
 }
+
+/** 분야 색 고르기에 보이는 색: 회색은 분류 없음 전용이라 뺀다 (명세 56) */
+export const PICK_COLORS: readonly FieldColor[] = FIELD_COLORS.filter((c) => c !== 'gray')
+/** 기본 색 수보다 분야가 많으면 같은 색을 쓰는 분야가 생긴다 (범례에 알림, 명세 56) */
+export const sharesColors = (fields: readonly string[]) => fields.filter((f) => f !== NO_FIELD).length > DEFAULT_FIELD_ORDER.length
 
 /** 한 분야의 색을 바꾼다. 다른 분야가 쓰던 색이면 두 분야의 색을 맞바꾼다 (같은 색 둘은 생기지 않는다). 바뀐 분야 → 새 색 */
 export function swapColor(colors: ReadonlyMap<string, FieldColor>, field: string, color: FieldColor): Map<string, FieldColor> {
