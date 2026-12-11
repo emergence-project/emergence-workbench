@@ -27,7 +27,7 @@ export function usePanelTurnTop(rid: string, enabled: boolean): { node: ReactNod
       <section className="todo-sec records-side-turns" data-ui="기록 칸 내 차례">
         <ul>
           {my.decide.map((x) => <li key={`t:${x.id}`}><span className="turn-dot" aria-hidden /> <TextButton data-ui="판단할 지시" onClick={() => go({ page: 'task', rid, task: x.id })}>{x.title}</TextButton> <span className="muted">{t('판단할 지시', 'Instruction to decide')}</span></li>)}
-          {my.reviews.map((d) => <li key={`d:${d.file}`}><span className="turn-dot" aria-hidden /> <TextButton data-ui="검토 문서 열기" onClick={() => go({ page: 'file', rid, path: d.file })}>{d.title}</TextButton> <span className="muted">{t(`검토할 문서 · ${reviewStatusLabel(d.status)}`, `Document to review · ${reviewStatusLabel(d.status)}`)}</span></li>)}
+          {my.reviews.map((d) => <li key={`d:${d.file}`}><span className="turn-dot" aria-hidden /> <TextButton data-ui="기록 칸 검토 문서" onClick={() => go({ page: 'file', rid, path: d.file })}>{d.title}</TextButton> <span className="muted">{t(`검토할 문서 · ${reviewStatusLabel(d.status)}`, `Document to review · ${reviewStatusLabel(d.status)}`)}</span></li>)}
         </ul>
         {my.confirm.length > 0 && <div className="records-side-confirm" data-ui="확인만 줄">
           <span className="turn-dot pale" aria-hidden /> <span className="muted">{t(`확인만 ${my.confirm.length}개`, `${my.confirm.length} to confirm`)}</span>
