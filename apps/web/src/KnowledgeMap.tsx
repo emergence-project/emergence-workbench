@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { FieldColor } from '@rw/core'
-import { FIELD_COLORS } from '@rw/core'
+import { FIELD_COLORS, type FieldColor } from '@rw/core'
 import { subjectsApi, type KnowledgeTopic } from './api'
 import { Icon } from './icons'
 import { InfoOrAgent } from './AgentSide'
 import { KnowledgeGraph, SHAPE_SVG, fieldHex, useThemeKey, type GraphHandle, type ZoomState } from './KnowledgeGraph'
-import { NO_FIELD, NOTE_STATES, STATE_NAME as NOTE_STATE_NAME, STATE_TIP, fieldColors, fieldsBySize, neighborsOf, noteState, swapColor, type NoteState } from './knowledgeLayout'
+import { NO_FIELD, NOTE_STATES, PICK_COLORS, sharesColors, STATE_NAME as NOTE_STATE_NAME, STATE_TIP, fieldColors, fieldsBySize, neighborsOf, noteState, swapColor, type NoteState } from './knowledgeLayout'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { OPEN_RIGHT, setRightMode } from './noteScreen'
 import { go } from './router'
@@ -204,7 +203,7 @@ function ColorPanel({ fields, colors, hasChosen, onPick, onReset, onClose }: {
             </button>
             {on && (
               <div className="kg-pal">
-                {FIELD_COLORS.map((c) => {
+                {PICK_COLORS.map((c) => {
                   const by = [...colors].find(([g, x]) => g !== field && x === c)?.[0]
                   return <button key={c} className={`kg-sw${c === cur ? ' on' : ''}${by ? ' taken' : ''}`} style={{ background: hexOf.get(c) }}
                     aria-label={by ? tl(`${by}와 색 맞바꾸기`, `Swap colors with ${by}`) : c} title={by ? tl(`${by}와 색 맞바꾸기`, `Swap colors with ${by}`) : undefined}
@@ -232,6 +231,7 @@ function Legend({ fields, hex, states, isolated, folded, onFold }: {
       <div className="kg-lgrp kg-lfields">
         <p>{tl('분야 · 점 색', 'Field · dot color')}</p>
         <div className="kg-lcols">{fields.map((x) => <div key={x.field} className="kg-lr"><i className="kg-lsw" style={{ background: hex.get(x.field) }} /><span className="kg-ln">{x.field}</span><span className="kg-lc">{x.count}</span></div>)}</div>
+        {sharesColors(fields.map((x) => x.field)) && <p className="kg-lhint">{tl('분야가 11개를 넘어 같은 색을 쓰는 분야가 있습니다.', 'There are more than 11 fields, so some fields share a color.')}</p>}
       </div>
       <div className="kg-lgrp">
         <p>{tl('상태 · 점 모양', 'Status · dot shape')}</p>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { KnowledgeTopic } from './api'
-import { fieldColors, fieldOf, focusLayout, neighborsOf, NO_FIELD, noteState, swapColor, wholeLayout } from './knowledgeLayout'
+import { fieldColors, fieldOf, focusLayout, neighborsOf, NO_FIELD, noteState, PICK_COLORS, sharesColors, swapColor, wholeLayout } from './knowledgeLayout'
 
 const topic = (key: string, over: Partial<KnowledgeTopic> = {}): KnowledgeTopic =>
   ({ key, title: key, subject: 'Physics › Spin', status: 'draft', papers: [], uses: [], links: [], linkedBy: [], names: [], ...over })
@@ -31,6 +31,21 @@ describe('지식 지도 계산 (11/28)', () => {
     expect(c.get('B')).toBe('violet')
     expect(c.get(NO_FIELD)).toBe('gray')
     expect(new Set([c.get('A'), c.get('B'), c.get('C')]).size).toBe(3)
+  })
+
+  it('고른 색이 겹치면 큰 분야가 갖고, 고른 회색은 무시하고, 분야가 11개를 넘을 때만 같은 색이 생긴다 (명세 56)', () => {
+    // 손으로 고친 subjects.yaml: A와 B가 같은 색, C는 회색
+    const c = fieldColors(['A', 'B', 'C', NO_FIELD], new Map([['A', 'violet'], ['B', 'violet'], ['C', 'gray']]))
+    expect(c.get('A')).toBe('violet')
+    expect(c.get('B')).not.toBe('violet')
+    expect(c.get('C')).not.toBe('gray')
+    expect(new Set([c.get('A'), c.get('B'), c.get('C'), c.get(NO_FIELD)]).size).toBe(4)
+    expect(PICK_COLORS).not.toContain('gray')
+    expect(PICK_COLORS.length).toBe(11)
+    const eleven = Array.from({ length: 11 }, (_, i) => `F${i}`)
+    expect(new Set(fieldColors([...eleven, NO_FIELD], new Map()).values()).size).toBe(12)
+    expect(sharesColors([...eleven, NO_FIELD])).toBe(false)
+    expect(sharesColors([...eleven, 'F11'])).toBe(true)
   })
 
   it('다른 분야가 쓰는 색을 고르면 두 분야가 맞바꾼다', () => {
