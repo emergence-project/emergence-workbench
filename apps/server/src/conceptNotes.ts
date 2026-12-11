@@ -5,7 +5,7 @@ import { readSubjects, validateSubjects } from './subjects.js'
 import { hashOf, localDate, writeAtomic } from './fsutil.js'
 import { ConflictError, WorkbenchError, assertRealInside } from './workbench.js'
 import { t } from './i18n.js'
-import { conceptRecordTarget, frontMatter } from '@rw/core'
+import { CONCEPT_TEMPLATE, conceptRecordTarget, frontMatter } from '@rw/core'
 import { addComment } from './comments.js'
 
 /**
@@ -215,8 +215,9 @@ export function setConceptLocked(lib: string | undefined, id: string, on: boolea
 /**
  * 개념노트 기본 양식 (10/4 17:09 사용자: "필수로 ## Definition 섹션은 두고 싶어", 나머지 절은 제안대로 두고 나중에 바꿀 수 있다).
  * Definition(필수) → Properties(성질마다 번호, 바로 아래 접히는 Proof) → Examples. Remarks는 쓸 때만 ("/" 메뉴).
+ * 정본은 core `CONCEPT_TEMPLATE` (명세 55): 화면의 「개념노트 틀」 명령과 같은 글.
  */
-export const CONCEPT_TEMPLATE = ['## Definition', '', '## Properties', '', '1. ', '', '**Proof.** ∎', '', '## Examples', ''].join('\n')
+export { CONCEPT_TEMPLATE }
 
 /** 새 Markdown 개념노트. Study에서 가져오면 원문은 본문이 아니라 옆 메모에 재료로 둔다 */
 export function createConceptMd(lib: string | undefined, id: string, input: { title: string; study?: { path: string; text: string }; subject?: string; body?: string; fm?: Record<string, unknown> }): { id: string } {

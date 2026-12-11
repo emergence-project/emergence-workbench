@@ -2,6 +2,7 @@
 // 에이전트가 찾아다니지 않게 앱 서버가 한 번에 돌려준다. 읽기만 한다.
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { homeShort } from './agentPaths.js'
 
 /** 규칙 파일 하나가 이보다 크면 자른다 (에이전트가 읽는 양) */
@@ -49,14 +50,30 @@ export function commonRules(configDir: string | undefined): RuleFile | null {
   return r && r.text.trim() ? { ...r, file: homeShort(abs) } : null
 }
 
-/** 공유 라이브러리 README.md의 개념노트 절 (`## concepts/`부터 다음 `## `까지). 그 절이 없으면 README 전체 */
-export function conceptRules(lib: string | undefined): RuleFile | null {
+/** 앱에 실린 라이브러리 틀 (templates/shared-library). 설치판은 app/templates에 같은 자리로 묶인다 */
+const TEMPLATE_LIBRARY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../templates/shared-library')
+
+/** README 글에서 `## concepts/`부터 다음 `## `까지. 없으면 null */
+function conceptsSection(text: string): string | null {
+  const lines = text.split('\n')
+  const start = lines.findIndex((l) => /^##\s+concepts\//.test(l))
+  if (start < 0) return null
+  const end = lines.findIndex((l, i) => i > start && /^##\s/.test(l))
+  return lines.slice(start, end < 0 ? undefined : end).join('\n').trim()
+}
+
+/**
+ * 공유 라이브러리 README.md의 개념노트 절. README나 그 절이 없으면 앱에 실린 틀 README의 절을 기본 규칙으로 준다
+ * (명세 55: 예전에는 README 전체, 곧 LaTeX 서식 설명을 규칙으로 건넸다). 라이브러리가 없으면 null
+ */
+export function conceptRules(lib: string | undefined, templateLib = TEMPLATE_LIBRARY): RuleFile | null {
   if (!lib) return null
   const r = readRule(lib, 'README.md')
-  if (!r) return null
-  const lines = r.text.split('\n')
-  const start = lines.findIndex((l) => /^##\s+concepts\//.test(l))
-  if (start < 0) return r
-  const end = lines.findIndex((l, i) => i > start && /^##\s/.test(l))
-  return { file: 'README.md', text: lines.slice(start, end < 0 ? undefined : end).join('\n').trim() }
+  const own = r && conceptsSection(r.text)
+  if (own) return { file: 'README.md', text: own }
+  const base = readRule(templateLib, 'README.md')
+  const fallback = base && conceptsSection(base.text)
+  if (!fallback) return null
+  const why = r ? 'README.md에 `## concepts/` 절이 없어' : 'README.md가 없어'
+  return { file: 'README.md', text: `(라이브러리 ${why} 앱의 기본 규칙을 줍니다)\n\n${fallback}` }
 }
