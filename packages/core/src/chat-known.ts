@@ -7,7 +7,7 @@
  */
 import { DELETES, EDITS, GIT_DELETE, GIT_EDIT, GIT_OUTSIDE, GIT_READ, leading, noteGroupVars, noteVars, OUTSIDE, READS, variants, wrapped, xargsInner } from './chat-auto.js'
 import { evalFlags, qualifierRuns, qualifiers, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
-import { knownValue, unknownVarArg } from './chat-vars.js'
+import { hashesOnly, knownValue, markQuotedSubst, unknownVarArg } from './chat-vars.js'
 
 /** 읽지 못한 까닭. prog = 모르는 프로그램(이름은 name), 그 밖은 「읽지 못한 명령」으로 한 번 묻는다 */
 export type Unread =
@@ -67,6 +67,7 @@ export function unreadWhy(cmd: string, o: KnownOpts = {}, depth = 0): Unread | u
   const sub = substitutions(text, { proc: true })
   for (const part of sub.inner) { const r = part.startsWith('(') && part.endsWith(')') ? arithWhy(part.slice(1, -1), o, depth + 1) : unreadWhy(part, o, depth + 1); if (r) return r }
   if (sub.left) return { why: 'subst' }
+  const hashes = hashesOnly(sub.inner)
   const vars = new Map<string, string[]>()
   const groupVars = new Map<string, string[]>()
   const safe = new Set<string>()
@@ -80,8 +81,9 @@ export function unreadWhy(cmd: string, o: KnownOpts = {}, depth = 0): Unread | u
     if (variants(raw, vars, 256).partial) return { why: 'var' }
     const r = redirects(seg)
     for (const target of r.out) if (target !== '/dev/null' && unknownIn(target, known)) return { why: 'var' }
-    const all = words(r.rest)
-    for (const group of [all, ...splitGroups(all)]) { const why = wordsWhy(group, o, depth, known); if (why) return why }
+    // 큰따옴표 친 치환은 SUBSTQ 로 적는다: git 의 값 자리 예외는 쪼개지지 않는 치환에만 (명세 57)
+    const all = words(markQuotedSubst(r.rest))
+    for (const group of [all, ...splitGroups(all)]) { const why = wordsWhy(group, o, depth, known, 0, hashes); if (why) return why }
     track(all.map(unmask), vars, groupVars, safe)
   }
   return undefined
@@ -308,7 +310,7 @@ function plainBefore(head: string): boolean {
 }
 
 /** 낱말로 나눈 명령 하나 (감싸 돌리는 안의 명령도) */
-function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string) => boolean, wrap = 0): Unread | undefined {
+function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string) => boolean, wrap = 0, hashes = false): Unread | undefined {
   if (wrap > 5) return { why: 'deep' }
   const raw = all.map(unmask)
   // bash는 셈 안의 배열 첨자를 다시 펼친다: (( 'a[$(…)]' )) · x='a[$(…)]'; (( x )) 는 그 안의 명령을 돌린다 (11/26 검토)
@@ -330,6 +332,8 @@ function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string)
     break
   }
   const lead = leading(all)
+  // 꾸러미 도구의 옵션을 다 알지 못하면 안쪽 명령이 어디서 시작하는지 모른다 (명세 57 검토)
+  if (lead.odd) return { why: 'syntax', name: lead.odd }
   const w = lead.rest
   if (!w.length) return undefined
   const first = unmask(w[0]!)
@@ -351,14 +355,14 @@ function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string)
   else if (!knownProg(shown, shownProg, o)) return { why: 'prog', name: shownProg }
   const opt = progOptionWhy(prog, args)
   if (opt) return { why: 'syntax', name: opt }
-  if (unknownVarArg(w, prog, known, OPTION_PROGS)) return { why: 'var' }
+  if (unknownVarArg(w, prog, known, OPTION_PROGS, hashes)) return { why: 'var' }
   if (WRITE_PROGS.test(prog) && args.some((a) => !a.startsWith('-') && unknownIn(a, known))) return { why: 'var' }
   // sh -c 의 명령 글은 -c 뒤 첫 낱말이다 (그 뒤는 $0 · $1 값: find -exec sh -c '…' _ {} 의 _ 는 명령이 아니다)
   // xargs 는 표준 입력의 낱말이 붙는 자리를 값을 모르는 낱말로 채워 본다 (명세 57, xargsInner)
   const xin = prog === 'xargs' ? xargsInner(args) : []
   const inner = /^(sh|bash|zsh|dash|ksh|fish)$/.test(prog) ? wrapped(prog, args).slice(0, 1) : prog === 'xargs' ? (xin.length ? [xin] : []) : wrapped(prog, args)
   for (const x of inner) {
-    const r = typeof x === 'string' ? unreadWhy(x, o, depth + 1) : wordsWhy(x, o, depth, known, wrap + 1)
+    const r = typeof x === 'string' ? unreadWhy(x, o, depth + 1) : wordsWhy(x, o, depth, known, wrap + 1, hashes)
     if (r) return r
   }
   return undefined

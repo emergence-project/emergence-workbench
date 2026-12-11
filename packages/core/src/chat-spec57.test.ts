@@ -77,3 +77,30 @@ describe('④ git 의 "$(…)" 예외는 값 자리 · 수정 꼴 · -- 뒤에�
       expect(unread(c), c).toBeUndefined()
   })
 })
+
+describe('명세 57 독립 검토가 찾은 꼴', () => {
+  it('xargs 자리표와 같은 이름의 변수 · xargs xargs 도 읽지 못한다', () => {
+    for (const c of ['for __xargs_input in a; do echo --hard | xargs git reset; done', '__xargs_input=a; echo -delete | xargs find .', 'echo git reset --hard HEAD~5 | xargs xargs', 'echo x | xargs -I{} xargs {}'])
+      expect(unread(c), c).toBeDefined()
+  })
+  it('꾸러미 도구의 값을 받지 않는 옵션 · 하위 명령 앞 옵션 · 셸 모드도 안쪽을 본다', () => {
+    for (const c of ['pnpm -w exec git reset --hard HEAD~5', 'pnpm exec --color git reset --hard', 'uv run -n git reset --hard HEAD~5', 'npm -s exec git reset --hard', 'npm --prefix . exec git reset --hard',
+      'yarn --cwd . exec git reset --hard', 'uv --quiet run git reset --hard', 'bun --bun x git reset --hard', 'conda -q run git reset --hard', "pnpm --shell-mode exec 'rm -rf src'", "pnpm -rc exec 'rm -rf src'", "pnpm exec -rc 'rm -rf src'"])
+      expect(k(c), c).toBe('delete')
+  })
+  it('꾸러미 도구에 표에 없는 옵션이 오면 읽지 못한 명령이다 (하위 명령이 없는 줄은 그대로)', () => {
+    for (const c of ['npx --color git reset --hard', 'npx -f git clean -fdx', 'pnpm --weird exec git reset --hard']) expect(unread(c), c).toBeDefined()
+    expect(unread('pnpm --weird test')).toBeUndefined()
+  })
+  it('git 의 따옴표 밖 치환 · -m 이 값을 받지 않는 하위 명령은 예외가 아니다', () => {
+    for (const c of ['git reset $(echo --hard HEAD)~5', 'git rebase -m $(echo --exec=./x.sh) HEAD~1', 'git rebase -m "$(echo --exec=./x.sh)" HEAD~1', 'git switch -m $(echo --discard-changes) main',
+      'git read-tree -m $(echo -u) HEAD~5', 'git grep -F $(echo -Osh) foo', 'git commit -m $(echo x --amend --no-verify)'])
+      expect(unread(c), c).toBeDefined()
+  })
+  it('커밋 이름만 내놓는 치환은 따옴표 밖이어도 전과 같다', () => {
+    for (const c of ['git diff $(git merge-base main HEAD)', 'git show $(git rev-parse HEAD)', 'git log $(git merge-base a b)..HEAD']) expect(unread(c), c).toBeUndefined()
+  })
+  it('긴 옵션의 줄임꼴로 ref 를 지워도 「삭제」다', () => {
+    for (const c of ['git update-ref --del refs/heads/main', 'git update-ref --stdi < f', 'git symbolic-ref --del HEAD']) expect(k(c), c).toBe('delete')
+  })
+})

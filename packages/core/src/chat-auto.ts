@@ -7,7 +7,7 @@ import { alternatives, certainHeredoc, evalFlags, expandBraces, expandWords, has
 import { ghReadRemoved } from './chat-gh.js'
 import { uniqNames } from './chat-readonly.js'
 import { sedWrites } from './chat-sed.js'
-import { GIT_VALUE, VAR_PROGS, VarWatch, XARGS_WORD } from './chat-vars.js'
+import { GIT_VALUE, hashesOnly, markQuotedSubst, VAR_PROGS, VarWatch, XARGS_WORD } from './chat-vars.js'
 import { codeSpawns, codeTouchesOutside } from './chat-pycode.js'
 import { heredocBodiesRemoved, ownCleanupRemoved } from './chat-cleanup.js'
 import { gitOutside, looksLikePath, pathPart, pathWord, pathWords } from './chat-place.js'
@@ -62,11 +62,13 @@ const INSTALL = /^(install|i|add|remove|uninstall|update|upgrade|publish|link|gl
  * 묶음 말을 떼지 않으면 `for f in a; do rm $f; done`의 rm이 「실행」으로만 보인다. for <이름> in <낱말> · fi · done은 돌리는 것이 없어 빈 것으로.
  * env = 다른 프로그램을 돌리게 할 수 있는 환경 변수가 붙었는지 (GIT_PAGER=… · LESSOPEN=… · PATH=…). 글 모양 변수만 그대로 둔다
  */
-export function leading(all: string[]): { rest: string[]; env: boolean; wrap?: string[] } {
+export function leading(all: string[]): { rest: string[]; env: boolean; wrap?: string[]; odd?: string } {
   let w = all
   let env = false
   // 꾸러미 도구(npx · pnpm exec · uv run …)를 떼었으면 그 도구와 옵션의 낱말 (맨 바깥 것)
   let wrap: string[] | undefined
+  // 꾸러미 도구에 표에 없는 옵션이 와서 떼지 못했으면 그 옵션 (받는 쪽이 읽지 못한 명령으로 본다)
+  let odd: string | undefined
   for (;;) {
     const pkg = w.length > 1 ? packageRun(w) : undefined
     if (w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]!)) {
@@ -96,6 +98,7 @@ export function leading(all: string[]): { rest: string[]; env: boolean; wrap?: s
     }
     else if (w.length > 1 && /^-n$/.test(w[0]!) && /^-?\d+$/.test(w[1]!)) w = w.slice(2)
     // 꾸러미 도구가 돌리는 안쪽 명령 (명세 57): 도구와 그 옵션을 떼고 안쪽을 본다. 도구 자체도 무엇인가를 돌리므로 부르는 쪽은 「실행」보다 가볍게 보지 않는다 (wrap)
+    else if (pkg && 'odd' in pkg) { odd = pkg.odd; break }
     else if (pkg) { wrap ??= w.slice(0, pkg.at); w = pkg.rest }
     else if (w.length > 1 && w[0]!.split('/').pop() === 'env') {
       // 옵션을 자리로 건너뛴다 (하나 뗄 때마다 낱말을 통째로 베끼면 옵션 수의 제곱만큼 걸린다)
@@ -120,50 +123,90 @@ export function leading(all: string[]): { rest: string[]; env: boolean; wrap?: s
     else if (w.length && /^[({]+[^({]/.test(w[0]!)) w = [w[0]!.replace(/^[({]+/, ''), ...w.slice(1)]
     else break
   }
-  if (w.length && /^(fi|done|esac|\}|\))$/.test(w[0]!)) return { rest: [], env, wrap }
+  if (w.length && /^(fi|done|esac|\}|\))$/.test(w[0]!)) return { rest: [], env, wrap, odd }
   // 머리만 있는 것: f() · function f · case 값 in
-  if ((w.length === 1 && /^[A-Za-z_][\w-]*\(\)$/.test(w[0]!)) || (w[0] === 'function' && w.length <= 3) || (w[0] === 'case' && w[2] === 'in' && w.length === 3)) return { rest: [], env, wrap }
-  if (w[0] === 'for' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(w[1] ?? '') && (w.length === 2 || w[2] === 'in')) return { rest: [], env, wrap }
+  if ((w.length === 1 && /^[A-Za-z_][\w-]*\(\)$/.test(w[0]!)) || (w[0] === 'function' && w.length <= 3) || (w[0] === 'case' && w[2] === 'in' && w.length === 3)) return { rest: [], env, wrap, odd }
+  if (w[0] === 'for' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(w[1] ?? '') && (w.length === 2 || w[2] === 'in')) return { rest: [], env, wrap, odd }
   // 묶음을 닫는 ) 는 떼어 낸다: (cd x && ls) 의 ls)
   while (w.length > 1 && /^[)}]+$/.test(w[w.length - 1]!)) w = w.slice(0, -1)
   // 짝이 없는 닫는 괄호만: 낱말 안에서 짝이 맞는 것(sh -c 'echo $(rm x)' 의 끝)은 그 낱말의 글이다
   const last = w[w.length - 1] ?? ''
   const extra = Math.min(last.split(')').length - last.split('(').length, /\)*$/.exec(last)![0].length)
   if (w.length && extra > 0 && extra < last.length) w = [...w.slice(0, -1), last.slice(0, -extra)]
-  return { rest: w, env, wrap }
+  return { rest: w, env, wrap, odd }
 }
 
-/** 꾸러미 도구의 옵션 가운데 값을 따로 받는 것 (도구마다 다르지만 한데 둔다: 값이 프로그램 자리로 잘못 읽히면 그 값을 모르는 프로그램으로 볼 뿐이다) */
-const PACKAGE_VALUE = /^(-p|--package|-w|--workspace|--prefix|--registry|--userconfig|--cache|-C|--dir|--filter|-F|--filter-prod|--workspace-concurrency|--reporter|--loglevel|--with|--with-editable|--with-requirements|--python|--directory|--project|--env-file|--extra|--group|--only-group|--no-group|--index|--default-index|--index-url|--extra-index-url|--find-links|-f|--from|-n|--name|--cwd|--config-file|--cache-dir|--color)$/
 /**
- * 꾸러미 도구가 돌리는 안쪽 명령 (명세 57): npx · npm exec · npm x · pnpm exec · pnpm dlx(앞에 --filter <값> · -r 같은 옵션이 와도) · yarn exec ·
- * uv run · uvx · conda run · bun x · bunx. 도구의 옵션과 -- 는 건너뛴다. 셸로 돌리는 꼴(npx -c '…' · npm exec --call '…' · pnpm exec -c …)은 sh -c 로 본다.
- * 안쪽이 없으면(npx --version) undefined: 떼지 않고 도구 그대로 본다. pnpm run · pnpm <스크립트> · yarn <스크립트> · bun run 은 넣지 않는다(스크립트를 찾는다, 명세 43 추정)
+ * 꾸러미 도구의 옵션 (도구마다): value = 값을 따로 받는 것, flag = 값을 받지 않는 것. 둘 다 아닌 옵션을 만나면 어디까지가 도구의 옵션인지 모르니
+ * 벗기지 않고 그 옵션을 「모르는 옵션」으로 둔다(odd): 판정은 도구 그대로, 읽지 못한 명령으로 묻는다 (명세 57 검토: 값을 받지 않는 옵션을 값으로 건너뛰면 안쪽 프로그램이 값으로 먹힌다)
  */
-function packageRun(w: string[]): { rest: string[]; at: number } | undefined {
+const NPM_VALUE = /^(-p|--package|-w|--workspace|--prefix|--registry|--userconfig|--globalconfig|--cache|--loglevel|--node-options|--script-shell|--include|--omit)$/
+const NPM_FLAG = /^(-y|--yes|--no|-q|--quiet|-s|--silent|-d|-dd|-ddd|--verbose|--workspaces|-ws|--include-workspace-root|--no-color|--offline|--prefer-offline|--prefer-online|--ignore-scripts|--foreground-scripts|-g|--global)$/
+const PNPM_VALUE = /^(--package|-C|--dir|--filter|-F|--filter-prod|--workspace-concurrency|--reporter|--loglevel|--store-dir|--virtual-store-dir|--resume-from|--report-summary)$/
+const PNPM_FLAG = /^(-r|--recursive|-w|--workspace-root|--parallel|--no-bail|--bail|--sort|--no-sort|--reverse|--silent|-s|--stream|--aggregate-output|--color|--no-color|--fail-if-no-match|--include-workspace-root|--frozen-lockfile|--prefer-offline|--offline|--shamefully-hoist|--use-stderr|--if-present|--package-import-method)$/
+const YARN_VALUE = /^(--cwd)$/
+const YARN_FLAG = /^(--silent|-s|--verbose|--offline|--prefer-offline|--no-progress|--non-interactive)$/
+const UV_VALUE = /^(--with|--with-editable|--with-requirements|-p|--python|--directory|--project|--env-file|--extra|--group|--only-group|--no-group|--index|--default-index|-i|--index-url|--extra-index-url|-f|--find-links|--from|--package|--cache-dir|--color|--config-file|--index-strategy|--resolution|--prerelease|--exclude-newer|--python-preference|--link-mode)$/
+const UV_FLAG = /^(-q|--quiet|-v|--verbose|-n|--no-cache|--offline|--frozen|--locked|--no-sync|--isolated|--no-project|--all-extras|--no-dev|--dev|--only-dev|--active|--no-env-file|--no-config|--native-tls|--no-progress|--refresh|-U|--upgrade|--exact|--inexact|--all-packages|--script|--no-editable|--compile-bytecode|--preview|--managed-python|--no-managed-python)$/
+const CONDA_VALUE = /^(-n|--name|-p|--prefix|--cwd)$/
+const CONDA_FLAG = /^(-q|--quiet|-v|--verbose|--no-capture-output|--live-stream|--debug-wrapper-scripts|--dev|--json)$/
+const BUN_VALUE = /^(-p|--package|--cwd|--bun-version|--config|-c)$/
+const BUN_FLAG = /^(-b|--bun|--silent|--verbose|--no-install|--prefer-offline|--revision|--version)$/
+
+type ToolOpts = { value: RegExp; flag: RegExp }
+const TOOL_OPTS: Record<string, ToolOpts> = {
+  npx: { value: NPM_VALUE, flag: NPM_FLAG }, npm: { value: NPM_VALUE, flag: NPM_FLAG },
+  pnpm: { value: PNPM_VALUE, flag: PNPM_FLAG }, yarn: { value: YARN_VALUE, flag: YARN_FLAG },
+  uv: { value: UV_VALUE, flag: UV_FLAG }, uvx: { value: UV_VALUE, flag: UV_FLAG },
+  conda: { value: CONDA_VALUE, flag: CONDA_FLAG }, bun: { value: BUN_VALUE, flag: BUN_FLAG }, bunx: { value: BUN_VALUE, flag: BUN_FLAG },
+}
+/** 꾸러미 도구의 하위 명령: 그 뒤가 안쪽 명령이다 */
+const TOOL_SUB: Record<string, RegExp> = { npm: /^(exec|x)$/, pnpm: /^(exec|dlx)$/, yarn: /^exec$/, uv: /^run$/, conda: /^run$/, bun: /^x$/ }
+
+/**
+ * 꾸러미 도구가 돌리는 안쪽 명령 (명세 57): npx · npm exec · npm x · pnpm exec · pnpm dlx · yarn exec · uv run · uvx · conda run · bun x · bunx.
+ * 하위 명령 앞뒤의 도구 옵션(도구마다 표로)과 -- 는 건너뛴다. 셸로 돌리는 꼴(npx -c '…' · npm exec --call '…' · pnpm -c/--shell-mode, 묶어 쓴 -rc 도)은 sh -c 로 본다.
+ * 표에 없는 옵션이 오면 { odd }: 벗기지 않는다(받는 쪽이 읽지 못한 명령으로 본다). 안쪽이 없으면(npx --version) undefined.
+ * pnpm run · pnpm <스크립트> · yarn <스크립트> · bun run 은 넣지 않는다(스크립트를 찾는다, 명세 43 추정)
+ */
+export function packageRun(w: string[]): { rest: string[]; at: number } | { odd: string } | undefined {
   const prog = w[0]!.split('/').pop()!
-  let at: number
-  if (/^(npx|bunx|uvx)$/.test(prog)) at = 1
-  else if (prog === 'npm' && /^(exec|x)$/.test(w[1] ?? '')) at = 2
-  else if ((prog === 'yarn' && w[1] === 'exec') || (/^(uv|conda)$/.test(prog) && w[1] === 'run') || (prog === 'bun' && w[1] === 'x')) at = 2
-  else if (prog === 'pnpm') {
-    let j = 1
-    while (j < w.length && w[j]!.startsWith('-') && w[j] !== '--') j += PACKAGE_VALUE.test(w[j]!) ? 2 : 1
-    if (!/^(exec|dlx)$/.test(w[j] ?? '')) return undefined
-    at = j + 1
-  }
-  else return undefined
+  const opts = TOOL_OPTS[prog]
+  if (!opts) return undefined
   let shell = false
+  // 옵션 하나를 건너뛴다: 몇 칸인지, 셸 글을 받는지. 표에 없으면 null
+  const skip = (j: number): number | 'call' | null => {
+    const opt = w[j]!
+    if (/^(npx|npm)$/.test(prog) && (/^(-c|--call)$/.test(opt) || /^-[a-z]+c$/.test(opt))) return 'call'
+    if (prog === 'pnpm' && (opt === '--shell-mode' || /^-[a-z]*c[a-z]*$/.test(opt))) { shell = true; return 1 }
+    if (opt.includes('=') && /^--/.test(opt) && (opts.value.test(opt.split('=')[0]!) || opts.flag.test(opt.split('=')[0]!))) return 1
+    if (opts.value.test(opt)) return 2
+    if (opts.flag.test(opt)) return 1
+    return null
+  }
+  let at = 1
+  const sub = TOOL_SUB[prog]
+  if (sub) {
+    while (at < w.length && w[at]!.startsWith('-') && w[at] !== '--') {
+      const n = skip(at)
+      // 모르는 옵션: 뒤에 하위 명령(exec …)이 오면 안쪽을 가릴 수 있으니 odd, 아니면 꾸러미 도구의 다른 일(pnpm test …)이라 떼지 않는다
+      if (n === null || n === 'call') return w.slice(at + 1).some((x) => sub.test(x)) ? { odd: w[at]! } : undefined
+      at += n
+    }
+    if (!sub.test(w[at] ?? '')) return undefined
+    at++
+  }
   while (at < w.length && w[at]!.startsWith('-')) {
     const opt = w[at]!
     if (opt === '--') { at++; break }
-    // 셸 글을 받는 옵션: npx -c '…' · npm exec --call '…' (값이 명령 글), pnpm exec -c · --shell-mode (뒤 낱말을 셸 글로)
-    if (/^(npx|npm)$/.test(prog) && /^(-c|--call)$/.test(opt)) return w[at + 1] ? { rest: ['sh', '-c', w[at + 1]!], at } : undefined
+    // npm/npx --call=… 의 값이 명령 글
     if (/^(npx|npm)$/.test(prog) && opt.startsWith('--call=')) return { rest: ['sh', '-c', opt.slice('--call='.length)], at }
-    if (prog === 'pnpm' && /^(-c|--shell-mode)$/.test(opt)) { shell = true; at++; continue }
     // uv run -m <모듈>: python -m 으로 돌린다
     if (prog === 'uv' && opt === '-m') return { rest: ['python', ...w.slice(at)], at }
-    at += PACKAGE_VALUE.test(opt) ? 2 : 1
+    const n = skip(at)
+    if (n === 'call') return w[at + 1] ? { rest: ['sh', '-c', w[at + 1]!], at } : undefined
+    if (n === null) return { odd: opt }
+    at += n
   }
   const rest = w.slice(at)
   if (!rest.length) return undefined
@@ -263,7 +306,9 @@ function kindCore(cmd: string, o: Where, depth: number, watch?: VarWatch): ChatK
     for (const v of tried.texts) bump(commandKind(v, o, depth + 1))
     budget = Math.max(0, budget - tried.texts.length)
     // 값을 모르는 변수가 find · git · sed · fd 의 인자 맨 앞에 오는지 적어 둔다 (11/26). 묶음으로 나눈 명령도 본다
-    watch?.see(all, [all, ...splitGroups(all)].map((g) => leading(g).rest), unmask, (n) => vars.get(n) ?? groupVars.get(n))
+    // 큰따옴표 친 치환은 SUBSTQ 로 적어 본다 (git 의 값 자리 예외는 쪼개지지 않는 치환에만, 명세 57)
+    const allQ = words(markQuotedSubst(r.rest))
+    watch?.see(all, [allQ, ...splitGroups(allQ)].map((g) => leading(g).rest), unmask, (n) => vars.get(n) ?? groupVars.get(n), hashesOnly(sub.inner))
     noteVars(all, vars)
     // 묶음 안에서 정한 값으로도 넣어 본다. 위에서 이미 본 글은 다시 보지 않는다
     if (groupBudget > 0) {
@@ -468,6 +513,8 @@ export function xargsInner(args: string[]): string[] {
   const filled = repl ? inner.map((x) => (x.includes(repl) ? x.split(repl).join(XARGS_WORD) : x)) : [...inner, XARGS_WORD]
   const rest = leading(filled).rest
   const prog = (rest[0] ?? '').split('/').pop()!
+  // 안쪽이 다시 xargs 면 붙는 낱말이 그 xargs 가 돌릴 명령이 될 수 있다 (xargs xargs · xargs -I{} xargs {}, 명세 57 검토): 프로그램 자리를 모른다
+  if (prog === 'xargs') return [XARGS_WORD]
   return rest[0] === XARGS_WORD || VAR_PROGS.test(prog) ? filled : inner
 }
 
@@ -520,8 +567,8 @@ function kindOf(prog: string, args: string[]): ChatKind {
     if (rest.some((a) => /^--output(=|$)/.test(a))) return 'edit'
     if (sub === 'reflog' && /^(expire|delete)$/.test(named[0] ?? '')) return 'delete'
     // ref 를 지우거나 작업 트리를 덮어쓰는 배관 명령 (명세 57): update-ref -d · --stdin(지우기 줄을 받는다), symbolic-ref -d, read-tree -u(-um · -u --reset)
-    if (sub === 'update-ref' && rest.some((a) => /^(-d|--delete|--stdin)$/.test(a))) return 'delete'
-    if (sub === 'symbolic-ref' && rest.some((a) => /^(-d|--delete)$/.test(a))) return 'delete'
+    if (sub === 'update-ref' && rest.some((a) => a === '-d' || longOpt('--delete', '--stdin')(a))) return 'delete'
+    if (sub === 'symbolic-ref' && rest.some((a) => a === '-d' || longOpt('--delete')(a))) return 'delete'
     if (sub === 'read-tree' && rest.some((a) => /^-[a-zA-Z]*u[a-zA-Z]*$/.test(a))) return 'delete'
     if (GIT_READ.has(sub)) return 'read'
     return 'run'
