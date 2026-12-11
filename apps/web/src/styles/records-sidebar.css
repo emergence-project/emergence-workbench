@@ -135,3 +135,7 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .records-side-turns ul { list-style: none; margin: 0; padding: 0; }
 .records-side-turns li, .records-side-confirm { font-size: var(--fs-sm); margin: 2px 0; }
 .records-side-turns .muted { font-size: var(--fs-xs); }
+/* 한 줄 목록은 현황 줄처럼 분류를 오른쪽 끝에 모은다 (12/12 사용자 결정). 긴 제목은 말줄임 */
+.records-side-turns li { display: flex; align-items: center; gap: var(--sp-2); }
+.records-side-turn-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.records-side-turn-kind { flex: none; white-space: nowrap; }
