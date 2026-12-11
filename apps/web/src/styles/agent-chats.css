@@ -57,8 +57,6 @@
 /* 작업 로그 (WorkLog.tsx): 대화에는 「과정 n」 한 줄, 생각 · 도구는 세부 패널의 로그에 시간순으로 */
 .ac-proc { display: flex; flex-direction: column; gap: 2px; min-width: 0; border-radius: var(--r-sm); }
 .ac-proc-toggle { align-self: flex-start; }
-/* 부품 예외: 과정 줄은 가리켜도 text-2까지만 (muted 기본은 text) */
-.a.ac-proc-toggle:hover { color: var(--text-2); }
 .ac-proc-now { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
 .ac-proc.hit { animation: ac-proc-flash 1.6s ease-out; }
 @keyframes ac-proc-flash { from { background: var(--hl-bg); } to { background: transparent; } }

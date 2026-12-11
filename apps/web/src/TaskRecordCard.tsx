@@ -63,7 +63,7 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, 
   if (hasResult) rows.push({ key: 'result', label: t('결과', 'Result'), value: <span className="task-card-inline">
     {tk.conclusion && <span className="task-card-concl" title={tk.conclusion}>{firstLine(tk.conclusion)}</span>}
     {tk.outputs.length > 0 && <span title={tk.outputs.join('\n')}>{t(`산출물 ${tk.outputs.length}`, `${tk.outputs.length} ${tk.outputs.length === 1 ? 'output' : 'outputs'}`)}</span>}
-    <TextButton data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</TextButton>
+    <TextButton sm data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</TextButton>
   </span> })
   const asks = proposed ? [] : openAsks(tk)
   if (deciding && asks.length) rows.push({ key: 'ask', label: t('확인 요청', 'Asks'), value: <span className="task-card-inline">

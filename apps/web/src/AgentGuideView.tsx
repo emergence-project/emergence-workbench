@@ -114,7 +114,7 @@ function KindDetail({ info }: { info: KindInfo }) {
         ? [{ text: t('Claude Code · Codex의 설정을 따름', 'Follows the settings of Claude Code and Codex'), edit: '' }]
         : info.hooks.length ? info.hooks.map((text) => ({ text })) : [{ text: t('없음', 'None'), edit: '' }]} />
       <Group name={t('도구', 'Tools')} items={[{ text: info.tools }, ...(servers.length ? [{ text: t(`연결한 MCP 서버: ${servers.join(' · ')}`, `Connected MCP servers: ${servers.join(', ')}`), edit: tools() }] : [])]} />
-      <TextButton aria-expanded={full} data-ui="받는 글 전체 보기" onClick={() => setFull(!full)}>{full ? t('받는 글 접기', 'Hide the full text') : t('받는 글 전체 보기', 'Show the full text')}</TextButton>
+      <TextButton sm aria-expanded={full} data-ui="받는 글 전체 보기" onClick={() => setFull(!full)}>{full ? t('받는 글 접기', 'Hide the full text') : t('받는 글 전체 보기', 'Show the full text')}</TextButton>
       {full && <GuideText kind={kind} project={rid} />}
     </div>
   )
