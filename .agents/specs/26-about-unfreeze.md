@@ -33,9 +33,11 @@
 - PR은 초안으로 열고 합치지 않는다. 합치기는 사용자가 한다.
 
 **건드릴 영역.**
-- 보호: `AGENTS.md`, `.agents/rules/development.md`, `.agents/skills/rw-pr/`, `app-guide/`. PR 3 · 4에서 소개 검사 경로가 바뀌면 `scripts/ci/`.
+- 보호: `AGENTS.md`, `.agents/rules/development.md`, `.agents/rules/management.md`, `.agents/skills/rw-pr/`, `.agents/goals/2026-12-09-agents-boundary.md`, `app-guide/`. PR 3 · 4에서 소개 검사 경로가 바뀌면 `scripts/ci/`.
 - 고위험: `apps/server/src/appWorktree.ts`(합치기 관문 파일, `about` 값 한 줄), `.agents/rules/development.md`(판정에서 나눈 파일), `scripts/ci/`(CI와 검사 스크립트). 고위험 PR은 독립 검토를 받는다(`rw-pr`).
 
 **다른 PR과 겹침.** #1134(`development.md` · 소개 › 개발 원칙), #1188(`rw-pr` 스킬), #1190(`STATUS.md`)이 같은 파일을 고친다. PR 1은 셋이 합쳐진 뒤의 main 위에 맞춘다.
 
 **승인.** 2026-12-12, 사용자: 「명세 승인」
+
+**고침.** 2026-12-12 PR 1의 독립 검토가 고정 문구가 남은 보호 파일 세 곳(`.agents/rules/management.md` 7줄, `.agents/goals/2026-12-09-agents-boundary.md`의 「하지 않을 것」, `app-guide/README.md`)을 찾았다. 건드릴 영역에 더하고 PR 1에서 고친다. 사용자: 「고치자.」
