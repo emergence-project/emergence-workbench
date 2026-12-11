@@ -1,5 +1,6 @@
 import { autocompletion, type Completion, type CompletionContext, type CompletionResult, snippet, startCompletion } from '@codemirror/autocomplete'
 import type { EditorView } from '@codemirror/view'
+import { CONCEPT_TEMPLATE_SNIPPET } from '@rw/core'
 import { conceptsApi } from './api'
 import { slashQuery } from './conceptLiveParse'
 import { t } from './i18n'
@@ -11,8 +12,8 @@ import { t } from './i18n'
  */
 export interface Command { label: string; detail: string; tpl: string; then?: 'link' | 'cite' }
 const COMMANDS: Command[] = [
-  // 기본 양식 (10/4 17:09, 서버 CONCEPT_TEMPLATE과 같게): ## Definition 필수, Remarks는 쓸 때만. 절 구성은 나중에 바꿀 수 있다
-  { label: t('개념노트 틀', 'Concept note template'), detail: 'Definition · Properties · Examples', tpl: '## Definition\n\n${}\n\n## Properties\n\n1. \n\n**Proof.** ∎\n\n## Examples\n' },
+  // 기본 양식 (10/4 17:09): ## Definition 필수, Remarks는 쓸 때만. 정본은 core CONCEPT_TEMPLATE (명세 55, 서버의 새 개념노트와 같은 글)
+  { label: t('개념노트 틀', 'Concept note template'), detail: 'Definition · Properties · Examples', tpl: CONCEPT_TEMPLATE_SNIPPET },
   { label: t('정의', 'Definition'), detail: '## Definition', tpl: '## Definition\n\n${}' },
   { label: t('성질', 'Properties'), detail: '## Properties', tpl: '## Properties\n\n1. ${}' },
   { label: t('증명', 'Proof'), detail: t('**Proof.** … ∎ (접힘)', '**Proof.** … ∎ (folds)'), tpl: '**Proof.** ${} ∎' },

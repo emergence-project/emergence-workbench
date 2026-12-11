@@ -43,13 +43,21 @@ describe('에이전트 규칙 모음', () => {
     expect(r!.text.length).toBe(64 * 1024)
   })
 
-  it('README의 개념노트 절만, 그 절이 없으면 README 전체, 라이브러리가 없으면 null', () => {
+  it('README의 개념노트 절만, 절이나 README가 없으면 앱 틀의 기본 규칙, 라이브러리가 없으면 null (명세 55)', () => {
     const d = dir()
     expect(conceptRules(undefined)).toBeNull()
-    expect(conceptRules(d)).toBeNull()
+    // README가 없으면 앱에 실린 틀(templates/shared-library/README.md)의 concepts/ 절
+    const none = conceptRules(d)!
+    expect(none.text).toMatch(/^\(라이브러리 README\.md가 없어 앱의 기본 규칙을 줍니다\)\n\n## concepts\//)
+    expect(none.text).toContain('## Definition')
+    expect(none.text).not.toContain('preamble')
     fs.writeFileSync(path.join(d, 'README.md'), '# lib\n\n## concepts/ — notes\n\nRule.\n')
     expect(conceptRules(d)).toEqual({ file: 'README.md', text: '## concepts/ — notes\n\nRule.' })
     fs.writeFileSync(path.join(d, 'README.md'), '# lib\n\nNo sections.\n')
-    expect(conceptRules(d)!.text).toBe('# lib\n\nNo sections.\n')
+    expect(conceptRules(d)!.text).toMatch(/^\(라이브러리 README\.md에 `## concepts\/` 절이 없어 앱의 기본 규칙을 줍니다\)/)
+    expect(conceptRules(d)!.text).not.toContain('No sections.')
+    // 틀에도 절이 없으면 null
+    const empty = dir()
+    expect(conceptRules(d, empty)).toBeNull()
   })
 })
