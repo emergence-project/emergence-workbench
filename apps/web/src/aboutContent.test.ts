@@ -101,8 +101,6 @@ describe('소개 .md 절', () => {
 describe('결정 양식 (할 일 17, 12/12)', () => {
   it('날짜가 있는 결정은 모두 새 꼴(굵은 문장과 끝의 날짜)이다', () => {
     for (const [key, m] of ABOUT_MD) for (const lang of ['ko', 'en'] as const) {
-      // 소개 › 원칙(principles/)은 보호 경로라 사용자가 허락하면 같은 꼴로 바꾼다 (명세 26 · 3)
-      if (key.startsWith('principles/')) continue
       for (const l of m[lang].decisions) {
         const p = aboutDecisionParts(l)
         if (p.form === 'old') throw new Error(`${key} ${lang}: 옛 꼴의 결정 「${p.date} …」을 **결정 문장** (YYYY-MM-DD)로 바꿉니다`)
