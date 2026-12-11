@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { WidgetAmount, WidgetPeriod, WidgetPlace, WidgetView } from '@rw/core'
 import { InfoOrAgent } from './AgentSide'
 import { createPortal } from 'react-dom'
-import { api, conceptsApi, learnApi, type ConceptBrief, type ConceptRow, type ConceptCheck, type ConceptIssue, type IdCount, type LibraryInfo, type SubjectCount } from './api'
+import { api, conceptsApi, learnApi, type ConceptBrief, type ConceptRow, type ConceptCheck, type ConceptIssue, type IdCount, type LibraryInfo, type SameName, type SubjectCount } from './api'
 import { useAgentEdits } from './projectQueries'
 import { askText } from './askText'
 import { conceptCounts, pushRecent, readOpened, useKnowledge } from './ConceptNotes'
@@ -50,6 +50,7 @@ export function KnowledgeHome({ info, rightOpen = true, layout, onLayout, onChan
     ...EDIT_ROWS.map((r) => ({ key: r.key, label: r.label, text: r.name, tip: r.tip, count: edits[r.key], go: () => go({ page: 'review', scope: 'library' }) })),
     ...CHECK.map((c) => ({ key: c.key, label: c.label, text: c.name, tip: c.tip, count: c.of(brief).count, go: () => showKnowledgeList({ check: c.key as ConceptCheck, showEmpty: true }, { fresh: true }) })),
     unreadRow(brief.check.unreadFiles),
+    sameNameRow(brief.check.sameNames),
   ]
   const stats: StatRow[] | null = brief && STATS.map((c) => ({ key: c.key, label: c.label, text: c.name, tip: c.tip, count: c.of(brief).count, go: () => showKnowledgeList({ issue: c.key as ConceptIssue, showEmpty: true }, { fresh: true }) }))
 
@@ -161,6 +162,19 @@ function unreadRow(files: string[]): StatRow {
     detail: <>
       {files.map((f) => <code key={f}>concepts/{f}</code>)}
       <p>{t('개념노트 파일 이름은 영문 · 숫자로 시작하고 영문 · 숫자 · . _ - 만 씁니다.', 'A concept note file name starts with a letter or digit and uses only letters, digits, ".", "_" and "-".')}</p>
+    </>,
+  }
+}
+
+/** 점검: 두 노트 이상이 같은 이름(제목 · 별칭 · 파일 이름)을 가진 곳 (명세 58). [[그 이름]]은 to 노트를 연다 */
+function sameNameRow(groups: SameName[]): StatRow {
+  const as = { title: t('제목', 'title'), alias: t('별칭', 'alias'), id: t('파일 이름', 'file name') }
+  return {
+    key: 'sameNames', label: '같은 이름', text: t('같은 이름', 'Same names'), count: groups.length, go: () => {},
+    tip: t('두 노트 이상이 같은 이름을 가져 링크가 그 가운데 하나로만 가는 곳', 'Names that two or more notes share, so a link opens only one of them'),
+    detail: <>
+      {groups.map((g) => <p key={g.name}>「{g.name}」 · {g.notes.map((n, i) => <span key={n.id}>{i > 0 && ' · '}<TextButton sm onClick={() => openConcept(n.id)}>{n.title}</TextButton>{t(`의 ${as[n.as]}`, ` (${as[n.as]})`)}</span>)}
+        <br /><span className="muted">{t(`링크는 ${g.notes.find((n) => n.id === g.to)?.title ?? g.to}로 갑니다 (제목 › 별칭 › 파일 이름 차례).`, `Links open ${g.notes.find((n) => n.id === g.to)?.title ?? g.to} (title › alias › file name).`)}</span></p>)}
     </>,
   }
 }
