@@ -33,6 +33,8 @@ import { type ReviewChoice, type DocState, ConceptDocInfo, citeLabel, ConceptSou
 import { EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
 import { TextButton } from './parts/Button'
+import { ConceptTitle } from './ConceptTitle'
+import { SECTION_EVENT, scrollToSection, sectionOf, takeSection, wantSection } from './conceptSection'
 
 /**
  * 개념노트 (2026-10-04 재설계, shared-library/concepts/*.md).
@@ -253,6 +255,22 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   })
   const { saver, state: save, editing, notice, setNotice } = edit
   useNoteSections(scroller, editing ? null : tocOwner, note?.body ?? '', '.cn-body .ob-md h2, .cn-body .ob-md h3')
+  // [[노트#절]]로 왔으면 그 절로 (명세 58): 처음 그릴 때 남은 절을 가져가고, 이미 열린 노트는 이벤트로
+  const loaded = !!note
+  useEffect(() => {
+    if (!loaded || editing) return
+    const sec = takeSection(id)
+    if (sec) requestAnimationFrame(() => { if (bodyEl.current) scrollToSection(bodyEl.current, sec) })
+  }, [id, loaded, editing])
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string; sec: string }>).detail
+      if (d.id !== id || !bodyEl.current) return
+      requestAnimationFrame(() => { if (bodyEl.current && takeSection(id)) scrollToSection(bodyEl.current, d.sec) })
+    }
+    window.addEventListener(SECTION_EVENT, on)
+    return () => window.removeEventListener(SECTION_EVENT, on)
+  }, [id])
   const render = useConceptRender()
   // 사이드바를 닫아 두어도 오른쪽 레일이 이 화면의 칸(정보 · 기록 · 에이전트)을 보인다
   useRightSlotsOwner(side === 'inline' ? CONCEPT_SLOTS : null)
@@ -347,11 +365,12 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       li?.classList.remove('flash'); void li?.offsetWidth; li?.classList.add('flash')
       return
     }
-    const target = (e.target as HTMLElement).closest('.ob-link')?.getAttribute('title')?.replace(/#.*$/, '').split('/').pop()
+    const link = (e.target as HTMLElement).closest('.ob-link')?.getAttribute('title')
+    const target = link?.replace(/#.*$/, '').split('/').pop()
     if (!target) return
-    // 개념노트는 색인에서 찾고, 없으면 아직 옮기지 않은 Study 노트에서 (Study 노트는 지식 화면에만 있다)
+    // 개념노트는 색인에서 찾고, 없으면 아직 옮기지 않은 Study 노트에서 (Study 노트는 지식 화면에만 있다). [[노트#절]]은 그 절로 (명세 58)
     void conceptsApi.resolve(target).then((r) => {
-      if (r) return go(rid ? { page: 'concept', rid, id: r.id } : { page: 'library', topic: r.id })
+      if (r) { wantSection(r.id, sectionOf(link)); return go(rid ? { page: 'concept', rid, id: r.id } : { page: 'library', topic: r.id }) }
       const k = topicKey(target)
       const hit = data?.topics.find((t) => t.names.includes(k))
       if (hit) go({ page: 'library', topic: hit.key })
@@ -391,7 +410,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
         {editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={options} editView={edit.view}
             onChange={(body) => saver.edit(body)} onSave={(body) => { saver.edit(body); void edit.saveNow() }} onCancel={() => void finish()} /></ConceptRecords> : <div ref={bodyEl} className="page-body cn-body">
           <header className="cn-head">
-          <h1 className="h-title">{m.title}</h1>
+          <ConceptTitle id={id} note={note} disabled={busy} onRenamed={(n) => { adopt(n); onChanged() }} />
           </header>
           <ConceptRecords note={note} shown={shownBody}><ObsidianMarkdown text={shownBody} options={options} /></ConceptRecords>
           {/* 내 문단에 대한 에이전트 제안: 고칠 문단의 하이라이트와 「제안 n」 태그 (연구노트와 같은 부품, 12/1) */}
