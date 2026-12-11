@@ -141,13 +141,13 @@ export function leading(all: string[]): { rest: string[]; env: boolean; wrap?: s
  * 벗기지 않고 그 옵션을 「모르는 옵션」으로 둔다(odd): 판정은 도구 그대로, 읽지 못한 명령으로 묻는다 (명세 57 검토: 값을 받지 않는 옵션을 값으로 건너뛰면 안쪽 프로그램이 값으로 먹힌다)
  */
 const NPM_VALUE = /^(-p|--package|-w|--workspace|--prefix|--registry|--userconfig|--globalconfig|--cache|--loglevel|--node-options|--script-shell|--include|--omit)$/
-const NPM_FLAG = /^(-y|--yes|--no|-q|--quiet|-s|--silent|-d|-dd|-ddd|--verbose|--workspaces|-ws|--include-workspace-root|--no-color|--offline|--prefer-offline|--prefer-online|--ignore-scripts|--foreground-scripts|-g|--global)$/
-const PNPM_VALUE = /^(--package|-C|--dir|--filter|-F|--filter-prod|--workspace-concurrency|--reporter|--loglevel|--store-dir|--virtual-store-dir|--resume-from|--report-summary)$/
-const PNPM_FLAG = /^(-r|--recursive|-w|--workspace-root|--parallel|--no-bail|--bail|--sort|--no-sort|--reverse|--silent|-s|--stream|--aggregate-output|--color|--no-color|--fail-if-no-match|--include-workspace-root|--frozen-lockfile|--prefer-offline|--offline|--shamefully-hoist|--use-stderr|--if-present|--package-import-method)$/
+const NPM_FLAG = /^(-y|--yes|--no|-q|--quiet|-s|--silent|-d|-dd|-ddd|--verbose|--workspaces|-ws|--include-workspace-root|--no-color|--offline|--prefer-offline|--prefer-online|--ignore-scripts|--foreground-scripts|-g|--global|--no-install|--ignore-existing)$/
+const PNPM_VALUE = /^(--package|-C|--dir|--filter|-F|--filter-prod|--workspace-concurrency|--reporter|--loglevel|--store-dir|--virtual-store-dir|--resume-from|--use-node-version|--changed-files-ignore-pattern|--test-pattern|--package-import-method)$/
+const PNPM_FLAG = /^(-r|--recursive|-w|--workspace-root|--parallel|--no-bail|--bail|--sort|--no-sort|--reverse|--silent|-s|--stream|--aggregate-output|--color|--no-color|--fail-if-no-match|--include-workspace-root|--frozen-lockfile|--prefer-offline|--offline|--shamefully-hoist|--use-stderr|--if-present|--ignore-workspace|--report-summary)$/
 const YARN_VALUE = /^(--cwd)$/
 const YARN_FLAG = /^(--silent|-s|--verbose|--offline|--prefer-offline|--no-progress|--non-interactive)$/
-const UV_VALUE = /^(--with|--with-editable|--with-requirements|-p|--python|--directory|--project|--env-file|--extra|--group|--only-group|--no-group|--index|--default-index|-i|--index-url|--extra-index-url|-f|--find-links|--from|--package|--cache-dir|--color|--config-file|--index-strategy|--resolution|--prerelease|--exclude-newer|--python-preference|--link-mode)$/
-const UV_FLAG = /^(-q|--quiet|-v|--verbose|-n|--no-cache|--offline|--frozen|--locked|--no-sync|--isolated|--no-project|--all-extras|--no-dev|--dev|--only-dev|--active|--no-env-file|--no-config|--native-tls|--no-progress|--refresh|-U|--upgrade|--exact|--inexact|--all-packages|--script|--no-editable|--compile-bytecode|--preview|--managed-python|--no-managed-python)$/
+const UV_VALUE = /^(--with|--with-editable|--with-requirements|-p|--python|--directory|--project|--env-file|--extra|--group|--only-group|--no-group|--index|--default-index|-i|--index-url|--extra-index-url|-f|--find-links|--from|--package|--cache-dir|--color|--config-file|--index-strategy|--resolution|--prerelease|--exclude-newer|--python-preference|--link-mode|-P|--upgrade-package|--refresh-package|--reinstall-package|--no-build-package|--no-binary-package|--all-groups-except)$/
+const UV_FLAG = /^(-q|--quiet|-v|--verbose|-n|--no-cache|--offline|--frozen|--locked|--no-sync|--isolated|--no-project|--all-extras|--no-dev|--dev|--only-dev|--active|--no-env-file|--no-config|--native-tls|--no-progress|--refresh|-U|--upgrade|--exact|--inexact|--all-packages|--script|--no-editable|--compile-bytecode|--preview|--managed-python|--no-managed-python|--all-groups|--no-default-groups|--reinstall|--no-build|--no-binary|--no-build-isolation|--no-group-defaults)$/
 const CONDA_VALUE = /^(-n|--name|-p|--prefix|--cwd)$/
 const CONDA_FLAG = /^(-q|--quiet|-v|--verbose|--no-capture-output|--live-stream|--debug-wrapper-scripts|--dev|--json)$/
 const BUN_VALUE = /^(-p|--package|--cwd|--bun-version|--config|-c)$/
@@ -179,6 +179,9 @@ export function packageRun(w: string[]): { rest: string[]; at: number } | { odd:
     const opt = w[j]!
     if (/^(npx|npm)$/.test(prog) && (/^(-c|--call)$/.test(opt) || /^-[a-z]+c$/.test(opt))) return 'call'
     if (prog === 'pnpm' && (opt === '--shell-mode' || /^-[a-z]*c[a-z]*$/.test(opt))) { shell = true; return 1 }
+    // 설정 한 칸(--config.x=y)과, 값을 받지 않는 옵션만 묶은 것(pnpm -rw)
+    if (/^(npm|npx|pnpm)$/.test(prog) && /^--config\.[\w.-]+=/.test(opt)) return 1
+    if (prog === 'pnpm' && /^-[rws]{2,}$/.test(opt)) return 1
     if (opt.includes('=') && /^--/.test(opt) && (opts.value.test(opt.split('=')[0]!) || opts.flag.test(opt.split('=')[0]!))) return 1
     if (opts.value.test(opt)) return 2
     if (opts.flag.test(opt)) return 1
@@ -306,7 +309,7 @@ function kindCore(cmd: string, o: Where, depth: number, watch?: VarWatch): ChatK
     for (const v of tried.texts) bump(commandKind(v, o, depth + 1))
     budget = Math.max(0, budget - tried.texts.length)
     // 값을 모르는 변수가 find · git · sed · fd 의 인자 맨 앞에 오는지 적어 둔다 (11/26). 묶음으로 나눈 명령도 본다
-    // 큰따옴표 친 치환은 SUBSTQ 로 적어 본다 (git 의 값 자리 예외는 쪼개지지 않는 치환에만, 명세 57)
+    // 큰따옴표 친 치환은 SUBST 뒤에 QMARK 를 붙여 본다 (git 의 값 자리 예외는 쪼개지지 않는 치환에만, 명세 57)
     const allQ = words(markQuotedSubst(r.rest))
     watch?.see(all, [allQ, ...splitGroups(allQ)].map((g) => leading(g).rest), unmask, (n) => vars.get(n) ?? groupVars.get(n), hashesOnly(sub.inner))
     noteVars(all, vars)
@@ -335,6 +338,8 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatK
   const lead = leading(all)
   // 꾸러미 도구(lead.wrap)는 안쪽이 읽기여도 도구가 무엇인가를 내려받거나 돌린다: 전처럼 「실행」보다 가볍게 보지 않는다 (명세 57)
   if (lead.env || lead.wrap) bump('run')
+  // 벗긴 도구 낱말의 경로 옵션도 본다: yarn --cwd /other exec rm · pnpm -C .. exec cat · npm --prefix /etc exec ls (명세 57 재검토)
+  if (lead.wrap) for (const v of pathWords(lead.wrap.slice(1), o.slashes)) if (touchesOutside(v, o)) bump('outside')
   const w = lead.rest
   if (!w.length) return worst
   // 프로그램과 인자는 진짜 글로 본다 (가린 글자를 되돌려서). 경로만 가린 채로: 작은따옴표 안의 $HOME 은 글자다

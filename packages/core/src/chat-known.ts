@@ -81,7 +81,7 @@ export function unreadWhy(cmd: string, o: KnownOpts = {}, depth = 0): Unread | u
     if (variants(raw, vars, 256).partial) return { why: 'var' }
     const r = redirects(seg)
     for (const target of r.out) if (target !== '/dev/null' && unknownIn(target, known)) return { why: 'var' }
-    // 큰따옴표 친 치환은 SUBSTQ 로 적는다: git 의 값 자리 예외는 쪼개지지 않는 치환에만 (명세 57)
+    // 큰따옴표 친 치환은 SUBST 뒤에 QMARK 를 붙여 적는다: git 의 값 자리 예외는 쪼개지지 않는 치환에만 (명세 57)
     const all = words(markQuotedSubst(r.rest))
     for (const group of [all, ...splitGroups(all)]) { const why = wordsWhy(group, o, depth, known, 0, hashes); if (why) return why }
     track(all.map(unmask), vars, groupVars, safe)

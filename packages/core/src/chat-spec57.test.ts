@@ -104,3 +104,31 @@ describe('명세 57 독립 검토가 찾은 꼴', () => {
     for (const c of ['git update-ref --del refs/heads/main', 'git update-ref --stdi < f', 'git symbolic-ref --del HEAD']) expect(k(c), c).toBe('delete')
   })
 })
+
+describe('명세 57 재검토(둘째 독립 검토)가 찾은 꼴', () => {
+  it('꾸러미 도구 낱말의 경로 옵션도 폴더 밖을 본다', () => {
+    for (const c of ['yarn --cwd /other exec rm -rf src', 'pnpm -C /outside/proj exec cat secret.txt', 'pnpm --dir .. exec cat x', 'npm --prefix /etc exec ls', 'conda run --cwd /etc ls', 'uv run --env-file /etc/secret pytest'])
+      expect(k(c), c).toBe('outside')
+  })
+  it('따옴표 친 치환의 자리표는 $(…)Q 로 흉내 낼 수 없다', () => {
+    for (const c of ['git diff $(echo --output=README.md HEAD -- x)Q..', 'git commit -m $(echo x --amend)Q']) expect(unread(c), c).toBeDefined()
+  })
+  it('커밋 이름 치환에 줄바꿈으로 다른 명령을 넣으면 예외가 아니다', () => {
+    expect(unread('git diff $(git rev-parse HEAD\ncat opts.txt)')).toBeDefined()
+  })
+  it('낱말 가운데의 따옴표 밖 치환도 값을 모르는 낱말이다', () => {
+    for (const c of ['git diff HEAD$(echo " --output=README.md")', 'find . x$(echo " -delete")']) expect(unread(c), c).toBeDefined()
+  })
+  it('값을 받는 옵션인지는 하위 명령마다 본다 (rebase --committer · commit -cm)', () => {
+    for (const c of ['git rebase --committer "$(echo --exec=rm)" main', 'git commit -cm "$(echo --amend)"', 'git commit -um "$(echo --amend)"']) expect(unread(c), c).toBeDefined()
+  })
+  it('꾸러미 도구의 흔한 옵션은 벗긴다', () => {
+    for (const c of ['npx --no-install tsc', 'npx --ignore-existing tsc', 'uv run --all-groups pytest', 'uv run --reinstall pytest', 'uv run --no-default-groups pytest', 'uv run --refresh-package x pytest',
+      'pnpm -rw exec tsc', 'pnpm --use-node-version 20 exec tsc', 'pnpm --config.x=y exec tsc', 'pnpm --ignore-workspace exec tsc'])
+      expect(unread(c), c).toBeUndefined()
+  })
+  it('흔한 줄은 전과 같다', () => {
+    for (const c of ['git commit -m "Update $(date +%F)"', 'git commit -am "$(cat msg.txt)"', 'git log --since "$(date -d yesterday)"', 'git tag -am "$(cat notes)" v1', 'sed -i "s/a/$(cat v)/" f.txt', 'find . -name "*$(cat p)*"'])
+      expect(unread(c), c).toBeUndefined()
+  })
+})
