@@ -156,9 +156,6 @@ mcp: [rules]
 - **`.agents/rules/working.md`의 제목을 「작업 원칙」에서 「기본 원칙」으로 바꾼다. `.agents/rules/`는 `AGENTS.md`처럼 「~한다」체로 쓰고, 앱 안 링크(`#/about/…`) 대신 저장소 경로와 스킬 이름을 적는다. `개발 원칙` 첫 줄의 앱 소개 문장은 뺀다(`AGENTS.md` 첫 줄과 겹침).** (2026-12-08)
   - 까닭: `AGENTS.md`의 「작업 원칙」(행동 원칙 다섯)과 이름이 겹쳤고, 앱 안 링크는 앱 밖 에이전트에게 열리지 않는다.
   - 출처: 사용자(12/8 「working.md 제목 바꾸고 2~4번도 고쳐」).
-- **`AGENTS.md`와 `.agents/rules/`의 세 원칙 파일은 영어 한 벌로 쓴다. 보호 목록의 머리줄은 「Never changed without permission.」이고, 검사는 한국어 머리줄 「허락 없이 고치지 않는 것」도 받되 둘이 함께 있으면 멈춘다. 앱 안 고정 사본 `app-guide/`와 소개는 한국어 그대로다.** (2026-12-12)
-  - 까닭: 공개 뒤 영어로 기여하는 사람과 에이전트가 같은 규칙을 읽게 한다.
-  - 출처: 사용자(12/12 「영어만」).
 <!-- en -->
 - There are three agents: the agent that develops the app from outside it (Claude Code, Codex, Antigravity CLI `agy`), the agent that develops the app inside it (App fixes and feedback conversations), and the agent that uses the app inside it (Central and project conversations).
 - **Guidance has three layers.**
@@ -286,6 +283,3 @@ mcp: [rules]
 - **The title of `.agents/rules/working.md` changes from "Working principles" to "Core principles". `.agents/rules/` is written in the plain declarative style of `AGENTS.md`, and names repository paths and skills instead of in-app links (`#/about/…`). The app introduction sentence at the top of the development principles is dropped (it repeats the first line of `AGENTS.md`).** (2026-12-08)
   - Why: the name clashed with the "working principles" (the five behaviour principles) in `AGENTS.md`, and in-app links do not open for agents outside the app.
   - Source: the user (12/8).
-- **`AGENTS.md` and the three principle files in `.agents/rules/` are written in English only. The protected list's heading is "Never changed without permission."; the checks also accept the Korean heading 「허락 없이 고치지 않는 것」 but stop when both are present. The frozen in-app copy `app-guide/` and the About stay in Korean.** (2026-12-12)
-  - Why: after the public release, contributors and agents who work in English read the same rules.
-  - Source: the user (12/12).
