@@ -73,7 +73,12 @@ export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hi
   const [busy, setBusy] = useState(false)
   const read = async () => {
     setErr(null); setStale(false)
-    try { const b = await load(); setBase(b); setText(b.text) } catch (e) { setErr((e as Error).message) }
+    try {
+      const b = await load()
+      // 글이 그대로면(메타만 바뀐 충돌) 편집기도 그대로라 내 고침을 남긴다. 글이 바뀌었으면 편집기가 새 글로 다시 열린다
+      setText((cur) => (base && b.text === base.text ? cur : b.text))
+      setBase(b)
+    } catch (e) { setErr((e as Error).message) }
   }
   useEffect(() => { void read() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = base !== null && text !== base.text
