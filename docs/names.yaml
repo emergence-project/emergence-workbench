@@ -153,7 +153,7 @@ names:
     avoid:
       ko: [.agents/rules/working.md를 가리키는 작업 원칙(「기본 원칙」으로 쓴다)]
       en: [working principles for .agents/rules/working.md (use "core principles")]
-    source: 12/8 사용자 결정 (#1111). apps/web/src/about/agents/agent-guides.md 결정 2026-12-08
+    source: 12/8 사용자 결정 (#1111). docs/about/agents/agent-guides.md 결정 2026-12-08
   - name: 기본 원칙
     en: core principles
     meaning:
@@ -162,7 +162,7 @@ names:
     avoid:
       ko: [작업 원칙(이 뜻으로)]
       en: [working principles (in this sense)]
-    source: 12/8 사용자 결정 (#1111). apps/web/src/about/agents/agent-guides.md 결정 2026-12-08
+    source: 12/8 사용자 결정 (#1111). docs/about/agents/agent-guides.md 결정 2026-12-08
 
   # 지침 용어 (뜻은 근거의 글에서 옮겼다)
   - name: 층
@@ -173,7 +173,7 @@ names:
     avoid:
       ko: []
       en: []
-    source: apps/web/src/about/agents/agent-guides.md 「지침은 세 층입니다」, packages/core/src/guide.ts inAppGuide
+    source: docs/about/agents/agent-guides.md 「지침은 세 층입니다」, packages/core/src/guide.ts inAppGuide
   - name: 앱 지침
     en: app guidance
     meaning:
@@ -182,7 +182,7 @@ names:
     avoid:
       ko: []
       en: []
-    source: apps/web/src/about/agents/agent-guides.md 「지침은 세 층입니다」
+    source: docs/about/agents/agent-guides.md 「지침은 세 층입니다」
   - name: 사용자 원칙
     en: the user's principles
     meaning:
@@ -191,7 +191,7 @@ names:
     avoid:
       ko: []
       en: []
-    source: apps/web/src/about/agents/agent-guides.md 「지침은 세 층입니다」 · 결정 2026-12-04
+    source: docs/about/agents/agent-guides.md 「지침은 세 층입니다」 · 결정 2026-12-04
   - name: 저장소 규칙
     en: repository rules
     meaning:
@@ -200,7 +200,7 @@ names:
     avoid:
       ko: []
       en: []
-    source: apps/web/src/about/agents/agent-guides.md 「지침은 세 층입니다」
+    source: docs/about/agents/agent-guides.md 「지침은 세 층입니다」
   - name: 갈래
     en: branch
     meaning:
@@ -210,7 +210,7 @@ names:
       ko: [소개 절의 여섯 갈래(「종류」로 쓴다)]
       en: [branch for the six kinds of About sections (use "kind")]
     code: GuideBranch
-    source: apps/web/src/about/agents/agent-guides.md 「지금 받는 길」, packages/core/src/guide.ts GUIDE_FILES. 소개 절의 여섯은 「종류」(12/9 사용자 결정, building/about-standard.md)
+    source: docs/about/agents/agent-guides.md 「지금 받는 길」, packages/core/src/guide.ts GUIDE_FILES. 소개 절의 여섯은 「종류」(12/9 사용자 결정, building/about-standard.md)
   - name: 정본
     en: source of truth
     meaning:
@@ -219,7 +219,7 @@ names:
     avoid:
       ko: []
       en: []
-    source: AGENTS.md 작업 원칙 4 (Single Source of Truth), apps/web/src/about/agents/agent-guides.md 「정본은 하나입니다」
+    source: AGENTS.md 작업 원칙 4 (Single Source of Truth), docs/about/agents/agent-guides.md 「정본은 하나입니다」
   # 개발 용어 (12/9 사용자 결정)
   - name: 브랜치
     en: branch

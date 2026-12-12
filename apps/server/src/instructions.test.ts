@@ -50,6 +50,19 @@ describe('설정 › 에이전트: 지시 처리', () => {
     await a.close()
   })
 
+  it('개발 기간 보고 규칙(12/12)은 처음에 켜져 있고, 사용자 화면만 끄고 켠다: 에이전트(x-rw-agent)는 403', async () => {
+    const dir = path.join(tmp, 'config-dev-report')
+    const a = buildApp({ configDir: dir })
+    expect((await a.inject({ method: 'GET', url: '/api/settings/agents' })).json().devReport).toBeUndefined()
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-agent': 'claude-code' }, payload: { devReport: 'off' } })).statusCode).toBe(403)
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { devReport: 'off' } })).json().devReport).toBe('off')
+    await a.close()
+    const b = buildApp({ configDir: dir })
+    expect((await b.inject({ method: 'GET', url: '/api/settings/agents' })).json().devReport).toBe('off')
+    expect((await b.inject({ method: 'PUT', url: '/api/settings/agents', payload: { devReport: 'on' } })).json().devReport).toBeUndefined()
+    await b.close()
+  })
+
   it('질문과 지시는 따로 고르고, 질문 값이 없던 설정은 지시 값을 이어받는다', async () => {
     const ask = vi.fn<AskRunner>().mockResolvedValue('답입니다.')
     const { a, queue, add, record } = await setup('split', 'manual', ask)

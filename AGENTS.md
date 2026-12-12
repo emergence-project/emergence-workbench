@@ -19,7 +19,7 @@
    - 요청한 곳만 고치고, 추가적인 문제를 찾으면 알린다.
 4. Single Source of Truth
    - 모든 정보와 원칙의 정본은 한 곳에 두고, 다른 곳은 정본을 가리킨다.
-   - 이 앱에 관한 정보의 정본은 앱 소개(레일의 소개 화면, `apps/web/src/about/`)다.
+   - 이 앱에 관한 정보의 정본은 앱 소개(레일의 소개 화면, `docs/about/`)다.
    - 로컬 개발 지침(원칙 · 스킬)의 정본은 `.agents/`다. 앱 안 지침을 고정 사본 `app-guide/`로 떼어 둔 것과 그 까닭은 `STATUS.md`의 「지금 상황」에 있다.
 5. Write Concisely
    - 두괄식으로 쓴다(Bottom Line Up Front).
