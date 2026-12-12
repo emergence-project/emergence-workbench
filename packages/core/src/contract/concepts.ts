@@ -133,6 +133,7 @@ export const CommonRules = z.object({ rules: RuleFile.nullable() }).strict()
 
 /** 수와 id 목록 */
 export const IdCount = z.object({ count: z.number(), ids: z.array(z.string()) }).strict()
+/** 같은 이름 한 묶음. name은 노트에 적힌 글자 그대로(비교용 key 아님), to는 [[name]]이 여는 노트 */
 export const SameName = z.object({
   name: z.string(),
   to: z.string(),
