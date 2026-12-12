@@ -42,10 +42,13 @@ was: [layout/terms, principles/definitions]
 - 주제 안에 주제를 두지 않습니다. 노트는 첫 주제의 폴더 안에 있고, 다른 주제에도 들면 노트 머리말(`note.yaml` `topics:`)에 더 적습니다. 주제가 없는 노트는 「노트들」에 모입니다.
 - 원고는 개인 연구와 초고까지 씁니다. 공동 집필 · 투고는 Overleaf에 둡니다.
 ### 결정
-- 2026-10-13 첫 주제를 바꾸면 앱이 노트 폴더를 그 주제로 옮긴다.
-- 2026-10-31 모든 프로젝트의 저장소를 레일의 「저장소」 한 곳에서 본다(#348).
-- 2026-11-30 옛 「맡긴 일」을 종결 조건이 있는 지시로 합친다(#868, 사용자 결정 「안 A」).
-- 2026-12-08 왼쪽 목차를 프로젝트 정보 · 에이전트 · 기록 | 문서 | 자료 | 확장으로 나눈다(시안 「프로젝트 목차」 안 3). 원고는 내가 쓰는 글이라 문서로, 자료는 읽는 파일과 만든 파일만. 프로젝트 정보의 하위 줄은 늘 접고, 주제는 다섯까지 보인다. 까닭: 목차가 길고 갈래 이름이 하는 일을 말하지 않았다.
+- **첫 주제를 바꾸면 앱이 노트 폴더를 그 주제로 옮긴다.** (2026-10-13)
+- **모든 프로젝트의 저장소를 레일의 「저장소」 한 곳에서 본다.** (2026-10-31)
+  - 출처: #348
+- **옛 「맡긴 일」을 종결 조건이 있는 지시로 합친다.** (2026-11-30)
+  - 출처: #868, 사용자 결정 「안 A」
+- **왼쪽 목차를 프로젝트 정보 · 에이전트 · 기록 | 문서 | 자료 | 확장으로 나눈다(시안 「프로젝트 목차」 안 3). 원고는 내가 쓰는 글이라 문서로, 자료는 읽는 파일과 만든 파일만. 프로젝트 정보의 하위 줄은 늘 접고, 주제는 다섯까지 보인다.** (2026-12-08)
+  - 까닭: 목차가 길고 갈래 이름이 하는 일을 말하지 않았다.
 
 <!-- en -->
 - A project is one piece of research, and its kind is Research or Work. Open it from its rail button or from Home.
@@ -79,7 +82,10 @@ was: [layout/terms, principles/definitions]
 - Topics are not nested. A note lives in the folder of its first topic; further topics go in its front matter (`note.yaml` `topics:`). Notes without a topic gather under "Loose notes".
 - A manuscript is for personal research up to a first draft. Co-writing and submission happen in Overleaf.
 ### Decisions
-- 2026-10-13 When the first topic changes, the app moves the note folder to that topic.
-- 2026-10-31 The repositories of all projects are seen in one place, "Repositories" on the rail (#348).
-- 2026-11-30 The former "delegated task" merges into instructions with completion criteria (#868, user decision "option A").
-- 2026-12-08 The left table of contents is split into Project info, Agent, Records | Documents | Materials | Extensions (mockup "Project table of contents", option 3). Manuscripts are the user's own writing, so they move to Documents; Materials keeps only files read and files made. Project info's sub-rows stay folded, and up to five topics show. Why: the list was long and its group names did not say what they held.
+- **When the first topic changes, the app moves the note folder to that topic.** (2026-10-13)
+- **The repositories of all projects are seen in one place, "Repositories" on the rail.** (2026-10-31)
+  - Source: #348
+- **The former "delegated task" merges into instructions with completion criteria.** (2026-11-30)
+  - Source: #868, user decision "option A"
+- **The left table of contents is split into Project info, Agent, Records | Documents | Materials | Extensions (mockup "Project table of contents", option 3). Manuscripts are the user's own writing, so they move to Documents; Materials keeps only files read and files made. Project info's sub-rows stay folded, and up to five topics show.** (2026-12-08)
+  - Why: the list was long and its group names did not say what they held.

@@ -46,10 +46,13 @@ code:
 - HTML 문서의 스크립트는 앱의 자료를 읽지 못합니다.
 - 라이브러리에 있는 논문은 참고 자료에 두 번 보이지 않습니다.
 ### 결정
-- 2026-10-28 참고 자료에는 PDF · 그림 · 글 문서만 두고 코드 파일은 뺀다(#294).
-- 2026-10-29 참고 자료에는 프로젝트 밖에서 온 것만 둔다. 사용자가 쓴 글은 노트로 둔다.
-- 2026-10-30 참고 자료를 두 묶음으로 나눈다(#316).
-- 2026-11-04 참고 자료의 HTML 문서(발표 슬라이드 · 강의 자료)를 작업 화면에서 연다(#364).
+- **참고 자료에는 PDF · 그림 · 글 문서만 두고 코드 파일은 뺀다.** (2026-10-28)
+  - 출처: #294
+- **참고 자료에는 프로젝트 밖에서 온 것만 둔다. 사용자가 쓴 글은 노트로 둔다.** (2026-10-29)
+- **참고 자료를 두 묶음으로 나눈다.** (2026-10-30)
+  - 출처: #316
+- **참고 자료의 HTML 문서(발표 슬라이드 · 강의 자료)를 작업 화면에서 연다.** (2026-11-04)
+  - 출처: #364
 
 <!-- en -->
 - Reference materials are files that come from outside the project. The app reads the files in the `workbench/materials/` folder and in the folders listed in `sources.materials`.
@@ -80,7 +83,10 @@ code:
 - The scripts in an HTML document cannot read the app's data.
 - A paper in the library does not show twice in reference materials.
 ### Decisions
-- 2026-10-28 Reference materials hold only PDFs, images and text documents; code files are left out (#294).
-- 2026-10-29 Reference materials hold only what comes from outside the project. Text that the user writes goes in notes.
-- 2026-10-30 Reference materials are split into two groups (#316).
-- 2026-11-04 HTML documents in reference materials (slides, lecture materials) open on the work screen (#364).
+- **Reference materials hold only PDFs, images and text documents; code files are left out.** (2026-10-28)
+  - Source: #294
+- **Reference materials hold only what comes from outside the project. Text that the user writes goes in notes.** (2026-10-29)
+- **Reference materials are split into two groups.** (2026-10-30)
+  - Source: #316
+- **HTML documents in reference materials (slides, lecture materials) open on the work screen.** (2026-11-04)
+  - Source: #364

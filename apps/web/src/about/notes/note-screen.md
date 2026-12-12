@@ -53,11 +53,15 @@ figure: NoteToolbarFigure
 - 저장 중 · 충돌 · 실패와 그 해결 버튼을 숨기지 않습니다.
 - 편집할 때도 머리줄의 버튼 자리는 그대로이고, 연필과 눈만 바뀝니다.
 ### 결정
-- 2026-11-04 노트 머리줄은 편집할 때도 버튼 자리를 그대로 두고 연필과 눈만 바꾼다(#370).
-- 2026-11-04 바로 보기에서 `>` 인용을 읽기 화면처럼 왼쪽 선으로 그린다(#365).
-- 2026-11-21 노트 이름에 쓴 수식을 제목 · 카드 · 사이드바에서 그린다(#580).
-- 2026-11-23 터미널을 오른쪽 사이드바에서 빼고 에이전트 대화 창 안에 둔다(#658).
-- 2026-11-28 머리줄에서 시계와 코멘트를 뺀다. 이력은 정보 패널의 시계가, 기록은 오른쪽 레일이 연다.
+- **노트 머리줄은 편집할 때도 버튼 자리를 그대로 두고 연필과 눈만 바꾼다.** (2026-11-04)
+  - 출처: #370
+- **바로 보기에서 `>` 인용을 읽기 화면처럼 왼쪽 선으로 그린다.** (2026-11-04)
+  - 출처: #365
+- **노트 이름에 쓴 수식을 제목 · 카드 · 사이드바에서 그린다.** (2026-11-21)
+  - 출처: #580
+- **터미널을 오른쪽 사이드바에서 빼고 에이전트 대화 창 안에 둔다.** (2026-11-23)
+  - 출처: #658
+- **머리줄에서 시계와 코멘트를 뺀다. 이력은 정보 패널의 시계가, 기록은 오른쪽 레일이 연다.** (2026-11-28)
 
 <!-- en -->
 - All notes use the same screen. In the reading view, the body starts with the title and ends with the cited papers. `$…$` in a note name shows as math in the title, on cards and in the sidebar (11/21).
@@ -88,8 +92,12 @@ figure: NoteToolbarFigure
 - Do not hide Saving, Conflict, Failed and their resolve buttons.
 - While editing, the buttons of the header row stay in place, and only the pencil and the eye change.
 ### Decisions
-- 2026-11-04 The note header row keeps its buttons in place while editing, and only the pencil and the eye change (#370).
-- 2026-11-04 In Live, draw a `>` quote with a line on the left as in the reading view (#365).
-- 2026-11-21 Draw math written in a note name in the title, on cards and in the sidebar (#580).
-- 2026-11-23 Move the terminal from the right sidebar into the agent conversation window (#658).
-- 2026-11-28 Remove the clock and Comment from the header row. The clock in the Info panel opens the history, and the right rail opens the records.
+- **The note header row keeps its buttons in place while editing, and only the pencil and the eye change.** (2026-11-04)
+  - Source: #370
+- **In Live, draw a `>` quote with a line on the left as in the reading view.** (2026-11-04)
+  - Source: #365
+- **Draw math written in a note name in the title, on cards and in the sidebar.** (2026-11-21)
+  - Source: #580
+- **Move the terminal from the right sidebar into the agent conversation window.** (2026-11-23)
+  - Source: #658
+- **Remove the clock and Comment from the header row. The clock in the Info panel opens the history, and the right rail opens the records.** (2026-11-28)

@@ -43,8 +43,10 @@ code:
 - 확인한 노트는 본문이 바뀌므로 다시 확인할 것이 됩니다.
 - 화면을 연 뒤 다른 곳에서 바뀐 노트가 있으면 아무것도 바꾸지 않습니다.
 ### 결정
-- 2026-11-30 링크한 개념노트가 없으면 「아직 없는 노트」 화면을 연다: 이름 · 가리키는 곳 · 만들기 · 비슷한 노트와 「링크를 이 노트로」(#821).
-- 2026-12-11 링크 이름을 견줄 때 기호와 그리스 문자를 지우지 않는다. 기호를 뺀 이름은 비슷한 노트의 순서에만 쓴다(명세 54 · A, #1184).
+- **링크한 개념노트가 없으면 「아직 없는 노트」 화면을 연다: 이름 · 가리키는 곳 · 만들기 · 비슷한 노트와 「링크를 이 노트로」.** (2026-11-30)
+  - 출처: #821
+- **링크 이름을 견줄 때 기호와 그리스 문자를 지우지 않는다. 기호를 뺀 이름은 비슷한 노트의 순서에만 쓴다.** (2026-12-11)
+  - 출처: 명세 54 · A, #1184
 
 <!-- en -->
 - When the user clicks a [[name]] in the body and no concept note has that name, a screen for that name opens. Clicking a name under "Links without a note" in Info does the same.
@@ -71,5 +73,7 @@ code:
 - A reviewed note needs review again, because its body changes.
 - If a note changed elsewhere after the screen opened, nothing is changed.
 ### Decisions
-- 2026-11-30 A linked concept note that does not exist opens the "Not written yet" screen: name, where it is linked from, create, similar notes and "Link to this note" (#821).
-- 2026-12-11 Link names are compared without dropping symbols or Greek letters. The name with symbols dropped is used only to order similar notes (spec 54 · A, #1184).
+- **A linked concept note that does not exist opens the "Not written yet" screen: name, where it is linked from, create, similar notes and "Link to this note".** (2026-11-30)
+  - Source: #821
+- **Link names are compared without dropping symbols or Greek letters. The name with symbols dropped is used only to order similar notes.** (2026-12-11)
+  - Source: spec 54 · A, #1184

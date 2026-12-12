@@ -72,16 +72,29 @@ code:
 - 「읽지 못한 명령」 카드는 사용자만 답합니다.
 - 앱 서버의 열쇠는 서버만 쥐고, 앱이 띄우는 git · 에이전트 · 터미널에 물려주지 않습니다.
 ### 결정
-- 2026-10-28 에이전트 대화의 명령을 하는 일(읽기 · 편집 · 삭제 · 실행 · 웹 보기 · 외부)로 나눈다(#298).
-- 2026-11-26 파일을 고치는 heredoc 명령을 덜 묻는다: `cat` · `python`이 받는 본문은 명령으로 읽지 않는다(#712).
-- 2026-11-26 `cat`으로 쓰는 메모의 글로 막거나 묻지 않고, python 출력을 다른 프로그램이 받는 꼴은 본문을 읽는다(#713).
-- 2026-11-26 `gh`로 읽기만 하는 명령을 「외부」 대신 「웹 보기」로 묻는다(#721).
-- 2026-11-26 값을 알 수 없는 변수가 `find` · `fd` · `git` · `sed`의 인자 맨 앞에 오면 한 번 묻는다(#722). 까닭: `find . $x`가 `-delete`일 수 있다.
-- 2026-11-27 끝까지 읽은 명령만 묻지 않고 지나간다(#725).
-- 2026-11-28 링크를 따라가고, git 내부 쓰기 · 새 주소와 주고받기 · git 설정 쓰기는 묻는다(#768). 까닭: 11/27 앱 전체 보안 검토.
-- 2026-12-02 읽지 못한 명령의 허락 카드는 사용자만 답한다(#971, 사용자 결정).
-- 2026-12-09 이름으로 모르는 git 하위 명령은 읽지 못한 명령이다. 셸이 펼치는 하위 명령(`git "$(echo push)"`) · xargs 가 붙이는 하위 명령 · 별칭으로 앱 고치기 대화의 올리기 막기가 카드 없이 지나갔다(할 일 31 검토).
-- 2026-12-12 git 전역 옵션 뒤의 따옴표 밖 치환은 다시 읽지 못한 명령이다(#1208, 명세 82). 명세 57(#1193)이 치환을 값을 모르는 변수로 보며 이런 줄이 가벼운 「외부」로 내려갔다.
+- **에이전트 대화의 명령을 하는 일(읽기 · 편집 · 삭제 · 실행 · 웹 보기 · 외부)로 나눈다.** (2026-10-28)
+  - 출처: #298
+- **파일을 고치는 heredoc 명령을 덜 묻는다: `cat` · `python`이 받는 본문은 명령으로 읽지 않는다.** (2026-11-26)
+  - 출처: #712
+- **`cat`으로 쓰는 메모의 글로 막거나 묻지 않고, python 출력을 다른 프로그램이 받는 꼴은 본문을 읽는다.** (2026-11-26)
+  - 출처: #713
+- **`gh`로 읽기만 하는 명령을 「외부」 대신 「웹 보기」로 묻는다.** (2026-11-26)
+  - 출처: #721
+- **값을 알 수 없는 변수가 `find` · `fd` · `git` · `sed`의 인자 맨 앞에 오면 한 번 묻는다.** (2026-11-26)
+  - 까닭: `find . $x`가 `-delete`일 수 있다.
+  - 출처: #722
+- **끝까지 읽은 명령만 묻지 않고 지나간다.** (2026-11-27)
+  - 출처: #725
+- **링크를 따라가고, git 내부 쓰기 · 새 주소와 주고받기 · git 설정 쓰기는 묻는다.** (2026-11-28)
+  - 까닭: 11/27 앱 전체 보안 검토.
+  - 출처: #768
+- **읽지 못한 명령의 허락 카드는 사용자만 답한다.** (2026-12-02)
+  - 출처: #971, 사용자 결정
+- **이름으로 모르는 git 하위 명령은 읽지 못한 명령이다. 셸이 펼치는 하위 명령(`git "$(echo push)"`) · xargs 가 붙이는 하위 명령 · 별칭으로 앱 고치기 대화의 올리기 막기가 카드 없이 지나갔다(할 일 31 검토).** (2026-12-09)
+- **git 전역 옵션 뒤의 따옴표 밖 치환은 다시 읽지 못한 명령이다.** (2026-12-12)
+  - 까닭: 명세 57(#1193)이 치환을 값을 모르는 변수로 보며 이런 줄이 가벼운 「외부」로 내려갔다.
+  - 다시 볼 때: 명령 판정이 따옴표 밖 치환의 값을 읽을 수 있게 될 때.
+  - 출처: #1208, 명세 82
 
 <!-- en -->
 - **Sorted by what they do** (10/28): the app sorts commands into **read** (ls, cat, grep, git log, inside the project and registered folders), **edit** (sed -i, mv), **delete** (rm, discarding changes), **run** (python, julia, pnpm test, unknown commands too), **web view** (web search, reading pages, and read-only `gh` commands) and **outside** (outside the folders, git push, writing with `gh`, installing, downloading).
@@ -120,13 +133,26 @@ code:
 - Only the user answers "Command not read" cards.
 - Only the server holds the app server's key; git, agents and terminals the app starts never inherit it.
 ### Decisions
-- 2026-10-28 Agent conversation commands are sorted by what they do (read, edit, delete, run, web view, outside) (#298).
-- 2026-11-26 Ask less for heredoc commands that edit files: bodies `cat` and `python` take are not read as commands (#712).
-- 2026-11-26 Do not block or ask because of text in a memo written with `cat`; read the body when another program takes python's output (#713).
-- 2026-11-26 Read-only `gh` commands ask under "web view" instead of "outside" (#721).
-- 2026-11-26 Ask once when a variable of unknown value comes first in the arguments of `find`, `fd`, `git` or `sed` (#722). Why: `find . $x` could be `-delete`.
-- 2026-11-27 Only commands read fully pass without asking (#725).
-- 2026-11-28 Follow links, and ask before writing git internals, talking to new addresses and writing git settings (#768). Why: the 11/27 security review of the whole app.
-- 2026-12-02 Only the user answers permission cards for commands not read (#971, user decision).
-- 2026-12-09 A git subcommand that is not known by name is a command not read. A subcommand that the shell expands (`git "$(echo push)"`), a subcommand that xargs adds, or an alias let a push pass the app conversation's push block without a card (found in the to-do 31 review).
-- 2026-12-12 An unquoted substitution after a git global option is a command not read again (#1208, spec 82). Spec 57 (#1193) treated the substitution as a variable of unknown value, and such lines fell to a light "outside" card.
+- **Agent conversation commands are sorted by what they do (read, edit, delete, run, web view, outside).** (2026-10-28)
+  - Source: #298
+- **Ask less for heredoc commands that edit files: bodies `cat` and `python` take are not read as commands.** (2026-11-26)
+  - Source: #712
+- **Do not block or ask because of text in a memo written with `cat`; read the body when another program takes python's output.** (2026-11-26)
+  - Source: #713
+- **Read-only `gh` commands ask under "web view" instead of "outside".** (2026-11-26)
+  - Source: #721
+- **Ask once when a variable of unknown value comes first in the arguments of `find`, `fd`, `git` or `sed`.** (2026-11-26)
+  - Why: `find . $x` could be `-delete`.
+  - Source: #722
+- **Only commands read fully pass without asking.** (2026-11-27)
+  - Source: #725
+- **Follow links, and ask before writing git internals, talking to new addresses and writing git settings.** (2026-11-28)
+  - Why: the 11/27 security review of the whole app.
+  - Source: #768
+- **Only the user answers permission cards for commands not read.** (2026-12-02)
+  - Source: #971, user decision
+- **A git subcommand that is not known by name is a command not read. A subcommand that the shell expands (`git "$(echo push)"`), a subcommand that xargs adds, or an alias let a push pass the app conversation's push block without a card (found in the to-do 31 review).** (2026-12-09)
+- **An unquoted substitution after a git global option is a command not read again.** (2026-12-12)
+  - Why: spec 57 (#1193) treated the substitution as a variable of unknown value, and such lines fell to a light "outside" card.
+  - Revisit when: the command verdict can read the value of an unquoted substitution.
+  - Source: #1208, spec 82

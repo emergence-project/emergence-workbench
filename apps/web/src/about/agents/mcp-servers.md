@@ -23,8 +23,8 @@ code:
 - 열쇠 값은 앱이 받아 Claude Code에 넘기기만 하고 앱의 파일 · 응답 · 기록에 남기지 않습니다.
 - API 경로는 `/api/mcp-servers`입니다. `/api/agent-mcp/<열쇠>`는 Codex · Gemini 대화가 쓰는 앱 MCP 입구라 앱 열쇠 없이 열려 있어, 그 아래에 설정 경로를 두지 않습니다.
 ### 결정
-- 2026-12-01 시안 「에이전트 설정 탭 넷」 4절: 대화가 쓰는 도구를 표 하나로(앱 도구 고정 줄 + MCP 서버 + 추가).
-- 2026-12-02 사용자 「바깥 MCP 서버 표도 이어서」.
+- **시안 「에이전트 설정 탭 넷」 4절: 대화가 쓰는 도구를 표 하나로(앱 도구 고정 줄 + MCP 서버 + 추가).** (2026-12-01)
+- **사용자 「바깥 MCP 서버 표도 이어서」.** (2026-12-02)
 
 <!-- en -->
 - **One table** (12/2, mockup "Four agent settings tabs" §4): "Tools conversations use" in Settings › Agents › Agent tools and connections is MCP server | Runs | Used by | Manage. The top row "App tools (this app)" (notes, records, flows, tasks) is fixed and used by every conversation; below it are the user-scope MCP servers in Claude Code on the computer conversations run on (`~/.claude.json`). App conversations have attached all of them since 10/27; now each can be chosen.
@@ -38,5 +38,5 @@ code:
 - Key values only pass through the app to Claude Code; they are not kept in the app's files, replies or records.
 - The API path is `/api/mcp-servers`. `/api/agent-mcp/<key>` is the app MCP entry for Codex and Gemini conversations and is open without the app key, so no settings route lives under it.
 ### Decisions
-- 2026-12-01 mockup "Four agent settings tabs" §4: tools conversations use as one table (fixed app tools row + MCP servers + add).
-- 2026-12-02 user "continue with the outside MCP server table".
+- **mockup "Four agent settings tabs" §4: tools conversations use as one table (fixed app tools row + MCP servers + add).** (2026-12-01)
+- **user "continue with the outside MCP server table".** (2026-12-02)

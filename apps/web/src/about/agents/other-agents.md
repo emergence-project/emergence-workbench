@@ -48,10 +48,13 @@ code:
 - Codex의 연구 대화는 읽기 전용 샌드박스에서 돌고, 쓰기 · 네트워크는 허락을 묻습니다.
 - 메뉴는 그 에이전트가 되는 것만 보입니다(계획 · 되돌리기 · 탐색 하위 에이전트 · 뒤에서 도는 명령은 Claude만).
 ### 결정
-- 2026-10-31 에이전트 대화에 Codex · Gemini를 공통 규약(ACP)으로 잇는다(#338, 사용자 결정 「둘 다, 공통 규약(ACP)으로」).
-- 2026-11-08 설치판에서도 Codex에게 노트 만들기 · 고치기를 맡긴다(#389).
-- 2026-11-08 맥에서도 「ChatGPT로 연결」 하나로 Codex 대화까지 쓴다(#396).
-- 2026-11-09 Codex 대화의 모델 칸이 Opus로 보이던 것과, 막힌 명령 하나로 차례가 취소되던 것을 고친다(#399).
+- **에이전트 대화에 Codex · Gemini를 공통 규약(ACP)으로 잇는다(#338, 사용자 결정 「둘 다, 공통 규약(ACP)으로」).** (2026-10-31)
+- **설치판에서도 Codex에게 노트 만들기 · 고치기를 맡긴다.** (2026-11-08)
+  - 출처: #389
+- **맥에서도 「ChatGPT로 연결」 하나로 Codex 대화까지 쓴다.** (2026-11-08)
+  - 출처: #396
+- **Codex 대화의 모델 칸이 Opus로 보이던 것과, 막힌 명령 하나로 차례가 취소되던 것을 고친다.** (2026-11-09)
+  - 출처: #399
 
 <!-- en -->
 - In a new conversation, pick the agent from Claude, Codex and Gemini in the model menu (10/30). The conversation carries that agent's logo and name (11/9), and once started it stays with that agent (each agent has its own session; use a new conversation for another agent).
@@ -81,7 +84,10 @@ code:
 - Codex research conversations run in a read-only sandbox, and writing or network use asks for permission.
 - Menus show only what that agent can do (Plan, rewind, the search sub-agent and background commands are Claude only).
 ### Decisions
-- 2026-10-31 Codex and Gemini join agent conversations through the common protocol (ACP) (#338, user decision "both, through the common protocol (ACP)").
-- 2026-11-08 Codex creates and edits notes in the installed app too (#389).
-- 2026-11-08 On a Mac too, "Connect with ChatGPT" alone is enough for Codex conversations (#396).
-- 2026-11-09 Fix the model field of Codex conversations showing Opus, and a single blocked command cancelling the turn (#399).
+- **Codex and Gemini join agent conversations through the common protocol (ACP) (#338, user decision "both, through the common protocol (ACP)").** (2026-10-31)
+- **Codex creates and edits notes in the installed app too.** (2026-11-08)
+  - Source: #389
+- **On a Mac too, "Connect with ChatGPT" alone is enough for Codex conversations.** (2026-11-08)
+  - Source: #396
+- **Fix the model field of Codex conversations showing Opus, and a single blocked command cancelling the turn.** (2026-11-09)
+  - Source: #399

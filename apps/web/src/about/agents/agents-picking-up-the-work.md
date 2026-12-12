@@ -43,10 +43,15 @@ code:
 - 결과를 만든 에이전트는 자기 결과를 승인하지 않습니다.
 - 앱 소개는 `.md`로 바꾼 절만 건넵니다.
 ### 결정
-- 2026-10-10 STATUS.md에 노트 상태와 편집 규칙을 보이고 에이전트가 먼저 읽게 한다(#49).
-- 2026-10-15 공통 연구 규칙을 STATUS.md와 MCP rules 도구에 보인다(#97).
-- 2026-10-31 폰은 따로 된 앱 없이 같은 웹 화면을 홈 화면에 더해 쓴다(#342).
-- 2026-11-27 에이전트가 앱 소개를 읽게 pnpm agent:about · MCP about 도구 · 앱 고치기 대화에 관련 절 건네기를 둔다(#772). 까닭: 소개가 앱의 정본이라 고치기 전에 읽어야 합니다.
+- **STATUS.md에 노트 상태와 편집 규칙을 보이고 에이전트가 먼저 읽게 한다.** (2026-10-10)
+  - 출처: #49
+- **공통 연구 규칙을 STATUS.md와 MCP rules 도구에 보인다.** (2026-10-15)
+  - 출처: #97
+- **폰은 따로 된 앱 없이 같은 웹 화면을 홈 화면에 더해 쓴다.** (2026-10-31)
+  - 출처: #342
+- **에이전트가 앱 소개를 읽게 pnpm agent:about · MCP about 도구 · 앱 고치기 대화에 관련 절 건네기를 둔다.** (2026-11-27)
+  - 까닭: 소개가 앱의 정본이라 고치기 전에 읽어야 합니다.
+  - 출처: #772
 
 <!-- en -->
 - **STATUS.md**: the app writes a summary (where the sources of truth are, task list, manuscript and last compile, last 7 days) to each project's `workbench/STATUS.md`. Agents read this first. It is not a source of truth.
@@ -75,7 +80,12 @@ code:
 - The agent that produced a result does not approve its own result.
 - Only sections converted to `.md` are handed over.
 ### Decisions
-- 2026-10-10 STATUS.md shows note states and editing rules, and agents read it first (#49).
-- 2026-10-15 The common research rules show in STATUS.md and the MCP rules tool (#97).
-- 2026-10-31 The phone has no separate app; the user adds the same web screen to the home screen (#342).
-- 2026-11-27 pnpm agent:about, the MCP about tool and handing related sections to Fix-the-app conversations let agents read the About (#772). Why: the About is the app's source of truth, so it must be read before changing anything.
+- **STATUS.md shows note states and editing rules, and agents read it first.** (2026-10-10)
+  - Source: #49
+- **The common research rules show in STATUS.md and the MCP rules tool.** (2026-10-15)
+  - Source: #97
+- **The phone has no separate app; the user adds the same web screen to the home screen.** (2026-10-31)
+  - Source: #342
+- **pnpm agent:about, the MCP about tool and handing related sections to Fix-the-app conversations let agents read the About.** (2026-11-27)
+  - Why: the About is the app's source of truth, so it must be read before changing anything.
+  - Source: #772
