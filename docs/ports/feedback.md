@@ -1,14 +1,14 @@
 ---
 about:
-  - apps/web/src/about/feedback/leaving-feedback.md
-  - apps/web/src/about/feedback/send-to-maintainer.md
-  - apps/web/src/about/feedback/from-chat.md
-  - apps/web/src/about/feedback/overview.md
-  - apps/web/src/about/feedback/work-spec.md
-  - apps/web/src/about/feedback/answers.md
-  - apps/web/src/about/feedback/handling-and-shipping.md
-  - apps/web/src/about/feedback/auto-handling.md
-  - apps/web/src/about/feedback/outside-agents.md
+  - docs/about/feedback/leaving-feedback.md
+  - docs/about/feedback/send-to-maintainer.md
+  - docs/about/feedback/from-chat.md
+  - docs/about/feedback/overview.md
+  - docs/about/feedback/work-spec.md
+  - docs/about/feedback/answers.md
+  - docs/about/feedback/handling-and-shipping.md
+  - docs/about/feedback/auto-handling.md
+  - docs/about/feedback/outside-agents.md
 code:
   - packages/core/src/feedback-buckets.ts
   - packages/core/src/feedback-lessons.ts

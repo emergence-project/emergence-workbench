@@ -1,6 +1,6 @@
 ---
 about:
-  - apps/web/src/about/reading/asking-while-reading.md
+  - docs/about/reading/asking-while-reading.md
 code:
   - packages/core/src/contract/comments.ts
   - packages/core/src/comment-target.ts
