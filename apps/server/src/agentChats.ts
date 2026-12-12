@@ -46,6 +46,7 @@ import { AgentChatsRun } from './agentChatsRun.js'
 
 /** 앱이 직접 받는 명령: 뒤에 아무 말도 없는 /usage */
 const USAGE_COMMAND = /^\/usage$/
+type AnswerMore = { note?: string; mode?: ChatMode; typed?: string | undefined; pressed?: true } // typed = 무거운 카드에 친 문장, pressed = 화면에서 누름(라우트)
 
 export class AgentChats extends AgentChatsRun {
   /** also: 이 프로젝트를 함께 보는 대화(scope.also)도 넣는다 (에이전트 칸 목록, 명세 59) */
@@ -254,7 +255,7 @@ export class AgentChats extends AgentChatsRun {
   }
 
   /** 허락 · 계획 · 시안 카드에 답하기. 거절에는 할 말(note), 계획 승인에는 이어 갈 맡기는 정도(mode), 시안 진행에는 고른 안(choice)을 붙일 수 있다 */
-  answer(id: string, ask: string, a0: AskAnswer, more: { note?: string; mode?: ChatMode; choice?: number; typed?: string | undefined } = {}): Chat {
+  answer(id: string, ask: string, a0: AskAnswer, more: AnswerMore & { choice?: number } = {}): Chat {
     const c = this.must(id)
     const it = c.items.find((x): x is Extract<ChatItem, { kind: 'ask' }> => x.kind === 'ask' && x.id === ask)
     if (it?.mockup) return answerMockup(c, it, a0, more, this.mockupOps())
@@ -286,7 +287,7 @@ export class AgentChats extends AgentChatsRun {
    * 앱이 다시 켜지기 전에 물은 카드에 답하기 (11/28): 기다리던 호출은 앱과 함께 끝났으므로, 같은 세션을 이어 답과 그 사이 바뀐 것을 알린다.
    * 허락이면 글자까지 같은 호출 하나만 다음 차례에서 묻지 않고 통과시킨다(preAllowed). 다른 호출이면 새 카드로 다시 묻는다
    */
-  private answerRestored(c: Stored, it: Extract<ChatItem, { kind: 'ask' }>, a: AskAnswer, more: { note?: string; mode?: ChatMode; typed?: string | undefined }): Chat {
+  private answerRestored(c: Stored, it: Extract<ChatItem, { kind: 'ask' }>, a: AskAnswer, more: AnswerMore): Chat {
     if (more.mode === 'plan') throw new WorkbenchError(400, t('계획을 승인하면 묻기 · 편집 자동 가운데 하나로 이어 갑니다', 'After approving a plan, continue with Ask or Auto edit'))
     if (LIVE.has(c.state)) throw new WorkbenchError(409, t('대화가 이미 다시 일하고 있습니다. 새 카드에 답해 주세요', 'The conversation is working again. Answer the new card'))
     const meta = c.askMeta?.[it.id]
@@ -313,7 +314,8 @@ export class AgentChats extends AgentChatsRun {
     } else if (answer !== 'deny' && meta) c.preAllowed = { match: meta.match, key: meta.key, ...(it.heavy && more.typed && { typed: true as const }) } // 무거운 카드는 친 문장이 있어야 (12/9)
     const prompt = restoredPrompt(it, answer, more.note)
     const text = answer === 'deny' ? t('앱이 다시 켜지기 전에 물은 것을 거절했습니다', 'Declined what it asked before the app restarted') : t('앱이 다시 켜지기 전에 물은 것에 답했습니다. 이어 갑니다', 'Answered what it asked before the app restarted. Continuing')
-    try { return this.send(c.id, { text }, prompt) } catch (e) { undo(); this.touch(c); throw e }
+    // 화면에서 누른 답(pressed)은 업데이트 기다림에 줄 서지 않는다(holdsBack, #940). 중앙의 chat_answer는 줄 선다
+    try { return this.send(c.id, { text, ...(more.pressed && { typed: true as const }) }, prompt) } catch (e) { undo(); this.touch(c); throw e }
   }
 
   /** 도는 동안 보내 기다리는 지시 하나 빼기 (고쳐 쓰려면 빼고 다시 보낸다) */
