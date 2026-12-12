@@ -46,6 +46,7 @@ code:
 - **끝까지 읽은 명령만 묻지 않고 지나갑니다**(11/27, OS 격리 밖의 대화): 자동 · 편집 자동 · 실행을 켠 묻기에서 묻지 않던 명령도, 앱이 끝까지 읽지 못했으면 한 번 묻습니다. 아는 프로그램(읽기 · 편집 · 삭제 · 외부로 나눈 것과 `git` · `pnpm` · `node` · `python3` 같은 개발 도구, 저장소 안의 스크립트)과 아는 셸 문법만으로 된 줄이 읽은 줄입니다.
   - 모르는 프로그램은 「실행 · 이름」으로 묻고 「늘」로 그 프로그램을 허락할 수 있습니다.
   - 그 밖의 줄은 「읽지 못한 명령 · 까닭」으로 그 줄만 한 번 묻습니다: 변수로 정한 프로그램(`$cmd a`), 풀지 못한 치환, 값을 모르는 변수를 옵션 자리나 쓰는 곳에 둔 것(`sort $o f` · `cp a "$dest"`), 다른 프로그램을 바꾸는 환경 변수(`PATH=…` · `GIT_PAGER=…`), 다시 읽히는 글이나 다루지 않는 문법(`eval` · `source` · `alias` · 함수 정의 · `setopt` · zsh 펼침 플래그).
+  - 값을 모르는 변수 때문에 「외부」로 묻는 줄도, 변수 말고 다른 까닭으로 끝까지 못 읽었으면 「읽지 못한 명령 · 까닭」으로 묻습니다(12/12, `git -C $(…) -c a=b log` · `git --exec-path=… log $(…)`). 변수만 모르는 줄(`git log "$x"`)과 밖으로 보내기 · 앱 서버 부르기 카드는 그대로입니다.
   - `cat` · `git` · `python3` 등이 받는 따옴표 붙은 heredoc 본문은 자료라서 읽지 않습니다(커밋 메시지의 It's 같은 글로 묻지 않게). `python3 -c`의 코드처럼 프로그램이 받는 글 속은 읽지 않습니다. 이미 묻거나 막는 판정은 그대로라, 이 검사로 가벼워지는 줄은 없습니다.
   - 「읽지 못한 명령」 카드는 사용자만 답합니다(12/2 사용자 결정): 중앙의 `chat_answer`는 거절되고, 작업 현황의 내 차례에 보입니다([중앙이 하는 것과 남기는 것](#/about/agents/central-rules)).
 - **경로는 글자와 실제 자리 둘 다로 봅니다**(11/27 보안 검토): 앱은 명령의 경로를 적힌 글자로도, 이 컴퓨터의 파일로도 보고 둘 다 안이어야 안으로 칩니다. 프로젝트 안의 링크는 따라갑니다(링크가 홈의 열쇠나 다른 폴더를 가리키면 그곳으로, 대상이 없는 링크는 밖으로 봅니다).
@@ -90,6 +91,10 @@ code:
 - **읽지 못한 명령의 허락 카드는 사용자만 답한다.** (2026-12-02)
   - 출처: #971, 사용자 결정
 - **이름으로 모르는 git 하위 명령은 읽지 못한 명령이다. 셸이 펼치는 하위 명령(`git "$(echo push)"`) · xargs 가 붙이는 하위 명령 · 별칭으로 앱 고치기 대화의 올리기 막기가 카드 없이 지나갔다(할 일 31 검토).** (2026-12-09)
+- **git 전역 옵션 뒤의 따옴표 밖 치환은 다시 읽지 못한 명령이다.** (2026-12-12)
+  - 까닭: 명세 57(#1193)이 치환을 값을 모르는 변수로 보며 이런 줄이 가벼운 「외부」로 내려갔다.
+  - 다시 볼 때: 명령 판정이 따옴표 밖 치환의 값을 읽을 수 있게 될 때.
+  - 출처: #1208, 명세 82
 
 <!-- en -->
 - **Sorted by what they do** (10/28): the app sorts commands into **read** (ls, cat, grep, git log, inside the project and registered folders), **edit** (sed -i, mv), **delete** (rm, discarding changes), **run** (python, julia, pnpm test, unknown commands too), **web view** (web search, reading pages, and read-only `gh` commands) and **outside** (outside the folders, git push, writing with `gh`, installing, downloading).
@@ -102,6 +107,7 @@ code:
 - **Only commands read fully pass without asking** (11/27, conversations outside OS isolation): in Auto, Auto edit, and Ask with running allowed, a command that would not ask still asks once if the app could not read it fully. A line made only of known programs (those sorted into read, edit, delete and outside, development tools such as `git`, `pnpm`, `node` and `python3`, and scripts in the repository) and known shell syntax is a read line.
   - An unknown program asks as "Run · name", and "Always" can allow that program.
   - Any other line asks once, for that line only, as "Command not read · reason": a program set by a variable (`$cmd a`), a substitution that could not be resolved, a variable of unknown value in an option or write position (`sort $o f`, `cp a "$dest"`), environment variables that change another program (`PATH=…`, `GIT_PAGER=…`), and text read again or syntax not handled (`eval`, `source`, `alias`, function definitions, `setopt`, zsh expansion flags).
+  - A line that asks as "outside" because of a variable of unknown value also asks as "Command not read · reason" when something other than the variable kept the app from reading it fully (12/12, `git -C $(…) -c a=b log`, `git --exec-path=… log $(…)`). A line whose only unknown is a variable (`git log "$x"`) and the sending-outside and app-server cards stay as they are.
   - A quoted heredoc body that `cat`, `git`, `python3` and the like take is data and is not read (so text like It's in a commit message does not ask). Text a program takes, like the code of `python3 -c`, is not read either. Checks that already ask or block stay as they are, so no line becomes lighter through this check.
   - Only the user answers "Command not read" cards (12/2 user decision): Central's `chat_answer` is refused, and the card shows under Your turn in Work status ([What Central does and leaves](#/about/agents/central-rules)).
 - **Paths are checked as written and where they really point** (11/27 security review): the app looks at a command's paths both as written text and as files on this computer, and counts them inside only when both are inside. Links inside the project are followed (a link to keys in the home folder or to another folder counts as that place; a link to nothing counts as outside).
@@ -146,3 +152,7 @@ code:
 - **Only the user answers permission cards for commands not read.** (2026-12-02)
   - Source: #971, user decision
 - **A git subcommand that is not known by name is a command not read. A subcommand that the shell expands (`git "$(echo push)"`), a subcommand that xargs adds, or an alias let a push pass the app conversation's push block without a card (found in the to-do 31 review).** (2026-12-09)
+- **An unquoted substitution after a git global option is a command not read again.** (2026-12-12)
+  - Why: spec 57 (#1193) treated the substitution as a variable of unknown value, and such lines fell to a light "outside" card.
+  - Revisit when: the command verdict can read the value of an unquoted substitution.
+  - Source: #1208, spec 82
