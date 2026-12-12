@@ -5,7 +5,7 @@
 // 다시 볼 날이 된 실험 · 규칙 줄(12/1 사용자 결정 「둘 다 해도 돼」)은 소식이다: 주황에 들지 않고 배너도 없으며, 읽으면 빠진다(실험 단계는 날짜로 조르지 않는다, 11/29)
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { LIBRARY_RID, userTurn } from '@rw/core'
+import { LIBRARY_RID, conceptOfRecord, userTurn } from '@rw/core'
 import type { RecordTidy, RecordTurn } from '@rw/core/contract/comments'
 import type { RuleRow } from '@rw/core/contract/rules'
 import { api, APP_RID, CENTRAL_RID, type ChatRow, type FeedbackItem, type ProjectIssues } from './api'
@@ -122,7 +122,7 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
     act: { icon: Icon.update, tip: t('지금 다시 켜기 — 일하는 대화는 다시 켜진 뒤 이어 감', 'Restart now — working conversations resume after the restart'), disabled: update.busy, run: () => void restartFromNotice() },
   })
   for (const r of records) {
-    const concept = r.rid === LIBRARY_RID && r.target.startsWith('concept-') ? r.target.slice('concept-'.length) : null
+    const concept = r.rid === LIBRARY_RID ? conceptOfRecord(r.target, r.source) : null
     need.push({ key: `record:${r.rid}:${r.target}:${r.id}`, kind: r.kind === '지시' ? 'order' : 'question', need: true, at: recordAt(r.id), place: r.rid, text: oneLine(r.body),
       open: () => go(r.rid === LIBRARY_RID ? (concept ? { page: 'library', topic: concept } : { page: 'library' }) : { page: 'records', rid: r.rid }) })
   }

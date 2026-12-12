@@ -1,11 +1,31 @@
+import { conceptIdOfFile, isLegacyConceptId } from './concept-id.js'
+import { sha256Hex } from './sha256.js'
+
 /**
  * 지식 라이브러리를 연구 저장소와 같은 기록 장치로 다룰 때 쓰는 이름 (10/18 결정 "지식 라이브러리도 같은 장치로").
  * 기록 API(/api/researches/:rid/comments …)의 rid 자리에 넣으면 라이브러리의 .workbench/comments/를 읽고 쓴다. 연구 id는 [a-z0-9-]라 겹치지 않는다
  */
 export const LIBRARY_RID = '_library'
 
-/** 개념노트의 기록 대상 이름 (라이브러리 .workbench/comments/concept-<id>.md) */
-export const conceptRecordTarget = (id: string): string => `concept-${commentTargetSlug(id)}`
+/**
+ * 개념노트의 기록 대상 이름 (라이브러리 .workbench/comments/concept-<대상>.md).
+ * 예전 id(영문 · 숫자 이름)는 `concept-<id>` 그대로다. 경로 id(하위 폴더 · 한글 · 공백, 명세 86)는 글자를 바꾸면 겹칠 수 있어
+ * `concept-<영문 슬러그>-<id의 sha256 앞 8자>`로 한다. 원래 경로는 기록 파일의 rw-source 줄에 남는다
+ */
+export const conceptRecordTarget = (id: string): string => {
+  if (isLegacyConceptId(id) && id.length <= 160 && !id.includes('..')) return `concept-${id}`
+  const slug = id.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/\.{2,}/g, '_').replace(/^[_.-]+|[_.-]+$/g, '').slice(0, 100)
+  return `concept-${slug ? `${slug}-` : ''}${sha256Hex(id).slice(0, 8)}`
+}
+
+/**
+ * 개념노트 기록이 가리키는 노트 id. 기록 파일의 rw-source(노트 파일, 라이브러리 기준 경로)가 정본이고,
+ * 없으면 대상 이름(concept-<id>)에서 읽는다: 영문 · 숫자 id는 맞고, 해시를 붙인 이름은 rw-source 없이는 맞지 않는다. 개념노트 기록이 아니면 null
+ */
+export const conceptOfRecord = (target: string, source?: string | null): string | null => {
+  if (!target.startsWith('concept-')) return null
+  return (source ? conceptIdOfFile(source) : null) ?? (target.slice('concept-'.length) || null)
+}
 
 /** 라이브러리 논문의 기록 대상 이름 (라이브러리 .workbench/comments/paper-<bib 키>.md, 11/29 「논문 정리를 기록으로」). 원래 키는 그 파일의 rw-source(<키>.pdf)에 남는다 */
 export const paperRecordTarget = (key: string): string => `paper-${commentTargetSlug(key)}`

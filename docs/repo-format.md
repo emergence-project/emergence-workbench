@@ -457,9 +457,10 @@ euler-check.svg:
 
 | 경로 | 무엇 |
 |---|---|
-| `concepts/<id>.md` | 개념노트 (§10.1) |
+| `concepts/<id>.md` | 개념노트 (§10.1). 새 노트는 여기에 만든다 |
+| `<아무 폴더>/<이름>.md` | 개념노트 (12/12~, 아래 「노트로 읽는 범위」). id는 라이브러리 안 경로에서 `.md`를 뺀 것이다 |
 | `concepts/<id>.memo.md` | 옛 개념노트 메모(10/18 전, 앱은 더 읽지 않음). 머리말 없는 자유 Markdown. `pnpm library:memos <라이브러리> --apply`가 기록 카드로 옮기고(제목 줄은 굵은 글로, 제목만 있는 절은 버린다) 원래 파일은 `.workbench/.trash/concept-memos/`로 보낸다 |
-| `.workbench/comments/concept-<id>.md` | 개념노트 기록 (§10.5, 10/18~): 연구 저장소 기록(§6)과 같은 형식. 기록 폴더는 점 폴더다(아래) |
+| `.workbench/comments/concept-<id>.md` | 개념노트 기록 (§10.5, 10/18~): 연구 저장소 기록(§6)과 같은 형식. 기록 폴더는 점 폴더다(아래). 경로 id는 `concept-<영문 슬러그>-<id의 sha256 앞 8자>.md` |
 | `concepts/<id>.tex` | 옛 LaTeX 개념노트 (블록 머리 형식). 같은 id의 `.md`가 있으면 숨김 |
 | `concepts/macros.tex` | 공용 매크로 |
 | `concepts/attachments/` | 개념노트 그림 |
@@ -481,6 +482,12 @@ euler-check.svg:
 - 12/12 전의 자리는 `workbench/`였다. 앱은 켤 때와 라이브러리 기록을 읽고 쓸 때, `pnpm agent:answer`는 쓰기 전에 옛 자리의 파일을 `.workbench/`의 같은 자리로 옮긴다(`libraryRecordsDir.ts`). 다른 컴퓨터의 옛 앱이 옛 자리에 다시 쓰면 다음에 또 옮긴다.
 - 새 자리에 같은 글이 있으면 옛 것만 지운다. 기록 파일(`comments/*.md`)이 양쪽에 다르게 있으면 새 자리에 없는 카드(id)만 덧붙인다. 같은 id의 카드는 새 자리의 것을 둔다. 그 밖의 파일이 서로 다르면 옛 자리에 두고 서버 기록에 경고를 남긴다.
 - `pnpm agent:records`는 아무것도 옮기지 않는다. 옛 자리에만 기록이 있으면 그곳을 읽는다.
+
+노트로 읽는 범위(12/12, 명세 86 PR 2): 라이브러리 안의 모든 `.md`가 개념노트다. 그래서 옵시디언 볼트의 하위 폴더 · 한글 · 공백 이름 노트도 그대로 노트가 된다.
+
+- id: `concepts/` 바로 아래의 영문 · 숫자 이름(`[A-Za-z0-9][A-Za-z0-9._-]*`)은 예전처럼 파일 이름이 id다. 그 밖은 라이브러리 안 경로에서 `.md`를 뺀 것(`topology/Lie group`)이다. 맨 위의 영문 · 숫자 이름 노트는 `concepts/`에 같은 이름이 없을 때만 읽는다.
+- 빼는 것: 점으로 시작하는 폴더 · 파일, 맨 위와 `concepts/`의 `README.md`, 맨 위의 `AGENTS.md` · `CLAUDE.md`, 앱 폴더 `preamble/` · `study/` · `figures/` · `pdfs/` · `papers/` · `comments/` · `workbench/`, `concepts/attachments/`, 옆 메모 `*.memo.md`, 다른 git 저장소(`.git`이 든 폴더), 앱에 등록한 프로젝트 폴더.
+- 읽지 않은 노트 꼴 파일(id가 겹치거나 id가 될 수 없는 이름)은 지식 화면이 알린다.
 
 옵시디언 볼트로 쓸 때의 권장 배치: 작업 폴더(`<문서>/EmergenceWorkbench/`)를 볼트로 열고, 그 안에 라이브러리와 프로젝트 폴더를 나란히 둔다. 라이브러리와 프로젝트는 저마다 git 저장소이고, 작업 폴더는 git 저장소가 아니다. 다른 배치도 된다: 앱은 볼트의 뿌리를 가정하지 않는다. 볼트에 든 프로젝트의 `workbench/`는 옵시디언 설정의 Excluded files로 숨긴다.
 
@@ -529,7 +536,7 @@ checked:
 
 ### 10.5 개념노트 기록 (2026-10-18 "지식 라이브러리도 같은 장치로")
 
-개념노트의 메모 · 할 일 · 질문 · 지시는 (논문 기록 §10.3과 함께) 연구 저장소 기록(§6)과 같은 형식으로 `<라이브러리>/.workbench/comments/concept-<개념노트 id>.md`에 둔다. 개념노트 하나에 파일 하나이고, 카드는 그 파일 안에 쌓인다. 첫 줄 머리는 `# 코멘트 · 개념노트 <제목>`, 원문은 `<!-- rw-source: concepts/<id>.md -->`이며, 고른 글의 줄 번호는 머리말을 센 파일 줄 번호다.
+개념노트의 메모 · 할 일 · 질문 · 지시는 (논문 기록 §10.3과 함께) 연구 저장소 기록(§6)과 같은 형식으로 `<라이브러리>/.workbench/comments/concept-<개념노트 id>.md`에 둔다. 개념노트 하나에 파일 하나이고, 카드는 그 파일 안에 쌓인다. 첫 줄 머리는 `# 코멘트 · 개념노트 <제목>`, 원문은 `<!-- rw-source: <노트 파일> -->`(예전 id는 `concepts/<id>.md`)이며, 해시를 붙인 기록 이름의 노트 id는 이 줄에서 읽는다.  고른 글의 줄 번호는 머리말을 센 파일 줄 번호다.
 
 - 앱 API는 연구 기록과 같은 `/api/researches/:rid/comments…`에 rid 자리로 `_library`(`LIBRARY_RID`)를 넣는다. MCP 기록 도구(`list_records` · `read_records` · `answer_record` · `add_record`)도 `project: _library`로 같고, 앱 서버 없이는 `pnpm agent:records <라이브러리 폴더>` · `pnpm agent:answer <라이브러리 폴더> …`.
 - 연구 저장소와 같은 장치가 돈다: 기록을 쓰면 30초 뒤 `.workbench/comments`(와 있으면 `.workbench/log`)와 옛 자리 `workbench/comments` · `workbench/log`만 올리고, 10분마다 받으며, 설정 › 에이전트의 지시 처리가 라이브러리의 지시도 맥의 Claude에게 넘긴다(작업 폴더는 라이브러리, 규칙은 라이브러리 `AGENTS.md`).
