@@ -163,7 +163,11 @@ describe('install.sh 언어', { skip: noZsh }, () => {
   })
 })
 
-/** common.sh를 source하고 fn을 돌린다. bins는 { 폴더 이름: node 판 } : 그 폴더에 판만 찍는 가짜 node를 둔다 */
+/**
+ * common.sh를 source하고 fn을 돌린다. bins는 { 폴더 이름: node 판 } : 그 폴더에 판만 찍는 가짜 node를 둔다
+ * @param {string} fn
+ * @param {{ bins?: Record<string, number>, path?: string[], env?: Record<string, string> }} [opts]
+ */
 function runCommon(fn, { bins = {}, path: pathDirs = [], env = {} } = {}) {
   const root = tmp()
   for (const [dir, major] of Object.entries(bins)) {
