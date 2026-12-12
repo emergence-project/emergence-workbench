@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { accountApi, githubRepos, googleApi, setupApi, type AccountSyncView, type AccountView, type GitHubRepoItem, type GitHubRepoList, type PersonView, type SetupView } from './api'
+import { accountApi, githubRepos, googleApi, setupApi, type AccountSyncView, type AccountView, type AgentKind, type GitHubRepoItem, type GitHubRepoList, type PersonView, type SetupView } from './api'
 import { Card, CardLabel, CardTurn } from './parts/Card'
 import { Dialog } from './parts/Dialog'
 import { ElsewhereHomeCard, ElsewhereSection } from './ElsewhereProjects'
@@ -14,11 +14,13 @@ import { qk } from './queries'
 import { go, href } from './router'
 import type { UiSettings } from '@rw/core'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { AGENT_NAME, useAgentKinds } from './AgentPick'
 
 /**
  * 시작 준비 (10/20 15:35 피드백 "공개한 앱을 누가 받아도 바로 쓸 수 있게", 10/21 시안대로):
  * 계정을 꼭 할 것(커밋 이름 · 내 이름과 소속 · 첫 프로젝트)과 연결(GitHub · 개인 저장소 · TeX · 에이전트 · 구글. 12/1에 이름을 「선택」에서 바꿈) 목록으로 보인다.
  * GitHub 로그인은 10/30 "누구나 쓰는 공개 앱"부터 선택: 「새로 만들기」로 GitHub 없이 시작할 수 있다.
+ * 「AI 연결」(12/12, 명세 85)은 꼭 할 것: 에이전트 하나라도 깔리고 로그인했으면(앱에 넣은 Gemini 키 포함) 끝. Claude 구독이 없어도 ChatGPT · Gemini 키 · Claude API 키로 시작한다.
  * 점 색은 상태 색 그대로: 청록 됨, 주황 할 차례, 회색 고리 선택(안 해도 됨). 홈은 꼭 할 것이 남았을 때만 카드 하나.
  * GitHub는 앱 안에서 로그인한다(기기 코드, 11/8). 이 컴퓨터의 gh · 키체인 로그인이 있으면 그것도 쓴다.
  */
@@ -27,18 +29,28 @@ export function useSetup() {
   const github = useQuery({ queryKey: qk.githubRepos, queryFn: githubRepos })
   const people = usePeople()
   const me = useMe(people.data)
+  const kinds = useAgentKinds()
   const s = setup.data
+  const ai = aiReady(kinds)
   // 내려받은 앱은 git 설정이 비어 있어도 앱이 대신 적으므로(gitAuto) 할 일로 세지 않는다
   const gitOk = !!(s?.git.name && s.git.email) || !!s?.gitAuto
   const meOk = !!(me?.name && me.affiliations.length)
   const must = [
     { key: 'git', ok: gitOk, label: t('커밋에 적힐 이름', 'Name on commits') },
     { key: 'me', ok: meOk, label: t('내 이름·소속', 'Your name and affiliation') },
+    { key: 'ai', ok: ai.length > 0, label: t('AI 연결', 'AI connection') },
     { key: 'project', ok: (s?.projects ?? 0) > 0, label: t('첫 프로젝트', 'First project') },
   ]
-  const loaded = !!s && !!github.data && !!people.data
-  return { setup, github, people: people.data, me, must, done: must.filter((m) => m.ok).length, loaded }
+  const loaded = !!s && !!github.data && !!people.data && !!kinds
+  return { setup, github, people: people.data, me, must, done: must.filter((m) => m.ok).length, loaded, ai }
 }
+
+/** 대화에 쓸 수 있는 에이전트: 깔리고 로그인한 것 (로그인을 모르면 깔린 것도). 목록을 아직 못 받았으면 빈 목록 */
+export function aiReady(kinds: { id: AgentKind; installed: boolean; login?: boolean }[] | undefined): AgentKind[] {
+  return (kinds ?? []).filter((k) => k.installed && k.login !== false).map((k) => k.id)
+}
+const COUNT = ['하나', '둘', '셋', '넷']
+const LEFT = ['하나가', '둘이', '셋이', '넷이']
 
 /** 설정 › 에이전트의 MCP 연결 줄 수: Claude 앱 · Claude Code · Codex (AgentSettings.tsx, 11/8 Claude 앱을 더함) */
 export const AGENT_ROWS = 3
@@ -63,7 +75,7 @@ const Edit = ({ label, onClick }: { label: string; onClick(): void }) =>
   <IconButton data-tip={label} aria-label={label} onClick={onClick}>{Icon.pencil}</IconButton>
 
 export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message: string): void; onUiRestored(ui: UiSettings): void; /** 연결 절 줄 카드의 맨 아래 줄 (계정 화면의 「에이전트 계정」, 12/1) */ last?: ReactNode }) {
-  const { setup, github, people, me, must, done } = useSetup()
+  const { setup, github, people, me, must, done, ai } = useSetup()
   const multi = useMultiDevice()
   const sync = useQuery({ queryKey: qk.account, queryFn: accountApi.get }).data?.sync ?? null
   const client = useQueryClient()
@@ -80,7 +92,7 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
       <div className="setup-ready" data-ui="시작 준비 요약">
         <span className="set-name" data-toc="2">{t('시작 준비', 'Getting started')} {left.length ? <b className="setup-left" data-toc-skip>{done} / {must.length}</b> : <b className="setup-all" data-toc-skip><span className="g solved" role="img" aria-label={t('됨', 'Done')} />{done} / {must.length}</b>}</span>
         <span className="setup-desc">{left.length
-          ? t(`꼭 할 것 ${['하나', '둘', '셋'][must.length - 1]} 중 ${['하나가', '둘이', '셋이'][left.length - 1]} 남았습니다. 연결은 쓰고 싶을 때만.`, `${left.length} of ${must.length} required steps left. Connections only if you want them.`)
+          ? t(`꼭 할 것 ${COUNT[must.length - 1]} 중 ${LEFT[left.length - 1]} 남았습니다. 연결은 쓰고 싶을 때만.`, `${left.length} of ${must.length} required steps left. Connections only if you want them.`)
           : t('꼭 할 것을 모두 마쳤습니다. 연결은 쓰고 싶을 때만.', 'All required steps are done. Connections only if you want them.')}</span>
       </div>
 
@@ -102,6 +114,17 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
           action={people && <Edit label={t('수정', 'Edit')} onClick={() => setEditing('me')} />}>
           {me?.name ? <><b>{me.name}</b>{me.affiliations.length ? ` · ${me.affiliations[0]}` : t(' · 소속 없음', ' · no affiliation')}. </> : t('비어 있음. ', 'Empty. ')}
           {t('원고 저자, 코멘트 작성자, ', 'Used as manuscript author, comment author, and on ')}<TextButton className="in-text" onClick={() => go({ page: 'network' })}>{t('네트워킹', 'Networking')}</TextButton>{t(' 내 페이지가 함께 씁니다.', ' (your page).')}
+        </Row>
+        <Row ok={ai.length > 0} name={t('AI 연결', 'AI connection')} sub={t('에이전트 대화 · 질문 답변', 'agent conversations, answers to questions')} ui="AI 연결"
+          action={ai.length > 0 && <TextButton className="solo nowrap" data-ui="AI 계정 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 계정에서 관리 ›', 'Manage in Agent accounts ›')}</TextButton>}>
+          {ai.length > 0
+            ? <>{t(`${ai.map((a) => AGENT_NAME[a]).join(' · ')} 쓸 수 있음. `, `${ai.map((a) => AGENT_NAME[a]).join(', ')} ready. `)}{t('하나만 있어도 됩니다.', 'One is enough.')}</>
+            : <>{t('AI 계정 하나를 연결하면 에이전트 대화를 시작합니다. Claude 구독이 없어도 됩니다.', 'Connect one AI account to start agent conversations. No Claude subscription needed.')}
+              <span className="setup-ai-picks">
+                <TextButton className="in-text" data-ui="ChatGPT로 연결" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('ChatGPT로 연결', 'Connect ChatGPT')}</TextButton>
+                {' · '}<TextButton className="in-text" data-ui="Gemini API 키 넣기" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('Gemini API 키 넣기', 'Add a Gemini API key')}</TextButton>
+                {' · '}<TextButton className="in-text" data-ui="Claude API 키 넣기" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('Claude API 키나 콘솔 계정', 'Claude API key or Console account')}</TextButton>
+              </span></>}
         </Row>
         <Row ok={(s?.projects ?? 0) > 0} name={t('첫 프로젝트', 'First project')} ui="첫 프로젝트">
           {s && s.projects > 0 ? t(`${s.projects}개 등록됨. `, `${plural(s.projects, 'project', 'projects')} registered. `) : t('아직 없음. ', 'None yet. ')}
@@ -375,6 +398,9 @@ const subjectParticle = (word: string) => {
   return c >= 0 && c < 11172 && c % 28 !== 0 ? '이' : '가'
 }
 
+/** 문장 가운데 쓰는 이름: 첫 글자만 소문자로, AI 같은 약어는 그대로 */
+export const lowerFirst = (s: string) => (/^[A-Z]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1))
+
 /** 홈의 시작 준비 카드: 꼭 할 것이 남았을 때만 (10/21 시안 "후 · 홈 첫 화면") */
 export function SetupHomeCard() {
   const { must, done, loaded, setup } = useSetup()
@@ -386,7 +412,7 @@ export function SetupHomeCard() {
     <Card className="setup-home" data-ui="시작 준비 카드"
       top={<><CardTurn /><CardLabel>{t('시작 준비', 'Getting started')}</CardLabel><span className="kcard-m">{done} / {must.length}</span></>}
       bottom={<TextButton onClick={() => go({ page: 'account' })}>{t('계정 열기', 'Open Account')}</TextButton>}>
-      <p className="setup-desc">{t(`${left.map((m) => m.label).join(', ')}${subjectParticle(left[left.length - 1]!.label)} 남았습니다.`, `Left: ${left.map((m) => m.label.toLowerCase()).join(', ')}.`)}</p>
+      <p className="setup-desc">{t(`${left.map((m) => m.label).join(', ')}${subjectParticle(left[left.length - 1]!.label)} 남았습니다.`, `Left: ${left.map((m) => lowerFirst(m.label)).join(', ')}.`)}</p>
     </Card>
     <ElsewhereHomeCard setup={setup.data} />
   </>)
