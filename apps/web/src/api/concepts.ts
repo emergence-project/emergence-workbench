@@ -1,5 +1,5 @@
 // ---------- 개념노트 (Markdown, shared-library/concepts/*.md, 서버 conceptNotes.ts) ----------
-import type { ConceptBib, ConceptBrief, ConceptSearch, ConceptLinks, ConceptList, ConceptMacros, ConceptMd, ConceptResolved, ConceptRows, ConceptSources, ConceptSubjects, ConceptUsage, ConceptBodyBody, ConceptCheck, ConceptIssue, ConceptSort, ConceptMissing, ConceptRelinkBody, ConceptRelinked, ConceptRelinkUndoBody, ConceptRelinkUndone } from '@rw/core/contract/concepts'
+import type { ConceptBib, ConceptBrief, ConceptSearch, ConceptLinks, ConceptList, ConceptMacros, ConceptMd, ConceptResolved, ConceptRows, ConceptSources, ConceptSubjects, ConceptUsage, ConceptBodyBody, ConceptCheck, ConceptIssue, ConceptSort, ConceptMissing, ConceptRelinkBody, ConceptRelinked, ConceptRelinkUndoBody, ConceptRelinkUndone, ConceptTitleBody } from '@rw/core/contract/concepts'
 import { enc, json, req, send } from './http'
 import type { FileLastChange } from '@rw/core/contract/history'
 import type { LibraryGitPlan, LibraryGitStarted, LibraryRepo } from '@rw/core/contract/library'
@@ -13,6 +13,8 @@ export const conceptsApi = {
   sources: (id: string) => req(`/api/concepts/${enc(id)}/sources`).then((r) => json<ConceptSources>(r)),
   macros: () => req('/api/concepts/macros').then((r) => json<ConceptMacros>(r)),
   /** 사용자 확인 고르기: 표시 없음 · 검토 예정 · 확인함 */
+  /** 제목 되돌리기 (명세 83): 바꾸기 전 별칭을 그대로 돌려놓는다. 제목 바꾸기는 docs/head로 한다 (명세 70) */
+  setTitle: (id: string, title: string, baseHash: string, aliases?: string[]) => req(`/api/concepts/${enc(id)}/title`, send('POST', { title, baseHash, ...(aliases && { aliases }) } satisfies ConceptTitleBody)).then((r) => json<ConceptMd>(r)),
   assetUrl: (name: string) => `/api/concepts/asset?name=${enc(name)}`,
   /** 색인에서 한 쪽씩 (노트가 수만 개여도 전체를 받지 않는다) */
   list: (q: ConceptListQuery) => req(`/api/concepts/list?${listQs(q)}`).then((r) => json<ConceptList>(r)),

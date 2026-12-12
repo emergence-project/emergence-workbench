@@ -129,9 +129,9 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   // 잠금 · 사용자 확인은 노트 문서 머리말 경로(PATCH /api/researches/_library/docs/head, 명세 70)가 맡는다
   /** 제목 바꾸기 (명세 58, 머리줄 제목). 도구줄 이름 고치기는 docs/head가 같은 일을 한다: 옛 제목은 별칭으로 남긴다. 다른 노트가 이미 쓰는 이름이면 바꾸지 않는다 */
   app.post<{ Params: { id: string } }>('/api/concepts/:id/title', replies(C.ConceptMd), async (req): Promise<C.ConceptMd> => {
-    const { title, baseHash } = parseBody(C.ConceptTitleBody, req.body)
+    const { title, baseHash, aliases } = parseBody(C.ConceptTitleBody, req.body)
     assertConceptTitleFree(index().resolve(title), req.params.id, title)
-    const out = setConceptTitle(registry.libraryPath, req.params.id, title, baseHash)
+    const out = setConceptTitle(registry.libraryPath, req.params.id, title, baseHash, aliases)
     ctx.conceptIndex()?.invalidate()
     return out
   })

@@ -39,7 +39,8 @@ code:
 - 내 저자 정보는 본체입니다. 사람 목록이나 새 논문을 꺼도 남습니다.
 - 구글 정보는 빈 칸만 채웁니다. 적어 둔 값을 덮어쓰지 않습니다.
 ### 결정
-- 2026-10-22 구글 로그인으로 사용자의 이름 · 이메일 · 사진을 채우고 네트워킹에 연구자로 등록한다(#242).
+- **구글 로그인으로 사용자의 이름 · 이메일 · 사진을 채우고 네트워킹에 연구자로 등록한다.** (2026-10-22)
+  - 출처: #242
 
 <!-- en -->
 - Note authors are picked as person cards on My page ("Me"), and the user marks the corresponding author. The order is set at export.
@@ -62,4 +63,5 @@ code:
 - The user's author details are core. They stay when the list of people or new papers is turned off.
 - Google details fill only empty fields. They do not overwrite values the user wrote.
 ### Decisions
-- 2026-10-22 Signing in with Google fills the user's name, email and photo and adds them to Networking as a researcher (#242).
+- **Signing in with Google fills the user's name, email and photo and adds them to Networking as a researcher.** (2026-10-22)
+  - Source: #242

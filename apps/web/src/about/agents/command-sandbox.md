@@ -33,13 +33,13 @@ code:
 - 막을 때는 까닭과 대신 쓸 것을 에이전트에게 함께 돌려줍니다. 대신 쓸 도구는 실제로 있는 이름만 적습니다.
 - 권한은 단순하게 둡니다(12/2): 절대 안 되는 것만 막고 나머지는 넓게 둡니다. 벽이 필요하면 명령 글자 판정을 키우지 않고 OS 격리(`agentSandbox.ts`)로 세웁니다. 오탐을 줄이려고 판정에 예외를 덧붙이지 않습니다(예외마다 새 우회가 생겼습니다, #947).
 ### 결정
-- 2026-11-27 사용자 결정 「격리로」: 판정이 놓친 명령도 폴더 밖을 쓰거나 비밀을 읽지 못하게 OS가 가둔다.
-- 2026-12-01 이 컴퓨터로 가는 연결을 묻지 않고 닫음: 시험에서 「내부 네트워크 · 127.0.0.1」을 한 번 허락하면 그 대화 내내 모든 포트가 물음 없이 열렸다.
-- 2026-12-01 사용자 요구 「에이전트가 안 되는 시도를 하면서 토큰을 낭비하지 못하게」: 격리에 막힐 `curl`은 돌리기 전에 거절하고 대안을 알린다.
-- 2026-12-02 사용자 결정 「권한을 좁게 잡기보다 절대 안 되는 것을 위주로 막고, 단순하게」: 중앙 대화도 격리 안에 넣는다. 중앙의 `gh`는 격리 밖으로 빼지 않고 서버 도구(`gh_read`)로만 읽는다.
-- 2026-12-02 사용자 결정 「최소 · 필수 안전장치만. 일반적인 에이전트 앱들이 하는 것 이상의 보안은 하지 마」 · 「일반 앱과 같게」: 격리 안의 명령은 묻지 않고, 절대 금지 · 계획 승인 전 · 반드시 실패하는 줄만 거절한다. 안내도 한 줄로 줄였다.
-- 2026-12-02 사용자 결정 Q4 「대화 자신의 도구 출력 읽기를 돈 · 계정에서 빼고, 로그인 파일은 격리에서도 OS 수준으로 막음」: 격리는 계정 폴더를 통째로 막고 셸 환경과 이 대화의 세션 폴더만 연다(맥에서 실제 격리로 시험: 제 출력 읽힘 · 셸 · 파일 고치기 됨, 다른 대화 기록 · history.jsonl · file-history · 로그인 파일 막힘). 판정은 읽기 도구(Read · Grep · Glob)가 제 출력을 읽을 때만 비밀로 보지 않는다(Opus 검토: 셸 명령의 글자 예외는 따옴표 쪼개기 · 역슬래시 · 중괄호로 우회돼 뺐다).
-- 2026-12-09 사용자 결정 「소개를 고침」: 격리 안의 푸시를 서버 도구로 열지 않는다. 소개는 격리 안에서 푸시가 되지 않는다고 적는다(확인: HTTPS 자격과 `~/.ssh`가 막힘. 연구 저장소를 올리는 일은 앱의 동기화가 한다).
+- **사용자 결정 「격리로」: 판정이 놓친 명령도 폴더 밖을 쓰거나 비밀을 읽지 못하게 OS가 가둔다.** (2026-11-27)
+- **이 컴퓨터로 가는 연결을 묻지 않고 닫음: 시험에서 「내부 네트워크 · 127.0.0.1」을 한 번 허락하면 그 대화 내내 모든 포트가 물음 없이 열렸다.** (2026-12-01)
+- **사용자 요구 「에이전트가 안 되는 시도를 하면서 토큰을 낭비하지 못하게」: 격리에 막힐 `curl`은 돌리기 전에 거절하고 대안을 알린다.** (2026-12-01)
+- **사용자 결정 「권한을 좁게 잡기보다 절대 안 되는 것을 위주로 막고, 단순하게」: 중앙 대화도 격리 안에 넣는다. 중앙의 `gh`는 격리 밖으로 빼지 않고 서버 도구(`gh_read`)로만 읽는다.** (2026-12-02)
+- **사용자 결정 「최소 · 필수 안전장치만. 일반적인 에이전트 앱들이 하는 것 이상의 보안은 하지 마」 · 「일반 앱과 같게」: 격리 안의 명령은 묻지 않고, 절대 금지 · 계획 승인 전 · 반드시 실패하는 줄만 거절한다. 안내도 한 줄로 줄였다.** (2026-12-02)
+- **사용자 결정 Q4 「대화 자신의 도구 출력 읽기를 돈 · 계정에서 빼고, 로그인 파일은 격리에서도 OS 수준으로 막음」: 격리는 계정 폴더를 통째로 막고 셸 환경과 이 대화의 세션 폴더만 연다(맥에서 실제 격리로 시험: 제 출력 읽힘 · 셸 · 파일 고치기 됨, 다른 대화 기록 · history.jsonl · file-history · 로그인 파일 막힘). 판정은 읽기 도구(Read · Grep · Glob)가 제 출력을 읽을 때만 비밀로 보지 않는다(Opus 검토: 셸 명령의 글자 예외는 따옴표 쪼개기 · 역슬래시 · 중괄호로 우회돼 뺐다).** (2026-12-02)
+- **사용자 결정 「소개를 고침」: 격리 안의 푸시를 서버 도구로 열지 않는다. 소개는 격리 안에서 푸시가 되지 않는다고 적는다(확인: HTTPS 자격과 `~/.ssh`가 막힘. 연구 저장소를 올리는 일은 앱의 동기화가 한다).** (2026-12-09)
 
 <!-- en -->
 - **Commands run inside OS isolation** (11/27): the operating system confines the commands that agents run in research project and knowledge conversations. Even a command the verdict missed cannot write outside this conversation's work folder and temporary folders (folders it only reads stay read-only, and a Read only conversation cannot write its work folder either), cannot change git's hooks, settings or the files git follows to other places, cannot read the app's settings folder (conversations, accounts, keys) or sign-in and key files such as `~/.ssh`, and does not see environment variables such as the app or GitHub tokens.
@@ -65,10 +65,10 @@ code:
 - When blocking, give the agent the reason and what to use instead. Name only tools that exist.
 - Keep permissions simple (12/2): block only what must never happen and leave the rest wide. When a wall is needed, build it with OS isolation (`agentSandbox.ts`) instead of growing the text-based command checks. Do not add exceptions to the checks to cut false alarms (each exception opened a new way around, #947).
 ### Decisions
-- 2026-11-27 User decision "isolate": the OS confines commands so that even one the verdict missed cannot write outside the folder or read secrets.
-- 2026-12-01 Closed connections to this computer without asking: in a test, one Allow for "Local network · 127.0.0.1" opened every port for the rest of the conversation with no further question.
-- 2026-12-01 User request "agents must not waste tokens on attempts that cannot work": a `curl` the isolation would block is refused before it runs, with the alternative.
-- 2026-12-02 User decision "rather than narrowing permissions, block what must never happen and keep it simple": the central conversation goes inside the isolation too. Central's `gh` is not moved outside the isolation; it reads only through the server tool (`gh_read`).
-- 2026-12-02 User decision "only minimal, essential safeguards; no more security than common agent apps" and "same as common apps": commands inside the isolation do not ask; only never-allowed, before-plan-approval and always-failing lines are refused. The start note shrank to one line.
-- 2026-12-02 User decision Q4 "take reading a conversation's own tool output out of money or accounts, and block the sign-in file at the OS level in the isolation too": the isolation blocks the whole account folder and opens only the shell environment and this conversation's session folder (tested with the real isolation on a Mac: own output readable, shell and file edits work; other records, history.jsonl, file-history and the sign-in file blocked). The verdict stops treating own output as a secret only for the reading tools (Read, Grep, Glob) (review: a text exception for shell commands was bypassed with split quotes, backslashes and braces, so it was dropped).
-- 2026-12-09 User decision "fix the about text": pushing inside the isolation is not opened through a server tool. The about text says pushing does not work inside the isolation (checked: HTTPS credentials and `~/.ssh` are blocked; the app's sync uploads research repositories).
+- **User decision "isolate": the OS confines commands so that even one the verdict missed cannot write outside the folder or read secrets.** (2026-11-27)
+- **Closed connections to this computer without asking: in a test, one Allow for "Local network · 127.0.0.1" opened every port for the rest of the conversation with no further question.** (2026-12-01)
+- **User request "agents must not waste tokens on attempts that cannot work": a `curl` the isolation would block is refused before it runs, with the alternative.** (2026-12-01)
+- **User decision "rather than narrowing permissions, block what must never happen and keep it simple": the central conversation goes inside the isolation too. Central's `gh` is not moved outside the isolation; it reads only through the server tool (`gh_read`).** (2026-12-02)
+- **User decision "only minimal, essential safeguards; no more security than common agent apps" and "same as common apps": commands inside the isolation do not ask; only never-allowed, before-plan-approval and always-failing lines are refused. The start note shrank to one line.** (2026-12-02)
+- **User decision Q4 "take reading a conversation's own tool output out of money or accounts, and block the sign-in file at the OS level in the isolation too": the isolation blocks the whole account folder and opens only the shell environment and this conversation's session folder (tested with the real isolation on a Mac: own output readable, shell and file edits work; other records, history.jsonl, file-history and the sign-in file blocked). The verdict stops treating own output as a secret only for the reading tools (Read, Grep, Glob) (review: a text exception for shell commands was bypassed with split quotes, backslashes and braces, so it was dropped).** (2026-12-02)
+- **User decision "fix the about text": pushing inside the isolation is not opened through a server tool. The about text says pushing does not work inside the isolation (checked: HTTPS credentials and `~/.ssh` are blocked; the app's sync uploads research repositories).** (2026-12-09)

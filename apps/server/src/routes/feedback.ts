@@ -24,6 +24,9 @@ import { revealInFinder } from '../materials.js'
 import { repoInfo } from '../gitsync.js'
 import os from 'node:os'
 
+/** 설치 파일로 깐 앱이 피드백을 보내는 곳: 이 앱의 공개 저장소의 새 이슈 */
+const APP_ISSUES_URL = 'https://github.com/emergence-project/emergence-workbench/issues/new'
+
 /** 피드백 폴더 파일(날짜 파일 · status.yaml · reviews.yaml)과 홈 메모(memos/, 12/1)의 이름 · 크기 · 고친 시각. 받기 전후가 다르면 새 기록이 들어온 것 */
 export function feedbackFingerprint(dir: string | undefined): string {
   if (!dir) return ''
@@ -123,9 +126,10 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
 
   app.get('/api/feedback/unpublished', replies(C.UnpublishedFiles), async (): Promise<C.UnpublishedFiles> => (opts.feedbackDir && opts.feedbackPublish ? unpublishedFeedback(opts.feedbackDir) : { files: [], count: 0 }))
 
-  // 공개 저장소의 새 이슈 주소: 다른 사용자가 피드백을 관리자에게 보내는 곳. RW_ISSUES_URL로 바꿀 수 있다(예제 모드 확인용)
+  // 공개 저장소의 새 이슈 주소: 다른 사용자가 피드백을 관리자에게 보내는 곳. RW_ISSUES_URL로 바꿀 수 있다(예제 모드 확인용).
+  // 설치 파일로 깐 앱은 git 폴더가 아니어서 이 저장소의 주소를 쓴다 (12/12 공개 준비 2번: 중계를 끈 뒤 바깥 사용자가 보내는 곳)
   let issues: Promise<string | null> | null = null
-  const issuesUrl = () => (issues ??= process.env.RW_ISSUES_URL ? Promise.resolve(process.env.RW_ISSUES_URL) : opts.appRepo ? appIssuesUrl(opts.appRepo.root) : Promise.resolve(null))
+  const issuesUrl = () => (issues ??= process.env.RW_ISSUES_URL ? Promise.resolve(process.env.RW_ISSUES_URL) : opts.appRepo ? appIssuesUrl(opts.appRepo.root) : Promise.resolve(opts.bundled ? APP_ISSUES_URL : null))
 
   const repo = opts.appRepo
   // 화면만 바꿔 끼운 업데이트는 다시 시작하지 않고 돌고 있는 커밋을 바꾼다 (routes/settings.ts)

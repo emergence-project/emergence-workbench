@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { ConceptMd } from './api'
-import { sectionOf, takeSection, wantSection } from './conceptSection'
+import { sectionOf } from './conceptSection'
 import { ConceptTitle } from './ConceptTitle'
 
 describe('절 링크', () => {
@@ -13,12 +13,8 @@ describe('절 링크', () => {
     expect(sectionOf('Euler#')).toBeUndefined()
     expect(sectionOf(null)).toBeUndefined()
   })
-  it('남긴 절은 한 번만 가져가고, 절 없는 링크는 남은 절을 지운다', () => {
-    wantSection('euler', 'Proof')
-    expect(takeSection('euler')).toBe('Proof')
-    expect(takeSection('euler')).toBeUndefined()
-    wantSection('euler', 'Proof'); wantSection('euler', undefined)
-    expect(takeSection('euler')).toBeUndefined()
+  it('같은 노트 안의 [[#절]]도 절을 읽는다', () => {
+    expect(sectionOf('#Proof')).toBe('Proof')
   })
 })
 

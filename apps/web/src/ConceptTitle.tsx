@@ -33,16 +33,29 @@ export function ConceptTitle({ note, disabled, rename }: { note: ConceptMd; disa
  * 제목을 바꾼 뒤 알림 (명세 58): 옛 이름은 별칭으로 남았다고 알리고, 옛 이름을 쓴 라이브러리 개념노트가 있으면 「새 이름으로 바꾸기」를 둔다.
  * 머리줄 제목과 도구줄 이름 칸이 함께 쓴다 (ConceptNotes의 renameTo)
  */
-export async function afterConceptRename(id: string, title: string): Promise<void> {
+export async function afterConceptRename(id: string, title: string, undo?: RenameUndo): Promise<void> {
   const m = await conceptsApi.missing(title).catch(() => null)
   const linkers = m?.concepts.filter((c) => c.id !== id) ?? []
   const writable = linkers.filter((c) => !c.locked)
   const kept = t(`제목을 바꿨습니다. 옛 이름 「${title}」은 별칭으로 남겼습니다`, `Renamed. The old title "${title}" stays as an alias`)
-  if (!writable.length) { flash(kept); return }
+  // 고칠 링크가 없으면 알림의 단추는 「되돌리기」: 제목과 별칭을 바꾸기 전 그대로 돌려놓는다 (명세 83 시안)
+  if (!writable.length) { flash(kept, undo ? { label: t('되돌리기', 'Undo'), run: () => void undoRename(id, title, undo) } : undefined); return }
   flash(t(`${kept}. 옛 이름을 쓴 링크가 노트 ${linkers.length}개에 있습니다`, `${kept}. ${plural(linkers.length, 'note')} link to the old title`), {
     label: t('새 이름으로 바꾸기', 'Use the new title'),
     run: () => void relink(id, title, Object.fromEntries(linkers.map((c) => [c.id, c.hash]))),
   })
+}
+
+/** 이름 바꾸기 되돌리기에 필요한 것: 바꾸기 전 별칭, 되돌린 노트를 받을 곳 */
+export interface RenameUndo { aliases: string[]; onRenamed(n: ConceptMd): void }
+
+async function undoRename(id: string, old: string, u: RenameUndo): Promise<void> {
+  try {
+    // 바꾼 뒤 파일 hash로 되돌린다 (그사이 바뀌었으면 서버가 409로 알린다)
+    const now = await conceptsApi.read(id)
+    u.onRenamed(await conceptsApi.setTitle(id, old, now.hash, u.aliases))
+    flash(t(`제목을 「${old}」${josa(old, '로')} 되돌렸습니다`, `Title restored to "${old}"`))
+  } catch (e) { flash(e instanceof Error ? e.message : String(e), undefined, { error: true }) }
 }
 
 async function relink(id: string, from: string, notes: Record<string, string>): Promise<void> {

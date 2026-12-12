@@ -48,7 +48,8 @@ code:
 - 앱의 라이브러리가 개념노트의 정본입니다. Obsidian의 사본은 고치지 않습니다.
 - 아직 옮기지 않은 Study 노트는 읽기 전용입니다.
 ### 결정
-- 2026-10-10 Obsidian Study를 한 번 옮기는 도구를 공개 앱에서 뺀다(#25).
+- **Obsidian Study를 한 번 옮기는 도구를 공개 앱에서 뺀다.** (2026-10-10)
+  - 출처: #25
 
 <!-- en -->
 - Concept notes live in the shared library's `concepts/` as Markdown with KaTeX (math). The 171 concept notes from Obsidian Study were moved over, and the app is now the source of truth. Obsidian is left as it is and is no longer edited.
@@ -71,4 +72,5 @@ code:
 - The app's library is the source of truth for concept notes. Do not edit the copy in Obsidian.
 - Study notes that are not moved yet are read only.
 ### Decisions
-- 2026-10-10 The one-time Obsidian Study import tool leaves the public app (#25).
+- **The one-time Obsidian Study import tool leaves the public app.** (2026-10-10)
+  - Source: #25

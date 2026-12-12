@@ -31,6 +31,7 @@ import { registerSetup } from './routes/setup.js'
 import { noteAgentCall } from './agentSeen.js'
 import { registerFeedback } from './routes/feedback.js'
 import { appendFeedback, feedbackKey, listAllFeedback } from './feedback.js'
+import { outsideApp } from './adminApp.js'
 import { registerAbout } from './routes/about.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
 import { registerRules } from './routes/rules.js'
@@ -127,6 +128,8 @@ export interface AppOptions {
   feedbackAutoPublishMs?: number
   /** 개인 저장소 없이 쓰는 앱이 피드백을 바로 보내는 관리자의 중계 서버 주소 (feedbackRelay.ts). 남긴 뒤 feedbackAutoPublishMs 지나면 저절로 보낸다 */
   feedbackRelay?: string
+  /** 관리자 앱이 아닌 앱 (개인 저장소 없이 쓰는 앱: 내려받은 앱 등). 중계가 없어도 앱 고치기 · 실험을 끈다 (12/12, outsideApp) */
+  outside?: boolean
   /** 피드백 폴더가 든 개인 저장소 사본에 GitHub의 새 내용(처리 기록 등)을 받는다 (실사용만, personalRepo.ts) */
   feedbackSync?: () => Promise<{ ok: boolean; error?: string }>
   /** 개인 저장소 사본 폴더 (실사용, 개인 저장소를 정했을 때만). 설정 › 공통 규칙을 저장하면 받고 그 파일만 올린다 */
@@ -493,14 +496,14 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerChanges(app, ctx)
   registerAgentEdits(app, ctx)
   registerAgentMockups(app, path.join(opts.configDir, 'agent-worktrees'))
-  // 앱 고치기 · 피드백 맡기기는 관리자 앱(피드백을 직접 받는 앱)에서만: 중계 서버로 보내는 앱은 앱 저장소가 있어도 끈다 (11/13)
+  // 앱 고치기 · 피드백 맡기기는 관리자 앱(피드백을 직접 받는 앱)에서만: 바깥 앱(중계로 보내거나 개인 저장소가 없는 앱)은 앱 저장소가 있어도 끈다 (11/13, 12/12)
   // 다른 앱 (11/20): 이 컴퓨터의 설정(other-apps.yaml, 12/8)에 적은 앱도 앱 고치기 대화로 고친다 (appWorktree.ts otherApps). 켤 때 한 번 본다
-  const otherWork = opts.agentApps ?? (opts.appRepo && !opts.feedbackRelay && !opts.agentApp
+  const otherWork = opts.agentApps ?? (opts.appRepo && !outsideApp(opts) && !opts.agentApp
     ? Object.fromEntries(otherApps(otherAppsIn(opts.configDir), opts.appRepo.root, { workFolder: registry.workFolder }).map((a) => [a.id, appWorktrees(a.root, path.join(opts.configDir, 'agent-worktrees'), undefined, a)]))
     : undefined)
   // 화면 요소 첨부에 소스 파일:줄을 붙일 앱 저장소 (agentUiFiles.ts, 11/30)
   setUiSource(opts.appRepo?.root)
-  const appWork = opts.agentApp ?? (opts.appRepo && !opts.feedbackRelay ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
+  const appWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
   registerProtectedEdit(app, opts.configDir, appWork)
   registerAgentChats(app, ctx, opts.agentRunner, appWork, otherWork)
   registerAgentHooks(app, ctx)

@@ -43,7 +43,8 @@ describe.each([
     const named = await head(rid, doc(), { title: `Renamed ${kind}`, summary: 'One line.', review: 'ok' }, wrote.json().headHash)
     expect(named.statusCode).toBe(200)
     expect(named.json()).toMatchObject({ title: `Renamed ${kind}`, summary: 'One line.', review: 'ok' })
-    expect(named.json().body).toBe(wrote.json().body)
+    // 개념노트는 이름을 바꾸면 본문 첫 줄 「# 옛 제목」도 바뀐다 (명세 83). 프로젝트 노트 본문은 그대로
+    expect(named.json().body).toBe(kind === 'concept' ? wrote.json().body.replace(/^# [^\n]*/, `# Renamed ${kind}`) : wrote.json().body)
 
     const edited = await put(rid, named.json().doc, `${named.json().body}More.\n`, named.json().hash)
     expect(edited.json().review).toBe('changed')

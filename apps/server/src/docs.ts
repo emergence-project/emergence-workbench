@@ -104,10 +104,12 @@ export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: D
     const title = patch.title === undefined ? undefined : conceptTitleOf(patch.title.replace(/\s+/g, ' '))
     if (title !== undefined && title.length > 120) throw new WorkbenchError(400, t('이름은 120자까지', 'Names are up to 120 characters'))
     patchFrontmatter(place.lib, doc, baseHash, (d, body) => {
-      if (title !== undefined) retitleConcept(d, doc, title)
+      // 본문 첫 줄 「# 옛 제목」도 함께 바꾼다 (명세 83, 개념노트 제목 바꾸기와 같은 길)
+      const nextBody = title !== undefined ? retitleConcept(d, doc, title, body) : undefined
       if (patch.summary !== undefined) { const s = (patch.summary ?? '').trim(); if (s) d.set('summary', s); else d.delete('summary') }
       if (patch.locked !== undefined) { if (patch.locked) d.set('locked', true); else d.delete('locked') }
-      if (patch.review !== undefined) setReview(d, patch.review, body)
+      if (patch.review !== undefined) setReview(d, patch.review, nextBody ?? body)
+      return nextBody
     })
     return readDoc(place, rid, doc)
   }

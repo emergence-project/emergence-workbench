@@ -9,7 +9,11 @@ source: app-guide/rules/working.md
 ---
 <!-- ko -->
 ### 결정
-- 2026-12-04 사용자가 계획을 승인하면 에이전트는 끝까지 묻지 않고 일하고, git으로 되돌릴 수 있는 결정은 스스로 정해 끝에 한 번에 확인받는다(「모르면 묻고, 아니면 바로 한다」를 바꿈). 까닭: 사용자는 일을 맡기고 한 시간쯤 대화를 보지 않으려 한다. 되돌릴 수 있는 결정은 끝에 고쳐도 잃는 것이 없다. 다시 볼 때: 끝에 확인할 때 사용자가 고치는 결정이 많을 때. 출처: 사용자(12/4 대화).
+- **사용자가 계획을 승인하면 에이전트는 끝까지 묻지 않고 일하고, git으로 되돌릴 수 있는 결정은 스스로 정해 끝에 한 번에 확인받는다.** (2026-12-04)
+  - 까닭: 사용자는 일을 맡기고 한 시간쯤 대화를 보지 않으려 한다. 되돌릴 수 있는 결정은 끝에 고쳐도 잃는 것이 없다.
+  - 다시 볼 때: 끝에 확인할 때 사용자가 고치는 결정이 많을 때.
+  - 출처: 사용자(12/4 대화).
+  - 바꾼 것: 「모르면 묻고, 아니면 바로 한다」.
 
 <!-- en -->
 - **Only what is verified accumulates.** Only what has passed judgment and verification is kept as a record. Results an agent produces are kept only once a person approves them (purpose set 10/23).
@@ -26,4 +30,8 @@ source: app-guide/rules/working.md
 - **A person does the physics and math review.** Automatic checks and matching numbers do not replace the user's review.
 
 ### Decisions
-- 2026-12-04 Once the user approves the plan, the agent works to the end without asking, decides what git can undo on its own and has the user confirm it all at the end (replaces "Ask when unsure, otherwise just do it"). Why: the user wants to hand work over and not watch the conversation for about an hour, and a decision git can undo loses nothing when it is fixed at the end. Revisit: when the user corrects many decisions at the end. Source: the user (conversation, 12/4).
+- **Once the user approves the plan, the agent works to the end without asking, decides what git can undo on its own and has the user confirm it all at the end.** (2026-12-04)
+  - Why: the user wants to hand work over and not watch the conversation for about an hour, and a decision git can undo loses nothing when it is fixed at the end.
+  - Revisit when: the user corrects many decisions at the end.
+  - Source: the user (conversation, 12/4).
+  - Replaces: "Ask when unsure, otherwise just do it".

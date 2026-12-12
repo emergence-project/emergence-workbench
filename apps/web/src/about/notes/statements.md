@@ -36,7 +36,8 @@ code:
 ### 지킬 것
 - 진술은 증명을 직접 담지 않습니다. 증명은 `proofs:`에 적은 노트가 맡습니다.
 ### 결정
-- 2026-10-27 블록 노트를 없애며, 진술의 증명 작업은 `proofs:`에 적은 노트 폴더로 잇는다(#277).
+- **블록 노트를 없애며, 진술의 증명 작업은 `proofs:`에 적은 노트 폴더로 잇는다.** (2026-10-27)
+  - 출처: #277
 
 <!-- en -->
 - Statements are numbered definition cards and theorem cards.
@@ -56,4 +57,5 @@ code:
 ### Keep
 - A statement does not hold its proof. The notes in `proofs:` carry the proof.
 ### Decisions
-- 2026-10-27 With the removal of block notes, the proof work of a statement links to the note folders in `proofs:` (#277).
+- **With the removal of block notes, the proof work of a statement links to the note folders in `proofs:`.** (2026-10-27)
+  - Source: #277

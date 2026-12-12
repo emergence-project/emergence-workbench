@@ -45,11 +45,17 @@ code:
 - 승인 · 되돌리기는 수정 검토 한 곳에서 합니다. 변경사항 패널은 보고 코멘트를 보내는 곳입니다.
 - 코멘트를 단 파일은 접지 않습니다.
 ### 결정
-- 2026-10-21 에이전트 창에 바뀐 곳 패널과 작업 상태 패널을 둔다(#232).
-- 2026-10-29 기록의 대화 보기 · 고친 곳 검토를 페이지 이동 없이 오른쪽 사이드바에서 한다(#310).
-- 2026-11-19 작업 상태 패널의 폭을 끌어 바꾼다(#478).
-- 2026-11-24 변경사항은 파일마다 접어 두고 눌러서 펼친다(#673). 까닭: 11/23 제안 「기본은 파일별로 접어 두자 · 일관되게」.
-- 2026-11-30 모든 대화의 오른쪽 사이드바를 같은 세 패널(이 대화 · 작업 현황 · 변경사항)로 한다(#854).
+- **에이전트 창에 바뀐 곳 패널과 작업 상태 패널을 둔다.** (2026-10-21)
+  - 출처: #232
+- **기록의 대화 보기 · 고친 곳 검토를 페이지 이동 없이 오른쪽 사이드바에서 한다.** (2026-10-29)
+  - 출처: #310
+- **작업 상태 패널의 폭을 끌어 바꾼다.** (2026-11-19)
+  - 출처: #478
+- **변경사항은 파일마다 접어 두고 눌러서 펼친다.** (2026-11-24)
+  - 까닭: 11/23 제안 「기본은 파일별로 접어 두자 · 일관되게」.
+  - 출처: #673
+- **모든 대화의 오른쪽 사이드바를 같은 세 패널(이 대화 · 작업 현황 · 변경사항)로 한다.** (2026-11-30)
+  - 출처: #854
 
 <!-- en -->
 - Editing a note leaves one line in the conversation (file · +n −n), and the edits gather in that conversation's Changes panel. In a conversation inside a project, "Review edits ›" on a note-edit line opens the changes in place for review.
@@ -77,8 +83,14 @@ code:
 - Approve and revert happen in one place, edit review. The Changes panel is for seeing and sending comments.
 - A file with comments is never folded.
 ### Decisions
-- 2026-10-21 The agent window has a changes panel and a work status panel (#232).
-- 2026-10-29 Opening a record's conversation and reviewing edits happen in the right sidebar without leaving the page (#310).
-- 2026-11-19 Drag to change the width of the work status panel (#478).
-- 2026-11-24 Changes are folded per file and open on click (#673). Why: the 11/23 proposal "fold per file by default, consistently".
-- 2026-11-30 Every conversation's right sidebar has the same three panels (This conversation, Work status, Changes) (#854).
+- **The agent window has a changes panel and a work status panel.** (2026-10-21)
+  - Source: #232
+- **Opening a record's conversation and reviewing edits happen in the right sidebar without leaving the page.** (2026-10-29)
+  - Source: #310
+- **Drag to change the width of the work status panel.** (2026-11-19)
+  - Source: #478
+- **Changes are folded per file and open on click.** (2026-11-24)
+  - Why: the 11/23 proposal "fold per file by default, consistently".
+  - Source: #673
+- **Every conversation's right sidebar has the same three panels (This conversation, Work status, Changes).** (2026-11-30)
+  - Source: #854

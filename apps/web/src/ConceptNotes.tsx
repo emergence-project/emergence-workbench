@@ -8,7 +8,7 @@ import { ConceptEditor } from './ConceptEditor'
 import { useStudyBooks } from './Study'
 import { Icon } from './icons'
 import { type RenderOptions } from './ObsidianMarkdown'
-import { go, type Route } from './router'
+import { go, parseRoute, ROUTE_AGAIN, type Route } from './router'
 import { ConceptRecords, ConceptRecordsPanel, setShownConcept } from './ConceptRecords'
 import { onOutside } from './autosave'
 import { useNoteEdit } from './noteEdit'
@@ -38,7 +38,7 @@ import { NoteHistoryBody, pickedFor, useNoteHistory } from './NoteHistory'
 import { dropNoteTitle } from './noteNumbers'
 import { TextButton } from './parts/Button'
 import { ConceptTitle, afterConceptRename } from './ConceptTitle'
-import { SECTION_EVENT, scrollToSection, sectionOf, takeSection, wantSection } from './conceptSection'
+import { scrollToSection, sectionOf } from './conceptSection'
 
 /**
  * 개념노트 (2026-10-04 재설계, shared-library/concepts/*.md).
@@ -251,22 +251,24 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   })
   const { saver, state: save, editing, notice, setNotice } = edit
   useNoteSections(scroller, editing ? null : tocOwner, note?.body ?? '', '.cn-body .ob-md h2, .cn-body .ob-md h3')
-  // [[노트#절]]로 왔으면 그 절로 (명세 58): 처음 그릴 때 남은 절을 가져가고, 이미 열린 노트는 이벤트로
+  // [[노트#절]]로 왔으면 그 절로 (명세 83). 절은 주소에 있어 뒤로 가기도 그 절로 간다. 같은 노트 · 같은 절은 한 번만 (저장하며 다시 읽어도 그대로)
+  const sectionDone = useRef<string | null>(null)
   const loaded = !!note
   useEffect(() => {
     if (!loaded || editing) return
-    const sec = takeSection(id)
-    if (sec) requestAnimationFrame(() => { if (bodyEl.current) scrollToSection(bodyEl.current, sec) })
-  }, [id, loaded, editing])
-  useEffect(() => {
-    const on = (e: Event) => {
-      const d = (e as CustomEvent<{ id: string; sec: string }>).detail
-      if (d.id !== id || !bodyEl.current) return
-      requestAnimationFrame(() => { if (bodyEl.current && takeSection(id)) scrollToSection(bodyEl.current, d.sec) })
+    const toSection = () => {
+      const r = parseRoute(location.hash)
+      const sec = (r.page === 'concept' && r.id === id) || (r.page === 'library' && r.topic === id) ? r.section : undefined
+      if (!sec || sectionDone.current === `${id}#${sec}`) return
+      sectionDone.current = `${id}#${sec}`
+      requestAnimationFrame(() => { if (bodyEl.current) scrollToSection(bodyEl.current, sec) })
     }
-    window.addEventListener(SECTION_EVENT, on)
-    return () => window.removeEventListener(SECTION_EVENT, on)
-  }, [id])
+    toSection()
+    const again = () => { sectionDone.current = null; toSection() }
+    window.addEventListener('hashchange', again)
+    window.addEventListener(ROUTE_AGAIN, again)
+    return () => { window.removeEventListener('hashchange', again); window.removeEventListener(ROUTE_AGAIN, again) }
+  }, [id, loaded, editing])
   const render = useConceptRender()
   // 사이드바를 닫아 두어도 오른쪽 레일이 이 화면의 칸(정보 · 기록 · 에이전트)을 보인다
   useRightSlotsOwner(side === 'inline' ? CONCEPT_SLOTS : null)
@@ -325,8 +327,9 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   /** 이름 바꾸기는 머리줄 제목과 도구줄 이름 칸이 한 길(docs/head)로. 바꿨으면 옛 이름은 별칭이라 알리고 옛 링크 바꾸기를 둔다 (명세 58 · 70) */
   const renameTo = async (next: string | null): Promise<boolean> => {
     const old = note?.meta.title
+    const aliases = note?.meta.aliases ?? []
     if (!await tools.rename(next)) return false
-    if (old) void afterConceptRename(id, old)
+    if (old) void afterConceptRename(id, old, { aliases, onRenamed: (n) => { onChanged(); adopt(n) } })
     return true
   }
   const finish = () => edit.finish(async (draft) => {
@@ -351,10 +354,12 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     }
     const link = (e.target as HTMLElement).closest('.ob-link')?.getAttribute('title')
     const target = link?.replace(/#.*$/, '').split('/').pop()
-    if (!target) return
-    // 개념노트는 색인에서 찾고, 없으면 아직 옮기지 않은 Study 노트에서 (Study 노트는 지식 화면에만 있다). [[노트#절]]은 그 절로 (명세 58)
+    const section = sectionOf(link)
+    // [[#절]]은 이 노트 안의 절로 (명세 83)
+    if (!target) { if (section) go(rid ? { page: 'concept', rid, id, section } : { page: 'library', topic: id, section }); return }
+    // 개념노트는 색인에서 찾고, 없으면 아직 옮기지 않은 Study 노트에서 (Study 노트는 지식 화면에만 있다). [[노트#절]]은 그 절로 (명세 83)
     void conceptsApi.resolve(target).then((r) => {
-      if (r) { wantSection(r.id, sectionOf(link)); return go(rid ? { page: 'concept', rid, id: r.id } : { page: 'library', topic: r.id }) }
+      if (r) return go(rid ? { page: 'concept', rid, id: r.id, ...(section && { section }) } : { page: 'library', topic: r.id, ...(section && { section }) })
       const k = topicKey(target)
       const hit = data?.topics.find((t) => t.names.includes(k))
       if (hit) go({ page: 'library', topic: hit.key })
