@@ -13,7 +13,7 @@
 **바꿀 것.** PR 넷으로 나눈다.
 
 1. 글 작업물 고치기 (프로젝트 › 자료 › 작업물).
-   - 서버 `outputs.ts`: `editOutputText(wb, id, { baseSha, text }, byUser)`. 지금 판의 파일에 글을 쓰고 이미 있는 `takeUserEdit`로 `by: me` 새 판을 적는다. 사용자만 쓴다(에이전트 403). 글 형식(md · txt · csv · tex · tikz · svg)이 아니거나 10MB가 넘으면 400, 읽을 때의 `sha`와 다르면 409.
+   - 서버 `outputs.ts`: `editOutputText(wb, id, { baseHash, text }, byUser)`. 지금 판의 파일에 글을 쓰고 이미 있는 `takeUserEdit`로 `by: me` 새 판을 적는다. 사용자만 쓴다(에이전트 403). 글 형식(md · txt · csv · tex · tikz · svg)이 아니거나 10MB가 넘으면 400, 읽을 때의 `output.yaml` hash와 다르거나 폴더에서 고친 것을 아직 판으로 세지 않았으면 409.
    - 경로 `PUT /api/researches/:rid/outputs/:id/text`. 계약 `packages/core/src/contract/outputs.ts`, API 목록 `apiIndex.ts`.
    - 웹: 작업물 정보 칸에 「고치기」. 이미 있는 CodeMirror 편집기(`Editor.tsx`)로 연다. svg는 옆에 실시간 미리 보기를 둔다. tikz는 저장한 뒤 지금의 미리 보기로 본다(실시간은 PR 4).
    - `docs/repo-format.md` §17.3 · §17.6에 앱 안 고치기를 적는다.
@@ -52,3 +52,5 @@
 **건드릴 영역.** 보호: 없음. 고위험: 없음. 새 의존성: 없음.
 
 **승인.** 12/12 사용자: 전체 글을 본 뒤 「승인」.
+
+고침: 12/12 · PR 1의 `baseSha`를 `baseHash`(`output.yaml` hash)로 · `PATCH` · `DELETE`와 같은 방식이고, 폴더 고침은 서버가 지금 파일의 sha를 마지막 판과 견주어 따로 막는다(#1244).
