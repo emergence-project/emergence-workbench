@@ -57,13 +57,29 @@ const LITERAL = /^[\w./:,@%+=~-]*$/
 const DEPTH_MAX = 40
 
 /** known = 그 밖에 아는 프로그램인지 (사용자가 실행 「늘」로 허락한 것: run:<프로그램>) */
-export interface KnownOpts { known?: (prog: string) => boolean }
+export interface KnownOpts {
+  known?: (prog: string) => boolean
+  /** false = 값을 모르는 변수(why 'var')는 까닭으로 치지 않고 더 읽는다: 「외부」 카드가 그 밖의 까닭으로도 줄을 못 읽었는지 볼 때 (할 일 82) */
+  vars?: boolean
+}
 
+/** 읽지 못한 까닭의 카드 이름 [한국어, 영어] (서버 agentPolicy.ts에서 옮김, 할 일 82) */
+export function unreadLabel(why: Exclude<Unread, { why: 'prog' }>): [string, string] {
+  switch (why.why) {
+    case 'var-prog': return ['변수로 정한 프로그램', 'program from a variable']
+    case 'subst': return ['풀지 못한 치환', 'unresolved substitution']
+    case 'var': return ['값을 모르는 변수', 'variable with an unknown value']
+    case 'deep': return ['너무 깊이 겹친 명령', 'nested too deep']
+    case 'env': return [`환경 변수 ${why.name}`, `environment variable ${why.name}`]
+    case 'syntax': return [`모르는 문법 ${why.name}`, `unread syntax ${why.name}`]
+  }
+}
 /** 줄을 끝까지 읽었으면 undefined, 아니면 까닭 */
 export function unreadWhy(cmd: string, o: KnownOpts = {}, depth = 0): Unread | undefined {
   if (depth > DEPTH_MAX) return { why: 'deep' }
   const text = dataHeredocsRemoved(cmd)
-  if (depth === 0 && taintedArith(text)) return { why: 'var' }
+  const varWhy: Unread | undefined = o.vars === false ? undefined : { why: 'var' }
+  if (depth === 0 && taintedArith(text) && varWhy) return varWhy
   const sub = substitutions(text, { proc: true })
   for (const part of sub.inner) { const r = part.startsWith('(') && part.endsWith(')') ? arithWhy(part.slice(1, -1), o, depth + 1) : unreadWhy(part, o, depth + 1); if (r) return r }
   if (sub.left) return { why: 'subst' }
@@ -78,9 +94,9 @@ export function unreadWhy(cmd: string, o: KnownOpts = {}, depth = 0): Unread | u
     // zsh의 펼침 플래그 ${(…)…} · 글로브 · 쪼개기 플래그 ${=x} $~x · 이름으로 가리키기 ${!x} · =( … ): 값이 명령 · 옵션이 될 수 있다
     if (/\$\{\(|\$\{?[=~^]|\$\{!/.test(plain) || evalFlags(seg).length) return { why: 'syntax', name: '${(…)}' }
     for (const q of qualifiers(seg)) { const runs = qualifierRuns(q); if (runs.calls || runs.code.length) return { why: 'syntax', name: '*(…)' } }
-    if (variants(raw, vars, 256).partial) return { why: 'var' }
+    if (variants(raw, vars, 256).partial && varWhy) return varWhy
     const r = redirects(seg)
-    for (const target of r.out) if (target !== '/dev/null' && unknownIn(target, known)) return { why: 'var' }
+    for (const target of r.out) if (target !== '/dev/null' && unknownIn(target, known) && varWhy) return varWhy
     // 큰따옴표 친 치환은 SUBST 뒤에 QMARK 를 붙여 적는다: git 의 값 자리 예외는 쪼개지지 않는 치환에만 (명세 57)
     const all = words(markQuotedSubst(r.rest))
     for (const group of [all, ...splitGroups(all)]) { const why = wordsWhy(group, o, depth, known, 0, hashes); if (why) return why }
@@ -355,8 +371,8 @@ function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string)
   else if (!knownProg(shown, shownProg, o)) return { why: 'prog', name: shownProg }
   const opt = progOptionWhy(prog, args)
   if (opt) return { why: 'syntax', name: opt }
-  if (unknownVarArg(w, prog, known, OPTION_PROGS, hashes)) return { why: 'var' }
-  if (WRITE_PROGS.test(prog) && args.some((a) => !a.startsWith('-') && unknownIn(a, known))) return { why: 'var' }
+  if (o.vars !== false && unknownVarArg(w, prog, known, OPTION_PROGS, hashes)) return { why: 'var' }
+  if (o.vars !== false && WRITE_PROGS.test(prog) && args.some((a) => !a.startsWith('-') && unknownIn(a, known))) return { why: 'var' }
   // sh -c 의 명령 글은 -c 뒤 첫 낱말이다 (그 뒤는 $0 · $1 값: find -exec sh -c '…' _ {} 의 _ 는 명령이 아니다)
   // xargs 는 표준 입력의 낱말이 붙는 자리를 값을 모르는 낱말로 채워 본다 (명세 57, xargsInner)
   // 긴 옵션의 값을 따로 받는 읽기(GNU)로도 본다 (다섯째 검토)
