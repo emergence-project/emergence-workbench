@@ -21,6 +21,7 @@ import { EmptyBox } from './parts/Empty'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
+import { TexMissingLink } from './texStatus'
 /** 저장하고 이만큼 더 손을 멈추면 PDF를 다시 만든다 */
 const COMPILE_AFTER_MS = 1500
 export const KIND_NAME: Record<LibraryKind, string> = { concept: t('개념노트', 'Concept note'), paper: t('문헌노트', 'Literature note') }
@@ -164,7 +165,7 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
           </div>
           <div className="lib-pdf" data-ui="개념노트 PDF">
             {result && !result.ok && result.problems.length > 0 && (
-              <div className="banner danger lib-problems">{result.problems.slice(0, 3).map((p, i) => <div key={i}>{p.line > 0 ? t(`${p.line}행: `, `Line ${p.line}: `) : ''}{p.message}</div>)}</div>
+              <div className="banner danger lib-problems">{result.problems.slice(0, 3).map((p, i) => <div key={i}>{p.line > 0 ? t(`${p.line}행: `, `Line ${p.line}: `) : ''}{p.message}<TexMissingLink message={p.message} /></div>)}</div>
             )}
             {result?.warnings?.length ? <div className="banner lib-problems">{result.warnings.map((w, i) => <div key={i}>{w}</div>)}</div> : null}
             {pdfVersion !== null

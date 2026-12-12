@@ -6,7 +6,7 @@ import { Dialog } from './parts/Dialog'
 import { ElsewhereHomeCard, ElsewhereSection } from './ElsewhereProjects'
 import { GoogleSettings } from './GoogleSettings'
 import { Icon } from './icons'
-import { lang, onWindows, plural, t } from './i18n'
+import { lang, plural, t } from './i18n'
 import { PersonEditDialog } from './network/PersonEditDialog'
 import { announce, usePeople, useMe } from './network/people'
 import { useMultiDevice } from './multiDevice'
@@ -14,6 +14,7 @@ import { qk } from './queries'
 import { go, href } from './router'
 import type { UiSettings } from '@rw/core'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { TexInstallLink, texSummary, useTex } from './texStatus'
 
 /**
  * 시작 준비 (10/20 15:35 피드백 "공개한 앱을 누가 받아도 바로 쓸 수 있게", 10/21 시안대로):
@@ -67,6 +68,7 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
   const multi = useMultiDevice()
   const sync = useQuery({ queryKey: qk.account, queryFn: accountApi.get }).data?.sync ?? null
   const client = useQueryClient()
+  const tex = useTex()
   const [editing, setEditing] = useState<'git' | 'me' | 'personal' | 'library' | null>(null)
   const s = setup.data
   const put = (v: SetupView) => client.setQueryData(qk.setup, v)
@@ -133,12 +135,11 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
             : t('없음. ', 'None. ')}
           {t('지식 · 논문 · 그림 화면과 원고의 공용 서식이 이 폴더를 씁니다.', 'The Knowledge, Papers and Figures screens and shared manuscript styles use this folder.')}
         </Row>
-        <Row ok={!!s?.tex} optional name="TeX" sub={t('PDF 컴파일', 'PDF compile')} ui="TeX"
-          action={<Button disabled={setup.isFetching} onClick={() => void setup.refetch()}>{t('다시 확인', 'Check again')}</Button>}>
-          {s?.tex ? t('latexmk 있음. ', 'latexmk found. ') : t('latexmk 없음. ', 'latexmk not found. ')}
-          {onWindows
-            ? t('원고·노트를 PDF로 만들 때만 필요합니다. MiKTeX나 TeX Live를 깔면 자동으로 찾습니다.', 'Needed only to make PDFs of manuscripts and notes. Install MiKTeX or TeX Live and the app finds it.')
-            : t('원고·노트를 PDF로 만들 때만 필요합니다. MacTeX를 깔면 자동으로 찾습니다.', 'Needed only to make PDFs of manuscripts and notes. Install MacTeX and the app finds it.')}
+        {/* 설치는 설정 › LaTeX 「TeX」 절 (명세 84, 12/1 「같은 일을 두 곳에 두지 않는다」): 여기는 요약과 그리로 가는 링크만 */}
+        <Row ok={!!s?.tex && !!tex.data?.found && !tex.data.packages.length} optional name="TeX" sub={t('PDF 컴파일', 'PDF compile')} ui="TeX"
+          action={<TexInstallLink />}>
+          {tex.data ? `${texSummary(tex.data)}. ` : s?.tex ? t('latexmk 있음. ', 'latexmk found. ') : t('latexmk 없음. ', 'latexmk not found. ')}
+          {t('원고·노트를 PDF로 만들 때만 필요합니다.', 'Needed only to make PDFs of manuscripts and notes.')}
         </Row>
         {/* 줄마다 자세한 것(등록 명령 · 부른 때)은 설정 › 에이전트 › 연결 (10/21 사용자 "설정에서 에이전트 탭으로 빼자"). 여기는 몇 개 연결됐는지와 그리로 가는 링크만 (12/1: 같은 일을 두 곳에 두지 않는다) */}
         <Row ok={connected > 0} optional name={t('에이전트 연결', 'Agent connection')} sub={`${connected} / ${AGENT_ROWS}`} ui="에이전트 연결"

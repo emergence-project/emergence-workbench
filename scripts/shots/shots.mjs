@@ -14,6 +14,7 @@ import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
 import { seedChanges, seedNoteHistory } from './changes.mjs'
+import { texShot } from './tex.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
 const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion', 'knowledge-suggestion-pane', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
@@ -562,6 +563,12 @@ try {
         return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', model: 'default', items } } : body })
       })
     }
+    // 설정 › LaTeX 「TeX」 절과 계정 › TeX 줄 (명세 84): TeX 상태는 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
+    if (name.startsWith('latex-tex-') || name === 'settings-account-tex') {
+      await page.goto('about:blank')
+      const json = texShot(name, options.lang)
+      await page.route(/\/api\/tex$/, (route) => route.fulfill({ json }))
+    }
     if (name === 'notice-bell') {
       // 반영 대기 새 버전 (11/30 결정 4 A): 예제 모드는 앱 업데이트를 쓰지 않아, 받아 빌드해 두고 대화 하나를 기다리는 상태를 가로채 보인다
       const status = { running: 'a'.repeat(40), head: 'b'.repeat(40), branch: 'main', upstream: 'origin/main', behind: 0, blocked: null, incoming: ['Missing concept note screen (#821)', 'Info panel menu (#815)'], resolved: [], prepared: true, started: 'a'.repeat(40), waitingAgents: 1, waitingUntil: new Date(Date.now() + 18 * 60_000).toISOString() }
@@ -763,6 +770,10 @@ try {
       await page.locator('[data-ui="GitHub 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
         .catch(() => problems.push(`${name}: GitHub 로그인 줄까지 내리지 못함`))
     }
+    if (name === 'settings-account-tex') {
+      await page.locator('[data-ui="TeX"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        .catch(() => problems.push(`${name}: TeX 줄까지 내리지 못함`))
+    }
     if (name === 'latex') {
       const card = page.locator('[data-ui="서식 카드"]').first()
       await card.scrollIntoViewIfNeeded({ timeout: 10_000 })
@@ -895,6 +906,7 @@ try {
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name.startsWith('latex-tex-') || name === 'settings-account-tex') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 대화 안 작업물 카드를 찍으려고 건넨 작업물을 지운다 (뒤 화면의 작업물 수가 그대로이게)
     if (name === 'agent-output-card') {
       for (const o of shotOutputs) await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(o.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseHash: o.hash }) }).then((r) => { if (!r.ok) problems.push(`${name}: 건넨 작업물 ${o.id}를 지우지 못함 (${r.status})`) })

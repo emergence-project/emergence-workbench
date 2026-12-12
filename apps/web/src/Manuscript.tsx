@@ -23,6 +23,7 @@ import { useNoteEdit } from './noteEdit'
 import { josa, plural, revealLabel, t } from './i18n'
 import { flash } from './flash'
 import { Button } from './parts/Button'
+import { TexMissingLink } from './texStatus'
 
 /** 원고 전체가 한 PDF라 메인 노트마다 세션 하나 */
 export const msKey = (rid: string, ms = '') => sessionKey(rid, ms ? `__manuscript-${ms}` : '__manuscript')
@@ -214,7 +215,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
       }}>
         {problems.length > 0 && (
           <div className="problems"><div className="problems-head">{t(`PDF 오류 ${problems.length}`, `PDF errors ${problems.length}`)}</div>
-            {problems.slice(0, 8).map((p, i) => <div key={i} className="problem"><span>{p.message}</span></div>)}
+            {problems.slice(0, 8).map((p, i) => <div key={i} className="problem"><span>{p.message}<TexMissingLink message={p.message} /></span></div>)}
           </div>
         )}
         {text !== null && <MarkdownNoteBody rid={rid} text={text} rapi={rapi} kind="note" file={file} target={noteTarget(file, info?.name)} editing={editing}
@@ -340,6 +341,8 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
         {problems.length > 0 && (
           <div className="problems"><div className="problems-head">{t(`이 장의 오류 ${problems.length}`, `Errors in this chapter ${problems.length}`)}</div>
             {problems.map((p, i) => <button key={i} className="problem" onClick={() => editor.current?.revealLines(p.line, p.line)}><span className="where">{t(`${p.line}줄`, `line ${p.line}`)}</span><span>{p.message}</span></button>)}
+            {/* 오류 줄은 단추라 링크를 그 안에 두지 않는다: 빠진 파일 오류가 있으면 목록 아래에 한 번 (명세 84) */}
+            {problems.some((p) => /\.(sty|cls)' not found/.test(p.message)) && <div className="problem"><TexMissingLink message={problems.map((p) => p.message).join('\n')} /></div>}
           </div>
         )}
         {loaded !== null && <CitedPapers rid={rid} rapi={rapi} text={content.current} file={file} docked library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} onReveal={(n) => editor.current?.revealLines(n, n)} />}

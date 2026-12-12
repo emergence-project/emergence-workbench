@@ -347,6 +347,12 @@ export const DEFAULT_SCREENS = [
   // 달력 이름 수정 창 (11/30): 달력 줄의 연필. 주소는 그대로
   ['settings-google-calendar-rename', '#/account', '달력 이름 수정 창', '달력 이름 수정'],
   ['latex', '#/settings/latex', '서식 카드'],
+  // 설정 › LaTeX 맨 위 「TeX」 절 (명세 84): 누락 있음 · 설치 중 · 관리자 권한 필요(MacTeX). shots.mjs가 /api/tex 답을 지어낸 것으로 바꾼다 (tex.mjs)
+  ['latex-tex-missing', '#/settings/latex', 'TeX'],
+  ['latex-tex-installing', '#/settings/latex', 'TeX 설치 진행'],
+  ['latex-tex-admin', '#/settings/latex', 'TeX 관리자 명령'],
+  // 계정 › TeX 줄 (명세 84): 요약과 설정 › LaTeX로 가는 링크만
+  ['settings-account-tex', '#/account', 'TeX'],
   // 설정 › 에이전트는 하위 쪽 넷 (12/1 시안 「에이전트 설정 탭 넷」): 계정과 기기관리 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결. 옛 주소 #/settings/agents는 계정으로 열린다
   // 계정과 기기관리 › 기기별 계정: 제목 줄의 기기 고르기 + 고른 기기의 표(계정 | 한도 | 역할 | 관리, 12/8), 줄 하나 = 그 기기의 계정 하나 (예제는 server.ts가 Pro · 콘솔 계정을 넣는다)
   ['settings-claude-accounts', '#/settings/agents/accounts', '기기별 계정'],

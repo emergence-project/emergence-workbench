@@ -11,6 +11,7 @@ import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'
+import { TexSection } from './TexSection'
 
 /**
  * 설정 › LaTeX: 편집기와 서식 (10/4 19:29 "Latex 탭 두개 합치고, 서브섹션으로 만들어").
@@ -62,6 +63,8 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
       <section className="pane">
         <div className="scroll">
           <div className="page-body">
+            <TexSection onSaved={onSaved} />
+
             {editor}
 
             <section id="latex-templates" data-ui="서식 모음">
