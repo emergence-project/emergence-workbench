@@ -25,8 +25,9 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
    * + 에이전트 고침(검토를 기다리는 노트와 확인된 노트 쓰기 시도, 10/8). 검토는 기록만 세고 노트 파일을 비교하지 않는다.
    * + 에이전트가 물은 기록 중 답을 기다리는 것(10/15, records).
    * + 결정을 기다리는 흐름의 방향 보고(11/11, problems)와 확인할 지난 일(12/2, 사이드바 흐름 줄과 같은 flowTurns).
+   * + 사용자 검토를 기다리는 문서(12/12 명세 59 덧붙임, reviews: 현황 화면 · 기록 칸의 「검토할 문서」와 같은 셈).
    * 종결 조건을 통과해 승인만 남은 맡긴 일은 confirm으로 따로 세고 counts에 넣지 않는다(11/23 「결정 필요」만 센다).
-   * 노트 머리와 작업 파일 머리만 보므로 원고·진술은 읽지 않는다. 읽지 못하는 프로젝트는 뺀다.
+   * 노트 머리 · 작업 파일 머리 · 검토 문서 머리만 보므로 원고·진술은 읽지 않는다. 읽지 못하는 프로젝트는 뺀다.
    */
   app.get('/api/research-issues', replies(C.ProjectIssues), async (): Promise<C.ProjectIssues> => {
     const counts: Record<string, number> = {}
@@ -35,6 +36,7 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
     const records: Record<string, number> = {}
     const problems: Record<string, number> = {}
     const confirm: Record<string, number> = {}
+    const reviews: Record<string, number> = {}
     const stored = new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath)).read()
     for (const x of [...stored.pending, ...stored.attempts]) if (x.target.kind === 'note') edits[x.target.rid] = (edits[x.target.rid] ?? 0) + 1
     for (const id of registry.ids()) {
@@ -45,11 +47,12 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
         records[id] = u.records
         problems[id] = u.problems
         confirm[id] = u.confirm
-        counts[id] = u.tasks + u.edits + u.records + u.problems
+        reviews[id] = u.reviews
+        counts[id] = u.tasks + u.edits + u.records + u.problems + u.reviews
       } catch { delete edits[id] /* 없는 폴더 등 */ }
     }
     for (const id of Object.keys(edits)) if (!(id in counts)) delete edits[id]
-    return { counts, tasks, edits, records, problems, confirm }
+    return { counts, tasks, edits, records, problems, confirm, reviews }
   })
 
   /** 에이전트용 여러 프로젝트 한눈에 (pnpm agent:status 여러 폴더, MCP overview): 사용자 차례는 위 research-issues와 같은 계산 */
