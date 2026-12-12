@@ -88,6 +88,12 @@ describe('소개 .md 절', () => {
       for (const g of m.code) expect(all.some((f) => aboutGlobMatch(g, f)), `${key}: ${g}`).toBe(true)
     }
   })
+  // 12/12 명세 26 PR 4: 절 파일의 정본은 docs/about/이다. 옛 자리에는 보호 경로인 원칙 쪽과 PR 번호 조각만 남는다
+  it('apps/web/src/about/에는 principles/ · prs/ 폴더만 있고, docs/about/과 같은 절이 없다', () => {
+    const old = fs.readdirSync(path.join(root, 'apps/web/src/about'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()
+    expect(old).toEqual(['principles', 'prs'])
+    expect(fs.existsSync(path.join(root, 'docs/about/principles'))).toBe(false)
+  })
   it('카드가 가리키는 정의 · 확장 카드가 있다 (12/7 소개 기준)', () => {
     expect(aboutCardProblems(ABOUT_MD)).toEqual([])
   })
