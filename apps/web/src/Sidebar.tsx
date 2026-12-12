@@ -11,6 +11,8 @@ import { TitleText } from './cardParts'
 import { FileTree } from './FileTree'
 import { openRight, useRepoCurrent, wantRepoFile } from './noteScreen'
 import { routeOfNote } from './RightSidebar'
+import { useRightShown } from './RightRail'
+import { useProjectAnswerCount } from './AgentChatParts'
 import { SideTabs } from './SectionToc'
 import { go, type Route } from './router'
 import { StatusDot } from './parts/StatusDot'
@@ -113,8 +115,13 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
       </div>
     )
   }
-  // 프로젝트 정보의 하위 줄: 처음은 언제나 접힘 (12/8)
-  const [infoOpen, setInfoOpen] = useState(false)
+  // 프로젝트 정보의 하위 줄: 처음은 언제나 접힘 (12/8). 하위 화면(현황 · 변경사항 · 규칙)을 다른 곳에서 열면 펼쳐 그 줄이 보이게 (명세 59)
+  const infoSub = route.page === 'status' || route.page === 'changes' || route.page === 'agents'
+  const [infoOpen, setInfoOpen] = useState(infoSub)
+  useEffect(() => { if (infoSub) setInfoOpen(true) }, [infoSub])
+  // 에이전트 줄: 이 프로젝트에서 답할 대화 수(레일과 같은 셈), 에이전트 칸이 열려 있으면 켠 모양 (명세 59)
+  const agentAnswer = useProjectAnswerCount(rid)
+  const agentOn = useRightShown() === 'agent'
   // 주제는 다섯까지 (별표 먼저). 연 노트의 주제가 접힌 쪽이면 그 주제도 보인다
   const [topicsOpen, setTopicsOpen] = useState(false)
   const starred = byStar(topics)
@@ -149,8 +156,9 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
           </div>
           </>}
           {/* 이 프로젝트의 대화: 오른쪽 사이드바의 에이전트 칸을 연다 (12/8 피드백 「에이전트는 이 프로젝트 대화 목록의 입구」) */}
-          <button className="nav side-row" data-ui="에이전트 블록" title={t('이 프로젝트의 대화 — 오른쪽 사이드바의 에이전트 칸', "This project's conversations, in the right sidebar's Agent panel")} onClick={() => openRight('agent')}>
-            <span className="q-ico" aria-hidden>{Icon.spark}</span><span className="label">{t('에이전트', 'Agent')}</span></button>
+          <button className={`nav side-row${agentOn ? ' on' : ''}`} aria-pressed={agentOn} data-ui="에이전트 블록" title={t('이 프로젝트의 대화 — 오른쪽 사이드바의 에이전트 칸', "This project's conversations, in the right sidebar's Agent panel")} onClick={() => openRight('agent')}>
+            <span className="q-ico" aria-hidden>{Icon.spark}</span><span className="label">{t('에이전트', 'Agent')}</span>
+            {agentAnswer > 0 && <span className="rail-count" data-ui="답할 대화 수" title={t(`이 프로젝트에서 답할 대화 ${agentAnswer}개 (허락 · 계획을 기다리거나 에이전트가 물음)`, `${plural(agentAnswer, 'conversation')} to answer in this project (waiting for approval or a plan, or the agent asked)`)}>{agentAnswer}</span>}</button>
           <button className={`nav side-row${recordsOn ? ' on' : ''}`} aria-current={recordsOn ? 'page' : undefined} data-ui="기록 블록" title={t('모든 기록(지시 포함): 내가 답할 것이 맨 위', 'All records, instructions included, with what you need to answer on top')} onClick={() => go({ page: 'records', rid })}>
             <span className="q-ico" aria-hidden>{Icon.comment}</span><span className="label">{t('기록', 'Records')}</span>
               {turns.records > 0 ? <span className="rail-count" data-ui="물은 기록 수" title={t(`에이전트가 물은 기록 ${askCount}개 · 판단할 지시 ${taskCount}개${confirmCount ? ` · 확인만 ${confirmCount}개` : ''} (결정할 흐름은 흐름 줄에서 셉니다)`, `${plural(askCount, 'agent question')}, ${plural(taskCount, 'instruction result')}${confirmCount ? `, ${confirmCount} to confirm` : ''} (flow decisions are counted on the Flow line)`)}>{turns.records}</span>

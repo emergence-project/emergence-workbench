@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ProjectGuideRow } from './AgentGuideView'
+import { useRepoFile } from './repoPaths'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
 import type { BlockStatus } from '@rw/core'
@@ -279,19 +280,38 @@ export function AgentsPage({ rid, rapi, version }: { rid: string; rapi: Research
         <p className="muted info-note">{t('규칙이 왜 그런지 적은 기록입니다. 뒤집을 때는 고치지 않고 새 결정을 씁니다.', 'Records of why the rules are the way they are. To reverse one, write a new decision instead of editing it.')}</p>
         {got && (decisions.length ? (
           <ul className="info-list">
-            {[...decisions].reverse().map((d) => {
-              const date = /^(\d{4}-\d{2}-\d{2})-/.exec(d.file.split('/').pop() ?? '')?.[1]
-              return <li key={d.file} className={`info-row static${ENDED.has(d.status) ? ' ended' : ''}`} title={d.file}>
-                <span className="info-row-title">{d.title}</span>
-                <span className="muted info-row-meta">{[d.status && reviewStatusLabel(d.status), date].filter(Boolean).join(' · ')}</span>
-              </li>
-            })}
+            {[...decisions].reverse().map((d) => <DecisionRow key={d.file} rid={rid} d={d} />)}
           </ul>
         ) : <p className="muted">{t('이 프로젝트에는 결정 기록이 없습니다', 'This project has no decision records')}</p>)}
         {failed && <p className="error-text">{t('결정 기록을 읽지 못했습니다.', 'Could not read the decision records.')}</p>}
       </section>
     </InfoShell>
   )
+}
+
+/** 결정 줄 하나 (명세 59): 누르면 본문을 펼친다(읽기만). 고치려면 「파일로 열기」로 저장소 파일을 연다 (결정은 앱에서 고치지 않는다, 할 일 53) */
+function DecisionRow({ rid, d }: { rid: string; d: AgentRules['decisions'][number] }) {
+  const [open, setOpen] = useState(false)
+  const date = /^(\d{4}-\d{2}-\d{2})-/.exec(d.file.split('/').pop() ?? '')?.[1]
+  return <li className={`info-decision${open ? ' open' : ''}`}>
+    <button className={`info-row${ENDED.has(d.status) ? ' ended' : ''}`} data-ui="결정 줄" aria-expanded={open} title={d.file} onClick={() => setOpen(!open)}>
+      <span className="info-row-title">{d.title}</span>
+      <span className="muted info-row-meta">{[d.status && reviewStatusLabel(d.status), date].filter(Boolean).join(' · ')}</span>
+    </button>
+    {open && <DecisionBody rid={rid} file={d.file} />}
+  </li>
+}
+
+function DecisionBody({ rid, file }: { rid: string; file: string }) {
+  const q = useRepoFile(rid, file, true)
+  const text = q.data?.text?.replace(/^---\n[\s\S]*?\n---\n/, '')
+  return <div className="info-decision-body" data-ui="결정 본문">
+    {q.isLoading ? <p className="muted">{t('읽는 중…', 'Loading…')}</p>
+      : q.error || q.data?.status !== 'here' ? <p className="error-text">{t('결정 파일을 읽지 못했습니다.', 'Could not read the decision file.')}</p>
+      : <ObsidianMarkdown text={text ?? ''} />}
+    {q.data?.truncated && <p className="muted">{t('길어서 앞부분만 보입니다.', 'Long file: only the beginning is shown.')}</p>}
+    <TextButton className="info-decision-open" data-ui="결정 파일 열기" title={t('작업 화면 탭으로 엽니다', 'Opens in a workspace tab')} onClick={() => go({ page: 'file', rid, path: file })}>{t('파일로 열기 ›', 'Open the file ›')}</TextButton>
+  </div>
 }
 
 /**
