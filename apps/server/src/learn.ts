@@ -10,6 +10,7 @@ import { addComment } from './comments.js'
 import { CONCEPTS_DIR } from './conceptNotes.js'
 import { conceptRecordTarget } from '@rw/core'
 import { t } from './i18n.js'
+import { libraryRecordsRoot } from './libraryRecordsDir.js'
 
 /**
  * 공부할 것 (2026-10-04 사용자: "지식은 축적하고, 모르는 것은 빠르게 공부하고 채운다").
@@ -182,7 +183,7 @@ export function parseDraft(out: string): DraftReply {
  */
 export function addDraftRecords(lib: string, id: string, title: string, it: LearnItem, memo: string | undefined): void {
   const f = it.from
-  const root = path.join(lib, 'workbench')
+  const root = libraryRecordsRoot(lib)
   const base = { title: `개념노트 ${title}`, source: `${CONCEPTS_DIR}/${id}.md` }
   addComment(root, conceptRecordTarget(id), { ...base, kind: '할 일', text: '초안을 읽고 맞으면 "확인함"', src: 'app' })
   const text = [

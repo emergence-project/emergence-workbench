@@ -102,7 +102,7 @@ describe('공부할 것 (모름 → 개념노트 초안)', () => {
     expect(note.body).toContain('A subgraph $\\mathcal R$')
     expect(note.checked).toBe('none')
     // 확인 목록은 개념노트 기록 카드로: 할 일 하나와 메모 하나 (10/20 검토)
-    const records = readComments(path.join(lib, 'workbench'), 'concept-reducible-configuration').comments
+    const records = readComments(path.join(lib, '.workbench'), 'concept-reducible-configuration').comments
     expect(records.map((c) => [c.kind, c.state])).toEqual([['할 일', '대기'], ['메모', null]])
     expect(records[1]!.body).toContain('- Beta · 논문 x 2쪽')
     expect(records[1]!.body).toContain('[@lorem1986] is not in the bib yet')

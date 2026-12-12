@@ -35,12 +35,12 @@ describe('Markdown 개념노트', () => {
     expect(n.meta.study).toBe('Concept-Space/X.md')
     expect(n.body).toContain('## Definition')
     expect(n.body).not.toContain('Original')
-    const cards = readComments(path.join(lib, 'workbench'), 'concept-from-study').comments
+    const cards = readComments(path.join(lib, '.workbench'), 'concept-from-study').comments
     expect(cards.map((c) => c.kind)).toEqual(['할 일', '메모'])
     expect(cards[1]!.body).toContain('Study 원문 (Concept-Space/X.md)\n\nOriginal $x$ text.')
     expect(fs.existsSync(path.join(lib, 'concepts', 'from-study.memo.md'))).toBe(false)
     expect(() => createConceptMd(lib, 'from-study', { title: 'Again' })).toThrow(/이미 있는/)
-    fs.rmSync(path.join(lib, 'concepts', 'from-study.md')); fs.rmSync(path.join(lib, 'workbench'), { recursive: true })
+    fs.rmSync(path.join(lib, 'concepts', 'from-study.md')); fs.rmSync(path.join(lib, '.workbench'), { recursive: true })
   })
 
   it('미완성 기준', () => {
