@@ -92,7 +92,7 @@ export const RemovedProject = z.object({ id: z.string(), path: z.string(), title
 export const RemovedProjects = z.object({ removed: z.array(RemovedProject) }).strict()
 /** PUT /researches/order */
 export const ResearchOrder = z.object({ researches: z.array(ResearchListItem) }).strict()
-/** 프로젝트마다 확인할 것의 수: counts = notes(확인이 필요한 노트) + tasks(판단할 맡긴 일) + edits(에이전트 고침 검토 · 고치기 요청) */
+/** 프로젝트마다 확인할 것의 수: counts = tasks(판단할 맡긴 일) + edits(에이전트 고침 검토 · 고치기 요청) + records(물은 기록) + problems(결정할 흐름) + reviews(검토할 문서) */
 export const ProjectIssues = z.object({
   counts: z.record(z.string(), z.number()),
   tasks: z.record(z.string(), z.number()),
@@ -103,6 +103,8 @@ export const ProjectIssues = z.object({
   problems: z.record(z.string(), z.number()),
   /** 종결 조건을 통과해 승인만 남은 맡긴 일 (11/23). counts에 넣지 않는다: 레일 · 탭 · 알림은 결정할 것만 센다 */
   confirm: z.record(z.string(), z.number()),
+  /** 사용자 검토를 기다리는 문서(status in-review 등, 명세 59 덧붙임). 현황 화면 · 기록 칸의 「검토할 문서」와 같은 셈 */
+  reviews: z.record(z.string(), z.number()),
 }).strict()
 
 // ---------- 프로젝트 요약 (GET /researches/:rid) ----------
