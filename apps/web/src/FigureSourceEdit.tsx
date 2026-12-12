@@ -67,7 +67,8 @@ export function NewTikzFigure({ look, scope, scopeLabel, onSaved, onAdded }: { l
     setBusy(true); setErr('')
     try {
       const { id } = await figuresApi.upload(new File([tikzTemplate()], file), scope)
-      forgetFigures(); onAdded(id)
+      // 그림으로 옮기면 이 칸이 사라져 수정 창이 열리지 않는다. 그래서 창을 닫은 뒤에 옮긴다 (Mac 확인 #1246)
+      forgetFigures()
       setMade({ id, file }); setOpen(false); setName('')
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
@@ -81,6 +82,6 @@ export function NewTikzFigure({ look, scope, scopeLabel, onSaved, onAdded }: { l
         <Button sm type="button" onClick={() => { setOpen(false); setName('') }}>{t('취소', 'Cancel')}</Button>
       </form> : undefined}
     </AddRow>
-    {made && <FigureSourceEdit fig={{ id: made.id, name: made.file.replace(/\.tikz$/i, ''), file: made.file, kind: 'tikz' }} onSaved={onSaved} onClose={() => setMade(null)} />}
+    {made && <FigureSourceEdit fig={{ id: made.id, name: made.file.replace(/\.tikz$/i, ''), file: made.file, kind: 'tikz' }} onSaved={onSaved} onClose={() => { setMade(null); onAdded(made.id) }} />}
   </>
 }
