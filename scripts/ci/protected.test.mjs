@@ -20,7 +20,8 @@ test('보호 목록에서 경로만 읽는다 (영어 부분과 경로가 아닌
   assert.throws(() => protectedPaths('- **허락 없이 고치지 않는 것.** 글\n  - 경로 없는 줄\n'))
   // 목록은 다음 항목(들여 쓰지 않은 줄)에서 끝난다: 다음 항목의 백틱은 보호 경로가 아니다
   assert.deepEqual(protectedPaths('- **허락 없이 고치지 않는 것.** 글\n  - `goals/`\n- **다음.** `scripts/x.mjs`\n'), ['goals/'])
-  // 정본은 12/12부터 영어 머리줄이다
+  // 정본은 12/12부터 영어 머리줄이다. 머리줄이 둘이면 멈춘다
+  assert.throws(() => protectedPaths('- **Never changed without permission.**\n  - `x/`\n- **허락 없이 고치지 않는 것.**\n  - `x/` · `y/`\n'), /둘 이상/)
   assert.deepEqual(protectedPaths('- **Never changed without permission.** text\n  - `goals/`\n- **Next.** `scripts/x.mjs`\n'), ['goals/'])
   // 빈 줄 · 더 깊이 들여 쓴 줄에서 끝나지 않는다 (뒤 경로가 조용히 빠지지 않게)
   assert.deepEqual(protectedPaths('- **허락 없이 고치지 않는 것.** 글\n  - `goals/`\n\n  - 묶음\n    - `AGENTS.md`\n'), ['goals/', 'AGENTS.md'])

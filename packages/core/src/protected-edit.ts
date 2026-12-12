@@ -28,7 +28,7 @@ function pairs(md: string): { ko: Row; en?: Row }[] {
   const lines = md.split('\n')
   let [ko, en] = [rowsOf(lines, HEADS[0]), rowsOf(lines, HEADS[1])]
   // 정본 .agents/rules/development.md는 12/12부터 영어뿐이다: 한국어 줄이 없으면 영어 줄이 그 자리에 선다
-  if (!ko.length) [ko, en] = [en, []]
+  if (!lines.some((l) => l.startsWith(HEADS[0]))) [ko, en] = [en, []]
   const same = !en.length || (ko.length === en.length && ko.every((r, i) => r.paths.join('\n') === en[i]?.paths.join('\n')))
   if (!same || ko.flatMap((r) => r.paths).join('\n') !== protectedPaths(md).join('\n')) throw new Error('보호 목록의 한국어와 영어 줄이 맞지 않습니다')
   return ko.map((r, i) => ({ ko: r, ...(en[i] && { en: en[i] }) }))

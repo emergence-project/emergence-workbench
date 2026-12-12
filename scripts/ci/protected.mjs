@@ -28,6 +28,8 @@ export function protectedPaths(md) {
   const ko = md.split('<!-- en -->')[0]
   const at = HEADS.map((h) => ko.indexOf(h)).filter((n) => n >= 0)
   if (!at.length) throw new Error(`보호 목록 항목을 찾지 못했습니다: ${HEADS.join(' / ')}`)
+  // 머리줄이 둘이면 어느 목록이 정본인지 모른다: 짧은 목록이 이겨 보호가 빠지지 않게 멈춘다
+  if (HEADS.reduce((n, h) => n + ko.split(h).length - 1, 0) > 1) throw new Error('보호 목록 항목이 둘 이상입니다')
   const i = Math.min(...at)
   const sub = []
   for (const line of ko.slice(i).split('\n').slice(1)) {

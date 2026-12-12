@@ -7,14 +7,14 @@
   - Within the given direction, the agent decides and goes on by itself. Ask when there is no direction or when principles conflict.
   - When to ask, and what counts as work git cannot undo, follow the core principles (`.agents/rules/working.md`).
 - **Never changed without permission.** Permission is the user's words telling you to make that change: words in the current conversation, or a work spec the user approved (`.agents/specs/`). A spec's permission covers the text as it stood when approved. A PR that changes these paths records those words in its description on a `허락:` line.
-  - Canonical guide (principles, skills, this list), the app About's principles, and the frozen copy of the in-app guide: `.agents/rules/`, `.agents/skills/`, `apps/web/src/about/principles/`, `app-guide/`
+  - Canonical guide (principles, skills, this list), the About's principles (소개 › 원칙) and the frozen in-app guide: `.agents/rules/`, `.agents/skills/`, `apps/web/src/about/principles/`, `app-guide/`
   - Top-level work goals, development reference, the folder table, spec rules, the decision log and guide files: `.agents/goals/`, `.agents/reference/`, `.agents/README.md`, `.agents/specs/README.md`, `.agents/decisions.md`, `AGENTS.md`, `CLAUDE.md`
   - CI and check scripts, the ask rules and the skills link: `.github/`, `scripts/ci/`, `.claude/`
   - This Mac's settings (personal repository, user principles) and the app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
   - The manuscript and note text of a real research repository, and the shared library's format. Even when changing them with permission, send the hash you got when reading as `baseHash`, so changes made elsewhere are not overwritten.
 - **How to work.**
-  - Before starting work, read `STATUS.md` at the top of the repository (where things stand and the to-do list).
-  - Write conversations, documents and PR titles in Korean, and commit bodies and code in English.
+  - Before starting work, read `STATUS.md` at the top of the repository (「지금 상황」 and 「할 일」).
+  - Write conversations, documents and PR titles in Korean, and commit bodies and code in English. AGENTS.md and these rule files are in English (12/12).
   - First read the About section of the file you will change with `pnpm agent:about <file>`. If you change the implementation, update that section in the same PR. If you find an implementation that differs from the About, ask which one is right. The About is canonical and `docs/` holds the detailed explanation. Do not say something is implemented only because the About says so.
   - If the About section you will change is still 「옮기기 전」 (not yet moved), move it to the new format this time. The agent drafts the purpose and intent, and asks the user in that conversation when unclear.
   - Before pushing, run `pnpm type-check` and `pnpm test`, and if you changed a screen, also `pnpm shots`. The order of pushing and merging is in the skill `rw-pr` (`.agents/skills/rw-pr/SKILL.md`).
