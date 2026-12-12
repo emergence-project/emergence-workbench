@@ -21,7 +21,7 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
 - **시작 준비**는 앱을 처음 받은 사람이 이 화면 하나로 쓸 준비를 마치는 목록입니다. 「시작 준비 n / 4」와 줄마다 상태(됨 · 할 차례 · 선택)를 보입니다. 꼭 할 것은 넷입니다.
   - **커밋에 적힐 이름 · 이메일** — 앱 설정에 적고, 이 앱의 커밋과 앱 안 에이전트 대화의 커밋에만 씁니다. git 전체 설정은 바꾸지 않습니다. 비어 있으면 이 컴퓨터가 로그인한 GitHub 계정(앱 로그인 · gh · 키체인)으로 「GitHub 계정으로 채우기」를 한 번 누릅니다(계정 이름과 GitHub noreply 이메일). 구글에 연결했으면 「구글 계정으로 채우기」도 있습니다. 비어 있으면 앱이 연구 저장소에 올리지 못합니다.
   - **내 이름 · 소속** — 원고 저자 · 코멘트 작성자 · 네트워킹 「내 페이지」가 함께 씁니다.
-  - **AI 연결** — 에이전트 하나라도 이 컴퓨터에 깔리고 로그인했으면(앱에 넣은 Gemini API 키 포함) 됨이고, 쓸 수 있는 에이전트 이름을 보입니다. 아니면 「ChatGPT로 연결」 · 「Gemini API 키 넣기」 · 「Claude API 키나 콘솔 계정」을 보이고, 셋 다 설정 › 에이전트 › 에이전트 계정을 엽니다. Claude 구독이 없어도 됩니다.
+  - **AI 연결** — 에이전트 하나라도 이 컴퓨터에 깔리고 로그인했으면(앱에 넣은 Gemini API 키 포함) 됨이고(Claude는 늘 깔린 것으로 잡히므로, 이 컴퓨터나 더한 계정에 로그인한 Claude 계정이 있어야 셉니다), 쓸 수 있는 에이전트 이름을 보입니다. 아니면 「ChatGPT로 연결」 · 「Gemini API 키 넣기」 · 「Claude API 키나 콘솔 계정」을 보이고, 셋 다 설정 › 에이전트 › 에이전트 계정을 엽니다. Claude 구독이 없어도 됩니다.
   - **첫 프로젝트**.
 - 다른 컴퓨터에서 쓰던 프로젝트가 이 컴퓨터에 없으면 **다른 컴퓨터의 프로젝트** 절에 모두 보이고, 프로젝트마다 받기와 「모두 받기」가 있습니다. 여러 기기로 쓰기가 켜져 있을 때만 보입니다. 각 컴퓨터가 백업 때 개인 저장소에 프로젝트 이름 · GitHub 주소를 올리고, 앱 설정은 컴퓨터마다 따로 둡니다.
 - **연결**은 쓰고 싶을 때만 하는 것들입니다.
@@ -80,7 +80,7 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
 - **Getting started** is the list with which a person who just got the app gets ready on this one screen. It shows "Getting started n / 4" and each row's state (done, to do, optional). There are four required steps.
   - **Name and email on commits** — written in the app settings and used only for this app's commits and for commits of agent conversations inside the app. The global git settings do not change. When it is empty, press "Fill from GitHub account" once to use the GitHub account this computer is signed in to (app sign-in, gh or the keychain): the account name and the GitHub noreply email. If Google is connected, "Fill from Google account" is there too. While it is empty, the app cannot push to research repositories.
   - **Your name and affiliation** — shared by manuscript authors, comment authors and "My page" in Networking.
-  - **AI connection** — done when at least one agent is installed on this computer and signed in (a Gemini API key added in the app counts), and it names the agents that are ready. Otherwise it shows "Connect ChatGPT", "Add a Gemini API key" and "Claude API key or Console account", which all open Settings › Agents › Agent accounts. No Claude subscription is needed.
+  - **AI connection** — done when at least one agent is installed on this computer and signed in (a Gemini API key added in the app counts; Claude, which always shows as installed, counts only with a signed-in Claude account on this computer or added in the app), and it names the agents that are ready. Otherwise it shows "Connect ChatGPT", "Add a Gemini API key" and "Claude API key or Console account", which all open Settings › Agents › Agent accounts. No Claude subscription is needed.
   - **First project**.
 - When projects the user used on other computers are missing here, they all show in the **Projects on your other computers** section, with Download for each project and "Download all". It shows only while Use on several devices is on. Each computer puts its project names and GitHub addresses in the personal repository when it backs up, and the app settings stay per computer.
 - **Connections** are things the user does only when they want them.

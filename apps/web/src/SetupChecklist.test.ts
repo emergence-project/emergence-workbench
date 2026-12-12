@@ -6,12 +6,22 @@ describe('aiReady', () => {
   it('목록을 아직 못 받았으면 빈 목록', () => {
     expect(aiReady(undefined)).toEqual([])
   })
-  it('깔리고 로그인한 것만, 로그인을 모르면 깔린 것도', () => {
+  it('깔리고 로그인한 것만, Codex · Gemini는 로그인을 모르면 깔린 것도', () => {
     expect(aiReady([
       { id: 'claude-code', installed: true, login: false },
       { id: 'codex', installed: true, login: true },
       { id: 'gemini', installed: true },
-    ])).toEqual(['codex', 'gemini'])
+    ], false)).toEqual(['codex', 'gemini'])
+  })
+  it('Claude는 깔렸어도 로그인한 계정이 없으면 세지 않는다 (서버는 Claude 로그인을 알려 주지 않는다, 12/12 맥 확인)', () => {
+    const kinds = [
+      { id: 'claude-code' as const, installed: true },
+      { id: 'codex' as const, installed: false, login: false },
+      { id: 'gemini' as const, installed: false, login: false },
+    ]
+    expect(aiReady(kinds)).toEqual([])
+    expect(aiReady(kinds, false)).toEqual([])
+    expect(aiReady(kinds, true)).toEqual(['claude-code'])
   })
   it('Claude 구독이 없어도 ChatGPT(Codex) 하나면 끝', () => {
     expect(aiReady([
