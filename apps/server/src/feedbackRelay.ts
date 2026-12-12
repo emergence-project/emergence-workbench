@@ -14,8 +14,8 @@ import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
-/** 관리자가 띄운 중계 서버 주소 (relay/README.md). 비우면 바로 보내기를 쓰지 않는다 (RW_FEEDBACK_RELAY로 바꿀 수 있다) */
-export const FEEDBACK_RELAY_URL = 'https://workbench-feedback.sungmin-park-0226.workers.dev'
+// 중계 서버 주소는 앱에 박지 않는다 (12/12 공개 준비 2번, 사용자 결정 「바깥 사용자는 끄기」): 앱을 받은 누구나 관리자 저장소에 쓰게 되므로.
+// 중계는 RW_FEEDBACK_RELAY로 주소를 준 앱에서만 켜고(server.ts), 나머지 앱은 GitHub 이슈와 피드백 파일로 보낸다 (FeedbackSend.tsx)
 
 interface Sent { days: Record<string, string>; pictures: string[]; as?: Record<string, string>; at?: number; error?: string | null; consent?: boolean }
 
@@ -110,3 +110,6 @@ export async function sendToRelay(dir: string, configDir: string, from: string, 
   }
   return { count, message: t(`피드백 ${count}개를 관리자에게 보냈습니다`, `Sent ${count} feedback items to the maintainer`) }
 }
+
+/** 관리자 앱이 아닌 앱인가: 중계로 보내거나(옛 판별) 개인 저장소 없이 쓰는 앱(server.ts outside, 12/12). 앱 고치기 · 실험 · 화면의 admin이 이것으로 갈린다 */
+export const outsideApp = (o: { outside?: boolean; feedbackRelay?: string }): boolean => !!o.outside || !!o.feedbackRelay

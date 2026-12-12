@@ -10,8 +10,8 @@ goal:
   ko: GitHub 없이 앱을 쓰는 사람도 남긴 피드백을 관리자에게 보내고, 관리자는 그것을 자기 피드백과 같은 목록에서 본다.
   en: People who use the app without GitHub send their feedback to the maintainer, and the maintainer sees it in the same list as their own.
 summary:
-  ko: GitHub 없이 쓰는 사람의 피드백은 사용자가 처음 한 번 보내기를 누른 뒤 관리자의 중계 서버로 갑니다. 중계 서버가 없거나 보내지 못하면 파일 하나로 옮기고, 관리자가 그 파일을 가져옵니다.
-  en: Feedback from people without GitHub goes to the maintainer's relay server after the user presses Send for the first time. With no relay, or when sending fails, it moves as one file that the maintainer imports.
+  ko: 내려받은 앱의 피드백은 「GitHub 이슈로 보내기」로 공개 저장소의 새 이슈에 담아 보내거나 파일 하나로 옮기고, 관리자가 그 파일을 가져옵니다. 중계 서버는 `RW_FEEDBACK_RELAY`로 주소를 준 앱에서만 씁니다.
+  en: In the downloaded app, feedback goes to a new issue on the public repository with "Send as GitHub issue", or moves as one file that the maintainer imports. The relay server is used only by an app given its address in `RW_FEEDBACK_RELAY`.
 code:
   - apps/web/src/FeedbackSend.tsx
   - apps/server/src/feedbackRelay.ts
@@ -19,7 +19,8 @@ code:
   - apps/server/src/feedbackHeld.ts
 ---
 <!-- ko -->
-- GitHub 없이 쓰는 사람(설치 파일로 깐 친구 등)의 피드백은 관리자의 중계 서버로 갑니다. 처음에는 「관리자에게 보내기」를 눌러야 보내지고, 누르기 전에는 아무것도 나가지 않습니다.
+- 내려받은 앱(개인 저장소 없이 쓰는 앱)은 중계 서버로 보내지 않습니다. 피드백 화면의 「GitHub 이슈로 보내기」가 고른 피드백을 공개 저장소의 새 이슈 글로 열어 주고, 사용자가 GitHub에서 확인하고 올립니다. GitHub 계정이 없으면 「피드백 파일로 보내기」로 보냅니다(12/12).
+- 중계 서버는 앱에 박아 두지 않고, `RW_FEEDBACK_RELAY`에 주소를 넣고 켠 앱에서만 씁니다. 그런 앱의 피드백은 관리자의 중계 서버로 갑니다. 처음에는 「관리자에게 보내기」를 눌러야 보내지고, 누르기 전에는 아무것도 나가지 않습니다.
 - 한 번 누른 뒤로는 설정 › 동기화의 기록 올리기 주기(처음 30초)가 지나면 저절로 보냅니다. 그 주기를 수동으로 두면 단추로만 보냅니다(11/27).
 - 중계 서버는 관리자 개인 저장소의 `feedback/from/`에 쌓고, 사람마다 앱 번호를 붙여 이름이 같아도 섞이지 않습니다.
 - 보내는 이름은 계정의 「내 이름」이고, 비어 있으면 로그인한 GitHub 계정, 그것도 없으면 컴퓨터 사용자 이름입니다. 마지막 경우에는 「보내는 이름」으로 이름을 넣습니다. 이미 보낸 날의 피드백은 나중에 이름을 바꿔도 처음 이름으로 이어 보냅니다(11/9).
@@ -53,9 +54,14 @@ code:
   - 출처: #413
 - **관리자에게 보내는 것은 사용자가 처음 한 번 누른 뒤에만 하고, 개인정보 안내도 사실대로 적는다.** (2026-11-28)
   - 출처: #762
+- **내려받은 앱은 중계 서버로 보내지 않고 GitHub 이슈와 파일로 보낸다. 중계 주소는 앱에 박지 않는다. 사용자 결정 「바깥 사용자는 끄기」.** (2026-12-12)
+  - 까닭: 공개하면 누구나 앱을 받는데, 앱에 박힌 중계 주소로 아무나 관리자 저장소에 글을 쌓을 수 있었다.
+  - 다시 볼 때: 바깥 사용자에게 받을 길로 초대 코드나 따로 둔 저장소를 쓰기로 할 때.
+  - 출처: #1221
 
 <!-- en -->
-- Feedback from people who use the app without GitHub (for example a friend who installed it) goes to the maintainer's relay server. The first time, it is sent only when the user presses "Send to maintainer"; nothing leaves before that.
+- The downloaded app (an app without a personal repository) does not send to a relay. "Send as GitHub issue" on the feedback screen opens the chosen feedback as a new issue on the public repository, and the user checks it and posts it on GitHub. Without a GitHub account, they use "Send as file" (12/12).
+- The relay is not built into the app. Only an app started with its address in `RW_FEEDBACK_RELAY` uses it, and that app's feedback goes to the maintainer's relay server. The first time, it is sent only when the user presses "Send to maintainer"; nothing leaves before that.
 - After that first press, it is sent on its own once the Push records interval in Settings › Sync has passed (30 seconds at first). With that interval set to manual, it is sent only with the button (11/27).
 - The relay stores it in `feedback/from/` of the maintainer's personal repository, with an app number per person, so people with the same name never mix.
 - The sending name is the user's name on the Account page; if that is empty, the signed-in GitHub account; failing both, the computer's user name. In that last case, the user sets their name with "Sending as". Days already sent keep going under their first name even after they change it (11/9).
@@ -89,3 +95,7 @@ code:
   - Source: #413
 - **Send to the maintainer only after the user presses once, and state the privacy notice as it is.** (2026-11-28)
   - Source: #762
+- **The downloaded app does not send to the relay; it sends through GitHub issues and files. The relay address is not built into the app. The user's decision "turn it off for outside users".** (2026-12-12)
+  - Why: once public, anyone gets the app, and the relay address built into it let anyone pile posts into the maintainer's repository.
+  - Revisit when: invite codes or a separate repository are chosen as the way to take feedback from outside users.
+  - Source: #1221
