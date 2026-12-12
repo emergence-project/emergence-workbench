@@ -70,7 +70,6 @@ code:
 - 저절로 맡기기와 컴퓨터 사이 맡음 표시(`apps/server/src/agentFeedbackTick.ts`, `feedbackClaims.ts`) — 에이전트 대화([agent-chat.md](agent-chat.md))가 있어야 한다. 서버 컴퓨터를 정했으면 맡기기 · 자동 처리 설정은 서버 한 곳의 것이다: 다른 맥은 맡기기 요청을 서버로 넘기고(`routes/chatPlace.ts`), 머리줄의 「자동 처리」(`FeedbackSend.tsx`)와 설정은 서버의 값을 읽고 쓴다(`routes/settings.ts`, `serverRelay.ts`, 11/20). 피드백 돕기(`helper`, 설정 › 기기 관리 · 11/23)를 켠 맥이면 「자동 처리」 풀이에 서버가 넘칠 때 이 맥이 돕는다고 적는다
 - 피드백 하나에 대화 하나 · 쉼(`apps/server/src/feedbackGroups.ts` · `packages/core/src/feedback-rest.ts`, 12/2): 항목마다 대화 하나, 사용자를 기다리는 대화는 동시에 도는 수에 세지 않는다. 11/19 ~ 12/2의 묶어 맡기기(같은 화면의 수정끼리, 질문 · 제안끼리)는 없앴고, 그때의 묶음 대화(`bundle`)는 그대로 읽는다
 - 저절로 맡기기에서 코멘트 · 답을 저장하면 그 항목의 앞 대화에 이어 바로 답한다(11/20). 맡은 대화는 주고받은 대화 옆 「맡은 대화」 칸(`apps/web/src/FeedbackChat.tsx`, 11/23: 머리 줄 상태 · 맡김 · PR · 대화 보기 · 멈추기, 아래 이 항목 몫의 글. 묶음이면 `feedbackChatPart.ts`가 `feedback_answer` 기록 줄의 key로 나눈 몫만, key가 없는 옛 대화는 전부), 「에이전트에게 맡기기」와 맡은 대화 찾기는 `apps/web/src/FeedbackAgentLine.tsx`, 대화에서 사용자가 말한 판정(진행 · 승인 · 반려 · 중단 · 논의)은 `feedback_answer`의 `verdict`로 적는다(`apps/server/src/feedbackVerdict.ts`)
-- 중계 서버로 다른 사람의 피드백 받기(`relay/`, `feedbackRelay.ts`)
 - 소개 절 확인(`feedback/about.yaml`, `aboutChecks.ts`)
 
 ## 점검

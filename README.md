@@ -94,7 +94,7 @@ The app starts empty: it reads your settings from `~/.config/research-workspace/
 2. **A first project.** "＋ Register project" on Home starts a new research repository, clones one from GitHub, or registers a folder already on this Mac. The app adds `workbench/` and leaves the rest of the repository as it is.
 3. **Agents.** The AI connection step links to Settings › Agents › Agent accounts and devices, which shows each agent and whether it is signed in. Connect one there (ChatGPT, a Gemini API key, or a Claude account), and pick the agent new conversations start with under Settings › Agents › Conversation defaults. Then open a note, select a passage and leave a question, or start a conversation on the Agents screen.
 
-Nothing is sent to the maintainers unless you press **Send to maintainer** on the Feedback screen ([PRIVACY.md](PRIVACY.md)). A new install starts in English; change it to Korean (or to follow the system) in Settings › Display › Language.
+The app sends nothing to the maintainers. To tell them something, use **Send as GitHub issue** on the Feedback screen, which opens an issue draft you send yourself on GitHub ([PRIVACY.md](PRIVACY.md)). A new install starts in English; change it to Korean (or to follow the system) in Settings › Display › Language.
 
 ## Try it with sample data
 
@@ -231,7 +231,7 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 2. **첫 프로젝트.** 홈의 「＋ 프로젝트 등록」에서 새 연구 저장소를 만들거나, GitHub에서 받거나, 이 맥에 있는 폴더를 등록합니다. 앱은 `workbench/`만 더하고 나머지는 그대로 둡니다.
 3. **에이전트.** 「AI 연결」 단계가 설정 › 에이전트 › 에이전트 계정과 기기관리로 데려가고, 거기서 에이전트마다 로그인했는지 보입니다. 하나를 잇고(ChatGPT · Gemini API 키 · Claude 계정), 새 대화를 어느 에이전트로 시작할지는 설정 › 에이전트 › 대화 기본 설정에서 고릅니다. 그다음 노트를 열어 글을 골라 질문을 남기거나, 에이전트 화면에서 대화를 시작합니다.
 
-피드백 화면의 「관리자에게 보내기」를 누르기 전에는 관리자에게 아무것도 가지 않습니다([PRIVACY.md](PRIVACY.md#한국어)). 새로 설치한 앱은 영어로 시작하고, 설정 › 화면 › 언어에서 한국어(또는 시스템 따름)로 바꿉니다.
+앱은 관리자에게 아무것도 보내지 않습니다. 알리고 싶은 것은 피드백 화면의 「GitHub 이슈로 보내기」로 이슈 초안을 열어 GitHub에서 직접 보냅니다([PRIVACY.md](PRIVACY.md#한국어)). 새로 설치한 앱은 영어로 시작하고, 설정 › 화면 › 언어에서 한국어(또는 시스템 따름)로 바꿉니다.
 
 ### 예제로 써 보기
 

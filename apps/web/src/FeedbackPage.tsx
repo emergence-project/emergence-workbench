@@ -5,7 +5,7 @@ import { uiShown } from './uiNames'
 import { Icon } from './icons'
 import { FeedbackFocus, FocusMissing, useFeedbackFocus, useFocusOpen } from './feedbackFocus'
 import { feedbackSummary, feedbackWhen } from './feedbackFormat'
-import { FeedbackMore, InstantToggle, IssueButton, RelayButton } from './FeedbackSend'
+import { FeedbackMore, InstantToggle, IssueButton } from './FeedbackSend'
 import { railCount } from './feedbackBuckets'
 import { filterFeedback, firstPick, inTurn, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
 import { confirmOnly, ROW_STATES, rowState, type ChatNow, type RowState } from './feedbackRowState'
@@ -124,7 +124,6 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
           {branches}
           <div className="fbp-tools">
             <InstantToggle />
-            <RelayButton />
             <IssueButton list={shown} />
             <PublishButton />
             <FeedbackMore list={shown} />

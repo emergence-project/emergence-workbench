@@ -7,7 +7,6 @@ import { buildApp } from './app.js'
 import { appendFeedback, editFeedback, listAllFeedback, setFeedbackReview, writeFeedbackAnswer } from './feedback.js'
 import { bundleFeedback } from './feedbackBundle.js'
 import { confirmedKeys, shareableDays, withoutUnconfirmed } from './feedbackHeld.js'
-import { relayStatus, sendToRelay } from './feedbackRelay.js'
 
 // 중앙 대화가 사용자의 말로 남긴 피드백 (11/30 사용자 결정): 서버만 「남긴 이: 중앙 대화」를 적고, 사용자 확인으로 시작하고, 확인 전에는 관리자에게 보내지 않는다.
 // 12/1부터 중앙의 feedback_add는 카드를 열 뿐 파일에 쓰지 않는다(agentFeedbackCard.test.ts). 여기는 그 전에 남아 확인을 기다리는 옛 항목이 전처럼 움직이는지 본다:
@@ -72,8 +71,8 @@ describe('중앙 대화가 남긴 피드백', () => {
     await app.close()
   })
 
-  it('관리자에게 보내기 · 피드백 파일은 진행으로 확인한 뒤에만 그 글을 담는다', async () => {
-    const dir = mk(), config = mk()
+  it('피드백 파일은 진행으로 확인한 뒤에만 그 글을 담는다', async () => {
+    const dir = mk()
     const app = buildApp({ configDir: mk(), feedbackDir: dir })
     {
       await app.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '질문', target: '노트', text: '사용자가 직접' } })
@@ -81,7 +80,6 @@ describe('중앙 대화가 남긴 피드백', () => {
       const days = () => Object.values(bundleFeedback(dir, '나').days).join('\n')
       expect(days()).toContain('사용자가 직접')
       expect(days()).not.toContain('중앙이 옮긴 글')
-      expect(relayStatus(dir, config, { from: '나', named: true }).pending).toBe(1)
       const key = listAllFeedback(dir).find((e) => e.target === '홈')!.key
       setFeedbackReview(dir, key, '중단')
       expect(days()).not.toContain('중앙이 옮긴 글')
@@ -89,7 +87,6 @@ describe('중앙 대화가 남긴 피드백', () => {
       setFeedbackReview(dir, key, '진행')
       expect(days()).toContain('중앙이 옮긴 글')
       expect(days()).toContain('- 남긴 이: 중앙 대화')
-      expect(relayStatus(dir, config, { from: '나', named: true }).pending).toBe(2)
       await app.close()
     }
   })
@@ -124,15 +121,10 @@ describe('중앙 대화가 남긴 피드백', () => {
     expect(listAllFeedback(dir)[0]).toMatchObject({ by: 'central', text: '고친 글', version: '0000000' })
   })
 
-  it('확인 전 중앙의 글만 있는 날은 머리만 있는 글을 보내지 않는다', async () => {
-    const dir = mk(), config = mk()
+  it('확인 전 중앙의 글만 있는 날은 피드백 파일에 그 글을 담지 않는다', () => {
+    const dir = mk()
     appendFeedback(dir, { kind: '수정', target: '홈', text: '중앙만' }, new Date(), 'central')
-    let calls = 0
-    const fetchFn: typeof fetch = async () => { calls++; return new Response('{}', { status: 200 }) }
-    const r = await sendToRelay(dir, config, '나', 'https://relay.invalid', fetchFn)
-    expect(r.count).toBe(0)
-    expect(calls).toBe(0)
-    expect(relayStatus(dir, config, { from: '나', named: true }).pending).toBe(0)
+    expect(Object.values(bundleFeedback(dir, '나').days).join('\n')).not.toContain('중앙만')
   })
 
   it('진행으로 확인하기 전에는 논의 · 중단 뒤에도 반려를 받지 않고, 에이전트는 논의에 답하는 것만 적는다', async () => {
@@ -154,25 +146,5 @@ describe('중앙 대화가 남긴 피드백', () => {
     expect((await review('노트', '반려', '다시')).statusCode).toBe(400)
     expect(() => writeFeedbackAnswer(dir, key('노트'), { state: '반영', note: '고침' })).toThrow(/확인/)
     await app.close()
-  })
-
-  it('보낸 날짜: 항목이 모두 빠져도 다시 보내고, 확인 전 중앙의 글만 더해지면 다시 보내지 않는다', async () => {
-    const at = (m: number) => new Date(2026, 10, 30, 9, m)
-    const posts: { days: Record<string, string> }[] = []
-    const fetchFn: typeof fetch = async (_url, init) => { posts.push(JSON.parse(String(init?.body))); return new Response('{}', { status: 200 }) }
-    // 보낸 날짜에 확인 전 중앙의 글을 더해도 두 번째 보내기는 없다
-    const dir = mk(), config = mk()
-    appendFeedback(dir, { kind: '수정', target: '홈', text: '사용자 글' }, at(1))
-    expect((await sendToRelay(dir, config, '나', 'https://relay.invalid', fetchFn)).count).toBe(1)
-    appendFeedback(dir, { kind: '수정', target: '노트', text: '중앙의 글' }, at(2), 'central')
-    expect((await sendToRelay(dir, config, '나', 'https://relay.invalid', fetchFn)).count).toBe(0)
-    expect(posts).toHaveLength(1)
-    // 보낸 날짜의 항목을 지우고 남은 것이 확인 전 중앙의 글뿐이면, 지운 것을 맞추려고 그 날짜를 다시 보낸다
-    expect(editFeedback(dir, { date: '2026-11-30', time: '09:01', target: '홈' }, null)).toBe(true)
-    await sendToRelay(dir, config, '나', 'https://relay.invalid', fetchFn)
-    expect(posts).toHaveLength(2)
-    const day = posts[1]!.days['2026-11-30']!
-    expect(day).not.toContain('사용자 글')
-    expect(day).not.toContain('중앙의 글')
   })
 })
