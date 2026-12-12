@@ -110,6 +110,3 @@ export async function sendToRelay(dir: string, configDir: string, from: string, 
   }
   return { count, message: t(`피드백 ${count}개를 관리자에게 보냈습니다`, `Sent ${count} feedback items to the maintainer`) }
 }
-
-/** 관리자 앱이 아닌 앱인가: 중계로 보내거나(옛 판별) 개인 저장소 없이 쓰는 앱(server.ts outside, 12/12). 앱 고치기 · 실험 · 화면의 admin이 이것으로 갈린다 */
-export const outsideApp = (o: { outside?: boolean; feedbackRelay?: string }): boolean => !!o.outside || !!o.feedbackRelay

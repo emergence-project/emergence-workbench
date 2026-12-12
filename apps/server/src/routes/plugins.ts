@@ -10,7 +10,7 @@ import { pluginTools } from '../pluginTools.js'
 import { t } from '../i18n.js'
 import { writeStatusFor } from '../agentStatus.js'
 import type { RouteContext } from './context.js'
-import { outsideApp } from '../feedbackRelay.js'
+import { outsideApp } from '../adminApp.js'
 
 export function registerPlugins(app: FastifyInstance, ctx: RouteContext): void {
   const list = () => ctx.opts.plugins ?? SERVER_PLUGINS
