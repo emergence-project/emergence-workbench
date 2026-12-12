@@ -66,7 +66,7 @@ Agent rules live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents).
 
   The central conversation, the feedback checks and Plan mode run on Claude only; everything else works with any of the three.
 - **git**: `xcode-select --install` installs it with the Xcode Command Line Tools if `git --version` does not answer.
-- **Node.js 22** (22.x exactly; the repository's `engines` field) and **pnpm**. With [Homebrew](https://brew.sh): `brew install node@22 pnpm`, then put Node 22 first on your `PATH` as Homebrew suggests (`node -v` should print v22).
+- **Node.js 22** (22.x exactly; the repository's `engines` field) and **pnpm**. Node 22 can come from [nodejs.org](https://nodejs.org), nvm, fnm, volta, asdf, mise or [Homebrew](https://brew.sh) (`brew install node@22`, then put it first on your `PATH` as Homebrew suggests); `node -v` should print v22. For pnpm, `corepack enable pnpm` (it comes with Node) picks the version the repository pins.
 - Optional: **TeX** (MacTeX or TinyTeX with `latexmk` and `xelatex`) to compile notes and manuscripts to PDF, and a second AI account to compare agents.
 
 ## Install and run
@@ -80,7 +80,7 @@ pnpm start          # builds the screen, then serves the app at http://127.0.0.1
 
 Open <http://127.0.0.1:5174> in your browser. `Ctrl-C` in the terminal stops the app. If port 5174 is taken, `RW_PORT=5180 pnpm start` uses another one.
 
-**Keep it running (optional).** `zsh scripts/install.sh` turns the same folder into an everyday app: a background service that starts when you log in, an app icon (Applications, Spotlight, Dock), and the app's MCP entry registered with Claude Code and Codex. It can run again any time and skips what is done. Details, updating and removing: [docs/mac-setup.md](docs/mac-setup.md).
+**Keep it running (optional).** `zsh scripts/install.sh` turns the same folder into an everyday app: a background service that starts when you log in, an app icon (Applications, Spotlight, Dock), and the app's MCP entry registered with Claude Code and Codex. It lists these steps and asks before it starts (`--yes` skips the question; `--no-dock`, `--no-agents` and `--no-desktop` leave those steps out). It can run again any time and skips what is done. Details, updating and removing: [docs/mac-setup.md](docs/mac-setup.md).
 
 **A downloadable Mac app** is not published yet. It will come as a signed and notarized dmg once the Apple Developer account for signing is in place; until then, install from source as above. Windows has an unsigned installer: see [Windows](#windows).
 
@@ -201,7 +201,7 @@ Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원�
 
   중앙 대화 · 피드백 점검 · 계획 모드는 Claude로만 돌고, 나머지는 셋 다 됩니다.
 - **git**: `git --version`이 답하지 않으면 `xcode-select --install`(Xcode 명령줄 도구)로 깝니다.
-- **Node.js 22**(22.x만, 저장소의 `engines`)와 **pnpm**. [Homebrew](https://brew.sh)가 있으면 `brew install node@22 pnpm` 뒤 Homebrew가 알려 주는 대로 Node 22를 `PATH` 앞에 둡니다(`node -v`가 v22).
+- **Node.js 22**(22.x만, 저장소의 `engines`)와 **pnpm**. Node 22는 [nodejs.org](https://nodejs.org) · nvm · fnm · volta · asdf · mise · [Homebrew](https://brew.sh)(`brew install node@22` 뒤 Homebrew가 알려 주는 대로 `PATH` 앞에) 어느 것으로 깔아도 됩니다(`node -v`가 v22). pnpm은 Node에 딸린 `corepack enable pnpm`이 저장소가 정한 판으로 맞춥니다.
 - 선택: PDF 컴파일용 **TeX**(MacTeX 또는 TinyTeX, `latexmk` · `xelatex`), 에이전트를 견줘 볼 두 번째 AI 계정.
 
 ### 설치와 실행
@@ -215,7 +215,7 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 
 브라우저에서 <http://127.0.0.1:5174> 를 엽니다. 터미널에서 `Ctrl-C`로 끕니다. 5174 포트를 이미 쓰고 있으면 `RW_PORT=5180 pnpm start`처럼 다른 포트로 켭니다.
 
-**늘 켜 두기(선택):** `zsh scripts/install.sh`를 한 번 실행하면 같은 폴더가 늘 쓰는 앱이 됩니다. 로그인하면 켜지는 백그라운드 서비스, 앱 아이콘(응용 프로그램 · Spotlight · Dock), Claude Code · Codex에 앱의 MCP 입구 등록까지 합니다. 다시 실행해도 되고 된 것은 건너뜁니다. 자세한 것과 업데이트 · 지우기는 [docs/mac-setup.ko.md](docs/mac-setup.ko.md).
+**늘 켜 두기(선택):** `zsh scripts/install.sh`를 한 번 실행하면 같은 폴더가 늘 쓰는 앱이 됩니다. 로그인하면 켜지는 백그라운드 서비스, 앱 아이콘(응용 프로그램 · Spotlight · Dock), Claude Code · Codex에 앱의 MCP 입구 등록까지 합니다. 시작하기 전에 할 일을 보여 주고 묻습니다(`--yes`는 묻지 않고, `--no-dock` · `--no-agents` · `--no-desktop`은 그 단계를 뺍니다). 다시 실행해도 되고 된 것은 건너뜁니다. 자세한 것과 업데이트 · 지우기는 [docs/mac-setup.ko.md](docs/mac-setup.ko.md).
 
 **내려받는 맥 앱**은 아직 내지 않습니다. 서명에 쓸 Apple 개발자 계정을 마련한 뒤 서명 · 공증한 dmg로 냅니다. 그때까지는 위처럼 소스에서 설치합니다. 윈도우는 서명하지 않은 설치 파일이 있습니다(아래).
 

@@ -7,10 +7,10 @@ Node 22와 pnpm이 필요하다. TeX Live(latexmk·xelatex·synctex)는 컴파�
 **설치 (컴퓨터마다 한 번).** 앱 폴더에서
 
 ```sh
-zsh scripts/install.sh   # 또는 pnpm mac:install. --no-dock · --no-agents · --no-desktop으로 그 단계를 건너뛴다
+zsh scripts/install.sh   # 또는 pnpm mac:install. --yes는 묻지 않고, --no-dock · --no-agents · --no-desktop으로 그 단계를 건너뛴다
 ```
 
-실사용 맥에 필요한 것을 차례로 모두 한다: Node 22 · pnpm(없으면 Homebrew로 깐다), `pnpm install`, 아래 백그라운드 서비스, 앱 아이콘(`~/Applications/Emergence Workbench.app`, Spotlight · Launchpad가 찾고 바탕화면에 바로가기), Dock 아이콘, Claude Code · Codex에 MCP 입구 등록(`scripts/register-agents.sh`, 사용자 범위, 연구 저장소에는 아무 파일도 더하지 않음). 다시 실행하면 된 것은 건너뛰고, 앱 폴더를 옮겼으면 경로를 고친다(새 폴더에서 실행하면 서비스 · 아이콘 · 등록이 그 폴더를 가리킨다. 아래 「앱 폴더와 작업 폴더」). 끝나면 앱을 연다. 남은 준비(GitHub 로그인 · 커밋 이름 · 첫 프로젝트)는 계정 화면(레일의 계정 단추) › 시작 준비에 있고, 빠진 것이 있으면 거기에도 같은 명령이 보인다.
+터미널에서 실행하면 할 일을 먼저 보여 주고 `[y/N]`으로 묻는다(`--yes`나 파이프는 묻지 않는다). 시스템 언어가 한국어면 한국어로, 아니면 영어로 알린다. 실사용 맥에 필요한 것을 차례로 모두 한다: Node 22(로그인 셸의 `PATH`에서 찾으므로 nvm · fnm · volta · asdf · mise로 깐 것도 쓴다. 없으면 Homebrew의 `node@22`) · pnpm(Corepack, 안 되면 Homebrew), `pnpm install`, 아래 백그라운드 서비스, 앱 아이콘(`~/Applications/Emergence Workbench.app`, Spotlight · Launchpad가 찾고 바탕화면에 바로가기), Dock 아이콘, Claude Code · Codex에 MCP 입구 등록(`scripts/register-agents.sh`, 사용자 범위, 연구 저장소에는 아무 파일도 더하지 않음). 다시 실행하면 된 것은 건너뛰고, 앱 폴더를 옮겼으면 경로를 고친다(새 폴더에서 실행하면 서비스 · 아이콘 · 등록이 그 폴더를 가리킨다. 아래 「앱 폴더와 작업 폴더」). 끝나면 앱을 연다. 남은 준비(GitHub 로그인 · 커밋 이름 · 첫 프로젝트)는 계정 화면(레일의 계정 단추) › 시작 준비에 있고, 빠진 것이 있으면 거기에도 같은 명령이 보인다.
 
 **새 컴퓨터에서 원래 프로젝트 받기.** 계정 화면에 쓰던 개인 저장소를 넣으면 앱이 바로 다시 시작해 그것을 받고(서비스로 돌 때. 아니면 손으로 다시 시작), 다른 컴퓨터가 백업 때 올린 프로젝트 목록(`_settings/<컴퓨터>/projects.yaml`: 이름 · GitHub 주소 · 폴더 이름) 중 이 컴퓨터에 없는 것이 시작 준비의 "다른 컴퓨터의 프로젝트"와 홈 카드에 뜬다. 프로젝트마다 받기, 또는 모두 받기. 앱 설정 사본은 컴퓨터마다 `_settings/<컴퓨터>/config.yaml`에 따로 둔다(프로젝트 경로가 컴퓨터마다 달라서). 다만 프로젝트의 성격 · 분야 · 진행 상태 · 레일에 보이기 · 색은 컴퓨터 사이에 맞춘다: 고칠 때 고친 때를 함께 `projects.yaml`에 올리고, 맞추기(백업)가 끝나면 다른 컴퓨터에서 더 늦게 고친 것을 따른다. 다른 컴퓨터의 프로젝트를 받아 등록할 때도 그 설정을 가져온다(`apps/server/src/profileSync.ts`).
 
