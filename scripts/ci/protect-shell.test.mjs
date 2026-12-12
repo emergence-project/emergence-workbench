@@ -33,6 +33,7 @@ test('settings.json이 Bash 앞에 이 훅을 돌린다', () => {
 test('셸로 보호 경로를 고치면 묻는다', () => {
   for (const cmd of [
     "sed -i '' 's/a/b/' .agents/rules/working.md",
+    "sed -i '' -e 's/a/b/' AGENTS.md",
     'sed -i.bak s/a/b/ AGENTS.md',
     'perl -pi -e s/a/b/ .agents/decisions.md',
     'echo x >> .agents/decisions.md',
@@ -131,6 +132,9 @@ test('읽기와 보통 일은 묻지 않는다', () => {
     'cp .agents/rules/working.md /tmp/working.md',
     'cat AGENTS.md > /tmp/a.md 2>&1',
     'sed -i s/a/b/ apps/web/src/App.tsx',
+    "sed -i '' -e 's/a/b/' README.md",
+    "sed -i '' 's/a/b/' apps/web/src/App.tsx",
+    'sed -i "" s/a/b/ README.md',
     'echo hi > out.txt',
     'rm -rf apps/web/dist',
     'gh api repos/o/r/pulls -f body="허락: 12/11 .agents/rules/working.md"',

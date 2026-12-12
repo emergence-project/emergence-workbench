@@ -432,7 +432,8 @@ export function classify(words) {
     const inner = classify(args.slice(skipFlags(args, ['-I', '-n', '-P', '-L', '-d', '-E', '-s', '-a'])))
     return { ...inner, stdinFiles: !inner.readOnly }
   }
-  if (base === 'sed') return { readOnly: !args.some((a) => /^-[a-zA-Z]*i/.test(a) || a.startsWith('--in-place')), targets: args }
+  // BSD · macOS sed 의 `-i ''`(백업 없음)에서 빈 낱말은 파일이 아니다. 경로로 보면 저장소 맨 위가 되어 모든 sed -i 가 묻는다 (12/12 Mac 확인)
+  if (base === 'sed') return { readOnly: !args.some((a) => /^-[a-zA-Z]*i/.test(a) || a.startsWith('--in-place')), targets: args.filter((a) => a !== '') }
   if (base === 'awk' || base === 'gawk') return { readOnly: !args.some((a, k) => a === '-i' && args[k + 1] === 'inplace'), targets: args }
   if (base === 'sort') return { readOnly: !args.some((a) => a === '-o' || a.startsWith('--output')), targets: args }
   if (base === 'prettier') return { readOnly: !args.some((a) => a === '--write' || a === '-w'), targets: args }
