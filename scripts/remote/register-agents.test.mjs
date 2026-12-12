@@ -34,7 +34,7 @@ ${codexMcp ? `case "$2" in
   remove) exit 1 ;;
 esac` : 'exit 2'}`)
   const run = () => spawnSync('/bin/zsh', [script, '/opt/node/bin/node'], {
-    encoding: 'utf8', env: { HOME: root, PATH: `${bin}:/usr/bin:/bin` },
+    encoding: 'utf8', env: { HOME: root, PATH: `${bin}:/usr/bin:/bin`, LANG: 'ko_KR.UTF-8' },
   })
   return { root, run, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : ''), reg }
 }

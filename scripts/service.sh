@@ -15,14 +15,20 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/research-workspace.log"
 DOMAIN="gui/$(id -u)"
 URL="http://127.0.0.1:5174/"
-export PATH="/opt/homebrew/opt/node@22/bin:/usr/local/opt/node@22/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+# 등록 때의 PATH와 Node 22 폴더를 plist에 적는다: launchd는 로그인 셸의 PATH를 모르므로 nvm 등으로 깐 Node 22를 서비스도 쓰게 한다 (12/12)
+source "${${(%):-%x}:A:h}/common.sh"  # 이 파일 옆의 common.sh (source로 불려도 찾는다)
+base_path
+use_node22 || true
 
 # 등록된 서비스(plist)가 실행하는 앱 폴더. 앱 폴더를 작업 폴더와 따로 둔 맥에서는 이 폴더가 아닐 수 있다 (12/1, docs/mac-setup.ko.md 「앱 폴더와 작업 폴더」)
 registered() { [ -f "$PLIST" ] && sed -n 's|.*<string>\(.*\)/scripts/serve\.sh</string>.*|\1|p' "$PLIST" | head -1; return 0; }
 # 등록된 폴더가 이 폴더가 아닌가 (링크를 푼 경로로 견준다). 등록 전이거나 등록된 폴더가 없어졌으면 아니라고 본다: 예전처럼 진행한다
 elsewhere() { local at="$(registered)"; [ -n "$at" ] && [ -d "$at" ] && [ "$(cd "$at" && pwd -P)" != "$(cd "$REPO" && pwd -P)" ]; }
 
-build() { (cd "$REPO" && pnpm --filter @rw/web build >/dev/null) && echo "화면 빌드 완료"; }
+# plist에 넣을 값의 &, <, > 를 바꾼다
+xml() { local v="${1//&/&amp;}"; v="${v//</&lt;}"; print -rn -- "${v//>/&gt;}"; }
+
+build() { (cd "$REPO" && pnpm --filter @rw/web build >/dev/null) && say "화면 빌드 완료" "Screen built"; }
 
 # launchd에 서비스가 올라 있는가
 loaded() { launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; }
@@ -32,7 +38,7 @@ loaded() { launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; }
 unload() {
   launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
   for i in {1..20}; do loaded || return 0; sleep 0.5; done
-  echo "옛 서비스가 10초 안에 내려가지 않았습니다."
+  say "옛 서비스가 10초 안에 내려가지 않았습니다." "The old service did not stop within 10 seconds."
   return 0
 }
 
@@ -42,21 +48,21 @@ load() {
   for n in 1 2 3 4 5; do
     out="$(launchctl bootstrap "$DOMAIN" "$PLIST" 2>&1)" && return 0
     [ $n = 5 ] && break
-    echo "서비스 등록이 안 됐습니다 ($n/5): ${out:-까닭 없음}. ${n}초 뒤 다시 합니다."
+    say "서비스 등록이 안 됐습니다 ($n/5): ${out:-까닭 없음}. ${n}초 뒤 다시 합니다." "Could not register the service ($n/5): ${out:-no reason given}. Trying again in ${n}s."
     sleep $n
   done
-  echo "서비스를 등록하지 못했습니다: ${out:-까닭 없음}"
-  echo "지금 앱이 꺼져 있습니다. 몇 초 뒤 아래 명령을 그대로 쳐서 다시 등록하세요:"
+  say "서비스를 등록하지 못했습니다: ${out:-까닭 없음}" "Could not register the service: ${out:-no reason given}"
+  say "지금 앱이 꺼져 있습니다. 몇 초 뒤 아래 명령을 그대로 쳐서 다시 등록하세요:" "The app is off now. In a few seconds, type this command to register it again:"
   echo "  launchctl bootstrap $DOMAIN \"$PLIST\""
-  echo "  (또는 zsh \"$REPO/scripts/service.sh\" start)"
-  echo "로그: $LOG"
+  say "  (또는 zsh \"$REPO/scripts/service.sh\" start)" "  (or zsh \"$REPO/scripts/service.sh\" start)"
+  say "로그: $LOG" "Log: $LOG"
   return 1
 }
 
 wait_up() {
   # 업데이트 바로 뒤에는 바뀐 서버 코드를 처음 읽느라 30초를 넘길 때가 있다 (10/20 점검): 90초까지 기다린다
-  for i in {1..180}; do curl -s -o /dev/null --max-time 1 "$URL" && { echo "켜짐: $URL"; return 0; }; sleep 0.5; done
-  echo "90초 안에 켜지지 않았습니다. 로그: $LOG"; return 1
+  for i in {1..180}; do curl -s -o /dev/null --max-time 1 "$URL" && { say "켜짐: $URL" "Running: $URL"; return 0; }; sleep 0.5; done
+  say "90초 안에 켜지지 않았습니다. 로그: $LOG" "Did not start within 90 seconds. Log: $LOG"; return 1
 }
 
 # 시험(scripts/remote/service.test.mjs)은 이 파일을 source해 위 함수만 가짜 launchctl로 돌린다: 그때는 아래 명령을 하지 않는다
@@ -64,7 +70,7 @@ wait_up() {
 
 case "${1:-status}" in
   install)
-    elsewhere && echo "서비스를 옮깁니다: $(registered) → $REPO"
+    elsewhere && say "서비스를 옮깁니다: $(registered) → $REPO" "Moving the service: $(registered) → $REPO"
     build
     mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
     cat > "$PLIST" <<PLIST
@@ -79,6 +85,10 @@ case "${1:-status}" in
   <key>ThrottleInterval</key><integer>10</integer>
   <key>StandardOutPath</key><string>$LOG</string>
   <key>StandardErrorPath</key><string>$LOG</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>$(xml "$PATH")</string>
+    <key>RW_NODE_BIN</key><string>$(xml "$(node22_dir || true)")</string>
+  </dict>
 </dict>
 </plist>
 PLIST
@@ -86,16 +96,16 @@ PLIST
     load
     wait_up ;;
   start)
-    [ -f "$PLIST" ] || { echo "등록된 서비스가 없습니다 (install 필요)"; exit 1; }
+    [ -f "$PLIST" ] || { say "등록된 서비스가 없습니다 (install 필요)" "No service is registered (run install)"; exit 1; }
     if loaded; then launchctl kickstart "$DOMAIN/$LABEL"; else load; fi
     wait_up ;;
   restart)
     # 서비스가 다른 폴더(따로 둔 앱 폴더)에서 돌면 이 폴더를 빌드해도 실사용 앱은 바뀌지 않는다: 헛되이 빌드하지 않고 알린다
     if elsewhere; then
       AT="$(registered)"
-      echo "서비스는 다른 폴더에서 돕니다: $AT"
-      echo "이 폴더($REPO)의 코드는 실사용 앱에 반영되지 않습니다. main에 합치면 앱이 스스로 받습니다."
-      echo "지금 다시 시작하려면: zsh \"$AT/scripts/service.sh\" restart"
+      say "서비스는 다른 폴더에서 돕니다: $AT" "The service runs from another folder: $AT"
+      say "이 폴더($REPO)의 코드는 실사용 앱에 반영되지 않습니다. main에 합치면 앱이 스스로 받습니다." "Code in this folder ($REPO) does not reach the running app. The app fetches main by itself once merged."
+      say "지금 다시 시작하려면: zsh \"$AT/scripts/service.sh\" restart" "To restart it now: zsh \"$AT/scripts/service.sh\" restart"
       exit 1
     fi
     build
@@ -105,16 +115,16 @@ PLIST
     registered ;;
   status)
     AT="$(registered)"
-    [ -n "$AT" ] && echo "앱 폴더: $AT$(elsewhere && echo " (이 폴더가 아님: $REPO)")"
-    if launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then echo "서비스 등록됨"; else echo "서비스 등록 안 됨 (install 필요)"; fi
-    curl -s -o /dev/null --max-time 1 "$URL" && echo "응답함: $URL" || echo "응답 없음" ;;
+    [ -n "$AT" ] && say "앱 폴더: $AT$(elsewhere && echo " (이 폴더가 아님: $REPO)")" "App folder: $AT$(elsewhere && echo " (not this folder: $REPO)")"
+    if launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then say "서비스 등록됨" "Service registered"; else say "서비스 등록 안 됨 (install 필요)" "Service not registered (run install)"; fi
+    curl -s -o /dev/null --max-time 1 "$URL" && say "응답함: $URL" "Responding: $URL" || say "응답 없음" "Not responding" ;;
   logs)
     tail -n 60 "$LOG" ;;
   uninstall)
     # 지운 바로 뒤에 다시 install해도 걸리지 않게 내려갈 때까지 기다린다
     unload
     rm -f "$PLIST"
-    echo "서비스를 지웠습니다. 연구 파일과 ~/.config/research-workspace 설정은 그대로입니다." ;;
+    say "서비스를 지웠습니다. 연구 파일과 ~/.config/research-workspace 설정은 그대로입니다." "Service removed. Research files and ~/.config/research-workspace settings are untouched." ;;
   *)
-    echo "사용법: service.sh install|start|restart|status|where|logs|uninstall"; exit 1 ;;
+    say "사용법: service.sh install|start|restart|status|where|logs|uninstall" "Usage: service.sh install|start|restart|status|where|logs|uninstall"; exit 1 ;;
 esac
