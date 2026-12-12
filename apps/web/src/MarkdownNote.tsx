@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { sectionOf } from './conceptSection'
 import type { EditView } from './NoteToolbar'
-import { publishToc } from './noteScreen'
+import { openCite, publishToc } from './noteScreen'
+import { useCitesInView } from './NoteCites'
 import { headingTitle } from './pageToc'
 import { conceptsApi, type BibEntry, type ResearchApi } from './api'
 import { ConceptEditor } from './ConceptEditor'
@@ -81,10 +82,11 @@ export function followLink(rid: string, e: React.MouseEvent): void {
   const cite = (e.target as HTMLElement).closest('.ob-cite')
   if (cite) {
     e.preventDefault()
-    // [1]을 누르면 아래 "인용한 논문"을 펼치고 그 논문을 고른다 (10/7 19:42)
+    // [1]을 누르면 그 논문을 고른다: 본문 아래 붙박이 「인용한 논문」 칸이 있으면 거기서(10/7 19:42), 없으면 정보 칸의 「인용한 논문」 보기에서 (명세 70 정보 패널)
     const key = cite.getAttribute('data-keys')?.split(' ')[0]
     const box = (e.currentTarget as HTMLElement).querySelector('.cited')
     if (key && box) box.dispatchEvent(new CustomEvent(CITE_EVENT, { detail: key }))
+    else if (key) openCite(key)
     return
   }
   if (!target) return
@@ -98,7 +100,7 @@ export function followLink(rid: string, e: React.MouseEvent): void {
  * editing은 바깥이 가진다 (노트 머리줄의 고치기).
  * view·onDraft를 주면 노트 머리줄이 보기를 바꾸고 고칠 때마다 파일 전체를 받아 저절로 저장한다 (10/5 노트 머리줄 "편집 완료").
  */
-export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, file, target, view, onDraft, tocOwner }: {
+export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, cites, file, target, view, onDraft, tocOwner }: {
   rid: string; text: string; rapi: ResearchApi; kind: 'note' | 'aux'; editing: boolean
   /** 글을 골라 남기는 질문의 대상 (Comments.tsx) */
   target?: CommentTarget | null
@@ -109,8 +111,10 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   empty?: string
   /** 본문 위에 함께 스크롤할 것 (노트 머리: 제목과 상태) */
   head?: React.ReactNode
-  /** 본문 끝에 함께 스크롤할 것 (인용한 논문) */
+  /** 본문 끝에 함께 스크롤할 것 */
   footer?: React.ReactNode
+  /** 정보 칸 「인용한 논문」 목록 (명세 70 정보 패널): 본문 스크롤 칸과 지금 보이는지를 받아 그린다 */
+  cites?(root: React.RefObject<HTMLDivElement | null>, active: boolean): React.ReactNode
   view?: EditView
   onDraft?(full: string): void
   /** 이 노트가 지금 칸에서 보이면 그 탭 key: 왼쪽 사이드바 맨 아래 절 목차에 알린다 */
@@ -123,6 +127,10 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   const asset = useMemo(() => (file && kind === 'note' ? (name: string) => rapi.noteAssetUrl(file, name) : undefined), [file, kind, rapi])
   const scroller = useRef<HTMLDivElement>(null)
   useNoteSections(scroller, editing ? null : tocOwner ?? null, body)
+  // 본문에 지금 보이는 인용을 「인용한 논문」 목록에 알린다 (파란 점)
+  const citesActive = !!cites && !!tocOwner
+  useCitesInView(scroller, citesActive && !editing)
+  const citeList = cites?.(scroller, citesActive)
   // 수정 검토 칸이 볼 문서 (12/1): 고른 칸에 보이는 노트만 알린다. 고치는 중에도 칸은 그대로다
   const reviewDoc = useMemo(() => (file && tocOwner ? { scope: rid, file } : null), [rid, file, tocOwner])
   useReviewTargetOwner(reviewDoc)
@@ -134,6 +142,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     return (
       <div className="md-note-editing">
         {head}
+        {citeList}
         <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start}><ConceptEditor initial={body} options={options} notePreview asset={asset} rid={rid} editView={view ?? 'live'}
           commands={kind === 'note' ? RESEARCH_NOTE_COMMANDS : AUX_NOTE_COMMANDS}
           label={t('노트 본문', 'Note body')}
@@ -155,6 +164,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
         {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start}><NoteMarkdown text={body} options={options} asset={asset} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
         {file && <NoteSuggestions rid={rid} file={file} body={scroller} />}
         {footer}
+        {citeList}
       </div>
     </div>
   )

@@ -1,6 +1,7 @@
 import { displayName } from '@rw/core'
 import { PdfElsewhere } from './PdfElsewhere'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { NoteCites, NoteCitesPortal, revealCite, type CiteItem } from './NoteCites'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, type BibEntry, type LibraryInfo, type MaterialFile, type ResearchApi } from './api'
 import { useMaterials, usePapers } from './projectQueries'
@@ -147,6 +148,59 @@ export { citeKeys }
  * 원문 편집기가 열린 칸에서는 아래에 두고, 위 경계를 끌어 높이를 바꾼다.
  * 머리줄에 어느 파일이 인용한 것인지 적는다 (옆 칸에 연 개념노트의 인용과 헷갈리지 않게).
  */
+/** 노트 본문의 인용 키와 bib, 고른 논문의 행동 · 서지 (붙박이 칸 CitedPapers와 정보 칸 「인용한 논문」이 함께 쓴다) */
+export function useCitedPapers({ rid, rapi, text, library, onSaved, onLibraryChanged }: {
+  rid: string; rapi: ResearchApi; text: string; library?: LibraryInfo | null; onSaved(msg: string): void; onLibraryChanged?(): void
+}) {
+  const [bib, setBib] = useState<BibEntry[] | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
+  const keys = citeKeys(text)
+  const keyList = keys.join(',')
+  // 프로젝트 bib에 없는 키는 공유 라이브러리 references.bib에서 찾는다
+  useEffect(() => { void loadCitedBib(rapi, keyList ? keyList.split(',') : []).then(setBib) }, [rapi, tick, keyList])
+  const byKey = new Map((bib ?? []).map((e) => [e.key, e]))
+  const fetchPaper = (e: BibEntry) => {
+    setBusy(e.key)
+    rapi.fetchPaper(e.key).then((f) => { setTick((t) => t + 1); onSaved(t(`arXiv에서 받았습니다 — ${e.title ?? e.key}`, `Downloaded from arXiv: ${e.title ?? e.key}`)); go({ page: 'doc', rid, name: f.name }) })
+      .catch((err: Error) => onSaved(t(`받지 못했습니다 — ${err.message}`, `Could not download: ${err.message}`))).finally(() => setBusy(null))
+  }
+  /** 이 파일에서 그 키를 인용한 줄 */
+  const linesOf = (k: string) => text.split('\n').flatMap((l, i) => (citeKeys(l).includes(k) ? [i + 1] : []))
+  /** lines를 주면 「인용한 줄」도 그린다 (정보 칸 목록은 줄을 따로 그린다) */
+  const detail = (k: string, lines?: { onReveal?(line: number): void }) => {
+    const e = byKey.get(k)
+    const hasNote = library?.notes.some((n) => n.kind === 'paper' && n.id === k)
+    // 공유 라이브러리의 논문: PDF는 논문 라이브러리에서 본다 (프로젝트 자료로 받지 않는다, 10/5 "옮기기")
+    const shared = e?.source === LIBRARY_SOURCE
+    const at = lines ? linesOf(k) : []
+    const onReveal = lines?.onReveal
+    return <>
+      {lines && <div className="cd-title">{e?.title ?? `@${k}`}</div>}
+      {/* 항목의 행동은 작은 테두리 버튼, 인용한 줄 · 바깥 링크는 글자 링크 (11/29 사용자 결정) */}
+      <div className="cd-actions">
+        {shared && <Button sm onClick={() => go({ page: 'shelf', open: k })}>{t('라이브러리에서 열기', 'Open in the library')}</Button>}
+        {!shared && e?.file && <Button sm onClick={() => go({ page: 'doc', rid, name: e.file! })}>{t('PDF 보기', 'View PDF')}</Button>}
+        {!shared && e && !e.file && e.eprint && <Button sm disabled={busy === k} onClick={() => fetchPaper(e)}>{busy === k ? t('받는 중', 'Downloading') : t('PDF 받기', 'Download PDF')}</Button>}
+        {/* PDF가 없으면 찾아갈 곳 (10/31 23:40 진행): DOI가 있으면 출판사 페이지, 없으면 Google Scholar 검색 */}
+        {!shared && e && !e.file && !e.eprint && <span className="muted">{t('PDF 없음', 'No PDF')}</span>}
+        {!shared && e && !e.file && !e.eprint && <PdfElsewhere doi={e.doi} title={e.title ?? k} />}
+        {/* 정보 칸 목록(lines)에서는 문헌노트를 만들지 않는다: 문헌 라이브러리의 정보 칸에서 만들고, 있으면 여기서 글자 링크로 연다 (12/12 시안 3판) */}
+        {lines && hasNote && <TextButton onClick={() => go({ page: 'paper', rid, id: k })}>{t('문헌노트', 'Literature note')}</TextButton>}
+        {!lines && e && library?.path && (
+          <Button sm onClick={() => api.createPaper(rid, k).then((r) => { if (r.created) { onLibraryChanged?.(); onSaved(t('문헌노트를 만들었습니다', 'Created the literature note')) } go({ page: 'paper', rid, id: r.id }) }).catch((err: Error) => onSaved(err.message))}>
+            {hasNote ? t('문헌노트', 'Literature note') : t('문헌노트 만들기', 'Create literature note')}</Button>
+        )}
+        {at.length > 0 && <span className="muted">{t('인용한 줄', 'Cited on lines')}</span>}
+        {at.map((n) => onReveal ? <TextButton key={n} onClick={() => onReveal(n)}>{t(`${n}줄`, String(n))}</TextButton> : <span key={n} className="muted">{t(`${n}줄`, String(n))}</span>)}
+      </div>
+      {e ? <div className="muted">{e.author?.split(/\s+and\s+/).map(displayName).join(', ')}</div> : <div className="muted">{t('bib에 없는 키입니다. references.bib나 프로젝트 bib에 더하면 여기에 보입니다.', 'This key is not in the bib. Add it to references.bib or the project bib to see it here.')}</div>}
+      {e && <div className="muted">{[e.journal, e.year, e.eprint && `arXiv:${e.eprint}`, e.doi && `doi:${e.doi}`].filter(Boolean).join(' · ')} <span className="mono">@{k}</span></div>}
+    </>
+  }
+  return { keys, bib, byKey, linesOf, detail }
+}
+
 export function CitedPapers({ rid, rapi, text, file, library, onSaved, onLibraryChanged, onReveal, docked = false }: {
   rid: string; rapi: ResearchApi; text: string; file: string; library?: LibraryInfo | null; onSaved(msg: string): void; onLibraryChanged?(): void
   /** 원문 편집기 아래 칸에 둘 때만 높이를 제한하고 경계를 끌 수 있다. */
@@ -154,9 +208,7 @@ export function CitedPapers({ rid, rapi, text, file, library, onSaved, onLibrary
   /** 인용한 줄로 가기 (편집기가 있을 때) */
   onReveal?(line: number): void
 }) {
-  const [bib, setBib] = useState<BibEntry[] | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [tick, setTick] = useState(0)
+  const { keys, bib, byKey, detail } = useCitedPapers({ rid, rapi, text, library, onSaved, onLibraryChanged })
   const openKey = `rw-cited-open:${JSON.stringify([rid, file])}`
   const [openState, setOpenState] = useState(() => ({ key: openKey, value: store.get(openKey, false) }))
   // 같은 컴포넌트가 다른 파일을 받는 순간에도 앞 노트의 펼침을 보여 주지 않는다.
@@ -164,10 +216,6 @@ export function CitedPapers({ rid, rapi, text, file, library, onSaved, onLibrary
   const setOpen = (value: boolean) => { setOpenState({ key: openKey, value }); store.set(openKey, value) }
   const [height, startDrag] = useDragHeight('rw-cited-height', 160)
   const [picked, setPicked] = useState<string | null>(null)
-  const keys = citeKeys(text)
-  const keyList = keys.join(',')
-  // 프로젝트 bib에 없는 키는 공유 라이브러리 references.bib에서 찾는다
-  useEffect(() => { void loadCitedBib(rapi, keyList ? keyList.split(',') : []).then(setBib) }, [rapi, tick, keyList])
   // 본문의 [n]을 누르면(MarkdownNote의 CITE_EVENT) 펼치고 그 논문을 골라 보이게 한 뒤 잠깐 하이라이트한다 (10/7 19:42)
   const box = useRef<HTMLDivElement>(null)
   const shown = keys.length > 0 && !!bib
@@ -187,42 +235,7 @@ export function CitedPapers({ rid, rapi, text, file, library, onSaved, onLibrary
     return () => el.removeEventListener(CITE_EVENT, onCite)
   }, [shown, openKey])
   if (!shown) return null
-  const byKey = new Map(bib.map((e) => [e.key, e]))
-  const fetchPaper = (e: BibEntry) => {
-    setBusy(e.key)
-    rapi.fetchPaper(e.key).then((f) => { setTick((t) => t + 1); onSaved(t(`arXiv에서 받았습니다 — ${e.title ?? e.key}`, `Downloaded from arXiv: ${e.title ?? e.key}`)); go({ page: 'doc', rid, name: f.name }) })
-      .catch((err: Error) => onSaved(t(`받지 못했습니다 — ${err.message}`, `Could not download: ${err.message}`))).finally(() => setBusy(null))
-  }
   const cur = picked && keys.includes(picked) ? picked : keys[0]!
-  /** 이 파일에서 그 키를 인용한 줄 */
-  const linesOf = (k: string) => text.split('\n').flatMap((l, i) => (citeKeys(l).includes(k) ? [i + 1] : []))
-  const detail = (k: string) => {
-    const e = byKey.get(k)
-    const hasNote = library?.notes.some((n) => n.kind === 'paper' && n.id === k)
-    // 공유 라이브러리의 논문: PDF는 논문 라이브러리에서 본다 (프로젝트 자료로 받지 않는다, 10/5 "옮기기")
-    const shared = e?.source === LIBRARY_SOURCE
-    const lines = linesOf(k)
-    return <>
-      <div className="cd-title">{e?.title ?? `@${k}`}</div>
-      {/* 항목의 행동은 작은 테두리 버튼, 인용한 줄 · 바깥 링크는 글자 링크 (11/29 사용자 결정) */}
-      <div className="cd-actions">
-        {shared && <Button sm onClick={() => go({ page: 'shelf', open: k })}>{t('라이브러리에서 열기', 'Open in the library')}</Button>}
-        {!shared && e?.file && <Button sm onClick={() => go({ page: 'doc', rid, name: e.file! })}>{t('PDF 보기', 'View PDF')}</Button>}
-        {!shared && e && !e.file && e.eprint && <Button sm disabled={busy === k} onClick={() => fetchPaper(e)}>{busy === k ? t('받는 중', 'Downloading') : t('PDF 받기', 'Download PDF')}</Button>}
-        {/* PDF가 없으면 찾아갈 곳 (10/31 23:40 진행): DOI가 있으면 출판사 페이지, 없으면 Google Scholar 검색 */}
-        {!shared && e && !e.file && !e.eprint && <span className="muted">{t('PDF 없음', 'No PDF')}</span>}
-        {!shared && e && !e.file && !e.eprint && <PdfElsewhere doi={e.doi} title={e.title ?? k} />}
-        {e && library?.path && (
-          <Button sm onClick={() => api.createPaper(rid, k).then((r) => { if (r.created) { onLibraryChanged?.(); onSaved(t('문헌노트를 만들었습니다', 'Created the literature note')) } go({ page: 'paper', rid, id: r.id }) }).catch((err: Error) => onSaved(err.message))}>
-            {hasNote ? t('문헌노트', 'Literature note') : t('문헌노트 만들기', 'Create literature note')}</Button>
-        )}
-        {lines.length > 0 && <span className="muted">{t('인용한 줄', 'Cited on lines')}</span>}
-        {lines.map((n) => onReveal ? <TextButton key={n} onClick={() => onReveal(n)}>{t(`${n}줄`, String(n))}</TextButton> : <span key={n} className="muted">{t(`${n}줄`, String(n))}</span>)}
-      </div>
-      {e ? <div className="muted">{e.author?.split(/\s+and\s+/).map(displayName).join(', ')}</div> : <div className="muted">{t('bib에 없는 키입니다. references.bib나 프로젝트 bib에 더하면 여기에 보입니다.', 'This key is not in the bib. Add it to references.bib or the project bib to see it here.')}</div>}
-      {e && <div className="muted">{[e.journal, e.year, e.eprint && `arXiv:${e.eprint}`, e.doi && `doi:${e.doi}`].filter(Boolean).join(' · ')} <span className="mono">@{k}</span></div>}
-    </>
-  }
   return (
     <div ref={box} className={`cited${open ? ' open' : ''}${docked ? ' cited-docked' : ''}`} data-ui="인용한 논문">
       {open && docked && <div className="row-resizer" onPointerDown={startDrag} role="separator" aria-label={t('인용한 논문 패널 경계 — 끌어서 높이 조절', 'Cited papers border: drag to resize')} />}
@@ -241,8 +254,30 @@ export function CitedPapers({ rid, rapi, text, file, library, onSaved, onLibrary
             )
           })}
         </ul>
-        <div className="cited-detail" data-ui="인용 논문 자세히">{cur && detail(cur)}</div>
+        <div className="cited-detail" data-ui="인용 논문 자세히">{cur && detail(cur, { onReveal })}</div>
       </div>}
     </div>
   )
+}
+
+/**
+ * 프로젝트 Markdown 노트가 인용한 논문을 정보 칸 「인용한 논문」 보기에 그린다 (명세 70 정보 패널, 개념노트와 같은 목록 NoteCites).
+ * 본문 끝의 칸 대신이다. 원고(.tex) 화면은 붙박이 칸 CitedPapers를 그대로 쓴다
+ */
+export function NoteCitedPapers({ rid, rapi, text, library, onSaved, onLibraryChanged, root, active }: {
+  rid: string; rapi: ResearchApi; text: string; library?: LibraryInfo | null; onSaved(msg: string): void; onLibraryChanged?(): void
+  /** 본문 스크롤 칸 (인용한 줄로 갈 때) */
+  root: RefObject<HTMLElement | null>
+  /** 이 노트가 지금 칸에서 보일 때만 그린다 */
+  active: boolean
+}) {
+  const { keys, bib, byKey, linesOf, detail } = useCitedPapers({ rid, rapi, text, library, onSaved, onLibraryChanged })
+  const items: CiteItem[] = keys.map((k, i) => {
+    const e = byKey.get(k)
+    const who = e ? shortAuthors(e.author) : undefined
+    return { key: k, num: i + 1, label: e ? `${who}${e.year ? ` ${e.year}` : ''}` : `@${k}`, title: e?.title, sortAuthor: who ?? k, year: e?.year }
+  })
+  return <NoteCitesPortal active={active} count={keys.length}>
+    {bib && <NoteCites items={items} lines={linesOf} detail={(k) => detail(k)} onLine={(k, i) => revealCite(root.current, k, i)} />}
+  </NoteCitesPortal>
 }

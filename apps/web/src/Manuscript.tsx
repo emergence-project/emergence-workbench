@@ -8,7 +8,7 @@ import { applyManuscriptPdf, beginManuscriptRefresh, getSession, hasPendingParts
 import { Editor, type EditorHandle } from './Editor'
 import { CommentablePdf, manuscriptTarget, noteTarget, useSlot } from './Comments'
 import { go } from './router'
-import { CitedPapers } from './Materials'
+import { CitedPapers, NoteCitedPapers } from './Materials'
 import { recordRevealRange } from './recordHelpers'
 import { Icon } from './icons'
 import { NoteHead, NoteTitleInput, type ToolbarItem, type ToolbarSave } from './NoteToolbar'
@@ -227,7 +227,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
         {text !== null && <MarkdownNoteBody rid={rid} text={text} rapi={rapi} kind="note" file={file} target={noteTarget(file, info?.name)} editing={editing}
           view={view} onDraft={onDraft} tocOwner={tocOwner}
           head={!editing && <NoteHead title={title} editing={false} />}
-          footer={<CitedPapers rid={rid} rapi={rapi} text={text} file={file} library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} />}
+          cites={(root, active) => <NoteCitedPapers rid={rid} rapi={rapi} text={text} library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} root={root} active={active} />}
           onSave={(t) => { onDraft(t); void saveNow() }} onCancel={() => void finish()} />}
     </NoteScreen>
   )

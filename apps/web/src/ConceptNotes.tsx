@@ -16,7 +16,7 @@ import { NoteScreen } from './NoteScreenFrame'
 import { RightSidebar } from './RightSidebar'
 import { AgentPanel } from './AgentChats'
 import { LIBRARY_RID } from '@rw/core'
-import { useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
+import { openCite, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { showKnowledgeList } from './knowledgeListState'
 import { subjectTree, type SubjNode } from './knowledgeSubjects'
 import { isListRoute } from './router'
@@ -29,7 +29,8 @@ import { SideResize } from './sideWidth'
 import { t } from './i18n'
 import { obj, store, strings } from './store'
 export { sourceUrl, citeLabel, ConceptSidePanel } from './ConceptNoteSide'
-import { type ReviewChoice, type DocState, ConceptDocInfo, citeLabel, ConceptSourcesList, ConceptSidePanel, conceptFile } from './ConceptNoteSide'
+import { type ReviewChoice, type DocState, ConceptCites, ConceptDocInfo, citeLabel, ConceptSidePanel, conceptFile } from './ConceptNoteSide'
+import { NoteCitesPortal, useCitesInView } from './NoteCites'
 import { EmptyBox } from './parts/Empty'
 import { NoteMarkdown } from './NoteMarkdown'
 import { NoteTitleInput } from './NoteToolbar'
@@ -251,6 +252,9 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   })
   const { saver, state: save, editing, notice, setNotice } = edit
   useNoteSections(scroller, editing ? null : tocOwner, note?.body ?? '', '.cn-body .ob-md h2, .cn-body .ob-md h3')
+  // 인용 목록을 그리고 본문에 보이는 인용을 알리는 노트: 지식 화면은 옆 칸이 열려 있을 때, 프로젝트 탭은 지금 보이는 탭일 때
+  const citesActive = side === 'inline' ? rightOpen : !!tocOwner
+  useCitesInView(scroller, citesActive && !editing)
   // [[노트#절]]로 왔으면 그 절로 (명세 83). 절은 주소에 있어 뒤로 가기도 그 절로 간다. 같은 노트 · 같은 절은 한 번만 (저장하며 다시 읽어도 그대로)
   const sectionDone = useRef<string | null>(null)
   const loaded = !!note
@@ -342,16 +346,9 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   useEffect(() => { edit.setEditing(false); setNotice(null) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   /** 본문의 [[링크]]를 누르면 그 개념으로(프로젝트 탭이면 프로젝트 안에서), [@인용]을 누르면 출처로 */
   const follow = (e: React.MouseEvent) => {
-    // [1]을 누르면 아래 출처 목록의 그 줄로 (10/4 사용자: 출처로 간 뒤 거기서 논문을 연다)
+    // [1]을 누르면 오른쪽 정보 칸의 「인용한 논문」을 열고 그 논문을 고른다 (명세 70 정보 패널. 문헌은 거기서 연다)
     const cite = (e.target as HTMLElement).closest('.ob-cite')?.getAttribute('data-keys')?.split(' ')[0]
-    if (cite) {
-      e.preventDefault()
-      // 아래 출처의 그 줄로 가서 잠깐 표시한다. 문헌은 출처 줄에서 연다
-      const li = document.getElementById(`cn-src-${cite}`)
-      li?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      li?.classList.remove('flash'); void li?.offsetWidth; li?.classList.add('flash')
-      return
-    }
+    if (cite) { e.preventDefault(); openCite(cite); return }
     const link = (e.target as HTMLElement).closest('.ob-link')?.getAttribute('title')
     const target = link?.replace(/#.*$/, '').split('/').pop()
     const section = sectionOf(link)
@@ -405,8 +402,9 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
           <ConceptRecords note={note} shown={shownBody}><NoteMarkdown text={shownBody} options={options} asset={conceptsApi.assetUrl} /></ConceptRecords>
           {/* 내 문단에 대한 에이전트 제안: 고칠 문단의 하이라이트와 「제안 n」 태그 (연구노트와 같은 부품, 12/1) */}
           <ConceptSuggestions id={id} body={bodyEl} />
-          <ConceptSourcesList srcs={srcs} />
         </div>}
+        {/* 인용한 논문은 정보 칸의 「인용한 논문」 보기에 (지금 칸에서 보이는 노트만, 고치는 중에도) */}
+        <NoteCitesPortal active={citesActive} count={srcs?.sources.length ?? 0}><ConceptCites note={note} srcs={srcs} root={bodyEl} /></NoteCitesPortal>
         {side === 'inline' && rightOpen && <aside className="cn-side-col"><RevealSide /><RightSidebar ownSlots={false} info={<div className="rs-pad"><ConceptSidePanel id={id} info={info} rid={rid} project={project} doc={doc} onChanged={onChanged} onSaved={onSaved} /></div>}
           records={<ConceptRecordsPanel id={id} title={m.title} />} agent={<AgentPanel rid={LIBRARY_RID} onSaved={onSaved} />} /><SideResize edge="right" /></aside>}
         </div>

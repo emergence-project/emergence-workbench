@@ -1,5 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { FileLastChange } from './api'
+import { Icon } from './icons'
+import { toggleInfoEditing, useInfoEditing } from './noteScreen'
+import { IconButton } from './parts/Button'
 import { t } from './i18n'
 
 /**
@@ -23,12 +26,14 @@ export interface BasicInfoFields {
 /** 기본정보 칸의 data-ui 이름 (BasicInfo의 wide에 쓴다) */
 const BASIC_UI: Record<keyof BasicInfoFields, string> = { name: '이름', kind: '종류', state: '상태', summary: '요약', file: '파일', changed: '고친 때' }
 
-export function BasicInfo({ wide = [], ...f }: BasicInfoFields & {
+export function BasicInfo({ wide = [], act, ...f }: BasicInfoFields & {
   /** 값이 이름 아래 온 폭을 쓰는 칸 (연필을 켠 입력란 · 고르기 등) */
   wide?: (keyof BasicInfoFields)[]
+  /** 절 이름 줄 끝의 단추 (보기 단추를 쓰는 노트 문서의 고치기 연필, InfoEditButton) */
+  act?: ReactNode
 }) {
   return (
-    <InfoFacts label={t('기본정보', 'Basic info')} ui="기본정보" wide={wide.map((k) => BASIC_UI[k])} rows={[
+    <InfoFacts label={t('기본정보', 'Basic info')} ui="기본정보" act={act} wide={wide.map((k) => BASIC_UI[k])} rows={[
       ['이름', t('이름', 'Name'), f.name],
       ['종류', t('종류', 'Kind'), f.kind],
       ['상태', t('상태', 'Status'), f.state],
@@ -46,8 +51,10 @@ export type InfoFact = [ui: string, label: string, value: ReactNode]
  * 한 줄 값만 담은 절 (기본정보와 같은 모양, 접지 않음): 문서만의 절 가운데 목록이 없는 것(보고서의 「보고서」, 논문의 「서지」 · 「연결」, 그림의 「그림」, 8d).
  * 값이 없는 칸은 숨기고, 칸이 하나도 없으면 절을 그리지 않는다(8f)
  */
-export function InfoFacts({ label, ui, rows, wide = [] }: {
+export function InfoFacts({ label, ui, rows, wide = [], act }: {
   label: string; ui: string; rows: InfoFact[]
+  /** 절 이름 줄 끝의 단추 */
+  act?: ReactNode
   /** 값이 이름 아래 온 폭을 쓰는 칸의 data-ui 이름 (연필을 켠 입력란 · 고르기 등) */
   wide?: string[]
 }) {
@@ -55,13 +62,23 @@ export function InfoFacts({ label, ui, rows, wide = [] }: {
   if (!shown.length) return null
   return (
     <section className="doc-basic" data-ui={ui}>
-      <h3 className="rs-label">{label}</h3>
+      <h3 className="rs-label">{label}{act && <span className="doc-basic-act">{act}</span>}</h3>
       <dl className="doc-basic-list">
         {shown.map(([key, name, v]) => <div key={key} className={`doc-basic-row${wide.includes(key) ? ' wide' : ''}`} data-ui={key}><dt>{name}</dt><dd>{v}</dd></div>)}
       </dl>
     </section>
   )
 }
+
+/** 기본정보 줄 끝의 고치기 연필 (명세 70 정보 패널: 노트 문서는 머리줄에 보기 단추가 있어 연필이 이리로 온다). 평소에는 값만, 켜면 고칠 칸이 열린다 */
+export function InfoEditButton() {
+  const editing = useInfoEditing()
+  return <IconButton sm on={editing} data-ui="정보 고치기" aria-pressed={editing} className="tip-end"
+    data-tip={infoEditTip(editing)} aria-label={infoEditTip(false)} onClick={() => void toggleInfoEditing()}>{Icon.pencil}</IconButton>
+}
+
+/** 정보 고치기 연필의 풍선말 (머리줄 연필과 기본정보 줄 끝 연필이 함께 쓴다) */
+export const infoEditTip = (editing: boolean) => (editing ? t('편집 완료', 'Done editing') : t('수정 — 정보', 'Edit info'))
 
 /** 값 뒤의 행동 단추 (8f ④: 「열기」 · 「복사」처럼 그 값에 하는 일은 그 칸 안에) */
 export function InfoActs({ children }: { children: ReactNode }) {
