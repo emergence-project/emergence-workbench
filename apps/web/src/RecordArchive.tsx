@@ -52,7 +52,10 @@ export function RecordArchive({ rid, target, onChanged }: { rid: string; target?
     const timer = setTimeout(() => row.classList.remove('flash'), 1600)
     return () => clearTimeout(timer)
   }, [wanted, open])
-  if (!data) return null
+  // 보관을 읽지 못하면 조용히 빠지지 않고 한 줄로 알린다 (명세 59)
+  if (!data) return q.error ? <div className="record-archive-error muted" data-ui="보관 읽기 실패" role="status">
+    {t(`보관한 기록을 읽지 못했습니다: ${q.error.message}`, `Could not read the archived records: ${q.error.message}`)} <TextButton data-ui="보관 다시 읽기" onClick={() => void q.refetch()}>{t('다시 읽기', 'Reload')}</TextButton>
+  </div> : null
   const files = data.files.filter((f) => !target || f.target === target)
   const count = files.reduce((n, f) => n + f.comments.length, 0)
   if (!count && !data.ready) return null
