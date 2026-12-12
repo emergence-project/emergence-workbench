@@ -352,7 +352,7 @@ export interface TikzSetup {
 const preambleSource = fileCache((text) => text)
 export function tikzSetup(library: string | undefined, engine: Engine): TikzSetup {
   const preambles = listLibraryPreambles(library).map((p) => ({ file: p.file, abs: path.join(library ?? '', p.file) }))
-  const h = crypto.createHash('sha1').update(engine).update('\0').update(TIKZ_LIBS)
+  const h = crypto.createHash('sha1').update(engine).update('\0').update(TIKZ_LIBS).update('\0').update(TIKZ_DRIVER)
   for (const p of preambles) {
     let text = ''
     try { text = preambleSource(p.abs) } catch { /* 사이에 지워진 서식은 빈 글로 본다 */ }
@@ -363,15 +363,21 @@ export function tikzSetup(library: string | undefined, engine: Engine): TikzSetu
 /** registry가 가리키는 라이브러리와 엔진의 tikz 준비 */
 export const tikzSetupOf = (registry: Registry): TikzSetup => tikzSetup(registry.libraryPath, registry.engine)
 
+/**
+ * pgf가 dvisvgm용 출력을 내게 한다. 없으면 pgf는 dvips(PostScript) · dvipdfmx 출력을 내고,
+ * Ghostscript가 없는 Mac의 dvisvgm은 그것을 그리지 못해 도형이 빠지고 글자가 한 점에 겹친다(#1202 Mac 확인, 12/12).
+ * \\documentclass보다 앞에 있어야 한다.
+ */
+export const TIKZ_DRIVER = '\\def\\pgfsysdriver{pgfsys-dvisvgm.def}'
 export const TIKZ_LIBS = 'arrows.meta,calc,decorations.pathmorphing,decorations.markings,patterns,positioning,shapes.geometric'
 /**
- * tikz 원본을 그대로 컴파일되는 문서로: \documentclass가 있으면 그대로, tikzpicture가 없으면 감싼다.
+ * tikz 원본을 그대로 컴파일되는 문서로: \documentclass가 있으면 드라이버 줄만 앞에 붙이고, tikzpicture가 없으면 감싼다.
  * 공용 서식은 빌드 폴더에 복사한 preamble/<이름>.tex를 \input 한다 (문서에 컴퓨터의 경로가 들어가지 않게).
  */
 export function tikzDocument(src: string, preambles: readonly string[] = []): string {
-  if (/\\documentclass/.test(src)) return src
+  if (/\\documentclass/.test(src)) return `${TIKZ_DRIVER}\n${src}`
   const body = /\\begin\{tikzpicture\}/.test(src) ? src : `\\begin{tikzpicture}\n${src}\n\\end{tikzpicture}`
-  return ['\\documentclass[tikz,border=2pt]{standalone}', '\\usepackage{amsmath,amssymb}', ...preambles.map((f) => `\\input{${f}}`), `\\usetikzlibrary{${TIKZ_LIBS}}`, '\\begin{document}', body, '\\end{document}', ''].join('\n')
+  return [TIKZ_DRIVER, '\\documentclass[tikz,border=2pt]{standalone}', '\\usepackage{amsmath,amssymb}', ...preambles.map((f) => `\\input{${f}}`), `\\usetikzlibrary{${TIKZ_LIBS}}`, '\\begin{document}', body, '\\end{document}', ''].join('\n')
 }
 
 /** 엔진마다 dvisvgm이 읽는 출력(DVI · XDV)을 내는 명령. 출력 파일 이름은 fig.<확장자> */

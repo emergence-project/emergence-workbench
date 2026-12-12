@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import YAML from 'yaml'
-import { embedNames, tikzCachePath, tikzCommand, tikzDocument, tikzSetup, useTikzRunner } from './figures.js'
+import { embedNames, TIKZ_DRIVER, tikzCachePath, tikzCommand, tikzDocument, tikzSetup, useTikzRunner } from './figures.js'
 import { app, repo, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -31,7 +31,9 @@ describe('figures', () => {
     fs.rmSync(dir, { recursive: true, force: true })
     expect(tikzDocument('\\draw (0,0) -- (1,1);')).toContain('\\begin{tikzpicture}\n\\draw (0,0) -- (1,1);\n\\end{tikzpicture}')
     expect(tikzDocument(TIKZ)).toContain('\\documentclass[tikz')
-    expect(tikzDocument('\\documentclass{standalone}x')).toBe('\\documentclass{standalone}x')
+    // dvisvgm 드라이버는 \\documentclass보다 앞에 (Ghostscript 없는 Mac에서도 도형이 그려진다)
+    expect(tikzDocument(TIKZ).startsWith(`${TIKZ_DRIVER}\n\\documentclass`)).toBe(true)
+    expect(tikzDocument('\\documentclass{standalone}x')).toBe(`${TIKZ_DRIVER}\n\\documentclass{standalone}x`)
   })
 
   it('tikz 미리 보기는 공용 서식을 차례대로 부르고, 서식 · 엔진이 바뀌면 캐시 이름이 바뀐다 (명세 73)', async () => {
