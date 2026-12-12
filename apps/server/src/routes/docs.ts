@@ -6,6 +6,7 @@ import { parseBody, replies } from '../contract.js'
 import { docAbsPath, docBacklinks, listDocTrash, patchDocHead, readDoc, restoreDoc, searchDocs, trashDoc, writeDocBody, type DocPlace } from '../docs.js'
 import { revealInFinder } from '../materials.js'
 import { WorkbenchError } from '../workbench.js'
+import { assertConceptTitleFree } from '../conceptNotes.js'
 import { t } from '../i18n.js'
 import type { RouteContext } from './context.js'
 
@@ -29,12 +30,12 @@ export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
   app.patch<Rid>('/api/researches/:rid/docs/head', replies(D.NoteDoc), async (req): Promise<D.NoteDoc> => {
     const { doc, patch, baseHash } = parseBody(D.DocHeadBody, req.body)
     const library = req.params.rid === LIBRARY_RID
-    // 개념노트 이름은 다른 노트가 이미 쓰는 이름(제목 · 별칭)이면 바꾸지 않는다 (명세 58, /concepts/:id/title과 같다)
+    // 개념노트 이름은 다른 노트가 이미 쓰는 이름(제목 · 별칭)이면 바꾸지 않는다 (명세 58, /concepts/:id/title과 같은 검사)
     if (library && patch.title !== undefined) {
       const index = ctx.conceptIndex()
       await index?.ready()
-      const hit = index?.resolve(patch.title.trim())
-      if (hit && hit.id !== doc) throw new WorkbenchError(409, t(`「${patch.title.trim()}」은 이미 다른 노트(${hit.title})의 이름이라 바꾸지 않았습니다`, `"${patch.title.trim()}" is already the name of another note (${hit.title})`))
+      const title = patch.title.trim()
+      assertConceptTitleFree(index?.resolve(title), doc, title)
     }
     const out = patchDocHead(place(), req.params.rid, doc, patch, baseHash)
     if (library && patch.title !== undefined) ctx.conceptIndex()?.invalidate()
