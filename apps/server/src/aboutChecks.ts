@@ -18,6 +18,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
+import { ABOUT_MD_DIRS } from '@rw/core'
 import { git } from './git.js'
 import { parseSubject } from './appupdate.js'
 
@@ -96,7 +97,7 @@ export async function prInfo(root: string, running: string): Promise<{ prDates: 
 
 /**
  * 업데이트 하나가 소개 글에서 바꾼 것 (11/20 시안 2절: 이력 표의 줄을 누르면 바꾼 문장에 하이라이트, 줄 아래에 요약).
- * 그 PR의 커밋을 앱 저장소의 첫 부모 기록에서 찾아, 소개 글(apps/web/src/about/) 변경에서 새로 생긴 문장과 커밋 본문의 요약 줄을 돌려준다.
+ * 그 PR의 커밋을 앱 저장소의 첫 부모 기록에서 찾아, 소개 글(docs/about/ · apps/web/src/about/, 옮긴 파일은 -M으로 같은 글) 변경에서 새로 생긴 문장과 커밋 본문의 요약 줄을 돌려준다.
  * known: 이미 아는 커밋(prInfo의 prCommits). 이력 카드마다 요약을 읽으므로(12/1) 주면 기록 전체를 다시 훑지 않는다
  */
 export async function prChanges(root: string, running: string, pr: number, known?: string): Promise<{ sentences: string[]; summary: string[] }> {
@@ -104,7 +105,7 @@ export async function prChanges(root: string, running: string, pr: number, known
     .split('\n').map((l) => l.split('\t')).find(([, ...s]) => parseSubject(s.join('\t')).pr === pr)?.[0]
   if (!hash) return { sentences: [], summary: [] }
   const [diff, body] = await Promise.all([
-    git(root, ['diff', '-U0', `${hash}^`, hash, '--', 'apps/web/src/about']).catch(() => ''),
+    git(root, ['diff', '-U0', '-M', `${hash}^`, hash, '--', ...ABOUT_MD_DIRS]).catch(() => ''),
     git(root, ['log', '-1', '--format=%b', hash]).catch(() => ''),
   ])
   return { sentences: changedSentences(diff), summary: summaryLines(body) }

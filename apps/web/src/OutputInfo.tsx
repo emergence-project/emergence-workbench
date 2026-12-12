@@ -10,6 +10,8 @@ import { bytes, GROUP_LABEL, STATE_LABEL, STATE_TIP, useOutputs, usePickedOutput
 import { EmptyBox } from './parts/Empty'
 import { TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { useState } from 'react'
+import { canEditText, OutputTextEdit } from './OutputTextEdit'
 
 /** place: 받은편지함(에이전트 › 작업물)에서 연 것이면 그 프로젝트 이름 — 「곳」 줄과 그 작업물 화면으로 가는 단추 */
 export function OutputInfo({ rid, place }: { rid: string; place?: string }) {
@@ -23,6 +25,7 @@ export function OutputInfo({ rid, place }: { rid: string; place?: string }) {
 /** 고른 작업물 하나의 정보 (테스트가 바로 그린다) */
 export function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; place?: string }) {
   const a = useOutputActions(rid)
+  const [editing, setEditing] = useState(false)
   const used = o.uses.length > 0
   const versions = [...o.versions].reverse()
   // 공용 그림으로 가져와 쓰는 노트는 그 그림마다 묶어 「공용 그림 「이름」으로 씀」 줄 아래에 둔다 (명세 51 B)
@@ -71,7 +74,7 @@ export function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; pla
               : <span className="end muted" title={t('10MB가 넘는 판은 사본을 두지 않았습니다', 'No copy kept of versions over 10 MB')}>{t('사본 없음', 'No copy')}</span>}
         </div>)}
       </div>
-      <p className="out-hint">{o.outsideGit ? t('10MB가 넘는 파일은 폴더에서 고쳐도 새 판으로 세지 않습니다', 'Edits to files over 10 MB are not counted as new versions') : t('폴더에서 고쳐 저장하면 「나」의 새 판이 됩니다. 기다림인 파일을 고치면 확인함으로 셉니다', 'Edit and save it in the folder and it becomes a new version by you. Editing a waiting file counts as checked')}</p>
+      <p className="out-hint">{o.outsideGit ? t('10MB가 넘는 파일은 폴더에서 고쳐도 새 판으로 세지 않습니다', 'Edits to files over 10 MB are not counted as new versions') : t('「수정」이나 폴더에서 고쳐 저장하면 「나」의 새 판이 됩니다. 기다림인 파일을 고치면 확인함으로 셉니다', 'Edit it with Edit or in the folder and it becomes a new version by you. Editing a waiting file counts as checked')}</p>
       <h4>{t('근거 사용처', 'Used as evidence in')}</h4>
       {used ? <>
         {direct.length > 0 && <div className="out-cite" data-ui="작업물 근거">{direct.map(useTag)}</div>}
@@ -82,9 +85,11 @@ export function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; pla
       </> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'Marked as used when a note or a flow attempt points to workbench/outputs/<folder>/<file>')}</p>}
       {used && <p className="out-hint">{t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted')}</p>}
       <div className="out-btns">
+        {canEditText(o) && <Button primary data-ui="작업물 고치기" onClick={() => setEditing(true)}>{t('수정', 'Edit')}</Button>}
         <Button data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</Button>
         {!o.missing && <Button data-ui="작업물 열기" onClick={() => void a.open(o)}>{t('열기', 'Open')}</Button>}
       </div>
+      {editing && <OutputTextEdit rid={rid} o={o} onClose={() => setEditing(false)} />}
     </div>
   )
 }
