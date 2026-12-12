@@ -1,10 +1,18 @@
 /**
  * 프로젝트의 내 차례 수 (11/26 "수가 서로 다른 곳"): 한 가지는 사이드바의 한 줄에서만 센다.
  * 「기록」 = 에이전트가 물은 기록 + 판단할 맡긴 일(+ 검토 문서), 「흐름」 = 결정할 흐름, 「수정 검토」 = 검토할 노트.
- * 줄의 합(total)이 레일의 프로젝트 배지 · 기록 화면의 탭 「내 차례」와 같다. 남은 할 일은 내가 적은 일이라 여기에 넣지 않는다
+ * 줄의 합(total)이 레일의 프로젝트 배지 · 기록 화면의 탭 「내 차례」와 같다. 다만 검토할 문서(명세 59)는 레일 배지(서버 셈)에 아직 없다. 남은 할 일은 내가 적은 일이라 여기에 넣지 않는다
  */
+/**
+ * 「내 차례」 한 셈 (명세 59): 에이전트가 물은 기록 + 판단할 지시 + 검토할 문서. 결정할 흐름과 확인만 남은 지시는 넣지 않는다.
+ * 사이드바 기록 줄 · 현황 화면 · 기록 화면 · 오른쪽 기록 칸이 이 함수로 센다
+ */
+export function myTurnCount({ ask, task, review = 0 }: { ask: number; task: number; review?: number }): number {
+  return ask + task + review
+}
+
 export interface TurnParts { records: number; flow: number; edit: number; total: number }
 export function turnParts({ ask, task, flow, edit, review = 0 }: { ask: number; task: number; flow: number; edit: number; review?: number }): TurnParts {
-  const records = ask + task + review
+  const records = myTurnCount({ ask, task, review })
   return { records, flow, edit, total: records + flow + edit }
 }
