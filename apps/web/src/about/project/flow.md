@@ -78,16 +78,27 @@ mcp: [problems, problem_brief, problem_read, problem_propose, problem_prepare, c
 - 주황은 사용자 차례에만 씁니다. 판정 대기는 다른 에이전트도 판정하므로 주황이 아닙니다(11/27).
 - 앱은 명령을 돌리지 않습니다.
 ### 결정
-- 2026-11-11 옛 흐름을 없애고 「문제」를 「흐름」으로 한다: 연구 흐름 · 업무 흐름, 결정 대기는 내 차례에(#427).
-- 2026-11-11 시도에 실행 · 검사 칸과 「판정 후 변경」 표시를 둔다(#428).
-- 2026-11-11 시도 · 판정의 말과 모양을 정돈한다: 단계 띠, 짧은 칸 이름, 폐기 사유 · 교차 검증(#429).
-- 2026-11-12 흐름 시험판 1: 시도마다 판단할 주장 하나, 흐름을 닫을 때 승인, 예외 기록(#430).
-- 2026-11-12 흐름에 차트 보기를 되살린다(#431).
-- 2026-11-13 흐름의 점을 주장으로 하고, 시도는 그 주장의 근거로 한다(#434).
-- 2026-11-13 화면에서 쓴 흐름을 GitHub에 저절로 올린다(#435). 까닭: 클라우드 에이전트가 읽게.
-- 2026-11-20 흐름 근거의 공통 기준: 가리킴만인 근거로는 성립 불가, 커밋 꼬리말이 없으면 경고(#524).
-- 2026-11-27 판정 대기 점의 색을 짙은 회색으로 적는다(#749).
-- 2026-11-27 흐름은 실제 연구에서 아직 쓰이지 않아 보류한다(#779).
+- **옛 흐름을 없애고 「문제」를 「흐름」으로 한다: 연구 흐름 · 업무 흐름, 결정 대기는 내 차례에.** (2026-11-11)
+  - 출처: #427
+- **시도에 실행 · 검사 칸과 「판정 후 변경」 표시를 둔다.** (2026-11-11)
+  - 출처: #428
+- **시도 · 판정의 말과 모양을 정돈한다: 단계 띠, 짧은 칸 이름, 폐기 사유 · 교차 검증.** (2026-11-11)
+  - 출처: #429
+- **흐름 시험판 1: 시도마다 판단할 주장 하나, 흐름을 닫을 때 승인, 예외 기록.** (2026-11-12)
+  - 출처: #430
+- **흐름에 차트 보기를 되살린다.** (2026-11-12)
+  - 출처: #431
+- **흐름의 점을 주장으로 하고, 시도는 그 주장의 근거로 한다.** (2026-11-13)
+  - 출처: #434
+- **화면에서 쓴 흐름을 GitHub에 저절로 올린다.** (2026-11-13)
+  - 까닭: 클라우드 에이전트가 읽게.
+  - 출처: #435
+- **흐름 근거의 공통 기준: 가리킴만인 근거로는 성립 불가, 커밋 꼬리말이 없으면 경고.** (2026-11-20)
+  - 출처: #524
+- **판정 대기 점의 색을 짙은 회색으로 적는다.** (2026-11-27)
+  - 출처: #749
+- **흐름은 실제 연구에서 아직 쓰이지 않아 보류한다.** (2026-11-27)
+  - 출처: #779
 
 <!-- en -->
 - **On hold** (11/27): Flow has not been used in real research yet, so it is paused as a research-stage feature. What follows is the current implementation. Turning it on and off is in the [Flow extension](#/about/ext/flow).
@@ -139,13 +150,24 @@ mcp: [problems, problem_brief, problem_read, problem_propose, problem_prepare, c
 - Orange is only for the user's turn. To judge is not orange, because another agent can judge it too (11/27).
 - The app does not run commands.
 ### Decisions
-- 2026-11-11 Remove the old flow and rename "problem" to "flow": research flow or workflow, with flows waiting for a decision in Your turn (#427).
-- 2026-11-11 Attempts get run and test fields and a "Changed after verdict" mark (#428).
-- 2026-11-11 Tidy the words and look of attempts and verdicts: a step strip, short field names, why dropped and cross-check (#429).
-- 2026-11-12 Flow trial 1: one claim to judge per attempt, approval when the flow closes, an exceptions log (#430).
-- 2026-11-12 Bring back the chart view of flows (#431).
-- 2026-11-13 A dot of the flow is a claim, and attempts are the grounds of that claim (#434).
-- 2026-11-13 Flows written on the screen are pushed to GitHub on their own (#435). Why: so cloud agents can read them.
-- 2026-11-20 Common evidence rules for flows: pointer-only evidence cannot hold, and a missing commit trailer is a warning (#524).
-- 2026-11-27 The dot of an attempt waiting for a verdict is written as dark gray (#749).
-- 2026-11-27 Flow is put on hold because it has not been used in real research yet (#779).
+- **Remove the old flow and rename "problem" to "flow": research flow or workflow, with flows waiting for a decision in Your turn.** (2026-11-11)
+  - Source: #427
+- **Attempts get run and test fields and a "Changed after verdict" mark.** (2026-11-11)
+  - Source: #428
+- **Tidy the words and look of attempts and verdicts: a step strip, short field names, why dropped and cross-check.** (2026-11-11)
+  - Source: #429
+- **Flow trial 1: one claim to judge per attempt, approval when the flow closes, an exceptions log.** (2026-11-12)
+  - Source: #430
+- **Bring back the chart view of flows.** (2026-11-12)
+  - Source: #431
+- **A dot of the flow is a claim, and attempts are the grounds of that claim.** (2026-11-13)
+  - Source: #434
+- **Flows written on the screen are pushed to GitHub on their own.** (2026-11-13)
+  - Why: so cloud agents can read them.
+  - Source: #435
+- **Common evidence rules for flows: pointer-only evidence cannot hold, and a missing commit trailer is a warning.** (2026-11-20)
+  - Source: #524
+- **The dot of an attempt waiting for a verdict is written as dark gray.** (2026-11-27)
+  - Source: #749
+- **Flow is put on hold because it has not been used in real research yet.** (2026-11-27)
+  - Source: #779

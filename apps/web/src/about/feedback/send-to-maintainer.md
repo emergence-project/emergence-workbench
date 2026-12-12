@@ -45,10 +45,14 @@ code:
 - 사람마다 앱 번호를 붙여, 이름이 같은 사람의 피드백이 섞이지 않게 합니다.
 - 이미 보낸 날의 피드백은 처음 이름으로 이어 보내, 관리자 쪽에서 둘로 갈라지지 않게 합니다.
 ### 결정
-- 2026-11-08 다른 사람의 피드백을 관리자가 본다: 앱에서 바로 보내기와 파일로 주고받기(#380). 사용자 결정 「친구의 피드백도 관리자인 나는 볼 수 있게」.
-- 2026-11-09 보내는 이름은 「내 이름」, 비면 GitHub 계정, 그것도 없으면 이름 넣기 안내로 한다(#404).
-- 2026-11-10 보낸 사람이 이름을 바꾸면 같은 앱에서 온 옛 피드백에도 새 이름을 보인다(#413).
-- 2026-11-28 관리자에게 보내는 것은 사용자가 처음 한 번 누른 뒤에만 하고, 개인정보 안내도 사실대로 적는다(#762).
+- **다른 사람의 피드백을 관리자가 본다: 앱에서 바로 보내기와 파일로 주고받기. 사용자 결정 「친구의 피드백도 관리자인 나는 볼 수 있게」.** (2026-11-08)
+  - 출처: #380
+- **보내는 이름은 「내 이름」, 비면 GitHub 계정, 그것도 없으면 이름 넣기 안내로 한다.** (2026-11-09)
+  - 출처: #404
+- **보낸 사람이 이름을 바꾸면 같은 앱에서 온 옛 피드백에도 새 이름을 보인다.** (2026-11-10)
+  - 출처: #413
+- **관리자에게 보내는 것은 사용자가 처음 한 번 누른 뒤에만 하고, 개인정보 안내도 사실대로 적는다.** (2026-11-28)
+  - 출처: #762
 
 <!-- en -->
 - Feedback from people who use the app without GitHub (for example a friend who installed it) goes to the maintainer's relay server. The first time, it is sent only when the user presses "Send to maintainer"; nothing leaves before that.
@@ -77,7 +81,11 @@ code:
 - Each person gets an app number, so feedback from people with the same name never mixes.
 - Days already sent keep going under their first name, so they never split in two on the maintainer's side.
 ### Decisions
-- 2026-11-08 The maintainer sees other people's feedback: sending from the app directly, and exchanging it as a file (#380). The user's decision "let me, the maintainer, see my friends' feedback too".
-- 2026-11-09 The sending name is the user's name; if empty, the GitHub account; failing both, a prompt to add a name (#404).
-- 2026-11-10 When the sender changes their name, the new name shows on their earlier feedback from the same app too (#413).
-- 2026-11-28 Send to the maintainer only after the user presses once, and state the privacy notice as it is (#762).
+- **The maintainer sees other people's feedback: sending from the app directly, and exchanging it as a file. The user's decision "let me, the maintainer, see my friends' feedback too".** (2026-11-08)
+  - Source: #380
+- **The sending name is the user's name; if empty, the GitHub account; failing both, a prompt to add a name.** (2026-11-09)
+  - Source: #404
+- **When the sender changes their name, the new name shows on their earlier feedback from the same app too.** (2026-11-10)
+  - Source: #413
+- **Send to the maintainer only after the user presses once, and state the privacy notice as it is.** (2026-11-28)
+  - Source: #762

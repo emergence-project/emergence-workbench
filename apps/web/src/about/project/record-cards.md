@@ -57,10 +57,13 @@ code:
 - 답이 달린 기록과 완료 기록은 고칠 수 없습니다. 종류 바꾸기는 사용자가 쓰고 답이 없는 기록만 합니다.
 - 앱이나 MCP를 거치지 않고 파일에 직접 쓴 기록은 「작성자 없음」으로 보입니다.
 ### 결정
-- 2026-11-28 기록 카드를 한 모양으로 맞추고, 끝난 기록은 한 줄 카드로 접는다(#785, #786).
-- 2026-12-01 기록 카드 · 지시 카드를 한 카드 틀로 하고, 행동은 하면 사용자의 차례가 끝나는 것만 겉에 두고 나머지는 ⋯ 안에 둔다(#907). 2026-11-30의 「자주 쓰는 동작은 카드 겉에」(#860)를 바꿨다.
-- 2026-12-01 사용자가 쓴 기록에 에이전트의 답이 오면 닫기 전까지 점을 둔다(사용자 결정).
-- 2026-12-02 기록 글 속 경로를 코드 글씨 대신 파일 기호와 밑줄 글 링크로 보인다(#989).
+- **기록 카드를 한 모양으로 맞추고, 끝난 기록은 한 줄 카드로 접는다.** (2026-11-28)
+  - 출처: #785, #786
+- **기록 카드 · 지시 카드를 한 카드 틀로 하고, 행동은 하면 사용자의 차례가 끝나는 것만 겉에 두고 나머지는 ⋯ 안에 둔다. 2026-11-30의 「자주 쓰는 동작은 카드 겉에」(#860)를 바꿨다.** (2026-12-01)
+  - 출처: #907
+- **사용자가 쓴 기록에 에이전트의 답이 오면 닫기 전까지 점을 둔다(사용자 결정).** (2026-12-01)
+- **기록 글 속 경로를 코드 글씨 대신 파일 기호와 밑줄 글 링크로 보인다.** (2026-12-02)
+  - 출처: #989
 
 <!-- en -->
 - Each row of a record card has one meaning. The top row says what it is and what the user can do now, the body says what it contains, and the bottom row says who wrote it, when, and what hangs off it. The right Records panel and the left Records screen use the same card.
@@ -99,7 +102,10 @@ code:
 - Records with answers and done records cannot be edited. Change kind works only on records the user wrote that have no answer.
 - A record written straight into the file, not through the app or MCP, shows as "No author".
 ### Decisions
-- 2026-11-28 Make record cards one shape, and fold finished records into one-line cards (#785, #786).
-- 2026-12-01 Record cards and instruction cards use one card frame. Only the actions that end the user's turn are on the card, and the rest are inside ⋯ (#907). This changed the 2026-11-30 "common actions on the card" (#860).
-- 2026-12-01 When an agent answers a record the user wrote, a dot stays until the user closes it (the user's decision).
-- 2026-12-02 Show paths in record text as underlined links with a file mark instead of code text (#989).
+- **Make record cards one shape, and fold finished records into one-line cards.** (2026-11-28)
+  - Source: #785, #786
+- **Record cards and instruction cards use one card frame. Only the actions that end the user's turn are on the card, and the rest are inside ⋯. This changed the 2026-11-30 "common actions on the card".** (2026-12-01)
+  - Source: #907, #860
+- **When an agent answers a record the user wrote, a dot stays until the user closes it (the user's decision).** (2026-12-01)
+- **Show paths in record text as underlined links with a file mark instead of code text.** (2026-12-02)
+  - Source: #989

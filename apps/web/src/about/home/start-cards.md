@@ -39,10 +39,15 @@ code: [apps/web/src/SetupChecklist.tsx, apps/web/src/ElsewhereProjects.tsx, apps
 - 한 프로젝트가 실패해도 나머지는 계속 받습니다.
 - 프로젝트 값(성격 · 분야 · 진행 상태 · 레일에 보이기 · 색)은 더 늦게 고친 컴퓨터를 따릅니다.
 ### 결정
-- 2026-10-22 새 컴퓨터에서 다른 컴퓨터의 프로젝트를 목록으로 보이고 받는다(#236). 앱 설정은 컴퓨터마다 따로 둔다(#234). 까닭: 다른 컴퓨터의 프로젝트 목록을 지우지 않으려고.
-- 2026-12-01 두 카드를 카드 틀의 알림 카드로 맞춘다(#921, 「카드 통일」).
-- 2026-12-02 여러 기기로 쓰기가 꺼진 맥에는 다른 컴퓨터의 프로젝트 카드를 두지 않는다(#979).
-- 2026-12-06 두 카드는 위젯이 아니라 홈 위젯 격자 위의 알림으로 둔다(#1065).
+- **새 컴퓨터에서 다른 컴퓨터의 프로젝트를 목록으로 보이고 받는다. 앱 설정은 컴퓨터마다 따로 둔다.** (2026-10-22)
+  - 까닭: 다른 컴퓨터의 프로젝트 목록을 지우지 않으려고.
+  - 출처: #236, #234
+- **두 카드를 카드 틀의 알림 카드로 맞춘다.** (2026-12-01)
+  - 출처: #921, 「카드 통일」
+- **여러 기기로 쓰기가 꺼진 맥에는 다른 컴퓨터의 프로젝트 카드를 두지 않는다.** (2026-12-02)
+  - 출처: #979
+- **두 카드는 위젯이 아니라 홈 위젯 격자 위의 알림으로 둔다.** (2026-12-06)
+  - 출처: #1065
 
 <!-- en -->
 - The two cards are notices above the Home widget grid, not widgets, and show only when there is something to show.
@@ -69,7 +74,12 @@ code: [apps/web/src/SetupChecklist.tsx, apps/web/src/ElsewhereProjects.tsx, apps
 - When one project fails, the rest still download.
 - Project values (kind, fields, progress status, rail visibility, color) follow the computer that changed them last.
 ### Decisions
-- 2026-10-22 A new computer lists and downloads the projects from the user's other computers (#236). App settings are kept per computer (#234). Reason: so that the project list of the other computers is not erased.
-- 2026-12-01 Both cards use the card frame as notice cards (#921, "one card design").
-- 2026-12-02 A Mac with Use on several devices off has no card for projects on other computers (#979).
-- 2026-12-06 The two cards are notices above the Home widget grid, not widgets (#1065).
+- **A new computer lists and downloads the projects from the user's other computers. App settings are kept per computer.** (2026-10-22)
+  - Why: so that the project list of the other computers is not erased.
+  - Source: #236, #234
+- **Both cards use the card frame as notice cards.** (2026-12-01)
+  - Source: #921, "one card design"
+- **A Mac with Use on several devices off has no card for projects on other computers.** (2026-12-02)
+  - Source: #979
+- **The two cards are notices above the Home widget grid, not widgets.** (2026-12-06)
+  - Source: #1065

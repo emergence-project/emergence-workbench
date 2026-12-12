@@ -51,9 +51,9 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/FeedbackAgentLine.tsx, a
 - 이 컴퓨터의 자동 처리는 클라우드가 먼저 맡은 항목을 건너뜁니다.
 - 알림 값은 이 브라우저에만 저장됩니다.
 ### 결정
-- 2026-10-29 기록의 질문 · 지시에 이 컴퓨터의 Claude가 답할 때를 직접 부탁 · 바로 · 하루 한 번으로 따로 고른다.
-- 2026-11-29 이 부분의 줄은 설명 한 줄씩이고, 자세한 동작은 소개에 둔다.
-- 2026-12-01 자동으로 하는 일을 권한과 자동화 범위 쪽의 카드 하나로 모으고, 한 차례 한도가 피드백 처리 대화에만 먹는다는 것을 화면 글에도 적는다.
+- **기록의 질문 · 지시에 이 컴퓨터의 Claude가 답할 때를 직접 부탁 · 바로 · 하루 한 번으로 따로 고른다.** (2026-10-29)
+- **이 부분의 줄은 설명 한 줄씩이고, 자세한 동작은 소개에 둔다.** (2026-11-29)
+- **자동으로 하는 일을 권한과 자동화 범위 쪽의 카드 하나로 모으고, 한 차례 한도가 피드백 처리 대화에만 먹는다는 것을 화면 글에도 적는다.** (2026-12-01)
 
 <!-- en -->
 - **Automatic work** is one card with Questions, Instructions, Automatic review and, on a Mac with the app repository, an App feedback group (before 12/1, a page of its own). Each row has one line of description (11/29), and the detailed behavior is in this section. Automatic review is described in [Permissions and automation](#/about/settings/agent-permissions).
@@ -92,6 +92,6 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/FeedbackAgentLine.tsx, a
 - Automatic handling on this computer skips items the cloud claimed first.
 - Notification values are saved only in this browser.
 ### Decisions
-- 2026-10-29 When Claude on this computer answers questions and instructions from records is picked separately: when asked, right away, or once a day.
-- 2026-11-29 Each row in this part has one line of description, and the detailed behavior goes in the About.
-- 2026-12-01 Automatic work becomes one card on the Permissions and automation page, and the screen says that the time limit per turn applies only to feedback conversations.
+- **When Claude on this computer answers questions and instructions from records is picked separately: when asked, right away, or once a day.** (2026-10-29)
+- **Each row in this part has one line of description, and the detailed behavior goes in the About.** (2026-11-29)
+- **Automatic work becomes one card on the Permissions and automation page, and the screen says that the time limit per turn applies only to feedback conversations.** (2026-12-01)

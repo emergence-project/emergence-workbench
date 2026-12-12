@@ -55,10 +55,11 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 - 대화에 넣는 처음 값과 그 출처(직접 고름 · 종류를 따름)는 한 곳(`agentStartTrust.ts`)에서 정합니다.
 - 서버가 이 칸을 모르는 옛 버전이면 이 컴퓨터는 서버 설정을 읽기만 합니다.
 ### 결정
-- 2026-12-01 시작 권한 · 모델 · 노력은 대화 종류마다 고르고, 설정 값이 모든 종류 대화의 기본이며 그 대화에서 직접 고른 것만 예외다(사용자 결정, 같은 날 시안 「에이전트 설정 탭 넷」 2절).
-- 2026-12-01 서버와 이 컴퓨터의 값이 다르면 맞추자고 묻고 맞춤을 권한다(사용자 결정 「다르면 맞추자고 묻고, 통일을 권함」).
-- 2026-12-01 새 대화 입력란은 바꾼 칸만 직접 고른 것으로 보낸다. 까닭: 늘 보내면 직접 고른 것과 가를 수 없었다.
-- 2026-12-02 중앙 대화도 OS 격리 안에서 돈다.
+- **시작 권한 · 모델 · 노력은 대화 종류마다 고르고, 설정 값이 모든 종류 대화의 기본이며 그 대화에서 직접 고른 것만 예외다(사용자 결정, 같은 날 시안 「에이전트 설정 탭 넷」 2절).** (2026-12-01)
+- **서버와 이 컴퓨터의 값이 다르면 맞추자고 묻고 맞춤을 권한다(사용자 결정 「다르면 맞추자고 묻고, 통일을 권함」).** (2026-12-01)
+- **새 대화 입력란은 바꾼 칸만 직접 고른 것으로 보낸다.** (2026-12-01)
+  - 까닭: 늘 보내면 직접 고른 것과 가를 수 없었다.
+- **중앙 대화도 OS 격리 안에서 돈다.** (2026-12-02)
 
 <!-- en -->
 - This page has Which value wins (picked in that conversation › conversation kind › default), Settings per conversation kind, and Central. Starting permission, model and effort are chosen here per conversation kind (12/1).
@@ -101,7 +102,8 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 - The first values put into a conversation and where they came from (picked or following the kind) are decided in one place (`agentStartTrust.ts`).
 - If the server is an older version without these fields, this computer only reads the server's settings.
 ### Decisions
-- 2026-12-01 Starting permission, model and effort are chosen per conversation kind; the setting is the default for every kind and only what was picked in that conversation differs (user decision, mockup "four agent settings tabs" section 2 the same day).
-- 2026-12-01 When the server and this computer differ, the app asks to match and recommends matching (user decision "ask to match when they differ, and recommend matching").
-- 2026-12-01 The new-conversation input box sends only the fields the user changed as picks. Why: when it always sent them, a pick could not be told apart.
-- 2026-12-02 Central conversations also run inside the OS sandbox.
+- **Starting permission, model and effort are chosen per conversation kind; the setting is the default for every kind and only what was picked in that conversation differs (user decision, mockup "four agent settings tabs" section 2 the same day).** (2026-12-01)
+- **When the server and this computer differ, the app asks to match and recommends matching (user decision "ask to match when they differ, and recommend matching").** (2026-12-01)
+- **The new-conversation input box sends only the fields the user changed as picks.** (2026-12-01)
+  - Why: when it always sent them, a pick could not be told apart.
+- **Central conversations also run inside the OS sandbox.** (2026-12-02)

@@ -127,10 +127,10 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   app.post<{ Params: { id: string } }>('/api/concepts/:id/locked', replies(C.ConceptMd), flag(setConceptLocked))
   /** 제목 바꾸기 (명세 58): 옛 제목은 별칭으로 남긴다. 다른 노트가 이미 쓰는 이름이면 바꾸지 않는다 */
   app.post<{ Params: { id: string } }>('/api/concepts/:id/title', replies(C.ConceptMd), async (req): Promise<C.ConceptMd> => {
-    const { title, baseHash } = parseBody(C.ConceptTitleBody, req.body)
+    const { title, baseHash, aliases } = parseBody(C.ConceptTitleBody, req.body)
     const hit = index().resolve(title)
     if (hit && hit.id !== req.params.id) throw new WorkbenchError(409, t(`「${title}」은 이미 다른 노트(${hit.title})의 이름이라 바꾸지 않았습니다`, `"${title}" is already the name of another note (${hit.title})`))
-    const out = setConceptTitle(registry.libraryPath, req.params.id, title, baseHash)
+    const out = setConceptTitle(registry.libraryPath, req.params.id, title, baseHash, aliases)
     ctx.conceptIndex()?.invalidate()
     return out
   })

@@ -33,10 +33,10 @@ describe('연구 등록', () => {
     expect(fs.readdirSync(other).sort()).toEqual(['.git', 'src', 'workbench'])
   })
 
-  it('왼쪽 띠의 프로젝트 수는 판단할 맡긴 일 · 에이전트 고침 · 물은 기록의 합이다 (노트 수는 세지 않는다)', async () => {
+  it('왼쪽 띠의 프로젝트 수는 판단할 맡긴 일 · 에이전트 고침 · 물은 기록 · 결정할 흐름 · 검토할 문서의 합이다 (노트 수는 세지 않는다)', async () => {
     const issues = (await app.inject({ method: 'GET', url: '/api/research-issues' })).json()
     const id = 'sample-research'
-    expect(issues.counts[id] ?? 0).toBe((issues.tasks[id] ?? 0) + (issues.edits[id] ?? 0) + (issues.records[id] ?? 0))
+    expect(issues.counts[id] ?? 0).toBe((issues.tasks[id] ?? 0) + (issues.edits[id] ?? 0) + (issues.records[id] ?? 0) + (issues.problems[id] ?? 0) + (issues.reviews[id] ?? 0))
     expect(issues).not.toHaveProperty('notes')
   })
 

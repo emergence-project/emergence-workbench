@@ -51,10 +51,14 @@ mcp: [list_records, add_record, answer_record]
 - 기록에는 결론과 고친 곳만 답으로 붙고, 풀어 쓴 대화는 에이전트 대화에 있습니다.
 - 멈추기는 그 차례만 끊고 대화의 맥락은 남깁니다.
 ### 결정
-- 2026-10-28 이 컴퓨터의 Claude가 하는 기록은 기록마다 에이전트 대화를 하나 열고, 고친 곳은 기록 아래에서 바로 검토한다. 「노트에 적용」은 없앤다.
-- 2026-10-29 질문 처리와 지시 처리를 따로 고르고, 대화가 없는 기록은 「에이전트에게 보내기」로 바로 보낸다(#315).
-- 2026-11-21 메모에 @로 에이전트를 부르고, 부르지 않은 메모에는 「답 요청」으로 답을 부탁한다(#629).
-- 2026-11-21 부른 에이전트가 고치는 일이라고 답하면 「고치게 하기」를 보인다(#631). 까닭: 메모 한 줄이 허락 없이 노트를 고치지 않게 한다.
+- **이 컴퓨터의 Claude가 하는 기록은 기록마다 에이전트 대화를 하나 열고, 고친 곳은 기록 아래에서 바로 검토한다. 「노트에 적용」은 없앤다.** (2026-10-28)
+- **질문 처리와 지시 처리를 따로 고르고, 대화가 없는 기록은 「에이전트에게 보내기」로 바로 보낸다.** (2026-10-29)
+  - 출처: #315
+- **메모에 @로 에이전트를 부르고, 부르지 않은 메모에는 「답 요청」으로 답을 부탁한다.** (2026-11-21)
+  - 출처: #629
+- **부른 에이전트가 고치는 일이라고 답하면 「고치게 하기」를 보인다.** (2026-11-21)
+  - 까닭: 메모 한 줄이 허락 없이 노트를 고치지 않게 한다.
+  - 출처: #631
 
 <!-- en -->
 - A memo with @claude (or @codex, @gemini) in its text goes to that agent. The agent only reads and answers under the memo. A memo that calls an agent goes at once, whatever Settings › Agents › question handling says.
@@ -85,7 +89,11 @@ mcp: [list_records, add_record, answer_record]
 - The record gets only the conclusion and the changed places. The full conversation stays in the agent conversation.
 - Stop ends only that turn and keeps the context of the conversation.
 ### Decisions
-- 2026-10-28 A record that Claude on this computer handles opens its own agent conversation, and the user reviews its changes right under the record. "Apply to note" is removed.
-- 2026-10-29 Choose question handling and instruction handling separately, and send a record with no conversation at once with "Send to agent" (#315).
-- 2026-11-21 Call an agent from a memo with @, and ask for an answer on a memo that called no one with "Ask for an answer" (#629).
-- 2026-11-21 When a called agent answers that the request is a change, show "Have it changed" (#631). Reason: one line of memo must not change a note without the user's say.
+- **A record that Claude on this computer handles opens its own agent conversation, and the user reviews its changes right under the record. "Apply to note" is removed.** (2026-10-28)
+- **Choose question handling and instruction handling separately, and send a record with no conversation at once with "Send to agent".** (2026-10-29)
+  - Source: #315
+- **Call an agent from a memo with @, and ask for an answer on a memo that called no one with "Ask for an answer".** (2026-11-21)
+  - Source: #629
+- **When a called agent answers that the request is a change, show "Have it changed".** (2026-11-21)
+  - Why: one line of memo must not change a note without the user's say.
+  - Source: #631

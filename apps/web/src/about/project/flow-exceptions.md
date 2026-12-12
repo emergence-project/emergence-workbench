@@ -35,8 +35,11 @@ mcp: [problem_exception, problem_exceptions]
 ### 지킬 것
 - 앱이 거절한 요청은 앱이 적습니다.
 ### 결정
-- 2026-11-12 흐름 시험판 1에 예외 기록을 둔다(#430). 까닭: 이 구조를 써 본 뒤 평가할 자료.
-- 2026-11-20 꼬리말이 없는 보고 커밋은 2주 동안 경고로만 적고, 그 뒤 예외 기록을 보고 다시 정한다(#524).
+- **흐름 시험판 1에 예외 기록을 둔다.** (2026-11-12)
+  - 까닭: 이 구조를 써 본 뒤 평가할 자료.
+  - 출처: #430
+- **꼬리말이 없는 보고 커밋은 2주 동안 경고로만 적고, 그 뒤 예외 기록을 보고 다시 정한다.** (2026-11-20)
+  - 출처: #524
 
 <!-- en -->
 - The flow list and each flow have "Exceptions", which collect, one line each, where these rules did not fit (11/11 trial).
@@ -56,5 +59,8 @@ mcp: [problem_exception, problem_exceptions]
 ### Keep
 - The app logs the requests it refused.
 ### Decisions
-- 2026-11-12 Flow trial 1 gets an exceptions log (#430). Why: material for evaluating the structure after trying it.
-- 2026-11-20 A report commit without the trailer is only a warning for two weeks, then decided again from the exceptions log (#524).
+- **Flow trial 1 gets an exceptions log.** (2026-11-12)
+  - Why: material for evaluating the structure after trying it.
+  - Source: #430
+- **A report commit without the trailer is only a warning for two weeks, then decided again from the exceptions log.** (2026-11-20)
+  - Source: #524

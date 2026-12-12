@@ -152,6 +152,20 @@ describe('제목 바꾸기 (명세 58)', () => {
     expect((await rename('frozen', 'Frozen solid', await hashOfNote('frozen'))).statusCode).toBe(423)
   })
 
+  it('되돌리기는 제목과 별칭을 바꾸기 전 그대로 돌려놓는다 (명세 83)', async () => {
+    note('betti', { title: 'Betti number', aliases: ['b_k'] }, LONG)
+    const r = await rename('betti', 'Betti numbers', await hashOfNote('betti'))
+    expect(r.json().meta).toMatchObject({ title: 'Betti numbers', aliases: ['b_k', 'Betti number'] })
+    const back = await app.inject({ method: 'POST', url: '/api/concepts/betti/title', payload: { title: 'Betti number', baseHash: r.json().hash, aliases: ['b_k'] } })
+    expect(back.statusCode).toBe(200)
+    expect(back.json().meta).toMatchObject({ title: 'Betti number', aliases: ['b_k'] })
+    // 별칭을 비우면 aliases 줄을 지운다
+    note('chi', { title: 'Chi', aliases: ['x'] }, LONG)
+    const empty = await app.inject({ method: 'POST', url: '/api/concepts/chi/title', payload: { title: 'Chi', baseHash: await hashOfNote('chi'), aliases: [] } })
+    expect(empty.json().meta.aliases).toEqual([])
+    expect(fs.readFileSync(file('chi'), 'utf8')).not.toContain('aliases')
+  })
+
   it('점검의 같은 이름: 두 노트가 같은 이름을 가지면 세고, 링크가 여는 노트를 알린다', async () => {
     note('torus-a', { title: 'Torus' }, LONG)
     note('torus-b', { title: 'Ring torus', aliases: ['torus'] }, LONG)

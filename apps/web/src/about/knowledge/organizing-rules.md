@@ -39,7 +39,8 @@ code:
 - 규칙의 정본은 공유 라이브러리의 `README.md`입니다.
 - 정의는 한 곳에만 씁니다. 다른 이름은 새 노트가 아니라 별칭입니다.
 ### 결정
-- 2026-12-11 개념노트 틀을 한 곳에 두고, 앱에 든 라이브러리 틀의 `README.md`에 `## concepts/` 절을 넣는다. 에이전트에게는 README 전체 대신 그 절을 준다(명세 55, #1186).
+- **개념노트 틀을 한 곳에 두고, 앱에 든 라이브러리 틀의 `README.md`에 `## concepts/` 절을 넣는다. 에이전트에게는 README 전체 대신 그 절을 준다.** (2026-12-11)
+  - 출처: 명세 55, #1186
 
 <!-- en -->
 - A definition is written in one place only. If only one research project uses it, it goes in that project's notes; if two or more use it, it goes in a concept note. There is one note per concept; other names are aliases.
@@ -62,4 +63,5 @@ code:
 - The source of truth for these rules is the shared library's `README.md`.
 - Write a definition in one place only. Another name is an alias, not a new note.
 ### Decisions
-- 2026-12-11 The concept note template lives in one place, and the bundled library template's `README.md` gets a `## concepts/` section. Agents get that section instead of the whole README (spec 55, #1186).
+- **The concept note template lives in one place, and the bundled library template's `README.md` gets a `## concepts/` section. Agents get that section instead of the whole README.** (2026-12-11)
+  - Source: spec 55, #1186

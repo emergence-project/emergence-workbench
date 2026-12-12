@@ -42,9 +42,11 @@ code:
 - 수정 창의 값은 「저장」을 눌러야 저장됩니다. 창을 닫으면 고친 것이 남지 않습니다.
 - 사진은 그림 파일만 받습니다.
 ### 결정
-- 2026-10-18 사람 수정을 주제 수정과 같은 창으로 하고, 소속을 자동완성한다(#172).
-- 2026-10-19 사람 페이지에 사진과 나오는 곳을 더한다(#188).
-- 2026-11-29 주 연구 분야도 수정 창에서 고치고, 다른 입력란처럼 「저장」으로 저장한다.
+- **사람 수정을 주제 수정과 같은 창으로 하고, 소속을 자동완성한다.** (2026-10-18)
+  - 출처: #172
+- **사람 페이지에 사진과 나오는 곳을 더한다.** (2026-10-19)
+  - 출처: #188
+- **주 연구 분야도 수정 창에서 고치고, 다른 입력란처럼 「저장」으로 저장한다.** (2026-11-29)
 
 <!-- en -->
 - Papers that the person authored are gathered from the shared library and project bibs. Other forms of the name used in references (other names) are searched too.
@@ -69,6 +71,8 @@ code:
 - Values in the edit dialog are saved only when the user presses Save. Closing the dialog keeps no change.
 - A photo takes only image files.
 ### Decisions
-- 2026-10-18 Editing a person uses the same dialog as editing a topic, with affiliation autocomplete (#172).
-- 2026-10-19 Person pages get a photo and Appears in (#188).
-- 2026-11-29 The main research field is also edited in the dialog and, like the other input boxes, saved with Save.
+- **Editing a person uses the same dialog as editing a topic, with affiliation autocomplete.** (2026-10-18)
+  - Source: #172
+- **Person pages get a photo and Appears in.** (2026-10-19)
+  - Source: #188
+- **The main research field is also edited in the dialog and, like the other input boxes, saved with Save.** (2026-11-29)

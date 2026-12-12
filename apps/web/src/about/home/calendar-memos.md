@@ -39,8 +39,11 @@ code: [apps/web/src/DayMemos.tsx, apps/server/src/routes/memos.ts, apps/server/s
 - 메모는 관리자에게 보내기에 넣지 않습니다.
 - 삭제는 한 번 묻고, 그 메모만 지웁니다.
 ### 결정
-- 2026-12-01 홈 한 일 달력 아래에 어디에도 속하지 않는 메모를 적고, 할 일이 되면 피드백 제안으로 옮긴다(#923). 까닭: 예정 사항의 정본은 피드백 하나다.
-- 2026-12-06 달력 메모를 홈 위젯으로 바꾼다(#1065). 그 전에는 달력 아래 네 칸 전체에 있었다.
+- **홈 한 일 달력 아래에 어디에도 속하지 않는 메모를 적고, 할 일이 되면 피드백 제안으로 옮긴다.** (2026-12-01)
+  - 까닭: 예정 사항의 정본은 피드백 하나다.
+  - 출처: #923
+- **달력 메모를 홈 위젯으로 바꾼다. 그 전에는 달력 아래 네 칸 전체에 있었다.** (2026-12-06)
+  - 출처: #1065
 
 <!-- en -->
 - The one list of memos that belong nowhere is the Home widget "Memos". The default layout puts it to the right of the activity calendar, and Edit layout can move or remove it. A memo row in a day's list jumps to its row when this widget is shown.
@@ -67,5 +70,8 @@ code: [apps/web/src/DayMemos.tsx, apps/server/src/routes/memos.ts, apps/server/s
 - Memos are never sent to the administrator.
 - Delete asks once and removes only that memo.
 ### Decisions
-- 2026-12-01 Memos that belong nowhere are written under the activity calendar on Home, and move to a feedback suggestion when they become to-dos (#923). Reason: feedback is the one source of truth for planned work.
-- 2026-12-06 Calendar memos become a Home widget (#1065). Before, they spanned all four columns under the calendar.
+- **Memos that belong nowhere are written under the activity calendar on Home, and move to a feedback suggestion when they become to-dos.** (2026-12-01)
+  - Why: feedback is the one source of truth for planned work.
+  - Source: #923
+- **Calendar memos become a Home widget. Before, they spanned all four columns under the calendar.** (2026-12-06)
+  - Source: #1065
