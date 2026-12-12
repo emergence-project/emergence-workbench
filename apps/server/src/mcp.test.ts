@@ -383,6 +383,8 @@ describe('MCP 입구 (읽기)', () => {
     const full = textOf(await c.callTool({ name: 'project_status', arguments: { project: 'sample-research', full: true } }))
     expect(status).toContain('## 다른 절 (필요할 때만 읽는다)')
     expect(status.length).toBeLessThan(full.length)
+    // 인용이 없으면 정리하지 않은 인용 줄도 없다 (명세 87 PR 4)
+    expect(status).not.toContain('정리하지 않은 인용')
     const notesPart = textOf(await c.callTool({ name: 'project_status', arguments: { project: 'sample-research', section: '노트' } }))
     expect(notesPart).toMatch(/^## 노트 \d+/)
     expect(full).toContain(notesPart)
