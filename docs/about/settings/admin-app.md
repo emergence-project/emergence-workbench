@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 개인 저장소가 있고 앱 저장소에 올릴 권한이 있는 앱만 관리자 앱입니다. 그 밖의 앱에서는 앱 수정 대화 · 맡기기 · 앱 피드백 설정 · 앱 업데이트 확인 같은 관리자 항목이 보이지 않습니다. 저장소를 포크해 설치하면 자기 포크에 올릴 수 있어 관리자 앱이 됩니다.
   en: Only an app with a personal repository that can push to the app repository is the admin app. Other apps do not show admin items such as app-fix conversations, delegating, app feedback settings and the app update check. Installing from your own fork makes it an admin app, because you can push to your fork.
-code: [apps/server/src/adminApp.ts, apps/server/src/appPush.ts, apps/server/src/feedbackRelay.ts, apps/web/src/SyncSettings.tsx, apps/web/src/AgentAutoSettings.tsx, apps/web/src/admin.ts]
+code: [apps/server/src/adminApp.ts, apps/server/src/appPush.ts, apps/web/src/SyncSettings.tsx, apps/web/src/AgentAutoSettings.tsx, apps/web/src/admin.ts]
 ---
 <!-- ko -->
 - 피드백을 직접 받아 처리하는 앱(개인 저장소가 있는 관리자의 맥)만 관리자 앱입니다.
