@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import { readSubjects, acceptedSubjects, subjectLabel } from './subjects.js'
 import { setImmediate } from 'node:timers/promises'
 import { hashOf } from './fsutil.js'
+import { bodyHits } from './bodyHits.js'
 import { REFRESH_MS } from './readCache.js'
 import type { LibraryNote } from './libraryNotes.js'
 import fs from 'node:fs'
@@ -287,20 +288,8 @@ export class ConceptIndex {
       : this.db.prepare('SELECT n.id, n.title, n.aliases, fts.body FROM fts JOIN notes n ON n.rowid = fts.rowid ORDER BY n.title COLLATE NOCASE, n.id').all()) as { id: string; title: string; aliases: string; body: string }[]
     const out: { id: string; title: string; hits: { line: number; heading: string; text: string }[] }[] = []
     for (const r of rows) {
-      const lower = `${r.id} ${r.title} ${r.aliases} ${r.body}`.toLowerCase()
-      if (!words.every((w) => lower.includes(w))) continue
-      const hits: { line: number; heading: string; text: string }[] = []
-      let heading = ''
-      let fence = false
-      const lines = r.body.split('\n')
-      for (let i = 0; i < lines.length && hits.length < per; i++) {
-        const l = lines[i]!
-        if (/^\s*```/.test(l)) fence = !fence
-        const h = !fence && /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(l)
-        if (h) heading = h[1]!
-        const ll = l.toLowerCase()
-        if (words.some((w) => ll.includes(w))) hits.push({ line: i + 1, heading, text: l.trim().slice(0, 200) })
-      }
+      const hits = bodyHits(`${r.id} ${r.title} ${r.aliases}`, r.body, words, per)
+      if (!hits) continue
       out.push({ id: r.id, title: r.title, hits })
       if (out.length >= limit) break
     }

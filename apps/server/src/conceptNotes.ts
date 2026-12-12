@@ -167,7 +167,7 @@ export function writeConceptBody(lib: string | undefined, id: string, body: stri
  * 머리말만 고친다 (본문 바이트는 그대로). baseHash가 지금 파일과 다르면 고치지 않는다 (바깥 수정을 덮지 않게).
  * 머리말의 다른 키와 순서는 YAML 문서로 읽어 그대로 둔다.
  */
-function patchFrontmatter(lib: string | undefined, id: string, baseHash: string, edit: (doc: YAML.Document, body: string) => string | void): ConceptMd {
+export function patchFrontmatter(lib: string | undefined, id: string, baseHash: string, edit: (doc: YAML.Document, body: string) => string | void): ConceptMd {
   const file = noteFile(lib, id)
   if (!fs.existsSync(file)) throw new WorkbenchError(404, t(`개념노트가 없음: ${id}`, `No such concept note: ${id}`))
   const raw = fs.readFileSync(file, 'utf8')
@@ -194,12 +194,22 @@ export function setConceptSubjects(lib: string | undefined, id: string, value: u
  */
 export type ReviewChoice = 'none' | 'todo' | 'ok'
 export function setConceptReview(lib: string | undefined, id: string, choice: ReviewChoice, baseHash: string): ConceptMd {
-  return patchFrontmatter(lib, id, baseHash, (doc, body) => {
-    if (choice === 'ok') doc.set('checked', doc.createNode({ at: localDate(), hash: bodyHash(body) }))
-    else doc.delete('checked')
-    if (choice === 'todo') doc.set('review', 'todo')
-    else doc.delete('review')
-  })
+  return patchFrontmatter(lib, id, baseHash, (doc, body) => setReview(doc, choice, body))
+}
+
+/** 확인 상태를 머리말 문서에 적는다: 개념노트 머리말과 프로젝트 노트의 note.yaml이 같은 칸(checked · review)을 쓴다 (명세 70) */
+export function setReview(doc: YAML.Document, choice: ReviewChoice, body: string): void {
+  if (choice === 'ok') doc.set('checked', doc.createNode({ at: localDate(), hash: bodyHash(body) }))
+  else doc.delete('checked')
+  if (choice === 'todo') doc.set('review', 'todo')
+  else doc.delete('review')
+}
+
+/** 머리말의 확인 상태 (setReview가 적은 칸을 읽는다): ok · changed는 지금 본문의 hash와 견준다 */
+export function reviewOf(fm: Record<string, unknown>, body: string): 'none' | 'todo' | 'ok' | 'changed' {
+  const c = fm.checked as Record<string, unknown> | undefined
+  if (c && typeof c === 'object' && typeof c.hash === 'string' && c.hash.trim()) return c.hash.trim() === bodyHash(body) ? 'ok' : 'changed'
+  return fm.review === 'todo' ? 'todo' : 'none'
 }
 
 /** 고치기 잠금 켜기·끄기 */
@@ -210,28 +220,45 @@ export function setConceptLocked(lib: string | undefined, id: string, on: boolea
   })
 }
 
-/**
- * 제목 바꾸기 (명세 58): title을 새 제목으로, 옛 제목은 aliases 끝에 더해 옛 [[링크]]가 계속 이어지게 한다.
- * 새 제목이 별칭에 있었으면 별칭에서 뺀다. 잠긴 노트는 바꾸지 않는다. 다른 노트와 이름이 겹치는지는 부르는 쪽(색인)이 본다.
- * 본문 맨 앞 줄이 옛 제목의 "# 제목"이면 그 줄도 새 제목으로 바꾼다(제목이 두 번 보이지 않게). 확인함이 그 본문 그대로였으면 확인함도 새 본문에 맞춘다.
- * aliases를 주면(이름 바꾸기 되돌리기) 별칭을 그것으로 그대로 둔다.
- */
-export function setConceptTitle(lib: string | undefined, id: string, title: string, baseHash: string, exact?: string[]): ConceptMd {
+/** 개념노트 제목으로 쓸 글: 앞뒤 빈칸을 뺀다. 비었거나 [[링크]]에 쓸 수 없는 글자(| # [ ])가 있으면 400 */
+export function conceptTitleOf(title: string): string {
   const next = title.trim()
   if (!next || /[|#[\]\n]/.test(next) || !topicKey(next)) throw new WorkbenchError(400, t('제목에 링크로 쓸 수 없는 글자(| # [ ])가 있거나 비었습니다', 'The title is empty or has characters a link cannot hold (| # [ ])'))
-  return patchFrontmatter(lib, id, baseHash, (doc, body) => {
-    const meta = metaOf(doc.toJS() ?? {}, id)
-    if (meta.locked) throw new WorkbenchError(423, t('잠긴 노트는 고치지 않음. 잠금을 먼저 풀어 주세요', 'Locked notes are not changed. Unlock it first'))
-    const old = meta.title
-    if (old === next && !exact) return
-    const key = topicKey(next)
-    const aliases = exact ? exact.map((a) => a.trim()).filter((a) => a && topicKey(a) !== key) : meta.aliases.filter((a) => topicKey(a) !== key)
-    if (!exact && topicKey(old) !== key && !aliases.some((a) => topicKey(a) === topicKey(old))) aliases.push(old)
-    doc.set('title', next)
-    if (aliases.length) doc.set('aliases', doc.createNode(aliases))
-    else doc.delete('aliases')
-    return retitleBody(doc, meta, body, old, next)
-  })
+  return next
+}
+
+/**
+ * 제목 바꾸기의 머리말 고침 (명세 58): title을 새 제목으로, 옛 제목은 aliases 끝에 더해 옛 [[링크]]가 계속 이어지게 한다.
+ * 새 제목이 별칭에 있었으면 별칭에서 뺀다. 잠긴 노트는 바꾸지 않는다(423). 개념노트 경로와 노트 문서 경로(docs.ts, 명세 70)가 함께 쓴다.
+ * 본문 맨 앞 줄이 옛 제목의 "# 제목"이면 그 줄도 새 제목으로 바꾼 본문을 돌려준다(제목이 두 번 보이지 않게, 명세 83). 확인함이 그 본문 그대로였으면 확인함도 새 본문에 맞춘다.
+ * exact를 주면(이름 바꾸기 되돌리기) 별칭을 그것으로 그대로 둔다.
+ */
+export function retitleConcept(doc: YAML.Document, id: string, next: string, body: string, exact?: string[]): string | undefined {
+  const meta = metaOf(doc.toJS() ?? {}, id)
+  if (meta.locked) throw new WorkbenchError(423, t('잠긴 노트는 고치지 않음. 잠금을 먼저 풀어 주세요', 'Locked notes are not changed. Unlock it first'))
+  const old = meta.title
+  if (old === next && !exact) return undefined
+  const key = topicKey(next)
+  const aliases = exact ? exact.map((a) => a.trim()).filter((a) => a && topicKey(a) !== key) : meta.aliases.filter((a) => topicKey(a) !== key)
+  if (!exact && topicKey(old) !== key && !aliases.some((a) => topicKey(a) === topicKey(old))) aliases.push(old)
+  doc.set('title', next)
+  if (aliases.length) doc.set('aliases', doc.createNode(aliases))
+  else doc.delete('aliases')
+  return retitleBody(doc, meta, body, old, next)
+}
+
+/**
+ * 개념노트 이름이 비었는지 (명세 58): 다른 노트가 이미 그 이름(제목 · 별칭)을 쓰면 409.
+ * 머리줄 제목 고치기(/concepts/:id/title, 에이전트의 edit_concept도 이 길)와 노트 문서 이름 고치기(docs/head, 명세 70)가 같이 쓴다
+ */
+export function assertConceptTitleFree(hit: { id: string; title: string } | null | undefined, id: string, title: string): void {
+  if (hit && hit.id !== id) throw new WorkbenchError(409, t(`「${title}」은 이미 다른 노트(${hit.title})의 이름이라 바꾸지 않았습니다`, `"${title}" is already the name of another note (${hit.title})`))
+}
+
+/** 제목 바꾸기 (명세 58). 다른 노트와 이름이 겹치는지는 부르는 쪽(색인)이 본다. aliases를 주면(이름 바꾸기 되돌리기) 별칭을 그것으로 둔다 */
+export function setConceptTitle(lib: string | undefined, id: string, title: string, baseHash: string, exact?: string[]): ConceptMd {
+  const next = conceptTitleOf(title)
+  return patchFrontmatter(lib, id, baseHash, (doc, body) => retitleConcept(doc, id, next, body, exact))
 }
 
 /** 본문 맨 앞의 "# 옛 제목" 줄을 "# 새 제목"으로. 그 줄이 없거나 다른 글이면 본문은 그대로(undefined) */

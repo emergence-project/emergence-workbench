@@ -86,6 +86,7 @@ updated: 2026-12-12
   - main에도 있던 것: 프로그램 낱말이 `constructor` 같은 Object.prototype 이름이면 `chat-readonly.ts` 판정이 멈춘다. 겹친 `find -exec` · 꾸러미 도구 · xargs는 판정 시간이 지수로 는다.
   - 명세 57이 고르지 않은 것: `mamba run` · `uv tool run` · `yarn dlx` · `poetry run`은 떼지 않는다. `update-ref -dm` · `symbolic-ref -qd`처럼 묶은 짧은 옵션은 삭제로 보지 않는다.
 - [ ] **53 앱에서 받는 지침을 보고 고친다 (옛 할 일 7에서 나눔).** 받는 글 보기 · `AGENTS.md` 연필 고치기 · 공통 규칙 세 부분의 탭. 「할 일」을 둘 곳도 이때 정한다.
+- [ ] **70 개념노트와 프로젝트 노트가 한 문서 코드를 함께 쓴다 (12/12).** 명세: [.agents/specs/70-note-parity.md](.agents/specs/70-note-parity.md). PR 다섯 중 ① 서버(새 경로 `/api/researches/:rid/docs/*`)부터.
 - [ ] **9 소개의 정본 폴더를 `docs/`로 합친다.** 12/4 조사에서 공식 권장과 연구는 「영역별 절 + 짧은 지도」를 가리켰다. 처음부터 고른다면 그 절들을 루트 폴더 하나에 두고, 앱이 빌드할 때 묶는다. 소개가 `apps/web/src/about/`에 있는 것은 소개가 화면 부품으로 시작해서 생긴 자리다.
   - `.tsx` 절은 12/8에 모두 `.md`로 옮겼다(마지막이 `reference/porting-guides`). 앞으로 쪽도 12/8에 `.md` 절로 옮겼다.
   - 그다음 구조만 옮기는 PR 하나로 `.md` 절을 `docs/`로 옮긴다. 그림 부품은 화면 코드에 남는다. 전후 `pnpm shots` 그림이 바이트 단위로 같아야 한다.

@@ -39,8 +39,12 @@ export function trashNote(wb: Workbench, key: string, now = new Date()): Trashed
 }
 
 /** 지운 노트 목록. 15일이 지난 것은 이때 정말 지운다 */
-export function listTrash(wb: Workbench, now = new Date()): TrashedNote[] {
-  const root = trashRoot(wb)
+export function listTrash(wb: Pick<Workbench, 'root'>, now = new Date()): TrashedNote[] {
+  return listTrashIn(path.join(wb.root, '.trash'), now)
+}
+
+/** 휴지통 폴더 하나의 목록 (프로젝트는 workbench/.trash, 지식 라이브러리는 <라이브러리>/workbench/.trash) */
+export function listTrashIn(root: string, now = new Date()): TrashedNote[] {
   if (!fs.existsSync(root)) return []
   const out: TrashedNote[] = []
   for (const e of fs.readdirSync(root, { withFileTypes: true })) {
@@ -78,4 +82,48 @@ export function restoreNote(wb: Workbench, id: string): { path: string } {
   fs.rmSync(path.join(dir, INFO), { force: true })
   fs.renameSync(dir, target)
   return { path: path.relative(repo, target) }
+}
+
+// ---------- 개념노트 (명세 70): 노트 폴더가 없고 파일 하나라, 그 파일(과 옛 메모 파일)을 휴지통 폴더 하나에 옮긴다 ----------
+
+/** 개념노트 파일들(저장소 기준 경로, 첫째가 본문)을 <records>/.trash/<id>-<때>/로. 15일 뒤 listTrashIn이 지운다 */
+export function trashFiles(repo: string, records: string, files: string[], name: string, now = new Date()): TrashedNote {
+  const main = files[0]!
+  const id = `${path.basename(main, path.extname(main))}-${now.toISOString().replace(/[-:]/g, '').slice(0, 15)}`
+  const dest = path.join(records, '.trash', id)
+  fs.mkdirSync(dest, { recursive: true })
+  for (const f of files) {
+    const abs = path.join(repo, f)
+    if (fs.existsSync(abs)) fs.renameSync(abs, path.join(dest, path.basename(f)))
+  }
+  const item = { name, from: main, at: now.toISOString() }
+  writeYaml(path.join(dest, INFO), item)
+  return { id, ...item, until: new Date(now.getTime() + TRASH_DAYS * DAY).toISOString() }
+}
+
+/**
+ * 되살리기: 본문 파일을 원래 자리로 (그 자리에 다른 파일이 생겼으면 이름 뒤에 -2, -3 …), 함께 옮긴 파일은 같은 이름 바꿈으로.
+ * 저장소 기준 본문 경로를 돌려준다
+ */
+export function restoreFiles(repo: string, records: string, id: string): { path: string } {
+  if (!/^[^/\\]+$/.test(id) || id.startsWith('.')) throw new WorkbenchError(400, t('잘못된 이름', 'Invalid name'))
+  const dir = path.join(records, '.trash', id)
+  const item = listTrashIn(path.join(records, '.trash')).find((x) => x.id === id)
+  if (!item || !fs.existsSync(dir)) throw new WorkbenchError(404, t('지운 노트 목록에 없습니다', 'Not in the list of deleted notes'))
+  const from = item.from
+  if (!from || path.isAbsolute(from) || from.split(/[\\/]/).includes('..')) throw new WorkbenchError(400, t('원래 자리를 알 수 없습니다', 'The original place is unknown'))
+  const ext = path.extname(from)
+  const stem = path.basename(from, ext)
+  const folder = path.dirname(path.join(repo, from))
+  let base = stem
+  for (let n = 2; fs.existsSync(path.join(folder, `${base}${ext}`)); n++) base = `${stem}-${n}`
+  fs.mkdirSync(folder, { recursive: true })
+  for (const f of fs.readdirSync(dir)) {
+    if (f === INFO) continue
+    // 본문과 같은 이름으로 시작하는 파일(옛 메모 <id>.memo.md)은 이름을 같이 바꾼다
+    const to = f.startsWith(stem) ? `${base}${f.slice(stem.length)}` : f
+    fs.renameSync(path.join(dir, f), path.join(folder, to))
+  }
+  fs.rmSync(dir, { recursive: true, force: true })
+  return { path: path.relative(repo, path.join(folder, `${base}${ext}`)).split(path.sep).join('/') }
 }
