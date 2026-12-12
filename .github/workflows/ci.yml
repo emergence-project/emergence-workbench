@@ -53,11 +53,12 @@ jobs:
     timeout-minutes: 10
     steps:
       # 브랜치 이름은 claude/… · codex/… (소개 › 관리 방침 「반영 흐름」, 11/27 점검 6-4). 바깥 fork PR은 이름을 묻지 않는다
+      # Dependabot의 보안 · 의존성 PR(dependabot/…)도 받는다 (12/12): 막으면 보안 패치가 모두 이 단계에서 멈춘다
       - if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: |
-          case "$HEAD_REF" in claude/*|codex/*) ;; *) echo "브랜치 이름은 claude/… 또는 codex/… 여야 합니다: $HEAD_REF"; exit 1 ;; esac
+          case "$HEAD_REF" in claude/*|codex/*|dependabot/*) ;; *) echo "브랜치 이름은 claude/… · codex/… · dependabot/… 여야 합니다: $HEAD_REF"; exit 1 ;; esac
       # 소개 검사(check-about.mjs)가 PR의 커밋 메시지와 바뀐 파일을 기준 커밋과 견준다
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

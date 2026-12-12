@@ -25,6 +25,7 @@ An experimental project that gives theoretical researchers a convenient and effi
 4. **Many agents that check each other.**
    - A main agent hands work to project agents.
    - Codex and Gemini join through ACP and review Claude's work.
+   - Their reviews cover research work: project conversations, the debate room and flow verdicts.
    - An experimental debate room for costly verdicts.
 
 Emergence Workbench runs locally on your Mac and works with Claude Code, and optionally Codex and Gemini.
@@ -43,6 +44,7 @@ The agent system is code, not just prompts:
 - **Contained runs.** Hard file-size and CPU limits with process cleanup ([`agent-contained.mjs`](scripts/agent-contained.mjs)), built after a runaway fuzzer filled 364 GB.
 - **Protected rules.** A PR that touches rules, goals or CI must quote the person's permission ([`protected.yml`](.github/workflows/protected.yml)).
 - **Self-repair.** Feedback on any screen becomes an agent PR that lands when CI is green; high-risk areas wait for a person.
+  This is for the maintainer and contributors with push access; other users send feedback as a GitHub issue.
 
 Agent rules live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents).
 
@@ -164,6 +166,7 @@ Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.
 4. **서로 검토하는 여러 에이전트.**
    - 중앙 에이전트가 프로젝트 에이전트에게 일을 맡김.
    - Codex · Gemini가 ACP로 들어와 Claude의 작업을 검토.
+   - 검토 범위는 연구 일(프로젝트 대화 · 토론 방 · 흐름 판정).
    - 틀리면 비싼 판정을 위한 실험 기능, 토론 방.
 
 Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원하면 Codex · Gemini)와 함께 일합니다.
@@ -180,6 +183,7 @@ Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원�
 - **가둬서 돌리기.** 파일 크기 · CPU 상한과 프로세스 정리([`agent-contained.mjs`](scripts/agent-contained.mjs)). 퍼저가 디스크 364GB를 채운 일 뒤에 만듦.
 - **보호 규칙.** 규칙 · 목표 · CI를 고친 PR은 사람의 허락을 인용해야 통과([`protected.yml`](.github/workflows/protected.yml)).
 - **스스로 고치기.** 화면의 피드백이 에이전트 PR이 되고 CI가 초록이면 합침. 고위험 영역은 사람을 기다림.
+  관리자와 올릴 권한이 있는 기여자의 기능. 다른 사용자는 피드백을 GitHub 이슈로 보냄.
 
 에이전트 규칙은 [AGENTS.md](AGENTS.md)와 [`.agents/`](.agents)에 있습니다.
 

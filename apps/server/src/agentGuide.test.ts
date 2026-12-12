@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { agentGuide, GUIDE_KINDS, guideSkills } from './agentGuide.js'
+import { agentGuide, devReportOn, GUIDE_KINDS, guideSkills } from './agentGuide.js'
 import { appBriefFor, briefFor, GUIDE_AT_END } from './agentPrompts.js'
 import { appFile } from './agentPaths.js'
 
@@ -70,6 +70,21 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     expect(out).toContain('local-only')
     expect(out).not.toContain('FROZEN-')
   })
+  it('12/12 개발 기간 규칙: 관리자 앱의 앱 안 대화만 app-guide/rules/dev-period.md를 받는다', () => {
+    for (const kind of ['app', 'feedback', 'central', 'project'] as const) {
+      expect(agentGuide({ kind, configDir, repo, devReport: true }), kind).toContain('(app-guide/rules/dev-period.md)')
+      expect(agentGuide({ kind, configDir, repo, devReport: false }), kind).not.toContain('dev-period.md')
+      expect(agentGuide({ kind, configDir, repo }), kind).not.toContain('dev-period.md')
+    }
+    expect(agentGuide({ kind: 'outside', configDir, repo, devReport: true })).not.toContain('dev-period.md')
+  })
+  it('12/12 설정 › 관리자 · 개발자: 관리자 앱에서 끄지 않았을 때만 받는다 (처음은 켬)', () => {
+    expect(devReportOn(false, {})).toBe(true)
+    expect(devReportOn(false, { devReport: 'off' })).toBe(false)
+    expect(devReportOn(true, {})).toBe(false)
+    expect(devReportOn(true, { devReport: 'off' })).toBe(false)
+  })
+
   it('프로젝트: 기본 원칙만(개발 원칙 없음), 「모든 에이전트」 · 「연구」, 그 저장소의 AGENTS.md', () => {
     const t = g('project')
     for (const x of ['### 기본 원칙', 'ALL', 'RESEARCH', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', 'REPO']) expect(t, x).toContain(x)
