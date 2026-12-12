@@ -15,7 +15,7 @@
 - **How to work.**
   - Before starting work, read `STATUS.md` at the top of the repository (「지금 상황」 and 「할 일」).
   - Write conversations, documents and PR titles in Korean, and commit bodies and code in English. AGENTS.md and these rule files are in English (12/12).
-  - First read the About section of the file you will change with `pnpm agent:about <file>`. If you change the implementation, update that section in the same PR. If you find an implementation that differs from the About, ask which one is right. The About is canonical and `docs/` holds the detailed explanation. Do not say something is implemented only because the About says so.
+  - First read the About section of the file you will change with `pnpm agent:about <file>`. If you change the implementation, update that section in the same PR. If you find an implementation that differs from the About, ask which one is right. Do not say something is implemented only because the About says so.
   - If the About section you will change is still 「옮기기 전」 (not yet moved), move it to the new format this time. The agent drafts the purpose and intent, and asks the user in that conversation when unclear.
   - Before pushing, run `pnpm type-check` and `pnpm test`, and if you changed a screen, also `pnpm shots`. The order of pushing and merging is in the skill `rw-pr` (`.agents/skills/rw-pr/SKILL.md`).
   - Run checks that generate shell commands or combine them at random and actually run them (fuzzers, command-verdict reviews) only through `pnpm agent:contained` (skill `rw-contained`). Ordinary commands you type while working (`git`, `cat` and so on) run as usual.

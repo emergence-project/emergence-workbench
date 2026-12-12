@@ -39,6 +39,7 @@ mcp: [rules]
 - **로컬 지침과 앱 안 지침을 떼어 둡니다 (12/9).** 앱 밖 개발 지침의 정본은 `AGENTS.md`와 `.agents/`이고, Claude Code가 읽는 `.claude/skills`는 `.agents/skills`를 가리키는 링크입니다. 앱 안 대화의 지침은 고정 사본 `app-guide/`이고, 사용자가 고른 규칙만 손으로 옮깁니다. 로컬 지침을 고쳐도 앱 안 대화는 바뀌지 않습니다. 소개 절은 머리말 `source:`로 `app-guide/`의 파일을 가리켜 본문을 보입니다(`aboutWithSource`). 지침이 안정되면 둘을 하나로 합칩니다(12/7에는 `.agents/` 하나가 정본이었습니다).
 - **지금 닿는 길.**
   - 갈래(앱 밖 개발 · 앱 안 개발 · 앱 사용)마다 받는 파일은 `packages/core/src/guide.ts`의 `GUIDE_FILES`에 있습니다. 앱을 개발하는 갈래는 `AGENTS.md`와 기본 원칙 · 개발 원칙 · 관리 방침을, 앱을 쓰는 갈래는 기본 원칙만 받습니다.
+  - 관리자 앱(앱 저장소에 올릴 수 있는 앱, `apps/server/src/adminApp.ts`의 `outsideApp`가 아닌 앱)의 앱 안 대화는 개발 기간 규칙 `app-guide/rules/dev-period.md`도 받습니다(12/12 사용자 결정, `agentGuide.ts`의 `ADMIN_FILES`). 앱의 오류 · 버그 · 고칠 곳 · 더 좋은 방법을 보면 답 끝에 늘 알리게 하는 임시 규칙입니다. 바깥 사용자의 앱은 받지 않고, 개발 기간이 끝나면 지웁니다. 관리자는 설정 › 관리자 · 개발자의 「개발 기간 보고 규칙」 스위치로 끌 수 있습니다(처음은 켬, `agents.devReport`, `devReportOn`).
   - 앱 밖 개발: 도구가 저장소의 짧은 `AGENTS.md`를 스스로 읽고, 그 파일이 가리키는 `.agents/rules/`를 읽습니다. Claude는 `CLAUDE.md`(`@AGENTS.md` 한 줄)로, Codex는 `AGENTS.md`를 바로 읽습니다.
   - 앱 밖 개발의 사용자 원칙: 앱이 넣는 길은 없습니다(12/7, 생성기와 함께 없앰). 각 도구의 사용자 파일(`~/.claude/CLAUDE.md` · `~/.codex/AGENTS.md`)에 사용자가 둡니다.
   - 앱 밖 개발의 특정 일: 일의 순서는 스킬(`rw-pr` PR과 합치기, `rw-contained` 생성한 명령 돌리기, `rw-feedback` 피드백 처리 등)로 받습니다. 정본은 `.agents/skills/<이름>/SKILL.md`이고, Codex와 `agy`는 그 폴더를, Claude Code는 링크 `.claude/skills`를 읽습니다. 고칠 파일의 소개 절은 `pnpm agent:about <파일>`로 읽습니다. 이 스킬들은 앱을 개발하는 에이전트의 것이라, 중앙 · 프로젝트 대화의 「더 읽을 것」에는 나오지 않습니다.
@@ -155,6 +156,9 @@ mcp: [rules]
 - **`.agents/rules/working.md`의 제목을 「작업 원칙」에서 「기본 원칙」으로 바꾼다. `.agents/rules/`는 `AGENTS.md`처럼 「~한다」체로 쓰고, 앱 안 링크(`#/about/…`) 대신 저장소 경로와 스킬 이름을 적는다. `개발 원칙` 첫 줄의 앱 소개 문장은 뺀다(`AGENTS.md` 첫 줄과 겹침).** (2026-12-08)
   - 까닭: `AGENTS.md`의 「작업 원칙」(행동 원칙 다섯)과 이름이 겹쳤고, 앱 안 링크는 앱 밖 에이전트에게 열리지 않는다.
   - 출처: 사용자(12/8 「working.md 제목 바꾸고 2~4번도 고쳐」).
+- **`AGENTS.md`와 `.agents/rules/`의 세 원칙 파일은 영어 한 벌로 쓴다. 보호 목록의 머리줄은 「Never changed without permission.」이고, 검사는 한국어 머리줄 「허락 없이 고치지 않는 것」도 받되 둘이 함께 있으면 멈춘다. 앱 안 고정 사본 `app-guide/`와 소개는 한국어 그대로다.** (2026-12-12)
+  - 까닭: 공개 뒤 영어로 기여하는 사람과 에이전트가 같은 규칙을 읽게 한다.
+  - 출처: 사용자(12/12 「영어만」).
 <!-- en -->
 - There are three agents: the agent that develops the app from outside it (Claude Code, Codex, Antigravity CLI `agy`), the agent that develops the app inside it (App fixes and feedback conversations), and the agent that uses the app inside it (Central and project conversations).
 - **Guidance has three layers.**
@@ -165,6 +169,7 @@ mcp: [rules]
 - **Local guidance and in-app guidance are kept apart (12/9).** The source of the guidance for development outside the app is `AGENTS.md` and `.agents/`, and `.claude/skills`, read by Claude Code, is a link to `.agents/skills`. In-app conversations get the frozen copy `app-guide/`, and only rules the user picks are moved into it by hand. Changing local guidance does not change in-app conversations. An About section points to its file in `app-guide/` with front matter `source:` and shows its text (`aboutWithSource`). Once the guidance settles, the two become one again (on 12/7, `.agents/` was the only source).
 - **How they arrive today.**
   - The files each branch (developing outside, developing inside, using the app) receives are listed in `GUIDE_FILES` in `packages/core/src/guide.ts`. Branches that develop the app receive `AGENTS.md` and the core principles, development principles and how changes land; the branch that uses the app receives only the core principles.
+  - In-app conversations of the admin app (an app that can push to the app repository, that is, not `outsideApp` in `apps/server/src/adminApp.ts`) also receive the development-period rule `app-guide/rules/dev-period.md` (user decision 12/12, `ADMIN_FILES` in `agentGuide.ts`). This temporary rule has the agent always report, at the end of its answer, errors, bugs, things to improve and better ways it finds in the app. Outside users' apps do not receive it, and it is deleted when development is over. The admin can turn it off with the "Development-period reports" switch in Settings › Admin and developer (on at first, `agents.devReport`, `devReportOn`).
   - Developing from outside: the tool reads the short `AGENTS.md` of the repository on its own, then the `.agents/rules/` it points to. Claude reads it through `CLAUDE.md` (one line, `@AGENTS.md`); Codex reads `AGENTS.md` directly.
   - The user's principles for developing outside: the app has no way to put them in (12/7, removed with the generator). The user keeps them in each tool's user file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`).
   - Specific jobs when developing outside: the steps of a job arrive as skills (`rw-pr` for pull requests and merging, `rw-contained` for running generated commands, `rw-feedback` for handling feedback, and others). Their source is `.agents/skills/<name>/SKILL.md`; Codex and `agy` read that folder, and Claude Code reads the link `.claude/skills`. The About section of a file to change is read with `pnpm agent:about <file>`. These skills are for agents that develop the app, so they are not listed under "더 읽을 것" (further reading) in central and project conversations.
@@ -281,3 +286,6 @@ mcp: [rules]
 - **The title of `.agents/rules/working.md` changes from "Working principles" to "Core principles". `.agents/rules/` is written in the plain declarative style of `AGENTS.md`, and names repository paths and skills instead of in-app links (`#/about/…`). The app introduction sentence at the top of the development principles is dropped (it repeats the first line of `AGENTS.md`).** (2026-12-08)
   - Why: the name clashed with the "working principles" (the five behaviour principles) in `AGENTS.md`, and in-app links do not open for agents outside the app.
   - Source: the user (12/8).
+- **`AGENTS.md` and the three principle files in `.agents/rules/` are written in English only. The protected list's heading is "Never changed without permission."; the checks also accept the Korean heading 「허락 없이 고치지 않는 것」 but stop when both are present. The frozen in-app copy `app-guide/` and the About stay in Korean.** (2026-12-12)
+  - Why: after the public release, contributors and agents who work in English read the same rules.
+  - Source: the user (12/12).
