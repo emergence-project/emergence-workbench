@@ -45,7 +45,8 @@ figure: NoteSyntaxTable
 - 노트 하나는 폴더 하나입니다. 주장 하나만 담는 글도 같은 노트입니다.
 - 「복사해 노트 만들기」는 원고를 바꾸지 않습니다.
 ### 결정
-- 2026-10-27 블록 노트를 없애고 주장 하나도 노트 하나로 쓴다(#277).
+- **블록 노트를 없애고 주장 하나도 노트 하나로 쓴다.** (2026-10-27)
+  - 출처: #277
 
 <!-- en -->
 - A manuscript is the LaTeX file in `sources.manuscript` of `research.yaml`. A manuscript holds personal research and first drafts. If a manuscript is one file, the app shows one chapter for each `\section`.
@@ -71,4 +72,5 @@ figure: NoteSyntaxTable
 - One note is one folder. Text with only one claim is also a note.
 - "Copy into a note" does not change the manuscript.
 ### Decisions
-- 2026-10-27 Remove block notes. A single claim is also one note (#277).
+- **Remove block notes. A single claim is also one note.** (2026-10-27)
+  - Source: #277

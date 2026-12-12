@@ -42,8 +42,10 @@ code:
 - 기록이 남는 곳은 보는 화면이 정하고, 「남길 곳」으로 늘 보입니다.
 - 그림 코멘트는 「그림」과 파일 이름을 함께 남깁니다.
 ### 결정
-- 2026-11-14 그림 캡션을 고르면 그 그림에 기록을 단다(#438).
-- 2026-11-21 기록 패널에서 종류 고르는 줄과 「지시」를 뺀다. 지시는 에이전트 입력란에서만 보낸다(#627).
+- **그림 캡션을 고르면 그 그림에 기록을 단다.** (2026-11-14)
+  - 출처: #438
+- **기록 패널에서 종류 고르는 줄과 「지시」를 뺀다. 지시는 에이전트 입력란에서만 보낸다.** (2026-11-21)
+  - 출처: #627
 
 <!-- en -->
 - In the Records panel the user leaves memos, to-dos and questions. Plain text is a memo. When the user turns on "To-do", it is a to-do. When the user writes `@claude`, it is a question that an agent answers.
@@ -66,5 +68,7 @@ code:
 - The screen the user sees decides where a record goes, and "Saved to" always shows it.
 - A figure comment keeps "Figure" and the file name.
 ### Decisions
-- 2026-11-14 Selecting a figure caption attaches a record to that figure (#438).
-- 2026-11-21 Remove the kind selector and "Instruction" from the Records panel. Instructions go only through the agent input (#627).
+- **Selecting a figure caption attaches a record to that figure.** (2026-11-14)
+  - Source: #438
+- **Remove the kind selector and "Instruction" from the Records panel. Instructions go only through the agent input.** (2026-11-21)
+  - Source: #627

@@ -60,16 +60,19 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - `/usage`는 에이전트에게 보내지 않습니다.
 - 사용량을 뒤에서 채우는 것은 화면이 계정 목록을 열 때만이고, 에이전트 대화가 읽을 때는 채우지 않습니다.
 ### 결정
-- 2026-11-08 질문에 답할 AI의 API 키는 이 컴퓨터의 앱 설정 폴더(`ai-key.json`)에만 두고 화면에는 끝 네 자만 보인다.
-- 2026-11-10 AI 이름 앞에 그 회사 로고를 붙이고, ChatGPT · Codex에는 OpenAI 로고를 쓴다.
-- 2026-11-20 API 키 절이 질문에 쓰는 키에 「질문에 답하는 중」을 보인다.
-- 2026-11-30 콘솔 계정(API 사용량 청구)을 더하고, 키는 앱이 받지 않는다.
-- 2026-11-30 `/usage`가 계정마다 Claude Code에 사용량을 물어 계정별 사용량 카드를 붙이고, 계정 목록을 열 때 오래된 값을 뒤에서 채운다. 까닭: 한도 알림이 오지 않은 계정은 막대가 비어 있었다.
-- 2026-12-01 기기별 계정을 표 하나로 모으고(시안 「에이전트 설정 탭 넷」), 질문에 답할 AI 줄을 API 키 절 맨 위로, ChatGPT로 연결을 Codex 기기 기본 로그인 줄로 옮긴다. API 키 절의 이름을 바꾼 까닭: 콘솔 계정의 API 사용량 청구와 헷갈리지 않게.
-- 2026-12-02 여러 기기로 쓰기가 꺼진 컴퓨터에서는 쪽 이름을 「에이전트 계정」으로, 기기 칸을 한도 칸으로 보인다. 서버 · 다른 기기에 앱으로 더한 계정도 여기서 지운다. 콘솔 80%를 넘으면 계정 단추에 회색 점을 붙인다.
-- 2026-12-04 계정 줄의 차례를 사용자가 바꿀 수 있다.
-- 2026-12-08 기기별 계정 표는 제목 줄의 기기 고르기로 한 기기의 계정만 보인다(시안 「기기별 계정」 안 라). 기기 칸을 빼고 한도는 높은 쪽 막대 하나로, 역할 칸은 지금 대화가 도는 기기에만, 계정 추가는 고른 기기에. 까닭: 기기가 늘면 표가 길어져 한 기기의 계정을 찾기 어려웠다.
-- 2026-12-08 기기 고르기를 한 줄 단추 묶음에서 눌러 펼치는 메뉴로 바꾼다(사용자 「눌렀을 때 펼치는 칸으로 하자」). 까닭: 실제 기기 이름이 길어 1024px 폭에서 한 줄이 넘쳐 넷째 기기가 가려졌다. 메뉴 폭은 360px로 고정한다(사용자 「메뉴 폭이 충분하게 잡고 고정해줘」, 실제 가장 긴 줄이 319px).
+- **질문에 답할 AI의 API 키는 이 컴퓨터의 앱 설정 폴더(`ai-key.json`)에만 두고 화면에는 끝 네 자만 보인다.** (2026-11-08)
+- **AI 이름 앞에 그 회사 로고를 붙이고, ChatGPT · Codex에는 OpenAI 로고를 쓴다.** (2026-11-10)
+- **API 키 절이 질문에 쓰는 키에 「질문에 답하는 중」을 보인다.** (2026-11-20)
+- **콘솔 계정(API 사용량 청구)을 더하고, 키는 앱이 받지 않는다.** (2026-11-30)
+- **`/usage`가 계정마다 Claude Code에 사용량을 물어 계정별 사용량 카드를 붙이고, 계정 목록을 열 때 오래된 값을 뒤에서 채운다.** (2026-11-30)
+  - 까닭: 한도 알림이 오지 않은 계정은 막대가 비어 있었다.
+- **기기별 계정을 표 하나로 모으고(시안 「에이전트 설정 탭 넷」), 질문에 답할 AI 줄을 API 키 절 맨 위로, ChatGPT로 연결을 Codex 기기 기본 로그인 줄로 옮긴다. API 키 절의 이름을 바꾼 까닭: 콘솔 계정의 API 사용량 청구와 헷갈리지 않게.** (2026-12-01)
+- **여러 기기로 쓰기가 꺼진 컴퓨터에서는 쪽 이름을 「에이전트 계정」으로, 기기 칸을 한도 칸으로 보인다. 서버 · 다른 기기에 앱으로 더한 계정도 여기서 지운다. 콘솔 80%를 넘으면 계정 단추에 회색 점을 붙인다.** (2026-12-02)
+- **계정 줄의 차례를 사용자가 바꿀 수 있다.** (2026-12-04)
+- **기기별 계정 표는 제목 줄의 기기 고르기로 한 기기의 계정만 보인다(시안 「기기별 계정」 안 라). 기기 칸을 빼고 한도는 높은 쪽 막대 하나로, 역할 칸은 지금 대화가 도는 기기에만, 계정 추가는 고른 기기에.** (2026-12-08)
+  - 까닭: 기기가 늘면 표가 길어져 한 기기의 계정을 찾기 어려웠다.
+- **기기 고르기를 한 줄 단추 묶음에서 눌러 펼치는 메뉴로 바꾼다(사용자 「눌렀을 때 펼치는 칸으로 하자」).** (2026-12-08)
+  - 까닭: 실제 기기 이름이 길어 1024px 폭에서 한 줄이 넘쳐 넷째 기기가 가려졌다. 메뉴 폭은 360px로 고정한다(사용자 「메뉴 폭이 충분하게 잡고 고정해줘」, 실제 가장 긴 줄이 319px).
 
 <!-- en -->
 - This page has two sections, **Accounts per device** and **API keys**.
@@ -117,13 +120,16 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - `/usage` is never sent to the agent.
 - Usage is filled in the background only when the screen opens the account list, never when an agent conversation reads it.
 ### Decisions
-- 2026-11-08 API keys for AI for questions stay only in this computer's app settings folder (`ai-key.json`), and the screen shows only the last four characters.
-- 2026-11-10 Each AI name has its company's logo, and ChatGPT and Codex use the OpenAI logo.
-- 2026-11-20 The API keys section marks the key used for questions with "Answering questions".
-- 2026-11-30 Console accounts (API usage billing) are added, and the app never receives their key.
-- 2026-11-30 `/usage` asks Claude Code for each account's usage and adds a Usage per account card, and opening the account list fills old values in the background. Why: accounts that never got a limit notice had empty bars.
-- 2026-12-01 Accounts per device become one table (mockup "four agent settings tabs"), AI for questions moves to the top of the API keys section, and Connect ChatGPT joins the Codex default sign-in row. The API keys section was renamed so it is not confused with a Console account's API usage billing.
-- 2026-12-02 On a computer with Use on several devices off, the page is called "Agent accounts" and the Device column shows limits. Accounts added with the app on the server or another device can be removed here. Above 80% of a Console limit the account button gets a gray dot.
-- 2026-12-04 The user can reorder the account rows.
-- 2026-12-08 The accounts per device table shows one device's accounts, picked in the title row (mockup "Accounts per device", option D). The Device column goes, the limit is one bar for the higher window, the Role column shows only for the device conversations run on, and Add account adds to the picked device. Why: with more devices the table grew long and one device's accounts were hard to find.
-- 2026-12-08 The device picker changes from a row of buttons to a menu that opens on click (the user: "make it a box that opens when clicked"). Why: real device names are long, so at 1024px the row overflowed and hid the fourth device. The menu is a fixed 360px wide (the user: "give the menu enough width and fix it"; the longest real line is 319px).
+- **API keys for AI for questions stay only in this computer's app settings folder (`ai-key.json`), and the screen shows only the last four characters.** (2026-11-08)
+- **Each AI name has its company's logo, and ChatGPT and Codex use the OpenAI logo.** (2026-11-10)
+- **The API keys section marks the key used for questions with "Answering questions".** (2026-11-20)
+- **Console accounts (API usage billing) are added, and the app never receives their key.** (2026-11-30)
+- **`/usage` asks Claude Code for each account's usage and adds a Usage per account card, and opening the account list fills old values in the background.** (2026-11-30)
+  - Why: accounts that never got a limit notice had empty bars.
+- **Accounts per device become one table (mockup "four agent settings tabs"), AI for questions moves to the top of the API keys section, and Connect ChatGPT joins the Codex default sign-in row. The API keys section was renamed so it is not confused with a Console account's API usage billing.** (2026-12-01)
+- **On a computer with Use on several devices off, the page is called "Agent accounts" and the Device column shows limits. Accounts added with the app on the server or another device can be removed here. Above 80% of a Console limit the account button gets a gray dot.** (2026-12-02)
+- **The user can reorder the account rows.** (2026-12-04)
+- **The accounts per device table shows one device's accounts, picked in the title row (mockup "Accounts per device", option D). The Device column goes, the limit is one bar for the higher window, the Role column shows only for the device conversations run on, and Add account adds to the picked device.** (2026-12-08)
+  - Why: with more devices the table grew long and one device's accounts were hard to find.
+- **The device picker changes from a row of buttons to a menu that opens on click (the user: "make it a box that opens when clicked").** (2026-12-08)
+  - Why: real device names are long, so at 1024px the row overflowed and hid the fourth device. The menu is a fixed 360px wide (the user: "give the menu enough width and fix it"; the longest real line is 319px).

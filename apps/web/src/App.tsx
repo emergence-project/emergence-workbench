@@ -461,7 +461,7 @@ export function App() {
           {/* 그 화면 본문의 제목을 왼쪽 사이드바 목차로 (pageToc.tsx, 11/30) */}
           <PageHeadingToc />
         </>) : route.page === 'home' ? (
-          researches ? <HomePage researches={researches} issues={issues.counts} judgeTasks={issues.tasks} agentEdits={issues.edits} askRecords={issues.records} flowTurns={issues.problems} layout={ui.layouts?.home} onLayout={(next) => setScreenLayout('home', next)} onReordered={(list) => setResearches(list)} onRegister={() => setDialog('register')} onSaved={flash} /> : <main className="stage full"><section className="pane"><div className="page-body"><p className="muted">{error ?? t('불러오는 중…', 'Loading…')}</p></div></section></main>
+          researches ? <HomePage researches={researches} issues={issues.counts} judgeTasks={issues.tasks} agentEdits={issues.edits} askRecords={issues.records} flowTurns={issues.problems} reviewDocs={issues.reviews} layout={ui.layouts?.home} onLayout={(next) => setScreenLayout('home', next)} onReordered={(list) => setResearches(list)} onRegister={() => setDialog('register')} onSaved={flash} /> : <main className="stage full"><section className="pane"><div className="page-body"><p className="muted">{error ?? t('불러오는 중…', 'Loading…')}</p></div></section></main>
         ) : !rid || !summary || !rapi ? (
           <main className="stage full">
             <section className="pane">

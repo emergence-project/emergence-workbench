@@ -44,10 +44,14 @@ code:
 - 셸 요청은 이 컴퓨터에서 연 화면에서만 받습니다.
 - 터미널은 중앙 · 에이전트의 권한을 바꾸지 않습니다.
 ### 결정
-- 2026-11-19 오른쪽 사이드바에 이 컴퓨터의 터미널을 두고, 대화 코드 블록에 복사 · 터미널에서 실행을 붙인다(#453).
-- 2026-11-19 터미널은 홈 대신 보고 있는 프로젝트 폴더, 중앙이면 앱 저장소에서 연다(#459).
-- 2026-11-23 상단바의 터미널 아이콘을 빼고, 터미널은 에이전트 대화 창 안에서 연다(#658).
-- 2026-12-01 실사용 앱 폴더와 작업 폴더를 나눌 수 있고, 중앙의 터미널은 작업 폴더에서 연다(#887).
+- **오른쪽 사이드바에 이 컴퓨터의 터미널을 두고, 대화 코드 블록에 복사 · 터미널에서 실행을 붙인다.** (2026-11-19)
+  - 출처: #453
+- **터미널은 홈 대신 보고 있는 프로젝트 폴더, 중앙이면 앱 저장소에서 연다.** (2026-11-19)
+  - 출처: #459
+- **상단바의 터미널 아이콘을 빼고, 터미널은 에이전트 대화 창 안에서 연다.** (2026-11-23)
+  - 출처: #658
+- **실사용 앱 폴더와 작업 폴더를 나눌 수 있고, 중앙의 터미널은 작업 폴더에서 연다.** (2026-12-01)
+  - 출처: #887
 
 <!-- en -->
 - The **terminal** is this computer's shell (11/19). It opens inside the agent conversation window (11/23: the terminal icon left the top bar). "Run in terminal" on a code block in a conversation and the terminal button of a project's agent pane open it too.
@@ -75,7 +79,11 @@ code:
 - Shell requests are accepted only from pages opened on this computer.
 - The terminal does not change Central's or the agents' permissions.
 ### Decisions
-- 2026-11-19 This computer's terminal sits in the right sidebar, and conversation code blocks get Copy and Run in terminal (#453).
-- 2026-11-19 The terminal opens in the project the user is looking at instead of home, and in the app repository for Central (#459).
-- 2026-11-23 The terminal icon leaves the top bar; the terminal opens inside the agent conversation window (#658).
-- 2026-12-01 The live app folder and the work folder can be separate, and Central's terminal opens in the work folder (#887).
+- **This computer's terminal sits in the right sidebar, and conversation code blocks get Copy and Run in terminal.** (2026-11-19)
+  - Source: #453
+- **The terminal opens in the project the user is looking at instead of home, and in the app repository for Central.** (2026-11-19)
+  - Source: #459
+- **The terminal icon leaves the top bar; the terminal opens inside the agent conversation window.** (2026-11-23)
+  - Source: #658
+- **The live app folder and the work folder can be separate, and Central's terminal opens in the work folder.** (2026-12-01)
+  - Source: #887

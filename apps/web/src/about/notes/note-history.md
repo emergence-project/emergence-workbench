@@ -38,8 +38,10 @@ code:
 ### 지킬 것
 - 이력은 git 기록에서만 읽습니다. 따로 이력 파일을 쓰지 않습니다.
 ### 결정
-- 2026-11-16 노트 이력을 시계로 열고, 커밋을 고르면 바뀐 곳을 본문에 겹친다(#442).
-- 2026-12-01 노트 이력은 소개 이력과 같은 이력 카드를 쓴다(#913).
+- **노트 이력을 시계로 열고, 커밋을 고르면 바뀐 곳을 본문에 겹친다.** (2026-11-16)
+  - 출처: #442
+- **노트 이력은 소개 이력과 같은 이력 카드를 쓴다.** (2026-12-01)
+  - 출처: #913
 
 <!-- en -->
 - The history view shows the commits that edited a Markdown note. Turn it on and off with the clock in the Info panel.
@@ -61,5 +63,7 @@ code:
 ### Keep
 - The history is read only from git. Do not write a separate history file.
 ### Decisions
-- 2026-11-16 Open the note history with the clock, and paint the changes of a selected commit over the body (#442).
-- 2026-12-01 The note history uses the same history cards as the About history (#913).
+- **Open the note history with the clock, and paint the changes of a selected commit over the body.** (2026-11-16)
+  - Source: #442
+- **The note history uses the same history cards as the About history.** (2026-12-01)
+  - Source: #913

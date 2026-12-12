@@ -39,9 +39,12 @@ code:
 - 에이전트가 사용자의 문단을 고치면 승인 전에는 파일에 쓰지 않습니다. 누가 썼는지 모르는 문단도 사용자의 문단으로 봅니다.
 - 사용자가 커밋하지 않은 변경이 있거나 기본 브랜치가 아니면 에이전트 이름으로 커밋하지 않습니다.
 ### 결정
-- 2026-10-28 「노트에 적용」을 없애고, 에이전트의 변경은 수정 검토에서 승인한다(#308).
-- 2026-11-10 에이전트가 앱으로 고친 노트는 에이전트 이름으로 커밋해 올린다(#419).
-- 2026-12-01 수정 검토 패널을 오른쪽 사이드바에 두고, 제안을 그 패널에서 승인 · 거절한다(#925).
+- **「노트에 적용」을 없애고, 에이전트의 변경은 수정 검토에서 승인한다.** (2026-10-28)
+  - 출처: #308
+- **에이전트가 앱으로 고친 노트는 에이전트 이름으로 커밋해 올린다.** (2026-11-10)
+  - 출처: #419
+- **수정 검토 패널을 오른쪽 사이드바에 두고, 제안을 그 패널에서 승인 · 거절한다.** (2026-12-01)
+  - 출처: #925
 
 <!-- en -->
 - The Edit review panel shows the suggestions and the agent changes in this note that wait for the user. The Edit review button on the rail shows their number in orange.
@@ -65,6 +68,9 @@ code:
 - When an agent edits the user's paragraph, do not write the file before the user approves. A paragraph with an unknown author also counts as the user's.
 - Do not commit under an agent's name when the user has uncommitted changes or the branch is not the default branch.
 ### Decisions
-- 2026-10-28 Remove "Apply to note"; approve agent changes in the edit review (#308).
-- 2026-11-10 A note an agent edited through the app is committed and pushed under the agent's name (#419).
-- 2026-12-01 Put the Edit review panel in the right sidebar, and approve or reject suggestions there (#925).
+- **Remove "Apply to note"; approve agent changes in the edit review.** (2026-10-28)
+  - Source: #308
+- **A note an agent edited through the app is committed and pushed under the agent's name.** (2026-11-10)
+  - Source: #419
+- **Put the Edit review panel in the right sidebar, and approve or reject suggestions there.** (2026-12-01)
+  - Source: #925

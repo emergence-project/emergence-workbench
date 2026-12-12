@@ -7,7 +7,7 @@ import { RESEARCH_TARGET } from '@rw/core'
 import { buildApp } from './app.js'
 import { appendAnswer, type AskRunner } from './ask.js'
 import { classify } from './watcher.js'
-import { app, fixture, R, useSampleApp } from './testkit.js'
+import { app, fixture, R, repo, useSampleApp } from './testkit.js'
 import { Workbench } from './workbench.js'
 
 let root: string
@@ -533,6 +533,25 @@ describe('기록 API', () => {
     const index = (await app.inject('/api?all=1')).json()
     expect(index.start).toContainEqual(expect.objectContaining({ method: 'GET', url: '/api/researches/:rid/records' }))
     expect(index.routes).toContainEqual({ method: 'GET', url: '/api/researches/:rid/records' })
+  })
+
+  it('답이 달린 기록과 완료 기록의 글 PATCH는 409로 거절하고, `…` 경로만 바꾸는 것은 받는다 (명세 59)', async () => {
+    const url = `${R}/comments/project`
+    const asked = (await app.inject({ method: 'POST', url, payload: { kind: '메모', title: '프로젝트 기록', text: '`a/old.md`는 왜 이렇게 썼나?' } })).json()
+    fs.appendFileSync(path.join(repo, 'workbench', 'comments', 'project.md'), '\n### 답 · claude · 2026-10-01 17:00\n그래서\n')
+    const latest = () => app.inject(`${url}`).then((r) => r.json().hash as string)
+    const edit = await app.inject({ method: 'PATCH', url: `${url}/${asked.entry.id}`, payload: { text: '다른 질문', baseHash: await latest() } })
+    expect(edit.statusCode).toBe(409)
+    expect(edit.json().currentHash).toBeUndefined()
+    const moved = await app.inject({ method: 'PATCH', url: `${url}/${asked.entry.id}`, payload: { text: '`a/new.md`는 왜 이렇게 썼나?', baseHash: await latest() } })
+    expect(moved.statusCode).toBe(200)
+    const memo = (await app.inject({ method: 'POST', url, payload: { kind: '메모', title: '프로젝트 기록', text: '메모' } })).json()
+    const closed = await app.inject({ method: 'PATCH', url: `${url}/${memo.entry.id}`, payload: { state: '끝냄', baseHash: memo.hash } })
+    expect(closed.statusCode).toBe(200)
+    expect((await app.inject({ method: 'PATCH', url: `${url}/${memo.entry.id}`, payload: { text: '고친 메모', baseHash: closed.json().hash } })).statusCode).toBe(409)
+    // 다시 열면 고칠 수 있다
+    const reopened = await app.inject({ method: 'PATCH', url: `${url}/${memo.entry.id}`, payload: { state: '대기', baseHash: closed.json().hash } })
+    expect((await app.inject({ method: 'PATCH', url: `${url}/${memo.entry.id}`, payload: { text: '고친 메모', baseHash: reopened.json().hash } })).statusCode).toBe(200)
   })
 
   it.each([

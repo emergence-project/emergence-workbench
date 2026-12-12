@@ -47,9 +47,12 @@ code:
 - 기록 파일의 형식은 그대로입니다. 에이전트를 부른 메모는 질문 기록으로 저장됩니다.
 - 할 일 · 메모 · 질문 · 지시는 모두 `workbench/comments/`에 남습니다.
 ### 결정
-- 2026-10-28 ⌘↵는 한글을 친 직후에도 저장 · 보내기를 한다.
-- 2026-11-21 지시는 에이전트 입력란에서만 보내고, 기록에는 메모 · 할 일 · 질문만 남긴다(#627). 까닭: 기록의 지시와 에이전트 입력란이 똑같이 대화를 하나 열어 어디에 쓸지 흐렸다.
-- 2026-11-21 메모에 @claude처럼 적으면 그 에이전트가 답한다(#629).
+- **⌘↵는 한글을 친 직후에도 저장 · 보내기를 한다.** (2026-10-28)
+- **지시는 에이전트 입력란에서만 보내고, 기록에는 메모 · 할 일 · 질문만 남긴다.** (2026-11-21)
+  - 까닭: 기록의 지시와 에이전트 입력란이 똑같이 대화를 하나 열어 어디에 쓸지 흐렸다.
+  - 출처: #627
+- **메모에 @claude처럼 적으면 그 에이전트가 답한다.** (2026-11-21)
+  - 출처: #629
 
 <!-- en -->
 - A project holds two kinds of things: records and flows. Records are memos, to-dos, questions and instructions. A flow is question › claims › attempts.
@@ -79,6 +82,9 @@ code:
 - The format of the record files does not change. A memo that calls an agent is saved as a question record.
 - To-dos, memos, questions and instructions all go in `workbench/comments/`.
 ### Decisions
-- 2026-10-28 ⌘↵ saves or sends even right after the user types Korean.
-- 2026-11-21 Instructions are sent only from the agent input, and records keep only memos, to-dos and questions (#627). Reason: a record instruction and the agent input both opened a conversation, which blurred where to write.
-- 2026-11-21 Write @claude in a memo and that agent answers (#629).
+- **⌘↵ saves or sends even right after the user types Korean.** (2026-10-28)
+- **Instructions are sent only from the agent input, and records keep only memos, to-dos and questions.** (2026-11-21)
+  - Why: a record instruction and the agent input both opened a conversation, which blurred where to write.
+  - Source: #627
+- **Write @claude in a memo and that agent answers.** (2026-11-21)
+  - Source: #629

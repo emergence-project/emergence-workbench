@@ -51,11 +51,16 @@ code:
 - arXiv 판과 저널 판은 한 논문입니다.
 - 최근 확인한 논문은 이 컴퓨터에서 연 것만 셉니다.
 ### 결정
-- 2026-10-31 논문 라이브러리에 보기 상자, 정해 둔 열, 분류 · 태그를 둔다(#354).
-- 2026-11-02 arXiv 판과 저널 판은 한 논문이다(#358).
-- 2026-11-05 정보 패널에서 본 논문도 최근 확인한 논문으로 센다(#374).
-- 2026-11-20 논문 제목의 수식을 그린다(#500).
-- 2026-11-30 노트 · 개념노트 · 논문 카드를 문서 카드 하나로 맞춘다(#864). 출처: 피드백 「노트/문서/논문 카드 디자인 통일」.
+- **논문 라이브러리에 보기 상자, 정해 둔 열, 분류 · 태그를 둔다.** (2026-10-31)
+  - 출처: #354
+- **arXiv 판과 저널 판은 한 논문이다.** (2026-11-02)
+  - 출처: #358
+- **정보 패널에서 본 논문도 최근 확인한 논문으로 센다.** (2026-11-05)
+  - 출처: #374
+- **논문 제목의 수식을 그린다.** (2026-11-20)
+  - 출처: #500
+- **노트 · 개념노트 · 논문 카드를 문서 카드 하나로 맞춘다.** (2026-11-30)
+  - 출처: 피드백 「노트/문서/논문 카드 디자인 통일」, #864
 
 <!-- en -->
 - The paper library is the list of papers and books that all projects share.
@@ -85,8 +90,13 @@ code:
 - The arXiv version and the journal version are one paper.
 - Recently checked papers count only papers opened on this computer.
 ### Decisions
-- 2026-10-31 The paper library gets a Show box, fixed columns, and subjects and tags (#354).
-- 2026-11-02 The arXiv version and the journal version are one paper (#358).
-- 2026-11-05 A paper seen in the Info panel also counts as recently checked (#374).
-- 2026-11-20 Math in paper titles is drawn (#500).
-- 2026-11-30 Note, concept note and paper cards become one document card (#864). Source: feedback "one card design for notes, documents and papers".
+- **The paper library gets a Show box, fixed columns, and subjects and tags.** (2026-10-31)
+  - Source: #354
+- **The arXiv version and the journal version are one paper.** (2026-11-02)
+  - Source: #358
+- **A paper seen in the Info panel also counts as recently checked.** (2026-11-05)
+  - Source: #374
+- **Math in paper titles is drawn.** (2026-11-20)
+  - Source: #500
+- **Note, concept note and paper cards become one document card.** (2026-11-30)
+  - Source: feedback "one card design for notes, documents and papers", #864

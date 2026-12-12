@@ -23,6 +23,7 @@ import { uiShown } from './uiNames'
 import { RecordPointer, type PointedPart } from './RecordPointer'
 import { useRecords } from './projectQueries'
 import { RecordArchive, useArchivedReveal } from './RecordArchive'
+import { usePanelTurnTop } from './RecordsPanelTurns'
 import { Empty } from './parts/Empty'
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -53,6 +54,8 @@ export function RecordsPanel({ rid, target, firstPartOf, onOpenPdf, placeOf }: {
   const recordsQuery = useRecords(rid, many)
   const files = recordsQuery.data?.files ?? NO_FILES
   const error = recordsQuery.error?.message ?? null
+  // 프로젝트 기록에서는 판단할 지시 · 검토할 문서도 맨 위에 (명세 59: 기록 화면과 같은 내 차례)
+  const turnTop = usePanelTurnTop(rid, project && rid !== LIBRARY_RID)
   // 둘째 줄 (11/28 결정): 왼쪽 수, 오른쪽 필터 · 정렬 · 선택. 필터는 종류마다 체크, 정렬은 최근 것 · 오래된 것
   const board = useBoardState()
   const { setKinds, setDoneOpen, setPicked } = board
@@ -107,7 +110,7 @@ export function RecordsPanel({ rid, target, firstPartOf, onOpenPdf, placeOf }: {
     } finally { classifying.delete(key); bumpPending() }
   }
   return <section className="records-panel" data-ui="적기">
-    <RecordBoard rid={rid} state={board} files={shown} allKinds={SIDE_KINDS} showSource={project} placeOf={placeOf} onOpen={open} listUi="적기 목록"
+    <RecordBoard rid={rid} state={board} files={shown} allKinds={SIDE_KINDS} showSource={project} placeOf={placeOf} onOpen={open} listUi="적기 목록" top={turnTop}
       ready={shown.length > 0 && !error} emptyText={t('아직 기록이 없습니다. 아래에서 적어 보세요.', 'No records yet. Write one below.')}
       between={(unsorted.length > 0 || classifying_) && <div className="records-classify">
         <TextButton data-ui="자동 분류 버튼" data-tip={CLASSIFY_TIP} disabled={classifying_} onClick={() => void classify()}>{classifying_ ? t('분류하는 중…', 'Sorting…') : t(`자동 분류 ${unsorted.length}개`, `Auto-sort ${unsorted.length}`)}</TextButton>

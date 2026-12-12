@@ -40,11 +40,11 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/figures/open/<그림>   그림 하나 크게 보기 (아래 목록 줄 + 정보)
  *   #/library             지식 (주제마다 Study·개념노트·Topic Review·문헌노트)
  *   #/library/list         지식 목록 (분류·이상·점검 거르기는 query에)
- *   #/library/t/<주제>     지식 — 그 주제를 고른 채
+ *   #/library/t/<주제>[#절] 지식 — 그 주제를 고른 채 (#절: 그 절까지 내림, 명세 83)
  *   #/library/map[/<주제>] 지식 지도 (지식 사이드바의 "지도" 줄, 주제가 있으면 그 초점 보기)
  *   #/library/study[/<id>]  공부: 책 · 강의 하나의 장과 개념노트 (11/10, 지식 사이드바의 「공부」 줄)
  *   #/library/learn        옛 "공부할 것" 주소 → 지식 첫 화면 (10/6: 만들기 메뉴와 점검 "초안 검토"로 합침)
- *   #/r/<연구>/c/<id>      개념노트 (라이브러리)를 이 프로젝트의 작업 화면에서
+ *   #/r/<연구>/c/<id>[#절] 개념노트 (라이브러리)를 이 프로젝트의 작업 화면에서
  *   #/r/<연구>/p/<id>      문헌노트 (라이브러리)를 이 프로젝트의 작업 화면에서
  */
 export type Route =
@@ -69,11 +69,12 @@ export type Route =
   | { page: 'shelf'; filter?: string; open?: string; list?: true; read?: string }
   | { page: 'figures'; filter?: string; list?: true; open?: string }
   /** view: 'map'은 지도 주소를 만드는 옛 꼴 (지도 화면이 그대로 쓴다). 읽으면 kmap이 된다 */
-  | { page: 'library'; topic?: string; view?: 'map'; list?: true; subjectPrefix?: string; issue?: ConceptIssue; check?: ConceptCheck; showEmpty?: boolean }
+  /** section: [[노트#절]]로 열 때 내려갈 절 (명세 83, 주소 끝의 #절) */
+  | { page: 'library'; topic?: string; section?: string; view?: 'map'; list?: true; subjectPrefix?: string; issue?: ConceptIssue; check?: ConceptCheck; showEmpty?: boolean }
   /** 지식 지도 (10/6: 지식 화면의 보기에서 왼쪽 띠의 페이지로, 주소는 그대로) */
   | { page: 'kmap'; topic?: string }
   | { page: 'study'; book?: string }
-  | { page: 'concept'; rid: string; id: string }
+  | { page: 'concept'; rid: string; id: string; section?: string }
   | { page: 'paper'; rid: string; id: string }
   | { page: 'overview'; rid: string; anchor?: string }
   | { page: 'map'; rid: string }
@@ -111,9 +112,16 @@ export type FlowView = 'chart' | 'list'
 /** 잘못된 %(예: `100%`)가 든 조각은 그대로 둔다. decodeURIComponent가 던지면 React 밖에서 터져 빈 화면이 된다 */
 const decodeSafe = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 
+/** 노트 조각의 끝 #절 (href가 이름 안의 #은 %23으로 적으니, 날 #은 절의 시작) */
+const withSection = (raw: string): [string, string | undefined] => {
+  const i = raw.indexOf('#')
+  return i < 0 ? [decodeSafe(raw), undefined] : [decodeSafe(raw.slice(0, i)), decodeSafe(raw.slice(i + 1)) || undefined]
+}
+
 export function parseRoute(hash: string): Route {
   const [path = '', query = ''] = hash.replace(/^#/, '').split('?')
-  const parts = path.split('/').filter(Boolean).map(decodeSafe)
+  const raw = path.split('/').filter(Boolean)
+  const parts = raw.map(decodeSafe)
   const anchor = new URLSearchParams(query).get('at') ?? undefined
   if (parts[0] === 'r' && parts[1]) {
     if (parts[2] === 'tree' || parts[2] === 'map') return { page: 'map', rid: parts[1] }
@@ -146,7 +154,7 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'w' && parts[3]) return { page: 'part', rid: parts[1], file: parts[3] }
     if (parts[2] === 't' && parts[3]) return { page: 'topic', rid: parts[1], tid: parts[3] }
     if (parts[2] === 'k' && parts[3]) return { page: 'task', rid: parts[1], task: parts[3] }
-    if (parts[2] === 'c' && parts[3]) return { page: 'concept', rid: parts[1], id: parts[3] }
+    if (parts[2] === 'c' && parts[3]) { const [id, section] = withSection(raw[3]!); return { page: 'concept', rid: parts[1], id, ...(section && { section }) } }
     if (parts[2] === 'p' && parts[3]) return { page: 'paper', rid: parts[1], id: parts[3] }
     return { page: 'overview', rid: parts[1], anchor }
   }
@@ -205,7 +213,8 @@ export function parseRoute(hash: string): Route {
       }
     }
     if (parts[1] === 'learn') return { page: 'library' }
-    return parts[1] === 't' && parts[2] ? { page: 'library', topic: parts[2] } : { page: 'library' }
+    if (parts[1] === 't' && parts[2]) { const [topic, section] = withSection(raw[2]!); return { page: 'library', topic, ...(section && { section }) } }
+    return { page: 'library' }
   }
   return { page: 'home' }
 }
@@ -244,11 +253,11 @@ export function href(r: Route): string {
         if (r.showEmpty) p.set('empty', '1')
         return `#/library/list${p.size ? `?${p}` : ''}`
       }
-      return r.view === 'map' ? href({ page: 'kmap', ...(r.topic && { topic: r.topic }) }) : `#/library${r.topic ? `/t/${e(r.topic)}` : ''}`
+      return r.view === 'map' ? href({ page: 'kmap', ...(r.topic && { topic: r.topic }) }) : `#/library${r.topic ? `/t/${e(r.topic)}${r.section ? `#${e(r.section)}` : ''}` : ''}`
     }
     case 'kmap': return `#/library/map${r.topic ? `/${e(r.topic)}` : ''}`
     case 'study': return `#/library/study${r.book ? `/${e(r.book)}` : ''}`
-    case 'concept': return `#/r/${e(r.rid)}/c/${e(r.id)}`
+    case 'concept': return `#/r/${e(r.rid)}/c/${e(r.id)}${r.section ? `#${e(r.section)}` : ''}`
     case 'paper': return `#/r/${e(r.rid)}/p/${e(r.id)}`
     case 'overview': return `#/r/${e(r.rid)}${r.anchor ? `?at=${e(r.anchor)}` : ''}`
     case 'map': return `#/r/${e(r.rid)}/map`

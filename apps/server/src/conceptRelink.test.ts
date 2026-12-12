@@ -120,3 +120,57 @@ describe('없는 개념노트 API', () => {
     expect((await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Other ghost', to: 'planar', notes: hashes(m) } })).statusCode).toBe(409)
   })
 })
+
+describe('제목 바꾸기 (명세 58)', () => {
+  const rename = (id: string, title: string, baseHash: string) => app.inject({ method: 'POST', url: `/api/concepts/${id}/title`, payload: { title, baseHash } })
+  const hashOfNote = async (id: string) => (await app.inject({ url: `/api/concepts/${id}` })).json<{ hash: string }>().hash
+
+  it('옛 제목은 별칭으로 남아 옛 링크가 이어지고, 옛 이름의 링크를 새 제목으로 바꿀 수 있다', async () => {
+    note('euler', { title: 'Euler number' }, `${LONG}`)
+    note('uses-euler', { title: 'Uses Euler' }, `${LONG} See [[Euler number]] and [[Euler number#Proof|the proof]].`)
+    const r = await rename('euler', 'Euler characteristic', await hashOfNote('euler'))
+    expect(r.statusCode).toBe(200)
+    expect(r.json().meta).toMatchObject({ title: 'Euler characteristic', aliases: ['Euler number'] })
+    expect(fs.readFileSync(file('euler'), 'utf8').split('---\n')[2]).toBe(LONG)
+    // 옛 이름은 그 노트로 간다
+    const m = await missing('Euler number')
+    expect(m.note?.id).toBe('euler')
+    expect(m.concepts.map((c) => c.id)).toEqual(['uses-euler'])
+    // 옛 이름이 그 노트 자신의 별칭이라 바꾸기가 된다
+    const out = await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Euler number', to: 'euler', notes: hashes(m) } })
+    expect(out.statusCode).toBe(200)
+    expect(fs.readFileSync(file('uses-euler'), 'utf8')).toContain('[[Euler characteristic|Euler number]] and [[Euler characteristic#Proof|the proof]]')
+  })
+
+  it('별칭이던 이름을 제목으로 올리면 별칭에서 빼고, 다른 노트의 이름 · 잠긴 노트 · 링크에 못 쓰는 글자는 거절한다', async () => {
+    note('genus', { title: 'Genus', aliases: ['genus of a surface'] }, LONG)
+    const r = await rename('genus', 'Genus of a surface', await hashOfNote('genus'))
+    expect(r.json().meta).toMatchObject({ title: 'Genus of a surface', aliases: ['Genus'] })
+    expect((await rename('genus', 'Kempe chains', await hashOfNote('genus'))).statusCode).toBe(409)
+    expect((await rename('genus', 'A#B', await hashOfNote('genus'))).statusCode).toBe(400)
+    expect((await rename('genus', 'Genus', 'stale')).statusCode).toBe(409)
+    expect((await rename('frozen', 'Frozen solid', await hashOfNote('frozen'))).statusCode).toBe(423)
+  })
+
+  it('되돌리기는 제목과 별칭을 바꾸기 전 그대로 돌려놓는다 (명세 83)', async () => {
+    note('betti', { title: 'Betti number', aliases: ['b_k'] }, LONG)
+    const r = await rename('betti', 'Betti numbers', await hashOfNote('betti'))
+    expect(r.json().meta).toMatchObject({ title: 'Betti numbers', aliases: ['b_k', 'Betti number'] })
+    const back = await app.inject({ method: 'POST', url: '/api/concepts/betti/title', payload: { title: 'Betti number', baseHash: r.json().hash, aliases: ['b_k'] } })
+    expect(back.statusCode).toBe(200)
+    expect(back.json().meta).toMatchObject({ title: 'Betti number', aliases: ['b_k'] })
+    // 별칭을 비우면 aliases 줄을 지운다
+    note('chi', { title: 'Chi', aliases: ['x'] }, LONG)
+    const empty = await app.inject({ method: 'POST', url: '/api/concepts/chi/title', payload: { title: 'Chi', baseHash: await hashOfNote('chi'), aliases: [] } })
+    expect(empty.json().meta.aliases).toEqual([])
+    expect(fs.readFileSync(file('chi'), 'utf8')).not.toContain('aliases')
+  })
+
+  it('점검의 같은 이름: 두 노트가 같은 이름을 가지면 세고, 링크가 여는 노트를 알린다', async () => {
+    note('torus-a', { title: 'Torus' }, LONG)
+    note('torus-b', { title: 'Ring torus', aliases: ['torus'] }, LONG)
+    const brief = (await app.inject({ url: '/api/concepts/brief' })).json()
+    const same = brief.check.sameNames.find((s: { name: string }) => s.name === topicKey('Torus'))
+    expect(same).toEqual({ name: topicKey('Torus'), to: 'torus-a', notes: [{ id: 'torus-a', title: 'Torus', as: 'title' }, { id: 'torus-b', title: 'Ring torus', as: 'alias' }] })
+  })
+})

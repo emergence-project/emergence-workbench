@@ -11,6 +11,8 @@ import { TitleText } from './cardParts'
 import { FileTree } from './FileTree'
 import { openRight, useRepoCurrent, wantRepoFile } from './noteScreen'
 import { routeOfNote } from './RightSidebar'
+import { useRightShown } from './RightRail'
+import { useProjectAnswerCount } from './AgentChatParts'
 import { SideTabs } from './SectionToc'
 import { go, type Route } from './router'
 import { StatusDot } from './parts/StatusDot'
@@ -18,7 +20,8 @@ import { MoreToggle, foldCount } from './parts/WidgetGrid'
 import { store } from './store'
 import { byStar } from './Topics'
 import { plural, t } from './i18n'
-import { useAgentEdits, useMaterials, usePapers } from './projectQueries'
+import { useAgentEdits, useMaterials, usePapers, useProjectInfo } from './projectQueries'
+import { awaitsUserReview } from '@rw/core'
 import { OutputsRow } from './OutputsPage'
 import { StarIcon } from './marks'
 
@@ -78,7 +81,9 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   const pluginTurns = usePluginTurns(rid)
   const judgeCount = pluginTurns.reduce((n, x) => n + x.count, 0)
   // 한 가지는 한 줄에서만 센다 (11/26): 기록 줄은 흐름 결정을 더하지 않는다. 줄의 합이 탭 머리의 수와 같다
-  const turns = turnParts({ ask: askCount, task: taskCount, flow: judgeCount, edit: editCount })
+  // 검토할 문서도 기록 줄에서 센다 (명세 59: 내 차례 = 물은 기록 + 판단할 지시 + 검토할 문서, 기록 화면 · 현황과 같은 셈)
+  const reviewCount = (useProjectInfo(rid).data?.reviews ?? []).filter((r) => awaitsUserReview(r.status)).length
+  const turns = turnParts({ ask: askCount, task: taskCount, flow: judgeCount, edit: editCount, review: reviewCount })
 
   const known = new Set(topics.map((t) => t.id))
   const notesOf = (g: Group) => notes.filter((n) => (g === LOOSE ? !n.topics.some((t) => known.has(t)) : n.topics[0] === g))
@@ -113,8 +118,13 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
       </div>
     )
   }
-  // 프로젝트 정보의 하위 줄: 처음은 언제나 접힘 (12/8)
-  const [infoOpen, setInfoOpen] = useState(false)
+  // 프로젝트 정보의 하위 줄: 처음은 언제나 접힘 (12/8). 하위 화면(현황 · 변경사항 · 규칙)을 다른 곳에서 열면 펼쳐 그 줄이 보이게 (명세 59)
+  const infoSub = route.page === 'status' || route.page === 'changes' || route.page === 'agents'
+  const [infoOpen, setInfoOpen] = useState(infoSub)
+  useEffect(() => { if (infoSub) setInfoOpen(true) }, [infoSub])
+  // 에이전트 줄: 이 프로젝트에서 답할 대화 수(레일과 같은 셈), 에이전트 칸이 열려 있으면 켠 모양 (명세 59)
+  const agentAnswer = useProjectAnswerCount(rid)
+  const agentOn = useRightShown() === 'agent'
   // 주제는 다섯까지 (별표 먼저). 연 노트의 주제가 접힌 쪽이면 그 주제도 보인다
   const [topicsOpen, setTopicsOpen] = useState(false)
   const starred = byStar(topics)
@@ -129,7 +139,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   return (
     <div className="project-toc" data-ui="프로젝트 목차">
       <SideTabs label={t('프로젝트', 'Project')} turn={turns.total} home={{ icon: Icon.layers, tip: t('프로젝트 홈', 'Project home'), onClick: () => go({ page: 'overview', rid }) }}
-        turnTip={t(`내 차례: 에이전트가 물은 기록 ${askCount} · 지시 결과 ${taskCount} · 흐름 결정 ${judgeCount} · 수정 검토 ${editCount}`, `Your turn: ${plural(askCount, 'agent question')}, ${plural(taskCount, 'instruction result')}, ${plural(judgeCount, 'flow decision')}, ${plural(editCount, 'edit review')}`)}
+        turnTip={t(`내 차례: 에이전트가 물은 기록 ${askCount} · 지시 결과 ${taskCount}${reviewCount ? ` · 검토할 문서 ${reviewCount}` : ''} · 흐름 결정 ${judgeCount} · 수정 검토 ${editCount}`, `Your turn: ${plural(askCount, 'agent question')}, ${plural(taskCount, 'instruction result')}${reviewCount ? `, ${plural(reviewCount, 'document to review')}` : ''}, ${plural(judgeCount, 'flow decision')}, ${plural(editCount, 'edit review')}`)}
         show={!!current || route.page === 'part' || route.page === 'task' || route.page === 'concept'}
         files={<FileTree rid={rid} current={currentFile} onOpen={openFile} />}>
       <div className="project-nav">
@@ -149,11 +159,12 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
           </div>
           </>}
           {/* 이 프로젝트의 대화: 오른쪽 사이드바의 에이전트 칸을 연다 (12/8 피드백 「에이전트는 이 프로젝트 대화 목록의 입구」) */}
-          <button className="nav side-row" data-ui="에이전트 블록" title={t('이 프로젝트의 대화 — 오른쪽 사이드바의 에이전트 칸', "This project's conversations, in the right sidebar's Agent panel")} onClick={() => openRight('agent')}>
-            <span className="q-ico" aria-hidden>{Icon.spark}</span><span className="label">{t('에이전트', 'Agent')}</span></button>
+          <button className={`nav side-row${agentOn ? ' on' : ''}`} aria-pressed={agentOn} data-ui="에이전트 블록" title={t('이 프로젝트의 대화 — 오른쪽 사이드바의 에이전트 칸', "This project's conversations, in the right sidebar's Agent panel")} onClick={() => openRight('agent')}>
+            <span className="q-ico" aria-hidden>{Icon.spark}</span><span className="label">{t('에이전트', 'Agent')}</span>
+            {agentAnswer > 0 && <span className="rail-count" data-ui="답할 대화 수" title={t(`이 프로젝트에서 답할 대화 ${agentAnswer}개 (허락 · 계획을 기다리거나 에이전트가 물음)`, `${plural(agentAnswer, 'conversation')} to answer in this project (waiting for approval or a plan, or the agent asked)`)}>{agentAnswer}</span>}</button>
           <button className={`nav side-row${recordsOn ? ' on' : ''}`} aria-current={recordsOn ? 'page' : undefined} data-ui="기록 블록" title={t('모든 기록(지시 포함): 내가 답할 것이 맨 위', 'All records, instructions included, with what you need to answer on top')} onClick={() => go({ page: 'records', rid })}>
             <span className="q-ico" aria-hidden>{Icon.comment}</span><span className="label">{t('기록', 'Records')}</span>
-              {turns.records > 0 ? <span className="rail-count" data-ui="물은 기록 수" title={t(`에이전트가 물은 기록 ${askCount}개 · 판단할 지시 ${taskCount}개${confirmCount ? ` · 확인만 ${confirmCount}개` : ''} (결정할 흐름은 흐름 줄에서 셉니다)`, `${plural(askCount, 'agent question')}, ${plural(taskCount, 'instruction result')}${confirmCount ? `, ${confirmCount} to confirm` : ''} (flow decisions are counted on the Flow line)`)}>{turns.records}</span>
+              {turns.records > 0 ? <span className="rail-count" data-ui="물은 기록 수" title={t(`에이전트가 물은 기록 ${askCount}개 · 판단할 지시 ${taskCount}개${reviewCount ? ` · 검토할 문서 ${reviewCount}개` : ''}${confirmCount ? ` · 확인만 ${confirmCount}개` : ''} (결정할 흐름은 흐름 줄에서 셉니다)`, `${plural(askCount, 'agent question')}, ${plural(taskCount, 'instruction result')}${reviewCount ? `, ${plural(reviewCount, 'document to review')}` : ''}${confirmCount ? `, ${confirmCount} to confirm` : ''} (flow decisions are counted on the Flow line)`)}>{turns.records}</span>
                 : confirmCount > 0 && <span className="rail-count pale" data-ui="확인만 수" title={t(`확인만: 종결 조건을 통과한 지시 ${confirmCount}개`, `Confirm only: ${plural(confirmCount, 'instruction')} passed the end condition`)}>{confirmCount}</span>}</button>
         </div>
 
