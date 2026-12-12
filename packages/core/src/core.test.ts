@@ -46,6 +46,35 @@ describe('parseLatexErrors', () => {
     const log = ['./appendices/a.tex:418: Infinite glue shrinkage found in box being split.', './t.tex:130: Infinite glue shrinkage found on current page.', './x.tex:3: ignored error: something'].join('\n')
     expect(parseLatexErrors(log, '/w')).toEqual([])
   })
+
+  it('없는 .sty · .cls는 뒤따르는 Emergency stop 줄에 원래 오류를 붙인다 (명세 84)', () => {
+    // -file-line-error · nonstopmode로 xelatex가 \\usepackage{multirow}에서 멈출 때의 로그 모양
+    const log = [
+      '(/usr/local/texlive/2025/texmf-dist/tex/latex/amsmath/amsmath.sty',
+      'Package: amsmath 2024/11/05 v2.17t AMS math features',
+      ')',
+      '',
+      '! LaTeX Error: File `multirow.sty\' not found.',
+      '',
+      'Type X to quit or <RETURN> to proceed,',
+      'or enter new name. (Default extension: sty)',
+      '',
+      'Enter file name: ',
+      './main.tex:5: Emergency stop.',
+      '<read *> ',
+      '         ',
+      'l.5 \\usepackage',
+      '                {booktabs}^^M',
+      '*** (cannot \\read from terminal in nonstop modes)',
+    ].join('\n')
+    expect(parseLatexErrors(log, '/w/.build/n')).toEqual([
+      { file: '/w/.build/n/main.tex', line: 5, message: "LaTeX Error: File `multirow.sty' not found." },
+    ])
+    const cls = ['! LaTeX Error: File `revtex4-1.cls\' not found.', '', 'Enter file name: ', './main.tex:1: Emergency stop.'].join('\n')
+    expect(parseLatexErrors(cls, '/w')[0]!.message).toBe("LaTeX Error: File `revtex4-1.cls' not found.")
+    // 다른 오류는 그대로: 없는 파일 뒤라도 Emergency stop이 아니면 원래 말을 둔다
+    expect(parseLatexErrors(['! LaTeX Error: File `a.sty\' not found.', './main.tex:3: Undefined control sequence.'].join('\n'), '/w')[0]!.message).toBe('Undefined control sequence.')
+  })
 })
 
 describe('synctex 출력', () => {
