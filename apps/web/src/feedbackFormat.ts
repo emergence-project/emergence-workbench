@@ -28,28 +28,78 @@ export interface IssueItem { date: string; time: string; kind: string; text: str
 /** GitHub 새 이슈 주소가 너무 길면 열리지 않아(약 8천 자) 그 안에서 자른다 */
 export const ISSUE_URL_MAX = 7500
 
+/** 이슈 쓰기 화면에 미리 채우는 버그 양식의 칸 (칸 이름은 양식의 id) */
+export interface IssueFields { title: string; what: string; area: string; version?: string; environment: string }
+/** 초안을 만들며 가린 것의 수: 열쇠(API 키 · 토큰) · 이 컴퓨터의 경로 · 메일 주소 */
+export type HiddenKind = 'key' | 'path' | 'email'
+export type Hidden = Partial<Record<HiddenKind, number>>
+
+/**
+ * 공개 이슈에 나가면 안 되는 것 (12/12 「GitHub에 올리기」): 이름 있는 열쇠 꼴, 「token: 값」 꼴, 이 컴퓨터의 경로, 메일 주소.
+ * 가린 자리에는 [hidden: …]이 남아 사용자가 확인 창에서 보고, 필요하면 직접 다시 쓴다
+ */
+const HIDE: [HiddenKind, RegExp, string][] = [
+  ['key', /\b(?:sk-(?:ant-)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[abposr]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35})/g, '[hidden: key]'],
+  ['key', /\b((?:api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password|passwd)\s*[:=]\s*)(["']?)(?!\[hidden)[^\s"']{6,}\2/gi, '$1[hidden: key]'],
+  ['path', /(?<![\w/.:-])(?:~|\/Users|\/home|\/private|\/var\/folders|\/Volumes|\/mnt|\/tmp)\/[^\s)\]'"`>,]*/g, '[hidden: path]'],
+  ['path', /(?<![\w/])[A-Za-z]:\\[^\s)\]'"`>,]*/g, '[hidden: path]'],
+  ['email', /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[hidden: email]'],
+]
+
+/** 글에서 열쇠 · 경로 · 메일 주소를 가리고, 가린 수를 hidden에 더한다 */
+export function hideSecrets(text: string, hidden: Hidden = {}): string {
+  let out = text
+  for (const [kind, re, to] of HIDE) {
+    out = out.replace(re, (...m: string[]) => {
+      hidden[kind] = (hidden[kind] ?? 0) + 1
+      return to.replace('$1', m[1] ?? '')
+    })
+  }
+  return out
+}
+
+/**
+ * 화면 주소는 화면의 종류까지만 (#/r/<연구>/notes/<파일> → #/r/…/notes): 연구 이름 · 파일 경로가 공개 이슈에 나가지 않게
+ */
+export function shortRoute(route: string): string {
+  const parts = route.replace(/^#?\/?/, '').split(/[/?]/).filter(Boolean)
+  if (!parts.length) return '#/'
+  if (parts[0] === 'r') return parts.length > 2 ? `#/r/…/${parts[2]}` : '#/r/…'
+  return `#/${parts.slice(0, 2).join('/')}`
+}
+
+/** 미리 채운 새 이슈 주소 */
+export function issueUrl(base: string, f: IssueFields): string {
+  const q = new URLSearchParams({ template: 'bug.yml', title: f.title, what: f.what, area: f.area })
+  if (f.version) q.set('version', f.version)
+  q.set('environment', f.environment)
+  return `${base}?${q}`
+}
+
+/** 이슈 초안: 미리 채울 칸, 넣은 항목 수, 가린 것 */
+export interface IssueDraft { fields: IssueFields; included: number; hidden: Hidden }
+
 /**
  * 고른 피드백 여럿을 이슈 하나로 (10/22 사용자: "등록해 두고 한 번에 보낸다").
  * 버그 양식의 what 칸에 번호를 붙여 차례로 적고, 화면 · 버전은 항목마다 그 줄에 둔다. 그림은 넣지 않는다(issueDraftUrl과 같은 이유).
- * 주소가 길어지면 거기까지만 넣고, 넣은 수를 돌려준다
+ * 열쇠 · 경로 · 메일 주소는 가리고 화면 주소는 줄인다(12/12). 주소가 길어지면 거기까지만 넣고, 넣은 수를 돌려준다
  */
-export function issuesDraftUrl(base: string, items: IssueItem[], environment: string): { url: string; included: number } {
+export function issueDraft(base: string, items: IssueItem[], environment: string): IssueDraft {
+  const hidden: Hidden = {}
+  const clean = items.map((x) => ({ ...x, text: hideSecrets(x.text, hidden), area: hideSecrets(x.area, hidden), ...(x.route && { route: shortRoute(x.route) }) }))
   const one = (x: IssueItem, i: number) => {
     const where = [x.area, x.route, x.version && `v ${x.version}`].filter(Boolean).join(' · ')
     return `${i + 1}. [${x.kind}] ${x.text.trim().replace(/\r?\n/g, '\n   ')}\n   (${x.date} ${x.time}${where ? ` · ${where}` : ''})`
   }
-  const build = (n: number) => {
-    const list = items.slice(0, n)
+  const build = (n: number): IssueFields => {
+    const list = clean.slice(0, n)
     const title = list.length === 1 ? feedbackSummary(list[0]!.text).slice(0, 80) : `피드백 ${list.length}개 (${list[0]!.date}${list.length > 1 && list.at(-1)!.date !== list[0]!.date ? ` – ${list.at(-1)!.date}` : ''})`
     const areas = [...new Set(list.map((x) => x.area).filter(Boolean))]
     const versions = [...new Set(list.map((x) => x.version).filter((v): v is string => !!v))]
-    const q = new URLSearchParams({ template: 'bug.yml', title, what: list.map(one).join('\n\n'), area: areas.join(', ') })
-    if (versions.length) q.set('version', versions.join(', '))
-    q.set('environment', environment)
-    return `${base}?${q}`
+    return { title, what: list.map(one).join('\n\n'), area: areas.join(', '), ...(versions.length > 0 && { version: versions.join(', ') }), environment }
   }
-  let n = items.length
-  let url = build(n)
-  while (n > 1 && url.length > ISSUE_URL_MAX) url = build(--n)
-  return { url, included: n }
+  let n = clean.length
+  let fields = build(n)
+  while (n > 1 && issueUrl(base, fields).length > ISSUE_URL_MAX) fields = build(--n)
+  return { fields, included: n, hidden }
 }
