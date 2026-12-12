@@ -304,11 +304,21 @@ export function editOutputText(wb: Workbench, id: string, body: OutputTextBody, 
   if (hashOf(text) !== body.baseHash) throw new ConflictError(t('읽은 뒤 작업물이 바뀌었습니다. 다시 읽고 고치세요', 'The output changed after you read it. Read it again'), hashOf(text))
   const cur = path.join(dir, raw.name)
   const last = raw.versions.at(-1)
-  if (ignored(dir) || !last?.sha || Buffer.byteLength(body.text) > BIG) throw new WorkbenchError(400, t('10MB가 넘는 작업물은 앱에서 고치지 않습니다', 'Outputs over 10 MB are not edited in the app'))
+  if (!last || ignored(dir) || Buffer.byteLength(body.text) > BIG) throw new WorkbenchError(400, t('10MB가 넘는 작업물은 앱에서 고치지 않습니다', 'Outputs over 10 MB are not edited in the app'))
   const real = outputFile(wb, id)
+  // sha를 적기 전에 만든 판(옛 작업물): 지금 파일을 그 판으로 본다. 편집기는 지금 파일을 읽어 고치므로 폴더에서 고친 글도 새 판에 들어간다
+  const legacy = !last.sha
+  if (legacy) {
+    const sha = shaOf(real)
+    if (!sha) throw new WorkbenchError(400, t('10MB가 넘는 작업물은 앱에서 고치지 않습니다', 'Outputs over 10 MB are not edited in the app'))
+    last.sha = sha
+  }
   if (shaOf(real) !== last.sha) throw new ConflictError(t('폴더에서 고친 내용이 있습니다. 다시 읽고 고치세요', 'The file was changed in its folder. Read it again'), hashOf(text))
   writeAtomic(cur, body.text)
-  const next = takeUserEdit(dir, raw) ? save(dir, raw) : text
+  const took = takeUserEdit(dir, raw)
+  // 옛 판의 sha는 비교에만 쓰고 적지 않는다 (그 판의 사본과 다를 수 있다)
+  if (legacy) delete last.sha
+  const next = took ? save(dir, raw) : text
   return rowOf(wb, id, dir, raw, next, outputUses(wb, new Set([id]), lib).get(id) ?? [])
 }
 

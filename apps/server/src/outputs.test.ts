@@ -165,6 +165,21 @@ describe('작업물', () => {
     expect((await app.inject({ method: 'PUT', url: `${R}/outputs/${png.id}/text`, payload: { baseHash: png.hash, text: 'x' } })).statusCode).toBe(400)
   })
 
+  it('sha를 적기 전에 만든 옛 판도 앱 안 편집기로 고친다 (명세 92 Mac 확인)', async () => {
+    fs.writeFileSync(path.join(repo, 'old-note.md'), '# 옛 글\n')
+    const o = (await add({ path: 'old-note.md', chat: 'chat-old' })).json().output
+    const dir = path.join(repo, 'workbench/outputs', o.id)
+    const yaml = path.join(dir, 'output.yaml')
+    fs.writeFileSync(yaml, fs.readFileSync(yaml, 'utf8').replace(/^\s*sha: .*\n/m, ''))
+    const before = (await list()).outputs.find((x) => x.id === o.id)!
+    const r = await app.inject({ method: 'PUT', url: `${R}/outputs/${o.id}/text`, payload: { baseHash: before.hash, text: '# 옛 글\n\n한 줄 더\n' } })
+    expect(r.statusCode).toBe(200)
+    expect(r.json().output.versions.map((v: { n: number; by: string }) => [v.n, v.by])).toEqual([[1, 'chat-old'], [2, 'me']])
+    const saved = fs.readFileSync(yaml, 'utf8')
+    // 옛 판에는 sha를 적지 않고, 새 판에만 적는다
+    expect(saved.match(/sha: /g)).toHaveLength(1)
+  })
+
   it('폴더 이름의 뒷부분은 이름의 영문 · 숫자', () => {
     expect(outputSlug('Euler check figure.svg')).toBe('euler-check-figure')
     expect(outputSlug('색 바꾸기 횟수.png')).toBe('output')
