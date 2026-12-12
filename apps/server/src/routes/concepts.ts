@@ -12,7 +12,7 @@ import { conceptSources } from '../conceptSources.js'
 import { conceptUsage } from '../conceptUsage.js'
 import { missingConcept, relinkConcepts, undoRelink } from '../conceptRelink.js'
 import { lastChange } from '../fileHistory.js'
-import { conceptAsset, inlineCites, noteFile, writeConceptBody, readConceptMd, readConceptMemo, readMacros } from '../conceptNotes.js'
+import { conceptAsset, inlineCites, noteFile, writeConceptBody, readConceptMd, readConceptMemo, readMacros, setConceptTitle } from '../conceptNotes.js'
 import { contentTypeOf, listMaterials } from '../materials.js'
 import { LIBRARY_RID } from '@rw/core'
 import { libraryBibEntries } from '../papers.js'
@@ -127,6 +127,15 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   /** 쓰는 곳과 인용: 이 개념을 쓰는 프로젝트마다, 개념노트의 출처를 그 프로젝트 bib도 갖고 있는지 */
   app.get<{ Params: { id: string } }>('/api/concepts/:id/usage', replies(C.ConceptUsage), async (req): Promise<C.ConceptUsage> => ({ uses: conceptUsage(registry, req.params.id, sourcesOf(req.params.id).sources) }))
   // 잠금 · 사용자 확인은 노트 문서 머리말 경로(PATCH /api/researches/_library/docs/head, 명세 70)가 맡는다
+  /** 제목 바꾸기 (명세 58, 머리줄 제목). 도구줄 이름 고치기는 docs/head가 같은 일을 한다: 옛 제목은 별칭으로 남긴다. 다른 노트가 이미 쓰는 이름이면 바꾸지 않는다 */
+  app.post<{ Params: { id: string } }>('/api/concepts/:id/title', replies(C.ConceptMd), async (req): Promise<C.ConceptMd> => {
+    const { title, baseHash } = parseBody(C.ConceptTitleBody, req.body)
+    const hit = index().resolve(title)
+    if (hit && hit.id !== req.params.id) throw new WorkbenchError(409, t(`「${title}」은 이미 다른 노트(${hit.title})의 이름이라 바꾸지 않았습니다`, `"${title}" is already the name of another note (${hit.title})`))
+    const out = setConceptTitle(registry.libraryPath, req.params.id, title, baseHash)
+    ctx.conceptIndex()?.invalidate()
+    return out
+  })
   /** 메모: 본문 밖의 옛 메모 파일(concepts/<id>.memo.md) 읽기. 안전 검사(scripts/safety/check-repo.mjs)가 저장 · 복원 비교에 쓴다 */
   app.get<{ Params: { id: string } }>('/api/concepts/:id/memo', replies(C.ConceptMemo), async (req): Promise<C.ConceptMemo> => readConceptMemo(registry.libraryPath, req.params.id))
 }

@@ -7,7 +7,7 @@ import { projectConceptRefs } from './noteList.js'
 import type { Registry } from './registry.js'
 
 export type { IdCount, ConceptBrief } from '@rw/core/contract/concepts'
-import type { IdCount, ConceptBrief } from '@rw/core/contract/concepts'
+import type { IdCount, ConceptBrief, SameName } from '@rw/core/contract/concepts'
 
 const ofIds = (ids: string[]): IdCount => ({ count: ids.length, ids })
 
@@ -54,6 +54,7 @@ export function conceptChecks(registry: Registry, index: ConceptIndex, lib: stri
     changedAfterCheck: ofIds(used.filter((id) => states.get(id) === 'changed')),
     draftsToReview: { ...ofIds(drafts.map((i) => i.id)), concepts: [...new Set(drafts.map((i) => i.concept!))] },
     unreadFiles: index.unreadFiles(),
+    sameNames: sameNames(index),
   }
 }
 
@@ -68,4 +69,19 @@ export function conceptBrief(registry: Registry, index: ConceptIndex, lib: strin
       brokenLink: ofIds(issues.brokenLink), noSource: ofIds(issues.noSource), unknownCite: ofIds(issues.unknownCite),
     },
   }
+}
+
+/** 점검의 같은 이름 (명세 83): 두 노트 이상이 같은 이름 key를 가진 곳을 이름마다 묶는다 */
+export function sameNames(index: ConceptIndex): SameName[] {
+  const out = new Map<string, SameName>()
+  index.refresh()
+  // rank: 제목 0 · 별칭 1 · 파일 이름 2. to는 [[그 이름]]이 여는 노트: ConceptIndex.resolve와 같은 질의
+  const rows = index.db.prepare(`SELECT m.key, m.rank, n.id, n.title, (SELECT id FROM names WHERE key = m.key ORDER BY rank LIMIT 1) AS "to" FROM names m JOIN notes n ON n.id = m.id
+    WHERE m.key IN (SELECT key FROM names GROUP BY key HAVING count(*) > 1) ORDER BY m.key, m.rank, n.id`).all() as { key: string; rank: number; id: string; title: string; to: string }[]
+  for (const r of rows) {
+    const g = out.get(r.key) ?? { name: r.key, to: r.to, notes: [] }
+    g.notes.push({ id: r.id, title: r.title, as: (['title', 'alias', 'id'] as const)[r.rank]! })
+    out.set(r.key, g)
+  }
+  return [...out.values()]
 }

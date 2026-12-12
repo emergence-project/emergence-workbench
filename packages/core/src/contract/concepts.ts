@@ -133,6 +133,11 @@ export const CommonRules = z.object({ rules: RuleFile.nullable() }).strict()
 
 /** 수와 id 목록 */
 export const IdCount = z.object({ count: z.number(), ids: z.array(z.string()) }).strict()
+export const SameName = z.object({
+  name: z.string(),
+  to: z.string(),
+  notes: z.array(z.object({ id: z.string(), title: z.string(), as: z.enum(['title', 'alias', 'id']) }).strict()),
+}).strict()
 export const ConceptBrief = z.object({
   total: z.number(),
   /** 최근 고친 개념노트 */
@@ -145,6 +150,8 @@ export const ConceptBrief = z.object({
     draftsToReview: IdCount.extend({ concepts: z.array(z.string()) }).strict(),
     /** 이름 규칙에 맞지 않아 색인이 읽지 않은 concepts/ 안 파일 이름 (명세 54 · B) */
     unreadFiles: z.array(z.string()),
+    /** 두 노트 이상이 같은 이름(제목 · 별칭 · 파일 이름의 key)을 가진 곳 (명세 58). to는 [[그 이름]]이 여는 노트 */
+    sameNames: z.array(SameName),
   }).strict(),
   /** 통계(이상, 에이전트 차례) */
   stats: z.object({ empty: IdCount, emptySection: IdCount, todo: IdCount, brokenLink: IdCount, noSource: IdCount, unknownCite: IdCount }).strict(),
@@ -191,6 +198,8 @@ export const ConceptBib = z.object({ items: z.array(z.object({ key: z.string(), 
 // baseHash가 지금 파일과 맞는지, 잠금은 서버 conceptNotes.ts가 본다.
 
 export const ConceptBodyBody = z.object({ body: z.string(), baseHash: z.string() })
+/** POST /concepts/:id/title (명세 58): 새 제목. 옛 제목은 별칭으로 남는다 */
+export const ConceptTitleBody = z.object({ title: z.string().min(1), baseHash: z.string() }).strict()
 
 export type CheckState = z.infer<typeof CheckState>
 export type ConceptMeta = z.infer<typeof ConceptMeta>
@@ -220,6 +229,7 @@ export type RuleFile = z.infer<typeof RuleFile>
 export type ConceptRules = z.infer<typeof ConceptRules>
 export type CommonRules = z.infer<typeof CommonRules>
 export type IdCount = z.infer<typeof IdCount>
+export type SameName = z.infer<typeof SameName>
 export type ConceptBrief = z.infer<typeof ConceptBrief>
 export type ConceptBibEntry = z.infer<typeof ConceptBibEntry>
 export type ConceptSource = z.infer<typeof ConceptSource>
@@ -228,3 +238,4 @@ export type ConceptUse = z.infer<typeof ConceptUse>
 export type ConceptUsage = z.infer<typeof ConceptUsage>
 export type ConceptBib = z.infer<typeof ConceptBib>
 export type ConceptBodyBody = z.input<typeof ConceptBodyBody>
+export type ConceptTitleBody = z.input<typeof ConceptTitleBody>

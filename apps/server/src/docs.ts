@@ -4,7 +4,7 @@ import { LIBRARY_RID, topicKey } from '@rw/core'
 import type { DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc } from '@rw/core/contract/docs'
 import { bodyHits } from './bodyHits.js'
 import type { ConceptIndex } from './conceptIndex.js'
-import { CONCEPTS_DIR, MEMO_SUFFIX, noteFile, patchFrontmatter, readConceptMd, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
+import { CONCEPTS_DIR, MEMO_SUFFIX, conceptTitleOf, noteFile, patchFrontmatter, readConceptMd, retitleConcept, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { listNotes, noteBodies, noteBody, noteLinks, notesLinkingName, writeNoteHead } from './noteList.js'
 import { listTrash, listTrashIn, restoreFiles, restoreNote, trashFiles, trashNote } from './noteTrash.js'
@@ -100,14 +100,11 @@ export interface DocHeadPatch { title?: string; summary?: string | null; locked?
 /** 머리말 고치기: 보낸 칸만. baseHash는 NoteDoc.headHash */
 export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch, baseHash: string): NoteDoc {
   if (isLibrary(rid)) {
-    let title: string | undefined
-    if (patch.title !== undefined) {
-      title = patch.title.replace(/\s+/g, ' ').trim()
-      if (!title) throw new WorkbenchError(400, t('이름이 비었음', 'The name is empty'))
-      if (title.length > 120) throw new WorkbenchError(400, t('이름은 120자까지', 'Names are up to 120 characters'))
-    }
+    // 이름 바꾸기는 개념노트 제목 바꾸기와 같다 (명세 58): 옛 제목을 별칭으로 남겨 옛 [[링크]]가 끊기지 않고, 잠긴 노트는 423
+    const title = patch.title === undefined ? undefined : conceptTitleOf(patch.title.replace(/\s+/g, ' '))
+    if (title !== undefined && title.length > 120) throw new WorkbenchError(400, t('이름은 120자까지', 'Names are up to 120 characters'))
     patchFrontmatter(place.lib, doc, baseHash, (d, body) => {
-      if (title !== undefined) d.set('title', title)
+      if (title !== undefined) retitleConcept(d, doc, title)
       if (patch.summary !== undefined) { const s = (patch.summary ?? '').trim(); if (s) d.set('summary', s); else d.delete('summary') }
       if (patch.locked !== undefined) { if (patch.locked) d.set('locked', true); else d.delete('locked') }
       if (patch.review !== undefined) setReview(d, patch.review, body)
@@ -194,7 +191,7 @@ export function searchDocs(place: DocPlace, registry: Registry, index: ConceptIn
   if (!words.length) return []
   const max = Math.max(1, Math.min(limit, 100))
   const out: DocSearchHit[] = (index ? index.searchBody(query, { limit: max, hitsPerNote: per }) : [])
-    .map((c) => ({ rid: LIBRARY_RID, doc: c.id, kind: 'concept' as const, title: c.title, hits: c.hits }))
+    .map((c): DocSearchHit => ({ rid: LIBRARY_RID, doc: c.id, kind: 'concept', title: c.title, hits: c.hits }))
   for (const r of registry.list()) {
     if (out.length >= max) break
     if (!r.available) continue

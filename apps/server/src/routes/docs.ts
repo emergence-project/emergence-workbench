@@ -1,5 +1,6 @@
 // 노트 문서 (명세 70): 개념노트와 프로젝트 노트를 한 경로로 읽고 고친다 (docs.ts). 옛 경로(/concepts/:id · /notes/meta · /notes/trash)는 화면을 옮길 때까지 둔다
 import type { FastifyInstance } from 'fastify'
+import { LIBRARY_RID } from '@rw/core'
 import * as D from '@rw/core/contract/docs'
 import { parseBody, replies } from '../contract.js'
 import { docAbsPath, docBacklinks, listDocTrash, patchDocHead, readDoc, restoreDoc, searchDocs, trashDoc, writeDocBody, type DocPlace } from '../docs.js'
@@ -27,7 +28,17 @@ export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
   /** 머리말 고치기: 이름 · 요약 · 잠금 · 사용자 확인 중 보낸 칸만 */
   app.patch<Rid>('/api/researches/:rid/docs/head', replies(D.NoteDoc), async (req): Promise<D.NoteDoc> => {
     const { doc, patch, baseHash } = parseBody(D.DocHeadBody, req.body)
-    return patchDocHead(place(), req.params.rid, doc, patch, baseHash)
+    const library = req.params.rid === LIBRARY_RID
+    // 개념노트 이름은 다른 노트가 이미 쓰는 이름(제목 · 별칭)이면 바꾸지 않는다 (명세 58, /concepts/:id/title과 같다)
+    if (library && patch.title !== undefined) {
+      const index = ctx.conceptIndex()
+      await index?.ready()
+      const hit = index?.resolve(patch.title.trim())
+      if (hit && hit.id !== doc) throw new WorkbenchError(409, t(`「${patch.title.trim()}」은 이미 다른 노트(${hit.title})의 이름이라 바꾸지 않았습니다`, `"${patch.title.trim()}" is already the name of another note (${hit.title})`))
+    }
+    const out = patchDocHead(place(), req.params.rid, doc, patch, baseHash)
+    if (library && patch.title !== undefined) ctx.conceptIndex()?.invalidate()
+    return out
   })
   app.post<Rid>('/api/researches/:rid/docs/reveal', replies(D.DocOk), async (req): Promise<D.DocOk> => {
     const file = docAbsPath(place(), req.params.rid, parseBody(D.DocRevealBody, req.body).doc)
