@@ -8,10 +8,12 @@ import { tsxApi } from './ci/tsx-api.mjs'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const { tsImport } = await tsxApi()
 const { readNames, screenNamesBody, SCREEN_NAMES_FILE } = await tsImport('../apps/server/src/names.ts', { parentURL: import.meta.url, tsconfig: false })
+const dict = readNames(root)
+if (!dict) throw new Error('docs/names.yaml이 없다')
 const file = path.join(root, SCREEN_NAMES_FILE)
 const text = fs.readFileSync(file, 'utf8')
 const end = text.indexOf('\n---\n', 4)
 if (!text.startsWith('---\n') || end < 0) throw new Error(`${SCREEN_NAMES_FILE}: 머리(---)를 찾지 못했다`)
-const next = text.slice(0, end + 5) + screenNamesBody(readNames(root))
+const next = text.slice(0, end + 5) + screenNamesBody(dict)
 if (next === text) console.log(`${SCREEN_NAMES_FILE}: 이미 사전과 같다`)
 else { fs.writeFileSync(file, next); console.log(`${SCREEN_NAMES_FILE}: 사전으로 다시 썼다`) }

@@ -238,7 +238,8 @@ names:
   # 화면 요소 이름 (12/12 할 일 9: .agents/design/design-system.md 5절 용어표와 소개 › 화면 요소 이름을 옮겨 합침).
   # kind: screen. 뜻은 소개 › 화면 요소 이름의 글(그 절에 있던 이름), 나머지는 용어표의 글(글 속 날짜는 뺐다). 쓰지 않을 말은 용어표의 「쓰지 않음」(예전 이름).
   # 영어 뜻은 소개의 영어 글, 소개에 없던 이름은 새로 옮겼다. 용어표의 「승인 · 반려」 줄은 위의 승인 · 재처리(12/5)와 겹쳐 옮기지 않았다.
-  # 화면 글의 예전 이름은 scripts/ci/check-design.mjs OLD_TERMS가 막고, 화면 문구 검사(check-wording)는 이 줄의 쓰지 않을 말을 세지 않는다.
+  # 화면 문구 검사(check-wording)는 이 줄의 쓰지 않을 말을 세지 않는다. 화면 글의 예전 이름 가운데 일부는 scripts/ci/check-design.mjs의 OLD_TERMS(손으로 적은 목록)가 막는다.
+  # 용어표 「승인 · 반려」 줄의 쓰지 않을 말(수정 요청 · 거절)은 옮기지 않았다.
   - name: "레일"
     en: "Rail"
     kind: screen
@@ -473,7 +474,7 @@ names:
     en: "First steps · Guide card · Here outline"
     kind: screen
     meaning:
-      ko: "시작하기는 처음 켰을 때의 세 단계 안내 쪽(`#/start`), 안내 카드는 그 단계가 실제 화면 위에 띄우는 카드, 「여기」 표시는 누를 곳 테두리. 계정의 「시작 준비」(Getting started)와 다르다"
+      ko: "시작하기는 처음 켰을 때의 세 단계 안내 쪽(#/start), 안내 카드는 그 단계가 실제 화면 위에 띄우는 카드, 「여기」 표시는 누를 곳 테두리. 계정의 「시작 준비」(Getting started)와 다르다"
       en: "First steps is the three-step guide page at first start (#/start). A guide card is the card that a step shows over the real screen. The here outline is the border around the place to click. It is different from \"Getting started\" in Account"
     avoid:
       ko: ["투어", "코치마크", "튜토리얼(화면 글에서)"]
@@ -563,7 +564,7 @@ names:
     en: "Theme"
     kind: screen
     meaning:
-      ko: "피드백을 묶는 주제(`status.yaml`의 `theme`). 프로젝트의 \"주제\"(Topic)와 다르다"
+      ko: "피드백을 묶는 주제(status.yaml의 theme). 프로젝트의 \"주제\"(Topic)와 다르다"
       en: "The topic that groups feedback (theme in status.yaml). It is different from the \"Topic\" of a project"
     avoid:
       ko: ["피드백의 \"주제\""]
@@ -573,7 +574,7 @@ names:
     en: "Subject · Field"
     kind: screen
     meaning:
-      ko: "분류는 라이브러리 나무(`subjects.yaml`), 분야는 프로젝트 · 사람에 붙이는 태그(분류에서 고른다)"
+      ko: "분류는 라이브러리 나무(subjects.yaml), 분야는 프로젝트 · 사람에 붙이는 태그(분류에서 고른다)"
       en: "A subject is the library tree (subjects.yaml). A field is a tag on a project or a person, picked from the subjects"
     avoid:
       ko: []

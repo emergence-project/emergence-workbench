@@ -15,7 +15,7 @@ test('이름 사전: 괄호로 뜻을 단 말 · 한 글자 · 사전의 이름 
   const dict = { names: [entry('허락', ['승인(이 뜻으로)', '동의']), entry('재처리', ['수정', '반려']), entry('수정', ['고침']), entry('버전', ['판', '새 판']), entry('자동으로', ['저절로'])] }
   const r = nameTerms(dict, [{ avoid: '저절로', use: '자동', max: 0 }], { 동의: 1, 반려: 0, 고침: 2, '새 판': 0 })
   assert.deepEqual(r.terms.map((t) => t.avoid), ['동의', '반려', '고침', '새 판'])
-  assert.deepEqual(r.skipped, ['승인(이 뜻으로) [괄호]', '수정 [사전의 이름]', '판 [한 글자]', '저절로 [용어집이 맡음]'])
+  assert.deepEqual(r.skipped, ['승인(이 뜻으로) [괄호]', '수정 [사전의 이름]', '판 [한 글자]', '저절로 [풀어 쓴 말이 맡음]'])
   assert.deepEqual(r.terms[0], { avoid: '동의', use: '허락', max: 1 })
 })
 

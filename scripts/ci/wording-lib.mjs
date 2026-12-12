@@ -10,7 +10,7 @@ export function wordingTerms(dict, maxes) {
 }
 
 /** 사전에서 셀 말과 건너뛸 말을 고른다. 셀 말의 use는 그 말을 avoid에 둔 이름이다(여럿이면 · 로 잇는다).
- *  화면 요소 이름(kind: screen)의 쓰지 않을 말은 세지 않는다: 디자인 검사(check-design.mjs OLD_TERMS)가 맡는다 */
+ *  화면 요소 이름(kind: screen)의 쓰지 않을 말은 세지 않는다: 그 일부를 디자인 검사(check-design.mjs OLD_TERMS)가 막는다 */
 export function nameTerms(dict, terms, maxes) {
   if (!Array.isArray(dict?.names)) throw new Error('docs/names.yaml: names 목록이 없다')
   const names = new Set(dict.names.map((n) => n.name))
@@ -20,7 +20,7 @@ export function nameTerms(dict, terms, maxes) {
   for (const n of dict.names) {
     if (n.kind === 'screen') continue
     for (const avoid of n.avoid.ko) {
-      const why = /[(（]/.test(avoid) ? '괄호' : [...avoid].length < 2 ? '한 글자' : names.has(avoid) ? '사전의 이름' : owned.has(avoid) ? '용어집이 맡음' : undefined
+      const why = /[(（]/.test(avoid) ? '괄호' : [...avoid].length < 2 ? '한 글자' : names.has(avoid) ? '사전의 이름' : owned.has(avoid) ? '풀어 쓴 말이 맡음' : undefined
       if (why) skipped.set(avoid, why)
       else uses.set(avoid, [...(uses.get(avoid) ?? []), n.name])
     }

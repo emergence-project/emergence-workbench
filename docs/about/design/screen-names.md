@@ -3,8 +3,8 @@ id: names
 kind: reference
 title: { ko: 화면 요소 이름, en: Names of screen parts }
 summary:
-  ko: 레일 · 상단바 · 사이드바 · 패널 · 머리줄처럼 화면 요소를 부르는 이름입니다. 정본은 이름 사전 docs/names.yaml의 화면 요소 이름(kind: screen)이고, 이 본문은 pnpm names:about이 그 사전으로 씁니다.
-  en: The names for parts of the screen, such as the rail, top bar, sidebars, panes and header rows. The source is the screen names (kind: screen) in the name dictionary docs/names.yaml; pnpm names:about writes this body from it.
+  ko: 레일 · 상단바 · 사이드바 · 패널 · 머리줄처럼 화면 요소를 부르는 이름입니다. 정본은 이름 사전 docs/names.yaml의 화면 요소 이름이고, 이 본문은 pnpm names:about이 그 사전으로 씁니다.
+  en: The names for parts of the screen, such as the rail, top bar, sidebars, panes and header rows. The source is the screen names in the name dictionary docs/names.yaml; pnpm names:about writes this body from it.
 ---
 <!-- ko -->
 - **레일**: 맨 왼쪽 아이콘 세로 줄(에이전트 · 저장소 | 프로젝트 | 지식 · 논문 · 그림 · 네트워킹 | 아래쪽에 새 버전 · 피드백 · 소개 · 계정 · 설정). 프로젝트 버튼은 진행 중인 것, 지금 연 것, "레일에 보이기"를 켠 것만 보이고 끌어서 순서를 바꿉니다
@@ -30,7 +30,7 @@ summary:
 - **입력란**: 글을 적는 곳
 - **카드 · 만들기 카드**: 모서리가 둥근 상자. 줄 맨 앞의 점선 카드가 만들기 카드
 - **알림**: 잠깐 뜨는 한 줄("지웠습니다 · 되돌리기")
-- **시작하기 · 안내 카드 · 「여기」 표시**: 시작하기는 처음 켰을 때의 세 단계 안내 쪽(`#/start`), 안내 카드는 그 단계가 실제 화면 위에 띄우는 카드, 「여기」 표시는 누를 곳 테두리. 계정의 「시작 준비」(Getting started)와 다르다
+- **시작하기 · 안내 카드 · 「여기」 표시**: 시작하기는 처음 켰을 때의 세 단계 안내 쪽(#/start), 안내 카드는 그 단계가 실제 화면 위에 띄우는 카드, 「여기」 표시는 누를 곳 테두리. 계정의 「시작 준비」(Getting started)와 다르다
 - **기록**: 메모 · 할 일 · 질문 · 하이라이트. 오른쪽 사이드바 "정보 | 기록"
 - **하이라이트**: 고른 글에 네 색을 칠한 것
 - **코멘트**: 연구 내용(노트 · PDF)에 남기는 기록. 앱 화면에 남기는 말은 "피드백"
@@ -39,8 +39,8 @@ summary:
 - **질문 · 중단 · 진행**: 피드백 재답변: 처리를 그대로 두고 묻기 · 물은 것을 하지 않고 끝내기 · 물은 대로 하게 하기
 - **보기로 · 저장**: 보기로는 수정을 마치는 눈 아이콘(노트 · 개념노트 머리줄의 연필 자리, 고친 것은 저절로 저장됨). 저장은 눌러야 저장되는 곳의 주 버튼(기록 입력란, 수정 창)
 - **노트**: 연구노트 · 계산 노트 모두 (예전 블록 노트도 노트 폴더로 합침)
-- **테마**: 피드백을 묶는 주제(`status.yaml`의 `theme`). 프로젝트의 "주제"(Topic)와 다르다
-- **분류 · 분야**: 분류는 라이브러리 나무(`subjects.yaml`), 분야는 프로젝트 · 사람에 붙이는 태그(분류에서 고른다)
+- **테마**: 피드백을 묶는 주제(status.yaml의 theme). 프로젝트의 "주제"(Topic)와 다르다
+- **분류 · 분야**: 분류는 라이브러리 나무(subjects.yaml), 분야는 프로젝트 · 사람에 붙이는 태그(분류에서 고른다)
 - **성격 · 종류**: 성격은 노트(증명 · 계산 …) · 프로젝트(연구 · 업무), 종류는 피드백(디자인 · 버그 · 기능 · 질문)
 <!-- en -->
 - **Rail**: The vertical icon strip at the far left (Agents · Repositories | projects | Knowledge · Papers · Figures · Networking | at the bottom, new version · Feedback · About · Account · Settings). Project buttons show only active projects, the open one and those with "Show on rail"; drag to reorder
