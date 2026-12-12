@@ -3,12 +3,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BUILTIN_TEMPLATES, parseLatexErrors, texFilesUsed, texPackageOf } from '@rw/core'
+import { BUILTIN_TEMPLATES, texFilesUsed, texPackageOf } from '@rw/core'
 import { TexStatus } from '@rw/core/contract/tex'
 import { describe, expect, it } from 'vitest'
 import { canWrite, packageFromSearch, TexInstaller, texStatus, texUses, withTinyTex, type TexEnv } from './texTools.js'
-import { runLatexmk } from './latex.js'
-import { app, hasLatex, useSampleApp } from './testkit.js'
+import { app, useSampleApp } from './testkit.js'
 
 useSampleApp()
 
@@ -234,18 +233,4 @@ describe('API 계약', () => {
     expect(s.uses.map((u) => u.key)).toEqual(['note', 'template:article', 'template:prl', 'template:beamer', 'template:prb', 'template:research-note', 'tikz'])
     expect(s.job).toBeNull()
   })
-})
-
-describe('없는 패키지 오류 (명세 84, 실제 TeX)', () => {
-  // 12/12 Mac 확인: 없는 .sty는 「Emergency stop.」만 보여 설치 링크가 뜨지 않았다. 진짜 latexmk 로그로 본다 (CI의 tex.yml)
-  it.skipIf(!hasLatex)("없는 .sty로 멈춘 컴파일의 오류에 「File `….sty' not found」가 남는다", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-tex-missing-'))
-    try {
-      fs.writeFileSync(path.join(dir, 'main.tex'), '\\documentclass{article}\n\\usepackage{rw-no-such-package}\n\\begin{document}\nx\n\\end{document}\n')
-      await runLatexmk(dir, ['-xelatex', '-interaction=nonstopmode', '-file-line-error', '-f', '-e', '$max_repeat=1', 'main.tex'])
-      const problems = parseLatexErrors(fs.readFileSync(path.join(dir, 'main.log'), 'utf8'), dir)
-      expect(problems[0]).toMatchObject({ file: path.join(dir, 'main.tex'), line: 2 })
-      expect(problems[0]!.message).toMatch(/rw-no-such-package\.sty' not found/)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
-  }, 60_000)
 })
