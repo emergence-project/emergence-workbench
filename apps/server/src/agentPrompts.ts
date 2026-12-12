@@ -58,7 +58,7 @@ export function placeBrief(p: ChatPlace): string {
 
 /** 앱 고치기 대화의 안내 */
 /** 피드백 처리 규칙의 자리 (12/4 D2: 소개 절이 정본, docs/feedback/agent.md는 그 절을 가리킨다) */
-export const FEEDBACK_RULES = 'About section feedback/feedback-rules (apps/web/src/about/feedback/feedback-rules.md; the workbench MCP tool about with section feedback/feedback-rules)'
+export const FEEDBACK_RULES = 'About section feedback/feedback-rules (docs/about/feedback/feedback-rules.md; the workbench MCP tool about with section feedback/feedback-rules)'
 
 export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean } & Guided): string {
   const claude = !o.agent || o.agent === 'claude-code'

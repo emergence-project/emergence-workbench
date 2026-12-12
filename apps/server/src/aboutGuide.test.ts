@@ -31,6 +31,7 @@ describe('에이전트에게 건네는 소개 (11/27 aboutGuide)', () => {
     expect(note('apps/web/src/App.tsx') ?? '').not.toContain('(building/pull-requests)')
     expect(note('apps/server/src/routes/agentEdits.ts')).toBeUndefined()
     expect(note('apps/web/src/about/project/edits.md')).toBeUndefined()
+    expect(note('docs/about/project/edits.md')).toBeUndefined()
     expect(note('/elsewhere/x.ts')).toBeUndefined()
     expect(aboutNotifier(root)('apps/server/src/routes/agentEdits.ts')).toContain('(project/edits)')
   })
