@@ -100,6 +100,7 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 /* 안내는 상자 없는 한 줄 (11/30 시안 H-3: 점선은 만들기 · 놓는 곳의 모양) */
 .record-archive-tidy { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); font-size: var(--fs-xs); }
 .record-archive-tidy .btn { flex: none; }
+.record-archive-error { margin-top: var(--sp-2); font-size: var(--fs-xs); }
 .record-archive-row { margin-bottom: var(--sp-2); }
 .record-archive-row .kcard-body { font-size: var(--fs-sm); }
 /* 검색에서 고른 보관 기록 (11/29): 잠깐 표시 */
