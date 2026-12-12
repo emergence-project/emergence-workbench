@@ -2,7 +2,7 @@ import { SubjectNames, SubjectPicker, useSubjects, LibrarySubjectSide } from './
 import { subjectsApi, matchesSubject } from './api/subjects'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { figuresApi, LIBRARY_SCOPE, type FigureList, type FigureRow } from './api'
-import { FIGURES_CHANGED, forgetFigures, useFigureList, useFigureListState } from './figureEmbed'
+import { FIGURES_CHANGED, embedOf, forgetFigures, useFigureList, useFigureListState } from './figureEmbed'
 import { Card } from './parts/Card'
 import { CardGrid } from './parts/CardGrid'
 import { AddRow } from './parts/AddRow'
@@ -475,7 +475,7 @@ function FigureSide({ fig, data, onSaved }: { fig: FigureRow | undefined; data: 
  * 그림 정보 (11/30 문서 정보 칸 한 양식, 사용자 결정 「화면 결정 모음」 8d–8f):
  * 맨 위 공통 절 「기본정보」(이름 · 종류 = 원본 종류 · 상태 = 그림으로 못 바꾼 tikz일 때만 · 파일 · 고친 때. 그림은 본문에 큰 제목이 없어 이름을 보인다),
  * 그 아래 그림만의 절 「그림」(설명 · 저장 위치 · 분류, 한 줄 값이라 접지 않음)과 목록인 「쓰는 노트」(접는 절).
- * 복사(노트에 넣는 글 ![[이름]]) · 원본 수정 · Finder에서 보기는 파일 칸 안. 빈 칸은 숨기고, 연필을 켜면 이름 · 설명 입력란과 분류 고르기가 열린다.
+ * 복사(노트에 넣는 글 ![[파일 이름]], embedOf) · 원본 수정 · Finder에서 보기는 파일 칸 안. 빈 칸은 숨기고, 연필을 켜면 이름 · 설명 입력란과 분류 고르기가 열린다.
  * 이름 · 설명은 저장 · 연필 끄기로 저장하는 초안(figDrafts)이고, 분류는 고르는 즉시 저장한다 — 둘이 섞이지 않게 고치는 동안 그 차이를 한 줄로 알린다.
  */
 function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSave, onCancel, onSaved }: {
@@ -483,7 +483,7 @@ function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSa
   onName(v: string): void; onDesc(v: string): void; onSave(): void; onCancel(): void; onSaved(m: string): void
 }) {
   const { tree } = useSubjects()
-  const embed = `![[${fig.name}]]`
+  const embed = embedOf(fig)
   const run = (f: () => Promise<unknown>) => { void f().catch((e: Error) => onSaved(e.message)) }
   // 고친 때: 그림 파일(mtime)이나 figures.yaml(hash)이 바뀌면 다시 받는다
   const last = useLastChange(`${fig.id}|${fig.mtime}|${fig.subjectsHash}`, () => figuresApi.lastChange(fig.id))

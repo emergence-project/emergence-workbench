@@ -90,7 +90,7 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
     const items = ranked.slice(0, 20).map(({ key, title, author, year }) => ({ key, title, author, year }))
     return { items }
   })
-  /** 개념노트 그림 (concepts/attachments/) */
+  /** 개념노트 그림 (concepts/attachments/ 먼저, 없으면 라이브러리 어디서든 파일 이름으로) */
   app.get<{ Querystring: { name: string } }>('/api/concepts/asset', async (req, reply) => {
     const file = conceptAsset(registry.libraryPath, String(req.query.name ?? ''))
     if (!file) return reply.status(404).send({ error: t('그림을 찾지 못함', 'Figure not found') })
