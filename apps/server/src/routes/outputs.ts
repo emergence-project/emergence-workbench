@@ -7,7 +7,7 @@ import * as C from '@rw/core/contract/outputs'
 import { parseBody, replies } from '../contract.js'
 import { git, GIT_TIMEOUT } from '../git.js'
 import { contentTypeOf, openWithSystem, revealInFinder } from '../materials.js'
-import { addOutput, deleteOutput, listOutputs, outputFile, outputInbox, patchOutput, readOutput } from '../outputs.js'
+import { addOutput, deleteOutput, editOutputText, listOutputs, outputFile, outputInbox, patchOutput, readOutput } from '../outputs.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
@@ -41,6 +41,11 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   app.patch<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOne), async (req): Promise<C.OutputOne> => {
     const b = parseBody(C.OutputPatchBody, req.body)
     return { output: patchOutput(wbOf(req.params.rid), req.params.oid, b, agentOf(req) === null, lib(req.params.rid)) }
+  })
+  /** 앱 안 편집기로 지금 판 고치기 (사용자만, 명세 92): { baseHash, text }. 「나」의 새 판이 된다 */
+  app.put<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid/text', replies(C.OutputOne), async (req): Promise<C.OutputOne> => {
+    const b = parseBody(C.OutputTextBody, req.body)
+    return { output: editOutputText(wbOf(req.params.rid), req.params.oid, b, agentOf(req) === null, lib(req.params.rid)) }
   })
   /** 삭제 (사용자가 확인 창에서 누를 때만, 근거로 쓰이면 거절): { baseHash } */
   app.delete<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOk), async (req): Promise<C.OutputOk> => {
