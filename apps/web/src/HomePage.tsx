@@ -293,7 +293,7 @@ function ProjectRow(p: ProjectRowData) {
  */
 type ProjectCardProps = (ProjectRowData & { preview?: false }) | (
   Pick<ProjectRowData, 'r' | 'question' | 'image' | 'last' | 'error'>
-  & Partial<Pick<ProjectRowData, 'mark' | 'issues' | 'tasks' | 'edits' | 'records' | 'problems' | 'sync'>>
+  & Partial<Pick<ProjectRowData, 'mark' | 'issues' | 'tasks' | 'edits' | 'records' | 'problems' | 'reviews' | 'sync'>>
   & { preview: true; pc?: string }
 )
 
