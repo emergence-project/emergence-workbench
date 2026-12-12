@@ -273,7 +273,7 @@
     },
     {
       "id": "branch-name",
-      "rule": "브랜치 이름은 claude/… · codex/…",
+      "rule": "브랜치 이름은 claude/… · codex/… (Dependabot은 dependabot/…)",
       "where": ".github/workflows/ci.yml",
       "kind": "format",
       "since": "2026-11-27",
@@ -285,7 +285,7 @@
       "audience": "fixes",
       "enforce": "code",
       "en": {
-        "rule": "Branch names are claude/… or codex/…",
+        "rule": "Branch names are claude/… or codex/… (Dependabot uses dependabot/…)",
         "why": "To tell who made a branch",
         "where": ".github/workflows/ci.yml",
         "note": "The machine catches it at no cost"
