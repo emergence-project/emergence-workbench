@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
 import { readAiKey } from './aiKey.js'
 import { questionRunner } from './ask.js'
-import { accessibleCodexModel, codexAsk, codexStatus, codexTriple, installCodex, ownCodexBin, REGISTRY, unsupportedModel } from './codexCli.js'
+import { accessibleCodexModel, codexAsk, codexStatus, codexTriple, installCodex, ownCodexBin, REGISTRY, unsupportedModel, versionOf } from './codexCli.js'
 
 const tmps: string[] = []
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-codex-')); tmps.push(d); return d }
@@ -155,5 +155,20 @@ exit 1
       expect(readAiKey(configDir)).toEqual({ provider: 'chatgpt', key: '' })
       expect(await questionRunner(configDir)({ cwd: tmp(), prompt: '질문' })).toBe('글 없이 답함')
     } finally { await app.close() }
+  })
+})
+
+describe('versionOf', () => {
+  it('실패는 1분만 기억해 다시 묻고, 성공한 버전은 기억한다', () => {
+    const bin = path.join(tmp(), 'codex')
+    const mark = bin + '.ok'
+    fs.writeFileSync(bin, `#!/bin/sh\n[ -f "${mark}" ] && { echo "codex-cli 1.2.3"; exit 0; }\nexit 1\n`, { mode: 0o755 })
+    const t = 1_000_000
+    expect(versionOf(bin, t)).toBeUndefined()
+    fs.writeFileSync(mark, '')
+    expect(versionOf(bin, t + 30_000)).toBeUndefined()
+    expect(versionOf(bin, t + 61_000)).toBe('codex-cli 1.2.3')
+    fs.rmSync(mark)
+    expect(versionOf(bin, t + 999_000)).toBe('codex-cli 1.2.3')
   })
 })

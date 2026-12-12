@@ -20,6 +20,12 @@ export function shownSlot(slots: RightMode[], chosen: RightMode): RightMode | nu
   return slots.includes(chosen) ? chosen : slots.includes('info') ? 'info' : slots[0] ?? null
 }
 
+/** 지금 오른쪽 사이드바에 보이는 칸: 닫혀 있거나 보일 것이 없으면 null (사이드바 에이전트 줄의 켠 모양, 명세 59) */
+export function useRightShown(): RightMode | null {
+  const slots = useRightSlots(), chosen = useRightMode(), hidden = useRightHidden()
+  return slots && !hidden ? shownSlot(slots, chosen) : null
+}
+
 /**
  * 오른쪽 레일 (11/28 사용자 결정 「왼쪽은 어디, 오른쪽은 열린 것의 어느 면」): 버튼 하나가 오른쪽 사이드바의 칸 하나다.
  * 왼쪽 레일은 장소를 고르고 왼쪽 사이드바 · 가운데만 바꾼다. 오른쪽 레일은 가운데에 열린 것의 면(에이전트 대화 · 정보 · 기록 · 수정 검토)을 고르고 오른쪽 사이드바만 바꾼다.

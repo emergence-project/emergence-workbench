@@ -39,6 +39,8 @@ import { relayPrompt, relayTag } from './agentRelay.js'
 export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { packFile } from './agentTidy.js'
 export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, TASKS_MS, rowOf, type AgentChatsDeps, type Stored } from './agentChatsBase.js'
+import { inList } from './agentChatsList.js'
+export { inList } from './agentChatsList.js'
 import { CHECK_EVERY_MS, INTERRUPT_MS, LIVE, MAX_TEXT, type SendBody, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
 import { AgentChatsRun } from './agentChatsRun.js'
 
@@ -46,9 +48,10 @@ import { AgentChatsRun } from './agentChatsRun.js'
 const USAGE_COMMAND = /^\/usage$/
 
 export class AgentChats extends AgentChatsRun {
-  list(rid?: string): ChatRow[] {
+  /** also: 이 프로젝트를 함께 보는 대화(scope.also)도 넣는다 (에이전트 칸 목록, 명세 59) */
+  list(rid?: string, also = false): ChatRow[] {
     const at = new Map(this.queue.map((q, i) => [q.id, i + 1])) // 줄 선 차례 (목록의 「대기 n번째」)
-    return [...this.chats.values()].filter((c) => !rid || c.rid === rid).sort((a, b) => b.updated.localeCompare(a.updated)).map((c) => ({ ...rowOf(c), ...(c.state === 'queued' && at.has(c.id) && { queue: at.get(c.id) }) }))
+    return [...this.chats.values()].filter((c) => inList(c, rid, also)).sort((a, b) => b.updated.localeCompare(a.updated)).map((c) => ({ ...rowOf(c), ...(c.state === 'queued' && at.has(c.id) && { queue: at.get(c.id) }) }))
   }
   get(id: string): Chat {
     return wireOf(this.must(id))
