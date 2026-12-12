@@ -229,7 +229,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 대화를 서버에서 (chatPlace.ts): 이 컴퓨터의 대화는 서버로 넘기지 않고, 서버 목록에 「이 맥」으로 더한다
   setLocalChats(app, { has: (id) => { try { chats.get(id); return true } catch { return false } }, list: (rid, also) => chats.list(rid, also) })
   // also=1: 이 프로젝트를 함께 보는 대화도 (에이전트 칸, 명세 59)
-  app.get<{ Querystring: { rid?: string; also?: string } }>('/api/agent-chats', replies(C.ChatList), async (req): Promise<C.ChatList> => ({ chats: chats.listAll(req.query.rid || undefined, req.query.also === '1'), limit: chats.limit, app: chats.app, ...(chats.otherApps.length && { apps: chats.otherApps }), handOff: chats.handOffOk }))
+  app.get<{ Querystring: { rid?: string; also?: string } }>('/api/agent-chats', replies(C.ChatList), async (req): Promise<C.ChatList> => ({ chats: chats.listAll(req.query.rid || undefined, req.query.also === '1'), limit: chats.limit, app: chats.app, ...(chats.otherApps.length && { apps: chats.otherApps }), handOff: chats.handOffOk, ...(ctx.opts.appPush?.push === false && { locked: ctx.opts.appPush.repo }) }))
 
   /** 고를 수 있는 모델 (맥의 Claude Code에게 물어 30분 기억, 못 띄우면 빈 목록) */
   // 저장소 스킬은 그 대화가 받는 것과 같은 곳에서 (agentChatsRun.ts skillsRepo): 앱 고치기는 앱 저장소(작업 폴더도 같은 스킬), 중앙 · 토론은 받지 않는다
