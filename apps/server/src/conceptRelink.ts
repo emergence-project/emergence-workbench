@@ -19,6 +19,7 @@ import { t } from './i18n.js'
  * - 바꾸기는 라이브러리 개념노트(.md)만. 프로젝트 노트는 세기만 하고 그대로 둔다.
  * - [[old]] → [[새 제목|old]], [[old|별칭]] → [[새 제목|별칭]], [[old#절]] → [[새 제목#절|old]]. 머리말 related의 old도 새 제목으로.
  * - 잠긴 노트는 건너뛴다. 「확인함」(checked.hash)은 다시 적지 않는다: 본문이 바뀌면 「확인 뒤 고침」이 된다.
+ * - 옛 이름이 그 노트 자신의 별칭이면(제목 바꾸기, 명세 58) 바꾼다. 다른 노트의 이름이면 바꾸지 않는다.
  * - 화면이 읽을 때 받은 {id: hash}를 쓰기 전에 모두 대 보고, 하나라도 다르면 아무것도 쓰지 않는다 (409).
  */
 
@@ -108,7 +109,8 @@ export function relinkConcepts(lib: string | undefined, index: ConceptIndex | nu
   index?.refresh(true)
   const hit = index?.resolve(title)
   if (hit && hit.id !== input.to) throw new WorkbenchError(400, t(`[[${title}]]은 다른 노트(${hit.id})를 가리켜 바꾸지 않음`, `[[${title}]] points to another note (${hit.id})`))
-  if (index?.resolve(input.from)) throw new ConflictError(t(`그 사이 「${input.from}」 노트가 생겨 바꾸지 않았습니다. 다시 열어 주세요`, `A note named "${input.from}" now exists, so nothing was changed. Open it again`), '')
+  const was = index?.resolve(input.from)
+  if (was && was.id !== input.to) throw new ConflictError(t(`그 사이 「${input.from}」 노트가 생겨 바꾸지 않았습니다. 다시 열어 주세요`, `A note named "${input.from}" now exists, so nothing was changed. Open it again`), '')
   // 쓰기 전에 모두 대 본다: 하나라도 그 사이 바뀌었으면 아무것도 쓰지 않는다
   const read: { id: string; file: string; raw: string }[] = []
   for (const [id, hash] of Object.entries(input.notes)) {
