@@ -15,6 +15,25 @@ test('화면 파일을 가른다', () => {
   assert.equal(fragmentPr('apps/web/src/about/project/flow.tsx'), undefined)
 })
 
+test('절 파일은 docs/about/에 있고, 원칙 쪽만 apps/web/src/about/에 남았다 (12/12 명세 26 PR 4)', () => {
+  assert.ok(isAboutText('docs/about/project/flow.md'))
+  assert.ok(isAboutText('apps/web/src/about/principles/working-principles.md'))
+  assert.ok(!isAboutText('docs/repo-format.md'))
+  assert.ok(!isScreenFile('docs/about/project/flow.md'))
+  assert.equal(sectionOf('docs/about/project/flow.md'), 'project/flow')
+  assert.equal(sectionOf('apps/web/src/about/principles/working-principles.md'), 'principles/working-principles')
+  assert.equal(sectionOf('docs/repo-format.md'), undefined)
+  // 옮기기 전 이력의 옛 자리와 새 자리가 같은 절로 모인다
+  const history = [
+    { files: ['apps/web/src/FlowView.tsx', 'apps/web/src/about/project/flow.md'] },
+    { files: ['apps/web/src/FlowView.tsx', 'docs/about/project/flow.md'] },
+  ]
+  assert.deepEqual(sectionsFor(['apps/web/src/FlowView.tsx'], history), ['project/flow'])
+  const [r] = aboutReminders({ files: ['apps/web/src/FlowView.tsx'], messages: '', history, ext: (s) => (s === 'project/flow' ? '.md' : '.tsx') })
+  assert.match(r ?? '', /함께 고쳐 온 소개 절: docs\/about\/project\/flow\.md/)
+  assert.deepEqual(aboutReminders({ files: ['apps/web/src/FlowView.tsx', 'docs/about/project/flow.md'], messages: '', history }), [])
+})
+
 test('화면만 바꾼 PR은 막지 않고, 함께 고쳐 온 소개 절을 짚어 알린다 (11/27)', () => {
   const files = ['apps/web/src/FlowView.tsx']
   assert.deepEqual(checkAbout({ files, messages: '흐름 고침', aboutSource: '', pr: 5 }), [])
@@ -59,8 +78,8 @@ test('구현(code:)으로 적은 절을 먼저 짚는다 (11/27)', () => {
   assert.deepEqual(sectionsByCode(['apps/server/src/agentEditsDiff.ts'], code, match), ['project/edits'])
   const ext = (s) => (s === 'project/edits' ? '.md' : '.tsx')
   const [r] = aboutReminders({ files: ['apps/server/src/agentEditsDiff.ts'], messages: '', code, match, ext })
-  assert.match(r ?? '', /구현으로 적은 소개 절: apps\/web\/src\/about\/project\/edits\.md/)
-  assert.deepEqual(aboutReminders({ files: ['apps/server/src/agentEditsDiff.ts', 'apps/web/src/about/project/edits.md'], messages: '', code, match, ext }), [])
+  assert.match(r ?? '', /구현으로 적은 소개 절: docs\/about\/project\/edits\.md/)
+  assert.deepEqual(aboutReminders({ files: ['apps/server/src/agentEditsDiff.ts', 'docs/about/project/edits.md'], messages: '', code, match, ext }), [])
   assert.deepEqual(aboutReminders({ files: ['apps/server/src/agentEdits.test.ts'], messages: '', code, match, ext }), [])
 })
 
@@ -69,7 +88,7 @@ test('구현으로 적은 절과 함께 고쳐 온 절을 함께 짚는다', () 
   const match = (g, f) => g === f
   const history = [{ files: ['apps/web/src/Sidebar.tsx', 'apps/web/src/about/project/screen-layout.tsx'] }]
   const [r] = aboutReminders({ files: ['apps/web/src/Problems.tsx', 'apps/web/src/Sidebar.tsx'], messages: '', history, code, match, ext: () => '.md' })
-  assert.match(r ?? '', /구현으로 적은 소개 절: apps\/web\/src\/about\/project\/flow\.md\. 이 화면 파일과 함께 고쳐 온 소개 절: apps\/web\/src\/about\/project\/screen-layout\.md/)
+  assert.match(r ?? '', /구현으로 적은 소개 절: docs\/about\/project\/flow\.md\. 이 화면 파일과 함께 고쳐 온 소개 절: docs\/about\/project\/screen-layout\.md/)
 })
 
 test('새 양식 절은 지킬 것 · 범위 밖 줄만 보인다 (12/7)', () => {
@@ -88,7 +107,7 @@ test('새 양식 절은 지킬 것 · 범위 밖 줄만 보인다 (12/7)', () =>
   const both = aboutReminders({ files: ['apps/web/src/Problems.tsx', 'apps/web/src/Edits.tsx'], messages: '', code, match, ext, guards })
   assert.equal(both.length, 2)
   const [b0 = ''] = both
-  assert.match(b0, /구현으로 적은 소개 절: apps\/web\/src\/about\/project\/edits\.md\. 설명이 달라졌으면/)
+  assert.match(b0, /구현으로 적은 소개 절: docs\/about\/project\/edits\.md\. 설명이 달라졌으면/)
   assert.doesNotMatch(b0, /flow\.md/)
   // 함께 고쳐 온 절이 새 양식이어도 줄만 보인다
   const history = [{ files: ['apps/web/src/Sidebar.tsx', 'apps/web/src/about/project/flow.md'] }]
