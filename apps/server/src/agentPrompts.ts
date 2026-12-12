@@ -5,8 +5,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Attach, Chat, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
-import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
-import { alwaysAskBrief } from '@rw/core'
+import { APP_RID, CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
+import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
 import { t } from './i18n.js'
@@ -139,6 +139,16 @@ export const OWN_OUTPUT_BRIEF = 'Read saved tool output files (…/tool-results/
 /** 격리 설정은 넣었지만 이 컴퓨터가 격리를 띄우지 못하는 대화에 알리는 한 줄 (12/1): 루프백 curl 은 판정이 돌리기 전에 거절한다(agentLoopback) */
 export const SANDBOX_BRIEF = 'Shell commands here run inside an OS sandbox that cannot connect to this computer (localhost, 127.0.0.1, any port; the user cannot allow it): do not curl the app\'s own API or other local services, and do not retry in another form. Read app data with the workbench MCP tools.'
 
+/** 프로젝트의 목록을 만드는 곳 (명세 87 PR 1): 서버가 띄울 때 routes/agentChats.ts가 건다. 걸지 않으면(시험) 넣지 않는다 */
+let contextOf: ((rid: string) => string) | undefined
+export function useProjectContext(f: ((rid: string) => string) | undefined): void { contextOf = f }
+/** 프로젝트 · 주제 · 노트 범위의 대화만. 중앙 · 토론 · 라이브러리 대화는 뺀다 */
+function contextLines(o: { rid: string; scope: ChatScope }): string[] {
+  if (!contextOf || [CENTRAL_RID, DEBATE_RID, LIBRARY_RID].includes(o.rid) || !['project', 'topic', 'note'].includes(o.scope.kind)) return []
+  const text = contextOf(o.rid)
+  return text ? [text] : []
+}
+
 /** boxed = 이 컴퓨터가 OS 격리를 띄울 수 있다(agentIsolation sandboxReady): Claude 연구 · 지식 대화의 명령은 격리 안에서 묻지 않고 돈다 (12/2, agentSandbox boxedBash) */
 export function briefFor(o: { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean } & Guided): string {
   const claude = !o.agent || o.agent === 'claude-code'
@@ -156,6 +166,8 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
     o.guide
       ? `${GUIDE_AT_END}. Start with the workbench MCP tool project_status; rules gives the safety rules, the longer rules (part) and another project's rules (project). Keep reads short and read more only when needed.`
       : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`,
+    // 그 프로젝트의 노트 · 논문 · 개념노트 이름 (명세 87 PR 1, projectContext.ts): 묻지 않아도 무엇이 있는지 안다
+    ...contextLines(o),
     // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
     ...(o.write === 'read' || boxed ? [] : [alwaysAskBrief()]),
   ]
