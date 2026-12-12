@@ -124,8 +124,8 @@ export function NoteCitesPortal({ active, count, children }: { active: boolean; 
 }
 
 /** 본문의 인용 표시 (.ob-cite). data-keys는 빈칸으로 나눈 키 */
-const citeEls = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('.ob-cite')]
-const keysOf = (el: HTMLElement) => (el.getAttribute('data-keys') ?? '').split(' ').filter(Boolean)
+const citeEls = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>('.ob-cite')]
+const keysOf = (el: Element) => (el.getAttribute('data-keys') ?? '').split(' ').filter(Boolean)
 
 /** 본문에서 그 키의 i번째 인용으로 내려 잠깐 표시한다 */
 export function revealCite(root: HTMLElement | null, key: string, i: number) {
@@ -136,24 +136,34 @@ export function revealCite(root: HTMLElement | null, key: string, i: number) {
 }
 
 /**
- * 본문 화면에 지금 보이는 인용 키를 알린다 (인용 목록의 파란 점). active일 때만, 본문이 다시 그려지면 다시 센다
+ * 본문 화면에 지금 보이는 인용 키를 알린다 (인용 목록의 파란 점). active일 때만, 본문이 다시 그려지면 다시 센다.
+ * container는 인용을 담은 본문이고 스크롤 칸이 아니어도 된다: 개념노트는 옆 칸이 붙으면 .cn-body가, 아니면 .kn-read가 스크롤된다
  */
-export function useCitesInView(scroller: RefObject<HTMLElement | null>, active: boolean) {
+export function useCitesInView(container: RefObject<HTMLElement | null>, active: boolean) {
   useEffect(() => {
-    const root = scroller.current
+    const root = container.current
     if (!active || !root || typeof IntersectionObserver === 'undefined') return
-    const seen = new Set<HTMLElement>()
-    const publish = () => setVisibleCites([...seen].flatMap(keysOf))
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) { if (!(e.target instanceof HTMLElement)) continue; if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target) }
-      publish()
-    }, { root })
-    const watch = () => { io.disconnect(); seen.clear(); citeEls(root).forEach((el) => io.observe(el)); publish() }
-    watch()
-    // 본문은 나중에 그려지거나(수식 · 그림) 다시 그려진다
-    let timer: number | undefined
-    const mo = new MutationObserver(() => { window.clearTimeout(timer); timer = window.setTimeout(watch, 150) })
-    mo.observe(root, { childList: true, subtree: true })
-    return () => { io.disconnect(); mo.disconnect(); window.clearTimeout(timer); setVisibleCites([]) }
-  }, [scroller, active])
+    return watchCites(root, setVisibleCites)
+  }, [container, active])
+}
+
+/**
+ * 보이는 인용을 지켜본다. 기준은 화면(root 없음)이다: 브라우저가 조상의 스크롤 칸으로 잘라 보이는 부분만 센다.
+ * 그래서 어느 조상이 스크롤되든(개념노트의 두 배치, 프로젝트 노트) 같다. 숨은 탭의 본문은 보이지 않는다고 센다
+ */
+export function watchCites(container: ParentNode & Node, publish: (keys: string[]) => void,
+  IO: typeof IntersectionObserver = IntersectionObserver, MO: typeof MutationObserver = MutationObserver): () => void {
+  const seen = new Set<Element>()
+  const tell = () => publish([...seen].flatMap(keysOf))
+  const io = new IO((entries) => {
+    for (const e of entries) { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target) }
+    tell()
+  })
+  const watch = () => { io.disconnect(); seen.clear(); citeEls(container).forEach((el) => io.observe(el)); tell() }
+  watch()
+  // 본문은 나중에 그려지거나(수식 · 그림) 다시 그려진다
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const mo = new MO(() => { clearTimeout(timer); timer = setTimeout(watch, 150) })
+  mo.observe(container, { childList: true, subtree: true })
+  return () => { io.disconnect(); mo.disconnect(); clearTimeout(timer); publish([]) }
 }

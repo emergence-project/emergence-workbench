@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 // 이력 보기 상태는 이 시험에서 늘 꺼 둔다 (서버 그리기에는 그 저장소의 서버 값이 없다)
 vi.mock('./NoteHistory', () => ({ useNoteHistory: () => ({ on: false, picked: [] }), setNoteHistory: () => {} }))
 import { InfoViewTabs, InfoViews, LinkGroup } from './InfoViews'
-import { NoteCites, citeLines, type CiteItem } from './NoteCites'
+import { NoteCites, citeLines, watchCites, type CiteItem } from './NoteCites'
 import { setInfoView } from './noteScreen'
 
 const item = (key: string, num: number, label: string, year?: string): CiteItem => ({ key, num, label, sortAuthor: label, year, title: `Title of ${key}` })
@@ -54,5 +54,28 @@ describe('인용한 논문 목록', () => {
   })
   it('인용한 줄은 1부터 센다', () => {
     expect(citeLines('a\nsee [@kim2021]\nb\n[@lee; @kim2021]', 'kim2021')).toEqual([2, 4])
+  })
+})
+
+describe('지금 보이는 인용 (파란 점)', () => {
+  // DOM이 없는 시험이라 본문 · 관찰자를 흉내 낸다
+  const cite = (keys: string) => ({ getAttribute: (n: string) => (n === 'data-keys' ? keys : null) })
+  const els = [cite('kim2021'), cite('lee2019 kim2021'), cite('park2020')]
+  const body = { querySelectorAll: () => els }
+  let options: IntersectionObserverInit | undefined
+  let fire: (entries: { target: unknown; isIntersecting: boolean }[]) => void = () => {}
+  class FakeIO { constructor(cb: typeof fire, o?: IntersectionObserverInit) { fire = cb; options = o } observe() {} disconnect() {} }
+  class FakeMO { observe() {} disconnect() {} }
+  it('스크롤 칸이 아니라 화면을 기준으로 보고, 보이는 인용의 키를 알린다', () => {
+    const told: string[][] = []
+    const stop = watchCites(body as never, (k) => told.push(k), FakeIO as never, FakeMO as never)
+    // root를 주지 않는다: 어느 조상이 스크롤되든 브라우저가 그 칸으로 잘라 센다 (높이 0인 .kn-read를 기준으로 삼던 버그)
+    expect(options?.root).toBeUndefined()
+    fire([{ target: els[0], isIntersecting: true }, { target: els[1], isIntersecting: true }])
+    expect(told.at(-1)).toEqual(['kim2021', 'lee2019', 'kim2021'])
+    fire([{ target: els[0], isIntersecting: false }])
+    expect(told.at(-1)).toEqual(['lee2019', 'kim2021'])
+    stop()
+    expect(told.at(-1)).toEqual([])
   })
 })
