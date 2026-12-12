@@ -59,10 +59,15 @@ Agent rules live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents).
 ## What you need
 
 - **A Mac** running macOS (Apple silicon or Intel). One Mac is enough: the features for using several computers together (a home server over Tailscale, device management) are optional, and you can leave them alone.
-- **A Claude account** (a Claude Pro or Max subscription, or an Anthropic Console account) for the agent conversations. The app brings the Claude Code engine it runs with, and uses the Claude Code sign-in of this Mac: if you use [Claude Code](https://claude.com/claude-code) already, there is nothing to do; otherwise install it and sign in once (`claude`, then `/login`), or add an account inside the app (Settings › Agents › Agent accounts and devices › ＋ Add account).
+- **One AI account** for the agent conversations. Any one of these is enough, and you connect it inside the app (Settings › Agents › Agent accounts and devices):
+  - a **ChatGPT** account: "Connect ChatGPT" downloads Codex and signs you in through the browser;
+  - a **Gemini API key** from Google AI Studio, pasted in under API keys;
+  - a **Claude** API key or Anthropic Console account (＋ Add account), or the Claude Code sign-in this Mac already has if you use [Claude Code](https://claude.com/claude-code).
+
+  The central conversation, the feedback checks and Plan mode run on Claude only; everything else works with any of the three.
 - **git**: `xcode-select --install` installs it with the Xcode Command Line Tools if `git --version` does not answer.
 - **Node.js 22** (22.x exactly; the repository's `engines` field) and **pnpm**. With [Homebrew](https://brew.sh): `brew install node@22 pnpm`, then put Node 22 first on your `PATH` as Homebrew suggests (`node -v` should print v22).
-- Optional: **TeX** (MacTeX or TinyTeX with `latexmk` and `xelatex`) to compile notes and manuscripts to PDF, and **Codex** for a second agent.
+- Optional: **TeX** (MacTeX or TinyTeX with `latexmk` and `xelatex`) to compile notes and manuscripts to PDF, and a second AI account to compare agents.
 
 ## Install and run
 
@@ -83,9 +88,9 @@ Open <http://127.0.0.1:5174> in your browser. `Ctrl-C` in the terminal stops the
 
 The app starts empty: it reads your settings from `~/.config/research-workspace/` (created on first run) and touches nothing else until you point it at a folder.
 
-1. **Getting started.** The Account page (the account button at the bottom of the left rail; Home shows a Getting started card while something is left) lists three steps: the name and email for commits, your name and affiliation, and a first project.
+1. **Getting started.** The Account page (the account button at the bottom of the left rail; Home shows a Getting started card while something is left) lists four steps: the name and email for commits, your name and affiliation, an AI connection, and a first project.
 2. **A first project.** "＋ Register project" on Home starts a new research repository, clones one from GitHub, or registers a folder already on this Mac. The app adds `workbench/` and leaves the rest of the repository as it is.
-3. **Agents.** Settings › Agents › Agent accounts and devices shows whether Claude is signed in on this Mac ("Not signed in" means: run `claude` in a terminal and `/login`, or use ＋ Add account). Then open a note, select a passage and leave a question, or start a conversation on the Agents screen.
+3. **Agents.** The AI connection step links to Settings › Agents › Agent accounts and devices, which shows each agent and whether it is signed in. Connect one there (ChatGPT, a Gemini API key, or a Claude account), and pick the agent new conversations start with under Settings › Agents › Conversation defaults. Then open a note, select a passage and leave a question, or start a conversation on the Agents screen.
 
 Nothing is sent to the maintainers unless you press **Send to maintainer** on the Feedback screen ([PRIVACY.md](PRIVACY.md)). A new install starts in English; change it to Korean (or to follow the system) in Settings › Display › Language.
 
@@ -189,10 +194,15 @@ Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원�
 ### 필요한 것
 
 - **맥** (macOS, 애플 실리콘 · 인텔). 맥 한 대면 됩니다. 여러 컴퓨터를 함께 쓰는 기능(Tailscale로 잇는 집 서버, 기기 관리)은 선택이고 건드리지 않아도 됩니다.
-- **Claude 계정** (Claude Pro · Max 구독 또는 Anthropic Console 계정): 에이전트 대화에 씁니다. 앱은 돌릴 Claude Code 엔진을 함께 받고, 이 맥의 Claude Code 로그인을 씁니다. [Claude Code](https://claude.com/claude-code)를 이미 쓰고 있으면 할 일이 없고, 아니면 깔고 한 번 로그인하거나(`claude` 실행 뒤 `/login`), 앱 안에서 계정을 더합니다(설정 › 에이전트 › 에이전트 계정과 기기관리 › ＋ 계정 추가).
+- **AI 계정 하나**: 에이전트 대화에 씁니다. 아래 가운데 하나면 되고, 앱 안에서 잇습니다(설정 › 에이전트 › 에이전트 계정과 기기관리).
+  - **ChatGPT** 계정: 「ChatGPT로 연결」이 Codex를 받고 브라우저로 로그인합니다.
+  - **Gemini API 키**: Google AI Studio에서 받은 키를 API 키 칸에 넣습니다.
+  - **Claude** API 키나 Anthropic Console 계정(＋ 계정 추가). [Claude Code](https://claude.com/claude-code)를 이미 쓰고 있으면 이 맥의 로그인을 그대로 씁니다.
+
+  중앙 대화 · 피드백 점검 · 계획 모드는 Claude로만 돌고, 나머지는 셋 다 됩니다.
 - **git**: `git --version`이 답하지 않으면 `xcode-select --install`(Xcode 명령줄 도구)로 깝니다.
 - **Node.js 22**(22.x만, 저장소의 `engines`)와 **pnpm**. [Homebrew](https://brew.sh)가 있으면 `brew install node@22 pnpm` 뒤 Homebrew가 알려 주는 대로 Node 22를 `PATH` 앞에 둡니다(`node -v`가 v22).
-- 선택: PDF 컴파일용 **TeX**(MacTeX 또는 TinyTeX, `latexmk` · `xelatex`), 두 번째 에이전트 **Codex**.
+- 선택: PDF 컴파일용 **TeX**(MacTeX 또는 TinyTeX, `latexmk` · `xelatex`), 에이전트를 견줘 볼 두 번째 AI 계정.
 
 ### 설치와 실행
 
@@ -213,9 +223,9 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 
 앱은 빈 상태로 시작합니다. 설정은 `~/.config/research-workspace/`(처음 켤 때 생김)에서 읽고, 내가 폴더를 알려 주기 전에는 다른 곳을 건드리지 않습니다.
 
-1. **시작 준비.** 계정 화면(왼쪽 레일 아래 계정 단추. 남은 것이 있으면 홈에도 시작 준비 카드)에 세 단계가 있습니다: 커밋에 적힐 이름 · 이메일, 내 이름 · 소속, 첫 프로젝트.
+1. **시작 준비.** 계정 화면(왼쪽 레일 아래 계정 단추. 남은 것이 있으면 홈에도 시작 준비 카드)에 네 단계가 있습니다: 커밋에 적힐 이름 · 이메일, 내 이름 · 소속, AI 연결, 첫 프로젝트.
 2. **첫 프로젝트.** 홈의 「＋ 프로젝트 등록」에서 새 연구 저장소를 만들거나, GitHub에서 받거나, 이 맥에 있는 폴더를 등록합니다. 앱은 `workbench/`만 더하고 나머지는 그대로 둡니다.
-3. **에이전트.** 설정 › 에이전트 › 에이전트 계정과 기기관리에서 이 맥의 Claude 로그인을 확인합니다(「로그인하지 않았습니다」면 터미널에서 `claude`를 열고 `/login`, 또는 ＋ 계정 추가). 그다음 노트를 열어 글을 골라 질문을 남기거나, 에이전트 화면에서 대화를 시작합니다.
+3. **에이전트.** 「AI 연결」 단계가 설정 › 에이전트 › 에이전트 계정과 기기관리로 데려가고, 거기서 에이전트마다 로그인했는지 보입니다. 하나를 잇고(ChatGPT · Gemini API 키 · Claude 계정), 새 대화를 어느 에이전트로 시작할지는 설정 › 에이전트 › 대화 기본 설정에서 고릅니다. 그다음 노트를 열어 글을 골라 질문을 남기거나, 에이전트 화면에서 대화를 시작합니다.
 
 피드백 화면의 「관리자에게 보내기」를 누르기 전에는 관리자에게 아무것도 가지 않습니다([PRIVACY.md](PRIVACY.md#한국어)). 새로 설치한 앱은 영어로 시작하고, 설정 › 화면 › 언어에서 한국어(또는 시스템 따름)로 바꿉니다.
 

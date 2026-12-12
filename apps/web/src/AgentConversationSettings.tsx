@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from './api'
 import { AGENT_NAME, agentOf, rememberAgent, useAgentKinds, useAgentPrefs } from './AgentPick'
+import { AgentLogo } from './agentLogos'
 import type { AgentKind } from './api'
 import { AgentKindTable } from './AgentKindTable'
 import { locked, noteNarrowed } from './AgentPrefs'
@@ -53,9 +54,9 @@ export function DefaultAgent({ s, save }: { s: AgentSettings; save(p: AgentSetti
   return (
     <SetRow ui="기본 에이전트" name={t('새 대화의 기본 에이전트', 'Default agent for new conversations')}
       desc={t('입력란에서 다른 에이전트를 고르면 이 브라우저는 그것을 기억합니다. 중앙 대화 · 피드백 검수 · 계획 모드는 Claude로만 돕니다.', 'Picking another agent in the input box is remembered by this browser. The central conversation, feedback checks and Plan mode run on Claude only.')}>
-      <Select className="set-select" data-ui="기본 에이전트 고르기" value={now} aria-label={t('새 대화의 기본 에이전트', 'Default agent for new conversations')} onChange={(e) => pick(e.target.value)}>
+      <span className="ag-name"><AgentLogo agent={now} /><Select className="set-select" data-ui="기본 에이전트 고르기" value={now} aria-label={t('새 대화의 기본 에이전트', 'Default agent for new conversations')} onChange={(e) => pick(e.target.value)}>
         {shown.map((a) => <option key={a} value={a} disabled={!ready.includes(a)}>{AGENT_NAME[a]}{ready.includes(a) ? '' : t(' (연결 안 됨)', ' (not connected)')}</option>)}
-      </Select>
+      </Select></span>
     </SetRow>
   )
 }
