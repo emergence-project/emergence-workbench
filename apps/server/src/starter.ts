@@ -10,6 +10,8 @@ import path from 'node:path'
 import { isLatexSafePath } from './fsutil.js'
 import { git, gitUsable, GIT_TIMEOUT } from './git.js'
 import type { Registry } from './registry.js'
+import { t } from './i18n.js'
+import { WorkbenchError } from './workbench.js'
 
 /**
  * 내려받은 앱이 쓰는 기본 폴더: 문서 폴더(없으면 집 폴더) 안 EmergenceWorkbench.
@@ -43,14 +45,27 @@ export async function startLibraryRepo(library: string, envPath?: string): Promi
   } catch { return fs.existsSync(path.join(library, '.git')) }
 }
 
+/** 라이브러리를 만들 자리: 기본 폴더 안 library. 라이브러리 경로는 LaTeX가 읽으므로 공백 등이 있으면 null (그때는 계정 › 공용 라이브러리에서 고른다) */
+export function starterLibraryPath(home = os.homedir(), platform: NodeJS.Platform = process.platform, drive?: string): string | null {
+  const base = starterFolder(home, platform, drive)
+  return isLatexSafePath(base, platform) ? path.join(base, 'library') : null
+}
+
 /** 처음 켠 때만 라이브러리 · PDF 폴더를 만들고 설정에 적는다. 만든 라이브러리 경로, 하지 않았으면 null */
 export async function prepareStarter(registry: Registry, template: string, home = os.homedir(), platform: NodeJS.Platform = process.platform, drive?: string): Promise<string | null> {
   if (registry.librarySet !== undefined || registry.list().length > 0) return null
-  const base = starterFolder(home, platform, drive)
-  // 라이브러리 경로는 LaTeX가 읽으므로 공백 등이 있으면 쓸 수 없다: 그때는 설정 › 라이브러리 관리에서 고르게 둔다
-  if (!isLatexSafePath(base, platform)) return null
-  const library = path.join(base, 'library')
-  const papers = path.join(base, 'papers')
+  if (!starterLibraryPath(home, platform, drive)) return null
+  return createStarterLibrary(registry, template, home, platform, drive)
+}
+
+/**
+ * 「라이브러리 만들기」 (12/12 STATUS 85 ①, 사용자 「이대로 만들기」): 처음 켤 때 만들지 않은 설치(소스로 돌린 앱, 프로젝트가 있던 설치,
+ * 라이브러리 폴더를 지운 경우)도 단추 하나로 처음 켠 때와 같은 라이브러리 · PDF 폴더를 만들고 정한다. 만든(또는 연결한) 라이브러리 경로
+ */
+export async function createStarterLibrary(registry: Registry, template: string, home = os.homedir(), platform: NodeJS.Platform = process.platform, drive?: string): Promise<string> {
+  const library = starterLibraryPath(home, platform, drive)
+  if (!library) throw new WorkbenchError(400, t('기본 폴더 경로에 공백이나 특수문자가 있어 라이브러리를 만들 수 없습니다. 계정 › 공용 라이브러리에서 폴더를 정해 주세요.', 'The default folder path has spaces or special characters, so the library cannot be made there. Set a folder in Account › Shared library.'))
+  const papers = path.join(path.dirname(library), 'papers')
   // 이미 있는 폴더는 그대로 쓴다: 사용자 폴더에 .git을 몰래 만들지 않는다. 새로 만든 것만 git 저장소로 시작한다
   if (!fs.existsSync(library)) {
     fs.cpSync(template, library, { recursive: true })

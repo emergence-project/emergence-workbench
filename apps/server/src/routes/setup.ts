@@ -7,7 +7,7 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/setup'
 import { parseBody, replies } from '../contract.js'
 import { agentRegistered, agentSeen } from '../agentSeen.js'
-import { appPath, mcpCommand } from '../agentPaths.js'
+import { appFile, appPath, homeShort, mcpCommand } from '../agentPaths.js'
 import { claudeExecutable } from '../ask.js'
 import { codexBin } from '../codexCli.js'
 import { claudeDesktopConfigs, desktopRegistered, registerCli, registerDesktop } from '../mcpRegister.js'
@@ -21,6 +21,7 @@ import { githubRepoOf, githubVisibility, personalRemote } from '../personalRepo.
 import { WorkbenchError } from '../workbench.js'
 import { HERE, t } from '../i18n.js'
 import type { RouteContext } from './context.js'
+import { createStarterLibrary, starterLibraryPath } from '../starter.js'
 
 /** PATH에서 실행 파일을 찾는다 (컴파일이 같은 PATH로 latexmk를 부른다: latex.ts) */
 /** 예제 모드는 이 컴퓨터를 보지 않고 다 된 것으로 */
@@ -108,6 +109,11 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
   }
 
   /** 정하지 않았으면 다른 컴퓨터가 쓰는 라이브러리와 같은 이름으로 받아 둔 폴더 */
+  const libraryCreate = (): string | null => {
+    if (registry.libraryPath || opts.sandbox) return null
+    const p = starterLibraryPath()
+    return p ? homeShort(p) : null
+  }
   const librarySuggest = (cloneDir: string): string | null => {
     if (registry.libraryPath || opts.sandbox) return null
     const dir = [opts.backup?.dir, opts.personalDir].find((d): d is string => !!d && fs.existsSync(path.join(d, '_settings')))
@@ -157,7 +163,7 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
       // 예제 모드는 이 컴퓨터를 보지 않는다 (그림이 컴퓨터마다 달라지지 않게): 다 된 것으로
       install: opts.bundled ? null : { ...(opts.sandbox ? SAMPLE_INSTALL : installState()), command: `zsh ${appPath('scripts/install.sh')}` },
       elsewhere: await elsewhere(cloneDir),
-      library: { path: registry.libraryPath ?? null, suggest: librarySuggest(cloneDir) },
+      library: { path: registry.libraryPath ?? null, suggest: librarySuggest(cloneDir), create: libraryCreate() },
       cloneDir,
       tex: onPath('latexmk'),
     }
@@ -216,6 +222,13 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
 
   app.put('/api/setup/library', replies(C.SetupView), async (req): Promise<C.SetupView> => {
     registry.setLibrary(parseBody(C.SetupLibraryBody, req.body).path.trim())
+    return view()
+  })
+
+  // 「라이브러리 만들기」 (12/12 STATUS 85 ①): 처음 켠 앱과 같은 자리 · 같은 틀로 만들고(있으면 그 폴더를) 정한다 (starter.ts)
+  app.post('/api/setup/library/create', replies(C.SetupView), async (): Promise<C.SetupView> => {
+    if (opts.sandbox) throw new WorkbenchError(400, t('예제 모드에서는 라이브러리를 만들지 않습니다', 'Sample mode does not create a library'))
+    await createStarterLibrary(registry, appFile('templates/shared-library'))
     return view()
   })
 

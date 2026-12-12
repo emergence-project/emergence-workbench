@@ -14,7 +14,7 @@ import { readPaper } from './PaperRead'
 import { relativeTime } from './format'
 import { go, type Route } from './router'
 import { plural, t } from './i18n'
-import { LibraryLink } from './LibraryLink'
+import { NoLibraryActions } from './LibraryLink'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
 import { WidgetGrid } from './parts/WidgetGrid'
@@ -113,7 +113,7 @@ export function PapersHome({ info, rightOpen, onSaved, layout, onLayout }: { inf
   })
   return (
     <Home ui="논문 첫 화면" rightOpen={rightOpen} onSaved={onSaved}
-      banners={<>{countError(error)}{b && !b.library && <div className="banner">{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</div>}</>}
+      banners={<>{countError(error)}{b && !b.library && <div className="banner">{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<NoLibraryActions /></div>}</>}
       grid={<WidgetGrid defs={defs} layout={layout} onLayout={onLayout} ui="논문 첫 화면 위젯" />}
       side={<LibraryStorage info={info} section="papers" git={b ? t(`논문 ${b.total}편`, plural(b.total, 'paper')) : undefined} icloud={clouds('icloud')} drive={clouds('drive')} />} />
   )

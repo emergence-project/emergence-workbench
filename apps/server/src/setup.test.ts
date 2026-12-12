@@ -236,12 +236,35 @@ describe('시작 준비', () => {
     const a = buildApp({ configDir: path.join(root, 'config'), personalDir: personal })
     expect((await a.inject({ method: 'POST', url: '/api/researches', payload: { path: proj } })).statusCode).toBe(200)
     let v = (await a.inject({ method: 'GET', url: '/api/setup' })).json()
-    expect(v.library).toEqual({ path: null, suggest: path.join(root, 'my-library') })
+    expect(v.library).toMatchObject({ path: null, suggest: path.join(root, 'my-library') })
     // 라이브러리가 없을 때 개념노트 목록은 오류 대신 빈 목록
     expect((await a.inject({ method: 'GET', url: '/api/concepts/list' })).json()).toEqual({ total: 0, items: [] })
     v = (await a.inject({ method: 'PUT', url: '/api/setup/library', payload: { path: v.library.suggest } })).json()
-    expect(v.library).toEqual({ path: fs.realpathSync(path.join(root, 'my-library')), suggest: null })
+    expect(v.library).toEqual({ path: fs.realpathSync(path.join(root, 'my-library')), suggest: null, create: null })
     expect((await a.inject({ method: 'PUT', url: '/api/setup/library', payload: { path: path.join(root, 'nope') } })).statusCode).toBe(400)
     await a.close()
+  })
+})
+
+// 「라이브러리 만들기」 (12/12 STATUS 85 ①): 정하지 않았으면 만들 자리를 보이고, 누르면 그 자리에 만들어 정한다
+describe('라이브러리 만들기 단추', () => {
+  it('만들 자리를 ~로 줄여 보이고, POST가 만들어 정한다', async () => {
+    const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-libcreate-')))
+    const was = process.env.HOME
+    process.env.HOME = home
+    try {
+      fs.mkdirSync(path.join(home, 'Documents'))
+      const a = buildApp({ configDir: path.join(home, 'config') })
+      let v = (await a.inject({ method: 'GET', url: '/api/setup' })).json()
+      expect(v.library).toEqual({ path: null, suggest: null, create: path.join('~', 'Documents', 'EmergenceWorkbench', 'library') })
+      v = (await a.inject({ method: 'POST', url: '/api/setup/library/create', payload: {} })).json()
+      const lib = path.join(home, 'Documents', 'EmergenceWorkbench', 'library')
+      expect(v.library).toEqual({ path: lib, suggest: null, create: null })
+      expect(fs.existsSync(path.join(lib, 'preamble', 'base.tex'))).toBe(true)
+      await a.close()
+    } finally {
+      process.env.HOME = was
+      fs.rmSync(home, { recursive: true, force: true })
+    }
   })
 })

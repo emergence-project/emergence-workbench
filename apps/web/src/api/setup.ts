@@ -8,6 +8,7 @@ export const setupApi = {
   setGit: (body: SetupGitBody) => req('/api/setup/git', send('PUT', body)).then((r) => json<SetupView>(r)),
   fetchProject: (body: SetupFetchBody) => req('/api/setup/fetch', send('POST', body)).then((r) => json<SetupView>(r)),
   setLibrary: (body: SetupLibraryBody) => req('/api/setup/library', send('PUT', body)).then((r) => json<SetupView>(r)),
+  createLibrary: () => req('/api/setup/library/create', send('POST', {})).then((r) => json<SetupView>(r)),
   createPersonal: (body: SetupPersonalCreateBody) => req('/api/setup/personal/create', send('POST', body)).then((r) => json<SetupView>(r)),
   setPersonal: (body: SetupPersonalBody) => req('/api/setup/personal', send('PUT', body)).then((r) => json<SetupView>(r)),
   /** 바깥 에이전트(Claude 앱 · Claude Code · Codex)에 이 앱의 MCP 입구를 등록 */
