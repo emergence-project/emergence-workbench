@@ -40,7 +40,7 @@ code:
 - 에이전트가 쓴 초안은 사용자가 확인하기 전까지 지식의 점검에 남습니다.
 - 초안을 맡기면 확인할 할 일과 메모를 그 개념노트의 기록에 남깁니다.
 ### 결정
-- 2026-10-08 첫 판(0.1.0)부터 개념노트는 직접 쓰거나 에이전트에게 초안을 맡긴다.
+- **첫 판(0.1.0)부터 개념노트는 직접 쓰거나 에이전트에게 초안을 맡긴다.** (2026-10-08)
 
 <!-- en -->
 - "＋ New concept note" lets the user choose between **Write it yourself** and **Delegate a draft to an agent**.
@@ -63,4 +63,4 @@ code:
 - A draft written by an agent stays in the Knowledge check until the user reviews it.
 - A delegated draft leaves the to-do and the memo in that concept note's records.
 ### Decisions
-- 2026-10-08 From the first release (0.1.0), the user writes a concept note themselves or delegates a draft to an agent.
+- **From the first release (0.1.0), the user writes a concept note themselves or delegates a draft to an agent.** (2026-10-08)

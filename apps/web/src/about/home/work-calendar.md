@@ -44,8 +44,9 @@ code: [apps/web/src/WeekCalendar.tsx, apps/server/src/routes/days.ts, apps/serve
 - 서버는 보이는 주만 계산합니다.
 - 날짜 칸의 수와 태그는 무채색입니다.
 ### 결정
-- 2026-12-01 날짜를 누르면 그날의 한 일 · 피드백 · 기록을 한 목록으로 본다(#912).
-- 2026-12-01 날짜 칸에는 일정과 그날의 수만 무채색으로 적고, 0인 종류는 적지 않는다.
+- **날짜를 누르면 그날의 한 일 · 피드백 · 기록을 한 목록으로 본다.** (2026-12-01)
+  - 출처: #912
+- **날짜 칸에는 일정과 그날의 수만 무채색으로 적고, 0인 종류는 적지 않는다.** (2026-12-01)
 
 <!-- en -->
 - The calendar shows one week (Sun to Sat), and the user can move between weeks. A day cell shows only its events (Google Calendar events, and to-do deadlines ⚑ on future days) and that day's counts in neutral gray, such as "Done 7 · Feedback 11 · Memos 2". Kinds with zero are left out.
@@ -76,5 +77,6 @@ code: [apps/web/src/WeekCalendar.tsx, apps/server/src/routes/days.ts, apps/serve
 - The server counts only the week on screen.
 - Counts and tags in day cells are neutral gray.
 ### Decisions
-- 2026-12-01 Clicking a day shows that day's work, feedback and records in one list (#912).
-- 2026-12-01 A day cell shows only its events and that day's counts in neutral gray, and kinds with zero are left out.
+- **Clicking a day shows that day's work, feedback and records in one list.** (2026-12-01)
+  - Source: #912
+- **A day cell shows only its events and that day's counts in neutral gray, and kinds with zero are left out.** (2026-12-01)

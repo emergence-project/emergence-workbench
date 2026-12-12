@@ -67,7 +67,8 @@ const INSTALL = /^(install|i|add|remove|uninstall|update|upgrade|publish|link|gl
  * 명령이 하는 일. inside(path, raw)는 그 절대 경로가 프로젝트나 등록한 폴더 안인지 (cwd는 프로젝트 폴더, raw = .. 를 풀기 전의 글).
  * 폴더 밖 경로를 건드리면 외부, 모르는 프로그램은 실행으로 본다. slashes: / 가 든 낱말도 본다 (서버가 실제 파일로, 11/27)
  */
-type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean }
+/** varLift = false: 값을 모르는 변수가 든 줄을 「외부」로 올리지 않는다 (서버가 「외부」가 그 변수 때문인지 가릴 때만 쓴다, 할 일 82) */
+type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean; varLift?: boolean }
 
 /** 치환이 겹친 깊이의 한도: 넘으면 따라가지 않고 가장 무겁게 본다 */
 const DEPTH_MAX = 40
@@ -81,6 +82,13 @@ export const VARIANTS_MAX = 600
  */
 const bodyIsNotShell = (hd: NonNullable<ReturnType<typeof certainHeredoc>>) => (hd.prog === 'cat' ? !hd.piped : hd.reader && !codeSpawns(hd.body))
 
+/**
+ * 값을 모르는 변수 때문에만 「외부」인 줄인가 (할 일 82): 변수로 올리면 「외부」이고 올리지 않으면 「외부」가 아니다.
+ * 서버가 이런 「외부」 카드도 변수 말고 다른 까닭으로 못 읽었는지 보려고 쓴다 (git -C $(…) -c a=b log · git --exec-path=… log $(…))
+ */
+export function varOnlyOutside(cmd: string, o: Where): boolean {
+  return commandKind(cmd, o) === 'outside' && commandKind(cmd, { ...o, varLift: false }) !== 'outside'
+}
 export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
   // 확실한 히어독(certainHeredoc)을 cat 이나 python 이 받으면 본문은 셸 명령이 아니다 (11/26 "heredoc 본문 오탐"): 본문을 빼고 판정한다.
   // cat 은 본문을 자료로 받는다(받는 줄에 | 가 있으면 본문이 다른 프로그램으로 가므로 빼지 않는다). python 은 코드로 받는다: 셸 글로 읽지 않고
@@ -120,7 +128,7 @@ export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
   // 한 줄의 판정은 하나라, 「웹 보기」로 올리면 웹 보기만 켠 대화에서 그 실행 · 편집까지 묻지 않고 지나간다 (gh pr view 1; sh f)
   // 값을 모르는 변수: 모든 읽기를 합친 판정이 읽기 · 실행 · 웹 보기일 때만 「외부」로 올려 한 번 묻는다. 편집 · 삭제인 줄은 그대로 둔다
   // (읽기 전용 대화는 편집 · 삭제를 막고 외부는 묻는다: 올리면 막던 것이 묻는 것으로 풀린다. 읽기마다 올리면 다른 읽기의 삭제를 가린다, 11/26 검토)
-  if (unknownVar && (kind === 'read' || kind === 'run' || kind === 'web')) kind = 'outside'
+  if (unknownVar && o.varLift !== false && (kind === 'read' || kind === 'run' || kind === 'web')) kind = 'outside'
   if (depth === 0) {
     if (xargsLift.seen && kind === 'read') kind = 'run'
     xargsLift.seen = liftBefore

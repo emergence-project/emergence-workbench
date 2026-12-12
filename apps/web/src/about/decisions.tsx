@@ -1,7 +1,7 @@
 import { aboutDecisions } from '@rw/core'
 import { aboutPlaceOf } from '../aboutContent'
 import { TextButton } from '../parts/Button'
-import { ABOUT_MD, inline } from './md'
+import { ABOUT_MD, decisionText } from './md'
 import type { AboutPart, AboutSection } from './types'
 
 // 소개 › 참조 › 결정 목록 (#/about/decisions, 12/7 앱 소개 개편 8단계): 모든 .md 절의 결정을 번호를 붙여 한곳에 모은다.
@@ -25,7 +25,7 @@ function sections(lang: 'ko' | 'en'): AboutSection[] {
     id: decisionMonthId(m),
     title: lang === 'ko' ? `${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월` : m,
     items: DECISIONS.filter((d) => d.date.startsWith(m)).map((d) => ({
-      text: <span id={`decision-${d.n}`}><b>D{d.n}</b> {inline(d[lang])} — <SectionLink sectionKey={d.key} lang={lang} /></span>,
+      text: <span id={`decision-${d.n}`}><b>D{d.n}</b> {decisionText(d[lang])} — <SectionLink sectionKey={d.key} lang={lang} /></span>,
     })),
   }))
 }

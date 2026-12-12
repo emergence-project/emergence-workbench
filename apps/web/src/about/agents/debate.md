@@ -44,8 +44,10 @@ code:
 - 근거 없이 바꾼 판정에는 「근거 없음」을 붙입니다.
 - 토론을 끝내도 대화는 지우지 않고 보관함에 넣습니다.
 ### 결정
-- 2026-11-20 중앙에서 /토론으로 토론 대화를 연다: 각자 답 · 서로 비판 · 고친 답 · 정리(#549).
-- 2026-12-02 단체방 · 토론은 실험이라 새 설치에서 처음에 꺼 둔다(#974).
+- **중앙에서 /토론으로 토론 대화를 연다: 각자 답 · 서로 비판 · 고친 답 · 정리.** (2026-11-20)
+  - 출처: #549
+- **단체방 · 토론은 실험이라 새 설치에서 처음에 꺼 둔다.** (2026-12-02)
+  - 출처: #974
 
 <!-- en -->
 - **Opening a debate** (11/20): for questions that are costly if wrong (verdicts, checks), type `/debate question @Codex @Gemini` (or `/토론`) in Central to open a separate debate conversation. Without names, every room member except the host joins; two to four. The host can open one with the MCP tool `debate_open`.
@@ -76,5 +78,7 @@ code:
 - A verdict changed without a reason is marked "no reason".
 - Ending a debate archives the conversation; it is never deleted.
 ### Decisions
-- 2026-11-20 A debate conversation opens with /debate in Central: answer alone, critique, revise, sum up (#549).
-- 2026-12-02 Group room and debate are an experiment, so they start off on a new install (#974).
+- **A debate conversation opens with /debate in Central: answer alone, critique, revise, sum up.** (2026-11-20)
+  - Source: #549
+- **Group room and debate are an experiment, so they start off on a new install.** (2026-12-02)
+  - Source: #974

@@ -16,13 +16,26 @@ export function openRecord(r: RecordHit) {
   // 지식 라이브러리: 개념노트 기록은 지식, 논문 기록은 그 논문(원본 <키>.pdf, 11/29)
   if (r.rid === LIBRARY_RID) go(r.target.startsWith('concept-') ? { page: 'library', topic: r.target.slice('concept-'.length) }
     : r.target.startsWith('paper-') ? { page: 'shelf', open: r.source?.replace(/\.pdf$/i, '') ?? r.target.slice('paper-'.length) } : { page: 'library' })
-  else {
-    const route = recordRoute(r.rid, r, () => undefined)
-    if (route) go(route)
-    else { chooseRecordFilter('전체'); chooseRecordPlace(r.target); go({ page: 'records', rid: r.rid }) }
-  }
+  else goRecordPlace(r.rid, r)
   if (r.archived) revealArchived(r.rid, r.target, r.id)
   else revealComment(r.rid, r.target, r.id)
+}
+
+/** 기록 파일이 있는 화면으로: 노트 · 주제 · 진술 · 맡긴 일은 그 화면, 프로젝트 기록과 원고 기록은 기록 화면(그곳을 고른 채) */
+function goRecordPlace(rid: string, file: { target: string; source?: string | null }) {
+  const route = recordRoute(rid, { target: file.target, source: file.source ?? undefined }, () => undefined)
+  if (route) go(route)
+  else { chooseRecordFilter('전체'); chooseRecordPlace(file.target); go({ page: 'records', rid }) }
+}
+
+/**
+ * 현황 · 변경사항의 기록 줄 (명세 59): 기록 화면 맨 위가 아니라 그 기록이 있는 곳을 열고, id가 있으면 그 기록을 보인다.
+ * 프로젝트 기록(지식 라이브러리 밖)만. 오른쪽 기록 칸은 openRecord처럼 옮겨 간 화면에서 연다
+ */
+export function openRecordEntry(rid: string, file: { target: string; source?: string | null }, id?: string) {
+  afterNavigation(() => openRecordsSidebar())
+  goRecordPlace(rid, file)
+  if (id) revealComment(rid, file.target, id)
 }
 /** 주소가 바뀌고 새 화면이 그려진 뒤에 (주소가 그대로면 잠깐 뒤에) */
 function afterNavigation(run: () => void) {

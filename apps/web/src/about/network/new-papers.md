@@ -36,7 +36,8 @@ code:
 - 하루에 한 번만 찾습니다.
 - Semantic Scholar 저자를 골라 두었으면 이름으로 찾지 않습니다.
 ### 결정
-- 2026-10-19 사람 페이지에 새 논문을 더한다. Semantic Scholar 저자 ID가 있으면 그것으로, 없으면 arXiv 이름 찾기로 한다(#188).
+- **사람 페이지에 새 논문을 더한다. Semantic Scholar 저자 ID가 있으면 그것으로, 없으면 arXiv 이름 찾기로 한다.** (2026-10-19)
+  - 출처: #188
 
 <!-- en -->
 - Papers from the last 90 days are looked up once a day. If the user picked a Semantic Scholar author, that author ID is used (no namesakes mixed in); otherwise arXiv is searched by the name and other names.
@@ -58,4 +59,5 @@ code:
 - Look up only once a day.
 - When a Semantic Scholar author is picked, do not search by name.
 ### Decisions
-- 2026-10-19 Person pages get new papers: by Semantic Scholar author ID when there is one, otherwise by arXiv name search (#188).
+- **Person pages get new papers: by Semantic Scholar author ID when there is one, otherwise by arXiv name search.** (2026-10-19)
+  - Source: #188
