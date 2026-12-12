@@ -207,7 +207,7 @@ describe('common.sh', { skip: noZsh }, () => {
     const r = runCommon(`${setup}; PATH="$HOME/linked:/usr/bin:/bin"; use_node22; echo "code=$? $(command -v pnpm)"; print -r -- $PATH`, { bins: { keg: 22 } })
     const [first, second] = r.stdout.trim().split('\n')
     assert.equal(first, `code=0 ${fs.realpathSync(path.join(r.root, 'keg'))}/pnpm`, r.stderr)
-    assert.ok(second.startsWith(path.join(r.root, 'linked') + ':'), second)
+    assert.ok(second?.startsWith(path.join(r.root, 'linked') + ':'), second)
   })
 
   it('base_path는 사용자 PATH를 앞에 두고 Homebrew · 시스템 폴더를 한 번씩만 뒤에 붙인다', () => {
