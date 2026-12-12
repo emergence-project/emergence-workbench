@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { compareTerms, nameTerms } from './wording-lib.mjs'
+import { compareTerms, nameTerms, wordingTerms } from './wording-lib.mjs'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -24,6 +24,21 @@ test('이름 사전: 여러 이름이 피하는 말은 한 번 세고 쓸 말을
   const r = nameTerms(dict, [], { 지우기: 1, 빼기: 0, 옛말: 3 })
   assert.deepEqual(r.terms, [{ avoid: '지우기', use: '삭제 · 제거', max: 1 }, { avoid: '빼기', use: '제거', max: 0 }])
   assert.deepEqual(r.stale, ['옛말'])
+})
+
+test('이름 사전: 화면 요소 이름(kind: screen)의 쓰지 않을 말은 세지 않는다', () => {
+  const dict = { names: [entry('삭제', ['지우기']), { ...entry('레일', ['왼쪽 띠']), kind: 'screen' }] }
+  const r = nameTerms(dict, [], { 지우기: 0, '왼쪽 띠': 0 })
+  assert.deepEqual(r.terms.map((t) => t.avoid), ['지우기'])
+  assert.deepEqual(r.stale, ['왼쪽 띠'])
+})
+
+test('풀어 쓴 말: 사전의 wording에 wording.json terms의 수를 붙이고, 사전에 없는 수는 알린다', () => {
+  const dict = { names: [], wording: [{ avoid: '나온 곳', use: '출처' }, { avoid: '왜', use: '의의', whole: true }] }
+  const r = wordingTerms(dict, { '나온 곳': 0, 옛말: 2 })
+  assert.deepEqual(r.terms, [{ avoid: '나온 곳', use: '출처', max: 0 }, { avoid: '왜', use: '의의', whole: true, max: undefined }])
+  assert.deepEqual(r.stale, ['옛말'])
+  assert.deepEqual(wordingTerms({ names: [] }, {}), { terms: [], stale: [] })
 })
 
 test('늘면 실패, 줄면 max를 낮추라고 알리고, max가 없는 말은 실패한다', () => {
@@ -53,12 +68,14 @@ function runIn(namesYaml, wording) {
   }
 }
 
-test('사전이 없거나 틀리거나, names에 셀 말이 아닌 것이 남으면 0이 아닌 코드로 끝난다', () => {
-  const ok = 'names:\n  - name: 삭제\n    avoid: { ko: [지우기], en: [] }\n'
-  assert.equal(runIn(ok, { terms: [], names: { 지우기: 0 } }), 0)
-  assert.notEqual(runIn(undefined, { terms: [], names: {} }), 0)
-  assert.notEqual(runIn('names: [\n', { terms: [], names: {} }), 0)
-  assert.notEqual(runIn('other: 1\n', { terms: [], names: {} }), 0)
-  assert.notEqual(runIn(ok, { terms: [], names: { 지우기: 0, 옛말: 0 } }), 0)
-  assert.notEqual(runIn(ok, { terms: [], names: {} }), 0)
+test('사전이 없거나 틀리거나, terms · names에 셀 말이 아닌 것이 남거나 수가 빠지면 0이 아닌 코드로 끝난다', () => {
+  const ok = 'names:\n  - name: 삭제\n    avoid: { ko: [지우기], en: [] }\nwording:\n  - { avoid: 나온 곳, use: 출처 }\n'
+  assert.equal(runIn(ok, { terms: { '나온 곳': 0 }, names: { 지우기: 0 } }), 0)
+  assert.notEqual(runIn(undefined, { terms: {}, names: {} }), 0)
+  assert.notEqual(runIn('names: [\n', { terms: {}, names: {} }), 0)
+  assert.notEqual(runIn('other: 1\n', { terms: {}, names: {} }), 0)
+  assert.notEqual(runIn(ok, { terms: { '나온 곳': 0 }, names: { 지우기: 0, 옛말: 0 } }), 0)
+  assert.notEqual(runIn(ok, { terms: { '나온 곳': 0 }, names: {} }), 0)
+  assert.notEqual(runIn(ok, { terms: { '나온 곳': 0, 옛말: 0 }, names: { 지우기: 0 } }), 0)
+  assert.notEqual(runIn(ok, { terms: {}, names: { 지우기: 0 } }), 0)
 })
