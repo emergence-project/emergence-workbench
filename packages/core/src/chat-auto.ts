@@ -7,13 +7,18 @@ import { alternatives, certainHeredoc, evalFlags, expandBraces, expandWords, has
 import { ghReadRemoved } from './chat-gh.js'
 import { uniqNames } from './chat-readonly.js'
 import { sedWrites } from './chat-sed.js'
-import { VarWatch } from './chat-vars.js'
+import { GIT_VALUE, hashesOnly, markQuotedSubst, VAR_PROGS, VarWatch, XARGS_WORD } from './chat-vars.js'
 import { codeSpawns, codeTouchesOutside } from './chat-pycode.js'
 import { heredocBodiesRemoved, ownCleanupRemoved } from './chat-cleanup.js'
 import { gitOutside, looksLikePath, pathPart, pathWord, pathWords } from './chat-place.js'
+import { leading } from './chat-lead.js'
+import { xargsCommands, xargsInner } from './chat-xargs.js'
 
 // 셸 글 읽기는 chat-shell.ts로 옮겼다: 여기서 가져다 쓰던 곳을 위해 그대로 내보낸다
 export { bare, joinLines, prepare, redirects, segments, substitutions, unmask, words } from './chat-shell.js'
+// 앞말 떼기 · xargs 읽기는 chat-lead.ts · chat-xargs.ts 로 나눴다 (파일 크기 한도)
+export { leading, packageRun } from './chat-lead.js'
+export { xargsInner } from './chat-xargs.js'
 
 export type ChatKind = 'read' | 'edit' | 'delete' | 'run' | 'web' | 'outside'
 export interface ChatAutoValues { read: boolean; run: boolean; web: boolean }
@@ -57,76 +62,6 @@ export const GIT_OUTSIDE = new Set(['push', 'clone', 'submodule', 'worktree'])
 /** 내려받아 까는 명령 (꾸러미 관리자의 하위 명령) */
 const INSTALL = /^(install|i|add|remove|uninstall|update|upgrade|publish|link|global)$/
 
-/**
- * 명령 앞의 말을 떼어 낸다: 환경 변수(A=1 cmd), 시간 재기 · env 같은 앞말, 셸의 묶음 말(then · do · ( · { · !).
- * 묶음 말을 떼지 않으면 `for f in a; do rm $f; done`의 rm이 「실행」으로만 보인다. for <이름> in <낱말> · fi · done은 돌리는 것이 없어 빈 것으로.
- * env = 다른 프로그램을 돌리게 할 수 있는 환경 변수가 붙었는지 (GIT_PAGER=… · LESSOPEN=… · PATH=…). 글 모양 변수만 그대로 둔다
- */
-export function leading(all: string[]): { rest: string[]; env: boolean } {
-  let w = all
-  let env = false
-  for (;;) {
-    if (w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]!)) {
-      if (!/^(LC_[A-Z]+|LANG|LANGUAGE|TZ|NO_COLOR|FORCE_COLOR|CLICOLOR|CLICOLOR_FORCE|COLUMNS|LINES|TERM)=/.test(w[0]!)) env = true
-      w = w.slice(1)
-    }
-    // 앞말은 경로로 적어도(/usr/bin/time), 옵션이 붙어도(command -p · nohup -- · nice -10 · exec -a 이름) 뗀다 (11/25 검토)
-    // zsh의 앞말 noglob · nocorrect · - 도 뒤의 명령을 그대로 돌린다
-    else if (w.length > 1 && w[0] === '-') w = w.slice(1)
-    else if (w.length && /^(time|nice|nohup|command|builtin|exec|noglob|nocorrect)$/.test(w[0]!.split('/').pop()!)) {
-      const lookup = w[0]!.split('/').pop() === 'command' && /^-[vV]+$/.test(w[1] ?? '')
-      w = w.slice(1)
-      // command -v 이름 은 찾아보기만 한다
-      if (lookup) return { rest: ['type', ...w.slice(1)], env }
-      while (w.length > 1 && w[0]!.startsWith('-')) w = w.slice(/^-[na]$/.test(w[0]!) && w.length > 2 ? 2 : 1)
-    }
-    // 함수 정의의 머리(f() { … } · function f { … })를 뗀다: 몸의 명령을 본다
-    else if (w.length > 1 && /^[A-Za-z_][\w-]*\(\)$/.test(w[0]!)) w = w.slice(1)
-    else if (w.length > 2 && w[1] === '()' && /^[A-Za-z_][\w-]*$/.test(w[0]!)) w = w.slice(2)
-    else if (w.length > 2 && w[0] === 'function' && /^[A-Za-z_][\w-]*(\(\))?$/.test(w[1]!)) w = w.slice(w[2] === '()' ? 3 : 2)
-    // timeout 5 rm x · nice -n 5 rm x · caffeinate -i rm x · stdbuf -oL rm x: 옵션과 시간 값을 건너뛰고 뒤의 명령을 본다
-    else if (w.length > 1 && /^(timeout|gtimeout|caffeinate|stdbuf)$/.test(w[0]!.split('/').pop()!)) {
-      const timed = /timeout$/.test(w[0]!)
-      w = w.slice(1)
-      while (w.length && w[0]!.startsWith('-')) w = w.slice(/^-[kstw]$/.test(w[0]!) ? 2 : 1)
-      if (timed && w.length && /^\d+(\.\d+)?[smhd]?$/.test(w[0]!)) w = w.slice(1)
-    }
-    else if (w.length > 1 && /^-n$/.test(w[0]!) && /^-?\d+$/.test(w[1]!)) w = w.slice(2)
-    else if (w.length > 1 && w[0]!.split('/').pop() === 'env') {
-      // 옵션을 자리로 건너뛴다 (하나 뗄 때마다 낱말을 통째로 베끼면 옵션 수의 제곱만큼 걸린다)
-      let at = 1
-      let splits = 0
-      while (at < w.length && w[at]!.startsWith('-')) {
-        // env -S'rm -rf x' · -S 'rm -rf x': 그 글을 낱말로 쪼개 돌린다 (몇 번까지만). 쪼갠 것이 다시 옵션이면 계속 뗀다: env -S -- git push
-        const split = splits < 8 ? /^(?:-[a-zA-Z]*S|--split-string=?)(.*)$/s.exec(w[at]!) : null
-        if (split) { splits++; w = [...words(split[1] || (w[at + 1] ?? '')), ...w.slice(at + (split[1] ? 1 : 2))]; at = 0; continue }
-        at += /^-[uCP]$/.test(w[at]!) ? 2 : 1
-      }
-      w = w.slice(at)
-    }
-    // repeat 3 명령 · =rm (zsh: 그 프로그램의 경로) · 이름 없는 함수 () { … } · case 값 in 무늬) 명령
-    else if (w.length > 2 && w[0] === 'repeat') w = w.slice(2)
-    else if (w.length && /^=[A-Za-z_][\w.-]*$/.test(w[0]!)) w = [w[0]!.slice(1), ...w.slice(1)]
-    else if (w.length > 1 && w[0] === '()') w = w.slice(1)
-    else if (w.length > 3 && w[0] === 'case' && w[2] === 'in') w = w.slice(3)
-    else if (w.length > 1 && /^\(?[^()\s]*\)$/.test(w[0]!)) w = w.slice(1)
-    else if (w.length > 2 && w[1] === ')') w = w.slice(2)
-    else if (w.length && /^(if|then|else|elif|do|while|until|always|coproc|!|\{|\()$/.test(w[0]!)) w = w.slice(1)
-    else if (w.length && /^[({]+[^({]/.test(w[0]!)) w = [w[0]!.replace(/^[({]+/, ''), ...w.slice(1)]
-    else break
-  }
-  if (w.length && /^(fi|done|esac|\}|\))$/.test(w[0]!)) return { rest: [], env }
-  // 머리만 있는 것: f() · function f · case 값 in
-  if ((w.length === 1 && /^[A-Za-z_][\w-]*\(\)$/.test(w[0]!)) || (w[0] === 'function' && w.length <= 3) || (w[0] === 'case' && w[2] === 'in' && w.length === 3)) return { rest: [], env }
-  if (w[0] === 'for' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(w[1] ?? '') && (w.length === 2 || w[2] === 'in')) return { rest: [], env }
-  // 묶음을 닫는 ) 는 떼어 낸다: (cd x && ls) 의 ls)
-  while (w.length > 1 && /^[)}]+$/.test(w[w.length - 1]!)) w = w.slice(0, -1)
-  // 짝이 없는 닫는 괄호만: 낱말 안에서 짝이 맞는 것(sh -c 'echo $(rm x)' 의 끝)은 그 낱말의 글이다
-  const last = w[w.length - 1] ?? ''
-  const extra = Math.min(last.split(')').length - last.split('(').length, /\)*$/.exec(last)![0].length)
-  if (w.length && extra > 0 && extra < last.length) w = [...w.slice(0, -1), last.slice(0, -extra)]
-  return { rest: w, env }
-}
 
 /**
  * 명령이 하는 일. inside(path, raw)는 그 절대 경로가 프로젝트나 등록한 폴더 안인지 (cwd는 프로젝트 폴더, raw = .. 를 풀기 전의 글).
@@ -170,6 +105,8 @@ export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
   }
   // 값을 모르는 변수 (VarWatch): 맨 바깥 글에서만 본다. 값을 넣어 다시 읽는 글(variants)에서는 아직 넣지 않은 변수가 모르는 변수로 보인다
   const watch = depth === 0 ? new VarWatch() : undefined
+  const liftBefore = xargsLift.seen
+  if (depth === 0) xargsLift.seen = false
   let kind = kindCore(cmd, o, depth, watch)
   const unknownVar = !!watch?.hit
   if (WEIGHT[code] > WEIGHT[kind]) kind = code
@@ -184,6 +121,10 @@ export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
   // 값을 모르는 변수: 모든 읽기를 합친 판정이 읽기 · 실행 · 웹 보기일 때만 「외부」로 올려 한 번 묻는다. 편집 · 삭제인 줄은 그대로 둔다
   // (읽기 전용 대화는 편집 · 삭제를 막고 외부는 묻는다: 올리면 막던 것이 묻는 것으로 풀린다. 읽기마다 올리면 다른 읽기의 삭제를 가린다, 11/26 검토)
   if (unknownVar && (kind === 'read' || kind === 'run' || kind === 'web')) kind = 'outside'
+  if (depth === 0) {
+    if (xargsLift.seen && kind === 'read') kind = 'run'
+    xargsLift.seen = liftBefore
+  }
   if (ghRead) return kind === 'read' ? 'web' : 'outside'
   return kind
 }
@@ -221,7 +162,9 @@ function kindCore(cmd: string, o: Where, depth: number, watch?: VarWatch): ChatK
     for (const v of tried.texts) bump(commandKind(v, o, depth + 1))
     budget = Math.max(0, budget - tried.texts.length)
     // 값을 모르는 변수가 find · git · sed · fd 의 인자 맨 앞에 오는지 적어 둔다 (11/26). 묶음으로 나눈 명령도 본다
-    watch?.see(all, [all, ...splitGroups(all)].map((g) => leading(g).rest), unmask, (n) => vars.get(n) ?? groupVars.get(n))
+    // 큰따옴표 친 치환은 SUBST 뒤에 QMARK 를 붙여 본다 (git 의 값 자리 예외는 쪼개지지 않는 치환에만, 명세 57)
+    const allQ = words(markQuotedSubst(r.rest))
+    watch?.see(all, [allQ, ...splitGroups(allQ)].map((g) => leading(g).rest), unmask, (n) => vars.get(n) ?? groupVars.get(n), hashesOnly(sub.inner))
     noteVars(all, vars)
     // 묶음 안에서 정한 값으로도 넣어 본다. 위에서 이미 본 글은 다시 보지 않는다
     if (groupBudget > 0) {
@@ -242,11 +185,20 @@ function kindCore(cmd: string, o: Where, depth: number, watch?: VarWatch): ChatK
 }
 
 /** 낱말로 나눈 명령 하나가 하는 일: 앞말을 떼고, 감싸 돌리는 안의 명령(sh -c · find -exec · xargs · env …)도 끝까지 따라간다 */
-function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatKind {
+/**
+ * xargs 가 find · fd · git · sed · env · xargs 에 값을 모르는 낱말을 붙였는가 (명세 57 ③). 줄 전체의 판정이 「읽기」일 때만 「실행」으로 올린다:
+ * 계획 승인 전 격리 대화는 읽기만 허락한다. 편집 · 삭제가 든 줄은 그대로 둔다 (올리면 막던 편집이 묻는 것으로 풀린다, 다섯째 검토)
+ */
+const xargsLift = { seen: false }
+function wordsKind(all: string[], o: Where, depth: number, outer: number, pkg = true): ChatKind {
   let worst: ChatKind = 'read'
   const bump = (k: ChatKind) => { if (WEIGHT[k] > WEIGHT[worst]) worst = k }
-  const lead = leading(all)
-  if (lead.env) bump('run')
+  const lead = leading(all, pkg)
+  // 꾸러미 도구(lead.wrap)는 안쪽이 읽기여도 도구가 무엇인가를 내려받거나 돌린다: 전처럼 「실행」보다 가볍게 보지 않는다 (명세 57)
+  if (lead.env || lead.wrap) bump('run')
+  // 꾸러미 도구를 떼기 전의 읽기(명세 57 전)로도 보고 무거운 쪽을 쓴다: 도구의 경로 옵션(yarn --cwd /other · pnpm -C ..) · 프로그램 자리의 경로(uv run ../x.py) ·
+  // 겹친 도구 · -c 뒤 낱말까지 전과 같이 본다 (재검토 둘째 · 셋째). 떼어 읽으면 안쪽의 삭제 · 외부를 더 본다
+  if (lead.wrap) bump(wordsKind(all, o, depth, outer, false))
   const w = lead.rest
   if (!w.length) return worst
   // 프로그램과 인자는 진짜 글로 본다 (가린 글자를 되돌려서). 경로만 가린 채로: 작은따옴표 안의 $HOME 은 글자다
@@ -260,8 +212,11 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number): ChatK
     // 다른 명령을 감싸 돌리는 것은 안의 명령도 본다: 실행을 자동 허용해도 삭제 · 외부는 묻게 (bash -c "rm -rf x" · find -exec rm · eval).
     // 낱말로 받은 안의 명령도 같은 길로: find -exec sh -c 'rm …' · xargs env rm · find -exec nice rm (11/25 검토)
     const inner = wrapped(prog, args)
+    // xargs 가 find · fd · git · sed · env · xargs 에 낱말을 붙이면 무엇을 할지 모른다: 읽기로 두지 않는다 (명세 57 ③, 계획 승인 전 격리 대화는 읽기만 허락한다. 셋째 검토)
+    if (prog === 'xargs' && [xargsInner(args), xargsInner(args, true)].some((xi) => xi.some((x) => x.includes(XARGS_WORD)))) xargsLift.seen = true
     if (depth > 5 && inner.length) bump('run')
-    else for (const x of inner) bump(typeof x === 'string' ? commandKind(x, o, outer + 1) : wordsKind(x, o, depth + 1, outer))
+    // 떼지 않은 읽기(pkg = false)는 이 겹만 본다: 안쪽 명령은 뗀 읽기가 이미 두 읽기로 본다 (겹마다 둘로 갈라지면 시간이 곱절씩 는다, 넷째 검토)
+    else if (pkg) for (const x of inner) bump(typeof x === 'string' ? commandKind(x, o, outer + 1) : wordsKind(x, o, depth + 1, outer))
     // 폴더 밖 경로 (읽기라도 폴더 밖이면 외부)
     for (const v of pathWords(ew.slice(1), o.slashes)) if (touchesOutside(v, o)) bump('outside')
     // 따옴표 친 빈칸이 든 중괄호도 펼쳐 본다 (11/26): cat {/etc/passwd,"a b"} 는 따옴표를 벗기면 빈칸이 든 낱말이라 펼치지 않았다
@@ -372,10 +327,7 @@ export function wrapped(prog: string, args: string[]): (string | string[])[] {
     }
     return out
   }
-  if (prog === 'xargs') {
-    const inner = xargsCommand(args)
-    return inner.length ? [inner] : []
-  }
+  if (prog === 'xargs') return xargsCommands(args).filter((inner) => inner.length)
   // fd -x 명령 · -X 명령 (11/26): 찾은 파일마다(-X는 한꺼번에) 그 명령을 돌린다. 명령은 ; 나 끝까지
   if (prog === 'fd' || prog === 'fdfind') {
     const out: string[][] = []
@@ -398,15 +350,9 @@ export const FD_EXEC = /^(--exec(-batch)?(=.*)?|-[HILsiapgFlu0]*[xX].*)$/
 /** 코드 · 무늬를 낱말로 받는 프로그램: 그 낱말의 중괄호는 셸이 펼치는 것이 아닐 때가 많다 */
 const CODE_ARG = /^([gmn]?awk|jq|yq|sed|gsed|perl|python3?|node|ruby|grep|egrep|rg)$/
 
-/** xargs 뒤의 명령: 값을 받는 옵션(-n 1 · -I {} · -J % · -P 4 …)의 값은 건너뛴다 */
-function xargsCommand(args: string[]): string[] {
-  let i = 0
-  while (i < args.length && args[i]!.startsWith('-')) i += /^-[nIPLsdEaJRS]$/.test(args[i]!) ? 2 : 1
-  return args.slice(i)
-}
 
-/** 값을 따로 받는 git의 전역 옵션 */
-export const GIT_VALUE = /^(-C|-c|--git-dir|--work-tree|--namespace|--super-prefix|--attr-source|--config-env)$/
+/** 값을 따로 받는 git의 전역 옵션 (chat-vars.ts 에 둔다: 치환 낱말 검사도 쓴다) */
+export { GIT_VALUE }
 /** git의 전역 옵션(-C <폴더> · -c k=v · --git-dir <폴더> 와 붙여 쓴 꼴 · 다른 -옵션)을 뗀, 하위 명령부터의 인자 */
 function gitArgs(args: string[]): string[] {
   let i = 0
@@ -453,6 +399,10 @@ function kindOf(prog: string, args: string[]): ChatKind {
     if (rest.some((a) => /^--(open-files-in-pager|ext-diff)(=|$)/.test(a)) || (sub === 'grep' && rest.some((a) => /^-[a-zA-Z]*O/.test(a)))) return 'run'
     if (rest.some((a) => /^--output(=|$)/.test(a))) return 'edit'
     if (sub === 'reflog' && /^(expire|delete)$/.test(named[0] ?? '')) return 'delete'
+    // ref 를 지우거나 작업 트리를 덮어쓰는 배관 명령 (명세 57): update-ref -d · --stdin(지우기 줄을 받는다), symbolic-ref -d, read-tree -u(-um · -u --reset)
+    if (sub === 'update-ref' && rest.some((a) => a === '-d' || longOpt('--delete', '--stdin')(a))) return 'delete'
+    if (sub === 'symbolic-ref' && rest.some((a) => a === '-d' || longOpt('--delete')(a))) return 'delete'
+    if (sub === 'read-tree' && rest.some((a) => /^-[a-zA-Z]*u[a-zA-Z]*$/.test(a))) return 'delete'
     if (GIT_READ.has(sub)) return 'read'
     return 'run'
   }
@@ -483,7 +433,11 @@ function kindOf(prog: string, args: string[]): ChatKind {
   if (prog === 'xxd' && (shortHas('r') || args.filter((a, n) => !a.startsWith('-') && !/^-[lscgon]$/.test(args[n - 1] ?? '')).length > 1)) return 'edit'
   if (prog === 'yq' && (shortHas('i') || args.some((a) => /^--inplace/.test(a)))) return 'edit'
   if (prog === 'pdftotext' && positional.length > 0 && positional[positional.length - 1] !== '-' && !args.includes('-')) return 'edit'
-  if (prog === 'xargs') { const inner = xargsCommand(args); return inner.length ? kindOf(inner[0]!.split('/').pop()!, inner.slice(1)) : 'read' }
+  if (prog === 'xargs') {
+    let worst: ChatKind = 'read'
+    for (const inner of xargsCommands(args)) if (inner.length) { const k = kindOf(inner[0]!.split('/').pop()!, inner.slice(1)); if (WEIGHT[k] > WEIGHT[worst]) worst = k }
+    return worst
+  }
   if (READS.has(prog)) return 'read'
   if (EDITS.has(prog)) return 'edit'
   if (DELETES.has(prog)) return 'delete'
@@ -560,13 +514,15 @@ export function runPrograms(cmd: string, depth = 0): string[] {
   for (const part of sub.inner) for (const p of runPrograms(part, depth + 1)) if (!out.includes(p)) out.push(p)
   for (const seg of segments(sub.flat)) {
     const all = words(redirects(seg).rest).map(unmask)
-    const { rest: w, env } = leading(all)
+    const { rest: w, env, wrap } = leading(all)
     if (!w.length) continue
     const prog = w[0]!.split('/').pop()!
-    const reads = kindOf(prog, w.slice(1)) === 'read'
+    const reads = !wrap && kindOf(prog, w.slice(1)) === 'read'
     if (!env && reads) continue
+    // 꾸러미 도구 안의 명령은 전처럼 도구의 이름이다 (npx · pnpm exec · uv run): 「늘」 열쇠를 바꾸지 않는다. 안쪽의 지우기 · 바깥은 판정이 따로 묻는다
+    const shown = wrap ?? w
     // 환경 변수를 붙여 돌리는 것은 그 변수 이름까지가 이름이다 (GIT_PAGER= git log)
-    const name = env && reads ? `${all.filter((x) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(x)).map((x) => x.slice(0, x.indexOf('=') + 1)).join(' ')} ${programName(w)}` : programName(w)
+    const name = env && reads ? `${all.filter((x) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(x)).map((x) => x.slice(0, x.indexOf('=') + 1)).join(' ')} ${programName(shown)}` : programName(shown)
     if (!out.includes(name)) out.push(name)
   }
   return out

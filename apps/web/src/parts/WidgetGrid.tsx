@@ -39,6 +39,8 @@ export interface WidgetDef {
   wide?: { size: WidgetSize; at?: { x: number; y: number } }
   /** 위젯 밖으로 떠 나오는 판(찾기 결과 등)을 자르지 않는다. 내용은 제 칸 안에 맞춰야 한다 */
   spill?: boolean
+  /** 한 줄 높이일 때 내용 높이만 쓴다 (찾기 칸, 12/12): 그 줄에 이런 위젯만 있으면 보기에서 줄 높이를 내용에 맞춘다 (rowTracks) */
+  fit?: boolean
   /** 위젯이 받는 고르기와 처음 값 (⋯ 메뉴). 둘 이상 고를 수 있는 것만 메뉴에 나온다 */
   options?: { period?: readonly WidgetPeriod[]; amount?: readonly WidgetAmount[]; view?: readonly WidgetView[] }
   defaults?: { period?: WidgetPeriod; amount?: WidgetAmount; view?: WidgetView }
@@ -47,6 +49,17 @@ export interface WidgetDef {
 
 /** 배치 계산에 쓰는 위젯 정의의 부분 (그리는 함수 없이) */
 export type WidgetShape = Pick<WidgetDef, 'id' | 'size' | 'min' | 'at' | 'wide'>
+
+/**
+ * 4 · 5칸 격자의 줄 높이 (grid-template-rows). 줄은 96px이다. 보기에서 한 줄을 한 줄 높이의 fit 위젯(찾기 칸)만 차지하면 그 줄은 내용 높이다:
+ * 찾기 칸 아래에 빈 곳(46px쯤)이 남아 아래 위젯이 내려가지 않게 (12/6 남은 것). 빈 줄과 배치 고치기에서는 96px 그대로다(끌기 계산이 칸 높이를 쓴다)
+ */
+export function rowTracks(shown: readonly WidgetPlace[], rows: number, fits: (id: string) => boolean, editing: boolean): string {
+  return Array.from({ length: rows }, (_, y) => {
+    const here = shown.filter((p) => p.y <= y && y < p.y + p.h)
+    return !editing && here.length > 0 && here.every((p) => p.h === 1 && fits(p.id)) ? 'auto' : `${GRID_ROW_PX}px`
+  }).join(' ')
+}
 
 /** 칸 수에 맞는 처음 크기와 자리: 5칸은 wide, 없으면 4칸 것 */
 const shapeFor = (d: WidgetShape, cols: number) => cols === GRID_WIDE_COLS ? { size: d.wide?.size ?? d.size, at: d.wide?.at } : { size: d.size, at: d.at }
@@ -236,7 +249,7 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
             onClick={() => setEditing(true)}>{t('배치 고치기', 'Edit layout')}</TextButton>
         )}
       </div>
-      <div ref={box} className="wg-grid" data-cols={view} style={view >= GRID_COLS ? { gridTemplateRows: `repeat(${rows}, ${GRID_ROW_PX}px)` } : undefined}
+      <div ref={box} className="wg-grid" data-cols={view} style={view >= GRID_COLS ? { gridTemplateRows: rowTracks(shown, rows, (id) => !!defOf(id).fit, editing) } : undefined}
         onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
         {drag && <div className="wg-guides" aria-hidden style={{ gridRow: `1 / span ${rows + 1}` }}>{Array.from({ length: (rows + 1) * full }, (_, i) => <span key={i} />)}</div>}
         {shown.map((p) => {

@@ -62,12 +62,17 @@ export function codexLoggedIn(bin?: string): boolean {
   return ok
 }
 
-const versions = new Map<string, string | undefined>()
-function versionOf(bin: string): string | undefined {
-  if (versions.has(bin)) return versions.get(bin)
-  const r = spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: 10_000, windowsHide: true })
+/** 갓 받은 실행 파일은 첫 실행이 느리다(Windows 백신 검사 등). 그래서 30초를 기다리고,
+ * 실패는 1분만 기억해 다음 확인에서 다시 묻는다. 성공한 버전은 앱이 도는 동안 기억한다. */
+const VERSION_TIMEOUT_MS = 30_000
+const VERSION_RETRY_MS = 60_000
+const versions = new Map<string, { v: string | undefined; at: number }>()
+export function versionOf(bin: string, now = Date.now()): string | undefined {
+  const seen = versions.get(bin)
+  if (seen && (seen.v !== undefined || now - seen.at < VERSION_RETRY_MS)) return seen.v
+  const r = spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: VERSION_TIMEOUT_MS, windowsHide: true })
   const v = r.status === 0 ? (r.stdout || '').trim().split('\n')[0]?.slice(0, 60) : undefined
-  versions.set(bin, v)
+  versions.set(bin, { v, at: now })
   return v
 }
 
