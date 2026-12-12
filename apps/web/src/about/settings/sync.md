@@ -40,10 +40,13 @@ code: [apps/web/src/SyncSettings.tsx, apps/server/src/gitsync.ts, apps/server/sr
 - 새 설치 표식 `firstRun`은 고쳐 쓰지 않습니다.
 - 관리자 앱이 아니면 피드백은 사용자가 「관리자에게 보내기」를 처음 한 번 누른 뒤에만 관리자에게 갑니다.
 ### 결정
-- 2026-10-19 올리기 · 받기 · 업데이트를 수동 | 자동과 간격으로 고르고, 기록 위에 지금 올리기를 둔다(#184).
-- 2026-11-28 피드백을 관리자에게 보내는 것은 사용자가 처음 한 번 누른 뒤에만 한다(#762).
-- 2026-11-29 「수동 | 자동」 버튼을 자동 스위치로 바꾼다(설정의 켬 · 끔을 모두 스위치로).
-- 2026-12-02 새로 설치한 앱은 업데이트를 저절로 받지 않고 새 버전을 알리기만 한다(#1003, 공개 배포 결정).
+- **올리기 · 받기 · 업데이트를 수동 | 자동과 간격으로 고르고, 기록 위에 지금 올리기를 둔다.** (2026-10-19)
+  - 출처: #184
+- **피드백을 관리자에게 보내는 것은 사용자가 처음 한 번 누른 뒤에만 한다.** (2026-11-28)
+  - 출처: #762
+- **「수동 | 자동」 버튼을 자동 스위치로 바꾼다(설정의 켬 · 끔을 모두 스위치로).** (2026-11-29)
+- **새로 설치한 앱은 업데이트를 저절로 받지 않고 새 버전을 알리기만 한다.** (2026-12-02)
+  - 출처: #1003, 공개 배포 결정
 
 <!-- en -->
 - Pushing records and feedback, pulling research repositories and the library, and checking for app updates each have an **Automatic** switch. Off means manual. When automatic, pick one of three intervals or a value the user types under **Custom**: push after 30 seconds · 5 minutes · 30 minutes, pull every 5 · 10 · 30 minutes, updates every 10 minutes · 1 hour · 1 day. Changes apply at once.
@@ -71,7 +74,10 @@ code: [apps/web/src/SyncSettings.tsx, apps/server/src/gitsync.ts, apps/server/sr
 - The new-install mark `firstRun` is not rewritten.
 - In an app that is not the admin app, feedback goes to the administrator only after the user presses "Send to administrator" the first time.
 ### Decisions
-- 2026-10-19 Push, pull and updates each get manual | automatic and an interval, with Push now above the records (#184).
-- 2026-11-28 Feedback is sent to the administrator only after the user presses the button the first time (#762).
-- 2026-11-29 The "Manual | Automatic" buttons become an Automatic switch (every on/off in Settings is a switch).
-- 2026-12-02 A new install does not pull updates by itself and only tells the user about a new version (#1003, public release decision).
+- **Push, pull and updates each get manual | automatic and an interval, with Push now above the records.** (2026-10-19)
+  - Source: #184
+- **Feedback is sent to the administrator only after the user presses the button the first time.** (2026-11-28)
+  - Source: #762
+- **The "Manual | Automatic" buttons become an Automatic switch (every on/off in Settings is a switch).** (2026-11-29)
+- **A new install does not pull updates by itself and only tells the user about a new version.** (2026-12-02)
+  - Source: #1003, public release decision

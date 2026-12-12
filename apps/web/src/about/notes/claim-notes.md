@@ -37,7 +37,8 @@ code:
 ### 지킬 것
 - 두 안내는 선택입니다. 빈 항목과 안내 글은 읽기 화면과 PDF에 나오지 않습니다.
 ### 결정
-- 2026-10-27 블록 노트를 없애고 같은 이름의 노트 폴더로 옮긴다(#277).
+- **블록 노트를 없애고 같은 이름의 노트 폴더로 옮긴다.** (2026-10-27)
+  - 출처: #277
 
 <!-- en -->
 - The user also writes a single claim as one note. A claim is a lemma, a derivation, a calculation or an open problem. The note is one folder in a topic folder. The folder holds `note.md` or `main.tex`, and `note.yaml`.
@@ -60,4 +61,5 @@ code:
 ### Keep
 - The two prompts are optional. Empty items and prompt text do not show in the reading view or the PDF.
 ### Decisions
-- 2026-10-27 Remove block notes and move them into note folders with the same names (#277).
+- **Remove block notes and move them into note folders with the same names.** (2026-10-27)
+  - Source: #277

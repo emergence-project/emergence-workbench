@@ -51,8 +51,10 @@ code:
 - 기록 파일이 정본입니다. 서버의 기억은 지우면 다시 만들 수 있는 것이고, 연구 저장소에 아무것도 더하지 않습니다.
 - 막 바뀐 파일과 고치기의 해시 검사는 늘 파일을 바로 읽습니다.
 ### 결정
-- 2026-11-23 오래된 완료 기록을 보관으로 옮기고 꺼낸다(#634).
-- 2026-11-29 기록이 많아져도 정본은 기록 파일이고, 서버는 바뀐 파일만 다시 읽는다(#808, 사용자 결정). 전역 검색이 기록과 보관한 기록도 찾는다.
+- **오래된 완료 기록을 보관으로 옮기고 꺼낸다.** (2026-11-23)
+  - 출처: #634
+- **기록이 많아져도 정본은 기록 파일이고, 서버는 바뀐 파일만 다시 읽는다. 전역 검색이 기록과 보관한 기록도 찾는다.** (2026-11-29)
+  - 출처: #808, 사용자 결정
 
 <!-- en -->
 - This computer pushes project records (`workbench/comments/`) to GitHub by itself about 30 seconds after the user writes them. The app commits and pushes only that folder. So agents in the cloud can read and answer them too, and their answers come back with automatic pulls.
@@ -83,5 +85,7 @@ code:
 - The record files are the source of truth. The server's memory can be rebuilt when deleted, and it adds nothing to the research repository.
 - A file changed just now and the hash check of an edit are always read from the file itself.
 ### Decisions
-- 2026-11-23 Move old done records to the archive, and take them out again (#634).
-- 2026-11-29 When records grow, the record files stay the source of truth, and the server reads again only changed files (#808, the user's decision). The global search also finds records and archived records.
+- **Move old done records to the archive, and take them out again.** (2026-11-23)
+  - Source: #634
+- **When records grow, the record files stay the source of truth, and the server reads again only changed files. The global search also finds records and archived records.** (2026-11-29)
+  - Source: #808, the user's decision

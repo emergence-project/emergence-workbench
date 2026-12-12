@@ -43,10 +43,14 @@ code: [apps/server/src/accountSync.ts, apps/server/src/starter.ts, apps/web/src/
 - 다르게 고친 파일은 덮어쓰지 않고 `이름.this-computer-날짜`로 옆에 남깁니다.
 - 계정 저장소는 비공개입니다.
 ### 결정
-- 2026-11-08 윈도우 설치 파일로 계정 없이 시작한다(#378).
-- 2026-11-08 설치판에서 GitHub로 로그인하면 같은 계정의 여러 컴퓨터가 같은 프로젝트 · 라이브러리 · 논문을 본다(#391).
-- 2026-12-01 처음 만드는 라이브러리는 git 저장소로 시작한다. 까닭: 누가 쓴 문단인지 기록으로 가르려고.
-- 2026-12-01 git 아닌 라이브러리는 누를 때만 git 저장소로 시작하고, git 없는 맥에서 켤 때 남은 git 호출을 가린다(#919).
+- **윈도우 설치 파일로 계정 없이 시작한다.** (2026-11-08)
+  - 출처: #378
+- **설치판에서 GitHub로 로그인하면 같은 계정의 여러 컴퓨터가 같은 프로젝트 · 라이브러리 · 논문을 본다.** (2026-11-08)
+  - 출처: #391
+- **처음 만드는 라이브러리는 git 저장소로 시작한다.** (2026-12-01)
+  - 까닭: 누가 쓴 문단인지 기록으로 가르려고.
+- **git 아닌 라이브러리는 누를 때만 git 저장소로 시작하고, git 없는 맥에서 켤 때 남은 git 호출을 가린다.** (2026-12-01)
+  - 출처: #919
 
 <!-- en -->
 - At first launch, an app installed from an installer (Windows and so on) creates the shared library and the paper PDF folder inside EmergenceWorkbench in the Documents folder, and creates new projects there too.
@@ -77,7 +81,11 @@ code: [apps/server/src/accountSync.ts, apps/server/src/starter.ts, apps/web/src/
 - A file edited differently is not overwritten; it stays beside the other as `name.this-computer-date`.
 - The account repositories are private.
 ### Decisions
-- 2026-11-08 Start from a Windows installer without an account (#378).
-- 2026-11-08 After GitHub sign-in on the installed app, the user's computers on the same account see the same projects, library and papers (#391).
-- 2026-12-01 A newly created library starts as a git repository. Reason: to tell from the history who wrote which paragraph.
-- 2026-12-01 A library that is not git becomes a git repository only when the user clicks, and leftover git calls are hidden when the app starts on a Mac without git (#919).
+- **Start from a Windows installer without an account.** (2026-11-08)
+  - Source: #378
+- **After GitHub sign-in on the installed app, the user's computers on the same account see the same projects, library and papers.** (2026-11-08)
+  - Source: #391
+- **A newly created library starts as a git repository.** (2026-12-01)
+  - Why: to tell from the history who wrote which paragraph.
+- **A library that is not git becomes a git repository only when the user clicks, and leftover git calls are hidden when the app starts on a Mac without git.** (2026-12-01)
+  - Source: #919

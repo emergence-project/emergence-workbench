@@ -68,10 +68,14 @@ code:
 - 다른 곳에서 `research.yaml`이 바뀌었으면 덮어쓰지 않고 알립니다.
 - 노트 카드는 지식 · 논문 첫 화면과 같은 문서 카드를 씁니다.
 ### 결정
-- 2026-10-28 노트 성격에 「이론」을 더한다(#285).
-- 2026-10-28 사이드바 주제 아래에 두 번째 주제로 걸친 노트도 흐리게 보인다(#280).
-- 2026-11-30 노트 카드는 지식 첫 화면과 논문 첫 화면과 같은 문서 카드를 쓴다(#864).
-- 2026-11-30 문서 카드 미리보기는 원문 글자 대신 문서를 열었을 때의 모습으로 보인다(#881).
+- **노트 성격에 「이론」을 더한다.** (2026-10-28)
+  - 출처: #285
+- **사이드바 주제 아래에 두 번째 주제로 걸친 노트도 흐리게 보인다.** (2026-10-28)
+  - 출처: #280
+- **노트 카드는 지식 첫 화면과 논문 첫 화면과 같은 문서 카드를 쓴다.** (2026-11-30)
+  - 출처: #864
+- **문서 카드 미리보기는 원문 글자 대신 문서를 열었을 때의 모습으로 보인다.** (2026-11-30)
+  - 출처: #881
 
 <!-- en -->
 - When the user clicks a topic name, the app opens the topic screen. The notes of this topic are there as note cards. If a note is in several topics, the note shows as a card on all of those topic screens.
@@ -107,7 +111,11 @@ code:
 - When `research.yaml` changed in another place, do not overwrite it; tell the user.
 - Note cards use the same document card as the Knowledge and Papers homes.
 ### Decisions
-- 2026-10-28 Add the note kind "Theory" (#285).
-- 2026-10-28 Show notes that belong to a topic as a second topic in faded text under that topic in the sidebar (#280).
-- 2026-11-30 Note cards use the same document card as the Knowledge and Papers homes (#864).
-- 2026-11-30 The preview of a document card shows the document as it looks when open, not its source text (#881).
+- **Add the note kind "Theory".** (2026-10-28)
+  - Source: #285
+- **Show notes that belong to a topic as a second topic in faded text under that topic in the sidebar.** (2026-10-28)
+  - Source: #280
+- **Note cards use the same document card as the Knowledge and Papers homes.** (2026-11-30)
+  - Source: #864
+- **The preview of a document card shows the document as it looks when open, not its source text.** (2026-11-30)
+  - Source: #881

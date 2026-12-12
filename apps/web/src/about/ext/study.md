@@ -22,7 +22,8 @@ code:
 ### 지킬 것
 - 공부의 파일에는 계획과 진도만 적습니다. 정리는 따로 쌓지 않고 개념노트로 쌓습니다.
 ### 결정
-- 2026-11-28 공부를 기본 확장으로 정한다(#782).
+- **공부를 기본 확장으로 정한다.** (2026-11-28)
+  - 출처: #782
 
 <!-- en -->
 - One book or lecture is one file `study/<id>.yaml` in the library, holding only the plan and progress. The knowledge the user sums up goes into the core's concept notes.
@@ -34,4 +35,5 @@ code:
 ### Keep
 - Study files hold only the plan and progress. Notes are not kept apart; they go into concept notes.
 ### Decisions
-- 2026-11-28 Study is set as a default extension (#782).
+- **Study is set as a default extension.** (2026-11-28)
+  - Source: #782

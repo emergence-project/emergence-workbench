@@ -43,10 +43,14 @@ mcp: [project_status]
 - 현황은 에이전트가 `STATUS.md`와 MCP로 읽는 것과 같은 내용입니다. 한쪽만 바꾸지 않습니다.
 - 내 차례 수는 사이드바 기록 줄의 수와 같은 계산을 씁니다.
 ### 결정
-- 2026-10-28 현황 맨 위에 동기화 상태를 둔다(#296).
-- 2026-10-31 동기화하기는 레일의 저장소로 옮기고, 현황에는 그리로 가는 길만 둔다(#348).
-- 2026-11-21 현황의 「내 차례」가 사이드바 기록 줄의 수와 같게 한다(#605).
-- 2026-11-23 내 차례를 결정 필요 · 확인만 두 묶음으로 나누고, 확인만은 그 자리에서 승인한다(#670).
+- **현황 맨 위에 동기화 상태를 둔다.** (2026-10-28)
+  - 출처: #296
+- **동기화하기는 레일의 저장소로 옮기고, 현황에는 그리로 가는 길만 둔다.** (2026-10-31)
+  - 출처: #348
+- **현황의 「내 차례」가 사이드바 기록 줄의 수와 같게 한다.** (2026-11-21)
+  - 출처: #605
+- **내 차례를 결정 필요 · 확인만 두 묶음으로 나누고, 확인만은 그 자리에서 승인한다.** (2026-11-23)
+  - 출처: #670
 
 <!-- en -->
 - The top of Status is the sync line (10/28). It shows whether the project matches GitHub, the count of uncommitted changes and when it was checked, with a way to Repositories on the rail (10/31).
@@ -73,7 +77,11 @@ mcp: [project_status]
 - Status is the same content that agents read in `STATUS.md` and over MCP. Do not change only one side.
 - The Your turn count uses the same calculation as the count on the Records row of the sidebar.
 ### Decisions
-- 2026-10-28 Put the sync state at the top of Status (#296).
-- 2026-10-31 Sync moves to Repositories on the rail, and Status keeps only a way there (#348).
-- 2026-11-21 The "Your turn" of Status matches the count on the Records row of the sidebar (#605).
-- 2026-11-23 Split Your turn into needs a decision and confirm only, and approve confirm-only items right there (#670).
+- **Put the sync state at the top of Status.** (2026-10-28)
+  - Source: #296
+- **Sync moves to Repositories on the rail, and Status keeps only a way there.** (2026-10-31)
+  - Source: #348
+- **The "Your turn" of Status matches the count on the Records row of the sidebar.** (2026-11-21)
+  - Source: #605
+- **Split Your turn into needs a decision and confirm only, and approve confirm-only items right there.** (2026-11-23)
+  - Source: #670

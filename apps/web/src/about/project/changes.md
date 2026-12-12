@@ -42,7 +42,8 @@ mcp: [changes_since]
 - 기준은 사용자 · 에이전트 · Claude 계정마다 따로 둡니다.
 - 쪽을 보는 동안에는 처음 연 기준으로 보입니다.
 ### 결정
-- 2026-10-27 프로젝트 정보에 변경사항을 둔다. 마지막으로 본 뒤 바뀐 것과 에이전트가 본 것을 보인다(#272).
+- **프로젝트 정보에 변경사항을 둔다. 마지막으로 본 뒤 바뀐 것과 에이전트가 본 것을 보인다.** (2026-10-27)
+  - 출처: #272
 
 <!-- en -->
 - Changes is what changed in this project since the user last opened this page (10/27). New commits (also from the other computer, once pulled) and edits on this computer not committed yet ("Not committed") are grouped one line each by note, flow, instruction, records or file name.
@@ -66,4 +67,5 @@ mcp: [changes_since]
 - Keep separate baselines for the user, each agent and each Claude account.
 - While the user looks at the page, it shows the list from when the user opened it.
 ### Decisions
-- 2026-10-27 Add Changes to Project info. It shows what changed since the user last looked and what agents have seen (#272).
+- **Add Changes to Project info. It shows what changed since the user last looked and what agents have seen.** (2026-10-27)
+  - Source: #272

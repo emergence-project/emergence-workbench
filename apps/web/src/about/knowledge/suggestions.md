@@ -55,16 +55,27 @@ code:
 - 누가 쓴 문단인지 알 수 없으면 사용자의 문단으로 봅니다.
 - 이미 있는 폴더는 앱이 git 저장소로 바꾸지 않습니다. 사용자가 누를 때만 바꿉니다.
 ### 결정
-- 2026-12-01 개념노트에서도 사용자가 쓴 문단을 에이전트가 고치면 본문은 그대로 두고 제안으로 남긴다(#888). 출처: 「개념노트 초안 검토」.
-- 2026-12-01 누가 쓴 문단인지 모르면 에이전트의 고침을 제안으로 남기고, 처음 만드는 라이브러리는 git 저장소로 시작한다(#904).
-- 2026-12-01 에이전트가 방금 쓴 자기 문단은 커밋 전에도 바로 고친다(#908).
-- 2026-12-01 본문에는 하이라이트와 「제안 n」 태그만 두고, 자세히는 「수정 검토」의 판단 카드로 본다(#920). 까닭: 문단 밑에 카드가 끼어 본문이 길어졌다.
-- 2026-12-01 git이 아닌 라이브러리는 사용자가 누를 때만 git 저장소로 시작한다(#919).
-- 2026-12-01 제안을 「수정 검토」 패널에서 승인 · 거절하고(받기 · 버리기에서 이름을 바꿈), 의견을 보내면 에이전트가 다시 제안한다(#925).
-- 2026-12-01 제안에 보낸 의견은 그 제안을 만든 에이전트 대화로 간다(#928).
-- 2026-12-08 대화로 보낸 의견을 기록에도 메모 종류로 남긴다(#928, 사용자 결정).
-- 2026-12-08 그 대화가 정한 시간 안에 의견을 맡지 않으면 맡음이 풀려 이 컴퓨터의 한 번짜리 실행이 맡는다(#928, 사용자 결정).
-- 2026-12-09 맡을 시간은 늘 30분이다. 시간이 지나면 그 대화에서 의견을 거두고, 거두지 못하면 한 번짜리 실행을 시작하지 않는다(#928, 사용자 결정).
+- **개념노트에서도 사용자가 쓴 문단을 에이전트가 고치면 본문은 그대로 두고 제안으로 남긴다.** (2026-12-01)
+  - 출처: 「개념노트 초안 검토」, #888
+- **누가 쓴 문단인지 모르면 에이전트의 고침을 제안으로 남기고, 처음 만드는 라이브러리는 git 저장소로 시작한다.** (2026-12-01)
+  - 출처: #904
+- **에이전트가 방금 쓴 자기 문단은 커밋 전에도 바로 고친다.** (2026-12-01)
+  - 출처: #908
+- **본문에는 하이라이트와 「제안 n」 태그만 두고, 자세히는 「수정 검토」의 판단 카드로 본다.** (2026-12-01)
+  - 까닭: 문단 밑에 카드가 끼어 본문이 길어졌다.
+  - 출처: #920
+- **git이 아닌 라이브러리는 사용자가 누를 때만 git 저장소로 시작한다.** (2026-12-01)
+  - 출처: #919
+- **제안을 「수정 검토」 패널에서 승인 · 거절하고(받기 · 버리기에서 이름을 바꿈), 의견을 보내면 에이전트가 다시 제안한다.** (2026-12-01)
+  - 출처: #925
+- **제안에 보낸 의견은 그 제안을 만든 에이전트 대화로 간다.** (2026-12-01)
+  - 출처: #928
+- **대화로 보낸 의견을 기록에도 메모 종류로 남긴다.** (2026-12-08)
+  - 출처: #928, 사용자 결정
+- **그 대화가 정한 시간 안에 의견을 맡지 않으면 맡음이 풀려 이 컴퓨터의 한 번짜리 실행이 맡는다.** (2026-12-08)
+  - 출처: #928, 사용자 결정
+- **맡을 시간은 늘 30분이다. 시간이 지나면 그 대화에서 의견을 거두고, 거두지 못하면 한 번짜리 실행을 시작하지 않는다.** (2026-12-09)
+  - 출처: #928, 사용자 결정
 
 <!-- en -->
 - The user's paragraph is a paragraph that, in the library's git history, the user changed last. Text that is not committed yet is also the user's.
@@ -96,13 +107,24 @@ code:
 - When the app cannot tell who wrote a paragraph, the paragraph counts as the user's.
 - The app never turns an existing folder into a git repository. It does so only when the user clicks.
 ### Decisions
-- 2026-12-01 In concept notes too, when an agent changes a paragraph the user wrote, the body stays and a suggestion is kept (#888). Source: "Concept note draft review".
-- 2026-12-01 When the writer of a paragraph is unknown, agent edits stay as suggestions, and a new library starts as a git repository (#904).
-- 2026-12-01 An agent edits its own paragraph at once, even before a commit (#908).
-- 2026-12-01 The body shows only a highlight and a "Suggestion n" tag; details are in the decision cards of "Edit review" (#920). Why: a card under the paragraph made the note longer.
-- 2026-12-01 A library that is not a git repository starts as one only when the user clicks (#919).
-- 2026-12-01 The user approves or rejects suggestions in the "Edit review" pane (renamed from Take and Discard), and a comment makes the agent suggest again (#925).
-- 2026-12-01 A comment on a suggestion goes to the agent conversation that made the suggestion (#928).
-- 2026-12-08 A comment sent to the conversation is also kept as a memo in the records (#928, the user's decision).
-- 2026-12-08 If that conversation does not take the comment within the set time, the claim is released and a one-time run on this computer takes it (#928, the user's decision).
-- 2026-12-09 The time to take a comment is always 30 minutes. When it passes, the app withdraws the comment from that conversation, and if it cannot, it does not start the one-time run (#928, the user's decision).
+- **In concept notes too, when an agent changes a paragraph the user wrote, the body stays and a suggestion is kept.** (2026-12-01)
+  - Source: "Concept note draft review", #888
+- **When the writer of a paragraph is unknown, agent edits stay as suggestions, and a new library starts as a git repository.** (2026-12-01)
+  - Source: #904
+- **An agent edits its own paragraph at once, even before a commit.** (2026-12-01)
+  - Source: #908
+- **The body shows only a highlight and a "Suggestion n" tag; details are in the decision cards of "Edit review".** (2026-12-01)
+  - Why: a card under the paragraph made the note longer.
+  - Source: #920
+- **A library that is not a git repository starts as one only when the user clicks.** (2026-12-01)
+  - Source: #919
+- **The user approves or rejects suggestions in the "Edit review" pane (renamed from Take and Discard), and a comment makes the agent suggest again.** (2026-12-01)
+  - Source: #925
+- **A comment on a suggestion goes to the agent conversation that made the suggestion.** (2026-12-01)
+  - Source: #928
+- **A comment sent to the conversation is also kept as a memo in the records.** (2026-12-08)
+  - Source: #928, the user's decision
+- **If that conversation does not take the comment within the set time, the claim is released and a one-time run on this computer takes it.** (2026-12-08)
+  - Source: #928, the user's decision
+- **The time to take a comment is always 30 minutes. When it passes, the app withdraws the comment from that conversation, and if it cannot, it does not start the one-time run.** (2026-12-09)
+  - Source: #928, the user's decision

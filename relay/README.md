@@ -19,7 +19,7 @@ GitHub 없이 앱을 쓰는 사람(설치 파일로 깐 친구 등)의 피드백
    - `REPO` (Text): 개인 저장소, 예 `owner/my-private-records`
    - (고르기) `INVITE_CODE` (Secret): 넣으면 이 코드를 아는 앱만 보낼 수 있다. 지금 앱은 코드를 보내지 않으므로 비워 둔다.
 5. **주소 알리기:** Worker 주소(`https://workbench-feedback.<계정>.workers.dev`)를 에이전트에게 주면
-   `FEEDBACK_RELAY_URL`(apps/server/src/feedbackRelay.ts)에 넣고 새 설치 파일을 만든다. 주소를 브라우저로 열어
+   그 주소를 보낼 앱의 환경 변수 `RW_FEEDBACK_RELAY`로 넣고 켠다(앱에 박아 두지 않는다. 12/12 「바깥 사용자는 끄기」). 주소를 브라우저로 열어
    `{"ok":true,...}`가 보이면 서버가 돌고 있다.
 
 ## 한도

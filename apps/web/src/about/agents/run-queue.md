@@ -39,9 +39,12 @@ code:
 - 「동시 실행 수」 설정은 상한을 낮추기만 합니다. 컴퓨터 크기로 정한 상한을 넘지 않습니다.
 - 중앙은 줄을 서지 않습니다. 줄 선 대화는 받은 지시를 잃지 않습니다.
 ### 결정
-- 2026-11-19 중앙 대화는 줄을 서지 않고, 급한 앱 고치기는 한 자리를 따로 갖는다(#488).
-- 2026-11-20 고정 3개 상한을 없애고, 컴퓨터 크기와 남은 메모리만큼 동시에 돌린다(#491).
-- 2026-12-02 설정 › 권한과 자동화 범위에서 동시 실행 수를 고른다(#946).
+- **중앙 대화는 줄을 서지 않고, 급한 앱 고치기는 한 자리를 따로 갖는다.** (2026-11-19)
+  - 출처: #488
+- **고정 3개 상한을 없애고, 컴퓨터 크기와 남은 메모리만큼 동시에 돌린다.** (2026-11-20)
+  - 출처: #491
+- **설정 › 권한과 자동화 범위에서 동시 실행 수를 고른다.** (2026-12-02)
+  - 출처: #946
 
 <!-- en -->
 - How many conversations run at once is set by this computer's size and free memory (11/19): one per 5 GB of memory and 2 cores (3 on a 16 GB MacBook, 6 on a 32 GB Mac mini, 8 on a large Mac Studio), and above 3 more open only while memory is plentiful.
@@ -65,6 +68,9 @@ code:
 - The "Conversations at once" setting only lowers the limit. It never goes above the limit set by the computer's size.
 - Central never queues. A queued conversation never loses the message it was given.
 ### Decisions
-- 2026-11-19 The central conversation does not queue, and the urgent app fix has a slot of its own (#488).
-- 2026-11-20 The fixed limit of 3 is gone; conversations run as far as the computer's size and free memory allow (#491).
-- 2026-12-02 The user sets the number of conversations at once in Settings › Permissions and automation (#946).
+- **The central conversation does not queue, and the urgent app fix has a slot of its own.** (2026-11-19)
+  - Source: #488
+- **The fixed limit of 3 is gone; conversations run as far as the computer's size and free memory allow.** (2026-11-20)
+  - Source: #491
+- **The user sets the number of conversations at once in Settings › Permissions and automation.** (2026-12-02)
+  - Source: #946

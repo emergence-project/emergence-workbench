@@ -50,27 +50,50 @@ code: [apps/server/src/appWorktree.ts, apps/server/src/otherAppsConfig.ts, apps/
 - CI가 빨가면 실패 기록을 그 대화에 두 번까지만 다시 보냅니다.
 - 판정은 벽이 아닙니다. 실제 벽은 OS 격리이고, 앱 고치기 대화에는 아직 없습니다.
 ### 결정
-- 2026-10-22 앱 고치기 대화는 작업 폴더에서 파일만 고치고, PR · 시험은 앱과 CI가 한다(#235). 작업 폴더에서 시험하고 여러 PR을 함께 올린다(#244).
-- 2026-11-20 소개에 「에이전트가 앱을 고치는 길」 한 절과 이식 안내서 app-fix를 둔다(#536).
-- 2026-11-20 피드백 대화를 Opus로 정한다(#540). 까닭: 계정 기본값이 크레딧이 드는 모델로 풀려 크레딧 오류가 났다.
-- 2026-11-20 서버를 정하면 모든 에이전트 대화 · 중앙 · 방이 서버에서 돈다(#535).
-- 2026-11-21 서버를 정하면 피드백 맡기기 · 자동 처리 설정을 서버 한 곳에서 한다(#552).
-- 2026-11-20 대화를 컴퓨터 크기와 남은 메모리만큼 함께 돌린다(#491).
-- 2026-11-21 앱 수정 대화가 다른 앱(옆 저장소)도 고친다(#556).
-- 2026-11-23 권한에 「자동」을 더해, 읽기 · 작업 폴더 명령 · 웹은 묻지 않고 크리티컬한 일만 묻는다(#667). 앱 고치기 · 피드백 대화의 기본이다.
-- 2026-11-23 피드백 돕기: 서버의 자리가 차면 넘치는 피드백을 켜 둔 맥에 맡긴다(#643).
-- 2026-11-23 중앙이 깊은 검토를 걸며 보류한 PR은 검토가 끝날 때까지 합치지 않는다(#648).
-- 2026-11-24 에이전트가 찍는 화면 그림은 반 크기로 한다(#669). 까닭: 읽은 그림은 대화 맥락에 남아 금방 찬다.
-- 2026-11-25 끝난 앱 고치기 대화의 작업 폴더와 브랜치를 저절로 치우고 시안은 남긴다(#689).
-- 2026-11-26 손으로 합친 피드백 PR도 앱이 1분 안에 알아챈다(#698). 까닭: 전에는 그 대화가 고친 파일을 계속 잡고 「반영됨」도 뜨지 않았다.
-- 2026-11-26 피드백 돕기에서 묶음이 한 대화로 합쳐지고 시작하지 못한 항목을 다시 맡기지 않던 것을 고친다(#699).
-- 2026-11-27 검사 셋을 완화한다: 소개는 알림으로, 타입 단언은 전체 수로, 이식 안내서는 옮길 때 맞춘다(#757). 규칙마다 다시 볼 날을 적는다(#756).
-- 2026-11-29 합친 것이 곧 도는 것은 아니어서, 차례 머리에 도는 앱의 커밋을 붙이고 `app_merge`의 답도 아직 도는 앱에 없음을 알린다(#800).
-- 2026-11-30 감싼 명령(`sh -c` · `eval` · `xargs` 등)은 안의 명령까지 꺼내 본다(#829). 이 앱 서버를 `curl`로 읽기만 하는 줄은 묻지 않는다. 「외부」 카드에 까닭을 적어 일부는 중앙이 답한다.
-- 2026-12-01 한 꼴(임시 파일을 쓰고 · 돌리고 · 치우기)의 줄에서는 끝의 `rm`을 지우기로 보지 않는다(#932, 같은 날 검토 뒤 좁힘).
-- 2026-12-01 격리 밖 대화의 셸이 이 앱 서버를 부르는 명령은 `curl`처럼 사용자에게 묻는다(#922). 한 줄 코드는 네트워크 · 다른 프로그램을 부르는 낱말이 보일 때만 묻는다(사용자 결정 「좁게」).
-- 2026-12-02 에이전트가 읽기 도구로 자기 도구 출력을 읽을 때는 「돈 · 계정」으로 묻지 않는다. 까닭: 더한 계정의 폴더를 통째로 비밀로 봐서 제 출력을 읽어도 물었다.
-- 2026-12-04 보호 경로를 고치기 도구로 고치는 일은 어느 권한에서든 한 번씩 묻는다.
+- **앱 고치기 대화는 작업 폴더에서 파일만 고치고, PR · 시험은 앱과 CI가 한다. 작업 폴더에서 시험하고 여러 PR을 함께 올린다.** (2026-10-22)
+  - 출처: #235, #244
+- **소개에 「에이전트가 앱을 고치는 길」 한 절과 이식 안내서 app-fix를 둔다.** (2026-11-20)
+  - 출처: #536
+- **피드백 대화를 Opus로 정한다.** (2026-11-20)
+  - 까닭: 계정 기본값이 크레딧이 드는 모델로 풀려 크레딧 오류가 났다.
+  - 출처: #540
+- **서버를 정하면 모든 에이전트 대화 · 중앙 · 방이 서버에서 돈다.** (2026-11-20)
+  - 출처: #535
+- **서버를 정하면 피드백 맡기기 · 자동 처리 설정을 서버 한 곳에서 한다.** (2026-11-21)
+  - 출처: #552
+- **대화를 컴퓨터 크기와 남은 메모리만큼 함께 돌린다.** (2026-11-20)
+  - 출처: #491
+- **앱 수정 대화가 다른 앱(옆 저장소)도 고친다.** (2026-11-21)
+  - 출처: #556
+- **권한에 「자동」을 더해, 읽기 · 작업 폴더 명령 · 웹은 묻지 않고 크리티컬한 일만 묻는다. 앱 고치기 · 피드백 대화의 기본이다.** (2026-11-23)
+  - 출처: #667
+- **피드백 돕기: 서버의 자리가 차면 넘치는 피드백을 켜 둔 맥에 맡긴다.** (2026-11-23)
+  - 출처: #643
+- **중앙이 깊은 검토를 걸며 보류한 PR은 검토가 끝날 때까지 합치지 않는다.** (2026-11-23)
+  - 출처: #648
+- **에이전트가 찍는 화면 그림은 반 크기로 한다.** (2026-11-24)
+  - 까닭: 읽은 그림은 대화 맥락에 남아 금방 찬다.
+  - 출처: #669
+- **끝난 앱 고치기 대화의 작업 폴더와 브랜치를 저절로 치우고 시안은 남긴다.** (2026-11-25)
+  - 출처: #689
+- **손으로 합친 피드백 PR도 앱이 1분 안에 알아챈다.** (2026-11-26)
+  - 까닭: 전에는 그 대화가 고친 파일을 계속 잡고 「반영됨」도 뜨지 않았다.
+  - 출처: #698
+- **피드백 돕기에서 묶음이 한 대화로 합쳐지고 시작하지 못한 항목을 다시 맡기지 않던 것을 고친다.** (2026-11-26)
+  - 출처: #699
+- **검사 셋을 완화한다: 소개는 알림으로, 타입 단언은 전체 수로, 이식 안내서는 옮길 때 맞춘다. 규칙마다 다시 볼 날을 적는다.** (2026-11-27)
+  - 출처: #757, #756
+- **합친 것이 곧 도는 것은 아니어서, 차례 머리에 도는 앱의 커밋을 붙이고 `app_merge`의 답도 아직 도는 앱에 없음을 알린다.** (2026-11-29)
+  - 출처: #800
+- **감싼 명령(`sh -c` · `eval` · `xargs` 등)은 안의 명령까지 꺼내 본다. 이 앱 서버를 `curl`로 읽기만 하는 줄은 묻지 않는다. 「외부」 카드에 까닭을 적어 일부는 중앙이 답한다.** (2026-11-30)
+  - 출처: #829
+- **한 꼴(임시 파일을 쓰고 · 돌리고 · 치우기)의 줄에서는 끝의 `rm`을 지우기로 보지 않는다.** (2026-12-01)
+  - 출처: #932, 같은 날 검토 뒤 좁힘
+- **격리 밖 대화의 셸이 이 앱 서버를 부르는 명령은 `curl`처럼 사용자에게 묻는다. 한 줄 코드는 네트워크 · 다른 프로그램을 부르는 낱말이 보일 때만 묻는다(사용자 결정 「좁게」).** (2026-12-01)
+  - 출처: #922
+- **에이전트가 읽기 도구로 자기 도구 출력을 읽을 때는 「돈 · 계정」으로 묻지 않는다.** (2026-12-02)
+  - 까닭: 더한 계정의 폴더를 통째로 비밀로 봐서 제 출력을 읽어도 물었다.
+- **보호 경로를 고치기 도구로 고치는 일은 어느 권한에서든 한 번씩 묻는다.** (2026-12-04)
 
 <!-- en -->
 - **At a glance**: fixing the app is always the job of one **app conversation**. It edits and tests in a separate work folder of the app repository. Pushing, pull requests and merging are done by fixed code in the app, not by the agent, and restarting on the new version happens when the app is idle or when the user does it. The order is: way in → work folder → self-check → pull request and CI → merge and ship.
@@ -107,24 +130,47 @@ code: [apps/server/src/appWorktree.ts, apps/server/src/otherAppsConfig.ts, apps/
 - When CI is red, the failure log goes back to that conversation at most twice.
 - The command judgment is not a wall. The real wall is OS isolation, which app-fix conversations do not have yet.
 ### Decisions
-- 2026-10-22 An app-fix conversation only edits files in its work folder, and the app and CI do PRs and tests (#235). It tests in the work folder and several PRs go up together (#244).
-- 2026-11-20 The About gets one section "How agents fix the app" and the app-fix porting guide (#536).
-- 2026-11-20 Feedback conversations are fixed on Opus (#540). Reason: the account default fell back to a model that costs credits, and credit errors followed.
-- 2026-11-20 Once a server is set, every agent conversation, Central and rooms run on the server (#535).
-- 2026-11-21 Once a server is set, delegating feedback and the automatic handling settings live on the server alone (#552).
-- 2026-11-20 Conversations run together as far as the computer's size and free memory allow (#491).
-- 2026-11-21 The app-fix conversation also fixes another app (a neighboring repository) (#556).
-- 2026-11-23 Permissions gain Auto: reads, work-folder commands and the web are not asked about, only critical work is (#667). It is the default for app-fix and feedback conversations.
-- 2026-11-23 Feedback help: when the server's seats are full, overflow feedback goes to a Mac that turned help on (#643).
-- 2026-11-23 A PR that Central holds for a deep review is not merged until the review ends (#648).
-- 2026-11-24 Screen pictures taken by agents are half size (#669). Reason: pictures read stay in the conversation context and fill it fast.
-- 2026-11-25 The work folder and branch of a finished app-fix conversation are tidied on their own, and mockups are kept (#689).
-- 2026-11-26 The app notices a feedback PR merged by hand within a minute (#698). Reason: before, that conversation kept holding its files and "Shipped" never showed.
-- 2026-11-26 Fix feedback help merging batches into one conversation and not handing out items that failed to start again (#699).
-- 2026-11-27 Three checks are relaxed: the About check only notifies, type assertions count over the whole repository, and porting guides are matched when porting (#757). Each rule gets a review date (#756).
-- 2026-11-29 A merge is not yet a running app, so each turn's header carries the running app's commit, and `app_merge` also says when it is not in the running app yet (#800).
-- 2026-11-30 Wrapped commands (`sh -c`, `eval`, `xargs` and so on) are unpacked and judged inside (#829). A line that only reads this app's server with `curl` is not asked about. The "External" card carries its reason, and Central answers some of them.
-- 2026-12-01 In a line of one form (write a temporary file, run, clean up), the final `rm` is not judged as a delete (#932, narrowed after review the same day).
-- 2026-12-01 A shell command of a conversation outside isolation that calls this app's server is asked about like `curl` (#922). One-line code is asked about only when it shows a word for the network or for running another program (user decision "narrow").
-- 2026-12-02 When an agent reads its own tool output with read tools, it is not asked about as "money · accounts". Reason: the whole folder of an added account counted as secret, so reading its own output was asked about.
-- 2026-12-04 Editing a protected path with the edit tools is asked about once in every permission level.
+- **An app-fix conversation only edits files in its work folder, and the app and CI do PRs and tests. It tests in the work folder and several PRs go up together.** (2026-10-22)
+  - Source: #235, #244
+- **The About gets one section "How agents fix the app" and the app-fix porting guide.** (2026-11-20)
+  - Source: #536
+- **Feedback conversations are fixed on Opus.** (2026-11-20)
+  - Why: the account default fell back to a model that costs credits, and credit errors followed.
+  - Source: #540
+- **Once a server is set, every agent conversation, Central and rooms run on the server.** (2026-11-20)
+  - Source: #535
+- **Once a server is set, delegating feedback and the automatic handling settings live on the server alone.** (2026-11-21)
+  - Source: #552
+- **Conversations run together as far as the computer's size and free memory allow.** (2026-11-20)
+  - Source: #491
+- **The app-fix conversation also fixes another app (a neighboring repository).** (2026-11-21)
+  - Source: #556
+- **Permissions gain Auto: reads, work-folder commands and the web are not asked about, only critical work is. It is the default for app-fix and feedback conversations.** (2026-11-23)
+  - Source: #667
+- **Feedback help: when the server's seats are full, overflow feedback goes to a Mac that turned help on.** (2026-11-23)
+  - Source: #643
+- **A PR that Central holds for a deep review is not merged until the review ends.** (2026-11-23)
+  - Source: #648
+- **Screen pictures taken by agents are half size.** (2026-11-24)
+  - Why: pictures read stay in the conversation context and fill it fast.
+  - Source: #669
+- **The work folder and branch of a finished app-fix conversation are tidied on their own, and mockups are kept.** (2026-11-25)
+  - Source: #689
+- **The app notices a feedback PR merged by hand within a minute.** (2026-11-26)
+  - Why: before, that conversation kept holding its files and "Shipped" never showed.
+  - Source: #698
+- **Fix feedback help merging batches into one conversation and not handing out items that failed to start again.** (2026-11-26)
+  - Source: #699
+- **Three checks are relaxed: the About check only notifies, type assertions count over the whole repository, and porting guides are matched when porting. Each rule gets a review date.** (2026-11-27)
+  - Source: #757, #756
+- **A merge is not yet a running app, so each turn's header carries the running app's commit, and `app_merge` also says when it is not in the running app yet.** (2026-11-29)
+  - Source: #800
+- **Wrapped commands (`sh -c`, `eval`, `xargs` and so on) are unpacked and judged inside. A line that only reads this app's server with `curl` is not asked about. The "External" card carries its reason, and Central answers some of them.** (2026-11-30)
+  - Source: #829
+- **In a line of one form (write a temporary file, run, clean up), the final `rm` is not judged as a delete.** (2026-12-01)
+  - Source: #932, narrowed after review the same day
+- **A shell command of a conversation outside isolation that calls this app's server is asked about like `curl`. One-line code is asked about only when it shows a word for the network or for running another program (user decision "narrow").** (2026-12-01)
+  - Source: #922
+- **When an agent reads its own tool output with read tools, it is not asked about as "money · accounts".** (2026-12-02)
+  - Why: the whole folder of an added account counted as secret, so reading its own output was asked about.
+- **Editing a protected path with the edit tools is asked about once in every permission level.** (2026-12-04)

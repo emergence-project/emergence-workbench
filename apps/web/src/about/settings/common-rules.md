@@ -37,7 +37,7 @@ code: [apps/web/src/CommonRulesSettings.tsx, apps/server/src/routes/commonRules.
 - 그새 다른 곳에서 바뀌었으면 저장하지 않습니다.
 - 저장은 사용자의 확인이라, 상태가 확정과 오늘 날짜가 됩니다.
 ### 결정
-- 2026-12-05 공통 규칙을 설정 › 에이전트 아래로 옮긴다. 옛 주소 `#/settings/rules`는 이 쪽으로 연다.
+- **공통 규칙을 설정 › 에이전트 아래로 옮긴다. 옛 주소 `#/settings/rules`는 이 쪽으로 연다.** (2026-12-05)
 
 <!-- en -->
 - Common rules are the rules agents in every research repository read first (`rules/research.md` in the user's personal repository). Since 12/5 they are under Settings › Agents.
@@ -62,4 +62,4 @@ code: [apps/web/src/CommonRulesSettings.tsx, apps/server/src/routes/commonRules.
 - If it changed elsewhere in the meantime, it is not saved.
 - Saving is the user's confirmation, so the status becomes accepted with today's date.
 ### Decisions
-- 2026-12-05 Common rules move under Settings › Agents. The old address `#/settings/rules` opens this page.
+- **Common rules move under Settings › Agents. The old address `#/settings/rules` opens this page.** (2026-12-05)

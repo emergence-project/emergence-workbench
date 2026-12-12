@@ -10,7 +10,7 @@ import * as C from '@rw/core/contract/comments'
 import { calledAgent, LIBRARY_RID } from '@rw/core'
 import { parseBody, replies } from '../contract.js'
 import { forgetRecordsOutside } from '../commentsRead.js'
-import { addComment, classifyComments, isAgentKind, isUserTurnRecord, lastAnsweringAgent, commentSourceFile, deleteComment, listComments, listRecords, pendingQuestions, readComments, updateComment } from '../comments.js'
+import { addComment, classifyComments, isAgentKind, isUserTurnRecord, lastAnsweringAgent, commentSourceFile, checkTextEditable, deleteComment, listComments, listRecords, pendingQuestions, readComments, updateComment } from '../comments.js'
 import { materialPath } from '../materials.js'
 import { paperPdfFile } from '../papers.js'
 import { WorkbenchError } from '../workbench.js'
@@ -80,6 +80,8 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   })
   app.patch<{ Params: { rid: string; target: string; id: string } }>('/api/researches/:rid/comments/:target/:id', replies(C.CommentFile), async (req): Promise<C.CommentFile> => {
     const { state, color, text, kind, pinned, baseHash } = parseBody(C.CommentChangeBody, req.body)
+    // 답이 달린 기록 · 완료 기록의 글은 화면에서 고치지 않는다 (명세 59)
+    if (text !== undefined) checkTextEditable(recordsRoot(req.params.rid), req.params.target, req.params.id, text)
     const f = updateComment(recordsRoot(req.params.rid), req.params.target, req.params.id, { state, color, text, kind, pinned }, baseHash)
     // 기록을 완료하면 그 기록의 대화는 보관함으로 (10/28 시안 2절). 도는 대화는 그대로 둔다
     if (state === '끝냄') ctx.agentChats?.archiveRecord(req.params.rid, req.params.target, req.params.id)

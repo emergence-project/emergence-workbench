@@ -86,7 +86,8 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   placeOf?: RecordPlaceOf; onOpen(file: RecordFile, c?: CommentEntry): void
   wide?: boolean; places?: boolean; extra?: BoardExtra
   /** 내가 답할 것 맨 위의 묶음 (검토 대기 문서): 종류 · 곳을 거르지 않을 때만 */
-  top?: { node: ReactNode; count: number } | null
+  /** 맨 위 묶음. turns = 그 가운데 내 차례 수 (없으면 count 전부, 명세 59) */
+  top?: { node: ReactNode; count: number; turns?: number } | null
   action?: ReactNode; between?: ReactNode; head?: ReactNode
   /** filtered: 종류를 거름, place: 넓은 화면에서 고른 곳(없으면 null) */
   footer?(filtered: boolean, place: string | null): ReactNode
@@ -117,8 +118,8 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   // 고정한 것은 맡긴 일과 섞지 않고 내 차례 바로 다음에 (flatRecords가 이미 내 차례 · 고정 · 나머지 차례로 둔다)
   const pinnedRows = flat.open.filter((r) => !isUserTurnRecord(r.c) && r.c.pinned)
   const restRows = flat.open.filter((r) => !isUserTurnRecord(r.c) && !r.c.pinned)
-  // 「내 차례 n」은 왼쪽 사이드바 "기록"의 주황 수와 같게: 에이전트가 물은 기록 + 판단할 맡긴 일 (검토 문서는 맨 위에 보이기만)
-  const turns = turnRows.length + (more?.turns.length ?? 0)
+  // 「내 차례 n」은 왼쪽 사이드바 "기록"의 주황 수와 같게 (명세 59, myTurnCount): 에이전트가 물은 기록 + 판단할 맡긴 일 + 맨 위 묶음의 검토할 문서
+  const turns = turnRows.length + (more?.turns.length ?? 0) + (above ? above.turns ?? above.count : 0)
   const openCount = flat.open.length + (more ? more.turns.length + (more.confirm?.count ?? 0) + more.rest.length : 0) + (above?.count ?? 0)
   const pick = picked ? {
     has: (file: RecordFile) => (c: CommentEntry) => picked.has(pickKey(file.target, c.id)),

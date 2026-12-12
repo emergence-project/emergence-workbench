@@ -75,7 +75,8 @@ export function CopyButton({ text, labeled = false }: { text: string; labeled?: 
 
 // ---------- 목록 ----------
 
-export const useChatList = (rid?: string) => { useSeen(); return useQuery({ queryKey: qk.agentChatList(rid), queryFn: () => agentChatsApi.list(rid) }) }
+/** also: 이 프로젝트를 함께 보는 대화(scope.also)도 (에이전트 칸 목록, 명세 59) */
+export const useChatList = (rid?: string, also = false) => { useSeen(); return useQuery({ queryKey: qk.agentChatList(rid, also), queryFn: () => agentChatsApi.list(rid, also) }) }
 /** 탭 이름 (App.tsx tabTitle, 나란히 연 대화): 불러온 대화의 이름 */
 export const chatTitles = new Map<string, string>()
 export const useChat = (id: string, enabled = true) => useQuery({ queryKey: qk.agentChat(id), queryFn: () => agentChatsApi.get(id).then((c) => { chatTitles.set(c.id, c.title); return c }), enabled })
@@ -105,7 +106,8 @@ export function ChatLineMark({ rid, projects, dot }: { rid: string; projects?: {
 }
 
 /** 목록 한 줄: 대상 표지(모서리에 상태 점) · 이름, 아래 줄에 무엇을 기다리는지(상태) · +n −n · 시각. 대상 이름은 표지의 툴팁 (12/2, 그 전에는 「전체」 보기에서 상태 글 뒤에 적었다) */
-export function ChatLine({ c, on, onOpen, actions = false, pick }: { c: ChatRow; on: boolean; onOpen(): void; actions?: boolean; pick?: { on: boolean; disabled?: string; toggle(): void } }) {
+/** withRid: 그 프로젝트의 목록에 함께 보는 대화(scope.also)로 들어온 줄이면 「함께 봄」을 단다 (명세 59) */
+export function ChatLine({ c, on, onOpen, actions = false, pick, withRid }: { c: ChatRow; on: boolean; onOpen(): void; actions?: boolean; pick?: { on: boolean; disabled?: string; toggle(): void }; withRid?: string }) {
   const [editing, setEditing] = useState(false)
   const { rename } = useChatActions(c.id)
   const projects = useProjects()
@@ -117,6 +119,7 @@ export function ChatLine({ c, on, onOpen, actions = false, pick }: { c: ChatRow;
       <span className="ac-line-top">{pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<ChatLineMark rid={c.rid} projects={projects} dot={<ChatLineDot c={c} />} />
         <span className={`label${editing ? ' hide' : ''}`}>{c.title}</span></span>
       <span className="ac-line-meta">
+        {withRid && c.rid !== withRid && <><Tag dim data-ui="함께 봄 태그" title={t(`${projectName(c.rid, projects)}의 대화가 이 프로젝트를 함께 봅니다`, `A ${projectName(c.rid, projects)} conversation that also covers this project`)}>{t('함께 봄', 'Also here')}</Tag> </>}
         {c.local && <><Tag className="ac-here" data-ui="이 컴퓨터 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</Tag> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{c.machine ?? stateName(c)}
         {(c.added > 0 || c.removed > 0) && <> · <Delta added={c.added} removed={c.removed} /></>}
         {` · ${relativeTime(Date.parse(c.updated))}`}
@@ -229,14 +232,25 @@ export function useAgentNotify(): void {
   }, [list])
 }
 
+/** 레일 배지 · 사이드바 에이전트 줄이 세는 대화: 보관하지 않은 것, 중앙은 목록에 보이는 하나만 (보이지 않는 옛 중앙 · 이 맥의 중앙은 세지 않는다) */
+type Counted = Pick<ChatRow, 'rid' | 'state' | 'archived'> & Partial<Pick<ChatRow, 'wait' | 'asks' | 'local'>>
+const countedChats = <T extends Counted>(list?: T[]) => list?.filter((c) => !c.archived && (c.rid !== CENTRAL_RID || !c.local)) ?? []
+/** 답할 대화: 허락 · 계획을 기다리거나 에이전트가 묻고 끝냄 (알림 종과 같은 셈, 11/27 결정) */
+export const toAnswer = (c: Counted) => c.state === 'waiting' || !!c.wait || asksMe(c)
+/** 이 프로젝트에서 답할 대화 수 (사이드바 에이전트 줄, 명세 59): 레일과 같은 셈을 이 프로젝트의 대화로 좁힌다. 함께 보는 대화(scope.also)는 그 프로젝트의 수라 세지 않는다 */
+export const answerCount = (list: Counted[] | undefined, rid: string) => countedChats(list).filter((c) => c.rid === rid && toAnswer(c)).length
+export function useProjectAnswerCount(rid: string): number {
+  useSeen()
+  return answerCount(useChatList(rid).data?.chats, rid)
+}
+
 export function AgentRailCount() {
   const list = useChatList().data?.chats
   useSeen()
-  // 중앙은 목록에 보이는 하나만 (보이지 않는 옛 중앙 · 이 맥의 중앙은 세지 않는다)
-  const shown = list?.filter((c) => !c.archived && (c.rid !== CENTRAL_RID || !c.local)) ?? []
-  // 알림 종과 같은 셈 (11/27 결정): 답할 것(허락 · 계획을 기다림, 에이전트가 묻고 끝냄)만 주황 수, 끝났는데 열어 보지 않은 대화 · 오류는 파랑 점(소식)
-  const n = shown.filter((c) => c.state === 'waiting' || c.wait || asksMe(c)).length
-  const news = shown.filter((c) => c.state !== 'waiting' && !c.wait && !asksMe(c) && (c.state === 'error' || isUnseen(c))).length
+  const shown = countedChats(list)
+  // 답할 것만 주황 수, 끝났는데 열어 보지 않은 대화 · 오류는 파랑 점(소식)
+  const n = shown.filter(toAnswer).length
+  const news = shown.filter((c) => !toAnswer(c) && (c.state === 'error' || isUnseen(c))).length
   if (n) return <span className="rail-count" title={t(`답할 대화 ${n}개 (허락 · 계획을 기다리거나 에이전트가 물음)`, `${plural(n, 'conversation')} to answer (waiting for approval or a plan, or the agent asked)`)}>{n}</span>
   return news ? <span className="rail-new" role="img" aria-label={t(`새 소식이 있는 대화 ${news}개`, `${plural(news, 'conversation')} with news`)} title={t(`새 소식이 있는 대화 ${news}개 (끝났는데 열어 보지 않음 · 오류)`, `${plural(news, 'conversation')} with news (finished and not opened, or stopped with an error)`)} /> : null
 }

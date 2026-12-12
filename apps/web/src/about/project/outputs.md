@@ -33,7 +33,7 @@ mcp: [list_outputs, add_output]
 - 작업물은 노트와 원고를 뺀 파일입니다. 대화가 사용자에게 보라고 만든 계산 결과 · 데이터 · 그림 · 보고서 · 시안이 여기 모입니다. 에이전트가 대화 글에 경로만 남기지 않고 `add_output`으로 건네면, 앱이 그 파일을 `workbench/outputs/<날짜>-<이름>/`으로 옮기고(git이 추적하는 파일은 복사) 정보 파일 `output.yaml`을 씁니다.
 - 작업물 화면은 개수 · 모든 판의 크기 · git 밖에 둔 수와 상태 요약을 보이고, 파일 · 데이터와 상태로 거르고 정렬하고 여럿을 고릅니다. 아직 보지 않은 것이 있으면 사이드바 줄에 그 수가 주황으로 붙습니다.
 - 작업물은 기다림이 먼저, 그다음 최근 판부터 놓입니다. 미리보기는 그림 · 글 · 표 · 웹 쪽을 줄여 보이고, 판 수 · 「이 컴퓨터에만」 · 상태 · 형식(확장자) · 크기 · 건넨 대화 · 시각을 함께 보입니다. 누르면 오른쪽 정보 패널에 열립니다.
-- 상태는 기다림(건넨 뒤 아직 보지 않음, 사용자 차례) · 확인함 · 쓰임 · 보관입니다. 쓰임은 파일에 적지 않고 근거에서 계산합니다. 노트 본문이나 흐름 시도의 근거 파일이 `workbench/outputs/<폴더>/<파일>`을 가리키면 쓰임이고, 근거에서 빼면 바로 돌아갑니다.
+- 상태는 기다림(건넨 뒤 아직 보지 않음, 사용자 차례) · 확인함 · 쓰임 · 보관입니다. 쓰임은 파일에 적지 않고 근거에서 계산합니다. 노트 본문이나 흐름 시도의 근거 파일이 `workbench/outputs/<폴더>/<파일>`을 가리키면 쓰임이고, 근거에서 빼면 바로 돌아갑니다. 공용 그림으로 가져온 작업물은 그 그림을 넣은 노트도 쓰임으로 셉니다([작업물을 공용 그림으로 가져오기](#/about/project/outputs-to-library)).
 - 같은 대화가 같은 이름을 다시 건네면 새 판이 되고 다시 기다림이 됩니다. 폴더에서 직접 고쳐 저장하면 「나」의 새 판이 되고, 기다림이었으면 확인함으로 셉니다. 정보 패널에서 판마다 건넨 이 · 시각을 보고 예전 판을 엽니다.
 - 10MB가 넘는 파일은 작업물 폴더의 `.gitignore` 한 줄로 git에서 빼고 이 컴퓨터에만 둡니다. 두 컴퓨터 합치기는 바꾸지 않았습니다.
 - 에이전트 화면의 대화 목록에는 중앙 바로 아래 「작업물」 줄이 있습니다. 모든 프로젝트에서 기다림인 작업물이 있으면 그 수가 주황 「기다림 n」으로 붙습니다. 누르면 가운데에 받은편지함이 열립니다.
@@ -58,17 +58,22 @@ mcp: [list_outputs, add_output]
 - 앱은 아무것도 저절로 지우지 않습니다. 근거로 쓰이는 동안은 보관 · 삭제하지 않습니다.
 - 두 컴퓨터 합치기는 작업물 때문에 바꾸지 않습니다.
 ### 결정
-- 2026-12-02 대화가 건넨 결과 · 데이터 · 그림 · 보고서를 자료 › 작업물에서 판 · 근거와 함께 보고 정리한다(#993). 까닭: 쓰임은 근거가 정본이라, 두 곳이 어긋나지 않게 계산한다.
-- 2026-12-02 에이전트 대화 목록의 「작업물」 받은 편지함과 대화 안 작업물 카드는 다음 업데이트로 미룬다(#993).
-- 2026-12-08 에이전트 대화 목록의 「작업물」 줄 · 받은편지함과 대화 안 작업물 카드를 만든다(12/2 시안 F 안 A). 까닭: 관리는 프로젝트마다 하고, 받은편지함은 기다림만 모아 사용자 차례를 한곳에서 본다. 앱 작업물(시안 · 앱 보고서)은 `add_output`이 프로젝트만 받아 빼 둔다.
-- 2026-12-09 작업물은 파일(사람이 보는 결과)과 데이터(다시 계산에 쓰는 결과)로 나누고, 갈래와 형식은 앱이 확장자로 정한다(사용자 결정). 카드는 종류 대신 확장자를 보인다. 까닭: 옛 종류(그림 · 데이터 · 보고서 · 시안)는 형식과 목적이 섞여, 같은 pdf가 보고서도 그림도 됐다. 옛 `kind`는 읽기만 한다.
-- 2026-12-09 작업물 화면 · 정보 패널 · 받은편지함에서 「라이브러리로 올리기」를 뺀다. 라이브러리가 그림 형식 작업물을 가져온다(사용자 결정, 「작업물을 공용 그림으로 가져오기」).
+- **대화가 건넨 결과 · 데이터 · 그림 · 보고서를 자료 › 작업물에서 판 · 근거와 함께 보고 정리한다.** (2026-12-02)
+  - 까닭: 쓰임은 근거가 정본이라, 두 곳이 어긋나지 않게 계산한다.
+  - 출처: #993
+- **에이전트 대화 목록의 「작업물」 받은 편지함과 대화 안 작업물 카드는 다음 업데이트로 미룬다.** (2026-12-02)
+  - 출처: #993
+- **에이전트 대화 목록의 「작업물」 줄 · 받은편지함과 대화 안 작업물 카드를 만든다(12/2 시안 F 안 A).** (2026-12-08)
+  - 까닭: 관리는 프로젝트마다 하고, 받은편지함은 기다림만 모아 사용자 차례를 한곳에서 본다. 앱 작업물(시안 · 앱 보고서)은 `add_output`이 프로젝트만 받아 빼 둔다.
+- **작업물은 파일(사람이 보는 결과)과 데이터(다시 계산에 쓰는 결과)로 나누고, 갈래와 형식은 앱이 확장자로 정한다(사용자 결정). 카드는 종류 대신 확장자를 보인다.** (2026-12-09)
+  - 까닭: 옛 종류(그림 · 데이터 · 보고서 · 시안)는 형식과 목적이 섞여, 같은 pdf가 보고서도 그림도 됐다. 옛 `kind`는 읽기만 한다.
+- **작업물 화면 · 정보 패널 · 받은편지함에서 「라이브러리로 올리기」를 뺀다. 라이브러리가 그림 형식 작업물을 가져온다(사용자 결정, 「작업물을 공용 그림으로 가져오기」).** (2026-12-09)
 
 <!-- en -->
 - Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `add_output` instead of leaving only a path in the conversation, the app moves it to `workbench/outputs/<date>-<name>/` (a git-tracked file is copied) and writes the info file `output.yaml`.
 - The Outputs screen shows the count, the size of all versions, how many are outside git and a state summary, and the user filters by file or data and by state, sorts, and selects several. When there are outputs the user has not looked at yet, their number shows in orange on the sidebar row.
 - Outputs are ordered waiting first, then by the most recent version. The preview shows a picture, text, a table or a web page in small, together with the number of versions, "This computer only", the state, the format (file extension), the size, the conversation that handed it over and the time. Click one to open it in the info panel on the right.
-- The states are Waiting (handed over, not looked at yet: the user's turn), Checked, Used and Archived. Used is not written in the file; it is computed from the evidence. When a note body or a flow attempt's evidence files point to `workbench/outputs/<folder>/<file>`, it is Used, and when the user removes it from the evidence the state goes back at once.
+- The states are Waiting (handed over, not looked at yet: the user's turn), Checked, Used and Archived. Used is not written in the file; it is computed from the evidence. When a note body or a flow attempt's evidence files point to `workbench/outputs/<folder>/<file>`, it is Used, and when the user removes it from the evidence the state goes back at once. For an output imported as a shared figure, notes that embed that figure count as uses too ([Importing outputs as shared figures](#/about/project/outputs-to-library)).
 - Handing over the same name from the same conversation makes a new version and sets it back to Waiting. Edit and save the file in its folder and it becomes a new version by "Me"; if it was Waiting, it counts as Checked. The info panel lists who handed over each version and when, and opens earlier versions.
 - A file over 10 MB is kept out of git with one line in the output folder's `.gitignore` and stays on this computer only. Syncing between two computers is unchanged.
 - In the agent screen's conversation list, an "Outputs" row sits right under Central. When outputs are waiting in any project, their number shows in orange as "Waiting n". Click it to open the inbox in the center.
@@ -93,8 +98,13 @@ mcp: [list_outputs, add_output]
 - The app never deletes anything on its own. Outputs used as evidence are not archived or deleted.
 - Syncing between two computers does not change because of outputs.
 ### Decisions
-- 2026-12-02 See and tidy the results, data, figures and reports conversations hand over in Materials › Outputs, with versions and evidence (#993). Reason: Used comes from the evidence as the source of truth, so it is computed and the two cannot disagree.
-- 2026-12-02 The Outputs inbox in the agent conversation list and output cards inside conversations wait for a later update (#993).
-- 2026-12-08 Build the "Outputs" row and inbox in the agent conversation list and the output cards inside conversations (12/2 mockup F, option A). Reason: management stays per project, and the inbox gathers only waiting outputs so the user sees their turn in one place. App outputs (mockups, app reports) are left out because `add_output` only takes projects.
-- 2026-12-09 Outputs are split into files (results a person looks at) and data (results reused in computation), and the app sets the group and the format from the file extension (user decision). Cards show the extension instead of the kind. Reason: the old kinds (figure, data, report, mockup) mixed format and purpose, so the same pdf was a report or a figure. The old `kind` is only read.
-- 2026-12-09 The Outputs screen, the Info panel and the inbox no longer have "Add to the library". The library imports figure outputs instead (user decision, see "Importing outputs as shared figures").
+- **See and tidy the results, data, figures and reports conversations hand over in Materials › Outputs, with versions and evidence.** (2026-12-02)
+  - Why: Used comes from the evidence as the source of truth, so it is computed and the two cannot disagree.
+  - Source: #993
+- **The Outputs inbox in the agent conversation list and output cards inside conversations wait for a later update.** (2026-12-02)
+  - Source: #993
+- **Build the "Outputs" row and inbox in the agent conversation list and the output cards inside conversations (12/2 mockup F, option A).** (2026-12-08)
+  - Why: management stays per project, and the inbox gathers only waiting outputs so the user sees their turn in one place. App outputs (mockups, app reports) are left out because `add_output` only takes projects.
+- **Outputs are split into files (results a person looks at) and data (results reused in computation), and the app sets the group and the format from the file extension (user decision). Cards show the extension instead of the kind.** (2026-12-09)
+  - Why: the old kinds (figure, data, report, mockup) mixed format and purpose, so the same pdf was a report or a figure. The old `kind` is only read.
+- **The Outputs screen, the Info panel and the inbox no longer have "Add to the library". The library imports figure outputs instead (user decision, see "Importing outputs as shared figures").** (2026-12-09)

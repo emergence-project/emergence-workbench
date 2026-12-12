@@ -9,7 +9,7 @@ import { StatusDot } from './parts/StatusDot'
 import { answerNoteSaveTicket, answerQuestionKeys, beginAnswerNoteSave, editAnswerNote, finishAnswerNoteSave, mergeAnswerNotes, unassignedAnswerNotes, type AnswerNoteDrafts } from './taskAnswerNotes'
 import { askOptionLabel, askOptions, cardAsks, cardConclusion, splitReport, TASK_DOT, TASK_STATE_LABEL, taskTiming } from './taskView'
 import { AgentTag } from './parts/NameTag'
-import { agentAction, copyAgentPrompt, JudgeButtons, sendJudgment, SendBackRow, TaskDialog, TaskMoreMenu, useTasks, type TaskDraft } from './WorkTasks'
+import { agentAction, confirmDiscard, copyAgentPrompt, JudgeButtons, sendJudgment, SendBackRow, TaskDialog, TaskMoreMenu, useTasks, type TaskDraft } from './WorkTasks'
 import { t as tr } from './i18n'
 import { NoteAsk, taskTarget } from './Comments'
 import { fromTasks } from './TaskInfo'
@@ -58,16 +58,18 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
           <span className="muted crumb" title={timing.tip}><AgentTag by={t.agent} /> · {timing.text}</span>
           <span className="sp" />
           {canJudge && <JudgeButtons approveTip={t.state === 'proposed' ? tr('승인: 이 종결 조건으로 시작', 'Approve: start with these criteria') : tr('승인', 'Approve')} onApprove={() => void judge('approve')} onSendBack={() => setSendBack(true)} />}
-          {t.state !== 'stopped' && <TaskMoreMenu items={[
+          {t.state !== 'stopped' && t.state !== 'done' && <TaskMoreMenu items={[
             ...(t.state === 'working' ? [{ label: tr('에이전트에게 줄 말 복사', 'Copy prompt for agent'), onClick: () => copyAgentPrompt(t.file, onSaved) }] : []),
-            ...(t.state !== 'paused' ? [{ label: tr('멈춤으로 두기', 'Mark blocked'), dot: 'blocked' as const, onClick: () => void judge('pause') }] : []),
-            { label: tr('폐기', 'Drop'), dot: 'stopped' as const, onClick: () => void judge('discard') },
+            // 멈춘 지시는 무엇부터 할지 한 줄을 받아 다시 시작한다 (명세 59)
+            ...(t.state === 'paused' ? [{ label: tr('다시 시작', 'Restart'), onClick: () => setSendBack(true) }]
+              : [{ label: tr('멈춤으로 두기', 'Mark blocked'), dot: 'blocked' as const, onClick: () => void judge('pause') }]),
+            { label: tr('폐기', 'Drop'), dot: 'stopped' as const, onClick: () => void confirmDiscard(t.title).then((y) => { if (y) void judge('discard') }) },
           ]} />}
         </div>
         <div className="tk-rep" ref={scroller}>
           {/* 고른 글 메뉴 (10/29 19:47): 노트와 같은 하이라이트 · 코멘트. 기록은 이 맡긴 일에 남는다 */}
           <NoteAsk rid={rid} target={taskTarget(t.id, t.title)} source={t.body}>
-          {sendBack && <SendBackRow onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); void judge('send-back', note) }} />}
+          {sendBack && <SendBackRow resume={t.state === 'paused'} onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); void judge('send-back', note) }} />}
           <h1 className="tk-rep-title">{t.title}</h1>
           {/* 판단에 쓰는 줄만 (11/30 8c): 프로젝트 · 주제 · 맡긴 날 · 결과 · 파일은 오른쪽 정보 칸(TaskInfo.tsx), 상태 · 맡은 에이전트는 위 머리줄 */}
           <dl className="tk-props" aria-label={tr('판단에 쓰는 것', 'For your decision')}>

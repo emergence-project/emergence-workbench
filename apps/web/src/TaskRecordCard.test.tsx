@@ -68,6 +68,24 @@ describe('지시 카드 (11/30 안 A: 맡긴 일을 기록 종류 지시로)', (
     expect(html).toContain('Claude Code')
   })
 
+  it('진행 중 · 멈춘 지시에도 ⋯ 메뉴가 있다 (명세 59). 끝난 지시는 없다', () => {
+    expect(render(task({ state: 'working' }))).toContain('data-ui="더 보기 메뉴"')
+    expect(render(task({ state: 'paused' }))).toContain('data-ui="더 보기 메뉴"')
+    // 판단 단추는 판단할 지시에만
+    expect(render(task({ state: 'working' }))).not.toContain('data-ui="승인"')
+    expect(render(task({ state: 'stopped' }))).not.toContain('data-ui="더 보기 메뉴"')
+    expect(render(task({ state: 'done' }))).not.toContain('data-ui="더 보기 메뉴"')
+  })
+
+  it('주제는 id 대신 이름으로, 누르면 그 주제 (명세 59)', () => {
+    const html = renderToStaticMarkup(<TaskRecordCard rid="r" task={task({ state: 'working', topic: 't1' })} turn={null} titleOf={() => undefined} topicOf={(id) => (id === 't1' ? '보존량' : undefined)}
+      onSaved={() => undefined} reload={() => undefined} onEditProposal={() => undefined} />)
+    expect(html).toMatch(/data-ui="지시 주제"[^>]*>보존량</)
+    expect(html).not.toContain('>t1<')
+    // 이름을 모르면 id
+    expect(render(task({ state: 'working', topic: 't1' }))).toMatch(/data-ui="지시 주제"[^>]*>t1</)
+  })
+
   it('끝난 지시는 한 줄 카드로 접혀 있다', () => {
     const html = renderToStaticMarkup(<TaskDoneLine task={task({ state: 'done' })}><span>카드</span></TaskDoneLine>)
     expect(html).toContain('class="kcard is-link is-line record-line"')

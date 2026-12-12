@@ -51,3 +51,5 @@
 **건드릴 영역.** 고위험: 읽기만 한다(`packages/core/src/chat-*.ts`, `apps/server/src/agentPolicy.ts` · `agentSandbox.ts` · `critical.ts`). 보호: 없음. 쓰는 곳은 `.agents/notes/`와 `STATUS.md`다.
 
 **승인.** 2026-12-11 「둘 다 승인」
+
+끝: 2026-12-12 · 이룸 · 사용자가 제안을 고름(고침 넷은 명세 57, 앱 고치기 격리는 할 일 58)

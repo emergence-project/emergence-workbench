@@ -56,12 +56,18 @@ code:
 - 검수는 보고한 대화가 아닌 검수 대화만 하고, 받기 · 거절 · 복원은 사용자만 합니다(에이전트 도구로는 못 합니다).
 - 반영이 끝난 피드백에는 보고를 합치지 않습니다.
 ### 결정
-- 2026-12-02 에이전트가 앱 문제를 양식으로 보고하고 검수 대화가 걸러 올린다(#960). 사용자 결정 「피드백에 저자 항목을 추가하자 … 정해진 양식대로 보고해서 내용과 중요도, 긴급성 등을 파악하게 하고, slop으로 제시하지 않도록 모아서 단체로 점검하는 검수자도 두자」, 「관련 에이전트 도구도 제작해」.
-- 2026-12-02 피드백 화면에 「에이전트 제안」 갈래를 두고 받기 · 거절 · 복원을 한다(#964).
-- 2026-12-02 보고에 그림 · 시안을 붙이고, 알림 종에서 제안 갈래를 바로 연다(#967).
-- 2026-12-02 검수가 열린 PR과의 겹침도 본다(#969).
-- 2026-12-02 도구 · 기능 필요 분야, 검수 결과 읽기, 중앙 대화의 보고를 더한다(#976). 사용자 결정 「에이전트 입장에서 필요한 기능이나 디자인 또는 개선점이 있다면 자유롭게 제시」.
-- 2026-12-02 검수가 틀렸다고 하면 검수자가 다시 판정하고, 끝난 피드백에는 합치지 않는다(#990).
+- **에이전트가 앱 문제를 양식으로 보고하고 검수 대화가 걸러 올린다. 사용자 결정 「피드백에 저자 항목을 추가하자 … 정해진 양식대로 보고해서 내용과 중요도, 긴급성 등을 파악하게 하고, slop으로 제시하지 않도록 모아서 단체로 점검하는 검수자도 두자」, 「관련 에이전트 도구도 제작해」.** (2026-12-02)
+  - 출처: #960
+- **피드백 화면에 「에이전트 제안」 갈래를 두고 받기 · 거절 · 복원을 한다.** (2026-12-02)
+  - 출처: #964
+- **보고에 그림 · 시안을 붙이고, 알림 종에서 제안 갈래를 바로 연다.** (2026-12-02)
+  - 출처: #967
+- **검수가 열린 PR과의 겹침도 본다.** (2026-12-02)
+  - 출처: #969
+- **도구 · 기능 필요 분야, 검수 결과 읽기, 중앙 대화의 보고를 더한다. 사용자 결정 「에이전트 입장에서 필요한 기능이나 디자인 또는 개선점이 있다면 자유롭게 제시」.** (2026-12-02)
+  - 출처: #976
+- **검수가 틀렸다고 하면 검수자가 다시 판정하고, 끝난 피드백에는 합치지 않는다.** (2026-12-02)
+  - 출처: #990
 
 <!-- en -->
 - **Reports:** conversations the app opens, and agents outside the app that use the app MCP, send one `feedback_report` when something in the app gets in their way and they have evidence, then continue their work. The areas are bug, token waste, work environment, design and tool or feature needed (design includes values outside the design tokens, light/dark gaps, conflicts with the design document, overlap and clipping). The type is fix, suggestion or question, as in user feedback, and one conversation sends at most two.
@@ -101,9 +107,15 @@ code:
 - Only the screening conversation judges, and only the user accepts, rejects or restores (agent tools cannot).
 - A report is never merged into a feedback item that is already done.
 ### Decisions
-- 2026-12-02 Agents report app problems in a fixed form and a screening conversation filters and raises them (#960). The user's decision: add agents as authors of feedback, have them report in a fixed form with content, importance and urgency, have a screener check them together so they are not slop, and build the agent tools for it.
-- 2026-12-02 The Feedback screen gets an "Agent proposals" branch with accept, reject and restore (#964).
-- 2026-12-02 Reports carry pictures and mockups, and the bell opens the proposals branch directly (#967).
-- 2026-12-02 The screening also checks overlap with open pull requests (#969).
-- 2026-12-02 Add the tool-or-feature-needed area, reading the screening results and reports from Central (#976). The user's words: agents should freely propose features, design or improvements they need.
-- 2026-12-02 When told a screening was wrong, the screener judges again, and nothing merges into finished feedback (#990).
+- **Agents report app problems in a fixed form and a screening conversation filters and raises them. The user's decision: add agents as authors of feedback, have them report in a fixed form with content, importance and urgency, have a screener check them together so they are not slop, and build the agent tools for it.** (2026-12-02)
+  - Source: #960
+- **The Feedback screen gets an "Agent proposals" branch with accept, reject and restore.** (2026-12-02)
+  - Source: #964
+- **Reports carry pictures and mockups, and the bell opens the proposals branch directly.** (2026-12-02)
+  - Source: #967
+- **The screening also checks overlap with open pull requests.** (2026-12-02)
+  - Source: #969
+- **Add the tool-or-feature-needed area, reading the screening results and reports from Central. The user's words: agents should freely propose features, design or improvements they need.** (2026-12-02)
+  - Source: #976
+- **When told a screening was wrong, the screener judges again, and nothing merges into finished feedback.** (2026-12-02)
+  - Source: #990

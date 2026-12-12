@@ -106,12 +106,14 @@ function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref
           <div className="set-name">{t('계정', 'Account')}</div>
           <div className="set-desc">
             {!k.installed ? t(`${HERE.ko}에 없습니다.`, `Not on ${HERE.en}.`)
-              : k.login === false ? (k.id === 'gemini' ? t('로그인 안 됨: 터미널에서 gemini를 한 번 열어 로그인하세요.', 'Not signed in: open gemini once in the terminal to sign in.') : t('로그인 안 됨', 'Not signed in'))
+              : k.login === false ? (k.id === 'gemini' ? t('키 없음: API 키에 Gemini 키를 넣으면 그 키로 돕니다.', 'No key: add a Gemini key under API keys and Gemini runs on it.') : t('로그인 안 됨', 'Not signed in'))
+              : k.key ? <span className="ag-name"><AgentLogo agent={k.id} />{t('Gemini API 키 (앱에 넣은 키)', 'Gemini API key (added in the app)')}</span>
               : <span className="ag-name"><AgentLogo agent={k.id} />{k.id === 'codex' && 'ChatGPT · '}{account(k) || t('로그인됨 (계정 이름을 읽지 못함)', 'Signed in (account name not found)')}</span>}
           </div>
         </div>
         {k.id !== 'gemini' ? <TextButton data-ui="계정에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 계정과 기기관리에서 관리 ›', 'Manage in Agent accounts and devices ›')}</TextButton>
-          : !k.installed && k.install ? <CopyButton text={k.install} onSaved={onSaved} /> : null}
+          : !k.installed && k.install ? <CopyButton text={k.install} onSaved={onSaved} />
+          : <TextButton data-ui="키에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{k.key ? t('API 키에서 관리 ›', 'Manage in API keys ›') : t('API 키에서 키 넣기 ›', 'Add a key in API keys ›')}</TextButton>}
       </div>
       {/* 12/1 대화 종류별 설정: Claude의 시작 권한은 대화 기본 설정의 표(기본 줄과 같은 값), Codex · Gemini는 여기서 상한 */}
       {k.id === 'claude-code' ? <SetRow ui="새 대화의 시작 권한" name={t('시작 권한', 'Starting permission')} desc={t(`대화 종류마다 고릅니다. 지금 기본: ${TRUST_NAME[pref.trust]}.`, `Chosen per conversation kind. Default now: ${TRUST_NAME[pref.trust]}.`)}>

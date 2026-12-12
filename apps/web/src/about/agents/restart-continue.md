@@ -34,6 +34,7 @@ code:
 - **다시 켜도 남는 허락 · 계획 카드**(11/28): 허락 · 계획 승인을 기다리던 카드는 앱이 다시 켜져도 닫히지 않고 남습니다. 그 대화는 「내 차례」와 알림 종의 답할 것에 남고, 「이어 하기」 대신 카드에 답해서 잇습니다. 카드에는 물은 시각과 다시 켜진 시각이 붙습니다.
   - 물은 뒤 작업 폴더에서 바뀐 것(커밋하지 않은 파일 · 브랜치의 커밋 · main의 새 커밋 · PR 검사)이 없으면 「이상 없음」, 있으면 「⚠ 변경사항 n」이고, 펼치면 많이 바뀐 파일(+n −n)과 커밋 수가 보입니다. 커밋하지 않은 파일이 2,000개를 넘으면 하나씩 세지 않고 「⚠ 변경사항 많음」이고, 1MB가 넘는 파일은 내용 대신 크기와 수정 시각으로 견줍니다.
   - 답하면 같은 대화를 이어 가고, 에이전트에게는 파일 목록 대신 바뀐 파일 · 커밋 수와 함께 git status · git diff로 직접 보라고 알립니다(11/29). 허락했으면 에이전트가 바뀐 것을 보고 다시 판단해, 글자까지 같은 호출 하나만 묻지 않고 통과하고 다른 호출은 새 카드로 다시 묻습니다. 바뀐 것이 있거나 아직 세는 중이면 「늘」은 숨기고 허락은 「네, 변경사항을 보고 다시 판단하게」가 됩니다.
+  - 새 버전을 기다리는 동안 화면에서 카드에 답하면, 이어 가는 차례는 입력란에서 보낸 말처럼 줄 서지 않고 바로 시작합니다(12/12). 중앙이 답한 카드는 앱이 여는 차례라 줄을 섭니다.
   - 대화를 저절로 이어 가면 그 대화의 옛 허락 카드는 닫습니다(12/7). 이어 간 차례에 답할 수 없고, 끝난 뒤 답하면 끝난 일을 다시 시키기 때문입니다. 에이전트에게 아직 필요하면 새 카드로 다시 묻습니다. 계획 · 시안 카드는 사용자만 답하므로 남기고, 답을 기다리던 대화는 이어 가지 않으니 카드도 그대로입니다.
 ### 목적
 - 앱을 고치고 새 버전으로 바꾸는 일이 맡긴 일을 끊거나 잃지 않게 합니다.
@@ -53,14 +54,23 @@ code:
 - 다시 켜진 뒤 허락은 글자까지 같은 호출 하나에만 쓰고, 작업 폴더가 바뀌었으면 「늘」을 주지 않습니다.
 - 사용자가 누른 다시 시작에는 45분 간격을 두지 않습니다.
 ### 결정
-- 2026-10-30 앱이 다시 켜지면 돌던 에이전트 대화를 같은 대화로 저절로 이어 간다(#320).
-- 2026-11-19 화면만 바뀐 업데이트는 다시 시작 없이 바꿔 끼우고, 서버 업데이트는 일하는 대화가 끝난 뒤 한다(#487).
-- 2026-11-23 이어 가는 대화에 멈춘 차례의 마지막 지시를 붙인다(#638).
-- 2026-11-29 앱이 다시 켜져도 허락 · 계획 카드가 남고, 업데이트가 카드를 기다리지 않는다(#791).
-- 2026-11-29 일하는 대화를 20분까지만 기다렸다가 새 버전으로 다시 시작한다(#800).
-- 2026-12-01 업데이트를 기다리는 동안에도 중앙과 사용자가 입력란에서 보낸 말은 바로 시작한다(#940).
-- 2026-12-02 일하는 대화가 있으면 앱을 켠 뒤 45분이 지나야 저절로 업데이트해 다시 켠다(#970, 사용자 결정). 까닭: PR이 30분쯤 간격으로 합쳐지는 날, 합칠 때마다 다시 켜지 않고 두세 개씩 묶는다.
-- 2026-12-07 앱이 대화를 저절로 이어 갈 때 옛 허락 카드를 닫는다. 계획 · 시안 카드와 답을 기다리던 대화의 카드는 남긴다(#1098, 사용자 피드백).
+- **앱이 다시 켜지면 돌던 에이전트 대화를 같은 대화로 저절로 이어 간다.** (2026-10-30)
+  - 출처: #320
+- **화면만 바뀐 업데이트는 다시 시작 없이 바꿔 끼우고, 서버 업데이트는 일하는 대화가 끝난 뒤 한다.** (2026-11-19)
+  - 출처: #487
+- **이어 가는 대화에 멈춘 차례의 마지막 지시를 붙인다.** (2026-11-23)
+  - 출처: #638
+- **앱이 다시 켜져도 허락 · 계획 카드가 남고, 업데이트가 카드를 기다리지 않는다.** (2026-11-29)
+  - 출처: #791
+- **일하는 대화를 20분까지만 기다렸다가 새 버전으로 다시 시작한다.** (2026-11-29)
+  - 출처: #800
+- **업데이트를 기다리는 동안에도 중앙과 사용자가 입력란에서 보낸 말은 바로 시작한다.** (2026-12-01)
+  - 출처: #940
+- **일하는 대화가 있으면 앱을 켠 뒤 45분이 지나야 저절로 업데이트해 다시 켠다.** (2026-12-02)
+  - 까닭: PR이 30분쯤 간격으로 합쳐지는 날, 합칠 때마다 다시 켜지 않고 두세 개씩 묶는다.
+  - 출처: #970, 사용자 결정
+- **앱이 대화를 저절로 이어 갈 때 옛 허락 카드를 닫는다. 계획 · 시안 카드와 답을 기다리던 대화의 카드는 남긴다.** (2026-12-07)
+  - 출처: #1098, 사용자 피드백
 
 <!-- en -->
 - When the app restarts (new version or restart), running conversations stop for a moment and then continue the same conversation by themselves. The conversation shows "The app restarted. Please continue where you stopped.", and the continue message carries the last instruction of the stopped turn (11/23). Commands running at that moment remain as [Commands cut off by a restart](#/about/agents/interrupted-commands).
@@ -76,6 +86,7 @@ code:
 - **Permission and plan cards survive a restart** (11/28): a card waiting for permission or plan approval is not closed when the app restarts; it stays. The conversation stays in "Your turn" and in the bell's answers, and the user continues it by answering the card instead of "Continue". The card carries the time it asked and the time of the restart.
   - When nothing changed in the work folder since it asked (uncommitted files, commits on the branch, new commits on main, PR checks), it says "No changes"; otherwise "⚠ n changes", which opens to the most-changed files (+n −n) and the commit count. Over 2,000 uncommitted files are not counted one by one ("⚠ Many changes"), and files over 1 MB are compared by size and modification time instead of content.
   - Answering continues the same conversation, and the agent is told the changed files and commit count and asked to look with git status and git diff itself (11/29). If the user allowed it, the agent looks at the changes and judges again: only the one call with exactly the same text passes without asking, and other calls ask with a new card. While there are changes or counting is not done, "Always" is hidden and the permission reads "Yes, look at the changes and judge again".
+  - While a new version waits, answering a card on screen starts the continued turn at once instead of queuing, like a message from the input box (12/12). A card Central answered queues, as a turn the app opens.
   - When a conversation continues by itself, its old permission cards close (12/7): they could not be answered during the continued turn, and answering after it would make the agent redo finished work. If the agent still needs it, it asks again with a new card. Plan and mockup cards stay because only the user answers them, and a conversation that was waiting for the user's answer does not continue by itself, so its cards stay too.
 ### Purpose
 - Keep fixing the app and switching to a new version from cutting off or losing handed-off work.
@@ -95,11 +106,20 @@ code:
 - After a restart, a permission covers only the one call with exactly the same text, and "Always" is not offered when the work folder changed.
 - A restart the user presses has no 45-minute gap.
 ### Decisions
-- 2026-10-30 When the app restarts, running agent conversations continue in the same conversation by themselves (#320).
-- 2026-11-19 An update that only changes screens swaps in without a restart, and a server update waits until working conversations end (#487).
-- 2026-11-23 The continue message carries the last instruction of the stopped turn (#638).
-- 2026-11-29 Permission and plan cards survive a restart, and updates do not wait for cards (#791).
-- 2026-11-29 The server waits for working conversations only up to 20 minutes before restarting into a new version (#800).
-- 2026-12-01 While an update waits, Central and what the user sends from an input box still start at once (#940).
-- 2026-12-02 With a working conversation, the app updates and restarts by itself only 45 minutes after it started (#970, user decision). Why: on days when pull requests merge about every 30 minutes, restarts are batched two or three at a time instead of one per merge.
-- 2026-12-07 When the app continues a conversation by itself, it closes the old permission cards. Plan and mockup cards, and the cards of a conversation that was waiting for an answer, stay (#1098, user feedback).
+- **When the app restarts, running agent conversations continue in the same conversation by themselves.** (2026-10-30)
+  - Source: #320
+- **An update that only changes screens swaps in without a restart, and a server update waits until working conversations end.** (2026-11-19)
+  - Source: #487
+- **The continue message carries the last instruction of the stopped turn.** (2026-11-23)
+  - Source: #638
+- **Permission and plan cards survive a restart, and updates do not wait for cards.** (2026-11-29)
+  - Source: #791
+- **The server waits for working conversations only up to 20 minutes before restarting into a new version.** (2026-11-29)
+  - Source: #800
+- **While an update waits, Central and what the user sends from an input box still start at once.** (2026-12-01)
+  - Source: #940
+- **With a working conversation, the app updates and restarts by itself only 45 minutes after it started.** (2026-12-02)
+  - Why: on days when pull requests merge about every 30 minutes, restarts are batched two or three at a time instead of one per merge.
+  - Source: #970, user decision
+- **When the app continues a conversation by itself, it closes the old permission cards. Plan and mockup cards, and the cards of a conversation that was waiting for an answer, stay.** (2026-12-07)
+  - Source: #1098, user feedback

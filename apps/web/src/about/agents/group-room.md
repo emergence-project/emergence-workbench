@@ -43,10 +43,14 @@ code:
 - 꺼져 있으면 방 · 토론은 화면에도, 알림에도, 에이전트의 도구와 안내에도 나타나지 않습니다.
 - 방에는 사용자 빼고 넷까지 둡니다.
 ### 결정
-- 2026-11-20 중앙 대화를 여럿이 말하는 방으로 한다: 방장 · @이름 · @모두 · 방 관리(1단계)(#514).
-- 2026-11-20 @all도 받고, 여럿이 답하는 방식을 각자 답 · 토론으로 나눈다(#527).
-- 2026-11-20 방 권한 이름을 읽기 · 답변 · 수정으로 한다(#539).
-- 2026-12-02 단체방 · 토론은 실험이라 새 설치에서 처음에 꺼 둔다(#974).
+- **중앙 대화를 여럿이 말하는 방으로 한다: 방장 · @이름 · @모두 · 방 관리(1단계).** (2026-11-20)
+  - 출처: #514
+- **@all도 받고, 여럿이 답하는 방식을 각자 답 · 토론으로 나눈다.** (2026-11-20)
+  - 출처: #527
+- **방 권한 이름을 읽기 · 답변 · 수정으로 한다.** (2026-11-20)
+  - 출처: #539
+- **단체방 · 토론은 실험이라 새 설치에서 처음에 꺼 둔다.** (2026-12-02)
+  - 출처: #974
 
 <!-- en -->
 - **Central is a room** (11/20): the agents in the room and their permissions show under Central's head. The **host** is the one with **edit** (sub-conversations, files, pull requests), now Claude. Others have **answer** (answer in the room when called) or **read** (a folded summary when called), and do not change files. A new room has Claude (edit) and Codex (answer).
@@ -73,7 +77,11 @@ code:
 - When off, room and debate show nowhere: not on screens, in notices, or in the agents' tools and briefs.
 - The room holds up to four besides the user.
 ### Decisions
-- 2026-11-20 The central conversation becomes a room where several talk: host, @name, @all and room management (step 1) (#514).
-- 2026-11-20 Accept @all, and split answering by several into answer alone and debate (#527).
-- 2026-11-20 Room permissions are named read, answer and edit (#539).
-- 2026-12-02 Group room and debate are an experiment, so they start off on a new install (#974).
+- **The central conversation becomes a room where several talk: host, @name, @all and room management (step 1).** (2026-11-20)
+  - Source: #514
+- **Accept @all, and split answering by several into answer alone and debate.** (2026-11-20)
+  - Source: #527
+- **Room permissions are named read, answer and edit.** (2026-11-20)
+  - Source: #539
+- **Group room and debate are an experiment, so they start off on a new install.** (2026-12-02)
+  - Source: #974

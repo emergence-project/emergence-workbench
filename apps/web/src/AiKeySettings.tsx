@@ -34,7 +34,7 @@ export function AiKeyAccounts({ onSaved }: { onSaved(message: string): void }) {
   const [open, setOpen] = useState<KeyProvider | null>(null)
   return (<>
     <h3 className="set-h3">{t('API 키', 'API keys')}</h3>
-    <p className="set-desc">{t('이 키는 논문 · 노트의 질문에 앱이 직접 물을 때만 씁니다. 대화를 API 사용량으로 돌리려면 위 표에 Claude 콘솔 계정을 더합니다.', 'These keys are used only when the app asks directly about questions on papers and notes. To run conversations on API usage, add a Claude Console account in the table above.')}</p>
+    <p className="set-desc">{t('이 키는 논문 · 노트의 질문에 앱이 직접 물을 때 씁니다. Gemini 키는 Gemini 에이전트 대화도 돌립니다. Claude 대화를 API 사용량으로 돌리려면 위 표에 Claude 콘솔 계정을 더합니다.', 'The app uses these keys when it asks directly about questions on papers and notes. The Gemini key also runs Gemini agent conversations. To run Claude conversations on API usage, add a Claude Console account in the table above.')}</p>
     <div className="setup set-rows" data-ui="AI API 키">
       <AiPickRow onSaved={onSaved} />
       {key.data ? KEY_ORDER.map((p) => <KeyRow key={p} p={p} v={key.data} onOpen={() => setOpen(p)} onSaved={onSaved} />)
@@ -63,9 +63,9 @@ function KeyRow({ p, v, onOpen, onSaved }: { p: KeyProvider; v: AiKeyView; onOpe
         <IconButton data-tip={del} aria-label={del} onClick={() => remove.mutate()}>{Icon.trash}</IconButton>
       </span> : <Button data-ui="키 넣기" onClick={onOpen}>{t('＋ 키 넣기', '＋ Add key')}</Button>}>
       {hint
-        ? <>{t(`끝 네 자 …${hint}`, `Ends in …${hint}`)}<span className="muted">{using ? t(' · 질문에 답하는 중', ' · Answering questions') : t(' · 질문에는 안 씀', ' · Not used for questions')}</span></>
+        ? <>{t(`끝 네 자 …${hint}`, `Ends in …${hint}`)}<span className="muted">{using ? t(' · 질문에 답하는 중', ' · Answering questions') : t(' · 질문에는 안 씀', ' · Not used for questions')}{p === 'gemini' && t(' · Gemini 대화에 씀', ' · Used by Gemini conversations')}</span></>
         : p === 'gemini'
-          ? t('Google AI Studio에서 받습니다. 무료로 쓸 수 있는 양이 있습니다.', 'Get one in Google AI Studio. There is a free allowance.')
+          ? t('Google AI Studio에서 받습니다. 질문과 Gemini 에이전트 대화가 이 키로 돕니다. 구글 계정 로그인은 쓰지 않습니다.', 'Get one in Google AI Studio. Questions and Gemini agent conversations run on this key. Google account sign-in is not used.')
           : t('Anthropic 콘솔에서 받습니다. Claude 구독(Pro · Max)과는 따로 냅니다.', 'Get one in the Anthropic Console. It is billed separately from a Claude subscription (Pro · Max).')}
       {err && <span className="error-text"> {err}</span>}
     </Row>
@@ -91,7 +91,9 @@ function KeyDialog({ first, onClose, onSaved }: { first: KeyProvider; onClose():
       <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
       <Button primary disabled={!ok} onClick={() => save.mutate()}>{t('저장', 'Save')}</Button>
     </>}>
-      <p className="set-desc">{t('논문 · 노트에 남긴 질문에 앱이 이 키로 직접 묻습니다.', 'The app asks this AI directly about questions left on papers and notes.')}</p>
+      <p className="set-desc">{p === 'gemini'
+        ? t('논문 · 노트에 남긴 질문과 Gemini 에이전트 대화가 이 키로 돕니다.', 'Questions left on papers and notes, and Gemini agent conversations, run on this key.')
+        : t('논문 · 노트에 남긴 질문에 앱이 이 키로 직접 묻습니다.', 'The app asks this AI directly about questions left on papers and notes.')}</p>
       <KindCards<KeyProvider> cards={cards} on={p} pick={(k) => setP(k)} label={t('키 종류', 'Key kind')} />
       <label className="field"><span>{t('키', 'Key')} · <TextButton href={KEY_PAGE[p]} target="_blank" rel="noreferrer">{t('키 만드는 곳', 'Get a key')}</TextButton></span>
         <input type="password" autoFocus placeholder={p === 'gemini' ? 'AIza…' : 'sk-ant-…'} aria-label={t(`${AI_NAME[p]} API 키`, `${AI_NAME[p]} API key`)} value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" spellCheck={false}

@@ -40,9 +40,13 @@ code:
 - 저장하지 못하면 수정 상태와 적던 글을 남깁니다.
 - 앱이 계산하는 목록은 사용자가 고치지 않습니다.
 ### 결정
-- 2026-11-28 정보 패널은 값만 보이고 머리줄의 연필로 고친다(#784).
-- 2026-11-30 정보 패널은 모든 문서가 같은 양식을 쓴다(#831).
-- 2026-12-08 주제 알약은 읽을 때 테두리, 고칠 때 바탕 칠과 ×로 둔다(#925, 사용자 결정). 까닭: 읽을 때도 바탕이 칠해져 고칠 때와 같아 보였다.
+- **정보 패널은 값만 보이고 머리줄의 연필로 고친다.** (2026-11-28)
+  - 출처: #784
+- **정보 패널은 모든 문서가 같은 양식을 쓴다.** (2026-11-30)
+  - 출처: #831
+- **주제 알약은 읽을 때 테두리, 고칠 때 바탕 칠과 ×로 둔다.** (2026-12-08)
+  - 까닭: 읽을 때도 바탕이 칠해져 고칠 때와 같아 보였다.
+  - 출처: #925, 사용자 결정
 
 <!-- en -->
 - "Basic info" is the kind, the status and the reopen condition, the summary, the file name and "Last changed". The kind is note and its format (Markdown, LaTeX).
@@ -69,6 +73,10 @@ code:
 - When a save fails, keep edit mode and the text the user wrote.
 - The user does not edit the lists the app computes.
 ### Decisions
-- 2026-11-28 The Info panel shows only values and is edited with the pencil of its header row (#784).
-- 2026-11-30 The Info panel uses the same form for all documents (#831).
-- 2026-12-08 Topic pills are outlined while reading, and filled with × while editing (#925, the user's decision). Reason: while reading they were filled too and looked the same as in edit mode.
+- **The Info panel shows only values and is edited with the pencil of its header row.** (2026-11-28)
+  - Source: #784
+- **The Info panel uses the same form for all documents.** (2026-11-30)
+  - Source: #831
+- **Topic pills are outlined while reading, and filled with × while editing.** (2026-12-08)
+  - Why: while reading they were filled too and looked the same as in edit mode.
+  - Source: #925, the user's decision

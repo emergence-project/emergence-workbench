@@ -1,0 +1,53 @@
+/**
+ * xargs 가 돌리는 명령 읽기 (chat-auto.ts 에서 나눴다, 명세 57: 파일 크기 한도).
+ */
+import { leading } from './chat-lead.js'
+import { VAR_PROGS, XARGS_WORD } from './chat-vars.js'
+
+/**
+ * xargs 뒤의 명령: 값을 받는 옵션(-n 1 · -I {} · -J % · -P 4 …)의 값은 건너뛴다.
+ * long: 값이 꼭 있는 긴 옵션(--max-args 1 · --max-procs 4 …)과 묶어 쓴 짧은 옵션의 끝 글자(-0n 1 · -0I {})도 값을 받는 것으로 읽는다.
+ * GNU 는 그렇게 읽고 BSD 는 긴 옵션이 없다: 두 읽기를 다 보고 무거운 쪽을 쓴다 (다섯째 검토)
+ */
+const XARGS_LONG_VALUE = /^--(max-args|max-procs|arg-file|delimiter|max-chars|process-slot-var)$/
+function xargsCommand(args: string[], long = false): string[] {
+  let i = 0
+  while (i < args.length && args[i]!.startsWith('-')) i += /^-[nIPLsdEaJRS]$/.test(args[i]!) || (long && (XARGS_LONG_VALUE.test(args[i]!) || /^-[0rtpx]+[nIPLsdEaJRS]$/.test(args[i]!))) ? 2 : 1
+  return args.slice(i)
+}
+/** xargs 뒤의 명령을 두 읽기로 (같으면 하나) */
+export function xargsCommands(args: string[]): string[][] {
+  const a = xargsCommand(args), b = xargsCommand(args, true)
+  return a.length === b.length ? [a] : [a, b]
+}
+
+/**
+ * xargs 가 돌리는 명령에 표준 입력의 낱말이 들어갈 자리를 자리표(XARGS_WORD)로 채운 것 (명세 57).
+ * -I · -J · -i · --replace 로 자리를 글자로 정했으면 그 자리만, 아니면 끝에 붙인다. 앞말을 뗀 프로그램이 VAR_PROGS(git · find · fd · sed)이거나
+ * 자리표가 프로그램 자리에 오면(xargs env · xargs command) 채운 것을, 그 밖에는 안쪽 명령을 그대로 준다 (옵션 하나로 하는 일이 바뀌는 프로그램만 본다)
+ */
+export function xargsInner(args: string[], long = false): string[] {
+  const inner = xargsCommand(args, long)
+  if (!inner.length) return inner
+  const head = args.slice(0, args.length - inner.length)
+  let repl: string | undefined
+  let bsd = false
+  for (let i = 0; i < head.length; i++) {
+    const a = head[i]!
+    // 값을 받는 옵션의 값은 건너뛴다: xargs -E -Izzz 의 -Izzz 는 -E 의 값이다 (넷째 검토)
+    if (a === '-I' || a === '-J' || (long && /^-[0rtpx]+[IJ]$/.test(a))) { repl = head[i + 1]; bsd = a.endsWith('J'); i++ }
+    else if (/^-[nPLsdEaRS]$/.test(a) || (long && (XARGS_LONG_VALUE.test(a) || /^-[0rtpx]+[nPLsdEaRS]$/.test(a)))) i++
+    else if (/^-[IJ]./.test(a)) { repl = a.slice(2); bsd = a[1] === 'J' }
+    else if (a === '-i' || a === '--replace') repl = '{}'
+    else if (/^(-i|--replace=)./.test(a)) repl = a.replace(/^(-i|--replace=)/, '')
+  }
+  // -I 가 없으면 xargs 는 낱말을 여럿 붙인다: 둘을 붙여 둘째가 값 자리를 벗어나게 한다 (find . -name 뒤의 둘째 낱말은 조건 자리, 셋째 검토)
+  // BSD 의 -J 는 자리 글자가 명령에 없으면 끝에 붙인다 (다섯째 검토)
+  const placed = !!repl && inner.some((x) => x.includes(repl))
+  const filled = repl && (placed || !bsd) ? inner.map((x) => (x.includes(repl) ? x.split(repl).join(XARGS_WORD) : x)) : [...inner, XARGS_WORD, XARGS_WORD]
+  const rest = leading(filled).rest
+  const prog = (rest[0] ?? '').split('/').pop()!
+  // 안쪽이 다시 xargs 면 붙는 낱말이 그 xargs 가 돌릴 명령이 될 수 있다 (xargs xargs · xargs -I{} xargs {}, 명세 57 검토): 프로그램 자리를 모른다
+  if (prog === 'xargs') return [XARGS_WORD]
+  return rest[0] === XARGS_WORD || VAR_PROGS.test(prog) ? filled : inner
+}

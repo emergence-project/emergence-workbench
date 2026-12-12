@@ -41,9 +41,13 @@ code: [apps/server/src/calendarFeeds.ts, apps/server/src/ical.ts, apps/web/src/C
 - 구글 연결 상태를 읽지 못해도 구글 캘린더 줄은 보입니다.
 - 구글 달력 일정은 선택 확장 후보로 적혀 있습니다([본체와 확장](#/about/building/core-and-extensions)). 아직 끌 수 없습니다.
 ### 결정
-- 2026-10-27 여러 날 일정이 되풀이되던 것을 고친다(#269).
-- 2026-11-30 구글 캘린더를 iCal 비공개 주소로 읽는다. 구글 연결은 캘린더 권한을 묻지 않는다(#869, 사용자 결정). 까닭: 공용 클라이언트를 구글 확인 없이 누구나 쓰게 하려고 민감한 캘린더 권한을 뺐다.
-- 2026-11-30 달력 이름을 고치고, 오래된 반복 일정도 펼치고, 구글 상태를 못 읽어도 달력 줄을 보인다(#870).
+- **여러 날 일정이 되풀이되던 것을 고친다.** (2026-10-27)
+  - 출처: #269
+- **구글 캘린더를 iCal 비공개 주소로 읽는다. 구글 연결은 캘린더 권한을 묻지 않는다.** (2026-11-30)
+  - 까닭: 공용 클라이언트를 구글 확인 없이 누구나 쓰게 하려고 민감한 캘린더 권한을 뺐다.
+  - 출처: #869, 사용자 결정
+- **달력 이름을 고치고, 오래된 반복 일정도 펼치고, 구글 상태를 못 읽어도 달력 줄을 보인다.** (2026-11-30)
+  - 출처: #870
 
 <!-- en -->
 - The calendar shows the app's own items (work done, deadlines) by default. Google Calendar events are overlaid in neutral gray (read only) only after the user adds each calendar's "Secret address in iCal format" under Account › Google › Google Calendar.
@@ -72,6 +76,10 @@ code: [apps/server/src/calendarFeeds.ts, apps/server/src/ical.ts, apps/web/src/C
 - The Google Calendar row shows even when the Google connection state cannot be read.
 - Google Calendar events are listed as a candidate optional extension ([Core and extensions](#/about/building/core-and-extensions)). The user cannot turn them off yet.
 ### Decisions
-- 2026-10-27 Fix events spanning several days that repeated (#269).
-- 2026-11-30 Google Calendar is read through its secret iCal address, and the Google connection does not ask for calendar access (#869, user decision). Reason: the sensitive calendar scope was dropped so anyone can use the shared client without Google's review.
-- 2026-11-30 Calendars can be renamed, old repeating events are expanded, and the calendar row shows even when the Google state cannot be read (#870).
+- **Fix events spanning several days that repeated.** (2026-10-27)
+  - Source: #269
+- **Google Calendar is read through its secret iCal address, and the Google connection does not ask for calendar access.** (2026-11-30)
+  - Why: the sensitive calendar scope was dropped so anyone can use the shared client without Google's review.
+  - Source: #869, user decision
+- **Calendars can be renamed, old repeating events are expanded, and the calendar row shows even when the Google state cannot be read.** (2026-11-30)
+  - Source: #870

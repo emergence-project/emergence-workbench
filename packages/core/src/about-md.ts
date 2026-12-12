@@ -36,15 +36,39 @@
  * ### 지킬 것
  * - 고칠 때 깨면 안 되는 것
  * ### 결정
- * - 2026-11-16 내 문단은 제안으로
+ * - **내 문단은 제안으로 남긴다.** (2026-11-16)
+ *   - 까닭: …
+ *   - 다시 볼 때: …
+ *   - 출처: …
+ *   결정 줄의 꼴은 아래 ABOUT_DECISION_STRICT_FROM 설명을 본다 (12/12 할 일 17)
  * (카드만) ### 목적 · ### 의도 · ### 종결 조건 · ### 범위 밖 · ### 중단 조건 · ### 구성요소 · ### 끄면 달라지는 것
  * <!-- en -->
- * - 같은 모양의 영어 (### Keep, ### Decisions, ### Purpose, ### Intent, ### Done when, ### Out of scope, ### Stop when, ### Components, ### When off)
+ * - 같은 모양의 영어 (결정 아래 줄은 Why · Revisit when · Source · Replaces; ### Keep, ### Decisions, ### Purpose, ### Intent, ### Done when, ### Out of scope, ### Stop when, ### Components, ### When off)
  */
 import { frontMatter } from './front-matter.js'
 
 export type AboutInline = string | { b: AboutInline[] } | { code: string } | { a: AboutInline[]; href: string }
 export type AboutLine = AboutInline[]
+
+/**
+ * 결정 아래 줄의 칸 (할 일 17, 12/12): 까닭 · 다시 볼 때 · 출처 · 바꾼 것, 이 차례로 한 번씩. 바꾼 것은 옛 결정을 바꾼 결정에만 둔다.
+ * 꼴: 첫 줄 `- **결정 문장** (YYYY-MM-DD)`, 그 밑에 두 칸 들여 `- 까닭: …`. 영어는 Why · Revisit when · Source · Replaces
+ */
+export type AboutDecisionField = 'why' | 'revisit' | 'source' | 'replaces'
+export const ABOUT_DECISION_FIELDS: readonly AboutDecisionField[] = ['why', 'revisit', 'source', 'replaces']
+export const ABOUT_DECISION_FIELD_NAMES: Record<AboutDecisionField, { ko: string; en: string }> = {
+  why: { ko: '까닭', en: 'Why' }, revisit: { ko: '다시 볼 때', en: 'Revisit when' }, source: { ko: '출처', en: 'Source' }, replaces: { ko: '바꾼 것', en: 'Replaces' },
+}
+/** 결정 아래 줄 하나 */
+export interface AboutDecisionNote { field: AboutDecisionField; text: AboutLine }
+/** 반드시 갖출 칸: 이 날부터 적은 결정만 (아래 STRICT_FROM) */
+const DECISION_REQUIRED: readonly AboutDecisionField[] = ['why', 'revisit', 'source']
+/**
+ * 이 날부터 적은 결정은 ko · en 모두 새 꼴로 쓰고 까닭 · 다시 볼 때 · 출처를 갖춘다. 그런 결정이 있는 절은 결정을 10개까지 둔다.
+ * 옛 결정은 있던 까닭 · 출처만 칸으로 나눴고 빈 칸은 비워 둔다 (12/12 사용자 결정 「새 결정부터」, 12/8 사용자 결정 「절마다 결정 10개까지」)
+ */
+export const ABOUT_DECISION_STRICT_FROM = '2026-12-12'
+export const ABOUT_DECISION_MAX = 10
 
 export interface AboutMdBody {
   /** 지금 동작: 항목마다 한 줄 */
@@ -53,8 +77,10 @@ export interface AboutMdBody {
   sub: AboutLine[][]
   /** 지킬 것: 고칠 때 깨면 안 되는 것 (있는 절만) */
   keep: AboutLine[]
-  /** 결정: 날짜와 무엇을 한 줄씩 (있는 절만) */
+  /** 결정: 첫 줄 하나씩 (있는 절만). 새 꼴은 굵은 결정 문장과 끝의 (YYYY-MM-DD), 옛 꼴은 날짜로 시작 (aboutDecisionParts) */
   decisions: AboutLine[]
+  /** decisions[i] 아래 줄 (까닭 · 다시 볼 때 · 출처 · 바꾼 것). decisions와 길이가 같다 */
+  decisionNotes: AboutDecisionNote[][]
   /** 카드의 칸 (12/7 소개 기준, 카드만): 목적 · 의도 · 종결 조건 · 범위 밖 · 중단 조건 · 구성요소(정의) · 끄면 달라지는 것(확장) */
   purpose: AboutLine[]
   intent: AboutLine[]
@@ -204,17 +230,31 @@ const GROUPS: Record<string, CardGroup> = Object.fromEntries(
   Object.entries(ABOUT_GROUP_NAMES).flatMap(([g, n]) => [[n.ko, g], [n.en, g]]),
 ) as Record<string, CardGroup>
 
+/** 결정 아래 줄 "까닭: …" (ko · en 이름 모두 읽는다) */
+function decisionNote(s: string): AboutDecisionNote {
+  const m = /^([^:]+):\s*(\S.*)$/.exec(s)
+  const field = m && ABOUT_DECISION_FIELDS.find((f) => ABOUT_DECISION_FIELD_NAMES[f].ko === m[1] || ABOUT_DECISION_FIELD_NAMES[f].en === m[1])
+  if (!m || !field) throw new Error(`결정 아래 줄은 ${ABOUT_DECISION_FIELDS.map((f) => ABOUT_DECISION_FIELD_NAMES[f].ko).join(' · ')}(영어 ${ABOUT_DECISION_FIELDS.map((f) => ABOUT_DECISION_FIELD_NAMES[f].en).join(' · ')}) 가운데 하나와 「: 」로 시작합니다: ${s}`)
+  return { field, text: aboutInline(m[2]!) }
+}
+
 function body(text: string): AboutMdBody {
-  const b: AboutMdBody = { items: [], sub: [], keep: [], decisions: [], purpose: [], intent: [], done: [], outOfScope: [], stop: [], components: [], whenOff: [] }
+  const b: AboutMdBody = { items: [], sub: [], keep: [], decisions: [], decisionNotes: [], purpose: [], intent: [], done: [], outOfScope: [], stop: [], components: [], whenOff: [] }
   let group: 'items' | CardGroup = 'items'
   let cur: string | undefined
   let child: string | undefined
-  const flushChild = () => { if (child !== undefined) b.sub[b.sub.length - 1]!.push(aboutInline(child)); child = undefined }
+  const flushChild = () => {
+    if (child === undefined) return
+    if (group === 'decisions') b.decisionNotes[b.decisionNotes.length - 1]!.push(decisionNote(child))
+    else b.sub[b.sub.length - 1]!.push(aboutInline(child))
+    child = undefined
+  }
   const flush = () => {
     flushChild()
     if (cur === undefined) return
     b[group].push(aboutInline(cur))
     if (group === 'items') b.sub.push([])
+    if (group === 'decisions') b.decisionNotes.push([])
     cur = undefined
   }
   for (const line of text.split(/\r?\n/)) {
@@ -229,11 +269,11 @@ function body(text: string): AboutMdBody {
       continue
     }
     if (line.startsWith('- ')) { flush(); cur = line.slice(2).trim(); continue }
-    // 하위 항목: 지금 동작의 항목 바로 밑에 두 칸 들여 "- "
+    // 하위 항목: 지금 동작의 항목 바로 밑에 두 칸 들여 "- ". 결정 밑에는 까닭 · 다시 볼 때 · 출처 · 바꾼 것 줄 (12/12)
     const sub = /^ {2,3}- (.*)$/.exec(line)
     if (sub) {
-      if (group !== 'items' || (cur === undefined && child === undefined)) throw new Error(`하위 항목은 지금 동작의 항목 바로 밑에만 씁니다: ${line}`)
-      if (cur !== undefined) { b.items.push(aboutInline(cur)); b.sub.push([]); cur = undefined }
+      if ((group !== 'items' && group !== 'decisions') || (cur === undefined && child === undefined)) throw new Error(`하위 항목은 지금 동작의 항목이나 결정 바로 밑에만 씁니다: ${line}`)
+      if (cur !== undefined) flush()
       flushChild()
       child = sub[1]!.trim()
       continue
@@ -291,6 +331,7 @@ export function parseAboutMd(text: string): AboutMd {
   if (skill !== undefined && !SKILL_NAME.test(skill)) throw new Error(`소개 절 머리말의 skill은 kebab-case 이름입니다: ${skill}`)
   if (skill !== undefined && !pair(y.summary)?.ko) throw new Error(`skill을 적은 절에는 summary가 있어야 합니다 (스킬 설명): ${skill}`)
   const bodies = { ko: body(ko), en: body(en) }
+  checkDecisions(bodies)
   const card = cardOf(y, bodies)
   return {
     ...(str(y.id) && { id: str(y.id) }),
@@ -310,6 +351,44 @@ export function parseAboutMd(text: string): AboutMd {
     ...card,
     ko: bodies.ko,
     en: bodies.en,
+  }
+}
+
+/**
+ * 결정 줄의 꼴 (할 일 17, 12/12): 아래 줄은 새 꼴의 결정에만, 칸 차례대로 한 번씩.
+ * ABOUT_DECISION_STRICT_FROM부터의 결정은 ko · en 모두 새 꼴 · 같은 날짜 · 같은 칸이고 까닭 · 다시 볼 때 · 출처를 갖춘다. 그런 결정이 있는 절은 결정이 10개까지다
+ */
+function checkDecisions(bodies: { ko: AboutMdBody; en: AboutMdBody }) {
+  const clip = (l: AboutLine) => { const t = aboutLineText(l); return t.length > 40 ? `${t.slice(0, 40)}…` : t }
+  for (const lang of ['ko', 'en'] as const) {
+    const b = bodies[lang]
+    b.decisions.forEach((line, i) => {
+      const notes = b.decisionNotes[i]!
+      if (!notes.length) return
+      if (aboutDecisionParts(line).form !== 'new') throw new Error(`${lang} 결정 「${clip(line)}」: 아래 줄이 있는 결정은 첫 줄을 **결정 문장** (YYYY-MM-DD)로 씁니다`)
+      const at = notes.map((n) => ABOUT_DECISION_FIELDS.indexOf(n.field))
+      if (at.some((x, j) => j > 0 && x <= at[j - 1]!)) throw new Error(`${lang} 결정 「${clip(line)}」: 아래 줄은 ${ABOUT_DECISION_FIELDS.map((f) => ABOUT_DECISION_FIELD_NAMES[f][lang]).join(' · ')} 차례로 한 번씩 씁니다`)
+    })
+  }
+  const { ko, en } = bodies
+  let strict = false
+  ko.decisions.forEach((line, i) => {
+    const k = aboutDecisionParts(line)
+    if (!k.date || k.date < ABOUT_DECISION_STRICT_FROM) return
+    strict = true
+    const where = `결정 「${clip(k.text)}」 (${k.date})`
+    const e = en.decisions[i] && aboutDecisionParts(en.decisions[i]!)
+    if (k.form !== 'new' || !e || e.form !== 'new') throw new Error(`${where}: ${ABOUT_DECISION_STRICT_FROM}부터의 결정은 ko · en 모두 첫 줄을 **결정 문장** (YYYY-MM-DD)로 씁니다`)
+    if (e.date !== k.date) throw new Error(`${where}: en의 같은 자리 결정의 날짜가 ${e.date}로 다릅니다`)
+    const fk = ko.decisionNotes[i]!.map((n) => n.field)
+    const fe = en.decisionNotes[i]!.map((n) => n.field)
+    const missing = DECISION_REQUIRED.filter((f) => !fk.includes(f) || !fe.includes(f))
+    if (missing.length) throw new Error(`${where}: 아래 줄에 ${missing.map((f) => ABOUT_DECISION_FIELD_NAMES[f].ko).join(' · ')}이 없습니다 (ko · en 모두 둡니다)`)
+    if (fk.join() !== fe.join()) throw new Error(`${where}: ko와 en의 아래 줄 칸이 다릅니다`)
+  })
+  if (strict) {
+    const n = ko.decisions.filter((l) => aboutDecisionParts(l).date).length
+    if (n > ABOUT_DECISION_MAX) throw new Error(`결정이 ${n}개입니다. ${ABOUT_DECISION_STRICT_FROM}부터 결정을 더한 절은 결정을 ${ABOUT_DECISION_MAX}개까지 둡니다 (오래되었거나 본문에 녹은 결정을 지웁니다)`)
   }
 }
 
@@ -439,22 +518,41 @@ export interface AboutDecision {
   key: string
   /** 그 절의 결정 칸 안 차례 (0부터) */
   index: number
-  /** 줄 앞의 날짜 YYYY-MM-DD */
+  /** 결정한 날 YYYY-MM-DD */
   date: string
+  /** 첫 줄 그대로 (aboutDecisionParts로 문장과 날짜를 나눈다) */
   ko: AboutLine
   en: AboutLine
+  /** 아래 줄 (까닭 · 다시 볼 때 · 출처 · 바꾼 것) */
+  notes: { ko: AboutDecisionNote[]; en: AboutDecisionNote[] }
+}
+
+/**
+ * 결정 첫 줄을 문장과 날짜로 (12/12). 새 꼴 `**문장** (YYYY-MM-DD)`, 옛 꼴 `YYYY-MM-DD 문장`(아직 새 꼴로 바꾸지 않은 줄), 그 밖(「정한 것이 아직 없습니다」 같은 자리 채움)
+ */
+export function aboutDecisionParts(line: AboutLine): { form: 'new' | 'old' | 'other'; date?: string; text: AboutLine } {
+  const [first, rest, ...more] = line
+  if (first && typeof first === 'object' && 'b' in first && typeof rest === 'string' && !more.length) {
+    const m = /^ \((\d{4}-\d{2}-\d{2})\)$/.exec(rest)
+    if (m) return { form: 'new', date: m[1]!, text: first.b }
+  }
+  if (typeof first === 'string') {
+    const m = /^(\d{4}-\d{2}-\d{2})\b\s*/.exec(first)
+    if (m) return { form: 'old', date: m[1]!, text: [first.slice(m[0].length), ...line.slice(1)].filter((x) => x !== '') }
+  }
+  return { form: 'other', text: line }
 }
 
 /**
  * 모든 .md 절의 결정을 번호를 붙인 한 목록으로 (12/7 앱 소개 개편 8단계). 날짜 · 절 키 · 절 안 차례로 세워 1부터 센다.
- * 날짜로 시작하지 않는 줄(「정한 것이 아직 없습니다」 같은 자리 채움)은 세지 않는다. 새 결정은 대개 오늘 날짜라 끝에 붙어 번호가 거의 바뀌지 않는다
+ * 날짜가 없는 줄(「정한 것이 아직 없습니다」 같은 자리 채움)은 세지 않는다. 새 결정은 대개 오늘 날짜라 끝에 붙어 번호가 거의 바뀌지 않는다
  */
 export function aboutDecisions(sections: ReadonlyMap<string, AboutMd>): AboutDecision[] {
   const out: Omit<AboutDecision, 'n'>[] = []
   for (const [key, m] of sections) {
     m.ko.decisions.forEach((ko, index) => {
-      const date = aboutLineText(ko).match(/^(\d{4}-\d{2}-\d{2})\b/)?.[1]
-      if (date) out.push({ key, index, date, ko, en: m.en.decisions[index] ?? ko })
+      const date = aboutDecisionParts(ko).date
+      if (date) out.push({ key, index, date, ko, en: m.en.decisions[index] ?? ko, notes: { ko: m.ko.decisionNotes[index] ?? [], en: m.en.decisionNotes[index] ?? m.ko.decisionNotes[index] ?? [] } })
     })
   }
   return out

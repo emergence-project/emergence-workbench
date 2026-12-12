@@ -50,12 +50,18 @@ code:
 - 기록에는 대화의 결론(마지막 글)만 답으로 적힙니다.
 - 화면이 앞과 같으면 대화는 화면 줄을 다시 읽지 않습니다.
 ### 결정
-- 2026-10-28 기록의 질문 · 지시에 「보내기」를 둔다(#300).
-- 2026-10-30 기록에서 에이전트에게 바로 보내고, 질문과 지시의 처리를 따로 둔다(#315).
-- 2026-10-31 논문을 읽으며 고른 곳에 메모와 질문을 함께 단다(#335).
-- 2026-11-19 보낸 기기의 지금 화면을 대화에 알리고, 입력란 ＋에 지금 화면과 고른 글을 붙인다(#460).
-- 2026-11-19 고른 글 메뉴에 「질문」을 넣고, 어느 화면에서 고른 글이든 입력란에 붙인다(#469).
-- 2026-11-21 메모에서 `@`로 에이전트를 부르면 그 메모는 질문이 된다(#629).
+- **기록의 질문 · 지시에 「보내기」를 둔다.** (2026-10-28)
+  - 출처: #300
+- **기록에서 에이전트에게 바로 보내고, 질문과 지시의 처리를 따로 둔다.** (2026-10-30)
+  - 출처: #315
+- **논문을 읽으며 고른 곳에 메모와 질문을 함께 단다.** (2026-10-31)
+  - 출처: #335
+- **보낸 기기의 지금 화면을 대화에 알리고, 입력란 ＋에 지금 화면과 고른 글을 붙인다.** (2026-11-19)
+  - 출처: #460
+- **고른 글 메뉴에 「질문」을 넣고, 어느 화면에서 고른 글이든 입력란에 붙인다.** (2026-11-19)
+  - 출처: #469
+- **메모에서 `@`로 에이전트를 부르면 그 메모는 질문이 된다.** (2026-11-21)
+  - 출처: #629
 
 <!-- en -->
 - If two panes are on and the user opens a reference, a statement or a concept note while they write a note, the app shows it in the side pane.
@@ -86,9 +92,15 @@ code:
 - The record gets only the conclusion of the conversation (its last message) as the answer.
 - If the screen did not change, the conversation does not read the screen line again.
 ### Decisions
-- 2026-10-28 Questions and instructions in records get "Send" (#300).
-- 2026-10-30 Records send to an agent directly, and questions and instructions are handled separately (#315).
-- 2026-10-31 While reading a paper, the user attaches a memo and a question to the selected place together (#335).
-- 2026-11-19 The conversation learns the current screen of the device that sent the message, and ＋ in the input attaches the current screen and the selected text (#460).
-- 2026-11-19 The selection menu gets "Question", and text selected on any screen can be attached to the input (#469).
-- 2026-11-21 A memo that calls an agent with `@` becomes a question (#629).
+- **Questions and instructions in records get "Send".** (2026-10-28)
+  - Source: #300
+- **Records send to an agent directly, and questions and instructions are handled separately.** (2026-10-30)
+  - Source: #315
+- **While reading a paper, the user attaches a memo and a question to the selected place together.** (2026-10-31)
+  - Source: #335
+- **The conversation learns the current screen of the device that sent the message, and ＋ in the input attaches the current screen and the selected text.** (2026-11-19)
+  - Source: #460
+- **The selection menu gets "Question", and text selected on any screen can be attached to the input.** (2026-11-19)
+  - Source: #469
+- **A memo that calls an agent with `@` becomes a question.** (2026-11-21)
+  - Source: #629

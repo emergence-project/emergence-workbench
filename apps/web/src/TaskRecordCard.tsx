@@ -10,7 +10,7 @@ import { AgentTag } from './parts/NameTag'
 import { go } from './router'
 import { monthDay } from './format'
 import { endCheckOf, judgeFace, needsJudgment, openAsks, startedNext, TASK_STATE_LABEL, taskNow, taskTiming } from './taskView'
-import { SendBackRow, sendJudgment } from './WorkTasks'
+import { confirmDiscard, copyAgentPrompt, SendBackRow, sendJudgment } from './WorkTasks'
 import { Tag } from './parts/Tag'
 import { TextButton } from './parts/Button'
 
@@ -29,16 +29,20 @@ const firstLine = (s: string) => s.split('\n').find((x) => x.trim())?.trim() ?? 
  * 하단줄 맡은 에이전트(로고 + 이름) · 기다린 시간 · 주제 · 보고서 ›.
  * 판단은 판단 카드와 같은 sendJudgment(POST …/tasks/:id/judge)로 보낸다. 카드를 누르면 보고서 탭
  */
-export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, onEditProposal }: {
+export function TaskRecordCard({ rid, task: tk, turn, titleOf, topicOf, onSaved, reload, onEditProposal }: {
   rid: string; task: Task; turn: TaskTurn
   /** 다음 일의 제목 (id → 제목) */
   titleOf(id: string): string | undefined
+  /** 주제의 이름 (id → 이름). 없으면 id를 그대로 보인다 */
+  topicOf?(id: string): string | undefined
   onSaved: Saved; reload(): unknown; onEditProposal(t: Task): void
 }) {
+  // 의견 보내기(판단할 때) · 다시 시작(멈춘 지시, 명세 59)이 같은 한 줄 입력을 쓴다
   const [sendBack, setSendBack] = useState(false)
   // 판단에 걸린 시간: 카드가 보인 때부터 (예전 판단 카드는 펼친 때부터 seconds를 보내 일지에 분으로 남겼다, 11/30 검토)
   const shown = useRef(Date.now())
-  const judge = (verdict: Verdict, note?: string) => sendJudgment(rid, tk, verdict, { ...(note !== undefined && { note }), seconds: (Date.now() - shown.current) / 1000 }, onSaved, reload)
+  // 판단 시간은 판단할 지시에만 남긴다 (진행 중 · 멈춘 지시의 멈춤 · 다시 시작 · 폐기는 판단이 아니다)
+  const judge = (verdict: Verdict, note?: string) => sendJudgment(rid, tk, verdict, { ...(note !== undefined && { note }), ...(needsJudgment(tk) && { seconds: (Date.now() - shown.current) / 1000 }) }, onSaved, reload)
   const report = () => go({ page: 'task', rid, task: tk.id })
   const proposed = tk.state === 'proposed'
   const deciding = needsJudgment(tk)
@@ -63,7 +67,7 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, 
   if (hasResult) rows.push({ key: 'result', label: t('결과', 'Result'), value: <span className="task-card-inline">
     {tk.conclusion && <span className="task-card-concl" title={tk.conclusion}>{firstLine(tk.conclusion)}</span>}
     {tk.outputs.length > 0 && <span title={tk.outputs.join('\n')}>{t(`산출물 ${tk.outputs.length}`, `${tk.outputs.length} ${tk.outputs.length === 1 ? 'output' : 'outputs'}`)}</span>}
-    <TextButton data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</TextButton>
+    <TextButton sm data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</TextButton>
   </span> })
   const asks = proposed ? [] : openAsks(tk)
   if (deciding && asks.length) rows.push({ key: 'ask', label: t('확인 요청', 'Asks'), value: <span className="task-card-inline">
@@ -78,10 +82,19 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, 
   const timing = taskTiming(tk)
   const face = deciding ? judgeFace(tk) : null
   const when = face ? face.wait : closed ? monthDay((tk.resultAt ?? tk.created).slice(0, 10)) : timing.text
+  const discard = () => void confirmDiscard(tk.title).then((y) => { if (y) void judge('discard') })
+  // ⋯ 안: 판단할 지시는 고쳐서 승인 · 멈춤 · 폐기. 진행 중 · 멈춘 지시도 보고서와 같은 관리를 카드에서 한다 (명세 59)
+  const working = tk.state === 'working'
+  const paused = tk.state === 'paused'
   const more: MoreItem[] = deciding ? [
     ...(proposed ? [{ label: t('고쳐서 승인', 'Edit and approve'), ui: '고쳐서 승인', onClick: () => onEditProposal(tk) }] : []),
     { label: t('멈춤으로 두기', 'Set to blocked'), ui: '지시 멈춤', divider: proposed, onClick: () => void judge('pause') },
-    { label: t('폐기', 'Drop'), ui: '지시 폐기', onClick: () => void judge('discard') },
+    { label: t('폐기', 'Drop'), ui: '지시 폐기', danger: true, onClick: discard },
+  ] : working || paused ? [
+    ...(working ? [{ label: t('에이전트에게 줄 말 복사', 'Copy prompt for agent'), ui: '에이전트에게 줄 말 복사', onClick: () => copyAgentPrompt(tk.file, onSaved) },
+      { label: t('멈춤으로 두기', 'Set to blocked'), ui: '지시 멈춤', onClick: () => void judge('pause') }] : []),
+    ...(paused ? [{ label: t('다시 시작', 'Restart'), ui: '지시 다시 시작', onClick: () => setSendBack(true) }] : []),
+    { label: t('폐기', 'Drop'), ui: '지시 폐기', divider: true, danger: true, onClick: discard },
   ] : []
   return (
     <Card kind="task" link wide className={`record-row task-card${turn === 'decide' ? ' turn' : ''}${closed ? ' done' : ''}`} data-ui="지시 카드" data-ui-item={tk.id}
@@ -96,19 +109,21 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, onSaved, reload, 
           <CardAct icon={Icon.approve} label={t('승인', 'Approve')} data-ui="승인" tip={proposed ? t('승인: 이 종결 조건으로 시작', 'Approve: start with these completion criteria') : undefined} onClick={() => void judge('approve')} />
           <MoreMenu small items={more} />
         </CardActions>}
+        {!deciding && more.length > 0 && <CardActions data-ui="고치기·지우기"><MoreMenu small items={more} /></CardActions>}
       </>}
       bottom={<>
         <span className="record-by"><AgentTag by={tk.agent} /></span>
         <span className="kcard-when" title={face?.waitTip ?? timing.tip}>{when}</span>
         {face?.first && <span className="task-card-first">{t('먼저', 'First')}</span>}
-        {tk.topic && <span>{tk.topic}</span>}
+        {/* 주제는 이름으로, 누르면 그 주제 (명세 59, 오른쪽 정보 칸 TaskInfo와 같게) */}
+        {tk.topic && <TextButton data-ui="지시 주제" onClick={() => go({ page: 'topic', rid, tid: tk.topic! })}>{topicOf?.(tk.topic) ?? tk.topic}</TextButton>}
         {!hasResult && !(deciding && asks.length) && <TextButton data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</TextButton>}
       </>}>
       <div className="kcard-title task-card-title">{tk.title}</div>
       {rows.length > 0 && <dl className="kcard-kv task-card-kv">
         {rows.map((r) => <div key={r.key} className="task-card-row" data-ui={r.ui}><dt>{r.label}</dt><dd>{r.value}</dd></div>)}
       </dl>}
-      {sendBack && <SendBackRow onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); void judge('send-back', note) }} />}
+      {sendBack && <SendBackRow resume={paused} onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); void judge('send-back', note) }} />}
     </Card>
   )
 }

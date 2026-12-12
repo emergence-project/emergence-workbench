@@ -47,6 +47,10 @@
 .about-more { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); }
 .about-more summary { cursor: pointer; }
 .about-more[open] summary { margin-bottom: var(--sp-2); }
+/* 결정 줄 (12/12 할 일 17): 날짜는 흐리게, 까닭은 접어 두고 펼쳐 본다 */
+.about-decision-date { color: var(--text-3); }
+.about-why { margin-top: 2px; color: var(--text-2); }
+.about-why summary { cursor: pointer; color: var(--text-3); }
 /* 10/4 17:56 "볼드 글씨가 붕 뜬다": 이름표가 글 기준선에 얹혀 떠 보였다. 줄 가운데에 맞춘다 */
 .about-unsure { display: inline-block; vertical-align: middle; line-height: 1.5; position: relative; top: -1px; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 7px; margin: 0 6px 0 0; background: var(--bg-sunken); color: var(--text-2); }
 

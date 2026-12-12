@@ -45,10 +45,14 @@ code:
 - 카드 전 방식의 항목에서 확인(진행)은 피드백 화면에서 사용자가 직접 누른 것만 셉니다. 대화에서 「진행」이라고 말해도 에이전트가 대신 적지 못하고, 피드백 화면에서 눌러 달라고 알립니다.
 - 다른 컴퓨터의 앱이 11/30 전 버전이면 이 확인 표시를 몰라 확인 전에 처리할 수 있습니다. 함께 쓰는 컴퓨터를 모두 업데이트한 뒤에 씁니다.
 ### 결정
-- 2026-11-30 중앙이 사용자의 말로 남긴 피드백은 서버가 남긴 이를 적고, 사용자의 확인으로 시작한다(#839). 사용자 결정 「중앙 대화가 남긴 글은 확인 뒤에」.
-- 2026-12-01 확인(진행)은 피드백 화면에서만 받고, 확인 전에는 에이전트가 묻는 것만 한다(#886).
-- 2026-12-01 중앙 대화가 피드백을 올리기 전에 그 대화에서 카드로 묻고, 올린 것은 다시 확인하지 않는다(#914).
-- 2026-12-02 카드로 올린 글은 단계 줄에서 「글 확인」으로 보이고 진행 승인으로 세지 않는다(#988).
+- **중앙이 사용자의 말로 남긴 피드백은 서버가 남긴 이를 적고, 사용자의 확인으로 시작한다. 사용자 결정 「중앙 대화가 남긴 글은 확인 뒤에」.** (2026-11-30)
+  - 출처: #839
+- **확인(진행)은 피드백 화면에서만 받고, 확인 전에는 에이전트가 묻는 것만 한다.** (2026-12-01)
+  - 출처: #886
+- **중앙 대화가 피드백을 올리기 전에 그 대화에서 카드로 묻고, 올린 것은 다시 확인하지 않는다.** (2026-12-01)
+  - 출처: #914
+- **카드로 올린 글은 단계 줄에서 「글 확인」으로 보이고 진행 승인으로 세지 않는다.** (2026-12-02)
+  - 출처: #988
 
 <!-- en -->
 - When the user tells a conversation "put this in feedback", it proposes one item in the user's own words, and a card "File as feedback?" appears above the input of that conversation (12/1). The central conversation and the screening conversation work the same way.
@@ -77,7 +81,11 @@ code:
 - For items left the earlier way, only a Proceed the user presses themselves on the Feedback screen counts as confirmation. Saying "proceed" in a conversation does not let the agent record it; the agent asks the user to press it on the Feedback screen.
 - If another computer runs an app from before 11/30, it does not know this mark and may handle the item before the user confirms. Update every computer the user shares with first.
 ### Decisions
-- 2026-11-30 Feedback Central leaves in the user's words gets a "left by" line written by the server and starts from the user's confirmation (#839). The user's decision "text Central leaves comes after my confirmation".
-- 2026-12-01 Confirmation (Proceed) is taken only on the Feedback screen, and before it the agent may only ask (#886).
-- 2026-12-01 Central asks with a card in its conversation before it files feedback, and a filed item is not confirmed again (#914).
-- 2026-12-02 Text filed from a card shows as "Text confirmed" on the stage line and does not count as approval to build (#988).
+- **Feedback Central leaves in the user's words gets a "left by" line written by the server and starts from the user's confirmation. The user's decision "text Central leaves comes after my confirmation".** (2026-11-30)
+  - Source: #839
+- **Confirmation (Proceed) is taken only on the Feedback screen, and before it the agent may only ask.** (2026-12-01)
+  - Source: #886
+- **Central asks with a card in its conversation before it files feedback, and a filed item is not confirmed again.** (2026-12-01)
+  - Source: #914
+- **Text filed from a card shows as "Text confirmed" on the stage line and does not count as approval to build.** (2026-12-02)
+  - Source: #988

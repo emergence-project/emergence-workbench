@@ -454,10 +454,19 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
 
   server.registerTool('edit_concept', {
     title: 'Edit concept note',
-    description: 'Change the body of a concept note (front matter stays) by exact text replacement. Read it first with read_concept and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. A note the user has checked (checked: ok) is refused on the first attempt (the user is notified); ask the user in the conversation, then send again with approved: true. Locked notes are never changed.',
-    inputSchema: { id: z.string().describe('Concept note id'), baseHash: z.string().describe('hash from read_concept'), edits, approved, summary },
+    description: 'Change the body of a concept note (front matter stays) by exact text replacement, or rename it with title. Read it first with read_concept and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. A note the user has checked (checked: ok) is refused on the first attempt (the user is notified); ask the user in the conversation, then send again with approved: true. Locked notes are never changed.',
+    inputSchema: { id: z.string().describe('Concept note id'), baseHash: z.string().describe('hash from read_concept'), edits: edits.optional(), approved, summary,
+      title: z.string().trim().min(1).optional().describe('New title instead of edits (send it alone). The old title is kept as an alias, so old [[links]] still open this note. Refused when another note already has that name or the note is locked') },
     annotations: w,
-  }, async ({ id, ...a }) => write({ kind: 'concept', id }, a))
+  }, async ({ id, title, ...a }) => {
+    if (title && a.edits) return text('Send title alone, then send edits with the new hash.')
+    if (title) {
+      const r = await post(base, f, `/api/concepts/${enc(id)}/title`, { title, baseHash: a.baseHash })
+      return r.ok ? text(`Renamed. New hash: ${(r.body as { hash: string }).hash}. The old title is now an alias.`) : r.error
+    }
+    if (!a.edits) return text('Send edits or title.')
+    return write({ kind: 'concept', id }, a)
+  })
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
   // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다

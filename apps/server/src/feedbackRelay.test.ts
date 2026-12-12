@@ -144,4 +144,16 @@ describe('feedback relay', () => {
       expect((await admin.inject({ url: '/api/agent-chats' })).json()).toMatchObject({ app: true })
     } finally { await friend.close(); await admin.close() }
   })
+
+  it('an outside app without a relay is not the admin app either, and offers the public issues page when bundled (12/12)', async () => {
+    const steps = { install: async () => {}, build: async () => {}, restart: () => false, canRestart: () => false }
+    const outside = buildApp({ configDir: mk(), feedbackDir: mk(), outside: true, appRepo: { root: mk(), running: 'abc', steps } })
+    const bundled = buildApp({ configDir: mk(), feedbackDir: mk(), outside: true, bundled: { commit: 'abc', builtAt: '2026-12-12' } })
+    try {
+      expect((await outside.inject({ url: '/api/researches' })).json()).toMatchObject({ admin: false })
+      expect((await outside.inject({ url: '/api/agent-chats' })).json()).toMatchObject({ app: false })
+      const fb = (await bundled.inject({ url: '/api/feedback' })).json()
+      expect(fb).toMatchObject({ relay: null, publishable: false, issues: 'https://github.com/emergence-project/emergence-workbench/issues/new' })
+    } finally { await outside.close(); await bundled.close() }
+  })
 })

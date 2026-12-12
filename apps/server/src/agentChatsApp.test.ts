@@ -360,6 +360,8 @@ describe('다른 앱 고치기 (11/20)', () => {
     expect(ciCovers('docs/ports/app-fix.md', wb)).toBe(false)
     expect(ciCovers('fixtures/a/README.md', wb)).toBe(true)
     expect(ciCovers('apps/web/src/about/project/edits.md', THIS_APP.ciPaths!)).toBe(true)
+    // 명세 26: 12/12에 소개 고정을 풀어 app_submit이 이 앱의 소개 조각을 다시 적는다
+    expect(THIS_APP.about).toBe(true)
     const q = ['code-space/app/', '.github/workflows/qcad-verify.yml']
     expect(ciCovers('workbench/tasks/a.md', q)).toBe(false)
     expect(ciCovers('code-space/app/scripts/x.py', q)).toBe(true)

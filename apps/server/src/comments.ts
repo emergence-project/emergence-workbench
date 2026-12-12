@@ -393,6 +393,25 @@ export function updateComment(root: string, target: string, id: string, change: 
   return result
 }
 
+/** 글 속 `…`(저장소 경로) 밖의 글이 같은가: 옮긴 파일의 「기록의 경로를 새 자리로 수정」은 `…` 안만 바꾼다 */
+export function onlyCodeSpansChanged(before: string, after: string): boolean {
+  const outside = (s: string) => s.trim().split(/`[^`\n]*`/)
+  const a = outside(before)
+  const b = outside(after)
+  return a.length === b.length && a.every((x, i) => x === b[i])
+}
+
+/**
+ * 사용자가 화면에서 보내는 글 고치기를 막을 기록 (명세 59, 소개 › 기록 카드: 답이 달린 기록과 완료 기록은 고칠 수 없다).
+ * 답이 달렸거나 답함 · 끝냄인 기록은 글을 고치지 않는다. `…` 경로만 바꾸는 것은 둔다. 에이전트 · 앱이 부르는 updateComment는 막지 않는다
+ */
+export function checkTextEditable(root: string, target: string, id: string, text: string): void {
+  const entry = readComments(root, target).comments.find((c) => c.id === id)
+  if (!entry) return
+  const locked = entry.answers.length > 0 || entry.state === '답함' || entry.state === '끝냄'
+  if (locked && !onlyCodeSpansChanged(entry.body, text)) throw new WorkbenchError(409, t('답이 달린 기록과 완료 기록은 고치지 않습니다. 이어 쓰려면 답하기를 쓰세요', 'Records with answers and closed records are not edited. Reply to add to them'))
+}
+
 /** 기존 질문 API와 일지에서 호출하는 상태만의 갱신. */
 export function setCommentState(root: string, target: string, id: string, state: CommentState, baseHash: string): CommentFile {
   return updateComment(root, target, id, { state }, baseHash)

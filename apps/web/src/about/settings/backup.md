@@ -39,8 +39,11 @@ code: [apps/server/src/backup.ts, apps/server/src/routes/backup.ts, apps/web/src
 - 구글 열쇠는 올리지 않습니다.
 - 개발용 예제 모드에서는 백업하지 않습니다.
 ### 결정
-- 2026-10-19 공개된 개인 저장소에는 올리지 않는다(#189).
-- 2026-10-22 개인 저장소 백업에서 앱 설정을 컴퓨터마다 따로 둔다(#234). 까닭: 다른 컴퓨터의 프로젝트 목록을 지우지 않으려고.
+- **공개된 개인 저장소에는 올리지 않는다.** (2026-10-19)
+  - 출처: #189
+- **개인 저장소 백업에서 앱 설정을 컴퓨터마다 따로 둔다.** (2026-10-22)
+  - 까닭: 다른 컴퓨터의 프로젝트 목록을 지우지 않으려고.
+  - 출처: #234
 
 <!-- en -->
 - Every hour, each project's `workbench/` that exists only on the Mac goes to a private repository. Settings shows only the last result, the repository it syncs with and the interval.
@@ -67,5 +70,8 @@ code: [apps/server/src/backup.ts, apps/server/src/routes/backup.ts, apps/web/src
 - The Google key is not pushed.
 - Development example mode does not back up.
 ### Decisions
-- 2026-10-19 Nothing is pushed to a personal repository that is public (#189).
-- 2026-10-22 The personal repository backup keeps app settings per computer (#234). Reason: so that the project list of the other computers is not erased.
+- **Nothing is pushed to a personal repository that is public.** (2026-10-19)
+  - Source: #189
+- **The personal repository backup keeps app settings per computer.** (2026-10-22)
+  - Why: so that the project list of the other computers is not erased.
+  - Source: #234

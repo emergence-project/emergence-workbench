@@ -56,11 +56,16 @@ code:
 - 합치기 전 상태를 `refs/workbench/before-merge`에 남깁니다.
 - 동기화하기는 레일의 저장소 한 곳에만 둡니다.
 ### 결정
-- 2026-10-28 저장소 쪽에서 버튼 하나로 동기화하고 main 브랜치로 돌린다(#282).
-- 2026-10-30 `workbench/`가 GitHub에 없으면 알리고 「커밋하고 올리기」를 둔다(#317).
-- 2026-10-31 저장소를 레일로 옮겨 모든 프로젝트의 저장소를 한 표에서 본다(#348).
-- 2026-11-05 양쪽에 새 커밋이 있으면 「합치기」를 한다(#376).
-- 2026-11-09 저장소 표에 개인 저장소 줄을 두고, 피드백을 받지 못하면 까닭을 보인다(#411).
+- **저장소 쪽에서 버튼 하나로 동기화하고 main 브랜치로 돌린다.** (2026-10-28)
+  - 출처: #282
+- **`workbench/`가 GitHub에 없으면 알리고 「커밋하고 올리기」를 둔다.** (2026-10-30)
+  - 출처: #317
+- **저장소를 레일로 옮겨 모든 프로젝트의 저장소를 한 표에서 본다.** (2026-10-31)
+  - 출처: #348
+- **양쪽에 새 커밋이 있으면 「합치기」를 한다.** (2026-11-05)
+  - 출처: #376
+- **저장소 표에 개인 저장소 줄을 두고, 피드백을 받지 못하면 까닭을 보인다.** (2026-11-09)
+  - 출처: #411
 
 <!-- en -->
 - "Repositories" on the rail shows the repositories of all projects in one table. For each project it shows the branch, whether it matches GitHub (commits to pull and to push), uncommitted changes, and when it was checked. When a project differs from GitHub, the rail button shows that count in orange. Sync is only in this table.
@@ -95,8 +100,13 @@ code:
 - Keep the state before merging in `refs/workbench/before-merge`.
 - Sync stays in one place, Repositories on the rail.
 ### Decisions
-- 2026-10-28 Sync and switching back to main with one button on the Repository page (#282).
-- 2026-10-30 When `workbench/` is not on GitHub, tell the user and offer "Commit and upload" (#317).
-- 2026-10-31 Repositories move to the rail, and the repositories of all projects show in one table (#348).
-- 2026-11-05 When both sides have new commits, "Merge" (#376).
-- 2026-11-09 The repositories table has a row for the personal repository and shows why feedback could not be pulled (#411).
+- **Sync and switching back to main with one button on the Repository page.** (2026-10-28)
+  - Source: #282
+- **When `workbench/` is not on GitHub, tell the user and offer "Commit and upload".** (2026-10-30)
+  - Source: #317
+- **Repositories move to the rail, and the repositories of all projects show in one table.** (2026-10-31)
+  - Source: #348
+- **When both sides have new commits, "Merge".** (2026-11-05)
+  - Source: #376
+- **The repositories table has a row for the personal repository and shows why feedback could not be pulled.** (2026-11-09)
+  - Source: #411

@@ -69,48 +69,92 @@ mcp: [rules]
 - 층마다 정본은 하나입니다. 다른 곳은 정본을 가리키거나 정본에서 만듭니다.
 - 세 층은 모두 앱에서 보고 고칠 수 있어야 합니다.
 ### 결정
-- 2026-12-03 역할은 환경이 정한다. 에이전트가 글을 읽고 자기 갈래를 판단하게 하지 않고, 갈래마다 프롬프트 · 도구 · 허락 · 훅이 역할을 준다.
-- 2026-12-03 작은 세상을 먼저 만든다. 에이전트에게 그 일에 필요한 글과 도구만 준다. 지킬 글은 환경이 넣고, 자료는 에이전트가 필요할 때 가져오며, 지켰는지는 기계가 검사한다. 막는 훅은 마지막 안전망이다.
-- 2026-12-03 늘 읽는 글은 짧게 둔다. 늘 지킬 것은 `AGENTS.md`에, 특정 일을 하는 순서는 스킬에 둔다. 기계가 볼 수 있는 것은 CI와 앱이 검사하고, 그래도 막지 못하는 것에만 훅을 쓴다.
-- 2026-12-03 지침의 모든 줄은 다음을 지킨다: 없으면 에이전트가 틀리는 것만 적는다. 할 일로 적고, 지켰는지 확인할 수 있게 적는다. 한 곳에만 적고, 시험해서 나아지지 않으면 뺀다.
-- 2026-12-04 저장소의 지침 파일은 `AGENTS.md` 하나다. Claude는 `CLAUDE.md`의 `@AGENTS.md`로 그 파일을 읽는다.
-- 2026-12-04 정본은 앱에 두고 다른 곳은 정본에서 기계적으로 동기화한다. 앱 안 에이전트는 앱 밖의 문서를 읽지 못하기 때문이다.
-- 2026-12-04 지침은 세 층이다: 앱 원칙은 소개 › 원칙, 사용자 원칙은 설정 › 공통 규칙(개인 저장소), 저장소 규칙은 각 저장소의 `AGENTS.md`.
-- 2026-12-04 이 앱 저장소의 `AGENTS.md`에 있던 작업 원칙 다섯(두괄식 · 정본 하나 등)은 사용자 원칙이다. 정본은 설정 › 공통 규칙으로 옮기고, 이 저장소의 `AGENTS.md`는 저장소 규칙이 된다(12/3 「`AGENTS.md`에는 일반 원칙」을 바꿈).
-- 2026-12-04 앱의 프로젝트마다 그 저장소의 `AGENTS.md`를 프로젝트 규칙으로 둘 수 있다.
-- 2026-12-04 앱을 쓰는 에이전트에게는 앱 원칙 가운데 작업 원칙만 준다. 받는 에이전트는 절 머리말에 적는다.
-- 2026-12-04 소개 › 작업 원칙에서 개발에만 맞는 두 줄(「고친 것은 바로 반영한다」 · 「남긴 말은 기록으로 이어진다」)을 뺐다. 앱을 쓰는 에이전트도 이 절을 받기 때문이다. 두 줄의 내용은 관리 방침과 피드백 쪽에 있다.
-- 2026-12-04 사용자 원칙은 「모든 에이전트」(작업 원칙 다섯) · 「연구」 · 「앱 개발」 세 부분이다. 사람에 따라 달라지는 것만 두고, 한 저장소에만 걸리는 것은 저장소 규칙에 둔다. 개인 저장소 `rules/`에 파일 셋(`all.md` · `research.md` · `app-dev.md`)으로 둔다.
-- 2026-12-04 시작할 때 받는 상태: 앱 밖 개발은 `STATUS.md`, 앱 안 개발은 앱이 맡긴 일 하나, 앱을 쓰는 에이전트는 그 프로젝트의 상태다. 앱 안 개발에 `STATUS.md`를 주지 않는 것은 그 대화가 요청 하나만 처리해, 할 일 전체가 그 일에 쓸모가 없기 때문이다(작은 세상). 필요한 「같은 파일의 열린 PR」은 앱이 대화를 열 때 확인한다.
-- 2026-12-04 연구 진행의 결정과 논의는 그 연구 저장소에만 둔다. 앱 개발과 무관하고, 중앙 대화는 읽을 일이 없다. 앱 개발에 필요하면 앱 밖에서 읽거나, 중앙 대화가 그 프로젝트의 에이전트에게 묻는다.
-- 2026-12-04 개인 저장소의 `DECISIONS.md`는 쓰지 않는다. 모든 에이전트가 따를 사용자의 결정은 사용자 원칙이 맡는다.
-- 2026-12-04 규칙은 앱 밖 Claude의 메모리에 두지 않는다. 메모리는 그 컴퓨터의 앱 밖 Claude만 읽기 때문이다. 메모리에 있던 규칙은 사용자 원칙이나 그 스킬로 옮긴다.
-- 2026-12-04 의도 장부는 중앙 대화에서 한 사용자의 말을 남기는 이력으로 둔다. 늘 지킬 규칙이 된 말은 맞는 층으로 옮기고, 장부는 출처로 남긴다.
-- 2026-12-04 조립기가 지침 파일을 만들어 두고, 각 도구가 대화를 열 때 그 파일을 스스로 읽는다. 앱 밖 개발에는 `AGENTS.md`(커밋)와 도구의 사용자 파일(사용자 원칙)을, 앱 안 대화에는 앱 서버가 같은 조립기의 결과를 준다. 에이전트가 명령을 돌리거나 파일을 찾아 읽어야 받는 길은 확실하지 않기 때문이다. 대화 시작 훅이 대화마다 조립하는 안, 짧은 지도만 두는 안, `@` 가져오기 안은 이 까닭으로 고르지 않았다(「Codex에게는 `AGENTS.md` 끝에 `pnpm agent:guide` 한 줄」을 바꿈).
-- 2026-12-04 앱의 결정은 그 소개 절의 「결정」에 결정 · 까닭 · 다시 볼 때 · 출처를 갖춰 적는다. 따로 둔 결정 문서는 없다. 사용자가 Claude Code 오른쪽 화면과 앱에서 바로 읽고, 결정 기록이 다섯 곳에 흩어져 있었기 때문이다.
-- 2026-12-04 앱이 세 층을 건네면 세 층 모두를 앱에서 보고 고칠 수 있어야 하고, 앱 고치기 프롬프트의 「Read CLAUDE.md first」는 지운다.
-- 2026-12-04 설정 › 에이전트에서 에이전트마다 실제로 받는 글을 볼 수 있게 한다.
-- 2026-12-04 앱 밖 에이전트(Claude Code · Codex)의 사용자 파일에는 「모든 에이전트」 · 「앱 개발」 원칙만 쓴다. 까닭: 앱 밖 에이전트는 앱을 개발하는 갈래이고, 연구 원칙은 MCP `rules`로 받는다. 출처: 사용자 승인(12/4 PR B 설계도).
-- 2026-12-04 사용자 파일에는 표시 구역(시작 줄과 끝 줄 사이)만 쓴다. 까닭: 사용자가 그 파일에 직접 쓴 글을 지우지 않는다(셸 설정 파일에 쓰는 도구들의 방식). 출처: 사용자 승인(12/4 PR B 설계도).
-- 2026-12-04 스킬 본문은 소개 절에서 만든다. 까닭: 손으로 쓴 사본이 생기지 않는다. 출처: 사용자 승인(12/4 PR B 설계도).
-- 2026-12-04 `AGENTS.md`를 지키는 것은 그 정본 절(머리말 `guide:`에 앱 밖 개발이 적힌 절)을 지키는 것이다. 까닭: `AGENTS.md`는 만든 파일이라 정본을 고쳐야 바뀐다. 다시 볼 때: C에서 보호 검사를 만들 때. 출처: 사용자 승인(12/4 PR B 설계도).
-- 2026-12-04 보고 양식은 사용자 원칙 파일(`rules/report.md`)을 정본으로 두고, 사용자 스킬 `report`로 쓴다. 까닭: 보고 양식은 이 저장소 밖의 일에도 쓰고, 사용자 원칙은 모든 에이전트에게 간다. 출처: 사용자 승인(12/4 할 일 25 설계도).
-- 2026-12-04 보호 영역의 목록은 개발 원칙 「허락 없이 고치지 않는 것」 하나다. `pnpm agent:guide`가 그 목록으로 Claude Code 묻기 규칙(`.claude/settings.json`의 `permissions.ask`)을 만들고, CI `protected`가 보호 경로를 고친 PR에 `허락:` 줄을 요구한다. 까닭: 보호 영역과 그 목록은 같은 개념이라 정본을 하나로 두고, 글보다 도구가 기계적으로 묻게 한다. Codex에는 경로마다 묻는 기능이 없어(12/4 공식 문서) CI 검사만 걸린다. 다시 볼 때: D에서 앱 안 에이전트와 설정 화면이 같은 목록을 쓸 때. 출처: 사용자 승인(12/4 C 설계도).
-- 2026-12-04 앱 안 대화는 앱 서버가 대화를 열 때 조립한 받는 지침을 프롬프트 끝에 받는다. 설정과 프로젝트 정보 화면은 같은 함수로 만든 글을 보인다. 까닭: 에이전트가 파일을 찾아 읽어야 받는 길은 확실하지 않고, 사용자가 보는 글과 에이전트가 받는 글이 같아야 한다. 출처: 사용자 승인(12/4 D 설계도).
-- 2026-12-04 받는 지침의 층은 앱 기본(`guide:`), 대화 종류, 프로젝트 차례로 겹치고, 앱 기본으로 받는 절은 빼지 못한다. 까닭: 뒤 설정이 앞 설정을 덮는 Claude Code 설정 차례와 같은 방식이고, 필수 원칙이 빠지지 않는다. 다시 볼 때: 층을 고치는 길을 만들 때(STATUS 할 일 27). 출처: 사용자 승인(12/4 D 설계도).
-- 2026-12-04 앱 안 Claude 대화의 스킬은 사용자 스킬과 작업 폴더 저장소의 스킬이고, 이름이 같으면 사용자 스킬을 쓴다. 까닭: Claude Code도 개인 스킬을 프로젝트 스킬보다 앞에 둔다(code.claude.com/docs/en/skills). 출처: 사용자 승인(12/4 D 설계도).
-- 2026-12-04 앱 안 대화의 말은 설정 › 화면의 언어를 따르고, 「시스템」이면 마지막으로 연 화면의 말을 쓴다. 까닭: 대화는 화면 요청 밖에서 열리기도 해 그때의 화면 말을 모른다. 출처: 사용자 승인(12/4 D 설계도).
-- 2026-12-04 피드백 처리 규칙은 기능 절(소개 › 피드백)로 두고, 피드백 대화는 대화 종류 층으로 그 절을 늘 받는다. 까닭: 규범 절은 소개 건네기가 모든 앱 고치기 대화에 통째로 주므로, 피드백 대화에만 필요한 규칙이 다른 대화에 간다. 출처: D 설계도의 규범 절 안을 구현 중 바꿈(12/4 D2).
-- 2026-12-04 개인 `CLAUDE.md`(관리자의 개인 규칙)는 쓰지 않는다. 남은 규칙은 맞는 층(피드백 처리 규칙 · 사용자 원칙)으로 옮겼다. 까닭: 한 맥의 앱 밖 Claude만 읽는 규칙은 다른 에이전트에게 닿지 않는다. 출처: 사용자 승인(12/4 D 설계도).
-- 2026-12-04 앱 고치기 대화는 보호 경로를 고치기 전에 사용자만 답하는 카드로 묻고, 목록은 도는 앱의 폴더에서 읽는다. 까닭: 앱 밖 Claude Code의 묻기 규칙과 같은 보호를 앱 안에도 걸고, 에이전트가 작업 사본의 목록을 고쳐 보호를 풀지 못하게 한다. 출처: 사용자 승인(12/4 D 설계도, D3).
-- 2026-12-04 피드백 대화가 묻지 않고 읽는 개인 저장소 자리는 그 저장소 폴더의 공개용 자리다. 까닭: 개인 규칙 파일을 지우면서 그 파일로 폴더를 찾던 길이 끊겼다. 출처: D3 구현 중 결정.
-- 2026-12-05 앱 밖 개발 에이전트에는 고치는 파일의 소개 절을 넣는 훅을 걸지 않는다. 까닭: 새 대화 시험에서 앱 밖 Claude Code는 `pnpm agent:about`을 건너뛰었지만, 최근 PR 100개 가운데 기능 절이 있는 코드를 고친 66개 중 64개가 소개나 문서를 함께 고쳤고 나머지 둘은 동작 변화가 없었다. 출처: 사용자 결정(12/5 「훅 없이 닫기」).
-- 2026-12-05 보호 경로 카드에서 누른 허락을 PR의 `허락:` 줄에 적을 사용자의 말로 친다. 까닭: 보호 경로 고치기는 git으로 되돌릴 수 있어, 카드를 한 번 누르는 가벼운 허락이면 된다. 출처: 사용자 결정(12/5).
-- 2026-12-05 대화 종류마다 그 일에 필요한 지침 · 스킬 · 도구만 준다. 판정이 늘 막는 도구는 목록에서도 뺀다. 판정의 거절은 그대로 둔다.
-- 2026-12-05 받는 지침 · 스킬 · 훅 · 도구를 표 하나에 모으고, 공통 규칙을 설정 › 에이전트 아래로 옮긴다. 까닭: 지침을 보는 곳과 고치는 곳이 나란히 있어야 모아 볼 수 있다. 고르지 않은 안: 이름만 바꾸고 자리는 그대로(안 A). 출처: 사용자 결정(12/5 「추천대로 B」).
-- 2026-12-07 앱 지침의 정본은 `.agents/` 하나다(`rules/` · `skills/`). `AGENTS.md`는 짧은 판(12/2 #1021 글)에 `.agents/` 안내를 더한 것이고, `.claude/skills`는 `.agents/skills`의 링크다. 소개 절은 `source:`로 그 파일을 보이고, 생성기 `pnpm agent:guide`와 그 검사는 없앤다. 묻기 규칙은 손으로 고치고 검사가 보호 목록과 견준다. 까닭: 생성기가 `AGENTS.md`를 저절로 키웠고(12/4 #1025), 사본이 여럿이면 정본이 흐려진다. 다시 볼 때: `.agents/`를 읽지 않는 도구를 쓸 때. 출처: 사용자(12/7 「응, 링크까지 넣어서 계획 세워. 정본은 하나야」 · 「이대로 진행」).
-- 2026-12-07 사용자 원칙의 「앱 개발」(`app-dev.md`)을 지운다. 앱 개발 지침은 앱 지침 `.agents/` 하나에 둔다. 까닭: 생성기가 만든 사본이었고, 정본은 하나다. 출처: 사용자(12/7 「app-dev.md 지워」).
-- 2026-12-08 `.agents/rules/working.md`의 제목을 「작업 원칙」에서 「기본 원칙」으로 바꾼다. `.agents/rules/`는 `AGENTS.md`처럼 「~한다」체로 쓰고, 앱 안 링크(`#/about/…`) 대신 저장소 경로와 스킬 이름을 적는다. `개발 원칙` 첫 줄의 앱 소개 문장은 뺀다(`AGENTS.md` 첫 줄과 겹침). 까닭: `AGENTS.md`의 「작업 원칙」(행동 원칙 다섯)과 이름이 겹쳤고, 앱 안 링크는 앱 밖 에이전트에게 열리지 않는다. 출처: 사용자(12/8 「working.md 제목 바꾸고 2~4번도 고쳐」).
+- **역할은 환경이 정한다. 에이전트가 글을 읽고 자기 갈래를 판단하게 하지 않고, 갈래마다 프롬프트 · 도구 · 허락 · 훅이 역할을 준다.** (2026-12-03)
+- **작은 세상을 먼저 만든다. 에이전트에게 그 일에 필요한 글과 도구만 준다. 지킬 글은 환경이 넣고, 자료는 에이전트가 필요할 때 가져오며, 지켰는지는 기계가 검사한다. 막는 훅은 마지막 안전망이다.** (2026-12-03)
+- **늘 읽는 글은 짧게 둔다. 늘 지킬 것은 `AGENTS.md`에, 특정 일을 하는 순서는 스킬에 둔다. 기계가 볼 수 있는 것은 CI와 앱이 검사하고, 그래도 막지 못하는 것에만 훅을 쓴다.** (2026-12-03)
+- **지침의 모든 줄은 다음을 지킨다: 없으면 에이전트가 틀리는 것만 적는다. 할 일로 적고, 지켰는지 확인할 수 있게 적는다. 한 곳에만 적고, 시험해서 나아지지 않으면 뺀다.** (2026-12-03)
+- **저장소의 지침 파일은 `AGENTS.md` 하나다. Claude는 `CLAUDE.md`의 `@AGENTS.md`로 그 파일을 읽는다.** (2026-12-04)
+- **정본은 앱에 두고 다른 곳은 정본에서 기계적으로 동기화한다. 앱 안 에이전트는 앱 밖의 문서를 읽지 못하기 때문이다.** (2026-12-04)
+- **지침은 세 층이다: 앱 원칙은 소개 › 원칙, 사용자 원칙은 설정 › 공통 규칙(개인 저장소), 저장소 규칙은 각 저장소의 `AGENTS.md`.** (2026-12-04)
+- **이 앱 저장소의 `AGENTS.md`에 있던 작업 원칙 다섯(두괄식 · 정본 하나 등)은 사용자 원칙이다. 정본은 설정 › 공통 규칙으로 옮기고, 이 저장소의 `AGENTS.md`는 저장소 규칙이 된다(12/3 「`AGENTS.md`에는 일반 원칙」을 바꿈).** (2026-12-04)
+- **앱의 프로젝트마다 그 저장소의 `AGENTS.md`를 프로젝트 규칙으로 둘 수 있다.** (2026-12-04)
+- **앱을 쓰는 에이전트에게는 앱 원칙 가운데 작업 원칙만 준다. 받는 에이전트는 절 머리말에 적는다.** (2026-12-04)
+- **소개 › 작업 원칙에서 개발에만 맞는 두 줄(「고친 것은 바로 반영한다」 · 「남긴 말은 기록으로 이어진다」)을 뺐다. 앱을 쓰는 에이전트도 이 절을 받기 때문이다. 두 줄의 내용은 관리 방침과 피드백 쪽에 있다.** (2026-12-04)
+- **사용자 원칙은 「모든 에이전트」(작업 원칙 다섯) · 「연구」 · 「앱 개발」 세 부분이다. 사람에 따라 달라지는 것만 두고, 한 저장소에만 걸리는 것은 저장소 규칙에 둔다. 개인 저장소 `rules/`에 파일 셋(`all.md` · `research.md` · `app-dev.md`)으로 둔다.** (2026-12-04)
+- **시작할 때 받는 상태: 앱 밖 개발은 `STATUS.md`, 앱 안 개발은 앱이 맡긴 일 하나, 앱을 쓰는 에이전트는 그 프로젝트의 상태다. 앱 안 개발에 `STATUS.md`를 주지 않는 것은 그 대화가 요청 하나만 처리해, 할 일 전체가 그 일에 쓸모가 없기 때문이다(작은 세상). 필요한 「같은 파일의 열린 PR」은 앱이 대화를 열 때 확인한다.** (2026-12-04)
+- **연구 진행의 결정과 논의는 그 연구 저장소에만 둔다. 앱 개발과 무관하고, 중앙 대화는 읽을 일이 없다. 앱 개발에 필요하면 앱 밖에서 읽거나, 중앙 대화가 그 프로젝트의 에이전트에게 묻는다.** (2026-12-04)
+- **개인 저장소의 `DECISIONS.md`는 쓰지 않는다. 모든 에이전트가 따를 사용자의 결정은 사용자 원칙이 맡는다.** (2026-12-04)
+- **규칙은 앱 밖 Claude의 메모리에 두지 않는다. 메모리는 그 컴퓨터의 앱 밖 Claude만 읽기 때문이다. 메모리에 있던 규칙은 사용자 원칙이나 그 스킬로 옮긴다.** (2026-12-04)
+- **의도 장부는 중앙 대화에서 한 사용자의 말을 남기는 이력으로 둔다. 늘 지킬 규칙이 된 말은 맞는 층으로 옮기고, 장부는 출처로 남긴다.** (2026-12-04)
+- **조립기가 지침 파일을 만들어 두고, 각 도구가 대화를 열 때 그 파일을 스스로 읽는다. 앱 밖 개발에는 `AGENTS.md`(커밋)와 도구의 사용자 파일(사용자 원칙)을, 앱 안 대화에는 앱 서버가 같은 조립기의 결과를 준다. 에이전트가 명령을 돌리거나 파일을 찾아 읽어야 받는 길은 확실하지 않기 때문이다. 대화 시작 훅이 대화마다 조립하는 안, 짧은 지도만 두는 안, `@` 가져오기 안은 이 까닭으로 고르지 않았다(「Codex에게는 `AGENTS.md` 끝에 `pnpm agent:guide` 한 줄」을 바꿈).** (2026-12-04)
+- **앱의 결정은 그 소개 절의 「결정」에 결정 · 까닭 · 다시 볼 때 · 출처를 갖춰 적는다. 따로 둔 결정 문서는 없다. 사용자가 Claude Code 오른쪽 화면과 앱에서 바로 읽고, 결정 기록이 다섯 곳에 흩어져 있었기 때문이다.** (2026-12-04)
+- **앱이 세 층을 건네면 세 층 모두를 앱에서 보고 고칠 수 있어야 하고, 앱 고치기 프롬프트의 「Read CLAUDE.md first」는 지운다.** (2026-12-04)
+- **설정 › 에이전트에서 에이전트마다 실제로 받는 글을 볼 수 있게 한다.** (2026-12-04)
+- **앱 밖 에이전트(Claude Code · Codex)의 사용자 파일에는 「모든 에이전트」 · 「앱 개발」 원칙만 쓴다.** (2026-12-04)
+  - 까닭: 앱 밖 에이전트는 앱을 개발하는 갈래이고, 연구 원칙은 MCP `rules`로 받는다.
+  - 출처: 사용자 승인(12/4 PR B 설계도).
+- **사용자 파일에는 표시 구역(시작 줄과 끝 줄 사이)만 쓴다.** (2026-12-04)
+  - 까닭: 사용자가 그 파일에 직접 쓴 글을 지우지 않는다(셸 설정 파일에 쓰는 도구들의 방식).
+  - 출처: 사용자 승인(12/4 PR B 설계도).
+- **스킬 본문은 소개 절에서 만든다.** (2026-12-04)
+  - 까닭: 손으로 쓴 사본이 생기지 않는다.
+  - 출처: 사용자 승인(12/4 PR B 설계도).
+- **`AGENTS.md`를 지키는 것은 그 정본 절(머리말 `guide:`에 앱 밖 개발이 적힌 절)을 지키는 것이다.** (2026-12-04)
+  - 까닭: `AGENTS.md`는 만든 파일이라 정본을 고쳐야 바뀐다.
+  - 다시 볼 때: C에서 보호 검사를 만들 때.
+  - 출처: 사용자 승인(12/4 PR B 설계도).
+- **보고 양식은 사용자 원칙 파일(`rules/report.md`)을 정본으로 두고, 사용자 스킬 `report`로 쓴다.** (2026-12-04)
+  - 까닭: 보고 양식은 이 저장소 밖의 일에도 쓰고, 사용자 원칙은 모든 에이전트에게 간다.
+  - 출처: 사용자 승인(12/4 할 일 25 설계도).
+- **보호 영역의 목록은 개발 원칙 「허락 없이 고치지 않는 것」 하나다. `pnpm agent:guide`가 그 목록으로 Claude Code 묻기 규칙(`.claude/settings.json`의 `permissions.ask`)을 만들고, CI `protected`가 보호 경로를 고친 PR에 `허락:` 줄을 요구한다.** (2026-12-04)
+  - 까닭: 보호 영역과 그 목록은 같은 개념이라 정본을 하나로 두고, 글보다 도구가 기계적으로 묻게 한다. Codex에는 경로마다 묻는 기능이 없어(12/4 공식 문서) CI 검사만 걸린다.
+  - 다시 볼 때: D에서 앱 안 에이전트와 설정 화면이 같은 목록을 쓸 때.
+  - 출처: 사용자 승인(12/4 C 설계도).
+- **앱 안 대화는 앱 서버가 대화를 열 때 조립한 받는 지침을 프롬프트 끝에 받는다. 설정과 프로젝트 정보 화면은 같은 함수로 만든 글을 보인다.** (2026-12-04)
+  - 까닭: 에이전트가 파일을 찾아 읽어야 받는 길은 확실하지 않고, 사용자가 보는 글과 에이전트가 받는 글이 같아야 한다.
+  - 출처: 사용자 승인(12/4 D 설계도).
+- **받는 지침의 층은 앱 기본(`guide:`), 대화 종류, 프로젝트 차례로 겹치고, 앱 기본으로 받는 절은 빼지 못한다.** (2026-12-04)
+  - 까닭: 뒤 설정이 앞 설정을 덮는 Claude Code 설정 차례와 같은 방식이고, 필수 원칙이 빠지지 않는다.
+  - 다시 볼 때: 층을 고치는 길을 만들 때(STATUS 할 일 27).
+  - 출처: 사용자 승인(12/4 D 설계도).
+- **앱 안 Claude 대화의 스킬은 사용자 스킬과 작업 폴더 저장소의 스킬이고, 이름이 같으면 사용자 스킬을 쓴다.** (2026-12-04)
+  - 까닭: Claude Code도 개인 스킬을 프로젝트 스킬보다 앞에 둔다(code.claude.com/docs/en/skills).
+  - 출처: 사용자 승인(12/4 D 설계도).
+- **앱 안 대화의 말은 설정 › 화면의 언어를 따르고, 「시스템」이면 마지막으로 연 화면의 말을 쓴다.** (2026-12-04)
+  - 까닭: 대화는 화면 요청 밖에서 열리기도 해 그때의 화면 말을 모른다.
+  - 출처: 사용자 승인(12/4 D 설계도).
+- **피드백 처리 규칙은 기능 절(소개 › 피드백)로 두고, 피드백 대화는 대화 종류 층으로 그 절을 늘 받는다.** (2026-12-04)
+  - 까닭: 규범 절은 소개 건네기가 모든 앱 고치기 대화에 통째로 주므로, 피드백 대화에만 필요한 규칙이 다른 대화에 간다.
+  - 출처: D 설계도의 규범 절 안을 구현 중 바꿈(12/4 D2).
+- **개인 `CLAUDE.md`(관리자의 개인 규칙)는 쓰지 않는다. 남은 규칙은 맞는 층(피드백 처리 규칙 · 사용자 원칙)으로 옮겼다.** (2026-12-04)
+  - 까닭: 한 맥의 앱 밖 Claude만 읽는 규칙은 다른 에이전트에게 닿지 않는다.
+  - 출처: 사용자 승인(12/4 D 설계도).
+- **앱 고치기 대화는 보호 경로를 고치기 전에 사용자만 답하는 카드로 묻고, 목록은 도는 앱의 폴더에서 읽는다.** (2026-12-04)
+  - 까닭: 앱 밖 Claude Code의 묻기 규칙과 같은 보호를 앱 안에도 걸고, 에이전트가 작업 사본의 목록을 고쳐 보호를 풀지 못하게 한다.
+  - 출처: 사용자 승인(12/4 D 설계도, D3).
+- **피드백 대화가 묻지 않고 읽는 개인 저장소 자리는 그 저장소 폴더의 공개용 자리다.** (2026-12-04)
+  - 까닭: 개인 규칙 파일을 지우면서 그 파일로 폴더를 찾던 길이 끊겼다.
+  - 출처: D3 구현 중 결정.
+- **앱 밖 개발 에이전트에는 고치는 파일의 소개 절을 넣는 훅을 걸지 않는다.** (2026-12-05)
+  - 까닭: 새 대화 시험에서 앱 밖 Claude Code는 `pnpm agent:about`을 건너뛰었지만, 최근 PR 100개 가운데 기능 절이 있는 코드를 고친 66개 중 64개가 소개나 문서를 함께 고쳤고 나머지 둘은 동작 변화가 없었다.
+  - 출처: 사용자 결정(12/5 「훅 없이 닫기」).
+- **보호 경로 카드에서 누른 허락을 PR의 `허락:` 줄에 적을 사용자의 말로 친다.** (2026-12-05)
+  - 까닭: 보호 경로 고치기는 git으로 되돌릴 수 있어, 카드를 한 번 누르는 가벼운 허락이면 된다.
+  - 출처: 사용자 결정(12/5).
+- **대화 종류마다 그 일에 필요한 지침 · 스킬 · 도구만 준다. 판정이 늘 막는 도구는 목록에서도 뺀다. 판정의 거절은 그대로 둔다.** (2026-12-05)
+- **받는 지침 · 스킬 · 훅 · 도구를 표 하나에 모으고, 공통 규칙을 설정 › 에이전트 아래로 옮긴다.** (2026-12-05)
+  - 까닭: 지침을 보는 곳과 고치는 곳이 나란히 있어야 모아 볼 수 있다. 고르지 않은 안: 이름만 바꾸고 자리는 그대로(안 A).
+  - 출처: 사용자 결정(12/5 「추천대로 B」).
+- **앱 지침의 정본은 `.agents/` 하나다(`rules/` · `skills/`). `AGENTS.md`는 짧은 판(12/2 #1021 글)에 `.agents/` 안내를 더한 것이고, `.claude/skills`는 `.agents/skills`의 링크다. 소개 절은 `source:`로 그 파일을 보이고, 생성기 `pnpm agent:guide`와 그 검사는 없앤다. 묻기 규칙은 손으로 고치고 검사가 보호 목록과 견준다.** (2026-12-07)
+  - 까닭: 생성기가 `AGENTS.md`를 저절로 키웠고(12/4 #1025), 사본이 여럿이면 정본이 흐려진다.
+  - 다시 볼 때: `.agents/`를 읽지 않는 도구를 쓸 때.
+  - 출처: 사용자(12/7 「응, 링크까지 넣어서 계획 세워. 정본은 하나야」 · 「이대로 진행」).
+- **사용자 원칙의 「앱 개발」(`app-dev.md`)을 지운다. 앱 개발 지침은 앱 지침 `.agents/` 하나에 둔다.** (2026-12-07)
+  - 까닭: 생성기가 만든 사본이었고, 정본은 하나다.
+  - 출처: 사용자(12/7 「app-dev.md 지워」).
+- **`.agents/rules/working.md`의 제목을 「작업 원칙」에서 「기본 원칙」으로 바꾼다. `.agents/rules/`는 `AGENTS.md`처럼 「~한다」체로 쓰고, 앱 안 링크(`#/about/…`) 대신 저장소 경로와 스킬 이름을 적는다. `개발 원칙` 첫 줄의 앱 소개 문장은 뺀다(`AGENTS.md` 첫 줄과 겹침).** (2026-12-08)
+  - 까닭: `AGENTS.md`의 「작업 원칙」(행동 원칙 다섯)과 이름이 겹쳤고, 앱 안 링크는 앱 밖 에이전트에게 열리지 않는다.
+  - 출처: 사용자(12/8 「working.md 제목 바꾸고 2~4번도 고쳐」).
 <!-- en -->
 - There are three agents: the agent that develops the app from outside it (Claude Code, Codex, Antigravity CLI `agy`), the agent that develops the app inside it (App fixes and feedback conversations), and the agent that uses the app inside it (Central and project conversations).
 - **Guidance has three layers.**
@@ -151,45 +195,89 @@ mcp: [rules]
 - Each layer has one source of truth. Other places point to it or are generated from it.
 - All three layers must be viewable and editable in the app.
 ### Decisions
-- 2026-12-03 The environment sets the role. Agents do not read text to judge which kind they are; for each kind, the prompt, tools, permissions and hooks give the role.
-- 2026-12-03 Build a small world first. Give an agent only the text and tools that the work needs. The environment puts in the text to follow, the agent fetches material when it needs it, and machines check that the rules were kept. Blocking hooks are the last safety net.
-- 2026-12-03 Keep always-read text short. What to keep always goes in `AGENTS.md`, and the steps for a particular job go in a skill. What a machine can see is checked by CI and the app, and hooks are used only for what those cannot stop.
-- 2026-12-03 Every line of guidance follows these rules: write only what an agent would get wrong without it. Write it as something to do, in a way that can be checked. Write it in one place only, and remove it if testing shows it does not help.
-- 2026-12-04 A repository has one guidance file, `AGENTS.md`. Claude reads it through `@AGENTS.md` in `CLAUDE.md`.
-- 2026-12-04 The sources of truth live in the app and other places are synced from them mechanically, because agents inside the app cannot read documents outside it.
-- 2026-12-04 Guidance has three layers: app principles in About › Principles, the user's principles in Settings › Common rules (personal repository), repository rules in each repository's `AGENTS.md`.
-- 2026-12-04 The five working principles in this app repository's `AGENTS.md` (bottom line first, one source of truth, and so on) are the user's principles. Their source of truth moves to Settings › Common rules, and this repository's `AGENTS.md` becomes repository rules (changes the 12/3 decision "general principles go in `AGENTS.md`").
-- 2026-12-04 Each project in the app can have its repository's `AGENTS.md` as its project rules.
-- 2026-12-04 The agent using the app gets only the working principles among the app principles. Which agents receive a section is written in its front matter.
-- 2026-12-04 Two development-only lines ("Fixes ship right away", "What you leave turns into records") were removed from About › Working principles, because the agent using the app also receives that section. What they said is in How changes land and the Feedback pages.
-- 2026-12-04 The user's principles have three parts: "All agents" (the five working principles), "Research" and "App development". They hold only what depends on the person; what applies to one repository only is a repository rule. They are three files in the personal repository's `rules/` (`all.md`, `research.md`, `app-dev.md`).
-- 2026-12-04 Status at the start: `STATUS.md` for the agent developing from outside, the one job the app gave for the agent developing inside, and that project's status for the agent using the app. The agent developing inside gets no `STATUS.md` because that conversation handles one request, and the whole to-do list does not help with it (small world). The one thing it needs, open PRs on the same files, the app checks when it opens the conversation.
-- 2026-12-04 Decisions and discussion in the course of research stay only in that research repository. They have nothing to do with developing the app, and the central conversation has no need to read them. When app development needs one, it is read from outside the app, or the central conversation asks that project's agent.
-- 2026-12-04 The personal repository's `DECISIONS.md` is not used. The user's decisions that every agent should follow are their principles.
-- 2026-12-04 Rules are not kept in the memory of Claude outside the app, because only Claude outside the app on that computer reads it. Rules that were in memory move to the user's principles or to the skill they belong to.
-- 2026-12-04 The intent ledger stays as the history of what the user said in the central conversation. Words that became standing rules move to the right layer, and the ledger stays as their source.
-- 2026-12-04 The assembler writes guidance files ahead of time, and each tool reads them on its own when a conversation opens. Developing from outside gets `AGENTS.md` (committed) and the tool's user file (the user's principles); conversations inside the app get the same assembler's output from the app server. A path where the agent has to run a command or look up a file to receive guidance is not reliable. For that reason we did not choose a conversation-start hook that assembles every time, a short map alone, or `@` imports (changes "for Codex, one line at the end of `AGENTS.md` pointing to `pnpm agent:guide`").
-- 2026-12-04 App decisions go in the "Decisions" of their About section, each with the decision, why, when to revisit and source. There is no separate decision document. The user reads them directly in Claude Code's right pane and in the app, and decision records had been scattered over five places.
-- 2026-12-04 Once the app hands over the three layers, all three must be viewable and editable in the app, and "Read CLAUDE.md first" is removed from the App fixes prompt.
-- 2026-12-04 Settings › Agents shows the text each agent actually receives.
-- 2026-12-04 The user files of agents outside the app (Claude Code, Codex) get only the "All agents" and "App development" principles. Why: agents outside the app are the branch that develops the app, and research principles come through the MCP `rules` tool. Source: the user's approval (12/4, PR B blueprint).
-- 2026-12-04 Only a marked block (between a start line and an end line) of the user files is written. Why: text the user wrote in those files themselves is never deleted (the way tools that write to shell config files do it). Source: the user's approval (12/4, PR B blueprint).
-- 2026-12-04 Skill bodies are built from About sections. Why: no hand-written copies appear. Source: the user's approval (12/4, PR B blueprint).
-- 2026-12-04 Protecting `AGENTS.md` means protecting its source sections (those whose front matter `guide:` lists developing outside). Why: `AGENTS.md` is generated, so it changes only when a source changes. Revisit: when C builds the protection check. Source: the user's approval (12/4, PR B blueprint).
-- 2026-12-04 The report format lives in a principle file (`rules/report.md`) as its source and is written as the user skill `report`. Why: the report format is used for work outside this repository too, and the user's principles go to every agent. Source: the user's approval (12/4, to-do 25 blueprint).
-- 2026-12-04 The list of protected areas is one list, "Never changed without permission" in the development principles. `pnpm agent:guide` builds Claude Code ask rules (`permissions.ask` in `.claude/settings.json`) from it, and CI `protected` requires a `허락:` line on a PR that changes a protected path. Why: the protected areas and that list are the same idea, so there is one source, and a tool asks mechanically instead of relying on text. Codex has no per-path ask feature (official docs, 12/4), so only the CI check applies to it. Revisit: when D makes in-app agents and the settings screen use the same list. Source: the user's approval (12/4, C blueprint).
-- 2026-12-04 Conversations in the app receive, at the end of their prompt, the guidance the app server assembles when it opens the conversation. The settings and project info screens show text built with the same function. Why: a path where the agent has to look up a file to receive guidance is not reliable, and the text the user sees must be the text the agent receives. Source: the user's approval (12/4, D blueprint).
-- 2026-12-04 The guidance layers stack as the app default (`guide:`), the conversation kind, then the project, and a section the app default gives cannot be removed. Why: this is how Claude Code settings stack (a later setting overrides an earlier one), and required principles never drop out. Revisit: when the way to edit the layers is built (STATUS to-do 27). Source: the user's approval (12/4, D blueprint).
-- 2026-12-04 Skills in Claude conversations in the app are the user skills plus the work folder repository's skills, and the user skill wins when names clash. Why: Claude Code also puts personal skills ahead of project skills (code.claude.com/docs/en/skills). Source: the user's approval (12/4, D blueprint).
-- 2026-12-04 Conversations in the app write in the language set in Settings › Display, and in the language of the screen the user opened last when it is "System". Why: a conversation can open outside a screen request, when the screen language is unknown. Source: the user's approval (12/4, D blueprint).
-- 2026-12-04 The feedback handling rules are a feature section (About › Feedback), and feedback conversations always receive it through the conversation kind layer. Why: the about hook hands norm sections in full to every App fixes conversation, so rules only feedback conversations need would reach the others. Source: changed from the D blueprint's norm section during implementation (12/4, D2).
-- 2026-12-04 The personal `CLAUDE.md` (the maintainer's personal rules) is not used. Its remaining rules moved to the layer they belong to (the feedback handling rules, the user's principles). Why: rules only Claude outside the app on one computer reads never reach other agents. Source: the user's approval (12/4, D blueprint).
-- 2026-12-04 App fixes conversations ask with a card only the user can answer before changing a protected path, and read the list from the running app's folder. Why: the same protection that Claude Code's ask rules give outside the app applies inside it, and the agent cannot lift its protection by editing the list in its work copy. Source: the user's approval (12/4, D blueprint, D3).
-- 2026-12-04 The personal repository places a feedback conversation reads without asking are the public places of that repository's folder. Why: deleting the personal rules file cut the path that found the folder through it. Source: decided while implementing D3.
-- 2026-12-05 Development agents outside the app get no hook that inserts the About section of the file they change. Why: in fresh-conversation tests Claude Code outside the app skipped `pnpm agent:about`, but of the last 100 PRs, 64 of the 66 that changed code with a feature section also changed About or docs, and the other two changed no behavior. Source: the user's decision (12/5, 「훅 없이 닫기」).
-- 2026-12-05 Permission given on the protected-path card counts as the user's words for the `허락:` line of a PR. Why: a change to a protected path can be undone with git, so a light permission, one click on the card, is enough. Source: the user's decision (12/5).
-- 2026-12-05 Each conversation kind gets only the guidance, skills and tools its work needs. Tools the permission check always blocks are left out of the list too. The check itself still refuses them.
-- 2026-12-05 The guidance, skills, hooks and tools agents receive are gathered in one table, and Common rules moves under Settings › Agents. Reason: to see guidance in one place, the view and the place to edit it must sit side by side. Not chosen: renaming only (option A). Source: user decision (12/5 "B, as recommended").
-- 2026-12-07 The single source of the app guidance is `.agents/` (`rules/`, `skills/`). `AGENTS.md` is the short version (the 12/2 #1021 text) plus a pointer to `.agents/`, and `.claude/skills` is a link to `.agents/skills`. About sections show those files through `source:`, and the generator `pnpm agent:guide` and its check are removed. The ask rules are edited by hand, and a check compares them with the protected list. Why: the generator grew `AGENTS.md` on its own (12/4 #1025), and several copies blur the source. Revisit: when a tool that does not read `.agents/` is used. Source: the user (12/7).
-- 2026-12-07 The "App development" part of the user's principles (`app-dev.md`) is deleted. App development guidance lives only in the app guidance `.agents/`. Why: it was a copy made by the generator, and there is one source. Source: the user (12/7).
-- 2026-12-08 The title of `.agents/rules/working.md` changes from "Working principles" to "Core principles". `.agents/rules/` is written in the plain declarative style of `AGENTS.md`, and names repository paths and skills instead of in-app links (`#/about/…`). The app introduction sentence at the top of the development principles is dropped (it repeats the first line of `AGENTS.md`). Why: the name clashed with the "working principles" (the five behaviour principles) in `AGENTS.md`, and in-app links do not open for agents outside the app. Source: the user (12/8).
+- **The environment sets the role. Agents do not read text to judge which kind they are; for each kind, the prompt, tools, permissions and hooks give the role.** (2026-12-03)
+- **Build a small world first. Give an agent only the text and tools that the work needs. The environment puts in the text to follow, the agent fetches material when it needs it, and machines check that the rules were kept. Blocking hooks are the last safety net.** (2026-12-03)
+- **Keep always-read text short. What to keep always goes in `AGENTS.md`, and the steps for a particular job go in a skill. What a machine can see is checked by CI and the app, and hooks are used only for what those cannot stop.** (2026-12-03)
+- **Every line of guidance follows these rules: write only what an agent would get wrong without it. Write it as something to do, in a way that can be checked. Write it in one place only, and remove it if testing shows it does not help.** (2026-12-03)
+- **A repository has one guidance file, `AGENTS.md`. Claude reads it through `@AGENTS.md` in `CLAUDE.md`.** (2026-12-04)
+- **The sources of truth live in the app and other places are synced from them mechanically, because agents inside the app cannot read documents outside it.** (2026-12-04)
+- **Guidance has three layers: app principles in About › Principles, the user's principles in Settings › Common rules (personal repository), repository rules in each repository's `AGENTS.md`.** (2026-12-04)
+- **The five working principles in this app repository's `AGENTS.md` (bottom line first, one source of truth, and so on) are the user's principles. Their source of truth moves to Settings › Common rules, and this repository's `AGENTS.md` becomes repository rules (changes the 12/3 decision "general principles go in `AGENTS.md`").** (2026-12-04)
+- **Each project in the app can have its repository's `AGENTS.md` as its project rules.** (2026-12-04)
+- **The agent using the app gets only the working principles among the app principles. Which agents receive a section is written in its front matter.** (2026-12-04)
+- **Two development-only lines ("Fixes ship right away", "What you leave turns into records") were removed from About › Working principles, because the agent using the app also receives that section. What they said is in How changes land and the Feedback pages.** (2026-12-04)
+- **The user's principles have three parts: "All agents" (the five working principles), "Research" and "App development". They hold only what depends on the person; what applies to one repository only is a repository rule. They are three files in the personal repository's `rules/` (`all.md`, `research.md`, `app-dev.md`).** (2026-12-04)
+- **Status at the start: `STATUS.md` for the agent developing from outside, the one job the app gave for the agent developing inside, and that project's status for the agent using the app. The agent developing inside gets no `STATUS.md` because that conversation handles one request, and the whole to-do list does not help with it (small world). The one thing it needs, open PRs on the same files, the app checks when it opens the conversation.** (2026-12-04)
+- **Decisions and discussion in the course of research stay only in that research repository. They have nothing to do with developing the app, and the central conversation has no need to read them. When app development needs one, it is read from outside the app, or the central conversation asks that project's agent.** (2026-12-04)
+- **The personal repository's `DECISIONS.md` is not used. The user's decisions that every agent should follow are their principles.** (2026-12-04)
+- **Rules are not kept in the memory of Claude outside the app, because only Claude outside the app on that computer reads it. Rules that were in memory move to the user's principles or to the skill they belong to.** (2026-12-04)
+- **The intent ledger stays as the history of what the user said in the central conversation. Words that became standing rules move to the right layer, and the ledger stays as their source.** (2026-12-04)
+- **The assembler writes guidance files ahead of time, and each tool reads them on its own when a conversation opens. Developing from outside gets `AGENTS.md` (committed) and the tool's user file (the user's principles); conversations inside the app get the same assembler's output from the app server. A path where the agent has to run a command or look up a file to receive guidance is not reliable. For that reason we did not choose a conversation-start hook that assembles every time, a short map alone, or `@` imports (changes "for Codex, one line at the end of `AGENTS.md` pointing to `pnpm agent:guide`").** (2026-12-04)
+- **App decisions go in the "Decisions" of their About section, each with the decision, why, when to revisit and source. There is no separate decision document. The user reads them directly in Claude Code's right pane and in the app, and decision records had been scattered over five places.** (2026-12-04)
+- **Once the app hands over the three layers, all three must be viewable and editable in the app, and "Read CLAUDE.md first" is removed from the App fixes prompt.** (2026-12-04)
+- **Settings › Agents shows the text each agent actually receives.** (2026-12-04)
+- **The user files of agents outside the app (Claude Code, Codex) get only the "All agents" and "App development" principles.** (2026-12-04)
+  - Why: agents outside the app are the branch that develops the app, and research principles come through the MCP `rules` tool.
+  - Source: the user's approval (12/4, PR B blueprint).
+- **Only a marked block (between a start line and an end line) of the user files is written.** (2026-12-04)
+  - Why: text the user wrote in those files themselves is never deleted (the way tools that write to shell config files do it).
+  - Source: the user's approval (12/4, PR B blueprint).
+- **Skill bodies are built from About sections.** (2026-12-04)
+  - Why: no hand-written copies appear.
+  - Source: the user's approval (12/4, PR B blueprint).
+- **Protecting `AGENTS.md` means protecting its source sections (those whose front matter `guide:` lists developing outside).** (2026-12-04)
+  - Why: `AGENTS.md` is generated, so it changes only when a source changes.
+  - Revisit when: C builds the protection check.
+  - Source: the user's approval (12/4, PR B blueprint).
+- **The report format lives in a principle file (`rules/report.md`) as its source and is written as the user skill `report`.** (2026-12-04)
+  - Why: the report format is used for work outside this repository too, and the user's principles go to every agent.
+  - Source: the user's approval (12/4, to-do 25 blueprint).
+- **The list of protected areas is one list, "Never changed without permission" in the development principles. `pnpm agent:guide` builds Claude Code ask rules (`permissions.ask` in `.claude/settings.json`) from it, and CI `protected` requires a `허락:` line on a PR that changes a protected path.** (2026-12-04)
+  - Why: the protected areas and that list are the same idea, so there is one source, and a tool asks mechanically instead of relying on text. Codex has no per-path ask feature (official docs, 12/4), so only the CI check applies to it.
+  - Revisit when: D makes in-app agents and the settings screen use the same list.
+  - Source: the user's approval (12/4, C blueprint).
+- **Conversations in the app receive, at the end of their prompt, the guidance the app server assembles when it opens the conversation. The settings and project info screens show text built with the same function.** (2026-12-04)
+  - Why: a path where the agent has to look up a file to receive guidance is not reliable, and the text the user sees must be the text the agent receives.
+  - Source: the user's approval (12/4, D blueprint).
+- **The guidance layers stack as the app default (`guide:`), the conversation kind, then the project, and a section the app default gives cannot be removed.** (2026-12-04)
+  - Why: this is how Claude Code settings stack (a later setting overrides an earlier one), and required principles never drop out.
+  - Revisit when: the way to edit the layers is built (STATUS to-do 27).
+  - Source: the user's approval (12/4, D blueprint).
+- **Skills in Claude conversations in the app are the user skills plus the work folder repository's skills, and the user skill wins when names clash.** (2026-12-04)
+  - Why: Claude Code also puts personal skills ahead of project skills (code.claude.com/docs/en/skills).
+  - Source: the user's approval (12/4, D blueprint).
+- **Conversations in the app write in the language set in Settings › Display, and in the language of the screen the user opened last when it is "System".** (2026-12-04)
+  - Why: a conversation can open outside a screen request, when the screen language is unknown.
+  - Source: the user's approval (12/4, D blueprint).
+- **The feedback handling rules are a feature section (About › Feedback), and feedback conversations always receive it through the conversation kind layer.** (2026-12-04)
+  - Why: the about hook hands norm sections in full to every App fixes conversation, so rules only feedback conversations need would reach the others.
+  - Source: changed from the D blueprint's norm section during implementation (12/4, D2).
+- **The personal `CLAUDE.md` (the maintainer's personal rules) is not used. Its remaining rules moved to the layer they belong to (the feedback handling rules, the user's principles).** (2026-12-04)
+  - Why: rules only Claude outside the app on one computer reads never reach other agents.
+  - Source: the user's approval (12/4, D blueprint).
+- **App fixes conversations ask with a card only the user can answer before changing a protected path, and read the list from the running app's folder.** (2026-12-04)
+  - Why: the same protection that Claude Code's ask rules give outside the app applies inside it, and the agent cannot lift its protection by editing the list in its work copy.
+  - Source: the user's approval (12/4, D blueprint, D3).
+- **The personal repository places a feedback conversation reads without asking are the public places of that repository's folder.** (2026-12-04)
+  - Why: deleting the personal rules file cut the path that found the folder through it.
+  - Source: decided while implementing D3.
+- **Development agents outside the app get no hook that inserts the About section of the file they change.** (2026-12-05)
+  - Why: in fresh-conversation tests Claude Code outside the app skipped `pnpm agent:about`, but of the last 100 PRs, 64 of the 66 that changed code with a feature section also changed About or docs, and the other two changed no behavior.
+  - Source: the user's decision (12/5, 「훅 없이 닫기」).
+- **Permission given on the protected-path card counts as the user's words for the `허락:` line of a PR.** (2026-12-05)
+  - Why: a change to a protected path can be undone with git, so a light permission, one click on the card, is enough.
+  - Source: the user's decision (12/5).
+- **Each conversation kind gets only the guidance, skills and tools its work needs. Tools the permission check always blocks are left out of the list too. The check itself still refuses them.** (2026-12-05)
+- **The guidance, skills, hooks and tools agents receive are gathered in one table, and Common rules moves under Settings › Agents.** (2026-12-05)
+  - Why: to see guidance in one place, the view and the place to edit it must sit side by side. Not chosen: renaming only (option A).
+  - Source: user decision (12/5 "B, as recommended").
+- **The single source of the app guidance is `.agents/` (`rules/`, `skills/`). `AGENTS.md` is the short version (the 12/2 #1021 text) plus a pointer to `.agents/`, and `.claude/skills` is a link to `.agents/skills`. About sections show those files through `source:`, and the generator `pnpm agent:guide` and its check are removed. The ask rules are edited by hand, and a check compares them with the protected list.** (2026-12-07)
+  - Why: the generator grew `AGENTS.md` on its own (12/4 #1025), and several copies blur the source.
+  - Revisit when: a tool that does not read `.agents/` is used.
+  - Source: the user (12/7).
+- **The "App development" part of the user's principles (`app-dev.md`) is deleted. App development guidance lives only in the app guidance `.agents/`.** (2026-12-07)
+  - Why: it was a copy made by the generator, and there is one source.
+  - Source: the user (12/7).
+- **The title of `.agents/rules/working.md` changes from "Working principles" to "Core principles". `.agents/rules/` is written in the plain declarative style of `AGENTS.md`, and names repository paths and skills instead of in-app links (`#/about/…`). The app introduction sentence at the top of the development principles is dropped (it repeats the first line of `AGENTS.md`).** (2026-12-08)
+  - Why: the name clashed with the "working principles" (the five behaviour principles) in `AGENTS.md`, and in-app links do not open for agents outside the app.
+  - Source: the user (12/8).

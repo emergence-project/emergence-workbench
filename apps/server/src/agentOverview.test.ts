@@ -1,6 +1,8 @@
 // 여러 프로젝트 한눈에: 사용자 차례는 홈의 "확인 필요"(/api/research-issues)와 같은 수, 에이전트 차례는 질문 · 진행 중 맡긴 일 · 할 일
+import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { awaitsUserReview } from '@rw/core'
 import { generateOverview, overviewRow } from './agentOverview.js'
 import { isUserTurnRecord, lastAnsweringAgent } from './comments.js'
 import { app, R, repo, useSampleApp } from './testkit.js'
@@ -62,13 +64,35 @@ describe('agent overview', () => {
     const turns = ((await app.inject({ method: 'GET', url: '/api/record-turns' })).json() as { turns: { rid: string; body: string; by: string }[] }).turns.filter((x) => x.rid === rid)
     expect(turns).toHaveLength(issues.records[rid]!)
     expect(turns.map((x) => x.body)).toContain('에이전트가 사용자에게 묻는 것')
-    expect(row.user.tasks + row.user.edits + row.user.records).toBe(issues.counts[rid])
+    expect(row.user.tasks + row.user.edits + row.user.records + row.user.problems + row.user.reviews).toBe(issues.counts[rid])
     expect(row.agent.questions).toBeGreaterThanOrEqual(1)
     const md = generateOverview([row, { folder: '/x/broken', problem: 'research.yaml | 없음' }], new Date(2026, 9, 15, 9, 5))
     expect(md.split('\n')[0]).toBe('# 프로젝트 한눈에 (2026-10-15 09:05)')
     expect(md).toContain(`| ${row.title} |`)
     expect(md).toContain('답 없는 질문')
     expect(md).toContain('| (읽지 못함) | `/x/broken` | research.yaml / 없음 | | | |')
+  })
+
+  it('검토를 기다리는 문서도 레일 수(research-issues)에 든다: 현황 화면의 「검토할 문서」와 같은 셈 (명세 59 덧붙임)', async () => {
+    const get = async () => (await app.inject({ method: 'GET', url: '/api/research-issues' })).json() as { counts: Record<string, number>; reviews: Record<string, number> }
+    const before = await get()
+    const dir = path.join(repo, 'workbench', 'decisions')
+    fs.mkdirSync(dir, { recursive: true })
+    const doc = path.join(dir, '2026-12-12-badge.md')
+    fs.writeFileSync(doc, '---\nstatus: in-review\n---\n# 검토할 결정\n')
+    fs.writeFileSync(path.join(dir, '2026-12-12-draft.md'), '---\nstatus: draft\n---\n# 아직 쓰는 결정\n')
+    const asked = await get()
+    expect(asked.reviews[rid]).toBe((before.reviews[rid] ?? 0) + 1)
+    expect(asked.counts[rid]).toBe((before.counts[rid] ?? 0) + 1)
+    // 현황 화면이 읽는 검토 문서 목록과 같은 셈
+    const info = (await app.inject({ method: 'GET', url: `${R}/project` })).json() as { reviews: { status: string }[] }
+    expect(info.reviews.filter((r) => awaitsUserReview(r.status))).toHaveLength(asked.reviews[rid]!)
+    const row = await overviewRow(new Workbench(path.join(repo, 'workbench')))
+    expect(row.user.reviews).toBe(asked.reviews[rid])
+    expect(generateOverview([row])).toContain('검토할 문서')
+    // 승인하면 빠진다
+    fs.writeFileSync(doc, '---\nstatus: accepted\n---\n# 검토할 결정\n')
+    expect((await get()).reviews[rid]).toBe(before.reviews[rid] ?? 0)
   })
 
   it('serves the same table at /api/agent-overview', async () => {

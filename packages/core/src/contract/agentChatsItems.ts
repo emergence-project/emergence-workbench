@@ -346,7 +346,8 @@ export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z
 /** handOff = 피드백을 맡길 수 있는지 (앱 저장소 · 피드백 폴더가 있고 설정 › 에이전트에서 끄지 않음) */
 /** 이 컴퓨터에서 앱 고치기 대화로 고칠 수 있는 다른 앱 (저장소를 받아 둔 것만, 11/20) */
 export const OtherApp = z.object({ id: z.string(), name: z.string() }).strict()
-export const ChatList = z.object({ chats: z.array(ChatRow), limit: z.number(), app: z.boolean(), apps: z.array(OtherApp).optional(), handOff: z.boolean() }).strict()
+/** locked = 앱 저장소(owner/name)에 올릴 권한이 없어 앱 고치기를 끈 앱 (12/12, 설정 › 에이전트에 까닭을 보인다) */
+export const ChatList = z.object({ chats: z.array(ChatRow), limit: z.number(), app: z.boolean(), apps: z.array(OtherApp).optional(), handOff: z.boolean(), locked: z.string().optional() }).strict()
 /**
  * GET /agent-chats/models: 맥의 Claude Code가 고를 수 있게 하는 모델 (Claude Code를 못 띄우면 빈 목록, 화면은 별칭 넷으로).
  * resolved = 실제 모델 id (default · opus 같은 별칭이 무엇인지), efforts = 받는 생각 깊이 (없으면 생각 깊이를 고르지 않는다)
@@ -357,9 +358,10 @@ export const ChatModels = z.object({ models: z.array(ModelChoice) }).strict()
  * GET /agent-chats/agents: 이 맥에서 대화를 맡길 수 있는 에이전트. installed = 실행 파일을 찾음(version), login = 로그인한 흔적이 있음(모르면 없음),
  * install = 깔 때 쓸 명령 (없을 때 화면이 보인다), bundled = 앱에 든 연결부를 쓴다 (설치 파일로 깐 앱의 Codex: 깔 명령 대신 「ChatGPT로 연결」),
  * email · plan = 로그인한 계정과 요금제 (그 에이전트가 적어 둔 로그인 정보에서, 모르면 없음. 11/9)
+ * key = 그 에이전트가 앱에 넣은 API 키로 돈다 (Gemini, 12/12)
  */
 export const ChatAgents = z.object({
-  agents: z.array(z.object({ id: z.enum(AGENT_KINDS), name: z.string(), installed: z.boolean(), version: z.string().optional(), login: z.boolean().optional(), install: z.string().optional(), bundled: z.boolean().optional(), email: z.string().optional(), plan: z.string().optional() }).strict()),
+  agents: z.array(z.object({ id: z.enum(AGENT_KINDS), name: z.string(), installed: z.boolean(), version: z.string().optional(), login: z.boolean().optional(), install: z.string().optional(), bundled: z.boolean().optional(), key: z.literal(true).optional(), email: z.string().optional(), plan: z.string().optional() }).strict()),
 }).strict()
 /**
  * GET /agent-chats/extras?rid=: 맥의 Claude Code에 있는 스킬(~/.claude/skills)과 커넥터(~/.claude.json의 MCP 서버). / 메뉴 · @ 메뉴에 보인다.

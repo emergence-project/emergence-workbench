@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { sectionOf } from './conceptSection'
 import type { EditView } from './NoteToolbar'
 import { publishToc } from './noteScreen'
 import { headingTitle } from './pageToc'
@@ -75,7 +76,8 @@ export function useNoteRender(text: string, rapi: ResearchApi, rid?: string): Re
 
 /** [[링크]]를 누르면 그 개념노트를 이 프로젝트 작업 화면에서 연다 */
 export function followLink(rid: string, e: React.MouseEvent): void {
-  const target = (e.target as HTMLElement).closest('.ob-link')?.getAttribute('title')?.replace(/#.*$/, '').split('/').pop()
+  const link = (e.target as HTMLElement).closest('.ob-link')?.getAttribute('title')
+  const target = link?.replace(/#.*$/, '').split('/').pop()
   const cite = (e.target as HTMLElement).closest('.ob-cite')
   if (cite) {
     e.preventDefault()
@@ -87,7 +89,8 @@ export function followLink(rid: string, e: React.MouseEvent): void {
   }
   if (!target) return
   // 없는 이름이면 그 이름으로 개념노트 탭을 연다: 탭이 「아직 없는 노트」 화면을 보인다 (11/30 결정 2 B)
-  void conceptsApi.resolve(target).then((r) => go({ page: 'concept', rid, id: r?.id ?? target })).catch(() => {})
+  // [[노트#절]]은 그 절로 (명세 58)
+  void conceptsApi.resolve(target).then((r) => { const section = r ? sectionOf(link) : undefined; go({ page: 'concept', rid, id: r?.id ?? target, ...(section && { section }) }) }).catch(() => {})
 }
 
 /**

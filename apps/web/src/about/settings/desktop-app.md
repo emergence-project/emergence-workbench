@@ -35,9 +35,12 @@ code: [apps/server/src/appKey.ts]
 - 창을 닫아도 서버는 계속 돕니다.
 - 바깥 링크는 기본 브라우저로 엽니다.
 ### 결정
-- 2026-10-30 크롬 대신 자기 창(Tauri)으로 연다(#328).
-- 2026-10-30 맥 메뉴를 두고, 창 자리와 보던 화면을 기억한다(#329).
-- 2026-10-30 Dock이 예전 크롬 창을 가리키면 새 창으로 돌린다(#333).
+- **크롬 대신 자기 창(Tauri)으로 연다.** (2026-10-30)
+  - 출처: #328
+- **맥 메뉴를 두고, 창 자리와 보던 화면을 기억한다.** (2026-10-30)
+  - 출처: #329
+- **Dock이 예전 크롬 창을 가리키면 새 창으로 돌린다.** (2026-10-30)
+  - 출처: #333
 
 <!-- en -->
 - Open it from the "Emergence Workbench" icon on the desktop.
@@ -60,6 +63,9 @@ code: [apps/server/src/appKey.ts]
 - Closing the window leaves the server running.
 - Outside links open in the default browser.
 ### Decisions
-- 2026-10-30 The app opens in its own window (Tauri) instead of Chrome (#328).
-- 2026-10-30 It gets a Mac menu and remembers the window place and the screen the user saw (#329).
-- 2026-10-30 If the Dock points at the old Chrome window, it is switched to the new window (#333).
+- **The app opens in its own window (Tauri) instead of Chrome.** (2026-10-30)
+  - Source: #328
+- **It gets a Mac menu and remembers the window place and the screen the user saw.** (2026-10-30)
+  - Source: #329
+- **If the Dock points at the old Chrome window, it is switched to the new window.** (2026-10-30)
+  - Source: #333

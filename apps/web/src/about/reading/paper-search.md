@@ -45,10 +45,14 @@ code:
 - 앱은 PDF 폴더의 파일을 옮기지 않습니다.
 - 라이브러리에 있는 논문은 바깥 결과에 보이지 않습니다.
 ### 결정
-- 2026-10-31 찾기 결과를 라이브러리 · 분류 · 프로젝트 · Google Drive · 인터넷으로 묶어 보인다(#355).
-- 2026-11-02 이미 있는 논문은 arXiv 번호 · DOI 어느 쪽으로도 뺀다(#358).
-- 2026-11-05 추천 논문을 넣기 전에 읽는다(#374).
-- 2026-11-08 찾기 입력란에 찾는 곳 칩을 두고, 결과 목록을 입력란 바로 아래에 둔다(#394).
+- **찾기 결과를 라이브러리 · 분류 · 프로젝트 · Google Drive · 인터넷으로 묶어 보인다.** (2026-10-31)
+  - 출처: #355
+- **이미 있는 논문은 arXiv 번호 · DOI 어느 쪽으로도 뺀다.** (2026-11-02)
+  - 출처: #358
+- **추천 논문을 넣기 전에 읽는다.** (2026-11-05)
+  - 출처: #374
+- **찾기 입력란에 찾는 곳 칩을 두고, 결과 목록을 입력란 바로 아래에 둔다.** (2026-11-08)
+  - 출처: #394
 
 <!-- en -->
 - The search box searches the library, the PDF folders and the internet for papers. The / key moves the cursor to the search box.
@@ -75,7 +79,11 @@ code:
 - The app does not move files in the PDF folders.
 - Papers in the library do not show in outside results.
 ### Decisions
-- 2026-10-31 Search results are grouped into library, subjects, projects, Google Drive and internet (#355).
-- 2026-11-02 Papers that are already there are removed by arXiv number or by DOI (#358).
-- 2026-11-05 The user reads a recommended paper before they add it (#374).
-- 2026-11-08 The search box gets chips for where to search, and the results sit right below the box (#394).
+- **Search results are grouped into library, subjects, projects, Google Drive and internet.** (2026-10-31)
+  - Source: #355
+- **Papers that are already there are removed by arXiv number or by DOI.** (2026-11-02)
+  - Source: #358
+- **The user reads a recommended paper before they add it.** (2026-11-05)
+  - Source: #374
+- **The search box gets chips for where to search, and the results sit right below the box.** (2026-11-08)
+  - Source: #394

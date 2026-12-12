@@ -37,8 +37,8 @@ code: [apps/web/src/SettingsPage.tsx, apps/web/src/AgentSettings.tsx, apps/web/s
 - 옛 주소(`#/settings/agents` · connect · auto · `#/settings/rules`)는 맞는 하위 쪽으로 엽니다.
 - 지침 · 스킬 · 훅 표는 대화 종류마다 실제로 받는 것을 보입니다.
 ### 결정
-- 2026-12-01 설정 › 에이전트를 하위 쪽으로 나눈다(사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」). 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눴다.
-- 2026-12-05 「받는 지침」 쪽의 이름을 「지침 · 스킬 · 훅」으로 바꾸고, 공통 규칙을 에이전트 아래로 옮긴다.
+- **설정 › 에이전트를 하위 쪽으로 나눈다(사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」). 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눴다.** (2026-12-01)
+- **「받는 지침」 쪽의 이름을 「지침 · 스킬 · 훅」으로 바꾸고, 공통 규칙을 에이전트 아래로 옮긴다.** (2026-12-05)
 
 <!-- en -->
 - Settings › Agents has six sub-pages: [Agent accounts and devices](#/about/settings/agent-accounts), [Conversation defaults](#/about/settings/conversation-defaults), [Permissions and automation](#/about/settings/agent-permissions), [Agent tools and connections](#/about/settings/agent-tools), Guidance, skills, hooks and [Common rules](#/about/settings/common-rules). Pressing "Agents" opens Agent accounts and devices.
@@ -62,5 +62,5 @@ code: [apps/web/src/SettingsPage.tsx, apps/web/src/AgentSettings.tsx, apps/web/s
 - Old addresses (`#/settings/agents`, connect, auto, `#/settings/rules`) open the matching sub-page.
 - The Guidance, skills, hooks table shows what each conversation kind really receives.
 ### Decisions
-- 2026-12-01 Settings › Agents is split into sub-pages (user decision "manage them in sub-tabs of the Agents tab"). The same day they were split again by the mockup "four agent settings tabs".
-- 2026-12-05 The "Guidance agents receive" page is renamed "Guidance, skills, hooks", and Common rules moves under Agents.
+- **Settings › Agents is split into sub-pages (user decision "manage them in sub-tabs of the Agents tab"). The same day they were split again by the mockup "four agent settings tabs".** (2026-12-01)
+- **The "Guidance agents receive" page is renamed "Guidance, skills, hooks", and Common rules moves under Agents.** (2026-12-05)

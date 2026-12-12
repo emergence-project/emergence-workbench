@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ConflictError, taskRules, tasksApi, type NewTask, type OpenTodo, type Task, type TaskDiagnostic, type Topic, type Verdict } from './api'
 import { Dialog } from './parts/Dialog'
+import { askConfirm } from './askText'
 import type { FlashAction } from './flash'
 import { isoDay, monthDay } from './format'
 import { WEEK_DAYS, weekStartOf } from './homeData'
@@ -60,7 +61,7 @@ export async function sendJudgment(rid: string, tk: Task, verdict: Verdict, extr
     await tasksApi(rid).judge(tk.id, { verdict, ...extra, baseHash: tk.hash })
     const wake = verdict === 'send-back' || (verdict === 'approve' && tk.state === 'proposed') ? agentAction(tk.file, onSaved) : undefined
     onSaved(verdict === 'approve' ? (tk.state === 'proposed' ? t('종결 조건을 승인했습니다', 'Approved the completion criteria')
-      : t('승인했습니다', 'Approved')) : verdict === 'send-back' ? t('의견을 보냈습니다', 'Comment sent') : verdict === 'pause' ? t('멈춤으로 두었습니다', 'Set to blocked') : t('폐기했습니다', 'Dropped'), wake)
+      : t('승인했습니다', 'Approved')) : verdict === 'send-back' ? (tk.state === 'paused' ? t('다시 시작했습니다', 'Restarted') : t('의견을 보냈습니다', 'Comment sent')) : verdict === 'pause' ? t('멈춤으로 두었습니다', 'Set to blocked') : t('폐기했습니다', 'Dropped'), wake)
   } catch (e) {
     onSaved(e instanceof ConflictError ? t('에이전트가 파일을 고쳤습니다. 새 내용을 보고 다시 판단하세요', 'The agent edited the file. Read the new content and decide again') : (e as Error).message)
   }
@@ -93,14 +94,25 @@ export function TaskMoreMenu({ items }: { items: { label: string; dot?: 'blocked
   )
 }
 
-/** 수정할 것 한 줄 */
-export function SendBackRow({ onSend, onCancel }: { onSend(note: string): void; onCancel(): void }) {
+/**
+ * 폐기는 지시를 끝내고 되돌리는 단추가 없어 한 번 더 묻는다 (명세 59). 지시 카드 · 판단 카드 · 보고서가 함께 쓴다
+ */
+export function confirmDiscard(title: string): Promise<boolean> {
+  return askConfirm({ title: t('이 지시를 폐기할까요?', 'Drop this instruction?'),
+    hint: t(`「${title}」이 폐기로 끝납니다. 작업 파일과 판단 기록은 남습니다.`, `"${title}" ends as dropped. The task file and its decision history stay.`), ok: t('폐기', 'Drop') })
+}
+
+/**
+ * 수정할 것 한 줄. resume이면 멈춘 지시를 다시 시작하며 무엇부터 할지 받는다 (명세 59: 값은 그대로 send-back, 상태는 working)
+ */
+export function SendBackRow({ onSend, onCancel, resume = false }: { onSend(note: string): void; onCancel(): void; resume?: boolean }) {
   const [note, setNote] = useState('')
   return (
-    <form className="tk-return" data-ui="수정 요청 입력란" onSubmit={(e) => { e.preventDefault(); if (note.trim()) onSend(note.trim()) }}>
+    <form className="tk-return" data-ui={resume ? '다시 시작 입력란' : '수정 요청 입력란'} onSubmit={(e) => { e.preventDefault(); if (note.trim()) onSend(note.trim()) }}>
       <input autoFocus value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') onCancel() }}
-        placeholder={t('무엇을 고칠지 한 줄 (그만둘 일이면 "하지 마")', 'What to change, in one line ("don\'t do it" to stop the task)')} aria-label={t('수정할 내용', 'What to revise')} />
-      <Button type="submit" disabled={!note.trim()}>{t('보내기', 'Send')}</Button>
+        placeholder={resume ? t('무엇부터 다시 할지 한 줄', 'What to do first, in one line') : t('무엇을 고칠지 한 줄 (그만둘 일이면 "하지 마")', 'What to change, in one line ("don\'t do it" to stop the task)')}
+        aria-label={resume ? t('다시 시작할 때 할 일', 'What to do on restart') : t('수정할 내용', 'What to revise')} />
+      <Button type="submit" disabled={!note.trim()}>{resume ? t('다시 시작', 'Restart') : t('보내기', 'Send')}</Button>
       <IconButton type="button" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={onCancel}>{Icon.x}</IconButton>
     </form>
   )
@@ -174,7 +186,7 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
             : <Button data-ui="보고서 열기" onClick={() => go({ page: 'task', rid, task: tk.id })}>{t('보고서 열기', 'Open report')}</Button>}
           <span className="sp" />
           <JudgeButtons approveTip={proposed ? t('승인: 이 종결 조건으로 시작', 'Approve: start with these completion criteria') : t('승인', 'Approve')} onApprove={() => void judge('approve')} onSendBack={() => setSendBack(true)} />
-          <TaskMoreMenu items={[{ label: t('멈춤으로 두기', 'Set to blocked'), dot: 'blocked', onClick: () => void judge('pause') }, { label: t('폐기', 'Drop'), dot: 'stopped', onClick: () => void judge('discard') }]} />
+          <TaskMoreMenu items={[{ label: t('멈춤으로 두기', 'Set to blocked'), dot: 'blocked', onClick: () => void judge('pause') }, { label: t('폐기', 'Drop'), dot: 'stopped', onClick: () => void confirmDiscard(tk.title).then((y) => { if (y) void judge('discard') }) }]} />
         </div>
         {sendBack && <SendBackRow onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); void judge('send-back', note) }} />}
       </div>}

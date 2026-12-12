@@ -69,7 +69,7 @@ export interface ListQuery {
 const SCHEMA = 12
 
 export class ConceptIndex {
-  private db: DatabaseSync
+  readonly db: DatabaseSync // 색인 밖의 읽기 질의(conceptBrief의 같은 이름)도 쓴다
   private lastRefresh = -Infinity
   private pending: Promise<void> | null = null
   private dirty = false

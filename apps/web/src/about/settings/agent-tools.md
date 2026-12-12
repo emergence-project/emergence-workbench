@@ -43,9 +43,9 @@ code: [apps/web/src/AgentSettings.tsx, apps/web/src/AgentMcpTable.tsx, apps/web/
 - 상태 알리기를 끄면 앱이 넣은 줄만 빼고, 원래 있던 notify는 되돌립니다.
 - 등록한 입구는 앱의 주소가 바뀌어도 그때의 앱을 찾아갑니다.
 ### 결정
-- 2026-11-08 등록 전이면 「연결」 하나로 앱이 대신 등록한다.
-- 2026-11-29 터미널에 칠 명령은 줄에 적지 않고 「명령 복사」로 복사한다.
-- 2026-12-01 상태 알리기를 Claude Code · Codex 둘 다에 거는 스위치 하나로 합친다.
+- **등록 전이면 「연결」 하나로 앱이 대신 등록한다.** (2026-11-08)
+- **터미널에 칠 명령은 줄에 적지 않고 「명령 복사」로 복사한다.** (2026-11-29)
+- **상태 알리기를 Claude Code · Codex 둘 다에 거는 스위치 하나로 합친다.** (2026-12-01)
 
 <!-- en -->
 - The **Agents that call this app** section has one row per agent. This app acts as an MCP server, so agents outside the app use its tools.
@@ -76,6 +76,6 @@ code: [apps/web/src/AgentSettings.tsx, apps/web/src/AgentMcpTable.tsx, apps/web/
 - Turning off Status reports removes only the line the app added and restores an existing notify.
 - The registered entry finds the running app even when the app's address changes.
 ### Decisions
-- 2026-11-08 Before registering, Connect registers the agent for the user.
-- 2026-11-29 The command to type in a terminal is not written on the row; it is copied with Copy command.
-- 2026-12-01 Status reports become one switch for both Claude Code and Codex.
+- **Before registering, Connect registers the agent for the user.** (2026-11-08)
+- **The command to type in a terminal is not written on the row; it is copied with Copy command.** (2026-11-29)
+- **Status reports become one switch for both Claude Code and Codex.** (2026-12-01)

@@ -453,6 +453,8 @@ export const DEFAULT_SCREENS = [
   // 프로젝트 안의 개념노트 탭 (10/10 노트 화면 틀 하나): 지식 화면(knowledge-note)과 같은 노트를 탭으로 연 모습. 탭 주소는 별칭을 풀지 않아 파일 id(planar-graph)를 쓴다.
   // 앞 화면의 기억(탭 · 오른쪽 사이드바)을 바꾸지 않게 맨 끝에 둔다
   ['concept-tab', '#/r/{rid}/c/planar-graph', '개념노트'],
+  // 개념노트 제목을 눌러 고치는 모습 (명세 58): 제목이 이름 칸이 된다. 저장하면 옛 제목은 별칭으로 남는다
+  ['concept-title-edit', '#/r/{rid}/c/planar-graph', '개념노트 제목', '[data-ui="개념노트 제목"]'],
   // 개념노트의 오른쪽 사이드바 "기록" = 프로젝트 기록과 같은 패널 (10/18, 라이브러리 workbench/comments/concept-<id>.md). 말풍선이 기록으로 바꾼다. 갈래가 기억되므로 맨 끝
   ['knowledge-records', '#/library/t/planargraph', '적기', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
   // 프로젝트의 오른쪽 사이드바 기록 (10/14 "모두 보기" → 작업 탭). 앞 화면이 기록 갈래를 켜 두었다

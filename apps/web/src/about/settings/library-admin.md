@@ -54,9 +54,9 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - 실패해도 라이브러리의 파일 · `.gitignore` · 다른 쪽의 `.git`은 건드리지 않고, 사용자의 git 훅 · 템플릿 · 필터 프로그램은 돌리지 않습니다.
 - 큰 폴더와 위험한 폴더(파일 2만 개 초과 · 링크 `.gitignore` · filter가 있는 `.gitattributes`)는 거절합니다.
 ### 결정
-- 2026-11-20 PDF 폴더를 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 기본으로 쓰고, 다른 컴퓨터에 적어 둔 폴더는 ＋ 추가 한 번으로 더한다.
-- 2026-11-29 라이브러리 관리의 절마다 설명 한 줄과 줄 카드 하나로 맞춘다.
-- 2026-12-01 git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 미리 보고 「시작」을 눌러야 로컬 저장소를 만든다. Git 줄에 에이전트가 고친 문단이 제안으로 온다는 것을 적는다.
+- **PDF 폴더를 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 기본으로 쓰고, 다른 컴퓨터에 적어 둔 폴더는 ＋ 추가 한 번으로 더한다.** (2026-11-20)
+- **라이브러리 관리의 절마다 설명 한 줄과 줄 카드 하나로 맞춘다.** (2026-11-29)
+- **git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 미리 보고 「시작」을 눌러야 로컬 저장소를 만든다. Git 줄에 에이전트가 고친 문단이 제안으로 온다는 것을 적는다.** (2026-12-01)
 
 <!-- en -->
 - Library settings has four sections, each with one line of description and one row card (11/29).
@@ -98,6 +98,6 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - Even on failure, the library's files, `.gitignore` and the other `.git` are not touched, and the user's git hooks, templates and filter programs are not run.
 - Broad and risky folders (more than 20,000 files, a linked `.gitignore`, a `.gitattributes` with a filter) are refused.
 ### Decisions
-- 2026-11-20 With no PDF folder set, the pdfs folder inside the library is the default, and folders set on other computers are added with one ＋ Add.
-- 2026-11-29 Each Library settings section has one line of description and one row card.
-- 2026-12-01 A library that is not a git repository is previewed with Start Git repository, and a local repository is made only when the user presses Start. The Git row says that agent edits to existing paragraphs come as suggestions.
+- **With no PDF folder set, the pdfs folder inside the library is the default, and folders set on other computers are added with one ＋ Add.** (2026-11-20)
+- **Each Library settings section has one line of description and one row card.** (2026-11-29)
+- **A library that is not a git repository is previewed with Start Git repository, and a local repository is made only when the user presses Start. The Git row says that agent edits to existing paragraphs come as suggestions.** (2026-12-01)

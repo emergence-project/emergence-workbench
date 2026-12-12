@@ -50,11 +50,16 @@ code:
 - 고위험 영역을 고친 PR은 사용자가 허락한 커밋만 합칩니다.
 - 열린 물음이 있으면 착수하지 않습니다.
 ### 결정
-- 2026-10-22 설정 › 에이전트 › 앱 피드백에서 언제 맡기고 언제 합칠지 정한다(#238).
-- 2026-10-22 앱 고치기 에이전트는 작업 폴더에서 시험하고 PR을 연다(#244).
-- 2026-12-01 고위험 영역을 고친 PR은 앱이 저절로 합치지 않고, 사용자가 허락 카드에서 허락한 커밋만 합친다(#939).
-- 2026-12-02 처리 기록에 작업 명세의 칸(완료 조건 · 범위 · 대상 · 확인 방법)과 판을 둔다(#961).
-- 2026-12-02 앱 밖 에이전트도 PR이 지금 앱에 들어 있으면 완료 조건에 ✓를 단다(#997).
+- **설정 › 에이전트 › 앱 피드백에서 언제 맡기고 언제 합칠지 정한다.** (2026-10-22)
+  - 출처: #238
+- **앱 고치기 에이전트는 작업 폴더에서 시험하고 PR을 연다.** (2026-10-22)
+  - 출처: #244
+- **고위험 영역을 고친 PR은 앱이 저절로 합치지 않고, 사용자가 허락 카드에서 허락한 커밋만 합친다.** (2026-12-01)
+  - 출처: #939
+- **처리 기록에 작업 명세의 칸(완료 조건 · 범위 · 대상 · 확인 방법)과 판을 둔다.** (2026-12-02)
+  - 출처: #961
+- **앱 밖 에이전트도 PR이 지금 앱에 들어 있으면 완료 조건에 ✓를 단다.** (2026-12-02)
+  - 출처: #997
 
 <!-- en -->
 - The handling record is kept in one place, `feedback/status.yaml`: the corrected sentence, the understood request, the cause, the handling and the commit, plus the work spec's done when, scope, target and how to check (`done_when`, `scope`, `target`, `verify`, 12/2). The agent fills these in for every new handling and does not start while an open question is left.
@@ -85,8 +90,13 @@ code:
 - A pull request that touches a high-risk area merges only the commit the user allowed.
 - Do not start while an open question is left.
 ### Decisions
-- 2026-10-22 Settings › Agents › App feedback decides when to hand off and when to merge (#238).
-- 2026-10-22 The app-fix agent tests in a work folder and opens a pull request (#244).
-- 2026-12-01 A pull request that touches a high-risk area is never merged by the app on its own; only the commit the user allowed on the permission card is merged (#939).
-- 2026-12-02 The handling record has the work spec fields (done when, scope, target, how to check) and versions (#961).
-- 2026-12-02 An agent outside the app may also add a done-when ✓ when the pull request is in the current app (#997).
+- **Settings › Agents › App feedback decides when to hand off and when to merge.** (2026-10-22)
+  - Source: #238
+- **The app-fix agent tests in a work folder and opens a pull request.** (2026-10-22)
+  - Source: #244
+- **A pull request that touches a high-risk area is never merged by the app on its own; only the commit the user allowed on the permission card is merged.** (2026-12-01)
+  - Source: #939
+- **The handling record has the work spec fields (done when, scope, target, how to check) and versions.** (2026-12-02)
+  - Source: #961
+- **An agent outside the app may also add a done-when ✓ when the pull request is in the current app.** (2026-12-02)
+  - Source: #997

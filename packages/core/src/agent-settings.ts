@@ -79,6 +79,8 @@ export interface AgentSettings {
   limits?: AgentLimits
   /** 이 맥의 값 (서버로 보내지 않는다) */
   sync?: ServerSync
+  /** 새 대화의 기본 에이전트 (12/12, 명세 85). 입력란이 이 브라우저에서 고른 에이전트가 없을 때 이것으로 시작한다. 이 컴퓨터의 값 (서버로 보내지 않는다) */
+  agent?: AgentPrefKind
 }
 
 /**
@@ -182,6 +184,7 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     kinds: normalizeKinds(src.kinds, current?.kinds ?? (src.kinds && typeof src.kinds === 'object' ? emptyKinds : defaultKinds)(normalizePrefs(src.per, DEFAULT_AGENT_PREFS)['claude-code'].trust)),
     ...((v) => v && { limits: v })(normalizeLimits(src.limits, base.limits)),
     ...((v) => v && { sync: v })(has(SERVER_SYNCS, src.sync) ? src.sync : base.sync),
+    ...((v) => v && { agent: v })(has(AGENT_PREF_KINDS, src.agent) ? src.agent : base.agent),
   }
 }
 

@@ -81,9 +81,11 @@ describe.skipIf(process.platform === 'win32')('실제 자리로 보는 경로 �
     for (const c of ['cp notes/a.md notes/b.md', 'mkdir -p notes/x && cp notes/a.md notes/x/', 'git add notes && git commit -m "노트 정리"', 'git status', 'cat .git/config',
       'mv notes/* deep/', 'cd -P notes && cp a.md b.md', 'git config --get user.name', 'cp notes/a.md notes/in/',
       // 별도 검토가 찾은 거짓 묻기: 함께 읽는 폴더에서 가져오기, .git 을 거르는 꼴, 글 속의 cd · .git
-      `cp ${lib}/c.md notes/`, `cat ${lib}/c.md >> notes/a.md`, "sed -i 's/.git/x/' notes/a.md", 'grep -rl --exclude-dir=.git foo . | xargs sed -i s/foo/bar/g',
+      `cp ${lib}/c.md notes/`, `cat ${lib}/c.md >> notes/a.md`, "sed -i 's/.git/x/' notes/a.md",
       'ls notes | grep cd', 'git add -A && git commit -m cd', 'cd notes && ls && cd - && git status'])
       expect(bash(ctx(), c).kind, c).toBe('allow')
+    // 명세 57: xargs 가 sed 에 붙이는 낱말은 값을 모르는 낱말이다 (파일 이름의 빈칸으로 -e … 가 붙을 수 있다). .git 을 거르는 꼴 때문이 아니라 그 까닭으로 한 번 묻는다
+    expect(bash(ctx(), 'grep -rl --exclude-dir=.git foo . | xargs sed -i s/foo/bar/g')).toMatchObject({ kind: 'ask', once: true })
     for (const c of ['cp tools/fmt.sh .git/hooks/pre-commit', 'echo x > .git/hooks/pre-commit', 'chmod +x .git/hooks/post-commit', 'cp x h/pre-commit', 'cp x .g*/hooks/pre-commit', 'cp x [.]git/config', 'sort -o.git/config x',
       'git config core.hooksPath tools', 'cp notes/a.md notes/dang', 'cp x notes/up2/pre-commit',
       'cd "$(git rev-parse --git-dir)/hooks" && cp notes/a.md pre-commit', 'cd `git rev-parse --git-path hooks` && cp notes/a.md pre-commit']) {

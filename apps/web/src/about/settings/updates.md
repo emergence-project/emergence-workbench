@@ -65,22 +65,37 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - 다시 시작은 새 버전의 화면 빌드가 준비된 뒤에만 합니다.
 - 막힘 알림은 알리기만 하고, 앱 폴더에 아무것도 만들지 않습니다.
 ### 결정
-- 2026-11-08 설치 파일로 깐 앱도 GitHub 릴리스를 보고 레일에 같은 새 버전 아이콘을 띄운다(#384).
-- 2026-11-19 화면만 바뀐 업데이트는 다시 시작 없이 바꿔 끼우고, 서버 업데이트는 일하는 에이전트 대화가 끝난 뒤 다시 시작한다(#487).
-- 2026-11-20 허락을 기다리는 에이전트 대화가 있으면 앱 다시 시작을 미룬다(#516, 「함께 기다림」).
-- 2026-11-21 업데이트 대기는 빌드가 준비된 뒤에만 다시 시작한다(#557).
-- 2026-11-26 새 버전으로 저절로 새로 고칠 때 적던 글이 사라지던 것을 고친다(#693).
-- 2026-11-27 고치기 창을 Esc · 바깥 누르기 · 취소로 닫아도 고치던 입력란이 남게 한다(#760).
-- 2026-11-28 허락 · 계획 카드를 기다리는 대화는 기다리지 않는다. 카드는 다시 켠 뒤에도 남는다(#791, 11/20의 「함께 기다림」을 바꿈).
-- 2026-11-29 서버는 일하는 대화를 20분까지만 기다렸다 새 버전으로 다시 시작한다(#800, 11/28의 2시간을 바꿈).
-- 2026-11-30 20분은 기다리기 시작한 때부터 세고, 다시 준비되면 실제로 기다린 시간만 이어 센다(#818). 까닭: 커밋이 잇달아 와도 다시 시작이 끝없이 밀리지 않고, 멈춘 사이 시작한 차례가 바로 끊기지도 않게.
-- 2026-11-30 합친 PR이 아직 반영되지 않은 동안 알림 종 › 새 소식에 「새 버전이 준비됐습니다 · #n」을 보인다.
-- 2026-12-01 자동 업데이트가 3시간 넘게 막혀 있으면 알림 종의 답할 것으로 알리고(#884), 그 줄을 답할 것 맨 위에 고정한다(#889).
-- 2026-12-01 업데이트를 기다리는 동안에도 중앙 대화와 사용자가 입력란에서 보낸 말은 바로 시작한다(#940).
-- 2026-12-02 에이전트 대화가 일하는 동안은 앱을 켠 뒤 45분이 지나야 저절로 업데이트해 다시 켠다(#970).
-- 2026-12-08 다시 켜기를 미룬 까닭과 다시 켠 때를 서비스 로그에 남긴다(사용자 결정 12/5). 까닭: 12/4에 서버 맥이 새 버전을 받아 두고 9시간 반 동안 다시 켜지 않았는데, 기록이 없어 까닭을 찾지 못했다.
-- 2026-12-08 목표 문서(`goals/`)만 바뀐 새 버전은 다시 켜지 않는다(사용자 결정 12/5). 서버가 읽지 않는 문서다.
-- 2026-12-08 앱이 읽지 않는 파일을 고쳐 둔 것과 잠깐 끊긴 네트워크로는 자동 업데이트를 멈추지 않는다(사용자 결정). 까닭: README.md 하나와 잠깐의 이름 풀기 실패로 업데이트가 멈춰 보였다.
+- **설치 파일로 깐 앱도 GitHub 릴리스를 보고 레일에 같은 새 버전 아이콘을 띄운다.** (2026-11-08)
+  - 출처: #384
+- **화면만 바뀐 업데이트는 다시 시작 없이 바꿔 끼우고, 서버 업데이트는 일하는 에이전트 대화가 끝난 뒤 다시 시작한다.** (2026-11-19)
+  - 출처: #487
+- **허락을 기다리는 에이전트 대화가 있으면 앱 다시 시작을 미룬다.** (2026-11-20)
+  - 출처: #516, 「함께 기다림」
+- **업데이트 대기는 빌드가 준비된 뒤에만 다시 시작한다.** (2026-11-21)
+  - 출처: #557
+- **새 버전으로 저절로 새로 고칠 때 적던 글이 사라지던 것을 고친다.** (2026-11-26)
+  - 출처: #693
+- **고치기 창을 Esc · 바깥 누르기 · 취소로 닫아도 고치던 입력란이 남게 한다.** (2026-11-27)
+  - 출처: #760
+- **허락 · 계획 카드를 기다리는 대화는 기다리지 않는다. 카드는 다시 켠 뒤에도 남는다.** (2026-11-28)
+  - 출처: #791, 11/20의 「함께 기다림」을 바꿈
+- **서버는 일하는 대화를 20분까지만 기다렸다 새 버전으로 다시 시작한다.** (2026-11-29)
+  - 출처: #800, 11/28의 2시간을 바꿈
+- **20분은 기다리기 시작한 때부터 세고, 다시 준비되면 실제로 기다린 시간만 이어 센다.** (2026-11-30)
+  - 까닭: 커밋이 잇달아 와도 다시 시작이 끝없이 밀리지 않고, 멈춘 사이 시작한 차례가 바로 끊기지도 않게.
+  - 출처: #818
+- **합친 PR이 아직 반영되지 않은 동안 알림 종 › 새 소식에 「새 버전이 준비됐습니다 · #n」을 보인다.** (2026-11-30)
+- **자동 업데이트가 3시간 넘게 막혀 있으면 알림 종의 답할 것으로 알리고(#884), 그 줄을 답할 것 맨 위에 고정한다.** (2026-12-01)
+  - 출처: #889
+- **업데이트를 기다리는 동안에도 중앙 대화와 사용자가 입력란에서 보낸 말은 바로 시작한다.** (2026-12-01)
+  - 출처: #940
+- **에이전트 대화가 일하는 동안은 앱을 켠 뒤 45분이 지나야 저절로 업데이트해 다시 켠다.** (2026-12-02)
+  - 출처: #970
+- **다시 켜기를 미룬 까닭과 다시 켠 때를 서비스 로그에 남긴다(사용자 결정 12/5).** (2026-12-08)
+  - 까닭: 12/4에 서버 맥이 새 버전을 받아 두고 9시간 반 동안 다시 켜지 않았는데, 기록이 없어 까닭을 찾지 못했다.
+- **목표 문서(`goals/`)만 바뀐 새 버전은 다시 켜지 않는다(사용자 결정 12/5). 서버가 읽지 않는 문서다.** (2026-12-08)
+- **앱이 읽지 않는 파일을 고쳐 둔 것과 잠깐 끊긴 네트워크로는 자동 업데이트를 멈추지 않는다(사용자 결정).** (2026-12-08)
+  - 까닭: README.md 하나와 잠깐의 이름 풀기 실패로 업데이트가 멈춰 보였다.
 
 <!-- en -->
 - **Update** in Settings › About the app pulls what is merged into main. When it pulls, it also shows the feedback that this update ships.
@@ -133,19 +148,34 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - A restart happens only after the new version's screen build is ready.
 - The blocked-update notice only tells the user, and creates nothing in the app folder.
 ### Decisions
-- 2026-11-08 An app installed from an installer also checks GitHub releases and shows the same new-version icon on the rail (#384).
-- 2026-11-19 An update that changes only the screen is swapped in without a restart, and a server update restarts after working agent conversations finish (#487).
-- 2026-11-20 A restart is put off while an agent conversation waits for permission (#516, "wait together").
-- 2026-11-21 Waiting for an update restarts only after the build is ready (#557).
-- 2026-11-26 Fix text being lost when a window refreshed itself for a new version (#693).
-- 2026-11-27 Edit dialogs keep what the user was typing when closed with Esc, a click outside or Cancel (#760).
-- 2026-11-28 Conversations waiting on a permission or plan card are not waited for; the card stays after the restart (#791, replacing "wait together" of 11/20).
-- 2026-11-29 The server waits for working conversations only up to 20 minutes before restarting with the new version (#800, replacing the 2 hours of 11/28).
-- 2026-11-30 The 20 minutes count from the start of the wait, and when it is ready again only the time actually waited counts on (#818). Reason: so that a run of commits does not push the restart back forever, and a turn started during the pause is not cut right away.
-- 2026-11-30 While a merged PR is not yet running, the notice bell › News shows "New version ready · #n".
-- 2026-12-01 If automatic updates stay blocked for over 3 hours, To answer in the notice bell says so (#884), and that row is pinned at the top of To answer (#889).
-- 2026-12-01 Even while waiting for an update, Central and what the user sends from the input start right away (#940).
-- 2026-12-02 While agent conversations work, the app updates and restarts on its own only 45 minutes after it started (#970).
-- 2026-12-08 Why a restart was put off, and when the app restarted, are written to the service log (user decision 12/5). Reason: on 12/4 the server Mac kept a pulled new version for nine and a half hours without restarting, and nothing recorded why.
-- 2026-12-08 A new version that changes only goal documents (`goals/`) does not restart (user decision 12/5). The server does not read them.
-- 2026-12-08 Edited files the app does not read, and a brief network drop, do not stop automatic updates (user decision). Reason: one README.md and a brief name-resolution failure made updates look stuck.
+- **An app installed from an installer also checks GitHub releases and shows the same new-version icon on the rail.** (2026-11-08)
+  - Source: #384
+- **An update that changes only the screen is swapped in without a restart, and a server update restarts after working agent conversations finish.** (2026-11-19)
+  - Source: #487
+- **A restart is put off while an agent conversation waits for permission.** (2026-11-20)
+  - Source: #516, "wait together"
+- **Waiting for an update restarts only after the build is ready.** (2026-11-21)
+  - Source: #557
+- **Fix text being lost when a window refreshed itself for a new version.** (2026-11-26)
+  - Source: #693
+- **Edit dialogs keep what the user was typing when closed with Esc, a click outside or Cancel.** (2026-11-27)
+  - Source: #760
+- **Conversations waiting on a permission or plan card are not waited for; the card stays after the restart.** (2026-11-28)
+  - Source: #791, replacing "wait together" of 11/20
+- **The server waits for working conversations only up to 20 minutes before restarting with the new version.** (2026-11-29)
+  - Source: #800, replacing the 2 hours of 11/28
+- **The 20 minutes count from the start of the wait, and when it is ready again only the time actually waited counts on.** (2026-11-30)
+  - Why: so that a run of commits does not push the restart back forever, and a turn started during the pause is not cut right away.
+  - Source: #818
+- **While a merged PR is not yet running, the notice bell › News shows "New version ready · #n".** (2026-11-30)
+- **If automatic updates stay blocked for over 3 hours, To answer in the notice bell says so (#884), and that row is pinned at the top of To answer.** (2026-12-01)
+  - Source: #889
+- **Even while waiting for an update, Central and what the user sends from the input start right away.** (2026-12-01)
+  - Source: #940
+- **While agent conversations work, the app updates and restarts on its own only 45 minutes after it started.** (2026-12-02)
+  - Source: #970
+- **Why a restart was put off, and when the app restarted, are written to the service log (user decision 12/5).** (2026-12-08)
+  - Why: on 12/4 the server Mac kept a pulled new version for nine and a half hours without restarting, and nothing recorded why.
+- **A new version that changes only goal documents (`goals/`) does not restart (user decision 12/5). The server does not read them.** (2026-12-08)
+- **Edited files the app does not read, and a brief network drop, do not stop automatic updates (user decision).** (2026-12-08)
+  - Why: one README.md and a brief name-resolution failure made updates look stuck.

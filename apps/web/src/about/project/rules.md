@@ -38,8 +38,10 @@ mcp: [rules]
 - 규칙 쪽은 읽기 전용입니다.
 - 에이전트가 읽는 규칙과 같은 글을 보입니다.
 ### 결정
-- 2026-12-02 지식 라이브러리의 대화가 규칙 · 현황을 물으면 라이브러리 폴더의 규칙과 짧은 현황으로 답한다(#976). 그 전에는 「등록되지 않은 프로젝트」로 거절했다.
-- 2026-12-05 공통 규칙은 설정 › 에이전트 아래에서 고친다(#1044).
+- **지식 라이브러리의 대화가 규칙 · 현황을 물으면 라이브러리 폴더의 규칙과 짧은 현황으로 답한다. 그 전에는 「등록되지 않은 프로젝트」로 거절했다.** (2026-12-02)
+  - 출처: #976
+- **공통 규칙은 설정 › 에이전트 아래에서 고친다.** (2026-12-05)
+  - 출처: #1044
 
 <!-- en -->
 - Rules is what agents read first in this repository. It shows the repository's `AGENTS.md` · `CLAUDE.md`, the rule sections of `STATUS.md` (including the common rules), and decisions (`workbench/decisions/`, newest first, reversed decisions faded).
@@ -60,5 +62,7 @@ mcp: [rules]
 - The Rules page is read only.
 - It shows the same text of the rules that agents read.
 ### Decisions
-- 2026-12-02 When a conversation in the knowledge library asks for rules or status, answer with the library folder's rules and a short status (#976). Before, it refused with "Project not registered".
-- 2026-12-05 The common rules are edited under Settings › Agents (#1044).
+- **When a conversation in the knowledge library asks for rules or status, answer with the library folder's rules and a short status. Before, it refused with "Project not registered".** (2026-12-02)
+  - Source: #976
+- **The common rules are edited under Settings › Agents.** (2026-12-05)
+  - Source: #1044

@@ -4,6 +4,7 @@ import { flash } from './flash'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type FeedbackItem } from './api'
+import type { FeedbackToday } from '@rw/core/contract/feedback'
 import { Dialog } from './parts/Dialog'
 import { feedbackSummary, feedbackWhen, issuesDraftUrl } from './feedbackFormat'
 import { feedbackKindName as kindName } from './feedbackTags'
@@ -18,6 +19,12 @@ import { Button, TextButton } from './parts/Button'
 const FEEDBACK_STATE = [...qk.feedback, 'state'] as const
 const keyOf = (e: FeedbackItem) => `${e.source ?? ''} ${e.date} ${e.time} ${e.target} ${e.n}`
 const kindOf = (e: FeedbackItem): string => e.status?.kind ?? e.kind
+
+/**
+ * 개인 저장소도 중계도 없는 앱(앱을 받아 쓰는 다른 사람, 12/12 공개 준비 2번 「바깥 사용자는 끄기」): 피드백은 GitHub 이슈로 보낸다.
+ * 그때는 「GitHub 이슈로 보내기」를 ⋯ 안이 아니라 머리줄에 단추로 둔다 (「관리자에게 보내기」가 있던 자리)
+ */
+const issuesFirst = (s: FeedbackToday | undefined): s is FeedbackToday & { issues: string } => !!s && s.enabled && !s.publishable && !s.relay && !!s.issues
 
 /**
  * 모아서 GitHub 이슈로 보내기 (10/22 사용자: 항목마다 보내지 않고 등록해 두었다가 한 번에).
@@ -85,16 +92,28 @@ export function FeedbackMore({ list }: { list: FeedbackItem[] }) {
   const items: MoreItem[] = []
   if (s?.enabled) {
     if (s.publishable) items.push({ label: busy ? t('가져오는 중…', 'Importing…') : t('피드백 파일 가져오기', 'Import feedback file'), ui: '피드백 가져오기', disabled: busy, onClick: () => input.current?.click() })
-    else if (!s.relay || s.relay.error) items.push({ label: busy ? t('만드는 중…', 'Saving…') : t('피드백 파일로 보내기', 'Send as file'), ui: '피드백 파일로 보내기', disabled: busy, onClick: () => void send() })
+    else if (!s.relay || s.relay.error) items.push({ label: busy ? t('만드는 중…', 'Saving…') : t('피드백 파일로 보내기', 'Send as file'), ...(!s.relay && { desc: t('한 파일로 만들어 메일 등으로 건넵니다', 'Makes one file to pass on by email or message') }), ui: '피드백 파일로 보내기', disabled: busy, onClick: () => void send() })
     // 내 이름도 GitHub 로그인도 없으면 컴퓨터 사용자 이름(윈도우는 흔히 USER)으로 가니, 이름을 넣으라고 알린다 (11/9)
     if (s.relay && !s.relay.named) items.push({ label: t(`보내는 이름: ${s.relay.from}`, `Sending as: ${s.relay.from}`), desc: t('계정에서 내 이름 넣기', 'Add your name in Account'), ui: '보내는 이름', onClick: () => go({ page: 'account' }) })
   }
-  if (s?.issues) items.push({ label: t('GitHub 이슈로 보내기', 'Send as GitHub issue'), ui: 'GitHub 이슈로 보내기', divider: items.length > 0, onClick: () => setIssue(true) })
+  if (s?.issues && !issuesFirst(s)) items.push({ label: t('GitHub 이슈로 보내기', 'Send as GitHub issue'), ui: 'GitHub 이슈로 보내기', divider: items.length > 0, onClick: () => setIssue(true) })
   if (!items.length) return null
   return <>
     <input ref={input} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f) }} />
     <MoreMenu pop items={items} ui="피드백 더 보기" />
     {issue && s?.issues && <IssueDialog list={list} base={s.issues} onClose={() => setIssue(false)} />}
+  </>
+}
+
+/** 「GitHub 이슈로 보내기」 단추: 개인 저장소도 중계도 없는 앱의 머리줄에 (issuesFirst). 누르면 ⋯의 것과 같은 상자 */
+export function IssueButton({ list }: { list: FeedbackItem[] }) {
+  const state = useQuery({ queryKey: FEEDBACK_STATE, queryFn: () => api.feedbackState() })
+  const [open, setOpen] = useState(false)
+  const s = state.data
+  if (!issuesFirst(s)) return null
+  return <>
+    <Button primary data-ui="GitHub 이슈로 보내기" disabled={!list.length} title={t('고른 피드백을 이 앱의 공개 저장소에 이슈 초안으로 엽니다. 보내기는 GitHub에서 합니다', 'Opens the picked feedback as an issue draft on this app\'s public repository. You send it on GitHub')} onClick={() => setOpen(true)}>{t('GitHub 이슈로 보내기', 'Send as GitHub issue')}</Button>
+    {open && <IssueDialog list={list} base={s.issues} onClose={() => setOpen(false)} />}
   </>
 }
 

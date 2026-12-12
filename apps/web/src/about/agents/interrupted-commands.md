@@ -38,9 +38,14 @@ code:
 - 끊긴 줄은 명령 하나에 한 번입니다. 다시 켜져도 이미 단 명령은 다시 달지 않습니다(끊긴 줄 · 멈춤 줄 뒤에서 찾기를 멈춥니다).
 - 안내는 저절로 이어 가는 말에만 붙고, 새 깨우기 길을 만들지 않습니다.
 ### 결정
-- 2026-11-30 끊긴 명령마다 한 줄을 붙이고, 이어 가는 말에 상태를 먼저 보라는 안내를 붙인다(#871). 까닭: 피드백 「앱 다시 시작 · 반영 대기」에서 차례 도중 다시 켜지면 돌던 명령이 「결과 모름」으로 남았습니다.
-- 2026-11-30 도구 결과가 오면 단계 줄에 끝남을 적고, 그것이 없는 명령만 센다(#871). 까닭: 검토에서 단계 줄만으로는 끝난 push 뒤에 다른 호출이 돌던 경우 끝난 명령도 끊긴 것으로 셌습니다.
-- 2026-11-30 카드 · 막은 일은 호출 id로 그 단계만 빼고, 거절 · 막음은 끝난 단계라 도는 명령을 빼지 않으며, 차례를 연 지시에서 멈춰 앞 차례로 넘어가지 않는다(#871 두 번째 검토).
+- **끊긴 명령마다 한 줄을 붙이고, 이어 가는 말에 상태를 먼저 보라는 안내를 붙인다.** (2026-11-30)
+  - 까닭: 피드백 「앱 다시 시작 · 반영 대기」에서 차례 도중 다시 켜지면 돌던 명령이 「결과 모름」으로 남았습니다.
+  - 출처: #871
+- **도구 결과가 오면 단계 줄에 끝남을 적고, 그것이 없는 명령만 센다.** (2026-11-30)
+  - 까닭: 검토에서 단계 줄만으로는 끝난 push 뒤에 다른 호출이 돌던 경우 끝난 명령도 끊긴 것으로 셌습니다.
+  - 출처: #871
+- **카드 · 막은 일은 호출 id로 그 단계만 빼고, 거절 · 막음은 끝난 단계라 도는 명령을 빼지 않으며, 차례를 연 지시에서 멈춰 앞 차례로 넘어가지 않는다.** (2026-11-30)
+  - 출처: #871 두 번째 검토
 
 <!-- en -->
 - When the app restarts (new version · restart), a running turn is cut off and the commands running at that moment end without a result. When the app starts and reads the conversations, it finds the commands left at the end of the turn without a result and adds one line per command: the tool name, "This command was cut off when the app restarted · result unknown", and the head of the command (its first line, up to 80 characters). It does not show as an error, and the usual stopped line follows it.
@@ -65,6 +70,11 @@ code:
 - One line per cut-off command. A later restart does not add it again (the search stops at a cut-off line or a stopped line).
 - The note goes only into the automatic continue message; no new wake-up path.
 ### Decisions
-- 2026-11-30 Each cut-off command gets one line, and the continue message gets a note to check the state first (#871). Why: in the feedback "App restart · waiting to apply", a command running when the app restarted mid-turn was left as "result unknown".
-- 2026-11-30 A step is marked done when its tool result comes back, and only commands without that mark count (#871). Why: in review, step lines alone also counted a finished push as cut off when another call was running after it.
-- 2026-11-30 Cards and blocked lines remove only their own step by call id, a denied or blocked call is a finished step and does not remove a running command, and the walk stops at the message that started the turn instead of crossing into the previous one (#871 second review).
+- **Each cut-off command gets one line, and the continue message gets a note to check the state first.** (2026-11-30)
+  - Why: in the feedback "App restart · waiting to apply", a command running when the app restarted mid-turn was left as "result unknown".
+  - Source: #871
+- **A step is marked done when its tool result comes back, and only commands without that mark count.** (2026-11-30)
+  - Why: in review, step lines alone also counted a finished push as cut off when another call was running after it.
+  - Source: #871
+- **Cards and blocked lines remove only their own step by call id, a denied or blocked call is a finished step and does not remove a running command, and the walk stops at the message that started the turn instead of crossing into the previous one.** (2026-11-30)
+  - Source: #871 second review

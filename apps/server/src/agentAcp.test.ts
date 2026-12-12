@@ -7,6 +7,7 @@ import { Inbox, type RunEvent, type RunInput, type ToolDecision, type Turn } fro
 import { ACP_AGENTS, acpBin, acpCommand, agentsHere, isAcp } from './agentKinds.js'
 import { gateCall } from './agentMcpHttp.js'
 import { codexBin } from './codexCli.js'
+import { removeAiKey, saveAiKey } from './aiKey.js'
 
 describe('ACP 도구 → 앱의 도구 이름', () => {
   it('명령 · 고치기 · 지우기 · 읽기 · 웹 · 앱 MCP', () => {
@@ -84,7 +85,7 @@ const ask = (params) => new Promise((ok) => { const id = seq++; waiting.set(id, 
 require('readline').createInterface({ input: process.stdin }).on('line', async (line) => {
   const m = JSON.parse(line)
   if (!m.method) { const w = waiting.get(m.id); waiting.delete(m.id); return w && w(m.result) }
-  log({ method: m.method, params: m.params, ...(m.method === 'initialize' && { codexPath: process.env.CODEX_PATH ?? null, node: process.argv[0] }) })
+  log({ method: m.method, params: m.params, ...(m.method === 'initialize' && { codexPath: process.env.CODEX_PATH ?? null, node: process.argv[0], geminiKey: process.env.GEMINI_API_KEY ?? null, geminiSettings: process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH ?? null }) })
   const reply = (result) => send({ id: m.id, result })
   if (m.method === 'initialize') return reply({ protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: { image: true }, mcpCapabilities: { http: true } } })
   if (m.method === 'session/new') return reply({ sessionId: 's-new', modes: { currentModeId: 'auto', availableModes: [{ id: 'read-only' }, { id: 'auto' }] }, models: { currentModelId: 'm1', availableModels: [{ modelId: 'm1', name: 'M one' }] } })
@@ -179,6 +180,36 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
       await collect(run(input({ appChat: 'a', chat: 'a' })))
       expect(asked).toEqual([{ central: true }, { appChat: 'a', chat: 'a' }])
     } finally { if (saved === undefined) delete process.env.RW_GEMINI_BIN; else process.env.RW_GEMINI_BIN = saved }
+  })
+
+  it('Gemini: 앱에 넣은 Gemini 키가 있으면 그 키와 앱의 시스템 설정으로 띄우고, 로그인한 것으로 본다 (12/12)', async () => {
+    const saved = process.env.RW_GEMINI_BIN
+    process.env.RW_GEMINI_BIN = process.env.RW_CODEX_ACP_BIN
+    const cfg = fs.mkdtempSync(path.join(os.tmpdir(), 'acp-gemini-'))
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'acp-gemini-home-'))
+    try {
+      // 키가 없으면 환경을 더하지 않고, 터미널 로그인 흔적이 없으면 로그인 안 됨
+      expect(acpCommand(ACP_AGENTS.gemini, cfg)?.env).toBeUndefined()
+      expect(agentsHere(home, cfg).find((a) => a.id === 'gemini')).not.toHaveProperty('key')
+      saveAiKey(cfg, 'gemini', 'AIza-test-key-1234')
+      const env = acpCommand(ACP_AGENTS.gemini, cfg)?.env
+      expect(env).toEqual({ GEMINI_API_KEY: 'AIza-test-key-1234', GEMINI_CLI_SYSTEM_SETTINGS_PATH: path.join(cfg, 'gemini-system-settings.json') })
+      // 사용자의 ~/.gemini/settings.json은 건드리지 않고, 앱이 띄울 때만 읽는 설정이 키 방식과 키 가리기를 정한다
+      expect(JSON.parse(fs.readFileSync(env!.GEMINI_CLI_SYSTEM_SETTINGS_PATH!, 'utf8'))).toEqual({ security: { auth: { selectedType: 'gemini-api-key' }, environmentVariableRedaction: { enabled: true, blocked: ['GEMINI_API_KEY'] } } })
+      expect(fs.existsSync(path.join(home, '.gemini'))).toBe(false)
+      expect(agentsHere(home, cfg).find((a) => a.id === 'gemini')).toMatchObject({ login: true, key: true })
+      fs.rmSync(logFile, { force: true })
+      const run = acpAgentRunner(ACP_AGENTS.gemini, () => undefined, cfg)
+      expect((await collect(run(input({})))).at(-1)).toMatchObject({ type: 'result', ok: true })
+      expect(logged().find((m) => m.method === 'initialize')).toMatchObject({ geminiKey: 'AIza-test-key-1234', geminiSettings: env!.GEMINI_CLI_SYSTEM_SETTINGS_PATH })
+      // 키를 지우면 다시 그 컴퓨터의 로그인을 따른다
+      removeAiKey(cfg, 'gemini')
+      expect(acpCommand(ACP_AGENTS.gemini, cfg)?.env).toBeUndefined()
+    } finally {
+      if (saved === undefined) delete process.env.RW_GEMINI_BIN; else process.env.RW_GEMINI_BIN = saved
+      fs.rmSync(cfg, { recursive: true, force: true })
+      fs.rmSync(home, { recursive: true, force: true })
+    }
   })
 
   it('앱 도구의 허락 요청은 이름 없이 호출 id만 와도 카드를 열지 않는다 (앱 입구가 판단한다)', async () => {

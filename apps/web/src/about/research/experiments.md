@@ -48,12 +48,18 @@ code:
 - 울타리 검사는 새 자리에서 실험의 파일을 부르는 것만 막고, 날짜를 보지 않습니다.
 - 실험을 남길지 없앨지는 사용자가 정합니다.
 ### 결정
-- 2026-11-27 해 보고 좋으면 유지, 별로면 기록을 남기고 되돌린다(#763). 사용자 결정.
-- 2026-11-27 실험 기능 울타리: 흐름이 걸린 자리를 목록에 적고 새 자리에서 부르면 검사가 막는다(#767).
-- 2026-11-29 울타리 검사가 다시 볼 날이 지났다고 PR을 막지 않는다(#797). 사용자 결정 「실험 단계는 태그만」.
-- 2026-11-30 피드백이 가진 파일과 부르는 곳을 규칙 목록에 적어 같은 울타리를 둔다(#816).
-- 2026-12-01 「연구 중인 기능과 실험」 쪽을 「실험」으로 바꾸고, 다시 볼 날이 된 실험은 알림 종 새 소식에 한 줄로 알린다(#894). 까닭: 연구 작업대에서 「연구」가 겹치고, 해 보고 안 좋으면 되돌릴 것들이다.
-- 2026-12-07 실험과 판정은 확장이 아니라 앱이 고쳐지는 길에 속하는 본체 기능으로 둔다(12/7 바꿀 때 에이전트 판단, 확인 필요).
+- **해 보고 좋으면 유지, 별로면 기록을 남기고 되돌린다. 사용자 결정.** (2026-11-27)
+  - 출처: #763
+- **실험 기능 울타리: 흐름이 걸린 자리를 목록에 적고 새 자리에서 부르면 검사가 막는다.** (2026-11-27)
+  - 출처: #767
+- **울타리 검사가 다시 볼 날이 지났다고 PR을 막지 않는다. 사용자 결정 「실험 단계는 태그만」.** (2026-11-29)
+  - 출처: #797
+- **피드백이 가진 파일과 부르는 곳을 규칙 목록에 적어 같은 울타리를 둔다.** (2026-11-30)
+  - 출처: #816
+- **「연구 중인 기능과 실험」 쪽을 「실험」으로 바꾸고, 다시 볼 날이 된 실험은 알림 종 새 소식에 한 줄로 알린다.** (2026-12-01)
+  - 까닭: 연구 작업대에서 「연구」가 겹치고, 해 보고 안 좋으면 되돌릴 것들이다.
+  - 출처: #894
+- **실험과 판정은 확장이 아니라 앱이 고쳐지는 길에 속하는 본체 기능으로 둔다(12/7 바꿀 때 에이전트 판단, 확인 필요).** (2026-12-07)
 
 <!-- en -->
 - Each experiment records why it exists, how its effect is gauged, and a review date. On the review date the app tells the user, and they decide to keep, hold or revert it (11/27).
@@ -84,9 +90,15 @@ code:
 - The fence check only blocks new places that call an experiment's files, and does not look at dates.
 - The user decides whether to keep or drop an experiment.
 ### Decisions
-- 2026-11-27 Try it; keep it if it helps, otherwise write down why and revert it (#763). The user's decision.
-- 2026-11-27 Experiment fence: list the places where Flow is wired in, and the check blocks calls from a new place (#767).
-- 2026-11-29 The fence check no longer blocks a pull request because a review date passed (#797). The user's decision "an experimental stage is only a tag".
-- 2026-11-30 List the files Feedback owns and the places that call them in the rules, with the same fence (#816).
-- 2026-12-01 Rename the page "Features under research" to "Experiments", and announce an experiment whose review date came with one line under New in the bell (#894). Why: "research" repeats the workbench's own name, and these are things to revert if they do not work.
-- 2026-12-07 Experiments and verdicts is a core feature under How the app gets fixed, not an extension (agent's call when converting on 12/7, needs the user's check).
+- **Try it; keep it if it helps, otherwise write down why and revert it. The user's decision.** (2026-11-27)
+  - Source: #763
+- **Experiment fence: list the places where Flow is wired in, and the check blocks calls from a new place.** (2026-11-27)
+  - Source: #767
+- **The fence check no longer blocks a pull request because a review date passed. The user's decision "an experimental stage is only a tag".** (2026-11-29)
+  - Source: #797
+- **List the files Feedback owns and the places that call them in the rules, with the same fence.** (2026-11-30)
+  - Source: #816
+- **Rename the page "Features under research" to "Experiments", and announce an experiment whose review date came with one line under New in the bell.** (2026-12-01)
+  - Why: "research" repeats the workbench's own name, and these are things to revert if they do not work.
+  - Source: #894
+- **Experiments and verdicts is a core feature under How the app gets fixed, not an extension (agent's call when converting on 12/7, needs the user's check).** (2026-12-07)

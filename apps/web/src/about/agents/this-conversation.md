@@ -65,14 +65,27 @@ code:
 - 컨텍스트 막대의 색은 항목을 가를 때만 쓰고(`tokens.css`의 `--ctx-*`), 상태 색(진행 파랑 · 내 차례 주황 · 해결 청록 · 연결 초록 · 주의 노랑)과 같은 값을 쓰지 않으며, 점 · 알약 모양으로 쓰지 않습니다. 항목별 몫이 없는 대화의 막대는 무채색입니다.
 - 차례 끝 항목별 몫을 묻다 실패해도 차례를 실패로 만들지 않습니다. 화면은 모르는 것(Codex · Gemini의 항목, 압축 기준)을 지어내지 않습니다.
 ### 결정
-- 2026-11-30 콘솔 계정(API 키 1단계, 사용자 선택 (라) 「콘솔 계정 로그인」)의 대화는 이번 달 추정 / 적은 월 한도 막대를 보이고, 80%를 넘으면 계정 단추에 주황 점, 비용은 「API로 청구됨」으로 적는다(#876).
-- 2026-11-30 「이 대화」 기본정보의 바깥 단추는 값 옆 작은 아이콘(안 A)으로 둔다: PR → GitHub, 작업 폴더 → Finder · 터미널에서 이어 하기(#865).
-- 2026-11-30 중앙 대화를 새로 시작한다: 모델 · 컨텍스트에 요약 횟수와 「새로 시작」, 넘길 요약은 앱이 가진 자료로 모은 초안을 사용자가 고침, 옛 중앙은 보관, 길어지면 입력란 위 띠(#866). 까닭: 피드백 10:38.
-- 2026-12-01 「이 대화」 기본정보 맨 위에 담당 영역(레일과 같은 표시 + 이름, 아래에 읽기만 하는 곳)을 두고, 에이전트 머리줄 앞에 같은 표시를 둔다(#938). 까닭: 어느 프로젝트에서 연 대화인지 알기 어려웠습니다(피드백 22:04).
-- 2026-12-01 중앙 대화에서 「보관」을 빼고 「새로 시작」(요약을 넘기고 하위 대화를 새 중앙으로 옮김) 하나만 둔다(#942). 까닭: 중앙을 보관하면 하위 대화가 새 중앙으로 옮겨지지 않아 새 중앙이 깨지 않았습니다.
-- 2026-12-02 모델 · 컨텍스트를 Claude Code의 컨텍스트 절처럼(시안 J 안 a) 쓴 양 / 압축 창, 항목별 막대와 목록, 지금 압축, 압축 기록으로 두고, 자동 압축 기준은 보기만 한다. 항목은 색으로 가르고(「색은 상태에만」의 예외), 말은 「요약」 대신 「압축」, Codex · Gemini는 아는 것(쓴 양 / 창)만 보인다(#984).
-- 2026-12-02 /compact · /context는 모든 Claude 대화에서 글 그대로 홀로 한 차례로 보내고(일하는 중이면 다음 차례), 모르는 에이전트에는 보내지 않고 입력란에 까닭을 보인다(#992). 까닭: 중앙에서 앱이 말 앞에 하위 대화 요약 · 안내를 붙여 /compact가 압축되지 않고 글로 갔습니다(피드백 19:24).
-- 2026-12-08 넓은 에이전트 화면의 대화 머리줄 제목 앞에 대화 줄과 같은 대상 표지를 두고, 좁은 폭의 작업 현황 팝오버는 지금대로 둔다(사용자 결정, #938 · #916). 까닭: 오른쪽 패널에는 표시가 있었는데 넓은 화면 머리줄에만 없었습니다.
+- **콘솔 계정(API 키 1단계, 사용자 선택 (라) 「콘솔 계정 로그인」)의 대화는 이번 달 추정 / 적은 월 한도 막대를 보이고, 80%를 넘으면 계정 단추에 주황 점, 비용은 「API로 청구됨」으로 적는다.** (2026-11-30)
+  - 출처: #876
+- **「이 대화」 기본정보의 바깥 단추는 값 옆 작은 아이콘(안 A)으로 둔다: PR → GitHub, 작업 폴더 → Finder · 터미널에서 이어 하기.** (2026-11-30)
+  - 출처: #865
+- **중앙 대화를 새로 시작한다: 모델 · 컨텍스트에 요약 횟수와 「새로 시작」, 넘길 요약은 앱이 가진 자료로 모은 초안을 사용자가 고침, 옛 중앙은 보관, 길어지면 입력란 위 띠.** (2026-11-30)
+  - 까닭: 피드백 10:38.
+  - 출처: #866
+- **「이 대화」 기본정보 맨 위에 담당 영역(레일과 같은 표시 + 이름, 아래에 읽기만 하는 곳)을 두고, 에이전트 머리줄 앞에 같은 표시를 둔다.** (2026-12-01)
+  - 까닭: 어느 프로젝트에서 연 대화인지 알기 어려웠습니다(피드백 22:04).
+  - 출처: #938
+- **중앙 대화에서 「보관」을 빼고 「새로 시작」(요약을 넘기고 하위 대화를 새 중앙으로 옮김) 하나만 둔다.** (2026-12-01)
+  - 까닭: 중앙을 보관하면 하위 대화가 새 중앙으로 옮겨지지 않아 새 중앙이 깨지 않았습니다.
+  - 출처: #942
+- **모델 · 컨텍스트를 Claude Code의 컨텍스트 절처럼(시안 J 안 a) 쓴 양 / 압축 창, 항목별 막대와 목록, 지금 압축, 압축 기록으로 두고, 자동 압축 기준은 보기만 한다. 항목은 색으로 가르고(「색은 상태에만」의 예외), 말은 「요약」 대신 「압축」, Codex · Gemini는 아는 것(쓴 양 / 창)만 보인다.** (2026-12-02)
+  - 출처: #984
+- **/compact · /context는 모든 Claude 대화에서 글 그대로 홀로 한 차례로 보내고(일하는 중이면 다음 차례), 모르는 에이전트에는 보내지 않고 입력란에 까닭을 보인다.** (2026-12-02)
+  - 까닭: 중앙에서 앱이 말 앞에 하위 대화 요약 · 안내를 붙여 /compact가 압축되지 않고 글로 갔습니다(피드백 19:24).
+  - 출처: #992
+- **넓은 에이전트 화면의 대화 머리줄 제목 앞에 대화 줄과 같은 대상 표지를 두고, 좁은 폭의 작업 현황 팝오버는 지금대로 둔다.** (2026-12-08)
+  - 까닭: 오른쪽 패널에는 표시가 있었는데 넓은 화면 머리줄에만 없었습니다.
+  - 출처: 사용자 결정, #938 · #916
 <!-- en -->
 - From the most important: **Basics** (works in · kind · state · PR · computer · account · started and last · work folder) · members and permissions (this conversation's, Central's room, a debate's settings) · claimed files · subagents · **Model · context** (below) (11/30). In a narrow panel the ⓘ in the conversation header opens the basics.
 - **Works in** (12/1): where the agent may make changes. For a research project it is the same initials square as on the left rail (same color) and the project name (click to open its overview), any projects chosen to change along with it beside it, and the topic or note name for a topic or note scope. For the knowledge library it is the rail's Knowledge icon and "Knowledge library"; for an app fix, "This app's repository" (or the other app's name). The faint line below says what is read-only: "Other projects and concept notes are read-only", for the library "Edits concept notes · research projects are read-only", for a topic or note scope "Read-only outside this scope", for an app fix "Edits only in its work folder · research projects are read-only". It says the same as the scope the server enforces (the changeable projects are this conversation's project and the ones chosen with it; a topic or note scope is that folder). Central and debates have their own members-and-permissions panel and no such row. The Kind row now only says Conversations you opened, Record questions and instructions, or Central (the project and scope moved to Works in). In the wide agent screen the conversation header also shows the same mark as the conversation row before the title (12/8; a narrow panel shows it before the panel header).
@@ -111,11 +124,24 @@ code:
 - The context bar uses color only to tell categories apart (`--ctx-*` in `tokens.css`), never the values of the state colors (progress blue · your-turn orange · solved teal · connected green · caution yellow), and never as a dot or pill. A conversation without a breakdown gets a neutral bar.
 - A failed breakdown request never fails the turn. The view does not invent what it does not know (categories or a threshold for Codex and Gemini).
 ### Decisions
-- 2026-11-30 Conversations on a Console account (API key stage 1, the user chose option D "Console account sign-in") show an estimated-this-month / entered-monthly-limit bar, an orange dot on the account button above 80%, and the cost reads "billed to the API" (#876).
-- 2026-11-30 The outside buttons in This conversation's basics are small icons next to the values (option A): PR → GitHub, work folder → Finder and Continue in Terminal (#865).
-- 2026-11-30 Central can start fresh: summary count and "Start fresh" in Model · context, a draft gathered from the app's data that the user edits, the old Central archived, and a band above the input once it gets long (#866). Why: feedback 10:38.
-- 2026-12-01 Works in sits at the top of This conversation's basics (the rail's mark and the name, with the read-only places below), and the same mark sits before the agent header (#938). Why: it was hard to tell which project a conversation was opened in (feedback 22:04).
-- 2026-12-01 Central loses Archive and keeps only Start fresh (carry a summary over, move the sub-conversations to the new Central) (#942). Why: archiving Central left its sub-conversations behind, so the new Central did not wake.
-- 2026-12-02 Model · context works like Claude Code's context section (mockup J option a): used / compaction window, a bar and list by category, Compact now and compaction history, with the auto-compact threshold shown only. Categories are told apart by color (an exception to "color only for state"), the words say "compact" instead of "summarize", and Codex and Gemini show only what they report (used / window) (#984).
-- 2026-12-02 /compact and /context go as they are, as a turn of their own, in every Claude conversation (the next turn if one is running), and agents that do not know them never get them: the input shows why (#992). Why: in Central the app put the sub-conversation digest and instructions in front, so /compact reached the agent as text and did not compact (feedback 19:24).
-- 2026-12-08 The wide agent screen's conversation header shows the same mark as the conversation row before the title, and the narrow-width work status popover stays as it is (user decision, #938 · #916). Why: the right panel had the mark but the wide header did not.
+- **Conversations on a Console account (API key stage 1, the user chose option D "Console account sign-in") show an estimated-this-month / entered-monthly-limit bar, an orange dot on the account button above 80%, and the cost reads "billed to the API".** (2026-11-30)
+  - Source: #876
+- **The outside buttons in This conversation's basics are small icons next to the values (option A): PR → GitHub, work folder → Finder and Continue in Terminal.** (2026-11-30)
+  - Source: #865
+- **Central can start fresh: summary count and "Start fresh" in Model · context, a draft gathered from the app's data that the user edits, the old Central archived, and a band above the input once it gets long.** (2026-11-30)
+  - Why: feedback 10:38.
+  - Source: #866
+- **Works in sits at the top of This conversation's basics (the rail's mark and the name, with the read-only places below), and the same mark sits before the agent header.** (2026-12-01)
+  - Why: it was hard to tell which project a conversation was opened in (feedback 22:04).
+  - Source: #938
+- **Central loses Archive and keeps only Start fresh (carry a summary over, move the sub-conversations to the new Central).** (2026-12-01)
+  - Why: archiving Central left its sub-conversations behind, so the new Central did not wake.
+  - Source: #942
+- **Model · context works like Claude Code's context section (mockup J option a): used / compaction window, a bar and list by category, Compact now and compaction history, with the auto-compact threshold shown only. Categories are told apart by color (an exception to "color only for state"), the words say "compact" instead of "summarize", and Codex and Gemini show only what they report (used / window).** (2026-12-02)
+  - Source: #984
+- **/compact and /context go as they are, as a turn of their own, in every Claude conversation (the next turn if one is running), and agents that do not know them never get them: the input shows why.** (2026-12-02)
+  - Why: in Central the app put the sub-conversation digest and instructions in front, so /compact reached the agent as text and did not compact (feedback 19:24).
+  - Source: #992
+- **The wide agent screen's conversation header shows the same mark as the conversation row before the title, and the narrow-width work status popover stays as it is.** (2026-12-08)
+  - Why: the right panel had the mark but the wide header did not.
+  - Source: user decision, #938 · #916

@@ -25,8 +25,11 @@ code:
 - 꺼져 있으면 방 · 토론은 화면에도, 알림에도, 에이전트의 도구와 안내에도 나타나지 않습니다.
 - 플러그인으로 뗀 뒤에도 켜짐 상태는 같은 `plugins:`의 `group-room` 줄로 이어집니다.
 ### 결정
-- 2026-11-28 단체방 · 토론을 선택 확장으로 정하고, 점검 뒤 플러그인으로 뗀다(#782).
-- 2026-12-02 단체방 · 토론은 실험이라 새 설치에서 처음에 꺼 둔다(#974). 까닭: 공개 배포 준비.
+- **단체방 · 토론을 선택 확장으로 정하고, 점검 뒤 플러그인으로 뗀다.** (2026-11-28)
+  - 출처: #782
+- **단체방 · 토론은 실험이라 새 설치에서 처음에 꺼 둔다.** (2026-12-02)
+  - 까닭: 공개 배포 준비.
+  - 출처: #974
 
 <!-- en -->
 - Group room and debate are not a plugin yet. Whether they are on is one `group-room` line in `plugins:` of this computer's app settings `config.yaml`; with no line, they are off.
@@ -41,5 +44,8 @@ code:
 - When off, room and debate show nowhere: not on screens, in notices, or in the agents' tools and briefs.
 - After they are split off as a plugin, whether they are on carries over in the same `group-room` line of `plugins:`.
 ### Decisions
-- 2026-11-28 Group room and debate are set as an optional extension, to be split off as a plugin after their review (#782).
-- 2026-12-02 Group room and debate are an experiment, so they start off on a new install (#974). Why: preparing the public release.
+- **Group room and debate are set as an optional extension, to be split off as a plugin after their review.** (2026-11-28)
+  - Source: #782
+- **Group room and debate are an experiment, so they start off on a new install.** (2026-12-02)
+  - Why: preparing the public release.
+  - Source: #974

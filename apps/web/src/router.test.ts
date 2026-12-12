@@ -37,6 +37,9 @@ const ROUTES: Route[] = [
   { page: 'kmap' },
   { page: 'kmap', topic: 'modular-flow' },
   { page: 'concept', rid: 'alpha', id: 'graph-coloring' },
+  { page: 'concept', rid: 'alpha', id: 'graph-coloring', section: 'Proof of 4/5 #2' },
+  { page: 'concept', rid: 'alpha', id: 'c#sharp', section: 'Use' },
+  { page: 'library', topic: 'modular-flow', section: '정의 ?' },
   { page: 'paper', rid: 'alpha', id: 'ex2023' },
   { page: 'overview', rid: 'alpha' },
   { page: 'overview', rid: 'alpha', anchor: 'sec 2' },
@@ -56,6 +59,14 @@ const ROUTES: Route[] = [
 describe('router', () => {
   it.each(ROUTES.map((r) => [href(r), r] as const))('%s 를 다시 읽으면 같은 화면', (h, r) => {
     expect(parseRoute(h)).toEqual(r)
+  })
+
+  it('노트 주소 끝의 #절은 내려갈 절이다 (명세 83). 이름 안의 #은 %23이라 절이 아니다', () => {
+    expect(href({ page: 'concept', rid: 'alpha', id: 'berry', section: 'Adiabatic loop' })).toBe('#/r/alpha/c/berry#Adiabatic%20loop')
+    expect(parseRoute('#/r/alpha/c/berry#Adiabatic%20loop')).toEqual({ page: 'concept', rid: 'alpha', id: 'berry', section: 'Adiabatic loop' })
+    expect(parseRoute('#/r/alpha/c/c%23sharp')).toEqual({ page: 'concept', rid: 'alpha', id: 'c#sharp' })
+    expect(parseRoute('#/library/t/berry#')).toEqual({ page: 'library', topic: 'berry' })
+    expect(parseRoute('#/library/t/berry#%EC%A0%95%EC%9D%98')).toEqual({ page: 'library', topic: 'berry', section: '정의' })
   })
 
   it('예전 주소는 지금 화면으로 옮긴다', () => {

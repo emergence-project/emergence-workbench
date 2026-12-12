@@ -44,9 +44,11 @@ code:
 - 공부의 파일에는 계획과 진도만 적습니다. 정리는 개념노트로 쌓습니다.
 - 학습 목표는 체크하지 않습니다. 장을 끝낼 때의 기준입니다.
 ### 결정
-- 2026-11-04 공부의 정리는 처음부터 개념노트로 쌓는다. 사용자 결정 「지식이 흩어지지 않게」.
-- 2026-11-10 지식 화면에 공부를 둔다: 책 · 강의의 장과 개념노트(#420).
-- 2026-11-11 공부를 회차마다 계획한다: 학습 목표와 읽을 것 · 개념노트 · 할 일 체크리스트(#423). 사용자 결정 「회차별 계획」, 「공부의 출처도 등록」.
+- **공부의 정리는 처음부터 개념노트로 쌓는다. 사용자 결정 「지식이 흩어지지 않게」.** (2026-11-04)
+- **지식 화면에 공부를 둔다: 책 · 강의의 장과 개념노트.** (2026-11-10)
+  - 출처: #420
+- **공부를 회차마다 계획한다: 학습 목표와 읽을 것 · 개념노트 · 할 일 체크리스트. 사용자 결정 「회차별 계획」, 「공부의 출처도 등록」.** (2026-11-11)
+  - 출처: #423
 
 <!-- en -->
 - Each book or lecture shows chapters done / all chapters.
@@ -72,6 +74,8 @@ code:
 - Study files hold only the plan and progress. Notes go into concept notes.
 - Learning goals are not ticked. They are the standard for finishing a chapter.
 ### Decisions
-- 2026-11-04 Notes from study go into concept notes from the start. The user's decision "keep knowledge in one place".
-- 2026-11-10 Study goes on the Knowledge screen: chapters of books and lectures with concept notes (#420).
-- 2026-11-11 Plan study per session: learning goals and checklists of readings, concept notes and to-dos (#423). The user's decisions "plan each session" and "register study sources".
+- **Notes from study go into concept notes from the start. The user's decision "keep knowledge in one place".** (2026-11-04)
+- **Study goes on the Knowledge screen: chapters of books and lectures with concept notes.** (2026-11-10)
+  - Source: #420
+- **Plan study per session: learning goals and checklists of readings, concept notes and to-dos. The user's decisions "plan each session" and "register study sources".** (2026-11-11)
+  - Source: #423

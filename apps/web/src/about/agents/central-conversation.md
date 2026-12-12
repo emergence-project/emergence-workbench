@@ -76,21 +76,38 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close]
 - 보내지 않은 깨움은 다시 시작해도 잃지 않습니다.
 - 중앙은 맥에 하나이고, 줄을 서지 않습니다.
 ### 결정
-- 2026-11-16 중앙 대화가 하위 대화를 열어 맡기고, 피드백은 늘 피드백 하위 대화가 처리한다(#443, #447).
-- 2026-11-19 하위 대화가 끝나거나 CI가 실패하면 중앙을 저절로 깨우고, 크리티컬하지 않은 허락은 중앙이 답한다(#452).
-- 2026-11-19 하위 대화는 차례 끝에 보고(바꾼 것 · 위치 · 판단 · 남은 일)를 남기고, 중앙은 그 보고로 전한다(#458).
-- 2026-11-19 앱 고치기 대화를 고정된 2개가 아니라 남은 메모리를 보고 연다(최소 1 · 최대 6)(#464).
-- 2026-11-20 중앙의 작업 현황에 남음 · 내 차례 · 정체를 보이고, 자동 알림은 한 줄로 한다(#485).
-- 2026-11-20 비정상 종료는 오류 · 하던 일 · 이력을 중앙에 알리고 작업 현황 내 차례에 보인다(#505).
-- 2026-11-20 main에 바로 올리기 · PR 코멘트는 허락 카드로 묻는다(#517).
-- 2026-11-20 중앙의 읽기 명령은 반복문 · find -exec · python 읽기에서도 묻지 않는다(#546).
-- 2026-11-24 중앙은 파일을 쓰지 않고 하위 대화에 맡긴다(#678). 까닭: 중앙이 우회 허락으로 앱 코드를 명령마다 물으며 쓰고 있었다.
-- 2026-11-24 중앙 줄 이름 옆에 「결정 n · 멈춤 n」을 보인다(#675).
-- 2026-11-30 중앙이 사용자의 말로 남긴 피드백은 사용자 확인으로 시작한다(#839).
-- 2026-11-30 보고 없이 끝난 하위 대화에 앱이 한 번 다시 부탁하고, 그래도 없으면 「보고 없음」을 단다(#873).
-- 2026-12-01 중앙의 셸에서 git 쓰기는 묻고, 합쳐진 작업 사본 치우기 · main 받기는 앱이 확인하고 대신 한다(#905). 앱 폴더를 바꾸는 git은 막는다(#893).
-- 2026-12-02 모든 Claude 대화에 Grep · Glob 도구를 켠다(#992).
-- 2026-12-05 보내지 않은 깨움을 중앙 대화 파일에 남긴다(#1055). 까닭: 다시 켜면 사라져, 「다시 보내지 말라」는 답을 받은 중재 요청이 없어질 수 있었다.
+- **중앙 대화가 하위 대화를 열어 맡기고, 피드백은 늘 피드백 하위 대화가 처리한다.** (2026-11-16)
+  - 출처: #443, #447
+- **하위 대화가 끝나거나 CI가 실패하면 중앙을 저절로 깨우고, 크리티컬하지 않은 허락은 중앙이 답한다.** (2026-11-19)
+  - 출처: #452
+- **하위 대화는 차례 끝에 보고(바꾼 것 · 위치 · 판단 · 남은 일)를 남기고, 중앙은 그 보고로 전한다.** (2026-11-19)
+  - 출처: #458
+- **앱 고치기 대화를 고정된 2개가 아니라 남은 메모리를 보고 연다(최소 1 · 최대 6).** (2026-11-19)
+  - 출처: #464
+- **중앙의 작업 현황에 남음 · 내 차례 · 정체를 보이고, 자동 알림은 한 줄로 한다.** (2026-11-20)
+  - 출처: #485
+- **비정상 종료는 오류 · 하던 일 · 이력을 중앙에 알리고 작업 현황 내 차례에 보인다.** (2026-11-20)
+  - 출처: #505
+- **main에 바로 올리기 · PR 코멘트는 허락 카드로 묻는다.** (2026-11-20)
+  - 출처: #517
+- **중앙의 읽기 명령은 반복문 · find -exec · python 읽기에서도 묻지 않는다.** (2026-11-20)
+  - 출처: #546
+- **중앙은 파일을 쓰지 않고 하위 대화에 맡긴다.** (2026-11-24)
+  - 까닭: 중앙이 우회 허락으로 앱 코드를 명령마다 물으며 쓰고 있었다.
+  - 출처: #678
+- **중앙 줄 이름 옆에 「결정 n · 멈춤 n」을 보인다.** (2026-11-24)
+  - 출처: #675
+- **중앙이 사용자의 말로 남긴 피드백은 사용자 확인으로 시작한다.** (2026-11-30)
+  - 출처: #839
+- **보고 없이 끝난 하위 대화에 앱이 한 번 다시 부탁하고, 그래도 없으면 「보고 없음」을 단다.** (2026-11-30)
+  - 출처: #873
+- **중앙의 셸에서 git 쓰기는 묻고, 합쳐진 작업 사본 치우기 · main 받기는 앱이 확인하고 대신 한다. 앱 폴더를 바꾸는 git은 막는다.** (2026-12-01)
+  - 출처: #905, #893
+- **모든 Claude 대화에 Grep · Glob 도구를 켠다.** (2026-12-02)
+  - 출처: #992
+- **보내지 않은 깨움을 중앙 대화 파일에 남긴다.** (2026-12-05)
+  - 까닭: 다시 켜면 사라져, 「다시 보내지 말라」는 답을 받은 중재 요청이 없어질 수 있었다.
+  - 출처: #1055
 
 <!-- en -->
 - **Central** (11/16): "Central" at the top of the agent list is one conversation per Mac. Its row shows the handed-off work in Your turn as "n to decide · n stopped" (to decide = waits for the user's answer, such as permission, plan or feedback; stopped = error, stopped, turn ended or stalled; a zero side is hidden, 11/24).
@@ -140,18 +157,35 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close]
 - Wake-ups not yet sent survive a restart.
 - There is one Central per Mac, and it never queues.
 ### Decisions
-- 2026-11-16 The central conversation opens sub-conversations and hands work to them, and feedback is always handled by feedback sub-conversations (#443, #447).
-- 2026-11-19 Central wakes by itself when a sub-conversation ends or CI fails, and answers non-critical permissions (#452).
-- 2026-11-19 Sub-conversations leave a report at the end of each turn (what changed, where, the decision, what is left), and Central passes it on (#458).
-- 2026-11-19 App fixes open by free memory instead of a fixed two (at least 1, at most 6) (#464).
-- 2026-11-20 Central's Work status shows left, Your turn and stalled, and auto notices take one line (#485).
-- 2026-11-20 A crash reports the error, the work in progress and the history to Central and shows under Your turn in Work status (#505).
-- 2026-11-20 Pushing straight to main and pull request comments ask with a permission card (#517).
-- 2026-11-20 Central's read commands do not ask inside loops, find -exec or python reads (#546).
-- 2026-11-24 Central does not write files and hands work to sub-conversations (#678). Why: Central had been writing app code through bypass permissions, asking for each command.
-- 2026-11-24 Central's row shows "n to decide · n stopped" next to its name (#675).
-- 2026-11-30 Feedback Central leaves in the user's words starts with their confirmation (#839).
-- 2026-11-30 A sub-conversation that ends without a report gets one request from the app, and "No report" if there is still none (#873).
-- 2026-12-01 git writes in Central's shell ask, and removing merged work copies and pulling main are checked and done by the app (#905). git that changes the app folder is blocked (#893).
-- 2026-12-02 Grep and Glob are turned on for every Claude conversation (#992).
-- 2026-12-05 Wake-ups not yet sent are kept in the central conversation's file (#1055). Why: they were lost on restart, so a mediation request that had been told "do not send this again" could vanish.
+- **The central conversation opens sub-conversations and hands work to them, and feedback is always handled by feedback sub-conversations.** (2026-11-16)
+  - Source: #443, #447
+- **Central wakes by itself when a sub-conversation ends or CI fails, and answers non-critical permissions.** (2026-11-19)
+  - Source: #452
+- **Sub-conversations leave a report at the end of each turn (what changed, where, the decision, what is left), and Central passes it on.** (2026-11-19)
+  - Source: #458
+- **App fixes open by free memory instead of a fixed two (at least 1, at most 6).** (2026-11-19)
+  - Source: #464
+- **Central's Work status shows left, Your turn and stalled, and auto notices take one line.** (2026-11-20)
+  - Source: #485
+- **A crash reports the error, the work in progress and the history to Central and shows under Your turn in Work status.** (2026-11-20)
+  - Source: #505
+- **Pushing straight to main and pull request comments ask with a permission card.** (2026-11-20)
+  - Source: #517
+- **Central's read commands do not ask inside loops, find -exec or python reads.** (2026-11-20)
+  - Source: #546
+- **Central does not write files and hands work to sub-conversations.** (2026-11-24)
+  - Why: Central had been writing app code through bypass permissions, asking for each command.
+  - Source: #678
+- **Central's row shows "n to decide · n stopped" next to its name.** (2026-11-24)
+  - Source: #675
+- **Feedback Central leaves in the user's words starts with their confirmation.** (2026-11-30)
+  - Source: #839
+- **A sub-conversation that ends without a report gets one request from the app, and "No report" if there is still none.** (2026-11-30)
+  - Source: #873
+- **git writes in Central's shell ask, and removing merged work copies and pulling main are checked and done by the app. git that changes the app folder is blocked.** (2026-12-01)
+  - Source: #905, #893
+- **Grep and Glob are turned on for every Claude conversation.** (2026-12-02)
+  - Source: #992
+- **Wake-ups not yet sent are kept in the central conversation's file.** (2026-12-05)
+  - Why: they were lost on restart, so a mediation request that had been told "do not send this again" could vanish.
+  - Source: #1055

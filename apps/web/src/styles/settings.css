@@ -47,6 +47,7 @@
 .setup-row > .g { margin: 7px 0 0; }
 .setup-sub { margin-left: var(--sp-2); font-weight: var(--fw-normal); font-size: var(--fs-xs); color: var(--text-3); }
 .setup-desc { color: var(--text-2); font-size: var(--fs-sm); margin: 0; }
+.setup-ai-picks { display: block; margin-top: var(--sp-1); }
 .setup-desc code, .setup-cmd { overflow-wrap: anywhere; }
 .setup-act { display: flex; gap: var(--sp-2); align-items: center; }
 /* 홈의 시작 준비 카드: 꼭 할 것이 남았을 때만, 프로젝트 위 */

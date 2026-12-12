@@ -56,10 +56,15 @@ code:
 - 꺼도 파일을 지키는 검사는 돕니다.
 - 켜짐 상태는 이 컴퓨터의 `config.yaml`에만 적습니다.
 ### 결정
-- 2026-11-27 실험 기능을 플러그인으로, 컴퓨터마다 설치 · 제거한다(#773).
-- 2026-11-28 설정 › 기능을 목록과 상세로 나누고 「켜기 · 끄기」라 부른다(#793). 까닭: 설명은 줄을 누른 화면에 둔다.
-- 2026-11-29 실험 단계는 날짜와 알림 없이 태그만 둔다(#796).
-- 2026-12-02 공개판에서는 실험 기능을 「추후 배포 예정」으로 보이고 켤 수 없게 한다(#979).
+- **실험 기능을 플러그인으로, 컴퓨터마다 설치 · 제거한다.** (2026-11-27)
+  - 출처: #773
+- **설정 › 기능을 목록과 상세로 나누고 「켜기 · 끄기」라 부른다.** (2026-11-28)
+  - 까닭: 설명은 줄을 누른 화면에 둔다.
+  - 출처: #793
+- **실험 단계는 날짜와 알림 없이 태그만 둔다.** (2026-11-29)
+  - 출처: #796
+- **공개판에서는 실험 기능을 「추후 배포 예정」으로 보이고 켤 수 없게 한다.** (2026-12-02)
+  - 출처: #979
 
 <!-- en -->
 - Features that ship with the app and can be turned off (Flow, Agent proposals) are turned on or off on this computer. There are two screens, a list and a detail.
@@ -96,7 +101,12 @@ code:
 - The checks that protect files keep running when it is off.
 - The on/off state is written only in this computer's `config.yaml`.
 ### Decisions
-- 2026-11-27 Experimental features become plugins, installed and removed per computer (#773).
-- 2026-11-28 Settings › Features splits into a list and a detail, and is called "turn on and off" (#793). Why: the description lives on the screen a row opens.
-- 2026-11-29 An experimental stage is only a tag, with no date and no notice (#796).
-- 2026-12-02 The public build shows experimental features as "Coming later" and cannot turn them on (#979).
+- **Experimental features become plugins, installed and removed per computer.** (2026-11-27)
+  - Source: #773
+- **Settings › Features splits into a list and a detail, and is called "turn on and off".** (2026-11-28)
+  - Why: the description lives on the screen a row opens.
+  - Source: #793
+- **An experimental stage is only a tag, with no date and no notice.** (2026-11-29)
+  - Source: #796
+- **The public build shows experimental features as "Coming later" and cannot turn them on.** (2026-12-02)
+  - Source: #979

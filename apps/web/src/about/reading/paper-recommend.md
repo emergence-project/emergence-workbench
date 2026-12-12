@@ -39,8 +39,11 @@ code:
 - 추천은 라이브러리에 이미 있는 논문을 보이지 않습니다.
 - 추천을 받지 못하면 빈칸이 아니라 까닭을 보입니다.
 ### 결정
-- 2026-11-19 사용자의 논문마다 따로 물어 가장 가까운 것부터 보인다(#475). 까닭: 무관한 논문이 추천됐다.
-- 2026-11-20 라이브러리 분류에서 관심 분야를 골라 그 분야의 사용자 논문을 기준으로 추천한다(#492).
+- **사용자의 논문마다 따로 물어 가장 가까운 것부터 보인다.** (2026-11-19)
+  - 까닭: 무관한 논문이 추천됐다.
+  - 출처: #475
+- **라이브러리 분류에서 관심 분야를 골라 그 분야의 사용자 논문을 기준으로 추천한다.** (2026-11-20)
+  - 출처: #492
 
 <!-- en -->
 - "Recommended papers" shows new papers that are close to the papers the user recently opened or added. Semantic Scholar selects them.
@@ -64,5 +67,8 @@ code:
 - Recommendations do not show papers that are already in the library.
 - When no recommendations arrive, the app shows the reason, not an empty space.
 ### Decisions
-- 2026-11-19 The app asks for each of the user's papers separately and shows the closest first (#475). Why: unrelated papers were recommended.
-- 2026-11-20 The user chooses fields from the library subjects, and recommendations are based on the user's papers in those fields (#492).
+- **The app asks for each of the user's papers separately and shows the closest first.** (2026-11-19)
+  - Why: unrelated papers were recommended.
+  - Source: #475
+- **The user chooses fields from the library subjects, and recommendations are based on the user's papers in those fields.** (2026-11-20)
+  - Source: #492

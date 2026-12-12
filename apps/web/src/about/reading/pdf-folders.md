@@ -37,9 +37,12 @@ code:
 ### 지킬 것
 - 받지 못한 PDF는 빈 화면이 아니라 까닭과 「다시 시도」를 보입니다.
 ### 결정
-- 2026-11-08 클라우드에만 있는 논문 PDF를 먼저 받아 열고, 못 받으면 까닭을 보인다(#390).
-- 2026-11-09 macOS가 막은 Google Drive PDF는 macOS의 받기 도구로 받고, PDF 오류에 「다시 시도」를 둔다(#401).
-- 2026-11-09 클라우드에만 있는 PDF를 받기를 켠 도우미로 받아 열고, 「다시 시도」에 받는 중을 표시한다(#407).
+- **클라우드에만 있는 논문 PDF를 먼저 받아 열고, 못 받으면 까닭을 보인다.** (2026-11-08)
+  - 출처: #390
+- **macOS가 막은 Google Drive PDF는 macOS의 받기 도구로 받고, PDF 오류에 「다시 시도」를 둔다.** (2026-11-09)
+  - 출처: #401
+- **클라우드에만 있는 PDF를 받기를 켠 도우미로 받아 열고, 「다시 시도」에 받는 중을 표시한다.** (2026-11-09)
+  - 출처: #407
 
 <!-- en -->
 - The app keeps PDFs in PDF folders. Choose folders in iCloud, in Google Drive or on this computer in Settings › Library. If the user chooses no folder, the app uses the `pdfs` folder in the library.
@@ -59,6 +62,9 @@ code:
 ### Keep
 - A PDF that could not be downloaded shows the reason and "Try again", not an empty screen.
 ### Decisions
-- 2026-11-08 A paper PDF that is only in the cloud is downloaded first and opened; if it cannot be downloaded, the reason shows (#390).
-- 2026-11-09 A Google Drive PDF that macOS blocks is downloaded with the macOS download tool, and PDF errors get "Try again" (#401).
-- 2026-11-09 A PDF that is only in the cloud is downloaded through a helper with download access, and "Try again" shows that it is downloading (#407).
+- **A paper PDF that is only in the cloud is downloaded first and opened; if it cannot be downloaded, the reason shows.** (2026-11-08)
+  - Source: #390
+- **A Google Drive PDF that macOS blocks is downloaded with the macOS download tool, and PDF errors get "Try again".** (2026-11-09)
+  - Source: #401
+- **A PDF that is only in the cloud is downloaded through a helper with download access, and "Try again" shows that it is downloading.** (2026-11-09)
+  - Source: #407

@@ -229,7 +229,8 @@ export function weekItems(tasks: Task[], entries: JournalEntry[], todos: Pick<Op
 export function briefCounts(tasks: Task[], days: string[], byDay: Map<string, WeekItem[]>) {
   const results = tasks.map((t) => stampMs(t.resultAt)).filter((x): x is number => x !== null)
   return {
-    judge: tasks.filter(needsJudgment).length,
+    // 확인만 남은 지시는 판단 수에서 뺀다 (명세 59: 내 차례 · 레일과 같게, 확인만은 옅은 수로 따로)
+    judge: splitJudge(tasks).decide.length,
     working: tasks.filter((t) => t.state === 'working').length,
     due: days.reduce((n, d) => n + (byDay.get(d) ?? []).filter((i) => i.mark === 'due').length, 0),
     lastResult: results.length ? Math.max(...results) : null,

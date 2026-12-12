@@ -74,6 +74,11 @@ describe('맡긴 일 화면 말', () => {
     expect(byDay.get('2026-10-06')!.map((x) => x.mark)).toEqual(['memo', 'result'])
     expect(byDay.get('2026-10-09')!.map((x) => [x.mark, x.text])).toEqual([['due', '마감 · 검토']])
     expect(briefCounts(tasks, ['2026-10-07', '2026-10-08', '2026-10-09'], byDay)).toMatchObject({ judge: 1, working: 1, due: 1 })
+
+    // 확인만(종결 조건 통과, 물음 없음)은 판단 수에 넣지 않는다 (명세 59)
+    const confirmOnly = task({ id: 'c', state: 'result', resultAt: '2026-10-06 13:00', endCheck: 'pass' })
+    expect(splitJudge([confirmOnly]).confirm).toHaveLength(1)
+    expect(briefCounts([...tasks, confirmOnly], ['2026-10-07'], byDay).judge).toBe(1)
   })
 })
 

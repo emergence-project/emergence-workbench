@@ -21,7 +21,7 @@ import { store } from './store'
 import { PendingRecords } from './RecordsPublish'
 import { RecordArchive, useArchivedReveal } from './RecordArchive'
 import { Empty } from './parts/Empty'
-import { Button } from './parts/Button'
+import { Button, TextButton } from './parts/Button'
 
 /** 메모·할 일 고치기·지우기 (10/4 피드백) */
 function useJournalEdit(rapi: ResearchApi, reload: () => Promise<unknown>, onSaved: (m: string) => void) {
@@ -87,6 +87,8 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
   const recordsQuery = useRecords(rid)
   const files = recordsQuery.data?.files ?? NO_FILES
   const recordsLoaded = recordsQuery.isFetched && !recordsQuery.isFetching
+  // 빈 상태는 한 번 받은 뒤로 두고, 다시 읽는 동안 깜박이지 않는다 (명세 59)
+  const recordsShown = recordsQuery.isFetched
   const recordsError = recordsQuery.error?.message ?? null
   // 첫 화면 작업 패널에서 누른 할 일: 그 카드를 골라(테두리) 그 자리로 내려간다
   const [focusTodo, setFocusTodo] = useState<string | null>(() => peekTodoFocus())
@@ -117,7 +119,8 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
   const proposalText = (x: Task) => x.proposal?.endCondition.length === 1 ? x.proposal.endCondition[0]! : (x.proposal?.endCondition ?? []).map((c, i) => `${i + 1}) ${c}`).join('\n')
   // 맡긴 일은 기록 종류 「지시」의 카드로 (11/30 사용자 결정 「안 A」). 차례 · 수 · 접힌 완료는 그대로
   const titleOf = (id: string) => tasks.find((x) => x.id === id)?.title
-  const card = (x: Task, turn: TaskTurn) => <TaskRecordCard rid={rid} task={x} turn={turn} titleOf={titleOf} onSaved={onSaved} reload={reloadTasks} onEditProposal={(p) => editProposal(p, proposalText(p))} />
+  const topicOf = (id: string) => topics.find((x) => x.id === id)?.title
+  const card = (x: Task, turn: TaskTurn) => <TaskRecordCard rid={rid} task={x} turn={turn} titleOf={titleOf} topicOf={topicOf} onSaved={onSaved} reload={reloadTasks} onEditProposal={(p) => editProposal(p, proposalText(p))} />
   const extra: BoardExtra = {
     count: tasks.filter((x) => x.state !== 'done' && x.state !== 'stopped').length,
     turns: judge.decide.map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: card(x, 'decide') })),
@@ -146,12 +149,13 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
         {/* 안 올린 기록 줄은 위 한 줄 아래에: 저장할 때마다 30초쯤 보였다 사라져도 수 · 필터 줄은 그 자리에 있다 */}
         <RecordBoard rid={rid} state={board} files={files} allKinds={WIDE_KINDS} showSource wide places onOpen={openRecord} listUi="작업 기록 목록"
           between={<PendingRecords rid={rid} />}
-          extra={extra} top={reviews.length ? { count: reviews.length, node: <Reviews list={reviews} /> } : null}
-          ready={recordsLoaded && !recordsError && tasksLoaded}
+          extra={extra} top={reviews.length ? { count: reviews.length, node: <Reviews rid={rid} list={reviews} /> } : null}
+          // 지시를 읽지 못해도 기록은 보인다. 그 오류는 위 줄이 알린다 (명세 59)
+          ready={recordsShown && !recordsError && (tasksLoaded || tasksError !== null)}
           emptyText={t('아직 기록이 없습니다. 노트에서 글을 골라 적거나 아래에 적어 보세요.', 'No records yet. Select text in a note to write one, or write below.')}
           action={<Button sm className="tip-end records-delegate" data-ui="맡기기" data-tip={t('에이전트에게 일을 맡깁니다: 작업 내용과 종결 조건을 적으면 작업 파일이 생깁니다', 'Delegate work to an agent: write the task and its completion criteria to create a task file')} onClick={() => setDialog({})}>＋ {t('맡기기', 'Delegate')}</Button>}
           head={<>
-            {recordsError && <div className="banner danger" role="alert">{recordsError}</div>}
+            {recordsError && <div className="banner danger" role="alert">{recordsError} <TextButton data-ui="기록 다시 읽기" onClick={() => void recordsQuery.refetch()}>{t('다시 읽기', 'Reload')}</TextButton></div>}
             {/* 일지를 받지 못하면 그 줄만 조용히 빠져 기록이 적어 보였다 (11/21) */}
             {journalError && <div className="banner danger" role="alert">{t(`일지를 읽지 못해 일지의 기록이 빠져 있습니다: ${journalError}`, `The journal could not be read, so its entries are missing: ${journalError}`)}</div>}
             {/* 지시 파일을 받지 못하면 없는 것으로 보였다 (11/27) */}
@@ -200,7 +204,7 @@ function ProjectTasks({ t: tasks }: { t: NonNullable<ProjectInfo['tasks']> }) {
 }
 
 /** 사용자 차례인 검토 문서 (research.yaml sources.reviews, status in-review) */
-function Reviews({ list }: { list: ProjectInfo['reviews'] }) {
+function Reviews({ rid, list }: { rid: string; list: ProjectInfo['reviews'] }) {
   const by = new Map<string, ProjectInfo['reviews']>()
   for (const r of list) by.set(r.status, [...(by.get(r.status) ?? []), r])
   return (
@@ -209,7 +213,8 @@ function Reviews({ list }: { list: ProjectInfo['reviews'] }) {
       {[...by].map(([st, docs]) => (
         <details key={st} className="review-group">
           <summary><b>{reviewStatusLabel(st)}</b> {docs.length}</summary>
-          <ul>{docs.map((d) => <li key={d.file}>{d.title} <span className="muted mono">{d.file}</span></li>)}</ul>
+          {/* 누르면 그 문서를 작업 화면 탭으로 연다 (명세 59, 글 속 저장소 경로와 같은 길) */}
+          <ul>{docs.map((d) => <li key={d.file}><TextButton data-ui="검토 문서 열기" title={t('작업 화면 탭으로 엽니다', 'Opens in a workspace tab')} onClick={() => go({ page: 'file', rid, path: d.file })}>{d.title}</TextButton> <span className="muted mono">{d.file}</span></li>)}</ul>
         </details>
       ))}
     </section>

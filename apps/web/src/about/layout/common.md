@@ -27,10 +27,13 @@ summary:
 - 기록의 정본은 기록 파일(`workbench/comments/`)입니다. 앱은 그 위에 지우면 다시 만들 수 있는 것만 둡니다.
 - 에이전트는 사용자가 쓴 문단을 바로 바꾸지 않습니다. 고침은 제안으로 남고, 승인은 사용자만 합니다.
 ### 결정
-- 2026-11-29 기록이 많아져도 정본은 기록 파일이고, 앱은 다시 만들 수 있는 기억만 둔다(#808, 사용자 결정).
-- 2026-12-01 기록 카드 · 지시 카드 · 제안 카드를 한 카드 틀로 쓴다(#907, 「카드 통일」).
-- 2026-12-01 정보는 지금 상태와 지난 이력, 기록은 대화, 아직 정하지 않은 고침은 수정 검토 패널에 따로 둔다(#925, 사용자 결정).
-- 2026-12-07 공통 요소를 본체 정의 여섯 묶음의 하나로 둔다. 목차는 사용자가 확정했다.
+- **기록이 많아져도 정본은 기록 파일이고, 앱은 다시 만들 수 있는 기억만 둔다.** (2026-11-29)
+  - 출처: #808, 사용자 결정
+- **기록 카드 · 지시 카드 · 제안 카드를 한 카드 틀로 쓴다.** (2026-12-01)
+  - 출처: #907, 「카드 통일」
+- **정보는 지금 상태와 지난 이력, 기록은 대화, 아직 정하지 않은 고침은 수정 검토 패널에 따로 둔다.** (2026-12-01)
+  - 출처: #925, 사용자 결정
+- **공통 요소를 본체 정의 여섯 묶음의 하나로 둔다. 목차는 사용자가 확정했다.** (2026-12-07)
 
 <!-- en -->
 - Notes and concept notes use the same editor. When an agent changes a paragraph the user wrote, it stays as the same kind of suggestion in a note and in a concept note.
@@ -52,7 +55,10 @@ summary:
 - The record files (`workbench/comments/`) are the source of truth for records. The app keeps on top of them only things it can rebuild.
 - An agent does not change a paragraph the user wrote at once. The change stays as a suggestion, and only the user approves it.
 ### Decisions
-- 2026-11-29 When records grow, the record files stay the source of truth, and the app keeps only memory it can rebuild (#808, the user's decision).
-- 2026-12-01 Record cards, instruction cards and suggestion cards use one card frame (#907, "one card design").
-- 2026-12-01 Info holds the current state and past history, Records holds conversations, and changes not yet decided go to the Edit review panel (#925, the user's decision).
-- 2026-12-07 Shared elements is one of the six core definition groups. The user confirmed the table of contents.
+- **When records grow, the record files stay the source of truth, and the app keeps only memory it can rebuild.** (2026-11-29)
+  - Source: #808, the user's decision
+- **Record cards, instruction cards and suggestion cards use one card frame.** (2026-12-01)
+  - Source: #907, "one card design"
+- **Info holds the current state and past history, Records holds conversations, and changes not yet decided go to the Edit review panel.** (2026-12-01)
+  - Source: #925, the user's decision
+- **Shared elements is one of the six core definition groups. The user confirmed the table of contents.** (2026-12-07)

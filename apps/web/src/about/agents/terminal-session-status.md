@@ -40,9 +40,13 @@ code:
 - Codex의 원래 notify는 함께 부르고, 끄면 되돌립니다.
 - 앱 안 대화는 터미널 세션에 넣지 않습니다.
 ### 결정
-- 2026-10-30 설정 › 에이전트에서 켜면 터미널의 Claude Code · Codex가 앱에 상태를 알린다(#322).
-- 2026-11-08 Codex에 원래 notify가 있어도 함께 넣는다(#324). 까닭: 사용자의 기존 설정을 지우지 않으려고.
-- 2026-11-20 「밖에서 도는 에이전트」를 「터미널 세션」으로 부른다(#508).
+- **설정 › 에이전트에서 켜면 터미널의 Claude Code · Codex가 앱에 상태를 알린다.** (2026-10-30)
+  - 출처: #322
+- **Codex에 원래 notify가 있어도 함께 넣는다.** (2026-11-08)
+  - 까닭: 사용자의 기존 설정을 지우지 않으려고.
+  - 출처: #324
+- **「밖에서 도는 에이전트」를 「터미널 세션」으로 부른다.** (2026-11-20)
+  - 출처: #508
 
 <!-- en -->
 - **Status reports** (10/30): turn them on in Settings › Agents › Agent tools and connections, and Claude Code · Codex running in a terminal tell the app when they are working, waiting for the user, or done with a turn.
@@ -65,6 +69,10 @@ code:
 - An existing Codex notify is still called, and restored when turned off.
 - Conversations inside the app are not listed as terminal sessions.
 ### Decisions
-- 2026-10-30 When turned on in Settings › Agents, Claude Code · Codex in a terminal report their status to the app (#322).
-- 2026-11-08 It is added even when Codex already has a notify (#324). Why: so the user's existing setting is not erased.
-- 2026-11-20 "Agents running outside" is renamed "Terminal sessions" (#508).
+- **When turned on in Settings › Agents, Claude Code · Codex in a terminal report their status to the app.** (2026-10-30)
+  - Source: #322
+- **It is added even when Codex already has a notify.** (2026-11-08)
+  - Why: so the user's existing setting is not erased.
+  - Source: #324
+- **"Agents running outside" is renamed "Terminal sessions".** (2026-11-20)
+  - Source: #508

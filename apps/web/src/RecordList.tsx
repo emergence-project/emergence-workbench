@@ -31,6 +31,7 @@ import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { recordLocks } from './recordLocks'
 
 /** 붙은 곳의 이름과 툴팁 (주면 줄 번호 대신). 없으면 줄 · 쪽 번호 */
 export type RecordPlaceOf = (c: CommentEntry) => { label: string; tip: string } | undefined
@@ -184,8 +185,10 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   const paths = useMemo(() => rid === LIBRARY_RID ? null : { rid, from: { target: file.target, id: c.id } }, [rid, file.target, c.id])
   const memoOpen = kind === '메모' && !c.unsorted
   // ⋯ 안 (12/1): 상태와 상관없이 언제든 하는 관리. 11/30의 「자주 쓰는 동작은 카드 겉에」를 바꿨다(겉에는 차례를 끝내는 행동만)
+  // 답이 달린 기록 · 완료 기록은 고치지 않고, 답이 달린 기록은 지우지 않는다 (명세 59: 할 수 없는 일은 메뉴에 두지 않는다)
+  const locks = recordLocks(c)
   const moreItems: MoreItem[] = [
-    { label: t('수정', 'Edit'), ui: '기록 수정', onClick: () => setEdit((current) => current ?? { text: c.body, original: c.body, hash }) },
+    ...(locks.edit ? [{ label: t('수정', 'Edit'), ui: '기록 수정', onClick: () => setEdit((current) => current ?? { text: c.body, original: c.body, hash }) }] : []),
     ...(onPin ? [{ label: c.pinned ? t('고정 풀기', 'Unpin') : t('위에 고정', 'Pin to top'), ui: '위에 고정', onClick: () => void onPin(!c.pinned) }] : []),
     // 그냥 남긴 메모의 「답 요청」 (11/21 안 A3): 누르면 이 메모가 질문이 되고 에이전트가 읽고 답한다
     ...(kind === '메모' && !c.by && c.src !== 'app' && !done ? [{ label: asking_ ? t('에이전트에게 보내는 중…', 'Sending to the agent…') : t('답 요청', 'Ask for an answer'), ui: '답 요청', disabled: asking_, onClick: onAsk }] : []),
@@ -197,7 +200,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     ...(kindEditable ? editKinds(kind).map((k, i): MoreItem => ({ label: kindLabel(k), checked: k === kind, radio: { group: t('종류 바꾸기', 'Change kind'), ui: '기록 종류 바꾸기' }, divider: i === 0, lead: <span className="record-kind-ico">{RECORD_KIND_ICON[k]}</span>,
       onClick: () => { if (k !== kind) void onEdit(c.body, hash, k) } })) : []),
     ...(memoOpen ? [{ label: done ? t('다시 열기', 'Reopen') : t('완료로 넘기기', 'Move to done'), ui: '메모 완료', divider: true, onClick: () => void onState(done ? '대기' : '끝냄') }] : []),
-    { label: t('삭제', 'Delete'), ui: '기록 삭제', divider: !memoOpen, danger: true, onClick: () => void onDelete() },
+    ...(locks.remove ? [{ label: t('삭제', 'Delete'), ui: '기록 삭제', divider: !memoOpen, danger: true, onClick: () => void onDelete() }] : []),
   ]
   const closeLabel = done ? t('다시 열기', 'Reopen') : t('완료', 'Close')
   const goTip = place ? `${t('그 자리로 가기', 'Go to the spot')} · ${place.tip}` : t('그 자리로 가기', 'Go to the spot')

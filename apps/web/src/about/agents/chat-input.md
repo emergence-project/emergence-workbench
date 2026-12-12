@@ -55,17 +55,29 @@ code:
 - 대화 중에 바꾼 모델 · 노력 · 권한은 도는 차례를 바꾸지 않고 다음 차례부터 먹습니다.
 - 기본 모델을 두지 않습니다.
 ### 결정
-- 2026-10-21 입력란 하나에서 / 명령 · @ 붙이기 · 그림을 다룬다(#230).
-- 2026-10-28 / 메뉴에 맥의 스킬을, @ 메뉴에 커넥터를 보인다(#286).
-- 2026-11-09 모델과 생각 깊이(노력)를 따로 고른다(#410).
-- 2026-11-19 입력란에서 화면 요소를 골라 붙이고, 피드백 · 가리키기와 같은 고르기를 쓴다(#450).
-- 2026-11-19 입력란에서 목록을 이어 쓴다(#455).
-- 2026-11-20 앞 답을 끌어 고르면 「답글」로 인용해 붙인다(#499).
-- 2026-11-20 「기본 모델」을 없애고 대화는 정한 모델로 시작한다(#541). 까닭: 계정마다 기본값이 달라 크레딧이 드는 모델로 풀려 대화가 멈춘 적이 있다.
-- 2026-11-21 보내지 않은 글은 다른 화면을 보고 와도 남는다(#593).
-- 2026-11-26 권한 이름과 순서를 Claude의 모드 메뉴와 같게 한다(#694).
-- 2026-12-02 그림 파일은 대화 패널 어디에 끌어 놓아도 붙고(#983), 붙인 그림은 그림 카드로 보인다(#987). 까닭: 피드백 「그림 첨부가 너무 작다」.
-- 2026-12-08 / 메뉴에 그 대화가 받는 저장소 스킬도 보인다(사용자 결정 12/5).
+- **입력란 하나에서 / 명령 · @ 붙이기 · 그림을 다룬다.** (2026-10-21)
+  - 출처: #230
+- **/ 메뉴에 맥의 스킬을, @ 메뉴에 커넥터를 보인다.** (2026-10-28)
+  - 출처: #286
+- **모델과 생각 깊이(노력)를 따로 고른다.** (2026-11-09)
+  - 출처: #410
+- **입력란에서 화면 요소를 골라 붙이고, 피드백 · 가리키기와 같은 고르기를 쓴다.** (2026-11-19)
+  - 출처: #450
+- **입력란에서 목록을 이어 쓴다.** (2026-11-19)
+  - 출처: #455
+- **앞 답을 끌어 고르면 「답글」로 인용해 붙인다.** (2026-11-20)
+  - 출처: #499
+- **「기본 모델」을 없애고 대화는 정한 모델로 시작한다.** (2026-11-20)
+  - 까닭: 계정마다 기본값이 달라 크레딧이 드는 모델로 풀려 대화가 멈춘 적이 있다.
+  - 출처: #541
+- **보내지 않은 글은 다른 화면을 보고 와도 남는다.** (2026-11-21)
+  - 출처: #593
+- **권한 이름과 순서를 Claude의 모드 메뉴와 같게 한다.** (2026-11-26)
+  - 출처: #694
+- **그림 파일은 대화 패널 어디에 끌어 놓아도 붙고(#983), 붙인 그림은 그림 카드로 보인다.** (2026-12-02)
+  - 까닭: 피드백 「그림 첨부가 너무 작다」.
+  - 출처: #987
+- **/ 메뉴에 그 대화가 받는 저장소 스킬도 보인다(사용자 결정 12/5).** (2026-12-08)
 
 <!-- en -->
 - One input box does everything. The open note is attached by itself, and the user can remove it. `@` attaches notes, topics and files. `/` offers common tasks (calculate, review, proofread, record, literature, flow, summary) and Claude Code commands (`/곁` side question, `/compact` compacts earlier turns, `/context` shows the context, `/usage` usage per account). The app answers `/usage` with a card, and `/compact`, `/context` and `/usage` are sent as soon as the user picks them; while the agent works they queue for the next turn (11/20).
@@ -100,14 +112,26 @@ code:
 - Model, effort or permission changed during a conversation never changes the running turn; it applies from the next turn.
 - There is no default model.
 ### Decisions
-- 2026-10-21 One input box handles / commands, @ attachments and images (#230).
-- 2026-10-28 The / menu shows the Mac's skills and the @ menu shows connectors (#286).
-- 2026-11-09 Model and thinking depth (effort) are chosen separately (#410).
-- 2026-11-19 The user picks screen elements from the input box, with the same picker as feedback and pointing (#450).
-- 2026-11-19 Lists continue as the user types in the input box (#455).
-- 2026-11-20 Selecting part of an earlier answer attaches it as a quote with "Reply" (#499).
-- 2026-11-20 The "default model" is gone; conversations start on a set model (#541). Why: defaults differ per account, and a conversation once stopped after falling back to a model that costs credits.
-- 2026-11-21 Unsent text stays when the user looks at other pages (#593).
-- 2026-11-26 Permission names and order match Claude's mode menu (#694).
-- 2026-12-02 An image file attaches wherever it is dropped in the conversation panel (#983), and attached images show as image cards (#987). Why: feedback "image attachments are too small".
-- 2026-12-08 The / menu also shows the repository skills the conversation receives (user decision 12/5).
+- **One input box handles / commands, @ attachments and images.** (2026-10-21)
+  - Source: #230
+- **The / menu shows the Mac's skills and the @ menu shows connectors.** (2026-10-28)
+  - Source: #286
+- **Model and thinking depth (effort) are chosen separately.** (2026-11-09)
+  - Source: #410
+- **The user picks screen elements from the input box, with the same picker as feedback and pointing.** (2026-11-19)
+  - Source: #450
+- **Lists continue as the user types in the input box.** (2026-11-19)
+  - Source: #455
+- **Selecting part of an earlier answer attaches it as a quote with "Reply".** (2026-11-20)
+  - Source: #499
+- **The "default model" is gone; conversations start on a set model.** (2026-11-20)
+  - Why: defaults differ per account, and a conversation once stopped after falling back to a model that costs credits.
+  - Source: #541
+- **Unsent text stays when the user looks at other pages.** (2026-11-21)
+  - Source: #593
+- **Permission names and order match Claude's mode menu.** (2026-11-26)
+  - Source: #694
+- **An image file attaches wherever it is dropped in the conversation panel (#983), and attached images show as image cards.** (2026-12-02)
+  - Why: feedback "image attachments are too small".
+  - Source: #987
+- **The / menu also shows the repository skills the conversation receives (user decision 12/5).** (2026-12-08)

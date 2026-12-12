@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 const here = path.dirname(new URL(import.meta.url).pathname)
 const service = path.resolve(here, '../service.sh')
 const install = path.resolve(here, '../install.sh')
+const common = path.resolve(here, '../common.sh')
 const roots = []
 
 function tmp() {
@@ -48,7 +49,7 @@ source ${JSON.stringify(service)}
 [ "$(whence -w launchctl)" = "launchctl: function" ] || { echo "가짜 launchctl이 아님"; exit 9 }
 ${fn}
 `
-  const r = spawnSync('/bin/zsh', ['-c', script], { encoding: 'utf8', env: { HOME: root, PATH: '/usr/bin:/bin' } })
+  const r = spawnSync('/bin/zsh', ['-c', script], { encoding: 'utf8', env: { HOME: root, PATH: '/usr/bin:/bin', LANG: 'ko_KR.UTF-8' } })
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []
   return { ...r, calls, root }
 }
@@ -93,11 +94,12 @@ describe('service.sh 등록', { skip: noZsh }, () => {
  * 임시 HOME 안에 가짜 앱 폴더를 만들어 install.sh를 돌린다. service.sh · make-app.sh는 가짜 스크립트이고,
  * pnpm · node · open · sleep · uname은 가짜 함수다. serviceExit는 service.sh의 하위 명령마다 끝 코드
  */
-function runInstall(serviceExit) {
+function runInstall(serviceExit, lang = 'ko_KR.UTF-8') {
   const root = tmp()
   const repo = path.join(root, 'app')
   fs.mkdirSync(path.join(repo, 'scripts'), { recursive: true })
   fs.copyFileSync(install, path.join(repo, 'scripts/install.sh'))
+  fs.copyFileSync(common, path.join(repo, 'scripts/common.sh'))
   const log = path.join(root, 'calls.txt')
   const cases = Object.entries(serviceExit).map(([k, v]) => `  ${k}) exit ${v} ;;`).join('\n')
   fs.writeFileSync(path.join(repo, 'scripts/service.sh'), `echo "service $1" >> ${JSON.stringify(log)}\ncase "$1" in\n${cases}\nesac\n`)
@@ -111,7 +113,7 @@ open() { echo "open" >> "$calls" }
 sleep() { echo "sleep $1" >> "$calls" }
 source ${JSON.stringify(path.join(repo, 'scripts/install.sh'))} --no-dock --no-agents --no-desktop
 `
-  const r = spawnSync('/bin/zsh', ['-c', script], { encoding: 'utf8', env: { HOME: root, PATH: '/usr/bin:/bin' } })
+  const r = spawnSync('/bin/zsh', ['-c', script], { encoding: 'utf8', env: { HOME: root, PATH: '/usr/bin:/bin', LANG: lang } })
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []
   return { ...r, calls, repo }
 }
@@ -143,9 +145,73 @@ node() { case "$1" in -e) printf 22 ;; -v) echo v22 ;; esac }
 pnpm() { [ "$1" = -v ] && echo 12; return 0 }
 open() { :; }
 source ${JSON.stringify(path.join(r.repo, 'scripts/install.sh'))} --no-dock --no-agents --no-desktop
-`], { encoding: 'utf8', env: { HOME: path.dirname(r.repo), PATH: '/usr/bin:/bin' } })
+`], { encoding: 'utf8', env: { HOME: path.dirname(r.repo), PATH: '/usr/bin:/bin', LANG: 'ko_KR.UTF-8' } })
     assert.notEqual(again.status, 0, again.stdout + again.stderr)
     assert.match(again.stdout, /설치가 「4\. 앱」 단계에서 멈췄습니다/)
     assert.match(again.stdout, /✓ 서비스 등록/)
+  })
+})
+
+describe('install.sh 언어', { skip: noZsh }, () => {
+  it('화면 말이 한국어가 아니면 영어로 알린다', () => {
+    const r = runInstall({ install: 1, start: 1 }, 'en_US.UTF-8')
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stdout, /the service is off so the app will not open/)
+    assert.ok(r.stdout.includes(`! The service is off: in a few seconds, start it with zsh "${r.repo}/scripts/service.sh" start`), r.stdout)
+    assert.match(r.stdout, /✓ App icon/)
+    assert.doesNotMatch(r.stdout, /[가-힣]/)
+  })
+})
+
+/**
+ * common.sh를 source하고 fn을 돌린다. bins는 { 폴더 이름: node 판 } : 그 폴더에 판만 찍는 가짜 node를 둔다
+ * @param {string} fn
+ * @param {{ bins?: Record<string, number>, path?: string[], env?: Record<string, string> }} [opts]
+ */
+function runCommon(fn, { bins = {}, path: pathDirs = [], env = {} } = {}) {
+  const root = tmp()
+  for (const [dir, major] of Object.entries(bins)) {
+    fs.mkdirSync(path.join(root, dir), { recursive: true })
+    const node = path.join(root, dir, 'node')
+    fs.writeFileSync(node, `#!/bin/sh\nprintf ${major}\n`)
+    fs.chmodSync(node, 0o755)
+  }
+  const PATH = [...pathDirs.map((d) => path.join(root, d)), '/usr/bin', '/bin'].join(':')
+  const r = spawnSync('/bin/zsh', ['-c', `source ${JSON.stringify(common)}\n${fn}`], { encoding: 'utf8', env: { HOME: root, PATH, ...env } })
+  return { ...r, root }
+}
+
+describe('common.sh', { skip: noZsh }, () => {
+  it('PATH에서 Node 22가 있는 폴더를 찾는다: 앞에 있는 다른 판(nvm의 24 등)은 건너뛴다', () => {
+    const r = runCommon('node22_dir', { bins: { n24: 24, n22: 22 }, path: ['n24', 'n22'] })
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(r.stdout.trim(), path.join(r.root, 'n22'))
+  })
+
+  it('RW_NODE_BIN(서비스 등록 때 적어 둔 폴더)을 PATH보다 먼저 본다', () => {
+    const r = runCommon('node22_dir', { bins: { a: 22, b: 22 }, path: ['a'], env: { RW_NODE_BIN: '' } })
+    assert.equal(r.stdout.trim(), path.join(r.root, 'a'))
+    const s = runCommon(`RW_NODE_BIN="$HOME/b" node22_dir`, { bins: { a: 22, b: 22 }, path: ['a'] })
+    assert.equal(s.stdout.trim(), path.join(s.root, 'b'))
+  })
+
+  it('Node 22가 없으면 실패하고, use_node22는 PATH를 그대로 둔다', () => {
+    const r = runCommon('use_node22; echo "code=$? $PATH"', { bins: { n20: 20 }, path: ['n20'] })
+    assert.match(r.stdout, /^code=1 /)
+    assert.ok(!r.stdout.includes('n20:' + path.join(r.root, 'n20')), r.stdout)
+  })
+
+  it('base_path는 사용자 PATH를 앞에 두고 Homebrew · 시스템 폴더를 한 번씩만 뒤에 붙인다', () => {
+    const r = runCommon('base_path; print -r -- $PATH', { bins: { mine: 22 }, path: ['mine'] })
+    const parts = r.stdout.trim().split(':')
+    assert.equal(parts[0], path.join(r.root, 'mine'))
+    assert.ok(parts.indexOf('/opt/homebrew/bin') > 0, r.stdout)
+    assert.equal(parts.filter((p) => p === '/usr/bin').length, 1, r.stdout)
+  })
+
+  it('say는 LANG이 ko로 시작하면 첫째, 아니면 둘째 말을 쓴다', () => {
+    assert.equal(runCommon('say 안녕 hello', { env: { LANG: 'ko_KR.UTF-8' } }).stdout, '안녕\n')
+    assert.equal(runCommon('say 안녕 hello', { env: { LANG: 'en_US.UTF-8' } }).stdout, 'hello\n')
+    assert.equal(runCommon('say 안녕 hello', { env: { LANG: 'en_US.UTF-8', LC_ALL: 'ko_KR.UTF-8' } }).stdout, '안녕\n')
   })
 })

@@ -65,14 +65,22 @@ code:
 - 앱 수정 대화의 올리기 · PR · 합치기는 앱의 정해 둔 코드가 합니다. 합치기는 마지막 커밋의 CI가 모두 초록이고 main과 부딪히지 않을 때만 됩니다.
 - 되돌리기는 커밋한 뒤의 작업 폴더 파일을 되돌리지 않습니다.
 ### 결정
-- 2026-10-21 에이전트 대화를 프로젝트마다 범위 · 잡은 파일 · 허락 카드와 함께 앱 안에 둔다(#229).
-- 2026-10-22 앱 고치기 대화는 작업 폴더에서 파일만 고치고, PR · 시험은 앱과 CI가 한다(#235).
-- 2026-10-22 에이전트 대화를 Claude Code처럼 열어 두고, 멈추기와 되돌리기를 둔다(#246).
-- 2026-10-29 직접 연 대화에서 남길 것은 「기록으로 남기기」로 초안을 만들고 사용자가 저장한다(#307).
-- 2026-11-16 어느 화면에서나 오른쪽 사이드바로 중앙 · 에이전트와 대화한다(#446).
-- 2026-11-19 새 대화에서 고칠 프로젝트를 여럿 고르고, 그 밖은 읽기만 하며, 범위 밖 일은 중앙에 중재를 요청한다(#471).
-- 2026-11-19 앱 고치기 대화는 CI 통과 뒤 `app_merge`로 자기 PR을 squash로 합친다(#454).
-- 2026-11-21 앱 수정 대화가 같은 길로 이 컴퓨터에 받아 둔 다른 앱도 고친다(#556).
+- **에이전트 대화를 프로젝트마다 범위 · 잡은 파일 · 허락 카드와 함께 앱 안에 둔다.** (2026-10-21)
+  - 출처: #229
+- **앱 고치기 대화는 작업 폴더에서 파일만 고치고, PR · 시험은 앱과 CI가 한다.** (2026-10-22)
+  - 출처: #235
+- **에이전트 대화를 Claude Code처럼 열어 두고, 멈추기와 되돌리기를 둔다.** (2026-10-22)
+  - 출처: #246
+- **직접 연 대화에서 남길 것은 「기록으로 남기기」로 초안을 만들고 사용자가 저장한다.** (2026-10-29)
+  - 출처: #307
+- **어느 화면에서나 오른쪽 사이드바로 중앙 · 에이전트와 대화한다.** (2026-11-16)
+  - 출처: #446
+- **새 대화에서 고칠 프로젝트를 여럿 고르고, 그 밖은 읽기만 하며, 범위 밖 일은 중앙에 중재를 요청한다.** (2026-11-19)
+  - 출처: #471
+- **앱 고치기 대화는 CI 통과 뒤 `app_merge`로 자기 PR을 squash로 합친다.** (2026-11-19)
+  - 출처: #454
+- **앱 수정 대화가 같은 길로 이 컴퓨터에 받아 둔 다른 앱도 고친다.** (2026-11-21)
+  - 출처: #556
 
 <!-- en -->
 - The user opens one conversation per task in one project. Claude Code on the Mac (or another agent the user picks) works in that project's repository. Inside a project, the Agent pane of the right sidebar holds the current project's conversations, and questions and instructions in Records also open conversations. A conversation attached to a record goes to the archive when they complete that record.
@@ -108,11 +116,19 @@ code:
 - For app fixes, the app's fixed code pushes, opens pull requests and merges. A merge happens only when every CI check on the last commit is green and there is no conflict with main.
 - Rewind never rewinds work-folder files after a commit.
 ### Decisions
-- 2026-10-21 Agent conversations live inside the app, with scope, claimed files and permission cards per project (#229).
-- 2026-10-22 An app fix only edits files in its work folder; the app and CI handle pull requests and tests (#235).
-- 2026-10-22 Agent conversations stay open as in Claude Code, with Stop and Rewind (#246).
-- 2026-10-29 What is worth keeping from a conversation the user opened becomes a draft with "Leave as a record", and the user saves it (#307).
-- 2026-11-16 The user talks to Central and agents from any page through the right sidebar (#446).
-- 2026-11-19 A new conversation picks several projects to edit, only reads elsewhere, and asks Central to mediate work outside its scope (#471).
-- 2026-11-19 An app fix merges its own pull request by squash with `app_merge` after CI passes (#454).
-- 2026-11-21 App fixes also fix another app on this computer the same way (#556).
+- **Agent conversations live inside the app, with scope, claimed files and permission cards per project.** (2026-10-21)
+  - Source: #229
+- **An app fix only edits files in its work folder; the app and CI handle pull requests and tests.** (2026-10-22)
+  - Source: #235
+- **Agent conversations stay open as in Claude Code, with Stop and Rewind.** (2026-10-22)
+  - Source: #246
+- **What is worth keeping from a conversation the user opened becomes a draft with "Leave as a record", and the user saves it.** (2026-10-29)
+  - Source: #307
+- **The user talks to Central and agents from any page through the right sidebar.** (2026-11-16)
+  - Source: #446
+- **A new conversation picks several projects to edit, only reads elsewhere, and asks Central to mediate work outside its scope.** (2026-11-19)
+  - Source: #471
+- **An app fix merges its own pull request by squash with `app_merge` after CI passes.** (2026-11-19)
+  - Source: #454
+- **App fixes also fix another app on this computer the same way.** (2026-11-21)
+  - Source: #556

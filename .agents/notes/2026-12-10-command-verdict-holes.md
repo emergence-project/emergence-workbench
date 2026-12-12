@@ -1,6 +1,6 @@
 # 명령 판정의 오래된 구멍 조사 (명세 43, 2026-12-10)
 
-- 명세: `.agents/specs/43-command-verdict-holes.md`
+- 명세: `.agents/specs/archive/43-command-verdict-holes.md`
 - main 커밋: `ce3116ec` (이 브랜치의 바탕). 뒤에 합친 #1180 · #1181(`ee8920bc`)은 `apps/server/src` · `packages/core/src`를 바꾸지 않아 판정이 같다.
 - 재현 표: `cd apps/server && RW_LANG=ko npx tsx ../../.agents/notes/2026-12-10-command-verdict-holes.ts` (2초 안팎)
 - 무거워질 칸 어림: 같은 명령 끝에 `--estimate`를 붙인다(1초 안팎).

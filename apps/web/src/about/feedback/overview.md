@@ -61,14 +61,22 @@ code:
 - 레일의 주황 수와 맥 알림은 결정이 필요한 것만 셉니다.
 - 결과가 틀렸다는 답(재처리, 기록은 반려)만 재처리 횟수로 셉니다. 진행은 세지 않습니다.
 ### 결정
-- 2026-10-22 여럿을 골라 GitHub 이슈 하나로 보낸다(#251).
-- 2026-10-31 피드백이 새로 확인 필요가 되면 맥 알림을 보낸다(#353).
-- 2026-11-08 결정을 묻는 답에는 진행이 골라진 채로 시작한다(#393).
-- 2026-11-09 답 고르기 차례를 진행 · 질문 · 논의 · 반려로 하고, 질문과 논의의 기준을 뜻에 적는다(#408).
-- 2026-11-20 항목 하나의 주소를 `#/feedback/<키>`로 한다(#490).
-- 2026-11-23 「내 차례」를 결정 필요 · 확인만 두 묶음으로 나누고, 수는 결정 필요만 센다(#670).
-- 2026-11-30 피드백 대화 · 답 입력란을 에이전트 대화와 같은 말풍선 · 입력란으로 한다(#858).
-- 2026-12-02 피드백 화면을 한 패널 보고서와 대화로 다시 짠다: 차례 칩 · 일곱 열 표 · 진행 승인과 반영 확인(#959). 사용자 결정 「이대로 만들기」.
+- **여럿을 골라 GitHub 이슈 하나로 보낸다.** (2026-10-22)
+  - 출처: #251
+- **피드백이 새로 확인 필요가 되면 맥 알림을 보낸다.** (2026-10-31)
+  - 출처: #353
+- **결정을 묻는 답에는 진행이 골라진 채로 시작한다.** (2026-11-08)
+  - 출처: #393
+- **답 고르기 차례를 진행 · 질문 · 논의 · 반려로 하고, 질문과 논의의 기준을 뜻에 적는다.** (2026-11-09)
+  - 출처: #408
+- **항목 하나의 주소를 `#/feedback/<키>`로 한다.** (2026-11-20)
+  - 출처: #490
+- **「내 차례」를 결정 필요 · 확인만 두 묶음으로 나누고, 수는 결정 필요만 센다.** (2026-11-23)
+  - 출처: #670
+- **피드백 대화 · 답 입력란을 에이전트 대화와 같은 말풍선 · 입력란으로 한다.** (2026-11-30)
+  - 출처: #858
+- **피드백 화면을 한 패널 보고서와 대화로 다시 짠다: 차례 칩 · 일곱 열 표 · 진행 승인과 반영 확인. 사용자 결정 「이대로 만들기」.** (2026-12-02)
+  - 출처: #959
 
 <!-- en -->
 - Pick one turn: All, Your turn, Agent's turn or Done. All leaves out Done. When the user opens the page, Your turn is picked if there is any, otherwise All, and leaving the page resets it. The user can also filter by kind (fix, question, suggestion).
@@ -104,11 +112,19 @@ code:
 - The orange rail count and Mac notifications count only items that need a decision.
 - Only an answer that says the result is wrong (Revise) counts as a revision. Proceed does not.
 ### Decisions
-- 2026-10-22 Pick several items and send them as one GitHub issue (#251).
-- 2026-10-31 Send a Mac notification when an item newly needs the user's check (#353).
-- 2026-11-08 An answer that asks the user to decide starts with Proceed picked (#393).
-- 2026-11-09 Order the answers Proceed, Ask, Discuss, Revise, and write the difference between Ask and Discuss in their meanings (#408).
-- 2026-11-20 The address of one item is `#/feedback/<key>` (#490).
-- 2026-11-23 Split Your turn into needs a decision and only confirm, and count only what needs a decision (#670).
-- 2026-11-30 The feedback conversation and reply box use the same bubbles and input as agent conversations (#858).
-- 2026-12-02 Rebuild the Feedback screen as one report and conversation: turn chip, seven-column table, approve to build and check result (#959). The user's decision "build it as shown".
+- **Pick several items and send them as one GitHub issue.** (2026-10-22)
+  - Source: #251
+- **Send a Mac notification when an item newly needs the user's check.** (2026-10-31)
+  - Source: #353
+- **An answer that asks the user to decide starts with Proceed picked.** (2026-11-08)
+  - Source: #393
+- **Order the answers Proceed, Ask, Discuss, Revise, and write the difference between Ask and Discuss in their meanings.** (2026-11-09)
+  - Source: #408
+- **The address of one item is `#/feedback/<key>`.** (2026-11-20)
+  - Source: #490
+- **Split Your turn into needs a decision and only confirm, and count only what needs a decision.** (2026-11-23)
+  - Source: #670
+- **The feedback conversation and reply box use the same bubbles and input as agent conversations.** (2026-11-30)
+  - Source: #858
+- **Rebuild the Feedback screen as one report and conversation: turn chip, seven-column table, approve to build and check result. The user's decision "build it as shown".** (2026-12-02)
+  - Source: #959

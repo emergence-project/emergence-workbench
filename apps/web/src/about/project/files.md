@@ -45,9 +45,12 @@ code:
 - 파일 나무는 「파일」 탭 한 곳에만 둡니다.
 - 파일 탭은 읽기 전용입니다.
 ### 결정
-- 2026-10-21 프로젝트 정보에 파일을 두고, 저장소 파일을 나무로 보고 읽는다(#228).
-- 2026-10-28 저장소 쪽과 파일 쪽을 한 쪽으로 합친다(#287).
-- 2026-10-29 왼쪽 사이드바를 프로젝트 · 파일 · 목차 세 탭으로 나누고, 파일 나무는 「파일」 탭 한 곳에만 둔다(#309).
+- **프로젝트 정보에 파일을 두고, 저장소 파일을 나무로 보고 읽는다.** (2026-10-21)
+  - 출처: #228
+- **저장소 쪽과 파일 쪽을 한 쪽으로 합친다.** (2026-10-28)
+  - 출처: #287
+- **왼쪽 사이드바를 프로젝트 · 파일 · 목차 세 탭으로 나누고, 파일 나무는 「파일」 탭 한 곳에만 둔다.** (2026-10-29)
+  - 출처: #309
 
 <!-- en -->
 - The folder tree lives in one place only, the left sidebar's Files tab (10/29). It shows files tracked by git plus new ones, and for a folder that is not a git repository it scans the folder.
@@ -71,6 +74,9 @@ code:
 - Keep the file tree in one place, the Files tab.
 - File tabs are read only.
 ### Decisions
-- 2026-10-21 Add Files to Project info, to see repository files as a tree and read them (#228).
-- 2026-10-28 Merge the Repository page and the Files page into one page (#287).
-- 2026-10-29 Split the left sidebar into Project, Files and Outline tabs, and keep the file tree only in the Files tab (#309).
+- **Add Files to Project info, to see repository files as a tree and read them.** (2026-10-21)
+  - Source: #228
+- **Merge the Repository page and the Files page into one page.** (2026-10-28)
+  - Source: #287
+- **Split the left sidebar into Project, Files and Outline tabs, and keep the file tree only in the Files tab.** (2026-10-29)
+  - Source: #309

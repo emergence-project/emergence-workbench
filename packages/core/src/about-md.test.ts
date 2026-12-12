@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aboutCardProblems, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, aboutGlobMatch, aboutInline, aboutLineText, aboutWithSource, aboutYaml, parseAboutMd, type AboutMd } from './about-md.js'
+import { ABOUT_DECISION_MAX, aboutCardProblems, aboutDecisionParts, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, aboutGlobMatch, aboutInline, aboutLineText, aboutWithSource, aboutYaml, parseAboutMd, type AboutMd } from './about-md.js'
 
 const SAMPLE = `---
 id: edits
@@ -205,5 +205,46 @@ describe('소개 카드 (12/7 소개 기준)', () => {
     all.delete('library/edit2')
     all.delete('library/notes')
     expect(aboutCardProblems(all)).toHaveLength(2)
+  })
+})
+
+describe('결정 양식 (할 일 17, 12/12)', () => {
+  const sec = (ko: string, en: string) => `---\ntitle: { ko: 가, en: A }\n---\n<!-- ko -->\n- 동작\n### 결정\n${ko}\n<!-- en -->\n- Behavior\n### Decisions\n${en}\n`
+  const full = (d: string, s = '문장') => `- **${s}** (${d})\n  - 까닭: 왜\n  - 다시 볼 때: 언제\n  - 출처: #1`
+  const fullEn = (d: string) => `- **Sentence** (${d})\n  - Why: because\n  - Revisit when: later\n  - Source: #1`
+
+  it('첫 줄은 굵은 문장과 끝의 날짜, 아래 줄은 칸 이름으로 읽는다', () => {
+    const m = parseAboutMd(sec(full('2026-12-12'), fullEn('2026-12-12')))
+    expect(aboutDecisionParts(m.ko.decisions[0]!)).toEqual({ form: 'new', date: '2026-12-12', text: ['문장'] })
+    expect(m.ko.decisionNotes[0]!.map((n) => [n.field, aboutLineText(n.text)])).toEqual([['why', '왜'], ['revisit', '언제'], ['source', '#1']])
+    expect(m.en.decisionNotes[0]!.map((n) => n.field)).toEqual(['why', 'revisit', 'source'])
+    const [d] = aboutDecisions(new Map([['a/b', m]]))
+    expect(d).toMatchObject({ n: 1, date: '2026-12-12', notes: { ko: [{ field: 'why' }, { field: 'revisit' }, { field: 'source' }] } })
+  })
+
+  it('옛 꼴(날짜로 시작)과 자리 채움도 읽는다', () => {
+    expect(aboutDecisionParts([{ code: 'x' }])).toEqual({ form: 'other', text: [{ code: 'x' }] })
+    expect(aboutDecisionParts(['2026-11-16 ', { code: 'gh' }, ' 묻기'])).toEqual({ form: 'old', date: '2026-11-16', text: [{ code: 'gh' }, ' 묻기'] })
+  })
+
+  it('꼴이 틀리면 실패한다: 모르는 칸 · 차례 · 옛 꼴 밑의 줄', () => {
+    expect(() => parseAboutMd(sec('- **문장** (2026-11-01)\n  - 이유: 왜', '- **S** (2026-11-01)'))).toThrow(/결정 아래 줄/)
+    expect(() => parseAboutMd(sec('- **문장** (2026-11-01)\n  - 출처: #1\n  - 까닭: 왜', '- **S** (2026-11-01)'))).toThrow(/차례/)
+    expect(() => parseAboutMd(sec('- 2026-11-01 문장\n  - 까닭: 왜', '- 2026-11-01 S'))).toThrow(/첫 줄/)
+  })
+
+  it('12/12부터의 결정은 ko · en 모두 까닭 · 다시 볼 때 · 출처를 갖춘다 (그 전 결정은 빈 칸을 둔다)', () => {
+    expect(() => parseAboutMd(sec('- **문장** (2026-12-11)', '- **S** (2026-12-11)'))).not.toThrow()
+    expect(() => parseAboutMd(sec('- **문장** (2026-12-12)\n  - 까닭: 왜', fullEn('2026-12-12')))).toThrow(/다시 볼 때 · 출처/)
+    expect(() => parseAboutMd(sec(full('2026-12-12'), '- **S** (2026-12-12)'))).toThrow(/다시 볼 때|까닭/)
+    expect(() => parseAboutMd(sec('- 2026-12-12 문장', '- 2026-12-12 S'))).toThrow(/\*\*결정 문장\*\*/)
+    expect(() => parseAboutMd(sec(full('2026-12-12'), fullEn('2026-12-13')))).toThrow(/날짜/)
+  })
+
+  it('12/12부터 결정을 더한 절은 결정이 10개까지다 (12/8 사용자 결정)', () => {
+    const old = Array.from({ length: ABOUT_DECISION_MAX }, (_, i) => `- **옛 ${i}** (2026-11-0${i % 9 + 1})`).join('\n')
+    const oldEn = Array.from({ length: ABOUT_DECISION_MAX }, (_, i) => `- **old ${i}** (2026-11-0${i % 9 + 1})`).join('\n')
+    expect(() => parseAboutMd(sec(`${old}\n- **하나 더** (2026-11-30)`, `${oldEn}\n- **one more** (2026-11-30)`))).not.toThrow()
+    expect(() => parseAboutMd(sec(`${old}\n${full('2026-12-12')}`, `${oldEn}\n${fullEn('2026-12-12')}`))).toThrow(/10개까지/)
   })
 })

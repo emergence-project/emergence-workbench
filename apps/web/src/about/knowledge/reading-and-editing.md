@@ -55,10 +55,14 @@ code:
 - 정보는 노트와 같은 양식입니다. 연결 목록은 앱이 색인에서 계산하고 사람이 적지 않습니다.
 - 분류를 바꿔도 노트 본문의 바이트는 그대로입니다.
 ### 결정
-- 2026-10-10 개념노트도 노트와 같은 머리줄과 저절로 저장을 쓴다(#46).
-- 2026-10-10 개념노트도 오른쪽 사이드바 하나(정보 | 기록)를 쓴다(#47).
-- 2026-11-04 편집할 때도 머리줄 버튼 자리는 그대로 두고 연필과 눈만 바꾼다(#370).
-- 2026-11-30 개념노트 정보를 문서 정보 하나의 양식으로 맞춘다: 분류 · 다른 이름은 접지 않고 목록 절은 접으며, 분류도 연필 뒤에 둔다(#836).
+- **개념노트도 노트와 같은 머리줄과 저절로 저장을 쓴다.** (2026-10-10)
+  - 출처: #46
+- **개념노트도 오른쪽 사이드바 하나(정보 | 기록)를 쓴다.** (2026-10-10)
+  - 출처: #47
+- **편집할 때도 머리줄 버튼 자리는 그대로 두고 연필과 눈만 바꾼다.** (2026-11-04)
+  - 출처: #370
+- **개념노트 정보를 문서 정보 하나의 양식으로 맞춘다: 분류 · 다른 이름은 접지 않고 목록 절은 접으며, 분류도 연필 뒤에 둔다.** (2026-11-30)
+  - 출처: #836
 
 <!-- en -->
 - The reading view is the default. "Edit" opens a live editor. There are three views: Source, Source | Preview, and Live.
@@ -85,7 +89,11 @@ code:
 - Info uses the same form as notes. The app computes the link lists from the index; nobody writes them.
 - Changing subjects leaves the bytes of the note body unchanged.
 ### Decisions
-- 2026-10-10 Concept notes use the same header row and automatic saving as notes (#46).
-- 2026-10-10 Concept notes use one right sidebar (Info | Records) (#47).
-- 2026-11-04 While the user edits, the header row buttons stay in place and only the pencil and the eye change (#370).
-- 2026-11-30 Concept note Info uses the one document form: subject and aliases do not fold, the list sections fold, and the subject also sits behind the pencil (#836).
+- **Concept notes use the same header row and automatic saving as notes.** (2026-10-10)
+  - Source: #46
+- **Concept notes use one right sidebar (Info | Records).** (2026-10-10)
+  - Source: #47
+- **While the user edits, the header row buttons stay in place and only the pencil and the eye change.** (2026-11-04)
+  - Source: #370
+- **Concept note Info uses the one document form: subject and aliases do not fold, the list sections fold, and the subject also sits behind the pencil.** (2026-11-30)
+  - Source: #836

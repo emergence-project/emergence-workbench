@@ -55,13 +55,19 @@ code:
 - 오른쪽 레일은 오른쪽 사이드바만 바꿉니다. 가운데에 열린 것은 그대로입니다.
 - 오른쪽 사이드바의 폭은 모든 화면이 하나를 씁니다.
 ### 결정
-- 2026-10-03 갈래 화면은 열어 두는 탭이 되지 않는다.
-- 2026-10-22 오른쪽 사이드바를 정보 · 기록 · 에이전트 패널로 둔다(#249).
-- 2026-10-29 왼쪽 사이드바 폭을 끌어 바꾼다(#313).
-- 2026-11-28 오른쪽 레일이 오른쪽 사이드바의 패널을 고른다(#783).
-- 2026-11-30 갈래 화면도 보는 동안 탭 바에 고른 탭 하나로 보인다(#811).
-- 2026-11-30 모든 왼쪽 사이드바에 목록 · 목차를 늘 두고, 오른쪽 사이드바도 끌어서 폭을 바꾼다(#819).
-- 2026-12-01 오른쪽 레일에 수정 검토 패널을 둔다(#925).
+- **갈래 화면은 열어 두는 탭이 되지 않는다.** (2026-10-03)
+- **오른쪽 사이드바를 정보 · 기록 · 에이전트 패널로 둔다.** (2026-10-22)
+  - 출처: #249
+- **왼쪽 사이드바 폭을 끌어 바꾼다.** (2026-10-29)
+  - 출처: #313
+- **오른쪽 레일이 오른쪽 사이드바의 패널을 고른다.** (2026-11-28)
+  - 출처: #783
+- **갈래 화면도 보는 동안 탭 바에 고른 탭 하나로 보인다.** (2026-11-30)
+  - 출처: #811
+- **모든 왼쪽 사이드바에 목록 · 목차를 늘 두고, 오른쪽 사이드바도 끌어서 폭을 바꾼다.** (2026-11-30)
+  - 출처: #819
+- **오른쪽 레일에 수정 검토 패널을 둔다.** (2026-12-01)
+  - 출처: #925
 
 <!-- en -->
 - The middle can split in two: the **main pane** (the chosen screen) and the **side pane** (a PDF or paper to view alongside). The layout is remembered per project.
@@ -94,10 +100,16 @@ code:
 - The right rail changes only the right sidebar. What is open in the middle stays.
 - All screens share one width for the right sidebar.
 ### Decisions
-- 2026-10-03 Section screens do not stay as tabs.
-- 2026-10-22 The right sidebar has Info, Records and Agent panels (#249).
-- 2026-10-29 The user drags the left sidebar to change its width (#313).
-- 2026-11-28 The right rail picks the panel of the right sidebar (#783).
-- 2026-11-30 Section screens also show as one selected tab in the tab bar while the user looks at them (#811).
-- 2026-11-30 Every left sidebar always has list and Contents, and the user drags the right sidebar to change its width too (#819).
-- 2026-12-01 The right rail gets an Edit review panel (#925).
+- **Section screens do not stay as tabs.** (2026-10-03)
+- **The right sidebar has Info, Records and Agent panels.** (2026-10-22)
+  - Source: #249
+- **The user drags the left sidebar to change its width.** (2026-10-29)
+  - Source: #313
+- **The right rail picks the panel of the right sidebar.** (2026-11-28)
+  - Source: #783
+- **Section screens also show as one selected tab in the tab bar while the user looks at them.** (2026-11-30)
+  - Source: #811
+- **Every left sidebar always has list and Contents, and the user drags the right sidebar to change its width too.** (2026-11-30)
+  - Source: #819
+- **The right rail gets an Edit review panel.** (2026-12-01)
+  - Source: #925

@@ -41,7 +41,7 @@ code:
 - 분류 나무는 3단계까지이고, 항목마다 분류는 1–3개입니다.
 - 지식 · 논문 · 그림은 분류 나무 하나를 함께 씁니다.
 ### 결정
-- 2026-10-08 첫 판(0.1.0)부터 분류를 공유 라이브러리의 `subjects.yaml` 나무로 둔다.
+- **첫 판(0.1.0)부터 분류를 공유 라이브러리의 `subjects.yaml` 나무로 둔다.** (2026-10-08)
 
 <!-- en -->
 - Subjects are the tree in the shared library's `subjects.yaml`, up to three levels.
@@ -63,4 +63,4 @@ code:
 - The subject tree has up to three levels, and each item has 1 to 3 subjects.
 - Knowledge, papers and figures share one subject tree.
 ### Decisions
-- 2026-10-08 From the first release (0.1.0), subjects are the `subjects.yaml` tree in the shared library.
+- **From the first release (0.1.0), subjects are the `subjects.yaml` tree in the shared library.** (2026-10-08)

@@ -39,7 +39,8 @@ code:
 ### 지킬 것
 - 노트와 개념노트는 같은 편집기를 씁니다.
 ### 결정
-- 2026-10-30 목록 밖에서는 Tab이 고른 줄을 두 칸씩 들여 쓴다(#316).
+- **목록 밖에서는 Tab이 고른 줄을 두 칸씩 들여 쓴다.** (2026-10-30)
+  - 출처: #316
 
 <!-- en -->
 - The app opens a note in the reading view. When the user clicks the pencil, the app opens the same editor as for concept notes.
@@ -61,4 +62,5 @@ code:
 ### Keep
 - Notes and concept notes use the same editor.
 ### Decisions
-- 2026-10-30 Outside a list, Tab indents the selected lines by two spaces (#316).
+- **Outside a list, Tab indents the selected lines by two spaces.** (2026-10-30)
+  - Source: #316

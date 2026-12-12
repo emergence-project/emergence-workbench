@@ -7,7 +7,8 @@ import { projectConceptRefs } from './noteList.js'
 import type { Registry } from './registry.js'
 
 export type { IdCount, ConceptBrief } from '@rw/core/contract/concepts'
-import type { IdCount, ConceptBrief } from '@rw/core/contract/concepts'
+import type { IdCount, ConceptBrief, SameName } from '@rw/core/contract/concepts'
+import { topicKey } from '@rw/core'
 
 const ofIds = (ids: string[]): IdCount => ({ count: ids.length, ids })
 
@@ -54,6 +55,7 @@ export function conceptChecks(registry: Registry, index: ConceptIndex, lib: stri
     changedAfterCheck: ofIds(used.filter((id) => states.get(id) === 'changed')),
     draftsToReview: { ...ofIds(drafts.map((i) => i.id)), concepts: [...new Set(drafts.map((i) => i.concept!))] },
     unreadFiles: index.unreadFiles(),
+    sameNames: sameNames(index),
   }
 }
 
@@ -68,4 +70,32 @@ export function conceptBrief(registry: Registry, index: ConceptIndex, lib: strin
       brokenLink: ofIds(issues.brokenLink), noSource: ofIds(issues.noSource), unknownCite: ofIds(issues.unknownCite),
     },
   }
+}
+
+/**
+ * 점검의 같은 이름 (명세 83): 두 노트 이상이 같은 이름 key를 가진 곳을 이름마다 묶는다.
+ * name은 비교용 key(소문자)가 아니라 노트에 적힌 글자 그대로다: 차례가 가장 앞선 노트의 제목 · 별칭 · 파일 이름 (「PG」가 「pg」로 보이지 않게).
+ */
+export function sameNames(index: ConceptIndex): SameName[] {
+  const out = new Map<string, SameName>()
+  index.refresh()
+  // rank: 제목 0 · 별칭 1 · 파일 이름 2. to는 [[그 이름]]이 여는 노트: ConceptIndex.resolve와 같은 질의
+  const rows = index.db.prepare(`SELECT m.key, m.rank, n.id, n.title, n.aliases, (SELECT id FROM names WHERE key = m.key ORDER BY rank LIMIT 1) AS "to" FROM names m JOIN notes n ON n.id = m.id
+    WHERE m.key IN (SELECT key FROM names GROUP BY key HAVING count(*) > 1) ORDER BY m.key, m.rank, n.id`).all() as { key: string; rank: number; id: string; title: string; aliases: string; to: string }[]
+  for (const r of rows) {
+    const g = out.get(r.key) ?? { name: written(r), to: r.to, notes: [] }
+    g.notes.push({ id: r.id, title: r.title, as: (['title', 'alias', 'id'] as const)[r.rank]! })
+    out.set(r.key, g)
+  }
+  return [...out.values()]
+}
+
+/** names 줄의 이름을 노트에 적힌 글자로: 제목 · 그 key의 별칭 · 파일 이름 */
+function written(r: { key: string; rank: number; id: string; title: string; aliases: string }): string {
+  if (r.rank === 0) return r.title
+  if (r.rank === 2) return r.id
+  let aliases: unknown
+  try { aliases = JSON.parse(r.aliases) } catch { aliases = [] }
+  const hit = Array.isArray(aliases) ? aliases.find((a): a is string => typeof a === 'string' && topicKey(a) === r.key) : undefined
+  return hit ?? r.key
 }

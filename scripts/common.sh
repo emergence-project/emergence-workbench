@@ -1,0 +1,34 @@
+# serve.sh · service.sh · install.sh · register-agents.sh · make-app.sh가 source하는 공용 함수 (12/12 공개 준비 4번 「설치 스크립트」).
+#   ko          화면에 낼 말을 한국어로 고를지: LC_ALL · LC_MESSAGES · LANG이 ko로 시작하면 1, 아니면 0(영어)
+#   say 한 영   한 줄을 그 말로 낸다.  msg 한 영  그 말을 돌려준다(목록에 담을 때)
+#   node22_dir  Node 22가 든 폴더를 찾는다: RW_NODE_BIN(서비스 등록 때 적어 둔 폴더) → 지금 PATH 차례 → Homebrew node@22.
+#               사용자의 nvm · fnm · volta · asdf · mise도 PATH에 있으면 잡힌다. 못 찾으면 1
+#   use_node22  찾은 폴더를 PATH 맨 앞에 둔다. 못 찾으면 PATH를 그대로 두고 1
+#   base_path   PATH를 사용자 폴더 → Homebrew · TeX → 시스템 폴더 차례로 고친다(겹친 것은 처음 하나만). launchd처럼 짧은 PATH에서도 Homebrew가 시스템 git 등보다 먼저
+
+ko() {
+  local l="${LC_ALL:-${LC_MESSAGES:-$LANG}}"
+  [[ "$l" == ko* ]]
+}
+say() { if ko; then print -r -- "$1"; else print -r -- "$2"; fi }
+msg() { if ko; then print -rn -- "$1"; else print -rn -- "$2"; fi }
+
+node22_dir() {
+  local d v
+  for d in ${RW_NODE_BIN:+$RW_NODE_BIN} ${(s.:.)PATH} /opt/homebrew/opt/node@22/bin /usr/local/opt/node@22/bin; do
+    [ -n "$d" ] && [ -x "$d/node" ] || continue
+    v="$("$d/node" -e 'process.stdout.write(process.versions.node.split(".")[0])' 2>/dev/null)"
+    [ "$v" = 22 ] && { print -r -- "$d"; return 0 }
+  done
+  return 1
+}
+
+use_node22() {
+  local d
+  d="$(node22_dir)" || return 1
+  export PATH="$d:$PATH"
+}
+
+base_path() { local -a mine sys=(/usr/bin /bin /usr/sbin /sbin); local d
+  for d in ${(s.:.)PATH}; do [ -n "$d" ] && (( ! ${sys[(Ie)$d]} )) && mine+=("$d"); done
+  path=($mine /opt/homebrew/bin /usr/local/bin /Library/TeX/texbin $sys); typeset -gU path; export PATH }

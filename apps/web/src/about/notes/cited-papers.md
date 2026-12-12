@@ -36,7 +36,8 @@ code:
 ### 지킬 것
 - 새 문헌노트는 Markdown입니다. 옛 `.tex` 문헌노트도 계속 열립니다.
 ### 결정
-- 2026-11-05 PDF가 없으면 찾아갈 링크를 보이고, 새 문헌노트는 Markdown으로 만든다(#373).
+- **PDF가 없으면 찾아갈 링크를 보이고, 새 문헌노트는 Markdown으로 만든다.** (2026-11-05)
+  - 출처: #373
 
 <!-- en -->
 - "Cited papers" shows the papers that the note cites. The app remembers for each note whether the panel is expanded.
@@ -58,4 +59,5 @@ code:
 ### Keep
 - New literature notes are Markdown. Old `.tex` literature notes still open.
 ### Decisions
-- 2026-11-05 Show a link to find a missing PDF, and make new literature notes in Markdown (#373).
+- **Show a link to find a missing PDF, and make new literature notes in Markdown.** (2026-11-05)
+  - Source: #373

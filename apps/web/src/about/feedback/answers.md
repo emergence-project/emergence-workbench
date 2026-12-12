@@ -52,15 +52,26 @@ code:
 - 시안을 빼도 원문 · 사용자의 답 · 코멘트와 전후 그림은 지우지 않습니다.
 - 재처리만 재처리 횟수로 셉니다.
 ### 결정
-- 2026-10-21 답 첫 줄은 정한 말 하나로 한다(#214).
-- 2026-10-28 피드백 답 · 기록에 적힌 주소를 눌러서 연다(#284).
-- 2026-11-10 승인과 진행을 가르는 기준을 적는다(#412).
-- 2026-11-19 피드백에서 시안을 본다: 작은 그림 · 크게 넘겨 보기 · html 새 창 · 그 자리에서 진행 · 논의(#484).
-- 2026-11-23 크게 본 시안 옆에 원문과 주고받은 대화를 보인다(#652). 까닭: 논의할 때 이력이 보이지 않았다.
-- 2026-11-23 크게 본 시안은 html이 있으면 html만 보인다(#656).
-- 2026-11-23 전후 그림과 시안을 한 창으로 본다(#661).
-- 2026-11-24 에이전트가 쓰지 않을 시안을 피드백 답에서 뺄 수 있다(#679).
-- 2026-11-30 처리 글의 주소를 어디서나 눌러 연다(#882). 까닭: 고친 이력과 크게 본 창 옆 대화에서는 눌리지 않았다.
+- **답 첫 줄은 정한 말 하나로 한다.** (2026-10-21)
+  - 출처: #214
+- **피드백 답 · 기록에 적힌 주소를 눌러서 연다.** (2026-10-28)
+  - 출처: #284
+- **승인과 진행을 가르는 기준을 적는다.** (2026-11-10)
+  - 출처: #412
+- **피드백에서 시안을 본다: 작은 그림 · 크게 넘겨 보기 · html 새 창 · 그 자리에서 진행 · 논의.** (2026-11-19)
+  - 출처: #484
+- **크게 본 시안 옆에 원문과 주고받은 대화를 보인다.** (2026-11-23)
+  - 까닭: 논의할 때 이력이 보이지 않았다.
+  - 출처: #652
+- **크게 본 시안은 html이 있으면 html만 보인다.** (2026-11-23)
+  - 출처: #656
+- **전후 그림과 시안을 한 창으로 본다.** (2026-11-23)
+  - 출처: #661
+- **에이전트가 쓰지 않을 시안을 피드백 답에서 뺄 수 있다.** (2026-11-24)
+  - 출처: #679
+- **처리 글의 주소를 어디서나 눌러 연다.** (2026-11-30)
+  - 까닭: 고친 이력과 크게 본 창 옆 대화에서는 눌리지 않았다.
+  - 출처: #882
 
 <!-- en -->
 - Feedback is handled by the kind the user picked when they left it (fix, question, suggestion). Agents do not change the kind.
@@ -93,12 +104,23 @@ code:
 - Taking a mockup off does not delete the original text, the user's answers, comments or the before/after pictures.
 - Only Revise counts as a revision.
 ### Decisions
-- 2026-10-21 The first line of an answer is one fixed phrase (#214).
-- 2026-10-28 Addresses in feedback answers and records open when clicked (#284).
-- 2026-11-10 Write down the line between Approve and Proceed (#412).
-- 2026-11-19 View mockups in feedback: small pictures, paging through them large, html in a new window, Proceed or Discuss in place (#484).
-- 2026-11-23 Show the original text and the conversation beside a large mockup (#652). Why: the history was not visible during a discussion.
-- 2026-11-23 A large mockup shows only the html when there is one (#656).
-- 2026-11-23 Before/after pictures and mockups open in one window (#661).
-- 2026-11-24 Mockups the agent will not use can be taken off feedback answers (#679).
-- 2026-11-30 Addresses in handling text open when clicked, everywhere (#882). Why: they were not clickable in the fix history or beside a large picture.
+- **The first line of an answer is one fixed phrase.** (2026-10-21)
+  - Source: #214
+- **Addresses in feedback answers and records open when clicked.** (2026-10-28)
+  - Source: #284
+- **Write down the line between Approve and Proceed.** (2026-11-10)
+  - Source: #412
+- **View mockups in feedback: small pictures, paging through them large, html in a new window, Proceed or Discuss in place.** (2026-11-19)
+  - Source: #484
+- **Show the original text and the conversation beside a large mockup.** (2026-11-23)
+  - Why: the history was not visible during a discussion.
+  - Source: #652
+- **A large mockup shows only the html when there is one.** (2026-11-23)
+  - Source: #656
+- **Before/after pictures and mockups open in one window.** (2026-11-23)
+  - Source: #661
+- **Mockups the agent will not use can be taken off feedback answers.** (2026-11-24)
+  - Source: #679
+- **Addresses in handling text open when clicked, everywhere.** (2026-11-30)
+  - Why: they were not clickable in the fix history or beside a large picture.
+  - Source: #882

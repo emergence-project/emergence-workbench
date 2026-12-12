@@ -10,12 +10,13 @@ import { pluginTools } from '../pluginTools.js'
 import { t } from '../i18n.js'
 import { writeStatusFor } from '../agentStatus.js'
 import type { RouteContext } from './context.js'
+import { outsideApp } from '../adminApp.js'
 
 export function registerPlugins(app: FastifyInstance, ctx: RouteContext): void {
   const list = () => ctx.opts.plugins ?? SERVER_PLUGINS
   const manifests = () => list().map((p) => p.manifest)
-  /** 공개판: 피드백을 관리자 중계로 보내는 앱 (관리자 앱이 아님, 화면 admin.ts와 같은 판별). 실험(LATER_IN_PUBLIC)을 켜지 못한다 */
-  const later = !!ctx.opts.feedbackRelay
+  /** 공개판: 바깥 앱 (관리자 앱이 아님, 화면 admin.ts와 같은 판별). 실험(LATER_IN_PUBLIC)을 켜지 못한다 */
+  const later = outsideApp(ctx.opts)
   const view = (): C.PluginsView => {
     const states = ctx.registry.plugins
     return {

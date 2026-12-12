@@ -74,16 +74,31 @@ code:
 - 다른 기기의 로그인 주소 · 코드는 서버에 보내는 알림과 서버 메모리에만 두고 개인 저장소의 device.yaml에는 적지 않습니다. 토큰은 그 기기 밖으로 나가지 않습니다. 다른 기기 로그인도 사람이 설정 화면에서만 겁니다(에이전트는 403).
 - 다른 기기 계정 빼기는 계정의 번호(id)로 가리키고, 번호는 그 기기가 알린 계정에만 있습니다(번호를 모르는 옛 버전의 기기에는 휴지통이 보이지 않습니다). 빼기는 사람이 설정 화면에서만 합니다. 에이전트(`x-rw-agent`)는 막고, 서버로 가는 길은 기기 열쇠로만 엽니다.
 ### 결정
-- 2026-11-16 Claude 계정을 여럿 두고 계정마다 한 번 로그인하며, 대화 종류마다 계정을 고르고, 처음 더한 계정은 중앙 · 피드백에 쓴다(#447).
-- 2026-11-20 Codex 계정도 같은 방식으로 두고, 새 대화에서도 계정을 고른다(#522).
-- 2026-12-01 더하기와 고르기를 설정 › 에이전트 › 계정 한 쪽에 두었다가, 같은 날 시안 「에이전트 설정 탭 넷」으로 더하기는 계정과 기기관리의 표 하나, 고르기는 대화 기본 설정으로 다시 나눈다(#885, #927).
-- 2026-12-01 대화 종류별 설정을 표 하나(계정 · 시작 권한 · 모델 · 노력 · 격리 · 직접 고름)로 하고, 하위 대화 · 기록 줄을 더하며 종류 판별을 하나로 한다(#933). 까닭: 시안 「에이전트 설정 탭 넷」 2절.
-- 2026-12-01 계정은 한 규칙(직접 고른 계정 → 대화 종류별 계정 → 이 컴퓨터)으로 정하고, 고르지 않은 열린 대화는 다음 차례부터 따라가며, 지금 도는 계정을 입력란에 늘 보이고, 설정 줄에 직접 고른 대화 수를 보인다(#901). 까닭: 피드백 「대화 종류별 계정이 이미 열린 대화에 적용되지 않고 화면은 적용된 것처럼 보임」.
-- 2026-12-01 대화가 도는 컴퓨터의 값을 쓰고 화면도 그 값을 보인다. 서버를 쓰는 맥은 서버의 계정 · 한도와 대화 종류별 계정, 이 컴퓨터의 계정, 다른 기기의 계정을 한 쪽에 보인다(시안 E8eUvtr1hE7hxxUf9vXzQz 4절)(#917). 까닭: 피드백 「에이전트 관리 방침을 고치는 방식이 너무 많다」.
-- 2026-12-02 다른 기기 계정은 로그아웃과 같은 길로 뺀다(서버에 걸어 두고 그 기기의 다음 알림 답으로, 빠진 것을 볼 때까지 다시 보냄). 로그인은 목표로 남긴다(#951).
-- 2026-12-02 다른 기기에 로그인하기: 추가 창의 기기 고르기와 줄의 「로그인」으로 걸고, 주소를 이 화면으로 받아 여기서 로그인하며(Claude 코드 붙여 넣기, Codex 기기 코드), 로그인 중에는 5초마다 알린다. 로그인이 풀린 계정도 표에 보인다(#953).
-- 2026-12-02 Claude가 5시간 값을 주지 않은 계정은 막대를 숨기지 않고 「5시간 — Claude가 알려 주지 않음」 한 줄로 보인다. 값을 받는 법은 그대로다(#998). 까닭: 피드백 「5시간 막대가 왜 없나」, 앱이 숨긴 것과 구별되게.
-- 2026-12-04 줄마다 손잡이를 두어 끌거나 ↑ ↓ 키로 옮기고, 순서는 이 브라우저에 남긴다(#1039). 까닭: 피드백 「표에서 순서를 조정할 수 있게」.
+- **Claude 계정을 여럿 두고 계정마다 한 번 로그인하며, 대화 종류마다 계정을 고르고, 처음 더한 계정은 중앙 · 피드백에 쓴다.** (2026-11-16)
+  - 출처: #447
+- **Codex 계정도 같은 방식으로 두고, 새 대화에서도 계정을 고른다.** (2026-11-20)
+  - 출처: #522
+- **더하기와 고르기를 설정 › 에이전트 › 계정 한 쪽에 두었다가, 같은 날 시안 「에이전트 설정 탭 넷」으로 더하기는 계정과 기기관리의 표 하나, 고르기는 대화 기본 설정으로 다시 나눈다.** (2026-12-01)
+  - 출처: #885, #927
+- **대화 종류별 설정을 표 하나(계정 · 시작 권한 · 모델 · 노력 · 격리 · 직접 고름)로 하고, 하위 대화 · 기록 줄을 더하며 종류 판별을 하나로 한다.** (2026-12-01)
+  - 까닭: 시안 「에이전트 설정 탭 넷」 2절.
+  - 출처: #933
+- **계정은 한 규칙(직접 고른 계정 → 대화 종류별 계정 → 이 컴퓨터)으로 정하고, 고르지 않은 열린 대화는 다음 차례부터 따라가며, 지금 도는 계정을 입력란에 늘 보이고, 설정 줄에 직접 고른 대화 수를 보인다.** (2026-12-01)
+  - 까닭: 피드백 「대화 종류별 계정이 이미 열린 대화에 적용되지 않고 화면은 적용된 것처럼 보임」.
+  - 출처: #901
+- **대화가 도는 컴퓨터의 값을 쓰고 화면도 그 값을 보인다. 서버를 쓰는 맥은 서버의 계정 · 한도와 대화 종류별 계정, 이 컴퓨터의 계정, 다른 기기의 계정을 한 쪽에 보인다(시안 E8eUvtr1hE7hxxUf9vXzQz 4절).** (2026-12-01)
+  - 까닭: 피드백 「에이전트 관리 방침을 고치는 방식이 너무 많다」.
+  - 출처: #917
+- **다른 기기 계정은 로그아웃과 같은 길로 뺀다(서버에 걸어 두고 그 기기의 다음 알림 답으로, 빠진 것을 볼 때까지 다시 보냄). 로그인은 목표로 남긴다.** (2026-12-02)
+  - 출처: #951
+- **다른 기기에 로그인하기: 추가 창의 기기 고르기와 줄의 「로그인」으로 걸고, 주소를 이 화면으로 받아 여기서 로그인하며(Claude 코드 붙여 넣기, Codex 기기 코드), 로그인 중에는 5초마다 알린다. 로그인이 풀린 계정도 표에 보인다.** (2026-12-02)
+  - 출처: #953
+- **Claude가 5시간 값을 주지 않은 계정은 막대를 숨기지 않고 「5시간 — Claude가 알려 주지 않음」 한 줄로 보인다. 값을 받는 법은 그대로다.** (2026-12-02)
+  - 까닭: 피드백 「5시간 막대가 왜 없나」, 앱이 숨긴 것과 구별되게.
+  - 출처: #998
+- **줄마다 손잡이를 두어 끌거나 ↑ ↓ 키로 옮기고, 순서는 이 브라우저에 남긴다.** (2026-12-04)
+  - 까닭: 피드백 「표에서 순서를 조정할 수 있게」.
+  - 출처: #1039
 <!-- en -->
 - **Adding accounts** (11/16): in the **Accounts per device** table of Settings › Agents › Agent accounts and devices (one row = one account on one device, 12/1 mockup "four agent settings tabs"), the ＋ Add account dialog at the bottom takes a kind (Claude subscription · Claude Console · Codex) and a name and opens the browser; sign in once and the app keeps that sign-in in a folder of its own, so it does not ask again (if the browser shows a code, enter it on that row). The default sign-in row is the account signed in to Claude Code on this computer (claude in the terminal); if it is not installed it shows the install command, and if nobody is signed in it shows how to sign in.
   - **Codex accounts** work the same way (11/20): sign in with ChatGPT in the browser (no code); each account has its own folder and gets a copy of this computer's Codex settings (config.toml). The default sign-in row also has "Switch account".
@@ -126,13 +141,28 @@ code:
 - Sign-in links and codes of other devices stay in device reports and the server's memory, never in the personal repository's device.yaml. Tokens never leave that device. Only a person starts a sign-in on another device, in Settings (agents get 403).
 - Removing an account on another device points at the account's id, which only accounts reported by that device carry (devices on older versions show no trash button). Only a person removes it, in Settings: agents (`x-rw-agent`) are refused, and the path to the server opens only with the device key.
 ### Decisions
-- 2026-11-16 Several Claude accounts, one sign-in per account, an account per conversation kind, and the first added account for Central and Feedback (#447).
-- 2026-11-20 Codex accounts work the same way, and an account can be picked in a new conversation too (#522).
-- 2026-12-01 Adding and choosing first moved to one page, Settings › Agents › Accounts; the same day the mockup "four agent settings tabs" split them again: adding is one table in Agent accounts and devices, choosing is in Conversation defaults (#885, #927).
-- 2026-12-01 Settings per conversation kind become one table (account, starting permission, model, effort, isolation, picked), with Sub-conversations and Records rows and one kind function (#933). Why: section 2 of the mockup "four agent settings tabs".
-- 2026-12-01 One rule decides the account (picked account → account per kind → this computer), open conversations without a pick follow from the next turn, the account in use always shows in the input box, and the settings row counts conversations on a picked account (#901). Why: feedback "the per-kind account did not apply to conversations already open, while the screen looked as if it did".
-- 2026-12-01 Use the values of the computer the conversation runs on, and show those. A Mac that uses a server shows the server's accounts, limits and per-kind accounts, this computer's accounts and other devices' accounts on one page (mockup E8eUvtr1hE7hxxUf9vXzQz section 4) (#917). Why: feedback "too many ways to change how agents are managed".
-- 2026-12-02 Accounts on other devices are removed the same way as sign-out (queued on the server, delivered in that device's next check-in reply, resent until the account is gone). Signing in there remains the goal (#951).
-- 2026-12-02 Signing in on another device: started from the device picker in the add dialog or "Sign in" in the row; the link comes to this page and the user signs in here (Claude: paste the code, Codex: device code), with 5-second reports while signing in. Signed-out accounts show in the table too (#953).
-- 2026-12-02 For an account where Claude gives no 5-hour value, the line "5 hours — not reported by Claude" shows instead of hiding the bar. How the values are read is unchanged (#998). Why: feedback "why is the 5-hour bar missing", and so it is not mistaken for the app hiding it.
-- 2026-12-04 Each row has a handle to drag or move with ↑ ↓, and the order stays in this browser (#1039). Why: feedback "let me change the order in the table".
+- **Several Claude accounts, one sign-in per account, an account per conversation kind, and the first added account for Central and Feedback.** (2026-11-16)
+  - Source: #447
+- **Codex accounts work the same way, and an account can be picked in a new conversation too.** (2026-11-20)
+  - Source: #522
+- **Adding and choosing first moved to one page, Settings › Agents › Accounts; the same day the mockup "four agent settings tabs" split them again: adding is one table in Agent accounts and devices, choosing is in Conversation defaults.** (2026-12-01)
+  - Source: #885, #927
+- **Settings per conversation kind become one table (account, starting permission, model, effort, isolation, picked), with Sub-conversations and Records rows and one kind function.** (2026-12-01)
+  - Why: section 2 of the mockup "four agent settings tabs".
+  - Source: #933
+- **One rule decides the account (picked account → account per kind → this computer), open conversations without a pick follow from the next turn, the account in use always shows in the input box, and the settings row counts conversations on a picked account.** (2026-12-01)
+  - Why: feedback "the per-kind account did not apply to conversations already open, while the screen looked as if it did".
+  - Source: #901
+- **Use the values of the computer the conversation runs on, and show those. A Mac that uses a server shows the server's accounts, limits and per-kind accounts, this computer's accounts and other devices' accounts on one page (mockup E8eUvtr1hE7hxxUf9vXzQz section 4).** (2026-12-01)
+  - Why: feedback "too many ways to change how agents are managed".
+  - Source: #917
+- **Accounts on other devices are removed the same way as sign-out (queued on the server, delivered in that device's next check-in reply, resent until the account is gone). Signing in there remains the goal.** (2026-12-02)
+  - Source: #951
+- **Signing in on another device: started from the device picker in the add dialog or "Sign in" in the row; the link comes to this page and the user signs in here (Claude: paste the code, Codex: device code), with 5-second reports while signing in. Signed-out accounts show in the table too.** (2026-12-02)
+  - Source: #953
+- **For an account where Claude gives no 5-hour value, the line "5 hours — not reported by Claude" shows instead of hiding the bar. How the values are read is unchanged.** (2026-12-02)
+  - Why: feedback "why is the 5-hour bar missing", and so it is not mistaken for the app hiding it.
+  - Source: #998
+- **Each row has a handle to drag or move with ↑ ↓, and the order stays in this browser.** (2026-12-04)
+  - Why: feedback "let me change the order in the table".
+  - Source: #1039

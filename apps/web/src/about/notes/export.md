@@ -47,7 +47,8 @@ code:
 - 컴파일과 내보내기는 노트 파일을 바꾸지 않습니다.
 - 프로젝트 전용 기호는 `workbench/macros.tex` 한 곳에 있습니다.
 ### 결정
-- 2026-10-10 앱의 서식에서 물리 전용 기호 머리말을 빼고, 기호는 프로젝트가 둔다(#30).
+- **앱의 서식에서 물리 전용 기호 머리말을 빼고, 기호는 프로젝트가 둔다.** (2026-10-10)
+  - 출처: #30
 
 <!-- en -->
 - At compile and export, the app makes the PDF with the LaTeX template of the project. The note file does not change.
@@ -70,4 +71,5 @@ code:
 - Compile and export do not change the note file.
 - Project-specific symbols are in one place, `workbench/macros.tex`.
 ### Decisions
-- 2026-10-10 Remove the physics-only symbol preamble from the app's template. The project keeps its symbols (#30).
+- **Remove the physics-only symbol preamble from the app's template. The project keeps its symbols.** (2026-10-10)
+  - Source: #30

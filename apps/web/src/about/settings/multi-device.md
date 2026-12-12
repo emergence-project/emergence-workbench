@@ -39,8 +39,10 @@ code: [apps/web/src/MultiDeviceSettings.tsx, apps/server/src/multiDevice.ts, app
 - 업데이트 전부터 쓰던 맥은 켜짐으로 시작합니다.
 - 로그인 열쇠는 컴퓨터마다 따로 둡니다.
 ### 결정
-- 2026-11-20 서버를 설정 안으로 옮긴다: 레일 아이콘을 빼고 설정 › 서버 › 기기로 둔다(#526).
-- 2026-12-02 새 설치는 맥 한 대 혼자 쓰기로 시작하고, 여러 기기 항목은 설정 › 고급 › 여러 기기로 쓰기에 모은다(#979, 사용자 결정 「기본은 맥 한 대 혼자 쓰기」).
+- **서버를 설정 안으로 옮긴다: 레일 아이콘을 빼고 설정 › 서버 › 기기로 둔다.** (2026-11-20)
+  - 출처: #526
+- **새 설치는 맥 한 대 혼자 쓰기로 시작하고, 여러 기기 항목은 설정 › 고급 › 여러 기기로 쓰기에 모은다.** (2026-12-02)
+  - 출처: #979, 사용자 결정 「기본은 맥 한 대 혼자 쓰기」
 
 <!-- en -->
 - **Use on several devices** is one switch on the first page of Settings › Advanced (formerly Devices). It is kept in `multiDevice` in this computer's `config.yaml`.
@@ -67,5 +69,7 @@ code: [apps/web/src/MultiDeviceSettings.tsx, apps/server/src/multiDevice.ts, app
 - A Mac used before the update starts with it on.
 - Sign-in keys stay on each computer.
 ### Decisions
-- 2026-11-20 The server moves into Settings: the rail icon goes, and it becomes Settings › Server › Devices (#526).
-- 2026-12-02 A new install starts as one computer on its own, and the several-device items gather in Settings › Advanced › Use on several devices (#979, user decision "by default one computer on its own").
+- **The server moves into Settings: the rail icon goes, and it becomes Settings › Server › Devices.** (2026-11-20)
+  - Source: #526
+- **A new install starts as one computer on its own, and the several-device items gather in Settings › Advanced › Use on several devices.** (2026-12-02)
+  - Source: #979, user decision "by default one computer on its own"

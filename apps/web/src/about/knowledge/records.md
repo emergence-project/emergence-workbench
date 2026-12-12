@@ -43,10 +43,14 @@ code:
 - 개념노트의 기록은 프로젝트 노트의 기록과 같은 모양과 같은 동작입니다.
 - 에이전트가 고친 곳은 수정 검토를 거칩니다.
 ### 결정
-- 2026-10-18 개념노트 기록을 프로젝트 기록과 같은 모양으로 맞춘다(#169).
-- 2026-11-06 개념노트에서 기록을 달면 닫힌 오른쪽 사이드바가 열린다(#377).
-- 2026-11-08 개념노트의 질문 · 지시도 에이전트 대화로 보내고, 오른쪽 사이드바에 「에이전트」 탭을 둔다(#382).
-- 2026-11-21 지시는 에이전트 입력란에서만 보내고, 기록에는 메모 · 할 일 · 질문만 남긴다(#627).
+- **개념노트 기록을 프로젝트 기록과 같은 모양으로 맞춘다.** (2026-10-18)
+  - 출처: #169
+- **개념노트에서 기록을 달면 닫힌 오른쪽 사이드바가 열린다.** (2026-11-06)
+  - 출처: #377
+- **개념노트의 질문 · 지시도 에이전트 대화로 보내고, 오른쪽 사이드바에 「에이전트」 탭을 둔다.** (2026-11-08)
+  - 출처: #382
+- **지시는 에이전트 입력란에서만 보내고, 기록에는 메모 · 할 일 · 질문만 남긴다.** (2026-11-21)
+  - 출처: #627
 
 <!-- en -->
 - "Records" in the right sidebar works like the records of a project note.
@@ -70,7 +74,11 @@ code:
 - Records on concept notes have the same look and the same behavior as records on project notes.
 - Changes made by an agent go through edit review.
 ### Decisions
-- 2026-10-18 Concept note records take the same form as project records (#169).
-- 2026-11-06 Attaching a record in a concept note opens a closed right sidebar (#377).
-- 2026-11-08 Questions and instructions on concept notes also go to agent conversations, with an "Agent" tab in the right sidebar (#382).
-- 2026-11-21 Instructions are sent only from the agent input box; records keep only memos, to-dos and questions (#627).
+- **Concept note records take the same form as project records.** (2026-10-18)
+  - Source: #169
+- **Attaching a record in a concept note opens a closed right sidebar.** (2026-11-06)
+  - Source: #377
+- **Questions and instructions on concept notes also go to agent conversations, with an "Agent" tab in the right sidebar.** (2026-11-08)
+  - Source: #382
+- **Instructions are sent only from the agent input box; records keep only memos, to-dos and questions.** (2026-11-21)
+  - Source: #627

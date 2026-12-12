@@ -51,9 +51,12 @@ code:
 - ⌘K는 개념노트 편집기의 명령 메뉴입니다. 검색에 쓰지 않습니다.
 - 「/」 키는 글을 쓰는 중에는 검색을 열지 않습니다.
 ### 결정
-- 2026-11-04 검색 창이 소개 글도 찾는다(#367).
-- 2026-11-09 지식 첫 화면 맨 위에 논문과 같은 찾기 입력란을 둔다(#409).
-- 2026-11-29 전역 검색이 기록을 글 · 인용 · 답으로 찾고, 「보관 포함」으로 보관한 기록도 찾는다(#808).
+- **검색 창이 소개 글도 찾는다.** (2026-11-04)
+  - 출처: #367
+- **지식 첫 화면 맨 위에 논문과 같은 찾기 입력란을 둔다.** (2026-11-09)
+  - 출처: #409
+- **전역 검색이 기록을 글 · 인용 · 답으로 찾고, 「보관 포함」으로 보관한 기록도 찾는다.** (2026-11-29)
+  - 출처: #808
 
 <!-- en -->
 - Search opens from any screen. The "/" key opens it too when the user is not typing. On the Knowledge home, "/" goes to that screen's search box instead.
@@ -84,6 +87,9 @@ code:
 - ⌘K is the command menu in the concept note editor. Do not use it for search.
 - The "/" key does not open search while the user types.
 ### Decisions
-- 2026-11-04 The search dialog finds About text too (#367).
-- 2026-11-09 The Knowledge home gets the same search box at the top as Papers (#409).
-- 2026-11-29 Global search finds records by text, quote and answers, and finds archived records with "Include archived" (#808).
+- **The search dialog finds About text too.** (2026-11-04)
+  - Source: #367
+- **The Knowledge home gets the same search box at the top as Papers.** (2026-11-09)
+  - Source: #409
+- **Global search finds records by text, quote and answers, and finds archived records with "Include archived".** (2026-11-29)
+  - Source: #808

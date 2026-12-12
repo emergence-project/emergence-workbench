@@ -54,15 +54,25 @@ code:
 - 피드백은 앱 저장소가 아니라 개인 저장소에 쌓습니다. 그래서 앱 업데이트와 부딪히지 않습니다.
 - 그림은 부위를 누를 때가 아니라 등록할 때 찍습니다. 그래서 입력 창이 바로 뜹니다.
 ### 결정
-- 2026-10-21 적던 글을 아래 띠에서 이어 쓰고, 그림은 등록할 때 찍는다(#212).
-- 2026-10-21 적던 글을 여러 개 두고 목록에서 고른다(#225).
-- 2026-10-22 유형 고르기와 등록을 늘 한 줄에 두고, 공개 저장소의 GitHub로 보내기는 뺀다(#247).
-- 2026-11-05 그림에서 고르기 상자가 빈 칸으로 찍히지 않게 한다(#372).
-- 2026-11-21 같은 부위를 다시 누르면 적던 글이 열린다(#594).
-- 2026-11-23 작업 화면 패널의 부위 이름을 사이드바가 아니라 「패널」로 한다(#647).
-- 2026-11-30 화면 고르기를 하나로 한다: 대화 입력란에 피드백과 같은 도구, 고른 뒤 「열린 대화에 붙이기」(#850).
-- 2026-12-01 입력란 아래에 같은 목록을 한 번 더 그리던 미리보기를 없앤다(#903). 까닭: 입력란이 목록을 바로 보이게 된 뒤로 같은 글을 두 번 보였다.
-- 2026-12-02 프로젝트 밖 화면에서도 「열린 대화에 붙이기」가 열린 대화의 입력란에 붙인다(#999).
+- **적던 글을 아래 띠에서 이어 쓰고, 그림은 등록할 때 찍는다.** (2026-10-21)
+  - 출처: #212
+- **적던 글을 여러 개 두고 목록에서 고른다.** (2026-10-21)
+  - 출처: #225
+- **유형 고르기와 등록을 늘 한 줄에 두고, 공개 저장소의 GitHub로 보내기는 뺀다.** (2026-10-22)
+  - 출처: #247
+- **그림에서 고르기 상자가 빈 칸으로 찍히지 않게 한다.** (2026-11-05)
+  - 출처: #372
+- **같은 부위를 다시 누르면 적던 글이 열린다.** (2026-11-21)
+  - 출처: #594
+- **작업 화면 패널의 부위 이름을 사이드바가 아니라 「패널」로 한다.** (2026-11-23)
+  - 출처: #647
+- **화면 고르기를 하나로 한다: 대화 입력란에 피드백과 같은 도구, 고른 뒤 「열린 대화에 붙이기」.** (2026-11-30)
+  - 출처: #850
+- **입력란 아래에 같은 목록을 한 번 더 그리던 미리보기를 없앤다.** (2026-12-01)
+  - 까닭: 입력란이 목록을 바로 보이게 된 뒤로 같은 글을 두 번 보였다.
+  - 출처: #903
+- **프로젝트 밖 화면에서도 「열린 대화에 붙이기」가 열린 대화의 입력란에 붙인다.** (2026-12-02)
+  - 출처: #999
 
 <!-- en -->
 - Turn on feedback mode and click a part of the screen to leave feedback. Feedback mode works while a dialog (such as Register project, search or quick memo) is open, and the user can leave feedback on parts inside the dialog.
@@ -96,12 +106,22 @@ code:
 - Feedback is kept in the personal repository, not the app repository. So it never collides with an app update.
 - The picture is taken when the user submits, not when they click a part. So the input box opens at once.
 ### Decisions
-- 2026-10-21 Continue drafts from the bottom bar, and take the picture when the user submits (#212).
-- 2026-10-21 Keep several drafts and pick one from a list (#225).
-- 2026-10-22 Keep the kind picker and Submit on one line, and drop sending to GitHub in the public repository (#247).
-- 2026-11-05 Select boxes no longer come out blank in the picture (#372).
-- 2026-11-21 Clicking the same part again opens the draft (#594).
-- 2026-11-23 A part in the work area is named "Pane", not a sidebar (#647).
-- 2026-11-30 One way to pick on screen: the chat input has the same tool as feedback, and after picking the user can "Attach to the open chat" (#850).
-- 2026-12-01 Remove the preview that drew the same list again below the input (#903). Why: once the input itself showed the list, the same text showed twice.
-- 2026-12-02 On screens outside a project, "Attach to the open chat" also attaches to the input of the open conversation (#999).
+- **Continue drafts from the bottom bar, and take the picture when the user submits.** (2026-10-21)
+  - Source: #212
+- **Keep several drafts and pick one from a list.** (2026-10-21)
+  - Source: #225
+- **Keep the kind picker and Submit on one line, and drop sending to GitHub in the public repository.** (2026-10-22)
+  - Source: #247
+- **Select boxes no longer come out blank in the picture.** (2026-11-05)
+  - Source: #372
+- **Clicking the same part again opens the draft.** (2026-11-21)
+  - Source: #594
+- **A part in the work area is named "Pane", not a sidebar.** (2026-11-23)
+  - Source: #647
+- **One way to pick on screen: the chat input has the same tool as feedback, and after picking the user can "Attach to the open chat".** (2026-11-30)
+  - Source: #850
+- **Remove the preview that drew the same list again below the input.** (2026-12-01)
+  - Why: once the input itself showed the list, the same text showed twice.
+  - Source: #903
+- **On screens outside a project, "Attach to the open chat" also attaches to the input of the open conversation.** (2026-12-02)
+  - Source: #999

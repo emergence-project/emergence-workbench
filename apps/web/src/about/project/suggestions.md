@@ -64,20 +64,42 @@ code:
 - 의견은 그 제안을 만든 에이전트 대화로 갑니다. 기록에는 답을 기다리지 않는 메모로만 남깁니다(대화가 없을 때의 질문 기록은 빼고).
 - 제안을 만든 대화와 다시 제안 상태는 이 컴퓨터의 앱 설정 폴더에 적습니다. 연구 저장소의 파일은 바꾸지 않습니다.
 ### 결정
-- 2026-11-16 에이전트가 사용자의 문단을 고치면 바로 바꾸지 않고 제안으로 남긴다(#445).
-- 2026-11-23 사용자의 문단을 고친 제안이 기록의 「고친 곳 검토」에도 보이게 한다(#639).
-- 2026-12-01 개념노트에서도 사용자가 쓴 문단의 고침을 제안으로 남긴다(#888, 「개념노트 초안 검토」).
-- 2026-12-01 누가 쓴 문단인지 모르면 에이전트의 고침을 제안으로 남긴다(#904). 그 전에는 모두 바로 고쳤다.
-- 2026-12-01 본문에는 하이라이트와 「제안 n」 태그만 두고, 자세히는 오른쪽 「수정 검토」 패널의 판단 카드로 본다(#920, 「카드 통일」). 까닭: 그 전에는 문단 밑에 카드가 끼어 본문이 길어졌다.
-- 2026-12-01 제안은 오른쪽 레일 「수정 검토」 패널에서 승인 · 거절하고, 받기 · 버리기를 승인 · 거절로 바꾼다(#925).
-- 2026-12-01 제안에 보낸 의견은 그 제안을 만든 에이전트 대화로 간다(#928, 사용자 결정). 까닭: 첫 판은 새로 띄운 한 번짜리 실행이 고쳐 써서, Codex가 만든 제안도 claude가 고치고 쓴 이가 바뀌었다.
-- 2026-12-03 「다시 제안 중」과 실패 까닭이 앱을 다시 켜도 남는다(#1011).
-- 2026-12-08 대화로 보낸 의견을 프로젝트 기록에도 메모 종류로 남긴다(#928, 사용자 결정). 까닭: 의견이 대화에만 있어 기록에서 찾을 수 없었다. 메모는 답을 기다리지 않아 다른 에이전트가 답하지 않는다.
-- 2026-12-08 제안의 의견은 그 제안을 만든 대화가 고친다. 그 대화가 정한 시간 안에 맡지 않으면 맡음이 풀려 이 컴퓨터의 한 번짜리 실행이 맡는다(#928, 사용자 결정). 까닭: 일하는 중이거나 멈춘 대화에 간 의견이 끝없이 기다렸다. 중앙 대화는 노트를 고치지 못해 제안을 만들지 않는다. 다른 컴퓨터의 대화에 의견을 넘기는 길은 아직 없어 지금처럼 한 번짜리 실행이 맡는다.
-- 2026-12-08 에이전트 대화의 노트 고침 줄은 그 대화가 진행 중일 때만 제안 카드를 두고, 아니면 「수정 검토에서 보기 ›」 한 줄로 둔다(#925, 사용자 결정). 까닭: 끝난 대화에 남은 카드는 그 대화와 상관없이 정할 것이라 수정 검토에 모아 본다.
-- 2026-12-09 「진행 중」은 보관하지 않은 대화다. 보관한 대화에서만 카드 대신 「수정 검토에서 보기 ›」 한 줄을 둔다(#925, 사용자 결정). 까닭: 쉬는 대화도 이어 말할 수 있어 대화에서 바로 답하는 편이 낫다.
-- 2026-12-09 맡을 시간은 늘 30분이다(#928, 사용자 결정). 까닭: 제안마다 다른 시간을 정할 쓰임이 없었다.
-- 2026-12-09 시간이 지나면 그 대화에서 의견을 거두고 거둔 까닭을 한 줄 남긴다. 거두지 못하면 한 번짜리 실행을 시작하지 않는다(#928, 사용자 결정). 까닭: 대화와 한 번짜리 실행이 같은 제안을 두 번 고치지 않게 한다.
+- **에이전트가 사용자의 문단을 고치면 바로 바꾸지 않고 제안으로 남긴다.** (2026-11-16)
+  - 출처: #445
+- **사용자의 문단을 고친 제안이 기록의 「고친 곳 검토」에도 보이게 한다.** (2026-11-23)
+  - 출처: #639
+- **개념노트에서도 사용자가 쓴 문단의 고침을 제안으로 남긴다.** (2026-12-01)
+  - 출처: #888, 「개념노트 초안 검토」
+- **누가 쓴 문단인지 모르면 에이전트의 고침을 제안으로 남긴다. 그 전에는 모두 바로 고쳤다.** (2026-12-01)
+  - 출처: #904
+- **본문에는 하이라이트와 「제안 n」 태그만 두고, 자세히는 오른쪽 「수정 검토」 패널의 판단 카드로 본다.** (2026-12-01)
+  - 까닭: 그 전에는 문단 밑에 카드가 끼어 본문이 길어졌다.
+  - 출처: #920, 「카드 통일」
+- **제안은 오른쪽 레일 「수정 검토」 패널에서 승인 · 거절하고, 받기 · 버리기를 승인 · 거절로 바꾼다.** (2026-12-01)
+  - 출처: #925
+- **제안에 보낸 의견은 그 제안을 만든 에이전트 대화로 간다.** (2026-12-01)
+  - 까닭: 첫 판은 새로 띄운 한 번짜리 실행이 고쳐 써서, Codex가 만든 제안도 claude가 고치고 쓴 이가 바뀌었다.
+  - 출처: #928, 사용자 결정
+- **「다시 제안 중」과 실패 까닭이 앱을 다시 켜도 남는다.** (2026-12-03)
+  - 출처: #1011
+- **대화로 보낸 의견을 프로젝트 기록에도 메모 종류로 남긴다.** (2026-12-08)
+  - 까닭: 의견이 대화에만 있어 기록에서 찾을 수 없었다. 메모는 답을 기다리지 않아 다른 에이전트가 답하지 않는다.
+  - 출처: #928, 사용자 결정
+- **제안의 의견은 그 제안을 만든 대화가 고친다. 그 대화가 정한 시간 안에 맡지 않으면 맡음이 풀려 이 컴퓨터의 한 번짜리 실행이 맡는다.** (2026-12-08)
+  - 까닭: 일하는 중이거나 멈춘 대화에 간 의견이 끝없이 기다렸다. 중앙 대화는 노트를 고치지 못해 제안을 만들지 않는다. 다른 컴퓨터의 대화에 의견을 넘기는 길은 아직 없어 지금처럼 한 번짜리 실행이 맡는다.
+  - 출처: #928, 사용자 결정
+- **에이전트 대화의 노트 고침 줄은 그 대화가 진행 중일 때만 제안 카드를 두고, 아니면 「수정 검토에서 보기 ›」 한 줄로 둔다.** (2026-12-08)
+  - 까닭: 끝난 대화에 남은 카드는 그 대화와 상관없이 정할 것이라 수정 검토에 모아 본다.
+  - 출처: #925, 사용자 결정
+- **「진행 중」은 보관하지 않은 대화다. 보관한 대화에서만 카드 대신 「수정 검토에서 보기 ›」 한 줄을 둔다.** (2026-12-09)
+  - 까닭: 쉬는 대화도 이어 말할 수 있어 대화에서 바로 답하는 편이 낫다.
+  - 출처: #925, 사용자 결정
+- **맡을 시간은 늘 30분이다.** (2026-12-09)
+  - 까닭: 제안마다 다른 시간을 정할 쓰임이 없었다.
+  - 출처: #928, 사용자 결정
+- **시간이 지나면 그 대화에서 의견을 거두고 거둔 까닭을 한 줄 남긴다. 거두지 못하면 한 번짜리 실행을 시작하지 않는다.** (2026-12-09)
+  - 까닭: 대화와 한 번짜리 실행이 같은 제안을 두 번 고치지 않게 한다.
+  - 출처: #928, 사용자 결정
 
 <!-- en -->
 - When an agent changes a note through the app (MCP or a change request), a paragraph the user wrote does not change at once. The change stays as a suggestion. A paragraph the user wrote is one whose last editor in git history is the user, and text not yet pushed counts too. A paragraph an agent wrote changes at once and goes to the edit review table.
@@ -120,17 +142,39 @@ code:
 - A comment goes to the agent conversation that made the suggestion. In the records it is kept only as a memo that waits for no answer (apart from the question record used when there is no conversation).
 - The conversation that made a suggestion and the state of a new suggestion are written in the app settings folder of this computer. Files in the research repository do not change.
 ### Decisions
-- 2026-11-16 When an agent changes the user's paragraph, do not change it at once; keep it as a suggestion (#445).
-- 2026-11-23 Show suggestions on the user's paragraphs in "Review changes" of the record too (#639).
-- 2026-12-01 Keep changes to paragraphs the user wrote as suggestions in concept notes too (#888, "concept note draft review").
-- 2026-12-01 When the author of a paragraph is not known, keep the agent's change as a suggestion (#904). Before, every change was made at once.
-- 2026-12-01 The body shows only a highlight and a "Suggestion n" tag, and the details are decision cards in the right "Edit review" panel (#920, "one card design"). Reason: before, a card sat under the paragraph and made the body long.
-- 2026-12-01 Approve or reject suggestions in the "Edit review" panel of the right rail, and rename Accept · Discard to Approve · Reject (#925).
-- 2026-12-01 A comment on a suggestion goes to the agent conversation that made it (#928, the user's decision). Reason: in the first version a new one-time run rewrote it, so claude rewrote even suggestions Codex had made, and the author changed.
-- 2026-12-03 "Suggesting again" and the reasons for failures stay after the app restarts (#1011).
-- 2026-12-08 A comment sent to the conversation is also kept as a memo in the project records (#928, the user's decision). Reason: the comment was only in the conversation and could not be found in the records. A memo waits for no answer, so no other agent answers it.
-- 2026-12-08 The conversation that made a suggestion revises it after a comment. If it does not take the comment within the set time, the claim is released and a one-time run on this computer takes it (#928, the user's decision). Reason: a comment sent to a busy or stopped conversation waited without end. The central conversation cannot edit notes, so it makes no suggestions. There is no path yet to pass a comment to a conversation on another computer, so a one-time run takes it as before.
-- 2026-12-08 A note-edit row in an agent conversation shows suggestion cards only while that conversation is in progress; otherwise it shows one line "Open in edit review ›" (#925, the user's decision). Reason: cards left in an ended conversation are decisions that no longer depend on it, so they are gathered in edit review.
-- 2026-12-09 "In progress" means a conversation that is not archived. Only an archived conversation shows the line "Open in edit review ›" instead of cards (#925, the user's decision). Reason: an idle conversation can still be continued, so answering right there is better.
-- 2026-12-09 The time to take a comment is always 30 minutes (#928, the user's decision). Reason: there was no use for a different time per suggestion.
-- 2026-12-09 When the time passes, the app withdraws the comment from that conversation and leaves one line saying why. If it cannot withdraw it, it does not start the one-time run (#928, the user's decision). Reason: the conversation and the one-time run must not revise the same suggestion twice.
+- **When an agent changes the user's paragraph, do not change it at once; keep it as a suggestion.** (2026-11-16)
+  - Source: #445
+- **Show suggestions on the user's paragraphs in "Review changes" of the record too.** (2026-11-23)
+  - Source: #639
+- **Keep changes to paragraphs the user wrote as suggestions in concept notes too.** (2026-12-01)
+  - Source: #888, "concept note draft review"
+- **When the author of a paragraph is not known, keep the agent's change as a suggestion. Before, every change was made at once.** (2026-12-01)
+  - Source: #904
+- **The body shows only a highlight and a "Suggestion n" tag, and the details are decision cards in the right "Edit review" panel.** (2026-12-01)
+  - Why: before, a card sat under the paragraph and made the body long.
+  - Source: #920, "one card design"
+- **Approve or reject suggestions in the "Edit review" panel of the right rail, and rename Accept · Discard to Approve · Reject.** (2026-12-01)
+  - Source: #925
+- **A comment on a suggestion goes to the agent conversation that made it.** (2026-12-01)
+  - Why: in the first version a new one-time run rewrote it, so claude rewrote even suggestions Codex had made, and the author changed.
+  - Source: #928, the user's decision
+- **"Suggesting again" and the reasons for failures stay after the app restarts.** (2026-12-03)
+  - Source: #1011
+- **A comment sent to the conversation is also kept as a memo in the project records.** (2026-12-08)
+  - Why: the comment was only in the conversation and could not be found in the records. A memo waits for no answer, so no other agent answers it.
+  - Source: #928, the user's decision
+- **The conversation that made a suggestion revises it after a comment. If it does not take the comment within the set time, the claim is released and a one-time run on this computer takes it.** (2026-12-08)
+  - Why: a comment sent to a busy or stopped conversation waited without end. The central conversation cannot edit notes, so it makes no suggestions. There is no path yet to pass a comment to a conversation on another computer, so a one-time run takes it as before.
+  - Source: #928, the user's decision
+- **A note-edit row in an agent conversation shows suggestion cards only while that conversation is in progress; otherwise it shows one line "Open in edit review ›".** (2026-12-08)
+  - Why: cards left in an ended conversation are decisions that no longer depend on it, so they are gathered in edit review.
+  - Source: #925, the user's decision
+- **"In progress" means a conversation that is not archived. Only an archived conversation shows the line "Open in edit review ›" instead of cards.** (2026-12-09)
+  - Why: an idle conversation can still be continued, so answering right there is better.
+  - Source: #925, the user's decision
+- **The time to take a comment is always 30 minutes.** (2026-12-09)
+  - Why: there was no use for a different time per suggestion.
+  - Source: #928, the user's decision
+- **When the time passes, the app withdraws the comment from that conversation and leaves one line saying why. If it cannot withdraw it, it does not start the one-time run.** (2026-12-09)
+  - Why: the conversation and the one-time run must not revise the same suggestion twice.
+  - Source: #928, the user's decision

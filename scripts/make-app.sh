@@ -4,6 +4,7 @@
 # 설치 전체(서비스 · Dock · 에이전트 등록)는 scripts/install.sh가 이 파일을 부른다.
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
+source "${${(%):-%x}:A:h}/common.sh"  # say: 화면 말이 한국어면 한국어, 아니면 영어
 APP="$HOME/Applications/Emergence Workbench.app"
 OLD="$HOME/Applications/연구 작업대.app"   # 10/21 전 이름
 WORK="$(mktemp -d)"
@@ -43,9 +44,9 @@ for f in "$HOME/Desktop"/*(N@); do
   t="$(readlink "$f")"
   if [ "$t" = "$OLD" ] || [ "$t" = "$APP" ]; then ln -sfn "$APP" "$f"; linked="$f"; fi
 done
-if [ -d "$OLD" ]; then "$LSREGISTER" -u "$OLD" 2>/dev/null || true; rm -rf "$OLD"; echo "예전 실행기를 지움: $OLD"; fi
+if [ -d "$OLD" ]; then "$LSREGISTER" -u "$OLD" 2>/dev/null || true; rm -rf "$OLD"; say "예전 실행기를 지움: $OLD" "Removed the old launcher: $OLD"; fi
 
 # 4. 바탕화면 바로가기 (이미 이 앱을 가리키는 것이 있으면 그것을 둔다)
 [ -n "$linked" ] || { linked="$HOME/Desktop/Emergence Workbench"; ln -sfn "$APP" "$linked"; }
-echo "만듦: $APP"
-echo "바로가기: $linked"
+say "만듦: $APP" "Made: $APP"
+say "바로가기: $linked" "Shortcut: $linked"

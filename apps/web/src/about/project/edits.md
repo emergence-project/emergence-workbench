@@ -49,10 +49,14 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
 - 「승인」은 파일을 바꾸지 않습니다. 「되돌리기」는 그 부분만 수정 전 글로 돌립니다.
 - 사용자가 확인한 노트는 에이전트가 바로 쓰지 않습니다.
 ### 결정
-- 2026-10-21 요약 줄에 「에이전트가 적은 고친 까닭」 이름표를 달고, 변경사항의 이유와 겹치는 줄은 뺀다(#215).
-- 2026-10-31 고친 이유는 변경사항 아래 표 폭 한 줄로 보인다(#351).
-- 2026-11-23 에이전트가 적은 고친 까닭을 변경사항 표 안 첫 줄로 옮긴다(#645).
-- 2026-11-30 노트 이름 옆 열기 아이콘을 뺀다. 상자 밖 화살표는 앱 밖으로 나갈 때만 쓴다(#865).
+- **요약 줄에 「에이전트가 적은 고친 까닭」 이름표를 달고, 변경사항의 이유와 겹치는 줄은 뺀다.** (2026-10-21)
+  - 출처: #215
+- **고친 이유는 변경사항 아래 표 폭 한 줄로 보인다.** (2026-10-31)
+  - 출처: #351
+- **에이전트가 적은 고친 까닭을 변경사항 표 안 첫 줄로 옮긴다.** (2026-11-23)
+  - 출처: #645
+- **노트 이름 옆 열기 아이콘을 뺀다. 상자 밖 화살표는 앱 밖으로 나갈 때만 쓴다.** (2026-11-30)
+  - 출처: #865
 
 <!-- en -->
 - "Edit review" collects, note by note, the changes agents made to the notes of this project. Select a note to see the before and after of each change (paragraph) in it. Changed words are painted, and the user can unfold the paragraphs before and after.
@@ -78,7 +82,11 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
 - "Approve" does not change the file. "Revert" returns only that part to the text before the change.
 - An agent does not write directly to a note the user has confirmed.
 ### Decisions
-- 2026-10-21 Label the summary row "Why the agent changed it", and drop rows that repeat the reasons of the changes (#215).
-- 2026-10-31 Show the reason as one line across the width under the change (#351).
-- 2026-11-23 Move the agent's reason for the change into the first row of the change table (#645).
-- 2026-11-30 Remove the open icon next to the note name. The arrow out of a box is only for leaving the app (#865).
+- **Label the summary row "Why the agent changed it", and drop rows that repeat the reasons of the changes.** (2026-10-21)
+  - Source: #215
+- **Show the reason as one line across the width under the change.** (2026-10-31)
+  - Source: #351
+- **Move the agent's reason for the change into the first row of the change table.** (2026-11-23)
+  - Source: #645
+- **Remove the open icon next to the note name. The arrow out of a box is only for leaving the app.** (2026-11-30)
+  - Source: #865

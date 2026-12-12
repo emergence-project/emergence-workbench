@@ -40,8 +40,28 @@ before(() => {
   // 가짜 gh: FAKE_GH=fail이면 실패, 아니면 --state에 맞는 JSON
   fs.writeFileSync(path.join(tmp, 'open.json'), JSON.stringify(OPEN))
   fs.writeFileSync(path.join(tmp, 'merged.json'), JSON.stringify(MERGED))
+  // GraphQL을 막은 곳(FAKE_GH=graphql)에서 REST로 받는 것
+  fs.writeFileSync(path.join(tmp, 'rest-open.json'), JSON.stringify([
+    { number: 21, title: 'REST 실패한 PR', head: { ref: 'e', sha: 'bad1' }, auto_merge: { merge_method: 'squash' } },
+    { number: 22, title: 'REST 검사 못 받은 PR', head: { ref: 'f', sha: 'gone' }, auto_merge: null },
+  ]))
+  fs.writeFileSync(path.join(tmp, 'checks.json'), JSON.stringify({ check_runs: [{ status: 'completed', conclusion: 'success' }, { status: 'completed', conclusion: 'failure' }] }))
+  fs.writeFileSync(path.join(tmp, 'rest-closed.json'), JSON.stringify([
+    { number: 31, title: '닫기만 한 것', merged_at: null },
+    { number: 32, title: 'REST 합친 것', merged_at: '2026-12-10T00:00:00Z' },
+  ]))
   fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 if [ "$FAKE_GH" = fail ]; then echo "error connecting to api.github.com" >&2; exit 1; fi
+if [ "$FAKE_GH" = graphql ]; then
+  case "$*" in
+    "pr "*) echo "HTTP 403: GitHub GraphQL is not available" >&2; exit 1;;
+    *"/commits/gone/"*) echo "HTTP 404: Not Found" >&2; exit 1;;
+    *"/check-runs"*) cat "${tmp}/checks.json";;
+    *"state=open"*) cat "${tmp}/rest-open.json";;
+    *) cat "${tmp}/rest-closed.json";;
+  esac
+  exit 0
+fi
 case "$*" in *"--state open"*) cat "${tmp}/open.json";; *) cat "${tmp}/merged.json";; esac
 `, { mode: 0o755 })
 })
@@ -103,4 +123,14 @@ test('출력은 60줄을 넘지 않는다', () => {
     assert.equal(lines.length, 60)
     assert.match(String(lines.at(-1)), /줄 줄임/)
   } finally { for (const f of many) fs.rmSync(f) }
+})
+
+test('GraphQL을 막은 곳에서는 REST로 열린 PR · CI · 합친 PR을 받는다', () => {
+  const out = run({ gh: 'graphql' })
+  const open = section(out, '열린 PR')
+  assert.match(open, /#21 REST 실패한 PR · `e` · CI 실패 · 자동 합치기/)
+  assert.match(open, /#22 REST 검사 못 받은 PR · `f` · CI 받지 못함\n/)
+  const merged = section(out, '최근 합친 PR')
+  assert.match(merged, /^- #32 REST 합친 것 · 2026-12-10/m)
+  assert.doesNotMatch(merged, /#31|로컬 기록/)
 })

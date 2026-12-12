@@ -40,9 +40,12 @@ code:
 - 두 컴퓨터가 같은 라이브러리를 받아도 앱은 옛 정리를 한 번만 옮깁니다.
 - 앱은 옛 파일을 지우지 않고 보관합니다. 읽지 못한 옛 파일은 제자리에 둡니다.
 ### 결정
-- 2026-11-29 논문 정리를 기록으로 합친다. 출처: 사용자 결정 「논문 정리를 기록으로」.
-- 2026-11-30 연 논문의 정리를 기록 패널 · 기록 카드로 옮기고, 논문 정리를 연구 기록 형식(`paper-<키>.md`)으로 한 번 바꾼다(#812).
-- 2026-11-30 PDF 머리줄의 기록 수 단추를 빼고, 오른쪽 레일 기록 버튼에 사용자 차례 수를 둔다(#861).
+- **논문 정리를 기록으로 합친다.** (2026-11-29)
+  - 출처: 사용자 결정 「논문 정리를 기록으로」.
+- **연 논문의 정리를 기록 패널 · 기록 카드로 옮기고, 논문 정리를 연구 기록 형식(`paper-<키>.md`)으로 한 번 바꾼다.** (2026-11-30)
+  - 출처: #812
+- **PDF 머리줄의 기록 수 단추를 빼고, 오른쪽 레일 기록 버튼에 사용자 차례 수를 둔다.** (2026-11-30)
+  - 출처: #861
 
 <!-- en -->
 - Records on a paper use the same cards as records on a note. A card shows the kind of record and the page. The list shows memos, to-dos and questions, and highlights show on the PDF.
@@ -65,6 +68,9 @@ code:
 - When two computers receive the same library, the app converts the old notes only once.
 - The app keeps the old files and does not delete them. An old file it cannot read stays in its place.
 ### Decisions
-- 2026-11-29 Paper notes become records. Source: the user's decision "paper notes become records".
-- 2026-11-30 The notes of an open paper move to the Records panel and record cards, and paper notes are converted once to the research record format (`paper-<key>.md`) (#812).
-- 2026-11-30 The record count button leaves the PDF header row, and the Records button on the right rail shows the count of the user's turn (#861).
+- **Paper notes become records.** (2026-11-29)
+  - Source: the user's decision "paper notes become records".
+- **The notes of an open paper move to the Records panel and record cards, and paper notes are converted once to the research record format (`paper-<key>.md`).** (2026-11-30)
+  - Source: #812
+- **The record count button leaves the PDF header row, and the Records button on the right rail shows the count of the user's turn.** (2026-11-30)
+  - Source: #861

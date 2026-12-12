@@ -51,9 +51,13 @@ code:
 - 목록에서 제거는 되돌릴 수 있어야 합니다. 되돌릴 수 없게 되면 확인 창을 다시 둡니다.
 - 이름 · 설명 · 시작일 · 카드 그림만 연구 저장소에 씁니다.
 ### 결정
-- 2026-11-09 프로젝트 제거를 프로젝트 정보 아래 칸으로 옮긴다(#405).
-- 2026-12-02 목록에서 제거는 확인 창 없이 바로 뺀다(#968). 까닭: 알림의 「되돌리기」로 되돌릴 수 있고, 디자인 기준은 되돌릴 수 없는 지우기만 확인한다. 그 전에는 제목을 그대로 적는 창이 떴다.
-- 2026-12-02 목록에서 뺀 프로젝트를 앱을 다시 켠 뒤에도 되돌린다(#972).
+- **프로젝트 제거를 프로젝트 정보 아래 칸으로 옮긴다.** (2026-11-09)
+  - 출처: #405
+- **목록에서 제거는 확인 창 없이 바로 뺀다.** (2026-12-02)
+  - 까닭: 알림의 「되돌리기」로 되돌릴 수 있고, 디자인 기준은 되돌릴 수 없는 지우기만 확인한다. 그 전에는 제목을 그대로 적는 창이 떴다.
+  - 출처: #968
+- **목록에서 뺀 프로젝트를 앱을 다시 켠 뒤에도 되돌린다.** (2026-12-02)
+  - 출처: #972
 
 <!-- en -->
 - "Project info" has four pages: Overview, Status, Changes and Rules. The project sidebar has no Repository row (10/31). Repositories are seen in "Repositories" on the rail.
@@ -80,6 +84,10 @@ code:
 - Remove from list must stay undoable. If it ever cannot be undone, bring the confirmation dialog back.
 - Only the name, description, start date and card image are written to the research repository.
 ### Decisions
-- 2026-11-09 Move removing a project to a section under Project info (#405).
-- 2026-12-02 Remove from list removes at once, with no confirmation dialog (#968). Reason: "Undo" in the notice brings it back, and the design rule confirms only deletions that cannot be undone. Before, a dialog asked the user to type the title.
-- 2026-12-02 A project taken off the list can be brought back even after the app restarts (#972).
+- **Move removing a project to a section under Project info.** (2026-11-09)
+  - Source: #405
+- **Remove from list removes at once, with no confirmation dialog.** (2026-12-02)
+  - Why: "Undo" in the notice brings it back, and the design rule confirms only deletions that cannot be undone. Before, a dialog asked the user to type the title.
+  - Source: #968
+- **A project taken off the list can be brought back even after the app restarts.** (2026-12-02)
+  - Source: #972

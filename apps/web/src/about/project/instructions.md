@@ -65,13 +65,20 @@ figure: TaskFlowFigure
 - 지시는 흐름을 만들거나 바꾸지 않습니다.
 - 「지금」 줄은 결과를 보고하면 지워집니다.
 ### 결정
-- 2026-10-30 맡긴 일에 「지금」 한 줄을 두고, 에이전트가 일하는 도중 고비마다 덮어쓴다(#321).
-- 2026-11-04 보고서에서 글을 고르면 노트와 같은 고른 글 메뉴를 쓴다(#368).
-- 2026-11-11 맡긴 일은 흐름을 만들거나 바꾸지 않는다(#427). 그 전에는 주제가 있는 맡긴 일이 흐름 점을 만들었다.
-- 2026-11-30 맡긴 일을 기록의 「지시」로 합친다(#868, 사용자 결정 「안 A」). 파일과 에이전트 도구는 그대로 둔다.
-- 2026-11-30 보고서 본문 맨 위에는 판단에 쓰는 세 줄만 두고, 나머지는 정보 패널에 둔다(#830).
-- 2026-12-01 지시 판단의 「반려」를 「의견 보내기」로 바꾼다(#911).
-- 2026-12-02 한국어 제목의 지시 파일 이름이 겹치지 않게 하고, `add_task`가 영어 이름 `slug`를 받는다(#976).
+- **맡긴 일에 「지금」 한 줄을 두고, 에이전트가 일하는 도중 고비마다 덮어쓴다.** (2026-10-30)
+  - 출처: #321
+- **보고서에서 글을 고르면 노트와 같은 고른 글 메뉴를 쓴다.** (2026-11-04)
+  - 출처: #368
+- **맡긴 일은 흐름을 만들거나 바꾸지 않는다. 그 전에는 주제가 있는 맡긴 일이 흐름 점을 만들었다.** (2026-11-11)
+  - 출처: #427
+- **맡긴 일을 기록의 「지시」로 합친다. 파일과 에이전트 도구는 그대로 둔다.** (2026-11-30)
+  - 출처: #868, 사용자 결정 「안 A」
+- **보고서 본문 맨 위에는 판단에 쓰는 세 줄만 두고, 나머지는 정보 패널에 둔다.** (2026-11-30)
+  - 출처: #830
+- **지시 판단의 「반려」를 「의견 보내기」로 바꾼다.** (2026-12-01)
+  - 출처: #911
+- **한국어 제목의 지시 파일 이름이 겹치지 않게 하고, `add_task`가 영어 이름 `slug`를 받는다.** (2026-12-02)
+  - 출처: #976
 
 <!-- en -->
 - The separate kind "delegated task" was merged into the record kind "instruction". An instruction with completion criteria and a report is what used to be a delegated task. No data was moved or converted.
@@ -108,10 +115,17 @@ figure: TaskFlowFigure
 - Instructions do not create or change flows.
 - The "Now" line is removed when the result is reported.
 ### Decisions
-- 2026-10-30 A delegated task has one "Now" line, which the agent overwrites at milestones while it works (#321).
-- 2026-11-04 Selecting text in a report opens the same selection menu as in notes (#368).
-- 2026-11-11 Delegated tasks do not create or change flows (#427). Before, a delegated task with a topic created a flow dot.
-- 2026-11-30 Merge delegated tasks into the record kind "instruction" (#868, the user's decision "option A"). Files and agent tools stay as they are.
-- 2026-11-30 The top of the report body keeps only the three rows the user decides with, and the rest goes to the Info panel (#830).
-- 2026-12-01 Change "Revise" in instruction decisions to "Send comment" (#911).
-- 2026-12-02 Instruction file names from Korean titles do not collide, and `add_task` takes an English name, `slug` (#976).
+- **A delegated task has one "Now" line, which the agent overwrites at milestones while it works.** (2026-10-30)
+  - Source: #321
+- **Selecting text in a report opens the same selection menu as in notes.** (2026-11-04)
+  - Source: #368
+- **Delegated tasks do not create or change flows. Before, a delegated task with a topic created a flow dot.** (2026-11-11)
+  - Source: #427
+- **Merge delegated tasks into the record kind "instruction". Files and agent tools stay as they are.** (2026-11-30)
+  - Source: #868, the user's decision "option A"
+- **The top of the report body keeps only the three rows the user decides with, and the rest goes to the Info panel.** (2026-11-30)
+  - Source: #830
+- **Change "Revise" in instruction decisions to "Send comment".** (2026-12-01)
+  - Source: #911
+- **Instruction file names from Korean titles do not collide, and `add_task` takes an English name, `slug`.** (2026-12-02)
+  - Source: #976

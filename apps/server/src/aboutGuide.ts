@@ -30,9 +30,9 @@ export function aboutNotifier(root: string): (file: string) => string | undefine
     for (const e of fresh) seen.add(e.key)
     const about = fresh.filter((e) => !norms.includes(e))
     return [
-      ...(about.length < fresh.length ? ['About lists principles that apply to any change in this repository. Follow them throughout this conversation.'] : []),
+      ...(about.length < fresh.length ? ['About (the app\'s source of truth) lists principles that apply to any change in this repository. Follow them throughout this conversation.'] : []),
       ...fresh.filter((e) => norms.includes(e)).map((e) => aboutText(e)),
-      ...(about.length ? [`About describes ${rel} in the section(s) below. Keep the change consistent with it. The About is frozen since 12/9: do not edit the section; if the behavior changes, say so in your report. Full text: \`pnpm agent:about ${about[0]!.key}\`.`] : []),
+      ...(about.length ? [`About describes ${rel} in the section(s) below. Keep the change consistent with it, and update the section in the same PR if the behavior changes. Full text: \`pnpm agent:about ${about[0]!.key}\`.`] : []),
       ...about.map((e) => aboutText(e)),
     ].join('\n\n')
   }

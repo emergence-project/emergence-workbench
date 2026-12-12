@@ -11,8 +11,8 @@ import { taskTitles } from './taskView'
  */
 
 /** 프로젝트 정보 (sources · 작업 목록 · 검토 문서). 받지 못하면 null */
-export function useProjectInfo(rid: string) {
-  return useQuery({ queryKey: qk.info(rid), queryFn: () => api.research(rid).project().catch(() => null) })
+export function useProjectInfo(rid: string, enabled = true) {
+  return useQuery({ queryKey: qk.info(rid), queryFn: () => api.research(rid).project().catch(() => null), enabled })
 }
 
 /** 프로젝트와 모든 노트의 기록 (작업 탭의 기록 · 오른쪽 기록 패널이 함께 쓴다). 여기서 고친 기록은 bumpPending이 다시 받게 한다 */
@@ -26,9 +26,10 @@ export function useAgentEdits(scope: string, enabled = true) {
 }
 
 /** 맡긴 일과 그 파일의 진단. 받지 못하면 error (화면은 "맡긴 일이 없습니다" 대신 오류 글을 보인다) */
-export function useTaskScan(rid: string) {
+export function useTaskScan(rid: string, enabled = true) {
   return useQuery({
     queryKey: qk.tasks(rid),
+    enabled,
     queryFn: () => tasksApi(rid).scan().then((r) => { for (const x of r.tasks) taskTitles.set(x.id, x.title); return r }),
   })
 }

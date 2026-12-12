@@ -38,8 +38,10 @@ code:
 - 검토하는 동안 그 PR은 합치지 않습니다.
 - 뜻에서 벗어남은 중앙이 고치지 않고 사용자에게 묻습니다.
 ### 결정
-- 2026-11-23 중앙 대화에 검토 역할을 둔다: 겹침 알림 · 의도 장부 · 깊은 검토와 보류(#648).
-- 2026-11-26 깊은 검토가 겹치던 것을 고친다(#701).
+- **중앙 대화에 검토 역할을 둔다: 겹침 알림 · 의도 장부 · 깊은 검토와 보류.** (2026-11-23)
+  - 출처: #648
+- **깊은 검토가 겹치던 것을 고친다.** (2026-11-26)
+  - 출처: #701
 
 <!-- en -->
 - **Intent ledger**: the user's decisions in their own words, with the date and the conversation they came from. Nothing is deleted; a changed decision marks the old one "superseded".
@@ -64,5 +66,7 @@ code:
 - A pull request under review is not merged.
 - Central does not fix drift itself; it asks the user.
 ### Decisions
-- 2026-11-23 Central gets a review role: overlap notices, the intent ledger, deep reviews and holds (#648).
-- 2026-11-26 Fix deep reviews overlapping (#701).
+- **Central gets a review role: overlap notices, the intent ledger, deep reviews and holds.** (2026-11-23)
+  - Source: #648
+- **Fix deep reviews overlapping.** (2026-11-26)
+  - Source: #701
