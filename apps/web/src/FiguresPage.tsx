@@ -28,6 +28,7 @@ import { openRight } from './noteScreen'
 import { Empty } from './parts/Empty'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { canEditSource, FigureSourceEdit, NewTikzFigure } from './FigureSourceEdit'
 import { FigureImportDialog, FigureOutputCard, matchFigureOutput, useAskingImport, useFigureOutputs } from './FigureOutputs'
 import type { FigureOutput } from './api'
 
@@ -277,6 +278,7 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
             ? (
               <CardGrid min="190px" className="fg-cards">
                 <AddFigure look="card" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />
+                <NewTikzFigure look="card" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />
                 {rows.map((f) => <FigureCard key={f.id} fig={f} scope={scopeTitle(data, f.scope)} onClick={() => pick(f.id)} />)}
                 {outRows.map((o) => <FigureOutputCard key={`${o.rid}/${o.id}`} o={o} />)}
               </CardGrid>
@@ -284,7 +286,8 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
             : <ListTable rows={rows} cols={columns} rowKey={(f) => f.id} label={t('그림 목록', 'Figure list')} className="fg-table"
               sort={sort.col === 'added' ? undefined : sort} onSort={sortBy} widths={widths} onWidths={setWidths}
               onRow={(f) => pick(f.id)} rowUi="그림 줄" rowItem={(f) => f.name}
-              add={<AddFigure look="row" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />} />)}
+              add={<><AddFigure look="row" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />
+                <NewTikzFigure look="row" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} /></>} />)}
           {/* 표 보기에서는 작업물 카드를 표 아래에 (표는 그림의 열만 있다) */}
           {data && view === 'list' && outRows.length > 0 && <CardGrid min="190px" className="fg-cards fg-out-cards">{outRows.map((o) => <FigureOutputCard key={`${o.rid}/${o.id}`} o={o} />)}</CardGrid>}
         </div>
@@ -485,6 +488,8 @@ function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSa
   const { tree } = useSubjects()
   const embed = `![[${fig.name}]]`
   const run = (f: () => Promise<unknown>) => { void f().catch((e: Error) => onSaved(e.message)) }
+  // tikz · svg 원본은 앱 안 편집 창으로 고친다 (명세 92). png · jpg · pdf는 기본 앱으로
+  const [source, setSource] = useState(false)
   // 고친 때: 그림 파일(mtime)이나 figures.yaml(hash)이 바뀌면 다시 받는다
   const last = useLastChange(`${fig.id}|${fig.mtime}|${fig.subjectsHash}`, () => figuresApi.lastChange(fig.id))
   const usageRow = (u: FigureRow['uses'][number]): ReactNode => (u.rid && u.type !== 'concept'
@@ -506,7 +511,9 @@ function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSa
           <span className="mono" title={fig.path}>{fig.file}</span>
           <InfoActs>
             <Button sm data-tip={`${t('노트에 넣는 글 복사', 'Copy the embed for a note')} — ${embed}`} onClick={() => run(() => navigator.clipboard.writeText(embed).then(() => onSaved(`${t('복사했습니다', 'Copied')}: ${embed}`)))}>{t('복사', 'Copy')}</Button>
-            <Button sm onClick={() => run(() => figuresApi.open(fig.id))}>{t('원본 수정', 'Edit source')}</Button>
+            {canEditSource(fig)
+              ? <Button sm data-ui="그림 원본 고치기" onClick={() => setSource(true)}>{t('원본 수정', 'Edit source')}</Button>
+              : <Button sm onClick={() => run(() => figuresApi.open(fig.id))}>{t('원본 수정', 'Edit source')}</Button>}
             <Button sm onClick={() => run(() => figuresApi.open(fig.id, true))}>{revealLabel()}</Button>
           </InfoActs>
         </>}
@@ -530,6 +537,7 @@ function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSa
       {fig.uses.length > 0 && <InfoSection label={t('쓰는 노트', 'Used in')} count={fig.uses.length} ui="쓰는 노트">
         <ul className="fg-uses">{fig.uses.map((u) => <li key={`${u.rid ?? ''}/${u.file}`}>{usageRow(u)}</li>)}</ul>
       </InfoSection>}
+      {source && <FigureSourceEdit fig={fig} onSaved={onSaved} onClose={() => setSource(false)} />}
     </div>
   )
 }

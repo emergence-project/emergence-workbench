@@ -433,6 +433,7 @@ euler-check.svg:
 - 노트에서 부르기: `![[이름]]`(뒤에 `|폭`). 또는 한 줄짜리 `![설명](파일)`인데 그 파일이 노트 폴더에 없을 때. 프로젝트 그림이 공용 그림보다 앞선다.
 - `\documentclass`가 없는 tikz는 앱이 `standalone`으로 감싼다.
 - 공용 그림 삭제(2026-12-10~): 정보 칸의 휴지통(`DELETE /api/figures`, `{ id, baseHash }`)이 그림 파일과 `figures.yaml`의 그 항목을 지운다. 휴지통이 없어 되돌릴 수 없고, `from`의 원본 작업물은 그대로 남는다. 화면의 사용자만(에이전트 403), 공용 그림만(프로젝트 그림 400), 노트 · 개념노트가 쓰지 않을 때만(400), 읽을 때의 `figures.yaml` hash(목록 행의 `subjectsHash`)가 같을 때만(다르면 409) 지운다.
+- 원본 수정 · 새 그림(명세 92): 정보 칸의 「원본 수정」이 tikz · svg 원본을 앱 안 편집 창으로 연다(`GET /api/figures/source?id=` → `{ text, hash }`, `PUT /api/figures/source` `{ id, baseHash, text }`). 화면의 사용자만(에이전트 403), tikz · svg만(400), 읽을 때의 원본 hash가 같을 때만(다르면 409) 덮어쓴다. 판 기록은 두지 않고 git에 맡긴다. 「새 tikz 그림」은 맨 위에 이름 붙인 값(`\tikzset` 모양 · `\colorlet` 색 · `\def` 간격)과 `tikzpicture` 하나인 틀로 `<이름>.tikz`를 지금 고른 칸에 만들고(`PUT /api/figures/upload`) 편집 창을 연다.
 
 ## 9. `STATUS.md`
 
