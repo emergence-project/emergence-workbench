@@ -65,7 +65,7 @@ Agent rules live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents).
   - a **Claude** API key or Anthropic Console account (＋ Add account), or the Claude Code sign-in this Mac already has if you use [Claude Code](https://claude.com/claude-code).
 
   The central conversation, the feedback checks and Plan mode run on Claude only; everything else works with any of the three.
-- **git**: `xcode-select --install` installs it with the Xcode Command Line Tools if `git --version` does not answer. The downloaded app asks macOS for it the first time it needs git.
+- **git**: `xcode-select --install` installs it with the Xcode Command Line Tools if `git --version` does not answer. The downloaded app carries its own git and uses it when the Mac has none.
 - To install from source only: **Node.js 22** (22.x exactly; the repository's `engines` field) and **pnpm**. Node 22 can come from [nodejs.org](https://nodejs.org), nvm, fnm, volta, asdf, mise or [Homebrew](https://brew.sh) (`brew install node@22`, then put it first on your `PATH` as Homebrew suggests); `node -v` should print v22. For pnpm, `corepack enable pnpm` (it comes with Node) picks the version the repository pins.
 - Optional: **TeX** (MacTeX or TinyTeX with `latexmk` and `xelatex`) to compile notes and manuscripts to PDF, and a second AI account to compare agents.
 
@@ -204,7 +204,7 @@ Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원�
   - **Claude** API 키나 Anthropic Console 계정(＋ 계정 추가). [Claude Code](https://claude.com/claude-code)를 이미 쓰고 있으면 이 맥의 로그인을 그대로 씁니다.
 
   중앙 대화 · 피드백 점검 · 계획 모드는 Claude로만 돌고, 나머지는 셋 다 됩니다.
-- **git**: `git --version`이 답하지 않으면 `xcode-select --install`(Xcode 명령줄 도구)로 깝니다. 내려받은 앱은 처음 git이 필요할 때 macOS에 설치를 청합니다.
+- **git**: `git --version`이 답하지 않으면 `xcode-select --install`(Xcode 명령줄 도구)로 깝니다. 내려받은 앱은 git을 품고 있어, 맥에 git이 없으면 그것을 씁니다.
 - 소스에서 설치할 때만: **Node.js 22**(22.x만, 저장소의 `engines`)와 **pnpm**. Node 22는 [nodejs.org](https://nodejs.org) · nvm · fnm · volta · asdf · mise · [Homebrew](https://brew.sh)(`brew install node@22` 뒤 Homebrew가 알려 주는 대로 `PATH` 앞에) 어느 것으로 깔아도 됩니다(`node -v`가 v22). pnpm은 Node에 딸린 `corepack enable pnpm`이 저장소가 정한 판으로 맞춥니다.
 - 선택: PDF 컴파일용 **TeX**(MacTeX 또는 TinyTeX, `latexmk` · `xelatex`), 에이전트를 견줘 볼 두 번째 AI 계정.
 

@@ -27,7 +27,7 @@ Please report it as an issue too, so the next release can fix it.
 
 - **What runs:** opening the app starts its own server on `127.0.0.1` with a new port and a one-time key; quitting the app (⌘Q) stops it. Nothing outside this Mac can reach it, and other user accounts on the same Mac cannot use it without the key. If this Mac also runs the app from source as a service, the app uses that server instead, and the source run's limit applies ([SECURITY.md](../SECURITY.md)). What the app sends out is listed in [PRIVACY.md](../PRIVACY.md).
 - **Settings and logs:** `~/.config/research-workspace/`. Server log: `~/Library/Logs/io.github.emergence-project.workbench/server.log`.
-- **git:** the app uses the Mac's git. On a Mac without the Xcode Command Line Tools, macOS offers to install them the first time the app needs git (for example when you create a project); accept and wait for it to finish.
+- **git:** the app carries its own git, so you do not need the Xcode Command Line Tools. If the Mac already has git from the Command Line Tools, Xcode or Homebrew, the app uses that one.
 - **Agents:** connect one AI account in Settings › Agents › Agent accounts and devices (ChatGPT, a Gemini API key or a Claude account; see the README). Without one only the agent features are off.
 - **Manuscript PDFs:** need TeX (MacTeX or TinyTeX with `latexmk` and `xelatex`).
 - **Updates:** the app tells you when a new release is out. Download the new dmg and replace the app in Applications; settings and projects stay. Until the app is notarized, confirm each new version once as above.

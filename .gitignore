@@ -26,3 +26,4 @@ node_modules
 # 개인 기록은 사용자 개인 저장소에 둔다
 /feedback/
 /planning/
+/desktop/.git-build/
