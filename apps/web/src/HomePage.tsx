@@ -39,7 +39,7 @@ const STATE_KEY = 'rw-home-state'
 export const read = <T extends string>(key: string, ok: readonly T[], fallback: T): T => store.get(key, fallback, oneOf(ok))
 const remember = (key: string, v: string) => store.set(key, v)
 
-export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits = {}, askRecords = {}, flowTurns = {}, layout, onLayout, onReordered, onRegister, onSaved }: {
+export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits = {}, askRecords = {}, flowTurns = {}, reviewDocs = {}, layout, onLayout, onReordered, onRegister, onSaved }: {
   researches: ResearchListItem[]
   /** 프로젝트마다 확인이 필요한 보조 노트 수 (왼쪽 띠의 수) */
   issues: Record<string, number>
@@ -51,6 +51,8 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
   askRecords?: Record<string, number>
   /** issues 가운데 결정을 기다리는 흐름의 수 (툴팁 내역, 11/11) */
   flowTurns?: Record<string, number>
+  /** issues 가운데 검토할 문서의 수 (툴팁 내역, 12/12 명세 59) */
+  reviewDocs?: Record<string, number>
   /** 설정에 남은 홈 위젯 배치 (ui.layouts.home, 없으면 기본) */
   layout?: readonly WidgetPlace[]
   onLayout(next: WidgetPlace[] | undefined): void
@@ -140,6 +142,7 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
       edits: agentEdits[r.id] ?? 0,
       records: askRecords[r.id] ?? 0,
       problems: flowTurns[r.id] ?? 0,
+      reviews: reviewDocs[r.id] ?? 0,
       sync: sync ?? null,
       changes: changes[r.id] ?? null,
       onUpdate: () => update(r.id),
@@ -243,6 +246,8 @@ interface ProjectRowData {
   /** issues 가운데 에이전트가 물은 기록 */
   records?: number
   problems?: number
+  /** issues 가운데 검토할 문서 (12/12) */
+  reviews?: number
   sync: RepoSync | null
   /** 내가 변경사항 쪽을 마지막으로 연 뒤 바뀐 것 */
   changes?: ChangesCount | null
@@ -295,7 +300,7 @@ type ProjectCardProps = (ProjectRowData & { preview?: false }) | (
 export function ProjectCard(p: ProjectCardProps) {
   const { r } = p
   const fields = r.fields.map((f) => ({ key: f, label: f, cls: 'tag label' }))
-  const mark = <Attention mark={p.mark ?? null} issues={p.issues ?? 0} tasks={p.tasks ?? 0} edits={p.edits ?? 0} records={p.records ?? 0} problems={p.problems ?? 0} sync={p.sync ?? null} onUpdate={p.preview ? undefined : p.onUpdate} />
+  const mark = <Attention mark={p.mark ?? null} issues={p.issues ?? 0} tasks={p.tasks ?? 0} edits={p.edits ?? 0} records={p.records ?? 0} problems={p.problems ?? 0} reviews={p.reviews ?? 0} sync={p.sync ?? null} onUpdate={p.preview ? undefined : p.onUpdate} />
   // 카드 틀 (12/1 「카드 통일」 가 여는 카드, 미리보기 왼쪽): 왼쪽 프로젝트 색 칸과 그림(끌어 순서 바꾸기) · 상단줄 [확인 필요 점] 이름 [성격] … [업데이트] ·
   // 본문줄 한 줄 설명과 분야 태그 · 하단줄 최근 시각(또는 변경사항 수) · 진행 상태
   return (
@@ -324,9 +329,9 @@ export function ProjectCard(p: ProjectCardProps) {
 }
 
 /** 상태 기호 하나. 업데이트 필요이고 앱에서 받을 수 있으면(빨리 감기만) 누르면 받는다 */
-function Attention({ mark, issues, tasks = 0, edits = 0, records = 0, problems = 0, sync, onUpdate }: Pick<ProjectRowData, 'mark' | 'issues' | 'tasks' | 'edits' | 'records' | 'problems' | 'sync'> & { onUpdate?(): void }) {
+function Attention({ mark, issues, tasks = 0, edits = 0, records = 0, problems = 0, reviews = 0, sync, onUpdate }: Pick<ProjectRowData, 'mark' | 'issues' | 'tasks' | 'edits' | 'records' | 'problems' | 'reviews' | 'sync'> & { onUpdate?(): void }) {
   if (!mark) return null
-  const tip0 = issueTip(tasks, edits, records, problems)
+  const tip0 = issueTip(tasks, edits, records, problems, reviews)
   const checkTip = t(`확인 필요 — ${tip0}`, `Needs review: ${tip0}`)
   const updateReason = sync?.ahead ? t(' · 이 컴퓨터에 커밋이나 변경이 있어 터미널에서 git pull', ' · this computer has commits or changes, so run git pull in a terminal')
     : sync?.conflictCount ? t(` · 이 컴퓨터의 변경과 겹치는 파일: ${sync.conflicts.join(', ')}${sync.conflictCount > sync.conflicts.length ? ` 외 ${sync.conflictCount - sync.conflicts.length}개` : ''} (터미널에서 합치기)`, ` · Files overlapping with changes on this computer: ${sync.conflicts.join(', ')}${sync.conflictCount > sync.conflicts.length ? ` and ${sync.conflictCount - sync.conflicts.length} more` : ''} (merge in a terminal)`)
