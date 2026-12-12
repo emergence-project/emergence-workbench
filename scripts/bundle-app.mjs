@@ -303,7 +303,7 @@ function checkMacGit(dir) {
   const cpu = arch === 'arm64' ? 'arm64' : 'x86_64'
   for (const f of files) {
     if (!execFileSync('file', ['-b', f], { encoding: 'utf8' }).includes(cpu)) throw new Error(`맥 git의 ${path.relative(dir, f)}가 ${cpu}용이 아닙니다`)
-    const libs = execFileSync('otool', ['-L', f], { encoding: 'utf8' }).split('\n').slice(1).map((l) => l.trim().split(' (')[0]).filter(Boolean)
+    const libs = execFileSync('otool', ['-L', f], { encoding: 'utf8' }).split('\n').slice(1).map((l) => l.trim().split(' (')[0] ?? '').filter(Boolean)
     const outside = libs.filter((l) => !l.startsWith('/usr/lib/') && !l.startsWith('/System/Library/'))
     if (outside.length) throw new Error(`맥 git의 ${path.relative(dir, f)}가 시스템 밖 라이브러리에 잇습니다: ${outside.join(', ')}`)
   }
