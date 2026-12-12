@@ -126,9 +126,7 @@ export interface AppOptions {
   feedbackPublish?: boolean
   /** 피드백을 남기거나 고친 뒤 이만큼(ms) 조용하면 저절로 GitHub에 올린다 (feedbackPublish일 때만). 없으면 버튼으로만 올린다 */
   feedbackAutoPublishMs?: number
-  /** 개인 저장소 없이 쓰는 앱이 피드백을 바로 보내는 관리자의 중계 서버 주소 (feedbackRelay.ts). 남긴 뒤 feedbackAutoPublishMs 지나면 저절로 보낸다 */
-  feedbackRelay?: string
-  /** 관리자 앱이 아닌 앱 (개인 저장소 없이 쓰는 앱: 내려받은 앱 등). 중계가 없어도 앱 고치기 · 실험을 끈다 (12/12, outsideApp) */
+  /** 관리자 앱이 아닌 앱 (개인 저장소 없이 쓰는 앱: 내려받은 앱 등). 앱 고치기 · 실험을 끈다 (12/12, outsideApp) */
   outside?: boolean
   /** 앱 저장소(origin)와 이 컴퓨터의 GitHub 계정이 거기에 올릴 수 있는지 (appPush.ts). push가 false면 앱 고치기를 끄고 설정에 까닭을 보인다 */
   appPush?: AppPush | null

@@ -43,4 +43,17 @@ describe('appPush', () => {
       expect(forkList.locked).toBeUndefined()
     } finally { await clone.close(); await fork.close() }
   })
+
+  it('an outside app is not the admin app, and offers the public issues page when bundled (12/12)', async () => {
+    const steps = { install: async () => {}, build: async () => {}, restart: () => false, canRestart: () => false }
+    const outside = buildApp({ configDir: mk(), feedbackDir: mk(), outside: true, appRepo: { root: mk(), running: 'abc', steps } })
+    const bundled = buildApp({ configDir: mk(), feedbackDir: mk(), outside: true, bundled: { commit: 'abc', builtAt: '2026-12-12' } })
+    try {
+      expect((await outside.inject({ url: '/api/researches' })).json()).toMatchObject({ admin: false })
+      expect((await outside.inject({ url: '/api/agent-chats' })).json()).toMatchObject({ app: false })
+      const fb = (await bundled.inject({ url: '/api/feedback' })).json()
+      expect(fb).toMatchObject({ publishable: false, issues: 'https://github.com/emergence-project/emergence-workbench/issues/new' })
+      expect(fb).not.toHaveProperty('relay')
+    } finally { await outside.close(); await bundled.close() }
+  })
 })

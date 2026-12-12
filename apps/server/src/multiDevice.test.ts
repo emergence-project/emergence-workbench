@@ -93,10 +93,10 @@ describe('GET · PUT /api/multi-device', () => {
 })
 
 describe('설정 › 기능: 공개판의 「추후 배포 예정」 (12/2 Q3)', () => {
-  it('공개판(피드백을 관리자 중계로 보내는 앱)은 흐름 · 에이전트 제안을 켜지 못하고, 이미 켜진 것은 끌 수 있다', async () => {
+  it('공개판(관리자 앱이 아닌 앱)은 흐름 · 에이전트 제안을 켜지 못하고, 이미 켜진 것은 끌 수 있다', async () => {
     const d = path.join(tmp, 'public')
     markFirstRun(d)
-    const app = buildApp({ configDir: d, feedbackRelay: 'https://relay.example.com' })
+    const app = buildApp({ configDir: d, outside: true })
     const view = (await app.inject({ method: 'GET', url: '/api/plugins' })).json()
     expect(view).toMatchObject({ later: true, groupRoom: false })
     const on = await app.inject({ method: 'PUT', url: '/api/plugins/flow', payload: { installed: true } })
@@ -106,7 +106,7 @@ describe('설정 › 기능: 공개판의 「추후 배포 예정」 (12/2 Q3)',
 
     const old = dir('public-old')
     fs.writeFileSync(path.join(old, 'config.yaml'), 'researches: []\n')
-    const app2 = buildApp({ configDir: old, feedbackRelay: 'https://relay.example.com' })
+    const app2 = buildApp({ configDir: old, outside: true })
     expect((await app2.inject({ method: 'GET', url: '/api/plugins' })).json()).toMatchObject({ later: true, groupRoom: true })
     expect((await app2.inject({ method: 'PUT', url: '/api/plugins/flow', payload: { installed: false } })).statusCode).toBe(200)
     await app2.close()

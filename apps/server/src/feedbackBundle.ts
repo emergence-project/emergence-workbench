@@ -28,6 +28,20 @@ export interface FeedbackBundle {
   pictures: Record<string, string>
 }
 
+const senderFile = (configDir: string) => path.join(configDir, 'feedback-sender.json')
+
+/** 이 앱의 번호: 처음 피드백 파일을 만들 때 정하고 계속 쓴다 (이름이 같은 사람을 가른다) */
+export function senderId(configDir: string): string {
+  try {
+    const v: unknown = JSON.parse(fs.readFileSync(senderFile(configDir), 'utf8'))
+    if (v && typeof v === 'object' && 'id' in v && typeof v.id === 'string' && /^[a-z0-9]{6,32}$/.test(v.id)) return v.id
+  } catch { /* 처음 */ }
+  const id = crypto.randomBytes(6).toString('hex')
+  fs.mkdirSync(configDir, { recursive: true })
+  writeAtomic(senderFile(configDir), JSON.stringify({ id }) + '\n')
+  return id
+}
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 /** 그림 파일 이름: 글자(한글 포함) · 숫자 · _ . - 만. 처리 전후 그림은 「…-전.png」처럼 한글 이름이 많다(11/13) */
 export const PICTURE_NAME = String.raw`[\p{L}\p{N}_.-]+\.(?:png|jpe?g)`
@@ -55,7 +69,7 @@ export function senderFolder(from: string): string {
   return s || t('보낸 사람', 'sender')
 }
 
-/** 받는 쪽 폴더 이름: 보낸 사람 이름, 앱 번호가 있으면 뒤에 앞 여섯 자 (중계 서버 relay/feedback-worker.js도 같은 규칙) */
+/** 받는 쪽 폴더 이름: 보낸 사람 이름, 앱 번호가 있으면 뒤에 앞 여섯 자 (예전 중계 서버가 보낸 폴더도 같은 규칙, 12/12에 중계를 지움) */
 export const folderFor = (from: string, id?: string) => `${senderFolder(from)}${id && /^[a-z0-9]{6,32}$/.test(id) ? `-${id.slice(0, 6)}` : ''}`
 /** 그림 이름 앞에 붙이는 말: 여러 사람의 같은 그림 이름이 부딪히지 않게 */
 export const picturePrefix = (folder: string) => `from-${crypto.createHash('sha1').update(folder).digest('hex').slice(0, 8)}-`
