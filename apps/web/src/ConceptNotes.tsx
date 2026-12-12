@@ -36,7 +36,7 @@ import { NoteTitleInput } from './NoteToolbar'
 import { useDocTools } from './docTools'
 import { NoteHistoryBody, pickedFor, useNoteHistory } from './NoteHistory'
 import { TextButton } from './parts/Button'
-import { ConceptTitle } from './ConceptTitle'
+import { ConceptTitle, afterConceptRename } from './ConceptTitle'
 import { SECTION_EVENT, scrollToSection, sectionOf, takeSection, wantSection } from './conceptSection'
 
 /**
@@ -337,7 +337,9 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   }
   const finish = () => edit.finish(async (draft) => {
     onChanged()
-    await tools.rename(draft)
+    const old = note?.meta.title
+    // 이름을 바꿨으면 머리줄 제목 고치기와 같은 알림 (옛 이름은 별칭, 옛 링크 바꾸기, 명세 58)
+    if (await tools.rename(draft) && old) void afterConceptRename(id, old)
     await tools.endEdit()
   })
   const discardAndReload = () => { edit.setEditing(false); void conceptsApi.read(id).then((n) => { saver.load(n.body, n.hash); adopt(n); setNotice(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.')) }, (e: Error) => setNotice(e.message)) }
