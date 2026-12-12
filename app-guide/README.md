@@ -5,4 +5,4 @@
 - 로컬 개발 지침의 정본은 저장소 맨 위의 `AGENTS.md`와 `.agents/`다. 그것을 고쳐도 이 사본은 바뀌지 않는다.
 - 이 사본은 사용자가 고른 규칙만 손으로 옮긴다. 지침이 안정되면 둘을 하나로 합친다.
 - 이 파일(README.md)은 에이전트에게 주지 않는다.
-- `rules/dev-period.md`는 사본이 아니라 앱 안 전용 규칙이다. 관리자 앱의 앱 안 대화만 받고(`apps/server/src/agentGuide.ts` `ADMIN_FILES`), 개발 기간이 끝나면 지운다(12/12 사용자 결정).
+- `rules/dev-period.md`는 사본이 아니라 앱 안 전용 규칙이다. 관리자 앱의 앱 안 대화만 받고(`apps/server/src/agentGuide.ts` `ADMIN_FILES`), 설정 › 관리자 · 개발자에서 끌 수 있고, 개발 기간이 끝나면 지운다(12/12 사용자 결정).
