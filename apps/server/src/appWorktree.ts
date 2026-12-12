@@ -18,6 +18,7 @@ import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
 import type { OtherAppEntry, Warn } from './otherAppsConfig.js'
+import { pnpmCommand } from './pnpmCommand.js'
 import { WorkbenchError } from './workbench.js'
 
 const exec = promisify(execFile)
@@ -101,7 +102,13 @@ export const LOCAL_CHECKS: LocalCheck[] = [
   { name: 'check-ratchet', needs: 'scripts/ci/check-ratchet.mjs', cmd: 'node', args: ['scripts/ci/check-ratchet.mjs'] },
 ]
 export type CheckRun = (cmd: string, args: string[], cwd: string, env?: Record<string, string>) => Promise<unknown>
-const runCheck: CheckRun = (cmd, args, cwd, env) => exec(cmd, args, { cwd, timeout: 5 * 60_000, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', ...env } })
+// pnpm은 서비스의 짧은 PATH에 없을 수 있어 찾아서 부른다 (pnpmCommand.ts)
+const runCheck: CheckRun = async (cmd, args, cwd, env) => {
+  const base = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', ...env }
+  if (cmd !== 'pnpm') return exec(cmd, args, { cwd, timeout: 5 * 60_000, maxBuffer: 16 * 1024 * 1024, env: base })
+  const p = await pnpmCommand(base)
+  return exec(p.cmd, [...p.pre, ...args], { cwd, timeout: 5 * 60_000, maxBuffer: 16 * 1024 * 1024, env: p.env })
+}
 
 /** 통과한 검사가 남긴 알림 줄 ("※ "로 시작, 예: 소개 검사가 짚는 소개 절, 11/27) */
 export const checkNotes = (out: unknown): string[] => {
@@ -303,7 +310,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       restoreMockups(dir)
       // 에이전트가 바로 시험을 돌리게 의존성을 깐다 (받아 둔 저장소에서. 실패해도 에이전트가 다시 할 수 있다).
       // package.json이 없으면 깔지 않는다: pnpm 12는 없는 package.json · 잠금 파일을 새로 만든다
-      if (fs.existsSync(path.join(dir, 'package.json'))) await exec('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], { cwd: dir, timeout: 5 * 60_000, maxBuffer: 16 * 1024 * 1024 }).catch(() => undefined)
+      if (fs.existsSync(path.join(dir, 'package.json'))) await pnpmCommand().then((p) => exec(p.cmd, [...p.pre, 'install', '--frozen-lockfile', '--prefer-offline'], { cwd: dir, timeout: 5 * 60_000, maxBuffer: 16 * 1024 * 1024, env: p.env })).catch(() => undefined)
       return { dir, branch }
     },
     diff: worktreeDiff,

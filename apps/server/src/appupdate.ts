@@ -7,6 +7,7 @@ import { git as gitAt } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import { HERE, t } from './i18n.js'
 import { fetchProblem } from './gitsync.js'
+import { pnpmCommand } from './pnpmCommand.js'
 
 const exec = promisify(execFile)
 
@@ -292,8 +293,9 @@ async function updateAppNow(root: string, running: string, steps: UpdateSteps, r
 
 /** 실제 맥에서 쓰는 단계: pnpm으로 설치·빌드하고, 백그라운드 서비스면 launchd에 다시 시작을 맡긴다 */
 export const macSteps = (serviceLabel = 'com.research-workspace.app'): UpdateSteps => ({
-  async install(root) { await exec('pnpm', ['install', '--frozen-lockfile'], { cwd: root, timeout: 600_000, env }) },
-  async build(root) { await exec('pnpm', ['--filter', '@rw/web', 'exec', 'vite', 'build', '--outDir', 'dist-next', '--emptyOutDir'], { cwd: root, timeout: 600_000, env }) },
+  // pnpm은 서비스의 짧은 PATH에 없을 수 있어 찾아서 부른다 (12/12 「spawn pnpm ENOENT」, pnpmCommand.ts)
+  async install(root) { const p = await pnpmCommand(env); await exec(p.cmd, [...p.pre, 'install', '--frozen-lockfile'], { cwd: root, timeout: 600_000, env: p.env }) },
+  async build(root) { const p = await pnpmCommand(env); await exec(p.cmd, [...p.pre, '--filter', '@rw/web', 'exec', 'vite', 'build', '--outDir', 'dist-next', '--emptyOutDir'], { cwd: root, timeout: 600_000, env: p.env }) },
   // launchd가 띄운 서비스일 때만 (터미널의 pnpm start는 사용자가 다시 켠다)
   canRestart: () => process.env.XPC_SERVICE_NAME === serviceLabel && typeof process.getuid === 'function',
   restart() {
