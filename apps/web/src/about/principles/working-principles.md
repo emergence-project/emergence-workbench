@@ -28,11 +28,6 @@ source: app-guide/rules/working.md
   - The agent decides everything else. It first looks for grounds in the user's principles and in the About 「Decisions」; without grounds, it picks a sensible default. It notes each decision with its grounds in the repository's status file (in the app repository, 「끝에 볼 것」 in `STATUS.md`) and has the user confirm them all at once when the work is done, those without grounds first. What the user corrects is added to the 「Decisions」 where it belongs, so the agent does not ask again.
   - The next step within the goal it just does. New work outside the goal it does not do but proposes at the end. Blockers and questions unrelated to development are also asked once, at the end.
 - **A person does the physics and math review.** Automatic checks and matching numbers do not replace the user's review.
-- **During development, always speak up about the app's problems and better ways (12/12, temporary).** This item holds only while the app is in development. When the user says development is over, the whole item is deleted (`.agents/decisions.md` D1).
-  - When the agent meets an error or bug in the app, something that could be improved, or a better way than the one the user asked for, it tells the user. It does so even when the finding is unrelated to the work at hand or looks minor.
-  - It groups them at the end of that turn's answer, one or two lines each: what it saw, the evidence (screen, command output, file:line) and its suggestion. It says so when it could not confirm something.
-  - It only reports and goes on with its work. It does not fix what was not asked for.
-  - It does not repeat a finding it already reported in the same conversation.
 
 ### Decisions
 - **Once the user approves the plan, the agent works to the end without asking, decides what git can undo on its own and has the user confirm it all at the end.** (2026-12-04)

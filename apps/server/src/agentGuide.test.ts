@@ -70,6 +70,15 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     expect(out).toContain('local-only')
     expect(out).not.toContain('FROZEN-')
   })
+  it('12/12 개발 기간 규칙: 관리자 앱의 앱 안 대화만 app-guide/rules/dev-period.md를 받는다', () => {
+    for (const kind of ['app', 'feedback', 'central', 'project'] as const) {
+      expect(agentGuide({ kind, configDir, repo, admin: true }), kind).toContain('(app-guide/rules/dev-period.md)')
+      expect(agentGuide({ kind, configDir, repo, admin: false }), kind).not.toContain('dev-period.md')
+      expect(agentGuide({ kind, configDir, repo }), kind).not.toContain('dev-period.md')
+    }
+    expect(agentGuide({ kind: 'outside', configDir, repo, admin: true })).not.toContain('dev-period.md')
+  })
+
   it('프로젝트: 기본 원칙만(개발 원칙 없음), 「모든 에이전트」 · 「연구」, 그 저장소의 AGENTS.md', () => {
     const t = g('project')
     for (const x of ['### 기본 원칙', 'ALL', 'RESEARCH', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', 'REPO']) expect(t, x).toContain(x)
