@@ -2,7 +2,7 @@
 
 - **Only what is verified builds up.** Only what passes judgment and verification is kept as a record. Results an agent produces are kept only once a person approves them (10/23 purpose).
 - **The repository is in charge.** Do not reshape a research repository to fit the app. Whatever the app leaves goes only in `workbench/`.
-- **The canonical copy is on GitHub.** The folder on the Mac is a copy of it, and `workbench/`, which exists only on the Mac, is pushed to a private backup repository every hour.
+- **The canonical copy is on GitHub or in a sync folder the user chose.** The folder on the Mac is a copy of it, and `workbench/`, which exists only on the Mac, is pushed to a private backup repository every hour.
 - **Manuscripts are never lost.** If the same file changed somewhere else, stop instead of overwriting it.
 - **A person judges and closes each instruction.** The agent sets the closing conditions first and fills in the result as a report. Only the user approves.
 - **Draw up the blueprint, then carry it through to the end (12/4).** Going to the end without stopping needs an exact blueprint. So at the start, ask until the user's question or request is clear, and settle the goal, the done conditions and the plan with the user. Show what was settled as a work spec (a file in `.agents/specs/`, or three lines in the conversation for small work; the format is in `.agents/specs/README.md`). When the user approves a spec, that also approves the changes within it and the merge of its PR once CI is green. Even for a high-risk PR, do not ask again about the merge at the end (12/9 user decision).
