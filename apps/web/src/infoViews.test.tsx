@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 // 이력 보기 상태는 이 시험에서 늘 꺼 둔다 (서버 그리기에는 그 저장소의 서버 값이 없다)
 vi.mock('./NoteHistory', () => ({ useNoteHistory: () => ({ on: false, picked: [] }), setNoteHistory: () => {} }))
 import { InfoViewTabs, InfoViews, LinkGroup } from './InfoViews'
-import { NoteCites, citeLines, watchCites, type CiteItem } from './NoteCites'
+import { NoteCites, citeLines, watchCites, followCites, type CiteItem, type CiteWatch } from './NoteCites'
 import { setInfoView } from './noteScreen'
 
 const item = (key: string, num: number, label: string, year?: string): CiteItem => ({ key, num, label, sortAuthor: label, year, title: `Title of ${key}` })
@@ -77,5 +77,24 @@ describe('지금 보이는 인용 (파란 점)', () => {
     expect(told.at(-1)).toEqual(['lee2019', 'kim2021'])
     stop()
     expect(told.at(-1)).toEqual([])
+  })
+  it('본문 칸이 늦게 생겨도 생긴 뒤에 지켜본다 (처음 연 노트)', () => {
+    const w: CiteWatch = { el: null }
+    const log: string[] = []
+    const start = (el: Element) => { log.push(`start ${el.id}`); return () => log.push(`stop ${el.id}`) }
+    const body = { id: 'body' } as unknown as Element
+    // 읽는 중: 본문 칸이 아직 없다
+    followCites(w, null, start)
+    expect(log).toEqual([])
+    // 노트를 읽어 본문이 생긴 뒤 다시 그릴 때
+    followCites(w, body, start)
+    followCites(w, body, start)
+    expect(log).toEqual(['start body'])
+    // 이력 보기에서 돌아와 새 칸이 생기면 옛 칸을 그만두고 새 칸을
+    const next = { id: 'next' } as unknown as Element
+    followCites(w, next, start)
+    expect(log).toEqual(['start body', 'stop body', 'start next'])
+    followCites(w, null, start)
+    expect(log.at(-1)).toBe('stop next')
   })
 })

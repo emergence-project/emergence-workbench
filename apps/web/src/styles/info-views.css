@@ -18,7 +18,7 @@
 .nc-num { flex: none; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .nc-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-title { color: var(--text-2); }
-.nc-seen { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--link); align-self: center; }
+.nc-seen { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--s-progress); align-self: center; }
 .nc-n { flex: none; font-size: var(--fs-xs); color: var(--text-3); }
 .nc-detail { display: flex; flex-direction: column; gap: var(--sp-1); padding: 0 var(--sp-2) var(--sp-2) var(--sp-6); font-size: var(--fs-xs); }
 .nc-detail .cd-actions, .nc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
