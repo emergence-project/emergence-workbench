@@ -11,6 +11,9 @@
 .page-body.cn-body { gap: var(--sp-5); }
 .cn-head { display: flex; flex-direction: column; gap: var(--sp-1); }
 .cn-head .h-title { margin: 0 0 var(--sp-1); }
+.cn-title-edit { cursor: text; border-radius: var(--r-sm); }
+.cn-title-edit:hover { background: var(--bg-hover); }
+.cn-title-input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; font-size: var(--fs-xl); font-weight: var(--fw-title); color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 0 var(--sp-1); }
 .cn-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
 .cn-why { font-size: var(--fs-xs); color: var(--text-3); margin: 0; }
 .cn-body .ob-md { margin-top: 0; }

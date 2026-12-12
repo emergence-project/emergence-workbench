@@ -26,6 +26,9 @@ import { t } from './i18n.js'
  * 주제 폴더 배치(10/13): workbench/topics/<주제>/<노트>/의 노트는 그 폴더의 주제가 주인 주제(첫째)다. note.yaml topics:가 달라도 폴더가 이긴다.
  * 주제 폴더를 쓰는 프로젝트에서 주인 주제를 바꾸면 연구노트 폴더를 그 주제 폴더로(주제가 없으면 notes/로) 옮긴다. 계산 노트(calc/)는 옮기지 않는다.
  */
+
+/** 사용자 확인 고르기 값인가 (none · todo · ok) */
+const isReviewChoice = (v: unknown): v is ReviewChoice => v === 'none' || v === 'todo' || v === 'ok'
 export { NOTE_CATEGORIES } from '@rw/core/contract/notes'
 export type { NoteCategory, NoteRow, TopicStats, NoteLinks } from '@rw/core/contract/notes'
 import { NOTE_CATEGORIES, type NoteCategory, type NoteLinks, type NoteRow, type TopicStats } from '@rw/core/contract/notes'
@@ -174,10 +177,16 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
   if (patch.star !== undefined && typeof patch.star !== 'boolean') throw new WorkbenchError(400, t('star는 참·거짓이어야 함', 'star must be true or false'))
   const star = patch.star as boolean | undefined
   // 잠금 · 확인 상태는 개념노트 머리말과 같은 칸에 적는다 (명세 70)
-  if (patch.locked !== undefined && typeof patch.locked !== 'boolean') throw new WorkbenchError(400, t('locked는 참·거짓이어야 함', 'locked must be true or false'))
-  const locked = patch.locked as boolean | undefined
-  if (patch.review !== undefined && !['none', 'todo', 'ok'].includes(patch.review as string)) throw new WorkbenchError(400, t('review는 none · todo · ok 중 하나', 'review must be one of none · todo · ok'))
-  const review = patch.review as ReviewChoice | undefined
+  let locked: boolean | undefined
+  if (patch.locked !== undefined) {
+    if (typeof patch.locked !== 'boolean') throw new WorkbenchError(400, t('locked는 참·거짓이어야 함', 'locked must be true or false'))
+    locked = patch.locked
+  }
+  let review: ReviewChoice | undefined
+  if (patch.review !== undefined) {
+    if (!isReviewChoice(patch.review)) throw new WorkbenchError(400, t('review는 none · todo · ok 중 하나', 'review must be one of none · todo · ok'))
+    review = patch.review
+  }
   let title: string | undefined
   if (patch.title !== undefined) {
     if (typeof patch.title !== 'string') throw new WorkbenchError(400, t('title은 글이어야 함', 'title must be text'))
