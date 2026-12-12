@@ -25,6 +25,8 @@ import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Button } from './parts/Button'
 import { PartsSample } from './PartsSample'
+import { AdminDevSettings } from './AdminDevSettings'
+import { useAdmin } from './admin'
 
 /**
  * 설정: 화면 모양을 바꾼다. 바꾸면 바로 입혀지고 앱 설정 파일(config.yaml의 ui:)에 저장된다.
@@ -64,6 +66,8 @@ export const SETTINGS_PARTS = [
   { key: 'latex', label: 'LaTeX' },
   // 고급 (12/2 공개 배포 준비 「기본은 맥 한 대 혼자 쓰기」): 하위 줄 「여러 기기로 쓰기」 · 「폰에서 보기」(켰을 때만)
   { key: 'advanced', label: t('고급', 'Advanced') },
+  // 관리자 · 개발자 (12/12 사용자 결정 「설정에 관리자/개발자 권한 탭을 두자」): 관리자 앱(admin.ts)에서만 보인다
+  { key: 'admin', label: t('관리자 · 개발자', 'Admin and developer') },
 ] as const
 
 /**
@@ -96,6 +100,7 @@ const SET_TOC = 'settings-side'
  */
 export function SettingsSide({ part, item, sub }: { part?: string; item?: string; sub?: AgentSub }) {
   const multi = useMultiDevice()
+  const admin = useAdmin()
   const cur = partOf(part, multi)
   const plugins = useQuery({ queryKey: qk.plugins, queryFn: pluginsCalls.plugins, staleTime: Infinity, enabled: cur === 'features' })
   const features = plugins.data?.plugins
@@ -129,7 +134,7 @@ export function SettingsSide({ part, item, sub }: { part?: string; item?: string
   return (
     <SideTabs label={t('설정', 'Settings')}>
       <div className="set-side" data-ui="설정 목록">
-        {SETTINGS_PARTS.map((p) => p.key === 'agents'
+        {SETTINGS_PARTS.filter((p) => admin || p.key !== 'admin').map((p) => p.key === 'agents'
           ? group(p.key, p.label, () => go({ page: 'settings', part: p.key, sub: AGENT_SUBS[0] }),
             AGENT_SUBS.map((k) => ({ key: k, label: AGENT_SUB_NAME[k](multi), on: cur === p.key && (sub ?? AGENT_SUBS[0]) === k, open: () => go({ page: 'settings', part: p.key, sub: k }) })))
           : p.key === 'advanced'
@@ -150,6 +155,7 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
   const cur = partOf(part, multi)
   const agentSub = sub ?? AGENT_SUBS[0]
   const bundledApp = useBundledApp()
+  const admin = useAdmin()
   const show = (key: string) => cur === key
   const resetUi = (keys: readonly (keyof UiSettings)[]) => onChange(Object.fromEntries(keys.map((k) => [k, DEFAULT_UI[k]])) as Partial<UiSettings>)
   function choice<K extends keyof typeof UI_OPTIONS>(key: K, render?: (v: UiSettings[K]) => ReactNode) {
@@ -247,6 +253,11 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
             {show('phone') && <section data-ui="폰에서 보기 묶음">
               <div className="sec-head"><h2>{t('폰에서 보기', 'On your phone')}</h2></div>
               <PhoneSettings />
+            </section>}
+
+            {show('admin') && admin && <section data-ui="관리자 · 개발자 묶음">
+              <div className="sec-head"><h2>{t('관리자 · 개발자', 'Admin and developer')}</h2></div>
+              <AdminDevSettings />
             </section>}
 
             {show('library') && <LibrarySettings onSaved={onSaved} section={part === 'papers' ? 'library-papers' : part} />}
