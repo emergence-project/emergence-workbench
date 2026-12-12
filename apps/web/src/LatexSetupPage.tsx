@@ -102,7 +102,7 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
                     {list.map((x) => (
                       // 카드 틀 (12/1 「카드 통일」 가 여는 카드): 미리보기 칸 첫 쪽 · 상단줄 이름 + 「내보내기 기본」(속성, 네모) · 본문줄 사용자가 붙인 태그(라벨, 알약). 누르면 고르고 아래 칸이 열림
                       <button key={x.id} className={cardClass({ link: true, on: x.id === sel, className: 'tpl-card' })} data-ui="서식 카드" data-ui-item={x.id} aria-expanded={x.id === sel} title={t('누르면 이 서식의 설정이 열립니다', 'Click to open this template\'s settings')} onClick={() => setSel(x.id === sel ? null : x.id)}>
-                        <span className="kcard-pv"><TemplateThumb id={x.id} version={JSON.stringify(x)} /></span>
+                        <span className="kcard-pv"><TemplateThumb id={x.id} version={JSON.stringify(x)} missing={missingOf(x.id)} /></span>
                         <span className="kcard-top">
                           <span className="kcard-title">{stored(x.name)}</span>
                           {x.id === defaultTemplate && <Tag>{t('내보내기 기본', 'Default for export')}</Tag>}
@@ -196,9 +196,9 @@ const classOf = (x: LatexTemplate) => /\\documentclass\s*(?:\[[^\]]*\])?\s*\{([^
 
 /**
  * 서식 카드의 미리보기: 서버가 예문을 그 서식으로 컴파일한 PDF의 첫 쪽을 그린다.
- * version이 바뀌면(서식을 고치면) 다시 받는다. 컴파일하지 못하면 이유 한 줄.
+ * version이 바뀌면(서식을 고치면) 다시 받는다. 누락 수가 바뀌어도(패키지를 설치하면) 다시 받는다. 컴파일하지 못하면 이유 한 줄.
  */
-function TemplateThumb({ id, version }: { id: string; version: string }) {
+function TemplateThumb({ id, version, missing }: { id: string; version: string; missing: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [state, setState] = useState<'loading' | 'ok' | string>('loading')
   useEffect(() => {
@@ -224,7 +224,7 @@ function TemplateThumb({ id, version }: { id: string; version: string }) {
       } catch (e) { if (!dead) setState((e as Error).message || t('미리보기를 만들지 못했습니다', 'Could not make the preview')) }
     })()
     return () => { dead = true }
-  }, [id, version])
+  }, [id, version, missing])
   return (
     <span className="tpl-thumb" data-ui="서식 미리보기">
       <canvas ref={canvas} className={state === 'ok' ? '' : 'hidden'} aria-label={t('첫 쪽 미리보기', 'First page preview')} />

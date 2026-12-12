@@ -291,8 +291,9 @@ export class TexInstaller {
         // 공식 스크립트는 TinyTeX 폴더를 지우고 새로 푼다: 폴더가 이미 있으면(망가진 TinyTeX 등) 사용자가 정하게 멈춘다
         if (!dir || fs.existsSync(dir)) return this.finish(job, 'failed', t(`TinyTeX 폴더가 이미 있지만 TeX를 찾지 못했습니다 (${dir}). 폴더를 확인한 뒤 다시 시도하세요`, `A TinyTeX folder already exists but TeX was not found (${dir}). Check the folder and try again`))
         const script = await (this.opts.tinytexScript ?? downloadTinyTexScript)()
+        // 공식 스크립트는 첫 인자를 「받은 묶음을 옮길 폴더」로 읽는다: 빈 값이면 묶음을 지운다 (12/12 Mac 확인: 첫 인자가 --no-path면 mv가 실패해 멈췄다).
         // --no-path: PATH를 고치려고 sudo를 부르지 않는다 (서버가 PATH에 더한다)
-        const r = await run('/bin/sh', [script, '--no-path'], env.path, onLine, abort.signal)
+        const r = await run('/bin/sh', [script, '', '--no-path'], env.path, onLine, abort.signal)
         if (abort.signal.aborted) return this.finish(job, 'failed', timeoutMessage(0, null))
         if (r.code !== 0) return this.finish(job, 'failed', t(`TinyTeX를 설치하지 못했습니다: ${lastError(job.log)}`, `Could not install TinyTeX: ${lastError(job.log)}`))
         this.opts.onPathChange?.()

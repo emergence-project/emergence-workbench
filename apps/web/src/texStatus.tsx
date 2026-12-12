@@ -136,7 +136,12 @@ export const missingTexFiles = (message: string): string[] => [...new Set([...me
  * 컴파일 오류 줄의 묻는 단추 (명세 84, 12/12 고친 시안): 「… .sty' not found」면 「설치하고 다시 컴파일」.
  * 설정으로 보내지 않고 그 자리에서 설치하고, 끝나면 onRetry로 다시 컴파일한다. 미리 셀 수 없는 누락(원고가 직접 부른 패키지)을 여기서 잡는다.
  */
-export function TexMissingAsk({ message, onRetry, onSaved = flash }: { message: string; onRetry?(): void; onSaved?(m: string): void }) {
+export function TexMissingAsk(props: { message: string; onRetry?(): void; onSaved?(m: string): void }) {
+  // 누락이 바뀌면(다음 오류) 새로 묻는다: 지난 설치 결과 줄을 남기지 않는다 (12/12 Mac 확인)
+  return <TexMissingAskAt key={missingTexFiles(props.message).join(',')} {...props} />
+}
+
+function TexMissingAskAt({ message, onRetry, onSaved = flash }: { message: string; onRetry?(): void; onSaved?(m: string): void }) {
   const files = missingTexFiles(message)
   const { s, mine, running, error, start } = useTexInstall({ files: files.length ? files : ['x.sty'] }, 'files')
   // 이 자리에서 시작한 설치가 끝나면 한 번 다시 컴파일한다

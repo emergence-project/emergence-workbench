@@ -62,7 +62,8 @@
 .tex-package-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
 .tex-package-list li { display: flex; align-items: baseline; gap: var(--sp-3); padding: var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
 .tex-package-list li:last-child { border-bottom: 0; }
-.tex-package-uses { color: var(--text-2); font-size: var(--fs-xs); }
+.tex-package-list li code { flex: none; white-space: nowrap; }
+.tex-package-uses { min-width: 0; color: var(--text-2); font-size: var(--fs-xs); }
 /* 묻는 줄 (texStatus.tsx TexAsk · TexMissingAsk): 서식 설정 · 내보내기 · 컴파일 오류 줄에서 누락을 묻고, 진행 · 결과도 그 자리에 보인다 */
 .tex-missing { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); }
 .tex-missing code { color: var(--s-blocked); }

@@ -229,18 +229,25 @@ describe('설치하는 일 (가짜 tlmgr, 묻는 자리마다)', () => {
     expect(inst.job).toMatchObject({ state: 'failed' })
     expect(inst.job!.message).toMatch(/15분이 넘어 멈췄습니다\. 0개를 설치했고 3개가 남았습니다/)
   })
-  it('TeX가 없으면 TinyTeX 스크립트만 돌린다 (sudo 없이 --no-path). 서식의 꾸러미는 쓸 때 묻는다', async () => {
+  it('TeX가 없으면 TinyTeX 스크립트만 돌린다 (첫 인자는 빈 폴더, sudo 없이 --no-path). 서식의 꾸러미는 쓸 때 묻는다', async () => {
     const stage = fakeTex({ have: [], programs: ['latexmk', 'dvisvgm'] })
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-tex-home-'))
     const target = path.join(home, '.TinyTeX', 'bin', 'x86_64-linux')
     const sh = path.join(home, 'install.sh')
-    script(sh, [`echo "args: $*"`, `/bin/mkdir -p "${target}"`, `/bin/cp "${stage.env.path}"/* "${target}/"`].join('\n'))
+    // 공식 스크립트처럼: 첫 인자가 있으면 그 폴더로 묶음을 옮기고(없는 폴더면 실패), --no-path는 뒤 인자 어디서나 읽는다
+    script(sh, [
+      `echo "args: $*"`,
+      `[ -z "$1" ] || [ -d "$1" ] || { echo "mv: rename TinyTeX.tar.xz to $1/: No such file or directory" >&2; exit 1; }`,
+      `/bin/mkdir -p "${target}"`, `/bin/cp "${stage.env.path}"/* "${target}/"`,
+      `NO_PATH=0; for a in "$@"; do case "$a" in --no-path) NO_PATH=1 ;; esac; done`,
+      `[ $NO_PATH -eq 1 ] || { echo "sudo가 필요" >&2; exit 1; }`,
+    ].join('\n'))
     const env: TexEnv = { path: fs.mkdtempSync(path.join(os.tmpdir(), 'rw-tex-empty-')), home, platform: 'linux' }
     const inst = new TexInstaller({ env: () => env, uses: () => USES, tinytexScript: async () => sh })
     await expect(inst.start({ use: 'note' })).rejects.toMatchObject({ status: 400 })
     expect(await inst.start()).toMatchObject({ target: 'tinytex', stage: 'tinytex', packages: [] })
     await settle(inst)
-    expect(inst.job!.log).toContain('args: --no-path')
+    expect(inst.job!.log).toContain('args:  --no-path')
     expect(inst.job).toMatchObject({ state: 'done' })
     expect(inst.job!.message).toMatch(/TinyTeX를 설치했습니다/)
     expect(stage.args().filter((a) => a.startsWith('install'))).toEqual([])
