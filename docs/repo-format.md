@@ -507,7 +507,7 @@ checked:
 # Subject example
 ```
 
-- id: §10의 「노트로 읽는 범위」. 앱이 새로 만드는 노트는 `concepts/<제목>.md`다(12/12, 명세 86 PR 3). 제목에서 파일 이름에 못 쓰는 글자 `/ \ : * ? " < > |`만 `-`로 바꾼다. 같은 이름(대소문자만 다른 것 포함)이 있으면 `<제목> 2`, `<제목> 3` …이다. 옛 LaTeX 개념노트(`.tex`)는 예전처럼 영문 · 숫자 id다.
+- id: §10의 「노트로 읽는 범위」. 앱이 새로 만드는 노트는 `concepts/<제목>.md`다(12/12, 명세 86 PR 3). 제목에서 파일 이름에 못 쓰는 글자 `/ \ : * ? " < > |`와 링크에 못 쓰는 `# ^ [ ]`만 `-`로 바꾼다. 같은 이름(대소문자만 다른 것 포함)이 있으면 `<제목> 2`, `<제목> 3` …이다. 옛 LaTeX 개념노트(`.tex`)는 예전처럼 영문 · 숫자 id다.
 - 키: `title`, `aliases`, `subjects`(분류 나무가 있을 때) 또는 옛 `subject`("A › B"), `sources`(bib 키), `related`, `sources_unsorted`, `study`, `checked: {at, hash}`, `locked: true`, `review: todo`. 앱이 쓰기만 하는 키: `drafted_by`, `drafted`.
 - `status` 키는 없다. "확인함"은 `checked.hash`가 지금 본문(CRLF→LF, 앞뒤 공백 제거)의 hash와 같을 때다. 머리말만 바꾸면 확인이 풀리지 않는다.
 - `locked: true`인 노트는 앱이 본문을 고치지 않는다(423).

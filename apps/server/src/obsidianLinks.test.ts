@@ -73,5 +73,7 @@ describe('옵시디언 링크 쓰기', () => {
     expect(fs.existsSync(path.join(lib, 'concepts', 'Lie group- an intro-.md'))).toBe(true)
     expect(await make('ALPHA')).toBe('concepts/ALPHA 2')
     expect(await make('평면 그래프')).toBe('concepts/평면 그래프')
+    // 링크에 못 쓰는 # ^ [ ]도 -로 (12/13)
+    expect(await make('Kempe [draft] #2')).toBe('concepts/Kempe -draft- -2')
   })
 })

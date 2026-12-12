@@ -56,6 +56,8 @@ describe('옵시디언 링크 이름 (명세 86 PR 3)', () => {
     expect(conceptFileNameOf('평면 그래프')).toBe('평면 그래프')
     expect(conceptFileNameOf('C*-algebra')).toBe('C--algebra')
     expect(conceptFileNameOf('a/b\\c:d*e?f"g<h>i|j')).toBe('a-b-c-d-e-f-g-h-i-j')
+    // 옵시디언이 받지 않는 링크 글자도 (12/13)
+    expect(conceptFileNameOf('Sec #2 ^x [draft]')).toBe('Sec -2 -x -draft-')
     // 숨김 파일 · 확장자처럼 보이는 이름을 만들지 않는다
     expect(conceptFileNameOf('.hidden')).toBe('-hidden')
     expect(conceptFileNameOf('notes.md')).toBe('notes-md')
