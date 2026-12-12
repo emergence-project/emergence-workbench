@@ -202,7 +202,8 @@ export const ConceptBodyBody = z.object({ body: z.string(), baseHash: z.string()
 /** "확인함" · 고치기 잠금 켜기·끄기 */
 export const ConceptFlagBody = z.object({ on: z.boolean(), baseHash: z.string() })
 /** POST /concepts/:id/title (명세 58): 새 제목. 옛 제목은 별칭으로 남는다 */
-export const ConceptTitleBody = z.object({ title: z.string().min(1), baseHash: z.string() }).strict()
+/** aliases: 되돌리기가 옛 별칭을 그대로 돌려놓을 때만 보낸다 (없으면 옛 제목을 별칭 끝에 더함) */
+export const ConceptTitleBody = z.object({ title: z.string().min(1), baseHash: z.string(), aliases: z.array(z.string()).optional() }).strict()
 /** 사용자 확인 고르기: 표시 없음 · 검토 예정 · 확인함 */
 export const ConceptReviewBody = z.object({ choice: z.enum(['none', 'todo', 'ok']), baseHash: z.string() })
 

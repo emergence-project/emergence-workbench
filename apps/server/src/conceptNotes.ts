@@ -214,18 +214,19 @@ export function setConceptLocked(lib: string | undefined, id: string, on: boolea
  * 제목 바꾸기 (명세 58): title을 새 제목으로, 옛 제목은 aliases 끝에 더해 옛 [[링크]]가 계속 이어지게 한다.
  * 새 제목이 별칭에 있었으면 별칭에서 뺀다. 잠긴 노트는 바꾸지 않는다. 다른 노트와 이름이 겹치는지는 부르는 쪽(색인)이 본다.
  * 본문 맨 앞 줄이 옛 제목의 "# 제목"이면 그 줄도 새 제목으로 바꾼다(제목이 두 번 보이지 않게). 확인함이 그 본문 그대로였으면 확인함도 새 본문에 맞춘다.
+ * aliases를 주면(이름 바꾸기 되돌리기) 별칭을 그것으로 그대로 둔다.
  */
-export function setConceptTitle(lib: string | undefined, id: string, title: string, baseHash: string): ConceptMd {
+export function setConceptTitle(lib: string | undefined, id: string, title: string, baseHash: string, exact?: string[]): ConceptMd {
   const next = title.trim()
   if (!next || /[|#[\]\n]/.test(next) || !topicKey(next)) throw new WorkbenchError(400, t('제목에 링크로 쓸 수 없는 글자(| # [ ])가 있거나 비었습니다', 'The title is empty or has characters a link cannot hold (| # [ ])'))
   return patchFrontmatter(lib, id, baseHash, (doc, body) => {
     const meta = metaOf(doc.toJS() ?? {}, id)
     if (meta.locked) throw new WorkbenchError(423, t('잠긴 노트는 고치지 않음. 잠금을 먼저 풀어 주세요', 'Locked notes are not changed. Unlock it first'))
     const old = meta.title
-    if (old === next) return
+    if (old === next && !exact) return
     const key = topicKey(next)
-    const aliases = meta.aliases.filter((a) => topicKey(a) !== key)
-    if (topicKey(old) !== key && !aliases.some((a) => topicKey(a) === topicKey(old))) aliases.push(old)
+    const aliases = exact ? exact.map((a) => a.trim()).filter((a) => a && topicKey(a) !== key) : meta.aliases.filter((a) => topicKey(a) !== key)
+    if (!exact && topicKey(old) !== key && !aliases.some((a) => topicKey(a) === topicKey(old))) aliases.push(old)
     doc.set('title', next)
     if (aliases.length) doc.set('aliases', doc.createNode(aliases))
     else doc.delete('aliases')

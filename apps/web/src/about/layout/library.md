@@ -24,10 +24,15 @@ summary:
 - 프로젝트 그림이 같은 이름의 공용 그림보다 앞섭니다.
 - 개념노트 · 논문 · 그림의 정보 패널은 문서 하나의 양식(기본정보 · 그 종류의 절 · 연결)을 함께 씁니다.
 ### 결정
-- 2026-11-08 같은 GitHub 계정의 여러 컴퓨터가 같은 프로젝트 · 라이브러리 · 논문을 본다(#391).
-- 2026-11-28 지식 · 문헌 · 그림은 본체 저장소에 둔다(#782). 까닭: 다른 기능이 읽는 파일 형식의 주인은 본체다.
-- 2026-11-30 개념노트 · 논문 · 그림의 정보 패널을 문서 하나의 양식으로 맞춘다(#832, #834, #836). 까닭: 사용자 결정 「화면 결정 모음」 8d–8f.
-- 2026-12-09 레일 「그림」을 「작업물」로 부른다(사용자 결정). 프로젝트의 그림 형식 작업물도 라이브러리 › 작업물 › 프로젝트별에서 보고 공용으로 가져온다. 저장 위치 `figures/`와 주소는 그대로다.
+- **같은 GitHub 계정의 여러 컴퓨터가 같은 프로젝트 · 라이브러리 · 논문을 본다.** (2026-11-08)
+  - 출처: #391
+- **지식 · 문헌 · 그림은 본체 저장소에 둔다.** (2026-11-28)
+  - 까닭: 다른 기능이 읽는 파일 형식의 주인은 본체다.
+  - 출처: #782
+- **개념노트 · 논문 · 그림의 정보 패널을 문서 하나의 양식으로 맞춘다.** (2026-11-30)
+  - 까닭: 사용자 결정 「화면 결정 모음」 8d–8f.
+  - 출처: #832, #834, #836
+- **레일 「그림」을 「작업물」로 부른다(사용자 결정). 프로젝트의 그림 형식 작업물도 라이브러리 › 작업물 › 프로젝트별에서 보고 공용으로 가져온다. 저장 위치 `figures/`와 주소는 그대로다.** (2026-12-09)
 
 <!-- en -->
 - The library is one library repository that the `library:` setting points to. Concept notes are in `concepts/`, literature notes in `papers/`, the list of papers in `papers.yaml`, the bibliography in `references.bib`, figures in `figures/`, study in `study/`, subjects in `subjects.yaml`, shared LaTeX headers in `preamble/`, and the records of concept notes and papers in `workbench/comments/`. Format: `docs/repo-format.md` §10.
@@ -46,7 +51,12 @@ summary:
 - A project figure wins over a shared figure of the same name.
 - The Info panels of concept notes, papers and figures share one document form (basic info, the section of that kind, connections).
 ### Decisions
-- 2026-11-08 All computers of the same GitHub account see the same projects, library and papers (#391).
-- 2026-11-28 Knowledge, literature and figures stay in the core repositories (#782). Why: the core owns the file formats that other features read.
-- 2026-11-30 The Info panels of concept notes, papers and figures use one document form (#832, #834, #836). Why: the user's decision "screen decisions" 8d–8f.
-- 2026-12-09 Rail › Figures is called Outputs (user decision). The figure outputs of projects also show in Library › Outputs › By project, and the user imports them to the shared figures. The `figures/` folder and the addresses stay the same.
+- **All computers of the same GitHub account see the same projects, library and papers.** (2026-11-08)
+  - Source: #391
+- **Knowledge, literature and figures stay in the core repositories.** (2026-11-28)
+  - Why: the core owns the file formats that other features read.
+  - Source: #782
+- **The Info panels of concept notes, papers and figures use one document form.** (2026-11-30)
+  - Why: the user's decision "screen decisions" 8d–8f.
+  - Source: #832, #834, #836
+- **Rail › Figures is called Outputs (user decision). The figure outputs of projects also show in Library › Outputs › By project, and the user imports them to the shared figures. The `figures/` folder and the addresses stay the same.** (2026-12-09)

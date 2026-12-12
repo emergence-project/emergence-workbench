@@ -21,8 +21,10 @@ summary:
 - 사람 목록과 내 저자 정보는 모든 컴퓨터가 함께 씁니다. 한 맥에서 고친 것이 다른 컴퓨터에도 같게 보입니다.
 - 내 저자 정보는 본체입니다. 사람 목록과 새 논문은 기본 확장으로 정했지만, 아직 끌 수 없습니다.
 ### 결정
-- 2026-11-20 사람 목록을 모든 컴퓨터가 함께 쓴다(#519). 까닭: 맥마다 따로 더한 사람이 다른 컴퓨터에서 보이지 않았다.
-- 2026-12-06 사람 목록과 새 논문은 기본 확장으로 지정됐지만, 사용자가 중요하게 보는 큰 틀이라 네트워크는 앱 구성에 남긴다(사용자 결정).
+- **사람 목록을 모든 컴퓨터가 함께 쓴다.** (2026-11-20)
+  - 까닭: 맥마다 따로 더한 사람이 다른 컴퓨터에서 보이지 않았다.
+  - 출처: #519
+- **사람 목록과 새 논문은 기본 확장으로 지정됐지만, 사용자가 중요하게 보는 큰 틀이라 네트워크는 앱 구성에 남긴다(사용자 결정).** (2026-12-06)
 
 <!-- en -->
 - The list of people and the user's author details are in this computer's app settings, `config.yaml` (`people`, `authors`). Through the personal repository, the computer that edited last wins. Format: `docs/repo-format.md` §11.
@@ -38,5 +40,7 @@ summary:
 - All the user's computers share the list of people and the user's author details. A change on one computer shows the same on the others.
 - The user's author details are core. The list of people and new papers are set as default extensions, but the user cannot turn them off yet.
 ### Decisions
-- 2026-11-20 All computers share the list of people (#519). Reason: people added on one computer did not show on the other computers.
-- 2026-12-06 The list of people and new papers were set as default extensions, but Network stays in the app's structure because the user sees it as a main frame (the user's decision).
+- **All computers share the list of people.** (2026-11-20)
+  - Why: people added on one computer did not show on the other computers.
+  - Source: #519
+- **The list of people and new papers were set as default extensions, but Network stays in the app's structure because the user sees it as a main frame (the user's decision).** (2026-12-06)

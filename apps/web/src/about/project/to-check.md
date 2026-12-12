@@ -50,10 +50,12 @@ code:
 - 주황 수는 사용자 차례에만 씁니다.
 - 할 일 완료는 확인을 묻지 않는 대신 기록에서 다시 열 수 있어야 합니다.
 ### 결정
-- 2026-11-29 고를 묶음이 넷이면 고르기 상자를 쓰고 사용자 차례의 합을 주황 하나로 보인다.
-- 2026-12-06 작업 위젯을 확인 항목과 할 일로 나눈다(#1066, 사용자 결정).
-- 2026-12-06 못 보인 줄은 「n개 더 보기」로 위젯 안에서 편다(#1071, 사용자 결정 「더 보기로 통일」). 그 전에는 마지막 줄 아래 「+3」이 그 묶음의 화면을 열었다.
-- 2026-12-08 나누기 전에 저장한 배치에도 할 일을 저절로 더한다(피드백 「할 일 위젯」 진행, 사용자 결정). 그 전에는 「+ 위젯」으로만 더했다.
+- **고를 묶음이 넷이면 고르기 상자를 쓰고 사용자 차례의 합을 주황 하나로 보인다.** (2026-11-29)
+- **작업 위젯을 확인 항목과 할 일로 나눈다.** (2026-12-06)
+  - 출처: #1066, 사용자 결정
+- **못 보인 줄은 「n개 더 보기」로 위젯 안에서 편다. 그 전에는 마지막 줄 아래 「+3」이 그 묶음의 화면을 열었다.** (2026-12-06)
+  - 출처: #1071, 사용자 결정 「더 보기로 통일」
+- **나누기 전에 저장한 배치에도 할 일을 저절로 더한다(피드백 「할 일 위젯」 진행, 사용자 결정). 그 전에는 「+ 위젯」으로만 더했다.** (2026-12-08)
 
 <!-- en -->
 - The former single "Work" widget was split into "To check" and "To-do" by the user's decision of 12/6. Both show as many rows as their height allows, and rows that do not fit open inside the widget with "Show n more". With nothing to show, a widget does not collapse but keeps one empty line ("Nothing to check." · "No to-dos left."). The faint number next to the title is the widget's row count.
@@ -83,7 +85,9 @@ code:
 - Orange counts are only for the user's turn.
 - Finishing a to-do asks no confirmation, so it must stay possible to reopen it in Records.
 ### Decisions
-- 2026-11-29 With four groups to pick from, use a select and show the user's-turn total as one orange count.
-- 2026-12-06 Split the Work widget into To check and To-do (#1066, the user's decision).
-- 2026-12-06 Rows that do not fit open inside the widget with "Show n more" (#1071, the user's decision "use Show more everywhere"). Before, "+3" under the last row opened that group's screen.
-- 2026-12-08 Add To-do on its own to layouts saved before the split as well (feedback "To-do widget" proceed, the user's decision). Before, only "+ Widget" added it.
+- **With four groups to pick from, use a select and show the user's-turn total as one orange count.** (2026-11-29)
+- **Split the Work widget into To check and To-do.** (2026-12-06)
+  - Source: #1066, the user's decision
+- **Rows that do not fit open inside the widget with "Show n more". Before, "+3" under the last row opened that group's screen.** (2026-12-06)
+  - Source: #1071, the user's decision "use Show more everywhere"
+- **Add To-do on its own to layouts saved before the split as well (feedback "To-do widget" proceed, the user's decision). Before, only "+ Widget" added it.** (2026-12-08)
