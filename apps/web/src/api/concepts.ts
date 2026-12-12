@@ -14,7 +14,7 @@ export const conceptsApi = {
   macros: () => req('/api/concepts/macros').then((r) => json<ConceptMacros>(r)),
   setLocked: (id: string, on: boolean, baseHash: string) => req(`/api/concepts/${enc(id)}/locked`, send('POST', { on, baseHash } satisfies ConceptFlagBody)).then((r) => json<ConceptMd>(r)),
   /** 사용자 확인 고르기: 표시 없음 · 검토 예정 · 확인함 */
-  setTitle: (id: string, title: string, baseHash: string) => req(`/api/concepts/${enc(id)}/title`, send('POST', { title, baseHash } satisfies ConceptTitleBody)).then((r) => json<ConceptMd>(r)),
+  setTitle: (id: string, title: string, baseHash: string, aliases?: string[]) => req(`/api/concepts/${enc(id)}/title`, send('POST', { title, baseHash, ...(aliases && { aliases }) } satisfies ConceptTitleBody)).then((r) => json<ConceptMd>(r)),
   setReview: (id: string, choice: 'none' | 'todo' | 'ok', baseHash: string) => req(`/api/concepts/${enc(id)}/review`, send('POST', { choice, baseHash } satisfies ConceptReviewBody)).then((r) => json<ConceptMd>(r)),
   assetUrl: (name: string) => `/api/concepts/asset?name=${enc(name)}`,
   /** 색인에서 한 쪽씩 (노트가 수만 개여도 전체를 받지 않는다) */
