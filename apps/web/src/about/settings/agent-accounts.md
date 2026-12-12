@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 기기별 계정 표(줄 하나가 한 기기에 로그인한 계정 하나)와 API 키 절입니다. Claude 구독 · Claude 콘솔 · Codex 계정을 더하고, 콘솔 계정은 이번 달 추정 비용을 월 한도와 견줍니다. 질문에 답할 AI와 그 API 키, ChatGPT로 연결도 여기 있고, /usage는 계정마다 쓴 양을 보입니다.
   en: A table of accounts per device (one row is one account signed in on one device) and an API keys section. The user adds Claude subscription, Claude Console and Codex accounts, and a Console account compares this month's estimated cost with a monthly limit. AI for questions with its API keys and Connect ChatGPT are here too, and /usage shows each account's usage.
-code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, apps/web/src/AgentAccountRemote.tsx, apps/web/src/AgentAccountRoles.tsx, apps/web/src/ClaudeAccountsSettings.tsx, apps/web/src/AiKeySettings.tsx, apps/web/src/AgentUsageCard.tsx, apps/web/src/accountOrder.ts, apps/server/src/claudeAccounts.ts, apps/server/src/routes/claudeAccounts.ts, apps/server/src/aiKey.ts, apps/server/src/ask.ts, apps/server/src/codexCli.ts]
+code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, apps/web/src/AgentAccountRemote.tsx, apps/web/src/AgentAccountRoles.tsx, apps/web/src/ClaudeAccountsSettings.tsx, apps/web/src/AiKeySettings.tsx, apps/web/src/AgentUsageCard.tsx, apps/web/src/accountOrder.ts, apps/server/src/claudeAccounts.ts, apps/server/src/routes/claudeAccounts.ts, apps/server/src/aiKey.ts, apps/server/src/agentKinds.ts, apps/server/src/ask.ts, apps/server/src/codexCli.ts]
 ---
 <!-- ko -->
 - 이 쪽은 **기기별 계정** · **API 키** 두 절입니다.
@@ -32,6 +32,7 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
   - 콘솔로 더했는데 브라우저에서 구독 조직으로 이어져 구독으로 로그인되면, 줄에 그렇다고 적고 「로그인」을 다시 보입니다.
   - 콘솔 한도나 크레딧이 다 되면 그 대화의 차례가 멈추고, 할 일(콘솔에서 한도 늘리기 · 크레딧 채우기 · 다른 계정으로 바꾸기)을 적습니다.
 - **API 키** 절(옛 이름 「AI API 키」 · 「질문 답변용 키」)에서 Gemini · Claude API 키를 넣고 바꾸고 지웁니다. 화면에는 끝 네 자만 보이고, 질문에 쓰는 키에는 「질문에 답하는 중」이 붙습니다(11/20). 키는 이 컴퓨터의 앱 설정 폴더(`ai-key.json`)에만 둡니다(11/8). 처음 넣은 키는 바로 골라집니다.
+  - Gemini 키를 넣으면 Gemini 에이전트 대화도 그 키로 돕니다(12/12). 앱이 Gemini CLI에 자기 시스템 설정 파일(`gemini-system-settings.json`, 앱 설정 폴더)을 넘겨 키 로그인으로 띄우고, 사용자의 `~/.gemini` 설정과 구글 계정 로그인은 건드리지 않습니다. Gemini가 돌리는 명령에는 키가 보이지 않습니다. 키가 없으면 전처럼 Gemini CLI 자신의 로그인을 씁니다.
 - **질문에 답할 AI**(API 키 절 맨 위, 12/1 전에는 연결 쪽)에서 이 컴퓨터의 Claude · Codex(ChatGPT) · Gemini · Claude API 가운데 연결해 둔 것 하나를 고릅니다. 그러면 Claude Code가 없는 컴퓨터에서도 논문 · 노트에 남긴 질문에 이 앱이 그 AI를 직접 불러 답합니다.
   - 질문이 가리키는 PDF나 노트를 요청에 붙이고(PDF는 글을 뽑아 붙임), 답은 그 AI 이름으로 질문 아래에 붙습니다.
   - 이름 앞에 그 회사 로고가 붙습니다. ChatGPT · Codex가 나오는 고르기 · 「ChatGPT로 연결」 · 계정 줄에는 OpenAI 로고입니다(11/10).
@@ -61,7 +62,6 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - 사용량을 뒤에서 채우는 것은 화면이 계정 목록을 열 때만이고, 에이전트 대화가 읽을 때는 채우지 않습니다.
 ### 결정
 - **질문에 답할 AI의 API 키는 이 컴퓨터의 앱 설정 폴더(`ai-key.json`)에만 두고 화면에는 끝 네 자만 보인다.** (2026-11-08)
-- **AI 이름 앞에 그 회사 로고를 붙이고, ChatGPT · Codex에는 OpenAI 로고를 쓴다.** (2026-11-10)
 - **API 키 절이 질문에 쓰는 키에 「질문에 답하는 중」을 보인다.** (2026-11-20)
 - **콘솔 계정(API 사용량 청구)을 더하고, 키는 앱이 받지 않는다.** (2026-11-30)
 - **`/usage`가 계정마다 Claude Code에 사용량을 물어 계정별 사용량 카드를 붙이고, 계정 목록을 열 때 오래된 값을 뒤에서 채운다.** (2026-11-30)
@@ -73,6 +73,10 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
   - 까닭: 기기가 늘면 표가 길어져 한 기기의 계정을 찾기 어려웠다.
 - **기기 고르기를 한 줄 단추 묶음에서 눌러 펼치는 메뉴로 바꾼다(사용자 「눌렀을 때 펼치는 칸으로 하자」).** (2026-12-08)
   - 까닭: 실제 기기 이름이 길어 1024px 폭에서 한 줄이 넘쳐 넷째 기기가 가려졌다. 메뉴 폭은 360px로 고정한다(사용자 「메뉴 폭이 충분하게 잡고 고정해줘」, 실제 가장 긴 줄이 319px).
+- **API 키 절의 Gemini 키로 Gemini 에이전트 대화를 돌리고, 구글 계정 로그인은 쓰지 않게 권한다(사용자 「구독 로그인은 claude외에 대중적인 로그인으로도 충분히 가능하게 해줘」).** (2026-12-12)
+  - 까닭: Gemini CLI 약관은 다른 프로그램이 Gemini CLI의 구글 로그인을 쓰는 것을 막는다. 키는 사용자의 `~/.gemini` 설정을 바꾸지 않게 앱의 시스템 설정으로 넘긴다.
+  - 다시 볼 때: Gemini CLI 약관이 다른 프로그램의 구글 로그인을 허락하거나, 앱이 Gemini를 다른 길로 부를 때.
+  - 출처: #1216, 사용자 결정
 
 <!-- en -->
 - This page has two sections, **Accounts per device** and **API keys**.
@@ -92,6 +96,7 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
   - If an account added as Console ends up signed in with a subscription (the browser went to the subscription organization), the row says so and shows Sign in again.
   - When the Console limit or credits run out, that conversation's turn stops with what to do (raise the limit or add credits on the Console, or switch to another account).
 - The **API keys** section (formerly "AI API keys" and "Keys for answering questions") adds, changes and removes Gemini and Claude API keys. The screen shows only the last four characters, and the key in use says "Answering questions" (11/20). Keys stay only in this computer's app settings folder (`ai-key.json`, 11/8). The first key the user adds is picked at once.
+  - A Gemini key also runs Gemini agent conversations (12/12). The app hands Gemini CLI its own system settings file (`gemini-system-settings.json` in the app settings folder) so it starts on the key, and leaves the user's `~/.gemini` settings and Google sign-in alone. Commands Gemini runs do not see the key. Without a key, Gemini CLI's own sign-in is used as before.
 - Under **AI for questions** (at the top of the API keys section; before 12/1 on Connections) the user picks one of Claude on this computer, Codex (ChatGPT), Gemini or Claude API that is connected. The app then calls that AI itself for questions left on papers and notes, even on a computer without Claude Code.
   - It attaches the PDF or note the question points to (PDFs as extracted text), and the answer appears under the question with that AI's name.
   - Each name has its company's logo. The OpenAI logo goes with ChatGPT and Codex in the picker, Connect ChatGPT and the account row (11/10).
@@ -121,7 +126,6 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - Usage is filled in the background only when the screen opens the account list, never when an agent conversation reads it.
 ### Decisions
 - **API keys for AI for questions stay only in this computer's app settings folder (`ai-key.json`), and the screen shows only the last four characters.** (2026-11-08)
-- **Each AI name has its company's logo, and ChatGPT and Codex use the OpenAI logo.** (2026-11-10)
 - **The API keys section marks the key used for questions with "Answering questions".** (2026-11-20)
 - **Console accounts (API usage billing) are added, and the app never receives their key.** (2026-11-30)
 - **`/usage` asks Claude Code for each account's usage and adds a Usage per account card, and opening the account list fills old values in the background.** (2026-11-30)
@@ -133,3 +137,7 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
   - Why: with more devices the table grew long and one device's accounts were hard to find.
 - **The device picker changes from a row of buttons to a menu that opens on click (the user: "make it a box that opens when clicked").** (2026-12-08)
   - Why: real device names are long, so at 1024px the row overflowed and hid the fourth device. The menu is a fixed 360px wide (the user: "give the menu enough width and fix it"; the longest real line is 319px).
+- **The Gemini key in the API keys section runs Gemini agent conversations, and Google sign-in is not recommended (the user: "make subscription sign-in work with popular sign-ins besides Claude").** (2026-12-12)
+  - Why: Gemini CLI's terms bar other software from using Gemini CLI's Google sign-in. The key goes through the app's system settings so the user's `~/.gemini` settings are not changed.
+  - Revisit when: Gemini CLI's terms allow other software to use its Google sign-in, or the app calls Gemini another way.
+  - Source: #1216, user decision

@@ -1728,5 +1728,6 @@
   "칠 허락 문장": "Sentence to type",
   "허락 문장 칸": "Approval sentence box",
   "무거운 허락 버튼": "Typed allow button",
-  "친 허락 문장": "Typed approval sentence"
+  "친 허락 문장": "Typed approval sentence",
+  "키에서 관리": "Manage in API keys"
 }
