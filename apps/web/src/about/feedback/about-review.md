@@ -57,15 +57,24 @@ code:
 - 고친 글이 반영되면 그 줄은 다시 확인 전이 됩니다.
 - 확인 기록은 개인 저장소의 `feedback/about.yaml`에 둡니다.
 ### 결정
-- 2026-10-31 끝난 피드백의 결정을 디자인 원칙과 소개에 정본으로 적는다(#346).
-- 2026-11-13 소개 절마다 확인함 · 확인 전 · 반영 대기를 두고 이력을 본다(#433).
-- 2026-11-19 절마다 연필 대신 머리줄의 수정 모드로 고친다(#472).
-- 2026-11-20 이력을 업데이트마다 줄로 보이고 바꾼 문장을 하이라이트하며, 「수정」에서 요소를 눌러 고친 글을 보낸다(#506).
-- 2026-11-20 「확인 전」을 누르면 이력이 열리고 그 절의 확인할 줄로 간다(#520).
-- 2026-11-26 「수정」의 담은 곳이 절 · 쪽 · 탭을 바꾸어도 남는다(#705).
-- 2026-11-27 담기 전에 적던 글도 다른 절을 보아도 남는다(#752).
-- 2026-11-30 소개 정보 패널 맨 위에 지금 절의 기본정보를 두고, 이력은 머리줄 단추로 연다(#826).
-- 2026-12-01 대화에서 사용자가 승인한 업데이트는 에이전트가 확인함으로 적는다(#909).
+- **끝난 피드백의 결정을 디자인 원칙과 소개에 정본으로 적는다.** (2026-10-31)
+  - 출처: #346
+- **소개 절마다 확인함 · 확인 전 · 반영 대기를 두고 이력을 본다.** (2026-11-13)
+  - 출처: #433
+- **절마다 연필 대신 머리줄의 수정 모드로 고친다.** (2026-11-19)
+  - 출처: #472
+- **이력을 업데이트마다 줄로 보이고 바꾼 문장을 하이라이트하며, 「수정」에서 요소를 눌러 고친 글을 보낸다.** (2026-11-20)
+  - 출처: #506
+- **「확인 전」을 누르면 이력이 열리고 그 절의 확인할 줄로 간다.** (2026-11-20)
+  - 출처: #520
+- **「수정」의 담은 곳이 절 · 쪽 · 탭을 바꾸어도 남는다.** (2026-11-26)
+  - 출처: #705
+- **담기 전에 적던 글도 다른 절을 보아도 남는다.** (2026-11-27)
+  - 출처: #752
+- **소개 정보 패널 맨 위에 지금 절의 기본정보를 두고, 이력은 머리줄 단추로 연다.** (2026-11-30)
+  - 출처: #826
+- **대화에서 사용자가 승인한 업데이트는 에이전트가 확인함으로 적는다.** (2026-12-01)
+  - 출처: #909
 
 <!-- en -->
 - History has one card per update that changed this page (11/20). An update that changed several sections has a card per section, newest first. A card shows the update title and what it changed (the first three lines of the summary written in the commit).
@@ -104,12 +113,21 @@ code:
 - When edited text is applied, that row is not reviewed again.
 - Review records live in `feedback/about.yaml` of the personal repository.
 ### Decisions
-- 2026-10-31 Decisions from finished feedback are written as the source of truth in the design principles and the About (#346).
-- 2026-11-13 Each About section is Reviewed, Not reviewed or Waiting to apply, with a history view (#433).
-- 2026-11-19 Edit through the header row's Edit mode instead of a pencil per section (#472).
-- 2026-11-20 History shows each update as a row with the changed sentences highlighted, and Edit sends text the user fixes by clicking an element (#506).
-- 2026-11-20 Clicking "Not reviewed" opens History at that section's row to review (#520).
-- 2026-11-26 Places added in Edit stay when the section, page or tab changes (#705).
-- 2026-11-27 The text typed before Add also stays when another section is viewed (#752).
-- 2026-11-30 The About Info panel shows the current section's basic info at the top, and History opens from a header row button (#826).
-- 2026-12-01 An update the user approved in a conversation is recorded as reviewed by the agent (#909).
+- **Decisions from finished feedback are written as the source of truth in the design principles and the About.** (2026-10-31)
+  - Source: #346
+- **Each About section is Reviewed, Not reviewed or Waiting to apply, with a history view.** (2026-11-13)
+  - Source: #433
+- **Edit through the header row's Edit mode instead of a pencil per section.** (2026-11-19)
+  - Source: #472
+- **History shows each update as a row with the changed sentences highlighted, and Edit sends text the user fixes by clicking an element.** (2026-11-20)
+  - Source: #506
+- **Clicking "Not reviewed" opens History at that section's row to review.** (2026-11-20)
+  - Source: #520
+- **Places added in Edit stay when the section, page or tab changes.** (2026-11-26)
+  - Source: #705
+- **The text typed before Add also stays when another section is viewed.** (2026-11-27)
+  - Source: #752
+- **The About Info panel shows the current section's basic info at the top, and History opens from a header row button.** (2026-11-30)
+  - Source: #826
+- **An update the user approved in a conversation is recorded as reviewed by the agent.** (2026-12-01)
+  - Source: #909

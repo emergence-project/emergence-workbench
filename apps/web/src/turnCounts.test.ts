@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { turnParts } from './turnCounts'
+import { myTurnCount, turnParts } from './turnCounts'
 
 describe('프로젝트의 내 차례 수: 한 가지는 한 줄에서만 센다 (11/26)', () => {
   it('기록 줄은 흐름 결정을 더하지 않는다: 흐름은 흐름 줄에서만', () => {
@@ -10,5 +10,10 @@ describe('프로젝트의 내 차례 수: 한 가지는 한 줄에서만 센다 
     const p = turnParts({ ask: 2, task: 3, flow: 4, edit: 5, review: 1 })
     expect(p.records + p.flow + p.edit).toBe(p.total)
     expect(p.total).toBe(15)
+  })
+  it('내 차례는 물은 기록 + 판단할 지시 + 검토할 문서이고, 기록 줄의 수와 같다 (명세 59)', () => {
+    expect(myTurnCount({ ask: 2, task: 1, review: 3 })).toBe(6)
+    expect(myTurnCount({ ask: 2, task: 1 })).toBe(3)
+    expect(turnParts({ ask: 2, task: 1, flow: 4, edit: 0, review: 3 }).records).toBe(myTurnCount({ ask: 2, task: 1, review: 3 }))
   })
 })

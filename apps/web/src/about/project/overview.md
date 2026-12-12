@@ -61,11 +61,18 @@ mcp: [project_status, overview]
 - 앱이 모르는 위젯 id는 읽을 때 버립니다.
 - 만들기 명령은 카드 자리를 차지하지 않습니다. 주제나 노트가 하나도 없을 때만 빈 칸에 첫 카드를 만드는 칸을 둡니다.
 ### 결정
-- 2026-12-06 프로젝트 현황판을 고칠 수 있는 위젯 격자로 조립한다(#1061).
-- 2026-12-06 현황판을 소개 · 확인 항목과 할 일 · 주제 · 노트 차례로 쌓는다(#1068).
-- 2026-12-06 넓은 본문에서 현황판을 5칸으로 편다(#1069, 사용자 결정). 까닭: 카드 크기를 사이드바와 관계없이 비슷하게 둔다.
-- 2026-12-06 주제 만들기와 노트 만들기를 카드 줄에서 머리줄로 옮긴다(#1069, 사용자 결정). 까닭: 카드 자리를 차지하지 않게 한다.
-- 2026-12-06 칸보다 긴 위젯 내용은 「n개 더 보기」로 펴서 보인다(#1071, 사용자 결정 「더 보기로 통일」).
+- **프로젝트 현황판을 고칠 수 있는 위젯 격자로 조립한다.** (2026-12-06)
+  - 출처: #1061
+- **현황판을 소개 · 확인 항목과 할 일 · 주제 · 노트 차례로 쌓는다.** (2026-12-06)
+  - 출처: #1068
+- **넓은 본문에서 현황판을 5칸으로 편다.** (2026-12-06)
+  - 까닭: 카드 크기를 사이드바와 관계없이 비슷하게 둔다.
+  - 출처: #1069, 사용자 결정
+- **주제 만들기와 노트 만들기를 카드 줄에서 머리줄로 옮긴다.** (2026-12-06)
+  - 까닭: 카드 자리를 차지하지 않게 한다.
+  - 출처: #1069, 사용자 결정
+- **칸보다 긴 위젯 내용은 「n개 더 보기」로 펴서 보인다.** (2026-12-06)
+  - 출처: #1071, 사용자 결정 「더 보기로 통일」
 
 <!-- en -->
 - The dashboard is the default screen shown when no tab is open. It is not a separate tab.
@@ -97,8 +104,15 @@ mcp: [project_status, overview]
 - Drop widget ids the app does not know when they are read.
 - Create commands do not take a card slot. Only when there are no topics or no notes is the empty space a card that creates the first one.
 ### Decisions
-- 2026-12-06 Build the project dashboard as a widget grid that the user can edit (#1061).
-- 2026-12-06 Stack the dashboard as intro, to check and to-do, topics, notes (#1068).
-- 2026-12-06 Open the dashboard to 5 columns on a wide body (#1069, the user's decision). Reason: cards keep about the same size whatever the sidebars do.
-- 2026-12-06 Move New topic and New note from the card row to the heading row (#1069, the user's decision). Reason: they do not take a card slot.
-- 2026-12-06 Widget content longer than its cells opens with "Show n more" (#1071, the user's decision "use Show more everywhere").
+- **Build the project dashboard as a widget grid that the user can edit.** (2026-12-06)
+  - Source: #1061
+- **Stack the dashboard as intro, to check and to-do, topics, notes.** (2026-12-06)
+  - Source: #1068
+- **Open the dashboard to 5 columns on a wide body.** (2026-12-06)
+  - Why: cards keep about the same size whatever the sidebars do.
+  - Source: #1069, the user's decision
+- **Move New topic and New note from the card row to the heading row.** (2026-12-06)
+  - Why: they do not take a card slot.
+  - Source: #1069, the user's decision
+- **Widget content longer than its cells opens with "Show n more".** (2026-12-06)
+  - Source: #1071, the user's decision "use Show more everywhere"

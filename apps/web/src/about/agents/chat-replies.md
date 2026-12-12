@@ -49,16 +49,26 @@ code:
 - 중앙이 전한 말은 사용자가 한 말과 구별되게 보입니다.
 - 위로 올려 읽는 동안 새 줄이 와도 읽는 자리를 옮기지 않습니다.
 ### 결정
-- 2026-10-28 대화 · 메모에서 `$$…$$` · `\(…\)` · `\[…\]` 수식도 그린다(#293).
-- 2026-11-19 대화 답 · 기록 · 코멘트의 마크다운 표를 표로 그린다(#449).
-- 2026-11-19 답의 번호 목록이 1부터 다시 서지 않게 한다(#455).
-- 2026-11-19 답의 # 제목 · `코드`를 그린다(#479).
-- 2026-11-20 생각 · 도구 줄을 대화에서 「과정 n」 한 줄로 접는다(#531).
-- 2026-11-20 중앙 답의 대화 id · 피드백 키 · PR 번호를 앱 안 링크로 한다(#490).
-- 2026-11-23 피드백 항목 옆에 맡은 에이전트 대화를 붙인다(#663).
-- 2026-11-30 중앙이 전한 말은 사용자의 지시와 같은 모양에 「중앙이 전함」을 단다(#877).
-- 2026-12-02 답을 한 차례에 카드 하나로 묶고, 늘 보이는 복사 · 인용 · 넓은 표 · 앱 안 링크를 둔다(#980).
-- 2026-12-02 답 · 기록 글 속 링크를 코드 글씨 대신 갈 곳 기호와 밑줄 글로 한다(#989).
+- **대화 · 메모에서 `$$…$$` · `\(…\)` · `\[…\]` 수식도 그린다.** (2026-10-28)
+  - 출처: #293
+- **대화 답 · 기록 · 코멘트의 마크다운 표를 표로 그린다.** (2026-11-19)
+  - 출처: #449
+- **답의 번호 목록이 1부터 다시 서지 않게 한다.** (2026-11-19)
+  - 출처: #455
+- **답의 # 제목 · `코드`를 그린다.** (2026-11-19)
+  - 출처: #479
+- **생각 · 도구 줄을 대화에서 「과정 n」 한 줄로 접는다.** (2026-11-20)
+  - 출처: #531
+- **중앙 답의 대화 id · 피드백 키 · PR 번호를 앱 안 링크로 한다.** (2026-11-20)
+  - 출처: #490
+- **피드백 항목 옆에 맡은 에이전트 대화를 붙인다.** (2026-11-23)
+  - 출처: #663
+- **중앙이 전한 말은 사용자의 지시와 같은 모양에 「중앙이 전함」을 단다.** (2026-11-30)
+  - 출처: #877
+- **답을 한 차례에 카드 하나로 묶고, 늘 보이는 복사 · 인용 · 넓은 표 · 앱 안 링크를 둔다.** (2026-12-02)
+  - 출처: #980
+- **답 · 기록 글 속 링크를 코드 글씨 대신 갈 곳 기호와 밑줄 글로 한다.** (2026-12-02)
+  - 출처: #989
 
 <!-- en -->
 - **One answer per turn** (12/2): when a turn ends, all text after the last tool is gathered in one card. The card always has Copy (the card's Markdown source, on a phone too) and "End of this turn · time · context". Short text written between earlier tools folds into the Process line as "Interim notes", and the process summary gets "Interim notes n". Text of a turn still running shows as it is written and is gathered when the turn ends.
@@ -88,13 +98,23 @@ code:
 - Messages passed on by Central are told apart from what the user said.
 - New lines never move the user's reading position while they scroll up.
 ### Decisions
-- 2026-10-28 Conversations and memos also draw `$$…$$`, `\(…\)` and `\[…\]` math (#293).
-- 2026-11-19 Markdown tables in answers, records and comments are drawn as tables (#449).
-- 2026-11-19 Numbered lists in answers do not restart at 1 (#455).
-- 2026-11-19 Answers draw # headings and `code` (#479).
-- 2026-11-20 Thinking and tool lines fold into one "Process n" line in the conversation (#531).
-- 2026-11-20 Conversation ids, feedback keys and PR numbers in Central's answers become in-app links (#490).
-- 2026-11-23 The agent conversation that handled a feedback item is shown next to it (#663).
-- 2026-11-30 A message passed on by Central looks like the user's message and carries "Passed on by Central" (#877).
-- 2026-12-02 An answer is one card per turn, with Copy always shown, quotes, wide tables and in-app links (#980).
-- 2026-12-02 Links in answers and records show a mark of where they go and underlined text instead of code type (#989).
+- **Conversations and memos also draw `$$…$$`, `\(…\)` and `\[…\]` math.** (2026-10-28)
+  - Source: #293
+- **Markdown tables in answers, records and comments are drawn as tables.** (2026-11-19)
+  - Source: #449
+- **Numbered lists in answers do not restart at 1.** (2026-11-19)
+  - Source: #455
+- **Answers draw # headings and `code`.** (2026-11-19)
+  - Source: #479
+- **Thinking and tool lines fold into one "Process n" line in the conversation.** (2026-11-20)
+  - Source: #531
+- **Conversation ids, feedback keys and PR numbers in Central's answers become in-app links.** (2026-11-20)
+  - Source: #490
+- **The agent conversation that handled a feedback item is shown next to it.** (2026-11-23)
+  - Source: #663
+- **A message passed on by Central looks like the user's message and carries "Passed on by Central".** (2026-11-30)
+  - Source: #877
+- **An answer is one card per turn, with Copy always shown, quotes, wide tables and in-app links.** (2026-12-02)
+  - Source: #980
+- **Links in answers and records show a mark of where they go and underlined text instead of code type.** (2026-12-02)
+  - Source: #989

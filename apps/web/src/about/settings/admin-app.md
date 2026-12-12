@@ -34,11 +34,14 @@ code: [apps/server/src/feedbackRelay.ts, apps/web/src/SyncSettings.tsx, apps/web
 - 관리자 앱이 아니면 피드백은 사용자가 「관리자에게 보내기」를 처음 한 번 누른 뒤에만 관리자에게 갑니다.
 - 관리자 앱이 아니면 관리자만 쓰는 항목을 보이지 않습니다.
 ### 결정
-- 2026-11-08 다른 사람의 피드백을 관리자가 앱에서 바로 받거나 파일로 주고받는다(#380).
-- 2026-11-13 피드백을 직접 받아 처리하는 앱만 관리자 앱으로 한다.
-- 2026-11-14 관리자 앱이 아니면 관리자 기능(앱 수정 · 피드백 알림 · 앱 업데이트 확인)을 감춘다(#436).
-- 2026-11-27 피드백은 「관리자에게 보내기」를 한 번 누른 뒤로 올리기 주기를 따른다.
-- 2026-11-28 피드백을 관리자에게 보내는 것은 사용자가 처음 한 번 누른 뒤에만 하고, 개인정보 안내도 사실대로 적는다(#762).
+- **다른 사람의 피드백을 관리자가 앱에서 바로 받거나 파일로 주고받는다.** (2026-11-08)
+  - 출처: #380
+- **피드백을 직접 받아 처리하는 앱만 관리자 앱으로 한다.** (2026-11-13)
+- **관리자 앱이 아니면 관리자 기능(앱 수정 · 피드백 알림 · 앱 업데이트 확인)을 감춘다.** (2026-11-14)
+  - 출처: #436
+- **피드백은 「관리자에게 보내기」를 한 번 누른 뒤로 올리기 주기를 따른다.** (2026-11-27)
+- **피드백을 관리자에게 보내는 것은 사용자가 처음 한 번 누른 뒤에만 하고, 개인정보 안내도 사실대로 적는다.** (2026-11-28)
+  - 출처: #762
 
 <!-- en -->
 - Only the app that receives and handles feedback itself (the administrator's Mac with the personal repository) is the admin app.
@@ -60,8 +63,11 @@ code: [apps/server/src/feedbackRelay.ts, apps/web/src/SyncSettings.tsx, apps/web
 - In an app that is not the admin app, feedback goes to the administrator only after the user presses "Send to administrator" the first time.
 - An app that is not the admin app does not show the items only the administrator uses.
 ### Decisions
-- 2026-11-08 The administrator gets other people's feedback straight from the app or by exchanging files (#380).
-- 2026-11-13 Only the app that receives and handles feedback itself is the admin app.
-- 2026-11-14 An app that is not the admin app hides the admin features (app fixes, feedback notices, app update check) (#436).
-- 2026-11-27 Feedback follows the push schedule after "Send to administrator" is pressed once.
-- 2026-11-28 Feedback is sent to the administrator only after the user presses the button the first time, and the privacy note says what really happens (#762).
+- **The administrator gets other people's feedback straight from the app or by exchanging files.** (2026-11-08)
+  - Source: #380
+- **Only the app that receives and handles feedback itself is the admin app.** (2026-11-13)
+- **An app that is not the admin app hides the admin features (app fixes, feedback notices, app update check).** (2026-11-14)
+  - Source: #436
+- **Feedback follows the push schedule after "Send to administrator" is pressed once.** (2026-11-27)
+- **Feedback is sent to the administrator only after the user presses the button the first time, and the privacy note says what really happens.** (2026-11-28)
+  - Source: #762

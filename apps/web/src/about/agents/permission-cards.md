@@ -54,19 +54,31 @@ code:
 - 앱이 무겁다고 가려낸 일은 사용자가 친 문장으로만 허락합니다. 중앙은 이 카드에 답하지 않고, 서버도 친 문장을 다시 견줍니다.
 - Codex · Gemini는 상한보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
 ### 결정
-- 2026-10-28 권한을 하는 일로 나눈다: 읽기 · 편집 · 실행 · 웹 보기는 자동 허용을 켤 수 있고, 삭제 · 외부는 늘 묻는다(#298).
-- 2026-10-29 「이 대화의 권한」은 이름 한 줄로 보이고, 토글은 「상세 보기」로 펼친다(#314).
-- 2026-11-21 실행의 「늘」이 뒤에 붙인 다른 프로그램까지 돌리지 않는다(#618).
-- 2026-11-23 권한에 「자동」을 더한다: 읽기 · 작업 폴더 명령 · 웹은 묻지 않고 크리티컬한 일만 묻는다(#667).
-- 2026-11-28 연구 · 지식 대화의 명령을 OS 격리 안에서 돌린다(#774).
-- 2026-11-30 허락 · 계획 카드를 입력란 바로 위에 모아 하나씩 답한다(#853).
-- 2026-11-30 계획 카드는 사용자만 답한다(#879).
-- 2026-12-01 계획 카드의 「네, 수동」을 「하나씩 확인」으로 바꾼다(#918). 까닭: 온전한 「네」가 아니라서.
-- 2026-12-01 시작 권한을 대화 종류마다 대화 기본 설정의 표에서 고른다(#933).
-- 2026-12-09 허락을 가볍고 무거운 둘로 나눈다: git으로 되돌릴 수 없는 일은 「사용자는 <대상>을 허용합니다」를 쳐서 허락하고, 그 밖은 한 번 누른다. 까닭: 되돌릴 수 없는 일을 번호 하나로 허락하지 않게(사용자 결정 12/5).
-- 2026-12-09 무거운 보내기는 남에게 닿는 것(메일 · 메시지 · 공개 게시 · 공개 저장소 push)만이다. 내 개인 저장소 push와 PR 열기는 가볍다. 대상은 그 일 하나다(사용자 결정 12/8). 앱은 아직 공개 저장소 push를 가려내지 못한다.
-- 2026-12-09 지우기는 모두 무겁다. git 상태로 좁히던 것을 뺀다(사용자 결정 12/9 「좁히기를 뺀」). 까닭: 카드를 잴 때 git을 돌리면 에이전트가 고친 설정의 명령이 서버에서 돌고, 에이전트 셸의 자리를 알 수 없다.
-- 2026-12-09 이 앱 저장소의 `claude/*` 브랜치 push는 공개 저장소지만 묻지 않는다. 그 브랜치는 PR 검토를 거쳐야 main에 들어간다(사용자 결정 「예외로 둠」). main push와 남의 저장소 push는 그대로 묻는다.
+- **권한을 하는 일로 나눈다: 읽기 · 편집 · 실행 · 웹 보기는 자동 허용을 켤 수 있고, 삭제 · 외부는 늘 묻는다.** (2026-10-28)
+  - 출처: #298
+- **「이 대화의 권한」은 이름 한 줄로 보이고, 토글은 「상세 보기」로 펼친다.** (2026-10-29)
+  - 출처: #314
+- **실행의 「늘」이 뒤에 붙인 다른 프로그램까지 돌리지 않는다.** (2026-11-21)
+  - 출처: #618
+- **권한에 「자동」을 더한다: 읽기 · 작업 폴더 명령 · 웹은 묻지 않고 크리티컬한 일만 묻는다.** (2026-11-23)
+  - 출처: #667
+- **연구 · 지식 대화의 명령을 OS 격리 안에서 돌린다.** (2026-11-28)
+  - 출처: #774
+- **허락 · 계획 카드를 입력란 바로 위에 모아 하나씩 답한다.** (2026-11-30)
+  - 출처: #853
+- **계획 카드는 사용자만 답한다.** (2026-11-30)
+  - 출처: #879
+- **계획 카드의 「네, 수동」을 「하나씩 확인」으로 바꾼다.** (2026-12-01)
+  - 까닭: 온전한 「네」가 아니라서.
+  - 출처: #918
+- **시작 권한을 대화 종류마다 대화 기본 설정의 표에서 고른다.** (2026-12-01)
+  - 출처: #933
+- **허락을 가볍고 무거운 둘로 나눈다: git으로 되돌릴 수 없는 일은 「사용자는 <대상>을 허용합니다」를 쳐서 허락하고, 그 밖은 한 번 누른다.** (2026-12-09)
+  - 까닭: 되돌릴 수 없는 일을 번호 하나로 허락하지 않게(사용자 결정 12/5).
+- **무거운 보내기는 남에게 닿는 것(메일 · 메시지 · 공개 게시 · 공개 저장소 push)만이다. 내 개인 저장소 push와 PR 열기는 가볍다. 대상은 그 일 하나다(사용자 결정 12/8). 앱은 아직 공개 저장소 push를 가려내지 못한다.** (2026-12-09)
+- **지우기는 모두 무겁다. git 상태로 좁히던 것을 뺀다(사용자 결정 12/9 「좁히기를 뺀」).** (2026-12-09)
+  - 까닭: 카드를 잴 때 git을 돌리면 에이전트가 고친 설정의 명령이 서버에서 돌고, 에이전트 셸의 자리를 알 수 없다.
+- **이 앱 저장소의 `claude/*` 브랜치 push는 공개 저장소지만 묻지 않는다. 그 브랜치는 PR 검토를 거쳐야 main에 들어간다(사용자 결정 「예외로 둠」). main push와 남의 저장소 push는 그대로 묻는다.** (2026-12-09)
 
 <!-- en -->
 - **Permission names**: each conversation picks one of Read only, Ask, Plan, Auto edit and Auto (before 12/1 named Manual and Auto-accept edits). The app judges commands by what they do (read, edit, delete, run, web view, outside) ([Command checks](#/about/agents/command-verdict)).
@@ -98,16 +110,28 @@ code:
 - A step the app finds heavy is allowed only by the sentence the user types. Central does not answer these cards, and the server checks the typed sentence again.
 - Codex and Gemini never start wider than their limit. A permission changed inside a conversation applies to that conversation only.
 ### Decisions
-- 2026-10-28 Permissions are split by what is done: reading, editing, running and web viewing can be allowed automatically, while deleting and outside actions always ask (#298).
-- 2026-10-29 "This conversation's permissions" shows the name on one line, and the toggles open with "Details" (#314).
-- 2026-11-21 "Always" for running does not run other programs added to the line (#618).
-- 2026-11-23 Add the "Auto" permission: reading, work-folder commands and the web do not ask; only critical steps ask (#667).
-- 2026-11-28 Commands in research and knowledge conversations run inside OS isolation (#774).
-- 2026-11-30 Permission and plan cards gather right above the input box and are answered one at a time (#853).
-- 2026-11-30 Only the user answers plan cards (#879).
-- 2026-12-01 "Yes, manual" on the plan card becomes "Confirm one by one" (#918). Why: it was not a full "yes".
-- 2026-12-01 The starting permission is chosen per conversation kind in the Conversation defaults table (#933).
-- 2026-12-09 Approvals are split into light and heavy: a step that git cannot undo is allowed by typing "The user allows <target>", and everything else takes one click. Why: a step that cannot be undone should not be allowed with one number key (user decision 12/5).
-- 2026-12-09 Heavy sending is only sending that reaches other people (email, messages, public posts, pushing to a public repository). Pushing to your own personal repository and opening a pull request are light. The target is that one step (user decision 12/8). The app cannot yet tell pushes to a public repository.
-- 2026-12-09 Every delete is heavy. Narrowing by git state is removed (user decision 12/9). Why: running git while weighing a card would run commands from config the agent controls on the server, and the app cannot see the agent shell's directory.
-- 2026-12-09 Pushing a `claude/*` branch of this app's repository is not asked about, although the repository is public. Such a branch reaches main only through a reviewed PR (user decision). Pushing main or another repository is still asked about.
+- **Permissions are split by what is done: reading, editing, running and web viewing can be allowed automatically, while deleting and outside actions always ask.** (2026-10-28)
+  - Source: #298
+- **"This conversation's permissions" shows the name on one line, and the toggles open with "Details".** (2026-10-29)
+  - Source: #314
+- **"Always" for running does not run other programs added to the line.** (2026-11-21)
+  - Source: #618
+- **Add the "Auto" permission: reading, work-folder commands and the web do not ask; only critical steps ask.** (2026-11-23)
+  - Source: #667
+- **Commands in research and knowledge conversations run inside OS isolation.** (2026-11-28)
+  - Source: #774
+- **Permission and plan cards gather right above the input box and are answered one at a time.** (2026-11-30)
+  - Source: #853
+- **Only the user answers plan cards.** (2026-11-30)
+  - Source: #879
+- **"Yes, manual" on the plan card becomes "Confirm one by one".** (2026-12-01)
+  - Why: it was not a full "yes".
+  - Source: #918
+- **The starting permission is chosen per conversation kind in the Conversation defaults table.** (2026-12-01)
+  - Source: #933
+- **Approvals are split into light and heavy: a step that git cannot undo is allowed by typing "The user allows <target>", and everything else takes one click.** (2026-12-09)
+  - Why: a step that cannot be undone should not be allowed with one number key (user decision 12/5).
+- **Heavy sending is only sending that reaches other people (email, messages, public posts, pushing to a public repository). Pushing to your own personal repository and opening a pull request are light. The target is that one step (user decision 12/8). The app cannot yet tell pushes to a public repository.** (2026-12-09)
+- **Every delete is heavy. Narrowing by git state is removed (user decision 12/9).** (2026-12-09)
+  - Why: running git while weighing a card would run commands from config the agent controls on the server, and the app cannot see the agent shell's directory.
+- **Pushing a `claude/*` branch of this app's repository is not asked about, although the repository is public. Such a branch reaches main only through a reviewed PR (user decision). Pushing main or another repository is still asked about.** (2026-12-09)

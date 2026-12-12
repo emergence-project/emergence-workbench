@@ -51,9 +51,12 @@ code:
 - 새 판은 사용자가 누를 때만 바뀝니다. 보던 판에서 승인하지 않게 합니다.
 - 다른 곳에서 같은 칸을 고쳤으면 덮어쓰지 않고 저장하지 않습니다.
 ### 결정
-- 2026-12-02 피드백 화면을 한 패널 보고서와 대화로 다시 짜고, 진행 승인과 반영 확인을 나눈다(#959).
-- 2026-12-02 피드백 보고서를 작업 명세로 한다: 완료 조건 · 범위 · 작업 정보 · 판, 그 자리에서 고치기(#961).
-- 2026-12-02 카드로 올린 글은 단계 줄에서 「글 확인」으로 보이고, 원문 고치기 입력란은 목록이 다 보이게 한다(#988).
+- **피드백 화면을 한 패널 보고서와 대화로 다시 짜고, 진행 승인과 반영 확인을 나눈다.** (2026-12-02)
+  - 출처: #959
+- **피드백 보고서를 작업 명세로 한다: 완료 조건 · 범위 · 작업 정보 · 판, 그 자리에서 고치기.** (2026-12-02)
+  - 출처: #961
+- **카드로 올린 글은 단계 줄에서 「글 확인」으로 보이고, 원문 고치기 입력란은 목록이 다 보이게 한다.** (2026-12-02)
+  - 출처: #988
 
 <!-- en -->
 - The report is a work spec (12/2). The agent writes it so that an agent that gets only the report can work without guessing. Its rows are Original, Cause, Done when, Scope, Decided, Handling, Open question, Result and Work info, and empty rows are not drawn.
@@ -88,6 +91,9 @@ code:
 - A new version switches only when the user clicks it. The user does not approve from a version they were reading before.
 - When another place changed the same row, nothing is overwritten and the edit is not saved.
 ### Decisions
-- 2026-12-02 Rebuild the Feedback screen as one report and conversation, and separate approve to build from check result (#959).
-- 2026-12-02 The feedback report becomes a work spec: done when, scope, work info, versions, and editing in place (#961).
-- 2026-12-02 Text filed from a card shows as "Text confirmed" on the stage line, and the edit box of the original shows the whole list (#988).
+- **Rebuild the Feedback screen as one report and conversation, and separate approve to build from check result.** (2026-12-02)
+  - Source: #959
+- **The feedback report becomes a work spec: done when, scope, work info, versions, and editing in place.** (2026-12-02)
+  - Source: #961
+- **Text filed from a card shows as "Text confirmed" on the stage line, and the edit box of the original shows the whole list.** (2026-12-02)
+  - Source: #988

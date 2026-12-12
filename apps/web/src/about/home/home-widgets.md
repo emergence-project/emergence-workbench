@@ -41,11 +41,16 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/homeLayout.ts, apps/web/src/pa
 - 기본 배치는 그 전 홈과 같은 차례입니다.
 - 칸 안에서 내릴 때 머리줄은 고정이고, 끝에 닿아도 페이지가 내려가지 않습니다.
 ### 결정
-- 2026-12-06 앱 홈을 위젯 격자로 조립한다(#1065).
-- 2026-12-06 홈 프로젝트 칸을 4 × 3으로 줄인다(#1066).
-- 2026-12-06 위젯 안에서 내릴 때 머리줄을 고정하고 끝에서 페이지로 넘기지 않는다(#1070).
-- 2026-12-06 칸보다 긴 위젯 내용은 머리줄 「n개 더 보기」로 편다(#1071, 사용자 결정 「더 보기로 통일」).
-- 2026-12-06 홈 프로젝트 위젯은 「＋ 프로젝트 등록」 위까지만 내린다(#1072).
+- **앱 홈을 위젯 격자로 조립한다.** (2026-12-06)
+  - 출처: #1065
+- **홈 프로젝트 칸을 4 × 3으로 줄인다.** (2026-12-06)
+  - 출처: #1066
+- **위젯 안에서 내릴 때 머리줄을 고정하고 끝에서 페이지로 넘기지 않는다.** (2026-12-06)
+  - 출처: #1070
+- **칸보다 긴 위젯 내용은 머리줄 「n개 더 보기」로 편다.** (2026-12-06)
+  - 출처: #1071, 사용자 결정 「더 보기로 통일」
+- **홈 프로젝트 위젯은 「＋ 프로젝트 등록」 위까지만 내린다.** (2026-12-06)
+  - 출처: #1072
 
 <!-- en -->
 - Home is a widget grid. It uses the same part, Edit layout and folding as the project and library homes ([Project home](#/about/project)). Its layout is the one `ui.layouts.home` in the settings file `config.yaml`.
@@ -74,8 +79,13 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/homeLayout.ts, apps/web/src/pa
 - The default layout keeps the order of the earlier Home.
 - When a cell scrolls, its heading row stays put, and reaching the end does not scroll the page.
 ### Decisions
-- 2026-12-06 The app's Home is built as a widget grid (#1065).
-- 2026-12-06 The Projects cell on Home shrinks to 4 × 3 (#1066).
-- 2026-12-06 When a widget scrolls inside, the heading row stays put and the end does not pass on to the page (#1070).
-- 2026-12-06 Widget content longer than its cell expands with "Show n more" in the heading row (#1071, user decision "use Show more everywhere").
-- 2026-12-06 The Projects widget on Home scrolls only down to above "＋ Register project" (#1072).
+- **The app's Home is built as a widget grid.** (2026-12-06)
+  - Source: #1065
+- **The Projects cell on Home shrinks to 4 × 3.** (2026-12-06)
+  - Source: #1066
+- **When a widget scrolls inside, the heading row stays put and the end does not pass on to the page.** (2026-12-06)
+  - Source: #1070
+- **Widget content longer than its cell expands with "Show n more" in the heading row.** (2026-12-06)
+  - Source: #1071, user decision "use Show more everywhere"
+- **The Projects widget on Home scrolls only down to above "＋ Register project".** (2026-12-06)
+  - Source: #1072

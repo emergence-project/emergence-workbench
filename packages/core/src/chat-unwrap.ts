@@ -19,11 +19,12 @@ export function wrappedTexts(cmd: string): string[] {
   const segs = segments(sub.flat).map((seg) => words(redirects(seg).rest))
   // git · gh 만 있는 줄의 $( … ) 안에서 cat 이 받는 히어독 본문은 커밋 · PR 글이다 (git commit -m "$(cat <<'EOF' … EOF)"): 빼고 본다.
   // 바깥에 eval · sh -c · | sh 처럼 그 글을 다시 돌리는 프로그램이 있으면 빼지 않는다
-  const message = segs.every((w) => /^(git|gh)$/.test(leading(w).rest.map(unmask)[0]?.split('/').pop() ?? ''))
+  const message = segs.every((w) => /^(git|gh)$/.test(leading(w, false).rest.map(unmask)[0]?.split('/').pop() ?? ''))
   const out = sub.inner.map((t) => (message ? heredocBodiesRemoved(t) : t))
   for (const all of segs) {
-    for (const group of [all, ...splitGroups(all)]) {
-      const w = leading(group).rest.map(unmask)
+    // 꾸러미 도구를 떼어도, 떼지 않고도(명세 57 전) 본다
+    for (const group of [all, ...splitGroups(all)]) for (const pkg of [true, false]) {
+      const w = leading(group, pkg).rest.map(unmask)
       if (!w.length) continue
       for (const x of wrapped(w[0]!.split('/').pop()!, w.slice(1))) out.push(typeof x === 'string' ? x : asText(x))
     }

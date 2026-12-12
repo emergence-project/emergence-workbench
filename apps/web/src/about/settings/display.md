@@ -40,7 +40,8 @@ code: [apps/web/src/SettingsPage.tsx, apps/web/src/ui.ts, apps/server/src/regist
 - 새 설치의 English 시작은 그 전부터 쓰던 설치를 바꾸지 않습니다.
 - 테마는 여기에서만 바꿉니다.
 ### 결정
-- 2026-12-02 새로 설치한 앱은 영어로 시작한다. 전부터 쓰던 설치는 그대로다(#1000, 사용자 결정 「배포 버전은 영어를 기본으로」).
+- **새로 설치한 앱은 영어로 시작한다. 전부터 쓰던 설치는 그대로다.** (2026-12-02)
+  - 출처: #1000, 사용자 결정 「배포 버전은 영어를 기본으로」
 
 <!-- en -->
 - In Display the user picks the language, theme, text size, density, accent color and first highlight color. Only accent colors that do not clash with the status colors (in progress blue, paused orange, dropped gray, solved teal) can be chosen.
@@ -68,4 +69,5 @@ code: [apps/web/src/SettingsPage.tsx, apps/web/src/ui.ts, apps/server/src/regist
 - Starting new installs in English does not change installs in use before.
 - The theme changes only here.
 ### Decisions
-- 2026-12-02 A new install starts in English; installs in use before stay as they were (#1000, user decision "English by default for the released version").
+- **A new install starts in English; installs in use before stay as they were.** (2026-12-02)
+  - Source: #1000, user decision "English by default for the released version"
