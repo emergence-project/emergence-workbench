@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { agentTurns, CENTRAL_ASK, feedbackBucket, userTurn } from '@rw/core'
 import { buildApp } from './app.js'
 import { appendFeedback, editFeedback, listAllFeedback, setFeedbackReview, writeFeedbackAnswer } from './feedback.js'
-import { bundleFeedback } from './feedbackBundle.js'
+import { bundleFeedback, exportFeedback } from './feedbackBundle.js'
 import { confirmedKeys, shareableDays, withoutUnconfirmed } from './feedbackHeld.js'
 
 // 중앙 대화가 사용자의 말로 남긴 피드백 (11/30 사용자 결정): 서버만 「남긴 이: 중앙 대화」를 적고, 사용자 확인으로 시작하고, 확인 전에는 관리자에게 보내지 않는다.
@@ -125,6 +125,7 @@ describe('중앙 대화가 남긴 피드백', () => {
     const dir = mk()
     appendFeedback(dir, { kind: '수정', target: '홈', text: '중앙만' }, new Date(), 'central')
     expect(Object.values(bundleFeedback(dir, '나').days).join('\n')).not.toContain('중앙만')
+    expect(() => exportFeedback(dir, '나', mk())).toThrow()
   })
 
   it('진행으로 확인하기 전에는 논의 · 중단 뒤에도 반려를 받지 않고, 에이전트는 논의에 답하는 것만 적는다', async () => {

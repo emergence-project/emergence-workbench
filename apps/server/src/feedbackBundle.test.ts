@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
 import { appendFeedback, listAllFeedback } from './feedback.js'
-import { exportFeedback, importFeedback, importedDayFiles, senderFolder, senderNames } from './feedbackBundle.js'
+import { exportFeedback, importFeedback, importedDayFiles, senderFolder, senderId, senderNames } from './feedbackBundle.js'
 
 const tmp: string[] = []
 const mk = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fbb-')); tmp.push(d); return d }
@@ -92,5 +92,16 @@ describe('보이는 이름 (11/9 20:44)', () => {
     }
     const got = importedDayFiles(dir).map((x) => [x.source, x.sender]).sort()
     expect(got).toEqual([['USER-1c5aef', '민수'], ['민수-1c5aef', '민수']])
+  })
+
+  it('keeps one sender id per app and puts it in the exported file', () => {
+    const config = mk(), dir = mk(), home = mk()
+    const id = senderId(config)
+    expect(id).toMatch(/^[a-z0-9]{6,32}$/)
+    expect(senderId(config)).toBe(id)
+    expect(senderId(mk())).not.toBe(id)
+    appendFeedback(dir, { kind: '수정', target: '홈', text: '하나' })
+    const out = exportFeedback(dir, '친구', home, new Date(), id)
+    expect(JSON.parse(fs.readFileSync(out.file, 'utf8'))).toMatchObject({ from: '친구', id })
   })
 })

@@ -89,7 +89,7 @@ try {
   // 피드백 중계는 12/12에 지웠다: 피드백 상태에 중계 칸이 다시 생기면 여기서 막고 계약 4의 검사를 새로 정한다
   const fbRes = await get('/api/feedback')
   const fb = fbRes.ok ? await fbRes.json() : null
-  check(!!fb && !('relay' in fb), `처음 켠 앱에 피드백을 관리자에게 보내는 길이 없음 (${!fb ? `/api/feedback ${fbRes.status}` : 'relay' in fb ? '중계 칸이 있음' : '중계 없음'})`)
+  check(!!fb && typeof fb.enabled === 'boolean' && !('relay' in fb), `처음 켠 앱에 피드백을 관리자에게 보내는 길이 없음 (${!fb ? `/api/feedback ${fbRes.status}` : 'relay' in fb ? '중계 칸이 있음' : '중계 없음'})`)
 
   // 배포판은 영어로 시작한다 (12/2 사용자 결정): 처음 켠 앱(새 설치 표식 firstRun)의 화면 언어는 English, 설정 › 화면 › 언어에서 바꾼다
   const ui = await (await get('/api/settings')).json().catch(() => null)

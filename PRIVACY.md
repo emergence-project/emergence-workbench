@@ -8,7 +8,7 @@ Emergence Workbench is a local app. It has no account with us, no server of ours
 
 - The app server listens on `127.0.0.1` only. Other computers on your network cannot reach it.
 - Settings live in `~/.config/research-workspace/`. Sign-in tokens there are readable by your user only.
-- The app collects no analytics, crash reports or usage counts. It sends nothing to the app's maintainers unless you send them feedback (the last row below).
+- The app collects no analytics, crash reports or usage counts. It sends nothing to the app's maintainers. Feedback reaches them only when you send it yourself, as a GitHub issue or a file.
 
 ## What leaves your computer, and only when you set it up
 
@@ -33,7 +33,7 @@ Uninstall the app and delete `~/.config/research-workspace/`. Your research repo
 
 Emergence Workbench는 내 컴퓨터에서 도는 앱입니다. 우리 쪽 계정이나 서버가 없고, 사용 기록을 모으지 않습니다. 컴퓨터 밖으로 나가는 것을 모두 적습니다.
 
-**컴퓨터 안에 남는 것:** 앱 서버는 `127.0.0.1`에서만 열려 같은 네트워크의 다른 컴퓨터도 들어오지 못합니다. 설정은 `~/.config/research-workspace/`에 있고, 로그인 토큰은 내 사용자만 읽을 수 있습니다. 사용 통계·오류 보고·사용 횟수를 모으지 않습니다. 앱 관리자에게는 내가 피드백을 보낼 때만 보냅니다(아래 표 마지막 줄).
+**컴퓨터 안에 남는 것:** 앱 서버는 `127.0.0.1`에서만 열려 같은 네트워크의 다른 컴퓨터도 들어오지 못합니다. 설정은 `~/.config/research-workspace/`에 있고, 로그인 토큰은 내 사용자만 읽을 수 있습니다. 사용 통계·오류 보고·사용 횟수를 모으지 않습니다. 앱 관리자에게는 아무것도 보내지 않습니다. 피드백은 내가 GitHub 이슈나 파일로 직접 보낼 때만 관리자에게 닿습니다.
 
 **밖으로 나가는 것 (내가 설정했을 때만):**
 
