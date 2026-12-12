@@ -29,7 +29,7 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
   - **이 컴퓨터에 설치** — 앱 아이콘 · Dock · 백그라운드 서비스가 있는지 봅니다. 빠진 것이 있으면 설치 명령 `zsh scripts/install.sh`와 「명령 복사」를 보입니다. 같은 명령이 Claude Code · Codex 등록도 하고, 된 것은 건너뜁니다.
   - **개인 저장소** — 피드백 · 설정 백업을 올릴 비공개 저장소입니다. 사용자의 비공개 저장소 목록에서 고르거나, 이름 하나로 새 비공개 저장소를 만들거나(앱에서 GitHub로 로그인했으면 그 계정에), 주소를 적습니다. 공개 저장소는 받지 않습니다. 개인 저장소는 앱이 켜질 때 받으므로, 정하면 앱이 바로 다시 시작해 받아 오고 화면도 새로 읽습니다(서비스로 돌 때. 일하는 에이전트 대화가 있으면 다시 시작하지 않고 그렇다고 적음). 설정 폴더에 이미 받아 둔 사본이 있으면 그것을 쓰고, 그 전에 이 컴퓨터에만 남긴 피드백도 그리로 옮깁니다.
   - **공용 라이브러리** — 지식 · 논문 · 그림 화면이 쓰는 폴더입니다. 다른 컴퓨터가 쓰는 라이브러리를 이 컴퓨터에 받아 두었으면 「연결」 한 번, 아니면 경로를 적습니다.
-  - **TeX** — PDF 컴파일에 쓰는 TeX의 종류 · 연도와 누락 패키지 수를 보이고, 「설정 › LaTeX에서 설치 ›」가 [LaTeX](#/about/settings/latex)의 「TeX」 절을 엽니다.
+  - **TeX** — PDF 컴파일에 쓰는 TeX의 종류 · 연도와 설치된 패키지 수를 보이고, 「설정 › LaTeX ›」가 [LaTeX](#/about/settings/latex)의 「TeX」 절을 엽니다. TeX가 없으면 「설정 › LaTeX에서 TinyTeX 설치 ›」입니다.
   - **에이전트 연결** — 몇 개 연결됐는지(n / 3)를 보이고 설정 › 에이전트를 엽니다. 등록 · 명령 · 부른 때는 설정 › 에이전트 › 에이전트 도구와 연결에만 둡니다.
   - **에이전트 계정** — 위에 적은 줄입니다.
   - **구글** — [구글 연결](#/about/settings/google)과 [구글 캘린더 일정](#/about/home/google-calendar).
@@ -88,7 +88,7 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
   - **Install on this computer** — checks that the app icon, the Dock item and the background service are there. If something is missing, it shows the install command `zsh scripts/install.sh` and "Copy command". The same command also registers Claude Code and Codex, and skips what is done.
   - **Personal repository** — the private repository where feedback and settings backups go. Pick one from the user's private repositories, create a new private one from a name (on the account the user signed in with in the app, if any), or write its address. Public repositories are not accepted. The app pulls the personal repository when it starts, so after the user sets one the app restarts right away, pulls it and reloads the screen (when it runs as a service; if agent conversations are working, it does not restart and says so). If the settings folder already has a copy, that copy is used, and feedback kept only on this computer before then moves there.
   - **Shared library** — the folder that the Knowledge, Papers and Figures screens use. If the user already downloaded the library another computer uses, "Connect" once; otherwise write the path.
-  - **TeX** — shows the kind and year of the TeX used for PDF compiles and how many packages are missing; "Install in Settings › LaTeX ›" opens the TeX section of [LaTeX](#/about/settings/latex).
+  - **TeX** — shows the kind and year of the TeX used for PDF compiles and how many packages are installed; "Settings › LaTeX ›" opens the TeX section of [LaTeX](#/about/settings/latex). Without TeX it reads "Install TinyTeX in Settings › LaTeX ›".
   - **Agent connections** — shows how many are connected (n / 3) and opens Settings › Agents. Registration, commands and when each was called are only in Settings › Agents › Agent tools and connections.
   - **Agent accounts** — the row described above.
   - **Google** — [Google connection](#/about/settings/google) and [Google Calendar events](#/about/home/google-calendar).

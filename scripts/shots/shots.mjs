@@ -14,7 +14,7 @@ import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
 import { seedChanges, seedNoteHistory } from './changes.mjs'
-import { texShot } from './tex.mjs'
+import { texPackagesShot, texShot } from './tex.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
 const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion', 'knowledge-suggestion-pane', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
@@ -563,11 +563,13 @@ try {
         return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', model: 'default', items } } : body })
       })
     }
-    // 설정 › LaTeX 「TeX」 절과 계정 › TeX 줄 (명세 84): TeX 상태는 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
+    // 설정 › LaTeX 「TeX」 절 · 서식 설정의 묻는 줄 · 계정 › TeX 줄 (명세 84, 12/12 고친 시안): TeX 상태와 설치된 목록은 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
     if (name.startsWith('latex-tex-') || name === 'settings-account-tex') {
       await page.goto('about:blank')
       const json = texShot(name, options.lang)
+      const list = json.found ? texPackagesShot(options.lang) : { available: false, packages: [] }
       await page.route(/\/api\/tex$/, (route) => route.fulfill({ json }))
+      await page.route(/\/api\/tex\/packages$/, (route) => route.fulfill({ json: list }))
     }
     if (name === 'notice-bell') {
       // 반영 대기 새 버전 (11/30 결정 4 A): 예제 모드는 앱 업데이트를 쓰지 않아, 받아 빌드해 두고 대화 하나를 기다리는 상태를 가로채 보인다

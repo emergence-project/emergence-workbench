@@ -145,8 +145,10 @@ export const qk = {
   memos: ['feedback', 'memos'] as const,
   /** 시작 준비 (계정, 홈 카드) */
   setup: ['setup'] as const,
-  /** TeX와 빠진 패키지 (설정 › LaTeX 「TeX」 절 · 계정 › TeX 줄, 명세 84) */
+  /** TeX와 쓰는 곳마다의 누락 (설정 › LaTeX 「TeX」 절 · 서식을 쓸 때 묻는 줄 · 계정 › TeX 줄, 명세 84) */
   tex: ['tex'] as const,
+  /** 설치된 꾸러미 목록 (설정 › LaTeX 「TeX」 절 · 계정 › TeX 줄). ['tex']를 다시 받으면 같이 받는다 */
+  texPackages: ['tex', 'packages'] as const,
   /** 설정 › 에이전트 › AI 키 (AgentSettings.tsx) */
   aiKey: ['settings', 'ai-key'] as const,
   codex: ['settings', 'codex'] as const,

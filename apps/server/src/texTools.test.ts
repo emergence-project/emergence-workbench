@@ -1,12 +1,12 @@
-// TeX 찾기 · 설치 (명세 84): 가짜 kpsewhich · tlmgr로 세 상태와 설치 일의 성공 · 실패 · tlmgr 먼저 업데이트 · 시간 한도를 본다
+// TeX 찾기 · 설치 (명세 84): 가짜 kpsewhich · tlmgr로 세 상태, 설치된 꾸러미 목록, 묻는 자리마다의 설치 일(성공 · 실패 · tlmgr 먼저 업데이트 · 시간 한도)을 본다
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BUILTIN_TEMPLATES, texFilesUsed, texPackageOf } from '@rw/core'
-import { TexStatus } from '@rw/core/contract/tex'
+import { TexPackages, TexStatus } from '@rw/core/contract/tex'
 import { describe, expect, it } from 'vitest'
-import { canWrite, packageFromSearch, TexInstaller, texStatus, texUses, withTinyTex, type TexEnv } from './texTools.js'
+import { canWrite, packageFromSearch, TexInstaller, texPackages, texStatus, texUses, withTinyTex, type TexEnv } from './texTools.js'
 import { app, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -49,6 +49,8 @@ function fakeTex(o: { have: string[]; programs?: string[]; mode?: 'ok' | 'selfup
     script(path.join(bin, 'tlmgr'), [
       `echo "$@" >> "${dir}/args"`,
       'if [ "$1" = "--version" ]; then echo "TeX Live (https://tug.org/texlive) version 2025"; exit 0; fi',
+      // 설치된 꾸러미: 기계별 실행 파일 꾸러미와 묶음도 섞어 적는다 (앱이 뺀다)
+      'if [ "$1" = "info" ]; then printf "amsfonts\\npgf\\nlatex-bin.x86_64-linux\\ncollection-basic\\ngeometry\\n"; exit 0; fi',
       `if [ "$1" = "update" ]; then : > "${dir}/updated"; echo "tlmgr: updated self"; exit 0; fi`,
       'if [ "$1" != "install" ]; then exit 1; fi',
       'shift',
@@ -109,15 +111,16 @@ describe('상태 셋 (가짜 TeX)', () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-tex-home-'))
     const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-tex-empty-'))
     const s = await texStatus({ path: empty, home, platform: 'linux' }, USES, null)
-    expect(s).toMatchObject({ found: false, dist: null, root: null, install: 'tinytex', command: null })
+    expect(s).toMatchObject({ found: false, dist: null, root: null, install: 'tinytex' })
     expect(s.uses.find((u) => u.key === 'note')!.missing).toEqual(['multirow.sty', 'fancyhdr.sty', 'geometry.sty', 'latexmk'])
     expect((await texStatus({ path: empty, home, platform: 'win32' }, USES, null)).install).toBe('manual')
   })
   it('빠진 것 있음: 쓰는 곳마다 빠진 이름과 꾸러미 이름', async () => {
     const { env } = fakeTex({ have: ['geometry.sty', 'amssymb.sty', 'standalone.cls'], programs: ['latexmk'] })
     const s = await texStatus(env, USES, null)
-    expect(s).toMatchObject({ found: true, dist: 'texlive', year: 2025, install: 'app', command: null })
+    expect(s).toMatchObject({ found: true, dist: 'texlive', year: 2025, install: 'app' })
     expect(s.uses.map((u) => u.missing)).toEqual([['multirow.sty', 'fancyhdr.sty'], ['revtex4-1.cls'], ['tikz.sty', 'dvisvgm']])
+    expect(s.uses.map((u) => u.packages)).toEqual([['fancyhdr', 'multirow'], ['revtex4-1'], ['dvisvgm', 'pgf']])
     expect(s.packages).toEqual(['dvisvgm', 'fancyhdr', 'multirow', 'pgf', 'revtex4-1'])
     expect(TexStatus.parse(s)).toBeTruthy()
   })
@@ -128,7 +131,7 @@ describe('상태 셋 (가짜 TeX)', () => {
     expect(s.uses.every((u) => u.missing.length === 0)).toBe(true)
     expect(s.packages).toEqual([])
   })
-  it('tlmgr가 없으면 안내만, 뿌리 폴더에 쓸 수 없으면 관리자 권한 명령', async () => {
+  it('tlmgr가 없으면 안내만, 뿌리 폴더에 쓸 수 없으면 관리자 권한', async () => {
     const { env } = fakeTex({ have: [], tlmgr: false })
     expect((await texStatus(env, USES, null)).install).toBe('manual')
     const fake = fakeTex({ have: [] })
@@ -138,7 +141,7 @@ describe('상태 셋 (가짜 TeX)', () => {
       if (canWrite(fake.dir)) return
       const s = await texStatus(fake.env, USES, null)
       expect(s.install).toBe('admin')
-      expect(s.command).toBe(`sudo tlmgr install ${s.packages.join(' ')}`)
+      await expect(new TexInstaller({ env: () => fake.env, uses: () => USES }).start({ use: 'note' })).rejects.toMatchObject({ status: 400 })
     } finally { fs.chmodSync(fake.dir, 0o755) }
   })
   it('TinyTeX 폴더가 있으면 PATH에 그 bin을 더한다', () => {
@@ -149,24 +152,52 @@ describe('상태 셋 (가짜 TeX)', () => {
   })
 })
 
-describe('설치하는 일 (가짜 tlmgr)', () => {
-  it('성공: 서버가 고른 꾸러미 이름만 넘기고, 끝나면 다시 찾는다', async () => {
+describe('설치된 꾸러미 목록 (가짜 tlmgr)', () => {
+  it('설치된 꾸러미와 쓰는 곳 이름. 기계별 · 묶음 꾸러미는 뺀다', async () => {
+    const { env } = fakeTex({ have: [] })
+    const list = await texPackages(env, USES)
+    expect(TexPackages.parse(list)).toBeTruthy()
+    expect(list).toEqual({ available: true, packages: [
+      { name: 'amsfonts', uses: ['PRL'] }, { name: 'geometry', uses: ['노트 PDF'] }, { name: 'pgf', uses: ['tikz 미리 보기'] },
+    ] })
+  })
+  it('tlmgr가 없으면 목록이 없다', async () => {
+    const { env } = fakeTex({ have: [], tlmgr: false })
+    expect(await texPackages(env, USES)).toEqual({ available: false, packages: [] })
+  })
+})
+
+describe('설치하는 일 (가짜 tlmgr, 묻는 자리마다)', () => {
+  it('쓰는 곳 하나: 그 곳의 누락만 넘기고, 끝나면 그 곳을 다시 찾는다', async () => {
     const fake = fakeTex({ have: ['geometry.sty', 'amssymb.sty', 'standalone.cls'], programs: ['latexmk'] })
     const inst = new TexInstaller({ env: () => fake.env, uses: () => USES })
-    const job = await inst.start()
-    expect(job).toMatchObject({ state: 'running', stage: 'install', packages: ['dvisvgm', 'fancyhdr', 'multirow', 'pgf', 'revtex4-1'] })
-    await expect(inst.start()).rejects.toMatchObject({ status: 409 })
+    const job = await inst.start({ use: 'note' })
+    expect(job).toMatchObject({ target: 'use:note', state: 'running', stage: 'install', packages: ['fancyhdr', 'multirow'] })
+    await expect(inst.start({ use: 'tikz' })).rejects.toMatchObject({ status: 409 })
     await settle(inst)
-    expect(inst.job).toMatchObject({ state: 'done', stage: 'check', done: 5, total: 5 })
-    expect(inst.job!.message).toMatch(/5개를 설치했습니다/)
-    expect(fake.args()).toContain('install dvisvgm fancyhdr multirow pgf revtex4-1')
-    expect((await inst.status()).packages).toEqual([])
+    expect(inst.job).toMatchObject({ state: 'done', stage: 'check', done: 2, total: 2 })
+    expect(inst.job!.message).toMatch(/2개를 설치했습니다/)
+    expect(fake.args()).toContain('install fancyhdr multirow')
+    const after = await inst.status()
+    expect(after.uses.find((u) => u.key === 'note')!.packages).toEqual([])
+    expect(after.packages).toEqual(['dvisvgm', 'pgf', 'revtex4-1'])
+    await expect(inst.start({ use: 'note' })).rejects.toMatchObject({ status: 400 })
+    await expect(inst.start({ use: 'template:nope' })).rejects.toMatchObject({ status: 404 })
+    // TeX가 있으면 무엇을 설치할지 정해야 한다 (전부 설치는 없다)
     await expect(inst.start()).rejects.toMatchObject({ status: 400 })
+  })
+  it('오류 줄의 파일: 꾸러미 이름으로 바꿔 설치한다', async () => {
+    const fake = fakeTex({ have: [], programs: ['latexmk', 'dvisvgm'] })
+    const inst = new TexInstaller({ env: () => fake.env, uses: () => USES })
+    expect(await inst.start({ files: ['revtex4-1.cls', 'amssymb.sty'] })).toMatchObject({ target: 'files', packages: ['amsfonts', 'revtex4-1'] })
+    await settle(inst)
+    expect(inst.job).toMatchObject({ state: 'done' })
+    expect(fake.args()).toContain('install amsfonts revtex4-1')
   })
   it('「tlmgr itself needs to be updated」면 update --self 한 번 뒤 다시 설치', async () => {
     const fake = fakeTex({ have: [], mode: 'selfupdate', programs: ['latexmk', 'dvisvgm'] })
     const inst = new TexInstaller({ env: () => fake.env, uses: () => USES })
-    await inst.start()
+    await inst.start({ use: 'note' })
     await settle(inst)
     expect(inst.job!.state).toBe('done')
     expect(fake.args().filter((a) => a.startsWith('install') || a.startsWith('update'))).toEqual([
@@ -176,16 +207,16 @@ describe('설치하는 일 (가짜 tlmgr)', () => {
   it('실패: 설치한 수와 남은 수, 이유를 적는다', async () => {
     const fake = fakeTex({ have: [], mode: 'fail', programs: ['latexmk', 'dvisvgm'] })
     const inst = new TexInstaller({ env: () => fake.env, uses: () => USES })
-    await inst.start()
+    await inst.start({ use: 'note' })
     await settle(inst)
     expect(inst.job!.state).toBe('failed')
-    expect(inst.job!.message).toMatch(/^1개를 설치하고 멈췄습니다: tlmgr: cannot connect .*남은 6개/)
+    expect(inst.job!.message).toMatch(/^1개를 설치하고 멈췄습니다: tlmgr: cannot connect .*남은 2개/)
     expect(inst.job!.log).toContain('tlmgr: cannot connect to the package repository')
   })
   it('지난해 판이면 설치하지 않고 다시 설치하라고 적는다', async () => {
     const fake = fakeTex({ have: [], mode: 'old', programs: ['latexmk', 'dvisvgm'] })
     const inst = new TexInstaller({ env: () => fake.env, uses: () => USES })
-    await inst.start()
+    await inst.start({ use: 'note' })
     await settle(inst)
     expect(inst.job).toMatchObject({ state: 'failed' })
     expect(inst.job!.message).toMatch(/2025년 판.*다시 설치/)
@@ -193,12 +224,12 @@ describe('설치하는 일 (가짜 tlmgr)', () => {
   it('시간 한도를 넘으면 멈추고 남은 것을 적는다', async () => {
     const fake = fakeTex({ have: [], mode: 'slow', programs: ['latexmk', 'dvisvgm'] })
     const inst = new TexInstaller({ env: () => fake.env, uses: () => USES, timeoutMs: 300 })
-    await inst.start()
+    await inst.start({ use: 'note' })
     await settle(inst)
     expect(inst.job).toMatchObject({ state: 'failed' })
-    expect(inst.job!.message).toMatch(/15분이 넘어 멈췄습니다\. 0개를 설치했고 7개가 남았습니다/)
+    expect(inst.job!.message).toMatch(/15분이 넘어 멈췄습니다\. 0개를 설치했고 3개가 남았습니다/)
   })
-  it('TeX가 없으면 TinyTeX 스크립트를 돌리고 이어서 빠진 것을 설치한다 (sudo 없이 --no-path)', async () => {
+  it('TeX가 없으면 TinyTeX 스크립트만 돌린다 (sudo 없이 --no-path). 서식의 꾸러미는 쓸 때 묻는다', async () => {
     const stage = fakeTex({ have: [], programs: ['latexmk', 'dvisvgm'] })
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-tex-home-'))
     const target = path.join(home, '.TinyTeX', 'bin', 'x86_64-linux')
@@ -206,11 +237,13 @@ describe('설치하는 일 (가짜 tlmgr)', () => {
     script(sh, [`echo "args: $*"`, `/bin/mkdir -p "${target}"`, `/bin/cp "${stage.env.path}"/* "${target}/"`].join('\n'))
     const env: TexEnv = { path: fs.mkdtempSync(path.join(os.tmpdir(), 'rw-tex-empty-')), home, platform: 'linux' }
     const inst = new TexInstaller({ env: () => env, uses: () => USES, tinytexScript: async () => sh })
-    expect(await inst.start()).toMatchObject({ stage: 'tinytex' })
+    await expect(inst.start({ use: 'note' })).rejects.toMatchObject({ status: 400 })
+    expect(await inst.start()).toMatchObject({ target: 'tinytex', stage: 'tinytex', packages: [] })
     await settle(inst)
     expect(inst.job!.log).toContain('args: --no-path')
     expect(inst.job).toMatchObject({ state: 'done' })
-    expect(stage.args()).toContain('install amsfonts fancyhdr geometry multirow pgf revtex4-1 standalone')
+    expect(inst.job!.message).toMatch(/TinyTeX를 설치했습니다/)
+    expect(stage.args().filter((a) => a.startsWith('install'))).toEqual([])
   })
   it('TinyTeX 폴더가 이미 있는데 TeX를 못 찾으면 지우지 않고 멈춘다', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-tex-home-'))
@@ -232,5 +265,13 @@ describe('API 계약', () => {
     const s = TexStatus.parse(r.json())
     expect(s.uses.map((u) => u.key)).toEqual(['note', 'template:article', 'template:prl', 'template:beamer', 'template:prb', 'template:research-note', 'tikz'])
     expect(s.job).toBeNull()
+  })
+  it('GET /api/tex/packages는 계약 모양, 설치 요청은 꾸러미 이름이나 이상한 파일 이름을 받지 않는다', async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/tex/packages' })
+    expect(r.statusCode).toBe(200)
+    expect(TexPackages.parse(r.json())).toBeTruthy()
+    for (const payload of [{ packages: ['multirow'] }, { files: ['../evil.sty'] }, { files: ['multirow'] }]) {
+      expect((await app.inject({ method: 'POST', url: '/api/tex/install', payload })).statusCode).toBe(400)
+    }
   })
 })

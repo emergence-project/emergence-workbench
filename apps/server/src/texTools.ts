@@ -1,12 +1,13 @@
-// TeX 찾기와 빠진 꾸러미 설치 (설정 › LaTeX 「TeX」 절, 명세 84).
-// 찾기: kpsewhich로 TeX 뿌리 · 빠진 클래스 · 패키지를, PATH로 프로그램을 본다. 설치: 사용자가 누를 때만 tlmgr install (관리자 권한은 쓰지 않는다).
+// TeX 찾기와 누락 꾸러미 설치 (설정 › LaTeX 「TeX」 절 · 서식을 만들거나 쓸 때 묻는 줄, 명세 84).
+// 찾기: kpsewhich로 TeX 뿌리 · 빠진 클래스 · 패키지를, PATH로 프로그램을, tlmgr info로 설치된 꾸러미를 본다.
+// 설치: 사용자가 묻는 줄에서 누를 때만, 그 서식(또는 오류 줄의 파일)의 누락만 tlmgr install (관리자 권한은 쓰지 않는다).
 // TeX가 아예 없으면 TinyTeX 공식 설치 스크립트로 내 폴더(~/Library/TinyTeX)에 받는다.
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { texFilesUsed, texPackageOf, templateTex, type LatexTemplate } from '@rw/core'
-import type { TexJob, TexStatus, TexUse } from '@rw/core/contract/tex'
+import type { TexInstallRequest, TexJob, TexPackages, TexStatus, TexUse } from '@rw/core/contract/tex'
 import { tikzDocument } from './figures.js'
 import { t } from './i18n.js'
 import { onPath } from './routes/setup.js'
@@ -58,9 +59,12 @@ export interface TexUseSource {
   noteStyle: string
 }
 
+/** 쓰는 곳 (빠진 것은 아직 모름) */
+export type TexUseNeed = Omit<TexUse, 'missing' | 'packages'>
+
 /** 쓰는 곳: 노트 PDF · 서식마다 · tikz 미리 보기 (빠진 것은 아직 비움) */
-export function texUses(src: TexUseSource): Omit<TexUse, 'missing'>[] {
-  const uses: Omit<TexUse, 'missing'>[] = [
+export function texUses(src: TexUseSource): TexUseNeed[] {
+  const uses: TexUseNeed[] = [
     { key: 'note', label: t('노트 PDF', 'Note PDF'), files: texFilesUsed(src.noteStyle), programs: ['latexmk', 'xelatex'] },
   ]
   for (const tpl of src.templates) {
@@ -118,7 +122,7 @@ export function canWrite(dir: string): boolean {
 }
 
 /** 지금 상태: 배포판 · 연도 · 쓰는 곳마다 빠진 것 · 설치 길 */
-export async function texStatus(env: TexEnv, uses: Omit<TexUse, 'missing'>[], job: TexJob | null): Promise<TexStatus> {
+export async function texStatus(env: TexEnv, uses: TexUseNeed[], job: TexJob | null): Promise<TexStatus> {
   const PATH = withTinyTex(env)
   const rootRun = await run('kpsewhich', ['-var-value=SELFAUTOPARENT'], PATH)
   const found = !rootRun.missingCommand && rootRun.code === 0
@@ -138,10 +142,10 @@ export async function texStatus(env: TexEnv, uses: Omit<TexUse, 'missing'>[], jo
     for (const l of r.out.split('\n')) if (l.trim()) have.add(path.basename(l.trim()))
   }
   const programHave = (p: string) => onPath(p, PATH, env.platform)
-  const withMissing: TexUse[] = uses.map((u) => ({
-    ...u,
-    missing: [...u.files.filter((f) => !have.has(f)), ...u.programs.filter((p) => !programHave(p))],
-  }))
+  const withMissing: TexUse[] = uses.map((u) => {
+    const missing = [...u.files.filter((f) => !have.has(f)), ...u.programs.filter((p) => !programHave(p))]
+    return { ...u, missing, packages: [...new Set(missing.map(texPackageOf))].sort() }
+  })
   const packages = [...new Set(withMissing.flatMap((u) => u.missing).map(texPackageOf))].sort()
   const install: TexStatus['install'] = !found ? (tinytexDir(env) ? 'tinytex' : 'manual')
     : !tlmgr ? 'manual'
@@ -154,9 +158,30 @@ export async function texStatus(env: TexEnv, uses: Omit<TexUse, 'missing'>[], jo
     install,
     uses: withMissing,
     packages,
-    command: install === 'admin' && packages.length ? `sudo tlmgr install ${packages.join(' ')}` : null,
     job,
   }
+}
+
+/**
+ * 설치된 꾸러미 목록 (설정 › LaTeX 「TeX」 절). `tlmgr info --only-installed --data name` 한 번.
+ * 기계별 실행 파일 꾸러미(이름.기계)와 묶음(collection- · scheme-)은 뺀다. 꾸러미마다 그것을 쓰는 곳 이름을 붙인다.
+ */
+export async function texPackages(env: TexEnv, uses: TexUseNeed[]): Promise<TexPackages> {
+  const PATH = withTinyTex(env)
+  if (!onPath('tlmgr', PATH, env.platform)) return { available: false, packages: [] }
+  const r = await run('tlmgr', ['info', '--only-installed', '--data', 'name'], PATH)
+  if (r.code !== 0) return { available: false, packages: [] }
+  const usedBy = new Map<string, string[]>()
+  for (const u of uses) {
+    for (const name of new Set([...u.files, ...u.programs].map(texPackageOf))) usedBy.set(name, [...(usedBy.get(name) ?? []), u.label])
+  }
+  const names = [...new Set(r.out.split('\n').map((l) => l.trim()).filter((l) => /^[\w-]+$/.test(l) && !/^(collection|scheme)-/.test(l)))].sort()
+  return { available: true, packages: names.map((name) => ({ name, uses: usedBy.get(name) ?? [] })) }
+}
+
+/** 설치를 묻는 자리의 이름 (TexJob.target) */
+export function texTarget(req: TexInstallRequest): string {
+  return req.use ? `use:${req.use}` : req.files ? 'files' : 'tinytex'
 }
 
 /** tlmgr search --global --file /<파일> 의 답에서 꾸러미 이름 (그 파일을 실은 첫 꾸러미) */
@@ -173,7 +198,7 @@ export function packageFromSearch(out: string, file: string): string | null {
 export interface TexInstallerOptions {
   env: () => TexEnv
   /** 지금 쓰는 곳 (서식이 바뀌면 따라온다) */
-  uses: () => Omit<TexUse, 'missing'>[]
+  uses: () => TexUseNeed[]
   timeoutMs?: number
   /** TinyTeX 설치 스크립트를 내 컴퓨터의 파일로 (기본: 공식 주소에서 받는다. 테스트는 가짜 스크립트) */
   tinytexScript?: () => Promise<string>
@@ -198,20 +223,47 @@ export class TexInstaller {
 
   status(): Promise<TexStatus> { return texStatus(this.opts.env(), this.opts.uses(), this.job) }
 
-  /** 설치를 시작하고 바로 돌려준다. 끝은 job으로 읽는다 */
-  async start(): Promise<TexJob> {
+  packages(): Promise<TexPackages> { return texPackages(this.opts.env(), this.opts.uses()) }
+
+  /**
+   * 설치를 시작하고 바로 돌려준다. 끝은 job으로 읽는다.
+   * req.use = 그 쓰는 곳의 누락 전부, req.files = 오류 줄이 없다고 한 파일, 둘 다 없음 = TeX가 없을 때 TinyTeX만.
+   */
+  async start(req: TexInstallRequest = {}): Promise<TexJob> {
     if (this.running) throw new WorkbenchError(409, t('이미 설치하는 중입니다', 'An install is already running'))
     const before = await this.status()
     if (before.install === 'admin') throw new WorkbenchError(400, t('이 TeX는 관리자 권한으로 설치합니다. 화면의 명령을 터미널에 붙이세요', 'This TeX needs admin rights. Paste the command shown into Terminal'))
     if (before.install === 'manual') throw new WorkbenchError(400, t('앱이 이 TeX에 설치하지 못합니다 (tlmgr 없음)', 'The app cannot install into this TeX (no tlmgr)'))
-    if (before.found && !before.packages.length) throw new WorkbenchError(400, t('누락된 것이 없습니다', 'Nothing is missing'))
+    if (!before.found && (req.use || req.files)) throw new WorkbenchError(400, t('TeX가 없습니다. 설정 › LaTeX에서 TinyTeX를 먼저 설치하세요', 'No TeX found. Install TinyTeX in Settings › LaTeX first'))
+    let packages: string[] = []
+    if (req.use) {
+      const use = before.uses.find((u) => u.key === req.use)
+      if (!use) throw new WorkbenchError(404, t(`쓰는 곳을 찾지 못했습니다: ${req.use}`, `No such use: ${req.use}`))
+      packages = use.packages
+    } else if (req.files) {
+      packages = [...new Set(req.files.map(texPackageOf))].sort()
+    } else if (before.found) {
+      throw new WorkbenchError(400, t('무엇을 설치할지 정하지 않았습니다', 'Nothing chosen to install'))
+    }
+    if (before.found && !packages.length) throw new WorkbenchError(400, t('누락된 것이 없습니다', 'Nothing is missing'))
     const job: TexJob = {
-      state: 'running', stage: before.found ? 'install' : 'tinytex', done: 0, total: 0, packages: before.packages,
+      target: texTarget(req), state: 'running', stage: before.found ? 'install' : 'tinytex', done: 0, total: 0, packages,
       log: [], message: null, startedAt: new Date().toISOString(), endedAt: null,
     }
     this.job = job
-    void this.work(job, before).catch((e: Error) => this.finish(job, 'failed', e.message))
+    void this.work(job, before, req).catch((e: Error) => this.finish(job, 'failed', e.message))
     return job
+  }
+
+  /** 설치한 뒤 그 자리에 아직 없는 꾸러미 수 */
+  private async left(req: TexInstallRequest): Promise<number> {
+    if (req.files) {
+      const r = await run('kpsewhich', req.files, withTinyTex(this.opts.env()))
+      const have = new Set(r.out.split('\n').map((l) => path.basename(l.trim())).filter(Boolean))
+      return new Set(req.files.filter((f) => !have.has(f)).map(texPackageOf)).size
+    }
+    const now = await this.status()
+    return req.use ? now.uses.find((u) => u.key === req.use)?.packages.length ?? 0 : 0
   }
 
   private log(job: TexJob, line: string): void {
@@ -226,7 +278,7 @@ export class TexInstaller {
     job.endedAt = new Date().toISOString()
   }
 
-  private async work(job: TexJob, before: TexStatus): Promise<void> {
+  private async work(job: TexJob, before: TexStatus, req: TexInstallRequest): Promise<void> {
     const started = Date.now()
     const abort = new AbortController()
     const timer = setTimeout(() => abort.abort(), this.opts.timeoutMs ?? TIMEOUT_MS)
@@ -246,8 +298,8 @@ export class TexInstaller {
         this.opts.onPathChange?.()
         const now = await this.status()
         if (!now.found) return this.finish(job, 'failed', t('TinyTeX를 받았지만 TeX를 찾지 못했습니다', 'TinyTeX was downloaded but TeX was not found'))
-        job.packages = now.packages
-        if (!job.packages.length) return this.finish(job, 'done', t(`TinyTeX를 설치했습니다 (${took(started)}).`, `Installed TinyTeX (${took(started)}).`))
+        // 서식에 필요한 꾸러미는 그 서식을 쓸 때 묻는다 (12/12 고친 시안)
+        return this.finish(job, 'done', t(`TinyTeX를 설치했습니다 (${took(started)}). 서식에 필요한 패키지는 그 서식을 쓸 때 묻습니다.`, `Installed TinyTeX (${took(started)}). Packages a template needs are offered when you use it.`))
       }
       job.stage = 'install'
       const progress = (l: string) => {
@@ -282,7 +334,7 @@ export class TexInstaller {
         const absent = [...r.out.matchAll(/package (\S+) not present in (?:the )?repository/gi)].map((m) => m[1]!)
         if (absent.length && !searched) {
           searched = true
-          const missingFiles = before.found ? before.uses.flatMap((u) => u.missing) : (await this.status()).uses.flatMap((u) => u.missing)
+          const missingFiles = req.files ?? before.uses.flatMap((u) => u.missing)
           const swap = new Map<string, string>()
           for (const name of absent) {
             const file = missingFiles.find((f) => texPackageOf(f) === name && /\.(sty|cls)$/.test(f))
@@ -300,8 +352,7 @@ export class TexInstaller {
         break
       }
       job.stage = 'check'
-      const after = await this.status()
-      const left = after.packages.length
+      const left = await this.left(req)
       const installed = Math.max(0, job.packages.length - left)
       if (abort.signal.aborted) return this.finish(job, 'failed', timeoutMessage(installed, left))
       if (!left) return this.finish(job, 'done', t(`${installed}개를 설치했습니다 (${took(started)}).`, `Installed ${installed} (${took(started)}).`))

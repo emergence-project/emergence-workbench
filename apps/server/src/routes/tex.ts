@@ -1,9 +1,9 @@
-// TeX 찾기와 빠진 꾸러미 설치 (설정 › LaTeX 맨 위 「TeX」 절, 명세 84). 설치는 사용자가 화면에서 누를 때만 한다
+// TeX 찾기 · 설치된 꾸러미 목록 · 누락 설치 (설정 › LaTeX 「TeX」 절과 서식을 쓸 때 묻는 줄, 명세 84). 설치는 사용자가 화면에서 누를 때만 한다
 import fs from 'node:fs'
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/tex'
-import { replies } from '../contract.js'
+import { parseBody, replies } from '../contract.js'
 import { LATEX_FILES_DIR, templateFilePath } from '../latexFiles.js'
 import { addTinyTexToProcessPath, processTexEnv, TexInstaller, texUses } from '../texTools.js'
 import type { RouteContext } from './context.js'
@@ -27,8 +27,12 @@ export function registerTex(app: FastifyInstance, ctx: RouteContext): void {
     addTinyTexToProcessPath()
     return installer.status()
   })
-  app.post('/api/tex/install', replies(C.TexStatus), async (): Promise<C.TexStatus> => {
-    await installer.start()
+  app.get('/api/tex/packages', replies(C.TexPackages), async (): Promise<C.TexPackages> => {
+    addTinyTexToProcessPath()
+    return installer.packages()
+  })
+  app.post('/api/tex/install', replies(C.TexStatus), async (request): Promise<C.TexStatus> => {
+    await installer.start(parseBody(C.TexInstallRequest, request.body ?? {}))
     return installer.status()
   })
 }

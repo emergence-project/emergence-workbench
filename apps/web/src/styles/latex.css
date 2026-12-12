@@ -53,16 +53,27 @@
 .mac-table td { padding: var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: middle; }
 .mac-body { font-size: var(--fs-xs); overflow-wrap: anywhere; }
 
-/* 설정 › LaTeX 맨 위 「TeX」 절 (TexSection, 명세 84): 쓰는 곳마다 빠진 이름 · 설치 진행 · 결과 · 관리자 명령 */
+/* 설정 › LaTeX 맨 위 「TeX」 절 (TexSection, 명세 84, 12/12 고친 시안): 설치된 패키지 목록 · TinyTeX 설치 진행 */
 #latex-tex { margin-bottom: var(--sp-5); }
+#latex-tex > .tex-note { margin-top: var(--sp-3); }
+.tex-packages { display: flex; flex-direction: column; gap: var(--sp-2); }
+.tex-packages-head { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.tex-packages-head .pf-box { flex: 1; min-width: 200px; }
+.tex-package-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
+.tex-package-list li { display: flex; align-items: baseline; gap: var(--sp-3); padding: var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
+.tex-package-list li:last-child { border-bottom: 0; }
+.tex-package-uses { color: var(--text-2); font-size: var(--fs-xs); }
+/* 묻는 줄 (texStatus.tsx TexAsk · TexMissingAsk): 서식 설정 · 내보내기 · 컴파일 오류 줄에서 누락을 묻고, 진행 · 결과도 그 자리에 보인다 */
 .tex-missing { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); }
 .tex-missing code { color: var(--s-blocked); }
+.tex-ask { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.tex-ask-text { flex: 1; min-width: 0; }
+.tex-ask-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.tex-ask-error { color: var(--s-blocked); font-size: var(--fs-sm); }
+.tex-ask-place { margin: var(--sp-2) 0; }
 .tex-progress { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
 .tex-progress progress { width: 100%; accent-color: var(--primary); }
-.tex-progress .tex-pre { border: 1px solid var(--line); border-radius: var(--r-md); }
 .tex-result { margin-top: var(--sp-3); }
 .tex-log { margin-top: var(--sp-2); max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
-.tex-admin { margin-top: var(--sp-3); }
-.tex-command { display: flex; align-items: center; gap: var(--sp-2); }
+.tex-command { display: flex; align-items: center; gap: var(--sp-2); width: 100%; }
 .tex-command code { flex: 1; min-width: 0; padding: var(--sp-2) var(--sp-3); background: var(--code-bg); border-radius: var(--r-md); overflow-wrap: anywhere; }
-#latex-tex > .tex-note { margin-top: var(--sp-3); }
