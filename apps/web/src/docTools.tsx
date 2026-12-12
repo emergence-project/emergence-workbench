@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ConflictError, docsApi, type NoteDoc } from './api'
+import { ConflictError, docsApi, type DocReviewChoice, type NoteDoc } from './api'
 import { askConfirm } from './askText'
 import type { FlashAction } from './flash'
 import type { ToolbarItem } from './NoteToolbar'
@@ -51,6 +51,11 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
 
   const setLocked = async (on: boolean) => {
     if (await head({ locked: on })) onSaved(on ? t('수정을 잠갔습니다', 'Editing locked') : t('잠금을 풀었습니다', 'Unlocked'))
+  }
+
+  /** 사용자 확인 고르기: 표시 없음 · 검토 예정 · 확인함 */
+  const setReview = async (choice: DocReviewChoice) => {
+    if (await head({ review: choice })) onSaved(choice === 'ok' ? t('확인함으로 표시했습니다', 'Marked as reviewed') : choice === 'todo' ? t('확인 전으로 표시했습니다', 'Marked as not reviewed') : t('확인 표시를 뺐습니다', 'Review mark removed'))
   }
 
   /** 고치기를 시작할 때: 잠긴 노트면 고치는 동안만 푼다. 풀지 못하면 false */
@@ -111,5 +116,5 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
   /** 머리줄 상태 칸의 「잠김」 표시 */
   const lockTag = d?.locked ? <Tag title={t('잠긴 노트는 앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit locked notes. The pencil unlocks it while you edit')}>{t('잠김', 'Locked')}</Tag> : null
 
-  return { doc: d, busy, reload, beginEdit, endEdit, rename, setLocked, menu, lockTag }
+  return { doc: d, busy, reload, beginEdit, endEdit, rename, setLocked, setReview, menu, lockTag }
 }

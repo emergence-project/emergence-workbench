@@ -7,6 +7,7 @@ import { AgentTag, UserTag } from './parts/NameTag'
 import { paintHistory } from './historyPaint'
 import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
+import { dropNoteTitle } from './noteNumbers'
 import { openRight } from './noteScreen'
 import { t } from './i18n'
 import { store } from './store'
@@ -135,7 +136,21 @@ export function NoteHistorySide({ rid, file }: { rid: string; file: string }) {
  * 본문 대신: 고른 커밋 뒤의 노트를 그리고, 그 전 노트와 비교해 칠한다.
  * 위 띠에 고른 커밋(날짜 · 고친 이 · 번호)과 앞뒤 커밋으로 옮기는 단추.
  */
-export function NoteHistoryBody({ rid, file, options, asset, head }: { rid: string; file: string; options: RenderOptions; asset?(name: string): string; head?: React.ReactNode }) {
+/** 이력의 한 판에서 머리말을 뗀 본문. ownTitle을 주면 (개념노트) 첫 줄 제목도 읽기처럼 뺀다: 그 판의 머리말 제목이나 지금 제목과 같을 때 */
+export function versionBody(text: string, ownTitle?: string): string {
+  const body = text.replace(/^---\n[\s\S]*?\n---\n?/, '')
+  if (ownTitle === undefined) return body
+  const head = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? ''
+  const fmTitle = /^title:\s*["']?(.*?)["']?\s*$/m.exec(head)?.[1]
+  const once = dropNoteTitle(body, fmTitle)
+  return once !== body ? once : dropNoteTitle(body, ownTitle)
+}
+
+export function NoteHistoryBody({ rid, file, options, asset, head, ownTitle }: {
+  rid: string; file: string; options: RenderOptions; asset?(name: string): string; head?: React.ReactNode
+  /** 개념노트: 본문 첫 줄 "# 제목"은 읽기처럼 빼고 그린다 (그 판의 머리말 제목이나 지금 제목과 같을 때) */
+  ownTitle?: string
+}) {
   const h = useNoteHistory()
   const key = `${rid}/${file}`
   const picked = pickedFor(h, key)
@@ -147,9 +162,8 @@ export function NoteHistoryBody({ rid, file, options, asset, head }: { rid: stri
     queryFn: () => fileVersions(rid, file, newer!.hash, older !== newer ? older!.hash : undefined),
     enabled: !!newer, staleTime: Infinity,
   })
-  const strip = (s: string) => s.replace(/^---\n[\s\S]*?\n---\n?/, '')
-  const beforeHtml = useMemo(() => (v.data ? renderNote(strip(v.data.before), options, asset) : ''), [v.data, options, asset])
-  const afterHtml = useMemo(() => (v.data ? renderNote(strip(v.data.after), options, asset) : ''), [v.data, options, asset])
+  const beforeHtml = useMemo(() => (v.data ? renderNote(versionBody(v.data.before, ownTitle), options, asset) : ''), [v.data, options, asset, ownTitle])
+  const afterHtml = useMemo(() => (v.data ? renderNote(versionBody(v.data.after, ownTitle), options, asset) : ''), [v.data, options, asset, ownTitle])
   const beforeRef = useRef<HTMLDivElement>(null)
   const afterRef = useRef<HTMLDivElement>(null)
   // 한 사람만 고친 범위면 그 사람의 색: 에이전트만이면 진행 색 옅게, 나만이면 회색, 섞이면 회색

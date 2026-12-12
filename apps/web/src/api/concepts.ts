@@ -1,5 +1,5 @@
 // ---------- 개념노트 (Markdown, shared-library/concepts/*.md, 서버 conceptNotes.ts) ----------
-import type { ConceptBib, ConceptBrief, ConceptSearch, ConceptLinks, ConceptList, ConceptMacros, ConceptMd, ConceptResolved, ConceptRows, ConceptSources, ConceptSubjects, ConceptUsage, ConceptBodyBody, ConceptFlagBody, ConceptReviewBody, ConceptTitleBody, ConceptCheck, ConceptIssue, ConceptSort, ConceptMissing, ConceptRelinkBody, ConceptRelinked, ConceptRelinkUndoBody, ConceptRelinkUndone } from '@rw/core/contract/concepts'
+import type { ConceptBib, ConceptBrief, ConceptSearch, ConceptLinks, ConceptList, ConceptMacros, ConceptMd, ConceptResolved, ConceptRows, ConceptSources, ConceptSubjects, ConceptUsage, ConceptBodyBody, ConceptCheck, ConceptIssue, ConceptSort, ConceptMissing, ConceptRelinkBody, ConceptRelinked, ConceptRelinkUndoBody, ConceptRelinkUndone, ConceptTitleBody } from '@rw/core/contract/concepts'
 import { enc, json, req, send } from './http'
 import type { FileLastChange } from '@rw/core/contract/history'
 import type { LibraryGitPlan, LibraryGitStarted, LibraryRepo } from '@rw/core/contract/library'
@@ -12,10 +12,9 @@ export const conceptsApi = {
   read: (id: string) => req(`/api/concepts/${enc(id)}`).then((r) => json<ConceptMd>(r)),
   sources: (id: string) => req(`/api/concepts/${enc(id)}/sources`).then((r) => json<ConceptSources>(r)),
   macros: () => req('/api/concepts/macros').then((r) => json<ConceptMacros>(r)),
-  setLocked: (id: string, on: boolean, baseHash: string) => req(`/api/concepts/${enc(id)}/locked`, send('POST', { on, baseHash } satisfies ConceptFlagBody)).then((r) => json<ConceptMd>(r)),
   /** 사용자 확인 고르기: 표시 없음 · 검토 예정 · 확인함 */
+  /** 제목 되돌리기 (명세 83): 바꾸기 전 별칭을 그대로 돌려놓는다. 제목 바꾸기는 docs/head로 한다 (명세 70) */
   setTitle: (id: string, title: string, baseHash: string, aliases?: string[]) => req(`/api/concepts/${enc(id)}/title`, send('POST', { title, baseHash, ...(aliases && { aliases }) } satisfies ConceptTitleBody)).then((r) => json<ConceptMd>(r)),
-  setReview: (id: string, choice: 'none' | 'todo' | 'ok', baseHash: string) => req(`/api/concepts/${enc(id)}/review`, send('POST', { choice, baseHash } satisfies ConceptReviewBody)).then((r) => json<ConceptMd>(r)),
   assetUrl: (name: string) => `/api/concepts/asset?name=${enc(name)}`,
   /** 색인에서 한 쪽씩 (노트가 수만 개여도 전체를 받지 않는다) */
   list: (q: ConceptListQuery) => req(`/api/concepts/list?${listQs(q)}`).then((r) => json<ConceptList>(r)),
@@ -25,7 +24,7 @@ export const conceptsApi = {
   save: (id: string, body: string, baseHash: string) => req(`/api/concepts/${enc(id)}`, send('PUT', { body, baseHash } satisfies ConceptBodyBody)).then((r) => json<ConceptMd>(r)),
   resolve: (name: string) => req(`/api/concepts/resolve?name=${enc(name)}`).then((r) => json<ConceptResolved>(r)).then((r) => r.note),
   /** 편집기의 [@ 찾기: references.bib에서 */
-  bib: (q: string) => req(`/api/concepts/bib?q=${enc(q)}`).then((r) => json<ConceptBib>(r)).then((r) => r.items),
+  bib: (q: string, rid?: string) => req(`/api/concepts/bib?q=${enc(q)}${rid ? `&rid=${enc(rid)}` : ''}`).then((r) => json<ConceptBib>(r)).then((r) => r.items),
   /** 쓰는 곳과 인용: 이 개념을 쓰는 프로젝트마다, 출처를 그 프로젝트 bib도 갖고 있는지 */
   usage: (id: string) => req(`/api/concepts/${enc(id)}/usage`).then((r) => json<ConceptUsage>(r)).then((r) => r.uses),
   /** 지식 첫 화면: 최근 고친 노트 · 점검 · 통계 (서버 conceptBrief.ts, 색인에서) */

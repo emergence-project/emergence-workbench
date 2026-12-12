@@ -199,13 +199,9 @@ export const ConceptBib = z.object({ items: z.array(z.object({ key: z.string(), 
 // baseHash가 지금 파일과 맞는지, 잠금은 서버 conceptNotes.ts가 본다.
 
 export const ConceptBodyBody = z.object({ body: z.string(), baseHash: z.string() })
-/** "확인함" · 고치기 잠금 켜기·끄기 */
-export const ConceptFlagBody = z.object({ on: z.boolean(), baseHash: z.string() })
 /** POST /concepts/:id/title (명세 58): 새 제목. 옛 제목은 별칭으로 남는다 */
 /** aliases: 되돌리기가 옛 별칭을 그대로 돌려놓을 때만 보낸다 (없으면 옛 제목을 별칭 끝에 더함) */
 export const ConceptTitleBody = z.object({ title: z.string().min(1), baseHash: z.string(), aliases: z.array(z.string()).optional() }).strict()
-/** 사용자 확인 고르기: 표시 없음 · 검토 예정 · 확인함 */
-export const ConceptReviewBody = z.object({ choice: z.enum(['none', 'todo', 'ok']), baseHash: z.string() })
 
 export type CheckState = z.infer<typeof CheckState>
 export type ConceptMeta = z.infer<typeof ConceptMeta>
@@ -244,6 +240,4 @@ export type ConceptUse = z.infer<typeof ConceptUse>
 export type ConceptUsage = z.infer<typeof ConceptUsage>
 export type ConceptBib = z.infer<typeof ConceptBib>
 export type ConceptBodyBody = z.input<typeof ConceptBodyBody>
-export type ConceptFlagBody = z.input<typeof ConceptFlagBody>
 export type ConceptTitleBody = z.input<typeof ConceptTitleBody>
-export type ConceptReviewBody = z.input<typeof ConceptReviewBody>

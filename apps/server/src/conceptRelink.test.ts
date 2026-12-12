@@ -155,9 +155,10 @@ describe('제목 바꾸기 (명세 58)', () => {
   it('본문 맨 앞의 "# 옛 제목" 줄도 새 제목으로 바꾸고, 확인함은 그대로 둔다 (명세 83)', async () => {
     note('kuratowski', { title: 'Kuratowski theorem' }, `# Kuratowski theorem\n\n${LONG}`)
     const h = await hashOfNote('kuratowski')
-    const ok = await app.inject({ method: 'POST', url: '/api/concepts/kuratowski/review', payload: { choice: 'ok', baseHash: h } })
-    expect(ok.json().checked).toBe('ok')
-    const r = await rename('kuratowski', "Kuratowski's theorem", ok.json().hash)
+    // 사용자 확인은 노트 문서 경로(docs/head, 명세 70)로 고른다
+    const ok = await app.inject({ method: 'PATCH', url: '/api/researches/_library/docs/head', payload: { doc: 'kuratowski', patch: { review: 'ok' }, baseHash: h } })
+    expect(ok.json().review).toBe('ok')
+    const r = await rename('kuratowski', "Kuratowski's theorem", ok.json().headHash)
     expect(r.json().body).toBe(`# Kuratowski's theorem\n\n${LONG}`)
     expect(r.json().checked).toBe('ok')
     // 되돌리기도 제목 줄을 옛 제목으로 돌려놓는다

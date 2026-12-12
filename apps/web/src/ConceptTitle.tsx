@@ -6,9 +6,9 @@ import { josa, plural, t } from './i18n'
 /**
  * 개념노트 제목 (명세 58): 누르면 그 자리에서 고친다(Enter 저장 · Esc 취소). 잠긴 노트는 누를 수 없다.
  * 서버가 옛 제목을 별칭으로 남겨 옛 [[링크]]는 계속 이 노트로 간다.
- * 옛 이름을 쓴 라이브러리 개념노트가 있으면 알림에 「새 이름으로 바꾸기」를 두고, 바꾼 뒤에는 「되돌리기」를 둔다(「링크를 이 노트로」와 같은 서버 길).
+ * 바꾸기는 도구줄 이름 칸과 같은 길(rename: docs/head 다음 afterConceptRename, 명세 70)로 한다. 바꾸지 못하면 입력 칸을 둔다.
  */
-export function ConceptTitle({ id, note, disabled, onRenamed }: { id: string; note: ConceptMd; disabled: boolean; onRenamed: (n: ConceptMd) => void }) {
+export function ConceptTitle({ note, disabled, rename }: { note: ConceptMd; disabled: boolean; rename: (next: string) => Promise<boolean> }) {
   const [text, setText] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const title = note.meta.title
@@ -22,11 +22,7 @@ export function ConceptTitle({ id, note, disabled, onRenamed }: { id: string; no
     const next = (text ?? '').trim()
     if (!next || next === title) { setText(null); return }
     setBusy(true)
-    try {
-      const n = await conceptsApi.setTitle(id, next, note.hash)
-      setText(null); onRenamed(n)
-      await afterConceptRename(id, title, { aliases: note.meta.aliases, hash: n.hash, onRenamed })
-    } catch (e) { flash((e as Error).message, undefined, { error: true }) } finally { setBusy(false) }
+    try { if (await rename(next)) setText(null) } finally { setBusy(false) }
   }
   return <input className="h-title cn-title-input" data-ui="개념노트 제목" aria-label={t('개념노트 제목', 'Concept note title')} autoFocus value={text} disabled={busy}
     onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} onClick={(e) => e.stopPropagation()} onBlur={() => void save()}
@@ -35,7 +31,7 @@ export function ConceptTitle({ id, note, disabled, onRenamed }: { id: string; no
 
 /**
  * 제목을 바꾼 뒤 알림 (명세 58): 옛 이름은 별칭으로 남았다고 알리고, 옛 이름을 쓴 라이브러리 개념노트가 있으면 「새 이름으로 바꾸기」를 둔다.
- * 머리줄 제목 고치기와 도구줄 이름 고치기(명세 70, docs/head)가 함께 쓴다
+ * 머리줄 제목과 도구줄 이름 칸이 함께 쓴다 (ConceptNotes의 renameTo)
  */
 export async function afterConceptRename(id: string, title: string, undo?: RenameUndo): Promise<void> {
   const m = await conceptsApi.missing(title).catch(() => null)
@@ -50,12 +46,14 @@ export async function afterConceptRename(id: string, title: string, undo?: Renam
   })
 }
 
-/** 이름 바꾸기 되돌리기에 필요한 것: 바꾸기 전 별칭, 바꾼 뒤 파일 hash, 되돌린 노트를 받을 곳 */
-export interface RenameUndo { aliases: string[]; hash: string; onRenamed(n: ConceptMd): void }
+/** 이름 바꾸기 되돌리기에 필요한 것: 바꾸기 전 별칭, 되돌린 노트를 받을 곳 */
+export interface RenameUndo { aliases: string[]; onRenamed(n: ConceptMd): void }
 
 async function undoRename(id: string, old: string, u: RenameUndo): Promise<void> {
   try {
-    u.onRenamed(await conceptsApi.setTitle(id, old, u.hash, u.aliases))
+    // 바꾼 뒤 파일 hash로 되돌린다 (그사이 바뀌었으면 서버가 409로 알린다)
+    const now = await conceptsApi.read(id)
+    u.onRenamed(await conceptsApi.setTitle(id, old, now.hash, u.aliases))
     flash(t(`제목을 「${old}」${josa(old, '로')} 되돌렸습니다`, `Title restored to "${old}"`))
   } catch (e) { flash(e instanceof Error ? e.message : String(e), undefined, { error: true }) }
 }

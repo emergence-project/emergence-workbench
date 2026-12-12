@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { agentEditsApi, type EditAction, type EditHunk, type EditReview } from './api'
+import { agentEditsApi, type EditAction, type EditHunk, type EditReview, type EditTarget } from './api'
 import { useConceptRender } from './ConceptNotes'
 import { onlySpacing, paintDiff } from './diffPaint'
-import { SuggestionCard } from './SuggestionReview'
+import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
+import { LIBRARY_RID } from '@rw/core'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
 import { useAgentEdits } from './projectQueries'
 import { qk } from './queries'
@@ -21,17 +22,26 @@ import { Button, IconButton, TextButton } from './parts/Button'
  * 에이전트 대화에서도 카드는 그 대화가 진행 중일 때만 둔다 (12/8 사용자 결정 #925, 12/9 「진행 중 = 보관하지 않은 대화」): 진행 중이면 대화에서 바로 답하고,
  * 보관한 대화(archived, 다른 컴퓨터의 대화도)면 「수정 검토에서 보기 ›」 한 줄이 그 노트를 열고 오른쪽 「수정 검토」 칸의 그 제안으로 간다
  */
+/** 고친 대상의 저장소 기준 파일: 프로젝트 노트는 그 파일, 개념노트는 라이브러리의 concepts/<id>.md */
+const targetFile = (t: EditTarget): string => (t.kind === 'note' ? t.file : `concepts/${t.id}.md`)
+
 export function InlineEdits({ rid, files, cards = true, archived = false }: { rid: string; files: string[]; cards?: boolean; archived?: boolean }) {
-  const edits = useAgentEdits(rid).data, reviews = edits?.reviews
+  // 라이브러리 대화의 고침은 library 범위에서 (개념노트)
+  const edits = useAgentEdits(rid === LIBRARY_RID ? LIBRARY_SCOPE : rid).data, reviews = edits?.reviews
   const options = useConceptRender(rid)
   // 옛 배치(notes/)와 주제 폴더 경로가 섞여도 노트 폴더 이름으로 맞춘다 (수정 검토의 고친 대화 줄과 같게)
   const folder = (f: string) => f.split('/').slice(-2).join('/')
-  const rows = reviews?.filter((r) => r.target.kind === 'note' && files.some((f) => f === (r.target as { file: string }).file || folder(f) === folder((r.target as { file: string }).file))) ?? []
   const mine = (f: string) => files.some((x) => x === f || folder(x) === folder(f))
-  const held = edits?.suggestions.filter((s) => s.target.kind === 'note' && mine(s.target.file)) ?? []
+  // 개념노트도 같은 목록에 (명세 70 9번): 라이브러리 대화가 고친 파일은 concepts/<id>.md
+  const rows = reviews?.filter((r) => mine(targetFile(r.target))) ?? []
+  const held = edits?.suggestions.filter((s) => mine(targetFile(s.target))) ?? []
   if (!reviews) return <p className="muted ie-empty">…</p>
   const first = held[0]
-  const openHeld = () => { if (first?.target.kind !== 'note') return; go({ page: 'part', rid, file: first.target.file }); openSuggestionReview(first.id) }
+  const openHeld = () => {
+    if (!first) return
+    go(first.target.kind === 'note' ? { page: 'part', rid, file: first.target.file } : { page: 'library', topic: first.target.id })
+    openSuggestionReview(first.id)
+  }
   if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} k={r.key} title={r.title} rid={rid} />)}{cards && !archived
     ? held.map((s) => <SuggestionCard key={s.id} s={s} rid={rid} options={options} />)
     : cards
@@ -55,7 +65,7 @@ export function InlineReview({ k, title, rid }: { k: string; title: string; rid:
     try {
       const r = await agentEditsApi.decide(k, rv.hash, h.id, action, text)
       setRv(r.review)
-      void client.invalidateQueries({ queryKey: qk.agentEdits(rid) })
+      void client.invalidateQueries({ queryKey: qk.agentEdits(rid === LIBRARY_RID ? LIBRARY_SCOPE : rid) })
       return true
     } catch (e) {
       setFail(/409|바뀌었|changed/.test((e as Error).message) ? t('그사이 노트가 바뀌었습니다. 다시 읽었습니다.', 'The note changed in the meantime. Read it again.') : (e as Error).message)
