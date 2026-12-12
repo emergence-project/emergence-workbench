@@ -76,7 +76,7 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - **API 키 절의 Gemini 키로 Gemini 에이전트 대화를 돌리고, 구글 계정 로그인은 쓰지 않게 권한다(사용자 「구독 로그인은 claude외에 대중적인 로그인으로도 충분히 가능하게 해줘」).** (2026-12-12)
   - 까닭: Gemini CLI 약관은 다른 프로그램이 Gemini CLI의 구글 로그인을 쓰는 것을 막는다. 키는 사용자의 `~/.gemini` 설정을 바꾸지 않게 앱의 시스템 설정으로 넘긴다.
   - 다시 볼 때: Gemini CLI 약관이 다른 프로그램의 구글 로그인을 허락하거나, 앱이 Gemini를 다른 길로 부를 때.
-  - 출처: 사용자 결정
+  - 출처: #1216, 사용자 결정
 
 <!-- en -->
 - This page has two sections, **Accounts per device** and **API keys**.
@@ -140,4 +140,4 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 - **The Gemini key in the API keys section runs Gemini agent conversations, and Google sign-in is not recommended (the user: "make subscription sign-in work with popular sign-ins besides Claude").** (2026-12-12)
   - Why: Gemini CLI's terms bar other software from using Gemini CLI's Google sign-in. The key goes through the app's system settings so the user's `~/.gemini` settings are not changed.
   - Revisit when: Gemini CLI's terms allow other software to use its Google sign-in, or the app calls Gemini another way.
-  - Source: user decision
+  - Source: #1216, user decision
