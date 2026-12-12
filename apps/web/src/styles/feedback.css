@@ -276,6 +276,11 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 .fbi-row .mono { flex: none; }
 .fbi-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fbi-cut { font-size: var(--fs-sm); }
+/* GitHub에 올릴 글 확인 (IssueConfirm): 가린 것 알림 · 함께 채우는 칸 */
+.fbi-hidden { color: var(--text-2); }
+.fbi-fields { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-1) var(--sp-3); margin: 0; font-size: var(--fs-sm); }
+.fbi-fields dt { color: var(--text-2); }
+.fbi-fields dd { margin: 0; overflow-wrap: anywhere; }
 .fbp-file-note { font-size: var(--fs-sm); max-width: 360px; overflow-wrap: anywhere; }
 /* 폰 · 크게 보기의 처리 승인 (FeedbackAnswer ApproveButton) */
 .fbp-now-act { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
