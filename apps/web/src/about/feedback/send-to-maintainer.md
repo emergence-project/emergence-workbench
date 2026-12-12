@@ -65,7 +65,7 @@ code:
   - 출처: #1221
 - **바깥 사용자의 피드백은 올릴 글 전부를 보인 뒤 미리 채운 이슈 쓰기 화면을 브라우저로 연다. 앱은 GitHub 로그인을 다루지 않는다. 사용자 결정 「브라우저로 열기」.** (2026-12-12)
   - 까닭: 앱을 켜자마자 로그인을 요구하면 막히는 사용자가 생기고, 피드백 때문에 계정 연결을 요구하는 셈이 된다.
-  - 출처: #PRNUM
+  - 출처: #1248
 
 <!-- en -->
 - The downloaded app (an app without a personal repository) does not send to a relay. "Send as GitHub issue" on the feedback screen opens the chosen feedback as a new issue on the public repository, and the user checks it and posts it on GitHub. Without a GitHub account, they use "Send as file" (12/12).
@@ -114,4 +114,4 @@ code:
   - Source: #1221
 - **Outside users' feedback shows the whole text to post, then opens the prefilled issue form in the browser. The app does not handle GitHub sign-in. The user's decision "open in the browser".** (2026-12-12)
   - Why: asking for a sign-in as soon as the app opens would stop some users, and it would amount to requiring an account link for feedback.
-  - Source: #PRNUM
+  - Source: #1248
