@@ -16,6 +16,10 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 ---
 <!-- ko -->
 - 이 쪽은 정하는 차례(그 대화에서 직접 고름 › 대화 종류 › 기본) · 대화 종류별 설정 · 중앙입니다. 시작 권한 · 모델 · 노력은 대화 종류마다 여기서 고릅니다(12/1).
+- 맨 위 **새 대화의 기본 에이전트**(12/12)에서 Claude · Codex · Gemini 가운데 깔리고 로그인한 것 하나를 고릅니다. 이 컴퓨터의 값입니다.
+  - 새 대화 입력란은 이 브라우저에서 고른 에이전트가 없으면 이것으로 시작합니다. 여기서 고르면 이 브라우저의 입력란도 그것으로 바뀌고, 입력란에서 고른 것은 이 브라우저가 기억합니다.
+  - 고른 에이전트가 깔리지 않았거나 로그인하지 않았으면, 입력란은 로그인한 것이 확실한 다른 에이전트로 시작합니다(그 전에는 깔리지 않았을 때만). 앱에 딸려 오는 Claude에 로그인하지 않고 Gemini 키만 넣은 컴퓨터가 그 예입니다.
+  - 중앙 대화 · 피드백 검수 · 계획 모드는 Claude로만 돕니다. 사용자가 고르지 않고 도구로 여는 대화는 전처럼 Claude입니다.
 - **대화 종류별 설정**은 표 하나입니다(12/1 시안). 줄은 기본 · 중앙 · 프로젝트 대화 · 하위 대화 · 피드백 처리 · 피드백 검수 · 앱 고치기 · 기록입니다.
   - 대화의 종류는 한 판별로 정합니다. 겹치면 중앙 › 피드백 처리 › 기록 › 하위 › 앱 고치기 › 프로젝트 차례라, 피드백 대화는 중앙이 열었어도 피드백 처리, 기록 대화는 프로젝트 대화여도 기록입니다.
   - **계정**: Claude와 Codex를 따로 고르고, 계정이 하나면 그 이름만 보입니다. 종류 줄의 「기본을 따름」은 고른 것을 풉니다. 하위 대화는 「맡은 일을 따름」(앱 고치기 · 프로젝트 대화의 계정), 기록은 「프로젝트를 따름」입니다.
@@ -60,9 +64,17 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 - **새 대화 입력란은 바꾼 칸만 직접 고른 것으로 보낸다.** (2026-12-01)
   - 까닭: 늘 보내면 직접 고른 것과 가를 수 없었다.
 - **중앙 대화도 OS 격리 안에서 돈다.** (2026-12-02)
+- **새 대화의 기본 에이전트를 이 컴퓨터의 설정으로 고른다(명세 85, 사용자 「구독 로그인은 claude외에 대중적인 로그인으로도 충분히 가능하게 해줘」).** (2026-12-12)
+  - 까닭: 새 대화가 늘 Claude로 시작해, Claude 구독 없이 ChatGPT · Gemini로 쓰는 사람이 대화마다 바꿔야 했다.
+  - 다시 볼 때: 중앙 대화나 피드백 검수도 다른 에이전트로 돌게 될 때.
+  - 출처: #1217, 명세 85, 사용자 결정
 
 <!-- en -->
 - This page has Which value wins (picked in that conversation › conversation kind › default), Settings per conversation kind, and Central. Starting permission, model and effort are chosen here per conversation kind (12/1).
+- **Default agent for new conversations** at the top (12/12) picks one of Claude, Codex and Gemini that is installed and signed in. It is this computer's value.
+  - The new-conversation input box starts on it when this browser has no picked agent. Picking here also switches this browser's input box, and an agent picked in the input box is remembered by this browser.
+  - If the picked agent is not installed or not signed in, the input box starts on another agent that is surely signed in (before, only when it was not installed). An example is a computer where Claude, which comes with the app, is not signed in and only a Gemini key was added.
+  - The central conversation, feedback checks and Plan mode run on Claude only. Conversations opened by tools without a picked agent stay on Claude as before.
 - **Settings per conversation kind** is one table (12/1 mockup). Rows are Default, Central, Project conversations, Sub-conversations, Feedback, Feedback screening, App fixes and Records.
   - One function decides a conversation's kind. When several fit, the order is Central › Feedback › Records › Sub › App fixes › Project, so a feedback conversation opened by Central is Feedback and a record conversation in a project is Records.
   - **Account**: Claude and Codex are picked separately, and with one account only its name shows. "Default" on a kind row clears the pick. Sub-conversations use "Its task" (the App fixes or project account), and Records "Project".
@@ -107,3 +119,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 - **The new-conversation input box sends only the fields the user changed as picks.** (2026-12-01)
   - Why: when it always sent them, a pick could not be told apart.
 - **Central conversations also run inside the OS sandbox.** (2026-12-02)
+- **The default agent for new conversations is a setting on this computer (spec 85; the user: "make subscription sign-in work with popular sign-ins besides Claude").** (2026-12-12)
+  - Why: new conversations always started on Claude, so someone using ChatGPT or Gemini without a Claude subscription had to switch in every conversation.
+  - Revisit when: central conversations or feedback checks can run on another agent.
+  - Source: #1217, spec 85, user decision
