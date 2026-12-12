@@ -178,6 +178,14 @@ function AppFeedback({ s, save }: { s: Settings; save(patch: AgentSettingsBody):
   const cloud = useQuery({ queryKey: qk.feedbackCloud, queryFn: () => api.feedbackCloud() })
   const queryClient = useQueryClient()
   const setCloud = useMutation({ mutationFn: (on: boolean) => api.setFeedbackCloud(on), onSuccess: (r) => queryClient.setQueryData(qk.feedbackCloud, r) })
+  const locked = list.data?.locked
+  // 앱 저장소에 올릴 권한이 없어 앱 고치기를 끈 앱 (12/12 시안): 묶음 자리에 까닭 한 줄만
+  if (!list.data?.app && locked) return (<>
+    <div className="set-group-h">{t('앱 피드백', 'App feedback')}</div>
+    <div className="set-group" data-ui="앱 피드백">
+      <p className="ag-group-note set-desc" data-ui="앱 수정 꺼짐">{t(`앱 수정은 이 앱 저장소(${locked})에 올릴 권한이 있을 때 켜집니다. 직접 고쳐 쓰려면 저장소를 포크해 그 사본으로 설치하세요.`, `App fixes turn on when this computer's GitHub account can push to the app repository (${locked}). To change the app for yourself, fork the repository and install from your fork.`)}</p>
+    </div>
+  </>)
   if (!list.data?.app) return null
   const cloudOn = cloud.data?.enabled === true
   const away = !!s.place?.error

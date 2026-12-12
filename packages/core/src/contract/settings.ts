@@ -100,6 +100,8 @@ export const AgentSettings = z.object({
   isolation: Isolation.optional(),
   /** 서버와 맞추나 (12/1): on이면 per · review · kinds도 서버의 값, off면 이 맥 값, 없으면 아직 묻지 않음. 이 맥의 값 */
   sync: z.enum(SERVER_SYNCS).optional(),
+  /** 새 대화의 기본 에이전트 (12/12, 명세 85). 이 컴퓨터의 값 */
+  agent: z.enum(AGENT_PREF_KINDS).optional(),
   /**
    * 서버로 정한 컴퓨터가 따로 있으면 (11/20): 피드백 맡기기 · 합치기 · 한도는 그 서버의 값. error = 서버에 닿지 않음 (그때 그 칸은 이 맥의 값이고 바꿀 수 없다).
    * theirs = 서버의 시작 권한 · 자동 허용 · 하는 일 · 자동 검토 (12/1): 서버에서 도는 새 대화가 쓰는 값, 맞추지 않았을 때 다른지 보이는 데 쓴다

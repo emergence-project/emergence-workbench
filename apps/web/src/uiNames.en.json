@@ -714,6 +714,10 @@
   "커밋 이름 창": "Name on commits dialog",
   "내 이름 소속": "Your name and affiliation",
   "첫 프로젝트": "First project",
+  "AI 연결": "AI connection",
+  "AI 계정 관리": "Manage AI accounts",
+  "Gemini API 키 넣기": "Add a Gemini API key",
+  "Claude API 키 넣기": "Add a Claude API key",
   "개인 저장소": "Personal repository",
   "공용 라이브러리": "Shared library",
   "개인 저장소 고르기": "Pick personal repository",
@@ -867,6 +871,7 @@
   "앱 피드백": "App feedback",
   "피드백 맡기기": "Feedback hand-off",
   "피드백 처리 서버": "Feedback handling server",
+  "앱 수정 꺼짐": "App fixes off",
   "피드백 합치기": "Feedback merge",
   "바로 맡기기": "Right-away hand-off",
   "피드백 한도": "Feedback time limit",
@@ -1732,5 +1737,8 @@
   "칠 허락 문장": "Sentence to type",
   "허락 문장 칸": "Approval sentence box",
   "무거운 허락 버튼": "Typed allow button",
-  "친 허락 문장": "Typed approval sentence"
+  "친 허락 문장": "Typed approval sentence",
+  "기본 에이전트": "Default agent",
+  "기본 에이전트 고르기": "Default agent picker",
+  "키에서 관리": "Manage in API keys"
 }

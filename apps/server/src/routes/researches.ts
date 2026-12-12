@@ -10,6 +10,7 @@ import { AgentEditStore } from '../agentEdits.js'
 import { listStatements } from '../statements.js'
 import { openTodos } from '../todos.js'
 import { generateOverview, overviewRow, userTurnOf } from '../agentOverview.js'
+import { outsideApp } from '../adminApp.js'
 import { WorkbenchError } from '../workbench.js'
 import { chooseFolder } from '../materials.js'
 import type { RouteContext } from './context.js'
@@ -17,7 +18,7 @@ import { t } from '../i18n.js'
 
 export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: RepoIO = ctx.opts.repoIO ?? realIO): void {
   const { registry, opts, wbOf, ensureWatch, watchers } = ctx
-  app.get('/api/researches', replies(C.ResearchList), async (): Promise<C.ResearchList> => ({ engine: registry.engine, sandbox: !!opts.sandbox, admin: !opts.feedbackRelay, researches: registry.list() }))
+  app.get('/api/researches', replies(C.ResearchList), async (): Promise<C.ResearchList> => ({ engine: registry.engine, sandbox: !!opts.sandbox, admin: !outsideApp(opts), researches: registry.list() }))
 
   /**
    * 왼쪽 띠의 프로젝트 버튼에 붙는 수와 첫 화면의 "확인 필요" 점: 프로젝트마다 확인이 필요한 노트(첫 화면의 tree.issues와 같다, 10/4 18:16 피드백)
