@@ -322,11 +322,16 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     setInitial(n.body)
     edit.start(n.meta.title, true)
   }
+  /** 이름 바꾸기는 머리줄 제목과 도구줄 이름 칸이 한 길(docs/head)로. 바꿨으면 옛 이름은 별칭이라 알리고 옛 링크 바꾸기를 둔다 (명세 58 · 70) */
+  const renameTo = async (next: string | null): Promise<boolean> => {
+    const old = note?.meta.title
+    if (!await tools.rename(next)) return false
+    if (old) void afterConceptRename(id, old)
+    return true
+  }
   const finish = () => edit.finish(async (draft) => {
     onChanged()
-    const old = note?.meta.title
-    // 이름을 바꿨으면 머리줄 제목 고치기와 같은 알림 (옛 이름은 별칭, 옛 링크 바꾸기, 명세 58)
-    if (await tools.rename(draft) && old) void afterConceptRename(id, old)
+    await renameTo(draft)
     await tools.endEdit()
   })
   const discardAndReload = () => { edit.setEditing(false); void conceptsApi.read(id).then((n) => { saver.load(n.body, n.hash); adopt(n); setNotice(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.')) }, (e: Error) => setNotice(e.message)) }
@@ -390,7 +395,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
           : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={options} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} editView={edit.view}
             onChange={(body) => saver.edit(body)} onSave={(body) => { saver.edit(body); void edit.saveNow() }} onCancel={() => void finish()} /></ConceptRecords> : <div ref={bodyEl} className="page-body cn-body">
           <header className="cn-head">
-          <ConceptTitle id={id} note={note} disabled={busy} onRenamed={(n) => { adopt(n); onChanged() }} />
+          <ConceptTitle note={note} disabled={busy || tools.busy} rename={renameTo} />
           </header>
           <ConceptRecords note={note} shown={shownBody}><NoteMarkdown text={shownBody} options={options} asset={conceptsApi.assetUrl} /></ConceptRecords>
           {/* 내 문단에 대한 에이전트 제안: 고칠 문단의 하이라이트와 「제안 n」 태그 (연구노트와 같은 부품, 12/1) */}
