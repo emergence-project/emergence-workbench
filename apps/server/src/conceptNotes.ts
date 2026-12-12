@@ -220,25 +220,34 @@ export function setConceptLocked(lib: string | undefined, id: string, on: boolea
   })
 }
 
-/**
- * 제목 바꾸기 (명세 58): title을 새 제목으로, 옛 제목은 aliases 끝에 더해 옛 [[링크]]가 계속 이어지게 한다.
- * 새 제목이 별칭에 있었으면 별칭에서 뺀다. 잠긴 노트는 바꾸지 않는다. 다른 노트와 이름이 겹치는지는 부르는 쪽(색인)이 본다.
- */
-export function setConceptTitle(lib: string | undefined, id: string, title: string, baseHash: string): ConceptMd {
+/** 개념노트 제목으로 쓸 글: 앞뒤 빈칸을 뺀다. 비었거나 [[링크]]에 쓸 수 없는 글자(| # [ ])가 있으면 400 */
+export function conceptTitleOf(title: string): string {
   const next = title.trim()
   if (!next || /[|#[\]\n]/.test(next) || !topicKey(next)) throw new WorkbenchError(400, t('제목에 링크로 쓸 수 없는 글자(| # [ ])가 있거나 비었습니다', 'The title is empty or has characters a link cannot hold (| # [ ])'))
-  return patchFrontmatter(lib, id, baseHash, (doc) => {
-    const meta = metaOf(doc.toJS() ?? {}, id)
-    if (meta.locked) throw new WorkbenchError(423, t('잠긴 노트는 고치지 않음. 잠금을 먼저 풀어 주세요', 'Locked notes are not changed. Unlock it first'))
-    const old = meta.title
-    if (old === next) return
-    const key = topicKey(next)
-    const aliases = meta.aliases.filter((a) => topicKey(a) !== key)
-    if (topicKey(old) !== key && !aliases.some((a) => topicKey(a) === topicKey(old))) aliases.push(old)
-    doc.set('title', next)
-    if (aliases.length) doc.set('aliases', doc.createNode(aliases))
-    else doc.delete('aliases')
-  })
+  return next
+}
+
+/**
+ * 제목 바꾸기의 머리말 고침 (명세 58): title을 새 제목으로, 옛 제목은 aliases 끝에 더해 옛 [[링크]]가 계속 이어지게 한다.
+ * 새 제목이 별칭에 있었으면 별칭에서 뺀다. 잠긴 노트는 바꾸지 않는다(423). 개념노트 경로와 노트 문서 경로(docs.ts, 명세 70)가 함께 쓴다
+ */
+export function retitleConcept(doc: YAML.Document, id: string, next: string): void {
+  const meta = metaOf(doc.toJS() ?? {}, id)
+  if (meta.locked) throw new WorkbenchError(423, t('잠긴 노트는 고치지 않음. 잠금을 먼저 풀어 주세요', 'Locked notes are not changed. Unlock it first'))
+  const old = meta.title
+  if (old === next) return
+  const key = topicKey(next)
+  const aliases = meta.aliases.filter((a) => topicKey(a) !== key)
+  if (topicKey(old) !== key && !aliases.some((a) => topicKey(a) === topicKey(old))) aliases.push(old)
+  doc.set('title', next)
+  if (aliases.length) doc.set('aliases', doc.createNode(aliases))
+  else doc.delete('aliases')
+}
+
+/** 제목 바꾸기 (명세 58). 다른 노트와 이름이 겹치는지는 부르는 쪽(색인)이 본다 */
+export function setConceptTitle(lib: string | undefined, id: string, title: string, baseHash: string): ConceptMd {
+  const next = conceptTitleOf(title)
+  return patchFrontmatter(lib, id, baseHash, (doc) => retitleConcept(doc, id, next))
 }
 
 // ---------- 새 개념노트 (기본 양식) ----------

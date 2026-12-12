@@ -74,6 +74,32 @@ describe.each([
   })
 })
 
+describe('개념노트 이름 바꾸기는 제목 바꾸기(명세 58)와 같다', () => {
+  const meta = async (id: string) => (await app.inject({ method: 'GET', url: `/api/concepts/${id}` })).json().meta as { title: string; aliases: string[] }
+  it('옛 제목을 별칭으로 남기고, 다른 노트의 이름이면 409, 잠긴 노트는 423', async () => {
+    const id = 'planar-graph'
+    const d0 = (await get(LIBRARY_RID, id)).json()
+    const old = d0.title as string
+    const taken = await head(LIBRARY_RID, id, { title: (await meta('graph-coloring')).title }, d0.headHash)
+    expect(taken.statusCode).toBe(409)
+
+    const named = await head(LIBRARY_RID, id, { title: 'Plane graph' }, d0.headHash)
+    expect(named.statusCode).toBe(200)
+    expect(await meta(id)).toMatchObject({ title: 'Plane graph', aliases: expect.arrayContaining([old]) })
+    // 옛 이름으로 되돌리면 그 별칭은 빠지고 새로 쓴 이름이 별칭이 된다
+    const back = await head(LIBRARY_RID, id, { title: old }, named.json().headHash)
+    const m = await meta(id)
+    expect(m.title).toBe(old)
+    expect(m.aliases).toContain('Plane graph')
+    expect(m.aliases).not.toContain(old)
+
+    const locked = (await head(LIBRARY_RID, id, { locked: true }, back.json().headHash)).json()
+    expect((await head(LIBRARY_RID, id, { title: 'Plane graph 2' }, locked.headHash)).statusCode).toBe(423)
+    expect((await head(LIBRARY_RID, id, { title: 'Bad [name]' }, locked.headHash)).statusCode).toBe(400)
+    await head(LIBRARY_RID, id, { locked: false }, locked.headHash)
+  })
+})
+
 describe('잠금은 다른 길에도 걸린다', () => {
   it('잠긴 노트는 원고 편집기의 저장도 423', async () => {
     const d = (await get(RID, noteDoc)).json()
