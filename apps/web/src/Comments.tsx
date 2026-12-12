@@ -1,5 +1,5 @@
 /** PDF · 노트 기록 화면 (코멘트 달 수 있는 PDF, 본문 고른 글 메뉴). 목록과 입력란은 오른쪽 사이드바 기록 칸(RecordsPanel.tsx), 대상 이름과 읽어 둔 기록은 commentStore.ts */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { LIBRARY_RID } from '@rw/core'
 import { commentsApi, ConflictError, type CommentFile, type PaintColor, type NoteHighlight, type PdfBox } from './api'
 import { PdfView, type PdfMark, type PdfPaint, type PdfSelection } from './PdfView'
@@ -11,6 +11,7 @@ import { useHighlightColor } from './ui'
 import { useRecordSelection } from './recordSelection'
 import { flash } from './flash'
 import { quotedRecordHighlights } from './recordHelpers'
+import { TEXT_HIT_ID, textRevealAnchor } from './textReveal'
 import { useRecordsTurnOwner } from './noteScreen'
 import { isUserTurnRecord } from './recordsPanelHelpers'
 import { shown, t } from './i18n'
@@ -154,11 +155,13 @@ function usePaint(rid: string, target: CommentTarget, owner: { current: HTMLElem
 }
 
 /** 기록은 본문 바깥에 저장하며 읽기·편집기에서 같은 메뉴를 쓴다. */
-export function NoteAsk({ rid, target, source = '', contentOffset = 0, children }: { rid: string; target: CommentTarget | null; source?: string; contentOffset?: number; from?: LearnFrom; children: ReactNode }) {
-  return target ? <NoteRecords key={`${rid}|${target.target}`} rid={rid} target={target} source={source} contentOffset={contentOffset}>{children}</NoteRecords> : <>{children}</>
+/** found: 본문 찾기로 연 줄 (명세 87 PR 3). 기록을 열 때처럼 그 자리로 내려 찾는 말을 잠깐 칠한다 */
+export function NoteAsk({ rid, target, source = '', contentOffset = 0, found, children }: { rid: string; target: CommentTarget | null; source?: string; contentOffset?: number; from?: LearnFrom; found?: TextFound; children: ReactNode }) {
+  return target ? <NoteRecords key={`${rid}|${target.target}`} rid={rid} target={target} source={source} contentOffset={contentOffset} found={found}>{children}</NoteRecords> : <>{children}</>
 }
 
-function NoteRecords({ rid, target, source, contentOffset, children }: { rid: string; target: CommentTarget; source: string; contentOffset: number; children: ReactNode }) {
+export interface TextFound { line: number; word: string; nonce: number }
+function NoteRecords({ rid, target, source, contentOffset, found, children }: { rid: string; target: CommentTarget; source: string; contentOffset: number; found?: TextFound; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const slot = useSlot(rid, target.target)
   const key = keyOf(rid, target.target)
@@ -168,7 +171,10 @@ function NoteRecords({ rid, target, source, contentOffset, children }: { rid: st
   const { busy, run } = useRecordActions(rid, { report: 'flash', conflict: t('그사이 기록이 바뀌어 다시 읽었습니다. 한 번 더 눌러 주세요.', 'The records changed in the meantime and were reloaded. Please click once more.') })
   const highlights = [...(slot.file?.highlights ?? []), ...quotedRecordHighlights(slot.file?.comments ?? [])]
   const revealed = slot.reveal && slot.file?.comments.find((record) => record.id === slot.reveal!.id)
-  const reveal = revealed && !revealed.lost && revealed.line ? { id: revealed.id, line: revealed.line, quote: revealed.quote, prefix: revealed.prefix, suffix: revealed.suffix, nonce: slot.reveal!.nonce } : undefined
+  const recordReveal = revealed && !revealed.lost && revealed.line ? { id: revealed.id, line: revealed.line, quote: revealed.quote, prefix: revealed.prefix, suffix: revealed.suffix, nonce: slot.reveal!.nonce } : undefined
+  // 본문 찾기로 연 줄: 기록 열기와 같은 길로 칠한다. 둘 다 있으면 나중에 연 것
+  const foundAnchor = useMemo(() => found && textRevealAnchor(source, found.line, found.word), [found, source])
+  const reveal = foundAnchor && found && !(recordReveal && recordReveal.nonce > found.nonce) ? { id: TEXT_HIT_ID, ...foundAnchor, nonce: found.nonce } : recordReveal
   useEffect(() => {
     setRecordSelectionDraft(rid, target.target, sel && { quote: sel.quote, line: sel.line, prefix: sel.prefix, suffix: sel.suffix, color, part: sel.part, partText: sel.partText })
     return () => setRecordSelectionDraft(rid, target.target, null)

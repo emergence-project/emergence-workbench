@@ -59,6 +59,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `search_library` | 개념노트 · 논문 찾기 (이름 · 다른 이름 · 저자 · 연도 · arXiv 번호). 개념노트는 본문으로도 찾고, 맞은 줄마다 `hits`(본문 줄 번호 · 그 줄의 절 제목 · 줄 글)를 붙인다. 노트 전체 대신 그 절만 보면 된다 | `GET /api/search/catalog`, `GET /api/concepts/search` |
 | `read_concept` | 개념노트 머리말 · 본문 · hash와 확인 상태(ok · changed · none) | `GET /api/concepts/:id` |
 | `read_paper_text` | bib 키로 논문 PDF의 글을 `[page n]` 쪽 머리와 함께, 한 번에 6만 자까지. `from` · `to`로 쪽을 고르고, 일찍 끊기면 이어 읽을 쪽을 알린다. PDF가 없는 키는 까닭을 돌려준다(명세 87) | `GET /api/papers/:key/text` |
+| `search_text` | 모든 프로젝트의 노트 · 계산 노트 · 원고(md · tex) · 일지 본문에서 낱말이 모두 든 줄을 찾는다. 대소문자 · 악센트를 가리지 않고, 맞은 줄마다 프로젝트 · 파일 · 줄 번호와 앞뒤 한 줄을 준다(명세 87) | `GET /api/search/text` |
 | `new_note` | 빈 Markdown 노트 `{ project, name, kind: note \| calc }`를 만들고 경로를 돌려준다(11/8: 에이전트도 노트를 만들게). 내용은 `edit_note`로 채워 수정 검토에 올린다. 다른 쓰기처럼 읽기만 하는 대화에서는 거절 | `POST /api/researches/:rid/notes` |
 | `edit_note` | 프로젝트 노트(원고 제외)를 글 바꾸기 `{ old, new, reason }`로 고친다. `reason`은 꼭 적는다: 왜 바꿨는지 한 줄로, 바뀐 문단 아래에 보인다. `read_note`의 hash를 보낸다. 바로 쓰고 사용자가 문단마다 검토한다. 상태가 해결인 노트는 첫 시도를 428로 거절하고 사용자에게 알린다. 대화에서 허락을 받은 뒤 `approved: true`로 다시 보낸다 | `POST /api/agent-edits/write` |
 | `edit_concept` | 개념노트 본문에 같은 일(머리말은 그대로). `checked: ok`인 노트도 같은 허락이 필요하고, 잠긴 노트는 고치지 않는다 | `POST /api/agent-edits/write` |

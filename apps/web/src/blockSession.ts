@@ -15,8 +15,8 @@ export interface BlockSession {
   result: CompileResult | null
   pendingParts?: Record<string, PartSaveState>
   manuscriptPdf?: ManuscriptPdfStatus
-  /** PDF를 눌러 고른 원고 위치 — 그 장의 편집 탭이 받아 그 줄로 간다 (nonce로 같은 위치도 다시) */
-  reveal?: { file: string; line: number; nonce: number }
+  /** PDF를 눌러 고른 원고 위치 — 그 장의 편집 탭이 받아 그 줄로 간다 (nonce로 같은 위치도 다시). word: 본문 찾기에서 연 줄의 찾는 말 (Markdown 노트는 읽기 화면에서 그 말을 잠깐 칠한다) */
+  reveal?: { file: string; line: number; word?: string; nonce: number }
   /** 보조 노트 결과 PDF가 지금 노트의 것인지 (stale = 노트를 PDF 뒤에 고침) */
   blockPdf?: { hasPdf: boolean; pdfAt?: string; stale: boolean }
 }
