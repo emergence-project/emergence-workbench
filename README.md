@@ -65,11 +65,15 @@ Agent rules live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents).
   - a **Claude** API key or Anthropic Console account (＋ Add account), or the Claude Code sign-in this Mac already has if you use [Claude Code](https://claude.com/claude-code).
 
   The central conversation, the feedback checks and Plan mode run on Claude only; everything else works with any of the three.
-- **git**: `xcode-select --install` installs it with the Xcode Command Line Tools if `git --version` does not answer.
-- **Node.js 22** (22.x exactly; the repository's `engines` field) and **pnpm**. Node 22 can come from [nodejs.org](https://nodejs.org), nvm, fnm, volta, asdf, mise or [Homebrew](https://brew.sh) (`brew install node@22`, then put it first on your `PATH` as Homebrew suggests); `node -v` should print v22. For pnpm, `corepack enable pnpm` (it comes with Node) picks the version the repository pins.
+- **git**: `xcode-select --install` installs it with the Xcode Command Line Tools if `git --version` does not answer. The downloaded app asks macOS for it the first time it needs git.
+- To install from source only: **Node.js 22** (22.x exactly; the repository's `engines` field) and **pnpm**. Node 22 can come from [nodejs.org](https://nodejs.org), nvm, fnm, volta, asdf, mise or [Homebrew](https://brew.sh) (`brew install node@22`, then put it first on your `PATH` as Homebrew suggests); `node -v` should print v22. For pnpm, `corepack enable pnpm` (it comes with Node) picks the version the repository pins.
 - Optional: **TeX** (MacTeX or TinyTeX with `latexmk` and `xelatex`) to compile notes and manuscripts to PDF, and a second AI account to compare agents.
 
 ## Install and run
+
+**Download the app.** Releases carry a dmg for Apple silicon (`EmergenceWorkbench_aarch64.dmg`) and one for Intel (`EmergenceWorkbench_x64.dmg`) under Assets on the [latest release](https://github.com/emergence-project/emergence-workbench/releases/latest). Apple has not notarized it yet, so the first time you open it you confirm it once with **Open Anyway** in System Settings › Privacy & Security. The steps are in [docs/install-mac.md](docs/install-mac.md).
+
+**Or install from source.** This is the path for development, and for anyone who prefers not to open an app Apple has not checked.
 
 ```sh
 git clone https://github.com/emergence-project/emergence-workbench.git
@@ -82,7 +86,7 @@ Open <http://127.0.0.1:5174> in your browser. `Ctrl-C` in the terminal stops the
 
 **Keep it running (optional).** `zsh scripts/install.sh` turns the same folder into an everyday app: a background service that starts when you log in, an app icon (Applications, Spotlight, Dock), and the app's MCP entry registered with Claude Code and Codex. It lists these steps and asks before it starts (`--yes` skips the question; `--no-dock`, `--no-agents` and `--no-desktop` leave those steps out). It can run again any time and skips what is done. Details, updating and removing: [docs/mac-setup.md](docs/mac-setup.md).
 
-**A downloadable Mac app** is not published yet. It will come as a signed and notarized dmg once the Apple Developer account for signing is in place; until then, install from source as above. Windows has an unsigned installer: see [Windows](#windows).
+A copy run from source can be opened by other macOS user accounts logged in to the same Mac; the downloaded app cannot ([SECURITY.md](SECURITY.md)). On a Mac shared with people you do not trust, use the downloaded app. Windows has an unsigned installer: see [Windows](#windows).
 
 ## The first run
 
@@ -200,11 +204,15 @@ Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원�
   - **Claude** API 키나 Anthropic Console 계정(＋ 계정 추가). [Claude Code](https://claude.com/claude-code)를 이미 쓰고 있으면 이 맥의 로그인을 그대로 씁니다.
 
   중앙 대화 · 피드백 점검 · 계획 모드는 Claude로만 돌고, 나머지는 셋 다 됩니다.
-- **git**: `git --version`이 답하지 않으면 `xcode-select --install`(Xcode 명령줄 도구)로 깝니다.
-- **Node.js 22**(22.x만, 저장소의 `engines`)와 **pnpm**. Node 22는 [nodejs.org](https://nodejs.org) · nvm · fnm · volta · asdf · mise · [Homebrew](https://brew.sh)(`brew install node@22` 뒤 Homebrew가 알려 주는 대로 `PATH` 앞에) 어느 것으로 깔아도 됩니다(`node -v`가 v22). pnpm은 Node에 딸린 `corepack enable pnpm`이 저장소가 정한 판으로 맞춥니다.
+- **git**: `git --version`이 답하지 않으면 `xcode-select --install`(Xcode 명령줄 도구)로 깝니다. 내려받은 앱은 처음 git이 필요할 때 macOS에 설치를 청합니다.
+- 소스에서 설치할 때만: **Node.js 22**(22.x만, 저장소의 `engines`)와 **pnpm**. Node 22는 [nodejs.org](https://nodejs.org) · nvm · fnm · volta · asdf · mise · [Homebrew](https://brew.sh)(`brew install node@22` 뒤 Homebrew가 알려 주는 대로 `PATH` 앞에) 어느 것으로 깔아도 됩니다(`node -v`가 v22). pnpm은 Node에 딸린 `corepack enable pnpm`이 저장소가 정한 판으로 맞춥니다.
 - 선택: PDF 컴파일용 **TeX**(MacTeX 또는 TinyTeX, `latexmk` · `xelatex`), 에이전트를 견줘 볼 두 번째 AI 계정.
 
 ### 설치와 실행
+
+**앱 내려받기:** 릴리스의 Assets에는 Apple 실리콘용(`EmergenceWorkbench_aarch64.dmg`)과 인텔용(`EmergenceWorkbench_x64.dmg`) dmg가 붙습니다([최신 릴리스](https://github.com/emergence-project/emergence-workbench/releases/latest)). 아직 Apple 공증을 받지 않아, 처음 열 때 시스템 설정 › 개인정보 보호 및 보안에서 **그래도 열기**로 한 번 확인합니다. 순서는 [docs/install-mac.ko.md](docs/install-mac.ko.md)에 있습니다.
+
+**소스에서 설치하기:** 개발할 때, 그리고 Apple이 확인하지 않은 앱을 열고 싶지 않을 때의 길입니다.
 
 ```sh
 git clone https://github.com/emergence-project/emergence-workbench.git
@@ -217,7 +225,7 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 
 **늘 켜 두기(선택):** `zsh scripts/install.sh`를 한 번 실행하면 같은 폴더가 늘 쓰는 앱이 됩니다. 로그인하면 켜지는 백그라운드 서비스, 앱 아이콘(응용 프로그램 · Spotlight · Dock), Claude Code · Codex에 앱의 MCP 입구 등록까지 합니다. 시작하기 전에 할 일을 보여 주고 묻습니다(`--yes`는 묻지 않고, `--no-dock` · `--no-agents` · `--no-desktop`은 그 단계를 뺍니다). 다시 실행해도 되고 된 것은 건너뜁니다. 자세한 것과 업데이트 · 지우기는 [docs/mac-setup.ko.md](docs/mac-setup.ko.md).
 
-**내려받는 맥 앱**은 아직 내지 않습니다. 서명에 쓸 Apple 개발자 계정을 마련한 뒤 서명 · 공증한 dmg로 냅니다. 그때까지는 위처럼 소스에서 설치합니다. 윈도우는 서명하지 않은 설치 파일이 있습니다(아래).
+소스에서 켠 앱은 같은 맥에 로그인한 다른 macOS 사용자 계정도 열 수 있고, 내려받은 앱은 그렇지 않습니다([SECURITY.md](SECURITY.md#한국어)). 믿지 못하는 사람과 같이 쓰는 맥에서는 내려받은 앱을 씁니다. 윈도우는 서명하지 않은 설치 파일이 있습니다(아래).
 
 ### 처음 켜면
 
