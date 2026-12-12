@@ -185,7 +185,9 @@ export function useCitedPapers({ rid, rapi, text, library, onSaved, onLibraryCha
         {/* PDF가 없으면 찾아갈 곳 (10/31 23:40 진행): DOI가 있으면 출판사 페이지, 없으면 Google Scholar 검색 */}
         {!shared && e && !e.file && !e.eprint && <span className="muted">{t('PDF 없음', 'No PDF')}</span>}
         {!shared && e && !e.file && !e.eprint && <PdfElsewhere doi={e.doi} title={e.title ?? k} />}
-        {e && library?.path && (
+        {/* 정보 칸 목록(lines)에서는 문헌노트를 만들지 않는다: 문헌 라이브러리의 정보 칸에서 만들고, 있으면 여기서 글자 링크로 연다 (12/12 시안 3판) */}
+        {lines && hasNote && <TextButton onClick={() => go({ page: 'paper', rid, id: k })}>{t('문헌노트', 'Literature note')}</TextButton>}
+        {!lines && e && library?.path && (
           <Button sm onClick={() => api.createPaper(rid, k).then((r) => { if (r.created) { onLibraryChanged?.(); onSaved(t('문헌노트를 만들었습니다', 'Created the literature note')) } go({ page: 'paper', rid, id: r.id }) }).catch((err: Error) => onSaved(err.message))}>
             {hasNote ? t('문헌노트', 'Literature note') : t('문헌노트 만들기', 'Create literature note')}</Button>
         )}

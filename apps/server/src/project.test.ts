@@ -326,6 +326,13 @@ describe('라이브러리 노트 (개념·문헌)와 Study', () => {
     // 문헌노트: 프로젝트 bib에서
     expect((await a.inject({ method: 'POST', url: '/api/library/papers', payload: { rid: id, key: 'st20' } })).json()).toEqual({ id: 'st20', created: true })
     expect((await a.inject({ method: 'POST', url: '/api/library/papers', payload: { rid: id, key: 'st20' } })).json()).toEqual({ id: 'st20', created: false })
+    // 문헌 라이브러리의 정보 칸에서: rid 없이 references.bib의 항목으로 만든다 (12/12 시안 3판)
+    fs.writeFileSync(path.join(lib, 'references.bib'), '@book{lb21, title={Shared shelf book}, author={Shelf, S.}, year={2021}}\n')
+    expect((await a.inject({ method: 'POST', url: '/api/library/papers', payload: { key: 'lb21' } })).json()).toEqual({ id: 'lb21', created: true })
+    expect(fs.readFileSync(path.join(lib, 'papers/lb21.md'), 'utf8')).toContain('title: Shared shelf book')
+    // 프로젝트 bib에 없으면 공유 라이브러리에서 찾는다
+    expect((await a.inject({ method: 'POST', url: '/api/library/papers', payload: { rid: id, key: 'lb21' } })).json()).toEqual({ id: 'lb21', created: false })
+    expect((await a.inject({ method: 'POST', url: '/api/library/papers', payload: { key: 'nobody99' } })).statusCode).toBe(404)
     // 새 문헌노트는 Markdown (11/5): YAML 머리말 + 절 틀. 읽고 쓰는 길은 .md를 고르고, 옛 .tex만 있는 키는 .tex를 읽는다
     const md = fs.readFileSync(path.join(lib, 'papers/st20.md'), 'utf8')
     expect(md).toMatch(/^---\ntitle: .+\nstatus: draft\n/)
@@ -346,7 +353,7 @@ describe('라이브러리 노트 (개념·문헌)와 Study', () => {
 
     const L = (await a.inject({ method: 'GET', url: '/api/library' })).json()
     expect(L.notes.map((n: { kind: string; id: string; status: string; empty: boolean }) => `${n.kind}:${n.id}:${n.status}:${n.empty}`).sort())
-      .toEqual(['concept:kempe-recoloring-2:draft:true', 'concept:kempe-recoloring:draft:true', 'paper:old21:draft:true', 'paper:st20:reviewed:true'])
+      .toEqual(['concept:kempe-recoloring-2:draft:true', 'concept:kempe-recoloring:draft:true', 'paper:lb21:draft:true', 'paper:old21:draft:true', 'paper:st20:reviewed:true'])
     expect(L.notes.find((n: { kind: string; id: string }) => n.kind === 'paper' && n.id === 'st20')).toMatchObject({ format: 'md' })
     expect(L.usedBy['concept:kempe-recoloring']).toEqual([expect.objectContaining({ rid: id, file: 'workbench/notes/kempe-chains/main.tex' })])
     expect(L.usedBy['paper:st20']).toEqual([expect.objectContaining({ rid: id })])
