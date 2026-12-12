@@ -65,6 +65,7 @@ code:
   - 출처: #1221
 - **바깥 사용자의 피드백은 올릴 글 전부를 보인 뒤 미리 채운 이슈 쓰기 화면을 브라우저로 연다. 앱은 GitHub 로그인을 다루지 않는다. 사용자 결정 「브라우저로 열기」.** (2026-12-12)
   - 까닭: 앱을 켜자마자 로그인을 요구하면 막히는 사용자가 생기고, 피드백 때문에 계정 연결을 요구하는 셈이 된다.
+  - 다시 볼 때: 미리 채운 글이 주소 길이 한도에 자주 걸리거나, 앱이 GitHub에 직접 올려야 할 까닭이 생길 때.
   - 출처: #1248
 
 <!-- en -->
@@ -114,4 +115,5 @@ code:
   - Source: #1221
 - **Outside users' feedback shows the whole text to post, then opens the prefilled issue form in the browser. The app does not handle GitHub sign-in. The user's decision "open in the browser".** (2026-12-12)
   - Why: asking for a sign-in as soon as the app opens would stop some users, and it would amount to requiring an account link for feedback.
+  - Revisit when: prefilled text often hits the address length limit, or the app gains a reason to post to GitHub directly.
   - Source: #1248
