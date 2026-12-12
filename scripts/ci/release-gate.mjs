@@ -249,7 +249,7 @@ function powershell(script, exe) {
 function machOFiles(app, standalone) {
   const macos = path.join(app, 'Contents/MacOS')
   const files = fs.existsSync(macos) ? fs.readdirSync(macos).map((f) => path.join(macos, f)) : []
-  files.push(path.join(standalone, 'node/bin/node'), path.join(standalone, 'git/bin/git'), path.join(standalone, 'git/libexec/git-core/git-remote-http'))
+  files.push(path.join(standalone, 'node/bin/node'), path.join(standalone, 'git/bin/git'), path.join(standalone, 'git/libexec/git-core/git-remote-https'))
   for (const e of fs.readdirSync(standalone, { recursive: true, withFileTypes: true })) {
     if (e.isFile() && (e.name.endsWith('.node') || e.name === 'spawn-helper')) files.push(path.join(e.parentPath, e.name))
   }

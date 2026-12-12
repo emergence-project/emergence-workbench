@@ -39,12 +39,18 @@ export const GIT_SOURCE = {
   commit: '03b41523c576f26ad34085378717a0c1b287470f',
 }
 // 맥 git을 만드는 make 설정: 옮겨도 도는 git, 시스템 라이브러리(libcurl · libiconv · zlib · CommonCrypto)만, 펄 · 파이썬 · Tcl · 번역 · webdav push 없이.
-// Homebrew · MacPorts 라이브러리를 집어 오지 않게 막는다(CI 맥에는 깔려 있다)
+// Homebrew · MacPorts 라이브러리를 집어 오지 않게 막는다(CI 맥에는 깔려 있다). Rust 부분은 끈다(cargo가 칩을 따로 골라 다른 칩용 빌드가 깨진다).
+// libcurl은 약하게 잇는다: SDK의 새 curl에만 있는 함수(curl_global_trace, GIT_TRACE_CURL_COMPONENTS를 줄 때만 부른다) 때문에 옛 macOS에서 https 도우미가 안 켜지지 않게
 const GIT_MAKE = [
   'prefix=/rw-git', 'RUNTIME_PREFIX=YesPlease', 'NO_HOMEBREW=YesPlease', 'NO_DARWIN_PORTS=YesPlease', 'NO_FINK=YesPlease',
-  'NO_GETTEXT=YesPlease', 'NO_PERL=YesPlease', 'NO_PYTHON=YesPlease', 'NO_TCLTK=YesPlease', 'NO_EXPAT=YesPlease',
-  'CURL_CONFIG=/usr/bin/curl-config', 'CURL_LDFLAGS=-lcurl', 'SKIP_DASHED_BUILT_INS=YesPlease', 'NO_INSTALL_HARDLINKS=YesPlease',
+  'NO_RUST=YesPlease', 'NO_GETTEXT=YesPlease', 'NO_PERL=YesPlease', 'NO_PYTHON=YesPlease', 'NO_TCLTK=YesPlease', 'NO_EXPAT=YesPlease',
+  'CURL_CONFIG=/usr/bin/curl-config', 'CURL_LDFLAGS=-weak-lcurl', 'SKIP_DASHED_BUILT_INS=YesPlease', 'NO_INSTALL_HARDLINKS=YesPlease',
 ]
+// 앱이 쓰지 않는 서버용 프로그램 (git 서버 · 메일 보내기 · scalar): 크기만 차지한다
+const GIT_DROP = ['bin/git-shell', 'bin/scalar', 'libexec/git-core/git-shell', 'libexec/git-core/scalar', 'libexec/git-core/git-daemon',
+  'libexec/git-core/git-http-backend', 'libexec/git-core/git-imap-send', 'share/bash-completion']
+// 앱과 같은 최소 macOS (desktop/src-tauri/tauri.conf.json의 minimumSystemVersion)
+const MAC_MIN = '12.0'
 // Codex 연결부: 판과 SHA-512는 서버가 저장소에서 돌 때 받는 것과 같은 apps/server/src/codexAcp.json 하나 (codexAcp.ts).
 // 올릴 때는 https://registry.npmjs.org/@agentclientprotocol/codex-acp/<번호> 의 dist.integrity를 그 파일에 옮겨 적는다
 export const CODEX_ACP = JSON.parse(fs.readFileSync(new URL('../apps/server/src/codexAcp.json', import.meta.url), 'utf8'))
@@ -59,6 +65,7 @@ const localNode = opt('--node')
 if (!['arm64', 'x64'].includes(arch)) { console.error(`모르는 --arch: ${arch} (arm64 또는 x64)`); process.exit(1) }
 if (!['darwin', 'win32'].includes(platform)) { console.error(`모르는 --platform: ${platform} (darwin 또는 win32)`); process.exit(1) }
 const win = platform === 'win32'
+if (!win && process.platform !== 'darwin') { console.error('맥 묶음은 맥에서 만듭니다 (묶을 git을 이 맥에서 만든다)'); process.exit(1) }
 
 const step = (s) => console.log(`· ${s}`)
 fs.rmSync(out, { recursive: true, force: true })
@@ -237,10 +244,11 @@ if (win) {
   if (!fs.existsSync(path.join(gitDir, 'cmd/git.exe'))) throw new Error('MinGit에 cmd/git.exe가 없습니다')
 }
 
-// 5-2. 맥: git. 한 번 만든 것은 desktop/.git-build/<판>-<칩>/에 두고 다시 쓴다(git에 넣지 않는다)
+// 5-2. 맥: git. 한 번 만든 것은 desktop/.git-build/<판>-<칩>-<설정 해시>/에 두고 다시 쓴다(git에 넣지 않는다). SOURCE.txt가 다 만든 표시다
 if (!win) {
-  const cache = path.join(root, 'desktop/.git-build', `${GIT_SOURCE.version}-${arch}`)
-  if (!fs.existsSync(path.join(cache, 'bin/git'))) buildMacGit(cache)
+  const flags = createHash('sha256').update(JSON.stringify([GIT_SOURCE, GIT_MAKE, GIT_DROP, MAC_MIN])).digest('hex').slice(0, 8)
+  const cache = path.join(root, 'desktop/.git-build', `${GIT_SOURCE.version}-${arch}-${flags}`)
+  if (!fs.existsSync(path.join(cache, 'SOURCE.txt'))) buildMacGit(cache)
   else step(`git ${GIT_SOURCE.version} (만들어 둔 것)`)
   const gitDir = path.join(out, 'git')
   fs.cpSync(cache, gitDir, { recursive: true, verbatimSymlinks: true })
@@ -255,7 +263,6 @@ console.log(`만듦: ${path.relative(root, out)} (앱 ${size(app).toFixed(1)}MB 
 
 /** 맥 git을 소스에서 만들어 dest에 둔다. cc · make · git은 Xcode 명령줄 도구의 것(이 앱을 만드는 맥에는 있다) */
 function buildMacGit(dest) {
-  if (process.platform !== 'darwin') throw new Error('맥 git은 맥에서만 만듭니다 (시스템 libcurl · CommonCrypto에 잇는다)')
   step(`git ${GIT_SOURCE.version} 만들기 (소스에서, 몇 분)`)
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-git-'))
   const src = path.join(work, 'src')
@@ -263,26 +270,27 @@ function buildMacGit(dest) {
   const head = execFileSync('git', ['-C', src, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
   if (head !== GIT_SOURCE.commit) throw new Error(`git v${GIT_SOURCE.version}의 커밋이 다릅니다: ${head} ≠ ${GIT_SOURCE.commit}`)
   const cpu = arch === 'arm64' ? 'arm64' : 'x86_64'
-  // 앱과 같은 최소 macOS(tauri.conf.json의 minimumSystemVersion)
-  const target = `-arch ${cpu} -mmacosx-version-min=12.0`
+  const target = `-arch ${cpu} -mmacosx-version-min=${MAC_MIN}`
   const stage = path.join(work, 'stage')
   execFileSync('make', [`-j${os.availableParallelism()}`, ...GIT_MAKE, `CFLAGS=-O2 ${target}`, `LDFLAGS=${target}`, `DESTDIR=${stage}`, 'install'],
     { cwd: src, stdio: ['ignore', 'ignore', 'inherit'] })
   const built = path.join(stage, 'rw-git')
+  for (const f of GIT_DROP) fs.rmSync(path.join(built, f), { recursive: true, force: true })
   // 크기를 줄이고(디버그 기호), 줄이면 깨지는 서명은 임시 서명(-)으로 다시 한다. Developer ID 서명은 CI의 서명 단계가 덮어 한다
   for (const f of machO(built)) {
     execFileSync('strip', ['-x', f])
     execFileSync('codesign', ['--force', '--sign', '-', f], { stdio: 'ignore' })
   }
+  // git은 GPLv2(xdiff는 LGPL-2.1): 사용 허가와, 이 파일을 만든 소스 · 설정을 함께 둔다. SOURCE.txt를 맨 끝에 써서 다 만든 표시로 쓴다
+  fs.copyFileSync(path.join(src, 'COPYING'), path.join(built, 'COPYING'))
+  fs.copyFileSync(path.join(src, 'LGPL-2.1'), path.join(built, 'LGPL-2.1'))
   fs.rmSync(dest, { recursive: true, force: true })
   fs.mkdirSync(path.dirname(dest), { recursive: true })
   fs.cpSync(built, dest, { recursive: true, verbatimSymlinks: true })
-  // git은 GPLv2: 사용 허가와, 이 파일을 만든 소스 · 설정을 함께 둔다
-  fs.copyFileSync(path.join(src, 'COPYING'), path.join(dest, 'COPYING'))
   fs.writeFileSync(path.join(dest, 'SOURCE.txt'), [
     `git ${GIT_SOURCE.version}, built from ${GIT_SOURCE.repo} tag v${GIT_SOURCE.version} (commit ${GIT_SOURCE.commit}).`,
     `make ${GIT_MAKE.join(' ')} CFLAGS="-O2 ${target}" LDFLAGS="${target}" install`,
-    'Then strip -x and an ad-hoc signature on each executable. License: COPYING (GPLv2).', '',
+    `Then removed ${GIT_DROP.join(', ')}; strip -x and an ad-hoc signature on each executable. Licenses: COPYING (GPLv2), LGPL-2.1 (xdiff).`, '',
   ].join('\n'))
   fs.rmSync(work, { recursive: true, force: true })
 }
@@ -307,7 +315,7 @@ function checkMacGit(dir) {
     const version = execFileSync(git, ['version'], { encoding: 'utf8', env }).trim()
     if (!version.includes(GIT_SOURCE.version)) throw new Error(`맥 git의 판이 다릅니다: ${version}`)
     step(`${version} (${files.length}개 실행 파일)`)
-  }
+  } else step(`맥 git: 이 맥(${process.arch})과 칩이 달라 켜 보기는 건너뜀`)
 }
 
 /** 폴더 안의 Mach-O 파일 (실행 파일 · 라이브러리) */

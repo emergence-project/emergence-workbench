@@ -12,7 +12,7 @@
 //   5-2. 처음 켠 앱의 화면 언어가 영어인지 (12/2 사용자 결정 「배포 버전은 영어를 기본으로」)
 //   6. (--shots) 크롬으로 첫 화면 · 프로젝트 · 논문 · 설정을 찍고 콘솔 오류가 없는지. --print면 그림을 기록에 base64 JPEG로도 남긴다(CI 기록에서 보려고)
 // 하나라도 어긋나면 실패한다. 서버 기록은 끝에 보인다.
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -115,7 +115,15 @@ try {
   check(fs.existsSync(path.join(starter, 'papers')), 'PDF 폴더도 만듦')
   check(!!setup.gitAuto?.name && !setup.git?.name, `git 이름이 없으면 앱이 대신 채움 (${setup.gitAuto?.name} <${setup.gitAuto?.email}>)`)
 
-  if (!win) check(fs.existsSync(path.join(standalone, 'git/bin/git')), '맥 앱에 git이 묶여 있음 (개발자 도구가 없는 맥에서 쓴다)')
+  if (!win) {
+    // 맥에 묶은 git: 묶음 안의 git-core를 쓰고, https 도우미가 시스템 libcurl로 켜지는지 (켜지지 못하면 dyld가 멈추고 신호로 끝난다)
+    const git = path.join(standalone, 'git/bin/git')
+    const exec = fs.existsSync(git) ? spawnSync(git, ['--exec-path'], { env, encoding: 'utf8' }).stdout?.trim() : ''
+    check(!!exec && fs.realpathSync(exec).startsWith(fs.realpathSync(standalone)), `맥 앱에 묶은 git이 제 git-core를 씀 (${exec || 'git 없음'})`)
+    const https = path.join(standalone, 'git/libexec/git-core/git-remote-https')
+    const r = fs.existsSync(https) ? spawnSync(https, [], { env, encoding: 'utf8' }) : null
+    check(!!r && r.signal === null && r.status === 1 && !/dyld|Library not loaded|Symbol not found/.test(r.stderr ?? ''), `묶은 git의 https 도우미가 켜짐 (${r ? `${r.status ?? r.signal} ${(r.stderr ?? '').trim().split('\n')[0]}` : '없음'})`)
+  }
   const made = await fetch(base + '/api/researches/new', { method: 'POST', headers, body: JSON.stringify({ parent: setup.cloneDir, title: 'Smoke test' }) })
   const item = made.ok ? await made.json() : undefined
   check(made.ok && typeof item?.id === 'string', `「새로 만들기」가 프로젝트를 만듦 (${made.status}${made.ok ? '' : ' ' + await made.text()})`)
