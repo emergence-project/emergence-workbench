@@ -10,7 +10,7 @@
   - 지침 정본(원칙 · 스킬, 이 목록)과 앱 소개 › 원칙, 앱 안 지침의 고정 사본: `.agents/rules/`, `.agents/skills/`, `apps/web/src/about/principles/`, `app-guide/`
   - 작업의 상위 목표 · 개발 기준 · 폴더 표 · 명세 규칙 · 결정 기록과 지침 파일: `.agents/goals/`, `.agents/reference/`, `.agents/README.md`, `.agents/specs/README.md`, `.agents/decisions.md`, `AGENTS.md`, `CLAUDE.md`
   - CI와 검사 스크립트, 묻기 규칙과 스킬 링크: `.github/`, `scripts/ci/`, `.claude/`
-  - 이 맥의 설정(개인 저장소 · 사용자 원칙)과 앱 폴더: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
+  - 이 컴퓨터의 설정(개인 저장소 · 사용자 원칙)과 앱 폴더: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
   - 실제 연구 저장소의 원고 · 노트 본문과 공유 라이브러리의 서식. 허락받아 고칠 때도 읽을 때 받은 hash를 `baseHash`로 보내, 바깥에서 고친 것을 덮어쓰지 않는다.
 - **일하는 법.**
   - 일을 시작하기 전에 저장소 맨 위의 `STATUS.md`(지금 상황과 할 일)를 읽는다.
