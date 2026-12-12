@@ -6,7 +6,8 @@
 
 /** 목록이 있는 소개 절 (앱 저장소 기준) */
 export const PROTECTED_LIST_FILE = '.agents/rules/development.md'
-const START = '- **허락 없이 고치지 않는 것.**'
+/** 목록 항목의 머리줄: 정본(.agents/rules/development.md)은 영어, 고정 사본 app-guide/는 한국어다 (12/12) */
+const HEADS = ['- **Never changed without permission.**', '- **허락 없이 고치지 않는 것.**'] as const
 
 const isPath = (p: string) => p.endsWith('/') || /\.[a-z]+$/i.test(p)
 const looksLikePath = (p: string) => p.includes('/') || p.startsWith('~')
@@ -14,8 +15,9 @@ const looksLikePath = (p: string) => p.includes('/') || p.startsWith('~')
 /** 소개 절(md 글 전체)에서 보호 경로를 읽는다. 꼴이 틀리거나 목록이 비면 던진다 (빠진 경로는 보호되지 않으므로) */
 export function protectedPaths(md: string): string[] {
   const ko = md.split('<!-- en -->')[0] ?? ''
-  const i = ko.indexOf(START)
-  if (i < 0) throw new Error(`보호 목록 항목을 찾지 못했습니다: ${START}`)
+  const at = HEADS.map((h) => ko.indexOf(h)).filter((n) => n >= 0)
+  if (!at.length) throw new Error(`보호 목록 항목을 찾지 못했습니다: ${HEADS.join(' / ')}`)
+  const i = Math.min(...at)
   const sub: string[] = []
   for (const line of ko.slice(i).split('\n').slice(1)) {
     if (line.trim() && !/^\s/.test(line)) break

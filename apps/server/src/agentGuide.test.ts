@@ -86,7 +86,7 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
 
   it('앱 밖 개발: 저장소에서 읽는 AGENTS.md와 .agents/rules/, 사용자 원칙 「모든 에이전트」', () => {
     const t = g('outside')
-    for (const x of ['### AGENTS.md', '### 기본 원칙 (.agents/rules/working.md)', '### 개발 원칙 (.agents/rules/development.md)', '스킬 `rw-pr`']) expect(t, x).toContain(x)
+    for (const x of ['### AGENTS.md', '### Core principles (.agents/rules/working.md)', '### Development principles (.agents/rules/development.md)', '스킬 `rw-pr`']) expect(t, x).toContain(x)
     expect(t).toContain(fs.readFileSync(appFile('.agents/rules/management.md'), 'utf8').split('\n').slice(2).join('\n').trim())
     expect(t).not.toContain('APPDEV')
     expect(t).not.toContain('RESEARCH')
