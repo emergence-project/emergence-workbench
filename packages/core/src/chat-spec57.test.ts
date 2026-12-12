@@ -1,0 +1,197 @@
+// 명세 57 (명령 판정 구멍 넷): ref 지우기 · 꾸러미 도구로 감싼 명령 · xargs 가 붙이는 자리 · git 의 "$(…)" 예외 좁히기
+import { describe, expect, it } from 'vitest'
+import { commandKind, runPrograms } from './chat-auto.js'
+import { unreadWhy } from './chat-known.js'
+
+const o = { cwd: '/u/p', home: '/u', inside: (a: string) => a === '/u/p' || a.startsWith('/u/p/') }
+const k = (c: string) => commandKind(c, o)
+const unread = (c: string) => unreadWhy(c, { known: () => false })
+
+describe('① ref 를 지우는 git 하위 명령은 「삭제」다', () => {
+  it('update-ref -d · --delete · --stdin, symbolic-ref -d, read-tree -u', () => {
+    for (const c of ['git update-ref -d refs/heads/main', 'git update-ref --no-deref -d HEAD', 'git update-ref --delete refs/heads/x', 'echo "delete refs/heads/main" | git update-ref --stdin',
+      'git symbolic-ref -d HEAD', 'git symbolic-ref --delete HEAD', 'git read-tree -u --reset HEAD~5', 'git read-tree --reset -u HEAD~5', 'git read-tree -um HEAD~5'])
+      expect(k(c), c).toBe('delete')
+  })
+  it('지우지 않는 꼴은 전과 같다', () => {
+    expect(k('git symbolic-ref HEAD')).not.toBe('delete')
+    expect(k('git read-tree HEAD')).not.toBe('delete')
+    expect(k('git update-ref refs/heads/x HEAD')).not.toBe('delete')
+  })
+})
+
+describe('② 꾸러미 도구(npx · pnpm exec · uv run …)로 감싼 명령은 안쪽을 본다', () => {
+  it('안쪽의 지우기는 「삭제」다', () => {
+    for (const c of ['npx git reset --hard HEAD~5', 'npm exec git reset --hard HEAD~5', 'npm x git reset --hard HEAD~5', 'pnpm exec git reset --hard HEAD~5', 'pnpm dlx rimraf x && rm -rf /u/p/a',
+      'pnpm --filter web exec git reset --hard HEAD~5', 'pnpm -r exec git reset --hard HEAD~5', 'yarn exec git reset --hard HEAD~5', 'uv run git reset --hard HEAD~5', 'uvx git reset --hard HEAD~5',
+      'conda run -n base git reset --hard HEAD~5', 'bun x git reset --hard HEAD~5', 'bunx git reset --hard HEAD~5', 'npx -c "git reset --hard HEAD~5"', 'npx --package=x -- git reset --hard HEAD~5'])
+      expect(k(c), c).toBe('delete')
+  })
+  it('안쪽이 읽기여도 「실행」 아래로 내려가지 않는다', () => {
+    for (const c of ['npx cat package.json', 'pnpm exec cat package.json', 'uv run cat a.txt']) expect(k(c), c).toBe('run')
+  })
+  it('「늘」 열쇠 · 실행 이름은 전처럼 꾸러미 도구의 이름이다', () => {
+    expect(runPrograms('npx prettier --check .')).toEqual(['npx'])
+    expect(runPrograms('pnpm exec tsc --noEmit')).toEqual(['pnpm exec'])
+    expect(runPrograms('uv run pytest')).toEqual(['uv run'])
+  })
+  it('흔한 줄은 전과 같다', () => {
+    for (const c of ['pnpm test', 'pnpm exec tsc --noEmit', 'uv run pytest', 'npx vitest run', 'npx prettier --check .', 'pnpm exec eslint .']) {
+      expect(k(c), c).toBe('run')
+      expect(unread(c), c).toBeUndefined()
+    }
+  })
+  it('스크립트 이름 · 설치 꼴은 벗기지 않는다', () => {
+    for (const c of ['pnpm run git', 'pnpm git', 'yarn git', 'bun run git']) expect(k(c), c).not.toBe('delete')
+  })
+})
+
+describe('③ xargs 가 붙이는 자리는 값을 모르는 낱말이다', () => {
+  it('find · fd · git · sed 에 붙이면 값을 모르는 낱말로 읽지 못한다', () => {
+    for (const c of ['echo --hard | xargs git reset', 'echo -D main | xargs git branch', 'echo -delete | xargs find .', 'echo -i s/a/b/ f | xargs sed', 'echo -fdx | xargs git clean'])
+      expect(unread(c), c).toBeDefined()
+  })
+  it('프로그램 자리에 붙이는 꼴(xargs env · xargs command)은 읽지 못한다', () => {
+    for (const c of ['echo git reset --hard HEAD~5 | xargs env', 'echo push --force | xargs env git', 'echo git push | xargs command']) expect(unread(c), c).toBeDefined()
+  })
+  it('-I {} 이 있으면 그 자리만 본다', () => {
+    expect(unread("git ls-files | xargs -I{} wc -l {}")).toBeUndefined()
+    expect(unread("echo x | xargs -I{} git log {}")).toMatchObject({ why: 'var' })
+  })
+  it('흔한 줄은 전과 같다', () => {
+    for (const c of ['git ls-files | xargs wc -l', 'git ls-files | xargs grep foo']) expect(unread(c), c).toBeUndefined()
+  })
+})
+
+describe('④ git 의 "$(…)" 예외는 값 자리 · 수정 꼴 · -- 뒤에만 둔다', () => {
+  it('하위 명령 · 옵션 자리의 치환은 값을 모르는 낱말이다', () => {
+    for (const c of ['git "$(echo push)" --force origin main', 'git $(echo push)', 'git reset "$(echo --hard)" HEAD~5', 'git branch "$(echo -D)" main', 'git clean "$(echo -fdx)"', 'git show $(cat f)'])
+      expect(unread(c), c).toBeDefined()
+    expect(k('git show $(cat f)')).toBe('outside')
+  })
+  it('값 자리 · 수정 꼴 · -- 뒤는 전과 같다', () => {
+    expect(k('git commit -m "$(cat <<EOF\n제목\nEOF\n)"')).toBe('run')
+    expect(k('git log $(git merge-base a b)..HEAD')).toBe('read')
+    for (const c of ['git commit -m "$(cat <<EOF\n제목\nEOF\n)"', 'git log $(git merge-base a b)..HEAD', 'git -C "$(git rev-parse --show-toplevel)" status', 'git log --author "$(git config user.name)"',
+      'git show "$(git rev-parse HEAD)^"', 'git log -- "$(cat f)"'])
+      expect(unread(c), c).toBeUndefined()
+  })
+})
+
+describe('명세 57 독립 검토가 찾은 꼴', () => {
+  it('xargs 자리표와 같은 이름의 변수 · xargs xargs 도 읽지 못한다', () => {
+    for (const c of ['for __xargs_input in a; do echo --hard | xargs git reset; done', '__xargs_input=a; echo -delete | xargs find .', 'echo git reset --hard HEAD~5 | xargs xargs', 'echo x | xargs -I{} xargs {}'])
+      expect(unread(c), c).toBeDefined()
+  })
+  it('꾸러미 도구의 값을 받지 않는 옵션 · 하위 명령 앞 옵션 · 셸 모드도 안쪽을 본다', () => {
+    for (const c of ['pnpm -w exec git reset --hard HEAD~5', 'pnpm exec --color git reset --hard', 'uv run -n git reset --hard HEAD~5', 'npm -s exec git reset --hard', 'npm --prefix . exec git reset --hard',
+      'yarn --cwd . exec git reset --hard', 'uv --quiet run git reset --hard', 'bun --bun x git reset --hard', 'conda -q run git reset --hard', "pnpm --shell-mode exec 'rm -rf src'", "pnpm -rc exec 'rm -rf src'", "pnpm exec -rc 'rm -rf src'"])
+      expect(k(c), c).toBe('delete')
+  })
+  it('꾸러미 도구에 표에 없는 옵션이 오면 읽지 못한 명령이다 (하위 명령이 없는 줄은 그대로)', () => {
+    for (const c of ['npx --color git reset --hard', 'npx -f git clean -fdx', 'pnpm --weird exec git reset --hard']) expect(unread(c), c).toBeDefined()
+    expect(unread('pnpm --weird test')).toBeUndefined()
+  })
+  it('git 의 따옴표 밖 치환 · -m 이 값을 받지 않는 하위 명령은 예외가 아니다', () => {
+    for (const c of ['git reset $(echo --hard HEAD)~5', 'git rebase -m $(echo --exec=./x.sh) HEAD~1', 'git rebase -m "$(echo --exec=./x.sh)" HEAD~1', 'git switch -m $(echo --discard-changes) main',
+      'git read-tree -m $(echo -u) HEAD~5', 'git grep -F $(echo -Osh) foo', 'git commit -m $(echo x --amend --no-verify)'])
+      expect(unread(c), c).toBeDefined()
+  })
+  it('커밋 이름만 내놓는 치환은 따옴표 밖이어도 전과 같다', () => {
+    for (const c of ['git diff $(git merge-base main HEAD)', 'git show $(git rev-parse HEAD)', 'git log $(git merge-base a b)..HEAD']) expect(unread(c), c).toBeUndefined()
+  })
+  it('긴 옵션의 줄임꼴로 ref 를 지워도 「삭제」다', () => {
+    for (const c of ['git update-ref --del refs/heads/main', 'git update-ref --stdi < f', 'git symbolic-ref --del HEAD']) expect(k(c), c).toBe('delete')
+  })
+})
+
+describe('명세 57 재검토(둘째 독립 검토)가 찾은 꼴', () => {
+  it('꾸러미 도구 낱말의 경로 옵션도 폴더 밖을 본다', () => {
+    for (const c of ['yarn --cwd /other exec rm -rf src', 'pnpm -C /outside/proj exec cat secret.txt', 'pnpm --dir .. exec cat x', 'npm --prefix /etc exec ls', 'conda run --cwd /etc ls', 'uv run --env-file /etc/secret pytest'])
+      expect(k(c), c).toBe('outside')
+  })
+  it('따옴표 친 치환의 자리표는 $(…)Q 로 흉내 낼 수 없다', () => {
+    for (const c of ['git diff $(echo --output=README.md HEAD -- x)Q..', 'git commit -m $(echo x --amend)Q']) expect(unread(c), c).toBeDefined()
+  })
+  it('커밋 이름 치환에 줄바꿈으로 다른 명령을 넣으면 예외가 아니다', () => {
+    expect(unread('git diff $(git rev-parse HEAD\ncat opts.txt)')).toBeDefined()
+  })
+  it('낱말 가운데의 따옴표 밖 치환도 값을 모르는 낱말이다', () => {
+    for (const c of ['git diff HEAD$(echo " --output=README.md")', 'find . x$(echo " -delete")']) expect(unread(c), c).toBeDefined()
+  })
+  it('값을 받는 옵션인지는 하위 명령마다 본다 (rebase --committer · commit -cm)', () => {
+    for (const c of ['git rebase --committer "$(echo --exec=rm)" main', 'git commit -cm "$(echo --amend)"', 'git commit -um "$(echo --amend)"']) expect(unread(c), c).toBeDefined()
+  })
+  it('꾸러미 도구의 흔한 옵션은 벗긴다', () => {
+    for (const c of ['npx --no-install tsc', 'npx --ignore-existing tsc', 'uv run --all-groups pytest', 'uv run --reinstall pytest', 'uv run --no-default-groups pytest', 'uv run --refresh-package x pytest',
+      'pnpm -rw exec tsc', 'pnpm --use-node-version 20 exec tsc', 'pnpm --config.x=y exec tsc', 'pnpm --ignore-workspace exec tsc'])
+      expect(unread(c), c).toBeUndefined()
+  })
+  it('흔한 줄은 전과 같다', () => {
+    for (const c of ['git commit -m "Update $(date +%F)"', 'git commit -am "$(cat msg.txt)"', 'git log --since "$(date -d yesterday)"', 'git tag -am "$(cat notes)" v1', 'sed -i "s/a/$(cat v)/" f.txt', 'find . -name "*$(cat p)*"'])
+      expect(unread(c), c).toBeUndefined()
+  })
+})
+
+describe('명세 57 셋째 검토가 찾은 꼴', () => {
+  it('꾸러미 도구를 떼기 전의 읽기로도 본다: 프로그램 자리 경로 · 겹친 도구 · -c 뒤 낱말', () => {
+    for (const c of ['uv run ../other/script.py', 'npx /etc/passwd', 'pnpm exec /usr/local/evil/bin/x', 'npx pnpm -C /etc exec ls', 'pnpm exec npm --prefix /etc exec ls',
+      "npx -c 'ls' --prefix /etc", 'npm exec -c ls -- /etc/passwd', 'npx X=/etc/shadow tsc', 'npx env -C /etc ls', 'npx -p x /etc/passwd'])
+      expect(k(c), c).toBe('outside')
+  })
+  it('xargs 가 find 의 값 자리에 붙어도 둘째 낱말은 조건 자리다', () => {
+    for (const c of ["printf 'a -delete' | xargs find . -name", "echo 'a -exec rm {} ;' | xargs find . -newer"]) expect(unread(c), c).toBeDefined()
+  })
+  it('xargs 가 find · git · sed · env 에 붙이면 읽기로 두지 않는다 (편집 · 삭제는 그대로)', () => {
+    for (const c of ['echo -D main | xargs git branch', 'echo -delete | xargs find .', 'echo x | xargs sed -n 1p', 'echo x | xargs env']) expect(k(c), c).toBe('run')
+    expect(k('git diff --name-only | xargs git add')).toBe('edit')
+    expect(k('ls | xargs')).toBe('read')
+    expect(k('git ls-files | xargs wc -l')).toBe('read')
+  })
+  it('-m 이 앞 옵션의 값으로 먹히면 값 자리가 아니다', () => {
+    for (const c of ['git tag -u -m "$(echo -d)" v1', 'git commit --fixup -m "$(echo --amend)"', 'git commit -C -m "$(echo --amend)"']) expect(unread(c), c).toBeDefined()
+  })
+  it('붙여 쓴 값 꼴은 전과 같다', () => {
+    for (const c of ['git commit --message="$(cat msg)"', 'git commit -m"$(cat msg)"', 'git log --author="$(git config user.name)"', 'git log --since="$(date -d yesterday)"', 'git commit -S -m "$(cat m)"'])
+      expect(unread(c), c).toBeUndefined()
+  })
+  it('npm exec -p · nopt 의 true 값은 안쪽을 가리지 않는다', () => {
+    expect(unread('npm exec -p rm x')).toBeDefined()
+    for (const c of ['npm exec --yes true rm -rf x', 'pnpm -r true exec rm -rf x']) expect(k(c), c).toBe('delete')
+  })
+})
+
+describe('명세 57 넷째 검토가 찾은 꼴', () => {
+  it('xargs 의 긴 옵션은 다음 낱말을 값으로 먹지 않는다 (--eof · --max-lines 는 붙여 쓸 때만 값)', () => {
+    for (const c of ["find . -name '*.ts' | xargs --eof rm ls", 'ls | xargs --eof rm', 'ls | xargs --max-lines rm ls']) expect(k(c), c).toBe('delete')
+  })
+  it('xargs 의 값 옵션의 값(-E -Izzz)을 자리 지정으로 읽지 않는다', () => {
+    for (const c of ['ls | xargs -E -Izzz git status', 'ls | xargs -E -Izzz find . -name x']) expect(unread(c), c).toBeDefined()
+  })
+  it('Object.prototype 의 이름(constructor · toString …)이 프로그램이어도 판정이 멈추지 않는다', () => {
+    for (const c of ['constructor x', 'toString y', 'valueOf 1', '__proto__ x', 'ls | xargs constructor x']) {
+      expect(() => k(c), c).not.toThrow()
+      expect(() => unread(c), c).not.toThrow()
+    }
+  })
+  it('태그 이름 · 저장소 경로만 내놓는 치환은 따옴표 밖이어도 전과 같다', () => {
+    for (const c of ['git log $(git describe --tags --abbrev=0)..HEAD --oneline', 'git -C $(git rev-parse --show-toplevel) status']) expect(unread(c), c).toBeUndefined()
+  })
+})
+
+describe('명세 57 다섯째 검토가 찾은 꼴', () => {
+  it('꾸러미 도구 뒤의 command -v 도 감싼 실행을 놓치지 않는다', () => {
+    for (const c of ['npx command -v x', 'npx -y cowsay command -v x']) expect(k(c), c).not.toBe('read')
+  })
+  it('xargs 의 GNU 긴 값 옵션 · 묶은 짧은 옵션 뒤의 명령도 본다', () => {
+    expect(k('ls | xargs --max-procs 4 git push')).toBe('outside')
+    for (const c of ['ls | xargs -0n 1 rm -rf', 'ls | xargs -rn 1 rm -rf', 'ls | xargs -0I {} rm -rf {}']) expect(k(c), c).toBe('delete')
+  })
+  it('BSD xargs -J 는 자리가 명령에 없으면 끝에 붙는다고 본다', () => {
+    for (const c of ['ls | xargs -J % git status', 'ls | xargs -J% find .']) expect(unread(c), c).toBeDefined()
+  })
+  it('xargs 의 읽기→실행 올림은 줄 전체가 읽기일 때만이다 (편집이 든 줄은 편집 그대로)', () => {
+    expect(k('echo hi > f && ls | xargs git status')).toBe('edit')
+    expect(k('ls | xargs git status')).toBe('run')
+  })
+})
