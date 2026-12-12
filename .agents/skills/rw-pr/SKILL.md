@@ -28,4 +28,4 @@ description: "PR을 열고 합칠 때 지킬 것입니다. 묶는 법, PR 설명
 - **내려받는 앱 (11/27).** 설치 파일 · dmg에 드는 것(창 `desktop/`, 묶기 `scripts/bundle-app.mjs`, 묶이는 서버 · 화면 코드)은 `.agents/reference/release-contract.md`의 계약을 지킵니다.
   - 저장소 폴더 · 개발 도구 · 만든 기계의 경로 · 관리자의 서버나 계정에 기대는 것을 설치판에 넣지 않습니다. 관리자에게 무엇이든 보내는 기능은 사용자가 켜기 전에는 끕니다.
   - 공용 Google OAuth 클라이언트(데스크톱 앱)만 예외로 설치판에 넣습니다. 그 값은 CI 비밀값에서 묶을 때만 들어가 git에는 없습니다.
-  - 릴리스에는 `scripts/ci/release-gate.mjs`(관문)를 통과한 파일만 붙고, 맥 dmg는 공증된 것만 붙습니다(`.github/workflows/desktop.yml`). 관문이 막으면 검사를 끄거나 우회하지 않고 막힌 까닭을 고칩니다. 무엇을 지키는지는 소개 › 저장소 · 서버 · 계정(`apps/web/src/about/building/repositories.md`)의 「공개」에 있습니다.
+  - 릴리스에는 `scripts/ci/release-gate.mjs`(관문)를 통과한 파일만 붙고, 맥 dmg는 공증 전이면 「그래도 열기」 안내를 달고 붙습니다(12/12 사용자 결정, `.github/workflows/desktop.yml`). 관문이 막으면 검사를 끄거나 우회하지 않고 막힌 까닭을 고칩니다. 무엇을 지키는지는 소개 › 저장소 · 서버 · 계정(`apps/web/src/about/building/repositories.md`)의 「공개」에 있습니다.
