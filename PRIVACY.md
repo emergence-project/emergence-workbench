@@ -15,7 +15,7 @@ Emergence Workbench is a local app. It has no account with us, no server of ours
 | Where it goes | What is sent | When |
 | --- | --- | --- |
 | Your git host (GitHub or another remote you choose) | Your research repositories, library and private records, with `git pull` and `git push`. Before pushing settings, feedback or backups to your personal repository (and the installed app's library and papers to its account repositories), the app asks the GitHub API whether that repository is public, using your GitHub sign-in when there is one; when it is public or cannot be confirmed private, nothing is pushed | When you add a project or a private repository, and the sync interval you pick in Settings › Sync (Manual is possible) |
-| GitHub (this app's repository) | A `git fetch` to check for a new app version | Settings › Sync › update interval |
+| GitHub (this app's repository) | A `git fetch` to check for a new app version; in an app run from the repository with a personal repository, one API call at start asking whether your GitHub account can push to it (to turn app fixes on or off) | Settings › Sync › update interval |
 | Google (optional) | Sign-in (name, email, photo) and an app-only Drive folder holding app settings and the project list (repository addresses and tags). Never note or manuscript contents. The account connection does not ask for calendar access. The downloaded app connects through a shared Google client registered by the maintainers (you can use your own client under Advanced settings); sign-in data still travels only between Google and your computer, and the maintainers receive none of it | Only after you connect a Google account on the Account page (the account button in the rail) |
 | Your calendar's iCal address (optional, usually Google Calendar) | A request for the calendar file at the secret address you paste; the app reads the events and shows them on the Home calendar. The address is kept only in this computer's secure storage (the Mac keychain; on Windows, a file locked to your Windows user) | Only after you add a calendar address on the Account page › Google Calendar, then when the Home calendar is shown (at most every 5 minutes) |
 | arXiv, Semantic Scholar, Crossref, doi.org | Paper identifiers or titles you look up | When you add a paper or look up a person's papers |
@@ -41,7 +41,7 @@ Emergence Workbench는 내 컴퓨터에서 도는 앱입니다. 우리 쪽 계�
 | 보내는 곳 | 보내는 것 | 언제 |
 | --- | --- | --- |
 | 내 git 저장소(GitHub 등) | 연구 저장소 · 라이브러리 · 개인 기록 (`git pull`·`git push`). 개인 저장소에 설정 · 피드백 · 백업을 올리기 전(설치판은 계정의 라이브러리 · 논문 저장소에도)에는 GitHub API에 그 저장소가 공개인지 묻고(GitHub 로그인이 있으면 그것으로), 공개이거나 비공개로 확인하지 못하면 올리지 않습니다 | 프로젝트나 개인 저장소를 더했을 때, 설정 › 동기화에서 고른 간격으로 (수동도 가능) |
-| GitHub (이 앱 저장소) | 새 버전 확인용 `git fetch` | 설정 › 동기화 › 업데이트 간격 |
+| GitHub (이 앱 저장소) | 새 버전 확인용 `git fetch`. 저장소에서 돌리고 개인 저장소를 정한 앱은 켤 때 내 GitHub 계정이 그 저장소에 올릴 수 있는지 한 번 묻는다(앱 고치기를 켜고 끄려고) | 설정 › 동기화 › 업데이트 간격 |
 | Google (선택) | 로그인, 달력 읽기, 앱 전용 드라이브 폴더(앱 설정과 프로젝트 목록: 저장소 주소 · 태그). 노트 · 원고 내용은 보내지 않음. 내려받은 앱은 관리자가 등록한 공용 구글 클라이언트로 연결함(고급 설정에서 직접 만든 클라이언트로 바꿀 수 있음). 그래도 로그인 · 달력 자료는 구글과 내 컴퓨터 사이만 오가고 관리자에게는 가지 않음 | 계정 화면(레일의 계정 단추)에서 구글을 연결한 뒤에만 |
 | arXiv · Semantic Scholar · Crossref · doi.org | 찾는 논문의 번호나 제목 | 논문을 더하거나 사람의 논문을 찾을 때 |
 | 내 코딩 에이전트(Claude Code · Codex 등) | 맡긴 일에 에이전트가 읽는 노트 · 기록 · 파일. 에이전트는 내 로그인으로 돌고, 그 내용을 제공자(Anthropic · OpenAI 등)의 약관에 따라 보냄 | 에이전트에게 물었을 때, 또는 자동 에이전트 설정을 켰을 때만 |

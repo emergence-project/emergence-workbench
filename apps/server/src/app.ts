@@ -32,6 +32,7 @@ import { noteAgentCall } from './agentSeen.js'
 import { registerFeedback } from './routes/feedback.js'
 import { appendFeedback, feedbackKey, listAllFeedback } from './feedback.js'
 import { outsideApp } from './adminApp.js'
+import type { AppPush } from './appPush.js'
 import { registerAbout } from './routes/about.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
 import { registerRules } from './routes/rules.js'
@@ -129,6 +130,8 @@ export interface AppOptions {
   feedbackRelay?: string
   /** 관리자 앱이 아닌 앱 (개인 저장소 없이 쓰는 앱: 내려받은 앱 등). 중계가 없어도 앱 고치기 · 실험을 끈다 (12/12, outsideApp) */
   outside?: boolean
+  /** 앱 저장소(origin)와 이 컴퓨터의 GitHub 계정이 거기에 올릴 수 있는지 (appPush.ts). push가 false면 앱 고치기를 끄고 설정에 까닭을 보인다 */
+  appPush?: AppPush | null
   /** 피드백 폴더가 든 개인 저장소 사본에 GitHub의 새 내용(처리 기록 등)을 받는다 (실사용만, personalRepo.ts) */
   feedbackSync?: () => Promise<{ ok: boolean; error?: string }>
   /** 개인 저장소 사본 폴더 (실사용, 개인 저장소를 정했을 때만). 설정 › 공통 규칙을 저장하면 받고 그 파일만 올린다 */
