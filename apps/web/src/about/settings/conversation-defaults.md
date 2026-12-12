@@ -16,7 +16,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 ---
 <!-- ko -->
 - 이 쪽은 정하는 차례(그 대화에서 직접 고름 › 대화 종류 › 기본) · 대화 종류별 설정 · 중앙입니다. 시작 권한 · 모델 · 노력은 대화 종류마다 여기서 고릅니다(12/1).
-- 맨 위 **새 대화의 기본 에이전트**(12/12)에서 Claude · Codex · Gemini 가운데 깔리고 로그인한 것 하나를 고릅니다. 이 컴퓨터의 값입니다.
+- 맨 위 **새 대화의 기본 에이전트**(12/12)에서 Claude · Codex · Gemini 가운데 깔리고 로그인한 것 하나를 고릅니다. 고른 에이전트의 로고가 목록 앞에 붙습니다. 이 컴퓨터의 값입니다.
   - 새 대화 입력란은 이 브라우저에서 고른 에이전트가 없으면 이것으로 시작합니다. 여기서 고르면 이 브라우저의 입력란도 그것으로 바뀌고, 입력란에서 고른 것은 이 브라우저가 기억합니다.
   - 고른 에이전트가 깔리지 않았거나 로그인하지 않았으면, 입력란은 로그인한 것이 확실한 다른 에이전트로 시작합니다(그 전에는 깔리지 않았을 때만). 앱에 딸려 오는 Claude에 로그인하지 않고 Gemini 키만 넣은 컴퓨터가 그 예입니다.
   - 중앙 대화 · 피드백 검수 · 계획 모드는 Claude로만 돕니다. 사용자가 고르지 않고 도구로 여는 대화는 전처럼 Claude입니다.
@@ -71,7 +71,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 
 <!-- en -->
 - This page has Which value wins (picked in that conversation › conversation kind › default), Settings per conversation kind, and Central. Starting permission, model and effort are chosen here per conversation kind (12/1).
-- **Default agent for new conversations** at the top (12/12) picks one of Claude, Codex and Gemini that is installed and signed in. It is this computer's value.
+- **Default agent for new conversations** at the top (12/12) picks one of Claude, Codex and Gemini that is installed and signed in. The picked agent's logo sits before the list. It is this computer's value.
   - The new-conversation input box starts on it when this browser has no picked agent. Picking here also switches this browser's input box, and an agent picked in the input box is remembered by this browser.
   - If the picked agent is not installed or not signed in, the input box starts on another agent that is surely signed in (before, only when it was not installed). An example is a computer where Claude, which comes with the app, is not signed in and only a Gemini key was added.
   - The central conversation, feedback checks and Plan mode run on Claude only. Conversations opened by tools without a picked agent stay on Claude as before.

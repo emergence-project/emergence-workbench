@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { accountApi, githubRepos, googleApi, setupApi, type AccountSyncView, type AccountView, type AgentKind, type GitHubRepoItem, type GitHubRepoList, type PersonView, type SetupView } from './api'
 import { Card, CardLabel, CardTurn } from './parts/Card'
 import { Dialog } from './parts/Dialog'
@@ -16,6 +16,7 @@ import type { UiSettings } from '@rw/core'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { AGENT_NAME, useAgentKinds } from './AgentPick'
 import { useAgentAccounts } from './ClaudeAccountsSettings'
+import { AgentLogo } from './agentLogos'
 
 /**
  * 시작 준비 (10/20 15:35 피드백 "공개한 앱을 누가 받아도 바로 쓸 수 있게", 10/21 시안대로):
@@ -124,12 +125,12 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
         <Row ok={ai.length > 0} name={t('AI 연결', 'AI connection')} sub={t('에이전트 대화 · 질문 답변', 'agent conversations, answers to questions')} ui="AI 연결"
           action={ai.length > 0 && <TextButton className="solo nowrap" data-ui="AI 계정 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 계정에서 관리 ›', 'Manage in Agent accounts ›')}</TextButton>}>
           {ai.length > 0
-            ? <>{t(`${ai.map((a) => AGENT_NAME[a]).join(' · ')} 쓸 수 있음. `, `${ai.map((a) => AGENT_NAME[a]).join(', ')} ready. `)}{t('하나만 있어도 됩니다.', 'One is enough.')}</>
+            ? <>{ai.map((a, i) => <Fragment key={a}>{i > 0 && t(' · ', ', ')}<span className="ag-name"><AgentLogo agent={a} />{AGENT_NAME[a]}</span></Fragment>)}{t(' 쓸 수 있음. ', ' ready. ')}{t('하나만 있어도 됩니다.', 'One is enough.')}</>
             : <>{t('AI 계정 하나를 연결하면 에이전트 대화를 시작합니다. Claude 구독이 없어도 됩니다.', 'Connect one AI account to start agent conversations. No Claude subscription needed.')}
               <span className="setup-ai-picks">
-                <TextButton className="in-text" data-ui="ChatGPT로 연결" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('ChatGPT로 연결', 'Connect ChatGPT')}</TextButton>
-                {' · '}<TextButton className="in-text" data-ui="Gemini API 키 넣기" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('Gemini API 키 넣기', 'Add a Gemini API key')}</TextButton>
-                {' · '}<TextButton className="in-text" data-ui="Claude API 키 넣기" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('Claude API 키나 콘솔 계정', 'Claude API key or Console account')}</TextButton>
+                <TextButton className="in-text" data-ui="ChatGPT로 연결" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}><span className="ag-name"><AgentLogo agent="codex" />{t('ChatGPT로 연결', 'Connect ChatGPT')}</span></TextButton>
+                {' · '}<TextButton className="in-text" data-ui="Gemini API 키 넣기" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}><span className="ag-name"><AgentLogo agent="gemini" />{t('Gemini API 키 넣기', 'Add a Gemini API key')}</span></TextButton>
+                {' · '}<TextButton className="in-text" data-ui="Claude API 키 넣기" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}><span className="ag-name"><AgentLogo agent="claude-code" />{t('Claude API 키나 콘솔 계정', 'Claude API key or Console account')}</span></TextButton>
               </span></>}
         </Row>
         <Row ok={(s?.projects ?? 0) > 0} name={t('첫 프로젝트', 'First project')} ui="첫 프로젝트">
