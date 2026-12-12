@@ -228,6 +228,10 @@ jobs:
           IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           EVENT: ${{ github.event_name }}
         run: |
+          # 열쇠를 반만 넣었으면 멈춘다: 그대로 두면 임시 서명 dmg가 「그래도 열기」 안내와 함께 릴리스에 붙는다 (계약 3: 열쇠가 있으면 공증을 요구)
+          if [ "$EVENT" != pull_request ] && [ -n "$CERT" ] && [ -z "$IDENTITY" ]; then
+            echo "::error::APPLE_CERTIFICATE는 있는데 APPLE_SIGNING_IDENTITY가 비었습니다 (.agents/reference/release-contract.md 맥 서명 켜기)"; exit 1
+          fi
           # PR에서는 공증(몇 분, Apple 서버)을 하지 않는다: 서명 · 공증은 릴리스 · 손으로 돌릴 때만
           if [ "$EVENT" = pull_request ] || [ -z "$CERT" ] || [ -z "$IDENTITY" ]; then
             if [ -n "$CERT" ]; then key=있음; else key=없음; fi
@@ -343,6 +347,9 @@ jobs:
             body=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body)
             if [ -n "$macs" ] && ! printf '%s' "$body" | grep -q '^맥: '; then
               gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "$body"$'\n\n'"$macnote"
+            elif [ -n "$unsigned" ] && ! printf '%s' "$body" | grep -q '그래도 열기'; then
+              # 예전 안내(맥 줄)가 있고 이번에 공증 전 dmg를 붙이면 「그래도 열기」 줄만 더한다
+              gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "$body"$'\n'"${macnote#*$'\n'}"
             fi
           else
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$SHA" --title "Emergence Workbench $TAG" --generate-notes --notes "$notes"

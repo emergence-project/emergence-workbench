@@ -29,7 +29,8 @@ const entry = path.join(standalone, 'app/apps/server/dist/server.mjs')
 const shots = opt('--shots')
 const chrome = opt('--chrome')
 // 창(main.rs)처럼 5174가 아닌 포트와 새 열쇠로 켠다
-const PORT = 51874
+// 관문이 한 번 더 켤 때(release-gate.mjs의 격리 표시 사본)는 앞 서버가 아직 쥐고 있을 수 있어 다른 포트를 준다
+const PORT = Number(process.env.SMOKE_PORT) || 51874
 const KEY = crypto.randomBytes(24).toString('hex')
 const base = `http://127.0.0.1:${PORT}`
 
