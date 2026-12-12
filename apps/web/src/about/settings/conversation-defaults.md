@@ -67,7 +67,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 - **새 대화의 기본 에이전트를 이 컴퓨터의 설정으로 고른다(명세 85, 사용자 「구독 로그인은 claude외에 대중적인 로그인으로도 충분히 가능하게 해줘」).** (2026-12-12)
   - 까닭: 새 대화가 늘 Claude로 시작해, Claude 구독 없이 ChatGPT · Gemini로 쓰는 사람이 대화마다 바꿔야 했다.
   - 다시 볼 때: 중앙 대화나 피드백 검수도 다른 에이전트로 돌게 될 때.
-  - 출처: 명세 85, 사용자 결정
+  - 출처: #1217, 명세 85, 사용자 결정
 
 <!-- en -->
 - This page has Which value wins (picked in that conversation › conversation kind › default), Settings per conversation kind, and Central. Starting permission, model and effort are chosen here per conversation kind (12/1).
@@ -122,4 +122,4 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
 - **The default agent for new conversations is a setting on this computer (spec 85; the user: "make subscription sign-in work with popular sign-ins besides Claude").** (2026-12-12)
   - Why: new conversations always started on Claude, so someone using ChatGPT or Gemini without a Claude subscription had to switch in every conversation.
   - Revisit when: central conversations or feedback checks can run on another agent.
-  - Source: spec 85, user decision
+  - Source: #1217, spec 85, user decision
