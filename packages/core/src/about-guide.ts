@@ -3,7 +3,7 @@
  * 절 파일(apps/web/src/about/<쪽>/<절>.md, about-md.ts)을 받아, 고칠 파일 · 쓸 MCP 도구 · 절 이름으로 관련 절을 찾고 글로 만든다.
  * 파일을 읽는 것은 부르는 쪽(서버 aboutGuide.ts, 스크립트 agent-about.mjs)이 한다. 여기서는 계산만.
  */
-import { ABOUT_GROUP_NAMES, aboutGlobMatch, aboutLineText, aboutWithSource, parseAboutMd, type AboutLine, type AboutMd } from './about-md.js'
+import { ABOUT_DECISION_FIELD_NAMES, ABOUT_GROUP_NAMES, aboutGlobMatch, aboutLineText, aboutWithSource, parseAboutMd, type AboutLine, type AboutMd } from './about-md.js'
 
 export interface AboutEntry {
   /** <쪽>/<파일 이름> (about/prs 조각 · 확인 기록과 같은 키) */
@@ -84,7 +84,8 @@ export function aboutText(e: AboutEntry, o: { lang?: Lang; full?: boolean } = {}
   for (const g of CARD_TEXT_GROUPS) if (o.full || g === 'outOfScope' || g === 'whenOff') lines.push(...list(head(g), b[g]))
   lines.push(...list(ko ? '지킬 것' : 'Keep', b.keep))
   if (o.full) {
-    lines.push(...list(ko ? '결정' : 'Decisions', b.decisions))
+    // 결정은 아래 줄(까닭 · 다시 볼 때 · 출처 · 바꾼 것)까지 모두 준다 (할 일 17: 앱 화면은 문장 · 날짜 · 까닭만)
+    lines.push(...list(ko ? '결정' : 'Decisions', b.decisions, b.decisionNotes.map((ns) => ns.map((n) => [`${ABOUT_DECISION_FIELD_NAMES[n.field][lang]}: `, ...n.text]))))
     if (e.md.code.length) lines.push('', `### ${ko ? '구현' : 'Code'}`, ...e.md.code.map((c) => `- ${c}`))
     if (e.md.mcp.length) lines.push('', `### MCP`, `- ${e.md.mcp.join(', ')}`)
   }

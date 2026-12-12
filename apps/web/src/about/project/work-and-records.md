@@ -67,13 +67,18 @@ mcp: [list_records]
 - 할 일의 정본은 기록 한 곳입니다.
 - 답이 달린 기록은 여럿 선택해 지워도 지우지 않습니다.
 ### 결정
-- 2026-10-16 할 일은 기록 한 곳을 정본으로 두고, 모든 화면과 STATUS가 같은 목록을 본다.
-- 2026-10-21 따로 있던 작업 탭을 왼쪽 사이드바 「기록」에 합친다.
-- 2026-11-23 에이전트가 물은 질문에 사용자가 답한 것도 완료로 본다.
-- 2026-11-26 사이드바의 기록 · 수정 검토 · 흐름 수를 더하면 레일의 프로젝트 수가 되게 맞춘다(#715). 까닭: 사이드바가 같은 흐름을 두 번 세고, 기록의 내 차례가 할 일까지 셌다.
-- 2026-11-28 기록 패널을 묶음 없는 목록 하나로 하고 고정 · 필터 · 정렬 · 여럿 선택을 더한다(#785).
-- 2026-11-29 기록 화면도 오른쪽 기록 패널과 같은 목록 하나로 한다(#809, 사용자 결정 「기록 화면도 목록 하나로」). 2026-10-31의 「기록 종류는 버튼 줄로 둔다」(#356)를 이 화면에서 바꿨다.
-- 2026-11-30 내 차례는 한 목록이고, 확인만은 확인 창 없이 한꺼번에 승인한다(#823, 사용자 결정 「내 차례는 한 목록」).
+- **할 일은 기록 한 곳을 정본으로 두고, 모든 화면과 STATUS가 같은 목록을 본다.** (2026-10-16)
+- **따로 있던 작업 탭을 왼쪽 사이드바 「기록」에 합친다.** (2026-10-21)
+- **에이전트가 물은 질문에 사용자가 답한 것도 완료로 본다.** (2026-11-23)
+- **사이드바의 기록 · 수정 검토 · 흐름 수를 더하면 레일의 프로젝트 수가 되게 맞춘다.** (2026-11-26)
+  - 까닭: 사이드바가 같은 흐름을 두 번 세고, 기록의 내 차례가 할 일까지 셌다.
+  - 출처: #715
+- **기록 패널을 묶음 없는 목록 하나로 하고 고정 · 필터 · 정렬 · 여럿 선택을 더한다.** (2026-11-28)
+  - 출처: #785
+- **기록 화면도 오른쪽 기록 패널과 같은 목록 하나로 한다. 2026-10-31의 「기록 종류는 버튼 줄로 둔다」(#356)를 이 화면에서 바꿨다.** (2026-11-29)
+  - 출처: #809, 사용자 결정 「기록 화면도 목록 하나로」
+- **내 차례는 한 목록이고, 확인만은 확인 창 없이 한꺼번에 승인한다.** (2026-11-30)
+  - 출처: #823, 사용자 결정 「내 차례는 한 목록」
 
 <!-- en -->
 - The Records screen on the left and the Records panel on the right are the same single list. The left screen shows the records of this project (instructions with completion criteria included) and the work journal. The right panel shows the records of what is open now.
@@ -111,10 +116,15 @@ mcp: [list_records]
 - Records are the one source of to-dos.
 - Records with answers are not deleted, even when the user selects several and deletes.
 ### Decisions
-- 2026-10-16 Records are the one source of to-dos, and every screen and STATUS show the same list.
-- 2026-10-21 Merge the separate Work tab into "Records" in the left sidebar.
-- 2026-11-23 A question an agent asked counts as done when the user has answered it.
-- 2026-11-26 Make Records + Edit review + Flow in the sidebar add up to the project's number on the rail (#715). Reason: the sidebar counted the same flow twice, and Your turn in Records also counted to-dos.
-- 2026-11-28 Make the Records panel one list with no groups, and add pin, filter, sort and multi-select (#785).
-- 2026-11-29 Make the Records screen the same single list as the right Records panel (#809, the user's decision "one list on the Records screen too"). This replaces the 2026-10-31 decision "record kinds stay a button row" (#356) on this screen.
-- 2026-11-30 Your turn is one list, and Confirm only is approved all at once with no confirmation dialog (#823, the user's decision "your turn is one list").
+- **Records are the one source of to-dos, and every screen and STATUS show the same list.** (2026-10-16)
+- **Merge the separate Work tab into "Records" in the left sidebar.** (2026-10-21)
+- **A question an agent asked counts as done when the user has answered it.** (2026-11-23)
+- **Make Records + Edit review + Flow in the sidebar add up to the project's number on the rail.** (2026-11-26)
+  - Why: the sidebar counted the same flow twice, and Your turn in Records also counted to-dos.
+  - Source: #715
+- **Make the Records panel one list with no groups, and add pin, filter, sort and multi-select.** (2026-11-28)
+  - Source: #785
+- **Make the Records screen the same single list as the right Records panel. This replaces the 2026-10-31 decision "record kinds stay a button row" (#356) on this screen.** (2026-11-29)
+  - Source: #809, the user's decision "one list on the Records screen too"
+- **Your turn is one list, and Confirm only is approved all at once with no confirmation dialog.** (2026-11-30)
+  - Source: #823, the user's decision "your turn is one list"

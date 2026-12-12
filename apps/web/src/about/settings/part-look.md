@@ -41,8 +41,10 @@ code: [apps/web/src/SettingsPage.tsx, apps/web/src/PartsSample.tsx, apps/web/src
 - 화면은 기본값이 아닌 값만 `<html>`에 답니다.
 - 주변 글자를 따르는 글자 버튼(`inherit`)은 굵기를 바꾸지 않습니다.
 ### 결정
-- 2026-12-05 버튼을 공용 컴포넌트로 옮기고, 공용 모양을 직접 쓰면 테스트가 막는다(#1050).
-- 2026-12-05 설정 › 화면에서 부품 모양을 고른다(#1054).
+- **버튼을 공용 컴포넌트로 옮기고, 공용 모양을 직접 쓰면 테스트가 막는다.** (2026-12-05)
+  - 출처: #1050
+- **설정 › 화면에서 부품 모양을 고른다.** (2026-12-05)
+  - 출처: #1054
 
 <!-- en -->
 - What Component look picks:
@@ -71,5 +73,7 @@ code: [apps/web/src/SettingsPage.tsx, apps/web/src/PartsSample.tsx, apps/web/src
 - The screen puts only non-default values on `<html>`.
 - Text buttons that follow the surrounding text (`inherit`) do not change weight.
 ### Decisions
-- 2026-12-05 Buttons move to a shared component, and a test blocks using the shared look directly (#1050).
-- 2026-12-05 Component look is picked in Settings › Display (#1054).
+- **Buttons move to a shared component, and a test blocks using the shared look directly.** (2026-12-05)
+  - Source: #1050
+- **Component look is picked in Settings › Display.** (2026-12-05)
+  - Source: #1054

@@ -43,10 +43,14 @@ code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server
 - 작업 폴더가 없어지거나 git 저장소가 아니면 까닭을 보이고 앱 폴더로 물러섭니다.
 - 버전은 업데이트 번호(#PR) 하나로 부릅니다.
 ### 결정
-- 2026-11-10 업데이트 이력을 한 줄 표로 두고, 줄을 누르면 전문을 보인다(#417).
-- 2026-12-01 버전을 업데이트 번호(#PR) 하나로 통일하고 커밋마다 세던 1.n 번호를 없앤다(#906, 사용자 결정 「버전은 낱개 업데이트로」).
-- 2026-12-01 실사용 앱 폴더와 작업 폴더를 나눌 수 있게 하고, 중앙 대화 · 앱 터미널이 작업 폴더에서 시작한다(#887).
-- 2026-12-02 시작하기를 설정에서 다시 볼 수 있게 한다(#982).
+- **업데이트 이력을 한 줄 표로 두고, 줄을 누르면 전문을 보인다.** (2026-11-10)
+  - 출처: #417
+- **버전을 업데이트 번호(#PR) 하나로 통일하고 커밋마다 세던 1.n 번호를 없앤다.** (2026-12-01)
+  - 출처: #906, 사용자 결정 「버전은 낱개 업데이트로」
+- **실사용 앱 폴더와 작업 폴더를 나눌 수 있게 하고, 중앙 대화 · 앱 터미널이 작업 폴더에서 시작한다.** (2026-12-01)
+  - 출처: #887
+- **시작하기를 설정에서 다시 볼 수 있게 한다.** (2026-12-02)
+  - 출처: #982
 
 <!-- en -->
 - About the app shows the name, the current version, the GitHub source, the app folder and the work folder, the settings file, and Getting started (Show again, [First launch](#/about/home/first-run)).
@@ -77,7 +81,11 @@ code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server
 - When the work folder is gone or is not a git repository, the app shows the reason and falls back to the app folder.
 - The version is called by its update number (#PR) only.
 ### Decisions
-- 2026-11-10 The update history is a one-row table, and a row shows the full text when clicked (#417).
-- 2026-12-01 The version is the update number (#PR) only, and the 1.n number counted per commit is removed (#906, user decision "versions as single updates").
-- 2026-12-01 The live app folder and the work folder can be separate, and the central conversation and the app terminal start in the work folder (#887).
-- 2026-12-02 Getting started can be shown again from Settings (#982).
+- **The update history is a one-row table, and a row shows the full text when clicked.** (2026-11-10)
+  - Source: #417
+- **The version is the update number (#PR) only, and the 1.n number counted per commit is removed.** (2026-12-01)
+  - Source: #906, user decision "versions as single updates"
+- **The live app folder and the work folder can be separate, and the central conversation and the app terminal start in the work folder.** (2026-12-01)
+  - Source: #887
+- **Getting started can be shown again from Settings.** (2026-12-02)
+  - Source: #982

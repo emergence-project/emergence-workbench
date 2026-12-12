@@ -48,10 +48,15 @@ code:
 - 앱이 저절로 맡긴 피드백 대화 · 중앙 대화 · 정기 작업은 `confirmed`를 쓰지 못합니다. 사용자가 아직 확인하지 않은 「중앙 대화가 남긴 글」은 이 칸이 있어도 닫히지 않습니다.
 - `pnpm agent:feedback`은 받기가 부딪히면 저장소를 받기 전 그대로 돌려놓습니다.
 ### 결정
-- 2026-12-01 앱 밖 대화에서 사용자와 함께 끝낸 피드백은 승인을 다시 묻지 않고 닫는다(#898).
-- 2026-12-01 앱 밖 에이전트도 MCP 도구로 피드백 차례를 보고 맡고 처리 기록을 적는다(#926).
-- 2026-12-08 앱 밖 에이전트에게 맡음 풀기 도구(`feedback_release`)를, 앱 안 피드백 대화에 차례 목록(`feedback_turns`)을 준다(#926, 사용자 결정). 까닭: 맡음을 풀려면 셸 명령을 따로 돌려야 했고, 피드백 대화는 함께 볼 항목을 셸 없이 보지 못했다.
-- 2026-12-01 `pnpm agent:feedback`은 개인 저장소를 받을 때 합치기 커밋이 있으면 합치기로 받는다. 까닭: 늘 rebase로 받아 합치기 커밋이 쌓인 이력에서 실패하고 저장소가 rebase 도중인 채 남았다.
+- **앱 밖 대화에서 사용자와 함께 끝낸 피드백은 승인을 다시 묻지 않고 닫는다.** (2026-12-01)
+  - 출처: #898
+- **앱 밖 에이전트도 MCP 도구로 피드백 차례를 보고 맡고 처리 기록을 적는다.** (2026-12-01)
+  - 출처: #926
+- **앱 밖 에이전트에게 맡음 풀기 도구(`feedback_release`)를, 앱 안 피드백 대화에 차례 목록(`feedback_turns`)을 준다.** (2026-12-08)
+  - 까닭: 맡음을 풀려면 셸 명령을 따로 돌려야 했고, 피드백 대화는 함께 볼 항목을 셸 없이 보지 못했다.
+  - 출처: #926, 사용자 결정
+- **`pnpm agent:feedback`은 개인 저장소를 받을 때 합치기 커밋이 있으면 합치기로 받는다.** (2026-12-01)
+  - 까닭: 늘 rebase로 받아 합치기 커밋이 쌓인 이력에서 실패하고 저장소가 rebase 도중인 채 남았다.
 
 <!-- en -->
 - An agent that connects the app MCP from outside the app handles feedback with three tools instead of shell commands (12/1). `feedback_turns` lists the agent's turn, `feedback_read` shows one item in full and takes it with `take`, and `feedback_answer` has the app write the handling record. The outputs are short and fixed, and there is no permission prompt per command.
@@ -82,7 +87,12 @@ code:
 - Feedback conversations the app started on its own, the central conversation and scheduled tasks cannot write `confirmed`. Text left by the central conversation that the user has not confirmed yet does not close even with that field.
 - When its pull conflicts, `pnpm agent:feedback` puts the repository back as it was before the pull.
 ### Decisions
-- 2026-12-01 Feedback the user closed together with an agent in a conversation outside the app closes without asking for approval again (#898).
-- 2026-12-01 Agents outside the app also see the feedback turns, take items and write handling records with MCP tools (#926).
-- 2026-12-08 Agents outside the app get a release tool (`feedback_release`), and feedback conversations in the app get the turn list (`feedback_turns`) (#926, the user's decision). Why: releasing a claim needed a separate shell command, and feedback conversations could not see related items without the shell.
-- 2026-12-01 When `pnpm agent:feedback` pulls the personal repository and there are merge commits, it pulls by merge. Why: it always rebased, which failed on a history with merge commits and left the repository in the middle of a rebase.
+- **Feedback the user closed together with an agent in a conversation outside the app closes without asking for approval again.** (2026-12-01)
+  - Source: #898
+- **Agents outside the app also see the feedback turns, take items and write handling records with MCP tools.** (2026-12-01)
+  - Source: #926
+- **Agents outside the app get a release tool (`feedback_release`), and feedback conversations in the app get the turn list (`feedback_turns`).** (2026-12-08)
+  - Why: releasing a claim needed a separate shell command, and feedback conversations could not see related items without the shell.
+  - Source: #926, the user's decision
+- **When `pnpm agent:feedback` pulls the personal repository and there are merge commits, it pulls by merge.** (2026-12-01)
+  - Why: it always rebased, which failed on a history with merge commits and left the repository in the middle of a rebase.

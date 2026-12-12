@@ -43,8 +43,9 @@ code:
 - 성별을 짐작하는 아이콘은 쓰지 않습니다.
 - 추천에서 뺀 사람은 그 추천에서만 빠집니다. 사람 목록과 참고 문헌은 그대로입니다.
 ### 결정
-- 2026-10-04 사람 목록은 즐겨찾기 먼저, 그다음 가나다 순으로 놓는다.
-- 2026-11-20 사람 목록을 모든 컴퓨터가 함께 쓴다(#519).
+- **사람 목록은 즐겨찾기 먼저, 그다음 가나다 순으로 놓는다.** (2026-10-04)
+- **사람 목록을 모든 컴퓨터가 함께 쓴다.** (2026-11-20)
+  - 출처: #519
 
 <!-- en -->
 - The list puts favorites (★) first, then alphabetical order. The user can group it "All · By institution · By field"; it starts with no groups.
@@ -66,5 +67,6 @@ code:
 - Do not use icons that guess gender.
 - A person removed from the suggestions is removed only there. The list of people and the references do not change.
 ### Decisions
-- 2026-10-04 The list puts favorites first, then alphabetical order.
-- 2026-11-20 All computers share the list of people (#519).
+- **The list puts favorites first, then alphabetical order.** (2026-10-04)
+- **All computers share the list of people.** (2026-11-20)
+  - Source: #519

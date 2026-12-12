@@ -167,7 +167,7 @@ export function writeConceptBody(lib: string | undefined, id: string, body: stri
  * 머리말만 고친다 (본문 바이트는 그대로). baseHash가 지금 파일과 다르면 고치지 않는다 (바깥 수정을 덮지 않게).
  * 머리말의 다른 키와 순서는 YAML 문서로 읽어 그대로 둔다.
  */
-export function patchFrontmatter(lib: string | undefined, id: string, baseHash: string, edit: (doc: YAML.Document, body: string) => void): ConceptMd {
+export function patchFrontmatter(lib: string | undefined, id: string, baseHash: string, edit: (doc: YAML.Document, body: string) => string | void): ConceptMd {
   const file = noteFile(lib, id)
   if (!fs.existsSync(file)) throw new WorkbenchError(404, t(`개념노트가 없음: ${id}`, `No such concept note: ${id}`))
   const raw = fs.readFileSync(file, 'utf8')
@@ -176,8 +176,8 @@ export function patchFrontmatter(lib: string | undefined, id: string, baseHash: 
   const doc = YAML.parseDocument(fmText ?? '')
   if (doc.errors.length) throw new WorkbenchError(422, t('머리말을 읽지 못해 고치지 않았습니다', 'Not changed: could not read the front matter'))
   if (!YAML.isMap(doc.contents)) doc.contents = doc.createNode({}) as never
-  edit(doc, body)
-  const next = `---\n${doc.toString().replace(/\n*$/, '\n')}---\n${body}`
+  const nextBody = edit(doc, body) ?? body
+  const next = `---\n${doc.toString().replace(/\n*$/, '\n')}---\n${nextBody}`
   writeAtomic(file, next)
   return parse(id, next)
 }
@@ -229,19 +229,22 @@ export function conceptTitleOf(title: string): string {
 
 /**
  * 제목 바꾸기의 머리말 고침 (명세 58): title을 새 제목으로, 옛 제목은 aliases 끝에 더해 옛 [[링크]]가 계속 이어지게 한다.
- * 새 제목이 별칭에 있었으면 별칭에서 뺀다. 잠긴 노트는 바꾸지 않는다(423). 개념노트 경로와 노트 문서 경로(docs.ts, 명세 70)가 함께 쓴다
+ * 새 제목이 별칭에 있었으면 별칭에서 뺀다. 잠긴 노트는 바꾸지 않는다(423). 개념노트 경로와 노트 문서 경로(docs.ts, 명세 70)가 함께 쓴다.
+ * 본문 맨 앞 줄이 옛 제목의 "# 제목"이면 그 줄도 새 제목으로 바꾼 본문을 돌려준다(제목이 두 번 보이지 않게, 명세 83). 확인함이 그 본문 그대로였으면 확인함도 새 본문에 맞춘다.
+ * exact를 주면(이름 바꾸기 되돌리기) 별칭을 그것으로 그대로 둔다.
  */
-export function retitleConcept(doc: YAML.Document, id: string, next: string): void {
+export function retitleConcept(doc: YAML.Document, id: string, next: string, body: string, exact?: string[]): string | undefined {
   const meta = metaOf(doc.toJS() ?? {}, id)
   if (meta.locked) throw new WorkbenchError(423, t('잠긴 노트는 고치지 않음. 잠금을 먼저 풀어 주세요', 'Locked notes are not changed. Unlock it first'))
   const old = meta.title
-  if (old === next) return
+  if (old === next && !exact) return undefined
   const key = topicKey(next)
-  const aliases = meta.aliases.filter((a) => topicKey(a) !== key)
-  if (topicKey(old) !== key && !aliases.some((a) => topicKey(a) === topicKey(old))) aliases.push(old)
+  const aliases = exact ? exact.map((a) => a.trim()).filter((a) => a && topicKey(a) !== key) : meta.aliases.filter((a) => topicKey(a) !== key)
+  if (!exact && topicKey(old) !== key && !aliases.some((a) => topicKey(a) === topicKey(old))) aliases.push(old)
   doc.set('title', next)
   if (aliases.length) doc.set('aliases', doc.createNode(aliases))
   else doc.delete('aliases')
+  return retitleBody(doc, meta, body, old, next)
 }
 
 /**
@@ -252,10 +255,20 @@ export function assertConceptTitleFree(hit: { id: string; title: string } | null
   if (hit && hit.id !== id) throw new WorkbenchError(409, t(`「${title}」은 이미 다른 노트(${hit.title})의 이름이라 바꾸지 않았습니다`, `"${title}" is already the name of another note (${hit.title})`))
 }
 
-/** 제목 바꾸기 (명세 58). 다른 노트와 이름이 겹치는지는 부르는 쪽(색인)이 본다 */
-export function setConceptTitle(lib: string | undefined, id: string, title: string, baseHash: string): ConceptMd {
+/** 제목 바꾸기 (명세 58). 다른 노트와 이름이 겹치는지는 부르는 쪽(색인)이 본다. aliases를 주면(이름 바꾸기 되돌리기) 별칭을 그것으로 둔다 */
+export function setConceptTitle(lib: string | undefined, id: string, title: string, baseHash: string, exact?: string[]): ConceptMd {
   const next = conceptTitleOf(title)
-  return patchFrontmatter(lib, id, baseHash, (doc) => retitleConcept(doc, id, next))
+  return patchFrontmatter(lib, id, baseHash, (doc, body) => retitleConcept(doc, id, next, body, exact))
+}
+
+/** 본문 맨 앞의 "# 옛 제목" 줄을 "# 새 제목"으로. 그 줄이 없거나 다른 글이면 본문은 그대로(undefined) */
+function retitleBody(doc: YAML.Document, meta: ConceptMd['meta'], body: string, old: string, next: string): string | undefined {
+  const head = /^(\s*#[ \t]+)(.+?)([ \t]*)(\r?\n|$)/.exec(body)
+  if (!head || topicKey(head[2]!) !== topicKey(old)) return undefined
+  const out = `${head[1]}${next}${head[3]}${head[4]}${body.slice(head[0].length)}`
+  // 확인함이 바꾸기 전 본문 그대로였으면 제목 줄만 바뀐 새 본문도 확인함으로 둔다
+  if (meta.checked?.hash === bodyHash(body)) doc.set('checked', doc.createNode({ at: meta.checked.at, hash: bodyHash(out) }))
+  return out
 }
 
 // ---------- 새 개념노트 (기본 양식) ----------

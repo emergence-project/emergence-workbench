@@ -29,10 +29,14 @@ summary:
 - 대화 기록은 연구 저장소에 넣지 않습니다.
 - 단체방 · 토론은 선택 확장(실험)이고 새 설치에서 꺼져 있습니다. 그 밖의 구성요소는 본체입니다.
 ### 결정
-- 2026-10-21 에이전트 대화를 앱 안에 두고, 프로젝트마다 범위 · 잡은 파일 · 허락 카드를 단다(#229).
-- 2026-11-16 맥에 하나인 중앙 대화가 하위 대화를 열어 일을 맡긴다(#443).
-- 2026-11-20 대화 기록은 개인 저장소에 줄인 사본으로 올리고, 다른 컴퓨터에서는 읽기만 한다(#525).
-- 2026-12-02 단체방 · 토론은 실험이라 새 설치에서 꺼 둔다(#974).
+- **에이전트 대화를 앱 안에 두고, 프로젝트마다 범위 · 잡은 파일 · 허락 카드를 단다.** (2026-10-21)
+  - 출처: #229
+- **맥에 하나인 중앙 대화가 하위 대화를 열어 일을 맡긴다.** (2026-11-16)
+  - 출처: #443
+- **대화 기록은 개인 저장소에 줄인 사본으로 올리고, 다른 컴퓨터에서는 읽기만 한다.** (2026-11-20)
+  - 출처: #525
+- **단체방 · 토론은 실험이라 새 설치에서 꺼 둔다.** (2026-12-02)
+  - 출처: #974
 
 <!-- en -->
 - Conversation records live in this computer's app settings folder, `agent-chats/`, not in the research repository. Other computers get a shortened copy in `_chats/<computer>/` of the personal repository, and that copy is read-only. Format: `docs/repo-format.md` §11.
@@ -56,7 +60,11 @@ summary:
 - Conversation records do not go into the research repository.
 - Group room and debate are an optional extension (an experiment) and are off on a new install. The other components are core.
 ### Decisions
-- 2026-10-21 Agent conversations live inside the app, with scope, claimed files and permission cards per project (#229).
-- 2026-11-16 One central conversation per Mac opens sub-conversations and hands work to them (#443).
-- 2026-11-20 Conversation records go to the personal repository as a shortened copy, read-only on other computers (#525).
-- 2026-12-02 Group room and debate are an experiment, so they are off on a new install (#974).
+- **Agent conversations live inside the app, with scope, claimed files and permission cards per project.** (2026-10-21)
+  - Source: #229
+- **One central conversation per Mac opens sub-conversations and hands work to them.** (2026-11-16)
+  - Source: #443
+- **Conversation records go to the personal repository as a shortened copy, read-only on other computers.** (2026-11-20)
+  - Source: #525
+- **Group room and debate are an experiment, so they are off on a new install.** (2026-12-02)
+  - Source: #974

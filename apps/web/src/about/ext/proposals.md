@@ -24,8 +24,11 @@ code:
 - 꺼도 쌓인 보고 · 검수 파일은 남습니다.
 - 새 설치에서는 꺼진 채로 깔립니다. 그 전부터 쓰던 맥은 켜진 그대로입니다. 공개판에서는 켤 수 없습니다(「추후 배포 예정」).
 ### 결정
-- 2026-12-02 에이전트가 앱 문제를 양식으로 보고하고 검수 대화가 걸러 올리는 기능을 만든다(#960). 사용자 결정 「정해진 양식대로 보고해서 내용과 중요도, 긴급성 등을 파악하게 하고, slop으로 제시하지 않도록 모아서 단체로 점검하는 검수자도 두자」.
-- 2026-12-02 실험 기능은 새 설치에서 처음에 꺼 둔다(#974). 까닭: 공개 배포 준비.
+- **에이전트가 앱 문제를 양식으로 보고하고 검수 대화가 걸러 올리는 기능을 만든다. 사용자 결정 「정해진 양식대로 보고해서 내용과 중요도, 긴급성 등을 파악하게 하고, slop으로 제시하지 않도록 모아서 단체로 점검하는 검수자도 두자」.** (2026-12-02)
+  - 출처: #960
+- **실험 기능은 새 설치에서 처음에 꺼 둔다.** (2026-12-02)
+  - 까닭: 공개 배포 준비.
+  - 출처: #974
 
 <!-- en -->
 - Agent proposals is a built-in plugin. Its code is in `plugins/proposals/` (core, server and web), and the core calls only the two registries (server and web).
@@ -39,5 +42,8 @@ code:
 - Report and screening files already written stay when it is off.
 - A new install comes with it turned off. A Mac already in use before keeps it on. The public build cannot turn it on ("Coming later").
 ### Decisions
-- 2026-12-02 Build a feature where agents report app problems in a fixed form and a screening conversation filters them and raises them (#960). The user's decision "have them report in a fixed form so the content, importance and urgency are clear, and add a screener who checks them together so they do not come as slop".
-- 2026-12-02 Experimental features start off on a new install (#974). Why: preparing the public release.
+- **Build a feature where agents report app problems in a fixed form and a screening conversation filters them and raises them. The user's decision "have them report in a fixed form so the content, importance and urgency are clear, and add a screener who checks them together so they do not come as slop".** (2026-12-02)
+  - Source: #960
+- **Experimental features start off on a new install.** (2026-12-02)
+  - Why: preparing the public release.
+  - Source: #974

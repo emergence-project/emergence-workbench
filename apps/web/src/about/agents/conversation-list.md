@@ -52,16 +52,26 @@ code:
 - 보관은 원문을 지우지 않습니다. 결과의 정본은 PR · 노트 · 기록이고, 요약은 찾기 위한 것입니다.
 - 사용자가 바꾼 제목은 에이전트가 덮지 않습니다.
 ### 결정
-- 2026-10-28 대화는 골라서 보관하고, 보관함에서만 지운다(#303).
-- 2026-10-28 대화 제목을 바꿀 수 있다(#295).
-- 2026-11-16 끝나고 7일 손대지 않은 대화는 요약 세 줄을 남기고 압축해 보관한다(#448).
-- 2026-11-19 끝났는데 열어 보지 않은 대화를 내 차례로 세어 레일 배지 · 목록에 알린다(#457).
-- 2026-11-20 대화 목록을 상태 묶음 넷(내 차례 · 작업 중 · 대기 · 종료)으로 나눈다(#510).
-- 2026-11-20 중앙이 하위 대화가 아닌 대화도 보관하고, 다른 컴퓨터의 대화는 다음 맞추기 때 보관한다(#551).
-- 2026-11-24 에이전트가 묻고 끝낸 대화는 답할 때까지 내 차례로 둔다(#678).
-- 2026-11-27 레일 배지의 주황 수는 답할 대화만 세고, 열어 보지 않은 끝은 새 소식 점으로 보인다(#758).
-- 2026-12-02 대화 제목은 첫 답을 마칠 때 에이전트가 「무엇 · 어떤 일」 짧은 이름으로 한 번 짓는다(#986).
-- 2026-12-02 대화 줄 앞에 연 대상의 표지를 두고, 상태는 표지의 점으로 보인다(#996, 사용자 결정 안 b).
+- **대화는 골라서 보관하고, 보관함에서만 지운다.** (2026-10-28)
+  - 출처: #303
+- **대화 제목을 바꿀 수 있다.** (2026-10-28)
+  - 출처: #295
+- **끝나고 7일 손대지 않은 대화는 요약 세 줄을 남기고 압축해 보관한다.** (2026-11-16)
+  - 출처: #448
+- **끝났는데 열어 보지 않은 대화를 내 차례로 세어 레일 배지 · 목록에 알린다.** (2026-11-19)
+  - 출처: #457
+- **대화 목록을 상태 묶음 넷(내 차례 · 작업 중 · 대기 · 종료)으로 나눈다.** (2026-11-20)
+  - 출처: #510
+- **중앙이 하위 대화가 아닌 대화도 보관하고, 다른 컴퓨터의 대화는 다음 맞추기 때 보관한다.** (2026-11-20)
+  - 출처: #551
+- **에이전트가 묻고 끝낸 대화는 답할 때까지 내 차례로 둔다.** (2026-11-24)
+  - 출처: #678
+- **레일 배지의 주황 수는 답할 대화만 세고, 열어 보지 않은 끝은 새 소식 점으로 보인다.** (2026-11-27)
+  - 출처: #758
+- **대화 제목은 첫 답을 마칠 때 에이전트가 「무엇 · 어떤 일」 짧은 이름으로 한 번 짓는다.** (2026-12-02)
+  - 출처: #986
+- **대화 줄 앞에 연 대상의 표지를 두고, 상태는 표지의 점으로 보인다.** (2026-12-02)
+  - 출처: #996, 사용자 결정 안 b
 
 <!-- en -->
 - **Groups**: in the agent list, conversations below Central are grouped by who moves next: **Your turn** (permission, plan approval, error, a finish the user has not opened), **Working**, **Queued** (waiting because the number running at once is full, "Queued nth" in start order) and **Done**. Empty groups are hidden, and Done starts folded. The state names are "Working", "Queued" and "Done" across the app. The conversation list inside a project is one list without groups, in the order the user's to answer → running → the rest (12/2; the only exception to the design rule "one list without groups" is the status groups of the agent list).
@@ -92,13 +102,23 @@ code:
 - Archiving never deletes the full conversation. The results live in pull requests, notes and records; the summary is for finding them.
 - A title the user changed is never overwritten by the agent.
 ### Decisions
-- 2026-10-28 The user picks conversations to archive, and delete only from the archive (#303).
-- 2026-10-28 Conversations can be renamed (#295).
-- 2026-11-16 A conversation untouched for 7 days after it ends is compressed and archived with a three-line summary (#448).
-- 2026-11-19 A finished conversation the user has not opened counts toward Your turn in the rail badge and the list (#457).
-- 2026-11-20 The conversation list has four status groups (Your turn, Working, Queued, Done) (#510).
-- 2026-11-20 Central also archives conversations that are not sub-conversations, and other computers archive theirs at the next sync (#551).
-- 2026-11-24 A conversation where the agent ended by asking the user stays in Your turn until the user answers (#678).
-- 2026-11-27 The rail badge's orange number counts only conversations to answer; finishes the user has not opened show as a new-news dot (#758).
-- 2026-12-02 When the first answer ends, the agent names the conversation once with a short "what · which work" name (#986).
-- 2026-12-02 Each row starts with the mark of the target it was opened in, and the state shows as a dot on that mark (#996, user decision option b).
+- **The user picks conversations to archive, and delete only from the archive.** (2026-10-28)
+  - Source: #303
+- **Conversations can be renamed.** (2026-10-28)
+  - Source: #295
+- **A conversation untouched for 7 days after it ends is compressed and archived with a three-line summary.** (2026-11-16)
+  - Source: #448
+- **A finished conversation the user has not opened counts toward Your turn in the rail badge and the list.** (2026-11-19)
+  - Source: #457
+- **The conversation list has four status groups (Your turn, Working, Queued, Done).** (2026-11-20)
+  - Source: #510
+- **Central also archives conversations that are not sub-conversations, and other computers archive theirs at the next sync.** (2026-11-20)
+  - Source: #551
+- **A conversation where the agent ended by asking the user stays in Your turn until the user answers.** (2026-11-24)
+  - Source: #678
+- **The rail badge's orange number counts only conversations to answer; finishes the user has not opened show as a new-news dot.** (2026-11-27)
+  - Source: #758
+- **When the first answer ends, the agent names the conversation once with a short "what · which work" name.** (2026-12-02)
+  - Source: #986
+- **Each row starts with the mark of the target it was opened in, and the state shows as a dot on that mark.** (2026-12-02)
+  - Source: #996, user decision option b

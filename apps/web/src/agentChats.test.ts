@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commentMessage } from './AgentChanges'
 import { effortsOf, notifyWhy, fitEffort, modelName } from './AgentChats'
+import { answerCount } from './AgentChatParts'
 import { tokensName } from './agentTokens'
 import { answerText, chatLog, procName, procSummary, stepsSummary } from './WorkLog'
 import { menuAt, nextTrust, sideQuestion, trustOf } from './ChatComposer'
@@ -156,6 +157,14 @@ describe('새 대화의 에이전트', () => {
     expect(readyAgent('claude-code', undefined)).toBeUndefined()
     expect(readyAgent('claude-code', [k('claude-code', false), k('codex', false)])).toBeUndefined()
   })
+  it('깔렸지만 로그인하지 않았으면 로그인한 것이 확실한 다른 에이전트로 (12/12, 명세 85)', () => {
+    // 앱에 딸려 온 Claude는 로그인하지 않았고 Gemini 키만 넣은 컴퓨터
+    expect(readyAgent('claude-code', [k('claude-code', true, false), k('codex', false), k('gemini', true, true)])).toBe('gemini')
+    // 다른 것도 로그인을 모르거나 안 했으면 그대로
+    expect(readyAgent('claude-code', [k('claude-code', true, false), k('codex', true), k('gemini', true, false)])).toBeUndefined()
+    // 로그인을 모르면 그대로 (11/8과 같음)
+    expect(readyAgent('codex', [k('claude-code', true, true), k('codex', true)])).toBeUndefined()
+  })
 })
 
 describe('모델과 생각 깊이 나누기 (11/9 11:07)', () => {
@@ -185,5 +194,21 @@ describe('모델과 생각 깊이 나누기 (11/9 11:07)', () => {
     const f = modelFamilies([{ value: 'opus', name: 'Opus 5.5', desc: '' }])
     expect(f[0]!.variants).toEqual([])
     expect(pickFamily(f[0]!, 'high')).toBe('opus')
+  })
+})
+
+describe('사이드바 에이전트 줄의 수 (명세 59)', () => {
+  it('이 프로젝트에서 답할 대화만 센다: 허락 · 계획을 기다리거나 에이전트가 물음, 보관한 것과 다른 프로젝트는 빼고', () => {
+    const list = [
+      { rid: 'p', state: 'waiting' as const, archived: false },
+      { rid: 'p', state: 'idle' as const, archived: false, wait: 'plan' as const },
+      { rid: 'p', state: 'idle' as const, archived: false, asks: true },
+      { rid: 'p', state: 'idle' as const, archived: false },
+      { rid: 'p', state: 'waiting' as const, archived: true },
+      { rid: 'q', state: 'waiting' as const, archived: false, scope: { also: ['p'] } },
+    ]
+    expect(answerCount(list, 'p')).toBe(3)
+    expect(answerCount(list, 'q')).toBe(1)
+    expect(answerCount(undefined, 'p')).toBe(0)
   })
 })

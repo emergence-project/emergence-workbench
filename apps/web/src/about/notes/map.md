@@ -36,7 +36,8 @@ code:
 ### 지킬 것
 - 지도에 보이는 노트는 진술의 `proofs:`가 정합니다.
 ### 결정
-- 2026-10-08 지도는 자유 배치 그래프를 쓰지 않는다(0.1.0부터). 까닭: 자유 배치 그래프는 증명 구조를 읽는 데 덜 도움이 된다.
+- **지도는 자유 배치 그래프를 쓰지 않는다(0.1.0부터).** (2026-10-08)
+  - 까닭: 자유 배치 그래프는 증명 구조를 읽는 데 덜 도움이 된다.
 
 <!-- en -->
 - Click "View map" on the manuscript screen to open the map. The map has a focus view and a list.
@@ -59,4 +60,5 @@ code:
 ### Keep
 - The `proofs:` of a statement decides which notes the map shows.
 ### Decisions
-- 2026-10-08 The map does not use a free-layout graph (since 0.1.0). Reason: a free-layout graph helps less to read the structure of a proof.
+- **The map does not use a free-layout graph (since 0.1.0).** (2026-10-08)
+  - Why: a free-layout graph helps less to read the structure of a proof.
