@@ -51,15 +51,23 @@ export function useAgentKinds() {
   return useQuery({ queryKey: qk.agentKinds, queryFn: agentChatsApi.agents, staleTime: 5 * 60_000 }).data
 }
 /**
- * 고른 에이전트를 바꿔야 하면 바꿀 에이전트: 고른 것이 이 컴퓨터에 없을 때만, 깔리고 로그인한 첫째(로그인을 모르면 깔린 첫째).
+ * 고른 에이전트를 바꿔야 하면 바꿀 에이전트.
+ * - 고른 것이 이 컴퓨터에 없으면: 깔리고 로그인한 첫째(로그인을 모르면 깔린 첫째).
+ * - 깔렸지만 로그인하지 않았으면(12/12, 명세 85): 로그인한 것이 확실한 다른 에이전트가 있을 때만 그것으로. 예: Claude는 앱에 딸려 오지만 로그인하지 않았고 Gemini 키만 넣은 컴퓨터.
  * 목록을 아직 못 받았거나 바꿀 것이 없으면 undefined
  */
 export function readyAgent(now: string, kinds: { id: AgentKind; installed: boolean; login?: boolean }[] | undefined): AgentKind | undefined {
   if (!kinds) return undefined
-  if (kinds.find((k) => k.id === agentOf(now))?.installed !== false) return undefined
+  const mine = kinds.find((k) => k.id === agentOf(now))
+  if (!mine) return undefined
+  if (mine.installed && mine.login === false) return kinds.find((k) => k.id !== mine.id && k.installed && k.login === true)?.id
+  if (mine.installed) return undefined
   const pick = kinds.find((k) => k.installed && k.login !== false) ?? kinds.find((k) => k.installed)
-  return pick && pick.id !== agentOf(now) ? pick.id : undefined
+  return pick && pick.id !== mine.id ? pick.id : undefined
 }
+/** 이 브라우저가 기억하는 입력란의 에이전트 (없으면 undefined: 설정 › 대화 기본 설정의 기본 에이전트를 따른다) */
+export const AGENT_PICK_KEY = 'rw-agent-settings'
+export const rememberAgent = (a: AgentKind) => store.set(AGENT_PICK_KEY, { agent: a })
 /** 모델 이름: 기본은 실제로 도는 모델을 붙여 "기본 (Opus 5.5)", 목록에 없는 id는 그대로 */
 export function modelName(value: ChatModel, list: ModelChoice[]): string {
   const m = list.find((x) => x.value === value)
@@ -140,7 +148,6 @@ export function AgentChoices({ agent, fixed, onPick }: { agent: string; fixed?: 
 /** 에이전트를 바꿀 때 함께 바꾸는 것: 모델 · 생각 깊이는 기본으로, 계획은 Claude만 되니 묻기로 */
 export const agentSwitch = (a: AgentKind, trust: Settings['trust']): Partial<Settings> => ({ agent: a, model: a === 'claude-code' ? CLAUDE_START_MODEL : 'default', effort: 'medium', ...(a !== 'claude-code' && trust === 'plan' && { trust: 'ask' as const }) })
 
-const SETTINGS_KEY = 'rw-agent-settings'
 /** 새 대화의 처음 값이 쓰는 설정 (대화가 도는 컴퓨터의 값): 에이전트 상한(per)과 대화 종류별 값(kinds) */
 export function useStartKinds(): Pick<AgentSettings, 'per' | 'kinds'> | undefined {
   const s = useAgentPrefs()
@@ -153,17 +160,19 @@ export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
  * 새 대화의 설정 (권한 · 모델 · 생각 깊이 · 에이전트). kind = 이 입력란이 여는 대화 종류 (프로젝트 대화 · 앱 고치기).
  * 보이는 값은 설정 › 대화 종류별 설정의 그 종류 값이고(서버를 쓰면 서버의 값), 입력란에서 바꾼 칸만 직접 고른 것으로 보낸다(body).
  * 12/1 전에는 설정 값을 입력란에 한 번 심고 늘 보내서 서버가 「직접 고름」을 가를 수 없었고, 모델 · 노력은 이 브라우저의 마지막 값이 셋째 출처였다.
- * 에이전트만 이 브라우저에 기억한다. 고른 에이전트가 이 컴퓨터에 없으면 깔리고 로그인한 첫째로 (11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다)
+ * 에이전트만 이 브라우저에 기억한다. 기억한 것이 없으면 설정 › 대화 기본 설정의 기본 에이전트(12/12, 명세 85), 그것도 없으면 Claude.
+ * 고른 에이전트가 이 컴퓨터에 없거나 로그인하지 않았으면 쓸 수 있는 것으로 바꾼다(readyAgent, 11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다)
  */
 export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
-  const [agent, setAgent] = useState<string>(() => store.get(SETTINGS_KEY, 'claude-code', (v) => str(obj(v)?.agent)))
+  const [kept, setAgent] = useState<string | undefined>(() => store.get<string | undefined>(AGENT_PICK_KEY, undefined, (v) => str(obj(v)?.agent)))
   const [picked, setPicked] = useState<Picked>({})
   // 보이는 값 = 그 대화가 도는 컴퓨터의 값: 서버에서 돌면 서버 값(theirs), 「이 맥」이면 이 맥 값(맞춘 맥은 서버 값과 같게 맞춰 둔다, routes/settings.ts)
   const server = useStartKinds(), mine = useAgentPrefs()
+  const agent = kept ?? mine?.agent ?? 'claude-code'
   const start = here ? mine : server
   const per = start?.per
   const ready = readyAgent(agent, useAgentKinds())
-  const pickAgent = (a: string) => { setAgent(a); setPicked({}); store.set(SETTINGS_KEY, { agent: a }) }
+  const pickAgent = (a: string) => { setAgent(a); setPicked({}); rememberAgent(agentOf(a)) }
   useEffect(() => { if (ready) { setAgent(ready); setPicked({}) } }, [ready])
   // Codex · Gemini는 「기본 모델」 대신 그 에이전트가 지금 쓰는 모델을 보인다 (11/20). 보내지는 않는다
   const models = useModels(agent)

@@ -221,7 +221,9 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
               <FeedbackText e={e} onChanged={(text, kind) => setEntries((prev) => text === null ? prev.filter((x) => x !== e) : prev.map((x) => (x === e ? { ...x, text, ...(kind && { kind }) } : x)))} />
             </div>
           ))}
-          <p className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{t('지난 피드백과 반영 여부는 레일의 피드백에서 봅니다. 파일: 개인 저장소의 feedback/', 'See past feedback and whether it was applied under Feedback in the rail. Files: feedback/ in your personal repository')}</p>
+          <p className="muted" style={{ fontSize: 'var(--fs-xs)' }}>{publishable
+            ? t('지난 피드백과 반영 여부는 레일의 피드백에서 봅니다. 파일: 개인 저장소의 feedback/', 'See past feedback and whether it was applied under Feedback in the rail. Files: feedback/ in your personal repository')
+            : t('지난 피드백과 반영 여부는 레일의 피드백에서 봅니다. 파일: 이 컴퓨터의 설정 폴더 feedback/', "See past feedback and whether it was applied under Feedback in the rail. Files: feedback/ in this computer's settings folder")}</p>
         </div>
       )}
     </>

@@ -157,6 +157,14 @@ describe('새 대화의 에이전트', () => {
     expect(readyAgent('claude-code', undefined)).toBeUndefined()
     expect(readyAgent('claude-code', [k('claude-code', false), k('codex', false)])).toBeUndefined()
   })
+  it('깔렸지만 로그인하지 않았으면 로그인한 것이 확실한 다른 에이전트로 (12/12, 명세 85)', () => {
+    // 앱에 딸려 온 Claude는 로그인하지 않았고 Gemini 키만 넣은 컴퓨터
+    expect(readyAgent('claude-code', [k('claude-code', true, false), k('codex', false), k('gemini', true, true)])).toBe('gemini')
+    // 다른 것도 로그인을 모르거나 안 했으면 그대로
+    expect(readyAgent('claude-code', [k('claude-code', true, false), k('codex', true), k('gemini', true, false)])).toBeUndefined()
+    // 로그인을 모르면 그대로 (11/8과 같음)
+    expect(readyAgent('codex', [k('claude-code', true, true), k('codex', true)])).toBeUndefined()
+  })
 })
 
 describe('모델과 생각 깊이 나누기 (11/9 11:07)', () => {

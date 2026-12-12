@@ -7,6 +7,8 @@
  * Codex는 앱의 연결부(설치 파일로 깐 앱은 앱 안 vendor/codex-acp, 저장소에서 도는 앱은 설정 폴더에 받은 것, codexAcp.ts)를
  * 앱의 node로 띄우고, 앱이 쓰는 codex(설정 › 에이전트 › 계정 Codex 「이 컴퓨터」 줄의 「ChatGPT로 연결」, codexCli.ts)를 CODEX_PATH로 넘긴다.
  * 그래서 어느 앱이든 「ChatGPT로 연결」 하나로 묻기와 대화가 같은 codex · 같은 로그인을 쓴다 (11/8 "장점만 취하자"). npm은 필요 없다.
+ * Gemini는 설정 › 에이전트 › 계정의 API 키에 넣은 Gemini 키가 있으면 그 키로 띄운다 (12/12 사용자 "구독 로그인은 claude외에 대중적인 로그인으로도").
+ * Gemini CLI 약관은 다른 앱이 Gemini CLI의 구글 로그인(OAuth)을 쓰는 것을 막으므로, 앱은 키를 권한다 (geminiKeyEnv).
  */
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -17,6 +19,8 @@ import { claudeEnv, claudeExecutable, claudeInstalled, pathDirs, withPath } from
 import { claudeAccount, codexAccount } from './agentAccounts.js'
 import { codexAcpJs } from './codexAcp.js'
 import { codexBin, codexLoggedIn } from './codexCli.js'
+import { readAiKeys } from './aiKey.js'
+import { writeAtomic } from './fsutil.js'
 
 export interface AcpSpec {
   id: Exclude<AgentKind, 'claude-code'>
@@ -80,6 +84,25 @@ export function spawnTarget(bin: string): { file: string; shell: boolean } {
   return /\.cmd$/i.test(bin) ? { file: `"${bin}"`, shell: true } : { file: bin, shell: false }
 }
 
+/** Gemini CLI가 앱이 띄울 때만 읽는 시스템 설정 (사용자의 ~/.gemini/settings.json은 그대로 둔다) */
+const GEMINI_SETTINGS = 'gemini-system-settings.json'
+
+/**
+ * 앱에 넣은 Gemini 키로 gemini를 띄우는 환경 (키가 없으면 undefined).
+ * 시스템 설정 파일(GEMINI_CLI_SYSTEM_SETTINGS_PATH)이 사용자 설정보다 앞서므로, 터미널의 로그인 방식(구글 로그인 등)을 바꾸지 않고 이 프로세스만 키로 돈다.
+ * ACP의 authenticate를 부르지 않는 까닭: Gemini CLI가 고른 방식을 사용자 설정에 적고, 방식이 바뀌면 터미널의 구글 로그인 파일을 지운다.
+ * 키가 gemini가 돌리는 명령으로 새지 않게 환경 변수 가리기를 켜고 GEMINI_API_KEY를 막는다.
+ */
+export function geminiKeyEnv(configDir: string | undefined): Record<string, string> | undefined {
+  const key = configDir ? readAiKeys(configDir).keys.gemini : undefined
+  if (!configDir || !key) return undefined
+  const file = path.join(configDir, GEMINI_SETTINGS)
+  const settings = { security: { auth: { selectedType: 'gemini-api-key' }, environmentVariableRedaction: { enabled: true, blocked: ['GEMINI_API_KEY'] } } }
+  const text = JSON.stringify(settings, null, 2) + '\n'
+  try { if (fs.readFileSync(file, 'utf8') !== text) throw new Error('changed') } catch { fs.mkdirSync(configDir, { recursive: true }); writeAtomic(file, text) }
+  return { GEMINI_API_KEY: key, GEMINI_CLI_SYSTEM_SETTINGS_PATH: file }
+}
+
 /** 에이전트를 띄우는 명령: 실행 파일 · 인자 · 셸 여부 · 더할 환경 */
 export interface AcpCommand { file: string; args: string[]; shell: boolean; env?: Record<string, string>; bundled?: true }
 
@@ -94,7 +117,8 @@ export function acpCommand(spec: AcpSpec, configDir?: string): AcpCommand | unde
     if (js && codex) return { file: process.execPath, args: [js], shell: false, env: { CODEX_PATH: codex }, bundled: true }
   }
   const bin = acpBin(spec)
-  return bin ? { ...spawnTarget(bin), args: spec.args } : undefined
+  const env = spec.id === 'gemini' ? geminiKeyEnv(configDir) : undefined
+  return bin ? { ...spawnTarget(bin), args: spec.args, ...(env && { env }) } : undefined
 }
 
 /** 에이전트 프로세스의 환경: PATH에 npm 전역 폴더까지 (codex-acp · gemini가 node를 찾게) */
@@ -112,6 +136,7 @@ function versionOf(cmd: { file: string; args?: string[]; shell: boolean }): stri
  * 설정 › 에이전트와 모델 메뉴: 이 컴퓨터에서 맡길 수 있는 에이전트 (버전은 5초 안에 답할 때만).
  * Claude는 Agent SDK에 든 것(저장소에서 돌 때)이나 이 컴퓨터에 깐 claude가 있을 때만 installed (설치 파일로 깐 앱에는 없을 수 있다).
  * bundled = Codex를 앱이 맡는다(설정 폴더를 알 때): 깔 명령 대신 「ChatGPT로 연결」이 그 자리이고, 로그인은 묻기와 같은 codex로 본다
+ * key = Gemini가 앱에 넣은 API 키로 돈다 (geminiKeyEnv). 키가 있으면 로그인한 것으로 본다
  */
 export function agentsHere(home = os.homedir(), configDir?: string): ChatAgents['agents'] {
   const claude = claudeExecutable()
@@ -119,12 +144,13 @@ export function agentsHere(home = os.homedir(), configDir?: string): ChatAgents[
   for (const spec of Object.values(ACP_AGENTS)) {
     const cmd = acpCommand(spec, configDir)
     const own = spec.id === 'codex' && !process.env[spec.envBin] && !!configDir
-    const login = own
+    const key = spec.id === 'gemini' && !!configDir && !!readAiKeys(configDir).keys.gemini
+    const login = key || (own
       ? codexLoggedIn(configDir ? codexBin(configDir) : undefined)
-      : spec.loginFiles.some((f) => fs.existsSync(path.join(home, f))) || spec.loginEnv.some((k) => !!process.env[k])
+      : spec.loginFiles.some((f) => fs.existsSync(path.join(home, f))) || spec.loginEnv.some((k) => !!process.env[k]))
     const version = cmd ? versionOf(cmd.bundled ? cmd : { ...cmd, args: [] }) : undefined
     // 앱이 맡는 Codex는 codex만 있으면 깔린 것: 연결부는 대화를 열 때 받는다 (codexAcp.ts의 ensureCodexAcp)
-    out.push({ id: spec.id, name: spec.name, installed: !!cmd || (own && !!configDir && !!codexBin(configDir)), ...(version && { version }), login, ...(own ? { bundled: true } : !cmd && { install: spec.install }), ...(spec.id === 'codex' && login && codexAccount(home)) })
+    out.push({ id: spec.id, name: spec.name, installed: !!cmd || (own && !!configDir && !!codexBin(configDir)), ...(version && { version }), login, ...(own ? { bundled: true } : !cmd && { install: spec.install }), ...(key && { key: true }), ...(spec.id === 'codex' && login && codexAccount(home)) })
   }
   return out
 }
