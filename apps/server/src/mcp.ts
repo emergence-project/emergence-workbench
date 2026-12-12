@@ -14,7 +14,7 @@ import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { registerChatTools } from './mcpChats.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
-import type { UnsummarizedCites } from '@rw/core/contract/papers'
+import { UnsummarizedCites } from '@rw/core/contract/papers'
 import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
 import { connOf, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
@@ -236,7 +236,8 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     if (section || full) return text(md)
     // 요약에는 정리하지 않은 인용 수를 한 줄 덧붙인다 (명세 87)
     const c = await get(base, f, `/api/researches/${enc(rid)}/citations/unsummarized`)
-    const items = c.ok ? (c.body as UnsummarizedCites).items : []
+    const parsed = c.ok ? UnsummarizedCites.safeParse(c.body) : undefined
+    const items = parsed?.success ? parsed.data.items : []
     return text(items.length ? `${md.trimEnd()}\n\n${unsummarizedLine(items)}\n` : md)
   })
 

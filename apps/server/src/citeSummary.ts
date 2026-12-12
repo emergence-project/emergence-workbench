@@ -40,7 +40,7 @@ export function paperNoteKeys(lib: string | undefined): string[] {
 export function conceptCiteKeys(lib: string | undefined, index: ConceptIndex | null): string[] {
   if (index) {
     index.refresh()
-    return (index.db.prepare('SELECT DISTINCT key FROM cites').all() as { key: string }[]).map((r) => r.key)
+    return index.db.prepare('SELECT DISTINCT key FROM cites').all().map((r) => String(r.key))
   }
   return [...new Set(listConceptMd(lib).flatMap((n) => [...n.meta.sources, ...inlineCites(n.body)]))]
 }
