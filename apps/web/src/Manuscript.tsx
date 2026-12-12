@@ -15,6 +15,7 @@ import { NoteHead, NoteTitleInput, type ToolbarItem, type ToolbarSave } from './
 import { NoteScreen } from './NoteScreenFrame'
 import { latexSections, sectionAtLine } from './noteScreen'
 import { TRASH_DAYS, trashNoteWithUndo } from './Topics'
+import { useDocTools } from './docTools'
 import { CompileSettings, ExportLink, groupOf, savedLatexChoice } from './NoteExport'
 import { MarkdownNoteBody } from './MarkdownNote'
 import { NOTE_KIND_LABEL } from './NewNote'
@@ -104,9 +105,11 @@ function useMsPdf(key: string, info: ManuscriptInfo | null) {
 }
 
 /** ⋯ 메뉴의 공통 항목: PDF 보기 · 내보내기 · 파일 다시 읽기 · Finder에서 보기 · 지우기 */
-function partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen, exOpen, reload }: {
+function partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen, exOpen, reload, docMenu }: {
   rid: string; rapi: ResearchApi; info: ManuscriptInfo | null; file: string; row?: NoteRow | null; onShowPdf?(): void; onSaved(m: string, action?: FlashAction): void; onChanged?(): void
   csOpen(): void; exOpen(): void; reload(): void
+  /** 마크다운 노트: 개념노트와 같은 문서 도구(잠그기 · Finder · 지우기, docTools.tsx)가 끝의 항목을 맡는다 (명세 70) */
+  docMenu?: ToolbarItem[]
 }): ToolbarItem[] {
   const note = !!info && info.kind !== 'paper' && info.main === file
   return [
@@ -114,8 +117,9 @@ function partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, c
     ...(onShowPdf ? [{ label: t('PDF 보기', 'View PDF'), ui: 'PDF 보기', tip: t('지난번 컴파일한 PDF를 옆 패널에 엽니다', 'Opens the last compiled PDF in the other pane'), onClick: onShowPdf, disabled: !info?.hasPdf }] : []),
     ...(info ? [{ label: t('내보내기…', 'Export…'), ui: '노트 내보내기', tip: t('그대로 컴파일되는 LaTeX 폴더(zip)로 받습니다', 'Download as a LaTeX folder (zip) that compiles as is'), onClick: exOpen }] : []),
     { label: t('파일 다시 읽기', 'Reload file'), ui: '파일 다시 읽기', tip: t('파일을 다시 읽습니다. 이 화면에서 저장하지 않은 고침은 버립니다', 'Reads the file again. Unsaved edits on this screen are discarded'), onClick: reload },
-    ...(row ? [{ label: revealLabel(), ui: 'Finder에서 보기', onClick: () => { notesApi(rid).reveal(row.file).catch((e: Error) => onSaved(e.message)) } }] : []),
-    ...(note && info ? [{ label: t('삭제', 'Delete'), ui: '노트 지우기', danger: true, tip: t(`${TRASH_DAYS}일 보관 뒤 지웁니다`, `Kept for ${TRASH_DAYS} days, then deleted`), onClick: () => void trashNoteWithUndo(rapi, info, () => onChanged?.(), onSaved) }] : []),
+    ...(docMenu ?? []),
+    ...(!docMenu && row ? [{ label: revealLabel(), ui: 'Finder에서 보기', onClick: () => { notesApi(rid).reveal(row.file).catch((e: Error) => onSaved(e.message)) } }] : []),
+    ...(!docMenu && note && info ? [{ label: t('삭제', 'Delete'), ui: '노트 지우기', danger: true, tip: t(`${TRASH_DAYS}일 보관 뒤 지웁니다`, `Kept for ${TRASH_DAYS} days, then deleted`), onClick: () => void trashNoteWithUndo(rapi, info, () => onChanged?.(), onSaved) }] : []),
   ]
 }
 
@@ -181,10 +185,13 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
 
   const saveNow = edit.saveNow
   const onDraft = useCallback((full: string) => saver.edit(full), [saver])
-  const startEdit = () => edit.start(row?.title ?? info?.name ?? '')
+  // 잠금 · 이름 · Finder · 지우기는 개념노트와 같은 문서 도구 (명세 70)
+  const tools = useDocTools({ rid, doc: row?.file === file ? file : null, stamp: row?.hash, onSaved, onChanged })
+  const startEdit = async () => { if (await tools.beginEdit()) edit.start(row?.title ?? info?.name ?? '') }
   const finish = () => edit.finish(async (draft) => {
     setText(saver.text)
-    if (await commitTitle(rid, row, draft, onSaved)) onChanged?.()
+    await tools.rename(draft)
+    await tools.endEdit()
   })
   const reload = () => { edit.setEditing(false); void load(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.')).catch((e: Error) => setNotice(e.message)) }
   const compile = async () => {
@@ -201,12 +208,12 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     <NoteScreen ui="원고 장" className="md-note" notice={notice} onCloseNotice={() => setNotice(null)} tocOwner={tocOwner}
       toolbar={{
         title: editing && row ? <NoteTitleInput title={title} draft={titleDraft ?? title} onDraft={setTitleDraft} /> : undefined,
-        status: <ResearchNoteStatus row={row} rapi={rapi} onSaved={onSaved} onChanged={onChanged} />, save, savedAt: edit.savedAt, pdfNote: pdfShortNote(ms.manuscriptPdf), editing,
+        status: <><ResearchNoteStatus row={row} rapi={rapi} onSaved={onSaved} onChanged={onChanged} />{tools.lockTag}</>, save, savedAt: edit.savedAt, pdfNote: pdfShortNote(ms.manuscriptPdf), editing,
         saveAction: edit.saveAction(reload),
         view, onView: edit.setView,
-        onEdit: startEdit, editDisabled: text === null || conflict, onDone: () => void finish(),
+        onEdit: () => void startEdit(), editDisabled: text === null || conflict || tools.busy, onDone: () => void finish(),
         onCompile: () => void compile(), compiling: ms.compiling, compileDisabled: !info || text === null || conflict, compileTip: t(`컴파일 — ${title}`, `Compile: ${title}`), compileUi: '원고 컴파일',
-        menu: partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload }),
+        menu: partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload, docMenu: row?.file === file ? tools.menu : undefined }),
         anchors: info && <>
           {cs && <CompileSettings rid={rid} ms={info} control={{ open: cs, setOpen: setCs }} disabled={ms.compiling || text === null} onCompile={() => void compile()} />}
           {ex && <ExportLink rid={rid} ms={info} control={{ open: ex, setOpen: setEx }} />}

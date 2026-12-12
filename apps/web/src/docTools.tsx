@@ -1,0 +1,115 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ConflictError, docsApi, type NoteDoc } from './api'
+import { askConfirm } from './askText'
+import type { FlashAction } from './flash'
+import type { ToolbarItem } from './NoteToolbar'
+import { Tag } from './parts/Tag'
+import { TRASH_DAYS } from './Topics'
+import { eulReul, josa, plural, revealLabel, t } from './i18n'
+
+/**
+ * 노트 문서 도구 (명세 70): 개념노트와 프로젝트 마크다운 노트가 같은 코드로 하는 일.
+ * 잠금(연필을 누르면 고치는 동안만 풀림) · 이름 바꾸기 · Finder에서 보기 · 지우기(링크한 노트 수를 먼저 보이고, 되돌리기).
+ * 서버의 한 경로(/api/researches/:rid/docs/*)를 부른다. stamp가 바뀌면(노트 파일 · 머리말이 바뀜) 다시 읽는다.
+ */
+export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
+  rid: string
+  /** 개념노트 id 또는 노트 본문 파일. 없으면(아직 읽는 중) 아무것도 하지 않는다 */
+  doc: string | null | undefined
+  /** 바뀌면 다시 읽는다 (화면이 가진 hash) */
+  stamp?: string
+  onSaved(msg: string, action?: FlashAction): void
+  onChanged?(): void
+  /** 지운 뒤 (화면을 닫거나 목록으로) */
+  onGone?(): void
+}) {
+  const [d, setD] = useState<NoteDoc | null>(null)
+  const [busy, setBusy] = useState(false)
+  /** 고치려고 잠시 풀었다: 편집 완료 때 다시 잠근다 */
+  const relock = useRef(false)
+  const api = docsApi(rid)
+  const reload = useCallback(async (): Promise<NoteDoc | null> => {
+    if (!doc) return null
+    try { const n = await docsApi(rid).read(doc); setD(n); return n } catch { setD(null); return null }
+  }, [rid, doc])
+  useEffect(() => { void reload() }, [reload, stamp])
+  useEffect(() => { relock.current = false }, [rid, doc])
+
+  const head = async (patch: Parameters<typeof api.setHead>[1], base = d): Promise<NoteDoc | null> => {
+    if (!doc || !base) return null
+    setBusy(true)
+    try {
+      const next = await api.setHead(base.doc, patch, base.headHash)
+      setD(next); onChanged?.()
+      return next
+    } catch (e) {
+      onSaved(e instanceof ConflictError ? t('다른 곳에서 노트가 바뀌어 고치지 않았습니다. 다시 해 주세요.', 'Not changed: the note changed elsewhere. Try again.') : (e as Error).message)
+      void reload()
+      return null
+    } finally { setBusy(false) }
+  }
+
+  const setLocked = async (on: boolean) => {
+    if (await head({ locked: on })) onSaved(on ? t('수정을 잠갔습니다', 'Editing locked') : t('잠금을 풀었습니다', 'Unlocked'))
+  }
+
+  /** 고치기를 시작할 때: 잠긴 노트면 고치는 동안만 푼다. 풀지 못하면 false */
+  const beginEdit = async (): Promise<boolean> => {
+    const n = d ?? await reload()
+    if (!n?.locked) return true
+    if (!await head({ locked: false }, n)) return false
+    relock.current = true
+    onSaved(t('고치는 동안 잠금을 풀었습니다. 편집 완료 때 다시 잠급니다', 'Unlocked while you edit. It locks again when you click Done'))
+    return true
+  }
+  /** 편집 완료 뒤: 잠시 푼 노트를 다시 잠근다 (저장 결과가 오기 전일 수 있어 다시 읽고 잠근다) */
+  const endEdit = async (): Promise<void> => {
+    if (!relock.current) return
+    relock.current = false
+    const n = await reload()
+    if (n && await head({ locked: true }, n)) onSaved(t('다시 잠갔습니다', 'Locked again'))
+  }
+
+  /** 이름 바꾸기. 바꿨으면 새 노트(프로젝트 노트는 폴더가 옮겨 doc이 바뀔 수 있다) */
+  const rename = async (draft: string | null): Promise<NoteDoc | null> => {
+    const name = draft?.replace(/\s+/g, ' ').trim()
+    if (!d || !name || name === d.title) return null
+    const next = await head({ title: name })
+    if (next) onSaved(t(`이름을 "${name}"${josa(name, '로')} 바꿨습니다`, `Renamed to "${name}"`))
+    return next
+  }
+
+  const remove = async () => {
+    if (!d) return
+    const links = await api.backlinks(d.doc).catch(() => 0)
+    const ok = await askConfirm({
+      title: t(`"${d.title}"${eulReul(d.title)} 지울까요?`, `Delete "${d.title}"?`),
+      hint: [links > 0 ? t(`다른 노트 ${links}개가 이 노트를 링크합니다. 그 링크는 노트 없는 링크가 됩니다.`, `${plural(links, 'other note')} link to this note. Those links will point to no note.`) : '',
+        t(`${TRASH_DAYS}일 보관한 뒤 지웁니다.`, `Kept for ${TRASH_DAYS} days, then deleted.`)].filter(Boolean).join(' '),
+      ok: t('삭제', 'Delete'),
+    })
+    if (!ok) return
+    try {
+      const trashed = await api.trash(d.doc)
+      onChanged?.(); onGone?.()
+      onSaved(t(`"${d.title}"${eulReul(d.title)} 지웠습니다`, `Deleted "${d.title}"`), {
+        label: t('되돌리기', 'Undo'),
+        run: () => void api.restore(trashed.id).then(() => { onChanged?.(); onSaved(t('되살렸습니다', 'Restored')) }, (e: Error) => onSaved(e.message)),
+      })
+    } catch (e) { onSaved((e as Error).message) }
+  }
+
+  /** ⋯ 메뉴의 공통 항목: 잠그기 · Finder에서 보기 · 지우기 */
+  const menu: ToolbarItem[] = d ? [
+    d.locked
+      ? { label: t('잠금 풀기', 'Unlock'), ui: '잠금 풀기', disabled: busy, tip: t('앱과 에이전트가 이 노트를 다시 고칠 수 있습니다', 'The app and agents can edit this note again'), onClick: () => void setLocked(false) }
+      : { label: t('수정 잠그기', 'Lock editing'), ui: '수정 잠그기', disabled: busy, tip: t('앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit it. The pencil unlocks it while you edit'), onClick: () => void setLocked(true) },
+    { label: revealLabel(), ui: 'Finder에서 보기', onClick: () => { api.reveal(d.doc).catch((e: Error) => onSaved(e.message)) } },
+    { label: t('삭제', 'Delete'), ui: '노트 지우기', danger: true, tip: t(`${TRASH_DAYS}일 보관 뒤 지웁니다`, `Kept for ${TRASH_DAYS} days, then deleted`), onClick: () => void remove() },
+  ] : []
+
+  /** 머리줄 상태 칸의 「잠김」 표시 */
+  const lockTag = d?.locked ? <Tag title={t('잠긴 노트는 앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit locked notes. The pencil unlocks it while you edit')}>{t('잠김', 'Locked')}</Tag> : null
+
+  return { doc: d, busy, reload, beginEdit, endEdit, rename, setLocked, menu, lockTag }
+}

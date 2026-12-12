@@ -7,7 +7,7 @@ import { useFigureUrl } from './figureEmbed'
 import { ConceptEditor } from './ConceptEditor'
 import { useStudyBooks } from './Study'
 import { Icon } from './icons'
-import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
+import { type RenderOptions } from './ObsidianMarkdown'
 import { go, parseRoute, ROUTE_AGAIN, type Route } from './router'
 import { ConceptRecords, ConceptRecordsPanel, setShownConcept } from './ConceptRecords'
 import { onOutside } from './autosave'
@@ -29,11 +29,14 @@ import { SideResize } from './sideWidth'
 import { t } from './i18n'
 import { obj, store, strings } from './store'
 export { sourceUrl, citeLabel, ConceptSidePanel } from './ConceptNoteSide'
-import { type ReviewChoice, type DocState, ConceptDocInfo, citeLabel, ConceptSourcesList, ConceptSidePanel } from './ConceptNoteSide'
+import { type ReviewChoice, type DocState, ConceptDocInfo, citeLabel, ConceptSourcesList, ConceptSidePanel, conceptFile } from './ConceptNoteSide'
 import { EmptyBox } from './parts/Empty'
-import { Tag } from './parts/Tag'
+import { NoteMarkdown } from './NoteMarkdown'
+import { NoteTitleInput } from './NoteToolbar'
+import { useDocTools } from './docTools'
+import { NoteHistoryBody, pickedFor, useNoteHistory } from './NoteHistory'
 import { TextButton } from './parts/Button'
-import { ConceptTitle } from './ConceptTitle'
+import { ConceptTitle, afterConceptRename } from './ConceptTitle'
 import { scrollToSection, sectionOf } from './conceptSection'
 
 /**
@@ -241,8 +244,6 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const [busy, setBusy] = useState(false)
   /** 고치기를 연 때의 본문 (편집기의 처음 글) */
   const [initial, setInitial] = useState('')
-  /** 잠긴 노트를 고치려고 잠시 풀었다: 편집 완료 때 다시 잠근다 */
-  const relock = useRef(false)
   /** 저장이 끝날 때마다 하나씩: 저장 전에 시작한 읽기는 바깥 변경으로 보지 않는다 */
   const writes = useRef(0)
   const edit = useNoteEdit(`concept/${id}`, {
@@ -279,6 +280,8 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   // 수정 검토 칸이 볼 문서 (12/1): 고른 칸에 보이는 노트만 알린다 (목차와 같게)
   const reviewDoc = useMemo(() => (tocOwner ? { scope: LIBRARY_SCOPE, concept: id } : null), [tocOwner, id])
   useReviewTargetOwner(reviewDoc)
+  // 이력 보기에서 커밋을 고르면 본문 대신 그 버전과 바뀐 곳 (프로젝트 노트와 같은 부품)
+  const history = useNoteHistory()
   const { data } = useKnowledge(info)
   const [srcs, setSrcs] = useState<ConceptSources | null>(null)
   /** 화면이 가진 노트를 바꾼다 (읽기 · 머리말 고치기). 고치는 중이 아니면 저장기도 그 글로 */
@@ -311,18 +314,10 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   // 라이브러리가 바뀌면(info) 다시 읽는다 — 바깥(에이전트·다른 편집기)에서 고친 것도 보이게
   useEffect(() => { void reload() }, [reload, info])
 
-  const setLocked = async (on: boolean, n = note): Promise<ConceptMd | null> => {
-    if (!n) return null
-    setBusy(true)
-    try {
-      const next = await conceptsApi.setLocked(id, on, n.hash)
-      adopt(next); onChanged()
-      return next
-    } catch (e) { onSaved((e as Error).message); void reload(); return null } finally { setBusy(false) }
-  }
-  const lock = async (on: boolean) => {
-    if (await setLocked(on)) onSaved(on ? t('수정을 잠갔습니다', 'Editing locked') : t('잠금을 풀었습니다', 'Unlocked'))
-  }
+  // 잠금 · 이름 바꾸기 · Finder · 지우기는 프로젝트 마크다운 노트와 같은 문서 도구 (명세 70, docTools.tsx)
+  const tools = useDocTools({ rid: LIBRARY_RID, doc: note ? id : null, stamp: note?.hash, onSaved,
+    onChanged: () => { onChanged(); void reload() },
+    onGone: rid ? undefined : () => go({ page: 'library' }) })
   const review = async (choice: ReviewChoice) => {
     if (!note) return
     setBusy(true)
@@ -332,29 +327,26 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     } catch (e) { onSaved((e as Error).message); void reload() } finally { setBusy(false) }
   }
   const startEdit = async () => {
-    if (!note || busy) return
-    let n: ConceptMd | null = note
-    if (note.meta.locked) {
-      n = await setLocked(false)
-      if (!n) return
-      relock.current = true
-      onSaved(t('고치는 동안 잠금을 풀었습니다. 편집 완료 때 다시 잠급니다', 'Unlocked while you edit. It locks again when you click Done'))
-    }
+    if (!note || busy || tools.busy) return
+    // 잠긴 노트는 고치는 동안만 푼다. 풀면 파일이 바뀌므로 다시 읽은 글로 시작한다
+    if (!await tools.beginEdit()) return
+    const n = note.meta.locked ? await conceptsApi.read(id).catch((e: Error) => { onSaved(e.message); return null }) : note
+    if (!n) return
+    if (n !== note) adopt(n)
     saver.load(n.body, n.hash)
     setInitial(n.body)
     edit.start(n.meta.title, true)
   }
-  const finish = () => edit.finish(async () => {
+  const finish = () => edit.finish(async (draft) => {
     onChanged()
-    if (!relock.current) return
-    relock.current = false
-    // 저장 결과가 화면에 오기 전일 수 있어 지금 파일의 hash로 잠근다
-    const n = await conceptsApi.read(id).catch(() => null)
-    if (n && await setLocked(true, n)) onSaved(t('다시 잠갔습니다', 'Locked again'))
+    const old = note?.meta.title
+    // 이름을 바꿨으면 머리줄 제목 고치기와 같은 알림 (옛 이름은 별칭, 옛 링크 바꾸기, 명세 58)
+    if (await tools.rename(draft) && old) void afterConceptRename(id, old)
+    await tools.endEdit()
   })
-  const discardAndReload = () => { edit.setEditing(false); relock.current = false; void conceptsApi.read(id).then((n) => { saver.load(n.body, n.hash); adopt(n); setNotice(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.')) }, (e: Error) => setNotice(e.message)) }
+  const discardAndReload = () => { edit.setEditing(false); void conceptsApi.read(id).then((n) => { saver.load(n.body, n.hash); adopt(n); setNotice(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.')) }, (e: Error) => setNotice(e.message)) }
   // 다른 노트로 가면 고치기를 끝낸다 (고치던 것은 저장기가 내려가며 저장한다)
-  useEffect(() => { edit.setEditing(false); relock.current = false; setNotice(null) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { edit.setEditing(false); setNotice(null) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   /** 본문의 [[링크]]를 누르면 그 개념으로(프로젝트 탭이면 프로젝트 안에서), [@인용]을 누르면 출처로 */
   const follow = (e: React.MouseEvent) => {
     // [1]을 누르면 아래 출처 목록의 그 줄로 (10/4 사용자: 출처로 간 뒤 거기서 논문을 연다)
@@ -391,9 +383,9 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     try { adopt(await subjectsApi.concept(id, ids, note.hash)); onChanged(); onSaved(t('분류를 고쳤습니다', 'Subjects updated')) }
     catch (e) { await reload(); throw e } finally { setBusy(false) }
   }
-  const doc: DocState = { note, onSubjects: setSubjects, busy: busy || editing, onReview: (c: ReviewChoice) => void review(c), onLock: (on: boolean) => void lock(on) }
+  const doc: DocState = { note, onSubjects: setSubjects, busy: busy || editing, onReview: (c: ReviewChoice) => void review(c), onLock: (on: boolean) => void tools.setLocked(on) }
   const confirmation = <span className="cn-confirm" title={note.checked === 'changed' ? t('확인 뒤 고침 — 본문을 다시 확인해 주세요', 'Edited after review. Please review the text again') : undefined}><i className="mark-ico" aria-hidden>{note.checked === 'ok' ? Icon.check : Icon.unchecked}</i>{note.checked === 'ok' ? t('확인함', 'Reviewed') : t('확인 전', 'Not reviewed')}</span>
-  const status = <>{confirmation}{m.locked && <Tag title={t('잠긴 노트는 앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit locked notes. The pencil unlocks it while you edit')}>{t('잠김', 'Locked')}</Tag>}</>
+  const status = <>{confirmation}{tools.lockTag}</>
   const shownBody = dropTitle(note.body, m.title)
   return (
     <NoteScreen ui="개념노트" className={`cn-doc${side === 'inline' && rightOpen ? ' cn-with-side' : ''}`} notice={notice} onCloseNotice={() => setNotice(null)}
@@ -401,22 +393,23 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       tocOwner={side === 'external' ? tocOwner : null} side={side === 'external' && <ConceptDocInfo id={id} doc={doc} />}
       toolbar={{
         ui: '머리줄',
-        title: <span className="cn-toolbar-title" title={m.title}>{m.title}</span>,
+        title: editing ? <NoteTitleInput title={m.title} draft={edit.titleDraft ?? m.title} onDraft={edit.setTitleDraft} /> : <span className="cn-toolbar-title" title={m.title}>{m.title}</span>,
         status, save, editing,
         saveAction: edit.saveAction(discardAndReload),
         view: edit.view, onView: edit.setView,
-        onEdit: () => void startEdit(), editDisabled: busy || save === 'conflict', onDone: () => void finish(),
-        menu: [{ label: t('파일 다시 읽기', 'Reload file'), ui: '파일 다시 읽기', tip: t('파일을 다시 읽습니다. 이 화면에서 저장하지 않은 고침은 버립니다', 'Reads the file again. Unsaved edits on this screen are discarded'), onClick: discardAndReload }],
+        onEdit: () => void startEdit(), editDisabled: busy || tools.busy || save === 'conflict', onDone: () => void finish(),
+        menu: [{ label: t('파일 다시 읽기', 'Reload file'), ui: '파일 다시 읽기', tip: t('파일을 다시 읽습니다. 이 화면에서 저장하지 않은 고침은 버립니다', 'Reads the file again. Unsaved edits on this screen are discarded'), onClick: discardAndReload }, ...tools.menu],
       }}>
       <div ref={scroller} className={`scroll kn-read${editing ? ' cn-editing' : ''}${tocOwner ? ' cn-toc-scroll' : ''}`} onClick={editing ? undefined : follow}>
         <div className={`cn-layout${side === 'inline' && rightOpen ? ' with-side' : ''}`}>
         {/* 고른 글 하이라이트 · 기록은 읽기와 고치기 모두에서 (기록은 라이브러리 workbench/comments/concept-<id>.md, 10/18) */}
-        {editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={options} editView={edit.view}
+        {!editing && pickedFor(history, `${LIBRARY_RID}/${conceptFile(id)}`).length ? <div className="page-body cn-body"><NoteHistoryBody rid={LIBRARY_RID} file={conceptFile(id)} options={options} asset={conceptsApi.assetUrl} /></div>
+          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={options} editView={edit.view}
             onChange={(body) => saver.edit(body)} onSave={(body) => { saver.edit(body); void edit.saveNow() }} onCancel={() => void finish()} /></ConceptRecords> : <div ref={bodyEl} className="page-body cn-body">
           <header className="cn-head">
           <ConceptTitle id={id} note={note} disabled={busy} onRenamed={(n) => { adopt(n); onChanged() }} />
           </header>
-          <ConceptRecords note={note} shown={shownBody}><ObsidianMarkdown text={shownBody} options={options} /></ConceptRecords>
+          <ConceptRecords note={note} shown={shownBody}><NoteMarkdown text={shownBody} options={options} asset={conceptsApi.assetUrl} /></ConceptRecords>
           {/* 내 문단에 대한 에이전트 제안: 고칠 문단의 하이라이트와 「제안 n」 태그 (연구노트와 같은 부품, 12/1) */}
           <ConceptSuggestions id={id} body={bodyEl} />
           <ConceptSourcesList srcs={srcs} />
