@@ -360,6 +360,7 @@ describe('다른 앱 고치기 (11/20)', () => {
     expect(ciCovers('docs/ports/app-fix.md', wb)).toBe(false)
     expect(ciCovers('fixtures/a/README.md', wb)).toBe(true)
     expect(ciCovers('apps/web/src/about/project/edits.md', THIS_APP.ciPaths!)).toBe(true)
+    expect(ciCovers('docs/about/project/edits.md', THIS_APP.ciPaths!)).toBe(true)
     // 명세 26: 12/12에 소개 고정을 풀어 app_submit이 이 앱의 소개 조각을 다시 적는다
     expect(THIS_APP.about).toBe(true)
     const q = ['code-space/app/', '.github/workflows/qcad-verify.yml']
@@ -439,6 +440,9 @@ describe('올리기 전 (11/20 토큰 아끼기)', () => {
     const files = ['apps/web/src/FlowView.tsx', 'apps/web/src/about/project/flow.md', 'apps/web/src/about/agents/app.tsx', 'apps/web/src/about/project.tsx', 'apps/web/src/about/prs/7.json']
     expect(aboutFragment(files, '흐름 고침', 501)).toEqual({ file: 'apps/web/src/about/prs/501.json', text: '["agents/app","project/flow"]\n' })
     expect(aboutFragment(files, '정리\n\n소개: 그대로 — 옮김', 501)).toBeUndefined()
+    // 12/12 명세 26 PR 4: 절 파일은 docs/about/에 있다. 조각은 그대로 apps/web/src/about/prs/
+    expect(aboutFragment(['docs/about/project/edits.md', 'apps/web/src/about/principles/working-principles.md', 'docs/repo-format.md'], '고침', 502))
+      .toEqual({ file: 'apps/web/src/about/prs/502.json', text: '["principles/working-principles","project/edits"]\n' })
     expect(aboutFragment(['apps/server/src/app.ts'], '', 501)).toBeUndefined()
   })
 })

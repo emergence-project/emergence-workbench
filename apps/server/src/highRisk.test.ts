@@ -40,7 +40,7 @@ const DIR = path.join(os.tmpdir(), 'rw-no-such-dir')
 describe('고위험 영역 목록', () => {
   // 목록의 정본은 스킬 rw-pr 「사용자가 승인하는 고위험 영역」 (12/4 CLAUDE.md에서 옮김, 12/7 .agents/로). 영어는 소개 › PR과 합치기
   const ko = fs.readFileSync(fileURLToPath(new URL('../../../.agents/skills/rw-pr/SKILL.md', import.meta.url)), 'utf8')
-  const md = fs.readFileSync(fileURLToPath(new URL('../../web/src/about/building/pull-requests.md', import.meta.url)), 'utf8')
+  const md = fs.readFileSync(fileURLToPath(new URL('../../../docs/about/building/pull-requests.md', import.meta.url)), 'utf8')
   const section = ko.slice(ko.indexOf('**사용자가 승인하는 고위험 영역'), ko.indexOf('**고위험 PR 합치기'))
   const lines = section.split('\n').filter((l) => l.startsWith('  - '))
   const inMd = lines.flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))
@@ -75,7 +75,7 @@ describe('고위험 영역 목록', () => {
       // 다른 폴더로 옮긴 같은 이름 · 대소문자만 다른 이름도 막는다
       'apps/server/src/sync/gitsync.ts', 'apps/server/src/AgentPolicy.ts', '.GitHub/workflows/ci.yml']
     for (const f of risky) expect(riskAreaOf(f)?.key, f).toBeTruthy()
-    const plain = ['apps/server/src/fsutil.ts', 'apps/web/src/about/agents/central-rules.md', 'packages/core/src/chat.ts', 'packages/core/src/sub/chat-x.ts', 'packages/core/src/contract/agentChats.ts',
+    const plain = ['apps/server/src/fsutil.ts', 'docs/about/agents/central-rules.md', 'packages/core/src/chat.ts', 'packages/core/src/sub/chat-x.ts', 'packages/core/src/contract/agentChats.ts',
       'apps/server/src/agentPolicy.test.ts', 'apps/server/src/appVersion.ts', 'apps/web/src/appWorktree.ts', 'scripts/shots/screens.mjs', 'docs/rules/registry.json', 'README.md', 'scripts/ci.mjs', 'x.github/a']
     for (const f of plain) expect(riskAreaOf(f), f).toBeUndefined()
     expect(highRiskFiles([...plain, 'scripts/ci/x.mjs', 'apps/server/src/agentPolicy.ts', 'scripts/ci/x.mjs'])).toEqual(['apps/server/src/agentPolicy.ts', 'scripts/ci/x.mjs'])

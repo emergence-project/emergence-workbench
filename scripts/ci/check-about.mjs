@@ -1,5 +1,6 @@
 // 소개와 업데이트 1대1 (10/15 사용자 결정): 화면을 바꾼 PR은 소개도 같은 PR에서 고친다.
-// 소개 글은 절마다 파일 하나다: apps/web/src/about/<쪽>/<절>.tsx (한국어 ko와 영어 en이 한 파일에, prs는 ko에). 쪽 머리는 about/<쪽>.tsx.
+// 소개 글은 절마다 파일 하나다: docs/about/<쪽>/<절>.md (12/12 명세 26 PR 4에서 apps/web/src/about/에서 옮김, 원칙 쪽만 apps/web/src/about/principles/에 남음).
+// 쪽 머리는 apps/web/src/about/<쪽>.tsx, PR 번호 조각은 apps/web/src/about/prs/. 옛 절 파일(.tsx)은 지난 커밋의 이력에만 있다.
 // 11/27부터 절을 .md로 옮긴다(packages/core/src/about-md.ts): 머리말 code:(구현 파일 glob)가 있는 절은, 그 파일을 고친 PR에 그 절을 정확히 짚는다.
 // 12/7부터 새 양식 절(card, unmoved 아님)은 절 전체 대신 「지킬 것」 · 「범위 밖」 줄을 보여, 변경이 거기에 닿는지만 보게 한다.
 // - 화면 파일이 바뀌었는데 소개가 그대로면 알린다(막지 않는다, 11/27 사용자 결정 "알림으로 + 앱이 절을 짚어 줌"): 그 화면 파일과 지난 커밋에서
@@ -14,14 +15,19 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+// 쪽 머리 · PR 번호 조각 · 원칙 쪽이 있는 폴더
 const ABOUT_DIR = 'apps/web/src/about'
+// 절 파일 폴더 (core about-md.ts ABOUT_MD_DIRS와 같다)
+const ABOUT_MD_DIRS = ['docs/about', ABOUT_DIR]
+/** 절 "<쪽>/<절>"의 .md 파일이 있는 폴더: 원칙 쪽만 apps/web/src/about */
+const mdDirOf = (/** @type {string} */ s) => (s.startsWith('principles/') ? ABOUT_DIR : 'docs/about')
 const ABOUT_FILES = ['apps/web/src/aboutContent.tsx', 'apps/web/src/aboutFigures.tsx']
 
 /** PR 번호 조각 파일 about/prs/<번호>.json의 번호 (아니면 undefined) */
 export const fragmentPr = (f) => Number(f.match(/^apps\/web\/src\/about\/prs\/(\d+)\.json$/)?.[1]) || undefined
 
 /** 소개 글 파일인가 (절·쪽 파일과 그것을 모으는 aboutContent.tsx; 번호 조각은 글이 아니다) */
-export const isAboutText = (f) => (f.startsWith(`${ABOUT_DIR}/`) && !f.startsWith(`${ABOUT_DIR}/prs/`)) || f === ABOUT_FILES[0]
+export const isAboutText = (f) => ABOUT_MD_DIRS.some((d) => f.startsWith(`${d}/`) && !f.startsWith(`${d}/prs/`)) || f === ABOUT_FILES[0]
 
 /** 사용자가 보는 화면 파일인가 (테스트와 소개 자체는 뺀다) */
 export const isScreenFile = (f) =>
@@ -34,7 +40,7 @@ export const sameNote = (messages) => /^(?:소개: 그대로|About: unchanged)/m
 export const prsIn = (source) => new Set([...source.matchAll(/prs: \[([\d, ]*)\]/g)].flatMap((m) => m[1].split(',').map((x) => Number(x.trim())).filter(Boolean)))
 
 /** 소개 절 파일의 이름 "<쪽>/<절>" (절 파일이 아니면 undefined) */
-export const sectionOf = (f) => f.match(/^apps\/web\/src\/about\/([^/]+)\/([^/]+)\.(?:tsx|md)$/)?.slice(1, 3).join('/')
+export const sectionOf = (f) => f.match(/^(?:docs\/about|apps\/web\/src\/about)\/([^/]+)\/([^/]+)\.(?:tsx|md)$/)?.slice(1, 3).join('/')
 
 /**
  * 바뀐 파일을 구현(code:)으로 적은 절들 (11/27). 절 파일 이름 차례
@@ -83,7 +89,7 @@ export function aboutReminders({ files, messages, history = [], code = {}, match
   // 구현으로 적지 않은 화면 파일은 지금처럼 함께 고쳐 온 절로 짚는다 (둘을 함께 보인다)
   const rest = screens.filter((f) => !Object.values(code).some((gs) => gs.some((g) => match(g, f))))
   const byHistory = rest.length ? sectionsFor(rest, history).filter((s) => !byCode.includes(s)) : []
-  const path = (s) => `${ABOUT_DIR}/${s}${ext(s)}`
+  const path = (s) => (ext(s) === '.md' ? `${mdDirOf(s)}/${s}.md` : `${ABOUT_DIR}/${s}${ext(s)}`)
   const guarded = [...byCode, ...byHistory].filter((s) => guards[s])
   const oldCode = byCode.filter((s) => !guards[s])
   const oldHistory = byHistory.filter((s) => !guards[s])
@@ -93,7 +99,7 @@ export function aboutReminders({ files, messages, history = [], code = {}, match
     const where = [
       oldCode.length && `이 파일을 구현으로 적은 소개 절: ${oldCode.map(path).join(', ')}`,
       oldHistory.length && `이 화면 파일과 함께 고쳐 온 소개 절: ${oldHistory.map(path).join(', ')}`,
-    ].filter(Boolean).join('. ') || `함께 고쳐 온 소개 절이 없습니다. ${ABOUT_DIR}/<쪽>/ 아래에서 이 화면을 설명하는 절을 찾으세요`
+    ].filter(Boolean).join('. ') || `함께 고쳐 온 소개 절이 없습니다. docs/about/<쪽>/ 아래에서 이 화면을 설명하는 절을 찾으세요`
     out.push(`소개 확인: 파일이 바뀌었습니다 (${shown}). ${where}. 설명이 달라졌으면 그 절(ko · en)을 고치고, 그대로면 두어도 됩니다${unsaid}.`)
   }
   if (guarded.length) {
@@ -131,33 +137,35 @@ export function checkAbout({ files, messages, aboutSource, pr }) {
   return problems
 }
 
-/** 소개 글 파일들을 모두 이어 붙인 것 (prs를 찾는 곳) */
+/** 소개 글 파일들을 모두 이어 붙인 것 (prs를 찾는 곳). 폴더 여럿이면 차례로 */
 const aboutSources = (dir) => fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
   .map((e) => e.isDirectory() ? aboutSources(path.join(dir, e.name)) : /\.(?:tsx?|md)$/.test(e.name) ? fs.readFileSync(path.join(dir, e.name), 'utf8') : '').join('\n')
+const allAboutSources = () => ABOUT_MD_DIRS.filter((d) => fs.existsSync(d)).map(aboutSources).join('\n')
 
 /**
  * .md 절의 구현 glob { "<쪽>/<절>": string[] } (형식은 packages/core/src/about-md.ts를 그대로 쓴다)
- * @param {string} dir
+ * @param {string} root 저장소 맨 위
  * @returns {Promise<{ code: Record<string, string[]>, match: (glob: string, file: string) => boolean, guards: Record<string, { keep: string[], outOfScope: string[] }> }>}
  */
-async function codeOfSections(dir) {
+async function codeOfSections(root) {
   const { tsxApi } = await import('./tsx-api.mjs')
   const { tsImport } = await tsxApi()
   const { parseAboutMd, aboutWithSource, aboutGlobMatch, aboutLineText } = await tsImport('../../packages/core/src/about-md.ts', import.meta.url)
-  // 머리말 source:의 정본 파일(.agents/…)은 저장소 기준 경로 (dir = <저장소>/apps/web/src/about)
-  const root = path.resolve(dir, '../../../..')
+  // 머리말 source:의 정본 파일(app-guide/…)은 저장소 기준 경로
   const read = (f) => { try { return fs.readFileSync(path.join(root, f), 'utf8') } catch { return undefined } }
   /** @type {Record<string, string[]>} */
   const code = {}
   /** @type {Record<string, { keep: string[], outOfScope: string[] }>} */
   const guards = {}
-  for (const part of fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== 'prs')) {
-    for (const f of fs.readdirSync(path.join(dir, part.name)).filter((x) => x.endsWith('.md'))) {
-      const key = `${part.name}/${f.replace(/\.md$/, '')}`
-      const md = parseAboutMd(aboutWithSource(fs.readFileSync(path.join(dir, part.name, f), 'utf8'), read))
-      code[key] = md.code
-      const g = guardOf(md, aboutLineText)
-      if (g) guards[key] = g
+  for (const dir of ABOUT_MD_DIRS.map((d) => path.join(root, d)).filter((d) => fs.existsSync(d))) {
+    for (const part of fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== 'prs')) {
+      for (const f of fs.readdirSync(path.join(dir, part.name)).filter((x) => x.endsWith('.md'))) {
+        const key = `${part.name}/${f.replace(/\.md$/, '')}`
+        const md = parseAboutMd(aboutWithSource(fs.readFileSync(path.join(dir, part.name, f), 'utf8'), read))
+        code[key] = md.code
+        const g = guardOf(md, aboutLineText)
+        if (g) guards[key] = g
+      }
     }
   }
   return { code, match: aboutGlobMatch, guards }
@@ -179,7 +187,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   ].filter(Boolean))]
   const messages = git('log', '--format=%B', `${base}..${head}`)
   const pr = Number(process.env.PR_NUMBER) || undefined
-  const problems = checkAbout({ files, messages, aboutSource: aboutSources(ABOUT_DIR), pr })
+  const problems = checkAbout({ files, messages, aboutSource: allAboutSources(), pr })
   if (problems.length) { console.error(problems.map((p) => `✗ ${p}`).join('\n')); process.exit(1) }
   // 지난 커밋 2000개에서 화면 파일과 소개 절이 함께 바뀐 것 (얕게 받은 저장소면 있는 만큼)
   /** @type {{ files: string[] }[]} */
@@ -188,7 +196,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     history = git('log', '-n', '2000', '--format=%x01', '--name-only', base).split('\u0001').map((b) => ({ files: b.split('\n').filter(Boolean) }))
   } catch { /* 이력 없음 */ }
   // 알림만 하는 일이라, 절 파일을 읽지 못해도(형식 오류 · tsx 없음) 검사를 막지 않고 이력 기반 알림으로 돌아간다
-  const { code, match, guards } = await codeOfSections(ABOUT_DIR).catch((e) => {
+  const { code, match, guards } = await codeOfSections(root).catch((e) => {
     console.log(`※ 소개 절의 구현(code:)을 읽지 못해 함께 고친 이력으로만 짚습니다: ${e instanceof Error ? e.message : e}`)
     /** @type {Record<string, string[]>} */
     const none = {}
@@ -196,7 +204,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const noGuards = {}
     return { code: none, match: () => false, guards: noGuards }
   })
-  const ext = (/** @type {string} */ s) => fs.existsSync(`${ABOUT_DIR}/${s}.md`) ? '.md' : '.tsx'
+  const ext = (/** @type {string} */ s) => fs.existsSync(`${mdDirOf(s)}/${s}.md`) ? '.md' : '.tsx'
   for (const r of aboutReminders({ files, messages, history, code, match, ext, guards })) {
     console.log(`※ ${r}`)
     if (process.env.GITHUB_ACTIONS) console.log(`::warning title=소개 확인::${r}`)

@@ -1,6 +1,6 @@
 ---
 about:
-  - apps/web/src/about/agents/how-agents-fix-the-app.md
+  - docs/about/agents/how-agents-fix-the-app.md
 code:
   - apps/server/src/appWorktree.ts
   - apps/server/src/appWorktreeTidy.ts

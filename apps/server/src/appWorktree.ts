@@ -167,7 +167,7 @@ export function ciCovers(file: string, rules: string[]): boolean {
   return hit
 }
 // 소개 조각을 적는다: 12/9 고정을 12/12에 풀었다 (명세 26). 앱 안 지침 사본 app-guide/는 그대로 둔다
-export const THIS_APP: AppProfile = { name: 'Emergence Workbench', checks: LOCAL_CHECKS, about: true, shotsWorkflow: 'ci.yml', highRisk: HIGH_RISK_AREAS, ciPaths: ['**', '!*.md', '!docs/', 'fixtures/', 'templates/', 'apps/web/src/about/', 'app-guide/'] }
+export const THIS_APP: AppProfile = { name: 'Emergence Workbench', checks: LOCAL_CHECKS, about: true, shotsWorkflow: 'ci.yml', highRisk: HIGH_RISK_AREAS, ciPaths: ['**', '!*.md', '!docs/', 'fixtures/', 'templates/', 'docs/about/', 'apps/web/src/about/', 'app-guide/'] }
 
 /** 저장소 주소를 견줄 꼴로: https · ssh · scp 꼴의 같은 저장소가 같은 글이 된다 (host/owner/repo, 소문자, 끝의 .git · / 없음) */
 export function originKey(url: string): string {
@@ -227,13 +227,13 @@ export function otherApps(entries: readonly OtherAppEntry[], appRoot: string, op
 }
 
 /**
- * 소개 이력의 PR 번호 조각 (11/20): 이 PR이 고친 소개 절 파일 about/<쪽>/<절>.tsx · .md → about/prs/<번호>.json에 ["<쪽>/<절>", ...].
+ * 소개 이력의 PR 번호 조각 (11/20): 이 PR이 고친 소개 절 파일 docs/about/<쪽>/<절>.md(원칙 쪽은 apps/web/src/about/) → apps/web/src/about/prs/<번호>.json에 ["<쪽>/<절>", ...].
  * 절마다 prs 줄을 PR들이 같이 고쳐 부딪히던 것을 PR마다 다른 파일로. 고친 절이 없거나 "소개: 그대로"면 없음
  */
 export function aboutFragment(files: string[], message: string, pr: number): { file: string; text: string } | undefined {
   if (/^(?:소개: 그대로|About: unchanged)/m.test(message)) return undefined
   const keys = [...new Set(files.flatMap((f) => {
-    const m = f.match(/^apps\/web\/src\/about\/([^/]+)\/([^/]+)\.(?:tsx|md)$/)
+    const m = f.match(/^(?:docs\/about|apps\/web\/src\/about)\/([^/]+)\/([^/]+)\.(?:tsx|md)$/)
     return m && m[1] !== 'prs' ? [`${m[1]}/${m[2]}`] : []
   }))].sort()
   return keys.length ? { file: `apps/web/src/about/prs/${pr}.json`, text: `${JSON.stringify(keys)}\n` } : undefined

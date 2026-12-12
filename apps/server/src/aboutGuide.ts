@@ -1,12 +1,12 @@
-// 소개 절 파일(apps/web/src/about/<쪽>/<절>.md)을 읽어 에이전트에게 건넨다 (2026-11-27 사용자 결정 "소개를 읽고 일을 시작하게").
+// 소개 절 파일(docs/about/<쪽>/<절>.md, aboutFiles.ts)을 읽어 에이전트에게 건넨다 (2026-11-27 사용자 결정 "소개를 읽고 일을 시작하게").
 // 계산은 core about-guide.ts. 여기는 파일 읽기만: API(routes/about.ts) · 앱 고치기 대화의 훅(agentRunner.ts)이 쓴다
 import path from 'node:path'
 import { aboutFind, aboutNorms, aboutText, GUIDE_FILES, type AboutEntry } from '@rw/core'
 import { appFile } from './agentPaths.js'
-import { ABOUT_DIR, readAboutEntries } from './aboutFiles.js'
+import { ABOUT_MD_DIRS, readAboutEntries } from './aboutFiles.js'
 
 // 절 파일 읽기는 실험 밖 aboutFiles.ts에 있다 (받는 지침 agentGuide.ts도 쓴다, 12/4 D1). 이 실험의 이음매는 그대로 여기서 가져간다
-export { ABOUT_DIR, readAboutEntries } from './aboutFiles.js'
+export { ABOUT_MD_DIRS, readAboutEntries } from './aboutFiles.js'
 
 /**
  * 앱 고치기 대화의 훅: 에이전트가 읽거나 고친 파일을 구현으로 적은 절의 요약 · 지킬 것을 한 번씩 건넨다.
@@ -19,7 +19,7 @@ export function aboutNotifier(root: string): (file: string) => string | undefine
   let cache: AboutEntry[] | undefined
   return (file) => {
     const rel = path.isAbsolute(file) ? path.relative(root, file) : file
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.startsWith(`${ABOUT_DIR}/`)) return undefined
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || ABOUT_MD_DIRS.some((d) => rel.startsWith(`${d}/`))) return undefined
     if (!cache) {
       cache = readAboutEntries(root).entries
       for (const e of cache) if (e.md.source && GUIDE_FILES.inside.includes(e.md.source)) seen.add(e.key)

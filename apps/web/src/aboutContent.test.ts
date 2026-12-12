@@ -57,7 +57,7 @@ describe('PR 번호 조각 about/prs/<번호>.json (11/20)', () => {
   const OWN_SECTIONS = ['reference/porting-guides']
   it('있는 조각은 모두 있는 절을 가리키고 그 절에 번호가 붙는다', () => {
     const frags = import.meta.glob<string[]>('./about/prs/*.json', { eager: true, import: 'default' })
-    const sections = Object.keys(import.meta.glob('./about/*/*.{tsx,md}')).map((f) => f.match(/([^/]+\/[^/]+)\.(?:tsx|md)$/)![1])
+    const sections = Object.keys({ ...import.meta.glob('./about/*/*.{tsx,md}'), ...import.meta.glob('../../../docs/about/*/*.md') }).map((f) => f.match(/([^/]+\/[^/]+)\.(?:tsx|md)$/)![1])
     const was = ABOUT_PARTS_KO.flatMap((p) => (p.sections ?? []).flatMap((s) => s.was ?? []))
     for (const [f, keys] of Object.entries(frags)) {
       const n = Number(f.match(/(\d+)\.json$/)![1])
@@ -77,7 +77,7 @@ describe('소개 .md 절', () => {
   const root = path.resolve(__dirname, '../../..')
   const files = (dir: string): string[] => fs.readdirSync(path.join(root, dir), { withFileTypes: true })
     .flatMap((e) => e.name === 'node_modules' || e.name.startsWith('.') ? [] : e.isDirectory() ? files(`${dir}/${e.name}`) : [`${dir}/${e.name}`])
-  const all = ['apps/web/src', 'apps/server/src', 'packages/core/src'].flatMap(files)
+  const all = ['apps/web/src', 'apps/server/src', 'packages/core/src', 'docs/about'].flatMap(files)
   it('요약이 있고, 기능 절은 구현 파일이 있고, glob마다 맞는 파일이 있다', () => {
     expect(ABOUT_MD.size).toBeGreaterThan(0)
     for (const [key, m] of ABOUT_MD) {

@@ -1,7 +1,8 @@
 ---
 id: about-standard
 code:
-  - apps/web/src/about/*/*.md
+  - docs/about/*/*.md
+  - apps/web/src/about/principles/*.md
   - apps/web/src/about/*.tsx
   - apps/web/src/AboutPage.tsx
   - apps/web/src/AboutParts.tsx

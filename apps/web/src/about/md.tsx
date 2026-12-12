@@ -4,17 +4,23 @@ import * as figures from '../aboutFigures'
 import type { AboutCardView, AboutItem, AboutSection } from './types'
 import { TextButton } from '../parts/Button'
 
-// 소개 절 파일 about/<쪽>/<절>.md (11/27 "소개를 에이전트가 읽는 정본으로"): 형식은 packages/core/src/about-md.ts.
+// 소개 절 파일 docs/about/<쪽>/<절>.md (11/27 "소개를 에이전트가 읽는 정본으로", 12/12 명세 26 PR 4에서 docs/로 옮김): 형식은 packages/core/src/about-md.ts.
+// 화면을 빌드할 때 이 glob이 절 파일을 묶는다. 원칙 쪽(principles/)만 보호 경로라 이 폴더에 남았다(core ABOUT_MD_DIRS).
 // .tsx 절과 같은 AboutSection으로 바꿔 쪽 파일이 그대로 늘어놓는다. 열쇠는 "<쪽>/<절>".
 
-const RAW = import.meta.glob<string>('./*/*.md', { query: '?raw', import: 'default', eager: true })
+const RAW: Record<string, string> = {
+  ...import.meta.glob<string>('../../../../docs/about/*/*.md', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob<string>('./*/*.md', { query: '?raw', import: 'default', eager: true }),
+}
 // 머리말 source:가 가리키는 앱 지침 파일: 12/9부터 고정 사본 app-guide/. 키는 저장소 기준 경로로 바꾼다
 const SOURCES = import.meta.glob<string>('../../../../app-guide/**/*.md', { query: '?raw', import: 'default', eager: true })
 const readSource = (file: string): string | undefined => SOURCES[`../../../../${file}`]
 
+// 차례는 옮기기 전 한 폴더의 glob과 같게 "<쪽>/<절>.md"의 글자 차례로 둔다
+const FILES = Object.entries(RAW).map(([f, raw]) => [f.replace(/^(?:\.\.\/){4}docs\/about\/|^\.\//, ''), raw] as const).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
 /** "<쪽>/<절>" → 읽은 절 파일 */
-export const ABOUT_MD: ReadonlyMap<string, AboutMd> = new Map(Object.entries(RAW).map(([f, raw]) => {
-  const key = f.replace(/^\.\//, '').replace(/\.md$/, '')
+export const ABOUT_MD: ReadonlyMap<string, AboutMd> = new Map(FILES.map(([f, raw]) => {
+  const key = f.replace(/\.md$/, '')
   try { return [key, parseAboutMd(aboutWithSource(raw, readSource))] } catch (e) { throw new Error(`소개 절 ${key}.md: ${e instanceof Error ? e.message : String(e)}`) }
 }))
 
@@ -69,7 +75,7 @@ function figureOf(names: string[]): ReactNode {
 /** 절 파일 하나 → 한국어 · 영어 절 */
 export function mdSection(key: string): { ko: AboutSection; en: AboutSection } {
   const m = ABOUT_MD.get(key)
-  if (!m) throw new Error(`소개 절 파일이 없습니다: about/${key}.md`)
+  if (!m) throw new Error(`소개 절 파일이 없습니다: docs/about/${key}.md`)
   const one = (lang: 'ko' | 'en'): AboutSection => ({
     title: m.title[lang],
     file: key,

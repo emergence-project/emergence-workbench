@@ -6,7 +6,8 @@
 //   app/scripts/mcp.mjs               에이전트용 MCP 입구 한 파일
 //   app/apps/web/dist                 화면 (pnpm --filter @rw/web build)
 //   app/templates · app/docs/*.md     서버가 읽는 서식과 에이전트에게 알려 주는 형식 문서
-//   app/apps/web/src/about/           앱 소개 절(.md)과 차례 파일(.tsx · aboutContent.tsx): 서버가 받는 지침을 조립하고 MCP about이 읽는다 (12/4 D1)
+//   app/docs/about/                   앱 소개 절(.md, 12/12 명세 26 PR 4에서 apps/web/src/about/에서 옮김): 서버가 받는 지침을 조립하고 MCP about이 읽는다 (12/4 D1)
+//   app/apps/web/src/about/           원칙 쪽 절(principles/*.md)과 차례 파일(.tsx · aboutContent.tsx)
 //   app/google-public.json            환경 변수 RW_GOOGLE_CLIENT_ID · RW_GOOGLE_CLIENT_SECRET(릴리스는 CI 비밀값)이 있을 때만: 공용 구글 클라이언트
 //                                     (데스크톱 앱 유형, 11/30 사용자 결정). 서버의 publicGoogleClient(google.ts)가 읽는다. 값은 출력하지 않는다
 //   node/bin/node                     Node 22 (nodejs.org에서 받아 SHA-256을 맞춘다. --node면 그 파일). 윈도우는 node/node.exe
@@ -85,6 +86,12 @@ for (const f of fs.readdirSync(path.join(root, 'docs'))) if (f.endsWith('.md') |
   fs.cpSync(path.join(root, '.agents'), path.join(app, '.agents'), { recursive: true, filter: (f) => !fs.lstatSync(f).isSymbolicLink() })
   // 앱 안 대화가 받는 지침의 고정 사본 (12/9, core guide.ts APP_GUIDE_DIR)
   fs.cpSync(path.join(root, 'app-guide'), path.join(app, 'app-guide'), { recursive: true, filter: (f) => !fs.lstatSync(f).isSymbolicLink() })
+  // 절 파일: docs/about/<쪽>/<절>.md, 원칙 쪽만 apps/web/src/about/principles/ (core ABOUT_MD_DIRS)
+  for (const d of fs.readdirSync(path.join(root, 'docs/about'), { withFileTypes: true })) {
+    if (!d.isDirectory()) continue
+    fs.mkdirSync(path.join(app, 'docs/about', d.name), { recursive: true })
+    for (const f of fs.readdirSync(path.join(root, 'docs/about', d.name))) if (f.endsWith('.md')) fs.copyFileSync(path.join(root, 'docs/about', d.name, f), path.join(app, 'docs/about', d.name, f))
+  }
   const about = 'apps/web/src/about'
   fs.mkdirSync(path.join(app, about), { recursive: true })
   fs.copyFileSync(path.join(root, 'apps/web/src/aboutContent.tsx'), path.join(app, 'apps/web/src/aboutContent.tsx'))
