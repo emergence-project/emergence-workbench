@@ -47,6 +47,9 @@ mkdir -p "$HOME/Applications"
 rm -rf "$APP"
 cp -R "$BUILT" "$APP"
 codesign --force --deep --sign - "$APP" 2>/dev/null
+# 이 맥에서 이 저장소로 만든 앱이다. 만든 셸이 내려받기 표시를 붙이는 앱(에이전트 앱 등) 아래에서 돌면 파일마다 표시가 붙어,
+# macOS가 「Apple은 확인할 수 없습니다」를 띄우고 다시 만들 때마다 또 묻는다. 만든 사본에서만 그 표시를 지운다
+xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 "$LSREGISTER" -f -R "$APP"
 

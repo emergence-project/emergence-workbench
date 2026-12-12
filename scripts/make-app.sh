@@ -33,6 +33,8 @@ rm -f "$APP/Contents/Resources/Assets.car"
 # osacompile은 번들 ID를 넣지 않는다. 이름에서 만든 임시 ID 대신 고정 ID를 준다.
 /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string io.github.emergence-project.workbench" "$APP/Contents/Info.plist" 2>/dev/null || true
 codesign --force --deep --sign - "$APP" 2>/dev/null
+# 이 맥에서 만든 실행기다. 만든 셸이 내려받기 표시를 붙이는 앱 아래에서 돌았으면 그 표시를 지운다 (make-desktop.sh와 같은 까닭)
+xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 touch "$APP"
 # 다 고친 번들로 LaunchServices 기록을 새로 쓴다. 만드는 도중에 잡힌 기록(실행 파일 없음)이 남으면 -10810으로 열리지 않는다.
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
