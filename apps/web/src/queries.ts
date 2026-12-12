@@ -78,7 +78,7 @@ export const qk = {
   agentChats: ['agent-chats'] as const,
   /** 대화 목록 (rid가 없으면 모든 프로젝트) · 대화 하나 */
   agentChatLists: ['agent-chats', 'list'] as const,
-  agentChatList: (rid?: string) => ['agent-chats', 'list', rid ?? '*'] as const,
+  agentChatList: (rid?: string, also = false) => (also ? ['agent-chats', 'list', rid ?? '*', 'also'] : ['agent-chats', 'list', rid ?? '*']) as readonly string[],
   /** 중앙 대화와 하위 대화 (목록 키 아래라 대화가 바뀌면 함께 다시 받는다) */
   agentCentral: ['agent-chats', 'list', 'central'] as const,
   agentChat: (id: string) => ['agent-chats', 'one', id] as const,

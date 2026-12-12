@@ -35,7 +35,9 @@ code: [apps/server/src/deadlinesIcs.ts, apps/server/src/routes/deadlines.ts, app
 - 파일은 이 컴퓨터에 받아지기만 하고 어디로도 보내지 않습니다.
 - 일정의 UID는 내보낼 때마다 같습니다.
 ### 결정
-- 2026-11-30 할 일 마감을 달력 파일로 내보내고, 구글 캘린더에서 가져와 넣는다(#872). 까닭: 구글 캘린더 쓰기 권한은 민감한 권한이다.
+- **할 일 마감을 달력 파일로 내보내고, 구글 캘린더에서 가져와 넣는다.** (2026-11-30)
+  - 까닭: 구글 캘린더 쓰기 권한은 민감한 권한이다.
+  - 출처: #872
 
 <!-- en -->
 - "Export deadlines" downloads every to-do with a deadline in the projects shown on Home as a calendar file (.ics), one all-day event per deadline. The button is dimmed when there are no deadlines.
@@ -58,4 +60,6 @@ code: [apps/server/src/deadlinesIcs.ts, apps/server/src/routes/deadlines.ts, app
 - The file is only downloaded to this computer and sent nowhere.
 - Each event keeps the same UID on every export.
 ### Decisions
-- 2026-11-30 To-do deadlines are exported as a calendar file and imported in Google Calendar (#872). Reason: write access to Google Calendar is a sensitive scope.
+- **To-do deadlines are exported as a calendar file and imported in Google Calendar.** (2026-11-30)
+  - Why: write access to Google Calendar is a sensitive scope.
+  - Source: #872

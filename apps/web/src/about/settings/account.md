@@ -28,7 +28,7 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
   - **이 컴퓨터에 설치** — 앱 아이콘 · Dock · 백그라운드 서비스가 있는지 봅니다. 빠진 것이 있으면 설치 명령 `zsh scripts/install.sh`와 「명령 복사」를 보입니다. 같은 명령이 Claude Code · Codex 등록도 하고, 된 것은 건너뜁니다.
   - **개인 저장소** — 피드백 · 설정 백업을 올릴 비공개 저장소입니다. 사용자의 비공개 저장소 목록에서 고르거나, 이름 하나로 새 비공개 저장소를 만들거나(앱에서 GitHub로 로그인했으면 그 계정에), 주소를 적습니다. 공개 저장소는 받지 않습니다. 개인 저장소는 앱이 켜질 때 받으므로, 정하면 앱이 바로 다시 시작해 받아 오고 화면도 새로 읽습니다(서비스로 돌 때. 일하는 에이전트 대화가 있으면 다시 시작하지 않고 그렇다고 적음). 설정 폴더에 이미 받아 둔 사본이 있으면 그것을 쓰고, 그 전에 이 컴퓨터에만 남긴 피드백도 그리로 옮깁니다.
   - **공용 라이브러리** — 지식 · 논문 · 그림 화면이 쓰는 폴더입니다. 다른 컴퓨터가 쓰는 라이브러리를 이 컴퓨터에 받아 두었으면 「연결」 한 번, 아니면 경로를 적습니다.
-  - **TeX** — PDF 컴파일의 latexmk.
+  - **TeX** — PDF 컴파일에 쓰는 TeX의 종류 · 연도와 누락 패키지 수를 보이고, 「설정 › LaTeX에서 설치 ›」가 [LaTeX](#/about/settings/latex)의 「TeX」 절을 엽니다.
   - **에이전트 연결** — 몇 개 연결됐는지(n / 3)를 보이고 설정 › 에이전트를 엽니다. 등록 · 명령 · 부른 때는 설정 › 에이전트 › 에이전트 도구와 연결에만 둡니다.
   - **에이전트 계정** — 위에 적은 줄입니다.
   - **구글** — [구글 연결](#/about/settings/google)과 [구글 캘린더 일정](#/about/home/google-calendar).
@@ -53,15 +53,20 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
 - 사용자의 이름 · 소속과 커밋 이름은 더 늦게 고친 컴퓨터를 따릅니다.
 - 일하는 에이전트 대화가 있으면 개인 저장소를 정해도 앱을 다시 시작하지 않습니다.
 ### 결정
-- 2026-10-21 설정 › 계정을 시작 준비 목록으로 바꿔, 내려받은 사람이 바로 쓰게 한다(#219).
-- 2026-10-30 GitHub 로그인을 앱 안에서 코드로 하고 열쇠는 이 컴퓨터의 보안 저장소에 둔다.
-- 2026-10-31 GitHub 로그인을 꼭 할 것에서 선택으로 옮긴다(#341).
-- 2026-11-08 GitHub 로그인은 GitHub 저장소를 받거나 여러 컴퓨터를 맞출 때만 필요하다.
-- 2026-11-19 개인 저장소를 정하면 바로 받아 오고, 커밋 이름을 GitHub 계정으로 채운다(#467).
-- 2026-11-19 계정을 레일의 설정 톱니 위 계정 단추가 여는 한 페이지로 둔다(#470).
-- 2026-11-20 커밋 이름은 앱 설정에 적고 git 전체 설정은 바꾸지 않는다. 사용자 정보(이름 · 소속 · 커밋 이름)를 모든 컴퓨터가 함께 쓴다.
-- 2026-12-01 계정에는 깃허브 · 구글처럼 사용자의 작업 정보를 다루는 것만 두고, 에이전트 계정은 설정 › 에이전트에서 더하고 고른다(사용자 결정, 11/20 「계정 추가는 계정 화면에서, 고르기는 설정에서」를 바꿈). 「선택」 절의 이름을 「연결」로 바꾼다.
-- 2026-12-02 다른 컴퓨터의 프로젝트 절은 여러 기기로 쓰기가 켜져 있을 때만 보인다(#979).
+- **설정 › 계정을 시작 준비 목록으로 바꿔, 내려받은 사람이 바로 쓰게 한다.** (2026-10-21)
+  - 출처: #219
+- **GitHub 로그인을 앱 안에서 코드로 하고 열쇠는 이 컴퓨터의 보안 저장소에 둔다.** (2026-10-30)
+- **GitHub 로그인을 꼭 할 것에서 선택으로 옮긴다.** (2026-10-31)
+  - 출처: #341
+- **GitHub 로그인은 GitHub 저장소를 받거나 여러 컴퓨터를 맞출 때만 필요하다.** (2026-11-08)
+- **개인 저장소를 정하면 바로 받아 오고, 커밋 이름을 GitHub 계정으로 채운다.** (2026-11-19)
+  - 출처: #467
+- **계정을 레일의 설정 톱니 위 계정 단추가 여는 한 페이지로 둔다.** (2026-11-19)
+  - 출처: #470
+- **커밋 이름은 앱 설정에 적고 git 전체 설정은 바꾸지 않는다. 사용자 정보(이름 · 소속 · 커밋 이름)를 모든 컴퓨터가 함께 쓴다.** (2026-11-20)
+- **계정에는 깃허브 · 구글처럼 사용자의 작업 정보를 다루는 것만 두고, 에이전트 계정은 설정 › 에이전트에서 더하고 고른다(사용자 결정, 11/20 「계정 추가는 계정 화면에서, 고르기는 설정에서」를 바꿈). 「선택」 절의 이름을 「연결」로 바꾼다.** (2026-12-01)
+- **다른 컴퓨터의 프로젝트 절은 여러 기기로 쓰기가 켜져 있을 때만 보인다.** (2026-12-02)
+  - 출처: #979
 
 <!-- en -->
 - The account is not a part of Settings but one page opened by the **account button** low on the rail. The old address `#/settings/google` also comes here.
@@ -77,7 +82,7 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
   - **Install on this computer** — checks that the app icon, the Dock item and the background service are there. If something is missing, it shows the install command `zsh scripts/install.sh` and "Copy command". The same command also registers Claude Code and Codex, and skips what is done.
   - **Personal repository** — the private repository where feedback and settings backups go. Pick one from the user's private repositories, create a new private one from a name (on the account the user signed in with in the app, if any), or write its address. Public repositories are not accepted. The app pulls the personal repository when it starts, so after the user sets one the app restarts right away, pulls it and reloads the screen (when it runs as a service; if agent conversations are working, it does not restart and says so). If the settings folder already has a copy, that copy is used, and feedback kept only on this computer before then moves there.
   - **Shared library** — the folder that the Knowledge, Papers and Figures screens use. If the user already downloaded the library another computer uses, "Connect" once; otherwise write the path.
-  - **TeX** — latexmk for PDF compiles.
+  - **TeX** — shows the kind and year of the TeX used for PDF compiles and how many packages are missing; "Install in Settings › LaTeX ›" opens the TeX section of [LaTeX](#/about/settings/latex).
   - **Agent connections** — shows how many are connected (n / 3) and opens Settings › Agents. Registration, commands and when each was called are only in Settings › Agents › Agent tools and connections.
   - **Agent accounts** — the row described above.
   - **Google** — [Google connection](#/about/settings/google) and [Google Calendar events](#/about/home/google-calendar).
@@ -102,12 +107,17 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
 - The user's name, affiliation and commit name follow the computer that edited them last.
 - While agent conversations are working, setting the personal repository does not restart the app.
 ### Decisions
-- 2026-10-21 Settings › Account becomes the Getting started list, so a person who downloads the app can use it at once (#219).
-- 2026-10-30 GitHub sign-in happens inside the app with a code, and the key is kept in this computer's secure storage.
-- 2026-10-31 GitHub sign-in moves from required to optional (#341).
-- 2026-11-08 GitHub sign-in is needed only to download GitHub repositories or to keep several computers in step.
-- 2026-11-19 Setting the personal repository pulls it at once, and the commit name can be filled from the GitHub account (#467).
-- 2026-11-19 The account is one page opened by the account button above the Settings gear on the rail (#470).
-- 2026-11-20 The commit name is written in the app settings, and the global git settings do not change. The user's details (name, affiliation, commit name) are shared by all their computers.
-- 2026-12-01 The account holds only what handles the user's own work information, such as GitHub and Google, and agent accounts are added and chosen in Settings › Agents (user decision, replacing 11/20 "add accounts on the Account screen, choose them in Settings"). The "Optional" section is renamed "Connections".
-- 2026-12-02 The Projects on your other computers section shows only while Use on several devices is on (#979).
+- **Settings › Account becomes the Getting started list, so a person who downloads the app can use it at once.** (2026-10-21)
+  - Source: #219
+- **GitHub sign-in happens inside the app with a code, and the key is kept in this computer's secure storage.** (2026-10-30)
+- **GitHub sign-in moves from required to optional.** (2026-10-31)
+  - Source: #341
+- **GitHub sign-in is needed only to download GitHub repositories or to keep several computers in step.** (2026-11-08)
+- **Setting the personal repository pulls it at once, and the commit name can be filled from the GitHub account.** (2026-11-19)
+  - Source: #467
+- **The account is one page opened by the account button above the Settings gear on the rail.** (2026-11-19)
+  - Source: #470
+- **The commit name is written in the app settings, and the global git settings do not change. The user's details (name, affiliation, commit name) are shared by all their computers.** (2026-11-20)
+- **The account holds only what handles the user's own work information, such as GitHub and Google, and agent accounts are added and chosen in Settings › Agents (user decision, replacing 11/20 "add accounts on the Account screen, choose them in Settings"). The "Optional" section is renamed "Connections".** (2026-12-01)
+- **The Projects on your other computers section shows only while Use on several devices is on.** (2026-12-02)
+  - Source: #979

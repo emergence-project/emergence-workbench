@@ -26,9 +26,11 @@ code:
 - 화면 요소의 지목은 본체입니다. 피드백 확장은 쌓기 · 모아 보기 · 처리를 맡습니다.
 - 피드백 규약의 차례 규칙을 바꾸면 시험 사례 `cases.json`부터 고칩니다.
 ### 결정
-- 2026-11-28 피드백(쌓기 · 모아 보기 · 처리)을 기본 확장으로 정하고, 지목은 본체에 둔다(#782).
-- 2026-11-30 피드백이 가진 파일과 부르는 곳(이음매 27곳)을 규칙 목록에 적어, 새 자리에서 부르면 검사가 막는다(#816).
-- 2026-12-07 「피드백」 정의 절을 확장 › 피드백의 확장 절로 바꾼다(사용자 확정 목차).
+- **피드백(쌓기 · 모아 보기 · 처리)을 기본 확장으로 정하고, 지목은 본체에 둔다.** (2026-11-28)
+  - 출처: #782
+- **피드백이 가진 파일과 부르는 곳(이음매 27곳)을 규칙 목록에 적어, 새 자리에서 부르면 검사가 막는다.** (2026-11-30)
+  - 출처: #816
+- **「피드백」 정의 절을 확장 › 피드백의 확장 절로 바꾼다(사용자 확정 목차).** (2026-12-07)
 
 <!-- en -->
 - One feedback item has a kind (fix, question, suggestion), the screen part it points at and a picture of that moment; the agent's answer (the result on its first line) and the user's answer back (approve, proceed, ask, discuss, revise, stop) follow. Turns split into items the user needs to answer and items the agent will handle.
@@ -44,6 +46,8 @@ code:
 - Pointing at screen elements is core. The Feedback extension covers collecting, reviewing and handling.
 - Changing a turn rule of the feedback convention starts with the test cases in `cases.json`.
 ### Decisions
-- 2026-11-28 Feedback (collecting, reviewing, handling) is set as a default extension, and pointing stays in the core (#782).
-- 2026-11-30 The files Feedback owns and the places that call them (27 seams) are listed in the rules, and the check blocks calls from a new place (#816).
-- 2026-12-07 The "Feedback" definition section becomes the extension section Extensions › Feedback (the table of contents the user settled).
+- **Feedback (collecting, reviewing, handling) is set as a default extension, and pointing stays in the core.** (2026-11-28)
+  - Source: #782
+- **The files Feedback owns and the places that call them (27 seams) are listed in the rules, and the check blocks calls from a new place.** (2026-11-30)
+  - Source: #816
+- **The "Feedback" definition section becomes the extension section Extensions › Feedback (the table of contents the user settled).** (2026-12-07)

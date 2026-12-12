@@ -41,9 +41,13 @@ code: [apps/web/src/GoogleSettings.tsx, apps/server/src/google.ts, apps/server/s
 - 구글 정보는 빈 칸만 채웁니다. 적어 둔 값을 덮어쓰지 않습니다.
 - 구글의 열쇠는 이 컴퓨터에만 둡니다.
 ### 결정
-- 2026-10-22 구글 로그인으로 사용자의 이름 · 이메일 · 사진을 채우고 네트워킹에 연구자로 등록한다(#242).
-- 2026-11-30 구글 연결을 단추 하나로 한다. 설치판에 공용 구글 클라이언트를 넣고, 직접 만든 클라이언트는 고급 설정에 둔다(#867).
-- 2026-11-30 구글 연결은 캘린더 권한을 묻지 않는다(#869, 사용자 결정). 까닭: 공용 클라이언트를 구글 확인 없이 누구나 쓰게 하려고.
+- **구글 로그인으로 사용자의 이름 · 이메일 · 사진을 채우고 네트워킹에 연구자로 등록한다.** (2026-10-22)
+  - 출처: #242
+- **구글 연결을 단추 하나로 한다. 설치판에 공용 구글 클라이언트를 넣고, 직접 만든 클라이언트는 고급 설정에 둔다.** (2026-11-30)
+  - 출처: #867
+- **구글 연결은 캘린더 권한을 묻지 않는다.** (2026-11-30)
+  - 까닭: 공용 클라이언트를 구글 확인 없이 누구나 쓰게 하려고.
+  - 출처: #869, 사용자 결정
 
 <!-- en -->
 - The downloaded app contains a shared client (a desktop app) registered by the administrator, so one "Connect Google" is enough. The screen learns only that a shared client exists; its ID and secret never reach the screen.
@@ -72,6 +76,10 @@ code: [apps/web/src/GoogleSettings.tsx, apps/server/src/google.ts, apps/server/s
 - Google information fills only empty fields. It never overwrites values the user wrote.
 - The Google key stays on this computer.
 ### Decisions
-- 2026-10-22 Google sign-in fills the user's name, email and picture and adds them to Networking as a researcher (#242).
-- 2026-11-30 Google connects with one button: the installed app has a shared Google client, and the user's own client goes under advanced settings (#867).
-- 2026-11-30 The Google connection does not ask for calendar access (#869, user decision). Reason: so anyone can use the shared client without Google's review.
+- **Google sign-in fills the user's name, email and picture and adds them to Networking as a researcher.** (2026-10-22)
+  - Source: #242
+- **Google connects with one button: the installed app has a shared Google client, and the user's own client goes under advanced settings.** (2026-11-30)
+  - Source: #867
+- **The Google connection does not ask for calendar access.** (2026-11-30)
+  - Why: so anyone can use the shared client without Google's review.
+  - Source: #869, user decision

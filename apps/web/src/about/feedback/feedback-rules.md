@@ -13,9 +13,13 @@ source: app-guide/skills/rw-feedback/SKILL.md
 ---
 <!-- ko -->
 ### 결정
-- 2026-12-04 피드백 처리 규칙의 정본은 이 절이다. `docs/feedback/agent.md`는 이 절을 가리키는 한 줄만 남긴다. 까닭: 설치판은 `docs/` 바로 아래의 `.md`만 묶어 `agent.md`가 빠졌고, 그래서 앱 안 에이전트가 규칙을 읽지 못했다. 다른 앱도 같은 저장소의 이 파일을 읽는다. 출처: 사용자 승인(12/4 D 설계도).
-- 2026-12-04 이 절은 규범 절이 아니다. 앱 고치기 대화 전부가 아니라 피드백 대화(받는 지침), 앱 밖 에이전트(스킬 `rw-feedback`), 앱을 쓰는 에이전트(MCP `about`)만 받는다. 까닭: 규범 절은 모든 앱 고치기 대화가 전문을 받아, 피드백을 다루지 않는 대화에 긴 글이 들어간다.
-- 2026-12-04 관리자 개인 `CLAUDE.md`의 피드백 처리 줄 가운데 이 절에 없던 것(「진행」 안내, `theme` · `clean` 칸의 뜻, 지운 원문의 월별 보관, 시안의 디자인 값, 처리 기록 올리기)을 옮기고 그 파일을 지웠다. 출처: 사용자 승인(12/4 D 설계도).
+- **피드백 처리 규칙의 정본은 이 절이다. `docs/feedback/agent.md`는 이 절을 가리키는 한 줄만 남긴다.** (2026-12-04)
+  - 까닭: 설치판은 `docs/` 바로 아래의 `.md`만 묶어 `agent.md`가 빠졌고, 그래서 앱 안 에이전트가 규칙을 읽지 못했다. 다른 앱도 같은 저장소의 이 파일을 읽는다.
+  - 출처: 사용자 승인(12/4 D 설계도).
+- **이 절은 규범 절이 아니다. 앱 고치기 대화 전부가 아니라 피드백 대화(받는 지침), 앱 밖 에이전트(스킬 `rw-feedback`), 앱을 쓰는 에이전트(MCP `about`)만 받는다.** (2026-12-04)
+  - 까닭: 규범 절은 모든 앱 고치기 대화가 전문을 받아, 피드백을 다루지 않는 대화에 긴 글이 들어간다.
+- **관리자 개인 `CLAUDE.md`의 피드백 처리 줄 가운데 이 절에 없던 것(「진행」 안내, `theme` · `clean` 칸의 뜻, 지운 원문의 월별 보관, 시안의 디자인 값, 처리 기록 올리기)을 옮기고 그 파일을 지웠다.** (2026-12-04)
+  - 출처: 사용자 승인(12/4 D 설계도).
 
 <!-- en -->
 - The rules a coding agent keeps when it handles feedback in an app that uses the [feedback protocol](docs/feedback/README.md). This section is the source of truth, and `docs/feedback/agent.md` in the protocol folder points to it. Rules an app adds (where and when records are pushed, and so on) go in that app's `AGENTS.md`. When the two differ, the app's rules win.
@@ -99,6 +103,10 @@ source: app-guide/skills/rw-feedback/SKILL.md
 - Never edit the original text or the user's answer file. Write only the handling record, in one place.
 - The agent never writes the user's confirmation or verdict for them. Only a verdict the user said in the conversation is passed on as `verdict`.
 ### Decisions
-- 2026-12-04 This section is the source of truth for the feedback handling rules. `docs/feedback/agent.md` keeps one line pointing to it. Why: the installed app bundles only the `.md` files directly under `docs/`, so `agent.md` was left out and agents inside the app could not read the rules. Other apps read this file in the same repository. Source: the user's approval (12/4, D blueprint).
-- 2026-12-04 This section is not a norm section. Feedback conversations (their received guidance), agents outside the app (skill `rw-feedback`) and agents using the app (MCP `about`) receive it, not every App fixes conversation. Why: every App fixes conversation receives norm sections in full, which would put a long text into conversations that do not handle feedback.
-- 2026-12-04 The feedback-handling lines of the maintainer's personal `CLAUDE.md` that were missing here (saying Proceed, what the `theme` and `clean` fields mean, the monthly archive of deleted originals, design values in mockups, pushing handling records) were moved here, and that file was deleted. Source: the user's approval (12/4, D blueprint).
+- **This section is the source of truth for the feedback handling rules. `docs/feedback/agent.md` keeps one line pointing to it.** (2026-12-04)
+  - Why: the installed app bundles only the `.md` files directly under `docs/`, so `agent.md` was left out and agents inside the app could not read the rules. Other apps read this file in the same repository.
+  - Source: the user's approval (12/4, D blueprint).
+- **This section is not a norm section. Feedback conversations (their received guidance), agents outside the app (skill `rw-feedback`) and agents using the app (MCP `about`) receive it, not every App fixes conversation.** (2026-12-04)
+  - Why: every App fixes conversation receives norm sections in full, which would put a long text into conversations that do not handle feedback.
+- **The feedback-handling lines of the maintainer's personal `CLAUDE.md` that were missing here (saying Proceed, what the `theme` and `clean` fields mean, the monthly archive of deleted originals, design values in mockups, pushing handling records) were moved here, and that file was deleted.** (2026-12-04)
+  - Source: the user's approval (12/4, D blueprint).

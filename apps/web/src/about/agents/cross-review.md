@@ -41,11 +41,16 @@ code:
 - 여러 검토자는 서로의 검토를 보지 않고 따로 검토합니다.
 - 사용자가 넘기기 전에는 Claude가 검토를 보지 않습니다. 넘겨도 보내기는 사용자가 합니다.
 ### 결정
-- 2026-11-09 Claude가 쓰고 Codex가 검토한다: 대화의 검토 카드(#402).
-- 2026-11-23 검토자를 여럿 고르면 각자 따로 검토한다(사용자 결정 「여러 에이전트에게 동시 검토」).
-- 2026-12-01 검토 카드의 넘기기에서 검토 글을 받을 대화를 고른다(처음 값은 이 대화)(#924).
-- 2026-12-01 자동 검토의 검토자를 고른다(처음 값 끔)(#941).
-- 2026-12-08 받을 대화는 고르자마자 넘긴다(넘긴 뒤 그 대화를 여는 것은 그대로)(#924, 사용자 결정). 까닭: 고르고 아이콘을 또 누르는 두 번이 필요 없었다.
+- **Claude가 쓰고 Codex가 검토한다: 대화의 검토 카드.** (2026-11-09)
+  - 출처: #402
+- **검토자를 여럿 고르면 각자 따로 검토한다(사용자 결정 「여러 에이전트에게 동시 검토」).** (2026-11-23)
+- **검토 카드의 넘기기에서 검토 글을 받을 대화를 고른다(처음 값은 이 대화).** (2026-12-01)
+  - 출처: #924
+- **자동 검토의 검토자를 고른다(처음 값 끔).** (2026-12-01)
+  - 출처: #941
+- **받을 대화는 고르자마자 넘긴다(넘긴 뒤 그 대화를 여는 것은 그대로).** (2026-12-08)
+  - 까닭: 고르고 아이콘을 또 누르는 두 번이 필요 없었다.
+  - 출처: #924, 사용자 결정
 
 <!-- en -->
 - **Review only** (11/9): ask only for a review with the conversation's review (pick reviewers · "Review" · past reviews) or `/codex` in the input box (Codex only). This is not note review with `/검토`.
@@ -70,8 +75,13 @@ code:
 - Several reviewers review alone, without seeing each other's reviews.
 - Claude does not see a review until the user passes it on. Even then, the user sends it.
 ### Decisions
-- 2026-11-09 Claude writes and Codex reviews: a review card in the conversation (#402).
-- 2026-11-23 Several picked reviewers each review alone (user decision "review by several agents at once").
-- 2026-12-01 Passing a review card on lets the user pick the conversation that gets it (default: this conversation) (#924).
-- 2026-12-01 The user picks the reviewers for auto review (off by default) (#941).
-- 2026-12-08 Picking the receiving conversation passes the review at once (opening that conversation afterwards stays as it was) (#924, the user's decision). Reason: picking and then pressing the icon again was one step too many.
+- **Claude writes and Codex reviews: a review card in the conversation.** (2026-11-09)
+  - Source: #402
+- **Several picked reviewers each review alone (user decision "review by several agents at once").** (2026-11-23)
+- **Passing a review card on lets the user pick the conversation that gets it (default: this conversation).** (2026-12-01)
+  - Source: #924
+- **The user picks the reviewers for auto review (off by default).** (2026-12-01)
+  - Source: #941
+- **Picking the receiving conversation passes the review at once (opening that conversation afterwards stays as it was).** (2026-12-08)
+  - Why: picking and then pressing the icon again was one step too many.
+  - Source: #924, the user's decision
