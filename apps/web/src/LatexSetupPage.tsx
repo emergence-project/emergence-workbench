@@ -11,6 +11,10 @@ import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'
+import { TexSection } from './TexSection'
+import { TexAsk, useTex } from './texStatus'
+import { useQueryClient } from '@tanstack/react-query'
+import { qk } from './queries'
 
 /**
  * 설정 › LaTeX: 편집기와 서식 (10/4 19:29 "Latex 탭 두개 합치고, 서브섹션으로 만들어").
@@ -25,6 +29,10 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
   const [sel, setSel] = useState<string | null>(null)
   const [tag, setTag] = useState<string | null>(null)
   const detail = useRef<HTMLElement>(null)
+  const qc = useQueryClient()
+  // 서식마다 누락 수 (명세 84, 12/12 고친 시안): 카드에 「누락 N」, 서식 설정 맨 위에 묻는 줄
+  const tex = useTex()
+  const missingOf = (id: string) => tex.data?.found ? tex.data.uses.find((u) => u.key === `template:${id}`)?.packages.length ?? 0 : 0
   useEffect(() => { latexApi.get().then(setView).catch((e: Error) => setError(e.message)) }, [])
   useEffect(() => { if (view && scrollTo) document.getElementById(scrollTo)?.scrollIntoView({ block: 'start' }) }, [view, scrollTo])
   useEffect(() => { if (sel) detail.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [sel])
@@ -34,6 +42,8 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
       const v = await p
       setView(v)
       onSaved(message)
+      // 서식의 패키지가 바뀌면 누락도 바뀐다
+      void qc.invalidateQueries({ queryKey: qk.tex })
       return v
     } catch (e) { onSaved(t(`저장하지 못했습니다 — ${(e as Error).message}`, `Could not save: ${(e as Error).message}`)); return null }
   }
@@ -62,6 +72,8 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
       <section className="pane">
         <div className="scroll">
           <div className="page-body">
+            <TexSection onSaved={onSaved} />
+
             {editor}
 
             <section id="latex-templates" data-ui="서식 모음">
@@ -89,11 +101,12 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
                   <div className="tpl-grid">
                     {list.map((x) => (
                       // 카드 틀 (12/1 「카드 통일」 가 여는 카드): 미리보기 칸 첫 쪽 · 상단줄 이름 + 「내보내기 기본」(속성, 네모) · 본문줄 사용자가 붙인 태그(라벨, 알약). 누르면 고르고 아래 칸이 열림
-                      <button key={x.id} className={cardClass({ link: true, on: x.id === sel, className: 'tpl-card' })} data-ui="서식 카드" aria-expanded={x.id === sel} title={t('누르면 이 서식의 설정이 열립니다', 'Click to open this template\'s settings')} onClick={() => setSel(x.id === sel ? null : x.id)}>
+                      <button key={x.id} className={cardClass({ link: true, on: x.id === sel, className: 'tpl-card' })} data-ui="서식 카드" data-ui-item={x.id} aria-expanded={x.id === sel} title={t('누르면 이 서식의 설정이 열립니다', 'Click to open this template\'s settings')} onClick={() => setSel(x.id === sel ? null : x.id)}>
                         <span className="kcard-pv"><TemplateThumb id={x.id} version={JSON.stringify(x)} /></span>
                         <span className="kcard-top">
                           <span className="kcard-title">{stored(x.name)}</span>
                           {x.id === defaultTemplate && <Tag>{t('내보내기 기본', 'Default for export')}</Tag>}
+                          {missingOf(x.id) > 0 && <Tag danger data-ui="서식 누락 수" title={t('이 서식에 필요한 TeX 패키지 가운데 이 컴퓨터에 없는 수', 'TeX packages this template needs that this computer lacks')}>{t(`누락 ${missingOf(x.id)}`, `${missingOf(x.id)} missing`)}</Tag>}
                         </span>
                         {(x.tags ?? []).length > 0 && <span className="kcard-body tpl-card-tags">
                           {(x.tags ?? []).map((g) => <Tag key={g} label>{stored(g)}</Tag>)}
@@ -115,6 +128,7 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
                   <IconButton disabled={templates.length <= 1} title={t('삭제 — 이 서식을 앱 설정에서 지웁니다', 'Delete this template from the app settings')} aria-label={t('삭제', 'Delete')} onClick={() => void remove(cur)}>{Icon.trash}</IconButton>
                   <IconButton title={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={() => setSel(null)}>{Icon.x}</IconButton>
                 </div>
+                <TexAsk key={cur.id} use={`template:${cur.id}`} later onSaved={onSaved} />
 
                 <div className="tex-form" data-ui="문서 틀">
                   <TextField ui="이름" label={t('이름', 'Name')} value={cur.name} line plain onSave={(v) => save(cur.id, cur.name, { name: v })} />
