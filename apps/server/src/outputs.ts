@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { localDate, stamp } from '@rw/core'
-import { OUTPUT_KINDS, type OutputAddBody, type OutputInbox, type OutputGroup, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
+import { OUTPUT_KINDS, OUTPUT_TEXT_EDIT, type OutputAddBody, type OutputTextBody, type OutputInbox, type OutputGroup, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
 import { hashOf, isInside, writeAtomic } from './fsutil.js'
 import { outputUses, type OutputLibrary } from './outputUses.js'
 import { t } from './i18n.js'
@@ -289,6 +289,26 @@ export function patchOutput(wb: Workbench, id: string, body: OutputPatchBody, by
     else delete raw.description
   }
   const next = save(dir, raw)
+  return rowOf(wb, id, dir, raw, next, outputUses(wb, new Set([id]), lib).get(id) ?? [])
+}
+
+/**
+ * 앱 안 편집기로 지금 판을 고친다 (사용자만, 명세 92): 파일에 글을 쓰고 폴더에서 고친 것처럼 「나」의 새 판으로 받는다.
+ * 글 형식 · 10MB 이하 · 사본이 있는 판만. 읽은 뒤 output.yaml이나 파일이 바뀌었으면 409
+ */
+export function editOutputText(wb: Workbench, id: string, body: OutputTextBody, byUser: boolean, lib?: OutputLibrary): OutputRow {
+  if (!byUser) throw new WorkbenchError(403, t('작업물은 사용자가 화면에서 고칩니다. 에이전트는 add_output으로 다음 판을 건넵니다', 'The user edits outputs on the screen. An agent hands over the next version with add_output'))
+  const dir = folderOf(wb, id)
+  const { raw, text } = load(dir)
+  if (!(OUTPUT_TEXT_EDIT as readonly string[]).includes(extOf(raw.name))) throw new WorkbenchError(400, t('앱에서 고치는 형식이 아닙니다 (md · txt · tex · tikz · svg · csv)', 'This format is not edited in the app (md, txt, tex, tikz, svg, csv)'))
+  if (hashOf(text) !== body.baseHash) throw new ConflictError(t('읽은 뒤 작업물이 바뀌었습니다. 다시 읽고 고치세요', 'The output changed after you read it. Read it again'), hashOf(text))
+  const cur = path.join(dir, raw.name)
+  const last = raw.versions.at(-1)
+  if (ignored(dir) || !last?.sha || Buffer.byteLength(body.text) > BIG) throw new WorkbenchError(400, t('10MB가 넘는 작업물은 앱에서 고치지 않습니다', 'Outputs over 10 MB are not edited in the app'))
+  const real = outputFile(wb, id)
+  if (shaOf(real) !== last.sha) throw new ConflictError(t('폴더에서 고친 내용이 있습니다. 다시 읽고 고치세요', 'The file was changed in its folder. Read it again'), hashOf(text))
+  writeAtomic(cur, body.text)
+  const next = takeUserEdit(dir, raw) ? save(dir, raw) : text
   return rowOf(wb, id, dir, raw, next, outputUses(wb, new Set([id]), lib).get(id) ?? [])
 }
 
