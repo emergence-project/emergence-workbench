@@ -35,5 +35,24 @@ export function conceptIdOfFile(rel: string): string | null {
  */
 export const conceptFileOf = (id: string): string => (isLegacyConceptId(id) ? `concepts/${id}.md` : `${id}.md`)
 
+/** 파일 이름에 못 쓰는 글자 (옵시디언 · Mac · Windows 공통) */
+const BAD_FILE_CHARS = /[/\\:*?"<>|]/g
+
+/**
+ * 새 개념노트의 파일 이름 (명세 86 PR 3): 제목 그대로, 못 쓰는 글자 `/ \ : * ? " < > |`만 `-`로. 점으로 시작하지 않게 한다. 확장자는 붙이지 않는다
+ */
+export function conceptFileNameOf(title: string): string {
+  const s = title.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(BAD_FILE_CHARS, '-').replace(/\s+/g, ' ').trim().replace(/^\.+/, '-').slice(0, 120).trim()
+  return s.toLowerCase().endsWith('.md') ? `${s.slice(0, -3)}-md` : s
+}
+
+/**
+ * 링크에 쓸 노트 이름 (명세 86 PR 3): 파일 이름. 같은 파일 이름의 노트가 또 있으면(twin) 옵시디언처럼 라이브러리 안 경로
+ */
+export const conceptLinkTarget = (id: string, twin: boolean): string => (twin ? conceptFileOf(id).slice(0, -3) : conceptBaseName(id))
+
+/** `[[` 뒤의 링크 글: 링크 이름과 보이는 이름이 같으면 이름만, 다르면 `이름|보이는 이름` */
+export const wikiLinkInner = (target: string, shown: string, section = ''): string => (target === shown && !section ? target : `${target}${section}|${shown}`)
+
 /** id의 파일 이름(마지막 칸). 링크 이름 · 제목이 없을 때의 이름으로 쓴다 */
 export const conceptBaseName = (id: string): string => id.split('/').pop() ?? id
