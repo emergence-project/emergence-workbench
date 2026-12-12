@@ -39,7 +39,8 @@ code:
 - 확인한 뒤 본문이 바뀌면 확인은 다시 확인 전이 됩니다.
 - 잠긴 노트는 앱도 에이전트도 고치지 않습니다.
 ### 결정
-- 2026-11-30 확인 상태와 잠그기를 정보 머리줄의 연필 뒤에 둔다(#836).
+- **확인 상태와 잠그기를 정보 머리줄의 연필 뒤에 둔다.** (2026-11-30)
+  - 출처: #836
 
 <!-- en -->
 - The app adds "Unfinished": empty sections, TODO or "작성 중" (in progress) marks, and notes that are only a title or a skeleton. The one thing a person presses is "Reviewed", and if the body changes after review, the note is marked for review again.
@@ -63,4 +64,5 @@ code:
 - When the body changes after review, the note goes back to not reviewed.
 - Neither the app nor agents edit a locked note.
 ### Decisions
-- 2026-11-30 The review status and the lock sit behind the pencil in the Info header row (#836).
+- **The review status and the lock sit behind the pencil in the Info header row.** (2026-11-30)
+  - Source: #836

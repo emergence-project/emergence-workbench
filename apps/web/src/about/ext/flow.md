@@ -27,10 +27,15 @@ code:
 - 흐름의 파일을 지키는 검사(바뀐 것 검사)는 흐름을 끈 컴퓨터에서도 돕니다.
 - 흐름이 가진 파일과 그 파일을 부르는 바깥 자리(이음매)는 실험 울타리 목록에 적고, 새 자리에서 부르지 않습니다.
 ### 결정
-- 2026-11-27 흐름을 첫 내장 플러그인으로 만들고, 설정 › 기능에서 이 컴퓨터마다 켜고 끈다(#773). 사용자 결정 「실험 기능을 플러그인으로, 컴퓨터마다」.
-- 2026-11-27 흐름은 실제 연구에서 아직 쓰이지 않아 연구 단계 기능으로 보류한다(#779).
-- 2026-12-02 실험 기능은 새 설치에서 처음에 꺼 둔다(#974). 까닭: 공개 배포 준비.
-- 2026-11-28 흐름을 기본 확장으로 정한다(#782).
+- **흐름을 첫 내장 플러그인으로 만들고, 설정 › 기능에서 이 컴퓨터마다 켜고 끈다. 사용자 결정 「실험 기능을 플러그인으로, 컴퓨터마다」.** (2026-11-27)
+  - 출처: #773
+- **흐름은 실제 연구에서 아직 쓰이지 않아 연구 단계 기능으로 보류한다.** (2026-11-27)
+  - 출처: #779
+- **실험 기능은 새 설치에서 처음에 꺼 둔다.** (2026-12-02)
+  - 까닭: 공개 배포 준비.
+  - 출처: #974
+- **흐름을 기본 확장으로 정한다.** (2026-11-28)
+  - 출처: #782
 
 <!-- en -->
 - Flow is the first built-in plugin (11/27). Its code is in `plugins/flow/` (core, server and web), and the core calls only the two registries (server and web). Exception: `main.tsx` imports Flow's CSS directly because of CSS order.
@@ -47,7 +52,12 @@ code:
 - The check that protects flow files (the changes check) runs also on a computer where Flow is off.
 - The files Flow owns and the outside places (seams) that call them are listed in the experiment fence. Do not call them from a new place.
 ### Decisions
-- 2026-11-27 Flow becomes the first built-in plugin, turned on or off per computer in Settings › Features (#773). The user's decision "experimental features as plugins, per computer".
-- 2026-11-27 Flow has not been used in real research yet, so it is on hold as a research-stage feature (#779).
-- 2026-12-02 Experimental features start off on a new install (#974). Why: preparing the public release.
-- 2026-11-28 Flow is set as a default extension (#782).
+- **Flow becomes the first built-in plugin, turned on or off per computer in Settings › Features. The user's decision "experimental features as plugins, per computer".** (2026-11-27)
+  - Source: #773
+- **Flow has not been used in real research yet, so it is on hold as a research-stage feature.** (2026-11-27)
+  - Source: #779
+- **Experimental features start off on a new install.** (2026-12-02)
+  - Why: preparing the public release.
+  - Source: #974
+- **Flow is set as a default extension.** (2026-11-28)
+  - Source: #782

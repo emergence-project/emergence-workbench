@@ -50,10 +50,14 @@ code:
 - 읽던 쪽과 비율은 이 브라우저가 기억합니다.
 - 논문의 정보 패널은 다른 문서와 같은 양식입니다.
 ### 결정
-- 2026-10-30 논문 읽기에 PDF 목차 · 찾기 · 번호 따라가기와 돌아가기 · 읽던 쪽 기억을 둔다(#334).
-- 2026-11-10 논문을 열면 PDF 목차를 왼쪽 사이드바에 보인다(#415, #418).
-- 2026-11-11 넣기 전 논문도 PDF 목차를 보인다(#422).
-- 2026-11-30 논문의 정보 패널은 다른 문서와 같은 양식을 쓴다(#832). 출처: 사용자 결정 「화면 결정 모음」 8d–8f.
+- **논문 읽기에 PDF 목차 · 찾기 · 번호 따라가기와 돌아가기 · 읽던 쪽 기억을 둔다.** (2026-10-30)
+  - 출처: #334
+- **논문을 열면 PDF 목차를 왼쪽 사이드바에 보인다.** (2026-11-10)
+  - 출처: #415, #418
+- **넣기 전 논문도 PDF 목차를 보인다.** (2026-11-11)
+  - 출처: #422
+- **논문의 정보 패널은 다른 문서와 같은 양식을 쓴다.** (2026-11-30)
+  - 출처: 사용자 결정 「화면 결정 모음」 8d–8f, #832
 
 <!-- en -->
 - When the user opens a paper, the app shows the PDF and the right sidebar. The right sidebar shows the info, the records and the agent conversation.
@@ -82,7 +86,11 @@ code:
 - This browser remembers the last page and ratio.
 - The Info panel of a paper uses the same form as other documents.
 ### Decisions
-- 2026-10-30 Paper reading gets PDF contents, search, following numbers with Back, and remembering the page (#334).
-- 2026-11-10 Opening a paper shows the PDF contents in the left sidebar (#415, #418).
-- 2026-11-11 A paper not added yet also shows its PDF contents (#422).
-- 2026-11-30 The Info panel of a paper uses the same form as other documents (#832). Source: the user's decision "screen decisions" 8d–8f.
+- **Paper reading gets PDF contents, search, following numbers with Back, and remembering the page.** (2026-10-30)
+  - Source: #334
+- **Opening a paper shows the PDF contents in the left sidebar.** (2026-11-10)
+  - Source: #415, #418
+- **A paper not added yet also shows its PDF contents.** (2026-11-11)
+  - Source: #422
+- **The Info panel of a paper uses the same form as other documents.** (2026-11-30)
+  - Source: the user's decision "screen decisions" 8d–8f, #832

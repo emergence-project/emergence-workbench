@@ -71,21 +71,41 @@ code:
 - 주황은 사용자의 차례에만 씁니다. 소식은 파랑입니다.
 - 소식(파란 점)은 배너를 띄우지 않습니다. 같은 알림이 화면 배너와 맥 알림으로 두 번 뜨지 않습니다.
 ### 결정
-- 2026-11-20 상단바에 알림 종을 둔다(#542).
-- 2026-11-23 알림을 답할 것과 소식으로 나누고 답할 것을 먼저 둔다(#632).
-- 2026-11-23 라이브러리 점검 · 저장소 · 소개 · 새 추천 · 답이 온 논문 질문을 알림 종에 넣는다(#633).
-- 2026-11-23 소식의 점을 파랑으로 한다(#636). 까닭: 파랑은 새로 온 것의 색이다.
-- 2026-11-23 레일 네트워킹의 새 추천은 주황 수 대신 파란 점으로 둔다(#637).
-- 2026-11-23 읽은 소식은 목록에서 빠진다(#666). 까닭: 피드백 「읽고 나서 사라져야」.
-- 2026-11-26 답할 것과 새 소식을 두 구역으로 나누고 구역마다 따로 펼친다(#714). 까닭: 답할 것이 많아도 소식이 가려지지 않게.
-- 2026-11-26 사이드바의 기록과 흐름이 같은 흐름을 두 번 세지 않게, 한 가지는 한 줄에서만 센다(#715).
-- 2026-11-27 레일의 지식 · 그림 버튼에도 주황 수를 단다(#750). 까닭: 알림 종에는 있는데 레일에는 없었다.
-- 2026-11-27 에이전트 레일은 답할 대화만 주황 수로 세고, 끝났는데 열어 보지 않은 대화는 파란 점으로 둔다(#758).
-- 2026-11-30 앱 창을 보는 동안 새로 답할 것은 맥 알림 같은 배너로 띄운다(#825). 까닭: 사용자 결정 「애플이랑 방식 통일하자」.
-- 2026-11-30 반영을 기다리는 새 버전을 새 소식의 한 줄로 알린다(#828, 결정 「반영 대기 표시」 안 A).
-- 2026-12-01 3시간 넘게 막힌 자동 업데이트를 답할 것으로 알린다(#884).
-- 2026-12-01 막힌 자동 업데이트 줄을 답할 것 맨 위에 고정한다(#889, 사용자 결정).
-- 2026-12-01 다시 볼 날이 된 실험 · 규칙을 새 소식으로 알린다(#894).
+- **상단바에 알림 종을 둔다.** (2026-11-20)
+  - 출처: #542
+- **알림을 답할 것과 소식으로 나누고 답할 것을 먼저 둔다.** (2026-11-23)
+  - 출처: #632
+- **라이브러리 점검 · 저장소 · 소개 · 새 추천 · 답이 온 논문 질문을 알림 종에 넣는다.** (2026-11-23)
+  - 출처: #633
+- **소식의 점을 파랑으로 한다.** (2026-11-23)
+  - 까닭: 파랑은 새로 온 것의 색이다.
+  - 출처: #636
+- **레일 네트워킹의 새 추천은 주황 수 대신 파란 점으로 둔다.** (2026-11-23)
+  - 출처: #637
+- **읽은 소식은 목록에서 빠진다.** (2026-11-23)
+  - 까닭: 피드백 「읽고 나서 사라져야」.
+  - 출처: #666
+- **답할 것과 새 소식을 두 구역으로 나누고 구역마다 따로 펼친다.** (2026-11-26)
+  - 까닭: 답할 것이 많아도 소식이 가려지지 않게.
+  - 출처: #714
+- **사이드바의 기록과 흐름이 같은 흐름을 두 번 세지 않게, 한 가지는 한 줄에서만 센다.** (2026-11-26)
+  - 출처: #715
+- **레일의 지식 · 그림 버튼에도 주황 수를 단다.** (2026-11-27)
+  - 까닭: 알림 종에는 있는데 레일에는 없었다.
+  - 출처: #750
+- **에이전트 레일은 답할 대화만 주황 수로 세고, 끝났는데 열어 보지 않은 대화는 파란 점으로 둔다.** (2026-11-27)
+  - 출처: #758
+- **앱 창을 보는 동안 새로 답할 것은 맥 알림 같은 배너로 띄운다.** (2026-11-30)
+  - 까닭: 사용자 결정 「애플이랑 방식 통일하자」.
+  - 출처: #825
+- **반영을 기다리는 새 버전을 새 소식의 한 줄로 알린다.** (2026-11-30)
+  - 출처: #828, 결정 「반영 대기 표시」 안 A
+- **3시간 넘게 막힌 자동 업데이트를 답할 것으로 알린다.** (2026-12-01)
+  - 출처: #884
+- **막힌 자동 업데이트 줄을 답할 것 맨 위에 고정한다.** (2026-12-01)
+  - 출처: #889, 사용자 결정
+- **다시 볼 날이 된 실험 · 규칙을 새 소식으로 알린다.** (2026-12-01)
+  - 출처: #894
 
 <!-- en -->
 - There are two kinds of notice. **To answer** (orange) ends only when the user answers or decides, and stays even when read or days old. **News** (blue) leaves the list when the user opens it, presses "Mark all read", or after 7 days. Blue is the color of what is new.
@@ -136,18 +156,38 @@ code:
 - Use orange only for the user's turn. News is blue.
 - News (blue dot) gets no banner. The same notice never shows twice, as a banner and as a Mac notification.
 ### Decisions
-- 2026-11-20 The top bar gets a notice bell (#542).
-- 2026-11-23 Notices split into To answer and News, with To answer first (#632).
-- 2026-11-23 Library checks, repositories, About, new suggestions and answered paper questions join the bell (#633).
-- 2026-11-23 The dot for news is blue (#636). Why: blue is the color of what is new.
-- 2026-11-23 New suggestions on Networking on the rail show a blue dot instead of an orange count (#637).
-- 2026-11-23 News that the user read leaves the list (#666). Why: feedback "it should go away once read".
-- 2026-11-26 To answer and News become two sections that open on their own (#714). Why: so news is not hidden behind a long list to answer.
-- 2026-11-26 Each thing is counted on one line only, so Records and Flow in the sidebar do not count the same flow twice (#715).
-- 2026-11-27 The Knowledge and Figures buttons on the rail get orange counts too (#750). Why: the bell had them but the rail did not.
-- 2026-11-27 The Agents rail counts only conversations to answer in orange, and finished-unopened conversations get a blue dot (#758).
-- 2026-11-30 While the user looks at the app window, a new thing to answer shows a banner like a Mac notification (#825). Why: the user's decision "match how Apple does it".
-- 2026-11-30 A new version that waits to be applied is one news line (#828, decision "showing what waits to apply", option A).
-- 2026-12-01 An automatic update blocked for over 3 hours is a thing to answer (#884).
-- 2026-12-01 The blocked automatic update line stays pinned at the top of To answer (#889, the user's decision).
-- 2026-12-01 Experiments and rules whose review date has come are news (#894).
+- **The top bar gets a notice bell.** (2026-11-20)
+  - Source: #542
+- **Notices split into To answer and News, with To answer first.** (2026-11-23)
+  - Source: #632
+- **Library checks, repositories, About, new suggestions and answered paper questions join the bell.** (2026-11-23)
+  - Source: #633
+- **The dot for news is blue.** (2026-11-23)
+  - Why: blue is the color of what is new.
+  - Source: #636
+- **New suggestions on Networking on the rail show a blue dot instead of an orange count.** (2026-11-23)
+  - Source: #637
+- **News that the user read leaves the list.** (2026-11-23)
+  - Why: feedback "it should go away once read".
+  - Source: #666
+- **To answer and News become two sections that open on their own.** (2026-11-26)
+  - Why: so news is not hidden behind a long list to answer.
+  - Source: #714
+- **Each thing is counted on one line only, so Records and Flow in the sidebar do not count the same flow twice.** (2026-11-26)
+  - Source: #715
+- **The Knowledge and Figures buttons on the rail get orange counts too.** (2026-11-27)
+  - Why: the bell had them but the rail did not.
+  - Source: #750
+- **The Agents rail counts only conversations to answer in orange, and finished-unopened conversations get a blue dot.** (2026-11-27)
+  - Source: #758
+- **While the user looks at the app window, a new thing to answer shows a banner like a Mac notification.** (2026-11-30)
+  - Why: the user's decision "match how Apple does it".
+  - Source: #825
+- **A new version that waits to be applied is one news line.** (2026-11-30)
+  - Source: #828, decision "showing what waits to apply", option A
+- **An automatic update blocked for over 3 hours is a thing to answer.** (2026-12-01)
+  - Source: #884
+- **The blocked automatic update line stays pinned at the top of To answer.** (2026-12-01)
+  - Source: #889, the user's decision
+- **Experiments and rules whose review date has come are news.** (2026-12-01)
+  - Source: #894

@@ -78,7 +78,7 @@ export const qk = {
   agentChats: ['agent-chats'] as const,
   /** 대화 목록 (rid가 없으면 모든 프로젝트) · 대화 하나 */
   agentChatLists: ['agent-chats', 'list'] as const,
-  agentChatList: (rid?: string) => ['agent-chats', 'list', rid ?? '*'] as const,
+  agentChatList: (rid?: string, also = false) => (also ? ['agent-chats', 'list', rid ?? '*', 'also'] : ['agent-chats', 'list', rid ?? '*']) as readonly string[],
   /** 중앙 대화와 하위 대화 (목록 키 아래라 대화가 바뀌면 함께 다시 받는다) */
   agentCentral: ['agent-chats', 'list', 'central'] as const,
   agentChat: (id: string) => ['agent-chats', 'one', id] as const,
@@ -208,7 +208,8 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
     case 'journal': return [['project', rid, 'journal'], qk.recordsUnpublished(rid), qk.days]
     // research.yaml sources의 파일(원고 · 그림 · 참고 자료 · 작업 목록 · 검토 문서)
     // 프로젝트 bib는 네트워킹의 등록 추천과 사람 페이지(참고 문헌의 논문 · 나오는 곳)가 읽는다
-    case 'sources': return [qk.manuscripts(rid), qk.materials(rid), qk.info(rid), qk.repoFiles(rid), qk.peopleSuggestions, PERSON_PAGES]
+    // 검토 문서가 바뀌면 레일 · 홈의 수(검토할 문서, 12/12)도 다시 센다
+    case 'sources': return [qk.manuscripts(rid), qk.materials(rid), qk.info(rid), qk.repoFiles(rid), qk.peopleSuggestions, PERSON_PAGES, qk.researchIssues]
     case 'tasks': return [qk.tasks(rid), qk.researchIssues]
     case 'problems': return [qk.problems(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox]
     // 작업물 폴더: 건넨 판 · 폴더에서 고친 것 (쓰임은 노트 · 시도에서 계산하므로 그쪽 알림에도 다시 받는다)

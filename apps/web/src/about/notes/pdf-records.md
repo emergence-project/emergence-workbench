@@ -37,8 +37,10 @@ code:
 - 노트 파일은 바꾸지 않습니다.
 - 기록을 넣지 못하면 기록 없는 PDF를 만들고 알립니다.
 ### 결정
-- 2026-10-19 컴파일한 PDF에 기록을 넣는다: 컴파일 설정의 「기록 넣기」, 하이라이트와 쪽지(#187).
-- 2026-10-20 PDF 기록의 쪽지 · 하이라이트 오류를 고친다(#196).
+- **컴파일한 PDF에 기록을 넣는다: 컴파일 설정의 「기록 넣기」, 하이라이트와 쪽지.** (2026-10-19)
+  - 출처: #187
+- **PDF 기록의 쪽지 · 하이라이트 오류를 고친다.** (2026-10-20)
+  - 출처: #196
 
 <!-- en -->
 - When the user turns on "Include records" in the compile settings, the app puts the records of the note in the PDF as annotations. The default is off. Export does not include records. The user includes only open records or also done records.
@@ -61,5 +63,7 @@ code:
 - Do not change the note file.
 - If records cannot be included, make the PDF without records and tell the user.
 ### Decisions
-- 2026-10-19 Put records into the compiled PDF: "Include records" in the compile settings, highlights and notes (#187).
-- 2026-10-20 Fix errors in the notes and highlights of PDF records (#196).
+- **Put records into the compiled PDF: "Include records" in the compile settings, highlights and notes.** (2026-10-19)
+  - Source: #187
+- **Fix errors in the notes and highlights of PDF records.** (2026-10-20)
+  - Source: #196

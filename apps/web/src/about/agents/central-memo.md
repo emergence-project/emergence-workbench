@@ -39,7 +39,8 @@ mcp: [memo_write]
 - 중앙은 새 대화를 열 때와 메모가 바뀐 뒤에 메모를 다시 읽습니다.
 - 개인 저장소가 있으면 메모는 개인 저장소 하나에 둡니다.
 ### 결정
-- 2026-11-16 오래된 대화 정리와 함께 중앙 메모를 둔다(#448).
+- **오래된 대화 정리와 함께 중앙 메모를 둔다.** (2026-11-16)
+  - 출처: #448
 
 <!-- en -->
 - **Central memo** (11/16): in the Central memo under Settings › Agents › Conversation defaults, keep lasting rules such as "from now on X is Y". The user can edit it directly too.
@@ -62,4 +63,5 @@ mcp: [memo_write]
 - Central reads the memo again when a new conversation opens and after the memo changes.
 - With a personal repository, the memo lives there, in one place.
 ### Decisions
-- 2026-11-16 A Central memo comes with tidying old conversations (#448).
+- **A Central memo comes with tidying old conversations.** (2026-11-16)
+  - Source: #448

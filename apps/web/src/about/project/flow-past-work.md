@@ -40,9 +40,13 @@ mcp: [attempt_record]
 - 확인 전의 지난 일은 주장의 상태에 넣지 않습니다.
 - 가리킴만인 근거로는 성립으로 적지 않습니다.
 ### 결정
-- 2026-11-14 흐름을 열기 전에 한 일을 근거로 두고, 에이전트가 적은 것은 사용자가 확인한다(#440).
-- 2026-11-20 한 날을 비우면 근거가 처음 커밋된 날을 넣는다(#524).
-- 2026-12-02 레일과 사이드바의 흐름 수를 한 계산으로 센다(#968). 까닭: 레일만 결정을 기다리는 흐름을 세어 사이드바 합과 달랐다.
+- **흐름을 열기 전에 한 일을 근거로 두고, 에이전트가 적은 것은 사용자가 확인한다.** (2026-11-14)
+  - 출처: #440
+- **한 날을 비우면 근거가 처음 커밋된 날을 넣는다.** (2026-11-20)
+  - 출처: #524
+- **레일과 사이드바의 흐름 수를 한 계산으로 센다.** (2026-12-02)
+  - 까닭: 레일만 결정을 기다리는 흐름을 세어 사이드바 합과 달랐다.
+  - 출처: #968
 
 <!-- en -->
 - Work done before the flow was opened can be a ground too (11/14). The user writes where it aims, what was done, the day it was done, the result and the verdict (holds or dropped), and optionally one new claim.
@@ -67,6 +71,10 @@ mcp: [attempt_record]
 - Past work not checked yet does not count toward a claim's state.
 - Pointer-only evidence is not recorded as holds.
 ### Decisions
-- 2026-11-14 Work done before a flow was opened can be a ground, and the user checks what agents record (#440).
-- 2026-11-20 An empty day gets the day the evidence was first committed (#524).
-- 2026-12-02 The rail and the sidebar count flows with one calculation (#968). Why: the rail counted only flows waiting for a decision and differed from the sidebar total.
+- **Work done before a flow was opened can be a ground, and the user checks what agents record.** (2026-11-14)
+  - Source: #440
+- **An empty day gets the day the evidence was first committed.** (2026-11-20)
+  - Source: #524
+- **The rail and the sidebar count flows with one calculation.** (2026-12-02)
+  - Why: the rail counted only flows waiting for a decision and differed from the sidebar total.
+  - Source: #968

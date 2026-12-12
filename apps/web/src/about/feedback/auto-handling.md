@@ -58,16 +58,26 @@ code:
 - 서버를 정했으면 서버에 닿지 않을 때 다른 컴퓨터가 대신 맡지 않습니다.
 - 쉬는 대화는 동시에 도는 대화 수에 세지 않습니다.
 ### 결정
-- 2026-10-22 피드백 화면에서 앱 고치기 대화에 맡긴다(#237).
-- 2026-11-05 클라우드 피드백 처리를 앱에서 켜고 끈다(#371).
-- 2026-11-09 맡음은 세 시간 뒤 저절로 풀리고, 누가 맡았는지와 바로 푸는 것을 보인다(#398).
-- 2026-11-19 피드백 화면에서 바로 맡기기를 켜고 끈다(#480).
-- 2026-11-20 대화에서 말한 판정을 화면에서 고른 것처럼 적는다(#494).
-- 2026-11-20 클라우드 처리가 켜져 있어도 맥의 자동 처리가 돌고, 클라우드가 맡은 항목만 건너뛴다(#529).
-- 2026-11-20 자동 처리를 켜면 쌓인 대기 피드백을 바로, 자리가 남는 만큼 한 번에 맡긴다(#550).
-- 2026-11-21 서버를 정하면 피드백 맡기기 · 자동 처리 설정을 서버 한 곳에서 한다(#552).
-- 2026-11-23 서버의 자리가 차면 넘치는 피드백을 「피드백 돕기」를 켠 맥에 맡긴다(#643).
-- 2026-12-02 피드백 하나에 대화 하나로 맡기고, 답을 기다리는 피드백 대화는 「쉼」으로 자리를 비운다(#956).
+- **피드백 화면에서 앱 고치기 대화에 맡긴다.** (2026-10-22)
+  - 출처: #237
+- **클라우드 피드백 처리를 앱에서 켜고 끈다.** (2026-11-05)
+  - 출처: #371
+- **맡음은 세 시간 뒤 저절로 풀리고, 누가 맡았는지와 바로 푸는 것을 보인다.** (2026-11-09)
+  - 출처: #398
+- **피드백 화면에서 바로 맡기기를 켜고 끈다.** (2026-11-19)
+  - 출처: #480
+- **대화에서 말한 판정을 화면에서 고른 것처럼 적는다.** (2026-11-20)
+  - 출처: #494
+- **클라우드 처리가 켜져 있어도 맥의 자동 처리가 돌고, 클라우드가 맡은 항목만 건너뛴다.** (2026-11-20)
+  - 출처: #529
+- **자동 처리를 켜면 쌓인 대기 피드백을 바로, 자리가 남는 만큼 한 번에 맡긴다.** (2026-11-20)
+  - 출처: #550
+- **서버를 정하면 피드백 맡기기 · 자동 처리 설정을 서버 한 곳에서 한다.** (2026-11-21)
+  - 출처: #552
+- **서버의 자리가 차면 넘치는 피드백을 「피드백 돕기」를 켠 맥에 맡긴다.** (2026-11-23)
+  - 출처: #643
+- **피드백 하나에 대화 하나로 맡기고, 답을 기다리는 피드백 대화는 「쉼」으로 자리를 비운다.** (2026-12-02)
+  - 출처: #956
 
 <!-- en -->
 - On a Mac with the app repository, an item on the agent's turn is handed to an agent. Handing it off opens an app-fix conversation for that feedback, which fixes and tests it in a separate work folder and opens a pull request.
@@ -103,13 +113,23 @@ code:
 - When a server is set and cannot be reached, another computer does not take feedback instead.
 - Resting conversations do not count toward the conversations running at once.
 ### Decisions
-- 2026-10-22 Hand feedback to an app-fix conversation from the Feedback screen (#237).
-- 2026-11-05 Turn cloud feedback handling on and off in the app (#371).
-- 2026-11-09 A claim lapses after three hours, and the screen shows who took it and lets the user release it at once (#398).
-- 2026-11-19 Turn right-away hand-off on and off from the Feedback screen (#480).
-- 2026-11-20 A verdict the user says in the conversation is recorded as if chosen on the screen (#494).
-- 2026-11-20 With cloud handling on, auto handling on the Macs keeps running and skips only items the cloud claimed (#529).
-- 2026-11-20 Turning auto handling on hands off waiting feedback right away, as many as free slots allow (#550).
-- 2026-11-21 With a server set, feedback hand-off and auto handling are set in one place, the server (#552).
-- 2026-11-23 When the server's slots are full, it hands overflowing feedback to a Mac with "Help with feedback" on (#643).
-- 2026-12-02 One conversation per feedback item, and a feedback conversation waiting for the user's answer frees its slot as "resting" (#956).
+- **Hand feedback to an app-fix conversation from the Feedback screen.** (2026-10-22)
+  - Source: #237
+- **Turn cloud feedback handling on and off in the app.** (2026-11-05)
+  - Source: #371
+- **A claim lapses after three hours, and the screen shows who took it and lets the user release it at once.** (2026-11-09)
+  - Source: #398
+- **Turn right-away hand-off on and off from the Feedback screen.** (2026-11-19)
+  - Source: #480
+- **A verdict the user says in the conversation is recorded as if chosen on the screen.** (2026-11-20)
+  - Source: #494
+- **With cloud handling on, auto handling on the Macs keeps running and skips only items the cloud claimed.** (2026-11-20)
+  - Source: #529
+- **Turning auto handling on hands off waiting feedback right away, as many as free slots allow.** (2026-11-20)
+  - Source: #550
+- **With a server set, feedback hand-off and auto handling are set in one place, the server.** (2026-11-21)
+  - Source: #552
+- **When the server's slots are full, it hands overflowing feedback to a Mac with "Help with feedback" on.** (2026-11-23)
+  - Source: #643
+- **One conversation per feedback item, and a feedback conversation waiting for the user's answer frees its slot as "resting".** (2026-12-02)
+  - Source: #956

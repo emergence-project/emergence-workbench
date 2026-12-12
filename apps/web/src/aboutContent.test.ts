@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { aboutCardProblems, aboutGlobMatch } from '@rw/core'
+import { aboutCardProblems, aboutDecisionParts, aboutGlobMatch } from '@rw/core'
 import { ABOUT_MD } from './about/md'
 import { ABOUT_PARTS_EN, ABOUT_PARTS_KO, COLOR_ROWS_EN, COLOR_ROWS_KO, SYMBOL_GROUPS_EN, SYMBOL_GROUPS_KO, type AboutPart, withPrFragments } from './aboutContent'
 
@@ -98,6 +98,17 @@ describe('소개 .md 절', () => {
   })
 })
 
+describe('결정 양식 (할 일 17, 12/12)', () => {
+  it('날짜가 있는 결정은 모두 새 꼴(굵은 문장과 끝의 날짜)이다', () => {
+    for (const [key, m] of ABOUT_MD) for (const lang of ['ko', 'en'] as const) {
+      for (const l of m[lang].decisions) {
+        const p = aboutDecisionParts(l)
+        if (p.form === 'old') throw new Error(`${key} ${lang}: 옛 꼴의 결정 「${p.date} …」을 **결정 문장** (YYYY-MM-DD)로 바꿉니다`)
+      }
+    }
+  })
+})
+
 describe('결정 번호 (12/7 8단계)', () => {
   it('절의 결정 칸은 D번호로 결정 목록의 그 달을 가리키고, 목록은 그 절로 돌아간다', async () => {
     const { renderToStaticMarkup } = await import('react-dom/server')
@@ -108,6 +119,10 @@ describe('결정 번호 (12/7 8단계)', () => {
     const sec = mdSection('building/about-standard').ko
     const html = sec.decisions!.map((d) => html_(d.text)).join('\n')
     expect(html).toMatch(/href="#\/about\/decisions\/d-2026-\d\d"[^>]*>D\d+</)
+    // 할 일 17: 결정 문장과 날짜, 까닭은 접어 둔다. 출처 · 다시 볼 때는 화면에 없다
+    expect(html).toMatch(/<span class="about-decision-date"> \(2026-\d\d-\d\d\)<\/span>/)
+    expect(html).toContain('<details class="about-why"><summary>까닭</summary>')
+    expect(html).not.toMatch(/출처:|다시 볼 때:/)
     expect(list.sections!.length).toBeGreaterThan(0)
     const first = html_(list.sections![0]!.items[0]!.text)
     expect(first).toMatch(/^<span id="decision-\d+"><b>D\d+<\/b>/)

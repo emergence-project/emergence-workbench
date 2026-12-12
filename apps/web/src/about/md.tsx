@@ -1,5 +1,5 @@
 import { createElement, type ComponentType, type ReactNode } from 'react'
-import { ABOUT_GROUP_NAMES, aboutComponentName, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, aboutWithSource, parseAboutMd, type AboutLine, type AboutMd } from '@rw/core'
+import { ABOUT_DECISION_FIELD_NAMES, ABOUT_GROUP_NAMES, aboutComponentName, aboutDecisionParts, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, aboutWithSource, parseAboutMd, type AboutDecisionNote, type AboutLine, type AboutMd } from '@rw/core'
 import * as figures from '../aboutFigures'
 import type { AboutCardView, AboutItem, AboutSection } from './types'
 import { TextButton } from '../parts/Button'
@@ -8,7 +8,7 @@ import { TextButton } from '../parts/Button'
 // .tsx 절과 같은 AboutSection으로 바꿔 쪽 파일이 그대로 늘어놓는다. 열쇠는 "<쪽>/<절>".
 
 const RAW = import.meta.glob<string>('./*/*.md', { query: '?raw', import: 'default', eager: true })
-// 머리말 source:가 가리키는 앱 지침 파일: 12/9부터 고정 사본 app-guide/ (로컬 .agents/를 다듬는 동안 소개는 고정). 키는 저장소 기준 경로로 바꾼다
+// 머리말 source:가 가리키는 앱 지침 파일: 12/9부터 고정 사본 app-guide/. 키는 저장소 기준 경로로 바꾼다
 const SOURCES = import.meta.glob<string>('../../../../app-guide/**/*.md', { query: '?raw', import: 'default', eager: true })
 const readSource = (file: string): string | undefined => SOURCES[`../../../../${file}`]
 
@@ -36,10 +36,25 @@ const items = (lines: AboutLine[], sub: AboutLine[][] = []): AboutItem[] => line
 /** 결정 번호 (12/7 8단계): "<절 키>#<차례>" → 참조 › 결정 목록의 번호와 그 달 */
 const DECISION_NO = new Map(aboutDecisions(ABOUT_MD).map((d) => [`${d.key}#${d.index}`, d]))
 
-/** 결정 칸: 번호가 있는 줄은 앞에 D번호를 달아 결정 목록의 그 달로 링크한다 */
-const decisionItems = (key: string, lines: AboutLine[]): AboutItem[] => lines.map((l, i) => {
+/** 결정 문장과 날짜 (12/12 할 일 17): 새 꼴의 굵은 문장은 화면에서 굵게 하지 않는다 */
+export const decisionText = (line: AboutLine): ReactNode => {
+  const p = aboutDecisionParts(line)
+  return <>{inline(p.text)}{p.date && <span className="about-decision-date"> ({p.date})</span>}</>
+}
+
+/**
+ * 결정 칸: 번호가 있는 줄은 앞에 D번호를 달아 결정 목록의 그 달로 링크한다.
+ * 결정 문장과 날짜만 보이고 까닭은 접어 둔다. 다시 볼 때 · 출처 · 바꾼 것은 화면에 두지 않는다(about 도구가 준다, 할 일 17)
+ */
+const decisionItems = (key: string, lang: 'ko' | 'en', lines: AboutLine[], notes: AboutDecisionNote[][]): AboutItem[] => lines.map((l, i) => {
   const d = DECISION_NO.get(`${key}#${i}`)
-  return { text: d ? <><TextButton href={`#/about/decisions/d-${d.date.slice(0, 7)}`}>D{d.n}</TextButton> {inline(l)}</> : inline(l) }
+  const why = notes[i]?.find((x) => x.field === 'why')
+  return {
+    text: <>
+      {d && <><TextButton href={`#/about/decisions/d-${d.date.slice(0, 7)}`}>D{d.n}</TextButton> </>}{decisionText(l)}
+      {why && <details className="about-why"><summary>{ABOUT_DECISION_FIELD_NAMES.why[lang]}</summary>{inline(why.text)}</details>}
+    </>,
+  }
 })
 
 function figureOf(names: string[]): ReactNode {
@@ -68,7 +83,7 @@ export function mdSection(key: string): { ko: AboutSection; en: AboutSection } {
     ...(lang === 'ko' && m.prs.length && { prs: m.prs }),
     items: items(m[lang].items, m[lang].sub),
     ...(m[lang].keep.length && { keep: items(m[lang].keep) }),
-    ...(m[lang].decisions.length && { decisions: decisionItems(key, m[lang].decisions) }),
+    ...(m[lang].decisions.length && { decisions: decisionItems(key, lang, m[lang].decisions, m[lang].decisionNotes) }),
     ...(m.code.length && { code: m.code }),
     ...(m.mcp.length && { mcp: m.mcp }),
     kind: m.kind,

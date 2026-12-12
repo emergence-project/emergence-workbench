@@ -39,7 +39,8 @@ code:
 ### 지킬 것
 - 색인은 .md에서 다시 만들 수 있는 사본입니다. 정본은 .md 파일입니다.
 ### 결정
-- 2026-11-09 지식 첫 화면 맨 위에 논문과 같은 찾기 입력란을 둔다(#409).
+- **지식 첫 화면 맨 위에 논문과 같은 찾기 입력란을 둔다.** (2026-11-09)
+  - 출처: #409
 
 <!-- en -->
 - Finding is done by the search box on the Knowledge home, the filters on the list screen and the top bar search.
@@ -58,4 +59,5 @@ code:
 ### Keep
 - The index is a copy that the app can rebuild from the .md files. The .md files are the source of truth.
 ### Decisions
-- 2026-11-09 The top of the Knowledge home gets the same search box as Papers (#409).
+- **The top of the Knowledge home gets the same search box as Papers.** (2026-11-09)
+  - Source: #409

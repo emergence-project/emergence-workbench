@@ -43,11 +43,17 @@ code:
 - 자동 압축 창을 10만 토큰 아래로 내리지 않습니다.
 - 곁 질문의 답은 에이전트의 컨텍스트에 넣지 않습니다.
 ### 결정
-- 2026-11-24 요약을 일찍 하고, 컨텍스트는 요약하는 선을 기준으로 보인다(#669). 까닭: 에이전트 맥락을 아끼려고.
-- 2026-12-01 자동 요약 뒤 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다(#895).
-- 2026-12-02 설정 › 권한과 자동화 범위에서 자동 압축 기준을 고른다(#946).
-- 2026-12-02 자동 압축 기준을 중앙 대화와 그 밖의 대화 둘로, 모델 창의 퍼센트로 정한다(#981, 사용자 결정, 시안 i-pct).
-- 2026-12-02 컨텍스트는 쓴 양 / 압축 창으로 보이고, 말은 「요약」 대신 「압축」으로 한다(#984).
+- **요약을 일찍 하고, 컨텍스트는 요약하는 선을 기준으로 보인다.** (2026-11-24)
+  - 까닭: 에이전트 맥락을 아끼려고.
+  - 출처: #669
+- **자동 요약 뒤 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다.** (2026-12-01)
+  - 출처: #895
+- **설정 › 권한과 자동화 범위에서 자동 압축 기준을 고른다.** (2026-12-02)
+  - 출처: #946
+- **자동 압축 기준을 중앙 대화와 그 밖의 대화 둘로, 모델 창의 퍼센트로 정한다.** (2026-12-02)
+  - 출처: #981, 사용자 결정, 시안 i-pct
+- **컨텍스트는 쓴 양 / 압축 창으로 보이고, 말은 「요약」 대신 「압축」으로 한다.** (2026-12-02)
+  - 출처: #984
 
 <!-- en -->
 - When the context fills a set % of the model window, earlier turns are compacted and the conversation goes on, leaving the line "Compacting earlier turns and continuing · context 300k → 10k". After compaction the first instruction and later instructions and decisions are attached again word for word (12/1; not Central).
@@ -75,8 +81,14 @@ code:
 - The auto-compact window never goes below 100k tokens.
 - The answer to a side question never enters the agent's context.
 ### Decisions
-- 2026-11-24 Summarize earlier and show the context against the line where summarizing starts (#669). Why: to save the agent's context.
-- 2026-12-01 After automatic summarizing, the first instruction and later instructions and decisions are attached again word for word (#895).
-- 2026-12-02 The auto-compact threshold is chosen in Settings › Permissions and automation (#946).
-- 2026-12-02 The threshold has two rows, Central and other conversations, as a % of the model window (#981, user decision, mockup i-pct).
-- 2026-12-02 The context shows as used / compaction window, and the wording is "compact" instead of "summarize" (#984).
+- **Summarize earlier and show the context against the line where summarizing starts.** (2026-11-24)
+  - Why: to save the agent's context.
+  - Source: #669
+- **After automatic summarizing, the first instruction and later instructions and decisions are attached again word for word.** (2026-12-01)
+  - Source: #895
+- **The auto-compact threshold is chosen in Settings › Permissions and automation.** (2026-12-02)
+  - Source: #946
+- **The threshold has two rows, Central and other conversations, as a % of the model window.** (2026-12-02)
+  - Source: #981, user decision, mockup i-pct
+- **The context shows as used / compaction window, and the wording is "compact" instead of "summarize".** (2026-12-02)
+  - Source: #984

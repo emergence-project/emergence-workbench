@@ -61,12 +61,13 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - Codex · Gemini는 그 에이전트의 상한보다 넓게 시작하지 않습니다.
 - 자동 검토의 결과를 Claude에게 넘기는 것은 늘 사용자가 누르고, 검토자는 읽기만 합니다.
 ### 결정
-- 2026-11-30 Claude의 시작 권한 처음 값을 「자동」으로 둔다(그 전에는 편집 자동). 저장한 값은 그대로다.
-- 2026-12-01 권한 설정을 복잡하게 커스텀하지 않고, 기존 에이전트 앱(Claude Code · Codex · Gemini CLI · Cursor)의 방식을 따라 단계 하나를 고르게 한다(사용자 결정). 자동 허용 스위치 셋을 없앤다.
-- 2026-12-01 권한 이름을 「수동」 → 「묻기」, 「편집 자동 수락」 → 「편집 자동」으로 바꾼다(저장 값은 그대로).
-- 2026-12-01 읽기 전용의 설명을 판정 쪽으로 맞춘다. 까닭: 입력란 설명은 「명령은 묻고」였는데 판정은 읽기 명령을 묻지 않았다.
-- 2026-12-01 자동 검토의 검토자를 Codex · Gemini 가운데 하나나 둘로 고르게 하고(그 전에는 Codex만), 하는 일은 검토자로 접는다. 새 대화는 하는 일과 상관없이 깔린 에이전트를 고를 수 있다.
-- 2026-12-02 격리 안 대화는 내부 네트워크 접속을 늘 묻고, 이 컴퓨터 접속은 허락해도 하지 않는다.
+- **Claude의 시작 권한 처음 값을 「자동」으로 둔다(그 전에는 편집 자동). 저장한 값은 그대로다.** (2026-11-30)
+- **권한 설정을 복잡하게 커스텀하지 않고, 기존 에이전트 앱(Claude Code · Codex · Gemini CLI · Cursor)의 방식을 따라 단계 하나를 고르게 한다(사용자 결정). 자동 허용 스위치 셋을 없앤다.** (2026-12-01)
+- **권한 이름을 「수동」 → 「묻기」, 「편집 자동 수락」 → 「편집 자동」으로 바꾼다(저장 값은 그대로).** (2026-12-01)
+- **읽기 전용의 설명을 판정 쪽으로 맞춘다.** (2026-12-01)
+  - 까닭: 입력란 설명은 「명령은 묻고」였는데 판정은 읽기 명령을 묻지 않았다.
+- **자동 검토의 검토자를 Codex · Gemini 가운데 하나나 둘로 고르게 하고(그 전에는 Codex만), 하는 일은 검토자로 접는다. 새 대화는 하는 일과 상관없이 깔린 에이전트를 고를 수 있다.** (2026-12-01)
+- **격리 안 대화는 내부 네트워크 접속을 늘 묻고, 이 컴퓨터 접속은 허락해도 하지 않는다.** (2026-12-02)
 
 <!-- en -->
 - From the top, this page has Permission levels, Always asks, Agents, [Automatic work and Notifications](#/about/settings/automatic-work), and Values the app sets ([Conversations started from the app](#/about/agents/agent-conversations)).
@@ -115,9 +116,10 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - Codex and Gemini never start wider than that agent's limit.
 - The user always passes an automatic review to Claude themselves, and reviewers only read.
 ### Decisions
-- 2026-11-30 Claude's starting permission is Auto out of the box (Auto edit before). Saved values stay as they are.
-- 2026-12-01 Permissions are not customized in detail; following existing agent apps (Claude Code, Codex, Gemini CLI, Cursor), the user picks one level (user decision). The three Allow without asking switches are removed.
-- 2026-12-01 The levels are renamed from Manual to Ask and from Auto-accept edits to Auto edit (saved values unchanged).
-- 2026-12-01 The description of Read only follows the checks. Why: the input-box hint said "commands ask first", but the checks never asked for read commands.
-- 2026-12-01 Automatic review's reviewer is one or both of Codex and Gemini (Codex only before), and Role folds into Reviewer. A new conversation can pick any installed agent whatever its role.
-- 2026-12-02 Sandboxed conversations always ask before connecting to the local network, and never connect to this computer even when allowed.
+- **Claude's starting permission is Auto out of the box (Auto edit before). Saved values stay as they are.** (2026-11-30)
+- **Permissions are not customized in detail; following existing agent apps (Claude Code, Codex, Gemini CLI, Cursor), the user picks one level (user decision). The three Allow without asking switches are removed.** (2026-12-01)
+- **The levels are renamed from Manual to Ask and from Auto-accept edits to Auto edit (saved values unchanged).** (2026-12-01)
+- **The description of Read only follows the checks.** (2026-12-01)
+  - Why: the input-box hint said "commands ask first", but the checks never asked for read commands.
+- **Automatic review's reviewer is one or both of Codex and Gemini (Codex only before), and Role folds into Reviewer. A new conversation can pick any installed agent whatever its role.** (2026-12-01)
+- **Sandboxed conversations always ask before connecting to the local network, and never connect to this computer even when allowed.** (2026-12-02)

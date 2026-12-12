@@ -133,6 +133,7 @@ export const CommonRules = z.object({ rules: RuleFile.nullable() }).strict()
 
 /** 수와 id 목록 */
 export const IdCount = z.object({ count: z.number(), ids: z.array(z.string()) }).strict()
+/** 같은 이름 한 묶음. name은 노트에 적힌 글자 그대로(비교용 key 아님), to는 [[name]]이 여는 노트 */
 export const SameName = z.object({
   name: z.string(),
   to: z.string(),
@@ -199,7 +200,8 @@ export const ConceptBib = z.object({ items: z.array(z.object({ key: z.string(), 
 
 export const ConceptBodyBody = z.object({ body: z.string(), baseHash: z.string() })
 /** POST /concepts/:id/title (명세 58): 새 제목. 옛 제목은 별칭으로 남는다 */
-export const ConceptTitleBody = z.object({ title: z.string().min(1), baseHash: z.string() }).strict()
+/** aliases: 되돌리기가 옛 별칭을 그대로 돌려놓을 때만 보낸다 (없으면 옛 제목을 별칭 끝에 더함) */
+export const ConceptTitleBody = z.object({ title: z.string().min(1), baseHash: z.string(), aliases: z.array(z.string()).optional() }).strict()
 
 export type CheckState = z.infer<typeof CheckState>
 export type ConceptMeta = z.infer<typeof ConceptMeta>
