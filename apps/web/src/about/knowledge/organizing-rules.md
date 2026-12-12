@@ -15,12 +15,15 @@ summary:
 code:
   - apps/web/src/conceptCommands.ts
   - apps/server/src/conceptNotes.ts
+  - apps/server/src/agentRules.ts
+  - packages/core/src/concept-template.ts
 ---
 <!-- ko -->
 - 정의는 한 곳에만 씁니다. 한 연구에서만 쓰면 그 연구의 노트에, 두 연구 이상이 쓰면 개념노트에 둡니다. 개념 하나에 노트 하나이고, 다른 이름은 별칭입니다.
 - 본문에는 연구와 무관한 개념 내용(정의, 성질과 증명)만 둡니다. 연구에 딸린 질문, 주요 참고 문헌, 작업 지침은 본문 밖의 기록에 둡니다.
 - 본문과 절 이름은 영어로 씁니다. 첫 절 `## Definition`(모형 · 정리는 `## Model` · `## Statement`도 됨)은 이 개념이 무엇인지 한두 문장으로 말합니다. 그다음은 `## Properties`(성질마다 바로 아래 `**Proof.** … ∎`) · `## Examples`이고, 필요하면 `## Remarks`입니다.
-- 「/」 명령의 「개념노트 틀」이 이 틀을 넣습니다. 읽기 화면은 증명을 접어 보입니다.
+- 「/」 명령의 「개념노트 틀」이 이 틀을 넣습니다. 새 개념노트도 같은 틀 하나로 시작합니다. 읽기 화면은 증명을 접어 보입니다.
+- 앱에 든 공유 라이브러리 틀의 `README.md`에는 이 규칙이 `## concepts/` 절로 들어 있습니다. 에이전트는 라이브러리 `README.md`의 그 절을 개념노트 규칙으로 읽고, `README.md`나 그 절이 없으면 앱에 든 틀의 절을 대신 읽습니다.
 ### 목적
 - 같은 정의가 여러 노트에 흩어지면 하나를 고칠 때 다른 것이 낡습니다.
 ### 의도
@@ -36,13 +39,14 @@ code:
 - 규칙의 정본은 공유 라이브러리의 `README.md`입니다.
 - 정의는 한 곳에만 씁니다. 다른 이름은 새 노트가 아니라 별칭입니다.
 ### 결정
-- 정한 것이 아직 없습니다(12/7 바꿀 때 날짜가 있는 기록을 찾지 못함).
+- 2026-12-11 개념노트 틀을 한 곳에 두고, 앱에 든 라이브러리 틀의 `README.md`에 `## concepts/` 절을 넣는다. 에이전트에게는 README 전체 대신 그 절을 준다(명세 55, #1186).
 
 <!-- en -->
 - A definition is written in one place only. If only one research project uses it, it goes in that project's notes; if two or more use it, it goes in a concept note. There is one note per concept; other names are aliases.
 - The body holds only concept content unrelated to any research (definitions, properties and proofs). Questions tied to a research project, key references and working instructions go in the records outside the body.
 - The body and the section names are in English. The first section, `## Definition` (`## Model` or `## Statement` for a model or a theorem), says in one or two sentences what the concept is. Then come `## Properties` (each property followed by its `**Proof.** … ∎`) and `## Examples`, and `## Remarks` when needed.
-- The "Concept note template" command under "/" inserts this template. The reading view shows proofs folded.
+- The "Concept note template" command under "/" inserts this template. A new concept note starts from the same single template. The reading view shows proofs folded.
+- The `README.md` of the shared library template bundled with the app holds these rules as a `## concepts/` section. Agents read that section of the library's `README.md` as the concept note rules, and read the bundled template's section instead when the `README.md` or the section is missing.
 ### Purpose
 - When the same definition is spread across several notes, an edit to one leaves the others out of date.
 ### Intent
@@ -58,4 +62,4 @@ code:
 - The source of truth for these rules is the shared library's `README.md`.
 - Write a definition in one place only. Another name is an alias, not a new note.
 ### Decisions
-- Nothing is set yet (no dated record found when this was converted on 12/7).
+- 2026-12-11 The concept note template lives in one place, and the bundled library template's `README.md` gets a `## concepts/` section. Agents get that section instead of the whole README (spec 55, #1186).

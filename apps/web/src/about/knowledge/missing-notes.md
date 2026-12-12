@@ -16,10 +16,12 @@ code:
   - apps/web/src/MissingConcept.tsx
   - apps/server/src/conceptRelink.ts
   - apps/server/src/conceptIndex.ts
+  - packages/core/src/topic-key.ts
 ---
 <!-- ko -->
 - 본문의 [[이름]]을 눌렀는데 그 이름의 개념노트가 없으면, 그 이름의 화면이 열립니다. 정보의 「노트 없는 링크」에서 이름을 눌러도 같습니다.
 - 화면은 「아직 없는 노트」 태그, 이 이름을 가리키는 곳(개념노트 n · 프로젝트 노트 m), 「＋ 이 이름으로 만들기」, 이름 · 다른 이름이 비슷한 노트 다섯(이름 · 분류 · 본문 첫 문장)을 보입니다.
+- 링크의 이름과 노트 이름은 대소문자, 악센트, 낱말 사이(빈칸 · `_` · 붙임표 무리)만 무시하고 견줍니다. 다른 기호와 그리스 문자는 그대로 견주므로 `σ-algebra`는 `algebra`와, `C*-algebra`는 `C-algebra`와 다른 이름입니다. 비슷한 노트 목록에서는 기호를 빼면 이름이 같은 노트가 맨 앞에 옵니다.
 - 「＋ 이 이름으로 만들기」는 그 이름을 제목으로 새 개념노트를 만듭니다.
 - 「링크를 이 노트로」는 이 이름을 가리키는 라이브러리 개념노트의 링크를 그 노트로 바꿉니다. `[[이름]]`은 `[[새 제목|이름]]`이 되어 보이는 글은 그대로이고, 별칭과 `#절`도 지킵니다. 머리말 `related`의 이름도 새 제목이 됩니다.
 - 앱은 확인 창 없이 바로 바꾸고, 알림의 「되돌리기」로 원래 글로 돌립니다. 그 사이 또 바뀐 노트는 건너뜁니다.
@@ -42,10 +44,12 @@ code:
 - 화면을 연 뒤 다른 곳에서 바뀐 노트가 있으면 아무것도 바꾸지 않습니다.
 ### 결정
 - 2026-11-30 링크한 개념노트가 없으면 「아직 없는 노트」 화면을 연다: 이름 · 가리키는 곳 · 만들기 · 비슷한 노트와 「링크를 이 노트로」(#821).
+- 2026-12-11 링크 이름을 견줄 때 기호와 그리스 문자를 지우지 않는다. 기호를 뺀 이름은 비슷한 노트의 순서에만 쓴다(명세 54 · A, #1184).
 
 <!-- en -->
 - When the user clicks a [[name]] in the body and no concept note has that name, a screen for that name opens. Clicking a name under "Links without a note" in Info does the same.
 - The screen shows a "Not written yet" tag, where this name is linked from (n concept notes · m project notes), "＋ Create with this name", and up to five notes whose name or alias is similar (name · subject · first sentence of the body).
+- A link's name and a note's name are compared ignoring only case, accents and word separators (space, `_`, the dash family). Other symbols and Greek letters count, so `σ-algebra` is a different name from `algebra`, and `C*-algebra` from `C-algebra`. In the similar notes, a note whose name matches once symbols are dropped comes first.
 - "＋ Create with this name" makes a new concept note with that name as its title.
 - "Link to this note" points the library concept notes that link to this name at that note. `[[name]]` becomes `[[new title|name]]`, so the shown text stays, and aliases and `#section` are kept. The name in the front matter's `related` becomes the new title too.
 - The app changes them at once without a confirmation, and "Undo" in the notice restores the old text. It skips notes that changed again in the meantime.
@@ -68,3 +72,4 @@ code:
 - If a note changed elsewhere after the screen opened, nothing is changed.
 ### Decisions
 - 2026-11-30 A linked concept note that does not exist opens the "Not written yet" screen: name, where it is linked from, create, similar notes and "Link to this note" (#821).
+- 2026-12-11 Link names are compared without dropping symbols or Greek letters. The name with symbols dropped is used only to order similar notes (spec 54 · A, #1184).

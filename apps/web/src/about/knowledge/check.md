@@ -26,10 +26,11 @@ code:
 <!-- ko -->
 - 지식 · 논문 · 작업물 첫 화면에는 **점검**(사용자가 볼 것)과 **통계**가 있습니다. 통계의 줄을 누르면 그 항목들의 목록이 열립니다.
 - 지식의 점검은 연구가 쓰는 노트(프로젝트 노트 · 원고가 링크한 개념노트와 그 전제 한 단계) 가운데 확인 전 · 확인 뒤 변경사항인 노트와, 에이전트가 쓴 초안입니다.
+- 지식의 점검에는 「읽지 않은 파일」 줄도 있습니다. `concepts/` 안의 `.md` 가운데 파일 이름이 규칙(영문 · 숫자로 시작하고 영문 · 숫자 · `.` `_` `-`만 씀)에 맞지 않아 개념노트로 읽지 않은 파일을 셉니다. 누르면 그 자리에서 파일 이름과 규칙을 펼칩니다. 앱은 이름을 바꾸지 않습니다.
 - 에이전트가 개념노트를 고쳤거나 사용자가 쓴 문단에 제안을 남겼으면, 지식의 점검에 「수정 검토」 줄이 그 수(고친 노트 + 승인 · 거절을 기다리는 제안)와 함께 보입니다. 누르면 지식의 수정 검토가 열립니다.
 - 논문의 점검은 PDF 폴더 정하기와 답이 온 질문입니다. 논문의 통계는 분류 없음 · PDF 없음 · arXiv로 받을 수 있음 · 프로젝트에 안 묶임 · 논문 · 책입니다.
 - 작업물 라이브러리의 점검은 그림으로 못 바꾼 tikz입니다.
-- 레일의 지식 버튼은 답을 기다리는 기록과 점검할 개념노트를, 작업물 버튼은 그림으로 못 바꾼 tikz를 주황 수로 셉니다. 알림 종의 답할 것에도 같은 수가 한 줄씩 있습니다([알림 종과 배너](#/about/f-common/notices)).
+- 레일의 지식 버튼은 답을 기다리는 기록과 점검할 개념노트를, 작업물 버튼은 그림으로 못 바꾼 tikz를 주황 수로 셉니다. 알림 종의 답할 것에도 같은 수가 한 줄씩 있습니다([알림 종과 배너](#/about/f-common/notices)). 「읽지 않은 파일」은 레일과 알림 종에서 세지 않습니다.
 ### 목적
 - 라이브러리가 커지면 확인하지 않은 정의, 에이전트 초안, 그림으로 바뀌지 않은 그림이 어디 있는지 보이지 않습니다.
 ### 의도
@@ -44,20 +45,22 @@ code:
 - 사용자가 점검 대신 목록의 필터만으로 충분하다고 판단할 때.
 ### 지킬 것
 - 지식의 점검은 연구가 쓰는 노트와 에이전트 초안만 셉니다. 라이브러리의 모든 개념노트를 세지 않습니다.
-- 레일과 알림 종은 첫 화면의 점검과 같은 수를 셉니다.
+- 레일과 알림 종은 첫 화면의 점검과 같은 수를 셉니다. 「읽지 않은 파일」만은 첫 화면에서만 셉니다.
 ### 결정
 - 2026-11-23 라이브러리 점검을 알림 종의 답할 것에 넣는다(#633).
 - 2026-11-27 레일의 지식 · 그림 버튼에도 점검 수를 단다(#750). 까닭: 알림 종에는 있는데 레일에는 없었다.
 - 2026-12-01 지식의 점검에 「수정 검토」 줄과 그 수를 둔다.
 - 2026-12-06 논문 첫 화면의 점검을 PDF 폴더 정하기 · 답이 온 질문으로, 통계를 분류 없음 · PDF 없음 · arXiv로 받을 수 있음 · 프로젝트에 안 묶임 · 논문 · 책으로 둔다.
+- 2026-12-11 이름 규칙에 맞지 않아 읽지 않은 개념노트 파일을 지식의 점검에 「읽지 않은 파일」로 보인다. 레일과 알림 종에서는 세지 않는다(명세 54 · B, #1185).
 
 <!-- en -->
 - The Knowledge, Papers and Outputs homes have a **Check** (what the user must look at) and **Stats**. A click on a stats row opens the list of those items.
 - The Knowledge check lists notes the user's research uses (concept notes linked from project notes or manuscripts, plus one level of their prerequisites) that are not reviewed yet or changed since review, and drafts written by an agent.
+- The Knowledge check also has an "Unread files" row. It counts `.md` files in `concepts/` that are not read as concept notes because their names break the rule (start with a letter or digit, use only letters, digits, `.`, `_` and `-`). A click expands the file names and the rule in place. The app does not rename them.
 - When an agent has edited concept notes or left suggestions on paragraphs the user wrote, the Knowledge check shows an "Edits to review" row with their count (edited notes plus suggestions that wait for Approve or Reject). A click opens the Knowledge edit review.
 - The Papers check is Choose a PDF folder and Answered questions. The Papers stats are No subject, No PDF, Available on arXiv, Not linked to a project, Papers and Books.
 - The Outputs check is tikz that could not become a figure.
-- On the rail, the Knowledge button counts records that wait for the user's answer and concept notes to check, and the Outputs button counts tikz that could not become a figure, in orange. To answer in the notice bell has the same counts, one line each ([Notice bell and banners](#/about/f-common/notices)).
+- On the rail, the Knowledge button counts records that wait for the user's answer and concept notes to check, and the Outputs button counts tikz that could not become a figure, in orange. To answer in the notice bell has the same counts, one line each ([Notice bell and banners](#/about/f-common/notices)). "Unread files" is not counted on the rail or in the notice bell.
 ### Purpose
 - When a library grows, the user cannot see where the unreviewed definitions, the agent drafts and the tikz that did not become figures are.
 ### Intent
@@ -72,9 +75,10 @@ code:
 - The user decides that the filters of the lists are enough without a check.
 ### Keep
 - The Knowledge check counts only notes the user's research uses and agent drafts. It does not count every concept note in the library.
-- The rail and the notice bell count the same as the check on the home screen.
+- The rail and the notice bell count the same as the check on the home screen. Only "Unread files" is counted on the home screen alone.
 ### Decisions
 - 2026-11-23 Library checks join To answer in the notice bell (#633).
 - 2026-11-27 The Knowledge and Figures buttons on the rail get check counts too (#750). Why: the bell had them but the rail did not.
 - 2026-12-01 The Knowledge check gets an "Edits to review" row with its count.
 - 2026-12-06 The Papers home check is Choose a PDF folder and Answered questions, and its stats are No subject, No PDF, Available on arXiv, Not linked to a project, Papers and Books.
+- 2026-12-11 Concept note files that are not read because their names break the rule show in the Knowledge check as "Unread files". The rail and the notice bell do not count them (spec 54 · B, #1185).
