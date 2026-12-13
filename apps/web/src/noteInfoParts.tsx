@@ -23,7 +23,7 @@ const REVIEW: { v: DocReviewChoice; label: ReactNode; title: string }[] = [
 /** 머리줄 상태 칸의 확인 표시: 확인함 · 확인 전 (확인 뒤 본문이 바뀌었으면 풍선말로 알린다) */
 export function ReviewMark({ review }: { review: DocReview }) {
   return <span className="cn-confirm" data-ui="확인 표시" title={review === 'changed' ? t('확인 뒤 고침 — 본문을 다시 확인해 주세요', 'Edited after review. Please review the text again') : undefined}>
-    <i className="mark-ico" aria-hidden>{review === 'ok' ? Icon.check : Icon.unchecked}</i>{review === 'ok' ? t('확인함', 'Reviewed') : t('확인 전', 'Not reviewed')}
+    <i className="mark-ico" aria-hidden>{review === 'ok' ? Icon.check : Icon.unchecked}</i><span className="cn-confirm-text">{review === 'ok' ? t('확인함', 'Reviewed') : t('확인 전', 'Not reviewed')}</span>
   </span>
 }
 

@@ -244,6 +244,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   /** 저장이 끝날 때마다 하나씩: 저장 전에 시작한 읽기는 바깥 변경으로 보지 않는다 */
   const writes = useRef(0)
   const edit = useNoteEdit(`concept/${id}`, {
+    mtime: note?.mtime,
     write: async (body, hash) => {
       const next = await conceptsApi.save(id, body, hash)
       writes.current++
