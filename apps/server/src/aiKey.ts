@@ -54,7 +54,8 @@ export function readAiKeys(configDir: string): AiKeyFile {
 
 function writeAiKeys(configDir: string, f: AiKeyFile): void {
   fs.mkdirSync(configDir, { recursive: true })
-  writeAtomic(keyFile(configDir), JSON.stringify(f) + '\n')
+  // 임시 파일부터 내 사용자만 읽게 쓴다 (rename 뒤 chmod만 하면 그 사이 기본 권한으로 놓인다)
+  writeAtomic(keyFile(configDir), JSON.stringify(f) + '\n', { mode: 0o600 })
   try { fs.chmodSync(keyFile(configDir), 0o600) } catch { /* 윈도우 */ }
 }
 

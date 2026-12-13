@@ -37,7 +37,7 @@ function Link({ p, tips, children }: { p: Exclude<AppLinkPart, { kind: 'text' }>
   const [to, tip] = p.kind === 'agent'
     ? [href({ page: 'agent', id: p.id }), `${t('대화', 'Conversation')} ${p.id}${tips.get(p.id) ? ` · ${tips.get(p.id)}` : ''}`]
     : [href({ page: 'feedback', key: p.key }), `${t('피드백', 'Feedback')} ${p.key}${tips.get(p.key) ? ` · ${tips.get(p.key)}` : ''}`]
-  return <TextButton className="memo-link app-link" data-ui={p.kind === 'agent' ? '대화 링크' : '피드백 링크'} href={to} title={tip}><LinkMark kind={p.kind} />{children}</TextButton>
+  return <TextButton className={`memo-link app-link${p.kind === 'agent' ? ' chat-chip' : ''}`} data-ui={p.kind === 'agent' ? '대화 링크' : '피드백 링크'} href={to} title={tip}><LinkMark kind={p.kind} />{children}</TextButton>
 }
 
 /** 대화 id는 그 대화의 지금 제목으로 보인다 (11/20 12:45 "대화 번호 말고 대화 제목으로"). 모르는(지운) 대화면 id 그대로 */
@@ -91,7 +91,8 @@ export function MdLink({ to, name, children }: { to: string; name: string; child
     const route = parseRoute(to)
     const rid = 'rid' in route ? route.rid : undefined
     const project = rid ? projects?.find((p) => p.id === rid)?.title : undefined
-    return <TextButton className="memo-link app-link" data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)}><LinkMark kind={routeMark(route)} />{children}</TextButton>
+    // 다른 대화로 가는 링크는 색 칩 (12/12 22:52 피드백)
+    return <TextButton className={`memo-link app-link${route.page === 'agent' ? ' chat-chip' : ''}`} data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)}><LinkMark kind={routeMark(route)} />{children}</TextButton>
   }
   if (/^https?:\/\//.test(to)) return <TextButton className="memo-link" href={to} target="_blank" rel="noreferrer noopener" title={to}>{children}</TextButton>
   return looksLikeRepoPath(to) ? <CodeText text={to.replace(/^\.\//, '')} label={children} /> : <>{children}</>

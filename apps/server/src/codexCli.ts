@@ -12,6 +12,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
+import { pdfPages } from './pdfText.js'
 
 export const REGISTRY = 'https://registry.npmjs.org/@openai/codex'
 const TIMEOUT_MS = 6 * 60_000
@@ -178,9 +179,7 @@ export function switchCodex(configDir: string): Promise<void> {
 export async function fileText(file: string): Promise<string> {
   const MAX = 400_000
   if (!/\.pdf$/i.test(file)) return fs.readFileSync(file, 'utf8').slice(0, MAX)
-  const { extractText, getDocumentProxy } = await import('unpdf')
-  const pdf = await getDocumentProxy(new Uint8Array(fs.readFileSync(file)))
-  const { text } = await extractText(pdf, { mergePages: false })
+  const text = await pdfPages(file)
   return text.map((p, i) => `[${t(`${i + 1}쪽`, `page ${i + 1}`)}]\n${p}`).join('\n\n').slice(0, MAX)
 }
 

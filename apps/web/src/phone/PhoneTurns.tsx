@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { conceptOfRecord } from '@rw/core'
 import { api, type FeedbackItem } from '../api'
 import { ApproveButton, Compose } from '../FeedbackAnswer'
 import { projectColor } from '../format'
@@ -22,6 +23,7 @@ import { isConfirm, TURN_GROUPS, useTurns, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
 import { Tag } from '../parts/Tag'
 import { Button, TextButton } from '../parts/Button'
+import { Banner } from '../parts/Banner'
 
 /**
  * 폰의 첫 화면 「내 차례」 (10/31 사용자 결정 "안 A · 내 차례 먼저", 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop ①②).
@@ -51,8 +53,8 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
       {/* 수 줄 (11/30): 왼쪽 수, 오른쪽 끝 「확인만 모두 승인」(맥 목록 둘째 줄의 행동과 같다) */}
       {items.length > 0 && <div className="ph-head"><span className="muted">{confirm.length ? t(`결정 ${decide.length} · 확인 ${confirm.length}`, `Decide ${decide.length} · Confirm ${confirm.length}`) : t(`${items.length}개`, `${items.length}`)}</span>
         <span className="sp" /><ApproveConfirmAll count={confirm.length} onApprove={async () => { await approveEach(confirm, approve); onSaved(t('모두 승인했습니다', 'Approved all')) }} /></div>}
-      {error && <div className="banner danger" role="alert">{error}</div>}
-      {failed.length > 0 && <div className="banner danger" role="alert">{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</div>}
+      {error && <Banner danger>{error}</Banner>}
+      {failed.length > 0 && <Banner danger>{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</Banner>}
       {/* 묶음 머리 없이 한 목록 (11/30 사용자 결정, 맥과 같다. 11/23~11/29는 결정 필요 · 확인만 두 머리, 그 전에는 종류마다 머리 셋): 결정 필요 카드가 종류 차례로, 그 아래 확인만 줄 */}
       {items.length > 0 && <section className="ph-group" data-ui="내 차례 묶음">
         {TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g)).map((x) => <TurnCard key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />)}
@@ -65,7 +67,7 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
 }
 
 /** 지식 라이브러리 기록이 가리키는 곳: 개념노트면 그 노트, 아니면 지식 첫 화면 (알림 종과 같다) */
-const libraryRoute = (target: string): Route => (target.startsWith('concept-') ? { page: 'library', topic: target.slice('concept-'.length) } : { page: 'library' })
+const libraryRoute = (target: string, source?: string | null): Route => { const topic = conceptOfRecord(target, source); return topic ? { page: 'library', topic } : { page: 'library' } }
 
 /** 피드백 항목의 이름: 교정한 문장, 없으면 원문 첫 줄 */
 const feedbackTitle = (e: FeedbackItem) => (e.status?.clean || e.text).split('\n')[0]!.trim()
@@ -198,7 +200,7 @@ function TurnSheet({ x, onClose, onSaved }: { x: TurnItem; onClose(): void; onSa
     inner = <>
       <div className="ph-meta"><Project rid={x.rid} name={x.project} />{file.target === 'project' ? t('이 프로젝트', 'This project') : file.title}</div>
       <RecordList rid={x.rid} file={file} filter={recordKind(entry) === '지시' ? '지시' : '질문'} items={[entry]} work
-        onGo={() => { const r = x.kind === 'library' ? libraryRoute(file.target) : recordRoute(x.rid, file, () => undefined); if (r) go(r) }} />
+        onGo={() => { const r = x.kind === 'library' ? libraryRoute(file.target, file.source) : recordRoute(x.rid, file, () => undefined); if (r) go(r) }} />
     </>
   } else if (x.kind === 'task') {
     head = x.task.title

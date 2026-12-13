@@ -6,6 +6,7 @@ import { flash } from './flash'
 import { parseGoogleClient } from './googleClient'
 import { t, plural, locale, HERE } from './i18n'
 import { Button } from './parts/Button'
+import { SetRow } from './parts/SetRow'
 
 /**
  * 설정 화면의 "구글 계정" 묶음.
@@ -69,20 +70,18 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
 
   // 직접 만든 클라이언트: 공용 클라이언트가 없으면 지금처럼 늘 보이고, 있으면 「고급 설정」 안에
   const clientRows = !st.mock && <>
-    <div className="set-row" data-ui="구글 클라이언트">
-      <div>
-        <div className="set-name">{st.builtIn ? t('직접 만든 클라이언트', 'Your own client') : t('구글 클라이언트 ID', 'Google client ID')}</div>
-        <div className="set-desc">
+    <SetRow ui="구글 클라이언트" name={<>{st.builtIn ? t('직접 만든 클라이언트', 'Your own client') : t('구글 클라이언트 ID', 'Google client ID')}</>}
+      desc={<>
           {st.clientId ? <>{t('저장됨: ', 'Saved: ')}<code>{st.clientId}</code>{st.builtIn && t('. 앱에 든 공용 클라이언트 대신 이것으로 연결합니다.', '. Used to connect instead of the app\'s built-in client.')}</>
             : st.builtIn ? t('지금은 앱에 든 공용 클라이언트로 연결합니다. 내 Google Cloud 프로젝트에서 만든 클라이언트를 쓰려면 추가합니다.', 'The app\'s built-in client is used to connect. To use a client from your own Google Cloud project, add it.')
             : t('Google Cloud에서 처음 한 번 만듭니다. 만드는 법은 아래에 있습니다.', 'Create it once in Google Cloud. Steps are below.')}
-        </div>
-      </div>
+      </>}
+    >
       {!clientForm && <div className="g-actions">
         <Button onClick={() => setEditClient(true)}>{st.clientId ? t('바꾸기', 'Change') : t('추가', 'Add')}</Button>
         {st.clientId && st.builtIn && <Button disabled={busy} onClick={() => void removeClient()}>{t('제거', 'Remove')}</Button>}
       </div>}
-    </div>
+    </SetRow>
     {clientForm && (
       <div className="set-row g-client" data-ui="클라이언트 넣기">
         <div className="g-fields">
@@ -121,17 +120,15 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
         {!st.builtIn && clientRows}
 
         {st.connected && !st.expired && (
-          <div className="set-row" data-ui="설정 동기화">
-            <div>
-              <div className="set-name">{t('설정과 프로젝트 목록', 'Settings and project list')}</div>
-              <div className="set-desc">
+          <SetRow ui="설정 동기화" name={t('설정과 프로젝트 목록', 'Settings and project list')}
+            desc={<>
                 {sync?.remote
                   ? <>{t('구글에 저장된 것: ', 'Saved on Google: ')}{new Date(sync.remote.savedAt).toLocaleString(locale())} · {sync.remote.machine} · {t(`프로젝트 ${sync.remote.researches.length}개`, plural(sync.remote.researches.length, 'project'))}.</>
                   : t('구글에 아직 저장된 설정이 없습니다.', 'No settings saved on Google yet.')}
                 {st.synced ? t(' 이 컴퓨터에서 바꾸면 자동으로 올립니다.', ' Changes on this computer are uploaded automatically.') : t(' 올리거나 불러오면 그다음부터 자동으로 올립니다.', ' After you upload or restore once, changes are uploaded automatically.')}
                 {st.lastPush?.error && <span className="g-err">{t(' 마지막 올리기 실패: ', ' Last upload failed: ')}{st.lastPush.error}</span>}
-              </div>
-            </div>
+            </>}
+          >
             <div className="g-actions">
               {sync?.remote && <Button disabled={busy} onClick={() => void run(async () => {
                 const r = await googleApi.restore()
@@ -140,7 +137,7 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
               })}>{t('구글에서 불러오기', 'Restore from Google')}</Button>}
               <Button disabled={busy} onClick={() => void run(async () => { await googleApi.push(); return t('이 컴퓨터의 설정을 구글에 올렸습니다.', 'Uploaded this computer\'s settings to Google.') })}>{t('구글에 올리기', 'Upload to Google')}</Button>
             </div>
-          </div>
+          </SetRow>
         )}
 
         <CalendarFeedSettings googleConnected={st.connected && !st.mock} />

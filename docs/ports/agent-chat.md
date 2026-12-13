@@ -1,6 +1,6 @@
 ---
 about:
-  - apps/web/src/about/agents/agent-conversations.md
+  - docs/about/agents/agent-conversations.md
 code:
   - packages/core/src/contract/agentChats.ts
   - packages/core/src/contract/agentChatsItems.ts

@@ -11,7 +11,7 @@ import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
 import { groupRoomNow, installedPlugins, type ServerPlugin } from './plugins/index.js'
 import { registerReviewTools } from './mcpReview.js'
 import { mockupAnswerText } from './agentMockupText.js'
-import { allChats, registerCentralReadTools, registerChatReadTool } from './mcpCentralRead.js'
+import { allChats, registerCentralReadTools, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
 import { registerCentralTidyTools } from './mcpCentralTidy.js'
 import { CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply } from './centralHelp.js'
@@ -116,7 +116,7 @@ export function registerChatTools(server: McpServer, o: {
       const b = z.object({ state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), replies: z.number() }).parse(r.body)
       return text(`Recorded${b.verdict ? ` the user's ${b.verdict}` : ''}${b.state ? ` ${b.state}` : ''}${b.pictures ? ` with pictures ${b.pictures.join(', ')}` : ''}${b.replies ? `, ${b.replies} replies` : ''}. The feedback screen shows it now.`)
     })
-    // 12/2 (12/1 21:57 피드백 「허락 카드」 ①): 앱 고치기 · 피드백 대화도 다른 대화를 셸(curl) 없이 읽는다. 연구 프로젝트 대화에는 주지 않는다
+    // 12/2 (12/1 21:57 피드백 「허락 카드」 ①): 앱 고치기 · 피드백 대화도 다른 대화를 셸(curl) 없이 읽는다. 연구 프로젝트 대화는 같은 프로젝트만 (아래 registerProjectChatTools)
     if (get) {
       server.registerTool('chat_list', {
         title: 'Every conversation',
@@ -141,6 +141,8 @@ export function registerChatTools(server: McpServer, o: {
       // 12/1 사용자 결정 (나): 받은 중앙의 상태를 함께 돌려준다 (centralHelp.ts). 못 보냈으면 같은 요청을 되풀이하지 않게 한 줄 더
       return r.ok ? text(helpReply(CentralHelped.parse(r.body))) : { ...r.error, content: [...r.error.content, { type: 'text', text: HELP_FAILED }] }
     })
+    // 같은 프로젝트의 지난 대화 읽기 (명세 87 PR 2). 앱 고치기 · 피드백 대화는 위에서 모든 대화를 읽는다
+    if (get && !opts.appChat) registerProjectChatTools(server, get, ro, chat)
   }
 
   // 대화 제목 (12/2, agentChatTitle.ts): 아직 첫 줄 제목인 대화에만. 첫 답을 마칠 때 한 번 짓는다 (안내는 TITLE_BRIEF)

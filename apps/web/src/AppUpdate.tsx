@@ -9,6 +9,7 @@ import { josa, plural, t } from './i18n'
 import { Icon } from './icons'
 import { stuckSinceLine, stuckUpdate, type StuckUpdate } from './updateStuck'
 import { Button, TextButton } from './parts/Button'
+import { SetRow } from './parts/SetRow'
 
 /** 피드백 처리 상태의 화면 이름 (값은 status.yaml 그대로) */
 const STATE_TEXT: Record<string, string> = { 반영: t('반영', 'Applied'), 답변: t('답변', 'Answered'), 보류: t('보류', 'On hold'), 승인: t('승인', 'Approved'), 거절: t('거절', 'Declined'), '확인 필요': t('질의', 'Asked'), 동의: t('동의', 'Agreed'), 나중에: t('추후', 'Later') }
@@ -99,11 +100,13 @@ async function refreshAppStatus(onlyWaiting = false): Promise<void> {
   try { applyStatus(await (await req('/api/app/status')).json()) } catch { /* 다음 확인에서 */ }
 }
 
-const RESTART_TIMEOUT = t('2분 안에 다시 켜지지 않았습니다. 터미널에서 pnpm service:logs로 확인해 주세요', 'The app did not come back within 2 minutes. Check pnpm service:logs in a terminal')
+/** 다시 켜지기를 기다리는 시간. 컴퓨터가 바쁘면 서버가 다시 켜지는 데 몇 분이 걸린다 (12/13 맥미니: 다른 시험이 도는 동안 4분, 2분에서 「켜지지 않았습니다」가 먼저 떴다) */
+const RESTART_WAIT_S = 600
+const RESTART_TIMEOUT = t('10분 안에 다시 켜지지 않았습니다. 터미널에서 pnpm service:logs로 확인해 주세요', 'The app did not come back within 10 minutes. Check pnpm service:logs in a terminal')
 
-/** 새 코드로 다시 켜질 때까지 기다렸다가 화면을 새로 읽는다. 2분 안에 켜지지 않으면 false. 보내지 않은 글이 있으면 읽지 않고 「새 화면 · 새로 고침」으로 남긴다 */
+/** 새 코드로 다시 켜질 때까지 기다렸다가 화면을 새로 읽는다. 10분 안에 켜지지 않으면 false. 보내지 않은 글이 있으면 읽지 않고 「새 화면 · 새로 고침」으로 남긴다 */
 async function waitForRestart(old: AppStatus): Promise<boolean> {
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < RESTART_WAIT_S; i++) {
     await new Promise((r) => setTimeout(r, 1000))
     try {
       const s = await (await fetch('/api/app/status')).json()
@@ -368,18 +371,16 @@ export function AppUpdate() {
 
   return (
     <div className="set-rows" data-ui="앱 업데이트">
-      <div className="set-row">
-        <div>
-          <div className="set-name">{line}</div>
-          <div className="set-desc">
+      <SetRow name={<>{line}</>}
+        desc={<>
             {status ? `${t('지금 커밋', 'Current commit')} ${short(status.running)}${status.upstream ? ` · ${status.branch} ← ${status.upstream}` : ''}` : ''}
             {status?.blocked && <div className="error-text">{status.blocked}</div>}
             {since && <div data-ui="업데이트 막힌 때">{status?.blockedLong && <><span className="turn-dot" role="img" aria-label={t('답할 것', 'To answer')} />{' '}</>}{since}</div>}
             {message && <div>{message}</div>}
             {failed && <div className="error-text">{failed}</div>}
             {error && <div className="error-text">{error}</div>}
-          </div>
-        </div>
+        </>}
+      >
         <div style={{ display: 'flex', gap: 'var(--sp-2)' }}>
           <Button disabled={busy} onClick={() => void checkAppUpdate()}>{t('다시 확인', 'Check again')}</Button>
           {status?.waitingAgents !== undefined
@@ -389,7 +390,7 @@ export function AppUpdate() {
               ? <Button primary onClick={() => location.reload()}>{t('새로 고침', 'Reload')}</Button>
               : <Button primary disabled={busy || !canUpdate(status)} onClick={() => void runAppUpdate()}>{t('업데이트하고 다시 시작', 'Update and restart')}</Button>}
         </div>
-      </div>
+      </SetRow>
       {by && by.total > 3 && (
         <div className="set-row" data-ui="업데이트 막는 파일">
           <div style={{ minWidth: 0 }}>

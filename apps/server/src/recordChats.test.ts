@@ -126,3 +126,16 @@ describe('기록으로 남기기', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
 })
+
+// 에이전트 답의 언어는 화면 언어를 따른다 (STATUS 85 ②, 12/12 「시스템 언어 따르기」): 기록 초안 · 보관 요약도 같다
+describe('기록 초안과 보관 요약의 언어', () => {
+  it('화면 언어가 영어면 영어로, 아니면 한국어로 쓰라고 한다', async () => {
+    const { recordDraftPrompt, endSummaryPrompt } = await import('./agentPrompts.js')
+    const c = { title: 't', scope: { kind: 'research' }, items: [], todos: [], changed: [] } as unknown as Parameters<typeof endSummaryPrompt>[0]
+    expect(recordDraftPrompt(c, 'note', 'en')).toContain('Write in English')
+    expect(recordDraftPrompt(c, 'note')).toContain('Write in Korean')
+    expect(endSummaryPrompt(c, 'en')).toContain('Write in English')
+    expect(endSummaryPrompt(c, 'en')).toContain('"Nothing left"')
+    expect(endSummaryPrompt(c, 'ko')).toContain('"남은 일 없음"')
+  })
+})

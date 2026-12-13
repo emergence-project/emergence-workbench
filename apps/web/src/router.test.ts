@@ -67,6 +67,11 @@ describe('router', () => {
     expect(parseRoute('#/r/alpha/c/c%23sharp')).toEqual({ page: 'concept', rid: 'alpha', id: 'c#sharp' })
     expect(parseRoute('#/library/t/berry#')).toEqual({ page: 'library', topic: 'berry' })
     expect(parseRoute('#/library/t/berry#%EC%A0%95%EC%9D%98')).toEqual({ page: 'library', topic: 'berry', section: '정의' })
+    // 경로 id(하위 폴더 · 한글 · 공백, 명세 86 PR 2)도 주소를 오간다
+    for (const topic of ['topology/Lie group', '그래프 이론/평면 그래프']) {
+      expect(parseRoute(href({ page: 'library', topic, section: '정의' }))).toEqual({ page: 'library', topic, section: '정의' })
+      expect(parseRoute(href({ page: 'kmap', topic }))).toEqual({ page: 'kmap', topic })
+    }
   })
 
   it('예전 주소는 지금 화면으로 옮긴다', () => {
