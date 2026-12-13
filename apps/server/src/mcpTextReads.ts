@@ -2,8 +2,8 @@
 // mcp.ts에서 떼어 냄 (12/13, 구조 래칫). 앱 서버 API만 부르고 파일을 직접 읽지 않는다. 모두 읽기 도구다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
-import type { TextSearch } from '@rw/core/contract/search'
+import { PaperText } from '@rw/core/contract/papers'
+import { TextSearch } from '@rw/core/contract/search'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -28,7 +28,9 @@ export function registerTextReads(server: McpServer, o: { get: (url: string) => 
     const q = new URLSearchParams([...(from ? [['from', String(from)]] : []), ...(to ? [['to', String(to)]] : [])])
     const r = await get(`/api/papers/${enc(key)}/text${q.size ? `?${q}` : ''}`)
     if (!r.ok) return r.error
-    const b = r.body as PaperTextShape
+    const p = PaperText.safeParse(r.body)
+    if (!p.success) return text('The app answered in an unexpected shape.')
+    const b = p.data
     return text(`${b.key}: pages ${b.from}-${b.to} of ${b.pages}${b.next ? ` (continue with from: ${b.next})` : ''}\n\n${b.text}`)
   })
 
@@ -44,7 +46,9 @@ export function registerTextReads(server: McpServer, o: { get: (url: string) => 
   }, async ({ query, limit }) => {
     const r = await get(`/api/search/text?q=${enc(query)}&limit=${limit ?? 20}`)
     if (!r.ok) return r.error
-    const b = r.body as TextSearch
+    const p = TextSearch.safeParse(r.body)
+    if (!p.success) return text('The app answered in an unexpected shape.')
+    const b = p.data
     if (!b.items.length) return text(`No line matches "${query}".`)
     const lines = b.items.map((h) => [`${h.project} (${h.rid}) · ${h.file}:${h.line} · ${h.kind === 'log' ? 'journal' : h.name}`, ...(h.before ? [`  ${h.before}`] : []), `> ${h.text}`, ...(h.after ? [`  ${h.after}`] : [])].join('\n'))
     return text(`${b.total} matching line(s)${b.total > b.items.length ? `, first ${b.items.length}` : ''}.\n\n${lines.join('\n\n')}`)
