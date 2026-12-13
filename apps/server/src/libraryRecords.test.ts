@@ -8,7 +8,7 @@ import { buildApp } from './app.js'
 import { applyMemoMigration, planMemoMigration } from './conceptMemoMigrate.js'
 import { readComments } from './comments.js'
 
-// 지식 라이브러리도 연구 저장소와 같은 기록 장치로 (10/18 결정): 개념노트 기록은 <라이브러리>/workbench/comments/concept-<id>.md
+// 지식 라이브러리도 연구 저장소와 같은 기록 장치로 (10/18 결정): 개념노트 기록은 <라이브러리>/.workbench/comments/concept-<id>.md
 describe('지식 라이브러리 기록', () => {
   let tmp: string
   let lib: string
@@ -30,10 +30,10 @@ describe('지식 라이브러리 기록', () => {
     fs.rmSync(tmp, { recursive: true, force: true })
   })
 
-  it('기록 API의 rid 자리에 _library를 넣으면 라이브러리 workbench/comments/에 쓰고 읽는다', async () => {
+  it('기록 API의 rid 자리에 _library를 넣으면 라이브러리 .workbench/comments/에 쓰고 읽는다', async () => {
     const add = await app.inject({ method: 'POST', url: url('/concept-planar-graph'), payload: { kind: '할 일', title: '개념노트 Planar graph', source: 'concepts/planar-graph.md', text: 'prove the 5-color theorem', quote: 'without crossings' } })
     expect(add.statusCode).toBe(200)
-    expect(fs.existsSync(path.join(lib, 'workbench', 'comments', 'concept-planar-graph.md'))).toBe(true)
+    expect(fs.existsSync(path.join(lib, '.workbench', 'comments', 'concept-planar-graph.md'))).toBe(true)
     const file = (await app.inject({ method: 'GET', url: url('/concept-planar-graph') })).json()
     expect(file.comments).toHaveLength(1)
     expect(file.comments[0]).toMatchObject({ kind: '할 일', quote: 'without crossings', state: '대기' })
@@ -42,6 +42,16 @@ describe('지식 라이브러리 기록', () => {
     const records = (await app.inject({ method: 'GET', url: `/api/researches/${LIBRARY_RID}/records` })).json()
     // 라이브러리에는 프로젝트가 없어 빈 "project" 묶음을 더하지 않는다
     expect(records.files.map((f: { target: string }) => f.target)).toEqual(['concept-planar-graph'])
+  })
+
+  it('다른 컴퓨터의 옛 앱이 옛 자리 workbench/comments/에 쓴 기록도 읽을 때 .workbench/로 옮겨 보인다 (명세 86)', async () => {
+    fs.mkdirSync(path.join(lib, 'workbench', 'comments'), { recursive: true })
+    fs.writeFileSync(path.join(lib, 'workbench', 'comments', 'concept-old-note.md'), '# 기록 · 개념노트 old-note\n\n## c-20261201-0900 · 메모 · 전체\n\nfrom the old app\n')
+    const file = (await app.inject({ method: 'GET', url: url('/concept-old-note') })).json()
+    expect(file.comments.map((c: { body: string }) => c.body)).toEqual(['from the old app'])
+    expect(fs.existsSync(path.join(lib, '.workbench', 'comments', 'concept-old-note.md'))).toBe(true)
+    expect(fs.existsSync(path.join(lib, 'workbench'))).toBe(false)
+    fs.rmSync(path.join(lib, '.workbench', 'comments', 'concept-old-note.md'))
   })
 
   it('연구가 아닌 다른 API에 _library를 넣으면 등록되지 않은 연구로 거절한다', async () => {
@@ -57,11 +67,11 @@ describe('지식 라이브러리 기록', () => {
       ['메모', false, '**To Develop in C#**\n\n- dual graph\n- coloring'],
     ])
     expect(applyMemoMigration(lib, plans)).toEqual({ files: 1, cards: 3 })
-    const file = readComments(path.join(lib, 'workbench'), 'concept-planar-graph')
+    const file = readComments(path.join(lib, '.workbench'), 'concept-planar-graph')
     expect(file.comments.map((c) => [c.kind, c.state])).toEqual([['할 일', '대기'], ['할 일', '대기'], ['할 일', '끝냄'], ['메모', null]])
     expect(fs.existsSync(path.join(lib, 'concepts', 'planar-graph.memo.md'))).toBe(false)
-    expect(fs.existsSync(path.join(lib, 'workbench', 'log'))).toBe(false)
-    expect(fs.existsSync(path.join(lib, 'workbench', '.trash', 'concept-memos', 'planar-graph.memo.md'))).toBe(true)
+    expect(fs.existsSync(path.join(lib, '.workbench', 'log'))).toBe(false)
+    expect(fs.existsSync(path.join(lib, '.workbench', '.trash', 'concept-memos', 'planar-graph.memo.md'))).toBe(true)
     expect(planMemoMigration(lib)).toEqual([])
   })
 })

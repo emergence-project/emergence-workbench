@@ -12,6 +12,8 @@ import { tsxApi } from '../ci/tsx-api.mjs'
 const require = createRequire(new URL('../../apps/server/package.json', import.meta.url))
 const YAML = require('yaml')
 let appModule
+// 개념노트 id → 파일 (명세 86 PR 2): 정본은 packages/core/src/concept-id.ts
+const loadConceptId = () => tsxApi().then((api) => api.tsImport('../../packages/core/src/concept-id.ts', { parentURL: import.meta.url, tsconfig: false }))
 const loadApp = () => appModule ??= tsxApi().then((api) => api.tsImport('../../apps/server/src/app.ts', { parentURL: import.meta.url, tsconfig: false }))
 const EXCLUDED = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.cache', '.build', '.next', '.lake', '.DS_Store'])
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -287,8 +289,9 @@ export async function runRepositoryCheck(input, options = {}) {
     }
     if (libraryPresent) {
       const library = await jsonRequest(app, '/api/library')
+      const { conceptFileOf } = await loadConceptId()
       for (const note of library.notes) targets.push(note.format === 'md'
-        ? { kind: 'concept-md', file: `concepts/${note.id}.md`, url: `/api/concepts/${enc(note.id)}`, body: true }
+        ? { kind: 'concept-md', file: conceptFileOf(note.id), url: `/api/concepts/${enc(note.id)}`, body: true }
         : { kind: `${note.kind}-tex`, file: `${note.kind === 'concept' ? 'concepts' : 'papers'}/${note.id}.tex`, url: `/api/library/notes/${note.kind}/${enc(note.id)}` })
     }
     const before = await snapshot(app, rid, libraryPresent)

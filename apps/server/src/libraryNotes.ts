@@ -2,7 +2,7 @@ import type { LibraryKind, LibraryNote } from '@rw/core/contract/library'
 import fs from 'node:fs'
 import { fileCache } from './readCache.js'
 import path from 'node:path'
-import { parseBlock, stripFrontMatter } from '@rw/core'
+import { conceptFileNameOf, conceptIdOfFile, parseBlock, stripFrontMatter } from '@rw/core'
 import { hashOf, localDate, writeAtomic, isInside } from './fsutil.js'
 import { WorkbenchError, assertRealInside, type SaveResult } from './workbench.js'
 import { conceptMdExists, createConceptMd, EMPTY_NOTE, listConceptMd, splitFrontmatter } from './conceptNotes.js'
@@ -49,9 +49,9 @@ const mdPaper = fileCache((content, file, st) => {
     authors: str(fm.authors), year: str(fm.year), eprint: str(fm.eprint), mtime: st.mtimeMs, hash: hashOf(content), format: 'md' as const }
 })
 
-export function listLibraryNotes(lib: string | undefined, indexed?: LibraryNote[]): LibraryNote[] {
+export function listLibraryNotes(lib: string | undefined, indexed?: LibraryNote[], skipDirs: readonly string[] = []): LibraryNote[] {
   if (!lib) return []
-  const md: LibraryNote[] = indexed ?? listConceptMd(lib).map((n) => ({
+  const md: LibraryNote[] = indexed ?? listConceptMd(lib, skipDirs).map((n) => ({
     kind: 'concept', id: n.id, title: n.meta.title, status: n.checked === 'ok' ? 'reviewed' : 'draft',
     empty: n.unfinished.includes(EMPTY_NOTE), study: n.meta.study, mtime: n.mtime, hash: n.hash,
     format: 'md', unfinished: n.unfinished, checked: n.checked, locked: n.meta.locked,
@@ -101,10 +101,26 @@ export function writeLibraryNote(lib: string | undefined, kind: string, id: stri
   return { ok: true, content, hash: hashOf(content) }
 }
 
-/** 제목 → id: 소문자, 영숫자와 -만. 한글뿐이면 날짜 기반 */
+/** 제목 → 옛 LaTeX 개념노트 id: 소문자, 영숫자와 -만. 한글뿐이면 날짜 기반 */
 export function slugOf(title: string): string {
   const s = title.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
   return s || `concept-${localDate().replace(/-/g, '')}`
+}
+
+/**
+ * 새 Markdown 개념노트의 id (명세 86 PR 3): 파일 이름이 제목인 `concepts/<제목>.md`. 옵시디언 볼트에서도 제목으로 보인다.
+ * 이미 있으면(대소문자만 다른 파일 포함: Mac 디스크는 같은 파일로 본다) `<제목> 2`, `<제목> 3` …
+ */
+export function newConceptMdId(lib: string | undefined, title: string): string {
+  const base = conceptFileNameOf(title) || slugOf(title)
+  const dir = lib ? path.join(lib, 'concepts') : ''
+  const taken = new Set((dir && fs.existsSync(dir) ? fs.readdirSync(dir) : []).map((f) => f.toLowerCase()))
+  for (let n = 1; n < 10_000; n++) {
+    const name = n === 1 ? base : `${base} ${n}`
+    const id = conceptIdOfFile(`concepts/${name}.md`)
+    if (id && !taken.has(`${name}.md`.toLowerCase()) && !taken.has(`${name}.tex`.toLowerCase()) && !conceptMdExists(lib, id)) return id
+  }
+  throw new WorkbenchError(409, t(`같은 이름의 개념노트가 너무 많음: ${title}`, `Too many concept notes with this name: ${title}`))
 }
 
 const tex = (s: string) => s.replace(/([#%&$_{}])/g, '\\$1')
@@ -116,9 +132,9 @@ const tex = (s: string) => s.replace(/([#%&$_{}])/g, '\\$1')
 export function createConcept(lib: string | undefined, input: { title: string; study?: { path: string; text: string }; format?: 'md' | 'tex'; subject?: string; body?: string; fm?: Record<string, unknown> }): { id: string } {
   const title = input.title.replace(/\s+/g, ' ').trim()
   if (!title) throw new WorkbenchError(400, t('제목이 필요함', 'A title is required'))
+  if (input.format !== 'tex') return createConceptMd(lib, newConceptMdId(lib, title), { title, study: input.study, subject: input.subject, body: input.body, fm: input.fm })
   let id = slugOf(title)
   for (let n = 2; fs.existsSync(libraryNoteFile(lib, 'concept', id)) || conceptMdExists(lib, id); n++) id = `${slugOf(title)}-${n}`
-  if (input.format !== 'tex') return createConceptMd(lib, id, { title, study: input.study, subject: input.subject, body: input.body, fm: input.fm })
   const lines = [
     '% ---', `% id: ${id}`, `% title: ${title}`, '% status: draft', `% created: ${localDate()}`,
     ...(input.study ? [`% study: ${input.study.path}`] : []), '% ---',

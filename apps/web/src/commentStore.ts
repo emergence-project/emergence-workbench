@@ -49,7 +49,7 @@ export function targetOfTab(t: Tab | undefined, titleOf: (t: Tab) => string): Co
 // ---------- 코멘트를 읽고 쓰는 곳 ----------
 
 /**
- * 라이브러리 논문의 기록은 지식 라이브러리의 기록 파일 workbench/comments/paper-<bib 키>.md에 있다 (11/29 「논문 정리를 기록으로」).
+ * 라이브러리 논문의 기록은 지식 라이브러리의 기록 파일 .workbench/comments/paper-<bib 키>.md에 있다 (11/29 「논문 정리를 기록으로」).
  * rid 자리는 개념노트 기록과 같은 LIBRARY_RID이고, 화면 부품(PDF · 오른쪽 기록 칸)은 연구노트 PDF와 같다.
  */
 export const libraryPaperTarget = (key: string, title: string): CommentTarget => ({ target: paperRecordTarget(key), title, source: `${key}.pdf` })

@@ -1,0 +1,109 @@
+// 앱 안 글 편집 창 (명세 92): 작업물(PR 1)과 그림 원본(PR 2)이 같이 쓴다.
+// CodeMirror로 고치고, 저장하면 base hash를 함께 보낸다. 409면 「다시 읽기」. svg는 옆에 실시간 미리 보기(<img>라 스크립트는 돌지 않는다)
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { EditorState } from '@codemirror/state'
+import { EditorView, keymap, lineNumbers } from '@codemirror/view'
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
+import { stex } from '@codemirror/legacy-modes/mode/stex'
+import { xml } from '@codemirror/legacy-modes/mode/xml'
+import { tags } from '@lezer/highlight'
+import { ConflictError } from './api/http'
+import { Dialog } from './parts/Dialog'
+import { Button } from './parts/Button'
+import { t } from './i18n'
+
+export interface TextBase { text: string; hash: string }
+
+const style = HighlightStyle.define([
+  { tag: [tags.keyword, tags.tagName], color: 'var(--code-cmd)' },
+  { tag: tags.comment, color: 'var(--code-comment)', fontStyle: 'italic' },
+  { tag: [tags.string, tags.number, tags.atom, tags.attributeName], color: 'var(--code-math)' },
+  { tag: tags.bracket, color: 'var(--text-3)' },
+])
+const theme = EditorView.theme({
+  '&': { height: '100%', backgroundColor: 'var(--code-bg)', color: 'var(--text)' },
+  '.cm-scroller': { fontFamily: 'var(--editor-font)', fontSize: 'var(--editor-size)', lineHeight: 'var(--editor-lh)' },
+  '.cm-gutters': { backgroundColor: 'var(--code-bg)', color: 'var(--text-3)', border: 'none' },
+  '.cm-cursor': { borderLeftColor: 'var(--text)' },
+})
+const modeOf = (ext: string) => (ext === 'tex' || ext === 'tikz' ? [StreamLanguage.define(stex), syntaxHighlighting(style)]
+  : ext === 'svg' ? [StreamLanguage.define(xml), syntaxHighlighting(style)] : [])
+
+/** 고칠 수 있는 글 칸 (줄 번호 · 되돌리기 · ⌘S 저장) */
+function TextArea({ ui, ext, initial, onChange, onSave }: { ui: string; ext: string; initial: string; onChange(text: string): void; onSave(): void }) {
+  const host = useRef<HTMLDivElement>(null)
+  const cb = useRef({ onChange, onSave })
+  cb.current = { onChange, onSave }
+  useEffect(() => {
+    const view = new EditorView({
+      parent: host.current!,
+      state: EditorState.create({
+        doc: initial,
+        extensions: [
+          lineNumbers(), history(), EditorView.lineWrapping, theme, ...modeOf(ext),
+          keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => { cb.current.onSave(); return true } }, ...defaultKeymap, ...historyKeymap]),
+          EditorView.updateListener.of((u) => { if (u.docChanged) cb.current.onChange(u.state.doc.toString()) }),
+        ],
+      }),
+    })
+    view.focus()
+    return () => view.destroy()
+  }, [ext, initial])
+  return <div className="text-edit-code" data-ui={`${ui} 글`} ref={host} />
+}
+
+export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hint, onClose }: {
+  title: string
+  /** data-ui 이름. 글 칸 · 미리 보기 · 다시 읽기는 「<ui> 글」처럼 붙는다 */
+  ui: string
+  ext: string
+  name: string
+  load(): Promise<TextBase>
+  /** 저장하고 창을 닫는다. 다른 곳에서 바뀌었으면 ConflictError */
+  save(base: TextBase, text: string): Promise<void>
+  saveLabel: string
+  hint: ReactNode
+  onClose(): void
+}) {
+  const [base, setBase] = useState<TextBase | null>(null)
+  const [text, setText] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [stale, setStale] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const read = async () => {
+    setErr(null); setStale(false)
+    try {
+      const b = await load()
+      // 글이 그대로면(메타만 바뀐 충돌) 편집기도 그대로라 내 고침을 남긴다. 글이 바뀌었으면 편집기가 새 글로 다시 열린다
+      setText((cur) => (base && b.text === base.text ? cur : b.text))
+      setBase(b)
+    } catch (e) { setErr((e as Error).message) }
+  }
+  useEffect(() => { void read() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = base !== null && text !== base.text
+  const close = () => { if (!dirty || window.confirm(t('저장하지 않은 수정이 있습니다. 닫을까요?', 'You have unsaved edits. Close anyway?'))) onClose() }
+  const write = async () => {
+    if (!base || busy || stale) return
+    setBusy(true); setErr(null)
+    try { await save(base, text); onClose() } catch (e) {
+      if (e instanceof ConflictError) setStale(true)
+      else setErr((e as Error).message)
+    } finally { setBusy(false) }
+  }
+  const svg = ext === 'svg'
+  return (
+    <Dialog wide title={title} ui={ui} onClose={close} footer={<>
+      {stale && <span className="text-edit-stale">{t('다른 곳에서 바뀌었습니다.', 'It changed elsewhere.')} <Button sm data-ui={`${ui} 다시 읽기`} onClick={() => void read()}>{t('다시 읽기', 'Read again')}</Button></span>}
+      {err && <span className="err">{err}</span>}
+      <Button onClick={close}>{t('닫기', 'Close')}</Button>
+      <Button primary disabled={!dirty || busy || stale} onClick={() => void write()}>{busy ? t('저장하는 중…', 'Saving…') : saveLabel}</Button>
+    </>}>
+      <div className={`text-edit${svg ? ' split' : ''}`}>
+        {base ? <TextArea ui={ui} ext={ext} initial={base.text} onChange={setText} onSave={() => void write()} /> : !err && <p className="muted">{t('읽는 중…', 'Reading…')}</p>}
+        {svg && base && <div className="text-edit-pv" data-ui={`${ui} 미리 보기`}><img alt={name} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`} /></div>}
+      </div>
+      <p className="out-hint">{hint}</p>
+    </Dialog>
+  )
+}

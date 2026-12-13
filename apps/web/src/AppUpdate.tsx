@@ -99,11 +99,13 @@ async function refreshAppStatus(onlyWaiting = false): Promise<void> {
   try { applyStatus(await (await req('/api/app/status')).json()) } catch { /* 다음 확인에서 */ }
 }
 
-const RESTART_TIMEOUT = t('2분 안에 다시 켜지지 않았습니다. 터미널에서 pnpm service:logs로 확인해 주세요', 'The app did not come back within 2 minutes. Check pnpm service:logs in a terminal')
+/** 다시 켜지기를 기다리는 시간. 컴퓨터가 바쁘면 서버가 다시 켜지는 데 몇 분이 걸린다 (12/13 맥미니: 다른 시험이 도는 동안 4분, 2분에서 「켜지지 않았습니다」가 먼저 떴다) */
+const RESTART_WAIT_S = 600
+const RESTART_TIMEOUT = t('10분 안에 다시 켜지지 않았습니다. 터미널에서 pnpm service:logs로 확인해 주세요', 'The app did not come back within 10 minutes. Check pnpm service:logs in a terminal')
 
-/** 새 코드로 다시 켜질 때까지 기다렸다가 화면을 새로 읽는다. 2분 안에 켜지지 않으면 false. 보내지 않은 글이 있으면 읽지 않고 「새 화면 · 새로 고침」으로 남긴다 */
+/** 새 코드로 다시 켜질 때까지 기다렸다가 화면을 새로 읽는다. 10분 안에 켜지지 않으면 false. 보내지 않은 글이 있으면 읽지 않고 「새 화면 · 새로 고침」으로 남긴다 */
 async function waitForRestart(old: AppStatus): Promise<boolean> {
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < RESTART_WAIT_S; i++) {
     await new Promise((r) => setTimeout(r, 1000))
     try {
       const s = await (await fetch('/api/app/status')).json()

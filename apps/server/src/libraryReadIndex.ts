@@ -47,6 +47,14 @@ export class LibraryReadIndex {
     invalidateProject(this.registry, rid)
   }
 
+  /** 개념노트가 바뀌었는가: 노트는 볼트 어디에나 있으므로(명세 86 PR 2) 폴더 하나를 재지 않고 개념 색인의 수정 번호를 쓴다 */
+  private conceptsStamp(): string {
+    const ix = this.index()
+    if (!ix) return ''
+    ix.refresh()
+    return `${ix.lib}:${ix.revision}`
+  }
+
   private legacyStamp(): string {
     const lib = this.registry.libraryPath
     if (!lib) return ''
@@ -92,8 +100,8 @@ export class LibraryReadIndex {
 
   figures() {
     const r = this.registry
-    return this.figuresCache.get(() => `${r.libraryPath}:${registryStamp(r)}:${treeStamp([
-      ...(r.libraryPath ? [path.join(r.libraryPath, 'subjects.yaml'), path.join(r.libraryPath, 'figures'), path.join(r.libraryPath, 'concepts')] : []), path.join(r.configDir, 'figure-cache'),
+    return this.figuresCache.get(() => `${r.libraryPath}:${registryStamp(r)}:${this.conceptsStamp()}:${treeStamp([
+      ...(r.libraryPath ? [path.join(r.libraryPath, 'subjects.yaml'), path.join(r.libraryPath, 'figures')] : []), path.join(r.configDir, 'figure-cache'),
     ])}`, () => listFigures(r))
   }
 
@@ -108,9 +116,9 @@ export class LibraryReadIndex {
 
   papers() {
     const r = this.registry
-    return this.papersCache.get(() => `${r.libraryPath}:${registryStamp(r, projectRefsStamp)}:${treeStamp([
-      // concepts: 태그 열(그 논문을 출처로 적은 개념노트, papers.ts conceptTags)
-      ...(r.libraryPath ? ['subjects.yaml', 'references.bib', 'papers.yaml', 'papers', 'comments', 'concepts'].map((f) => path.join(r.libraryPath!, f)) : []),
+    // conceptsStamp: 태그 열(그 논문을 출처로 적은 개념노트, papers.ts conceptTags)
+    return this.papersCache.get(() => `${r.libraryPath}:${registryStamp(r, projectRefsStamp)}:${this.conceptsStamp()}:${treeStamp([
+      ...(r.libraryPath ? ['subjects.yaml', 'references.bib', 'papers.yaml', 'papers', 'comments'].map((f) => path.join(r.libraryPath!, f)) : []),
       ...(r.libraryPath ? Object.values(readPapersYaml(r.libraryPath)).flatMap((m) => m.pdf && path.isAbsolute(m.pdf) ? [m.pdf, path.join(path.dirname(m.pdf), `.${path.basename(m.pdf)}.icloud`)] : []) : []),
       ...r.pdfFolders, path.join(r.configDir, 'papers-opened.json'),
     ])}:${JSON.stringify(r.pdfFolders)}`, () => listPapers(r))

@@ -109,11 +109,11 @@ for (const f of tsx) {
     const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1
     problems.push(`${f.slice(root.length)}:${line}  버튼·제목·도움말의 문서 종류는 "메인 노트" 대신 "원고"로\n    ${text.replace(/\0/g, '…').replace(/\s+/g, ' ').trim().slice(0, 140)}`)
   }
-  // 용어표 (.agents/design/design-system.md 5절, 10/7): 화면에 보이는 글에 예전 이름을 쓰지 않는다. data-ui 값은 보지 않는다.
+  // 용어표 (.agents/design/design-system.md 5절, 10/7 · 12/12부터 이름 사전 docs/names.yaml의 kind: screen): 화면에 보이는 글에 예전 이름을 쓰지 않는다. data-ui 값은 보지 않는다.
   const checkTerms = (node, text) => {
     for (const [re, use] of OLD_TERMS) if (re.test(text)) {
       const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1
-      problems.push(`${f.slice(root.length)}:${line}  용어는 "${use}"로 (디자인 시스템 5절 용어표)\n    ${text.replace(/\0/g, '…').replace(/\s+/g, ' ').trim().slice(0, 140)}`)
+      problems.push(`${f.slice(root.length)}:${line}  용어는 "${use}"로 (이름 사전 docs/names.yaml의 화면 요소 이름)\n    ${text.replace(/\0/g, '…').replace(/\s+/g, ' ').trim().slice(0, 140)}`)
     }
   }
   const visit = (node) => {

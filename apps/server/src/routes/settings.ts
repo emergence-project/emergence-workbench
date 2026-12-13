@@ -145,6 +145,8 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     const body = parseBody(C.AgentSettingsBody, req.body)
     // 에이전트가 자기 시작 권한을 넓히지 못하게 (12/1 검토): MCP 입구가 붙이는 x-rw-agent가 있으면 권한 칸(per · kinds)은 바꾸지 않는다
     if (req.headers['x-rw-agent'] !== undefined && (body.per !== undefined || body.kinds !== undefined)) throw new WorkbenchError(403, t('시작 권한 · 에이전트 권한은 사용자가 설정 화면에서 바꿉니다. 에이전트 도구로는 바꾸지 못합니다', 'Starting and agent permissions are changed by the user in Settings. An agent tool cannot change them'))
+    // 개발 기간 보고 규칙(12/12)도 사용자가 설정 › 관리자 · 개발자에서만 켜고 끈다: 에이전트가 자기가 받는 지침을 끄지 못하게
+    if (req.headers['x-rw-agent'] !== undefined && body.devReport !== undefined) throw new WorkbenchError(403, t('개발 기간 보고 규칙은 사용자가 설정 › 관리자 · 개발자에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'The development-period report rule is turned on or off by the user in Settings › Admin and developer. An agent tool cannot change it'))
     const cfg = req.headers[DEVICE_KEY_HEADER] !== undefined ? null : remoteServer(opts)
     if (cfg) {
       const lang = langOf(req.headers['x-rw-lang'])

@@ -8,7 +8,7 @@ import { buildApp } from './app.js'
 import { deleteComment, readComments } from './comments.js'
 import { ensurePaperNotesMigrated, migratePaperNotes, readOldPaperNote, screenToZotero, zoteroToScreen } from './paperNotesMigrate.js'
 
-// 옛 논문 정리(comments/<키>/c-….md, 쪽 0부터 · 왼쪽 아래 원점)를 기록 형식(workbench/comments/paper-<키>.md, §6)으로 (11/29 사용자 결정 「논문 정리를 기록으로」)
+// 옛 논문 정리(comments/<키>/c-….md, 쪽 0부터 · 왼쪽 아래 원점)를 기록 형식(.workbench/comments/paper-<키>.md, §6)으로 (11/29 사용자 결정 「논문 정리를 기록으로」)
 
 let tmp: string
 beforeAll(() => { tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-papernotes-')) })
@@ -35,8 +35,8 @@ function makeLib(name: string, papers = OLD): string {
   }
   return lib
 }
-const root = (lib: string) => path.join(lib, 'workbench')
-const recordFile = (lib: string, key: string) => path.join(lib, 'workbench', 'comments', `paper-${key}.md`)
+const root = (lib: string) => path.join(lib, '.workbench')
+const recordFile = (lib: string, key: string) => path.join(lib, '.workbench', 'comments', `paper-${key}.md`)
 const ids = (lib: string, key: string) => { const f = readComments(root(lib), `paper-${key}`); return [...f.comments, ...f.highlights].map((c) => c.id).sort() }
 
 describe('옛 논문 정리 옮기기', () => {
@@ -142,7 +142,7 @@ describe('옛 논문 정리 옮기기', () => {
     const lib = path.join(tmp, 'empty')
     fs.mkdirSync(path.join(lib, 'comments', 'emptyKey2020'), { recursive: true })
     expect(migratePaperNotes(lib)).toEqual({ moved: [], skipped: [], failed: [] })
-    expect(fs.existsSync(path.join(lib, 'workbench'))).toBe(false)
+    expect(fs.existsSync(path.join(lib, '.workbench'))).toBe(false)
     expect(fs.existsSync(path.join(lib, 'comments', 'emptyKey2020'))).toBe(false)
     expect(migratePaperNotes(path.join(tmp, 'no-such-lib'))).toEqual({ moved: [], skipped: [], failed: [] })
   })
@@ -191,7 +191,7 @@ describe('옛 논문 정리 옮기기', () => {
 
   it('bib 키를 대상 이름으로 바꾼 것이 다른 논문의 기록 파일과 겹치면 쓰지 않는다', () => {
     const lib = makeLib('clash', { 'a:b2020': { 'c-20261005-120000.md': '---\nkind: 메모\n---\n하나\n' } })
-    fs.mkdirSync(path.join(lib, 'workbench', 'comments'), { recursive: true })
+    fs.mkdirSync(path.join(lib, '.workbench', 'comments'), { recursive: true })
     fs.writeFileSync(recordFile(lib, 'a_b2020'), '# 코멘트 · 논문 a_b2020\n<!-- rw-source: a_b2020.pdf -->\n')
     const report = migratePaperNotes(lib)
     expect(report.skipped).toHaveLength(1)
@@ -200,7 +200,7 @@ describe('옛 논문 정리 옮기기', () => {
 
   it('원본(rw-source)이 없는 기록 파일(에이전트가 먼저 만든 것)은 키와 대상 이름이 같을 때만 쓰고, 그때 원본 줄을 더한다', () => {
     const lib = makeLib('no-source', { 'a:b2020': { 'c-20261005-120000.md': '---\nkind: 메모\n---\n하나\n' }, plain2020: { 'c-20261005-120000.md': '---\nkind: 메모\n---\n둘\n' } })
-    fs.mkdirSync(path.join(lib, 'workbench', 'comments'), { recursive: true })
+    fs.mkdirSync(path.join(lib, '.workbench', 'comments'), { recursive: true })
     const mcp = '# 코멘트 · 논문 x\n\n## c-20261101-0900 · 메모 · 전체\n<!-- rw: {"by":"claude"} -->\n\n에이전트 메모\n'
     fs.writeFileSync(recordFile(lib, 'a_b2020'), mcp)
     fs.writeFileSync(recordFile(lib, 'plain2020'), mcp)

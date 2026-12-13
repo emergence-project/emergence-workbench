@@ -1,0 +1,86 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { conceptIdOfFile, isConceptId, isLegacyConceptId } from '@rw/core'
+import { WorkbenchError } from './workbench.js'
+import { t } from './i18n.js'
+
+/**
+ * 라이브러리 안 개념노트 파일 찾기 (명세 86 PR 2, 86-2).
+ * 옵시디언 볼트를 라이브러리로 열면 하위 폴더 · 한글 · 공백 이름의 노트가 그대로 노트가 된다. id는 `@rw/core` concept-id.ts.
+ * 읽는 범위: 라이브러리 안의 모든 `.md`. 빼는 것:
+ * - 점으로 시작하는 폴더 · 파일(.git · .obsidian · .workbench), 기호 링크
+ * - 맨 위의 README.md · AGENTS.md · CLAUDE.md, concepts/README.md, 어디서든 옛 메모(*.memo.md)
+ * - 앱 폴더: 맨 위의 preamble/ · study/ · figures/ · pdfs/, 문헌노트 papers/, 옛 논문 정리 comments/, 옛 기록 폴더 workbench/, concepts/attachments/
+ * - 다른 git 저장소(.git이 든 폴더)와 등록한 프로젝트 폴더(skipDirs)
+ */
+const SKIP_TOP = new Set(['preamble', 'study', 'figures', 'pdfs', 'papers', 'comments', 'workbench'])
+export const SKIP_ROOT_FILES = new Set(['README.md', 'AGENTS.md', 'CLAUDE.md'])
+export const MEMO_SUFFIX = '.memo.md'
+/** 너무 깊은 폴더는 보지 않는다(돌고 도는 연결 · 실수로 넣은 큰 폴더) */
+export const MAX_DEPTH = 12
+
+export interface ConceptFile {
+  id: string
+  /** 라이브러리 안 상대 경로 (`/` 구분) */
+  rel: string
+  file: string
+}
+
+const realOrSelf = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
+
+/**
+ * id → 파일. 예전 id(영문 · 숫자 이름)는 `concepts/<id>.md`다. 다만 그 파일이 없고 라이브러리 맨 위에 `<id>.md`가 있으면 그것이다.
+ * 경로 id는 `<라이브러리>/<id>.md`.
+ */
+export function conceptFileFor(lib: string, id: string): string {
+  if (!isConceptId(id)) throw new WorkbenchError(400, t(`id가 올바르지 않음: ${id}`, `Invalid id: ${id}`))
+  if (isLegacyConceptId(id)) {
+    const inConcepts = path.join(lib, 'concepts', `${id}.md`)
+    const atRoot = path.join(lib, `${id}.md`)
+    return !fs.existsSync(inConcepts) && fs.existsSync(atRoot) ? atRoot : inConcepts
+  }
+  const file = path.join(lib, `${id}.md`)
+  const rel = path.relative(lib, file)
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw new WorkbenchError(400, t(`id가 올바르지 않음: ${id}`, `Invalid id: ${id}`))
+  return file
+}
+
+/** 파일 → 라이브러리 안 상대 경로 (`/` 구분) */
+export const libraryRel = (lib: string, file: string): string => path.relative(lib, file).split(path.sep).join('/')
+
+/**
+ * 라이브러리의 개념노트 파일과, 노트처럼 보이지만 읽지 않은 파일(이름이 id가 될 수 없거나, 같은 id의 다른 파일이 있는 것).
+ * 이름순(상대 경로). skipDirs: 등록한 프로젝트 폴더처럼 라이브러리 안에 있어도 읽지 않을 폴더 (Registry.researchPaths)
+ */
+export function scanConceptFiles(lib: string | undefined, skipDirs: readonly string[] = []): { notes: ConceptFile[]; unread: string[] } {
+  const notes: ConceptFile[] = []
+  const unread: string[] = []
+  if (!lib || !fs.existsSync(lib)) return { notes, unread }
+  const skip = new Set(skipDirs.map(realOrSelf))
+  const walk = (dir: string, rel: string, depth: number) => {
+    let entries: fs.Dirent[]
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+    for (const e of entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+      if (e.name.startsWith('.')) continue
+      const r = rel ? `${rel}/${e.name}` : e.name
+      const full = path.join(dir, e.name)
+      if (e.isDirectory()) {
+        if (depth >= MAX_DEPTH) continue
+        if (!rel && SKIP_TOP.has(e.name)) continue
+        if (r === 'concepts/attachments') continue
+        if (fs.existsSync(path.join(full, '.git'))) continue
+        if (skip.size && skip.has(realOrSelf(full))) continue
+        walk(full, r, depth + 1)
+        continue
+      }
+      if (!e.isFile() || !e.name.endsWith('.md')) continue
+      if (e.name.endsWith(MEMO_SUFFIX) || (!rel && SKIP_ROOT_FILES.has(e.name)) || (rel === 'concepts' && e.name === 'README.md')) continue
+      const id = conceptIdOfFile(r)
+      // 예전 id 꼴인 맨 위 파일은 concepts/에 같은 이름이 없을 때만 (id → 파일이 하나로 정해지게)
+      if (!id || conceptFileFor(lib, id) !== full) { unread.push(r); continue }
+      notes.push({ id, rel: r, file: full })
+    }
+  }
+  walk(lib, '', 0)
+  return { notes, unread }
+}
