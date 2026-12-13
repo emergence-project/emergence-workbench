@@ -27,6 +27,7 @@ import { Button } from './parts/Button'
 import { PartsSample } from './PartsSample'
 import { AdminDevSettings } from './AdminDevSettings'
 import { useAdmin } from './admin'
+import { SecHead } from './parts/PageHead'
 
 /**
  * 설정: 화면 모양을 바꾼다. 바꾸면 바로 입혀지고 앱 설정 파일(config.yaml의 ui:)에 저장된다.
@@ -187,10 +188,10 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
     return (
       <LatexSetupPage onSaved={onSaved} scrollTo={part === 'editor' ? 'latex-editor' : undefined} editor={
         <section id="latex-editor" data-ui="LaTeX 편집기">
-          <div className="sec-head">
+          <SecHead>
             <h2>{t('편집기', 'Editor')}</h2><span className="sp" />
             <Button data-ui="기본값 버튼" disabled={!editorChanged} onClick={() => resetUi(editorKeys)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</Button>
-          </div>
+          </SecHead>
           <div className="set-rows">
             <Row name="글꼴" label={t('글꼴', 'Font')} desc={t('고정폭 글꼴. 한글은 시스템 글꼴로 보입니다.', 'Monospace font. Korean text uses the system font.')}>{choice('editorFont')}</Row>
             <Row name="글자 크기" label={t('글자 크기', 'Font size')} desc="">{choice('editorSize', (v) => `${v}`)}</Row>
@@ -214,59 +215,59 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
         <div className="scroll">
           <div className="page-body">
             {show('update') && <section data-ui="앱 업데이트 묶음">
-              <div className="sec-head"><h2>{t('앱 기본정보', 'About this app')}</h2></div>
+              <SecHead><h2>{t('앱 기본정보', 'About this app')}</h2></SecHead>
               <AppInfo pr={pr} update={<>
-                <div className="sec-head"><h2>{t('업데이트', 'Update')}</h2></div>
+                <SecHead><h2>{t('업데이트', 'Update')}</h2></SecHead>
                 <AppUpdate />
                 {!bundledApp && <p className="set-desc" title={t('이 컴퓨터에서 남긴 피드백은 함께 커밋해 올립니다. 앱 코드를 고쳐 두었다면 받지 않고 이유를 보여 줍니다. 연구 저장소는 바꾸지 않습니다.', 'Feedback left on this computer is committed and pushed with it. If the app code has local changes, the update is skipped and the reason is shown. Research repositories are not changed.')}>{t('새 버전을 받아 앱을 다시 시작합니다.', 'Downloads the new version and restarts the app.')}</p>}
               </>} />
             </section>}
 
             {show('backup') && <section data-ui="백업 묶음">
-              <div className="sec-head"><h2>{t('백업', 'Backup')}</h2></div>
+              <SecHead><h2>{t('백업', 'Backup')}</h2></SecHead>
               <BackupSettings />
             </section>}
 
             {show('sync') && <section data-ui="동기화 묶음">
-              <div className="sec-head"><h2>{t('동기화', 'Sync')}</h2></div>
+              <SecHead><h2>{t('동기화', 'Sync')}</h2></SecHead>
               <SyncSettings />
             </section>}
 
             {/* 여러 기기로 쓰기 (12/2): 예전 기기 관리 자리. 부위 이름(data-ui)은 옛 피드백과 맞게 그대로 */}
             {show('devices') && <section data-ui="기기 관리">
-              <div className="sec-head"><h2>{t('여러 기기로 쓰기', 'Use on several devices')}</h2></div>
+              <SecHead><h2>{t('여러 기기로 쓰기', 'Use on several devices')}</h2></SecHead>
               <MultiDeviceSettings />
             </section>}
 
             {/* 쪽 제목은 하위 쪽 이름 (12/1): 어느 설정인지는 왼쪽 목록의 「에이전트」가 보인다 */}
             {show('agents') && agentSub === 'rules' && <CommonRulesSettings onSaved={onSaved} />}
             {show('agents') && agentSub !== 'rules' && <section data-ui="에이전트 묶음" data-sub={agentSub}>
-              <div className="sec-head"><h2>{AGENT_SUB_NAME[agentSub](multi)}</h2></div>
+              <SecHead><h2>{AGENT_SUB_NAME[agentSub](multi)}</h2></SecHead>
               <AgentSettings sub={agentSub} onSaved={onSaved} />
             </section>}
 
             {show('features') && <section data-ui="기능 묶음">
-              <div className="sec-head"><h2>{t('기능', 'Features')}</h2></div>
+              <SecHead><h2>{t('기능', 'Features')}</h2></SecHead>
               <FeatureSettings item={item} />
             </section>}
 
             {show('phone') && <section data-ui="폰에서 보기 묶음">
-              <div className="sec-head"><h2>{t('폰에서 보기', 'On your phone')}</h2></div>
+              <SecHead><h2>{t('폰에서 보기', 'On your phone')}</h2></SecHead>
               <PhoneSettings />
             </section>}
 
             {show('admin') && admin && <section data-ui="관리자 · 개발자 묶음">
-              <div className="sec-head"><h2>{t('관리자 · 개발자', 'Admin and developer')}</h2></div>
+              <SecHead><h2>{t('관리자 · 개발자', 'Admin and developer')}</h2></SecHead>
               <AdminDevSettings />
             </section>}
 
             {show('library') && <LibrarySettings onSaved={onSaved} section={part === 'papers' ? 'library-papers' : part} />}
 
             {show('screen') && <section data-ui="화면">
-              <div className="sec-head">
+              <SecHead>
                 <h2>{t('화면', 'Display')}</h2><span className="sp" />
                 <Button data-ui="기본값 버튼" disabled={!screenChanged} onClick={() => resetUi(screenKeys)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</Button>
-              </div>
+              </SecHead>
               <div className="set-rows">
                 <Row name="언어" label={t('언어', 'Language')} desc={t('시스템 따름은 브라우저 언어. 바꾸면 다시 엽니다.', 'System follows the browser. Changing it reloads.')}>{choice('language')}</Row>
                 <Row name="테마" label={t('테마', 'Theme')} desc={t('시스템 따름은 컴퓨터의 라이트 · 다크를 따릅니다.', 'System follows your computer\'s light or dark setting.')}>{choice('theme')}</Row>
@@ -282,10 +283,10 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
             </section>}
 
             {show('screen') && <section data-ui="부품 모양">
-              <div className="sec-head">
+              <SecHead>
                 <h2>{t('부품 모양', 'Component look')}</h2><span className="sp" />
                 <Button data-ui="기본값 버튼" disabled={!partsChanged} onClick={() => resetUi(partKeys)}>{t('기본값으로 되돌리기', 'Reset to defaults')}</Button>
-              </div>
+              </SecHead>
               <div className="set-rows">
                 <Row name="모서리" label={t('모서리', 'Corners')} desc={t('버튼 · 고르기 상자 · 태그 · 카드의 둥글기.', 'Roundness of buttons, selects, tags and cards.')}>{choice('partRadius')}</Row>
                 <Row name="버튼 높이" label={t('버튼 높이', 'Button height')} desc={t('버튼 · 아이콘 버튼 · 입력란 · 고르기 상자. 폰은 따로 큽니다.', 'Buttons, icon buttons, inputs and selects. The phone keeps its larger size.')}>{choice('partHeight')}</Row>

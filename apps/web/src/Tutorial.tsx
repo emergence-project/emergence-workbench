@@ -11,6 +11,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { replayTutorial, skipTutorial, startTutorialStep, useClaudeLogin, useTutorial, type TutorialStep } from './tutorialGuide'
 import { Button, TextButton } from './parts/Button'
+import { PaneHead } from './parts/PageHead'
 
 /** 줄 하나: 점(마침 청록 · 지금 주황 · 남음 회색) · 번호와 이름 · 설명 · 오른쪽 행동 (설정 › 계정 「시작 준비」 줄과 같은 부품) */
 function StepRow({ n, name, state, children, action, ui }: { n: number; name: string; state: 'done' | 'now' | 'later'; children: ReactNode; action?: ReactNode; ui: string }) {
@@ -49,11 +50,11 @@ export function TutorialPage() {
   return (
     <main className="stage full" data-ui="시작하기">
       <section className="pane">
-        <div className="pane-head" data-ui="머리줄">
+        <PaneHead ui="머리줄">
           <span className="crumb"><b>{t('시작하기', 'First steps')}</b></span>
           <span className="sp" />
           {tut?.state === 'open' && !ended && <TextButton data-ui="시작하기 건너뛰기" disabled={busy} onClick={() => void run(async () => { const v = await skipTutorial(); go({ page: 'home' }); return v })}>{t('건너뛰기', 'Skip')}</TextButton>}
-        </div>
+        </PaneHead>
         <div className="scroll">
           <div className="page-body tut-page">
             <div>

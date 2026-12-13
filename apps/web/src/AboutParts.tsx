@@ -9,6 +9,7 @@ import { AgentLogo } from './agentLogos'
 import { ProofMark, StatusDot } from './parts/StatusDot'
 import { mdSection } from './about/md'
 import { Tag } from './parts/Tag'
+import { SecHead } from './parts/PageHead'
 
 /** 한눈에 맨 위의 목적 (12/7 사용자 결정: 개발 원칙의 문장 그대로) */
 export const INTRO_SUB = t('연구자와 AI 에이전트가 같은 저장소에서 함께 연구하며, 사람이 검증한 지식과 근거만 쌓아 새로운 발견으로 이어 가는 작업대입니다.', 'A workbench where a researcher and AI agents do research together in the same repository, building up only the knowledge and grounds a person has verified, toward new discoveries.')
@@ -182,12 +183,12 @@ export function Section({ name, ui, id, check, onReview, noToc, children }: { na
   const checked = check?.rec?.checked !== undefined && check.state === 'checked'
   return (
     <section data-ui={ui} id={id && `about-${id}`}>
-      <div className="sec-head" {...(noToc && { 'data-toc-off': '' })}>
+      <SecHead {...(noToc && { 'data-toc-off': '' })}>
         <h2>{name}</h2><span className="sp" />
         {check?.state === 'unchecked' && <button type="button" className="about-unsure" data-ui="확인 전" data-tip={t('이력에서 확인하기', 'Review in History')} onClick={onReview}>{t('확인 전 ›', 'Not reviewed ›')}</button>}
         {check?.state === 'pending' && <Tag className="about-pending" data-ui="반영 대기" title={t('고쳐 보낸 글을 아직 반영하지 않았습니다', 'The text you sent has not been applied yet')}>{t('반영 대기', 'Waiting to apply')}</Tag>}
         {check?.history && checked && <span className="about-checked" data-ui="확인함"><i className="mark-ico" aria-hidden>{Icon.check}</i>{t(`확인함 ${shortDate(check.rec!.at)}`, `Reviewed ${shortDate(check.rec!.at)}`)}</span>}
-      </div>
+      </SecHead>
       <div className="about-sec-body">{children}</div>
     </section>
   )

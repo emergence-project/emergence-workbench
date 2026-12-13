@@ -14,6 +14,7 @@ import { go } from './router'
 import { store, strings } from './store'
 import { Empty } from './parts/Empty'
 import { Button } from './parts/Button'
+import { PaneHead } from './parts/PageHead'
 
 /**
  * 프로젝트 정보 › 저장소 (10/28 08:28 · 17:22 · 17:28, 시안 1-2절: 예전 저장소 쪽과 파일 쪽을 합침).
@@ -71,11 +72,11 @@ export function FilesPage({ rid, rapi, root, version }: { rid: string; rapi: Res
 
   return (
     <div className="ws-doc files-page" data-ui="저장소 쪽">
-      <div className="pane-head repo-strip" data-ui="저장소 상태 줄">
+      <PaneHead className="repo-strip" ui="저장소 상태 줄">
         <RepoBrief state={repo} root={root} rid={rid} />
         <span className="sp" />
         <Button sm aria-expanded={more} onClick={() => setMore((v) => !v)}>{more ? t('자세히 접기', 'Hide details') : t('자세히', 'Details')}</Button>
-      </div>
+      </PaneHead>
       {more && <section className="info-sec repo-more" data-ui="저장소 정보"><RepoDetails state={repo} root={root} /></section>}
       <div className="fv-body">
         {!side && <FileTree rid={rid} current={current} onOpen={openFile} />}

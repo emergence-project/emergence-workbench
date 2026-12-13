@@ -11,6 +11,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { SecHead } from './parts/PageHead'
 
 type Item = SetupView['elsewhere'][number]
 
@@ -81,10 +82,10 @@ export function ElsewhereSection({ setup }: { setup?: SetupView }) {
   const machines = [...new Set(items.map((p) => p.machine))].join(' · ')
   return (
     <>
-      <div className="sec-head elsewhere-head">
+      <SecHead className="elsewhere-head">
         <h3 className="set-h3" data-toc="2">{t('다른 컴퓨터의 프로젝트', 'Projects on your other computers')} <small className="setup-sub" data-toc-skip>{machines}</small></h3>
         <Button primary disabled={!!busy} onClick={() => void fetchAll(items)}>{busy === '*' ? t('받는 중…', 'Downloading…') : allLabel(items)}</Button>
-      </div>
+      </SecHead>
       <p className="setup-desc elsewhere-note">{t(`개인 저장소에 올라온 목록 중 이 컴퓨터에 등록하지 않은 것입니다. ${summary(items)} 받을 곳: ${setup!.cloneDir}`, `Projects listed in your personal repository that are not registered on this computer. ${summary(items)} Downloaded to ${setup!.cloneDir}`)}</p>
       <div className="set-rows" data-ui="다른 컴퓨터의 프로젝트">
         {items.map((p) => <ProjectRow key={p.folder} p={p} busy={busy} error={errors[p.folder]} onFetch={() => void fetch(p)} />)}

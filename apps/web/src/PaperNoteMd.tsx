@@ -11,6 +11,7 @@ import { t } from './i18n'
 import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'
 import { Banner } from './parts/Banner'
+import { PaneHead } from './parts/PageHead'
 
 /** 머리말(--- … ---)과 본문을 나눈다. 머리말은 이 화면에서 고치지 않고 그대로 붙여 저장한다 */
 export function splitPaperNote(content: string): { fm: string; body: string } {
@@ -59,7 +60,7 @@ export function PaperNoteMd({ id, info, onChanged, onSaved }: { id: string; info
   return (
     <div className="ws-doc" data-ui="문헌노트">
       <section className="pane">
-        <div className="pane-head" data-ui="머리줄">
+        <PaneHead ui="머리줄">
           <span className="crumb">{t('문헌노트', 'Literature note')} · <b>{note?.title ?? id}</b></span>
           <Tag className={`lib-status ${status}`} title={t('확인 전: 아직 확인하지 않음 · 확인함: 사용자가 내용을 검토함', 'Not reviewed: not checked yet · Reviewed: you reviewed the content')}>{STATUS_NAME[status as 'draft' | 'reviewed'] ?? status}</Tag>
           {note?.empty && <Tag className="lib-empty" title={t('구조만 있고 내용이 없습니다', 'Has structure but no content')}>{t('빈 노트', 'Empty note')}</Tag>}
@@ -71,7 +72,7 @@ export function PaperNoteMd({ id, info, onChanged, onSaved }: { id: string; info
           {editing
             ? <IconButton on data-ui="다 고침" data-tip={t('보기로', 'View')} aria-label={t('보기로', 'View')} onClick={() => void done()}>{Icon.eye}</IconButton>
             : <IconButton data-ui="고치기" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} disabled={!loaded} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>}
-        </div>
+        </PaneHead>
         {state === 'conflict' && (
           <Banner danger>{t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'This file changed elsewhere (an agent or another editor), so saving stopped. Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
             <span className="sp" /><Button onClick={() => void read()}>{t('파일 다시 읽기', 'Reload file')}</Button></Banner>

@@ -16,6 +16,7 @@ import { fromTasks } from './TaskInfo'
 import { Empty } from './parts/Empty'
 import { SegmentedInline } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { PaneHead } from './parts/PageHead'
 
 const END_CHECK = { pass: tr('✓ 통과', '✓ Met'), fail: tr('! 미달', '! Not met'), unknown: tr('확인 못 함', 'Not checked') }
 
@@ -53,7 +54,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
   return (
     <div className="ws-doc" data-ui="보고서">
       <section className="pane">
-        <div className="pane-head tk-rep-head" data-ui="머리줄">
+        <PaneHead className="tk-rep-head" ui="머리줄">
           <span className="tk-state"><StatusDot s={TASK_DOT[t.state]} name={TASK_STATE_LABEL[t.state]} />{TASK_STATE_LABEL[t.state]}</span>
           <span className="muted crumb" title={timing.tip}><AgentTag by={t.agent} /> · {timing.text}</span>
           <span className="sp" />
@@ -65,7 +66,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
               : [{ label: tr('멈춤으로 두기', 'Mark blocked'), dot: 'blocked' as const, onClick: () => void judge('pause') }]),
             { label: tr('폐기', 'Drop'), dot: 'stopped' as const, onClick: () => void confirmDiscard(t.title).then((y) => { if (y) void judge('discard') }) },
           ]} />}
-        </div>
+        </PaneHead>
         <div className="tk-rep" ref={scroller}>
           {/* 고른 글 메뉴 (10/29 19:47): 노트와 같은 하이라이트 · 코멘트. 기록은 이 맡긴 일에 남는다 */}
           <NoteAsk rid={rid} target={taskTarget(t.id, t.title)} source={t.body}>

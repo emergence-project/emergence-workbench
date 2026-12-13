@@ -11,7 +11,7 @@ import { LIBRARY_RID } from '@rw/core'
 import { Card } from './parts/Card'
 import { CardGrid } from './parts/CardGrid'
 import { AddRow } from './parts/AddRow'
-import { HeadPick, PageHead, type ListView } from './parts/PageHead'
+import { HeadPick, PageHead, type ListView, PaneHead } from './parts/PageHead'
 import { Icon } from './icons'
 import { go } from './router'
 import { obj, store } from './store'
@@ -398,11 +398,11 @@ function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; 
   return (
     <main className={`stage full pl pl-open${rightOpen ? ' with-side' : ''}`} data-ui="논문 열기">
       <section className="pane">
-        <div className="pane-head" data-ui="머리줄">
+        <PaneHead ui="머리줄">
           <span className="crumb"><TextButton onClick={() => go({ page: 'shelf' })}>{t('논문', 'Papers')}</TextButton> › <b title={titleText(paper.title)}><PaperTitle title={paper.title} /></b></span>
           <span className="sp" />
           <span className="muted">{paper.pdf.where === 'cloud' ? t('클라우드 (여는 동안 받아 옵니다)', 'Cloud (downloads while opening)') : t(`${HERE.ko}에 있음`, `On ${HERE.en}`)}</span>
-        </div>
+        </PaneHead>
         <CommentablePdf rid={LIBRARY_RID} target={target} url={paper.pdf.where === 'none' ? null : papersApi.pdfUrl(paper.key)} highlight={NO_BOXES} onPick={() => undefined} remember={paper.key} sideToc={`paper:${paper.key}`} />
       </section>
       {/* 오른쪽 사이드바 (11/24, 11/29): 상단바 단추로 여닫고, 오른쪽 레일로 정보 · 기록 · 에이전트를 오간다 */}

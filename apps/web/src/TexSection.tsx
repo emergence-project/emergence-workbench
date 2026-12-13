@@ -7,6 +7,7 @@ import { FindBox } from './parts/FindBox'
 import { Switch } from './parts/SetRow'
 import { qk } from './queries'
 import { TexJobLine, texSummary, useTex, useTexPackages } from './texStatus'
+import { SecHead } from './parts/PageHead'
 
 /**
  * 설정 › LaTeX 맨 위 「TeX」 절 (명세 84, 12/12 고친 시안 「추천대로 승인」): TeX 종류와 설치된 패키지를 보인다.
@@ -43,10 +44,10 @@ export function TexSection({ onSaved }: { onSaved(message: string): void }) {
 
   return (
     <section id="latex-tex" data-ui="TeX">
-      <div className="sec-head">
+      <SecHead>
         <h2>TeX</h2><span className="count">{s ? texSummary(s, list.data?.available ? all.length : null) : tex.error ? tex.error.message : '…'}</span><span className="sp" />
         {action}
-      </div>
+      </SecHead>
       {tinyJob && <TexJobLine job={tinyJob} />}
       {s && !running && s.install === 'tinytex' && (
         <p className="tex-note">{t('원고 · 노트를 PDF로 만들 때 필요합니다. 앱이 TinyTeX를 받아 내 폴더(~/Library/TinyTeX)에 둡니다. 관리자 권한은 필요 없습니다. 서식에 필요한 패키지는 그 서식을 쓸 때 묻습니다.', 'Needed to make PDFs of manuscripts and notes. The app downloads TinyTeX into your folder (~/Library/TinyTeX). No admin rights needed. It asks about the packages a template needs when you use that template.')}</p>

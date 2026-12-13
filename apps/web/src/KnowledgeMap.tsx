@@ -13,6 +13,7 @@ import { SUBJECTS_CHANGED, useSubjects } from './SubjectPicker'
 import { t as tl } from './i18n'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { PaneHead } from './parts/PageHead'
 
 /**
  * 지식 지도 (2026-11-28 "지식 지도 방식 개선", 설계 결정 6개). 보기는 둘뿐:
@@ -104,7 +105,7 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
     <div className={`kh-layout kg-layout${rightOpen ? '' : ' no-right'}`}>
       <div className="kn-map" data-ui={f ? '지식 지도 초점' : '지식 지도'}>
         {/* 세 구역 머리줄 (11/30 피드백 「떠 있는 툴바」 안 A): 왼쪽 무엇(어디 · 수) · 가운데 보기(찾기 · 이웃 범위) · 오른쪽 행동(확대 · 범례 · 분야 색) */}
-        <div className="pane-head bar3 kn-map-bar" data-ui="지식 지도 머리줄">
+        <PaneHead className="bar3 kn-map-bar" ui="지식 지도 머리줄">
           {f ? (
             <span className="kn-map-what kn-trail">
               <TextButton type="button" onClick={toWhole}>{tl('전체 지도', 'Full map')}</TextButton> ›{' '}
@@ -143,7 +144,7 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
               </span>
             )}
           </div>
-        </div>
+        </PaneHead>
         {/* 지도는 머리줄 아래 남은 높이를 다 쓰고, 위에 뜨는 것은 범례뿐이다 */}
         <div className="kg-area">{body}</div>
         <Legend fields={fields} hex={hex} states={stateCount} isolated={isolated} folded={folded} onFold={(v) => { setFolded(v); if (v) legendBtn.current?.focus() }} />

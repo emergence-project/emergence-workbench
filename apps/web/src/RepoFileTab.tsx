@@ -11,6 +11,7 @@ import { CodeView } from './CodeView'
 import type { RepoFile } from './api'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
+import { PaneHead } from './parts/PageHead'
 
 /**
  * 저장소 파일 읽기 탭 (10/19 피드백 09:53, 시안 안 1): 기록 글 속 경로를 누르면 연다. 고치기는 하지 않는다(맥 앱으로 열기).
@@ -40,12 +41,12 @@ export function RepoFileTab({ rid, path }: { rid: string; path: string }) {
   }
   return (
     <div className="ws-doc file-tab" data-ui="파일 보기">
-      <div className="pane-head" data-ui="머리줄">
+      <PaneHead ui="머리줄">
         <span className="crumb" title={data.path}>{t('파일', 'File')} · <b>{data.path}</b></span>
         <span className="sp" />
         {(data.status === 'here' || data.status === 'moved') &&
           <Button sm onClick={() => { rapi.openRepoFile(data.path).catch((e: Error) => flash(e.message)) }}>{openAppLabel()}</Button>}
-      </div>
+      </PaneHead>
       {data.status === 'moved' && <div className="file-notice" data-ui="옮긴 파일 알림">
         <span>{when
           ? t(`기록에 적힌 자리(${data.asked})에는 없어서, git 이력에서 옮긴 곳을 찾아 열었습니다 (${when} 옮김).`, `Not at the path in the record (${data.asked}); opened where git history moved it (moved ${when}).`)
