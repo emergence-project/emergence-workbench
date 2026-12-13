@@ -228,7 +228,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태를 현황 · 검사 · 개요가 읽게 한다
   setPluginStates(registry.plugins, opts.plugins ?? SERVER_PLUGINS)
   setUserLatexFilesDir(opts.configDir)
-  const app = Fastify({ logger: false, bodyLimit: 5 * 1024 * 1024 }) as unknown as FastifyInstance & { registry: Registry }
+  // maxParamLength: 개념노트 id가 라이브러리 안 경로라(명세 86) 한글 경로는 주소에서 글자마다 9자가 된다. 기본 100이면 404가 난다
+  const app = Fastify({ logger: false, bodyLimit: 5 * 1024 * 1024, maxParamLength: 4000 }) as unknown as FastifyInstance & { registry: Registry }
   app.decorate('registry', registry)
 
   // Messages follow the screen language (x-rw-lang), else the language saved in Settings (i18n.ts)
@@ -389,7 +390,12 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 개념노트 색인 (설정 폴더 안 SQLite): 라이브러리 경로마다 하나
   const conceptIndexes = conceptIndexOpener(registry.configDir)
   app.addHook('onClose', async () => conceptIndexes.close())
-  const conceptIndex = () => conceptIndexes.get(registry.libraryPath)
+  const conceptIndex = () => {
+    const index = conceptIndexes.get(registry.libraryPath)
+    // 라이브러리 안에 둔 프로젝트 폴더는 노트로 읽지 않는다 (명세 86: 작업 폴더를 볼트로 열 때)
+    if (index) index.skipDirs = () => registry.researchPaths()
+    return index
+  }
   libraryReads = new LibraryReadIndex(registry, conceptIndex)
   registry.onSave(() => libraryReads?.invalidate())
   // 공용 라이브러리를 앱 밖(에이전트·Finder)에서 바꿔도 열린 화면이 다시 읽게 한다. 설정에서 경로를 바꾸면 감시도 옮긴다

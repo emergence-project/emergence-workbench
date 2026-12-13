@@ -199,7 +199,7 @@ export function listPapers(registry: Registry): PaperList {
   const notes = new Set(fs.existsSync(notesDir) ? fs.readdirSync(notesDir) : [])
   const known = new Set(projects.map((p) => p.id))
   const listing = new FolderListing()
-  const tags = conceptTags(lib)
+  const tags = conceptTags(lib, registry.researchPaths())
   const papers = libraryBibEntries(lib).map((e, added): PaperRow => {
     const m = meta[e.key]
     const autoProjects = projects.filter((p) => p.keys.has(e.key)).map((p) => p.id)
@@ -226,9 +226,9 @@ export function listPapers(registry: Registry): PaperList {
 }
 
 /** bib 키 → 그 논문을 출처로 적은 개념노트 (머리말 sources: · 본문 [@키]). 목록의 태그 열 (10/31 시안 1절) */
-export function conceptTags(lib: string): Map<string, { id: string; title: string }[]> {
+export function conceptTags(lib: string, skipDirs: readonly string[] = []): Map<string, { id: string; title: string }[]> {
   const out = new Map<string, { id: string; title: string }[]>()
-  for (const c of listConceptMd(lib)) {
+  for (const c of listConceptMd(lib, skipDirs)) {
     for (const k of new Set([...c.meta.sources, ...inlineCites(c.body)])) out.set(k, [...(out.get(k) ?? []), { id: c.id, title: c.meta.title }])
   }
   return out

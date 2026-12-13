@@ -11,6 +11,7 @@ import { fileCache } from './readCache.js'
 import { projectStamp } from './projectReadCache.js'
 import type { Workbench } from './workbench.js'
 import { listNotes } from './noteList.js'
+import { scanConceptFiles } from './conceptFiles.js'
 import type { Registry } from './registry.js'
 import { hashOf, writeAtomic, isInside } from './fsutil.js'
 import { ConflictError, WorkbenchError, assertRealInside } from './workbench.js'
@@ -137,12 +138,11 @@ function notesWithEmbeds(registry: Registry): (FigureUse & { names: string[] })[
       out.push(...hit.notes)
     } catch { /* 읽지 못하는 연구 */ }
   }
-  const concepts = registry.libraryPath && path.join(registry.libraryPath, 'concepts')
-  if (concepts && fs.existsSync(concepts)) for (const f of fs.readdirSync(concepts)) {
-    if (!f.endsWith('.md')) continue
+  // 개념노트는 볼트 어디에 있어도 읽는다 (명세 86 PR 2): 색인과 같은 훑기
+  if (registry.libraryPath) for (const c of scanConceptFiles(registry.libraryPath, registry.researchPaths()).notes) {
     try {
-      const { names, title } = cachedEmbeds(path.join(concepts, f))
-      if (names.length) out.push({ type: 'concept', id: f.slice(0, -3), file: path.join('concepts', f), title, names })
+      const { names, title } = cachedEmbeds(c.file)
+      if (names.length) out.push({ type: 'concept', id: c.id, file: c.rel, title, names })
     } catch { /* 삭제 중인 파일은 다음 갱신 때 */ }
   }
   return out

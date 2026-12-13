@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { conceptOfRecord } from '@rw/core'
 import { api, type FeedbackItem } from '../api'
 import { ApproveButton, Compose } from '../FeedbackAnswer'
 import { projectColor } from '../format'
@@ -65,7 +66,7 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
 }
 
 /** 지식 라이브러리 기록이 가리키는 곳: 개념노트면 그 노트, 아니면 지식 첫 화면 (알림 종과 같다) */
-const libraryRoute = (target: string): Route => (target.startsWith('concept-') ? { page: 'library', topic: target.slice('concept-'.length) } : { page: 'library' })
+const libraryRoute = (target: string, source?: string | null): Route => { const topic = conceptOfRecord(target, source); return topic ? { page: 'library', topic } : { page: 'library' } }
 
 /** 피드백 항목의 이름: 교정한 문장, 없으면 원문 첫 줄 */
 const feedbackTitle = (e: FeedbackItem) => (e.status?.clean || e.text).split('\n')[0]!.trim()
@@ -198,7 +199,7 @@ function TurnSheet({ x, onClose, onSaved }: { x: TurnItem; onClose(): void; onSa
     inner = <>
       <div className="ph-meta"><Project rid={x.rid} name={x.project} />{file.target === 'project' ? t('이 프로젝트', 'This project') : file.title}</div>
       <RecordList rid={x.rid} file={file} filter={recordKind(entry) === '지시' ? '지시' : '질문'} items={[entry]} work
-        onGo={() => { const r = x.kind === 'library' ? libraryRoute(file.target) : recordRoute(x.rid, file, () => undefined); if (r) go(r) }} />
+        onGo={() => { const r = x.kind === 'library' ? libraryRoute(file.target, file.source) : recordRoute(x.rid, file, () => undefined); if (r) go(r) }} />
     </>
   } else if (x.kind === 'task') {
     head = x.task.title

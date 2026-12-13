@@ -7,8 +7,7 @@ import { hashOf, writeAtomic } from './fsutil.js'
 import { stamp as coreStamp } from '@rw/core'
 import { WorkbenchError } from './workbench.js'
 import { addComment } from './comments.js'
-import { CONCEPTS_DIR } from './conceptNotes.js'
-import { conceptRecordTarget } from '@rw/core'
+import { conceptFileOf, conceptRecordTarget } from '@rw/core'
 import { t } from './i18n.js'
 import { libraryRecordsRoot } from './libraryRecordsDir.js'
 
@@ -184,7 +183,7 @@ export function parseDraft(out: string): DraftReply {
 export function addDraftRecords(lib: string, id: string, title: string, it: LearnItem, memo: string | undefined): void {
   const f = it.from
   const root = libraryRecordsRoot(lib)
-  const base = { title: `개념노트 ${title}`, source: `${CONCEPTS_DIR}/${id}.md` }
+  const base = { title: `개념노트 ${title}`, source: conceptFileOf(id) }
   addComment(root, conceptRecordTarget(id), { ...base, kind: '할 일', text: '초안을 읽고 맞으면 "확인함"', src: 'app' })
   const text = [
     `**처음 막힌 곳 (${it.at})**`,

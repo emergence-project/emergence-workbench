@@ -1,11 +1,14 @@
 import path from 'node:path'
 import chokidar, { type FSWatcher } from 'chokidar'
+import fs from 'node:fs'
 import { LIBRARY_RECORDS_DIR, OLD_LIBRARY_RECORDS_DIR } from './libraryRecordsDir.js'
+import { MAX_DEPTH, SKIP_ROOT_FILES } from './conceptFiles.js'
 
 /**
  * 공용 라이브러리를 앱 밖에서 바꿨을 때의 알림.
  * 에이전트가 개념노트를 고치거나 Finder로 그림을 넣어도 열린 화면이 다시 읽게 한다.
- * concepts: 개념노트·참고문헌·분류 (개념노트 화면과 지식 화면이 읽는다), figures: 그림, papers: 논문 목록,
+ * concepts: 개념노트·참고문헌·분류 (개념노트 화면과 지식 화면이 읽는다). 개념노트는 볼트 어디에나 있으므로(명세 86 PR 2) 앱 폴더 밖의 .md는 모두 concepts다.
+ * figures: 그림, papers: 논문 목록,
  * records: 개념노트 기록 (.workbench/comments/, 10/18 "지식 라이브러리도 같은 장치로", 12/12 점 폴더).
  * 옛 자리 workbench/comments/도 본다: 다른 컴퓨터의 옛 앱이 쓴 기록이 오면 다시 읽으며 .workbench/로 옮긴다.
  */
@@ -21,13 +24,17 @@ export function libraryPart(lib: string, file: string): LibraryPart | null {
   if (rel.length === 1) {
     if (top === 'references.bib' || top === 'subjects.yaml') return 'concepts'
     if (top === 'papers.yaml') return 'papers'
-    return null
+    return top.endsWith('.md') && !SKIP_ROOT_FILES.has(top) ? 'concepts' : null
   }
   if (top === 'concepts') return 'concepts'
   if (top === 'figures') return 'figures'
   if (top === 'papers' || top === 'comments') return 'papers'
-  return null
+  if (UNWATCHED_TOP.has(top)) return null
+  return file.endsWith('.md') ? 'concepts' : null
 }
+
+/** 알리지 않는 앱 폴더: 서식 · 공부 기록 · PDF는 다른 길로 읽는다 */
+const UNWATCHED_TOP = new Set(['preamble', 'study', 'pdfs'])
 
 /** 기록 폴더(지금 자리 .workbench, 옛 자리 workbench) */
 const isRecordsTop = (top: string) => top === LIBRARY_RECORDS_DIR || top === OLD_LIBRARY_RECORDS_DIR
@@ -39,8 +46,11 @@ function watched(lib: string, file: string): boolean {
   const [top] = rel.split(path.sep)
   if (!top) return false
   if (isRecordsTop(top)) return !rel.split(path.sep)[1] || rel.split(path.sep)[1] === 'comments'
-  if (top.startsWith('.')) return false
-  return ['concepts', 'figures', 'papers', 'comments', 'references.bib', 'subjects.yaml', 'papers.yaml'].includes(top)
+  if (top.startsWith('.') || UNWATCHED_TOP.has(top)) return false
+  if (rel.split(path.sep).some((p) => p.startsWith('.') || p === 'node_modules')) return false
+  // 라이브러리 안의 다른 git 저장소(프로젝트)는 노트로 읽지 않으므로 보지 않는다 (conceptFiles.ts scanConceptFiles)
+  try { if (fs.existsSync(path.join(file, '.git'))) return false } catch { /* 지워지는 중 */ }
+  return true
 }
 
 /**
@@ -50,7 +60,7 @@ function watched(lib: string, file: string): boolean {
 export function watchLibrary(lib: string, emit: (part: LibraryPart, file: string) => void): FSWatcher {
   const watcher = chokidar.watch(lib, {
     ignoreInitial: true,
-    depth: 3,
+    depth: MAX_DEPTH,
     awaitWriteFinish: { stabilityThreshold: 300, pollInterval: 100 },
     ignored: (file) => !watched(lib, file),
   })

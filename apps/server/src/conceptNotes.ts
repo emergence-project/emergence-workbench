@@ -5,7 +5,7 @@ import { readSubjects, validateSubjects } from './subjects.js'
 import { hashOf, localDate, writeAtomic } from './fsutil.js'
 import { ConflictError, WorkbenchError, assertRealInside } from './workbench.js'
 import { t } from './i18n.js'
-import { CONCEPT_TEMPLATE, conceptRecordTarget, frontMatter, topicKey } from '@rw/core'
+import { CONCEPT_TEMPLATE, conceptBaseName, conceptRecordTarget, frontMatter, topicKey } from '@rw/core'
 import { addComment } from './comments.js'
 
 /**
@@ -21,8 +21,8 @@ import { addComment } from './comments.js'
 export type { CheckState, ConceptMeta, ConceptMd } from '@rw/core/contract/concepts'
 import type { CheckState, ConceptMeta, ConceptMd, ConceptMemo } from '@rw/core/contract/concepts'
 import { libraryRecordsRoot } from './libraryRecordsDir.js'
+import { MEMO_SUFFIX, conceptFileFor, libraryRel, scanConceptFiles } from './conceptFiles.js'
 
-const ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 export const CONCEPTS_DIR = 'concepts'
 export const MACROS_FILE = 'concepts/macros.tex'
 
@@ -103,31 +103,28 @@ export function hasSource(meta: Pick<ConceptMeta, 'sources'>, body: string): boo
   return meta.sources.length > 0 || inlineCites(body).length > 0
 }
 
-/** 개념노트 파일 경로 (에이전트 저장 커밋, agentCommit.ts) */
+/** 개념노트 파일 경로 (에이전트 저장 커밋, agentCommit.ts). id → 파일은 conceptFiles.ts (명세 86: 라이브러리 안 경로 id) */
 export function noteFile(lib: string | undefined, id: string): string {
   if (!lib) throw new WorkbenchError(404, t('공유 라이브러리가 설정되지 않았음', 'No shared library is set'))
-  if (!ID.test(id)) throw new WorkbenchError(400, t(`id가 올바르지 않음: ${id}`, `Invalid id: ${id}`))
-  return path.join(lib, CONCEPTS_DIR, `${id}.md`)
+  return conceptFileFor(lib, id)
 }
 
 export function conceptMdExists(lib: string | undefined, id: string): boolean {
   try { return fs.existsSync(noteFile(lib, id)) } catch { return false }
 }
 
-function parse(id: string, raw: string): ConceptMd {
+function parse(id: string, raw: string, file: string): ConceptMd {
   const { fm, body } = splitFrontmatter(raw)
-  const meta = metaOf(fm, id)
+  const meta = metaOf(fm, conceptBaseName(id))
   const bodyLine = raw.slice(0, raw.length - body.length).split('\n').length
-  return { id, meta, body, bodyLine, hash: hashOf(raw), unfinished: unfinishedReasons(body), checked: checkStateOf(meta, body) }
+  return { id, file, meta, body, bodyLine, hash: hashOf(raw), unfinished: unfinishedReasons(body), checked: checkStateOf(meta, body) }
 }
 
-export function listConceptMd(lib: string | undefined): (ConceptMd & { mtime: number })[] {
+/** 라이브러리의 모든 개념노트 (읽는 범위는 conceptFiles.ts scanConceptFiles, skipDirs: 등록한 프로젝트 폴더) */
+export function listConceptMd(lib: string | undefined, skipDirs: readonly string[] = []): (ConceptMd & { mtime: number })[] {
   if (!lib) return []
-  const dir = path.join(lib, CONCEPTS_DIR)
-  if (!fs.existsSync(dir)) return []
-  return fs.readdirSync(dir).filter((f) => f.endsWith('.md') && !f.endsWith(MEMO_SUFFIX) && !f.startsWith('.') && ID.test(f.slice(0, -3)) && f !== 'README.md').sort().map((f) => {
-    const file = path.join(dir, f)
-    return { ...parse(f.slice(0, -3), fs.readFileSync(file, 'utf8')), mtime: fs.statSync(file).mtimeMs }
+  return scanConceptFiles(lib, skipDirs).notes.flatMap((n) => {
+    try { return [{ ...parse(n.id, fs.readFileSync(n.file, 'utf8'), n.rel), mtime: fs.statSync(n.file).mtimeMs }] } catch { return [] }
   })
 }
 
@@ -143,7 +140,7 @@ export function inlineCites(body: string): string[] {
 export function readConceptMd(lib: string | undefined, id: string): ConceptMd {
   const file = noteFile(lib, id)
   if (!fs.existsSync(file)) throw new WorkbenchError(404, t(`개념노트가 없음: ${id}`, `No such concept note: ${id}`))
-  return parse(id, fs.readFileSync(file, 'utf8'))
+  return parse(id, fs.readFileSync(file, 'utf8'), libraryRel(lib!, file))
 }
 
 /**
@@ -157,11 +154,11 @@ export function writeConceptBody(lib: string | undefined, id: string, body: stri
   if (hashOf(raw) !== baseHash) throw new ConflictError(t('다른 곳에서 파일이 바뀌어 저장하지 않았음. 다시 읽어 주세요', 'Not saved: the file was changed elsewhere. Read it again'), hashOf(raw))
   const { fm, body: old } = splitFrontmatter(raw)
   if (metaOf(fm, id).locked) throw new WorkbenchError(423, t('잠긴 노트는 고치지 않음. 잠금을 먼저 풀어 주세요', 'Locked notes are not changed. Unlock it first'))
-  if (body === old) return parse(id, raw)
+  if (body === old) return parse(id, raw, libraryRel(lib!, file))
   const head = raw.slice(0, raw.length - old.length)
   const next = head + body
   writeAtomic(file, next)
-  return parse(id, next)
+  return parse(id, next, libraryRel(lib!, file))
 }
 
 /**
@@ -180,7 +177,7 @@ function patchFrontmatter(lib: string | undefined, id: string, baseHash: string,
   const nextBody = edit(doc, body) ?? body
   const next = `---\n${doc.toString().replace(/\n*$/, '\n')}---\n${nextBody}`
   writeAtomic(file, next)
-  return parse(id, next)
+  return parse(id, next, libraryRel(lib!, file))
 }
 
 /** Classification edits never rewrite body bytes or checked metadata. */
@@ -267,8 +264,8 @@ export function createConceptMd(lib: string | undefined, id: string, input: { ti
   writeAtomic(file, `---\n${fm}\n---\n# ${input.title}\n\n${input.body ?? CONCEPT_TEMPLATE}`)
   // Study 원문은 개념노트 기록 카드로 (10/18 "지식 라이브러리도 같은 장치로"): 옮길 할 일 하나와 원문 메모 하나
   if (input.study) {
-    const root = libraryRecordsRoot(path.dirname(path.dirname(file)))
-    const base = { title: `개념노트 ${input.title}`, source: `${CONCEPTS_DIR}/${id}.md` }
+    const root = libraryRecordsRoot(lib!)
+    const base = { title: `개념노트 ${input.title}`, source: libraryRel(lib!, file) }
     addComment(root, conceptRecordTarget(id), { ...base, kind: '할 일', text: 'Study 원문을 본문 양식으로 옮기기', src: 'app' })
     addComment(root, conceptRecordTarget(id), { ...base, kind: '메모', text: `Study 원문 (${input.study.path})\n\n${input.study.text.trim()}` })
   }
@@ -281,7 +278,7 @@ export function createConceptMd(lib: string | undefined, id: string, input: { ti
  * 노트마다 본문 밖에 두는 메모: 할 일(- [ ] …), 열린 질문, 코멘트, 작업 지침 (2026-10-04 사용자 코멘트: 지침·코멘트는 본문에 적지 않는다).
  * 본문·PDF·"미완성" 판단에 들어가지 않고, 노트가 잠겨도 고칠 수 있다. 비우면 파일을 지운다.
  */
-export const MEMO_SUFFIX = '.memo.md'
+export { MEMO_SUFFIX }
 
 export type { ConceptMemo } from '@rw/core/contract/concepts'
 

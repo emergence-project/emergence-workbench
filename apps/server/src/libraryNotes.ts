@@ -49,9 +49,9 @@ const mdPaper = fileCache((content, file, st) => {
     authors: str(fm.authors), year: str(fm.year), eprint: str(fm.eprint), mtime: st.mtimeMs, hash: hashOf(content), format: 'md' as const }
 })
 
-export function listLibraryNotes(lib: string | undefined, indexed?: LibraryNote[]): LibraryNote[] {
+export function listLibraryNotes(lib: string | undefined, indexed?: LibraryNote[], skipDirs: readonly string[] = []): LibraryNote[] {
   if (!lib) return []
-  const md: LibraryNote[] = indexed ?? listConceptMd(lib).map((n) => ({
+  const md: LibraryNote[] = indexed ?? listConceptMd(lib, skipDirs).map((n) => ({
     kind: 'concept', id: n.id, title: n.meta.title, status: n.checked === 'ok' ? 'reviewed' : 'draft',
     empty: n.unfinished.includes(EMPTY_NOTE), study: n.meta.study, mtime: n.mtime, hash: n.hash,
     format: 'md', unfinished: n.unfinished, checked: n.checked, locked: n.meta.locked,
