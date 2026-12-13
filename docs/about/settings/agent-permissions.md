@@ -73,7 +73,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - **새 설치(공개판 v0.4.0부터 받는 사람)의 Claude 시작 권한 처음 값을 「묻기」로 두고, 허락 카드에서 한 번 눌러 「자동」으로 바꾸게 한다. 앱이 여는 대화와 옛 설치, 저장한 값은 그대로다(사용자 「묻더라도 기본설정을 자동으로 바꾸는 것을 쉽게 해줘」).** (2026-12-13)
   - 까닭: 공개판은 처음 쓰는 사람이 많다. 11/30의 「자동」은 이 앱을 만드는 사람의 설정이었고, 이미 쓰던 맥(밤사이 작업 포함)이 업데이트로 묻기로 바뀌면 일이 멈춘다. 새 설치만 바꾸는 것은 실험 기능 · 업데이트 알림 · 화면 언어(12/2–12/12)와 같은 판별이다.
   - 다시 볼 때: 처음 실행 안내에서 권한을 고르게 할 때, 또는 처음 쓰는 사람의 피드백이 묻기 카드가 너무 많다고 할 때.
-  - 출처: 사용자 결정(12/13 「묻더라도 기본설정을 자동으로 바꾸는 것을 쉽게 해줘」), #NNNN
+  - 출처: 사용자 결정(12/13 「묻더라도 기본설정을 자동으로 바꾸는 것을 쉽게 해줘」), #1268
 
 <!-- en -->
 - From the top, this page has Permission levels, Always asks, Agents, [Automatic work and Notifications](#/about/settings/automatic-work), and Values the app sets ([Conversations started from the app](#/about/agents/agent-conversations)).
@@ -134,4 +134,4 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - **A new install (people who get the public build v0.4.0 onward) starts Claude at Ask, and one press on a permission card switches it to Auto. Conversations the app opens, old installs and saved values stay as they are (the user: make it easy to switch the default to Auto even if it asks).** (2026-12-13)
   - Why: many people using the public build are new. The 11/30 Auto was the setting of the people building this app, and a Mac already in use (overnight work included) would stall if an update switched it to Ask. Changing only new installs is the same test as for experimental features, update notices and the screen language (12/2–12/12).
   - Revisit when: first-run setup lets people pick a permission, or feedback from new users says Ask shows too many cards.
-  - Source: the user's decision (12/13, make it easy to switch the default to Auto even if it asks), #NNNN
+  - Source: the user's decision (12/13, make it easy to switch the default to Auto even if it asks), #1268
