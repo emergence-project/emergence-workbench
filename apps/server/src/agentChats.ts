@@ -56,6 +56,16 @@ export class AgentChats extends AgentChatsRun {
   }
   get(id: string): Chat { return wireOf(this.must(id)) }
 
+  /**
+   * 에이전트가 터미널 출력을 읽었다는 기록 (12/14 피드백 19:34 2단계 안 A, routes/terminal.ts): 그 도구 줄(terminal_read)의 요약을
+   * 「터미널 출력 n줄 읽음 · 가린 줄 m」으로 바꾼다. 도구 줄이 없으면(앱 밖에서 부름) 새 줄로 남긴다
+   */
+  noteTerminalRead(id: string, summary: string): void {
+    const c = this.must(id)
+    const step = c.items.slice(-20).reverse().find((it): it is Extract<ChatItem, { kind: 'step' }> => it.kind === 'step' && it.tool === 'terminal_read' && !it.summary)
+    if (step) { step.summary = summary; this.touch(c) } else this.push(c, { kind: 'step', at: new Date().toISOString(), tool: 'terminal_read', summary, done: true })
+  }
+
 
   /** 앱 밖에서 이어 보기 (11/30 「이 대화」 기본정보의 Finder · 터미널 단추): 작업 폴더, Claude Code 세션, 그 계정의 환경 변수. 이 컴퓨터의 대화만 */
   outsideOf(id: string): { dir: string; session?: string; agent: string; running: boolean; env: Record<string, string> } {

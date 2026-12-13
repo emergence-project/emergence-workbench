@@ -5,7 +5,8 @@ import type { IPty } from '@lydell/node-pty'
 import { replies } from '../contract.js'
 import { sameComputer } from '../hostGuard.js'
 import { t } from '../i18n.js'
-import { folderFor, loadPty, messageOf, openShell, startDir } from '../terminal.js'
+import { maskSecrets } from '../mcpCentralRead.js'
+import { folderFor, loadPty, messageOf, openShell, startDir, TermLog } from '../terminal.js'
 import { startRoot } from '../workFolder.js'
 import type { RouteContext } from './context.js'
 
@@ -18,6 +19,8 @@ const remoteReason = () => t('터미널은 이 컴퓨터에서 연 화면에서�
 
 export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void {
   const shells = new Set<IPty>()
+  // 프로젝트(rid, 없으면 '')마다 마지막에 연 터미널의 최근 출력 (12/14 피드백 19:34 2단계): 그 프로젝트의 대화가 terminal_read로 읽는다
+  const logs = new Map<string, TermLog>()
   app.addHook('onClose', async () => { for (const p of shells) p.kill() })
 
   app.get('/api/terminal', replies(C.TerminalStatus), async (req): Promise<C.TerminalStatus> => {
@@ -25,6 +28,25 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
     const pty = await loadPty()
     if (typeof pty === 'string') return { available: false, reason: t(`터미널 부품을 읽지 못했습니다: ${pty}`, `Could not load the terminal module: ${pty}`) }
     return { available: true }
+  })
+
+  /**
+   * 대화의 에이전트가 그 프로젝트 터미널의 최근 출력을 읽는다 (12/14 피드백 19:34 2단계 안 A: 묻지 않고 읽기, 가림, 읽은 기록).
+   * 앱 MCP(terminal_read)가 이 컴퓨터에서 부른다. 터미널은 이 컴퓨터의 화면에서만 열리므로, 다른 컴퓨터에서 연 터미널은 읽지 못한다
+   */
+  app.get<{ Params: { id: string }; Querystring: { lines?: string } }>('/api/agent-chats/:id/terminal-read', replies(C.TerminalRead), async (req): Promise<C.TerminalRead> => {
+    const no = (reason: string): C.TerminalRead => ({ ok: false, lines: 0, masked: 0, text: '', reason })
+    if (!fromHere(req)) return no(remoteReason())
+    const chats = ctx.agentChats
+    if (!chats) return no(t('에이전트 대화가 꺼져 있습니다', 'Agent conversations are off'))
+    const rid = chats.get(req.params.id).rid
+    const log = logs.get(rid) ?? logs.get('')
+    if (!log) return no(t('이 컴퓨터에서 이 프로젝트의 터미널을 연 적이 없습니다. 다른 컴퓨터에서 연 터미널은 읽지 못합니다', 'No terminal for this project has been opened on this computer. A terminal opened on another computer cannot be read'))
+    const raw = log.tail(Math.min(500, Math.max(1, Number(req.query.lines) || 80)))
+    const shown = raw.map(maskSecrets)
+    const masked = shown.filter((l, i) => l !== raw[i]).length
+    chats.noteTerminalRead(req.params.id, t(`터미널 출력 ${shown.length}줄 읽음${masked ? ` · 가린 줄 ${masked}` : ''}`, `Read ${shown.length} terminal lines${masked ? ` · ${masked} masked` : ''}`))
+    return { ok: true, lines: shown.length, masked, text: shown.join('\n') }
   })
 
   void app.register(async (scope) => {
@@ -45,8 +67,10 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
         return fail(t(`셸을 열지 못했습니다: ${messageOf(e)}`, `Could not start the shell: ${messageOf(e)}`))
       }
       shells.add(proc)
+      const log = new TermLog()
+      logs.set(req.query.rid ?? '', log)
       send({ t: 'start', cwd, shell })
-      proc.onData((d) => send({ t: 'out', d }))
+      proc.onData((d) => { log.add(d); send({ t: 'out', d }) })
       proc.onExit(({ exitCode }) => { shells.delete(proc); send({ t: 'exit', code: exitCode }); socket.close() })
       socket.on('message', (raw: Buffer) => {
         let m: C.TerminalInput

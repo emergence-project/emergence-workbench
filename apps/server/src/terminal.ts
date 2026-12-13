@@ -48,3 +48,26 @@ export function openShell(pty: PtyModule, cwd: string, size: { cols: number; row
   const sh = shellOf()
   return { proc: pty.spawn(sh.file, sh.args, { name: 'xterm-256color', cwd, cols: size.cols, rows: size.rows, env: shellEnv() }), shell: sh.file }
 }
+
+/** 터미널 출력에서 지우는 제어 글 (색 · 커서 이동 · 창 제목): 에이전트는 글만 읽는다 */
+// eslint-disable-next-line no-control-regex
+const ANSI = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[@-Z\\-_]/g
+
+/** 터미널 하나의 최근 출력 (12/14 피드백 19:34 2단계 안 A): 에이전트가 묻지 않고 읽는다. 줄 수만 남기고 오래된 줄은 버린다 */
+export class TermLog {
+  private lines: string[] = ['']
+  constructor(private readonly max = 500) {}
+  add(data: string): void {
+    const parts = data.replace(ANSI, '').split(/\r?\n/)
+    // \r만 있는 줄(진행 표시)은 그 줄을 새로 쓴 것이라 마지막 \r 뒤만 남긴다
+    const fix = (s: string) => s.slice(s.lastIndexOf('\r') + 1)
+    this.lines[this.lines.length - 1] = fix((this.lines.at(-1) ?? '') + (parts[0] ?? ''))
+    for (const p of parts.slice(1)) this.lines.push(fix(p))
+    if (this.lines.length > this.max) this.lines.splice(0, this.lines.length - this.max)
+  }
+  /** 끝에서 n줄 (빈 끝줄은 뺀다) */
+  tail(n: number): string[] {
+    const all = this.lines.at(-1) === '' ? this.lines.slice(0, -1) : this.lines
+    return all.slice(-Math.max(1, n))
+  }
+}
