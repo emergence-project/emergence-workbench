@@ -148,13 +148,14 @@ export function uniqueId(base: string, taken: Set<string>): string {
 /**
  * Settings saved before the language option existed came from the Korean-only app:
  * keep those installs Korean. An older install without projects follows the browser.
- * A new install (firstRun mark, 12/2 user decision "배포 버전은 영어를 기본으로") starts in English.
+ * A new install (firstRun mark) follows the system language (12/12 user decision 「시스템 언어 따르기」;
+ * from 12/2 to 12/12 it started in English). It saves `system`, so adding a project later does not turn it Korean.
  * A language the user saved always wins.
  */
 export function withLanguage(ui: unknown, existing: boolean, newInstall = false): unknown {
   const obj = ui && typeof ui === 'object' ? ui : undefined
   if (obj && 'language' in obj) return ui
-  const language = newInstall ? 'en' : existing ? 'ko' : undefined
+  const language = newInstall ? 'system' : existing ? 'ko' : undefined
   return language ? { ...obj, language } : ui
 }
 

@@ -14,7 +14,7 @@ describe('중앙의 표', () => {
   })
 
   it('소개의 「중앙의 표」는 이 표와 같은 줄 · 같은 차례 (12/2 피드백: 중앙 규칙의 정본이 여럿이라 어긋났다)', () => {
-    const md = fs.readFileSync(fileURLToPath(new URL('../../web/src/about/agents/central-rules.md', import.meta.url)), 'utf8')
+    const md = fs.readFileSync(fileURLToPath(new URL('../../../docs/about/agents/central-rules.md', import.meta.url)), 'utf8')
     const head = (s: string) => s.replace(/\s*\(.*$/, '').trim()
     for (const [lang, mark] of [['ko', '<!-- ko -->'], ['en', '<!-- en -->']] as const) {
       const body = md.slice(md.indexOf(mark))

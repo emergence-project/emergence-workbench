@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
-import { apiRunner, readAiKey, writeAiKey } from './aiKey.js'
+import { apiRunner, readAiKey, saveAiKey, writeAiKey } from './aiKey.js'
 import { questionRunner, claudeRunner } from './ask.js'
 
 const tmps: string[] = []
@@ -41,6 +41,19 @@ describe('AI 키 (설정 › 에이전트 › 계정에 넣고 설정 › 에이
       expect((await app.inject({ method: 'PUT', url: '/api/settings/ai-key/use', payload: { provider: 'gemini' } })).json()).toMatchObject({ key: { provider: 'gemini' } })
       expect((await app.inject({ method: 'PUT', url: '/api/settings/ai-key/use', payload: { provider: null } })).json()).toMatchObject({ key: null, saved: { claude: '9999', gemini: '1234' } })
     } finally { await app.close() }
+  })
+
+  it('키 파일은 처음 쓰는 임시 파일부터 내 사용자만 읽는다 (0600)', () => {
+    const configDir = tmp()
+    const writes = vi.spyOn(fs, 'writeFileSync')
+    try {
+      saveAiKey(configDir, 'claude', 'sk-ant-test-0600')
+      saveAiKey(configDir, 'gemini', 'AIzaSyEXAMPLE0600')
+      const keyWrites = writes.mock.calls.filter(([file]) => typeof file === 'string' && path.basename(file).startsWith('.ai-key.json.'))
+      expect(keyWrites).toHaveLength(2)
+      for (const [, , opts] of keyWrites) expect(opts).toMatchObject({ mode: 0o600 })
+    } finally { writes.mockRestore() }
+    if (process.platform !== 'win32') expect(fs.statSync(path.join(configDir, 'ai-key.json')).mode & 0o777).toBe(0o600)
   })
 
   it('예전 모양 { provider, key }도 읽는다', () => {
