@@ -19,7 +19,7 @@ import { agentName, agentPrompt, briefCounts, cardAsks, cardConclusion, judgeFac
 import { t } from './i18n'
 import { MarkIcon } from './marks'
 import { draftMap } from './unsent'
-import { ListArea } from './ListArea'
+import { ListArea } from './parts/ListArea'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'

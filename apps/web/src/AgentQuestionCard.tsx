@@ -6,7 +6,7 @@ import { useAnswer, AskFrame, type Ask } from './AgentChatItems'
 import { CardActions, CardLabel, CardPager, CardTurn } from './parts/Card'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
-import { ListArea } from './ListArea'
+import { ListArea } from './parts/ListArea'
 import { t } from './i18n'
 
 /** 직접 쓴 답의 자리 (선택지 이름과 겹치지 않게) */

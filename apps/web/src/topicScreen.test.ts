@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NoteRow } from './api'
-import { cardTime, charCount, descriptionLines } from './cardParts'
+import { cardTime, charCount, descriptionLines } from './parts/cardParts'
 import { LOOSE_TOPIC_ID } from './noteKinds'
 import { gridColumns, notesInPeriod, notesOfTopic, periodStart, sortNotes, sortTopics } from './topicNotes'
 

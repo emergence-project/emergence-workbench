@@ -19,9 +19,9 @@
 - 남은 것(먼저 읽고 판단): `Row`(5곳) · `Group`(3) · `Changes`(3) · `Who` · `Talk` · `Legend` · `Preview` · `Head` · `Dot` · `Counts` · `RepoRow` · `ProjectRow` · `Section`.
 
 ### 2. 공용 부품인데 화면 파일에 있는 것 (parts/로 옮기고 견본에 줄을 더함)
-- [ ] `ListArea` (`ListArea.tsx`, 쓰는 곳 22): 여러 줄 입력란. 부품 견본에 없다.
+- [x] `ListArea` (쓰는 곳 22): 여러 줄 입력란을 `parts/ListArea.tsx`로 옮기고 부품 견본에 줄을 더했다 (12/13).
 - [ ] 입력란 묶음 다섯: `SendBox` · `SendArea`(SendArea.tsx) · `ComposeBox`(Conversation.tsx) · `Composer`(ChatComposer.tsx) · `Compose`(FeedbackAnswer.tsx). 하나로 모을 수 있는지 먼저 본다(가장 큼).
-- [ ] 카드 글: `MathText` · `TitleText`(`cardParts.tsx`, 쓰는 곳 4)는 `parts/Card.tsx`의 `CardTitle`과 겹치는지 본다.
+- [x] 카드 글: `cardParts.tsx`(설명 두세 줄 · 태그 한 줄 · 별 · 수식 글)를 `parts/cardParts.tsx`로 옮겼다 (12/13). `TitleText`(이름의 $…$를 수식으로)와 `CardTitle`(글자만)은 하는 일이 달라 그대로 둔다. 수식이 든 노트 이름이 `CardTitle`로 그려지는 곳이 있는지는 따로 본다.
 - [ ] `AskFrame`(`AgentChatItems.tsx`): 답할 카드 다섯(허락 · 계획 · 시안 · 질문 · 피드백)의 틀.
 - [ ] `SideResize`(`sideWidth.tsx`, 3) · `Avatar`(`network/people.tsx`, 6) · `DocCard`(4) · `CardImage`(3).
 

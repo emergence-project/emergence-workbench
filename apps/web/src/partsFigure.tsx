@@ -15,6 +15,7 @@ import { StatusDot } from './parts/StatusDot'
 import { PartsStates } from './partsStates'
 import { AddRow } from './parts/AddRow'
 import { CardGrid } from './parts/CardGrid'
+import { ListArea } from './parts/ListArea'
 import { FindBox } from './parts/FindBox'
 import { ListTable, type ColumnWidths, type ListColumn, type TableSort } from './parts/ListTable'
 import { HeadPick, PageHead, type ListView } from './parts/PageHead'
@@ -36,6 +37,7 @@ export function PartsFigure() {
   const [view, setView] = useState(0)
   const [open, setOpen] = useState(false)
   const [listView, setListView] = useState<ListView>('list')
+  const [listText, setListText] = useState(() => t('- 첫 줄\n- 둘째 줄', '- First line\n- Second line'))
   const [find, setFind] = useState('')
   const [sort, setSort] = useState<TableSort>({ col: 'name', dir: 1 })
   const [widths, setWidths] = useState<ColumnWidths>({})
@@ -85,6 +87,8 @@ export function PartsFigure() {
               {listView === 'list' ? <Button sm>{t('열 고르기', 'Columns')}</Button> : <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" aria-label={t('정렬', 'Sort')}><option>{t('제목', 'Title')}</option></HeadPick>}
             </PageHead>
           </div>, t('목록 화면 맨 위: 찾기 입력란 · 무엇과 수 · 표와 카드 · 정렬. 표는 머리를 누르고, 카드는 「정렬」 상자 하나', 'Top of a list screen: search, what and how many, table or cards, sort. Tables sort by header click, cards by one Sort box'))}
+          {row(t('여러 줄 입력란', 'Multi-line input box'), 'ListArea', <div className="parts-wide"><ListArea rows={3} value={listText} onText={setListText} aria-label={t('여러 줄 입력란', 'Multi-line input box')} /></div>,
+            t('여러 줄 글은 모두 이것으로. 줄 맨 앞 「- 」는 「• 」로 보이고 Enter는 다음 •, Tab은 들여쓰기', 'All multi-line text uses this. A leading "- " shows as "• ", Enter starts the next •, Tab indents'))}
           {row(t('찾기 입력란', 'Search input box'), 'FindBox', <div className="parts-wide"><FindBox slash={false} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('이름 · 다른 이름', 'Name · alias')} aria-label={t('찾기', 'Search')} /></div>,
             t('목록 · 첫 화면 맨 위 가운데. 결과는 쓰는 화면이 정한다', 'Top center of lists and home pages. The screen decides what the results are'))}
           {row(t('목록 표', 'List table'), 'ListTable', <div className="parts-wide">
