@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import * as H from '@rw/core/contract/history'
 import { lastChangeOf, yamlEntryLines } from '../fileHistory.js'
-import { addFigure, deleteFigure, FIGURES_META, figureFile, setFigureMeta, tikzSvg, writeTikzCopy } from '../figures.js'
+import { addFigure, deleteFigure, FIGURES_META, figureFile, setFigureMeta, tikzSetupOf, tikzSvg, writeTikzCopy } from '../figures.js'
 import { importOutputFigure, listFigureOutputs } from '../figureImports.js'
 import { openWithSystem, revealInFinder } from '../materials.js'
 import type { RouteContext } from './context.js'
@@ -41,7 +41,7 @@ export function registerFigures(app: FastifyInstance, ctx: RouteContext): void {
     if (kind === 'tikz') {
       if (req.query.source === '1') return reply.type('text/plain; charset=utf-8').send(fs.readFileSync(abs, 'utf8'))
       try {
-        const svg = await tikzSvg(registry.configDir, abs)
+        const svg = await tikzSvg(registry.configDir, abs, tikzSetupOf(registry))
         // 옵시디언이 보는 사본 <이름>.tikz.svg (명세 86-7)
         writeTikzCopy(abs, svg)
         return reply.type(TYPES.svg).send(fs.createReadStream(svg))
