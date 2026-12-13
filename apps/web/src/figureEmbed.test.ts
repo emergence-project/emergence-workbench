@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { findFigure, sameAsBefore } from './figureEmbed'
+import { embedOf, findFigure, sameAsBefore } from './figureEmbed'
 import type { FigureList } from './api'
 import { renderObsidian } from './ObsidianMarkdown'
 
 const figs = [
-  { scope: 'library', name: '고리 지도', file: 'ring-map.tex' },
-  { scope: 'library', name: 'disk', file: 'disk.svg' },
-  { scope: 'alpha', name: 'disk', file: 'disk.svg' },
+  { scope: 'library', name: '고리 지도', file: 'ring-map.tex', kind: 'tikz' as const },
+  { scope: 'library', name: 'disk', file: 'disk.svg', kind: 'svg' as const },
+  { scope: 'alpha', name: 'disk', file: 'disk.svg', kind: 'svg' as const },
 ]
 
 describe('그림 라이브러리 ![[이름]]', () => {
@@ -17,6 +17,13 @@ describe('그림 라이브러리 ![[이름]]', () => {
     expect(findFigure(figs, 'disk', 'alpha')).toBe(figs[2])
     expect(findFigure(figs, 'disk', 'other')).toBe(figs[1])
     expect(findFigure(figs, 'none')).toBeUndefined()
+  })
+
+  it('tikz는 옆의 SVG 사본 이름(.tikz.svg)으로도 찾고, 앱이 넣는 글은 확장자 있는 파일 이름 (명세 86-7)', () => {
+    expect(findFigure(figs, 'ring-map.tikz.svg')).toBe(figs[0])
+    expect(findFigure(figs, 'disk.tikz.svg')).toBeUndefined()
+    expect(embedOf(figs[0]!)).toBe('![[ring-map.tikz.svg]]')
+    expect(embedOf({ file: '고리 지도.png', kind: 'png' })).toBe('![[고리 지도.png]]')
   })
 
   it('찾은 그림은 그림으로, 못 찾으면 예전처럼 그린다', () => {
