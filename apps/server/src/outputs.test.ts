@@ -135,6 +135,51 @@ describe('작업물', () => {
     expect(fs.existsSync(path.dirname(file))).toBe(true)
   })
 
+  it('앱 안 편집기로 고치면 「나」의 새 판이 되고, 에이전트 · 낡은 hash · 폴더 고침 · 글이 아닌 형식은 거절한다 (명세 92)', async () => {
+    fs.writeFileSync(path.join(repo, 'graph.tikz'), '\\begin{tikzpicture}\\node {A};\\end{tikzpicture}\n')
+    const o = (await add({ path: 'graph.tikz', chat: 'chat-edit' })).json().output
+    const put = (payload: Record<string, unknown>, headers: Record<string, string> = {}) => app.inject({ method: 'PUT', url: `${R}/outputs/${o.id}/text`, headers, payload })
+    const text = '\\begin{tikzpicture}\\node {B};\\end{tikzpicture}\n'
+    expect((await put({ baseHash: o.hash, text }, AGENT)).statusCode).toBe(403)
+    const r = await put({ baseHash: o.hash, text })
+    expect(r.statusCode).toBe(200)
+    const e = r.json().output
+    expect(e.versions.map((v: { n: number; by: string }) => [v.n, v.by])).toEqual([[1, 'chat-edit'], [2, 'me']])
+    expect(e.state).toBe('checked')
+    const dir = path.join(repo, 'workbench/outputs', o.id)
+    expect(fs.readFileSync(path.join(dir, 'graph.tikz'), 'utf8')).toContain('node {B}')
+    expect(fs.readFileSync(path.join(dir, '.versions/1/graph.tikz'), 'utf8')).toContain('node {A}')
+    // 읽은 뒤 바뀐 hash
+    expect((await put({ baseHash: o.hash, text: 'x' })).statusCode).toBe(409)
+    // 폴더에서 고친 뒤 아직 판으로 받지 않았으면 409, 파일은 그대로
+    fs.writeFileSync(path.join(dir, 'graph.tikz'), 'folder edit\n')
+    expect((await put({ baseHash: e.hash, text: 'x' })).statusCode).toBe(409)
+    expect(fs.readFileSync(path.join(dir, 'graph.tikz'), 'utf8')).toBe('folder edit\n')
+    // 같은 글로 저장하면 판이 늘지 않는다
+    const now = (await list()).outputs.find((x) => x.id === o.id)!
+    expect(now.versions.length).toBe(3)
+    expect((await put({ baseHash: now.hash, text: 'folder edit\n' })).json().output.versions.length).toBe(3)
+    // 글이 아닌 형식
+    fs.writeFileSync(path.join(repo, 'pic.png'), Buffer.from([0x89, 0x50]))
+    const png = (await add({ path: 'pic.png', chat: 'chat-edit' })).json().output
+    expect((await app.inject({ method: 'PUT', url: `${R}/outputs/${png.id}/text`, payload: { baseHash: png.hash, text: 'x' } })).statusCode).toBe(400)
+  })
+
+  it('sha를 적기 전에 만든 옛 판도 앱 안 편집기로 고친다 (명세 92 Mac 확인)', async () => {
+    fs.writeFileSync(path.join(repo, 'old-note.md'), '# 옛 글\n')
+    const o = (await add({ path: 'old-note.md', chat: 'chat-old' })).json().output
+    const dir = path.join(repo, 'workbench/outputs', o.id)
+    const yaml = path.join(dir, 'output.yaml')
+    fs.writeFileSync(yaml, fs.readFileSync(yaml, 'utf8').replace(/^\s*sha: .*\n/m, ''))
+    const before = (await list()).outputs.find((x) => x.id === o.id)!
+    const r = await app.inject({ method: 'PUT', url: `${R}/outputs/${o.id}/text`, payload: { baseHash: before.hash, text: '# 옛 글\n\n한 줄 더\n' } })
+    expect(r.statusCode).toBe(200)
+    expect(r.json().output.versions.map((v: { n: number; by: string }) => [v.n, v.by])).toEqual([[1, 'chat-old'], [2, 'me']])
+    const saved = fs.readFileSync(yaml, 'utf8')
+    // 옛 판에는 sha를 적지 않고, 새 판에만 적는다
+    expect(saved.match(/sha: /g)).toHaveLength(1)
+  })
+
   it('폴더 이름의 뒷부분은 이름의 영문 · 숫자', () => {
     expect(outputSlug('Euler check figure.svg')).toBe('euler-check-figure')
     expect(outputSlug('색 바꾸기 횟수.png')).toBe('output')

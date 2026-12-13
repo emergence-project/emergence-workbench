@@ -1,6 +1,6 @@
 // 중앙 대화의 읽기 도구 (12/1 「중앙이 읽기 명령에 허락을 묻는 문제」 1단계): 중앙이 curl로 앱 API를 읽고 셸 반복문으로 git · gh를 훑느라
 // 읽기마다 허락 카드를 띄우던 것을 셸 없는 도구로. chat_read = 대화 하나의 상태와 최근 항목(줄여서), repos_status = 저장소 · 작업 사본 · 열린 PR.
-// 중앙 대화만 받는다(mcpChats.ts의 opts.central). chat_read와 chat_list all은 앱 고치기 · 피드백 대화도 받는다(12/2, registerChatReadTool). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다. 답의 열쇠 · 토큰 · 이메일은 가린다
+// 중앙 대화만 받는다(mcpChats.ts의 opts.central). chat_read와 chat_list all은 앱 고치기 · 피드백 대화도 받는다(12/2, registerChatReadTool). 프로젝트 대화는 같은 프로젝트의 대화만(명세 87, registerProjectChatTools). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다. 답의 열쇠 · 토큰 · 이메일은 가린다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { ChatList, ChatOne, type Chat, type ChatItem, type ChatRow } from '@rw/core/contract/agentChats'
@@ -197,7 +197,7 @@ export function registerCentralReadTools(server: McpServer, get: (url: string) =
 
 /**
  * chat_read: 대화 하나 (중앙, 12/2부터 앱 고치기 · 피드백 대화도: 하위 대화가 다른 대화를 읽으려고 앱 서버에 curl을 쓰다
- * 「바깥으로 보냄」으로 막혔다, 12/1 21:57 피드백 「허락 카드」 ①). 연구 프로젝트 대화에는 주지 않는다(다른 프로젝트의 대화를 읽지 않게)
+ * 「바깥으로 보냄」으로 막혔다, 12/1 21:57 피드백 「허락 카드」 ①). 연구 프로젝트 대화에는 이것 대신 같은 프로젝트만 읽는 registerProjectChatTools를 준다
  */
 export function registerChatReadTool(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
   server.registerTool('chat_read', {
@@ -213,6 +213,50 @@ export function registerChatReadTool(server: McpServer, get: (url: string) => Pr
     if (!r.ok) return r.error
     const b = ChatOne.safeParse(r.body)
     return text(b.success ? chatDigest(b.data.chat, last ?? 10) : SHAPE)
+  })
+}
+
+/**
+ * 프로젝트 대화의 chat_list · chat_read (명세 87 PR 2, 87-1): 같은 프로젝트의 지난 대화에서 무엇을 묻고 정하고 했는지 읽는다.
+ * 다른 프로젝트의 대화는 보이지 않고 읽기를 거절한다(own = 이 대화, 그 프로젝트는 앱이 돌려주는 이 대화의 rid). 요약은 새로 만들지 않고 chatDigest를 쓴다
+ */
+export function registerProjectChatTools(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }, own: string): void {
+  const ridOf = async (): Promise<string | Text> => {
+    const r = await get(`/api/agent-chats/${encodeURIComponent(own)}`)
+    if (!r.ok) return r.error
+    const b = ChatOne.safeParse(r.body)
+    return b.success ? b.data.chat.rid : text(SHAPE)
+  }
+  server.registerTool('chat_list', {
+    title: 'Conversations in this project',
+    description: 'The other conversations of this project (on this computer and synced from other computers), newest first, one line each: id, title, state, how long ago. Read one with chat_read to see what was asked, decided and done there. Conversations of other projects are not listed.',
+    inputSchema: { archived: z.boolean().optional().describe('Include archived ones') },
+    annotations: ro,
+  }, async ({ archived }) => {
+    const rid = await ridOf()
+    if (typeof rid !== 'string') return rid
+    const r = await get('/api/agent-chats')
+    if (!r.ok) return r.error
+    const b = ChatList.safeParse(r.body)
+    return text(b.success ? chatRows(b.data.chats.filter((c) => c.rid === rid && c.id !== own), !!archived) : SHAPE)
+  })
+  server.registerTool('chat_read', {
+    title: 'Read a conversation of this project',
+    description: 'Read one earlier conversation of this project by id from chat_list: its state, branch, to-dos and summary, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). last: 0 gives the head only. Conversations of other projects are refused. Long text is cut; keys, tokens and emails are hidden.',
+    inputSchema: {
+      id: z.string().describe('Conversation id from chat_list'),
+      last: z.number().int().min(0).max(40).optional().describe('How many last entries (default 10, at most 40; 0 = head only)'),
+    },
+    annotations: ro,
+  }, async ({ id, last }) => {
+    const rid = await ridOf()
+    if (typeof rid !== 'string') return rid
+    const r = await get(`/api/agent-chats/${encodeURIComponent(id)}`)
+    if (!r.ok) return r.error
+    const b = ChatOne.safeParse(r.body)
+    if (!b.success) return text(SHAPE)
+    if (b.data.chat.rid !== rid) return text(`Not read: ${id} is a conversation of another project. A project conversation reads only the conversations of its own project.`)
+    return text(chatDigest(b.data.chat, last ?? 10))
   })
 }
 

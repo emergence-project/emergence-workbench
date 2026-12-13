@@ -1,5 +1,5 @@
 // 이식 안내서와 소개의 동기화 (11/19 사용자 결정 "이식 안내서와 앱 소개가 동기화되게"): docs/ports/<이름>.md는 다른 앱의 에이전트가
-// 읽고 같은 기능을 만드는 안내서다. 앱 소개(apps/web/src/about/<쪽>/<절>.tsx · .md)는 사용자에게 보이는 동작을, 안내서는 구현을 맡는다.
+// 읽고 같은 기능을 만드는 안내서다. 앱 소개(docs/about/<쪽>/<절>.md, 12/12 명세 26 PR 4에서 옮김)는 사용자에게 보이는 동작을, 안내서는 구현을 맡는다.
 // - 짝: 안내서 머리 about:에 적은 절 파일은 port: '<이름>'을 갖고, port를 가진 절은 그 안내서의 about:에 적혀 있다
 // - 경로: 안내서 머리 about: · code:의 경로가 모두 있다. 목록(docs/ports/README.md)과 소개 › 단축키와 파일 위치의 「다른 앱에 옮기기」 절이 안내서를 모두 적는다
 //   (그 절은 12/8에 .md로 옮겼다: 한국어 · 영어 본문마다 [docs/ports/<이름>.md](…/docs/ports/<이름>.md) 링크가 있는지 본다.
@@ -11,7 +11,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const PORTS_DIR = 'docs/ports'
-export const INDEX_SECTION = 'apps/web/src/about/reference/porting-guides.md'
+export const INDEX_SECTION = 'docs/about/reference/porting-guides.md'
 
 /** 안내서 머리(--- 사이)의 about: · code: 목록 */
 export function parseGuide(text) {
@@ -91,7 +91,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const guides = Object.fromEntries(fs.readdirSync(PORTS_DIR).filter((f) => f.endsWith('.md') && f !== 'README.md')
     .map((f) => [f.replace(/\.md$/, ''), read(`${PORTS_DIR}/${f}`)]))
   const problems = checkPorts({
-    guides, sections: sectionFiles('apps/web/src/about'), exists: (p) => fs.existsSync(p),
+    guides, sections: { ...sectionFiles('docs/about'), ...sectionFiles('apps/web/src/about') }, exists: (p) => fs.existsSync(p),
     index: read(`${PORTS_DIR}/README.md`), indexSection: read(INDEX_SECTION),
   })
   if (problems.length) { console.error(problems.map((p) => `✗ ${p}`).join('\n')); process.exit(1) }
