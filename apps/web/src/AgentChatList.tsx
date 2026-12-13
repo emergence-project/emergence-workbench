@@ -14,7 +14,7 @@ import { go } from './router'
 import { SideTabs } from './SectionToc'
 import { store, strings } from './store'
 import { EmptyBox } from './parts/Empty'
-import { Button, IconButton } from './parts/Button'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 에이전트 화면 사이드바의 대화 목록 (11/20 시안 1절 추천안, 피드백 09:23 · 00:30):
@@ -127,10 +127,14 @@ export function AgentSide({ id }: { id?: string }) {
   ]
   const states = STATES.filter((s) => byState(s).length)
   // 여러 개 고르기 (12/1 사용자 결정): 고르는 동안 머리줄이 「n개 고름 · 보관 · 취소」(보관함은 복원 · 삭제)로 바뀌고, 끝나면 원래 머리줄로. 예전에는 목록 위에 따로 뜬 줄이었다
+  const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString()
+  const stale = archive && picking ? [...shown, ...olds].filter((c) => c.updated < monthAgo && !pickOf(c)?.disabled).map((c) => c.id) : []
   const pickHead = !!shown.length && picking ? {
     ui: '대화 고르기 머리줄',
     content: <>
       <span className="side-head-name ac-pick-n">{t(`${picked.length}개 고름`, `${picked.length} picked`)}</span>
+      {/* 오래된 것 한 번에 (12/13 피드백 22:28): 마지막 활동이 30일 넘은 보관 대화를 모두 고른다. 지우기는 그대로 「삭제」의 확인을 거친다 */}
+      {archive && <TextButton sm data-ui="오래된 대화 고르기" disabled={!stale.length} title={t('마지막 활동이 30일 넘은 대화를 모두 고릅니다', 'Pick every conversation idle for over 30 days')} onClick={() => setPicked(stale)}>{t('30일 지난 것', 'Older than 30 days')}</TextButton>}
       <span className="sp" />
       {archive
         ? <>
