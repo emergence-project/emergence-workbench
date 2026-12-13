@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type Ref, type TextareaHTMLAttributes } from 'react'
 import { bulletsToMarkdown, markdownToBullets } from '@rw/core'
 import { onListKey } from '../listInput'
-import { SendArea } from '../SendArea'
+import { SendArea } from './SendArea'
 
 /**
  * 글 입력란의 목록 쓰기를 모든 여러 줄 입력란에 같게 (12/1 사용자 결정 「다른 것도 다 통일하자」, #847을 넓힘):

@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { SendArea, SendBox } from './SendArea'
+import { SendArea, SendBox } from './parts/SendArea'
 import { ConflictError, fileLastChange, notesApi, type NoteCategory, type NoteHeadPatch, type NoteLinks, type NoteRow, type ProjectKind, type Statement, type Topic, LIMITS } from './api'
 import { descriptionLines, MathText } from './parts/cardParts'
 import { BasicInfo, InfoFacts, lastChangeText, useLastChange } from './DocInfo'

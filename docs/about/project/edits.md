@@ -22,7 +22,7 @@ code:
   - apps/web/src/diffPaint.ts
   - apps/web/src/editNotes.ts
   - apps/web/src/editTalk.ts
-  - apps/web/src/Conversation.tsx
+  - apps/web/src/parts/Conversation.tsx
 mcp: [edit_note, edit_concept, list_edit_reviews]
 ---
 <!-- ko -->
