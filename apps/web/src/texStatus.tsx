@@ -21,7 +21,15 @@ export function useTex() {
 
 /** 설치된 꾸러미 목록 (설정 › LaTeX · 계정 › TeX 줄만 읽는다) */
 export function useTexPackages(on = true) {
-  return useQuery({ queryKey: qk.texPackages, queryFn: texApi.packages, enabled: on, staleTime: 60_000 })
+  const qc = useQueryClient()
+  const running = useTex().data?.job?.state === 'running'
+  // 설치하는 동안은 읽지 않고, 끝나면 다시 읽는다 (TinyTeX를 받는 도중에 읽으면 tlmgr가 아직 없다: 12/13 Mac 확인)
+  const wasRunning = useRef(running)
+  useEffect(() => {
+    if (wasRunning.current && !running) void qc.invalidateQueries({ queryKey: qk.texPackages })
+    wasRunning.current = running
+  }, [running, qc])
+  return useQuery({ queryKey: qk.texPackages, queryFn: texApi.packages, enabled: on && !running, staleTime: 60_000 })
 }
 
 /** 한 줄 요약: 「TinyTeX 2025 · 설치된 패키지 172개」 (계정 › TeX 줄도 쓴다). 목록을 아직 못 읽었으면 이름만 */
@@ -37,26 +45,42 @@ export function TexSettingsLink({ install }: { install?: boolean }) {
   return <TextButton className="solo nowrap" href={href({ page: 'settings', part: 'latex' })}>{install ? t('설정 › LaTeX에서 TinyTeX 설치 ›', 'Install TinyTeX in Settings › LaTeX ›') : t('설정 › LaTeX ›', 'Settings › LaTeX ›')}</TextButton>
 }
 
+/**
+ * 묻는 자리가 보일 일: 같은 자리(target)의 도는 일, 또는 이 자리에서 시작한 일(startedAt이 같음).
+ * 서버에 남은 지난 일은 같은 target이어도 보이지 않는다: 보이면 한 번뿐인 「다시 컴파일」을 누르자마자 써 버린다 (12/13 Mac 확인)
+ */
+export function jobOfPlace(job: TexStatus['job'], target: string, startedAt: string | null): TexStatus['job'] {
+  if (job?.target !== target) return null
+  return job.state === 'running' || job.startedAt === startedAt ? job : null
+}
+
 /** 묻는 자리의 설치: 누르면 시작하고, 이 자리에서 시작한 일의 진행 · 끝 · 실패를 돌려준다 */
 function useTexInstall(req: TexInstallRequest, target: string) {
   const qc = useQueryClient()
   const tex = useTex()
-  const [asked, setAsked] = useState(false)
+  // 이 자리에서 시작한 일의 시작 시각: 서버에 남은 지난 일(같은 target)을 방금 누른 일로 읽지 않는다 (12/13 Mac 확인)
+  const [startedAt, setStartedAt] = useState<string | null>(null)
+  const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
   const job = tex.data?.job ?? null
-  const mine = job?.target === target ? job : null
-  const running = job?.state === 'running'
+  const mine = jobOfPlace(job, target, startedAt)
+  const jobRunning = job?.state === 'running'
+  const running = jobRunning || asking
   // 끝나면 쓰는 곳 · 목록을 다시 받는다 (같은 자리의 줄이 사라진다)
   const wasRunning = useRef(false)
   useEffect(() => {
-    if (wasRunning.current && !running) void qc.invalidateQueries({ queryKey: qk.tex })
-    wasRunning.current = running
-  }, [running, qc])
+    if (wasRunning.current && !jobRunning) void qc.invalidateQueries({ queryKey: qk.tex })
+    wasRunning.current = jobRunning
+  }, [jobRunning, qc])
   const start = async () => {
-    setAsked(true); setError('')
-    try { qc.setQueryData(qk.tex, await texApi.install(req)) } catch (e) { setError((e as Error).message) }
+    setAsking(true); setError('')
+    try {
+      const now = await texApi.install(req)
+      setStartedAt(now.job?.startedAt ?? null)
+      qc.setQueryData(qk.tex, now)
+    } catch (e) { setError((e as Error).message) } finally { setAsking(false) }
   }
-  return { s: tex.data, job, mine: asked || mine?.state === 'running' ? mine : null, running, error, start }
+  return { s: tex.data, job, mine, running, error, start }
 }
 
 /** 설치 진행 · 결과 한 줄 (묻는 자리 · 설정의 TinyTeX 설치가 함께 쓴다) */

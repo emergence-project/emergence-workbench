@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { TexStatus } from './api'
 import { qk } from './queries'
-import { missingTexFiles, TexMissingAsk } from './texStatus'
+import { jobOfPlace, missingTexFiles, TexMissingAsk } from './texStatus'
 
 const status = (over: Partial<TexStatus> = {}): TexStatus => ({ found: true, dist: 'tinytex', year: 2025, root: '/tex', install: 'app', uses: [], packages: [], job: null, ...over })
 const done: NonNullable<TexStatus['job']> = { target: 'files', state: 'done', stage: 'check', done: 1, total: 1, packages: ['physics'], log: [], message: '1개를 설치했습니다', startedAt: '2026-12-12T00:00:00Z', endedAt: '2026-12-12T00:00:05Z' }
@@ -32,5 +32,15 @@ describe('컴파일 오류 줄의 TeX 묻기 (명세 84)', () => {
     expect(admin).not.toContain('설치하고 다시 컴파일')
     expect(admin).toContain('sudo tlmgr install physics')
     expect(render('! Undefined control sequence.', status())).toBe('')
+  })
+
+  it('묻는 자리는 도는 일이나 이 자리에서 시작한 일만 보인다. 서버에 남은 지난 일은 같은 자리여도 보이지 않는다', () => {
+    const running = { ...done, state: 'running' as const, endedAt: null, message: null }
+    expect(jobOfPlace(done, 'files', null)).toBeNull()
+    expect(jobOfPlace(done, 'files', '2026-12-12T09:00:00Z')).toBeNull()
+    expect(jobOfPlace(done, 'files', done.startedAt)).toBe(done)
+    expect(jobOfPlace(running, 'files', null)).toBe(running)
+    expect(jobOfPlace(running, 'use:note', null)).toBeNull()
+    expect(jobOfPlace(null, 'files', null)).toBeNull()
   })
 })
