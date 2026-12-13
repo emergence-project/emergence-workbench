@@ -147,9 +147,9 @@ try {
     await page.emulateMedia({ colorScheme: screenScheme(options.theme, name) })
     // feedback-mode-pane (11/23): 고침 대화가 열린 수정 검토를 피드백 모드로 누른다
     const talk = name === 'review-talk' || name === 'feedback-mode-pane'
-    if (name === 'review' || talk) {
+    if (name === 'review' || name === 'review-more' || talk) {
       // review와 주소가 같아 주소만 바꾸면 화면이 그대로라, 새로 연다
-      if (talk) await page.goto('about:blank')
+      if (talk || name === 'review-more') await page.goto('about:blank')
       const why = await seedAgentEdits(base, rid, options.lang) ?? (talk ? await seedEditTalk(base, rid, options.lang) : null)
       if (why) problems.push(`${name}: 예제 고침을 넣지 못함 (${why})`)
     }
@@ -887,7 +887,7 @@ try {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
-    if (name === 'review' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
+    if (name === 'review' || name === 'review-more' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
     // 열린 메뉴가 뒤 화면에 남지 않게 새 문서로
     if (name.endsWith('agent-review-pass')) await page.goto('about:blank')
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

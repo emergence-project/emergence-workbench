@@ -46,3 +46,4 @@
 .feat-row.later { cursor: default; }
 .feat-row.later:hover { background: none; }
 .feat-row.later .feat-name, .feat-row.later .set-desc { color: var(--text-3); }
+.feat-switch { display: inline-flex; } /* 스위치를 줄의 열기와 떼어 감싸는 자리: 줄 높이에 끌려 내려가지 않게 */

@@ -15,7 +15,7 @@ import { HERE, plural, t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { href } from './router'
-import { CopyButton } from './SetupChecklist'
+import { CopyCommandButton } from './SetupChecklist'
 import { SetRow } from './parts/SetRow'
 import { ServerSyncLine } from './AgentServerSync'
 import { Select } from './parts/Select'
@@ -112,7 +112,7 @@ function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref
           </div>
         </div>
         {k.id !== 'gemini' ? <TextButton data-ui="계정에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 계정과 기기관리에서 관리 ›', 'Manage in Agent accounts and devices ›')}</TextButton>
-          : !k.installed && k.install ? <CopyButton text={k.install} onSaved={onSaved} />
+          : !k.installed && k.install ? <CopyCommandButton text={k.install} onSaved={onSaved} />
           : <TextButton data-ui="키에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{k.key ? t('API 키에서 관리 ›', 'Manage in API keys ›') : t('API 키에서 키 넣기 ›', 'Add a key in API keys ›')}</TextButton>}
       </div>
       {/* 12/1 대화 종류별 설정: Claude의 시작 권한은 대화 기본 설정의 표(기본 줄과 같은 값), Codex · Gemini는 여기서 상한 */}

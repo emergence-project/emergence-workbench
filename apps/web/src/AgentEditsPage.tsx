@@ -9,6 +9,7 @@ import { ComposeBox, SayCard } from './Conversation'
 import { talksOf, talkTurn, talkWhen } from './editTalk'
 import { MemoText } from './memo'
 import { plural, t } from './i18n'
+import { MoreMenu } from './parts/MoreMenu'
 import { Icon } from './icons'
 import { useAgentEdits, useTopicsOverview } from './projectQueries'
 import { LOOSE_NOTES_LABEL } from './noteKinds'
@@ -332,7 +333,10 @@ function HunkRow({ h, onGoto, picked, expanded, busy, render, raw, talks, talkin
             {/* 노트에서 이 자리로 (10/19 결정): 노트를 열고 이 문단으로, 못 찾으면 든 절로 */}
             <IconButton data-ui="노트에서 이 자리로" data-tip={t('노트에서 이 자리로', 'Go to this spot in the note')} aria-label={t('노트에서 이 자리로', 'Go to this spot in the note')} onClick={onGoto}>{Icon.gotoSpot}</IconButton>
             {talks && <TalkButton talks={talks} on={talking} onClick={onTalk} />}
-            <MoreMenu busy={busy} onEdit={() => setEditing(h.current)} onRevert={() => void onAct(h, 'revert')} />
+            <MoreMenu disabled={busy} items={[
+              { label: t('수정', 'Edit'), lead: <span className="ico">{Icon.pencil}</span>, ui: '고치기 버튼', onClick: () => setEditing(h.current) },
+              { label: t('되돌리기', 'Revert'), lead: <span className="ico">{Icon.revert}</span>, ui: '되돌리기 버튼', tip: t('이 부분만 수정 전 글로', 'Put back the text from before the edit, for this part only'), onClick: () => void onAct(h, 'revert') },
+            ]} />
             <IconButton disabled={busy} data-ui="승인 버튼" data-tip={t('승인', 'Approve')} aria-label={t('승인: 이 고침을 받아들입니다 (파일은 그대로)', 'Approve: accept this edit (the file stays as it is)')} onClick={() => void onAct(h, 'accept')}>{Icon.approve}</IconButton>
           </>}
         </div>
@@ -357,27 +361,6 @@ function TalkButton({ talks, on, onClick }: { talks: CommentEntry[]; on: boolean
 }
 
 /** ⋯ 메뉴: 고치기 · 되돌리기 */
-function MoreMenu({ busy, onEdit, onRevert }: { busy: boolean; onEdit(): void; onRevert(): void }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    document.addEventListener('pointerdown', close)
-    return () => document.removeEventListener('pointerdown', close)
-  }, [open])
-  return (
-    <span className="ae-more" ref={box}>
-      <IconButton on={open} disabled={busy} data-ui="더 보기 메뉴" data-tip={t('더 보기', 'More')} aria-label={t('더 보기', 'More')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{Icon.more}</IconButton>
-      {open && (
-        <div className="menu ae-menu" role="menu" data-ui="더 보기 항목">
-          <button role="menuitem" data-ui="고치기 버튼" onClick={() => { setOpen(false); onEdit() }}><span className="ico">{Icon.pencil}</span>{t('수정', 'Edit')}</button>
-          <button role="menuitem" data-ui="되돌리기 버튼" title={t('이 부분만 수정 전 글로', 'Put back the text from before the edit, for this part only')} onClick={() => { setOpen(false); onRevert() }}><span className="ico">{Icon.revert}</span>{t('되돌리기', 'Revert')}</button>
-        </div>
-      )}
-    </span>
-  )
-}
 
 /**
  * 바뀐 곳 아래의 대화 (10/14 시안, 피드백과 같은 부품): 내 질문 · 수정은 오른쪽, 에이전트의 답은 왼쪽.
