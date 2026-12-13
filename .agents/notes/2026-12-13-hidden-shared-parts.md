@@ -9,13 +9,14 @@
 ## 고칠 것 (위에서부터 점진적으로)
 
 ### 1. 같은 것을 두 번 만든 것 (겉모습이 같아야 하는데 따로 있음)
-- [ ] `CopyButton`: `AgentChatParts.tsx` · `SetupChecklist.tsx` 둘에 따로 있다(쓰는 곳 6 · 5).
-- [ ] `SideTabs`: `SectionToc.tsx` · `WorkAside.tsx` 둘에 따로 있다(각 10).
-- [ ] `Switch`: `parts/SetRow.tsx`에 있는데 `FeatureSettings.tsx`가 따로 만든다.
-- [ ] `MoreMenu`: `parts/MoreMenu.tsx`에 있는데 `AgentEditsPage.tsx`가 같은 이름을 따로 만든다.
-- [ ] `Sheet`: `phone/Sheet.tsx`와 `OutputPreview.tsx`.
-- [ ] `PaperCard`: `Topics.tsx` · `PapersPage.tsx`.
-- 이름만 같고 하는 일이 다를 수 있는 것(먼저 읽고 판단): `Row`(5곳) · `Group`(3) · `Changes`(3) · `Who` · `Talk` · `Legend` · `Preview` · `Head` · `Dot` · `Counts` · `RepoRow` · `ProjectRow` · `Section`.
+- [x] `Switch`: `FeatureSettings.tsx`가 따로 만들던 것을 `parts/SetRow.tsx`의 `Switch`로 (12/13, 화면 그대로: 전후 그림 같음).
+- [x] `MoreMenu`: `AgentEditsPage.tsx`가 손으로 짠 ⋯ 메뉴를 `parts/MoreMenu.tsx`로 (12/13). 메뉴 폭 · 아이콘 색이 다른 메뉴와 같아졌다. 되돌리기의 설명을 지키려고 `MoreItem.tip`(가리키면 보이는 설명)을 더했다.
+- 읽어 보니 이름만 같고 다른 것 (12/13, 헷갈리지 않게 이름만 바꿈):
+  - `CopyButton`: 대화의 복사 아이콘(`AgentChatParts.tsx`)과 설정의 「명령 복사」 단추(`SetupChecklist.tsx` → `CopyCommandButton`). 복사하는 방법(클립보드 · 알림)은 둘이 다르게 쓴다.
+  - `SideTabs`: 왼쪽 사이드바 머리줄(`SectionToc.tsx`)과 오른쪽 사이드바 아이콘 줄(`WorkAside.tsx` → `RightSideTabs`). 두 머리줄을 한 부품으로 모을지는 3의 「사이드바 머리줄」에서 본다.
+  - `Sheet`: 폰의 아래 판(`phone/Sheet.tsx`)과 작업물 글 미리 보기(`OutputPreview.tsx` → `TextSheet`).
+  - `PaperCard`: 논문 카드(`PapersPage.tsx`)와 원고 카드(`Topics.tsx` → `ManuscriptCard`).
+- 남은 것(먼저 읽고 판단): `Row`(5곳) · `Group`(3) · `Changes`(3) · `Who` · `Talk` · `Legend` · `Preview` · `Head` · `Dot` · `Counts` · `RepoRow` · `ProjectRow` · `Section`.
 
 ### 2. 공용 부품인데 화면 파일에 있는 것 (parts/로 옮기고 견본에 줄을 더함)
 - [ ] `ListArea` (`ListArea.tsx`, 쓰는 곳 22): 여러 줄 입력란. 부품 견본에 없다.
