@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
-import { t } from './i18n'
-import { Icon } from './icons'
+import { t } from '../i18n'
+import { Icon } from '../icons'
 import { ListArea } from './ListArea'
-import { Tag } from './parts/Tag'
+import { Tag } from './Tag'
 
 /**
  * 주고받은 기록의 글 하나와 아래 입력란 (10/14): 피드백 화면과 고침 검토의 바뀐 곳에서 묻기가 함께 쓴다.

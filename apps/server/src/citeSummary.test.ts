@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { UnsummarizedCites } from '@rw/core/contract/papers'
 import { app, R, repo, tmp, useSampleApp } from './testkit.js'
 import { unsummarizedLine } from './mcpTextReads.js'
+import { conceptFileOf } from '@rw/core'
 
 useSampleApp()
 
@@ -42,7 +43,7 @@ describe('정리하지 않은 인용', () => {
     // 2. 개념노트 sources:에 키가 있으면 빠진다. 키가 달라도 같은 논문(DOI)이면 빠진다
     fs.writeFileSync(path.join(lib, 'references.bib'), '@article{gammaLib, title={Gamma}, author={Cid, C.}, doi={10.1000/GAMMA}, year={2023}}\n')
     const c = (await app.inject({ method: 'POST', url: '/api/library/concepts', payload: { title: 'Cite summary check' } })).json() as { id: string }
-    const file = path.join(lib, 'concepts', `${c.id}.md`)
+    const file = path.join(lib, conceptFileOf(c.id))
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/^---\n/, '---\nsources: [betaB, gammaLib]\n'))
     expect(await keys()).toEqual(['deltaD'])
   })

@@ -21,6 +21,8 @@ export interface MoreItem {
   lead?: ReactNode
   /** 항목 오른쪽의 옅은 글 (수 등) */
   note?: string
+  /** 가리키면 보이는 설명 (title). 메뉴에 글을 더 늘리지 않고 뜻을 알릴 때 (12/13 수정 기록의 되돌리기) */
+  tip?: string
   /** 이름 바로 뒤의 한 줄 설명 (팝업 메뉴의 고르기: 피드백 답 종류, 12/2) */
   desc?: string
   /** 이 항목 위에 구분선 */
@@ -60,7 +62,7 @@ const popMark = (it: MoreItem) => it.radio
 function row(it: MoreItem, close: () => void, pop: boolean): ReactNode {
   if (it.select) return <SelectRow key={it.label} it={{ ...it, select: it.select }} />
   const role = it.radio ? 'menuitemradio' : it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'
-  return <button key={it.id ?? it.label} type="button" role={role} aria-checked={it.checked} data-ui={it.ui} disabled={it.disabled}
+  return <button key={it.id ?? it.label} type="button" role={role} aria-checked={it.checked} data-ui={it.ui} title={it.tip} disabled={it.disabled}
     className={`${it.divider ? 'divided' : ''}${it.danger ? ' danger' : ''}${it.sub ? ' sub' : ''}${pop && it.checked ? ' on' : ''}`} onClick={() => { if (it.checked === undefined || it.radio) close(); it.onClick() }}>
     {it.checked !== undefined && (pop ? popMark(it) : <span className="more-menu-check" aria-hidden>{it.checked ? Icon.check : null}</span>)}
     {it.lead && <span className="more-menu-lead" aria-hidden>{it.lead}</span>}<span className="more-menu-label">{it.label}</span>{it.desc && <span className="pop-menu-desc">{it.desc}</span>}{it.note && <span className="more-menu-note">{it.note}</span>}

@@ -9,7 +9,8 @@ import type { Ask } from './AgentChatItems'
 import { t } from './i18n'
 import { AskCard, askPending, ASK_FOCUS, MockupCard, PlanCard } from './AgentChatItems'
 import { FeedbackCard, feedbackCardPending, pruneFeedbackDrafts, type FeedbackCardItem } from './AgentFeedbackCard'
-import { IconButton } from './parts/Button'
+import { QuestionCard } from './AgentQuestionCard'
+import { CardPager } from './parts/Card'
 
 export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const pending = chat.items.filter((x): x is Ask | FeedbackCardItem => askPending(x) || feedbackCardPending(x))
@@ -27,15 +28,12 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
   const i = Math.max(0, pending.findIndex((x) => x.id === at))
   const it = pending[i]!
   const pager = pending.length > 1 && (
-    <span className="ac-ask-pager" data-ui="답할 카드 넘기기">
-      <IconButton sm aria-label={t('앞 카드', 'Previous card')} disabled={i === 0} onClick={() => setAt(pending[i - 1]!.id)}>‹</IconButton>
-      <span className="mono">{i + 1} / {pending.length}</span>
-      <IconButton sm aria-label={t('다음 카드', 'Next card')} disabled={i === pending.length - 1} onClick={() => setAt(pending[i + 1]!.id)}>›</IconButton>
-    </span>
+    <CardPager data-ui="답할 카드 넘기기" at={i} count={pending.length} onMove={(n) => setAt(pending[n]!.id)} prev={t('앞 카드', 'Previous card')} next={t('다음 카드', 'Next card')} />
   )
   return (
     <div className="ac-ask-dock" data-ui="답할 카드">
       {it.kind === 'feedback' ? <FeedbackCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
+        : it.questions ? <QuestionCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.mockup ? <MockupCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.plan !== undefined ? <PlanCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : <AskCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />}
