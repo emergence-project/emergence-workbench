@@ -5,7 +5,7 @@ import { uiShown } from './uiNames'
 import { Icon } from './icons'
 import { FeedbackFocus, FocusMissing, useFeedbackFocus, useFocusOpen } from './feedbackFocus'
 import { feedbackSummary, feedbackWhen } from './feedbackFormat'
-import { FeedbackMore, InstantToggle, IssueButton, RelayButton } from './FeedbackSend'
+import { FeedbackMore, InstantToggle, IssueButton } from './FeedbackSend'
 import { railCount } from './feedbackBuckets'
 import { filterFeedback, firstPick, inTurn, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
 import { confirmOnly, ROW_STATES, rowState, type ChatNow, type RowState } from './feedbackRowState'
@@ -22,6 +22,7 @@ import { FeedbackEntry, kindOf, Spot, whoOf } from './FeedbackReport'
 import { usePluginFeedbackBranch } from './plugins'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { Banner } from './parts/Banner'
 const FEEDBACK_STATE = [...qk.feedback, 'state'] as const, FEEDBACK_UNPUBLISHED = [...qk.feedback, 'unpublished'] as const
 
 export { needsAnswer, needsConfirm, stateOf } from './feedbackBuckets'
@@ -124,7 +125,6 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
           {branches}
           <div className="fbp-tools">
             <InstantToggle />
-            <RelayButton />
             <IssueButton list={shown} />
             <PublishButton />
             <FeedbackMore list={shown} />
@@ -134,7 +134,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
           <div className="page-body fbp-wide">
             {error && <p className="error-text">{error}</p>}
             {missing && <FocusMissing focus={focus!} />}
-            {statusError && <div className="banner danger" data-ui="처리 기록 오류">{t('feedback/status.yaml을 읽지 못해 처리 기록 없이 보여 줍니다 (모두 에이전트 차례로 보임)', 'Could not read feedback/status.yaml, so items are shown without handling records (all appear as the agent\'s turn)')}: {statusError}</div>}
+            {statusError && <Banner danger data-ui="처리 기록 오류">{t('feedback/status.yaml을 읽지 못해 처리 기록 없이 보여 줍니다 (모두 에이전트 차례로 보임)', 'Could not read feedback/status.yaml, so items are shown without handling records (all appear as the agent\'s turn)')}: {statusError}</Banner>}
             {!entries && !error && <p className="muted">{t('불러오는 중…', 'Loading…')}</p>}
             {entries && list.length === 0 && <p className="muted">{t('아직 피드백이 없습니다.', 'No feedback yet.')}</p>}
             {entries && list.length > 0 && <FeedbackTable list={shown} open={open} setOpen={setOpen}

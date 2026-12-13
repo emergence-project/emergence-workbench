@@ -6,6 +6,7 @@ import { replies } from '../contract.js'
 import { searchCatalog } from '../search.js'
 import { searchRecords, type RecordPlace } from '../recordSearch.js'
 import { forgetRecordsOutside } from '../commentsRead.js'
+import { forgetTextOutside, searchText, type TextPlace } from '../textSearch.js'
 import type { RouteContext } from './context.js'
 
 export function registerSearch(app: FastifyInstance, ctx: RouteContext): void {
@@ -29,5 +30,21 @@ export function registerSearch(app: FastifyInstance, ctx: RouteContext): void {
     if (registry.libraryPath) places.push({ rid: LIBRARY_RID, root: recordsRoot(LIBRARY_RID) })
     forgetRecordsOutside(places.map((p) => p.root))
     return searchRecords(places, q, { archived: one(req.query.archived) === '1', limit })
+  })
+  /**
+   * 본문 찾기 (명세 87 PR 3): 모든 프로젝트의 노트 · 계산 노트 · 원고(md · tex)와 일지 본문을 줄 단위로. 맞은 곳마다 프로젝트 · 파일 · 줄 번호 · 앞뒤 한 줄.
+   * 기록 찾기처럼 바뀐 파일만 다시 읽는 캐시 위에서 찾을 때마다 찾는다. MCP search_text도 이 경로를 쓴다
+   */
+  app.get<{ Querystring: { q?: unknown; limit?: unknown } }>('/api/search/text', replies(C.TextSearch), async (req): Promise<C.TextSearch> => {
+    const one = (v: unknown) => (typeof v === 'string' ? v : '')
+    const q = one(req.query.q).slice(0, 200)
+    const limit = Math.min(50, Math.max(1, Number(one(req.query.limit)) || 8))
+    const places: TextPlace[] = []
+    for (const r of registry.list()) {
+      if (!r.available) continue
+      try { places.push({ rid: r.id, project: r.title, wb: registry.get(r.id) }) } catch { /* 읽지 못한 프로젝트는 건너뛴다 */ }
+    }
+    forgetTextOutside(places)
+    return searchText(places, q, { limit })
   })
 }

@@ -90,7 +90,7 @@ export const PendingQuestion = z.object({
 }).strict()
 
 /** GET /api/record-turns: 답을 기다리는 에이전트 기록 (모든 프로젝트 · 지식 라이브러리). 상단바 알림 종의 「답할 것」 (11/23) */
-export const RecordTurn = z.object({ rid: z.string(), target: z.string(), title: z.string(), id: z.string(), kind: CommentKind, by: z.string(), body: z.string() }).strict()
+export const RecordTurn = z.object({ rid: z.string(), target: z.string(), title: z.string(), source: z.string().optional(), id: z.string(), kind: CommentKind, by: z.string(), body: z.string() }).strict()
 /** 완료 기록이 많이 쌓인 곳(200개 넘고 보관으로 옮길 것이 있는 곳): 종이 정리를 권한다 */
 export const RecordTidy = z.object({ rid: z.string(), done: z.number(), ready: z.number() }).strict()
 export const RecordTurns = z.object({ turns: z.array(RecordTurn), tidy: z.array(RecordTidy) }).strict()

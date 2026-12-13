@@ -21,6 +21,7 @@ import { WidgetGrid } from './parts/WidgetGrid'
 import { usePapers } from './projectQueries'
 import { libraryDefs } from './libraryLayouts'
 import { inPeriod, ListWidget, periodNote, StatWidget, useFit, type StatRow } from './LibraryWidgets'
+import { Banner } from './parts/Banner'
 
 /**
  * 논문 · 그림 첫 화면 (라이브러리 L2, 설계 결정 2026-10-06 "라이브러리 첫 화면"). 12/6부터 위젯 격자(parts/WidgetGrid.tsx, 배치는 설정 ui.layouts.papers · figures).
@@ -46,7 +47,7 @@ function Home({ ui, banners, grid, rightOpen, side, onSaved }: { ui: string; ban
     </main>
   )
 }
-const countError = (error: string | null) => error && <div className="banner danger">{t('첫 화면 숫자를 읽지 못했습니다', 'Could not read the counts for this page')}: {error}</div>
+const countError = (error: string | null) => error && <Banner danger>{t('첫 화면 숫자를 읽지 못했습니다', 'Could not read the counts for this page')}: {error}</Banner>
 /** 위젯 배치 (설정 ui.layouts의 그 화면 종류)와 바꾸기 */
 interface LayoutProps { layout?: readonly WidgetPlace[]; onLayout(next: WidgetPlace[] | undefined): void }
 
@@ -113,7 +114,7 @@ export function PapersHome({ info, rightOpen, onSaved, layout, onLayout }: { inf
   })
   return (
     <Home ui="논문 첫 화면" rightOpen={rightOpen} onSaved={onSaved}
-      banners={<>{countError(error)}{b && !b.library && <div className="banner">{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</div>}</>}
+      banners={<>{countError(error)}{b && !b.library && <Banner>{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</Banner>}</>}
       grid={<WidgetGrid defs={defs} layout={layout} onLayout={onLayout} ui="논문 첫 화면 위젯" />}
       side={<LibraryStorage info={info} section="papers" git={b ? t(`논문 ${b.total}편`, plural(b.total, 'paper')) : undefined} icloud={clouds('icloud')} drive={clouds('drive')} />} />
   )

@@ -64,6 +64,7 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
     setFocus(-1)
   }, [focus])
   const said = decisions(e)
+  const approved = e.review?.verdict === '승인'
   const ed = draft
   const setDone = (done: string[], at = -1) => { if (ed) { setDraft({ ...ed, done }); setFocus(at) } }
   return <>
@@ -79,14 +80,17 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
                 <IconButton type="button" sm className="fbp-done-x" data-ui="조건 제거" aria-label={t(`완료 조건 ${i + 1} 제거`, `Remove done when ${i + 1}`)} data-tip={t('제거', 'Remove')} onClick={() => setDone(ed.done.filter((_, j) => j !== i))}>{Icon.x}</IconButton>
               </li>
             ))
-            : view.done.map((d, i) => (
-              <li key={i} className={`fbp-done-line${d.app ? ' ok' : ''}`}>
-                <span className="fbp-done-box" aria-label={d.app ? t('앱에서 확인함', 'Checked in the app') : t('아직', 'Not yet')}>{d.app ? '✓' : '☐'}</span>
+            : view.done.map((d, i) => {
+              // ✓ (12/13 피드백 14:03 「수행한 작업이면 체크가 되어 있어야」): 앱에서 확인함, 사용자가 승인함, PR 시험을 통과한 고침이 지금 앱에 들어 있음 셋 중 하나
+              const ok = d.app ? 'app' : approved ? 'approved' : d.pr && e.inApp === true ? 'shipped' : undefined
+              const why = { app: t('앱에서 확인함', 'Checked in the app'), approved: t('승인함', 'Approved'), shipped: t('PR 시험을 통과했고 지금 앱에 들어 있음', 'Passed in the pull request and is in the app now') }
+              return <li key={i} className={`fbp-done-line${ok ? ' ok' : ''}`}>
+                <span className="fbp-done-box" aria-label={ok ? why[ok] : t('아직', 'Not yet')}>{ok ? '✓' : '☐'}</span>
                 <span className="fbp-done-text"><LinkText text={d.text} /></span>
                 {d.app ? <span className="fbp-done-at" title={t('지금 앱에 들어가 앱에서 확인한 시각', 'When it was checked in the app that contains the fix')}>{whenOf(d.app)}</span>
-                  : d.pr && <span className="fbp-done-pr" title={t('PR의 시험에서 통과했습니다. 앱에 들어가면 앱에서 확인해 ✓를 붙입니다', 'Passed in the pull request. Once it is in the app, it is checked there and gets a ✓')}>{t('PR에서 통과', 'Passed in PR')}</span>}
+                  : d.pr && <span className="fbp-done-pr" title={ok === 'shipped' ? why.shipped : t('PR의 시험에서 통과했습니다. 변경사항이 앱에 들어가면 ✓가 붙습니다', 'Passed in the pull request. It gets a ✓ once the fix is in the app')}>{t('PR에서 통과', 'Passed in PR')}</span>}
               </li>
-            ))}
+            })}
           {ed && <li className="fbp-done-add"><TextButton muted type="button" data-ui="조건 추가" onClick={() => setDone([...ed.done, ''], ed.done.length)}>＋ {t('조건 추가', 'Add a condition')}</TextButton></li>}
         </ol>
         {!ed && view.mine.has('done_when') && <MineMark />}

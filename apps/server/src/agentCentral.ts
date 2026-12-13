@@ -121,8 +121,8 @@ export class CentralChats extends CentralBaseChats {
     try {
       const ask = this.deps.runner.side
       if (!c.summary && ask && budget.summaries > 0 && c.items.some((it) => it.kind === 'text' && !it.sub)) {
-        budget.summaries--
-        try { const s = (await ask({ prompt: endSummaryPrompt(c), cwd: this.deps.dir })).trim(); if (s) c.summary = s.slice(0, 2000) } catch { /* 요약 없이 압축만 */ }
+        budget.summaries--; const lang = this.deps.lang?.() // 요약도 화면 언어로
+        try { const s = (await ask({ prompt: endSummaryPrompt(c, lang), cwd: this.deps.dir })).trim(); if (s) c.summary = s.slice(0, 2000) } catch { /* 압축만 */ }
       }
       // 요약을 기다리는 동안 꺼냈거나 지웠거나 다시 일하면 두지 않는다
       if (!c.archived || LIVE.has(c.state) || this.chats.get(c.id) !== c) return false
@@ -255,7 +255,7 @@ export class CentralChats extends CentralBaseChats {
     if ((!mine && !c.feedback) || c.archived) return
     const a = waitingCard(c) // 시안 카드가 열려 있으면 차례가 끝나도 「시안 기다림」으로 깨우고 보고를 부탁하지 않는다
     // 계획 승인 · 크리티컬 허락은 사용자만 답해 중앙이 할 일이 없다 (12/1 피드백): 깨우지 않고 다음 깨우기에 함께 싣는다
-    if (a) this.note(c.id, { kind: 'ask', ...(!a.mockup && (a.plan !== undefined || criticalOf(a, c)) && { quiet: true }) }, `ask:${a.id}`)
+    if (a) this.note(c.id, { kind: 'ask', ...(!a.mockup && !a.questions && (a.plan !== undefined || criticalOf(a, c)) && { quiet: true }) }, `ask:${a.id}`)
     else if (ended && mine) kidTurnEnded(c, { note: () => this.note(c.id, { kind: 'end' }, `end:${c.id}:${(c.trimmed ?? 0) + c.items.length}`), send: (m, p) => this.send(c.id, m, p), unread: () => !!this.sessions.get(c.id)?.inbox.size,
       save: () => { this.write(c); this.deps.notify(rowOf(c)) }, open: () => !this.closing && this.chats.get(c.id) === c })
   }
@@ -527,7 +527,7 @@ export class CentralChats extends CentralBaseChats {
     const k = this.answerable(b.id)
     const a = k.items.find((x): x is Ask => x.kind === 'ask' && x.id === b.ask)
     if (!a || a.answer) throw new WorkbenchError(409, t('이미 답했거나 없는 허락 요청입니다', 'This request was already answered or does not exist'))
-    if (a.plan !== undefined || a.mockup) throw new WorkbenchError(409, t(`${a.mockup ? '시안' : '계획'} 카드는 사용자만 답합니다. 「지금 확인할 것」으로 사용자에게 알리세요`, `Only the user answers a ${a.mockup ? 'mockup' : 'plan'} card. Tell the user with "지금 확인할 것"`))
+    if (a.plan !== undefined || a.mockup || a.questions) throw new WorkbenchError(409, t(`${a.mockup ? '시안' : a.questions ? '질문' : '계획'} 카드는 사용자만 답합니다. 「지금 확인할 것」으로 사용자에게 알리세요`, `Only the user answers a ${a.mockup ? 'mockup' : a.questions ? 'question' : 'plan'} card. Tell the user with "지금 확인할 것"`))
     const crit = criticalOf(a, k)
     if (crit) throw new WorkbenchError(409, t(`크리티컬한 허락(${crit.ko})이라 사용자에게 남깁니다. 「지금 확인할 것」으로 알리세요`, `Critical (${crit.en}): leave it to the user and tell them with "지금 확인할 것"`))
     a.by = 'central' // 답하기 전에: 에이전트에게 가는 글이 사용자 대신 중앙의 말로 적힌다

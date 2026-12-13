@@ -5,6 +5,7 @@ import { PAPERS_CHANGED } from './PapersPage'
 import { t, HERE } from './i18n'
 import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 const CLOUD_LABEL = { icloud: 'iCloud', drive: 'Google Drive', local: t(HERE.ko, HERE.En) } as const
 
@@ -56,7 +57,7 @@ export function PdfFolderSettings({ onSaved, onReady }: { onSaved(m: string): vo
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && folders && !busy && text.trim()) void save([...list.map((x) => x.path), text.trim()], t('PDF 폴더를 더했습니다', 'Added the PDF folder')).then((ok) => ok && setText('')) }} />
         <Button disabled={!folders || busy || !text.trim()} onClick={() => void save([...list.map((x) => x.path), text.trim()], t('PDF 폴더를 더했습니다', 'Added the PDF folder')).then((ok) => ok && setText(''))}>＋ {t('추가', 'Add')}</Button>
       </div>
-      {err && <div className="banner danger">{err}</div>}
+      {err && <Banner danger>{err}</Banner>}
     </div>
   )
 }

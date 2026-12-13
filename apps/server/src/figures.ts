@@ -11,6 +11,7 @@ import { fileCache } from './readCache.js'
 import { projectStamp } from './projectReadCache.js'
 import type { Workbench } from './workbench.js'
 import { listNotes } from './noteList.js'
+import { scanConceptFiles } from './conceptFiles.js'
 import type { Registry } from './registry.js'
 import { hashOf, writeAtomic, isInside } from './fsutil.js'
 import { ConflictError, WorkbenchError, assertRealInside } from './workbench.js'
@@ -22,8 +23,10 @@ import { t as tl } from './i18n.js'
  * - 원본은 tikz(.tikz · .tex) · svg · png · jpg · pdf. 이름과 설명은 같은 폴더의 figures.yaml에 파일 이름별로 적는다:
  *     enclosed-country.tex: { name: 고리 지도 (원판), description: 원판 B와 그 바깥 고리 C }
  *   적지 않으면 이름은 파일 이름(확장자 뺌)이다.
- * - 노트에는 ![[이름]]으로 넣는다. 이름 · 파일 이름 · 확장자 뺀 파일 이름 어느 것으로 적어도 찾는다. 같은 이름이면 그 프로젝트 전용 그림이 먼저다.
+ * - 앱은 노트에 ![[파일 이름]]으로 넣는다(옵시디언도 보게, 명세 86-7). tikz는 ![[<확장자 뺀 이름>.tikz.svg]].
+ *   이름 · 파일 이름 · 확장자 뺀 파일 이름 · tikz의 .tikz.svg 어느 것으로 적어도 찾는다. 같은 이름이면 그 프로젝트 전용 그림이 먼저다.
  * - tikz는 맥의 latex + dvisvgm으로 SVG를 만들어 앱 설정 폴더(figure-cache/)에 둔다. 지워도 다시 만드는 캐시다.
+ *   그린 SVG는 원본 옆 <확장자 뺀 이름>.tikz.svg에도 쓴다(writeTikzCopy, 옵시디언이 보는 사본). 이 파일은 따로 된 그림으로 세지 않는다.
  */
 
 export const FIGURES_DIR = 'figures'
@@ -42,6 +45,17 @@ interface Folder { scope: string; dir: string; repo: string; skip?: string }
 export const kindOf = (file: string): FigureKind | undefined => KINDS[path.extname(file).toLowerCase() as keyof typeof KINDS]
 export const stemOf = (file: string) => file.slice(0, file.length - path.extname(file).length)
 /** 파일 이름: 글자 · 숫자 · 한글 · 공백 · ._-()만, 점으로 시작하지 않게 */
+/** tikz 원본 옆에 쓰는 SVG 사본의 파일 이름 (x.tikz → x.tikz.svg) */
+export const tikzSvgName = (file: string) => `${stemOf(file)}.tikz.svg`
+const besideOf = (abs: string) => path.join(path.dirname(abs), tikzSvgName(path.basename(abs)))
+/** tikz를 그린 SVG(svg)를 원본(abs) 옆 사본에도 쓴다. 없거나 원본보다 오래되었을 때만 쓰고, 못 써도 그림은 보여 준다 */
+export function writeTikzCopy(abs: string, svg: string): void {
+  const beside = besideOf(abs)
+  try {
+    if (fs.existsSync(beside) && fs.statSync(beside).mtimeMs >= fs.statSync(abs).mtimeMs) return
+    writeAtomic(beside, fs.readFileSync(svg))
+  } catch { /* 읽기 전용 폴더 등 */ }
+}
 export const SAFE_FILE = /^(?!\.)[\p{L}\p{N} ._()-]{1,120}$/u
 
 function folders(registry: Registry): Folder[] {
@@ -89,9 +103,12 @@ export function embedNames(text: string, dir?: string): string[] {
 function figuresIn(f: Folder): FigureSource[] {
   if (!fs.existsSync(f.dir)) return []
   const meta = readMeta(f.dir)
-  return fs.readdirSync(f.dir).flatMap((file) => {
+  const files = fs.readdirSync(f.dir)
+  // tikz 원본 옆의 SVG 사본(x.tikz.svg)은 원본의 그림이다
+  const copies = new Set(files.filter((x) => kindOf(x) === 'tikz').map(tikzSvgName))
+  return files.flatMap((file) => {
     const kind = kindOf(file)
-    if (!kind || file.startsWith('.')) return []
+    if (!kind || file.startsWith('.') || copies.has(file)) return []
     const abs = path.join(f.dir, file)
     if (f.skip && path.relative(f.repo, abs) === path.normalize(f.skip)) return []
     // 끊긴 심볼릭 링크 등 읽지 못하는 파일은 건너뛴다 (하나 때문에 그림 화면 전체가 멈추지 않게)
@@ -110,7 +127,9 @@ function figuresIn(f: Folder): FigureSource[] {
 }
 
 /** 그림 이름이 ![[x]]의 x와 맞는지 */
-const answersTo = (fig: Pick<FigureRow, 'name' | 'file'>, x: string) => x === fig.name || x === fig.file || x === stemOf(fig.file)
+const answersTo = (fig: Pick<FigureRow, 'name' | 'file' | 'kind'>, x: string) => namesOf(fig).includes(x)
+/** ![[x]]로 이 그림을 찾는 이름들: 이름 · 파일 이름 · 확장자 뺀 파일 이름, tikz는 옆의 SVG 사본 이름도 */
+const namesOf = (fig: Pick<FigureRow, 'name' | 'file' | 'kind'>) => [fig.name, fig.file, stemOf(fig.file), ...(fig.kind === 'tikz' ? [tikzSvgName(fig.file)] : [])]
 
 const cachedEmbeds = fileCache((text, file) => ({
   names: embedNames(text, path.dirname(file)),
@@ -137,19 +156,18 @@ function notesWithEmbeds(registry: Registry): (FigureUse & { names: string[] })[
       out.push(...hit.notes)
     } catch { /* 읽지 못하는 연구 */ }
   }
-  const concepts = registry.libraryPath && path.join(registry.libraryPath, 'concepts')
-  if (concepts && fs.existsSync(concepts)) for (const f of fs.readdirSync(concepts)) {
-    if (!f.endsWith('.md')) continue
+  // 개념노트는 볼트 어디에 있어도 읽는다 (명세 86 PR 2): 색인과 같은 훑기
+  if (registry.libraryPath) for (const c of scanConceptFiles(registry.libraryPath, registry.researchPaths()).notes) {
     try {
-      const { names, title } = cachedEmbeds(path.join(concepts, f))
-      if (names.length) out.push({ type: 'concept', id: f.slice(0, -3), file: path.join('concepts', f), title, names })
+      const { names, title } = cachedEmbeds(c.file)
+      if (names.length) out.push({ type: 'concept', id: c.id, file: c.rel, title, names })
     } catch { /* 삭제 중인 파일은 다음 갱신 때 */ }
   }
   return out
 }
 
 /** 이 노트(rid 프로젝트, 없으면 라이브러리)에서 ![[x]]가 가리키는 그림: 그 프로젝트 전용 먼저, 그다음 공용 */
-export function resolveFigure<T extends Pick<FigureRow, 'scope' | 'name' | 'file'>>(figs: T[], x: string, rid?: string): T | undefined {
+export function resolveFigure<T extends Pick<FigureRow, 'scope' | 'name' | 'file' | 'kind'>>(figs: T[], x: string, rid?: string): T | undefined {
   return (rid ? figs.find((f) => f.scope === rid && answersTo(f, x)) : undefined) ?? figs.find((f) => f.scope === LIBRARY_SCOPE && answersTo(f, x))
 }
 
@@ -168,7 +186,7 @@ export function listFigures(registry: Registry): FigureList {
   for (const f of figs) {
     let names = byScope.get(f.scope)
     if (!names) { names = new Map(); byScope.set(f.scope, names) }
-    for (const name of [f.name, f.file, stemOf(f.file)]) if (!names.has(name)) names.set(name, f.id)
+    for (const name of namesOf(f)) if (!names.has(name)) names.set(name, f.id)
   }
   for (const n of notesWithEmbeds(registry)) {
     const { names, ...use } = n
@@ -249,7 +267,7 @@ export function deleteFigure(registry: Registry, id: unknown, baseHash: string, 
   // tikz의 SVG 캐시는 다시 만드는 것이라 함께 지운다
   const cache = kind === 'tikz' ? tikzCachePath(registry.configDir, abs) : undefined
   fs.rmSync(abs)
-  if (cache) for (const c of [cache, failMark(cache)]) fs.rmSync(c, { force: true })
+  if (cache) for (const c of [cache, failMark(cache), besideOf(abs)]) fs.rmSync(c, { force: true })
   const map = doc.contents
   if (!YAML.isMap(map)) return
   const i = map.items.findIndex((p) => YAML.isScalar(p.key) && p.key.value === file)

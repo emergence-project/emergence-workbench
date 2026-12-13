@@ -413,9 +413,9 @@ export class Registry {
     return wb
   }
 
-  ids(): string[] {
-    return this.config.researches.map((r) => r.id)
-  }
+  ids(): string[] { return this.config.researches.map((r) => r.id) }
+  /** 프로젝트 폴더: 라이브러리 안에 있어도 개념노트로 읽지 않는다 (명세 86) */
+  researchPaths(): string[] { return this.config.researches.map((r) => r.path) }
 
   inspect(input: string): Inspection {
     const errors: string[] = []

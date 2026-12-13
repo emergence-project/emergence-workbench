@@ -86,14 +86,15 @@ try {
   check(opened.status === 303 && cookie === `rw_k_${PORT}=${KEY}`, `창은 /__open으로 열쇠를 건네고 쿠키를 받음 (${opened.status})`)
   check((await fetch(base + '/api', { headers: { origin: base, cookie } })).ok, '그 쿠키로 화면 · API가 열림')
 
-  // 배포 계약 4 (.agents/reference/release-contract.md): 처음 켠 앱은 관리자에게 아무것도 저절로 보내지 않는다 (피드백 중계는 사용자가 누른 뒤에만)
+  // 배포 계약 4 (.agents/reference/release-contract.md): 처음 켠 앱은 관리자에게 아무것도 저절로 보내지 않는다.
+  // 피드백 중계는 12/12에 지웠다: 피드백 상태에 중계 칸이 다시 생기면 여기서 막고 계약 4의 검사를 새로 정한다
   const fbRes = await get('/api/feedback')
   const fb = fbRes.ok ? await fbRes.json() : null
-  check(!!fb && (fb.relay === null || fb.relay?.auto === false), `처음 켠 앱은 피드백을 관리자에게 저절로 보내지 않음 (${!fb ? `/api/feedback ${fbRes.status}` : fb.relay ? `중계 있음, auto=${fb.relay.auto}` : '중계 없음'})`)
+  check(!!fb && typeof fb.enabled === 'boolean' && !('relay' in fb), `처음 켠 앱에 피드백을 관리자에게 보내는 길이 없음 (${!fb ? `/api/feedback ${fbRes.status}` : 'relay' in fb ? '중계 칸이 있음' : '중계 없음'})`)
 
-  // 배포판은 영어로 시작한다 (12/2 사용자 결정): 처음 켠 앱(새 설치 표식 firstRun)의 화면 언어는 English, 설정 › 화면 › 언어에서 바꾼다
+  // 새 설치는 시스템 언어를 따른다 (12/12 사용자 결정 「시스템 언어 따르기」, 그 전 12/2부터는 English): 처음 켠 앱(새 설치 표식 firstRun)의 화면 언어는 system, 설정 › 화면 › 언어에서 바꾼다
   const ui = await (await get('/api/settings')).json().catch(() => null)
-  check(ui?.ui?.language === 'en', `처음 켠 앱은 영어로 시작함 (language=${ui?.ui?.language})`)
+  check(ui?.ui?.language === 'system', `처음 켠 앱은 시스템 언어를 따름 (language=${ui?.ui?.language})`)
 
   // 공용 구글 클라이언트 (11/30, 배포 계약 4의 예외): 묶음에 들었으면 서버가 읽어 「구글에 연결」이 켜지고, 화면에는 있다는 것만 간다. 값은 출력하지 않는다
   const pub = (() => { try { return JSON.parse(fs.readFileSync(path.join(standalone, 'app/google-public.json'), 'utf8')) } catch { return null } })()

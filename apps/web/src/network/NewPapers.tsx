@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { networkApi, papersApi, type NewPaper, type NewPapers, type PersonView } from '../api'
-import { cardTime } from '../cardParts'
+import { cardTime } from '../parts/cardParts'
 import { t } from '../i18n'
 import { qk, queryClient } from '../queries'
 import { announce, FRESH } from './people'

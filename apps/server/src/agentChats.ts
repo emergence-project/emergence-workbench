@@ -42,11 +42,11 @@ export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, TASKS_MS, rowOf, ty
 import { inList } from './agentChatsList.js'
 export { inList } from './agentChatsList.js'
 import { CHECK_EVERY_MS, INTERRUPT_MS, LIVE, MAX_TEXT, type SendBody, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
-import { AgentChatsRun } from './agentChatsRun.js'
+import { AgentChatsRun, answerQuestions } from './agentChatsRun.js'
 
 /** 앱이 직접 받는 명령: 뒤에 아무 말도 없는 /usage */
 const USAGE_COMMAND = /^\/usage$/
-type AnswerMore = { note?: string; mode?: ChatMode; typed?: string | undefined; pressed?: true } // typed = 무거운 카드에 친 문장, pressed = 화면에서 누름(라우트)
+type AnswerMore = { note?: string; mode?: ChatMode; typed?: string | undefined; pressed?: true } // typed: 무거운 카드에 친 문장, pressed: 화면에서 누름
 
 export class AgentChats extends AgentChatsRun {
   /** also: 이 프로젝트를 함께 보는 대화(scope.also)도 넣는다 (에이전트 칸 목록, 명세 59) */
@@ -54,9 +54,7 @@ export class AgentChats extends AgentChatsRun {
     const at = new Map(this.queue.map((q, i) => [q.id, i + 1])) // 줄 선 차례 (목록의 「대기 n번째」)
     return [...this.chats.values()].filter((c) => inList(c, rid, also)).sort((a, b) => b.updated.localeCompare(a.updated)).map((c) => ({ ...rowOf(c), ...(c.state === 'queued' && at.has(c.id) && { queue: at.get(c.id) }) }))
   }
-  get(id: string): Chat {
-    return wireOf(this.must(id))
-  }
+  get(id: string): Chat { return wireOf(this.must(id)) }
 
 
   /** 앱 밖에서 이어 보기 (11/30 「이 대화」 기본정보의 Finder · 터미널 단추): 작업 폴더, Claude Code 세션, 그 계정의 환경 변수. 이 컴퓨터의 대화만 */
@@ -255,10 +253,11 @@ export class AgentChats extends AgentChatsRun {
   }
 
   /** 허락 · 계획 · 시안 카드에 답하기. 거절에는 할 말(note), 계획 승인에는 이어 갈 맡기는 정도(mode), 시안 진행에는 고른 안(choice)을 붙일 수 있다 */
-  answer(id: string, ask: string, a0: AskAnswer, more: AnswerMore & { choice?: number } = {}): Chat {
+  answer(id: string, ask: string, a0: AskAnswer, more: AnswerMore & { choice?: number; answers?: Record<string, string> } = {}): Chat {
     const c = this.must(id)
     const it = c.items.find((x): x is Extract<ChatItem, { kind: 'ask' }> => x.kind === 'ask' && x.id === ask)
     if (it?.mockup) return answerMockup(c, it, a0, more, this.mockupOps())
+    if (it?.questions) { answerQuestions(it, a0, more, this.asks); return wireOf(c) }
     // 무거운 카드 (12/9 할 일 31): 허락은 카드의 문장을 친 때만, 「늘」 없이 한 번. 친 문장은 카드의 허락 줄에 남긴다
     const typed = it?.heavy && !it.answer && a0 !== 'deny' ? heavyTyped(it.heavy, more.typed) : undefined
     if (it?.heavy && !it.answer && a0 !== 'deny' && !typed) throw new WorkbenchError(400, t(`되돌릴 수 없는 일이라 「${heavySentence(it.heavy, 'ko')}」를 그대로 쳐야 허락됩니다`, `This cannot be undone: type "${heavySentence(it.heavy, 'en')}" exactly to allow it`))
@@ -569,7 +568,7 @@ export class AgentChats extends AgentChatsRun {
     const ask = this.deps.runner.side
     if (!ask) throw new WorkbenchError(404, t(`${HERE.ko}에서는 기록 초안을 쓸 수 없습니다`, `Record drafts are not available on ${HERE.en}`))
     if (!c.items.some((it) => it.kind === 'text' && !it.sub)) throw new WorkbenchError(400, t('아직 에이전트의 답이 없어 남길 것이 없습니다', 'Nothing to keep yet: the agent has not answered'))
-    const text = (await ask({ prompt: recordDraftPrompt(c, place), cwd: this.cwdOf(c) })).trim()
+    const text = (await ask({ prompt: recordDraftPrompt(c, place, this.deps.lang?.()), cwd: this.cwdOf(c) })).trim()
     if (!text) throw new WorkbenchError(502, t('초안이 비었습니다. 다시 눌러 주세요', 'The draft came back empty. Try again'))
     return { text: clip(text, 4000) }
   }

@@ -25,7 +25,7 @@ code:
   - apps/web/src/cardImagePickerData.ts
   - apps/web/src/cardImageReference.ts
   - packages/core/src/card-image.ts
-  - apps/web/src/cardParts.tsx
+  - apps/web/src/parts/cardParts.tsx
   - packages/core/src/char-count.ts
   - apps/web/src/api/notes.ts
   - apps/server/src/noteList.ts

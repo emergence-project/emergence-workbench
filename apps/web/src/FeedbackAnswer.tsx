@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type FeedbackItem } from './api'
-import { ComposeBox } from './Conversation'
+import { ComposeBox } from './parts/Conversation'
 import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
 import { centralUnconfirmed, confirmedInChat, isCentralAsk } from '@rw/core'
 import { t } from './i18n'

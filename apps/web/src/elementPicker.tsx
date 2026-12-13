@@ -36,11 +36,59 @@ export function snippetOf(el: Element): string {
   return clip(parts.join(' ').replace(/\s+/g, ' ').trim(), 80)
 }
 
-export interface PickHover { rect: DOMRect; path: string }
+/** text = 가리킨 글(부위 안의 글 한 덩이나 끌어 고른 글). 있으면 이름표에 함께 보인다 */
+export interface PickHover { rect: DOMRect; path: string; text?: string }
 /** 누른 부위: 이름, 글자, 누른 자리, 그 순간의 상자 */
 export interface Picked { path: string; snippet: string; x: number; y: number; rect: DOMRect }
 
-const BLOCKED = ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick'] as const
+const BLOCKED = ['dblclick'] as const
+const STOPPED = ['pointerdown', 'pointerup'] as const
+
+/**
+ * 부위가 화면의 이만큼보다 크면 그 안의 글 한 덩이를 가리킨다 (12/13 피드백 14:03 「노란 상자가 잘 안 보임」).
+ * 화면 전체가 부위 하나(피드백 · 설정 등)인 곳이 많아, 상자가 화면 테두리에 붙어 보이지 않았다 (피드백 화면은 가리킨 자리의 3/4)
+ */
+const HUGE = 0.25
+/** 글 한 덩이로 보는 요소: 줄 · 칸 · 제목 · 단추 · 링크 · 그림 */
+const CHUNK = 'p, li, tr, th, td, dt, dd, h1, h2, h3, h4, h5, h6, label, button, a, pre, blockquote, figure, img, summary, [role="row"], [role="button"], [role="menuitem"]'
+
+/**
+ * 요소의 상자. display: contents인 부위(보고서 줄 등)는 제 상자가 없어(0×0) 상자가 왼쪽 위 구석에 점으로 그려졌다 (12/13 피드백 14:03):
+ * 그런 부위는 자식들의 상자를 합친다
+ */
+export function rectOf(el: Element): DOMRect {
+  const r = el.getBoundingClientRect()
+  if (r.width * r.height > 0 || getComputedStyle(el).display !== 'contents') return r
+  const kids = [...el.children].map(rectOf).filter((k) => k.width * k.height > 0)
+  if (!kids.length) return r
+  const left = Math.min(...kids.map((k) => k.left)), top = Math.min(...kids.map((k) => k.top))
+  return new DOMRect(left, top, Math.max(...kids.map((k) => k.right)) - left, Math.max(...kids.map((k) => k.bottom)) - top)
+}
+
+/** 가리킨 곳: 부위(이름이 되는 data-ui)와 상자를 그릴 요소. 부위가 크면 그 안의 글 한 덩이에 상자를 그린다 */
+export function pickTarget(raw: Element | null): { ui: Element; box: Element } | null {
+  const ui = raw?.closest('[data-ui]')
+  if (!raw || !ui) return null
+  const r = rectOf(ui)
+  if (r.width * r.height <= innerWidth * innerHeight * HUGE) return { ui, box: ui }
+  const chunk = raw.closest(CHUNK)
+  if (!chunk || !ui.contains(chunk) || chunk === ui) return { ui, box: ui }
+  const c = chunk.getBoundingClientRect()
+  return c.width * c.height > 0 && c.width * c.height <= innerWidth * innerHeight * HUGE ? { ui, box: chunk } : { ui, box: ui }
+}
+
+/** 두 점 사이의 글을 고른다 (피드백 모드는 누르기를 막아 브라우저가 글을 고르지 못하므로 직접 고른다) */
+function rangeBetween(a: { x: number; y: number }, b: { x: number; y: number }): Range | null {
+  const at = (p: { x: number; y: number }) => document.caretRangeFromPoint?.(p.x, p.y) ?? null
+  const ra = at(a), rb = at(b)
+  if (!ra || !rb) return null
+  const r = document.createRange()
+  const backward = ra.compareBoundaryPoints(Range.START_TO_START, rb) > 0
+  const [s, e] = backward ? [rb, ra] : [ra, rb]
+  r.setStart(s.startContainer, s.startOffset)
+  r.setEnd(e.startContainer, e.startOffset)
+  return r
+}
 
 /**
  * skip: 고르지 않는 자기 창(막대, 입력 창)의 선택자. 그 위의 누르기는 앱 동작 그대로 둔다.
@@ -54,25 +102,65 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
   const { skip, bodyClass } = o
   useEffect(() => {
     const own = (e: Event) => e.target instanceof Element && !!e.target.closest(skip)
-    const target = (e: Event) => (e.target instanceof Element ? e.target.closest('[data-ui]') : null)
-    const show = (el: Element | null) => { hoverEl.current = el; setHover(el ? { rect: el.getBoundingClientRect(), path: uiPath(el) } : null) }
+    const raw = (e: Event) => (e.target instanceof Element ? e.target : null)
+    const show = (t: { ui: Element; box: Element } | null) => {
+      hoverEl.current = t?.box ?? null
+      setHover(t ? { rect: rectOf(t.box), path: uiPath(t.ui), ...(t.box !== t.ui && { text: snippetOf(t.box) }) } : null)
+    }
+    // 끌어서 글 고르기 (12/13 피드백 14:03 「텍스트도 선택할 수 있게」): 누른 자리에서 4px 넘게 끌면 그 사이 글을 고르고, 놓으면 그 글로 고른다
+    let down: { x: number; y: number } | null = null
+    let dragged: { range: Range; text: string } | null = null
+    let swallowClick = false
     const move = (e: MouseEvent) => {
+      if (down && e.buttons & 1) {
+        if (!dragged && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4) return
+        const range = rangeBetween(down, { x: e.clientX, y: e.clientY })
+        const text = range?.toString().replace(/\s+/g, ' ').trim() ?? ''
+        if (!range || !text) return
+        dragged = { range, text }
+        const sel = getSelection()
+        sel?.removeAllRanges(); sel?.addRange(range)
+        const ui = (range.commonAncestorContainer instanceof Element ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement)?.closest('[data-ui]')
+        hoverEl.current = null
+        setHover({ rect: range.getBoundingClientRect(), path: ui ? uiPath(ui) : '', text: clip(text, 120) })
+        return
+      }
       if (latest.current.hold?.()) return
       if (own(e)) { if (hoverEl.current) show(null); return }
-      const el = target(e)
-      // 같은 부위 안에서 움직이면 다시 그리지 않는다 (스크롤하면 refresh가 상자를 옮긴다)
-      if (el !== hoverEl.current) show(el)
+      const t = pickTarget(raw(e))
+      // 같은 상자 안에서 움직이면 다시 그리지 않는다 (스크롤하면 refresh가 상자를 옮긴다)
+      if ((t?.box ?? null) !== hoverEl.current) show(t)
     }
     const block = (e: Event) => { if (own(e)) return; e.preventDefault(); e.stopPropagation() }
+    // pointerdown을 막으면(preventDefault) 브라우저가 뒤따르는 mousedown · 끌기를 보내지 않아 글을 고를 수 없다: 앱에 닿지 않게만 한다
+    const stop = (e: Event) => { if (!own(e)) e.stopPropagation() }
+    const press = (e: MouseEvent) => {
+      if (own(e)) return
+      block(e)
+      if (e.button !== 0) return
+      down = { x: e.clientX, y: e.clientY }; dragged = null
+      getSelection()?.removeAllRanges()
+    }
+    const release = (e: MouseEvent) => {
+      block(e)
+      const d = dragged
+      down = null; dragged = null
+      if (!d || own(e)) return
+      swallowClick = true
+      const r = d.range.getBoundingClientRect()
+      const ui = (d.range.commonAncestorContainer instanceof Element ? d.range.commonAncestorContainer : d.range.commonAncestorContainer.parentElement)?.closest('[data-ui]')
+      latest.current.onPick({ path: ui ? uiPath(ui) : '', snippet: clip(d.text, 120), x: e.clientX, y: e.clientY, rect: r })
+    }
     const click = (e: MouseEvent) => {
       if (own(e)) return
       block(e)
-      const el = target(e)
+      if (swallowClick) { swallowClick = false; return }
+      const t = pickTarget(raw(e))
       // 누른 부위에 상자를 둔다: hold인 동안 다른 부위를 눌러도 상자가 따라간다 (12/4 피드백 「남길 때 노란 박스가 사라짐」)
-      if (el) show(el)
-      if (el) latest.current.onPick({ path: uiPath(el), snippet: snippetOf(el), x: e.clientX, y: e.clientY, rect: el.getBoundingClientRect() })
+      if (t) show(t)
+      if (t) latest.current.onPick({ path: uiPath(t.ui), snippet: snippetOf(t.box), x: e.clientX, y: e.clientY, rect: rectOf(t.box) })
     }
-    const refresh = () => { const el = hoverEl.current; if (el) setHover({ rect: el.getBoundingClientRect(), path: uiPath(el) }) }
+    const refresh = () => { const el = hoverEl.current; if (el) setHover((h) => (h ? { ...h, rect: rectOf(el) } : h)) }
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       // 뒤에 열린 대화상자까지 닫히지 않게 여기서 멈춘다
@@ -81,24 +169,34 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
       latest.current.onEscape()
     }
     window.addEventListener('mousemove', move, true)
+    window.addEventListener('mousedown', press, true)
+    window.addEventListener('mouseup', release, true)
     for (const name of BLOCKED) window.addEventListener(name, block, true)
+    for (const name of STOPPED) window.addEventListener(name, stop, true)
     window.addEventListener('click', click, true)
     window.addEventListener('scroll', refresh, true)
+    window.addEventListener('resize', refresh)
     window.addEventListener('keydown', key, true)
     document.body.classList.add(bodyClass)
     return () => {
       window.removeEventListener('mousemove', move, true)
+      window.removeEventListener('mousedown', press, true)
+      window.removeEventListener('mouseup', release, true)
       for (const name of BLOCKED) window.removeEventListener(name, block, true)
+      for (const name of STOPPED) window.removeEventListener(name, stop, true)
       window.removeEventListener('click', click, true)
       window.removeEventListener('scroll', refresh, true)
+      window.removeEventListener('resize', refresh)
       window.removeEventListener('keydown', key, true)
       document.body.classList.remove(bodyClass)
     }
   }, [skip, bodyClass])
   /** 다른 곳에서 고른 부위(그 자리와 이름)에 상자를 둔다. 그 자리에 그 부위가 없으면 두지 않는다 */
   const mark = useCallback((p: { path: string; x: number; y: number }) => {
+    const t = pickTarget(document.elementFromPoint(p.x, p.y))
+    if (t && uiPath(t.ui) === p.path) { hoverEl.current = t.box; setHover({ rect: rectOf(t.box), path: p.path, ...(t.box !== t.ui && { text: snippetOf(t.box) }) }); return }
     const el = document.elementsFromPoint(p.x, p.y).map((x) => x.closest('[data-ui]')).find((x) => x && uiPath(x) === p.path)
-    if (el) { hoverEl.current = el; setHover({ rect: el.getBoundingClientRect(), path: p.path }) }
+    if (el) { hoverEl.current = el; setHover({ rect: rectOf(el), path: p.path }) }
   }, [])
   return { hover, clear: () => { hoverEl.current = null; setHover(null) }, mark }
 }
@@ -109,7 +207,7 @@ export function PickHighlight({ hover, named = true }: { hover: PickHover | null
   const { rect } = hover
   return <>
     <div className="fb-box" data-picker-ui style={{ left: rect.left - 2, top: rect.top - 2, width: rect.width + 4, height: rect.height + 4 }} />
-    {named && <div className="fb-label" data-picker-ui style={{ left: Math.max(4, rect.left - 2), top: rect.top > 28 ? rect.top - 24 : rect.bottom + 4 }}>{uiShown(hover.path)}</div>}
+    {named && <div className="fb-label" data-picker-ui style={{ left: Math.max(4, rect.left - 2), top: rect.top > 28 ? rect.top - 24 : rect.bottom + 4 }}>{uiShown(hover.path)}{hover.text && <span className="fb-label-text"> · “{clip(hover.text, 40)}”</span>}</div>}
   </>
 }
 

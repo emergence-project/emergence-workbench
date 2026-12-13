@@ -1,5 +1,5 @@
 import { LIMITS, type ResearchApi, type ResearchSummary } from './api'
-import { charCount } from './cardParts'
+import { charCount } from './parts/cardParts'
 import { t } from './i18n'
 
 /** 창의 초기 값과 저장 기준 해시가 같은 파일에서 왔는지 확인한다. */
