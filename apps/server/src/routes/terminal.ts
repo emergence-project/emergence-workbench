@@ -37,6 +37,7 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
   app.get<{ Params: { id: string }; Querystring: { lines?: string } }>('/api/agent-chats/:id/terminal-read', replies(C.TerminalRead), async (req): Promise<C.TerminalRead> => {
     const no = (reason: string): C.TerminalRead => ({ ok: false, lines: 0, masked: 0, text: '', reason })
     if (!fromHere(req)) return no(remoteReason())
+    if (ctx.registry.agents.terminalRead === 'off') return no(t('사용자가 설정 › 에이전트에서 터미널 출력 읽기를 껐습니다. 출력이 필요하면 사용자에게 붙여 달라고 하세요', 'The user turned off reading the terminal in Settings › Agents. Ask the user to paste the output if you need it'))
     const chats = ctx.agentChats
     if (!chats) return no(t('에이전트 대화가 꺼져 있습니다', 'Agent conversations are off'))
     const rid = chats.get(req.params.id).rid

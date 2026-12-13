@@ -63,7 +63,7 @@ export class TermLog {
     const fix = (s: string) => s.slice(s.lastIndexOf('\r') + 1)
     this.lines[this.lines.length - 1] = fix((this.lines.at(-1) ?? '') + (parts[0] ?? ''))
     for (const p of parts.slice(1)) this.lines.push(fix(p))
-    if (this.lines.length > this.max) this.lines.splice(0, this.lines.length - this.max)
+    if (this.lines.length > this.max + 1) this.lines.splice(0, this.lines.length - this.max - 1) // 끝의 쓰는 중인 줄은 세지 않는다
   }
   /** 끝에서 n줄 (빈 끝줄은 뺀다) */
   tail(n: number): string[] {
