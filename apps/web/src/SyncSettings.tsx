@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { lang, t } from './i18n'
 import { useAdmin } from './admin'
-import { Switch } from './parts/SetRow'
+import { Switch, SetRow } from './parts/SetRow'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 
@@ -65,15 +65,11 @@ export function SyncSettings() {
         const c = s[row.kind]
         const on = s.available[row.kind]
         const warn = on ? row.warn(c) : null
-        return <div key={row.kind} className="set-row" data-ui={row.ui}>
-          <div>
-            <div className="set-name">{row.name(admin)}</div>
-            <div className="set-desc">{row.desc(admin)}</div>
-            {!on && <div className="set-desc muted">{t('이 앱에서는 하지 않습니다(개발용 예제 모드이거나 앱 사본이 아님).', 'This app does not do this (sample mode, or not an app checkout).')}</div>}
-            {warn && <div className="sync-warn">{warn}</div>}
-          </div>
+        return <SetRow key={row.kind} ui={row.ui} name={row.name(admin)} desc={row.desc(admin)}
+          note={<>{!on && <div className="set-desc muted">{t('이 앱에서는 하지 않습니다(개발용 예제 모드이거나 앱 사본이 아님).', 'This app does not do this (sample mode, or not an app checkout).')}</div>}
+            {warn && <div className="sync-warn">{warn}</div>}</>}>
           <SyncPick kind={row.kind} name={row.name(admin)} c={c} disabled={!on} onSave={(p) => save(row.kind, p)} />
-        </div>
+        </SetRow>
       })}
     </div>
   )

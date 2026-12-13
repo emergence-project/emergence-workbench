@@ -55,17 +55,13 @@ function CompactRow({ central, limits, off, save }: { central: boolean; limits?:
     ? t(`중앙 대화가 모델 창의 이만큼 차면 앞 내용을 요약해 이어 갑니다. 지금 모델(창 100만)이면 약 ${at / 10_000}만 토큰에서.`, `Central summarizes earlier turns and goes on when its context fills this share of the model window. With the current models (1M window) that is about ${at / 1000}k tokens.`)
     : t(`프로젝트 · 하위 대화 · 앱 고치기 · 피드백 처리. 지금 모델이면 약 ${at / 10_000}만 토큰에서. 높일수록 한 차례가 비싸집니다.`, `Project, sub-conversations, app fixes and feedback. About ${at / 1000}k tokens with the current models. Higher costs more per turn.`)
   return (
-    <div className="set-row" data-ui={central ? '자동 압축 기준 중앙' : '자동 압축 기준 그 밖'}>
-      <div>
-        <div className="set-name">{name}</div>
-        <div className="set-desc">{desc}</div>
-      </div>
+    <SetRow ui={central ? '자동 압축 기준 중앙' : '자동 압축 기준 그 밖'} name={name} desc={desc}>
       <div className="ag-compact-val">
         <div className="ac-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={name}><i style={{ width: `${pct}%` }} /></div>
         <Select className="set-select" value={pct} disabled={off} aria-label={name} onChange={(e) => { const p = Number(e.target.value); save({ limits: { [central ? 'compactCentralPct' : 'compactOtherPct']: p === first ? null : p } }) }}>
           {COMPACT_PCTS.map((p) => <option key={p} value={p}>{p}%{p === first ? t(' (처음 값)', ' (default)') : ''}</option>)}
         </Select>
       </div>
-    </div>
+    </SetRow>
   )
 }

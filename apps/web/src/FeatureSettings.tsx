@@ -96,7 +96,7 @@ const LATER_TAG = () => t('추후 배포 예정', 'Coming later')
 function LaterRow({ id, name }: { id: string; name: string }) {
   const desc = LATER_TEXT[id]?.desc
   return (
-    <div className="set-row feat-row later" data-ui="추후 배포 예정 기능 줄" data-ui-item={id}>
+    <div className="set-row feat-row later" data-ui="추후 배포 예정 기능 줄" data-ui-item={id}>{/* 부품 예외: 기능 목록 줄 (이름 · 단계 태그 · 정보 칸, 누르면 기능 쪽) */}
       <div className="feat-main">
         <div className="set-name"><span className="feat-name">{name}</span><Tag className="feat-stage">{LATER_TAG()}</Tag></div>
         {desc && <div className="set-desc">{pick(desc)}</div>}
@@ -116,7 +116,7 @@ function FeatureRow({ p, lockedBy, toggle }: { p: PluginRow; lockedBy: string[];
     ? [...p.places.filter((x) => x.where !== 'turns').map((x) => pick(x.label)), at ? t(`${at}부터 켜짐`, `On since ${at}`) : t('기본으로 켜짐', 'On by default')]
     : [t('꺼짐', 'Off'), ...(at ? [t(`${at}에 끔`, `Turned off ${at}`)] : [])]
   return (
-    <div className={`set-row feat-row${p.installed ? '' : ' off'}`} data-ui="기능 줄" data-ui-item={p.id} onClick={() => go(to)}>
+    <div className={`set-row feat-row${p.installed ? '' : ' off'}`} data-ui="기능 줄" data-ui-item={p.id} onClick={() => go(to)}>{/* 부품 예외: 기능 목록 줄 (이름 · 단계 태그 · 정보 칸, 누르면 기능 쪽) */}
       <div className="feat-main">
         <div className="set-name">
           <a className="feat-name" href={href(to)} onClick={(e) => e.stopPropagation()}>{pick(p.name)}</a>

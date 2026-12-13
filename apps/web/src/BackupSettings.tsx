@@ -24,7 +24,7 @@ export function BackupSettings() {
   const every = st.minutes && st.minutes < 60 ? { ko: `${st.minutes}분마다`, en: `every ${st.minutes} minutes` } : { ko: '한 시간마다', en: 'every hour' }
   return (
     <div className="set-rows" data-ui="백업">
-      <div className="set-row">
+      <div className="set-row">{/* 부품 예외: 이름 대신 마지막 백업 상태 한 줄을 보이는 줄 */}
         <div>
           <div>{last ? last.message : t('아직 이번 실행에서 백업하지 않았습니다', 'No backup yet since the app started')}</div>
           <div className="set-desc" style={{ maxWidth: 'none' }}>
