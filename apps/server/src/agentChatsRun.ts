@@ -2,7 +2,8 @@
 import crypto from 'node:crypto'
 import path from 'node:path'
 import { CENTRAL_RID, DEBATE_RID, type Reviewer } from '@rw/core/contract/agentChats'
-import type { Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
+import type { AskQuestion, Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
+import { ASK_TOOL, questionsOf } from './agentQuestions.js'
 import { appEnv, personalReadable } from './appWorktree.js'
 import { protectedNote, readProtectedList } from './protectedList.js'
 import { andAuto, autoOf, reviewersOf, type AgentSettings } from '@rw/core'
@@ -164,6 +165,9 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       }
       const others = [...this.chats.values()].filter((o) => o.id !== c.id && o.rid === c.rid && LIVE.has(o.state))
       const canUseTool = async (tool: string, input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
+        // 질문 카드 (12/13 피드백 12/10 09:52 「(가)」): AskUserQuestion은 무엇을 바꾸지 않고 사용자에게 묻기만 하므로 허락 판정 대신 질문 카드로 묻고, 고른 답을 도구 입력의 answers로 돌려준다
+        const questions = tool === ASK_TOOL ? questionsOf(input) : undefined
+        if (questions) return askQuestions(questions, input, from)
         // 고위험 PR의 합치기 (12/1, highRisk.ts): 판정 바로 앞에 PR이 바꾼 파일을 읽어 둔다. 파일 목록만 읽지 못하면 고위험처럼 사용자에게 묻고,
         // PR의 끝 커밋도 읽지 못하면(gh 오류) 허락할 커밋이 없으니 카드 없이 돌려보낸다 (합치지 않는다, 잠시 뒤 다시 부르게)
         let risk: MergeRisk | undefined
@@ -254,6 +258,26 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         const said = got.note ? ` ${who} said: ${got.note}` : ''
         if (a === 'deny' && v.plan !== undefined) return { allow: false, message: `${who} did not approve this plan.${said || ' Ask what to change.'} Revise the plan and call ExitPlanMode again. Change nothing yet.` }
         return a === 'deny' ? { allow: false, message: got.note ? `${who} declined this and said what to do instead: ${got.note}` : `${who} declined this. Do not try it again in another way; continue without it or ask the user.` } : { allow: true, ...told }
+      }
+      const askQuestions = async (questions: AskQuestion[], input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
+        if (abort.signal.aborted || this.closing) return { allow: false, message: 'The turn was stopped.' }
+        const id = crypto.randomBytes(6).toString('hex')
+        const answer = new Promise<Answer>((resolve) => {
+          this.asks.set(id, resolve)
+          abort.signal.addEventListener('abort', () => resolve({ answer: 'deny' }), { once: true })
+        })
+        c.state = 'waiting'
+        if (from?.job) c.jobs = askOnJob(c.jobs, from.job, id)
+        this.push(c, { kind: 'ask', at: now(), id, tool: ASK_TOOL, summary: questions[0]!.question, questions, ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
+        const got = await answer
+        this.asks.delete(id)
+        if (this.closing) return { allow: false, message: 'The app is restarting. Ask again in words after it is back.' }
+        const it = c.items.find((x) => x.kind === 'ask' && x.id === id)
+        if (it && it.kind === 'ask' && !it.answer) { it.answer = got.answer; if (abort.signal.aborted) it.expired = true }
+        if (c.state === 'waiting') c.state = 'running'
+        this.touch(c)
+        if (got.answer === 'deny' || !got.answers) return { allow: false, message: got.note ? `The user closed the questions without picking and said: ${got.note}` : 'The user closed the questions without answering. Continue without these answers or ask in words.' }
+        return { allow: true, input: { ...input, answers: got.answers } }
       }
       const env = { ...(app && appEnv(c.id)), ...accountEnv(this.deps.accounts, c) }
       // 받는 지침 (12/4 D1, agentGuide.ts): 다른 앱(profile)을 고치는 대화는 그 앱의 규칙을 따르므로 넣지 않는다. 언어는 설정 › 대화 언어

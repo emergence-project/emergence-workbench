@@ -32,6 +32,7 @@ import { ListArea } from './ListArea'
 import { CardActions, CardLabel, CardTurn, cardClass } from './parts/Card'
 import { FeedbackCard, FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
 import { Tag } from './parts/Tag'
+import { QuestionCard } from './AgentQuestionCard'
 import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 자동 허용 칸 이름 (권한 좁힘 줄) */
@@ -85,10 +86,10 @@ export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { lab
   )
 }
 
-function useAnswer(chat: Chat, id: string, onError: (m: string) => void) {
+export function useAnswer(chat: Chat, id: string, onError: (m: string) => void) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
-  const answer = async (a: AskAnswer, more?: { note?: string; mode?: ChatMode; choice?: number; typed?: string }) => {
+  const answer = async (a: AskAnswer, more?: { note?: string; mode?: ChatMode; choice?: number; typed?: string; answers?: Record<string, string> }) => {
     setBusy(true)
     try { client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.answer(chat.id, id, a, more)) } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
   }
@@ -127,7 +128,7 @@ function AskSpot({ it }: { it: Ask }) {
     <li className="ac-ask-spot" data-ui="답할 카드 자리">
       <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
         <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{it.mockup ? t('시안', 'Mockup') : it.plan !== undefined ? t('계획', 'Plan') : t('허락이 필요합니다', 'Approval needed')}{it.does && ` · ${DOES_NAME[it.does]}`}{it.plan === undefined && !it.mockup && ` · ${it.tool}`}</span>
+        <span className="ac-bar-text">{it.questions ? t('질문', 'Question') : it.mockup ? t('시안', 'Mockup') : it.plan !== undefined ? t('계획', 'Plan') : t('허락이 필요합니다', 'Approval needed')}{it.does && ` · ${DOES_NAME[it.does]}`}{it.plan === undefined && !it.mockup && !it.questions && ` · ${it.tool}`}</span>
         <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
       </button>
     </li>
@@ -364,7 +365,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     )
     case 'text': return <li className={`ac-text${it.sub ? ' sub' : ''}`} data-ui="에이전트 글" title={when}>{who && <HostWho votes={who} />}{it.sub && <span className="muted ac-hint">{t('하위 에이전트', 'Subagent')}</span>}<MemoText text={it.text} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></li>
     // 답할 카드는 입력란 위(AgentAskDock.tsx)에서 답하고, 이 자리에는 한 줄만 (11/30 시안 2절 안 A)
-    case 'ask': return docked && askPending(it) ? <AskSpot it={it} /> : it.mockup ? <MockupCard chat={chat} it={it} onError={onError} /> : it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
+    case 'ask': return docked && askPending(it) ? <AskSpot it={it} /> : it.questions ? <QuestionCard chat={chat} it={it} onError={onError} /> : it.mockup ? <MockupCard chat={chat} it={it} onError={onError} /> : it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
     // 피드백 카드 (12/1): 답하기 전에는 입력란 위에서 답하고 이 자리에는 한 줄, 답한 뒤에는 접힌 한 줄
     case 'feedback': return docked && feedbackCardPending(it) ? <FeedbackCardSpot it={it} /> : <FeedbackCard chat={chat} it={it} onError={onError} />
     case 'todos': return null

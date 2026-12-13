@@ -115,7 +115,7 @@ export const keyOf = (c: Pick<Stored, 'mode' | 'model' | 'effort' | 'write' | 'a
 export { lastTouched }
 
 /** 카드에 받은 답 (거절의 할 말, 계획 승인 뒤 맡기는 정도) */
-export type Answer = { answer: AskAnswer; note?: string; mode?: ChatMode }
+export type Answer = { answer: AskAnswer; note?: string; mode?: ChatMode; answers?: Record<string, string> }
 
 export const MAX_ITEMS = 400
 export const MAX_TEXT = 8000

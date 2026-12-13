@@ -34,6 +34,7 @@ import { clip, withAlso } from './agentPolicy.js'
 export * from './agentPrompts.js'
 import { CC_COMMAND, promptFor, promptOf, recordDraftPrompt, sidePrompt } from './agentPrompts.js'
 import { nudgedLast } from './agentCentralDigest.js'
+import { answersFit } from './agentQuestions.js'
 import { answerMockup, cancelMockupDelivery, closeMockups, deliverAfterCommand, takeMockupAnswers, undeliverDropped } from './agentMockupAsk.js'
 import { relayPrompt, relayTag } from './agentRelay.js'
 export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
@@ -255,10 +256,11 @@ export class AgentChats extends AgentChatsRun {
   }
 
   /** 허락 · 계획 · 시안 카드에 답하기. 거절에는 할 말(note), 계획 승인에는 이어 갈 맡기는 정도(mode), 시안 진행에는 고른 안(choice)을 붙일 수 있다 */
-  answer(id: string, ask: string, a0: AskAnswer, more: AnswerMore & { choice?: number } = {}): Chat {
+  answer(id: string, ask: string, a0: AskAnswer, more: AnswerMore & { choice?: number; answers?: Record<string, string> } = {}): Chat {
     const c = this.must(id)
     const it = c.items.find((x): x is Extract<ChatItem, { kind: 'ask' }> => x.kind === 'ask' && x.id === ask)
     if (it?.mockup) return answerMockup(c, it, a0, more, this.mockupOps())
+    if (it?.questions) return this.answerQuestions(c, it, a0, more)
     // 무거운 카드 (12/9 할 일 31): 허락은 카드의 문장을 친 때만, 「늘」 없이 한 번. 친 문장은 카드의 허락 줄에 남긴다
     const typed = it?.heavy && !it.answer && a0 !== 'deny' ? heavyTyped(it.heavy, more.typed) : undefined
     if (it?.heavy && !it.answer && a0 !== 'deny' && !typed) throw new WorkbenchError(400, t(`되돌릴 수 없는 일이라 「${heavySentence(it.heavy, 'ko')}」를 그대로 쳐야 허락됩니다`, `This cannot be undone: type "${heavySentence(it.heavy, 'en')}" exactly to allow it`))
@@ -275,6 +277,20 @@ export class AgentChats extends AgentChatsRun {
     if (a !== 'deny' && it.plan !== undefined && more.mode) it.mode = more.mode
     this.asks.delete(ask)
     resolve({ answer: a, ...(a === 'deny' && more.note && { note: more.note }), ...(a !== 'deny' && more.mode && { mode: more.mode }) })
+    return wireOf(c)
+  }
+
+  /** 질문 카드 (AskUserQuestion, agentQuestions.ts): 사용자만 화면에서 답한다. 답이면 질문마다 하나씩, 닫기(deny)는 할 말만 */
+  private answerQuestions(c: Stored, it: Extract<ChatItem, { kind: 'ask' }>, a: AskAnswer, more: AnswerMore & { answers?: Record<string, string> }): Chat {
+    if (!more.pressed) throw new WorkbenchError(403, t('질문 카드는 사용자만 화면에서 답합니다', 'Only the user answers a question card, on the screen'))
+    const resolve = this.asks.get(it.id)
+    if (it.answer || !resolve) throw new WorkbenchError(409, t('이미 답했거나 닫힌 질문입니다', 'These questions were already answered or closed'))
+    if (a !== 'deny' && !(more.answers && answersFit(it.questions ?? [], more.answers))) throw new WorkbenchError(400, t('질문마다 답을 하나씩 골라 주세요', 'Pick an answer for each question'))
+    it.answer = a === 'deny' ? 'deny' : 'allow'
+    if (a === 'deny' && more.note) it.note = clip(more.note, 2000)
+    if (a !== 'deny') it.picked = more.answers
+    this.asks.delete(it.id)
+    resolve({ answer: it.answer, ...(a === 'deny' && more.note && { note: more.note }), ...(a !== 'deny' && { answers: more.answers }) })
     return wireOf(c)
   }
 

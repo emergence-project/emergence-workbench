@@ -103,6 +103,7 @@ import './styles/agent-settings.css'
 import './styles/feedback-proposals.css'
 import './styles/tutorial.css'
 import './styles/outputs.css'
+import './styles/agent-question.css'
 
 applyUi(cachedUi())
 phoneStart()

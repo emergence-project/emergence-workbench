@@ -53,6 +53,15 @@ const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIter
       yield { type: 'tool', tool: 'TodoWrite', input: todos(4) }
     }
     yield { type: 'text', text: d.allow ? t('계산이 끝났습니다. 6개 경우 모두 다섯 색으로 칠해집니다. Checks 절의 한 줄을 고쳤습니다.\n\n| 차수 | 경우 | 결과 |\n|---|--:|---|\n| 4 | 2 | 다섯 색 |\n| 5 | 4 | 다섯 색 |\n\n> 확인: 최대 차수 5까지 모든 경우에서 다섯 색이 남는다.\n\n- 고친 노트: `workbench/notes/kempe-recoloring/note.md`\n- 고친 줄은 [수정 검토](#/review)에서 봅니다', 'Done: all 6 cases are 5-colorable. I updated one line in Checks.\n\n| Degree | Cases | Result |\n|---|--:|---|\n| 4 | 2 | 5 colors |\n| 5 | 4 | 5 colors |\n\n> Check: five colors remain in every case up to degree 5.\n\n- Note changed: `workbench/notes/kempe-recoloring/note.md`\n- See the changed line in [Edit review](#/review)') : t('계산을 돌리지 않았습니다. 노트에 적힌 결과만 확인했습니다.', 'I did not run it; I only checked the result written in the note.') }
+  } else if (/골라|고를|choose|pick/i.test(input.prompt)) {
+    // 질문 카드 (12/13, agentQuestions.ts): 에이전트가 AskUserQuestion으로 묻고 고른 답을 받는다
+    const d = await input.canUseTool('AskUserQuestion', { questions: [
+      { question: t('켐페 확인을 어디까지 돌릴까요?', 'How far should the Kempe check run?'), header: t('범위', 'Range'), multiSelect: false, options: [{ label: t('차수 5까지', 'Up to degree 5'), description: t('노트의 Checks 절과 같은 범위', 'Same range as Checks in the note') }, { label: t('차수 6까지', 'Up to degree 6'), description: t('더 오래 걸리지만 다음 절까지 덮음', 'Takes longer but covers the next section') }] },
+      { question: t('결과를 어디에 남길까요?', 'Where should the result go?'), header: t('남길 곳', 'Where'), multiSelect: true, options: [{ label: t('노트 Checks 절', 'Checks in the note') }, { label: t('기록 메모', 'A record memo') }] },
+    ] })
+    if (input.signal.aborted) return
+    const picked = d.allow && d.input?.answers && typeof d.input.answers === 'object' ? Object.values(d.input.answers as Record<string, string>).join(' · ') : ''
+    yield { type: 'text', text: d.allow ? t(`고르신 대로 하겠습니다: ${picked}`, `I will do as you picked: ${picked}`) : t('질문에 답하지 않으셔서 노트에 적힌 범위대로 두겠습니다.', 'No answer, so I will keep the range written in the note.') }
   } else {
     yield { type: 'text', text: t('예제 모드라 실제 에이전트 대신 정해진 답을 보입니다. 맥의 앱에서는 Claude Code가 이 프로젝트 저장소에서 일합니다.', 'Sample mode shows a fixed reply instead of a real agent. In the app on the Mac, Claude Code works in this project\'s repository.') }
   }
