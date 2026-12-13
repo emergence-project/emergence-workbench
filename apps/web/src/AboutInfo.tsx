@@ -43,7 +43,7 @@ export function AboutInfo({ part, at, onHistory }: { part: AboutPart; at: number
             {pr > 0 && <TextButton type="button" data-ui="이력 열기" onClick={onHistory}>{t('이력 ›', 'History ›')}</TextButton>}
           </span>
         )}
-        file={sec.file && <code title={`apps/web/src/about/${sec.file}.md`}>about/{sec.file}.md</code>}
+        file={sec.file && <code title={`${sec.file.startsWith('principles/') ? 'apps/web/src/about' : 'docs/about'}/${sec.file}.md`}>about/{sec.file}.md</code>}
         changed={pr > 0 && (
           <>
             <TextButton href={href({ page: 'settings', part: 'update', pr })} title={t('이 업데이트를 설정 › 업데이트 이력에서 봅니다', 'See this update in Settings › Update history')}>#{pr}</TextButton>

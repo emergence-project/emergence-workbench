@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { researchApi, type NoteRow } from './api'
-import { CardStar, cardTime, TitleText } from './cardParts'
+import { CardStar, cardTime, TitleText } from './parts/cardParts'
 import { DocCard, readTextHead } from './DocCard'
 import { statusLabel } from './format'
 import { LOOSE_NOTES_LABEL, noteKindLabel } from './noteKinds'

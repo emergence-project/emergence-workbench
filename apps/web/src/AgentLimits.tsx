@@ -10,6 +10,7 @@ import { locked } from './AgentPrefs'
 import { t } from './i18n'
 import { qk } from './queries'
 import { Select } from './parts/Select'
+import { SetRow } from './parts/SetRow'
 
 export function AgentLimits() {
   const q = useQuery({ queryKey: qk.agentSettings, queryFn: api.agentSettings, staleTime: 5 * 60_000 })
@@ -30,16 +31,12 @@ export function AgentLimits() {
     <h3 className="set-h3">{t('앱이 정하는 값', 'Values the app sets')}</h3>
     <div className="set-rows" data-ui="앱이 정하는 값">
       {(s.sync === 'on' && s.place && !s.place.error || err) && <p className={`ag-group-note ${err ? 'error-text' : 'set-desc'}`}>{err ?? t(`서버(${s.place?.server})의 값입니다.`, `The server's (${s.place?.server}) values.`)}</p>}
-      <div className="set-row" data-ui="동시 실행 수">
-        <div>
-          <div className="set-name">{t('동시 실행 수', 'Conversations at once')}</div>
-          <div className="set-desc">{t('처음 값은 앱이 이 컴퓨터의 메모리 · 코어로 정합니다. 낮추기만 됩니다. 넘치는 대화는 줄을 섭니다.', 'The app sets the first value from this computer\'s memory and cores. You can only lower it. Extra conversations wait in line.')}</div>
-        </div>
+      <SetRow ui="동시 실행 수" name={t('동시 실행 수', 'Conversations at once')} desc={t('처음 값은 앱이 이 컴퓨터의 메모리 · 코어로 정합니다. 낮추기만 됩니다. 넘치는 대화는 줄을 섭니다.', 'The app sets the first value from this computer\'s memory and cores. You can only lower it. Extra conversations wait in line.')}>
         <Select className="set-select" value={chats ?? 'auto'} disabled={off} aria-label={t('동시 실행 수', 'Conversations at once')} onChange={(e) => save({ limits: { chats: e.target.value === 'auto' ? null : Number(e.target.value) } })}>
           <option value="auto">{s.chatCap ? t(`자동 (지금 ${s.chatCap})`, `Automatic (now ${s.chatCap})`) : t('자동', 'Automatic')}</option>
           {counts.map((n) => <option key={n} value={n}>{n}</option>)}
         </Select>
-      </div>
+      </SetRow>
       <CompactRow central limits={s.limits} off={off} save={save} />
       <CompactRow central={false} limits={s.limits} off={off} save={save} />
       <p className="set-desc ag-compact-note">{t('퍼센트는 모델의 컨텍스트 창 전체 기준입니다. 지금 Claude 모델(Opus · Sonnet · Haiku · Fable)은 창이 모두 100만이라 10%가 약 10만입니다. 창이 20만인 모델이면 같은 %에서 그만큼 일찍 요약합니다. 처음 값은 잰 값이 아니라 판단입니다.', 'The percent is of the model\'s whole context window. Current Claude models (Opus, Sonnet, Haiku, Fable) all have a 1M window, so 10% is about 100k. A model with a 200k window summarizes that much earlier at the same percent. The defaults are a judgment, not a measurement.')}</p>

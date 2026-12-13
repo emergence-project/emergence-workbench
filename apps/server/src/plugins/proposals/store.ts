@@ -1,6 +1,6 @@
 // 에이전트 제안의 파일 (12/2 사용자 결정, docs/feedback/README.md 9절). 피드백 폴더 안 세 폴더에 덧붙이기만 한다:
 // reports/ (보고 원문, 앱 서버가 에이전트의 보고를 받아 씀) · screening/ (검수 판정, 검수 대화가 앱 도구로) · report-answers/ (사용자의 답, 앱).
-// 형식과 상태 계산은 core plugins/proposals/reports.ts. 받기 전의 보고는 피드백 목록 · 레일 수 · 관리자에게 보내기 · 묶기에 들지 않는다
+// 형식과 상태 계산은 core plugins/proposals/reports.ts. 받기 전의 보고는 피드백 목록 · 레일 수 · 피드백 파일 묶기에 들지 않는다
 // (모두 feedback/ 바로 아래 날짜 파일만 읽는다). 받으면 원문 날짜 파일에 항목 하나를 쓴다(남긴 이: 에이전트 제안 <id>)
 import crypto from 'node:crypto'
 import fs from 'node:fs'

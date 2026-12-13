@@ -9,7 +9,7 @@ import {
 import { go } from './router'
 import { t } from './i18n'
 import { obj, store } from './store'
-import { MathText } from './cardParts'
+import { MathText } from './parts/cardParts'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'

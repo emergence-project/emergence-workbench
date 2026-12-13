@@ -10,7 +10,7 @@ import { readTopics } from './topics.js'
 export type { SearchItem } from '@rw/core/contract/search'
 
 /** 검색 창을 열 때 한 번 받는 목록. 프로젝트 하나를 읽지 못해도 나머지는 낸다 */
-export function searchCatalog(registry: Registry, notes: LibraryNote[] = listLibraryNotes(registry.libraryPath)): SearchItem[] {
+export function searchCatalog(registry: Registry, notes: LibraryNote[] = listLibraryNotes(registry.libraryPath, undefined, registry.researchPaths())): SearchItem[] {
   const out: SearchItem[] = []
   for (const r of registry.list()) {
     out.push({ kind: 'project', id: r.id, title: r.title, also: r.tags.map((t) => `#${t}`).join(' '), rid: r.id })

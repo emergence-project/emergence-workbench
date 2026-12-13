@@ -4,6 +4,7 @@ import { pluginsCalls, type PluginRow } from './api'
 import { flash } from './flash'
 import { Icon } from './icons'
 import { lang, t } from './i18n'
+import { Switch } from './parts/SetRow'
 import { qk, queryClient } from './queries'
 import { go, href } from './router'
 import { Tag } from './parts/Tag'
@@ -59,7 +60,12 @@ export function FeatureSettings({ item }: { item?: string }) {
   if (f.q.isError) return <p className="set-desc">{t('기능 목록을 읽지 못했습니다.', 'Could not read the feature list.')}</p>
   const open = item ? f.rows.find((p) => p.id === item) : undefined
   const later = f.q.data?.later
-  const sw = (p: PluginRow) => heldBack(later, p) ? null : <Switch p={p} locked={f.lockedBy(p).length > 0} busy={f.change.isPending} onChange={(installed) => f.change.mutate({ id: p.id, installed })} />
+  const sw = (p: PluginRow) => heldBack(later, p) ? null : (
+    // 줄 전체가 열기 단추라, 스위치를 누른 것이 줄로 번지지 않게 감싼다
+    <span className="feat-switch" onClick={(e) => e.stopPropagation()}>
+      <Switch ui="기능 스위치" on={p.installed} label={t(`${pick(p.name)} 켜기 · 끄기`, `Turn ${pick(p.name)} on or off`)} disabled={f.change.isPending || f.lockedBy(p).length > 0} onChange={(installed) => f.change.mutate({ id: p.id, installed })} />
+    </span>
+  )
   if (item && f.q.data) {
     // 목록으로 돌아가는 길은 사이드바의 「기능」 줄과 상단바의 뒤로 (11/28 사용자 결정: 본문에 돌아가기 링크를 두지 않는다)
     return (
@@ -99,12 +105,6 @@ function LaterRow({ id, name }: { id: string; name: string }) {
   )
 }
 
-function Switch({ p, locked, busy, onChange }: { p: PluginRow; locked: boolean; busy: boolean; onChange(installed: boolean): void }) {
-  return (
-    <button type="button" role="switch" className="switch" data-ui="기능 스위치" aria-checked={p.installed} aria-label={t(`${pick(p.name)} 켜기 · 끄기`, `Turn ${pick(p.name)} on or off`)}
-      disabled={busy || locked} onClick={(e) => { e.stopPropagation(); onChange(!p.installed) }} />
-  )
-}
 
 const locked = (by: string[]) => t(`${by.join(', ')} 기능이 쓰고 있어 끌 수 없습니다.`, `Used by ${by.join(', ')}, so it cannot be turned off.`)
 

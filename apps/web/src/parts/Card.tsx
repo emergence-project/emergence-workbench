@@ -70,6 +70,20 @@ export function CardActions({ children, ...rest }: HTMLAttributes<HTMLDivElement
 }
 
 /**
+ * 넘기기 「‹ 1 / 3 ›」 (11/30 답할 카드 묶음에서 시작, 12/13 질문 카드도 같은 것을 쓴다): 여러 장을 한 자리에서 하나씩 보일 때.
+ * 이름(prev · next)은 무엇을 넘기는지 쓴다 (앞 카드 · 앞 질문)
+ */
+export function CardPager({ at, count, onMove, prev, next, ...rest }: Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & { at: number; count: number; onMove(i: number): void; prev: string; next: string }) {
+  return (
+    <span className="kcard-pager" {...rest}>
+      <IconButton sm aria-label={prev} disabled={at === 0} onClick={() => onMove(at - 1)}>‹</IconButton>
+      <span className="mono">{at + 1} / {count}</span>
+      <IconButton sm aria-label={next} disabled={at === count - 1} onClick={() => onMove(at + 1)}>›</IconButton>
+    </span>
+  )
+}
+
+/**
  * 주요 행동 단추 (하면 내 차례가 끝나는 것: 답하기 · 끝내기 · 의견 보내기 · 승인). 채우지 않은 모양만.
  * 좁은 카드는 아이콘만(이름은 툴팁), 넓은 카드(.is-wide)는 아이콘 + 이름
  */

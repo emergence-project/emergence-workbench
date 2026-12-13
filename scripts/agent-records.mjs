@@ -21,9 +21,11 @@ if (given.length !== 1) {
   process.exit(1)
 }
 const dir = path.resolve(process.env.INIT_CWD ?? process.cwd(), /** @type {string} */ (given[0]))
-const root = path.basename(dir) === 'workbench' ? dir : path.join(dir, 'workbench')
-// 지식 라이브러리(concepts/가 있는 폴더)도 받는다: 개념노트 기록은 <라이브러리>/workbench/comments/ (10/18)
-const library = !fs.existsSync(path.join(root, 'research.yaml')) && fs.existsSync(path.join(path.dirname(root), 'concepts'))
+const base = ['workbench', '.workbench'].includes(path.basename(dir)) ? path.dirname(dir) : dir
+// 지식 라이브러리(concepts/가 있는 폴더)도 받는다: 개념노트 기록은 <라이브러리>/.workbench/comments/ (10/18, 12/12 점 폴더).
+// 앱을 아직 켜지 않아 옛 자리 workbench/에만 기록이 있으면 그곳을 읽는다 (이 명령은 아무것도 옮기지 않는다)
+const library = !fs.existsSync(path.join(base, 'workbench', 'research.yaml')) && fs.existsSync(path.join(base, 'concepts'))
+const root = !library ? path.join(base, 'workbench') : fs.existsSync(path.join(base, '.workbench')) || !fs.existsSync(path.join(base, 'workbench')) ? path.join(base, '.workbench') : path.join(base, 'workbench')
 if (!library && !fs.existsSync(path.join(root, 'research.yaml'))) { console.error(`연구 작업대 폴더도 지식 라이브러리도 아닙니다 (research.yaml · concepts/ 없음): ${dir}`); process.exit(1) }
 
 const { tsImport } = await tsxApi()

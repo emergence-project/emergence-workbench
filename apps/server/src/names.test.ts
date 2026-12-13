@@ -2,7 +2,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
 import fs from 'node:fs'
-import { parseNames, readNames, withNames } from './names.js'
+import { parseNames, readNames, screenNamesBody, SCREEN_NAMES_FILE, withNames } from './names.js'
 import { tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -23,6 +23,24 @@ describe('이름 사전 (docs/names.yaml)', () => {
     expect(() => parseNames('names:\n  - name: 가\n    en: x\n    meaning: { ko: 뜻 }\n    avoid: { ko: [], en: [] }\n')).toThrow()
     expect(() => parseNames(`names:\n${one('가')}    extra: 1\n`)).toThrow()
     expect(() => parseNames('names: []\n')).toThrow()
+  })
+
+  it('화면 요소 이름(kind: screen)과 풀어 쓴 말(wording)을 읽고, 모르는 kind나 겹치는 피할 말은 던진다', () => {
+    const d = parseNames(`names:\n${one('가')}${one('나')}    kind: screen\nwording:\n  - { avoid: 나온 곳, use: 출처 }\n  - { avoid: 왜, use: 의의, whole: true }\n`)
+    expect(d.names.map((n) => n.kind)).toEqual([undefined, 'screen'])
+    expect(d.wording).toEqual([{ avoid: '나온 곳', use: '출처' }, { avoid: '왜', use: '의의', whole: true }])
+    expect(screenNamesBody(d)).toBe('<!-- ko -->\n- **나**: 뜻\n<!-- en -->\n- **x**: meaning\n')
+    expect(() => parseNames(`names:\n${one('가')}    kind: word\n`)).toThrow()
+    expect(() => parseNames(`names:\n${one('가')}wording:\n  - { avoid: 왜, use: 의의 }\n  - { avoid: 왜, use: 까닭 }\n`)).toThrow(/피할 말이 겹칩니다: 왜/)
+  })
+
+  it('소개 › 화면 요소 이름의 본문이 사전의 화면 요소 이름과 같다 (다르면 pnpm names:about)', () => {
+    const d = readNames(ROOT)
+    if (!d) throw new Error('docs/names.yaml이 없다')
+    const text = fs.readFileSync(path.join(ROOT, SCREEN_NAMES_FILE), 'utf8')
+    expect(text.slice(text.indexOf('\n---\n', 4) + 5)).toBe(screenNamesBody(d))
+    expect(d.names.filter((n) => n.kind === 'screen').map((n) => n.name)).toContain('머리줄')
+    expect(d.wording?.map((w) => w.avoid)).toContain('나온 곳')
   })
 
   it('파일이 없으면 undefined이고, API는 앱 저장소의 사전을 돌려준다', async () => {

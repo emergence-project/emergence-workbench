@@ -25,6 +25,7 @@ An experimental project that gives theoretical researchers a convenient and effi
 4. **Many agents that check each other.**
    - A main agent hands work to project agents.
    - Codex and Gemini join through ACP and review Claude's work.
+   - Their reviews cover research work: project conversations, the debate room and flow verdicts.
    - An experimental debate room for costly verdicts.
 
 Emergence Workbench runs locally on your Mac and works with Claude Code, and optionally Codex and Gemini.
@@ -43,6 +44,7 @@ The agent system is code, not just prompts:
 - **Contained runs.** Hard file-size and CPU limits with process cleanup ([`agent-contained.mjs`](scripts/agent-contained.mjs)), built after a runaway fuzzer filled 364 GB.
 - **Protected rules.** A PR that touches rules, goals or CI must quote the person's permission ([`protected.yml`](.github/workflows/protected.yml)).
 - **Self-repair.** Feedback on any screen becomes an agent PR that lands when CI is green; high-risk areas wait for a person.
+  This is for the maintainer and contributors with push access; other users send feedback as a GitHub issue.
 
 Agent rules live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents).
 
@@ -96,7 +98,11 @@ The app starts empty: it reads your settings from `~/.config/research-workspace/
 2. **A first project.** "＋ Register project" on Home starts a new research repository, clones one from GitHub, or registers a folder already on this Mac. The app adds `workbench/` and leaves the rest of the repository as it is.
 3. **Agents.** The AI connection step links to Settings › Agents › Agent accounts and devices, which shows each agent and whether it is signed in. Connect one there (ChatGPT, a Gemini API key, or a Claude account), and pick the agent new conversations start with under Settings › Agents › Conversation defaults. Then open a note, select a passage and leave a question, or start a conversation on the Agents screen.
 
-Nothing is sent to the maintainers unless you press **Send to maintainer** on the Feedback screen ([PRIVACY.md](PRIVACY.md)). A new install starts in English; change it to Korean (or to follow the system) in Settings › Display › Language.
+<<<<<<< HEAD
+The app sends nothing to the maintainers. To tell them something, use **Send as GitHub issue** on the Feedback screen, which opens an issue draft you send yourself on GitHub ([PRIVACY.md](PRIVACY.md)). A new install starts in English; change it to Korean (or to follow the system) in Settings › Display › Language.
+=======
+Nothing is sent to the maintainers unless you press **Send to maintainer** on the Feedback screen ([PRIVACY.md](PRIVACY.md)). A new install follows your system language (Korean or English); change it in Settings › Display › Language.
+>>>>>>> origin/main
 
 ## Try it with sample data
 
@@ -168,6 +174,7 @@ Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.
 4. **서로 검토하는 여러 에이전트.**
    - 중앙 에이전트가 프로젝트 에이전트에게 일을 맡김.
    - Codex · Gemini가 ACP로 들어와 Claude의 작업을 검토.
+   - 검토 범위는 연구 일(프로젝트 대화 · 토론 방 · 흐름 판정).
    - 틀리면 비싼 판정을 위한 실험 기능, 토론 방.
 
 Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원하면 Codex · Gemini)와 함께 일합니다.
@@ -184,6 +191,7 @@ Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원�
 - **가둬서 돌리기.** 파일 크기 · CPU 상한과 프로세스 정리([`agent-contained.mjs`](scripts/agent-contained.mjs)). 퍼저가 디스크 364GB를 채운 일 뒤에 만듦.
 - **보호 규칙.** 규칙 · 목표 · CI를 고친 PR은 사람의 허락을 인용해야 통과([`protected.yml`](.github/workflows/protected.yml)).
 - **스스로 고치기.** 화면의 피드백이 에이전트 PR이 되고 CI가 초록이면 합침. 고위험 영역은 사람을 기다림.
+  관리자와 올릴 권한이 있는 기여자의 기능. 다른 사용자는 피드백을 GitHub 이슈로 보냄.
 
 에이전트 규칙은 [AGENTS.md](AGENTS.md)와 [`.agents/`](.agents)에 있습니다.
 
@@ -235,7 +243,11 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 2. **첫 프로젝트.** 홈의 「＋ 프로젝트 등록」에서 새 연구 저장소를 만들거나, GitHub에서 받거나, 이 맥에 있는 폴더를 등록합니다. 앱은 `workbench/`만 더하고 나머지는 그대로 둡니다.
 3. **에이전트.** 「AI 연결」 단계가 설정 › 에이전트 › 에이전트 계정과 기기관리로 데려가고, 거기서 에이전트마다 로그인했는지 보입니다. 하나를 잇고(ChatGPT · Gemini API 키 · Claude 계정), 새 대화를 어느 에이전트로 시작할지는 설정 › 에이전트 › 대화 기본 설정에서 고릅니다. 그다음 노트를 열어 글을 골라 질문을 남기거나, 에이전트 화면에서 대화를 시작합니다.
 
-피드백 화면의 「관리자에게 보내기」를 누르기 전에는 관리자에게 아무것도 가지 않습니다([PRIVACY.md](PRIVACY.md#한국어)). 새로 설치한 앱은 영어로 시작하고, 설정 › 화면 › 언어에서 한국어(또는 시스템 따름)로 바꿉니다.
+<<<<<<< HEAD
+앱은 관리자에게 아무것도 보내지 않습니다. 알리고 싶은 것은 피드백 화면의 「GitHub 이슈로 보내기」로 이슈 초안을 열어 GitHub에서 직접 보냅니다([PRIVACY.md](PRIVACY.md#한국어)). 새로 설치한 앱은 영어로 시작하고, 설정 › 화면 › 언어에서 한국어(또는 시스템 따름)로 바꿉니다.
+=======
+피드백 화면의 「관리자에게 보내기」를 누르기 전에는 관리자에게 아무것도 가지 않습니다([PRIVACY.md](PRIVACY.md#한국어)). 새로 설치한 앱은 시스템 언어(한국어 또는 영어)를 따르고, 설정 › 화면 › 언어에서 바꿉니다.
+>>>>>>> origin/main
 
 ### 예제로 써 보기
 

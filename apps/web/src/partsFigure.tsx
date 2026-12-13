@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Card, CardAct, CardActions, CardLabel, CardTurn } from './parts/Card'
+import { Card, CardAct, CardActions, CardLabel, CardPager, CardTurn } from './parts/Card'
 import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -7,6 +7,7 @@ import { MoreMenu } from './parts/MoreMenu'
 import { AgentTag } from './parts/NameTag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Empty } from './parts/Empty'
+import { Banner } from './parts/Banner'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag, TagButton } from './parts/Tag'
@@ -15,6 +16,8 @@ import { StatusDot } from './parts/StatusDot'
 import { PartsStates } from './partsStates'
 import { AddRow } from './parts/AddRow'
 import { CardGrid } from './parts/CardGrid'
+import { ListArea } from './parts/ListArea'
+import { ComposeBox } from './parts/Conversation'
 import { FindBox } from './parts/FindBox'
 import { ListTable, type ColumnWidths, type ListColumn, type TableSort } from './parts/ListTable'
 import { HeadPick, PageHead, type ListView } from './parts/PageHead'
@@ -36,7 +39,9 @@ export function PartsFigure() {
   const [view, setView] = useState(0)
   const [open, setOpen] = useState(false)
   const [listView, setListView] = useState<ListView>('list')
+  const [listText, setListText] = useState(() => t('- 첫 줄\n- 둘째 줄', '- First line\n- Second line'))
   const [find, setFind] = useState('')
+  const [say, setSay] = useState('')
   const [sort, setSort] = useState<TableSort>({ col: 'name', dir: 1 })
   const [widths, setWidths] = useState<ColumnWidths>({})
   const [picked, setPicked] = useState<string | null>(null)
@@ -74,15 +79,23 @@ export function PartsFigure() {
           </>, t('네모는 앱이 정한 말, 알약(label)은 사용자가 지은 말', 'Square for words the app sets, pill (label) for words you make up'))}
           {row(t('이름 태그', 'Name tag'), 'AgentTag · UserTag', <AgentTag by="Claude" />, t('쓴 이와 맡은 이', 'Who wrote it or handles it'))}
           {row(t('상태 점', 'Status dot'), 'StatusDot', <>{(['in-progress', 'blocked', 'stopped', 'solved'] as const).map((s) => <span key={s} className="about-state"><StatusDot s={s} label /></span>)}</>, t('노트 · 지시 · 프로젝트의 상태', 'Status of notes, instructions and projects'))}
+          {row(t('띠', 'Banner'), 'Banner', <div className="parts-wide"><Banner>{t('공용 라이브러리 폴더가 아직 없습니다', 'No shared library folder yet')}</Banner><Banner danger>{t('목록을 읽지 못했습니다', 'Could not read the list')}</Banner></div>,
+            t('화면 · 목록 위의 한 줄 안내. 오류 · 충돌은 danger, 닫을 수 있으면 onClose', 'One line above a screen or list. danger for errors and conflicts, onClose when it can be closed'))}
           {row(t('빈 상태', 'Empty state'), 'Empty · EmptyBox', <Empty>{t('아직 메모가 없습니다', 'No memos yet')}</Empty>, t('목록이 비었을 때 상자 없는 한 줄', 'One line without a box when a list is empty'))}
           {row(t('카드', 'Card'), 'Card', (
             <Card kind="memo" top={<><CardTurn /><CardLabel icon={Icon.memo}>{t('메모', 'Memo')}</CardLabel><CardActions><CardAct icon={Icon.check} label={t('승인', 'Approve')} /></CardActions></>} bottom={t('오늘', 'Today')}>{t('카드의 본문', 'Card body')}</Card>
           ), t('기록 · 지시 · 여는 것. 자리는 상단줄 · 본문줄 · 하단줄', 'Records, instructions and things that open. Top row, body, bottom row'))}
+          {row(t('넘기기', 'Pager'), 'CardPager', <CardPager at={0} count={3} onMove={() => {}} prev={t('앞 카드', 'Previous card')} next={t('다음 카드', 'Next card')} />,
+            t('여러 장을 한 자리에서 하나씩: 답할 카드 묶음 · 질문이 여럿인 질문 카드', 'Several pages in one place, one at a time: stacked answer cards and question cards with several questions'))}
           {row(t('목록 머리', 'List page head'), 'PageHead · HeadPick', <div className="parts-wide">
             <PageHead title={t('개념노트 12', 'Concept notes 12')} view={listView} onView={setListView}>
               {listView === 'list' ? <Button sm>{t('열 고르기', 'Columns')}</Button> : <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" aria-label={t('정렬', 'Sort')}><option>{t('제목', 'Title')}</option></HeadPick>}
             </PageHead>
           </div>, t('목록 화면 맨 위: 찾기 입력란 · 무엇과 수 · 표와 카드 · 정렬. 표는 머리를 누르고, 카드는 「정렬」 상자 하나', 'Top of a list screen: search, what and how many, table or cards, sort. Tables sort by header click, cards by one Sort box'))}
+          {row(t('여러 줄 입력란', 'Multi-line input box'), 'ListArea', <div className="parts-wide"><ListArea rows={3} value={listText} onText={setListText} aria-label={t('여러 줄 입력란', 'Multi-line input box')} /></div>,
+            t('여러 줄 글은 모두 이것으로. 줄 맨 앞 「- 」는 「• 」로 보이고 Enter는 다음 •, Tab은 들여쓰기', 'All multi-line text uses this. A leading "- " shows as "• ", Enter starts the next •, Tab indents'))}
+          {row(t('보내는 입력란', 'Send box'), 'ComposeBox', <div className="parts-wide"><ComposeBox rows={1} value={say} onChange={setSay} placeholder={t('답 · 덧붙일 말', 'Reply · anything to add')} send={{ onSend: () => setSay(''), disabled: !say.trim() }} /></div>,
+            t('글을 적어 보내는 곳: 피드백 답 · 수정 검토의 묻기 · 제안. 에이전트 대화의 입력란과 같은 상자, ⌘↵로 보낸다', 'Where you write and send: feedback replies, questions in edit review, proposals. Same box as the agent chat input, ⌘↵ sends'))}
           {row(t('찾기 입력란', 'Search input box'), 'FindBox', <div className="parts-wide"><FindBox slash={false} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('이름 · 다른 이름', 'Name · alias')} aria-label={t('찾기', 'Search')} /></div>,
             t('목록 · 첫 화면 맨 위 가운데. 결과는 쓰는 화면이 정한다', 'Top center of lists and home pages. The screen decides what the results are'))}
           {row(t('목록 표', 'List table'), 'ListTable', <div className="parts-wide">

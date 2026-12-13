@@ -43,7 +43,7 @@ describe('대화 종류마다 받는 도구', () => {
   })
 
   it('소개 「대화 종류마다 받는 도구」에 적힌 도구는 그 종류의 목록에 있다', async () => {
-    const file = path.join(path.dirname(new URL(import.meta.url).pathname), '../../web/src/about/agents/agent-guides.md')
+    const file = path.join(path.dirname(new URL(import.meta.url).pathname), '../../../docs/about/agents/agent-guides.md')
     const part = /^- \*\*대화 종류마다 받는 도구.*\n(?: {2}- .*\n)+/m.exec(fs.readFileSync(file, 'utf8'))?.[0] ?? ''
     const [head = '', ...lines] = part.trim().split('\n')
     const written = (s: string) => [...s.matchAll(/`([a-z]+(?:_[a-z]+)*(?:_\*)?)`/g)].map((m) => m[1]!)

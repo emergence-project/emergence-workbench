@@ -47,7 +47,7 @@ export type SideTab = { key: string; ui: string; icon: ReactNode; tip: string; l
 /** 에이전트 화면 오른쪽 사이드바의 머리줄 (11/29 사용자 결정 안 A, 소개 오른쪽 사이드바의 「정보」 머리줄과 같은 부품 .rs-head.rs-name):
  *  왼쪽에 지금 보는 칸의 이름(이 대화 · 검토 · 변경사항 · 터미널), 오른쪽에 칸을 바꾸는 보기 단추(켜진 칸에 불).
  *  11/23–11/29에는 이름 없는 아이콘 줄(11/23 시안 chat-head-icons 안 B)이었다. data-ui는 피드백 기록과 맞게 예전 이름 그대로 */
-export function SideTabs({ tabs, more = [] }: { tabs: SideTab[]; more?: SideTab[] }) {
+export function RightSideTabs({ tabs, more = [] }: { tabs: SideTab[]; more?: SideTab[] }) {
   const on = tabs.find((x) => x.on) ?? more.find((x) => x.on)
   return (
     <div className="rs-head rs-name ac-side-tabs" data-ui="사이드바 아이콘 줄">

@@ -31,3 +31,16 @@ describe('작업물 정보 칸 › 근거 사용처', () => {
     expect(html).toMatch(/data-ui="작업물 정보 삭제"[^>]*disabled/)
   })
 })
+
+describe('작업물 정보 칸 › 수정 (명세 92)', () => {
+  const html = (o: OutputRow) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><OutputDetail rid="r" o={o} /></QueryClientProvider>)
+  it('글 형식(md · txt · tex · tikz · svg · csv)이고 git 안 · 파일이 있으면 「수정」 단추를 둔다', () => {
+    expect(html(row)).toContain('data-ui="작업물 고치기"')
+    expect(html({ ...row, name: 'g.tikz', ext: 'tikz' })).toContain('data-ui="작업물 고치기"')
+  })
+  it('글이 아닌 형식 · git 밖(10MB 넘음) · 파일 없음이면 두지 않는다', () => {
+    expect(html({ ...row, name: 'w.png', ext: 'png', preview: 'image' })).not.toContain('data-ui="작업물 고치기"')
+    expect(html({ ...row, outsideGit: true })).not.toContain('data-ui="작업물 고치기"')
+    expect(html({ ...row, missing: true })).not.toContain('data-ui="작업물 고치기"')
+  })
+})

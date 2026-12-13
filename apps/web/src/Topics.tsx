@@ -3,7 +3,7 @@ import { ConflictError, notesApi, type NoteRow, type ManuscriptInfo, type Manusc
 import type { BlockStatus } from '@rw/core'
 import type { FlashAction } from './App'
 import { statusLabel } from './format'
-import { descriptionLines, MathText } from './cardParts'
+import { descriptionLines, MathText } from './parts/cardParts'
 import { useConceptMacros } from './conceptMacros'
 import { NewCard, NoteCardView } from './NoteCardView'
 import { AddNotesDialog } from './AddNotesDialog'
@@ -67,11 +67,11 @@ export function trashNoteWithUndo(rapi: ResearchApi, ms: ManuscriptInfo, onChang
 export function PaperCards({ rid, manuscripts, onCopy, onRemove, onAdd }: { rid: string; manuscripts: ManuscriptInfo[]; onCopy?(key: string): void; onRemove?(ms: ManuscriptInfo): void; onAdd?(): void }) {
   return <div className="note-cards" data-ui="메인 노트 장 목록">
     {onAdd && <NewCard shape="note" label={tr('원고 추가', 'Add manuscript')} ui="메인 노트 더하기 버튼" onClick={onAdd} />}
-    {manuscripts.map((ms) => <PaperCard key={ms.key} rid={rid} ms={ms} onCopy={onCopy} onRemove={onRemove} />)}
+    {manuscripts.map((ms) => <ManuscriptCard key={ms.key} rid={rid} ms={ms} onCopy={onCopy} onRemove={onRemove} />)}
   </div>
 }
 
-function PaperCard({ rid, ms, onCopy, onRemove }: { rid: string; ms: ManuscriptInfo; onCopy?(key: string): void; onRemove?(ms: ManuscriptInfo): void }) {
+function ManuscriptCard({ rid, ms, onCopy, onRemove }: { rid: string; ms: ManuscriptInfo; onCopy?(key: string): void; onRemove?(ms: ManuscriptInfo): void }) {
   const [ex, setEx] = useState(false)
   const body = ms.parts.filter((p) => !p.appendix).length
   const appx = ms.parts.length - body

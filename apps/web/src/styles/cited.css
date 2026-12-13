@@ -31,3 +31,5 @@
   .cited-list, .cited-docked .cited-list { max-height: calc(var(--sp-6) * 4); border-right: 0; border-bottom: 1px solid var(--line); padding-bottom: var(--sp-2); }
   .cited-docked .cited-detail { overflow: visible; }
 }
+/* 정리 안 함 표시 (명세 87): 목록 줄 끝에 붙인다 */
+.cited-item .cited-unsorted { flex: none; margin-left: auto; }

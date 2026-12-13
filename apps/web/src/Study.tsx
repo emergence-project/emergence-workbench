@@ -12,6 +12,7 @@ import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag, TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 /**
  * 공부 (11/10 사용자 결정 "공부는 지식 라이브러리에", 시안 N7ik 4절 안 A).
@@ -85,7 +86,7 @@ function BookView({ id, onSaved }: { id: string; onSaved(msg: string): void }) {
   const load = useCallback(() => studyApi.get(id).then((b) => { setBook(b); setError(null) }).catch((e: Error) => setError(e.message)), [id])
   useEffect(() => { setBook(null); void load() }, [load])
   useEffect(() => { window.addEventListener(STUDY_CHANGED, load); return () => window.removeEventListener(STUDY_CHANGED, load) }, [load])
-  if (error) return <div className="banner danger">{t(`읽지 못했습니다: ${error}`, `Could not read: ${error}`)}</div>
+  if (error) return <Banner danger>{t(`읽지 못했습니다: ${error}`, `Could not read: ${error}`)}</Banner>
   if (!book) return <div className="cn-loading">{t('읽는 중…', 'Reading…')}</div>
   const done = book.chapters.filter((c) => c.state === '끝').length
   const notes = book.chapters.flatMap((c) => c.concepts)
