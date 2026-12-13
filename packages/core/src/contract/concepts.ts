@@ -68,6 +68,8 @@ export const ConceptRow = z.object({
   locked: z.boolean(),
   /** 한 줄 요약: 본문 첫 문단의 첫 문장 (없으면 칸이 없다, 11/30 없는 개념노트 화면의 「비슷한 노트」) */
   summary: z.string().optional(),
+  /** [[링크]]에 쓸 이름: 파일 이름, 같은 파일 이름이 또 있으면 경로 (명세 86 PR 3, 목록에만) */
+  link: z.string().optional(),
 }).strict()
 export const ConceptTableRow = ConceptRow.extend({
   sources: z.number(),

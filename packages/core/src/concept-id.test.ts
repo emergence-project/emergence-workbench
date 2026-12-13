@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { conceptBaseName, conceptFileOf, conceptIdOfFile, isConceptId } from './concept-id.js'
+import { conceptBaseName, conceptFileNameOf, conceptFileOf, conceptIdOfFile, conceptLinkTarget, isConceptId, wikiLinkInner } from './concept-id.js'
 import { conceptOfRecord, conceptRecordTarget } from './comment-target.js'
 import { sha256Hex } from './sha256.js'
 
@@ -47,5 +47,31 @@ describe('개념노트 파일과 기록 (명세 86 PR 2)', () => {
     expect(conceptOfRecord('concept-alpha')).toBe('alpha')
     expect(conceptOfRecord('concept-alpha', 'concepts/alpha.md')).toBe('alpha')
     expect(conceptOfRecord('paper-smith2020', 'smith2020.pdf')).toBeNull()
+  })
+})
+
+describe('옵시디언 링크 이름 (명세 86 PR 3)', () => {
+  it('새 노트의 파일 이름은 제목 그대로, 못 쓰는 글자만 -로', () => {
+    expect(conceptFileNameOf('Kempe recoloring')).toBe('Kempe recoloring')
+    expect(conceptFileNameOf('평면 그래프')).toBe('평면 그래프')
+    expect(conceptFileNameOf('C*-algebra')).toBe('C--algebra')
+    expect(conceptFileNameOf('a/b\\c:d*e?f"g<h>i|j')).toBe('a-b-c-d-e-f-g-h-i-j')
+    // 옵시디언이 받지 않는 링크 글자도 (12/13)
+    expect(conceptFileNameOf('Sec #2 ^x [draft]')).toBe('Sec -2 -x -draft-')
+    // 숨김 파일 · 확장자처럼 보이는 이름을 만들지 않는다
+    expect(conceptFileNameOf('.hidden')).toBe('-hidden')
+    expect(conceptFileNameOf('notes.md')).toBe('notes-md')
+    expect(isConceptId(`concepts/${conceptFileNameOf('  two   spaces ')}`)).toBe(true)
+  })
+  it('링크 이름은 파일 이름, 같은 파일 이름이 또 있으면 경로', () => {
+    expect(conceptLinkTarget('alpha', false)).toBe('alpha')
+    expect(conceptLinkTarget('alpha', true)).toBe('concepts/alpha')
+    expect(conceptLinkTarget('topology/Lie group', false)).toBe('Lie group')
+    expect(conceptLinkTarget('topology/Lie group', true)).toBe('topology/Lie group')
+  })
+  it('링크 글: 이름과 보이는 이름이 같으면 이름만', () => {
+    expect(wikiLinkInner('Lie group', 'Lie group')).toBe('Lie group')
+    expect(wikiLinkInner('lie-group', 'Lie group')).toBe('lie-group|Lie group')
+    expect(wikiLinkInner('Lie group', 'Lie group', '#Proof')).toBe('Lie group#Proof|Lie group')
   })
 })

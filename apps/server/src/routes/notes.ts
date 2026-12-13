@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/notes'
 import { parseBody, replies } from '../contract.js'
+import { resolveLink } from '../conceptLinks.js'
 import { listNotes, noteLinks, writeNoteHead } from '../noteList.js'
 import { revealInFinder } from '../materials.js'
 import { requireHash, WorkbenchError } from '../workbench.js'
@@ -22,7 +23,7 @@ export function registerNotes(app: FastifyInstance, ctx: RouteContext): void {
   app.get<{ Params: { rid: string }; Querystring: { file?: string } }>('/api/researches/:rid/notes/links', replies(C.NoteLinks), async (req): Promise<C.NoteLinks> => {
     if (typeof req.query.file !== 'string' || !req.query.file) throw new WorkbenchError(400, t('file이 필요함', 'file is required'))
     const ix = ctx.conceptIndex()
-    return noteLinks(wbOf(req.params.rid), req.query.file, ix && { resolve: (n) => ix.resolve(n), rows: (ids) => ix.rows(ids) })
+    return noteLinks(wbOf(req.params.rid), req.query.file, ix && { resolve: (n) => resolveLink(ix, n), rows: (ids) => ix.rows(ids) })
   })
   /** 노트 파일을 Finder에서 보인다 (맥, 노트 머리줄 ⋯ "Finder에서 보기"): { file } */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/notes/reveal', replies(C.NoteOk), async (req): Promise<C.NoteOk> => {
