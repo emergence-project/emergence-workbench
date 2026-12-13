@@ -60,7 +60,8 @@ const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIter
       { question: t('결과를 어디에 남길까요?', 'Where should the result go?'), header: t('남길 곳', 'Where'), multiSelect: true, options: [{ label: t('노트 Checks 절', 'Checks in the note') }, { label: t('기록 메모', 'A record memo') }] },
     ] })
     if (input.signal.aborted) return
-    const picked = d.allow && d.input?.answers && typeof d.input.answers === 'object' ? Object.values(d.input.answers as Record<string, string>).join(' · ') : ''
+    const got = d.allow ? d.input?.answers : undefined
+    const picked = got && typeof got === 'object' ? Object.values(got).filter((v) => typeof v === 'string').join(' · ') : ''
     yield { type: 'text', text: d.allow ? t(`고르신 대로 하겠습니다: ${picked}`, `I will do as you picked: ${picked}`) : t('질문에 답하지 않으셔서 노트에 적힌 범위대로 두겠습니다.', 'No answer, so I will keep the range written in the note.') }
   } else {
     yield { type: 'text', text: t('예제 모드라 실제 에이전트 대신 정해진 답을 보입니다. 맥의 앱에서는 Claude Code가 이 프로젝트 저장소에서 일합니다.', 'Sample mode shows a fixed reply instead of a real agent. In the app on the Mac, Claude Code works in this project\'s repository.') }

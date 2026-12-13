@@ -88,7 +88,7 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
                 <span className="fbp-done-box" aria-label={ok ? why[ok] : t('아직', 'Not yet')}>{ok ? '✓' : '☐'}</span>
                 <span className="fbp-done-text"><LinkText text={d.text} /></span>
                 {d.app ? <span className="fbp-done-at" title={t('지금 앱에 들어가 앱에서 확인한 시각', 'When it was checked in the app that contains the fix')}>{whenOf(d.app)}</span>
-                  : d.pr && <span className="fbp-done-pr" title={ok === 'shipped' ? why.shipped : t('PR의 시험에서 통과했습니다. 고친 것이 앱에 들어가면 ✓가 붙습니다', 'Passed in the pull request. It gets a ✓ once the fix is in the app')}>{t('PR에서 통과', 'Passed in PR')}</span>}
+                  : d.pr && <span className="fbp-done-pr" title={ok === 'shipped' ? why.shipped : t('PR의 시험에서 통과했습니다. 변경사항이 앱에 들어가면 ✓가 붙습니다', 'Passed in the pull request. It gets a ✓ once the fix is in the app')}>{t('PR에서 통과', 'Passed in PR')}</span>}
               </li>
             })}
           {ed && <li className="fbp-done-add"><TextButton muted type="button" data-ui="조건 추가" onClick={() => setDone([...ed.done, ''], ed.done.length)}>＋ {t('조건 추가', 'Add a condition')}</TextButton></li>}
