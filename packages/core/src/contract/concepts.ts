@@ -42,6 +42,8 @@ export const ConceptMd = z.object({
   hash: z.string(),
   unfinished: z.array(z.string()),
   checked: CheckState,
+  /** 파일을 마지막으로 고친 때 (ms). 머리줄 「저장됨 · N분 전」에 쓴다 (명세 70 ④, 프로젝트 노트의 row.mtime과 같은 뜻) */
+  mtime: z.number().optional(),
 }).strict()
 /** 본문 밖 메모 (concepts/<id>.memo.md) */
 export const ConceptMemo = z.object({ id: z.string(), text: z.string(), hash: z.string(), exists: z.boolean() }).strict()

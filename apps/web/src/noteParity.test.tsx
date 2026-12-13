@@ -113,6 +113,11 @@ describe('concept and project notes have the same tools (spec 70 ④)', () => {
     expect(minus(uiNames(part), [...MENU_ONLY_PROJECT, ...MENU_TEX_FALLBACK])).toEqual([])
   })
 
+  it('gives the toolbar the file time on opening, so both show the saved time', () => {
+    expect(CONCEPT).toMatch(/useNoteEdit\(`concept\/\$\{id\}`, \{\s*mtime: note\?\.mtime,/)
+    expect(MANUSCRIPT).toMatch(/mtime: row\?\.mtime/)
+  })
+
   it('shows the review mark and the lock in the toolbar status', () => {
     const concept = /const status = (<>[^\n]*<\/>)/.exec(fn(CONCEPT, 'ConceptNoteView'))?.[1] ?? ''
     const project = /status: (<>[^\n]*<\/>),/.exec(fn(MANUSCRIPT, 'MarkdownPartTab'))?.[1] ?? ''
