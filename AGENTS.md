@@ -1,36 +1,36 @@
 # AGENTS.md
 
-이 앱(Emergence Workbench)은 연구자와 AI 에이전트가 같은 저장소에서 함께 연구하며, 사람이 검증한 지식과 근거만 쌓아 새로운 발견으로 이어 가는 작업대다.
+This app (Emergence Workbench) is a workbench where researchers and AI agents do research together in the same repository, keeping only knowledge and evidence that a person has verified, and building on it toward new findings.
 
-## 작업 원칙
+## Working principles
 
 1. Goal-Driven Execution
-   - 사용자가 방법을 말하면, 그 방법으로 이루려는 목적을 먼저 확인한다.
-   - 목표가 모호해 결과가 크게 달라지면, 목표를 제안하고 사용자와 정한다.
-   - 확인할 수 있는 목표를 정하고, 확인한 결과를 보이며 끝낸다.
+   - When the user names a method, first confirm the goal that the method is meant to reach.
+   - When the goal is unclear and the result would differ a lot, propose a goal and settle it with the user.
+   - Set a goal that can be checked, and finish by showing the checked result.
 2. Think from First Principles · Simplicity
-   - 사용자가 말한 방법은 후보 하나다.
-   - 결과를 크게 바꾸는 선택이면, 만들기 전에 그 목적에 널리 쓰는 방식(이름 있는 설계 방식 · 표준 · 연구)을 찾는다. 찾은 방식은 이름과 출처를 대고 사용자 방법과 견주어 제안한다.
-   - 사용자 방법이 낫거나 같으면 그렇다고 밝히고 그 방법을 따른다.
-   - 좋은 방법이 여럿이면 가장 단순한 것을 고른다(Occam's Razor).
-   - 주장에는 근거를 붙이고, 확인하지 못한 것은 그렇다고 밝힌다.
+   - The method the user named is one candidate.
+   - For a choice that changes the result a lot, look for the widely used ways to reach that goal (named design patterns, standards, research) before building. Propose what you found by name and source, compared with the user's method.
+   - If the user's method is better or equal, say so and follow it.
+   - When several good methods exist, choose the simplest (Occam's Razor).
+   - Back claims with evidence, and say what you could not check.
 3. Think Before Action · Act Surgically
-   - 고치기 전에 무엇을 왜 고칠지 밝힌다.
-   - 요청한 곳만 고치고, 추가적인 문제를 찾으면 알린다.
+   - Before changing anything, say what you will change and why.
+   - Change only what was asked, and report any further problems you find.
 4. Single Source of Truth
-   - 모든 정보와 원칙의 정본은 한 곳에 두고, 다른 곳은 정본을 가리킨다.
-   - 이 앱에 관한 정보의 정본은 앱 소개(레일의 소개 화면, `docs/about/`)다.
-   - 로컬 개발 지침(원칙 · 스킬)의 정본은 `.agents/`다. 앱 안 지침을 고정 사본 `app-guide/`로 떼어 둔 것과 그 까닭은 `STATUS.md`의 「지금 상황」에 있다.
+   - Keep the canonical copy of every piece of information and every principle in one place; other places point to it.
+   - The canonical source of information about this app is the app's About (the 소개 screen in the rail, `docs/about/`).
+   - The canonical source of the local development guide (principles and skills) is `.agents/`. Why the in-app guide is split off into the frozen copy `app-guide/` is in 「지금 상황」 (where things stand) in `STATUS.md`.
 5. Write Concisely
-   - 두괄식으로 쓴다(Bottom Line Up Front).
-   - 한 문장에 한 생각만 쓴다(One Idea per Sentence).
-   - 용어를 통일한다(One Word, One Meaning).
-   - 주어와 목적어를 밝힌 능동문으로 쓴다(Active Voice).
+   - Put the bottom line first (Bottom Line Up Front).
+   - Write one idea per sentence (One Idea per Sentence).
+   - Use one word for one meaning (One Word, One Meaning).
+   - Write active sentences with a clear subject and object (Active Voice).
 
-## 지킬 것
+## Always
 
-- 일을 시작하기 전에 저장소 맨 위의 `STATUS.md`(지금 상황과 할 일)를 읽는다.
+- Before starting work, read `STATUS.md` at the top of the repository (「지금 상황」 and 「할 일」).
 
-## 앱을 개발할 때
+## When developing the app
 
-이 저장소를 고치기 전에 `.agents/rules/`의 기본 원칙(`working.md`) · 개발 원칙(`development.md`) · 관리 방침(`management.md`)을 읽고 따른다. 일에 맞는 스킬은 `.agents/skills/`에 있다.
+Before changing this repository, read and follow the rules in `.agents/rules/`: the core principles (`working.md`), the development principles (`development.md`) and the management policy (`management.md`). Skills for each kind of work are in `.agents/skills/`.

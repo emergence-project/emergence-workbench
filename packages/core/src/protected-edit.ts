@@ -1,7 +1,7 @@
 /**
  * 보호 목록 고치기 (12/5 할 일 33, 설정 › 에이전트 › 지침 · 스킬 · 훅). 읽기와 판정은 chat-protected.ts이고, 여기는 소개 절의 글을 바꾸기만 한다.
- * 목록의 한 줄(`  - 설명: \`경로\`, \`경로\``)이 한 묶음이다. 영어 줄이 있으면 한국어와 함께 바꾼다. 정본 .agents/rules/development.md(12/7)는
- * 한국어뿐이라 영어 이름은 한국어 이름과 같다. 경로가 없는 줄(원고 · 노트)은 그대로 둔다
+ * 목록의 한 줄(`  - 설명: \`경로\`, \`경로\``)이 한 묶음이다. 영어 줄이 있으면 한국어와 함께 바꾼다. 정본 .agents/rules/development.md는
+ * 12/12부터 영어뿐이라, 한국어 줄이 없으면 영어 줄을 바꾸고 두 이름이 같다. 경로가 없는 줄(원고 · 노트)은 그대로 둔다
  */
 import { protectedPaths } from './chat-protected.js'
 
@@ -26,7 +26,9 @@ function rowsOf(lines: string[], head: string): Row[] {
 /** 묶음마다 한국어 줄과 (있으면) 영어 줄. 영어 줄이 있는데 목록이 다르거나 묶음 밖에 경로가 있으면 던진다 (한쪽만 고치지 않으려고) */
 function pairs(md: string): { ko: Row; en?: Row }[] {
   const lines = md.split('\n')
-  const [ko, en] = [rowsOf(lines, HEADS[0]), rowsOf(lines, HEADS[1])]
+  let [ko, en] = [rowsOf(lines, HEADS[0]), rowsOf(lines, HEADS[1])]
+  // 정본 .agents/rules/development.md는 12/12부터 영어뿐이다: 한국어 줄이 없으면 영어 줄이 그 자리에 선다
+  if (!lines.some((l) => l.startsWith(HEADS[0]))) [ko, en] = [en, []]
   const same = !en.length || (ko.length === en.length && ko.every((r, i) => r.paths.join('\n') === en[i]?.paths.join('\n')))
   if (!same || ko.flatMap((r) => r.paths).join('\n') !== protectedPaths(md).join('\n')) throw new Error('보호 목록의 한국어와 영어 줄이 맞지 않습니다')
   return ko.map((r, i) => ({ ko: r, ...(en[i] && { en: en[i] }) }))
@@ -52,7 +54,7 @@ export const okProtectedLabel = (l: string): boolean => l.length >= 1 && l.lengt
 
 /**
  * 묶음마다의 경로(와 labels를 주면 한국어 설명)를 바꾼 글. 묶음은 더하거나 빼지 못하고, 비울 수 없다.
- * 영어 줄이 있으면 경로만 함께 바꾸고 영어 설명은 그대로 둔다 (정본은 한국어뿐이다)
+ * 영어 줄이 있으면 경로만 함께 바꾸고 영어 설명은 그대로 둔다 (설명은 앞 줄, 영어뿐인 정본이면 영어 줄의 것을 바꾼다)
  */
 export function editProtected(md: string, groups: readonly (readonly string[])[], labels?: readonly string[]): string {
   const at = pairs(md)
