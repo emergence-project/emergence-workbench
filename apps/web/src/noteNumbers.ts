@@ -1,4 +1,4 @@
-import { footnoteEnd, stripHtmlComments } from '@rw/core'
+import { footnoteEnd, stripHtmlComments, topicKey } from '@rw/core'
 
 /**
  * Markdown 노트 읽기 화면의 번호와 참조 (PDF는 LaTeX가 같은 일을 한다).
@@ -127,10 +127,31 @@ export function numberDisplay(tex: string, next: () => number | string, labels: 
   return `\\begin{${target}*}${out.join('\\\\')}\\end{${target}*}`
 }
 
-/** 번호·참조를 단 Markdown과 그림·각주 목록 */
-export function numberNote(src: string, details?: NoteNumberDetails): NumberedNote {
+const TITLE_HEAD = /^\s*#\s+(.+?)\s*$/
+
+/** 본문 첫 줄의 "# 제목"이 노트 제목과 같으면 그 줄 번호 (개념노트는 제목을 본문 첫 줄에도 둔다). 아니면 -1 */
+export function titleLine(lines: string[], title?: string): number {
+  if (!title) return -1
+  const i = lines.findIndex((l) => l.trim() !== '')
+  const m = i >= 0 ? TITLE_HEAD.exec(lines[i]!) : null
+  return m && topicKey(m[1]!) === topicKey(title) ? i : -1
+}
+
+/** 본문 맨 앞의 "# 제목"이 노트 제목과 같으면 뺀다 (제목을 크게 두 번 쓰지 않게). 개념노트 읽기 · 이력이 같이 쓴다 */
+export function dropNoteTitle(body: string, title?: string): string {
+  const lines = body.split('\n')
+  const i = titleLine(lines, title)
+  return i < 0 ? body : lines.slice(i + 1).join('\n')
+}
+
+/**
+ * 번호·참조를 단 Markdown과 그림·각주 목록.
+ * noteTitle을 주면 본문 첫 줄의 같은 "# 제목"은 노트 제목이라 절 번호를 달지 않고 세지도 않는다 (개념노트 편집 미리보기가 읽기와 같은 번호를 쓰게).
+ */
+export function numberNote(src: string, details?: NoteNumberDetails, noteTitle?: string): NumberedNote {
   const mapped = details ? mappedSource(src) : undefined
   const lines = (mapped?.text ?? stripHtmlComments(src.replace(/\r\n/g, '\n'))).split('\n')
+  const titleAt = titleLine(lines, noteTitle)
   const starts: number[] = []
   if (details) {
     details.displays.length = 0
@@ -144,7 +165,7 @@ export function numberNote(src: string, details?: NoteNumberDetails): NumberedNo
   let eq = 0
   let fig = 0
   let tab = 0
-  const heads = lines.filter((l) => /^#{1,6}\s/.test(l)).map((l) => /^#+/.exec(l)![0].length)
+  const heads = lines.filter((l, i) => i !== titleAt && /^#{1,6}\s/.test(l)).map((l) => /^#+/.exec(l)![0].length)
   const base = heads.length ? Math.min(...heads) : 2
   const sec = [0, 0, 0, 0, 0, 0]
   let appendix = false
@@ -157,6 +178,7 @@ export function numberNote(src: string, details?: NoteNumberDetails): NumberedNo
     if (/^(```|~~~)/.test(t)) fence = !fence
     if (fence || /^(```|~~~)/.test(t)) { out.push(line); continue }
     if (t === '\\appendix') { appendix = true; sec.fill(0); continue }
+    if (i === titleAt) { headingNumbers.push(null); out.push(line); continue }
     const h = /^(#{1,6})\s+(.*)$/.exec(t)
     if (h) {
       const depth = h[1]!.length - base

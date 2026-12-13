@@ -132,7 +132,7 @@ End`
     expect(d.filter((x) => !x.cls && !x.widget)).toHaveLength(0)
   })
 
-  it('does not opt concept notes into note numbering or citation replacement', () => {
+  it('leaves numbering and citations as source when the note preview is off', () => {
     const doc = '[@key]\n\n$$\\begin{equation}a=1 \\label{eq:a}\\end{equation}$$\n\nEnd'
     const d = previewDecorations(doc)
     expect(d.find((x) => x.widget?.tex)?.widget?.tex).toBe('\\begin{equation}a=1 \\label{eq:a}\\end{equation}')
