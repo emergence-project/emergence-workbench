@@ -1,8 +1,8 @@
 // 에이전트용 입구(mcp.ts)의 본문 도구 (명세 87): 논문 PDF 본문 읽기(read_paper_text, PR 2)와 모든 프로젝트의 노트 · 원고 · 일지 본문 찾기(search_text, PR 3).
-// mcp.ts에서 떼어 냄 (12/13, 구조 래칫). 앱 서버 API만 부르고 파일을 직접 읽지 않는다. 모두 읽기 도구다
+// mcp.ts에서 떼어 냄 (12/13, 구조 래칫). 앱 서버 API만 부르고 파일을 직접 읽지 않는다. 모두 읽기 도구다. project_status 요약의 정리 안 한 인용 줄(PR 4)도 여기 둔다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { PaperText } from '@rw/core/contract/papers'
+import { PaperText, type UnsummarizedCite } from '@rw/core/contract/papers'
 import { TextSearch } from '@rw/core/contract/search'
 import type { Text } from './mcp.js'
 
@@ -11,6 +11,12 @@ type Hints = { readonly readOnlyHint: boolean; readonly openWorldHint: false }
 
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const enc = encodeURIComponent
+
+/** project_status 요약에 붙이는 한 줄 (명세 87 PR 4): 「정리하지 않은 인용 N개」와 키 앞 10개 */
+export function unsummarizedLine(items: UnsummarizedCite[]): string {
+  const shown = items.slice(0, 10).map((i) => i.key).join(', ')
+  return `정리하지 않은 인용 ${items.length}개: ${shown}${items.length > 10 ? ' …' : ''} (문헌노트 papers/<키>.md나 개념노트 sources:로 정리)`
+}
 
 export function registerTextReads(server: McpServer, o: { get: (url: string) => Promise<Reply>; ro: Hints }): void {
   const { get, ro } = o

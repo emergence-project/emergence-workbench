@@ -3,6 +3,8 @@ import type { FastifyInstance } from 'fastify'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as C from '@rw/core/contract/research'
+import { UnsummarizedCites } from '@rw/core/contract/papers'
+import { conceptCiteKeys, unsummarizedCites } from '../citeSummary.js'
 import { replies } from '../contract.js'
 import { contentTypeOf, ensureMaterialsDir, fetchArxiv, listMaterials, materialPath, openWithSystem } from '../materials.js'
 import { WorkbenchError } from '../workbench.js'
@@ -11,6 +13,12 @@ import { t } from '../i18n.js'
 
 export function registerMaterials(app: FastifyInstance, ctx: RouteContext): void {
   const { opts, wbOf } = ctx
+  /** 노트 · 원고가 인용했지만 문헌노트도 개념노트 출처도 없는 논문 (명세 87) */
+  app.get<{ Params: { rid: string } }>('/api/researches/:rid/citations/unsummarized', replies(UnsummarizedCites), async (req): Promise<UnsummarizedCites> => {
+    const wb = wbOf(req.params.rid)
+    const lib = ctx.registry.libraryPath
+    return { items: unsummarizedCites(wb, lib, conceptCiteKeys(lib, ctx.conceptIndex())) }
+  })
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/materials', replies(C.MaterialList), async (req): Promise<C.MaterialList> => {
     const wb = wbOf(req.params.rid)
     const { bib, files } = listMaterials(wb.root, wb.readResearch().sources)

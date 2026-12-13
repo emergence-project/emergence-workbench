@@ -128,8 +128,14 @@ export type ArxivCandidates = z.infer<typeof ArxivCandidates>
 export type EprintSet = z.infer<typeof EprintSet>
 export type SetPaperProjectsBody = z.input<typeof SetPaperProjectsBody>
 export type SetPaperInterestsBody = z.input<typeof SetPaperInterestsBody>
+/** 프로젝트가 인용했지만 정리하지 않은 논문 (명세 87): 문헌노트 papers/<키>도, 그 논문을 sources로 둔 개념노트도 없는 것. files는 인용한 노트 파일(저장소 기준) */
+export const UnsummarizedCite = z.object({ key: z.string(), title: z.string().optional(), files: z.array(z.string()) }).strict()
+export const UnsummarizedCites = z.object({ items: z.array(UnsummarizedCite) }).strict()
+
 export type AddPaperBody = z.input<typeof AddPaperBody>
 export type PaperDriveHit = z.infer<typeof PaperDriveHit>
 export type PaperWebHit = z.infer<typeof PaperWebHit>
 export type PaperSearch = z.infer<typeof PaperSearch>
 export type SetPdfFoldersBody = z.input<typeof SetPdfFoldersBody>
+export type UnsummarizedCite = z.infer<typeof UnsummarizedCite>
+export type UnsummarizedCites = z.infer<typeof UnsummarizedCites>
