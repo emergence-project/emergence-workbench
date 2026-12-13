@@ -26,7 +26,8 @@
 - [ ] `AskFrame`(`AgentChatItems.tsx`): 답할 카드 다섯(허락 · 계획 · 시안 · 질문 · 피드백)의 틀.
 
 ### 3. 클래스만 있고 부품이 없는 것 (화면마다 손으로 짠다)
-- [ ] 설정 줄: `set-rows` 24곳 · `set-row` 14곳이 클래스를 직접 쓴다(`SetRow` 부품이 있는데도). `set-name` · `set-desc` · `set-h3`도 같다. 일부 규칙은 `feedback-agent.css`에 있다.
+- [~] 설정 줄: `set-rows` 24곳 · `set-row` 14곳이 클래스를 직접 쓴다(`SetRow` 부품이 있는데도). `set-name` · `set-desc` · `set-h3`도 같다. 일부 규칙은 `feedback-agent.css`에 있다.
+  - 12/13: 「이름 + 설명 + 값」 모양이 그대로인 19곳을 `SetRow`로 바꿨다(설정 화면 45장 바이트 같음). `ui`는 선택으로 했다(부위 이름이 없던 줄). 남은 15곳은 모양이 다르다: 이름 칸 없이 글만(백업 · 폰 주소 · 업데이트 내용), 이름 칸에 `style`(업데이트 파일 · 피드백), `ref`(구글 캘린더), 파일 줄(PDF 폴더), 기능 줄. 억지로 맞추지 않고 하나씩 본다.
 - [ ] 사이드바 머리줄: `rs-head` · `rs-name-t`(`frame.css`) 8곳.
 - [ ] 띠: `banner`(`block.css`) 28곳. `styles/parts/banner.css`가 따로 있다.
 - [ ] 창: `dialog` 15곳 · `overlay` 6곳 · `field` 25곳 · `error-text` 72곳(`dialogs.css`). `Dialog` 부품이 있는데도 직접 짠 창이 있다.

@@ -63,38 +63,25 @@ function AgentAuto() {
     {!s ? <p className="muted">{q.error?.message ?? t('설정을 읽는 중…', 'Reading settings…')}</p> :
     <div className="set-rows" data-ui="에이전트">
       {/* 질문과 지시를 따로 고른다 (10/28 23:07 피드백, 시안 9oUgyZaGXY74exRk9vUi17 3절) */}
-      <div className="set-row" data-ui="질문 처리">
-        <div>
-          <div className="set-name">{t('질문 처리', 'Questions')}</div>
-          <div className="set-desc">{t(`기록의 질문에 ${HERE.ko}의 Claude가 언제 답할지 고릅니다.`, `When Claude on ${HERE.en} answers questions in records.`)}</div>
-          {err && <div className="error-text">{err}</div>}
-        </div>
+      <SetRow ui="질문 처리" name={t('질문 처리', 'Questions')} desc={t(`기록의 질문에 ${HERE.ko}의 Claude가 언제 답할지 고릅니다.`, `When Claude on ${HERE.en} answers questions in records.`)} note={err && <div className="error-text">{err}</div>}>
         <Segmented small role="radiogroup" data-ui="고르기">
           {INSTRUCTION_MODES.map((m) => (
             <button key={m} role="radio" aria-checked={s.questions === m} className={s.questions === m ? 'on' : ''} onClick={() => save({ questions: m })}>{MODE[m]()}</button>
           ))}
         </Segmented>
-      </div>
-      <div className="set-row" data-ui="지시 처리">
-        <div>
-          <div className="set-name">{t('지시 처리', 'Instructions')}</div>
-          <div className="set-desc">{t(`기록의 지시를 ${HERE.ko}의 Claude가 언제 할지 고릅니다.`, `When Claude on ${HERE.en} carries out instructions in records.`)}</div>
-        </div>
+      </SetRow>
+      <SetRow ui="지시 처리" name={t('지시 처리', 'Instructions')} desc={t(`기록의 지시를 ${HERE.ko}의 Claude가 언제 할지 고릅니다.`, `When Claude on ${HERE.en} carries out instructions in records.`)}>
         <Segmented small role="radiogroup" data-ui="고르기">
           {INSTRUCTION_MODES.map((m) => (
             <button key={m} role="radio" aria-checked={s.instructions === m} className={s.instructions === m ? 'on' : ''} onClick={() => save({ instructions: m })}>{MODE[m]()}</button>
           ))}
         </Segmented>
-      </div>
-      {(s.instructions === 'daily' || s.questions === 'daily') && <div className="set-row" data-ui="지시 처리 시각">
-        <div>
-          <div className="set-name">{t('시각', 'Time')}</div>
-          <div className="set-desc">{t('하루 한 번으로 고른 것을 이 시각에 합니다.', 'What is set to once a day runs at this time.')}</div>
-        </div>
+      </SetRow>
+      {(s.instructions === 'daily' || s.questions === 'daily') && <SetRow ui="지시 처리 시각" name={t('시각', 'Time')} desc={t('하루 한 번으로 고른 것을 이 시각에 합니다.', 'What is set to once a day runs at this time.')}>
         <Select className="set-select" value={s.at} aria-label={t('시각', 'Time')} onChange={(e) => save({ at: e.target.value })}>
           {INSTRUCTION_HOURS.map((h) => <option key={h} value={h}>{h}</option>)}
         </Select>
-      </div>}
+      </SetRow>}
       <AutoReview s={s} save={save} />
       <AppFeedback s={s} save={save} />
     </div>}
@@ -146,24 +133,19 @@ function AgentNotify() {
   return (<>
     <h3 className="set-h3">{t('알림', 'Notifications')}</h3>
     <div className="set-rows">
-      <div className="set-row" data-ui="대화 알림">
-        <div>
-          <div className="set-name">{t('대화 알림', 'Conversation alerts')}</div>
-          <div className="set-desc">{t('에이전트가 답을 마치거나 나를 기다리면 맥 알림을 띄웁니다.', 'A Mac notification when an agent finishes or waits for you.')}</div>
+      <SetRow ui="대화 알림" name={t('대화 알림', 'Conversation alerts')} desc={t('에이전트가 답을 마치거나 나를 기다리면 맥 알림을 띄웁니다.', 'A Mac notification when an agent finishes or waits for you.')}
+        note={<>
           {(on || admin && fb) && perm === 'denied' && <div className="error-text">{t('브라우저가 이 앱의 알림을 막았습니다. 주소 입력란 왼쪽의 사이트 설정에서 알림을 허락하세요.', 'The browser blocks notifications for this app. Allow them in the site settings left of the address bar.')}</div>}
           {(on || admin && fb) && perm === 'none' && <div className="muted">{t('이 브라우저는 알림을 띄우지 못합니다.', 'This browser cannot show notifications.')}</div>}
-        </div>
+        </>}
+      >
         {/* 켬 · 끔이라 스위치 (11/29 결정 안 A) */}
         <Switch on={on} label={t('대화 알림', 'Conversation alerts')} onChange={pick} />
-      </div>
+      </SetRow>
       {/* 10/31 시안 7절: 새로 확인 필요가 된 피드백 항목마다 한 번. 처리 답을 받는 관리자 앱에서만 (admin.ts) */}
-      {admin && <div className="set-row" data-ui="피드백 알림">
-        <div>
-          <div className="set-name">{t('피드백 알림', 'Feedback alerts')}</div>
-          <div className="set-desc">{t('피드백이 새로 「확인 필요」가 되면 맥 알림을 띄웁니다.', 'A Mac notification when feedback newly needs your review.')}</div>
-        </div>
+      {admin && <SetRow ui="피드백 알림" name={t('피드백 알림', 'Feedback alerts')} desc={t('피드백이 새로 「확인 필요」가 되면 맥 알림을 띄웁니다.', 'A Mac notification when feedback newly needs your review.')}>
         <Switch on={fb} label={t('피드백 알림', 'Feedback alerts')} onChange={pickFb} />
-      </div>}
+      </SetRow>}
     </div>
   </>)
 }
@@ -193,40 +175,24 @@ function AppFeedback({ s, save }: { s: Settings; save(patch: AgentSettingsBody):
     <div className="set-group-h">{t('앱 피드백', 'App feedback')}</div>
     <div className="set-group" data-ui="앱 피드백">
       {s.place && <p className={`ag-group-note ${s.place.error ? 'error-text' : 'set-desc'}`} data-ui="피드백 처리 서버">{s.place.error ?? t(`맡기기 · 합치기 · 한도는 서버(${s.place.server})의 값입니다.`, `Hand off, Merge and the limit are the server's (${s.place.server}) values.`)}</p>}
-      <div className="set-row" data-ui="피드백 맡기기">
-        <div>
-          <div className="set-name">{t('맡기기', 'Hand off')}</div>
-          <div className="set-desc">{t('에이전트 차례인 피드백을 Claude가 언제 맡을지 고릅니다.', 'When Claude takes feedback that is the agent\'s turn.')}</div>
-        </div>
+      <SetRow ui="피드백 맡기기" name={t('맡기기', 'Hand off')} desc={t('에이전트 차례인 피드백을 Claude가 언제 맡을지 고릅니다.', 'When Claude takes feedback that is the agent\'s turn.')}>
         <Segmented small role="radiogroup" data-ui="고르기">
           {FEEDBACK_PICKS.map((m) => <button key={m} role="radio" aria-checked={s.feedback === m} className={s.feedback === m ? 'on' : ''} disabled={away} onClick={() => save({ feedback: m })}>{PICK[m]()}</button>)}
         </Segmented>
-      </div>
-      <div className="set-row" data-ui="클라우드 피드백 처리">
-        <div>
-          <div className="set-name">{t('클라우드에서 처리', 'Handle in the cloud')}</div>
-          <div className="set-desc">{t('claude.ai의 정기 작업이 밤마다 한 번 처리합니다.', 'A scheduled task on claude.ai handles it once a night.')}</div>
-        </div>
+      </SetRow>
+      <SetRow ui="클라우드 피드백 처리" name={t('클라우드에서 처리', 'Handle in the cloud')} desc={t('claude.ai의 정기 작업이 밤마다 한 번 처리합니다.', 'A scheduled task on claude.ai handles it once a night.')}>
         <Switch on={cloudOn} label={t('클라우드에서 처리', 'Handle in the cloud')} disabled={!cloud.data || setCloud.isPending} onChange={(on) => setCloud.mutate(on)} />
-      </div>
-      <div className="set-row" data-ui="피드백 합치기">
-        <div>
-          <div className="set-name">{t('합치기', 'Merge')}</div>
-          <div className="set-desc">{t('맡은 대화의 PR을 언제 합칠지 고릅니다.', 'When the conversation\'s PR is merged.')}</div>
-        </div>
+      </SetRow>
+      <SetRow ui="피드백 합치기" name={t('합치기', 'Merge')} desc={t('맡은 대화의 PR을 언제 합칠지 고릅니다.', 'When the conversation\'s PR is merged.')}>
         <Segmented small role="radiogroup" data-ui="고르기">
           {FEEDBACK_MERGES.map((m) => <button key={m} role="radio" aria-checked={s.merge === m} className={s.merge === m ? 'on' : ''} disabled={away} onClick={() => save({ merge: m })}>{MERGE[m]()}</button>)}
         </Segmented>
-      </div>
-      <div className="set-row" data-ui="피드백 한도">
-        <div>
-          <div className="set-name">{t('한 차례 한도', 'Time limit per turn')}</div>
-          <div className="set-desc">{t('피드백 처리 대화가 한 차례에 이 시간을 넘으면 멈춥니다. 다른 대화에는 한도가 없습니다.', 'A feedback conversation stops when one turn runs past this. Other conversations have no limit.')}</div>
-        </div>
+      </SetRow>
+      <SetRow ui="피드백 한도" name={t('한 차례 한도', 'Time limit per turn')} desc={t('피드백 처리 대화가 한 차례에 이 시간을 넘으면 멈춥니다. 다른 대화에는 한도가 없습니다.', 'A feedback conversation stops when one turn runs past this. Other conversations have no limit.')}>
         <Select className="set-select" value={s.minutes} aria-label={t('한 차례 한도', 'Time limit per turn')} disabled={away} onChange={(e) => save({ minutes: Number(e.target.value) })}>
           {FEEDBACK_MINUTES.map((m) => <option key={m} value={m}>{t(`${m}분`, `${m} min`)}</option>)}
         </Select>
-      </div>
+      </SetRow>
     </div>
   </>)
 }

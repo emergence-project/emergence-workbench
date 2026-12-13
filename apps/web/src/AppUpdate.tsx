@@ -9,6 +9,7 @@ import { josa, plural, t } from './i18n'
 import { Icon } from './icons'
 import { stuckSinceLine, stuckUpdate, type StuckUpdate } from './updateStuck'
 import { Button, TextButton } from './parts/Button'
+import { SetRow } from './parts/SetRow'
 
 /** 피드백 처리 상태의 화면 이름 (값은 status.yaml 그대로) */
 const STATE_TEXT: Record<string, string> = { 반영: t('반영', 'Applied'), 답변: t('답변', 'Answered'), 보류: t('보류', 'On hold'), 승인: t('승인', 'Approved'), 거절: t('거절', 'Declined'), '확인 필요': t('질의', 'Asked'), 동의: t('동의', 'Agreed'), 나중에: t('추후', 'Later') }
@@ -370,18 +371,16 @@ export function AppUpdate() {
 
   return (
     <div className="set-rows" data-ui="앱 업데이트">
-      <div className="set-row">
-        <div>
-          <div className="set-name">{line}</div>
-          <div className="set-desc">
+      <SetRow name={<>{line}</>}
+        desc={<>
             {status ? `${t('지금 커밋', 'Current commit')} ${short(status.running)}${status.upstream ? ` · ${status.branch} ← ${status.upstream}` : ''}` : ''}
             {status?.blocked && <div className="error-text">{status.blocked}</div>}
             {since && <div data-ui="업데이트 막힌 때">{status?.blockedLong && <><span className="turn-dot" role="img" aria-label={t('답할 것', 'To answer')} />{' '}</>}{since}</div>}
             {message && <div>{message}</div>}
             {failed && <div className="error-text">{failed}</div>}
             {error && <div className="error-text">{error}</div>}
-          </div>
-        </div>
+        </>}
+      >
         <div style={{ display: 'flex', gap: 'var(--sp-2)' }}>
           <Button disabled={busy} onClick={() => void checkAppUpdate()}>{t('다시 확인', 'Check again')}</Button>
           {status?.waitingAgents !== undefined
@@ -391,7 +390,7 @@ export function AppUpdate() {
               ? <Button primary onClick={() => location.reload()}>{t('새로 고침', 'Reload')}</Button>
               : <Button primary disabled={busy || !canUpdate(status)} onClick={() => void runAppUpdate()}>{t('업데이트하고 다시 시작', 'Update and restart')}</Button>}
         </div>
-      </div>
+      </SetRow>
       {by && by.total > 3 && (
         <div className="set-row" data-ui="업데이트 막는 파일">
           <div style={{ minWidth: 0 }}>
