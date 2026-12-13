@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ListArea } from './ListArea'
+import { ListArea } from './parts/ListArea'
 import { api, type FeedbackItem } from './api'
 import { REPLY } from './feedbackTags'
 import { feedbackConversation } from './feedbackThread'

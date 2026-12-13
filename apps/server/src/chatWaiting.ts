@@ -21,7 +21,7 @@ export function waitingOf(items: readonly ChatItem[], { wait, asks }: { wait?: C
       // 시안 카드와 허락 · 계획 카드가 함께 열려 있으면 행의 wait가 고른 쪽 (agentChatsBase.ts rowOf)
       if (it.kind !== 'ask' || it.answer || (wait === 'mockup') !== !!it.mockup) continue
       const text = cut(oneLine(it.plan !== undefined ? firstLine(it.plan) : it.mockup ? it.mockup.files.join(' · ') : firstLine(it.summary)))
-      return text ? { kind: it.mockup ? 'mockup' : it.plan !== undefined ? 'plan' : 'ask', text } : undefined
+      return text ? { kind: it.mockup ? 'mockup' : it.plan !== undefined ? 'plan' : it.questions ? 'question' : 'ask', text } : undefined
     }
     return undefined
   }

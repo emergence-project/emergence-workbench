@@ -10,6 +10,7 @@ import { frontMatter, stripFrontMatter, topicKey } from '@rw/core'
 import type { KnowledgeInfo, KnowledgeReview, KnowledgeTopic } from '@rw/core/contract/knowledge'
 import type { LibraryUse as KnowledgeUse } from '@rw/core/contract/library'
 import { isInside } from './fsutil.js'
+import { conceptFileFor } from './conceptFiles.js'
 
 /**
  * 지식 — 저장 위치(Study · 개념노트 · 문헌노트 · Topic Review)를 가리지 않고 주제 하나로 모은 색인. 모두 읽기만 한다.
@@ -188,7 +189,7 @@ export function buildKnowledge(src: KnowledgeSources): KnowledgeInfo {
   // 3. 개념노트 (Markdown 개념노트는 머리말의 별칭·분류와 본문의 [[링크]]·[@인용]도 쓴다)
   const conceptNames = new Map<KnowledgeTopic, string[]>()
   for (const n of src.notes.filter((x) => x.kind === 'concept')) {
-    const md = n.format === 'md' && src.library ? (src.markdown ? src.markdown.get(n.id) ?? null : parseMd(path.join(src.library, 'concepts', `${n.id}.md`))) : null
+    const md = n.format === 'md' && src.library ? (src.markdown ? src.markdown.get(n.id) ?? null : parseMd(conceptFileFor(src.library, n.id))) : null
     const aliases = md && Array.isArray(md.fm.aliases) ? md.fm.aliases.filter((a): a is string => typeof a === 'string') : []
     const fromStudy = n.study ? topicKey(path.basename(n.study, '.md')) : ''
     const key = (fromStudy && byKey.has(fromStudy) ? fromStudy : [n.title, ...aliases].map((x) => alias.get(topicKey(x))).find(Boolean)) ?? (topicKey(n.title) || `concept-${n.id}`)

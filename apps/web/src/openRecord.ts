@@ -1,4 +1,4 @@
-import { LIBRARY_RID } from '@rw/core'
+import { LIBRARY_RID, conceptOfRecord } from '@rw/core'
 import type { RecordHit } from './api'
 import { openRecordsSidebar, revealComment } from './commentStore'
 import { revealArchived } from './RecordArchive'
@@ -14,7 +14,8 @@ export function openRecord(r: RecordHit) {
   // 오른쪽 기록 칸은 옮겨 간 화면에서 연다 (지금 화면에서 열면 홈의 에이전트 칸이 열린다)
   afterNavigation(() => openRecordsSidebar())
   // 지식 라이브러리: 개념노트 기록은 지식, 논문 기록은 그 논문(원본 <키>.pdf, 11/29)
-  if (r.rid === LIBRARY_RID) go(r.target.startsWith('concept-') ? { page: 'library', topic: r.target.slice('concept-'.length) }
+  const concept = conceptOfRecord(r.target, r.source)
+  if (r.rid === LIBRARY_RID) go(concept ? { page: 'library', topic: concept }
     : r.target.startsWith('paper-') ? { page: 'shelf', open: r.source?.replace(/\.pdf$/i, '') ?? r.target.slice('paper-'.length) } : { page: 'library' })
   else goRecordPlace(r.rid, r)
   if (r.archived) revealArchived(r.rid, r.target, r.id)

@@ -10,6 +10,8 @@
 .ov-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3); overflow: hidden; }
 .ov-scroll.open { overflow-y: auto; overscroll-behavior: contain; } /* 위젯 끝에서 페이지로 넘기지 않는다 (12/6) */
 .ov-note-list { flex: none; }
+/* 펼쳐 늘어난 주제 · 노트 위젯 (parts .is-grown, 12/12 22:44 피드백): 칸 안에서 굴리지 않고 다 보인다 */
+.wg-item.is-grown .ov-widget, .wg-item.is-grown .ov-scroll.open { flex: none; overflow: visible; }
 /* 줄의 hover 배경은 좌우로 8px 나가므로(.now-row margin) 자르는 상자도 그만큼 넓힌다 */
 .now-list-wrap.wg-fit { margin-inline: calc(-1 * var(--sp-2)); padding-inline: var(--sp-2); }
 .main-empty { min-width: 0; }

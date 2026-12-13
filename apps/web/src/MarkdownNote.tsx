@@ -13,7 +13,7 @@ import { loadCitedBib } from './citedBib'
 import type { RenderOptions } from './ObsidianMarkdown'
 import { NoteMarkdown } from './NoteMarkdown'
 import { go } from './router'
-import { NoteAsk, type CommentTarget } from './Comments'
+import { NoteAsk, type CommentTarget, type TextFound } from './Comments'
 import { askConfirm } from './askText'
 import { t } from './i18n'
 import { frontMatterEnd } from '@rw/core'
@@ -98,7 +98,7 @@ export function followLink(rid: string, e: React.MouseEvent): void {
  * editing은 바깥이 가진다 (노트 머리줄의 고치기).
  * view·onDraft를 주면 노트 머리줄이 보기를 바꾸고 고칠 때마다 파일 전체를 받아 저절로 저장한다 (10/5 노트 머리줄 "편집 완료").
  */
-export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, file, target, view, onDraft, tocOwner }: {
+export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, file, target, view, onDraft, tocOwner, found }: {
   rid: string; text: string; rapi: ResearchApi; kind: 'note' | 'aux'; editing: boolean
   /** 글을 골라 남기는 질문의 대상 (Comments.tsx) */
   target?: CommentTarget | null
@@ -115,6 +115,8 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   onDraft?(full: string): void
   /** 이 노트가 지금 칸에서 보이면 그 탭 key: 왼쪽 사이드바 맨 아래 절 목차에 알린다 */
   tocOwner?: string | null
+  /** 본문 찾기로 연 줄 (읽기 화면에서 그 자리로 내려 찾는 말을 잠깐 칠한다) */
+  found?: TextFound
 }) {
   const start = frontMatterEnd(text)
   const body = text.slice(start)
@@ -152,7 +154,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     <div ref={scroller} className="scroll md-note-read" onClick={(e) => followLink(rid, e)} data-ui="노트 본문">
       {head}
       <div className="page-body cn-body md-note-body">
-        {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start}><NoteMarkdown text={body} options={options} asset={asset} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
+        {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={options} asset={asset} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
         {file && <NoteSuggestions rid={rid} file={file} body={scroller} />}
         {footer}
       </div>

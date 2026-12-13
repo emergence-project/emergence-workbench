@@ -3,7 +3,7 @@ import { api, ConflictError, LIMITS, type ProjectColor, type ResearchApi, type R
 import { CardEditDialog } from './CardEditDialog'
 import { CardImageField, CardImagePicker } from './CardImagePicker'
 import { ProjectCard } from './HomePage'
-import { ListArea } from './ListArea'
+import { ListArea } from './parts/ListArea'
 import { isDialogHostDisplayed } from './dialogVisibility'
 import { autoProjectColor, PROJECT_COLOR_HEX, PROJECT_COLOR_LABEL, projectColor } from './format'
 import { projectTextState, readProjectEditSnapshot } from './projectEdit'

@@ -4,7 +4,7 @@ import { problemsApi, PROBLEM_LIMIT, type Attempt, type BasisReview, type ClaimS
 import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { ANSWER_NAME, objOf, SIDE_NAME, SideTag, TargetSelect } from './problemNames'
-import { ListArea } from './ListArea'
+import { ListArea } from './parts/ListArea'
 import { Segmented } from './parts/Segmented'
 import { Button } from './parts/Button'
 

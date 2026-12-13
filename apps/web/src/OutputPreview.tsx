@@ -24,7 +24,7 @@ export function tableOf(text: string, ext: string, rows = 9, cols = 6): string[]
 }
 
 /** 글 미리보기: 마크다운이면 첫 제목을 굵게, 나머지는 문단 몇 개 */
-function Sheet({ text }: { text: string }) {
+function TextSheet({ text }: { text: string }) {
   const lines = text.split(/\r?\n/).filter((l) => l.trim()).slice(0, 14)
   return <div className="out-sheet">{lines.map((l, i) => /^#{1,6}\s/.test(l)
     ? <b key={i}>{l.replace(/^#{1,6}\s+/, '')}</b>
@@ -47,12 +47,12 @@ export function OutputPreview({ rid, o }: { rid: string; o: OutputPreviewData })
   if (o.missing || o.preview === 'none') return <div className="out-pv out-pv-none"><span className="out-pv-ico" aria-hidden>{Icon.outputs}</span><span>{o.missing ? t('파일이 폴더에 없음', 'File missing from the folder') : t('미리보기 없음', 'No preview')}</span></div>
   if (o.preview === 'image') return <div className="out-pv out-pv-img"><img src={url} alt="" loading="lazy" draggable={false} /></div>
   // 웹 쪽(시안)은 틀을 띄우지 않고 앞부분의 글만 줄인 창 모양으로 (스크립트 · 바깥 요청 없이). 실제 모양은 「열기」로
-  if (o.preview === 'html') return <div className="out-pv out-pv-doc"><div className="out-page"><span className="out-page-bar" aria-hidden><i /><i /><i /></span><Sheet text={pageText(o.text ?? '')} /></div></div>
+  if (o.preview === 'html') return <div className="out-pv out-pv-doc"><div className="out-page"><span className="out-page-bar" aria-hidden><i /><i /><i /></span><TextSheet text={pageText(o.text ?? '')} /></div></div>
   if (o.preview === 'table') {
     const rows = tableOf(o.text ?? '', o.ext)
     return <div className="out-pv out-pv-doc"><div className="out-table"><table><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => i === 0 ? <th key={j}>{c}</th> : <td key={j}>{c}</td>)}</tr>)}</tbody></table></div></div>
   }
-  return <div className="out-pv out-pv-doc"><Sheet text={o.text ?? ''} /></div>
+  return <div className="out-pv out-pv-doc"><TextSheet text={o.text ?? ''} /></div>
 }
 
 /** 판을 건넨 이: 「나」(폴더에서 고친 판) 또는 대화(이름은 툴팁) */

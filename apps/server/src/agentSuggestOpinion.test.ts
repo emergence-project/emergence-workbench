@@ -180,7 +180,7 @@ describe('제안에 의견 보내기', () => {
     expect(res.json().file.target).toBe('concept-rough')
     await vi.waitFor(async () => expect((await one('다섯 색이면 늘 됨.', 'library')).after).toBe('다섯 색이면 언제나 칠할 수 있다.'))
     await idle('다섯 색이면 늘 됨.', 'library')
-    const rec = fs.readFileSync(path.join(lib, 'workbench/comments/concept-rough.md'), 'utf8')
+    const rec = fs.readFileSync(path.join(lib, '.workbench/comments/concept-rough.md'), 'utf8')
     expect(rec).toContain('한국어로')
     expect(rec).toContain('제안을 새 글로 바꿨습니다')
     expect(fs.readFileSync(path.join(lib, 'concepts', 'rough.md'), 'utf8')).toContain('다섯 색이면 늘 됨.')

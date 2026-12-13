@@ -18,6 +18,13 @@ describe('라이브러리 파일 갈래', () => {
     expect(libraryPart(lib, path.join(lib, 'papers.yaml'))).toBe('papers')
     expect(libraryPart(lib, path.join(lib, 'papers/x.tex'))).toBe('papers')
   })
+  it('기록은 점 폴더 .workbench/comments와 옛 자리 workbench/comments (명세 86)', () => {
+    expect(libraryPart(lib, path.join(lib, '.workbench/comments/concept-a.md'))).toBe('records')
+    expect(libraryPart(lib, path.join(lib, 'workbench/comments/concept-a.md'))).toBe('records')
+    expect(libraryPart(lib, path.join(lib, '.workbench/comments/.migrated/x.md'))).toBeNull()
+    expect(libraryPart(lib, path.join(lib, '.workbench/log/2026-12.md'))).toBeNull()
+    expect(libraryPart(lib, path.join(lib, '.obsidian/workspace.json'))).toBeNull()
+  })
   it('숨김 파일, .git, 서식, 라이브러리 밖은 알리지 않는다', () => {
     expect(libraryPart(lib, path.join(lib, '.git/index'))).toBeNull()
     expect(libraryPart(lib, path.join(lib, 'concepts/.a.md.swp'))).toBeNull()

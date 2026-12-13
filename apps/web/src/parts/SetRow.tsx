@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
  * 왼쪽 이름 + 한 줄 설명, 오른쪽 값. 긴 설명은 소개 › 설정에 두고 여기에는 한 줄만 (.agents/design/design-system.md 6절).
  * `ui` is the feedback part name (data-ui, kept Korean); `name` is what the screen shows.
  */
-export function SetRow({ ui, item, name, desc, note, children, className }: { ui: string; item?: string; name: ReactNode; desc?: ReactNode; note?: ReactNode; children?: ReactNode; className?: string }) {
+export function SetRow({ ui, item, name, desc, note, children, className }: { ui?: string; item?: string; name: ReactNode; desc?: ReactNode; note?: ReactNode; children?: ReactNode; className?: string }) {
   return (
     <div className={`set-row${className ? ` ${className}` : ''}`} data-ui={ui} data-ui-item={item}>
       <div>

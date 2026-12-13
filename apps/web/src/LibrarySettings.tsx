@@ -6,6 +6,7 @@ import { plural, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
 import { SetRow } from './parts/SetRow'
 import { Button } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 export const LIBRARY_SECTIONS = [
   { id: 'library-folder', label: t('라이브러리 폴더', 'Library folder') },
@@ -47,7 +48,7 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
 
   return (
     <div className="library-settings" data-ui="라이브러리 관리 묶음">
-      {errors.map((error) => <div key={error} className="banner danger">{error}</div>)}
+      {errors.map((error) => <Banner key={error} danger>{error}</Banner>)}
       {/* 절마다 설명 한 줄 + 줄 카드 (11/29 결정 안 A: 설정의 절은 모두 「이름 + 한 줄 설명 + 값」 줄 카드) */}
       <section id="library-folder" data-ui="라이브러리 폴더">
         <div className="sec-head"><h2>{t('라이브러리 폴더', 'Library folder')}</h2></div>

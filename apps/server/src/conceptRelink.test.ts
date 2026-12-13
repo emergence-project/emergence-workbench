@@ -91,10 +91,11 @@ describe('없는 개념노트 API', () => {
     expect(out).toMatchObject({ title: 'Kempe chain', changed: ['coloring', 'planar'], locked: ['frozen'], unchanged: [], failed: [] })
     expect(fs.readFileSync(file('frozen'), 'utf8')).toBe(original.frozen)
     const planar = fs.readFileSync(file('planar'), 'utf8')
-    expect(planar).toContain('[[Kempe chain|Kempe recoloring]] step and [[Kempe chain|that move]] and [[Kempe chain#Proof|Kempe recoloring]].')
+    // 링크는 파일 이름으로 잇는다 (명세 86 PR 3)
+    expect(planar).toContain('[[kempe-chain-md|Kempe recoloring]] step and [[kempe-chain-md|that move]] and [[kempe-chain-md#Proof|Kempe recoloring]].')
     expect(YAML.parse(planar.split('---\n')[1]!).checked.hash).toBe(YAML.parse(original.planar.split('---\n')[1]!).checked.hash)
     expect((await app.inject({ url: '/api/concepts/planar' })).json().checked).toBe('changed')
-    expect(fs.readFileSync(file('coloring'), 'utf8')).toContain('- Kempe chain\n')
+    expect(fs.readFileSync(file('coloring'), 'utf8')).toContain('- kempe-chain-md\n')
     // 프로젝트 노트는 그대로라 아직 가리킨다
     expect((await missing('Kempe recoloring')).projectNotes).toBe(1)
     expect((await missing('Kempe recoloring')).concepts.map((c) => c.id)).toEqual(['frozen'])
@@ -111,9 +112,9 @@ describe('없는 개념노트 API', () => {
 
   it('없는 노트로는 바꾸지 않고, 그 사이 그 이름의 노트가 생겼으면 409', async () => {
     const m = await missing('Other ghost')
-    // 링크로 쓸 수 없는 제목 · 메모 파일은 받지 않는다
-    note('odd', { title: 'A|B' }, LONG)
-    expect((await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Other ghost', to: 'odd', notes: hashes(m) } })).statusCode).toBe(400)
+    // 링크로 쓸 수 없는 파일 이름 · 메모 파일은 받지 않는다
+    note('A#B', { title: 'Odd' }, LONG)
+    expect((await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Other ghost', to: 'concepts/A#B', notes: hashes(m) } })).statusCode).toBe(400)
     expect((await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Other ghost', to: 'planar', notes: { 'planar.memo': 'x' } } })).statusCode).toBe(400)
     expect((await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Other ghost', to: 'no-such', notes: hashes(m) } })).statusCode).toBe(404)
     note('ghost', { title: 'Other ghost' }, LONG)
@@ -139,7 +140,7 @@ describe('제목 바꾸기 (명세 58)', () => {
     // 옛 이름이 그 노트 자신의 별칭이라 바꾸기가 된다
     const out = await app.inject({ method: 'POST', url: '/api/concepts/relink', payload: { from: 'Euler number', to: 'euler', notes: hashes(m) } })
     expect(out.statusCode).toBe(200)
-    expect(fs.readFileSync(file('uses-euler'), 'utf8')).toContain('[[Euler characteristic|Euler number]] and [[Euler characteristic#Proof|the proof]]')
+    expect(fs.readFileSync(file('uses-euler'), 'utf8')).toContain('[[euler|Euler number]] and [[euler#Proof|the proof]]')
   })
 
   it('별칭이던 이름을 제목으로 올리면 별칭에서 빼고, 다른 노트의 이름 · 잠긴 노트 · 링크에 못 쓰는 글자는 거절한다', async () => {

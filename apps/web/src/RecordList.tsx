@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { SendBox } from './SendArea'
+import { SendBox } from './parts/SendArea'
 import { LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, commentsApi, type ChatRow, type CommentEntry, type CommentKind, type RecordFile } from './api'
 import { askClaude, askErrors, asking, askKey, useAskTick, useSlot } from './Comments'
@@ -9,11 +9,11 @@ import { MemoText } from './memo'
 import { RepoPathContext } from './repoPaths'
 import { Icon } from './icons'
 import { askConfirm } from './askText'
-import { ListArea } from './ListArea'
+import { ListArea } from './parts/ListArea'
 import { go } from './router'
 import { filterByStatus, filterRecords, hasNewAnswer, isAgentAskTurn, isTalkKind, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
 import { kindLabel, recordTitleLabel, stateLabel } from './recordLabels'
-import { SayCard } from './Conversation'
+import { SayCard } from './parts/Conversation'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
 import { chooseRecordFilter } from './workRecords'
@@ -32,6 +32,7 @@ import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { recordLocks } from './recordLocks'
+import { Banner } from './parts/Banner'
 
 /** 붙은 곳의 이름과 툴팁 (주면 줄 번호 대신). 없으면 줄 · 쪽 번호 */
 export type RecordPlaceOf = (c: CommentEntry) => { label: string; tip: string } | undefined
@@ -77,7 +78,7 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
   const chatOf = (id: string) => chats?.find((x) => x.record?.target === file.target && x.record.id === id)
   const askError = (suppliedItems ?? file.comments).map((c) => askErrors.get(askKey(rid, file.target, c.id))).find(Boolean)
   return <>
-    {(error ?? askError) && <div className="banner danger" role="alert">{error ?? askError}</div>}
+    {(error ?? askError) && <Banner danger>{error ?? askError}</Banner>}
     {!items.length && suppliedItems === undefined && <Empty className="records-empty">{kindItems.length && status ? (status === '완료' ? t('완료한 기록이 없습니다.', 'No done records.') : t('진행 중인 기록이 없습니다.', 'No records in progress.'))
       : filter === '전체' ? t('아직 기록이 없습니다. 아래에서 적어 보세요.', 'No records yet. Write one below.') : t(`${filter} 기록이 없습니다.`, `No ${kindLabel(filter).toLowerCase()} records.`)}</Empty>}
     {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} chat={chatOf(c.id)}

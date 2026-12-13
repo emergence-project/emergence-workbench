@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 const USE: Record<string, string> = {
   btn: 'Button', 'icon-btn': 'IconButton', a: 'TextButton', tag: 'Tag · TagButton', empty: 'Empty · EmptyBox',
   segmented: 'Segmented · SegmentedInline', 'mini-select': 'Select mini', 'rs-select': 'Select',
-  'pf-box': 'FindBox', 'lt-table': 'ListTable', 'add-row': 'AddRow', 'card-grid': 'CardGrid',
+  'pf-box': 'FindBox', 'lt-table': 'ListTable', 'add-row': 'AddRow', 'card-grid': 'CardGrid', banner: 'Banner',
 }
 const SRC = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 

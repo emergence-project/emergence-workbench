@@ -8,9 +8,10 @@ import type { LibraryNote } from './libraryNotes.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { CONCEPTS_DIR, MEMO_SUFFIX, checkStateOf, EMPTY_NOTE, hasSource, inlineCites, metaOf, splitFrontmatter, unfinishedReasons } from './conceptNotes.js'
+import { checkStateOf, EMPTY_NOTE, hasSource, inlineCites, metaOf, splitFrontmatter, unfinishedReasons } from './conceptNotes.js'
 import { parseBib } from './materials.js'
-import { looseTopicKey } from '@rw/core'
+import { conceptBaseName, looseTopicKey } from '@rw/core'
+import { scanConceptFiles } from './conceptFiles.js'
 import { firstSentence, parseKnowledgeMarkdown, topicKey, wikiTargets, type Parsed } from './knowledge.js'
 
 /**
@@ -67,7 +68,8 @@ export interface ListQuery {
 // 10: 인용 키(cites) — bib에 없는 키 점검 (2026-10-08)
 // 11: 한 줄 요약(summary) — 없는 개념노트 화면의 「비슷한 노트」 (2026-11-30)
 // 12: 이름 key가 기호 · 그리스 문자를 남김(core topicKey, 명세 54), 제안용 느슨한 key(names.loose) (2026-12-11)
-const SCHEMA = 12
+// 13: 노트 id가 라이브러리 안 경로 (하위 폴더 · 한글 · 공백 이름도 노트, 명세 86). 파일 이름 이름(rank 2)은 경로의 마지막 칸 (2026-12-12)
+const SCHEMA = 13
 
 export class ConceptIndex {
   readonly db: DatabaseSync // 색인 밖의 읽기 질의(conceptBrief의 같은 이름)도 쓴다
@@ -79,6 +81,9 @@ export class ConceptIndex {
   private treeHash: string | undefined
   /** 마지막으로 읽은 references.bib의 고친 때·크기 (없으면 'none') */
   private bibStamp: string | undefined
+
+  /** 라이브러리 안에 있어도 노트로 읽지 않을 폴더 (등록한 프로젝트 폴더, app.ts) */
+  skipDirs: () => readonly string[] = () => []
 
   constructor(readonly lib: string, dbFile = ':memory:') {
     if (dbFile !== ':memory:') fs.mkdirSync(path.dirname(dbFile), { recursive: true })
@@ -142,7 +147,7 @@ export class ConceptIndex {
   }
 
   /** 동기 소비자도 같은 갱신 구현을 쓴다. 바뀐 파일만, force가 아니면 1초에 한 번까지. */
-  /** 이름 규칙에 맞지 않아 색인이 건너뛴 개념노트 파일 이름 (concepts/ 안, 이름순) */
+  /** 노트처럼 보이지만 색인이 건너뛴 .md 파일 (라이브러리 안 경로, 이름순): 이름이 id가 될 수 없거나 같은 id의 다른 파일이 있다 */
   unreadFiles(): string[] { this.refresh(); return [...this.unread] }
 
   refresh(force = false): { read: number; removed: number } {
@@ -161,19 +166,15 @@ export class ConceptIndex {
     if (!treeChanged && !force && now - this.lastRefresh < REFRESH_MS) return { read: 0, removed: 0 }
     this.lastRefresh = now
     this.refreshBib()
-    const dir = path.join(this.lib, CONCEPTS_DIR)
-    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.md') && !f.endsWith(MEMO_SUFFIX) && !f.startsWith('.') && f !== 'README.md') : []
+    const scan = scanConceptFiles(this.lib, this.skipDirs())
     const known = new Map((this.db.prepare('SELECT id, mtime, size FROM notes').all() as { id: string; mtime: number; size: number }[]).map((r) => [r.id, r]))
     const seen = new Set<string>()
-    const unread: string[] = []
+    const unread = scan.unread
     const changed: { id: string; file: string; mtime: number; size: number }[] = []
     let scanned = 0
-    for (const f of files) {
+    for (const { id, file } of scan.notes) {
       if (++scanned % 100 === 0) yield
-      const id = f.slice(0, -3)
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)) { unread.push(f); continue }
       seen.add(id)
-      const file = path.join(dir, f)
       let st: fs.Stats
       try { st = fs.statSync(file) } catch { continue }
       const k = known.get(id)
@@ -215,7 +216,7 @@ export class ConceptIndex {
         try { raw = fs.readFileSync(c.file, 'utf8') } catch { continue }
         if (known.has(c.id)) for (const d of del) d.run(c.id)
         const { fm, body } = splitFrontmatter(raw)
-        const meta = metaOf(fm, c.id)
+        const meta = metaOf(fm, conceptBaseName(c.id))
         const ids = acceptedSubjects(tree, fm.subjects)
         const subject = tree.enabled ? (ids[0] ? subjectLabel(tree, ids[0]) : '') : meta.subject ?? ''
         const unf = unfinishedReasons(body)
@@ -232,7 +233,7 @@ export class ConceptIndex {
         insDetails.run(c.id, JSON.stringify(library), JSON.stringify(knowledge))
         // 이름이 겹치면 제목(0)이 다른 이름(1)보다, 파일 이름(2)보다 먼저
         const names = new Map<string, number>()
-        for (const [n, rank] of [[meta.title, 0], ...meta.aliases.map((a) => [a, 1] as const), [c.id, 2]] as const) {
+        for (const [n, rank] of [[meta.title, 0], ...meta.aliases.map((a) => [a, 1] as const), [conceptBaseName(c.id), 2]] as const) {
           const k = topicKey(n)
           if (k && !names.has(k)) names.set(k, rank)
         }

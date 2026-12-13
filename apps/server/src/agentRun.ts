@@ -5,7 +5,8 @@ import type { Limits } from './agentLimits.js'
 import type { JobPatch } from './agentJobs.js'
 
 /** note = 허락한 호출이 끝난 뒤 에이전트에게 건넬 말 (Claude 대화만, agentRunner.ts allowedHook) */
-export type ToolDecision = { allow: true; note?: string } | { allow: false; message: string }
+/** input = 도구에 넘길 고친 입력 (질문 카드의 답 answers를 붙인 AskUserQuestion) */
+export type ToolDecision = { allow: true; note?: string; input?: Record<string, unknown> } | { allow: false; message: string }
 
 export interface RunInput {
   prompt: string

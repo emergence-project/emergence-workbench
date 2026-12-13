@@ -1,5 +1,5 @@
 import type { JournalEntry } from '@rw/core'
-import { SendBox } from './SendArea'
+import { SendBox } from './parts/SendArea'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ConflictError, taskRules, tasksApi, type NewTask, type OpenTodo, type Task, type TaskDiagnostic, type Topic, type Verdict } from './api'
@@ -19,11 +19,12 @@ import { agentName, agentPrompt, briefCounts, cardAsks, cardConclusion, judgeFac
 import { t } from './i18n'
 import { MarkIcon } from './marks'
 import { draftMap } from './unsent'
-import { ListArea } from './ListArea'
+import { ListArea } from './parts/ListArea'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 /**
  * 기록 화면의 맡긴 일 (10/7 사용자 결정, 시안 v31. 10/21 작업 탭을 기록 안으로 합침): 브리핑 · 한 주 달력, 판단 카드, 맡긴 일 목록, 맡기기 창.
@@ -197,11 +198,11 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
 /** 작업 파일 오류 띠: 읽지 못한 맡긴 일 파일의 경로 · 줄 · 이유. 맡긴 일 · 기록이 하나도 없어도 보여 빈 목록으로 오해하지 않게 한다 */
 export function TaskDiagnostics({ diagnostics }: { diagnostics: readonly TaskDiagnostic[] }) {
   if (!diagnostics.length) return null
-  return <div className="banner danger" role="alert" data-ui="작업 파일 오류">
+  return <Banner danger data-ui="작업 파일 오류">
     <div><strong>{t('작업 파일 오류', 'Task file errors')} {diagnostics.length}</strong>
       {diagnostics.map((d, i) => <div key={`${d.file}:${d.line}:${i}`}><code>{d.file}:{d.line}{d.column ? `:${d.column}` : ''}</code> · {d.message}</div>)}
     </div>
-  </div>
+  </Banner>
 }
 
 /** 하루 칸에 보일 항목 수. 나머지는 "외 N개" (홈 달력과 같은 규칙) */
@@ -337,7 +338,7 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
       <Button primary disabled={!ready || busy} onClick={() => void submit()} title="⌘↵">{proposal ? t('승인', 'Approve') : t('맡기기', 'Delegate')}</Button>
     </>}>
       <SendBox className="tk-form" onSend={() => void submit()}>
-        {error && <div className="banner danger" role="alert">{error}</div>}
+        {error && <Banner danger>{error}</Banner>}
         {proposal ? <>
           <p className="muted tk-form-note">{draft.from?.title} · {t('에이전트가 제안한 종결 조건을 고칩니다. 승인하면 이 조건으로 시작합니다.', 'Edit the completion criteria the agent proposed. Approving starts the task with these criteria.')}</p>
           <label className="field"><span>{t('종결 조건', 'Completion criteria')}</span><ListArea autoFocus rows={4} value={end} onText={setEnd} /></label>
