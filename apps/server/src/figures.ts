@@ -289,6 +289,33 @@ export function deleteFigure(registry: Registry, id: unknown, baseHash: string, 
   else writeAtomic(f, String(doc))
 }
 
+/** 앱 안 편집기가 고치는 그림 원본 (명세 92): tikz(.tikz · .tex)와 svg */
+const SOURCE_KINDS: readonly FigureKind[] = ['tikz', 'svg']
+const SOURCE_MAX = 10 * 1024 * 1024
+function sourceFile(registry: Registry, id: unknown) {
+  const f = figureFile(registry, id)
+  if (!SOURCE_KINDS.includes(f.kind)) throw new WorkbenchError(400, tl('앱에서 고치는 그림은 tikz · svg 원본입니다', 'Only tikz and svg sources are edited in the app'))
+  return f
+}
+/** 그림 원본 글과 그 hash */
+export function readFigureSource(registry: Registry, id: unknown): { text: string; hash: string } {
+  const text = fs.readFileSync(sourceFile(registry, id).abs, 'utf8')
+  return { text, hash: hashOf(text) }
+}
+/**
+ * 그림 원본을 앱에서 고친다 (명세 92 PR 2, 사용자만). 읽은 뒤 파일이 바뀌었으면 409.
+ * 판 기록은 두지 않는다(공용은 라이브러리 git, 프로젝트는 저장소 git). tikz의 SVG 캐시는 내용 해시라 저절로 새로 그린다
+ */
+export function editFigureSource(registry: Registry, id: unknown, baseHash: string, text: string, byUser: boolean): { text: string; hash: string } {
+  if (!byUser) throw new WorkbenchError(403, tl('그림 원본은 사용자가 화면에서 고칩니다. 에이전트는 add_output으로 다음 판을 건넵니다', 'The user edits figure sources on the screen. An agent hands over the next version with add_output'))
+  const { abs } = sourceFile(registry, id)
+  if (Buffer.byteLength(text) > SOURCE_MAX) throw new WorkbenchError(400, tl('10MB가 넘는 그림은 앱에서 고치지 않습니다', 'Figures over 10MB are not edited in the app'))
+  const now = hashOf(fs.readFileSync(abs, 'utf8'))
+  if (now !== baseHash) throw new ConflictError(tl('읽은 뒤 그림 파일이 바뀌었습니다. 다시 읽고 고치세요', 'The figure file changed after you read it. Read it again'), now)
+  writeAtomic(abs, text)
+  return { text, hash: hashOf(text) }
+}
+
 /** 가져온 곳 (figures.yaml의 from, 12/9): 그 프로젝트 작업물의 몇째 판을 가져왔는지 */
 export interface FigureFrom { project: string; output: string; v: number }
 

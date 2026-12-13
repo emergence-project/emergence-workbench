@@ -67,3 +67,7 @@
   .stage.fg.with-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .stage.fg.with-side > .fg-rs { border-left: 0; border-top: 1px solid var(--line); max-height: 40vh; }
 }
+
+/* 새 tikz 그림의 이름 칸 (명세 92) */
+.fg-new { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-2); }
+.fg-new input { flex: 1; min-width: 0; }

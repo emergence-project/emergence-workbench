@@ -84,6 +84,8 @@ export const FigureOutput = z.object({
 export const FigureOutputList = z.object({ outputs: z.array(FigureOutput) }).strict()
 /** PUT /figures/upload · POST /figures/import */
 export const FigureAdded = z.object({ id: z.string() }).strict()
+/** GET /figures/source?id=: 그림 원본 글과 그 hash (tikz · svg, 앱 안 편집기가 연다, 명세 92) */
+export const FigureSourceText = z.object({ text: z.string(), hash: z.string() }).strict()
 /** PATCH /figures/meta · POST /figures/open · DELETE /figures */
 export const FigureOk = z.object({ ok: z.literal(true) }).strict()
 
@@ -93,6 +95,8 @@ export const FigureOk = z.object({ ok: z.literal(true) }).strict()
 export const FigureMetaBody = z.object({ id: z.string(), name: z.string().optional(), description: z.string().optional() })
 /** DELETE /figures: 공용 그림 삭제 (사용자만, 쓰는 노트가 있으면 거절). baseHash = 목록 행의 subjectsHash (figures.yaml hash) */
 export const FigureDeleteBody = z.object({ id: z.string(), baseHash: z.string() })
+/** PUT /figures/source: 그림 원본(tikz · svg)을 앱에서 고친다 (사용자만, 명세 92). baseHash = 읽을 때의 원본 글 hash */
+export const FigureSourceBody = z.object({ id: z.string(), baseHash: z.string(), text: z.string() })
 /** reveal: Finder에서 보기 (없으면 맥 기본 앱으로 연다) */
 export const FigureOpenBody = z.object({ id: z.string(), reveal: z.boolean().optional() })
 
@@ -124,3 +128,5 @@ export type FigureImportBody = z.input<typeof FigureImportBody>
 export type FigureMetaBody = z.input<typeof FigureMetaBody>
 export type FigureOpenBody = z.input<typeof FigureOpenBody>
 export type FigureDeleteBody = z.input<typeof FigureDeleteBody>
+export type FigureSourceBody = z.input<typeof FigureSourceBody>
+export type FigureSourceText = z.infer<typeof FigureSourceText>
