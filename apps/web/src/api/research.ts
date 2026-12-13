@@ -3,6 +3,7 @@ import type { RecordTurns } from '@rw/core/contract/comments'
 import type { JournalEntry } from '@rw/core'
 import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CreatedNote, InfoBody, InfoSaved, JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, MaterialFile, MaterialList, MaterialUploaded, NoteMetaBody, Ok, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RemovedProjects, RepoReply, ResearchList, ResearchListItem, ResearchOrder, ResearchSummary, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList } from '@rw/core/contract/research'
 import type { RecordsPublished } from '@rw/core/contract/feedback'
+import type { UnsummarizedCites } from '@rw/core/contract/papers'
 import { choiceParams, type ExportChoice } from './noteExport'
 import { ConflictError, enc, json, req, send } from './http'
 
@@ -111,6 +112,8 @@ export function researchApi(rid: string) {
     manuscriptView: (file: string, line: number) => req(`${base}/manuscript/synctex/view?file=${enc(file)}&line=${line}`).then((r) => json<PdfBoxes>(r)),
     manuscriptEdit: (page: number, x: number, y: number, ms = '') => req(`${base}/manuscript/synctex/edit?page=${page}&x=${x}&y=${y}&ms=${enc(ms)}`).then((r) => json<ManuscriptSpot>(r)),
     materials: () => req(`${base}/materials`).then((r) => json<MaterialList>(r)),
+    /** 인용했지만 정리하지 않은 논문 (명세 87) */
+    unsummarizedCites: () => req(`${base}/citations/unsummarized`).then((r) => json<UnsummarizedCites>(r)),
     materialUrl: (name: string) => `${base}/materials/${enc(name)}`,
     fetchPaper: (key: string) => req(`${base}/materials/fetch/${enc(key)}`, { method: 'POST' }).then((r) => json<MaterialFile>(r)),
     openMaterial: (name: string) => req(`${base}/materials/${enc(name)}/open`, { method: 'POST' }).then((r) => json<Ok>(r)),

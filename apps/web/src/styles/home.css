@@ -139,3 +139,7 @@ button.week-dh { width: 100%; text-align: left; }
 .home-memos-widget { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .home-memos-widget > .day-memos { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .home-memos-widget > .day-list { margin-top: 0; }
+/* 접힌 한 일 달력의 그날 목록 (12/12 22:44 피드백 「박스가 잘려있어」): 위젯 끝에서 목록 상자째 잘려 아래 테두리가 없었다.
+   접혀 있으면 그날 목록이 남은 높이만큼 줄어 제 테두리 안에서 줄을 자른다. 넘는 줄은 useClip이 숨기고 머리줄 「n개 더 보기」로 편다 */
+.home-grid .week-body.wg-fit:not(.open) { display: flex; flex-direction: column; }
+.home-grid .week-body.wg-fit:not(.open) > .day-list { flex-shrink: 1; min-height: 0; overflow: hidden; }

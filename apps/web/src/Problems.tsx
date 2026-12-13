@@ -19,6 +19,7 @@ import { go, href, type FlowView } from './router'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 /**
  * 흐름: 질문 하나와 그 아래의 주장 · 시도 (11/11 사용자 결정 "메시지 관문", 11/13 "점 = 주장, 시도는 근거").
@@ -138,8 +139,8 @@ function ProblemList({ rid, kind, view, views }: { rid: string; kind?: ProjectKi
       {views}
       <span className="pb-head-acts"><Button data-ui="흐름 추가" onClick={() => setAdding(true)}>＋ {t('흐름', 'Flow')}</Button></span>
     </header>
-    {q.error && <div className="banner danger">{t(`읽지 못했습니다: ${errorOf(q.error)}`, `Could not read: ${errorOf(q.error)}`)}</div>}
-    {q.data?.diagnostics.map((d) => <div key={d.file} className="banner" data-ui="흐름 파일 오류">{d.file}: {d.message}</div>)}
+    {q.error && <Banner danger>{t(`읽지 못했습니다: ${errorOf(q.error)}`, `Could not read: ${errorOf(q.error)}`)}</Banner>}
+    {q.data?.diagnostics.map((d) => <Banner key={d.file} data-ui="흐름 파일 오류">{d.file}: {d.message}</Banner>)}
     {q.data && rows.length === 0 && <Empty>{t('흐름이 없습니다. 「＋ 흐름」으로 질문 하나를 추가합니다. 메시지와 독자를 쓰면 시작할 수 있습니다.', 'No flows. Add a question with "＋ Flow". It can start once it has a message and a reader.')}</Empty>}
     <Group ui="진행 흐름" title={t('진행', 'Open')} rows={of('open')} rid={rid} chart={view === 'chart'} />
     <Group ui="쓰는 중 흐름" title={t('쓰는 중', 'Draft')} rows={of('draft')} rid={rid} />
@@ -167,7 +168,7 @@ function ProblemView({ rid, id, view, views, at, onSaved }: { rid: string; id: s
     try { await work(); if (done) onSaved(done) } catch (e) { onSaved(errorOf(e)) } finally { setBusy(false); void reload() }
   }
   const saved = (msg: string) => () => { setOpen(null); onSaved(msg); void reload() }
-  if (q.error) return <div className="banner danger">{t(`읽지 못했습니다: ${errorOf(q.error)}`, `Could not read: ${errorOf(q.error)}`)}</div>
+  if (q.error) return <Banner danger>{t(`읽지 못했습니다: ${errorOf(q.error)}`, `Could not read: ${errorOf(q.error)}`)}</Banner>
   const p = q.data
   if (!p) return <p className="muted">{t('읽는 중…', 'Reading…')}</p>
   const started = p.state === 'open' || p.state === 'closed'
