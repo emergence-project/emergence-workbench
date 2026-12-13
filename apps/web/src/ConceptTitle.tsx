@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { conceptsApi, type ConceptMd } from './api'
+import { useRef, useState } from 'react'
+import { conceptsApi, topicKey, type ConceptMd } from './api'
 import { flash } from './flash'
 import { josa, plural, t } from './i18n'
 
@@ -11,6 +11,8 @@ import { josa, plural, t } from './i18n'
 export function ConceptTitle({ note, disabled, rename }: { note: ConceptMd; disabled: boolean; rename: (next: string) => Promise<boolean> }) {
   const [text, setText] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Enter로 저장한 뒤 입력 칸이 닫히며 onBlur가 같은 저장을 한 번 더 부른다. 둘째 요청은 옛 hash라 409(「다른 곳에서 바뀜」)가 되므로 막는다
+  const saving = useRef(false)
   const title = note.meta.title
   const canEdit = !disabled && !note.meta.locked
   if (text === null) {
@@ -21,8 +23,10 @@ export function ConceptTitle({ note, disabled, rename }: { note: ConceptMd; disa
   const save = async () => {
     const next = (text ?? '').trim()
     if (!next || next === title) { setText(null); return }
+    if (saving.current) return
+    saving.current = true
     setBusy(true)
-    try { if (await rename(next)) setText(null) } finally { setBusy(false) }
+    try { if (await rename(next)) setText(null) } finally { saving.current = false; setBusy(false) }
   }
   return <input className="h-title cn-title-input" data-ui="개념노트 제목" aria-label={t('개념노트 제목', 'Concept note title')} autoFocus value={text} disabled={busy}
     onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} onClick={(e) => e.stopPropagation()} onBlur={() => void save()}
@@ -34,7 +38,9 @@ export function ConceptTitle({ note, disabled, rename }: { note: ConceptMd; disa
  * 머리줄 제목과 도구줄 이름 칸이 함께 쓴다 (ConceptNotes의 renameTo)
  */
 export async function afterConceptRename(id: string, title: string, undo?: RenameUndo): Promise<void> {
-  const m = await conceptsApi.missing(title).catch(() => null)
+  // 파일 이름이 옛 제목과 같으면 [[옛 제목]] 링크는 파일 이름으로 이 노트를 그대로 가리킨다(옵시디언과 같음, 명세 86 PR 3). 고칠 링크가 없다
+  const byFile = topicKey(id.split('/').pop() ?? id) === topicKey(title)
+  const m = byFile ? null : await conceptsApi.missing(title).catch(() => null)
   const linkers = m?.concepts.filter((c) => c.id !== id) ?? []
   const writable = linkers.filter((c) => !c.locked)
   const kept = t(`제목을 바꿨습니다. 옛 이름 「${title}」은 별칭으로 남겼습니다`, `Renamed. The old title "${title}" stays as an alias`)
@@ -61,7 +67,7 @@ async function undoRename(id: string, old: string, u: RenameUndo): Promise<void>
 async function relink(id: string, from: string, notes: Record<string, string>): Promise<void> {
   try {
     const r = await conceptsApi.relink({ from, to: id, notes })
-    const msg = t(`노트 ${r.changed.length}개의 링크를 [[${r.title}]]${josa(r.title, '로')} 바꿨습니다`, `Changed the links in ${plural(r.changed.length, 'note')} to [[${r.title}]]`)
+    const msg = t(`노트 ${r.changed.length}개의 링크를 「${r.title}」 노트로 바꿨습니다`, `Changed the links in ${plural(r.changed.length, 'note')} to point to "${r.title}"`)
     const undo = r.undo
     flash(r.locked.length ? `${msg} · ${t(`${r.locked.length}개는 잠겨 그대로`, `${r.locked.length} locked, left as is`)}` : msg,
       undo ? { label: t('되돌리기', 'Undo'), run: () => void conceptsApi.undoRelink(undo).then(() => flash(t('링크를 되돌렸습니다', 'Links restored')), (e: Error) => flash(e.message, undefined, { error: true })) } : undefined)
