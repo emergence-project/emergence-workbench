@@ -9,6 +9,7 @@ import type { Ask } from './AgentChatItems'
 import { t } from './i18n'
 import { AskCard, askPending, ASK_FOCUS, MockupCard, PlanCard } from './AgentChatItems'
 import { FeedbackCard, feedbackCardPending, pruneFeedbackDrafts, type FeedbackCardItem } from './AgentFeedbackCard'
+import { QuestionCard } from './AgentQuestionCard'
 import { IconButton } from './parts/Button'
 
 export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): void }) {
@@ -36,6 +37,7 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
   return (
     <div className="ac-ask-dock" data-ui="답할 카드">
       {it.kind === 'feedback' ? <FeedbackCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
+        : it.questions ? <QuestionCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.mockup ? <MockupCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.plan !== undefined ? <PlanCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : <AskCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />}
