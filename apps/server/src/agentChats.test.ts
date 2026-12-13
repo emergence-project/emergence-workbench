@@ -348,6 +348,8 @@ describe('대화 API', () => {
     expect(chat.items.map((i: { kind: string }) => i.kind)).toEqual(['user', 'step', 'text', 'result'])
     expect(chat.items[1]).toMatchObject({ tool: 'Read', summary: 'README.md', outside: true })
     expect(seen.at(-1)!.brief).toContain('topic gauge')
+    // 프로젝트 대화는 그 프로젝트의 노트 이름을 처음부터 안다 (명세 87 PR 1)
+    expect(seen.at(-1)!.brief).toContain('What this project has')
     // 프로젝트 대화는 그 저장소의 스킬을 받는다 (12/4 D1)
     expect(seen.at(-1)!.skillsRepo).toBe(seen.at(-1)!.cwd)
     expect(seen.at(-1)!.sessionId).toBeUndefined()

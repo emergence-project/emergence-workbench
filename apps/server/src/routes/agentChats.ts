@@ -3,6 +3,8 @@ import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import { groupRoomOn, LIBRARY_RID, type KindChat } from '@rw/core'
+import { projectContextBrief } from '../projectContext.js'
+import { useProjectContext } from '../agentPrompts.js'
 import fs from 'node:fs'
 import { handedAt, MCP_NAME, type AgentRunner, type OneShot } from '../agentChats.js'
 import { DebateChats } from '../agentDebate.js'
@@ -48,7 +50,8 @@ import { startRoot } from '../workFolder.js'
 import type { RouteContext } from './context.js'
 import type { SendBody } from '../agentChatsBase.js'
 import { refuseCommand } from '../agentPrompts.js'
-import { agentGuide } from '../agentGuide.js'
+import { agentGuide, devReportOn } from '../agentGuide.js'
+import { outsideApp } from '../adminApp.js'
 
 /** 화면의 입력란에서 사용자가 직접 보낸 말 (다시 시작 기다림에 줄 서지 않는다, agentChatsBase.ts holdsBack) */
 const typedBody = (m: C.ChatMessageBody): SendBody => ({ ...m, typed: true })
@@ -136,6 +139,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const mcpStore = runner ? sampleMcpStore() : claudeMcpStore(registry.configDir, MCP_NAME, claudeCli)
   const mcpKind = (input: RunInput): KindChat => { const id = input.appChat ?? input.chat; if (input.central || !id) return { rid: C.CENTRAL_RID }; const c = chats.get(id); return { rid: c.rid, feedback: c.feedback, record: c.record, parent: c.parent } }
   const withMcp = (r: AgentRunner): AgentRunner => Object.assign((input: RunInput) => r({ ...input, connectors: (n: string) => mcpStore.allowed(n, mcpKind(input)) }), { ...r })
+  // 프로젝트 대화가 처음부터 아는 그 프로젝트의 목록 (명세 87 PR 1). 읽지 못하면 넣지 않는다
+  useProjectContext((rid) => { try { return projectContextBrief(registry.get(rid)) } catch { return '' } })
   const chats = new DebateChats({
     dir: path.join(registry.configDir, 'agent-chats'),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
@@ -154,7 +159,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     settings: () => registry.agents,
     // 받는 지침 · 말 (12/4 D1): 소개 절은 이 서버의 앱(저장소 또는 내려받은 앱 폴더), 사용자 원칙은 설정 폴더의 개인 저장소 사본
     // 지침을 만들지 못하면 대화를 멈추지 않고 옛 안내(AGENTS.md · rules부터)로 연다 (12/4 D1 독립 검토)
-    guide: (o) => { try { return agentGuide({ ...o, configDir: registry.configDir }) } catch (e) { console.warn(`받는 지침을 만들지 못함: ${(e as Error).message}`); return '' } },
+    guide: (o) => { try { return agentGuide({ ...o, configDir: registry.configDir, devReport: devReportOn(outsideApp(ctx.opts), registry.agents) }) } catch (e) { console.warn(`받는 지침을 만들지 못함: ${(e as Error).message}`); return '' } },
     lang: () => agentLang(registry.ui?.language),
     // 단체방 · 토론 (12/2): 이 컴퓨터의 config.yaml plugins: group-room. 새 설치는 꺼짐, 옛 설치는 켜짐
     groupRoom: () => groupRoomOn(registry.plugins),

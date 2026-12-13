@@ -5,8 +5,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Attach, Chat, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
-import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
-import { alwaysAskBrief } from '@rw/core'
+import { APP_RID, CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
+import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
 import { t } from './i18n.js'
@@ -26,6 +26,7 @@ import { sandboxBrief } from './agentSandbox.js'
 export interface Guided { guide?: string; lang?: 'ko' | 'en' }
 export const GUIDE_AT_END = 'Your standing guidance (app principles from About, the user\'s principles, and the repository rules where they apply) is at the end of these instructions; follow it'
 const writeIn = (lang?: 'ko' | 'en') => `Write to the user in ${lang === 'en' ? 'English' : 'Korean'}`
+const inLang = (lang?: 'ko' | 'en') => (lang === 'en' ? 'English' : 'Korean')
 const withGuide = (lines: string[], guide?: string) => (guide ? `${lines.join('\n')}\n\n${guide.trim()}` : lines.join('\n'))
 
 /**
@@ -58,7 +59,7 @@ export function placeBrief(p: ChatPlace): string {
 
 /** 앱 고치기 대화의 안내 */
 /** 피드백 처리 규칙의 자리 (12/4 D2: 소개 절이 정본, docs/feedback/agent.md는 그 절을 가리킨다) */
-export const FEEDBACK_RULES = 'About section feedback/feedback-rules (apps/web/src/about/feedback/feedback-rules.md; the workbench MCP tool about with section feedback/feedback-rules)'
+export const FEEDBACK_RULES = 'About section feedback/feedback-rules (docs/about/feedback/feedback-rules.md; the workbench MCP tool about with section feedback/feedback-rules)'
 
 export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean } & Guided): string {
   const claude = !o.agent || o.agent === 'claude-code'
@@ -139,6 +140,16 @@ export const OWN_OUTPUT_BRIEF = 'Read saved tool output files (…/tool-results/
 /** 격리 설정은 넣었지만 이 컴퓨터가 격리를 띄우지 못하는 대화에 알리는 한 줄 (12/1): 루프백 curl 은 판정이 돌리기 전에 거절한다(agentLoopback) */
 export const SANDBOX_BRIEF = 'Shell commands here run inside an OS sandbox that cannot connect to this computer (localhost, 127.0.0.1, any port; the user cannot allow it): do not curl the app\'s own API or other local services, and do not retry in another form. Read app data with the workbench MCP tools.'
 
+/** 프로젝트의 목록을 만드는 곳 (명세 87 PR 1): 서버가 띄울 때 routes/agentChats.ts가 건다. 걸지 않으면(시험) 넣지 않는다 */
+let contextOf: ((rid: string) => string) | undefined
+export function useProjectContext(f: ((rid: string) => string) | undefined): void { contextOf = f }
+/** 프로젝트 · 주제 · 노트 범위의 대화만. 중앙 · 토론 · 라이브러리 대화는 뺀다 */
+function contextLines(o: { rid: string; scope: ChatScope }): string[] {
+  if (!contextOf || [CENTRAL_RID, DEBATE_RID, LIBRARY_RID].includes(o.rid) || !['project', 'topic', 'note'].includes(o.scope.kind)) return []
+  const text = contextOf(o.rid)
+  return text ? [text] : []
+}
+
 /** boxed = 이 컴퓨터가 OS 격리를 띄울 수 있다(agentIsolation sandboxReady): Claude 연구 · 지식 대화의 명령은 격리 안에서 묻지 않고 돈다 (12/2, agentSandbox boxedBash) */
 export function briefFor(o: { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean } & Guided): string {
   const claude = !o.agent || o.agent === 'claude-code'
@@ -156,6 +167,8 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
     o.guide
       ? `${GUIDE_AT_END}. Start with the workbench MCP tool project_status; rules gives the safety rules, the longer rules (part) and another project's rules (project). Keep reads short and read more only when needed.`
       : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`,
+    // 그 프로젝트의 노트 · 논문 · 개념노트 이름 (명세 87 PR 1, projectContext.ts): 묻지 않아도 무엇이 있는지 안다
+    ...contextLines(o),
     // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
     ...(o.write === 'read' || boxed ? [] : [alwaysAskBrief()]),
   ]
@@ -347,12 +360,12 @@ export function reviewPrompt(c: Pick<Chat, 'title' | 'items'>): { prompt: string
 
 /**
  * 「기록으로 남기기」(10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ 2절): 직접 연 대화에서 기록 초안을 쓴다. 초안은 적기 칸에 뜨고 사용자가 고쳐 저장한다.
- * 물은 것 한 줄 · 결론 몇 줄 · 고친 곳 (기록 파일의 글은 한국어)
+ * 물은 것 한 줄 · 결론 몇 줄 · 고친 곳 (글의 언어는 화면 언어, 12/12 「시스템 언어 따르기」와 함께)
  */
-export function recordDraftPrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'changed'>, place: string): string {
+export function recordDraftPrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'changed'>, place: string, lang?: 'ko' | 'en'): string {
   return [
     'From the agent conversation below (Emergence Workbench), write a draft record the researcher will keep, without tools.',
-    'Write in Korean, plain text, no heading lines and no preamble: the first line is what was asked, in one line. Then the conclusion in two to five lines, with grounds (section, equation, file:line) when the conversation gives them. If notes or files changed, end with a line "고친 곳:" and one "- <file>" line each. Use only what is in the conversation; mark open points as open.',
+    `Write in ${inLang(lang)}, plain text, no heading lines and no preamble: the first line is what was asked, in one line. Then the conclusion in two to five lines, with grounds (section, equation, file:line) when the conversation gives them. If notes or files changed, end with a line "고친 곳:" and one "- <file>" line each. Use only what is in the conversation; mark open points as open.`,
     `The record will be attached to: ${place}.`,
     '',
     ...chatDigest(c),
@@ -360,10 +373,10 @@ export function recordDraftPrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 't
 }
 
 /** 보관할 때 결과 요약 (11/16 시안 §6): 작은 모델이 서너 줄로. 정본이 아니라 색인이다 */
-export function endSummaryPrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'changed'>): string {
+export function endSummaryPrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'changed'>, lang?: 'ko' | 'en'): string {
   return [
     'Summarize the finished agent conversation below (Emergence Workbench) for a list of old conversations, without tools.',
-    'Write in Korean, plain text, three short lines and nothing else: 1) what was asked and done, 2) where the result is (pull request, note, record, file), 3) what is left ("남은 일 없음" if nothing). Use only what is in the conversation.',
+    `Write in ${inLang(lang)}, plain text, three short lines and nothing else: 1) what was asked and done, 2) where the result is (pull request, note, record, file), 3) what is left (${lang === 'en' ? '"Nothing left"' : '"남은 일 없음"'} if nothing). Use only what is in the conversation.`,
     '',
     ...chatDigest(c),
   ].join('\n')
