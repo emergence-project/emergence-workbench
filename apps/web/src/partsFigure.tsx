@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Card, CardAct, CardActions, CardLabel, CardTurn } from './parts/Card'
+import { Card, CardAct, CardActions, CardLabel, CardPager, CardTurn } from './parts/Card'
 import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -78,6 +78,8 @@ export function PartsFigure() {
           {row(t('카드', 'Card'), 'Card', (
             <Card kind="memo" top={<><CardTurn /><CardLabel icon={Icon.memo}>{t('메모', 'Memo')}</CardLabel><CardActions><CardAct icon={Icon.check} label={t('승인', 'Approve')} /></CardActions></>} bottom={t('오늘', 'Today')}>{t('카드의 본문', 'Card body')}</Card>
           ), t('기록 · 지시 · 여는 것. 자리는 상단줄 · 본문줄 · 하단줄', 'Records, instructions and things that open. Top row, body, bottom row'))}
+          {row(t('넘기기', 'Pager'), 'CardPager', <CardPager at={0} count={3} onMove={() => {}} prev={t('앞 카드', 'Previous card')} next={t('다음 카드', 'Next card')} />,
+            t('여러 장을 한 자리에서 하나씩: 답할 카드 묶음 · 질문이 여럿인 질문 카드', 'Several pages in one place, one at a time: stacked answer cards and question cards with several questions'))}
           {row(t('목록 머리', 'List page head'), 'PageHead · HeadPick', <div className="parts-wide">
             <PageHead title={t('개념노트 12', 'Concept notes 12')} view={listView} onView={setListView}>
               {listView === 'list' ? <Button sm>{t('열 고르기', 'Columns')}</Button> : <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" aria-label={t('정렬', 'Sort')}><option>{t('제목', 'Title')}</option></HeadPick>}
