@@ -159,7 +159,10 @@ function normalizeLimits(raw: unknown, base: AgentLimits | undefined): AgentLimi
   return Object.keys(out).length ? out : undefined
 }
 
-/** Claude는 자동(11/30 사용자 "스레드 기본 처리 권한은 자동으로", 그 전에는 편집 자동 수락), Codex · Gemini는 수동 (계획은 Claude만). 자동 허용은 권한 이름의 기본값. 설정 › 에이전트에서 저장한 값은 그대로 둔다 */
+/**
+ * Claude는 자동(11/30 사용자 "스레드 기본 처리 권한은 자동으로", 그 전에는 편집 자동 수락), Codex · Gemini는 수동 (계획은 Claude만). 자동 허용은 권한 이름의 기본값. 설정 › 에이전트에서 저장한 값은 그대로 둔다.
+ * 새 설치(12/13부터)의 Claude는 「묻기」다: agentSettingsAtInstall
+ */
 export const DEFAULT_AGENT_PREFS: Record<AgentPrefKind, AgentPref> = {
   'claude-code': { trust: 'auto', role: 'write' },
   codex: { trust: 'ask', role: 'both' },
@@ -302,4 +305,18 @@ function normalizePrefs(raw: unknown, base: Record<AgentPrefKind, AgentPref>): R
     return { trust, role, ...(auto && { auto }) }
   }
   return { 'claude-code': one('claude-code'), codex: one('codex'), gemini: one('gemini') }
+}
+
+/**
+ * 새 설치(설정 파일의 firstRun 표식, 12/2부터 처음 켠 설치)의 처음 시작 권한 (12/13 공개판 결정, 사용자 「묻더라도 기본설정을 자동으로 바꾸는 것을 쉽게 해줘」):
+ * 사용자가 여는 Claude 대화(기본 줄 · 프로젝트 · 기록)는 「묻기」로 시작하고, 앱이 여는 대화(앱 고치기 · 피드백 처리 · 중앙의 하위 대화)는 그 전처럼 「자동」이다.
+ * 「자동」으로 바꾸는 길은 허락 카드의 한 번 누르기(AgentAskAutoDefault.tsx)와 설정 › 에이전트 › 대화 기본.
+ * Claude 시작 권한을 저장했으면 그대로 읽고, 표식 없는 옛 설치는 그 전 처음 값(DEFAULT_AGENT_SETTINGS, 「자동」)을 그대로 쓴다(이미 쓰던 맥이 업데이트로 묻기로 바뀌지 않게)
+ */
+export function agentSettingsAtInstall(raw: unknown, newInstall: boolean): AgentSettings {
+  const src = rec(raw), claude = rec(rec(src.per)['claude-code'])
+  if (!newInstall || claude.trust !== undefined) return normalizeAgentSettings(raw)
+  const per = { ...rec(src.per), 'claude-code': { ...claude, trust: 'ask' } }
+  const kinds = src.kinds && typeof src.kinds === 'object' ? src.kinds : { ...defaultKinds('ask'), feedback: { trust: 'auto', model: 'opus' }, app: { trust: 'auto' }, sub: { trust: 'auto' } }
+  return normalizeAgentSettings({ ...src, per, kinds })
 }
