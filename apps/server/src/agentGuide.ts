@@ -20,6 +20,12 @@ export const BRANCH_OF: Record<GuideKind, GuideBranch> = { outside: 'outside', a
 /** 종류마다 앱이 늘 더하는 정본 파일 (12/4 D2): 피드백 대화는 피드백 처리 규칙(스킬 rw-feedback)을 받는다 */
 export const KIND_FILES: Partial<Record<GuideKind, string[]>> = { feedback: [skillPath('rw-feedback')] }
 
+/**
+ * 관리자 앱(adminApp.ts outsideApp가 아닌 앱)의 앱 안 대화만 더 받는 파일 (12/12 사용자 「관리자 에이전트만 따라야」, decisions D1 · D2 · D3). 설정 › 관리자 · 개발자에서 끌 수 있다 (devReportOn).
+ * 개발 기간 규칙: 앱 문제와 더 나은 방법을 늘 알린다. 개발 기간이 끝나면 그 파일과 이 줄을 지운다
+ */
+export const ADMIN_FILES: readonly string[] = [`${APP_GUIDE_DIR}/rules/dev-period.md`]
+
 /** 갈래마다 받는 사용자 원칙 (소개 › 에이전트가 받는 지침): 앱을 개발하는 에이전트는 모든 에이전트, 앱을 쓰는 에이전트는 모든 에이전트 · 연구.
  * 「앱 개발」(app-dev.md)은 12/7에 지웠다: 앱 개발 지침의 정본은 앱 저장소의 .agents/다 */
 const USER_RULES: Record<GuideBranch, string[]> = { outside: ['all.md'], inside: ['all.md'], use: ['all.md', 'research.md'] }
@@ -43,6 +49,8 @@ export interface GuideOpts {
   root?: string
   /** 프로젝트 대화의 저장소 (그 AGENTS.md가 저장소 규칙 층) */
   repo?: string
+  /** 개발 기간 보고 규칙을 받나 (devReportOn): 앱 안 대화가 ADMIN_FILES도 받는다. 앱 밖 개발(outside)은 받지 않는다 */
+  devReport?: boolean
 }
 
 /** 앱 저장소의 정본 파일들 (머리말을 뺀 본문). 없는 파일은 뺀다 */
@@ -73,11 +81,16 @@ function appSkills(root: string, dir0: string): GuideSkill[] {
  * 앱 밖 개발(outside)은 그 에이전트가 저장소에서 읽는 것(AGENTS.md와 그것이 가리키는 .agents/rules/)을 같은 모양으로 보인다.
  * 앱을 개발하는 갈래만 앱 스킬을 받는다 (12/5: 연구 대화에 rw-feedback이 보였다). 중앙은 저장소가 하나가 아니라 저장소 규칙 층이 없다
  */
+/**
+ * 앱 안 대화가 개발 기간 보고 규칙(ADMIN_FILES)을 받나: 관리자 앱이고(adminApp.ts outsideApp가 아님) 설정 › 관리자 · 개발자에서 끄지 않았을 때 (12/12, 처음은 켬)
+ */
+export const devReportOn = (outside: boolean, s: { devReport?: 'off' }): boolean => !outside && s.devReport !== 'off'
+
 export function agentGuide(o: GuideOpts): string {
   const root = o.root ?? appFile('')
   const branch = BRANCH_OF[o.kind]
   const user = userRules(o.configDir, branch)
-  const app = appFiles(root, [...GUIDE_FILES[branch], ...(KIND_FILES[o.kind] ?? [])])
+  const app = appFiles(root, [...GUIDE_FILES[branch], ...(KIND_FILES[o.kind] ?? []), ...(o.devReport && branch !== 'outside' ? ADMIN_FILES : [])])
   const repo = o.kind === 'project' ? (o.repo ? projectRules(o.repo).map((r) => ({ file: r.file, text: r.truncated ? `${r.text}\n\n(잘림)` : r.text })) : []) : undefined
   return inAppGuide({ branch, app, user, ...(repo && { repo }), ...(branch !== 'use' && { skills: appSkills(root, branch === 'outside' ? '.agents' : APP_GUIDE_DIR) }) })
 }

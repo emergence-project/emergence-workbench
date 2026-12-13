@@ -27,7 +27,7 @@ export function TexSection({ onSaved }: { onSaved(message: string): void }) {
 
   const installTinyTex = async () => {
     setBusy(true)
-    try { qc.setQueryData(qk.tex, await texApi.install({})) } catch (e) { onSaved((e as Error).message) } finally { setBusy(false) }
+    try { qc.setQueryData(qk.tex, await texApi.install({})) } catch (e) { onSaved(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   const check = () => { void qc.invalidateQueries({ queryKey: qk.tex }); void qc.invalidateQueries({ queryKey: qk.setup }) }
 

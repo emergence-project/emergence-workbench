@@ -78,7 +78,7 @@ function useTexInstall(req: TexInstallRequest, target: string) {
       const now = await texApi.install(req)
       setStartedAt(now.job?.startedAt ?? null)
       qc.setQueryData(qk.tex, now)
-    } catch (e) { setError((e as Error).message) } finally { setAsking(false) }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setAsking(false) }
   }
   return { s: tex.data, job, mine, running, error, start }
 }

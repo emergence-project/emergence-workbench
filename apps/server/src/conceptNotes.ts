@@ -20,6 +20,7 @@ import { addComment } from './comments.js'
  */
 export type { CheckState, ConceptMeta, ConceptMd } from '@rw/core/contract/concepts'
 import type { CheckState, ConceptMeta, ConceptMd, ConceptMemo } from '@rw/core/contract/concepts'
+import { libraryRecordsRoot } from './libraryRecordsDir.js'
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 export const CONCEPTS_DIR = 'concepts'
@@ -266,7 +267,7 @@ export function createConceptMd(lib: string | undefined, id: string, input: { ti
   writeAtomic(file, `---\n${fm}\n---\n# ${input.title}\n\n${input.body ?? CONCEPT_TEMPLATE}`)
   // Study 원문은 개념노트 기록 카드로 (10/18 "지식 라이브러리도 같은 장치로"): 옮길 할 일 하나와 원문 메모 하나
   if (input.study) {
-    const root = path.join(path.dirname(path.dirname(file)), 'workbench')
+    const root = libraryRecordsRoot(path.dirname(path.dirname(file)))
     const base = { title: `개념노트 ${input.title}`, source: `${CONCEPTS_DIR}/${id}.md` }
     addComment(root, conceptRecordTarget(id), { ...base, kind: '할 일', text: 'Study 원문을 본문 양식으로 옮기기', src: 'app' })
     addComment(root, conceptRecordTarget(id), { ...base, kind: '메모', text: `Study 원문 (${input.study.path})\n\n${input.study.text.trim()}` })

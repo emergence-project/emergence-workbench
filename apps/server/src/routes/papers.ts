@@ -14,6 +14,7 @@ import { cloudOf, LIBRARY_BIB, libraryBibEntries, markOpened, PAPERS_FILE, ready
 import * as H from '@rw/core/contract/history'
 import { bibEntryLines, lastChangeOf, yamlEntryLines } from '../fileHistory.js'
 import { WorkbenchError } from '../workbench.js'
+import { paperText } from '../paperText.js'
 import { otherPdfFolders } from '../meSync.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
@@ -77,6 +78,11 @@ export function registerPapers(app: FastifyInstance, ctx: RouteContext): void {
     // 카드 표지(첫 쪽)를 그릴 때는 연 것으로 치지 않는다
     if (req.query.peek !== '1') { markOpened(registry.configDir, req.params.key); ctx.libraryReads.invalidatePapers() }
     return reply.type('application/pdf').header('cache-control', 'no-store').send(fs.createReadStream(file))
+  })
+  /** PDF 본문 글 (명세 87 PR 2, MCP read_paper_text): 쪽 머리와 함께 6만 자까지. 열었다고 적지 않는다 */
+  app.get<{ Params: { key: string }; Querystring: { from?: string; to?: string } }>('/api/papers/:key/text', replies(C.PaperText), async (req): Promise<C.PaperText> => {
+    const n = (v?: string) => (v && /^\d+$/.test(v) ? Number(v) : undefined)
+    return paperText(registry, req.params.key, n(req.query.from), n(req.query.to))
   })
   /** 설정 › 라이브러리 관리 › 논문. 첫 화면과 같은 cloudOf 분류를 쓴다. */
   const folders = (): C.PaperFolders => {

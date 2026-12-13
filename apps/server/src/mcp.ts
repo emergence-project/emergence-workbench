@@ -20,6 +20,7 @@ import { SAFETY, instructionsFor } from './mcpInstructions.js'
 import { hideResearchWrites } from './mcpResearchWrites.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
+import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
 import { moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
 
@@ -418,6 +419,23 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     // 예전 LaTeX 개념노트(concepts/<id>.tex)는 라이브러리 노트 API가 읽는다 (확인 상태 없음)
     const old = await get(base, f, `/api/library/notes/concept/${enc(id)}`)
     return old.ok ? json(old.body) : r.error
+  })
+  // 논문 PDF 본문 (명세 87 PR 2): 문헌노트를 쓰거나 근거를 확인할 때 PDF를 직접 읽는다. 읽기만 한다
+  server.registerTool('read_paper_text', {
+    title: 'Read paper text',
+    description: 'The text of a paper\'s PDF by its bib key, with [page n] marks, at most 60,000 characters per call. Pass from / to for a page range; when the answer stops early, next is the first page to read next. Keys come from search_library or the project bib. A key without a PDF answers why.',
+    inputSchema: {
+      key: z.string().describe('Bib key of the paper (in the library references.bib)'),
+      from: z.number().int().min(1).optional().describe('First page (default 1)'),
+      to: z.number().int().min(1).optional().describe('Last page (default: the last page)'),
+    },
+    annotations: ro,
+  }, async ({ key, from, to }) => {
+    const q = new URLSearchParams([...(from ? [['from', String(from)]] : []), ...(to ? [['to', String(to)]] : [])])
+    const r = await get(base, f, `/api/papers/${enc(key)}/text${q.size ? `?${q}` : ''}`)
+    if (!r.ok) return r.error
+    const b = r.body as PaperTextShape
+    return text(`${b.key}: pages ${b.from}-${b.to} of ${b.pages}${b.next ? ` (continue with from: ${b.next})` : ''}\n\n${b.text}`)
   })
 
   // 쓰기 도구 (10/8 에이전트 고침 검토): 앱이 기준판을 남기고 사용자가 문단마다 검토한다

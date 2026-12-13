@@ -20,6 +20,11 @@ code:
 ---
 <!-- ko -->
 - 내려받은 앱(개인 저장소 없이 쓰는 앱)은 중계 서버로 보내지 않습니다. 피드백 화면의 「GitHub 이슈로 보내기」가 고른 피드백을 공개 저장소의 새 이슈 글로 열어 주고, 사용자가 GitHub에서 확인하고 올립니다. GitHub 계정이 없으면 「피드백 파일로 보내기」로 보냅니다(12/12).
+- 올리기 전에 올릴 글 전부를 한 창에 보입니다(12/12). 피드백 화면에서는 「GitHub 이슈로 보내기」로 피드백을 고르고 「올릴 글 보기」를, 대화의 피드백 카드에서는 「GitHub에 올리기」를 누르면 이 창이 뜹니다.
+  - 창에서 제목과 본문을 고칩니다. 화면 부위 · 앱 버전 · 환경도 함께 채우는 칸으로 보입니다.
+  - 열쇠(API 키 · 토큰) · 이 컴퓨터의 경로 · 메일 주소는 초안에서 `[hidden: …]`으로 가리고, 무엇을 가렸는지 알립니다. 화면 주소는 화면 종류까지만 넣습니다(예: `#/r/…/notes`). 연구 내용은 앱이 가려내지 못해, 있으면 지우라고 적습니다.
+  - 「GitHub에 올리기」를 누르면 그 글을 채운 이슈 쓰기 화면이 기본 브라우저에 열립니다. 앱은 GitHub 로그인을 다루지 않습니다. 로그인과 올리기는 GitHub에서 합니다.
+  - 글이 길어 주소에 들어가지 않으면 단추가 꺼지고 줄이라고 알립니다.
 - 중계 서버는 앱에 박아 두지 않고, `RW_FEEDBACK_RELAY`에 주소를 넣고 켠 앱에서만 씁니다. 그런 앱의 피드백은 관리자의 중계 서버로 갑니다. 처음에는 「관리자에게 보내기」를 눌러야 보내지고, 누르기 전에는 아무것도 나가지 않습니다.
 - 한 번 누른 뒤로는 설정 › 동기화의 기록 올리기 주기(처음 30초)가 지나면 저절로 보냅니다. 그 주기를 수동으로 두면 단추로만 보냅니다(11/27).
 - 중계 서버는 관리자 개인 저장소의 `feedback/from/`에 쌓고, 사람마다 앱 번호를 붙여 이름이 같아도 섞이지 않습니다.
@@ -58,9 +63,18 @@ code:
   - 까닭: 공개하면 누구나 앱을 받는데, 앱에 박힌 중계 주소로 아무나 관리자 저장소에 글을 쌓을 수 있었다.
   - 다시 볼 때: 바깥 사용자에게 받을 길로 초대 코드나 따로 둔 저장소를 쓰기로 할 때.
   - 출처: #1221
+- **바깥 사용자의 피드백은 올릴 글 전부를 보인 뒤 미리 채운 이슈 쓰기 화면을 브라우저로 연다. 앱은 GitHub 로그인을 다루지 않는다. 사용자 결정 「브라우저로 열기」.** (2026-12-12)
+  - 까닭: 앱을 켜자마자 로그인을 요구하면 막히는 사용자가 생기고, 피드백 때문에 계정 연결을 요구하는 셈이 된다.
+  - 다시 볼 때: 미리 채운 글이 주소 길이 한도에 자주 걸리거나, 앱이 GitHub에 직접 올려야 할 까닭이 생길 때.
+  - 출처: #1248
 
 <!-- en -->
 - The downloaded app (an app without a personal repository) does not send to a relay. "Send as GitHub issue" on the feedback screen opens the chosen feedback as a new issue on the public repository, and the user checks it and posts it on GitHub. Without a GitHub account, they use "Send as file" (12/12).
+- Before posting, one window shows the whole text to post (12/12). On the feedback screen, pick feedback with "Send as GitHub issue" and press "Review text"; on a feedback card in a conversation, press "Post to GitHub".
+  - The title and the text can be edited in the window. The screen part, app version and environment show as the other prefilled fields.
+  - Keys (API keys, tokens), paths on this computer and email addresses are hidden as `[hidden: …]` in the draft, and the window says what was hidden. The screen address keeps only the kind of screen (for example `#/r/…/notes`). The app cannot spot research content, so the window asks the user to remove it.
+  - "Post to GitHub" opens the issue form filled with that text in the default browser. The app does not handle GitHub sign-in; signing in and posting happen on GitHub.
+  - When the text is too long for the address, the button turns off and the window asks to shorten it.
 - The relay is not built into the app. Only an app started with its address in `RW_FEEDBACK_RELAY` uses it, and that app's feedback goes to the maintainer's relay server. The first time, it is sent only when the user presses "Send to maintainer"; nothing leaves before that.
 - After that first press, it is sent on its own once the Push records interval in Settings › Sync has passed (30 seconds at first). With that interval set to manual, it is sent only with the button (11/27).
 - The relay stores it in `feedback/from/` of the maintainer's personal repository, with an app number per person, so people with the same name never mix.
@@ -99,3 +113,7 @@ code:
   - Why: once public, anyone gets the app, and the relay address built into it let anyone pile posts into the maintainer's repository.
   - Revisit when: invite codes or a separate repository are chosen as the way to take feedback from outside users.
   - Source: #1221
+- **Outside users' feedback shows the whole text to post, then opens the prefilled issue form in the browser. The app does not handle GitHub sign-in. The user's decision "open in the browser".** (2026-12-12)
+  - Why: asking for a sign-in as soon as the app opens would stop some users, and it would amount to requiring an account link for feedback.
+  - Revisit when: prefilled text often hits the address length limit, or the app gains a reason to post to GitHub directly.
+  - Source: #1248
