@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 권한 단계 · 늘 묻는 것 · 에이전트 · 자동으로 하는 일 · 알림 · 앱이 정하는 값이 차례로 있는 쪽입니다. 권한은 기존 에이전트 앱처럼 다섯 단계 가운데 하나를 고르고, 표는 판정이 쓰는 값에서 그립니다. 늘 묻는 것과 허락해도 하지 않는 것은 고정 목록입니다.
   en: A page with, in order, Permission levels, Always asks, Agents, Automatic work, Notifications and Values the app sets. As in existing agent apps, the user picks one of five levels, and the table is drawn from the values the checks use. Always asks and Never, even when allowed are fixed lists.
-code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps/web/src/AgentPermTable.tsx, apps/web/src/AgentPrefs.tsx, apps/web/src/AgentLimits.tsx, packages/core/src/agent-always-ask.ts, apps/server/src/agentStartTrust.ts, apps/server/src/agentTrustNarrow.ts, apps/server/src/agentReviewers.ts, apps/server/src/agentTrustSteps.test.ts]
+code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps/web/src/AgentPermTable.tsx, apps/web/src/AgentPrefs.tsx, apps/web/src/AgentAskAutoDefault.tsx, apps/web/src/AgentLimits.tsx, packages/core/src/agent-always-ask.ts, apps/server/src/agentStartTrust.ts, apps/server/src/agentTrustNarrow.ts, apps/server/src/agentReviewers.ts, apps/server/src/agentTrustSteps.test.ts]
 ---
 <!-- ko -->
 - 이 쪽은 위에서부터 권한 단계 · 늘 묻는 것 · 에이전트 · [자동으로 하는 일 · 알림](#/about/settings/automatic-work) · 앱이 정하는 값([앱에서 맡기는 대화](#/about/agents/agent-conversations))입니다.
@@ -38,7 +38,9 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - **자동 허용**(읽기 · 실행 · 웹 보기) 스위치 셋은 12/1에 없앴습니다. 단계 이름이 정하는 값을 씁니다.
   - 예전에 바꿔 둔 값이 있으면 권한이 넓어지지 않게 그 값을 계속 따르고, 그 에이전트의 자세히에 「자동 허용 · 직접 정함」 줄과 **기본으로**(그 단계의 기본값으로 되돌림)만 보입니다.
   - 직접 정한 자동 허용은 대화의 시작 권한이 그 에이전트의 권한과 같을 때만 걸립니다.
-- 시작 권한의 처음 값은 Claude 「자동」(11/30, 그 전에는 편집 자동), Codex · Gemini 「묻기」이고, 저장한 값은 그대로 둡니다. 권한 이름은 12/1에 「수동」 → 「묻기」, 「편집 자동 수락」 → 「편집 자동」으로 바꿨습니다(저장 값은 그대로).
+- 시작 권한의 처음 값은 Claude 「자동」(11/30, 그 전에는 편집 자동), Codex · Gemini 「묻기」이고, 저장한 값은 그대로 둡니다.
+  - **새 설치**(12/2부터 처음 켠 설치의 표식, 12/13부터)는 Claude도 「묻기」로 시작합니다. 사용자가 여는 대화(기본 줄 · 프로젝트 · 기록)만이고, 앱이 여는 대화(앱 고치기 · 피드백 처리 · 중앙의 하위 대화)는 그 전처럼 「자동」입니다. 표식 없는 옛 설치는 업데이트해도 「자동」 그대로입니다.
+  - Claude 대화의 허락 카드 아래에 **앞으로 새 대화는 「자동」으로 시작** 단추가 있습니다. 누르면 설정 › 에이전트 › 대화 기본의 기본 줄을 「자동」으로 적고, 설정으로 가는 길을 보입니다. 기본 줄이 이미 「자동」이거나 서버 설정이 잠겨 있으면 보이지 않습니다. 지금 대화의 권한은 바꾸지 않습니다. 권한 이름은 12/1에 「수동」 → 「묻기」, 「편집 자동 수락」 → 「편집 자동」으로 바꿨습니다(저장 값은 그대로).
 - 설정을 **넓히면** 새 대화부터 먹고, **좁히면** 그 대화에서 권한을 직접 고르지 않은 열린 대화도 다음 차례부터 좁아집니다([설정을 좁히면 열린 대화도](#/about/agents/trust-narrowing)). 일하던 대화가 저절로 묻지 않고 하게 되지는 않습니다.
 ### 목적
 - 권한을 세세하게 고르게 하면 무엇이 허락됐는지 알기 어렵고, 에이전트가 무엇을 묻지 않고 하는지가 화면과 판정에서 어긋날 수 있습니다.
@@ -68,6 +70,10 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
   - 까닭: 입력란 설명은 「명령은 묻고」였는데 판정은 읽기 명령을 묻지 않았다.
 - **자동 검토의 검토자를 Codex · Gemini 가운데 하나나 둘로 고르게 하고(그 전에는 Codex만), 하는 일은 검토자로 접는다. 새 대화는 하는 일과 상관없이 깔린 에이전트를 고를 수 있다.** (2026-12-01)
 - **격리 안 대화는 내부 네트워크 접속을 늘 묻고, 이 컴퓨터 접속은 허락해도 하지 않는다.** (2026-12-02)
+- **새 설치(공개판 v0.4.0부터 받는 사람)의 Claude 시작 권한 처음 값을 「묻기」로 두고, 허락 카드에서 한 번 눌러 「자동」으로 바꾸게 한다. 앱이 여는 대화와 옛 설치, 저장한 값은 그대로다(사용자 「묻더라도 기본설정을 자동으로 바꾸는 것을 쉽게 해줘」).** (2026-12-13)
+  - 까닭: 공개판은 처음 쓰는 사람이 많다. 11/30의 「자동」은 이 앱을 만드는 사람의 설정이었고, 이미 쓰던 맥(밤사이 작업 포함)이 업데이트로 묻기로 바뀌면 일이 멈춘다. 새 설치만 바꾸는 것은 실험 기능 · 업데이트 알림 · 화면 언어(12/2–12/12)와 같은 판별이다.
+  - 다시 볼 때: 처음 실행 안내에서 권한을 고르게 할 때, 또는 처음 쓰는 사람의 피드백이 묻기 카드가 너무 많다고 할 때.
+  - 출처: 사용자 결정(12/13 「묻더라도 기본설정을 자동으로 바꾸는 것을 쉽게 해줘」), #NNNN
 
 <!-- en -->
 - From the top, this page has Permission levels, Always asks, Agents, [Automatic work and Notifications](#/about/settings/automatic-work), and Values the app sets ([Conversations started from the app](#/about/agents/agent-conversations)).
@@ -93,7 +99,9 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - The three **Allow without asking** switches (Read, Run, Web) were removed on 12/1. The level's own values apply.
   - A value changed earlier keeps applying so that nothing gets wider, and that agent's details show only an "Allow without asking · Custom" row with **Use default** (back to the level's default).
   - A custom Allow without asking applies only when a conversation's starting permission equals that agent's.
-- The starting permission is Auto for Claude out of the box (11/30; Auto edit before) and Ask for Codex and Gemini; a saved value stays as it is. On 12/1 the levels were renamed from Manual to Ask and from Auto-accept edits to Auto edit (saved values unchanged).
+- The starting permission is Auto for Claude out of the box (11/30; Auto edit before) and Ask for Codex and Gemini; a saved value stays as it is.
+  - A **new install** (the first-run mark of installs from 12/2; from 12/13) starts Claude at Ask too. This covers conversations the user opens (the Default row, projects, records); conversations the app opens (app fixes, feedback, Central's sub-conversations) stay at Auto as before. An old install without the mark stays at Auto after an update.
+  - Under a permission card in a Claude conversation there is a **Start new conversations at Auto** button. It sets the Default row in Settings › Agents › Conversation defaults to Auto and shows a link to the settings. It is hidden when the Default row is already Auto or the server's settings are locked. It does not change the current conversation's permission. On 12/1 the levels were renamed from Manual to Ask and from Auto-accept edits to Auto edit (saved values unchanged).
 - **Widening** the setting applies to new conversations; **narrowing** it also narrows open conversations whose permission was not picked in them, from their next turn ([Narrowing reaches open conversations](#/about/agents/trust-narrowing)). A working conversation never starts acting without asking on its own.
 ### Purpose
 - When permissions are picked item by item, it is hard to know what is allowed, and what the agent does without asking can differ between the screen and the checks.
@@ -123,3 +131,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
   - Why: the input-box hint said "commands ask first", but the checks never asked for read commands.
 - **Automatic review's reviewer is one or both of Codex and Gemini (Codex only before), and Role folds into Reviewer. A new conversation can pick any installed agent whatever its role.** (2026-12-01)
 - **Sandboxed conversations always ask before connecting to the local network, and never connect to this computer even when allowed.** (2026-12-02)
+- **A new install (people who get the public build v0.4.0 onward) starts Claude at Ask, and one press on a permission card switches it to Auto. Conversations the app opens, old installs and saved values stay as they are (the user: make it easy to switch the default to Auto even if it asks).** (2026-12-13)
+  - Why: many people using the public build are new. The 11/30 Auto was the setting of the people building this app, and a Mac already in use (overnight work included) would stall if an update switched it to Ask. Changing only new installs is the same test as for experimental features, update notices and the screen language (12/2–12/12).
+  - Revisit when: first-run setup lets people pick a permission, or feedback from new users says Ask shows too many cards.
+  - Source: the user's decision (12/13, make it easy to switch the default to Auto even if it asks), #NNNN
