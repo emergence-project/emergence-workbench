@@ -18,7 +18,7 @@ import { obj, store } from './store'
 import { tableHiddenColumns } from './tableColumns'
 import { authorLine, colOf, COMPACT, openPdf, PaperTable, readWidths, sortPapers, TABLE, type ColId, type Ctx, type Sort, type Widths } from './PaperTable'
 import { t, HERE } from './i18n'
-import { LibraryLink } from './LibraryLink'
+import { NoLibraryActions } from './LibraryLink'
 import { SideTabs } from './SectionToc'
 import { loadPdfjs } from './pdfjs'
 export { PAPERS_CHANGED } from './PaperInfo'
@@ -250,7 +250,7 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
         </PageHead>
         <div className="scroll pl-scroll" ref={scroll}>
           {error && <Banner danger>{t('논문 목록을 읽지 못했습니다: ', 'Could not read the paper list: ')}{error}</Banner>}
-          {data && !data.library && <Empty className="pl-empty">{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</Empty>}
+          {data && !data.library && <Empty className="pl-empty">{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<NoLibraryActions /></Empty>}
           {data && data.library && data.folders.length === 0 && (
             <Banner>{t('PDF 폴더가 아직 없습니다. ', 'No PDF folder yet. Set an iCloud or Google Drive folder in ')}<TextButton onClick={() => go({ page: 'settings', part: 'papers' })}>{t('설정 › 논문 PDF 폴더', 'Settings › Paper PDF folder')}</TextButton>{t('에서 iCloud나 Google Drive 폴더를 정하면 PDF를 찾고 받아 둡니다.', ' and PDFs will be found and downloaded there.')}</Banner>
           )}

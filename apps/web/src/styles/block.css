@@ -41,3 +41,6 @@
 .dep-chip:hover { border-color: var(--text-3); color: var(--text); }
 .nav .label .muted { font-weight: var(--fw-normal); }
 .chip > .muted { white-space: nowrap; }
+
+/* 라이브러리가 없다는 안내 뒤의 「라이브러리 만들기」 (12/12, LibraryLink.tsx NoLibraryActions) */
+.lib-create { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }

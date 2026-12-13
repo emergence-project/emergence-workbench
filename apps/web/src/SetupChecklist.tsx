@@ -160,9 +160,12 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
         <Row ok={!!s?.library.path} optional name={t('공용 라이브러리', 'Shared library')} sub={t('개념노트 · 논문 · 그림', 'concept notes, papers, figures')} ui="공용 라이브러리"
           action={s?.library.suggest
             ? <Button onClick={() => void setupApi.setLibrary({ path: s.library.suggest! }).then((v) => { put(v); onSaved(t('공용 라이브러리를 연결했습니다', 'Shared library connected')) }).catch((e: Error) => onSaved(e.message))}>{t('연결', 'Connect')}</Button>
-            : <Edit label={t('수정', 'Edit')} onClick={() => setEditing('library')} />}>
+            // 「만들기」 (12/12 STATUS 85 ①, 시안 「첫 라이브러리 단추 시안」): 처음 켠 앱과 같은 자리에 만들고 바로 연결한다
+            : <>{s?.library.create && <Button primary onClick={() => void setupApi.createLibrary().then((v) => { put(v); void client.invalidateQueries(); onSaved(t('공용 라이브러리를 만들었습니다', 'Shared library created')) }).catch((e: Error) => onSaved(e.message))}>{t('만들기', 'Create')}</Button>}
+              <Edit label={t('수정', 'Edit')} onClick={() => setEditing('library')} /></>}>
           {s?.library.path ? <><code>{s.library.path}</code>. </>
             : s?.library.suggest ? <>{t('다른 컴퓨터가 쓰는 라이브러리를 이 컴퓨터에서 찾았습니다: ', 'Found the library your other computer uses on this computer: ')}<code>{s.library.suggest}</code>. </>
+            : s?.library.create ? <>{t('없음. 「만들기」는 ', 'None. Create makes a new folder at ')}<code>{s.library.create}</code>{t('에 새 폴더를 만들고 바로 연결합니다. 있는 폴더를 쓰려면 「수정」. ', ' and connects it. To use a folder you have, choose Edit. ')}</>
             : t('없음. ', 'None. ')}
           {t('지식 · 논문 · 그림 화면과 원고의 공용 서식이 이 폴더를 씁니다.', 'The Knowledge, Papers and Figures screens and shared manuscript styles use this folder.')}
         </Row>
