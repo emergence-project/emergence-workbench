@@ -93,6 +93,7 @@ updated: 2026-12-13
   - main에도 있던 것: 프로그램 낱말이 `constructor` 같은 Object.prototype 이름이면 `chat-readonly.ts` 판정이 멈춘다. 겹친 `find -exec` · 꾸러미 도구 · xargs는 판정 시간이 지수로 는다.
   - 명세 57이 고르지 않은 것: `mamba run` · `uv tool run` · `yarn dlx` · `poetry run`은 떼지 않는다. `update-ref -dm` · `symbolic-ref -qd`처럼 묶은 짧은 옵션은 삭제로 보지 않는다.
 - [ ] **53 앱에서 받는 지침을 보고 고친다 (옛 할 일 7에서 나눔).** 받는 글 보기 · `AGENTS.md` 연필 고치기 · 공통 규칙 세 부분의 탭. 「할 일」을 둘 곳도 이때 정한다.
+- [ ] **70 개념노트와 프로젝트 노트가 한 문서 코드를 함께 쓴다 (12/12).** 명세: [.agents/specs/70-note-parity.md](.agents/specs/70-note-parity.md). PR 다섯 중 ① 서버(새 경로 `/api/researches/:rid/docs/*`)부터.
 - [ ] **17 결정 양식을 소개에 들인다 (12/4).** 결정은 그 소개 절의 「결정」에 둔다. 사용자는 Claude Code 오른쪽 화면과 앱에서 바로 읽고, 고칠 때는 에이전트에게 시킨다.
   - 꼴: 첫 줄은 굵은 결정 문장 하나와 끝의 `(YYYY-MM-DD)`다. 아래 줄은 `까닭` · `다시 볼 때` · `출처`를 이 차례로 둔다. 바뀐 결정에만 `바꾼 것`을 더한다. 영어는 `Why` · `Revisit when` · `Source` · `Replaces`다.
   - 소개 파서(`packages/core/src/about-md.ts`)가 아래 줄을 읽는다. 꼴이 틀리거나 칸이 빠지면 소개 테스트가 실패한다.

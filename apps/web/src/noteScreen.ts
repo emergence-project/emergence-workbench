@@ -185,3 +185,40 @@ const slot = tiny<HTMLElement | null>(null)
 export const setRightSlot = (el: HTMLElement | null) => slot.set(el)
 export const useRightSlot = () => useSyncExternalStore(slot.subscribe, slot.get)
 
+
+// ---------- 정보 칸의 보기 단추: 정보 · 링크 · 인용한 논문 (명세 70 정보 패널, 12/12 시안 2판 「오른쪽 단추로」) ----------
+
+/** 노트 문서(개념노트 · 프로젝트 Markdown 노트)의 정보 칸은 세 보기로 나뉜다. 마지막에 본 보기를 기억한다 */
+export type InfoView = 'info' | 'links' | 'cites'
+const VIEW_KEY = 'rw-info-view'
+const isInfoView = (v: string): v is InfoView => v === 'info' || v === 'links' || v === 'cites'
+const infoView = tiny<InfoView>(((v) => (isInfoView(v) ? v : 'info'))(store.get<string>(VIEW_KEY, 'info')))
+export const useInfoView = () => useSyncExternalStore(infoView.subscribe, infoView.get, infoView.get)
+export function setInfoView(v: InfoView) { infoView.set(v); store.set(VIEW_KEY, v) }
+/** 지금 정보 칸이 보기 단추를 쓰면 링크 수(0 이상), 아니면 -1. 정보 칸의 내용이 알린다 */
+const viewLinks = tiny<number>(-1)
+export const useInfoViews = (): number | null => { const n = useSyncExternalStore(viewLinks.subscribe, viewLinks.get, viewLinks.get); return n < 0 ? null : n }
+export function useInfoViewsOwner(links: number | null) {
+  const n = links ?? -1
+  useEffect(() => { viewLinks.set(n); return () => viewLinks.set(-1) }, [n])
+}
+/** 인용한 논문 수: 지금 칸에서 보이는 노트 본문이 알린다 */
+const citeCount = tiny<number>(0)
+export const useCiteCount = () => useSyncExternalStore(citeCount.subscribe, citeCount.get, citeCount.get)
+export function useCiteCountOwner(n: number | null) {
+  useEffect(() => { if (n === null) return; citeCount.set(n); return () => citeCount.set(0) }, [n])
+}
+/** 인용 목록이 그려질 자리: 「인용한 논문」 보기가 두고, 노트 본문이 그 안에 목록을 그린다 (createPortal) */
+const citesSlot = tiny<HTMLElement | null>(null)
+export const setCitesSlot = (el: HTMLElement | null) => citesSlot.set(el)
+export const useCitesSlot = () => useSyncExternalStore(citesSlot.subscribe, citesSlot.get, citesSlot.get)
+/** 고른 인용 (본문의 [n]을 누르면). n은 같은 키를 다시 눌러도 목록이 다시 보이게 */
+const citePick = tiny<{ key: string; n: number } | null>(null)
+export const useCitePick = () => useSyncExternalStore(citePick.subscribe, citePick.get, citePick.get)
+export function pickCite(key: string | null) { citePick.set(key === null ? null : { key, n: (citePick.get()?.n ?? 0) + 1 }) }
+/** 본문의 [n]을 눌렀을 때: 오른쪽 정보 칸의 「인용한 논문」을 열고 그 논문을 고른다 */
+export function openCite(key: string) { pickCite(key); setInfoView('cites'); openRight('info') }
+/** 지금 본문 화면에 보이는 인용 키 (인용 목록의 파란 점) */
+const visibleCites = tiny<string>('')
+export const useVisibleCites = () => useSyncExternalStore(visibleCites.subscribe, visibleCites.get, visibleCites.get)
+export const setVisibleCites = (keys: string[]) => visibleCites.set([...new Set(keys)].sort().join(' '))

@@ -95,7 +95,8 @@ export const CompileLibraryNoteBody = z.object({ template: z.string().optional()
 /** format: 'tex'면 옛 LaTeX (없으면 Markdown). study를 주면 그 Study 노트 원문을 재료로 붙인다 */
 export const NewConceptBody = z.object({ title: z.string().optional(), study: z.string().optional(), format: z.string().optional() })
 /** 프로젝트 bib의 항목에서 문헌노트 */
-export const NewLibraryPaperBody = z.object({ rid: z.string(), key: z.string() })
+/** rid가 있으면 그 프로젝트 bib에서 먼저 찾고, 없으면 공유 라이브러리 references.bib에서 찾는다 (문헌 라이브러리의 정보 칸은 rid 없이) */
+export const NewLibraryPaperBody = z.object({ rid: z.string().optional(), key: z.string() })
 export const LinkConceptBody = z.object({ id: z.string(), on: z.boolean() })
 
 export type LibraryUse = z.infer<typeof LibraryUse>
