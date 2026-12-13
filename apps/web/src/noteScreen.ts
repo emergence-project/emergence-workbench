@@ -74,7 +74,7 @@ export function useInfoToolsOwner(tools: InfoTools) {
 }
 /** 정보 칸을 고치는 중인가. 평소에는 값만 보이고 머리줄의 연필이 켠다 */
 const infoEditing = tiny<boolean>(false)
-export const useInfoEditing = () => useSyncExternalStore(infoEditing.subscribe, infoEditing.get)
+export const useInfoEditing = () => useSyncExternalStore(infoEditing.subscribe, infoEditing.get, infoEditing.get)
 export const setInfoEditing = (on: boolean) => infoEditing.set(on)
 /** 연필을 끌 때 정보 칸이 할 일(적던 설명 저장). 저장하지 못했으면 false를 돌려 고치는 채로 둔다 */
 let infoLeave: (() => Promise<boolean>) | null = null

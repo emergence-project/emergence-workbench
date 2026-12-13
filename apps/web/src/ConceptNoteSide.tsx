@@ -2,7 +2,6 @@ import { SubjectNames, SubjectPicker, useSubjects } from './SubjectPicker'
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { NoteCites, citeLines, revealCite, type CiteItem } from './NoteCites'
 import { api, conceptsApi, type ConceptMd, type ConceptRow, type ConceptSources, type ConceptUse, type LibraryInfo } from './api'
-import { Icon } from './icons'
 import { go } from './router'
 import { setInfoEditing, setRightSlot, useInfoEditing, useInfoToolsOwner } from './noteScreen'
 import { BasicInfo, InfoEditButton, InfoFacts, lastChangeText, useLastChange } from './DocInfo'
@@ -10,10 +9,11 @@ import { InfoViews, LinkGroup, NoLinks } from './InfoViews'
 import { InfoSection } from './RightSidebar'
 import { plural, t } from './i18n'
 import { PluginInfoSections } from './plugins'
-import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { NoteHistorySide, useNoteHistory } from './NoteHistory'
 import { LIBRARY_RID } from '@rw/core'
+import type { DocReviewChoice } from './api'
+import { ReviewState, useSummaryField } from './noteInfoParts'
 
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -22,45 +22,32 @@ export const conceptFile = (id: string) => `concepts/${id}.md`
 
 /**
  * 개념노트의 문서 정보 (10/4 18:09 "미완성 태그와 문서 정보 등은 우측 사이드바로 모으자", 11/30 「화면 결정 모음」 8f 문서 정보 칸 한 양식).
- * 맨 위 공통 절 「기본정보」(DocInfo.tsx): 종류 · 상태(확인함과 날짜 · 미완성과 그 까닭 · 잠김) · 파일 · 고친 때. 이름은 본문 맨 위 큰 제목이라 숨기고, 요약 칸은 개념노트에 없다.
+ * 맨 위 공통 절 「기본정보」(DocInfo.tsx): 종류 · 상태(확인함과 날짜 · 미완성과 그 까닭 · 잠김) · 파일 · 고친 때. 이름은 본문 맨 위 큰 제목이라 숨긴다. 요약 칸은 프로젝트 노트와 같다(명세 70 ④, 머리말 summary).
  * 그 아래 개념노트만의 절 「개념노트」(한 줄 값이라 접지 않는 InfoFacts): 분류 · 다른 이름 · 공부. 목록 절(가리키는 개념 · 노트 없는 링크 …)은 ConceptSidePanel.
  * 평소에는 값만, 머리줄 연필을 켜면 확인 고르기 · 잠그기 · 분류 고르기가 열린다(11/30: 늘 바로 고치던 분류도 연필 뒤로, 요구 19)
  */
-export type ReviewChoice = 'none' | 'todo' | 'ok'
-export interface DocState { onSubjects(ids: string[]): Promise<void>; note: ConceptMd; busy: boolean; onReview(c: ReviewChoice): void; onLock(on: boolean): void }
-const REVIEW: { v: ReviewChoice; label: ReactNode; title: string }[] = [
-  { v: 'none', label: <><i className="mark-ico" aria-hidden>{Icon.unchecked}</i> {t('확인 전', 'Not reviewed')}</>, title: t('확인 표시를 뺍니다', 'Removes the review mark') },
-  { v: 'ok', label: <><i className="mark-ico" aria-hidden>{Icon.check}</i> {t('확인함', 'Reviewed')}</>, title: t('내용을 읽고 맞다고 확인했을 때. 본문이 바뀌면 "확인 뒤 고침"으로 바뀝니다', 'When you have read and confirmed the content. If the text changes, it becomes "Edited after review"') },
-]
+export interface DocState {
+  onSubjects(ids: string[]): Promise<void>; note: ConceptMd; busy: boolean; onReview(c: DocReviewChoice): void; onLock(on: boolean): void
+  /** 적은 요약 (노트 문서 경로가 읽은 머리말 summary) */
+  summary?: string
+  onSummary(v: string): Promise<boolean>
+}
 export function ConceptDocInfo({ id, doc }: { id: string; doc: DocState }) {
   const { note, busy, onReview } = doc
   const { tree, error } = useSubjects(id, note.hash)
   const m = note.meta
-  // Existing none/todo/changed values share one on-screen confirmation state.
-  const cur: ReviewChoice = note.checked === 'ok' ? 'ok' : 'none'
   const editing = useInfoEditing()
   // 이력 보기와 고치기 연필은 정보 칸(ConceptSidePanel)이 알린다: 링크 · 인용 보기에서도 ⋯에 이력 보기가 있게 (명세 70)
   const history = useNoteHistory()
   useEffect(() => () => setInfoEditing(false), [])
   // 고친 때: 노트 파일이 바뀔 때(hash) 다시 읽는다
   const last = useLastChange(`${id}|${note.hash}`, () => conceptsApi.lastChange(id))
+  // 요약 · 확인 상태 · 잠금은 프로젝트 노트와 같은 부품 (명세 70 ④, noteInfoParts.tsx)
+  const sum = useSummaryField({ doc: id, written: doc.summary ?? '', placeholder: t('여러 줄로 적고 "- "로 목록을 만듭니다.', 'Write several lines. Start a line with "- " for a list.'), save: doc.onSummary })
   if (history.on) return <NoteHistorySide key={id} rid={LIBRARY_RID} file={conceptFile(id)} />
-  const reviewedAt = (note.checked === 'ok' || note.checked === 'changed') && m.checked?.at
-  const state = <div className="cn-review">
-    {editing
-      ? <Segmented small role="radiogroup" aria-label={t('상태', 'Status')}>
-        {REVIEW.map((r) => <button key={r.v} className={cur === r.v ? 'on' : ''} role="radio" aria-checked={cur === r.v} disabled={busy} title={r.title} onClick={() => { if (cur !== r.v) onReview(r.v) }}>{r.label}</button>)}
-      </Segmented>
-      : <span className="cn-review-value">{cur === 'ok' ? <><i className="mark-ico" aria-hidden>{Icon.check}</i> {t('확인함', 'Reviewed')}</> : <><i className="mark-ico" aria-hidden>{Icon.unchecked}</i> {note.checked === 'changed' ? t('확인 뒤 고침', 'Edited after review') : t('확인 전', 'Not reviewed')}</>}</span>}
-    {reviewedAt && <span className="muted">{reviewedAt}</span>}
-    {editing && note.checked === 'changed' && <span className="muted" title={t(`${m.checked?.at ?? ''}에 확인했습니다`, `Reviewed at ${m.checked?.at ?? ''}`)}>{t('다시 확인하려면 ✓ 확인함', 'Click ✓ Reviewed to review again')}</span>}
-    {note.unfinished.length > 0 && <Tag className="cn-state" title={t('빈 절, TODO 표시, 제목·틀뿐인 노트를 앱이 찾아 붙입니다', 'The app adds this for empty sections, TODO marks, and notes with only a title or outline')}>{t('미완성', 'Unfinished')}</Tag>}
-    {!editing && m.locked && <Tag className="cn-state" title={t('앱과 에이전트가 이 노트를 고치지 않습니다', 'The app and agents do not edit this note')}>{t('잠김', 'Locked')}</Tag>}
-    {editing && <label className="check" data-ui="고치기 잠금" title={t('잠그면 앱과 에이전트가 이 노트를 고치지 않습니다. 잠긴 노트도 연필을 누르면 고치는 동안만 풀립니다', 'When locked, the app and agents do not edit this note. The pencil still unlocks it while you edit')}>
-      <input type="checkbox" checked={!!m.locked} disabled={busy} onChange={(e) => doc.onLock(e.target.checked)} />{t('잠그기', 'Lock')}
-    </label>}
-    {note.unfinished.length > 0 && <ul className="cn-why">{note.unfinished.map((u) => <li key={u}>{u}</li>)}</ul>}
-  </div>
+  const state = <ReviewState review={note.checked} at={m.checked?.at} locked={!!m.locked} busy={busy} onReview={onReview} onLock={doc.onLock}
+    tags={note.unfinished.length > 0 && <Tag className="cn-state" title={t('빈 절, TODO 표시, 제목·틀뿐인 노트를 앱이 찾아 붙입니다', 'The app adds this for empty sections, TODO marks, and notes with only a title or outline')}>{t('미완성', 'Unfinished')}</Tag>}
+    below={note.unfinished.length > 0 && <ul className="cn-why">{note.unfinished.map((u) => <li key={u}>{u}</li>)}</ul>} />
   const known = (m.subjects ?? []).filter((s) => tree?.items.some((x) => x.id === s))
   // 분류: 분류 목록(subjects.yaml)이 있으면 평소 칩(SubjectNames, 논문 · 그림과 같게) · 연필을 켜면 고르기, 목록에 없는 id는 글로. 목록이 없으면 머리말 subject 글 그대로
   const subjects = tree?.enabled
@@ -68,11 +55,12 @@ export function ConceptDocInfo({ id, doc }: { id: string; doc: DocState }) {
       : known.length > 0 ? <SubjectNames tree={tree} value={known} /> : (m.subjects ?? []).length > 0 && (m.subjects ?? []).join(', '))
     : m.subject
   return (
-    <div className={`cn-info${editing ? ' editing' : ''}`} data-ui="문서 정보">
+    <div className={`cn-info${editing ? ' editing' : ''}`} data-ui="노트 정보">
       <BasicInfo act={<InfoEditButton />}
         kind={t('개념노트', 'Concept note')}
         state={state}
-        wide={editing ? ['state'] : []}
+        summary={sum.field}
+        wide={[...(editing ? ['state' as const] : []), ...(sum.open ? ['summary' as const] : [])]}
         file={<code title={`shared-library/concepts/${id}.md`}>{id.split('/').pop()}.md</code>}
         changed={lastChangeText(last)}
       />

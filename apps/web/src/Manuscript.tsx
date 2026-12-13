@@ -15,7 +15,8 @@ import { NoteHead, NoteTitleInput, type ToolbarItem, type ToolbarSave } from './
 import { NoteScreen } from './NoteScreenFrame'
 import { latexSections, sectionAtLine } from './noteScreen'
 import { TRASH_DAYS, trashNoteWithUndo } from './Topics'
-import { useDocTools } from './docTools'
+import { reloadMenuItem, useDocTools } from './docTools'
+import { ReviewMark } from './noteInfoParts'
 import { CompileSettings, ExportLink, groupOf, savedLatexChoice } from './NoteExport'
 import { MarkdownNoteBody } from './MarkdownNote'
 import { NOTE_KIND_LABEL } from './NewNote'
@@ -120,7 +121,7 @@ function partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, c
     ...(info && !info.ownHeader ? [{ label: t('컴파일 서식 고르기…', 'Choose compile template…'), ui: '컴파일 설정', tip: t('서식·저자·날짜와 기록 넣기를 고릅니다. ▶ 컴파일과 내보내기가 같이 씁니다(기록은 컴파일만)', 'Choose template, authors, date and whether to include records. Used by both ▶ Compile and Export (records: compile only)'), onClick: csOpen }] : []),
     ...(onShowPdf ? [{ label: t('PDF 보기', 'View PDF'), ui: 'PDF 보기', tip: t('지난번 컴파일한 PDF를 옆 패널에 엽니다', 'Opens the last compiled PDF in the other pane'), onClick: onShowPdf, disabled: !info?.hasPdf }] : []),
     ...(info ? [{ label: t('내보내기…', 'Export…'), ui: '노트 내보내기', tip: t('그대로 컴파일되는 LaTeX 폴더(zip)로 받습니다', 'Download as a LaTeX folder (zip) that compiles as is'), onClick: exOpen }] : []),
-    { label: t('파일 다시 읽기', 'Reload file'), ui: '파일 다시 읽기', tip: t('파일을 다시 읽습니다. 이 화면에서 저장하지 않은 고침은 버립니다', 'Reads the file again. Unsaved edits on this screen are discarded'), onClick: reload },
+    reloadMenuItem(reload),
     ...(docMenu ?? []),
     ...(!docMenu && row ? [{ label: revealLabel(), ui: 'Finder에서 보기', onClick: () => { notesApi(rid).reveal(row.file).catch((e: Error) => onSaved(e.message)) } }] : []),
     ...(!docMenu && note && info ? [{ label: t('삭제', 'Delete'), ui: '노트 지우기', danger: true, tip: t(`${TRASH_DAYS}일 보관 뒤 지웁니다`, `Kept for ${TRASH_DAYS} days, then deleted`), onClick: () => void trashNoteWithUndo(rapi, info, () => onChanged?.(), onSaved) }] : []),
@@ -217,7 +218,8 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     <NoteScreen ui="원고 장" className="md-note" notice={notice} onCloseNotice={() => setNotice(null)} tocOwner={tocOwner}
       toolbar={{
         title: editing && row ? <NoteTitleInput title={title} draft={titleDraft ?? title} onDraft={setTitleDraft} /> : undefined,
-        status: <><ResearchNoteStatus row={row} rapi={rapi} onSaved={onSaved} onChanged={onChanged} />{tools.lockTag}</>, save, savedAt: edit.savedAt, pdfNote: pdfShortNote(ms.manuscriptPdf), editing,
+        // 진행 상태(프로젝트 노트 고유) 뒤에 개념노트와 같은 확인 표시 · 잠김 (명세 70 ④)
+        status: <><ResearchNoteStatus row={row} rapi={rapi} onSaved={onSaved} onChanged={onChanged} />{tools.doc && <ReviewMark review={tools.doc.review} />}{tools.lockTag}</>, save, savedAt: edit.savedAt, pdfNote: pdfShortNote(ms.manuscriptPdf), editing,
         saveAction: edit.saveAction(reload),
         view, onView: edit.setView,
         onEdit: () => void startEdit(), editDisabled: text === null || conflict || tools.busy, onDone: () => void finish(),
