@@ -21,6 +21,7 @@ code:
 <!-- ko -->
 - **터미널**은 이 컴퓨터의 셸입니다(11/19). 에이전트 대화 창 안에서 엽니다(11/23: 상단바의 터미널 아이콘을 뺌). 대화의 코드 블록 「터미널에서 실행」과 프로젝트 안 에이전트의 터미널 단추도 터미널을 엽니다.
 - **열리는 폴더**: 보고 있는 프로젝트의 저장소 폴더에서 열립니다. 중앙과 프로젝트 밖 화면은 앱 저장소(설정 › 앱 기본정보에 작업 폴더를 적어 둔 맥에서는 그 작업 폴더, 12/1. 그 폴더가 없어졌거나 git 저장소가 아니면 앱 저장소), 에이전트 화면은 연 대화의 프로젝트 폴더이고, 폴더를 못 찾으면(내려받은 앱의 중앙 등) 홈 폴더입니다.
+- **머리줄**(12/13): 터미널 머리줄에 「이 컴퓨터 · 폴더 이름」을 적어, 이 셸이 어느 컴퓨터의 어느 폴더에서 도는지 보입니다. 에이전트 대화가 다른 컴퓨터(서버 맥)에서 돌게 맞춰 두었으면 「에이전트: 그 컴퓨터」도 함께 적어, 대화와 터미널이 다른 곳에서 돈다는 것을 알립니다.
 - 터미널을 가려도 셸은 살아 있습니다. 사용자가 직접 치는 창이라 중앙 · 에이전트의 권한은 그대로입니다.
 - **대화에 붙이기**: 출력을 고르고 「대화에 붙이기」를 누르면 그 프로젝트의 에이전트 입력란에 붙습니다.
 - 폰 등 다른 기기에서 연 화면에는 터미널이 없고, 서버도 그 기기에서 오는 셸 요청을 막습니다.
@@ -56,6 +57,7 @@ code:
 <!-- en -->
 - The **terminal** is this computer's shell (11/19). It opens inside the agent conversation window (11/23: the terminal icon left the top bar). "Run in terminal" on a code block in a conversation and the terminal button of a project's agent pane open it too.
 - **Where it opens**: in the repository folder of the project the user is looking at. Central and pages outside projects use the app repository (on a Mac with a work folder set in Settings › About this app, that work folder, 12/1; if that folder is gone or not a git repository, the app repository), the agent page uses the open conversation's project folder, and when no folder is found (Central in the downloaded app, for example) the home folder.
+- **Header** (12/13): the terminal header shows "this computer · folder name", so the user sees which computer and folder the shell runs in. When agent conversations are set to run on another computer (the server Mac), it also shows "Agents: that computer", so the user knows the conversation and the terminal run in different places.
 - Hiding the terminal keeps the shell alive. It is a window the user types in themselves, so Central's and the agents' permissions do not change.
 - **Attach to chat**: select output and press "Attach to chat" to attach it to that project's agent input box.
 - Pages opened on a phone or another device have no terminal, and the server blocks shell requests from that device.
