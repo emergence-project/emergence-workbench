@@ -4,7 +4,7 @@ import { AgentHooks } from './AgentHooks'
 import { AgentMcpTable } from './AgentMcpTable'
 import { t, HERE } from './i18n'
 import { qk } from './queries'
-import { CopyButton, Row, when } from './SetupChecklist'
+import { CopyCommandButton, Row, when } from './SetupChecklist'
 import type { AgentSub } from './router'
 import { AgentAccountsPage } from './AgentAccountTable'
 import { AgentConversationPage } from './AgentConversationSettings'
@@ -77,7 +77,7 @@ function McpRow({ a, onSaved }: { a: SetupView['agents'][number]; onSaved(messag
   return (
     <Row ok={a.registered || !!a.at} optional name={a.name} sub="MCP" ui={MCP_UI[a.key]}
       action={(copy || (!a.registered && a.installed)) && <>
-        {copy && <CopyButton text={copy} tip label={t(`${a.name} 명령 복사`, `Copy the ${a.name} command`)} onSaved={onSaved} />}
+        {copy && <CopyCommandButton text={copy} tip label={t(`${a.name} 명령 복사`, `Copy the ${a.name} command`)} onSaved={onSaved} />}
         {!a.registered && a.installed && <Button disabled={connect.isPending} onClick={() => connect.mutate()}>{connect.isPending ? t('연결하는 중…', 'Connecting…') : t('연결', 'Connect')}</Button>}
       </>}>
       {connect.error && <span className="error-text">{connect.error.message} </span>}

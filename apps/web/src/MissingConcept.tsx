@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, conceptsApi, topicKey, type ConceptMissing, type ConceptSimilar, type LibraryInfo } from './api'
-import { TitleText } from './cardParts'
+import { TitleText } from './parts/cardParts'
 import { useKnowledge } from './ConceptNotes'
 import { flash } from './flash'
 import { eulReul, josa, plural, t } from './i18n'

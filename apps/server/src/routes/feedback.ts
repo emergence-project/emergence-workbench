@@ -7,7 +7,7 @@ import path from 'node:path'
 import { addFeedbackComment, appendFeedback, editFeedback, editFeedbackNote, feedbackAccount, feedbackStatusError, listAllFeedback, listFeedback, publishFeedback, PublishError, setFeedbackReview, unpublishedFeedback } from '../feedback.js'
 import { feedbackVerdictError } from '../feedbackVerdict.js'
 import { WorkbenchError, assertRealInside } from '../workbench.js'
-import { commitChecker } from '../commitsInApp.js'
+import { commitChecker, prChecker } from '../commitsInApp.js'
 import { appIssuesUrl } from '../appupdate.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
@@ -121,6 +121,8 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
   }))
 
   const inApp = repo ? commitChecker(repo.root, () => repo.running) : null
+  // 처리 기록의 commit이 "#1275"처럼 PR 번호뿐이면(클라우드 · 앱 밖 처리) 합친 커밋 제목의 「(#n)」으로 본다 (12/13 피드백 14:03 댓글 「✓가 안 붙음」)
+  const prInApp = repo ? prChecker(repo.root, () => repo.running) : null
   let account: Promise<string | null> | null = null
   app.get('/api/feedback/all', replies(C.FeedbackAll), async (): Promise<C.FeedbackAll> => {
     syncSoon()
@@ -128,7 +130,9 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     if (inApp) {
       await Promise.all(entries.map(async (e) => {
         if (!e.status?.commit) return
-        const v = await inApp(e.status.commit)
+        const c = e.status.commit
+        const prs = [...c.matchAll(/#(\d+)/g)].map((m) => Number(m[1]))
+        const v = (await inApp(c)) ?? (prs.length && prInApp ? await allIn(prs, prInApp) : undefined)
         if (v !== undefined) e.inApp = v
       }))
     }
@@ -277,4 +281,10 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
   })
   // 중앙 대화의 feedback_add(POST /api/agent-central/feedback/add)는 이제 여기서 쓰지 않는다 (12/1): 중앙 대화에 카드를 열고, 사용자가 카드에서 올리기를 눌러야 적힌다 (routes/agentCentral.ts)
   ctx.feedbackVersion = appVersion
+}
+
+/** PR 번호가 모두 지금 도는 앱에 들어 있는가 (하나라도 모르면 undefined) */
+async function allIn(prs: number[], has: (pr: number) => Promise<boolean | undefined>): Promise<boolean | undefined> {
+  const got = await Promise.all(prs.map(has))
+  return got.includes(undefined) ? undefined : got.every(Boolean)
 }

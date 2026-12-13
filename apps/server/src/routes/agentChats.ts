@@ -97,6 +97,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     return {
       taken: (key: string, since: number) => claimedElsewhere(fbDir, key, deps.machine, since) !== null,
       claim: (key: string, since: number, machine?: string) => claimFeedback({ ...deps, machine: machine ?? deps.machine }, key, since),
+      pull,
     }
   })() : fbDir ? {
     // 개인 저장소가 없어도 앱 밖 에이전트(MCP feedback_read take · pnpm agent:feedback --me)가 이 폴더의 handoff.yaml에 적은 맡음은 본다 (12/1 검토).
@@ -289,7 +290,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const b = parseBody(C.AskAnswerBody, req.body)
     // 화면에서 누른 답 (다시 켠 뒤 남은 카드의 이어 가는 차례가 업데이트 기다림에 줄 서지 않는다, agentChats.ts answer). MCP가 붙이는 x-rw-agent가 있으면 화면이 아니다
     const pressed = !req.headers['x-rw-agent']
-    return { chat: chats.answer(req.params.id, b.ask, b.answer, { note: b.note, mode: b.mode, choice: b.choice, typed: b.typed, ...(pressed && { pressed: true as const }) }) }
+    return { chat: chats.answer(req.params.id, b.ask, b.answer, { note: b.note, mode: b.mode, choice: b.choice, typed: b.typed, ...(b.answers && { answers: b.answers }), ...(pressed && { pressed: true as const }) }) }
   })
   // 시안 카드 (mockup_ask, 11/30 「시안 승인은 사용자만」): 앱 고치기 대화가 열고, 에이전트의 도구가 답을 짧게 거듭 묻는다 (agentMockupAsk.ts)
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/mockup', replies(C.MockupAsked), async (req): Promise<C.MockupAsked> => chats.mockupAsk(req.params.id, parseBody(C.MockupAskBody, req.body)))

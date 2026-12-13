@@ -147,9 +147,9 @@ try {
     await page.emulateMedia({ colorScheme: screenScheme(options.theme, name) })
     // feedback-mode-pane (11/23): 고침 대화가 열린 수정 검토를 피드백 모드로 누른다
     const talk = name === 'review-talk' || name === 'feedback-mode-pane'
-    if (name === 'review' || talk) {
+    if (name === 'review' || name === 'review-more' || talk) {
       // review와 주소가 같아 주소만 바꾸면 화면이 그대로라, 새로 연다
-      if (talk) await page.goto('about:blank')
+      if (talk || name === 'review-more') await page.goto('about:blank')
       const why = await seedAgentEdits(base, rid, options.lang) ?? (talk ? await seedEditTalk(base, rid, options.lang) : null)
       if (why) problems.push(`${name}: 예제 고침을 넣지 못함 (${why})`)
     }
@@ -825,7 +825,15 @@ try {
         // 프로젝트 등록은 내리는 곳 밖에 고정 (12/6 사용자 결정)
         const add = document.querySelector('[data-widget="projects"] [data-ui="연구 등록 카드"]')
         if (add?.closest('.wg-fit')) out.push('projects: 프로젝트 등록이 내리는 상자 안')
-        return { out, opened }
+        // 주제 · 노트 위젯은 펴면 칸 안에서 내리지 않고 내용만큼 늘어 아래 위젯을 민다 (12/13, #1274). 늘어난 위젯은 잘리지 않아야 한다
+        let grown = 0
+        for (const item of document.querySelectorAll('.wg-item.is-grown')) {
+          grown++
+          for (const el of item.querySelectorAll('.wg-body, .ov-widget, .ov-scroll')) {
+            if (el instanceof HTMLElement && el.scrollHeight > el.clientHeight + 1) out.push(`${item.getAttribute('data-widget')}: 늘어난 위젯이 잘림 (${el.className})`)
+          }
+        }
+        return { out, opened, grown }
       })
       const closed = await check()
       const bad = [...closed.out]
@@ -834,7 +842,7 @@ try {
       if (await toggle.count()) {
         await toggle.click()
         const open = await check()
-        if (open.opened !== 1) bad.push(`펼친 상자가 ${open.opened}개`)
+        if (open.opened + open.grown !== 1) bad.push(`펼친 상자가 ${open.opened}개, 늘어난 위젯이 ${open.grown}개`)
         bad.push(...open.out.map((b) => `펼침 — ${b}`))
         // 끝까지 내린 뒤 접으면 맨 위로 돌아오고 「더 보기」가 다시 보인다 (12/6: 내린 자리에 남아 앞쪽이 갇히던 것)
         await page.evaluate(() => { for (const el of document.querySelectorAll('.wg-fit.open, .ov-scroll.open')) el.scrollTop = el.scrollHeight })
@@ -879,7 +887,7 @@ try {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
-    if (name === 'review' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
+    if (name === 'review' || name === 'review-more' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
     // 열린 메뉴가 뒤 화면에 남지 않게 새 문서로
     if (name.endsWith('agent-review-pass')) await page.goto('about:blank')
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

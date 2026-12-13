@@ -9,6 +9,7 @@ import { readPaper } from './PaperRead'
 import { FindBox } from './parts/FindBox'
 import { Segmented } from './parts/Segmented'
 import { Button, TextButton } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 /**
  * 논문 찾기 칸 (10/31 시안 1절): 첫 화면과 목록 맨 위 가운데. 글을 쓰면 아래에 묶음별 결과가 뜬다.
@@ -91,7 +92,7 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
       </Segmented>
       {open && ready && (
         <div className="pf-pop" data-ui="찾기 결과">
-          {err && <div className="banner danger pf-err">{err}</div>}
+          {err && <Banner danger className="pf-err">{err}</Banner>}
           {papers && local && (
             <Group title={t('라이브러리', 'Library')} n={lib.length}>
               {lib.slice(0, EACH).map((p) => (

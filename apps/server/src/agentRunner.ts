@@ -278,7 +278,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           const from = { ...(job && { job }), ...(o?.toolUseID && { call: o.toolUseID }) }
           const d = await input.canUseTool(tool, toolInput, Object.keys(from).length ? from : undefined)
           if (d.allow && d.note && o?.toolUseID) allowed.set(o.toolUseID, d.note)
-          return d.allow ? { behavior: 'allow', updatedInput: toolInput } : { behavior: 'deny', message: d.message }
+          return d.allow ? { behavior: 'allow', updatedInput: d.input ?? toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
         env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...input.env },

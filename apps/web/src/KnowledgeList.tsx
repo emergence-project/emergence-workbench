@@ -23,6 +23,7 @@ import { ListTable, type ListColumn } from './parts/ListTable'
 import { HeadPick, PageHead, type ListView } from './parts/PageHead'
 import { DocCard } from './DocCard'
 import { lastSubject } from './knowledgeRecent'
+import { Banner } from './parts/Banner'
 
 const PAGE = 50
 const COLUMNS: { id: ConceptSort; label: string; width: string; num?: boolean }[] = [  // width: tokens.css의 기본 열 폭 이름
@@ -182,7 +183,7 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
               <span>{tag.text}</span><button data-tip={t('제거', 'Remove')} aria-label={t(`필터 제거 — ${tag.text}`, `Remove filter: ${tag.text}`)} onClick={() => remove(tag.key)}>×</button>
             </Tag>)}
           </div>
-          {error && <div className="banner danger">{t('목록을 읽지 못했습니다: ', 'Could not read the list: ')}{error} <TextButton onClick={() => setRevision((r) => r + 1)}>{t('다시 읽기', 'Reload')}</TextButton></div>}
+          {error && <Banner danger>{t('목록을 읽지 못했습니다: ', 'Could not read the list: ')}{error} <TextButton onClick={() => setRevision((r) => r + 1)}>{t('다시 읽기', 'Reload')}</TextButton></Banner>}
           <div ref={scroll} className="scroll pl-scroll kl-scroll">
             {view === 'list'
               ? <ListTable rows={data?.items ?? []} cols={columns} rowKey={(row) => row.id} label={t('개념노트 목록', 'Concept note list')} busy={busy} className="kl-table"
