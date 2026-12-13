@@ -245,11 +245,11 @@ function powershell(script, exe) {
   return `읽지 못함: ${((r.stderr ?? '') || String(r.error ?? '')).trim().split('\n')[0]?.slice(0, 160) ?? ''}`
 }
 
-/** 칩을 볼 실행 파일: 창(Contents/MacOS), 묶은 Node, 네이티브 부품(.node)과 그 도우미(spawn-helper) */
+/** 칩을 볼 실행 파일: 창(Contents/MacOS), 묶은 Node · git, 네이티브 부품(.node)과 그 도우미(spawn-helper) */
 function machOFiles(app, standalone) {
   const macos = path.join(app, 'Contents/MacOS')
   const files = fs.existsSync(macos) ? fs.readdirSync(macos).map((f) => path.join(macos, f)) : []
-  files.push(path.join(standalone, 'node/bin/node'))
+  files.push(path.join(standalone, 'node/bin/node'), path.join(standalone, 'git/bin/git'), path.join(standalone, 'git/libexec/git-core/git-remote-https'))
   for (const e of fs.readdirSync(standalone, { recursive: true, withFileTypes: true })) {
     if (e.isFile() && (e.name.endsWith('.node') || e.name === 'spawn-helper')) files.push(path.join(e.parentPath, e.name))
   }

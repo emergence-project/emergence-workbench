@@ -1,6 +1,6 @@
 // 내려받는 앱에 묶은 서버가 그 OS에서 도는지 본다 (윈도우 설치 파일을 만드는 .github/workflows/desktop.yml이 부른다).
 //   node scripts/ci/desktop-smoke.mjs [--standalone <폴더>] [--shots <폴더>] [--chrome <크롬 실행 파일>] [--print]
-// "계정 없는 사람"으로 본다: 빈 집 폴더(문서 폴더만 있음), git 이름 없음, GitHub · 구글 · Claude 없음(윈도우는 git도 묶은 것만),
+// "계정 없는 사람"으로 본다: 빈 집 폴더(문서 폴더만 있음), git 이름 없음, GitHub · 구글 · Claude 없음(git은 묶은 것만),
 // PATH에 개발 도구(Homebrew · 깐 Node 등) 없음.
 // desktop/standalone/(scripts/bundle-app.mjs가 만든 것)의 Node로 서버를 켜고 (--standalone: 설치한 앱 · dmg에서 꺼낸 앱 안의 그 폴더, release-gate.mjs가 넘긴다):
 //   1. 첫 화면 · API 안내가 답하는지
@@ -12,7 +12,7 @@
 //   5-2. 처음 켠 앱의 화면 언어가 영어인지 (12/2 사용자 결정 「배포 버전은 영어를 기본으로」)
 //   6. (--shots) 크롬으로 첫 화면 · 프로젝트 · 논문 · 설정을 찍고 콘솔 오류가 없는지. --print면 그림을 기록에 base64 JPEG로도 남긴다(CI 기록에서 보려고)
 // 하나라도 어긋나면 실패한다. 서버 기록은 끝에 보인다.
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -54,8 +54,9 @@ if (win) {
   for (const k of Object.keys(env)) if (k.toLowerCase() === 'path') delete env[k]
   env.Path = [path.join(standalone, 'git/cmd'), path.join(sys, 'System32'), sys, path.join(sys, 'System32/WindowsPowerShell/v1.0')].join(';')
 } else {
-  // 맥: 처음 산 맥처럼 시스템 폴더만 (Homebrew · 깐 Node · pnpm 없이 묶은 것만으로 돌아야 한다)
-  env.PATH = '/usr/bin:/bin:/usr/sbin:/sbin'
+  // 맥: 처음 산 맥처럼 시스템 폴더만 (Homebrew · 깐 Node · pnpm 없이 묶은 것만으로 돌아야 한다).
+  // 개발자 도구가 없는 맥의 앱처럼 묶은 git을 /usr/bin(도구가 없으면 설치 창만 띄우는 git) 앞에 둔다 (main.rs). CI 맥에는 도구가 있어 이렇게 해야 묶은 git을 본다
+  env.PATH = [path.join(standalone, 'git/bin'), '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
 }
 const server = spawn(node, [entry], {
   env,
@@ -115,13 +116,22 @@ try {
   check(fs.existsSync(path.join(starter, 'papers')), 'PDF 폴더도 만듦')
   check(!!setup.gitAuto?.name && !setup.git?.name, `git 이름이 없으면 앱이 대신 채움 (${setup.gitAuto?.name} <${setup.gitAuto?.email}>)`)
 
+  if (!win) {
+    // 맥에 묶은 git: 묶음 안의 git-core를 쓰고, https 도우미가 시스템 libcurl로 켜지는지 (켜지지 못하면 dyld가 멈추고 신호로 끝난다)
+    const git = path.join(standalone, 'git/bin/git')
+    const exec = fs.existsSync(git) ? spawnSync(git, ['--exec-path'], { env, encoding: 'utf8' }).stdout?.trim() : ''
+    check(!!exec && fs.realpathSync(exec).startsWith(fs.realpathSync(standalone)), `맥 앱에 묶은 git이 제 git-core를 씀 (${exec || 'git 없음'})`)
+    const https = path.join(standalone, 'git/libexec/git-core/git-remote-https')
+    const r = fs.existsSync(https) ? spawnSync(https, [], { env, encoding: 'utf8' }) : null
+    check(!!r && r.signal === null && r.status === 1 && !/dyld|Library not loaded|Symbol not found/.test(r.stderr ?? ''), `묶은 git의 https 도우미가 켜짐 (${r ? `${r.status ?? r.signal} ${(r.stderr ?? '').trim().split('\n')[0]}` : '없음'})`)
+  }
   const made = await fetch(base + '/api/researches/new', { method: 'POST', headers, body: JSON.stringify({ parent: setup.cloneDir, title: 'Smoke test' }) })
   const item = made.ok ? await made.json() : undefined
   check(made.ok && typeof item?.id === 'string', `「새로 만들기」가 프로젝트를 만듦 (${made.status}${made.ok ? '' : ' ' + await made.text()})`)
   if (item) {
     const dir = item.path
     check(fs.realpathSync.native(path.dirname(dir)) === fs.realpathSync.native(starter), `새 프로젝트의 기본 자리가 문서 폴더 (${dir})`)
-    check(fs.existsSync(path.join(dir, '.git')), `git 저장소로 시작함${win ? ' (묶은 MinGit)' : ''}`)
+    check(fs.existsSync(path.join(dir, '.git')), `git 저장소로 시작함 (묶은 ${win ? 'MinGit' : 'git'})`)
     check(fs.existsSync(path.join(dir, 'workbench/research.yaml')), 'workbench/research.yaml이 생김')
     const list = await (await get('/api/researches')).json()
     check(Array.isArray(list) ? list.some((r) => r.id === item.id) : JSON.stringify(list).includes(item.id), '프로젝트 목록에 오름')
