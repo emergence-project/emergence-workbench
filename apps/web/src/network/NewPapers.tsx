@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { qk, queryClient } from '../queries'
 import { announce, FRESH } from './people'
 import { TextButton } from '../parts/Button'
+import { SecHead } from '../parts/PageHead'
 
 /** 이번에 처음 본 새 논문: 본 것으로 적은 뒤에도(사람 목록이 다시 읽혀 페이지가 새로 그려져도) 앱을 다시 열기 전까지는 점을 둔다 */
 const freshThisTime = new Map<string, Set<string>>()
@@ -48,10 +49,10 @@ export function NewPapersSection({ person, onSaved }: { person: PersonView; onSa
   const how = d?.source === 's2' ? t('Semantic Scholar 저자 ID로', 'By Semantic Scholar author ID') : t('arXiv 이름 검색으로', 'By arXiv name search')
   return (
     <section data-ui="새 논문">
-      <div className="sec-head">
+      <SecHead>
         <h2>{t('새 논문', 'New papers')}</h2>
         {d && <span className="count">{[how, t('최근 90일 · 하루 한 번', 'last 90 days · once a day'), d.checkedAt ? cardTime(d.checkedAt) : null].filter(Boolean).join(' · ')}</span>}
-      </div>
+      </SecHead>
       {error ? <p className="muted">{error.message}</p> : !d ? <p className="muted">{t('찾는 중…', 'Searching…')}</p> : <>
         {d.error && <p className="muted">{t(`이번에는 찾지 못했습니다 (${d.error}). 지난 결과입니다.`, `Could not search this time (${d.error}). Showing the last result.`)}</p>}
         {d.papers.length === 0

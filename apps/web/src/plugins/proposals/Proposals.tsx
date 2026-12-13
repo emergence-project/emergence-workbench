@@ -17,6 +17,7 @@ import { go } from '../../router'
 import { PROPOSALS_KEY, proposalsApi, type Report, type Reports } from './api'
 import { Tag } from '../../parts/Tag'
 import { Button, IconButton, TextButton } from '../../parts/Button'
+import { PaneHead } from '../../parts/PageHead'
 
 /** 머리줄 칩의 고르기: 올림 · 검수 대기 · 받음 · 거름 */
 const PICKS: ReportState[] = ['올림', '대기', '받음', '거름']
@@ -77,7 +78,7 @@ export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?
   return (
     <main className="stage full" data-ui="피드백">
       <section className="pane">
-        <div className="pane-head bar3 fbp-toolbar" data-ui="머리줄">
+        <PaneHead className="bar3 fbp-toolbar" ui="머리줄">
           <div className="fbp-picks fbp-filters">
             <span className="fbp-count" data-ui="제안 수">{t(`제안 ${list.length}`, `Proposals ${list.length}`)}</span>
             <MoreMenu pop align="start" ui="제안 검수" tip={t('검수로 고르기', 'Pick by screening')} title={t('검수', 'Screening')} items={pickItems}
@@ -89,7 +90,7 @@ export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?
             {q.data && <span className="muted fbx-next" data-ui="다음 검수">{q.data.running ? t('검수 중', 'Screening now') : t(`다음 검수 ${q.data.next} · 대기 ${q.data.waiting}`, `Next screening ${q.data.next} · ${q.data.waiting} waiting`)}</span>}
             <Button type="button" data-ui="지금 검수" disabled={screen.isPending || !!q.data?.running} title={t('검수 대화를 지금 엽니다 (하루 3번까지)', 'Open the screening conversation now (up to 3 a day)')} onClick={() => screen.mutate()}>{t('지금 검수', 'Screen now')}</Button>
           </div>
-        </div>
+        </PaneHead>
         <div className="scroll">
           <div className="page-body fbp-wide">
             {q.error && <p className="error-text">{q.error.message}</p>}

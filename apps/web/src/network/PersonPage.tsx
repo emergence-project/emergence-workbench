@@ -13,6 +13,7 @@ import { PersonEditDialog } from './PersonEditDialog'
 import { addedOf, announce, Avatar, FRESH, useMe, usePeople } from './people'
 import { Tag } from '../parts/Tag'
 import { IconButton, TextButton } from '../parts/Button'
+import { SecHead } from '../parts/PageHead'
 
 /** 이름으로 찾는 바깥 주소 (프로필의 "찾아보기") */
 const arxivSearch = (name: string) => `https://arxiv.org/search/?searchtype=author&query=${encodeURIComponent(name)}`
@@ -86,7 +87,7 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
       {/* 10/4 20:49 "다른 저자와 관계를 나타내는 섹션": 함께 쓴 사람을 같은 사람 카드로 (노트 저자는 내 프로필 카드 안) */}
       <Relations people={people} coauthors={coauthors} />
       <section data-ui="그 사람의 논문">
-        <div className="sec-head"><h2>{t('노트 참고 문헌에 있는 논문', 'Papers in note references')}</h2><span className="count">{papers.length}</span></div>
+        <SecHead><h2>{t('노트 참고 문헌에 있는 논문', 'Papers in note references')}</h2><span className="count">{papers.length}</span></SecHead>
         {papers.length === 0
           ? <p className="muted">{t('아직 없습니다. 노트가 인용하는 references.bib나 프로젝트 bib에 이 사람이 저자인 논문이 들어오면 여기에 보입니다.', 'None yet. Papers by this person show here once they are in references.bib or a project bib that your notes cite.')}</p>
           : (
@@ -144,7 +145,7 @@ function Appears({ appears }: { appears: PersonAppearance[] }) {
   if (!appears.length) return null
   return (
     <section className="net-appears" data-ui="나오는 곳">
-      <div className="sec-head"><h2>{t('나오는 곳', 'Appears in')}</h2></div>
+      <SecHead><h2>{t('나오는 곳', 'Appears in')}</h2></SecHead>
       {appears.map((a) => (
         <div key={a.rid} className="net-appear">
           <TextButton className="net-title" onClick={() => go({ page: 'overview', rid: a.rid })}>{a.title}</TextButton>
@@ -165,7 +166,7 @@ function Relations({ people, coauthors }: { people: PersonView[]; coauthors: Coa
     <section className="net-author-sec" data-ui="함께하는 사람">
       {others.length > 0 && (
         <div className="net-group" data-ui="함께 쓴 사람">
-          <div className="sec-head"><h2>{t('공저자', 'Coauthors')}</h2><span className="count">{t('노트 참고 문헌에서 함께 저자인 논문 수', 'Shared papers in note references')}</span></div>
+          <SecHead><h2>{t('공저자', 'Coauthors')}</h2><span className="count">{t('노트 참고 문헌에서 함께 저자인 논문 수', 'Shared papers in note references')}</span></SecHead>
           <div className="net-cards">
             {coauthors.map((c) => { const p = byId.get(c.id); return p && <PersonCard key={c.id} p={p} people={people} sub={t(`함께 쓴 논문 ${c.count}편`, plural(c.count, 'shared paper'))} /> })}
           </div>

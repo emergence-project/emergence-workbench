@@ -8,7 +8,7 @@ import { CardGrid } from './parts/CardGrid'
 import { AddRow } from './parts/AddRow'
 import { FindBox } from './parts/FindBox'
 import { ListTable, type ColumnWidths, type ListColumn } from './parts/ListTable'
-import { HeadPick, PageHead, type ListView } from './parts/PageHead'
+import { HeadPick, PageHead, type ListView, PaneHead } from './parts/PageHead'
 import { FigurePreview } from './FigurePreview'
 import { Icon } from './icons'
 import { InfoSection, routeOfNote } from './RightSidebar'
@@ -331,7 +331,7 @@ function FigureView({ open, data, error, strip, listLabel, rightOpen, onSaved }:
   return (
     <main className={`stage full fg fg-open${rightOpen ? ' with-side' : ''}`} data-ui="그림 보기">
       <section className="pane fg-view">
-        <div className="pane-head" data-ui="머리줄">
+        <PaneHead ui="머리줄">
           <span className="crumb"><TextButton onClick={back}>{listLabel}</TextButton> › <b title={fig?.name}>{fig?.name ?? ''}</b></span>
           <span className="sp" />
           {at >= 0 && n > 1 && <>
@@ -339,7 +339,7 @@ function FigureView({ open, data, error, strip, listLabel, rightOpen, onSaved }:
             <IconButton data-ui="앞뒤 그림" data-ui-item="이전" data-tip={t('이전 그림 (←)', 'Previous figure (←)')} aria-label={t('이전 그림', 'Previous figure')} onClick={() => step(-1)}>{Icon.back}</IconButton>
             <IconButton data-ui="앞뒤 그림" data-ui-item="다음" data-tip={t('다음 그림 (→)', 'Next figure (→)')} aria-label={t('다음 그림', 'Next figure')} onClick={() => step(1)}>{Icon.forward}</IconButton>
           </>}
-        </div>
+        </PaneHead>
         <div className="fg-view-stage" data-ui="그림 크게">
           {fig ? <FigurePreview key={fig.id} fig={fig} big className="fg-view-pv" />
             : <Empty className="fg-empty">{!data ? (error ? `${t('그림 목록을 읽지 못했습니다', 'Could not read the figure list')}: ${error}` : t('불러오는 중…', 'Loading…')) : t('이 그림이 없습니다. 지웠거나 이름을 바꿨을 수 있습니다.', 'This figure is not here. It may have been deleted or renamed.')}</Empty>}

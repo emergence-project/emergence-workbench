@@ -15,6 +15,7 @@ import { TexSection } from './TexSection'
 import { TexAsk, useTex } from './texStatus'
 import { useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
+import { SecHead } from './parts/PageHead'
 
 /**
  * 설정 › LaTeX: 편집기와 서식 (10/4 19:29 "Latex 탭 두개 합치고, 서브섹션으로 만들어").
@@ -77,7 +78,7 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
             {editor}
 
             <section id="latex-templates" data-ui="서식 모음">
-              <div className="sec-head">
+              <SecHead>
                 <h2>{t('서식', 'Templates')}</h2><span className="count">{t(`${templates.length}개`, `${templates.length}`)}</span><span className="sp" />
                 {/* 선택지가 넷 이상이면 고르기 상자, 셋 이하면 버튼 묶음 (.agents/design/design-system.md 3절) */}
                 {tags.length >= 3 ? (
@@ -93,7 +94,7 @@ export function LatexSetupPage({ onSaved, editor, scrollTo }: { onSaved(message:
                     ))}
                   </Segmented>
                 )}
-              </div>
+              </SecHead>
               <p className="set-desc tex-note" title={t('같은 예문을 각 서식으로 컴파일한 첫 쪽입니다. 내보낼 때 처음에는 프로젝트 서식이나 내보내기 기본 서식이 골라집니다.', 'The first page of the same sample compiled with each template. Export starts with the project template or the default export template.')}>{t('카드를 누르면 서식을 고칩니다.', 'Click a card to edit the template.')}</p>
               {[...groups].map(([cls, list]) => (
                 <div key={cls} className="tpl-group" data-ui="서식 묶음">

@@ -12,6 +12,7 @@ import { go } from './router'
 import { Icon } from './icons'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Select } from './parts/Select'
+import { SecHead } from './parts/PageHead'
 
 /** 빼지 못하는 경로 (core protected-edit.ts) */
 const FIXED = new Set<string>(FIXED_PROTECTED)
@@ -70,14 +71,14 @@ export function ProtectedPaths() {
   const source = <TextButton data-ui="보호 경로 정본" onClick={() => go({ page: 'about', part: 'principles', anchor: 'development' })}>{t('소개 › 원칙 › 개발 원칙', 'About › Principles › Development principles')}</TextButton>
   return (
     <div data-ui="받는 지침 보호 경로">
-      <div className="sec-head">
+      <SecHead>
         <h3 className="set-h3">{t('보호 경로', 'Protected paths')}</h3><span className="sp" />
         {groups && q.data?.editable && !draft && pending.data?.edit === null && <IconButton data-ui="보호 경로 고치기" title={t('수정', 'Edit')} aria-label={t('보호 경로 수정', 'Edit protected paths')} onClick={() => setDraft(groups.map((g) => ({ label: g.ko, paths: g.paths.map((p) => ({ p, fixed: FIXED.has(p) })) })))}>{Icon.pencil}</IconButton>}
         {draft && <>
           <Button onClick={() => { setDraft(null); save.reset(); setPickError(null) }}>{t('취소', 'Cancel')}</Button>
           <Button primary disabled={same || save.isPending || draft.some((g) => !g.label.trim() || g.paths.some((x) => !x.p.trim()))} onClick={() => save.mutate(draft)}>{t('저장', 'Save')}</Button>
         </>}
-      </div>
+      </SecHead>
       <p className="set-desc">{draft
         ? t('경로와 묶음 설명을 그 자리에서 고칩니다. 고정 경로(회색)는 검사가 목록에 있어야 한다고 정해 고치거나 빼지 못합니다. 저장하면 앱이 공개 저장소에 PR을 엽니다. 합친 뒤에 적용됩니다.', 'Edit paths and group descriptions in place. Fixed paths (grey) must stay in the list for the checks, so they cannot be changed or removed. Saving opens a PR in the public repository. It applies after the merge.')
         : t('앱 고치기 대화는 이 경로를 고치기 전에 사용자에게 묻습니다.', 'App fixes conversations ask the user before changing these paths.')} {t('정본:', 'Source:')} {source}</p>

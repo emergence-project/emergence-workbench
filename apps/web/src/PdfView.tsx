@@ -12,6 +12,7 @@ import { obj, store } from './store'
 import { type Annotation, textAt, mergeLines, type PdfNote, NO_NOTES, NoteLayer, measureContext, TextLayer, serverReason } from './pdfLayers'
 import { Empty } from './parts/Empty'
 import { Button, IconButton } from './parts/Button'
+import { PaneHead } from './parts/PageHead'
 
 /** 끌어서 고른 글: 쪽, 줄마다 사각형 [x, y, w, h] (PDF 포인트, 쪽 왼쪽 위 원점), 글자 */
 export interface PdfSelection { page: number; rects: number[][]; text: string; /** 그 쪽의 높이 (PDF 포인트) */ pageHeight?: number }
@@ -396,7 +397,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
   return (
     <div className={`pdf-shell${tocShown ? ' toc-open' : ''}`} ref={rootRef}>
       {/* 머리줄 (11/30 피드백 「떠 있는 툴바」 안 A): PDF 위에 뜬 둥근 막대 대신 맨 위 36px 한 줄. 왼쪽 어디(목차 · 쪽), 오른쪽 행동(찾기 · 기록 · 확대) */}
-      <div className="pane-head pdf-tools" data-ui="PDF 도구 막대" onMouseDown={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault() }}>
+      <PaneHead className="pdf-tools" ui="PDF 도구 막대" onMouseDown={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault() }}>
         <div className="pdf-tools-where">
           {/* 사이드바가 보이면 목차 단추는 왼쪽 사이드바를 「목차」 탭으로 (시안 11절) */}
           <IconButton on={tocShown} data-ui="목차 단추" aria-label={t('목차', 'Contents')} aria-pressed={inSide ? undefined : tocShown} disabled={!outline.length}
@@ -422,7 +423,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
           <button className="zoom-pct" data-ui="폭에 맞춤" title={t('폭에 맞춤', 'Fit width')} onClick={() => setZoom(1)}>{Math.round(scale * 100)}%</button>
           <IconButton className="pdf-zoom-step" data-ui="확대" title={t('확대', 'Zoom in')} aria-label={t('확대', 'Zoom in')} disabled={zoom >= ZOOMS.at(-1)!} onClick={() => zoomStep(1)}>{Icon.plus}</IconButton>
         </div>
-      </div>
+      </PaneHead>
       {overlay}
       {tocShown && <PdfToc items={outline} current={current} onGo={(it) => jumpTo(it.page, it.y)} onClose={() => setTocOpen(false)} />}
       {find && <PdfFind query={find.q} onQuery={(q) => setFind({ q, i: -1 })} count={hits.length} index={find.i} loading={findLoading} onStep={stepFind} onClose={() => setFind(null)} />}

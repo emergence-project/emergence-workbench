@@ -12,6 +12,7 @@ import { useAgentEdits, useRecords } from './projectQueries'
 import { useOutputs, STATE_LABEL, formatLabel } from './outputsView'
 import { recordLine, userTurnRecords } from './workRecords'
 import { monthDay } from './format'
+import { SecHead } from './parts/PageHead'
 
 /** 작업 패널의 한 묶음. rows는 줄을 그리는 함수: "전체"에서는 묶음 이름을 줄 오른쪽 태그로 넘긴다. onMore는 그 묶음의 화면(확인 항목의 「모두 보기」가 묶음 하나일 때 간다) */
 export interface NowGroupSpec { key: string; title: string; short?: string; count: number; turn?: string; ui: string; onMore?(): void; rows: ((tag?: string) => ReactNode)[]; empty?: string }
@@ -82,11 +83,11 @@ export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, tit
   const marked = active ? marks(active.key) : groups.some((g) => marks(g.key))
   return (
     <aside className="now" id={id} data-ui={ui} ref={ref}>
-      <div className="sec-head">
+      <SecHead>
         <h2 title={tip}><TextButton inherit data-ui={titleUi} onClick={onAll}>{title}</TextButton>{headCount !== undefined && headCount > 0 && <span className="count"> {headCount}</span>}</h2>
         <MoreToggle more={more} open={open} ui="작업 더 보기" onToggle={() => setOpen((v) => !v)} />
         <TextButton sm className="now-all" data-ui={allUi} onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>
-      </div>
+      </SecHead>
       {empty ? <Empty>{empty}</Empty> : <>
         {/* 하나만 고르는 한 줄 선택 칸, 이름은 줄 태그와 같은 짧은 이름 (10/18 시안 3절). 넷 이상(전체 + 묶음 셋 이상)이면 고르기 상자,
             사용자 차례의 수는 상자 옆 주황 알약 하나로 (11/29 사용자 결정 「넷 이상 버튼 묶음」) */}

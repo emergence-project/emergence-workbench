@@ -14,6 +14,7 @@ import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { TextButton } from './parts/Button'
+import { PaneHead } from './parts/PageHead'
 
 /**
  * 지도: 진술(과 그 증명 노트)이 무엇에 기대고 어디까지 했나.
@@ -53,7 +54,7 @@ export function MapPage({ rid, summary, notes: all }: { rid: string; summary: Re
   return (
     <div className="ws-doc" data-ui="지도">
       <section className="pane">
-        <div className="pane-head bar3 map-head" data-ui="머리줄">
+        <PaneHead className="bar3 map-head" ui="머리줄">
           <span className="map-trail" data-ui="지나온 길">
             {view === 'focus' && trail.length > 1 && <>{t('지나온 길: ', 'Path: ')}{trail.map((f, i) => (
               <span key={f.id}>{i > 0 && ' › '}<button className="link-like" onClick={() => setFocus(f)}>{f.k === 'statement' ? shortLabel(byS.get(f.id)!) : byB.get(f.id)?.title ?? f.id}</button></span>
@@ -64,7 +65,7 @@ export function MapPage({ rid, summary, notes: all }: { rid: string; summary: Re
             <button role="radio" aria-checked={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>{t('목록', 'List')}</button>
           </Segmented>
           <span className="map-counts muted">{counts.st > 0 && <span>{t('진술', 'Statements')} {counts.st} ·</span>}<span>{t('노트', 'Notes')} {counts.dv}</span></span>
-        </div>
+        </PaneHead>
         <div className="scroll">
           {!valid
             ? <Empty className="map-empty">{t('아직 표시할 노트나 진술이 없습니다.', 'No notes or statements to show yet.')}</Empty>

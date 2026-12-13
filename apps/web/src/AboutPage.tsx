@@ -16,6 +16,7 @@ import { oneOf, store } from './store'
 import { go, href, type Route } from './router'
 import { Intro, SymbolTable, Reference, PartTitle, type SectionCheckView, Section } from './AboutParts'
 import { TextButton } from './parts/Button'
+import { PaneHead } from './parts/PageHead'
 
 /**
  * 이 앱 소개: 앱의 왼쪽 사이드바에서 한 쪽을 고른다 (#/about/<쪽>).
@@ -107,9 +108,9 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
   return (
     <main className={`stage full${rightOpen ? ' about-with-side' : ''}`} data-ui="소개">
       <section className="pane">
-        <div className="pane-head about-tools" data-ui="머리줄">
+        <PaneHead className="about-tools" ui="머리줄">
           <span className="crumb"><b>{sec ? sec.title : p.title}</b></span>
-        </div>
+        </PaneHead>
         <div className="scroll" ref={scroll}>
           <PartTitle.Provider value={p.ui ?? p.title}>
             <article ref={article} className="page-body about" data-ui={`소개 › ${p.ui ?? p.title}`}>

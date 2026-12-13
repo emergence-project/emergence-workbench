@@ -23,6 +23,7 @@ import { MoreToggle, useClip, WidgetGrid } from './parts/WidgetGrid'
 import { homeDefs } from './homeLayout'
 import { AnswersWidget, HomeNotesWidget, MemosWidget } from './HomeWidgets'
 import type { WidgetPlace } from '@rw/core'
+import { PaneHead, SecHead } from './parts/PageHead'
 
 
 /**
@@ -155,7 +156,7 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
   // 펴면 목록만 칸 안에서 내린다(머리 · 거르기 · 기호 뜻 · 표 머리는 고정, 12/6 사용자 결정 「더 보기로 통일」)
   const projectsWidget = (
     <section className="home-projects" data-ui="프로젝트 카드">
-      <div className="sec-head hp-head">
+      <SecHead className="hp-head">
         <h2>{t('프로젝트', 'Projects')}</h2>
         <Segmented className="hp-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 고르기">
           {(['list', 'card'] as const).map((v) => (
@@ -164,7 +165,7 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
         </Segmented>
         <span className="sp" />
         <MoreToggle more={fit.more} cut={fit.cut} open={fit.open} noun={t('프로젝트', 'projects')} ui="프로젝트 더 보기" onToggle={fit.toggle} />
-      </div>
+      </SecHead>
       {all.length > 0 && (
         <div className="hp-filters">
           <Segmented role="radiogroup" aria-label={t('성격 필터', 'Kind filter')} data-ui="성격 거르기">
@@ -213,9 +214,9 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
   return (
     <main className="stage full" data-ui="홈">
       <section className="pane">
-        <div className="pane-head" data-ui="머리줄">
+        <PaneHead ui="머리줄">
           <span className="crumb" data-ui="위치 표시">{t(`${new Date().getMonth() + 1}월 ${new Date().getDate()}일`, new Date().toLocaleDateString(locale(), { month: 'short', day: 'numeric' }))}</span>
-        </div>
+        </PaneHead>
         <div className="scroll">
           <div className="page-body home-body">
             {/* 알림은 격자 위 (위젯이 아님): 시작 준비가 남았거나 다른 컴퓨터에서 받을 프로젝트가 있을 때만 (10/22 피드백 "상단에 두자", 12/6) */}

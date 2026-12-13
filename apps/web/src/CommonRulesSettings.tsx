@@ -9,6 +9,7 @@ import { t } from './i18n'
 import type { BlockStatus } from '@rw/core'
 import { Empty } from './parts/Empty'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { SecHead } from './parts/PageHead'
 
 /**
  * 설정 › 에이전트 › 공통 규칙 (2026-10-18 사용자 승인 시안): 모든 연구 저장소의 에이전트가 먼저 읽는 규칙 파일 하나(개인 저장소 사본의 rules/research.md).
@@ -78,14 +79,14 @@ export function CommonRulesSettings({ onSaved }: { onSaved(message: string): voi
 
   return (
     <section data-ui="공통 규칙 묶음" className="cr">
-      <div className="sec-head">
+      <SecHead>
         <h2>{t('공통 규칙', 'Common rules')}</h2>{head}<span className="sp" />
         {view && draft === null && view.exists && <IconButton data-ui="공통 규칙 고치기" title={t('수정 — 규칙 파일의 원문을 고칩니다', 'Edit the rules file')} aria-label={t('수정', 'Edit')} onClick={() => open(view, view.body)}>{Icon.pencil}</IconButton>}
         {draft !== null && <>
           <Button onClick={() => setDraft(null)}>{t('취소', 'Cancel')}</Button>
           <Button primary disabled={saving || stale || !draft.trim() || draft === view?.body} onClick={() => void save()}>{t('저장', 'Save')}</Button>
         </>}
-      </div>
+      </SecHead>
       {!view && <p className="muted">{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</p>}
       {view && draft !== null && <>
         <p className="set-desc"><code>{view.file}</code> {t('원문 (Markdown). 저장하면 상태를 확정으로 적고, 이 파일 하나만 개인 저장소에 올립니다.', 'source (Markdown). Saving marks the rules accepted and pushes only this file to your personal repository.')}</p>

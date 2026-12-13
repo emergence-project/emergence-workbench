@@ -16,6 +16,7 @@ import { store } from './store'
 import { t, HERE, onWindows } from './i18n'
 import { Button, TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
+import { PaneHead } from './parts/PageHead'
 
 /**
  * 사이드바의 "논문·파일": 실제로 가진 PDF·파일(workbench/materials/)만.
@@ -126,11 +127,11 @@ export function DocTab({ rid, name, rapi }: { rid: string; name: string; rapi: R
   const isPdf = /\.pdf$/i.test(name)
   return (
     <div className="ws-doc pdf-tab" data-ui="자료 보기">
-      <div className="pane-head" data-ui="머리줄">
+      <PaneHead ui="머리줄">
         <span className="crumb">{t('자료', 'Materials')} · <b>{name}</b></span>
         <span className="sp" />
         <Button href={url} target="_blank" rel="noreferrer">{t('새 창', 'New window')}</Button>
-      </div>
+      </PaneHead>
       {isPdf
         ? <CommentablePdf rid={rid} target={paperTarget(name)} url={url} highlight={NO_BOXES} onPick={() => undefined} />
         : isHtml(name)
