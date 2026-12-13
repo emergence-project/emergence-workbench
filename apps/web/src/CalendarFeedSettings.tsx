@@ -5,6 +5,7 @@ import { flash } from './flash'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { href } from './router'
+import { SetRow } from './parts/SetRow'
 import { Button, IconButton } from './parts/Button'
 
 /** 한 일 달력의 「구글 캘린더 연결」이 여는 주소 (계정 › 구글의 이 줄로 내려와 넣기 창을 연다) */
@@ -46,32 +47,24 @@ export function CalendarFeedSettings({ googleConnected }: { googleConnected: boo
 
   return (
     <>
-      <div className="set-row" data-ui="구글 캘린더" ref={row}>
-        <div>
-          <div className="set-name">{t('구글 캘린더', 'Google Calendar')}</div>
-          <div className="set-desc">
+      <SetRow ui="구글 캘린더" ref={row} name={t('구글 캘린더', 'Google Calendar')} desc={<>
             {t('홈의 한 일 달력에 구글 캘린더 일정을 겹쳐 봅니다(읽기만). 달력마다 「iCal 형식의 비공개 주소」를 넣습니다. 주소는 이 컴퓨터의 보안 저장소에만 두고 화면에 다시 보이지 않습니다.',
               'Shows Google Calendar events on the Home activity calendar (read only). Add each calendar\'s "Secret address in iCal format". The address stays only in this computer\'s secure storage and is not shown again.')}
             {legacy && <span data-ui="캘린더 연결 바뀜">{t(' 이제 구글 계정 연결은 캘린더 권한을 묻지 않습니다. 예전처럼 일정을 보려면 주소를 추가해 주세요.', ' Connecting a Google account no longer asks for calendar access. To keep seeing your events, add the address.')}</span>}
-          </div>
-        </div>
+          </>}>
         <div className="g-actions">
           <Button data-ui="달력 주소 추가" onClick={() => setAdding(true)}>{Icon.plus}{t('추가', 'Add')}</Button>
         </div>
-      </div>
+      </SetRow>
       {feeds?.map((f) => (
-        <div key={f.id} className="set-row" data-ui="달력 주소">
-          <div>
-            <div className="set-name">{f.label}</div>
-            <div className="set-desc">{f.missing
+        <SetRow key={f.id} ui="달력 주소" name={f.label} desc={<>{f.missing
               ? <span className="g-err">{t('이 컴퓨터에 주소가 없습니다. 제거하고 다시 추가해 주세요.', 'This computer has no address for it. Remove it and add it again.')}</span>
-              : t(`${f.host} · 주소 저장됨`, `${f.host} · address saved`)}</div>
-          </div>
+              : t(`${f.host} · 주소 저장됨`, `${f.host} · address saved`)}</>}>
           <div className="g-actions">
             <IconButton data-ui="달력 이름 수정" data-tip={t('이름 수정', 'Rename')} aria-label={t(`이름 수정 — ${f.label}`, `Rename: ${f.label}`)} onClick={() => setRenaming(f)}>{Icon.pencil}</IconButton>
             <IconButton data-tip={t('제거', 'Remove')} aria-label={t(`제거 — ${f.label}`, `Remove: ${f.label}`)} onClick={() => remove(f)}>{Icon.x}</IconButton>
           </div>
-        </div>
+        </SetRow>
       ))}
       {err && <p className="g-err" role="alert">{err}</p>}
       {adding && <AddFeedDialog onClose={() => setAdding(false)} onDone={(list) => {

@@ -53,7 +53,7 @@ export function PhoneSettings() {
       >
         <Switch on={st.on} label={t('폰에서 보기', 'On your phone')} disabled={busy} ui="폰에서 보기 스위치" onChange={(on) => act(on ? phoneApi.on : phoneApi.off)} />
       </SetRow>
-      {st.on && st.url && <div className="set-row phone-open" data-ui="폰 주소">
+      {st.on && st.url && <div className="set-row phone-open" data-ui="폰 주소">{/* 부품 예외: 주소와 QR을 보이는 줄 */}
         <div>
           <div className="phone-url"><code>{st.url}</code>
             <Button sm data-ui="주소 복사" onClick={() => void navigator.clipboard?.writeText(st.url!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }, () => undefined)}>{copied ? t('복사했습니다', 'Copied') : t('복사', 'Copy')}</Button>

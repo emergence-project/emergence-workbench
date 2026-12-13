@@ -392,7 +392,7 @@ export function AppUpdate() {
         </div>
       </SetRow>
       {by && by.total > 3 && (
-        <div className="set-row" data-ui="업데이트 막는 파일">
+        <div className="set-row" data-ui="업데이트 막는 파일">{/* 부품 예외: 이름 아래 파일 목록이 긴 줄이라 이름 · 설명 · 값 모양이 아니다 */}
           <div style={{ minWidth: 0 }}>
             <div className="set-name">{by.kind === 'edited' ? t(`고친 파일 ${by.total}개`, `Edited files: ${by.total}`) : t(`커밋이 바꾼 파일 ${by.total}개`, `Files changed by local commits: ${by.total}`)}</div>
             <ul className="set-desc update-list">
@@ -403,7 +403,7 @@ export function AppUpdate() {
         </div>
       )}
       {status?.resolved && status.resolved.length > 0 && (
-        <div className="set-row" data-ui="새 버전 피드백">
+        <div className="set-row" data-ui="새 버전 피드백">{/* 부품 예외: 이름 아래 피드백 목록이 긴 줄이라 이름 · 설명 · 값 모양이 아니다 */}
           <div style={{ minWidth: 0 }}>
             <div className="set-name">{t(`처리된 피드백 ${status.resolved.length}건`, `Handled feedback: ${status.resolved.length}`)}</div>
             <ul className="set-desc update-list">
@@ -413,7 +413,7 @@ export function AppUpdate() {
         </div>
       )}
       {status && status.incoming.length > 0 && (
-        <div className="set-row" data-ui="새 버전 내용">
+        <div className="set-row" data-ui="새 버전 내용">{/* 부품 예외: 목록만 있는 줄 */}
           <ul className="set-desc update-list">
             {status.incoming.map((c, i) => <li key={i}>{c}</li>)}
             {status.behind > status.incoming.length && <li>{t(`외 ${status.behind - status.incoming.length}개`, `+${status.behind - status.incoming.length} more`)}</li>}

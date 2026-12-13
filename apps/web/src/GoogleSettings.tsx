@@ -83,7 +83,7 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
       </div>}
     </SetRow>
     {clientForm && (
-      <div className="set-row g-client" data-ui="클라이언트 넣기">
+      <div className="set-row g-client" data-ui="클라이언트 넣기">{/* 부품 예외: 클라이언트를 넣는 입력 칸 묶음 */}
         <div className="g-fields">
           {/* 부품 예외: 파일 고르기는 <label>이라야 한다 */}
           <label className="btn g-file">{t('받은 JSON 파일 고르기', 'Choose the downloaded JSON file')}
@@ -103,19 +103,15 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
   return (
     <div className="g-set" data-ui="구글 계정">
       <div className="set-rows">
-        <div className="set-row" data-ui="구글 연결">
-          <div>
-            <div className="set-name">{st.connected && st.expired ? t(`로그인이 만료됨: ${st.email ?? '구글 계정'} — 다시 연결해 주세요`, `Sign-in expired: ${st.email ?? 'Google account'}. Connect again`)
-              : st.connected ? t(`연결됨: ${st.email ?? '구글 계정'}`, `Connected: ${st.email ?? 'Google account'}`) : t('연결 안 됨', 'Not connected')}{st.mock && <span className="muted">{t(' (예제 모드의 가짜 구글)', ' (fake Google in sample mode)')}</span>}</div>
-            <div className="set-desc">{t('설정과 프로젝트 목록을 구글 드라이브의 앱 전용 공간에 보관합니다. 연결할 때 구글 계정의 이름 · 이메일 · 사진으로 내 이름과 네트워킹 내 페이지의 빈 칸을 채웁니다(적어 둔 값은 그대로). 캘린더는 읽지 않습니다: 일정은 아래 「구글 캘린더」에 주소를 넣어 봅니다.', 'Keeps settings and the project list in the app folder on Google Drive. When you connect, empty fields of your name and your Networking page are filled from your Google name, email and photo (values you typed stay). It does not read your calendar: to see events, add an address under "Google Calendar" below.')}
+        <SetRow ui="구글 연결" name={<>{st.connected && st.expired ? t(`로그인이 만료됨: ${st.email ?? '구글 계정'} — 다시 연결해 주세요`, `Sign-in expired: ${st.email ?? 'Google account'}. Connect again`)
+              : st.connected ? t(`연결됨: ${st.email ?? '구글 계정'}`, `Connected: ${st.email ?? 'Google account'}`) : t('연결 안 됨', 'Not connected')}{st.mock && <span className="muted">{t(' (예제 모드의 가짜 구글)', ' (fake Google in sample mode)')}</span>}</>} desc={<>{t('설정과 프로젝트 목록을 구글 드라이브의 앱 전용 공간에 보관합니다. 연결할 때 구글 계정의 이름 · 이메일 · 사진으로 내 이름과 네트워킹 내 페이지의 빈 칸을 채웁니다(적어 둔 값은 그대로). 캘린더는 읽지 않습니다: 일정은 아래 「구글 캘린더」에 주소를 넣어 봅니다.', 'Keeps settings and the project list in the app folder on Google Drive. When you connect, empty fields of your name and your Networking page are filled from your Google name, email and photo (values you typed stay). It does not read your calendar: to see events, add an address under "Google Calendar" below.')}
               {st.connected && st.filled && <span data-ui="구글에서 채운 것">{t(` 구글 계정에서 채움: ${st.filled.items.map(filledName).join(' · ')} (${new Date(st.filled.at).toLocaleDateString(locale())}).`, ` Filled from Google: ${st.filled.items.map(filledName).join(', ')} (${new Date(st.filled.at).toLocaleDateString(locale())}).`)}</span>}
-              {st.connected && !st.expired && !st.name && <span>{t(' 이름 · 사진을 채우려면 연결을 끊고 다시 연결해 이름 · 사진 권한을 허용해 주세요.', ' To fill your name and photo, disconnect and connect again to allow name and photo access.')}</span>}</div>
-          </div>
+              {st.connected && !st.expired && !st.name && <span>{t(' 이름 · 사진을 채우려면 연결을 끊고 다시 연결해 이름 · 사진 권한을 허용해 주세요.', ' To fill your name and photo, disconnect and connect again to allow name and photo access.')}</span>}</>}>
           {st.connected && st.expired && <Button primary data-ui="구글 다시 연결" href={googleApi.connectUrl()}>{t('다시 연결', 'Reconnect')}</Button>}
           {st.connected
             ? <Button disabled={busy} onClick={() => void run(async () => { await googleApi.disconnect(); setSync(null); return t('연결을 끊었습니다.', 'Disconnected.') })}>{t('연결 끊기', 'Disconnect')}</Button>
             : <Button primary className={st.configured ? '' : 'disabled'} aria-disabled={!st.configured} href={st.configured ? googleApi.connectUrl() : undefined}>{t('구글에 연결', 'Connect to Google')}</Button>}
-        </div>
+        </SetRow>
 
         {!st.builtIn && clientRows}
 

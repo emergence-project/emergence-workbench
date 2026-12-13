@@ -49,17 +49,15 @@ export function AgentHooks({ onSaved }: { onSaved(message: string): void }) {
   return (<>
     <h3 className="set-h3">{t('터미널 세션', 'Terminal sessions')}</h3>
     <div className="set-rows" data-ui="상태 알리기">
-      <div className="set-row" data-ui="상태 알리기 스위치">
-        <div>
-          <div className="set-name">{t('상태 알리기', 'Status reports')}</div>
-          <div className="set-desc">{t('앱 밖 터미널에서 연 에이전트가 허락을 기다리거나 차례를 마치면 앱이 압니다. 앱 안 대화에는 필요 없습니다.', 'The app knows when an agent opened in a terminal outside the app waits for permission or finishes a turn. Conversations inside the app do not need it.')}</div>
+      <SetRow ui="상태 알리기 스위치" name={t('상태 알리기', 'Status reports')} desc={t('앱 밖 터미널에서 연 에이전트가 허락을 기다리거나 차례를 마치면 앱이 압니다. 앱 안 대화에는 필요 없습니다.', 'The app knows when an agent opened in a terminal outside the app waits for permission or finishes a turn. Conversations inside the app do not need it.')}
+        note={<>
           {!on && some.length > 0 && <div className="set-desc">{t(`지금은 ${some.map((a) => AGENT[a]).join(' · ')}에만 들어 있습니다.`, `Only in ${some.map((a) => AGENT[a]).join(' and ')} now.`)}</div>}
           {codexBusy && <div className="set-desc">{t('Codex의 notify 줄을 읽지 못해 Codex에는 넣지 않았습니다. 한 줄의 ["…"] 모양이면 원래 notify와 함께 넣습니다.', 'Could not read the Codex notify line, so nothing was added to Codex. A one-line ["…"] notify is kept and called along with this.')}</div>}
           {err && <div className="error-text">{err}</div>}
-        </div>
+        </>}>
         {/* 켬 · 끔이라 스위치 (11/29 결정 안 A) */}
         <Switch on={on} label={t('상태 알리기', 'Status reports')} disabled={!v || busy || !agents.length} onChange={(x) => void set(x)} />
-      </div>
+      </SetRow>
       <SetRow ui="밖에서 도는 에이전트" name={t('최근 세션', 'Recent sessions')} desc={t('최근 12시간에 알린 터미널 세션입니다.', 'Terminal sessions that reported in the last 12 hours.')}
         note={<>
           {v && !v.sessions.length && <div className="muted">{t('아직 알린 세션이 없습니다.', 'No session has reported yet.')}</div>}
