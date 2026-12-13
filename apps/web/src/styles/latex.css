@@ -70,6 +70,7 @@
 .tex-ask { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0; }
 .tex-ask-text { flex: 1; min-width: 0; }
 .tex-ask-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.problems > .tex-ask-line { padding: 0 var(--sp-4) var(--sp-2); }
 .tex-ask-error { color: var(--s-blocked); font-size: var(--fs-sm); }
 .tex-ask-place { margin: var(--sp-2) 0; }
 .tex-progress { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
