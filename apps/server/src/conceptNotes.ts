@@ -141,7 +141,7 @@ export function inlineCites(body: string): string[] {
 export function readConceptMd(lib: string | undefined, id: string): ConceptMd {
   const file = noteFile(lib, id)
   if (!fs.existsSync(file)) throw new WorkbenchError(404, t(`개념노트가 없음: ${id}`, `No such concept note: ${id}`))
-  return parse(id, fs.readFileSync(file, 'utf8'), libraryRel(lib!, file))
+  return { ...parse(id, fs.readFileSync(file, 'utf8'), libraryRel(lib!, file)), mtime: fs.statSync(file).mtimeMs }
 }
 
 /**

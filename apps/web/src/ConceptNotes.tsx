@@ -29,12 +29,13 @@ import { SideResize } from './sideWidth'
 import { t } from './i18n'
 import { obj, store, strings } from './store'
 export { sourceUrl, citeLabel, ConceptSidePanel } from './ConceptNoteSide'
-import { type ReviewChoice, type DocState, ConceptCites, ConceptDocInfo, citeLabel, ConceptSidePanel, conceptFile } from './ConceptNoteSide'
+import { type DocState, ConceptCites, ConceptDocInfo, citeLabel, ConceptSidePanel, conceptFile } from './ConceptNoteSide'
 import { NoteCitesPortal, useCitesInView } from './NoteCites'
 import { EmptyBox } from './parts/Empty'
 import { NoteMarkdown } from './NoteMarkdown'
 import { NoteTitleInput } from './NoteToolbar'
-import { useDocTools } from './docTools'
+import { reloadMenuItem, useDocTools } from './docTools'
+import { ReviewMark } from './noteInfoParts'
 import { NoteHistoryBody, pickedFor, useNoteHistory } from './NoteHistory'
 import { dropNoteTitle } from './noteNumbers'
 import { TextButton } from './parts/Button'
@@ -243,6 +244,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   /** 저장이 끝날 때마다 하나씩: 저장 전에 시작한 읽기는 바깥 변경으로 보지 않는다 */
   const writes = useRef(0)
   const edit = useNoteEdit(`concept/${id}`, {
+    mtime: note?.mtime,
     write: async (body, hash) => {
       const next = await conceptsApi.save(id, body, hash)
       writes.current++
@@ -373,22 +375,22 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     try { adopt(await subjectsApi.concept(id, ids, note.hash)); onChanged(); onSaved(t('분류를 고쳤습니다', 'Subjects updated')) }
     catch (e) { await reload(); throw e } finally { setBusy(false) }
   }
-  const doc: DocState = { note, onSubjects: setSubjects, busy: busy || editing || tools.busy, onReview: (c: ReviewChoice) => void tools.setReview(c), onLock: (on: boolean) => void tools.setLocked(on) }
-  const confirmation = <span className="cn-confirm" title={note.checked === 'changed' ? t('확인 뒤 고침 — 본문을 다시 확인해 주세요', 'Edited after review. Please review the text again') : undefined}><i className="mark-ico" aria-hidden>{note.checked === 'ok' ? Icon.check : Icon.unchecked}</i>{note.checked === 'ok' ? t('확인함', 'Reviewed') : t('확인 전', 'Not reviewed')}</span>
-  const status = <>{confirmation}{tools.lockTag}</>
+  const doc: DocState = { note, onSubjects: setSubjects, busy: busy || editing || tools.busy, onReview: (c) => void tools.setReview(c), onLock: (on: boolean) => void tools.setLocked(on),
+    summary: tools.doc?.summary, onSummary: tools.setSummary }
+  // 머리줄 상태 칸: 확인 표시와 잠김 (프로젝트 노트와 같은 부품, 명세 70 ④)
+  const status = <><ReviewMark review={note.checked} />{tools.lockTag}</>
   const shownBody = dropNoteTitle(note.body, m.title)
   return (
     <NoteScreen ui="개념노트" className={`cn-doc${side === 'inline' && rightOpen ? ' cn-with-side' : ''}`} notice={notice} onCloseNotice={() => setNotice(null)}
       // 프로젝트 탭: 문서 정보는 앱 오른쪽 사이드바 "정보" 맨 위에 (ConceptSidePanel의 slot)
       tocOwner={side === 'external' ? tocOwner : null} side={side === 'external' && <ConceptDocInfo id={id} doc={doc} />}
       toolbar={{
-        ui: '머리줄',
         title: editing ? <NoteTitleInput title={m.title} draft={edit.titleDraft ?? m.title} onDraft={edit.setTitleDraft} /> : <span className="cn-toolbar-title" title={m.title}>{m.title}</span>,
-        status, save, editing,
+        status, save, savedAt: edit.savedAt, editing,
         saveAction: edit.saveAction(discardAndReload),
         view: edit.view, onView: edit.setView,
         onEdit: () => void startEdit(), editDisabled: busy || tools.busy || save === 'conflict', onDone: () => void finish(),
-        menu: [{ label: t('파일 다시 읽기', 'Reload file'), ui: '파일 다시 읽기', tip: t('파일을 다시 읽습니다. 이 화면에서 저장하지 않은 고침은 버립니다', 'Reads the file again. Unsaved edits on this screen are discarded'), onClick: discardAndReload }, ...tools.menu],
+        menu: [reloadMenuItem(discardAndReload), ...tools.menu],
       }}>
       <div ref={scroller} className={`scroll kn-read${editing ? ' cn-editing' : ''}${tocOwner ? ' cn-toc-scroll' : ''}`} onClick={editing ? undefined : follow}>
         <div className={`cn-layout${side === 'inline' && rightOpen ? ' with-side' : ''}`}>

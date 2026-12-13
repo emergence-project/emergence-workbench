@@ -1,9 +1,6 @@
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { SendArea, SendBox } from './parts/SendArea'
-import { ConflictError, fileLastChange, notesApi, type NoteCategory, type NoteHeadPatch, type NoteLinks, type NoteRow, type ProjectKind, type Statement, type Topic, LIMITS } from './api'
-import { descriptionLines, MathText } from './parts/cardParts'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ConflictError, fileLastChange, notesApi, type NoteCategory, type NoteHeadPatch, type NoteLinks, type NoteRow, type ProjectKind, type Statement, type Topic } from './api'
 import { BasicInfo, InfoEditButton, InfoFacts, infoEditTip, lastChangeText, useLastChange } from './DocInfo'
-import { useConceptMacros } from './conceptMacros'
 import { Icon } from './icons'
 import { shortLabel } from './notes'
 import { LOOSE_NOTES_LABEL, NO_KIND_LABEL, NOTE_KIND_LABEL, noteKindChoices } from './noteKinds'
@@ -20,6 +17,8 @@ import { josa, t } from './i18n'
 import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './TerminalPane'
 import { Empty } from './parts/Empty'
 import { Select } from './parts/Select'
+import { ReviewState, useSummaryField } from './noteInfoParts'
+import { useDocTools } from './docTools'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -78,9 +77,6 @@ export function RightSidebar({ info, records, agent, terminalRid, ownSlots = tru
 /** 노트를 여는 주소: 본문 파일 */
 export const routeOfNote = (rid: string, n: Pick<NoteRow, 'type' | 'id' | 'file'>): Route => ({ page: 'part', rid, file: n.file })
 
-/** 설명 글자 수 (줄바꿈은 세지 않는다, 서버와 같게) */
-const lengthOf = (s: string) => s.replace(/\n/g, '').length
-
 /** 접어 둔 칸 (data-ui 이름). 이 브라우저에 기억해 다른 노트를 열어도 접힌 채다 */
 const FOLD_KEY = 'rw-rs-folded'
 const foldedNow = () => new Set(store.get<string[]>(FOLD_KEY, [], strings))
@@ -116,19 +112,6 @@ function Section({ label, count, hint, className, children, ui, item, act }: {
 
 /** 소개 정보 칸(AboutInfo.tsx)도 같은 접는 칸을 쓴다 (11/30 문서 정보 칸 한 양식) */
 export { Section as InfoSection }
-
-/**
- * 설명 글: 카드와 똑같이 그린다 (`$…$` 안은 KaTeX, "- " 줄은 글머리표).
- * 공유 기호 파일의 정의를 쓰고, 그래도 그리지 못하는 수식 조각은 뺀다 — 메모용 그리개는 기호 정의를 읽지 않아 `\Kempe` 같은 명령이 빨간 글로 남았다.
- */
-function DescriptionText({ text }: { text: string }) {
-  const macros = useConceptMacros()
-  return (
-    <div className="rs-desc-text">
-      {descriptionLines(text).map((l, i) => <div key={i} className={l.bullet ? 'b' : ''}><MathText text={l.text} macros={macros} dropBad /></div>)}
-    </div>
-  )
-}
 
 /** 5개까지 보이고 나머지는 "N개 더 보기"로 그 자리에서 편다 */
 function MoreList<T>({ items, render, empty }: { items: T[]; render(x: T): ReactNode; empty: string }) {
@@ -169,41 +152,23 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
   // 고친 때: 파일이 바뀌거나(hash) 알림이 올 때(version) 다시 읽는다
   const last = useLastChange(`${rid}|${row.file}|${row.hash}|${version}`, () => fileLastChange(rid, row.file))
   const editing = useInfoEditing()
-  /** 적어 둔 설명 (저절로 뽑은 것은 빈 글로 고치기 시작한다) */
-  const written = row.descriptionAuto ? '' : row.description ?? ''
-  /** 고치는 중의 설명 글. null이면 고치지 않는 중 */
-  const [desc, setDesc] = useState<string | null>(null)
-  useEffect(() => setDesc(editing ? written : null), [editing, row.file]) // eslint-disable-line react-hooks/exhaustive-deps
   /** 머리말 고치기. 됐으면 true */
   const patch = (p: NoteHeadPatch, message: string): Promise<boolean> => {
     return notesApi(rid).setHead(row.file, p, row.hash).then(() => { onChanged(); onSaved(message); return true })
       .catch((e: Error) => { onSaved(e instanceof ConflictError ? t('다른 곳에서 노트 정보가 바뀌어 고치지 않았습니다. 다시 해 주세요.', 'The note info changed elsewhere, so nothing was changed. Try again.') : e.message); return false })
   }
-  const descOk = desc === null || lengthOf(desc) <= LIMITS.description
-  const saveDesc = (v: string) => patch({ description: v }, t('요약을 적었습니다', 'Saved the summary'))
-  // 연필을 끌 때: 적던 설명이 달라졌으면 저장하고, 저장하지 못하면 고치는 채로 둔다 (적던 글이 남는다)
-  useEffect(() => {
-    setInfoLeave(async () => (desc === null || desc === written ? true : descOk ? saveDesc(desc) : false))
-    return () => setInfoLeave(null)
-  })
-  const descKeys = (e: KeyboardEvent) => { if (e.key === 'Escape') setDesc(written) }
-  const sendDesc = () => { if (desc !== null && descOk && desc !== written) void saveDesc(desc) }
+  // 요약 · 확인 상태 · 잠금은 개념노트와 같은 부품 (명세 70 ④, noteInfoParts.tsx). 확인 · 잠금은 노트 문서 경로(docTools.tsx)로
+  const md = row.file.endsWith('.md')
+  const tools = useDocTools({ rid, doc: md ? row.file : null, stamp: row.hash, onSaved, onChanged })
+  const sum = useSummaryField({ doc: row.file, written: row.descriptionAuto ? '' : row.description ?? '', auto: row.descriptionAuto ? row.description : undefined,
+    placeholder: t('여러 줄로 적고 "- "로 목록을 만듭니다. 비우면 본문 첫 문단을 씁니다.', 'Write several lines. Start a line with "- " for a list. Leave empty to use the first paragraph.'),
+    save: (v) => patch({ description: v }, t('요약을 적었습니다', 'Saved the summary')) })
   const titleOfTopic = (id: string) => topics.find((t) => t.id === id)?.title ?? id
   const rest = topics.filter((t) => !row.topics.includes(t.id))
   const moveUp = (i: number) => { const next = [...row.topics]; [next[i - 1], next[i]] = [next[i]!, next[i - 1]!]; void patch({ topics: next }, i === 1 ? t(`주 주제를 "${titleOfTopic(next[0]!)}"${josa(titleOfTopic(next[0]!), '로')} 바꿨습니다`, `Main topic is now "${titleOfTopic(next[0]!)}"`) : t('주제 순서를 바꿨습니다', 'Changed the topic order')) }
   const kindName = row.kind ? NOTE_KIND_LABEL[row.kind] : NO_KIND_LABEL
-  const summary = desc === null
-    ? row.description && <div className={row.descriptionAuto ? 'muted' : ''} title={row.descriptionAuto ? t('적은 요약이 없어 본문 첫 문단에서 뽑았습니다', 'No summary written, so the first paragraph is used') : undefined}><DescriptionText text={row.description} /></div>
-    : <div>
-      <SendArea className="rs-desc-input" rows={4} value={desc} aria-label={t('요약', 'Summary')} placeholder={t('여러 줄로 적고 "- "로 목록을 만듭니다. 비우면 본문 첫 문단을 씁니다.', 'Write several lines. Start a line with "- " for a list. Leave empty to use the first paragraph.')}
-        onChange={(e) => setDesc(e.target.value)} onSend={sendDesc} onKeyDown={descKeys} />
-      <SendBox className="rs-desc-bar" onSend={sendDesc} onKeyDown={descKeys}>
-        <span className={`rs-count${descOk ? '' : ' over'}`}>{lengthOf(desc)}/{LIMITS.description}</span>
-        <span className="sp" />
-        <Button sm disabled={desc === written} onClick={() => setDesc(written)}>{t('취소', 'Cancel')}</Button>
-        <Button primary sm disabled={!descOk || desc === written} onClick={sendDesc}>{t('저장', 'Save')}</Button>
-      </SendBox>
-    </div>
+  // 진행 상태와 다시 열 조건은 프로젝트 노트 고유 (명세 70 「하지 않을 것」)
+  const progress = <><StatusDot s={row.status} label />{row.resume && <span className="rs-resume">{t(' · 다시 열 조건: ', ' · Reopen when: ')}{row.resume}</span>}</>
   const kindTip = row.kindAuto ? t('적지 않아 폴더(calc/)에서 정한 성격입니다', 'Not set, so the kind comes from the folder (calc/)') : undefined
   const kindField = editing
     ? <Select id="rs-kind" aria-label={t('성격', 'Kind')} value={row.kind ?? ''} title={kindTip}
@@ -230,7 +195,6 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
       )}
     </div>
   )
-  const md = row.file.endsWith('.md')
   const usedList = <MoreList items={links?.bodyConcepts ?? []} empty={t('없음', 'None')}
     render={(c) => <TextButton type="button" onClick={() => go({ page: 'concept', rid, id: c.id })}>{c.title}</TextButton>} />
   const citedByList = <MoreList items={links?.citedBy ?? []} empty={t('없음', 'None')}
@@ -241,9 +205,11 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
     <div className={`note-info${editing ? ' editing' : ''}`} data-ui="노트 정보">
       <BasicInfo
         kind={`${t('노트', 'Note')} · ${row.format === 'tex' ? 'LaTeX' : 'Markdown'}`}
-        state={<><StatusDot s={row.status} label />{row.resume && <span className="rs-resume">{t(' · 다시 열 조건: ', ' · Reopen when: ')}{row.resume}</span>}</>}
-        summary={summary}
-        wide={desc === null ? [] : ['summary']}
+        state={md && tools.doc
+          ? <ReviewState review={tools.doc.review} locked={tools.doc.locked} busy={tools.busy} onReview={(c) => void tools.setReview(c)} onLock={(on) => void tools.setLocked(on)} before={progress} />
+          : progress}
+        summary={sum.field}
+        wide={[...(editing && md ? ['state' as const] : []), ...(sum.open ? ['summary' as const] : [])]}
         file={<code title={row.file}>{row.file.split('/').filter(Boolean).pop() ?? row.file}</code>}
         changed={lastChangeText(last)}
         act={md ? <InfoEditButton /> : undefined}

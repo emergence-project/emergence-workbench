@@ -9,6 +9,9 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { tsxApi } from '../ci/tsx-api.mjs'
 
+/** 노트 응답에서 파일 시각을 뺀다 (견줌 대상이 아님) */
+const withoutMtime = (note) => { if (note && typeof note === 'object') { const { mtime, ...rest } = note; return rest } return note }
+
 const require = createRequire(new URL('../../apps/server/package.json', import.meta.url))
 const YAML = require('yaml')
 let appModule
@@ -156,7 +159,8 @@ async function snapshot(app, rid, libraryPresent) {
     const rows = await allConcepts(app)
     result.concepts = []
     // L2b 목록의 mtime도 저장·복원 때 바뀐다. 위 연구노트처럼 내용·관계만 비교한다.
-    for (const { mtime, ...row } of rows) result.concepts.push({ row, note: await jsonRequest(app, `/api/concepts/${enc(row.id)}`), links: await jsonRequest(app, `/api/concepts/${enc(row.id)}/links`), memo: await jsonRequest(app, `/api/concepts/${enc(row.id)}/memo`) })
+    // 파일 시각(mtime)은 목록 줄과 노트 모두에서 뺀다: 바이트가 같아도 사본 · 다시 쓰기로 바뀐다 (노트의 mtime은 명세 70 ④ 머리줄 저장 시각)
+    for (const { mtime, ...row } of rows) result.concepts.push({ row, note: withoutMtime(await jsonRequest(app, `/api/concepts/${enc(row.id)}`)), links: await jsonRequest(app, `/api/concepts/${enc(row.id)}/links`), memo: await jsonRequest(app, `/api/concepts/${enc(row.id)}/memo`) })
   }
   return result
 }

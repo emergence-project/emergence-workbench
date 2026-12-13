@@ -58,6 +58,13 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
     if (await head({ review: choice })) onSaved(choice === 'ok' ? t('확인함으로 표시했습니다', 'Marked as reviewed') : choice === 'todo' ? t('확인 전으로 표시했습니다', 'Marked as not reviewed') : t('확인 표시를 뺐습니다', 'Review mark removed'))
   }
 
+  /** 요약 고치기 (빈 글이면 지운다). 됐으면 true */
+  const setSummary = async (text: string): Promise<boolean> => {
+    if (!await head({ summary: text.trim() || null })) return false
+    onSaved(text.trim() ? t('요약을 적었습니다', 'Saved the summary') : t('요약을 지웠습니다', 'Removed the summary'))
+    return true
+  }
+
   /** 고치기를 시작할 때: 잠긴 노트면 고치는 동안만 푼다. 풀지 못하면 false */
   const beginEdit = async (): Promise<boolean> => {
     const n = d ?? await reload()
@@ -116,5 +123,10 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
   /** 머리줄 상태 칸의 「잠김」 표시 */
   const lockTag = d?.locked ? <Tag title={t('잠긴 노트는 앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit locked notes. The pencil unlocks it while you edit')}>{t('잠김', 'Locked')}</Tag> : null
 
-  return { doc: d, busy, reload, beginEdit, endEdit, rename, setLocked, setReview, menu, lockTag }
+  return { doc: d, busy, reload, beginEdit, endEdit, rename, setLocked, setReview, setSummary, menu, lockTag }
+}
+
+/** ⋯ 메뉴의 「파일 다시 읽기」: 두 노트 화면이 같은 항목을 쓴다 (명세 70 ④). onClick은 저장하지 않은 고침을 버리고 다시 읽는다 */
+export function reloadMenuItem(onClick: () => void): ToolbarItem {
+  return { label: t('파일 다시 읽기', 'Reload file'), ui: '파일 다시 읽기', tip: t('파일을 다시 읽습니다. 이 화면에서 저장하지 않은 고침은 버립니다', 'Reads the file again. Unsaved edits on this screen are discarded'), onClick }
 }

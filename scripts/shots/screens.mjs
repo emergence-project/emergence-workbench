@@ -105,7 +105,7 @@ export const DEFAULT_SCREENS = [
   // 아직 없는 개념노트 (11/30 결정 2 B): 예제 Discharging method가 링크한 [[Planar map coloring]]. 제목 · 「아직 없는 노트」 · 가리키는 곳 · 만들기 · 비슷한 노트 (다크는 --theme dark로)
   ['knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 개념노트 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 개념노트만의 절(다크), 연필을 켜 확인 고르기 · 잠그기가 열린 모습. 앞 화면(knowledge-edit)의 편집기가 남지 않게 다른 주소 뒤에
-  ['dark-knowledge-note', '#/library/t/planargraph', '문서 정보'],
+  ['dark-knowledge-note', '#/library/t/planargraph', '노트 정보'],
   ['knowledge-info-edit', '#/library/t/planargraph', '고치기 잠금', '+정보 고치기'],
   // 개념노트의 내 문단에 대한 제안 (12/1 「개념노트 초안 검토」 시안 ③): 본문에는 고칠 문단의 하이라이트와 「제안 n」 태그(12/1 「카드 통일」, 그 전에는 문단 밑 카드),
   // 태그를 누르면 오른쪽 레일의 「수정 검토」 칸(12/1 시안 11절 나, 레일 아이콘에 주황 수)에 판단 카드, 지식의 수정 검토에 모인 카드, 첫 화면 점검의 수정 검토 줄 (다크는 --theme dark로).
