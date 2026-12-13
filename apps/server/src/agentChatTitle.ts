@@ -20,7 +20,7 @@ export interface TitleFields {
 }
 
 /** 제목 규칙 한 줄 (에이전트 안내 · 도구 설명 · 중앙의 chat_open 설명이 함께 쓴다) */
-export const TITLE_RULE = 'a short Korean noun phrase naming what the work is about and what kind of work it is, about 20 characters (at most 30): no question mark, no request ending such as ~해줘 or ~할까, no project name, no date. Example: 「맥미니와 맥북의 피드백 숫자가 달라.」 → 「맥 간 피드백 수 불일치」'
+export const TITLE_RULE = 'a short noun phrase in the language the user writes in, naming what the work is about and what kind of work it is, about 20 characters (at most 30): no question mark, no request ending such as ~해줘 or ~할까, no project name, no date. Example: 「맥미니와 맥북의 피드백 숫자가 달라.」 → 「맥 간 피드백 수 불일치」'
 
 /** 첫 차례 안내에 붙이는 한 줄 (아직 첫 줄 제목인 대화만) */
 export const TITLE_BRIEF = `This conversation is still titled by the first line of the user's message. When you finish your first answer, call the workbench MCP tool ${TITLE_TOOL} once with a title: ${TITLE_RULE}. Call it only once; do not rename it later, even if the work changes, and do not mention the title in your answer.`
