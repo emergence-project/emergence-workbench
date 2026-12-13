@@ -11,7 +11,7 @@ import { Banner } from './parts/Banner'
 import { Button, TextButton } from './parts/Button'
 import { qk } from './queries'
 import { href } from './router'
-import { CopyButton } from './SetupChecklist'
+import { CopyCommandButton } from './SetupChecklist'
 
 export const DIST: Record<NonNullable<TexStatus['dist']>, string> = { tinytex: 'TinyTeX', mactex: 'MacTeX', texlive: 'TeX Live', miktex: 'MiKTeX' }
 
@@ -121,7 +121,7 @@ function TexManual({ s, packages, lead, onSaved }: { s: TexStatus; packages: str
     return (
       <Banner className="tex-ask" data-ui="TeX 관리자 명령">
         <p className="tex-note">{lead} {t(`${s.dist ? DIST[s.dist] : 'TeX'}는 관리자 권한으로 설치하니, 터미널에 아래 명령을 붙이고 Mac 비밀번호를 넣어 주세요.`, `${s.dist ? DIST[s.dist] : 'TeX'} installs with admin rights. Paste this command into Terminal and enter your Mac password.`)}</p>
-        <div className="tex-command"><code>{command}</code><CopyButton text={command} onSaved={onSaved} /></div>
+        <div className="tex-command"><code>{command}</code><CopyCommandButton text={command} onSaved={onSaved} /></div>
       </Banner>
     )
   }
