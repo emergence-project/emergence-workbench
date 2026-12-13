@@ -205,10 +205,15 @@ export function setReview(doc: YAML.Document, choice: ReviewChoice, body: string
   else doc.delete('review')
 }
 
+/** YAML 맵 (배열 · null이 아닌 객체) */
+export function isRecord(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v)
+}
+
 /** 머리말의 확인 상태 (setReview가 적은 칸을 읽는다): ok · changed는 지금 본문의 hash와 견준다 */
 export function reviewOf(fm: Record<string, unknown>, body: string): 'none' | 'todo' | 'ok' | 'changed' {
-  const c = fm.checked as Record<string, unknown> | undefined
-  if (c && typeof c === 'object' && typeof c.hash === 'string' && c.hash.trim()) return c.hash.trim() === bodyHash(body) ? 'ok' : 'changed'
+  const c = fm.checked
+  if (isRecord(c) && typeof c.hash === 'string' && c.hash.trim()) return c.hash.trim() === bodyHash(body) ? 'ok' : 'changed'
   return fm.review === 'todo' ? 'todo' : 'none'
 }
 

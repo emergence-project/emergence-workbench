@@ -358,7 +358,7 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     } finally { vi.restoreAllMocks(); vi.useRealTimers(); await app.close() }
   }, 30_000)
 
-  it('기다리는 동안: 줄 선 대화를 멈추면 줄에서 빠지고, 다시 켜진 뒤 남은 허락 카드에 답하면 그 대화도 줄을 선다 (답은 남는다)', async () => {
+  it('기다리는 동안: 줄 선 대화를 멈추면 줄에서 빠지고, 다시 켜진 뒤 남은 허락 카드에 화면에서 답하면 그 대화는 줄 서지 않고 바로 이어 간다. 화면이 아닌 답(x-rw-agent)으로 이어 가는 차례는 줄을 선다 (답은 남는다)', async () => {
     const repo = preparedRepo()
     const calls: string[] = [], seen: string[] = []
     let release!: () => void
@@ -368,12 +368,15 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     // 허락 카드를 띄운 채 앱이 닫혔다가 다시 켜진다: 카드가 남는다 (#791)
     const first = buildApp({ ...opts(), agentRunner: runnerOf([], gate) })
     const asking = await newChat(first, '허락이 필요한 일', { mode: 'ask' })
-    await vi.waitFor(async () => expect((await chatOf(first, asking)).state).toBe('waiting'))
+    const other = await newChat(first, '허락이 필요한 다른 일', { mode: 'ask' })
+    for (const id of [asking, other]) await vi.waitFor(async () => expect((await chatOf(first, id)).state).toBe('waiting'))
     await first.close()
     const app = buildApp({ ...opts(), agentRunner: runnerOf(seen, gate) })
+    const cardOf = async (id: string) => (await chatOf(app, id)).items.find((it: { kind: string; answer?: string }) => it.kind === 'ask' && !it.answer)
     try {
-      const card = (await chatOf(app, asking)).items.find((it: { kind: string; answer?: string }) => it.kind === 'ask' && !it.answer)
+      const card = await cardOf(asking), otherCard = await cardOf(other)
       expect(card, '남은 카드').toBeTruthy()
+      expect(otherCard, '남은 카드').toBeTruthy()
       await openCentral(app)
       const long = await newChat(app, '오래 걸리는 일')
       await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('running'))
@@ -383,19 +386,27 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
       const dropped = await autoChat(app, '멈출 대화')
       expect((await chatOf(app, dropped)).state).toBe('queued')
       expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${dropped}/stop`, payload: {} })).json().chat.state).toBe('stopped')
-      // 남은 카드에 답한다: 이어 가는 차례는 줄을 서고, 답은 카드에 남는다
+      // 남은 카드에 화면에서 답한다: 사용자의 누름이라 이어 가는 차례가 줄 서지 않고 바로 시작한다 (입력란에서 보낸 말과 같다, #940의 남은 일)
       const answered = await app.inject({ method: 'POST', url: `/api/agent-chats/${asking}/answer`, payload: { ask: card.id, answer: 'allow' } })
       expect(answered.statusCode, answered.body).toBe(200)
-      expect((await chatOf(app, asking)).state).toBe('queued')
+      expect(answered.json().chat.state).not.toBe('queued')
       expect((await chatOf(app, asking)).items.find((it: { id?: string }) => it.id === card.id).answer).toBe('allow')
-      const before = seen.length
-      // 기다림이 풀리면(여기서는 다시 시작하지 못함) 답한 대화는 이어 가고, 멈춘 대화는 시작하지 않는다
+      const resumed = () => seen.filter((p) => p.includes('The app restarted while you were waiting for permission')).length
+      await vi.waitFor(() => expect(resumed()).toBe(1))
+      // 화면이 아닌 답(MCP가 붙이는 x-rw-agent)으로 이어 가는 차례는 앱이 여는 차례처럼 줄을 선다. 답은 카드에 남는다
+      const byAgent = await app.inject({ method: 'POST', url: `/api/agent-chats/${other}/answer`, headers: { 'x-rw-agent': 'claude-code' }, payload: { ask: otherCard.id, answer: 'allow' } })
+      expect(byAgent.statusCode, byAgent.body).toBe(200)
+      expect((await chatOf(app, other)).state).toBe('queued')
+      expect((await chatOf(app, other)).items.find((it: { id?: string }) => it.id === otherCard.id).answer).toBe('allow')
+      expect(resumed()).toBe(1)
+      expect(calls).toEqual([])
+      // 기다림이 풀리면(여기서는 다시 시작하지 못함) 줄 선 대화는 이어 가고, 멈춘 대화는 시작하지 않는다
       release()
       await vi.waitFor(async () => expect((await chatOf(app, long)).state).toBe('idle'))
       await vi.advanceTimersByTimeAsync(10_000)
       await vi.advanceTimersByTimeAsync(10_000)
-      await vi.waitFor(() => expect(seen.length).toBeGreaterThan(before))
-      await vi.waitFor(async () => expect((await chatOf(app, asking)).state).not.toBe('queued'))
+      await vi.waitFor(async () => expect((await chatOf(app, other)).state).not.toBe('queued'))
+      await vi.waitFor(() => expect(resumed()).toBe(2))
       expect(seen.some((p) => p.includes('멈출 대화'))).toBe(false)
       expect((await chatOf(app, dropped)).state).toBe('stopped')
     } finally { vi.useRealTimers(); await app.close() }

@@ -121,8 +121,8 @@ export class CentralChats extends CentralBaseChats {
     try {
       const ask = this.deps.runner.side
       if (!c.summary && ask && budget.summaries > 0 && c.items.some((it) => it.kind === 'text' && !it.sub)) {
-        budget.summaries--
-        try { const s = (await ask({ prompt: endSummaryPrompt(c), cwd: this.deps.dir })).trim(); if (s) c.summary = s.slice(0, 2000) } catch { /* 요약 없이 압축만 */ }
+        budget.summaries--; const lang = this.deps.lang?.() // 요약도 화면 언어로
+        try { const s = (await ask({ prompt: endSummaryPrompt(c, lang), cwd: this.deps.dir })).trim(); if (s) c.summary = s.slice(0, 2000) } catch { /* 압축만 */ }
       }
       // 요약을 기다리는 동안 꺼냈거나 지웠거나 다시 일하면 두지 않는다
       if (!c.archived || LIVE.has(c.state) || this.chats.get(c.id) !== c) return false

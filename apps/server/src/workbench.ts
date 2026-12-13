@@ -7,7 +7,7 @@ import {
 import YAML from 'yaml'
 import { fileCache } from './readCache.js'
 import { isInside, isOutside, localDate, writeAtomic, writeIfMissing } from './fsutil.js'
-import { t } from './i18n.js'
+import { currentLang, t, type Lang } from './i18n.js'
 
 export interface ResearchInfo {
   title: string
@@ -287,7 +287,7 @@ export class Workbench {
       question: info.question ?? '',
       started: localDate(info.now),
     }))
-    writeIfMissing(path.join(root, 'preamble.tex'), info.preamble ? composePreamble(info.preamble) : DEFAULT_PREAMBLE)
+    writeIfMissing(path.join(root, 'preamble.tex'), info.preamble ? composePreamble(info.preamble) : defaultPreamble())
     writeIfMissing(path.join(root, '.gitignore'), '.build/\nSTATUS.md\n')
     writeIfMissing(path.join(root, 'figures', '.gitkeep'), '')
     writeIfMissing(path.join(root, 'log', '.gitkeep'), '')
@@ -319,7 +319,16 @@ export function composePreamble(c: PreambleChoice): string {
 
 /** 제목을 \\section{} 안에 넣을 수 있게 한다. $수식$은 살리고 LaTeX를 깨는 문자만 막는다. */
 
-export const DEFAULT_PREAMBLE = `% 이 연구의 공통 서식과 매크로. 모든 블록 컴파일에 쓰인다.
+/**
+ * 라이브러리 서식을 고르지 않은 새 workbench의 preamble.tex.
+ * kotex와 한글 글꼴은 화면 말이 한국어일 때만 넣는다 (12/12 공개 준비 5번: kotex는 TeX에 따로 깔아야 해서 영어 사용자의 첫 컴파일이 「kotex.sty 없음」으로 멈췄다).
+ * 한국어를 쓰게 되면 \usepackage{kotex}를 더하면 된다 (영어판 주석에 그 줄을 적어 둔다)
+ */
+export function defaultPreamble(lang: Lang = currentLang()): string {
+  return lang === 'ko' ? KO_PREAMBLE : EN_PREAMBLE
+}
+
+const KO_PREAMBLE = `% 이 연구의 공통 서식과 매크로. 모든 블록 컴파일에 쓰인다.
 \\usepackage[a4paper,margin=25mm]{geometry}
 \\usepackage{amsmath,amssymb}
 \\usepackage{graphicx}
@@ -330,6 +339,13 @@ export const DEFAULT_PREAMBLE = `% 이 연구의 공통 서식과 매크로. 모
   \\IfFontExistsTF{Batang}{\\setmainhangulfont{Batang}\\setsanshangulfont{Malgun Gothic}}{%
   \\setmainhangulfont{Noto Serif CJK KR}\\setsanshangulfont{Noto Sans CJK KR}}}
 \\fi
+`
+
+const EN_PREAMBLE = `% Shared layout and macros for this research. Every block compile uses it.
+\\usepackage[a4paper,margin=25mm]{geometry}
+\\usepackage{amsmath,amssymb}
+\\usepackage{graphicx}
+% For Korean text, add \\usepackage{kotex} here and compile with XeLaTeX.
 `
 
 export class WorkbenchError extends Error {
