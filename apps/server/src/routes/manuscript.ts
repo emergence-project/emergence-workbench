@@ -16,6 +16,7 @@ import { requireHash, WorkbenchError, ConflictError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { latexChoices, queryList as list, type LatexChoiceQuery as Pick } from './latexChoice.js'
 import { figureEmbedResolver } from '../figureEmbeds.js'
+import { assertUnlocked, noteFileLocked } from '../docs.js'
 import { figureFile, LIBRARY_SCOPE, listFigureSources, resolveFigure } from '../figures.js'
 import { LIBRARY_BIB } from '../papers.js'
 import type { Registry } from '../registry.js'
@@ -49,6 +50,8 @@ export function registerManuscript(app: FastifyInstance, ctx: RouteContext): voi
   })
   app.put<{ Params: { rid: string } }>('/api/researches/:rid/manuscript/part', replies(C.Saved), async (req, reply) => {
     const { file, content, baseHash } = parseBody(C.PartSaveBody, req.body)
+    // 잠긴 노트는 원고 편집기에서도 저장하지 않는다 (명세 70)
+    assertUnlocked({ locked: noteFileLocked(wbOf(req.params.rid), file) })
     const r = writePart(wbOf(req.params.rid), file, content, baseHash)
     if (!r.ok) throw new ConflictError(t('다른 곳에서 파일이 바뀌어 저장하지 않았음', 'Not saved: the file was changed elsewhere'), r.currentHash)
     return { hash: r.hash }
