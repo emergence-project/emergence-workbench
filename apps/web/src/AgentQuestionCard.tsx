@@ -3,10 +3,9 @@
 import { useState } from 'react'
 import type { Chat } from './api'
 import { useAnswer, AskFrame, type Ask } from './AgentChatItems'
-import { CardActions, CardLabel, CardTurn } from './parts/Card'
+import { CardActions, CardLabel, CardPager, CardTurn } from './parts/Card'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
-import { Segmented } from './parts/Segmented'
 import { ListArea } from './ListArea'
 import { t } from './i18n'
 
@@ -33,7 +32,7 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
   })
   // 질문 하나 · 하나 고르기면 누르는 즉시 보낸다
   const quick = qs.length === 1 && !qs[0]!.multi
-  // 질문이 여럿이면 한 장씩 넘긴다 (12/13 사용자 「질문은 넘기는 카드 방식이 아니야?」): 위 단계 줄로 오가고, 하나 고르기는 고르면 다음 장으로
+  // 질문이 여럿이면 한 장씩 넘긴다 (12/13 사용자 「질문은 넘기는 카드 방식이 아니야?」): 답할 카드 묶음과 같은 넘기기(CardPager)를 질문 머리줄에 두고, 하나 고르기는 고르면 다음 장으로
   const [at, setAt] = useState(0)
   const paged = qs.length > 1
   const last = at >= qs.length - 1
@@ -53,17 +52,10 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
       </>}>
       {done
         ? it.picked && <ul className="ac-q-picked" data-ui="고른 답">{qs.map((q) => <li key={q.question}><span className="muted">{q.header ?? q.question}</span> {it.picked?.[q.question]}</li>)}</ul>
-        : <>{paged && (
-          <Segmented small className="ac-q-steps" data-ui="질문 단계" role="tablist">
-            {qs.map((q, i) => (
-              <button key={q.question} role="tab" aria-selected={i === at} className={i === at ? 'on' : undefined} disabled={busy} onClick={() => setAt(i)}>
-                {valueOf(q.question) ? '✓ ' : ''}{q.header ?? `${i + 1}`}
-              </button>
-            ))}
-          </Segmented>
-        )}{shown.map((q) => (
+        : <>{shown.map((q) => (
           <div key={q.question} className="ac-q" data-ui="질문">
-            <div className="ac-q-head">{q.header && !paged && <Tag>{q.header}</Tag>}<span className="ac-q-text">{q.question}</span>{q.multi && <span className="muted ac-q-multi">{t('여럿 고르기', 'Pick any')}</span>}</div>
+            <div className="ac-q-head">{q.header && <Tag>{q.header}</Tag>}<span className="ac-q-text">{q.question}</span>{q.multi && <span className="muted ac-q-multi">{t('여럿 고르기', 'Pick any')}</span>}
+              {paged && <CardPager data-ui="질문 넘기기" at={at} count={qs.length} onMove={setAt} prev={t('앞 질문', 'Previous question')} next={t('다음 질문', 'Next question')} />}</div>
             <div className="kcard-opts ac-choices" role="group">
               {q.options.map((o, i) => {
                 const on = (picked[q.question] ?? []).includes(o.label)
@@ -88,9 +80,7 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
         <div className="ac-card-row">
           <Button sm data-ui="질문 닫기" disabled={busy} onClick={() => void answer('deny')}>{t('답하지 않고 닫기', 'Close without answering')}</Button>
           <span className="sp" />
-          {paged && at > 0 && <Button sm data-ui="질문 이전" disabled={busy} onClick={() => setAt(at - 1)}>{t('이전', 'Back')}</Button>}
-          {paged && !last && <Button sm data-ui="질문 다음" disabled={busy || !valueOf(qs[at]!.question)} onClick={() => setAt(at + 1)}>{t('다음', 'Next')}</Button>}
-          {(!paged || last) && (!quick || (picked[qs[0]?.question ?? ''] ?? []).includes(OWN)) && <Button sm data-ui="질문 답 보내기" disabled={busy || !ready} onClick={send}>{t('보내기', 'Send')}</Button>}
+          {(!quick || (picked[qs[0]?.question ?? ''] ?? []).includes(OWN)) && <Button sm data-ui="질문 답 보내기" disabled={busy || !ready} onClick={send}>{t('보내기', 'Send')}</Button>}
         </div>
       )}
     </AskFrame>
