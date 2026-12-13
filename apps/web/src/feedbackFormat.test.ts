@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { feedbackSummary, feedbackWhen, ISSUE_URL_MAX, issueDraftUrl, issuesDraftUrl } from './feedbackFormat'
+import { feedbackSummary, feedbackWhen, hideSecrets, ISSUE_URL_MAX, issueDraft, issueDraftUrl, issueUrl, shortRoute, type Hidden } from './feedbackFormat'
 
 describe('feedbackSummary', () => {
   it('separates every list item, including nested and numbered items', () => {
@@ -45,21 +45,57 @@ describe('issueDraftUrl', () => {
   })
 })
 
-describe('issuesDraftUrl', () => {
-  const item = (i: number, text = `항목 ${i}`) => ({ date: '2026-10-22', time: `10:0${i}`, kind: '수정', text, area: `부위 ${i}`, route: '#/r/x', version: 'abc1234' })
-  it('numbers the picked items in one bug form', () => {
-    const { url, included } = issuesDraftUrl('https://github.com/o/r/issues/new', [item(1), item(2)], '맥')
-    const q = new URL(url).searchParams
+describe('issueDraft', () => {
+  const base = 'https://github.com/o/r/issues/new'
+  const item = (i: number, text = `항목 ${i}`) => ({ date: '2026-10-22', time: `10:0${i}`, kind: '수정', text, area: `부위 ${i}`, route: '#/r/my-project/notes/a.md', version: 'abc1234' })
+  it('numbers the picked items in one bug form and keeps the route to the screen kind', () => {
+    const { fields, included } = issueDraft(base, [item(1), item(2)], '맥')
     expect(included).toBe(2)
-    expect(q.get('title')).toBe('피드백 2개 (2026-10-22)')
-    expect(q.get('what')).toBe('1. [수정] 항목 1\n   (2026-10-22 10:01 · 부위 1 · #/r/x · v abc1234)\n\n2. [수정] 항목 2\n   (2026-10-22 10:02 · 부위 2 · #/r/x · v abc1234)')
-    expect(q.get('area')).toBe('부위 1, 부위 2')
-    expect(q.get('version')).toBe('abc1234')
+    expect(fields.title).toBe('피드백 2개 (2026-10-22)')
+    expect(fields.what).toBe('1. [수정] 항목 1\n   (2026-10-22 10:01 · 부위 1 · #/r/…/notes · v abc1234)\n\n2. [수정] 항목 2\n   (2026-10-22 10:02 · 부위 2 · #/r/…/notes · v abc1234)')
+    expect(fields.area).toBe('부위 1, 부위 2')
+    expect(fields.version).toBe('abc1234')
+    const q = new URL(issueUrl(base, fields)).searchParams
+    expect(q.get('template')).toBe('bug.yml')
+    expect(q.get('what')).toBe(fields.what)
+    expect(q.get('environment')).toBe('맥')
+    expect(q.get('what')).not.toContain('my-project')
   })
   it('stops before the address gets too long', () => {
     const long = Array.from({ length: 9 }, (_, i) => item(i, '가'.repeat(300)))
-    const { url, included } = issuesDraftUrl('https://github.com/o/r/issues/new', long, '맥')
+    const { fields, included } = issueDraft(base, long, '맥')
     expect(included).toBeLessThan(9)
-    expect(url.length).toBeLessThanOrEqual(ISSUE_URL_MAX)
+    expect(issueUrl(base, fields).length).toBeLessThanOrEqual(ISSUE_URL_MAX)
+  })
+  it('hides keys, local paths and email addresses and counts them', () => {
+    const { fields, hidden } = issueDraft(base, [item(1, '키 sk-ant-abcdefghijklmnop1234 를 넣었더니 /Users/someone/research/draft.tex 가 안 열림. me@example.com')], '맥')
+    expect(fields.what).toContain('[hidden: key]')
+    expect(fields.what).toContain('[hidden: path]')
+    expect(fields.what).toContain('[hidden: email]')
+    expect(fields.what).not.toMatch(/sk-ant|someone|example\.com/)
+    expect(hidden).toEqual({ key: 1, path: 1, email: 1 })
+  })
+})
+
+describe('hideSecrets', () => {
+  it('hides named key shapes and key-value secrets once each', () => {
+    const h: Hidden = {}
+    expect(hideSecrets('token: ghp_abcdefghijklmnopqrstuv12 and api_key = "s3cr3tvalue"', h)).toBe('token: [hidden: key] and api_key = [hidden: key]')
+    expect(h).toEqual({ key: 2 })
+  })
+  it('hides home and Windows paths but leaves web addresses and plain words alone', () => {
+    const h: Hidden = {}
+    expect(hideSecrets('~/Documents/a.md, C:\\Users\\x\\b.md, https://github.com/home/x', h)).toBe('[hidden: path], [hidden: path], https://github.com/home/x')
+    expect(h).toEqual({ path: 2 })
+    expect(hideSecrets('토큰 낭비가 많다, 경로가 길다')).toBe('토큰 낭비가 많다, 경로가 길다')
+  })
+})
+
+describe('shortRoute', () => {
+  it('keeps only the kind of screen', () => {
+    expect(shortRoute('#/r/my-project/notes/a.md')).toBe('#/r/…/notes')
+    expect(shortRoute('#/r/my-project')).toBe('#/r/…')
+    expect(shortRoute('#/settings/agents/x')).toBe('#/settings/agents')
+    expect(shortRoute('#/')).toBe('#/')
   })
 })

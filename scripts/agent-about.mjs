@@ -1,7 +1,7 @@
 // pnpm agent:about [<절 키 · 쪽 · 파일 경로>] [--tool <MCP 도구>] [--en] — 앱 소개(앱의 정본)에서 에이전트가 읽을 절을 보인다.
 // 물음이 없으면 절마다 한 줄(키 · 제목 — 요약). 절 키(project/edits) · 쪽(project) · 파일 경로(그 파일을 구현으로 적은 절) · --tool(그 도구를 쓰는 절)이면 전문.
 // MCP about · GET /api/about/guide와 같은 계산(packages/core/src/about-guide.ts). 앱 · 서버 없이 돈다. 아무것도 쓰지 않는다.
-// .md로 옮긴 절만 나온다(옮기는 중, apps/web/src/about/<쪽>/<절>.md).
+// .md 절만 나온다(docs/about/<쪽>/<절>.md, 원칙 쪽은 apps/web/src/about/principles/).
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'

@@ -15,6 +15,7 @@ import { commentsFile, parseComments } from './commentsRead.js'
 import type { CommentEntry } from '@rw/core/contract/comments'
 import { ensurePaperNotesMigrated } from './paperNotesMigrate.js'
 import { inlineCites, listConceptMd } from './conceptNotes.js'
+import { libraryRecordsRoot } from './libraryRecordsDir.js'
 
 /**
  * 논문 라이브러리 (형식: docs/repo-format.md §10).
@@ -27,11 +28,11 @@ import { inlineCites, listConceptMd } from './conceptNotes.js'
 export const PAPERS_FILE = 'papers.yaml'
 export const LIBRARY_BIB = 'references.bib'
 /**
- * 논문의 기록: 라이브러리 기록 파일 workbench/comments/paper-<키>.md (§6 형식, 11/29 「논문 정리를 기록으로」).
+ * 논문의 기록: 라이브러리 기록 파일 .workbench/comments/paper-<키>.md (§6 형식, 11/29 「논문 정리를 기록으로」).
  * 목록의 수에 필요한 것만 읽는다(읽은 파일은 commentsRead.ts가 기억해 두고 바뀐 파일만 다시 읽는다).
  */
 function paperRecords(lib: string, key: string): Pick<CommentEntry, 'kind' | 'state' | 'by'>[] {
-  const file = commentsFile(path.join(lib, 'workbench'), paperRecordTarget(key))
+  const file = commentsFile(libraryRecordsRoot(lib), paperRecordTarget(key))
   try { return cachedPaperRecords(file) } catch { return [] }
 }
 // 옮기기가 남긴 앱 알림 메모(<id>-unread · <id>-changed, paperNotesMigrate.ts)는 그 논문의 기록 수에 넣지 않는다

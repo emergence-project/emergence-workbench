@@ -4,6 +4,8 @@
 #   node22_dir  Node 22가 든 폴더를 찾는다: RW_NODE_BIN(서비스 등록 때 적어 둔 폴더) → 지금 PATH 차례 → Homebrew node@22.
 #               사용자의 nvm · fnm · volta · asdf · mise도 PATH에 있으면 잡힌다. 못 찾으면 1
 #   use_node22  찾은 폴더를 PATH 맨 앞에 둔다. 못 찾으면 PATH를 그대로 두고 1
+#               그래도 pnpm이 PATH에 없으면 그 node의 실제 폴더를 뒤에 더한다: Homebrew node@22는 /opt/homebrew/bin에 node 링크만 있고
+#               Corepack의 pnpm은 node@22/bin에만 있을 수 있다 (12/13, 서비스의 업데이트가 spawn pnpm ENOENT로 실패)
 #   base_path   PATH를 사용자 폴더 → Homebrew · TeX → 시스템 폴더 차례로 고친다(겹친 것은 처음 하나만). launchd처럼 짧은 PATH에서도 Homebrew가 시스템 git 등보다 먼저
 
 ko() {
@@ -24,9 +26,13 @@ node22_dir() {
 }
 
 use_node22() {
-  local d
+  local d real
   d="$(node22_dir)" || return 1
   export PATH="$d:$PATH"
+  # pnpm이 PATH에 없으면 그 node의 실제 폴더(링크를 푼 자리)를 뒤에 더한다: Corepack은 pnpm을 거기에 둔다
+  real="${${:-$d/node}:A:h}"
+  command -v pnpm >/dev/null || { [ -x "$real/pnpm" ] && export PATH="$PATH:$real"; }
+  return 0
 }
 
 base_path() { local -a mine sys=(/usr/bin /bin /usr/sbin /sbin); local d

@@ -18,5 +18,5 @@
 - 이 파일도 보호한다.
 - 이 폴더 바로 아래에 새 파일이나 폴더를 두면 표에 줄을 더하고 수준을 정한다. 표에 없는 것이 있으면 `pnpm test`가 실패한다(`scripts/ci/protected.test.mjs`).
 - 끝난 목표 · 명세는 같은 폴더의 `archive/`에 있다(`goals/archive/`, `specs/archive/`). 수준은 위 폴더를 따른다. 이력을 찾을 때만 읽는다.
-- 보호 목록의 정본은 개발 원칙(`rules/development.md`)의 「허락 없이 고치지 않는 것」이다. 이 표의 수준을 바꾸면 그 목록, Claude Code 묻기 규칙(`.claude/settings.json`), 앱의 고정 목록(`packages/core/src/protected-edit.ts`의 `FIXED_PROTECTED`)을 함께 바꾼다.
+- 보호 목록의 정본은 개발 원칙(`rules/development.md`)의 「Never changed without permission」이다. 이 표의 수준을 바꾸면 그 목록, Claude Code 묻기 규칙(`.claude/settings.json`), 앱의 고정 목록(`packages/core/src/protected-edit.ts`의 `FIXED_PROTECTED`)을 함께 바꾼다.
 - 명세를 고치는 규칙은 `specs/README.md`에 있다.

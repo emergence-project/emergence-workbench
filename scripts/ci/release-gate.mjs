@@ -10,8 +10,10 @@
 //      --require-trusted면 trusted가 아닐 때 실패한다. 윈도우는 Authenticode 서명 여부를 적기만 한다 (계약 3)
 //   4. (--launch) 묶은 서버를 빈 집 폴더로 켜 보는 desktop-smoke.mjs를 그 묶음에 돌린다.
 //      맥에서 trusted면 내려받은 것처럼 격리 표시(com.apple.quarantine)를 붙인 사본으로 돌린다 (계약 1 · 7).
+//      trusted가 아니면 원본으로 돌리고, 격리 표시 사본으로 한 번 더 돌려 참고 줄(관문을 막지 않음)로 적는다:
+//      공증 전 묶음의 네이티브 부품을 받은 맥이 막는지 보는 자리다 (사람은 「그래도 열기」로 앱을 연다, docs/install-mac.md)
 //      이 기계가 그 칩을 돌릴 수 없을 때(arm64 기계에 Rosetta가 없는 x64)만 건너뛰고, 그 밖의 실패는 모두 관문 실패다
-// 결과를 표로 알리고(GitHub이면 작업 요약에도) --out에 JSON으로 남긴다. 릴리스 작업은 trusted가 아닌 맥 묶음을 붙이지 않는다.
+// 결과를 표로 알리고(GitHub이면 작업 요약에도) --out에 JSON으로 남긴다. 릴리스 작업은 통과(ok)한 묶음을 붙이고, trusted가 아닌 맥 dmg에는 「그래도 열기」 안내를 단다.
 import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -143,7 +145,7 @@ async function main() {
       const assess = run('spctl', ['-a', '-t', 'exec', '-vv', app])
       const stapled = run('xcrun', ['stapler', 'validate', app]).status === 0
       trust = macTrust({ details, assess: assess.stderr + assess.stdout, assessOk: assess.status === 0, stapled })
-      const why = trust.trusted ? `${trust.signedBy}, 공증 · 스테이플 됨` : `${trust.signedBy}${trust.developerId ? '' : ' (Developer ID 아님)'}, 공증 ${trust.notarized ? '됨' : '안 됨'}, 스테이플 ${trust.stapled ? '됨' : '안 됨'}: 받은 사람의 맥이 열기를 막는다`
+      const why = trust.trusted ? `${trust.signedBy}, 공증 · 스테이플 됨` : `${trust.signedBy}${trust.developerId ? '' : ' (Developer ID 아님)'}, 공증 ${trust.notarized ? '됨' : '안 됨'}, 스테이플 ${trust.stapled ? '됨' : '안 됨'}: 받은 사람은 처음 열 때 「그래도 열기」를 거친다 (docs/install-mac.md)`
       check('맥이 믿는 앱 (Gatekeeper)', trust.trusted, why, requireTrusted)
       const binaries = machOFiles(app, standalone).map((file) => ({ file: path.relative(app, file), archs: run('lipo', ['-archs', file]).stdout.trim() }))
       if (arch) {
@@ -160,14 +162,22 @@ async function main() {
     // 4. 켜 보기
     if (launch) {
       let target = standalone
-      if (mac && trust?.trusted) {
-        // 내려받은 것처럼: 격리 표시를 붙인 사본에서 묶은 Node를 띄운다 (공증되지 않으면 맥이 여기서 죽인다)
-        const copy = path.join(tmp, 'quarantined', APP_NAME)
-        execFileSync('ditto', [app, copy])
-        const flag = `0083;${Math.floor(Date.now() / 1000).toString(16)};Safari;`
-        execFileSync('xattr', ['-w', '-r', 'com.apple.quarantine', flag, copy])
-        target = path.join(copy, 'Contents/Resources/standalone')
-      } else if (mac) check('격리 표시로 켜 보기', true, '건너뜀: 공증 전이라 맥이 막는 것이 정해져 있다 (위 Gatekeeper 줄)', false)
+      let quarantined = null
+      if (mac) {
+        // 내려받은 것처럼: 격리 표시를 붙인 사본에서 묶은 Node를 띄운다 (공증되지 않은 부품은 맥이 여기서 막을 수 있다)
+        const quarantine = () => {
+          const copy = path.join(tmp, 'quarantined', APP_NAME)
+          execFileSync('ditto', [app, copy])
+          const flag = `0083;${Math.floor(Date.now() / 1000).toString(16)};Safari;`
+          execFileSync('xattr', ['-w', '-r', 'com.apple.quarantine', flag, copy])
+          return path.join(copy, 'Contents/Resources/standalone')
+        }
+        if (trust?.trusted) target = quarantine()
+        else {
+          // 공증 전: 참고 줄을 위한 사본이라, 만들지 못해도 관문을 막지 않는다
+          try { quarantined = quarantine() } catch (e) { check('격리 표시로 켜 보기 (공증 전, 참고)', false, `사본을 만들지 못함: ${String(e?.message ?? e)}`, false) }
+        }
+      }
       const nodeArchs = mac ? run('lipo', ['-archs', path.join(target, 'node/bin/node')]).stdout.trim() : ''
       const host = mac ? run('uname', ['-m']).stdout.trim() : ''
       // 칩을 읽지 못한 Node(망가진 파일)는 건너뛰지 않고 켜 본다: 거기서 실패해야 한다
@@ -176,6 +186,13 @@ async function main() {
       else {
         const smoke = run(process.execPath, [path.join(root, 'scripts/ci/desktop-smoke.mjs'), '--standalone', target], { stdio: 'inherit', env: { ...process.env, SMOKE_CODEX: '0' } })
         check('받은 묶음으로 켜 보기 (빈 집 폴더, 개발 도구 없음)', smoke.status === 0, smoke.status === 0 ? 'desktop-smoke 통과' : `desktop-smoke 실패 (${smoke.status ?? smoke.signal})`)
+        if (quarantined) {
+          // 공증 전 묶음: 관문을 막지 않는 참고 줄. 실패하면 받은 맥에서 「그래도 열기」 뒤에도 부품이 막힐 수 있다는 뜻이다
+          // Gatekeeper가 꺼진 기계에서는 늘 통과하므로 그 상태(spctl --status)를 함께 적는다
+          const gk = run('spctl', ['--status']).stdout.trim() || '알 수 없음'
+          const q = run(process.execPath, [path.join(root, 'scripts/ci/desktop-smoke.mjs'), '--standalone', quarantined], { stdio: 'inherit', env: { ...process.env, SMOKE_CODEX: '0', SMOKE_PORT: '51875' } })
+          check('격리 표시로 켜 보기 (공증 전, 참고)', q.status === 0, q.status === 0 ? `desktop-smoke 통과: 이 기계에서는 격리 표시가 있어도 묶은 Node와 부품이 뜬다 (Gatekeeper: ${gk})` : `desktop-smoke 실패 (${q.status ?? q.signal}, Gatekeeper: ${gk}): 받은 맥이 공증 전 부품을 막을 수 있다 (docs/install-mac.md)`, false)
+        }
       }
     }
   } catch (e) {
@@ -188,7 +205,7 @@ async function main() {
   const summary = [`### 릴리스 관문 (${mac ? '맥' : '윈도우'}${want ? ` ${want}` : ' 시험판'}): ${ok ? '통과' : '실패'}${trust?.trusted ? '' : ' · 서명 · 공증 전'}`, '', '| | 검사 | 결과 |', '| --- | --- | --- |',
     ...checks.map((c) => `| ${c.ok ? '✓' : c.hard ? '✗' : '·'} | ${c.name} | ${String(c.detail).replace(/\|/g, '\\|')} |`), ''].join('\n')
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n')
-  console.log(`\n${ok ? '관문 통과' : '관문 실패'}${mac && !trust?.trusted ? ' (서명 · 공증 전: 맥 묶음은 릴리스에 붙지 않는다)' : ''}`)
+  console.log(`\n${ok ? '관문 통과' : '관문 실패'}${mac && !trust?.trusted ? ' (서명 · 공증 전: 받은 사람은 처음 열 때 「그래도 열기」를 거친다)' : ''}`)
   process.exit(ok ? 0 : 1)
 }
 
