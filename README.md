@@ -25,6 +25,7 @@ An experimental project that gives theoretical researchers a convenient and effi
 4. **Many agents that check each other.**
    - A main agent hands work to project agents.
    - Codex and Gemini join through ACP and review Claude's work.
+   - Their reviews cover research work: project conversations, the debate room and flow verdicts.
    - An experimental debate room for costly verdicts.
 
 Emergence Workbench runs locally on your Mac and works with Claude Code, and optionally Codex and Gemini.
@@ -43,6 +44,7 @@ The agent system is code, not just prompts:
 - **Contained runs.** Hard file-size and CPU limits with process cleanup ([`agent-contained.mjs`](scripts/agent-contained.mjs)), built after a runaway fuzzer filled 364 GB.
 - **Protected rules.** A PR that touches rules, goals or CI must quote the person's permission ([`protected.yml`](.github/workflows/protected.yml)).
 - **Self-repair.** Feedback on any screen becomes an agent PR that lands when CI is green; high-risk areas wait for a person.
+  This is for the maintainer and contributors with push access; other users send feedback as a GitHub issue.
 
 Agent rules live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents).
 
@@ -65,11 +67,15 @@ Agent rules live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents).
   - a **Claude** API key or Anthropic Console account (＋ Add account), or the Claude Code sign-in this Mac already has if you use [Claude Code](https://claude.com/claude-code).
 
   The central conversation, the feedback checks and Plan mode run on Claude only; everything else works with any of the three.
-- **git**: `xcode-select --install` installs it with the Xcode Command Line Tools if `git --version` does not answer.
-- **Node.js 22** (22.x exactly; the repository's `engines` field) and **pnpm**. With [Homebrew](https://brew.sh): `brew install node@22 pnpm`, then put Node 22 first on your `PATH` as Homebrew suggests (`node -v` should print v22).
+- **git**: `xcode-select --install` installs it with the Xcode Command Line Tools if `git --version` does not answer. The downloaded app asks macOS for it the first time it needs git.
+- To install from source only: **Node.js 22** (22.x exactly; the repository's `engines` field) and **pnpm**. Node 22 can come from [nodejs.org](https://nodejs.org), nvm, fnm, volta, asdf, mise or [Homebrew](https://brew.sh) (`brew install node@22`, then put it first on your `PATH` as Homebrew suggests); `node -v` should print v22. For pnpm, `corepack enable pnpm` (it comes with Node) picks the version the repository pins.
 - Optional: **TeX** (MacTeX or TinyTeX with `latexmk` and `xelatex`) to compile notes and manuscripts to PDF, and a second AI account to compare agents.
 
 ## Install and run
+
+**Download the app.** Releases carry a dmg for Apple silicon (`EmergenceWorkbench_aarch64.dmg`) and one for Intel (`EmergenceWorkbench_x64.dmg`) under Assets on the [latest release](https://github.com/emergence-project/emergence-workbench/releases/latest). Apple has not notarized it yet, so the first time you open it you confirm it once with **Open Anyway** in System Settings › Privacy & Security. The steps are in [docs/install-mac.md](docs/install-mac.md).
+
+**Or install from source.** This is the path for development, and for anyone who prefers not to open an app Apple has not checked.
 
 ```sh
 git clone https://github.com/emergence-project/emergence-workbench.git
@@ -80,9 +86,9 @@ pnpm start          # builds the screen, then serves the app at http://127.0.0.1
 
 Open <http://127.0.0.1:5174> in your browser. `Ctrl-C` in the terminal stops the app. If port 5174 is taken, `RW_PORT=5180 pnpm start` uses another one.
 
-**Keep it running (optional).** `zsh scripts/install.sh` turns the same folder into an everyday app: a background service that starts when you log in, an app icon (Applications, Spotlight, Dock), and the app's MCP entry registered with Claude Code and Codex. It can run again any time and skips what is done. Details, updating and removing: [docs/mac-setup.md](docs/mac-setup.md).
+**Keep it running (optional).** `zsh scripts/install.sh` turns the same folder into an everyday app: a background service that starts when you log in, an app icon (Applications, Spotlight, Dock), and the app's MCP entry registered with Claude Code and Codex. It lists these steps and asks before it starts (`--yes` skips the question; `--no-dock`, `--no-agents` and `--no-desktop` leave those steps out). It can run again any time and skips what is done. Details, updating and removing: [docs/mac-setup.md](docs/mac-setup.md).
 
-**A downloadable Mac app** is not published yet. It will come as a signed and notarized dmg once the Apple Developer account for signing is in place; until then, install from source as above. Windows has an unsigned installer: see [Windows](#windows).
+A copy run from source can be opened by other macOS user accounts logged in to the same Mac; the downloaded app cannot ([SECURITY.md](SECURITY.md)). On a Mac shared with people you do not trust, use the downloaded app. Windows has an unsigned installer: see [Windows](#windows).
 
 ## The first run
 
@@ -92,7 +98,7 @@ The app starts empty: it reads your settings from `~/.config/research-workspace/
 2. **A first project.** "＋ Register project" on Home starts a new research repository, clones one from GitHub, or registers a folder already on this Mac. The app adds `workbench/` and leaves the rest of the repository as it is.
 3. **Agents.** The AI connection step links to Settings › Agents › Agent accounts and devices, which shows each agent and whether it is signed in. Connect one there (ChatGPT, a Gemini API key, or a Claude account), and pick the agent new conversations start with under Settings › Agents › Conversation defaults. Then open a note, select a passage and leave a question, or start a conversation on the Agents screen.
 
-Nothing is sent to the maintainers unless you press **Send to maintainer** on the Feedback screen ([PRIVACY.md](PRIVACY.md)). A new install starts in English; change it to Korean (or to follow the system) in Settings › Display › Language.
+Nothing is sent to the maintainers unless you press **Send to maintainer** on the Feedback screen ([PRIVACY.md](PRIVACY.md)). A new install follows your system language (Korean or English); change it in Settings › Display › Language.
 
 ## Try it with sample data
 
@@ -164,6 +170,7 @@ Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.
 4. **서로 검토하는 여러 에이전트.**
    - 중앙 에이전트가 프로젝트 에이전트에게 일을 맡김.
    - Codex · Gemini가 ACP로 들어와 Claude의 작업을 검토.
+   - 검토 범위는 연구 일(프로젝트 대화 · 토론 방 · 흐름 판정).
    - 틀리면 비싼 판정을 위한 실험 기능, 토론 방.
 
 Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원하면 Codex · Gemini)와 함께 일합니다.
@@ -180,6 +187,7 @@ Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원�
 - **가둬서 돌리기.** 파일 크기 · CPU 상한과 프로세스 정리([`agent-contained.mjs`](scripts/agent-contained.mjs)). 퍼저가 디스크 364GB를 채운 일 뒤에 만듦.
 - **보호 규칙.** 규칙 · 목표 · CI를 고친 PR은 사람의 허락을 인용해야 통과([`protected.yml`](.github/workflows/protected.yml)).
 - **스스로 고치기.** 화면의 피드백이 에이전트 PR이 되고 CI가 초록이면 합침. 고위험 영역은 사람을 기다림.
+  관리자와 올릴 권한이 있는 기여자의 기능. 다른 사용자는 피드백을 GitHub 이슈로 보냄.
 
 에이전트 규칙은 [AGENTS.md](AGENTS.md)와 [`.agents/`](.agents)에 있습니다.
 
@@ -200,11 +208,15 @@ Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원�
   - **Claude** API 키나 Anthropic Console 계정(＋ 계정 추가). [Claude Code](https://claude.com/claude-code)를 이미 쓰고 있으면 이 맥의 로그인을 그대로 씁니다.
 
   중앙 대화 · 피드백 점검 · 계획 모드는 Claude로만 돌고, 나머지는 셋 다 됩니다.
-- **git**: `git --version`이 답하지 않으면 `xcode-select --install`(Xcode 명령줄 도구)로 깝니다.
-- **Node.js 22**(22.x만, 저장소의 `engines`)와 **pnpm**. [Homebrew](https://brew.sh)가 있으면 `brew install node@22 pnpm` 뒤 Homebrew가 알려 주는 대로 Node 22를 `PATH` 앞에 둡니다(`node -v`가 v22).
+- **git**: `git --version`이 답하지 않으면 `xcode-select --install`(Xcode 명령줄 도구)로 깝니다. 내려받은 앱은 처음 git이 필요할 때 macOS에 설치를 청합니다.
+- 소스에서 설치할 때만: **Node.js 22**(22.x만, 저장소의 `engines`)와 **pnpm**. Node 22는 [nodejs.org](https://nodejs.org) · nvm · fnm · volta · asdf · mise · [Homebrew](https://brew.sh)(`brew install node@22` 뒤 Homebrew가 알려 주는 대로 `PATH` 앞에) 어느 것으로 깔아도 됩니다(`node -v`가 v22). pnpm은 Node에 딸린 `corepack enable pnpm`이 저장소가 정한 판으로 맞춥니다.
 - 선택: PDF 컴파일용 **TeX**(MacTeX 또는 TinyTeX, `latexmk` · `xelatex`), 에이전트를 견줘 볼 두 번째 AI 계정.
 
 ### 설치와 실행
+
+**앱 내려받기:** 릴리스의 Assets에는 Apple 실리콘용(`EmergenceWorkbench_aarch64.dmg`)과 인텔용(`EmergenceWorkbench_x64.dmg`) dmg가 붙습니다([최신 릴리스](https://github.com/emergence-project/emergence-workbench/releases/latest)). 아직 Apple 공증을 받지 않아, 처음 열 때 시스템 설정 › 개인정보 보호 및 보안에서 **그래도 열기**로 한 번 확인합니다. 순서는 [docs/install-mac.ko.md](docs/install-mac.ko.md)에 있습니다.
+
+**소스에서 설치하기:** 개발할 때, 그리고 Apple이 확인하지 않은 앱을 열고 싶지 않을 때의 길입니다.
 
 ```sh
 git clone https://github.com/emergence-project/emergence-workbench.git
@@ -215,9 +227,9 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 
 브라우저에서 <http://127.0.0.1:5174> 를 엽니다. 터미널에서 `Ctrl-C`로 끕니다. 5174 포트를 이미 쓰고 있으면 `RW_PORT=5180 pnpm start`처럼 다른 포트로 켭니다.
 
-**늘 켜 두기(선택):** `zsh scripts/install.sh`를 한 번 실행하면 같은 폴더가 늘 쓰는 앱이 됩니다. 로그인하면 켜지는 백그라운드 서비스, 앱 아이콘(응용 프로그램 · Spotlight · Dock), Claude Code · Codex에 앱의 MCP 입구 등록까지 합니다. 다시 실행해도 되고 된 것은 건너뜁니다. 자세한 것과 업데이트 · 지우기는 [docs/mac-setup.ko.md](docs/mac-setup.ko.md).
+**늘 켜 두기(선택):** `zsh scripts/install.sh`를 한 번 실행하면 같은 폴더가 늘 쓰는 앱이 됩니다. 로그인하면 켜지는 백그라운드 서비스, 앱 아이콘(응용 프로그램 · Spotlight · Dock), Claude Code · Codex에 앱의 MCP 입구 등록까지 합니다. 시작하기 전에 할 일을 보여 주고 묻습니다(`--yes`는 묻지 않고, `--no-dock` · `--no-agents` · `--no-desktop`은 그 단계를 뺍니다). 다시 실행해도 되고 된 것은 건너뜁니다. 자세한 것과 업데이트 · 지우기는 [docs/mac-setup.ko.md](docs/mac-setup.ko.md).
 
-**내려받는 맥 앱**은 아직 내지 않습니다. 서명에 쓸 Apple 개발자 계정을 마련한 뒤 서명 · 공증한 dmg로 냅니다. 그때까지는 위처럼 소스에서 설치합니다. 윈도우는 서명하지 않은 설치 파일이 있습니다(아래).
+소스에서 켠 앱은 같은 맥에 로그인한 다른 macOS 사용자 계정도 열 수 있고, 내려받은 앱은 그렇지 않습니다([SECURITY.md](SECURITY.md#한국어)). 믿지 못하는 사람과 같이 쓰는 맥에서는 내려받은 앱을 씁니다. 윈도우는 서명하지 않은 설치 파일이 있습니다(아래).
 
 ### 처음 켜면
 
@@ -227,7 +239,7 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 2. **첫 프로젝트.** 홈의 「＋ 프로젝트 등록」에서 새 연구 저장소를 만들거나, GitHub에서 받거나, 이 맥에 있는 폴더를 등록합니다. 앱은 `workbench/`만 더하고 나머지는 그대로 둡니다.
 3. **에이전트.** 「AI 연결」 단계가 설정 › 에이전트 › 에이전트 계정과 기기관리로 데려가고, 거기서 에이전트마다 로그인했는지 보입니다. 하나를 잇고(ChatGPT · Gemini API 키 · Claude 계정), 새 대화를 어느 에이전트로 시작할지는 설정 › 에이전트 › 대화 기본 설정에서 고릅니다. 그다음 노트를 열어 글을 골라 질문을 남기거나, 에이전트 화면에서 대화를 시작합니다.
 
-피드백 화면의 「관리자에게 보내기」를 누르기 전에는 관리자에게 아무것도 가지 않습니다([PRIVACY.md](PRIVACY.md#한국어)). 새로 설치한 앱은 영어로 시작하고, 설정 › 화면 › 언어에서 한국어(또는 시스템 따름)로 바꿉니다.
+피드백 화면의 「관리자에게 보내기」를 누르기 전에는 관리자에게 아무것도 가지 않습니다([PRIVACY.md](PRIVACY.md#한국어)). 새로 설치한 앱은 시스템 언어(한국어 또는 영어)를 따르고, 설정 › 화면 › 언어에서 바꿉니다.
 
 ### 예제로 써 보기
 

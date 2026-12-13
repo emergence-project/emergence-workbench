@@ -4,7 +4,7 @@ import { LIBRARY_RID, topicKey } from '@rw/core'
 import type { DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc } from '@rw/core/contract/docs'
 import { bodyHits } from './bodyHits.js'
 import type { ConceptIndex } from './conceptIndex.js'
-import { CONCEPTS_DIR, MEMO_SUFFIX, conceptTitleOf, noteFile, patchFrontmatter, readConceptMd, retitleConcept, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
+import { CONCEPTS_DIR, MEMO_SUFFIX, conceptTitleOf, isRecord, noteFile, patchFrontmatter, readConceptMd, retitleConcept, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { listNotes, noteBodies, noteBody, noteLinks, notesLinkingName, writeNoteHead } from './noteList.js'
 import { listTrash, listTrashIn, restoreFiles, restoreNote, trashFiles, trashNote } from './noteTrash.js'
@@ -40,7 +40,7 @@ function mdNote(wb: Workbench, doc: string) {
 function noteYaml(wb: Workbench, file: string): Record<string, unknown> {
   const f = path.join(wb.repo, path.dirname(file), 'note.yaml')
   if (!fs.existsSync(f)) return {}
-  try { const y = YAML.parse(fs.readFileSync(f, 'utf8')) as unknown; return y && typeof y === 'object' && !Array.isArray(y) ? y as Record<string, unknown> : {} } catch { return {} }
+  try { const y: unknown = YAML.parse(fs.readFileSync(f, 'utf8')); return isRecord(y) ? y : {} } catch { return {} }
 }
 
 const bodyLineOf = (raw: string, body: string) => raw.slice(0, raw.length - body.length).split('\n').length

@@ -26,6 +26,7 @@ import { sandboxBrief } from './agentSandbox.js'
 export interface Guided { guide?: string; lang?: 'ko' | 'en' }
 export const GUIDE_AT_END = 'Your standing guidance (app principles from About, the user\'s principles, and the repository rules where they apply) is at the end of these instructions; follow it'
 const writeIn = (lang?: 'ko' | 'en') => `Write to the user in ${lang === 'en' ? 'English' : 'Korean'}`
+const inLang = (lang?: 'ko' | 'en') => (lang === 'en' ? 'English' : 'Korean')
 const withGuide = (lines: string[], guide?: string) => (guide ? `${lines.join('\n')}\n\n${guide.trim()}` : lines.join('\n'))
 
 /**
@@ -58,7 +59,7 @@ export function placeBrief(p: ChatPlace): string {
 
 /** 앱 고치기 대화의 안내 */
 /** 피드백 처리 규칙의 자리 (12/4 D2: 소개 절이 정본, docs/feedback/agent.md는 그 절을 가리킨다) */
-export const FEEDBACK_RULES = 'About section feedback/feedback-rules (apps/web/src/about/feedback/feedback-rules.md; the workbench MCP tool about with section feedback/feedback-rules)'
+export const FEEDBACK_RULES = 'About section feedback/feedback-rules (docs/about/feedback/feedback-rules.md; the workbench MCP tool about with section feedback/feedback-rules)'
 
 export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean } & Guided): string {
   const claude = !o.agent || o.agent === 'claude-code'
@@ -347,12 +348,12 @@ export function reviewPrompt(c: Pick<Chat, 'title' | 'items'>): { prompt: string
 
 /**
  * 「기록으로 남기기」(10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ 2절): 직접 연 대화에서 기록 초안을 쓴다. 초안은 적기 칸에 뜨고 사용자가 고쳐 저장한다.
- * 물은 것 한 줄 · 결론 몇 줄 · 고친 곳 (기록 파일의 글은 한국어)
+ * 물은 것 한 줄 · 결론 몇 줄 · 고친 곳 (글의 언어는 화면 언어, 12/12 「시스템 언어 따르기」와 함께)
  */
-export function recordDraftPrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'changed'>, place: string): string {
+export function recordDraftPrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'changed'>, place: string, lang?: 'ko' | 'en'): string {
   return [
     'From the agent conversation below (Emergence Workbench), write a draft record the researcher will keep, without tools.',
-    'Write in Korean, plain text, no heading lines and no preamble: the first line is what was asked, in one line. Then the conclusion in two to five lines, with grounds (section, equation, file:line) when the conversation gives them. If notes or files changed, end with a line "고친 곳:" and one "- <file>" line each. Use only what is in the conversation; mark open points as open.',
+    `Write in ${inLang(lang)}, plain text, no heading lines and no preamble: the first line is what was asked, in one line. Then the conclusion in two to five lines, with grounds (section, equation, file:line) when the conversation gives them. If notes or files changed, end with a line "고친 곳:" and one "- <file>" line each. Use only what is in the conversation; mark open points as open.`,
     `The record will be attached to: ${place}.`,
     '',
     ...chatDigest(c),
@@ -360,10 +361,10 @@ export function recordDraftPrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 't
 }
 
 /** 보관할 때 결과 요약 (11/16 시안 §6): 작은 모델이 서너 줄로. 정본이 아니라 색인이다 */
-export function endSummaryPrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'changed'>): string {
+export function endSummaryPrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'changed'>, lang?: 'ko' | 'en'): string {
   return [
     'Summarize the finished agent conversation below (Emergence Workbench) for a list of old conversations, without tools.',
-    'Write in Korean, plain text, three short lines and nothing else: 1) what was asked and done, 2) where the result is (pull request, note, record, file), 3) what is left ("남은 일 없음" if nothing). Use only what is in the conversation.',
+    `Write in ${inLang(lang)}, plain text, three short lines and nothing else: 1) what was asked and done, 2) where the result is (pull request, note, record, file), 3) what is left (${lang === 'en' ? '"Nothing left"' : '"남은 일 없음"'} if nothing). Use only what is in the conversation.`,
     '',
     ...chatDigest(c),
   ].join('\n')

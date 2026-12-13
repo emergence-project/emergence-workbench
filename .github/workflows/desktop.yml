@@ -5,7 +5,8 @@
 #   windows  서버 · 화면 · Node를 묶고(scripts/bundle-app.mjs) → 묶은 서버가 윈도우에서 도는지 보고 화면을 찍고(scripts/ci/desktop-smoke.mjs)
 #            → NSIS 설치 파일을 만들어 → 조용히 깔고 → 깐 폴더로 릴리스 관문(scripts/ci/release-gate.mjs)
 #   mac      칩마다(arm64 · x64) 묶고 → 앱 · dmg를 만들고(서명 열쇠가 있으면 Developer ID 서명 · 공증) → dmg 안의 앱으로 릴리스 관문
-#   release  관문을 통과한 파일만 릴리스에 붙인다. 맥 dmg는 공증된(trusted) 것만 붙인다: 공증 전 dmg는 받은 사람의 맥이 열기를 막는다
+#   release  관문을 통과한 파일만 릴리스에 붙인다. 맥 dmg는 공증 전(임시 서명)이어도 붙이고, 처음 열 때 「그래도 열기」 안내(docs/install-mac.md)를 단다
+#            (12/12 사용자 결정 "서명없는 dmg로 하자": Apple 개발자 계정 전까지. 서명 열쇠를 넣으면 관문이 공증을 요구하고 안내는 빠진다)
 # 언제 도나:
 # - 묶기 · 창 · 서버 · 이 파일을 바꾼 PR (서버가 윈도우에서 도는지 PR마다 본다) (Actions 화면에서 손으로도 돌릴 수 있다)
 #   PR에서는 설치 파일 · dmg(Tauri 빌드, 약 6분)를 창(desktop/) · 묶기 · 관문 · 이 파일을 바꾼 PR에서만 만든다 (11/20 "검사 시간이 병목").
@@ -15,7 +16,7 @@
 #   태그를 올릴 수 없는 클라우드 에이전트도 이 실행은 돌릴 수 있다(11/8 "릴리스를 매번 따로 해야 해?").
 # - v로 시작하는 태그를 직접 올려도 같은 일을 한다
 # 서명: 윈도우 설치 파일은 아직 서명하지 않아 처음 실행할 때 "PC 보호" 창이 뜬다(docs/install-windows.md).
-#       맥은 저장소 비밀값(APPLE_CERTIFICATE 등, .agents/reference/release-contract.md "맥 서명 켜기")이 있으면 Developer ID로 서명 · 공증하고, 없으면 임시 서명만 한다.
+#       맥은 저장소 비밀값(APPLE_CERTIFICATE 등, .agents/reference/release-contract.md "맥 서명 켜기")이 있으면 Developer ID로 서명 · 공증하고, 없으면 임시 서명만 한다(docs/install-mac.md).
 # 바깥 액션은 ci.yml처럼 커밋 SHA로 고정한다.
 name: Desktop
 
@@ -227,10 +228,14 @@ jobs:
           IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           EVENT: ${{ github.event_name }}
         run: |
+          # 열쇠를 반만 넣었으면 멈춘다: 그대로 두면 임시 서명 dmg가 「그래도 열기」 안내와 함께 릴리스에 붙는다 (계약 3: 열쇠가 있으면 공증을 요구)
+          if [ "$EVENT" != pull_request ] && [ -n "$CERT" ] && [ -z "$IDENTITY" ]; then
+            echo "::error::APPLE_CERTIFICATE는 있는데 APPLE_SIGNING_IDENTITY가 비었습니다 (.agents/reference/release-contract.md 맥 서명 켜기)"; exit 1
+          fi
           # PR에서는 공증(몇 분, Apple 서버)을 하지 않는다: 서명 · 공증은 릴리스 · 손으로 돌릴 때만
           if [ "$EVENT" = pull_request ] || [ -z "$CERT" ] || [ -z "$IDENTITY" ]; then
             if [ -n "$CERT" ]; then key=있음; else key=없음; fi
-            echo "Developer ID 서명 안 함 ($EVENT, 열쇠 $key): 임시 서명만 한다 (이 dmg는 릴리스에 붙지 않는다)"
+            echo "Developer ID 서명 안 함 ($EVENT, 열쇠 $key): 임시 서명만 한다 (릴리스에 붙으면 「그래도 열기」 안내가 붙는다)"
             echo "identity=-" >> "$GITHUB_OUTPUT"; exit 0
           fi
           kc="$RUNNER_TEMP/sign.keychain-db"; pw=$(openssl rand -hex 16)
@@ -284,7 +289,7 @@ jobs:
           [ -n "$VERSION" ] && gate+=(--version "$VERSION")
           [ "$MODE" = developer-id ] && gate+=(--require-trusted)
           node scripts/ci/release-gate.mjs "${gate[@]}"
-      # 관문이 실패해도 살펴볼 수 있게 남긴다. 릴리스는 관문 결과(.gate.json)가 통과 · 공증인 dmg만 붙인다
+      # 관문이 실패해도 살펴볼 수 있게 남긴다. 릴리스는 관문 결과(.gate.json)가 통과인 dmg만 붙인다
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -322,21 +327,29 @@ jobs:
           mv "$exe" out/EmergenceWorkbench_x64-setup.exe
           files=(out/EmergenceWorkbench_x64-setup.exe)
           macs=""
+          unsigned=""
           for dmg in mac/*.dmg; do
             [ -f "$dmg" ] || continue
-            if jq -e '.ok and .trusted' "$dmg.gate.json" >/dev/null 2>&1; then
+            if jq -e '.ok' "$dmg.gate.json" >/dev/null 2>&1; then
               files+=("$dmg"); macs="$macs $(basename "$dmg")"
+              # 공증 전(임시 서명) dmg도 붙인다 (12/12 사용자 결정). 처음 열 때 「그래도 열기」가 필요하다는 안내를 단다
+              jq -e '.trusted' "$dmg.gate.json" >/dev/null 2>&1 || unsigned=1
             else
-              echo "::notice::$(basename "$dmg")는 공증 전이라 릴리스에 붙이지 않는다 (.agents/reference/release-contract.md 맥 서명 켜기)"
+              echo "::notice::$(basename "$dmg")는 관문을 통과하지 못해 릴리스에 붙이지 않는다"
             fi
           done
           notes="윈도우: 아래 Assets의 EmergenceWorkbench_x64-setup.exe 하나만 받아 실행하세요. Source code 두 개는 코드 묶음이라 받지 않아도 됩니다. 안내: docs/install-windows.md"
-          [ -n "$macs" ] && notes="$notes"$'\n\n'"맥: 칩에 맞는 dmg를 받으세요 (Apple 실리콘은 _aarch64, 인텔은 _x64).$macs"
+          macnote="맥: 칩에 맞는 dmg를 받으세요 (Apple 실리콘은 _aarch64, 인텔은 _x64).$macs"
+          [ -n "$unsigned" ] && macnote="$macnote"$'\n'"Apple 공증 전이라 처음 열 때 시스템 설정 › 개인정보 보호 및 보안에서 「그래도 열기」를 눌러야 합니다. 안내: docs/install-mac.md (Mac: not notarized yet; open it once with Open Anyway, see docs/install-mac.md)"
+          [ -n "$macs" ] && notes="$notes"$'\n\n'"$macnote"
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # 이미 있는 릴리스(손으로 만든 것 · 다시 돌린 실행): 맥 dmg를 붙이면 안내 한 줄을 더한다 (이미 있으면 두지 않는다)
             body=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body)
             if [ -n "$macs" ] && ! printf '%s' "$body" | grep -q '^맥: '; then
-              gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "$body"$'\n\n'"맥: 칩에 맞는 dmg를 받으세요 (Apple 실리콘은 _aarch64, 인텔은 _x64).$macs"
+              gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "$body"$'\n\n'"$macnote"
+            elif [ -n "$unsigned" ] && ! printf '%s' "$body" | grep -q '그래도 열기'; then
+              # 예전 안내(맥 줄)가 있고 이번에 공증 전 dmg를 붙이면 「그래도 열기」 줄만 더한다
+              gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "$body"$'\n'"${macnote#*$'\n'}"
             fi
           else
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$SHA" --title "Emergence Workbench $TAG" --generate-notes --notes "$notes"
