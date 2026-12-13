@@ -14,6 +14,7 @@ summary:
   en: The app marks empty sections, TODO marks and skeleton notes as "Unfinished", and a person presses only "Reviewed". If the body changes after review, the note is marked for review again. Neither the app nor agents edit a locked note.
 code:
   - apps/server/src/conceptIndex.ts
+  - apps/web/src/noteInfoParts.tsx
   - apps/server/src/conceptNotes.ts
   - apps/web/src/ConceptNoteSide.tsx
 ---
@@ -22,6 +23,7 @@ code:
 - 노트마다 「수정 잠금」이 있습니다. 잠긴 노트는 앱도 에이전트도 고치지 않습니다.
 - 정보의 상태 줄은 확인함과 날짜 또는 확인 전 · 확인 뒤 고침을 보입니다. 앱이 붙인 「미완성」은 그 까닭과 함께, 잠긴 노트는 「잠김」을 함께 보입니다.
 - 사용자는 정보 머리줄의 연필을 켜고 확인 전 · 확인함을 고르고 잠급니다.
+- 프로젝트의 Markdown 노트도 같은 확인 상태와 잠금을 같은 칸으로 씁니다(12/13). 머리줄에도 확인함 · 확인 전이 보입니다.
 ### 목적
 - 에이전트와 사람이 함께 쓰는 개념노트에서 무엇을 사람이 확인했는지 보이지 않으면, 확인하지 않은 정의가 연구에 쓰입니다.
 ### 의도
@@ -47,6 +49,7 @@ code:
 - Each note has an "Edit lock". Neither the app nor agents edit a locked note.
 - The status line in Info shows Reviewed with its date, or Not reviewed or Edited after review. It also shows "Unfinished" with its reasons when the app finds them, and "Locked" when the note is locked.
 - Turn on the pencil in the Info header row to choose Not reviewed or Reviewed and to lock the note.
+- Markdown notes in a project use the same review status and lock, in the same fields (12/13). The header row also shows Reviewed or Not reviewed.
 ### Purpose
 - When agents and people write concept notes together and the user cannot see what a person reviewed, definitions that nobody reviewed go into research.
 ### Intent
