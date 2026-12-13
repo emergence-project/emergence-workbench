@@ -34,9 +34,10 @@ code:
 - 기본은 읽기 화면입니다. 「수정」은 바로 보이는 편집기를 엽니다. 보기는 원문 · 원문 | 미리보기 · 바로 보기 셋입니다.
 - 편집기에서 줄 맨 앞이나 띄어쓰기 뒤의 「/」 또는 ⌘K는 명령 메뉴를 엽니다. 「[[」는 개념을, 「[@」는 출처를 찾습니다.
 - 고치는 동안 앱이 저절로 저장합니다. ⌘S는 바로 저장하고 편집을 이어 갑니다. Esc는 편집을 마치고 읽기 화면으로 갑니다.
-- 정보의 기본정보는 종류(개념노트) · 상태 · 파일 · 고친 때입니다. 「고친 때」는 라이브러리 저장소에서 이 파일의 마지막 커밋의 날짜와 고친 이이고, 커밋하지 않은 고침이 있으면 「올리기 전 고침 있음」을 보입니다. 이름은 본문 맨 위에 있어 정보에 두지 않습니다.
+- 정보의 기본정보는 종류(개념노트) · 상태 · 요약 · 파일 · 고친 때입니다. 요약은 적은 것이 있을 때만 보이고, 연필을 켜면 적습니다(프로젝트 노트와 같은 칸). 「고친 때」는 라이브러리 저장소에서 이 파일의 마지막 커밋의 날짜와 고친 이이고, 커밋하지 않은 고침이 있으면 「올리기 전 고침 있음」을 보입니다. 이름은 본문 맨 위에 있어 정보에 두지 않습니다.
 - 정보의 「개념노트」 절은 분류 · 다른 이름 · 공부(Study에서 옮긴 노트)입니다. 사용자는 연필을 켜고 분류를 고릅니다.
-- 정보의 목록 절은 「이 노트가 가리키는 개념」 · 「노트 없는 링크」 · 「이 개념을 쓰는 개념」 · 「사용처와 인용」입니다. 앞의 셋은 앱이 색인에서 계산하므로 비면 숨습니다. 「사용처와 인용」은 연필을 켜면 비어 있어도 보이고, 노트를 프로젝트에 연결합니다.
+- 정보 패널은 「정보」 · 「링크」 · 「인용한 논문」 세 보기입니다(프로젝트의 Markdown 노트와 같습니다). 「링크」 보기는 거는 링크 · 받는 링크 · 노트 없는 링크 · 사용처입니다. 앞의 셋은 앱이 색인에서 계산하므로 비면 숨습니다. 사용처는 연필을 켜면 비어 있어도 보이고, 노트를 프로젝트에 연결합니다. 「인용한 논문」 보기는 본문의 출처를 모읍니다. 문헌노트가 있으면 「문헌노트」 단추가 나옵니다. 프로젝트 탭에서 열었거나 그 문헌노트를 쓰는 프로젝트가 있으면 노트가 바로 열리고, 없으면 논문 라이브러리의 그 논문이 열려 거기서 노트를 엽니다.
+- 머리줄의 ⋯ 메뉴는 파일 다시 읽기 · 수정 잠그기 · Finder에서 보기 · 삭제입니다. 이 넷은 프로젝트 노트와 같은 항목이고, 같은 코드로 합니다. 프로젝트 노트에는 컴파일 항목(컴파일 서식 고르기 · PDF 보기 · 내보내기)이 더 있습니다.
 - 출처는 `[@키]`로 적습니다. 본문에는 [1]처럼 보이고 본문 아래 출처 목록으로 이어집니다.
 ### 목적
 - 개념노트를 읽는 곳과 고치는 곳이 다르면, 읽다가 본 틀린 곳을 바로 고치지 못합니다.
@@ -68,9 +69,10 @@ code:
 - The reading view is the default. "Edit" opens a live editor. There are three views: Source, Source | Preview, and Live.
 - In the editor, "/" at the start of a line or after a space, or ⌘K, opens the command menu. "[[" finds concepts and "[@" finds sources.
 - The app saves on its own while the user edits. ⌘S saves at once and keeps editing. Esc ends editing and goes to the reading view.
-- Basic info in Info is the kind (Concept note), status, file and last change. The last change is the date and author of this file's last commit in the library repository; "Changes not yet committed" shows when there are uncommitted edits. The name is at the top of the body, so Info leaves it out.
+- Basic info in Info is the kind (Concept note), status, summary, file and last change. The summary shows only when one is written, and the pencil writes it (the same field as project notes). The last change is the date and author of this file's last commit in the library repository; "Changes not yet committed" shows when there are uncommitted edits. The name is at the top of the body, so Info leaves it out.
 - The "Concept note" section in Info is the subject, aliases and study (notes moved from Study). Turn on the pencil to choose the subject.
-- The list sections in Info are "Concepts this note links to", "Links without a note", "Concepts that use this" and "Used in and citations". The app computes the first three from the index, so they hide when empty. "Used in and citations" shows with the pencil on even when empty, and links the note to a project.
+- The Info panel has three views: "Info", "Links" and "Cited papers" (the same as Markdown notes in a project). The "Links" view is links out, links in, links without a note and "Used in". The app computes the first three from the index, so they hide when empty. "Used in" shows with the pencil on even when empty, and links the note to a project. The "Cited papers" view gathers the sources in the body. When a literature note exists, a "Literature note" button shows. If the note was opened in a project tab, or a project uses that literature note, the note opens at once; otherwise the paper opens in the paper library, and the user opens the note from there.
+- The ⋯ menu in the header row is Reload file, Lock editing, Show in Finder and Delete. These four are the same items as project notes, done by the same code. Project notes also have the compile items (choose compile template, view PDF, export).
 - Sources are written as `[@key]`. They show in the body like [1] and lead to the source list below the body.
 ### Purpose
 - When the user reads a concept note in one place and edits it in another, the user cannot fix an error at once when the user sees it.

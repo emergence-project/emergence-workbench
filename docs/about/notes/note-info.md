@@ -10,19 +10,21 @@ goal:
   ko: 사용자는 노트의 상태 · 요약 · 주제와, 앱이 계산한 링크 목록을 모든 문서가 같이 쓰는 한 양식에서 보고 고친다.
   en: The user sees and edits a note's status, summary and topics, and the link lists the app computes, in one form that all documents share.
 summary:
-  ko: 오른쪽 사이드바의 정보 패널은 모든 문서가 같이 쓰는 양식입니다. 기본정보 · 성격과 주제 · 앱이 계산하는 링크 목록을 보이고, 연필로 요약 · 성격 · 주제를 고칩니다.
-  en: The Info panel of the right sidebar is a form all documents share. It shows basic info, kind and topics, and link lists the app computes, and the pencil edits the summary, kind and topics.
+  ko: 오른쪽 사이드바의 정보 패널은 모든 문서가 같이 쓰는 양식입니다. 기본정보 · 성격과 주제 · 앱이 계산하는 링크 목록을 보이고, 연필로 요약 · 성격 · 주제와 Markdown 노트의 확인 · 잠금을 고칩니다.
+  en: The Info panel of the right sidebar is a form all documents share. It shows basic info, kind and topics, and link lists the app computes, and the pencil edits the summary, kind and topics, and a Markdown note's review status and lock.
 code:
   - apps/web/src/DocInfo.tsx
+  - apps/web/src/noteInfoParts.tsx
 ---
 <!-- ko -->
 - 「기본정보」는 종류, 상태와 다시 열 조건, 요약, 파일 이름, 「고친 때」입니다. 종류는 노트와 그 형식(Markdown, LaTeX)입니다.
+  - Markdown 노트의 상태는 진행 상태 뒤에 확인함 · 확인 전과 잠김을 보입니다. 개념노트와 같은 칸입니다(12/13). 연필을 켜면 확인을 고르고 잠급니다.
   - 요약은 여러 줄로 200자까지 씁니다. 「- 」는 목록을 만듭니다. 요약이 비어 있으면 앱이 본문의 첫 문단을 옅게 보입니다.
   - 「고친 때」는 이 파일의 마지막 커밋의 날짜와 수정한 사람입니다. 에이전트는 이름으로, 사용자는 「나」로 보입니다. 커밋하지 않은 변경사항이 있으면 「올리기 전 고침 있음」을 보입니다.
 - 「노트」 절은 성격과 주제를 보입니다. 첫 번째 주제가 주 주제입니다. 주제는 알약이고, 누르면 그 주제 화면으로 갑니다. 읽을 때는 테두리만 있는 알약, 연필을 켜면 바탕을 칠한 알약에 빼기 ×가 붙습니다.
-- 그 아래 목록은 본문에 쓴 개념노트, 이 노트를 인용한 노트, 이 노트가 증명하는 진술입니다. 앱이 이 목록을 계산하고, 두 링크 목록은 본문의 `[[링크]]`에서 옵니다. 목록은 다섯 개까지 보이고 나머지는 펼쳐 봅니다.
+- 그 아래 목록은 이 노트가 증명하는 진술입니다. Markdown 노트의 링크는 「링크」 보기(거는 링크 · 받는 링크 · 노트 없는 링크)에, 인용은 「인용한 논문」 보기에 있습니다. LaTeX 노트는 보기를 나누지 않고 본문에 쓴 개념노트 · 이 노트를 인용한 노트를 이 자리에 보입니다. 앱이 이 목록을 계산하고, 링크 목록은 본문의 `[[링크]]`에서 옵니다. 목록은 다섯 개까지 보이고 나머지는 펼쳐 봅니다.
 - 정보 패널은 값이 있는 줄만 보입니다. 이름은 본문 맨 위에 있으므로 정보 패널에 없습니다.
-- 정보 패널의 연필을 켜면 요약, 성격, 주제를 고칩니다. 그때는 빈 칸도 보입니다. 앱이 계산하는 목록은 비면 계속 숨습니다.
+- 정보 패널의 연필을 켜면 요약, 성격, 주제와 (Markdown 노트는) 확인 · 잠금을 고칩니다. 그때는 빈 칸도 보입니다. 앱이 계산하는 목록은 비면 계속 숨습니다.
 - 앱은 연필을 끌 때 요약을 저장합니다. 저장하지 못하면 정보 패널은 수정 상태로 남고 적던 글도 남습니다.
 ### 목적
 - 노트의 상태 · 요약 · 주제와 노트 사이의 링크를 한 자리에서 보고 고치고 싶습니다.
@@ -50,12 +52,13 @@ code:
 
 <!-- en -->
 - "Basic info" is the kind, the status and the reopen condition, the summary, the file name and "Last changed". The kind is note and its format (Markdown, LaTeX).
+  - For a Markdown note, the status shows Reviewed or Not reviewed, and Locked, after the progress status. These are the same fields as concept notes (12/13). With the pencil on, the user chooses the review status and locks the note.
   - The summary has several lines and up to 200 characters. "- " makes a list. If the summary is empty, the app shows the first paragraph of the body in faint text.
   - "Last changed" is the date and the person of the last commit of this file. An agent shows by its name, and the user shows as "Me". If there are changes that are not committed, it shows "Changes not yet committed".
 - The "Note" section shows the kind and the topics. The first topic is the main topic. A topic is a pill, and clicking it goes to that topic screen. While reading it is an outline pill, and with the pencil on it is a filled pill with a remove ×.
-- The lists below are the concept notes that the body uses, the notes that cite this note, and the statements that this note proves. The app computes these lists, and the two link lists come from `[[links]]` in the body. A list shows up to five items, and the user opens the rest.
+- The list below is the statements that this note proves. A Markdown note's links are in the "Links" view (links out, links in, links without a note), and its citations are in the "Cited papers" view. A LaTeX note does not split views and shows the concept notes that the body uses and the notes that cite this note here. The app computes these lists, and the link lists come from `[[links]]` in the body. A list shows up to five items, and the user opens the rest.
 - The Info panel shows only lines that have a value. The name is at the top of the body, so it is not in the Info panel.
-- When the user turns on the pencil of the Info panel, the user edits the summary, the kind and the topics. Then empty fields also show. Lists that the app computes stay hidden when they are empty.
+- When the user turns on the pencil of the Info panel, the user edits the summary, the kind, the topics and (for a Markdown note) the review status and the lock. Then empty fields also show. Lists that the app computes stay hidden when they are empty.
 - The app saves the summary when the user turns off the pencil. If the save fails, the Info panel stays in edit mode and the text that the user wrote stays.
 ### Purpose
 - The user wants to see and edit a note's status, summary and topics, and the links between notes, in one place.
