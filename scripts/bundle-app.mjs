@@ -11,7 +11,9 @@
 //   app/google-public.json            환경 변수 RW_GOOGLE_CLIENT_ID · RW_GOOGLE_CLIENT_SECRET(릴리스는 CI 비밀값)이 있을 때만: 공용 구글 클라이언트
 //                                     (데스크톱 앱 유형, 11/30 사용자 결정). 서버의 publicGoogleClient(google.ts)가 읽는다. 값은 출력하지 않는다
 //   node/bin/node                     Node 22 (nodejs.org에서 받아 SHA-256을 맞춘다. --node면 그 파일). 윈도우는 node/node.exe
-//   git/                              윈도우만: MinGit(앱에 넣으라고 Git for Windows가 내는 작은 git). git이 없는 윈도우에서도 프로젝트를 만들고 올리게 한다
+//   git/                              git이 없는 컴퓨터에서도 프로젝트를 만들고 올리게 한다. 윈도우: MinGit(앱에 넣으라고 Git for Windows가 내는 작은 git).
+//                                     맥: git 소스(GIT_SOURCE)를 이 맥에서 만든 것(옮겨도 도는 RUNTIME_PREFIX, 시스템 라이브러리만 씀).
+//                                     맥에 개발자 도구의 git이 없을 때만 앱이 쓴다(desktop/src-tauri/src/main.rs)
 //   app/vendor/codex-acp/             Codex 연결부(@agentclientprotocol/codex-acp, Apache-2.0, 의존성까지 묶인 한 파일 2MB). 앱 대화의 Codex를
 //                                     앱에 든 node로 띄우고, 앱이 받은 codex 실행 파일(codexCli.ts)을 CODEX_PATH로 넘긴다 (agentKinds.ts)
 //   app/node_modules/@lydell/node-pty*  터미널(오른쪽 사이드바 › 터미널)의 셸 부품. 네이티브라 묶지 않고, 플랫폼 부품은 npm에서 받아 lock의 SHA-512를 맞춘다
@@ -30,6 +32,26 @@ export const MINGIT = {
   url: 'https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.4/MinGit-2.56.0.4-64-bit.zip',
   sha256: 'e3bf78351fe777fba47ddee5950082f8a98bb0f02604fdc7ba3ee2cb68ffa877',
 }
+// 맥 git: git 프로젝트의 공식 저장소에서 이 태그를 받아, 받은 커밋이 아래와 같은지 맞춘 뒤 만든다 (태그는 git 관리자가 서명한다).
+// 올릴 때는 git ls-remote https://github.com/git/git.git 'refs/tags/v<번호>^{}'의 커밋을 옮겨 적는다
+export const GIT_SOURCE = {
+  version: '2.56.1',
+  repo: 'https://github.com/git/git.git',
+  commit: '03b41523c576f26ad34085378717a0c1b287470f',
+}
+// 맥 git을 만드는 make 설정: 옮겨도 도는 git, 시스템 라이브러리(libcurl · libiconv · zlib · CommonCrypto)만, 펄 · 파이썬 · Tcl · 번역 · webdav push 없이.
+// Homebrew · MacPorts 라이브러리를 집어 오지 않게 막는다(CI 맥에는 깔려 있다). Rust 부분은 끈다(cargo가 칩을 따로 골라 다른 칩용 빌드가 깨진다).
+// libcurl은 약하게 잇는다: SDK의 새 curl에만 있는 함수(curl_global_trace, GIT_TRACE_CURL_COMPONENTS를 줄 때만 부른다) 때문에 옛 macOS에서 https 도우미가 안 켜지지 않게
+const GIT_MAKE = [
+  'prefix=/rw-git', 'RUNTIME_PREFIX=YesPlease', 'NO_HOMEBREW=YesPlease', 'NO_DARWIN_PORTS=YesPlease', 'NO_FINK=YesPlease',
+  'NO_RUST=YesPlease', 'NO_GETTEXT=YesPlease', 'NO_PERL=YesPlease', 'NO_PYTHON=YesPlease', 'NO_TCLTK=YesPlease', 'NO_EXPAT=YesPlease',
+  'CURL_CONFIG=/usr/bin/curl-config', 'CURL_LDFLAGS=-weak-lcurl', 'SKIP_DASHED_BUILT_INS=YesPlease', 'NO_INSTALL_HARDLINKS=YesPlease',
+]
+// 앱이 쓰지 않는 서버용 프로그램 (git 서버 · 메일 보내기 · scalar): 크기만 차지한다
+const GIT_DROP = ['bin/git-shell', 'bin/scalar', 'libexec/git-core/git-shell', 'libexec/git-core/scalar', 'libexec/git-core/git-daemon',
+  'libexec/git-core/git-http-backend', 'libexec/git-core/git-imap-send', 'share/bash-completion']
+// 앱과 같은 최소 macOS (desktop/src-tauri/tauri.conf.json의 minimumSystemVersion)
+const MAC_MIN = '12.0'
 // Codex 연결부: 판과 SHA-512는 서버가 저장소에서 돌 때 받는 것과 같은 apps/server/src/codexAcp.json 하나 (codexAcp.ts).
 // 올릴 때는 https://registry.npmjs.org/@agentclientprotocol/codex-acp/<번호> 의 dist.integrity를 그 파일에 옮겨 적는다
 export const CODEX_ACP = JSON.parse(fs.readFileSync(new URL('../apps/server/src/codexAcp.json', import.meta.url), 'utf8'))
@@ -44,6 +66,7 @@ const localNode = opt('--node')
 if (!['arm64', 'x64'].includes(arch)) { console.error(`모르는 --arch: ${arch} (arm64 또는 x64)`); process.exit(1) }
 if (!['darwin', 'win32'].includes(platform)) { console.error(`모르는 --platform: ${platform} (darwin 또는 win32)`); process.exit(1) }
 const win = platform === 'win32'
+if (!win && process.platform !== 'darwin') { console.error('맥 묶음은 맥에서 만듭니다 (묶을 git을 이 맥에서 만든다)'); process.exit(1) }
 
 const step = (s) => console.log(`· ${s}`)
 fs.rmSync(out, { recursive: true, force: true })
@@ -228,11 +251,87 @@ if (win) {
   if (!fs.existsSync(path.join(gitDir, 'cmd/git.exe'))) throw new Error('MinGit에 cmd/git.exe가 없습니다')
 }
 
+// 5-2. 맥: git. 한 번 만든 것은 desktop/.git-build/<판>-<칩>-<설정 해시>/에 두고 다시 쓴다(git에 넣지 않는다). SOURCE.txt가 다 만든 표시다
+if (!win) {
+  const flags = createHash('sha256').update(JSON.stringify([GIT_SOURCE, GIT_MAKE, GIT_DROP, MAC_MIN])).digest('hex').slice(0, 8)
+  const cache = path.join(root, 'desktop/.git-build', `${GIT_SOURCE.version}-${arch}-${flags}`)
+  if (!fs.existsSync(path.join(cache, 'SOURCE.txt'))) buildMacGit(cache)
+  else step(`git ${GIT_SOURCE.version} (만들어 둔 것)`)
+  const gitDir = path.join(out, 'git')
+  fs.cpSync(cache, gitDir, { recursive: true, verbatimSymlinks: true })
+  checkMacGit(gitDir)
+}
+
 /** 폴더 크기(MB). du가 없는 윈도우에서도 되게 직접 센다 */
 const size = (p) => fs.readdirSync(p, { recursive: true, withFileTypes: true })
   .filter((e) => e.isFile()).reduce((n, e) => n + fs.statSync(path.join(e.parentPath, e.name)).size, 0) / 2 ** 20
-const gitSize = win ? ` · git ${size(path.join(out, 'git')).toFixed(1)}MB` : ''
+const gitSize = ` · git ${size(path.join(out, 'git')).toFixed(1)}MB`
 console.log(`만듦: ${path.relative(root, out)} (앱 ${size(app).toFixed(1)}MB · Node ${size(path.dirname(nodeBin)).toFixed(1)}MB${gitSize})`)
+
+/** 맥 git을 소스에서 만들어 dest에 둔다. cc · make · git은 Xcode 명령줄 도구의 것(이 앱을 만드는 맥에는 있다) */
+function buildMacGit(dest) {
+  step(`git ${GIT_SOURCE.version} 만들기 (소스에서, 몇 분)`)
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-git-'))
+  const src = path.join(work, 'src')
+  execFileSync('git', ['-c', 'advice.detachedHead=false', 'clone', '--quiet', '--depth', '1', '--branch', `v${GIT_SOURCE.version}`, GIT_SOURCE.repo, src], { stdio: 'inherit' })
+  const head = execFileSync('git', ['-C', src, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  if (head !== GIT_SOURCE.commit) throw new Error(`git v${GIT_SOURCE.version}의 커밋이 다릅니다: ${head} ≠ ${GIT_SOURCE.commit}`)
+  const cpu = arch === 'arm64' ? 'arm64' : 'x86_64'
+  const target = `-arch ${cpu} -mmacosx-version-min=${MAC_MIN}`
+  const stage = path.join(work, 'stage')
+  execFileSync('make', [`-j${os.availableParallelism()}`, ...GIT_MAKE, `CFLAGS=-O2 ${target}`, `LDFLAGS=${target}`, `DESTDIR=${stage}`, 'install'],
+    { cwd: src, stdio: ['ignore', 'ignore', 'inherit'] })
+  const built = path.join(stage, 'rw-git')
+  for (const f of GIT_DROP) fs.rmSync(path.join(built, f), { recursive: true, force: true })
+  // 크기를 줄이고(디버그 기호), 줄이면 깨지는 서명은 임시 서명(-)으로 다시 한다. Developer ID 서명은 CI의 서명 단계가 덮어 한다
+  for (const f of machO(built)) {
+    execFileSync('strip', ['-x', f])
+    execFileSync('codesign', ['--force', '--sign', '-', f], { stdio: 'ignore' })
+  }
+  // git은 GPLv2(xdiff는 LGPL-2.1): 사용 허가와, 이 파일을 만든 소스 · 설정을 함께 둔다. SOURCE.txt를 맨 끝에 써서 다 만든 표시로 쓴다
+  fs.copyFileSync(path.join(src, 'COPYING'), path.join(built, 'COPYING'))
+  fs.copyFileSync(path.join(src, 'LGPL-2.1'), path.join(built, 'LGPL-2.1'))
+  fs.rmSync(dest, { recursive: true, force: true })
+  fs.mkdirSync(path.dirname(dest), { recursive: true })
+  fs.cpSync(built, dest, { recursive: true, verbatimSymlinks: true })
+  fs.writeFileSync(path.join(dest, 'SOURCE.txt'), [
+    `git ${GIT_SOURCE.version}, built from ${GIT_SOURCE.repo} tag v${GIT_SOURCE.version} (commit ${GIT_SOURCE.commit}).`,
+    `make ${GIT_MAKE.join(' ')} CFLAGS="-O2 ${target}" LDFLAGS="${target}" install`,
+    `Then removed ${GIT_DROP.join(', ')}; strip -x and an ad-hoc signature on each executable. Licenses: COPYING (GPLv2), LGPL-2.1 (xdiff).`, '',
+  ].join('\n'))
+  fs.rmSync(work, { recursive: true, force: true })
+}
+
+/** 묶을 맥 git이 쓸 만한지: 칩이 맞고, 시스템 밖의 라이브러리에 잇지 않고, 옮긴 자리에서 제 도우미(git-core)를 찾는다 */
+function checkMacGit(dir) {
+  const git = path.join(dir, 'bin/git')
+  const files = machO(dir)
+  if (!fs.existsSync(git) || !fs.existsSync(path.join(dir, 'libexec/git-core/git-remote-https'))) throw new Error('맥 git에 bin/git이나 git-remote-https가 없습니다')
+  const cpu = arch === 'arm64' ? 'arm64' : 'x86_64'
+  for (const f of files) {
+    if (!execFileSync('file', ['-b', f], { encoding: 'utf8' }).includes(cpu)) throw new Error(`맥 git의 ${path.relative(dir, f)}가 ${cpu}용이 아닙니다`)
+    const libs = execFileSync('otool', ['-L', f], { encoding: 'utf8' }).split('\n').slice(1).map((l) => l.trim().split(' (')[0] ?? '').filter(Boolean)
+    const outside = libs.filter((l) => !l.startsWith('/usr/lib/') && !l.startsWith('/System/Library/'))
+    if (outside.length) throw new Error(`맥 git의 ${path.relative(dir, f)}가 시스템 밖 라이브러리에 잇습니다: ${outside.join(', ')}`)
+  }
+  if (arch === process.arch) {
+    // 빈 환경에서도 자기 자리의 git-core를 쓰는지 (RUNTIME_PREFIX)
+    const env = { PATH: '/usr/bin:/bin', HOME: os.tmpdir() }
+    const exec = execFileSync(git, ['--exec-path'], { encoding: 'utf8', env }).trim()
+    if (fs.realpathSync(exec) !== fs.realpathSync(path.join(dir, 'libexec/git-core'))) throw new Error(`맥 git이 묶음 밖의 git-core를 봅니다: ${exec}`)
+    const version = execFileSync(git, ['version'], { encoding: 'utf8', env }).trim()
+    if (!version.includes(GIT_SOURCE.version)) throw new Error(`맥 git의 판이 다릅니다: ${version}`)
+    step(`${version} (${files.length}개 실행 파일)`)
+  } else step(`맥 git: 이 맥(${process.arch})과 칩이 달라 켜 보기는 건너뜀`)
+}
+
+/** 폴더 안의 Mach-O 파일 (실행 파일 · 라이브러리) */
+function machO(dir) {
+  return fs.readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => path.join(e.parentPath, e.name))
+    .filter((f) => { const b = Buffer.alloc(4); const fd = fs.openSync(f, 'r'); fs.readSync(fd, b, 0, 4, 0); fs.closeSync(fd); return [0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca].includes(b.readUInt32BE(0)) })
+}
 
 /** 윈도우의 tar(bsdtar, zip도 푼다). Git의 GNU tar가 PATH 앞에 있을 수 있어 자리를 정해 부른다 */
 function windowsTar() {

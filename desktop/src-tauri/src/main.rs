@@ -352,20 +352,42 @@ fn bundled_paths(resources: &Path) -> Option<(PathBuf, PathBuf)> {
     (node.is_file() && entry.is_file()).then_some((node, entry))
 }
 
-/// 묶은 서버가 쓸 PATH: 서비스(serve.sh)처럼 TeX · Homebrew · 사용자 도구(claude 등)를 찾게 한다
+/// 묶은 서버가 쓸 PATH: 서비스(serve.sh)처럼 TeX · Homebrew · 사용자 도구(claude 등)를 찾게 한다.
+/// 맥에 개발자 도구의 git이 없으면 앱에 묶은 git(scripts/bundle-app.mjs)을 /usr/bin 앞에 둔다:
+/// /usr/bin/git은 도구가 없으면 설치 창만 띄우는 껍데기라서다. 도구나 Homebrew의 git이 있으면 그것을 쓴다
 #[cfg(not(target_os = "windows"))]
-fn bundled_path_env(_standalone: &Path) -> String {
+fn bundled_path_env(standalone: &Path) -> String {
+    let git = standalone.join("git/bin");
+    let bundled_git = (git.join("git").is_file() && !developer_git()).then_some(git);
+    path_with(bundled_git.as_deref())
+}
+
+/// Xcode나 명령줄 도구가 깔려 /usr/bin/git이 진짜 git으로 이어지는지. xcode-select -p는 설치 창을 띄우지 않는다
+#[cfg(not(target_os = "windows"))]
+fn developer_git() -> bool {
+    Command::new("/usr/bin/xcode-select")
+        .arg("-p")
+        .stderr(Stdio::null())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| Path::new(String::from_utf8_lossy(&o.stdout).trim()).join("usr/bin/git").is_file())
+        .unwrap_or(false)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn path_with(bundled_git: Option<&Path>) -> String {
     let home = std::env::var("HOME").unwrap_or_default();
     let mut dirs = vec![
         format!("{home}/.local/bin"),
         "/opt/homebrew/bin".into(),
         "/usr/local/bin".into(),
         "/Library/TeX/texbin".into(),
-        "/usr/bin".into(),
-        "/bin".into(),
-        "/usr/sbin".into(),
-        "/sbin".into(),
     ];
+    if let Some(git) = bundled_git {
+        dirs.push(git.to_string_lossy().into_owned());
+    }
+    dirs.extend(["/usr/bin", "/bin", "/usr/sbin", "/sbin"].map(String::from));
     if let Ok(p) = std::env::var("PATH") {
         dirs.extend(p.split(':').map(String::from));
     }
@@ -571,6 +593,15 @@ mod tests {
     fn bundled_path_finds_tex_and_user_tools() {
         let p = bundled_path_env(Path::new("/x/standalone"));
         assert!(p.contains("/Library/TeX/texbin") && p.contains("/opt/homebrew/bin") && p.contains("/.local/bin"));
+        assert!(!p.contains("/x/standalone"), "묶은 git이 없으면 PATH에 넣지 않는다");
+    }
+
+    #[test]
+    #[cfg(not(target_os = "windows"))]
+    fn bundled_git_goes_before_the_system_stub_but_after_homebrew() {
+        let p = path_with(Some(Path::new("/x/standalone/git/bin")));
+        let at = |d: &str| p.split(':').position(|x| x == d).unwrap();
+        assert!(at("/opt/homebrew/bin") < at("/x/standalone/git/bin") && at("/x/standalone/git/bin") < at("/usr/bin"));
     }
 
     #[test]
