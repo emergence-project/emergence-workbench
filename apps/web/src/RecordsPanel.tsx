@@ -26,6 +26,7 @@ import { RecordArchive, useArchivedReveal } from './RecordArchive'
 import { usePanelTurnTop } from './RecordsPanelTurns'
 import { Empty } from './parts/Empty'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 /** 넓게 보기로 넘어갈 때의 종류 필터: 하나만 골랐으면 그 종류, 아니면 전체 */
 const tabFilter = (kinds: ReadonlySet<BoardKind>): PanelFilter => { const [only] = kinds; return kinds.size === 1 && only !== INSTRUCTION_KIND ? only! : '전체' }
@@ -115,7 +116,7 @@ export function RecordsPanel({ rid, target, firstPartOf, onOpenPdf, placeOf }: {
       between={(unsorted.length > 0 || classifying_) && <div className="records-classify">
         <TextButton data-ui="자동 분류 버튼" data-tip={CLASSIFY_TIP} disabled={classifying_} onClick={() => void classify()}>{classifying_ ? t('분류하는 중…', 'Sorting…') : t(`자동 분류 ${unsorted.length}개`, `Auto-sort ${unsorted.length}`)}</TextButton>
       </div>}
-      head={error && <div className="banner danger" role="alert">{error}</div>}
+      head={error && <Banner danger>{error}</Banner>}
       footer={(filtered) => <>
         {!filtered && <RecordArchive rid={rid} target={project ? undefined : target.target} onChanged={() => { if (!project) void load(rid, target.target, true) }} />}
         {!shown.length && !error && <Empty className="records-empty">{slot.error ?? t('불러오는 중…', 'Loading…')}</Empty>}
@@ -193,7 +194,7 @@ export function RecordComposer({ rid, target }: { rid: string; target: CommentTa
     </>}
     <ListArea ref={area} rows={3} aria-label={t('기록 입력란', 'Record input')} placeholder={`${target.target === 'project' ? t('이 프로젝트에 남길 기록', 'A record for this project') : target.target.startsWith('topic-') ? t('이 주제에 남길 기록', 'A record for this topic') : target.target.startsWith('concept-') ? t('이 개념노트에 남길 기록', 'A record for this concept note') : t('이 노트·PDF에 남길 기록', 'A record for this note or PDF')} · ${t('@claude로 에이전트 부르기', '@claude calls an agent')}`} value={draft.text} disabled={busy}
       onText={(text) => setDraft({ ...draft, text })} />
-    {error && <div className="banner danger" role="alert">{error}</div>}
+    {error && <Banner danger>{error}</Banner>}
     <div className="record-composer-actions">
       {/* 아랫줄 왼쪽: 가리키기와 남길 곳 (10/15 사용자 코멘트), 오른쪽: 저장 */}
       <IconButton on={pointing} data-ui="가리키기" data-tip={t('가리키기: 이 기록이 화면 어디에 대한 것인지 고릅니다', 'Point: choose the part of the screen this record is about')} aria-label={t('가리키기', 'Point')} aria-pressed={pointing} disabled={busy} onClick={() => setPointing((v) => !v)}>{Icon.point}</IconButton>

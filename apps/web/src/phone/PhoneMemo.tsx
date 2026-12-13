@@ -12,6 +12,7 @@ import { ListArea } from '../parts/ListArea'
 import { Segmented } from '../parts/Segmented'
 import { Select } from '../parts/Select'
 import { Button } from '../parts/Button'
+import { Banner } from '../parts/Banner'
 
 const KINDS = ['메모', '할 일', '질문'] as const
 type Kind = typeof KINDS[number]
@@ -62,7 +63,7 @@ function MemoSheet({ start, onClose }: { start?: string; onClose(): void }) {
   }
   return (
     <Sheet head={t('메모 남기기', 'Write a memo')} ui="폰 메모 시트" onClose={onClose}>
-      {error && <div className="banner danger" role="alert">{error}</div>}
+      {error && <Banner danger>{error}</Banner>}
       <Select lg className="ph-memo-project" aria-label={t('프로젝트', 'Project')} value={rid ?? ''} onChange={(e) => setPicked(e.target.value)}>
         {projects.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
       </Select>

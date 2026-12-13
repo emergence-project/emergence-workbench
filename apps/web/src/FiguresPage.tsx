@@ -30,6 +30,7 @@ import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { FigureImportDialog, FigureOutputCard, matchFigureOutput, useAskingImport, useFigureOutputs } from './FigureOutputs'
 import type { FigureOutput } from './api'
+import { Banner } from './parts/Banner'
 
 /**
  * 그림 라이브러리 (10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로"). 12/9 사용자 결정: 화면 이름은 「작업물」(레일 · 사이드바 · 머리줄), 주소 · 저장 위치는 그대로.
@@ -272,7 +273,7 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
           {!data && (error
             ? <Empty className="fg-empty">{t('그림 목록을 읽지 못했습니다', 'Could not read the figure list')}: {error} <Button sm onClick={forgetFigures}>{t('다시 읽기', 'Reload')}</Button></Empty>
             : <Empty className="fg-empty">{t('불러오는 중…', 'Loading…')}</Empty>)}
-          {data && !data.library && <div className="banner">{t('공용 라이브러리 폴더가 아직 없어 프로젝트 전용 그림만 보입니다. ', 'No shared library folder yet, so only project figures show. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</div>}
+          {data && !data.library && <Banner>{t('공용 라이브러리 폴더가 아직 없어 프로젝트 전용 그림만 보입니다. ', 'No shared library folder yet, so only project figures show. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</Banner>}
           {data && (view === 'cards'
             ? (
               <CardGrid min="190px" className="fg-cards">
