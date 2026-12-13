@@ -32,7 +32,7 @@ function useSaveLabel(save: ToolbarSave, at?: number | null) {
 
 /** 노트 머리줄에 넘기는 것. 노트 화면 틀(NoteScreen)도 이 모양으로 받는다 */
 export interface NoteToolbarProps {
-  /** 피드백 부위 이름 (개념노트는 예전 이름 "머리줄"을 그대로 쓴다) */
+  /** 피드백 부위 이름 (두 노트 모두 기본값 「노트 도구 줄」, 명세 70 ④) */
   ui?: string
   /** 고치는 중 본문에서 올라온 제목 입력칸 */
   title?: ReactNode
