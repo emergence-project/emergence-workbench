@@ -20,3 +20,8 @@
   - Before pushing, run `pnpm type-check` and `pnpm test`, and if you changed a screen, also `pnpm shots`. The order of pushing and merging is in the skill `rw-pr` (`.agents/skills/rw-pr/SKILL.md`).
   - Run checks that generate shell commands or combine them at random and actually run them (fuzzers, command-verdict reviews) only through `pnpm agent:contained` (skill `rw-contained`). Ordinary commands you type while working (`git`, `cat` and so on) run as usual.
   - A screen's "흐름" (flow) is `problem` in code, files and APIs.
+- **Fixing a bug.** Do not stop at patching the spot the user pointed at (12/14).
+  - Root cause: before fixing, find why it happened, down to the design or habit that allowed it, not only the line that broke.
+  - Same cause elsewhere: search the code for other places built the same way and list them.
+  - Prevention: fix the cause where it is cheap, and propose a check or test that would catch the same kind of bug next time (a `parts.test.ts` rule, a shot, a CI script).
+  - Write these three lines (`근본 원인:` · `같은 원인:` · `막기:`) in the fix commit's message, the PR description and the feedback answer. When something cannot be checked here (for example a Mac-app-only behaviour), say so.
