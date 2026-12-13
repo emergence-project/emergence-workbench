@@ -1,5 +1,5 @@
 import type { JournalEntry } from '@rw/core'
-import { SendBox } from './SendArea'
+import { SendBox } from './parts/SendArea'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ConflictError, taskRules, tasksApi, type NewTask, type OpenTodo, type Task, type TaskDiagnostic, type Topic, type Verdict } from './api'
