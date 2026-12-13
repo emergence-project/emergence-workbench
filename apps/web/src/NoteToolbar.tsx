@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { TitleText } from './cardParts'
+import { TitleText } from './parts/cardParts'
 import { relativeTime } from './format'
 import { Icon } from './icons'
 import { t } from './i18n'

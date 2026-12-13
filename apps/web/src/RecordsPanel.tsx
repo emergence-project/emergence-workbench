@@ -5,7 +5,7 @@ import { bumpPending, keyOf, load, patch, revealComment, usePendingTick, useSlot
 import { clearRecordComposerRequest, useRecordComposerRequest } from './RecordContext'
 import { PaintPicker } from './RecordMenus'
 import { Icon } from './icons'
-import { ListArea } from './ListArea'
+import { ListArea } from './parts/ListArea'
 import { go } from './router'
 import { useHighlightColor } from './ui'
 import { classifiedRecordCount, inSideKinds, isDoneRecord, recordRoute, SIDE_KINDS, type PanelFilter } from './recordsPanelHelpers'

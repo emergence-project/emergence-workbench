@@ -3,7 +3,7 @@ import { ConflictError, notesApi, type NoteRow, type ManuscriptInfo, type Manusc
 import type { BlockStatus } from '@rw/core'
 import type { FlashAction } from './App'
 import { statusLabel } from './format'
-import { descriptionLines, MathText } from './cardParts'
+import { descriptionLines, MathText } from './parts/cardParts'
 import { useConceptMacros } from './conceptMacros'
 import { NewCard, NoteCardView } from './NoteCardView'
 import { AddNotesDialog } from './AddNotesDialog'

@@ -2,7 +2,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import type { WidgetAmount, WidgetPeriod } from '@rw/core'
 import { commentsApi, memosApi, notesApi, type ResearchListItem } from './api'
-import { cardTime } from './cardParts'
+import { cardTime } from './parts/cardParts'
 import { DayMemos } from './DayMemos'
 import { inPeriod, ListWidget, periodNote, type ListRow } from './LibraryWidgets'
 import { qk } from './queries'

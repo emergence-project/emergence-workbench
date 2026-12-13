@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { t } from './i18n'
 import { Icon } from './icons'
-import { ListArea } from './ListArea'
+import { ListArea } from './parts/ListArea'
 import { Tag } from './parts/Tag'
 
 /**
