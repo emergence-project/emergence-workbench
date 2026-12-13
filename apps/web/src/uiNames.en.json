@@ -1771,5 +1771,7 @@
   "질문 닫기": "Close questions",
   "질문 답 보내기": "Send answers",
   "고른 답": "Picked answers",
-  "질문 넘기기": "Question pager"
+  "질문 넘기기": "Question pager",
+  "오래된 대화 고르기": "Pick old conversations",
+  "터미널 다른 컴퓨터 안내": "Terminal elsewhere notice"
 }
