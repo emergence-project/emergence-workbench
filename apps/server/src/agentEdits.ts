@@ -15,6 +15,7 @@ import { listNotes } from './noteList.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 import { canonicalNoteFile, noteRecordTarget, sameNoteFile } from '@rw/core'
 import { holdHumanEdits, type Suggestion } from './agentSuggest.js'
+import { assertUnlocked } from './docs.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 import { splitBlocks, type Hunk, withSections, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 
@@ -103,10 +104,12 @@ export interface TargetIo {
 export function readTarget(io: TargetIo, t0: EditTarget): TargetState {
   if (t0.kind === 'concept') {
     const c = readConceptMd(io.lib, t0.id)
-    if (c.meta.locked) throw new WorkbenchError(423, t('잠긴 개념노트는 고치지 않음', 'Locked concept notes are not changed'))
+    // 잠금 판정은 두 노트가 하나 (명세 70 3번)
+    assertUnlocked({ locked: c.meta.locked })
     return { title: c.meta.title || t0.id, text: c.body, hash: c.hash, confirmed: c.checked === 'ok' }
   }
   const row = noteRow(io, t0)
+  assertUnlocked(row)
   const wb = io.wbOf(t0.rid)
   const { content, hash } = readNoteFile(wb, row.file)
   return { title: row.title || row.file, text: content, hash, confirmed: row.status === 'solved' }
@@ -136,6 +139,7 @@ function noteRow(io: TargetIo, t0: Extract<EditTarget, { kind: 'note' }>) {
 export function writeTarget(io: TargetIo, t0: EditTarget, text: string, baseHash: string): string {
   if (t0.kind === 'concept') return writeConceptBody(io.lib, t0.id, text, baseHash).hash
   const row = noteRow(io, t0)
+  assertUnlocked(row)
   const wb = io.wbOf(t0.rid)
   const conflict = (current: string) => new ConflictError(t('다른 곳에서 파일이 바뀌어 쓰지 않았음. 다시 읽어 주세요', 'Not written: the file was changed elsewhere. Read it again'), current)
   const current = readNoteFile(wb, row.file).hash

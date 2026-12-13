@@ -25,7 +25,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
   - **계정**: Claude와 Codex를 따로 고르고, 계정이 하나면 그 이름만 보입니다. 종류 줄의 「기본을 따름」은 고른 것을 풉니다. 하위 대화는 「맡은 일을 따름」(앱 고치기 · 프로젝트 대화의 계정), 기록은 「프로젝트를 따름」입니다.
   - **시작 권한**: 중앙은 「고정 · 중앙 규칙 ›」(읽기만, 고칠 일은 하위 대화에)입니다. 기록에는 「질문은 늘 읽기만」이 붙습니다: 기록의 질문은 넓히지 않고 자동 허용도 넣지 않습니다.
   - **모델** · **노력**(「기본값」 = 기본 줄을 따름): 노력은 그 줄의 모델을 고른 뒤에만 고릅니다. 모델이 기본값이면 노력도 흐린 「기본값」이고, 가리키면 「모델을 먼저 고르세요」가 보입니다. 모델 · 노력은 Claude 기준이고, Codex · Gemini 대화는 그 에이전트의 기본 모델로 돕니다.
-  - 처음 값은 기본 줄이 옛 Claude 시작 권한(처음 깔면 자동) · Opus · 보통이고, 중앙 · 피드백 처리는 Opus입니다.
+  - 처음 값은 기본 줄이 옛 Claude 시작 권한(처음 깔면 자동, 12/13부터 새 설치는 묻기) · Opus · 보통이고, 중앙 · 피드백 처리는 Opus입니다.
   - **격리**는 그 종류의 Claude 대화가 OS 격리(파일 · 네트워크를 운영체제가 막음) 안에서 도는지를, 대화가 도는 컴퓨터가 계산해 보입니다(보기만). 프로젝트 · 기록 · 중앙(12/2)은 켜짐, 피드백 처리 · 앱 고치기는 꺼짐(밖에서 돎), 하위는 맡은 일을 따릅니다. 그 컴퓨터에서 격리를 띄울 수 없으면 무채색 「못 띄움」과 까닭(맥은 sandbox-exec, 리눅스는 bwrap · socat, `RW_AGENT_SANDBOX=0`이면 꺼 둠)이 보입니다.
   - **직접 고름**은 그 종류의 열린 대화 가운데, 그 종류의 값과 다른 계정이나 시작 권한을 대화에서 직접 골라 도는 수입니다(「1개 ›」). 누르면 그 대화들이 표 아래에 링크로 펼쳐집니다.
 - 계정은 열린 대화도 다음 차례부터 따라가고, 시작 권한은 좁힐 때만 열린 대화도 따라갑니다(넓히면 새 대화부터, [권한과 자동화 범위](#/about/settings/agent-permissions)).
@@ -80,7 +80,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
   - **Account**: Claude and Codex are picked separately, and with one account only its name shows. "Default" on a kind row clears the pick. Sub-conversations use "Its task" (the App fixes or project account), and Records "Project".
   - **Starting permission**: Central's is "Fixed · Central rules ›" (read only; edits go to sub-conversations). Records shows "Questions are always read only": record questions are never widened and get no Allow without asking.
   - **Model** and **Effort** ("Default" follows the Default row): effort can be chosen only after the row has a model. With the model on Default, effort is a dimmed "Default", and hovering says "Pick a model first". Model and effort are Claude's; Codex and Gemini conversations use their own default model.
-  - Out of the box the Default row has the old Claude starting permission (Auto on a new install), Opus and Medium, and Central and Feedback have Opus.
+  - Out of the box the Default row has the old Claude starting permission (Auto on a new install; Ask on new installs from 12/13), Opus and Medium, and Central and Feedback have Opus.
   - **Isolation** shows, as computed by the computer the conversation runs on, whether Claude conversations of that kind run inside the OS sandbox (files and network blocked by the operating system; read only). It is on for Project, Records and Central (12/2), off for Feedback and App fixes (they run outside), and Sub-conversations follow their task. When that computer cannot start the sandbox, the cell shows a neutral "Unavailable" and why (sandbox-exec on a Mac, bwrap and socat on Linux, or turned off with `RW_AGENT_SANDBOX=0`).
   - **Picked** counts open conversations of that kind that run on an account or starting permission picked in the conversation and different from the kind's value ("1 ›"). Clicking it lists them as links under the table.
 - Accounts apply to open conversations from their next turn; starting permissions follow in open conversations only when narrowed (widening applies to new conversations, [Permissions and automation](#/about/settings/agent-permissions)).

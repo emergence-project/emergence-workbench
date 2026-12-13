@@ -6,6 +6,7 @@ import { cardClass } from './parts/Card'
 import { CardImage } from './CardImage'
 import { cardImageFigures, cardImageFileError } from './cardImagePickerData'
 import { isDialogHostDisplayed } from './dialogVisibility'
+import { restoreFocus, trapTab } from './parts/dialogFocus'
 import { forgetFigures, useFigureListState } from './figureEmbed'
 import { FigurePreview } from './FigurePreview'
 import { t, plural } from './i18n'
@@ -78,7 +79,7 @@ export function CardImagePicker({ rid, project, pc, value, onChange, onClose }: 
     const previous = opener.current
     const first = dialog.current?.querySelector<HTMLElement>('input:not([hidden])') ?? dialog.current?.querySelector<HTMLElement>('button:enabled')
     first?.focus()
-    return () => { if (previous instanceof HTMLElement && isDialogHostDisplayed(previous)) previous.focus() }
+    return restoreFocus(previous)
   }, [displayed])
 
   const close = () => { if (!uploading.current) onClose() }
@@ -110,12 +111,7 @@ export function CardImagePicker({ rid, project, pc, value, onChange, onClose }: 
             e.stopPropagation()
             if (e.key === 'Escape') { e.preventDefault(); close() }
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.preventDefault()
-            if (e.key === 'Tab') {
-              const controls = [...(dialog.current?.querySelectorAll<HTMLElement>('button:enabled, input:enabled:not([hidden])') ?? [])].filter((el) => el.getClientRects().length)
-              const first = controls[0], last = controls[controls.length - 1]
-              if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus() }
-              else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus() }
-            }
+            trapTab(e, dialog.current, 'button:enabled, input:enabled:not([hidden])')
           }}>
           <div className="td-head">
             <span className="td-band" style={{ ['--pc' as string]: pc } as CSSProperties} aria-hidden />

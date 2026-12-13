@@ -15,7 +15,8 @@ import { noteInline, noteRenderOptions, renderNoteFigure, renderNoteFootnote } f
  * - `[[링크]]`는 보이는 이름만, `[@인용]`은 흐린 글자
  */
 export const macrosFacet = Facet.define<Record<string, string> | undefined, Record<string, string> | undefined>({ combine: (v) => v[v.length - 1] })
-type NotePreviewOptions = { options: RenderOptions; asset?(name: string): string } | undefined
+/** title: 본문 첫 줄의 노트 제목 (개념노트). 절 번호를 세지 않아 \\ref가 읽기와 같은 번호가 된다 */
+type NotePreviewOptions = { options: RenderOptions; asset?(name: string): string; title?: string } | undefined
 export const notePreviewFacet = Facet.define<NotePreviewOptions, NotePreviewOptions>({ combine: (v) => v[v.length - 1] })
 
 /** Markdown의 _·* 해석이 수식 안에서 시작하거나 끝나면 글의 강조가 아니다. */
@@ -75,7 +76,7 @@ function build(state: EditorState): DecorationSet {
   const code: [number, number][] = []
   tree.iterate({ enter: (n) => { if (n.name === 'InlineCode' || n.name === 'FencedCode' || n.name === 'CodeBlock') { code.push([n.from, n.to]); return false } } })
   const note = state.facet(notePreviewFacet)
-  const preview = note ? prepareNotePreview(text, code) : undefined
+  const preview = note ? prepareNotePreview(text, code, note.title) : undefined
   const options = note && noteRenderOptions(text, note.options)
   const math = preview?.math ?? findMath(text, code)
   const inMath = (p: number) => math.some((m) => p >= m.from && p < m.to)

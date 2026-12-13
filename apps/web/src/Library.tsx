@@ -16,11 +16,12 @@ import { Icon } from './icons'
 import { useAutosave } from './autosave'
 import { shown, t } from './i18n'
 import { store, str } from './store'
-import { LibraryLink } from './LibraryLink'
+import { NoLibraryActions } from './LibraryLink'
 import { EmptyBox } from './parts/Empty'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
+import { TexMissingAsk } from './texStatus'
 import { Banner } from './parts/Banner'
 /** 저장하고 이만큼 더 손을 멈추면 PDF를 다시 만든다 */
 const COMPILE_AFTER_MS = 1500
@@ -165,7 +166,10 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
           </div>
           <div className="lib-pdf" data-ui="개념노트 PDF">
             {result && !result.ok && result.problems.length > 0 && (
-              <Banner danger className="lib-problems">{result.problems.slice(0, 3).map((p, i) => <div key={i}>{p.line > 0 ? t(`${p.line}행: `, `Line ${p.line}: `) : ''}{p.message}</div>)}</Banner>
+              <Banner danger className="lib-problems">{result.problems.slice(0, 3).map((p, i) => <div key={i}>{p.line > 0 ? t(`${p.line}행: `, `Line ${p.line}: `) : ''}{p.message}</div>)}
+                {/* 누락 패키지 오류면 그 자리에서 설치하고 다시 컴파일할지 묻는다 (명세 84, 12/12 고친 시안) */}
+                <TexMissingAsk message={result.problems.map((p) => p.message).join('\n')} onRetry={() => void compile()} />
+              </Banner>
             )}
             {result?.warnings?.length ? <Banner className="lib-problems">{result.warnings.map((w, i) => <div key={i}>{w}</div>)}</Banner> : null}
             {pdfVersion !== null
@@ -232,7 +236,7 @@ function NoLibrary({ loading }: { loading: boolean }) {
   // 같은 캐시 키라 요청은 늘지 않는다. 받지 못했으면 「읽는 중…」에 머물지 않고 이유를 보인다 (11/21)
   const failed = useQuery({ queryKey: qk.library, queryFn: () => api.library() }).error
   if (loading) return <main className="kn-page"><EmptyBox center>{failed ? t(`라이브러리를 읽지 못했습니다: ${failed.message}`, `Could not read the library: ${failed.message}`) : t('읽는 중…', 'Loading…')}</EmptyBox></main>
-  return <main className="stage full"><section className="pane"><div className="page-body"><h2>{t('지식', 'Knowledge')}</h2><p className="muted">{t('공용 라이브러리 폴더가 아직 없습니다. 개념노트는 그 폴더에 둡니다. ', 'No shared library folder yet. Concept notes live in that folder. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</p></div></section></main>
+  return <main className="stage full"><section className="pane"><div className="page-body"><h2>{t('지식', 'Knowledge')}</h2><p className="muted">{t('공용 라이브러리가 아직 없습니다. 개념노트 · 논문 · 그림을 둘 폴더를 만들면 바로 씁니다. ', 'No shared library yet. Create the folder for concept notes, papers and figures and use it right away. ')}<NoLibraryActions /></p></div></section></main>
 }
 
 /** 지식 지도 (지식 사이드바의 "지도", 11/28 점 그래프로: KnowledgeMap.tsx). 오른쪽 사이드바는 고른 점의 미리 보기 */

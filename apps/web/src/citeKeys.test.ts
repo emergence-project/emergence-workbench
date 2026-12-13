@@ -15,7 +15,7 @@ describe('citeKeys', () => {
 
 describe('인용 찾기 안내', () => {
   const entry = { key: 'reference-key', author: 'Sample, Bea and Example, Ada', title: 'Kempe chains revisited', year: '2020' }
-  const complete = (doc: string, pos = doc.length) => citeSource(new CompletionContext(EditorState.create({ doc }), pos, false))
+  const complete = (doc: string, pos = doc.length) => citeSource()(new CompletionContext(EditorState.create({ doc }), pos, false))
 
   it('[@ 목록 머리에 키·저자·제목·연도로 찾을 수 있다고 알린다', async () => {
     vi.spyOn(conceptsApi, 'bib').mockResolvedValue([entry])
@@ -35,6 +35,12 @@ describe('인용 찾기 안내', () => {
     expect(result).toMatchObject({ from: 6, filter: false })
     const inserted = doc.slice(0, result!.from) + result!.options[0]!.apply
     expect(inserted).toBe('See [@reference-key]')
+  })
+
+  it('프로젝트 노트 편집기는 그 프로젝트 id를 함께 보낸다 (명세 70 10번)', async () => {
+    vi.spyOn(conceptsApi, 'bib').mockResolvedValue([entry])
+    await citeSource('demo-project')(new CompletionContext(EditorState.create({ doc: 'See [@kempe' }), 11, false))
+    expect(conceptsApi.bib).toHaveBeenCalledWith('kempe', 'demo-project')
   })
 
   it.each([']', '; @other]'])('이미 있는 닫는 글자 %s를 겹쳐 넣지 않는다', async (suffix) => {

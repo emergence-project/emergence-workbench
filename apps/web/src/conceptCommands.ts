@@ -73,11 +73,13 @@ async function linkSource(ctx: CompletionContext): Promise<CompletionResult | nu
   }
 }
 
-export async function citeSource(ctx: CompletionContext): Promise<CompletionResult | null> {
+/** rid: 프로젝트 노트 편집기면 그 프로젝트 bib의 키도 함께 (명세 70 10번) */
+export const citeSource = (rid?: string) => async (ctx: CompletionContext): Promise<CompletionResult | null> => {
   // 띄어쓰기도 받는다: "[@sample kempe 2020"처럼 저자·제목·연도 낱말로 찾고, 고르면 키로 바뀐다
   const m = ctx.matchBefore(/@[^\]\n;,]*/)
   if (!m || !/\[[^\]\n]*$/.test(ctx.state.sliceDoc(ctx.state.doc.lineAt(m.from).from, m.from))) return null
-  const items = await conceptsApi.bib(m.text.slice(1)).catch(() => [])
+  const q = m.text.slice(1)
+  const items = await (rid ? conceptsApi.bib(q, rid) : conceptsApi.bib(q)).catch(() => [])
   if (ctx.aborted) return null
   const close = /^[\];]/.test(ctx.state.sliceDoc(ctx.pos, ctx.pos + 1)) ? '' : ']'
   return {
@@ -88,6 +90,6 @@ export async function citeSource(ctx: CompletionContext): Promise<CompletionResu
 }
 
 /** commands: 명령 목록 (빼면 개념노트 틀과 공통 명령) — 연구노트·보조 노트는 자기 틀 + COMMON_COMMANDS */
-export function conceptCommands(commands: Command[] = COMMANDS) {
-  return autocompletion({ override: [commandSource(commands), linkSource, citeSource], icons: false, closeOnBlur: true })
+export function conceptCommands(commands: Command[] = COMMANDS, rid?: string) {
+  return autocompletion({ override: [commandSource(commands), linkSource, citeSource(rid)], icons: false, closeOnBlur: true })
 }

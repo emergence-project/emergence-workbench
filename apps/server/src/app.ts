@@ -65,9 +65,11 @@ import { MEMO_DIR } from './looseMemos.js'
 import { registerTopics } from './routes/topics.js'
 import { registerBackup } from './routes/backup.js'
 import { registerLatexSetup } from './routes/latexSetup.js'
+import { registerTex } from './routes/tex.js'
 import { setUserLatexFilesDir } from './latexFiles.js'
 import { registerNetwork } from './routes/network.js'
 import { registerNoteTrash } from './routes/noteTrash.js'
+import { registerDocs } from './routes/docs.js'
 import { registerSearch } from './routes/search.js'
 import { registerLearn } from './routes/learn.js'
 import { registerNotes } from './routes/notes.js'
@@ -493,8 +495,10 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // serve 설정은 tailscaled가 기억하므로, 시작할 때 한 번 읽어 폰에서 오는 요청을 받을 준비를 한다
   if (opts.port) void phone.status(opts.port).then(seePhone).catch(() => {})
   registerLatexSetup(app, ctx)
+  registerTex(app, ctx)
   registerNetwork(app, ctx)
   registerNoteTrash(app, ctx)
+  registerDocs(app, ctx)
   registerSearch(app, ctx)
   registerLearn(app, ctx)
   registerNotes(app, ctx)
