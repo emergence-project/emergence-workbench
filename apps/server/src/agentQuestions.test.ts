@@ -12,6 +12,8 @@ describe('질문 읽기', () => {
   it('AskUserQuestion 입력을 카드의 질문으로 읽고, 형식이 다르면 읽지 않는다', () => {
     expect(questionsOf(Q)).toEqual([{ question: '어느 방식으로 할까요?', header: '방식', options: [{ label: '가', description: '질문 카드' }, { label: '나', description: '막기' }] }])
     expect(questionsOf({ questions: [{ ...Q.questions[0], multiSelect: true }] })?.[0]?.multi).toBe(true)
+    // 머리 · 설명 · multiSelect는 없어도 된다 (12/13: 없으면 읽지 못해 허락 카드로 갔다)
+    expect(questionsOf({ questions: [{ question: '어디?', options: [{ label: '여기' }] }] })).toEqual([{ question: '어디?', options: [{ label: '여기' }] }])
     expect(questionsOf({})).toBeUndefined()
     expect(questionsOf({ questions: [{ question: '', options: [] }] })).toBeUndefined()
     expect(questionsOf({ questions: [{ question: 'x', options: [{ nolabel: 1 }] }] })).toBeUndefined()

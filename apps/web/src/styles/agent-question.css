@@ -8,3 +8,4 @@
 .ac-q-opt-text .muted { font-size: var(--fs-xs); }
 .ac-q .ac-choices textarea { width: 100%; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); resize: vertical; }
 .ac-q-picked { margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 2px; }
+.ac-q-steps { align-self: flex-start; margin-bottom: var(--sp-1); }

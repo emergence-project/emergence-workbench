@@ -9,10 +9,10 @@ import { WorkbenchError } from './workbench.js'
 
 export const ASK_TOOL = 'AskUserQuestion'
 
-const text = (n: number) => z.unknown().transform((v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined))
+const text = (n: number) => z.unknown().transform((v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined)).optional()
 const Input = z.object({
   questions: z.array(z.object({
-    question: text(1000), header: text(40), multiSelect: z.unknown(),
+    question: text(1000), header: text(40), multiSelect: z.unknown().optional(),
     options: z.array(z.object({ label: text(200), description: text(1000) })).min(1).max(8),
   })).min(1).max(4),
 })
