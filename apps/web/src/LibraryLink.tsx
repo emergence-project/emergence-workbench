@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { setupApi } from './api'
+import { forgetFigures } from './figureEmbed'
 import { t } from './i18n'
 import { qk } from './queries'
 import { Button, TextButton } from './parts/Button'
@@ -27,6 +28,8 @@ export function NoLibraryActions() {
       client.setQueryData(qk.setup, await setupApi.createLibrary())
       // 지식 · 논문 · 그림 · 홈의 숫자가 모두 라이브러리를 읽으므로 다시 읽는다
       await client.invalidateQueries()
+      // 그림 목록은 react-query 밖의 캐시라 따로 비운다 (작업물 목록의 띠가 남던 것)
+      forgetFigures()
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   return (
