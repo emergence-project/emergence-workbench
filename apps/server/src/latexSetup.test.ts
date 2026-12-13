@@ -1,8 +1,11 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseLatexErrors } from '@rw/core'
 import { describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
+import { runLatexmk } from './latex.js'
 import { app, hasLatex, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -148,4 +151,18 @@ describe.skipIf(!hasLatex)('개념노트를 고른 서식으로 컴파일', () =
     expect(fs.existsSync(path.join(lib, 'setting.tex'))).toBe(false)
     await a.close()
   }, 90_000)
+})
+
+describe('없는 패키지 오류 (명세 84, 실제 TeX)', () => {
+  // 12/12 Mac 확인: 없는 .sty는 「Emergency stop.」만 보여 설치 링크가 뜨지 않았다. 진짜 latexmk 로그로 본다 (CI의 tex.yml이 이 파일을 돌린다)
+  it.skipIf(!hasLatex)("없는 .sty로 멈춘 컴파일의 오류에 「File `….sty' not found」가 남는다", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-tex-missing-'))
+    try {
+      fs.writeFileSync(path.join(dir, 'main.tex'), '\\documentclass{article}\n\\usepackage{rw-no-such-package}\n\\begin{document}\nx\n\\end{document}\n')
+      await runLatexmk(dir, ['-xelatex', '-interaction=nonstopmode', '-file-line-error', '-f', '-e', '$max_repeat=1', 'main.tex'])
+      const problems = parseLatexErrors(fs.readFileSync(path.join(dir, 'main.log'), 'utf8'), dir)
+      // 줄 번호는 TeX가 멈춘 자리(다음 줄)라 보지 않는다
+      expect(problems[0]).toMatchObject({ file: path.join(dir, 'main.tex'), message: "LaTeX Error: File `rw-no-such-package.sty' not found." })
+    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  }, 60_000)
 })
