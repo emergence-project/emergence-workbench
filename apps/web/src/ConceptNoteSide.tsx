@@ -103,8 +103,19 @@ export function citeLabel(e: { author?: string; year?: string; key: string }): s
  * 개념노트가 인용한 논문 (명세 70 정보 패널: 본문 끝의 출처 목록을 정보 칸 「인용한 논문」 보기로 옮김). 머리말 sources + 본문 [@키] (references.bib에서).
  * 노트에 글로 적지 않고 앱이 모은다 (2026-10-04 결정). 인용한 줄은 파일 줄 번호이고, 누르면 본문의 그 인용으로 간다
  */
-export function ConceptCites({ note, srcs, root }: { note: ConceptMd; srcs: ConceptSources | null; root: RefObject<HTMLElement | null> }) {
+export function ConceptCites({ note, srcs, root, info, rid }: {
+  note: ConceptMd; srcs: ConceptSources | null; root: RefObject<HTMLElement | null>
+  /** 문헌노트가 있는 논문에 「문헌노트」 글자 링크를 단다 (12/12 시안 3판, 프로젝트 노트 목록과 같게) */
+  info?: LibraryInfo | null
+  /** 프로젝트 탭이면 그 프로젝트에서 문헌노트를 연다 */
+  rid?: string
+}) {
   const sources = srcs?.sources ?? []
+  // 문헌노트 화면은 프로젝트 안에서 열린다: 이 탭의 프로젝트, 없으면 그 문헌노트를 쓰는 첫 프로젝트, 그것도 없으면 문헌 라이브러리에서 연다
+  const openNote = (k: string) => {
+    const home = rid ?? info?.usedBy[`paper:${k}`]?.[0]?.rid
+    go(home ? { page: 'paper', rid: home, id: k } : { page: 'shelf', open: k })
+  }
   const items: CiteItem[] = sources.map((e, i) => ({ key: e.key, num: i + 1, label: e.missing ? e.key : citeLabel(e), title: e.missing ? undefined : e.title, sortAuthor: e.missing ? e.key : citeLabel(e), year: e.missing ? undefined : e.year }))
   const detail = (k: string) => {
     const e = sources.find((x) => x.key === k)
@@ -115,6 +126,7 @@ export function ConceptCites({ note, srcs, root }: { note: ConceptMd; srcs: Conc
       <div className="nc-acts">
         <Button sm onClick={() => go({ page: 'shelf', open: k })}>{t('라이브러리에서 열기', 'Open in the library')}</Button>
         {url && <Button sm href={url} target="_blank" rel="noreferrer">{t('논문 페이지', 'Paper page')}</Button>}
+        {info?.notes.some((n) => n.kind === 'paper' && n.id === k) && <TextButton onClick={() => openNote(k)}>{t('문헌노트', 'Literature note')}</TextButton>}
       </div>
       <div className="muted">{[e.journal, e.year, e.eprint && `arXiv:${e.eprint}`, e.doi && `doi:${e.doi}`].filter(Boolean).join(' · ')} <span className="mono">@{k}</span></div>
     </>

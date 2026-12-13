@@ -148,6 +148,14 @@ export { citeKeys }
  * 원문 편집기가 열린 칸에서는 아래에 두고, 위 경계를 끌어 높이를 바꾼다.
  * 머리줄에 어느 파일이 인용한 것인지 적는다 (옆 칸에 연 개념노트의 인용과 헷갈리지 않게).
  */
+/**
+ * 인용한 논문 하나의 문헌노트 행동 (12/12 시안 3판). 정보 칸 「인용한 논문」 목록은 만들지 않고 있을 때만 글자 링크,
+ * 원고(.tex) 붙박이 칸은 그대로 「문헌노트 만들기」(있으면 「문헌노트」) 단추
+ */
+export function citedNoteAction({ inInfo, hasNote, canCreate }: { inInfo: boolean; hasNote: boolean; canCreate: boolean }): 'link' | 'create' | null {
+  if (inInfo) return hasNote ? 'link' : null
+  return canCreate ? 'create' : null
+}
 /** 노트 본문의 인용 키와 bib, 고른 논문의 행동 · 서지 (붙박이 칸 CitedPapers와 정보 칸 「인용한 논문」이 함께 쓴다) */
 export function useCitedPapers({ rid, rapi, text, library, onSaved, onLibraryChanged }: {
   rid: string; rapi: ResearchApi; text: string; library?: LibraryInfo | null; onSaved(msg: string): void; onLibraryChanged?(): void
@@ -175,6 +183,8 @@ export function useCitedPapers({ rid, rapi, text, library, onSaved, onLibraryCha
     const shared = e?.source === LIBRARY_SOURCE
     const at = lines ? linesOf(k) : []
     const onReveal = lines?.onReveal
+    /** 정보 칸 「인용한 논문」 목록: 인용한 줄을 목록이 따로 그리므로 lines 없이 부른다 */
+    const noteAct = citedNoteAction({ inInfo: !lines, hasNote: !!hasNote, canCreate: !!e && !!library?.path })
     return <>
       {lines && <div className="cd-title">{e?.title ?? `@${k}`}</div>}
       {/* 항목의 행동은 작은 테두리 버튼, 인용한 줄 · 바깥 링크는 글자 링크 (11/29 사용자 결정) */}
@@ -185,9 +195,10 @@ export function useCitedPapers({ rid, rapi, text, library, onSaved, onLibraryCha
         {/* PDF가 없으면 찾아갈 곳 (10/31 23:40 진행): DOI가 있으면 출판사 페이지, 없으면 Google Scholar 검색 */}
         {!shared && e && !e.file && !e.eprint && <span className="muted">{t('PDF 없음', 'No PDF')}</span>}
         {!shared && e && !e.file && !e.eprint && <PdfElsewhere doi={e.doi} title={e.title ?? k} />}
-        {/* 정보 칸 목록(lines)에서는 문헌노트를 만들지 않는다: 문헌 라이브러리의 정보 칸에서 만들고, 있으면 여기서 글자 링크로 연다 (12/12 시안 3판) */}
-        {lines && hasNote && <TextButton onClick={() => go({ page: 'paper', rid, id: k })}>{t('문헌노트', 'Literature note')}</TextButton>}
-        {!lines && e && library?.path && (
+        {/* 정보 칸 목록(lines 없음)에서는 문헌노트를 만들지 않는다: 문헌 라이브러리의 정보 칸에서 만들고, 있으면 여기서 글자 링크로 연다 (12/12 시안 3판).
+            원고(.tex) 붙박이 칸(lines 있음)은 그대로 만든다 */}
+        {noteAct === 'link' && <TextButton onClick={() => go({ page: 'paper', rid, id: k })}>{t('문헌노트', 'Literature note')}</TextButton>}
+        {noteAct === 'create' && (
           <Button sm onClick={() => api.createPaper(rid, k).then((r) => { if (r.created) { onLibraryChanged?.(); onSaved(t('문헌노트를 만들었습니다', 'Created the literature note')) } go({ page: 'paper', rid, id: r.id }) }).catch((err: Error) => onSaved(err.message))}>
             {hasNote ? t('문헌노트', 'Literature note') : t('문헌노트 만들기', 'Create literature note')}</Button>
         )}
