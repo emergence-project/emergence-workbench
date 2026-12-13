@@ -430,7 +430,10 @@ euler-check.svg:
   description: 평면 그래프 318개에서 V − E + F
   from: { project: sample-research, output: 2026-11-27-euler-check, v: 2 }
 ```
-- 노트에서 부르기: `![[이름]]`(뒤에 `|폭`). 또는 한 줄짜리 `![설명](파일)`인데 그 파일이 노트 폴더에 없을 때. 프로젝트 그림이 공용 그림보다 앞선다.
+- 노트에서 부르기: `![[x]]`(뒤에 `|폭`). x는 이름 · 파일 이름 · 확장자 뺀 파일 이름 · tikz의 `<확장자 뺀 파일 이름>.tikz.svg` 어느 것이든 된다. 또는 한 줄짜리 `![설명](파일)`인데 그 파일이 노트 폴더에 없을 때. 프로젝트 그림이 공용 그림보다 앞선다.
+- 앱이 넣는 글(2026-12-13~, 명세 86-7): 옵시디언도 찾게 확장자 있는 파일 이름 `![[ring.png]]`, tikz는 `![[ring.tikz.svg]]`.
+- tikz SVG 사본(2026-12-13~): 앱이 tikz를 SVG로 그리면 원본 옆 `<확장자 뺀 파일 이름>.tikz.svg`에도 쓴다(없거나 원본보다 오래되었을 때). 옵시디언이 보는 사본이라 그림 목록에 따로 세지 않고, 원본을 지우면 함께 지운다. 같은 폴더에 tikz 원본이 없는 `.tikz.svg`는 보통 그림이다.
+- 개념노트의 `![[x.png]]`가 그림 라이브러리에 없으면: `concepts/attachments/x.png` 먼저, 그다음 라이브러리 어디서든 같은 파일 이름(그림 확장자만, 점 · `_` 폴더와 폴더 링크는 건너뜀)을 찾는다(옵시디언 첨부 폴더).
 - `\documentclass`가 없는 tikz는 앱이 `standalone`으로 감싼다.
 - 공용 그림 삭제(2026-12-10~): 정보 칸의 휴지통(`DELETE /api/figures`, `{ id, baseHash }`)이 그림 파일과 `figures.yaml`의 그 항목을 지운다. 휴지통이 없어 되돌릴 수 없고, `from`의 원본 작업물은 그대로 남는다. 화면의 사용자만(에이전트 403), 공용 그림만(프로젝트 그림 400), 노트 · 개념노트가 쓰지 않을 때만(400), 읽을 때의 `figures.yaml` hash(목록 행의 `subjectsHash`)가 같을 때만(다르면 409) 지운다.
 
@@ -463,7 +466,7 @@ euler-check.svg:
 | `.workbench/comments/concept-<id>.md` | 개념노트 기록 (§10.5, 10/18~): 연구 저장소 기록(§6)과 같은 형식. 기록 폴더는 점 폴더다(아래). 경로 id는 `concept-<영문 슬러그>-<id의 sha256 앞 8자>.md` |
 | `concepts/<id>.tex` | 옛 LaTeX 개념노트 (블록 머리 형식). 같은 id의 `.md`가 있으면 숨김 |
 | `concepts/macros.tex` | 공용 매크로 |
-| `concepts/attachments/` | 개념노트 그림 |
+| `concepts/attachments/` | 개념노트 그림 (없으면 라이브러리 어디서든 파일 이름으로, §8) |
 | `papers/<키>.md` | 문헌노트 (11/5~). YAML 머리말 `title` · `status`(draft · reviewed) · `authors` · `year` · `eprint` · `created`, 본문은 `# 제목`과 절 `## 요약` · `## 핵심 주장` · `## 방법` · `## 질문·열린 문제` |
 | `papers/<키>.tex` | 옛 LaTeX 문헌노트 (블록 머리 형식). 같은 키의 `.md`가 있으면 `.md`를 쓴다 |
 | `references.bib` | 참고문헌. 앱은 끝에 덧붙이고, 사용자가 고른 arXiv 번호만 그 항목에 적는다(10.4) |

@@ -8,6 +8,7 @@ import { WorkbenchError, assertRealInside, type SaveResult } from './workbench.j
 import { conceptMdExists, createConceptMd, EMPTY_NOTE, listConceptMd, splitFrontmatter } from './conceptNotes.js'
 import YAML from 'yaml'
 import { t } from './i18n.js'
+import { findVaultImage } from './vaultAssets.js'
 
 /**
  * 공유 라이브러리의 노트.
@@ -177,28 +178,7 @@ export function readStudy(study: string | undefined, rel: string): { title: stri
   return { title: path.basename(abs, '.md'), text }
 }
 
-/** Obsidian 그림(![[이름.png]])을 vault 어디에 있든 이름으로 찾는다. 그림 확장자만, 숨김·_ 폴더는 건너뜀 */
-const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i
-const assetIndex = new Map<string, Map<string, string>>()
+/** Obsidian 그림(![[이름.png]])을 vault 어디에 있든 이름으로 찾는다 (vaultAssets.ts) */
 export function findStudyAsset(study: string | undefined, name: string): string | null {
-  if (!study || !IMAGE.test(name) || name.includes('/') || name.includes('..')) return null
-  const build = () => {
-    const idx = new Map<string, string>()
-    const walk = (dir: string) => {
-      for (const n of fs.readdirSync(dir)) {
-        if (n.startsWith('.') || n.startsWith('_')) continue
-        const p = path.join(dir, n)
-        // 폴더 링크는 따라가지 않는다(vault 밖으로 나가거나 돌고 돈다)
-        const st = fs.lstatSync(p)
-        if (st.isDirectory()) walk(p)
-        else if (IMAGE.test(n) && !idx.has(n)) idx.set(n, p)
-      }
-    }
-    walk(study)
-    assetIndex.set(study, idx)
-    return idx
-  }
-  const found = (assetIndex.get(study) ?? build()).get(name) ?? build().get(name)
-  // 그림 이름의 링크가 vault 밖을 가리키면 내보내지 않는다 (보안 검토 L1)
-  try { return found ? assertRealInside(study, found, '') : null } catch { return null }
+  return findVaultImage(study, name)
 }

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type Ref, type TextareaHTMLAttributes } from 'react'
 import { bulletsToMarkdown, markdownToBullets } from '@rw/core'
-import { onListKey } from './listInput'
+import { onListKey } from '../listInput'
 import { SendArea } from './SendArea'
 
 /**

@@ -22,6 +22,7 @@ export type { CheckState, ConceptMeta, ConceptMd } from '@rw/core/contract/conce
 import type { CheckState, ConceptMeta, ConceptMd, ConceptMemo } from '@rw/core/contract/concepts'
 import { libraryRecordsRoot } from './libraryRecordsDir.js'
 import { MEMO_SUFFIX, conceptFileFor, libraryRel, scanConceptFiles } from './conceptFiles.js'
+import { IMAGE, findVaultImage } from './vaultAssets.js'
 
 export const CONCEPTS_DIR = 'concepts'
 export const MACROS_FILE = 'concepts/macros.tex'
@@ -340,11 +341,11 @@ export function readMacros(lib: string | undefined): { file: string; exists: boo
   return { file: MACROS_FILE, exists, macros: exists ? parseMacros(fs.readFileSync(abs, 'utf8')) : {} }
 }
 
-/** 개념노트 그림: concepts/attachments/<이름> (옮겨 온 Obsidian 그림도 여기에). 그림만 */
-const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i
+/** 개념노트 그림: concepts/attachments/<이름>에서 먼저, 없으면 라이브러리 어디서든 파일 이름으로 (옵시디언 첨부 폴더, 명세 86-7). 그림만 */
 export function conceptAsset(lib: string | undefined, name: string): string | null {
   if (!lib || !IMAGE.test(name) || name.includes('/') || name.includes('\\') || name.includes('..')) return null
   const dir = path.join(lib, CONCEPTS_DIR, 'attachments')
   // 링크를 따라간 실제 파일도 attachments 안이어야 한다 (보안 검토 L1)
-  try { return assertRealInside(dir, path.join(dir, name), '') } catch { return null }
+  if (fs.existsSync(path.join(dir, name))) { try { return assertRealInside(dir, path.join(dir, name), '') } catch { return null } }
+  return findVaultImage(lib, name)
 }

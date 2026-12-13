@@ -72,17 +72,13 @@ function ServerSyncAsk({ s, save }: { s: AgentSettings; save(p: AgentSettingsBod
   if (!place || place.error || s.sync !== undefined || !diff.length) return null
   return (
     <div className="set-rows ap-sync-ask" data-ui="서버와 맞추기 묻기">
-      <div className="set-row">
-        <div>
-          <div className="set-name">{t('서버와 설정이 다릅니다', 'Differs from the server')}</div>
-          <div className="set-desc">{t(`다른 것: ${diff.join(' · ')}. 대화는 서버에서 돌아 서버 값을 씁니다. 맞추기를 권합니다.`, `Different: ${diff.join(', ')}. Conversations run on the server and use its values. Matching is recommended.`)}</div>
-        </div>
+      <SetRow name={t('서버와 설정이 다릅니다', 'Differs from the server')} desc={t(`다른 것: ${diff.join(' · ')}. 대화는 서버에서 돌아 서버 값을 씁니다. 맞추기를 권합니다.`, `Different: ${diff.join(', ')}. Conversations run on the server and use its values. Matching is recommended.`)}>
         <div className="ap-sync-acts">
           <Button primary onClick={() => save({ sync: 'on' })}>{t('서버 값으로 맞추기', 'Use the server\'s')}</Button>
           <Button onClick={() => save(pushBody(s))}>{t(`${HERE.ko} 값을 서버에`, `Send ${HERE.en}'s`)}</Button>
           <Button onClick={() => save({ sync: 'off' })}>{t('따로 두기', 'Keep separate')}</Button>
         </div>
-      </div>
+      </SetRow>
     </div>
   )
 }
