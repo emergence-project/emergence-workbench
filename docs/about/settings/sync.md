@@ -21,7 +21,7 @@ code: [apps/web/src/SyncSettings.tsx, apps/server/src/gitsync.ts, apps/server/sr
 - **앱 업데이트 확인**은 자동이면 고른 간격마다 새 버전이 있는지만 보고, 있을 때만 받아 빌드해 앱을 쓰지 않는 동안 바꿉니다. 수동이면 「알림만」입니다: 새 버전이 있으면 레일의 새 버전 버튼으로 알리기만 하고, 그 버튼이나 앱 기본정보의 「업데이트」를 누를 때만 받습니다. 줄 설명은 「자동이면 새 버전을 받아 두고 쉴 때 바꿉니다. 끄면 알리기만 합니다.」입니다.
   - 새로 깐 앱은 이 항목이 처음에 꺼져(수동) 있고, 그 전부터 쓰던 앱은 자동 그대로입니다. 한 번 바꾸면 고른 값을 따릅니다(설정 파일 `config.yaml`의 `sync:`. 새 설치 표식 `firstRun`은 고쳐 쓰지 않습니다).
   - 설치 파일로 깐 앱에는 이 줄이 없고 늘 알림만입니다.
-- 관리자 앱이 아니면 피드백은 「관리자에게 보내기」를 한 번 누른 뒤로 올리기 주기를 따라 관리자에게 갑니다. 수동이면 그 버튼으로만 갑니다([관리자 앱](#/about/settings/admin-app)).
+- 관리자 앱이 아니면 피드백은 올리기 주기를 따르지 않고, 사용자가 「GitHub 이슈로 보내기」나 「피드백 파일로 보내기」를 누를 때만 관리자에게 갑니다([관리자 앱](#/about/settings/admin-app)).
 ### 목적
 - 언제 올리고 받을지는 사람과 맥마다 다르고, 공개 배포에서는 앱이 저절로 바뀌는 것을 원하지 않는 사람도 있습니다.
 ### 의도
@@ -38,7 +38,7 @@ code: [apps/web/src/SyncSettings.tsx, apps/server/src/gitsync.ts, apps/server/sr
 - 설정을 바꾸면 바로 적용됩니다.
 - 새로 깐 앱은 앱 업데이트 확인이 꺼진 채로 시작하고, 그 전부터 쓰던 앱은 그대로입니다.
 - 새 설치 표식 `firstRun`은 고쳐 쓰지 않습니다.
-- 관리자 앱이 아니면 피드백은 사용자가 「관리자에게 보내기」를 처음 한 번 누른 뒤에만 관리자에게 갑니다.
+- 관리자 앱이 아니면 피드백은 사용자가 「GitHub 이슈로 보내기」나 「피드백 파일로 보내기」를 누를 때만 관리자에게 갑니다.
 ### 결정
 - **올리기 · 받기 · 업데이트를 수동 | 자동과 간격으로 고르고, 기록 위에 지금 올리기를 둔다.** (2026-10-19)
   - 출처: #184
@@ -55,7 +55,7 @@ code: [apps/web/src/SyncSettings.tsx, apps/server/src/gitsync.ts, apps/server/sr
 - **Checking for app updates**, when automatic, only checks for a new version at the chosen interval, and pulls and builds only when there is one, swapping it in while the user is not using the app. When manual, it is "notify only": a new version is shown by the new-version button on the rail, and it is pulled only when the user presses that button or "Update" in About the app. The row description reads "When on, it gets new versions and swaps them in while idle. When off, it only tells you."
   - On a new install this item starts off (manual); apps in use before stay automatic. Once the user changes it, their choice holds (`sync:` in the settings file `config.yaml`; the new-install mark `firstRun` is not rewritten).
   - An app installed from an installer has no such row and is always notify only.
-- In an app that is not the admin app, feedback goes to the administrator on the push schedule only after the user presses "Send to administrator" once. When manual, it goes only with that button ([Admin app](#/about/settings/admin-app)).
+- In an app that is not the admin app, feedback does not follow the push schedule; it goes to the administrator only when the user presses "Send as GitHub issue" or "Send feedback as file" ([Admin app](#/about/settings/admin-app)).
 ### Purpose
 - When to push and pull differs by person and by Mac, and with a public release some people do not want the app to change by itself.
 ### Intent
@@ -72,7 +72,7 @@ code: [apps/web/src/SyncSettings.tsx, apps/server/src/gitsync.ts, apps/server/sr
 - A change applies at once.
 - A new install starts with the app update check off, and apps in use before stay as they were.
 - The new-install mark `firstRun` is not rewritten.
-- In an app that is not the admin app, feedback goes to the administrator only after the user presses "Send to administrator" the first time.
+- In an app that is not the admin app, feedback goes to the administrator only when the user presses "Send as GitHub issue" or "Send feedback as file".
 ### Decisions
 - **Push, pull and updates each get manual | automatic and an interval, with Push now above the records.** (2026-10-19)
   - Source: #184

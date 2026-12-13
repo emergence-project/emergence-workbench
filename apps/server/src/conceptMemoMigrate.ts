@@ -2,15 +2,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { conceptRecordTarget, memoUnits } from '@rw/core'
 import { addComment, readComments, updateComment, type NewComment } from './comments.js'
+import { libraryRecordsRoot } from './libraryRecordsDir.js'
 
 /**
- * 개념노트 메모(concepts/<id>.memo.md)를 기록 카드(<라이브러리>/workbench/comments/concept-<id>.md)로 옮긴다
+ * 개념노트 메모(concepts/<id>.memo.md)를 기록 카드(<라이브러리>/.workbench/comments/concept-<id>.md)로 옮긴다
  * (10/18 결정 "지식 라이브러리도 같은 장치로", 사용자 "옮기기 승인"). 카드는 메모 화면의 상자와 같은 단위(memoUnits)다:
  * - 할 일 `- [ ] …`(아래 들여 쓴 줄 포함) → 할 일 카드, `- [x]`는 완료
  * - 본문 글을 골라 단 메모 → 그 글을 인용한 메모 카드, 글 없이 고르기만 했으면 하이라이트
  * - 나머지(목록 항목 · 문단 · 제목 아래 절) → 메모 카드. 기록 카드에는 제목 줄을 쓸 수 없어 제목은 굵은 글로 바꾸고,
  *   제목만 있는 절(할 일 목록 위의 "## 할 일" 등)은 버린다
- * 원래 메모 파일은 <라이브러리>/workbench/.trash/concept-memos/로 옮긴다(앱은 읽지 않고, 되살릴 때는 손으로).
+ * 원래 메모 파일은 <라이브러리>/.workbench/.trash/concept-memos/로 옮긴다(앱은 읽지 않고, 되살릴 때는 손으로).
  */
 
 export interface MemoCard { input: NewComment; done: boolean }
@@ -61,7 +62,7 @@ export function planMemoMigration(lib: string): MemoPlan[] {
 
 /** 옮긴다: 카드를 기록 파일에 쓰고 원래 메모 파일을 휴지통으로. 시각은 메모 파일을 마지막으로 고친 때 */
 export function applyMemoMigration(lib: string, plans = planMemoMigration(lib)): { files: number; cards: number } {
-  const root = path.join(lib, 'workbench')
+  const root = libraryRecordsRoot(lib)
   let cards = 0
   for (const p of plans) {
     const memoPath = path.join(lib, 'concepts', p.memo)

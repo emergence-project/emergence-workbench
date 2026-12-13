@@ -4,7 +4,7 @@ import * as C from '@rw/core/contract/agentEdits'
 import type { ErrorReply } from '@rw/core/contract/error'
 import { parseBody, replies } from '../contract.js'
 import path from 'node:path'
-import { conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
+import { conceptFileOf, conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
 import { agentWrite, AgentEditStore, decide, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
 import { cleanBeforeAgent, commitAgentWrite, commitTakenSuggestion } from '../agentCommit.js'
 import { CLAIM_MIN, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
@@ -66,7 +66,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   }
   /** 화면이 다시 읽게: 노트 쪽은 그 프로젝트의 research 알림, 개념노트는 library 알림 */
   const notify = async (tg: EditTarget): Promise<void> => {
-    broadcast(tg.kind === 'note' ? { type: 'research', research: tg.rid } : { type: 'library', research: null, part: 'concepts', file: `concepts/${tg.id}.md` })
+    broadcast(tg.kind === 'note' ? { type: 'research', research: tg.rid } : { type: 'library', research: null, part: 'concepts', file: conceptFileOf(tg.id) })
     if (tg.kind === 'note') {
       try { await writeStatusFor(registry, tg.rid) } catch (e) { app.log.error(e, '에이전트 고침 뒤 STATUS 갱신 실패') }
     }
@@ -294,7 +294,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
 
   /** 제안에 붙는 기록 자리: 개념노트는 라이브러리의 concept-<id>, 노트는 그 프로젝트의 노트 기록. 기록을 붙이지 않는 노트는 없음 */
   const opinionPlace = (s: Suggestion): { rid: string; target: string; title: string; source: string } | undefined => {
-    if (s.target.kind === 'concept') return { rid: LIBRARY_RID, target: conceptRecordTarget(s.target.id), title: `개념노트 ${s.title}`, source: `concepts/${s.target.id}.md` }
+    if (s.target.kind === 'concept') return { rid: LIBRARY_RID, target: conceptRecordTarget(s.target.id), title: `개념노트 ${s.title}`, source: conceptFileOf(s.target.id) }
     const rec = recordOf(io(), s.target)
     return rec && { rid: s.target.rid, ...rec }
   }

@@ -1,6 +1,6 @@
 /**
  * 에이전트에게 건네는 소개 (2026-11-27 사용자 결정 "소개를 읽고 일을 시작하게").
- * 절 파일(apps/web/src/about/<쪽>/<절>.md, about-md.ts)을 받아, 고칠 파일 · 쓸 MCP 도구 · 절 이름으로 관련 절을 찾고 글로 만든다.
+ * 절 파일(docs/about/<쪽>/<절>.md, about-md.ts ABOUT_MD_DIRS)을 받아, 고칠 파일 · 쓸 MCP 도구 · 절 이름으로 관련 절을 찾고 글로 만든다.
  * 파일을 읽는 것은 부르는 쪽(서버 aboutGuide.ts, 스크립트 agent-about.mjs)이 한다. 여기서는 계산만.
  */
 import { ABOUT_DECISION_FIELD_NAMES, ABOUT_GROUP_NAMES, aboutGlobMatch, aboutLineText, aboutWithSource, parseAboutMd, type AboutLine, type AboutMd } from './about-md.js'

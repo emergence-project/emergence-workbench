@@ -8,7 +8,7 @@ import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
-import { LIBRARY_RID, noteRecordTarget } from '@rw/core'
+import { LIBRARY_RID, conceptBaseName, conceptFileOf, conceptRecordTarget, noteRecordTarget } from '@rw/core'
 import { recordRows } from './recordRows.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
@@ -22,6 +22,7 @@ import { SAFETY, instructionsFor } from './mcpInstructions.js'
 import { hideResearchWrites } from './mcpResearchWrites.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
+import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
 import { moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
 
@@ -354,9 +355,11 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     }
     // 개념노트 기록 (지식 라이브러리, 10/18): target concept-<개념노트 id>, 인용은 그 개념노트 본문에서 찾는다
     if (rid === LIBRARY_RID && to?.startsWith('concept-')) {
+      // concept-<개념노트 id>: 경로 id(하위 폴더 · 한글, 명세 86)는 해시를 붙인 기록 이름으로 바꾼다. 영문 · 숫자 id는 그대로다
       const id = to.slice('concept-'.length)
-      title = `개념노트 ${id}`
-      source = `concepts/${id}.md`
+      to = conceptRecordTarget(id)
+      title = `개념노트 ${conceptBaseName(id)}`
+      source = conceptFileOf(id)
     }
     // 논문 기록 (11/29): 파일을 처음 만들면 머리 이름만 적는다. 원래 PDF 이름(rw-source)은 앱이 논문 화면에서 적는다
     if (rid === LIBRARY_RID && to?.startsWith('paper-')) title = `논문 ${to.slice('paper-'.length)}`
