@@ -1,5 +1,5 @@
 /**
- * 전역 검색 API의 계약 (서버 routes/search.ts · 화면 api/search.ts).
+ * 전역 검색 API의 계약 (서버 routes/search.ts · 화면 api/search.ts · MCP search_text).
  */
 import { z } from 'zod'
 import { CommentKind, CommentState } from './comments.js'
@@ -58,3 +58,31 @@ export type SearchItem = z.infer<typeof SearchItem>
 export type RecordHit = z.infer<typeof RecordHit>
 export type RecordSearch = z.infer<typeof RecordSearch>
 export type SearchCatalog = z.infer<typeof SearchCatalog>
+
+/**
+ * 본문 찾기에서 맞은 줄 하나 (GET /search/text, 명세 87 PR 3). 노트 · 계산 노트 · 원고(md · tex)와 일지(log/)의 본문 줄이다.
+ * 화면은 kind가 log면 일지를, 아니면 file을 열고 line으로 간다. key는 그 줄이 든 메인 노트(원고 세션)다
+ */
+export const TextHit = z.object({
+  rid: z.string(),
+  project: z.string(),
+  /** 저장소 기준 경로 */
+  file: z.string(),
+  /** 노트 이름 (일지는 날짜) */
+  name: z.string(),
+  kind: z.enum(['paper', 'note', 'calc', 'log']),
+  key: z.string().optional(),
+  /** 맞은 줄 (1부터) */
+  line: z.number(),
+  /** 맞은 줄 한 줄 (길면 …로 자른다) */
+  text: z.string(),
+  /** 앞 줄 · 뒤 줄 (비었거나 없으면 없다) */
+  before: z.string().optional(),
+  after: z.string().optional(),
+}).strict()
+
+/** total: 맞은 줄 수(보이는 것은 앞의 몇 개) */
+export const TextSearch = z.object({ items: z.array(TextHit), total: z.number() }).strict()
+
+export type TextHit = z.infer<typeof TextHit>
+export type TextSearch = z.infer<typeof TextSearch>

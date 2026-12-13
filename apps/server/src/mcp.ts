@@ -13,6 +13,7 @@ import { recordRows } from './recordRows.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { registerChatTools } from './mcpChats.js'
+import { registerTextReads } from './mcpTextReads.js'
 import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
 import { connOf, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
@@ -20,6 +21,7 @@ import { SAFETY, instructionsFor } from './mcpInstructions.js'
 import { hideResearchWrites } from './mcpResearchWrites.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
+import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
 import { moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
 
@@ -421,6 +423,8 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     const old = await get(base, f, `/api/library/notes/concept/${enc(id)}`)
     return old.ok ? json(old.body) : r.error
   })
+  // 논문 PDF 본문 읽기 · 노트 본문 찾기 (명세 87, mcpTextReads.ts)
+  registerTextReads(server, { get: (url) => get(base, f, url), ro })
 
   // 쓰기 도구 (10/8 에이전트 고침 검토): 앱이 기준판을 남기고 사용자가 문단마다 검토한다
   const edits = z.array(z.object({

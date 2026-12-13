@@ -52,8 +52,19 @@ describe('MCP 입구 (읽기)', () => {
 
   it('쓰기 도구는 edit_note · new_note · edit_concept · answer_record · add_record, 맡긴 일 add_task · report_task · checkpoint_task, 일지 add_journal, 작업물 add_output, 흐름의 problem_propose · problem_prepare · claim_add · attempt_* · direction_report · problem_exception, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
     const { tools } = await (await connect()).listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_records', 'read_task', 'report_task', 'rules', 'search_library'])
+    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_paper_text', 'read_records', 'read_task', 'report_task', 'rules', 'search_library', 'search_text'])
     for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['edit_note', 'new_note', 'edit_concept', 'answer_record', 'add_record', 'add_output', 'add_task', 'report_task', 'checkpoint_task', 'add_journal', 'changes_since', 'problem_propose', 'problem_prepare', 'claim_add', 'attempt_add', 'attempt_record', 'attempt_start', 'attempt_report', 'attempt_verdict', 'direction_report', 'problem_exception', 'feedback_report'].includes(t.name))
+  })
+
+  it('add_output은 그림을 고치기 쉬운 tikz 원본으로 건네라고 알리고, list_outputs는 마지막 판을 누가 만들었는지 보인다 (명세 92 PR 3)', async () => {
+    const { tools } = await (await connect()).listTools()
+    const add = tools.find((t) => t.name === 'add_output')!.description!
+    for (const s of ['tikz source (a .tikz file)', '\\tikzset', '\\colorlet', '\\def', 'one tikzpicture per file and no \\documentclass', 'lastBy me']) expect(add).toContain(s)
+    expect(tools.find((t) => t.name === 'list_outputs')!.description).toContain('lastBy')
+    const body = { outputs: [{ id: 'o', folder: 'f/', name: 'g.tikz', versions: [{ n: 1, by: 'c1' }, { n: 2, by: 'me' }], uses: [] }] }
+    const c = await connect((async () => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })) as typeof fetch)
+    const out = JSON.parse(textOf(await c.callTool({ name: 'list_outputs', arguments: { project: 'p' } }))) as { outputs: { versions: number; lastBy: string }[] }
+    expect(out.outputs[0]).toMatchObject({ versions: 2, lastBy: 'me' })
   })
 
   it('changes_since는 Claude 계정 id를 붙여 받고, 화면 이름으로 한 줄씩 돌려준다', async () => {
@@ -510,6 +521,15 @@ describe('MCP 입구 (읽기)', () => {
     expect(papers.map((i) => i.id)).toEqual(['exampleDischargingRules2022'])
     // 논문만 찾을 때는 본문 찾기를 부르지 않는다
     expect(urls.some((u) => u.includes('/api/concepts/search'))).toBe(false)
+  })
+
+  it('search_text는 모든 프로젝트의 노트 본문 줄을 파일 · 줄 번호와 앞뒤 줄로 돌려준다 (명세 87 PR 3)', async () => {
+    const c = await connect()
+    const hit = textOf(await c.callTool({ name: 'search_text', arguments: { query: '아직 확인하지' } }))
+    expect(hit).toContain('1 matching line(s).')
+    expect(hit).toContain('(sample-research) · workbench/notes/kempe-chains/main.tex:22')
+    expect(hit).toContain('> 식 \\eqref{eq:recolor}의')
+    expect(textOf(await c.callTool({ name: 'search_text', arguments: { query: 'nothing-like-this' } }))).toBe('No line matches "nothing-like-this".')
   })
 
   it('앱 서버가 꺼지면 GET·POST 모두 직접 수정의 형식·검사·허락을 알린다', async () => {

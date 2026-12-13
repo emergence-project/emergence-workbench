@@ -25,6 +25,8 @@ import { flash } from './flash'
 import { Button } from './parts/Button'
 
 /** 원고 전체가 한 PDF라 메인 노트마다 세션 하나 */
+/** 본문 찾기로 연 줄을 그 노트가 받아 쓰는 동안 (그 뒤에 다시 열면 맨 위부터) */
+const FOUND_FRESH_MS = 10_000
 export const msKey = (rid: string, ms = '') => sessionKey(rid, ms ? `__manuscript-${ms}` : '__manuscript')
 
 function usePartPending(key: string, file: string) {
@@ -197,6 +199,11 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   const problems = ms.result?.problems ?? []
   const title = row?.title ?? info?.name ?? file
   const conflict = save === 'conflict'
+  // 본문 찾기로 연 줄 (명세 87 PR 3): 막 연 것만 (다시 이 노트를 열 때 그 자리로 또 내려가지 않게)
+  const found = useMemo(() => {
+    const r = ms.reveal
+    return r?.word && r.file === file && Date.now() - r.nonce < FOUND_FRESH_MS ? { line: r.line, word: r.word, nonce: r.nonce } : undefined
+  }, [ms.reveal, file])
   return (
     <NoteScreen ui="원고 장" className="md-note" notice={notice} onCloseNotice={() => setNotice(null)} tocOwner={tocOwner}
       toolbar={{
@@ -218,7 +225,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
           </div>
         )}
         {text !== null && <MarkdownNoteBody rid={rid} text={text} rapi={rapi} kind="note" file={file} target={noteTarget(file, info?.name)} editing={editing}
-          view={view} onDraft={onDraft} tocOwner={tocOwner}
+          view={view} onDraft={onDraft} tocOwner={tocOwner} found={found}
           head={!editing && <NoteHead title={title} editing={false} />}
           footer={<CitedPapers rid={rid} rapi={rapi} text={text} file={file} library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} />}
           onSave={(t) => { onDraft(t); void saveNow() }} onCancel={() => void finish()} />}

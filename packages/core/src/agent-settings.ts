@@ -61,6 +61,12 @@ export type ReviewMode = (typeof REVIEW_MODES)[number]
  */
 export const SERVER_SYNCS = ['on', 'off'] as const
 export type ServerSync = (typeof SERVER_SYNCS)[number]
+/**
+ * 개발 기간 보고 규칙 (12/12 사용자 결정 「관리자같은 경우에 해당 기능을 끄거나 켤 수 있게 설정에 관리자/개발자 권한 탭을 두자」):
+ * 관리자 앱의 앱 안 에이전트가 app-guide/rules/dev-period.md를 받나. 처음은 켬이라 끈 때만 'off'가 적힌다. 'on'을 보내면 지운다
+ */
+export const DEV_REPORTS = ['on', 'off'] as const
+export type DevReport = (typeof DEV_REPORTS)[number]
 
 export interface AgentSettings {
   instructions: InstructionMode
@@ -81,6 +87,8 @@ export interface AgentSettings {
   sync?: ServerSync
   /** 새 대화의 기본 에이전트 (12/12, 명세 85). 입력란이 이 브라우저에서 고른 에이전트가 없을 때 이것으로 시작한다. 이 컴퓨터의 값 (서버로 보내지 않는다) */
   agent?: AgentPrefKind
+  /** 개발 기간 보고 규칙을 끈 때만 'off' (12/12, 설정 › 관리자 · 개발자). 이 컴퓨터의 값 (서버로 보내지 않는다) */
+  devReport?: 'off'
 }
 
 /**
@@ -185,6 +193,7 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     ...((v) => v && { limits: v })(normalizeLimits(src.limits, base.limits)),
     ...((v) => v && { sync: v })(has(SERVER_SYNCS, src.sync) ? src.sync : base.sync),
     ...((v) => v && { agent: v })(has(AGENT_PREF_KINDS, src.agent) ? src.agent : base.agent),
+    ...((v) => v === 'off' && { devReport: v })(has(DEV_REPORTS, src.devReport) ? src.devReport : base.devReport),
   }
 }
 

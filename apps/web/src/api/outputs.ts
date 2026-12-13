@@ -1,6 +1,7 @@
 // ---------- 작업물 (서버 routes/outputs.ts, 12/2 「작업물 · Outputs」) ----------
 import type { OutputInbox, OutputList, OutputOk, OutputOne, OutputStored } from '@rw/core/contract/outputs'
 import { enc, json, req, send } from './http'
+import { t } from '../i18n'
 
 export type { OutputGroup, OutputInbox, OutputKind, OutputList, OutputRow, OutputState, OutputStored, OutputUse, OutputVersion } from '@rw/core/contract/outputs'
 
@@ -12,6 +13,10 @@ export function outputsApi(rid: string) {
     fileUrl: (id: string, v?: number, at?: string) => `${base}/${enc(id)}/file${v || at ? `?${[v && `v=${v}`, at && `t=${enc(at)}`].filter(Boolean).join('&')}` : ''}`,
     /** 상태(확인함 · 보관 · 되돌리기)와 설명 */
     patch: (id: string, baseHash: string, patch: { state?: OutputStored; description?: string }) => req(`${base}/${enc(id)}`, send('PATCH', { baseHash, ...patch })).then((r) => json<OutputOne>(r)),
+    /** 앱 안 편집기로 지금 판 고치기: 「나」의 새 판 (명세 92) */
+    editText: (id: string, baseHash: string, text: string) => req(`${base}/${enc(id)}/text`, send('PUT', { baseHash, text })).then((r) => json<OutputOne>(r)),
+    /** 지금 판의 글 (편집기가 연다) */
+    text: (id: string) => req(`${base}/${enc(id)}/file`).then(async (r) => { if (!r.ok) throw new Error(t(`파일을 읽지 못함 (${r.status})`, `Could not read the file (${r.status})`)); return r.text() }),
     /** 삭제 (확인 창에서만) */
     remove: (id: string, baseHash: string) => req(`${base}/${enc(id)}`, send('DELETE', { baseHash })).then((r) => json<OutputOk>(r)),
     reveal: (id: string) => req(`${base}/${enc(id)}/reveal`, send('POST', {})).then((r) => json<OutputOk>(r)),

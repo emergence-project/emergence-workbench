@@ -569,7 +569,7 @@ export class AgentChats extends AgentChatsRun {
     const ask = this.deps.runner.side
     if (!ask) throw new WorkbenchError(404, t(`${HERE.ko}에서는 기록 초안을 쓸 수 없습니다`, `Record drafts are not available on ${HERE.en}`))
     if (!c.items.some((it) => it.kind === 'text' && !it.sub)) throw new WorkbenchError(400, t('아직 에이전트의 답이 없어 남길 것이 없습니다', 'Nothing to keep yet: the agent has not answered'))
-    const text = (await ask({ prompt: recordDraftPrompt(c, place), cwd: this.cwdOf(c) })).trim()
+    const text = (await ask({ prompt: recordDraftPrompt(c, place, this.deps.lang?.()), cwd: this.cwdOf(c) })).trim()
     if (!text) throw new WorkbenchError(502, t('초안이 비었습니다. 다시 눌러 주세요', 'The draft came back empty. Try again'))
     return { text: clip(text, 4000) }
   }

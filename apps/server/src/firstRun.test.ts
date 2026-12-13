@@ -55,21 +55,21 @@ describe('새 설치 판별', () => {
   })
 })
 
-// 배포판은 영어로 시작한다 (2026-12-02 사용자 결정 「배포 버전은 영어를 기본으로 하자」): 새 설치는 언어를 적지 않았으면 English.
+// 새 설치는 시스템 언어를 따른다 (2026-12-12 사용자 결정 「시스템 언어 따르기」, 그 전 12/2부터는 English): 새 설치는 언어를 적지 않았으면 system.
 // 옛 설치(표식 없음)는 지금 그대로: 프로젝트가 있으면 한국어, 없으면 시스템 따름. 적은 값은 늘 그대로
 describe('새 설치의 화면 언어', () => {
   const write = (d: string, text: string) => { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'config.yaml'), text) }
   const project = (d: string) => { const p = path.join(d, 'proj'); fs.mkdirSync(p, { recursive: true }); return p }
 
-  it('새 설치는 영어로 시작하고(설정 › 화면 › 언어도 English), 프로젝트를 더해도 그대로다', async () => {
+  it('새 설치는 시스템 언어를 따르고(설정 › 화면 › 언어도 시스템), 프로젝트를 더해도 그대로다', async () => {
     const d = dir('lang-fresh')
     markFirstRun(d)
-    expect(new Registry(d).ui.language).toBe('en')
+    expect(new Registry(d).ui.language).toBe('system')
     const app = buildApp({ configDir: d })
-    expect((await app.inject({ method: 'GET', url: '/api/settings' })).json().ui.language).toBe('en')
+    expect((await app.inject({ method: 'GET', url: '/api/settings' })).json().ui.language).toBe('system')
     await app.close()
     write(d, `${config(d)}researches:\n  - id: p\n    path: ${project(d)}\n`)
-    expect(new Registry(d).ui.language).toBe('en')
+    expect(new Registry(d).ui.language).toBe('system')
   })
 
   it('새 설치에서 고른 언어(한국어 · 시스템 따름)는 그대로 따른다', () => {

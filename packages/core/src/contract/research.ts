@@ -84,7 +84,7 @@ export const ResearchListItem = z.object({
 }).strict()
 export const Engine = z.enum(['xelatex', 'lualatex', 'pdflatex'])
 /** GET /researches */
-/** admin: 피드백을 직접 받는 관리자 앱(중계 서버로 보내지 않는 앱, 11/13 "관리자가 아니면 비활성화") */
+/** admin: 피드백을 직접 받는 관리자 앱(바깥 앱이 아닌 앱, adminApp.ts, 11/13 "관리자가 아니면 비활성화") */
 export const ResearchList = z.object({ engine: Engine, sandbox: z.boolean(), admin: z.boolean(), researches: z.array(ResearchListItem) }).strict()
 /** 최근에 목록에서 뺀 프로젝트 한 줄 (12/2, 이 컴퓨터의 설정에 최근 것만). missing: 폴더나 workbench/를 찾을 수 없음 */
 export const RemovedProject = z.object({ id: z.string(), path: z.string(), title: z.string(), removedAt: z.string(), missing: z.boolean() }).strict()
