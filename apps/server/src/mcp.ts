@@ -21,6 +21,7 @@ import { SAFETY, instructionsFor } from './mcpInstructions.js'
 import { hideResearchWrites } from './mcpResearchWrites.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
+import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
 import { moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
 

@@ -12,7 +12,7 @@ import { APP_LIVE_MIN, type Mem } from './appMemory.js'
 import { mentions, openContext, openFiles, openOverlaps, recentMerged } from './centralOpen.js'
 
 const DAY = 86_400_000
-const ABOUT_FILE = fileURLToPath(new URL('../../web/src/about/agents/background-work.md', import.meta.url))
+const ABOUT_FILE = fileURLToPath(new URL('../../../docs/about/agents/background-work.md', import.meta.url))
 
 describe('열기 전 겹침과 첫 지시', () => {
   const dirs: string[] = []
@@ -33,8 +33,8 @@ describe('열기 전 겹침과 첫 지시', () => {
     put('apps/web/src/B.tsx', 'b2')
     run(['add', 'apps/web/src/A.tsx'])
     run(['commit', '-q', '-m', 'A 고침 (#12)'])
-    fs.mkdirSync(path.join(root, 'apps/web/src/about/agents'), { recursive: true })
-    fs.copyFileSync(ABOUT_FILE, path.join(root, 'apps/web/src/about/agents/background-work.md'))
+    fs.mkdirSync(path.join(root, 'docs/about/agents'), { recursive: true })
+    fs.copyFileSync(ABOUT_FILE, path.join(root, 'docs/about/agents/background-work.md'))
     return root
   }
 

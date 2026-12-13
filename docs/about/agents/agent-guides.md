@@ -107,7 +107,7 @@ mcp: [rules]
 - **보고 양식은 사용자 원칙 파일(`rules/report.md`)을 정본으로 두고, 사용자 스킬 `report`로 쓴다.** (2026-12-04)
   - 까닭: 보고 양식은 이 저장소 밖의 일에도 쓰고, 사용자 원칙은 모든 에이전트에게 간다.
   - 출처: 사용자 승인(12/4 할 일 25 설계도).
-- **보호 영역의 목록은 개발 원칙 「허락 없이 고치지 않는 것」 하나다. `pnpm agent:guide`가 그 목록으로 Claude Code 묻기 규칙(`.claude/settings.json`의 `permissions.ask`)을 만들고, CI `protected`가 보호 경로를 고친 PR에 `허락:` 줄을 요구한다.** (2026-12-04)
+- **보호 영역의 목록은 개발 원칙 「Never changed without permission」(허락 없이 고치지 않는 것) 하나다. `pnpm agent:guide`가 그 목록으로 Claude Code 묻기 규칙(`.claude/settings.json`의 `permissions.ask`)을 만들고, CI `protected`가 보호 경로를 고친 PR에 `허락:` 줄을 요구한다.** (2026-12-04)
   - 까닭: 보호 영역과 그 목록은 같은 개념이라 정본을 하나로 두고, 글보다 도구가 기계적으로 묻게 한다. Codex에는 경로마다 묻는 기능이 없어(12/4 공식 문서) CI 검사만 걸린다.
   - 다시 볼 때: D에서 앱 안 에이전트와 설정 화면이 같은 목록을 쓸 때.
   - 출처: 사용자 승인(12/4 C 설계도).

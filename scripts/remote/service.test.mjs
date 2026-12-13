@@ -201,6 +201,15 @@ describe('common.sh', { skip: noZsh }, () => {
     assert.ok(!r.stdout.includes('n20:' + path.join(r.root, 'n20')), r.stdout)
   })
 
+  it('use_node22: pnpm이 PATH에 없으면 node의 실제 폴더를 뒤에 더한다 (Homebrew node@22: bin에는 node 링크만 있음)', () => {
+    // keg/에 node와 pnpm, linked/에는 keg/node로 가는 링크만 둔다
+    const setup = 'mkdir -p "$HOME/linked" && ln -s "$HOME/keg/node" "$HOME/linked/node" && printf "#!/bin/sh\\n" > "$HOME/keg/pnpm" && chmod +x "$HOME/keg/pnpm"'
+    const r = runCommon(`${setup}; PATH="$HOME/linked:/usr/bin:/bin"; use_node22; echo "code=$? $(command -v pnpm)"; print -r -- $PATH`, { bins: { keg: 22 } })
+    const [first, second] = r.stdout.trim().split('\n')
+    assert.equal(first, `code=0 ${fs.realpathSync(path.join(r.root, 'keg'))}/pnpm`, r.stderr)
+    assert.ok(second?.startsWith(path.join(r.root, 'linked') + ':'), second)
+  })
+
   it('base_path는 사용자 PATH를 앞에 두고 Homebrew · 시스템 폴더를 한 번씩만 뒤에 붙인다', () => {
     const r = runCommon('base_path; print -r -- $PATH', { bins: { mine: 22 }, path: ['mine'] })
     const parts = r.stdout.trim().split(':')

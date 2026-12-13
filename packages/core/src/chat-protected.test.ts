@@ -34,5 +34,6 @@ describe('보호 목록 (12/4 D3)', () => {
     expect(() => protectedPaths('- **허락 없이 고치지 않는 것.**\n  - `apps/web/src`\n')).toThrow()
     expect(() => protectedPaths('- **허락 없이 고치지 않는 것.**\n  - 글만\n')).toThrow()
     expect(protectedPaths('- **허락 없이 고치지 않는 것.**\n  - `a/` · `b.md` · `baseHash`\n- 다음\n  - `c/`\n')).toEqual(['a/', 'b.md'])
+    expect(protectedPaths('- **Never changed without permission.**\n  - `a/` · `b.md`\n- Next\n  - `c/`\n')).toEqual(['a/', 'b.md'])
   })
 })
