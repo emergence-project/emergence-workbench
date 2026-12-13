@@ -7,6 +7,7 @@ import path from 'node:path'
 import { compileLibraryNote } from '../latex.js'
 import { listLibraryPreambles } from '../library.js'
 import { contentTypeOf, listMaterials } from '../materials.js'
+import { libraryBibEntries } from '../papers.js'
 import { createConcept, createPaper, findStudyAsset, libraryNoteFile, readLibraryNote, readStudy, writeLibraryNote } from '../libraryNotes.js'
 import { WorkbenchError, ConflictError } from '../workbench.js'
 import { setProjectConcept } from '../projectConcepts.js'
@@ -86,11 +87,12 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
     const st = typeof b.study === 'string' ? { path: b.study, ...readStudy(registry.studyPath, b.study) } : undefined
     return createConcept(registry.libraryPath, { title: typeof b.title === 'string' && b.title.trim() ? b.title : st?.title ?? '', study: st && { path: st.path, text: st.text }, format: b.format === 'tex' ? 'tex' : 'md' })
   })
-  /** 새 문헌노트 — 프로젝트 bib의 항목에서. 이미 있으면 그대로 */
+  /** 새 문헌노트 — 프로젝트 bib의 항목에서, 없으면 공유 라이브러리 references.bib에서 (12/12 시안 3판: 문헌 라이브러리에서 만든다). 이미 있으면 그대로 */
   app.post('/api/library/papers', replies(C.LibraryPaperCreated), async (req): Promise<C.LibraryPaperCreated> => {
     const { rid, key } = parseBody(C.NewLibraryPaperBody, req.body)
-    const wb = wbOf(rid)
-    const e = listMaterials(wb.root, wb.readResearch().sources).bib.find((x) => x.key === key)
+    const wb = rid ? wbOf(rid) : null
+    const e = (wb ? listMaterials(wb.root, wb.readResearch().sources).bib.find((x) => x.key === key) : undefined)
+      ?? libraryBibEntries(registry.libraryPath ?? undefined).find((x) => x.key === key)
     if (!e) throw new WorkbenchError(404, t(`bib에 없는 키: ${key}`, `Key not in bib: ${key}`))
     return createPaper(registry.libraryPath, e)
   })
