@@ -270,7 +270,8 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
           <TextButton sm data-ui="배치 기본으로" disabled={!layout} title={wide ? t('지금 보이는 배치(4칸 또는 넓은 화면 5칸)를 처음 모습으로', 'Back to the default for the layout on screen (4 columns or wide 5 columns)') : t('이 화면 종류의 배치를 처음 모습으로', 'Back to the default layout for this kind of screen')}
             onClick={() => { pending.current = null; if (save.current) clearTimeout(save.current); setDraft(null); onLayout(undefined) }}>{t('기본으로', 'Default')}</TextButton>
           <AddWidget hidden={hidden} cols={full} onAdd={(d) => { const { size, at } = shapeFor(d, full); commit(addWidget(list, { id: d.id, x: at?.x ?? 0, y: 0, w: size.w, h: size.h })) }} />
-          <Button sm primary data-ui="배치 끝내기" onClick={() => { flush(); setEditing(false) }}>{t('끝내기', 'Done')}</Button>
+          {/* 「완료」 (12/13 피드백): 배치는 바꿀 때마다 저장되므로 「저장」이 아니고, 고치기만 마친다 */}
+          <Button sm primary data-ui="배치 끝내기" onClick={() => { flush(); setEditing(false) }}>{t('완료', 'Done')}</Button>
         </> : canEdit && (
           <TextButton sm muted data-ui="배치 고치기" title={wide
             ? t('위젯을 옮기고 크기를 바꾸고 빼거나 더합니다. 같은 종류의 모든 화면에 함께 쓰이고, 4칸과 넓은 화면 5칸의 배치는 따로 남습니다', 'Move, resize, remove or add widgets. Applies to every screen of this kind; the 4-column and wide 5-column layouts are kept apart')

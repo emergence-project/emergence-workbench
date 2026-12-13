@@ -30,7 +30,8 @@
   - 12/13: 「이름 + 설명 + 값」 모양이 그대로인 19곳을 `SetRow`로 바꿨다(설정 화면 45장 바이트 같음). `ui`는 선택으로 했다(부위 이름이 없던 줄). 남은 15곳은 모양이 다르다: 이름 칸 없이 글만(백업 · 폰 주소 · 업데이트 내용), 이름 칸에 `style`(업데이트 파일 · 피드백), `ref`(구글 캘린더), 파일 줄(PDF 폴더), 기능 줄. 억지로 맞추지 않고 하나씩 본다.
 - [ ] 사이드바 머리줄: `rs-head` · `rs-name-t`(`frame.css`) 8곳.
 - [x] 띠 (12/13): `parts/Banner.tsx`를 만들어 손으로 짠 `.banner` 41곳을 모두 바꿨다. 오류 띠(danger) 가운데 `role="alert"`가 있는 곳과 없는 곳이 섞여 있던 것을 부품이 늘 붙이게 했고, 「닫기」를 손으로 붙이던 4곳은 `onClose`로. `parts.test.ts`가 `.banner`를 직접 쓰면 막는다. `styles/parts/banner.css`는 이름과 달리 알림 종 아래의 알림 배너다.
-- [ ] 창: `dialog` 15곳 · `overlay` 6곳 · `field` 25곳 · `error-text` 72곳(`dialogs.css`). `Dialog` 부품이 있는데도 직접 짠 창이 있다.
+- [~] 창: `dialog` 15곳 · `overlay` 6곳 · `field` 25곳 · `error-text` 72곳(`dialogs.css`). `Dialog` 부품이 있는데도 직접 짠 창이 있다.
+  - 12/13: 카드 창 둘(`CardEditDialog` · `CardImagePicker`)이 따로 짠 초점 처리(Tab 돌기 · 닫으면 연 곳으로 돌아가기)를 `parts/dialogFocus.ts`로 모으고, 기본 `Dialog`에도 넣었다(전에는 없었다). 창을 열 때 첫 칸으로 초점을 옮기는 것은 기본 창에 아직 넣지 않았다(화면 그림에 초점 테두리가 생겨 따로 본다). 남은 창 모양(검색 · 내보내기 · 그림 모음)은 생김이 달라 그대로.
 - [ ] 머리: `pane-head` 19곳 · `sec-head` 15곳.
 - [ ] 카드 조각: `kcard-title` 17곳(`cards.css`) · `kcard-top` 8곳(`agent-chats.css`)이 카드 부품 CSS(`styles/parts/card.css`) 밖에 있다.
 - 늘 쓰는 글 꾸밈(`muted` · `mono` · `sr-only` · `hidden` · `a`)은 기본 스타일로 두고 고치지 않는다.

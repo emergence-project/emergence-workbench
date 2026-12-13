@@ -17,6 +17,7 @@ import { openChangeFile } from './AgentChanges'
 import { InlineEdits } from './InlineEdits'
 import { RestoredLine, unchanged } from './AgentAskRestored'
 import { HeavyType } from './AgentAskHeavy'
+import { AutoDefaultLine } from './AgentAskAutoDefault'
 import { ReviewButton, ReviewCard } from './AgentReview'
 import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
@@ -183,6 +184,7 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
           ]}
           say={{ label: t('아니요, 다르게 하라고 말하기', 'No, tell it what to do instead'), placeholder: t('어떻게 하라고 할까요? (비워 두면 그냥 거절)', 'What should it do instead? (empty = just decline)'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
       )}
+      {!done && !it.heavy && !it.once && chat.agent === 'claude-code' && chat.rid !== CENTRAL_RID && <AutoDefaultLine />}
     </AskFrame>
   )
 }

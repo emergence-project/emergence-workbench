@@ -152,3 +152,32 @@ describe('새 설치에서 꺼진 실험은 흔적이 없다', () => {
     await app.close()
   })
 })
+
+// 새 설치의 Claude 시작 권한은 「묻기」 (2026-12-13 사용자 결정 「묻더라도 기본설정을 자동으로 바꾸는 것을 쉽게 해줘」).
+// 앱이 여는 대화(앱 고치기 · 피드백 처리 · 중앙의 하위 대화)는 그 전처럼 「자동」. 옛 설치(표식 없음)와 저장한 값은 그대로
+describe('새 설치의 시작 권한', () => {
+  it('새 설치는 기본 줄이 묻기, 앱 고치기 · 피드백 처리 · 하위 대화는 자동, Codex · Gemini는 그대로 묻기', () => {
+    const d = dir('agents-fresh')
+    markFirstRun(d)
+    const a = new Registry(d).agents
+    expect(a.per['claude-code'].trust).toBe('ask')
+    expect(a.kinds).toMatchObject({ base: { trust: 'ask' }, project: {}, record: {}, sub: { trust: 'auto' }, app: { trust: 'auto' }, feedback: { trust: 'auto', model: 'opus' }, screen: { trust: 'read' }, central: { model: 'opus' } })
+    expect([a.per.codex.trust, a.per.gemini.trust]).toEqual(['ask', 'ask'])
+  })
+  it('새 설치라도 저장한 Claude 시작 권한은 그대로 읽는다 (허락 카드에서 자동으로 바꾼 뒤)', () => {
+    const d = dir('agents-saved')
+    markFirstRun(d)
+    new Registry(d).setAgents({ per: { 'claude-code': { trust: 'auto' } }, kinds: { base: { trust: 'auto' } } })
+    const a = new Registry(d).agents
+    expect(a.per['claude-code'].trust).toBe('auto')
+    expect(a.kinds.base.trust).toBe('auto')
+  })
+  it('옛 설치(표식 없음)는 그 전 처음 값 「자동」 그대로 (업데이트로 묻기로 바뀌지 않는다)', () => {
+    const d = dir('agents-old')
+    fs.mkdirSync(d, { recursive: true })
+    fs.writeFileSync(path.join(d, 'config.yaml'), 'researches: []\n')
+    const a = new Registry(d).agents
+    expect(a.per['claude-code'].trust).toBe('auto')
+    expect(a.kinds.base.trust).toBe('auto')
+  })
+})

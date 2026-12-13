@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { buildApp } from './app.js'
 import { sampleAgentRunner } from './agentSample.js'
 import { sampleAppWork } from './appWorktree.js'
-import { tikzCachePath } from './figures.js'
+import { tikzCachePath, tikzSetup } from './figures.js'
 import { usePaperFetcher } from './paperAdd.js'
 import { Google, mockGoogleFetch, publicGoogleClient } from './google.js'
 import { CalendarFeeds, mockIcalFetch, SAMPLE_FEED_URL } from './calendarFeeds.js'
@@ -183,7 +183,7 @@ if (process.env.RW_SANDBOX === '1') {
     const figs = path.join(repoRoot, 'fixtures/sandbox-figures')
     cpSample(path.join(figs, 'library'), libFigures, { recursive: true })
     cpSample(path.join(figs, 'project'), path.join(research, 'workbench', 'figures'), { recursive: true })
-    const cache = tikzCachePath(configDir, path.join(libFigures, 'single-country.tikz'))
+    const cache = tikzCachePath(configDir, path.join(libFigures, 'single-country.tikz'), tikzSetup(library, registry.engine))
     fs.mkdirSync(path.dirname(cache), { recursive: true })
     cpSample(path.join(figs, 'single-country.cache.svg'), cache)
   }
@@ -194,7 +194,7 @@ if (process.env.RW_SANDBOX === '1') {
       fs.cpSync(library, classified, { recursive: true })
       cpSample(path.join(repoRoot, 'fixtures/subjects/library'), classified, { recursive: true })
     }
-    const cache = tikzCachePath(configDir, path.join(classified, 'figures/single-country.tikz'))
+    const cache = tikzCachePath(configDir, path.join(classified, 'figures/single-country.tikz'), tikzSetup(classified, registry.engine))
     if (!fs.existsSync(cache)) { fs.mkdirSync(path.dirname(cache), { recursive: true }); cpSample(path.join(repoRoot, 'fixtures/sandbox-figures/single-country.cache.svg'), cache) }
     registry.setLibrary(classified)
   }

@@ -21,8 +21,8 @@ describe('절 링크', () => {
 describe('개념노트 제목', () => {
   const note = (locked: boolean) => ({ id: 'euler', hash: 'h', body: '', meta: { title: 'Euler characteristic', aliases: [], subjects: [], locked, sources: [], related: [], sourcesUnsorted: [] } }) as unknown as ConceptMd
   it('잠기지 않은 노트는 눌러 고칠 수 있고, 잠긴 노트 · 바쁠 때는 글만 보인다', () => {
-    expect(renderToStaticMarkup(<ConceptTitle id="euler" note={note(false)} disabled={false} onRenamed={() => {}} />)).toContain('cn-title-edit')
-    expect(renderToStaticMarkup(<ConceptTitle id="euler" note={note(true)} disabled={false} onRenamed={() => {}} />)).not.toContain('cn-title-edit')
-    expect(renderToStaticMarkup(<ConceptTitle id="euler" note={note(false)} disabled onRenamed={() => {}} />)).not.toContain('cn-title-edit')
+    expect(renderToStaticMarkup(<ConceptTitle note={note(false)} disabled={false} rename={async () => true} />)).toContain('cn-title-edit')
+    expect(renderToStaticMarkup(<ConceptTitle note={note(true)} disabled={false} rename={async () => true} />)).not.toContain('cn-title-edit')
+    expect(renderToStaticMarkup(<ConceptTitle note={note(false)} disabled rename={async () => true} />)).not.toContain('cn-title-edit')
   })
 })

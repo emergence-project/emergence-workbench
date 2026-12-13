@@ -31,9 +31,10 @@ export const SetupView = z.object({
    */
   /**
    * 공용 라이브러리 (10/21 맥미니: 받아 둔 research-library를 앱이 몰랐고 화면에서 정할 곳도 없었다).
-   * path = 지금 정한 폴더, suggest = 정하지 않았을 때 다른 컴퓨터가 쓰는 라이브러리와 이름이 같은, 이 컴퓨터에 받아 둔 폴더
+   * path = 지금 정한 폴더, suggest = 정하지 않았을 때 다른 컴퓨터가 쓰는 라이브러리와 이름이 같은, 이 컴퓨터에 받아 둔 폴더,
+   * create = 정하지 않았을 때 「라이브러리 만들기」(12/12)가 만들 자리(~로 줄임). 만들 수 없는 경로 · 예제 모드면 null
    */
-  library: z.object({ path: z.string().nullable(), suggest: z.string().nullable() }).strict(),
+  library: z.object({ path: z.string().nullable(), suggest: z.string().nullable(), create: z.string().nullable() }).strict(),
   /** scripts/install.sh가 한 일. 설치 파일로 깐 앱이면 null (설치 명령이 없다) */
   install: z.object({ app: z.boolean(), dock: z.boolean(), service: z.boolean(), command: z.string() }).strict().nullable(),
   /**

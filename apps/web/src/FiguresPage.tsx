@@ -20,7 +20,7 @@ import { eulReul, plural, revealLabel, t } from './i18n'
 import { askConfirm } from './askText'
 import { useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
-import { LibraryLink } from './LibraryLink'
+import { NoLibraryActions } from './LibraryLink'
 import { SideTabs } from './SectionToc'
 import { draftMap, markTyped } from './unsent'
 import { InfoOrAgent } from './AgentSide'
@@ -273,7 +273,7 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
           {!data && (error
             ? <Empty className="fg-empty">{t('그림 목록을 읽지 못했습니다', 'Could not read the figure list')}: {error} <Button sm onClick={forgetFigures}>{t('다시 읽기', 'Reload')}</Button></Empty>
             : <Empty className="fg-empty">{t('불러오는 중…', 'Loading…')}</Empty>)}
-          {data && !data.library && <Banner>{t('공용 라이브러리 폴더가 아직 없어 프로젝트 전용 그림만 보입니다. ', 'No shared library folder yet, so only project figures show. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</Banner>}
+          {data && !data.library && <Banner>{t('공용 라이브러리 폴더가 아직 없어 프로젝트 전용 그림만 보입니다. ', 'No shared library folder yet, so only project figures show. ')}<NoLibraryActions /></Banner>}
           {data && (view === 'cards'
             ? (
               <CardGrid min="190px" className="fg-cards">

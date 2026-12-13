@@ -349,6 +349,15 @@ export const DEFAULT_SCREENS = [
   // 달력 이름 수정 창 (11/30): 달력 줄의 연필. 주소는 그대로
   ['settings-google-calendar-rename', '#/account', '달력 이름 수정 창', '달력 이름 수정'],
   ['latex', '#/settings/latex', '서식 카드'],
+  // 설정 › LaTeX 맨 위 「TeX」 절 (명세 84, 12/12 고친 시안): 설치된 패키지 목록 · TeX 없음(TinyTeX 설치). shots.mjs가 /api/tex · /api/tex/packages 답을 지어낸 것으로 바꾼다 (tex.mjs)
+  ['latex-tex-packages', '#/settings/latex', 'TeX 설치된 패키지'],
+  ['latex-tex-none', '#/settings/latex', 'TeX'],
+  // 서식 설정 맨 위의 묻는 줄: PRB 카드를 눌러 연다. 누락 있음 · 그 자리에서 설치 중 · 관리자 권한 필요(MacTeX)면 터미널 명령
+  ['latex-tex-ask', '#/settings/latex', 'TeX 설치 묻기', '[data-ui="서식 카드"][data-ui-item="prb"]'],
+  ['latex-tex-installing', '#/settings/latex', 'TeX 설치 진행', '[data-ui="서식 카드"][data-ui-item="prb"]'],
+  ['latex-tex-admin', '#/settings/latex', 'TeX 관리자 명령', '[data-ui="서식 카드"][data-ui-item="prb"]'],
+  // 계정 › TeX 줄 (명세 84): 요약(설치된 패키지 수)과 설정 › LaTeX로 가는 링크만
+  ['settings-account-tex', '#/account', 'TeX'],
   // 설정 › 에이전트는 하위 쪽 넷 (12/1 시안 「에이전트 설정 탭 넷」): 계정과 기기관리 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결. 옛 주소 #/settings/agents는 계정으로 열린다
   // 계정과 기기관리 › 기기별 계정: 제목 줄의 기기 고르기 + 고른 기기의 표(계정 | 한도 | 역할 | 관리, 12/8), 줄 하나 = 그 기기의 계정 하나 (예제는 server.ts가 Pro · 콘솔 계정을 넣는다)
   ['settings-claude-accounts', '#/settings/agents/accounts', '기기별 계정'],
@@ -500,7 +509,7 @@ export const DEFAULT_SCREENS = [
   // 그림 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 프로젝트 그림의 마지막 커밋(쓴 날짜 · 누가)이 보인다
   ['figure-info-changed', '#/figures/open/{rid}%2Fwheel.svg', '그림 정보'],
   // 노트 이력 (12/1 이력 카드): 정보 칸의 시계를 켜고 둘째 커밋(나와 에이전트가 두 절을 고침)을 고른 모습. 예제 노트를 이때 세 번 고쳐 커밋한다(changes.mjs)
-  ['note-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 이력"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]', '+이력 보기', '[data-ui="노트 이력"] [data-ui="이력 커밋"] >> nth=1']],
+  ['note-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 이력"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]', '+정보 칸 더 보기', '+이력 보기', '[data-ui="노트 이력"] [data-ui="이력 커밋"] >> nth=1']],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패

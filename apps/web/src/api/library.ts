@@ -22,6 +22,6 @@ export const libraryCalls = {
   libraryPdfUrl: (kind: LibraryKind, id: string, version: number) => `/api/library/notes/${kind}/${enc(id)}/pdf?v=${version}`,
   /** 프로젝트 전체를 개념노트에 잇거나 끊는다 (research.yaml의 concepts:) */
   linkConcept: (rid: string, id: string, on: boolean) => req(`/api/researches/${enc(rid)}/concepts`, send('POST', { id, on })).then((r) => json<ProjectConcepts>(r)),
-  createPaper: (rid: string, key: string) => req('/api/library/papers', send('POST', { rid, key })).then((r) => json<LibraryPaperCreated>(r)),
+  createPaper: (rid: string | null, key: string) => req('/api/library/papers', send('POST', rid ? { rid, key } : { key })).then((r) => json<LibraryPaperCreated>(r)),
   studyNote: (path: string) => req(`/api/study/note?path=${enc(path)}`).then((r) => json<StudyText>(r)),
 }

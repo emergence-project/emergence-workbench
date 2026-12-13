@@ -14,7 +14,7 @@ import { readPaper } from './PaperRead'
 import { relativeTime } from './format'
 import { go, type Route } from './router'
 import { plural, t } from './i18n'
-import { LibraryLink } from './LibraryLink'
+import { NoLibraryActions } from './LibraryLink'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
 import { WidgetGrid } from './parts/WidgetGrid'
@@ -114,7 +114,7 @@ export function PapersHome({ info, rightOpen, onSaved, layout, onLayout }: { inf
   })
   return (
     <Home ui="논문 첫 화면" rightOpen={rightOpen} onSaved={onSaved}
-      banners={<>{countError(error)}{b && !b.library && <Banner>{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<LibraryLink />{t('에서 폴더를 정해 주세요.', ' is where you set it.')}</Banner>}</>}
+      banners={<>{countError(error)}{b && !b.library && <Banner>{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<NoLibraryActions /></Banner>}</>}
       grid={<WidgetGrid defs={defs} layout={layout} onLayout={onLayout} ui="논문 첫 화면 위젯" />}
       side={<LibraryStorage info={info} section="papers" git={b ? t(`논문 ${b.total}편`, plural(b.total, 'paper')) : undefined} icloud={clouds('icloud')} drive={clouds('drive')} />} />
   )
@@ -250,7 +250,9 @@ export function FiguresHome({ info, rightOpen, onSaved, layout, onLayout }: { in
     unused: () => <UnusedFigures b={b} />,
   })
   return (
-    <Home ui="그림 첫 화면" rightOpen={rightOpen} onSaved={onSaved} banners={countError(error)}
+    <Home ui="그림 첫 화면" rightOpen={rightOpen} onSaved={onSaved}
+      // 논문 첫 화면 · 그림 목록과 같은 띠: 공용 라이브러리 폴더가 없으면 프로젝트 전용 그림만 보인다 (#1240)
+      banners={<>{countError(error)}{info && !info.path && <Banner>{t('공용 라이브러리 폴더가 아직 없어 프로젝트 전용 그림만 보입니다. ', 'No shared library folder yet, so only project figures show. ')}<NoLibraryActions /></Banner>}</>}
       grid={<WidgetGrid defs={defs} layout={layout} onLayout={onLayout} ui="그림 첫 화면 위젯" />}
       side={<LibraryStorage info={info} section="figures" git={b ? t(`공용 그림 ${b.store.library}`, `Shared figures ${b.store.library}`) : undefined}
         gitMore={b && b.store.inProjects > 0 && <StoreLine title={t('프로젝트 전용 그림은 각 연구 저장소의 workbench/figures/에 있습니다', "Project figures are in each project repository's workbench/figures/")}>{t(`프로젝트 ${b.store.projects}곳 · ${b.store.inProjects}개`, `${plural(b.store.projects, 'project')} · ${b.store.inProjects}`)}</StoreLine>}

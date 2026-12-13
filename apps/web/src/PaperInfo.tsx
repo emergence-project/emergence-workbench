@@ -4,7 +4,8 @@ import { PdfElsewhere } from './PdfElsewhere'
 import { SubjectNames, SubjectPicker, useSubjects } from './SubjectPicker'
 import { subjectsApi } from './api/subjects'
 import { useEffect, useState } from 'react'
-import { papersApi, type ArxivCandidate, type PaperRow } from './api'
+import { api, papersApi, type ArxivCandidate, type PaperRow } from './api'
+import { go } from './router'
 import { BasicInfo, InfoActs, InfoFacts, lastChangeText, useLastChange } from './DocInfo'
 import { Icon } from './icons'
 import { openPdf, type Ctx } from './PaperTable'
@@ -142,6 +143,18 @@ export function PaperInfo({ paper, projects, ctx, opened, editing = false, onSav
       : <span className="muted">{t('없음', 'None')}</span>}
     {pdfActs.length > 0 && <InfoActs>{pdfActs}</InfoActs>}
   </>
+  // 문헌노트 (12/12 시안 3판): 문헌 라이브러리에서 만든다. 문헌노트 화면은 프로젝트 안에서 열리므로 이 논문의 프로젝트(없으면 첫 프로젝트)에서 연다
+  const home = paper.projects[0] ?? projects[0]?.id
+  const [making, setMaking] = useState(false)
+  const openNote = (id: string) => { if (home) go({ page: 'paper', rid: home, id }) }
+  const makeNote = () => {
+    setMaking(true)
+    api.createPaper(null, paper.key).then((r) => { if (r.created) onSaved(t('문헌노트를 만들었습니다', 'Created the literature note')); announce(); openNote(r.id) })
+      .catch((err: Error) => onSaved(err.message)).finally(() => setMaking(false))
+  }
+  const note = paper.note
+    ? (home ? <TextButton onClick={() => openNote(paper.note!)}>{t('열기', 'Open')}</TextButton> : <span className="muted">{t('있음', 'Yes')}</span>)
+    : <Button sm disabled={making} title={t('요약 · 핵심 주장 · 방법 · 질문 틀로 공유 라이브러리에 만듭니다', 'Creates it in the shared library with summary, key claims, method and questions')} onClick={makeNote}>{making ? t('만드는 중', 'Creating') : t('＋ 만들기', '＋ Create')}</Button>
   const subjectIds = tree?.enabled ? (paper.subjects ?? []).filter((id) => tree.items.some((s) => s.id === id)) : []
   const subjects = !tree?.enabled ? undefined
     : editing ? <SubjectPicker key={paper.key} tree={tree} value={paper.subjects ?? []} onChange={async (ids) => {
@@ -186,6 +199,7 @@ export function PaperInfo({ paper, projects, ctx, opened, editing = false, onSav
       <InfoFacts label={t('연결', 'Connections')} ui="연결" rows={[
         ['분류', t('분류', 'Subject'), subjects],
         ['프로젝트', t('프로젝트', 'Projects'), (editing || paper.projects.length > 0) && chips],
+        ['문헌노트', t('문헌노트', 'Literature note'), note],
         ['기록', t('기록', 'Records'), paper.comments > 0 && t(`${paper.comments}개${paper.waiting ? ` · 답 기다리는 질문 ${paper.waiting}` : ''}`, `${paper.comments}${paper.waiting ? ` · questions awaiting answers ${paper.waiting}` : ''}`)],
       ]} />
     </div>
