@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Icon } from '../icons'
 import { t } from '../i18n'
 import { useDismiss } from '../useDismiss'
+import { createPortal } from 'react-dom'
 import { menuPlace, type Anchor, type MenuPlace } from '../menuPlace'
 import { Select } from './Select'
 import { IconButton } from './Button'
@@ -119,7 +120,7 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
     fitted.current = true
     setAt(menuPlace(anchor.current, { width: m.offsetWidth, height: m.scrollHeight }, viewSize(), { align, up }))
   }, [at, align, up])
-  useDismiss(at !== null, box, close)
+  useDismiss(at !== null, box, close, menuEl)
   useEffect(() => {
     if (!at) return
     // 목록이 굴러 버튼이 움직이면 버튼과 메뉴가 어긋나니 닫는다. 버튼이 그대로면(고른 값으로 아래 목록만 줄어든 때 등) 열어 둔다
@@ -143,11 +144,12 @@ export function MoreMenu({ items, icon = Icon.more, tip = t('더 보기', 'More'
     {chip
       ? <button type="button" className={`pop-chip${chip.className ? ` ${chip.className}` : ''}${at || on ? ' on' : ''}`} data-ui={ui} title={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{chip.label}<span className="pop-chip-caret" aria-hidden>{Icon.caret}</span></button>
       : <IconButton type="button" sm={small} on={!!at || on} className="tip-end" data-ui={ui} data-tip={tip} aria-label={tip} aria-haspopup="menu" aria-expanded={at !== null} disabled={disabled} onClick={toggle}>{icon}</IconButton>}
-    {at && <div className={`menu more-menu-pop${pop ? ' pop-menu' : ''}`} role="menu" data-ui="더 보기 항목" ref={menuEl} style={{ ...at, overflowY: at.maxHeight === undefined ? undefined : 'auto' }}>
+    {/* 메뉴는 body에 띄운다 (12/14 피드백 23:49): 맥 앱(WKWebView)은 sticky 머리줄 안의 fixed 메뉴를 사이드바 폭으로 잘라, 긴 이름이 든 메뉴의 왼쪽이 레일 밑에 가렸다 */}
+    {at && createPortal(<div className={`menu more-menu-pop${pop ? ' pop-menu' : ''}`} role="menu" data-ui="더 보기 항목" ref={menuEl} style={{ ...at, overflowY: at.maxHeight === undefined ? undefined : 'auto' }}>
       {title && <div className="pop-menu-title">{title}</div>}
       {runs(items).map((run) => run.radio
         ? <div key={`group:${run.radio.group}`} role="group" aria-label={run.radio.group} data-ui={run.radio.ui}>{run.items.map((it) => row(it, close, pop))}</div>
         : run.items.map((it) => row(it, close, pop)))}
-    </div>}
+    </div>, document.body)}
   </span>
 }
