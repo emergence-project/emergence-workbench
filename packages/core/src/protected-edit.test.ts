@@ -11,7 +11,7 @@ describe('보호 목록 고치기 (할 일 33)', () => {
     expect(paths().flat()).toEqual(protectedPaths(md))
     expect(editProtected(md, paths())).toBe(md)
   })
-  it('정본(한국어만)의 그 줄만 바꾸고 다른 줄은 그대로 둔다', () => {
+  it('정본(영어만, 12/12)의 그 줄만 바꾸고 다른 줄은 그대로 둔다', () => {
     const g = paths()
     g[1]!.push('test-only/x.md')
     const out = editProtected(md, g)
@@ -21,8 +21,11 @@ describe('보호 목록 고치기 (할 일 33)', () => {
     expect(protectedGroups(md).every((x) => x.en === x.ko)).toBe(true)
   })
   it('영어 줄이 있으면 한국어와 함께 바꾼다', () => {
-    const both = `${md.trimEnd()}\n<!-- en -->\n${md.replace('- **허락 없이 고치지 않는 것.**', '- **Never changed without permission.**').replace(/: `/g, ' (en): `')}`
+    // 정본은 영어뿐이다(12/12): 한국어 머리줄 · 설명을 앞에 붙인 소개 절 꼴(한국어 위, <!-- en --> 아래 영어)을 만든다
+    const ko = md.replace('- **Never changed without permission.**', '- **허락 없이 고치지 않는 것.**').replace(/: `/g, ' (ko): `')
+    const both = `${ko.trimEnd()}\n<!-- en -->\n${md.replace(/: `/g, ' (en): `')}`
     const g = protectedGroups(both).map((x) => [...x.paths])
+    expect(protectedGroups(both)[0]!.ko).toMatch(/\(ko\)$/)
     expect(protectedGroups(both)[0]!.en).toMatch(/\(en\)$/)
     g[1]!.push('test-only/x.md')
     expect(editProtected(both, g).split('`test-only/x.md`').length - 1).toBe(2)

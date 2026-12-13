@@ -6,22 +6,23 @@
 #   zsh scripts/make-desktop.sh --standalone   (이 맥의 칩에 맞춰 만든다)
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
+source "${${(%):-%x}:A:h}/common.sh"  # say: 화면 말이 한국어면 한국어, 아니면 영어
 APP="$HOME/Applications/Emergence Workbench.app"
 STANDALONE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --standalone) STANDALONE=1 ;;
-    *) echo "사용법: make-desktop.sh [--standalone]"; exit 1 ;;
+    *) say "사용법: make-desktop.sh [--standalone]" "Usage: make-desktop.sh [--standalone]"; exit 1 ;;
   esac
   shift
 done
 export PATH="$HOME/.cargo/bin:$PATH"
-command -v cargo >/dev/null || { echo "cargo가 없습니다. Rust(https://rustup.rs)를 깐 뒤 다시 실행하세요."; exit 1; }
+command -v cargo >/dev/null || { say "cargo가 없습니다. Rust(https://rustup.rs)를 깐 뒤 다시 실행하세요." "cargo was not found. Install Rust (https://rustup.rs), then run this again."; exit 1; }
 TAURI=(npx -y @tauri-apps/cli@2.12.4)
 
 CONFIG=()
 if [ $STANDALONE = 1 ]; then
-  echo "서버 묶기…"
+  say "서버 묶기…" "Bundling the server…"
   node "$REPO/scripts/bundle-app.mjs"
   CONFIG=(--config tauri.standalone.conf.json)
 fi
@@ -31,14 +32,14 @@ cd "$REPO/desktop/src-tauri"
 # 아이콘 · 컴파일의 긴 출력은 기록 파일에만 두고, 실패하면 끝부분만 보인다
 LOG="$REPO/desktop/src-tauri/target/make-desktop.log"
 mkdir -p "${LOG:h}"
-echo "창 빌드 중… (처음은 몇 분, 기록: $LOG)"
+say "창 빌드 중… (처음은 몇 분, 기록: $LOG)" "Building the window… (a few minutes the first time, log: $LOG)"
 { "${TAURI[@]}" icon "$REPO/scripts/app-icon.svg" && "${TAURI[@]}" build --bundles app "${CONFIG[@]}"; } >"$LOG" 2>&1 \
-  || { tail -n 30 "$LOG"; echo "창을 빌드하지 못했습니다. 기록: $LOG"; exit 1; }
+  || { tail -n 30 "$LOG"; say "창을 빌드하지 못했습니다. 기록: $LOG" "Could not build the window. Log: $LOG"; exit 1; }
 BUILT="$REPO/desktop/src-tauri/target/release/bundle/macos/Emergence Workbench.app"
-[ -d "$BUILT" ] || { echo "빌드한 앱이 없습니다: $BUILT"; exit 1; }
+[ -d "$BUILT" ] || { say "빌드한 앱이 없습니다: $BUILT" "The built app is missing: $BUILT"; exit 1; }
 if [ $STANDALONE = 1 ]; then
-  echo "만듦: $BUILT (서버를 품은 앱, $(du -sh "$BUILT" | cut -f1))"
-  echo "이 맥에 서비스가 등록돼 있으면 앱은 그 서비스를 씁니다. 묶은 서버를 보려면 서비스가 없는 계정이나 맥에서 여세요."
+  say "만듦: $BUILT (서버를 품은 앱, $(du -sh "$BUILT" | cut -f1))" "Made: $BUILT (app with its own server, $(du -sh "$BUILT" | cut -f1))"
+  say "이 맥에 서비스가 등록돼 있으면 앱은 그 서비스를 씁니다. 묶은 서버를 보려면 서비스가 없는 계정이나 맥에서 여세요." "If this Mac has the service registered, the app uses it. To try the bundled server, open it on an account or Mac without the service."
   exit 0
 fi
 
@@ -53,5 +54,5 @@ LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchSe
 linked=""
 for f in "$HOME/Desktop"/*(N@); do [ "$(readlink "$f")" = "$APP" ] && linked="$f"; done
 [ -n "$linked" ] || { linked="$HOME/Desktop/Emergence Workbench"; ln -sfn "$APP" "$linked"; }
-echo "만듦: $APP (Tauri 창)"
-echo "바로가기: $linked"
+say "만듦: $APP (Tauri 창)" "Made: $APP (Tauri window)"
+say "바로가기: $linked" "Shortcut: $linked"
