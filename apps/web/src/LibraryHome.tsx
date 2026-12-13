@@ -250,7 +250,9 @@ export function FiguresHome({ info, rightOpen, onSaved, layout, onLayout }: { in
     unused: () => <UnusedFigures b={b} />,
   })
   return (
-    <Home ui="그림 첫 화면" rightOpen={rightOpen} onSaved={onSaved} banners={countError(error)}
+    <Home ui="그림 첫 화면" rightOpen={rightOpen} onSaved={onSaved}
+      // 논문 첫 화면 · 그림 목록과 같은 띠: 공용 라이브러리 폴더가 없으면 프로젝트 전용 그림만 보인다 (#1240)
+      banners={<>{countError(error)}{info && !info.path && <Banner>{t('공용 라이브러리 폴더가 아직 없어 프로젝트 전용 그림만 보입니다. ', 'No shared library folder yet, so only project figures show. ')}<NoLibraryActions /></Banner>}</>}
       grid={<WidgetGrid defs={defs} layout={layout} onLayout={onLayout} ui="그림 첫 화면 위젯" />}
       side={<LibraryStorage info={info} section="figures" git={b ? t(`공용 그림 ${b.store.library}`, `Shared figures ${b.store.library}`) : undefined}
         gitMore={b && b.store.inProjects > 0 && <StoreLine title={t('프로젝트 전용 그림은 각 연구 저장소의 workbench/figures/에 있습니다', "Project figures are in each project repository's workbench/figures/")}>{t(`프로젝트 ${b.store.projects}곳 · ${b.store.inProjects}개`, `${plural(b.store.projects, 'project')} · ${b.store.inProjects}`)}</StoreLine>}
