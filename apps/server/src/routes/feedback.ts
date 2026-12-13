@@ -7,7 +7,7 @@ import path from 'node:path'
 import { addFeedbackComment, appendFeedback, editFeedback, editFeedbackNote, feedbackAccount, feedbackStatusError, listAllFeedback, listFeedback, publishFeedback, PublishError, setFeedbackReview, unpublishedFeedback } from '../feedback.js'
 import { feedbackVerdictError } from '../feedbackVerdict.js'
 import { WorkbenchError, assertRealInside } from '../workbench.js'
-import { commitChecker } from '../commitsInApp.js'
+import { commitChecker, prChecker } from '../commitsInApp.js'
 import { appIssuesUrl } from '../appupdate.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
@@ -15,11 +15,10 @@ import { syncDelayMs } from '../syncTiming.js'
 import { repeat } from '../scheduler.js'
 import { readFeedbackCloud, writeFeedbackCloud } from '../feedbackCloud.js'
 import { CLAIM_TTL_MS, isLiveClaim, lastTouched, readClaims, releaseClaims } from '../feedbackClaims.js'
-import { exportFeedback, importFeedback } from '../feedbackBundle.js'
+import { exportFeedback, importFeedback, senderId } from '../feedbackBundle.js'
 import { MOCKUP_FILE, mockupType } from '../feedbackMockups.js'
 import { reportEditNote } from '../feedbackSpec.js'
 import { feedbackBucket } from '@rw/core'
-import { grantRelayConsent, relayConsented, relayStatus, sendToRelay, senderId } from '../feedbackRelay.js'
 import { revealInFinder } from '../materials.js'
 import { repoInfo } from '../gitsync.js'
 import os from 'node:os'
@@ -52,32 +51,10 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
   // 피드백을 남기면 잠시 뒤 저절로 올린다. 여러 개를 이어 남기면 마지막 것 뒤에 한 번만 올린다
   let autoTimer: NodeJS.Timeout | null = null
   let lastAuto: { at: number; error: string | null } | null = null
-  // 중계 서버로 바로 보내기 (11/8): 개인 저장소 없이 쓰는 앱. 한 번에 하나씩
-  // 보내는 이름: 계정의 내 이름, 없으면 로그인한 GitHub 계정의 이름이나 아이디, 그것도 없으면 이 컴퓨터 사용자 이름(윈도우는 흔히 USER) (11/9)
+  // 피드백 파일의 보내는 이름: 계정의 내 이름, 없으면 로그인한 GitHub 계정의 이름이나 아이디, 그것도 없으면 이 컴퓨터 사용자 이름(윈도우는 흔히 USER) (11/9)
   const named = () => ctx.registry.authors[0]?.name || ctx.account.account?.name || ctx.account.account?.login || ''
   const sender = () => named() || os.userInfo().username
-  let relaying: Promise<unknown> = Promise.resolve()
-  const relayOnce = () => {
-    const run = relaying.catch(() => undefined).then(() => sendToRelay(opts.feedbackDir!, ctx.registry.configDir, sender(), opts.feedbackRelay!))
-    relaying = run
-    return run
-  }
-  let relayTimer: NodeJS.Timeout | null = null
-  // 저절로 보낼지 (배포 계약 4: 관리자에게 가는 것은 사용자가 켠 뒤에만): 중계가 있고, 사용자가 「관리자에게 보내기」를 한 번 눌렀고,
-  // 설정 › 동기화의 기록 올리기가 수동이 아닐 때. 보내는 타이머와 화면 · 검사가 보는 relay.auto가 이 하나를 쓴다
-  const relayDelay = (): number | null => {
-    if (!opts.feedbackDir || !opts.feedbackRelay || !relayConsented(ctx.registry.configDir)) return null
-    return syncDelayMs(ctx.registry, 'publish', opts.feedbackAutoPublishMs)
-  }
-  const scheduleRelay = () => {
-    const delay = relayDelay()
-    if (delay === null) return
-    if (relayTimer) clearTimeout(relayTimer)
-    // 기다리는 사이 수동으로 바꿨으면 보내지 않는다
-    relayTimer = setTimeout(() => { relayTimer = null; if (relayDelay() === null) return; relayOnce().catch((e) => app.log.warn({ err: e }, '피드백 바로 보내기 실패')) }, delay)
-  }
   const scheduleAutoPublish = () => {
-    scheduleRelay()
     // 설정 › 동기화의 올리기 칸 (10/19): 수동이면 저절로 올리지 않는다
     const delay = syncDelayMs(ctx.registry, 'publish', opts.feedbackAutoPublishMs)
     if (!opts.feedbackDir || !opts.feedbackPublish || delay === null) return
@@ -122,7 +99,7 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     if (pushError && lastPull && !lastPull.error) lastPull = { ...lastPull, error: pushError }
     return personalNow()
   })
-  app.addHook('onClose', async () => { if (autoTimer) clearTimeout(autoTimer); if (relayTimer) clearTimeout(relayTimer) })
+  app.addHook('onClose', async () => { if (autoTimer) clearTimeout(autoTimer) })
 
   app.get('/api/feedback/unpublished', replies(C.UnpublishedFiles), async (): Promise<C.UnpublishedFiles> => (opts.feedbackDir && opts.feedbackPublish ? unpublishedFeedback(opts.feedbackDir) : { files: [], count: 0 }))
 
@@ -140,11 +117,12 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     autoPublish: !!opts.feedbackDir && !!opts.feedbackPublish && opts.feedbackAutoPublishMs !== undefined,
     delay: (() => { const d = syncDelayMs(ctx.registry, 'publish', opts.feedbackAutoPublishMs); return d === null ? null : Math.round(d / 1000) })(),
     lastAutoPublish: lastAuto,
-    relay: opts.feedbackDir && opts.feedbackRelay ? { ...relayStatus(opts.feedbackDir, ctx.registry.configDir, { from: sender(), named: !!named() }), auto: relayDelay() !== null } : null,
     entries: opts.feedbackDir ? listFeedback(opts.feedbackDir) : [],
   }))
 
   const inApp = repo ? commitChecker(repo.root, () => repo.running) : null
+  // 처리 기록의 commit이 "#1275"처럼 PR 번호뿐이면(클라우드 · 앱 밖 처리) 합친 커밋 제목의 「(#n)」으로 본다 (12/13 피드백 14:03 댓글 「✓가 안 붙음」)
+  const prInApp = repo ? prChecker(repo.root, () => repo.running) : null
   let account: Promise<string | null> | null = null
   app.get('/api/feedback/all', replies(C.FeedbackAll), async (): Promise<C.FeedbackAll> => {
     syncSoon()
@@ -152,7 +130,9 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     if (inApp) {
       await Promise.all(entries.map(async (e) => {
         if (!e.status?.commit) return
-        const v = await inApp(e.status.commit)
+        const c = e.status.commit
+        const prs = [...c.matchAll(/#(\d+)/g)].map((m) => Number(m[1]))
+        const v = (await inApp(c)) ?? (prs.length && prInApp ? await allIn(prs, prInApp) : undefined)
         if (v !== undefined) e.inApp = v
       }))
     }
@@ -202,12 +182,6 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     const r = exportFeedback(opts.feedbackDir, sender(), undefined, undefined, senderId(ctx.registry.configDir))
     if (!opts.sandbox && !process.env.VITEST) void revealInFinder(r.file)
     return r
-  })
-  /** 관리자에게 바로 보내기 (11/8): 버튼. 누르면 동의로 적고, 그 뒤로는 남기면 저절로도 보낸다(scheduleRelay, 11/27) */
-  app.post('/api/feedback/relay', replies(C.FeedbackRelayed), async (): Promise<C.FeedbackRelayed> => {
-    if (!opts.feedbackDir || !opts.feedbackRelay) throw new WorkbenchError(404, t('바로 보내기를 쓰지 않는 앱입니다', 'This app does not send feedback directly'))
-    grantRelayConsent(ctx.registry.configDir)
-    return await relayOnce()
   })
   /** 받은 피드백 파일 가져오기 (11/8): feedback/from/<보낸 사람>/에 두고, 개인 저장소면 내 피드백처럼 올린다 */
   app.post('/api/feedback/import', { bodyLimit: 100 * 1024 * 1024, ...replies(C.FeedbackImported) }, async (req): Promise<C.FeedbackImported> => {
@@ -307,4 +281,10 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
   })
   // 중앙 대화의 feedback_add(POST /api/agent-central/feedback/add)는 이제 여기서 쓰지 않는다 (12/1): 중앙 대화에 카드를 열고, 사용자가 카드에서 올리기를 눌러야 적힌다 (routes/agentCentral.ts)
   ctx.feedbackVersion = appVersion
+}
+
+/** PR 번호가 모두 지금 도는 앱에 들어 있는가 (하나라도 모르면 undefined) */
+async function allIn(prs: number[], has: (pr: number) => Promise<boolean | undefined>): Promise<boolean | undefined> {
+  const got = await Promise.all(prs.map(has))
+  return got.includes(undefined) ? undefined : got.every(Boolean)
 }

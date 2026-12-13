@@ -5,7 +5,7 @@ import { plural, t } from './i18n'
 import { qk } from './queries'
 import { Delta, reviewOf } from './AgentChats'
 import { useUnsent } from './unsent'
-import { ListArea } from './ListArea'
+import { ListArea } from './parts/ListArea'
 import { Button, TextButton } from './parts/Button'
 
 type Edit = Extract<ChatItem, { kind: 'edit' }>

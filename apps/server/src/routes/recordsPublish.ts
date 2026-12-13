@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify'
 import fs from 'node:fs'
 import path from 'node:path'
 import { LIBRARY_RID } from '@rw/core'
+import { LIBRARY_RECORDS_DIR, OLD_LIBRARY_RECORDS_DIR } from '../libraryRecordsDir.js'
 import * as C from '@rw/core/contract/feedback'
 import { replies } from '../contract.js'
 import { writeAtomic } from '../fsutil.js'
@@ -34,10 +35,14 @@ export function registerRecordsPublish(app: FastifyInstance, ctx: RouteContext):
   const AUTO_ALSO = ['problems']
   const autoOn = () => opts.recordsAutoPublishMs !== undefined && !opts.sandbox && syncDelayMs(ctx.registry, 'publish', opts.recordsAutoPublishMs) !== null
   const researchRecords = async (rid: string, also = false) => {
-    const wbDir = path.join(repoPath(rid), 'workbench')
-    const { top, rel } = await locate(wbDir)
+    // 지식 라이브러리는 기록 폴더가 점 폴더 .workbench다 (명세 86). 옛 자리 workbench/도 넣어 옮기며 지운 파일이 커밋되게 한다
+    const lib = rid === LIBRARY_RID
+    const dir = lib ? repoPath(rid) : path.join(repoPath(rid), 'workbench')
+    const { top, rel } = await locate(dir)
+    const parts = [...RESEARCH_RECORDS, ...(also ? AUTO_ALSO : [])]
+    const inDir = lib ? [LIBRARY_RECORDS_DIR, OLD_LIBRARY_RECORDS_DIR].flatMap((d) => parts.map((p) => `${d}/${p}`)) : parts
     // 아직 없는 폴더도 넣는다: publishPaths가 바뀐 것이 있는 경로만 커밋한다
-    return { top, paths: [...RESEARCH_RECORDS, ...(also ? AUTO_ALSO : [])].map((p) => (rel ? `${rel}/${p}` : p)) }
+    return { top, paths: inDir.map((p) => (rel ? `${rel}/${p}` : p)) }
   }
   /**
    * 기록 올리기. GitHub에서도 바뀐 기록 파일은 세 갈래로 합쳐 보고(merge), GitHub 위에 따로 올린 뒤에는

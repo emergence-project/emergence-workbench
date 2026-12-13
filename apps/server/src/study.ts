@@ -3,6 +3,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import type { ConceptRow } from '@rw/core/contract/concepts'
 import { StudyKind as KindSchema, StudyState as StateSchema, type StudyBook, type StudyBookRow, type StudyCheckBody, type StudyKind, type StudyRead, type StudyState } from '@rw/core/contract/study'
+import { isConceptId } from '@rw/core'
 import { parseBib, type BibEntry } from './materials.js'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
@@ -15,7 +16,6 @@ import { t } from './i18n.js'
  */
 
 const ID = /^[a-z0-9][a-z0-9-]{0,80}$/
-const CONCEPT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 const BIB_KEY = /^[A-Za-z0-9][A-Za-z0-9_:.+-]{0,120}$/
 
 const dir = (lib: string) => path.join(lib, 'study')
@@ -51,7 +51,7 @@ function readOf(v: unknown): RawRead | null {
 }
 function conceptOf(v: unknown): RawConcept | null {
   const r = typeof v === 'string' ? { id: v } : rec(v)
-  return typeof r.id === 'string' && CONCEPT_ID.test(r.id) ? { id: r.id, done: 'done' in r && r.done === true } : null
+  return typeof r.id === 'string' && isConceptId(r.id) ? { id: r.id, done: 'done' in r && r.done === true } : null
 }
 function todoOf(v: unknown): RawTodo | null {
   const r = typeof v === 'string' ? { text: v } : rec(v)
@@ -131,7 +131,7 @@ function clean(input: { title: string; kind: StudyKind; source?: string; chapter
   if (input.chapters.length > 500) throw new WorkbenchError(400, t('장은 500개까지입니다', 'Up to 500 chapters'))
   const chapters = input.chapters.map((c): RawChapter => {
     const concepts = c.concepts.map((x) => (typeof x === 'string' ? { id: x, done: false } : { id: x.id, done: x.done === true }))
-    const bad = concepts.find((x) => !CONCEPT_ID.test(x.id))
+    const bad = concepts.find((x) => !isConceptId(x.id))
     if (bad) throw new WorkbenchError(400, t(`개념노트 id가 아닙니다: ${bad.id}`, `Not a concept note ID: ${bad.id}`))
     const read = (c.read ?? []).map((r) => {
       if (r.key !== undefined && !BIB_KEY.test(r.key.trim())) throw new WorkbenchError(400, t(`bib 키가 아닙니다: ${r.key}`, `Not a bib key: ${r.key}`))

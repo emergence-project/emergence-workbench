@@ -1,5 +1,5 @@
 import { useQueries, useQueryClient } from '@tanstack/react-query'
-import { ListArea } from './ListArea'
+import { ListArea } from './parts/ListArea'
 import { useState } from 'react'
 import { agentChatsApi, mockupUrl } from './api'
 import { PictureGallery, type GalleryPicture } from './PictureGallery'

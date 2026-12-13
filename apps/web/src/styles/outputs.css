@@ -118,3 +118,11 @@
 
 /* 대화 안 작업물 카드 (OutputChatCards.tsx): 답 말풍선 안에 작은 정사각 카드를 나란히 */
 .ac-outputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 176px)); gap: var(--sp-3); margin: var(--sp-3) 0 var(--sp-1); }
+
+/* 앱 안 글 편집 창 (명세 92, TextEditDialog): 글 칸, svg는 옆에 미리 보기 */
+.text-edit { display: grid; height: min(62vh, 640px); border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+.text-edit.split { grid-template-columns: 1fr 1fr; }
+.text-edit-code { min-height: 0; overflow: hidden; }
+.text-edit-pv { display: flex; align-items: center; justify-content: center; padding: var(--sp-3); border-left: 1px solid var(--line); background: var(--bg); overflow: auto; }
+.text-edit-pv img { max-width: 100%; max-height: 100%; }
+.text-edit-stale { display: inline-flex; align-items: center; gap: var(--sp-2); margin-right: auto; color: var(--text-2); }

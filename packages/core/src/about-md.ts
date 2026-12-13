@@ -1,5 +1,6 @@
 /**
- * 앱 소개의 절 파일 apps/web/src/about/<쪽>/<절>.md (2026-11-27 사용자 결정 "소개를 에이전트가 읽는 정본으로").
+ * 앱 소개의 절 파일 docs/about/<쪽>/<절>.md (2026-11-27 사용자 결정 "소개를 에이전트가 읽는 정본으로", 12/12 명세 26 PR 4에서 docs/로 옮김).
+ * 소개 › 원칙(apps/web/src/about/principles/)은 보호 경로라 그 자리에 둔다(명세 26 정한 것 3). 두 자리는 아래 ABOUT_MD_DIRS.
  * 화면 · 서버 · MCP · 검사 스크립트가 같은 파일을 읽도록 형식을 여기 한 곳에서 푼다(React · YAML 라이브러리 없이).
  *
  * ---
@@ -46,6 +47,9 @@
  * - 같은 모양의 영어 (결정 아래 줄은 Why · Revisit when · Source · Replaces; ### Keep, ### Decisions, ### Purpose, ### Intent, ### Done when, ### Out of scope, ### Stop when, ### Components, ### When off)
  */
 import { frontMatter } from './front-matter.js'
+
+/** 절 파일 폴더(저장소 기준, 그 아래 <쪽>/<절>.md). docs/about가 정본(명세 26 PR 4), apps/web/src/about은 원칙 쪽만 (prs/는 절이 아니다) */
+export const ABOUT_MD_DIRS: readonly string[] = ['docs/about', 'apps/web/src/about']
 
 export type AboutInline = string | { b: AboutInline[] } | { code: string } | { a: AboutInline[]; href: string }
 export type AboutLine = AboutInline[]

@@ -26,6 +26,7 @@ import { CHANGED, announce, PaperListSlots, PaperSide, PaperInfoPane } from './P
 import { openRight, useRightMode } from './noteScreen'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 /**
  * 논문 라이브러리 (10/6 L2: 첫 화면은 LibraryHome.tsx, 이 파일은 "목록").
@@ -248,10 +249,10 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
           )}
         </PageHead>
         <div className="scroll pl-scroll" ref={scroll}>
-          {error && <div className="banner danger">{t('논문 목록을 읽지 못했습니다: ', 'Could not read the paper list: ')}{error}</div>}
+          {error && <Banner danger>{t('논문 목록을 읽지 못했습니다: ', 'Could not read the paper list: ')}{error}</Banner>}
           {data && !data.library && <Empty className="pl-empty">{t('공용 라이브러리 폴더가 아직 없습니다. ', 'No shared library folder yet. ')}<NoLibraryActions /></Empty>}
           {data && data.library && data.folders.length === 0 && (
-            <div className="banner">{t('PDF 폴더가 아직 없습니다. ', 'No PDF folder yet. Set an iCloud or Google Drive folder in ')}<TextButton onClick={() => go({ page: 'settings', part: 'papers' })}>{t('설정 › 논문 PDF 폴더', 'Settings › Paper PDF folder')}</TextButton>{t('에서 iCloud나 Google Drive 폴더를 정하면 PDF를 찾고 받아 둡니다.', ' and PDFs will be found and downloaded there.')}</div>
+            <Banner>{t('PDF 폴더가 아직 없습니다. ', 'No PDF folder yet. Set an iCloud or Google Drive folder in ')}<TextButton onClick={() => go({ page: 'settings', part: 'papers' })}>{t('설정 › 논문 PDF 폴더', 'Settings › Paper PDF folder')}</TextButton>{t('에서 iCloud나 Google Drive 폴더를 정하면 PDF를 찾고 받아 둡니다.', ' and PDFs will be found and downloaded there.')}</Banner>
           )}
           {!data && !error && <Empty className="pl-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
           {data?.library && (view === 'list'
@@ -389,7 +390,7 @@ export function AddPaper({ look, onSaved, onAdded, compact = false }: { look: 'r
 
 /**
  * 논문 하나 열기 (10/5 저녁 고침): 가운데 PDF, 오른쪽 사이드바는 정보 · 기록(오른쪽 레일로 고른다, 11/29 「논문 정리를 기록으로」).
- * PDF와 기록은 연구노트 PDF와 같은 부품(Comments.tsx · RecordsPanel.tsx)이고, 기록은 지식 라이브러리의 workbench/comments/paper-<키>.md에 쌓인다.
+ * PDF와 기록은 연구노트 PDF와 같은 부품(Comments.tsx · RecordsPanel.tsx)이고, 기록은 지식 라이브러리의 .workbench/comments/paper-<키>.md에 쌓인다.
  * 형광펜 네 색, 글을 고르지 않고 남긴 기록은 논문 전체에 대한 것.
  */
 function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; data: PaperList; ctx: Ctx; rightOpen: boolean; onSaved(m: string): void }) {

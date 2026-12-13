@@ -8,11 +8,13 @@ import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
-import { LIBRARY_RID, noteRecordTarget } from '@rw/core'
+import { LIBRARY_RID, conceptBaseName, conceptFileOf, conceptRecordTarget, noteRecordTarget } from '@rw/core'
 import { recordRows } from './recordRows.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { registerChatTools } from './mcpChats.js'
+import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
+import { UnsummarizedCites } from '@rw/core/contract/papers'
 import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
 import { connOf, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
@@ -20,6 +22,7 @@ import { SAFETY, instructionsFor } from './mcpInstructions.js'
 import { hideResearchWrites } from './mcpResearchWrites.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
+import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
 import { moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
 
@@ -229,7 +232,14 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     annotations: ro,
   }, async ({ project: rid, section, full }) => {
     const r = await get(base, f, `/api/researches/${enc(rid)}/agent-status${section ? `?section=${enc(section)}` : full ? '' : '?view=summary'}`)
-    return r.ok ? text((r.body as { markdown: string }).markdown) : r.error
+    if (!r.ok) return r.error
+    const md = (r.body as { markdown: string }).markdown
+    if (section || full) return text(md)
+    // 요약에는 정리하지 않은 인용 수를 한 줄 덧붙인다 (명세 87)
+    const c = await get(base, f, `/api/researches/${enc(rid)}/citations/unsummarized`)
+    const parsed = c.ok ? UnsummarizedCites.safeParse(c.body) : undefined
+    const items = parsed?.success ? parsed.data.items : []
+    return text(items.length ? `${md.trimEnd()}\n\n${unsummarizedLine(items)}\n` : md)
   })
 
   server.registerTool('changes_since', {
@@ -345,9 +355,11 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     }
     // 개념노트 기록 (지식 라이브러리, 10/18): target concept-<개념노트 id>, 인용은 그 개념노트 본문에서 찾는다
     if (rid === LIBRARY_RID && to?.startsWith('concept-')) {
+      // concept-<개념노트 id>: 경로 id(하위 폴더 · 한글, 명세 86)는 해시를 붙인 기록 이름으로 바꾼다. 영문 · 숫자 id는 그대로다
       const id = to.slice('concept-'.length)
-      title = `개념노트 ${id}`
-      source = `concepts/${id}.md`
+      to = conceptRecordTarget(id)
+      title = `개념노트 ${conceptBaseName(id)}`
+      source = conceptFileOf(id)
     }
     // 논문 기록 (11/29): 파일을 처음 만들면 머리 이름만 적는다. 원래 PDF 이름(rw-source)은 앱이 논문 화면에서 적는다
     if (rid === LIBRARY_RID && to?.startsWith('paper-')) title = `논문 ${to.slice('paper-'.length)}`
@@ -419,6 +431,8 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     const old = await get(base, f, `/api/library/notes/concept/${enc(id)}`)
     return old.ok ? json(old.body) : r.error
   })
+  // 논문 PDF 본문 읽기 · 노트 본문 찾기 (명세 87, mcpTextReads.ts)
+  registerTextReads(server, { get: (url) => get(base, f, url), ro })
 
   // 쓰기 도구 (10/8 에이전트 고침 검토): 앱이 기준판을 남기고 사용자가 문단마다 검토한다
   const edits = z.array(z.object({

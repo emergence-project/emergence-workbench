@@ -15,7 +15,7 @@ import { HERE, plural, t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { href } from './router'
-import { CopyButton } from './SetupChecklist'
+import { CopyCommandButton } from './SetupChecklist'
 import { SetRow } from './parts/SetRow'
 import { ServerSyncLine } from './AgentServerSync'
 import { Select } from './parts/Select'
@@ -101,33 +101,27 @@ function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref
         <AgentLogo agent={k.id} /><span className="set-name">{AGENT_NAME[k.id]}</span>{k.version && <small className="setup-sub">{k.version}</small>}
       </div>
       {/* 계정은 읽기만: 로그인 · 다른 계정으로는 설정 › 에이전트 › 계정에서 (12/1, 그 전에는 계정 화면) */}
-      <div className="set-row" data-ui="에이전트 계정">
-        <div>
-          <div className="set-name">{t('계정', 'Account')}</div>
-          <div className="set-desc">
+      <SetRow ui="에이전트 계정" name={t('계정', 'Account')}
+        desc={<>
             {!k.installed ? t(`${HERE.ko}에 없습니다.`, `Not on ${HERE.en}.`)
               : k.login === false ? (k.id === 'gemini' ? t('키 없음: API 키에 Gemini 키를 넣으면 그 키로 돕니다.', 'No key: add a Gemini key under API keys and Gemini runs on it.') : t('로그인 안 됨', 'Not signed in'))
               : k.key ? <span className="ag-name"><AgentLogo agent={k.id} />{t('Gemini API 키 (앱에 넣은 키)', 'Gemini API key (added in the app)')}</span>
               : <span className="ag-name"><AgentLogo agent={k.id} />{k.id === 'codex' && 'ChatGPT · '}{account(k) || t('로그인됨 (계정 이름을 읽지 못함)', 'Signed in (account name not found)')}</span>}
-          </div>
-        </div>
+        </>}
+      >
         {k.id !== 'gemini' ? <TextButton data-ui="계정에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 계정과 기기관리에서 관리 ›', 'Manage in Agent accounts and devices ›')}</TextButton>
-          : !k.installed && k.install ? <CopyButton text={k.install} onSaved={onSaved} />
+          : !k.installed && k.install ? <CopyCommandButton text={k.install} onSaved={onSaved} />
           : <TextButton data-ui="키에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{k.key ? t('API 키에서 관리 ›', 'Manage in API keys ›') : t('API 키에서 키 넣기 ›', 'Add a key in API keys ›')}</TextButton>}
-      </div>
+      </SetRow>
       {/* 12/1 대화 종류별 설정: Claude의 시작 권한은 대화 기본 설정의 표(기본 줄과 같은 값), Codex · Gemini는 여기서 상한 */}
       {k.id === 'claude-code' ? <SetRow ui="새 대화의 시작 권한" name={t('시작 권한', 'Starting permission')} desc={t(`대화 종류마다 고릅니다. 지금 기본: ${TRUST_NAME[pref.trust]}.`, `Chosen per conversation kind. Default now: ${TRUST_NAME[pref.trust]}.`)}>
         <TextButton className="solo nowrap" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('시작 권한은 대화 기본 설정 ›', 'Starting permission in Conversation defaults ›')}</TextButton>
       </SetRow>
-      : <div className="set-row" data-ui="권한 상한">
-        <div>
-          <div className="set-name">{t('상한', 'Limit')}</div>
-          <div className="set-desc">{t('대화 종류의 시작 권한보다 넓게 시작하지 않음', 'Never starts wider than the conversation kind\'s starting permission')}</div>
-        </div>
+      : <SetRow ui="권한 상한" name={t('상한', 'Limit')} desc={t('대화 종류의 시작 권한보다 넓게 시작하지 않음', 'Never starts wider than the conversation kind\'s starting permission')}>
         <Select className="set-select" value={pref.trust} disabled={locked} aria-label={t('상한', 'Limit')} onChange={(e) => { const v = trustsOf(k.id).find((x) => x === e.target.value); if (v) save({ trust: v, auto: null }) }}>
           {trustsOf(k.id).map((v) => <option key={v} value={v}>{TRUST_NAME[v]}</option>)}
         </Select>
-      </div>}
+      </SetRow>}
       {/* 자동 허용은 스위치 없이 (12/1): 예전에 바꿔 둔 값이 있으면 그 값을 따르고, 「기본으로」를 누르면 권한 이름의 기본값으로 (auto: null) */}
       {custom && <SetRow ui="자동 허용" name={t('자동 허용 · 직접 정함', 'Allow without asking · Custom')}
         desc={on.length ? t(`예전에 정한 값을 따릅니다: ${on.join(' · ')}은 묻지 않습니다.`, `Follows the value set earlier: ${on.join(', ')} without asking.`) : t('예전에 정한 값을 따릅니다: 읽기 · 실행 · 웹 보기를 모두 묻습니다.', 'Follows the value set earlier: reading, running and the web all ask.')}>

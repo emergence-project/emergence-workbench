@@ -4,13 +4,16 @@
  * 2를 고르면 같은 카드가 고치기 칸(유형 · 위치 · 본문)으로 바뀌고, 「올리기」를 누르면 고친 글 그대로 올라간다.
  * 답한 카드는 한 줄로 접힌다: 올렸으면 누르면 피드백 화면의 그 항목으로.
  * 「올리기」를 누르기 전에는 피드백 파일에 아무것도 없다.
+ * 바깥 사용자 앱(개인 저장소가 없고 새 이슈 주소가 있는 앱, 12/12 「브라우저로 열기」)에는 「GitHub에 올리기」가 더 있다: 카드 글로 이슈 초안을 만들어
+ * 올릴 글 전부를 보이고(FeedbackSend.tsx IssueConfirm), 사용자가 거기서 「GitHub에 올리기」를 누르면 브라우저에 이슈 쓰기 화면을 열고 카드는 올리기로 답한다.
  */
 import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
 import { useCmdEnter } from './cmdEnter'
 import { shown, t } from './i18n'
-import { ListArea } from './ListArea'
+import { ListArea } from './parts/ListArea'
 import { qk } from './queries'
 import { href } from './router'
 import { draftMap } from './unsent'
@@ -20,6 +23,7 @@ import { CardActions, CardLabel, CardTurn } from './parts/Card'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
+import { cardIssueDraft, IssueConfirm, useIssueBase } from './FeedbackSend'
 
 export type FeedbackCardItem = Extract<ChatItem, { kind: 'feedback' }>
 type Draft = FeedbackCardItem['fb']
@@ -56,6 +60,8 @@ export function FeedbackCardSpot({ it }: { it: FeedbackCardItem }) {
 export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: Chat; it: FeedbackCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
+  const issueBase = useIssueBase()
+  const [issue, setIssue] = useState(false)
   const key = keyOf(chat.id, it.id)
   const [draft, setDraftState] = useState<Draft | undefined>(() => (it.answer ? undefined : drafts.get(key)))
   const setDraft = (d: Draft | undefined) => { setDraftState(d); if (d) drafts.set(key, d); else drafts.delete(key) }
@@ -124,9 +130,12 @@ export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: Chat; i
       <Choices busy={busy}
         choices={[
           { label: t('올리기', 'File it'), ui: '피드백 올리기 버튼', run: () => void answer('file') },
+          ...(issueBase ? [{ label: t('GitHub에 올리기', 'Post to GitHub'), ui: 'GitHub 이슈 올리기 버튼', run: () => setIssue(true) }] : []),
           { label: t('수정하기', 'Edit'), ui: '피드백 수정하기 버튼', run: () => setDraft({ ...it.fb }) },
           { label: t('올리지 않기', 'Do not file'), ui: '피드백 올리지 않기 버튼', run: () => void answer('drop') },
         ]} />
+      {/* 카드는 떠 있는 상자 안이라 창은 body에 (위치가 카드에 묶이지 않게) */}
+      {issue && issueBase && createPortal(<IssueConfirm base={issueBase} draft={cardIssueDraft(issueBase, it.fb)} onClose={() => setIssue(false)} onSent={() => void answer('file')} />, document.body)}
     </AskFrame>
   )
 }

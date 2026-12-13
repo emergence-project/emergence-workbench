@@ -7,12 +7,13 @@ import { commentsFile, parseComments } from './commentsRead.js'
 import type { CommentEntry, NoteHighlight } from '@rw/core/contract/comments'
 import { guardBody, RECORDS_GUIDE } from './comments.js'
 import { writeAtomic } from './fsutil.js'
+import { libraryRecordsRoot } from './libraryRecordsDir.js'
 
 /**
  * 옛 논문 정리를 기록 형식으로 옮긴다 (11/29 사용자 결정 「논문 정리를 기록으로」, docs/repo-format.md §10.3).
  *
  * 옛 형식: 정리 하나가 파일 하나 `<라이브러리>/comments/<bib 키>/c-….md` (YAML 머리말, 쪽은 0부터, 사각형은 쪽 왼쪽 아래 원점 [x1, y1, x2, y2], Zotero 방식).
- * 새 형식: 논문 하나가 파일 하나 `<라이브러리>/workbench/comments/paper-<bib 키>.md` (§6 연구 기록, 쪽은 1부터, 사각형은 왼쪽 위 원점 [x, y, w, h]).
+ * 새 형식: 논문 하나가 파일 하나 `<라이브러리>/.workbench/comments/paper-<bib 키>.md` (§6 연구 기록, 쪽은 1부터, 사각형은 왼쪽 위 원점 [x, y, w, h]).
  *
  * 옮기는 차례 (키마다):
  * 1. 옛 파일을 읽는다. 읽지 못한 파일은 건너뛰고 그 자리에 둔 채, 새 파일에 앱이 쓴 메모 한 장으로 알린다.
@@ -240,7 +241,7 @@ function migrateKey(lib: string, key: string, report: PaperNotesReport): void {
     if ('error' in r) { bad.push({ id: name.slice(0, -3), why: r.error }); report.skipped.push({ file: rel(name), why: r.error }) } else good.push({ name, text, note: r })
   }
   const target = paperRecordTarget(key)
-  const file = commentsFile(path.join(lib, 'workbench'), target)
+  const file = commentsFile(libraryRecordsRoot(lib), target)
   const read = () => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '')
   const before = read()
   const parsed = parseComments(target, before)
