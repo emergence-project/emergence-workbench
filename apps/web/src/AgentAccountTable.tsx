@@ -24,7 +24,7 @@ import { useMultiDevice } from './multiDevice'
 import { moveId } from './projectProfile'
 import { qk } from './queries'
 import { href } from './router'
-import { CopyButton } from './SetupChecklist'
+import { CopyCommandButton } from './SetupChecklist'
 import { putInTerminal, useTerminalAvailable } from './TerminalPane'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -352,7 +352,7 @@ function ThisComputerAction({ kind, onSaved, onError }: { kind: AccountKind; onS
   if (!k) return null
   // Codex가 없거나 ChatGPT 연결 전이면 줄 아래의 「ChatGPT로 연결」
   if (kind === 'codex' && (!k.installed || k.login !== true)) return null
-  if (!k.installed && !k.bundled) return k.install ? <CopyButton text={k.install} onSaved={onSaved} /> : null
+  if (!k.installed && !k.bundled) return k.install ? <CopyCommandButton text={k.install} onSaved={onSaved} /> : null
   if (terminal) return <Button data-ui="터미널에서 로그인" title={t('앱 안 터미널에 로그인 명령을 넣습니다. 확인하고 Enter를 누르세요', 'Puts the sign-in command in the app\'s terminal. Check it, then press Enter')} onClick={() => putInTerminal(LOGIN_CMD[kind])}>{t('터미널에서 로그인', 'Sign in in terminal')}</Button>
   const other = async () => {
     setSwitching(true)

@@ -13,7 +13,7 @@ import { flash } from './flash'
 import { useTerminalAvailable } from './TerminalPane'
 import { Icon } from './icons'
 import { qk } from './queries'
-import { SideTabs, useTakeSection, type PaneTab, type SideTab, type useSideColumn } from './WorkAside'
+import { RightSideTabs, useTakeSection, type PaneTab, type SideTab, type useSideColumn } from './WorkAside'
 import { CONTEXT_SECTION } from './CentralFresh'
 import { ChatContext } from './AgentChatContext'
 import { secondsName } from './WorkLog'
@@ -145,5 +145,5 @@ export function ChatSideTabs({ id, col }: { id: string; col: ReturnType<typeof u
         : added || removed ? t(`변경사항 +${added} −${removed} · 검토`, `Changes +${added} −${removed} · review`) : t('변경사항 (아직 없음) · 검토', 'Changes (none yet) · review')),
     log: tab('log', '토론 기록 칸 버튼', Icon.history, t('토론 기록', 'Debate log'), t('토론 기록', 'Debate log')),
   }
-  return <SideTabs tabs={tabs.main.map((k) => all[k])} more={[...tabs.more.map((k) => all[k]), ...(col.termTab ? [col.termTab] : [])]} />
+  return <RightSideTabs tabs={tabs.main.map((k) => all[k])} more={[...tabs.more.map((k) => all[k]), ...(col.termTab ? [col.termTab] : [])]} />
 }

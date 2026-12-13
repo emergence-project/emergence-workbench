@@ -53,7 +53,7 @@ export interface FeedbackInput {
 const IMAGE = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/
 const MAX_PICTURE = 4 * 1024 * 1024
 
-// 머리 줄 · 정보 줄을 읽는 규칙은 feedbackDay.ts 한 곳 (읽기 · 고치기 · 관리자에게 보내기가 같은 규칙을 쓴다)
+// 머리 줄 · 정보 줄을 읽는 규칙은 feedbackDay.ts 한 곳 (읽기 · 고치기 · 피드백 파일 묶기가 같은 규칙을 쓴다)
 export { CENTRAL_LINE } from './feedbackDay.js'
 const oneLine = (s: string, max: number) => s.replace(/\s+/g, ' ').trim().slice(0, max)
 /**

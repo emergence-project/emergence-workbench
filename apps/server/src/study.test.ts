@@ -40,7 +40,7 @@ describe('study books (공부, library study/<id>.yaml)', () => {
     expect(stale.json().currentHash).toBe(after.hash)
   })
   it('reads hand-written files leniently and refuses bad ids', async () => {
-    expect(parseStudy('title: Lectures\nkind: 강의\nchapters:\n  - Week 1\n  - title: Week 2\n    state: 모름\n    concepts: [ok-id, "bad id"]\n', 'x'))
+    expect(parseStudy('title: Lectures\nkind: 강의\nchapters:\n  - Week 1\n  - title: Week 2\n    state: 모름\n    concepts: [ok-id, ".hidden"]\n', 'x'))
       .toEqual({ title: 'Lectures', kind: '강의', chapters: [{ title: 'Week 1', state: '아직', goals: [], read: [], concepts: [], do: [] }, { title: 'Week 2', state: '아직', goals: [], read: [], concepts: [{ id: 'ok-id', done: false }], do: [] }] })
     expect(parseStudy(': : :', 'fallback').title).toBe('fallback')
     expect((await app.inject({ url: '/api/library/study/..%2Fsecret' })).statusCode).toBe(400)

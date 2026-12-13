@@ -200,7 +200,7 @@ export const SEARCH_TOOLS_ON = ['Grep(//rw-tool-switch-no-such-dir/**)', 'Glob(/
 /** 탐색을 맡는 하위 에이전트의 모델 (작고 빠른 것) */
 export const EXPLORE_MODEL = 'haiku'
 /** 읽기만 하는 앱 MCP 도구 (하위 에이전트도 같은 허락 규칙을 거친다) */
-const READ_MCP = ['about', 'rules', 'list_projects', 'overview', 'project_status', 'list_notes', 'list_edit_reviews', 'read_note', 'read_records', 'list_records', 'problems', 'problem_read', 'problem_brief', 'list_tasks', 'read_task', 'search_library', 'read_concept', 'read_paper_text']
+const READ_MCP = ['about', 'rules', 'list_projects', 'overview', 'project_status', 'list_notes', 'list_edit_reviews', 'read_note', 'read_records', 'list_records', 'problems', 'problem_read', 'problem_brief', 'list_tasks', 'read_task', 'search_library', 'read_concept', 'read_paper_text', 'search_text']
 const exploreAgent = {
   description: 'Fast read-only explorer on a small model. Use it to search across many files or read several large files; it returns only the findings (paths, line numbers, short quotes), so the main conversation stays short.',
   tools: ['Read', 'Glob', 'Grep', ...READ_MCP.map((t) => `mcp__${MCP_NAME}__${t}`)],
@@ -278,7 +278,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           const from = { ...(job && { job }), ...(o?.toolUseID && { call: o.toolUseID }) }
           const d = await input.canUseTool(tool, toolInput, Object.keys(from).length ? from : undefined)
           if (d.allow && d.note && o?.toolUseID) allowed.set(o.toolUseID, d.note)
-          return d.allow ? { behavior: 'allow', updatedInput: toolInput } : { behavior: 'deny', message: d.message }
+          return d.allow ? { behavior: 'allow', updatedInput: d.input ?? toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
         env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...input.env },

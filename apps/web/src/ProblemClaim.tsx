@@ -15,6 +15,7 @@ import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 /**
  * 주장을 보여 주는 부품과 주장 화면 (11/13 사용자 결정 "점 = 주장, 시도는 근거").
@@ -153,7 +154,7 @@ export function ClaimView({ rid, id, at, onSaved }: { rid: string; id: string; a
   const [adding, setAdding] = useState<'try' | 'claim' | null>(null)
   const [busy, setBusy] = useState(false)
   const reload = useCallback(() => client.invalidateQueries({ queryKey: qk.problems(rid) }), [client, rid])
-  if (q.error) return <div className="banner danger">{t(`읽지 못했습니다: ${errorOf(q.error)}`, `Could not read: ${errorOf(q.error)}`)}</div>
+  if (q.error) return <Banner danger>{t(`읽지 못했습니다: ${errorOf(q.error)}`, `Could not read: ${errorOf(q.error)}`)}</Banner>
   const p = q.data
   if (!p) return <p className="muted">{t('읽는 중…', 'Reading…')}</p>
   const via = p.attempts.find((a) => a.id === at)

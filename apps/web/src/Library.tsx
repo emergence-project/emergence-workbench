@@ -22,6 +22,7 @@ import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
 import { TexMissingAsk } from './texStatus'
+import { Banner } from './parts/Banner'
 /** 저장하고 이만큼 더 손을 멈추면 PDF를 다시 만든다 */
 const COMPILE_AFTER_MS = 1500
 export const KIND_NAME: Record<LibraryKind, string> = { concept: t('개념노트', 'Concept note'), paper: t('문헌노트', 'Literature note') }
@@ -141,10 +142,10 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
             : <Button onClick={() => void setStatus('reviewed')} title={t('사용자가 내용을 검토했을 때만', 'Only when you have reviewed the content')}>{t('확인함으로 표시', 'Mark reviewed')}</Button>}
         </div>
         {state === 'conflict' && (
-          <div className="banner danger">{t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'This file changed elsewhere (an agent or another editor), so saving stopped. Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
-            <span className="sp" /><Button onClick={() => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits on this screen were discarded.'))}>{t('파일 다시 읽기', 'Reload file')}</Button></div>
+          <Banner danger>{t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'This file changed elsewhere (an agent or another editor), so saving stopped. Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
+            <span className="sp" /><Button onClick={() => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits on this screen were discarded.'))}>{t('파일 다시 읽기', 'Reload file')}</Button></Banner>
         )}
-        {notice && <div className="banner">{notice}<span className="sp" /><Button ghost onClick={() => setNotice(null)}>{t('닫기', 'Close')}</Button></div>}
+        {notice && <Banner onClose={() => setNotice(null)}>{notice}</Banner>}
         <div className="lib-meta" data-ui="쓰는 곳">
           <span className="muted">{t('사용처', 'Used in')}</span>
           {uses.length === 0 && <span className="muted">{t('아직 없음', 'None yet')}</span>}
@@ -165,12 +166,12 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
           </div>
           <div className="lib-pdf" data-ui="개념노트 PDF">
             {result && !result.ok && result.problems.length > 0 && (
-              <div className="banner danger lib-problems">{result.problems.slice(0, 3).map((p, i) => <div key={i}>{p.line > 0 ? t(`${p.line}행: `, `Line ${p.line}: `) : ''}{p.message}</div>)}
+              <Banner danger className="lib-problems">{result.problems.slice(0, 3).map((p, i) => <div key={i}>{p.line > 0 ? t(`${p.line}행: `, `Line ${p.line}: `) : ''}{p.message}</div>)}
                 {/* 누락 패키지 오류면 그 자리에서 설치하고 다시 컴파일할지 묻는다 (명세 84, 12/12 고친 시안) */}
                 <TexMissingAsk message={result.problems.map((p) => p.message).join('\n')} onRetry={() => void compile()} />
-              </div>
+              </Banner>
             )}
-            {result?.warnings?.length ? <div className="banner lib-problems">{result.warnings.map((w, i) => <div key={i}>{w}</div>)}</div> : null}
+            {result?.warnings?.length ? <Banner className="lib-problems">{result.warnings.map((w, i) => <div key={i}>{w}</div>)}</Banner> : null}
             {pdfVersion !== null
               ? <PdfView url={api.libraryPdfUrl(kind, id, pdfVersion)} highlight={[]} onPick={() => undefined} />
               : <EmptyBox center>{compiling ? t('PDF를 만드는 중…', 'Making PDF…') : t('PDF가 아직 없습니다', 'No PDF yet')}</EmptyBox>}
@@ -215,7 +216,7 @@ export function LibraryPage({ info, topic, rightOpen = true, layout, onLayout, o
   if (!topic) return <KnowledgeHome info={info} rightOpen={rightOpen} layout={layout} onLayout={onLayout} onChanged={onChanged} onSaved={onSaved} />
   return (
     <main className="kn-page" data-ui="지식">
-      {error && <div className="banner danger">{t('개념노트 목록을 읽지 못했습니다', 'Could not read the concept note list')}: {error}</div>}
+      {error && <Banner danger>{t('개념노트 목록을 읽지 못했습니다', 'Could not read the concept note list')}: {error}</Banner>}
       <section className="lib-view" data-ui="지식 보기">
         {!sel ? data ? <MissingConcept key={topic} name={topic} info={info} onChanged={onChanged}
             renderNote={(id) => <ConceptNoteView key={id} id={id} info={info} rightOpen={rightOpen} tocOwner={`knowledge/${id}`} onChanged={onChanged} onSaved={onSaved} />} />
@@ -244,7 +245,7 @@ export function KnowledgeMapPage({ info, topic, rightOpen, onSaved }: { info: Li
   if (!info?.path) return <NoLibrary loading={!info} />
   return (
     <main className="kn-page" data-ui="지식 지도">
-      {error && <div className="banner danger">{t('개념노트 목록을 읽지 못했습니다', 'Could not read the concept note list')}: {error}</div>}
+      {error && <Banner danger>{t('개념노트 목록을 읽지 못했습니다', 'Could not read the concept note list')}: {error}</Banner>}
       <KnowledgeMap topics={data?.topics ?? []} focus={topic} rightOpen={rightOpen} onSaved={onSaved} />
     </main>
   )

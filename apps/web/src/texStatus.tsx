@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { texApi, type TexInstallRequest, type TexStatus } from './api'
 import { flash } from './flash'
 import { t } from './i18n'
+import { Banner } from './parts/Banner'
 import { Button, TextButton } from './parts/Button'
 import { qk } from './queries'
 import { href } from './router'
@@ -105,9 +106,9 @@ export function TexJobLine({ job }: { job: NonNullable<TexStatus['job']> }) {
   if (job.state === 'done') return <p className="tex-result" data-ui="TeX 설치 끝">{job.message}</p>
   return (
     <>
-      <div className="banner danger tex-result" data-ui="TeX 설치 실패">
+      <Banner danger className="tex-result" data-ui="TeX 설치 실패">
         {job.message} <TextButton onClick={() => setLog((x) => !x)}>{log ? t('로그 닫기', 'Hide log') : t('로그 보기', 'Show log')}</TextButton>
-      </div>
+      </Banner>
       {log && <pre className="tex-pre tex-log">{job.log.join('\n')}</pre>}
     </>
   )
@@ -118,13 +119,13 @@ function TexManual({ s, packages, lead, onSaved }: { s: TexStatus; packages: str
   if (s.install === 'admin') {
     const command = `sudo tlmgr install ${packages.join(' ')}`
     return (
-      <div className="banner tex-ask" data-ui="TeX 관리자 명령">
+      <Banner className="tex-ask" data-ui="TeX 관리자 명령">
         <p className="tex-note">{lead} {t(`${s.dist ? DIST[s.dist] : 'TeX'}는 관리자 권한으로 설치하니, 터미널에 아래 명령을 붙이고 Mac 비밀번호를 넣어 주세요.`, `${s.dist ? DIST[s.dist] : 'TeX'} installs with admin rights. Paste this command into Terminal and enter your Mac password.`)}</p>
         <div className="tex-command"><code>{command}</code><CopyButton text={command} onSaved={onSaved} /></div>
-      </div>
+      </Banner>
     )
   }
-  return <div className="banner tex-ask" data-ui="TeX 설치 묻기">{lead} {t('TeX의 꾸러미 관리자로 설치한 뒤 다시 컴파일하세요.', 'Install them with your TeX package manager, then compile again.')}</div>
+  return <Banner className="tex-ask" data-ui="TeX 설치 묻기">{lead} {t('TeX의 꾸러미 관리자로 설치한 뒤 다시 컴파일하세요.', 'Install them with your TeX package manager, then compile again.')}</Banner>
 }
 
 /**
@@ -139,17 +140,17 @@ export function TexAsk({ use, later, onSaved = flash }: { use: string; later?: b
   if (mine) return <div className="tex-ask-place"><TexJobLine job={mine} /></div>
   const u = s.uses.find((x) => x.key === use)
   if (!u || !u.packages.length || hidden) return null
-  if (!s.found) return <div className="banner tex-ask" data-ui="TeX 설치 묻기">{t('TeX가 없어 이 서식으로 PDF를 만들 수 없습니다.', 'No TeX, so this template cannot make a PDF.')} <TexSettingsLink install /></div>
+  if (!s.found) return <Banner className="tex-ask" data-ui="TeX 설치 묻기">{t('TeX가 없어 이 서식으로 PDF를 만들 수 없습니다.', 'No TeX, so this template cannot make a PDF.')} <TexSettingsLink install /></Banner>
   const names = <span className="tex-missing">{u.packages.map((p) => <code key={p}>{p}</code>)}</span>
   const lead = t(`${u.label}에 필요한 패키지 ${u.packages.length}개가 없습니다:`, `${u.label} needs ${u.packages.length} missing package${u.packages.length > 1 ? 's' : ''}:`)
   if (s.install !== 'app') return <TexManual s={s} packages={u.packages} lead={`${lead} ${u.packages.join(', ')}.`} onSaved={onSaved} />
   return (
-    <div className="banner tex-ask" data-ui="TeX 설치 묻기" data-ui-item={use}>
+    <Banner className="tex-ask" data-ui="TeX 설치 묻기" data-ui-item={use}>
       <span className="tex-ask-text">{lead} {names} {t('지금 설치할까요?', 'Install now?')}</span>
       <Button primary sm disabled={running} title={running ? t('다른 설치가 도는 중입니다', 'Another install is running') : undefined} onClick={() => void start()}>{t('설치', 'Install')}</Button>
       {later && <Button sm onClick={() => setHidden(true)}>{t('나중에', 'Later')}</Button>}
       {error && <span className="tex-ask-error">{error}</span>}
-    </div>
+    </Banner>
   )
 }
 

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import YAML from 'yaml'
 import { buildApp } from './app.js'
 import type { AskRunner } from './ask.js'
+import { conceptRecordTarget } from '@rw/core'
 import { readConceptMd } from './conceptNotes.js'
 import { readComments } from './comments.js'
 import { addLearn, LEARN_FILE, parseDraft, readLearn, setLearnConcept } from './learn.js'
@@ -92,22 +93,22 @@ describe('공부할 것 (모름 → 개념노트 초안)', () => {
     const id = add.json().item.id as string
     const res = await a.inject({ method: 'POST', url: `/api/learn/${id}/draft` })
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toMatchObject({ concept: 'reducible-configuration', existed: false, drafting: [] })
+    expect(res.json()).toMatchObject({ concept: 'concepts/Reducible Configuration', existed: false, drafting: [] })
     expect(readLearn(lib).items.some((i) => i.id === id)).toBe(true)
     expect(calls[0]!.cwd).toBe(fs.realpathSync(lib))
     expect(calls[0]!.prompt).toContain('- 모르는 말: reducible configuration')
     expect(calls[0]!.prompt).toContain('- 고른 글: "Kempe reducible"')
-    const note = readConceptMd(lib, 'reducible-configuration')
+    const note = readConceptMd(lib, 'concepts/Reducible Configuration')
     expect(note.meta).toMatchObject({ title: 'Reducible Configuration', subject: 'Mathematics › Graph Theory' })
     expect(note.body).toContain('A subgraph $\\mathcal R$')
     expect(note.checked).toBe('none')
     // 확인 목록은 개념노트 기록 카드로: 할 일 하나와 메모 하나 (10/20 검토)
-    const records = readComments(path.join(lib, '.workbench'), 'concept-reducible-configuration').comments
+    const records = readComments(path.join(lib, '.workbench'), conceptRecordTarget('concepts/Reducible Configuration')).comments
     expect(records.map((c) => [c.kind, c.state])).toEqual([['할 일', '대기'], ['메모', null]])
     expect(records[1]!.body).toContain('- Beta · 논문 x 2쪽')
     expect(records[1]!.body).toContain('[@lorem1986] is not in the bib yet')
-    expect(fs.existsSync(path.join(lib, 'concepts', 'reducible-configuration.memo.md'))).toBe(false)
-    expect(readLearn(lib).items.find((i) => i.id === id)!.concept).toBe('reducible-configuration')
+    expect(fs.existsSync(path.join(lib, 'concepts', 'Reducible Configuration.memo.md'))).toBe(false)
+    expect(readLearn(lib).items.find((i) => i.id === id)!.concept).toBe('concepts/Reducible Configuration')
     // 두 번은 쓰지 않는다
     expect((await a.inject({ method: 'POST', url: `/api/learn/${id}/draft` })).statusCode).toBe(409)
 

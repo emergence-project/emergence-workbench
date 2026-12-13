@@ -3,13 +3,19 @@ import { figuresApi, LIBRARY_SCOPE, type FigureList, type FigureRow } from './ap
 
 /**
  * 노트의 ![[이름]] → 그림 라이브러리의 그림.
- * 이름 · 파일 이름 · 확장자 뺀 파일 이름 어느 것으로 적어도 찾고, 그 프로젝트 전용 그림이 공용보다 먼저다 (서버 figures.ts와 같게).
+ * 이름 · 파일 이름 · 확장자 뺀 파일 이름 · tikz의 .tikz.svg 어느 것으로 적어도 찾고, 그 프로젝트 전용 그림이 공용보다 먼저다 (서버 figures.ts와 같게).
  * 그림 목록은 한 번 읽어 노트 화면들이 함께 쓴다. 그림 화면에서 바꾸면 forgetFigures로, 파일이 바뀌면 figuresMaybeChanged로 다시 읽는다.
  */
 const stem = (f: string) => f.replace(/\.[^.]+$/, '')
-const answers = (f: Pick<FigureRow, 'name' | 'file'>, x: string) => x === f.name || x === f.file || x === stem(f.file)
+/** tikz 원본 옆의 SVG 사본 이름 (서버 figures.ts tikzSvgName과 같게) */
+const tikzSvgName = (file: string) => `${stem(file)}.tikz.svg`
+const answers = (f: Pick<FigureRow, 'name' | 'file' | 'kind'>, x: string) =>
+  x === f.name || x === f.file || x === stem(f.file) || (f.kind === 'tikz' && x === tikzSvgName(f.file))
 
-export function findFigure<T extends Pick<FigureRow, 'scope' | 'name' | 'file'>>(figs: T[], name: string, rid?: string): T | undefined {
+/** 앱이 노트에 넣는 그림 글: 옵시디언도 찾게 확장자를 붙인 파일 이름, tikz는 옆의 SVG 사본 (명세 86-7) */
+export const embedOf = (f: Pick<FigureRow, 'file' | 'kind'>) => `![[${f.kind === 'tikz' ? tikzSvgName(f.file) : f.file}]]`
+
+export function findFigure<T extends Pick<FigureRow, 'scope' | 'name' | 'file' | 'kind'>>(figs: T[], name: string, rid?: string): T | undefined {
   const x = name.trim()
   return (rid ? figs.find((f) => f.scope === rid && answers(f, x)) : undefined) ?? figs.find((f) => f.scope === LIBRARY_SCOPE && answers(f, x))
 }

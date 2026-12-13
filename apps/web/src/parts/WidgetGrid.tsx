@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import {
   addWidget, foldLayout, GRID_COLS, GRID_GAP_PX, GRID_ROW_PX, GRID_WIDE_COLS, gridColsFor, moveWidget, nudgeWidget, removeWidget, resizeWidget, settle,
   type WidgetAmount, type WidgetPeriod, type WidgetPlace, type WidgetSize, type WidgetView,
@@ -54,11 +54,31 @@ export type WidgetShape = Pick<WidgetDef, 'id' | 'size' | 'min' | 'at' | 'wide'>
  * 4 · 5칸 격자의 줄 높이 (grid-template-rows). 줄은 96px이다. 보기에서 한 줄을 한 줄 높이의 fit 위젯(찾기 칸)만 차지하면 그 줄은 내용 높이다:
  * 찾기 칸 아래에 빈 곳(46px쯤)이 남아 아래 위젯이 내려가지 않게 (12/6 남은 것). 빈 줄과 배치 고치기에서는 96px 그대로다(끌기 계산이 칸 높이를 쓴다)
  */
-export function rowTracks(shown: readonly WidgetPlace[], rows: number, fits: (id: string) => boolean, editing: boolean): string {
+export function rowTracks(shown: readonly WidgetPlace[], rows: number, fits: (id: string) => boolean, editing: boolean, grown: readonly string[] = []): string {
   return Array.from({ length: rows }, (_, y) => {
     const here = shown.filter((p) => p.y <= y && y < p.y + p.h)
-    return !editing && here.length > 0 && here.every((p) => p.h === 1 && fits(p.id)) ? 'auto' : `${GRID_ROW_PX}px`
+    if (editing) return `${GRID_ROW_PX}px`
+    // 펼친 위젯(useWidgetGrow)이 걸친 줄은 내용만큼 늘어 아래 위젯을 민다 (12/12 22:44 피드백)
+    if (here.some((p) => grown.includes(p.id))) return `minmax(${GRID_ROW_PX}px, auto)`
+    return here.length > 0 && here.every((p) => p.h === 1 && fits(p.id)) ? 'auto' : `${GRID_ROW_PX}px`
   }).join(' ')
+}
+
+/** 펼친 위젯이 격자에 알리는 곳 (useWidgetGrow) */
+const GrowContext = createContext<{ id: string; set(id: string, on: boolean): void } | null>(null)
+
+/**
+ * 「n개 더 보기」로 편 위젯이 칸 안에서 굴리지 않고 내용만큼 늘어 아래 위젯을 민다 (12/12 22:44 피드백 「주제 더 보기로 펼치면 노트가 밀리면서 다 보여주면」).
+ * 이 위젯이 걸친 격자 줄이 내용 높이가 되고, 위젯에 is-grown이 붙어 자르지 않는다. 격자 밖에서 부르면 아무것도 하지 않는다
+ */
+export function useWidgetGrow(on: boolean): void {
+  const ctx = useContext(GrowContext)
+  const id = ctx?.id, set = ctx?.set
+  useEffect(() => {
+    if (!id || !set) return
+    set(id, on)
+    return () => set(id, false)
+  }, [id, set, on])
 }
 
 /** 칸 수에 맞는 처음 크기와 자리: 5칸은 wide, 없으면 4칸 것 */
@@ -121,6 +141,9 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<WidgetPlace[] | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
+  const [grown, setGrown] = useState<string[]>([])
+  const growKeys = useRef(new Map<string, { id: string; set(id: string, on: boolean): void }>())
+  const grow = useCallback((id: string, on: boolean) => setGrown((g) => on === g.includes(id) ? g : on ? [...g, id] : g.filter((x) => x !== id)), [])
   // 배치의 칸 수: 5칸 본문이면 5칸 배치, 아니면(접힌 화면 포함) 4칸 배치
   const full = cols === GRID_WIDE_COLS ? GRID_WIDE_COLS : GRID_COLS
   const layout = full === GRID_WIDE_COLS ? wide?.layout : layout4
@@ -231,6 +254,12 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
     ]
   }
 
+  /** 위젯마다 같은 값(바뀌지 않는 객체)을 넘겨 펼침 알림이 다시 돌지 않게 */
+  const growFor = (id: string) => {
+    let v = growKeys.current.get(id)
+    if (!v) { v = { id, set: grow }; growKeys.current.set(id, v) }
+    return v
+  }
   const canEdit = cols !== 1
   return (
     <div className={`wg${editing ? ' is-editing' : ''}${drag ? ' is-dragging' : ''}${className ? ` ${className}` : ''}`} data-ui={ui}>
@@ -249,7 +278,7 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
             onClick={() => setEditing(true)}>{t('배치 고치기', 'Edit layout')}</TextButton>
         )}
       </div>
-      <div ref={box} className="wg-grid" data-cols={view} style={view >= GRID_COLS ? { gridTemplateRows: rowTracks(shown, rows, (id) => !!defOf(id).fit, editing) } : undefined}
+      <div ref={box} className="wg-grid" data-cols={view} style={view >= GRID_COLS ? { gridTemplateRows: rowTracks(shown, rows, (id) => !!defOf(id).fit, editing, grown) } : undefined}
         onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
         {drag && <div className="wg-guides" aria-hidden style={{ gridRow: `1 / span ${rows + 1}` }}>{Array.from({ length: (rows + 1) * full }, (_, i) => <span key={i} />)}</div>}
         {shown.map((p) => {
@@ -257,13 +286,13 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
           const items = editing ? optionItems(d, p) : []
           const place = { ...p, period: p.period ?? d.defaults?.period ?? 'all', amount: p.amount ?? d.defaults?.amount ?? 'fit', view: p.view ?? d.defaults?.view ?? 'cards' }
           return (
-            <section key={p.id} className={`wg-item${d.spill ? ' wg-spill' : ''}${drag?.id === p.id ? ' is-drag' : ''}`} data-ui={d.ui} data-widget={p.id}
+            <section key={p.id} className={`wg-item${d.spill ? ' wg-spill' : ''}${drag?.id === p.id ? ' is-drag' : ''}${!editing && grown.includes(p.id) ? ' is-grown' : ''}`} data-ui={d.ui} data-widget={p.id}
               style={view === 1
                 ? capStyle(p.h)
                 : view === 2
                   ? { ...capStyle(p.h), gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${foldRows.indexOf(p.y) + 1}` }
                   : { gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
-              <div className="wg-body" inert={editing}>{d.render(place)}</div>
+              <GrowContext.Provider value={growFor(p.id)}><div className="wg-body" inert={editing}>{d.render(place)}</div></GrowContext.Provider>
               {editing && <>
                 <div className="wg-edit" data-ui="위젯 고치기 줄">
                   <IconButton sm className="wg-handle" data-ui="위젯 옮기기" data-tip={t('끌어 옮기기 · 화살표 · shift+화살표로 크기', 'Drag to move · arrows · shift+arrows resize')} aria-label={t(`옮기기 — ${d.title}`, `Move: ${d.title}`)}

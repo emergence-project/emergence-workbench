@@ -73,6 +73,10 @@ mcp: [project_status, overview]
   - 출처: #1069, 사용자 결정
 - **칸보다 긴 위젯 내용은 「n개 더 보기」로 펴서 보인다.** (2026-12-06)
   - 출처: #1071, 사용자 결정 「더 보기로 통일」
+- **주제 · 노트 위젯은 「n개 더 보기」로 펴면 칸 안에서 굴리지 않고 내용만큼 늘어 아래 위젯을 민다.** (2026-12-13)
+  - 까닭: 편 목록을 칸 안에서 굴리면 한눈에 보이지 않고, 아래 노트가 가려진다.
+  - 다시 볼 때: 편 위젯이 화면 높이를 넘게 자라 다른 위젯을 찾기 어려워질 때.
+  - 출처: #1274, 사용자 피드백 12/12 22:44 「주제 더 보기로 펼치면 노트가 밀리면서 다 보여주면 좋겠어」
 
 <!-- en -->
 - The dashboard is the default screen shown when no tab is open. It is not a separate tab.
@@ -116,3 +120,7 @@ mcp: [project_status, overview]
   - Source: #1069, the user's decision
 - **Widget content longer than its cells opens with "Show n more".** (2026-12-06)
   - Source: #1071, the user's decision "use Show more everywhere"
+- **The topic and note widgets, opened with "Show n more", grow to their content and push the widgets below instead of scrolling inside their cells.** (2026-12-13)
+  - Why: a list scrolled inside its cell cannot be seen at a glance and hides the notes below.
+  - Revisit when: an opened widget grows past the screen height and other widgets become hard to find.
+  - Source: #1274, the user's feedback 12/12 22:44 "when I open more topics, push the notes down and show them all"

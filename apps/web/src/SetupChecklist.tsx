@@ -212,7 +212,7 @@ function InstallRow({ install, onSaved }: { install?: SetupView['install']; onSa
   const missing = parts.filter((p) => !p.ok)
   return (
     <Row ok={!!install && !missing.length} optional name={t('이 컴퓨터에 설치', 'Installed on this computer')} sub={t('앱 아이콘 · Dock · 서비스', 'app icon, Dock, service')} ui="이 컴퓨터에 설치"
-      action={install && missing.length > 0 && <CopyButton text={install.command} onSaved={onSaved} />}>
+      action={install && missing.length > 0 && <CopyCommandButton text={install.command} onSaved={onSaved} />}>
       {!install ? t('확인하는 중… ', 'Checking… ')
         : missing.length ? <>{t(`누락: ${missing.map((p) => p.name).join(' · ')}. `, `Missing: ${missing.map((p) => p.name).join(', ')}. `)}{t('터미널에서 ', 'Run ')}<code>{install.command}</code>{t('을 한 번 실행하면 마저 합니다. ', ' once in the terminal to finish. ')}</>
           : t('앱 아이콘(응용 프로그램 · Spotlight · 바탕화면), Dock, 백그라운드 서비스가 있습니다. ', 'App icon (Applications, Spotlight, Desktop), Dock and background service are in place. ')}
@@ -306,7 +306,7 @@ function mostCommon(xs: string[]): string {
 
 /** `tip`: 가리키면 복사할 명령을 보인다 (설정 › 에이전트의 연결 줄은 명령을 화면에 늘어놓지 않는다, 11/29) */
 /** `label`: 같은 「명령 복사」가 여럿인 화면에서 무엇의 명령인지 (화면 읽기 프로그램용 이름). 클립보드가 없는 곳(사설 주소의 http 등)에서도 명령을 알림에 보인다 */
-export function CopyButton({ text, onSaved, tip, label }: { text: string; onSaved(m: string): void; tip?: boolean; label?: string }) {
+export function CopyCommandButton({ text, onSaved, tip, label }: { text: string; onSaved(m: string): void; tip?: boolean; label?: string }) {
   const failed = () => onSaved(t(`복사하지 못했습니다: ${text}`, `Could not copy: ${text}`))
   const copy = () => {
     try { void navigator.clipboard.writeText(text).then(() => onSaved(t('복사했습니다. 터미널에 붙여 넣으세요', 'Copied. Paste it in the terminal')), failed) } catch { failed() }

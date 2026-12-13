@@ -42,7 +42,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `about` | 앱 소개: 기능마다 무엇을 하고 왜 그렇게 했고 어느 파일로 되어 있는지의 정본. 물음 없이 부르면 절마다 한 줄, `section`(`project/edits` 또는 쪽) · `file`(앱 저장소 경로) · `tool`(MCP 도구 이름)을 주면 맞는 절 전문. `.md`로 옮긴 절(`docs/about/<쪽>/<절>.md`)만 나온다. 셸에서는 `pnpm agent:about` | `GET /api/about/guide` |
 | `list_projects` | 등록한 프로젝트: id · 제목 · 저장소 경로 · 진행 상태 | `GET /api/researches` |
 | `overview` | 진행 중인 모든 프로젝트를 한 표로: 사용자 차례(확인할 노트 · 판단할 맡긴 일 · 에이전트 고침, 홈의 "확인 필요"와 같은 수), 에이전트 차례(답 없는 질문 · 진행 중 맡긴 일 · 할 일), 저장소 동기화, 최근 기록. 어디서 일할지 고를 때 | `GET /api/agent-overview` |
-| `project_status` | 짧은 프로젝트 요약: 머리 · 목표 · 지금 할 것을 말하는 절(할 일, 맡긴 일, 흐름, 대기 중인 질문·지시, 검토 대기)만 싣고, 다른 절은 이름과 크기만 적는다. `section`은 `workbench/STATUS.md`의 절 하나, `full`은 전부. project `_library`(지식 라이브러리, 12/2)면 대신 짧은 현황: 라이브러리가 무엇인지, 쓸 도구, 에이전트가 답할 질문 · 지시. `rules`도 `_library`면 라이브러리 폴더의 `AGENTS.md` · `CLAUDE.md` | `GET …/:rid/agent-status?view=summary`, `?section=<절 이름>` |
+| `project_status` | 짧은 프로젝트 요약: 머리 · 목표 · 지금 할 것을 말하는 절(할 일, 맡긴 일, 흐름, 대기 중인 질문·지시, 검토 대기)만 싣고, 다른 절은 이름과 크기만 적는다. 인용했지만 정리하지 않은 논문이 있으면 끝에 「정리하지 않은 인용 N개」 한 줄을 덧붙인다(명세 87). `section`은 `workbench/STATUS.md`의 절 하나, `full`은 전부. project `_library`(지식 라이브러리, 12/2)면 대신 짧은 현황: 라이브러리가 무엇인지, 쓸 도구, 에이전트가 답할 질문 · 지시. `rules`도 `_library`면 라이브러리 폴더의 `AGENTS.md` · `CLAUDE.md` | `GET …/:rid/agent-status?view=summary`, `?section=<절 이름>`, `GET …/:rid/citations/unsummarized` |
 | `changes_since` | 이 에이전트가 지난번 부른 뒤 프로젝트에서 바뀐 것: 새 커밋(다른 맥에서 올린 것도 받은 뒤에는), 이 맥에서 아직 커밋하지 않은 고침, 그것이 건드린 노트 · 흐름과 시도 · 맡긴 일 · 기록 · 다른 파일을 작성자 · 시각과 함께 한 줄씩. 기준은 에이전트마다, Claude는 계정마다(Claude Code `.claude.json`의 `oauthAccount.accountUuid`를 `x-rw-account`로 보냄) 따로이고 부를 때마다 지금으로 옮긴다. `since`를 주면 그때부터, 처음에는 7일 전부터. 앱의 프로젝트 정보 › 변경사항이 같은 목록이다 | `POST …/:rid/changes/read` |
 | `list_notes` | 노트 목록: 본문 파일 · 기록 이름 `target`(Markdown 노트, `main.tex`에는 없음) · 상태 · 다시 열 조건 · 주제 (`status`로 거르기) | `GET …/:rid/notes` |
 | `list_edit_reviews` | 에이전트 수정 검토 대기와 허락 대기. 선택 인자 `project`를 주면 그 프로젝트만, 없으면 모든 프로젝트와 개념노트 | `GET /api/agent-edits?scope=` |
@@ -59,6 +59,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `search_library` | 개념노트 · 논문 찾기 (이름 · 다른 이름 · 저자 · 연도 · arXiv 번호). 개념노트는 본문으로도 찾고, 맞은 줄마다 `hits`(본문 줄 번호 · 그 줄의 절 제목 · 줄 글)를 붙인다. 노트 전체 대신 그 절만 보면 된다 | `GET /api/search/catalog`, `GET /api/concepts/search` |
 | `read_concept` | 개념노트 머리말 · 본문 · hash와 확인 상태(ok · changed · none) | `GET /api/concepts/:id` |
 | `read_paper_text` | bib 키로 논문 PDF의 글을 `[page n]` 쪽 머리와 함께, 한 번에 6만 자까지. `from` · `to`로 쪽을 고르고, 일찍 끊기면 이어 읽을 쪽을 알린다. PDF가 없는 키는 까닭을 돌려준다(명세 87) | `GET /api/papers/:key/text` |
+| `search_text` | 모든 프로젝트의 노트 · 계산 노트 · 원고(md · tex) · 일지 본문에서 낱말이 모두 든 줄을 찾는다. 대소문자 · 악센트를 가리지 않고, 맞은 줄마다 프로젝트 · 파일 · 줄 번호와 앞뒤 한 줄을 준다(명세 87) | `GET /api/search/text` |
 | `new_note` | 빈 Markdown 노트 `{ project, name, kind: note \| calc }`를 만들고 경로를 돌려준다(11/8: 에이전트도 노트를 만들게). 내용은 `edit_note`로 채워 수정 검토에 올린다. 다른 쓰기처럼 읽기만 하는 대화에서는 거절 | `POST /api/researches/:rid/notes` |
 | `edit_note` | 프로젝트 노트(원고 제외)를 글 바꾸기 `{ old, new, reason }`로 고친다. `reason`은 꼭 적는다: 왜 바꿨는지 한 줄로, 바뀐 문단 아래에 보인다. `read_note`의 hash를 보낸다. 바로 쓰고 사용자가 문단마다 검토한다. 상태가 해결인 노트는 첫 시도를 428로 거절하고 사용자에게 알린다. 대화에서 허락을 받은 뒤 `approved: true`로 다시 보낸다 | `POST /api/agent-edits/write` |
 | `edit_concept` | 개념노트 본문에 같은 일(머리말은 그대로). `checked: ok`인 노트도 같은 허락이 필요하고, 잠긴 노트는 고치지 않는다 | `POST /api/agent-edits/write` |

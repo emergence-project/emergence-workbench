@@ -1,8 +1,8 @@
+import { isConceptId } from '@rw/core'
 import { WorkbenchError, type Workbench } from './workbench.js'
 import { t } from './i18n.js'
 import { editResearchYaml } from './researchYaml.js'
 
-const ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 /**
  * 프로젝트 전체가 기대는 개념노트를 research.yaml의 concepts:에 넣거나 뺀다.
@@ -10,7 +10,7 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
  * 다른 칸과 주석은 그대로 둔다. workbench/ 안 파일만 쓴다.
  */
 export function setProjectConcept(wb: Workbench, id: unknown, on: unknown): { concepts: string[] } {
-  if (typeof id !== 'string' || !ID.test(id)) throw new WorkbenchError(400, t(`개념노트 id가 올바르지 않음: ${String(id)}`, `Invalid concept note id: ${String(id)}`))
+  if (typeof id !== 'string' || !isConceptId(id)) throw new WorkbenchError(400, t(`개념노트 id가 올바르지 않음: ${String(id)}`, `Invalid concept note id: ${String(id)}`))
   if (typeof on !== 'boolean') throw new WorkbenchError(400, t('on(true·false)이 필요함', 'on (true or false) is required'))
   editResearchYaml(wb, (doc) => {
     const now = wb.readResearch().concepts
