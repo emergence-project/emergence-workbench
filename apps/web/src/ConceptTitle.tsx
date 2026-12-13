@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { conceptsApi, type ConceptMd } from './api'
+import { conceptsApi, topicKey, type ConceptMd } from './api'
 import { flash } from './flash'
 import { josa, plural, t } from './i18n'
 
@@ -25,7 +25,9 @@ export function ConceptTitle({ id, note, disabled, onRenamed }: { id: string; no
     try {
       const n = await conceptsApi.setTitle(id, next, note.hash)
       setText(null); onRenamed(n)
-      const m = await conceptsApi.missing(title).catch(() => null)
+      // 파일 이름이 옛 제목과 같으면 [[옛 제목]] 링크는 파일 이름으로 이 노트를 그대로 가리킨다(옵시디언과 같음, 명세 86 PR 3). 고칠 링크가 없다
+      const byFile = topicKey(id.split('/').pop() ?? id) === topicKey(title)
+      const m = byFile ? null : await conceptsApi.missing(title).catch(() => null)
       const linkers = m?.concepts.filter((c) => c.id !== id) ?? []
       const writable = linkers.filter((c) => !c.locked)
       const kept = t(`제목을 바꿨습니다. 옛 이름 「${title}」은 별칭으로 남겼습니다`, `Renamed. The old title "${title}" stays as an alias`)
@@ -46,7 +48,7 @@ export function ConceptTitle({ id, note, disabled, onRenamed }: { id: string; no
   const relink = async (from: string, notes: Record<string, string>) => {
     try {
       const r = await conceptsApi.relink({ from, to: id, notes })
-      const msg = t(`노트 ${r.changed.length}개의 링크를 [[${r.title}]]${josa(r.title, '로')} 바꿨습니다`, `Changed the links in ${plural(r.changed.length, 'note')} to [[${r.title}]]`)
+      const msg = t(`노트 ${r.changed.length}개의 링크를 「${r.title}」 노트로 바꿨습니다`, `Changed the links in ${plural(r.changed.length, 'note')} to point to "${r.title}"`)
       const undo = r.undo
       flash(r.locked.length ? `${msg} · ${t(`${r.locked.length}개는 잠겨 그대로`, `${r.locked.length} locked, left as is`)}` : msg,
         undo ? { label: t('되돌리기', 'Undo'), run: () => void conceptsApi.undoRelink(undo).then(() => flash(t('링크를 되돌렸습니다', 'Links restored')), (e: Error) => flash(e.message, undefined, { error: true })) } : undefined)
