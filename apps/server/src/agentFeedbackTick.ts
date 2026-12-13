@@ -8,6 +8,7 @@ import path from 'node:path'
 import { agentTurnReasons, agentTurns, feedbackRests, localDate, localTime } from '@rw/core'
 import { APP_RID, type AgentFeedbackAnswerBody, type AgentFeedbackTaken, type Chat, type FeedbackAnswerBody, type FeedbackAnswered } from '@rw/core/contract/agentChats'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
+import type { AgentChatsDeps } from './agentChatsBase.js'
 import { SharedChats } from './agentShare.js'
 import { feedbackAgainPrompt } from './agentPrompts.js'
 import { answerMockups, listAllFeedback, setFeedbackReview, writeFeedbackAnswer, type FeedbackListItem } from './feedback.js'
@@ -350,7 +351,7 @@ export class FeedbackChats extends SharedChats {
   async takeFeedback(key: string, me: string): Promise<AgentFeedbackTaken> {
     const fb = this.deps.feedback
     if (!fb) throw new WorkbenchError(400, t('피드백 폴더가 없습니다', 'There is no feedback folder'))
-    const since = this.outsideTurn(fb.dir, key, me).since
+    const since = (await this.outsideTurnFresh(fb, key, me)).since
     let shared = false
     if (fb.claims && !fb.claims.local) {
       if (!(await fb.claims.claim(key, since, me).catch(() => false))) {
@@ -365,6 +366,18 @@ export class FeedbackChats extends SharedChats {
     try { this.outsideTurn(fb.dir, key, me) } catch (err) { releaseClaims(fb.dir, [key], me); throw err }
     const c = readClaims(fb.dir)[key]
     return { key, by: me, ...(c?.until && { until: c.until }), shared }
+  }
+
+  /**
+   * 맡기 앞의 차례 보기: 이 컴퓨터의 사본이 「에이전트 차례가 아님」이라 하면 개인 저장소를 한 번 받고 다시 본다 (12/13 에이전트 제안).
+   * 서버로 정한 컴퓨터에 take가 넘어오면, 다른 컴퓨터에서 막 누른 진행이 아직 이 사본에 없어 몇 분 동안 거절됐다. 받지 못하면 처음 까닭 그대로 던진다
+   */
+  private async outsideTurnFresh(fb: NonNullable<AgentChatsDeps['feedback']>, key: string, me: string): Promise<{ e: FeedbackListItem; since: number }> {
+    try { return this.outsideTurn(fb.dir, key, me) } catch (err) {
+      const stale = err instanceof WorkbenchError && err.status === 409 && !!fb.claims?.pull && !fb.claims.local
+      if (!stale || !(await fb.claims!.pull!().catch(() => ({ ok: false }))).ok) throw err
+      return this.outsideTurn(fb.dir, key, me)
+    }
   }
 
   /** 앱 밖 에이전트가 이 항목을 맡거나 적어도 되는가: 지금 파일로 본다. 안 되면 던진다 */

@@ -121,10 +121,11 @@ export function DayMemos() {
       {/* 머리줄 아래만 자르고, 펴면 그 아래만 내린다 (12/6) */}
       <div ref={fit.ref} className={`day-memos-body ${fit.cls}`}>
       {writing && <div className="memo-edit memo-new">
-        <ListArea rows={3} aria-label={t('메모 입력란', 'Memo input')} placeholder={t('어느 프로젝트에도 속하지 않는 메모', 'A memo that belongs to no project')} value={text} disabled={busy} autoFocus
+        {/* 안내는 입력란 안 한 곳에만 (12/12 22:43 피드백: 아래 줄 안내가 끊긴 말이고, 좁은 위젯에서 저장 단추를 다음 줄로 밀었다) */}
+        <ListArea rows={3} aria-label={t('메모 입력란', 'Memo input')} placeholder={t('프로젝트에 속하지 않는 메모를 적습니다. 프로젝트 메모는 그 프로젝트의 기록에 남깁니다.', "Write a memo that belongs to no project. Leave project memos in that project's records.")} value={text} disabled={busy} autoFocus
           onText={write} onSend={() => void save()} onKeyDown={(e) => { if (e.key === 'Escape' && !text.trim()) { e.preventDefault(); close() } }} />
         <div className="memo-actions">
-          <span className="muted">{t('프로젝트의 메모는 그 프로젝트의 기록에', "A project's memos go in that project's records")}</span><span className="sp" />
+          <span className="sp" />
           <Button sm disabled={busy} onClick={close}>{t('취소', 'Cancel')}</Button>
           <Button primary sm className="tip-end" data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={busy || !text.trim()} onClick={() => void save()}>{t('저장', 'Save')}</Button>
         </div>
