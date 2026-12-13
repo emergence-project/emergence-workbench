@@ -6,7 +6,7 @@ import { t } from './i18n'
 import { qk } from './queries'
 import { when } from './SetupChecklist'
 import { StatusDot } from './parts/StatusDot'
-import { Switch } from './parts/SetRow'
+import { Switch, SetRow } from './parts/SetRow'
 import { useAgentKinds } from './AgentPick'
 
 /** 상태 점: 일하는 중 파랑 · 사용자를 기다림 주황(사용자 차례) · 차례 끝남 청록 */
@@ -60,10 +60,8 @@ export function AgentHooks({ onSaved }: { onSaved(message: string): void }) {
         {/* 켬 · 끔이라 스위치 (11/29 결정 안 A) */}
         <Switch on={on} label={t('상태 알리기', 'Status reports')} disabled={!v || busy || !agents.length} onChange={(x) => void set(x)} />
       </div>
-      <div className="set-row" data-ui="밖에서 도는 에이전트">
-        <div>
-          <div className="set-name">{t('최근 세션', 'Recent sessions')}</div>
-          <div className="set-desc">{t('최근 12시간에 알린 터미널 세션입니다.', 'Terminal sessions that reported in the last 12 hours.')}</div>
+      <SetRow ui="밖에서 도는 에이전트" name={t('최근 세션', 'Recent sessions')} desc={t('최근 12시간에 알린 터미널 세션입니다.', 'Terminal sessions that reported in the last 12 hours.')}
+        note={<>
           {v && !v.sessions.length && <div className="muted">{t('아직 알린 세션이 없습니다.', 'No session has reported yet.')}</div>}
           {v?.sessions.map((s) => (
             <div key={`${s.agent}-${s.session}`} className="hook-row" data-ui="밖 세션" data-ui-item={s.session}>
@@ -73,8 +71,8 @@ export function AgentHooks({ onSaved }: { onSaved(message: string): void }) {
               {s.note && <span className="hook-note muted" title={s.note}>{s.note}</span>}
             </div>
           ))}
-        </div>
-      </div>
+        </>}
+      />
     </div>
   </>)
 }

@@ -33,7 +33,7 @@ export function registerLearn(app: FastifyInstance, ctx: RouteContext): void {
     drafting.add(it.id)
     try {
       const idsModel = readSubjects(lib).enabled
-      const subjects = idsModel ? [] : [...new Set(listConceptMd(lib).map((n) => n.meta.subject).filter((s): s is string => !!s))].sort()
+      const subjects = idsModel ? [] : [...new Set(listConceptMd(lib, registry.researchPaths()).map((n) => n.meta.subject).filter((s): s is string => !!s))].sort()
       const out = await (opts.ask ?? claudeRunner)({ cwd: lib!, prompt: draftPrompt(it, subjects) + (idsModel ? '\n분류는 앱의 분류 고르기에서 정합니다. SUBJECT: 없음으로 출력하세요.' : '') })
       const d = parseDraft(out)
       if ('exists' in d) {

@@ -7,12 +7,12 @@ definition: layout/settings
 component: 앱이 고쳐지는 길
 title: { ko: 관리자 앱과 그 밖의 앱, en: Admin app and other apps }
 goal:
-  ko: 피드백을 관리자에게 보내기만 하는 사용자는 관리자만 쓰는 항목을 보지 않고, 피드백은 자기가 한 번 보내기를 누른 뒤에만 관리자에게 간다.
-  en: If the user only sends feedback to the administrator, they never see the items only the administrator uses, and their feedback goes to the administrator only after they press send once.
+  ko: 피드백을 관리자에게 보내기만 하는 사용자는 관리자만 쓰는 항목을 보지 않고, 피드백은 자기가 보내기를 누를 때만 관리자에게 간다.
+  en: If the user only sends feedback to the administrator, they never see the items only the administrator uses, and their feedback goes to the administrator only when they press send.
 summary:
   ko: 개인 저장소가 있고 앱 저장소에 올릴 권한이 있는 앱만 관리자 앱입니다. 그 밖의 앱에서는 앱 수정 대화 · 맡기기 · 앱 피드백 설정 · 앱 업데이트 확인 같은 관리자 항목이 보이지 않습니다. 저장소를 포크해 설치하면 자기 포크에 올릴 수 있어 관리자 앱이 됩니다.
   en: Only an app with a personal repository that can push to the app repository is the admin app. Other apps do not show admin items such as app-fix conversations, delegating, app feedback settings and the app update check. Installing from your own fork makes it an admin app, because you can push to your fork.
-code: [apps/server/src/adminApp.ts, apps/server/src/appPush.ts, apps/server/src/feedbackRelay.ts, apps/web/src/SyncSettings.tsx, apps/web/src/AgentAutoSettings.tsx, apps/web/src/admin.ts]
+code: [apps/server/src/adminApp.ts, apps/server/src/appPush.ts, apps/web/src/SyncSettings.tsx, apps/web/src/AgentAutoSettings.tsx, apps/web/src/admin.ts]
 ---
 <!-- ko -->
 - 피드백을 직접 받아 처리하는 앱(개인 저장소가 있는 관리자의 맥)만 관리자 앱입니다.
@@ -33,7 +33,7 @@ code: [apps/server/src/adminApp.ts, apps/server/src/appPush.ts, apps/server/src/
 ### 중단 조건
 - 사용자가 모든 앱이 앱을 고칠 수 있는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 관리자 앱이 아니면 피드백은 사용자가 「관리자에게 보내기」를 처음 한 번 누른 뒤에만 관리자에게 갑니다.
+- 관리자 앱이 아니면 피드백은 사용자가 「GitHub 이슈로 보내기」나 「피드백 파일로 보내기」를 누를 때만 관리자에게 갑니다.
 - 관리자 앱이 아니면 관리자만 쓰는 항목을 보이지 않습니다.
 ### 결정
 - **다른 사람의 피드백을 관리자가 앱에서 바로 받거나 파일로 주고받는다.** (2026-11-08)
@@ -41,7 +41,6 @@ code: [apps/server/src/adminApp.ts, apps/server/src/appPush.ts, apps/server/src/
 - **피드백을 직접 받아 처리하는 앱만 관리자 앱으로 한다.** (2026-11-13)
 - **관리자 앱이 아니면 관리자 기능(앱 수정 · 피드백 알림 · 앱 업데이트 확인)을 감춘다.** (2026-11-14)
   - 출처: #436
-- **피드백은 「관리자에게 보내기」를 한 번 누른 뒤로 올리기 주기를 따른다.** (2026-11-27)
 - **피드백을 관리자에게 보내는 것은 사용자가 처음 한 번 누른 뒤에만 하고, 개인정보 안내도 사실대로 적는다.** (2026-11-28)
   - 출처: #762
 - **앱 고치기는 앱 저장소에 올릴 권한이 있을 때만 켠다. 포크로 설치한 사람은 자기 포크를 고친다. 사용자 결정 「올릴 권한 있으면 켜기」.** (2026-12-12)
@@ -68,7 +67,7 @@ code: [apps/server/src/adminApp.ts, apps/server/src/appPush.ts, apps/server/src/
 ### Stop when
 - The user decides it is better that every app can fix the app.
 ### Keep
-- In an app that is not the admin app, feedback goes to the administrator only after the user presses "Send to administrator" the first time.
+- In an app that is not the admin app, feedback goes to the administrator only when the user presses "Send as GitHub issue" or "Send feedback as file".
 - An app that is not the admin app does not show the items only the administrator uses.
 ### Decisions
 - **The administrator gets other people's feedback straight from the app or by exchanging files.** (2026-11-08)
@@ -76,7 +75,6 @@ code: [apps/server/src/adminApp.ts, apps/server/src/appPush.ts, apps/server/src/
 - **Only the app that receives and handles feedback itself is the admin app.** (2026-11-13)
 - **An app that is not the admin app hides the admin features (app fixes, feedback notices, app update check).** (2026-11-14)
   - Source: #436
-- **Feedback follows the push schedule after "Send to administrator" is pressed once.** (2026-11-27)
 - **Feedback is sent to the administrator only after the user presses the button the first time, and the privacy note says what really happens.** (2026-11-28)
   - Source: #762
 - **App fixes turn on only when the app can push to the app repository; someone who installs from a fork fixes their fork. The user's decision "turn it on when they can push".** (2026-12-12)

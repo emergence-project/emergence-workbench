@@ -103,6 +103,7 @@ import { GithubAccount, sampleGithubFetch } from './githubAccount.js'
 import { memorySecretStore, secretStore } from './secretStore.js'
 import { registerAccount } from './routes/account.js'
 import { setUiSource } from './agentUiFiles.js'
+import { libraryRecordsRoot, moveLibraryRecordsDir } from './libraryRecordsDir.js'
 
 export interface AppOptions {
   /** 앱 설정 폴더 (기본 ~/.config/research-workspace) */
@@ -127,9 +128,7 @@ export interface AppOptions {
   feedbackPublish?: boolean
   /** 피드백을 남기거나 고친 뒤 이만큼(ms) 조용하면 저절로 GitHub에 올린다 (feedbackPublish일 때만). 없으면 버튼으로만 올린다 */
   feedbackAutoPublishMs?: number
-  /** 개인 저장소 없이 쓰는 앱이 피드백을 바로 보내는 관리자의 중계 서버 주소 (feedbackRelay.ts). 남긴 뒤 feedbackAutoPublishMs 지나면 저절로 보낸다 */
-  feedbackRelay?: string
-  /** 관리자 앱이 아닌 앱 (개인 저장소 없이 쓰는 앱: 내려받은 앱 등). 중계가 없어도 앱 고치기 · 실험을 끈다 (12/12, outsideApp) */
+  /** 관리자 앱이 아닌 앱 (개인 저장소 없이 쓰는 앱: 내려받은 앱 등). 앱 고치기 · 실험을 끈다 (12/12, outsideApp) */
   outside?: boolean
   /** 앱 저장소(origin)와 이 컴퓨터의 GitHub 계정이 거기에 올릴 수 있는지 (appPush.ts). push가 false면 앱 고치기를 끄고 설정에 까닭을 보인다 */
   appPush?: AppPush | null
@@ -230,7 +229,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태를 현황 · 검사 · 개요가 읽게 한다
   setPluginStates(registry.plugins, opts.plugins ?? SERVER_PLUGINS)
   setUserLatexFilesDir(opts.configDir)
-  const app = Fastify({ logger: false, bodyLimit: 5 * 1024 * 1024 }) as unknown as FastifyInstance & { registry: Registry }
+  // maxParamLength: 개념노트 id가 라이브러리 안 경로라(명세 86) 한글 경로는 주소에서 글자마다 9자가 된다. 기본 100이면 404가 난다
+  const app = Fastify({ logger: false, bodyLimit: 5 * 1024 * 1024, maxParamLength: 4000 }) as unknown as FastifyInstance & { registry: Registry }
   app.decorate('registry', registry)
 
   // Messages follow the screen language (x-rw-lang), else the language saved in Settings (i18n.ts)
@@ -374,21 +374,29 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     if (!lib) throw new WorkbenchError(404, t('지식 라이브러리 폴더를 정하지 않았습니다', 'No knowledge library folder is set'))
     return lib
   }
-  /** 기록 파일(comments/)이 든 workbench 폴더: 연구는 그 연구의 workbench, 라이브러리는 <라이브러리>/workbench (10/18) */
+  /** 기록 파일(comments/)이 든 폴더: 연구는 그 연구의 workbench, 라이브러리는 <라이브러리>/.workbench (10/18, 12/12 명세 86 점 폴더) */
+  /** 라이브러리 기록을 읽거나 쓰기 전에 옛 자리 workbench/에 남은 기록이 있으면 .workbench/로 옮긴다 (libraryRecordsDir.ts. 옛 폴더가 없으면 바로 돌아온다) */
   /** 라이브러리 기록을 읽거나 쓰기 전에 옛 논문 정리(comments/<키>/)가 있으면 기록으로 옮긴다 (11/29, paperNotesMigrate.ts. 옛 폴더가 그대로면 바로 돌아온다) */
   const recordsRoot = (rid: string) => {
     if (rid !== LIBRARY_RID) return wbOf(rid).root
     const lib = libraryRepo()
+    moveLibraryRecordsDir(lib)
     migrateLibraryPaperNotes(lib)
-    return path.join(lib, 'workbench')
+    return libraryRecordsRoot(lib)
   }
   // 앱을 켤 때 한 번 (논문 목록 · 라이브러리 기록을 열기 전에도 에이전트 도구가 옮긴 것을 보게)
+  moveLibraryRecordsDir(registry.libraryPath)
   migrateLibraryPaperNotes(registry.libraryPath)
   // 화면마다 자기 파일(routes/)에 API를 둔다. 새 화면은 파일을 만들고 여기에 한 줄 더한다
   // 개념노트 색인 (설정 폴더 안 SQLite): 라이브러리 경로마다 하나
   const conceptIndexes = conceptIndexOpener(registry.configDir)
   app.addHook('onClose', async () => conceptIndexes.close())
-  const conceptIndex = () => conceptIndexes.get(registry.libraryPath)
+  const conceptIndex = () => {
+    const index = conceptIndexes.get(registry.libraryPath)
+    // 라이브러리 안에 둔 프로젝트 폴더는 노트로 읽지 않는다 (명세 86: 작업 폴더를 볼트로 열 때)
+    if (index) index.skipDirs = () => registry.researchPaths()
+    return index
+  }
   libraryReads = new LibraryReadIndex(registry, conceptIndex)
   registry.onSave(() => libraryReads?.invalidate())
   // 공용 라이브러리를 앱 밖(에이전트·Finder)에서 바꿔도 열린 화면이 다시 읽게 한다. 설정에서 경로를 바꾸면 감시도 옮긴다

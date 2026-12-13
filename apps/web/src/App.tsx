@@ -227,7 +227,7 @@ export function App() {
     invalidation.add(invalidationKeys(e)); slowInvalidation.add(slowInvalidationKeys(e))
     // 공용 라이브러리(개념노트·그림·논문)는 어느 프로젝트의 것도 아니다: 지금 화면을 잠깐 모았다가 다시 읽는다
     if (e.type === 'library') {
-      // 개념노트 · 논문 기록 파일(workbench/comments/concept-<id>.md · paper-<키>.md)이 바뀌면 열린 기록 패널 · 본문 · PDF 칠도 다시 읽는다
+      // 개념노트 · 논문 기록 파일(.workbench/comments/concept-<id>.md · paper-<키>.md)이 바뀌면 열린 기록 패널 · 본문 · PDF 칠도 다시 읽는다
       const record = e.part === 'records' && /^workbench\/comments\/((?:concept|paper)-[^/]+)\.md$/.exec(e.file)
       if (record) commentsChanged(LIBRARY_RID, record[1]!)
       bumpHome(); return
@@ -500,7 +500,7 @@ export function App() {
                   : outputsHere ? <OutputInfo key={rid} rid={rid} />
                   : t?.k === 'task' ? <TaskInfo key={t.task} rid={rid} id={t.task} project={current?.title ?? summary.research.title} topics={topics} />
                   : null
-              // 개념노트의 기록은 라이브러리 기록 파일 (workbench/comments/concept-<id>.md, 10/18): 프로젝트 기록과 같은 패널
+              // 개념노트의 기록은 라이브러리 기록 파일 (.workbench/comments/concept-<id>.md, 10/18): 프로젝트 기록과 같은 패널
               const agent = cmd ? agentPanelOf(LIBRARY_RID, undefined, LIBRARY_RID) : agentPanelOf(rid, ct ?? { target: 'project', title: summary.research.title })
               return <RightSidebar info={info} agent={agent} terminalRid={rid}
                 records={cmd ? <ConceptRecordsPanel key={cmd} id={cmd} title={library?.notes.find((n) => n.kind === 'concept' && n.id === cmd)?.title ?? cmd} /> : <RecordsPanel key={`${rid}|${ct?.target ?? 'project'}`} rid={rid}

@@ -1,5 +1,5 @@
 import type { HTMLAttributes, Ref, TextareaHTMLAttributes } from 'react'
-import { useCmdEnter } from './cmdEnter'
+import { useCmdEnter } from '../cmdEnter'
 
 /**
  * ⌘↵로 보내는 여러 줄 입력란 (11/26 "조합 중 ⌘↵"): 한글을 친 직후의 ⌘↵는 조합 중이라, 조합이 끝나 마지막 글자까지 들어간 뒤에 보낸다.

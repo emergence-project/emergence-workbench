@@ -115,6 +115,28 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     await fb.close()
   })
 
+  it('이 사본에서 차례가 아니면 개인 저장소를 한 번 받고 다시 본 뒤에 거절한다 (12/13 에이전트 제안: 서버 컴퓨터의 사본이 막 누른 진행을 아직 받지 않음)', async () => {
+    let onPull = () => {}
+    const pulls = vi.fn(async () => { onPull(); return { ok: true } })
+    const { c, dir, add } = await setup('mcp-stale', { feedbackSync: pulls, feedbackPublish: true })
+    const key = await add('수정', '달력 칸이 좁습니다')
+    // 처리해 둔 항목 (사용자 차례)
+    const [date, time] = key.split(' ')
+    const handled = new Date(`${date}T${time}:00`).getTime() + 60_000
+    const local = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+    fs.writeFileSync(path.join(dir, 'status.yaml'), YAML.stringify({ [key]: { state: '반영', note: '수정 완료 (#9)', commit: '#9', handled_at: local(handled), by: 'agent-test' } }))
+    // 사용자 차례: 받아도 그대로면 처음 까닭(차례 아님)으로 거절한다
+    const before = pulls.mock.calls.length
+    const no = await c.callTool({ name: 'feedback_read', arguments: { key, take: true, me: 'agent-test' } })
+    expect(no.isError).toBe(true)
+    expect(textOf(no)).toContain('에이전트 차례가 아닌')
+    expect(pulls.mock.calls.length).toBe(before + 1)
+    // 다른 컴퓨터에서 누른 진행이 받기로 들어오면 차례가 되어 맡기로 넘어간다 (여기서는 올릴 저장소가 없어 올리기에서 멈춘다)
+    onPull = () => fs.writeFileSync(path.join(dir, 'reviews.yaml'), YAML.stringify({ [key]: { at: local(handled + 60_000), verdict: '진행' } }))
+    const took = await c.callTool({ name: 'feedback_read', arguments: { key, take: true, me: 'agent-test' } })
+    expect(textOf(took)).not.toContain('에이전트 차례가 아닌')
+  })
+
   it('맡음 풀기: 이 이름의 맡음만 푼다 (12/8 #926, pnpm agent:feedback --release와 같다)', async () => {
     const { fb, c, dir, add, claims } = await setup('mcp-release')
     const k1 = await add('질문', '달력의 주는 어디서 시작하나요?')

@@ -14,7 +14,7 @@ code:
 ---
 <!-- ko -->
 - 피드백 한 항목은 유형(수정 · 질문 · 제안) · 짚은 부위 · 그 순간의 그림을 갖고, 에이전트의 답(첫 줄에 결과)과 사용자의 다시 답하기(승인 · 진행 · 질문 · 논의 · 재처리 · 중단)가 이어집니다. 차례는 사용자가 답할 항목과 에이전트가 처리할 항목으로 나뉩니다.
-- 피드백은 관리자 개인 저장소의 `feedback/`에 있습니다: 원문 `날짜.md`, 처리 기록 `status.yaml`, 사용자 답 `reviews.yaml`, 그림 `pictures/`. GitHub 없이 쓰는 사람의 피드백은 중계 서버가 같은 곳으로 옮깁니다.
+- 피드백은 관리자 개인 저장소의 `feedback/`에 있습니다: 원문 `날짜.md`, 처리 기록 `status.yaml`, 사용자 답 `reviews.yaml`, 그림 `pictures/`. GitHub 없이 쓰는 사람의 피드백은 파일로 받아 관리자가 같은 곳으로 가져옵니다.
 - 피드백의 파일 · 칸 · 차례 규칙은 앱과 상관없는 규약(`docs/feedback/`)이라 다른 앱도 따릅니다.
 ### 목적
 - 앱을 쓰며 남긴 말을 이 작업대가 무엇이기를 원하는지 담은 1차 자료로 쌓고, 에이전트가 그것으로 앱을 고치게 합니다.
@@ -34,7 +34,7 @@ code:
 
 <!-- en -->
 - One feedback item has a kind (fix, question, suggestion), the screen part it points at and a picture of that moment; the agent's answer (the result on its first line) and the user's answer back (approve, proceed, ask, discuss, revise, stop) follow. Turns split into items the user needs to answer and items the agent will handle.
-- Feedback is in `feedback/` of the maintainer's personal repository: raw `date.md`, handling records `status.yaml`, the user's answers `reviews.yaml`, pictures `pictures/`. The relay server moves feedback from people without GitHub to the same place.
+- Feedback is in `feedback/` of the maintainer's personal repository: raw `date.md`, handling records `status.yaml`, the user's answers `reviews.yaml`, pictures `pictures/`. Feedback from people without GitHub arrives as a file that the maintainer imports into the same place.
 - The file, field and turn rules of feedback are a convention independent of the app (`docs/feedback/`), so other apps follow it too.
 ### Purpose
 - Keep what the user says while using the app as the primary record of what this workbench should be, and let agents fix the app from it.

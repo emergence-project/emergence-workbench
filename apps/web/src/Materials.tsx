@@ -14,6 +14,7 @@ import { LIBRARY_SOURCE, loadCitedBib } from './citedBib'
 import { store } from './store'
 import { t, HERE, onWindows } from './i18n'
 import { Button, TextButton } from './parts/Button'
+import { Tag } from './parts/Tag'
 
 /**
  * 사이드바의 "논문·파일": 실제로 가진 PDF·파일(workbench/materials/)만.
@@ -168,6 +169,14 @@ export function CitedPapers({ rid, rapi, text, file, library, onSaved, onLibrary
   const keyList = keys.join(',')
   // 프로젝트 bib에 없는 키는 공유 라이브러리 references.bib에서 찾는다
   useEffect(() => { void loadCitedBib(rapi, keyList ? keyList.split(',') : []).then(setBib) }, [rapi, tick, keyList])
+  // 정리하지 않은 인용 (명세 87): 문헌노트도 개념노트 출처도 없는 키. 문헌노트를 만들면 library가 바뀌어 다시 읽는다
+  const [unsorted, setUnsorted] = useState<Set<string>>(() => new Set())
+  useEffect(() => {
+    if (!keyList) return
+    let live = true
+    rapi.unsummarizedCites().then((r) => { if (live) setUnsorted(new Set(r.items.map((i) => i.key))) }).catch(() => { if (live) setUnsorted(new Set()) })
+    return () => { live = false }
+  }, [rapi, keyList, library])
   // 본문의 [n]을 누르면(MarkdownNote의 CITE_EVENT) 펼치고 그 논문을 골라 보이게 한 뒤 잠깐 하이라이트한다 (10/7 19:42)
   const box = useRef<HTMLDivElement>(null)
   const shown = keys.length > 0 && !!bib
@@ -204,6 +213,7 @@ export function CitedPapers({ rid, rapi, text, file, library, onSaved, onLibrary
     const lines = linesOf(k)
     return <>
       <div className="cd-title">{e?.title ?? `@${k}`}</div>
+      {unsorted.has(k) && <div className="muted" data-ui="정리 안 함">{t('정리 안 함: 문헌노트를 만들거나 개념노트 sources:에 넣으면 사라집니다', 'Not summarized: create a literature note or add it to a concept note\'s sources: to clear this')}</div>}
       {/* 항목의 행동은 작은 테두리 버튼, 인용한 줄 · 바깥 링크는 글자 링크 (11/29 사용자 결정) */}
       <div className="cd-actions">
         {shared && <Button sm onClick={() => go({ page: 'shelf', open: k })}>{t('라이브러리에서 열기', 'Open in the library')}</Button>}
@@ -237,6 +247,7 @@ export function CitedPapers({ rid, rapi, text, file, library, onSaved, onLibrary
             return (
               <li key={k}><button role="option" aria-selected={cur === k} className={`cited-item${cur === k ? ' on' : ''}`} data-ui="인용 논문" data-ui-item={k} onClick={() => setPicked(k)}>
                 <span className="num">[{i + 1}]</span><span className="label">{e ? `${shortAuthors(e.author)}${e.year ? ` ${e.year}` : ''}` : `@${k}`}</span>
+                {unsorted.has(k) && <Tag line dim className="cited-unsorted" title={t('문헌노트도 개념노트 출처도 없습니다', 'No literature note and no concept note cites it')}>{t('정리 안 함', 'Not summarized')}</Tag>}
               </button></li>
             )
           })}

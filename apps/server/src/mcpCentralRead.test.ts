@@ -5,7 +5,7 @@ import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { describe, expect, it } from 'vitest'
-import type { Chat } from '@rw/core/contract/agentChats'
+import { ChatRow, type Chat } from '@rw/core/contract/agentChats'
 import { CENTRAL_BRIEF, CENTRAL_READS } from './centralBrief.js'
 import { GH_TOOL } from './centralGuide.js'
 import { createMcpServer } from './mcp.js'
@@ -48,7 +48,7 @@ const chat = (over: Partial<Chat> = {}): Chat => ({
 })
 
 describe('중앙의 읽기 도구는 중앙에게만 (12/1)', () => {
-  it('repos_status · gh_read는 중앙 입구에만, chat_read · chat_list는 중앙과 앱 고치기 · 피드백 대화에만 붙는다. 모두 읽기 표시라 묻지 않는다', async () => {
+  it('repos_status · gh_read는 중앙 입구에만, chat_read · chat_list는 중앙 · 앱 고치기 · 피드백 대화와 (같은 프로젝트만) 연구 대화에 붙는다. 모두 읽기 표시라 묻지 않는다', async () => {
     const names = async (opts: Parameters<typeof createMcpServer>[0]) => new Set((await (await connect(opts)).listTools()).tools.map((t) => t.name))
     const central = await names({ central: true, chat: 'c0' })
     for (const n of READS) expect(central, n).toContain(n)
@@ -57,7 +57,9 @@ describe('중앙의 읽기 도구는 중앙에게만 (12/1)', () => {
     // chat_read · chat_list는 앱 고치기 · 피드백 대화도 받는다 (12/2, 12/1 21:57 피드백 「허락 카드」 ①: 하위 대화가 curl로 다른 대화를 읽다 막혔다). 연구 대화 · 바깥 입구는 아니다
     const app = await names({ appChat: 'c-1', chat: 'c-1' })
     for (const n of ['chat_read', 'chat_list']) expect(app, n).toContain(n)
-    for (const opts of [{}, { chat: 'c-2' }]) for (const n of ['chat_read', 'chat_list']) expect((await names(opts)).has(n), `${JSON.stringify(opts)} ${n}`).toBe(false)
+    for (const n of ['chat_read', 'chat_list']) expect((await names({})).has(n), n).toBe(false)
+    // 연구 프로젝트 대화는 같은 프로젝트의 대화만 보는 chat_list · chat_read를 받는다 (명세 87 PR 2)
+    for (const n of ['chat_read', 'chat_list']) expect(await names({ chat: 'c-2' }), n).toContain(n)
     expect(mcpToolKinds().get('chat_list')).toBe('read')
     for (const n of READS) {
       expect(mcpToolKinds().get(n)).toBe('read')
@@ -70,6 +72,28 @@ describe('중앙의 읽기 도구는 중앙에게만 (12/1)', () => {
     expect(CENTRAL_READS.join('\n')).toMatch(/curl[\s\S]*sed -n/)
     const tools = new Set((await (await connect({ central: true, chat: 'c0' })).listTools()).tools.map((t) => t.name))
     for (const w of CENTRAL_READS.join(' ').match(/\b[a-z]+_[a-z]+\b/g) ?? []) expect(tools, w).toContain(w)
+  })
+})
+
+describe('프로젝트 대화의 chat_list · chat_read (명세 87 PR 2)', () => {
+  it('같은 프로젝트의 대화만 보이고 읽으며, 다른 프로젝트의 대화는 거절한다', async () => {
+    const mine = chat({ id: 'p-1', rid: 'proj', title: '지금 대화', scope: { kind: 'project' } })
+    const before = chat({ id: 'p-0', rid: 'proj', title: '지난 대화', scope: { kind: 'project' }, items: [{ kind: 'user', at: at(1), text: '게이지 고정을 정하자' }] })
+    const other = chat({ id: 'q-0', rid: 'other', title: '남의 대화', scope: { kind: 'project' } })
+    const all = [mine, before, other]
+    const fetch = async (u: string | URL | Request) => {
+      const url = new URL(String(u))
+      if (url.pathname === '/api/agent-chats') return json({ chats: all.map((c) => ChatRow.strip().parse(c)), limit: 4, app: false, handOff: false })
+      const c = all.find((x) => url.pathname === `/api/agent-chats/${x.id}`)
+      return c ? json({ chat: c }) : new Response('{"error":"no"}', { status: 404 })
+    }
+    const client = await connect({ chat: 'p-1', fetch: fetch as typeof globalThis.fetch })
+    const list = textOf(await client.callTool({ name: 'chat_list', arguments: {} }))
+    expect(list).toContain('p-0')
+    expect(list).not.toContain('q-0')
+    expect(list).not.toContain('p-1 ·')
+    expect(textOf(await client.callTool({ name: 'chat_read', arguments: { id: 'p-0' } }))).toContain('게이지 고정을 정하자')
+    expect(textOf(await client.callTool({ name: 'chat_read', arguments: { id: 'q-0' } }))).toMatch(/^Not read: q-0 is a conversation of another project/)
   })
 })
 

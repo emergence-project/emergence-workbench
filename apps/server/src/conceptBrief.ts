@@ -4,6 +4,7 @@ import { registryStamp } from './projectReadCache.js'
 import type { ConceptIndex } from './conceptIndex.js'
 import { readLearn } from './learn.js'
 import { projectConceptRefs } from './noteList.js'
+import { resolveLink } from './conceptLinks.js'
 import type { Registry } from './registry.js'
 
 export type { IdCount, ConceptBrief } from '@rw/core/contract/concepts'
@@ -24,7 +25,7 @@ export function directConceptProjects(registry: Registry, index: ConceptIndex): 
     let refs: { names: string[]; ids: string[] }
     try { refs = projectConceptRefs(registry.get(r.id)) } catch { continue }
     const direct = new Set(refs.ids)
-    for (const n of refs.names) { const hit = index.resolve(n); if (hit) direct.add(hit.id) }
+    for (const n of refs.names) { const hit = resolveLink(index, n); if (hit) direct.add(hit.id) }
     for (const id of index.checkStates([...direct]).keys()) (projects[id] ??= []).push(r.title)
   }
   directCache.set(registry, { index, stamp, projects })

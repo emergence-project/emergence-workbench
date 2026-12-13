@@ -12,6 +12,7 @@ import { ProofMark } from './parts/StatusDot'
 import { eulReul, plural, t } from './i18n'
 import { Select } from './parts/Select'
 import { Button } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 /** 노트의 네 덩이 중 페이지가 있는 셋. 넷째(지도)는 MapPage */
 export type NotesSection = 'notes' | 'concepts' | 'papers'
@@ -76,11 +77,11 @@ function ResearchNotes({ rid, rapi, summary, notes, manuscripts, onChanged, onSa
       </header>
       {manuscripts.some((m) => m.needsBodyOnly) && (
         // 10/4 15:41·15:56 피드백: 머리와 제목·저자는 노트에 두지 않고 프로젝트 서식으로 컴파일한다
-        <div className="banner" data-ui="모두 본문만 남기기 안내">{t(`머리(문서 종류·패키지 줄)나 제목·저자 줄이 남은 노트가 ${manuscripts.filter((m) => m.needsBodyOnly).length}개 있습니다. 컴파일할 때 프로젝트 서식과 저자 정보가 붙으니 노트에는 본문만 둡니다.`,
+        <Banner data-ui="모두 본문만 남기기 안내">{t(`머리(문서 종류·패키지 줄)나 제목·저자 줄이 남은 노트가 ${manuscripts.filter((m) => m.needsBodyOnly).length}개 있습니다. 컴파일할 때 프로젝트 서식과 저자 정보가 붙으니 노트에는 본문만 둡니다.`,
           `${plural(manuscripts.filter((m) => m.needsBodyOnly).length, 'note still has', 'notes still have')} a preamble (document class, packages) or title and author lines. Compiling adds the project template and author info, so notes keep only the body.`)}
           <span className="sp" /><Button data-ui="모두 본문만 남기기" onClick={() => {
             rapi.makeAllBodyOnly().then((r) => { onSaved(t(`노트 ${r.notes}개를 본문만 남겼습니다${r.template ? ` (프로젝트 서식: ${r.template})` : ''}`, `Kept only the body in ${plural(r.notes, 'note')}${r.template ? ` (project template: ${r.template})` : ''}`)); onChanged() }).catch((e: Error) => onSaved(e.message))
-          }}>{t('모두 본문만 남기기', 'Keep only the body in all')}</Button></div>
+          }}>{t('모두 본문만 남기기', 'Keep only the body in all')}</Button></Banner>
       )}
       {exporting && <ExportPicker rid={rid} manuscripts={manuscripts} onClose={() => setExporting(false)} />}
 

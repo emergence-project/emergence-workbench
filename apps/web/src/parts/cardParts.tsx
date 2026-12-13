@@ -1,9 +1,9 @@
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { useConceptMacros } from './conceptMacros'
-import { t } from './i18n'
-import { StarIcon } from './marks'
+import { useConceptMacros } from '../conceptMacros'
+import { t } from '../i18n'
+import { StarIcon } from '../marks'
 
 /**
  * 주제 카드 · 노트 카드가 함께 쓰는 작은 부품 (10/5 시안 "공통"·"카드 미리보기").

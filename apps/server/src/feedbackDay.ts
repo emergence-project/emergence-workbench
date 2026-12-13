@@ -1,4 +1,4 @@
-// 피드백 날짜 파일(feedback/YYYY-MM-DD.md)을 항목으로 나누는 한 곳 (11/30 검토: 화면 목록 · 고치기 · 관리자에게 보내기가 정보 줄을 서로 다르게 읽어,
+// 피드백 날짜 파일(feedback/YYYY-MM-DD.md)을 항목으로 나누는 한 곳 (11/30 검토: 화면 목록 · 고치기 · 피드백 파일 묶기가 정보 줄을 서로 다르게 읽어,
 // 빈 줄 뒤의 `- 남긴 이: 중앙 대화`를 화면은 읽고 보내기는 못 읽었다). feedback.ts와 feedbackHeld.ts가 이 파일만 부른다.
 // 이 파일은 feedback.ts를 가져오지 않는다 (feedback.ts → feedbackBundle.ts → feedbackHeld.ts → 여기)
 import { FEEDBACK_KINDS, type FeedbackKind } from '@rw/core/contract/feedback'

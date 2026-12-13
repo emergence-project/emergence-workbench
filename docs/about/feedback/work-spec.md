@@ -20,7 +20,7 @@ code:
 ---
 <!-- ko -->
 - 보고서는 작업 명세입니다(12/2). 받은 에이전트가 보고서만 보고 모호함 없이 일할 수 있게 에이전트가 적습니다. 칸은 원문 · 원인 · 완료 조건 · 범위 · 정한 것 · 처리 · 열린 물음 · 결과 · 작업 정보이고, 빈 칸은 그리지 않습니다.
-  - 완료 조건은 확인할 수 있는 문장 한 줄씩입니다. 줄은 지금 앱에 들어가 앱에서 확인했을 때만 ✓가 되고, 만드는 중에 PR의 시험을 통과한 줄에는 「PR에서 통과」가 붙습니다.
+  - 완료 조건은 확인할 수 있는 문장 한 줄씩입니다. 줄은 앱에서 확인했거나, 사용자가 승인했거나, PR의 시험을 통과한 고침이 지금 앱에 들어 있으면 ✓가 됩니다(12/13). PR의 시험을 통과한 줄에는 「PR에서 통과」가 붙고, 앱에서 확인한 줄에는 그 시각이 붙습니다.
   - 범위는 「바꾼다 | 바꾸지 않는다」 두 열이고, 정한 것은 사용자가 보낸 진행 · 논의 · 중단과 그 말입니다. 작업 정보(대상 · 확인 방법)는 접혀 있어도 에이전트는 늘 받습니다.
   - 판 번호는 이전 판 수 + 1입니다. 다시 처리하기 전의 처리는 이전 판으로 접힙니다.
 - 단계는 「보고서 › 진행 승인 › 만드는 중 › 앱에 반영 › 반영 확인」입니다. 사실을 묻고 답한 항목에는 단계가 없습니다. 수정 유형은 사용자가 남긴 수정처럼 진행 승인 없이 고칩니다(12/2).
@@ -47,10 +47,14 @@ code:
 - 피드백 확장을 끄기로 할 때.
 ### 지킬 것
 - 처리 기록은 에이전트만 씁니다. 사용자의 고침은 사용자 답 파일의 코멘트로 남습니다.
-- 완료 조건의 ✓는 지금 앱에서 확인한 뒤에만 붙습니다.
+- 완료 조건의 ✓는 해낸 것만 붙습니다: 앱에서 확인함, 사용자가 승인함, PR 시험을 통과한 고침이 지금 앱에 들어 있음.
 - 새 판은 사용자가 누를 때만 바뀝니다. 보던 판에서 승인하지 않게 합니다.
 - 다른 곳에서 같은 칸을 고쳤으면 덮어쓰지 않고 저장하지 않습니다.
 ### 결정
+- **완료 조건은 앱 확인 · 사용자 승인 · PR 시험을 통과한 고침이 앱에 들어감 가운데 하나면 ✓로 한다.** (2026-12-13)
+  - 까닭: 앱에서 확인하는 단계를 아무도 하지 않아, 해낸 일도 빈 칸으로 남았다.
+  - 다시 볼 때: 에이전트가 실사용 앱에서 확인하는 단계를 늘 하게 될 때.
+  - 출처: #1275, 사용자 피드백 12/13 14:03
 - **피드백 화면을 한 패널 보고서와 대화로 다시 짜고, 진행 승인과 반영 확인을 나눈다.** (2026-12-02)
   - 출처: #959
 - **피드백 보고서를 작업 명세로 한다: 완료 조건 · 범위 · 작업 정보 · 판, 그 자리에서 고치기.** (2026-12-02)
@@ -60,7 +64,7 @@ code:
 
 <!-- en -->
 - The report is a work spec (12/2). The agent writes it so that an agent that gets only the report can work without guessing. Its rows are Original, Cause, Done when, Scope, Decided, Handling, Open question, Result and Work info, and empty rows are not drawn.
-  - Done when is one checkable sentence per line. A line gets ✓ only after the fix is in the app the user runs and was checked there, and a line that passed the pull request's tests while building gets "Passed in PR".
+  - Done when is one checkable sentence per line. A line gets ✓ when it was checked in the app, when the user approved the item, or when a fix that passed the pull request's tests is in the running app (12/13). A line that passed the pull request's tests gets "Passed in PR", and a line checked in the app gets its time.
   - Scope has two columns, "Changes | Keeps", and Decided shows the Proceed, Discuss and Stop the user sent and their words. Work info (target, how to check) is folded, but the agent always gets it.
   - The version number is the number of earlier versions + 1. Handling from before a rework folds into the earlier versions.
 - The stages are "Report › Approve to build › Building › In the app › Check result". Items that asked and answered a fact have no stages. A fix item is fixed without approval to build, like a fix the user left themselves (12/2).
@@ -87,10 +91,14 @@ code:
 - The user decides to turn the Feedback extension off.
 ### Keep
 - Only the agent writes the handling record. The user's edits stay as comments in the user's answer file.
-- A Done when line gets ✓ only after it was checked in the current app.
+- A Done when line gets ✓ only for what was done: checked in the app, approved by the user, or a fix that passed the pull request's tests and is in the running app.
 - A new version switches only when the user clicks it. The user does not approve from a version they were reading before.
 - When another place changed the same row, nothing is overwritten and the edit is not saved.
 ### Decisions
+- **A Done when line gets ✓ when it was checked in the app, approved by the user, or fixed by a change that passed the pull request's tests and is in the app.** (2026-12-13)
+  - Why: no one did the in-app check, so lines that were done stayed empty.
+  - Revisit when: agents always check in the running app.
+  - Source: #1275, the user's feedback 12/13 14:03
 - **Rebuild the Feedback screen as one report and conversation, and separate approve to build from check result.** (2026-12-02)
   - Source: #959
 - **The feedback report becomes a work spec: done when, scope, work info, versions, and editing in place.** (2026-12-02)

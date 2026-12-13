@@ -8,6 +8,7 @@ import { PAPERS_CHANGED } from './PapersPage'
 import { go } from './router'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 /**
  * 라이브러리에 넣기 전에 읽기 (11/5 피드백 "곧바로 추가 말고 읽다가 추가할 수 있게", 「진행」):
@@ -65,7 +66,7 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
         <div className="scroll pr-info">
           <h2 className="pr-title">{title}</h2>
           {authors.length > 0 && <p className="muted">{authors.join(', ')}</p>}
-          {err && <div className="banner danger">{err}</div>}
+          {err && <Banner danger>{err}</Banner>}
           {!peek && !err && <p className="muted">{t('정보를 받는 중…', 'Getting details…')}</p>}
           {peek?.offline && <p className="muted">{t('인터넷에서 정보를 받지 못했습니다.', 'Could not get details from the internet.')}</p>}
           {peek?.abstract ? <p className="pr-abstract">{peek.abstract}</p> : peek && !peek.offline && <p className="muted">{t('초록이 없습니다.', 'No abstract.')}</p>}
