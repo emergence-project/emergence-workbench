@@ -3,6 +3,7 @@ import { conceptsApi, type LibraryGitPlan, type RepoInfo } from './api'
 import { plural, t } from './i18n'
 import { SetRow } from './parts/SetRow'
 import { Button } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 /** 펼친 계획에서 종류마다 경로를 하나씩 보이는 수 (나머지는 「외 n개」) */
 const SHOW_PATHS = 5
@@ -37,7 +38,7 @@ export function LibraryGitRow({ loaded, repo, gitMissing, onStarted }: { loaded:
   const count = (n: number) => t(`${n}개`, String(n))
   const panel = open && (
     <div className="library-git-plan" data-ui="git 저장소로 시작 미리보기">
-      {error && <div className="banner danger">{error}</div>}
+      {error && <Banner danger>{error}</Banner>}
       {busy && !plan && <div className="set-desc">{t('커밋할 파일을 세는 중…', 'Counting the files to commit…')}</div>}
       {plan && <>
         <div className="library-git-count">{t(`파일 ${plan.files}개를 커밋합니다`, `Commits ${plural(plan.files, 'file')}`)}</div>

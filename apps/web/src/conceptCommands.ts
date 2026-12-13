@@ -1,6 +1,6 @@
 import { autocompletion, type Completion, type CompletionContext, type CompletionResult, snippet, startCompletion } from '@codemirror/autocomplete'
 import type { EditorView } from '@codemirror/view'
-import { CONCEPT_TEMPLATE_SNIPPET } from '@rw/core'
+import { CONCEPT_TEMPLATE_SNIPPET, wikiLinkInner } from '@rw/core'
 import { conceptsApi } from './api'
 import { slashQuery } from './conceptLiveParse'
 import { t } from './i18n'
@@ -69,7 +69,7 @@ async function linkSource(ctx: CompletionContext): Promise<CompletionResult | nu
   return {
     from: m.from + 2,
     filter: false,
-    options: items.map((r) => ({ label: r.title, detail: r.subject || undefined, info: r.aliases.length ? t(`다른 이름: ${r.aliases.join(', ')}`, `Also called: ${r.aliases.join(', ')}`) : undefined, apply: r.title + close })),
+    options: items.map((r) => ({ label: r.title, detail: r.subject || undefined, info: r.aliases.length ? t(`다른 이름: ${r.aliases.join(', ')}`, `Also called: ${r.aliases.join(', ')}`) : undefined, apply: wikiLinkInner(r.link ?? r.title, r.title) + close })),
   }
 }
 

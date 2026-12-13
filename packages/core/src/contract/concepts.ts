@@ -30,7 +30,10 @@ export const ConceptMeta = z.object({
 }).strict()
 /** GET · PUT /concepts/:id, checked · locked · review · subjects */
 export const ConceptMd = z.object({
+  /** 노트 id: 라이브러리 안 경로에서 .md를 뺀 것. 영문 · 숫자 이름의 concepts/<id>.md는 <id> (명세 86, core concept-id.ts) */
   id: z.string(),
+  /** 라이브러리 안 파일 경로 (`/` 구분) */
+  file: z.string(),
   meta: ConceptMeta,
   body: z.string(),
   /** 본문이 시작하는 파일 줄 번호 (1부터, 머리말 다음). 기록의 줄 번호는 파일 줄 번호다 (10/18 개념노트 기록) */
@@ -65,6 +68,8 @@ export const ConceptRow = z.object({
   locked: z.boolean(),
   /** 한 줄 요약: 본문 첫 문단의 첫 문장 (없으면 칸이 없다, 11/30 없는 개념노트 화면의 「비슷한 노트」) */
   summary: z.string().optional(),
+  /** [[링크]]에 쓸 이름: 파일 이름, 같은 파일 이름이 또 있으면 경로 (명세 86 PR 3, 목록에만) */
+  link: z.string().optional(),
 }).strict()
 export const ConceptTableRow = ConceptRow.extend({
   sources: z.number(),

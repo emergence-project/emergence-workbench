@@ -81,7 +81,10 @@ code:
   - 출처: #454
 - **앱 수정 대화가 같은 길로 이 컴퓨터에 받아 둔 다른 앱도 고친다.** (2026-11-21)
   - 출처: #556
-
+- **AskUserQuestion을 허락 카드 대신 질문 카드로 묻고 고른 답을 도구의 답으로 돌려준다.** (2026-12-13)
+  - 까닭: 허락 카드는 질문과 선택지를 코드 상자로 보이고 「네 · 아니요」만 있어 고를 수 없었다.
+  - 다시 볼 때: Claude Code가 이 도구의 입력 · 답 형식을 바꿀 때.
+  - 출처: #1275, 사용자 피드백 12/10 09:52와 12/13 진행 「(가) 방법이 좋을 것 같아」
 <!-- en -->
 - The user opens one conversation per task in one project. Claude Code on the Mac (or another agent the user picks) works in that project's repository. Inside a project, the Agent pane of the right sidebar holds the current project's conversations, and questions and instructions in Records also open conversations. A conversation attached to a record goes to the archive when they complete that record.
 - **From any page** (11/16): on pages outside a project (home, feedback, about, settings) the right sidebar also opens agents. The user continues Central and recent conversations from every project in place, and what they type there goes to Central.
@@ -132,3 +135,7 @@ code:
   - Source: #454
 - **App fixes also fix another app on this computer the same way.** (2026-11-21)
   - Source: #556
+- **Ask AskUserQuestion with a question card instead of a permission card, and return the picks as the tool's answer.** (2026-12-13)
+  - Why: the permission card showed the questions and options in a code box with only Yes and No, so nothing could be picked.
+  - Revisit when: Claude Code changes this tool's input or answer format.
+  - Source: #1275, the user's feedback 12/10 09:52 and 12/13 go-ahead "option (a) looks good"

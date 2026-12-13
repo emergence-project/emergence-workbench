@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import qrcode from 'qrcode-generator'
 import { phoneApi, type PhoneStatus } from './api'
 import { t } from './i18n'
-import { Switch } from './parts/SetRow'
+import { Switch, SetRow } from './parts/SetRow'
 import { Button, TextButton } from './parts/Button'
 
 /**
@@ -25,37 +25,34 @@ export function PhoneSettings() {
   const recheck = <Button data-ui="다시 확인" disabled={busy} onClick={() => void load()}>{t('다시 확인', 'Check again')}</Button>
   if (!st.installed || !st.running) return (
     <div className="set-rows" data-ui="폰에서 보기">
-      <div className="set-row">
-        <div>
-          <div className="set-name">{st.installed ? t('Tailscale이 꺼져 있습니다', 'Tailscale is off') : t('이 컴퓨터에 Tailscale이 없습니다', 'Tailscale is not on this computer')}</div>
-          <div className="set-desc">
+      <SetRow name={<>{st.installed ? t('Tailscale이 꺼져 있습니다', 'Tailscale is off') : t('이 컴퓨터에 Tailscale이 없습니다', 'Tailscale is not on this computer')}</>} note={<>{err && <div className="error-text">{err}</div>}</>}
+        desc={<>
             {st.installed
               ? t('메뉴 막대의 Tailscale에서 연결을 켠 뒤 다시 확인하세요.', 'Connect from Tailscale in the menu bar, then check again.')
               : <>{t('이 컴퓨터와 폰에 깔고 같은 계정으로 로그인하세요: ', 'Install it on this computer and the phone with one account: ')}<TextButton href="https://tailscale.com/download" target="_blank" rel="noreferrer">tailscale.com/download</TextButton></>}
-          </div>
-          {err && <div className="error-text">{err}</div>}
-        </div>
+        </>}
+      >
         {recheck}
-      </div>
+      </SetRow>
     </div>
   )
 
   return (
     <div className="set-rows" data-ui="폰에서 보기">
       {/* 켜기 · 끄기 버튼 대신 스위치 (11/29 결정 안 A): 이름은 폰에서 보기, 켜짐이면 켠 스위치. 긴 설명은 소개 › 설정 › 폰에서 보기 */}
-      <div className="set-row">
-        <div>
-          <div className="set-name">{t('이 컴퓨터를 폰에서 열기', 'Open this computer on your phone')}</div>
-          <div className="set-desc">
+      <SetRow name={t('이 컴퓨터를 폰에서 열기', 'Open this computer on your phone')}
+        desc={<>
             {busy && !st.on ? t('켜는 중…', 'Turning on…') : t(`Tailscale로 이어진 내 기기(${st.login ?? '같은 계정'})에서만 열립니다.`, `Opens only on your devices linked by Tailscale (${st.login ?? 'same account'}).`)}
-          </div>
+        </>}
+        note={<>
           {st.error && <div className="error-text">{st.enableUrl
             ? <>{t('Tailscale에서 HTTPS를 처음 한 번 허락해야 합니다. ', 'Allow HTTPS in Tailscale once first. ')}<TextButton href={st.enableUrl} target="_blank" rel="noreferrer">{t('허락하러 가기', 'Open Tailscale')}</TextButton>{t(' 뒤 다시 켜세요.', ', then turn it on again.')}</>
             : st.error}</div>}
           {err && <div className="error-text">{err}</div>}
-        </div>
+        </>}
+      >
         <Switch on={st.on} label={t('폰에서 보기', 'On your phone')} disabled={busy} ui="폰에서 보기 스위치" onChange={(on) => act(on ? phoneApi.on : phoneApi.off)} />
-      </div>
+      </SetRow>
       {st.on && st.url && <div className="set-row phone-open" data-ui="폰 주소">
         <div>
           <div className="phone-url"><code>{st.url}</code>

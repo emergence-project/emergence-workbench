@@ -2,7 +2,9 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import YAML from 'yaml'
 import type { ConceptMissing, ConceptRelinked, ConceptRelinkUndone, ConceptSimilar } from '@rw/core/contract/concepts'
+import { conceptBaseName, wikiLinkInner } from '@rw/core'
 import type { ConceptIndex } from './conceptIndex.js'
+import { linkTargetOf, resolveLink } from './conceptLinks.js'
 import { metaOf, noteFile, splitFrontmatter } from './conceptNotes.js'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { topicKey } from './knowledge.js'
@@ -17,7 +19,8 @@ import { t } from './i18n.js'
  * [[이름]]이 가리키는 노트가 없을 때의 화면이 읽는 것(가리키는 곳 · 비슷한 노트)과,
  * 그 이름을 가리키는 라이브러리 개념노트의 링크를 고른 노트로 바꾸는 일 · 되돌리기.
  * - 바꾸기는 라이브러리 개념노트(.md)만. 프로젝트 노트는 세기만 하고 그대로 둔다.
- * - [[old]] → [[새 제목|old]], [[old|별칭]] → [[새 제목|별칭]], [[old#절]] → [[새 제목#절|old]]. 머리말 related의 old도 새 제목으로.
+ * - [[old]] → [[파일 이름|old]], [[old|별칭]] → [[파일 이름|별칭]], [[old#절]] → [[파일 이름#절|old]] (명세 86 PR 3: 옵시디언과 같이 파일 이름으로 잇는다,
+ *   같은 파일 이름이 또 있으면 경로, conceptLinks.ts). 머리말 related의 old도 그 이름으로.
  * - 잠긴 노트는 건너뛴다. 「확인함」(checked.hash)은 다시 적지 않는다: 본문이 바뀌면 「확인 뒤 고침」이 된다.
  * - 옛 이름이 그 노트 자신의 별칭이면(제목 바꾸기, 명세 58) 바꾼다. 다른 노트의 이름이면 바꾸지 않는다.
  * - 화면이 읽을 때 받은 {id: hash}를 쓰기 전에 모두 대 보고, 하나라도 다르면 아무것도 쓰지 않는다 (409).
@@ -25,7 +28,7 @@ import { t } from './i18n.js'
 
 /** 그 이름을 가리키는 개념노트 · 프로젝트 노트 수 · 비슷한 노트 */
 export function missingConcept(registry: Registry, index: ConceptIndex, lib: string | undefined, name: string): ConceptMissing {
-  const note = index.resolve(name)
+  const note = resolveLink(index, name)
   const concepts = index.linkers(name).flatMap((r) => {
     try { return [{ id: r.id, title: r.title, locked: r.locked, checked: r.checked, hash: hashOf(fs.readFileSync(noteFile(lib, r.id), 'utf8')) }] } catch { return [] }
   })
@@ -64,22 +67,22 @@ function titleOf(lib: string | undefined, id: string): string {
 const WIKILINK = /(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]/g
 const linkName = (target: string) => target.trim().split('/').pop()!.replace(/\.md$/, '')
 
-/** 본문의 [[old…]]를 새 제목으로 (보이는 글은 그대로). 코드 블록 · `코드` 안과 그림 ![[…]]은 건드리지 않는다 */
-export function relinkBody(body: string, oldKey: string, title: string): { text: string; count: number } {
+/** 본문의 [[old…]]를 새 링크 이름으로 (보이는 글은 그대로). 코드 블록 · `코드` 안과 그림 ![[…]]은 건드리지 않는다 */
+export function relinkBody(body: string, oldKey: string, target: string): { text: string; count: number } {
   let count = 0
-  const text = body.split(/(```[\s\S]*?```|`[^`\n]*`)/).map((part, i) => (i % 2 ? part : part.replace(WIKILINK, (all, bang: string, target: string, sec: string | undefined, alias: string | undefined) => {
-    if (bang || topicKey(linkName(target)) !== oldKey) return all
+  const text = body.split(/(```[\s\S]*?```|`[^`\n]*`)/).map((part, i) => (i % 2 ? part : part.replace(WIKILINK, (all, bang: string, name: string, sec: string | undefined, alias: string | undefined) => {
+    if (bang || topicKey(linkName(name)) !== oldKey) return all
     count++
-    const shown = alias !== undefined && alias.trim() ? alias : linkName(target)
-    return `[[${title}${sec ?? ''}|${shown}]]`
+    const shown = alias !== undefined && alias.trim() ? alias : linkName(name)
+    return `[[${wikiLinkInner(target, shown, sec ?? '')}]]`
   }))).join('')
   return { text, count }
 }
 
 /** 파일 하나의 새 글 (본문 링크와 머리말 related). 바꿀 것이 없으면 그대로 */
-export function relinkRaw(raw: string, id: string, oldKey: string, title: string): string {
+export function relinkRaw(raw: string, id: string, oldKey: string, target: string): string {
   const { fm, fmText, body } = splitFrontmatter(raw)
-  const next = relinkBody(body, oldKey, title).text
+  const next = relinkBody(body, oldKey, target).text
   const related = metaOf(fm, id).related.some((r) => topicKey(r) === oldKey)
   if (!related || fmText === null) return raw.slice(0, raw.length - body.length) + next
   const doc = YAML.parseDocument(fmText)
@@ -88,7 +91,7 @@ export function relinkRaw(raw: string, id: string, oldKey: string, title: string
   const swap = (v: unknown) => {
     if (typeof v !== 'string') return v
     const wrapped = /^\[\[.*\]\]$/.test(v.trim())
-    return topicKey(v.trim().replace(/^\[\[|\]\]$/g, '')) === oldKey ? (wrapped ? `[[${title}]]` : title) : v
+    return topicKey(v.trim().replace(/^\[\[|\]\]$/g, '')) === oldKey ? (wrapped ? `[[${target}]]` : target) : v
   }
   if (YAML.isSeq(node)) node.items.forEach((item, i) => { if (YAML.isScalar(item)) node.set(i, swap(item.value)); else if (typeof item === 'string') node.set(i, swap(item)) })
   else if (YAML.isScalar(node)) doc.set('related', swap(node.value))
@@ -105,11 +108,12 @@ export function relinkConcepts(lib: string | undefined, index: ConceptIndex | nu
   if (!oldKey) throw new WorkbenchError(400, t('바꿀 링크 이름이 없음', 'No link name to change'))
   const title = titleOf(lib, input.to)
   if (topicKey(title) === oldKey) throw new WorkbenchError(400, t('같은 이름으로는 바꾸지 않음', 'The name is the same'))
-  if (/[|#[\]\n]/.test(title) || !topicKey(title)) throw new WorkbenchError(400, t(`제목에 링크로 쓸 수 없는 글자가 있어 바꾸지 않음: ${title}`, `The title has characters a link cannot hold: ${title}`))
   index?.refresh(true)
-  const hit = index?.resolve(title)
-  if (hit && hit.id !== input.to) throw new WorkbenchError(400, t(`[[${title}]]은 다른 노트(${hit.id})를 가리켜 바꾸지 않음`, `[[${title}]] points to another note (${hit.id})`))
-  const was = index?.resolve(input.from)
+  const target = index ? linkTargetOf(index, input.to) : conceptBaseName(input.to)
+  if (/[|#[\]\n^]/.test(target) || !topicKey(target)) throw new WorkbenchError(400, t(`파일 이름에 링크로 쓸 수 없는 글자가 있어 바꾸지 않음: ${target}`, `The file name has characters a link cannot hold: ${target}`))
+  const hit = index && resolveLink(index, target)
+  if (hit && hit.id !== input.to) throw new WorkbenchError(400, t(`[[${target}]]은 다른 노트(${hit.id})를 가리켜 바꾸지 않음`, `[[${target}]] points to another note (${hit.id})`))
+  const was = index && resolveLink(index, input.from)
   if (was && was.id !== input.to) throw new ConflictError(t(`그 사이 「${input.from}」 노트가 생겨 바꾸지 않았습니다. 다시 열어 주세요`, `A note named "${input.from}" now exists, so nothing was changed. Open it again`), '')
   // 쓰기 전에 모두 대 본다: 하나라도 그 사이 바뀌었으면 아무것도 쓰지 않는다
   const read: { id: string; file: string; raw: string }[] = []
@@ -126,7 +130,7 @@ export function relinkConcepts(lib: string | undefined, index: ConceptIndex | nu
   const unchanged: string[] = []
   for (const { id, file, raw } of read) {
     if (metaOf(splitFrontmatter(raw).fm, id).locked) { locked.push(id); continue }
-    const next = relinkRaw(raw, id, oldKey, title)
+    const next = relinkRaw(raw, id, oldKey, target)
     if (next === raw) { unchanged.push(id); continue }
     try { writeAtomic(file, next); changed.push({ id, before: raw, afterHash: hashOf(next) }) } catch (e) { failed.push({ id, error: (e as Error).message }) }
   }

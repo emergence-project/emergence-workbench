@@ -1,6 +1,6 @@
 // pnpm library:memos <지식 라이브러리 폴더> [--apply] — 개념노트 메모(concepts/<id>.memo.md)를 기록 카드로 옮긴다 (10/18 결정).
-// 처음에는 미리보기만 한다(무엇이 몇 장의 카드가 될지). --apply면 <라이브러리>/workbench/comments/concept-<id>.md에 쓰고
-// 원래 메모 파일을 <라이브러리>/workbench/.trash/concept-memos/로 옮긴다. 커밋은 하지 않는다(바뀐 것을 보고 올린다).
+// 처음에는 미리보기만 한다(무엇이 몇 장의 카드가 될지). --apply면 <라이브러리>/.workbench/comments/concept-<id>.md에 쓰고
+// 원래 메모 파일을 <라이브러리>/.workbench/.trash/concept-memos/로 옮긴다. 커밋은 하지 않는다(바뀐 것을 보고 올린다).
 // --apply는 라이브러리가 main 브랜치이고 바뀐 파일이 없을 때만 한다.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'

@@ -35,12 +35,12 @@ describe('Markdown 개념노트', () => {
     expect(n.meta.study).toBe('Concept-Space/X.md')
     expect(n.body).toContain('## Definition')
     expect(n.body).not.toContain('Original')
-    const cards = readComments(path.join(lib, 'workbench'), 'concept-from-study').comments
+    const cards = readComments(path.join(lib, '.workbench'), 'concept-from-study').comments
     expect(cards.map((c) => c.kind)).toEqual(['할 일', '메모'])
     expect(cards[1]!.body).toContain('Study 원문 (Concept-Space/X.md)\n\nOriginal $x$ text.')
     expect(fs.existsSync(path.join(lib, 'concepts', 'from-study.memo.md'))).toBe(false)
     expect(() => createConceptMd(lib, 'from-study', { title: 'Again' })).toThrow(/이미 있는/)
-    fs.rmSync(path.join(lib, 'concepts', 'from-study.md')); fs.rmSync(path.join(lib, 'workbench'), { recursive: true })
+    fs.rmSync(path.join(lib, 'concepts', 'from-study.md')); fs.rmSync(path.join(lib, '.workbench'), { recursive: true })
   })
 
   it('미완성 기준', () => {
@@ -121,14 +121,15 @@ describe('개념노트 API', () => {
 
   it('새 개념노트는 기본 양식의 Markdown (Definition · Properties · Proof · Examples)', async () => {
     const c = (await app.inject({ method: 'POST', url: '/api/library/concepts', payload: { title: 'Kempe recoloring' } })).json()
-    expect(c.id).toBe('kempe-recoloring')
-    const n = (await app.inject({ url: `/api/concepts/${c.id}` })).json()
+    // 새 노트의 파일 이름은 제목 그대로 (명세 86 PR 3)
+    expect(c.id).toBe('concepts/Kempe recoloring')
+    const n = (await app.inject({ url: `/api/concepts/${encodeURIComponent(c.id)}` })).json()
     expect(n.meta.title).toBe('Kempe recoloring')
     expect(n.body).toBe('# Kempe recoloring\n\n## Definition\n\n## Properties\n\n1. \n\n**Proof.** ∎\n\n## Examples\n')
     expect(n.unfinished).toEqual(['제목·틀뿐'])
-    expect((await app.inject({ url: `/api/concepts/${c.id}/memo` })).json().exists).toBe(false)
-    // 같은 제목이면 -2
-    expect((await app.inject({ method: 'POST', url: '/api/library/concepts', payload: { title: 'Kempe recoloring' } })).json().id).toBe('kempe-recoloring-2')
+    expect((await app.inject({ url: `/api/concepts/${encodeURIComponent(c.id)}/memo` })).json().exists).toBe(false)
+    // 같은 제목이면 뒤에 2 (옵시디언과 같이)
+    expect((await app.inject({ method: 'POST', url: '/api/library/concepts', payload: { title: 'Kempe recoloring' } })).json().id).toBe('concepts/Kempe recoloring 2')
   })
 
   it('읽기, 기호 모음, 사용자 확인', async () => {

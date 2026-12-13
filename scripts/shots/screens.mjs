@@ -122,6 +122,8 @@ export const DEFAULT_SCREENS = [
   ['review', '#/r/{rid}/edits', '바뀐 곳', '[data-ui="바뀐 곳"]:last-child'],
   // 바뀐 곳에서 묻기 (10/14): 첫 바뀐 곳에 질문과 답을 넣고(agent-edits.mjs) 대화를 연 모습
   ['review-talk', '#/r/{rid}/edits', '고침 대화', '묻기 버튼'],
+  // 바뀐 곳의 ⋯ 메뉴 (12/13): 공용 MoreMenu로 그린 수정 · 되돌리기
+  ['review-more', '#/r/{rid}/edits', '[data-ui="더 보기 항목"]', '[data-ui="바뀐 곳"] [data-ui="더 보기 메뉴"]'],
   // 피드백 모드로 고침 대화를 누른 모습 (11/23 15:21): 위치가 「작업 화면 › 패널 › …」(예전에는 사이드바로 보였다)
   ['feedback-mode-pane', '#/r/{rid}/edits', '[data-feedback-ui].fb-pop', ['묻기 버튼', '[data-feedback-ui].fb-toggle', '![data-ui="고침 대화"]', '[data-ui="보낼 곳 메뉴"] [role="menuitem"]']],
   // 피드백 (12/2 「이대로 만들기」): 처음은 차례 칩 「내 차례」. 맨 위 내 차례 항목을 펼쳐 보고서와 대화를 찍는다 (fixtures/sandbox-feedback).
@@ -455,7 +457,7 @@ export const DEFAULT_SCREENS = [
   ['concept-tab', '#/r/{rid}/c/planar-graph', '개념노트'],
   // 개념노트 제목을 눌러 고치는 모습 (명세 58): 제목이 이름 칸이 된다. 저장하면 옛 제목은 별칭으로 남는다
   ['concept-title-edit', '#/r/{rid}/c/planar-graph', '개념노트 제목', '[data-ui="개념노트 제목"]'],
-  // 개념노트의 오른쪽 사이드바 "기록" = 프로젝트 기록과 같은 패널 (10/18, 라이브러리 workbench/comments/concept-<id>.md). 말풍선이 기록으로 바꾼다. 갈래가 기억되므로 맨 끝
+  // 개념노트의 오른쪽 사이드바 "기록" = 프로젝트 기록과 같은 패널 (10/18, 라이브러리 .workbench/comments/concept-<id>.md). 말풍선이 기록으로 바꾼다. 갈래가 기억되므로 맨 끝
   ['knowledge-records', '#/library/t/planargraph', '적기', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
   // 프로젝트의 오른쪽 사이드바 기록 (10/14 "모두 보기" → 작업 탭). 앞 화면이 기록 갈래를 켜 두었다
   ['project-records', '#/r/{rid}', '모두 보기'],

@@ -32,7 +32,7 @@ import { cardsPerRow, notesInPeriod, PERIODS, RECENT_SORTS, SORTS, sortRecent, s
 import { eulReul, t } from './i18n'
 import { WorkbenchUpload } from './ProjectInfoPage'
 import { Empty } from './parts/Empty'
-import { foldCount, MoreToggle, WidgetGrid } from './parts/WidgetGrid'
+import { foldCount, MoreToggle, useWidgetGrow, WidgetGrid } from './parts/WidgetGrid'
 import { projectDefs } from './projectLayout'
 import { keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
 import { usePluginHomeWidgets } from './plugins'
@@ -312,7 +312,7 @@ const atTop = (open: boolean) => (el: HTMLDivElement | null) => { if (el && !ope
  * 상자가 늦게 그려지거나(자료가 온 뒤 · 처음에 못 읽었다가 다시 읽음) 바뀌어도(카드 ↔ 목록, 빈 칸 ↔ 카드) 다시 재도록 ref는 함수다 (12/7).
  * reserve는 카드 아래 늘 보일 줄(노트 위젯의 「지운 노트」 머리)의 선택자: 그 높이와 간격만큼 남기고 잰다 (12/7)
  */
-function useCardFit(ratio: number, list = false, reserve?: string) {
+function useCardFit(ratio: number, list = false, reserve?: string, frozen = false) {
   const [el, ref] = useState<HTMLDivElement | null>(null)
   const [fit, setFit] = useState({ perRow: 4, rows: 1 })
   useLayoutEffect(() => {
@@ -335,7 +335,8 @@ function useCardFit(ratio: number, list = false, reserve?: string) {
       const avail = body ? bottom - (el.getBoundingClientRect().top + lift) - kept : rowH
       const rowsIn = (h: number) => Math.max(1, Math.floor((h + gap) / (rowH + gap)))
       const rows = rowsIn(avail)
-      setFit((f) => f.perRow === perRow && f.rows === rows ? f : { perRow, rows })
+      // 펴서 위젯이 늘어난 동안(useWidgetGrow)은 줄 수를 다시 재지 않는다: 늘어난 칸으로 재면 모두 들어가 저절로 접혀 버린다
+      setFit((f) => { const r = frozen ? f.rows : rows; return f.perRow === perRow && f.rows === r ? f : { perRow, rows: r } })
     }
     measure()
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
@@ -343,7 +344,7 @@ function useCardFit(ratio: number, list = false, reserve?: string) {
     const body = el.closest('.wg-body')
     if (body) ro?.observe(body)
     return () => ro?.disconnect()
-  }, [el, ratio, list, reserve])
+  }, [el, ratio, list, reserve, frozen])
   return [ref, fit] as const
 }
 
@@ -365,7 +366,8 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
   const topics = data?.topics ?? []
   const sorted = sortTopics(topics, topicSort)
   const list = view === 'list'
-  const [gridRef, fit] = useCardFit(4 / 3, list)
+  const [gridRef, fit] = useCardFit(4 / 3, list, undefined, expanded)
+  useWidgetGrow(expanded)
   useEffect(() => setExpanded(false), [view])
   const { cap, more, collapse } = foldCount(sorted.length, fit.perRow * fit.rows, expanded)
   // 펴 있는데 주제가 줄어 모두 들어가면 저절로 접는다 (12/7, 다른 위젯과 같게)
@@ -453,7 +455,9 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
   const recent = sortRecent(notesInPeriod(notes, period), noteSort)
   // 지운 노트가 있으면 그 머리줄 자리를 남기고 카드 수를 잰다 (머리가 칸 아래로 잘려 펼 수 없게 되지 않게)
   const hasTrash = (useNoteTrash(rid).data?.length ?? 0) > 0
-  const [gridRef, fit] = useCardFit(1, list, hasTrash ? ':scope > .note-trash > .ts-fold-h' : undefined)
+  const [gridRef, fit] = useCardFit(1, list, hasTrash ? ':scope > .note-trash > .ts-fold-h' : undefined, expanded)
+  // 「노트 n개 더 보기」로 펴면 주제 위젯처럼 위젯이 늘어 다 보인다 (12/12 22:44 피드백)
+  useWidgetGrow(expanded)
   useEffect(() => setExpanded(false), [period, amount, view])
   const fail = (e: unknown) => onSaved(failText(e))
   const starNote = (n: NoteRow) => api.setHead(n.file, { star: !n.star }, n.hash)

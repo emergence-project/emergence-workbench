@@ -120,6 +120,12 @@ export type AskSince = z.infer<typeof AskSince>
  * q = 카드의 물음 (없으면 「어느 시안으로 만들까요?」)
  */
 export const MockupCard = z.object({ files: z.array(z.string()), options: z.array(z.string()), q: z.string().optional() }).strict()
+/**
+ * 질문 카드 (12/13 사용자 「(가) 방법」, 피드백 12/10 09:52): 에이전트의 AskUserQuestion을 허락 카드의 코드 상자 대신 질문 · 선택지 단추로 그린다.
+ * multi = 여럿 고르기. 사용자만 답하고(중앙은 답하지 못함), 고른 답은 도구의 답(answers)으로 에이전트에게 간다 (서버 agentChatsRun.ts)
+ */
+export const AskQuestion = z.object({ question: z.string(), header: z.string().optional(), options: z.array(z.object({ label: z.string(), description: z.string().optional() }).strict()), multi: z.boolean().optional() }).strict()
+export type AskQuestion = z.infer<typeof AskQuestion>
 export type MockupCard = z.infer<typeof MockupCard>
 
 /** 피드백 카드의 글: 유형 · 위치 · 본문 (피드백 모드에서 남기는 것과 같은 칸). 유형은 contract/feedback.ts의 FEEDBACK_PICKABLE_KINDS와 같다 (피드백의 울타리 밖이라 여기 다시 적는다. 시험이 견준다) */
@@ -152,7 +158,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
   // replaced = 더 뒤의 계획 카드가 대신해 답 없이 닫힌 계획 카드(expired와 함께, 계획 카드는 하나만 답할 수 있다, 11/30)
   // heavy = 되돌릴 수 없는 일이라 문장을 쳐서 허락하는 카드의 대상(12/9, 할 일 31, ask-heavy.ts · 서버 critical.ts heavyOf), typed = 사용자가 친 그 문장(허락 줄에 남는다)
   // mockup이 있으면 시안 카드 (mockup_ask, 11/30 사용자 결정): 사용자만 답하고(중앙의 chat_answer는 거절), choice = 고른 안의 번호(0부터, 허락일 때), answeredAt = 답한 때, delivered = 그 답이 에이전트에게 갔음(도구의 답이나 새 말로, 꼭 한 번)
-  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), mockup: MockupCard.optional(), choice: z.number().int().optional(), answeredAt: z.string().optional(), delivered: z.boolean().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), replaced: z.literal(true).optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional(), sub: z.boolean().optional(), call: z.string().optional(), heavy: z.object({ ko: z.string(), en: z.string() }).strict().optional(), typed: z.string().optional() }).strict(),
+  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), mockup: MockupCard.optional(), questions: z.array(AskQuestion).optional(), picked: z.record(z.string(), z.string()).optional(), choice: z.number().int().optional(), answeredAt: z.string().optional(), delivered: z.boolean().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), replaced: z.literal(true).optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional(), sub: z.boolean().optional(), call: z.string().optional(), heavy: z.object({ ko: z.string(), en: z.string() }).strict().optional(), typed: z.string().optional() }).strict(),
   /**
    * 피드백 카드 (12/1 사용자 결정 「중앙이 피드백을 올리기 전에 그 대화에서 카드로 묻기」, 서버 agentFeedbackCard.ts): 중앙 대화가 feedback_add로 남기려는 글.
    * 허락 카드(ask)가 아니다: 차례가 끝나도 · 멈춰도 · 앱이 다시 켜져도 닫히지 않고, 사용자가 화면에서 답할 때만 닫힌다(중앙의 도구는 답하지 못한다).

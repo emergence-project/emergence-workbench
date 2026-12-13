@@ -48,3 +48,6 @@
 .wg-fit > * { flex-shrink: 0; } /* 줄 상자(flex)가 줄어도 줄은 제 높이 */
 .wg-fit [data-cut] { visibility: hidden; }
 .wg-more { flex: none; white-space: nowrap; }
+/* 펼쳐 늘어난 위젯 (useWidgetGrow, 12/12 22:44 피드백): 칸 안에서 굴리지 않고 내용을 다 보인다. 걸친 격자 줄이 내용 높이가 되어 아래 위젯이 밀린다 */
+.wg-item.is-grown { min-height: auto; }
+.wg-item.is-grown > .wg-body { flex: none; overflow: visible; max-height: none; }
