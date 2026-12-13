@@ -11,6 +11,7 @@ import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { TexAsk } from './texStatus'
 
 /** 목록에서 at번째를 by칸 옮긴 새 목록 */
 function moved<T>(list: T[], at: number, by: number): T[] {
@@ -248,6 +249,8 @@ function ExportOptionsForm({ c, title = t('내보내기 설정', 'Export setting
             </div>
           </>}
         </div>
+        {/* 고른 서식에 누락 패키지가 있으면 그 자리에서 묻는다 (명세 84, 12/12 고친 시안). 설치하지 않아도 내보낼 수 있다 */}
+        {opts && template && <TexAsk key={template} use={`template:${template}`} />}
       </div>
       {choice.withAuthors && <AuthorSection {...c.au} />}
     </>

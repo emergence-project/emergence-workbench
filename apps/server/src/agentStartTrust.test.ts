@@ -1,7 +1,7 @@
 // 새 대화의 시작 권한 · 모델 · 노력 (12/1 「설정 값이 모든 종류 대화의 기본, 직접 고른 것만 예외」, 대화 종류별 설정):
 // 대화 종류 × (직접 고름 · 종류 값 · 기본 줄) × 에이전트(Claude · Codex 상한)
 import { describe, expect, it } from 'vitest'
-import { autoOf, CONV_KINDS, DEFAULT_AGENT_SETTINGS, normalizeAgentSettings, type AgentSettings, type ConvKind } from '@rw/core'
+import { agentSettingsAtInstall, autoOf, CONV_KINDS, DEFAULT_AGENT_SETTINGS, normalizeAgentSettings, type AgentSettings, type ConvKind } from '@rw/core'
 import type { ChatEffort, NewChatBody } from '@rw/core/contract/agentChats'
 import { fitKindEffort, startOf } from './agentStartTrust.js'
 
@@ -27,6 +27,16 @@ describe('시작 권한 · 모델 · 노력의 표', () => {
     for (const k of ['project', 'sub', 'feedback', 'app', 'record'] as const) expect(got[k], k).toMatchObject({ write: 'notes', mode: 'auto', modeBy: 'kind', model: 'opus', effort: 'medium', modelBy: 'kind' })
     // 피드백 검수(12/2)는 읽기만 · Opus
     expect(got.screen).toMatchObject({ write: 'read', modeBy: 'kind', model: 'opus', modelBy: 'kind' })
+  })
+  it('새 설치의 처음 설정 (12/13): 사용자가 여는 프로젝트 · 기록은 묻기, 앱이 여는 하위 · 앱 고치기 · 피드백 처리는 자동, 중앙 · 검수는 그대로', () => {
+    const fresh = agentSettingsAtInstall(undefined, true)
+    const got = Object.fromEntries(CONV_KINDS.map((k) => [k, startOf(BODY[k], k, fresh)]))
+    expect(got.central).toEqual({ write: 'read', mode: 'edit', modeBy: 'kind', model: 'opus', effort: 'medium', modelBy: 'kind' })
+    for (const k of ['project', 'record'] as const) expect(got[k], k).toMatchObject({ write: 'notes', mode: 'ask', modeBy: 'kind' })
+    for (const k of ['sub', 'feedback', 'app'] as const) expect(got[k], k).toMatchObject({ write: 'notes', mode: 'auto', modeBy: 'kind', model: 'opus' })
+    expect(got.screen).toMatchObject({ write: 'read', model: 'opus' })
+    // 옛 설치는 그 전 처음 값 그대로
+    expect(agentSettingsAtInstall(undefined, false)).toEqual(DEFAULT_AGENT_SETTINGS)
   })
   it('종류 값 > 기본 줄: 고르지 않은 종류는 기본 줄을 따른다', () => {
     const s = withKinds({ base: { trust: 'edit', model: 'sonnet', effort: 'low' }, project: { trust: 'ask' }, app: { model: 'haiku', effort: 'high' } })
