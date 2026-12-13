@@ -10,6 +10,7 @@ import { go } from './router'
 import { t } from './i18n'
 import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 /** 머리말(--- … ---)과 본문을 나눈다. 머리말은 이 화면에서 고치지 않고 그대로 붙여 저장한다 */
 export function splitPaperNote(content: string): { fm: string; body: string } {
@@ -72,10 +73,10 @@ export function PaperNoteMd({ id, info, onChanged, onSaved }: { id: string; info
             : <IconButton data-ui="고치기" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} disabled={!loaded} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>}
         </div>
         {state === 'conflict' && (
-          <div className="banner danger">{t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'This file changed elsewhere (an agent or another editor), so saving stopped. Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
-            <span className="sp" /><Button onClick={() => void read()}>{t('파일 다시 읽기', 'Reload file')}</Button></div>
+          <Banner danger>{t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'This file changed elsewhere (an agent or another editor), so saving stopped. Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
+            <span className="sp" /><Button onClick={() => void read()}>{t('파일 다시 읽기', 'Reload file')}</Button></Banner>
         )}
-        {error && <div className="banner danger">{error}</div>}
+        {error && <Banner danger>{error}</Banner>}
         <div className="lib-meta" data-ui="쓰는 곳">
           <span className="muted">{t('사용처', 'Used in')}</span>
           {uses.length === 0 && <span className="muted">{t('아직 없음', 'None yet')}</span>}

@@ -7,6 +7,7 @@ import { MoreMenu } from './parts/MoreMenu'
 import { AgentTag } from './parts/NameTag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Empty } from './parts/Empty'
+import { Banner } from './parts/Banner'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag, TagButton } from './parts/Tag'
@@ -78,6 +79,8 @@ export function PartsFigure() {
           </>, t('네모는 앱이 정한 말, 알약(label)은 사용자가 지은 말', 'Square for words the app sets, pill (label) for words you make up'))}
           {row(t('이름 태그', 'Name tag'), 'AgentTag · UserTag', <AgentTag by="Claude" />, t('쓴 이와 맡은 이', 'Who wrote it or handles it'))}
           {row(t('상태 점', 'Status dot'), 'StatusDot', <>{(['in-progress', 'blocked', 'stopped', 'solved'] as const).map((s) => <span key={s} className="about-state"><StatusDot s={s} label /></span>)}</>, t('노트 · 지시 · 프로젝트의 상태', 'Status of notes, instructions and projects'))}
+          {row(t('띠', 'Banner'), 'Banner', <div className="parts-wide"><Banner>{t('공용 라이브러리 폴더가 아직 없습니다', 'No shared library folder yet')}</Banner><Banner danger>{t('목록을 읽지 못했습니다', 'Could not read the list')}</Banner></div>,
+            t('화면 · 목록 위의 한 줄 안내. 오류 · 충돌은 danger, 닫을 수 있으면 onClose', 'One line above a screen or list. danger for errors and conflicts, onClose when it can be closed'))}
           {row(t('빈 상태', 'Empty state'), 'Empty · EmptyBox', <Empty>{t('아직 메모가 없습니다', 'No memos yet')}</Empty>, t('목록이 비었을 때 상자 없는 한 줄', 'One line without a box when a list is empty'))}
           {row(t('카드', 'Card'), 'Card', (
             <Card kind="memo" top={<><CardTurn /><CardLabel icon={Icon.memo}>{t('메모', 'Memo')}</CardLabel><CardActions><CardAct icon={Icon.check} label={t('승인', 'Approve')} /></CardActions></>} bottom={t('오늘', 'Today')}>{t('카드의 본문', 'Card body')}</Card>

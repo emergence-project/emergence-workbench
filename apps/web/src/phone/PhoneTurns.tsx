@@ -23,6 +23,7 @@ import { isConfirm, TURN_GROUPS, useTurns, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
 import { Tag } from '../parts/Tag'
 import { Button, TextButton } from '../parts/Button'
+import { Banner } from '../parts/Banner'
 
 /**
  * 폰의 첫 화면 「내 차례」 (10/31 사용자 결정 "안 A · 내 차례 먼저", 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop ①②).
@@ -52,8 +53,8 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
       {/* 수 줄 (11/30): 왼쪽 수, 오른쪽 끝 「확인만 모두 승인」(맥 목록 둘째 줄의 행동과 같다) */}
       {items.length > 0 && <div className="ph-head"><span className="muted">{confirm.length ? t(`결정 ${decide.length} · 확인 ${confirm.length}`, `Decide ${decide.length} · Confirm ${confirm.length}`) : t(`${items.length}개`, `${items.length}`)}</span>
         <span className="sp" /><ApproveConfirmAll count={confirm.length} onApprove={async () => { await approveEach(confirm, approve); onSaved(t('모두 승인했습니다', 'Approved all')) }} /></div>}
-      {error && <div className="banner danger" role="alert">{error}</div>}
-      {failed.length > 0 && <div className="banner danger" role="alert">{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</div>}
+      {error && <Banner danger>{error}</Banner>}
+      {failed.length > 0 && <Banner danger>{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</Banner>}
       {/* 묶음 머리 없이 한 목록 (11/30 사용자 결정, 맥과 같다. 11/23~11/29는 결정 필요 · 확인만 두 머리, 그 전에는 종류마다 머리 셋): 결정 필요 카드가 종류 차례로, 그 아래 확인만 줄 */}
       {items.length > 0 && <section className="ph-group" data-ui="내 차례 묶음">
         {TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g)).map((x) => <TurnCard key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />)}

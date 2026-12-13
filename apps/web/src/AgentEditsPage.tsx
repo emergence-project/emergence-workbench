@@ -24,6 +24,7 @@ import { noteToc, openRight } from './noteScreen'
 import { SuggestionsSection } from './NoteSuggestions'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { Banner } from './parts/Banner'
 
 /**
  * 에이전트 고침 검토 (10/8 사용자 결정, 첫 판): 에이전트가 고친 노트 · 개념노트를 고치기 전 글(기준판)과 문단 단위로 비교한다.
@@ -62,7 +63,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
     <Frame inProject={!!rid}>
       <section className="pane">
         <div className="scroll ae-page">
-          {error && <div className="banner danger">{error}</div>}
+          {error && <Banner danger>{error}</Banner>}
           {list && list.attempts.length > 0 && (
             <section className="ae-sec" data-ui="쓰기 요청">
               <h2 className="ae-h">{t('확인된 노트 수정 요청', 'Requests to edit reviewed notes')} <span className="rail-count">{list.attempts.length}</span></h2>
