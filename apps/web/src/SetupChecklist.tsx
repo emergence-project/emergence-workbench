@@ -6,7 +6,7 @@ import { Dialog } from './parts/Dialog'
 import { ElsewhereHomeCard, ElsewhereSection } from './ElsewhereProjects'
 import { GoogleSettings } from './GoogleSettings'
 import { Icon } from './icons'
-import { lang, onWindows, plural, t } from './i18n'
+import { lang, plural, t } from './i18n'
 import { PersonEditDialog } from './network/PersonEditDialog'
 import { announce, usePeople, useMe } from './network/people'
 import { useMultiDevice } from './multiDevice'
@@ -14,6 +14,7 @@ import { qk } from './queries'
 import { go, href } from './router'
 import type { UiSettings } from '@rw/core'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { TexSettingsLink, texSummary, useTex, useTexPackages } from './texStatus'
 import { AGENT_NAME, useAgentKinds } from './AgentPick'
 import { useAgentAccounts } from './ClaudeAccountsSettings'
 import { AgentLogo } from './agentLogos'
@@ -86,6 +87,8 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
   const multi = useMultiDevice()
   const sync = useQuery({ queryKey: qk.account, queryFn: accountApi.get }).data?.sync ?? null
   const client = useQueryClient()
+  const tex = useTex()
+  const texList = useTexPackages(!!tex.data?.found)
   const [editing, setEditing] = useState<'git' | 'me' | 'personal' | 'library' | null>(null)
   const s = setup.data
   const put = (v: SetupView) => client.setQueryData(qk.setup, v)
@@ -163,12 +166,11 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
             : t('없음. ', 'None. ')}
           {t('지식 · 논문 · 그림 화면과 원고의 공용 서식이 이 폴더를 씁니다.', 'The Knowledge, Papers and Figures screens and shared manuscript styles use this folder.')}
         </Row>
-        <Row ok={!!s?.tex} optional name="TeX" sub={t('PDF 컴파일', 'PDF compile')} ui="TeX"
-          action={<Button disabled={setup.isFetching} onClick={() => void setup.refetch()}>{t('다시 확인', 'Check again')}</Button>}>
-          {s?.tex ? t('latexmk 있음. ', 'latexmk found. ') : t('latexmk 없음. ', 'latexmk not found. ')}
-          {onWindows
-            ? t('원고·노트를 PDF로 만들 때만 필요합니다. MiKTeX나 TeX Live를 깔면 자동으로 찾습니다.', 'Needed only to make PDFs of manuscripts and notes. Install MiKTeX or TeX Live and the app finds it.')
-            : t('원고·노트를 PDF로 만들 때만 필요합니다. MacTeX를 깔면 자동으로 찾습니다.', 'Needed only to make PDFs of manuscripts and notes. Install MacTeX and the app finds it.')}
+        {/* 설치된 패키지는 설정 › LaTeX 「TeX」 절, 누락은 쓸 때 묻는다 (명세 84, 12/12 고친 시안): 여기는 요약과 그리로 가는 링크만 */}
+        <Row ok={!!s?.tex && !!tex.data?.found} optional name="TeX" sub={t('PDF 컴파일', 'PDF compile')} ui="TeX"
+          action={<TexSettingsLink install={!!tex.data && !tex.data.found} />}>
+          {tex.data ? `${texSummary(tex.data, texList.data?.available ? texList.data.packages.length : null)}. ` : s?.tex ? t('latexmk 있음. ', 'latexmk found. ') : t('latexmk 없음. ', 'latexmk not found. ')}
+          {t('원고·노트를 PDF로 만들 때만 필요합니다.', 'Needed only to make PDFs of manuscripts and notes.')}
         </Row>
         {/* 줄마다 자세한 것(등록 명령 · 부른 때)은 설정 › 에이전트 › 연결 (10/21 사용자 "설정에서 에이전트 탭으로 빼자"). 여기는 몇 개 연결됐는지와 그리로 가는 링크만 (12/1: 같은 일을 두 곳에 두지 않는다) */}
         <Row ok={connected > 0} optional name={t('에이전트 연결', 'Agent connection')} sub={`${connected} / ${AGENT_ROWS}`} ui="에이전트 연결"

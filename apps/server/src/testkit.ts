@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import chokidar from 'chokidar'
 import { afterAll, beforeAll, expect, vi } from 'vitest'
-import { DEFAULT_AUTHORS } from '@rw/core'
+import { BUILTIN_TEMPLATES, DEFAULT_AUTHORS, templateTex, texFilesUsed } from '@rw/core'
 import { buildApp } from './app.js'
 
 export const fixture = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../fixtures/sample-research')
@@ -18,14 +18,9 @@ const latexmk = (() => { try { execFileSync('latexmk', ['-v']); return true } ca
  */
 export const texMissing: string[] = (() => {
   if (!latexmk) return []
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-  // 주석 줄(예로 든 \usepackage{name})은 빼고 읽는다. rw-로 시작하는 것은 앱이 빌드 폴더에 넣어 주는 자기 스타일이라 TeX에 없어도 된다
-  const text = [path.join(root, 'packages/core/src/latex-setup.ts'), path.join(root, 'templates/latex/rw-research-note.sty')]
-    // 스타일 파일의 \ifPDFTeX … \else 갈래는 pdfTeX일 때만 쓴다: 앱은 XeTeX로 컴파일하므로 뺀다 (lmodern)
-    .flatMap((f) => fs.readFileSync(f, 'utf8').replace(/\\ifPDFTeX[\s\S]*?\\else/g, '').split('\n')).filter((l) => !/^\s*(\/\*\*|\*|\/\/|%)/.test(l)).join('\n')
-  const need = new Set<string>()
-  for (const m of text.matchAll(/\\+documentclass(?:\[[^\]]*\])?\{([\w-]+)\}/g)) need.add(`${m[1]}.cls`)
-  for (const m of text.matchAll(/\\+(?:usepackage|RequirePackage)(?:\[[^\]]*\])?\{([^}]+)\}/g)) for (const p of m[1]!.split(',')) if (/^[\w-]+$/.test(p.trim()) && !p.trim().startsWith('rw-')) need.add(`${p.trim()}.sty`)
+  const sty = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../templates/latex/rw-research-note.sty')
+  // 읽는 규칙은 앱의 설정 › LaTeX 「TeX」 절과 같다 (packages/core의 texFilesUsed, 명세 84)
+  const need = new Set(texFilesUsed([...BUILTIN_TEMPLATES.map(templateTex), fs.readFileSync(sty, 'utf8')].join('\n')))
   // kpsewhich는 찾은 것만 한 줄씩 적는다 (하나라도 없으면 종료 코드가 0이 아니다)
   const found = spawnSync('kpsewhich', [...need], { encoding: 'utf8' }).stdout ?? ''
   const have = new Set(found.split('\n').map((l) => path.basename(l.trim())))

@@ -14,6 +14,7 @@ summary:
   en: Compiling uses the project template by default, and the compile and export settings choose the template, authors and date. Export each note, or several notes at once from the manuscript screen.
 code:
   - apps/web/src/NoteExport.tsx
+  - apps/web/src/texStatus.tsx
   - apps/server/src/noteExport.ts
   - apps/web/src/blockSession.ts
   - packages/core/src/block-id.ts
@@ -28,6 +29,7 @@ code:
   - 머리에 서식이 있는 LaTeX 파일에는 서식 고르기가 없습니다.
   - 저자는 넣기와 넣지 않기를 고르고, 넣으면 순서를 고릅니다. 날짜는 없음, 오늘, 지정입니다.
 - 내보내기는 「내보내기 설정」 상자를 엽니다. 두 상자는 같은 서식, 저자, 날짜를 씁니다. 원고는 저자를 넣는 것이 기본값이고, 노트는 넣지 않는 것이 기본값입니다.
+- 고른 서식에 필요한 TeX 패키지가 이 컴퓨터에 없으면, 두 상자의 서식 칸 아래에서 지금 설치할지 묻습니다. 설치하지 않아도 컴파일과 내보내기는 누를 수 있습니다. 컴파일이 패키지를 찾지 못하면 오류 목록 아래에서 「설치하고 다시 컴파일」을 묻습니다([LaTeX](#/about/settings/latex)의 「TeX」).
 - 사용자는 노트마다 내보내거나, 원고 화면에서 여러 노트를 골라 한 번에 내보냅니다.
 - 라이브러리 서식을 고르지 않고 만든 프로젝트의 공통 서식(`workbench/preamble.tex`)은 화면 말을 따릅니다. 한국어면 kotex와 한글 글꼴을 넣고, 영어면 넣지 않고 kotex를 더하는 한 줄만 주석으로 적습니다(kotex는 TeX에 따로 깔아야 해서 처음 컴파일이 멈추지 않게).
 ### 목적
@@ -53,6 +55,7 @@ code:
   - A LaTeX file with its own preamble has no template choice.
   - For the authors, select include or do not include, and if the user includes them, select the order. The date is none, today or a set date.
 - Export opens the "Export settings" box. The two boxes use the same template, authors and date. The default for manuscripts is to include the authors, and the default for notes is not to include them.
+- If the chosen template needs TeX packages this computer lacks, both boxes ask under the template field whether to install them now. Compile and export still work without installing. If a compile cannot find a package, the error list asks "Install and compile again" ("TeX" in [LaTeX](#/about/settings/latex)).
 - Export each note, or select several notes on the manuscript screen and export them together.
 - The shared preamble of a project made without a library template (`workbench/preamble.tex`) follows the screen language. In Korean it loads kotex and Korean fonts; in English it leaves them out and only notes, as a comment, the line that adds kotex (kotex needs its own TeX install, so the first compile does not stop on it).
 ### Purpose
