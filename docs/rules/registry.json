@@ -1304,6 +1304,30 @@
         "note": "At review, count PRs that failed for a missing permission line, and check whether the line turns into a ritual (lines that are not your words). In-app agents and the settings screen come in D",
         "toCode": "Make in-app conversations ask from the same list (D)"
       }
+    },
+    {
+      "id": "bug-root-cause",
+      "rule": "버그를 고칠 때 가리킨 곳만 고치지 않는다: 근본 원인(그것을 허용한 설계 · 습관까지), 같은 원인이 남은 곳 목록, 재발을 막을 검사 · 시험 제안을 찾고, 고친 커밋 · PR 설명 · 피드백 답에 「근본 원인: · 같은 원인: · 막기:」 세 줄로 적는다",
+      "where": ".agents/rules/development.md(개발 원칙 「Fixing a bug」)",
+      "kind": "process",
+      "since": "2026-12-14",
+      "why": "12/14 사용자: 에이전트 머리줄 ⋯ 메뉴가 맥 앱에서 잘린 버그(#1291)의 원인이 팝업을 띄우는 공통 방식이 없는 설계 구멍이었다. 패칭이 아니라 근본 원인부터 찾아 비슷한 버그의 재발을 막고 싶다",
+      "measure": {
+        "attest": "^(근본 원인|Root cause):"
+      },
+      "review": "2027-01-13",
+      "verdict": "watch",
+      "note": "다시 볼 때: 버그 PR 중 세 줄을 쓴 비율, 「같은 원인」 목록에서 실제로 고친 곳 수, 제안한 검사가 만들어져 다른 버그를 잡은 수를 본다. 세 줄이 의례가 되면(목록이 늘 「없음」) 고친다",
+      "audience": "fixes",
+      "enforce": "prompt",
+      "toCode": "수정 피드백의 처리 기록에 근본 원인 · 같은 원인 · 막기 칸을 두고, 버그 PR 설명에 세 줄이 없으면 CI가 알리게",
+      "en": {
+        "rule": "When fixing a bug, do not fix only the spot pointed at: find the root cause (down to the design or habit that allowed it), list other places with the same cause, propose a check or test that prevents a repeat, and write them as three lines (근본 원인 · 같은 원인 · 막기) in the fix commit, the PR description and the feedback answer",
+        "why": "12/14 user: the agent header ⋯ menu was clipped in the Mac app (#1291) because there was no shared way to float popups, a design hole. The user wants agents to find root causes instead of patching, so similar bugs do not come back",
+        "where": ".agents/rules/development.md (Development principles, \"Fixing a bug\")",
+        "note": "At review: the share of bug PRs with the three lines, how many listed same-cause places were actually fixed, and how many proposed checks were built and caught other bugs. If the lines become a ritual (the list is always \"none\"), change the rule",
+        "toCode": "Give a fix feedback record fields for root cause, same cause and prevention, and have CI flag a bug PR whose description lacks the three lines"
+      }
     }
   ]
 }
