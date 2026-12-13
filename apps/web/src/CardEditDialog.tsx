@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom'
 import { useCmdEnter } from './cmdEnter'
 import { isDialogHostDisplayed } from './dialogVisibility'
+import { restoreFocus, trapTab } from './parts/dialogFocus'
 import { t } from './i18n'
 import { Button, IconButton } from './parts/Button'
 
@@ -62,7 +63,7 @@ export function CardEditDialog({ title, location, pc, ui, className = '', childr
     const previous = opener.current
     const first = dialog.current?.querySelector<HTMLElement>('input:enabled') ?? dialog.current?.querySelector<HTMLElement>('button:enabled')
     first?.focus()
-    return () => { if (previous instanceof HTMLElement && isDialogHostDisplayed(previous)) previous.focus() }
+    return restoreFocus(previous)
   }, [displayed])
 
   // ⌘↵ 저장: 한글을 친 직후(조합 중)에는 조합이 끝난 뒤 저장한다 (11/26). 전에는 조합 중 ⌘↵가 무시됐다
@@ -80,13 +81,7 @@ export function CardEditDialog({ title, location, pc, ui, className = '', childr
             if (sendKey.onKeyDown(e)) { e.stopPropagation(); return }
             if (e.nativeEvent.isComposing) return
             if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() }
-            if (e.key === 'Tab') {
-              const controls = [...(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]') ?? [])]
-                .filter((el) => el.getClientRects().length > 0)
-              const first = controls[0], last = controls[controls.length - 1]
-              if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus() }
-              else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus() }
-            }
+            trapTab(e, dialog.current)
           }}>
           <div className="td-head">
             <span className="td-band" style={{ ['--pc' as string]: pc } as CSSProperties} aria-hidden />
