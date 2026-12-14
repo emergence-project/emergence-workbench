@@ -200,7 +200,24 @@ export function registerChatTools(server: McpServer, o: {
       const r = await post('/api/agent-central/feedback/add', { ...a, ...(chat && { chat }) })
       if (!r.ok) return r.error
       const e = z.object({ card: z.string() }).parse(r.body)
-      return text(`Card ${e.card} is open in this conversation for the user (${a.kind} · ${a.target}). Nothing is filed yet: only the user's answer on the card files it. Do not ask again in text, do not open the same card again, and do not file it another way. Tell the user in one short line that the card waits for their answer.`)
+      return text(`Card ${e.card} is open in this conversation for the user (${a.kind} · ${a.target}). Nothing is filed yet: only the user's answer on the card files it. Do not ask again in text, do not open the same card again, and do not file it another way. To fix its wording before the user answers, use feedback_revise. Tell the user in one short line that the card waits for their answer.`)
+    })
+    // 12/14 피드백 14:37: 답 전의 자기 카드를 고치거나 거둔다. 새 카드를 또 띄우지 않게
+    server.registerTool('feedback_revise', {
+      title: 'Revise or withdraw a feedback card',
+      description: 'Change the kind, screen part or text of a feedback card you opened in this conversation, or withdraw it, while the user has not answered it yet. Use this instead of opening a second card when the first one is wrong. It files nothing; only the user files. An answered card cannot change.',
+      inputSchema: {
+        card: z.string().min(1).describe('The card id feedback_add returned'),
+        withdraw: z.boolean().optional().describe('true = withdraw the card (nothing is filed)'),
+        kind: z.enum(FEEDBACK_PICKABLE_KINDS).optional(),
+        target: z.string().min(1).optional(),
+        text: z.string().min(1).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, async (a) => {
+      const r = await post('/api/agent-central/feedback/revise', { ...a, ...(chat && { chat }) })
+      if (!r.ok) return r.error
+      return text(a.withdraw ? `Card ${a.card} is withdrawn. Nothing was filed.` : `Card ${a.card} now shows the new wording. It still waits for the user's answer.`)
     })
   }
 

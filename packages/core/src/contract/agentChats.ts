@@ -50,6 +50,12 @@ export const AskAnswerBody = z.object({ ask: z.string().min(1), answer: z.enum(A
 /** chat = 카드를 열 대화 (중앙이 아닌 앱 안 대화, 12/2). 없으면 중앙 대화 */
 export const FeedbackCardAskBody = z.object({ kind: FeedbackCardText.shape.kind, target: z.string(), text: z.string(), chat: z.string().optional() })
 export const FeedbackCardAsked = z.object({ card: z.string(), chat: z.string() }).strict()
+/**
+ * POST /agent-central/feedback/revise (feedback_revise, 12/14 피드백 14:37): 카드를 연 대화가, 사용자가 답하기 전에만 글을 고치거나(fb) 거둔다(withdraw).
+ * 올릴지는 여전히 사용자만 정한다. chat = 카드가 있는 대화 (없으면 중앙)
+ */
+export const FeedbackCardReviseBody = z.object({ card: z.string().min(1), chat: z.string().optional(), withdraw: z.boolean().optional(), kind: FeedbackCardText.shape.kind.optional(), target: z.string().optional(), text: z.string().optional() }).strict()
+export type FeedbackCardReviseBody = z.infer<typeof FeedbackCardReviseBody>
 export const FeedbackCardAnswerBody = z.object({
   card: z.string().min(1),
   answer: z.enum(['file', 'drop']),
