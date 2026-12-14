@@ -54,6 +54,7 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/hom
   - 출처: #1072
 - **홈에 「추천 논문」 위젯을 더할 수 있다. 홈에서는 보기만 하고, 넣는 일은 논문 라이브러리 한 곳에 둔다.** (2026-12-14)
   - 까닭: 사용자 피드백(12/13 「추천 논문을 담는 위젯」), 시안 코멘트 「추가 말고 라이브러리에서 보기」 · 「아이콘으로 두자」.
+  - 출처: #1298
 
 <!-- en -->
 - Home is a widget grid. It uses the same part, Edit layout and folding as the project and library homes ([Project home](#/about/project)). Its layout is the one `ui.layouts.home` in the settings file `config.yaml`.
@@ -95,3 +96,4 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/hom
   - Source: #1072
 - **Recommended papers can be added to Home. Home only shows them; adding stays in the paper library alone.** (2026-12-14)
   - Why: user feedback (12/13 "a widget with recommended papers") and mockup comments "not Add but see in the library", "make it an icon".
+  - Source: #1298
