@@ -5,7 +5,7 @@ import { hiddenParts } from './check-hidden-parts.mjs'
 test('화면 파일이 내보내고 셋 이상이 쓰는 컴포넌트를 짚고, parts/ · KEEP은 빼고, 같은 이름을 찾는다', () => {
   const files = {
     'Badge.tsx': 'export function Badge() {}',
-    'parts/Tag.tsx': 'export function Tag() {}',
+    'parts\\Tag.tsx': 'export function Tag() {}\nfunction Tag() {}',
     'Keep.tsx': 'export function Kept() {}',
     'A.tsx': '<Badge /> <Tag/> <Kept/>\nfunction Row() {}',
     'B.tsx': '<Badge x={1}/> <Tag/> <Kept/>\nfunction Row() {}',

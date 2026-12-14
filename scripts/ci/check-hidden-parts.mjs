@@ -27,7 +27,7 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
  * shared — parts/ 밖에서 내보내고 다른 파일 셋 이상이 <이름>으로 쓰는 컴포넌트, same — 두 파일 이상에 정의된 같은 이름
  */
 export function hiddenParts(files, keep = KEEP) {
-  const screens = Object.keys(files).filter((f) => !f.split(/[\/]/).includes('parts'))
+  const screens = Object.keys(files).filter((f) => !f.split(/[\\/]/).includes('parts'))
   const shared = []
   for (const f of screens) {
     for (const m of files[f].matchAll(/export function ([A-Z]\w+)\s*[(<]/g)) {
@@ -39,21 +39,24 @@ export function hiddenParts(files, keep = KEEP) {
     }
   }
   const defs = new Map()
-  for (const f of Object.keys(files)) for (const m of files[f].matchAll(/^(?:export )?function ([A-Z]\w+)\s*[(<]/gm)) defs.set(m[1], [...defs.get(m[1]) ?? [], f])
+  for (const f of Object.keys(files)) for (const m of files[f].matchAll(/^(?:export )?function ([A-Z]\w+)\s*[(<]/gm)) defs.set(m[1], [...new Set([...defs.get(m[1]) ?? [], f])])
   const same = [...defs].filter(([name, fs_]) => fs_.length > 1 && !Object.hasOwn(keep, name)).map(([name, fs_]) => ({ name, files: fs_ }))
   return { shared: shared.sort((a, b) => b.users - a.users), same }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const files = Object.fromEntries(walk(SRC).filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f)).map((f) => [path.relative(SRC, f), fs.readFileSync(f, 'utf8')]))
-  const { shared, same } = hiddenParts(files)
-  const all = process.env.HIDDEN_PARTS_ALL === '1'
-  if (!shared.length && !same.length) console.log('숨은 공용 부품 없음')
-  else {
-    console.log(`경고: 숨은 공용 부품 후보 ${shared.length}개(화면 파일 셋 이상이 씀) · 같은 이름 컴포넌트 ${same.length}개. 실패는 아니다. parts/로 옮기거나 KEEP에 까닭을 적는다${all ? '' : '. 목록은 HIDDEN_PARTS_ALL=1'}`)
-    if (all) {
-      for (const s of shared) console.log(`  ${s.users}곳  ${s.name}  (${s.file})`)
-      for (const s of same) console.log(`  같은 이름  ${s.name}  (${s.files.join(', ')})`)
+  // 알림만 하는 검사라 읽기 오류로도 pnpm test를 멈추지 않는다
+  try {
+    const files = Object.fromEntries(walk(SRC).filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f)).map((f) => [path.relative(SRC, f), fs.readFileSync(f, 'utf8')]))
+    const { shared, same } = hiddenParts(files)
+    const all = process.env.HIDDEN_PARTS_ALL === '1'
+    if (!shared.length && !same.length) console.log('숨은 공용 부품 없음')
+    else {
+      console.log(`경고: 숨은 공용 부품 후보 ${shared.length}개(화면 파일 셋 이상이 씀) · 같은 이름 컴포넌트 ${same.length}개. 실패는 아니다. parts/로 옮기거나 KEEP에 까닭을 적는다${all ? '' : '. 목록은 HIDDEN_PARTS_ALL=1'}`)
+      if (all) {
+        for (const s of shared) console.log(`  ${s.users}곳  ${s.name}  (${s.file})`)
+        for (const s of same) console.log(`  같은 이름  ${s.name}  (${s.files.join(', ')})`)
+      }
     }
-  }
+  } catch (e) { console.log(`경고: 숨은 공용 부품 검사를 하지 못했습니다: ${e instanceof Error ? e.message : e}`) }
 }
