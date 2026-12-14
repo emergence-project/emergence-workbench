@@ -110,6 +110,12 @@ export function lookOverrides(css: string, look: Look, extra: Set<string>): { li
 }
 
 describe('공용 부품', () => {
+  // 12/14 버그 「피드백 대화의 짧은 글이 두 글자씩 끊김」의 막기: 글 줄과 나란한 float는 말풍선처럼 글에 맞춰 폭을 재는 상자에서
+  // 폭 계산에 더해지지 않아 글이 끊긴다(크롬 · 웹킷 모두). 나란히 둘 것은 flex · grid로 둔다
+  it('화면 CSS는 float를 쓰지 않는다', () => {
+    const bad = cssFiles(STYLES).flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').flatMap((l, i) => /(^|[;{\s])float\s*:\s*(left|right)/.test(l) ? [`${path.relative(SRC, f)}:${i + 1}  ${l.trim()}`] : []))
+    expect(bad, `\n${bad.join('\n')}\n`).toEqual([])
+  })
   it('화면 CSS는 부품의 모양을 다시 적지 않는다', () => {
     const uses = files(SRC).map((f) => classUses(fs.readFileSync(f, 'utf8')))
     const css = cssFiles(STYLES).map((f) => [f, fs.readFileSync(f, 'utf8')] as const)

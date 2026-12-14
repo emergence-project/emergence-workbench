@@ -184,7 +184,8 @@ function Say({ e, b, locked, undo }: { e: FeedbackItem; b: Bubble; locked: boole
         )
         : (b.text || b.tag || b.extra) && (
           <div className={b.me ? 'ac-me fbt-bub' : 'fbt-bub fbt-bub-ag'}>
-            {b.tag && <Tag className="fbt-tag">{b.tag}</Tag>}{b.text}{b.extra}
+            {/* 태그는 글 옆 칸으로 (12/14 버그: float로 띄우면 말풍선 폭이 태그를 빼고 재져 짧은 글이 두 글자씩 끊겼다) */}
+            {b.tag && <Tag className="fbt-tag">{b.tag}</Tag>}<div className="fbt-body">{b.text}{b.extra}</div>
           </div>
         )}
       {error && <span className="error-text">{error}</span>}
