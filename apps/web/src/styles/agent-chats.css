@@ -339,7 +339,12 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-side-foot { margin-top: auto; position: sticky; bottom: 0; display: flex; padding-top: var(--sp-1); background: var(--bg-side); border-top: 1px solid var(--line); }
 /* 부품 예외: 아이콘에 보관 수를 붙인 버튼이라 폭이 늘고 수는 작은 글자 */
 .ac-archive-btn { width: auto; padding: 0 6px; display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); }
-.ac-archive-h { padding: var(--sp-1) var(--sp-2) 0; font-weight: var(--fw-strong); }
+.ac-archive-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); min-height: 28px; padding: var(--sp-1) var(--sp-2) 0; }
+.ac-archive-h > * { flex: none; white-space: nowrap; }
+.ac-archive-title, .ac-archive-h > .ac-pick-n { font-weight: var(--fw-strong); }
+/* 고르는 중의 복원 · 삭제 · 취소: 좁은 사이드바에서는 둘째 줄 오른쪽으로 (12/14) */
+.ac-archive-acts, .ac-archive-h > .ac-archive-pick { margin-left: auto; }
+.ac-archive-acts { display: flex; gap: var(--sp-1); }
 
 /* 상단바 패널: 머리에 대화 고르기 · 새 대화 · 넓게 보기 */
 .ac-panel { min-width: 0; }
