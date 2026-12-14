@@ -137,11 +137,20 @@ describe('추천 논문: 관심 분야 (분류에서 고르기)', () => {
     const lib = app.registry.libraryPath!
     const projects = (await app.inject({ method: 'GET', url: '/api/papers' })).json().projects as { id: string; title: string }[]
     expect(projects.length).toBeGreaterThan(0)
+    // 칩은 기준이 될 논문(arXiv 번호 · DOI)이 묶인 프로젝트만: 번호 없는 논문만 묶였으면 그리지 않는다
+    const link = (key: string, ids: string[]) => app.inject({ method: 'PUT', url: `/api/papers/${key}/projects`, payload: { projects: ids } })
+    expect((await link('nodoi', [projects[0]!.id])).statusCode).toBe(200)
+    expect((await app.inject({ method: 'GET', url: '/api/papers/recommend' })).json().interests.choices).toEqual([])
+    expect((await link('have2022', [projects[0]!.id])).statusCode).toBe(200)
     const before = (await app.inject({ method: 'GET', url: '/api/papers/recommend' })).json()
-    expect(before.interests.choices).toEqual(projects.map((x) => ({ id: `project:${x.id}`, name: x.title })))
+    expect(before.interests.choices).toEqual([{ id: `project:${projects[0]!.id}`, name: projects[0]!.title }])
     expect((await app.inject({ method: 'PUT', url: '/api/papers/interests', payload: { interests: ['project:nope'], baseHash: before.interests.hash } })).statusCode).toBe(400)
     const saved = (await app.inject({ method: 'PUT', url: '/api/papers/interests', payload: { interests: [`project:${projects[0]!.id}`], baseHash: before.interests.hash } })).json()
     expect(saved.chosen).toEqual([`project:${projects[0]!.id}`])
     expect(fs.readFileSync(path.join(lib, 'recommend.yaml'), 'utf8')).toBe(`interests:\n  - project:${projects[0]!.id}\n`)
+    // 고른 프로젝트는 묶인 논문이 없어져도 끌 수 있게 칩으로 남는다
+    expect((await link('have2022', [])).statusCode).toBe(200)
+    const after = (await app.inject({ method: 'GET', url: '/api/papers/recommend' })).json()
+    expect(after.interests.choices).toEqual([{ id: `project:${projects[0]!.id}`, name: projects[0]!.title }])
   })
 })

@@ -162,6 +162,9 @@ function OpenedPapers({ b, error, period, amount, view }: { b: PaperBrief | null
  * 추천 논문 위젯. 논문 첫 화면과 홈(12/14 사용자 결정 「추천 논문」 시안 1-A)이 같이 쓴다.
  * home: 홈에서는 넣지 않는다. 줄의 「＋ 추가」 자리에 논문 아이콘을 두고, 누르면 논문 첫 화면으로 가서 거기서 넣는다
  */
+/** 추천 기준 칩을 처음에 몇 개까지 보이나 */
+const CHIPS = 6
+
 export function RecommendPapers({ info, onSaved, home }: { info: LibraryInfo | null; onSaved(m: string): void; home?: boolean }) {
   const [rec, recError, reask] = useBrief<PaperRecommend>(papersApi.recommend, PAPERS_CHANGED, info)
   // 관심 분야 (11/20): 칩을 누르면 바로 적고 다시 묻는다. 답이 올 때까지 누른 대로 보인다
@@ -170,6 +173,11 @@ export function RecommendPapers({ info, onSaved, home }: { info: LibraryInfo | n
   const chosen = picked ?? rec?.interests?.chosen ?? []
   const fieldName = (id: string) => rec?.interests?.choices.find((c) => c.id === id)?.name.split(' › ').pop() ?? id
   const isProject = (id: string) => id.startsWith('project:')
+  // 칩이 많을 때 (12/14 사용자 질문 「프로젝트가 많으면?」): 처음 CHIPS개와 고른 칩만 보이고, 나머지는 「n개 더」로 편다
+  const [allChips, setAllChips] = useState(false)
+  const choices = rec?.interests?.choices ?? []
+  const shownChoices = allChips ? choices : choices.filter((c, i) => i < CHIPS || chosen.includes(c.id))
+  const hiddenChips = choices.length - shownChoices.length
   const toggleInterest = async (id: string) => {
     if (!rec?.interests) return
     const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]
@@ -193,11 +201,13 @@ export function RecommendPapers({ info, onSaved, home }: { info: LibraryInfo | n
       {/* 관심 분야: 라이브러리 분류(맨 위 분류)를 켜고 끈다. 아무것도 켜지 않으면 최근 연 · 더한 논문이 기준 */}
       {rec?.interests && rec.interests.choices.length > 0 && (
         <div className="lh-interests" data-ui="관심 분야" role="group" aria-label={t('관심 분야', 'Interests')}>
-          {rec.interests.choices.map((c) => (
+          {shownChoices.map((c) => (
             <button key={c.id} className={`memo-chip${chosen.includes(c.id) ? ' on' : ''}`} aria-pressed={chosen.includes(c.id)} title={isProject(c.id)
               ? chosen.includes(c.id) ? t('이 프로젝트를 추천 기준에서 제거', 'Stop basing recommendations on this project') : t('이 프로젝트에 묶인 내 논문을 추천 기준으로', 'Base recommendations on your papers linked to this project')
               : chosen.includes(c.id) ? t('이 분야를 추천 기준에서 제거', 'Stop basing recommendations on this subject') : t('이 분야의 내 논문을 추천 기준으로', 'Base recommendations on your papers in this subject')} onClick={() => void toggleInterest(c.id)}>{c.name}</button>
           ))}
+          {hiddenChips > 0 && <TextButton sm muted data-ui="관심 분야 더 보기" onClick={() => setAllChips(true)}>{t(`${hiddenChips}개 더`, `${hiddenChips} more`)}</TextButton>}
+          {allChips && choices.length > CHIPS && <TextButton sm muted data-ui="관심 분야 접기" onClick={() => setAllChips(false)}>{t('접기', 'Collapse')}</TextButton>}
         </div>
       )}
       {!rec && !recError && <Empty className="kh-empty">{t('추천을 받는 중…', 'Getting recommendations…')}</Empty>}
