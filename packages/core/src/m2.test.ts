@@ -249,7 +249,8 @@ describe('메모 마크다운', () => {
     expect(parseInline('정리표: [이동표](#/r/demo/task/x) 끝')).toEqual([{ kind: 'text', text: '정리표: ' }, { kind: 'link', text: '이동표', href: '#/r/demo/task/x' }, { kind: 'text', text: ' 끝' }])
     expect(parseInline('[`a.md`](workbench/a.md)')).toEqual([{ kind: 'link', text: '`a.md`', href: 'workbench/a.md' }])
     expect(parseInline('[x](https://example.com/a)')).toEqual([{ kind: 'link', text: 'x', href: 'https://example.com/a' }])
-    expect(parseInline('[x](javascript:alert)')).toEqual([{ kind: 'text', text: '[x](javascript:alert)' }])
+    expect(parseInline('[x](javascript:alert)')).toEqual([{ kind: 'text', text: 'x' }])
+    expect(parseInline('([노트의 정의](/Users/a/lib/concepts/x.md:25))')).toEqual([{ kind: 'text', text: '(' }, { kind: 'text', text: '노트의 정의' }, { kind: 'text', text: ')' }])
   })
 })
 

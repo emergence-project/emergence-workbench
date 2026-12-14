@@ -4,6 +4,7 @@ import { agentChatsApi, type ChatRow, type CommentEntry } from './api'
 import { AgentLogo } from './agentLogos'
 import { openChatInSidebar } from './agentPanelOpen'
 import { CardThread } from './parts/Card'
+import { Clamp } from './parts/Clamp'
 import { useCmdEnter } from './cmdEnter'
 import { t } from './i18n'
 import { ListArea } from './parts/ListArea'
@@ -45,7 +46,8 @@ export function RecordThread({ answers, open, onOpen, chat, waiting, fresh = fal
     {open && answers.map((a, i) => a.by === APP_BY ? <div key={i} className="kcard-thread-line is-wait">{a.body}</div>
       : <div key={i} className="kcard-thread-say" data-ui={a.by === USER_ANSWER_BY ? '사용자 글' : '에이전트 글'}>
         <div className="kcard-thread-head">{fresh && a === said.at(-1) && dot}{a.by === USER_ANSWER_BY ? <UserTag /> : <AgentTag by={a.by} />}<span className="kcard-when">{a.at}</span>{a === said[0] && fold}</div>
-        <AnswerBody answer={a} />
+        {/* 긴 답은 12줄까지 보이고 「더 보기 ▾」 (12/14 피드백 14:50) */}
+        <Clamp lines={12} ui="답 더 보기"><AnswerBody answer={a} /></Clamp>
       </div>)}
     {chat ? <RecordWorking chat={chat} /> : waiting && <div className="kcard-thread-line is-wait" role="status"><span className="name-tag"><AgentLogo agent="claude-code" /></span>{t('답변 중…', 'Answering…')}</div>}
   </CardThread>
