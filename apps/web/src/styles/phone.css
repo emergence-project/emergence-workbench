@@ -60,7 +60,7 @@
 
 /* 손가락으로 누르는 화면: 누른 뒤 툴팁이 남아 화면을 가리지 않게 */
 @media (hover: none) {
-  [data-tip]:hover::after { content: none; }
+  [data-tip] { --tip: off; }
   /* 대화 글의 복사 버튼은 마우스를 올릴 때만 뜨는데, 손가락으로 누르면 남아 글을 가린다. 폰은 길게 눌러 고른다 */
   .ac-text > .ac-copy, .ac-me > .ac-copy { display: none; }
 }

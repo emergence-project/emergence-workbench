@@ -53,7 +53,7 @@
 .kcard-do-name { display: none; }
 .kcard.is-wide .kcard-do { width: auto; display: inline-flex; align-items: center; gap: var(--sp-1); padding: 0 6px; border: 1px solid var(--line-strong); color: var(--text); font-size: var(--fs-xs); white-space: nowrap; }
 .kcard.is-wide .kcard-do-name { display: inline; }
-.kcard.is-wide .kcard-do[data-tip]:hover::after, .kcard.is-wide .kcard-do[data-tip]:focus-visible::after { content: none; }
+.kcard.is-wide .kcard-do[data-tip] { --tip: off; }
 .kcard-bot { flex-wrap: wrap; gap: 0 var(--sp-1); font-size: var(--t-meta-fs); font-weight: var(--t-meta-fw); color: var(--t-meta-c); }
 .kcard-bot > * { flex: none; white-space: nowrap; max-width: 100%; }
 .kcard-bot > * + *::before { content: '·'; display: inline-block; margin-right: var(--sp-1); color: var(--t-meta-c); text-decoration: none; }
