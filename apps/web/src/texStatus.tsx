@@ -130,17 +130,26 @@ function TexManual({ s, packages, lead, onSaved }: { s: TexStatus; packages: str
 
 /**
  * 서식(쓰는 곳 하나)에 누락이 있으면 묻는 줄 (명세 84, 12/12 고친 시안): 서식 설정 맨 위(later: 「나중에」로 접기) · 컴파일 설정 · 내보내기의 서식 칸 아래.
+ * 그림 화면(12/14 시안)은 use="tikz"로 그림 보기 · 작업물 목록 위 · 새 그림 수정 창에 둔다. dvisvgm은 프로그램이라 오류 글로는 잡히지 않아 쓰는 곳 목록을 본다.
  * 누락이 없거나 TeX 상태를 아직 모르면 아무것도 그리지 않는다. 설치하지 않아도 컴파일은 누를 수 있다.
  */
-export function TexAsk({ use, later, onSaved = flash }: { use: string; later?: boolean; onSaved?(m: string): void }) {
+export function TexAsk({ use, later, onDone, onSaved = flash }: { use: string; later?: boolean; onDone?(): void; onSaved?(m: string): void }) {
   const target = `use:${use}`
   const { s, mine, running, error, start } = useTexInstall({ use }, target)
   const [hidden, setHidden] = useState(false)
+  // 이 자리에서 시작한 설치가 끝나면 한 번 알린다 (그림 화면: tikz 그림을 다시 그린다)
+  const told = useRef(false)
+  useEffect(() => {
+    if (mine?.state === 'done' && !told.current) { told.current = true; onDone?.() }
+  }, [mine?.state, onDone])
   if (!s) return null
   if (mine) return <div className="tex-ask-place"><TexJobLine job={mine} /></div>
   const u = s.uses.find((x) => x.key === use)
   if (!u || !u.packages.length || hidden) return null
-  if (!s.found) return <Banner className="tex-ask" data-ui="TeX 설치 묻기">{t('TeX가 없어 이 서식으로 PDF를 만들 수 없습니다.', 'No TeX, so this template cannot make a PDF.')} <TexSettingsLink install /></Banner>
+  if (!s.found) {
+    const lead = use === 'tikz' ? t('TeX가 없어 tikz 그림을 그릴 수 없습니다.', 'No TeX, so TikZ figures cannot be drawn.') : t('TeX가 없어 이 서식으로 PDF를 만들 수 없습니다.', 'No TeX, so this template cannot make a PDF.')
+    return <Banner className="tex-ask" data-ui="TeX 설치 묻기">{lead} <TexSettingsLink install /></Banner>
+  }
   const names = <span className="tex-missing">{u.packages.map((p) => <code key={p}>{p}</code>)}</span>
   const lead = t(`${u.label}에 필요한 패키지 ${u.packages.length}개가 없습니다:`, `${u.label} needs ${u.packages.length} missing package${u.packages.length > 1 ? 's' : ''}:`)
   if (s.install !== 'app') return <TexManual s={s} packages={u.packages} lead={`${lead} ${u.packages.join(', ')}.`} onSaved={onSaved} />

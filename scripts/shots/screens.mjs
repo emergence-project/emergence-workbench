@@ -449,6 +449,10 @@ export const DEFAULT_SCREENS = [
   // 앞 화면이 표 보기로 바꿔 두었으므로 카드 보기로 되돌린 뒤, 작업물 카드의 ⋯ › 「공용으로 가져오기」 창
   ['figures-project-outputs', '#/figures/project%3A{rid}', '라이브러리 작업물 카드', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
   ['figures-import', '#/figures/project%3A{rid}', '공용으로 가져오기 창', ['[data-ui="라이브러리 작업물 카드"] [data-ui="라이브러리 작업물 메뉴"]', '공용으로 가져오기']],
+  // 그림 화면의 TeX 묻는 줄 (12/14 시안 1 · 2): 못 그린 tikz가 있고 tikz 미리 보기에 standalone · dvisvgm이 없을 때, 목록 위와 그 그림 보기의 그림 위.
+  // shots.mjs가 /api/tex와 그림 목록의 못 그린 표시(broken)를 지어낸 답으로 바꾼다 (tex.mjs)
+  ['figures-tex-ask', '#/figures/list', 'TeX 설치 묻기'],
+  ['figure-tex-ask', '#/figures/open/library%2Fsingle-country.tikz', 'TeX 설치 묻기'],
   // 프로젝트 사이드바 참고 자료 (5단계): 맨 위 "논문 N편"이 논문 라이브러리로, 라이브러리에 없는 PDF와 파일만 남는다
   ['materials', '#/r/{rid}/notes', '논문 라이브러리로', '재료'],
   // 맡긴 일 보고서의 정보 칸 (11/30 「화면 결정 모음」 8c): 오른쪽 레일의 정보 버튼으로 연 기본정보(종류 · 파일 · 고친 때)와 보고서 절(프로젝트 · 주제 · 맡긴 날 · 결과), 다크.

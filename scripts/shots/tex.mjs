@@ -14,6 +14,11 @@ export function texShot(name, lang) {
   ]
   const base = { found: true, dist: 'tinytex', year: 2025, root: '/Users/me/Library/TinyTeX', install: 'app', uses, packages: ['physics', 'revtex'], job: null }
   if (name === 'latex-tex-none') return { ...base, found: false, dist: null, year: null, root: null, install: 'tinytex', uses: uses.map((u) => ({ ...u, missing: u.files, packages: [] })), packages: [] }
+  // 그림 화면 (12/14 시안): 처음 깐 TinyTeX에 tikz 미리 보기의 standalone · dvisvgm이 없다
+  if (name === 'figures-tex-ask' || name === 'figure-tex-ask') {
+    const tikz = use('tikz', ko ? 'tikz 미리 보기' : 'TikZ preview', ['standalone.cls', 'tikz.sty'], ['latex', 'dvisvgm'], ['standalone.cls', 'dvisvgm'], ['dvisvgm', 'standalone'])
+    return { ...base, uses: [...uses.filter((u) => u.key !== 'tikz'), tikz], packages: ['dvisvgm', 'physics', 'revtex', 'standalone'] }
+  }
   if (name === 'latex-tex-admin') return { ...base, dist: 'mactex', root: '/usr/local/texlive/2025', install: 'admin' }
   if (name === 'latex-tex-installing') {
     return { ...base, job: { target: `use:${PRB.key}`, state: 'running', stage: 'install', done: 1, total: 2, packages: ['physics', 'revtex'], message: null, startedAt: new Date().toISOString(), endedAt: null,

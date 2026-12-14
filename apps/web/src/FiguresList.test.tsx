@@ -55,3 +55,34 @@ describe('라이브러리 「목록」의 작업물 카드', () => {
     expect(html).toMatch(/data-ui-item="공용"[^]*?<span class="meta">1<\/span>/)
   })
 })
+
+describe('작업물 목록 위의 tikz 묻는 줄 (12/14 시안 2)', () => {
+  const tex = { found: true, dist: 'tinytex', year: 2025, root: '/tex', install: 'app', packages: ['standalone'], job: null,
+    uses: [{ key: 'tikz', label: 'tikz 미리 보기', files: ['standalone.cls'], programs: [], missing: ['standalone.cls'], packages: ['standalone'] }] }
+  const withTex = (x: ReactNode) => {
+    const client = new QueryClient()
+    client.setQueryData(qk.figureOutputs, { outputs })
+    client.setQueryData(qk.tex, tex)
+    return renderToStaticMarkup(<QueryClientProvider client={client}>{x}</QueryClientProvider>)
+  }
+  it('못 그린 tikz가 없으면 묻지 않고, 하나라도 있으면 목록 위에 한 번 묻는다', () => {
+    expect(withTex(<FiguresPage onSaved={() => undefined} />)).not.toContain('data-ui="TeX 설치 묻기"')
+    const broken: FigureRow = { ...fig('library', '흐름도.tikz'), kind: 'tikz', broken: true }
+    list.figures.push(broken, { ...broken, id: 'library/둘.tikz', file: '둘.tikz', name: '둘' })
+    try {
+      const html = withTex(<FiguresPage onSaved={() => undefined} />)
+      expect(count(html, 'TeX 설치 묻기')).toBe(1)
+      expect(html.indexOf('TeX 설치 묻기')).toBeLessThan(html.indexOf('data-ui="그림 카드"'))
+      expect(html).toContain('<code>standalone</code>')
+    } finally { list.figures.splice(2) }
+  })
+})
+
+describe('설치 뒤 tikz 다시 그리기', () => {
+  it('tikz 주소만 다시 그리기 차례를 붙여 브라우저가 새로 받게 하고, 다른 그림은 그대로', async () => {
+    const { figurePreviewUrl } = await import('./FigurePreview')
+    expect(figurePreviewUrl({ id: 'library/a.tikz', kind: 'tikz', mtime: 5 }, 0)).toBe('/api/figures/file?id=library%2Fa.tikz&v=5')
+    expect(figurePreviewUrl({ id: 'library/a.tikz', kind: 'tikz', mtime: 5 }, 2)).toBe('/api/figures/file?id=library%2Fa.tikz&v=5&redraw=2')
+    expect(figurePreviewUrl({ id: 'library/b.svg', kind: 'svg', mtime: 5 }, 2)).toBe('/api/figures/file?id=library%2Fb.svg&v=5')
+  })
+})
