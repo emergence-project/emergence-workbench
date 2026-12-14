@@ -59,8 +59,7 @@ export interface PolicyCtx extends ProtectedCtx {
   sandboxed?: () => boolean
   /** 실행기가 격리를 못 띄우면 명령이 실패하게 넘겼는지 (failIfUnavailable, agentSandbox sandboxFor). sandboxed 와 함께 참일 때만 격리 안의 짧은 판정(boxedBash) */
   sandboxUp?: () => boolean
-  /** git으로 그대로 되살릴 수 있는 지우기 줄인가 (restorableDelete, 서버가 준다). 없으면 지우기는 늘 묻는다 */
-  restorable?: (cmd: string) => boolean
+  /** git으로 되살릴 수 있는 지우기 줄인가 (restorableDelete). 없으면 늘 묻는다 */ restorable?: (cmd: string) => boolean
   /** 묻지 않고 읽는 다른 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: string[]
   /** 다른 대화가 잡은 파일이면 그 대화 이름 */
@@ -494,7 +493,7 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
   const secretAsk: Verdict = { kind: 'ask', summary, key: `secret:${cmd}`, label: t(`비밀 · ${what}`, `Secret · ${what}`), once: true }
   if (secret && touchesSecret(summary)) return secretAsk
   const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true, ...fresh(ctx) })
-  // git으로 그대로 되살릴 수 있는 지우기는 묻지 않는다 (12/14 피드백 15:40, restorableDelete.ts를 ctx.restorable 로 받는다: 이 파일은 순수 함수로 둔다): 커밋한 그대로인 git 파일만 rm · git rm 하는 줄
+  // git으로 되살릴 수 있는 지우기는 묻지 않는다 (12/14 피드백 15:40, restorableDelete.ts)
   if (anywhere === 'delete') return !secret && ctx.restorable?.(cmd) === true ? { kind: 'allow' } : once('delete', t('삭제', 'Delete'))
   const crit = commandCritical(bare)
   if (crit) return once('outside', t(crit.ko, crit.en), crit.key)
