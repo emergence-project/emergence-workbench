@@ -228,7 +228,9 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbt-item.me .fbt-bub.ac-me { border-top-right-radius: var(--r-xs); }
 .fbt-bub-ag { padding: var(--sp-2) var(--sp-3); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-lg); border-top-left-radius: var(--r-xs); color: var(--text); }
 .fbt-bub .memo-text p { margin: 0; }
-.fbt-tag { float: left; margin: 2px var(--sp-1) 0 0; }
+.fbt-bub { display: flex; align-items: flex-start; gap: var(--sp-1); }
+.fbt-body { min-width: 0; }
+.fbt-tag { flex: none; margin-top: 2px; }
 .fbt-item .kcard-thread { margin-top: 0; }
 .fbt-item.me .kcard-thread { align-self: flex-end; }
 .fbt-older { align-self: center; font-size: var(--fs-xs); margin-bottom: var(--sp-1); }
