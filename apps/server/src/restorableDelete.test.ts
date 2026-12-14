@@ -47,6 +47,8 @@ describe('restorableDelete: git으로 그대로 되살릴 수 있는 지우기�
     g('update-index', '--assume-unchanged', 'dir/y.txt')
     expect(at('rm dir/y.txt')).toBe(false)
     expect(at("git rm ':(glob)*.txt'")).toBe(false)
+    expect(restorableDelete(`cd ${repo}/""dir && rm x.txt`, repo)).toBe(false) // 따옴표: 셸과 다르게 읽는다
+    expect(at("rm 'a.txt'")).toBe(false)
   })
   it('git 저장소가 아니면 묻는다', () => {
     const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-plain-'))
