@@ -48,6 +48,7 @@ code:
   - 출처: #492
 - **관심 분야 칩 옆에 프로젝트 칩을 두고, 그 프로젝트에 묶인 논문을 기준으로 추천한다.** (2026-12-14)
   - 까닭: 사용자 코멘트(12/13 23:18) 「사용자 프로젝트와 관련된 주제로 탐색해서 제안」, 시안 2-A.
+  - 다시 볼 때: 프로젝트 칩의 추천이 프로젝트와 무관하다고 판단할 때.
   - 출처: #1298
 
 <!-- en -->
@@ -81,4 +82,5 @@ code:
   - Source: #492
 - **Project chips sit beside the subject chips, and recommendations are based on the papers linked to the project.** (2026-12-14)
   - Why: user comment (12/13 23:18) "explore and suggest topics related to my projects", mockup option 2-A.
+  - Revisit when: the user finds project-chip recommendations unrelated to the project.
   - Source: #1298
