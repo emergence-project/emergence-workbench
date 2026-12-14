@@ -136,8 +136,9 @@ if [ $DOCK = 1 ]; then
   dock="$(defaults read com.apple.dock persistent-apps 2>/dev/null || true)"
   if print -r -- "$dock" | grep -qF "$url"; then
     SKIP+=("Dock $(msg "(이미 있음)" "(already there)")")
-  elif [ $WINDOW = tauri ] && print -r -- "$dock" | grep -qF "Emergence%20Workbench.app"; then
+  elif [ $WINDOW = tauri ] && print -r -- "$dock" | grep -qF "Chrome%20Apps"; then
     # 예전 크롬 창(앱으로 설치)을 가리키는 Dock 항목을 Tauri 창으로 돌린다 (맥북 10/30: 그대로 두면 Dock이 크롬 창을 연다)
+    # 크롬 창 항목만 고른다: 이름만 보면 같은 이름의 내려받은 앱(/Applications) 항목까지 소스 앱으로 돌렸다(12/14)
     tmp="$(mktemp -t dock)"
     defaults export com.apple.dock "$tmp"
     PB=/usr/libexec/PlistBuddy i=0
@@ -145,7 +146,7 @@ if [ $DOCK = 1 ]; then
     while "$PB" -c "Print :persistent-apps:${i}" "$tmp" >/dev/null 2>&1; do
       tile=":persistent-apps:${i}:tile-data"
       u="$("$PB" -c "Print ${tile}:file-data:_CFURLString" "$tmp" 2>/dev/null || true)"
-      if [[ "$u" == *Emergence%20Workbench.app* ]]; then
+      if [[ "$u" == *Chrome%20Apps*Emergence%20Workbench.app* ]]; then
         "$PB" -c "Set ${tile}:file-data:_CFURLString $url" "$tmp"
         # 크롬 창을 가리키는 책갈피 · 번들 ID도 지운다(남으면 Dock이 그것으로 크롬 창을 연다). Dock이 새 앱 것으로 다시 채운다
         "$PB" -c "Delete ${tile}:book" "$tmp" 2>/dev/null || true

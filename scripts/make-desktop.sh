@@ -43,6 +43,31 @@ if [ $STANDALONE = 1 ]; then
   exit 0
 fi
 
+# 소스판은 내려받는 앱과 다른 ID를 쓴다(12/14): tauri.conf.json은 …workbench.dev, 릴리스만 tauri.standalone.conf.json의 공개 ID.
+# 같은 ID였을 때는 dmg 앱과 이 앱이 Dock · Spotlight · 창 기록 · 화면 저장값을 나눠 썼다
+DEV_ID="$(plutil -extract identifier raw -o - tauri.conf.json)"
+PUBLIC_ID="$(plutil -extract identifier raw -o - tauri.standalone.conf.json)"
+[ -n "$DEV_ID" ] && [ -n "$PUBLIC_ID" ] && [ "$DEV_ID" != "$PUBLIC_ID" ] || { say "앱 ID를 읽지 못했거나 두 ID가 같습니다: $DEV_ID / $PUBLIC_ID" "Could not read the app IDs, or they are the same: $DEV_ID / $PUBLIC_ID"; exit 1; }
+
+# 켜져 있는 이 앱은 먼저 끈다(창 기록을 남기고 끝나게). 끄지 못하면 바꾸지 않고 멈춘다
+running() { pgrep -f "$APP/Contents/MacOS/" >/dev/null; }
+REOPEN=0
+if running; then
+  REOPEN=1
+  say "켜져 있는 앱을 끕니다…" "Quitting the running app…"
+  osascript -e "tell application \"$APP\" to quit" >/dev/null 2>&1 || true
+  for i in {1..20}; do running || break; sleep 0.5; done
+  running && { say "앱이 꺼지지 않았습니다. 앱을 끄고(⌘Q) 다시 실행하세요." "The app did not quit. Quit it (⌘Q) and run this again."; exit 1; }
+fi
+
+# 한 번만 옮겨 담기: 예전 ID 폴더의 창 기록(Application Support)과 화면 저장값 · 쿠키(WebKit)를 새 ID 폴더로 복사한다.
+# 새 ID 폴더가 이미 있으면 건너뛴다. 예전 폴더는 지우지 않는다(같은 맥의 dmg 앱이 그 ID를 쓴다)
+for base in "$HOME/Library/Application Support" "$HOME/Library/WebKit"; do
+  if [ -d "$base/$PUBLIC_ID" ] && [ ! -e "$base/$DEV_ID" ]; then
+    ditto "$base/$PUBLIC_ID" "$base/$DEV_ID" && say "옮겨 담음: $base/$DEV_ID" "Copied over: $base/$DEV_ID"
+  fi
+done
+
 mkdir -p "$HOME/Applications"
 rm -rf "$APP"
 cp -R "$BUILT" "$APP"
@@ -54,5 +79,7 @@ LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchSe
 linked=""
 for f in "$HOME/Desktop"/*(N@); do [ "$(readlink "$f")" = "$APP" ] && linked="$f"; done
 [ -n "$linked" ] || { linked="$HOME/Desktop/Emergence Workbench"; ln -sfn "$APP" "$linked"; }
-say "만듦: $APP (Tauri 창)" "Made: $APP (Tauri window)"
+say "만듦: $APP (Tauri 창, $DEV_ID)" "Made: $APP (Tauri window, $DEV_ID)"
 say "바로가기: $linked" "Shortcut: $linked"
+[ $REOPEN = 1 ] && open "$APP"
+exit 0
