@@ -6,6 +6,7 @@ import { forgetConceptMacros } from './ConceptNotes'
 import { Icon } from './icons'
 import { t, plural } from './i18n'
 import { Button, IconButton } from './parts/Button'
+import { SecHead } from './parts/PageHead'
 
 /**
  * 설정 › LaTeX › 명령어 (10/4 19:30 "커스텀 기호나 명령어를 만드는 것도", 22:02 "기호보다 command 목록으로"): 모든 노트가 함께 쓰는 명령어 목록.
@@ -32,10 +33,10 @@ export function LatexMacros({ onSaved }: { onSaved(message: string): void }) {
 
   return (
     <section id="latex-macros" data-ui="공통 기호">
-      <div className="sec-head">
+      <SecHead>
         <h2>{t('명령어', 'Macros')}</h2>{view && <span className="count">{t(`${list.length}개`, `${list.length}`)}</span>}<span className="sp" />
         {view?.library && draft === null && <IconButton data-ui="기호 고치기" title={t('수정 — 명령어 파일을 고칩니다', 'Edit the macros file')} aria-label={t('수정', 'Edit')} onClick={() => setDraft(view.text)}>{Icon.pencil}</IconButton>}
-      </div>
+      </SecHead>
       <p className="set-desc tex-note">{t('모든 노트가 함께 쓰는 LaTeX 명령어(\\newcommand)입니다. 개념노트 화면과 LaTeX 컴파일·내보내기가 같은 목록을 씁니다. 한 연구에만 쓰는 명령어는 그 연구의 ', 'LaTeX macros (\\newcommand) shared by all notes. Concept notes and LaTeX compile and export use the same list. Put macros for one project only in that project\'s ')}<code>workbench/macros.tex</code>{t('에 두면 되고, 이름이 같으면 그쪽이 앞섭니다.', '. If a name matches, that one wins.')}</p>
       {!view && <p className="muted">{error || t('불러오는 중…', 'Loading…')}</p>}
       {view && !view.library && <p className="muted">{t('개념노트 라이브러리를 정하면 여기서 명령어를 고칠 수 있습니다.', 'Set the concept note library to edit macros here.')}</p>}

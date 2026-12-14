@@ -9,6 +9,7 @@ import { go } from './router'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
+import { PaneHead } from './parts/PageHead'
 
 /**
  * 라이브러리에 넣기 전에 읽기 (11/5 피드백 "곧바로 추가 말고 읽다가 추가할 수 있게", 「진행」):
@@ -50,12 +51,12 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
   return (
     <main className={`stage full pl pl-open${rightOpen ? ' with-side' : ''}`} data-ui="넣기 전 논문">
       <section className="pane">
-        <div className="pane-head" data-ui="머리줄">
+        <PaneHead ui="머리줄">
           <span className="crumb"><TextButton onClick={() => go({ page: 'shelf' })}>{t('논문', 'Papers')}</TextButton> › <b title={title}>{title}</b></span>
           <span className="sp" />
           <span className="muted">{t('라이브러리에 없음', 'Not in the library')}</span>
           <Button primary sm disabled={busy} onClick={() => void add()}>{busy ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>
-        </div>
+        </PaneHead>
         {arxiv
           ? <PdfView url={papersApi.peekPdfUrl(arxiv)} highlight={NO_BOXES} onPick={() => undefined} sideToc={`read:${arxiv}`} />
           : <div className="scroll pr-none"><Empty>{t('arXiv 논문이 아니어서 넣기 전에는 PDF를 받지 않습니다.', 'Not an arXiv paper, so no PDF before adding.')} <PdfElsewhere doi={peek?.doi ?? id} title={title} /></Empty></div>}

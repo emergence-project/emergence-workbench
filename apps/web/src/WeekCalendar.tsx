@@ -11,6 +11,7 @@ import { go } from './router'
 import { t } from './i18n'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { MoreToggle, useClip } from './parts/WidgetGrid'
+import { SecHead } from './parts/PageHead'
 
 /**
  * 하루 칸의 구글 일정. 여러 날에 걸친 일정은 시작한 날(이 주보다 먼저 시작했으면 이 주 첫날)에만 시각 · 끝나는 날과 함께 보이고,
@@ -65,7 +66,7 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
 
   return (
     <section className="week" data-ui="한 일 달력">
-      <div className="sec-head">
+      <SecHead>
         <h2>{t('한 일 달력', 'Activity calendar')}</h2>
         <span className="muted today-sub">{monthDay(days[0]!)} – {monthDay(days[6]!)}</span>
         <span className="sp" />
@@ -78,7 +79,7 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
           title={deadlines.length ? t('할 일 마감을 달력 파일(.ics)로 받습니다. 구글 캘린더 › 설정 › 가져오기 및 내보내기 › 가져오기에서 넣습니다.', 'Download to-do deadlines as a calendar file (.ics). Add it in Google Calendar › Settings › Import & export › Import.') : t('마감이 있는 할 일이 없습니다', 'No to-dos with a deadline')}
           onClick={() => { if (deadlines.length) onCopied(t(`마감 ${deadlines.length}개를 내보냈습니다. 구글 캘린더 › 설정 › 가져오기 및 내보내기에서 가져오세요.`, `Exported ${deadlines.length} deadlines. Import them in Google Calendar › Settings › Import & export.`)) }}>{t('마감 내보내기', 'Export deadlines')}</Button>
         <Button data-ui="브리핑 복사" onClick={copy} title={t('이 주의 한 일을 연구별로 묶어 글로 복사', "Copy this week's activity as text, grouped by project")}>{t('브리핑 복사', 'Copy briefing')}</Button>
-      </div>
+      </SecHead>
       {/* 머리줄 아래만 자르고, 펴면 그 아래만 내린다 (12/6: 머리는 고정) */}
       <div ref={fit.ref} className={`week-body ${fit.cls}`}>
       <div className="week-grid" data-ui="주 칸">

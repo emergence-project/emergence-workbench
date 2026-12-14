@@ -27,6 +27,7 @@ import { flash } from './flash'
 import { Button } from './parts/Button'
 import { TexMissingAsk } from './texStatus'
 import { Banner } from './parts/Banner'
+import { PaneHead } from './parts/PageHead'
 
 /** 원고 전체가 한 PDF라 메인 노트마다 세션 하나 */
 /** 본문 찾기로 연 줄을 그 노트가 받아 쓰는 동안 (그 뒤에 다시 열면 맨 위부터) */
@@ -416,13 +417,13 @@ export function ManuscriptPdfTab({ rid, info, rapi, onSaved, active, pairedEdito
   const showStatus = !!status && (status.lastCompile?.ok === false || status.hasPdf && (status.pdfState === 'stale' || status.pdfState === 'unknown' || !!status.pdfErrors))
   return (
     <div className="ws-doc pdf-tab" data-ui="원고 PDF">
-      <div className="pane-head" data-ui="머리줄">
+      <PaneHead ui="머리줄">
         <span className="crumb">{info && <span className="nk-tag">{NOTE_KIND_LABEL[info.kind]}</span>} PDF · <b>{info?.name ?? t('원고', 'Manuscript')}</b></span>
         <span className="sp" />
         {s.compiling ? <span className="pdf-state">{t('컴파일 중…', 'Compiling…')}</span> : status?.lastCompile?.ok === false && <span className="pdf-state bad" title={errs.slice(0, 8).map((p) => `${p.file}:${p.line} ${p.message}`).join('\n')}>{errs.length ? t(`! 오류 ${errs.length}`, `! Errors ${errs.length}`) : t('! 컴파일 오류', '! Compile error')}</span>}
         {!pairedEditor && <Button primary className="btn-icon" disabled={!info || s.compiling || pending} aria-label={t(`컴파일 — ${info?.name ?? '원고'}`, `Compile: ${info?.name ?? 'manuscript'}`)} title={t(`컴파일 — ${info?.name ?? '원고'}`, `Compile: ${info?.name ?? 'manuscript'}`)}
           onClick={() => { compileManuscript(rid, rapi, info).catch((e: Error) => onSaved(e.message)) }}>{s.compiling ? '…' : Icon.play}</Button>}
-      </div>
+      </PaneHead>
       {(showStatus || pending) && <Banner role="status">{pending ? t('저장하지 않은 내용이 있습니다. 해당 노트에서 저장하거나 파일을 다시 읽으세요.', 'There are unsaved changes. Save them in that note or reload the file.') : status && manuscriptPdfLabel(status)}</Banner>}
       <CommentablePdf rid={rid} target={manuscriptTarget(info?.name, info?.key)} url={s.pdfVersion !== null ? rapi.manuscriptPdfUrl(s.pdfVersion, info?.key) : null} highlight={s.highlight} onPick={onPick} />
     </div>

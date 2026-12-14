@@ -28,15 +28,33 @@ export function PageHead({ find, title, titleClass, view, onView, children, ui =
 }) {
   return <>
     {find && <div className="page-find">{find}</div>}
-    <div className={cx('pane-head bar3 lib-head', className)} data-ui={ui}>
+    <PaneHead className={cx('bar3 lib-head', className)} ui={ui}>
       <span className={cx('lib-head-left', titleClass)}>{title}</span>
       {view && onView && <Segmented small className="lib-head-mid" role="radiogroup" aria-label={t('보기', 'View')} data-ui="보기 전환">
         <button className={view === 'list' ? 'on' : ''} role="radio" aria-checked={view === 'list'} onClick={() => onView('list')}>{t('표', 'Table')}</button>
         <button className={view === 'cards' ? 'on' : ''} role="radio" aria-checked={view === 'cards'} onClick={() => onView('cards')}>{t('카드', 'Cards')}</button>
       </Segmented>}
       <div className="lib-head-right">{children}</div>
-    </div>
+    </PaneHead>
   </>
+}
+
+type HeadProps = ComponentProps<'div'> & {
+  /** 피드백 모드의 부위 이름 (data-ui) */
+  ui?: string
+}
+
+/**
+ * 패널 머리줄 (12/14): 패널 맨 위 한 줄, 높이 --head-h (styles/base.css `.pane-head`).
+ * 목록 페이지는 이것을 세 구역으로 채운 PageHead를 쓴다. 왼쪽 · 오른쪽 사이드바 머리줄은 SideTabs.
+ */
+export function PaneHead({ ui, className, ...rest }: HeadProps) {
+  return <div className={cx('pane-head', className)} data-ui={ui} {...rest} />
+}
+
+/** 절 머리 (12/14): 한 화면 안의 절 이름(h2)과 그 옆 수 · 행동 (styles/base.css `.sec-head`) */
+export function SecHead({ ui, className, ...rest }: HeadProps) {
+  return <div className={cx('sec-head', className)} data-ui={ui} {...rest} />
 }
 
 /** 머리줄의 이름 붙은 작은 고르기 상자 (「보기」 거르기 · 카드 「정렬」) */

@@ -23,6 +23,7 @@ import { usePluginFeedbackBranch } from './plugins'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
+import { PaneHead } from './parts/PageHead'
 const FEEDBACK_STATE = [...qk.feedback, 'state'] as const, FEEDBACK_UNPUBLISHED = [...qk.feedback, 'unpublished'] as const
 
 export { needsAnswer, needsConfirm, stateOf } from './feedbackBuckets'
@@ -114,7 +115,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
     <Account.Provider value={user}><FeedbackFocus.Provider value={focus}>
     <main className="stage full" data-ui="피드백">
       <section className="pane">
-        <div className="pane-head bar3 fbp-toolbar" data-ui="머리줄">
+        <PaneHead className="bar3 fbp-toolbar" ui="머리줄">
           {/* 왼쪽: 수 · 차례 칩 · 유형 깔때기 (12/2 시안 1절) */}
           <div className="fbp-picks fbp-filters">
             <span className="fbp-count" data-ui="피드백 수">{t(`피드백 ${list.length}`, `Feedback ${list.length}`)}</span>
@@ -129,7 +130,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
             <PublishButton />
             <FeedbackMore list={shown} />
           </div>
-        </div>
+        </PaneHead>
         <div className="scroll">
           <div className="page-body fbp-wide">
             {error && <p className="error-text">{error}</p>}
