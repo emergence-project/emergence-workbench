@@ -82,15 +82,15 @@ ARCH=$([ "$(uname -m)" = arm64 ] && echo aarch64 || echo x64)
 curl -fL -o /tmp/EmergenceWorkbench.dmg \
   "https://github.com/emergence-project/emergence-workbench/releases/latest/download/EmergenceWorkbench_$ARCH.dmg"
 MNT=$(mktemp -d)
-hdiutil attach -nobrowse -readonly -mountpoint "$MNT" /tmp/EmergenceWorkbench.dmg
-rm -rf "/Applications/Emergence Workbench.app"
-ditto "$MNT/Emergence Workbench.app" "/Applications/Emergence Workbench.app"
-hdiutil detach "$MNT" && rm /tmp/EmergenceWorkbench.dmg
-xattr -dr com.apple.quarantine "/Applications/Emergence Workbench.app"   # only this repository's release
+hdiutil attach -nobrowse -readonly -mountpoint "$MNT" /tmp/EmergenceWorkbench.dmg && \
+  [ -d "$MNT/Emergence Workbench.app" ] && rm -rf "/Applications/Emergence Workbench.app" && \
+  ditto "$MNT/Emergence Workbench.app" "/Applications/Emergence Workbench.app"
+hdiutil detach "$MNT"; rm -f /tmp/EmergenceWorkbench.dmg
+xattr -dr com.apple.quarantine "/Applications/Emergence Workbench.app"
 open "/Applications/Emergence Workbench.app"
 ```
 
-`curl` does not mark the file as downloaded, and the `xattr` line clears the mark if it is there, so macOS does not ask for **Open Anyway**: use these lines only for this repository's releases. To update, run them again after quitting the app (⌘Q).
+`curl` does not mark the file as downloaded, and the `xattr` line clears the mark if it is there, so macOS does not ask for **Open Anyway**: use these lines only for this repository's releases. The old copy is removed only after the new dmg is open. To update, run them again after quitting the app (⌘Q).
 
 **Or install from source.** This is the path for development, and for anyone who prefers not to open an app Apple has not checked.
 
@@ -240,15 +240,15 @@ ARCH=$([ "$(uname -m)" = arm64 ] && echo aarch64 || echo x64)
 curl -fL -o /tmp/EmergenceWorkbench.dmg \
   "https://github.com/emergence-project/emergence-workbench/releases/latest/download/EmergenceWorkbench_$ARCH.dmg"
 MNT=$(mktemp -d)
-hdiutil attach -nobrowse -readonly -mountpoint "$MNT" /tmp/EmergenceWorkbench.dmg
-rm -rf "/Applications/Emergence Workbench.app"
-ditto "$MNT/Emergence Workbench.app" "/Applications/Emergence Workbench.app"
-hdiutil detach "$MNT" && rm /tmp/EmergenceWorkbench.dmg
-xattr -dr com.apple.quarantine "/Applications/Emergence Workbench.app"   # 이 저장소의 릴리스에만
+hdiutil attach -nobrowse -readonly -mountpoint "$MNT" /tmp/EmergenceWorkbench.dmg && \
+  [ -d "$MNT/Emergence Workbench.app" ] && rm -rf "/Applications/Emergence Workbench.app" && \
+  ditto "$MNT/Emergence Workbench.app" "/Applications/Emergence Workbench.app"
+hdiutil detach "$MNT"; rm -f /tmp/EmergenceWorkbench.dmg
+xattr -dr com.apple.quarantine "/Applications/Emergence Workbench.app"
 open "/Applications/Emergence Workbench.app"
 ```
 
-`curl`은 내려받은 표시를 붙이지 않고 `xattr` 줄은 붙은 표시를 지우므로, macOS가 **그래도 열기**를 묻지 않습니다. 이 저장소의 릴리스에만 씁니다. 업데이트는 앱을 끄고(⌘Q) 같은 줄을 다시 실행합니다.
+`curl`은 내려받은 표시를 붙이지 않고 `xattr` 줄은 붙은 표시를 지우므로, macOS가 **그래도 열기**를 묻지 않습니다. 이 저장소의 릴리스에만 씁니다. 예전 판은 새 dmg가 열린 뒤에만 지웁니다. 업데이트는 앱을 끄고(⌘Q) 같은 줄을 다시 실행합니다.
 
 **소스에서 설치하기:** 개발할 때, 그리고 Apple이 확인하지 않은 앱을 열고 싶지 않을 때의 길입니다.
 

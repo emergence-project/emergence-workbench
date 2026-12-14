@@ -60,11 +60,21 @@ if running; then
   running && { say "앱이 꺼지지 않았습니다. 앱을 끄고(⌘Q) 다시 실행하세요." "The app did not quit. Quit it (⌘Q) and run this again."; exit 1; }
 fi
 
-# 한 번만 옮겨 담기: 예전 ID 폴더의 창 기록(Application Support)과 화면 저장값 · 쿠키(WebKit)를 새 ID 폴더로 복사한다.
-# 새 ID 폴더가 이미 있으면 건너뛴다. 예전 폴더는 지우지 않는다(같은 맥의 dmg 앱이 그 ID를 쓴다)
+# 한 번만 옮겨 담기: 예전 ID 폴더의 창 기록(Application Support)과 화면 저장값(WebKit의 localStorage 등)을 새 ID 폴더로 복사한다.
+# 새 ID 폴더가 이미 있으면 건너뛴다. 예전 폴더는 지우지 않는다(같은 맥의 dmg 앱이 그 ID를 쓴다).
+# 임시 이름에 다 복사한 뒤에만 새 이름으로 바꾼다: 중간에 실패하면 반쯤 된 폴더를 남기지 않고 다음 실행에 다시 한다
+DMG_APP="/Applications/Emergence Workbench.app"
 for base in "$HOME/Library/Application Support" "$HOME/Library/WebKit"; do
   if [ -d "$base/$PUBLIC_ID" ] && [ ! -e "$base/$DEV_ID" ]; then
-    ditto "$base/$PUBLIC_ID" "$base/$DEV_ID" && say "옮겨 담음: $base/$DEV_ID" "Copied over: $base/$DEV_ID"
+    # 예전 ID 폴더를 쓰는 dmg 앱이 켜져 있으면 쓰는 중인 저장값을 복사하게 되니 멈춘다
+    pgrep -f "$DMG_APP/Contents/MacOS/" >/dev/null && { say "내려받은 앱($DMG_APP)이 켜져 있습니다. 끄고(⌘Q) 다시 실행하세요." "The downloaded app ($DMG_APP) is running. Quit it (⌘Q) and run this again."; exit 1; }
+    rm -rf "$base/$DEV_ID.migrating"
+    if ditto "$base/$PUBLIC_ID" "$base/$DEV_ID.migrating" && mv "$base/$DEV_ID.migrating" "$base/$DEV_ID"; then
+      say "옮겨 담음: $base/$DEV_ID" "Copied over: $base/$DEV_ID"
+    else
+      rm -rf "$base/$DEV_ID.migrating"
+      say "옮겨 담지 못했습니다(예전 폴더는 그대로): $base/$PUBLIC_ID" "Could not copy it over (the old folder is untouched): $base/$PUBLIC_ID"
+    fi
   fi
 done
 

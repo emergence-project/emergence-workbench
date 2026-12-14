@@ -33,6 +33,7 @@ rm -f "$APP/Contents/Resources/Assets.car"
 # osacompile은 번들 ID를 넣지 않는다. 이름에서 만든 임시 ID 대신 소스판 ID(tauri.conf.json, …workbench.dev)를 준다.
 # 내려받는 앱의 ID(tauri.standalone.conf.json)와 나눈다: 같으면 한 맥에서 Dock · Spotlight · 창 기록이 섞인다(12/14)
 DEV_ID="$(plutil -extract identifier raw -o - "$REPO/desktop/src-tauri/tauri.conf.json")"
+[ -n "$DEV_ID" ] || { say "앱 ID를 읽지 못했습니다: desktop/src-tauri/tauri.conf.json" "Could not read the app ID: desktop/src-tauri/tauri.conf.json"; exit 1; }
 /usr/libexec/PlistBuddy -c "Delete :CFBundleIdentifier" "$APP/Contents/Info.plist" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $DEV_ID" "$APP/Contents/Info.plist"
 codesign --force --deep --sign - "$APP" 2>/dev/null

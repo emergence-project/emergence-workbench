@@ -136,7 +136,7 @@ if [ $DOCK = 1 ]; then
   dock="$(defaults read com.apple.dock persistent-apps 2>/dev/null || true)"
   if print -r -- "$dock" | grep -qF "$url"; then
     SKIP+=("Dock $(msg "(이미 있음)" "(already there)")")
-  elif [ $WINDOW = tauri ] && print -r -- "$dock" | grep -qF "Chrome%20Apps"; then
+  elif [ $WINDOW = tauri ] && print -r -- "$dock" | grep -qE 'Chrome%20Apps[^"]*Emergence%20Workbench\.app'; then
     # 예전 크롬 창(앱으로 설치)을 가리키는 Dock 항목을 Tauri 창으로 돌린다 (맥북 10/30: 그대로 두면 Dock이 크롬 창을 연다)
     # 크롬 창 항목만 고른다: 이름만 보면 같은 이름의 내려받은 앱(/Applications) 항목까지 소스 앱으로 돌렸다(12/14)
     tmp="$(mktemp -t dock)"
