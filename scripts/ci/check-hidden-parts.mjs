@@ -1,0 +1,59 @@
+// 숨은 공용 부품 알림 (12/14, 할 일 94 「새로 생기지 않게」): 화면 파일이 내보낸 컴포넌트를 다른 화면 파일 셋 이상이 쓰면
+// 공용 부품인데 parts/ 밖에 숨은 것이다. 같은 이름의 컴포넌트가 두 파일에 있으면 같은 모양을 두 번 짠 것일 수 있다.
+// 처음에는 막지 않고 수만 알린다(.agents/notes/2026-12-13-hidden-shared-parts.md 「순서와 방법」). 목록은 HIDDEN_PARTS_ALL=1.
+// 부품으로 옮기지 않기로 한 것(화면 쪽 카드 · 화면 틀 · 확장의 것)은 KEEP에 까닭과 함께 적는다.
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const SRC = path.join(root, 'apps/web/src')
+
+/** 옮기지 않기로 한 것: 이름 → 까닭 (위 노트 2절) */
+export const KEEP = {
+  DocCard: '그림 · PDF 미리 보기를 스스로 받아 오는 화면 쪽 카드 (12/13)',
+  CardImage: '그림 · PDF 미리 보기를 스스로 받아 오는 화면 쪽 카드 (12/13)',
+  SideResize: '화면 틀(sideWidth.tsx)의 것 (12/13)',
+  Avatar: '사람 확장(network/)의 것 (12/13)',
+}
+
+const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+  const p = path.join(d, e.name)
+  return e.isDirectory() ? walk(p) : [p]
+})
+
+/**
+ * files: { path → 글 }. 돌려주는 것:
+ * shared — parts/ 밖에서 내보내고 다른 파일 셋 이상이 <이름>으로 쓰는 컴포넌트, same — 두 파일 이상에 정의된 같은 이름
+ */
+export function hiddenParts(files, keep = KEEP) {
+  const screens = Object.keys(files).filter((f) => !f.split(/[\/]/).includes('parts'))
+  const shared = []
+  for (const f of screens) {
+    for (const m of files[f].matchAll(/export function ([A-Z]\w+)\s*[(<]/g)) {
+      const name = m[1]
+      if (Object.hasOwn(keep, name)) continue
+      const use = new RegExp(`<${name}[\\s/>]`)
+      const users = Object.keys(files).filter((g) => g !== f && use.test(files[g]))
+      if (users.length >= 3) shared.push({ name, file: f, users: users.length })
+    }
+  }
+  const defs = new Map()
+  for (const f of Object.keys(files)) for (const m of files[f].matchAll(/^(?:export )?function ([A-Z]\w+)\s*[(<]/gm)) defs.set(m[1], [...defs.get(m[1]) ?? [], f])
+  const same = [...defs].filter(([name, fs_]) => fs_.length > 1 && !Object.hasOwn(keep, name)).map(([name, fs_]) => ({ name, files: fs_ }))
+  return { shared: shared.sort((a, b) => b.users - a.users), same }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const files = Object.fromEntries(walk(SRC).filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f)).map((f) => [path.relative(SRC, f), fs.readFileSync(f, 'utf8')]))
+  const { shared, same } = hiddenParts(files)
+  const all = process.env.HIDDEN_PARTS_ALL === '1'
+  if (!shared.length && !same.length) console.log('숨은 공용 부품 없음')
+  else {
+    console.log(`경고: 숨은 공용 부품 후보 ${shared.length}개(화면 파일 셋 이상이 씀) · 같은 이름 컴포넌트 ${same.length}개. 실패는 아니다. parts/로 옮기거나 KEEP에 까닭을 적는다${all ? '' : '. 목록은 HIDDEN_PARTS_ALL=1'}`)
+    if (all) {
+      for (const s of shared) console.log(`  ${s.users}곳  ${s.name}  (${s.file})`)
+      for (const s of same) console.log(`  같은 이름  ${s.name}  (${s.files.join(', ')})`)
+    }
+  }
+}
