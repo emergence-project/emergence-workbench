@@ -6,7 +6,7 @@ import { cardClass } from './parts/Card'
 import { CardImage } from './CardImage'
 import { cardImageFigures, cardImageFileError } from './cardImagePickerData'
 import { isDialogHostDisplayed } from './dialogVisibility'
-import { restoreFocus, trapTab } from './parts/dialogFocus'
+import { focusFirst, restoreFocus, trapTab } from './parts/dialogFocus'
 import { forgetFigures, useFigureListState } from './figureEmbed'
 import { FigurePreview } from './FigurePreview'
 import { t, plural } from './i18n'
@@ -77,8 +77,7 @@ export function CardImagePicker({ rid, project, pc, value, onChange, onClose }: 
   useEffect(() => {
     if (!displayed) return
     const previous = opener.current
-    const first = dialog.current?.querySelector<HTMLElement>('input:not([hidden])') ?? dialog.current?.querySelector<HTMLElement>('button:enabled')
-    first?.focus()
+    focusFirst(dialog.current, 'button')
     return restoreFocus(previous)
   }, [displayed])
 

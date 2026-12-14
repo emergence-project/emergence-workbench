@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom'
 import { useCmdEnter } from './cmdEnter'
 import { isDialogHostDisplayed } from './dialogVisibility'
-import { restoreFocus, trapTab } from './parts/dialogFocus'
+import { focusFirst, restoreFocus, trapTab } from './parts/dialogFocus'
 import { t } from './i18n'
 import { Button, IconButton } from './parts/Button'
 
@@ -61,8 +61,7 @@ export function CardEditDialog({ title, location, pc, ui, className = '', childr
   useEffect(() => {
     if (!displayed) return
     const previous = opener.current
-    const first = dialog.current?.querySelector<HTMLElement>('input:enabled') ?? dialog.current?.querySelector<HTMLElement>('button:enabled')
-    first?.focus()
+    focusFirst(dialog.current, 'button')
     return restoreFocus(previous)
   }, [displayed])
 
