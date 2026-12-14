@@ -12,11 +12,12 @@ import { PaperFind, shortAuthors } from './PaperFind'
 import { PAPERS_CHANGED, showPaper } from './PapersPage'
 import { readPaper } from './PaperRead'
 import { relativeTime } from './format'
-import { go, type Route } from './router'
+import { go, href, type Route } from './router'
 import { plural, t } from './i18n'
 import { NoLibraryActions } from './LibraryLink'
 import { Empty } from './parts/Empty'
-import { Button, TextButton } from './parts/Button'
+import { Button, IconButton, TextButton } from './parts/Button'
+import { Icon } from './icons'
 import { WidgetGrid } from './parts/WidgetGrid'
 import { usePapers } from './projectQueries'
 import { libraryDefs } from './libraryLayouts'
@@ -157,13 +158,26 @@ function OpenedPapers({ b, error, period, amount, view }: { b: PaperBrief | null
 }
 
 /** 추천 논문 위젯: 최근 열거나 더한 논문과 가까운 새 논문 (Semantic Scholar), 위에 관심 분야 칩 */
-function RecommendPapers({ info, onSaved }: { info: LibraryInfo | null; onSaved(m: string): void }) {
+/**
+ * 추천 논문 위젯. 논문 첫 화면과 홈(12/14 사용자 결정 「추천 논문」 시안 1-A)이 같이 쓴다.
+ * home: 홈에서는 넣지 않는다. 줄의 「＋ 추가」 자리에 논문 아이콘을 두고, 누르면 논문 첫 화면으로 가서 거기서 넣는다
+ */
+/** 추천 기준 칩을 처음에 몇 개까지 보이나 */
+const CHIPS = 6
+
+export function RecommendPapers({ info, onSaved, home }: { info: LibraryInfo | null; onSaved(m: string): void; home?: boolean }) {
   const [rec, recError, reask] = useBrief<PaperRecommend>(papersApi.recommend, PAPERS_CHANGED, info)
   // 관심 분야 (11/20): 칩을 누르면 바로 적고 다시 묻는다. 답이 올 때까지 누른 대로 보인다
   const [picked, setPicked] = useState<string[] | null>(null)
   useEffect(() => setPicked(null), [rec])
   const chosen = picked ?? rec?.interests?.chosen ?? []
   const fieldName = (id: string) => rec?.interests?.choices.find((c) => c.id === id)?.name.split(' › ').pop() ?? id
+  const isProject = (id: string) => id.startsWith('project:')
+  // 칩이 많을 때 (12/14 사용자 질문 「프로젝트가 많으면?」): 처음 CHIPS개와 고른 칩만 보이고, 나머지는 「n개 더」로 편다
+  const [allChips, setAllChips] = useState(false)
+  const choices = rec?.interests?.choices ?? []
+  const shownChoices = allChips ? choices : choices.filter((c, i) => i < CHIPS || chosen.includes(c.id))
+  const hiddenChips = choices.length - shownChoices.length
   const toggleInterest = async (id: string) => {
     if (!rec?.interests) return
     const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]
@@ -187,9 +201,13 @@ function RecommendPapers({ info, onSaved }: { info: LibraryInfo | null; onSaved(
       {/* 관심 분야: 라이브러리 분류(맨 위 분류)를 켜고 끈다. 아무것도 켜지 않으면 최근 연 · 더한 논문이 기준 */}
       {rec?.interests && rec.interests.choices.length > 0 && (
         <div className="lh-interests" data-ui="관심 분야" role="group" aria-label={t('관심 분야', 'Interests')}>
-          {rec.interests.choices.map((c) => (
-            <button key={c.id} className={`memo-chip${chosen.includes(c.id) ? ' on' : ''}`} aria-pressed={chosen.includes(c.id)} title={chosen.includes(c.id) ? t('이 분야를 추천 기준에서 제거', 'Stop basing recommendations on this subject') : t('이 분야의 내 논문을 추천 기준으로', 'Base recommendations on your papers in this subject')} onClick={() => void toggleInterest(c.id)}>{c.name}</button>
+          {shownChoices.map((c) => (
+            <button key={c.id} className={`memo-chip${chosen.includes(c.id) ? ' on' : ''}`} aria-pressed={chosen.includes(c.id)} title={isProject(c.id)
+              ? chosen.includes(c.id) ? t('이 프로젝트를 추천 기준에서 제거', 'Stop basing recommendations on this project') : t('이 프로젝트에 묶인 내 논문을 추천 기준으로', 'Base recommendations on your papers linked to this project')
+              : chosen.includes(c.id) ? t('이 분야를 추천 기준에서 제거', 'Stop basing recommendations on this subject') : t('이 분야의 내 논문을 추천 기준으로', 'Base recommendations on your papers in this subject')} onClick={() => void toggleInterest(c.id)}>{c.name}</button>
           ))}
+          {hiddenChips > 0 && <TextButton sm muted data-ui="관심 분야 더 보기" onClick={() => setAllChips(true)}>{t(`${hiddenChips}개 더`, `${hiddenChips} more`)}</TextButton>}
+          {allChips && choices.length > CHIPS && <TextButton sm muted data-ui="관심 분야 접기" onClick={() => setAllChips(false)}>{t('접기', 'Collapse')}</TextButton>}
         </div>
       )}
       {!rec && !recError && <Empty className="kh-empty">{t('추천을 받는 중…', 'Getting recommendations…')}</Empty>}
@@ -205,8 +223,10 @@ function RecommendPapers({ info, onSaved }: { info: LibraryInfo | null; onSaved(
       <div ref={fit.ref} className={`kh-rows ${fit.cls}`}>
         {picks.slice(0, fit.n).map((p) => (
           <div key={p.id} className="kh-row lh-row" data-ui="추천 논문 줄">
-            <button className="lh-row-text lh-row-open" title={t('넣기 전에 열어 읽기', 'Open to read before adding')} onClick={() => readPaper(p)}><span className="kh-title"><PaperTitle title={p.title} /></span><span className="kh-subject">{p.from && <span className="lh-row-from" title={t('이 분야의 내 논문과 가까운 논문', 'Close to your papers in this subject')}>{fieldName(p.from)}</span>}{[shortAuthors(p.authors), p.venue || (/^10\./.test(p.id) ? '' : 'arXiv'), pickWhen(p)].filter(Boolean).join(' · ')}</span></button>
-            <Button sm disabled={busy !== null} onClick={() => void add(p.id)}>{busy === p.id ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>
+            <button className="lh-row-text lh-row-open" title={t('넣기 전에 열어 읽기', 'Open to read before adding')} onClick={() => readPaper(p)}><span className="kh-title"><PaperTitle title={p.title} /></span><span className="kh-subject">{p.from && <span className="lh-row-from" title={isProject(p.from) ? t('이 프로젝트에 묶인 내 논문과 가까운 논문', 'Close to your papers linked to this project') : t('이 분야의 내 논문과 가까운 논문', 'Close to your papers in this subject')}>{fieldName(p.from)}</span>}{[shortAuthors(p.authors), p.venue || (/^10\./.test(p.id) ? '' : 'arXiv'), pickWhen(p)].filter(Boolean).join(' · ')}</span></button>
+            {home
+              ? <IconButton sm muted href={href({ page: 'shelf' })} data-ui="라이브러리에서 보기" data-tip={t('논문 라이브러리에서 보기', 'See in the paper library')} aria-label={t(`논문 라이브러리에서 보기 — ${titleText(p.title)}`, `See in the paper library: ${titleText(p.title)}`)}>{Icon.papers}</IconButton>
+              : <Button sm disabled={busy !== null} onClick={() => void add(p.id)}>{busy === p.id ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>}
           </div>
         ))}
       </div>

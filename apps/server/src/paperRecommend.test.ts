@@ -32,7 +32,8 @@ describe('추천 논문 (GET /api/papers/recommend)', () => {
     const r = (await app.inject({ method: 'GET', url: '/api/papers/recommend' })).json()
     expect(asked).toHaveLength(1)
     expect(asked[0]).toContain('/papers/forpaper/ArXiv:0000.00002?from=recent')
-    expect(r).toEqual({ seeds: 1, offline: false, picks: [
+    // 예제에 프로젝트가 있어 칩 목록(interests)도 온다 (12/14): 여기서는 추천만 본다
+    expect({ ...r, interests: undefined }).toEqual({ seeds: 1, offline: false, interests: undefined, picks: [
       { id: '0000.00009', title: 'Old one', authors: ['Example'], year: '2024', date: '2024-01-01' },
       { id: '10.0000/new', title: 'New one', authors: ['Sample'], year: '2026', venue: 'PRB', date: '2026-10-20' },
     ] })
@@ -41,7 +42,7 @@ describe('추천 논문 (GET /api/papers/recommend)', () => {
   it('받지 못하면 offline', async () => {
     setup('off')
     usePaperFetcher(async () => { throw new Error('no network') })
-    expect((await app.inject({ method: 'GET', url: '/api/papers/recommend' })).json()).toEqual({ picks: [], seeds: 1, offline: true })
+    expect((await app.inject({ method: 'GET', url: '/api/papers/recommend' })).json()).toMatchObject({ picks: [], seeds: 1, offline: true })
   })
 })
 
@@ -116,13 +117,40 @@ describe('추천 논문: 관심 분야 (분류에서 고르기)', () => {
     usePaperFetcher(async () => new Response('', { status: 404 }))
     const before = (await app.inject({ method: 'GET', url: '/api/papers/recommend' })).json()
     expect(before.interests.chosen).toEqual([])
-    expect(before.interests.choices).toEqual([{ id: 'math', name: 'Mathematics' }, { id: 'cs', name: 'Computer Science' }])
+    expect(before.interests.choices.filter((c: { id: string }) => !c.id.startsWith('project:'))).toEqual([{ id: 'math', name: 'Mathematics' }, { id: 'cs', name: 'Computer Science' }])
     expect((await app.inject({ method: 'PUT', url: '/api/papers/interests', payload: { interests: ['nope'], baseHash: before.interests.hash } })).statusCode).toBe(400)
     const saved = (await app.inject({ method: 'PUT', url: '/api/papers/interests', payload: { interests: ['math/graph'], baseHash: before.interests.hash } })).json()
     expect(saved.chosen).toEqual(['math/graph'])
-    expect(saved.choices.at(-1)).toEqual({ id: 'math/graph', name: 'Mathematics › Graph Theory' })
+    expect(saved.choices).toContainEqual({ id: 'math/graph', name: 'Mathematics › Graph Theory' })
     expect(fs.readFileSync(path.join(lib, 'recommend.yaml'), 'utf8')).toBe('interests:\n  - math/graph\n')
     // 옛 해시로는 고치지 않는다 (다른 맥이 먼저 바꿨을 때)
     expect((await app.inject({ method: 'PUT', url: '/api/papers/interests', payload: { interests: [], baseHash: before.interests.hash } })).statusCode).toBe(409)
+  })
+
+  it('프로젝트 칩 (12/14 시안 2-A): 그 프로젝트에 묶인 논문을 기준으로 삼고, 분류 나무가 없어도 고를 수 있다', async () => {
+    usePaperFetcher(async (url) => url.includes('0000.00004') ? recs({ ArXiv: '0000.00041' }) : recs({ ArXiv: '0000.00099' }))
+    const papers = [{ ...tagged('p', '0000.00004', [], 1), projects: ['four-color'] }, tagged('q', '0000.00005', ['math'], 2)]
+    const r = await recommendPapers(papers, 0, { chosen: ['project:four-color'], choices: [], hash: '' })
+    expect(r.picks.map((p) => [p.id, p.from])).toEqual([['0000.00041', 'project:four-color']])
+
+    setup('project-interests')
+    const lib = app.registry.libraryPath!
+    const projects = (await app.inject({ method: 'GET', url: '/api/papers' })).json().projects as { id: string; title: string }[]
+    expect(projects.length).toBeGreaterThan(0)
+    // 칩은 기준이 될 논문(arXiv 번호 · DOI)이 묶인 프로젝트만: 번호 없는 논문만 묶였으면 그리지 않는다
+    const link = (key: string, ids: string[]) => app.inject({ method: 'PUT', url: `/api/papers/${key}/projects`, payload: { projects: ids } })
+    expect((await link('nodoi', [projects[0]!.id])).statusCode).toBe(200)
+    expect((await app.inject({ method: 'GET', url: '/api/papers/recommend' })).json().interests.choices).toEqual([])
+    expect((await link('have2022', [projects[0]!.id])).statusCode).toBe(200)
+    const before = (await app.inject({ method: 'GET', url: '/api/papers/recommend' })).json()
+    expect(before.interests.choices).toEqual([{ id: `project:${projects[0]!.id}`, name: projects[0]!.title }])
+    expect((await app.inject({ method: 'PUT', url: '/api/papers/interests', payload: { interests: ['project:nope'], baseHash: before.interests.hash } })).statusCode).toBe(400)
+    const saved = (await app.inject({ method: 'PUT', url: '/api/papers/interests', payload: { interests: [`project:${projects[0]!.id}`], baseHash: before.interests.hash } })).json()
+    expect(saved.chosen).toEqual([`project:${projects[0]!.id}`])
+    expect(fs.readFileSync(path.join(lib, 'recommend.yaml'), 'utf8')).toBe(`interests:\n  - project:${projects[0]!.id}\n`)
+    // 고른 프로젝트는 묶인 논문이 없어져도 끌 수 있게 칩으로 남는다
+    expect((await link('have2022', [])).statusCode).toBe(200)
+    const after = (await app.inject({ method: 'GET', url: '/api/papers/recommend' })).json()
+    expect(after.interests.choices).toEqual([{ id: `project:${projects[0]!.id}`, name: projects[0]!.title }])
   })
 })

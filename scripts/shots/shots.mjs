@@ -212,6 +212,12 @@ try {
       if (name === 'home-fold2') await page.setViewportSize({ width: 870, height: options.viewport.height })
       await page.goto('about:blank')
     }
+    if (name === 'home-recommend') {
+      const layouts = { home: [{ id: 'projects', x: 0, y: 0, w: 4, h: 3 }, { id: 'recommend', x: 0, y: 3, w: 2, h: 5 }, { id: 'answers', x: 2, y: 3, w: 2, h: 5 }] }
+      const res = await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts } }) })
+      if (!res.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${res.status})`)
+      await page.goto('about:blank')
+    }
     if (name === 'home-memos') {
       // 달력 메모는 기본 배치에서 달력 오른쪽 1칸(12/6 결정). 기본과 같은 배치를 넣어 앞 화면이 바꾼 배치가 남지 않게 한다. 찍은 뒤 되돌린다
       const layouts = { home: [{ id: 'projects', x: 0, y: 0, w: 4, h: 3 }, { id: 'calendar', x: 0, y: 3, w: 3, h: 4 }, { id: 'memos', x: 3, y: 3, w: 1, h: 4 }] }
@@ -749,6 +755,11 @@ try {
         .catch(() => problems.push(`${name}: 답할 것 위젯까지 내리지 못함`))
       await page.waitForTimeout(300)
     }
+    if (name === 'home-recommend') {
+      await page.locator('[data-ui="라이브러리에서 보기"]').first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 추천 줄의 논문 아이콘이 없음`))
+      await page.locator('[data-widget="recommend"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {})
+      await page.waitForTimeout(300)
+    }
     if (name === 'home-memos') {
       await page.locator('[data-ui="달력 메모"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))
         .catch(() => problems.push(`${name}: 달력 메모까지 내리지 못함`))
@@ -879,7 +890,7 @@ try {
     // 홈 배치 (12/6): 고치기 상태가 뒤 화면에 남지 않게 새 문서로, 넣은 배치는 기본으로
     if (name === 'home-layout' || name === 'home-layout-add') await page.goto('about:blank')
     if (name === 'home-fold2') await page.setViewportSize(options.viewport)
-    if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
+    if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2' || name === 'home-recommend') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name === 'project-fold2' || name === 'project-wide') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
     if (name === 'project-notes-trash') {
       for (let i = 1; i <= 8; i++) fs.rmSync(path.join(researches[0].path, 'workbench', '.trash', `shots-trash-${i}`), { recursive: true, force: true })
