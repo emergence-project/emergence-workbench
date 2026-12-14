@@ -3,6 +3,7 @@
 // 한 목록에 답할 것 먼저, 굵은 줄, 그 아래 소식을 새것부터. 줄마다 곳(프로젝트 · 지식 라이브러리 · 앱 개발)과 종류를 적고, 곳은 고르기 상자 「전체」로 거른다.
 // 종의 수는 답할 것만 센다(레일의 주황 수와 같은 뜻). 읽지 않은 소식만 있으면 무채색 점. 줄을 누르면 그 화면으로 가서 처리한다(목록 안에서 답하거나 승인하지 않는다: 실수 막기)
 // 다시 볼 날이 된 실험 · 규칙 줄(12/1 사용자 결정 「둘 다 해도 돼」)은 소식이다: 주황에 들지 않고 배너도 없으며, 읽으면 빠진다(실험 단계는 날짜로 조르지 않는다, 11/29)
+import { Popover } from './parts/Popover'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID, conceptOfRecord, userTurn } from '@rw/core'
@@ -24,7 +25,6 @@ import { openRule, ruleShown, useRuleReviews } from './ResearchTables'
 import { pendingText, restartFromNotice, usePendingRestart, useStuckUpdate, type PendingRestart } from './AppUpdate'
 import type { StuckUpdate } from './updateStuck'
 import { obj, store, strings } from './store'
-import { useDismiss } from './useDismiss'
 import { usePluginFeedbackBranch } from './plugins'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
@@ -221,7 +221,6 @@ export function NoticeBell() {
   const [more, setMore] = useState({ need: false, news: false })
   const [picked, setPicked] = useState<string>(() => store.get<string>(PLACE, ''))
   const box = useRef<HTMLSpanElement>(null)
-  useDismiss(open, box, () => setOpen(false))
   // 대화를 열어 보면(본 기록이 바뀌면) 그 알림이 빠진다
   const agentSeen = useSeen()
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -285,7 +284,7 @@ export function NoticeBell() {
       {count > 0 && <span className="rail-count tb-bell-n" aria-hidden>{count > 99 ? '99+' : count}</span>}
       <NoticeBanners notices={every} ready={ready} hidden={open} line={line} />
       {open && (
-        <div className="menu tb-bell-menu" role="menu" data-ui="알림 목록">
+        <Popover anchor={box} onClose={() => setOpen(false)} className="tb-bell-menu" role="menu" data-ui="알림 목록">
           <div className="tb-bell-head">
             <span className="tb-bell-title">{t('알림', 'Notifications')}</span>
             {places.length > 1 && <Select mini className="tb-bell-place" data-ui="알림 곳 고르기" aria-label={t('알림을 볼 곳', 'Where to show notifications from')} value={place}
@@ -304,7 +303,7 @@ export function NoticeBell() {
           </div>}
           {page.news.map(row)}
           {page.newsRest > 0 && <TextButton className="tb-bell-more" data-tip={t('소식은 지난 7일', 'News from the last 7 days')} onClick={() => setMore({ ...more, news: true })}>{t(`${page.newsRest}개 더 보기`, `Show ${page.newsRest} more`)}</TextButton>}
-        </div>
+        </Popover>
       )}
     </span>
   )

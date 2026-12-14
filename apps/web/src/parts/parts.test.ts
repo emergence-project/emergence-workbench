@@ -10,6 +10,8 @@ const USE: Record<string, string> = {
   segmented: 'Segmented · SegmentedInline', 'mini-select': 'Select mini', 'rs-select': 'Select',
   'pf-box': 'FindBox', 'lt-table': 'ListTable', 'add-row': 'AddRow', 'card-grid': 'CardGrid', banner: 'Banner', 'set-row': 'SetRow',
   'pane-head': 'PaneHead · PageHead', 'sec-head': 'SecHead',
+  // 띄우는 메뉴 · 고르기 (12/14): 자리 안에 그리면 넘친 것을 자르는 패널 · sticky 머리줄에 잘린다. 띄움 층이 body에 띄우고 창 안에 자리를 잡는다
+  menu: 'Popover · MoreMenu',
 }
 const SRC = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 

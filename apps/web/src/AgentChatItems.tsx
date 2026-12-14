@@ -1,4 +1,5 @@
 /** 에이전트 대화의 항목들: 계획 · 허락 카드 · 할 일 · 바뀐 파일 줄 · 대화 머리 (AgentChats.tsx에서 나눔) */
+import { MoreMenu } from './parts/MoreMenu'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, APP_RID, CENTRAL_RID, type AskAnswer, type Attach, type Chat, type ChatItem, type ChatMode, type Todo } from './api'
@@ -12,7 +13,6 @@ import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { secondsName } from './WorkLog'
 import { asksMe, inBackground, shownState } from './agentSeen'
-import { useDismiss } from './useDismiss'
 import { openChangeFile } from './AgentChanges'
 import { InlineEdits } from './InlineEdits'
 import { RestoredLine, unchanged } from './AgentAskRestored'
@@ -483,24 +483,14 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
 
 /** 대화 머리줄 ⋯. 중앙(central)은 보관 대신 「새로 시작」(12/1 사용자 결정 「중앙은 보관을 빼고 새로 시작 하나만」), 보관함의 옛 중앙은 꺼내지 않고 읽기 · 지우기만 */
 function HeadMore({ live, archived, central, onRename, onArchive, onFresh, onRemove, onRecord }: { live: boolean; archived: boolean; central: boolean; onRename(): void; onArchive(v: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLSpanElement>(null)
-  useDismiss(open, box, () => setOpen(false))
-  return (
-    <span className="ac-pop" ref={box}>
-      <IconButton sm on={open} data-ui="대화 더 보기" data-tip={open ? undefined : t('더 보기', 'More')} aria-label={t('더 보기', 'More')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>{Icon.more}</IconButton>
-      {open && (
-        <div className="menu ac-head-menu" role="menu" data-ui="대화 더 보기 항목">
-          <button role="menuitem" data-ui="대화 제목 바꾸기" onClick={() => { setOpen(false); onRename() }}>{t('제목 바꾸기', 'Rename')}</button>
-          {onRecord && <button role="menuitem" data-ui="기록으로 남기기" onClick={() => { setOpen(false); onRecord() }}>{t('기록으로 남기기', 'Keep as a record')}</button>}
-          {central
-            ? !archived && <button role="menuitem" data-ui="중앙 새로 시작 메뉴" disabled={live} title={live ? t('중앙이 일하는 중이거나 답을 기다립니다. 차례가 끝난 뒤 새로 시작합니다', 'Central is working or waiting for an answer. Start fresh after the turn') : t('넘길 요약을 고친 뒤 새 중앙 대화로 이어 갑니다', 'Edit a summary to carry over, then continue in a new central conversation')} onClick={() => { setOpen(false); onFresh() }}>{t('새로 시작', 'Start fresh')}</button>
-            : <button role="menuitem" disabled={live && !archived} title={live ? t('도는 대화는 멈춘 뒤 보관합니다', 'Stop it before archiving') : undefined} onClick={() => { setOpen(false); onArchive(!archived) }}>{archived ? t('보관함에서 복원', 'Restore') : t('보관함에 넣기', 'Archive')}</button>}
-          <button role="menuitem" className="danger" data-ui="대화 지우기" disabled={live || !archived} title={!archived ? t('보관함에 넣은 대화만 지웁니다', 'Only archived conversations can be deleted') : undefined} onClick={() => { setOpen(false); onRemove() }}>{t('삭제', 'Delete')}</button>
-        </div>
-      )}
-    </span>
-  )
+  return <MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
+    { label: t('제목 바꾸기', 'Rename'), ui: '대화 제목 바꾸기', onClick: onRename },
+    ...onRecord ? [{ label: t('기록으로 남기기', 'Keep as a record'), ui: '기록으로 남기기', onClick: onRecord }] : [],
+    ...central
+      ? archived ? [] : [{ label: t('새로 시작', 'Start fresh'), ui: '중앙 새로 시작 메뉴', disabled: live, tip: live ? t('중앙이 일하는 중이거나 답을 기다립니다. 차례가 끝난 뒤 새로 시작합니다', 'Central is working or waiting for an answer. Start fresh after the turn') : t('넘길 요약을 고친 뒤 새 중앙 대화로 이어 갑니다', 'Edit a summary to carry over, then continue in a new central conversation'), onClick: onFresh }]
+      : [{ label: archived ? t('보관함에서 복원', 'Restore') : t('보관함에 넣기', 'Archive'), disabled: live && !archived, tip: live ? t('도는 대화는 멈춘 뒤 보관합니다', 'Stop it before archiving') : undefined, onClick: () => onArchive(!archived) }],
+    { label: t('삭제', 'Delete'), ui: '대화 지우기', danger: true, disabled: live || !archived, tip: !archived ? t('보관함에 넣은 대화만 지웁니다', 'Only archived conversations can be deleted') : undefined, onClick: onRemove },
+  ]} />
 }
 
 /** 입력란 위: 도는 동안 보낸 말 (다음 차례에 읽는다). 연필은 빼서 입력란으로, ×는 빼기 */

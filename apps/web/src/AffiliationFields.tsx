@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Popover } from './parts/Popover'
 import { affiliationSuggestions } from './affiliationSuggest'
 import { t } from './i18n'
 import { TextButton } from './parts/Button'
@@ -18,6 +19,8 @@ export function AffiliationFields({ value, known, disabled, onChange }: { value:
   const [focus, setFocus] = useState<number | null>(null)
   const [at, setAt] = useState(0)
   const [closed, setClosed] = useState(false)
+  // 입력란 줄마다: 자동 완성을 그 줄 아래에 띄운다
+  const boxes = useRef<(HTMLDivElement | null)[]>([])
   const rows = value.length ? value : ['']
   const set = (i: number, text: string) => onChange(rows.map((r, k) => (k === i ? text : r)))
   const offers = focus === null || closed ? [] : affiliationSuggestions(rows[focus] ?? '', known, rows.filter((_, k) => k !== focus))
@@ -26,7 +29,7 @@ export function AffiliationFields({ value, known, disabled, onChange }: { value:
     <div className="td-f pe-affs" data-ui="소속 칸">
       <span className="td-lab"><span>{t('소속', 'Affiliation')}</span><span className="td-n">{t('첫 입력란이 주소속', 'First is main')}</span></span>
       {rows.map((r, i) => (
-        <div key={i} className="pe-aff">
+        <div key={i} className="pe-aff" ref={(el) => { boxes.current[i] = el }}>
           <input className="td-in" value={r} disabled={disabled} aria-label={i === 0 ? t('주소속', 'Main affiliation') : t(`소속 ${i + 1}`, `Affiliation ${i + 1}`)}
             role="combobox" aria-expanded={focus === i && offers.length > 0} aria-autocomplete="list"
             onFocus={() => { setFocus(i); setAt(0); setClosed(false) }} onBlur={() => setFocus((f) => (f === i ? null : f))}
@@ -39,13 +42,13 @@ export function AffiliationFields({ value, known, disabled, onChange }: { value:
               else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setClosed(true) }
             }} />
           {focus === i && offers.length > 0 && (
-            <div className="menu pe-ac" role="listbox" aria-label={t('다른 사람 · 원고 저자에게 적은 소속', 'Affiliations given to other people and manuscript authors')}>
+            <Popover anchor={{ current: boxes.current[i] ?? null }} onClose={() => setClosed(true)} escape={false} follow matchWidth align="start" className="pe-ac" role="listbox" aria-label={t('다른 사람 · 원고 저자에게 적은 소속', 'Affiliations given to other people and manuscript authors')}>
               {offers.map((name, k) => (
                 <button key={name} type="button" role="option" aria-selected={k === at} className={k === at ? 'on' : ''} tabIndex={-1}
                   onMouseDown={(e) => { e.preventDefault(); choose(i, name) }} onMouseEnter={() => setAt(k)}>{marked(name, rows[i] ?? '')}</button>
               ))}
               <div className="pe-ac-h">{t('다른 사람 · 원고 저자에게 적은 소속', 'Given to other people and manuscript authors')}</div>
-            </div>
+            </Popover>
           )}
         </div>
       ))}
