@@ -4,13 +4,13 @@
 // 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { AGENT_KINDS, CentralArchived, CentralHeldOrder, DebateOpened, RoomAnswer } from '@rw/core/contract/agentChats'
+import { AgentId, CentralArchived, CentralHeldOrder, DebateOpened, RoomAnswer } from '@rw/core/contract/agentChats'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
-const agent = z.enum(AGENT_KINDS).describe('claude-code = Claude, codex = Codex, gemini = Gemini')
+const agent = AgentId.describe('claude-code = Claude, codex = Codex, gemini = Gemini, x-<Name> = an agent the user added (Settings › Agents)')
 
 export function registerRoomTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>): void {
   server.registerTool('room_ask', {

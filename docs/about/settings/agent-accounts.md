@@ -10,12 +10,12 @@ goal:
   ko: 사용자는 기기마다 로그인한 에이전트 계정과 API 키를 한 쪽에서 더하고 지우며, 계정마다 남은 한도를 본다.
   en: The user adds and removes the agent accounts signed in on each device and the API keys on one page, and sees each account's remaining limit.
 summary:
-  ko: 기기별 계정 표(줄 하나가 한 기기에 로그인한 계정 하나)와 API 키 절입니다. Claude 구독 · Claude 콘솔 · Codex 계정을 더하고, 콘솔 계정은 이번 달 추정 비용을 월 한도와 견줍니다. 질문에 답할 AI와 그 API 키, ChatGPT로 연결도 여기 있고, /usage는 계정마다 쓴 양을 보입니다.
-  en: A table of accounts per device (one row is one account signed in on one device) and an API keys section. The user adds Claude subscription, Claude Console and Codex accounts, and a Console account compares this month's estimated cost with a monthly limit. AI for questions with its API keys and Connect ChatGPT are here too, and /usage shows each account's usage.
-code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, apps/web/src/AgentAccountRemote.tsx, apps/web/src/AgentAccountRoles.tsx, apps/web/src/ClaudeAccountsSettings.tsx, apps/web/src/AiKeySettings.tsx, apps/web/src/AgentUsageCard.tsx, apps/web/src/accountOrder.ts, apps/server/src/claudeAccounts.ts, apps/server/src/routes/claudeAccounts.ts, apps/server/src/aiKey.ts, apps/server/src/agentKinds.ts, apps/server/src/ask.ts, apps/server/src/codexCli.ts]
+  ko: 기기별 계정 표(줄 하나가 한 기기에 로그인한 계정 하나) · API 키 · 맡길 에이전트 절입니다. Claude 구독 · Claude 콘솔 · Codex 계정을 더하고, 콘솔 계정은 이번 달 추정 비용을 월 한도와 견줍니다. 질문에 답할 AI와 그 API 키, ChatGPT로 연결도 여기 있고, /usage는 계정마다 쓴 양을 보입니다.
+  en: A table of accounts per device (one row is one account signed in on one device), an API keys section and an agents-to-hand-work-to section. The user adds Claude subscription, Claude Console and Codex accounts, and a Console account compares this month's estimated cost with a monthly limit. AI for questions with its API keys and Connect ChatGPT are here too, and /usage shows each account's usage.
+code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, apps/web/src/AgentAccountRemote.tsx, apps/web/src/AgentAccountRoles.tsx, apps/web/src/ClaudeAccountsSettings.tsx, apps/web/src/AiKeySettings.tsx, apps/web/src/AgentUsageCard.tsx, apps/web/src/AcpAgents.tsx, apps/web/src/accountOrder.ts, apps/server/src/claudeAccounts.ts, apps/server/src/routes/claudeAccounts.ts, apps/server/src/aiKey.ts, apps/server/src/agentKinds.ts, apps/server/src/ask.ts, apps/server/src/codexCli.ts]
 ---
 <!-- ko -->
-- 이 쪽은 **기기별 계정** · **API 키** 두 절입니다.
+- 이 쪽은 **기기별 계정** · **API 키** · **맡길 에이전트** 세 절입니다. 맡길 에이전트(12/14)는 대화 · 단체방에서 부를 수 있는 에이전트와 이 컴퓨터의 설치 · 연결을 보이고 ACP 에이전트를 더하고 삭제하는 절입니다([Codex · Gemini 대화](#/about/agents/other-agents)).
   - 여러 기기로 쓰기가 꺼진 컴퓨터(새 설치의 기본, 12/2)에서는 쪽 이름이 **에이전트 계정**, 첫 절이 **이 컴퓨터의 계정**입니다. 같은 표에 기기 고르기 · 다른 기기의 계정 줄 · 다른 기기에 더하기가 없습니다.
 - **기기별 계정**은 표 하나(계정 | 한도 | 역할 | 관리)이고, 줄 하나가 한 기기에 로그인한 계정 하나입니다(12/1, 그 전에는 서버 · 이 컴퓨터 · 다른 기기 · Claude · Codex로 나뉜 절 여럿).
   - 제목 줄 오른쪽의 기기 고르기를 눌러 펼친 메뉴에서 기기 하나를 고르면 그 기기의 계정만 보입니다(12/8). 단추는 고른 기기의 켜짐 점과 이름이고, 메뉴의 줄마다 켜짐 점 · 기기 이름 · 그 기기 계정들의 가장 높은 한도 %가 있으며, 80%를 넘으면 주의 색입니다. 처음은 지금 대화가 도는 기기(서버, 서버가 없으면 이 컴퓨터)이고, 고른 것은 기억하지 않습니다.
@@ -79,7 +79,7 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
   - 출처: #1216, 사용자 결정
 
 <!-- en -->
-- This page has two sections, **Accounts per device** and **API keys**.
+- This page has three sections: **Accounts per device**, **API keys** and **Agents to hand work to**. Agents to hand work to (12/14) shows the agents you can call in conversations and the group room with their install and connection state on this computer, and adds and deletes ACP agents ([Codex and Gemini conversations](#/about/agents/other-agents)).
   - On a computer with Use on several devices off (the default on a new install, 12/2), the page is called **Agent accounts** and its first section **Accounts on This computer**. The same table has no device picker, no rows for other devices and no adding to another device.
 - **Accounts per device** is one table (Account | Limit | Role | Manage), where each row is one account signed in on one device (12/1; before, several sections for the server, this computer, other devices, Claude and Codex).
   - Picking a device in the menu that opens from the device picker right of the title shows only that device's accounts (12/8). The button shows the picked device's on dot and name; each menu line has an on dot, the device name and the highest limit % among its accounts, in the caution color above 80%. It starts on the device conversations run on now (the server, or this computer without one), and the pick is not remembered.

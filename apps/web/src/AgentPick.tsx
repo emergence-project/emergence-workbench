@@ -15,16 +15,20 @@ import { settingsOf, type Settings } from './ChatComposer'
 
 export const AGENT_KINDS: AgentKind[] = ['claude-code', 'codex', 'gemini']
 export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
-const AGENT_CLASS: Record<AgentKind, string> = { 'claude-code': 'cc', codex: 'cx', gemini: 'gm' }
+const AGENT_CLASS: Record<string, string> = { 'claude-code': 'cc', codex: 'cx', gemini: 'gm' }
+/** 사용자가 더한 에이전트 (x-이름, 12/14 설정 › 에이전트 › 맡길 에이전트) */
+export const isCustomAgent = (v: string | undefined): v is `x-${string}` => !!v && /^x-[A-Za-z][A-Za-z0-9]{0,23}$/.test(v)
+/** 에이전트 이름: 기본 제공 셋, 사용자가 더한 것은 그 이름 */
+export const agentName = (a: AgentKind): string => AGENT_NAME[a] ?? a.replace(/^x-/, '')
 /** 저장된 값이 모르는 에이전트면 Claude */
-export const agentOf = (v: string | undefined): AgentKind => (v === 'codex' || v === 'gemini' ? v : 'claude-code')
+export const agentOf = (v: string | undefined): AgentKind => (v === 'codex' || v === 'gemini' || isCustomAgent(v) ? v : 'claude-code')
 /** Claude만 되는 것 (계획 · 되돌리기 · 탐색 하위 에이전트 · 맥락 막대) */
 export const isClaude = (v: string | undefined) => agentOf(v) === 'claude-code'
 
 /** 에이전트 이름 표: 로고와 이름 (11/9 사용자 "에이전트별 아이콘으로", 디자인 문서 2절) */
 export function AgentChip({ agent }: { agent: string }) {
   const a = agentOf(agent)
-  return <span className={`ag-chip logo ${AGENT_CLASS[a]}`}><AgentLogo agent={a} />{AGENT_NAME[a]}</span>
+  return <span className={`ag-chip logo ${AGENT_CLASS[a] ?? 'cu'}`}><AgentLogo agent={a} />{agentName(a)}</span>
 }
 
 const BASIC_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
@@ -128,7 +132,8 @@ export const effortsOf = (value: ChatModel, list: ModelChoice[]): ChatEffort[] =
 export function AgentChoices({ agent, fixed, onPick }: { agent: string; fixed?: boolean; onPick(a: AgentKind): void }) {
   const kinds = useAgentKinds()
   const now = agentOf(agent)
-  const shown = fixed ? [now] : AGENT_KINDS
+  // 기본 제공 셋 뒤에 사용자가 더한 에이전트 (설정 › 에이전트 › 맡길 에이전트)
+  const shown = fixed ? [now] : [...AGENT_KINDS, ...(kinds ?? []).map((k) => k.id).filter(isCustomAgent)]
   return <>
     <div className="ac-pop-h">{t('에이전트', 'Agent')}</div>
     {shown.map((a) => {
@@ -185,7 +190,7 @@ export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Pa
     model: picked.model ?? (claude ? ks?.model ?? CLAUDE_START_MODEL : resolved && models.some((m) => m.value === resolved) ? resolved : 'default'),
     effort: picked.effort ?? ks?.effort ?? 'medium',
   }
-  const pref = per?.[agentOf(agent)]
+  const pref = isCustomAgent(agent) ? undefined : per?.[agentOf(agent) as keyof NonNullable<typeof per>]
   // 자동 허용: 고른 권한이면 그 에이전트 권한과 같을 때 거기서 고친 값(main과 같음), 아니면 종류의 한 벌. 「읽기만」에는 넓히는 자동 허용을 보내지 않는다 (12/1 검토)
   const auto = picked.trust ? (picked.trust !== 'read' && pref?.auto && picked.trust === pref.trust ? pref.auto : undefined) : ks?.auto
   const change = (s: Partial<Settings>) => {

@@ -9,6 +9,7 @@ import type { AppWork, Snap } from './appWorktree.js'
 import { agentAsks, feedbackRests, kindVia, type AgentSettings } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
+import { otherRunnerOf, type OtherRunners } from './agentOthers.js'
 import { FRESH_MS } from './appMemory.js'
 import { DEFAULT_ACCOUNT, type AccountRole } from '@rw/core/contract/claudeAccounts'
 import { accountOf, roleOf, syncAccount, type AccountBook } from './claudeAccounts.js'
@@ -133,11 +134,10 @@ export const LIVE = new Set(['running', 'waiting', 'queued'])
 /** 앱이 다시 켜질 때 같은 대화를 저절로 이어 가는 횟수 (차례가 잘 끝나기 전까지) */
 export const RESTART_RESUMES = 2
 
-export interface AgentChatsDeps {
+export interface AgentChatsDeps extends OtherRunners {
   dir: string
-  /** Claude 대화의 실행기, others = Codex · Gemini (ACP, 없으면 runner가 모두 맡는다: 시험) */
+  /** Claude 대화의 실행기 (Codex · Gemini · 사용자가 더한 것은 OtherRunners) */
   runner: AgentRunner
-  others?: Partial<Record<'codex' | 'gemini', AgentRunner>>
   /** 동시에 도는 대화 수의 상한 (맥이면 컴퓨터 크기로, appMemory.ts의 chatCap) */
   limit: number
   /** 상한 안에서 하나 더 시작해도 되는가 (남은 메모리, chatRoom. live = 일하는 수, fresh = 그 가운데 막 시작한 수). 없으면 상한까지 */
@@ -253,16 +253,17 @@ export abstract class AgentChatsBase {
 
   get limit(): number { return this.deps.limit }
 
-  /** 고를 수 있는 모델 (실행기가 모르거나 못 물으면 빈 목록). agent = codex · gemini */
-  async models(agent?: 'codex' | 'gemini'): Promise<ModelChoice[]> {
-    try { const got = (await (agent ? this.deps.others?.[agent] : this.deps.runner)?.models?.()) ?? []; if (!agent && got.length) this.claudeModels = got; return got } catch { return [] }
+  protected otherRunner(agent: string | undefined): AgentRunner | undefined { return otherRunnerOf(this.deps, agent) }
+  /** 고를 수 있는 모델 (실행기가 모르거나 못 물으면 빈 목록). agent = codex · gemini · 사용자가 더한 것 */
+  async models(agent?: string): Promise<ModelChoice[]> {
+    try { const got = (await (agent ? this.otherRunner(agent) : this.deps.runner)?.models?.()) ?? []; if (!agent && got.length) this.claudeModels = got; return got } catch { return [] }
   }
   /** 마지막으로 받은 Claude 모델 목록 (새 대화의 종류 노력을 그 모델에 맞출 때, agentStartTrust.ts fitKindEffort) */
   protected claudeModels?: ModelChoice[]
   protected effortsFor = (model: string) => (this.claudeModels ? this.claudeModels.find((x) => x.value === model)?.efforts ?? (this.claudeModels.some((x) => x.value === model) ? [] : undefined) : undefined)
 
   /** 그 대화의 실행기 */
-  protected runnerFor(c: Stored): AgentRunner { return (c.agent === 'codex' || c.agent === 'gemini' ? this.deps.others?.[c.agent] : undefined) ?? this.deps.runner }
+  protected runnerFor(c: Stored): AgentRunner { return this.otherRunner(c.agent) ?? this.deps.runner }
 
   /** 이 맥에서 앱 고치기 대화를 열 수 있는지 */
   get app(): boolean { return !!this.deps.app }
