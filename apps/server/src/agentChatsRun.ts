@@ -37,6 +37,16 @@ import type { GuideKind } from './agentGuide.js'
 
 /** 차례 하나 돌리기와 끝난 뒤 처리 (agentChats.ts에서 나눔) */
 export abstract class AgentChatsRun extends AgentChatsBase {
+  /**
+   * 에이전트가 터미널 출력을 읽었다는 기록 (12/14 피드백 19:34 2단계 안 A, routes/terminal.ts): 그 도구 줄(terminal_read)의 요약을
+   * 「터미널 출력 n줄 읽음 · 가린 줄 m」으로 바꾼다. 도구 줄이 없으면(앱 밖에서 부름) 새 줄로 남긴다
+   */
+  noteTerminalRead(id: string, summary: string): void {
+    const c = this.must(id)
+    const step = c.items.slice(-20).reverse().find((it): it is Extract<ChatItem, { kind: 'step' }> => it.kind === 'step' && it.tool === 'terminal_read' && !it.summary)
+    if (step) { step.summary = summary; this.touch(c) } else this.push(c, { kind: 'step', at: new Date().toISOString(), tool: 'terminal_read', summary, done: true })
+  }
+
   /** 앱이 보낸 지시 하나가 에이전트에게 읽혔는가 (12/9 #928 맡을 시간, agentChatsWithdraw.ts) */
   messageState(id: string, prompt: string, line: string): MessageState {
     return messageStateOf(this.chats.get(id), this.sessions.get(id), prompt, line)

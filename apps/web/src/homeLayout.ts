@@ -18,6 +18,8 @@ export const HOME_WIDGETS: readonly HomeWidget[] = [
     id: 'notes', title: t('최근 노트', 'Recent notes'), desc: t('모든 프로젝트에서 최근 손댄 노트', 'Recently touched notes in every project'), ui: '홈 최근 노트 위젯', size: { w: 3, h: 3 }, min: { w: 1, h: 2 },
     options: { period: WIDGET_PERIODS, amount: RECENT_AMOUNTS }, defaults: { period: 'all', amount: 'fit' },
   },
+  // 12/14 사용자 결정 (「추천 논문」 시안 1-A): 논문 첫 화면의 위젯을 그대로. 기본 배치에는 넣지 않고 「+ 위젯」으로 더한다
+  { id: 'recommend', title: t('추천 논문', 'Recommended papers'), desc: t('내 논문 · 관심 분야 · 프로젝트와 가까운 새 논문 (Semantic Scholar)', 'New papers close to your papers, interests and projects (Semantic Scholar)'), ui: '홈 추천 논문 위젯', size: { w: 2, h: 4 }, min: { w: 1, h: 3 } },
 ]
 
 /** 위젯 정의에 그리는 함수를 붙인다. 화면이 모든 위젯의 그리기를 주어야 한다 */

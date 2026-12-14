@@ -92,7 +92,7 @@ export const PaperPick = z.object({ id: z.string(), title: z.string(), authors: 
 /** 추천 논문의 관심 분야 (11/20): 라이브러리 분류 가운데 고른 것(shared-library/recommend.yaml). choices = 고를 수 있는 분류(맨 위 분류와 이미 고른 것), hash = recommend.yaml의 해시 */
 export const PaperInterests = z.object({ chosen: z.array(z.string()), choices: z.array(z.object({ id: z.string(), name: z.string() }).strict()), hash: z.string() }).strict()
 /** GET /papers/recommend. seeds = 기준으로 쓴 라이브러리 논문 수, offline = 받지 못함, status = 바깥(Semantic Scholar)이 오류로 답했으면 그 HTTP 상태(429 = 요청이 많음).
- * interests = 분류 나무가 있을 때만. 관심 분야를 골랐으면 그 분류(하위 포함)의 논문만 기준으로 삼고, 각 추천의 from = 그 기준의 분류 ID */
+ * interests = 분류 나무나 프로젝트가 있을 때만. 관심 분야를 골랐으면 그 분류(하위 포함)나 프로젝트(`project:<id>`, 12/14)에 묶인 논문만 기준으로 삼고, 각 추천의 from = 그 기준의 ID */
 /** 논문 PDF 본문 (명세 87 PR 2, read_paper_text): from~to쪽의 글을 쪽 머리와 함께, 6만 자까지. next = 이어 읽을 첫 쪽 */
 export const PaperText = z.object({ key: z.string(), pages: z.number().int(), from: z.number().int(), to: z.number().int(), text: z.string(), next: z.number().int().optional() }).strict()
 export const PaperRecommend = z.object({ picks: z.array(PaperPick), seeds: z.number(), offline: z.boolean(), status: z.number().optional(), interests: PaperInterests.optional() }).strict()

@@ -5,7 +5,7 @@
 .menu button.on { font-weight: var(--fw-strong); }
 /* ⋯ · 필터 · 정렬 메뉴 (MoreMenu.tsx): 창 기준 자리에 띄워 좁은 사이드바와 스크롤 칸에 잘리지 않는다 */
 .more-menu { position: relative; display: inline-flex; flex: none; }
-.menu.more-menu-pop { position: fixed; min-width: 168px; max-width: calc(100vw - 8px); } /* 긴 이름(대화 제목)이 창 밖으로 넘치지 않게 (12/1) */
+.menu.more-menu-pop { position: fixed; z-index: var(--z-overlay-top); min-width: 168px; max-width: calc(100vw - 8px); } /* body에 띄우므로(12/14) 창 · 오버레이 사이드바 위에 오게 z를 오버레이 위로. 긴 이름(대화 제목)이 창 밖으로 넘치지 않게 (12/1) */
 .more-menu-pop button.divided { margin-top: var(--sp-1); border-top: 1px solid var(--line); border-top-left-radius: 0; border-top-right-radius: 0; padding-top: var(--sp-2); }
 .more-menu-pop button.danger { color: var(--danger); }
 .more-menu-pop button:disabled { color: var(--text-3); cursor: default; }

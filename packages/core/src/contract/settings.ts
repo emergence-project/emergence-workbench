@@ -104,6 +104,8 @@ export const AgentSettings = z.object({
   agent: z.enum(AGENT_PREF_KINDS).optional(),
   /** 개발 기간 보고 규칙을 끈 때만 'off' (12/12, 설정 › 관리자 · 개발자). 이 컴퓨터의 값 */
   devReport: z.literal('off').optional(),
+  /** 에이전트가 터미널 출력을 읽는 것(terminal_read)을 끈 때만 'off' (12/14 피드백 19:34 2단계 안 A, 설정 › 에이전트 › 권한과 자동화 범위). 이 컴퓨터의 값 */
+  terminalRead: z.literal('off').optional(),
   /**
    * 서버로 정한 컴퓨터가 따로 있으면 (11/20): 피드백 맡기기 · 합치기 · 한도는 그 서버의 값. error = 서버에 닿지 않음 (그때 그 칸은 이 맥의 값이고 바꿀 수 없다).
    * theirs = 서버의 시작 권한 · 자동 허용 · 하는 일 · 자동 검토 (12/1): 서버에서 도는 새 대화가 쓰는 값, 맞추지 않았을 때 다른지 보이는 데 쓴다
@@ -120,7 +122,7 @@ type KindPatch = { trust?: AgentTrust | null; model?: string | null; effort?: Ki
 /** limits는 바꾼 칸만, null은 지워 앱이 정함. compact는 옛 버전의 토큰 창 한 값(두 칸 모두의 %로 옮겨짐) */
 type LimitsPatch = { chats?: number | null; compactCentralPct?: number | null; compactOtherPct?: number | null; compact?: number | null }
 /** devReport: 'on'은 적힌 'off'를 지워 다시 켠다 (12/12) */
-export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSettings>, 'per' | 'place' | 'kinds' | 'isolation' | 'limits' | 'chatCap' | 'devReport'>> & { per?: Partial<Record<AgentPrefKind, AgentPrefPatch>>; kinds?: Partial<Record<KindRow, KindPatch>>; limits?: LimitsPatch; devReport?: 'on' | 'off' }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
+export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSettings>, 'per' | 'place' | 'kinds' | 'isolation' | 'limits' | 'chatCap' | 'devReport' | 'terminalRead'>> & { per?: Partial<Record<AgentPrefKind, AgentPrefPatch>>; kinds?: Partial<Record<KindRow, KindPatch>>; limits?: LimitsPatch; devReport?: 'on' | 'off'; terminalRead?: 'on' | 'off' }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
 
 /** GET · PUT /settings/sync (설정 › 동기화, 10/19). 지금 쓰는 값(저장 안 한 칸은 앱을 켤 때 정한 값)과, 이 앱에서 그 일을 하는지 */
 const SyncChoice = z.object({ mode: z.enum(SYNC_MODES), every: z.number().int().positive() }).strict()

@@ -32,7 +32,7 @@ export const LAYOUT_WIDGETS = {
   knowledge: ['find', 'recent', 'check', 'stats', 'subjects', 'map'],
   papers: ['find', 'opened', 'recommend', 'check', 'stats', 'projects'],
   figures: ['find', 'recent', 'check', 'stats', 'unused'],
-  home: ['projects', 'calendar', 'memos', 'answers', 'notes'],
+  home: ['projects', 'calendar', 'memos', 'answers', 'notes', 'recommend'],
 } as const satisfies Record<LayoutKind, readonly string[]>
 export type WidgetId<K extends LayoutKind = LayoutKind> = (typeof LAYOUT_WIDGETS)[K][number]
 

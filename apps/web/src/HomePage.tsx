@@ -23,6 +23,7 @@ import { MoreToggle, useClip, WidgetGrid } from './parts/WidgetGrid'
 import { homeDefs } from './homeLayout'
 import { AnswersWidget, HomeNotesWidget, MemosWidget } from './HomeWidgets'
 import type { WidgetPlace } from '@rw/core'
+import { RecommendPapers } from './LibraryHome'
 import { PaneHead, SecHead } from './parts/PageHead'
 
 
@@ -208,6 +209,7 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
     calendar: () => <WeekCalendar byDay={byDay} deadlines={dues} rids={shown.map((r) => r.id)} onCopied={onSaved} />,
     memos: () => <MemosWidget />,
     answers: () => <AnswersWidget projects={all} />,
+    recommend: () => <RecommendPapers info={null} onSaved={onSaved} home />,
     notes: (p) => <HomeNotesWidget projects={all} period={p.period} amount={p.amount} />,
   })
 

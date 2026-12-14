@@ -89,6 +89,8 @@ export interface AgentSettings {
   agent?: AgentPrefKind
   /** 개발 기간 보고 규칙을 끈 때만 'off' (12/12, 설정 › 관리자 · 개발자). 이 컴퓨터의 값 (서버로 보내지 않는다) */
   devReport?: 'off'
+  /** 에이전트가 터미널 출력을 읽는 것을 끈 때만 'off' (12/14). 이 컴퓨터의 값 */
+  terminalRead?: 'off'
 }
 
 /**
@@ -197,6 +199,7 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     ...((v) => v && { sync: v })(has(SERVER_SYNCS, src.sync) ? src.sync : base.sync),
     ...((v) => v && { agent: v })(has(AGENT_PREF_KINDS, src.agent) ? src.agent : base.agent),
     ...((v) => v === 'off' && { devReport: v })(has(DEV_REPORTS, src.devReport) ? src.devReport : base.devReport),
+    ...((v) => v === 'off' && { terminalRead: v })(has(DEV_REPORTS, src.terminalRead) ? src.terminalRead : base.terminalRead),
   }
 }
 

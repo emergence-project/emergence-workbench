@@ -2,7 +2,7 @@
 import os from 'node:os'
 import { describe, expect, it } from 'vitest'
 import { sameComputer } from './hostGuard.js'
-import { folderFor, shellEnv, shellOf, startDir } from './terminal.js'
+import { folderFor, shellEnv, shellOf, startDir, TermLog } from './terminal.js'
 import { app, repo, useSampleApp } from './testkit.js'
 
 describe('sameComputer', () => {
@@ -47,6 +47,18 @@ describe('셸 준비', () => {
   })
 })
 
+describe('터미널 최근 출력 (TermLog)', () => {
+  it('색 · 커서 글을 지우고, 줄을 잇고, 진행 표시(\\r)는 마지막만, 오래된 줄은 버린다', () => {
+    const log = new TermLog(3)
+    log.add('\u001b[32mok\u001b[0m one\r\npart')
+    log.add('ial\r\n10%\r50%\r100%\n')
+    expect(log.tail(10)).toEqual(['ok one', 'partial', '100%'])
+    log.add('four\n')
+    expect(log.tail(10)).toEqual(['partial', '100%', 'four'])
+    expect(log.tail(1)).toEqual(['four'])
+  })
+})
+
 describe('터미널 API', () => {
   useSampleApp()
   const host = { host: '127.0.0.1:5174' }
@@ -72,6 +84,27 @@ describe('터미널 API', () => {
     await expect.poll(() => got.find((m) => m.t === 'start')?.cwd, { timeout: 10_000 }).toBe(repo)
     ws.send(JSON.stringify({ t: 'in', d: 'echo rw-term-$((40+2))\r' }))
     await expect.poll(() => got.filter((m) => m.t === 'out').map((m) => m.d).join(''), { timeout: 10_000 }).toContain('rw-term-42')
+    // 그 프로젝트의 대화는 최근 출력을 읽고(열쇠 꼴은 가림), 대화에 읽은 기록이 남는다 (12/14 피드백 19:34 2단계)
+    ws.send(JSON.stringify({ t: 'in', d: 'echo token=abc123def456ghi\r' }))
+    await expect.poll(() => got.filter((m) => m.t === 'out').map((m) => m.d).join(''), { timeout: 10_000 }).toMatch(/token=abc123def456ghi\s/)
+    const made = await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'sample-research', text: '터미널 읽기 시험', scope: { kind: 'project' }, mode: 'plan' } })
+    const chat = made.json().chat.id as string
+    const read = (await app.inject({ url: `/api/agent-chats/${chat}/terminal-read?lines=20`, headers: host })).json()
+    expect(read).toMatchObject({ ok: true })
+    expect(read.text).toContain('rw-term-42')
+    expect(read.text).not.toContain('abc123def456ghi')
+    expect(read.masked).toBeGreaterThan(0)
+    const items = (await app.inject({ url: `/api/agent-chats/${chat}` })).json().chat.items as { kind: string; tool?: string; summary?: string }[]
+    expect(items.some((it) => it.kind === 'step' && it.tool === 'terminal_read' && /가린 줄/.test(it.summary ?? ''))).toBe(true)
+    const remote = (await app.inject({ url: `/api/agent-chats/${chat}/terminal-read`, headers: host, remoteAddress: '100.64.0.2' })).json()
+    expect(remote).toMatchObject({ ok: false, reason: expect.any(String) })
+    // 설정에서 끄면 읽지 못하고, 에이전트 도구는 그 설정을 바꾸지 못한다
+    expect((await app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-agent': 'claude' }, payload: { terminalRead: 'off' } })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { terminalRead: 'off' } })).json().terminalRead).toBe('off')
+    expect((await app.inject({ url: `/api/agent-chats/${chat}/terminal-read`, headers: host })).json()).toMatchObject({ ok: false, reason: expect.stringMatching(/설정|Settings/) })
+    expect((await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { terminalRead: 'on' } })).json().terminalRead).toBeUndefined()
+    // 예제 실행기가 차례를 마칠 때까지 기다린다 (시험이 끝난 뒤 대화 파일을 쓰지 않게)
+    await expect.poll(async () => (await app.inject({ url: `/api/agent-chats/${chat}` })).json().chat.state, { timeout: 10_000 }).not.toMatch(/running|queued/)
     ws.close()
   })
 })

@@ -46,9 +46,9 @@ export function registerPapers(app: FastifyInstance, ctx: RouteContext): void {
   /** 찾기의 바깥 결과: PDF 폴더에만 있는 PDF와 인터넷(arXiv · Semantic Scholar · Crossref) */
   app.get<{ Querystring: { q?: string } }>('/api/papers/search', replies(C.PaperSearch), async (req): Promise<C.PaperSearch> => searchPapers(registry, (req.query.q ?? '').slice(0, 200)))
   /** 추천 논문: 최근 연 · 더한 논문(관심 분야를 골랐으면 그 분류의 논문)을 기준으로 Semantic Scholar가 고른 최근 논문 (라이브러리에 있는 것은 뺀다) */
-  app.get('/api/papers/recommend', replies(C.PaperRecommend), async (): Promise<C.PaperRecommend> => recommendPapers(ctx.libraryReads.papers().papers, Date.now(), readInterests(registry.libraryPath)))
+  app.get('/api/papers/recommend', replies(C.PaperRecommend), async (): Promise<C.PaperRecommend> => { const l = ctx.libraryReads.papers(); return recommendPapers(l.papers, Date.now(), readInterests(registry.libraryPath, l.projects, l.papers)) })
   /** 추천의 관심 분야를 고른다: shared-library/recommend.yaml (두 맥이 같게 본다) */
-  app.put('/api/papers/interests', replies(C.PaperInterests), async (req): Promise<C.PaperInterests> => { const { interests, baseHash } = parseBody(C.SetPaperInterestsBody, req.body); return setInterests(libOf(), interests, baseHash) })
+  app.put('/api/papers/interests', replies(C.PaperInterests), async (req): Promise<C.PaperInterests> => { const { interests, baseHash } = parseBody(C.SetPaperInterestsBody, req.body); const l = ctx.libraryReads.papers(); return setInterests(libOf(), interests, baseHash, l.projects, l.papers) })
   /** PDF 폴더에 있는 PDF를 라이브러리에 더한다 (파일은 옮기지 않고 papers.yaml pdf:로 잇는다) */
   app.post('/api/papers/file', replies(C.PaperAdded), async (req): Promise<C.PaperAdded> => addPaperFile(registry, parseBody(C.AddPaperFileBody, req.body).file))
   /** arXiv 번호가 없는 논문의 arXiv 판 후보 (제목 · 첫 저자로 찾고 DOI가 같은 것을 앞에) */
