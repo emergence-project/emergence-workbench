@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Popover } from './parts/Popover'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { api, type ProjectInfo, type RepoTree } from './api'
 import { FileIcon, FolderIcon } from './fileIcons'
@@ -8,7 +9,6 @@ import { useProjectInfo } from './projectQueries'
 import { qk } from './queries'
 import { type Route } from './router'
 import { store, strings } from './store'
-import { useDismiss } from './useDismiss'
 import { Empty } from './parts/Empty'
 import { IconButton } from './parts/Button'
 
@@ -107,10 +107,8 @@ export function FileTree({ rid, current, onOpen }: { rid: string; current: strin
   const repoRoot = useQuery({ queryKey: qk.summary(rid), queryFn: () => api.research(rid).summary() }).data?.root
   const [menu, setMenu] = useState<{ path: string; x: number; y: number } | null>(null)
   const [note, setNote] = useState<{ path: string; text: string } | null>(null)
-  const menuBox = useRef<HTMLDivElement>(null)
-  useDismiss(!!menu, menuBox, () => setMenu(null))
   useEffect(() => { if (!note) return; const id = setTimeout(() => setNote(null), 1800); return () => clearTimeout(id) }, [note])
-  const openMenu = (path: string, x: number, y: number) => setMenu({ path, x: Math.min(x, window.innerWidth - 200), y: Math.min(y, window.innerHeight - 120) })
+  const openMenu = (path: string, x: number, y: number) => setMenu({ path, x, y })
   const copy = (path: string, text: string) => {
     setMenu(null)
     navigator.clipboard.writeText(text).then(() => setNote({ path, text: t('복사했습니다', 'Copied') }), () => setNote({ path, text: t('복사하지 못했습니다', 'Could not copy') }))
@@ -162,12 +160,12 @@ export function FileTree({ rid, current, onOpen }: { rid: string; current: strin
             : found ? (found.length ? found.map((f) => fileRow({ name: f.path, path: f.path }, 0, true)) : <p className="muted fv-pad">{t('맞는 파일이 없습니다', 'No matching files')}</p>)
               : dirRows(root, 0)}
       </nav>
-      {menu && <div ref={menuBox} className="menu fv-menu" role="menu" data-ui="파일 줄 메뉴 항목" style={{ left: menu.x, top: menu.y }}>
+      {menu && <Popover anchor={{ left: menu.x, right: menu.x, top: menu.y, bottom: menu.y }} onClose={() => setMenu(null)} align="start" className="fv-menu" role="menu" data-ui="파일 줄 메뉴 항목">
         {repoRoot && <button role="menuitem" onClick={() => copy(menu.path, `${repoRoot.replace(/\/$/, '')}/${menu.path}`)}>{t('경로 복사', 'Copy path')}</button>}
         <button role="menuitem" onClick={() => copy(menu.path, menu.path)}>{t('저장소 안 경로 복사', 'Copy path in repository')}</button>
         <button role="menuitem" onClick={() => copy(menu.path, menu.path.split('/').pop() ?? menu.path)}>{t('이름 복사', 'Copy name')}</button>
         <button role="menuitem" onClick={() => { const p = menu.path; setMenu(null); api.research(rid).openRepoFile(p).catch((e: Error) => setNote({ path: p, text: e.message })) }}>{openAppLabel()}</button>
-      </div>}
+      </Popover>}
       {data && <p className="fv-count muted">{data.source === 'git'
         ? t(`git이 추적하는 파일과 새 파일 ${data.files.length}개`, `${plural(data.files.length, 'file')} tracked by git or new`)
         : t(`폴더의 파일 ${data.files.length}개`, `${plural(data.files.length, 'file')} in the folder`)}{data.truncated ? t(' (앞부분만)', ' (first part only)') : ''}</p>}

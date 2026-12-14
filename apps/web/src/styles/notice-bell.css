@@ -10,7 +10,7 @@
 /* 버튼 높이 설정이 있으면 종 단추 폭이 --input-h: 왼쪽 끝은 여전히 종 가운데에서 1px 오른쪽 */
 :root[data-part-height] .tb-bell-n { margin-left: calc(1px - var(--input-h) / 2); }
 /* 높이: 창 아래까지 (예전 70vh는 1200×735에서 「새 소식」 머리만 보이고 소식 줄은 메뉴 안을 내려야 보였다, 11/27) */
-.tb-bell-menu { right: 0; top: calc(100% + 4px); width: 340px; max-width: calc(100vw - 2 * var(--sp-3)); max-height: calc(100vh - 3 * var(--sp-6)); overflow-y: auto; }
+.tb-bell-menu { width: 340px; max-width: calc(100vw - 2 * var(--sp-3)); max-height: calc(100vh - 3 * var(--sp-6)); overflow-y: auto; }
 .tb-bell-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 6px 10px; font-size: var(--fs-sm); }
 .tb-bell-head { border-bottom: 1px solid var(--line); margin-bottom: var(--sp-1); }
 .tb-bell-title { font-weight: var(--fw-strong); }
@@ -55,5 +55,5 @@
 @media (max-width: 600px) {
   .titlebar { position: relative; }
   .tb-bell { position: static; }
-  .tb-bell-menu { left: var(--sp-3); right: var(--sp-3); width: auto; max-width: none; }
+  .tb-bell-menu { width: calc(100vw - 2 * var(--sp-3)); max-width: none; }
 }

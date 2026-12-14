@@ -30,8 +30,12 @@ cp "$WORK/app.icns" "$APP/Contents/Resources/applet.icns"
 # 새 macOS는 Assets.car의 기본 아이콘을 먼저 쓰므로 지우고 applet.icns를 쓰게 한다. 고친 뒤 다시 서명한다.
 rm -f "$APP/Contents/Resources/Assets.car"
 /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null || true
-# osacompile은 번들 ID를 넣지 않는다. 이름에서 만든 임시 ID 대신 고정 ID를 준다.
-/usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string io.github.emergence-project.workbench" "$APP/Contents/Info.plist" 2>/dev/null || true
+# osacompile은 번들 ID를 넣지 않는다. 이름에서 만든 임시 ID 대신 소스판 ID(tauri.conf.json, …workbench.dev)를 준다.
+# 내려받는 앱의 ID(tauri.standalone.conf.json)와 나눈다: 같으면 한 맥에서 Dock · Spotlight · 창 기록이 섞인다(12/14)
+DEV_ID="$(plutil -extract identifier raw -o - "$REPO/desktop/src-tauri/tauri.conf.json")"
+[ -n "$DEV_ID" ] || { say "앱 ID를 읽지 못했습니다: desktop/src-tauri/tauri.conf.json" "Could not read the app ID: desktop/src-tauri/tauri.conf.json"; exit 1; }
+/usr/libexec/PlistBuddy -c "Delete :CFBundleIdentifier" "$APP/Contents/Info.plist" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $DEV_ID" "$APP/Contents/Info.plist"
 codesign --force --deep --sign - "$APP" 2>/dev/null
 touch "$APP"
 # 다 고친 번들로 LaunchServices 기록을 새로 쓴다. 만드는 도중에 잡힌 기록(실행 파일 없음)이 남으면 -10810으로 열리지 않는다.

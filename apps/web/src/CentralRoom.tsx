@@ -1,5 +1,6 @@
 // 중앙 방 (11/20 사용자 결정 "중앙 = 여럿이 말하는 방", 시안 https://claude.ai/artifact/1e4G2p1cQjgVNSSAZ9RFHr):
 // 중앙 머리 아래 방 사람 줄(왕관 = 방장), 방 사람의 답 · 방 소식 줄, 방장 글의 이름, 오른쪽 칸의 방 관리, 입력란 @ 메뉴와 「받는 이」
+import { Popover } from './parts/Popover'
 import { useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { roomName, routeOf, tallyOf } from '@rw/core'
@@ -12,7 +13,6 @@ import { Icon } from './icons'
 import { t } from './i18n'
 import { qk } from './queries'
 import { SideSection } from './SideSection'
-import { useDismiss } from './useDismiss'
 import { go } from './router'
 import { Segmented } from './parts/Segmented'
 import { IconButton, TextButton } from './parts/Button'
@@ -63,7 +63,6 @@ function useRoomChange(onError?: (m: string) => void) {
 function InviteMenu({ room, onError }: { room: RoomState; onError(m: string): void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
-  useDismiss(open, box, () => setOpen(false))
   const change = useRoomChange(onError)
   // 기본 제공 셋과 설정 › 에이전트 › 맡길 에이전트에 더한 것 (12/14)
   const custom = (useAgentKinds() ?? []).map((k) => k.id).filter(isCustomAgent)
@@ -72,9 +71,9 @@ function InviteMenu({ room, onError }: { room: RoomState; onError(m: string): vo
   return (
     <span className="ac-pop" ref={box}>
       <TextButton sm className="room-invite" data-ui="방 초대" aria-expanded={open} onClick={() => setOpen(!open)}>{Icon.plus}{t('초대', 'Invite')}</TextButton>
-      {open && <div className="menu" role="menu" data-ui="방 초대 메뉴">
+      {open && <Popover anchor={box} onClose={() => setOpen(false)} align="start" role="menu" data-ui="방 초대 메뉴">
         {left.map((a) => <button key={a} role="menuitem" onClick={() => { setOpen(false); void change(() => agentChatsApi.roomInvite(a)) }}><Who agent={a} /> <span className="muted">{PERM_NAME[room.rules.defaultPerm]}</span></button>)}
-      </div>}
+      </Popover>}
     </span>
   )
 }

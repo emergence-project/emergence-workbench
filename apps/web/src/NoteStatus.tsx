@@ -1,5 +1,6 @@
 import { BLOCK_STATUSES, type BlockStatus } from '@rw/core'
-import { useEffect, useRef, useState } from 'react'
+import { Popover } from './parts/Popover'
+import { useRef, useState } from 'react'
 import type { NoteState } from './api'
 import { statusLabel } from './format'
 import { Icon } from './icons'
@@ -18,14 +19,6 @@ export function NoteStatus({ status, onChange, title, disabled }: {
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', away)
-    document.addEventListener('keydown', escape)
-    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', escape) }
-  }, [open])
   return (
     <div className="note-status" ref={box}>
       {onChange ? <button type="button" className="note-status-control" data-ui="상태 버튼"
@@ -33,10 +26,10 @@ export function NoteStatus({ status, onChange, title, disabled }: {
         aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <StatusDot s={status} label /><span className="ico note-status-chevron" aria-hidden>{Icon.forward}</span>
       </button> : <span className="note-status-control" title={title}><StatusDot s={status} label /></span>}
-      {open && onChange && <div className="menu note-status-menu" role="menu" data-ui="상태 메뉴" onMouseLeave={() => setOpen(false)}>
+      {open && onChange && <Popover anchor={box} onClose={() => setOpen(false)} align="start" className="note-status-menu" role="menu" data-ui="상태 메뉴" onMouseLeave={() => setOpen(false)}>
         {BLOCK_STATUSES.map((s) => <button key={s} type="button" role="menuitem" className={s === status ? 'on' : ''}
           onClick={() => { setOpen(false); onChange(s) }}><StatusDot s={s} label /></button>)}
-      </div>}
+      </Popover>}
     </div>
   )
 }
