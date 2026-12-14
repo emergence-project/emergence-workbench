@@ -169,7 +169,8 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
             {result && !result.ok && result.problems.length > 0 && (
               <Banner danger className="lib-problems">{result.problems.slice(0, 3).map((p, i) => <div key={i}>{p.line > 0 ? t(`${p.line}행: `, `Line ${p.line}: `) : ''}{p.message}</div>)}
                 {/* 누락 패키지 오류면 그 자리에서 설치하고 다시 컴파일할지 묻는다 (명세 84, 12/12 고친 시안) */}
-                <TexMissingAsk message={result.problems.map((p) => p.message).join('\n')} onRetry={() => void compile()} />
+                {/* 고른 서식이 있으면 그 서식의 빠진 패키지를 한 번에 묻는다 (12/14 시안 3). 「기본」은 라이브러리 서식만이라 쓰는 곳이 없어 하나씩 */}
+                <TexMissingAsk message={result.problems.map((p) => p.message).join('\n')} use={template ? `template:${template}` : undefined} onRetry={() => void compile()} />
               </Banner>
             )}
             {result?.warnings?.length ? <Banner className="lib-problems">{result.warnings.map((w, i) => <div key={i}>{w}</div>)}</Banner> : null}

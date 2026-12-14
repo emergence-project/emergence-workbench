@@ -18,6 +18,7 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
 - LaTeX 설정은 네 부분입니다.
 - **TeX**: 맨 위에서 이 컴퓨터의 TeX(종류 · 연도)와 설치된 패키지를 보입니다. 패키지마다 그것을 쓰는 곳(노트 PDF · 서식 · tikz 미리 보기)을 붙이고, 찾기 칸과 「서식에 쓰는 것만」으로 좁힙니다.
   - 누락된 패키지는 이 절에서 한꺼번에 설치하지 않고, 쓰는 자리에서 묻습니다. 서식을 만들거나 고르면 서식 설정 맨 위(「설치」 · 「나중에」), 컴파일 설정 · 내보내기 설정의 서식 칸 아래에서, 컴파일이 패키지를 찾지 못하면 오류 목록 아래(「설치하고 다시 컴파일」)에서 묻습니다. 서식 카드에는 「누락 N」이 붙습니다.
+  - 오류가 없다고 한 파일이 노트 PDF(개념노트 PDF는 고른 서식)가 쓰는 패키지면, 그 쓰는 곳의 빠진 패키지를 모두 묻고 「모두 설치하고 다시 컴파일」로 한 번에 설치합니다. 원고가 직접 부른 패키지는 오류마다 하나씩 묻습니다.
   - 사용자가 「설치」를 누르면 앱이 그 서식의 누락만 `tlmgr`로 설치하고, 진행 막대와 결과를 물은 자리에 보입니다. 15분이 넘으면 멈춥니다. 매번 묻고, 묻지 않고 설치하는 설정은 없습니다.
   - TeX가 없으면 「TinyTeX 설치」가 공식 스크립트로 사용자 폴더(맥은 `~/Library/TinyTeX`)에 설치합니다. 그 폴더가 이미 있으면 설치하지 않습니다. 서식에 필요한 패키지는 그 서식을 쓸 때 묻습니다.
   - MacTeX처럼 관리자 권한이 필요한 TeX는 설치하지 않고, 물은 자리에 `sudo tlmgr install …` 명령과 복사 단추를 보입니다.
@@ -49,6 +50,7 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
 - LaTeX settings have four parts.
 - **TeX**: at the top, shows this computer's TeX (kind and year) and its installed packages. Each package lists where it is used (note PDF, templates, tikz preview); a find box and "Used by templates only" narrow the list.
   - Missing packages are not installed here in one go; the app asks where they are needed. It asks at the top of a template's settings when the user makes or picks it ("Install" and "Later"), under the template field of the compile and export settings, and under the error list when a compile cannot find a package ("Install and compile again"). Template cards show "N missing".
+  - When the missing file is one that the note PDF (for a concept note PDF, the chosen template) uses, the app lists all the missing packages of that use and installs them at once with "Install all and compile again". A package that the manuscript loads directly is asked about one error at a time.
   - When the user presses "Install", the app installs only that template's missing packages with `tlmgr` and shows the progress bar and result where it asked. It stops after 15 minutes. It asks every time; there is no setting to install without asking.
   - Without TeX, "Install TinyTeX" runs the official script into the user's folder (`~/Library/TinyTeX` on a Mac). It does not install if that folder already exists. The packages a template needs are asked about when that template is used.
   - TeX that needs admin rights, such as MacTeX, is not installed; where the app asks, it shows the `sudo tlmgr install …` command and a copy button.

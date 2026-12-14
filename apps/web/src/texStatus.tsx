@@ -160,15 +160,30 @@ export const missingTexFiles = (message: string): string[] => [...new Set([...me
 /**
  * 컴파일 오류 줄의 묻는 단추 (명세 84, 12/12 고친 시안): 「… .sty' not found」면 「설치하고 다시 컴파일」.
  * 설정으로 보내지 않고 그 자리에서 설치하고, 끝나면 onRetry로 다시 컴파일한다. 미리 셀 수 없는 누락(원고가 직접 부른 패키지)을 여기서 잡는다.
+ * use(쓰는 곳, 노트 PDF는 note)를 주면 한 번에 묻는다 (12/14 시안 3): 오류가 없다고 한 파일이 그 쓰는 곳의 누락에 들면, 그 쓰는 곳의 빠진 패키지를 모두 묻고
+ * 「모두 설치하고 다시 컴파일」로 한 번에 설치한다. 그 쓰는 곳에 없는 파일(원고가 직접 부른 것 · 다른 서식)은 지금처럼 하나씩 묻는다.
  */
-export function TexMissingAsk(props: { message: string; onRetry?(): void; onSaved?(m: string): void }) {
+export function TexMissingAsk(props: { message: string; use?: string; onRetry?(): void; onSaved?(m: string): void }) {
   // 누락이 바뀌면(다음 오류) 새로 묻는다: 지난 설치 결과 줄을 남기지 않는다 (12/12 Mac 확인)
   return <TexMissingAskAt key={missingTexFiles(props.message).join(',')} {...props} />
 }
 
-function TexMissingAskAt({ message, onRetry, onSaved = flash }: { message: string; onRetry?(): void; onSaved?(m: string): void }) {
+/** 한 번에 물을 쓰는 곳: 오류의 누락 파일 하나라도 그 쓰는 곳의 누락에 들고, 그 쓰는 곳에 빠진 패키지가 있을 때 */
+export function wholeUseOf(s: TexStatus | undefined, use: string | undefined, files: string[]): TexStatus['uses'][number] | null {
+  const u = use ? s?.uses.find((x) => x.key === use) : undefined
+  return u && u.packages.length && files.some((f) => u.missing.includes(f)) ? u : null
+}
+
+/** 한 번에 묻는 줄에 이름을 보일 패키지 수 (나머지는 「외 N개」) */
+const SHOWN = 9
+
+function TexMissingAskAt({ message, use, onRetry, onSaved = flash }: { message: string; use?: string; onRetry?(): void; onSaved?(m: string): void }) {
   const files = missingTexFiles(message)
-  const { s, mine, running, error, start } = useTexInstall({ files: files.length ? files : ['x.sty'] }, 'files')
+  const s0 = useTex().data
+  // 누른 뒤에는 고른 길을 지킨다: 설치가 끝나면 쓰는 곳의 누락이 비어 한 번에 묻는 조건이 풀리기 때문이다
+  const [picked, setPicked] = useState<'use' | 'files' | null>(null)
+  const whole = picked ? picked === 'use' : !!wholeUseOf(s0, use, files)
+  const { s, mine, running, error, start } = useTexInstall(whole && use ? { use } : { files: files.length ? files : ['x.sty'] }, whole && use ? `use:${use}` : 'files')
   // 이 자리에서 시작한 설치가 끝나면 한 번 다시 컴파일한다
   const retried = useRef(false)
   useEffect(() => {
@@ -176,13 +191,29 @@ function TexMissingAskAt({ message, onRetry, onSaved = flash }: { message: strin
   }, [mine?.state, onRetry])
   if (!files.length || !s) return null
   if (mine) return <div className="tex-ask-place"><TexJobLine job={mine} /></div>
-  const packages = [...new Set(files.map(texPackageOf))]
   if (!s.found) return <div className="tex-ask-line" data-ui="TeX 설치 묻기"><TexSettingsLink install /></div>
+  const u = whole ? wholeUseOf(s, use, files) : null
+  const packages = u ? u.packages : [...new Set(files.map(texPackageOf))]
+  const go = () => { setPicked(u ? 'use' : 'files'); void start() }
   if (s.install !== 'app') return <TexManual s={s} packages={packages} lead={t(`없는 패키지: ${packages.join(', ')}.`, `Missing: ${packages.join(', ')}.`)} onSaved={onSaved} />
+  if (u) {
+    const rest = u.packages.length - SHOWN
+    return (
+      <div className="tex-ask-line" data-ui="TeX 설치 묻기" data-ui-item={`use:${u.key}`}>
+        <span className="tex-ask-text">
+          {t(`${u.label}에 필요한 패키지 ${u.packages.length}개가 없습니다:`, `${u.label} needs ${u.packages.length} missing package${u.packages.length > 1 ? 's' : ''}:`)}{' '}
+          <span className="tex-missing">{u.packages.slice(0, SHOWN).map((p) => <code key={p}>{p}</code>)}</span>
+          {rest > 0 && <span className="muted"> {t(`외 ${rest}개`, `and ${rest} more`)}</span>}
+        </span>
+        <Button primary sm disabled={running} onClick={go}>{onRetry ? t('모두 설치하고 다시 컴파일', 'Install all and compile again') : t('모두 설치', 'Install all')}</Button>
+        {error && <span className="tex-ask-error">{error}</span>}
+      </div>
+    )
+  }
   return (
     <div className="tex-ask-line" data-ui="TeX 설치 묻기" data-ui-item="files">
       <span className="muted">{t(`${packages.join(', ')} 패키지를 설치하고 다시 컴파일할까요?`, `Install ${packages.join(', ')} and compile again?`)}</span>
-      <Button primary sm disabled={running} onClick={() => void start()}>{onRetry ? t('설치하고 다시 컴파일', 'Install and compile again') : t('설치', 'Install')}</Button>
+      <Button primary sm disabled={running} onClick={go}>{onRetry ? t('설치하고 다시 컴파일', 'Install and compile again') : t('설치', 'Install')}</Button>
       {error && <span className="tex-ask-error">{error}</span>}
     </div>
   )
