@@ -75,7 +75,7 @@
 
 /* 분야 더하기: 찾는 칸이 먼저 (10/4 18:53 "전체를 펼치면 찾기가 힘들어") */
 .net-pick { position: relative; display: inline-block; }
-.net-pick-menu { top: calc(100% + var(--sp-1)); right: 0; width: 300px; display: flex; flex-direction: column; }
+.net-pick-menu { width: 300px; display: flex; flex-direction: column; }
 .net-pick-input { margin: 2px 2px var(--sp-1); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); }
 .net-pick-h { font-size: var(--fs-2xs); padding: 2px 10px; }
 .net-pick-menu button { flex-direction: column; align-items: flex-start; gap: 0; }

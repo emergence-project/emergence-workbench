@@ -1,3 +1,4 @@
+import { MoreMenu } from './parts/MoreMenu'
 import type { JournalEntry } from '@rw/core'
 import { SendBox } from './parts/SendArea'
 import { useQueryClient } from '@tanstack/react-query'
@@ -10,7 +11,6 @@ import { isoDay, monthDay } from './format'
 import { WEEK_DAYS, weekStartOf } from './homeData'
 import { Icon } from './icons'
 import { AgentTag } from './parts/NameTag'
-import { useDismiss } from './useDismiss'
 import { useTaskScan } from './projectQueries'
 import { qk } from './queries'
 import { go } from './router'
@@ -82,17 +82,7 @@ export function JudgeButtons({ onApprove, onSendBack, approveTip = t('승인', '
 
 /** ⋯ 메뉴: 멈춤으로 두기 · 폐기 (상태 바꾸기) */
 export function TaskMoreMenu({ items }: { items: { label: string; dot?: 'blocked' | 'stopped'; onClick(): void }[] }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLSpanElement>(null)
-  useDismiss(open, box, () => setOpen(false))
-  return (
-    <span className="tk-more" ref={box}>
-      <IconButton on={open} data-ui="더 보기 메뉴" data-tip={t('더 보기', 'More')} aria-label={t('더 보기', 'More')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{Icon.more}</IconButton>
-      {open && <div className="menu tk-menu" role="menu" data-ui="더 보기 항목">
-        {items.map((it) => <button key={it.label} role="menuitem" onClick={() => { setOpen(false); it.onClick() }}>{it.dot && <span className={`g ${it.dot}`} aria-hidden />}{it.label}</button>)}
-      </div>}
-    </span>
-  )
+  return <span className="tk-more"><MoreMenu items={items.map((it) => ({ label: it.label, lead: it.dot && <span className={`g ${it.dot}`} aria-hidden />, onClick: it.onClick }))} /></span>
 }
 
 /**

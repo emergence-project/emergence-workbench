@@ -77,8 +77,6 @@
 .tk-actions { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
 .tk-actions .sp { flex: 1; }
 .tk-more { position: relative; display: inline-flex; }
-.tk-menu { right: 0; top: calc(100% + 4px); min-width: 160px; }
-.tk-menu .g { margin: 0; }
 .tk-return { display: flex; gap: var(--sp-2); align-items: center; }
 .tk-return input { flex: 1; min-width: 0; height: var(--input-h); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 0 var(--sp-2); background: var(--bg); font-size: var(--fs-sm); color: var(--text); }
 /* 좁은 패널(두 패널 · 사이드바)에서 접는다: 창 폭이 아니라 패널 폭(.ws-body · .ws-slot 컨테이너)을 본다 */

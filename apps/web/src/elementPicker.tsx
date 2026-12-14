@@ -256,6 +256,7 @@ export function PickSendMenu({ at, first, chat, onChoose, onCancel }: { at: { x:
   const name: Record<PickDest, string> = { chat: t('열린 대화에 붙이기', 'Attach to the open conversation'), feedback: t('피드백으로 남기기', 'Leave as feedback') }
   const keyOf: Record<PickDest, string> = { chat: first === 'chat' ? '↵' : '', feedback: first === 'feedback' ? '↵ · F' : 'F' }
   return createPortal(
+    // 부품 예외: 피드백 부위 고르기의 보낼 곳 메뉴. 누른 자리에 body로 띄우고, 고르기 중 키 · 바깥 누르기를 자기가 맡는다(Popover의 Esc · 닫기와 겹친다)
     <div ref={box} className="menu pick-send" data-picker-ui data-feedback-ui role="menu" data-ui="보낼 곳 메뉴" style={{ left: Math.max(8, Math.min(at.x + 8, innerWidth - 248)), top: Math.max(8, Math.min(at.y + 8, innerHeight - 120)) }}>
       <div className="pick-send-h muted">{t('이 부위를', 'Send this part')}</div>
       {order.map((d) => (
