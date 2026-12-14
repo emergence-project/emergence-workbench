@@ -1,6 +1,6 @@
 import path from 'node:path'
 import YAML from 'yaml'
-import type { PaperInterests, PaperPick, PaperRecommend, PaperRow } from '@rw/core/contract/papers'
+import type { PaperInterests, PaperPick, PaperProject, PaperRecommend, PaperRow } from '@rw/core/contract/papers'
 import { paperFetch } from './paperAdd.js'
 import { libraryKeys, s2Hit, type S2Hit, type S2Paper } from './paperIds.js'
 import { fileCache } from './readCache.js'
@@ -17,6 +17,8 @@ import { t } from './i18n.js'
  * 라이브러리에 이미 있는 것은 뺀다(arXiv 번호 · DOI 어느 쪽이 겹쳐도, paperIds.ts).
  * 관심 분야(11/20 피드백): 라이브러리 분류를 골라 두면(shared-library/recommend.yaml interests:) 그 분류(하위 포함)의 논문만 기준으로 삼고,
  * 분류마다 번갈아 기준을 고른다. 각 추천에는 어느 분류의 기준에서 왔는지(from)를 붙인다. 고르지 않았으면 위와 같다.
+ * 프로젝트 칩(12/14 사용자 결정 「추천 논문」 시안 2-A): 관심 분야 칩 옆에 프로젝트도 고른다. `project:<id>`로 같은 목록에 적고,
+ * 그 프로젝트에 묶인 논문(논문의 「관련 프로젝트」)을 기준으로 삼는다. 분류 나무가 없어도 프로젝트가 있으면 칩이 보인다.
  * 같은 기준(순서는 상관없음)이면 몇 시간 동안 다시 묻지 않고, 받지 못했으면 몇 분 동안 다시 묻지 않는다 (첫 화면을 열 때마다 바깥에 묻지 않게).
  */
 
@@ -32,12 +34,16 @@ const urlFor = (seed: string) => `https://api.semanticscholar.org/recommendation
 const s2Id = (p: PaperRow) => (p.eprint ? `ArXiv:${p.eprint.replace(/v\d+$/, '')}` : p.doi ? `DOI:${p.doi}` : null)
 
 interface Seed { id: string; from?: string }
+/** 프로젝트 칩의 ID 머리 */
+export const PROJECT_INTEREST = 'project:'
+/** 논문이 관심 하나(분류 또는 프로젝트)에 드는가 */
+const inInterest = (p: PaperRow, id: string) => (id.startsWith(PROJECT_INTEREST) ? p.projects.includes(id.slice(PROJECT_INTEREST.length)) : matchesSubject(p.subjects, id))
 /** 기준 논문: 연 순, 그다음 더한 순. 관심 분야가 있으면 분야마다 그 순서로 늘어놓고 번갈아 하나씩 (같은 논문은 처음 나온 분야에만) */
 export function seedsOf(papers: PaperRow[], interests: readonly string[] = []): Seed[] {
   const sorted = [...papers].sort((a, b) => (b.opened ?? 0) - (a.opened ?? 0) || b.added - a.added)
   const ids = (list: PaperRow[]) => list.map(s2Id).filter((x): x is string => !!x)
   if (!interests.length) return ids(sorted).slice(0, SEEDS).map((id) => ({ id }))
-  const lists = interests.map((from) => ids(sorted.filter((p) => matchesSubject(p.subjects, from))).map((id) => ({ id, from })))
+  const lists = interests.map((from) => ids(sorted.filter((p) => inInterest(p, from))).map((id) => ({ id, from })))
   const out: Seed[] = [], seen = new Set<string>()
   for (let i = 0; out.length < SEEDS && lists.some((l) => i < l.length); i++)
     for (const l of lists) {
@@ -52,24 +58,33 @@ export function seedsOf(papers: PaperRow[], interests: readonly string[] = []): 
 const interestsFile = (lib: string) => path.join(lib, 'recommend.yaml')
 /** recommend.yaml을 읽지 못하면 고르지 않은 것으로 본다 (추천 절이 깨지지 않게) */
 const cachedInterests = fileCache((raw): unknown[] => { try { const doc: unknown = YAML.parse(raw); const v = doc && typeof doc === 'object' && 'interests' in doc ? doc.interests : undefined; return Array.isArray(v) ? v : [] } catch { return [] } })
-/** 관심 분야: 분류 나무가 없으면 undefined. 나무에서 사라진 분류는 뺀다 */
-export function readInterests(lib: string | undefined): PaperInterests | undefined {
+/** 관심 분야: 분류 나무도 프로젝트도 없으면 undefined. 나무에서 사라진 분류와 없어진 프로젝트는 뺀다 */
+export function readInterests(lib: string | undefined, projects: readonly PaperProject[] = []): PaperInterests | undefined {
   const tree = readSubjects(lib)
-  if (!lib || !tree.enabled) return undefined
+  if (!lib || (!tree.enabled && !projects.length)) return undefined
   const file = interestsFile(lib)
   const hash = readYamlHash(file)
   let raw: unknown[] = []
   try { raw = cachedInterests(file) } catch { /* 파일 없음 */ }
-  const chosen = [...new Set(raw.filter((id): id is string => typeof id === 'string' && tree.items.some((s) => s.id === id)))]
-  const choices = [...tree.items.filter((s) => !s.parent).map((s) => s.id), ...chosen.filter((id) => id.includes('/'))]
-  return { chosen, choices: choices.map((id) => ({ id, name: subjectLabel(tree, id) })), hash }
+  const known = knownOf(tree, projects)
+  const chosen = [...new Set(raw.filter((id): id is string => typeof id === 'string' && known(id)))]
+  const subjects = tree.enabled ? [...tree.items.filter((s) => !s.parent).map((s) => s.id), ...chosen.filter((id) => id.includes('/') && !id.startsWith(PROJECT_INTEREST))] : []
+  return {
+    chosen,
+    choices: [...subjects.map((id) => ({ id, name: subjectLabel(tree, id) })), ...projects.map((p) => ({ id: PROJECT_INTEREST + p.id, name: p.title }))],
+    hash,
+  }
 }
-export function setInterests(lib: string | undefined, value: string[], baseHash: string): PaperInterests {
+function knownOf(tree: ReturnType<typeof readSubjects>, projects: readonly PaperProject[]) {
+  return (id: string) => (id.startsWith(PROJECT_INTEREST) ? projects.some((p) => PROJECT_INTEREST + p.id === id) : tree.enabled && tree.items.some((s) => s.id === id))
+}
+export function setInterests(lib: string | undefined, value: string[], baseHash: string, projects: readonly PaperProject[] = []): PaperInterests {
   const tree = readSubjects(lib)
-  if (!lib || !tree.enabled) throw new WorkbenchError(409, t('분류 나무를 먼저 마련해 주세요', 'Set up the subject tree first'))
-  if (value.length > 12 || new Set(value).size !== value.length || value.some((id) => !tree.items.some((s) => s.id === id))) throw new WorkbenchError(400, t('나무에 있는 분류를 12개까지 골라 주세요', 'Choose up to 12 subjects from the tree'))
+  if (!lib || (!tree.enabled && !projects.length)) throw new WorkbenchError(409, t('분류 나무나 프로젝트가 있어야 고를 수 있습니다', 'Set up the subject tree or a project first'))
+  const known = knownOf(tree, projects)
+  if (value.length > 12 || new Set(value).size !== value.length || value.some((id) => !known(id))) throw new WorkbenchError(400, t('나무에 있는 분류나 프로젝트를 12개까지 골라 주세요', 'Choose up to 12 subjects or projects'))
   editYaml(interestsFile(lib), baseHash, (doc) => doc.set('interests', doc.createNode(value)))
-  return readInterests(lib)!
+  return readInterests(lib, projects)!
 }
 
 class HttpError extends Error { constructor(readonly status: number) { super(`HTTP ${status}`) } }

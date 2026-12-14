@@ -21,6 +21,8 @@ code:
 - 「추천 논문」은 사용자가 최근에 열거나 추가한 논문과 가까운 새 논문을 보입니다. Semantic Scholar가 추천 논문을 고릅니다.
 - 앱은 사용자의 논문마다 따로 묻고, 가장 가까운 것부터 보입니다.
 - 분류 나무가 있으면 사용자는 추천의 기준이 될 분류를 고릅니다. 앱은 그 분류의 사용자 논문을 기준으로 추천합니다.
+- 분류 칩 옆에는 프로젝트 칩도 있습니다(12/14). 프로젝트를 고르면 그 프로젝트에 묶인 논문(논문의 「관련 프로젝트」)을 기준으로 추천합니다. 분류 나무가 없어도 프로젝트가 있으면 칩이 보입니다. 고른 것은 `recommend.yaml`의 `interests:`에 `project:<id>`로 적힙니다.
+- 홈에도 같은 위젯을 더할 수 있습니다. 홈에서는 넣지 않고, 줄의 논문 아이콘이 논문 첫 화면으로 갑니다([홈 위젯](#/about/home/home-widgets)).
 - 추천 논문을 받지 못하면 앱은 그 까닭을 보입니다.
 - 추천 논문은 라이브러리에 있는 논문을 보이지 않습니다.
 ### 목적
@@ -44,11 +46,15 @@ code:
   - 출처: #475
 - **라이브러리 분류에서 관심 분야를 골라 그 분야의 사용자 논문을 기준으로 추천한다.** (2026-11-20)
   - 출처: #492
+- **관심 분야 칩 옆에 프로젝트 칩을 두고, 그 프로젝트에 묶인 논문을 기준으로 추천한다.** (2026-12-14)
+  - 까닭: 사용자 코멘트(12/13 23:18) 「사용자 프로젝트와 관련된 주제로 탐색해서 제안」, 시안 2-A.
 
 <!-- en -->
 - "Recommended papers" shows new papers that are close to the papers the user recently opened or added. Semantic Scholar selects them.
 - The app asks for each of the user's papers separately and shows the closest first.
 - If there is a subject tree, the user chooses the subjects for the recommendations. The app bases them on the user's papers in those subjects.
+- Project chips sit beside the subject chips (12/14). Choosing a project bases the recommendations on the papers linked to it (the paper's related projects). The chips show even without a subject tree when there are projects. The choice is written to `interests:` in `recommend.yaml` as `project:<id>`.
+- The same widget can be added to Home. Home does not add papers: the row's papers icon opens the papers home ([Home widgets](#/about/home/home-widgets)).
 - If no recommendations arrive, the app shows the reason.
 - Recommended papers do not show papers that are in the library.
 ### Purpose
@@ -72,3 +78,5 @@ code:
   - Source: #475
 - **The user chooses fields from the library subjects, and recommendations are based on the user's papers in those fields.** (2026-11-20)
   - Source: #492
+- **Project chips sit beside the subject chips, and recommendations are based on the papers linked to the project.** (2026-12-14)
+  - Why: user comment (12/13 23:18) "explore and suggest topics related to my projects", mockup option 2-A.

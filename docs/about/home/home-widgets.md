@@ -10,9 +10,9 @@ goal:
   ko: 사용자는 홈에 보고 싶은 위젯을 골라 두고, 모든 프로젝트의 답할 것과 최근 노트를 홈에서 본다.
   en: The user chooses the widgets they want on Home and sees what to answer and the recent notes of all projects there.
 summary:
-  ko: 홈은 프로젝트 · 라이브러리 첫 화면과 같은 위젯 격자입니다. 기본 배치는 프로젝트 · 한 일 달력 · 달력 메모이고, 답할 것과 최근 노트를 더할 수 있습니다. 칸보다 긴 내용은 「n개 더 보기」로 펴서 칸 안에서 내립니다.
-  en: Home is a widget grid like the project and library homes. The default layout is Projects, the activity calendar and Memos, and the user can add To answer and Recent notes. Content longer than its cell expands with "Show n more" and scrolls inside the cell.
-code: [apps/web/src/HomeWidgets.tsx, apps/web/src/homeLayout.ts, apps/web/src/parts/WidgetGrid.tsx, apps/web/src/useScreenLayout.ts]
+  ko: 홈은 프로젝트 · 라이브러리 첫 화면과 같은 위젯 격자입니다. 기본 배치는 프로젝트 · 한 일 달력 · 달력 메모이고, 답할 것 · 최근 노트 · 추천 논문을 더할 수 있습니다. 칸보다 긴 내용은 「n개 더 보기」로 펴서 칸 안에서 내립니다.
+  en: Home is a widget grid like the project and library homes. The default layout is Projects, the activity calendar and Memos, and the user can add To answer, Recent notes and Recommended papers. Content longer than its cell expands with "Show n more" and scrolls inside the cell.
+code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/homeLayout.ts, apps/web/src/parts/WidgetGrid.tsx, apps/web/src/useScreenLayout.ts]
 ---
 <!-- ko -->
 - 홈은 위젯 격자입니다. 프로젝트 · 라이브러리 첫 화면과 같은 부품 · 같은 배치 고치기 · 같은 접기를 씁니다([프로젝트 첫 화면](#/about/project)). 배치는 설정 `config.yaml`의 `ui.layouts.home` 하나입니다.
@@ -21,6 +21,7 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/homeLayout.ts, apps/web/src/pa
   - **달력 메모** 1 × 3 — 어디에도 속하지 않는 메모 목록([달력 메모](#/about/home/calendar-memos)).
   - **답할 것** 1 × 3 — 진행 중인 모든 프로젝트의 기록에서 사용자의 답을 기다리는 질문 · 지시. 줄을 누르면 그 프로젝트의 기록이 열리고, 「모두 보기」는 내 차례를 엽니다.
   - **최근 노트** 3 × 3 — 진행 중인 모든 프로젝트의 노트를 고친 때 순으로 보입니다. 기간(오늘 · 이번 주 · 이번 달 · 전체)과 보이는 양(크기에 맞춤 · 6 · 12)을 고릅니다. 프로젝트를 건너 노트를 모아 보는 화면이 없어 「모두 보기」는 두지 않습니다(12/8). 줄을 누르면 그 노트를 엽니다.
+  - **추천 논문** 2 × 4 — 논문 첫 화면의 「추천 논문」 위젯과 같습니다([추천 논문](#/about/reading/paper-recommend)). 홈에서는 넣지 않습니다: 줄의 「＋ 추가」 자리에 논문 아이콘이 있고, 누르면 논문 첫 화면으로 가서 거기서 넣습니다(12/14).
 - 모든 홈 위젯은 칸보다 내용이 길면 들어가는 줄 · 카드만 보입니다. 「n개 더 보기 ▾」로 펴면 머리줄 아래만 칸 안에서 내리고, 끝까지 내려도 페이지로 넘기지 않으며, 「접기 ▴」로 돌아갑니다. 답할 것 · 최근 노트는 칸에 들어가는 줄만 보입니다.
   - 프로젝트 위젯의 거르기 · 표 머리 · 「＋ 프로젝트 등록」 · 기호 뜻은 펴도 고정이고, 프로젝트 줄 · 카드만 내립니다.
 - 시작 카드([시작 카드](#/about/home/start-cards))는 위젯이 아니고 격자 위에 있습니다.
@@ -51,6 +52,8 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/homeLayout.ts, apps/web/src/pa
   - 출처: #1071, 사용자 결정 「더 보기로 통일」
 - **홈 프로젝트 위젯은 「＋ 프로젝트 등록」 위까지만 내린다.** (2026-12-06)
   - 출처: #1072
+- **홈에 「추천 논문」 위젯을 더할 수 있다. 홈에서는 보기만 하고, 넣는 일은 논문 라이브러리 한 곳에 둔다.** (2026-12-14)
+  - 까닭: 사용자 피드백(12/13 「추천 논문을 담는 위젯」), 시안 코멘트 「추가 말고 라이브러리에서 보기」 · 「아이콘으로 두자」.
 
 <!-- en -->
 - Home is a widget grid. It uses the same part, Edit layout and folding as the project and library homes ([Project home](#/about/project)). Its layout is the one `ui.layouts.home` in the settings file `config.yaml`.
@@ -59,6 +62,7 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/homeLayout.ts, apps/web/src/pa
   - **Memos** 1 × 3 — the list of memos that belong nowhere ([Calendar memos](#/about/home/calendar-memos)).
   - **To answer** 1 × 3 — questions and instructions waiting for the user's answer in the records of every active project. A row opens that project's records, and See all opens Your turn.
   - **Recent notes** 3 × 3 — the notes of every active project, newest edit first. The user chooses a period (Today · This week · This month · All) and an amount (Fit to size · 6 · 12). See all opens the notes of the project with the newest note.
+  - **Recommended papers** 2 × 4 — the same widget as Recommended papers on the papers home ([Recommended papers](#/about/reading/paper-recommend)). Home does not add papers: each row has a papers icon instead of "＋ Add", which opens the papers home, where the user adds it (12/14).
 - When content is longer than its cell, every Home widget shows only the rows or cards that fit. "Show n more ▾" expands it so only the part under the heading scrolls inside the cell; reaching the end does not scroll the page, and "Collapse ▴" goes back. To answer and Recent notes show only the rows that fit.
   - In the Projects widget the filters, the table header, "＋ Register project" and the legend stay put when expanded; only the project rows or cards scroll.
 - The start cards ([Start cards](#/about/home/start-cards)) are not widgets and sit above the grid.
@@ -89,3 +93,5 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/homeLayout.ts, apps/web/src/pa
   - Source: #1071, user decision "use Show more everywhere"
 - **The Projects widget on Home scrolls only down to above "＋ Register project".** (2026-12-06)
   - Source: #1072
+- **Recommended papers can be added to Home. Home only shows them; adding stays in the paper library alone.** (2026-12-14)
+  - Why: user feedback (12/13 "a widget with recommended papers") and mockup comments "not Add but see in the library", "make it an icon".
