@@ -48,13 +48,15 @@ export const REPORT_NUDGE = ['[Automatic message from the app, not from the user
  * 하위 대화가 도는 자리 (11/30 피드백 「하위 대화」: 서버 주소 · 작업 폴더 · 계정을 몰라 찾느라 차례를 썼다).
  * server = 이 대화를 돌리는 앱 서버 (sample = 예제 모드, locked = API에 열쇠가 필요한 설치판), shotsPort = 앱 고치기 대화의 그림 검사 포트
  */
-export interface ChatPlace { cwd: string; server?: { url: string; sample: boolean; locked: boolean }; account?: string; shotsPort?: string }
+/** computer = 이 대화가 도는 컴퓨터 이름 (12/14 피드백 14:40 #2: 사용자에게 준 명령을 다른 컴퓨터에서 돌려 브랜치가 없다고 실패했다) */
+export interface ChatPlace { cwd: string; server?: { url: string; sample: boolean; locked: boolean }; account?: string; shotsPort?: string; computer?: string }
 
 export function placeBrief(p: ChatPlace): string {
   const server = p.server && `the app server running this conversation is ${p.server.url} (${p.server.sample ? 'example mode with sample data' : 'the user\'s real app'}; ${p.server.locked ? 'its API needs the app key, so reach it through the workbench MCP tools' : 'read from it with GET only (GET /api lists the routes); change anything through the workbench MCP tools, never by calling its API'})`
-  const parts = [`work folder ${p.cwd}`, server, p.account && `agent account "${p.account}" (Settings › Agents)`].filter(Boolean)
+  const parts = [p.computer && `computer ${p.computer}`, `work folder ${p.cwd}`, server, p.account && `agent account "${p.account}" (Settings › Agents)`].filter(Boolean)
   const shots = p.shotsPort ? ` For screen checks, pnpm shots runs its own example mode on SHOTS_PORT=${p.shotsPort} (already set for this conversation); do not start pnpm dev.` : ''
-  return `Where you run: ${parts.join('; ')}.${shots}`
+  const tell = p.computer ? ` When you give the user a command to run themselves, say it must run on ${p.computer} in ${p.cwd}: your branch and files are only there.` : ''
+  return `Where you run: ${parts.join('; ')}.${shots}${tell}`
 }
 
 /** 앱 고치기 대화의 안내 */

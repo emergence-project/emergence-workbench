@@ -19,6 +19,8 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
    * 누가 불러도(다른 대화 · 셸) 결과는 사용자에게 묻는 카드 하나다 (agentFeedbackCard.ts)
    */
   app.post('/api/agent-central/feedback/add', replies(C.FeedbackCardAsked), async (req): Promise<C.FeedbackCardAsked> => chats.feedbackCardAsk(parseBody(C.FeedbackCardAskBody, req.body)))
+  /** 카드를 연 대화가 답 전의 카드를 고치거나 거둔다 (MCP feedback_revise, 12/14). 파일에는 쓰지 않는다 */
+  app.post('/api/agent-central/feedback/revise', replies(C.FeedbackCardAsked), async (req): Promise<C.FeedbackCardAsked> => chats.feedbackCardRevise(parseBody(C.FeedbackCardReviseBody, req.body)))
   /**
    * 사용자가 피드백 카드에 답한다 (대화 화면의 카드만 부른다). 「올리기」면 이때 처음 피드백 파일에 적힌다.
    * MCP 입구가 붙이는 x-rw-agent가 있으면 화면이 아니다 (피드백 화면의 확인 PUT /api/feedback/review와 같은 판단): 에이전트의 도구가 사용자 대신 올리지 못한다

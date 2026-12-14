@@ -2,10 +2,10 @@
  * 피드백 카드를 여는 · 답하는 길 (12/1, 카드의 일 자체는 agentFeedbackCard.ts). 중앙 대화(agentCentral.ts)와 방(agentRoom.ts) 사이의 한 겹이다:
  * agentCentral.ts가 줄 수 한도에 닿아 있어 MockupChats처럼 따로 둔다
  */
-import type { Chat, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardText } from '@rw/core/contract/agentChats'
+import type { Chat, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
 import { wireOf } from './agentChatsBase.js'
-import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, type FeedbackCard } from './agentFeedbackCard.js'
+import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -23,6 +23,15 @@ export class FeedbackCardChats extends CentralChats {
     if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
     const { card, opened } = openFeedbackCard(c, { kind: b.kind, target: b.target, text: b.text })
     if (opened) this.touch(c)
+    return { card: card.id, chat: c.id }
+  }
+
+  /** feedback_revise: 카드를 연 대화가 답 전의 카드를 고치거나 거둔다 (12/14). 올리기는 여전히 사용자만 */
+  feedbackCardRevise(b: FeedbackCardReviseBody): FeedbackCardAsked {
+    const c = b.chat ? this.must(b.chat) : this.central()
+    if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
+    const card = reviseFeedbackCard(c, b)
+    this.touch(c)
     return { card: card.id, chat: c.id }
   }
 

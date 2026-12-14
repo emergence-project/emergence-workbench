@@ -56,7 +56,8 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
     const r = await deps.write('/api/proposals/reports', { ...a, chat: conn.id!, by: conn.agent() })
     if (!r.ok) return r.error
     const b = z.object({ id: z.string(), left: z.number(), per: z.enum(['chat', 'day']).optional() }).parse(r.body)
-    return text(`Report ${b.id} is kept. The screening checks it later; feedback_report_results shows what it decided. You can send ${b.left} more ${b.per === 'day' ? 'today' : 'in this conversation'}. Continue your work.`)
+    // 사용자가 「올렸다」는 보고를 찾지 못했다 (12/14 피드백 14:36): 검수 전에도 「에이전트 제안 › 검수 대기」에 있다. 말할 때는 그 링크로
+    return text(`Report ${b.id} is kept. Until the screening checks it, the user sees it under Feedback › Agent proposals › 검수 대기 (waiting); when you mention it, link it as [보고 ${b.id}](#/feedback/proposals/${b.id}) and say it waits for screening. feedback_report_results shows what the screening decided. You can send ${b.left} more ${b.per === 'day' ? 'today' : 'in this conversation'}. Continue your work.`)
   })
   // 보고한 쪽(과 다음 대화)이 검수 결과를 본다 (12/2 피드백 「에이전트 제안」 #3). 읽기만
   if (!conn.screen) server.registerTool('feedback_report_results', {
