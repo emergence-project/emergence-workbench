@@ -32,7 +32,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 도구 이름과 설명은 영어다(앱 화면 언어와 상관없이 에이전트가 읽는다).
 
 
-## 도구 (new_note · edit_note · edit_concept · answer_record · add_record · problem_propose · problem_prepare · claim_add · attempt_add · attempt_record · attempt_start · attempt_report · attempt_verdict · direction_report · problem_exception · add_task · report_task · checkpoint_task · add_output · add_journal, 자기 기준만 옮기는 changes_since 말고는 읽기 전용)
+## 도구 (new_note · new_topic · note_topics · edit_note · edit_concept · answer_record · add_record · problem_propose · problem_prepare · claim_add · attempt_add · attempt_record · attempt_start · attempt_report · attempt_verdict · direction_report · problem_exception · add_task · report_task · checkpoint_task · add_output · add_journal, 자기 기준만 옮기는 changes_since 말고는 읽기 전용)
 
 연결할 때 서버가 일의 갈래마다 어떤 도구를 어떤 순서로 쓰는지 알려 준다(`apps/server/src/mcp.ts`의 `INSTRUCTIONS`): `rules` → `overview` → `project_status` → `changes_since`로 시작한다. 도구를 더하거나 이름을 바꾸면 그 순서도 고친다. `mcp.test.ts`가 거기 적은 이름이 모두 실제 도구인지 본다.
 
@@ -60,7 +60,9 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `read_concept` | 개념노트 머리말 · 본문 · hash와 확인 상태(ok · changed · none) | `GET /api/concepts/:id` |
 | `read_paper_text` | bib 키로 논문 PDF의 글을 `[page n]` 쪽 머리와 함께, 한 번에 6만 자까지. `from` · `to`로 쪽을 고르고, 일찍 끊기면 이어 읽을 쪽을 알린다. PDF가 없는 키는 까닭을 돌려준다(명세 87) | `GET /api/papers/:key/text` |
 | `search_text` | 모든 프로젝트의 노트 · 계산 노트 · 원고(md · tex) · 일지 본문에서 낱말이 모두 든 줄을 찾는다. 대소문자 · 악센트를 가리지 않고, 맞은 줄마다 프로젝트 · 파일 · 줄 번호와 앞뒤 한 줄을 준다(명세 87) | `GET /api/search/text` |
-| `new_note` | 빈 Markdown 노트 `{ project, name, kind: note \| calc }`를 만들고 경로를 돌려준다(11/8: 에이전트도 노트를 만들게). 내용은 `edit_note`로 채워 수정 검토에 올린다. 다른 쓰기처럼 읽기만 하는 대화에서는 거절 | `POST /api/researches/:rid/notes` |
+| `new_note` | 빈 Markdown 노트 `{ project, name, kind: note \| calc, topics? }`를 만들고 경로를 돌려준다(11/8: 에이전트도 노트를 만들게). 내용은 `edit_note`로 채워 수정 검토에 올린다. 다른 쓰기처럼 읽기만 하는 대화에서는 거절 | `POST /api/researches/:rid/notes` |
+| `new_topic` | 주제 `{ project, title, description? }`를 만들고 id를 돌려준다(12/14 피드백: 프로젝트 안 하위 항목은 그 프로젝트 에이전트가 만든다) | `GET` 뒤 그 hash로 `POST /api/researches/:rid/topics` |
+| `note_topics` | 노트의 주제 `{ project, file, topics }`를 정한다(첫째 = 주 주제, 비면 노트들). 본문은 그대로. `new_note`도 `topics`를 받는다 | `GET /api/researches/:rid/notes` 뒤 그 줄의 hash로 `PATCH …/notes/head` |
 | `edit_note` | 프로젝트 노트(원고 제외)를 글 바꾸기 `{ old, new, reason }`로 고친다. `reason`은 꼭 적는다: 왜 바꿨는지 한 줄로, 바뀐 문단 아래에 보인다. `read_note`의 hash를 보낸다. 바로 쓰고 사용자가 문단마다 검토한다. 상태가 해결인 노트는 첫 시도를 428로 거절하고 사용자에게 알린다. 대화에서 허락을 받은 뒤 `approved: true`로 다시 보낸다 | `POST /api/agent-edits/write` |
 | `edit_concept` | 개념노트 본문에 같은 일(머리말은 그대로). `checked: ok`인 노트도 같은 허락이 필요하고, 잠긴 노트는 고치지 않는다 | `POST /api/agent-edits/write` |
 | `problems` | 프로젝트의 흐름(`workbench/problems/`, `docs/repo-format.md` §16): id · 질문 · 상태(진행 = 사용자가 시작해 에이전트가 일할 수 있음, 쓰는 중, 제안, 종료) · 시도 수/한도 · 다음 후보 · 멈춘 이유. 앱 서버가 없는 곳(클라우드)에서는 아래 흐름 도구 열두 개를 `pnpm agent:problem <폴더> …`가 같은 규칙으로 대신한다(§16 "서버 없이 쓰기") | `GET …/:rid/problems` |

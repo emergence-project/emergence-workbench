@@ -50,10 +50,30 @@ describe('MCP 입구 (읽기)', () => {
     expect(fs.existsSync(path.join(repo, made.path))).toBe(true)
   })
 
+  it('new_topic으로 주제를 만들고, new_note topics와 note_topics로 노트를 그 주제에 넣는다 (12/14 피드백 14:38 「하위 항목은 프로젝트 에이전트가」)', async () => {
+    const f = (async (input: string | URL, init?: RequestInit) => {
+      const u = new URL(String(input))
+      const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET', url: u.pathname + u.search, ...(init?.body !== undefined && { payload: String(init.body), headers: { 'content-type': 'application/json' } }) })
+      return new Response(res.body, { status: res.statusCode, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    const c = await connect(f)
+    const made = textOf(await c.callTool({ name: 'new_topic', arguments: { project: 'sample-research', title: '새 주제', description: '한 줄' } }))
+    expect(made).toMatch(/^Created topic: /)
+    const topic: { id: string } = JSON.parse(made.slice('Created topic: '.length))
+    const note = textOf(await c.callTool({ name: 'new_note', arguments: { project: 'sample-research', name: '주제 안 노트', topics: [topic.id] } }))
+    expect(note).toContain(`in topics ${topic.id}`)
+    const file = (JSON.parse(note.slice('Created: '.length, note.indexOf(' in topics'))) as { path: string }).path
+    const topicsOf = async () => ((await app.inject({ url: '/api/researches/sample-research/notes' })).json() as { notes: { file: string; topics: string[] }[] }).notes.find((n) => n.file === file)?.topics
+    expect(await topicsOf()).toEqual([topic.id])
+    expect(textOf(await c.callTool({ name: 'note_topics', arguments: { project: 'sample-research', file, topics: [] } }))).toContain('(none)')
+    expect(await topicsOf()).toEqual([])
+    expect(textOf(await c.callTool({ name: 'note_topics', arguments: { project: 'sample-research', file: 'no/such.md', topics: [] } }))).toContain('No note with file')
+  })
+
   it('쓰기 도구는 edit_note · new_note · edit_concept · answer_record · add_record, 맡긴 일 add_task · report_task · checkpoint_task, 일지 add_journal, 작업물 add_output, 흐름의 problem_propose · problem_prepare · claim_add · attempt_* · direction_report · problem_exception, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
     const { tools } = await (await connect()).listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_paper_text', 'read_records', 'read_task', 'report_task', 'rules', 'search_library', 'search_text'])
-    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['edit_note', 'new_note', 'edit_concept', 'answer_record', 'add_record', 'add_output', 'add_task', 'report_task', 'checkpoint_task', 'add_journal', 'changes_since', 'problem_propose', 'problem_prepare', 'claim_add', 'attempt_add', 'attempt_record', 'attempt_start', 'attempt_report', 'attempt_verdict', 'direction_report', 'problem_exception', 'feedback_report'].includes(t.name))
+    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'new_topic', 'note_topics', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_paper_text', 'read_records', 'read_task', 'report_task', 'rules', 'search_library', 'search_text'])
+    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['edit_note', 'new_note', 'new_topic', 'note_topics', 'edit_concept', 'answer_record', 'add_record', 'add_output', 'add_task', 'report_task', 'checkpoint_task', 'add_journal', 'changes_since', 'problem_propose', 'problem_prepare', 'claim_add', 'attempt_add', 'attempt_record', 'attempt_start', 'attempt_report', 'attempt_verdict', 'direction_report', 'problem_exception', 'feedback_report'].includes(t.name))
   })
 
   it('add_output은 그림을 고치기 쉬운 tikz 원본으로 건네라고 알리고, list_outputs는 마지막 판을 누가 만들었는지 보인다 (명세 92 PR 3)', async () => {
