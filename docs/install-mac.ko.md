@@ -23,7 +23,7 @@ xattr -dr com.apple.quarantine "/Applications/Emergence Workbench.app"
 
 **앱 안의 파일이 막히면.** 나중에 macOS가 앱 안의 파일(예: `.node` 파일)을 열 수 없다고 하면 **완료**를 누르고, 개인정보 보호 및 보안에서 같은 방법으로 **그래도 열기**를 누릅니다. 계속 그러면 위의 `xattr` 한 줄을 씁니다. 다음 릴리스에서 고칠 수 있게 이슈로도 알려 주세요.
 
-**소스로 이미 설치한 맥.** 저장소에서 `scripts/install.sh`로 깐 앱(`~/Applications`)과 서비스가 있으면 dmg 앱은 그 서비스를 쓰고, 두 앱이 같은 식별자라 Dock이 헷갈릴 수 있습니다. 그런 맥에서는 dmg를 깔지 말고 소스 앱을 그대로 쓰세요.
+**소스로 이미 설치한 맥.** 저장소에서 `scripts/install.sh`로 깐 서비스가 있으면 dmg 앱은 묶은 서버를 켜지 않고 그 서비스의 서버를 씁니다. 한 맥의 설정 · 프로젝트를 서버 하나가 맡게 하려는 것입니다. 그래서 아래의 `server.log`가 생기지 않습니다. 소스 앱(`~/Applications`)은 다른 식별자(`io.github.emergence-project.workbench.dev`)를 써서, 두 앱이 함께 있어도 Dock · Spotlight · 창 기록이 섞이지 않습니다. 12/14 전에 만든 소스 앱은 저장소에서 `pnpm desktop:build`(Rust가 없으면 `zsh scripts/make-app.sh`)로 한 번 다시 만듭니다([mac-setup.ko.md](mac-setup.ko.md)). 새 사용자처럼 묶은 서버로 보려면 서비스가 없는 macOS 계정에서 엽니다.
 
 ## 알아 둘 것
 

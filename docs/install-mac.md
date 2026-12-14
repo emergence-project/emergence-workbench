@@ -23,7 +23,7 @@ xattr -dr com.apple.quarantine "/Applications/Emergence Workbench.app"
 
 **If something inside the app is blocked.** If macOS later says a file inside the app (for example a `.node` file) cannot be opened, click **Done**, then use **Open Anyway** for it in Privacy & Security the same way. If that keeps happening, use the `xattr` line above. Please report it as an issue too, so the next release can fix it.
 
-**A Mac that already has the source install.** If the app and service from `scripts/install.sh` (`~/Applications`) are there, the dmg app uses that service, and the two apps share an identifier, which can confuse the Dock. On such a Mac, keep using the source app and skip the dmg.
+**A Mac that already has the source install.** If the service from `scripts/install.sh` is there, the dmg app does not start its bundled server and uses that service's server instead, so that one server looks after the Mac's settings and projects. That is why no `server.log` appears below. The source app (`~/Applications`) uses its own identifier (`io.github.emergence-project.workbench.dev`), so the two apps do not mix up the Dock, Spotlight or window state. A source app made before Dec 14 needs one rebuild from the repository: `pnpm desktop:build` (`zsh scripts/make-app.sh` without Rust; [mac-setup.md](mac-setup.md)). To see the bundled server as a new user would, open it from a macOS account without the service.
 
 ## Good to know
 

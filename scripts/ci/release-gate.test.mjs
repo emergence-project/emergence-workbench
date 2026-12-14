@@ -66,3 +66,24 @@ test('판정: 단단한 검사 하나라도 어긋나면 실패, 무른 검사�
   assert.equal(gatePasses([{ ok: true, hard: true }, { ok: false, hard: false }]), true)
   assert.equal(gatePasses([{ ok: true, hard: true }, { ok: false, hard: true }]), false)
 })
+
+test('앱 ID: 소스판과 내려받는 앱이 다르고, 공개 ID는 릴리스 설정 한 곳에만 적는다 (12/14)', async () => {
+  const { appIds } = await import('./release-gate.mjs')
+  const ids = appIds()
+  assert.ok(ids.dev && ids.public, `${ids.dev} / ${ids.public}`)
+  assert.notEqual(ids.dev, ids.public)
+  assert.equal(ids.dev, `${ids.public}.dev`)
+  // 스크립트 · 서버 · 창 코드는 공개 ID를 글자로 적지 않고 설정 파일에서 읽는다: 한 곳만 바꿔도 둘이 다시 섞이지 않게
+  const root = path.resolve(import.meta.dirname, '../..')
+  const hits = []
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (['node_modules', 'target', 'dist', 'standalone', 'gen'].includes(e.name)) continue
+      const p = path.join(dir, e.name)
+      if (e.isDirectory()) walk(p)
+      else if (/\.(sh|mjs|ts|rs|json|yml)$/.test(e.name) && !/\.test\.mjs$/.test(e.name) && fs.readFileSync(p, 'utf8').includes(ids.public)) hits.push(path.relative(root, p))
+    }
+  }
+  for (const d of ['scripts', 'apps/server/src', 'desktop/src-tauri', '.github/workflows']) walk(path.join(root, d))
+  assert.deepEqual(hits.filter((f) => !/^desktop[\\/]src-tauri[\\/]tauri(\.standalone)?\.conf\.json$/.test(f)), [])
+})

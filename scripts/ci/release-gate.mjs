@@ -4,6 +4,7 @@
 // 검사 (번호는 계약의 절):
 //   1. 판 번호: build.json과 앱 정보(맥 Info.plist, 윈도우 실행 파일 정보)가 --version과 같은지 (계약 2).
 //      --version이 없는 시험판도 앱 정보를 읽어 tauri.conf.json의 개발용 번호와 견준다: 릴리스에서만 타는 읽기 길이 PR마다 시험된다
+//   1-1. (맥) 앱 ID: 공개 ID(tauri.standalone.conf.json)인지. 소스판 ID(tauri.conf.json, …workbench.dev)로 만든 묶음은 릴리스에 붙지 않는다 (12/14)
 //   2. 만든 기계의 경로가 묶음의 글 파일에 없는지: 이 기계의 집 폴더와 저장소 폴더 (계약 1)
 //   2-1. (맥, --arch) 칩: 묶은 Node · 네이티브 부품 · 창 실행 파일이 모두 그 칩용인지 (x64 dmg에 arm64 부품이 들면 인텔 맥에서 서버가 뜨지 못한다)
 //   3. 서명: 맥은 묶음 서명이 온전한지(codesign --verify --deep --strict)를 늘 보고, 공증 · 스테이플이 됐는지를 trusted로 적는다.
@@ -22,6 +23,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const APP_NAME = 'Emergence Workbench.app'
+
+/**
+ * 앱 ID 두 개: 소스판(tauri.conf.json)과 내려받는 앱(tauri.standalone.conf.json이 덮는다).
+ * 같으면 한 맥에 둘을 깔 때 Dock · Spotlight · 창 기록 · 화면 저장값(WebKit)이 섞인다 (12/14 맥북 에어)
+ */
+export function appIds(dir = root) {
+  const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, 'desktop/src-tauri', f), 'utf8')).identifier
+  return { dev: read('tauri.conf.json'), public: read('tauri.standalone.conf.json') }
+}
 
 /** "0.3.3.0"과 "0.3.3"은 같은 판이다 (윈도우 실행 파일 정보는 네 자리) */
 export function sameVersion(a, b) {
@@ -133,6 +143,13 @@ async function main() {
       check('build.json 판 번호 (시험판)', !build.version, build.version ? `시험판인데 ${build.version}이 들었다` : '없음')
     }
 
+    // 1-1. 앱 ID (맥)
+    if (mac) {
+      const id = plistValue(app, 'CFBundleIdentifier')
+      const ids = appIds()
+      check('앱 ID (공개)', id === ids.public, `${id ?? '읽지 못함'} (공개 ${ids.public}, 소스판 ${ids.dev})`)
+    }
+
     // 2. 만든 기계의 경로
     const leaks = findLeaks(path.join(standalone, 'app'), [os.homedir(), root, process.env.GITHUB_WORKSPACE ?? ''])
     check('만든 기계의 경로가 없음', leaks.length === 0, leaks.length ? leaks.slice(0, 5).map((l) => `${l.file} ← ${l.found}`).join(', ') : '집 폴더 · 저장소 폴더 경로 없음')
@@ -209,10 +226,11 @@ async function main() {
   process.exit(ok ? 0 : 1)
 }
 
-function plistVersion(app) {
-  const r = run('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', '-o', '-', path.join(app, 'Contents/Info.plist')])
+function plistValue(app, key) {
+  const r = run('plutil', ['-extract', key, 'raw', '-o', '-', path.join(app, 'Contents/Info.plist')])
   return r.status === 0 ? r.stdout.trim() : null
 }
+function plistVersion(app) { return plistValue(app, 'CFBundleShortVersionString') }
 
 /** 설치 폴더의 앱 실행 파일 (지우기 프로그램 빼고) */
 function mainExe(dir) {
