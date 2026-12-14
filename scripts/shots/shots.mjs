@@ -102,7 +102,9 @@ try {
   let current = ''
   page.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
   // 아직 컴파일하지 않은 노트의 PDF는 404가 정상이다 (TeX가 없는 곳에서는 늘 그렇다)
-  const expected = (m) => /\/pdf(\?|$)/.test(m.location().url ?? '') && m.text().includes('404')
+  // 못 그린 tikz는 그림 주소가 422로 답한다 (그림 화면의 TeX 묻는 줄 그림, 12/14)
+  const expected = (m) => (/\/pdf(\?|$)/.test(m.location().url ?? '') && m.text().includes('404'))
+    || (/\/api\/figures\/file\?id=[^&]*\.tikz/.test(m.location().url ?? '') && m.text().includes('422'))
   page.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${current}: console ${m.text()} ${m.location().url ?? ''}`) })
   let chat = ''
   let done = ''
@@ -570,6 +572,21 @@ try {
       const list = json.found ? texPackagesShot(options.lang) : { available: false, packages: [] }
       await page.route(/\/api\/tex$/, (route) => route.fulfill({ json }))
       await page.route(/\/api\/tex\/packages$/, (route) => route.fulfill({ json: list }))
+    }
+    // 그림 화면의 TeX 묻는 줄 (12/14 시안): TeX 상태와 그림 목록의 못 그린 tikz 표시를 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
+    if (name === 'figures-tex-ask' || name === 'figure-tex-ask') {
+      await page.goto('about:blank')
+      const json = texShot(name, options.lang)
+      await page.route(/\/api\/tex$/, (route) => route.fulfill({ json }))
+      await page.route(/\/api\/figures(\?.*)?$/, async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        const figures = body?.figures?.map((f) => (f.kind === 'tikz' ? { ...f, broken: true } : f))
+        return route.fulfill({ response: res, json: figures ? { ...body, figures } : body })
+      })
+      // tikz 그림은 처음 깐 TinyTeX처럼 못 그린다 (서버의 422 답과 같은 꼴)
+      await page.route(/\/api\/figures\/file\?id=[^&]*\.tikz/, (route) => route.fulfill({ status: 422, json: { error: options.lang === 'en' ? "Could not draw the tikz figure: ! LaTeX Error: File `standalone.cls' not found." : "tikz 그림을 그리지 못했습니다: ! LaTeX Error: File `standalone.cls' not found." } }))
     }
     if (name === 'notice-bell') {
       // 반영 대기 새 버전 (11/30 결정 4 A): 예제 모드는 앱 업데이트를 쓰지 않아, 받아 빌드해 두고 대화 하나를 기다리는 상태를 가로채 보인다

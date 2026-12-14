@@ -1,14 +1,35 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { PDFDocumentLoadingTask, RenderTask } from 'pdfjs-dist'
 import { figuresApi, type FigureRow } from './api/figures'
+import { figuresMaybeChanged, forgetFigures } from './figureEmbed'
 import { t } from './i18n'
 import { loadPdfjs } from './pdfjs'
 
 export type FigurePreviewData = Pick<FigureRow, 'id' | 'kind' | 'name'> & Partial<Pick<FigureRow, 'mtime'>>
 
+// tikz 다시 그리기 (12/14 시안): 그림 화면의 묻는 줄로 TeX 패키지를 설치한 뒤, 못 그렸던 tikz의 주소를 바꿔 다시 받는다.
+// 서버는 실패 표시(.err)가 있어도 SVG가 없으면 다시 그리니, 브라우저가 같은 주소를 다시 부르게만 하면 된다
+const TIKZ_REDRAW = 'rw-tikz-redraw'
+let tikzRound = 0
+/** 모든 tikz 미리보기를 다시 받고 그림 목록(못 그린 표시)을 다시 읽는다 */
+export function redrawTikz(): void {
+  tikzRound++
+  forgetFigures()
+  window.dispatchEvent(new Event(TIKZ_REDRAW))
+}
+const onTikzRedraw = (cb: () => void) => { window.addEventListener(TIKZ_REDRAW, cb); return () => window.removeEventListener(TIKZ_REDRAW, cb) }
+const tikzRoundNow = () => tikzRound
+
+/** 그림 주소. tikz는 다시 그리기 차례(redraw)를 붙인다 */
+export function figurePreviewUrl(fig: Pick<FigurePreviewData, 'id' | 'kind' | 'mtime'>, round: number): string {
+  const url = figuresApi.fileUrl(fig.id, fig.mtime)
+  return fig.kind === 'tikz' && round ? `${url}&redraw=${round}` : url
+}
+
 /** 그림 라이브러리와 카드가 함께 쓰는 미리보기. PDF는 첫 쪽, tikz는 서버가 만든 SVG. */
 export function FigurePreview({ fig, big, className = '' }: { fig: FigurePreviewData; big?: boolean; className?: string }) {
-  const url = figuresApi.fileUrl(fig.id, fig.mtime)
+  const round = useSyncExternalStore(onTikzRedraw, tikzRoundNow, tikzRoundNow)
+  const url = figurePreviewUrl(fig, round)
   // 그림을 바꾸면 이전 그림의 오류·canvas·비동기 작업도 함께 버린다.
   return <FigurePreviewContent key={`${fig.kind}/${url}`} fig={fig} url={url} big={big} className={className} />
 }
@@ -58,6 +79,8 @@ function FigurePreviewContent({ fig, url, big, className }: { fig: FigurePreview
   }, [fig.kind, url])
   const onError = () => {
     if (fig.kind !== 'tikz') { setFailed(t('그림을 읽지 못했습니다', 'Could not read the figure')); return }
+    // 서버가 못 그린 표시를 남겼으니 그림 목록을 다시 읽는다: 그림 화면의 TeX 묻는 줄이 못 그린 tikz(broken)를 보고 뜬다
+    figuresMaybeChanged()
     errorRequest.current?.abort()
     const request = new AbortController()
     errorRequest.current = request

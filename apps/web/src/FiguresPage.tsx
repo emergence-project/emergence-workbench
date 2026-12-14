@@ -9,7 +9,8 @@ import { AddRow } from './parts/AddRow'
 import { FindBox } from './parts/FindBox'
 import { ListTable, type ColumnWidths, type ListColumn } from './parts/ListTable'
 import { HeadPick, PageHead, type ListView, PaneHead } from './parts/PageHead'
-import { FigurePreview } from './FigurePreview'
+import { FigurePreview, redrawTikz } from './FigurePreview'
+import { TexAsk } from './texStatus'
 import { Icon } from './icons'
 import { InfoSection, routeOfNote } from './RightSidebar'
 import { BasicInfo, InfoActs, InfoFacts, lastChangeText, useLastChange } from './DocInfo'
@@ -274,6 +275,8 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
           {!data && (error
             ? <Empty className="fg-empty">{t('그림 목록을 읽지 못했습니다', 'Could not read the figure list')}: {error} <Button sm onClick={forgetFigures}>{t('다시 읽기', 'Reload')}</Button></Empty>
             : <Empty className="fg-empty">{t('불러오는 중…', 'Loading…')}</Empty>)}
+          {/* 못 그린 tikz가 있고 tikz 미리 보기에 빠진 TeX 패키지가 있으면 목록 위에 한 번 묻는다 (12/14 시안 2). 빠진 것이 없으면 TexAsk가 그리지 않는다 */}
+          {data?.figures.some((f) => f.kind === 'tikz' && f.broken) && <TexAsk use="tikz" later onDone={redrawTikz} />}
           {data && !data.library && <Banner>{t('공용 라이브러리 폴더가 아직 없어 프로젝트 전용 그림만 보입니다. ', 'No shared library folder yet, so only project figures show. ')}<NoLibraryActions /></Banner>}
           {data && (view === 'cards'
             ? (
@@ -341,6 +344,8 @@ function FigureView({ open, data, error, strip, listLabel, rightOpen, onSaved }:
           </>}
         </PaneHead>
         <div className="fg-view-stage" data-ui="그림 크게">
+          {/* 못 그린 tikz면 그림 위에 tikz 미리 보기의 묻는 줄 (12/14 시안 1). 설치가 끝나면 다시 그린다 */}
+          {fig?.kind === 'tikz' && fig.broken && <TexAsk use="tikz" onDone={redrawTikz} />}
           {fig ? <FigurePreview key={fig.id} fig={fig} big className="fg-view-pv" />
             : <Empty className="fg-empty">{!data ? (error ? `${t('그림 목록을 읽지 못했습니다', 'Could not read the figure list')}: ${error}` : t('불러오는 중…', 'Loading…')) : t('이 그림이 없습니다. 지웠거나 이름을 바꿨을 수 있습니다.', 'This figure is not here. It may have been deleted or renamed.')}</Empty>}
         </div>

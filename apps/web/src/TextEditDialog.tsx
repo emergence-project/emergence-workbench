@@ -53,7 +53,7 @@ function TextArea({ ui, ext, initial, onChange, onSave }: { ui: string; ext: str
   return <div className="text-edit-code" data-ui={`${ui} 글`} ref={host} />
 }
 
-export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hint, onClose }: {
+export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hint, top, onClose }: {
   title: string
   /** data-ui 이름. 글 칸 · 미리 보기 · 다시 읽기는 「<ui> 글」처럼 붙는다 */
   ui: string
@@ -64,6 +64,8 @@ export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hi
   save(base: TextBase, text: string): Promise<void>
   saveLabel: string
   hint: ReactNode
+  /** 글 칸 위에 두는 줄 (tikz 그림: 빠진 TeX 패키지를 묻는 줄) */
+  top?: ReactNode
   onClose(): void
 }) {
   const [base, setBase] = useState<TextBase | null>(null)
@@ -99,6 +101,7 @@ export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hi
       <Button onClick={close}>{t('닫기', 'Close')}</Button>
       <Button primary disabled={!dirty || busy || stale} onClick={() => void write()}>{busy ? t('저장하는 중…', 'Saving…') : saveLabel}</Button>
     </>}>
+      {top}
       <div className={`text-edit${svg ? ' split' : ''}`}>
         {base ? <TextArea ui={ui} ext={ext} initial={base.text} onChange={setText} onSave={() => void write()} /> : !err && <p className="muted">{t('읽는 중…', 'Reading…')}</p>}
         {svg && base && <div className="text-edit-pv" data-ui={`${ui} 미리 보기`}><img alt={name} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`} /></div>}
