@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SRC = path.join(root, 'apps/web/src')
 
-/** 옮기지 않기로 한 것: 이름 → 까닭 (위 노트 2절) */
+/** 옮기지 않기로 한 것: 이름 → 까닭 (위 노트 2절) @type {Record<string, string>} */
 export const KEEP = {
   DocCard: '그림 · PDF 미리 보기를 스스로 받아 오는 화면 쪽 카드 (12/13)',
   CardImage: '그림 · PDF 미리 보기를 스스로 받아 오는 화면 쪽 카드 (12/13)',
@@ -23,6 +23,8 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
 })
 
 /**
+ * @param {Record<string, string>} files
+ * @param {Record<string, string>} [keep]
  * files: { path → 글 }. 돌려주는 것:
  * shared — parts/ 밖에서 내보내고 다른 파일 셋 이상이 <이름>으로 쓰는 컴포넌트, same — 두 파일 이상에 정의된 같은 이름
  */
@@ -30,16 +32,17 @@ export function hiddenParts(files, keep = KEEP) {
   const screens = Object.keys(files).filter((f) => !f.split(/[\\/]/).includes('parts'))
   const shared = []
   for (const f of screens) {
-    for (const m of files[f].matchAll(/export function ([A-Z]\w+)\s*[(<]/g)) {
-      const name = m[1]
+    for (const m of (files[f] ?? '').matchAll(/export function ([A-Z]\w+)\s*[(<]/g)) {
+      const name = m[1] ?? ''
       if (Object.hasOwn(keep, name)) continue
       const use = new RegExp(`<${name}[\\s/>]`)
-      const users = Object.keys(files).filter((g) => g !== f && use.test(files[g]))
+      const users = Object.keys(files).filter((g) => g !== f && use.test(files[g] ?? ''))
       if (users.length >= 3) shared.push({ name, file: f, users: users.length })
     }
   }
+  /** @type {Map<string, string[]>} */
   const defs = new Map()
-  for (const f of Object.keys(files)) for (const m of files[f].matchAll(/^(?:export )?function ([A-Z]\w+)\s*[(<]/gm)) defs.set(m[1], [...new Set([...defs.get(m[1]) ?? [], f])])
+  for (const f of Object.keys(files)) for (const m of (files[f] ?? '').matchAll(/^(?:export )?function ([A-Z]\w+)\s*[(<]/gm)) { const n = m[1] ?? ''; defs.set(n, [...new Set([...defs.get(n) ?? [], f])]) }
   const same = [...defs].filter(([name, fs_]) => fs_.length > 1 && !Object.hasOwn(keep, name)).map(([name, fs_]) => ({ name, files: fs_ }))
   return { shared: shared.sort((a, b) => b.users - a.users), same }
 }
