@@ -1798,5 +1798,17 @@
   "폴더 줄": "Folder line",
   "만들 프로젝트": "Project to create",
   "올릴 피드백": "Feedback to file",
-  "질문 선택지 상자": "Question options box"
+  "질문 선택지 상자": "Question options box",
+  "보내기 카드": "Send card",
+  "받은 프로젝트 보기": "View the receiving project",
+  "받은 대화 열기": "Open the receiving conversation",
+  "보낼 곳과 글": "Destination and text",
+  "보낼 글": "Text to send",
+  "프로젝트로 보내기": "Send to a project",
+  "프로젝트로 보내기 버튼": "Send to project button",
+  "보내기 수정 버튼": "Edit send button",
+  "보내지 않기 버튼": "Do not send button",
+  "보낼 프로젝트": "Project to send to",
+  "보낼 글 칸": "Text to send field",
+  "프로젝트로": "To a project"
 }

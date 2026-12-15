@@ -2,11 +2,12 @@
  * 피드백 카드를 여는 · 답하는 길 (12/1, 카드의 일 자체는 agentFeedbackCard.ts). 중앙 대화(agentCentral.ts)와 방(agentRoom.ts) 사이의 한 겹이다:
  * agentCentral.ts가 줄 수 한도에 닿아 있어 MockupChats처럼 따로 둔다
  */
-import type { Chat, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody } from '@rw/core/contract/agentChats'
+import type { Chat, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
 import { wireOf } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
+import { answerSendCard, openSendCard, openSendCards, sendCardNote, sendTask, sendTitle, tidySend } from './agentSendCard.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -14,6 +15,7 @@ export class FeedbackCardChats extends CentralChats {
   // 부모 생성자가 요약을 만들 수 있어 필드 초기값 대신 처음 쓸 때 만든다
   private cardsTold?: Set<string>
   private projectsTold?: Set<string>
+  private sendsTold?: Set<string>
 
   /**
    * feedback_add: 피드백 파일에 쓰지 않고 그 대화에 카드를 연다. 누가 이 길을 부르든 결과는 사용자에게 묻는 카드뿐이다.
@@ -69,6 +71,44 @@ export class FeedbackCardChats extends CentralChats {
     return wireOf(c)
   }
 
+  /** project_send (12/15): 중앙 대화에 프로젝트로 보내기 카드를 연다. 아무것도 보내지 않는다. titleOf = 등록된 프로젝트의 이름 (없으면 undefined) */
+  sendCardAsk(b: SendCardAskBody, titleOf: (rid: string) => string | undefined): FeedbackCardAsked {
+    const c = this.central()
+    if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
+    const title = titleOf(b.project)
+    if (title === undefined) throw new WorkbenchError(404, t(`프로젝트 ${b.project}를 찾지 못했습니다. project_list의 id를 쓰세요`, `Project ${b.project} not found. Use an id from the project list`))
+    const { card, opened } = openSendCard(c, tidySend({ rid: b.project, title, text: b.text, ...(b.why && { why: b.why }) }))
+    if (opened) this.touch(c)
+    return { card: card.id, chat: c.id }
+  }
+
+  /** 사용자가 보내기 카드에 답한다 (화면의 길만). 보냈으면 그 프로젝트의 새 대화를 열어 글을 첫 지시로 넘긴다 */
+  async sendCardAnswer(id: string, b: SendCardAnswerBody, titleOf: (rid: string) => string | undefined): Promise<Chat> {
+    const c = this.must(id)
+    const card = answerSendCard(c, b, titleOf)
+    this.touch(c)
+    if (card.answer === 'sent') {
+      try {
+        const kid = await this.sendToProject({ rid: card.send.rid, text: card.send.text, from: c.id })
+        card.kid = kid.kid
+        this.touch(c)
+      } catch (e) {
+        // 못 열면 보내지 않은 것: 카드를 다시 답할 수 있게 되돌리고 까닭을 화면에 보인다
+        delete card.answer; delete card.answeredAt
+        this.touch(c)
+        throw e
+      }
+    }
+    return wireOf(c)
+  }
+
+  /** 화면에서 바로 보내기 (답의 글을 골라 「프로젝트로」) · 보내기 카드: 그 프로젝트의 새 대화를 열어 글을 넘긴다 */
+  async sendToProject(b: SendToProjectBody): Promise<SendToProjectDone> {
+    const from = b.from && this.chats.has(b.from) ? this.must(b.from).title : undefined
+    const kid = await this.openKid({ role: 'project', title: sendTitle(b.text), task: sendTask(b.text, from), project: b.rid })
+    return { kid: kid.id }
+  }
+
   /**
    * 중앙 새로 시작 (12/1 검토): 답 없는 피드백 카드를 새 중앙으로 옮긴다. 옛 중앙은 보관되어 카드가 보이지 않게 되고, 답 소식도 새 중앙이 들어야 한다.
    * 옮기지 못해도 새로 시작은 그대로 둔다(카드는 옛 중앙에 남아 보관함에서 답할 수 있다)
@@ -77,7 +117,7 @@ export class FeedbackCardChats extends CentralChats {
     const made = super.freshStart(from, text)
     // 옛 중앙은 보관되며 줄이 압축될 수 있다: must로 풀어 읽는다
     const old = this.chats.has(from) ? this.must(from) : undefined, c = this.chats.get(made.id)
-    const open = old && c && old !== c ? [...openFeedbackCards(old.items), ...openProjectCards(old.items)] : []
+    const open = old && c && old !== c ? [...openFeedbackCards(old.items), ...openProjectCards(old.items), ...openSendCards(old.items)] : []
     if (!old || !c || !open.length) return made
     old.items = old.items.filter((it) => !open.some((x) => x === it))
     c.items.push(...open)
@@ -89,6 +129,6 @@ export class FeedbackCardChats extends CentralChats {
   /** 중앙의 요약 앞에 붙는 줄에 카드 소식을 더한다: 기다리는 카드와, 사용자가 답한 카드를 한 번씩 (중앙이 올라갔는지 모른 채 말하지 않게) */
   protected override reviewLine(): string {
     const c = this.central()
-    return `${super.reviewLine()}${c ? feedbackCardNote(c.items, (this.cardsTold ??= new Set())) + projectCardNote(c.items, (this.projectsTold ??= new Set())) : ''}`
+    return `${super.reviewLine()}${c ? feedbackCardNote(c.items, (this.cardsTold ??= new Set())) + projectCardNote(c.items, (this.projectsTold ??= new Set())) + sendCardNote(c.items, (this.sendsTold ??= new Set())) : ''}`
   }
 }
