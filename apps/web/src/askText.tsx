@@ -29,8 +29,14 @@ export type AskConfirm = {
   title: string
   /** 무엇이 남는지 한두 문장 (.agents/design/design-system.md 4절) */
   hint?: string
+  /** hint 앞의 굵은 첫 문장: 무엇을 하는지 (예: 「대화 기록만 지웁니다.」, 12/16 사용자 결정) */
+  lead?: string
+  /** 무엇에 하는지 보이는 목록 (여러 개를 지울 때 그 이름들). 길면 창 안에서 굴린다 */
+  items?: { label: string; meta?: string }[]
   /** 확인 버튼 말 (예: "지우기") */
   ok: string
+  /** 되돌릴 수 없는 일: 확인 버튼을 빨간 테두리로 하고, 처음 누를 곳을 취소에 둔다 (Enter로 바로 지우지 않게) */
+  danger?: boolean
 }
 
 type Pending = (AskText & { confirm?: false; resolve(v: string | null): void })
@@ -46,7 +52,7 @@ export function askText(opts: AskText): Promise<string | null> {
 
 export function askConfirm(opts: AskConfirm): Promise<boolean> {
   return new Promise((resolve) => {
-    if (!show) return resolve(window.confirm([opts.title, opts.hint].filter(Boolean).join(' ')))
+    if (!show) return resolve(window.confirm([opts.title, opts.lead, opts.hint].filter(Boolean).join(' ')))
     show({ ...opts, confirm: true, resolve: (v) => resolve(v !== null) })
   })
 }
@@ -63,13 +69,15 @@ export function AskTextHost() {
 
 function ConfirmDialog({ p, done }: { p: AskConfirm; done(v: string | null): void }) {
   const ok = useRef<HTMLButtonElement>(null)
-  useEffect(() => ok.current?.focus(), [])
+  const cancel = useRef<HTMLButtonElement>(null)
+  useEffect(() => (p.danger ? cancel : ok).current?.focus(), [p.danger])
   return (
     <Dialog ui="확인" title={p.title} onClose={() => done(null)} footer={<>
-      <Button onClick={() => done(null)}>{t('취소', 'Cancel')}</Button>
-      <Button ref={ok} primary onClick={() => done('')}>{p.ok}</Button>
+      <Button ref={cancel} onClick={() => done(null)}>{t('취소', 'Cancel')}</Button>
+      <Button ref={ok} primary={!p.danger} danger={p.danger} onClick={() => done('')}>{p.ok}</Button>
     </>}>
-      {p.hint && <p className="muted ask-hint">{p.hint}</p>}
+      {p.items && p.items.length > 0 && <ul className="ask-items" data-ui="확인 목록">{p.items.map((it, i) => <li key={i}><span className="ask-item-label">{it.label}</span>{it.meta && <span className="ask-item-meta">{it.meta}</span>}</li>)}</ul>}
+      {(p.lead || p.hint) && <p className="muted ask-hint">{p.lead && <b className="ask-lead">{p.lead}</b>}{p.lead && p.hint ? ' ' : ''}{p.hint}</p>}
     </Dialog>
   )
 }

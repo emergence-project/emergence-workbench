@@ -353,18 +353,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-sum { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(18px + var(--sp-2)); }
 /* 사용자 차례인 대화가 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 상태 이름은 위 줄, 무엇을 해야 하는지는 이 옅은 한 줄 */
 .ac-line-wait { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(18px + var(--sp-2)); }
-/* 보관함: 사이드바 맨 아래에 붙은 상자 아이콘 하나로 열고 닫는다. 목록이 짧으면 바닥에, 길면 스크롤해도 아래에 붙음 */
-.side-scroll:has(> .ac-list) { display: flex; flex-direction: column; }
-.side-scroll > .ac-list { flex: 1 0 auto; }
-.ac-side-foot { margin-top: auto; position: sticky; bottom: 0; display: flex; padding-top: var(--sp-1); background: var(--bg-side); border-top: 1px solid var(--line); }
-/* 부품 예외: 아이콘에 보관 수를 붙인 버튼이라 폭이 늘고 수는 작은 글자 */
-.ac-archive-btn { width: auto; padding: 0 6px; display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); }
-.ac-archive-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); min-height: 28px; padding: var(--sp-1) var(--sp-2) 0; }
-.ac-archive-h > * { flex: none; white-space: nowrap; }
-.ac-archive-title, .ac-archive-h > .ac-pick-n { font-weight: var(--fw-strong); }
-/* 고르는 중의 복원 · 삭제 · 취소: 좁은 사이드바에서는 둘째 줄 오른쪽으로 (12/14) */
-.ac-archive-acts, .ac-archive-h > .ac-archive-pick { margin-left: auto; }
-.ac-archive-acts { display: flex; gap: var(--sp-1); }
 
 /* 상단바 패널: 머리에 대화 고르기 · 새 대화 · 넓게 보기 */
 .ac-panel { min-width: 0; }
@@ -476,8 +464,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-perm .ac-hint { margin-top: var(--sp-1); }
 
 /* 여러 개 고르기 (10/28 시안 4절): 줄 앞 네모 */
-/* 고르는 동안은 왼쪽 사이드바 머리줄이 「n개 고름 · 보관 · 취소」로 바뀐다 (12/1, SideTabs swap). 높이 · 아래 선은 머리줄 그대로, 좁으면 이름만 줄이고 단추는 줄 바꾸지 않는다 */
-.ac-pick-n { min-width: 0; }
+/* 머리줄을 바꿔 끼운 때(SideTabs swap)의 단추는 줄 바꾸지 않는다 */
 .side-head-swap .btn { flex: none; white-space: nowrap; }
 .ac-pick { flex: none; width: 13px; height: 13px; border: 1.4px solid var(--line-strong); border-radius: 3px; box-sizing: border-box; }
 .ac-pick.on { background: var(--text-2); border-color: var(--text-2); }
