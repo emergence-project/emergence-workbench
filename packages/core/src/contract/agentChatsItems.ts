@@ -296,6 +296,8 @@ export const ChatRow = z.object({
   waiting: z.object({ kind: z.enum(['ask', 'plan', 'mockup', 'question']), text: z.string() }).strict().optional(),
   /** 보관함에 넣은 대화 (목록에서 숨김, 지우지 않음) */
   archived: z.boolean(),
+  /** 프로젝트의 주 대화 (12/15 사용자): 프로젝트마다 하나, 이름은 프로젝트 이름. 목록 맨 위에 고정하고 저절로 보관하지 않으며, 보내기 카드가 기본으로 받는다 */
+  main: z.boolean().optional(),
   /** 앱 고치기 대화: 작업 폴더의 브랜치와 연 PR */
   branch: z.string().optional(),
   pr: z.object({ number: z.number(), url: z.string() }).strict().optional(),

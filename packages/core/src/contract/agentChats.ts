@@ -98,6 +98,12 @@ export const UnqueueBody = z.object({ index: z.number().int().min(0) }).strict()
 /** POST /agent-chats/:id/unqueue: 뺀 지시의 그림도 돌려준다 (입력란에서 고쳐 다시 보내게) */
 export const Unqueued = z.object({ chat: Chat, images: z.array(ImageIn).optional() }).strict()
 export const ArchiveBody = z.object({ archived: z.boolean() }).strict()
+/** POST /agent-chats/:id/main: 프로젝트의 주 대화로 정하거나 푼다 */
+export const MainBody = z.object({ main: z.boolean() }).strict()
+/** POST /agent-chats/main: 프로젝트를 처음 열 때 주 대화가 없으면 만든다. 만들었으면 chat */
+export const MainEnsureBody = z.object({ rid: z.string().min(1) }).strict()
+export const MainEnsured = z.object({ chat: Chat.optional() }).strict()
+export type MainEnsured = z.infer<typeof MainEnsured>
 export const TitleBody = z.object({ title: z.string().min(1).max(200) }).strict()
 /** 「기록으로 남기기」(10/28): 붙일 곳의 이름을 주면 작은 모델이 대화에서 기록 초안을 쓴다 */
 export const RecordDraftBody = z.object({ place: z.string().min(1).max(300) }).strict()

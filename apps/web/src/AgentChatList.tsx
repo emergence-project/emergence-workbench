@@ -108,7 +108,9 @@ export function AgentSide({ id }: { id?: string }) {
     )
   }
 
-  const byState = (s: State) => shown.filter((c) => stateOf(c) === s).sort(s === 'queued' ? (a, b) => (a.queue ?? 99) - (b.queue ?? 99) : (a, b) => b.updated.localeCompare(a.updated))
+  // 프로젝트의 주 대화 (12/15 사용자): 상태 묶음 위 「주 대화」 묶음에 고정한다. 상태는 줄의 점으로 보인다
+  const mains = archive ? [] : shown.filter((c) => c.main && !c.machine).sort((a, b) => a.title.localeCompare(b.title))
+  const byState = (s: State) => shown.filter((c) => stateOf(c) === s && !mains.includes(c)).sort(s === 'queued' ? (a, b) => (a.queue ?? 99) - (b.queue ?? 99) : (a, b) => b.updated.localeCompare(a.updated))
   // 보관함은 대상마다 묶는다 (11/20 시안 1절 「보관함을 연 때」)
   const newest = (a: ChatRow, b: ChatRow) => b.updated.localeCompare(a.updated)
   const archiveGroups = [...(archive && olds.length ? [['archive:_central', t('중앙', 'Central'), [...olds].sort(newest)] as const] : []), ...targets.filter((r) => r !== ALL).map((r) => [`archive:${r}`, targetName(r, projects), shown.filter((c) => c.rid === r && !c.machine).sort(newest)] as const),
@@ -166,7 +168,7 @@ export function AgentSide({ id }: { id?: string }) {
           : archive
           ? (archiveGroups.length ? archiveGroups.map(([k, name, cs]) => group(k, name, cs, '보관함 묶음')) : <EmptyBox>{t('보관한 대화가 없습니다', 'Nothing archived')}</EmptyBox>)
           /* 빈 묶음은 숨긴다 (11/29 안 A): 대화가 생기면 그 묶음이 나타난다 */
-          : states.length ? states.map((s) => group(s, STATE_GROUP[s], byState(s), '상태 묶음')) : listed && <EmptyBox>{at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${atName}의 대화가 없습니다`, `No conversations in ${atName}`)}</EmptyBox>}
+          : states.length || mains.length ? <>{mains.length > 0 && group('main', t('주 대화', 'Main'), mains, '주 대화 묶음')}{states.filter((s) => byState(s).length).map((s) => group(s, STATE_GROUP[s], byState(s), '상태 묶음'))}</> : listed && <EmptyBox>{at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${atName}의 대화가 없습니다`, `No conversations in ${atName}`)}</EmptyBox>}
         {/* 보관함은 맨 아래 아이콘 하나로 열고 닫는다 (11/19 피드백 09:23) */}
         {(archive || archived > 0) && <div className="ac-side-foot"><IconButton on={archive} className="ac-archive-btn" data-ui="보관함 아이콘" aria-pressed={archive} data-tip={archive ? t('보관함 닫기', 'Close archive') : t(`보관함 ${archived}`, `Archive ${archived}`)} aria-label={archive ? t('보관함 닫기', 'Close archive') : t(`보관함 열기 (${archived})`, `Open archive (${archived})`)} onClick={() => { stopPicking(); setArchive(!archive) }}>{Icon.archive}{archived > 0 && <span className="n">{archived}</span>}</IconButton></div>}
       </div>

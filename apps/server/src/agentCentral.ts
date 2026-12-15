@@ -99,7 +99,7 @@ export class CentralChats extends CentralBaseChats {
 
   /** 오래된 대화 정리 (agentTidy.ts, 시안 §6): 끝나고 7일 손대지 않은 대화를 보관하고, 요약(작은 모델)을 남긴 뒤 원문을 압축한다. 압축한 대화 수 */
   async tidy(now = Date.now()): Promise<number> {
-    for (const c of [...this.chats.values()]) if (due(c, now)) { c.archived = true; this.write(c); this.deps.notify(rowOf(c)) }
+    for (const c of [...this.chats.values()]) if (due(c, now) && !c.main) { c.archived = true; this.write(c); this.deps.notify(rowOf(c)) } // 주 대화는 두고 (12/15)
     let n = 0
     const budget = { summaries: TIDY_SUMMARIES }
     for (const c of [...this.chats.values()]) if (await this.tidyOne(c, budget)) n++

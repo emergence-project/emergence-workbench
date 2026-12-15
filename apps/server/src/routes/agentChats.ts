@@ -316,6 +316,13 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/record-draft', replies(C.RecordDraft), async (req): Promise<C.RecordDraft> => chats.recordDraft(req.params.id, parseBody(C.RecordDraftBody, req.body).place))
 
   /** 보관함에 넣기 · 꺼내기 */
+  /** 프로젝트를 처음 열 때 화면이 부른다: 주 대화가 없으면 만든다 (사용자만) */
+  app.post('/api/agent-chats/main', replies(C.MainEnsured), async (req): Promise<C.MainEnsured> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('주 대화는 앱이 만듭니다', 'The app makes the main conversation'))
+    const c = chats.ensureMain(parseBody(C.MainEnsureBody, req.body).rid)
+    return c ? { chat: c } : {}
+  })
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/main', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.setMain(req.params.id, parseBody(C.MainBody, req.body).main) }))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/archive', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.archive(req.params.id, parseBody(C.ArchiveBody, req.body).archived) }))
 
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/stop', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.stop(req.params.id) }))
