@@ -57,6 +57,9 @@ export function answerSendCard(c: Stored, b: SendCardAnswerBody, titleOf: (rid: 
 /** 받는 프로젝트 대화의 이름: 넘긴 글의 첫 줄 */
 export const sendTitle = (text: string): string => (text.split('\n').map((l) => l.replace(/^[#>*\-\s]+/, '').trim()).find(Boolean) ?? text).slice(0, 60)
 
+/** 하던 대화로 받을 때 그 대화에 보이는 글: 어디서 왔는지 한 줄 + 넘긴 글 */
+export const sendText = (text: string, from?: string): string => `${from ? `「${from}」에서 넘겨받음\n\n` : ''}${text}`
+
 /** 받는 프로젝트 대화에 넘길 첫 지시. from = 글이 나온 대화의 이름 */
 export const sendTask = (text: string, from?: string): string =>
   [`The user handed this over to your project${from ? ` from the conversation "${from}"` : ''}:`, '', text, '',
@@ -73,7 +76,7 @@ export function sendCardNote(items: readonly ChatItem[], told: Set<string>, sinc
     told.add(it.id)
     if (!it.answeredAt || Date.parse(it.answeredAt) < since) continue
     lines.push(it.answer === 'sent'
-      ? `- send card ${it.id}: the user sent it to "${it.send.title}"${it.edited ? ' after editing' : ''}${it.kid ? `; the app opened the project conversation ${it.kid}, which records it if needed` : ''}`
+      ? `- send card ${it.id}: the user sent it to "${it.send.title}"${it.edited ? ' after editing' : ''}${it.kid ? `; ${it.into ? 'the app passed it into the existing project conversation' : 'the app opened the project conversation'} ${it.kid}, which records it if needed` : ''}`
       : it.answer === 'withdrawn' ? `- send card ${it.id}: withdrawn; nothing was sent`
         : `- send card ${it.id}: the user chose not to send it; do not offer it again unless the user asks`)
   }

@@ -584,6 +584,9 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 /* 피드백 제안 카드의 미리 보기: 기록 목록의 카드 모양 그대로 */
 .ac-card .ac-preview { margin: 0; background: var(--bg); }
 /* 프로젝트로 보내기 (12/15, AgentSendCard.tsx): 받을 프로젝트 한 줄 아래 넘길 글. 길면 상자 안에서 내린다 */
+.ac-send-to { display: flex; align-items: center; gap: var(--sp-2); padding-bottom: var(--sp-2); font-size: var(--fs-sm); }
+.ac-send-to > span { flex: none; white-space: nowrap; }
+.ac-send-to select { width: auto; min-width: 12em; max-width: 100%; }
 .ac-send-text { max-height: calc(8 * 1.55em); overflow: auto; padding-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--text); }
 .ac-send-text .memo-text { margin-top: 0; }
 .ac-send-hint { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); }
