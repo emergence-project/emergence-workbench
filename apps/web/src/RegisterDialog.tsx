@@ -78,7 +78,7 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'n
   const [parent, setParent] = useState(draft?.parent ?? '')
   const [cloning, setCloning] = useState(false)
   useEffect(() => {
-    githubRepos().then((l) => { setRepos(l); if (!draft?.parent) setParent(l.parent) })
+    githubRepos().then((l) => { setRepos(l); setParent((cur) => cur || l.parent) })
       .catch((e: Error) => setRepos({ ok: false, reason: e.message, parent: '' }))
   }, [])
   const shown = useMemo(() => {
