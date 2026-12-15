@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Chat, ChatRow } from '@rw/core/contract/agentChats'
 import type { AgentRunner, RunEvent } from './agentChats.js'
 import { buildApp } from './app.js'
+import type { Stored } from './agentChatsBase.js'
+import { followState, type MainHost } from './agentMainChat.js'
 
 const tmp: string[] = []
 const mk = () => { const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'mainchat-')); tmp.push(d); return d }
@@ -74,6 +76,13 @@ describe('프로젝트 주 대화', () => {
     expect((await s.ensure()).json()).toEqual({})
     expect((await state('paused')).statusCode).toBe(200)
     expect((await s.chatOf(c.id)).archived).toBe(false)
+    // 완료한 프로젝트의 주 대화를 사용자가 꺼내 쓰면, 정리 때 다시 넣지 않는다
+    await state('done')
+    expect((await s.chatOf(c.id)).archived).toBe(true)
+    expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: false } })).statusCode).toBe(200)
+    await s.app.inject({ method: 'PATCH', url: `/api/researches/${s.rid}`, payload: { fields: ['물리'] } })
+    expect((await s.chatOf(c.id)).archived).toBe(false)
+    await state('active')
     // 손으로 보관한 주 대화는 완료 · 되돌리기를 지나도 보관함에 둔다
     expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: true } })).statusCode).toBe(200)
     await state('done'); await state('active')
@@ -85,5 +94,26 @@ describe('프로젝트 주 대화', () => {
     expect((await s.app.inject({ method: 'PATCH', url: `/api/researches/${s.rid}`, payload: { state: 'done' } })).statusCode).toBe(200)
     expect((await s.ensure()).json()).toEqual({})
     expect(await s.rows()).toEqual([])
+  })
+
+  it('정리 때: 프로젝트 이름을 따르고(사용자가 바꾼 이름은 둠), 등록에서 뺀 프로젝트의 주 대화는 멈추지 않고 보관한다', () => {
+    const chats = new Map<string, Stored>()
+    const mk = (id: string, rid: string, extra: Partial<Stored> = {}) => chats.set(id, { id, rid, main: true, title: 'old', state: 'idle', ...extra } as never)
+    mk('a', 'p1'); mk('b', 'p2', { titleBy: 'user' }); mk('c', 'gone')
+    const archived: string[] = [], saved: string[] = []
+    const h: MainHost = {
+      chats, making: new Set(), must: (id) => chats.get(id)!, touch: () => {}, create: () => { throw new Error('no') },
+      title: (rid) => { if (rid === 'gone') throw new Error('404'); return `프로젝트 ${rid}` },
+      state: (rid) => { if (rid === 'gone') throw new Error('404'); return 'active' },
+      archive: (id, a) => { archived.push(`${id}:${a}`); chats.get(id)!.archived = a; return {} as never }, save: (c) => { saved.push(c.id) },
+    }
+    expect(() => followState(h)).not.toThrow()
+    expect(chats.get('a')!.title).toBe('프로젝트 p1')
+    expect(chats.get('b')!.title).toBe('old')
+    expect(archived).toEqual(['c:true'])
+    // 두 번째 정리는 아무것도 바꾸지 않는다
+    archived.length = 0; saved.length = 0
+    expect(followState(h)).toBe(0)
+    expect(archived).toEqual([])
   })
 })
