@@ -17,5 +17,8 @@ describe('중앙이 길어졌다는 띠', () => {
     expect(showLongBand({ id: 'c', created: new Date(now - LONG_MS - 1).toISOString(), items: [] }, [], now)).toBe(true)
     expect(showLongBand({ id: 'c', created: new Date(now - LONG_MS - 1).toISOString(), items: [] }, ['c'], now)).toBe(false)
     expect(showLongBand({ id: 'd', created: fresh, items: [compact('a'), compact('b')] }, ['c'], now)).toBe(true)
+    // 주 대화는 요약 횟수만: 하루가 넘어도 요약이 적으면 띠 없음
+    expect(showLongBand({ id: 'm', main: true, created: new Date(now - LONG_MS - 1).toISOString(), items: [compact('a')] }, [], now)).toBe(false)
+    expect(showLongBand({ id: 'm', main: true, created: fresh, items: [compact('a'), compact('b')] }, [], now)).toBe(true)
   })
 })

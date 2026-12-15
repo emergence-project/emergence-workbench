@@ -2,9 +2,9 @@
  * 피드백 카드를 여는 · 답하는 길 (12/1, 카드의 일 자체는 agentFeedbackCard.ts). 중앙 대화(agentCentral.ts)와 방(agentRoom.ts) 사이의 한 겹이다:
  * agentCentral.ts가 줄 수 한도에 닿아 있어 MockupChats처럼 따로 둔다
  */
-import type { Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
+import type { CentralFreshDraft, Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
-import { ensureMain, freshMain, followState, MAIN_TASK, openMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
+import { ensureMain, freshMain, freshMainDraft, followState, MAIN_TASK, isOldMain, openMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
 import { rowOf, wireOf } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
@@ -125,23 +125,28 @@ export class FeedbackCardChats extends CentralChats {
   /** 보관 · 꺼내기: 주 대화의 「앱이 보관함」 표시는 지운다 (agentMainChat.ts followState가 그 뒤에 다시 단다) */
   override archive(id: string, archived: boolean): Chat {
     const c = this.chats.get(id)
+    if (c && isOldMain(c) && !archived) throw new WorkbenchError(409, t('옛 주 대화는 보관함에서 꺼내지 않고 읽기만 합니다', 'An earlier main conversation stays in the archive: read it, do not restore it'))
     if (c) unshelve(c)
     const out = super.archive(id, archived), now = this.chats.get(id)
     if (!archived && now && yieldMain(this.mainHost, now)) { this.touch(now); return wireOf(now) } // 새 주 대화가 이미 있으면 꺼낸 것은 보통 대화로
     return out
   }
   openMain(id: string): Chat { return openMain(this.mainHost, id) }
-  freshMain(id: string): Chat { return freshMain(this.mainHost, id) }
+  /** 주 대화 새로 시작 (중앙과 같은 창: 넘길 요약을 고쳐 새 주 대화로) */
+  freshMainDraft(id: string): CentralFreshDraft { return freshMainDraft(this.mainHost, id) }
+  freshMain(id: string, text: string): Chat { return freshMain(this.mainHost, id, text) }
   /** 열어 보지 않은 주 대화에 말이 오면(입력란 · 보내기 카드) 기본 점검을 먼저 시작하고, 그 말은 그 차례에 이어 읽는다 */
   override send(id: string, m: ChatMessageBody, prompt?: string): Chat {
-    if (this.chats.get(id)?.unopened) this.openMain(id)
+    const c = this.chats.get(id)
+    if (c && isOldMain(c)) throw new WorkbenchError(409, t('옛 주 대화는 읽기만 합니다. 지금 주 대화에 말하세요', 'An earlier main conversation is read-only. Talk to the current main conversation'))
+    if (c?.unopened) this.openMain(id)
     return super.send(id, m, prompt)
   }
   /** 프로젝트 진행 상태가 바뀐 뒤 (완료면 주 대화 보관, 되돌리면 꺼냄). rid가 없으면 모든 프로젝트 (정리 때) */
   followState(rid?: string): number { return followState(this.mainHost, rid) }
   private readonly mainMaking = new Set<string>()
   private get mainHost(): MainHost {
-    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', hold: (b) => this.create(b, { hold: true }), send: (id, text, prompt) => this.send(id, { text }, prompt), remove: (id) => this.remove(id), archive: (id, archived) => this.archive(id, archived), save: (c) => { this.write(c); this.deps.notify(rowOf(c)) } }
+    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', hold: (b) => this.create(b, { hold: true }), make: (b, prompt) => this.create(b, {}, prompt), send: (id, text, prompt) => this.send(id, { text }, prompt), remove: (id) => this.remove(id), archive: (id, archived) => this.archive(id, archived), save: (c) => { this.write(c); this.deps.notify(rowOf(c)) } }
   }
 
   /**

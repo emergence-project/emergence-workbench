@@ -447,5 +447,8 @@ export type ChatOutside = z.infer<typeof ChatOutside>
 export const CentralFreshDraft = z.object({ id: z.string(), text: z.string() }).strict()
 /** POST /agent-central/fresh: 사용자가 고친 요약을 첫 말로 새 중앙을 열고, 하위 대화를 옮긴 뒤 옛 중앙(from)을 보관한다. 답은 새 중앙 (ChatOne) */
 export const CentralFreshBody = z.object({ from: z.string().min(1), text: z.string().trim().min(1).max(20000) }).strict()
+/** POST /agent-chats/:id/main-fresh: 사용자가 고친 요약을 첫 말로 새 주 대화를 열고 옛 주 대화(:id)를 보관한다 (GET은 같은 모양의 초안, CentralFreshDraft) */
+export const MainFreshBody = z.object({ text: z.string().trim().min(1).max(20000) }).strict()
+export type MainFreshBody = z.infer<typeof MainFreshBody>
 export type CentralFreshDraft = z.infer<typeof CentralFreshDraft>
 export type CentralFreshBody = z.infer<typeof CentralFreshBody>

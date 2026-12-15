@@ -3,9 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, APP_RID, CENTRAL_RID, type Chat } from './api'
 import { errorOf } from './AgentChatParts'
-import { askConfirm } from './askText'
 import { t } from './i18n'
-import { go } from './router'
 import { qk } from './queries'
 
 /** 지금 묻는 중인 프로젝트 (같은 프로젝트를 빠르게 다시 열어도 한 번만) */
@@ -46,22 +44,3 @@ export function useOpenMain(chat: Chat | undefined) {
   }, [id, client])
 }
 const opened = new Set<string>()
-
-/**
- * 주 대화 새로 시작 (12/15 사용자 「컨텍스트가 차거나 맥락이 이상해지면 새로 시작」): 묻고, 이 주 대화는 보관함에 두고 새 주 대화로 간다.
- * 새 주 대화는 열리면서 기본 점검부터 다시 한다(useOpenMain). 열린 주 대화(이 컴퓨터 · 보관 안 함)만, 아니면 undefined
- */
-export function useFreshMain(chat: Chat, onError: (m: string) => void): (() => void) | undefined {
-  const client = useQueryClient()
-  if (!chat.main || chat.machine || chat.archived) return undefined
-  return () => void (async () => {
-    const ok = await askConfirm({ title: t('주 대화를 새로 시작할까요?', 'Start the main conversation fresh?'), hint: t('이 대화는 보관함에 남고, 새 주 대화가 프로젝트 기본 점검부터 다시 합니다. 남길 것은 프로젝트 기록 · 할 일에 있는지 먼저 보세요.', 'This conversation stays in the archive, and a new main conversation starts again from the basic project check. Make sure what should last is in the project records and to-dos.'), ok: t('새로 시작', 'Start fresh') })
-    if (!ok) return
-    try {
-      const made = await agentChatsApi.freshMain(chat.id)
-      client.setQueryData(qk.agentChat(made.id), made)
-      void client.invalidateQueries({ queryKey: qk.agentChats })
-      go({ page: 'agent', id: made.id })
-    } catch (e) { onError(errorOf(e)) }
-  })()
-}

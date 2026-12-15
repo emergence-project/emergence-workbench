@@ -3,9 +3,10 @@
  * 프로젝트마다 하나, 이름은 프로젝트 이름. 프로젝트를 처음 열 때 앱이 만들고(ensureMain), 첫 지시는 프로젝트 기본 점검이다.
  * 다른 대화를 열거나 대신 답하지 않는다. 저절로 보관하지 않는다(agentCentral.ts tidy). 목록은 「주 대화」 묶음에 고정(AgentChatList.tsx)
  */
-import { APP_RID, CENTRAL_RID, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, type CentralFreshDraft, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
 import type { ProjectState } from '@rw/core/contract/research'
 import { LIVE, wireOf, type Stored } from './agentChatsBase.js'
+import { mainDraft } from './mainFresh.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -22,6 +23,8 @@ export interface MainHost {
   state(rid: string): ProjectState
   /** 만들어만 둔다 (에이전트를 돌리지 않는다) */
   hold(b: NewChatBody): Chat
+  /** 만들고 바로 돌린다 (prompt = 에이전트가 받는 첫 지시) */
+  make(b: NewChatBody, prompt: string): Chat
   send(id: string, text: string, prompt: string): Chat
   remove(id: string): void
   /** 보관함에 넣기 · 꺼내기 (사용자가 누른 것과 같은 길: 세션 닫기 · 요약) */
@@ -33,15 +36,23 @@ export interface MainHost {
 /** 주 대화가 처음 받는 말 (화면에 보이는 것) */
 const MAIN_TEXT = '이 프로젝트의 주 대화입니다. 프로젝트 기본 점검부터 해 주세요.'
 /** 주 대화의 첫 지시 (에이전트에게): 기본 점검. 고치는 것은 보통 대화처럼 허락을 거친다 */
+const MAIN_ROLE = 'You are this project\'s main conversation: responsible for managing this project, as the central conversation manages the app (setup, basic upkeep, checking how the other conversations of this project are doing).'
+const MAIN_RULES = [
+  'Keep durable facts in the project files (records, to-dos, decisions), not only in this conversation: archiving this conversation must lose nothing.',
+  'You do not open, answer for, or change other conversations. Do not decide research directions or topic value; the user does.',
+]
 export const MAIN_TASK = [
-  'You are this project\'s main conversation: responsible for managing this project, as the central conversation manages the app (setup, basic upkeep, checking how the other conversations of this project are doing).',
+  MAIN_ROLE,
   'First run a basic check of the project and report it in Korean:',
   '1. Read the project status (project_status).',
   '2. Check the workbench folder against the repository format: workbench/research.yaml, topics/<topic>/topic.yaml, tasks/, decisions/. List what is missing or broken.',
   '3. Propose fixes, most useful first. Make only the fixes the user approves.',
-  'Keep durable facts in the project files (records, to-dos, decisions), not only in this conversation: archiving this conversation must lose nothing.',
-  'You do not open, answer for, or change other conversations. Do not decide research directions or topic value; the user does.',
+  ...MAIN_RULES,
 ].join('\n')
+/** 새로 시작한 주 대화의 첫 지시: 기본 점검 대신 사용자가 고친 요약을 이어 받는다 (중앙 새로 시작과 같은 길) */
+const freshTask = (text: string): string => [MAIN_ROLE,
+  'The user started this main conversation fresh. Below is what carries over from the previous main conversation; the user may have edited it. Read the project status (project_status) first, then continue from it. Reply in Korean.',
+  ...MAIN_RULES, '', text].join('\n')
 
 /** 프로젝트의 주 대화로 정하거나 푼다. 같은 프로젝트의 다른 주 대화는 풀고, 이름은 프로젝트 이름으로 바꾼다 */
 export function setMain(h: MainHost, id: string, main: boolean): Chat {
@@ -79,25 +90,40 @@ export function ensureMain(h: MainHost, rid: string): Chat | undefined {
   } finally { h.making.delete(rid) }
 }
 
-/**
- * 주 대화 새로 시작 (12/15 사용자): 이 주 대화는 보관함에 두고(주 대화 표시는 풂: 꺼내도 보통 대화) 새 주 대화를 만든다.
- * 새 주 대화는 열 때 기본 점검부터 다시 한다. 남길 것은 프로젝트 파일에 있으니(대화를 보관해도 잃지 않게) 요약을 넘기지 않는다.
- * 일하는 중 · 답을 기다리는 중 · 뒤에서 명령이 도는 중 · 아직 열지 않은 주 대화는 거절한다
- */
-export function freshMain(h: MainHost, id: string): Chat {
+/** 새로 시작할 수 있는 주 대화: 열린 · 이 컴퓨터의 · 연 적 있는 · 차례가 끝난 주 대화, 프로젝트가 완료 · 등록에서 빠지지 않았을 때 */
+function freshable(h: MainHost, id: string): Stored {
   const c = h.must(id)
   if (!c.main || c.machine || c.archived) throw new WorkbenchError(409, t('열린 주 대화만 새로 시작합니다', 'Only an open main conversation can start fresh'))
   if (LIVE.has(c.state) || (c.live && (c.tasks ?? 0) > 0)) throw new WorkbenchError(409, t('주 대화가 일하는 중이거나 답을 기다립니다. 차례가 끝난 뒤 새로 시작하세요', 'The main conversation is working or waiting for an answer. Start fresh after the turn'))
   if (c.unopened) throw new WorkbenchError(409, t('아직 열지 않은 주 대화입니다', 'This main conversation has not been opened yet'))
   if (stateOf(h, c.rid) === 'done') throw new WorkbenchError(409, t('완료한 프로젝트라 새 주 대화를 만들지 않습니다. 진행으로 바꾼 뒤 하세요', 'The project is done, so no new main conversation is made. Set it back to active first'))
+  return c
+}
+
+/** 주 대화 새로 시작의 넘길 요약 초안 (중앙과 같은 창, 12/15 사용자 「중앙 대화와 동일하게」): 앱이 가진 자료로 모은다(mainFresh.ts) */
+export function freshMainDraft(h: MainHost, id: string): CentralFreshDraft {
+  const c = freshable(h, id)
+  return { id: c.id, text: mainDraft(c, [...h.chats.values()]) }
+}
+
+/**
+ * 주 대화 새로 시작 (12/15 사용자 「컨텍스트가 차거나 맥락이 이상해지면 새로 시작」, 「중앙 대화와 동일하게」):
+ * 사용자가 고친 요약을 첫 말로 새 주 대화를 열고(같은 모델 · 계정은 직접 골랐을 때만 잇는다), 옛 주 대화는 보관함에 물러난 것으로 둔다(retired: 읽기만, 꺼내지 않음)
+ */
+export function freshMain(h: MainHost, id: string, text: string): Chat {
+  const c = freshable(h, id)
   h.archive(id, true)
   const old = h.must(id)
   delete old.main
   h.save(old)
-  const made = ensureMain(h, c.rid)
-  if (!made) throw new WorkbenchError(409, t('새 주 대화를 만들지 못했습니다 (완료한 프로젝트이거나 만드는 중)', 'Could not make a new main conversation (the project is done or one is being made)'))
-  return made
+  const made = h.make({ rid: c.rid, text, title: h.title(c.rid).slice(0, 60), ...(old.modelBy === 'pick' && { model: old.model, effort: old.effort }), ...(old.accountBy === 'pick' && old.account && { account: old.account }) }, freshTask(text))
+  old.retired = made.id
+  h.save(old)
+  return setMain(h, made.id, true)
 }
+
+/** 새로 시작으로 물러난 옛 주 대화 (중앙의 retired와 같은 표시): 읽기만, 꺼내지 않는다 */
+export const isOldMain = (c: Stored): boolean => !!c.retired && c.rid !== CENTRAL_RID
 
 /** 보관함에서 꺼낸 주 대화: 그 프로젝트에 이미 열린 주 대화가 있으면(지운 뒤 · 보관한 뒤 새로 생긴 것) 꺼낸 쪽은 보통 대화가 된다. 표시를 풀었으면 true */
 export function yieldMain(h: MainHost, c: Stored): boolean {
