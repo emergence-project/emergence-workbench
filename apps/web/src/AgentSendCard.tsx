@@ -52,12 +52,13 @@ function Preview({ rid, title, text, to, onTo }: { rid: string; title: string; t
   const chats = useReceivers(rid)
   return (
     <AskBox label={t('받을 곳', 'To')} ui="보낼 곳과 글">
-      <div className="hp-row ac-proj-row"><ProjectMain id={rid} title={r?.title ?? title} path={r?.path} kind={r?.kind ?? 'research'} /></div>
+      {/* 받을 대화 고르기는 프로젝트 줄 오른쪽 (12/15 사용자 그림 코멘트) */}
+      <div className="ac-send-head"><div className="hp-row ac-proj-row"><ProjectMain id={rid} title={r?.title ?? title} path={r?.path} kind={r?.kind ?? 'research'} /></div>
       <label className="ac-send-to"><span className="muted">{t('받을 대화', 'Conversation')}</span>
         <Select value={to} data-ui="받을 대화" onChange={(e) => onTo(e.target.value)}>
           <option value="">{t('새 대화', 'New conversation')}</option>
           {chats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-        </Select></label>
+        </Select></label></div>
       <div className="ac-send-text" data-ui="보낼 글"><MemoText text={text} /></div>
     </AskBox>
   )
