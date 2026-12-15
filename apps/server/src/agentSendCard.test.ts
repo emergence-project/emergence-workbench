@@ -1,0 +1,97 @@
+// 프로젝트로 보내기 (12/15 사용자 결정): 중앙의 project_send는 카드를 열 뿐이고, 사용자가 「보내기」를 눌러야 그 프로젝트의 새 대화가 글을 받는다.
+// 화면에서 고른 글을 바로 보내는 길도 같은 첫 지시로 연다. 기록은 받은 대화가 만든다(첫 지시에 적힘)
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
+import type { AgentRunner, RunEvent } from './agentChats.js'
+import { sendCardNote, sendTitle } from './agentSendCard.js'
+import { buildApp } from './app.js'
+
+const tmp: string[] = []
+const mk = () => { const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'sendcard-')); tmp.push(d); return d }
+const apps: ReturnType<typeof buildApp>[] = []
+afterEach(async () => {
+  for (const a of apps.splice(0)) await a.close()
+  for (const d of tmp.splice(0)) fs.rmSync(d, { recursive: true, force: true })
+})
+const runner: AgentRunner = async function* (): AsyncIterable<RunEvent> {
+  yield { type: 'session', id: 's1' }
+  yield { type: 'text', text: 'ok' }
+  yield { type: 'result', ok: true }
+}
+type Card = Extract<ChatItem, { kind: 'send' }>
+
+async function setup() {
+  const root = mk()
+  const app = buildApp({ configDir: path.join(root, 'config'), agentRunner: runner })
+  apps.push(app)
+  const chatOf = async (id: string): Promise<Chat> => (await app.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat
+  const talked = await app.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '안녕' } })
+  expect(talked.statusCode, talked.body).toBe(200)
+  const central = talked.json().chat.id as string
+  await vi.waitFor(async () => expect((await chatOf(central)).state).toBe('idle'))
+  const made = await app.inject({ method: 'POST', url: '/api/researches/new', payload: { title: 'NQS', parent: root } })
+  expect(made.statusCode, made.body).toBe(200)
+  const rid = made.json().id as string
+  const offer = (payload: Record<string, unknown>) => app.inject({ method: 'POST', url: '/api/agent-central/send/add', payload })
+  const answer = (payload: Record<string, unknown>, headers?: Record<string, string>) => app.inject({ method: 'POST', url: `/api/agent-chats/${central}/send-card`, payload, ...(headers && { headers }) })
+  const cards = async (): Promise<Card[]> => (await chatOf(central)).items.filter((it): it is Card => it.kind === 'send')
+  return { root, app, central, rid, chatOf, offer, answer, cards }
+}
+
+describe('프로젝트로 보내기', () => {
+  it('project_send는 카드를 열 뿐 아무것도 보내지 않고, 대화는 사용자 차례로 보인다. 없는 프로젝트는 거절한다', async () => {
+    const s = await setup()
+    expect((await s.offer({ project: 'no-such', text: '추천 논문 목록' })).statusCode).toBe(404)
+    const r = await s.offer({ project: s.rid, text: '추천 논문 목록\n- 2301.01234', why: 'NQS 프로젝트의 읽을거리' })
+    expect(r.statusCode, r.body).toBe(200)
+    expect((await s.offer({ project: s.rid, text: '추천 논문 목록\n- 2301.01234' })).json().card).toBe(r.json().card)
+    const [card, ...more] = await s.cards()
+    expect(more).toEqual([])
+    expect(card).toMatchObject({ send: { rid: s.rid, title: 'NQS', text: '추천 논문 목록\n- 2301.01234', why: 'NQS 프로젝트의 읽을거리' } })
+    const list = (await s.app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats as { id: string; rid: string }[]
+    expect(list.filter((c) => c.rid === s.rid)).toEqual([])
+    expect(list.find((c) => c.id === s.central)).toMatchObject({ asks: true, waiting: { kind: 'question', text: '프로젝트로 보낼까요? · NQS · 추천 논문 목록' } })
+  })
+
+  it('에이전트 도구로는 답하지도 바로 보내지도 못하고, 보내지 않기는 아무것도 열지 않는다', async () => {
+    const s = await setup()
+    const card = (await s.offer({ project: s.rid, text: '메모' })).json().card
+    expect((await s.answer({ card, answer: 'send' }, { 'x-rw-agent': 'claude' })).statusCode).toBe(403)
+    expect((await s.app.inject({ method: 'POST', url: '/api/agent-chats/send-to-project', payload: { rid: s.rid, text: '메모' }, headers: { 'x-rw-agent': 'claude' } })).statusCode).toBe(403)
+    expect((await s.answer({ card, answer: 'drop' })).statusCode).toBe(200)
+    expect((await s.cards())[0]).toMatchObject({ answer: 'dropped' })
+    expect((await s.answer({ card, answer: 'drop' })).statusCode).toBe(409)
+  })
+
+  it('보내면 그 프로젝트의 새 대화가 글을 첫 지시로 받고, 기록은 받은 대화가 한다고 적힌다. 고쳐 보내면 고친 글이 간다', async () => {
+    const s = await setup()
+    const card = (await s.offer({ project: s.rid, text: '처음 글' })).json().card
+    const r = await s.answer({ card, answer: 'send', edit: { rid: s.rid, text: '고친 글\n둘째 줄' } })
+    expect(r.statusCode, r.body).toBe(200)
+    const got = (await s.cards())[0]!
+    expect(got).toMatchObject({ answer: 'sent', edited: true, send: { text: '고친 글\n둘째 줄' } })
+    const kid = await s.chatOf(got.kid!)
+    expect(kid.rid).toBe(s.rid)
+    expect(kid.title).toBe('고친 글')
+    const first = JSON.stringify(kid.items)
+    expect(first).toContain('고친 글')
+    expect(first).toContain('record it yourself')
+    const told = new Set<string>()
+    expect(sendCardNote([got], told, 0)).toContain(`the user sent it to "NQS" after editing; the app opened the project conversation ${got.kid}`)
+    expect(sendCardNote([got], told, 0)).toBe('')
+  })
+
+  it('화면에서 고른 글을 바로 보내면 어느 대화에서 왔는지 함께 넘긴다', async () => {
+    const s = await setup()
+    const r = await s.app.inject({ method: 'POST', url: '/api/agent-chats/send-to-project', payload: { rid: s.rid, text: '> 고른 답의 글', from: s.central } })
+    expect(r.statusCode, r.body).toBe(200)
+    const kid = await s.chatOf(r.json().kid)
+    expect(kid.rid).toBe(s.rid)
+    expect(JSON.stringify(kid.items)).toContain('from the conversation')
+    expect(sendTitle('> 고른 답의 글')).toBe('고른 답의 글')
+    expect((await s.app.inject({ method: 'POST', url: '/api/agent-chats/send-to-project', payload: { rid: 'no-such', text: 'x' } })).statusCode).toBe(404)
+  })
+})

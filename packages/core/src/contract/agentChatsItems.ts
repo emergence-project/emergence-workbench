@@ -135,6 +135,9 @@ export type FeedbackCardText = z.infer<typeof FeedbackCardText>
 /** 프로젝트 제안 카드의 글 (12/14 피드백 14:38): 제목 · 만들 곳(그 안에 제목 이름의 폴더) · 목표 한 문장(선택). 끝난 조건은 두지 않는다 (12/15 사용자 「연구는 끝을 정해 두지 않는다」) */
 export const ProjectCardText = z.object({ title: z.string(), parent: z.string(), goal: z.string().optional() }).strict()
 export type ProjectCardText = z.infer<typeof ProjectCardText>
+/** 프로젝트로 보내기 카드의 글 (12/15 사용자 결정): 받을 프로젝트(rid · 그때의 이름)와 넘길 글, 왜 넘기는지 한 줄 */
+export const SendCardText = z.object({ rid: z.string(), title: z.string(), text: z.string(), why: z.string().optional() }).strict()
+export type SendCardText = z.infer<typeof SendCardText>
 
 export const ChatItem = z.discriminatedUnion('kind', [
   /**
@@ -174,6 +177,12 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * made = 만들기(rid = 만든 프로젝트, kid = 이어서 연 프로젝트 대화, edited = 고쳐서 만듦), dropped = 만들지 않기, withdrawn = 중앙이 거둠
    */
   z.object({ kind: z.literal('project'), at: z.string(), id: z.string(), proj: ProjectCardText, answer: z.enum(['made', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), rid: z.string().optional(), kid: z.string().optional(), edited: z.boolean().optional() }).strict(),
+  /**
+   * 프로젝트로 보내기 카드 (12/15 사용자 결정, 서버 agentSendCard.ts): 중앙이 project_send로 연다. 사용자만 답한다.
+   * 대화에서 나온 일이 다른 프로젝트의 것이면 그 프로젝트의 새 대화로 넘긴다. 기록이 필요하면 받은 대화가 만든다(보내는 쪽은 넘기기만).
+   * sent = 보냄(kid = 연 프로젝트 대화, edited = 고쳐서 보냄), dropped = 보내지 않기, withdrawn = 중앙이 거둠
+   */
+  z.object({ kind: z.literal('send'), at: z.string(), id: z.string(), send: SendCardText, answer: z.enum(['sent', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), kid: z.string().optional(), edited: z.boolean().optional() }).strict(),
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**

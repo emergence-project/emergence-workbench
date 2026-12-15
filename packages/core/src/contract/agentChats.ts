@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
 export * from './agentChatsItems.js'
-import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText } from './agentChatsItems.js'
+import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
 
 /** 붙여 넣은 그림 (base64, 한 장 5MB까지). name은 파일 이름으로 보낸 지시의 칩에 보인다 */
@@ -70,6 +70,16 @@ export const ProjectCardAskBody = z.object({ title: z.string().trim().min(1).max
 export const ProjectCardAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['made', 'drop']), rid: z.string().optional(), edit: ProjectCardText.optional() }).strict()
 export type ProjectCardAskBody = z.infer<typeof ProjectCardAskBody>
 export type ProjectCardAnswerBody = z.infer<typeof ProjectCardAnswerBody>
+/** project_send (12/15): 중앙이 프로젝트로 보내기 카드를 연다. project = 받을 프로젝트 id */
+export const SendCardAskBody = z.object({ project: z.string().trim().min(1), text: z.string().trim().min(1).max(4000), why: z.string().trim().max(200).optional() }).strict()
+export const SendCardAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['send', 'drop']), edit: SendCardText.pick({ rid: true, text: true }).optional() }).strict()
+/** 화면에서 바로 보내기 (답의 글을 골라 「프로젝트로」): from = 글을 고른 대화 */
+export const SendToProjectBody = z.object({ rid: z.string().min(1), text: z.string().trim().min(1).max(4000), from: z.string().optional() }).strict()
+export const SendToProjectDone = z.object({ kid: z.string() }).strict()
+export type SendCardAskBody = z.infer<typeof SendCardAskBody>
+export type SendCardAnswerBody = z.infer<typeof SendCardAnswerBody>
+export type SendToProjectBody = z.infer<typeof SendToProjectBody>
+export type SendToProjectDone = z.infer<typeof SendToProjectDone>
 export type FeedbackCardAnswerBody = z.infer<typeof FeedbackCardAnswerBody>
 /**
  * POST /agent-chats/:id/mockup: 대화가 시안 카드를 연다 (mockup_ask, 11/30 사용자 결정 「시안 승인은 사용자만」).
