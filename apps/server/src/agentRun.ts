@@ -23,6 +23,8 @@ export interface RunInput {
   skillsRepo?: string
   /** 읽어도 묻지 않는 폴더 (공용 라이브러리) */
   extraDirs: string[]
+  /** 앱 전용 캐시 폴더 (agentCache.ts): 격리가 쓰기를 여는 곳. 환경 변수는 env 에 이미 들었다 */
+  cacheDir?: string
   /** 대화를 열 때 주는 짧은 안내 (범위 · 단계 · 다른 대화가 잡은 파일) */
   brief: string
   write: ChatWrite

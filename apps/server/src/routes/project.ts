@@ -17,6 +17,7 @@ import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 import { LIBRARY_RID } from '@rw/core'
 import { libraryStatus } from '../libraryStatus.js'
+import { agentCheckReport } from '../agentCheckReport.js'
 
 export function registerProject(app: FastifyInstance, ctx: RouteContext): void {
   const { wbOf, registry } = ctx
@@ -61,6 +62,11 @@ export function registerProject(app: FastifyInstance, ctx: RouteContext): void {
       return { markdown: part }
     }
     return { markdown: view === 'summary' ? statusSummary(full, t('절 하나만 받기: MCP project_status에 section: "<절 이름>", 또는 GET …/agent-status?section=<절 이름>', 'One section: MCP project_status with section: "<name>", or GET …/agent-status?section=<name>')) : full }
+  })
+  /** 연구 저장소 검사 (pnpm agent:check 와 같은 것, MCP project_check): 격리 안의 대화가 셸로 돌리지 못해 앱 서버가 돌린다 (12/15). 파일은 고치지 않는다 */
+  app.get<{ Params: { rid: string }; Querystring: { base?: string } }>('/api/researches/:rid/agent-check', replies(C.AgentStatusPreview), async (req): Promise<C.AgentStatusPreview> => {
+    const wb = wbOf(req.params.rid)
+    return { markdown: agentCheckReport(wb, { ...(req.query.base && { base: req.query.base }), rulesText: commonRules(registry.configDir)?.text }) }
   })
   /** 이 연구 저장소의 에이전트 규칙: 맨 위 AGENTS.md · CLAUDE.md (MCP rules 도구가 모아 준다) */
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/agent-rules', replies(C.AgentRules), async (req): Promise<C.AgentRules> => {

@@ -99,8 +99,9 @@ describe('허락 규칙', () => {
     expect(v).toMatchObject({ kind: 'ask', key: 'Read:/etc/passwd' })
     expect(judge(ctx(), 'Read', { file_path: '/r/proj-other/a.md' }).kind).toBe('ask')
   })
-  it('파일을 바로 쓰는 도구는 막는다', () => {
-    for (const t of ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']) expect(judge(ctx(), t, { file_path: `${repo}/a.md` }).kind).toBe('deny')
+  it('파일을 바로 쓰는 도구: 작업 폴더 안 코드는 쓰고, 노트 · workbench/ 는 막는다 (12/15, agentResearchWrite.test.ts)', () => {
+    for (const t of ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']) expect(judge(ctx(), t, { file_path: `${repo}/code/a.py` })).toEqual({ kind: 'allow', claim: 'code/a.py' })
+    for (const t of ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']) expect(judge(ctx(), t, { file_path: `${repo}/workbench/notes/x/note.md` }).kind).toBe('deny')
   })
   it('앱 MCP: 읽기는 두고, 고치기는 단계 · 프로젝트 · 범위 · 잡은 파일을 본다', () => {
     expect(judge(ctx(), `${W}read_note`, { project: 'other' }).kind).toBe('allow')
