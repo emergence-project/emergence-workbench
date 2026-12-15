@@ -1789,5 +1789,9 @@
   "질문 넘기기": "Question pager",
   "오래된 대화 고르기": "Pick old conversations",
   "터미널 다른 컴퓨터 안내": "Terminal elsewhere notice",
-  "터미널 출력 읽기": "Read the terminal"
+  "터미널 출력 읽기": "Read the terminal",
+  "만든 프로젝트 보기": "See the created project",
+  "프로젝트 대화 열기": "Open the project conversation",
+  "프로젝트 카드 수정 취소": "Cancel editing the project card",
+  "고친 프로젝트 만들기": "Create the edited project"
 }

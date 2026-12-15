@@ -132,6 +132,9 @@ export type MockupCard = z.infer<typeof MockupCard>
 export const FEEDBACK_CARD_KINDS = ['수정', '질문', '제안'] as const
 export const FeedbackCardText = z.object({ kind: z.enum(FEEDBACK_CARD_KINDS), target: z.string(), text: z.string() }).strict()
 export type FeedbackCardText = z.infer<typeof FeedbackCardText>
+/** 프로젝트 제안 카드의 글 (12/14 피드백 14:38): 제목 · 만들 곳(그 안에 제목 이름의 폴더) · 목표 한 문장(선택). 끝난 조건은 두지 않는다 (12/15 사용자 「연구는 끝을 정해 두지 않는다」) */
+export const ProjectCardText = z.object({ title: z.string(), parent: z.string(), goal: z.string().optional() }).strict()
+export type ProjectCardText = z.infer<typeof ProjectCardText>
 
 export const ChatItem = z.discriminatedUnion('kind', [
   /**
@@ -166,6 +169,11 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * answer가 없으면 기다리는 중이고 피드백 파일에는 아무것도 없다. filed = 사용자가 「올리기」를 누름(key = 올라간 항목의 키, edited = 고쳐서 올림, fb는 올라간 글), dropped = 올리지 않음
    */
   z.object({ kind: z.literal('feedback'), at: z.string(), id: z.string(), fb: FeedbackCardText, answer: z.enum(['filed', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), key: z.string().optional(), edited: z.boolean().optional(), revised: z.boolean().optional() }).strict(),
+  /**
+   * 프로젝트 제안 카드 (12/14 피드백 14:38, 서버 agentProjectCard.ts): 중앙이 project_propose로 연다. 사용자만 답한다.
+   * made = 만들기(rid = 만든 프로젝트, kid = 이어서 연 프로젝트 대화, edited = 고쳐서 만듦), dropped = 만들지 않기, withdrawn = 중앙이 거둠
+   */
+  z.object({ kind: z.literal('project'), at: z.string(), id: z.string(), proj: ProjectCardText, answer: z.enum(['made', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), rid: z.string().optional(), kid: z.string().optional(), edited: z.boolean().optional() }).strict(),
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**
