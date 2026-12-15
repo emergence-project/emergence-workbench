@@ -41,7 +41,7 @@ export function ChatsLine({ on }: { on: boolean }) {
         <span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.list}</span><span className="label">{t('대화 목록', 'Conversations')}</span>
         {n > 0 && <span className="acp-line-n" data-ui="보관 수" title={t(`보관한 대화 ${n}개`, `${plural(n, 'archived conversation')}`)}>{t(`보관 ${n}`, `Archived ${n}`)}</span>}
       </span>
-      <span className="ac-line-meta">{t('모든 대화 보기 · 여러 개 보관 · 지우기', 'See every conversation, archive or delete several')}</span>
+      <span className="ac-line-meta">{t('모든 대화 보기 · 여러 개 보관 · 삭제', 'See every conversation, archive or delete several')}</span>
     </button>
   )
 }
