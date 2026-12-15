@@ -62,7 +62,7 @@ describe('프로젝트 주 대화', () => {
     expect((await s.rows()).filter((x) => x.main)).toHaveLength(1)
   })
 
-  it('다른 대화를 주 대화로 정하면 이름이 프로젝트 이름이 되고 옛 주 대화는 풀린다. 보관해도 다시 만들지 않는다', async () => {
+  it('다른 대화를 주 대화로 정하면 이름이 프로젝트 이름이 되고 옛 주 대화는 풀린다. 보관하면 열 때 새로 만든다', async () => {
     const s = await setup()
     const first = (await s.ensure()).json().chat as Chat
     await vi.waitFor(async () => expect((await s.chatOf(first.id)).state).toBe('idle'))
@@ -73,8 +73,9 @@ describe('프로젝트 주 대화', () => {
     expect(set.json().chat).toMatchObject({ title: 'NQS 연구', main: true })
     // 열어 보지도 않은 옛 주 대화는 빈 대화로 남기지 않고 지운다
     expect((await s.app.inject({ method: 'GET', url: `/api/agent-chats/${first.id}` })).statusCode).toBe(404)
+    // 보관하면 다음에 열 때 새 주 대화를 만든다 (12/15 사용자 「지우면 다시 만들 수 있어야」)
     expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${other.id}/archive`, payload: { archived: true } })).statusCode).toBe(200)
-    expect((await s.ensure()).json()).toEqual({})
+    expect((await s.ensure()).json().chat).toMatchObject({ main: true })
   })
 
   it('프로젝트를 완료로 바꾸면 주 대화를 보관하고, 진행으로 되돌리면 꺼낸다. 완료한 프로젝트에는 새로 만들지 않는다. 손으로 보관한 것은 꺼내지 않는다', async () => {
@@ -126,5 +127,37 @@ describe('프로젝트 주 대화', () => {
     archived.length = 0; saved.length = 0
     expect(followState(h)).toBe(0)
     expect(archived).toEqual([])
+  })
+
+  it('새로 시작: 옛 주 대화는 보관(표시 풂)하고 새 주 대화를 만든다. 보관 · 지우기 뒤에는 열 때 새로 만들고, 꺼낸 옛 것은 보통 대화가 된다', async () => {
+    const s = await setup()
+    const fresh = (id: string, headers?: Record<string, string>) => s.app.inject({ method: 'POST', url: `/api/agent-chats/${id}/main-fresh`, payload: {}, ...(headers && { headers }) })
+    const open = (id: string) => s.app.inject({ method: 'POST', url: `/api/agent-chats/${id}/open-main`, payload: {} })
+    const a = (await s.ensure()).json().chat as Chat
+    expect((await fresh(a.id)).statusCode).toBe(409) // 아직 열지 않음
+    await open(a.id)
+    await vi.waitFor(async () => expect((await s.chatOf(a.id)).state).toBe('idle'))
+    expect((await fresh(a.id, { 'x-rw-agent': 'claude' })).statusCode).toBe(403)
+    const r = await fresh(a.id)
+    expect(r.statusCode, r.body).toBe(200)
+    const b = r.json().chat as Chat
+    expect(b).toMatchObject({ rid: s.rid, main: true, unopened: true, title: 'NQS 연구' })
+    expect(await s.chatOf(a.id)).toMatchObject({ archived: true })
+    expect((await s.chatOf(a.id)).main).toBeUndefined()
+    expect((await fresh(a.id)).statusCode).toBe(409) // 두 번 눌러도 하나만
+    // 보관하면 다음에 열 때 새로 만든다. 옛 주 대화를 꺼내면 새 것이 있으니 보통 대화가 된다
+    await open(b.id) // 열지 않은 채 보관한 빈 주 대화는 새 주 대화가 생길 때 지운다: 열어 둔 것으로 본다
+    await vi.waitFor(async () => expect((await s.chatOf(b.id)).state).toBe('idle'))
+    expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${b.id}/archive`, payload: { archived: true } })).statusCode).toBe(200)
+    const c = (await s.ensure()).json().chat as Chat
+    expect(c.id).not.toBe(b.id)
+    const back = await s.app.inject({ method: 'POST', url: `/api/agent-chats/${b.id}/archive`, payload: { archived: false } })
+    expect(back.statusCode, back.body).toBe(200)
+    expect(back.json().chat.main).toBeUndefined()
+    expect((await s.rows()).filter((x) => x.main && !x.archived).map((x) => x.id)).toEqual([c.id])
+    // 지워도 다음에 열 때 새로 만든다
+    await s.app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: true } })
+    expect((await s.app.inject({ method: 'DELETE', url: `/api/agent-chats/${c.id}` })).statusCode).toBeLessThan(300)
+    expect((await s.ensure()).json().chat).toMatchObject({ main: true })
   })
 })

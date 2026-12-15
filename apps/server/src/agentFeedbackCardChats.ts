@@ -4,7 +4,7 @@
  */
 import type { Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
-import { ensureMain, followState, MAIN_TASK, openMain, setMain, unshelve, type MainHost } from './agentMainChat.js'
+import { ensureMain, freshMain, followState, MAIN_TASK, openMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
 import { rowOf, wireOf } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
@@ -126,9 +126,12 @@ export class FeedbackCardChats extends CentralChats {
   override archive(id: string, archived: boolean): Chat {
     const c = this.chats.get(id)
     if (c) unshelve(c)
-    return super.archive(id, archived)
+    const out = super.archive(id, archived), now = this.chats.get(id)
+    if (!archived && now && yieldMain(this.mainHost, now)) { this.touch(now); return wireOf(now) } // 새 주 대화가 이미 있으면 꺼낸 것은 보통 대화로
+    return out
   }
   openMain(id: string): Chat { return openMain(this.mainHost, id) }
+  freshMain(id: string): Chat { return freshMain(this.mainHost, id) }
   /** 열어 보지 않은 주 대화에 말이 오면(입력란 · 보내기 카드) 기본 점검을 먼저 시작하고, 그 말은 그 차례에 이어 읽는다 */
   override send(id: string, m: ChatMessageBody, prompt?: string): Chat {
     if (this.chats.get(id)?.unopened) this.openMain(id)
