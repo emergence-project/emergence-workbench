@@ -2,7 +2,7 @@
 import { enc, json, req, send } from './http'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
-import type { AgentKind, AskAnswer, Chat, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText } from '@rw/core/contract/agentChats'
+import type { AgentKind, AskAnswer, Chat, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
 export type { AgentKind, Reviewer, CentralKid, ChatJob, ContextBreakdown, ContextKey, ContextPart, ContextEntry, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 
 /** 앱 고치기 대화의 rid (계약의 APP_RID와 같은 값. 값을 가져오면 화면 번들에 zod가 들어가서 여기 다시 적는다) */
@@ -78,6 +78,10 @@ export const agentChatsApi = {
   rename: (id: string, title: string) => req(`${base}/${enc(id)}/title`, send('POST', { title })).then(one),
   /** 기록으로 남기기: 대화에서 기록 초안 (10/28) */
   recordDraft: (id: string, place: string) => req(`${base}/${enc(id)}/record-draft`, send('POST', { place })).then((r) => json<RecordDraft>(r)),
+  /** 프로젝트의 주 대화로 정하거나 푼다 */
+  /** 프로젝트를 처음 열 때: 주 대화가 없으면 만든다 */
+  ensureMain: (rid: string) => req(`${base}/main`, send('POST', { rid })).then((r) => json<MainEnsured>(r)),
+  setMain: (id: string, main: boolean) => req(`${base}/${enc(id)}/main`, send('POST', { main })).then(one),
   archive: (id: string, archived: boolean) => req(`${base}/${enc(id)}/archive`, send('POST', { archived })).then(one),
   stop: (id: string) => req(`${base}/${enc(id)}/stop`, send('POST', {})).then(one),
   /** 백그라운드 일 하나만 멈추기 (작업 현황 「백그라운드」 줄의 ×) */

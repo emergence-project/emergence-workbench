@@ -1,0 +1,66 @@
+// 프로젝트의 주 대화 (12/15 사용자): 프로젝트를 처음 열면 앱이 프로젝트 이름으로 하나 만들고(기본 점검 지시), 프로젝트마다 하나만 두며, 저절로 보관하지 않는다
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Chat, ChatRow } from '@rw/core/contract/agentChats'
+import type { AgentRunner, RunEvent } from './agentChats.js'
+import { buildApp } from './app.js'
+
+const tmp: string[] = []
+const mk = () => { const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'mainchat-')); tmp.push(d); return d }
+const apps: ReturnType<typeof buildApp>[] = []
+afterEach(async () => {
+  for (const a of apps.splice(0)) await a.close()
+  for (const d of tmp.splice(0)) fs.rmSync(d, { recursive: true, force: true })
+})
+const prompts: string[] = []
+const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
+  prompts.push(input.prompt)
+  yield { type: 'session', id: 's1' }
+  yield { type: 'text', text: 'ok' }
+  yield { type: 'result', ok: true }
+}
+
+async function setup() {
+  const root = mk()
+  const app = buildApp({ configDir: path.join(root, 'config'), agentRunner: runner })
+  apps.push(app)
+  const made = await app.inject({ method: 'POST', url: '/api/researches/new', payload: { title: 'NQS 연구', parent: root } })
+  expect(made.statusCode, made.body).toBe(200)
+  const rid = made.json().id as string
+  const ensure = (headers?: Record<string, string>) => app.inject({ method: 'POST', url: '/api/agent-chats/main', payload: { rid }, ...(headers && { headers }) })
+  const chatOf = async (id: string): Promise<Chat> => (await app.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat
+  const rows = async (): Promise<ChatRow[]> => (await app.inject({ method: 'GET', url: `/api/agent-chats?rid=${rid}` })).json().chats
+  return { app, rid, ensure, chatOf, rows }
+}
+
+describe('프로젝트 주 대화', () => {
+  it('처음 열면 프로젝트 이름으로 하나 만들고 기본 점검을 지시한다. 다시 열면 만들지 않는다. 에이전트는 만들지 못한다', async () => {
+    const s = await setup()
+    expect((await s.ensure({ 'x-rw-agent': 'claude' })).statusCode).toBe(403)
+    const r = await s.ensure()
+    expect(r.statusCode, r.body).toBe(200)
+    const c = r.json().chat as Chat
+    expect(c).toMatchObject({ rid: s.rid, title: 'NQS 연구', main: true })
+    await vi.waitFor(async () => expect((await s.chatOf(c.id)).state).toBe('idle'))
+    expect(prompts.at(-1)).toContain('responsible for managing this project')
+    expect(prompts.at(-1)).toContain('topic.yaml')
+    expect((await s.ensure()).json()).toEqual({})
+    expect((await s.rows()).filter((x) => x.main)).toHaveLength(1)
+  })
+
+  it('다른 대화를 주 대화로 정하면 이름이 프로젝트 이름이 되고 옛 주 대화는 풀린다. 보관해도 다시 만들지 않는다', async () => {
+    const s = await setup()
+    const first = (await s.ensure()).json().chat as Chat
+    await vi.waitFor(async () => expect((await s.chatOf(first.id)).state).toBe('idle'))
+    const other = (await s.app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: s.rid, text: '다른 일' } })).json().chat as Chat
+    await vi.waitFor(async () => expect((await s.chatOf(other.id)).state).toBe('idle'))
+    const set = await s.app.inject({ method: 'POST', url: `/api/agent-chats/${other.id}/main`, payload: { main: true } })
+    expect(set.statusCode, set.body).toBe(200)
+    expect(set.json().chat).toMatchObject({ title: 'NQS 연구', main: true })
+    expect((await s.chatOf(first.id)).main).toBeUndefined()
+    expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${other.id}/archive`, payload: { archived: true } })).statusCode).toBe(200)
+    expect((await s.ensure()).json()).toEqual({})
+  })
+})

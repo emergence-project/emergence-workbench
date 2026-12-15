@@ -28,6 +28,7 @@ import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { ChatBasic } from './AgentChatInfo'
 import { FreshDialog } from './CentralFresh'
+import { useSetMain } from './projectMain'
 import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
 import { ChatMark } from './PlaceMark'
 import { ListArea } from './parts/ListArea'
@@ -454,6 +455,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       onSaved(v ? t('보관함에 넣었습니다', 'Archived') : t('보관함에서 꺼냈습니다', 'Unarchived'))
     } catch (e) { onError(errorOf(e)) }
   }
+  const setMain = useSetMain(chat, onSaved, onError) // 프로젝트의 주 대화 (projectMain.ts)
   const [added, removed] = chat.items.reduce(([a, r], i) => (i.kind === 'edit' ? [a + i.added, r + i.removed] : [a, r]), [0, 0])
   // 사용자 차례는 서버가 준 wait · asks로 (예전에는 늘 wait를 넘겨, 끝난 대화도 기다리는 이름으로 보였다). 이름은 「사용자 대기」 하나, 툴팁에 기다리는 것
   const sname = stateName(chat)
@@ -476,7 +478,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
         </div>
       </div>
       {/* 차례가 끝난 것은 해결이 아니다: 사용자가 해결로 보면 동그라미 체크로 보관함에 넣는다 (11/23 피드백 시안 chat-resolve-circle 1, 토론의 「토론 끝내기」와 같은 자리) */}
-      {chat.state === 'idle' && !chat.tasks && !chat.archived && !chat.machine && !chat.debate && chat.rid !== CENTRAL_RID && (
+      {chat.state === 'idle' && !chat.tasks && !chat.archived && !chat.machine && !chat.debate && !chat.main && chat.rid !== CENTRAL_RID && (
         <IconButton sm className="ac-resolve" data-ui="해결 보관 버튼" data-tip={t('해결 (보관함으로)', 'Resolve (to the archive)')} aria-label={t('해결 (보관함으로)', 'Resolve (to the archive)')} onClick={() => void archive(true)}>{Icon.approve}</IconButton>
       )}
       {/* 사이드바가 있는 에이전트 화면에서는 변경사항 · 검토가 오른쪽 사이드바 머리줄에 있다 (11/23 시안 chat-head-icons 안 B, 11/29 머리줄) */}
@@ -488,7 +490,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       {chat.rid === CENTRAL_RID && !compact && <CentralBoardButton narrowOnly={!!pane} />}{!compact && !chat.machine && <DebateEnd chat={chat} onError={onError} />}
       {!chat.machine && !onPane && <ReviewButton chat={chat} onError={onError} />}{tools}
       {compact && <IconButton sm on={info} data-ui="대화 기본정보 단추" data-tip={t('이 대화의 기본정보', 'Basic info of this conversation')} aria-label={t('기본정보', 'Basic info')} aria-pressed={info} onClick={() => setInfo(!info)}>{Icon.info}</IconButton>}
-      {!chat.machine && <HeadMore live={live} archived={!!chat.archived} central={chat.rid === CENTRAL_RID} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} />}
+      {!chat.machine && <HeadMore live={live} archived={!!chat.archived} central={chat.rid === CENTRAL_RID} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} onMain={setMain} main={!!chat.main} />}
     </div>
     {fresh && <FreshDialog chat={chat} onClose={() => setFresh(false)} />}
     {compact && info && <div className="ac-head-info" data-ui="대화 기본정보 펼침"><ChatBasic chat={chat} /></div>}
@@ -496,9 +498,10 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
 }
 
 /** 대화 머리줄 ⋯. 중앙(central)은 보관 대신 「새로 시작」(12/1 사용자 결정 「중앙은 보관을 빼고 새로 시작 하나만」), 보관함의 옛 중앙은 꺼내지 않고 읽기 · 지우기만 */
-function HeadMore({ live, archived, central, onRename, onArchive, onFresh, onRemove, onRecord }: { live: boolean; archived: boolean; central: boolean; onRename(): void; onArchive(v: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void }) {
+function HeadMore({ live, archived, central, onRename, onArchive, onFresh, onRemove, onRecord, onMain, main }: { live: boolean; archived: boolean; central: boolean; onRename(): void; onArchive(v: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void; onMain?(): void; main?: boolean }) {
   return <MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
     { label: t('제목 바꾸기', 'Rename'), ui: '대화 제목 바꾸기', onClick: onRename },
+    ...onMain && !main ? [{ label: t('주 대화로 정하기', 'Set as main'), ui: '주 대화로 정하기', tip: t('이 프로젝트의 주 대화로 목록 맨 위에 고정합니다. 이름은 프로젝트 이름이 됩니다', 'Pin it at the top as this project\'s main conversation, named after the project'), onClick: onMain }] : [],
     ...onRecord ? [{ label: t('기록으로 남기기', 'Keep as a record'), ui: '기록으로 남기기', onClick: onRecord }] : [],
     ...central
       ? archived ? [] : [{ label: t('새로 시작', 'Start fresh'), ui: '중앙 새로 시작 메뉴', disabled: live, tip: live ? t('중앙이 일하는 중이거나 답을 기다립니다. 차례가 끝난 뒤 새로 시작합니다', 'Central is working or waiting for an answer. Start fresh after the turn') : t('넘길 요약을 고친 뒤 새 중앙 대화로 이어 갑니다', 'Edit a summary to carry over, then continue in a new central conversation'), onClick: onFresh }]
