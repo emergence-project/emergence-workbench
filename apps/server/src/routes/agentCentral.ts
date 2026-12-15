@@ -3,11 +3,12 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
 import { parseBody, replies } from '../contract.js'
+import { defaultCloneDir } from '../clone.js'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 
-export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'>): void {
+export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry'>>): void {
   /** 중앙 대화 id와 하위 대화 (화면 · chat_list) */
   app.get('/api/agent-central', replies(C.CentralState), async (): Promise<C.CentralState> => chats.centralState())
 
@@ -30,6 +31,20 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
     const { chat, card } = chats.feedbackCardAnswer(req.params.id, parseBody(C.FeedbackCardAnswerBody, req.body), ctx.feedbackVersion?.())
     if (card.answer === 'filed') { ctx.feedbackWritten?.(); ctx.feedbackSaved?.() }
     return { chat }
+  })
+
+  /**
+   * 프로젝트 제안 카드 (12/14 피드백 14:38, agentProjectCard.ts). 중앙의 project_propose: 카드를 열 뿐 아무것도 만들지 않는다.
+   * 만들 곳을 적지 않으면 등록 창과 같은 기본 폴더(등록된 프로젝트들이 가장 많이 있는 폴더)
+   */
+  app.post('/api/agent-central/project/add', replies(C.FeedbackCardAsked), async (req): Promise<C.FeedbackCardAsked> =>
+    chats.projectCardAsk(parseBody(C.ProjectCardAskBody, req.body), defaultCloneDir((ctx.registry?.list() ?? []).map((r) => r.path))))
+  /** 사용자가 카드에 답한다 (화면만). made: 화면이 등록 창과 같은 길(POST /api/researches/new)로 이미 만든 프로젝트의 id를 알린다 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/project-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('프로젝트 제안 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a project card, on the card in that conversation'))
+    const b = parseBody(C.ProjectCardAnswerBody, req.body)
+    if (b.answer === 'made' && ctx.registry && !ctx.registry.ids().includes(b.rid ?? '')) throw new WorkbenchError(404, t('만든 프로젝트를 찾지 못했습니다', 'The made project was not found'))
+    return { chat: await chats.projectCardAnswer(req.params.id, b) }
   })
 
   /** 중앙 메모 (설정 › 에이전트, memo_write): 사용자가 정한 오래 갈 사실 */

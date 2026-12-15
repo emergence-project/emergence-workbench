@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
 export * from './agentChatsItems.js'
-import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText } from './agentChatsItems.js'
+import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
 
 /** 붙여 넣은 그림 (base64, 한 장 5MB까지). name은 파일 이름으로 보낸 지시의 칩에 보인다 */
@@ -62,6 +62,14 @@ export const FeedbackCardAnswerBody = z.object({
   edit: z.object({ kind: FeedbackCardText.shape.kind, target: z.string().trim().min(1).max(200), text: z.string().trim().min(1).max(4000) }).strict().optional(),
 }).strict()
 export type FeedbackCardAsked = z.infer<typeof FeedbackCardAsked>
+/**
+ * 프로젝트 제안 카드 (12/14 피드백 14:38). POST /agent-central/project/add (중앙의 project_propose): 중앙 대화에 카드를 연다(아무것도 만들지 않음).
+ * POST /agent-chats/:id/project-card (화면만): made = 화면이 POST /researches/new로 만든 뒤 그 rid를 알린다(edit = 고쳐서 만든 글), drop = 만들지 않기
+ */
+export const ProjectCardAskBody = z.object({ title: z.string().trim().min(1).max(120), parent: z.string().trim().max(500).optional(), goal: z.string().trim().max(300).optional() }).strict()
+export const ProjectCardAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['made', 'drop']), rid: z.string().optional(), edit: ProjectCardText.optional() }).strict()
+export type ProjectCardAskBody = z.infer<typeof ProjectCardAskBody>
+export type ProjectCardAnswerBody = z.infer<typeof ProjectCardAnswerBody>
 export type FeedbackCardAnswerBody = z.infer<typeof FeedbackCardAnswerBody>
 /**
  * POST /agent-chats/:id/mockup: 대화가 시안 카드를 연다 (mockup_ask, 11/30 사용자 결정 「시안 승인은 사용자만」).

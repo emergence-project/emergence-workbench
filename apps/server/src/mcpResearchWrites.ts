@@ -23,7 +23,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
   'changes_since', 'app_submit', 'app_merge', 'feedback_answer', 'feedback_read', 'mockup_ask',
   'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_review',
-  'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add', 'feedback_revise',
+  'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add', 'project_propose', 'feedback_revise',
   'repos_tidy', 'repos_pull', 'feedback_report', 'feedback_screen', 'chat_title', 'feedback_release',
 ])
 
