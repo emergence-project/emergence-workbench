@@ -1,20 +1,25 @@
 /**
  * 프로젝트 제안 카드 (12/14 피드백 14:38, 서버 agentProjectCard.ts, 시안 https://claude.ai/artifact/MzJmnbLHn3dWcK8RLLCvJx).
- * 피드백 카드(AgentFeedbackCard.tsx)와 같은 틀(AskFrame) · 같은 고치기 칸(.ac-fbcard-field)을 쓴다: 1 만들기 · 2 수정하기 · 3 만들지 않기.
+ * 답할 카드의 새 틀(AgentAskParts.tsx, 12/15)로 만들 프로젝트를 홈 목록 한 줄과 새 폴더 한 줄로 미리 보인다: 1 만들기 · 2 수정 · 3 만들지 않기.
+ * 「수정」은 카드 안 칸 대신 홈의 「프로젝트 등록」 창(RegisterDialog)을 이 제안으로 채워 연다. 거기서 만들면 그 프로젝트를 카드에 알린다.
  * 「만들기」는 등록 창의 「새로 만들기」와 같은 길(newProject, POST /api/researches/new)로 만들고, 만든 프로젝트 id를 카드에 알린다.
  * 그러면 앱이 그 프로젝트의 대화를 열어 제안을 넘기고, 카드는 프로젝트 · 대화로 가는 한 줄로 접힌다.
  */
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { agentChatsApi, newProject, type Chat, type ChatItem } from './api'
-import { useCmdEnter } from './cmdEnter'
+import { createPortal } from 'react-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { folderNameOf } from '@rw/core'
+import { agentChatsApi, api, newProject, type Chat, type ChatItem } from './api'
 import { t } from './i18n'
 import { qk } from './queries'
 import { href } from './router'
 import { errorOf } from './AgentChatParts'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentChatItems'
-import { CardActions, CardLabel, CardTurn } from './parts/Card'
-import { Button, TextButton } from './parts/Button'
+import { CardActions, CardLabel } from './parts/Card'
+import { TextButton } from './parts/Button'
+import { AskBox, AskHead, FolderLine } from './AgentAskParts'
+import { ProjectMain } from './ProjectRowMain'
+import { RegisterDialog } from './RegisterDialog'
 
 export type ProjectCardItem = Extract<ChatItem, { kind: 'project' }>
 type Draft = ProjectCardItem['proj']
@@ -35,33 +40,43 @@ export function ProjectCardSpot({ it }: { it: ProjectCardItem }) {
   )
 }
 
-/** 카드 글 (만들 곳 · 목표) */
-function Facts({ p }: { p: Draft }) {
+/** 내용 상자: 만들 프로젝트를 홈 목록의 한 줄 모양 그대로, 그 아래 새로 생길 폴더 한 줄 */
+function Preview({ p }: { p: Draft }) {
+  const folder = `${p.parent.replace(/\/+$/, '')}/${folderNameOf(p.title)}`
   return (
-    <dl className="ac-plan-box ac-projcard-facts">
-      <dt>{t('만들 곳', 'Location')}</dt><dd className="mono">{p.parent}</dd>
-      {p.goal && <><dt>{t('목표', 'Goal')}</dt><dd>{p.goal}</dd></>}
-    </dl>
+    <AskBox label={t('홈 › 프로젝트', 'Home › Projects')} ui="만들 프로젝트">
+      <div className="hp-row ac-proj-row"><ProjectMain id={p.title} title={p.title} kind="research" question={p.goal} /></div>
+      <FolderLine path={folder} tag={t('새 폴더', 'New folder')} />
+    </AskBox>
   )
 }
 
 export function ProjectCard({ chat, it, onError, dock, pager }: { chat: Chat; it: ProjectCardItem; onError(m: string): void; dock?: boolean; pager?: React.ReactNode }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
-  const [draft, setDraft] = useState<Draft | undefined>()
-  const answer = async (a: 'made' | 'drop', edit?: Draft) => {
+  const [editing, setEditing] = useState(false)
+  const list = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() })
+  const answer = async (a: 'made' | 'drop') => {
     setBusy(true)
     try {
-      const p = edit ?? it.proj
+      const p = it.proj
       const rid = a === 'made' ? (await newProject({ title: p.title, parent: p.parent, ...(p.goal && { question: p.goal }) })).id : undefined
       if (rid) void client.invalidateQueries({ queryKey: qk.researches })
-      client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.projectCard(chat.id, it.id, a, rid, edit))
-      setDraft(undefined)
+      client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.projectCard(chat.id, it.id, a, rid))
     } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
   }
-  const ready = !!draft && !!draft.title.trim() && !!draft.parent.trim()
-  const makeEdited = () => { if (draft && ready && !busy) void answer('made', { title: draft.title.trim(), parent: draft.parent.trim(), ...(draft.goal?.trim() && { goal: draft.goal.trim() }) }) }
-  const sendKey = useCmdEnter(makeEdited)
+  /** 등록 창에서 만들었으면: 만든 프로젝트를 카드에 알린다. 창에서 바꾼 제목 · 곳은 고친 제안으로 */
+  const registered = async (rid: string) => {
+    setBusy(true)
+    try {
+      const fresh = await client.fetchQuery({ queryKey: qk.researches, queryFn: () => api.researches() })
+      const r = fresh.researches.find((x) => x.id === rid)
+      // 목록에는 목표가 없어 제목 · 곳만 견준다 (목표는 제안 그대로 둔다)
+      const made: Draft | undefined = r && { title: r.title, parent: r.path.replace(/\/[^/]+\/?$/, ''), ...(it.proj.goal && { goal: it.proj.goal }) }
+      const edited = made && (made.title !== it.proj.title || made.parent !== it.proj.parent.replace(/\/+$/, '')) ? made : undefined
+      client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.projectCard(chat.id, it.id, 'made', rid, edited))
+    } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
+  }
 
   if (it.answer) {
     const made = it.answer === 'made'
@@ -76,41 +91,21 @@ export function ProjectCard({ chat, it, onError, dock, pager }: { chat: Chat; it
         </>} />
     )
   }
-  if (draft) {
-    const field = (label: string, key: 'title' | 'parent' | 'goal', ui: string, mono?: boolean) => (
-      <label className="ac-fbcard-field"><span>{label}</span>
-        <input className={mono ? 'mono' : undefined} autoFocus={key === 'title'} value={draft[key] ?? ''} maxLength={key === 'parent' ? 500 : key === 'goal' ? 300 : 120} data-ui={ui} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} />
-      </label>
-    )
-    return (
-      <AskFrame dock={dock} kind="permit" done={false} ui="프로젝트 제안 카드" className="ac-fbcard ac-projcard"
-        top={<><CardTurn /><CardLabel>{t('프로젝트 제안 수정', 'Edit the proposal')}</CardLabel>{pager && <CardActions>{pager}</CardActions>}</>}>
-        <div className="ac-fbcard-form" onCompositionEnd={sendKey.onCompositionEnd} onKeyDown={(e) => { if (!sendKey.onKeyDown(e) && !e.nativeEvent.isComposing && e.key === 'Escape') { e.preventDefault(); setDraft(undefined) } }}>
-          {field(t('제목', 'Title'), 'title', '프로젝트 카드 제목')}
-          {field(t('만들 곳', 'Location'), 'parent', '프로젝트 카드 만들 곳', true)}
-          {field(t('목표', 'Goal'), 'goal', '프로젝트 카드 목표')}
-        </div>
-        <div className="ac-card-row"><span className="sp" />
-          <Button sm data-ui="프로젝트 카드 수정 취소" disabled={busy} onClick={() => setDraft(undefined)}>{t('취소', 'Cancel')}</Button>
-          <Button sm data-ui="고친 프로젝트 만들기" data-tip="⌘↵" disabled={busy || !ready} onClick={makeEdited}>{t('만들기', 'Create')}</Button>
-        </div>
-      </AskFrame>
-    )
-  }
   return (
     <AskFrame dock={dock} kind="permit" done={false} ui="프로젝트 제안 카드" className="ac-fbcard ac-projcard"
-      top={<>
-        <CardTurn /><CardLabel>{t('프로젝트를 만들까요?', 'Create this project?')}</CardLabel>
-        <span className="kcard-m">{it.proj.title}</span>
-        {pager && <CardActions>{pager}</CardActions>}
-      </>}>
-      <Facts p={it.proj} />
+      top={<AskHead kind="offer" q={t('새 프로젝트를 만들까요?', 'Create a new project?')} pager={pager} />}>
+      <Preview p={it.proj} />
       <Choices busy={busy}
         choices={[
           { label: t('만들기', 'Create'), ui: '프로젝트 만들기 버튼', run: () => void answer('made') },
-          { label: t('수정하기', 'Edit'), ui: '프로젝트 수정하기 버튼', run: () => setDraft({ ...it.proj }) },
+          // 수정은 홈의 「프로젝트 등록」 창을 이 제안으로 채워 연다 (12/15 사용자 결정: 카드 안 칸 대신 앱의 등록 도구)
+          { label: t('수정', 'Edit'), ui: '프로젝트 수정하기 버튼', left: true, run: () => setEditing(true) },
           { label: t('만들지 않기', 'Do not create'), ui: '프로젝트 만들지 않기 버튼', run: () => void answer('drop') },
         ]} />
+      {/* 카드는 떠 있는 상자 안이라 창은 body에 (위치가 카드에 묶이지 않게) */}
+      {editing && createPortal(
+        <RegisterDialog sandbox={list.data?.sandbox} all={list.data?.researches ?? []} draft={{ title: it.proj.title, parent: it.proj.parent, ...(it.proj.goal && { goal: it.proj.goal }) }}
+          onClose={() => setEditing(false)} onRegistered={(rid) => { setEditing(false); void registered(rid) }} />, document.body)}
     </AskFrame>
   )
 }
