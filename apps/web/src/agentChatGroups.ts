@@ -13,6 +13,10 @@ export const STATE_GROUP: Record<ListState, string> = { mine: t('내 차례', 'Y
 /** 사용자 차례(허락 · 계획 · 오류 · 열어 보지 않은 끝) → 도는 것 → 줄 선 것 → 나머지 */
 export const stateOf = (c: ChatRow): ListState => (myTurn(c) ? 'mine' : c.state === 'running' || c.state === 'waiting' || inBackground(c) ? 'live' : c.state === 'queued' ? 'queued' : 'done')
 
+/** 에이전트 화면에서 대화 id 자리에 두는 쪽 주소: #/agent/chats (대화 목록 쪽, 12/16). 작업물 받은편지함('outputs')도 여기서 함께 내보낸다 */
+export const CHATS_PAGE = 'chats'
+export { OUTPUTS_PAGE } from './OutputsInbox'
+
 export const ALL = 'all'
 const TARGET_KEY = 'rw-agent-target'
 const TARGET_EVENT = 'rw-agent-target'

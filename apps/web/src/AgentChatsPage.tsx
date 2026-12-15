@@ -6,7 +6,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { CENTRAL_RID, type ChatRow } from './api'
 import { ChatLine, isLive, useBulkChats, useChatList, useProjects } from './AgentChats'
 import { GroupPick } from './AgentGroupPick'
-import { ALL, ARCHIVE_KEY, STATE_GROUP, STATES, stateOf, targetName, useChatTarget } from './agentChatGroups'
+import { ALL, ARCHIVE_KEY, CHATS_PAGE, STATE_GROUP, STATES, stateOf, targetName, useChatTarget } from './agentChatGroups'
 import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
@@ -17,7 +17,7 @@ import { go } from './router'
 import { oneOf, store, strings } from './store'
 
 /** 에이전트 화면의 대화 목록 주소: #/agent/chats (중앙 'central' · 작업물 'outputs'처럼 대화 id 자리에 둔다) */
-export const CHATS_PAGE = 'chats'
+export { CHATS_PAGE }
 
 type GroupBy = 'state' | 'project' | 'time'
 type SortBy = 'recent' | 'name'
@@ -26,6 +26,8 @@ const GROUP_KEY = 'rw-agent-page-group'
 const SORT_KEY = 'rw-agent-page-sort'
 const FOLD_KEY = 'rw-agent-page-fold'
 const DAY = 86_400_000
+/** 묶음 하나: 열쇠 · 이름 · 대화들 */
+type Group = [string, string, ChatRow[]]
 
 /** 보관함에 든 대화 수: 이 컴퓨터의 보관한 대화와 물러난 옛 중앙 (사이드바 줄과 쪽 머리줄이 같은 셈) */
 const archivedOf = (chats: ChatRow[]) => chats.filter((c) => c.archived && (c.rid !== CENTRAL_RID || !c.machine))
@@ -99,26 +101,26 @@ export function AgentChatsPage() {
 
   // 묶기 · 정렬
   const order = (a: ChatRow, b: ChatRow) => (sort === 'name' ? a.title.localeCompare(b.title) : b.updated.localeCompare(a.updated))
-  const groups: [string, string, ChatRow[]][] = (() => {
+  const groups: Group[] = ((): Group[] => {
     if (by === 'time') {
       const now = Date.now()
       const age = (c: ChatRow) => now - Date.parse(c.updated)
       return [['time:week', t('이번 주', 'This week'), shown.filter((c) => age(c) < 7 * DAY)], ['time:month', t('이번 달', 'This month'), shown.filter((c) => age(c) >= 7 * DAY && age(c) < 30 * DAY)],
-        ['time:older', t('그 전', 'Earlier'), shown.filter((c) => age(c) >= 30 * DAY)]] as [string, string, ChatRow[]][]
+        ['time:older', t('그 전', 'Earlier'), shown.filter((c) => age(c) >= 30 * DAY)]]
     }
     if (by === 'project') {
       const machines = [...new Set(shown.map((c) => c.machine).filter((m): m is string => !!m))].sort()
-      return [['place:_central', t('중앙', 'Central'), shown.filter((c) => c.rid === CENTRAL_RID && !c.machine)] as [string, string, ChatRow[]],
-        ...targets.filter((r) => r !== ALL).map((r) => [`place:${r}`, targetName(r, projects), shown.filter((c) => c.rid === r && !c.machine)] as [string, string, ChatRow[]]),
-        ...machines.map((m) => [`machine:${m}`, t(`${m}에서`, `On ${m}`), shown.filter((c) => c.machine === m)] as [string, string, ChatRow[]])]
+      return [['place:_central', t('중앙', 'Central'), shown.filter((c) => c.rid === CENTRAL_RID && !c.machine)],
+        ...targets.filter((r) => r !== ALL).map((r): Group => [`place:${r}`, targetName(r, projects), shown.filter((c) => c.rid === r && !c.machine)]),
+        ...machines.map((m): Group => [`machine:${m}`, t(`${m}에서`, `On ${m}`), shown.filter((c) => c.machine === m)])]
     }
     // 상태 (진행 중의 처음 값, 사이드바와 같은 묶음 · 순서): 주 대화 묶음이 맨 위, 그 아래 내 차례 · 작업 중 · 대기 · 종료
     const mains = shown.filter((c) => c.main && !c.machine)
-    return [['main', t('주 대화', 'Main'), mains] as [string, string, ChatRow[]],
-      ...STATES.map((s) => [`state:${s}`, STATE_GROUP[s], shown.filter((c) => stateOf(c) === s && !mains.includes(c))] as [string, string, ChatRow[]])]
-  })().filter(([, , cs]) => cs.length).map(([k, n, cs]) => [k, n, k === 'state:queued' ? [...cs].sort((a, b) => (a.queue ?? 99) - (b.queue ?? 99)) : [...cs].sort(order)])
+    return [['main', t('주 대화', 'Main'), mains],
+      ...STATES.map((s): Group => [`state:${s}`, STATE_GROUP[s], shown.filter((c) => stateOf(c) === s && !mains.includes(c))])]
+  })().filter(([, , cs]) => cs.length).map(([k, n, cs]): Group => [k, n, k === 'state:queued' ? [...cs].sort((a, b) => (a.queue ?? 99) - (b.queue ?? 99)) : [...cs].sort(order)])
 
-  const group = ([key, name, cs]: [string, string, ChatRow[]]) => {
+  const group = ([key, name, cs]: Group) => {
     const open = !fold.includes(key)
     return (
       <div key={key} className="ac-group" data-ui={archive ? '보관함 묶음' : '대화 묶음'} data-ui-item={name}>
