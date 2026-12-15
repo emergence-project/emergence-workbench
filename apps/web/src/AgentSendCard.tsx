@@ -44,7 +44,7 @@ export function SendCardSpot({ it }: { it: SendCardItem }) {
 }
 
 /** 받을 대화로 고를 수 있는 것: 그 프로젝트의 이 컴퓨터 열린 대화 (보관 · 다른 컴퓨터 대화는 뺀다) */
-const useReceivers = (rid: string) => (useChatList(rid).data?.chats ?? []).filter((c) => c.rid === rid && !c.archived && !c.machine)
+const useReceivers = (rid: string) => (useChatList(rid).data?.chats ?? []).filter((c) => c.rid === rid && !c.archived && !c.machine).sort((a, b) => Number(!!b.main) - Number(!!a.main))
 
 /** 내용 상자: 받을 프로젝트를 홈 목록 한 줄 모양으로, 받을 대화 고르기, 그 아래 넘길 글 */
 function Preview({ rid, title, text, to, onTo }: { rid: string; title: string; text: string; to: string; onTo(v: string): void }) {
@@ -57,7 +57,7 @@ function Preview({ rid, title, text, to, onTo }: { rid: string; title: string; t
       <label className="ac-send-to"><span className="muted">{t('받을 대화', 'Conversation')}</span>
         <Select value={to} data-ui="받을 대화" onChange={(e) => onTo(e.target.value)}>
           <option value="">{t('새 대화', 'New conversation')}</option>
-          {chats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+          {chats.map((c) => <option key={c.id} value={c.id}>{c.main ? t(`${c.title} · 주 대화`, `${c.title} · main`) : c.title}</option>)}
         </Select></label></div>
       <div className="ac-send-text" data-ui="보낼 글"><MemoText text={text} /></div>
     </AskBox>
@@ -99,7 +99,10 @@ export function SendCard({ chat, it, onError, dock, pager }: { chat: Chat; it: S
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [to, setTo] = useState('')
+  // 받을 대화의 기본값은 그 프로젝트의 주 대화, 없으면 새 대화 (12/15 사용자)
+  const main = useReceivers(it.send.rid).find((c) => c.main)?.id
+  const [picked, setTo] = useState<string | null>(null)
+  const to = picked ?? main ?? ''
   const answer = async (a: 'send' | 'drop', edit?: { rid: string; text: string }) => {
     setBusy(true)
     // 수정 창에서 프로젝트를 바꾸면 고른 대화는 그 프로젝트의 것이 아니니 새 대화로
