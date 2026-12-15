@@ -48,7 +48,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/r/<연구>/p/<id>      문헌노트 (라이브러리)를 이 프로젝트의 작업 화면에서
  */
 export type Route =
-  | { page: 'home' }
+  | { page: 'home'; /** 채운 채 여는 프로젝트 등록 창 (#/register?…, 12/14 피드백 14:44) */ register?: RegisterDraft }
   | { page: 'about'; part?: string; anchor?: string }
   | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 기능에서 연 기능의 id (상세 화면) */ item?: string; /** 설정 › 에이전트의 하위 쪽 (12/1). 없으면 계정 */ sub?: AgentSub }
   | { page: 'network'; person?: string }
@@ -105,6 +105,9 @@ export const AGENT_SUBS = ['accounts', 'conversation', 'permissions', 'tools', '
 /** 옛 하위 이름 (12/1 첫 판): 연결은 도구와 연결로, 자동으로 하는 일은 권한과 자동화 범위로 */
 const OLD_AGENT_SUB: Record<string, AgentSub> = { connect: 'tools', auto: 'permissions' }
 export type AgentSub = (typeof AGENT_SUBS)[number]
+
+/** 에이전트 답의 링크가 채워 여는 「새로 만들기」 칸 (12/14 피드백 14:44). 누르는 것은 사용자 */
+export type RegisterDraft = { title?: string; parent?: string; goal?: string }
 
 /** 흐름 화면의 보기: 차트(질문에서 시도가 갈라지는 나무) · 목록 */
 export type FlowView = 'chart' | 'list'
@@ -175,6 +178,11 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'feedback') return parts[1] ? { page: 'feedback', key: parts.slice(1).join('/') } : { page: 'feedback' }
   if (parts[0] === 'turns') return { page: 'turns' }
   if (parts[0] === 'start') return { page: 'start' }
+  if (parts[0] === 'register') {
+    const q = new URLSearchParams(query), cut = (k: string, n: number) => q.get(k)?.trim().slice(0, n) || undefined
+    const title = cut('title', 120), parent = cut('parent', 500), goal = cut('goal', 300)
+    return { page: 'home', register: { ...(title && { title }), ...(parent && { parent }), ...(goal && { goal }) } }
+  }
   if (parts[0] === 'repos') return { page: 'repos' }
   if (parts[0] === 'projects') {
     if (!parts[1]) return { page: 'projects' }
@@ -225,7 +233,11 @@ export const isListRoute = (r: Route) => (r.page === 'library' && !!r.list && !r
 export function href(r: Route): string {
   const e = encodeURIComponent
   switch (r.page) {
-    case 'home': return '#/'
+    case 'home': {
+      if (!r.register) return '#/'
+      const q = new URLSearchParams(Object.entries(r.register).filter((kv): kv is [string, string] => !!kv[1])).toString()
+      return `#/register${q ? `?${q}` : ''}`
+    }
     case 'about': return `#/about${r.part ? `/${e(r.part)}${r.anchor ? `/${e(r.anchor)}` : ''}` : ''}`
     case 'settings': return `#/settings${r.part ? `/${e(r.part)}${r.pr ? `/${r.pr}` : r.item ? `/${e(r.item)}` : r.part === 'agents' && r.sub ? `/${r.sub}` : ''}` : ''}`
     case 'network': return `#/network${r.person ? `/${e(r.person)}` : ''}`

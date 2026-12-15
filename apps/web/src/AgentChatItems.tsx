@@ -32,6 +32,7 @@ import { ChatMark } from './PlaceMark'
 import { ListArea } from './parts/ListArea'
 import { CardActions, CardLabel, CardTurn, cardClass } from './parts/Card'
 import { FeedbackCard, FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
+import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProjectCard'
 import { Tag } from './parts/Tag'
 import { QuestionCard } from './AgentQuestionCard'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -370,6 +371,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'ask': return docked && askPending(it) ? <AskSpot it={it} /> : it.questions ? <QuestionCard chat={chat} it={it} onError={onError} /> : it.mockup ? <MockupCard chat={chat} it={it} onError={onError} /> : it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
     // 피드백 카드 (12/1): 답하기 전에는 입력란 위에서 답하고 이 자리에는 한 줄, 답한 뒤에는 접힌 한 줄
     case 'feedback': return docked && feedbackCardPending(it) ? <FeedbackCardSpot it={it} /> : <FeedbackCard chat={chat} it={it} onError={onError} />
+    case 'project': return docked && projectCardPending(it) ? <ProjectCardSpot it={it} /> : <ProjectCard chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return <EditLine chat={chat} it={it} onChanges={onChanges} />
     case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>

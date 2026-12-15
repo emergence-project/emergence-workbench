@@ -895,6 +895,8 @@ describe('하위 대화가 도는 자리 (11/30)', () => {
     const kid = briefFor({ ...base, parent: true, place })
     for (const s of ['http://127.0.0.1:8131', "the user's real app", '/w/app-1', '"Pro"', 'SHOTS_PORT=8300', 'with GET only', 'never by calling its API']) expect(kid).toContain(s)
     expect(briefFor({ ...base, place })).not.toContain('Where you run')
+    // 사용자에게 줄 명령에는 도는 컴퓨터 이름 (12/14 피드백 14:40 #2)
+    expect(briefFor({ ...base, parent: true, place: { ...place, computer: 'Mac-Studio' } })).toContain('must run on Mac-Studio in /w/app-1')
     const app = appBriefFor({ branch: 'claude/app-x', write: 'notes', parent: true, place: { ...place, server: { url: 'http://127.0.0.1:8130', sample: true, locked: true } } })
     expect(app).toContain('example mode with sample data')
     expect(app).toContain('workbench MCP tools')

@@ -190,7 +190,8 @@ export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Pa
     model: picked.model ?? (claude ? ks?.model ?? CLAUDE_START_MODEL : resolved && models.some((m) => m.value === resolved) ? resolved : 'default'),
     effort: picked.effort ?? ks?.effort ?? 'medium',
   }
-  const pref = isCustomAgent(agent) ? undefined : per?.[agentOf(agent) as keyof NonNullable<typeof per>]
+  const own = agentOf(agent)
+  const pref = own === 'claude-code' || own === 'codex' || own === 'gemini' ? per?.[own] : undefined
   // 자동 허용: 고른 권한이면 그 에이전트 권한과 같을 때 거기서 고친 값(main과 같음), 아니면 종류의 한 벌. 「읽기만」에는 넓히는 자동 허용을 보내지 않는다 (12/1 검토)
   const auto = picked.trust ? (picked.trust !== 'read' && pref?.auto && picked.trust === pref.trust ? pref.auto : undefined) : ks?.auto
   const change = (s: Partial<Settings>) => {

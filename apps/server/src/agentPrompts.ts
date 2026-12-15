@@ -48,13 +48,15 @@ export const REPORT_NUDGE = ['[Automatic message from the app, not from the user
  * 하위 대화가 도는 자리 (11/30 피드백 「하위 대화」: 서버 주소 · 작업 폴더 · 계정을 몰라 찾느라 차례를 썼다).
  * server = 이 대화를 돌리는 앱 서버 (sample = 예제 모드, locked = API에 열쇠가 필요한 설치판), shotsPort = 앱 고치기 대화의 그림 검사 포트
  */
-export interface ChatPlace { cwd: string; server?: { url: string; sample: boolean; locked: boolean }; account?: string; shotsPort?: string }
+/** computer = 이 대화가 도는 컴퓨터 이름 (12/14 피드백 14:40 #2: 사용자에게 준 명령을 다른 컴퓨터에서 돌려 브랜치가 없다고 실패했다) */
+export interface ChatPlace { cwd: string; server?: { url: string; sample: boolean; locked: boolean }; account?: string; shotsPort?: string; computer?: string }
 
 export function placeBrief(p: ChatPlace): string {
   const server = p.server && `the app server running this conversation is ${p.server.url} (${p.server.sample ? 'example mode with sample data' : 'the user\'s real app'}; ${p.server.locked ? 'its API needs the app key, so reach it through the workbench MCP tools' : 'read from it with GET only (GET /api lists the routes); change anything through the workbench MCP tools, never by calling its API'})`
-  const parts = [`work folder ${p.cwd}`, server, p.account && `agent account "${p.account}" (Settings › Agents)`].filter(Boolean)
+  const parts = [p.computer && `computer ${p.computer}`, `work folder ${p.cwd}`, server, p.account && `agent account "${p.account}" (Settings › Agents)`].filter(Boolean)
   const shots = p.shotsPort ? ` For screen checks, pnpm shots runs its own example mode on SHOTS_PORT=${p.shotsPort} (already set for this conversation); do not start pnpm dev.` : ''
-  return `Where you run: ${parts.join('; ')}.${shots}`
+  const tell = p.computer ? ` When you give the user a command to run themselves, say it must run on ${p.computer} in ${p.cwd}: your branch and files are only there.` : ''
+  return `Where you run: ${parts.join('; ')}.${shots}${tell}`
 }
 
 /** 앱 고치기 대화의 안내 */
@@ -74,7 +76,8 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
       : o.guide ? `${GUIDE_AT_END}. It already holds the app guidance (app-guide/ of this folder, a frozen copy of AGENTS.md and .agents/): you need not read them again.` : 'Read AGENTS.md once at the start (not again). The feedback handling rules are for feedback conversations; you do not need them here.',
     o.write === 'read'
       ? 'This conversation is read-only: do not change files. Tell the user what you would change.'
-      : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Start with `pnpm install --frozen-lockfile --prefer-offline` if node_modules is missing. Read large files in parts instead of whole.',
+    // 파일 글은 Edit · Write 도구로 (12/14 피드백 15:40): python 히어독으로 고치면 코드 속 경로 글(/opt/… 등)을 바깥 접근으로 읽어 자동 모드에서도 무거운 카드가 떴다
+      : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Change file text with your file-editing tools (Edit and Write), not with python, sed or heredoc scripts: the app judges a script as a command and may stop to ask the user, while a tool edit inside this folder seldom asks. Start with `pnpm install --frozen-lockfile --prefer-offline` if node_modules is missing. Read large files in parts instead of whole.',
     ...(claude ? [OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
       'This conversation stays open between turns: a long command can run in the background (run_in_background) and you continue when it finishes, even after your turn ends. Never sleep to wait.'] : []),
     // 시안 (11/19): 대화 화면이 mockups/ 경로를 찾아 그림과 새 창 링크로 보인다 (routes/agentMockups.ts, 화면 Mockups.tsx)
@@ -115,7 +118,8 @@ function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; p
     ...(app.brief ?? []),
     o.write === 'read'
       ? 'This conversation is read-only: do not change files. Tell the user what you would change.'
-      : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Read large files in parts instead of whole.',
+    // 파일 글은 Edit · Write 도구로 (12/14 피드백 15:40): python 히어독으로 고치면 코드 속 경로 글(/opt/… 등)을 바깥 접근으로 읽어 자동 모드에서도 무거운 카드가 떴다
+      : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Change file text with your file-editing tools (Edit and Write), not with python, sed or heredoc scripts: the app judges a script as a command and may stop to ask the user, while a tool edit inside this folder seldom asks. Read large files in parts instead of whole.',
     ...(claude ? [OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
       'This conversation stays open between turns: a long command can run in the background (run_in_background) and you continue when it finishes, even after your turn ends. Never sleep to wait.'] : []),
     `Do not push, open or merge PRs with git or gh yourself and do not touch the running app: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the repository's PR template; the app runs quick checks, commits, pushes this conversation's own branch and opens or updates its pull request. Call ${APP_CHECKS} with wait (minutes) to wait for CI; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, run \`git fetch origin main && git merge origin/main\`, resolve, check again and submit.`,
@@ -182,6 +186,8 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
   if (proposalsOn()) lines.push(PROPOSAL_BRIEF)
   const busy = o.others.filter((c) => c.claims.length)
   if (busy.length) lines.push(`Other conversations are changing these files now; do not change them: ${busy.map((c) => `${c.title}: ${c.claims.join(', ')}`).join('; ')}.`)
+  // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자
+  lines.push(`To send the user to an app screen, write a Markdown link to its in-app address instead of describing the way there, e.g. [기록](#/r/${o.rid}/records). [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens the registration form filled in (URL-encode the values; the user checks it and presses the button).`)
   lines.push(`${writeIn(o.lang)}, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.`)
   return withGuide(lines, o.guide)
 }

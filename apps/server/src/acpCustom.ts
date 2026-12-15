@@ -25,6 +25,7 @@ const FILE = 'acp-agents.json'
 const Entry = z.object({ name: z.string().regex(CUSTOM_AGENT_NAME), command: z.string().min(1), args: z.array(z.string()).catch([]), checked: AcpCheck.optional().catch(undefined) })
 const Saved = z.object({ agents: z.array(z.unknown()).catch([]) }).catch({ agents: [] })
 
+const idOf = (name: string): CustomId => `x-${name}`
 export const isCustomId = (a: string | undefined): a is CustomId => !!a && /^x-/.test(a)
 
 export function readCustomAcp(configDir: string | undefined): CustomAcp[] {
@@ -36,7 +37,7 @@ export function readCustomAcp(configDir: string | undefined): CustomAcp[] {
     const e = Entry.safeParse(x)
     if (!e.success || TAKEN.has(e.data.name.toLowerCase()) || seen.has(e.data.name.toLowerCase())) return []
     seen.add(e.data.name.toLowerCase())
-    return [{ id: `x-${e.data.name}` as CustomId, name: e.data.name, command: e.data.command, args: e.data.args, ...(e.data.checked && { checked: e.data.checked }) }]
+    return [{ id: idOf(e.data.name), name: e.data.name, command: e.data.command, args: e.data.args, ...(e.data.checked && { checked: e.data.checked }) }]
   })
 }
 

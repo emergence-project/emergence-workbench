@@ -10,6 +10,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
  * - changes_since: 변경사항의 기준 시각만 옮긴다
  * - app_submit · app_merge · feedback_answer: 앱 고치기 대화의 도구 (judgeApp이 따로 판정한다)
  * - mockup_ask: 앱 고치기 대화가 시안 카드를 열고 사용자의 답을 기다린다 (파일을 고치지 않는다, 11/30)
+ * - feedback_revise: 카드를 연 대화가 답 전의 카드를 고치거나 거둔다 (12/14). 파일에 쓰지 않는다
  * - feedback_add: 중앙 대화가 사용자의 말로 앱 피드백 한 항목을 남기려 한다 (11/30). 12/1부터 파일에 쓰지 않고 중앙 대화에 카드를 연다: 사용자가 카드에서 올리기를 눌러야 적힌다 (agentFeedbackCard.ts)
  * - feedback_read: 중앙 · 앱 대화에서는 읽기만 하고, 앱 밖 에이전트(pnpm mcp)에게는 take로 피드백 하나를 맡는다(handoff.yaml, 12/1). 연구 파일을 고치지 않는다
  *   (앱 밖 입구의 고치는 표시가 표를 write로 바꿔도 앱 안 대화의 판정이 전과 같게)
@@ -22,7 +23,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
   'changes_since', 'app_submit', 'app_merge', 'feedback_answer', 'feedback_read', 'mockup_ask',
   'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_review',
-  'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add',
+  'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add', 'project_propose', 'feedback_revise',
   'repos_tidy', 'repos_pull', 'feedback_report', 'feedback_screen', 'chat_title', 'feedback_release',
 ])
 

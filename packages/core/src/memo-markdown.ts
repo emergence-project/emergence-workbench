@@ -59,7 +59,8 @@ export function parseInline(text: string): Inline[] {
       const cut = tok.indexOf('](')
       const href = tok.slice(cut + 2, -1)
       if (LINK_HREF.test(href)) out.push({ kind: 'link', text: tok.slice(1, cut), href })
-      else out.push({ kind: 'text', text: tok })
+      // 링크로 받지 않는 주소(컴퓨터의 절대 경로 · 줄 번호가 붙은 경로 · javascript: …)는 주소를 떼고 글만 보인다 (12/14 피드백 14:50)
+      else out.push({ kind: 'text', text: tok.slice(1, cut) })
     }
     last = m.index! + tok.length
   }
