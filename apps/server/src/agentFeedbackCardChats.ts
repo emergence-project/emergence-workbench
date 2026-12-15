@@ -102,7 +102,7 @@ export class FeedbackCardChats extends CentralChats {
     return wireOf(c)
   }
 
-  /** 화면에서 바로 보내기 (답의 글을 골라 「프로젝트로」) · 보내기 카드: 그 프로젝트의 새 대화를 열어 글을 넘긴다 */
+  /** 보내기 카드의 「보내기」: 그 프로젝트의 새 대화를 열어 글을 넘긴다 */
   async sendToProject(b: SendToProjectBody): Promise<SendToProjectDone> {
     const from = b.from && this.chats.has(b.from) ? this.must(b.from).title : undefined
     const kid = await this.openKid({ role: 'project', title: sendTitle(b.text), task: sendTask(b.text, from), project: b.rid })

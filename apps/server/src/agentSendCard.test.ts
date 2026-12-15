@@ -56,11 +56,10 @@ describe('프로젝트로 보내기', () => {
     expect(list.find((c) => c.id === s.central)).toMatchObject({ asks: true, waiting: { kind: 'question', text: '프로젝트로 보낼까요? · NQS · 추천 논문 목록' } })
   })
 
-  it('에이전트 도구로는 답하지도 바로 보내지도 못하고, 보내지 않기는 아무것도 열지 않는다', async () => {
+  it('에이전트 도구로는 답하지 못하고, 보내지 않기는 아무것도 열지 않는다', async () => {
     const s = await setup()
     const card = (await s.offer({ project: s.rid, text: '메모' })).json().card
     expect((await s.answer({ card, answer: 'send' }, { 'x-rw-agent': 'claude' })).statusCode).toBe(403)
-    expect((await s.app.inject({ method: 'POST', url: '/api/agent-chats/send-to-project', payload: { rid: s.rid, text: '메모' }, headers: { 'x-rw-agent': 'claude' } })).statusCode).toBe(403)
     expect((await s.answer({ card, answer: 'drop' })).statusCode).toBe(200)
     expect((await s.cards())[0]).toMatchObject({ answer: 'dropped' })
     expect((await s.answer({ card, answer: 'drop' })).statusCode).toBe(409)
@@ -82,16 +81,5 @@ describe('프로젝트로 보내기', () => {
     const told = new Set<string>()
     expect(sendCardNote([got], told, 0)).toContain(`the user sent it to "NQS" after editing; the app opened the project conversation ${got.kid}`)
     expect(sendCardNote([got], told, 0)).toBe('')
-  })
-
-  it('화면에서 고른 글을 바로 보내면 어느 대화에서 왔는지 함께 넘긴다', async () => {
-    const s = await setup()
-    const r = await s.app.inject({ method: 'POST', url: '/api/agent-chats/send-to-project', payload: { rid: s.rid, text: '> 고른 답의 글', from: s.central } })
-    expect(r.statusCode, r.body).toBe(200)
-    const kid = await s.chatOf(r.json().kid)
-    expect(kid.rid).toBe(s.rid)
-    expect(JSON.stringify(kid.items)).toContain('from the conversation')
-    expect(sendTitle('> 고른 답의 글')).toBe('고른 답의 글')
-    expect((await s.app.inject({ method: 'POST', url: '/api/agent-chats/send-to-project', payload: { rid: 'no-such', text: 'x' } })).statusCode).toBe(404)
   })
 })

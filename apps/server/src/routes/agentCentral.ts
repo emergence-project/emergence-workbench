@@ -58,12 +58,6 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
     userOnly(req.headers['x-rw-agent'], t('보내기 카드의 답', 'Answering a send card'))
     return { chat: await chats.sendCardAnswer(req.params.id, parseBody(C.SendCardAnswerBody, req.body), titleOf) }
   })
-  app.post('/api/agent-chats/send-to-project', replies(C.SendToProjectDone), async (req): Promise<C.SendToProjectDone> => {
-    userOnly(req.headers['x-rw-agent'], t('프로젝트로 보내기', 'Sending to a project'))
-    const b = parseBody(C.SendToProjectBody, req.body)
-    if (titleOf(b.rid) === undefined) throw new WorkbenchError(404, t('받을 프로젝트를 찾지 못했습니다', 'The project to send to was not found'))
-    return chats.sendToProject(b)
-  })
 
   /** 중앙 메모 (설정 › 에이전트, memo_write): 사용자가 정한 오래 갈 사실 */
   app.get('/api/agent-central/memo', replies(C.CentralMemo), async (): Promise<C.CentralMemo> => chats.memo())
