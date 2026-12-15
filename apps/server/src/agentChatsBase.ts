@@ -374,9 +374,9 @@ export abstract class AgentChatsBase {
       if (it.restored) continue
       it.restored = { at: now() }
       if (meta.mockup) continue
-      // 앱 고치기 작업 폴더가 정리돼 없으면 다른 폴더와 견주지 않는다. 늦게 끝난 셈은 대화 폴더가 없어졌으면(앱이 닫힘) 쓰지 않는다
+      // 앱 고치기 작업 폴더가 정리돼 없으면 다른 폴더와 견주지 않는다
       const cwd = c.worktree && !fs.existsSync(c.worktree) ? c.worktree : this.cwdOf(c)
-      void sinceOf(cwd, meta.base, c.ci).then((s) => { if (!it.answer && this.chats.get(c.id) === c && fs.existsSync(path.dirname(this.fileOf(c.id)))) { it.since = s; this.touch(c) } }, () => undefined)
+      void sinceOf(cwd, meta.base, c.ci).then((s) => { if (!it.answer && this.chats.get(c.id) === c) { it.since = s; this.touch(c) } }, () => undefined)
     }
     return kept
   }
