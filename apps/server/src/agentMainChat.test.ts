@@ -144,6 +144,7 @@ describe('프로젝트 주 대화', () => {
     expect(d.json()).toMatchObject({ id: a.id })
     expect(d.json().text).toContain('이전 주 대화')
     expect(d.json().text).toContain('## 사용자가 답할 것')
+    expect(d.json().text).toContain('## 주 대화의 마지막 글\n') // 줄바꿈을 살려 넣는다 (표가 한 줄로 뭉개지지 않게)
     expect((await fresh(a.id, '요약', { 'x-rw-agent': 'claude' })).statusCode).toBe(403)
     expect((await fresh(a.id, '  ')).statusCode).toBe(400)
     const before = prompts.length
