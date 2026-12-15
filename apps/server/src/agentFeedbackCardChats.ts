@@ -4,8 +4,8 @@
  */
 import type { Chat, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
-import { ensureMain, followState, setMain, type MainHost } from './agentMainChat.js'
-import { wireOf } from './agentChatsBase.js'
+import { ensureMain, followState, MAIN_TASK, setMain, unshelve, type MainHost } from './agentMainChat.js'
+import { rowOf, wireOf } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
 import { answerSendCard, openSendCard, openSendCards, sendCardNote, sendTask, sendText, sendTitle, tidySend } from './agentSendCard.js'
@@ -65,8 +65,9 @@ export class FeedbackCardChats extends CentralChats {
     this.touch(c)
     if (card.answer === 'made' && card.rid) {
       try {
-        const r = await this.openOrHold({ role: 'project', title: card.proj.title.slice(0, 60), task: firstTask(card.proj), project: card.rid })
-        if (r.kid) { card.kid = r.kid.id; this.touch(c) }
+        // 새 프로젝트의 첫 대화가 곧 주 대화다 (12/15 예외 점검: 따로 만들면 새 프로젝트에 대화가 둘 생긴다)
+        const r = await this.openOrHold({ role: 'project', title: card.proj.title.slice(0, 60), task: `${MAIN_TASK}\n\n${firstTask(card.proj)}`, project: card.rid })
+        if (r.kid) { card.kid = r.kid.id; this.touch(c); this.setMain(r.kid.id, true) }
       } catch { /* 대화를 못 열면 카드에 링크가 없을 뿐: 중앙이 소식을 듣고 연다 */ }
     }
     return wireOf(c)
@@ -121,11 +122,17 @@ export class FeedbackCardChats extends CentralChats {
   /** 프로젝트의 주 대화 (agentMainChat.ts, 12/15 사용자): 정하기 · 프로젝트를 처음 열 때 만들기 */
   setMain(id: string, main: boolean): Chat { return setMain(this.mainHost, id, main) }
   ensureMain(rid: string): Chat | undefined { return ensureMain(this.mainHost, rid) }
+  /** 보관 · 꺼내기: 주 대화의 「앱이 보관함」 표시는 지운다 (agentMainChat.ts followState가 그 뒤에 다시 단다) */
+  override archive(id: string, archived: boolean): Chat {
+    const c = this.chats.get(id)
+    if (c) unshelve(c)
+    return super.archive(id, archived)
+  }
   /** 프로젝트 진행 상태가 바뀐 뒤 (완료면 주 대화 보관, 되돌리면 꺼냄). rid가 없으면 모든 프로젝트 (정리 때) */
   followState(rid?: string): number { return followState(this.mainHost, rid) }
   private readonly mainMaking = new Set<string>()
   private get mainHost(): MainHost {
-    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', create: (b, prompt) => this.create(b, {}, prompt), archive: (id, archived) => this.archive(id, archived) }
+    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', create: (b, prompt) => this.create(b, {}, prompt), archive: (id, archived) => this.archive(id, archived), save: (c) => { this.write(c); this.deps.notify(rowOf(c)) } }
   }
 
   /**

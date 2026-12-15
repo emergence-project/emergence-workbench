@@ -23,6 +23,8 @@ export interface MainHost {
   create(b: NewChatBody, prompt: string): Chat
   /** 보관함에 넣기 · 꺼내기 (사용자가 누른 것과 같은 길: 세션 닫기 · 요약) */
   archive(id: string, archived: boolean): Chat
+  /** 대화 파일에 쓰고 목록 줄을 알린다 (고친 때는 그대로: 목록 순서가 바뀌지 않게) */
+  save(c: Stored): void
 }
 
 /** 주 대화가 처음 받는 말 (화면에 보이는 것) */
@@ -40,12 +42,13 @@ export const MAIN_TASK = [
 
 /** 프로젝트의 주 대화로 정하거나 푼다. 같은 프로젝트의 다른 주 대화는 풀고, 이름은 프로젝트 이름으로 바꾼다 */
 export function setMain(h: MainHost, id: string, main: boolean): Chat {
-  const c = h.must(id)
+  const c: Followed = h.must(id)
   if (main) {
     if (c.rid === APP_RID || c.rid === CENTRAL_RID || c.machine) throw new WorkbenchError(400, t('주 대화는 이 컴퓨터의 프로젝트 대화만 됩니다', 'Only a project conversation on this computer can be the main one'))
     if (c.archived) throw new WorkbenchError(409, t('보관한 대화는 먼저 복원하세요', 'Restore the conversation first'))
     for (const o of h.chats.values()) if (o.id !== c.id && o.rid === c.rid && o.main) { delete o.main; h.touch(o) }
     c.main = true
+    c.seen = stateOf(h, c.rid) // 지금 상태를 기준으로: 완료한 프로젝트의 대화를 정해도 곧바로 보관하지 않는다
     const title = h.title(c.rid)
     if (title) { c.title = title.slice(0, 60); delete c.titleBy }
   } else delete c.main
@@ -62,22 +65,49 @@ export function ensureMain(h: MainHost, rid: string): Chat | undefined {
   try { return setMain(h, h.create({ rid, text: MAIN_TEXT, title }, MAIN_TASK).id, true) } finally { h.making.delete(rid) }
 }
 
-/** 앱이 프로젝트 완료 때 보관한 주 대화 표시 (대화 파일에만, 화면 줄에는 없다): 진행 · 멈춤으로 되돌리면 이것만 꺼낸다 */
-type Shelvable = Stored & { shelved?: boolean }
+/** 대화 파일에만 두는 표시 (화면 줄에는 없다): shelved = 앱이 프로젝트 완료 때 보관함, seen = 마지막으로 따른 프로젝트 상태 */
+type Followed = Stored & { shelved?: boolean; seen?: ProjectState }
+
+/** 등록에서 뺀 프로젝트는 완료처럼 다룬다 (이름 · 상태를 읽다 404) */
+const stateOf = (h: MainHost, rid: string): ProjectState => { try { return h.state(rid) } catch { return 'done' } }
+const titleOf = (h: MainHost, rid: string): string | undefined => { try { return h.title(rid) } catch { return undefined } }
 
 /**
- * 주 대화는 프로젝트 진행 상태를 따른다 (12/15 사용자 「완결된 프로젝트는 대화도 숨겨져 있어?」): 완료면 보관해 「주 대화」 묶음에서 빼고,
- * 진행 · 멈춤으로 되돌리면 앱이 보관한 것만 꺼낸다(사용자가 손으로 보관한 것은 두고). 도는 중이면 다음 번에. 바꾼 수
+ * 주 대화는 프로젝트를 따른다 (12/15 사용자 「완결된 프로젝트는 대화도 숨겨져 있어?」 · 「예외 상황도 다 찾아보고」):
+ * - 상태가 바뀌었을 때만 움직인다(seen): 완료(또는 등록에서 뺌)면 보관, 진행 · 멈춤으로 되돌리면 앱이 보관한 것(shelved)만 꺼낸다.
+ *   그래서 완료한 프로젝트의 주 대화를 사용자가 꺼내 쓰면 다시 넣지 않고, 손으로 보관한 것은 되돌려도 꺼내지 않는다. 도는 중이면 다음 정리 때.
+ * - 이름은 프로젝트 이름을 따른다(사용자가 바꾼 이름은 둔다).
+ * 바꾼 수
  */
 export function followState(h: MainHost, rid?: string): number {
   let n = 0
   for (const row of [...h.chats.values()]) {
     if (!row.main || row.machine || (rid !== undefined && row.rid !== rid)) continue
-    const done = h.state(row.rid) === 'done', c: Shelvable = h.must(row.id)
-    if (done && !c.archived && !LIVE.has(c.state)) { c.shelved = true; h.archive(c.id, true) }
-    else if (!done && c.archived && c.shelved) { delete c.shelved; h.archive(c.id, false) }
-    else continue
-    n++
+    const c: Followed = row, now = stateOf(h, c.rid), title = titleOf(h, c.rid)?.slice(0, 60) // 보관 · 압축된 것도 풀지 않고 읽는다 (보관 · 꺼내기는 archive가 푼다)
+    let dirty = false
+    if (title && c.titleBy !== 'user' && c.title !== title) { c.title = title; delete c.titleBy; dirty = true }
+    const was = c.seen ?? 'active' // seen이 없는 것은 12/15 이 규칙 전에 만든 주 대화: 진행 중이었던 것으로
+    if (c.seen !== now) {
+      if (now === 'done' && LIVE.has(c.state)) { if (dirty) h.save(c); continue } // 도는 중: 다음 정리 때
+      c.seen = now
+      if (now === 'done' && !c.archived) { h.archive(c.id, true); shelve(h, c.id); n++; continue }
+      if (was === 'done' && now !== 'done' && c.archived && c.shelved) { h.archive(c.id, false); h.save(h.must(c.id)); n++; continue }
+      dirty = true
+    }
+    if (dirty) { h.save(c); n++ }
   }
   return n
+}
+
+/** 앱이 보관했다는 표시를 단다 (보관한 뒤: 보관 · 꺼내기는 늘 표시를 지운다, unshelve) */
+function shelve(h: MainHost, id: string): void {
+  const c: Followed = h.must(id)
+  c.shelved = true
+  h.save(c)
+}
+
+/** 보관함에 넣거나 꺼낼 때마다(사용자든 앱이든) 앱이 보관했다는 표시를 지운다: 사용자가 손댄 주 대화는 앱이 되돌리지 않는다 */
+export function unshelve(c: Stored): void {
+  const f: Followed = c
+  delete f.shelved
 }
