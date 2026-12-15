@@ -5,7 +5,8 @@ import { Card, CardActions } from './parts/Card'
 import { CardImage } from './CardImage'
 import { cardTime, TagLine } from './parts/cardParts'
 import { SetupHomeCard } from './SetupChecklist'
-import { initials, projectColor } from './format'
+import { projectColor } from './format'
+import { ProjectMain } from './ProjectRowMain'
 import { deadlines, doneByDay, type Loaded } from './homeData'
 import { Icon } from './icons'
 import { attentionOf, filterProjects, issueTip, KIND_FILTERS, kindFilterLabel, lastWorkMs, moveId, PROJECT_KIND_LABEL, PROJECT_STATE_LABEL, PROJECT_STATES, stateCounts, type AttentionMark, type KindFilter } from './projectProfile'
@@ -275,15 +276,9 @@ function ProjectRow(p: ProjectRowData) {
   return (
     <div className={`hp-row${r.available ? '' : ' off'}${p.dragging ? ' dragging' : ''}${p.over ? ' over' : ''}`} data-ui="프로젝트 카드" data-ui-item={r.title} {...linkProps(r)} {...p.dropTarget}>
       <span className="hp-mark"><Attention {...p} /></span>
-      <span className="hp-main">
-        {/* 머리 글자 네모를 두 줄 높이로 키우고, 이름과 "성격 · 설명"을 그 오른쪽에 (10/7 작업 탭 시안 "홈") */}
-        <span className="card-av hp-av" style={{ background: projectColor(r.id) }} title={DRAG_TIP} aria-hidden {...p.drag}>{initials(r.title)}</span>
-        <span className="hp-name" data-ui="프로젝트 이름">
-          <span className="t-name" title={r.path.replace(/^\/Users\/[^/]+/, '~')}>{r.title}</span>
-        </span>
-        <span className="hp-desc" data-ui="한 줄 설명" title={p.question}><b>{PROJECT_KIND_LABEL[r.kind]}</b>{p.question && <> · {p.question}</>}</span>
+      <ProjectMain id={r.id} title={r.title} path={r.path} kind={r.kind} question={p.question} avTip={DRAG_TIP} drag={p.drag}>
         {p.error && <span className="error-text">{p.error}</span>}
-      </span>
+      </ProjectMain>
       <span className="hp-fields"><TagLine tags={r.fields.map((f) => ({ key: f, label: f, cls: 'tag label' }))} /></span>
       <span className="hp-time">{p.last ? cardTime(p.last) : ''}</span>
     </div>

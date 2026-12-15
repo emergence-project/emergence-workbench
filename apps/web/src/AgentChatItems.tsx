@@ -16,8 +16,9 @@ import { asksMe, inBackground, shownState } from './agentSeen'
 import { openChangeFile } from './AgentChanges'
 import { InlineEdits } from './InlineEdits'
 import { RestoredLine, unchanged } from './AgentAskRestored'
-import { HeavyType } from './AgentAskHeavy'
+import { HeavyType, heavyReady } from './AgentAskHeavy'
 import { AutoDefaultLine } from './AgentAskAutoDefault'
+import { AskBox, AskHead } from './AgentAskParts'
 import { ReviewButton, ReviewCard } from './AgentReview'
 import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
@@ -30,7 +31,7 @@ import { FreshDialog } from './CentralFresh'
 import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
 import { ChatMark } from './PlaceMark'
 import { ListArea } from './parts/ListArea'
-import { CardActions, CardLabel, CardTurn, cardClass } from './parts/Card'
+import { CardActions, CardLabel, cardClass } from './parts/Card'
 import { FeedbackCard, FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
 import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProjectCard'
 import { Tag } from './parts/Tag'
@@ -45,43 +46,50 @@ const AUTO_NAME: Record<'read' | 'run' | 'web', string> = { read: t('읽기', 'R
 
 // ---------- 계획 · 허락 · 시안: 카드 틀과 번호 붙은 답 ----------
 
-interface Choice { label: string; ui: string; run(): void }
+interface Choice { label: string; ui: string; run(): void; /** 왼쪽 자리: 고치는 쪽(수정 · 이유 쓰기) */ left?: boolean; /** 아직 못 누름 (무거운 허락의 문장이 맞기 전) */ disabled?: boolean }
 
 /**
- * 번호 붙은 답 (Claude Code · 코덱스의 허락 고르기와 같은 모양): 1 · 2 · 3 키로 고른다.
- * 어디서나 위아래 번호 목록이다(12/1 「카드 통일」: 넓어도 나란한 단추로 두지 않는다). 칸마다 깔린 바탕은 없고, 가리키거나 키보드로 고른 줄에만 바탕.
- * 마지막 답(아니요, …)은 그 자리에 할 말 칸을 연다
+ * 답 단추 줄 (12/15 사용자 결정 「대화 카드 모음」 새 틀): 카드 맨 아래 한 줄, 앱 기본 단추(28px).
+ * 왼쪽은 고치는 쪽(「아니요, …」 할 말 · 수정), 오른쪽은 끝내는 쪽이고 맨 오른쪽 주 행동 하나(첫 답)만 검정.
+ * 번호 키는 그대로: 1 · 2 · 3이 choices 순서, 마지막이 할 말(say). 번호는 단추 툴팁에.
+ * 할 말을 고르면 단추 줄 위에 할 말 칸이 열린다
  */
 export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { label: string; placeholder: string; send(note: string): void }; busy: boolean }) {
   const [saying, setSaying] = useState(false)
   const [note, setNote] = useState('')
-  const first = useRef<HTMLButtonElement>(null)
+  const group = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    // 입력 중이 아니면 첫 답에 초점 (번호 키로 바로 답한다)
+    // 입력 중이 아니면 단추 줄에 초점 (번호 키로 바로 답한다). 단추 하나에 두면 그 툴팁이 늘 떠 있어 줄 자체에 둔다
     const a = document.activeElement
-    if (!a || a === document.body) first.current?.focus({ preventScroll: true })
+    if (!a || a === document.body) group.current?.focus({ preventScroll: true })
   }, [])
-  const all = [...choices, ...(say ? [{ label: say.label, ui: '다르게 말하기', run: () => setSaying(true) }] : [])]
+  const all: Choice[] = [...choices, ...(say ? [{ label: say.label, ui: '다르게 말하기', run: () => setSaying(true), left: true }] : [])]
   const sayKey = useCmdEnter(() => say?.send(note.trim()))
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (saying || e.metaKey || e.ctrlKey || e.altKey) return
     const n = Number(e.key)
-    if (n >= 1 && n <= all.length) { e.preventDefault(); all[n - 1]!.run() }
+    if (n >= 1 && n <= all.length && !all[n - 1]!.disabled) { e.preventDefault(); all[n - 1]!.run() }
   }
+  const primary = all.findIndex((c) => !c.left)
+  const btn = (c: Choice, i: number) => (
+    <Button key={`${c.ui}${i}`} primary={i === primary} on={saying && c.ui === '다르게 말하기'} data-ui={c.ui} data-tip={String(i + 1)} disabled={busy || c.disabled} onClick={c.run}>{c.label}</Button>
+  )
   return (
-    <div className="kcard-opts ac-choices" role="group" onKeyDown={onKey}>
-      {all.map((c, i) => (
-        <button key={`${c.ui}${i}`} ref={i === 0 ? first : undefined} className={`ac-choice${saying && i === all.length - 1 ? ' on' : ''}`} data-ui={c.ui} disabled={busy} onClick={c.run}>
-          <b className="mono">{i + 1}</b>{c.label}
-        </button>
-      ))}
+    <div ref={group} tabIndex={-1} className="ac-answers" role="group" onKeyDown={onKey}>
       {say && saying && (
         <div className="ac-say-box" onCompositionEnd={sayKey.onCompositionEnd} onKeyDown={(e) => { // 칸 전체에서: 단추로 옮겨 간 뒤에도 (11/19 피드백 09:04). 한글을 친 직후의 ⌘↵는 조합이 끝난 뒤에 보낸다
           if (!sayKey.onKeyDown(e) && !e.nativeEvent.isComposing && e.key === 'Escape') { e.preventDefault(); setSaying(false) }
         }}>
           <ListArea rows={2} autoFocus value={note} placeholder={say.placeholder} aria-label={say.placeholder} onText={setNote} />
-          {/* 카드 안 단추는 채우지 않은 모양 (12/1 「카드 통일」) */}
-          <div className="ac-card-row"><span className="sp" /><Button sm onClick={() => setSaying(false)}>{t('취소', 'Cancel')}</Button><Button sm data-ui="다르게 말하기 보내기" disabled={busy} onClick={() => say.send(note.trim())}>{t('보내기', 'Send')}</Button></div>
+          <div className="ac-card-row"><span className="sp" /><Button onClick={() => setSaying(false)}>{t('취소', 'Cancel')}</Button><Button primary data-ui="다르게 말하기 보내기" data-tip="⌘↵" disabled={busy} onClick={() => say.send(note.trim())}>{t('보내기', 'Send')}</Button></div>
+        </div>
+      )}
+      {!saying && (
+        <div className="ac-card-row ac-answer-row">
+          {all.map((c, i) => c.left ? btn(c, i) : null)}
+          <span className="sp" />
+          {/* 오른쪽은 끝내는 쪽부터, 주 행동이 맨 오른쪽 */}
+          {all.map((c, i) => [c, i] as const).filter(([c]) => !c.left).reverse().map(([c, i]) => btn(c, i))}
         </div>
       )}
     </div>
@@ -159,31 +167,34 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   // 앱이 다시 켜진 뒤의 카드: 바뀐 것이 있거나 아직 세는 중이면 「늘」을 숨기고, 허락은 에이전트가 바뀐 것을 보고 다시 판단한다
   const changed = !!it.restored && !unchanged(it.since)
   const done = !!it.answer
+  // 무거운 허락: 칠 문장 칸의 글. 맞을 때만 단추 줄의 「허락」이 눌린다
+  const [typed, setTyped] = useState('')
+  const heavyOk = !!it.heavy && heavyReady(it.heavy, typed, busy)
   return (
     <AskFrame dock={dock} kind="permit" done={done} ui="허락 카드" className="ac-ask"
-      top={<>
-        {!done && <CardTurn />}
-        <CardLabel>{done ? answeredName(it) : t('허락이 필요합니다', 'Approval needed')}</CardLabel>
+      top={done ? <>
+        <CardLabel>{answeredName(it)}</CardLabel>
         {it.does && <Tag>{DOES_NAME[it.does]}</Tag>}
         <span className="kcard-m kcard-fixed ac-tool mono">{it.tool}</span>
         {/* 답한 뒤 접힌 한 줄: 명령은 덧붙임 자리에 말줄임으로 (전문은 툴팁) */}
-        {done && <code className="kcard-m ac-ask-sum one" title={it.summary}>{it.summary}</code>}
-        {pager && <CardActions>{pager}</CardActions>}
-      </>}>
-      {!done && <AskSummary text={it.summary} />}
+        <code className="kcard-m ac-ask-sum one" title={it.summary}>{it.summary}</code>
+      </> : <AskHead kind="permit" pager={pager} src={it.tool} mono
+        q={it.heavy ? t('되돌릴 수 없는 일을 해도 될까요?', 'Allow something that cannot be undone?') : it.tool === 'Bash' ? t('명령을 실행해도 될까요?', 'Run this command?') : t('이 일을 해도 될까요?', 'Allow this?')} />}>
+      {/* 내용 상자: 하는 일(읽기 · 편집 · 삭제 …)과 명령 */}
+      {!done && <AskBox label={it.does && DOES_NAME[it.does]}><AskSummary text={it.summary} /></AskBox>}
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {/* 문장을 쳐서 허락한 카드는 그 문장을 명령 아래에 남긴다 (12/9 할 일 31) */}
       {done && it.typed && <div className="muted ac-hint" data-ui="친 허락 문장">{t('친 문장', 'Typed')}: {it.typed}</div>}
       {!done && <RestoredLine it={it} />}
-      {!done && it.heavy && <HeavyType target={it.heavy} busy={busy} allow={(typed) => void answer('allow', { typed })} />}
+      {!done && it.heavy && <HeavyType target={it.heavy} typed={typed} onTyped={setTyped} ok={heavyOk} onEnter={() => void answer('allow', { typed })} />}
       {!done && (
         <Choices busy={busy}
-          choices={it.heavy ? [] : [
-            { label: changed ? t('네, 변경사항을 보고 다시 판단하게', 'Yes, but re-check what changed first') : t('네', 'Yes'), ui: '허락 버튼', run: () => void answer('allow') },
+          choices={it.heavy ? [{ label: t('허락', 'Allow'), ui: '무거운 허락 버튼', disabled: !heavyOk, run: () => void answer('allow', { typed }) }] : [
+            { label: changed ? t('허락 · 변경사항을 보고 다시 판단', 'Allow, but re-check what changed first') : t('허락', 'Allow'), ui: '허락 버튼', run: () => void answer('allow') },
             // 삭제 · 외부는 「늘」 없이 한 번씩 (되돌리기 어려워서). 다시 켠 뒤에는 바뀐 것이 없을 때만
             ...(it.once || changed ? [] : [{ label: alwaysName(it), ui: '늘 허락 버튼', run: () => void answer('always') }]),
           ]}
-          say={{ label: t('아니요, 다르게 하라고 말하기', 'No, tell it what to do instead'), placeholder: t('어떻게 하라고 할까요? (비워 두면 그냥 거절)', 'What should it do instead? (empty = just decline)'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
+          say={{ label: t('거절 · 이유 쓰기', 'Decline with a reason'), placeholder: t('어떻게 하라고 할까요? (비워 두면 그냥 거절)', 'What should it do instead? (empty = just decline)'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
       )}
       {!done && !it.heavy && !it.once && chat.agent === 'claude-code' && chat.rid !== CENTRAL_RID && <AutoDefaultLine />}
     </AskFrame>
@@ -222,25 +233,24 @@ export function PlanCard({ chat, it, onError, dock, pager }: CardProps) {
   const head = plan.split('\n').map((l) => l.trim()).find(Boolean) ?? ''
   return (
     <AskFrame dock={dock} kind="plan" done={done} ui="계획 카드" className="ac-plan"
-      top={<>
-        {!done && <CardTurn />}
-        <CardLabel>{done ? answeredName(it) : t('계획', 'Plan')}</CardLabel>
-        {done && head && <button className="kcard-m" data-ui="계획 펼치기" aria-expanded={open} title={head} onClick={() => setOpen(!open)}>{head}</button>}
-        {/* 끝 자리: 복사, 여럿이면 넘기기 */}
-        <CardActions><CopyButton text={plan} />{pager}</CardActions>
-      </>}>
-      {(!done || open) && <PlanText text={plan} />}
+      top={done ? <>
+        <CardLabel>{answeredName(it)}</CardLabel>
+        {head && <button className="kcard-m" data-ui="계획 펼치기" aria-expanded={open} title={head} onClick={() => setOpen(!open)}>{head}</button>}
+        <CardActions><CopyButton text={plan} /></CardActions>
+      </> : <AskHead kind="permit" q={t('이 계획대로 일해도 될까요?', 'Work by this plan?')} pager={<><CopyButton text={plan} />{pager}</>} />}>
+      {!done && <AskBox label={t('계획', 'Plan')}><PlanText text={plan} /></AskBox>}
+      {done && open && <PlanText text={plan} />}
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {!done && <RestoredLine it={it} />}
       {!done && <>
-        <div className="muted ac-hint ac-choices-q">{t('이대로 할까요? 이 카드는 사용자만 답합니다 · 명령은 승인 뒤에도 묻습니다', 'Go ahead? Only you can answer this card · Commands still ask after approval')}</div>
+        <div className="muted ac-hint ac-choices-q">{t('이 카드는 사용자만 답합니다 · 명령은 승인 뒤에도 묻습니다', 'Only you can answer this card · Commands still ask after approval')}</div>
         <Choices busy={busy}
           choices={[
             // 앱 고치기 대화는 노트가 아니라 작업 폴더의 파일을 고친다
-            { label: t('네, 편집 자동', 'Yes, auto-edit'), ui: '계획 승인 버튼', run: () => void answer('allow', { mode: 'edit' }) },
-            { label: t('하나씩 확인', 'Confirm one by one'), ui: '계획 승인 묻기 버튼', run: () => void answer('allow', { mode: 'ask' }) },
+            { label: t('허락 · 수정 자동', 'Allow, auto-edit'), ui: '계획 승인 버튼', run: () => void answer('allow', { mode: 'edit' }) },
+            { label: t('허락 · 하나씩 확인', 'Allow, confirm one by one'), ui: '계획 승인 묻기 버튼', run: () => void answer('allow', { mode: 'ask' }) },
           ]}
-          say={{ label: t('아니요, 이렇게 바꿔서…', 'No, change it like this…'), placeholder: t('계획에서 무엇을 바꿀까요?', 'What should change in the plan?'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
+          say={{ label: t('아니요, 바꿀 점 쓰기', 'No, say what to change'), placeholder: t('계획에서 무엇을 바꿀까요?', 'What should change in the plan?'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
       </>}
     </AskFrame>
   )
@@ -267,14 +277,14 @@ export function MockupCard({ chat, it, onError, dock, pager }: CardProps) {
   }
   return (
     <AskFrame dock={dock} kind="plan" done={false} ui="시안 카드" className="ac-mockup-card"
-      top={<><CardTurn /><CardLabel>{t('시안', 'Mockup')}</CardLabel>{pager && <CardActions>{pager}</CardActions>}</>}>
-      <Mockups text={m.files.map((f) => `mockups/${f}.png`).join(' ')} chat={chat.id} />
-      <div className="muted ac-hint ac-choices-q">{m.q ?? t('어느 시안으로 만들까요?', 'Which mockup should it build?')} {t('이 카드는 사용자만 답합니다', 'Only you can answer this card')}</div>
+      top={<AskHead kind="question" q={m.q ?? t('어느 시안으로 만들까요?', 'Which mockup should it build?')} pager={pager} />}>
+      {m.files.length > 0 && <AskBox label={t('시안', 'Mockup')}><Mockups text={m.files.map((f) => `mockups/${f}.png`).join(' ')} chat={chat.id} /></AskBox>}
+      <div className="muted ac-hint ac-choices-q">{t('이 카드는 사용자만 답합니다', 'Only you can answer this card')}</div>
       <Choices busy={busy}
         choices={m.options.length > 1
           ? m.options.map((o, i) => ({ label: t(`${o}로 진행`, `Go with ${o}`), ui: '시안 진행 버튼', run: () => void answer('allow', { choice: i }) }))
           : [{ label: t('진행', 'Go ahead'), ui: '시안 진행 버튼', run: () => void answer('allow') }]}
-        say={{ label: t('아니요, 이렇게 바꿔서…', 'No, change it like this…'), placeholder: t('시안에서 무엇을 바꿀까요?', 'What should change in the mockup?'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
+        say={{ label: t('아니요, 바꿀 점 쓰기', 'No, say what to change'), placeholder: t('시안에서 무엇을 바꿀까요?', 'What should change in the mockup?'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
     </AskFrame>
   )
 }
