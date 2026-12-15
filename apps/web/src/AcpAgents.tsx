@@ -7,7 +7,6 @@ import type { ChatAgents } from '@rw/core/contract/agentChats'
 import { agentChatsApi } from './api'
 import { useAgentKinds } from './AgentPick'
 import { AgentLogo } from './agentLogos'
-import { askConfirm } from './askText'
 import { HintBox } from './AgentAccountAdd'
 import { t, HERE } from './i18n'
 import { Icon } from './icons'
@@ -62,8 +61,7 @@ export function AcpAgents({ onSaved }: { onSaved(message: string): void }) {
     catch (e) { setErr((e as Error).message) } finally { setChecking(null) }
   }
   const remove = async (a: Row) => {
-    if (!await askConfirm({ title: t(`「${a.name}」을 맡길 에이전트에서 삭제할까요?`, `Remove "${a.name}" from the agents?`), hint: t('목록에서만 뺍니다. 그 CLI와 로그인은 그대로이고, 그 에이전트로 연 대화는 다시 더할 때까지 이어 가지 못합니다.', 'Removes it from the list only. The CLI and its sign-in stay; conversations opened with it cannot continue until you add it again.'), ok: t('삭제', 'Delete') })) return
-    try { await agentChatsApi.acpRemove(a.id); await refresh(); onSaved(t(`${a.name}을 삭제했습니다`, `Removed ${a.name}`)) } catch (e) { setErr((e as Error).message) }
+    try { await agentChatsApi.acpRemove(a.id); await refresh(); onSaved(t(`${a.name}을 삭제했습니다. 다시 더하면 그 대화도 이어 갑니다`, `Removed ${a.name}. Add it again to continue its conversations`)) } catch (e) { setErr((e as Error).message) }
   }
   return (<>
     <h3 className="set-h3">{t('맡길 에이전트', 'Agents to hand work to')}</h3>

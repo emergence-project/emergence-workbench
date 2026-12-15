@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { roomName } from '@rw/core'
 import type { DebateSeat, DebateStage } from '@rw/core/contract/agentChats'
 import { agentChatsApi, type Chat, type ChatEffort, type ChatItem } from './api'
-import { AGENT_KINDS, effortsOf, isClaude, modelFamilies, useModels } from './AgentPick'
+import { AGENT_KINDS, effortsOf, isClaude, isCustomAgent, modelFamilies, useAgentKinds, useModels } from './AgentPick'
 import { EFFORT_NAME, effortLabel } from './ChatComposer'
 import { Seg, tallyText, V_NAME, Who, type ComposerRoom } from './CentralRoom'
 import { Icon } from './icons'
@@ -130,11 +130,13 @@ function SeatRow({ seat, role, onPick, onRemove, disabled }: { seat: DebateSeat;
 export function DebatePanel({ chat }: { chat: Chat }) {
   const [fail, setFail] = useState<string | null>(null)
   const change = useDebateChange(chat.id, setFail)
+  // 사용자가 더한 에이전트(x-이름)도 참가자로: /토론 @이름으로 열 때와 같게
+  const kinds = useAgentKinds()
   const d = chat.debate
   if (!d) return null
   const running = chat.state === 'running' ? t('토론이 도는 중에는 참가자를 바꾸지 않습니다', 'Participants do not change while the debate runs') : undefined
   const seats = (s: DebateSeat[]) => void change(() => agentChatsApi.debateSettings(chat.id, { seats: s }))
-  const free = AGENT_KINDS.filter((a) => !d.seats.some((s) => s.agent === a))
+  const free = [...AGENT_KINDS, ...(kinds ?? []).map((k) => k.id).filter(isCustomAgent)].filter((a) => !d.seats.some((s) => s.agent === a))
   return (
     // 「이 대화」 칸의 한 절: 다른 절과 같은 제목 모양 (11/30 「구조 통일」)
     <section data-ui="토론 설정">
