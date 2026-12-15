@@ -14,6 +14,8 @@ summary:
   en: Conversations are grouped by who moves next (Your turn, Working, Queued, Done). A finished conversation the user has not opened, and one where the agent ended by asking the user, count toward Your turn. Finished conversations go to the archive with a three-line summary by a small model. Only the user deletes, from the archive.
 code:
   - apps/web/src/AgentChatList.tsx
+  - apps/web/src/AgentChatsPage.tsx
+  - apps/web/src/agentChatGroups.ts
   - apps/web/src/AgentChatParts.tsx
   - apps/web/src/agentSeen.ts
   - apps/server/src/agentTidy.ts
@@ -34,7 +36,8 @@ code:
 - **저절로 보관**: 앱 수정 · 피드백 대화는 목표를 이루고 확인을 받으면 보관함에 들어갑니다(11/19). 앱 수정은 사용자가 PR을 합쳐 그 커밋이 지금 앱에 들어왔을 때, 피드백은 그 답을 승인하고(PR이 있으면 앱에 들어온 뒤) 나서입니다. 대화에 한 줄 알림이 남고, 꺼내면 다시 넣지 않습니다. 끝나고 7일 동안 손대지 않은 대화도 보관함에 들어갑니다(11/16). 사용자 차례인 대화, 에이전트가 묻고 끝낸 대화, 합쳐지지 않은 PR이 있는 앱 고치기 대화, 중앙, 프로젝트의 주 대화는 빼고입니다.
 - **보관 요약**: 보관함에 넣으면 작은 모델이 결과 요약 세 줄(무엇을 했나 · 결과가 어디 있나 · 남은 일)을 쓰고, 보관함 목록의 대화 이름 아래에 그 첫 줄이 보입니다. 원문은 지우지 않고 압축해 두며, 보관한 대화를 열면 그대로 보입니다. 요약은 찾기 위한 것이고, 결과는 원래 자리(PR · 노트와 수정 검토 · 기록)에 있습니다.
 - **중앙이 보관하기**(11/20): 하위 대화가 아닌 대화(사용자가 연 대화 · 피드백 대화 · 다른 컴퓨터의 대화)도 그 일이 다른 곳에서 끝난 것이 확인되면(피드백이 반영 · 답변, 다른 대화가 같은 수정을 합침) 중앙이 보관함에 넣습니다(`chat_archive`). 오류로 멈춘 대화도 됩니다. 일하는 중인 대화는 넣지 않습니다. 중앙 대화에 「자동: 보관 · 제목 · 이유」 한 줄이 남고, 보관함에서 다시 꺼낼 수 있습니다. 다른 컴퓨터의 대화는 보관 요청을 개인 저장소에 올려 두고, 그 컴퓨터가 다음 맞추기 때 보관합니다(그사이 그 컴퓨터에서 다시 이어 했거나 일하는 중이면 두고). 끝난 대화가 다시 필요하면 중앙이 보관함에서 꺼냅니다(`chat_unarchive`, 중앙에 「자동: 복구 · …」, 다른 컴퓨터의 대화는 같은 요청으로).
-- **지우기**: 지우기는 보관함에 넣은 대화만, 사용자가 골라서 합니다. 보관함의 여럿 고르기는 사이드바 머리줄 ⋯가 아니라 「보관함 n」 제목 줄 오른쪽 아이콘으로 켜고, 켜면 그 줄이 「n개 고름 · 30일 지난 것 · 복원 · 삭제 · 취소」로 바뀝니다(12/14). 「30일 지난 것」은 마지막으로 바뀐 지 30일 넘은 대화를 한꺼번에 골라 줍니다(12/13). 지우기 전 확인은 그대로입니다. 지우기는 대화 기록만 지웁니다. 중앙은 어떤 대화도 지우지 못합니다.
+- **대화 목록 쪽**(12/16 사용자 결정): 사이드바 작업물 줄 아래 「대화 목록」 줄(오른쪽에 회색 「보관 n」)을 누르면 가운데에 모든 대화가 사이드바와 같은 묶음으로 넓게 보입니다. 머리줄은 다른 목록 페이지와 같은 한 줄이고, 왼쪽 「에이전트 대화 n」, 오른쪽 필터(대상) · 묶기와 정렬 · 보관함 · 여럿 고르기 아이콘입니다. 보관함 아이콘을 켜면 같은 자리가 「보관함 n」이 됩니다. 묶기는 진행 중이면 상태(처음 값) · 프로젝트, 보관함이면 프로젝트(처음 값) · 끝난 때(이번 주 · 이번 달 · 그 전)이고, 정렬은 최근 · 이름입니다. 고른 묶기와 보관함을 켰는지는 이 컴퓨터에 기억합니다. 여럿 고르기를 켜면 머리줄이 「n개 선택」과 보관(진행 중) 또는 복원 · 삭제(보관함) · 선택 취소로 바뀌고, 묶음 머리의 상자로 그 묶음을 모두 고릅니다. 주 대화 · 도는 대화 · 다른 컴퓨터의 대화 · 옛 중앙은 고르지 못하고 까닭이 툴팁에 보입니다. 사이드바는 진행 중인 대화만 보이고, 예전의 사이드바 고르기(⋯ 「여러 개 보관」)와 맨 아래 보관함 아이콘은 이 쪽으로 옮겼습니다.
+- **지우기**: 지우기는 보관함에 넣은 대화만, 사용자가 골라서 합니다. 보관함에는 「정리해도 될 것 n개 — 마지막 활동이 30일 넘음 · 고르기」 줄이 있습니다(12/13). 지우기 전 확인 창은 지울 대화의 이름 목록, 굵은 첫 문장 「대화 기록만 지웁니다.」와 「되돌릴 수 없습니다. 노트 · 기록 · 수정 검토 · 바꾼 파일과 PR은 그대로입니다.」, 빨간 「n개 삭제」 버튼이고, 처음 누를 곳은 취소입니다(12/16 사용자 결정). 중앙은 어떤 대화도 지우지 못합니다.
 - **제목**(12/2): 제목은 처음에 첫 말의 첫 줄이고, 첫 답을 마칠 때 그 대화의 에이전트가 「무엇 · 어떤 일」 명사구로 한 번 짓습니다. 20자 안팎이고, 물음표 · 「~해줘」 같은 말끝 · 프로젝트 이름 · 날짜를 넣지 않습니다. 예를 들어 「맥미니와 맥북의 피드백 숫자가 달라.」는 「맥 간 피드백 수 불일치」가 됩니다. 모델을 따로 부르지 않고 그 대화의 에이전트가 앱 도구(`chat_title`)로 짓고(Claude · Codex · Gemini 같은 안내), 일이 바뀌어도 다시 짓지 않습니다. 기록 · 피드백 대화와 중앙이 연 하위 대화는 앱 · 중앙이 준 제목 그대로이고, 중앙이 대화를 열 때 주는 제목도 같은 규칙을 따릅니다. 사용자가 바꾼 제목은 에이전트가 덮지 않습니다.
 ### 목적
 - 대화가 늘어도 사용자가 답할 대화를 먼저 찾고, 끝난 대화는 치우되 나중에 다시 찾습니다.
@@ -56,8 +59,6 @@ code:
 ### 결정
 - **대화는 골라서 보관하고, 보관함에서만 지운다.** (2026-10-28)
   - 출처: #303
-- **대화 제목을 바꿀 수 있다.** (2026-10-28)
-  - 출처: #295
 - **끝나고 7일 손대지 않은 대화는 요약 세 줄을 남기고 압축해 보관한다.** (2026-11-16)
   - 출처: #448
 - **끝났는데 열어 보지 않은 대화를 내 차례로 세어 레일 배지 · 목록에 알린다.** (2026-11-19)
@@ -74,6 +75,10 @@ code:
   - 출처: #986
 - **대화 줄 앞에 연 대상의 표지를 두고, 상태는 표지의 점으로 보인다.** (2026-12-02)
   - 출처: #996, 사용자 결정 안 b
+- **여러 개 고르기와 보관함은 가운데 「대화 목록」 쪽에서 하고, 사이드바는 진행 중인 대화만 보인다.** (2026-12-16)
+  - 까닭: 좁은 사이드바 안에서 고르면 묶음 상자 · 고르기 줄이 겹쳐 지저분했고, 진행 중인 대화와 보관한 대화를 같은 모양으로 보며 정리하는 편이 쉽다(12/15–16 사용자).
+  - 다시 볼 때: 사용자가 사이드바에서 바로 고르는 일이 잦다고 말할 때.
+  - 출처: 사용자 결정 「좋네 이대로 하자」 (시안 정할 것 1–4)
 
 <!-- en -->
 - **Groups**: in the agent list, conversations below Central are grouped by who moves next: **Your turn** (permission, plan approval, error, a finish the user has not opened), **Working**, **Queued** (waiting because the number running at once is full, "Queued nth" in start order) and **Done**. Empty groups are hidden, and Done starts folded. The state names are "Working", "Queued" and "Done" across the app. The conversation list inside a project is one list without groups, in the order the user's to answer → running → the rest (12/2; the only exception to the design rule "one list without groups" is the status groups of the agent list).
@@ -85,7 +90,8 @@ code:
 - **Archived by itself**: app fixes and feedback conversations go to the archive once they reach their goal and are confirmed (11/19): an app fix when the user merged its pull request and that commit is in the running app, feedback after the user approves its answer (and, with a pull request, after it is in the app). A one-line notice stays in the conversation, and a conversation the user takes out is not put back. A conversation that ended and was not touched for 7 days also goes to the archive (11/16), except ones waiting for the user, ones where the agent ended by asking them, app fixes with an unmerged pull request, Central, and a project's main conversation.
 - **Archive summary**: when a conversation is archived, a small model writes a three-line result summary (what was done, where the result is, what is left), and the archive list shows its first line under the name. The full conversation is not deleted but compressed, and opening an archived conversation shows it as before. The summary is for finding things; the results stay where they belong (pull requests, notes and edit review, records).
 - **Central archiving** (11/20): a conversation that is not a sub-conversation (one the user opened, a feedback one, one on another computer) is archived by Central too once its work was confirmed finished elsewhere (the feedback is applied or answered, another conversation merged the same fix) (`chat_archive`), including one stopped on an error. Never one that is working. Central shows a line 「자동: 보관 · title · reason」 and the user can take it back from the archive. For a conversation on another computer, Central leaves an archive request in the personal repository and that computer archives it at its next sync (not if it was continued there meanwhile or is working). When a finished conversation is needed again, Central takes it out of the archive (`chat_unarchive`, a line 「자동: 복구 · …」; on another computer by the same request).
-- **Deleting**: only conversations in the archive can be deleted, and only the user picks them. Picking in the archive is turned on from the icon at the right of the "Archive n" title line, not from the sidebar header ⋯; while picking, that line becomes "n picked · Older than 30 days · Restore · Delete · Cancel" (12/14). "Older than 30 days" picks every conversation last changed more than 30 days ago (12/13). The confirmation before deleting stays. Deleting removes only the conversation record. Central cannot delete any conversation.
+- **Conversations page** (12/16 user decision): the "Conversations" row below Outputs in the sidebar (a gray "Archived n" on its right) opens every conversation in the center, in the same groups as the sidebar. Its header is the one-line header of the other list pages: "Agent conversations n" on the left; filter (place), group and sort, archive and select-several icons on the right. Turning the archive icon on makes the same place "Archive n". Grouping is by state (default) or project while active, and by project (default) or when it ended (this week, this month, earlier) in the archive; sorting is by most recent or name. The grouping and whether the archive is on are kept on this computer. Select several turns the header into "n selected" with Archive (active) or Restore and Delete (archive) and Cancel selection, and a group's box picks the whole group. The main conversation, a running one, one on another computer and an earlier Central cannot be picked, with the reason in a tooltip. The sidebar shows only active conversations; picking in the sidebar (⋯ "Archive several") and the archive icon at its bottom moved to this page.
+- **Deleting**: only conversations in the archive can be deleted, and only the user picks them. The archive has a line "n could be cleaned up: idle for over 30 days · Select them" (12/13). The confirmation lists the conversations by name, then says in bold "Only the conversation record is deleted." and "This cannot be undone. Notes, records, edit review, changed files and PRs stay.", with a red "Delete n" button and focus on Cancel (12/16 user decision). Central cannot delete any conversation.
 - **Titles** (12/2): the title starts as the first line of the first message, and when the first answer ends the conversation's own agent names it once with a "what · which work" noun phrase: about 20 characters, without question marks, request endings, project names or dates. For example "The feedback numbers on the Mac mini and the MacBook differ." becomes "Feedback count mismatch between Macs". No separate model is called; the agent names it with the app tool `chat_title` (the same guidance for Claude, Codex and Gemini) and does not rename it when the work changes. Records and feedback conversations and sub-conversations opened by Central keep the title the app or Central gave, and the titles Central gives follow the same rule. A title the user changed is never overwritten by the agent.
 ### Purpose
 - Find the conversations the user must answer first even as conversations pile up, and clear away finished ones while still finding them later.
@@ -107,8 +113,6 @@ code:
 ### Decisions
 - **The user picks conversations to archive, and delete only from the archive.** (2026-10-28)
   - Source: #303
-- **Conversations can be renamed.** (2026-10-28)
-  - Source: #295
 - **A conversation untouched for 7 days after it ends is compressed and archived with a three-line summary.** (2026-11-16)
   - Source: #448
 - **A finished conversation the user has not opened counts toward Your turn in the rail badge and the list.** (2026-11-19)
@@ -125,3 +129,7 @@ code:
   - Source: #986
 - **Each row starts with the mark of the target it was opened in, and the state shows as a dot on that mark.** (2026-12-02)
   - Source: #996, user decision option b
+- **Picking several and the archive live on the center "Conversations" page; the sidebar shows only active conversations.** (2026-12-16)
+  - Why: picking inside the narrow sidebar crowded it with group boxes and picking rows, and tidying is easier when active and archived conversations look the same (user, 12/15–16).
+  - Revisit when: the user says they often want to pick right in the sidebar.
+  - Source: user decision (mockup decisions 1–4)

@@ -246,7 +246,7 @@
   "목록 안내": "List notice",
   "목록 줄": "List row",
   "목차": "Contents",
-  "묶기": "Group",
+  "묶기": "Group by",
   "문서 종류": "Document class",
   "문서 틀": "Document skeleton",
   "문헌노트": "Literature note",
@@ -860,7 +860,6 @@
   "바뀐 곳 모두 펼치기": "Expand all changes",
   "바뀐 파일 펼치기": "Expand a changed file",
   "코멘트 보내기": "Send comments",
-  "보관함 머리": "Archive heading",
   "보관함 아이콘": "Archive icon",
   "다르게 말하기": "Say what to do instead",
   "계획 승인 묻기 버튼": "Approve plan, manual",
@@ -1816,5 +1815,15 @@
   "주 대화 묶음": "Main conversations group",
   "주 대화 새로 시작 창": "Start main fresh dialog",
   "옛 주 대화": "Earlier main conversation",
-  "지금 주 대화로": "Go to main conversation"
+  "지금 주 대화로": "Go to main conversation",
+  "대화 목록 줄": "Conversations row",
+  "보관 수": "Archived count",
+  "대화 목록 쪽": "Conversations page",
+  "선택 복원": "Restore selected",
+  "대화 묶음": "Conversation group",
+  "확인 목록": "Confirm list",
+  "대화 목록 머리줄": "Conversations header",
+  "대화 필터": "Conversation filter",
+  "대화 정렬": "Conversation sort",
+  "정렬": "Sort"
 }
