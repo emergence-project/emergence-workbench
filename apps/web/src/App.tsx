@@ -81,6 +81,7 @@ export type { FlashAction } from './flash'
 
 export function App() {
   const route = useRoute()
+  const regDraft = route.page === 'home' ? route.register : undefined // #/register?title=… 링크가 채워 여는 등록 창 (12/14 피드백 14:44)
   // 맥 알림 (창을 보고 있지 않을 때): 에이전트가 답을 마치거나 내 차례가 될 때, 피드백이 새로 확인 필요가 될 때
   useAgentNotify(); useFeedbackNotify()
   const rid = 'rid' in route ? route.rid : null
@@ -534,8 +535,8 @@ export function App() {
       <AskTextHost />
       <TutorialHost />
       <Toast toast={toast} onClose={() => { window.clearTimeout(toastTimer.current); setToast(null) }} />
-      {dialog === 'register' && (
-        <RegisterDialog sandbox={sandbox} all={researches ?? []} onClose={() => setDialog(null)} onRegistered={(id) => {
+      {(dialog === 'register' || regDraft) && (
+        <RegisterDialog sandbox={sandbox} all={researches ?? []} draft={regDraft} onClose={() => { setDialog(null); if (regDraft) go({ page: 'home' }) }} onRegistered={(id) => {
           setDialog(null)
           void loadResearches().then(() => go({ page: 'overview', rid: id }))
         }} />

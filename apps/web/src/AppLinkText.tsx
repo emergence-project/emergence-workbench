@@ -73,7 +73,7 @@ const ROUTE_NAME: Partial<Record<Route['page'], string>> = {
 
 /** 앱 안 링크의 툴팁: 「프로젝트 › 화면 › 이름 · 앱 안에서 열기」 (12/2 피드백 15:38 답 본문) */
 export function appRouteTip(route: Route, name: string, project?: string): string {
-  const page = ROUTE_NAME[route.page]
+  const page = route.page === 'home' && route.register ? t('프로젝트 등록', 'Register project') : ROUTE_NAME[route.page]
   const where = [project, page, name !== page && name].filter(Boolean).join(' › ')
   return `${where} · ${t('앱 안에서 열기', 'Opens in the app')}`
 }

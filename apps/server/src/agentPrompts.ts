@@ -186,6 +186,8 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
   if (proposalsOn()) lines.push(PROPOSAL_BRIEF)
   const busy = o.others.filter((c) => c.claims.length)
   if (busy.length) lines.push(`Other conversations are changing these files now; do not change them: ${busy.map((c) => `${c.title}: ${c.claims.join(', ')}`).join('; ')}.`)
+  // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자
+  lines.push(`To send the user to an app screen, write a Markdown link to its in-app address instead of describing the way there, e.g. [기록](#/r/${o.rid}/records). [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens the registration form filled in (URL-encode the values; the user checks it and presses the button).`)
   lines.push(`${writeIn(o.lang)}, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.`)
   return withGuide(lines, o.guide)
 }
