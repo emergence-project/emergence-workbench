@@ -89,11 +89,14 @@ async function sendKeyWhileComposing(page, syllable) {
   await cdp.detach()
 }
 /** 화면이 보낸 쓰기 요청을 모은다 (서버에는 닿지 않는다) */
+/** 프로젝트를 열면 앱이 스스로 주 대화를 만든다 (#1320): 입력란이 보낸 쓰기가 아니므로 세지 않는다 */
+const byApp = (r) => new URL(r.url()).pathname === '/api/agent-chats/main'
 async function catchWrites(page) {
   const sent = []
   await page.route(`${base.origin}/api/**`, (route) => {
     const r = route.request()
     if (['GET', 'HEAD', 'OPTIONS'].includes(r.method())) return route.fallback()
+    if (byApp(r)) return route.fallback()
     sent.push({ path: new URL(r.url()).pathname, body: r.postDataJSON() })
     return route.fulfill({ status: 500, json: { error: 'Injected write failure' } })
   })
@@ -820,7 +823,7 @@ try {
     const posts = []
     await page.route(`${base.origin}/api/**`, (route) => {
       const r = route.request()
-      if (['GET', 'HEAD', 'OPTIONS'].includes(r.method())) return route.fallback()
+      if (['GET', 'HEAD', 'OPTIONS'].includes(r.method()) || byApp(r)) return route.fallback()
       posts.push({ path: new URL(r.url()).pathname, body: r.postDataJSON() })
       return route.continue()
     })
