@@ -8,7 +8,7 @@ import { ensureMain, setMain, type MainHost } from './agentMainChat.js'
 import { wireOf } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
-import { answerSendCard, openSendCard, openSendCards, sendCardNote, sendTask, sendTitle, tidySend } from './agentSendCard.js'
+import { answerSendCard, openSendCard, openSendCards, sendCardNote, sendTask, sendText, sendTitle, tidySend } from './agentSendCard.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -90,17 +90,25 @@ export class FeedbackCardChats extends CentralChats {
     this.touch(c)
     if (card.answer === 'sent') {
       try {
-        const kid = await this.sendToProject({ rid: card.send.rid, text: card.send.text, from: c.id })
-        card.kid = kid.kid
+        if (b.to) { card.kid = this.sendInto(b.to, card.send.rid, card.send.text, c.title); card.into = true }
+        else card.kid = (await this.sendToProject({ rid: card.send.rid, text: card.send.text, from: c.id })).kid
         this.touch(c)
       } catch (e) {
         // 못 열면 보내지 않은 것: 카드를 다시 답할 수 있게 되돌리고 까닭을 화면에 보인다
-        delete card.answer; delete card.answeredAt
+        delete card.answer; delete card.answeredAt; delete card.into
         this.touch(c)
         throw e
       }
     }
     return wireOf(c)
+  }
+
+  /** 사용자가 카드에서 고른, 그 프로젝트의 열린 대화에 글을 넘긴다 (12/15 사용자 「카드에서 내가 고름」). 받은 대화 id */
+  private sendInto(id: string, rid: string, text: string, from: string): string {
+    const k = this.chats.get(id)
+    if (!k || k.rid !== rid || k.archived || k.machine) throw new WorkbenchError(409, t('받을 대화가 그 프로젝트의 열린 대화가 아닙니다. 카드에서 다시 고르세요', 'The receiving conversation is not an open conversation of that project. Pick again on the card'))
+    this.send(id, { text: sendText(text, from) }, sendTask(text, from))
+    return id
   }
 
   /** 보내기 카드의 「보내기」: 그 프로젝트의 새 대화를 열어 글을 넘긴다 */

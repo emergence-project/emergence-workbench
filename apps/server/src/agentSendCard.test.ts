@@ -1,5 +1,5 @@
 // 프로젝트로 보내기 (12/15 사용자 결정): 중앙의 project_send는 카드를 열 뿐이고, 사용자가 「보내기」를 눌러야 그 프로젝트의 새 대화가 글을 받는다.
-// 화면에서 고른 글을 바로 보내는 길도 같은 첫 지시로 연다. 기록은 받은 대화가 만든다(첫 지시에 적힘)
+// 받을 대화는 카드에서 사용자가 고른다(그 프로젝트의 열린 대화 · 새 대화). 기록은 받은 대화가 만든다(첫 지시에 적힘)
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -81,5 +81,23 @@ describe('프로젝트로 보내기', () => {
     const told = new Set<string>()
     expect(sendCardNote([got], told, 0)).toContain(`the user sent it to "NQS" after editing; the app opened the project conversation ${got.kid}`)
     expect(sendCardNote([got], told, 0)).toBe('')
+  })
+
+  it('카드에서 고른 그 프로젝트의 열린 대화로 보내면 새 대화를 열지 않고 그 대화가 받는다. 다른 프로젝트의 대화는 거절하고 카드를 되돌린다', async () => {
+    const s = await setup()
+    const first = (await s.offer({ project: s.rid, text: '처음 일' })).json().card
+    expect((await s.answer({ card: first, answer: 'send' })).statusCode).toBe(200)
+    const kid = (await s.cards())[0]!.kid!
+    await vi.waitFor(async () => expect((await s.chatOf(kid)).state).toBe('idle'))
+    const second = (await s.offer({ project: s.rid, text: '이어 붙일 일' })).json().card
+    const bad = await s.answer({ card: second, answer: 'send', to: s.central })
+    expect(bad.statusCode).toBe(409)
+    expect((await s.cards()).find((c) => c.id === second)?.answer).toBeUndefined()
+    const r = await s.answer({ card: second, answer: 'send', to: kid })
+    expect(r.statusCode, r.body).toBe(200)
+    const got = (await s.cards()).find((c) => c.id === second)!
+    expect(got).toMatchObject({ answer: 'sent', kid, into: true })
+    expect(JSON.stringify((await s.chatOf(kid)).items)).toContain('넘겨받음')
+    expect(sendCardNote([got], new Set(), 0)).toContain(`passed it into the existing project conversation ${kid}`)
   })
 })

@@ -66,7 +66,7 @@ export const agentChatsApi = {
   /** 프로젝트 제안 카드 (12/14): made = 등록 창의 길로 만든 뒤 그 rid를 알린다 */
   projectCard: (id: string, card: string, answer: 'made' | 'drop', rid?: string, edit?: ProjectCardText) => req(`${base}/${enc(id)}/project-card`, send('POST', { card, answer, ...(rid && { rid }), ...(edit && { edit }) })).then(one),
   /** 프로젝트로 보내기 카드에 답한다 (12/15). edit = 받을 곳 · 글을 고쳐 보냄 */
-  sendCard: (id: string, card: string, answer: 'send' | 'drop', edit?: { rid: string; text: string }) => req(`${base}/${enc(id)}/send-card`, send('POST', { card, answer, ...(edit && { edit }) })).then(one),
+  sendCard: (id: string, card: string, answer: 'send' | 'drop', edit?: { rid: string; text: string }, to?: string) => req(`${base}/${enc(id)}/send-card`, send('POST', { card, answer, ...(edit && { edit }), ...(to && { to }) })).then(one),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
   unqueue: (id: string, index: number) => req(`${base}/${enc(id)}/unqueue`, send('POST', { index })).then((r) => json<Unqueued>(r)),
   /** 되돌리기: 내 지시(point) 하나와 그 뒤를 지운다. 지운 지시의 글이 돌아온다 */
