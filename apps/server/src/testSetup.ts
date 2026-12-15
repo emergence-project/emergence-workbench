@@ -5,3 +5,8 @@ import { useGithubFetch, useGithubToken } from './personalRepo.js'
 
 useGithubToken(async () => null)
 useGithubFetch(async () => new Response('', { status: 404 }))
+
+// 연구 대화의 앱 캐시 폴더(agentCache.ts)는 테스트에서 홈(~/.cache · ~/Library/Caches)이 아니라 이 실행의 임시 폴더에 만든다
+import os from 'node:os'
+import path from 'node:path'
+process.env.RW_AGENT_CACHE_DIR ??= path.join(os.tmpdir(), 'agent-cache')

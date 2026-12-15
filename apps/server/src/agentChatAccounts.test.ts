@@ -7,6 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AgentChats, type AgentRunner, type RunEvent, type RunInput } from './agentChats.js'
 import { CentralChats } from './agentCentral.js'
 import { ClaudeAccounts } from './claudeAccounts.js'
+import { agentCacheEnv } from './agentCache.js'
+
+/** 연구 대화가 받는 앱 캐시 환경 변수(12/15, agentCache.ts)는 계정과 상관없어 빼고 본다 */
+const noCache = (e?: Record<string, string>) => Object.fromEntries(Object.entries(e ?? {}).filter(([k]) => !(k in agentCacheEnv('/x'))))
 
 let dir = ''
 let stop: (() => void) | undefined
@@ -42,7 +46,7 @@ describe('대화가 도는 계정', () => {
     await vi.waitFor(() => { expect(chats.get(a.id).state).toBe('idle'); expect(chats.get(b.id).state).toBe('idle') })
     expect(chats.get(a.id)).toMatchObject({ account: pro, accountBy: 'kind' })
     expect(chats.get(b.id)).toMatchObject({ account: team, accountBy: 'pick' })
-    expect(seen.map((s) => s.env)).toEqual([envOf(pro), envOf(team)])
+    expect(seen.map((s) => noCache(s.env))).toEqual([envOf(pro), envOf(team)])
     expect(chats.pickedAccounts('claude')).toEqual({ project: 1 })
 
     // 설정을 바꾸면 쉬는 대화의 표시가 바로 따라가고(syncAccounts는 계정 라우트가 부른다), 다음 차례가 그 계정으로 돈다
@@ -52,7 +56,7 @@ describe('대화가 도는 계정', () => {
     expect(chats.pickedAccounts('claude')).toEqual({})
     chats.send(a.id, { text: '이어서' })
     await vi.waitFor(() => expect(chats.get(a.id).state).toBe('idle'))
-    expect(seen[2]!.env).toEqual(envOf(team))
+    expect(noCache(seen[2]!.env)).toEqual(envOf(team))
 
     // 라우트를 거치지 않고 설정 파일만 바뀌었어도 차례를 여는 때에 맞춘다. 직접 고른 대화는 그대로
     accounts.setRole('project', pro)
@@ -60,7 +64,7 @@ describe('대화가 도는 계정', () => {
     await vi.waitFor(() => expect(seen.length).toBe(4))
     chats.send(b.id, { text: '또' })
     await vi.waitFor(() => { expect(chats.get(a.id).state).toBe('idle'); expect(chats.get(b.id).state).toBe('idle') })
-    expect(seen.slice(3).map((s) => s.env)).toEqual([envOf(pro), envOf(team)])
+    expect(seen.slice(3).map((s) => noCache(s.env))).toEqual([envOf(pro), envOf(team)])
     expect(chats.get(b.id)).toMatchObject({ account: team, accountBy: 'pick' })
 
     // 직접 고른 것을 풀면 종류를 따른다
@@ -82,7 +86,7 @@ describe('대화가 도는 계정', () => {
     await vi.waitFor(() => expect(chats.get(a.id).state).toBe('idle'))
     chats.send(a.id, { text: '다음' })
     await vi.waitFor(() => expect(seen.length).toBe(2))
-    expect(seen[1]!.env).toEqual(envOf(team))
+    expect(noCache((seen[1]!.env))).toEqual(envOf(team))
     expect(chats.get(a.id)).toMatchObject({ account: team, accountBy: 'kind' })
   })
 
@@ -98,13 +102,13 @@ describe('대화가 도는 계정', () => {
     expect(chats.get(a.id).accountBy).toBe('kind')
     chats.send(a.id, { text: '이어서' })
     await vi.waitFor(() => expect(chats.get(a.id).state).toBe('idle'))
-    expect(seen[1]!.env).toEqual({})
+    expect(noCache((seen[1]!.env))).toEqual({})
     // 지워진 계정 폴더에 있던 세션은 잇지 않는다
     expect(seen[1]!.sessionId).toBeUndefined()
     accounts.setRole('project', pro)
     chats.send(a.id, { text: '또' })
     await vi.waitFor(() => expect(seen.length).toBe(3))
-    expect(seen[2]!.env).toEqual(envOf(pro))
+    expect(noCache(seen[2]!.env)).toEqual(envOf(pro))
   })
 
   it('새 중앙은 옛 중앙에서 직접 고른 계정만 잇고, 아니면 중앙의 계정을 따른다', async () => {
@@ -119,12 +123,12 @@ describe('대화가 도는 계정', () => {
     const second = chats.freshStart(first.id, '요약')
     await vi.waitFor(() => expect(chats.get(second.id).state).toBe('idle'))
     expect(chats.get(second.id)).toMatchObject({ account: team, accountBy: 'kind' })
-    expect(seen[1]!.env).toEqual(envOf(team))
+    expect(noCache((seen[1]!.env))).toEqual(envOf(team))
     chats.settings(second.id, { account: pro })
     const third = chats.freshStart(second.id, '요약')
     await vi.waitFor(() => expect(chats.get(third.id).state).toBe('idle'))
     expect(chats.get(third.id)).toMatchObject({ account: pro, accountBy: 'pick' })
-    expect(seen[2]!.env).toEqual(envOf(pro))
+    expect(noCache(seen[2]!.env)).toEqual(envOf(pro))
   })
 
   it('새 중앙은 옛 중앙에서 직접 고른 모델만 잇는다: 종류를 따른 중앙과 modelBy가 없는 옛 중앙은 중앙 줄의 모델로 (12/1 검토)', async () => {

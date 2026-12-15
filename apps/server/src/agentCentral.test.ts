@@ -187,11 +187,12 @@ describe('중앙과 하위 대화', () => {
     chats.stopAll()
   })
 
-  it('자동으로 연 프로젝트 작성 대화도 노트는 edit_note(수정 검토)로만 고치고, 파일을 바로 고치는 도구는 막는다', () => {
+  it('자동으로 연 프로젝트 작성 대화도 노트는 edit_note(수정 검토)로만 고치고, 노트 파일을 바로 고치는 도구는 막는다 (코드는 12/15부터 쓴다)', () => {
     const p = ctx({ rid: 'chiral', write: 'notes', mode: 'auto', scope: { kind: 'project' }, repo: '/w/chiral' })
     expect(judge(p, 'mcp__workbench__edit_note', { file: 'notes/a.md', baseHash: 'h' })).toEqual({ kind: 'allow', claim: 'notes/a.md' })
-    expect(judge(p, 'Write', { file_path: '/w/chiral/notes/a.md', content: 'x' }).kind).toBe('deny')
-    expect(judge(p, 'Edit', { file_path: '/w/chiral/notes/a.md', old_string: 'a', new_string: 'b' }).kind).toBe('deny')
+    expect(judge(p, 'Write', { file_path: '/w/chiral/workbench/notes/a/note.md', content: 'x' }).kind).toBe('deny')
+    expect(judge(p, 'Edit', { file_path: '/w/chiral/workbench/notes/a/note.md', old_string: 'a', new_string: 'b' }).kind).toBe('deny')
+    expect(judge(p, 'Write', { file_path: '/w/chiral/code/a.py', content: 'x' })).toEqual({ kind: 'allow', claim: 'code/a.py' })
     expect(judge(p, 'Bash', { command: 'rm notes/a.md' })).toMatchObject({ kind: 'ask', does: 'delete', once: true })
     // 읽기 전용 대화는 자동이어도 바꾸지 않는다
     expect(judge({ ...p, write: 'read' }, 'mcp__workbench__edit_note', { file: 'notes/a.md', baseHash: 'h' }).kind).toBe('deny')
