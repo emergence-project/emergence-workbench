@@ -100,4 +100,18 @@ describe('프로젝트로 보내기', () => {
     expect(JSON.stringify((await s.chatOf(kid)).items)).toContain('넘겨받음')
     expect(sendCardNote([got], new Set(), 0)).toContain(`passed it into the existing project conversation ${kid}`)
   })
+
+  it('열어 보지 않은 주 대화로 보내면 기본 점검을 먼저 시작하고 넘긴 글도 받는다', async () => {
+    const s = await setup()
+    const main = (await s.app.inject({ method: 'POST', url: '/api/agent-chats/main', payload: { rid: s.rid } })).json().chat as Chat
+    expect(main.unopened).toBe(true)
+    const card = (await s.offer({ project: s.rid, text: '주 대화로 갈 일' })).json().card
+    const r = await s.answer({ card, answer: 'send', to: main.id })
+    expect(r.statusCode, r.body).toBe(200)
+    await vi.waitFor(async () => expect((await s.chatOf(main.id)).state).toBe('idle'))
+    const got = await s.chatOf(main.id)
+    expect(got.unopened).toBeUndefined()
+    expect(JSON.stringify(got.items)).toContain('기본 점검')
+    expect(JSON.stringify(got.items)).toContain('넘겨받음')
+  })
 })

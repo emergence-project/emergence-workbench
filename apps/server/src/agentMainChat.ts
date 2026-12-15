@@ -20,7 +20,10 @@ export interface MainHost {
   title(rid: string): string
   /** 프로젝트 진행 상태 (등록 설정, 없으면 진행) */
   state(rid: string): ProjectState
-  create(b: NewChatBody, prompt: string): Chat
+  /** 만들어만 둔다 (에이전트를 돌리지 않는다) */
+  hold(b: NewChatBody): Chat
+  send(id: string, text: string, prompt: string): Chat
+  remove(id: string): void
   /** 보관함에 넣기 · 꺼내기 (사용자가 누른 것과 같은 길: 세션 닫기 · 요약) */
   archive(id: string, archived: boolean): Chat
   /** 대화 파일에 쓰고 목록 줄을 알린다 (고친 때는 그대로: 목록 순서가 바뀌지 않게) */
@@ -46,7 +49,11 @@ export function setMain(h: MainHost, id: string, main: boolean): Chat {
   if (main) {
     if (c.rid === APP_RID || c.rid === CENTRAL_RID || c.machine) throw new WorkbenchError(400, t('주 대화는 이 컴퓨터의 프로젝트 대화만 됩니다', 'Only a project conversation on this computer can be the main one'))
     if (c.archived) throw new WorkbenchError(409, t('보관한 대화는 먼저 복원하세요', 'Restore the conversation first'))
-    for (const o of h.chats.values()) if (o.id !== c.id && o.rid === c.rid && o.main) { delete o.main; h.touch(o) }
+    for (const o of [...h.chats.values()]) {
+      if (o.id === c.id || o.rid !== c.rid || !o.main) continue
+      if (o.unopened && !o.items.length) { h.remove(o.id); continue } // 열어 보지도 않은 옛 주 대화는 빈 대화로 남기지 않는다
+      delete o.main; h.touch(o)
+    }
     c.main = true
     c.seen = stateOf(h, c.rid) // 지금 상태를 기준으로: 완료한 프로젝트의 대화를 정해도 곧바로 보관하지 않는다
     const title = h.title(c.rid)
@@ -62,7 +69,19 @@ export function ensureMain(h: MainHost, rid: string): Chat | undefined {
   if ([...h.chats.values()].some((c) => c.rid === rid && c.main && !c.machine) || h.making.has(rid) || h.state(rid) === 'done') return undefined
   const title = h.title(rid)
   h.making.add(rid)
-  try { return setMain(h, h.create({ rid, text: MAIN_TEXT, title }, MAIN_TASK).id, true) } finally { h.making.delete(rid) }
+  try {
+    const c = h.must(h.hold({ rid, text: MAIN_TEXT, title }).id)
+    c.unopened = true // 기본 점검은 사용자가 처음 열 때 (12/15 사용자 결정: 둘러보기만 하는 프로젝트에 토큰을 쓰지 않고, 로그인 전 오류 대화도 남기지 않게)
+    return setMain(h, c.id, true)
+  } finally { h.making.delete(rid) }
+}
+
+/** 아직 열어 보지 않은 주 대화를 처음 열 때 (화면의 길, 보내기 카드가 넘길 때도): 기본 점검을 시작한다. 이미 시작했으면 그대로 */
+export function openMain(h: MainHost, id: string): Chat {
+  const c = h.must(id)
+  if (!c.unopened) return wireOf(c)
+  delete c.unopened
+  return h.send(id, MAIN_TEXT, MAIN_TASK)
 }
 
 /** 대화 파일에만 두는 표시 (화면 줄에는 없다): shelved = 앱이 프로젝트 완료 때 보관함, seen = 마지막으로 따른 프로젝트 상태 */

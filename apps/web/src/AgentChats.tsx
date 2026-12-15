@@ -1,3 +1,4 @@
+import { useOpenMain } from './projectMain'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { autoCustom, LIBRARY_RID } from '@rw/core'
@@ -79,6 +80,7 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
 }) {
   const client = useQueryClient()
   const { data: chat, error } = useChat(id)
+  useOpenMain(chat) // 열어 보지 않은 주 대화: 처음 열 때 기본 점검을 시작한다
   const [fail, setFail] = useState<string | null>(null)
   const [fill, setFill] = useState<Fill>()
   const listRef = useRef<HTMLOListElement>(null)

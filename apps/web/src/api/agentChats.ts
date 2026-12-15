@@ -78,9 +78,11 @@ export const agentChatsApi = {
   rename: (id: string, title: string) => req(`${base}/${enc(id)}/title`, send('POST', { title })).then(one),
   /** 기록으로 남기기: 대화에서 기록 초안 (10/28) */
   recordDraft: (id: string, place: string) => req(`${base}/${enc(id)}/record-draft`, send('POST', { place })).then((r) => json<RecordDraft>(r)),
-  /** 프로젝트의 주 대화로 정하거나 푼다 */
-  /** 프로젝트를 처음 열 때: 주 대화가 없으면 만든다 */
+  /** 프로젝트를 처음 열 때: 주 대화가 없으면 만든다 (돌리지는 않는다) */
   ensureMain: (rid: string) => req(`${base}/main`, send('POST', { rid })).then((r) => json<MainEnsured>(r)),
+  /** 아직 열어 보지 않은 주 대화를 처음 열 때: 기본 점검을 시작한다 */
+  openMain: (id: string) => req(`${base}/${enc(id)}/open-main`, send('POST', {})).then(one),
+  /** 프로젝트의 주 대화로 정하거나 푼다 */
   setMain: (id: string, main: boolean) => req(`${base}/${enc(id)}/main`, send('POST', { main })).then(one),
   archive: (id: string, archived: boolean) => req(`${base}/${enc(id)}/archive`, send('POST', { archived })).then(one),
   stop: (id: string) => req(`${base}/${enc(id)}/stop`, send('POST', {})).then(one),

@@ -44,8 +44,18 @@ describe('프로젝트 주 대화', () => {
     const r = await s.ensure()
     expect(r.statusCode, r.body).toBe(200)
     const c = r.json().chat as Chat
-    expect(c).toMatchObject({ rid: s.rid, title: 'NQS 연구', main: true })
+    expect(c).toMatchObject({ rid: s.rid, title: 'NQS 연구', main: true, unopened: true, state: 'idle', items: [] })
+    // 만들어만 둔다: 사용자가 처음 열 때 기본 점검을 시작한다 (에이전트는 못 연다)
+    const before = prompts.length
+    expect(prompts.length).toBe(before)
+    expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/open-main`, payload: {}, headers: { 'x-rw-agent': 'claude' } })).statusCode).toBe(403)
+    const opened = await s.app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/open-main`, payload: {} })
+    expect(opened.statusCode, opened.body).toBe(200)
+    expect(opened.json().chat.unopened).toBeUndefined()
     await vi.waitFor(async () => expect((await s.chatOf(c.id)).state).toBe('idle'))
+    expect(prompts.length).toBe(before + 1)
+    await s.app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/open-main`, payload: {} }) // 두 번 열어도 한 번만
+    expect(prompts.length).toBe(before + 1)
     expect(prompts.at(-1)).toContain('responsible for managing this project')
     expect(prompts.at(-1)).toContain('topic.yaml')
     expect((await s.ensure()).json()).toEqual({})
@@ -61,7 +71,8 @@ describe('프로젝트 주 대화', () => {
     const set = await s.app.inject({ method: 'POST', url: `/api/agent-chats/${other.id}/main`, payload: { main: true } })
     expect(set.statusCode, set.body).toBe(200)
     expect(set.json().chat).toMatchObject({ title: 'NQS 연구', main: true })
-    expect((await s.chatOf(first.id)).main).toBeUndefined()
+    // 열어 보지도 않은 옛 주 대화는 빈 대화로 남기지 않고 지운다
+    expect((await s.app.inject({ method: 'GET', url: `/api/agent-chats/${first.id}` })).statusCode).toBe(404)
     expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${other.id}/archive`, payload: { archived: true } })).statusCode).toBe(200)
     expect((await s.ensure()).json()).toEqual({})
   })
@@ -102,7 +113,7 @@ describe('프로젝트 주 대화', () => {
     mk('a', 'p1'); mk('b', 'p2', { titleBy: 'user' }); mk('c', 'gone')
     const archived: string[] = [], saved: string[] = []
     const h: MainHost = {
-      chats, making: new Set(), must: (id) => chats.get(id)!, touch: () => {}, create: () => { throw new Error('no') },
+      chats, making: new Set(), must: (id) => chats.get(id)!, touch: () => {}, hold: () => { throw new Error('no') }, send: () => { throw new Error('no') }, remove: () => {},
       title: (rid) => { if (rid === 'gone') throw new Error('404'); return `프로젝트 ${rid}` },
       state: (rid) => { if (rid === 'gone') throw new Error('404'); return 'active' },
       archive: (id, a) => { archived.push(`${id}:${a}`); chats.get(id)!.archived = a; return {} as never }, save: (c) => { saved.push(c.id) },

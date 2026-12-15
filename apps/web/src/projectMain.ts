@@ -32,3 +32,15 @@ export function useSetMain(chat: Chat, onSaved: (m: string) => void, onError: (m
     onSaved(t('프로젝트의 주 대화로 정했습니다', 'Set as the project main conversation'))
   }, (e: unknown) => onError(errorOf(e)))
 }
+
+/** 아직 열어 보지 않은 주 대화를 처음 열면 기본 점검을 시작한다 (12/15 사용자 결정 「주 대화를 처음 열 때」, 서버 openMain). 한 번만 부른다 */
+export function useOpenMain(chat: Chat | undefined) {
+  const client = useQueryClient()
+  const id = chat?.unopened && !chat.archived ? chat.id : undefined
+  useEffect(() => {
+    if (!id || opened.has(id)) return
+    opened.add(id)
+    void agentChatsApi.openMain(id).then((c) => { client.setQueryData(qk.agentChat(id), c); void client.invalidateQueries({ queryKey: qk.agentChats }) }, () => { opened.delete(id) })
+  }, [id, client])
+}
+const opened = new Set<string>()
