@@ -1811,5 +1811,7 @@
   "보낼 프로젝트": "Project to send to",
   "보낼 글 칸": "Text to send field",
   "주 대화로 정하기": "Set as main conversation",
+  "주 대화 새로 시작 메뉴": "Start main conversation fresh (menu)",
+  "주 대화 새로 시작": "Start main conversation fresh",
   "주 대화 묶음": "Main conversations group"
 }

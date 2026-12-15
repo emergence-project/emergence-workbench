@@ -63,10 +63,13 @@ export function setMain(h: MainHost, id: string, main: boolean): Chat {
   return wireOf(c)
 }
 
-/** 프로젝트를 처음 열 때: 이 컴퓨터에 그 프로젝트의 주 대화가 있으면(보관한 것도) 그대로 둔다. 만든 대화, 이미 있으면 undefined */
+/**
+ * 프로젝트를 열 때: 이 컴퓨터에 그 프로젝트의 열린 주 대화가 있으면 그대로 둔다. 만든 대화, 이미 있으면 undefined.
+ * 주 대화를 지우거나 보관하면 다음에 열 때 새로 만든다 (12/15 사용자 「지우면 다시 만들 수 있어야」: 컨텍스트가 차거나 맥락이 이상해지면 새로 시작)
+ */
 export function ensureMain(h: MainHost, rid: string): Chat | undefined {
   if (rid === APP_RID || rid === CENTRAL_RID) throw new WorkbenchError(400, t('주 대화는 프로젝트에만 둡니다', 'Only a project has a main conversation'))
-  if ([...h.chats.values()].some((c) => c.rid === rid && c.main && !c.machine) || h.making.has(rid) || h.state(rid) === 'done') return undefined
+  if ([...h.chats.values()].some((c) => c.rid === rid && c.main && !c.machine && !c.archived) || h.making.has(rid) || h.state(rid) === 'done') return undefined
   const title = h.title(rid)
   h.making.add(rid)
   try {
@@ -74,6 +77,34 @@ export function ensureMain(h: MainHost, rid: string): Chat | undefined {
     c.unopened = true // 기본 점검은 사용자가 처음 열 때 (12/15 사용자 결정: 둘러보기만 하는 프로젝트에 토큰을 쓰지 않고, 로그인 전 오류 대화도 남기지 않게)
     return setMain(h, c.id, true)
   } finally { h.making.delete(rid) }
+}
+
+/**
+ * 주 대화 새로 시작 (12/15 사용자): 이 주 대화는 보관함에 두고(주 대화 표시는 풂: 꺼내도 보통 대화) 새 주 대화를 만든다.
+ * 새 주 대화는 열 때 기본 점검부터 다시 한다. 남길 것은 프로젝트 파일에 있으니(대화를 보관해도 잃지 않게) 요약을 넘기지 않는다.
+ * 일하는 중 · 답을 기다리는 중 · 뒤에서 명령이 도는 중 · 아직 열지 않은 주 대화는 거절한다
+ */
+export function freshMain(h: MainHost, id: string): Chat {
+  const c = h.must(id)
+  if (!c.main || c.machine || c.archived) throw new WorkbenchError(409, t('열린 주 대화만 새로 시작합니다', 'Only an open main conversation can start fresh'))
+  if (LIVE.has(c.state) || (c.live && (c.tasks ?? 0) > 0)) throw new WorkbenchError(409, t('주 대화가 일하는 중이거나 답을 기다립니다. 차례가 끝난 뒤 새로 시작하세요', 'The main conversation is working or waiting for an answer. Start fresh after the turn'))
+  if (c.unopened) throw new WorkbenchError(409, t('아직 열지 않은 주 대화입니다', 'This main conversation has not been opened yet'))
+  if (stateOf(h, c.rid) === 'done') throw new WorkbenchError(409, t('완료한 프로젝트라 새 주 대화를 만들지 않습니다. 진행으로 바꾼 뒤 하세요', 'The project is done, so no new main conversation is made. Set it back to active first'))
+  h.archive(id, true)
+  const old = h.must(id)
+  delete old.main
+  h.save(old)
+  const made = ensureMain(h, c.rid)
+  if (!made) throw new WorkbenchError(409, t('새 주 대화를 만들지 못했습니다 (완료한 프로젝트이거나 만드는 중)', 'Could not make a new main conversation (the project is done or one is being made)'))
+  return made
+}
+
+/** 보관함에서 꺼낸 주 대화: 그 프로젝트에 이미 열린 주 대화가 있으면(지운 뒤 · 보관한 뒤 새로 생긴 것) 꺼낸 쪽은 보통 대화가 된다. 표시를 풀었으면 true */
+export function yieldMain(h: MainHost, c: Stored): boolean {
+  if (!c.main || c.archived) return false
+  if (![...h.chats.values()].some((o) => o.id !== c.id && o.rid === c.rid && o.main && !o.archived && !o.machine)) return false
+  delete c.main
+  return true
 }
 
 /** 아직 열어 보지 않은 주 대화를 처음 열 때 (화면의 길, 보내기 카드가 넘길 때도): 기본 점검을 시작한다. 이미 시작했으면 그대로 */

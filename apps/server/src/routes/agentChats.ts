@@ -327,6 +327,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('주 대화는 사용자가 열 때 시작합니다', 'The main conversation starts when the user opens it'))
     return { chat: chats.openMain(req.params.id) }
   })
+  /** 주 대화 새로 시작: 이 주 대화는 보관하고 새 주 대화를 만든다 (화면의 길만) */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/main-fresh', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('주 대화 새로 시작은 사용자가 합니다', 'Only the user starts the main conversation fresh'))
+    return { chat: chats.freshMain(req.params.id) }
+  })
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/main', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.setMain(req.params.id, parseBody(C.MainBody, req.body).main) }))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/archive', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.archive(req.params.id, parseBody(C.ArchiveBody, req.body).archived) }))
 
