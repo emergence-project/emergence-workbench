@@ -63,4 +63,27 @@ describe('프로젝트 주 대화', () => {
     expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${other.id}/archive`, payload: { archived: true } })).statusCode).toBe(200)
     expect((await s.ensure()).json()).toEqual({})
   })
+
+  it('프로젝트를 완료로 바꾸면 주 대화를 보관하고, 진행으로 되돌리면 꺼낸다. 완료한 프로젝트에는 새로 만들지 않는다. 손으로 보관한 것은 꺼내지 않는다', async () => {
+    const s = await setup()
+    const state = (v: string) => s.app.inject({ method: 'PATCH', url: `/api/researches/${s.rid}`, payload: { state: v } })
+    const c = (await s.ensure()).json().chat as Chat
+    await vi.waitFor(async () => expect((await s.chatOf(c.id)).state).toBe('idle'))
+    expect((await state('done')).statusCode).toBe(200)
+    expect((await s.chatOf(c.id)).archived).toBe(true)
+    expect((await s.ensure()).json()).toEqual({})
+    expect((await state('paused')).statusCode).toBe(200)
+    expect((await s.chatOf(c.id)).archived).toBe(false)
+    // 손으로 보관한 주 대화는 완료 · 되돌리기를 지나도 보관함에 둔다
+    expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: true } })).statusCode).toBe(200)
+    await state('done'); await state('active')
+    expect((await s.chatOf(c.id)).archived).toBe(true)
+  })
+
+  it('완료한 프로젝트를 열면 주 대화를 만들지 않는다', async () => {
+    const s = await setup()
+    expect((await s.app.inject({ method: 'PATCH', url: `/api/researches/${s.rid}`, payload: { state: 'done' } })).statusCode).toBe(200)
+    expect((await s.ensure()).json()).toEqual({})
+    expect(await s.rows()).toEqual([])
+  })
 })
