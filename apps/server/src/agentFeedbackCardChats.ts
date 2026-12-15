@@ -2,9 +2,9 @@
  * 피드백 카드를 여는 · 답하는 길 (12/1, 카드의 일 자체는 agentFeedbackCard.ts). 중앙 대화(agentCentral.ts)와 방(agentRoom.ts) 사이의 한 겹이다:
  * agentCentral.ts가 줄 수 한도에 닿아 있어 MockupChats처럼 따로 둔다
  */
-import type { Chat, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
+import type { Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
-import { ensureMain, followState, MAIN_TASK, setMain, unshelve, type MainHost } from './agentMainChat.js'
+import { ensureMain, followState, MAIN_TASK, openMain, setMain, unshelve, type MainHost } from './agentMainChat.js'
 import { rowOf, wireOf } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
@@ -128,11 +128,17 @@ export class FeedbackCardChats extends CentralChats {
     if (c) unshelve(c)
     return super.archive(id, archived)
   }
+  openMain(id: string): Chat { return openMain(this.mainHost, id) }
+  /** 열어 보지 않은 주 대화에 말이 오면(입력란 · 보내기 카드) 기본 점검을 먼저 시작하고, 그 말은 그 차례에 이어 읽는다 */
+  override send(id: string, m: ChatMessageBody, prompt?: string): Chat {
+    if (this.chats.get(id)?.unopened) this.openMain(id)
+    return super.send(id, m, prompt)
+  }
   /** 프로젝트 진행 상태가 바뀐 뒤 (완료면 주 대화 보관, 되돌리면 꺼냄). rid가 없으면 모든 프로젝트 (정리 때) */
   followState(rid?: string): number { return followState(this.mainHost, rid) }
   private readonly mainMaking = new Set<string>()
   private get mainHost(): MainHost {
-    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', create: (b, prompt) => this.create(b, {}, prompt), archive: (id, archived) => this.archive(id, archived), save: (c) => { this.write(c); this.deps.notify(rowOf(c)) } }
+    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', hold: (b) => this.create(b, { hold: true }), send: (id, text, prompt) => this.send(id, { text }, prompt), remove: (id) => this.remove(id), archive: (id, archived) => this.archive(id, archived), save: (c) => { this.write(c); this.deps.notify(rowOf(c)) } }
   }
 
   /**
