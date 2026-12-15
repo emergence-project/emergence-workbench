@@ -300,6 +300,8 @@ export const ChatRow = z.object({
   main: z.boolean().optional(),
   /** 아직 열어 보지 않은 주 대화 (12/15 사용자 「주 대화를 처음 열 때」): 앱이 만들어만 두고, 사용자가 처음 열면 기본 점검을 시작한다 */
   unopened: z.boolean().optional(),
+  /** 새로 시작으로 물러난 옛 주 대화 (12/15 사용자 「중앙 대화와 동일하게」): 보관함에서 읽기만 하고 꺼내지 않는다 */
+  oldMain: z.boolean().optional(),
   /** 앱 고치기 대화: 작업 폴더의 브랜치와 연 PR */
   branch: z.string().optional(),
   pr: z.object({ number: z.number(), url: z.string() }).strict().optional(),

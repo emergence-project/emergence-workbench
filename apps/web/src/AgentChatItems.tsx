@@ -27,8 +27,8 @@ import { ATTACH_NAME, TRUST_NAME, type Fill } from './ChatComposer'
 import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { ChatBasic } from './AgentChatInfo'
-import { FreshDialog } from './CentralFresh'
-import { useFreshMain, useSetMain } from './projectMain'
+import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
+import { useSetMain } from './projectMain'
 import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
 import { ChatMark } from './PlaceMark'
 import { ListArea } from './parts/ListArea'
@@ -455,7 +455,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       onSaved(v ? t('보관함에 넣었습니다', 'Archived') : t('보관함에서 꺼냈습니다', 'Unarchived'))
     } catch (e) { onError(errorOf(e)) }
   }
-  const setMain = useSetMain(chat, onSaved, onError), freshMain = useFreshMain(chat, onError) // 프로젝트의 주 대화 (projectMain.ts)
+  const setMain = useSetMain(chat, onSaved, onError) // 프로젝트의 주 대화 (projectMain.ts)
   const [added, removed] = chat.items.reduce(([a, r], i) => (i.kind === 'edit' ? [a + i.added, r + i.removed] : [a, r]), [0, 0])
   // 사용자 차례는 서버가 준 wait · asks로 (예전에는 늘 wait를 넘겨, 끝난 대화도 기다리는 이름으로 보였다). 이름은 「사용자 대기」 하나, 툴팁에 기다리는 것
   const sname = stateName(chat)
@@ -490,22 +490,25 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       {chat.rid === CENTRAL_RID && !compact && <CentralBoardButton narrowOnly={!!pane} />}{!compact && !chat.machine && <DebateEnd chat={chat} onError={onError} />}
       {!chat.machine && !onPane && <ReviewButton chat={chat} onError={onError} />}{tools}
       {compact && <IconButton sm on={info} data-ui="대화 기본정보 단추" data-tip={t('이 대화의 기본정보', 'Basic info of this conversation')} aria-label={t('기본정보', 'Basic info')} aria-pressed={info} onClick={() => setInfo(!info)}>{Icon.info}</IconButton>}
-      {!chat.machine && <HeadMore live={live} archived={!!chat.archived} central={chat.rid === CENTRAL_RID} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} onMain={setMain} main={!!chat.main} onMainFresh={freshMain && (live || chat.unopened ? null : freshMain)} />}
+      {!chat.machine && <HeadMore chat={chat} live={live} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} onMain={setMain} />}
     </div>
     {fresh && <FreshDialog chat={chat} onClose={() => setFresh(false)} />}
     {compact && info && <div className="ac-head-info" data-ui="대화 기본정보 펼침"><ChatBasic chat={chat} /></div>}
   </>)
 }
 
-/** 대화 머리줄 ⋯. 중앙(central)은 보관 대신 「새로 시작」(12/1 사용자 결정 「중앙은 보관을 빼고 새로 시작 하나만」), 보관함의 옛 중앙은 꺼내지 않고 읽기 · 지우기만 */
-function HeadMore({ live, archived, central, onRename, onArchive, onFresh, onRemove, onRecord, onMain, main, onMainFresh }: { live: boolean; archived: boolean; central: boolean; onRename(): void; onArchive(v: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void; onMain?(): void; main?: boolean; onMainFresh?: (() => void) | null }) {
+/**
+ * 대화 머리줄 ⋯. 중앙(central)은 보관 대신 「새로 시작」(12/1 사용자 결정 「중앙은 보관을 빼고 새로 시작 하나만」), 보관함의 옛 중앙은 꺼내지 않고 읽기 · 지우기만.
+ * 프로젝트의 주 대화와 물러난 옛 주 대화도 같다 (12/15 사용자 「중앙 대화와 동일하게」)
+ */
+function HeadMore({ chat, live, onRename, onArchive, onFresh, onRemove, onRecord, onMain }: { chat: Chat; live: boolean; onRename(): void; onArchive(v: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void; onMain?(): void }) {
+  const archived = !!chat.archived, main = !!chat.main, central = chat.rid === CENTRAL_RID || main || !!chat.oldMain, blocked = freshBlocked(chat)
   return <MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
     { label: t('제목 바꾸기', 'Rename'), ui: '대화 제목 바꾸기', onClick: onRename },
     ...onMain && !main ? [{ label: t('주 대화로 정하기', 'Set as main'), ui: '주 대화로 정하기', tip: t('이 프로젝트의 주 대화로 목록 맨 위에 고정합니다. 이름은 프로젝트 이름이 됩니다', 'Pin it at the top as this project\'s main conversation, named after the project'), onClick: onMain }] : [],
     ...onRecord ? [{ label: t('기록으로 남기기', 'Keep as a record'), ui: '기록으로 남기기', onClick: onRecord }] : [],
-    ...onMainFresh !== undefined ? [{ label: t('새로 시작', 'Start fresh'), ui: '주 대화 새로 시작 메뉴', disabled: !onMainFresh, tip: onMainFresh ? t('이 주 대화는 보관하고 새 주 대화로 기본 점검부터 다시 합니다', 'Archive this main conversation and begin a new one from the basic check') : t('일하는 중 · 답을 기다리는 중이거나 아직 열지 않았습니다', 'Working, waiting for an answer, or not opened yet'), onClick: () => onMainFresh?.() }] : [],
     ...central
-      ? archived ? [] : [{ label: t('새로 시작', 'Start fresh'), ui: '중앙 새로 시작 메뉴', disabled: live, tip: live ? t('중앙이 일하는 중이거나 답을 기다립니다. 차례가 끝난 뒤 새로 시작합니다', 'Central is working or waiting for an answer. Start fresh after the turn') : t('넘길 요약을 고친 뒤 새 중앙 대화로 이어 갑니다', 'Edit a summary to carry over, then continue in a new central conversation'), onClick: onFresh }]
+      ? archived ? [] : [{ label: t('새로 시작', 'Start fresh'), ui: main ? '주 대화 새로 시작 메뉴' : '중앙 새로 시작 메뉴', disabled: !!blocked, tip: blocked ?? freshTip(chat), onClick: onFresh }]
       : [{ label: archived ? t('보관함에서 복원', 'Restore') : t('보관함에 넣기', 'Archive'), disabled: live && !archived, tip: live ? t('도는 대화는 멈춘 뒤 보관합니다', 'Stop it before archiving') : undefined, onClick: () => onArchive(!archived) }],
     { label: t('삭제', 'Delete'), ui: '대화 지우기', danger: true, disabled: live || !archived, tip: !archived ? t('보관함에 넣은 대화만 지웁니다', 'Only archived conversations can be deleted') : undefined, onClick: onRemove },
   ]} />

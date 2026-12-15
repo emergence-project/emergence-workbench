@@ -114,7 +114,7 @@ describe('프로젝트 주 대화', () => {
     mk('a', 'p1'); mk('b', 'p2', { titleBy: 'user' }); mk('c', 'gone')
     const archived: string[] = [], saved: string[] = []
     const h: MainHost = {
-      chats, making: new Set(), must: (id) => chats.get(id)!, touch: () => {}, hold: () => { throw new Error('no') }, send: () => { throw new Error('no') }, remove: () => {},
+      chats, making: new Set(), must: (id) => chats.get(id)!, touch: () => {}, hold: () => { throw new Error('no') }, make: () => { throw new Error('no') }, send: () => { throw new Error('no') }, remove: () => {},
       title: (rid) => { if (rid === 'gone') throw new Error('404'); return `프로젝트 ${rid}` },
       state: (rid) => { if (rid === 'gone') throw new Error('404'); return 'active' },
       archive: (id, a) => { archived.push(`${id}:${a}`); chats.get(id)!.archived = a; return {} as never }, save: (c) => { saved.push(c.id) },
@@ -129,25 +129,42 @@ describe('프로젝트 주 대화', () => {
     expect(archived).toEqual([])
   })
 
-  it('새로 시작: 옛 주 대화는 보관(표시 풂)하고 새 주 대화를 만든다. 보관 · 지우기 뒤에는 열 때 새로 만들고, 꺼낸 옛 것은 보통 대화가 된다', async () => {
+  it('새로 시작 (중앙과 같은 창): 넘길 요약 초안 → 고친 요약을 첫 말로 새 주 대화. 옛 것은 읽기만(꺼내지 · 보내지 못함). 보관 · 지우기 뒤에는 열 때 새로 만든다', async () => {
     const s = await setup()
-    const fresh = (id: string, headers?: Record<string, string>) => s.app.inject({ method: 'POST', url: `/api/agent-chats/${id}/main-fresh`, payload: {}, ...(headers && { headers }) })
+    const draft = (id: string) => s.app.inject({ method: 'GET', url: `/api/agent-chats/${id}/main-fresh` })
+    const fresh = (id: string, text = '넘길 요약', headers?: Record<string, string>) => s.app.inject({ method: 'POST', url: `/api/agent-chats/${id}/main-fresh`, payload: { text }, ...(headers && { headers }) })
     const open = (id: string) => s.app.inject({ method: 'POST', url: `/api/agent-chats/${id}/open-main`, payload: {} })
     const a = (await s.ensure()).json().chat as Chat
-    expect((await fresh(a.id)).statusCode).toBe(409) // 아직 열지 않음
+    expect((await draft(a.id)).statusCode).toBe(409) // 아직 열지 않음
+    expect((await fresh(a.id)).statusCode).toBe(409)
     await open(a.id)
     await vi.waitFor(async () => expect((await s.chatOf(a.id)).state).toBe('idle'))
-    expect((await fresh(a.id, { 'x-rw-agent': 'claude' })).statusCode).toBe(403)
-    const r = await fresh(a.id)
+    const d = await draft(a.id)
+    expect(d.statusCode, d.body).toBe(200)
+    expect(d.json()).toMatchObject({ id: a.id })
+    expect(d.json().text).toContain('이전 주 대화')
+    expect(d.json().text).toContain('## 사용자가 답할 것')
+    expect((await fresh(a.id, '요약', { 'x-rw-agent': 'claude' })).statusCode).toBe(403)
+    expect((await fresh(a.id, '  ')).statusCode).toBe(400)
+    const before = prompts.length
+    const r = await fresh(a.id, '고친 요약 한 줄')
     expect(r.statusCode, r.body).toBe(200)
     const b = r.json().chat as Chat
-    expect(b).toMatchObject({ rid: s.rid, main: true, unopened: true, title: 'NQS 연구' })
-    expect(await s.chatOf(a.id)).toMatchObject({ archived: true })
-    expect((await s.chatOf(a.id)).main).toBeUndefined()
-    expect((await fresh(a.id)).statusCode).toBe(409) // 두 번 눌러도 하나만
-    // 보관하면 다음에 열 때 새로 만든다. 옛 주 대화를 꺼내면 새 것이 있으니 보통 대화가 된다
-    await open(b.id) // 열지 않은 채 보관한 빈 주 대화는 새 주 대화가 생길 때 지운다: 열어 둔 것으로 본다
+    expect(b).toMatchObject({ rid: s.rid, main: true, title: 'NQS 연구' })
+    expect(b.unopened).toBeUndefined()
     await vi.waitFor(async () => expect((await s.chatOf(b.id)).state).toBe('idle'))
+    expect(prompts.length).toBe(before + 1)
+    expect(prompts.at(-1)).toContain('started this main conversation fresh')
+    expect(prompts.at(-1)).toContain('고친 요약 한 줄')
+    expect((await s.chatOf(b.id)).items[0]).toMatchObject({ kind: 'user', text: '고친 요약 한 줄' })
+    const old = await s.chatOf(a.id)
+    expect(old).toMatchObject({ archived: true, oldMain: true })
+    expect(old.main).toBeUndefined()
+    expect((await fresh(a.id)).statusCode).toBe(409) // 두 번 눌러도 하나만
+    // 옛 주 대화는 읽기만: 꺼내기 · 보내기 409, 지우기는 된다
+    expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${a.id}/archive`, payload: { archived: false } })).statusCode).toBe(409)
+    expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${a.id}/messages`, payload: { text: '이어서' } })).statusCode).toBe(409)
+    // 다른 길로 보관하면 다음에 열 때 새로 만든다. 그렇게 보관한 옛 주 대화를 꺼내면 새 것이 있으니 보통 대화가 된다
     expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${b.id}/archive`, payload: { archived: true } })).statusCode).toBe(200)
     const c = (await s.ensure()).json().chat as Chat
     expect(c.id).not.toBe(b.id)
@@ -159,5 +176,6 @@ describe('프로젝트 주 대화', () => {
     await s.app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: true } })
     expect((await s.app.inject({ method: 'DELETE', url: `/api/agent-chats/${c.id}` })).statusCode).toBeLessThan(300)
     expect((await s.ensure()).json().chat).toMatchObject({ main: true })
+    expect((await s.app.inject({ method: 'DELETE', url: `/api/agent-chats/${a.id}` })).statusCode).toBeLessThan(300)
   })
 })

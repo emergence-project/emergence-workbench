@@ -15,7 +15,6 @@ import { flash } from './flash'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { FreshStartButton } from './CentralFresh'
-import { useFreshMain } from './projectMain'
 import { isClaude } from './AgentPick'
 import { tokensName } from './agentTokens'
 import { barSegments, contextView, partName, pctName, type CtxView } from './chatContext'
@@ -58,8 +57,7 @@ export function ChatContext({ chat }: { chat: Chat }) {
   }
   const left = v?.compactAt !== undefined ? Math.max(0, v.compactAt - v.used) : undefined
   const canCompact = claude && !!v && !chat.archived
-  const canFresh = central && !chat.machine && !chat.archived
-  const freshMain = useFreshMain(chat, (m) => flash(m, undefined, { error: true })) // 주 대화도 「새로 시작」 (12/15 사용자: 컨텍스트가 차거나 맥락이 이상해지면)
+  const canFresh = (central || !!chat.main) && !chat.machine && !chat.archived // 주 대화도 중앙과 같은 「새로 시작」 (12/15 사용자)
   const b = v?.breakdown
   return <>
     {v ? <>
@@ -68,13 +66,11 @@ export function ChatContext({ chat }: { chat: Chat }) {
       </div>
       <ContextBar v={v} />
     </> : null}
-    {(!v || canCompact || canFresh || freshMain || left !== undefined) && <div className={`ctx-row${v ? '' : ' ctx-empty'}`}>
+    {(!v || canCompact || canFresh || left !== undefined) && <div className={`ctx-row${v ? '' : ' ctx-empty'}`}>
       <span className="ctx-grow">{!v ? <span className="muted">{t('첫 차례가 끝나면 보입니다', 'Shown after the first turn')}</span> : left !== undefined && t(`자동 압축까지 ${tokensName(left)} 남음`, `${tokensName(left)} left before auto-compact`)}</span>
       {canCompact && <Button sm data-ui="지금 압축" disabled={busy} onClick={compactNow}
         data-tip={busy ? t('차례가 끝난 뒤 압축합니다', 'Compact after the turn ends') : t('앞 내용을 지금 압축합니다 (/compact)', 'Compact earlier turns now (/compact)')}>{t('지금 압축', 'Compact now')}</Button>}
       {canFresh && <FreshStartButton chat={chat} />}
-      {freshMain && <Button sm data-ui="주 대화 새로 시작" disabled={busy || !!chat.unopened} onClick={freshMain}
-        data-tip={busy ? t('차례가 끝난 뒤 새로 시작합니다', 'Start fresh after the turn') : t('이 주 대화는 보관하고 새 주 대화로 기본 점검부터 다시 합니다', 'Archive this main conversation and begin a new one from the basic check')}>{t('새로 시작', 'Start fresh')}</Button>}
     </div>}
     {(claude || compacts.length > 0) && <span className="ctx-meta" data-ui="요약 횟수" title={t('앞 내용을 압축한 횟수 (자동 · /compact, 대화에 남은 마지막 400줄 안에서)', 'Times earlier turns were compacted (auto or /compact, within the last 400 items)')}>
       {last ? <>{t(`압축 ${compacts.length}번 · 마지막 ${relativeTime(Date.parse(last.at))}`, `Compacted ${compacts.length} time${compacts.length > 1 ? 's' : ''} · last ${relativeTime(Date.parse(last.at))}`)}{` (${tokensName(last.before)}${last.after !== undefined ? ` → ${tokensName(last.after)}` : ''})`}</> : t('아직 압축하지 않았습니다', 'Not compacted yet')}
