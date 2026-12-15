@@ -182,7 +182,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * 대화에서 나온 일이 다른 프로젝트의 것이면 그 프로젝트의 새 대화로 넘긴다. 기록이 필요하면 받은 대화가 만든다(보내는 쪽은 넘기기만).
    * sent = 보냄(kid = 연 프로젝트 대화, edited = 고쳐서 보냄), dropped = 보내지 않기, withdrawn = 중앙이 거둠
    */
-  z.object({ kind: z.literal('send'), at: z.string(), id: z.string(), send: SendCardText, answer: z.enum(['sent', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), kid: z.string().optional(), edited: z.boolean().optional() }).strict(),
+  z.object({ kind: z.literal('send'), at: z.string(), id: z.string(), send: SendCardText, answer: z.enum(['sent', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), kid: z.string().optional(), into: z.boolean().optional(), edited: z.boolean().optional() }).strict(),
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**
