@@ -25,13 +25,24 @@ describe('앱과 함께 끝나기', () => {
     const child = `import(${JSON.stringify(pathToFileURL(link).href)}).then((m) => m.exitWithParent(process.stdin, () => process.exit(0))); setInterval(() => {}, 1000)`
     const parent = `const c = require('node:child_process').spawn(process.execPath, ['--import', 'tsx', '-e', ${JSON.stringify(child)}], { stdio: ['pipe', 'ignore', 'inherit'] }); console.log(c.pid); setInterval(() => {}, 1000)`
     const p = spawn(process.execPath, ['-e', parent], { stdio: ['ignore', 'pipe', 'inherit'] })
-    const pid = Number(await new Promise<string>((r) => p.stdout.once('data', (d: Buffer) => r(d.toString().trim()))))
+    let pid = 0
     const alive = (): boolean => { try { process.kill(pid, 0); return true } catch { return false } }
-    // 자식이 제대로 떠서 기다리는지 먼저 본다 (불러오다 실패해 먼저 끝나면 이 시험은 아무것도 증명하지 않는다)
-    await new Promise((r) => setTimeout(r, 1500))
-    expect(alive()).toBe(true)
-    p.kill('SIGTERM')
-    for (let i = 0; i < 50 && alive(); i++) await new Promise((r) => setTimeout(r, 100))
-    expect(alive()).toBe(false)
+    try {
+      // 부모가 자식 번호를 못 쓰고 죽어도 기다림이 끝나게 한다 (안정성 검토 #28: 실패하면 시험이 멈췄다)
+      pid = Number(await new Promise<string>((resolve, reject) => {
+        p.stdout.once('data', (d: Buffer) => resolve(d.toString().trim()))
+        p.once('exit', () => reject(new Error('부모가 자식 번호를 알리기 전에 끝남')))
+      }))
+      // 자식이 제대로 떠서 기다리는지 먼저 본다 (불러오다 실패해 먼저 끝나면 이 시험은 아무것도 증명하지 않는다)
+      await new Promise((r) => setTimeout(r, 1500))
+      expect(alive()).toBe(true)
+      p.kill('SIGTERM')
+      for (let i = 0; i < 50 && alive(); i++) await new Promise((r) => setTimeout(r, 100))
+      expect(alive()).toBe(false)
+    } finally {
+      // 실패해도 남은 프로세스를 치운다
+      if (p.exitCode === null) p.kill('SIGKILL')
+      if (pid && alive()) process.kill(pid, 'SIGKILL')
+    }
   })
 })

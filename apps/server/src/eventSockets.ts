@@ -16,7 +16,13 @@ export class EventSockets {
   add(socket: EventSocket, relay: boolean): void { this.all.set(socket, { relay }) }
   delete(socket: EventSocket): void { this.all.delete(socket) }
   /** 열려 있는 모든 연결에 보낸다 (다른 컴퓨터의 앱 서버도 받아 자기 창에 다시 알린다) */
-  send(data: string): void { for (const s of this.all.keys()) if (s.readyState === OPEN) s.send(data) }
+  send(data: string): void {
+    for (const s of [...this.all.keys()]) {
+      if (s.readyState !== OPEN) continue
+      // 끊기는 중인 연결 하나가 던지면 나머지 연결과 알림을 부른 쪽까지 멈춘다: 그 연결만 뺀다 (안정성 검토 #20)
+      try { s.send(data) } catch { this.all.delete(s) }
+    }
+  }
   /** 열린 창의 수: 브라우저가 연 연결만 */
   windows(): number { let n = 0; for (const [s, k] of this.all) if (s.readyState === OPEN && !k.relay) n++; return n }
 }
