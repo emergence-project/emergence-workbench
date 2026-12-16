@@ -8,7 +8,8 @@ export const isOutside = (rel: string): boolean => rel === '..' || rel.startsWit
 export const isInside = (dir: string, file: string): boolean => {
   // 끝에 /가 붙은 폴더(`/a/b/`)도 같은 폴더로 본다 (안정성 검토 #3: `/a/b//`와 견주어 안의 파일을 밖으로 판정했다)
   const d = dir.length > 1 && dir.endsWith(path.sep) ? dir.slice(0, -1) : dir
-  return file === d || file.startsWith(d === path.sep ? d : d + path.sep)
+  // 뿌리 폴더(`/`)는 예전처럼 어떤 파일도 안으로 보지 않는다 (권한 판정이 모두 허락으로 바뀌지 않게)
+  return file === d || file.startsWith(d + path.sep)
 }
 
 export function hashOf(content: string): string {
@@ -46,12 +47,12 @@ export function writeAtomic(file: string, content: string | Uint8Array, opts: { 
 }
 
 /**
- * 읽지 못한(깨진) 상태 파일을 지우거나 덮지 않고 옆에 사본으로 남긴다 (안정성 검토 #3).
- * 앱은 그 파일 없이 계속 가지만, 사람이 나중에 되살릴 수 있다. 남긴 사본 경로 (못 남겼으면 null)
+ * 읽지 못한(깨진) 상태 파일을 지우거나 덮지 않고 옆으로 옮겨 둔다 (안정성 검토 #3).
+ * 앱은 그 파일 없이 계속 가지만, 사람이 나중에 되살릴 수 있다. 옮기므로 다시 켤 때마다 사본이 늘지 않는다. 옮긴 경로 (못 옮겼으면 null)
  */
 export function keepCorrupt(file: string, why: unknown): string | null {
   const kept = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`
-  try { fs.copyFileSync(file, kept) } catch { return null }
+  try { fs.renameSync(file, kept) } catch { return null }
   console.warn(`[corrupt] ${file}: ${String(why)} — kept as ${kept}`)
   return kept
 }

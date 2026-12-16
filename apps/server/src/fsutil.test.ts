@@ -53,6 +53,8 @@ describe('파일 안전 (안정성 검토 #3)', () => {
     expect(isInside(dir + path.sep, path.join(dir, 'c.md'))).toBe(true)
     expect(isInside(dir + path.sep, dir)).toBe(true)
     expect(isInside(dir + path.sep, path.join(path.sep, 'a', 'bc'))).toBe(false)
+    // 뿌리 폴더는 예전처럼 아무것도 안으로 보지 않는다 (권한 판정이 넓어지지 않게)
+    expect(isInside(path.sep, path.join(dir, 'c.md'))).toBe(false)
   })
   it('쓰다가 실패하면 임시 파일을 남기지 않고 원래 파일은 그대로다', async () => {
     const { writeAtomic } = await import('./fsutil.js')

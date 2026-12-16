@@ -29,6 +29,9 @@ describe('압축한 원문이 깨졌을 때 (안정성 검토 #3)', () => {
       const kept = fs.readdirSync(dir).filter((f) => f.includes('.corrupt-'))
       expect(kept).toHaveLength(1)
       expect(fs.readFileSync(path.join(dir, kept[0]!), 'utf8')).toBe('not gzip')
+      // 옮겨 두었으니 다시 열어도 사본이 늘지 않는다
+      c.packed = 1; unpack(dir, c)
+      expect(fs.readdirSync(dir).filter((f) => f.includes('.corrupt-'))).toHaveLength(1)
     } finally { fs.rmSync(dir, { recursive: true, force: true }) }
   })
 })

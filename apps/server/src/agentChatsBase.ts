@@ -212,8 +212,13 @@ export abstract class AgentChatsBase {
     fs.mkdirSync(deps.dir, { recursive: true })
     for (const f of fs.readdirSync(deps.dir)) {
       if (!f.endsWith('.json')) continue
+      let c: Stored
+      try { c = JSON.parse(fs.readFileSync(path.join(deps.dir, f), 'utf8')) } catch (e) {
+        // 반쪽으로 쓰인 대화 파일: 버리지 않고 옆으로 옮겨 둔다 (읽기 오류는 건드리지 않는다)
+        if (e instanceof SyntaxError) keepCorrupt(path.join(deps.dir, f), e)
+        continue
+      }
       try {
-        const c: Stored = JSON.parse(fs.readFileSync(path.join(deps.dir, f), 'utf8'))
         c.mode ??= 'edit'; c.model ??= 'default'; c.model = startModel(c.agent ?? 'claude-code', c.model); c.effort ??= 'medium'; c.changed ??= []; c.todos ??= []
         delete c.live
         delete c.tasks
@@ -248,7 +253,7 @@ export abstract class AgentChatsBase {
         } else if (!c.archived && this.keepAsks(c)) this.write(c) // 닫히며 멈춤으로 적힌 대화(stopAll)의 남은 카드
 
         this.chats.set(c.id, c)
-      } catch (e) { keepCorrupt(path.join(deps.dir, f), e) /* 깨진 대화는 건너뛰되 사본을 남긴다 */ }
+      } catch { /* 형식이 맞지 않는 대화는 건너뛴다 */ }
     }
   }
 

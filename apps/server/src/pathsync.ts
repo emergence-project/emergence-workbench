@@ -5,7 +5,6 @@ import path from 'node:path'
 import { git as gitAt, gitBuffer, gitRun } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import { t } from './i18n.js'
-import { createHash } from 'node:crypto'
 import { writeAtomic } from './fsutil.js'
 
 /**
@@ -73,11 +72,9 @@ const firstLine = (e: unknown) => String((e as { stderr?: string }).stderr || (e
 
 const git = (root: string, args: string[], extraEnv: Record<string, string> = {}) => gitAt(root, args, { env: extraEnv })
 const lines = (s: string) => s.split('\n').filter(Boolean)
-/** 작업 트리 파일의 git blob id (git hash-object와 같은 값, 변환 필터 없이). 없으면 null. 기다리지 않고 바로 잰다 */
-function diskBlob(file: string): string | null {
-  let buf: Buffer
-  try { buf = fs.readFileSync(file) } catch { return null }
-  return createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex')
+/** 작업 트리 파일이 앞서 읽은 바이트와 같은가. 기다리지 않고 바로 본다 */
+function sameBytes(file: string, before: Buffer | undefined): boolean {
+  try { return !!before && fs.readFileSync(file).equals(before) } catch { return false }
 }
 
 const blobOf = (root: string, rev: string, file: string) => git(root, ['rev-parse', '--verify', '--quiet', `${rev}:${file}`]).catch(() => null)
@@ -236,18 +233,19 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-pathmerge-'))
     try {
       const out = new Map<string, string>()
-      const blobs = new Map<string, string | null>()
+      const bytes = new Map<string, Buffer>()
       for (const f of conflicts) {
         const ours = await blobOf(root, 'HEAD', f)
-        blobs.set(f, ours)
         const text = await mergeFile(root, tmp, f, await blobOf(root, base, f), ours, await blobOf(root, up, f), opts.mergeText)
         const disk = path.join(root, f)
         if (text === null || !fs.existsSync(disk) || await git(root, ['hash-object', '--', f]) !== ours) { out.clear(); break }
+        bytes.set(f, fs.readFileSync(disk))
         out.set(f, text)
       }
       // 합친 글을 쓰기 바로 전에, 기다리는 사이(git 호출) 누가 그 파일을 고치지 않았는지 다시 본다.
       // 여기서부터 쓰기까지는 await가 없어 끼어들 수 없다 (안정성 검토 #3: 사이에 저장한 글을 덮을 수 있었다)
-      if (out.size === conflicts.length && [...out.keys()].some((f) => diskBlob(path.join(root, f)) !== blobs.get(f))) out.clear()
+      // (바이트를 그대로 견준다: 줄 끝 변환 · 필터가 있는 저장소에서도 hash-object와 어긋나지 않게)
+      if (out.size === conflicts.length && [...out.keys()].some((f) => !sameBytes(path.join(root, f), bytes.get(f)))) out.clear()
       if (out.size === conflicts.length) {
         for (const [f, text] of out) writeAtomic(path.join(root, f), text)
         await git(root, ['add', '--', ...out.keys()])

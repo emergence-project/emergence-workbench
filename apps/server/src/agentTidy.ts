@@ -46,9 +46,12 @@ export function unpack(dir: string, c: Tidyable): void {
   try {
     const items: unknown = JSON.parse(zlib.gunzipSync(fs.readFileSync(packFile(dir, c.id))).toString('utf8'))
     if (Array.isArray(items)) c.items = items
+    else keepCorrupt(packFile(dir, c.id), 'not a list')
   } catch (e) {
-    // 압축 파일이 없거나 깨졌으면 빈 대화로. 깨진 파일은 다음 압축이 덮기 전에 사본을 남긴다 (안정성 검토 #3)
-    if (fs.existsSync(packFile(dir, c.id))) keepCorrupt(packFile(dir, c.id), e)
+    // 압축 파일이 없거나 깨졌으면 빈 대화로. 깨진 파일은 다음 압축이 덮기 전에 옆으로 옮겨 둔다 (안정성 검토 #3).
+    // 열지 못한 것(파일 수 한도 등)은 깨진 것이 아니니 그대로 둔다
+    const code = (e as NodeJS.ErrnoException).code
+    if (!code || code.startsWith('Z_')) keepCorrupt(packFile(dir, c.id), e)
   }
   delete c.packed
 }
