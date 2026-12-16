@@ -30,12 +30,13 @@ export async function cleanBeforeAgent(abs: string): Promise<{ top: string; rel:
   } catch { return null }
 }
 
-/** 에이전트가 쓴 파일 하나를 에이전트 이름으로 커밋해 올린다. 기본 브랜치가 아니면 하지 않는다 */
-export async function commitAgentWrite(at: { top: string; rel: string }, agent: string | undefined, summary?: string): Promise<PathPublishResult | null> {
+/** 에이전트가 쓴 파일(하나 또는 여럿, routes/agentFileCommits.ts)을 에이전트 이름으로 커밋해 올린다. 기본 브랜치가 아니면 하지 않는다 */
+export async function commitAgentWrite(at: { top: string; rel: string | string[] }, agent: string | undefined, summary?: string): Promise<PathPublishResult | null> {
   if (await offDefaultBranch(at.top)) return null
+  const rels = Array.isArray(at.rel) ? at.rel : [at.rel]
   const author = agentAuthor(agent)
   const what = summary?.replace(/\s+/g, ' ').trim().slice(0, 72)
-  return publishPaths(at.top, [at.rel], { message: `${author.name}: ${what || `edit ${path.basename(at.rel)}`}`, adopt: true, merge: true, author })
+  return publishPaths(at.top, rels, { message: `${author.name}: ${what || `edit ${path.basename(rels[0] ?? '')}`}`, adopt: true, merge: true, author })
 }
 
 /**
