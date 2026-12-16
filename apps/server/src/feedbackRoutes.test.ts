@@ -34,6 +34,20 @@ describe('앱 피드백', () => {
     await fb.close()
   })
 
+  it('릴리스로 깐 앱은 피드백의 앱 버전에 릴리스 번호와 커밋을 함께, 시험 빌드는 커밋만 적는다 (12/16 시안)', async () => {
+    const versionOf = async (name: string, bundled: { commit: string; builtAt: string; version?: string }) => {
+      const dir = path.join(tmp, `feedback-${name}`)
+      const fb = buildApp({ configDir: path.join(tmp, `config-${name}`), feedbackDir: dir, appVersion: bundled.commit.slice(0, 7), bundled })
+      expect((await fb.inject({ method: 'POST', url: '/api/feedback', payload: { kind: '수정', target: 'x', text: 'y' } })).statusCode).toBe(200)
+      const today = (await fb.inject({ method: 'GET', url: '/api/feedback' })).json() as { version: string | null; entries: { version?: string }[] }
+      await fb.close()
+      return [today.version, today.entries[0]?.version]
+    }
+    const commit = '2e8a68b575c54a14bc2c34c6cbf85f8df9c15f01'
+    expect(await versionOf('release', { commit, builtAt: '2026-12-14T02:58:24Z', version: '0.4.0' })).toEqual(['0.4.0 (2e8a68b)', '0.4.0 (2e8a68b)'])
+    expect(await versionOf('test-build', { commit, builtAt: '2026-12-14T02:58:24Z' })).toEqual(['2e8a68b', '2e8a68b'])
+  })
+
   it('부위 없이 적은 의견은 "(부위 없음)"으로 쌓인다 (피드백 모드의 "부위 없이 적기")', async () => {
     const dir = path.join(tmp, 'feedback-nopart')
     const fb = buildApp({ configDir: path.join(tmp, 'config-fb-nopart'), feedbackDir: dir })
