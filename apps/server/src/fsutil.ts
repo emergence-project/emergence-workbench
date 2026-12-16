@@ -57,6 +57,13 @@ export function keepCorrupt(file: string, why: unknown): string | null {
   return kept
 }
 
+/** 상태 JSON 파일을 읽는다. 반쪽으로 쓰여 읽을 수 없으면 옆으로 옮겨 두고 undefined (읽기 오류는 파일을 건드리지 않고 undefined) */
+export function readJsonKeepingCorrupt<T>(file: string): T | undefined {
+  let text: string
+  try { text = fs.readFileSync(file, 'utf8') } catch { return undefined }
+  try { return JSON.parse(text) } catch (e) { keepCorrupt(file, e); return undefined }
+}
+
 /** 있으면 건드리지 않고, 없을 때만 만든다 */
 export function writeIfMissing(file: string, content: string): boolean {
   if (fs.existsSync(file)) return false
