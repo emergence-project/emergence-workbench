@@ -16,12 +16,14 @@ code:
   - apps/web/src/ReviewPane.tsx
   - apps/web/src/NoteSuggestions.tsx
   - apps/server/src/agentCommit.ts
+  - apps/server/src/routes/agentFileCommits.ts
 ---
 <!-- ko -->
 - 수정 검토 패널은 이 노트에서 사용자를 기다리는 제안과 에이전트의 변경을 보입니다. 레일의 수정 검토 버튼이 그 수를 주황으로 보입니다.
 - 사용자는 변경마다 직접 고치고 승인합니다.
 - 에이전트가 사용자의 문단을 고치면 앱은 파일에 쓰지 않고, 그 수정을 본문에 칠한 제안으로 남깁니다. 사용자가 「승인」을 누르면 앱이 파일에 씁니다. 누가 썼는지 모르는 문단도 사용자의 문단으로 봅니다. 자세한 것은 [수정 검토](#/about/f-common/edits)에 있습니다.
 - 앱은 에이전트의 변경을 그 에이전트의 이름(Claude, Codex, Gemini)으로 git에 커밋하고 GitHub에 올립니다(11/10). 그래서 git 기록은 누가 쓴 줄인지 보입니다. 사용자가 커밋하지 않은 변경이 노트에 있거나 기본 브랜치가 아니면 앱은 그때 커밋하지 않습니다.
+- 에이전트가 앱으로 새로 만든 파일도 같은 길로 커밋해 올립니다(12/16): 새 노트, 작업물, 맡긴 일과 그 보고, 새 주제, 노트의 주제 바꾸기. 앱은 그 요청이 새로 바꾼 파일만 커밋하고, 요청 전부터 커밋하지 않은 파일은 그대로 둡니다. GitHub 원격이 없는 저장소는 커밋하지 않습니다.
 - 왼쪽 사이드바의 「수정 검토」 화면은 노트마다, 그 노트를 고친 대화가 기록의 질문이나 지시에서 왔는지 사용자가 연 대화에서 왔는지 한 줄씩 보입니다.
 ### 목적
 - 에이전트가 노트를 고칠 때, 사용자의 글이 사용자 모르게 바뀌지 않아야 합니다.
@@ -38,11 +40,13 @@ code:
 ### 지킬 것
 - 에이전트가 사용자의 문단을 고치면 승인 전에는 파일에 쓰지 않습니다. 누가 썼는지 모르는 문단도 사용자의 문단으로 봅니다.
 - 사용자가 커밋하지 않은 변경이 있거나 기본 브랜치가 아니면 에이전트 이름으로 커밋하지 않습니다.
+- 에이전트 요청 전부터 커밋하지 않은 파일은 그 요청의 커밋에 섞지 않습니다.
 ### 결정
 - **「노트에 적용」을 없애고, 에이전트의 변경은 수정 검토에서 승인한다.** (2026-10-28)
   - 출처: #308
 - **에이전트가 앱으로 고친 노트는 에이전트 이름으로 커밋해 올린다.** (2026-11-10)
   - 출처: #419
+- **에이전트가 앱으로 새로 만든 노트 · 작업물 · 맡긴 일 · 주제 파일도 바로 커밋해 올린다.** (2026-12-16) 「확정한 것만 정본에」가 지어지면 고치기와 함께 바뀐다.
 - **수정 검토 패널을 오른쪽 사이드바에 두고, 제안을 그 패널에서 승인 · 거절한다.** (2026-12-01)
   - 출처: #925
 
@@ -51,6 +55,7 @@ code:
 - The user edits each change themselves and approves it.
 - When an agent edits the user's paragraph, the app does not write the file; it keeps the edit as a suggestion painted on the body. When the user clicks "Approve", the app writes the file. A paragraph with an unknown author also counts as the user's. [Edit review](#/about/f-common/edits) gives the details.
 - The app commits the changes of an agent to git under the name of that agent (Claude, Codex, Gemini) and pushes them to GitHub (11/10). So the git history shows who wrote each line. If the note has changes that the user has not committed, or if the branch is not the default branch, the app does not commit at that time.
+- Files an agent newly makes through the app are committed and pushed the same way (12/16): new notes, outputs, delegated tasks and their reports, new topics, and changes to a note's topics. The app commits only the files that request changed, and leaves files that were already uncommitted before it. Repositories with no GitHub remote are not committed.
 - The "Edit review" screen in the left sidebar shows, for each note, one line for each conversation that edited the note: whether it came from a question or instruction in the records, or from a conversation that the user opened.
 ### Purpose
 - When an agent edits a note, the user's text must not change without the user's knowing.
@@ -67,10 +72,12 @@ code:
 ### Keep
 - When an agent edits the user's paragraph, do not write the file before the user approves. A paragraph with an unknown author also counts as the user's.
 - Do not commit under an agent's name when the user has uncommitted changes or the branch is not the default branch.
+- Do not mix files that were already uncommitted before an agent's request into that request's commit.
 ### Decisions
 - **Remove "Apply to note"; approve agent changes in the edit review.** (2026-10-28)
   - Source: #308
 - **A note an agent edited through the app is committed and pushed under the agent's name.** (2026-11-10)
   - Source: #419
+- **Notes, outputs, delegated-task and topic files an agent newly makes through the app are also committed and pushed right away.** (2026-12-16) This changes together with edits once "only confirmed work goes into the canon" is built.
 - **Put the Edit review panel in the right sidebar, and approve or reject suggestions there.** (2026-12-01)
   - Source: #925
