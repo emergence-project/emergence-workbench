@@ -319,6 +319,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
         else broadcast({ type: 'sources', research: rid })
         scheduleStatus(rid)
       })
+      w.on('error', (err) => console.warn(`[watch] sources ${rid}: ${String(err)}`))
       sourceWatchers.set(rid, w)
     } catch { /* 없는 연구 */ }
   }

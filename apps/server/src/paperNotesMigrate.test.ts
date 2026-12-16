@@ -169,7 +169,8 @@ describe('옛 논문 정리 옮기기', () => {
     expect(readComments(root(lib), `paper-${key}`).comments).toHaveLength(2)
   })
 
-  it('읽기 오류(권한 등)는 메모를 쓰지 않고 실패로 남겨 다시 돌며, 경로를 어디에도 남기지 않는다', () => {
+  // root는 권한 0인 파일도 읽으므로 이 시험이 성립하지 않는다 (static.test.ts와 같이 건너뜀, 안정성 검토 #30)
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('읽기 오류(권한 등)는 메모를 쓰지 않고 실패로 남겨 다시 돌며, 경로를 어디에도 남기지 않는다', () => {
     const key = 'lockedKey2021'
     const lib = makeLib('locked', { [key]: { 'c-20261005-120000.md': '---\nkind: 메모\n---\n잠긴 메모\n', 'c-20261005-120100.md': '---\nkind: 메모\n---\n열린 메모\n' } })
     const locked = path.join(lib, 'comments', key, 'c-20261005-120000.md')
