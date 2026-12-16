@@ -26,6 +26,7 @@ import { serveStatic } from './static.js'
 import { writeServerInfo } from './appKey.js'
 import { BUSY_RESTART_GAP_MS } from './restartHold.js'
 import { appPush } from './appPush.js'
+import { exitWithParent } from './parentLink.js'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const port = Number(process.env.RW_PORT ?? 8130)
@@ -313,6 +314,14 @@ if (process.env.RW_STATIC === '1') {
 
 // 이 컴퓨터 안에서만 접속을 받는다.
 await app.listen({ host: '127.0.0.1', port })
+// 내려받는 앱이 켠 서버: 앱이 어떻게 끝나든(종료 신호 · 강제 종료 포함) 앱이 쥔 표준 입력이 닫히면 함께 끝난다 (parentLink.ts)
+if (process.env.RW_EXIT_WITH_PARENT === '1') {
+  exitWithParent(process.stdin, () => {
+    console.log('앱이 끝나 서버도 끝냅니다')
+    setTimeout(() => process.exit(0), 5000).unref()
+    void app.close().finally(() => process.exit(0))
+  })
+}
 // 앱 밖에서 등록한 에이전트의 MCP 입구가 이번 포트와 열쇠를 찾게 한다 (mcp.ts serverTarget)
 if (serverKey) {
   try { writeServerInfo(configDir, { url: `http://127.0.0.1:${port}`, key: serverKey, pid: process.pid }) } catch (e) { console.warn(`server.json을 쓰지 못했습니다: ${(e as Error).message}`) }
