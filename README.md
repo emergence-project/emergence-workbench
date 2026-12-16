@@ -109,7 +109,7 @@ A copy run from source can be opened by other macOS user accounts logged in to t
 
 ## The first run
 
-The app starts empty: it reads your settings from `~/.config/research-workspace/` (created on first run) and touches nothing else until you point it at a folder.
+The app reads your settings from `~/.config/research-workspace/` (created on first run). The downloaded app, the first time it opens with no library and no project, also makes `EmergenceWorkbench/` in your Documents folder with a shared library (in its own git) and a folder for paper PDFs, so you can add papers right away. A copy run from source touches nothing else until you point it at a folder; it offers the same starter library as one button.
 
 1. **Getting started.** The Account page (the account button at the bottom of the left rail; Home shows a Getting started card while something is left) lists four steps: the name and email for commits, your name and affiliation, an AI connection, and a first project.
 2. **A first project.** "＋ Register project" on Home starts a new research repository, clones one from GitHub, or registers a folder already on this Mac. The app adds `workbench/` and leaves the rest of the repository as it is.
@@ -267,7 +267,7 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 
 ### 처음 켜면
 
-앱은 빈 상태로 시작합니다. 설정은 `~/.config/research-workspace/`(처음 켤 때 생김)에서 읽고, 내가 폴더를 알려 주기 전에는 다른 곳을 건드리지 않습니다.
+설정은 `~/.config/research-workspace/`(처음 켤 때 생김)에서 읽습니다. 내려받은 앱은 라이브러리도 프로젝트도 없이 처음 켜면 문서 폴더 안 `EmergenceWorkbench/`에 공용 라이브러리(자체 git)와 논문 PDF 폴더를 만들어, 바로 논문을 넣을 수 있게 합니다. 소스로 돌린 앱은 내가 폴더를 알려 주기 전에는 다른 곳을 건드리지 않고, 같은 첫 라이브러리를 단추 하나로 만들게 합니다.
 
 1. **시작 준비.** 계정 화면(왼쪽 레일 아래 계정 단추. 남은 것이 있으면 홈에도 시작 준비 카드)에 네 단계가 있습니다: 커밋에 적힐 이름 · 이메일, 내 이름 · 소속, AI 연결, 첫 프로젝트.
 2. **첫 프로젝트.** 홈의 「＋ 프로젝트 등록」에서 새 연구 저장소를 만들거나, GitHub에서 받거나, 이 맥에 있는 폴더를 등록합니다. 앱은 `workbench/`만 더하고 나머지는 그대로 둡니다.

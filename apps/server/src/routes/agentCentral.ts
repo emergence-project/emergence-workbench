@@ -47,6 +47,18 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
     return { chat: await chats.projectCardAnswer(req.params.id, b) }
   })
 
+  /**
+   * 프로젝트로 보내기 (12/15 사용자 결정, agentSendCard.ts). 중앙의 project_send: 카드를 열 뿐 아무것도 보내지 않는다.
+   * 카드의 답과 화면에서 바로 보내기는 사용자만 (에이전트 도구가 붙이는 x-rw-agent면 거절): 보내기는 그 프로젝트의 새 대화를 연다
+   */
+  const titleOf = (rid: string) => ctx.registry?.list().find((r) => r.id === rid)?.title
+  const userOnly = (h: unknown, what: string) => { if (h !== undefined) throw new WorkbenchError(403, t(`${what}는 사용자만 합니다. 에이전트 도구로는 하지 못합니다`, 'Only the user does this. An agent tool cannot')) }
+  app.post('/api/agent-central/send/add', replies(C.FeedbackCardAsked), async (req): Promise<C.FeedbackCardAsked> => chats.sendCardAsk(parseBody(C.SendCardAskBody, req.body), titleOf))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/send-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    userOnly(req.headers['x-rw-agent'], t('보내기 카드의 답', 'Answering a send card'))
+    return { chat: await chats.sendCardAnswer(req.params.id, parseBody(C.SendCardAnswerBody, req.body), titleOf) }
+  })
+
   /** 중앙 메모 (설정 › 에이전트, memo_write): 사용자가 정한 오래 갈 사실 */
   app.get('/api/agent-central/memo', replies(C.CentralMemo), async (): Promise<C.CentralMemo> => chats.memo())
   app.post('/api/agent-central/memo', replies(C.CentralMemo), async (req): Promise<C.CentralMemo> => chats.setMemo(parseBody(C.CentralMemoBody, req.body).text))

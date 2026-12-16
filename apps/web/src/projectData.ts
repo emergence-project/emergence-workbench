@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useProjectMain } from './projectMain'
 import { useCallback } from 'react'
 import { api, notesApi, type ManuscriptInfo, type NoteRow, type Topic } from './api'
 import { qk } from './queries'
@@ -20,6 +21,7 @@ export function fill<T>(get: () => Promise<T>, set: (v: T) => void, fallback: T)
 export function useProjectData(rid: string | null) {
   const client = useQueryClient()
   const off = !rid
+  useProjectMain(rid) // 프로젝트를 처음 열면 그 프로젝트의 주 대화를 만든다 (12/15, projectMain.ts)
   // 공유 라이브러리 (개념노트·문헌노트, 쓰는 곳)
   const library = useQuery({ queryKey: qk.library, queryFn: () => api.library() }).data ?? null
   const libraryChanged = useCallback(() => { void client.invalidateQueries({ queryKey: qk.library }) }, [client])

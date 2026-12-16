@@ -29,13 +29,13 @@ describe('작업 현황의 허락 답하기', () => {
     const html = render(chatOf([push]), 'a1')
     expect(html).toContain('data-ui="작업 현황 허락 답하기"')
     expect(html).toContain('git push origin claude/kempe-note')
-    expect(choices(html)).toEqual(['허락 버튼', '다르게 말하기'])
+    expect(choices(html)).toEqual(['다르게 말하기', '허락 버튼'])
     expect(html).not.toContain('늘')
   })
 
   it('그 대화의 카드가 「이 대화에서 늘」을 주는 물음이면 여기서도 준다', () => {
     const html = render(chatOf([edit]), 'a2')
-    expect(choices(html)).toEqual(['허락 버튼', '늘 허락 버튼', '다르게 말하기'])
+    expect(choices(html)).toEqual(['다르게 말하기', '늘 허락 버튼', '허락 버튼'])
     expect(html).toContain('네, 편집은 늘 (편집 자동)')
   })
 

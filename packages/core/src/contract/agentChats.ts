@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
 export * from './agentChatsItems.js'
-import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, AgentId, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText } from './agentChatsItems.js'
+import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, AgentId, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
 
 /** 붙여 넣은 그림 (base64, 한 장 5MB까지). name은 파일 이름으로 보낸 지시의 칩에 보인다 */
@@ -70,6 +70,16 @@ export const ProjectCardAskBody = z.object({ title: z.string().trim().min(1).max
 export const ProjectCardAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['made', 'drop']), rid: z.string().optional(), edit: ProjectCardText.optional() }).strict()
 export type ProjectCardAskBody = z.infer<typeof ProjectCardAskBody>
 export type ProjectCardAnswerBody = z.infer<typeof ProjectCardAnswerBody>
+/** project_send (12/15): 중앙이 프로젝트로 보내기 카드를 연다. project = 받을 프로젝트 id */
+export const SendCardAskBody = z.object({ project: z.string().trim().min(1), text: z.string().trim().min(1).max(4000), why: z.string().trim().max(200).optional() }).strict()
+export const SendCardAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['send', 'drop']), edit: SendCardText.pick({ rid: true, text: true }).optional(), /** 받을 대화 (12/15 사용자: 카드에서 고름). 없으면 그 프로젝트의 새 대화 */ to: z.string().min(1).optional() }).strict()
+/** 보내기 카드가 여는 새 대화 (서버 안에서만): from = 카드를 띄운 대화 */
+export const SendToProjectBody = z.object({ rid: z.string().min(1), text: z.string().trim().min(1).max(4000), from: z.string().optional() }).strict()
+export const SendToProjectDone = z.object({ kid: z.string() }).strict()
+export type SendCardAskBody = z.infer<typeof SendCardAskBody>
+export type SendCardAnswerBody = z.infer<typeof SendCardAnswerBody>
+export type SendToProjectBody = z.infer<typeof SendToProjectBody>
+export type SendToProjectDone = z.infer<typeof SendToProjectDone>
 export type FeedbackCardAnswerBody = z.infer<typeof FeedbackCardAnswerBody>
 /**
  * POST /agent-chats/:id/mockup: 대화가 시안 카드를 연다 (mockup_ask, 11/30 사용자 결정 「시안 승인은 사용자만」).
@@ -88,6 +98,12 @@ export const UnqueueBody = z.object({ index: z.number().int().min(0) }).strict()
 /** POST /agent-chats/:id/unqueue: 뺀 지시의 그림도 돌려준다 (입력란에서 고쳐 다시 보내게) */
 export const Unqueued = z.object({ chat: Chat, images: z.array(ImageIn).optional() }).strict()
 export const ArchiveBody = z.object({ archived: z.boolean() }).strict()
+/** POST /agent-chats/:id/main: 프로젝트의 주 대화로 정하거나 푼다 */
+export const MainBody = z.object({ main: z.boolean() }).strict()
+/** POST /agent-chats/main: 프로젝트를 처음 열 때 주 대화가 없으면 만든다. 만들었으면 chat */
+export const MainEnsureBody = z.object({ rid: z.string().min(1) }).strict()
+export const MainEnsured = z.object({ chat: Chat.optional() }).strict()
+export type MainEnsured = z.infer<typeof MainEnsured>
 export const TitleBody = z.object({ title: z.string().min(1).max(200) }).strict()
 /** 「기록으로 남기기」(10/28): 붙일 곳의 이름을 주면 작은 모델이 대화에서 기록 초안을 쓴다 */
 export const RecordDraftBody = z.object({ place: z.string().min(1).max(300) }).strict()
@@ -432,5 +448,8 @@ export type ChatOutside = z.infer<typeof ChatOutside>
 export const CentralFreshDraft = z.object({ id: z.string(), text: z.string() }).strict()
 /** POST /agent-central/fresh: 사용자가 고친 요약을 첫 말로 새 중앙을 열고, 하위 대화를 옮긴 뒤 옛 중앙(from)을 보관한다. 답은 새 중앙 (ChatOne) */
 export const CentralFreshBody = z.object({ from: z.string().min(1), text: z.string().trim().min(1).max(20000) }).strict()
+/** POST /agent-chats/:id/main-fresh: 사용자가 고친 요약을 첫 말로 새 주 대화를 열고 옛 주 대화(:id)를 보관한다 (GET은 같은 모양의 초안, CentralFreshDraft) */
+export const MainFreshBody = z.object({ text: z.string().trim().min(1).max(20000) }).strict()
+export type MainFreshBody = z.infer<typeof MainFreshBody>
 export type CentralFreshDraft = z.infer<typeof CentralFreshDraft>
 export type CentralFreshBody = z.infer<typeof CentralFreshBody>

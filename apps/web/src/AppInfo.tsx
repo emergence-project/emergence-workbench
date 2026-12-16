@@ -37,7 +37,7 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
       <dl className="props">
         <dt>{t('이름', 'Name')}</dt><dd>{t('Emergence Workbench (연구 작업대, 저장소 emergence-workbench)', 'Emergence Workbench (repository emergence-workbench)')}</dd>
         <dt>{t('하는 일', 'What it does')}</dt><dd>{t('여러 연구의 노트·유도·논문 읽기·할 일을 한 창에서 다루는 이 컴퓨터의 로컬 앱. 연구 파일과 git 저장소가 정본이고, 각자 자기 컴퓨터에서 씁니다', 'A local app on this computer that keeps notes, derivations, paper reading and to-dos for several projects in one window. Research files and git repositories are the source of truth, and everyone runs it on their own computer')}</dd>
-        <dt>{t('지금 버전', 'Current version')}</dt><dd>{info ? <><span data-tip={t(`커밋 ${info.version.commit}`, `Commit ${info.version.commit}`)}>{info.version.pr ? <b>{t('업데이트', 'Update')} {pr(info.version.pr)}</b> : <code>{info.version.commit}</code>}</span> · {info.version.date}{info.branch && <span className="muted"> · {info.branch}</span>}</> : info === null && bundled ? <>{t('설치 파일로 깐 앱', 'Installed from an installer')} · {bundled.builtAt.slice(0, 10)} · <code>{bundled.commit.slice(0, 7)}</code></> : info === null ? <span className="muted">{t('개발용 예제 모드에서는 버전을 따로 보이지 않습니다', 'The version is not shown in sample mode')}</span> : '…'}</dd>
+        <dt>{t('지금 버전', 'Current version')}</dt><dd>{info ? <><span data-tip={t(`커밋 ${info.version.commit}`, `Commit ${info.version.commit}`)}>{info.version.pr ? <b>{t('업데이트', 'Update')} {pr(info.version.pr)}</b> : <code>{info.version.commit}</code>}</span> · {info.version.date}{info.branch && <span className="muted"> · {info.branch}</span>}</> : info === null && bundled ? <BundledVersion b={bundled} /> : info === null ? <span className="muted">{t('개발용 예제 모드에서는 버전을 따로 보이지 않습니다', 'The version is not shown in sample mode')}</span> : '…'}</dd>
         {!bundled && <><dt>{t('버전 관리', 'Version control')}</dt><dd><span>{t('', 'The main branch of ')}{info?.remote ? <TextButton href={info.remote} target="_blank" rel="noreferrer">{info.remote.replace(/^https:\/\//, '')}</TextButton> : 'GitHub emergence-workbench'}{t('의 main이 정본입니다. ', ' is the source of truth. ')}<span className="muted">{t('새 버전이 main에 합쳐지면 이 컴퓨터는 아래 업데이트로 받습니다.', 'When a new version is merged into main, this computer gets it with the update below.')}</span></span></dd></>}
         <dt>{t('시작하기', 'First steps')}</dt><dd className="tut-replay"><span className="muted">{t('처음 켰을 때의 세 단계 안내 (로그인 · 폴더 · 첫 질문)', 'The three-step guide shown at first launch (sign-in, folder, first question)')}</span><Button data-ui="시작하기 다시 보기" onClick={() => void replayTutorial()}>{t('다시 보기', 'See again')}</Button></dd>
         {(folders?.app ?? info?.root) && <><dt>{t('앱 폴더', 'App folder')}</dt><dd data-tip={t('이 앱이 도는 폴더입니다. 자동 업데이트가 이 폴더를 바꾸므로 여기서는 고치지 않습니다', 'The folder this app runs from. Automatic updates land here, so nothing is edited in it')}><code>{folders?.app ?? info?.root}</code></dd></>}
@@ -90,6 +90,17 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
 }
 
 /** 이력 한 줄이 고친 소개 절 (링크), 화면을 바꾸지 않아 그대로 둔 것은 "그대로"와 이유 */
+/**
+ * 「지금 버전」 of an app installed from an installer (build.json, scripts/bundle-app.mjs).
+ * A release build leads with its number in bold and dims the date and commit (12/16 mockup); a test build has no version and stays as before
+ */
+export function BundledVersion({ b }: { b: BundledBuild }) {
+  const date = b.builtAt.slice(0, 10)
+  const commit = <code>{b.commit.slice(0, 7)}</code>
+  if (!b.version) return <>{t('설치 파일로 깐 앱', 'Installed from an installer')} · {date} · {commit}</>
+  return <><b>{b.version}</b> · {t('설치 파일로 깐 앱', 'Installed from an installer')} · <span className="muted">{date} · {commit}</span></>
+}
+
 function AboutCell({ pr, same }: { pr?: number; same?: string }) {
   const refs = pr ? aboutChangesOf(pr) : []
   if (refs.length) return <>{refs.map((x, i) => <span key={i}>{i > 0 && ' · '}<TextButton href={href({ page: 'about', part: x.part, ...(x.anchor && { anchor: x.anchor }) })}>{x.label}</TextButton></span>)}</>

@@ -38,6 +38,14 @@ export function feedbackFingerprint(dir: string | undefined): string {
   return [...files(''), ...files('memos/')].join('|')
 }
 
+/**
+ * Version written on new feedback (the issue form's 「앱 버전」). A release build (build.json has version, scripts/bundle-app.mjs)
+ * gives 「0.4.0 (2e8a68b)」 so the issue names the release and keeps the commit; a test build or a source app gives the commit only
+ */
+export function releaseVersion(commit: string | undefined, version: string | undefined): string | undefined {
+  return commit && version ? `${version} (${commit})` : commit
+}
+
 export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void {
   const { opts } = ctx
 
@@ -110,7 +118,7 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
 
   const repo = opts.appRepo
   // 화면만 바꿔 끼운 업데이트는 다시 시작하지 않고 돌고 있는 커밋을 바꾼다 (routes/settings.ts)
-  const appVersion = () => repo?.running.slice(0, 7) ?? opts.appVersion
+  const appVersion = () => repo?.running.slice(0, 7) ?? releaseVersion(opts.appVersion, opts.bundled?.version)
   app.get('/api/feedback', replies(C.FeedbackToday), async (): Promise<C.FeedbackToday> => ({
     issues: await issuesUrl(), version: appVersion() ?? null,
     enabled: !!opts.feedbackDir, publishable: !!opts.feedbackDir && !!opts.feedbackPublish,

@@ -51,10 +51,12 @@ async function restartWithCard(cmdAfter?: string, change?: (r: string) => void) 
   return { dir, r, id: c.id, stored, chats: again }
 }
 
-/** 닫고 마지막 쓰기가 끝난 뒤 폴더를 지운다 */
+/** 닫고 마지막 쓰기가 끝난 뒤 폴더를 지운다. 되살린 카드의 늦은 git 셈(since)도 끝나야 쓰기가 끝난다 (CI에서 지운 폴더에 쓰다 ENOENT, 12/15) */
 async function shut(chats: AgentChats, dir: string, r: string) {
   chats.stopAll()
   await vi.waitFor(() => expect(chats.work().chats).toEqual([]))
+  const counting = () => chats.list().flatMap((row) => chats.get(row.id).items).filter((i) => i.kind === 'ask' && i.restored && !i.answer && !i.mockup && !i.since)
+  await vi.waitFor(() => expect(counting()).toEqual([]), { timeout: 5000 })
   await new Promise((ok) => setTimeout(ok, 50))
   fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(r, { recursive: true, force: true })
 }

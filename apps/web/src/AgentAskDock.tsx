@@ -1,6 +1,6 @@
 /**
  * 입력란 위 답할 카드 (11/30 사용자 결정, 시안 chat-screen 2절 안 A):
- * 허락 · 계획 · 시안 · 피드백 카드(12/1) · 프로젝트 제안 카드(12/14)는 대화 흐름 속이 아니라 입력란 바로 위에 모아 하나씩 보이고, 여러 개면 「‹ 1 / 3 ›」으로 넘긴다.
+ * 허락 · 계획 · 시안 · 피드백 카드(12/1) · 프로젝트 제안 카드(12/14) · 프로젝트로 보내기 카드(12/15)는 대화 흐름 속이 아니라 입력란 바로 위에 모아 하나씩 보이고, 여러 개면 「‹ 1 / 3 ›」으로 넘긴다.
  * 답은 그대로 번호 답(1 · 2 · 3 키). 흐름 속 그 자리에는 한 줄(AgentChatItems.tsx AskSpot)만 남고, 누르면 이 카드가 그 카드로 넘어간다.
  */
 import { useEffect, useState } from 'react'
@@ -11,10 +11,11 @@ import { AskCard, askPending, ASK_FOCUS, MockupCard, PlanCard } from './AgentCha
 import { FeedbackCard, feedbackCardPending, pruneFeedbackDrafts, type FeedbackCardItem } from './AgentFeedbackCard'
 import { ProjectCard, projectCardPending, type ProjectCardItem } from './AgentProjectCard'
 import { QuestionCard } from './AgentQuestionCard'
+import { SendCard, sendCardPending, type SendCardItem } from './AgentSendCard'
 import { CardPager } from './parts/Card'
 
 export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): void }) {
-  const pending = chat.items.filter((x): x is Ask | FeedbackCardItem | ProjectCardItem => askPending(x) || feedbackCardPending(x) || projectCardPending(x))
+  const pending = chat.items.filter((x): x is Ask | FeedbackCardItem | ProjectCardItem | SendCardItem => askPending(x) || feedbackCardPending(x) || projectCardPending(x) || sendCardPending(x))
   const [at, setAt] = useState<string | null>(null)
   useEffect(() => {
     const on = (e: Event) => { if (e instanceof CustomEvent && typeof e.detail === 'string') setAt(e.detail) }
@@ -35,6 +36,7 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
     <div className="ac-ask-dock" data-ui="답할 카드">
       {it.kind === 'feedback' ? <FeedbackCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.kind === 'project' ? <ProjectCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
+        : it.kind === 'send' ? <SendCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.questions ? <QuestionCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.mockup ? <MockupCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.plan !== undefined ? <PlanCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />

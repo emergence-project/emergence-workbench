@@ -2,7 +2,7 @@
 import { enc, json, req, send } from './http'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
-import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText } from '@rw/core/contract/agentChats'
+import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
 export type { AgentKind, Reviewer, CentralKid, ChatJob, ContextBreakdown, ContextKey, ContextPart, ContextEntry, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 
 /** 앱 고치기 대화의 rid (계약의 APP_RID와 같은 값. 값을 가져오면 화면 번들에 zod가 들어가서 여기 다시 적는다) */
@@ -70,6 +70,8 @@ export const agentChatsApi = {
   feedbackCard: (id: string, card: string, answer: 'file' | 'drop', edit?: FeedbackCardText) => req(`${base}/${enc(id)}/feedback-card`, send('POST', { card, answer, ...(edit && { edit }) })).then(one),
   /** 프로젝트 제안 카드 (12/14): made = 등록 창의 길로 만든 뒤 그 rid를 알린다 */
   projectCard: (id: string, card: string, answer: 'made' | 'drop', rid?: string, edit?: ProjectCardText) => req(`${base}/${enc(id)}/project-card`, send('POST', { card, answer, ...(rid && { rid }), ...(edit && { edit }) })).then(one),
+  /** 프로젝트로 보내기 카드에 답한다 (12/15). edit = 받을 곳 · 글을 고쳐 보냄 */
+  sendCard: (id: string, card: string, answer: 'send' | 'drop', edit?: { rid: string; text: string }, to?: string) => req(`${base}/${enc(id)}/send-card`, send('POST', { card, answer, ...(edit && { edit }), ...(to && { to }) })).then(one),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
   unqueue: (id: string, index: number) => req(`${base}/${enc(id)}/unqueue`, send('POST', { index })).then((r) => json<Unqueued>(r)),
   /** 되돌리기: 내 지시(point) 하나와 그 뒤를 지운다. 지운 지시의 글이 돌아온다 */
@@ -81,6 +83,15 @@ export const agentChatsApi = {
   rename: (id: string, title: string) => req(`${base}/${enc(id)}/title`, send('POST', { title })).then(one),
   /** 기록으로 남기기: 대화에서 기록 초안 (10/28) */
   recordDraft: (id: string, place: string) => req(`${base}/${enc(id)}/record-draft`, send('POST', { place })).then((r) => json<RecordDraft>(r)),
+  /** 프로젝트를 처음 열 때: 주 대화가 없으면 만든다 (돌리지는 않는다) */
+  ensureMain: (rid: string) => req(`${base}/main`, send('POST', { rid })).then((r) => json<MainEnsured>(r)),
+  /** 아직 열어 보지 않은 주 대화를 처음 열 때: 기본 점검을 시작한다 */
+  openMain: (id: string) => req(`${base}/${enc(id)}/open-main`, send('POST', {})).then(one),
+  /** 주 대화 새로 시작 (중앙과 같은 창): 넘길 요약 초안, 그리고 고친 요약으로 새 주 대화를 열고 이 주 대화는 보관 */
+  freshMainDraft: (id: string) => req(`${base}/${enc(id)}/main-fresh`).then((r) => json<CentralFreshDraft>(r)),
+  freshMain: (id: string, text: string) => req(`${base}/${enc(id)}/main-fresh`, send('POST', { text })).then(one),
+  /** 프로젝트의 주 대화로 정하거나 푼다 */
+  setMain: (id: string, main: boolean) => req(`${base}/${enc(id)}/main`, send('POST', { main })).then(one),
   archive: (id: string, archived: boolean) => req(`${base}/${enc(id)}/archive`, send('POST', { archived })).then(one),
   stop: (id: string) => req(`${base}/${enc(id)}/stop`, send('POST', {})).then(one),
   /** 백그라운드 일 하나만 멈추기 (작업 현황 「백그라운드」 줄의 ×) */

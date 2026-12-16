@@ -135,6 +135,22 @@ export function registerChatTools(server: McpServer, o: {
       const e = z.object({ card: z.string() }).parse(r.body)
       return text(`Card ${e.card} is open for the user ("${a.title}"). Nothing is made yet. Do not ask again in text and do not make the project another way. Tell the user in one short line that the card waits for their answer.`)
     })
+    // 프로젝트로 보내기 카드 (12/15 사용자 결정, agentSendCard.ts): 아무것도 보내지 않고 카드를 연다. 사용자가 「보내기」를 눌러야 보낸다
+    server.registerTool('project_send', {
+      title: 'Hand something over to a project',
+      description: 'When something in this conversation belongs to another registered project, offer to hand it over on a card instead of recording it here yourself. The card shows the project and the text; only the user\'s press sends it. Sending opens a new conversation in that project with the text as its first instruction, and that conversation records it (memo, to-do, decision) if it should be kept. Your next turn tells you what the user chose.',
+      inputSchema: {
+        project: z.string().trim().min(1).describe('Id of the registered project to send to'),
+        text: z.string().trim().min(1).max(4000).describe('What to hand over, written so the project conversation can act on it without this conversation'),
+        why: z.string().max(200).optional().describe('One line on why it belongs to that project, in the user\'s language'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, async (a) => {
+      const r = await post('/api/agent-central/send/add', a)
+      if (!r.ok) return r.error
+      const e = z.object({ card: z.string() }).parse(r.body)
+      return text(`Card ${e.card} is open for the user. Nothing is sent yet. Do not record it here and do not send it another way. Tell the user in one short line that the card waits for their answer.`)
+    })
     server.registerTool('chat_list', {
         title: 'Every conversation',
         description: 'Every conversation on this computer and synced from other computers (app, feedback, central and project conversations), newest first, one line each: id, project (_app = an app conversation, _central = central), title, state, pull request, how long ago. Read one with chat_read. Use these instead of calling the app API with curl.',

@@ -105,6 +105,7 @@ import './styles/feedback-proposals.css'
 import './styles/tutorial.css'
 import './styles/outputs.css'
 import './styles/agent-question.css'
+import './styles/agent-chats-page.css'
 
 applyUi(cachedUi())
 phoneStart()
