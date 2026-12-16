@@ -5,7 +5,11 @@ import path from 'node:path'
 /** path.relative·normalize가 준 상대 경로가 기준 폴더 밖인지. `..notes` 같은 이름은 안이다 */
 export const isOutside = (rel: string): boolean => rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)
 /** file이 dir 자신이거나 그 안인지 (둘 다 절대 경로) */
-export const isInside = (dir: string, file: string): boolean => file === dir || file.startsWith(dir + path.sep)
+export const isInside = (dir: string, file: string): boolean => {
+  // 끝에 /가 붙은 폴더(`/a/b/`)도 같은 폴더로 본다 (안정성 검토 #3: `/a/b//`와 견주어 안의 파일을 밖으로 판정했다)
+  const d = dir.length > 1 && dir.endsWith(path.sep) ? dir.slice(0, -1) : dir
+  return file === d || file.startsWith(d === path.sep ? d : d + path.sep)
+}
 
 export function hashOf(content: string): string {
   return createHash('sha256').update(content, 'utf8').digest('hex').slice(0, 16)
@@ -30,9 +34,26 @@ export function writeAtomic(file: string, content: string | Uint8Array, opts: { 
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${randomBytes(4).toString('hex')}.tmp`)
   // 비밀값(mode 0o600)은 임시 파일부터 그 권한으로 쓴다 (rename 뒤 chmod면 그 사이 기본 권한으로 놓인다)
-  if (typeof content === 'string') fs.writeFileSync(tmp, content, { encoding: 'utf8', mode: opts.mode })
-  else fs.writeFileSync(tmp, content, { mode: opts.mode })
-  fs.renameSync(tmp, file)
+  try {
+    if (typeof content === 'string') fs.writeFileSync(tmp, content, { encoding: 'utf8', mode: opts.mode })
+    else fs.writeFileSync(tmp, content, { mode: opts.mode })
+    fs.renameSync(tmp, file)
+  } catch (e) {
+    // 디스크가 찼거나 권한이 없어 실패하면 임시 파일을 남기지 않는다 (원래 파일은 그대로다)
+    fs.rmSync(tmp, { force: true })
+    throw e
+  }
+}
+
+/**
+ * 읽지 못한(깨진) 상태 파일을 지우거나 덮지 않고 옆에 사본으로 남긴다 (안정성 검토 #3).
+ * 앱은 그 파일 없이 계속 가지만, 사람이 나중에 되살릴 수 있다. 남긴 사본 경로 (못 남겼으면 null)
+ */
+export function keepCorrupt(file: string, why: unknown): string | null {
+  const kept = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`
+  try { fs.copyFileSync(file, kept) } catch { return null }
+  console.warn(`[corrupt] ${file}: ${String(why)} — kept as ${kept}`)
+  return kept
 }
 
 /** 있으면 건드리지 않고, 없을 때만 만든다 */

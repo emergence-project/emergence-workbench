@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { git as gitAt } from './git.js'
 import { t } from './i18n.js'
+import { withRepoLock } from './repoLock.js'
 import { syncCommands, syncChanges, workingChanges } from './gitSyncState.js'
 import type { RepoSync, RepoInfo } from '@rw/core/contract/research'
 export type { RepoSync, RepoInfo }
@@ -197,7 +198,7 @@ export class SyncError extends Error {}
  * 원격의 새 커밋을 받아온다. 빨리 감기(fast-forward)만 한다:
  * 이 컴퓨터에만 있는 커밋이나 겹치는 파일이 있으면 멈춘다. 병합·리베이스·덮어쓰기는 하지 않는다.
  */
-export async function fastForward(root: string): Promise<RepoSync> {
+async function fastForwardUnlocked(root: string): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
   if (!s) throw new SyncError(t('GitHub 브랜치를 추적하는 git 저장소가 아닙니다', 'Not a git repository that tracks a GitHub branch'))
   if (s.fetchError) throw new SyncError(t(`GitHub를 확인하지 못했습니다: ${s.fetchError}`, `Could not check GitHub: ${s.fetchError}`))
@@ -219,10 +220,10 @@ export async function fastForward(root: string): Promise<RepoSync> {
  * 저절로 받기 (10/14 사용자 결정): 원격을 확인하고, 앱의 받기 버튼과 같은 조건(맥에만 있는 커밋 없음 · 겹치는 파일 없음)일 때만 빨리 감기로 받는다.
  * 받았으면 true. 받을 수 없거나 받을 것이 없으면 false (오류는 홈 카드가 그대로 보여 준다)
  */
-export async function autoPull(root: string): Promise<boolean> {
+async function autoPullUnlocked(root: string): Promise<boolean> {
   const s = await repoSync(root, { fetch: true })
   if (!s?.canUpdate || s.fetchError || s.defaultBranch) return false
-  try { await fastForward(root); return true } catch { return false }
+  try { await fastForwardUnlocked(root); return true } catch { return false }
 }
 
 /**
@@ -230,12 +231,12 @@ export async function autoPull(root: string): Promise<boolean> {
  * GitHub에만 새 커밋이 있으면 받기(fastForward와 같은 조건), 이 컴퓨터에만 커밋이 있으면 그 브랜치로 올린다.
  * 양쪽에 다 새 커밋이 있으면 합치지 않고 멈춘다. 커밋 안 한 변경은 커밋하지 않고 그대로 둔다
  */
-export async function syncNow(root: string): Promise<RepoSync> {
+async function syncNowUnlocked(root: string): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
   if (!s) throw new SyncError(t('GitHub 브랜치를 추적하는 git 저장소가 아닙니다', 'Not a git repository that tracks a GitHub branch'))
   if (s.fetchError) throw new SyncError(t(`GitHub를 확인하지 못했습니다: ${fetchProblem(s.fetchError)}`, `Could not check GitHub: ${fetchProblem(s.fetchError)}`))
   if (s.ahead > 0 && s.behind > 0) throw new SyncError(t(`이 컴퓨터에 커밋 ${s.ahead}개, GitHub에 새 커밋 ${s.behind}개가 따로 있어 합쳐야 합니다. 「합치기」를 눌러 주세요`, `This computer has ${s.ahead} commit(s) and GitHub has ${s.behind} new commit(s); they need merging. Press "Merge"`))
-  if (s.behind > 0) return fastForward(root)
+  if (s.behind > 0) return fastForwardUnlocked(root)
   if (s.ahead > 0) {
     const [remote, ...rest] = s.upstream.split('/')
     try { await git(root, 'push', '--quiet', remote!, `HEAD:refs/heads/${rest.join('/')}`) } catch (e) {
@@ -263,11 +264,11 @@ const fileList = (files: string[]) => {
  * 같은 파일을 고쳤거나, 커밋 안 한 변경이 GitHub가 고친 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알린다.
  * 커밋 안 한 다른 변경은 잠시 치웠다가 그대로 돌려놓는다(--autostash). 합치기 전 HEAD는 BEFORE_MERGE_REF에 남긴다
  */
-export async function mergeDiverged(root: string): Promise<RepoSync> {
+async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
   if (!s) throw new SyncError(t('GitHub 브랜치를 추적하는 git 저장소가 아닙니다', 'Not a git repository that tracks a GitHub branch'))
   if (s.fetchError) throw new SyncError(t(`GitHub를 확인하지 못했습니다: ${fetchProblem(s.fetchError)}`, `Could not check GitHub: ${fetchProblem(s.fetchError)}`))
-  if (!(s.ahead > 0 && s.behind > 0)) return syncNow(root)
+  if (!(s.ahead > 0 && s.behind > 0)) return syncNowUnlocked(root)
   const base = (await git(root, 'merge-base', 'HEAD', '@{upstream}')).trim()
   const changed = async (to: string) => new Set(listFiles(await git(root, 'diff', '--name-only', '--no-renames', '-z', base, to)))
   const [mine, theirs] = await Promise.all([changed('HEAD'), changed('@{upstream}')])
@@ -290,14 +291,14 @@ export async function mergeDiverged(root: string): Promise<RepoSync> {
     await git(root, 'rebase', '--abort').catch(() => '')
     throw new SyncError(t(`합치지 못해 그대로 두었습니다: ${firstLine(e)}`, `Could not merge, so nothing was changed: ${firstLine(e)}`))
   }
-  return syncNow(root)
+  return syncNowUnlocked(root)
 }
 
 /**
  * 「main으로 돌리기」: 연구 폴더가 기본 브랜치가 아닌 브랜치(에이전트의 claude/… 등)에 있으면 기본 브랜치로 돌린다.
  * 아무것도 잃지 않을 때만: 커밋 안 한 변경이 없고, 그 브랜치의 커밋이 모두 GitHub에 올라가 있을 때. 돌린 뒤 받을 것이 있으면 받는다
  */
-export async function switchToDefault(root: string): Promise<RepoSync> {
+async function switchToDefaultUnlocked(root: string): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
   if (!s?.defaultBranch) throw new SyncError(t('이미 기본 브랜치에 있습니다', 'Already on the default branch'))
   const main = s.defaultBranch
@@ -309,6 +310,14 @@ export async function switchToDefault(root: string): Promise<RepoSync> {
     throw new SyncError(t(`${main} 브랜치로 돌리지 못했습니다: ${firstLine(e)}`, `Could not switch to ${main}: ${firstLine(e)}`))
   }
   const after = await repoSync(root)
-  if (after?.canUpdate) { try { return await fastForward(root) } catch { /* 받기는 다음 동기화에서 */ } }
+  if (after?.canUpdate) { try { return await fastForwardUnlocked(root) } catch { /* 받기는 다음 동기화에서 */ } }
   return after ?? s
 }
+
+// 저장소를 바꾸는 동기화는 저장소 잠금 안에서 한다 (안정성 검토 #1): 기록 올리기(pathsync) · 앱 업데이트와 겹치면
+// index.lock에 부딪히거나 rebase 도중에 커밋이 끼어든다. 안쪽 함수끼리는 잠금 없는 판을 불러 스스로를 기다리지 않는다
+export const fastForward = (root: string): Promise<RepoSync> => withRepoLock(root, () => fastForwardUnlocked(root))
+export const autoPull = (root: string): Promise<boolean> => withRepoLock(root, () => autoPullUnlocked(root))
+export const syncNow = (root: string): Promise<RepoSync> => withRepoLock(root, () => syncNowUnlocked(root))
+export const mergeDiverged = (root: string): Promise<RepoSync> => withRepoLock(root, () => mergeDivergedUnlocked(root))
+export const switchToDefault = (root: string): Promise<RepoSync> => withRepoLock(root, () => switchToDefaultUnlocked(root))

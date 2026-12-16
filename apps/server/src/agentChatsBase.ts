@@ -26,6 +26,7 @@ import { relayPrompt } from './agentRelay.js'
 import type { GuideKind } from './agentGuide.js'
 import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
 import type { Wake } from './agentCentralWake.js'
+import { keepCorrupt, writeAtomic } from './fsutil.js'
 export { openCards, keptPlan }
 export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs'> & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
@@ -247,7 +248,7 @@ export abstract class AgentChatsBase {
         } else if (!c.archived && this.keepAsks(c)) this.write(c) // 닫히며 멈춤으로 적힌 대화(stopAll)의 남은 카드
 
         this.chats.set(c.id, c)
-      } catch { /* 깨진 파일은 건너뛴다 */ }
+      } catch (e) { keepCorrupt(path.join(deps.dir, f), e) /* 깨진 대화는 건너뛰되 사본을 남긴다 */ }
     }
   }
 
@@ -337,7 +338,8 @@ export abstract class AgentChatsBase {
       if (kept.length) c.items.unshift(...kept)
       if (cut.length > kept.length) c.trimmed = (c.trimmed ?? 0) + cut.length - kept.length
     }
-    fs.writeFileSync(this.fileOf(c.id), JSON.stringify({ ...c, draft: undefined }, null, 1))
+    // 쓰다가 앱이 꺼져도 반쪽 JSON이 남지 않게 임시 파일에 쓰고 바꾼다 (안정성 검토 #3: 다시 켤 때 깨진 대화를 버렸다)
+    writeAtomic(this.fileOf(c.id), JSON.stringify({ ...c, draft: undefined }, null, 1))
   }
 
   /** 쓰는 중인 글: 0.3초에 한 번만 화면에 보낸다 */

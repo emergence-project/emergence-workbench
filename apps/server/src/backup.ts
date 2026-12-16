@@ -11,6 +11,7 @@ import { HERE, t } from './i18n.js'
 import type { ProjectProfile } from './registry.js'
 import { writeDevice, type DeviceRecord } from './devices.js'
 import { SERVER_FILE } from './deviceServer.js'
+import { withRepoLock } from './repoLock.js'
 
 /**
  * 맥에만 있던 작업대 정보(workbench/)와 앱 설정을 사용자의 비공개 개인 저장소(personalRepo.ts)에 두고, 그것을 정본으로 맞춘다
@@ -141,7 +142,12 @@ function conflictName(abs: string, now: Date): string {
   return `${abs.slice(0, abs.length - ext.length)}.github-${day}${ext}`
 }
 
-export async function backupWorkbenches(opts: {
+/** 백업 저장소의 git도 저장소 잠금 안에서 (안정성 검토 #1): 같은 폴더를 받는 다른 일(개인 저장소 받기 등)과 겹치지 않게 */
+export function backupWorkbenches(opts: BackupOptions): Promise<BackupResult> {
+  return withRepoLock(opts.dir, () => backupWorkbenchesNow(opts))
+}
+
+export interface BackupOptions {
   dir: string; remote: string; targets: BackupTarget[]; settings?: string; now?: Date
   /** 앱 설정을 둘 컴퓨터 이름 (기본: 이 컴퓨터, machineName) */
   machine?: string
@@ -153,7 +159,9 @@ export async function backupWorkbenches(opts: {
   device?: DeviceRecord
   /** 테스트용: GitHub 것을 맥에 쓰기 바로 전에 부른다 (그 사이 다른 쪽이 고친 경우를 흉내 낸다) */
   beforeWrite?: (abs: string) => void
-}): Promise<BackupResult> {
+}
+
+async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> {
   const now = opts.now ?? new Date()
   const SETTINGS = settingsPath(opts.machine)
   const at = now.toISOString()
