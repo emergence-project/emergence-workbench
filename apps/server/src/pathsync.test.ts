@@ -5,6 +5,8 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { pendingPaths, publishPaths } from './pathsync.js'
 import { buildApp } from './app.js'
+import { autoPull, syncNow } from './gitsync.js'
+import { withRepoLock } from './repoLock.js'
 
 let tmp: string
 beforeAll(() => { tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-pathsync-')) })
@@ -63,6 +65,47 @@ describe('정한 경로만 GitHub에 올리기', () => {
     g(mac, 'stash', '-q'); g(mac, 'pull', '-q', '--no-rebase', '--no-edit')
     expect(g(mac, 'status', '--porcelain')).toBe('')
     expect(g(mac, 'diff', 'HEAD', 'origin/main', '--', 'workbench')).toBe('')
+  })
+
+  it('한글 · 공백이 든 파일 이름도 올리고, 남은 것으로 보지 않는다 (안정성 검토 #2: 감싼 이름이라 빠졌다)', async () => {
+    const { remote, mac } = setup('hangul')
+    // 이 컴퓨터의 git 설정과 상관없이 기본값(감싸기)일 때 깨지던 경로
+    g(mac, 'config', 'core.quotepath', 'true')
+    write(mac, 'workbench/comments/한글 노트.md', '# 가\n')
+    expect(await pendingPaths(mac, PATHS)).toEqual(['workbench/comments/한글 노트.md'])
+    expect(await publishPaths(mac, PATHS, opts)).toMatchObject({ pushed: true, files: ['workbench/comments/한글 노트.md'] })
+    expect(g(remote, 'show', 'main:workbench/comments/한글 노트.md')).toBe('# 가')
+    expect(await pendingPaths(mac, PATHS)).toEqual([])
+  })
+
+  it('기록 올리기와 저절로 받기 · 동기화가 같은 저장소에서 겹쳐도 index.lock에 부딪히지 않고 다 올라간다 (안정성 검토 #1)', async () => {
+    const { remote, mac, cloud } = setup('race')
+    write(cloud, 'manuscript.tex', 'cloud\n'); g(cloud, 'commit', '-qam', 'cloud edit'); g(cloud, 'push', '-q')
+    const jobs: Promise<unknown>[] = []
+    for (let i = 0; i < 6; i++) {
+      write(mac, `workbench/comments/c${i}.md`, `# ${i}\n`)
+      jobs.push(publishPaths(mac, PATHS, { message: `c${i}` }), autoPull(mac), syncNow(mac))
+    }
+    const results = await Promise.allSettled(jobs)
+    // 「합쳐야 합니다」 같은 동기화의 정상 거절은 괜찮다. git이 서로 부딪힌 오류(index.lock · 깨진 rebase)만 없어야 한다
+    const errors = results.filter((r) => r.status === 'rejected').map((r) => String((r as PromiseRejectedResult).reason))
+    expect(errors.filter((e) => /index\.lock|fatal|unable|another git process/i.test(e))).toEqual([])
+    expect(results.filter((r, i) => i % 3 === 0 && r.status === 'rejected')).toEqual([])
+    for (let i = 0; i < 6; i++) expect(g(remote, 'show', `main:workbench/comments/c${i}.md`)).toBe(`# ${i}`)
+    expect(fs.existsSync(path.join(mac, '.git/index.lock'))).toBe(false)
+  })
+
+  it('저절로 받기 · 동기화는 저장소 잠금이 풀릴 때까지 기다린다', async () => {
+    const { mac } = setup('wait')
+    let release = () => {}
+    const held = withRepoLock(mac, () => new Promise<void>((r) => { release = r }))
+    let done = false
+    const pulling = Promise.all([autoPull(mac), syncNow(mac)]).then(() => { done = true })
+    await new Promise((r) => setTimeout(r, 300))
+    expect(done).toBe(false)
+    release()
+    await held; await pulling
+    expect(done).toBe(true)
   })
 
   it('원격에서도 같은 파일이 이 컴퓨터가 모르는 내용으로 바뀌었으면 올리지 않고 멈춘다', async () => {

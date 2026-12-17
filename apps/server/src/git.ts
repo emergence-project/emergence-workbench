@@ -73,7 +73,9 @@ const run = (args: string[], o: GitOptions) => ({
   timeout: o.timeout ?? GIT_TIMEOUT.remote,
   maxBuffer: o.maxBuffer ?? 64 * MB,
   env: { ...(o.unsetEnv ? Object.fromEntries(Object.entries(process.env).filter(([k]) => !o.unsetEnv?.includes(k))) : process.env), GIT_TERMINAL_PROMPT: '0', ...identityEnv(), ...authEnv(), ...o.env },
-  args,
+  // 한글 · 비ASCII 경로를 따옴표 · 8진수로 감싸지 않고 그대로 받는다 (안정성 검토 #2): 감싼 이름으로는 파일을 찾지 못해
+  // 기록 올리기에서 빠지거나(blobOf) 보호 검사를 지나쳐(existsSync) 덮어썼다. 모든 git 호출이 여기를 지나므로 한 곳에서 끈다
+  args: ['-c', 'core.quotepath=false', ...args],
 })
 
 /** git args (작업 폴더 없이: clone · merge-file). 출력을 그대로 돌려준다. 실패하면 execFile의 오류(stderr 포함)를 그대로 던진다 */
