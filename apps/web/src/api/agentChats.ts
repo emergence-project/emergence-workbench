@@ -2,7 +2,7 @@
 import { enc, json, req, send } from './http'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
-import type { AgentKind, AskAnswer, Chat, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
+import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
 export type { AgentKind, Reviewer, CentralKid, ChatJob, ContextBreakdown, ContextKey, ContextPart, ContextEntry, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 
 /** 앱 고치기 대화의 rid (계약의 APP_RID와 같은 값. 값을 가져오면 화면 번들에 zod가 들어가서 여기 다시 적는다) */
@@ -32,6 +32,11 @@ export const agentChatsApi = {
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인 · 깔 명령 */
   agents: () => req(`${base}/agents`).then((r) => json<ChatAgents>(r)).then((x) => x.agents),
   create: (body: NewChatBody) => req(base, send('POST', body)).then(one),
+  /** 맡길 에이전트 (12/14): 사람이 더하고 지우고 연결을 확인한다. found = 이 컴퓨터에서 찾은 알려진 ACP CLI */
+  acpFound: () => req('/api/acp-agents/found').then((r) => json<AcpAgentFound>(r)).then((x) => x.found),
+  acpAdd: (body: AcpAgentAddBody) => req('/api/acp-agents', send('POST', body)).then((r) => json<{ ok: true }>(r)),
+  acpRemove: (id: string) => req(`/api/acp-agents/${enc(id)}`, { method: 'DELETE' }).then((r) => json<{ ok: true }>(r)),
+  acpCheck: (id: string) => req(`/api/acp-agents/${enc(id)}/check`, send('POST', {})).then((r) => json<AcpCheck>(r)),
   /** 중앙 대화 id와 하위 대화 (11/16) */
   central: () => req('/api/agent-central').then((r) => json<CentralState>(r)),
   /** 중앙 새로 시작 (11/30): 넘길 요약 초안, 그리고 고친 요약으로 새 중앙을 열고 옛 중앙(from)을 보관 */

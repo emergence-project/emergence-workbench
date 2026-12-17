@@ -3,14 +3,14 @@
  * 검토자(Codex · Gemini)에게 같은 글을 따로 한 번 묻고 답을 검토 카드에 채운다. agentChats.ts의 review가 부른다.
  * readOnlyAsk는 토론 방의 한 번 묻기(agentRoom.ts)도 쓴다.
  */
-import { ROOM_NAME } from '@rw/core'
+import { roomName } from '@rw/core'
 import type { ChatEffort, ChatItem, Reviewer } from '@rw/core/contract/agentChats'
 import type { AgentRunner, OneShot } from './agentRun.js'
 import { clip } from './agentPolicy.js'
 import { t } from './i18n.js'
 
 export type Ask = (prompt: string, cwd: string) => Promise<string>
-export const reviewerName = (a: Reviewer) => ROOM_NAME[a]
+export const reviewerName = (a: Reviewer) => roomName(a)
 
 /** 한 번 묻고 답 글만 받는다: ACP 실행기(Codex · Gemini)를 읽기만으로 돌린다 */
 export async function readOnlyAsk(run: AgentRunner, prompt: string, cwd: string, pick: { model?: string; effort?: ChatEffort } = {}): Promise<string> {
