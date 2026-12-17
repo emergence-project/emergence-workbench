@@ -70,9 +70,14 @@ describe('MCP 입구 (읽기)', () => {
     expect(textOf(await c.callTool({ name: 'note_topics', arguments: { project: 'sample-research', file: 'no/such.md', topics: [] } }))).toContain('No note with file')
   })
 
+  it('project_check: 앱 서버가 pnpm agent:check 와 같은 검사를 돌려 글로 돌려준다 (12/15)', async () => {
+    const out = textOf(await (await connect()).callTool({ name: 'project_check', arguments: { project: 'sample-research' } }))
+    expect(out).toMatch(/검사한 파일 \d+ · 오류 \d+ · 경고 \d+|Checked files \d+ · errors \d+ · warnings \d+/)
+  })
+
   it('쓰기 도구는 edit_note · new_note · edit_concept · answer_record · add_record, 맡긴 일 add_task · report_task · checkpoint_task, 일지 add_journal, 작업물 add_output, 흐름의 problem_propose · problem_prepare · claim_add · attempt_* · direction_report · problem_exception, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
     const { tools } = await (await connect()).listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'new_topic', 'note_topics', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_paper_text', 'read_records', 'read_task', 'report_task', 'rules', 'search_library', 'search_text'])
+    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'new_topic', 'note_topics', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_check', 'project_status', 'read_concept', 'read_note', 'read_paper_text', 'read_records', 'read_task', 'report_task', 'rules', 'search_library', 'search_text'])
     for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['edit_note', 'new_note', 'new_topic', 'note_topics', 'edit_concept', 'answer_record', 'add_record', 'add_output', 'add_task', 'report_task', 'checkpoint_task', 'add_journal', 'changes_since', 'problem_propose', 'problem_prepare', 'claim_add', 'attempt_add', 'attempt_record', 'attempt_start', 'attempt_report', 'attempt_verdict', 'direction_report', 'problem_exception', 'feedback_report'].includes(t.name))
   })
 

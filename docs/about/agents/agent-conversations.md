@@ -19,6 +19,8 @@ code:
   - apps/server/src/agentChatsBase.ts
   - apps/server/src/agentChatsRun.ts
   - apps/server/src/agentRunner.ts
+  - apps/server/src/agentResearchWrite.ts
+  - apps/server/src/agentCheckReport.ts
   - apps/server/src/agentInbox.ts
   - apps/server/src/centralHelp.ts
   - apps/web/src/AgentChats.tsx
@@ -36,7 +38,9 @@ code:
 - **어느 화면에서나**(11/16): 홈 · 피드백 · 소개 · 설정처럼 프로젝트 밖 화면에서도 오른쪽 사이드바에 에이전트가 열립니다. 중앙과 모든 프로젝트의 최근 대화를 그 자리에서 이어 가고, 거기서 새로 쓴 말은 중앙에게 갑니다.
 - **고칠 프로젝트**(11/8, 11/19): 새 대화에서 고칠 프로젝트를 여럿 고를 수 있고, 하나는 늘 남습니다. 대화는 처음 고른 프로젝트에서 열리고 **고른 프로젝트만 고칩니다**. 다른 프로젝트 · 라이브러리(개념노트)는 필요할 때 읽기만 하고 대화에 「범위 밖」으로 보입니다. 예전의 「전체」 범위는 없앴고, 전에 연 전체 · 주제 · 노트 대화는 그대로입니다. 프로젝트 안에서 연 새 대화는 그 프로젝트만 고칩니다.
 - **중앙에 중재 요청**: 범위 밖을 고칠 일이나 대화 중에 만난 앱 버그는 에이전트가 `central_help`로 중앙 대화에 요청합니다. 중앙 대화는 그 대화가 도는 중에도 깨어나 맞는 하위 대화(그 프로젝트 · 앱 수정)를 엽니다. 중앙 대화가 없으면 에이전트가 사용자에게 말로 알립니다.
-- 노트는 앱을 거쳐서만 고치고(수정 검토에 오름), 파일을 바로 쓰지 못합니다. 고치는 동안 그 노트를 잡아 다른 대화가 같은 노트를 고치지 못합니다. 도는 대화와 사용 중인 파일은 `GET /api/agent-work`에도 보입니다.
+- 노트는 앱을 거쳐서만 고치고(수정 검토에 오름), 노트 파일은 바로 쓰지 못합니다. 고치는 동안 그 노트를 잡아 다른 대화가 같은 노트를 고치지 못합니다.
+- **코드 · 스크립트는 바로 씁니다**(12/15 하네스 1단계): 연구 대화도 작업 폴더(저장소) 안의 코드 · 스크립트 · 자료를 Write · Edit 도구로 씁니다. 전에는 이 도구를 통째로 막아 에이전트가 셸의 heredoc · sed로 코드를 써서 오류와 차례가 늘었습니다(셸 쓰기는 열려 있어 막는 효과도 없었습니다). `workbench/` · `sources/` · `archive/` · `.git/`과 노트 본문(`note.md` · `main.tex`), 저장소 밖(링크를 따라간 실제 자리로 봄)은 막고 edit_note를 알립니다. 읽기 전용 · 계획 승인 전 · 중앙 · 지식 라이브러리 대화는 전처럼 막습니다. 쓴 파일은 노트처럼 잡아 다른 대화가 같은 파일을 쓰지 못하게 하고, 고친 줄은 대화에 보입니다. Claude · Codex · Gemini가 같은 판정(`agentResearchWrite.ts`)을 거칩니다. 셸로 쓰는 것은 잡기에 들지 않습니다(격리가 작업 폴더 밖만 막습니다).
+- **검사는 앱 도구로**(12/15): 연구 저장소 검사(`pnpm agent:check`와 같은 것)는 MCP `project_check`로 앱 서버가 돌립니다. 격리 안의 셸에서는 앱 폴더의 pnpm 저장소 잠금과 앱 설정 폴더가 막혀 돌지 않았습니다. 도는 대화와 사용 중인 파일은 `GET /api/agent-work`에도 보입니다.
 - **기록으로 남기기**: 직접 연 대화에서 남길 것이 나오면, 에이전트가 대화를 바탕으로 물은 것 한 줄 · 결론 몇 줄 · 고친 곳을 초안으로 씁니다. 사용자가 고친 뒤 「저장」해야 기록이 됩니다.
 - 차례가 끝나도 에이전트는 10분 동안 열려 있어 다음 말을 바로 받습니다. 멈추기는 하던 차례만 끊고 에이전트는 열어 두어, 다음 말이 앞 내용을 처음부터 다시 읽지 않고 이어 갑니다(뒤에서 돌던 명령도 함께 멈춤).
 - **되돌리기**: 사용자의 지시를 되돌리면 그 지시와 그 뒤 대화를 지우고 지시를 입력란에 다시 넣어, 고쳐 보내면 그 앞 컨텍스트에서 이어 갑니다(Claude Code의 rewind). 앱 수정 대화는 작업 폴더의 파일도 그때로 되돌리고(그 뒤에 커밋했으면 하지 않음), 연구 대화의 노트 고침은 수정 검토에 남습니다.
@@ -90,7 +94,9 @@ code:
 - **From any page** (11/16): on pages outside a project (home, feedback, about, settings) the right sidebar also opens agents. The user continues Central and recent conversations from every project in place, and what they type there goes to Central.
 - **Projects to edit** (11/8, 11/19): a new conversation can pick several projects to edit, and one always stays. The conversation opens in the first project picked and **edits only the picked projects**. Other projects and the library (concept notes) are read only when needed and show as "out of scope" in the conversation. The old "Everything" scope is gone; earlier Everything, topic and note conversations stay as they were. A new conversation opened inside a project edits only that project.
 - **Asking Central to mediate**: for an edit outside its scope, or an app bug met on the way, the agent asks the central conversation with `central_help`. Central wakes even while that conversation runs and opens the right sub-conversation (that project or an app fix). Without a central conversation, the agent tells the user in words.
-- Notes are edited only through the app (they go to edit review), never written directly. While editing, the conversation claims the note so no other conversation edits it. Running conversations and claimed files also show in `GET /api/agent-work`.
+- Notes are edited only through the app (they go to edit review); note files are never written directly. While editing, the conversation claims the note so no other conversation edits it.
+- **Code and scripts are written directly** (12/15 harness step 1): research conversations also write code, scripts and data inside the work folder (the repository) with the Write and Edit tools. These tools used to be blocked outright, so agents wrote code with shell heredocs and sed, which added errors and turns (shell writes were open anyway, so the block protected nothing). `workbench/`, `sources/`, `archive/`, `.git/`, note bodies (`note.md`, `main.tex`) and anything outside the repository (judged by the real place after links) stay blocked, with a pointer to edit_note. Read only, before-plan-approval, central and knowledge library conversations stay blocked as before. A written file is claimed like a note so other conversations do not write it, and the changed lines show in the conversation. Claude, Codex and Gemini go through the same verdict (`agentResearchWrite.ts`). Shell writes are not claimed (the isolation only keeps them inside the work folder).
+- **Checks through the app tool** (12/15): the research repository check (the same as `pnpm agent:check`) runs on the app server through the MCP tool `project_check`. In the isolated shell, pnpm's store lock in the app folder and the app settings folder were blocked. Running conversations and claimed files also show in `GET /api/agent-work`.
 - **Leave as a record**: when a conversation the user opened themselves has something worth keeping, the agent drafts one line on what was asked, a few lines of conclusion and the places edited. It becomes a record only after the user edits it and presses Save.
 - After a turn ends the agent stays open for 10 minutes, so it takes the next message at once. Stop ends only the current turn and keeps the agent open, so the next message carries on without rereading everything (background commands stop too).
 - **Rewind**: rewinding one of the user's messages deletes it and everything after it and puts it back in the input box; send it again, edited, and the conversation continues from the context before it (Claude Code's rewind). An app fix also rewinds files in its work folder (not if it committed after that); note edits in a research conversation stay in edit review.

@@ -1,7 +1,7 @@
 /**
  * 연구 · 지식 대화의 OS 격리 (2026-11-27, 설계 .agents/notes/designs/2026-11-27-agent-sandbox.md). 명령 판정(agentPolicy)은 명령 글을 읽어 묻고,
  * 판정이 놓친 명령도 폴더 밖을 쓰거나 비밀을 읽지 못하게 하는 벽은 OS가 한다: 에이전트 라이브러리의 sandbox 옵션 (맥 Seatbelt · 리눅스 bwrap · 윈도우 다른 사용자).
- * - 쓰기: 대화의 작업 폴더(cwd)와 임시 폴더만 (읽기 전용 대화 · 중앙 대화는 작업 폴더와 그 git 폴더도 막는다). git 의 훅 · 설정과 git 이 따라가는 자리 파일(commondir · gitdir · .git 파일),
+ * - 쓰기: 대화의 작업 폴더(cwd)와 임시 폴더, 앱 전용 캐시 폴더(12/15, agentCache.ts: uv · pip · Julia · elan …, 중앙 대화는 빼고)만 (읽기 전용 대화 · 중앙 대화는 작업 폴더와 그 git 폴더도 막는다). git 의 훅 · 설정과 git 이 따라가는 자리 파일(commondir · gitdir · .git 파일),
  *   함께 읽는 폴더(additionalDirectories로 주면 쓰기가 열린다)는 막는다. 작업 폴더가 git worktree면 커밋이 쓰는 본체의 objects · refs · logs 만 연다
  * - 읽기: 앱 설정 폴더(대화 기록 · 계정 · 열쇠), 열쇠 · 로그인 파일, Claude Code 계정 폴더의 로그인 파일과 대화 기록(projects/, 이 대화의 세션 폴더만 다시 엶, 12/2)은 막는다.
  *   나머지는 열려 있다 (TeX · 파이썬 · 글꼴이 읽는 곳)
@@ -154,6 +154,8 @@ export interface SandboxInput {
   appHosts?: string[]
   /** 이 컴퓨터의 네트워크 주소. 없으면 지금의 주소 */
   addresses?: string[]
+  /** 앱 전용 캐시 폴더 (agentCache.ts): 쓰기를 연다. 중앙 대화에는 주지 않는다 */
+  cacheDir?: string
   /** 이 컴퓨터가 격리를 띄울 수 있나 (없으면 sandboxReady). 참이면 못 띄울 때 명령이 실패하고(failIfUnavailable), 앱은 그 명령을 묻지 않는다(boxedBash) */
   ready?: boolean
 }
@@ -170,7 +172,8 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   const { gitDir, commonDir } = gitDirsOf(cwd)
   const worktree = !!gitDir && !!commonDir && gitDir !== commonDir
   // worktree: 커밋은 제 git 폴더와 본체의 objects · refs · logs 에 쓴다 (본체의 index · HEAD · 다른 worktree 는 열지 않는다)
-  const allowWrite = o.readOnly || !worktree ? [] : [gitDir!, ...['objects', 'refs', 'logs'].map((d) => path.join(commonDir!, d))]
+  const cache = o.cacheDir && !o.central && !isUnder(real(o.cacheDir), configDir) ? [real(o.cacheDir)] : []
+  const allowWrite = [...(o.readOnly || !worktree ? [] : [gitDir!, ...['objects', 'refs', 'logs'].map((d) => path.join(commonDir!, d))]), ...cache]
   const git = commonDir ? [
     ...['hooks', 'config', 'config.worktree', 'commondir', 'modules', 'info'].map((d) => path.join(commonDir, d)),
     // 다른 worktree 의 자리 파일 (그 worktree 에서 돌 git 을 다른 설정으로 돌릴 수 있다)
@@ -214,10 +217,10 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
 const isUnder = (a: string, b: string) => isInside(path.resolve(b), path.resolve(a))
 
 /** 실행기가 부르는 것: git 에게 실제 훅 폴더를 묻고(include · 홈 설정의 hooksPath 까지 git 이 푼다), 대화의 계정 폴더 · 읽기 전용을 넘긴다 */
-export async function sandboxForRun(input: Pick<RunInput, 'cwd' | 'extraDirs' | 'appChat' | 'central' | 'write' | 'env'>, configDir: string, session?: string): Promise<SandboxPlan | undefined> {
+export async function sandboxForRun(input: Pick<RunInput, 'cwd' | 'extraDirs' | 'appChat' | 'central' | 'write' | 'env' | 'cacheDir'>, configDir: string, session?: string): Promise<SandboxPlan | undefined> {
   if (input.appChat) return undefined
   const hooksDir = await git(input.cwd, ['rev-parse', '--path-format=absolute', '--git-path', 'hooks']).catch(() => '')
-  return sandboxFor({ cwd: input.cwd, readable: input.extraDirs, app: false, central: !!input.central, readOnly: input.write === 'read', configDir, ...(hooksDir && { hooksDir }), ...(input.env?.CLAUDE_CONFIG_DIR && { accountDir: input.env.CLAUDE_CONFIG_DIR }), ...(session && { session }) })
+  return sandboxFor({ cwd: input.cwd, readable: input.extraDirs, app: false, central: !!input.central, readOnly: input.write === 'read', configDir, ...(hooksDir && { hooksDir }), ...(input.env?.CLAUDE_CONFIG_DIR && { accountDir: input.env.CLAUDE_CONFIG_DIR }), ...(session && { session }), ...(input.cacheDir && { cacheDir: input.cacheDir }) })
 }
 
 const NEVER: Record<NeverBypass, [string, string]> = {
@@ -255,11 +258,13 @@ export function boxedBash(ctx: PolicyCtx, cmd: string): Verdict | undefined {
 }
 
 /**
- * 격리가 걸린 대화의 첫 안내 한 줄 (12/2): 묻지 않고 돈다 · 쓸 수 있는 곳 · 못 하는 것 · 막히면 다시 하지 말 것 · 절대 금지.
- * 격리가 막는 것을 늘어놓지 않는다 (막히면 operation not permitted 로 안다)
+ * 격리가 걸린 대화의 첫 안내 한 줄 (12/2): 묻지 않고 돈다 · 쓸 수 있는 곳 · 못 하는 것 · 막히면 어떻게 할지 · 절대 금지.
+ * 격리가 막는 것을 늘어놓지 않는다 (막히면 operation not permitted 로 안다).
+ * 「다시 하지 말 것」은 안전 규칙(열쇠 · 앱 설정 · 이 컴퓨터 연결 · 절대 금지)에만 (12/15 하네스 1단계): 설치 · 캐시 쓰기가 막히면 앱 캐시나 작업 폴더로 이어 간다
  */
 export function sandboxBrief(o: { readOnly?: boolean; central?: boolean } = {}): string {
-  const where = o.central || o.readOnly ? 'temp folders only' : 'the work folder and temp folders'
+  const where = o.central ? 'temp folders only' : o.readOnly ? 'temp folders and the app cache' : 'the work folder, temp folders and the app cache'
+  const install = o.central ? '' : ' Package and tool caches (uv, pip, matplotlib, Julia, elan, Hugging Face, torch) already point to the app cache: if an install or cache write is blocked, use that cache or a folder inside the work folder and continue.'
   // 절대 금지는 NEVER 표 가운데 격리 안에서 듣는 넷을 짧게 (임시 폴더 밖 rm -rf 는 격리가 막는다)
-  return `Shell commands run without asking in an OS sandbox: writes only to ${where}; no keys, app settings or connections to this computer (app data: workbench MCP tools); a new internet host asks the user when Web is off. If blocked ("operation not permitted"), tell the user; do not retry another way. Never, even if allowed: force push, git reset --hard, deleting main, writing workbench/.`
+  return `Shell commands run without asking in an OS sandbox: writes only to ${where}; no keys, app settings or connections to this computer (app data: workbench MCP tools); a new internet host asks the user when Web is off.${install} If keys, app settings or this computer are blocked, tell the user; do not work around it. Never, even if allowed: force push, git reset --hard, deleting main, writing workbench/.`
 }

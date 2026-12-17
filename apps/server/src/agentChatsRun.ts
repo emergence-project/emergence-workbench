@@ -13,6 +13,8 @@ import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { accountEnv, accountNameOf, defaultClaudeDir } from './claudeAccounts.js'
+import { agentCacheFor } from './agentCache.js'
+import { defaultConfigDir } from './appKey.js'
 import type { RunInput, ToolDecision, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
 import { askBase, matchOf } from './agentAskRestore.js'
@@ -165,11 +167,12 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (!c.changed.includes(file)) c.changed.push(file)
       }
       const edited = (tool: string, input: Record<string, unknown>) => {
-        if (app && (FILE_WRITE_TOOLS as readonly string[]).includes(tool)) {
+        // 연구 대화도 작업 폴더 안 코드 · 스크립트를 Write · Edit 로 쓴다 (12/15 하네스 1단계): 고친 줄을 대화에 같이 보인다
+        if ((FILE_WRITE_TOOLS as readonly string[]).includes(tool)) {
           const file = posix(path.relative(p.repo, path.resolve(p.repo, pathOf(input))))
           const e = fileEditOf(tool, input)
-          // 앞뒤 글을 모르는 고침(Codex의 패치 등)은 차례 끝의 git diff로 보인다
-          if (e.added || e.removed) { touched.add(file); this.push(c, { kind: 'edit', at: now(), file, ...e }) }
+          // 앞뒤 글을 모르는 고침(Codex의 패치 등)은 앱 고치기 대화에서 차례 끝의 git diff로 보인다
+          if (e.added || e.removed) { if (app) touched.add(file); this.push(c, { kind: 'edit', at: now(), file, ...e }) }
           return
         }
         if (tool !== `${MCP}edit_note`) return
@@ -291,7 +294,9 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (got.answer === 'deny' || !got.answers) return { allow: false, message: got.note ? `The user closed the questions without picking and said: ${got.note}` : 'The user closed the questions without answering. Continue without these answers or ask in words.' }
         return { allow: true, input: { ...input, answers: got.answers } }
       }
-      const env = { ...(app && appEnv(c.id)), ...accountEnv(this.deps.accounts, c) }
+      // 연구 · 지식 대화의 앱 전용 캐시 (12/15 하네스 1단계, agentCache.ts): uv · pip · Julia · elan … 이 격리 안에서도 받은 것을 둔다. 앱 고치기 · 중앙 대화는 빼고, Codex · Gemini 도 같은 값을 받는다
+      const cache = app || c.rid === CENTRAL_RID ? undefined : agentCacheFor(defaultConfigDir())
+      const env = { ...(app && appEnv(c.id)), ...cache?.env, ...accountEnv(this.deps.accounts, c) }
       // 받는 지침 (12/4 D1, agentGuide.ts): 다른 앱(profile)을 고치는 대화는 그 앱의 규칙을 따르므로 넣지 않는다. 언어는 설정 › 대화 언어
       const guideOf = (kind: GuideKind, repo?: string) => ({ ...(this.deps.guide && !app?.profile?.id && { guide: this.deps.guide({ kind, ...(repo && { repo }) }) }), ...(this.deps.lang && { lang: this.deps.lang() }) })
       // 중앙이 연 하위 대화는 시작할 때 서버 주소 · 작업 폴더 · 계정을 안다 (11/30 피드백 「하위 대화」)
@@ -308,6 +313,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         cwd: p.repo,
         ...(c.rid !== CENTRAL_RID && c.rid !== DEBATE_RID && { skillsRepo: p.repo }),
         extraDirs: app ? [] : this.deps.extraDirs(),
+        ...(cache && { cacheDir: cache.dir }),
         brief: (app
           ? appBriefFor({ branch: c.branch ?? '', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...guideOf(c.feedback ? 'feedback' : 'app') })
           : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : 'project', p.repo) }))

@@ -1,9 +1,10 @@
-// 에이전트용 입구(mcp.ts)의 본문 도구 (명세 87): 논문 PDF 본문 읽기(read_paper_text, PR 2)와 모든 프로젝트의 노트 · 원고 · 일지 본문 찾기(search_text, PR 3).
+// 에이전트용 입구(mcp.ts)의 본문 도구 (명세 87)와 연구 저장소 검사(project_check, 12/15): 논문 PDF 본문 읽기(read_paper_text, PR 2)와 모든 프로젝트의 노트 · 원고 · 일지 본문 찾기(search_text, PR 3).
 // mcp.ts에서 떼어 냄 (12/13, 구조 래칫). 앱 서버 API만 부르고 파일을 직접 읽지 않는다. 모두 읽기 도구다. project_status 요약의 정리 안 한 인용 줄(PR 4)도 여기 둔다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { PaperText, type UnsummarizedCite } from '@rw/core/contract/papers'
 import { TextSearch } from '@rw/core/contract/search'
+import { AgentStatusPreview } from '@rw/core/contract/research'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -20,6 +21,21 @@ export function unsummarizedLine(items: UnsummarizedCite[]): string {
 
 export function registerTextReads(server: McpServer, o: { get: (url: string) => Promise<Reply>; ro: Hints }): void {
   const { get, ro } = o
+  // 연구 저장소 검사 (12/15 하네스 1단계): pnpm agent:check 를 셸로 돌리지 않고 앱 서버가 돌린다 (격리 안에서는 앱 폴더의 pnpm · 앱 설정이 막힌다)
+  server.registerTool('project_check', {
+    title: 'Check project files',
+    description: 'Check the research repository like `pnpm agent:check`: the format of workbench files, and what changed since the base (origin/main or the upstream) against the common rules. Changes nothing. Use it instead of running pnpm agent:check in the shell.',
+    inputSchema: {
+      project: z.string().describe('Project id (from list_projects)'),
+      base: z.string().optional().describe('Base ref to compare changes with (default: origin/main or the upstream)'),
+    },
+    annotations: ro,
+  }, async ({ project, base }) => {
+    const r = await get(`/api/researches/${enc(project)}/agent-check${base ? `?base=${enc(base)}` : ''}`)
+    if (!r.ok) return r.error
+    const p = AgentStatusPreview.safeParse(r.body)
+    return p.success ? text(p.data.markdown) : text('The app answered in an unexpected shape.')
+  })
   // 논문 PDF 본문 (명세 87 PR 2): 문헌노트를 쓰거나 근거를 확인할 때 PDF를 직접 읽는다. 읽기만 한다
   server.registerTool('read_paper_text', {
     title: 'Read paper text',
