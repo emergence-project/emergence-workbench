@@ -207,7 +207,8 @@ export function TaskReadOnlyNote({ task: tk }: { task: Task }) {
   if (!tk.readOnly) return null
   return <Banner data-ui="읽기 전용 작업">
     <div><strong>{tk.readOnly.reason === 'format' ? t('이 앱이 모르는 형식의 작업 파일입니다.', 'This task file has a format this app does not know.') : t('작업 파일의 머리말에 오류가 있습니다.', 'This task file has errors in its front matter.')}</strong>
-      {' '}{tk.readOnly.reason === 'format' ? t('앱은 이 파일을 읽기만 하고 쓰지 않습니다.', 'The app only reads this file and never writes it.') : t('앱은 이 파일을 읽기만 하고 쓰지 않습니다. 오류를 고치면 다시 읽고 씁니다.', 'The app only reads this file and never writes it. Fix the errors and it reads and writes it again.')}
+      {/* 모르는 형식은 오류 줄이 같은 말을 하므로 덧붙이지 않는다 */}
+      {tk.readOnly.reason === 'invalid' && <> {t('앱은 이 파일을 읽기만 하고 쓰지 않습니다. 오류를 고치면 다시 읽고 씁니다.', 'The app only reads this file and never writes it. Fix the errors and it reads and writes it again.')}</>}
       {tk.readOnly.errors.map((d, i) => <div key={`${d.line}:${i}`}><code>{d.file}:{d.line}{d.column ? `:${d.column}` : ''}</code> · {d.message}</div>)}
     </div>
   </Banner>
