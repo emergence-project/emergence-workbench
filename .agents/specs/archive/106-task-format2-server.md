@@ -176,4 +176,6 @@
 
 완료 조건과 시험(12/18 더한 것): C1의 `level`은 `apps/server/src/taskFormat2.test.ts`, C4의 `level`은 `taskReport2.test.ts`, C7의 `kind` · `no-criterion` · `model`은 `taskRuns.test.ts`, 도구까지는 `mcpTasks2.test.ts`에 있다.
 
+고침: 2026-12-19 · 사용자가 구현하며 고른 것 가운데 먼저 볼 여덟의 요약을 대화에서 보고 「여덟 모두 그대로」라고 했다. 여덟은 PR 1의 `plan-by` 없는 파일 · 절이 틀린 작업 · 옛 화면의 상태 옮김, PR 2의 `add_task`의 `plan-by: agent` · 환경의 언어와 GPU 줄 · 직접 쓰기 검사 · 스위치를 켠 뒤의 옛 카드, PR 3의 `model`이다. 나머지 고른 것의 글 전체는 사용자가 보지 않았다. 직접 쓰기 검사는 107에서, `model`은 110에서 다시 본다(`STATUS.md`의 그 줄).
+
 끝: 2026-12-19 · 이룸 · #1349 · #1351 · #1352
