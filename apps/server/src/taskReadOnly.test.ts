@@ -23,14 +23,17 @@ beforeEach(() => { fs.rmSync(dir(), { recursive: true, force: true }); fs.mkdirS
 
 /** 옛 형식의 정상 작업 */
 const old = (extra = '', state = 'working') => `---\ntitle: 점검\ntask: 대조\nstate: ${state}\n${extra}---\n\n## 요약과 결론\n\n## 근거\n`
-/** 형식 2 (명세 106이 쓸 모양): state가 없고 주장이 머리말에 있다. 이 판은 풀지 않는다 */
+/** 이 앱이 모르는 형식 (형식 2는 명세 106부터 읽는다): 내용을 풀지 않는다 */
+const UNKNOWN = '---\nformat: 3\ntitle: 새 형식 작업\nplan-by: user\nclaims:\n  - { id: C-01, text: 주장 하나 }\n---\n\n## 1. 계획\n\n본문\n'
+/** 형식 2인데 주장의 모양이 틀린 파일 (statement가 없음): 머리말 오류라 읽기 전용이다 */
 const FORMAT2 = '---\nformat: 2\ntitle: 새 형식 작업\nplan-by: user\nclaims:\n  - { id: C-01, text: 주장 하나 }\n---\n\n## 1. 계획\n\n본문\n'
 const YAML_ERROR = old('conclusion: 결론: 대조 통과\n')
 const RESULT = 'result-at: 2026-10-06 12:59\nconclusion: 같다\nend-check: pass\nask: [반영할까요?]\nnext: [{ task: 한 점 더 }]\n'
 
 /** 읽기 전용이 되는 파일들: 모르는 형식 · YAML 오류 · 모르는 상태 값 (실제 저장소에서 본 셋: review · in-progress · in-review) */
 const READ_ONLY: Record<string, { content: string; reason: 'format' | 'invalid'; code: string; line: number }> = {
-  '2026-12-18-format2': { content: FORMAT2, reason: 'format', code: 'format', line: 2 },
+  '2026-12-18-format3': { content: UNKNOWN, reason: 'format', code: 'format', line: 2 },
+  '2026-12-18-format2-bad': { content: FORMAT2, reason: 'invalid', code: 'schema', line: 5 },
   '2026-12-18-format-text': { content: old('format: next\n'), reason: 'format', code: 'format', line: 5 },
   '2026-12-18-yaml': { content: YAML_ERROR, reason: 'invalid', code: 'yaml', line: 5 },
   '2026-12-18-review': { content: old(RESULT, 'review'), reason: 'invalid', code: 'schema', line: 4 },
@@ -63,11 +66,11 @@ describe('C1 · C5 · C6: 읽기 전용 작업이 목록에 남는다', () => {
     unchanged()
   })
 
-  it('형식 2 파일은 읽기 전용 표시만 하고 내용을 풀지 않는다', async () => {
-    write('2026-12-18-format2', FORMAT2)
-    const t = (await app.inject({ method: 'GET', url: `${R}/tasks/2026-12-18-format2` })).json().task
+  it('모르는 형식의 파일은 읽기 전용 표시만 하고 내용을 풀지 않는다', async () => {
+    write('2026-12-18-format3', UNKNOWN)
+    const t = (await app.inject({ method: 'GET', url: `${R}/tasks/2026-12-18-format3` })).json().task
     expect(t).toMatchObject({ title: '새 형식 작업', task: '', body: '', agent: '', created: '', asks: [], issues: [], next: [], outputs: [], answers: [], judged: [], check: {} })
-    expect(t.readOnly.errors[0].message).toContain('format: 2')
+    expect(t.readOnly.errors[0].message).toContain('format: 3')
     expect(JSON.stringify(t)).not.toContain('C-01')
     expect(JSON.stringify(t)).not.toContain('plan-by')
   })

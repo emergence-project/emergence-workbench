@@ -394,9 +394,10 @@ workbench/notes/
 - 파일 이름: `^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*\.md$`.
 - 머리말: §0.1의 "쓸 때" 모양. 최소 한 줄.
 - **모르는 형식 · 머리말 오류는 읽기 전용이다 (2026-12-18~, 명세 105).** 아래 가운데 하나라도 해당하면 그 일은 목록에 「읽기 전용」으로 남고, 오류 위치(파일 · 줄 · 이유)가 함께 보인다. 앱은 그 파일의 내용을 풀지 않고(제목만 읽는다), 그 파일에 쓰지 않는다.
-  - `format` 칸이 있고 값이 `1`이 아니다(`format: 2` 포함). 옛 형식(이 절의 형식)은 `format` 칸이 없다. `format: 1`은 옛 형식으로 읽는다.
+  - `format` 칸이 있고 값이 `1` · `2`가 아니다. 옛 형식(이 절의 형식)은 `format` 칸이 없다. `format: 1`은 옛 형식으로 읽는다. `format: 2`는 형식 2로 읽는다(§7.1).
   - YAML 머리말이 없거나 깨졌다.
   - 아래 표의 모양에 맞지 않는 칸이 있다(모르는 `state` 값 포함).
+- **형식 2는 읽기만 한다 (2026-12-18~, 명세 106 PR 1).** 이 절의 쓰기 길은 옛 형식 작업만 받는다. 형식 2 작업에는 409로 거절하고 파일을 그대로 둔다. 새 작업은 옛 형식으로 만든다.
 - **쓰기 검사.** 서버의 모든 쓰기 길(판단 · 답 · 다음 일 · 보고 · 지금 상태, HTTP와 MCP)은 먼저 형식을 검사해 읽기 전용 작업이면 422로 거절한다. 저장 직전에 파일을 다시 읽어 형식과 해시를 한 번 더 검사하고, 그새 바뀌었으면 쓰지 않는다(형식이 바뀌었으면 422, 내용만 바뀌었으면 409).
 - **모르는 선택 칸.** 아래 표에 없는 맨 위 칸은 읽지 않고 그대로 둔다. 쓴 뒤에도 값이 같아야 하고, 같게 둘 수 없으면 쓰지 않는다(409).
 
@@ -420,6 +421,35 @@ workbench/notes/
 
 - 본문의 `## 요약과 결론`, `## 근거`는 관례이고 앱이 읽지 않는다.
 - 앱은 머리말만 다시 쓰고(주석은 남음) 본문 바이트는 그대로 둔다. 판단·답·다음 일은 파일 전체의 `baseHash`가 필요하다.
+
+### 7.1 형식 2 (`format: 2`, 2026-12-18~ 읽기, 명세 106)
+
+설계의 정본은 `.agents/specs/102-flow-reports-design.md` 절 1 · 2 · 7이다. 이 판의 앱은 형식 2 파일을 읽고 상태를 계산한다. 쓰지는 않는다(쓰기 · MCP 도구 · 저장소 스위치 `task-format: 2`는 명세 106 PR 2).
+
+- **본문은 다섯 절이다.** 절 머리는 줄 맨 앞의 `## 1.` … `## 5.`이고 앱은 번호만 본다(뒤의 글은 보지 않는다). 코드 울타리(```` ``` ```` · `~~~`) 안의 줄은 절 머리가 아니다.
+  - 1 목표 · 끝낼 조건 · 계획(사용자 구역) · 2 결론(요약. 주장은 머리말 `claims`) · 3 과정 · 4 남은 문제 · 다음 일(다음 일은 머리말 `next`) · 5 사용자 의견(사용자 구역).
+  - 다섯 절이 한 번씩 1 → 5 차례로 있어야 한다. 없거나 겹치거나 차례가 다르면 앱은 절을 풀지 않고 까닭(`sectionsError`)을 알린다. 그 작업은 목록에 남고 머리말(주장 · 상태)은 읽힌다.
+- **상태는 저장하지 않는다.** 앱이 읽을 때마다 머리말에서 계산한다(대표 상태 여덟과 「내 차례 사유」 목록, `packages/core/src/task-status.ts`). 파일에 `state`가 있어도 읽지 않는다.
+- **머리말.** 모양이 틀린 칸이 있으면 옛 형식과 같이 읽기 전용이 된다.
+
+| 키 | 모양 |
+|---|---|
+| `format` | `2` |
+| `title` | 필수, 비지 않은 글자 |
+| `topic`, `agent`, `created`, `chat`, `checkpoint`, `checkpoint-at`, `plan-confirmed-at`, `result-at`, `end-confirmed-at` | 글자 또는 비움. `chat` = 담당 대화 id |
+| `priority`, `references`, `outputs` | 옛 형식과 같다 |
+| `plan-by` | `none` · `agent` · `user` (1절을 누가 채웠나). 칸이 없으면 `user`로 읽는다 |
+| `closed` | `{kind: pause|drop|done, at, note?}` (사용자가 닫음) |
+| `next` | 글자 또는 `{task, end-condition?, started?, dropped?, near?, gap?, rests?: [주장 id], first?}`. 뒤의 넷은 주제 탐색 후보의 칸 |
+| `claims` | 주장 목록. 아래 |
+| `task`, `end-condition`, `avoid`, `conclusion`, `issues`, `judged`, `state`, `check`, `end-check`, `ask`, `answers`, `proposal` | 형식 2에서 본문 · 주장으로 옮겼거나 없앤 칸. 파일에 있어도 읽지 않고 그대로 둔다 |
+
+- **주장 하나.** `{id, statement, evidence, condition?, negative?, question?, from?, verdict?, reason?, judged-at?, sent-at?, mark?, history?, replaced-by?}`.
+  - `id`는 `C-01` 꼴이고 한 작업 안에서 겹치지 않는다. `statement`는 필수다. `evidence`는 필수인 목록이고 비어도 된다.
+  - 근거 하나는 `{kind, ref?, note?}`이고 `kind`는 `run`(계산, `ref` = 실행 id) · `lit`(문헌) · `reason`(추론) · `user`(사용자 판단) 넷뿐이다. 다른 값은 오류다.
+  - `negative`는 `true` · `false`이고 뜻은 「안 됨」(부정 결과) 하나다.
+  - `verdict`는 `approve` · `send-back` · `pause` · `discard`. `from`은 `{chat, turn?}`. `mark`는 `{version, at?, items: [...]}`(판정 때의 지문, 명세 107이 적는다).
+  - `history`는 `{verdict, reason?, at, sent-at?, ended-at, by: rereport|replaced|rejudge}` 목록이다.
 
 ## 8. 그림
 
