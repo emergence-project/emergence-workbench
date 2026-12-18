@@ -175,6 +175,27 @@ describe('C7 · record_run', () => {
     expect(fs.existsSync(runsFile(id))).toBe(false)
   })
 
+  it('실행 기록 파일이나 넘친 결과의 폴더가 저장소 밖을 가리키는 링크면 읽지도 쓰지도 않는다', async () => {
+    const id = await task()
+    const outside = path.join(tmp, 'outside.txt')
+    fs.writeFileSync(outside, 'mine\n')
+    fs.symlinkSync(outside, runsFile(id))
+    expect((await run({ taskId: id, requestId: 'a' })).statusCode).toBe(409)
+    expect((await app.inject({ method: 'GET', url: `${R}/tasks/${id}/runs` })).statusCode).toBe(409)
+    expect(fs.readFileSync(outside, 'utf8')).toBe('mine\n')
+    fs.rmSync(runsFile(id))
+    // 넘친 결과: data-space/task-runs가 저장소 밖 폴더로 가는 링크
+    const away = path.join(tmp, 'away'); fs.mkdirSync(away, { recursive: true })
+    fs.mkdirSync(path.join(repo, 'data-space'), { recursive: true })
+    fs.rmSync(path.join(repo, RUN_OVERFLOW_DIR), { recursive: true, force: true })
+    fs.symlinkSync(away, path.join(repo, RUN_OVERFLOW_DIR))
+    try {
+      expect((await run({ taskId: id, requestId: 'big', result: 'x'.repeat(1001) })).statusCode).toBe(409)
+      expect(fs.readdirSync(away)).toEqual([])
+      expect(fs.existsSync(runsFile(id))).toBe(false)
+    } finally { fs.rmSync(path.join(repo, RUN_OVERFLOW_DIR)) }
+  })
+
   it('읽을 때: 모르는 판의 줄 · 깨진 줄은 건너뛰고 수만 센다. 다른 종류의 줄(검토)은 실행이 아니다. 두 기기가 같은 id를 만들면 알린다. 새 id는 모든 줄 뒤로 매긴다', async () => {
     const id = await task()
     await run({ taskId: id, requestId: 'a' })

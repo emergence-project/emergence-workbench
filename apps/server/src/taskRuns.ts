@@ -42,9 +42,26 @@ const gitOut = (repo: string, args: string[]): string | null => {
   try { return execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000, maxBuffer: 16 * 1024 * 1024 }) } catch { return null }
 }
 
+/**
+ * 실행 기록 파일이 링크이거나 보통 파일이 아니면 읽지도 덧붙이지도 않는다. 넘친 원문을 둘 폴더가 링크를 타고 저장소 밖으로 나가도 쓰지 않는다.
+ * 남이 만든 저장소의 `<id>.runs.jsonl → ~/.zshrc` 같은 링크로 저장소 밖 파일에 덧붙이지 않게 (fsutil.ts의 writeAtomic과 같은 까닭, PR #1351 검토).
+ */
+function plainFile(file: string): void {
+  let st: fs.Stats
+  try { st = fs.lstatSync(file) } catch { return }
+  if (st.isSymbolicLink() || !st.isFile()) throw new WorkbenchError(409, tl(`실행 기록 파일이 보통 파일이 아닙니다(링크 등). 쓰지 않았습니다: ${path.basename(file)}. 사용자에게 알리세요.`, `The run record file is not a regular file (a link, for example). Nothing was written: ${path.basename(file)}. Tell the user.`))
+}
+function insideRepo(wb: Workbench, dir: string): void {
+  let at = dir
+  while (!fs.existsSync(at)) at = path.dirname(at)
+  const real = fs.realpathSync(at); const repo = fs.realpathSync(wb.repo)
+  if (!isInside(repo, real)) throw new WorkbenchError(409, tl('넘친 결과를 둘 폴더가 저장소 밖을 가리킵니다(링크). 쓰지 않았습니다. 사용자에게 알리세요.', 'The folder for overflow results points outside the repository (a link). Nothing was written. Tell the user.'))
+}
+
 /** 한 작업의 실행 기록을 읽는다. 파일이 없으면 빈 목록 */
 export function readRuns(wb: Workbench, taskId: string): C.TaskRuns & { lastId: number } {
   let text = ''
+  plainFile(runsPath(wb, taskId))
   try { text = fs.readFileSync(runsPath(wb, taskId), 'utf8') } catch { /* 아직 실행 기록이 없다 */ }
   const runs: RunRecord[] = []; const seen = new Set<string>(); const duplicates = new Set<string>(); let skipped = 0; let lastId = 0
   for (const line of text.split(/\r?\n/)) {
@@ -106,6 +123,7 @@ function environment(wb: Workbench): RunRecord['env'] {
 function overflow(wb: Workbench, taskId: string, runId: string, name: string, text: string): { path: string; sha: string; bytes: number } {
   const rel = `${RUN_OVERFLOW_DIR}/${taskId}/${runId}-${name}.txt`
   const abs = path.join(wb.repo, rel)
+  insideRepo(wb, path.dirname(abs))
   fs.mkdirSync(path.dirname(abs), { recursive: true })
   writeAtomic(abs, text)
   return { path: rel, sha: textSha(text), bytes: Buffer.byteLength(text) }
@@ -160,6 +178,7 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
   C.RunRecord.parse(record)
   if (draft) writeAtomic(taskPath(wb, taskId), draft.content)
   const file = runsPath(wb, taskId)
+  plainFile(file)
   let prefix = ''
   try { const old = fs.readFileSync(file, 'utf8'); if (old && !old.endsWith('\n')) prefix = '\n' } catch { /* 새 파일 */ }
   fs.appendFileSync(file, `${prefix}${JSON.stringify({ ...record, fingerprint: textSha(fingerprint(body)) })}\n`)
