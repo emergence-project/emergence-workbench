@@ -579,16 +579,35 @@ export function worktreeRoot(root, cwd) {
   return rel[0] === '.claude' && rel[1] === 'worktrees' && rel[2] ? path.join(root, '.claude', 'worktrees', rel[2]) : null
 }
 
-/** `.claude` 안에서 보호할 것. worktrees는 뺀다: 그 아래는 세션마다의 저장소 복사본이다 */
-const CLAUDE_KIDS = ['settings.json', 'settings.local.json', 'hooks', 'skills', 'launch.json', 'agents', 'commands']
+/**
+ * 본 저장소 기준으로 잴 때, 이 세션의 워크트리 안을 가리키는 낱말만 보호 경로에서 뺀다.
+ * 뺄 것을 적는다(넣을 것을 적지 않는다): 풀지 못한 낱말, 다른 워크트리, `.claude` 아래의 새 이름은 그대로 묻는다.
+ */
+function exceptOwn(matches, wt) {
+  const own = matches.tidy(wt)
+  const inside = (raw, ctx) => {
+    // 옵션 꼴(--file=… · of=…)은 값만 본다. 정돈보다 먼저 떼어야 `of=..`가 한 칸으로 접히지 않는다
+    const w = matches.tidy(/^(?:--?[\w-]+|[A-Za-z]+)=(.+)$/.exec(String(raw))?.[1] ?? String(raw))
+    if (/[\s'"(){};,`$=]/.test(w) || w.slice(1).includes('~')) return false
+    if (/[*?[\]]/.test(w) && w.split('/').includes('..')) return false
+    const abs = w.startsWith('/') || w.startsWith('~')
+    const base = abs ? '' : ctx?.here ?? (ctx?.prefix != null ? `${matches.root}/${ctx.prefix}` : null)
+    if (base == null) return false
+    const s = path.posix.normalize(abs ? w : path.posix.join(base, w)).replace(/\/$/, '')
+    return s === own || s.startsWith(`${own}/`)
+  }
+  return Object.assign((raw, ctx, only) => (inside(raw, ctx) ? false : matches(raw, ctx, only)), matches)
+}
 
-/** 기준 폴더 하나에서 명령을 잰다 → 묻는 까닭 또는 null */
-function judgeAt(command, cwd, root, paths, home) {
-  const matches = makeMatcher(paths, { home, root })
+/** 기준 폴더 하나에서 명령을 잰다 → 묻는 까닭 또는 null. own: 본 저장소 기준으로 잴 때 뺄 이 세션의 워크트리 */
+function judgeAt(command, cwd, root, paths, home, own = null) {
+  const made = makeMatcher(paths, { home, root })
+  const matches = own ? exceptOwn(made, own) : made
   const rel = path.relative(root, cwd)
   const inRepo = !rel.startsWith('..') && !path.isAbsolute(rel)
-  const cwdProtected = (inRepo && !!rel && paths.some((p) => !p.startsWith('~') && (rel === p || rel.startsWith(`${p}/`))))
-    || paths.some((p) => p.startsWith('~') && tidy(cwd, home).startsWith(p.toLowerCase()))
+  // own이 있으면 셸은 그 워크트리 안에 서 있다: 보호 폴더 안이 아니다
+  const cwdProtected = !own && ((inRepo && !!rel && paths.some((p) => !p.startsWith('~') && (rel === p || rel.startsWith(`${p}/`))))
+    || paths.some((p) => p.startsWith('~') && tidy(cwd, home).startsWith(p.toLowerCase())))
   return judgeCommand(command, matches, { cwdProtected, prefix: inRepo ? rel.split(path.sep).join('/') : null, cwd })
 }
 
@@ -599,11 +618,10 @@ export function decide(input, { root = process.env.CLAUDE_PROJECT_DIR || path.re
   const settings = JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8'))
   const paths = protectedFromAsk(settings.permissions?.ask)
   const cwd = input.cwd ? path.resolve(input.cwd) : root
-  // 세션 워크트리 안: 워크트리 기준으로 한 번, 본 저장소 기준으로 한 번 잰다.
-  // 본 저장소 기준에서는 `.claude`를 그 안의 것으로 풀어 적어, 워크트리 안의 보통 파일이 `.claude/**`에 걸리지 않게 한다.
+  // 세션 워크트리 안: 워크트리 기준으로 한 번(그 안의 보호 경로), 본 저장소 기준으로 한 번(그 밖의 보호 경로) 잰다
   const wt = worktreeRoot(root, cwd)
   const why = wt
-    ? judgeAt(command, cwd, wt, paths, home) || judgeAt(command, cwd, root, paths.flatMap((p) => (p === '.claude' ? CLAUDE_KIDS.map((k) => `.claude/${k}`) : [p])), home)
+    ? judgeAt(command, cwd, wt, paths, home) || judgeAt(command, cwd, root, paths, home, wt)
     : judgeAt(command, cwd, root, paths, home)
   return why && ask(`${why}: 보호 영역은 사용자의 허락이 있어야 고칩니다 (개발 원칙 「허락 없이 고치지 않는 것」)`)
 }

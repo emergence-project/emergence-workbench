@@ -225,6 +225,17 @@ test('세션 워크트리(.claude/worktrees/<이름>) 안에서는 보통 일을
   assert.ok(at('echo x > ../../../AGENTS.md'))
   assert.ok(at(`cd ${root} && echo x > AGENTS.md`))
   assert.ok(at(`rm -rf ${root}/.claude`))
+  // 본 저장소 `.claude` 아래는 이름을 가리지 않고 묻는다 (보호할 이름을 적어 두면 새 이름이 빠진다)
+  assert.ok(at(`echo x > ${root}/.claude/CLAUDE.md`))
+  assert.ok(at(`mkdir -p ${root}/.claude/rules && echo x > ${root}/.claude/rules/x.md`))
+  assert.ok(at(`cd ${root}/.claude && echo x > CLAUDE.md`))
+  assert.ok(at('dd if=/tmp/x of=../../settings.json'))
+  // 다른 세션의 워크트리와 워크트리들을 담은 폴더도 묻는다
+  assert.ok(at('echo x > ../other/AGENTS.md'))
+  assert.ok(at("sed -i '' s/a/b/ ../*/AGENTS.md"))
+  assert.ok(at('rm -rf ..'))
+  assert.ok(at(`rm -rf ${root}/.claude/worktrees`))
+  assert.equal(at('rm apps/web/*.tmp'), null)
   // 워크트리들을 담은 폴더 자체는 여전히 보호 폴더다
   assert.ok(at('touch x', path.join(root, '.claude/worktrees')))
 })
