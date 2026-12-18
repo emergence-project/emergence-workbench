@@ -19,8 +19,11 @@
 //   ## 4. 남은 문제 · 다음 일          (다음 일은 머리말 next)
 //   ## 5. 사용자 의견                  (사용자 구역)
 import { legacyStateOf, taskStatus } from '@rw/core'
+import * as C from '@rw/core/contract/tasks'
 import { CLAIM_ID, CLOSED_KINDS, EVIDENCE_KINDS, HISTORY_BY, PLAN_BY, VERDICTS } from '@rw/core/contract/tasks'
-import type { Claim, ClaimEvidence, ClaimHistory, Task, TaskNext, TaskSections, TaskV2 } from '@rw/core/contract/tasks'
+import type { Claim, Task, TaskSections } from '@rw/core/contract/tasks'
+
+const ClosedSchema = C.TaskV2.shape.closed.unwrap()
 import { t as tl } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -36,10 +39,7 @@ const isText = (v: unknown): v is string => typeof v === 'string' && !!v.trim()
 const optText = (r: Rec, key: string) => r[key] === undefined || r[key] === null || typeof r[key] === 'string'
 const oneOf = (v: unknown, values: readonly string[]): v is string => typeof v === 'string' && values.includes(v)
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v.trim() || undefined : typeof v === 'number' || typeof v === 'boolean' ? String(v) : undefined)
-const opt = <K extends string, V>(k: K, v: V | undefined) => (v === undefined ? {} : { [k]: v } as Record<K, V>)
 
-/** 절 이름 (계약의 칸) — 번호 1…5의 차례 */
-export const SECTION_KEYS = ['plan', 'summary', 'process', 'issues', 'opinion'] as const
 /** 서버가 새 작업에 적는 절 머리. 읽을 때는 번호(`## 1.`)만 보고 뒤의 글은 보지 않는다 */
 export const SECTION_HEADS = ['## 1. 목표 · 끝낼 조건 · 계획', '## 2. 결론', '## 3. 과정', '## 4. 남은 문제 · 다음 일', '## 5. 사용자 의견'] as const
 
@@ -83,9 +83,8 @@ export function scanSections(body: string): SectionScan {
 export function readSections(body: string): { sections?: TaskSections; error?: string } {
   const scan = scanSections(body)
   if (!scan.ok) return { error: scan.error }
-  const out = {} as Record<(typeof SECTION_KEYS)[number], string>
-  for (const s of scan.spans) out[SECTION_KEYS[s.n - 1]!] = body.slice(s.textStart, s.end).replace(/\r\n/g, '\n').trim()
-  return { sections: out }
+  const text = (n: number) => { const s = scan.spans[n - 1]!; return body.slice(s.textStart, s.end).replace(/\r\n/g, '\n').trim() }
+  return { sections: { plan: text(1), summary: text(2), process: text(3), issues: text(4), opinion: text(5) } }
 }
 
 const evidenceOk = (v: unknown) => isRec(v) && oneOf(v.kind, EVIDENCE_KINDS) && optText(v, 'ref') && optText(v, 'note')
@@ -123,8 +122,9 @@ export function inspectFormat2(data: Rec, issue: (key: string, message: string) 
   for (const key of ['topic', 'agent', 'created', 'chat', 'checkpoint', 'checkpoint-at', 'plan-confirmed-at', 'result-at', 'end-confirmed-at']) {
     if (!optText(data, key)) issue(key, tl(`${key}: 글로 적어야 합니다.`, `${key}: must be text.`))
   }
-  if (data.priority !== undefined && data.priority !== null && ![1, 2, 3].includes(data.priority as number)) issue('priority', tl('priority: 1(먼저) · 2(보통) · 3(나중) 중 하나로 적으세요.', 'priority: use 1 (first) · 2 (normal) · 3 (later).'))
-  for (const key of ['references', 'outputs']) if (data[key] !== undefined && data[key] !== null && !(Array.isArray(data[key]) && (data[key] as unknown[]).every(isText))) issue(key, tl(`${key}: 글 목록으로 적어야 합니다.`, `${key}: must be a list of text.`))
+  if (data.priority !== undefined && data.priority !== null && data.priority !== 1 && data.priority !== 2 && data.priority !== 3) issue('priority', tl('priority: 1(먼저) · 2(보통) · 3(나중) 중 하나로 적으세요.', 'priority: use 1 (first) · 2 (normal) · 3 (later).'))
+  const textList = (v: unknown) => Array.isArray(v) && v.every(isText)
+  for (const key of ['references', 'outputs']) if (data[key] !== undefined && data[key] !== null && !textList(data[key])) issue(key, tl(`${key}: 글 목록으로 적어야 합니다.`, `${key}: must be a list of text.`))
   if (data['plan-by'] !== undefined && !oneOf(data['plan-by'], PLAN_BY)) issue('plan-by', tl(`plan-by: ${PLAN_BY.join(' · ')} 중 하나로 적으세요.`, `plan-by: use one of ${PLAN_BY.join(' · ')}.`))
   const closed = data.closed
   if (closed !== undefined && closed !== null && !(isRec(closed) && oneOf(closed.kind, CLOSED_KINDS) && isText(closed.at) && optText(closed, 'note'))) {
@@ -140,92 +140,79 @@ export function inspectFormat2(data: Rec, issue: (key: string, message: string) 
   for (const c of claims) {
     const problem = claimProblem(c)
     if (problem) { issue('claims', `claims: ${problem}`); return }
-    const id = (c as Rec).id as string
+    const id = isRec(c) ? String(c.id) : ''
     if (ids.has(id)) { issue('claims', tl(`claims: 주장 id ${id}가 겹칩니다.`, `claims: claim id ${id} appears twice.`)); return }
     ids.add(id)
   }
 }
 
-const parseEvidence = (v: Rec): ClaimEvidence => ({ kind: v.kind as ClaimEvidence['kind'], ...opt('ref', str(v.ref)), ...opt('note', str(v.note)) })
-const parseHistory = (v: Rec): ClaimHistory => ({
-  verdict: v.verdict as ClaimHistory['verdict'], ...opt('reason', str(v.reason)), at: str(v.at) ?? '', ...opt('sentAt', str(v['sent-at'])),
-  endedAt: str(v['ended-at']) ?? '', by: v.by as ClaimHistory['by'],
-})
+/** 값이 undefined인 칸을 뺀다 (YAML에서 온 값이라 JSON으로 옮겨도 같다) */
+const prune = (v: unknown): unknown => JSON.parse(JSON.stringify(v))
+const recs = (v: unknown): Rec[] => (Array.isArray(v) ? v.filter(isRec) : [])
+const texts = (v: unknown) => (Array.isArray(v) ? v.map(str).filter((s) => s !== undefined) : [])
 
-function parseClaim(v: Rec): Claim {
-  const from = isRec(v.from) ? { chat: str(v.from.chat) ?? '', ...opt('turn', typeof v.from.turn === 'number' ? v.from.turn : undefined) } : undefined
-  const mark = isRec(v.mark) ? { version: v.mark.version as number, ...opt('at', str(v.mark.at)), items: v.mark.items as Rec[] } : undefined
+/** 파일의 주장(줄표 칸)을 계약의 주장(낙타 칸)으로. 모양은 inspectFormat2가 먼저 봤고, 계약이 한 번 더 본다 */
+const claimOf = (v: Rec): Claim => C.Claim.parse(prune({
+  id: v.id,
+  statement: str(v.statement),
+  evidence: recs(v.evidence).map((e) => ({ kind: e.kind, ref: str(e.ref), note: str(e.note) })),
+  condition: str(v.condition),
+  negative: v.negative === true ? true : undefined,
+  question: str(v.question),
+  from: isRec(v.from) ? { chat: str(v.from.chat), turn: v.from.turn } : undefined,
+  verdict: v.verdict ?? undefined,
+  reason: str(v.reason),
+  judgedAt: str(v['judged-at']),
+  sentAt: str(v['sent-at']),
+  mark: isRec(v.mark) ? { version: v.mark.version, at: str(v.mark.at), items: v.mark.items } : undefined,
+  history: recs(v.history).map((h) => ({ verdict: h.verdict, reason: str(h.reason), at: str(h.at), sentAt: str(h['sent-at']), endedAt: str(h['ended-at']), by: h.by })),
+  replacedBy: str(v['replaced-by']),
+}))
+
+const nextOf = (v: unknown): unknown => {
+  if (typeof v === 'string') return v.trim() ? { task: v.trim() } : undefined
+  if (!isRec(v)) return undefined
+  const rests = texts(v.rests)
   return {
-    id: v.id as string,
-    statement: (v.statement as string).trim(),
-    evidence: (v.evidence as Rec[]).map(parseEvidence),
-    ...opt('condition', str(v.condition)),
-    ...(v.negative === true ? { negative: true } : {}),
-    ...opt('question', str(v.question)),
-    ...opt('from', from),
-    ...opt('verdict', oneOf(v.verdict, VERDICTS) ? v.verdict as Claim['verdict'] : undefined),
-    ...opt('reason', str(v.reason)),
-    ...opt('judgedAt', str(v['judged-at'])),
-    ...opt('sentAt', str(v['sent-at'])),
-    ...opt('mark', mark),
-    history: Array.isArray(v.history) ? (v.history as Rec[]).map(parseHistory) : [],
-    ...opt('replacedBy', str(v['replaced-by'])),
+    task: str(v.task), endCondition: str(v['end-condition']), started: str(v.started), dropped: v.dropped === true ? true : undefined,
+    near: str(v.near), gap: str(v.gap), rests: rests.length ? rests : undefined, first: str(v.first),
   }
 }
-
-function parseNext2(v: unknown): TaskNext | null {
-  if (typeof v === 'string') return v.trim() ? { task: v.trim() } : null
-  if (!isRec(v) || !isText(v.task)) return null
-  const rests = Array.isArray(v.rests) ? v.rests.map(str).filter((s): s is string => !!s) : []
-  return {
-    task: v.task.trim(), ...opt('endCondition', str(v['end-condition'])), ...opt('started', str(v.started)), ...(v.dropped === true ? { dropped: true } : {}),
-    ...opt('near', str(v.near)), ...opt('gap', str(v.gap)), ...(rests.length ? { rests } : {}), ...opt('first', str(v.first)),
-  }
-}
-
-const texts = (v: unknown) => (Array.isArray(v) ? v.map(str).filter((s): s is string => !!s) : [])
 
 /**
  * 검사를 통과한 형식 2 머리말과 본문에서 작업을 만든다. 상태는 여기서 계산하고 파일에 없다.
  * plan-by 칸이 없는 형식 2 파일은 user로 읽는다: 모를 때는 에이전트가 1절을 쓰지 못하는 쪽이 안전하다.
  */
 export function taskFromFormat2(base: Pick<Task, 'id' | 'file' | 'hash' | 'mtime'>, fm: Rec, body: string): Task {
-  const claims = Array.isArray(fm.claims) ? (fm.claims as Rec[]).map(parseClaim) : []
-  const closed = isRec(fm.closed) ? { kind: fm.closed.kind as NonNullable<TaskV2['closed']>['kind'], at: str(fm.closed.at) ?? '', ...opt('note', str(fm.closed.note)) } : undefined
-  const planBy = oneOf(fm['plan-by'], PLAN_BY) ? fm['plan-by'] as TaskV2['planBy'] : 'user'
+  const claims = recs(fm.claims).map(claimOf)
+  const closed = isRec(fm.closed) ? ClosedSchema.parse(prune({ kind: fm.closed.kind, at: str(fm.closed.at), note: str(fm.closed.note) })) : undefined
+  const planBy = PLAN_BY.find((p) => p === fm['plan-by']) ?? 'user'
   const resultAt = str(fm['result-at'])
   const endConfirmedAt = str(fm['end-confirmed-at'])
   const { sections, error } = readSections(body)
   const status = taskStatus({ closed, planBy, resultAt, endConfirmedAt, claims })
-  return {
+  return C.Task.parse(prune({
     ...base,
-    title: (fm.title as string).trim(),
-    ...opt('topic', str(fm.topic)),
-    ...(fm.priority === 1 || fm.priority === 2 || fm.priority === 3 ? { priority: fm.priority } : {}),
+    title: str(fm.title),
+    topic: str(fm.topic),
+    priority: fm.priority ?? undefined,
     agent: str(fm.agent) ?? '',
     created: str(fm.created) ?? '',
     state: legacyStateOf(status),
     task: sections?.plan ?? '',
     references: texts(fm.references),
-    ...opt('resultAt', resultAt),
-    ...opt('checkpoint', str(fm.checkpoint)),
-    ...opt('checkpointAt', str(fm['checkpoint-at'])),
+    resultAt,
+    checkpoint: str(fm.checkpoint),
+    checkpointAt: str(fm['checkpoint-at']),
     asks: [], issues: [],
-    next: (Array.isArray(fm.next) ? fm.next : []).map(parseNext2).filter((n): n is TaskNext => n !== null),
+    next: (Array.isArray(fm.next) ? fm.next : []).map(nextOf).filter((n) => n !== undefined),
     outputs: texts(fm.outputs),
     check: {}, answers: [], judged: [],
     body,
     format: 2,
     v2: {
-      planBy,
-      ...opt('planConfirmedAt', str(fm['plan-confirmed-at'])),
-      ...opt('endConfirmedAt', endConfirmedAt),
-      ...opt('closed', closed),
-      ...opt('chat', str(fm.chat)),
-      ...opt('sections', sections),
-      ...opt('sectionsError', error),
-      claims,
-      status,
+      planBy, planConfirmedAt: str(fm['plan-confirmed-at']), endConfirmedAt, closed, chat: str(fm.chat),
+      sections, sectionsError: error, claims, status,
     },
-  }
+  }))
 }
