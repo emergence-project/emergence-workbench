@@ -1,0 +1,234 @@
+// 명세 106 PR 2 (C7 · C12): 실행 기록을 작업 옆 runs.jsonl에 덧붙이고, 에이전트가 MCP로 만든 형식 2 파일이 커밋된다.
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { buildApp } from './app.js'
+import { RUN_OVERFLOW_DIR } from './taskRuns.js'
+import { app, R, repo, tmp, useSampleApp } from './testkit.js'
+
+useSampleApp()
+
+const dir = () => path.join(repo, 'workbench/tasks')
+const runsFile = (id: string) => path.join(dir(), `${id}.runs.jsonl`)
+const lines = (id: string) => fs.readFileSync(runsFile(id), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>)
+const yaml = () => path.join(repo, 'workbench/research.yaml')
+let research = ''
+beforeEach(() => {
+  research ||= fs.readFileSync(yaml(), 'utf8')
+  fs.rmSync(dir(), { recursive: true, force: true }); fs.mkdirSync(dir(), { recursive: true })
+  fs.writeFileSync(yaml(), `${research.trimEnd()}\ntask-format: 2\n`)
+})
+
+const AGENT = { 'x-rw-agent': 'claude-code' }
+const post = (url: string, payload: Record<string, unknown>) => app.inject({ method: 'POST', url: `${R}${url}`, headers: AGENT, payload })
+const run = (payload: Record<string, unknown>) => post('/task-runs', { cmd: 'python run.py --seed 1', result: 'eta = 0.23', ...payload })
+const task = async (title = 'Runs') => (await post('/task-reports', { title, summary: '결론' })).json().taskId as string
+const runsOf = async (id: string) => (await app.inject({ method: 'GET', url: `${R}/tasks/${id}/runs` })).json()
+
+describe('C7 · record_run', () => {
+  it('실행 id는 서버가 R1부터 매기고, 줄마다 format: 1과 서버가 채운 칸을 적는다', async () => {
+    const id = await task()
+    fs.mkdirSync(path.join(repo, 'data-space'), { recursive: true })
+    fs.writeFileSync(path.join(repo, 'data-space/eta.csv'), 'L,eta\n32,0.23\n')
+    const a = await run({ taskId: id, requestId: 'a', out: ['data-space/eta.csv', 'data-space/none.csv'], in: ['data-space/eta.csv'], compare: { rtol: 0.01 }, chat: 'c-1' })
+    const b = await run({ taskId: id, requestId: 'b', result: 'eta = 0.24', compare: '그림을 눈으로 견준다' })
+    expect([a.json(), b.json()]).toEqual([{ taskId: id, runId: 'R1' }, { taskId: id, runId: 'R2' }])
+    const [r1, r2] = lines(id)
+    expect(r1).toMatchObject({ format: 1, id: 'R1', agent: 'claude-code', chat: 'c-1', requestId: 'a', cmd: 'python run.py --seed 1', result: 'eta = 0.23', compare: { rtol: 0.01 } })
+    expect(r1!.at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+    expect(r1!.env).toMatchObject({ host: `${process.platform} ${process.arch}` })
+    const out = r1!.out as { path: string; sha?: string; bytes?: number; missing?: boolean }[]
+    expect(out[0]).toMatchObject({ path: 'data-space/eta.csv', bytes: 14 })
+    expect(out[0]!.sha).toMatch(/^[0-9a-f]{64}$/)
+    expect(out[1]).toEqual({ path: 'data-space/none.csv', missing: true })
+    expect(r1!.in).toEqual([`data-space/eta.csv#${out[0]!.sha}`])
+    expect(r2).toMatchObject({ id: 'R2', compare: '그림을 눈으로 견준다' })
+    expect(r2!.chat).toBeUndefined()
+    const read = await runsOf(id)
+    expect(read.runs.map((r: { id: string }) => r.id)).toEqual(['R1', 'R2'])
+    expect(read).toMatchObject({ duplicates: [], skipped: 0 })
+  })
+
+  it('out이 작업물 id면 지금 판 번호와 sha를 적는다', async () => {
+    const id = await task()
+    fs.mkdirSync(path.join(repo, 'data-space'), { recursive: true })
+    fs.writeFileSync(path.join(repo, 'data-space/table.csv'), 'a,b\n1,2\n')
+    const made = await app.inject({ method: 'POST', url: `${R}/outputs`, headers: AGENT, payload: { path: 'data-space/table.csv' } })
+    expect(made.statusCode).toBe(200)
+    const output = made.json().output
+    expect((await run({ taskId: id, requestId: 'o', out: [output.id] })).statusCode).toBe(200)
+    const out = (lines(id)[0]!.out as Record<string, unknown>[])[0]!
+    expect(out).toMatchObject({ output: output.id, version: output.versions.at(-1).n })
+    expect(out.bytes).toBe(8)
+  })
+
+  it('작업 스캐너는 runs.jsonl을 작업으로 읽지 않는다', async () => {
+    const id = await task()
+    await run({ taskId: id, requestId: 'a' })
+    const scan = (await app.inject({ method: 'GET', url: `${R}/tasks` })).json()
+    expect(scan.tasks.map((t: { id: string }) => t.id)).toEqual([id])
+    expect(scan.diagnostics ?? []).toEqual([])
+  })
+
+  it('같은 requestId 같은 내용은 앞의 id를 돌려주고 줄을 더하지 않는다. 내용이 다르면 거절한다', async () => {
+    const id = await task()
+    const a = await run({ taskId: id, requestId: 'same' })
+    const again = await run({ taskId: id, requestId: 'same' })
+    expect(again.json()).toEqual({ taskId: id, runId: a.json().runId, existing: true })
+    expect(lines(id)).toHaveLength(1)
+    const other = await run({ taskId: id, requestId: 'same', result: 'eta = 0.99' })
+    expect(other.statusCode).toBe(409)
+    expect(lines(id)).toHaveLength(1)
+    expect((await run({ taskId: id })).statusCode).toBe(400)
+  })
+
+  it('덧붙이기만 한다: 앞 줄의 바이트는 바뀌지 않고, 정정은 supersedes로 잇는다', async () => {
+    const id = await task()
+    await run({ taskId: id, requestId: 'a' })
+    const first = fs.readFileSync(runsFile(id), 'utf8')
+    expect((await run({ taskId: id, requestId: 'b', result: 'eta = 0.21 (고침)', supersedes: 'R1' })).statusCode).toBe(200)
+    expect(fs.readFileSync(runsFile(id), 'utf8').startsWith(first)).toBe(true)
+    expect(lines(id)[1]).toMatchObject({ id: 'R2', supersedes: 'R1' })
+    expect((await run({ taskId: id, requestId: 'c', supersedes: 'R9' })).statusCode).toBe(400)
+    expect(lines(id)).toHaveLength(2)
+  })
+
+  it('ext는 주소@40자 커밋만 받는다 (브랜치 · 태그 · 짧은 해시 거절)', async () => {
+    const id = await task()
+    const sha = 'a'.repeat(40)
+    expect((await run({ taskId: id, requestId: 'ok', ext: [`https://example.com/lab/code.git@${sha}`] })).statusCode).toBe(200)
+    for (const ext of ['https://example.com/lab/code.git@main', 'https://example.com/lab/code.git@v1.2.0', `https://example.com/lab/code.git@${sha.slice(0, 7)}`, 'https://example.com/lab/code.git']) {
+      expect((await run({ taskId: id, requestId: ext, ext: [ext] })).statusCode, ext).toBe(400)
+    }
+    expect(lines(id)).toHaveLength(1)
+  })
+
+  it('1,000자를 넘는 결과와 16KiB를 넘는 Lean 출력은 data-space/에 두고 경로 · sha · 크기만 적는다', async () => {
+    const id = await task()
+    const long = 'x'.repeat(1001); const lean = `#print axioms t\n${'a'.repeat(16 * 1024)}`
+    expect((await run({ taskId: id, requestId: 'edge', result: 'y'.repeat(1000), lean: 'b'.repeat(16 * 1024) })).statusCode).toBe(200)
+    expect((await run({ taskId: id, requestId: 'big', result: long, lean })).statusCode).toBe(200)
+    const [edge, big] = lines(id)
+    expect(edge).toMatchObject({ result: 'y'.repeat(1000), lean: 'b'.repeat(16 * 1024) })
+    expect(edge!.resultFile).toBeUndefined()
+    expect(big!.result).toBeUndefined(); expect(big!.lean).toBeUndefined()
+    const rf = big!.resultFile as { path: string; sha: string; bytes: number }; const lf = big!.leanFile as { path: string; sha: string; bytes: number }
+    expect(rf).toMatchObject({ path: `${RUN_OVERFLOW_DIR}/${id}/R2-result.txt`, bytes: 1001 })
+    expect(fs.readFileSync(path.join(repo, rf.path), 'utf8')).toBe(long)
+    expect(fs.readFileSync(path.join(repo, lf.path), 'utf8')).toBe(lean)
+    expect(lf.bytes).toBe(Buffer.byteLength(lean))
+    expect(rf.sha).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it('checks는 taskId가 필요하고, 같은 프로젝트의 있는 실행만 가리킨다. 검산 대화의 새 작업을 만들지 않는다', async () => {
+    const id = await task()
+    await run({ taskId: id, requestId: 'orig', chat: 'c-1' })
+    const checks = { taskId: id, runId: 'R1', result: 'match', criterion: 'rtol 0.01', diff: 0.002 }
+    const none = await run({ chat: 'c-check', title: 'Check', requestId: 'k1', checks })
+    expect(none.statusCode).toBe(400)
+    expect(fs.readdirSync(dir()).filter((f) => f.endsWith('.md'))).toHaveLength(1)
+    expect((await run({ taskId: id, chat: 'c-check', requestId: 'k2', checks })).json()).toEqual({ taskId: id, runId: 'R2' })
+    expect(lines(id)[1]).toMatchObject({ chat: 'c-check', checks })
+    expect((await run({ taskId: id, requestId: 'k3', checks: { ...checks, runId: 'R7' } })).statusCode).toBe(400)
+    expect((await run({ taskId: id, requestId: 'k4', checks: { ...checks, taskId: '2026-12-18-other' } })).statusCode).toBe(404)
+    expect((await run({ taskId: id, requestId: 'k5', checks: { ...checks, result: 'ok' } })).statusCode).toBe(400)
+    expect(lines(id)).toHaveLength(2)
+  })
+
+  it('taskId가 있으면 그 작업에 덧붙이고 작업을 만들지 않는다 (담당 대화가 아니어도 받는다). 없는 작업은 거절한다', async () => {
+    const id = (await post('/task-reports', { chat: 'c-owner', title: 'Owner', summary: 's' })).json().taskId
+    expect((await run({ taskId: id, chat: 'c-other', requestId: 'x' })).json().taskId).toBe(id)
+    expect((await run({ taskId: '2026-12-18-no-such', requestId: 'y' })).statusCode).toBe(404)
+    expect(fs.readdirSync(dir()).filter((f) => f.endsWith('.md'))).toHaveLength(1)
+  })
+
+  it('taskId가 없으면 지금 대화의 작업에 적고, 작업이 없으면 그때 만든다', async () => {
+    const made = await run({ chat: 'c-new', title: 'From a run', requestId: 'r1' })
+    expect(made.statusCode).toBe(200)
+    const id = made.json().taskId
+    const t = (await app.inject({ method: 'GET', url: `${R}/tasks/${id}` })).json().task
+    expect(t).toMatchObject({ format: 2, title: 'From a run', v2: { chat: 'c-new', planBy: 'none', status: { top: 'agent', note: 'first-report' } } })
+    expect(/^result-at:/m.test(fs.readFileSync(path.join(dir(), `${id}.md`), 'utf8'))).toBe(false)
+    expect((await run({ chat: 'c-new', requestId: 'r2' })).json()).toEqual({ taskId: id, runId: 'R2' })
+    expect((await run({ requestId: 'r3' })).statusCode).toBe(400)
+    expect((await run({ chat: 'c-untitled', requestId: 'r4' })).statusCode).toBe(400)
+    expect(fs.readdirSync(dir())).toHaveLength(2)
+  })
+
+  it('닫은 작업에도 덧붙인다', async () => {
+    const id = await task()
+    const file = path.join(dir(), `${id}.md`)
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('plan-by:', 'closed: { kind: done, at: 2026-12-18 14:00 }\nplan-by:'))
+    expect((await run({ taskId: id, requestId: 'late' })).json()).toEqual({ taskId: id, runId: 'R1' })
+  })
+
+  it('옛 형식 작업 · 읽기 전용 작업에는 적지 않는다. 저장소 밖 경로는 거절한다', async () => {
+    fs.writeFileSync(path.join(dir(), '2026-12-18-old.md'), '---\ntitle: 옛 작업\nstate: working\ntask: 한다\ncreated: 2026-12-18 09:00\n---\n\n본문\n')
+    fs.writeFileSync(path.join(dir(), '2026-12-18-broken.md'), '---\nformat: 3\ntitle: 모르는 형식\n---\n')
+    expect((await run({ taskId: '2026-12-18-old', requestId: 'a' })).statusCode).toBe(409)
+    expect((await run({ taskId: '2026-12-18-broken', requestId: 'a' })).statusCode).toBe(422)
+    const id = await task()
+    expect((await run({ taskId: id, requestId: 'o', out: ['../outside.csv'] })).statusCode).toBe(400)
+    expect((await run({ taskId: id, requestId: 'o2', out: ['/etc/hosts'] })).statusCode).toBe(400)
+    expect(fs.existsSync(runsFile(id))).toBe(false)
+  })
+
+  it('읽을 때: 모르는 판의 줄 · 깨진 줄은 건너뛰고 수만 센다. 다른 종류의 줄(검토)은 실행이 아니다. 두 기기가 같은 id를 만들면 알린다. 새 id는 모든 줄 뒤로 매긴다', async () => {
+    const id = await task()
+    await run({ taskId: id, requestId: 'a' })
+    const [r1] = lines(id)
+    fs.appendFileSync(runsFile(id), [JSON.stringify({ ...r1, requestId: 'other-mac' }), JSON.stringify({ format: 2, id: 'R5', cmd: 'new' }), '{ not json', JSON.stringify({ format: 1, kind: 'review', id: 'R6', at: 'x' })].join('\n') + '\n')
+    const read = await runsOf(id)
+    expect(read.runs.map((r: { id: string }) => r.id)).toEqual(['R1', 'R1'])
+    expect(read.duplicates).toEqual(['R1'])
+    expect(read.skipped).toBe(2)
+    expect((await run({ taskId: id, requestId: 'next' })).json().runId).toBe('R7')
+  })
+})
+
+describe('C7 · C12 · git 저장소에서', () => {
+  const g = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  const until = async (ok: () => boolean) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 100)) }
+
+  it('커밋과 dirty를 적고, 에이전트가 보고 · 실행 기록으로 만든 새 파일을 에이전트 이름으로 커밋해 올린다', async () => {
+    const top = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-runs-'))
+    const remote = path.join(top, 'r.git'); const mac = path.join(top, 'mac')
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote])
+    execFileSync('git', ['clone', '-q', remote, mac], { stdio: 'ignore' })
+    g(mac, 'config', 'user.name', 'Researcher'); g(mac, 'config', 'user.email', 'me@example.com')
+    fs.mkdirSync(path.join(mac, 'workbench'), { recursive: true })
+    fs.writeFileSync(path.join(mac, 'workbench/research.yaml'), 'title: Sample\ntask-format: 2\n')
+    fs.writeFileSync(path.join(mac, 'run.py'), 'print(1)\n'); fs.writeFileSync(path.join(mac, 'uv.lock'), 'lock\n')
+    g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'init'); g(mac, 'push', '-q', '-u', 'origin', 'main')
+    const own = buildApp({ configDir: path.join(tmp, 'runs-config') })
+    try {
+      const rid = (await own.inject({ method: 'POST', url: '/api/researches', payload: { path: mac } })).json().id
+      const head = g(mac, 'rev-parse', 'HEAD')
+      const made = await own.inject({ method: 'POST', url: `/api/researches/${rid}/task-reports`, headers: AGENT, payload: { title: 'Committed task', summary: '결론' } })
+      expect(made.statusCode).toBe(200)
+      const id = made.json().taskId
+      await until(() => g(remote, 'rev-parse', 'main') !== head)
+      expect(g(remote, 'log', '-1', '--format=%an|%s', 'main')).toMatch(new RegExp(`^Claude\\|Claude: report task workbench/tasks/${id}\\.md`))
+
+      const second = g(remote, 'rev-parse', 'main')
+      const clean = await own.inject({ method: 'POST', url: `/api/researches/${rid}/task-runs`, headers: AGENT, payload: { taskId: id, requestId: 'a', cmd: 'python run.py', result: '1' } })
+      expect(clean.statusCode).toBe(200)
+      await until(() => g(remote, 'rev-parse', 'main') !== second)
+      expect(g(remote, 'log', '-1', '--format=%s', 'main')).toMatch(new RegExp(`^Claude: record run workbench/tasks/${id}\\.runs\\.jsonl`))
+      await until(() => g(mac, 'status', '--porcelain') === '')
+
+      fs.writeFileSync(path.join(mac, 'run.py'), 'print(2)\n')
+      expect((await own.inject({ method: 'POST', url: `/api/researches/${rid}/task-runs`, headers: AGENT, payload: { taskId: id, requestId: 'b', cmd: 'python run.py', result: '2' } })).statusCode).toBe(200)
+      const recs = fs.readFileSync(path.join(mac, 'workbench/tasks', `${id}.runs.jsonl`), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { commit: string; dirty: boolean; env: { locks: string[] } })
+      expect(recs[0]!.commit).toMatch(/^[0-9a-f]{40}$/)
+      expect(recs.map((r) => r.dirty)).toEqual([false, true])
+      expect(recs[0]!.env.locks).toHaveLength(1)
+      expect(recs[0]!.env.locks[0]).toMatch(/^uv\.lock#[0-9a-f]{64}$/)
+      // 사람이 고치던 파일은 에이전트 커밋에 섞이지 않는다
+      await new Promise((r) => setTimeout(r, 1500))
+      expect(g(mac, 'status', '--porcelain')).toContain('run.py')
+    } finally { await own.close(); fs.rmSync(top, { recursive: true, force: true }) }
+  }, 60_000)
+})

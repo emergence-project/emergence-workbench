@@ -1,4 +1,4 @@
-// 명세 106 PR 1 (C1 · C2): 서버가 형식 2 작업 파일을 읽고 상태를 계산한다. 옛 형식은 지금처럼 읽는다. 이 판은 형식 2 파일에 쓰지 않는다.
+// 명세 106 PR 1 (C1 · C2): 서버가 형식 2 작업 파일을 읽고 상태를 계산한다. 옛 형식은 지금처럼 읽는다. 옛 쓰기 길은 형식 2 파일에 쓰지 않는다.
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -296,13 +296,12 @@ describe('C2: 서버가 읽을 때 상태를 계산한다', () => {
   })
 })
 
-describe('이 판은 형식 2 파일에 쓰지 않는다 (쓰기는 PR 2)', () => {
+describe('옛 쓰기 길은 형식 2 파일에 쓰지 않는다 (형식 2의 보고 · 실행 기록은 taskReport2.test.ts · taskRuns.test.ts)', () => {
   const WRITES: [string, Record<string, unknown>][] = [
     ['judge', { verdict: 'approve' }],
     ['answer', { n: 1, answer: '예' }],
     ['report', { kind: 'result', conclusion: '같다', endCheck: 'pass', summary: '요약', evidence: '근거' }],
     ['report', { kind: 'proposal', endCondition: ['조건'] }],
-    ['checkpoint', { text: '지금' }],
     ['next', { i: 1, action: 'drop' }],
     ['next', { i: 1, action: 'start' }],
   ]
@@ -315,7 +314,7 @@ describe('이 판은 형식 2 파일에 쓰지 않는다 (쓰기는 PR 2)', () =
     expect(fs.readFileSync(file('2026-12-18-exponent'), 'utf8')).toBe(v2file())
     expect(fs.readdirSync(dir())).toEqual(['2026-12-18-exponent.md'])
   })
-  it('새 작업은 옛 형식으로 만든다 (Parallel Change ①)', async () => {
+  it('스위치가 없는 저장소의 새 작업은 옛 형식으로 만든다 (Parallel Change ①)', async () => {
     const res = await app.inject({ method: 'POST', url: `${R}/tasks`, payload: { title: 'check exponents', task: '대조' } })
     expect(res.statusCode).toBe(200)
     const t = C.TaskCreated.parse(res.json()).task
