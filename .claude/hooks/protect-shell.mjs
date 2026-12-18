@@ -29,7 +29,7 @@ export function protectedFromAsk(ask) {
 export function parse(src) {
   /** @type {Cmd[][]} */
   const seqs = [[]]
-  const last = () => /** @type {Cmd[]} */ (seqs[seqs.length - 1])
+  const last = () => /** @type {Cmd[]} */(seqs[seqs.length - 1])
   /** @type {Cmd} */
   let cmd = { words: [], redirects: [] }
   /** @type {string | null} */
@@ -573,19 +573,38 @@ export function judgeCommand(command, matches, { cwdProtected = false, prefix = 
   return null
 }
 
+/** 세션 워크트리(<저장소>/.claude/worktrees/<이름>) 안이면 그 워크트리 맨 위, 아니면 null */
+export function worktreeRoot(root, cwd) {
+  const rel = path.relative(root, cwd).split(path.sep)
+  return rel[0] === '.claude' && rel[1] === 'worktrees' && rel[2] ? path.join(root, '.claude', 'worktrees', rel[2]) : null
+}
+
+/** `.claude` 안에서 보호할 것. worktrees는 뺀다: 그 아래는 세션마다의 저장소 복사본이다 */
+const CLAUDE_KIDS = ['settings.json', 'settings.local.json', 'hooks', 'skills', 'launch.json', 'agents', 'commands']
+
+/** 기준 폴더 하나에서 명령을 잰다 → 묻는 까닭 또는 null */
+function judgeAt(command, cwd, root, paths, home) {
+  const matches = makeMatcher(paths, { home, root })
+  const rel = path.relative(root, cwd)
+  const inRepo = !rel.startsWith('..') && !path.isAbsolute(rel)
+  const cwdProtected = (inRepo && !!rel && paths.some((p) => !p.startsWith('~') && (rel === p || rel.startsWith(`${p}/`))))
+    || paths.some((p) => p.startsWith('~') && tidy(cwd, home).startsWith(p.toLowerCase()))
+  return judgeCommand(command, matches, { cwdProtected, prefix: inRepo ? rel.split(path.sep).join('/') : null, cwd })
+}
+
 /** 훅 입력(JSON) → 훅 출력(JSON) 또는 null(그대로 진행) */
 export function decide(input, { root = process.env.CLAUDE_PROJECT_DIR || path.resolve(HERE, '../..'), home = os.homedir() } = {}) {
   if (input?.tool_name !== 'Bash') return null
   const command = String(input.tool_input?.command ?? '')
   const settings = JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8'))
   const paths = protectedFromAsk(settings.permissions?.ask)
-  const matches = makeMatcher(paths, { home, root })
   const cwd = input.cwd ? path.resolve(input.cwd) : root
-  const rel = path.relative(root, cwd)
-  const inRepo = !rel.startsWith('..') && !path.isAbsolute(rel)
-  const cwdProtected = (inRepo && !!rel && paths.some((p) => !p.startsWith('~') && (rel === p || rel.startsWith(`${p}/`))))
-    || paths.some((p) => p.startsWith('~') && tidy(cwd, home).startsWith(p.toLowerCase()))
-  const why = judgeCommand(command, matches, { cwdProtected, prefix: inRepo ? rel.split(path.sep).join('/') : null, cwd })
+  // 세션 워크트리 안: 워크트리 기준으로 한 번, 본 저장소 기준으로 한 번 잰다.
+  // 본 저장소 기준에서는 `.claude`를 그 안의 것으로 풀어 적어, 워크트리 안의 보통 파일이 `.claude/**`에 걸리지 않게 한다.
+  const wt = worktreeRoot(root, cwd)
+  const why = wt
+    ? judgeAt(command, cwd, wt, paths, home) || judgeAt(command, cwd, root, paths.flatMap((p) => (p === '.claude' ? CLAUDE_KIDS.map((k) => `.claude/${k}`) : [p])), home)
+    : judgeAt(command, cwd, root, paths, home)
   return why && ask(`${why}: 보호 영역은 사용자의 허락이 있어야 고칩니다 (개발 원칙 「허락 없이 고치지 않는 것」)`)
 }
 

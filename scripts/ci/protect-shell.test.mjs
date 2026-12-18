@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { decide, judgeCommand, makeMatcher, parse, protectedFromAsk } from '../../.claude/hooks/protect-shell.mjs'
+import { decide, judgeCommand, makeMatcher, parse, protectedFromAsk, worktreeRoot } from '../../.claude/hooks/protect-shell.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const HOOK = '.claude/hooks/protect-shell.mjs'
@@ -203,6 +203,30 @@ test('저장소 밖에서 cd로 들어오면 그 자리에서 잰다', () => {
   const at = (cmd, cwd) => decide({ tool_name: 'Bash', tool_input: { command: cmd }, cwd }, { root, home: HOME })
   assert.ok(at(`cd ${path.basename(root)} && sed -i s/a/b/ AGENTS.md`, path.dirname(root)))
   assert.equal(at('cd /tmp && echo x > out.txt', path.dirname(root)), null)
+})
+
+test('세션 워크트리(.claude/worktrees/<이름>) 안에서는 보통 일을 묻지 않고, 두 저장소의 보호 경로는 묻는다', () => {
+  const wt = path.join(root, '.claude/worktrees/some-session')
+  const at = (cmd, cwd = wt) => decide({ tool_name: 'Bash', tool_input: { command: cmd }, cwd }, { root, home: HOME })
+  assert.equal(worktreeRoot(root, path.join(wt, 'apps/server')), wt)
+  assert.equal(worktreeRoot(root, root), null)
+  assert.equal(worktreeRoot(root, path.join(root, '.claude/worktrees')), null)
+  // 워크트리 안의 보통 일은 묻지 않는다 (그 전에는 모든 쓰기가 `.claude/**`에 걸려 물었다)
+  assert.equal(at('touch apps/server/src/x.ts'), null)
+  assert.equal(at('git add -A && git commit -m x', path.join(wt, 'apps/server')), null)
+  assert.equal(at(`touch ${wt}/apps/x.ts`), null)
+  // 워크트리 안의 보호 경로는 묻는다
+  assert.ok(at('touch .agents/rules/x.md'))
+  assert.ok(at('echo x > .claude/settings.json'))
+  assert.ok(at('sed -i s/a/b/ AGENTS.md'))
+  // 워크트리에서 본 저장소의 보호 경로를 고쳐도 묻는다 (절대 경로 · ../ · cd)
+  assert.ok(at(`echo x > ${root}/.claude/settings.json`))
+  assert.ok(at(`rm ${root}/.claude/hooks/protect-shell.mjs`))
+  assert.ok(at('echo x > ../../../AGENTS.md'))
+  assert.ok(at(`cd ${root} && echo x > AGENTS.md`))
+  assert.ok(at(`rm -rf ${root}/.claude`))
+  // 워크트리들을 담은 폴더 자체는 여전히 보호 폴더다
+  assert.ok(at('touch x', path.join(root, '.claude/worktrees')))
 })
 
 test('나누기: 따옴표 안의 ; | > 는 명령을 가르지 않는다', () => {
