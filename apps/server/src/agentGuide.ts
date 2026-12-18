@@ -21,7 +21,7 @@ export const BRANCH_OF: Record<GuideKind, GuideBranch> = { outside: 'outside', a
 export const KIND_FILES: Partial<Record<GuideKind, string[]>> = { feedback: [skillPath('rw-feedback')] }
 
 /**
- * 관리자 앱(adminApp.ts outsideApp가 아닌 앱)의 앱 안 대화만 더 받는 파일 (12/12 사용자 「관리자 에이전트만 따라야」, decisions D1 · D2 · D3). 설정 › 관리자 · 개발자에서 끌 수 있다 (devReportOn).
+ * 관리자 앱(adminApp.ts outsideApp가 아닌 앱)의 앱 안 대화만 더 받는 파일 (12/12 사용자 「관리자 에이전트만 따라야」, decisions D1). 설정 › 관리자 · 개발자에서 끌 수 있다 (devReportOn).
  * 개발 기간 규칙: 앱 문제와 더 나은 방법을 늘 알린다. 개발 기간이 끝나면 그 파일과 이 줄을 지운다
  */
 export const ADMIN_FILES: readonly string[] = [`${APP_GUIDE_DIR}/rules/dev-period.md`]

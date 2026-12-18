@@ -20,7 +20,7 @@ const steps = [
   ['화면 기준', 'node', ['scripts/ci/check-design.mjs']],
   ['화면 문구', 'node', ['scripts/ci/check-wording.mjs']],
   ['소개와 업데이트', 'node', ['scripts/ci/check-about.mjs']],
-  // 결정 기록(.agents/decisions.md)은 줄을 더하기만 한다 (명세 49)
+  // 결정 기록(.agents/decisions.md)은 지금 유효한 결정만 두고, 줄의 꼴을 본다 (명세 116)
   ['결정 기록', 'node', ['scripts/ci/check-decisions.mjs']],
   // 이식 안내서(docs/ports/)와 소개 절의 짝 · 경로가 맞는지 (11/19 사용자 결정, check-ports.mjs 머리)
   ['이식 안내서', 'node', ['scripts/ci/check-ports.mjs']],
