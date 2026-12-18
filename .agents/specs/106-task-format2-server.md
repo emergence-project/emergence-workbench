@@ -25,7 +25,7 @@
 - C4. `report_task`가 절 5의 계약대로 돈다: 보낸 칸만 고침, 보낸 절은 그 절 본문을 통째로 바꿈, `next`와 주제 후보 네 칸(`near` · `gap` · `rests[]` · `first`), `claims.add` · `claims.update`의 전부 아니면 전무, 근거의 선택 칸 `level`을 받고 `lit`이 아닌 근거의 `level`과 모르는 값은 거절(12/18 더함), 서버가 주장 id를 매김, `negative`는 「안 됨」 하나(「없다」 주장인지와 그 `condition`은 서버가 검사하지 않음), 판정 · 지문 · `from` · `plan-by` · 상태 칸 거절, `baseHash` 규칙과 `userChanged`, 응답 모양, `result-at`을 적는 때. 시험: 규칙마다 하나.
 - C5. 사용자 구역을 지킨다: 1절은 `plan-by: none`일 때 한 번만 받고, 5절은 늘 거절한다. 쓰기 뒤 1 · 5절의 바이트가 같다. 절이 없거나 겹치거나 순서가 다르면 거절한다. `pnpm agent:check`가 MCP 밖에서 1 · 5절이나 판정 칸을 고친 변경을 오류로 알린다(쓴 뒤 알림. 쓰기 전에 막지 않는다).
 - C6. 작업은 「프로젝트 + 대화」마다 하나만 생긴다(시험: 첫 보고와 첫 `record_run`을 동시에 보낸다). 작업 id는 절 2의 규칙을 따르고 만든 뒤 바뀌지 않는다. 앱 밖 에이전트는 `taskId`로 고치거나 새로 만든다. `chat`은 만들 때와 「새 대화에 맡기기」 때만 적히고, 앱 밖 에이전트와 `add_task` 인계로 생긴 작업은 비어 있다.
-- C7. `record_run`이 절 4 · 5의 계약대로 돈다: 덧붙이기만, `requestId` 멱등, 서버가 실행 id와 사실 값(커밋 · `dirty` · 환경 · 작업물 판과 sha)을 채움, 선택 칸 `kind: calc | formal | build`(비면 `calc`로 읽고 다른 값은 거절, 12/18 더함), 결과 1,000자 · Lean 출력 16KiB 한도와 넘을 때의 처리, `checks{taskId, runId, result: match | mismatch | unable, criterion?, diff?}` · 원래 실행의 선택 칸 `compare` · `supersedes`, 닫은 작업에도 덧붙임, 줄마다 `format: 1`. 시험: 규칙마다 하나.
+- C7. `record_run`이 절 4 · 5의 계약대로 돈다: 덧붙이기만, `requestId` 멱등, 서버가 실행 id와 사실 값(커밋 · `dirty` · 환경 · 작업물 판과 sha)을 채움, 선택 칸 `kind: calc | formal | build`(비면 `calc`로 읽고 다른 값은 거절, 12/18 더함), 결과 1,000자 · Lean 출력 16KiB 한도와 넘을 때의 처리, `checks{taskId, runId, result: match | mismatch | unable | no-criterion, criterion?, diff?}`(`match` · `mismatch`는 `criterion`이 없으면 거절, `no-criterion`은 `diff`가 없으면 거절, 12/18 더함) · 앱이 채우는 선택 칸 `model`(에이전트가 보낸 값은 받지 않음, 모르면 비움, 12/18 더함) · 원래 실행의 선택 칸 `compare` · `supersedes`, 닫은 작업에도 덧붙임, 줄마다 `format: 1`. 시험: 규칙마다 하나.
 - C8. `read_task`가 id 없이 지금 대화의 작업과 5절 의견 · 주장별 의견 · 실행 기록을 돌려준다. `add_task`는 앱 안 연구 대화의 도구 목록에 없다. 보고와 실행 추가의 도구 표시가 다르다. 쓰기 도구는 `report_task` · `record_run`이고 `record_review`는 110이 더한다.
 - C9. 판정한 주장을 에이전트가 고쳐도 판정과 지문이 남는다. 「의견 보내기」를 받은 주장을 고치면 판정이 `history`로 내려가고 판정 대기가 된다. `replaces`가 옛 주장에 `replaced-by`를 적는다. `history`는 덧붙이기만 한다.
 - C10. 닫은 작업은 `report_task`를 거절하고 「사용자가 닫음」을 돌려준다.
@@ -92,3 +92,16 @@
   - 배경: 대응표 7.6 ②. 「글과의 대응 미확인」을 계산할 곳이 없었다. 검토 줄의 `kind: review`와 같은 칸이다.
   - 고르지 않은 안: `cmd`에서 추측하기. 근거 `kind`에 다섯째 값 두기.
   - 다시 볼 상황: 명세 102의 16.
+
+고침: 2026-12-18 · 사용자가 정한 칸 둘 더(명세 102의 「12/18에 정한 것」 17 · 18). C7에 「12/18 더함」으로 적었다. 목표 · 「하지 않을 것」 · 「건드릴 영역」은 그대로다. 사용자는 안의 요약을 대화에서 보고 「추천대로 정하기」라고 했다. 고친 완료 조건의 글 전체는 아직 보지 않았다.
+
+- **`checks.result`의 넷째 값 `no-criterion`.** 비교 기준 없이 다시 돌린 검산이다. `diff`가 필수다. `match` · `mismatch`는 `criterion`이 있어야 받는다.
+  - 배경: 대응표 7.6 ③. 명세 102 절 10이 「일치 판정을 미룬다」고 하는데 적을 값이 없었다.
+  - 고르지 않은 안: `result`를 비우기. `unable`로 적기.
+  - 확인한 것: PR 1(#1349)에는 `runs.jsonl`을 읽는 코드가 없다(앱 코드에서 `runs.jsonl` · `record_run`을 찾아 0곳). 값을 더해도 나간 판이 틀리게 읽을 줄이 없다.
+  - 다시 볼 상황: 명세 102의 17.
+- **`runs.jsonl` 줄의 선택 칸 `model`.** 앱이 채운다. 모르면 비운다. `record_review` 줄도 같은 칸을 쓴다(110이 만든다).
+  - 배경: 대응표 7.6 ⑥. 앱이 채우는 칸에 `agent` · `chat`만 있었다.
+  - 고르지 않은 안: `provider` 칸을 함께 두기. `chat`으로 대화 기록에서 찾기.
+  - 확인하지 못한 것: 앱이 모든 실행기의 모델을 아는지.
+  - 다시 볼 상황: 명세 102의 18.
