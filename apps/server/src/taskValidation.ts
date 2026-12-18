@@ -2,6 +2,7 @@ import YAML from 'yaml'
 import { t } from './i18n.js'
 import { frontMatter } from '@rw/core'
 import { TASK_STATES, type TaskDiagnostic } from '@rw/core/contract/tasks'
+import { inspectFormat2 } from './taskFormat2.js'
 
 export { TASK_STATES }
 export const TASK_ID = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*$/
@@ -41,6 +42,11 @@ export function inspectTask(file: string, content: string): TaskInspection {
     const pair = YAML.isMap(doc.contents) ? doc.contents.items.find((p) => YAML.isScalar(p.key) && p.key.value === key) : undefined
     const pos = YAML.isScalar(pair?.key) ? pair.key.range?.[0] : undefined
     diagnostics.push({ file, code, line: pos === undefined ? 2 : counter.linePos(pos).line + 1, message })
+  }
+  // 형식 2 (명세 106): 칸이 달라 따로 검사한다. 오류가 있으면 옛 형식과 같이 읽기 전용이 된다
+  if (data.format === 2) {
+    inspectFormat2(data, issue)
+    return { front: data, bodyStart: m.head.length, diagnostics }
   }
   // 모르는 형식은 내용을 풀지 않는다 (명세 105). 옛 형식은 format 칸이 없다(1도 옛 형식으로 읽는다)
   if (data.format !== undefined && data.format !== 1) {
