@@ -46,6 +46,8 @@ figure: TaskFlowFigure
 - 보고서 본문(결론 · 근거)에서 글을 고르면 노트와 같은 고른 글 메뉴(하이라이트 · 코멘트)가 뜨고, 기록은 그 지시에 남습니다(기록 › 그 밖).
 - 다음 지시를 승인하면 그대로 새 일이 됩니다.
 - 종결 조건이 있는 지시는 한 번에 끝나는 일(정리 · 옮기기 · 고치기처럼 끝이 분명한 일)을 맡기는 자리입니다. 질문에 답을 찾아 가는 일은 「흐름」에서 흐름을 열어 시도로 합니다. 지시는 흐름을 만들거나 바꾸지 않습니다.
+- 읽기 전용 작업: 작업 파일이 이 앱이 모르는 형식(`format` 칸이 있고 `1`이 아님)이거나 머리말에 오류가 있으면(깨진 YAML, 모르는 상태 값 등), 그 지시는 목록에 「읽기 전용」 태그로 남습니다. 카드와 보고서는 주의 글과 오류 위치(파일 · 줄 · 이유)만 보이고 판단 · 답 · 다음 지시 단추가 없습니다. 앱은 그 파일의 내용을 풀지 않고, 서버는 그 파일의 모든 쓰기(판단 · 답 · 다음 지시 · 보고 · 「지금」 줄)를 거절합니다. 앱은 그 파일을 고쳐 주지 않습니다.
+- 서버는 작업 파일을 저장하기 직전에 형식과 해시를 다시 검사합니다. 검사한 뒤 저장하기 전에 파일이 바뀌면 쓰지 않습니다. 앱이 뜻을 모르는 머리말 칸은 쓰기 뒤에도 그대로 남고, 그대로 둘 수 없으면 쓰지 않습니다.
 - 지시를 흐름의 주장으로 올리기와 지시 나누기는 아직 없고, 다음 업데이트에서 합니다.
 ### 목적
 - 끝이 분명한 일을 에이전트에게 맡기면, 언제 끝났는지와 결과가 맞는지를 사용자가 판단해야 합니다.
@@ -64,6 +66,7 @@ figure: TaskFlowFigure
 - 승인은 사용자만 합니다.
 - 지시는 흐름을 만들거나 바꾸지 않습니다.
 - 「지금」 줄은 결과를 보고하면 지워집니다.
+- 앱은 모르는 형식이거나 머리말에 오류가 있는 작업 파일에 쓰지 않습니다.
 ### 결정
 - **맡긴 일에 「지금」 한 줄을 두고, 에이전트가 일하는 도중 고비마다 덮어쓴다.** (2026-10-30)
   - 출처: #321
@@ -79,6 +82,10 @@ figure: TaskFlowFigure
   - 출처: #911
 - **한국어 제목의 지시 파일 이름이 겹치지 않게 하고, `add_task`가 영어 이름 `slug`를 받는다.** (2026-12-02)
   - 출처: #976
+- **모르는 형식이거나 머리말에 오류가 있는 작업 파일은 사라지지 않고 읽기 전용으로 남으며, 앱은 그 파일에 쓰지 않는다. 그 전에는 오류가 하나라도 있으면 목록에서 사라졌다.** (2026-12-18)
+  - 까닭: 작업 형식 2를 쓰기 시작하면 옛 판의 앱이 새 형식 파일을 숨기거나 옛 모양으로 덮어쓸 수 있다. 오류가 있는 작업이 목록에서 사라지면 사용자가 그 작업을 찾지 못한다.
+  - 다시 볼 때: 앱이 작업 형식 2를 읽고 쓰게 될 때(명세 106), 읽기 전용으로 둘 범위를 다시 정한다.
+  - 출처: 명세 105
 
 <!-- en -->
 - The separate kind "delegated task" was merged into the record kind "instruction". An instruction with completion criteria and a report is what used to be a delegated task. No data was moved or converted.
@@ -96,6 +103,8 @@ figure: TaskFlowFigure
 - Select text in the report body (conclusion, grounds) and the same selection menu as in notes (highlight · comment) appears. The record stays on that instruction (Records › Other).
 - Approve the next instructions and they become a new task as they are.
 - An instruction with completion criteria is for work that ends in one go (tidying, moving, fixing: work with a clear end). Work that looks for the answer to a question goes under "Flow", as attempts of a flow the user opens. Instructions do not create or change flows.
+- Read-only tasks: when a task file has a format this app does not know (a `format` field that is not `1`) or errors in its front matter (broken YAML, an unknown status value and so on), the instruction stays in the list with a "Read-only" tag. The card and the report show only a caution note and the error positions (file, line, reason), with no decide, answer or next-instruction buttons. The app does not interpret the file's content, and the server refuses every write to it (decision, answer, next instruction, report, the "Now" line). The app does not repair the file.
+- The server checks the format and the hash again right before it saves a task file. If the file changed after the check and before the save, it does not write. Front matter fields the app does not understand stay as they are after a write; if they cannot be kept, the app does not write.
 - Raising an instruction into a flow claim and splitting an instruction are not here yet. They come in a later update.
 ### Purpose
 - When the user hands an agent work with a clear end, the user must judge when it is done and whether the result is right.
@@ -114,6 +123,7 @@ figure: TaskFlowFigure
 - Only the user approves.
 - Instructions do not create or change flows.
 - The "Now" line is removed when the result is reported.
+- The app does not write a task file with an unknown format or front matter errors.
 ### Decisions
 - **A delegated task has one "Now" line, which the agent overwrites at milestones while it works.** (2026-10-30)
   - Source: #321
@@ -129,3 +139,7 @@ figure: TaskFlowFigure
   - Source: #911
 - **Instruction file names from Korean titles do not collide, and `add_task` takes an English name, `slug`.** (2026-12-02)
   - Source: #976
+- **A task file with an unknown format or front matter errors no longer disappears: it stays read-only, and the app does not write it. Before, one error removed the task from the list.** (2026-12-18)
+  - Why: once task format 2 is written, an older version of the app could hide a new-format file or overwrite it in the old shape. When a task with an error disappears from the list, the user cannot find it.
+  - Revisit when: the app reads and writes task format 2 (spec 106); decide again what stays read-only.
+  - Source: spec 105

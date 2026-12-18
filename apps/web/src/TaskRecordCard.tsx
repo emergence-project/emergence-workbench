@@ -10,7 +10,7 @@ import { AgentTag } from './parts/NameTag'
 import { go } from './router'
 import { monthDay } from './format'
 import { endCheckOf, judgeFace, needsJudgment, openAsks, startedNext, TASK_STATE_LABEL, taskNow, taskTiming } from './taskView'
-import { confirmDiscard, copyAgentPrompt, SendBackRow, sendJudgment } from './WorkTasks'
+import { confirmDiscard, copyAgentPrompt, readOnlyLabel, SendBackRow, sendJudgment, TaskReadOnlyNote } from './WorkTasks'
 import { Tag } from './parts/Tag'
 import { TextButton } from './parts/Button'
 
@@ -44,6 +44,19 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, topicOf, onSaved,
   // 판단 시간은 판단할 지시에만 남긴다 (진행 중 · 멈춘 지시의 멈춤 · 다시 시작 · 폐기는 판단이 아니다)
   const judge = (verdict: Verdict, note?: string) => sendJudgment(rid, tk, verdict, { ...(note !== undefined && { note }), ...(needsJudgment(tk) && { seconds: (Date.now() - shown.current) / 1000 }) }, onSaved, reload)
   const report = () => go({ page: 'task', rid, task: tk.id })
+  // 읽기 전용 작업 (명세 105): 모르는 형식 · 머리말 오류. 내용을 풀지 않으니 제목 · 주의 글 · 오류 위치만 보이고 쓰기 단추는 없다
+  if (tk.readOnly) return (
+    <Card kind="task" link wide className="record-row task-card" data-ui="지시 카드" data-ui-item={tk.id}
+      onClick={(e) => { if (e.target instanceof Element && !e.target.closest('button, a, input, textarea, summary, form')) report() }}
+      top={<>
+        <CardLabel icon={Icon.send}>{kindLabel('지시')}</CardLabel>
+        <Tag className="task-card-state" data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag>
+      </>}
+      bottom={<TextButton data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</TextButton>}>
+      <div className="kcard-title task-card-title">{tk.title}</div>
+      <TaskReadOnlyNote task={tk} />
+    </Card>
+  )
   const proposed = tk.state === 'proposed'
   const deciding = needsJudgment(tk)
   const closed = tk.state === 'done' || tk.state === 'stopped'

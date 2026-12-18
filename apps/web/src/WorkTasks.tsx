@@ -153,6 +153,17 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
   const judge = (verdict: Verdict, note?: string) => sendJudgment(rid, tk, verdict, { note, seconds: seconds() }, onSaved, reload)
   const timing = taskTiming(tk)
   const proposed = tk.state === 'proposed'
+  // 읽기 전용 작업 (명세 105): 제목과 태그, 펼치면 주의 글과 오류 위치만. 쓰기 단추는 없다
+  if (tk.readOnly) return (
+    <article className={`tk${open ? ' open' : ''}`} data-ui="판단 카드" data-ui-item={tk.id}>
+      <button className="tk-row" aria-expanded={open} onClick={onToggle}>
+        <span className="tk-title">{tk.title}</span>
+        <span className="tk-meta"><Tag data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag></span>
+        <span className="tk-chev" aria-hidden />
+      </button>
+      {open && <div className="tk-open"><TaskReadOnlyNote task={tk} /></div>}
+    </article>
+  )
   return (
     <article className={`tk${open ? ' open' : ''}`} data-ui="판단 카드" data-ui-item={tk.id}>
       {needsJudgment(tk) ? <JudgeFaceRow task={tk} open={open} onToggle={onToggle} /> : <button className="tk-row" aria-expanded={open} onClick={onToggle}>
@@ -183,6 +194,23 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
       </div>}
     </article>
   )
+}
+
+/** 읽기 전용 작업의 상태 태그 글 (명세 105) */
+export const readOnlyLabel = () => t('읽기 전용', 'Read-only')
+
+/**
+ * 읽기 전용 작업의 주의 글과 오류 위치 (명세 105): 모르는 형식이거나 머리말에 오류가 있는 작업 파일.
+ * 앱은 그 파일의 내용을 풀지 않고 쓰지도 않으므로, 카드 · 보고서는 쓰기 단추 대신 이 띠만 보인다
+ */
+export function TaskReadOnlyNote({ task: tk }: { task: Task }) {
+  if (!tk.readOnly) return null
+  return <Banner data-ui="읽기 전용 작업">
+    <div><strong>{tk.readOnly.reason === 'format' ? t('이 앱이 모르는 형식의 작업 파일입니다.', 'This task file has a format this app does not know.') : t('작업 파일의 머리말에 오류가 있습니다.', 'This task file has errors in its front matter.')}</strong>
+      {' '}{tk.readOnly.reason === 'format' ? t('앱은 이 파일을 읽기만 하고 쓰지 않습니다.', 'The app only reads this file and never writes it.') : t('앱은 이 파일을 읽기만 하고 쓰지 않습니다. 오류를 고치면 다시 읽고 씁니다.', 'The app only reads this file and never writes it. Fix the errors and it reads and writes it again.')}
+      {tk.readOnly.errors.map((d, i) => <div key={`${d.line}:${i}`}><code>{d.file}:{d.line}{d.column ? `:${d.column}` : ''}</code> · {d.message}</div>)}
+    </div>
+  </Banner>
 }
 
 /** 작업 파일 오류 띠: 읽지 못한 맡긴 일 파일의 경로 · 줄 · 이유. 맡긴 일 · 기록이 하나도 없어도 보여 빈 목록으로 오해하지 않게 한다 */

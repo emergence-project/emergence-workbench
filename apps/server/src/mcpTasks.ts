@@ -32,20 +32,21 @@ export function registerTaskTools(server: McpServer, o: {
   registerOutputTools(server, o)
   server.registerTool('list_tasks', {
     title: 'List delegated tasks',
-    description: 'Delegated tasks (workbench/tasks/*.md; one file per task, which is also its report): id, title, state (working, proposed, result, done, paused, stopped), agent, conclusion.',
+    description: 'Delegated tasks (workbench/tasks/*.md; one file per task, which is also its report): id, title, state (working, proposed, result, done, paused, stopped), agent, conclusion. A task with readOnly has a format this app does not know or front matter errors (readOnly.errors: file, line, reason): the app never writes it, so do not report on it or edit its file; tell the user.',
     inputSchema: { project },
     annotations: ro,
   }, async ({ project: rid }) => call(`/api/researches/${enc(rid)}/tasks`, (b: { tasks: Record<string, unknown>[]; diagnostics?: unknown[] }) => ({
-    tasks: b.tasks.map((t) => pick(t, ['id', 'file', 'title', 'state', 'agent', 'topic', 'created', 'conclusion', 'checkpoint'])),
+    // 읽기 전용 작업(명세 105)은 자리만 채운 state를 보이지 않는다
+    tasks: b.tasks.map((t) => (t.readOnly ? pick(t, ['id', 'file', 'title', 'readOnly']) : pick(t, ['id', 'file', 'title', 'state', 'agent', 'topic', 'created', 'conclusion', 'checkpoint']))),
     ...(b.diagnostics?.length ? { diagnostics: b.diagnostics } : {}),
   })))
 
   server.registerTool('read_task', {
     title: 'Read delegated task',
-    description: 'All fields of one delegated task (task, end condition, references, things to avoid, results, user answers, judgments) and its body. The result format is in rules.',
+    description: 'All fields of one delegated task (task, end condition, references, things to avoid, results, user answers, judgments) and its body. The result format is in rules. A read-only task (unknown format or front matter errors) returns only id, file, title and readOnly with the error positions.',
     inputSchema: { project, id: z.string().describe('Task id from list_tasks') },
     annotations: ro,
-  }, async ({ project: rid, id }) => call(`/api/researches/${enc(rid)}/tasks/${enc(id)}`, (b: { task: unknown }) => b.task))
+  }, async ({ project: rid, id }) => call(`/api/researches/${enc(rid)}/tasks/${enc(id)}`, (b: { task: Record<string, unknown> }) => (b.task.readOnly ? pick(b.task, ['id', 'file', 'title', 'hash', 'readOnly']) : b.task)))
 
   server.registerTool('add_task', {
     title: 'Add a task (to-do, handoff, proposal)',

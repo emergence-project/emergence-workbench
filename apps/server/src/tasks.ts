@@ -47,6 +47,7 @@ import type { Task, TaskAnswer, TaskAsk, TaskIssue, TaskJudgment, TaskNext, Task
  *   answers: [{ n: 1, answer: 예, note: .., at: 2026-10-07 10:00 }]
  *   judged: [{ at: 2026-10-07 10:05, verdict: send-back, note: .., seconds: 240 }]
  *   ---
+ *   (format 칸은 없다. format이 있고 1이 아니면 모르는 형식이라 읽기 전용이다, 명세 105)
  *   ## 요약과 결론
  *   (쉬운 말 풀이)
  *   ## 근거
@@ -123,13 +124,26 @@ function parseJudgment(v: unknown): TaskJudgment | null {
 
 const nonNull = <T>(x: T | null): x is T => x !== null
 
-/** 유효한 작업만 읽는다. 잘못된 파일은 scanTasks의 진단에 남기고 원문은 그대로 둔다. */
-export function parseTask(id: string, file: string, content: string, mtime = 0): Task | null {
+/** 작업 하나를 읽는다. 모르는 형식이거나 머리말에 오류가 있으면 읽기 전용 작업(readOnly)을 돌려주고, 원문은 그대로 둔다 (명세 105). */
+export function parseTask(id: string, file: string, content: string, mtime = 0): Task {
   return taskFromInspection(id, file, content, mtime, inspectTask(file, content))
 }
 
-function taskFromInspection(id: string, file: string, content: string, mtime: number, inspection: TaskInspection): Task | null {
-  if (inspection.diagnostics.length || !inspection.front) return null
+/**
+ * 읽기 전용 작업 (명세 105): 진단이 있는 파일을 버리지 않고 목록에 남긴다. 내용은 풀지 않는다.
+ * 제목만(글로 읽힐 때) 파일에서 가져오고, 나머지 칸은 비운다. state는 자리만 채운 값이라 읽는 쪽은 readOnly를 먼저 본다.
+ */
+function readOnlyTask(id: string, file: string, content: string, mtime: number, inspection: TaskInspection): Task {
+  return {
+    id, file, title: text(inspection.front?.title) ?? id, agent: '', created: '', state: 'stopped', task: '',
+    references: [], asks: [], issues: [], next: [], outputs: [], check: {}, answers: [], judged: [], body: '',
+    hash: hashOf(content), mtime,
+    readOnly: { reason: inspection.diagnostics.some((d) => d.code === 'format') ? 'format' : 'invalid', errors: inspection.diagnostics },
+  }
+}
+
+function taskFromInspection(id: string, file: string, content: string, mtime: number, inspection: TaskInspection): Task {
+  if (inspection.diagnostics.length || !inspection.front) return readOnlyTask(id, file, content, mtime, inspection)
   const fm = inspection.front
   const title = text(fm.title)!
   const state = fm.state as TaskState
@@ -201,25 +215,33 @@ export function scanTasks(wb: Workbench): TaskScan {
       const content = fs.readFileSync(p, 'utf8')
       const inspection = inspectTask(file, content)
       out.diagnostics.push(...inspection.diagnostics)
-      const t = taskFromInspection(id, file, content, st.mtimeMs, inspection)
-      if (t) out.tasks.push(t)
+      out.tasks.push(taskFromInspection(id, file, content, st.mtimeMs, inspection))
     } catch (e) { out.diagnostics.push({ file, code: 'read', line: 1, message: tl(`파일을 읽지 못했습니다: ${(e as Error).message}`, `Could not read the file: ${(e as Error).message}`) }) }
   }
   out.tasks.sort((a, b) => (b.created || b.id).localeCompare(a.created || a.id) || b.id.localeCompare(a.id))
   return out
 }
 
-/** 맡긴 일 전부. 최근에 맡긴 것부터. 진단이 필요한 목록은 scanTasks를 쓴다. */
-export function listTasks(wb: Workbench): Task[] { return scanTasks(wb).tasks }
+/** 읽고 쓸 수 있는 맡긴 일 전부. 최근에 맡긴 것부터. 읽기 전용 작업과 진단이 필요한 목록은 scanTasks를 쓴다. */
+export function listTasks(wb: Workbench): Task[] { return scanTasks(wb).tasks.filter((t) => !t.readOnly) }
 
 export function readTask(wb: Workbench, id: string): Task {
   const p = taskPath(wb, id)
   if (!fs.existsSync(p) || !fs.lstatSync(p).isFile()) throw new WorkbenchError(404, tl(`맡긴 일이 없음: ${id}`, `No such delegated task: ${id}`))
   const file = repoRel(wb, id)
   const content = fs.readFileSync(p, 'utf8')
-  const inspection = inspectTask(file, content)
-  const t = taskFromInspection(id, file, content, fs.statSync(p).mtimeMs, inspection)
-  if (!t) throw new WorkbenchError(422, inspection.diagnostics.map((d) => `${d.file}:${d.line} — ${d.message}`).join('\n'))
+  return taskFromInspection(id, file, content, fs.statSync(p).mtimeMs, inspectTask(file, content))
+}
+
+const readOnlyError = (errors: readonly TaskDiagnostic[]) => new WorkbenchError(422, [
+  tl('읽기 전용 작업입니다. 모르는 형식이거나 머리말에 오류가 있어 앱이 이 파일에 쓰지 않습니다.', 'This task is read-only. Its format is unknown or its front matter has errors, so the app does not write this file.'),
+  ...errors.map((d) => `${d.file}:${d.line} — ${d.message}`),
+].join('\n'))
+
+/** 모든 쓰기 길의 첫 검사 (명세 105): 읽기 전용 작업이면 해시를 보기 전에 거절한다 */
+function readWritable(wb: Workbench, id: string): Task {
+  const t = readTask(wb, id)
+  if (t.readOnly) throw readOnlyError(t.readOnly.errors)
   return t
 }
 
@@ -284,16 +306,57 @@ function checkHash(t: Task, baseHash: string) {
   }
 }
 
+/** 앱이 뜻을 아는 머리말 칸. 그 밖의 칸은 「모르는 선택 칸」이라 쓰기 뒤에도 그대로 남아야 한다 */
+const KNOWN_KEYS = new Set(['format', 'title', 'topic', 'priority', 'agent', 'created', 'state', 'task', 'end-condition', 'references', 'avoid', 'checkpoint', 'checkpoint-at',
+  'result-at', 'conclusion', 'end-check', 'ask', 'issues', 'next', 'outputs', 'check', 'proposal', 'answers', 'judged'])
+
+const frontData = (content: string): Record<string, unknown> => {
+  const m = frontMatter(content)
+  return m ? rec(YAML.parseDocument(m.yaml).toJSON()) : {}
+}
+
+/** 파일이 읽을 때(t.hash)와 같은 바이트이고 여전히 아는 형식인지 본다. 형식이 바뀌었으면 읽기 전용으로, 내용만 바뀌었으면 충돌로 거절한다 */
+function checkUnchanged(t: Task, p: string): string {
+  let content: string
+  try { content = fs.readFileSync(p, 'utf8') } catch { throw new ConflictError(tl('그새 파일이 사라졌습니다. 다시 읽은 뒤 고치세요', 'The file disappeared in the meantime. Read it again, then edit'), '') }
+  const diagnostics = inspectTask(t.file, content).diagnostics
+  if (diagnostics.length) throw readOnlyError(diagnostics)
+  const hash = hashOf(content)
+  if (hash !== t.hash) throw new ConflictError(tl('그새 파일이 바뀌었습니다. 다시 읽은 뒤 고치세요', 'The file changed in the meantime. Read it again, then edit'), hash)
+  return content
+}
+
+/**
+ * 작업 파일을 쓰는 한 길 (명세 105). 읽은 작업 t를 바탕으로 build가 새 내용을 만들고,
+ * - 만들기 전과 저장 직전에 형식과 해시를 다시 검사한다: 검사한 뒤 저장하기 전에 파일이 바뀌면(다른 앱이 형식 2로 바꿈 · 에이전트가 고침) 쓰지 않는다.
+ * - 옛 형식 파일의 모르는 선택 칸이 새 내용에 그대로 남지 않으면 쓰지 않는다.
+ */
+export function saveTask(wb: Workbench, t: Task, build: (content: string) => string): Task {
+  if (t.readOnly) throw readOnlyError(t.readOnly.errors)
+  const p = taskPath(wb, t.id)
+  const content = checkUnchanged(t, p)
+  const next = build(content)
+  const before = frontData(content)
+  const after = frontData(next)
+  for (const key of Object.keys(before)) {
+    if (!KNOWN_KEYS.has(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
+      throw new WorkbenchError(409, tl(`머리말의 모르는 칸 ${key}을(를) 그대로 둘 수 없어 쓰지 않았습니다.`, `Did not write: the unknown front matter field ${key} could not be kept as it is.`))
+    }
+  }
+  checkUnchanged(t, p)
+  writeAtomic(p, next)
+  return readTask(wb, t.id)
+}
+
 /** 머리말만 고친다: 본문과 머리말의 다른 칸·주석은 그대로 */
 function editFront(wb: Workbench, t: Task, edit: (doc: YAML.Document) => void): Task {
-  const p = taskPath(wb, t.id)
-  const content = fs.readFileSync(p, 'utf8')
-  const { yaml, body, eol } = frontMatter(content)!
-  const doc = YAML.parseDocument(yaml)
-  edit(doc)
-  const front = doc.toString({ lineWidth: 0 }).replace(/\n$/, '').split('\n').join(eol)
-  writeAtomic(p, `---${eol}${front}${eol}---${eol}${body}`)
-  return readTask(wb, t.id)
+  return saveTask(wb, t, (content) => {
+    const { yaml, body, eol } = frontMatter(content)!
+    const doc = YAML.parseDocument(yaml)
+    edit(doc)
+    const front = doc.toString({ lineWidth: 0 }).replace(/\n$/, '').split('\n').join(eol)
+    return `---${eol}${front}${eol}---${eol}${body}`
+  })
 }
 
 const appendTo = (doc: YAML.Document, key: string, item: Record<string, unknown>) => {
@@ -315,7 +378,7 @@ const minutes = (s?: number) => (s === undefined ? '' : s < 60 ? ` · ${s}초` :
  * 판단에 쓴 시간(seconds, 화면이 잰다)과 함께 그날 일지에 상태 한 줄을 남긴다.
  */
 export function judgeTask(wb: Workbench, id: string, body: Judge, now = new Date()): Task {
-  const t = readTask(wb, id)
+  const t = readWritable(wb, id)
   checkHash(t, body.baseHash)
   const verdict = body.verdict
   const note = body.note?.replace(/\s+/g, ' ').trim() ?? ''
@@ -346,7 +409,7 @@ export function judgeTask(wb: Workbench, id: string, body: Judge, now = new Date
 
 /** 사용자 확인 요청에 답하기: n번(1부터) 요청에 고른 답과 덧붙일 말. 같은 번호에 다시 답하면 새 답이 앞의 답을 대신한다 */
 export function answerTask(wb: Workbench, id: string, body: Answer, now = new Date()): Task {
-  const t = readTask(wb, id)
+  const t = readWritable(wb, id)
   checkHash(t, body.baseHash)
   const n = body.n
   if (n > t.asks.length) throw new WorkbenchError(400, tl(`없는 확인 요청: ${String(body.n)}`, `No such review request: ${String(body.n)}`))
@@ -366,7 +429,7 @@ export function answerTask(wb: Workbench, id: string, body: Answer, now = new Da
  * - drop: 목록에서 뺀다(dropped: true), restore: 되살린다
  */
 export function nextTask(wb: Workbench, id: string, body: Next, now = new Date(), make: (input: NewTask) => Task = (input) => createTask(wb, input, now)): { task: Task; started?: Task } {
-  const t = readTask(wb, id)
+  const t = readWritable(wb, id)
   checkHash(t, body.baseHash)
   const i = body.i
   const item = t.next[i - 1]
@@ -421,7 +484,7 @@ export function fillSection(body: string, heading: string, text: string, at: str
  * 머리말은 YAML 문서로 고쳐 쉼표 · 콜론에 깨지지 않는다.
  */
 export function reportTask(wb: Workbench, id: string, body: Report, now = new Date()): Task {
-  const t = readTask(wb, id)
+  const t = readWritable(wb, id)
   checkHash(t, body.baseHash)
   if (t.state !== 'working') throw new WorkbenchError(409, tl(`진행 중인 일에만 보고할 수 있음 (지금: ${t.state})`, `Only tasks in progress (working) take a report (now: ${t.state})`))
   const at = stamp(now)
@@ -437,34 +500,34 @@ export function reportTask(wb: Workbench, id: string, body: Report, now = new Da
   const conclusion = one(body.conclusion)
   if (!conclusion) throw new WorkbenchError(400, tl('결론 한 문장이 필요함', 'A one-sentence conclusion is required'))
   if (!body.summary.trim() || !body.evidence.trim()) throw new WorkbenchError(400, tl('요약과 결론 · 근거 두 절이 필요함', 'Both sections are required: summary and evidence'))
-  const p = taskPath(wb, t.id)
-  const { yaml, body: text, eol } = frontMatter(fs.readFileSync(p, 'utf8'))!
-  const doc = YAML.parseDocument(yaml)
-  const flowList = (key: string, items: Record<string, unknown>[]) => {
-    if (items.length) doc.set(key, doc.createNode(items.map((it) => doc.createNode(it, { flow: true }))))
-    else doc.delete(key)
-  }
-  doc.set('result-at', at)
-  doc.set('conclusion', conclusion)
-  doc.set('end-check', body.endCheck)
-  const asks = (body.ask ?? []).map((a) => (typeof a === 'string' ? one(a) : { q: one(a.q), options: a.options.map(one) }))
-  if (asks.length) doc.set('ask', doc.createNode(asks.map((a) => (typeof a === 'string' ? a : doc.createNode(a, { flow: true })))))
-  else doc.delete('ask')
-  flowList('issues', (body.issues ?? []).map((i) => ({ text: one(i.text), ...(i.impact ? { impact: one(i.impact) } : {}), ...(i.next ? { next: i.next } : {}) })))
-  // 사용자가 이미 맡기거나 뺀 다음 지시(started · dropped)는 남기고, 새 제안을 뒤에 붙인다
-  const keptNext = t.next.filter((n) => n.started || n.dropped).map((n) => ({ task: n.task, ...(n.endCondition ? { 'end-condition': n.endCondition } : {}), ...(n.started ? { started: n.started } : {}), ...(n.dropped ? { dropped: true } : {}) }))
-  flowList('next', [...keptNext, ...(body.next ?? []).map((n) => ({ task: one(n.task), ...(n.endCondition ? { 'end-condition': one(n.endCondition) } : {}) }))])
-  const outputs = (body.outputs ?? []).map((o) => o.trim()).filter(Boolean)
-  if (outputs.length) doc.set('outputs', doc.createNode(outputs, { flow: true }))
-  if (body.checkMachine?.trim()) doc.setIn(['check', 'machine'], one(body.checkMachine))
-  doc.set('state', 'result')
-  // 일하는 도중의 한 줄은 결과가 대신한다
-  doc.delete('checkpoint')
-  doc.delete('checkpoint-at')
-  const front = doc.toString({ lineWidth: 0 }).replace(/\n$/, '').split('\n').join(eol)
-  const filled = fillSection(fillSection(text.split(eol).join('\n'), '요약과 결론', body.summary, at), '근거', body.evidence, at)
-  writeAtomic(p, `---${eol}${front}${eol}---${eol}${filled.split('\n').join(eol)}`)
-  return readTask(wb, t.id)
+  return saveTask(wb, t, (content) => {
+    const { yaml, body: text, eol } = frontMatter(content)!
+    const doc = YAML.parseDocument(yaml)
+    const flowList = (key: string, items: Record<string, unknown>[]) => {
+      if (items.length) doc.set(key, doc.createNode(items.map((it) => doc.createNode(it, { flow: true }))))
+      else doc.delete(key)
+    }
+    doc.set('result-at', at)
+    doc.set('conclusion', conclusion)
+    doc.set('end-check', body.endCheck)
+    const asks = (body.ask ?? []).map((a) => (typeof a === 'string' ? one(a) : { q: one(a.q), options: a.options.map(one) }))
+    if (asks.length) doc.set('ask', doc.createNode(asks.map((a) => (typeof a === 'string' ? a : doc.createNode(a, { flow: true })))))
+    else doc.delete('ask')
+    flowList('issues', (body.issues ?? []).map((i) => ({ text: one(i.text), ...(i.impact ? { impact: one(i.impact) } : {}), ...(i.next ? { next: i.next } : {}) })))
+    // 사용자가 이미 맡기거나 뺀 다음 지시(started · dropped)는 남기고, 새 제안을 뒤에 붙인다
+    const keptNext = t.next.filter((n) => n.started || n.dropped).map((n) => ({ task: n.task, ...(n.endCondition ? { 'end-condition': n.endCondition } : {}), ...(n.started ? { started: n.started } : {}), ...(n.dropped ? { dropped: true } : {}) }))
+    flowList('next', [...keptNext, ...(body.next ?? []).map((n) => ({ task: one(n.task), ...(n.endCondition ? { 'end-condition': one(n.endCondition) } : {}) }))])
+    const outputs = (body.outputs ?? []).map((o) => o.trim()).filter(Boolean)
+    if (outputs.length) doc.set('outputs', doc.createNode(outputs, { flow: true }))
+    if (body.checkMachine?.trim()) doc.setIn(['check', 'machine'], one(body.checkMachine))
+    doc.set('state', 'result')
+    // 일하는 도중의 한 줄은 결과가 대신한다
+    doc.delete('checkpoint')
+    doc.delete('checkpoint-at')
+    const front = doc.toString({ lineWidth: 0 }).replace(/\n$/, '').split('\n').join(eol)
+    const filled = fillSection(fillSection(text.split(eol).join('\n'), '요약과 결론', body.summary, at), '근거', body.evidence, at)
+    return `---${eol}${front}${eol}---${eol}${filled.split('\n').join(eol)}`
+  })
 }
 
 /**
@@ -472,7 +535,7 @@ export function reportTask(wb: Workbench, id: string, body: Report, now = new Da
  * 끝 보고(report_task)와 일지 대신 작업 탭 줄 · 카드와 STATUS에 보인다. 진행 · 멈춤인 일에만. 한 줄로 줄인다
  */
 export function checkpointTask(wb: Workbench, id: string, body: C.CheckpointBody, now = new Date()): Task {
-  const t = readTask(wb, id)
+  const t = readWritable(wb, id)
   checkHash(t, body.baseHash)
   if (t.state !== 'working' && t.state !== 'paused') throw new WorkbenchError(409, tl(`진행 · 멈춤인 일에만 지금 상태를 적을 수 있음 (지금: ${t.state})`, `Only tasks in progress or blocked take a checkpoint (now: ${t.state})`))
   const line = body.text.replace(/\s+/g, ' ').trim()
@@ -489,7 +552,7 @@ export const RULES_DOC = appPath('docs/agent-delegated-work.md')
 export function statusSection(wb: Workbench): string[] {
   const scan = scanTasks(wb)
   const out = scan.diagnostics.length ? [`## 작업 파일 오류 ${scan.diagnostics.length}`, '', '> 이 파일들은 작업 상태를 읽지 못했습니다. 원문을 고친 뒤 agent:check-tasks로 다시 검사하세요.', ...scan.diagnostics.map((d) => `- \`${d.file}:${d.line}${d.column ? `:${d.column}` : ''}\` — ${d.message}`), ''] : []
-  const open = scan.tasks.filter((t) => t.state !== 'done' && t.state !== 'stopped')
+  const open = scan.tasks.filter((t) => !t.readOnly && t.state !== 'done' && t.state !== 'stopped')
   if (!open.length) return out
   out.push(`## 맡긴 일 ${open.length}`, '',
     '> 사용자가 앱 작업 탭에서 맡긴 일. 파일 하나가 일 하나이자 보고서다. 결과는 같은 파일 머리말과 본문에 채운다(형식은 맨 위 규칙 문서).',

@@ -785,6 +785,7 @@
   "지시 보내기": "Send instruction",
   "지시 카드": "Instruction card",
   "지시 상태": "Instruction status",
+  "읽기 전용 작업": "Read-only task",
   "지시 검증": "Instruction verification",
   "지시 멈춤": "Set instruction to blocked",
   "지시 폐기": "Drop instruction",
