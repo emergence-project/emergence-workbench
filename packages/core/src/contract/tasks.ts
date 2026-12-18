@@ -16,6 +16,22 @@ const TaskNext = z.object({ task: z.string(), endCondition: z.string().optional(
 const TaskAnswer = z.object({ n: z.number(), answer: z.string(), note: z.string().optional(), at: z.string() }).strict()
 const TaskJudgment = z.object({ at: z.string(), verdict: z.enum(VERDICTS), note: z.string().optional(), seconds: z.number().optional() }).strict()
 
+export const TaskDiagnostic = z.object({
+  file: z.string(),
+  /** format = 이 앱이 모르는 작업 형식 (명세 105) */
+  code: z.enum(['filename', 'frontmatter', 'yaml', 'schema', 'read', 'format']),
+  message: z.string(),
+  line: z.number(),
+  column: z.number().optional(),
+}).strict()
+
+/**
+ * 읽기 전용 작업 (명세 105): 모르는 형식(format)이거나 머리말에 오류(invalid)가 있어 앱이 내용을 풀지 않고, 그 파일에 쓰지 않는다.
+ * errors = 오류 위치(파일 · 줄 · 이유). 이 표시가 있는 작업은 제목(읽을 수 있을 때)과 id · file · hash · mtime만 파일에서 온 값이다.
+ * 나머지 칸은 비어 있고 state는 자리만 채운 `stopped`라 읽지 않는다.
+ */
+export const TaskReadOnly = z.object({ reason: z.enum(['format', 'invalid']), errors: z.array(TaskDiagnostic) }).strict()
+
 export const Task = z.object({
   /** 파일 이름 (날짜-이름) */
   id: z.string(),
@@ -50,14 +66,8 @@ export const Task = z.object({
   body: z.string(),
   hash: z.string(),
   mtime: z.number(),
-}).strict()
-
-export const TaskDiagnostic = z.object({
-  file: z.string(),
-  code: z.enum(['filename', 'frontmatter', 'yaml', 'schema', 'read']),
-  message: z.string(),
-  line: z.number(),
-  column: z.number().optional(),
+  /** 있으면 읽기 전용: 화면은 쓰기 단추를 숨기고, 서버는 이 작업의 모든 쓰기를 거절한다 */
+  readOnly: TaskReadOnly.optional(),
 }).strict()
 
 /** GET /tasks. rules = 규칙 문서 경로 (에이전트에게 줄 말에 넣는다) */
@@ -132,6 +142,7 @@ export type TaskAnswer = z.infer<typeof TaskAnswer>
 export type TaskJudgment = z.infer<typeof TaskJudgment>
 export type Task = z.infer<typeof Task>
 export type TaskDiagnostic = z.infer<typeof TaskDiagnostic>
+export type TaskReadOnly = z.infer<typeof TaskReadOnly>
 export type TaskScan = z.infer<typeof TaskScan>
 export type TaskOne = z.infer<typeof TaskOne>
 export type TaskCreated = z.infer<typeof TaskCreated>
