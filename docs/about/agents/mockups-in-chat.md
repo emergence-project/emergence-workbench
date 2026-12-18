@@ -52,7 +52,7 @@ code:
   - 출처: #689
 - **화면 시안은 사용자만 답하는 카드로 묻는다.** (2026-11-30)
   - 출처: #877
-- **크게 본 그림 옆에는 그 대화를 그대로 두고, 그림 위 위치를 찍어 붙인다. 이 「그림 + 대화」는 한 부품으로 대화 속 그림 · 시안에 쓰고, 피드백 그림 창은 다음 PR에서 옮긴다.** (2026-12-18)
+- **크게 본 그림 옆에는 그 대화를 그대로 두고, 그림 위 위치를 찍어 붙인다. 이 「그림 + 대화」는 한 부품으로 대화 속 그림 · 시안과 피드백 그림 창에 함께 쓴다.** (2026-12-18)
   - 까닭: 사용자(12/18) 「파일을 눌렀을 때 시안보는 페이지처럼 그림을 두고 오른쪽에 채팅창」 · 「이전의 대화도 옆 채팅창에서」 · 「시안의 위치를 지칭할 수 있는 도구」 · 「그림 + 채팅 도구 자체를 만들고 공통으로」, 시안 카드 A.
   - 다시 볼 때: 사용자가 크게 본 그림 옆의 대화가 좁거나, 위치 찍기를 쓰지 않는다고 할 때.
   - 출처: 12/18 사용자 대화와 시안 카드
@@ -88,7 +88,7 @@ code:
   - Source: #689
 - **Screen mockups ask with a card only the user answers.** (2026-11-30)
   - Source: #877
-- **A large picture keeps its conversation beside it as it is, and spots on the picture can be marked and attached. This "picture + conversation" is one part used for pictures and mockups in conversations; the feedback picture view moves to it in the next PR.** (2026-12-18)
+- **A large picture keeps its conversation beside it as it is, and spots on the picture can be marked and attached. This "picture + conversation" is one part shared by pictures and mockups in conversations and the feedback picture view.** (2026-12-18)
   - Why: the user (12/18) "when I click a file, show the picture like the mockup page with the chat on the right", "the earlier conversation must show in that chat too", "a tool to point at a spot on the mockup", "make the picture + chat tool itself and share it", mockup card A.
   - Revisit when: the user finds the conversation beside the picture too narrow, or does not use marking.
   - Source: the user's 12/18 conversation and mockup card

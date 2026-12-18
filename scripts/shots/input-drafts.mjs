@@ -481,6 +481,22 @@ try {
     await eventually(async () => (await layer.locator('.pc-mark.area').count()) === 1, 'Dragging on the picture did not mark an area')
     await eventually(async () => (await page.locator('[data-ui="그림 대화"]').getByText('①').count()) >= 1, 'The marked area was not attached to the input')
   })
+  // 피드백 시안도 같은 그림 + 대화 (12/18 PR2): 위치를 찍고 논의를 보내면 글 끝에 그 위치가 붙는다
+  await caseOf('feedback-mockup-mark-sends-position', async (page) => {
+    const sent = await catchWrites(page)
+    await page.goto(new URL('#/feedback', base).href)
+    await page.locator('[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]').first().click()
+    await page.locator('[data-ui="피드백 시안"] .ac-mockup-pic').first().click()
+    await page.locator('[data-ui="위치 찍기"]').click()
+    const layer = page.locator('[data-ui="찍은 위치"]')
+    const r = await layer.boundingBox()
+    await page.mouse.click(r.x + r.width * 0.5, r.y + r.height * 0.25)
+    await eventually(async () => (await page.locator('[data-ui="찍은 위치 칩"]').getByText('①').count()) === 1, 'The marked point did not show as a chip')
+    await page.locator('[data-ui="시안 결정"] textarea').fill('여기를 크게')
+    await page.locator('button[data-ui="시안 논의"]').click()
+    await eventually(() => sent.length > 0, 'Sending the discussion did not write')
+    assert.match(sent[0].body.note, /여기를 크게\n\n- .+ ①: point at x 50%, y 25%/, 'The sent discussion did not carry the marked position')
+  })
   // 피드백 카드 (12/1 「올리기 전에 그 대화에서 카드로 묻기」): 「수정하기」로 고치던 글은 다른 화면에 다녀와도 남고, 남아 있는 동안 저절로 하는 새로 고침을 미루며,
   // 「올리기」는 고친 유형 · 위치 · 본문 그대로 보낸다. 카드를 여는 것만으로는 피드백에 아무것도 생기지 않는다
   await caseOf('feedback-card-edit-draft-survives-leaving', async (page) => {
