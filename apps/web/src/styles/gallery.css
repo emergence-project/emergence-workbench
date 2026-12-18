@@ -48,3 +48,21 @@
 .gallery-body .gallery-html { width: 100%; height: calc(var(--gallery-h) - 72px); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--paper); }
 .gallery-html iframe { display: block; border: 0; background: var(--paper); }
 @media (max-width: 720px) { .gallery-box.with-foot .gallery-body .gallery-html { height: calc(var(--gallery-h) - 72px - 140px); } }
+/* 그림 + 대화 (PictureChat, 12/18): 오른쪽 칸은 그 에이전트 대화 그대로라 시안 지시 칸보다 넓다. 대화 줄만 스크롤하고 입력란은 아래에 남는다 */
+.gallery-box.with-foot:has(.pc-chat) { grid-template-columns: minmax(0, 1fr) 400px; }
+.gallery-foot:has(.pc-chat) { overflow: hidden; }
+.pc-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); }
+.pc-chat .ac-items { padding: var(--sp-2) var(--sp-3); }
+.pc-chat .ac-compose { padding: 0 0 0 var(--sp-3); }
+/* 링크를 눌러 연 줄 (처음에 가운데로 맞춘 줄) */
+.pc-chat .ac-aimed { border-radius: var(--r-sm); background: var(--bg-hover); }
+/* 위치 찍기: 그림 칸을 그림 크기에 맞춘 틀, 그 위 층에 ①② (그림 · pdf · 시안 html 모두) */
+.gallery-media { position: relative; display: flex; min-width: 0; max-width: 100%; }
+.gallery-media.wide { width: 100%; }
+.pc-marks { position: absolute; inset: 0; pointer-events: none; }
+.pc-marks.on { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.pc-mark { position: absolute; pointer-events: none; }
+.pc-mark.area { border: 2px dashed var(--accent-plum); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent-plum) 8%, transparent); }
+.pc-mark:not(.area)::before { content: ''; position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border: 2px solid var(--accent-plum); border-radius: 50%; }
+.pc-mark-n { position: absolute; right: -10px; top: -10px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 3px; border-radius: var(--r-pill); background: var(--accent-plum); color: var(--on-primary); font-size: var(--fs-xs); font-weight: var(--fw-strong); line-height: 1; }
+.pc-mark:not(.area) .pc-mark-n { right: auto; left: 8px; top: -24px; }

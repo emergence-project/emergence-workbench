@@ -13,7 +13,7 @@ import { IconButton, TextButton } from './parts/Button'
  * 새 창은 작은 그림 아래 「html 새 창에서 열기 ↗」로만 연다: 칸 안에서 html을 그대로 누를 수 있어 크게 본 창에는 두지 않는다 (11/23 피드백).
  * tab: 위 줄의 짧은 이름(전 · 후 · 시안 이름). 하나라도 있으면 이름 대신 고르는 줄을 보인다
  */
-export interface GalleryPicture { src: string; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string }
+export interface GalleryPicture { src: string; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string; /** 에이전트가 읽을 경로 (그림 + 대화, PictureChat) */ path?: string }
 
 /** 오른쪽 칸(foot)을 접을 수 있게 할 때: count는 접은 띠에 적을 글 수. 접은 뒤 늘면 띠에 점이 붙는다 */
 export interface GalleryFold { count: number }
@@ -30,7 +30,8 @@ export const foldedAtStart = () => store.get(FOLD_KEY, false, (v) => v === true 
 /** foot: 지금 그림 오른쪽에 둘 것 (피드백 전후 그림 · 시안의 대화와 답 칸, FeedbackViewer.tsx · 대화 시안의 지시 칸, Mockups.tsx).
  * 11/23 피드백 "논의는 오른쪽에 그림은 왼쪽": 아래에 두면 큰 그림이 글칸을 덮었다.
  * fold가 있으면 위 줄 단추로 그 칸을 접어 그림을 넓게 본다 (11/23 피드백 "대화영역을 접을 수도"): 접으면 오른쪽 끝에 말풍선과 글 수만 남고, 접은 상태는 기억한다 */
-export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, fold }: { pictures: GalleryPicture[]; start: number; onClose(): void; onOpenFigure?(id: string): void; foot?(p: GalleryPicture): ReactNode; fold?: GalleryFold }) {
+/** layer: 그림 위에 겹칠 것 (위치 찍기, PictureChat). tools: 위 줄 닫기 앞에 둘 단추 (대화 속 파일의 「파일 탭에서 열기」) */
+export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, fold, layer, tools }: { pictures: GalleryPicture[]; start: number; onClose(): void; onOpenFigure?(id: string): void; foot?(p: GalleryPicture): ReactNode; fold?: GalleryFold; layer?(p: GalleryPicture): ReactNode; tools?(p: GalleryPicture): ReactNode }) {
   const [kept, setAt] = useState(start)
   const [folded, setFoldedState] = useState(() => !!fold && foldedAtStart())
   // 접을 때의 글 수: 그 뒤 새 글이 오면 띠에 점
@@ -47,6 +48,8 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
   const step = (d: number) => { setAt((k) => (Math.min(k, n - 1) + d + n) % n) }
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
+      // 창 안 입력란이 이미 쓴 키 (Esc로 메뉴 닫기 · 에이전트 멈추기, PictureChat)
+      if (e.defaultPrevented) return
       // 아래 글칸(foot의 논의)에 적는 중이면 ← →는 글 안에서 움직인다
       const paging = n > 1 && !(e.target instanceof HTMLElement && e.target.closest('textarea, input'))
       if (e.key === 'Escape') onClose()
@@ -73,13 +76,16 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
               </Segmented>
             )
             : <span className="gallery-label">{p.label}{n > 1 && <span className="muted"> {at + 1}/{n}</span>}</span>}
+          {tools?.(p)}
           {p.figure && onOpenFigure && <TextButton type="button" className="gallery-open" data-ui="작업물 화면에서 열기" onClick={() => onOpenFigure(p.figure!)}>{t('작업물 화면에서 열기', 'Open in Outputs')}</TextButton>}
           {foot && fold && <IconButton type="button" on={!folded} className="gallery-fold" data-ui="크게 보기 대화 접기" aria-pressed={!folded} data-tip={foldTip} aria-label={foldTip} onClick={() => setFolded(!folded)}>{Icon.panelRight}</IconButton>}
           <IconButton type="button" data-tip={t('닫기 (Esc)', 'Close (Esc)')} aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton>
         </div>
         <div className="gallery-body">
           {n > 1 && <IconButton type="button" className="gallery-nav prev" data-tip={t('이전 (←)', 'Previous (←)')} aria-label={t('이전 그림', 'Previous picture')} onClick={() => step(-1)}>{Icon.back}</IconButton>}
-          {p.html ? <HtmlFrame key={p.html} src={p.html} title={p.alt} /> : p.pdf ? <FigureUrlPreview url={p.src} pdf name={p.alt} className="gallery-pdf" /> : <img src={p.src} alt={p.alt} className={p.fit ? 'gallery-fit' : undefined} />}
+          {layer
+            ? <div className={`gallery-media${p.html || p.pdf ? ' wide' : ''}`}>{media(p)}{layer(p)}</div>
+            : media(p)}
           {n > 1 && <IconButton type="button" className="gallery-nav next" data-tip={t('다음 (→)', 'Next (→)')} aria-label={t('다음 그림', 'Next picture')} onClick={() => step(1)}>{Icon.forward}</IconButton>}
         </div>
         {foot && (folded
@@ -93,6 +99,10 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
     </div>
   )
 }
+
+const media = (p: GalleryPicture) => p.html ? <HtmlFrame key={p.html} src={p.html} title={p.alt} />
+  : p.pdf ? <FigureUrlPreview url={p.src} pdf name={p.alt} className="gallery-pdf" />
+    : <img src={p.src} alt={p.alt} className={p.fit ? 'gallery-fit' : undefined} />
 
 /** 시안 html의 기준 폭: 시안은 1440 화면으로 그리므로, 칸이 더 좁으면 이 폭으로 그린 뒤 칸 폭에 맞춰 줄인다 */
 const HTML_W = 1440
