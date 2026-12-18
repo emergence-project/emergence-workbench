@@ -64,10 +64,15 @@ export { AGENT_OPEN, sendToAgent } from './ChatChips'
 export { CENTRAL_PAGE } from './CentralChat'
 
 /** 대화 하나: 머리, 주고받은 줄, 입력란 위의 할 일 · 다음에 보냄, 입력란 (auto = 지금 보는 노트) */
-export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved }: {
+export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, lead, fillIn, onSent, at }: {
   id: string
   auto?: Attach
   head?: boolean
+  /** 그림 + 대화(PictureChat): 입력란 아래 줄 ＋ 다음 단추(위치 찍기) · 바깥에서 붙일 것(찍은 위치) · 보낸 뒤 · 처음 맞출 줄(data-pic 값) */
+  lead?: ReactNode
+  fillIn?: Fill
+  onSent?(): void
+  at?: string
   pane?: boolean
   onPane?(): void
   /** 사이드바를 열고 변경사항 칸으로 (대화 줄의 고친 곳에서) */
@@ -97,6 +102,19 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
   useMarkSeen(id, changed)
   useEffect(() => { setOver({}); atEnd.current = true; setBehind(false) }, [id])
   useEffect(() => { const el = listRef.current; if (!el) return; if (atEnd.current) el.scrollTop = el.scrollHeight; else setBehind(true) }, [changed, id])
+  useEffect(() => { if (fillIn) setFill(fillIn) }, [fillIn?.n]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 처음 한 번: 그 그림 링크가 있던 줄을 가운데에 (그 뒤로는 보통 대화처럼)
+  const aimed = useRef(false)
+  useEffect(() => {
+    const el = listRef.current
+    if (!at || aimed.current || !el) return
+    const hit = [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li')
+    if (!hit) return
+    aimed.current = true
+    hit.classList.add('ac-aimed')
+    hit.scrollIntoView({ block: 'center' })
+    atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+  }, [at, changed])
   const onScroll = () => { const el = listRef.current; if (!el) return; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; if (atEnd.current) setBehind(false) }
   const toEnd = () => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; atEnd.current = true; setBehind(false) }, room = useComposerRoom(chat?.rid === CENTRAL_RID)
   // 줄들은 대화 내용이 바뀔 때만 다시 그린다. 쓰는 중인 글(agent-draft)은 몇 번이고 오는데, 그때마다 긴 대화의 모든 줄(마크다운 · 수식)을 다시 그리면 화면이 무거워진다
@@ -134,6 +152,7 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
     // 곁 질문: 에이전트에게 보내지 않고 작은 모델이 따로 답한다
     const side = sideQuestion(m.text)
     client.setQueryData(qk.agentChat(id), await (isReviewCommand(m.text) ? agentChatsApi.review(id) : side ? agentChatsApi.side(id, side) : agentChatsApi.send(id, m)))
+    onSent?.()
     return true
   }
   const stop = async () => { try { client.setQueryData(qk.agentChat(id), await agentChatsApi.stop(id)) } catch (e) { setFail((e as Error).message) } }
@@ -167,7 +186,7 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
   const openChanges = onChanges ?? (onPane ? () => { if (!pane) onPane() } : undefined)
   act.current = { rewind: (p) => void rewind(p), changes: openChanges }
   return (
-    <AppLinkProvider feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={chat.rid === CENTRAL_RID || chat.rid === APP_RID ? null : { rid: chat.rid }}><div className="ac-chat" data-ui="에이전트 대화">
+    <AppLinkProvider feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={chat.rid === CENTRAL_RID || chat.rid === APP_RID ? null : { rid: chat.rid, chat: chat.id }}><div className="ac-chat" data-ui="에이전트 대화">
       {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && chat.rid === CENTRAL_RID && <RoomStrip />}{head && <DebateStrip chat={chat} />}
       {chat.record && <RecordBanner rid={chat.rid} record={chat.record} />}
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
@@ -184,7 +203,7 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
         <AskDock chat={chat} onError={setFail} />
         <QueuedBar chat={chat} onEdit={(f) => setFill({ ...f, n: Date.now() })} onError={setFail} />
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
-        <Composer rid={chat.rid} keep={chat.id} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
+        <Composer rid={chat.rid} keep={chat.id} auto={auto} lead={lead} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
           placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
       </div>}

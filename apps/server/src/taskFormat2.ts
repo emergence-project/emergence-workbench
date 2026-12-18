@@ -20,20 +20,21 @@
 //   ## 5. 사용자 의견                  (사용자 구역)
 import { legacyStateOf, taskStatus } from '@rw/core'
 import * as C from '@rw/core/contract/tasks'
-import { CLAIM_ID, CLOSED_KINDS, EVIDENCE_KINDS, HISTORY_BY, PLAN_BY, VERDICTS } from '@rw/core/contract/tasks'
+import { CLAIM_ID, CLOSED_KINDS, EVIDENCE_KINDS, EVIDENCE_LEVELS, HISTORY_BY, PLAN_BY, VERDICTS } from '@rw/core/contract/tasks'
 import type { Claim, Task, TaskSections } from '@rw/core/contract/tasks'
 
 const ClosedSchema = C.TaskV2.shape.closed.unwrap()
+import { hashOf } from './fsutil.js'
 import { t as tl } from './i18n.js'
+import { researchText } from './researchYaml.js'
+import YAML from 'yaml'
+import type { Workbench } from './workbench.js'
 import { WorkbenchError } from './workbench.js'
 
 type Rec = Record<string, unknown>
 
-/**
- * 형식 2 작업은 옛 쓰기 길(판단 · 답 · 다음 지시 · 옛 보고 · 「지금」 줄)로 쓰지 않는다 (명세 106 PR 1: 읽기만. 형식 2의 쓰기 길은 PR 2 · 명세 107이 더한다).
- * 검사한 뒤 다른 앱이 형식 2로 바꾼 파일도 옛 형식의 쓰기로 덮지 않는다. 형식 2의 state는 계산한 자리 값이라 STATUS의 옛 할 것(종결 조건 제안 · 수정 요청)도 붙이지 않는다.
- */
-export const format2Error = () => new WorkbenchError(409, tl('형식 2 작업입니다. 이 쓰기 길은 옛 형식 작업만 받습니다. 이 판의 앱은 형식 2 작업을 읽기만 합니다.', 'This is a format 2 task. This write path takes old-format tasks only. This version of the app only reads format 2 tasks.'))
+/** 옛 쓰기 길(판단 · 답 · 다음 지시 · 옛 보고)은 형식 2 작업에 쓰지 않는다. 형식 2의 보고는 새 계약(taskReport2.ts), 판정은 명세 107의 길이다 */
+export const format2Error = () => new WorkbenchError(409, tl('형식 2 작업입니다. 이 쓰기 길은 옛 형식 작업만 받습니다. 에이전트의 보고는 report_task의 새 칸(kind 없이 summary · process · issues · claims · next · outputs)으로 합니다.', 'This is a format 2 task. This write path takes old-format tasks only. An agent reports with the new fields of report_task (no kind: summary, process, issues, claims, next, outputs).'))
 const isRec = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.isArray(v)
 const isText = (v: unknown): v is string => typeof v === 'string' && !!v.trim()
 const optText = (r: Rec, key: string) => r[key] === undefined || r[key] === null || typeof r[key] === 'string'
@@ -87,7 +88,8 @@ export function readSections(body: string): { sections?: TaskSections; error?: s
   return { sections: { plan: text(1), summary: text(2), process: text(3), issues: text(4), opinion: text(5) } }
 }
 
-const evidenceOk = (v: unknown) => isRec(v) && oneOf(v.kind, EVIDENCE_KINDS) && optText(v, 'ref') && optText(v, 'note')
+/** level(확인 수준)은 문헌 근거에만, 아는 값만. 모르는 값을 버리고 읽으면 뒤 판이 더한 수준을 「수준 없음」으로 보이게 된다 */
+const evidenceOk = (v: unknown) => isRec(v) && oneOf(v.kind, EVIDENCE_KINDS) && optText(v, 'ref') && optText(v, 'note') && (v.level === undefined || (v.kind === 'lit' && oneOf(v.level, EVIDENCE_LEVELS)))
 const historyOk = (v: unknown) => isRec(v) && oneOf(v.verdict, VERDICTS) && optText(v, 'reason') && isText(v.at) && optText(v, 'sent-at') && isText(v['ended-at']) && oneOf(v.by, HISTORY_BY)
 const markOk = (v: unknown) => isRec(v) && typeof v.version === 'number' && optText(v, 'at') && Array.isArray(v.items) && v.items.every(isRec)
 const fromOk = (v: unknown) => isRec(v) && isText(v.chat) && (v.turn === undefined || (Number.isInteger(v.turn) && Number(v.turn) >= 0))
@@ -99,7 +101,7 @@ function claimProblem(v: unknown): string | null {
   const where = v.id
   if (!isText(v.statement)) return tl(`${where}: statement(주장 문장)가 필요합니다.`, `${where}: statement is required.`)
   if (!Array.isArray(v.evidence)) return tl(`${where}: evidence는 목록이어야 합니다(비어도 됩니다).`, `${where}: evidence must be a list (it may be empty).`)
-  if (!v.evidence.every(evidenceOk)) return tl(`${where}: 근거는 { kind, ref, note }이고 kind는 ${EVIDENCE_KINDS.join(' · ')} 중 하나입니다.`, `${where}: evidence is { kind, ref, note } and kind is one of ${EVIDENCE_KINDS.join(' · ')}.`)
+  if (!v.evidence.every(evidenceOk)) return tl(`${where}: 근거는 { kind, ref, note, level }이고 kind는 ${EVIDENCE_KINDS.join(' · ')} 중 하나입니다. level은 kind가 lit일 때만 적고 ${EVIDENCE_LEVELS.join(' · ')} 중 하나입니다.`, `${where}: evidence is { kind, ref, note, level } and kind is one of ${EVIDENCE_KINDS.join(' · ')}. level goes only with kind lit and is one of ${EVIDENCE_LEVELS.join(' · ')}.`)
   for (const key of ['condition', 'question', 'reason', 'judged-at', 'sent-at', 'replaced-by']) if (!optText(v, key)) return tl(`${where}: ${key}는 글로 적어야 합니다.`, `${where}: ${key} must be text.`)
   if (v.negative !== undefined && typeof v.negative !== 'boolean') return tl(`${where}: negative는 true · false입니다.`, `${where}: negative is true or false.`)
   if (v.verdict !== undefined && v.verdict !== null && !oneOf(v.verdict, VERDICTS)) return tl(`${where}: verdict는 ${VERDICTS.join(' · ')} 중 하나입니다.`, `${where}: verdict is one of ${VERDICTS.join(' · ')}.`)
@@ -146,6 +148,39 @@ export function inspectFormat2(data: Rec, issue: (key: string, message: string) 
   }
 }
 
+/**
+ * 보고의 baseHash (명세 102 절 5): 에이전트 구역과 사용자 구역 셋(1절 · 5절 · 판정)을 따로 해시해 점으로 이은 글.
+ * 충돌 검사는 첫 마디(에이전트 구역)만 본다: 사용자가 1 · 5절이나 판정을 고친 직후의 보고가 거절되지 않는다.
+ * 사용자가 누른 다음 일의 시작 · 버림(started · dropped)은 에이전트 구역에 넣지 않는다.
+ */
+export function reportHashOf(t: { sections?: TaskSections | undefined; claims: readonly Claim[]; next: Task['next']; outputs: readonly string[]; planBy: string; planConfirmedAt?: string | undefined; closed?: unknown }): string {
+  const h = (v: unknown) => hashOf(JSON.stringify(v)).slice(0, 10)
+  const agent = h([t.sections?.summary ?? '', t.sections?.process ?? '', t.sections?.issues ?? '',
+    t.claims.map((c) => [c.id, c.statement, c.evidence, c.condition ?? '', c.negative === true, c.question ?? '']),
+    t.next.filter((n) => !n.started && !n.dropped).map((n) => [n.task, n.endCondition ?? '', n.near ?? '', n.gap ?? '', n.rests ?? [], n.first ?? '']), t.outputs])
+  const plan = h([t.sections?.plan ?? '', t.planBy, t.planConfirmedAt ?? ''])
+  const opinion = h(t.sections?.opinion ?? '')
+  const verdicts = h([t.claims.map((c) => [c.id, c.verdict ?? '', c.reason ?? '', c.judgedAt ?? '', c.sentAt ?? '']), t.closed ?? null])
+  return [agent, plan, opinion, verdicts].join('.')
+}
+
+/** 앱이 뜻을 아는 머리말 칸. 그 밖의 칸은 「모르는 선택 칸」이라 쓰기 뒤에도 그대로 남아야 한다. 형식 2는 없앤 · 옮긴 옛 칸도 모르는 칸처럼 그대로 둔다 */
+export const KNOWN_KEYS = new Set(['format', 'title', 'topic', 'priority', 'agent', 'created', 'state', 'task', 'end-condition', 'references', 'avoid', 'checkpoint', 'checkpoint-at',
+  'result-at', 'conclusion', 'end-check', 'ask', 'issues', 'next', 'outputs', 'check', 'proposal', 'answers', 'judged'])
+export const KNOWN_KEYS2 = new Set(['format', 'title', 'topic', 'priority', 'agent', 'created', 'chat', 'references', 'outputs', 'checkpoint', 'checkpoint-at',
+  'plan-by', 'plan-confirmed-at', 'result-at', 'end-confirmed-at', 'closed', 'next', 'claims'])
+
+/** 저장소의 스위치 (명세 102 절 11 ②): workbench/research.yaml에 `task-format: 2`가 있으면 새 작업을 형식 2로 만든다. 읽지 못하면 옛 형식 */
+export function writesFormat2(wb: Workbench): boolean {
+  try { const v: unknown = YAML.parse(researchText(wb)); return isRec(v) && v['task-format'] === 2 } catch { return false }
+}
+
+/** 새 형식 2 작업의 글: 머리말과 빈 다섯 절. plan = 1절에 처음 적을 글 */
+export function newFormat2(front: Rec, plan = ''): string {
+  const body = SECTION_HEADS.map((h, i) => (i === 0 && plan.trim() ? `${h}\n\n${plan.trim()}\n` : `${h}\n`)).join('\n')
+  return `---\n${YAML.stringify({ format: 2, ...front }, { lineWidth: 0 })}---\n\n${body}`
+}
+
 /** 값이 undefined인 칸을 뺀다 (YAML에서 온 값이라 JSON으로 옮겨도 같다) */
 const prune = (v: unknown): unknown => JSON.parse(JSON.stringify(v))
 const recs = (v: unknown): Rec[] => (Array.isArray(v) ? v.filter(isRec) : [])
@@ -155,7 +190,7 @@ const texts = (v: unknown) => (Array.isArray(v) ? v.map(str).filter((s) => s !==
 const claimOf = (v: Rec): Claim => C.Claim.parse(prune({
   id: v.id,
   statement: str(v.statement),
-  evidence: recs(v.evidence).map((e) => ({ kind: e.kind, ref: str(e.ref), note: str(e.note) })),
+  evidence: recs(v.evidence).map((e) => prune({ kind: e.kind, ref: str(e.ref), note: str(e.note), level: str(e.level) })),
   condition: str(v.condition),
   negative: v.negative === true ? true : undefined,
   question: str(v.question),
@@ -191,6 +226,9 @@ export function taskFromFormat2(base: Pick<Task, 'id' | 'file' | 'hash' | 'mtime
   const endConfirmedAt = str(fm['end-confirmed-at'])
   const { sections, error } = readSections(body)
   const status = taskStatus({ closed, planBy, resultAt, endConfirmedAt, claims })
+  const next = C.Task.shape.next.parse(prune((Array.isArray(fm.next) ? fm.next : []).map(nextOf).filter((n) => n !== undefined)))
+  const outputs = texts(fm.outputs)
+  const planConfirmedAt = str(fm['plan-confirmed-at'])
   return C.Task.parse(prune({
     ...base,
     title: str(fm.title),
@@ -205,14 +243,15 @@ export function taskFromFormat2(base: Pick<Task, 'id' | 'file' | 'hash' | 'mtime
     checkpoint: str(fm.checkpoint),
     checkpointAt: str(fm['checkpoint-at']),
     asks: [], issues: [],
-    next: (Array.isArray(fm.next) ? fm.next : []).map(nextOf).filter((n) => n !== undefined),
-    outputs: texts(fm.outputs),
+    next,
+    outputs,
     check: {}, answers: [], judged: [],
     body,
     format: 2,
     v2: {
-      planBy, planConfirmedAt: str(fm['plan-confirmed-at']), endConfirmedAt, closed, chat: str(fm.chat),
+      planBy, planConfirmedAt, endConfirmedAt, closed, chat: str(fm.chat),
       sections, sectionsError: error, claims, status,
+      reportHash: reportHashOf({ sections, claims, next, outputs, planBy, planConfirmedAt, closed }),
     },
   }))
 }

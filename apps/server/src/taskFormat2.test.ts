@@ -1,4 +1,4 @@
-// 명세 106 PR 1 (C1 · C2): 서버가 형식 2 작업 파일을 읽고 상태를 계산한다. 옛 형식은 지금처럼 읽는다. 이 판은 형식 2 파일에 쓰지 않는다.
+// 명세 106 PR 1 (C1 · C2): 서버가 형식 2 작업 파일을 읽고 상태를 계산한다. 옛 형식은 지금처럼 읽는다. 옛 쓰기 길은 형식 2 파일에 쓰지 않는다.
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -196,6 +196,18 @@ describe('C1: 근거 kind와 주장의 모양', () => {
     expect(t.readOnly).toBeUndefined()
     expect(t.v2!.claims[0]!.evidence).toEqual([{ kind }])
   })
+  it('문헌 근거의 확인 수준 level(full · abstract)을 읽는다', async () => {
+    write('2026-12-18-level', small('claims:\n  - { id: C-01, statement: 하나, evidence: [{ kind: lit, ref: paper-a, level: full }, { kind: lit, ref: paper-b, level: abstract }, { kind: lit, ref: paper-c }] }\n'))
+    const t = await get('2026-12-18-level')
+    expect(t.readOnly).toBeUndefined()
+    expect(t.v2!.claims[0]!.evidence).toEqual([{ kind: 'lit', ref: 'paper-a', level: 'full' }, { kind: 'lit', ref: 'paper-b', level: 'abstract' }, { kind: 'lit', ref: 'paper-c' }])
+  })
+  it.each(['{ kind: lit, level: partial }', '{ kind: lit, level: 3 }', '{ kind: run, ref: R1, level: full }'])('모르는 level 값이나 문헌이 아닌 근거의 level(%s)은 오류다', async (evidence) => {
+    write('2026-12-18-level', small(`claims:\n  - { id: C-01, statement: 하나, evidence: [${evidence}] }\n`))
+    const t = await get('2026-12-18-level')
+    expect(t.readOnly?.reason).toBe('invalid')
+    expect(t.readOnly?.errors).toEqual([expect.objectContaining({ code: 'schema', message: expect.stringContaining('full · abstract') })])
+  })
   it.each(['computation', '계산', 'file', ''])('근거 kind가 넷 밖의 값(%s)이면 오류다: 읽기 전용이 되고 오류 위치가 보인다', async (kind) => {
     write('2026-12-18-kind', small(`claims:\n  - { id: C-01, statement: 하나, evidence: [{ kind: "${kind}" }] }\n`))
     const t = await get('2026-12-18-kind')
@@ -296,13 +308,12 @@ describe('C2: 서버가 읽을 때 상태를 계산한다', () => {
   })
 })
 
-describe('이 판은 형식 2 파일에 쓰지 않는다 (쓰기는 PR 2)', () => {
+describe('옛 쓰기 길은 형식 2 파일에 쓰지 않는다 (형식 2의 보고 · 실행 기록은 taskReport2.test.ts · taskRuns.test.ts)', () => {
   const WRITES: [string, Record<string, unknown>][] = [
     ['judge', { verdict: 'approve' }],
     ['answer', { n: 1, answer: '예' }],
     ['report', { kind: 'result', conclusion: '같다', endCheck: 'pass', summary: '요약', evidence: '근거' }],
     ['report', { kind: 'proposal', endCondition: ['조건'] }],
-    ['checkpoint', { text: '지금' }],
     ['next', { i: 1, action: 'drop' }],
     ['next', { i: 1, action: 'start' }],
   ]
@@ -315,7 +326,7 @@ describe('이 판은 형식 2 파일에 쓰지 않는다 (쓰기는 PR 2)', () =
     expect(fs.readFileSync(file('2026-12-18-exponent'), 'utf8')).toBe(v2file())
     expect(fs.readdirSync(dir())).toEqual(['2026-12-18-exponent.md'])
   })
-  it('새 작업은 옛 형식으로 만든다 (Parallel Change ①)', async () => {
+  it('스위치가 없는 저장소의 새 작업은 옛 형식으로 만든다 (Parallel Change ①)', async () => {
     const res = await app.inject({ method: 'POST', url: `${R}/tasks`, payload: { title: 'check exponents', task: '대조' } })
     expect(res.statusCode).toBe(200)
     const t = C.TaskCreated.parse(res.json()).task

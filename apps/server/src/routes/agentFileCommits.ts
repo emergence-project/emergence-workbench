@@ -16,6 +16,9 @@ const WRITES: Record<string, string> = {
   'POST /api/researches/:rid/tasks': 'add task',
   'POST /api/researches/:rid/tasks/:id/report': 'report task',
   'POST /api/researches/:rid/tasks/:id/checkpoint': 'checkpoint task',
+  // 형식 2 (명세 106): 보고와 실행 기록. 새 작업 파일 · 새 runs.jsonl(추적하지 않는 파일)도 에이전트 이름으로 커밋된다
+  'POST /api/researches/:rid/task-reports': 'report task',
+  'POST /api/researches/:rid/task-runs': 'record run',
   'POST /api/researches/:rid/topics': 'new topic',
   'PATCH /api/researches/:rid/notes/head': 'set note topics',
 }

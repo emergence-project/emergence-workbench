@@ -50,7 +50,10 @@ export const HISTORY_BY = ['rereport', 'replaced', 'rejudge'] as const
 /** 주장 id: 서버가 C-01부터 매기고 다시 쓰지 않는다 */
 export const CLAIM_ID = /^C-\d{2,}$/
 
-export const ClaimEvidence = z.object({ kind: z.enum(EVIDENCE_KINDS), ref: z.string().optional(), note: z.string().optional() }).strict()
+/** 문헌 근거의 확인 수준: 원문 확인 · 초록만. `kind: lit`인 근거에만 적는다 (명세 102의 12/18 정함 15) */
+export const EVIDENCE_LEVELS = ['full', 'abstract'] as const
+export const ClaimEvidence = z.object({ kind: z.enum(EVIDENCE_KINDS), ref: z.string().optional(), note: z.string().optional(), level: z.enum(EVIDENCE_LEVELS).optional() }).strict()
+  .refine((e) => e.level === undefined || e.kind === 'lit', { message: 'level is only for evidence of kind lit', path: ['level'] })
 export const ClaimHistory = z.object({
   verdict: z.enum(VERDICTS), reason: z.string().optional(), at: z.string(), sentAt: z.string().optional(), endedAt: z.string(), by: z.enum(HISTORY_BY),
 }).strict()
@@ -112,6 +115,11 @@ export const TaskV2 = z.object({
   claims: z.array(Claim),
   /** 저장하지 않고 읽을 때마다 계산한다 */
   status: TaskStatus,
+  /**
+   * 보고(report_task)의 baseHash로 보내는 값. 에이전트 구역(2–4절 · 주장의 에이전트 칸 · next · outputs)과 사용자 구역(1절 · 5절 · 판정)을 따로 해시해 이은 글이다.
+   * 서버는 에이전트 구역만 충돌로 보고, 사용자 구역이 달라졌으면 userChanged로 알린다. 파일 전체의 hash와 다르다.
+   */
+  reportHash: z.string(),
 }).strict()
 
 export const Task = z.object({
@@ -221,6 +229,129 @@ export const ReportBody = z.discriminatedUnion('kind', [
 /** POST checkpoint: 지금 상태 한 줄 (MCP checkpoint_task). 첫 줄 = 방금 한 일 · 자리 · 다음 */
 export const CheckpointBody = z.object({ text: z.string().trim().min(1).max(300), baseHash }).strict()
 
+// ---------- 형식 2의 쓰기 (명세 106 PR 2, 명세 102 절 4 · 5) ----------
+
+const claimId = z.string().regex(CLAIM_ID)
+/** 주장을 더한다. id는 서버가 매긴다. replaces = 대신할 옛 주장 id. 판정 · 지문 · from 칸은 받지 않는다(strict) */
+export const ReportClaimAdd = z.object({
+  statement: z.string().trim().min(1), evidence: z.array(ClaimEvidence), condition: z.string().optional(), negative: z.boolean().optional(),
+  question: z.string().optional(), replaces: claimId.optional(),
+}).strict()
+/** 주장의 에이전트 칸을 고친다: 보낸 칸만. 빈 글 · 빈 목록 · false는 그 칸을 비운다 */
+export const ReportClaimUpdate = z.object({
+  id: claimId, statement: z.string().trim().min(1).optional(), evidence: z.array(ClaimEvidence).optional(), condition: z.string().optional(),
+  negative: z.boolean().optional(), question: z.string().optional(),
+}).strict()
+const ReportNext = z.object({
+  task: z.string().trim().min(1), endCondition: z.string().optional(),
+  near: z.string().optional(), gap: z.string().optional(), rests: z.array(claimId).optional(), first: z.string().optional(),
+}).strict()
+/** 사용자 구역 가운데 그사이 바뀐 것 */
+export const USER_ZONES = ['plan', 'opinion', 'verdicts'] as const
+/**
+ * 형식 2 작업의 보고 (MCP report_task의 새 계약). 보낸 칸만 고친다(필드 마스크). 모르는 칸은 거절한다(strict):
+ * 판정 · 지문 · from · plan-by · 상태 칸은 이 계약에 없어 400이다.
+ * taskId가 없으면 chat(앱 안 대화)의 작업을 찾거나 만들고, 둘 다 없으면 새로 만든다. title · slug는 만들 때만 읽는다.
+ */
+export const Report2Body = z.object({
+  taskId: z.string().optional(),
+  /** 앱 안 대화의 id. MCP 입구가 붙인다 (에이전트가 넘기는 칸이 아니다) */
+  chat: z.string().optional(),
+  baseHash: z.string().optional(),
+  title: z.string().optional(),
+  slug: z.string().optional(),
+  /** 1절 제안: plan-by가 none일 때 한 번만 */
+  plan: z.object({ goal: z.string().trim().min(1), endCondition: z.array(z.string().trim().min(1)).min(1), plan: z.string().trim().min(1) }).strict().optional(),
+  /** 2절 요약 · 3절 과정 · 4절 남은 문제: Markdown 글 하나씩. 보낸 절은 그 절 본문을 통째로 바꾼다 */
+  summary: z.string().optional(),
+  process: z.string().optional(),
+  issues: z.string().optional(),
+  claims: z.object({ add: z.array(ReportClaimAdd).optional(), update: z.array(ReportClaimUpdate).optional() }).strict().optional(),
+  next: z.array(ReportNext).optional(),
+  outputs: z.array(z.string()).optional(),
+}).strict()
+export const Report2Reply = z.object({
+  taskId: z.string(), hash: z.string(),
+  /** 이번에 더한 주장의 id (add의 차례대로) */
+  claimIds: z.array(z.string()),
+  userChanged: z.array(z.enum(USER_ZONES)).optional(),
+}).strict()
+
+/**
+ * 검산한 실행: 원래 실행과 결과 넷(일치 · 불일치 · 검산 불가 · 기준 없음) · 쓴 비교 기준 · 실제 오차.
+ * 일치 · 불일치는 쓴 기준(criterion)이 있어야 하고, 기준 없이 다시 돌린 검산(no-criterion)은 차이(diff)가 있어야 한다 (명세 102의 12/18 정함 17).
+ */
+export const RUN_CHECK_RESULTS = ['match', 'mismatch', 'unable', 'no-criterion'] as const
+const RunChecksShape = z.object({
+  taskId: z.string(), runId: z.string().regex(/^R\d+$/), result: z.enum(RUN_CHECK_RESULTS),
+  criterion: z.string().optional(), diff: z.union([z.string(), z.number()]).optional(),
+}).strict()
+const blank = (v: string | number | undefined) => v === undefined || (typeof v === 'string' && !v.trim())
+/** 에이전트가 보내는 검산: 위의 두 규칙을 본다 */
+export const RunChecks = RunChecksShape.superRefine((c, ctx) => {
+  if ((c.result === 'match' || c.result === 'mismatch') && blank(c.criterion)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['criterion'], message: `checks.result ${c.result} needs criterion (the comparison you used). Without one, send result no-criterion with diff.` })
+  if (c.result === 'no-criterion' && blank(c.diff)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['diff'], message: 'checks.result no-criterion needs diff (the difference you saw).' })
+})
+/** 실행의 종류: 계산 · 형식 검증 · 빌드. 비면 계산으로 읽는다 (명세 102의 12/18 정함 16). 같은 파일의 검토 줄은 `kind: review`다(명세 110) */
+export const RUN_KINDS = ['calc', 'formal', 'build'] as const
+/** 원래 실행의 비교 기준: 허용 오차나 비교 방법 글 */
+export const RunCompare = z.union([z.object({ rtol: z.number().nonnegative().optional(), atol: z.number().nonnegative().optional() }).strict(), z.string().trim().min(1)])
+/** 바깥 코드: 주소@40자 커밋. 브랜치 · 태그는 받지 않는다 */
+export const RUN_EXT = /^\S+@[0-9a-f]{40}$/
+/** 결과 한 줄의 한도(글자)와 Lean 출력의 한도(바이트). 넘으면 원문은 data-space/에 두고 경로 · sha · 크기만 적는다 (제안값, 명세 115에서 맞춘다) */
+export const RUN_RESULT_MAX = 1000
+export const RUN_LEAN_MAX = 16 * 1024
+/**
+ * 실행 기록 하나 덧붙이기 (MCP record_run). 에이전트가 넘기는 칸: cmd · result · out · checks, 필요할 때 in · ext · compare · supersedes · lean.
+ * id · 시각 · 에이전트 · 대화 · 커밋 · dirty · 환경 · 작업물의 판과 sha는 서버가 채운다.
+ */
+export const RunBody = z.object({
+  taskId: z.string().optional(),
+  chat: z.string().optional(),
+  /** 중복 방지 키: 같은 키 같은 내용이면 앞의 id를 돌려주고, 내용이 다르면 거절한다 */
+  requestId: z.string().trim().min(1).max(200),
+  /** 실행의 종류. 비우면 calc */
+  kind: z.enum(RUN_KINDS).optional(),
+  title: z.string().optional(),
+  slug: z.string().optional(),
+  /** 저장소 맨 위에서 그대로 다시 돌리는 명령 (시드 · 인자 포함) */
+  cmd: z.string().trim().min(1),
+  result: z.string().trim().min(1),
+  out: z.array(z.string().trim().min(1)).optional(),
+  checks: RunChecks.optional(),
+  in: z.array(z.string().trim().min(1)).optional(),
+  ext: z.array(z.string().regex(RUN_EXT, 'ext must be address@40-character commit (no branch or tag)')).optional(),
+  compare: RunCompare.optional(),
+  supersedes: z.string().regex(/^R\d+$/).optional(),
+  /** 형식 검증의 출력 (#check · #print axioms 등) */
+  lean: z.string().optional(),
+}).strict()
+const RunFile = z.object({ path: z.string(), sha: z.string(), bytes: z.number() })
+/** runs.jsonl의 한 줄. 모르는 칸은 읽을 때 버린다(같은 판 안에서 뒤 버전이 더한 선택 칸). out의 한 칸: 작업물이면 output · version, 파일이면 path. 없는 파일은 missing */
+export const RunRecord = z.object({
+  format: z.literal(1),
+  id: z.string(), at: z.string(), agent: z.string(), chat: z.string().optional(), requestId: z.string(),
+  /** 읽은 줄에는 늘 있다: 줄에 없으면 calc */
+  kind: z.enum(RUN_KINDS).default('calc'),
+  /** 앱이 채우는 모델 id. 앱이 모르면 없다 (명세 102의 12/18 정함 18) */
+  model: z.string().optional(),
+  cmd: z.string(),
+  result: z.string().optional(), resultFile: RunFile.optional(),
+  out: z.array(z.object({ path: z.string().optional(), output: z.string().optional(), version: z.number().optional(), sha: z.string().optional(), bytes: z.number().optional(), missing: z.boolean().optional() })).optional(),
+  in: z.array(z.string()).optional(), ext: z.array(z.string()).optional(),
+  checks: RunChecksShape.optional(), compare: RunCompare.optional(), supersedes: z.string().optional(),
+  lean: z.string().optional(), leanFile: RunFile.optional(),
+  commit: z.string().optional(), dirty: z.boolean().optional(),
+  env: z.object({ host: z.string(), locks: z.array(z.string()) }),
+  /** 에이전트가 넘긴 칸의 해시: 같은 requestId가 같은 내용인지 가린다 */
+  fingerprint: z.string().optional(),
+})
+export const RunReply = z.object({ taskId: z.string(), runId: z.string(), existing: z.boolean().optional() }).strict()
+/** 한 작업의 실행 기록. duplicates = 두 기기가 같은 실행 id를 만든 줄의 id, skipped = 읽지 못했거나 모르는 판의 줄 수 */
+export const TaskRuns = z.object({ runs: z.array(RunRecord), duplicates: z.array(z.string()), skipped: z.number() }).strict()
+/** GET tasks/of-chat: 그 대화의 작업 (없으면 task 없음) */
+export const TaskOfChat = z.object({ task: Task.optional() }).strict()
+
 export type TaskState = (typeof TASK_STATES)[number]
 export type Verdict = (typeof VERDICTS)[number]
 export type TaskAsk = z.infer<typeof TaskAsk>
@@ -237,6 +368,14 @@ export type TaskStatus = z.infer<typeof TaskStatus>
 export type TaskSections = z.infer<typeof TaskSections>
 export type TaskV2 = z.infer<typeof TaskV2>
 export type PlanBy = (typeof PLAN_BY)[number]
+export type UserZone = (typeof USER_ZONES)[number]
+export type Report2Body = z.input<typeof Report2Body>
+export type Report2Reply = z.infer<typeof Report2Reply>
+export type RunBody = z.input<typeof RunBody>
+export type RunRecord = z.infer<typeof RunRecord>
+export type RunReply = z.infer<typeof RunReply>
+export type TaskRuns = z.infer<typeof TaskRuns>
+export type TaskOfChat = z.infer<typeof TaskOfChat>
 export type TaskDiagnostic = z.infer<typeof TaskDiagnostic>
 export type TaskReadOnly = z.infer<typeof TaskReadOnly>
 export type TaskScan = z.infer<typeof TaskScan>

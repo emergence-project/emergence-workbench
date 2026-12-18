@@ -7,7 +7,9 @@ import { hashOf, isBackupCopy, localDate, localTime, writeAtomic } from './fsuti
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 import { inspectTask, TASK_ID as ID, type TaskDiagnostic, type TaskInspection } from './taskValidation.js'
 import { t as tl } from './i18n.js'
-import { format2Error, taskFromFormat2 } from './taskFormat2.js'
+import { format2Error, KNOWN_KEYS, KNOWN_KEYS2, taskFromFormat2, writesFormat2 } from './taskFormat2.js'
+import { taskIdFor } from './taskId.js'
+import { closedError, draftFormat2, sameBase } from './taskReport2.js'
 import type { z } from 'zod'
 import * as C from '@rw/core/contract/tasks'
 import type { Task, TaskAnswer, TaskAsk, TaskIssue, TaskJudgment, TaskNext, TaskState, Verdict } from '@rw/core/contract/tasks'
@@ -248,20 +250,7 @@ function readWritable(wb: Workbench, id: string): Task {
   return t
 }
 
-/**
- * 제목에서 파일 이름: 영문·숫자 낱말 다섯까지. slug(영어 낱말)를 주면 그것에서.
- * 낱말이 없으면(한국어 제목) task-<제목의 짧은 해시> (12/2 피드백: 모두 <날짜>-task로 정해져 파일 이름만으로 구분하지 못했다). 같은 이름이 있으면 -2, -3 …
- */
-export function taskIdFor(wb: Workbench, title: string, date = localDate(), slug?: string): string {
-  const wordsOf = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\x00-\x7f]/g, ' ').match(/[a-z0-9]+/g) ?? []
-  const given = slug ? wordsOf(slug) : []
-  const words = given.length ? given : wordsOf(title)
-  const name = words.slice(0, 5).join('-').slice(0, 50).replace(/-+$/, '') || `task-${hashOf(title).slice(0, 6)}`
-  const base = `${date}-${name}`
-  let id = base
-  for (let n = 2; fs.existsSync(path.join(tasksDir(wb), `${id}.md`)); n++) id = `${base}-${n}`
-  return id
-}
+export { taskIdFor } from './taskId.js'
 
 /** 맡기기 요청 (모양은 라우트가 계약으로 검사한 뒤) */
 export type NewTask = z.output<typeof C.NewTaskBody>
@@ -272,7 +261,7 @@ type Next = z.output<typeof C.NextBody>
 const BODY_HINT = '<!-- 결과는 머리말(result-at · conclusion · end-check · ask · issues · next · outputs · check)과 아래 두 절에 적는다. 규칙: research-workspace/docs/agent-delegated-work.md -->\n\n## 요약과 결론\n\n## 근거\n'
 
 /** 맡기기: 파일을 새로 만든다. 종결 조건이 비면 에이전트가 먼저 제안한다(state는 working, end-condition 없음) */
-export function createTask(wb: Workbench, input: NewTask, now = new Date()): Task {
+export function createTask(wb: Workbench, input: NewTask, now = new Date(), byAgent = false): Task {
   const title = input.title.replace(/\s+/g, ' ').trim()
   if (!title) throw new WorkbenchError(400, tl('제목이 필요함', 'A title is required'))
   if ([...title].length > TITLE_MAX) throw new WorkbenchError(400, tl(`제목은 ${TITLE_MAX}자까지`, `Titles are up to ${TITLE_MAX} characters`))
@@ -283,6 +272,13 @@ export function createTask(wb: Workbench, input: NewTask, now = new Date()): Tas
   const topic = one(input.topic)
   if (topic && !/^[a-z0-9][a-z0-9-]*$/.test(topic)) throw new WorkbenchError(400, tl(`주제 id가 아님: ${topic}`, `Not a topic id: ${topic}`))
   const references = (input.references ?? []).map((r) => r.trim()).filter(Boolean)
+  // 스위치(research.yaml의 task-format: 2)를 켠 저장소는 형식 2로 만든다 (명세 106 C3). 적은 글은 1절에 들어가고, 사용자가 적었으면 plan-by: user다
+  if (writesFormat2(wb)) {
+    const parts = [task, ...(one(input.endCondition) ? [`### ${tl('끝낼 조건', 'End condition')}`, one(input.endCondition)!] : []), ...(one(input.avoid) ? [`### ${tl('하지 말 것', 'Avoid')}`, one(input.avoid)!] : [])]
+    const d = draftFormat2(wb, { title, slug: one(input.slug), agent, topic, references, planBy: byAgent ? 'agent' : 'user', plan: parts.join('\n\n') }, now)
+    writeAtomic(taskPath(wb, d.id), d.content)
+    return readTask(wb, d.id)
+  }
   const fm: Record<string, unknown> = {
     title,
     ...(topic ? { topic } : {}),
@@ -309,10 +305,6 @@ function checkHash(t: Task, baseHash: string) {
   }
 }
 
-/** 앱이 뜻을 아는 머리말 칸. 그 밖의 칸은 「모르는 선택 칸」이라 쓰기 뒤에도 그대로 남아야 한다 */
-const KNOWN_KEYS = new Set(['format', 'title', 'topic', 'priority', 'agent', 'created', 'state', 'task', 'end-condition', 'references', 'avoid', 'checkpoint', 'checkpoint-at',
-  'result-at', 'conclusion', 'end-check', 'ask', 'issues', 'next', 'outputs', 'check', 'proposal', 'answers', 'judged'])
-
 const frontData = (content: string): Record<string, unknown> => {
   const m = frontMatter(content)
   return m ? rec(YAML.parseDocument(m.yaml).toJSON()) : {}
@@ -324,7 +316,8 @@ function checkUnchanged(t: Task, p: string): string {
   try { content = fs.readFileSync(p, 'utf8') } catch { throw new ConflictError(tl('그새 파일이 사라졌습니다. 다시 읽은 뒤 고치세요', 'The file disappeared in the meantime. Read it again, then edit'), '') }
   const inspection = inspectTask(t.file, content)
   if (inspection.diagnostics.length) throw readOnlyError(inspection.diagnostics)
-  if (inspection.front?.format === 2) throw format2Error()
+  // 검사한 뒤 다른 앱이 형식을 바꾼 파일을 앞 형식의 쓰기로 덮지 않는다
+  if ((inspection.front?.format === 2) !== (t.format === 2)) throw format2Error()
   const hash = hashOf(content)
   if (hash !== t.hash) throw new ConflictError(tl('그새 파일이 바뀌었습니다. 다시 읽은 뒤 고치세요', 'The file changed in the meantime. Read it again, then edit'), hash)
   return content
@@ -337,14 +330,14 @@ function checkUnchanged(t: Task, p: string): string {
  */
 export function saveTask(wb: Workbench, t: Task, build: (content: string) => string): Task {
   if (t.readOnly) throw readOnlyError(t.readOnly.errors)
-  if (t.format === 2) throw format2Error()
+  const known = t.format === 2 ? KNOWN_KEYS2 : KNOWN_KEYS
   const p = taskPath(wb, t.id)
   const content = checkUnchanged(t, p)
   const next = build(content)
   const before = frontData(content)
   const after = frontData(next)
   for (const key of Object.keys(before)) {
-    if (!KNOWN_KEYS.has(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
+    if (!known.has(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
       throw new WorkbenchError(409, tl(`머리말의 모르는 칸 ${key}을(를) 그대로 둘 수 없어 쓰지 않았습니다.`, `Did not write: the unknown front matter field ${key} could not be kept as it is.`))
     }
   }
@@ -540,9 +533,12 @@ export function reportTask(wb: Workbench, id: string, body: Report, now = new Da
  * 끝 보고(report_task)와 일지 대신 작업 탭 줄 · 카드와 STATUS에 보인다. 진행 · 멈춤인 일에만. 한 줄로 줄인다
  */
 export function checkpointTask(wb: Workbench, id: string, body: C.CheckpointBody, now = new Date()): Task {
-  const t = readWritable(wb, id)
-  checkHash(t, body.baseHash)
-  if (t.state !== 'working' && t.state !== 'paused') throw new WorkbenchError(409, tl(`진행 · 멈춤인 일에만 지금 상태를 적을 수 있음 (지금: ${t.state})`, `Only tasks in progress or blocked take a checkpoint (now: ${t.state})`))
+  const t = readTask(wb, id)
+  if (t.readOnly) throw readOnlyError(t.readOnly.errors)
+  // 형식 2도 「지금」 줄은 머리말 칸이다. 닫은 작업에는 적지 않고, baseHash는 파일 해시나 보고 해시를 받는다
+  if (t.format === 2 && t.v2?.closed) throw closedError()
+  if (!sameBase(t, body.baseHash)) checkHash(t, body.baseHash)
+  if (t.format !== 2 && t.state !== 'working' && t.state !== 'paused') throw new WorkbenchError(409, tl(`진행 · 멈춤인 일에만 지금 상태를 적을 수 있음 (지금: ${t.state})`, `Only tasks in progress or blocked take a checkpoint (now: ${t.state})`))
   const line = body.text.replace(/\s+/g, ' ').trim()
   return editFront(wb, t, (doc) => {
     doc.set('checkpoint', line)
