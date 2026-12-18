@@ -13,6 +13,11 @@ import type { RouteContext } from './context.js'
 export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   const { wbOf } = ctx
   type P = { rid: string; id: string }
+  /** 그 대화에 정해 둔 모델. 앱이 모르면(앱 밖 에이전트 · 없는 대화 · 모델을 고르지 않은 대화) 비운다: 실행 기록의 model 칸 */
+  const modelOfChat = (chat: string | undefined): string | undefined => {
+    if (!chat || !ctx.agentChats) return undefined
+    try { return ctx.agentChats.get(chat).model } catch { return undefined }
+  }
   const agentOf = (req: { headers: Record<string, unknown> }): string | undefined => { const v = req.headers['x-rw-agent']; return typeof v === 'string' && v.trim() ? v.trim() : undefined }
   /** 맡긴 일 전부 (최근에 맡긴 것부터). 보고서 본문(body)도 함께. rules = 규칙 문서 경로 (에이전트에게 줄 말에 넣는다) */
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/tasks', replies(C.TaskScan), async (req): Promise<C.TaskScan> => ({ ...scanTasks(wbOf(req.params.rid)), rules: RULES_DOC }))
@@ -47,7 +52,10 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     reportTask2(wbOf(req.params.rid), parseBody(C.Report2Body, req.body), agentOf(req)))
   /** 실행 기록 하나 덧붙이기 (MCP record_run) */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-runs', replies(C.RunReply), async (req): Promise<C.RunReply> =>
-    recordRun(wbOf(req.params.rid), parseBody(C.RunBody, req.body), agentOf(req)))
+  {
+    const body = parseBody(C.RunBody, req.body)
+    return recordRun(wbOf(req.params.rid), body, agentOf(req), new Date(), modelOfChat(body.chat))
+  })
   /** 한 작업의 실행 기록 (runs.jsonl) */
   app.get<{ Params: P }>('/api/researches/:rid/tasks/:id/runs', replies(C.TaskRuns), async (req): Promise<C.TaskRuns> => {
     const wb = wbOf(req.params.rid)

@@ -79,6 +79,28 @@ describe('C8 · read_task와 도구 목록', () => {
     expect(listed.tasks[0].state).toBeUndefined()
   })
 
+  it('도구로 보낸 level · kind · no-criterion이 파일에 남고, 틀린 값과 model은 거절한다. 앱 안 대화는 taskId를 넘겨도 대화가 적힌다', async () => {
+    const c = await connect({ chat: 'c-fields' })
+    const made = await call(c, 'report_task', { title: 'Fields', claims: { add: [{ statement: '문헌과 같다', evidence: [{ kind: 'lit', ref: 'paper-a', level: 'abstract' }] }] } })
+    expect(made.isError, made.text).toBe(false)
+    const id = fs.readdirSync(dir()).find((f) => f.endsWith('.md'))!.replace(/\.md$/, '')
+    expect(fs.readFileSync(taskFile(id), 'utf8')).toContain('level: abstract')
+    expect((await call(c, 'report_task', { claims: { add: [{ statement: 's', evidence: [{ kind: 'run', ref: 'R1', level: 'full' }] }] } })).isError).toBe(true)
+    expect((await call(c, 'report_task', { claims: { add: [{ statement: 's', evidence: [{ kind: 'lit', level: 'partial' }] }] } })).isError).toBe(true)
+    const run = { cmd: 'lake build', result: 'ok' }
+    expect((await call(c, 'record_run', { ...run, requestId: 'r1', kind: 'formal' })).text).toContain('Recorded run R1')
+    expect((await call(c, 'record_run', { ...run, requestId: 'r2', kind: 'review' })).isError).toBe(true)
+    expect((await call(c, 'record_run', { ...run, requestId: 'r3', model: 'some-model' })).isError).toBe(true)
+    const none = await call(c, 'record_run', { ...run, requestId: 'r4', taskId: id, checks: { taskId: id, runId: 'R1', result: 'match' } })
+    expect(none.isError).toBe(true)
+    expect(none.text).toContain('criterion')
+    expect((await call(c, 'record_run', { ...run, requestId: 'r5', taskId: id, checks: { taskId: id, runId: 'R1', result: 'no-criterion', diff: '같은 출력' } })).text).toContain('Recorded run R2')
+    const lines = fs.readFileSync(path.join(dir(), `${id}.runs.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>)
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toMatchObject({ id: 'R1', kind: 'formal', chat: 'c-fields' })
+    expect(lines[1]).toMatchObject({ id: 'R2', chat: 'c-fields', checks: { result: 'no-criterion', diff: '같은 출력' } })
+  })
+
   it('report_task는 판정 · 지문 · 상태 같은 모르는 칸을 조용히 버리지 않고 거절한다', async () => {
     const c = await connect({ chat: 'c-strict' })
     await call(c, 'report_task', { title: 'Strict', claims: { add: [{ statement: '주장', evidence: [] }] } })

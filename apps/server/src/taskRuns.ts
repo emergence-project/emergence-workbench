@@ -74,7 +74,8 @@ export function readRuns(wb: Workbench, taskId: string): C.TaskRuns & { lastId: 
     if (n > lastId) lastId = n
     if (raw.format !== 1) { skipped++; continue }
     // 같은 파일에 덧붙는 다른 종류의 줄(증명 검토 kind: review, 명세 110)은 실행이 아니다
-    if (raw.kind !== undefined && raw.kind !== 'run') continue
+    // 실행의 kind는 calc · formal · build이고 없으면 calc다. 모르는 kind(뒤 판이 더한 줄)도 실행으로 세지 않는다
+    if (raw.kind !== undefined && !C.RUN_KINDS.some((k) => k === raw.kind)) continue
     const parsed = C.RunRecord.safeParse(raw)
     if (!parsed.success) { skipped++; continue }
     if (seen.has(parsed.data.id)) duplicates.add(parsed.data.id)
@@ -85,7 +86,7 @@ export function readRuns(wb: Workbench, taskId: string): C.TaskRuns & { lastId: 
 }
 
 /** 같은 요청인가를 가리는 글: 에이전트가 넘긴 칸만 (서버가 채운 시각 · 커밋 · sha는 빼고) */
-const fingerprint = (b: Run) => JSON.stringify([b.cmd, b.result, b.out ?? [], b.checks ?? null, b.in ?? [], b.ext ?? [], b.compare ?? null, b.supersedes ?? null, b.lean ?? null])
+const fingerprint = (b: Run) => JSON.stringify([b.cmd, b.result, b.out ?? [], b.checks ?? null, b.in ?? [], b.ext ?? [], b.compare ?? null, b.supersedes ?? null, b.lean ?? null, ...(b.kind && b.kind !== 'calc' ? [b.kind] : [])])
 
 /** 저장소 안의 경로로 고른다. 저장소 밖 · 절대 경로는 거절한다 */
 function repoRel(wb: Workbench, raw: string, what: string): string {
@@ -133,7 +134,7 @@ function overflow(wb: Workbench, taskId: string, runId: string, name: string, te
  * 실행 기록 하나를 덧붙인다. by = 부른 에이전트 이름.
  * taskId가 있으면 그 작업에(만들지 않는다, 닫은 작업도 받는다), 없으면 지금 대화(chat)의 작업에 적고 없으면 그때 만든다.
  */
-export function recordRun(wb: Workbench, body: Run, by: string | undefined, now = new Date()): C.RunReply {
+export function recordRun(wb: Workbench, body: Run, by: string | undefined, now = new Date(), model?: string): C.RunReply {
   if (body.checks && !body.taskId) throw new WorkbenchError(400, tl('checks가 있는 실행(검산)은 taskId가 필요합니다: 검산한 실행을 어느 작업에 적을지 밝히세요.', 'A run with checks (a re-run) needs taskId: say which task the checking run is recorded on.'))
   if (!body.taskId && !body.chat) throw new WorkbenchError(400, tl('taskId가 필요합니다. 앱 밖 에이전트는 report_task로 작업을 먼저 만들고 그 taskId를 넘기세요.', 'taskId is required. An agent outside the app creates the task with report_task first and passes its taskId.'))
   const existing = body.taskId ? readTask(wb, body.taskId) : taskOfChat(wb, body.chat ?? '')
@@ -166,6 +167,8 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
   const status = commit ? gitOut(wb.repo, ['status', '--porcelain', '--', '.', `:(exclude)${path.basename(wb.root)}`]) : null
   const record = {
     format: 1, id: runId, at: stamp(now), agent: by?.trim() || 'agent', ...(body.chat ? { chat: body.chat } : {}), requestId: body.requestId,
+    // kind는 보낸 때만 적는다(없으면 calc로 읽는다). model은 앱이 아는 때만: 에이전트가 보낸 값은 계약이 받지 않는다
+    ...(body.kind ? { kind: body.kind } : {}), ...(model?.trim() ? { model: model.trim() } : {}),
     cmd: body.cmd,
     ...(big ? { resultFile: overflow(wb, taskId, runId, 'result', body.result) } : { result: body.result }),
     ...(out?.length ? { out } : {}), ...(inputs?.length ? { in: inputs } : {}), ...(body.ext?.length ? { ext: body.ext } : {}),

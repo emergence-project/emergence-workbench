@@ -50,7 +50,10 @@ export const HISTORY_BY = ['rereport', 'replaced', 'rejudge'] as const
 /** 주장 id: 서버가 C-01부터 매기고 다시 쓰지 않는다 */
 export const CLAIM_ID = /^C-\d{2,}$/
 
-export const ClaimEvidence = z.object({ kind: z.enum(EVIDENCE_KINDS), ref: z.string().optional(), note: z.string().optional() }).strict()
+/** 문헌 근거의 확인 수준: 원문 확인 · 초록만. `kind: lit`인 근거에만 적는다 (명세 102의 12/18 정함 15) */
+export const EVIDENCE_LEVELS = ['full', 'abstract'] as const
+export const ClaimEvidence = z.object({ kind: z.enum(EVIDENCE_KINDS), ref: z.string().optional(), note: z.string().optional(), level: z.enum(EVIDENCE_LEVELS).optional() }).strict()
+  .refine((e) => e.level === undefined || e.kind === 'lit', { message: 'level is only for evidence of kind lit', path: ['level'] })
 export const ClaimHistory = z.object({
   verdict: z.enum(VERDICTS), reason: z.string().optional(), at: z.string(), sentAt: z.string().optional(), endedAt: z.string(), by: z.enum(HISTORY_BY),
 }).strict()
@@ -274,12 +277,23 @@ export const Report2Reply = z.object({
   userChanged: z.array(z.enum(USER_ZONES)).optional(),
 }).strict()
 
-/** 검산한 실행: 원래 실행과 결과 셋(일치 · 불일치 · 검산 불가) · 쓴 비교 기준 · 실제 오차 */
-export const RUN_CHECK_RESULTS = ['match', 'mismatch', 'unable'] as const
-export const RunChecks = z.object({
+/**
+ * 검산한 실행: 원래 실행과 결과 넷(일치 · 불일치 · 검산 불가 · 기준 없음) · 쓴 비교 기준 · 실제 오차.
+ * 일치 · 불일치는 쓴 기준(criterion)이 있어야 하고, 기준 없이 다시 돌린 검산(no-criterion)은 차이(diff)가 있어야 한다 (명세 102의 12/18 정함 17).
+ */
+export const RUN_CHECK_RESULTS = ['match', 'mismatch', 'unable', 'no-criterion'] as const
+const RunChecksShape = z.object({
   taskId: z.string(), runId: z.string().regex(/^R\d+$/), result: z.enum(RUN_CHECK_RESULTS),
   criterion: z.string().optional(), diff: z.union([z.string(), z.number()]).optional(),
 }).strict()
+const blank = (v: string | number | undefined) => v === undefined || (typeof v === 'string' && !v.trim())
+/** 에이전트가 보내는 검산: 위의 두 규칙을 본다 */
+export const RunChecks = RunChecksShape.superRefine((c, ctx) => {
+  if ((c.result === 'match' || c.result === 'mismatch') && blank(c.criterion)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['criterion'], message: `checks.result ${c.result} needs criterion (the comparison you used). Without one, send result no-criterion with diff.` })
+  if (c.result === 'no-criterion' && blank(c.diff)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['diff'], message: 'checks.result no-criterion needs diff (the difference you saw).' })
+})
+/** 실행의 종류: 계산 · 형식 검증 · 빌드. 비면 계산으로 읽는다 (명세 102의 12/18 정함 16). 같은 파일의 검토 줄은 `kind: review`다(명세 110) */
+export const RUN_KINDS = ['calc', 'formal', 'build'] as const
 /** 원래 실행의 비교 기준: 허용 오차나 비교 방법 글 */
 export const RunCompare = z.union([z.object({ rtol: z.number().nonnegative().optional(), atol: z.number().nonnegative().optional() }).strict(), z.string().trim().min(1)])
 /** 바깥 코드: 주소@40자 커밋. 브랜치 · 태그는 받지 않는다 */
@@ -296,6 +310,8 @@ export const RunBody = z.object({
   chat: z.string().optional(),
   /** 중복 방지 키: 같은 키 같은 내용이면 앞의 id를 돌려주고, 내용이 다르면 거절한다 */
   requestId: z.string().trim().min(1).max(200),
+  /** 실행의 종류. 비우면 calc */
+  kind: z.enum(RUN_KINDS).optional(),
   title: z.string().optional(),
   slug: z.string().optional(),
   /** 저장소 맨 위에서 그대로 다시 돌리는 명령 (시드 · 인자 포함) */
@@ -315,11 +331,15 @@ const RunFile = z.object({ path: z.string(), sha: z.string(), bytes: z.number() 
 export const RunRecord = z.object({
   format: z.literal(1),
   id: z.string(), at: z.string(), agent: z.string(), chat: z.string().optional(), requestId: z.string(),
+  /** 읽은 줄에는 늘 있다: 줄에 없으면 calc */
+  kind: z.enum(RUN_KINDS).default('calc'),
+  /** 앱이 채우는 모델 id. 앱이 모르면 없다 (명세 102의 12/18 정함 18) */
+  model: z.string().optional(),
   cmd: z.string(),
   result: z.string().optional(), resultFile: RunFile.optional(),
   out: z.array(z.object({ path: z.string().optional(), output: z.string().optional(), version: z.number().optional(), sha: z.string().optional(), bytes: z.number().optional(), missing: z.boolean().optional() })).optional(),
   in: z.array(z.string()).optional(), ext: z.array(z.string()).optional(),
-  checks: RunChecks.optional(), compare: RunCompare.optional(), supersedes: z.string().optional(),
+  checks: RunChecksShape.optional(), compare: RunCompare.optional(), supersedes: z.string().optional(),
   lean: z.string().optional(), leanFile: RunFile.optional(),
   commit: z.string().optional(), dirty: z.boolean().optional(),
   env: z.object({ host: z.string(), locks: z.array(z.string()) }),

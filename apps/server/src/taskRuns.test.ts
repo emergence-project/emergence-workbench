@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
+import type { AgentRunner } from './agentChats.js'
 import { RUN_OVERFLOW_DIR } from './taskRuns.js'
 import { app, R, repo, tmp, useSampleApp } from './testkit.js'
 
@@ -137,6 +138,76 @@ describe('C7 · record_run', () => {
     expect(lines(id)).toHaveLength(2)
   })
 
+  it('checks.result: match · mismatch는 criterion이 없으면 거절하고, 기준 없이 다시 돌린 검산은 no-criterion으로 받되 diff가 없으면 거절한다', async () => {
+    const id = await task()
+    await run({ taskId: id, requestId: 'a' })
+    const base = { taskId: id, runId: 'R1' }
+    for (const checks of [{ ...base, result: 'match' }, { ...base, result: 'mismatch', diff: 0.3 }, { ...base, result: 'match', criterion: '  ' }, { ...base, result: 'no-criterion' }, { ...base, result: 'no-criterion', criterion: 'rtol 0.01' }, { ...base, result: 'no-criterion', diff: ' ' }]) {
+      const r = await run({ taskId: id, requestId: `bad-${JSON.stringify(checks)}`, checks })
+      expect(r.statusCode, JSON.stringify(checks)).toBe(400)
+    }
+    expect((await run({ taskId: id, requestId: 'x', checks: { ...base, result: 'match' } })).json().error).toContain('criterion')
+    expect(lines(id)).toHaveLength(1)
+    const ok = [{ ...base, result: 'match', criterion: 'rtol 0.01', diff: 0.002 }, { ...base, result: 'mismatch', criterion: 'rtol 0.01' }, { ...base, result: 'no-criterion', diff: '0.23 → 0.26' }, { ...base, result: 'no-criterion', diff: 0 }, { ...base, result: 'unable' }]
+    for (const [i, checks] of ok.entries()) expect((await run({ taskId: id, requestId: `ok-${i}`, checks })).statusCode, JSON.stringify(checks)).toBe(200)
+    expect(lines(id).slice(1).map((l) => l.checks)).toEqual(ok)
+    expect((await runsOf(id)).runs).toHaveLength(6)
+  })
+
+  it('kind는 calc · formal · build만 받고, 비우면 줄에 적지 않고 calc로 읽는다. 종류가 다르면 같은 requestId의 다른 내용이다', async () => {
+    const id = await task()
+    expect((await run({ taskId: id, requestId: 'a' })).statusCode).toBe(200)
+    expect((await run({ taskId: id, requestId: 'b', kind: 'formal', cmd: 'lake build', lean: '#print axioms' })).statusCode).toBe(200)
+    expect((await run({ taskId: id, requestId: 'c', kind: 'build', cmd: 'make' })).statusCode).toBe(200)
+    expect((await run({ taskId: id, requestId: 'd', kind: 'calc' })).statusCode).toBe(200)
+    for (const kind of ['review', 'run', 'proof', '']) expect((await run({ taskId: id, requestId: `bad-${kind}`, kind })).statusCode, kind).toBe(400)
+    expect(lines(id).map((l) => l.kind)).toEqual([undefined, 'formal', 'build', 'calc'])
+    expect((await runsOf(id)).runs.map((r: { kind: string }) => r.kind)).toEqual(['calc', 'formal', 'build', 'calc'])
+    // 비운 것과 calc는 같은 내용이다(다시 보내면 앞의 id). 다른 종류는 다른 내용이라 거절한다
+    expect((await run({ taskId: id, requestId: 'a', kind: 'calc' })).json()).toEqual({ taskId: id, runId: 'R1', existing: true })
+    expect((await run({ taskId: id, requestId: 'a', kind: 'build' })).statusCode).toBe(409)
+  })
+
+  it('model은 에이전트에게서 받지 않는다. 앱이 그 대화의 모델을 모르면 비운다', async () => {
+    const id = await task()
+    expect((await run({ taskId: id, requestId: 'a', model: 'some-model' })).statusCode).toBe(400)
+    expect(fs.existsSync(runsFile(id))).toBe(false)
+    // 앱 밖 에이전트(대화 없음)와 앱이 모르는 대화
+    expect((await run({ taskId: id, requestId: 'b' })).statusCode).toBe(200)
+    expect((await run({ taskId: id, requestId: 'c', chat: 'no-such-chat' })).statusCode).toBe(200)
+    expect(lines(id).map((l) => 'model' in l)).toEqual([false, false])
+    expect((await runsOf(id)).runs.map((r: { model?: string }) => r.model)).toEqual([undefined, undefined])
+  })
+
+  it('앱 안 대화의 실행에는 앱이 그 대화에 정해 둔 모델을 적는다 (원래 실행 · 검산 모두)', async () => {
+    const top = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-run-model-'))
+    const dir2 = path.join(top, 'repo')
+    fs.mkdirSync(path.join(dir2, 'workbench'), { recursive: true }); fs.mkdirSync(path.join(dir2, '.git'))
+    fs.writeFileSync(path.join(dir2, 'workbench/research.yaml'), 'title: Sample\ntask-format: 2\n')
+    const quiet: AgentRunner = async function* () { yield { type: 'result', ok: true, cost: 0 } }
+    const own = buildApp({ configDir: path.join(top, 'config'), agentRunner: quiet })
+    try {
+      const rid = (await own.inject({ method: 'POST', url: '/api/researches', payload: { path: dir2 } })).json().id as string
+      const chatOf = async (model?: string) => {
+        const made = await own.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid, text: 'x' } })
+        expect(made.statusCode, made.body).toBe(200)
+        const chat = made.json().chat.id as string
+        if (model) expect((await own.inject({ method: 'POST', url: `/api/agent-chats/${chat}/settings`, payload: { model } })).statusCode).toBe(200)
+        return { chat, model: (await own.inject({ method: 'GET', url: `/api/agent-chats/${chat}` })).json().chat.model as string | undefined }
+      }
+      const send = (payload: Record<string, unknown>) => own.inject({ method: 'POST', url: `/api/researches/${rid}/task-runs`, headers: AGENT, payload: { cmd: 'python run.py', result: 'eta = 0.23', ...payload } })
+      const a = await chatOf('sonnet'); const b = await chatOf('haiku')
+      expect(a.model).toBeTruthy(); expect(b.model).toBeTruthy(); expect(a.model).not.toBe(b.model)
+      const first = await send({ chat: a.chat, title: 'Model task', requestId: 'r1' })
+      expect(first.statusCode, first.body).toBe(200)
+      const taskId = first.json().taskId as string
+      // 검산: 다른 대화가 taskId를 넘겨 같은 작업에 적는다
+      expect((await send({ chat: b.chat, taskId, requestId: 'r2', checks: { taskId, runId: 'R1', result: 'no-criterion', diff: '0.23 → 0.23' } })).statusCode).toBe(200)
+      const read = (await own.inject({ method: 'GET', url: `/api/researches/${rid}/tasks/${taskId}/runs` })).json()
+      expect(read.runs.map((r: { model?: string; chat?: string }) => [r.chat, r.model])).toEqual([[a.chat, a.model], [b.chat, b.model]])
+    } finally { await own.close(); fs.rmSync(top, { recursive: true, force: true }) }
+  })
+
   it('taskId가 있으면 그 작업에 덧붙이고 작업을 만들지 않는다 (담당 대화가 아니어도 받는다). 없는 작업은 거절한다', async () => {
     const id = (await post('/task-reports', { chat: 'c-owner', title: 'Owner', summary: 's' })).json().taskId
     expect((await run({ taskId: id, chat: 'c-other', requestId: 'x' })).json().taskId).toBe(id)
@@ -200,7 +271,7 @@ describe('C7 · record_run', () => {
     const id = await task()
     await run({ taskId: id, requestId: 'a' })
     const [r1] = lines(id)
-    fs.appendFileSync(runsFile(id), [JSON.stringify({ ...r1, requestId: 'other-mac' }), JSON.stringify({ format: 2, id: 'R5', cmd: 'new' }), '{ not json', JSON.stringify({ format: 1, kind: 'review', id: 'R6', at: 'x' })].join('\n') + '\n')
+    fs.appendFileSync(runsFile(id), [JSON.stringify({ ...r1, requestId: 'other-mac' }), JSON.stringify({ format: 2, id: 'R5', cmd: 'new' }), '{ not json', JSON.stringify({ format: 1, kind: 'review', id: 'R6', at: 'x' }), JSON.stringify({ ...r1, kind: 'later-kind', id: 'R6', requestId: 'later' })].join('\n') + '\n')
     const read = await runsOf(id)
     expect(read.runs.map((r: { id: string }) => r.id)).toEqual(['R1', 'R1'])
     expect(read.duplicates).toEqual(['R1'])

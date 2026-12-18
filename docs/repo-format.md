@@ -449,7 +449,7 @@ workbench/notes/
 | `task`, `end-condition`, `avoid`, `conclusion`, `issues`, `judged`, `state`, `check`, `end-check`, `ask`, `answers`, `proposal` | 형식 2에서 본문 · 주장으로 옮겼거나 없앤 칸. 파일에 있어도 읽지 않고 그대로 둔다 |
 
 - **주장 하나.** `{id, statement, evidence, condition?, negative?, question?, from?, verdict?, reason?, judged-at?, sent-at?, mark?, history?, replaced-by?}`.
-  - `id`는 `C-01` 꼴이고 한 작업 안에서 겹치지 않는다. `statement`는 필수다. `evidence`는 필수인 목록이고 비어도 된다.
+  - `id`는 `C-01` 꼴이고 한 작업 안에서 겹치지 않는다. `statement`는 필수다. `evidence`는 필수인 목록이고 비어도 된다. 근거 하나는 `{kind, ref?, note?, level?}`다. `level`은 문헌 근거의 확인 수준(`full` 원문 확인 · `abstract` 초록만)이고 `kind: lit`에만 적는다. 다른 근거의 `level`과 모르는 값은 오류다(2026-12-18~).
   - 근거 하나는 `{kind, ref?, note?}`이고 `kind`는 `run`(계산, `ref` = 실행 id) · `lit`(문헌) · `reason`(추론) · `user`(사용자 판단) 넷뿐이다. 다른 값은 오류다.
   - `negative`는 `true` · `false`이고 뜻은 「안 됨」(부정 결과) 하나다.
   - `verdict`는 `approve` · `send-back` · `pause` · `discard`. `from`은 `{chat, turn?}`. `mark`는 `{version, at?, items: [...]}`(판정 때의 지문, 명세 107이 적는다).
@@ -467,9 +467,10 @@ workbench/notes/
   - 닫은 작업(`closed`)의 보고는 409 「사용자가 닫음」이다.
   - 응답: `{taskId, hash, claimIds[], userChanged?}`.
 - **실행 기록 (`workbench/tasks/<id>.runs.jsonl`, `POST /api/researches/:rid/task-runs`, MCP `record_run`).** 한 줄이 실행 하나인 JSON이다. 덧붙이기만 한다: 있는 줄을 고치거나 지우지 않는다. 작업 목록은 `.md`만 읽는다.
-  - 에이전트가 넘기는 칸: `requestId`(필수) · `cmd` · `result` · `out?[]` · `checks?{taskId, runId, result: match|mismatch|unable, criterion?, diff?}` · `in?[]` · `ext?[]`(`주소@40자 커밋`만) · `compare?`(`{rtol?, atol?}` 또는 글) · `supersedes?` · `lean?`. 작업을 고르는 칸: `taskId?` · `chat?` · `title?` · `slug?`.
-  - 서버가 채우는 칸: `format: 1` · `id`(`R1`…, 그 파일의 모든 줄 뒤 번호) · `at` · `agent` · `chat` · `commit` · `dirty`(워크벤치 폴더 밖에 커밋 안 한 변경이 있는가) · `env{host, locks[경로#sha]}` · `out`의 칸(`{path, sha, bytes}` 또는 작업물이면 `{output, version, sha, bytes}`, 없는 파일은 `missing: true`) · `in`의 `경로#sha` · `fingerprint`(넘긴 칸의 해시).
+  - 에이전트가 넘기는 칸: `requestId`(필수) · `cmd` · `result` · `out?[]` · `kind?`(`calc` · `formal` · `build`, 비우면 줄에 적지 않고 `calc`로 읽는다) · `checks?{taskId, runId, result: match|mismatch|unable|no-criterion, criterion?, diff?}`(`match` · `mismatch`는 `criterion`이 필수, 기준 없이 다시 돌린 검산 `no-criterion`은 `diff`가 필수) · `in?[]` · `ext?[]`(`주소@40자 커밋`만) · `compare?`(`{rtol?, atol?}` 또는 글) · `supersedes?` · `lean?`. 작업을 고르는 칸: `taskId?` · `chat?` · `title?` · `slug?`.
+  - 서버가 채우는 칸: `format: 1` · `id`(`R1`…, 그 파일의 모든 줄 뒤 번호) · `at` · `agent` · `model`(앱이 그 대화에 정해 둔 모델, 모르면 없다. 에이전트가 보낸 값은 받지 않는다) · `chat` · `commit` · `dirty`(워크벤치 폴더 밖에 커밋 안 한 변경이 있는가) · `env{host, locks[경로#sha]}` · `out`의 칸(`{path, sha, bytes}` 또는 작업물이면 `{output, version, sha, bytes}`, 없는 파일은 `missing: true`) · `in`의 `경로#sha` · `fingerprint`(넘긴 칸의 해시).
   - 같은 `requestId`에 같은 내용이면 앞의 `id`를 돌려주고(`existing: true`) 줄을 더하지 않는다. 내용이 다르면 409다.
+  - 줄의 `kind`가 `calc` · `formal` · `build`가 아니면 실행으로 읽지 않는다(검토 줄 `kind: review`, 뒤 판이 더한 종류).
   - `result`가 1,000자를 넘거나 `lean`이 16KiB를 넘으면 원문을 `data-space/task-runs/<작업 id>/<실행 id>-result.txt` · `-lean.txt`에 두고 줄에는 `resultFile` · `leanFile`(`{path, sha, bytes}`)만 적는다.
   - `taskId`가 있으면 그 작업에 덧붙이고 작업을 만들지 않는다. 없으면 `chat`의 작업에 적고, 없으면 그때 만든다. `checks`가 있으면 `taskId`가 필수다. 닫은 작업에도 덧붙인다. 옛 형식 · 읽기 전용 작업에는 적지 않는다.
   - 읽을 때(`GET …/tasks/:id/runs`): `format`이 `1`이 아닌 줄과 깨진 줄은 건너뛰고 수(`skipped`)만 센다. `kind`가 있고 `run`이 아닌 줄(증명 검토, 명세 110)은 실행으로 읽지 않는다. 두 기기가 같은 `id`를 만들었으면 `duplicates`로 알린다.

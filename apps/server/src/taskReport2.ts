@@ -72,7 +72,7 @@ function lowerVerdict(claim: Rec, by: 'rereport' | 'replaced', at: string): void
   for (const key of ['verdict', 'reason', 'judged-at', 'sent-at', 'mark']) delete claim[key]
 }
 
-const evidenceOut = (e: z.output<typeof C.ClaimEvidence>): Rec => ({ kind: e.kind, ...(e.ref?.trim() ? { ref: e.ref.trim() } : {}), ...(e.note?.trim() ? { note: e.note.trim() } : {}) })
+const evidenceOut = (e: z.output<typeof C.ClaimEvidence>): Rec => ({ kind: e.kind, ...(e.ref?.trim() ? { ref: e.ref.trim() } : {}), ...(e.note?.trim() ? { note: e.note.trim() } : {}), ...(e.level ? { level: e.level } : {}) })
 const setText = (claim: Rec, key: string, v: string | undefined) => { if (v === undefined) return; if (v.trim()) claim[key] = v.trim(); else delete claim[key] }
 
 /**
