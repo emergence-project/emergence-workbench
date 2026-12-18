@@ -103,7 +103,7 @@ export function registerTaskTools(server: McpServer, o: {
 
   // 한 도구가 두 계약을 받는다 (명세 102 절 11의 Parallel Change): kind가 있으면 옛 형식 작업의 보고, 없으면 형식 2의 보고.
   // 입력을 strict로 받는다: 판정 · 지문 · from · plan-by · 상태 같은 모르는 칸을 조용히 버리지 않고 거절한다
-  const evidence = z.object({ kind: z.enum(C.EVIDENCE_KINDS), ref: z.string().optional(), note: z.string().optional() }).strict()
+  const evidence = z.object({ kind: z.enum(C.EVIDENCE_KINDS), ref: z.string().optional(), note: z.string().optional(), level: z.enum(C.EVIDENCE_LEVELS).optional().describe('Only with kind lit: full = you read the full text, abstract = the abstract only') }).strict()
   const claimId = z.string().regex(C.CLAIM_ID)
   server.registerTool('report_task', {
     title: 'Report on a delegated task',
@@ -176,12 +176,14 @@ export function registerTaskTools(server: McpServer, o: {
       + 'You pass cmd (the command that reruns it from the repository root, with seed and arguments), result (one line; over 1,000 characters is stored as a file under data-space/), out (files or output ids it made), and when needed in (input files), ext (outside code as address@40-character commit; a branch or tag is refused), compare (how a re-run should be compared: rtol · atol or a sentence), lean (output of a formal check; over 16 KiB is stored as a file). '
       + 'The server fills the run id (R1…), time, agent, conversation, commit and dirty (uncommitted code), the environment (OS, lock files) and the version or sha of each out. '
       + 'requestId is required: make one id per run (e.g. a UUID) and reuse it when you retry the same call; the same id with the same content returns the first run id, and with different content is refused. '
-      + 'A wrong run is never erased: record the corrected run with supersedes. checks marks a re-run of another run ({ taskId, runId, result: match | mismatch | unable, criterion, diff }) and then taskId is required. '
+      + 'A wrong run is never erased: record the corrected run with supersedes. checks marks a re-run of another run ({ taskId, runId, result: match | mismatch | unable | no-criterion, criterion, diff }) and then taskId is required: match and mismatch need criterion (the comparison you used); a re-run with no criterion to compare by is no-criterion and needs diff. '
+      + 'kind says what the run is: calc (default), formal (a formal check) or build. The model is filled by the app; do not pass it. '
       + 'Inside the app omit taskId to use this conversation\'s task (created if missing: pass title, and slug when the title is Korean). Accepted on a task the user closed. Literature searches are not runs: write them in section 3.',
     inputSchema: z.object({
       project,
       taskId: z.string().optional().describe('Task id. Omit inside the app (this conversation\'s task). Required with checks and outside the app'),
       requestId: z.string().describe('Idempotency key: one per run, the same on a retry'),
+      kind: z.enum(C.RUN_KINDS).optional().describe('calc (default), formal or build'),
       title: z.string().optional().describe('Task name, read only when the task is created'),
       slug: z.string().max(60).optional().describe('English words for the file name, read only when the task is created'),
       cmd: z.string().describe('Command that reruns it from the repository root, with seed and arguments'),
@@ -196,7 +198,7 @@ export function registerTaskTools(server: McpServer, o: {
     }).strict(),
     annotations: appends,
   }, async ({ project: rid, ...body }) => {
-    const r = await write(`/api/researches/${enc(rid)}/task-runs`, { ...body, ...(!body.taskId && taskChat ? { chat: taskChat } : {}) })
+    const r = await write(`/api/researches/${enc(rid)}/task-runs`, { ...body, ...(taskChat ? { chat: taskChat } : {}) })
     if (!r.ok) return r.error
     const done = C.RunReply.parse(r.body)
     return text(`${done.existing ? 'Already recorded' : 'Recorded'} run ${done.runId} on ${done.taskId}. Cite it in a claim as evidence { kind: "run", ref: "${done.runId}" }.`)

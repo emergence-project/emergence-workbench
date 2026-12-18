@@ -20,7 +20,7 @@
 //   ## 5. 사용자 의견                  (사용자 구역)
 import { legacyStateOf, taskStatus } from '@rw/core'
 import * as C from '@rw/core/contract/tasks'
-import { CLAIM_ID, CLOSED_KINDS, EVIDENCE_KINDS, HISTORY_BY, PLAN_BY, VERDICTS } from '@rw/core/contract/tasks'
+import { CLAIM_ID, CLOSED_KINDS, EVIDENCE_KINDS, EVIDENCE_LEVELS, HISTORY_BY, PLAN_BY, VERDICTS } from '@rw/core/contract/tasks'
 import type { Claim, Task, TaskSections } from '@rw/core/contract/tasks'
 
 const ClosedSchema = C.TaskV2.shape.closed.unwrap()
@@ -88,7 +88,8 @@ export function readSections(body: string): { sections?: TaskSections; error?: s
   return { sections: { plan: text(1), summary: text(2), process: text(3), issues: text(4), opinion: text(5) } }
 }
 
-const evidenceOk = (v: unknown) => isRec(v) && oneOf(v.kind, EVIDENCE_KINDS) && optText(v, 'ref') && optText(v, 'note')
+/** level(확인 수준)은 문헌 근거에만, 아는 값만. 모르는 값을 버리고 읽으면 뒤 판이 더한 수준을 「수준 없음」으로 보이게 된다 */
+const evidenceOk = (v: unknown) => isRec(v) && oneOf(v.kind, EVIDENCE_KINDS) && optText(v, 'ref') && optText(v, 'note') && (v.level === undefined || (v.kind === 'lit' && oneOf(v.level, EVIDENCE_LEVELS)))
 const historyOk = (v: unknown) => isRec(v) && oneOf(v.verdict, VERDICTS) && optText(v, 'reason') && isText(v.at) && optText(v, 'sent-at') && isText(v['ended-at']) && oneOf(v.by, HISTORY_BY)
 const markOk = (v: unknown) => isRec(v) && typeof v.version === 'number' && optText(v, 'at') && Array.isArray(v.items) && v.items.every(isRec)
 const fromOk = (v: unknown) => isRec(v) && isText(v.chat) && (v.turn === undefined || (Number.isInteger(v.turn) && Number(v.turn) >= 0))
@@ -100,7 +101,7 @@ function claimProblem(v: unknown): string | null {
   const where = v.id
   if (!isText(v.statement)) return tl(`${where}: statement(주장 문장)가 필요합니다.`, `${where}: statement is required.`)
   if (!Array.isArray(v.evidence)) return tl(`${where}: evidence는 목록이어야 합니다(비어도 됩니다).`, `${where}: evidence must be a list (it may be empty).`)
-  if (!v.evidence.every(evidenceOk)) return tl(`${where}: 근거는 { kind, ref, note }이고 kind는 ${EVIDENCE_KINDS.join(' · ')} 중 하나입니다.`, `${where}: evidence is { kind, ref, note } and kind is one of ${EVIDENCE_KINDS.join(' · ')}.`)
+  if (!v.evidence.every(evidenceOk)) return tl(`${where}: 근거는 { kind, ref, note, level }이고 kind는 ${EVIDENCE_KINDS.join(' · ')} 중 하나입니다. level은 kind가 lit일 때만 적고 ${EVIDENCE_LEVELS.join(' · ')} 중 하나입니다.`, `${where}: evidence is { kind, ref, note, level } and kind is one of ${EVIDENCE_KINDS.join(' · ')}. level goes only with kind lit and is one of ${EVIDENCE_LEVELS.join(' · ')}.`)
   for (const key of ['condition', 'question', 'reason', 'judged-at', 'sent-at', 'replaced-by']) if (!optText(v, key)) return tl(`${where}: ${key}는 글로 적어야 합니다.`, `${where}: ${key} must be text.`)
   if (v.negative !== undefined && typeof v.negative !== 'boolean') return tl(`${where}: negative는 true · false입니다.`, `${where}: negative is true or false.`)
   if (v.verdict !== undefined && v.verdict !== null && !oneOf(v.verdict, VERDICTS)) return tl(`${where}: verdict는 ${VERDICTS.join(' · ')} 중 하나입니다.`, `${where}: verdict is one of ${VERDICTS.join(' · ')}.`)
@@ -189,7 +190,7 @@ const texts = (v: unknown) => (Array.isArray(v) ? v.map(str).filter((s) => s !==
 const claimOf = (v: Rec): Claim => C.Claim.parse(prune({
   id: v.id,
   statement: str(v.statement),
-  evidence: recs(v.evidence).map((e) => ({ kind: e.kind, ref: str(e.ref), note: str(e.note) })),
+  evidence: recs(v.evidence).map((e) => prune({ kind: e.kind, ref: str(e.ref), note: str(e.note), level: str(e.level) })),
   condition: str(v.condition),
   negative: v.negative === true ? true : undefined,
   question: str(v.question),

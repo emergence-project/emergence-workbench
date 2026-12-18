@@ -157,6 +157,29 @@ describe('C4 · 보고는 보낸 칸만 고친다', () => {
     expect(t.v2.sections.summary).toBe('지수가 문헌과 같다.')
   })
 
+  it('근거의 level은 문헌 근거에만 받는다: 받은 값은 파일과 읽기에 남고, 다른 근거의 level과 모르는 값은 거절하며 아무것도 쓰지 않는다', async () => {
+    const r = await report({ title: 'Levels', claims: { add: [{ statement: '문헌과 같다', evidence: [{ kind: 'lit', ref: 'paper-a', level: 'full' }, { kind: 'lit', ref: 'paper-b', level: 'abstract' }, { kind: 'lit', ref: 'paper-c' }] }] } })
+    expect(r.statusCode).toBe(200)
+    const id = r.json().taskId as string
+    expect((await read(id)).v2.claims[0].evidence).toEqual([{ kind: 'lit', ref: 'paper-a', level: 'full' }, { kind: 'lit', ref: 'paper-b', level: 'abstract' }, { kind: 'lit', ref: 'paper-c' }])
+    expect(text(id)).toContain('level: full')
+    const before = text(id)
+    for (const evidence of [[{ kind: 'run', ref: 'R1', level: 'full' }], [{ kind: 'reason', level: 'abstract' }], [{ kind: 'lit', level: 'partial' }], [{ kind: 'lit', level: '' }]]) {
+      expect((await report({ taskId: id, summary: '함께 보낸 결론', claims: { add: [{ statement: 's', evidence }] } })).statusCode, JSON.stringify(evidence)).toBe(400)
+      expect((await report({ taskId: id, claims: { update: [{ id: 'C-01', evidence }] } })).statusCode, JSON.stringify(evidence)).toBe(400)
+    }
+    expect(text(id)).toBe(before)
+    // 다른 주장을 고치거나 더해도 level이 남고, 그 주장의 근거를 다시 보내면 보낸 대로 바뀐다. level이 바뀌면 보고 해시가 바뀐다
+    const hash = (await read(id)).v2.reportHash as string
+    const second = await report({ taskId: id, baseHash: hash, claims: { add: [{ statement: '둘', evidence: [] }], update: [{ id: 'C-01', statement: '문헌 두 편과 같다' }] } })
+    expect(second.statusCode, second.body).toBe(200)
+    expect((await read(id)).v2.claims[0].evidence[0]).toEqual({ kind: 'lit', ref: 'paper-a', level: 'full' })
+    expect((await report({ taskId: id, baseHash: second.json().hash, claims: { update: [{ id: 'C-01', evidence: [{ kind: 'lit', ref: 'paper-a', level: 'abstract' }] }] } })).statusCode).toBe(200)
+    const after = await read(id)
+    expect(after.v2.claims[0].evidence).toEqual([{ kind: 'lit', ref: 'paper-a', level: 'abstract' }])
+    expect(after.v2.reportHash.split('.')[0]).not.toBe(String(second.json().hash).split('.')[0])
+  })
+
   it('주장 id는 서버가 C-01부터 매기고 응답에 차례대로 돌려준다', async () => {
     const r = await report({ title: 'Ids', claims: { add: [{ statement: '하나', evidence: [] }, { statement: '둘', evidence: [{ kind: 'lit', ref: 'paper-a', note: 'p.3' }] }] } })
     expect(r.json().claimIds).toEqual(['C-01', 'C-02'])

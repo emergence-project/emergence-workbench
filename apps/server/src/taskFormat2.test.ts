@@ -196,6 +196,18 @@ describe('C1: 근거 kind와 주장의 모양', () => {
     expect(t.readOnly).toBeUndefined()
     expect(t.v2!.claims[0]!.evidence).toEqual([{ kind }])
   })
+  it('문헌 근거의 확인 수준 level(full · abstract)을 읽는다', async () => {
+    write('2026-12-18-level', small('claims:\n  - { id: C-01, statement: 하나, evidence: [{ kind: lit, ref: paper-a, level: full }, { kind: lit, ref: paper-b, level: abstract }, { kind: lit, ref: paper-c }] }\n'))
+    const t = await get('2026-12-18-level')
+    expect(t.readOnly).toBeUndefined()
+    expect(t.v2!.claims[0]!.evidence).toEqual([{ kind: 'lit', ref: 'paper-a', level: 'full' }, { kind: 'lit', ref: 'paper-b', level: 'abstract' }, { kind: 'lit', ref: 'paper-c' }])
+  })
+  it.each(['{ kind: lit, level: partial }', '{ kind: lit, level: 3 }', '{ kind: run, ref: R1, level: full }'])('모르는 level 값이나 문헌이 아닌 근거의 level(%s)은 오류다', async (evidence) => {
+    write('2026-12-18-level', small(`claims:\n  - { id: C-01, statement: 하나, evidence: [${evidence}] }\n`))
+    const t = await get('2026-12-18-level')
+    expect(t.readOnly?.reason).toBe('invalid')
+    expect(t.readOnly?.errors).toEqual([expect.objectContaining({ code: 'schema', message: expect.stringContaining('full · abstract') })])
+  })
   it.each(['computation', '계산', 'file', ''])('근거 kind가 넷 밖의 값(%s)이면 오류다: 읽기 전용이 되고 오류 위치가 보인다', async (kind) => {
     write('2026-12-18-kind', small(`claims:\n  - { id: C-01, statement: 하나, evidence: [{ kind: "${kind}" }] }\n`))
     const t = await get('2026-12-18-kind')
