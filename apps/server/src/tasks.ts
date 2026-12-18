@@ -7,6 +7,7 @@ import { hashOf, isBackupCopy, localDate, localTime, writeAtomic } from './fsuti
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 import { inspectTask, TASK_ID as ID, type TaskDiagnostic, type TaskInspection } from './taskValidation.js'
 import { t as tl } from './i18n.js'
+import { format2Error, taskFromFormat2 } from './taskFormat2.js'
 import type { z } from 'zod'
 import * as C from '@rw/core/contract/tasks'
 import type { Task, TaskAnswer, TaskAsk, TaskIssue, TaskJudgment, TaskNext, TaskState, Verdict } from '@rw/core/contract/tasks'
@@ -47,7 +48,7 @@ import type { Task, TaskAnswer, TaskAsk, TaskIssue, TaskJudgment, TaskNext, Task
  *   answers: [{ n: 1, answer: 예, note: .., at: 2026-10-07 10:00 }]
  *   judged: [{ at: 2026-10-07 10:05, verdict: send-back, note: .., seconds: 240 }]
  *   ---
- *   (format 칸은 없다. format이 있고 1이 아니면 모르는 형식이라 읽기 전용이다, 명세 105)
+ *   (옛 형식은 format 칸이 없다. format: 2는 형식 2다(taskFormat2.ts). 그 밖의 값은 모르는 형식이라 읽기 전용이다, 명세 105)
  *   ## 요약과 결론
  *   (쉬운 말 풀이)
  *   ## 근거
@@ -145,6 +146,7 @@ function readOnlyTask(id: string, file: string, content: string, mtime: number, 
 function taskFromInspection(id: string, file: string, content: string, mtime: number, inspection: TaskInspection): Task {
   if (inspection.diagnostics.length || !inspection.front) return readOnlyTask(id, file, content, mtime, inspection)
   const fm = inspection.front
+  if (fm.format === 2) return taskFromFormat2({ id, file, hash: hashOf(content), mtime }, fm, content.slice(inspection.bodyStart))
   const title = text(fm.title)!
   const state = fm.state as TaskState
   const ec = text(fm['end-check'])
@@ -238,10 +240,11 @@ const readOnlyError = (errors: readonly TaskDiagnostic[]) => new WorkbenchError(
   ...errors.map((d) => `${d.file}:${d.line} — ${d.message}`),
 ].join('\n'))
 
-/** 모든 쓰기 길의 첫 검사 (명세 105): 읽기 전용 작업이면 해시를 보기 전에 거절한다 */
+/** 모든 쓰기 길의 첫 검사 (명세 105): 읽기 전용 작업이면 해시를 보기 전에 거절한다. 형식 2 작업도 옛 쓰기 길로는 거절한다 */
 function readWritable(wb: Workbench, id: string): Task {
   const t = readTask(wb, id)
   if (t.readOnly) throw readOnlyError(t.readOnly.errors)
+  if (t.format === 2) throw format2Error()
   return t
 }
 
@@ -319,8 +322,9 @@ const frontData = (content: string): Record<string, unknown> => {
 function checkUnchanged(t: Task, p: string): string {
   let content: string
   try { content = fs.readFileSync(p, 'utf8') } catch { throw new ConflictError(tl('그새 파일이 사라졌습니다. 다시 읽은 뒤 고치세요', 'The file disappeared in the meantime. Read it again, then edit'), '') }
-  const diagnostics = inspectTask(t.file, content).diagnostics
-  if (diagnostics.length) throw readOnlyError(diagnostics)
+  const inspection = inspectTask(t.file, content)
+  if (inspection.diagnostics.length) throw readOnlyError(inspection.diagnostics)
+  if (inspection.front?.format === 2) throw format2Error()
   const hash = hashOf(content)
   if (hash !== t.hash) throw new ConflictError(tl('그새 파일이 바뀌었습니다. 다시 읽은 뒤 고치세요', 'The file changed in the meantime. Read it again, then edit'), hash)
   return content
@@ -333,6 +337,7 @@ function checkUnchanged(t: Task, p: string): string {
  */
 export function saveTask(wb: Workbench, t: Task, build: (content: string) => string): Task {
   if (t.readOnly) throw readOnlyError(t.readOnly.errors)
+  if (t.format === 2) throw format2Error()
   const p = taskPath(wb, t.id)
   const content = checkUnchanged(t, p)
   const next = build(content)
@@ -562,7 +567,7 @@ export function statusSection(wb: Workbench): string[] {
   const rank = (t: Task) => t.priority ?? 2
   for (const t of [...open].sort((a, b) => rank(a) - rank(b))) {
     const last = t.judged[t.judged.length - 1]
-    const todo = t.state === 'working' && !t.endCondition ? '종결 조건부터 제안' : t.state === 'working' && last?.verdict === 'send-back' ? `수정 요청: ${last.note ?? ''}` : ''
+      const todo = t.format === 2 ? '' : t.state === 'working' && !t.endCondition ? '종결 조건부터 제안' : t.state === 'working' && last?.verdict === 'send-back' ? `수정 요청: ${last.note ?? ''}` : ''
     out.push(`- \`${t.file}\` · ${label[t.state]}${t.priority ? ` · 우선 ${t.priority}` : ''} · ${t.title}${t.agent ? ` · ${t.agent}` : ''}${todo ? ` — ${todo}` : ''}`)
     const answered = t.answers.length ? t.answers.map((a) => `${a.n}번 ${a.answer}${a.note ? ` (${a.note})` : ''}`).join(', ') : ''
     if (answered) out.push(`  - 사용자 답: ${answered}`)
