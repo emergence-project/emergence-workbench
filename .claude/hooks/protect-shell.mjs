@@ -586,12 +586,14 @@ const MANAGED = '/Library/Application Support/ClaudeCode/managed-settings.json'
  * - 저장소 설정이 켜 두어야 한다. 다른 설정 파일(로컬 · 워크트리 · 사용자 · 관리)이 끄거나 읽히지 않으면 꺼진 것으로 본다.
  *   `/sandbox`로 끄면 settings.local.json에 적힌다. 명령줄 `--settings`로 끈 것은 알 수 없다.
  * - seen: 읽은 다른 설정 파일들을 담아 준다 (그 파일들의 제외 목록도 합쳐 보려고).
+ * @param {any} settings
+ * @param {{ root: string, cwd?: string, home?: string, platform?: string, managed?: string, seen?: any[] }} o
  */
-export function sandboxOn(settings, { root, cwd = root, home = os.homedir(), platform = process.platform, managed = MANAGED, seen = [] } = {}) {
+export function sandboxOn(settings, { root, cwd = root, home = os.homedir(), platform = process.platform, managed = MANAGED, seen = [] }) {
   if (platform !== 'darwin' || settings?.sandbox?.enabled !== true) return false
   const files = [path.join(root, '.claude/settings.local.json'), path.join(home, '.claude/settings.json'), path.join(home, '.claude/settings.local.json'), managed]
   const m = /^\.claude\/worktrees\/([^/]+)(\/|$)/.exec(path.relative(root, cwd).split(path.sep).join('/'))
-  if (m) for (const name of ['settings.json', 'settings.local.json']) files.push(path.join(root, '.claude/worktrees', m[1], '.claude', name))
+  if (m) for (const name of ['settings.json', 'settings.local.json']) files.push(path.join(root, '.claude/worktrees', m[1] ?? '', '.claude', name))
   for (const file of files) {
     let text
     try { text = fs.readFileSync(file, 'utf8') } catch (e) { if (e?.code === 'ENOENT' || e?.code === 'ENOTDIR') continue; return false }
@@ -623,13 +625,18 @@ export function leavesSandbox(toolInput, excluded) {
   })
 }
 
-/** 훅 입력(JSON) → 훅 출력(JSON) 또는 null(그대로 진행). sandbox: 샌드박스가 켜졌는지 (시험이 정한다. 없으면 설정 파일에서 읽는다) */
+/**
+ * 훅 입력(JSON) → 훅 출력(JSON) 또는 null(그대로 진행). sandbox: 샌드박스가 켜졌는지 (시험이 정한다. 없으면 설정 파일에서 읽는다)
+ * @param {any} input
+ * @param {{ root?: string, home?: string, sandbox?: boolean }} [o]
+ */
 export function decide(input, { root = process.env.CLAUDE_PROJECT_DIR || path.resolve(HERE, '../..'), home = os.homedir(), sandbox } = {}) {
   if (input?.tool_name !== 'Bash') return null
   const command = String(input.tool_input?.command ?? '')
   const settings = JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8'))
   // 샌드박스 안에서 도는 명령: 보호 경로 쓰기는 운영체제가 막는다. 묻지 않는다
   // 제외 목록은 설정 파일마다의 것을 합쳐 본다 (Claude Code가 목록을 합친다)
+  /** @type {any[]} */
   const seen = []
   const on = sandbox ?? sandboxOn(settings, { root, cwd: input.cwd ? path.resolve(input.cwd) : root, home, seen })
   const excluded = [settings, ...seen].flatMap((s) => (Array.isArray(s?.sandbox?.excludedCommands) ? s.sandbox.excludedCommands : []))
