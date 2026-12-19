@@ -23,6 +23,20 @@ test('보호 경로는 묻기 규칙에서 읽는다 (목록은 하나)', () => 
   assert.equal(paths.length, settings.permissions.ask.length)
 })
 
+test('샌드박스의 쓰기 금지 목록은 묻기 규칙의 보호 경로와 같다 (명세 117)', () => {
+  // 정본은 묻기 규칙이다. 셸 샌드박스는 묻기 규칙을 읽지 않아(문서에 없다) denyWrite에 따라 적는다. 둘이 어긋나면 셸만 지나가는 보호 경로가 생긴다
+  const sandbox = settings.sandbox
+  assert.equal(sandbox?.enabled, true, 'sandbox.enabled가 true여야 합니다')
+  const deny = sandbox.filesystem?.denyWrite ?? []
+  assert.equal(new Set(deny).size, deny.length, 'denyWrite에 겹친 경로가 있습니다')
+  assert.deepEqual([...deny].sort(), [...paths].sort())
+  // 보호 경로를 쓰기 허용에 넣으면 안 된다 (denyWrite가 이기지만, 목록이 어긋난 표시다)
+  for (const p of sandbox.filesystem?.allowWrite ?? []) assert.ok(!paths.some((q) => p === q || p.startsWith(`${q}/`)), `allowWrite의 ${p}는 보호 경로입니다`)
+  // 샌드박스 밖으로 나가는 명령은 정한 것뿐이다 (명세 117 빈칸 1 · 2, 12/19 고침). 더하려면 이 줄과 명세를 함께 고친다
+  // pnpm shots · pnpm test:browser: 헤드리스 크롬이 샌드박스 안에서 뜨지 못한다 (SIGTRAP)
+  assert.deepEqual([...(sandbox.excludedCommands ?? [])].sort(), ['gh *', 'pnpm install', 'pnpm install *', 'pnpm shots', 'pnpm shots *', 'pnpm test:browser'])
+})
+
 test('settings.json이 Bash 앞에 이 훅을 돌린다', () => {
   const pre = settings.hooks?.PreToolUse ?? []
   const entry = pre.find((h) => h.matcher === 'Bash')
