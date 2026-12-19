@@ -32,8 +32,9 @@ test('샌드박스의 쓰기 금지 목록은 묻기 규칙의 보호 경로와 
   assert.deepEqual([...deny].sort(), [...paths].sort())
   // 보호 경로를 쓰기 허용에 넣으면 안 된다 (denyWrite가 이기지만, 목록이 어긋난 표시다)
   for (const p of sandbox.filesystem?.allowWrite ?? []) assert.ok(!paths.some((q) => p === q || p.startsWith(`${q}/`)), `allowWrite의 ${p}는 보호 경로입니다`)
-  // 샌드박스 밖으로 나가는 명령은 정한 것뿐이다 (명세 117 빈칸 1 · 2). 더하려면 이 줄과 명세를 함께 고친다
-  assert.deepEqual([...(sandbox.excludedCommands ?? [])].sort(), ['gh *', 'pnpm install', 'pnpm install *'])
+  // 샌드박스 밖으로 나가는 명령은 정한 것뿐이다 (명세 117 빈칸 1 · 2, 12/19 고침). 더하려면 이 줄과 명세를 함께 고친다
+  // pnpm shots · pnpm test:browser: 헤드리스 크롬이 샌드박스 안에서 뜨지 못한다 (SIGTRAP)
+  assert.deepEqual([...(sandbox.excludedCommands ?? [])].sort(), ['gh *', 'pnpm install', 'pnpm install *', 'pnpm shots', 'pnpm shots *', 'pnpm test:browser'])
 })
 
 test('settings.json이 Bash 앞에 이 훅을 돌린다', () => {

@@ -22,7 +22,7 @@
   "sandbox": {
     "enabled": true,
     "autoAllowBashIfSandboxed": true,
-    "excludedCommands": ["gh *", "pnpm install", "pnpm install *"],
+    "excludedCommands": ["gh *", "pnpm install", "pnpm install *", "pnpm shots", "pnpm shots *", "pnpm test:browser"],
     "network": { "allowLocalBinding": true },
     "filesystem": {
       "denyWrite": [
