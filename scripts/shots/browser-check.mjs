@@ -1,4 +1,4 @@
-// pnpm test:browser — 예제 모드(매번 새로 만드는 .sandbox-browser)로 앱을 띄우고 브라우저 검사 셋을 돌린다.
+// pnpm test:browser — 예제 모드(매번 임시 폴더에 새로 만드는 예제, sample-dir.mjs)로 앱을 띄우고 브라우저 검사 셋을 돌린다.
 //   누르고 적는 차례를 따라가며 본다(pnpm shots는 그림만 찍는다):
 //   - input-drafts.mjs: 초안 · 검색 결과가 사라지거나 뒤바뀌지 않는지
 //   - autosave-close.mjs: 저장이 실패 · 충돌 · 진행 중일 때 탭을 닫아도 고친 글이 남는지 (노트와 개념노트)
@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { sampleDir } from './sample-dir.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const port = Number(process.env.BROWSER_CHECK_PORT ?? 8141)
@@ -29,7 +30,7 @@ if (await fetch(base).then(() => true, () => false)) {
   process.exit(1)
 }
 if (!process.env.SHOTS_SKIP_BUILD && await run('pnpm', ['--filter', '@rw/web', 'build']) !== 0) process.exit(1)
-const sandbox = path.join(root, '.sandbox-browser')
+const sandbox = sampleDir(root, 'browser')
 fs.rmSync(sandbox, { recursive: true, force: true })
 const server = spawn(path.join(root, 'apps/server/node_modules/.bin/tsx'), ['apps/server/src/server.ts'], {
   cwd: root, stdio: ['ignore', 'inherit', 'inherit'],

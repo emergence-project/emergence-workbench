@@ -554,7 +554,7 @@ export const PHONE_SCREENS = [
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]
 
-// --sample subjects: a separate .sandbox-shots/subjects-library fixture, preserving the default L2b shots.
+// --sample subjects: a separate subjects-library fixture in the sample folder, preserving the default L2b shots.
 /** @type {Screen[]} */
 export const SUBJECT_SCREENS = [
   ['subjects-knowledge-list', '#/library/list', '지식 목록 줄'],
