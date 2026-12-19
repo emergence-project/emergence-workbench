@@ -5,6 +5,8 @@
 // - 판정은 글자 보기다. 명령에 보호 경로(또는 그 위 폴더 · 저장소 맨 위)가 보이고, 그 명령이 읽기만 하는 명령이 아니면 묻는다.
 //   경로를 글로 적지 않고 쓰는 스크립트(변수로 만든 경로 등)는 잡지 못한다. 마지막 방어는 CI protected(허락 줄 검사)다.
 // - 묻기만 한다. 막지 않는다(deny 아님). 훅이 스스로 실패하면 묻는 쪽으로 간다.
+// - 셸 샌드박스(settings.json의 sandbox) 안에서 도는 명령은 묻지 않는다: 운영체제가 보호 경로 쓰기를 막는다 (명세 117).
+//   샌드박스 밖에서 도는 명령(밖으로 낸 재시도 · 제외한 명령)과 샌드박스가 꺼진 세션은 아래 글자 보기로 판정한다.
 // 앱 안 에이전트는 저장소 설정을 읽지 않아(settingSources: []) 이 훅을 받지 않는다.
 // node 기본 모듈만 쓴다 (설치 없이 돈다).
 import fs from 'node:fs'
@@ -573,11 +575,55 @@ export function judgeCommand(command, matches, { cwdProtected = false, prefix = 
   return null
 }
 
-/** 훅 입력(JSON) → 훅 출력(JSON) 또는 null(그대로 진행) */
-export function decide(input, { root = process.env.CLAUDE_PROJECT_DIR || path.resolve(HERE, '../..'), home = os.homedir() } = {}) {
+// ---- 셸 샌드박스 (명세 117) ----
+
+/** 관리 설정 파일 (macOS). 여기서 샌드박스를 끄면 저장소 설정보다 앞선다 */
+const MANAGED = '/Library/Application Support/ClaudeCode/managed-settings.json'
+
+/**
+ * 이 세션의 셸 샌드박스가 켜져 있는가. 확실할 때만 참이다 (모르면 꺼진 것으로 보고 글자 보기로 판정한다).
+ * - macOS에서만 믿는다 (Seatbelt는 늘 있다. 다른 곳은 샌드박스가 못 뜨고 그냥 돌 수 있고, 시험하지 않았다).
+ * - 저장소 설정이 켜 두어야 한다. 다른 설정 파일(로컬 · 워크트리 · 사용자 · 관리)이 끄거나 읽히지 않으면 꺼진 것으로 본다.
+ *   `/sandbox`로 끄면 settings.local.json에 적힌다. 명령줄 `--settings`로 끈 것은 알 수 없다.
+ */
+export function sandboxOn(settings, { root, cwd = root, home = os.homedir(), platform = process.platform, managed = MANAGED } = {}) {
+  if (platform !== 'darwin' || settings?.sandbox?.enabled !== true) return false
+  const files = [path.join(root, '.claude/settings.local.json'), path.join(home, '.claude/settings.json'), path.join(home, '.claude/settings.local.json'), managed]
+  const m = /^\.claude\/worktrees\/([^/]+)(\/|$)/.exec(path.relative(root, cwd).split(path.sep).join('/'))
+  if (m) for (const name of ['settings.json', 'settings.local.json']) files.push(path.join(root, '.claude/worktrees', m[1], '.claude', name))
+  for (const file of files) {
+    let text
+    try { text = fs.readFileSync(file, 'utf8') } catch (e) { if (e?.code === 'ENOENT' || e?.code === 'ENOTDIR') continue; return false }
+    try { if (JSON.parse(text)?.sandbox?.enabled === false) return false } catch { return false }
+  }
+  return true
+}
+
+/**
+ * 이 명령이 샌드박스 밖에서 돌 수 있는가. 넓게 잡는다 (밖으로 나갈 수 있으면 참).
+ * - 밖으로 낸 재시도: 도구 입력에 dangerouslyDisableSandbox가 온다 (12/19 훅 입력으로 확인).
+ * - 제외한 명령(sandbox.excludedCommands): 이 표시 없이 온다. 명령 글 어디든 그 낱말 차례가 보이면 밖으로 본다
+ *   (따옴표 · 백슬래시를 뗀 글에서 찾는다. `cd x && gh …`처럼 실제로는 안에서 도는 꼴도 밖으로 본다).
+ */
+export function leavesSandbox(toolInput, excluded) {
+  const flag = toolInput?.dangerouslyDisableSandbox
+  if (flag !== undefined && flag !== null && flag !== false) return true
+  const text = String(toolInput?.command ?? '').replace(/["'\\]/g, '')
+  return (Array.isArray(excluded) ? excluded : []).some((pattern) => {
+    const words = String(pattern).replace(/\s*\*$/, '').trim().split(/\s+/).filter(Boolean)
+    if (!words.length) return true
+    const body = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')
+    return new RegExp(`(^|[^\\w.-])${body}(?![\\w.:-])`).test(text)
+  })
+}
+
+/** 훅 입력(JSON) → 훅 출력(JSON) 또는 null(그대로 진행). sandbox: 샌드박스가 켜졌는지 (시험이 정한다. 없으면 설정 파일에서 읽는다) */
+export function decide(input, { root = process.env.CLAUDE_PROJECT_DIR || path.resolve(HERE, '../..'), home = os.homedir(), sandbox } = {}) {
   if (input?.tool_name !== 'Bash') return null
   const command = String(input.tool_input?.command ?? '')
   const settings = JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8'))
+  // 샌드박스 안에서 도는 명령: 보호 경로 쓰기는 운영체제가 막는다. 묻지 않는다
+  if ((sandbox ?? sandboxOn(settings, { root, cwd: input.cwd ? path.resolve(input.cwd) : root, home })) && !leavesSandbox(input.tool_input, settings.sandbox?.excludedCommands)) return null
   const paths = protectedFromAsk(settings.permissions?.ask)
   const matches = makeMatcher(paths, { home, root })
   const cwd = input.cwd ? path.resolve(input.cwd) : root
