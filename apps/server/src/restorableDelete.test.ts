@@ -26,6 +26,15 @@ describe('restorableDelete: git으로 그대로 되살릴 수 있는 지우기�
     expect(restorableDelete(`rm ${repo}/a.txt`, repo)).toBe(true)
     expect(restorableDelete(`cd ${repo}/dir && rm x.txt`, repo)).toBe(true)
   })
+  it('보호 경로이거나 보호 경로를 품은 폴더면 묻고, 보호 목록을 읽지 못하면 늘 묻는다 (12/20 검토)', () => {
+    const list = ['dir/x.txt', 'mixed/', '~/.config/x/']
+    expect(restorableDelete(`cd ${repo} && rm dir/x.txt`, repo, list)).toBe(false)
+    expect(restorableDelete(`cd ${repo} && rm -rf dir`, repo, list)).toBe(false)
+    expect(restorableDelete(`cd ${repo} && git rm -r dir`, repo, ['dir/'])).toBe(false)
+    expect(restorableDelete(`cd ${repo} && rm dir/y.txt`, repo, list)).toBe(true)
+    expect(restorableDelete(`cd ${repo} && rm a.txt`, repo, list)).toBe(true)
+    expect(restorableDelete(`cd ${repo} && rm a.txt`, repo, null)).toBe(false)
+  })
   it('되살릴 수 없거나 확실하지 않으면 묻는다', () => {
     for (const cmd of ['rm changed.txt', 'rm new.txt', 'rm -rf mixed', 'rm ignored.log', 'rm missing.txt', 'rm ../x', 'rm /etc/hosts', 'rm .git/config', 'rm -rf .git',
       'rm *.txt', 'rm $F', 'rm `ls`', 'rm a.txt | cat', 'rm a.txt > o', 'rm a.txt & ls', 'rm a.txt; echo hi', 'rm -i a.txt', 'git clean -fd', 'git rm --dry-run a.txt', 'rm ~/a.txt', 'sudo rm a.txt', 'rm "a.txt" \\\n b.txt', 'rm'])
