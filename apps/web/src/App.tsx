@@ -17,6 +17,7 @@ import { RegisterDialog } from './RegisterDialog'
 import { projectColor, setProjectColors } from './format'
 import { HomePage } from './HomePage'
 import { WorkPage } from './LogPage'
+import { TaskListPage } from './TaskListPage'
 import { taskTitles } from './taskView'
 import { ManuscriptPdfTab, PartTab } from './Manuscript'
 import { AgentEditsPage, Lazy, MapPage, prefetchLazyPages, TaskReport } from './lazyPages'
@@ -367,9 +368,9 @@ export function App() {
       case 'paper': return <LibraryNote key={`${t.k}/${t.id}`} kind={t.k} id={t.id} info={library} rid={rid} project={summary.research.title} onChanged={libraryChanged} onSaved={flash} />
       case 'mspdf': return <ManuscriptPdfTab key={msKeyOfTab(t)} rid={rid} info={manuscripts.find((m) => m.key === msKeyOfTab(t)) ?? null} rapi={rapi} onSaved={flash} version={version}
         active={context?.active ?? false} pairedEditor={hasVisibleManuscriptEditor(context?.visibleTabs ?? [], msKeyOfTab(t), (file) => msOfFile(file)?.key)} />
-      // 옛 작업 탭(todo)은 기록 화면으로 합쳤다 (10/21): 남은 탭도 기록을 연다
-      case 'todo': case 'records': return <WorkPage key="records" rid={rid} rapi={rapi} summary={summary} notes={notes} topics={topics} onSaved={flash} firstPartOf={firstPartOfRecord} onOpenPdf={openRecordPdf} version={version} />
-      case 'log': return <WorkPage key="log" rid={rid} rapi={rapi} summary={summary} notes={notes} topics={topics} onSaved={flash} firstPartOf={firstPartOfRecord} onOpenPdf={openRecordPdf} focus="log" />
+      // 기록의 두 하위 줄 (명세 108). 옛 작업 탭(todo) · 작업 일지(log) 주소는 메모 화면을 연다
+      case 'tasks': return <TaskListPage key={rid} rid={rid} topics={topics} onSaved={flash} />
+      case 'todo': case 'records': case 'log': return <WorkPage key="records" rid={rid} summary={summary} firstPartOf={firstPartOfRecord} onOpenPdf={openRecordPdf} />
       case 'map': return <Lazy><MapPage key={rid} rid={rid} summary={summary} notes={notes} /></Lazy>
       // 플러그인의 페이지 (흐름, 설정 › 기능에서 제거하면 안내만)
       case 'problems': return <PluginPage name={t.k} rid={rid} route={route} kind={current?.kind} onSaved={flash} />

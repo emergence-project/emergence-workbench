@@ -14,7 +14,7 @@ import type { Tab } from './Workspace'
 import type { useProjectData } from './projectData'
 
 export const PAGE_LABEL: Partial<Record<Route['page'], string>> = {
-  home: t('홈', 'Home'), overview: t('첫 화면', 'Start'), info: t('프로젝트 정보', 'Project info'), agents: t('규칙', 'Rules'), status: t('현황', 'Status'), changes: t('변경사항', 'Changes'), repo: t('저장소', 'Repository'), files: t('파일', 'Files'), notes: t('원고', 'Manuscript'), concepts: t('개념노트', 'Concept notes'), papers: t('문헌노트', 'Literature notes'), todo: t('기록', 'Records'), records: t('기록', 'Records'), log: t('기록', 'Records'), map: t('지도', 'Map'), edits: t('수정 검토', 'Edit review'), problems: t('흐름', 'Flow'), outputs: t('작업물', 'Outputs'),
+  home: t('홈', 'Home'), overview: t('첫 화면', 'Start'), info: t('프로젝트 정보', 'Project info'), agents: t('규칙', 'Rules'), status: t('현황', 'Status'), changes: t('변경사항', 'Changes'), repo: t('저장소', 'Repository'), files: t('파일', 'Files'), notes: t('원고', 'Manuscript'), concepts: t('개념노트', 'Concept notes'), papers: t('문헌노트', 'Literature notes'), todo: t('기록', 'Records'), records: t('기록', 'Records'), tasks: t('작업', 'Tasks'), log: t('기록', 'Records'), map: t('지도', 'Map'), edits: t('수정 검토', 'Edit review'), problems: t('흐름', 'Flow'), outputs: t('작업물', 'Outputs'),
   ...Object.fromEntries(GLOBAL_PAGES.map((g) => [g.page, g.name])),
 }
 
@@ -41,7 +41,7 @@ return current && rid
     : route.page === 'doc' ? [{ label: t('자료', 'Materials') }, { label: route.name }]
     : route.page === 'file' ? [{ label: t('파일', 'File') }, { label: route.path }]
       : route.page === 'concept' || route.page === 'paper' ? [{ label: route.page === 'concept' ? t('개념노트', 'Concept note') : t('문헌노트', 'Literature note') }, { label: library?.notes.find((n) => n.kind === route.page && n.id === route.id)?.title ?? route.id }]
-      : route.page === 'task' ? [{ label: t('기록', 'Records'), to: { page: 'records' as const, rid } }, { label: titles.get(route.task) ?? route.task }]
+      : route.page === 'task' ? [{ label: t('작업', 'Tasks'), to: { page: 'tasks' as const, rid } }, { label: titles.get(route.task) ?? route.task }]
       : route.page === 'topic' ? [{ label: route.tid === LOOSE_TOPIC_ID ? LOOSE_NOTES_LABEL : topics.find((x) => x.id === route.tid)?.title ?? route.tid }]
       : route.page === 'part' ? ((): Crumb[] => {
         const ms = msOfFile(route.file)
@@ -69,6 +69,7 @@ export function tabTitle(tab: Tab, summary: ResearchSummary | null, manuscripts:
     case 'overview': return L('첫 화면', 'Start')
     case 'todo':
     case 'records': return L('기록', 'Records')
+    case 'tasks': return L('작업', 'Tasks')
     case 'info': return L('프로젝트 정보', 'Project info')
     case 'agents': return L('규칙', 'Rules')
     case 'status': return L('현황', 'Status')
