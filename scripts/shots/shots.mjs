@@ -170,6 +170,8 @@ try {
     }
     // 작업 목록의 상태들 (명세 108): 형식 2 작업과 읽지 못하는 작업을 이때부터 넣는다 (맨 끝에 가까운 화면들). 앞 화면의 보기가 남지 않게 새로 연다
     if (name.startsWith('task-list-')) {
+      // 앞 화면들이 열어 둔 탭을 비운다: 새로 열 때 뒤에 있는 개념노트 탭까지 다시 읽는다
+      await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
       await page.goto('about:blank')
       try { seedTaskList(researches[0].path, options.lang) } catch (e) { problems.push(`${name}: 예제 작업을 넣지 못함 (${e.message})`) }
     }
