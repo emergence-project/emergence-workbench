@@ -171,8 +171,8 @@ button.note-status-control:hover { background: var(--bg-hover); }
 @media (prefers-reduced-motion: reduce) { .rs-sec > summary .chev { transition: none; } }
 
 /* 왼쪽 사이드바 줄의 선 그림 */
-.side-row .q-ico { display: inline-grid; place-items: center; width: 16px; color: var(--text-2); }
-.side-row .q-ico svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+:is(.side-row, .side-sub) .q-ico { display: inline-grid; place-items: center; width: 16px; color: var(--text-2); }
+:is(.side-row, .side-sub) .q-ico svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 두 칸으로 나눠 노트 칸이 좁을 때: 제목 옆 부가 정보는 다음 줄로 내린다 */
 .ws-slot { container-type: inline-size; }

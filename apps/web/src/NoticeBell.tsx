@@ -127,7 +127,7 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
       open: () => go(r.rid === LIBRARY_RID ? (concept ? { page: 'library', topic: concept } : { page: 'library' }) : { page: 'records', rid: r.rid }) })
   }
   const counted: [Kind, Record<string, number> | undefined, (n: number) => string, (rid: string) => void][] = [
-    ['task', issues?.tasks, (n) => t(`판단을 기다리는 지시 ${n}개`, `${plural(n, 'instruction')} awaiting your decision`), (rid) => go({ page: 'records', rid })],
+    ['task', issues?.tasks, (n) => t(`판단을 기다리는 지시 ${n}개`, `${plural(n, 'instruction')} awaiting your decision`), (rid) => go({ page: 'tasks', rid })],
     ['edit', issues?.edits, (n) => t(`검토할 노트 수정 ${n}개`, `${plural(n, 'note edit')} to review`), (rid) => go({ page: 'edits', rid })],
     ['flow', issues?.problems, (n) => t(`결정을 기다리는 흐름 ${n}개`, `${plural(n, 'flow')} awaiting your decision`), (rid) => go({ page: 'problems', rid })],
   ]

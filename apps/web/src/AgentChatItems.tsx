@@ -292,7 +292,7 @@ export function MockupCard({ chat, it, onError, dock, pager }: CardProps) {
 }
 
 function TodoMark({ s }: { s: Todo['state'] }) {
-  if (s === 'completed') return <span className="ac-todo-mark done" role="img" aria-label={t('끝남', 'Done')}>{Icon.check}</span>
+  if (s === 'completed') return <span className="ac-todo-mark done" role="img" aria-label={t('완료', 'Done')}>{Icon.check}</span>
   if (s === 'in_progress') return <span className="ac-todo-mark"><StatusDot s="in-progress" name={t('하는 중', 'Doing')} /></span>
   return <span className="ac-todo-mark box" role="img" aria-label={t('아직', 'Not started')} />
 }

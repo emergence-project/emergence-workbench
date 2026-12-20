@@ -18,7 +18,7 @@ code: [apps/web/src/WeekCalendar.tsx, apps/server/src/routes/days.ts, apps/serve
 <!-- ko -->
 - 달력은 한 주(일–토)를 보이고, 주를 옮길 수 있습니다. 날짜 칸에는 일정(구글 캘린더 일정, 앞으로의 날의 할 일 마감 ⚑)과 그날의 수만 무채색으로 적습니다. 「한 일 7 · 피드백 11 · 메모 2」처럼 적고, 0인 종류는 적지 않습니다.
 - 날짜를 누르면 그날의 목록이 나옵니다. 처음에는 오늘이 펼쳐져 있고, 같은 날을 다시 누르거나 주를 옮기면 접힙니다. 목록은 묶음 없이 시각 차례 하나이고, 종류는 무채색 태그입니다.
-  - **한 일** — 홈에 보이는 프로젝트의 일지에 남은 끝낸 할 일 · 메모 · 상태 바꿈, 그날 합쳐진 앱 업데이트. 기호(✓ 끝낸 할 일 · ⇄ 상태 바꿈 · 메모)는 기록 화면의 작업 일지 안 달력과 같습니다.
+  - **한 일** — 홈에 보이는 프로젝트의 일지에 남은 끝낸 할 일 · 메모 · 상태 바꿈, 그날 합쳐진 앱 업데이트. 기호는 ✓ 끝낸 할 일 · ⇄ 상태 바꿈 · 메모입니다.
   - **피드백** — 그날 남긴 피드백.
   - **기록** — 그날 쓴 메모 · 할 일 · 질문 · 지시. 프로젝트 이름과 함께 보입니다.
   - **메모** — 그날 쓴 달력 메모. 누르면 달력 메모 위젯의 그 줄로 갑니다(위젯이 있을 때).
@@ -51,7 +51,7 @@ code: [apps/web/src/WeekCalendar.tsx, apps/server/src/routes/days.ts, apps/serve
 <!-- en -->
 - The calendar shows one week (Sun to Sat), and the user can move between weeks. A day cell shows only its events (Google Calendar events, and to-do deadlines ⚑ on future days) and that day's counts in neutral gray, such as "Done 7 · Feedback 11 · Memos 2". Kinds with zero are left out.
 - Click a day to open that day's list. Today is open at first; clicking the same day again or moving to another week closes it. The list is one list in time order with no groups, and each kind is a neutral tag.
-  - **Done** — finished to-dos, memos and status changes in the journals of the projects shown on Home, plus app updates merged that day. The symbols (✓ finished to-do · ⇄ status change · memo) are the same as in the calendar inside the work journal on the Records screen.
+  - **Done** — finished to-dos, memos and status changes in the journals of the projects shown on Home, plus app updates merged that day. The symbols are ✓ finished to-do, ⇄ status change and memo.
   - **Feedback** — feedback left that day.
   - **Record** — memos, to-dos, questions and instructions written that day, shown with the project name.
   - **Memo** — a calendar memo written that day. Clicking it shows its row in the Memos widget (when the widget is there).

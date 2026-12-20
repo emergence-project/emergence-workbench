@@ -49,10 +49,10 @@ export const DEFAULT_SCREENS = [
   ['topic-edit', '#/r/{rid}/t/coloring', '주제 고치기 창', '주제 고치기'],
   ['loose-notes', '#/r/{rid}/t/__loose', '노트 카드 목록'],
   ['notes', '#/r/{rid}/notes', '원고 목록'],
-  // 기록 화면 (11/29 결정 「오른쪽 기록 칸과 같은 목록 하나로」): 위 한 줄(수 · 필터 · 정렬 · 선택 · ＋ 맡기기), 내가 답할 것(검토 문서 · 판단할 지시 · 물은 기록 · 확인만) → 고정 → 나머지 → 접힌 완료. 옛 주소 todo도 같은 화면을 연다(task-dialog). 종결 조건이 있는 지시(작업 파일)는 fixtures/sandbox-extra/workbench/tasks
+  // 메모 · 할 일 · 질문 화면 (명세 108): 왼쪽 목차 「기록」의 하위 줄. 머릿줄(수 · 보기 · 묶기 · 선택), 검토할 문서, 문서별 묶음(완료 접기 줄과 같은 머리), 접힌 완료, 입력란. 옛 주소 todo · log도 같은 화면을 연다
   ['records', '#/r/{rid}/records', '작업 기록 목록'],
-  // 필터 메뉴: 종류(메모 · 할 일 · 질문 · 지시, 지시 아래 종결 조건 있음)마다 체크와 수, 곳 고르기 상자, 완료한 것도 보기
-  ['records-filter', '#/r/{rid}/records', '더 보기 항목', '[data-ui="기록 필터"]'],
+  // 묶기를 「최근 것 먼저」로 바꾼 한 목록
+  ['records-newest', '#/r/{rid}/records', '작업 기록 목록', '[data-ui="기록 묶기"]=new'],
   // 프로젝트 정보의 네 쪽 (10/16): 개요 · 현황 · 규칙 · 저장소
   ['info', '#/r/{rid}/info', '노트 정보'],
   ['info-status', '#/r/{rid}/status', '최근 기록'],
@@ -64,12 +64,10 @@ export const DEFAULT_SCREENS = [
   ['info-repo', '#/r/{rid}/repo', '저장소 정보', '[data-ui="저장소 상태 줄"] > .btn'],
   ['info-files', '#/r/{rid}/files', '파일 나무'],
   ['map', '#/r/{rid}/map', '지도'],
-  ['log', '#/r/{rid}/log', '기록'],
-  // 맡기기 창, 지시 목록, 날짜를 누른 달력(내 차례), 보고서
-  ['task-dialog', '#/r/{rid}/todo', '맡기기 창', '맡기기'],
-  // 종결 조건이 있는 지시만 거른 목록 (11/30 안 A): 필터에서 메모 · 할 일 · 질문을 끄고 지시 › 종결 조건 있음을 켠다. 달력은 작업 일지 안(옛 주소 log가 펼친다)
-  ['task-list', '#/r/{rid}/records', '지시 카드', ['[data-ui="기록 수"]', '[data-ui="기록 필터"]', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(메모|Memo)$")', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(할 일|To-do)$")', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(질문|Question)$")', '[data-ui="종결 조건 있음 필터"]', '[data-ui="기록 수"]']],
-  ['task-day', '#/r/{rid}/log', '하루 자세히', '[data-ui="하루"].is-today'],
+  // 작업 목록의 「＋ 작업 추가」가 여는 맡기기 창, 작업 목록, 보고서
+  ['task-dialog', '#/r/{rid}/tasks', '맡기기 창', '[data-ui="작업 추가"]'],
+  // 작업 목록 (명세 108): 카드 보기, 내 차례부터. 예제의 옛 형식 작업 여섯
+  ['task-list', '#/r/{rid}/tasks', '작업 목록'],
   ['task-report', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '다음 지시'],
   ['tex-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-chains%2Fmain.tex', EDITOR_TEXT],
   ['chapter', '#/r/{rid}/w/docs%2Fnote%2Fchapters%2F02-five-color.tex', EDITOR_TEXT],
@@ -511,6 +509,12 @@ export const DEFAULT_SCREENS = [
   // 종료 창 (11/11): 답을 고르면 그 답이 기대는 성립한 주장이 줄마다 나오고, 줄마다 승인 · 수정 · 기각. 결정을 기다리는 흐름이라 방향 보고의 「종료」로 연다
   ['problem-close', '#/r/{rid}/problems/greedy-five-colors?view=list', '근거 주장', ['종료', '[data-ui="흐름의 답 고르기"] button:text-matches("^(아니오|No)$")']],
   ['problem-edit', '#/r/{rid}/problems/torus-seven-colors?view=list', '흐름 창', '흐름 수정'],
+  // 작업 목록의 상태들 (명세 108 C10): 형식 2 · 옛 형식 · 읽기 전용이 섞인 카드, 「끝남 · 닫음」을 펼친 표, 보기: 내 차례. 작업은 이때만 넣는다 (task-list.mjs)
+  ['task-list-states', '#/r/{rid}/tasks', '작업 카드'],
+  ['task-list-table', '#/r/{rid}/tasks', '작업 줄', ['[data-ui="작업 목록 머리"] .segmented button:first-child', '[data-ui="끝난 작업"] summary']],
+  ['task-list-turn', '#/r/{rid}/tasks', '작업 카드', '[data-ui="작업 보기"]=turn'],
+  // 접은 모습 (명세 108 C10의 ④ · ⑤): 왼쪽 목차 「기록」을 접으면 부모 줄에 합계, 문서별 묶음 하나를 접은 메모 화면. 왼쪽 목차를 접은 채로 남지만 뒤 화면은 그 줄에 기대지 않는다
+  ['records-folded', '#/r/{rid}/records', '작업 기록 목록', ['[data-ui="기록 묶음"] summary', '[data-ui="기록 블록"]']],
   // 프로젝트의 개념노트 탭으로 연 없는 이름 (11/30 결정 2 B): 탭이 늘어 앞 화면의 기억을 바꾸지 않게 맨 끝
   ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 보고서 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 작업 파일의 마지막 커밋(codex)이 보인다
