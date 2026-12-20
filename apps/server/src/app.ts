@@ -169,6 +169,8 @@ export interface AppOptions {
   agentCommits?: boolean
   /** 제안을 만든 대화가 의견을 맡을 시간 (밀리초, 테스트). 없으면 CLAIM_MIN분 (agentSuggest.ts, routes/agentEdits.ts) */
   opinionClaimMs?: number
+  /** 작업의 「의견 보내기」를 모으는 시간 (밀리초, 테스트). 없으면 10초 (taskOpinions.ts) */
+  taskOpinionMs?: number
   /** 분류 전 기록을 나눌 작은 모델 (테스트에서는 가짜 실행기로 바꿈) */
   classify?: AskRunner
   /** 등록 창의 GitHub 저장소 목록이 쓰는 gh·로그인·GitHub API (테스트에서 바꿈) */

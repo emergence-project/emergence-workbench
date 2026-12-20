@@ -60,8 +60,8 @@ export function draftFormat2(wb: Workbench, o: { title?: string | undefined; slu
 
 const planText = (p: NonNullable<Report['plan']>) => [`### ${tl('목표', 'Goal')}`, '', p.goal.trim(), '', `### ${tl('끝낼 조건', 'End condition')}`, '', ...p.endCondition.map((c) => `- ${one(c)}`), '', `### ${tl('계획', 'Plan')}`, '', p.plan.trim()].join('\n')
 
-/** 판정을 이력으로 내린다 (덧붙이기만): 재보고 · 새 주장으로 바뀜. 판정 칸과 지문은 비운다. 판정을 새로 만들지 않는다 */
-function lowerVerdict(claim: Rec, by: 'rereport' | 'replaced', at: string): void {
+/** 판정을 이력으로 내린다 (덧붙이기만): 재보고 · 새 주장으로 바뀜 · 사용자가 다시 판정함(taskVerdict.ts). 판정 칸과 지문은 비운다. 판정을 새로 만들지 않는다 */
+export function lowerVerdict(claim: Rec, by: (typeof C.HISTORY_BY)[number], at: string): void {
   const entry: Rec = { verdict: claim.verdict }
   if (typeof claim.reason === 'string' && claim.reason.trim()) entry.reason = claim.reason
   entry.at = typeof claim['judged-at'] === 'string' && claim['judged-at'].trim() ? claim['judged-at'] : at

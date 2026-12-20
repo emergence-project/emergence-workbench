@@ -57,7 +57,16 @@ export const ClaimEvidence = z.object({ kind: z.enum(EVIDENCE_KINDS), ref: z.str
 export const ClaimHistory = z.object({
   verdict: z.enum(VERDICTS), reason: z.string().optional(), at: z.string(), sentAt: z.string().optional(), endedAt: z.string(), by: z.enum(HISTORY_BY),
 }).strict()
-/** 판정 때의 지문 (명세 102 절 6). 이 조각은 읽고 그대로 둔다. 적고 견주는 것은 명세 107이다 */
+/** 지문 항목의 종류 (명세 102 절 6): 주장의 칸 넷 · 실행 기록 한 줄 · 파일 · 문헌의 서지 칸 · 기록 본문 · 근거의 note */
+export const MARK_KINDS = ['statement', 'condition', 'question', 'negative', 'run', 'file', 'lit', 'record', 'note'] as const
+/** 판정 때 지문을 적지 못한 까닭: 파일이 300개를 넘는 폴더 · 읽지 못함 */
+export const MARK_SKIPS = ['too-many', 'no-access'] as const
+/** 판 1의 지문 항목. hash는 전체 SHA-256, git = 판정 때 git이 추적했는가(file만) */
+export const MarkItem = z.object({
+  kind: z.enum(MARK_KINDS), ref: z.string().optional(), path: z.string().optional(),
+  hash: z.string().regex(/^[0-9a-f]{64}$/).optional(), git: z.boolean().optional(), skip: z.enum(MARK_SKIPS).optional(),
+}).refine((i) => (i.hash === undefined) !== (i.skip === undefined), { message: 'hash or skip' })
+/** 판정 때의 지문 (명세 102 절 6). 적고 견주는 것은 taskMarks.ts다. 모르는 version도 읽을 수 있게 항목의 모양은 여기서 보지 않는다 */
 export const ClaimMark = z.object({ version: z.number(), at: z.string().optional(), items: z.array(z.record(z.string(), z.unknown())) }).strict()
 export const Claim = z.object({
   id: z.string().regex(CLAIM_ID),
@@ -349,6 +358,49 @@ export const RunRecord = z.object({
 export const RunReply = z.object({ taskId: z.string(), runId: z.string(), existing: z.boolean().optional() }).strict()
 /** 한 작업의 실행 기록. duplicates = 두 기기가 같은 실행 id를 만든 줄의 id, skipped = 읽지 못했거나 모르는 판의 줄 수 */
 export const TaskRuns = z.object({ runs: z.array(RunRecord), duplicates: z.array(z.string()), skipped: z.number() }).strict()
+
+// ---------- 사용자의 판정 · 확인 · 닫기 (명세 107). 사용자만: 에이전트 이름표가 붙은 요청은 403이다 ----------
+
+/** 지문 항목을 견준 결과의 까닭. 앞의 다섯은 바뀜, 뒤의 다섯은 비교 못 함이다 */
+export const MARK_WHYS = ['edited', 'superseded', 'gone', 'added', 'removed', 'absent', 'no-mark', 'no-access', 'too-many', 'not-found'] as const
+export const MarkCompare = z.enum(['match', 'changed', 'unable'])
+/** 항목 하나. 승인한 주장은 판정 때의 지문을 지금과 견준 것, 그 밖의 주장은 now 없이 지금 지문이다. text = 화면에 그대로 보일 재확인 사유 · 주의 글 */
+export const MarkCheck = z.object({
+  kind: z.enum(MARK_KINDS), ref: z.string().optional(), path: z.string().optional(), name: z.string(), hash: z.string().optional(),
+  now: MarkCompare.optional(), why: z.enum(MARK_WHYS).optional(), text: z.string().optional(),
+}).strict()
+export const ClaimMarks = z.object({
+  id: z.string(),
+  /** 지금 주장과 근거의 지문 하나. 판정 요청에 그대로 싣는다 */
+  seen: z.string(),
+  /** 승인한 주장에만: 판정 때와 지금 */
+  result: MarkCompare.optional(),
+  /** 지문 전체를 견줄 수 없는 까닭 (판정 때 지문 없음 · 모르는 판) */
+  text: z.string().optional(),
+  items: z.array(MarkCheck),
+}).strict()
+/** 의견 전달: waiting = 모으는 중이거나 대화의 차례가 끝나기를 기다림 · no-chat = 받을 대화가 없음(맡은 대화 없음 · 보관 · 끝남) · none = 보낼 의견이 없음 · unsent = 보내지 못한 의견이 남음 */
+export const OPINION_DELIVERY = ['none', 'waiting', 'unsent', 'no-chat'] as const
+/** GET tasks/:id/marks. status는 지문까지 본 상태다(GET tasks/:id의 status는 지문을 보지 않는다) */
+export const TaskMarks = z.object({ hash: z.string(), status: TaskStatus, claims: z.array(ClaimMarks), delivery: z.enum(OPINION_DELIVERY) }).strict()
+
+export const VerdictBody = z.object({
+  verdict: z.enum(VERDICTS),
+  /** 한 줄 이유. 「의견 보내기」는 의견 글이고 꼭 있어야 한다 */
+  reason: z.string().max(10_000).optional(),
+  /** 화면이 본 지문 (ClaimMarks.seen) */
+  seen: z.string().min(1),
+}).strict()
+/** 1절 저장. text가 없으면 「이대로 확인」(글은 그대로). baseHash = 읽은 reportHash */
+export const PlanBody = z.object({ text: z.string().max(200_000).optional(), baseHash }).strict()
+/** 5절 저장. baseHash = 읽은 reportHash */
+export const OpinionBody = z.object({ text: z.string().max(200_000), baseHash }).strict()
+/** 끝낼 조건 확인 (주장 없는 작업). baseHash = 읽은 reportHash */
+export const EndConfirmBody = z.object({ baseHash }).strict()
+export const CloseBody = z.object({ kind: z.enum(CLOSED_KINDS), note: z.string().max(1000).optional() }).strict()
+/** POST verdict · send-opinions의 답 */
+export const VerdictReply = z.object({ task: Task, delivery: z.enum(OPINION_DELIVERY) }).strict()
+
 /** GET tasks/of-chat: 그 대화의 작업 (없으면 task 없음) */
 export const TaskOfChat = z.object({ task: Task.optional() }).strict()
 
@@ -376,6 +428,17 @@ export type RunRecord = z.infer<typeof RunRecord>
 export type RunReply = z.infer<typeof RunReply>
 export type TaskRuns = z.infer<typeof TaskRuns>
 export type TaskOfChat = z.infer<typeof TaskOfChat>
+export type MarkItem = z.infer<typeof MarkItem>
+export type MarkCheck = z.infer<typeof MarkCheck>
+export type ClaimMarks = z.infer<typeof ClaimMarks>
+export type TaskMarks = z.infer<typeof TaskMarks>
+export type OpinionDelivery = (typeof OPINION_DELIVERY)[number]
+export type VerdictBody = z.input<typeof VerdictBody>
+export type PlanBody = z.input<typeof PlanBody>
+export type OpinionBody = z.input<typeof OpinionBody>
+export type EndConfirmBody = z.input<typeof EndConfirmBody>
+export type CloseBody = z.input<typeof CloseBody>
+export type VerdictReply = z.infer<typeof VerdictReply>
 export type TaskDiagnostic = z.infer<typeof TaskDiagnostic>
 export type TaskReadOnly = z.infer<typeof TaskReadOnly>
 export type TaskScan = z.infer<typeof TaskScan>
