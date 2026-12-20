@@ -1,6 +1,7 @@
 /** 에이전트 대화: 차례 하나를 돌리는 run (agentChats.ts 머리 설명 참고) */
 import { restorableDelete } from './restorableDelete.js'
 import crypto from 'node:crypto'
+import os from 'node:os'
 import path from 'node:path'
 import { CENTRAL_RID, DEBATE_RID, type Reviewer } from '@rw/core/contract/agentChats'
 import type { AskQuestion, Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
@@ -295,7 +296,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       // 받는 지침 (12/4 D1, agentGuide.ts): 다른 앱(profile)을 고치는 대화는 그 앱의 규칙을 따르므로 넣지 않는다. 언어는 설정 › 대화 언어
       const guideOf = (kind: GuideKind, repo?: string) => ({ ...(this.deps.guide && !app?.profile?.id && { guide: this.deps.guide({ kind, ...(repo && { repo }) }) }), ...(this.deps.lang && { lang: this.deps.lang() }) })
       // 중앙이 연 하위 대화는 시작할 때 서버 주소 · 작업 폴더 · 계정을 안다 (11/30 피드백 「하위 대화」)
-      const place = c.parent ? { cwd: p.repo, server: this.deps.server?.(), account: accountNameOf(this.deps.accounts, c), shotsPort: env.SHOTS_PORT } : undefined
+      const place = c.parent ? { cwd: p.repo, server: this.deps.server?.(), account: accountNameOf(this.deps.accounts, c), shotsPort: env.SHOTS_PORT, computer: os.hostname().replace(/\.local$/i, '') } : undefined
       const input: RunInput = {
         prompt,
         ...(images?.length && { images }),

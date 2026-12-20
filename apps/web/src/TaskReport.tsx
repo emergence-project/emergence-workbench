@@ -9,7 +9,7 @@ import { StatusDot } from './parts/StatusDot'
 import { answerNoteSaveTicket, answerQuestionKeys, beginAnswerNoteSave, editAnswerNote, finishAnswerNoteSave, mergeAnswerNotes, unassignedAnswerNotes, type AnswerNoteDrafts } from './taskAnswerNotes'
 import { askOptionLabel, askOptions, cardAsks, cardConclusion, splitReport, TASK_DOT, TASK_STATE_LABEL, taskTiming } from './taskView'
 import { AgentTag } from './parts/NameTag'
-import { agentAction, confirmDiscard, copyAgentPrompt, JudgeButtons, sendJudgment, SendBackRow, TaskDialog, TaskMoreMenu, useTasks, type TaskDraft } from './WorkTasks'
+import { agentAction, confirmDiscard, copyAgentPrompt, JudgeButtons, readOnlyLabel, sendJudgment, SendBackRow, TaskDialog, TaskMoreMenu, TaskReadOnlyNote, useTasks, type TaskDraft } from './WorkTasks'
 import { t as tr } from './i18n'
 import { NoteAsk, taskTarget } from './Comments'
 import { fromTasks } from './TaskInfo'
@@ -17,6 +17,7 @@ import { Empty } from './parts/Empty'
 import { SegmentedInline } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { PaneHead } from './parts/PageHead'
+import { Tag } from './parts/Tag'
 
 const END_CHECK = { pass: tr('✓ 통과', '✓ Met'), fail: tr('! 미달', '! Not met'), unknown: tr('확인 못 함', 'Not checked') }
 
@@ -40,6 +41,21 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
   const [sendBack, setSendBack] = useState(false)
   const [dialog, setDialog] = useState<TaskDraft | null>(null)
   if (!t) return <div className="ws-doc"><section className="pane"><Empty className="tk-empty tk-pad">{loaded ? `${tr('지시를 찾지 못했습니다', 'Instruction not found')}: workbench/tasks/${id}.md` : error ? tr(`지시 파일을 읽지 못했습니다: ${error}`, `Could not read the instruction file: ${error}`) : tr('불러오는 중…', 'Loading…')}</Empty></section></div>
+  // 읽기 전용 작업 (명세 105): 모르는 형식 · 머리말 오류. 내용을 풀지 않고, 판단 · 답 · 다음 지시 단추를 두지 않는다
+  if (t.readOnly) return (
+    <div className="ws-doc" data-ui="보고서">
+      <section className="pane">
+        <PaneHead className="tk-rep-head" ui="머리줄">
+          <Tag data-ui="지시 상태">{readOnlyLabel()}</Tag>
+          <span className="muted crumb">{t.file}</span>
+        </PaneHead>
+        <div className="tk-rep" ref={scroller}>
+          <h1 className="tk-rep-title">{t.title}</h1>
+          <TaskReadOnlyNote task={t} />
+        </div>
+      </section>
+    </div>
+  )
   const seconds = () => (Date.now() - opened.current) / 1000
   const judge = (verdict: 'approve' | 'send-back' | 'pause' | 'discard', note?: string) => sendJudgment(rid, t, verdict, { note, seconds: seconds() }, onSaved, reload)
   const canJudge = t.state === 'result' || t.state === 'proposed'

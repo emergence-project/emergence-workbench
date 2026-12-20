@@ -57,7 +57,7 @@ export function ChatContext({ chat }: { chat: Chat }) {
   }
   const left = v?.compactAt !== undefined ? Math.max(0, v.compactAt - v.used) : undefined
   const canCompact = claude && !!v && !chat.archived
-  const canFresh = central && !chat.machine && !chat.archived
+  const canFresh = (central || !!chat.main) && !chat.machine && !chat.archived // 주 대화도 중앙과 같은 「새로 시작」 (12/15 사용자)
   const b = v?.breakdown
   return <>
     {v ? <>

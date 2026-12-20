@@ -58,6 +58,25 @@ export function openFeedbackCard(c: Stored, b: FeedbackCardText): { card: Feedba
 }
 
 /**
+ * 카드를 연 대화가 카드를 고치거나 거둔다 (12/14 피드백 14:37 「문구가 엉망이면 새 카드를 띄우고 나는 옛 카드를 따로 닫아야 한다」).
+ * 사용자가 답하지 않은 카드만. 고치면 글을 바꾸고 revised 표시, 거두면 answer = withdrawn (파일에는 아무것도 쓰지 않는다). 부르는 쪽이 저장한다
+ */
+export function reviseFeedbackCard(c: Stored, b: { card: string; withdraw?: boolean | undefined; kind?: FeedbackCardText['kind'] | undefined; target?: string | undefined; text?: string | undefined }, at = new Date()): FeedbackCard {
+  const card = c.items.find((it): it is FeedbackCard => isCard(it) && it.id === b.card)
+  if (!card || card.answer) throw new WorkbenchError(409, t('사용자가 이미 답했거나 없는 피드백 카드입니다', 'The user already answered this feedback card, or it does not exist'))
+  if (b.withdraw) {
+    card.answer = 'withdrawn'
+    card.answeredAt = at.toISOString()
+    return card
+  }
+  const fb = tidy({ kind: b.kind ?? card.fb.kind, target: b.target ?? card.fb.target, text: b.text ?? card.fb.text })
+  if (!fb.text || !fb.target) throw new WorkbenchError(400, t('위치와 내용이 필요함', 'target and text are required'))
+  checkTarget(fb.target)
+  if (!same(fb, card.fb)) { card.fb = fb; card.revised = true }
+  return card
+}
+
+/**
  * 사용자가 카드에 답한다 (화면의 길만 부른다). file = 올리기: edit가 있으면 고친 글 그대로, 없으면 카드의 글 그대로 피드백 파일에 적고 확인(진행)을 함께 적는다.
  * drop = 올리지 않기: 파일에는 아무것도 없다. 이미 답한 카드는 409 (두 번 눌러도 항목이 둘이 되지 않는다). 부르는 쪽이 저장한다
  */
@@ -102,7 +121,8 @@ export function feedbackCardNote(items: readonly ChatItem[], told: Set<string>, 
     if (!it.answeredAt || Date.parse(it.answeredAt) < since) continue
     lines.push(it.answer === 'filed'
       ? `- card ${it.id} "${it.fb.target}": the user filed it${it.edited ? ' after editing the text' : ''} as feedback \`${it.key ?? ''}\` (${it.fb.kind}); it is now an ordinary new item for a feedback agent`
-      : `- card ${it.id} "${it.fb.target}": the user chose not to file it; do not file it again unless the user asks`)
+      : it.answer === 'withdrawn' ? `- card ${it.id} "${it.fb.target}": you withdrew it; nothing was filed`
+        : `- card ${it.id} "${it.fb.target}": the user chose not to file it; do not file it again unless the user asks`)
   }
   return lines.length ? `\n[Feedback cards (only the user answers them, in this conversation)]\n${lines.join('\n')}` : ''
 }

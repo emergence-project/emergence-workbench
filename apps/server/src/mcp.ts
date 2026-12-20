@@ -24,6 +24,7 @@ import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
 import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
+import { registerTopicTools } from './mcpTopics.js'
 import { moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
 
 
@@ -372,7 +373,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
   })
 
   const writeOnce = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
-  registerTaskTools(server, { project, call, write: (url, payload) => post(base, f, url, payload), ro, writeOnce, chat: opts.chat ?? opts.appChat })
+  registerTaskTools(server, { project, call, write: (url, payload) => post(base, f, url, payload), ro, writeOnce, chat: opts.chat ?? opts.appChat, taskChat: opts.chat, read: (url) => get(base, f, url) })
   const deps = { project, read: (url: string) => get(base, f, url), write: (url: string, payload: unknown, method?: 'POST' | 'PATCH') => post(base, f, url, payload, method), ro, writeOnce, conn: connOf(opts, () => agentOf(server.server.getClientVersion()?.name)) }
   for (const p of plugins) p.mcp?.register(server, deps)
 
@@ -459,12 +460,20 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     annotations: w,
   }, async ({ project: rid, file, ...a }) => write({ kind: 'note', rid, file }, a))
 
+  const { topics, setNoteTopics } = registerTopicTools(server, { project, read: (url) => get(base, f, url), write: (url, payload, method) => post(base, f, url, payload, method), w })
   // 노트 만들기 (11/8 "친구도 에이전트에게 노트 제작을"): 빈 Markdown 노트를 만들고, 내용은 edit_note로 채워 수정 검토를 거친다
   server.registerTool('new_note', {
     title: 'Create note', annotations: w,
     description: 'Create an empty Markdown note (KaTeX math) in a project. Then read_note its path and fill it with edit_note: the user reviews the content. kind calc is a calculation note.',
-    inputSchema: { project, name: z.string().trim().min(1).max(120).describe('Note title the user sees'), kind: z.enum(['note', 'calc']).default('note') },
-  }, async ({ project: rid, name, kind }) => { const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind, name }); return r.ok ? text(`Created: ${JSON.stringify(r.body)}`) : r.error })
+    inputSchema: { project, name: z.string().trim().min(1).max(120).describe('Note title the user sees'), kind: z.enum(['note', 'calc']).default('note'), topics },
+  }, async ({ project: rid, name, kind, topics: ids }) => {
+    const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind, name })
+    if (!r.ok) return r.error
+    const made = r.body as { path: string }
+    if (!ids?.length) return text(`Created: ${JSON.stringify(made)}`)
+    const put = await setNoteTopics(rid, made.path, ids)
+    return put.ok ? text(`Created: ${JSON.stringify(made)} in topics ${ids.join(', ')}`) : text(`Created: ${JSON.stringify(made)}, but the topics were not set: ${put.error.content[0]?.text ?? ""}`)
+  })
 
   server.registerTool('edit_concept', {
     title: 'Edit concept note',

@@ -1,4 +1,4 @@
-// pnpm shots — 개발용 예제 모드(매번 새로 만드는 .sandbox-shots)로 앱을 띄워 주요 화면을 찍고, 화면마다 오류 없이 그려지는지 확인한다.
+// pnpm shots — 개발용 예제 모드(매번 임시 폴더에 새로 만드는 예제, sample-dir.mjs)로 앱을 띄워 주요 화면을 찍고, 화면마다 오류 없이 그려지는지 확인한다.
 //   찍은 그림: shots/<화면>.png (저장소에 넣지 않는다). 하나라도 오류가 나면 실패로 끝난다.
 //   실제 연구 저장소·~/.config는 쓰지 않는다 (RW_SANDBOX=1).
 //   브라우저: CHROMIUM_PATH, 없으면 playwright-core가 아는 chromium (CI는 실행기에 깔린 Chrome).
@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
 import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
+import { sampleDir } from './sample-dir.mjs'
 import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
 import { seedChanges, seedNoteHistory } from './changes.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
@@ -74,7 +75,7 @@ if (await fetch(base).then(() => true, () => false)) {
 }
 if (!process.env.SHOTS_SKIP_BUILD) await run('pnpm', ['--filter', '@rw/web', 'build'])
 // 예제는 매번 fixtures에서 새로 만든다. 개발용 .sandbox/는 처음 한 번만 복사해서, fixtures가 바뀐 뒤에는 낡은 예제를 찍게 된다
-const sandbox = path.join(root, options.lang === 'en' ? '.sandbox-shots-en' : '.sandbox-shots')
+const sandbox = sampleDir(root, options.lang === 'en' ? 'shots-en' : 'shots')
 fs.rmSync(sandbox, { recursive: true, force: true })
 const server = spawn(path.join(root, 'apps/server/node_modules/.bin/tsx'), ['apps/server/src/server.ts'], {
   cwd: root, stdio: ['ignore', 'inherit', 'inherit'],
@@ -691,7 +692,7 @@ try {
     // 대화 화면: 왼쪽 목록은 대화보다 늦게 와서, 연 대화의 줄이 빠진 채 찍히곤 했다 (11/8)
     // 고르는 중(agent-pick-several · agent-archive-pick)에는 연 줄 표시 대신 고른 줄이 보이기를 기다린다
     if (name === 'agent-pick-several' || name === 'agent-archive-pick') await page.locator('[data-ui="대화 줄"].picked').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 고른 대화 줄 없음`))
-    else if (hash.startsWith('#/agent/')) await page.locator('[data-ui="대화 줄"].on, [data-ui="중앙 대화 줄"].on, [data-ui="작업물 받은편지함 줄"].on').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 왼쪽 목록에 연 대화 줄 없음`))
+    else if (hash.startsWith('#/agent/')) await page.locator('[data-ui="대화 줄"].on, [data-ui="중앙 대화 줄"].on, [data-ui="작업물 받은편지함 줄"].on, [data-ui="대화 목록 줄"].on').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 왼쪽 목록에 연 대화 줄 없음`))
     // 대화는 줄 아래에 열려 첫 화면 밖이라, 그 바뀐 곳부터 보이게 내린다
     // 상태별 모양 (12/5): 밝게 판의 머리부터
     if (name === 'about-parts-states') await page.locator('[data-ui="상태별 모양"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 상태별 모양까지 내리지 못함`))
@@ -997,7 +998,7 @@ try {
     if (!res.ok) problems.push(`${LAST}: 중앙을 새로 시작하지 못함 (${res.status})`)
     await page.goto(base)
     await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"'))
-    await page.goto(base + '#/agent')
+    await page.goto(base + '#/agent/chats')
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
     await page.waitForLoadState('networkidle')
     await page.locator('[data-ui="보관함 묶음"][data-ui-item="중앙"], [data-ui="보관함 묶음"][data-ui-item="Central"]').first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${LAST}: 보관함의 중앙 묶음 없음`))

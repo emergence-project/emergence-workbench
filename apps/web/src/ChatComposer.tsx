@@ -155,6 +155,9 @@ export function fillDraft(keep: string, text: string) {
   window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
 }
 
+/** 같은 대화의 다른 입력란(그림 + 대화 창)에서 쓴 글을 이 대화의 입력란들이 다시 읽게 한다 (창을 닫을 때, PictureChat) */
+export const syncDraft = (keep: string) => window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
+
 export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust, keep }: {
   rid: string
   /** 보내지 않은 글을 둘 이름 (없으면 두지 않는다) */
@@ -191,7 +194,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (text.trim()) unsent.set(keep, text); else unsent.delete(keep)
   }, [keep, text])
   useEffect(() => {
-    const take = (e: Event) => { const v = keep && e instanceof CustomEvent && e.detail === keep ? unsent.get(keep) : undefined; if (v !== undefined) { setText(v); setCaret(v.length) } }
+    // 없으면 빈 글: 다른 입력란에서 보내 지운 글 (syncDraft)
+    const take = (e: Event) => { const v = keep && e instanceof CustomEvent && e.detail === keep ? unsent.get(keep) ?? '' : undefined; if (v !== undefined) { setText(v); setCaret(v.length) } }
     window.addEventListener(FILL_DRAFT, take)
     return () => window.removeEventListener(FILL_DRAFT, take)
   }, [keep])

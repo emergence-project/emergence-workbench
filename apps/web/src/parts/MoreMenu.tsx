@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../icons'
 import { t } from '../i18n'
 import { Popover } from './Popover'
@@ -26,6 +26,8 @@ export interface MoreItem {
   desc?: string
   /** 이 항목 위에 구분선 */
   divider?: boolean
+  /** 이 항목 위의 옅은 머리말 (한 메뉴에 묶음이 둘일 때 둘째 묶음의 이름: 대화 목록의 「묶기」 · 「정렬」, 12/16). 첫 묶음의 이름은 메뉴의 title */
+  heading?: string
   /** 바로 앞 체크 항목에 딸린 항목 (넓은 기록 화면 필터의 지시 › 종결 조건 있음, 11/30): 들여 쓴다 */
   sub?: boolean
   danger?: boolean
@@ -61,6 +63,7 @@ const popMark = (it: MoreItem) => it.radio
 function row(it: MoreItem, close: () => void, pop: boolean): ReactNode {
   if (it.select) return <SelectRow key={it.label} it={{ ...it, select: it.select }} />
   const role = it.radio ? 'menuitemradio' : it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'
+  if (it.heading) return <Fragment key={it.id ?? it.label}><div className={`pop-menu-title${it.divider ? ' divided' : ''}`}>{it.heading}</div>{row({ ...it, heading: undefined, divider: false }, close, pop)}</Fragment>
   return <button key={it.id ?? it.label} type="button" role={role} aria-checked={it.checked} data-ui={it.ui} title={it.tip} disabled={it.disabled}
     className={`${it.divider ? 'divided' : ''}${it.danger ? ' danger' : ''}${it.sub ? ' sub' : ''}${pop && it.checked ? ' on' : ''}`} onClick={() => { if (it.checked === undefined || it.radio) close(); it.onClick() }}>
     {it.checked !== undefined && (pop ? popMark(it) : <span className="more-menu-check" aria-hidden>{it.checked ? Icon.check : null}</span>)}

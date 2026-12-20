@@ -133,6 +133,8 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
     const item = registry.setProfile(req.params.rid, b)
     // 진행으로 되돌리면 멈춘 동안 미뤄 둔 일지 할 일 옮기기를 한다
     if (b.state === 'active') ensureWatch(req.params.rid)
+    // 주 대화는 진행 상태를 따른다: 완료면 보관, 되돌리면 꺼냄 (agentMainChat.ts followState)
+    if (b.state !== undefined) ctx.agentChats?.followState(req.params.rid)
     return item
   })
 

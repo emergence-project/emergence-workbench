@@ -163,10 +163,11 @@ export const DEFAULT_SCREENS = [
   ['agent-app', '#/agent/{appchat}', '대화 헤더'],
   // 콘솔 계정으로 도는 앱 고치기 대화의 「이 대화」 칸 (11/30): 기본정보의 콘솔 지출 막대 · 「API로 청구됨」
   ['agent-app-console', '#/agent/{appchat}', '콘솔 지출', '이 대화 칸 버튼'],
-  // 크게 본 시안 아래의 지시 칸 (11/23 피드백 "아티팩트처럼 바로 지시"): 예제 실행기가 남긴 시안을 눌러 연 모습
-  ['agent-mockup-say', '#/agent/{appchat}', '시안 지시', ['[data-ui="시안"] .ac-mockup-pic']],
+  // 크게 본 시안 옆의 그 대화 (11/23 피드백 "아티팩트처럼 바로 지시", 12/18 그림 + 대화): 예제 실행기가 남긴 시안을 눌러 연 모습. 오른쪽에 대화 그대로와 「위치 찍기」
+  ['agent-mockup-say', '#/agent/{appchat}', '그림 대화', ['[data-ui="시안"] .ac-mockup-pic']],
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
-  ['feedback-mockup-decide', '#/feedback', '시안 논의', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="시안 논의"]']],
+  // 12/18 그림 + 대화부터 논의 글칸은 늘 열려 있고(↑ = 논의), 아래 줄에 「위치 찍기」: 위치 찍기를 켠 모습
+  ['feedback-mockup-decide', '#/feedback', '시안 결정', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="위치 찍기"]']],
   // 오른쪽 사이드바 머리줄의 「>_」로 그 자리를 터미널로 바꾼 모습 (11/19 B1, 11/23부터 사이드바 안)
   // 11/30 「구조 통일」부터 터미널은 머리줄 ⋯ 안
   ['agent-terminal', '#/agent/{done}', '터미널 칸', ['사이드바 더 보기', '터미널 버튼']],
@@ -184,12 +185,12 @@ export const DEFAULT_SCREENS = [
   ['dark-agent-answer', '#/agent/{done}', '에이전트 답'],
   // 확인하지 않은 대화 (11/16 피드백): 본 기록을 비우고 계획 대화를 열어, 끝난 두 대화의 줄 앞 주황 점 · 「내 차례 3」 · 레일 배지 (shots.mjs가 비운다)
   ['agent-unseen', '#/agent/{chat}', '대화 목록'],
-  // 보관함을 연 사이드바 (11/19 피드백 09:23): 맨 아래 상자 아이콘이 눌린 모양, 위는 「보관함 n」 제목만 (shots.mjs가 끝난 대화 하나를 보관했다가 되돌린다)
-  ['agent-archive', '#/agent/{done}', '대화 목록'],
-  // 보관함의 여러 개 복원 · 삭제 (12/14 피드백 22:28 반려): 보관함 제목 줄 오른쪽 아이콘으로 고르기를 켜면 그 줄이 「n개 고름 · 30일 지난 것 · 복원 · 삭제 · 취소」로 바뀐다
-  ['agent-archive-pick', '#/agent/{done}', '대화 목록', ['[data-ui="보관함 머리"] [data-ui="대화 여러 개 고르기"]', '[data-ui="대화 줄"]:not([disabled])']],
-  // 대화 여러 개 고르기 (12/1 사용자 결정): 사이드바 머리줄 ⋯의 「여러 개 보관」을 누르고 고를 수 있는 첫 대화를 고른 모습. 고르는 동안 머리줄이 「n개 고름 · 보관 · 취소」로 바뀐다
-  ['agent-pick-several', '#/agent/{done}', '대화 목록', ['머리줄 더 보기', '대화 여러 개 고르기', '[data-ui="대화 줄"]:not([disabled])']],
+  // 대화 목록 쪽의 보관함 (12/16 사용자 결정): 사이드바 「대화 목록」 줄로 연 가운데 쪽에서 머리줄의 보관함 아이콘을 켠 모양, 제목 「보관함 n」 (shots.mjs가 끝난 대화 하나를 보관했다가 되돌린다)
+  ['agent-archive', '#/agent/chats', '대화 목록 쪽'],
+  // 보관함의 여러 개 복원 · 지우기 (12/16): 머리줄 고르기 아이콘을 켜면 머리줄이 「n개 선택 · 복원 · 지우기 · 선택 취소」로 바뀐다
+  ['agent-archive-pick', '#/agent/chats', '대화 목록 쪽', ['[data-ui="대화 목록 머리줄"] [data-ui="대화 여러 개 고르기"]', '[data-ui="대화 목록 쪽"] [data-ui="대화 줄"]:not([disabled])']],
+  // 대화 여러 개 고르기 (12/16): 대화 목록 쪽(진행 중)에서 고르기를 켜고 고를 수 있는 첫 대화를 고른 모습. 머리줄이 「n개 선택 · 보관 · 선택 취소」로, 주 대화는 고르지 못한다
+  ['agent-pick-several', '#/agent/chats', '대화 목록 쪽', ['[data-ui="대화 목록 머리줄"] [data-ui="대화 여러 개 고르기"]', '[data-ui="대화 목록 쪽"] [data-ui="대화 줄"]:not([disabled])']],
   // 백그라운드 명령이 도는 대화 (11/20 피드백 23:34): 끝난 대화에 명령 2개를 붙여(shots.mjs가 응답을 바꾼다) 머리 「작업 중 · 백그라운드 명령 2개」 · 목록 작업 중 묶음 · 끝 줄
   ['agent-background', '#/agent/{done}', '[data-ui="에이전트 대화"]'],
   ['agent-ask-dock', '#/agent/{done}', '답할 카드'],
@@ -553,7 +554,7 @@ export const PHONE_SCREENS = [
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]
 
-// --sample subjects: a separate .sandbox-shots/subjects-library fixture, preserving the default L2b shots.
+// --sample subjects: a separate subjects-library fixture in the sample folder, preserving the default L2b shots.
 /** @type {Screen[]} */
 export const SUBJECT_SCREENS = [
   ['subjects-knowledge-list', '#/library/list', '지식 목록 줄'],

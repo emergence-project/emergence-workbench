@@ -14,6 +14,8 @@ summary:
   en: An app fix makes screen mockups as pictures (and html) in mockups/ of its work folder, and when that path appears in the conversation the mockup shows under it. The user gives instructions next to the large view, and before changing a screen the agent asks the user alone with a mockup card.
 code:
   - apps/web/src/Mockups.tsx
+  - apps/web/src/PictureChat.tsx
+  - apps/web/src/pictureMarks.ts
   - apps/server/src/agentMockupChats.ts
   - apps/server/src/agentMockupAsk.ts
   - apps/server/src/agentMockupText.ts
@@ -21,7 +23,7 @@ code:
 ---
 <!-- ko -->
 - **시안을 대화에서 바로**(11/19): 앱 고치기 대화는 화면 시안을 자기 작업 폴더의 `mockups/`에 그림(png)과, 있으면 html로 만들고 그 경로를 글과 보고에 적습니다. 대화 글 · 사용자의 지시에 그 경로가 나오면 글 아래에 시안 그림이 작게 보이고, 누르면 앱 안에서 크게 봅니다. 「새 창에서 열기」는 html이, 없으면 그림이 열립니다.
-- **시안 지시**(11/23): 크게 본 시안 옆에 고칠 것을 적어 보내면 이 대화에 「시안 이름: 한 말」로 지시가 갑니다. 일하는 중이면 그 차례에 섞어 읽고, 쉬는 중이면 새 차례를 엽니다.
+- **그림 + 대화**(12/18, 11/23 시안 지시를 바꿈): 크게 본 시안 옆에 이 대화가 그대로 보입니다. 앞 대화를 처음부터 올려 읽을 수 있고, 시안이 나온 답에 맞춰 열립니다. 입력란에는 그 시안이 붙고, 보내면 이 대화의 보통 지시로 갑니다(일하는 중이면 그 차례에 섞어 읽음). 「위치 찍기」를 켜고 그림을 누르면 점, 끌면 영역이 ①②로 찍혀 그 위치(그림 대비 % · 픽셀)가 붙임으로 갑니다. 같은 부품(`PictureChat`)이 대화 글 속 그림 · pdf 링크도 엽니다(에이전트 답 읽기).
 - 앱은 그 대화 작업 폴더의 `mockups/` 안 그림 · html만 내주고, 그 밖을 가리키는 파일은 막습니다.
 - PR을 합치거나 대화를 보관해 작업 폴더를 치운 뒤에도(11/25) 시안은 앱 설정 폴더에 남아 대화에서 그대로 보이고, 대화를 지우면 함께 지웁니다.
 - **시안 카드**(11/30): 화면을 바꾸기 전에는 시안 카드로 사용자에게만 진행을 묻습니다. 중앙은 시안 카드에 답하지 않습니다.
@@ -50,10 +52,14 @@ code:
   - 출처: #689
 - **화면 시안은 사용자만 답하는 카드로 묻는다.** (2026-11-30)
   - 출처: #877
+- **크게 본 그림 옆에는 그 대화를 그대로 두고, 그림 위 위치를 찍어 붙인다. 이 「그림 + 대화」는 한 부품으로 대화 속 그림 · 시안과 피드백 그림 창에 함께 쓴다.** (2026-12-18)
+  - 까닭: 사용자(12/18) 「파일을 눌렀을 때 시안보는 페이지처럼 그림을 두고 오른쪽에 채팅창」 · 「이전의 대화도 옆 채팅창에서」 · 「시안의 위치를 지칭할 수 있는 도구」 · 「그림 + 채팅 도구 자체를 만들고 공통으로」, 시안 카드 A.
+  - 다시 볼 때: 사용자가 크게 본 그림 옆의 대화가 좁거나, 위치 찍기를 쓰지 않는다고 할 때.
+  - 출처: 12/18 사용자 대화와 시안 카드
 
 <!-- en -->
 - **Mockups right in the conversation** (11/19): an app fix puts screen mockups in `mockups/` of its work folder as a picture (png) and, if it made one, html, and writes the path in its text and report. When that path appears in an agent's text or the user's message, a small picture of the mockup shows under it; click it to view it large in the app. "Open in a new window" opens the html, or the picture when there is no html.
-- **Mockup instructions** (11/23): type what to change next to the large mockup and send it, and it goes to this conversation as "Mockup name: the user's words". If the agent is working it is read within the current turn; if idle, it starts a new turn.
+- **Picture + conversation** (12/18, replaces the 11/23 mockup instruction box): the large mockup shows this conversation beside it as it is. The user can scroll up through the whole conversation, and it opens at the reply that showed the mockup. The mockup is attached to the input, and a sent message goes to this conversation as a normal message (read within the current turn if the agent is working). Turn on "Mark a spot" and click the picture for a point or drag for an area: it is numbered ①② and its position (% and pixels of the picture) is attached. The same part (`PictureChat`) also opens picture and pdf links in conversation text (Reading agent replies).
 - The app serves only pictures and html inside `mockups/` of that conversation's work folder and blocks files that point elsewhere.
 - After the work folder is cleared when the pull request is merged or the conversation is archived (11/25), mockups stay in the app settings folder and still show in the conversation; deleting the conversation deletes them too.
 - **Mockup card** (11/30): before changing a screen, the agent asks the user alone, with a mockup card, whether to go ahead. Central does not answer mockup cards.
@@ -82,3 +88,7 @@ code:
   - Source: #689
 - **Screen mockups ask with a card only the user answers.** (2026-11-30)
   - Source: #877
+- **A large picture keeps its conversation beside it as it is, and spots on the picture can be marked and attached. This "picture + conversation" is one part shared by pictures and mockups in conversations and the feedback picture view.** (2026-12-18)
+  - Why: the user (12/18) "when I click a file, show the picture like the mockup page with the chat on the right", "the earlier conversation must show in that chat too", "a tool to point at a spot on the mockup", "make the picture + chat tool itself and share it", mockup card A.
+  - Revisit when: the user finds the conversation beside the picture too narrow, or does not use marking.
+  - Source: the user's 12/18 conversation and mockup card

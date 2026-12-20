@@ -42,3 +42,10 @@
 .pick-preview { margin: 0; padding: 10px var(--sp-3); background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--r-sm); font: var(--fs-xs)/1.6 "SF Mono", Menlo, monospace; color: var(--text); white-space: pre-wrap; }
 .cmd-chip.shadowed { color: var(--text-3); text-decoration: line-through; background: transparent; }
 .ask-hint { margin: 0; font-size: var(--fs-sm); }
+/* 확인 창의 목록 (12/16): 지울 것의 이름 · 오른쪽 옅은 날짜, 낮은 칸 안에서 굴린다. 굵은 첫 문장은 본문 색 */
+.ask-items { list-style: none; margin: 0 0 var(--sp-3); padding: 0; max-height: 220px; overflow: auto; background: var(--bg-sunken); border-radius: var(--r-md); }
+.ask-items li { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); }
+.ask-items li + li { border-top: 1px solid var(--line); }
+.ask-item-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-item-meta { flex: none; color: var(--text-3); font-size: var(--fs-xs); }
+.ask-lead { color: var(--text); font-weight: var(--fw-strong); }

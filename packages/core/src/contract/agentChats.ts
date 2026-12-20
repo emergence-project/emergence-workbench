@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
 export * from './agentChatsItems.js'
-import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText } from './agentChatsItems.js'
+import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
 
 /** 붙여 넣은 그림 (base64, 한 장 5MB까지). name은 파일 이름으로 보낸 지시의 칩에 보인다 */
@@ -50,12 +50,36 @@ export const AskAnswerBody = z.object({ ask: z.string().min(1), answer: z.enum(A
 /** chat = 카드를 열 대화 (중앙이 아닌 앱 안 대화, 12/2). 없으면 중앙 대화 */
 export const FeedbackCardAskBody = z.object({ kind: FeedbackCardText.shape.kind, target: z.string(), text: z.string(), chat: z.string().optional() })
 export const FeedbackCardAsked = z.object({ card: z.string(), chat: z.string() }).strict()
+/**
+ * POST /agent-central/feedback/revise (feedback_revise, 12/14 피드백 14:37): 카드를 연 대화가, 사용자가 답하기 전에만 글을 고치거나(fb) 거둔다(withdraw).
+ * 올릴지는 여전히 사용자만 정한다. chat = 카드가 있는 대화 (없으면 중앙)
+ */
+export const FeedbackCardReviseBody = z.object({ card: z.string().min(1), chat: z.string().optional(), withdraw: z.boolean().optional(), kind: FeedbackCardText.shape.kind.optional(), target: z.string().optional(), text: z.string().optional() }).strict()
+export type FeedbackCardReviseBody = z.infer<typeof FeedbackCardReviseBody>
 export const FeedbackCardAnswerBody = z.object({
   card: z.string().min(1),
   answer: z.enum(['file', 'drop']),
   edit: z.object({ kind: FeedbackCardText.shape.kind, target: z.string().trim().min(1).max(200), text: z.string().trim().min(1).max(4000) }).strict().optional(),
 }).strict()
 export type FeedbackCardAsked = z.infer<typeof FeedbackCardAsked>
+/**
+ * 프로젝트 제안 카드 (12/14 피드백 14:38). POST /agent-central/project/add (중앙의 project_propose): 중앙 대화에 카드를 연다(아무것도 만들지 않음).
+ * POST /agent-chats/:id/project-card (화면만): made = 화면이 POST /researches/new로 만든 뒤 그 rid를 알린다(edit = 고쳐서 만든 글), drop = 만들지 않기
+ */
+export const ProjectCardAskBody = z.object({ title: z.string().trim().min(1).max(120), parent: z.string().trim().max(500).optional(), goal: z.string().trim().max(300).optional() }).strict()
+export const ProjectCardAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['made', 'drop']), rid: z.string().optional(), edit: ProjectCardText.optional() }).strict()
+export type ProjectCardAskBody = z.infer<typeof ProjectCardAskBody>
+export type ProjectCardAnswerBody = z.infer<typeof ProjectCardAnswerBody>
+/** project_send (12/15): 중앙이 프로젝트로 보내기 카드를 연다. project = 받을 프로젝트 id */
+export const SendCardAskBody = z.object({ project: z.string().trim().min(1), text: z.string().trim().min(1).max(4000), why: z.string().trim().max(200).optional() }).strict()
+export const SendCardAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['send', 'drop']), edit: SendCardText.pick({ rid: true, text: true }).optional(), /** 받을 대화 (12/15 사용자: 카드에서 고름). 없으면 그 프로젝트의 새 대화 */ to: z.string().min(1).optional() }).strict()
+/** 보내기 카드가 여는 새 대화 (서버 안에서만): from = 카드를 띄운 대화 */
+export const SendToProjectBody = z.object({ rid: z.string().min(1), text: z.string().trim().min(1).max(4000), from: z.string().optional() }).strict()
+export const SendToProjectDone = z.object({ kid: z.string() }).strict()
+export type SendCardAskBody = z.infer<typeof SendCardAskBody>
+export type SendCardAnswerBody = z.infer<typeof SendCardAnswerBody>
+export type SendToProjectBody = z.infer<typeof SendToProjectBody>
+export type SendToProjectDone = z.infer<typeof SendToProjectDone>
 export type FeedbackCardAnswerBody = z.infer<typeof FeedbackCardAnswerBody>
 /**
  * POST /agent-chats/:id/mockup: 대화가 시안 카드를 연다 (mockup_ask, 11/30 사용자 결정 「시안 승인은 사용자만」).
@@ -74,6 +98,12 @@ export const UnqueueBody = z.object({ index: z.number().int().min(0) }).strict()
 /** POST /agent-chats/:id/unqueue: 뺀 지시의 그림도 돌려준다 (입력란에서 고쳐 다시 보내게) */
 export const Unqueued = z.object({ chat: Chat, images: z.array(ImageIn).optional() }).strict()
 export const ArchiveBody = z.object({ archived: z.boolean() }).strict()
+/** POST /agent-chats/:id/main: 프로젝트의 주 대화로 정하거나 푼다 */
+export const MainBody = z.object({ main: z.boolean() }).strict()
+/** POST /agent-chats/main: 프로젝트를 처음 열 때 주 대화가 없으면 만든다. 만들었으면 chat */
+export const MainEnsureBody = z.object({ rid: z.string().min(1) }).strict()
+export const MainEnsured = z.object({ chat: Chat.optional() }).strict()
+export type MainEnsured = z.infer<typeof MainEnsured>
 export const TitleBody = z.object({ title: z.string().min(1).max(200) }).strict()
 /** 「기록으로 남기기」(10/28): 붙일 곳의 이름을 주면 작은 모델이 대화에서 기록 초안을 쓴다 */
 export const RecordDraftBody = z.object({ place: z.string().min(1).max(300) }).strict()
@@ -417,5 +447,8 @@ export type ChatOutside = z.infer<typeof ChatOutside>
 export const CentralFreshDraft = z.object({ id: z.string(), text: z.string() }).strict()
 /** POST /agent-central/fresh: 사용자가 고친 요약을 첫 말로 새 중앙을 열고, 하위 대화를 옮긴 뒤 옛 중앙(from)을 보관한다. 답은 새 중앙 (ChatOne) */
 export const CentralFreshBody = z.object({ from: z.string().min(1), text: z.string().trim().min(1).max(20000) }).strict()
+/** POST /agent-chats/:id/main-fresh: 사용자가 고친 요약을 첫 말로 새 주 대화를 열고 옛 주 대화(:id)를 보관한다 (GET은 같은 모양의 초안, CentralFreshDraft) */
+export const MainFreshBody = z.object({ text: z.string().trim().min(1).max(20000) }).strict()
+export type MainFreshBody = z.infer<typeof MainFreshBody>
 export type CentralFreshDraft = z.infer<typeof CentralFreshDraft>
 export type CentralFreshBody = z.infer<typeof CentralFreshBody>

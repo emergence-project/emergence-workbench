@@ -86,6 +86,23 @@ describe('지시 카드 (11/30 안 A: 맡긴 일을 기록 종류 지시로)', (
     expect(render(task({ state: 'working', topic: 't1' }))).toMatch(/data-ui="지시 주제"[^>]*>t1</)
   })
 
+  it('읽기 전용 작업 (명세 105): 태그와 주의 글 · 오류 위치만 보이고 쓰기 단추가 없다', () => {
+    const readOnly = { reason: 'format' as const, errors: [{ file: 'workbench/tasks/a.md', code: 'format' as const, line: 2, message: 'format: 2 — 이 앱이 모르는 작업 형식입니다.' }] }
+    // state는 자리만 채운 값이다: 판단할 상태가 와도 읽기 전용이 먼저다
+    for (const state of ['stopped', 'result', 'working'] as const) {
+      const html = render(task({ state, readOnly }), 'decide')
+      expect(html).toContain('읽기 전용')
+      expect(html).toContain('data-ui="읽기 전용 작업"')
+      expect(html).toContain('workbench/tasks/a.md:2')
+      expect(html).toContain('format: 2 — 이 앱이 모르는 작업 형식입니다.')
+      for (const ui of ['승인', '수정 요청', '고치기·지우기', '지시 폐기', '지시 멈춤']) expect(html).not.toContain(`data-ui="${ui}"`)
+      expect(html).not.toContain('aria-haspopup')
+    }
+    const invalid = render(task({ readOnly: { reason: 'invalid', errors: [{ file: 'workbench/tasks/a.md', code: 'yaml', line: 5, column: 12, message: 'YAML 오류' }] } }))
+    expect(invalid).toContain('workbench/tasks/a.md:5:12')
+    expect(invalid).toContain('머리말에 오류')
+  })
+
   it('끝난 지시는 한 줄 카드로 접혀 있다', () => {
     const html = renderToStaticMarkup(<TaskDoneLine task={task({ state: 'done' })}><span>카드</span></TaskDoneLine>)
     expect(html).toContain('class="kcard is-link is-line record-line"')

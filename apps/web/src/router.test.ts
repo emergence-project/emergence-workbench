@@ -61,6 +61,14 @@ describe('router', () => {
     expect(parseRoute(h)).toEqual(r)
   })
 
+  it('#/register?…는 칸을 채운 등록 창이다 (12/14 피드백 14:44). 빈 값은 빼고 길이를 자른다', () => {
+    const r = { page: 'home', register: { title: 'Neural Quantum State', parent: '~/GitHub/a b', goal: '바닥 상태 에너지?' } } as const
+    expect(parseRoute(href(r))).toEqual(r)
+    expect(parseRoute('#/register?title=%20&goal=x')).toEqual({ page: 'home', register: { goal: 'x' } })
+    expect(parseRoute(`#/register?title=${'a'.repeat(200)}`)).toEqual({ page: 'home', register: { title: 'a'.repeat(120) } })
+    expect(href({ page: 'home' })).toBe('#/')
+  })
+
   it('노트 주소 끝의 #절은 내려갈 절이다 (명세 83). 이름 안의 #은 %23이라 절이 아니다', () => {
     expect(href({ page: 'concept', rid: 'alpha', id: 'berry', section: 'Adiabatic loop' })).toBe('#/r/alpha/c/berry#Adiabatic%20loop')
     expect(parseRoute('#/r/alpha/c/berry#Adiabatic%20loop')).toEqual({ page: 'concept', rid: 'alpha', id: 'berry', section: 'Adiabatic loop' })

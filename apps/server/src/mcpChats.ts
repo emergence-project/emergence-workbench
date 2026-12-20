@@ -119,7 +119,39 @@ export function registerChatTools(server: McpServer, o: {
     })
     // 12/2 (12/1 21:57 피드백 「허락 카드」 ①): 앱 고치기 · 피드백 대화도 다른 대화를 셸(curl) 없이 읽는다. 연구 프로젝트 대화는 같은 프로젝트만 (아래 registerProjectChatTools)
     if (get) {
-      server.registerTool('chat_list', {
+      // 프로젝트 제안 카드 (12/14 피드백 14:38, agentProjectCard.ts): 아무것도 만들지 않고 카드를 연다. 사용자가 「만들기」를 눌러야 만든다
+    server.registerTool('project_propose', {
+      title: 'Propose a new project',
+      description: 'Propose a new project to the user on a card in this conversation, instead of telling them where to click and what to type. The card shows the title, the folder it will be made in and the goal; the user answers it (make it · edit and make · do not make). Only the user\'s press makes it, the same way as Register project › Start new on Home (a folder named after the title, a git repository and workbench/). After it is made the app opens a conversation in that project with your proposal, and your next turn tells you what the user chose. No end condition: research projects are not given one (user 12/15).',
+      inputSchema: {
+        title: z.string().trim().min(1).max(120).describe('Project title the user sees'),
+        parent: z.string().optional().describe('Absolute folder to make it in (~ allowed). Leave out for the usual folder of this computer\'s projects'),
+        goal: z.string().max(300).optional().describe('The project goal in one sentence, in the user\'s language'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, async (a) => {
+      const r = await post('/api/agent-central/project/add', a)
+      if (!r.ok) return r.error
+      const e = z.object({ card: z.string() }).parse(r.body)
+      return text(`Card ${e.card} is open for the user ("${a.title}"). Nothing is made yet. Do not ask again in text and do not make the project another way. Tell the user in one short line that the card waits for their answer.`)
+    })
+    // 프로젝트로 보내기 카드 (12/15 사용자 결정, agentSendCard.ts): 아무것도 보내지 않고 카드를 연다. 사용자가 「보내기」를 눌러야 보낸다
+    server.registerTool('project_send', {
+      title: 'Hand something over to a project',
+      description: 'When something in this conversation belongs to another registered project, offer to hand it over on a card instead of recording it here yourself. The card shows the project and the text; only the user\'s press sends it. Sending opens a new conversation in that project with the text as its first instruction, and that conversation records it (memo, to-do, decision) if it should be kept. Your next turn tells you what the user chose.',
+      inputSchema: {
+        project: z.string().trim().min(1).describe('Id of the registered project to send to'),
+        text: z.string().trim().min(1).max(4000).describe('What to hand over, written so the project conversation can act on it without this conversation'),
+        why: z.string().max(200).optional().describe('One line on why it belongs to that project, in the user\'s language'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, async (a) => {
+      const r = await post('/api/agent-central/send/add', a)
+      if (!r.ok) return r.error
+      const e = z.object({ card: z.string() }).parse(r.body)
+      return text(`Card ${e.card} is open for the user. Nothing is sent yet. Do not record it here and do not send it another way. Tell the user in one short line that the card waits for their answer.`)
+    })
+    server.registerTool('chat_list', {
         title: 'Every conversation',
         description: 'Every conversation on this computer and synced from other computers (app, feedback, central and project conversations), newest first, one line each: id, project (_app = an app conversation, _central = central), title, state, pull request, how long ago. Read one with chat_read. Use these instead of calling the app API with curl.',
         inputSchema: { archived: z.boolean().optional().describe('Include archived ones') },
@@ -200,7 +232,24 @@ export function registerChatTools(server: McpServer, o: {
       const r = await post('/api/agent-central/feedback/add', { ...a, ...(chat && { chat }) })
       if (!r.ok) return r.error
       const e = z.object({ card: z.string() }).parse(r.body)
-      return text(`Card ${e.card} is open in this conversation for the user (${a.kind} · ${a.target}). Nothing is filed yet: only the user's answer on the card files it. Do not ask again in text, do not open the same card again, and do not file it another way. Tell the user in one short line that the card waits for their answer.`)
+      return text(`Card ${e.card} is open in this conversation for the user (${a.kind} · ${a.target}). Nothing is filed yet: only the user's answer on the card files it. Do not ask again in text, do not open the same card again, and do not file it another way. To fix its wording before the user answers, use feedback_revise. Tell the user in one short line that the card waits for their answer.`)
+    })
+    // 12/14 피드백 14:37: 답 전의 자기 카드를 고치거나 거둔다. 새 카드를 또 띄우지 않게
+    server.registerTool('feedback_revise', {
+      title: 'Revise or withdraw a feedback card',
+      description: 'Change the kind, screen part or text of a feedback card you opened in this conversation, or withdraw it, while the user has not answered it yet. Use this instead of opening a second card when the first one is wrong. It files nothing; only the user files. An answered card cannot change.',
+      inputSchema: {
+        card: z.string().min(1).describe('The card id feedback_add returned'),
+        withdraw: z.boolean().optional().describe('true = withdraw the card (nothing is filed)'),
+        kind: z.enum(FEEDBACK_PICKABLE_KINDS).optional(),
+        target: z.string().min(1).optional(),
+        text: z.string().min(1).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, async (a) => {
+      const r = await post('/api/agent-central/feedback/revise', { ...a, ...(chat && { chat }) })
+      if (!r.ok) return r.error
+      return text(a.withdraw ? `Card ${a.card} is withdrawn. Nothing was filed.` : `Card ${a.card} now shows the new wording. It still waits for the user's answer.`)
     })
   }
 

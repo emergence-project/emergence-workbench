@@ -101,12 +101,35 @@
 .ac-choice:disabled:hover { background: none; }
 .kcard-opts > .ac-say-box:hover { background: none; }
 .ac-say-box { display: flex; flex-direction: column; gap: var(--sp-1); padding-left: calc(var(--sp-2) + var(--card-ico)); }
-.ac-say-box textarea, .ac-heavy-input { width: 100%; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); resize: vertical; }
-/* 무거운 허락 (12/9 할 일 31): 칠 문장 · 칸 · 허락 단추. 번호 목록 위, 본문줄에 바로 (할 말 칸처럼 들여 쓰지 않는다) */
-.ac-heavy { padding-left: 0; }
-.ac-heavy-sentence { font-weight: var(--fw-medium); color: var(--text); }
-.ac-heavy .ac-card-row { flex-wrap: nowrap; }
-.ac-heavy-input { flex: 1; min-width: 0; resize: none; }
+.ac-say-box textarea { width: 100%; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); resize: vertical; }
+/* 무거운 허락 (12/9 할 일 31, 12/15 새 틀): 안내 줄 · 복사 칸(문장, 오른쪽 끝 복사 단추) · 부드러운 입력란. 「허락」은 단추 줄에 */
+.ac-heavy { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-2); }
+.ac-heavy-copy { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--input-h); padding: 0 var(--sp-1) 0 var(--sp-3); border-radius: var(--r-sm); background: var(--bg-sunken); }
+.ac-heavy-sentence { flex: 1; min-width: 0; font-weight: var(--fw-medium); color: var(--text); overflow-wrap: anywhere; }
+.ac-heavy-copy .ac-copy { flex: none; margin-left: auto; opacity: 1; }
+.ac-heavy-input { width: 100%; box-sizing: border-box; height: var(--input-h-lg); padding: 0 var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.ac-heavy-input:focus { border-color: var(--line-strong); outline: none; }
+.ac-heavy-input::placeholder { color: var(--text-3); }
+
+/* 답할 카드의 새 틀 (12/15 사용자 결정 「대화 카드 모음」, AgentAskParts.tsx): 머리줄 [차례 점][갈래 태그][묻는 말] … [도구 · 넘기기],
+ * 옅은 이유 줄, 흰 내용 상자(앱에서 보이는 모양 그대로), 단추 줄(앱 기본 단추 28px: 왼쪽 고치기 · 오른쪽 끝내기, 맨 오른쪽 주 행동 하나) */
+.ac-card .ac-kind { flex: none; margin-right: 0; }
+.ac-card .ac-q-title { font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--text); }
+.ac-card .ac-src { color: var(--text-3); }
+.ac-why { font-size: var(--fs-sm); }
+.ac-well { min-width: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
+.ac-well-label { margin-bottom: var(--sp-1); font-size: var(--fs-xs); }
+.ac-well .ac-ask-sum, .ac-well .ac-plan-box { padding: 0; background: none; }
+.ac-answers { margin-top: var(--sp-2); }
+.ac-answers:focus { outline: none; }
+.ac-answers .ac-say-box { padding-left: 0; }
+.ac-answer-row { flex-wrap: wrap; }
+/* 폴더 한 줄: 기호 · 이름 · 옅은 경로 · 태그 (나무로 펼치지 않는다) */
+.ac-folder { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.ac-folder .fv-ic { flex: none; width: 18px; height: 18px; }
+.ac-folder-name { flex: none; font-weight: var(--fw-medium); color: var(--text); }
+.ac-folder-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.ac-folder-tag { flex: none; margin-left: auto; }
 
 /* 노트 고침: 대화 안 한 줄 */
 .ac-edit-line { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-width: 0; font-size: var(--fs-xs); color: var(--text-2); }
@@ -330,18 +353,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-sum { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(18px + var(--sp-2)); }
 /* 사용자 차례인 대화가 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 상태 이름은 위 줄, 무엇을 해야 하는지는 이 옅은 한 줄 */
 .ac-line-wait { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(18px + var(--sp-2)); }
-/* 보관함: 사이드바 맨 아래에 붙은 상자 아이콘 하나로 열고 닫는다. 목록이 짧으면 바닥에, 길면 스크롤해도 아래에 붙음 */
-.side-scroll:has(> .ac-list) { display: flex; flex-direction: column; }
-.side-scroll > .ac-list { flex: 1 0 auto; }
-.ac-side-foot { margin-top: auto; position: sticky; bottom: 0; display: flex; padding-top: var(--sp-1); background: var(--bg-side); border-top: 1px solid var(--line); }
-/* 부품 예외: 아이콘에 보관 수를 붙인 버튼이라 폭이 늘고 수는 작은 글자 */
-.ac-archive-btn { width: auto; padding: 0 6px; display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); }
-.ac-archive-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); min-height: 28px; padding: var(--sp-1) var(--sp-2) 0; }
-.ac-archive-h > * { flex: none; white-space: nowrap; }
-.ac-archive-title, .ac-archive-h > .ac-pick-n { font-weight: var(--fw-strong); }
-/* 고르는 중의 복원 · 삭제 · 취소: 좁은 사이드바에서는 둘째 줄 오른쪽으로 (12/14) */
-.ac-archive-acts, .ac-archive-h > .ac-archive-pick { margin-left: auto; }
-.ac-archive-acts { display: flex; gap: var(--sp-1); }
 
 /* 상단바 패널: 머리에 대화 고르기 · 새 대화 · 넓게 보기 */
 .ac-panel { min-width: 0; }
@@ -453,8 +464,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-perm .ac-hint { margin-top: var(--sp-1); }
 
 /* 여러 개 고르기 (10/28 시안 4절): 줄 앞 네모 */
-/* 고르는 동안은 왼쪽 사이드바 머리줄이 「n개 고름 · 보관 · 취소」로 바뀐다 (12/1, SideTabs swap). 높이 · 아래 선은 머리줄 그대로, 좁으면 이름만 줄이고 단추는 줄 바꾸지 않는다 */
-.ac-pick-n { min-width: 0; }
+/* 머리줄을 바꿔 끼운 때(SideTabs swap)의 단추는 줄 바꾸지 않는다 */
 .side-head-swap .btn { flex: none; white-space: nowrap; }
 .ac-pick { flex: none; width: 13px; height: 13px; border: 1.4px solid var(--line-strong); border-radius: 3px; box-sizing: border-box; }
 .ac-pick.on { background: var(--text-2); border-color: var(--text-2); }
@@ -551,6 +561,21 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-fbcard-field > input, .ac-fbcard-field > textarea { flex: 1; min-width: 0; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); }
 .ac-fbcard-field > textarea { resize: vertical; }
 .ac-fbcard .ac-card-row { margin-top: var(--sp-2); }
+/* 프로젝트 제안 카드 (AgentProjectCard.tsx): 피드백 카드의 칸을 쓰고, 이름이 길어 이름 칸만 넓힌다 */
 /* 에이전트 칸 목록 아래 「보관한 대화」 접은 묶음 (명세 59) */
 .ac-archived { margin-top: var(--sp-2); }
 .ac-archived > .set-side { margin-top: var(--sp-1); }
+/* 프로젝트 제안 카드의 미리 보기 (12/15): 홈 목록 한 줄(.hp-row)의 가운데 칸만, 누르는 줄이 아니라서 가리켜도 그대로 */
+.ac-card .ac-well .hp-row.ac-proj-row { grid-template-columns: minmax(0, 1fr); padding: 0 0 var(--sp-2); border-top: 0; cursor: default; }
+.ac-card .ac-well .hp-row.ac-proj-row:hover { background: none; }
+/* 피드백 제안 카드의 미리 보기: 기록 목록의 카드 모양 그대로 */
+.ac-card .ac-preview { margin: 0; background: var(--bg); }
+/* 프로젝트로 보내기 (12/15, AgentSendCard.tsx): 받을 프로젝트 한 줄 아래 넘길 글. 길면 상자 안에서 내린다 */
+.ac-send-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding-bottom: var(--sp-2); }
+.ac-send-head .hp-row.ac-proj-row { flex: 1 1 16em; min-width: 0; padding: 0; }
+.ac-send-to { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); }
+.ac-send-to > span { flex: none; white-space: nowrap; }
+.ac-send-to select { width: auto; min-width: 12em; max-width: 100%; }
+.ac-send-text { max-height: calc(8 * 1.55em); overflow: auto; padding-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--text); }
+.ac-send-text .memo-text { margin-top: 0; }
+.ac-send-hint { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); }

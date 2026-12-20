@@ -42,6 +42,9 @@ describe('모드', () => {
     const p = promptOf('봐 줘', [{ kind: 'note', ref: 'workbench/notes/a/note.md', label: 'A' }, { kind: 'selection', ref: 'workbench/notes/a/note.md', label: '고른 글', text: '첫 줄\n둘째 줄' }])
     expect(p).toContain('note (read_note): workbench/notes/a/note.md (A)')
     expect(p).toContain('  > 둘째 줄')
+    // 그림 + 대화에서 찍은 위치 (12/18): 파일 줄 아래에 위치
+    expect(promptOf('빼 줘', [{ kind: 'file', ref: 'out/a.png', label: 'a.png ①', text: 'box x 10-40%, y 20-30% from the top left' }]))
+      .toContain('file (Read): out/a.png (a.png ①)\n  marked on the picture: box x 10-40%, y 20-30% from the top left')
     // 화면 요소: 화면 주소와 부위 이름 · 글자
     const el = promptOf('고쳐 줘', [{ kind: 'element', ref: '#/agents', label: '보내기', text: '에이전트 입력란 › 지시 보내기\n보내기' }])
     // (11/30 짧게: 경로 · 화면 주소 한 줄 + 글, 앱 고치기 · 중앙은 그 요소를 그리는 소스 파일:줄도)
@@ -908,6 +911,8 @@ describe('하위 대화가 도는 자리 (11/30)', () => {
     const kid = briefFor({ ...base, parent: true, place })
     for (const s of ['http://127.0.0.1:8131', "the user's real app", '/w/app-1', '"Pro"', 'SHOTS_PORT=8300', 'with GET only', 'never by calling its API']) expect(kid).toContain(s)
     expect(briefFor({ ...base, place })).not.toContain('Where you run')
+    // 사용자에게 줄 명령에는 도는 컴퓨터 이름 (12/14 피드백 14:40 #2)
+    expect(briefFor({ ...base, parent: true, place: { ...place, computer: 'Mac-Studio' } })).toContain('must run on Mac-Studio in /w/app-1')
     const app = appBriefFor({ branch: 'claude/app-x', write: 'notes', parent: true, place: { ...place, server: { url: 'http://127.0.0.1:8130', sample: true, locked: true } } })
     expect(app).toContain('example mode with sample data')
     expect(app).toContain('workbench MCP tools')

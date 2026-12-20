@@ -69,5 +69,7 @@ export function watchLibrary(lib: string, emit: (part: LibraryPart, file: string
     const part = libraryPart(lib, file)
     if (part) emit(part, path.relative(lib, file).split(path.sep).join('/'))
   })
+  // 처리하지 않은 감시 오류는 서버 전체를 죽인다 (안정성 검토 #18)
+  watcher.on('error', (err) => console.warn(`[watch] library ${lib}: ${String(err)}`))
   return watcher
 }

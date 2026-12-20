@@ -44,6 +44,8 @@ export function waitingOf(items: readonly ChatItem[], { wait, asks }: { wait?: C
 export function feedbackCardWaiting(items: readonly ChatItem[]): ChatRow['waiting'] {
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]!
+    if (it.kind === 'project' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트를 만들까요? · ${it.proj.title}`)) }
+    if (it.kind === 'send' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트로 보낼까요? · ${it.send.title} · ${firstLine(it.send.text)}`)) }
     if (it.kind !== 'feedback' || it.answer) continue
     return { kind: 'question', text: cut(oneLine(`피드백으로 올릴까요? · ${it.fb.target} · ${firstLine(it.fb.text)}`)) }
   }

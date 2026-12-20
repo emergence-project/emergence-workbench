@@ -79,6 +79,7 @@ import { registerOutputs } from './routes/outputs.js'
 import { registerTasks } from './routes/tasks.js'
 import { registerChanges } from './routes/changes.js'
 import { registerAgentEdits } from './routes/agentEdits.js'
+import { registerAgentFileCommits } from './routes/agentFileCommits.js'
 import { registerAgentMockups } from './routes/agentMockups.js'
 import { registerAgentChats } from './routes/agentChats.js'
 import { registerAgentHooks } from './routes/agentHooks.js'
@@ -168,6 +169,8 @@ export interface AppOptions {
   agentCommits?: boolean
   /** 제안을 만든 대화가 의견을 맡을 시간 (밀리초, 테스트). 없으면 CLAIM_MIN분 (agentSuggest.ts, routes/agentEdits.ts) */
   opinionClaimMs?: number
+  /** 작업의 「의견 보내기」를 모으는 시간 (밀리초, 테스트). 없으면 10초 (taskOpinions.ts) */
+  taskOpinionMs?: number
   /** 분류 전 기록을 나눌 작은 모델 (테스트에서는 가짜 실행기로 바꿈) */
   classify?: AskRunner
   /** 등록 창의 GitHub 저장소 목록이 쓰는 gh·로그인·GitHub API (테스트에서 바꿈) */
@@ -319,6 +322,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
         else broadcast({ type: 'sources', research: rid })
         scheduleStatus(rid)
       })
+      w.on('error', (err) => console.warn(`[watch] sources ${rid}: ${String(err)}`))
       sourceWatchers.set(rid, w)
     } catch { /* 없는 연구 */ }
   }
@@ -439,6 +443,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 대화를 서버에서 (3단계): 대화 라우트보다 먼저 걸어, 서버로 정한 컴퓨터가 있으면 대화 요청을 그리로 넘긴다
   registerChatPlace(app, ctx, opts.chatPlace)
   registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
+  registerAgentFileCommits(app, ctx) // 에이전트가 MCP로 만든 파일을 커밋해 올린다 (훅만, 경로 없음)
   registerResearches(app, ctx)
   registerDeadlines(app, ctx)
   // 홈 한 일 달력의 날짜별 모아 보기 (12/1): 피드백은 이음매인 여기서 읽어 넘긴다

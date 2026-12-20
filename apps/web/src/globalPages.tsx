@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { AgentRailCount } from './AgentChats'
 import { AgentSide } from './AgentChatList'
 import { OUTPUTS_PAGE, OutputsInbox } from './OutputsInbox'
+import { AgentChatsPage, CHATS_PAGE } from './AgentChatsPage'
 import { AccountPage, AccountRailIcon, AccountSide } from './AccountPage'
 import { AboutPage, aboutRailRoute, AboutRailCount, AboutSidebar } from './AboutPage'
 import type { LibraryInfo } from './api'
@@ -129,7 +130,9 @@ export const GLOBAL_PAGES: {
     side: (p) => <AgentSide id={p.route.page === 'agent' ? p.route.id : undefined} />,
     // 작업물 받은편지함 (12/8, #/agent/outputs): 고른 작업물의 정보 칸이 오른쪽 사이드바
     right: (r) => r.page === 'agent' && r.id === OUTPUTS_PAGE,
+    // 대화 목록 (12/16, #/agent/chats): 모든 대화를 고르고 보관 · 지우기. 고른 것이 없으니 오른쪽 칸이 없다
     render: (p) => (p.route.page === 'agent' && p.route.id === OUTPUTS_PAGE ? <OutputsInbox rightOpen={p.rightOpen} onSaved={p.onSaved} />
+      : p.route.page === 'agent' && p.route.id === CHATS_PAGE ? <AgentChatsPage />
       : <AgentScreen id={p.route.page === 'agent' ? p.route.id : undefined} onSaved={p.onSaved} side={{ open: p.sideOpen, onOpen: p.onSide }} />),
     badge: () => <AgentRailCount /> },
   // 모든 저장소 (10/29 10:00 제안 진행, 10/30 16:59 "에이전트 아래 저장소도"): 프로젝트 사이드바의 저장소 줄 대신 레일의 폴더 아이콘 한 곳

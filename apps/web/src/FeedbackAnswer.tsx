@@ -7,6 +7,8 @@ import { t } from './i18n'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
 import { draftMap } from './unsent'
+import { MarkChips, type MarkKit } from './MarkChips'
+import { marksSuffix } from './pictureMarks'
 import { MoreMenu } from './parts/MoreMenu'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton } from './parts/Button'
@@ -69,7 +71,8 @@ const PILL_DESC: Record<Opinion, string> = {
   논의: t('고치기 전에 시안 · 물음', 'mockup or question before any change'), 반려: t('결과가 틀렸다', 'the result is wrong'), 중단: t('여기서 멈추기', 'stop here'),
 }
 /** pill: 피드백 화면의 한 줄 입력란. 종류 고르기는 상자 안 왼쪽 아래 작은 알약(위로 열리는 메뉴), 아니면(크게 보기 · 폰) 상자 위 세그먼트 */
-export function Compose({ e, focus, prefix, approve, pill }: { e: FeedbackItem; focus?: boolean; prefix?: string; approve?: boolean; pill?: boolean }) {
+/** marks: 크게 본 그림 옆이면 위치 찍기 (단추는 아래 줄, 칩은 글 칸 위, 보낼 때 찍은 위치를 글 끝에, PictureChat.tsx) */
+export function Compose({ e, focus, prefix, approve, pill, marks }: { e: FeedbackItem; focus?: boolean; prefix?: string; approve?: boolean; pill?: boolean; marks?: MarkKit }) {
   // 적던 답은 다른 항목 · 다른 화면을 보고 와도 남는다 (보내면 지움, 앱을 다시 열면 없음)
   const draft = prefix ? `${e.key}\n${prefix}` : e.key
   const [text, setText] = useState(() => unsentAnswers.get(draft) ?? '')
@@ -82,13 +85,15 @@ export function Compose({ e, focus, prefix, approve, pill }: { e: FeedbackItem; 
   const choices: Opinion[] = !answerable(e) ? ['코멘트'] : isCentralAsk(e.status) && !e.review ? ['진행', '논의', '중단'] : asksUser(e) || centralUnconfirmed(e) ? ['진행', '코멘트', '논의', '중단'] : ['진행', '코멘트', '논의', '반려']
   // 결정을 묻는 답은 「진행」이 골라진 채로 시작해 그대로 보내면 된다 (11/8 20:41 시안 코멘트). 나머지는 질문
   const choice = picked && choices.includes(picked) ? picked : choices.includes('진행') && asksUser(e) ? '진행' : '코멘트'
-  const canSend = !NEEDS_TEXT.includes(choice) || !!text.trim()
+  const marked = !!marks?.marks.length
+  const canSend = !NEEDS_TEXT.includes(choice) || !!text.trim() || marked
   const send = () => {
     if (busy || !canSend) return
     setBusy(true)
-    const body = prefix && text.trim() ? `${prefix} ${text.trim()}` : text
+    const said = prefix && (text.trim() || marked) ? `${prefix} ${text.trim()}` : text
+    const body = `${said}${marksSuffix(marks?.marks ?? [])}`.trim()
     ;(choice === '코멘트' ? api.commentFeedback(e.key, body) : api.reviewFeedback(e.key, choice, body))
-      .then(() => { setText(''); setPicked(null); setError(null) }, (err: Error) => setError(err.message)).finally(() => setBusy(false))
+      .then(() => { setText(''); setPicked(null); setError(null); marks?.clear() }, (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
   // 관리자 차례(처리 전 · 코멘트에 답하기 전 · 다시 처리하기 전)에는 입력란을 두지 않는다 (10/10 13:02)
   const hint = NEEDS_TEXT.includes(choice) ? `${REPLY_MEANING[choice]}: ${t('적어 주세요', 'write it here')}` : `${REPLY_MEANING[choice]} · ${t('덧붙일 말 (선택)', 'anything to add (optional)')}`
@@ -98,7 +103,8 @@ export function Compose({ e, focus, prefix, approve, pill }: { e: FeedbackItem; 
   )
   return (
     <ComposeBox value={text} onChange={setText} placeholder={pill ? t(`${PILL_NAME[choice]} · ${NEEDS_TEXT.includes(choice) ? '적어 주세요' : '덧붙일 말 (선택)'}`, `${PILL_NAME[choice]} · ${NEEDS_TEXT.includes(choice) ? 'write it here' : 'anything to add (optional)'}`) : hint}
-      error={error} focus={focus} rows={pill ? 1 : undefined} start={pick || (approve && <ApproveButton e={e} inline />)}
+      error={error} focus={focus} rows={pill ? 1 : undefined} chips={<MarkChips kit={marks} />}
+      start={pick || <>{approve && <ApproveButton e={e} inline />}{marks?.button}</>}
       send={{ onSend: send, disabled: busy || !canSend, tip: canSend ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write a reply to send') }}
       waiting={feedbackBucket(e) === '대기' ? (pill ? t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer') : t('관리자의 답을 기다립니다', 'Waiting for the maintainer to answer')) : undefined}
       lead={!pill && choices.length > 1 && (

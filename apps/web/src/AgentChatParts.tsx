@@ -42,7 +42,7 @@ export const waitLine = (w: ChatRow['waiting']) => (w ? `${WAIT_HEAD[w.kind]()}:
 /** 줄 선 대화는 「대기 n번째」 (11/20 시안 1절: 상태 이름 「일하는 중」→「작업 중」 · 「끝남」→「종료」 · 「줄 섬」→「대기」) */
 /** 차례를 마치고 사용자 답을 기다리는 피드백 대화 (12/2 「피드백 하나에 대화 하나 · 쉼」, 서버 core feedbackRests): 자리를 차지하지 않고, 답이 오면 같은 대화가 이어 받는다 */
 export const REST_NAME = () => t('쉼', 'Idle')
-export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback'>>) => (c.wait || asksMe(c) ? USER_WAIT() : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
+export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback' | 'unopened'>>) => (c.unopened ? t('열면 기본 점검 시작', 'Starts its check when opened') : c.wait || asksMe(c) ? USER_WAIT() : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
 
 /** 대화 상태: 작업 중은 진행 점, 사용자 차례(허락 · 계획)는 주황 점, 오류는 위험 색 글자, 나머지는 옅은 이름 */
 export function ChatStateMark({ state, label, name: given }: { state: ChatState; label?: boolean; name?: string }) {
@@ -152,6 +152,11 @@ export function TitleInput({ value, onDone, className }: { value: string; onDone
     onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); finish(text) } else if (e.key === 'Escape') { e.preventDefault(); finish(null) } }} />
 }
 
+/** 대화를 지울 때 묻는 말 (12/16 사용자 결정 「3번」: 이름표 없이 두 문장, 무엇을 지우는지 먼저) */
+const DELETE_WORDS = () => ({ lead: t('대화 기록만 지웁니다.', 'Only the conversation record is deleted.'), hint: t('되돌릴 수 없습니다. 노트 · 기록 · 수정 검토 · 바꾼 파일과 PR은 그대로입니다.', 'This cannot be undone. Notes, records, edit review, changed files and PRs stay.') })
+/** 확인 창 목록의 날짜: 12/14 */
+const dayLabel = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}` }
+
 /** 대화 제목 바꾸기 · 지우기 (머리 ⋯ 메뉴와 목록 줄이 함께 쓴다) */
 export function useChatActions(id: string) {
   const client = useQueryClient()
@@ -159,7 +164,7 @@ export function useChatActions(id: string) {
     try { client.setQueryData(qk.agentChat(id), await agentChatsApi.rename(id, title)); void client.invalidateQueries({ queryKey: qk.agentChats }) } catch (e) { flash(errorOf(e)) }
   }
   const remove = async (): Promise<boolean> => {
-    if (!await askConfirm({ title: t('이 대화를 지울까요?', 'Delete this conversation?'), hint: t('대화 기록만 사라집니다. 노트 · 기록과 수정 검토는 그대로 남습니다.', 'Only the conversation is deleted. Notes, records and edit review stay.'), ok: t('삭제', 'Delete') })) return false
+    if (!await askConfirm({ title: t('이 대화를 지울까요?', 'Delete this conversation?'), ...DELETE_WORDS(), ok: t('삭제', 'Delete'), danger: true })) return false
     try { await agentChatsApi.remove(id); void client.invalidateQueries({ queryKey: qk.agentChats }); flash(t('대화를 지웠습니다', 'Conversation deleted')); return true } catch (e) { flash(errorOf(e)); return false }
   }
   return { rename, remove }
@@ -174,9 +179,12 @@ export function useBulkChats() {
     try { for (const id of ids) await one(id); flash(done) } catch (e) { flash(errorOf(e)) } finally { setBusy(false); void client.invalidateQueries({ queryKey: qk.agentChats }) }
   }
   const archive = (ids: string[], v: boolean) => run(ids, (id) => agentChatsApi.archive(id, v), v ? t(`${ids.length}개를 보관함에 넣었습니다`, `Archived ${ids.length}`) : t(`${ids.length}개를 보관함에서 꺼냈습니다`, `Unarchived ${ids.length}`))
-  const remove = async (ids: string[]): Promise<boolean> => {
-    if (!await askConfirm({ title: t(`보관한 대화 ${ids.length}개를 지울까요?`, `Delete ${ids.length} archived conversations?`), hint: t('대화 기록만 사라집니다. 노트 · 기록과 수정 검토, 바꾼 파일과 PR은 그대로 남습니다.', 'Only the conversations are deleted. Notes, records, edit review, changed files and PRs stay.'), ok: t('삭제', 'Delete') })) return false
-    await run(ids, (id) => agentChatsApi.remove(id), t(`${ids.length}개를 지웠습니다`, `Deleted ${ids.length}`))
+  /** 지우기 전에 한 번 묻는다: 지울 대화의 이름 목록 · 「대화 기록만 지웁니다.」 · 빨간 「n개 지우기」 (12/16 사용자 결정) */
+  const remove = async (chats: Pick<ChatRow, 'id' | 'title' | 'updated'>[]): Promise<boolean> => {
+    const n = chats.length
+    if (!n || !await askConfirm({ title: t(`보관한 대화 ${n}개를 지울까요?`, `Delete ${n} archived conversations?`), items: chats.map((c) => ({ label: c.title, meta: t(`마지막 ${dayLabel(c.updated)}`, `Last ${dayLabel(c.updated)}`) })),
+      ...DELETE_WORDS(), ok: t(`${n}개 삭제`, `Delete ${n}`), danger: true })) return false
+    await run(chats.map((c) => c.id), (id) => agentChatsApi.remove(id), t(`${n}개를 지웠습니다`, `Deleted ${n}`))
     return true
   }
   return { busy, archive, remove }

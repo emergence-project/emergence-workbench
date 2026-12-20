@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { type FeedbackItem } from './api'
-import { PictureGallery, type GalleryPicture } from './PictureGallery'
+import type { GalleryPicture } from './PictureGallery'
+import { PictureTalk } from './PictureChat'
+import type { MarkKit } from './MarkChips'
 import { Decide, MockupThread, MockupThumbs, groupMockups, mockupUrl, threadCount } from './FeedbackMockups'
 import { Compose, answerable } from './FeedbackAnswer'
 import { latestReply } from './feedbackThread'
@@ -20,6 +22,7 @@ function beforeAfter(pictures?: string[]): Shown[] {
   return (pictures ?? []).slice(0, 2).map((p, k) => ({
     kind: k ? 'after' : 'before',
     src: picUrl(p),
+    path: p,
     label: k ? t('후', 'After') : t('전', 'Before'),
     tab: k ? t('후', 'After') : t('전', 'Before'),
     alt: k ? t('고친 뒤 화면', 'Screen after the fix') : t('수정 전 화면', 'Screen before the fix'),
@@ -28,25 +31,28 @@ function beforeAfter(pictures?: string[]): Shown[] {
 
 function mockupPictures(paths?: string[]): Shown[] {
   return groupMockups(paths ?? []).filter((m) => m.pic).map((m) => ({
-    kind: 'mockup', src: picUrl(m.pic ?? ''), label: `${t('시안', 'Mockup')} · ${m.name}`, tab: `${t('시안', 'Mockup')} · ${m.name}`, alt: m.name, ...(m.html && { html: picUrl(m.html) }),
+    kind: 'mockup', src: picUrl(m.pic ?? ''), path: m.pic, label: `${t('시안', 'Mockup')} · ${m.name}`, tab: `${t('시안', 'Mockup')} · ${m.name}`, alt: m.name, ...(m.html && { html: picUrl(m.html) }),
   }))
 }
 
-/** 크게 본 창: live면 답 칸까지 (지금 처리의 그림), 아니면 대화만 */
+/**
+ * 크게 본 창: live면 답 칸까지 (지금 처리의 그림), 아니면 대화만.
+ * 12/18부터 에이전트 대화와 같은 그림 + 대화(PictureTalk): 답 칸에서 「위치 찍기」로 그림 위 점 · 영역을 찍으면 보낼 글 끝에 그 위치가 붙는다
+ */
 function Viewer({ e, shown, start, live, onClose }: { e: FeedbackItem; shown: Shown[]; start: number; live: boolean; onClose(): void }) {
-  const side = (p: GalleryPicture) => {
+  const side = (p: GalleryPicture, kit: MarkKit) => {
     const s = shown.find((x) => x.src === p.src)
     const prefix = s?.kind === 'mockup' ? `${t('시안', 'Mockup')} ${p.alt}:` : s?.kind === 'after' ? t('후 그림:', 'After picture:') : t('전 그림:', 'Before picture:')
     return (
       <div key={p.src} className="fbp-viewer-side" data-ui="크게 보기 대화">
         <MockupThread e={e} />
         {live && (s?.kind === 'mockup' && answerable(e)
-          ? <Decide e={e} name={p.alt} />
-          : <Compose e={e} prefix={prefix} approve />)}
+          ? <Decide e={e} name={p.alt} marks={kit} />
+          : <Compose e={e} prefix={prefix} approve marks={kit} />)}
       </div>
     )
   }
-  return <PictureGallery pictures={shown} start={start} onClose={onClose} foot={side} fold={{ count: threadCount(e) }} />
+  return <PictureTalk pictures={shown} start={start} onClose={onClose} side={side} fold={{ count: threadCount(e) }} />
 }
 
 /** 한 처리의 전후 그림 [전, 후] 작은 그림 */
