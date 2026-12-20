@@ -16,6 +16,8 @@ export const TASK_LIST_LABEL: Record<TaskListState, string> = {
   confirm: t('끝낼 조건 확인 대기', 'Awaiting criteria check'), agent: t('에이전트 차례', "Agent's turn"), held: t('멈춘 주장 있음 · 모두 폐기됨', 'Paused claims · all dropped'),
   done: t('끝남', 'Finished'), closed: t('닫음', 'Closed'), broken: t('모르는 형식 · 손상', 'Unknown format · damaged'),
 }
+/** 접기 줄의 이름 「끝남 · 닫음」 (명세 108) */
+export const TASK_CLOSED_LABEL = `${TASK_LIST_LABEL.done} · ${TASK_LIST_LABEL.closed}`
 /** 상태 점: 내 차례 주황 · 에이전트 차례 파랑 · 끝남 청록 · 닫음과 읽지 못하는 것은 고리 */
 const DOT: Record<TaskListState, BlockStatus> = {
   recheck: 'blocked', judge: 'blocked', undelivered: 'blocked', confirm: 'blocked', agent: 'in-progress', held: 'stopped', done: 'solved', closed: 'stopped', broken: 'stopped',
@@ -73,6 +75,7 @@ export function sortTaskList(rows: TaskListRow[], sort: TaskListSort = 'state', 
 
 /** 머릿줄 「보기」의 값: 모두 · 내 차례 · 상태 하나 · 주제 하나 */
 export type TaskListFilter = 'all' | 'turn' | TaskListState | `topic:${string}`
+export const isTaskFilter = (v: string): v is TaskListFilter => v === 'all' || v === 'turn' || v.startsWith('topic:') || TASK_LIST_ORDER.some((s) => s === v)
 export const matchTask = (r: TaskListRow, f: TaskListFilter) => f === 'all' || (f === 'turn' ? r.turn === 'mine' : f.startsWith('topic:') ? r.task.topic === f.slice(6) : r.state === f)
 /** 작업 단위의 내 차례 수 (왼쪽 목차의 「작업」 배지와 같은 셈) */
 export const taskTurnCount = (rows: TaskListRow[]) => rows.filter((r) => r.turn === 'mine').length

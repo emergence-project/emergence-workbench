@@ -29,6 +29,7 @@ export type BoardKind = SideKind | typeof INSTRUCTION_KIND
  */
 export type RecordView = 'all' | 'fresh' | 'working' | 'due' | 'old' | `kind:${BoardKind}` | `place:${string}`
 export type RecordGroup = 'doc' | 'new'
+const isRecordView = (v: string): v is RecordView => ['all', 'fresh', 'working', 'due', 'old'].includes(v) || v.startsWith('kind:') || v.startsWith('place:')
 /** 7일 넘게 열린 질문: 닫지 않은 질문 · 지시 가운데 적은 지 7일이 지난 것 */
 const OLD_DAYS = 7
 export function matchView({ file, c }: RecordAt, view: RecordView, working: (r: RecordAt) => boolean, now = new Date()): boolean {
@@ -173,7 +174,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   const places = wide ? placesOf(everything) : []
   const wideHead = () => <PageHead ui="기록 둘째 줄" title={<span className="task-list-head">
     <span className="records-count" data-ui="기록 수">{t(`메모 · 할 일 · 질문 ${openCount}`, `Memos · to-dos · questions ${openCount}`)}{turnText}</span>
-    <HeadPick label={t('보기', 'Show')} ui="기록 보기" value={view} onChange={(e) => setView(e.target.value as RecordView)}>
+    <HeadPick label={t('보기', 'Show')} ui="기록 보기" value={view} onChange={(e) => { if (isRecordView(e.target.value)) setView(e.target.value) }}>
       <option value="all">{t('모두', 'All')}</option>
       {option('fresh', t('답이 온 질문', 'Answered questions'))}
       {option('working', t('에이전트가 일하는 중', 'Agent working'))}

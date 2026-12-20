@@ -19,7 +19,7 @@ import { Tag } from './parts/Tag'
 import { qk } from './queries'
 import { liveChat } from './recordChat'
 import { go } from './router'
-import { matchTask, sortTaskList, TASK_LIST_LABEL, TASK_LIST_ORDER, taskListRow, taskTurnCount, type TaskListFilter, type TaskListRow, type TaskListSort, type TaskListState } from './taskList'
+import { isTaskFilter, matchTask, sortTaskList, TASK_CLOSED_LABEL, TASK_LIST_LABEL, TASK_LIST_ORDER, taskListRow, taskTurnCount, type TaskListFilter, type TaskListRow, type TaskListSort, type TaskListState } from './taskList'
 import { localStamp } from './taskView'
 import { readOnlyLabel, TaskDiagnostics, TaskDialog, useTasks } from './WorkTasks'
 
@@ -121,7 +121,7 @@ export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, f
     ...(c.id === 'agent' && { cell: (r: TaskListRow) => r.task.agent ? <AgentTag by={r.task.agent} /> : '—' }),
   }))
   const table = (list: TaskListRow[], more?: 'closed' | 'broken') => (!more || list.length > 0) && <ListTable rows={list} cols={columns} rowKey={(r) => r.task.id} className={more && 'task-list-more'}
-    label={more === 'closed' ? t('끝남 · 닫음', 'Finished · Closed') : more === 'broken' ? TASK_LIST_LABEL.broken : t('작업 목록', 'Task list')}
+    label={more === 'closed' ? TASK_CLOSED_LABEL : more === 'broken' ? TASK_LIST_LABEL.broken : t('작업 목록', 'Task list')}
     sort={tableSort} onSort={(col) => { if (isSort(col)) setTableSort((s) => ({ col, dir: s.col === col ? s.dir === 1 ? -1 : 1 : col === 'mtime' ? -1 : 1 })) }}
     onRow={openTask} rowUi="작업 줄" rowItem={(r) => r.task.id} headUi="작업 표 머리" add={more ? undefined : add(false)} />
   const option = (f: TaskListFilter, label: string) => { const n = count(f); return (n > 0 || f === filter) && <option key={f} value={f}>{`${label} ${n}`}</option> }
@@ -130,7 +130,7 @@ export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, f
       <section className="pane task-list">
         <PageHead ui="작업 목록 머리" view={view} onView={setView} title={<span className="task-list-head">
           <span className="records-count" data-ui="작업 수">{t(`작업 ${tasks.length}`, `Tasks ${tasks.length}`)}{turns > 0 && <> · <b className="turn">{t(`내 차례 ${turns}`, `Your turn ${turns}`)}</b></>}</span>
-          <HeadPick label={t('보기', 'Show')} ui="작업 보기" value={filter} onChange={(e) => setFilter(e.target.value as TaskListFilter)}>
+          <HeadPick label={t('보기', 'Show')} ui="작업 보기" value={filter} onChange={(e) => { if (isTaskFilter(e.target.value)) setFilter(e.target.value) }}>
             <option value="all">{t('모두', 'All')}</option>
             {option('turn', t('내 차례', 'Your turn'))}
             {TASK_LIST_ORDER.map((s: TaskListState) => option(s, TASK_LIST_LABEL[s]))}
@@ -139,7 +139,7 @@ export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, f
         </span>}>
           {view === 'cards' ? <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" value={cardSort} onChange={(e) => setCardSort(e.target.value === 'mtime' ? 'mtime' : 'state')}>
             <option value="state">{t('상태 차례', 'By status')}</option>
-            <option value="mtime">{t('최근 고친 것', 'Recently edited')}</option>
+            <option value="mtime">{t('고친 때', 'Last edited')}</option>
           </HeadPick> : <span className="head-pick">{t('머리를 눌러 정렬', 'Click a header to sort')}</span>}
         </PageHead>
         <div className="scroll task-list-scroll" data-ui="작업 목록 본문">
@@ -148,7 +148,7 @@ export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, f
           {!loaded && !tasks.length && <Empty className="records-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
           {loaded && filter !== 'all' && !shown.length && <Empty className="records-empty">{t('고른 상태의 작업이 없습니다.', 'No tasks with the chosen status.')}</Empty>}
           {closed.length > 0 && <details className="record-done-fold task-list-fold" data-ui="끝난 작업" open={closedOpen} onToggle={(e) => setFoldOpen(e.currentTarget.open)}>
-            <summary>{t('끝남 · 닫음', 'Finished · Closed')} <span className="n">{closed.length}</span></summary>
+            <summary>{TASK_CLOSED_LABEL} <span className="n">{closed.length}</span></summary>
             {closedOpen && (view === 'cards' ? cards(closed) : table(closed, 'closed'))}
           </details>}
           {view === 'cards' ? cards(broken) : table(broken, 'broken')}
