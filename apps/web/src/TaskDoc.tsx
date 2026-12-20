@@ -112,7 +112,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
               <ObsidianMarkdown text={t.body} />
             </Card>}
 
-            {s && <PlanSection plan={s.plan} v2={v2} zone={planZone} canWrite={canWrite && !closed} busy={busy} onSaved={onSaved}
+            {s && <PlanSection rid={rid} plan={s.plan} v2={v2} zone={planZone} canWrite={canWrite && !closed} busy={busy} onSaved={onSaved}
               onConfirm={() => void act(() => api.plan(t.id, { baseHash: v2.reportHash }), tr('1절을 확인했습니다. 에이전트는 이제 1절을 쓰지 못합니다', 'Section 1 confirmed. The agent can no longer write it'))} />}
 
             <section className="td-sec" data-ui="결론">
@@ -184,6 +184,12 @@ const Line = ({ children, end }: { children: ReactNode; end?: ReactNode }) => <d
 
 const ClaimTag = ({ c, mark, delivery }: { c: Claim; mark: Parameters<typeof claimState>[1]; delivery: Parameters<typeof claimState>[2] }) => <ClaimStateTag s={claimState(c, mark, delivery)} />
 
+/** 1절의 출처 링크 (C13): 이 작업이 나온 대화. 원래 기록과 요청 원문은 작업 파일에 칸이 없어, 1절 글에 적힌 대로만 보인다 (만들 때 적는 일은 명세 108) */
+function ChatSource({ rid, id }: { rid: string; id: string | undefined }) {
+  const row = useChatList(rid).data?.chats.find((c) => c.id === id)
+  return row ? <p className="muted" data-ui="1절 출처">{tr('맡은 대화', 'Conversation')} · <TextButton muted type="button" onClick={() => openChatInSidebar(rid, row.id)}>{row.title} ›</TextButton></p> : null
+}
+
 /** 맡은 대화가 도는 중 · 오류 (C11): 작은 표시일 뿐이고 내 차례 수를 바꾸지 않는다 */
 function ChatMark({ rid, id }: { rid: string; id: string | undefined }) {
   const row = useChatList(rid).data?.chats.find((c) => c.id === id)
@@ -193,7 +199,7 @@ function ChatMark({ rid, id }: { rid: string; id: string | undefined }) {
 }
 
 /** 1절: 사용자 구역. 저장하거나 「이대로 확인」하면 plan-by: user로 잠긴다 */
-function PlanSection({ plan, v2, zone, canWrite, busy, onConfirm, onSaved }: { plan: string; v2: TaskV2; zone: Zone; canWrite: boolean; busy: boolean; onConfirm(): void; onSaved(m: string): void }) {
+function PlanSection({ rid, plan, v2, zone, canWrite, busy, onConfirm, onSaved }: { plan: string; v2: TaskV2; zone: Zone; canWrite: boolean; busy: boolean; onConfirm(): void; onSaved(m: string): void; rid: string }) {
   const editing = canWrite && zone.open
   return (
     <section className="td-sec" data-ui="목표 · 끝낼 조건 · 계획">
@@ -210,6 +216,7 @@ function PlanSection({ plan, v2, zone, canWrite, busy, onConfirm, onSaved }: { p
         hint={tr('저장하면 1절은 사용자 확인으로 잠깁니다. 에이전트는 다음에 작업을 읽거나 보고할 때 변경사항을 받습니다(따로 깨우지 않음).', 'Saving locks section 1 as confirmed by you. The agent gets the change the next time it reads the task or reports (it is not woken).')} />
         : plan.trim() ? <ObsidianMarkdown text={plan} />
           : <Empty>{tr('목표 · 끝낼 조건 · 계획이 아직 비어 있습니다. 에이전트가 한 번 제안으로 채울 수 있고, 사용자가 바로 적어도 됩니다.', 'Goal, end condition and plan are still empty. The agent may fill them in once as a proposal, or you can write them now.')}</Empty>}
+      {!editing && <ChatSource rid={rid} id={v2.chat} />}
     </section>
   )
 }

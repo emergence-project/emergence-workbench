@@ -10,6 +10,7 @@ import { TaskDoc } from './TaskDoc'
 import { TaskDocInfo } from './TaskDocInfo'
 import { TaskOldDoc } from './TaskOldDoc'
 import { TaskReport } from './TaskReport'
+import { TaskAgentPanel } from './taskSide'
 
 // 본 기록(localStorage 구독)은 서버 그리기를 받지 않는다: 대화 목록만 빈 것으로 둔다
 vi.mock('./agentSeen', async (orig) => ({ ...(await orig<typeof import('./agentSeen')>()), useSeen: () => ({ since: '', ids: {} }) }))
@@ -37,7 +38,7 @@ describe('C1 · C2 다섯 절과 주장 카드', () => {
     expect(card > at[1]! && card < at[2]!).toBe(true)
     expect(h).toContain('>주장 C-01<')
   })
-  it('plan-by: agent면 주의 태그와 「이대로 확인」, user면 둘 다 없고 「고치기」만', () => {
+  it('plan-by: agent면 주의 태그와 「이대로 확인」, user면 둘 다 없고 「수정」만', () => {
     const a = html(task({ planBy: 'agent' }))
     expect(a).toMatch(/class="[^"]*tag[^"]*caution[^"]*"[^>]*>에이전트 제안 · 미확인/)
     expect(a).toContain('이대로 확인')
@@ -102,7 +103,7 @@ describe('C7 · C8 의견과 닫기', () => {
     expect(h).toContain('첫 보고를 기다립니다')
     expect(h).not.toMatch(/<button[^>]*>끝낼 조건 확인/)
   })
-  it('닫은 작업에는 다시 열기만 있고 판정 · 고치기 · 닫기 단추가 없다. 끝난 작업에는 「이대로 끝냄」이 없다', () => {
+  it('닫은 작업에는 다시 열기만 있고 판정 · 수정 · 닫기 단추가 없다. 끝난 작업에는 「이대로 끝냄」이 없다', () => {
     const c = html(task({ closed: { kind: 'drop', at: '2026-12-20 11:00', note: '까닭' }, status: { top: 'closed', note: 'drop', reasons: [] } as never }))
     expect(c).toContain('다시 열기')
     expect(c).toContain('까닭')
@@ -129,6 +130,33 @@ describe('C10 · C16 부록과 정보 칸', () => {
     const h = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)))
     for (const x of ['format: 2', 'plan-by: user', '담당 대화', '저장하지 않고 계산', '주장 1개의 세 신호', '계산 1 · 문헌 0', '판정 대기 1']) expect(h).toContain(x)
     expect(h).not.toContain('노트 편입')
+  })
+})
+
+describe('C11 맡은 대화', () => {
+  const withChat = (state: string) => wrap(<TaskDoc rid="r" task={mine} v2={mine.v2} canWrite topics={[]} onSaved={() => {}} tocOwner={null} />,
+    (q) => { q.setQueryData(qk.taskRuns('r', 't'), RUNS); q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(mine)); q.setQueryData(qk.agentChatList('r'), { chats: [{ id: 'c1', title: '맡은 대화 제목', state }, { id: 'c2', state: 'error' }] }) })
+  const mine = task({ chat: 'c1' })
+  const turn = (h: string) => h.slice(h.indexOf('내 차례'), h.indexOf('</b>', h.indexOf('내 차례')))
+  it('일하는 중과 오류를 작은 표시로 보이고, 내 차례는 그대로다. 다른 대화의 오류는 보이지 않는다', () => {
+    const [idle, running, error] = [withChat('idle'), withChat('running'), withChat('error')]
+    expect(running).toContain('data-ui="일하는 중"')
+    expect(error).toContain('data-ui="대화 오류"')
+    for (const name of ['일하는 중"', '대화 오류"']) expect(idle).not.toContain(name)
+    expect(turn(idle)).toContain('판정 대기')
+    expect([turn(running), turn(error)]).toEqual([turn(idle), turn(idle)])
+  })
+  it('1절에 맡은 대화로 가는 출처 링크가 있고, 대화를 모르면 없다 (C13)', () => {
+    const h = withChat('idle')
+    const at = h.indexOf('data-ui="1절 출처"')
+    expect(at > h.indexOf('data-ui="목표 · 끝낼 조건 · 계획"') && at < h.indexOf('class="td-sec" data-ui="결론"')).toBe(true)
+    expect(h.slice(at, at + 300)).toContain('맡은 대화 제목 ›')
+    expect(html(task({ chat: 'gone' }))).not.toContain('data-ui="1절 출처"')
+  })
+  it('맡은 대화가 없는 작업의 에이전트 칸은 그렇다고 적고 새 대화를 열지 않는다', () => {
+    const h = wrap(<TaskAgentPanel rid="r" chat={undefined} onSaved={() => {}} />)
+    expect(h).toContain('이 작업을 맡은 대화가 없습니다')
+    expect(h).not.toContain('<button')
   })
 })
 
