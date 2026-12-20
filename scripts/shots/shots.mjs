@@ -15,7 +15,7 @@ import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { sampleDir } from './sample-dir.mjs'
 import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
 import { seedChanges, seedNoteHistory } from './changes.mjs'
-import { seedTaskDocs } from './task-docs.mjs'
+import { endTaskDocs, seedTaskDocs } from './task-docs.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -982,6 +982,7 @@ try {
     await phone.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
     phone.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
     phone.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${current}: console ${m.text()} ${m.location().url ?? ''}`) })
+    if (taskDocs) endTaskDocs(researches[0].path)
     for (const [name, hash, ui, click] of PHONES) {
       current = name
       await phone.goto(base + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
