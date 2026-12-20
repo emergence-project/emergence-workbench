@@ -420,4 +420,10 @@ describe('스위치 (task-format: 2)', () => {
       expect(text(id)).toBe(kept)
     } finally { put('workbench/research.yaml', yaml) }
   })
+  it('작업 목록은 저장소가 켠 때만 format2를 싣는다: 화면이 옛 형식을 읽기 화면으로 바꾸는 스위치다 (C17)', async () => {
+    expect((await send('GET', '/tasks')).json().format2).toBe(true)
+    const yaml = fs.readFileSync(at('workbench/research.yaml'), 'utf8')
+    put('workbench/research.yaml', yaml.replace('task-format: 2\n', ''))
+    try { expect((await send('GET', '/tasks')).json()).not.toHaveProperty('format2') } finally { put('workbench/research.yaml', yaml) }
+  })
 })

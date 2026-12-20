@@ -16,6 +16,7 @@ import { flowName } from './projectProfile'
 import { qk } from './queries'
 import { RepoPathContext } from './repoPaths'
 import { go, href, type FlowView } from './router'
+import { Facts } from './parts/Facts'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -264,11 +265,11 @@ function Gate({ p, busy, onDropLiterature }: { p: ProblemDoc; busy: boolean; onD
 
 function ReportFacts({ r }: { r: DirectionReport }) {
   return (
-    <dl className="pb-facts">
+    <Facts>
       {r.for_yes && <><dt>{t('예 근거', 'For yes')}</dt><dd>{r.for_yes}</dd></>}
       {r.for_no && <><dt>{t('아니오 근거', 'For no')}</dt><dd>{r.for_no}</dd></>}
       {r.neither && <><dt>{t('무관', 'For neither')}</dt><dd>{r.neither}</dd></>}
-    </dl>
+    </Facts>
   )
 }
 

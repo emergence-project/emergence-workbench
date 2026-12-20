@@ -69,6 +69,8 @@ export function classify(root: string, file: string): Target | null {
   }
   if (rel.length === 2 && a === 'comments' && b!.endsWith('.md')) return { type: 'comments', target: b!.slice(0, -3) }
   if (rel.length === 2 && a === 'tasks' && b!.endsWith('.md')) return { type: 'tasks', id: b!.slice(0, -3) }
+  // 작업 옆의 실행 기록: 작업 문서의 부록과 근거의 사실이 다시 읽는다 (명세 107 C10)
+  if (rel.length === 2 && a === 'tasks' && b!.endsWith('.runs.jsonl')) return { type: 'tasks', id: b!.slice(0, -'.runs.jsonl'.length) }
   if (rel.length === 3 && a === 'problems' && rel[2]!.endsWith('.yaml')) return { type: 'problems' }
   if (a === 'outputs' && rel.length >= 3) return { type: 'outputs' }
   if (rel.length === 1 && a === 'research.yaml') return { type: 'research' }

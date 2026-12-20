@@ -1,7 +1,7 @@
 // 중앙 방 (11/20 사용자 결정 "중앙 = 여럿이 말하는 방", 시안 https://claude.ai/artifact/1e4G2p1cQjgVNSSAZ9RFHr):
 // 중앙 머리 아래 방 사람 줄(왕관 = 방장), 방 사람의 답 · 방 소식 줄, 방장 글의 이름, 오른쪽 칸의 방 관리, 입력란 @ 메뉴와 「받는 이」
 import { Popover } from './parts/Popover'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ROOM_NAME, routeOf, tallyOf } from '@rw/core'
 import type { RoomVerdict } from '@rw/core/contract/agentChats'
@@ -15,6 +15,7 @@ import { SideSection } from './SideSection'
 import { go } from './router'
 import { Segmented } from './parts/Segmented'
 import { IconButton, TextButton } from './parts/Button'
+import { Tag } from './parts/Tag'
 
 const AGENTS: AgentKind[] = ['claude-code', 'codex', 'gemini']
 /** 사용자 말고 방에 둘 수 있는 수 (§7-3, 서버 ROOM_MAX) */
@@ -45,6 +46,11 @@ export const useRoom = (): RoomState | undefined => roomOf(useQuery({ queryKey: 
 
 /** 왕관 (방장 = 수정을 가진 사람, 무채색) */
 export const Crown = () => <svg className="room-crown" viewBox="0 0 16 12" role="img" aria-label={t('방장', 'Host')}><path d="M1 3l3.5 3L8 1l3.5 5L15 3l-1.5 8h-11z" /></svg>
+
+/** 판정 모음: 의견이 갈리면 주의 태그, 아니면 판정 칩 */
+export function TallyChip({ split, ...p }: ComponentProps<'span'> & { split: boolean }) {
+  return split ? <Tag caution {...p} className="verdict-tally" /> : <span {...p} className="verdict-chip" />
+}
 
 /** 이름 하나: 로고 · (방장이면 왕관) · 이름 */
 export function Who({ agent, host, perm }: { agent: AgentKind; host?: boolean; perm?: RoomPerm }) {
@@ -174,7 +180,7 @@ export function RoomItem({ it }: { it: Extract<ChatItem, { kind: 'room' }> }) {
 export function HostWho({ votes = [] }: { votes?: RoomVerdict[] }) {
   const room = useRoom()
   const tally = votes.length >= 2 ? tallyText(votes) : undefined
-  return room ? <div className="room-member-h"><Who agent={room.host} host perm="edit" />{tally && <><span className="muted">{t('정리', 'Summary')}</span><span className={`verdict-chip${tally.split ? ' split' : ''}`} data-ui="판정 모음">{tally.text}</span></>}</div> : null
+  return room ? <div className="room-member-h"><Who agent={room.host} host perm="edit" />{tally && <><span className="muted">{t('정리', 'Summary')}</span><TallyChip split={tally.split} data-ui="판정 모음">{tally.text}</TallyChip></>}</div> : null
 }
 /** 방장 이름을 그릴 자리면 바로 앞 차례(사용자 말 뒤)의 방 사람 판정들, 아니면 false */
 export function hostWhoAt(items: { kind: string; item?: ChatItem }[], i: number): false | RoomVerdict[] {

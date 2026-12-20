@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { chromium } from 'playwright-core'
+import { seedTaskDocs } from './task-docs.mjs'
+
+// 작업 문서(명세 107)에서 누르고 적는 차례를 진짜 서버(예제 모드)에 대고 본다: 1절 확인 · 고치기 · 부딪힘, 판정 넷과 이유, 끝낼 조건 확인, 닫기 · 다시 열기.
+// pnpm test:browser (browser-check.mjs)의 맨 끝에서 돈다: 예제의 형식 2 쓰기를 켜므로 앞 검사의 옛 형식 화면이 바뀌지 않게.
+// 이미 떠 있는 예제 서버에 대고: node scripts/shots/task-doc-check.mjs <url> [그림 폴더]
+assert(process.argv[2], 'Usage: node scripts/shots/task-doc-check.mjs <loopback-sandbox-url> [output-directory]')
+const base = new URL(process.argv[2])
+assert(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
+const out = path.resolve(process.argv[3] ?? 'shots/task-doc-check')
+await fs.mkdir(out, { recursive: true })
+const registry = await (await fetch(`${base.href}api/researches`)).json()
+assert.equal(registry.sandbox, true, 'Requires a sandbox server')
+const { id: rid, path: repo } = registry.researches[0]
+const ids = await seedTaskDocs(base.href, rid, repo)
+const R = `${base.href}api/researches/${encodeURIComponent(rid)}`
+const read = async (id) => (await (await fetch(`${R}/tasks/${id}`)).json()).task
+const chats = async () => (await (await fetch(`${base.href}api/agent-chats`)).json()).chats.length
+const claimOf = async (id, c) => (await read(id)).v2.claims.find((x) => x.id === c)
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const checks = []
+async function eventually(fn, message) {
+  for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 50)) }
+  throw new Error(message)
+}
+/** @param {string} name @param {string} id @param {(page: import('playwright-core').Page, ui: (n: string) => import('playwright-core').Locator) => Promise<void>} run */
+async function caseOf(name, id, run) {
+  if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10_000)
+  await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  try {
+    await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}/k/${id}`)
+    await page.locator('[data-ui="작업 문서"]').waitFor()
+    await run(page, (n) => page.locator(`[data-ui="${n}"]`))
+    assert.deepEqual(errors, [])
+    checks.push({ name, ok: true })
+  } catch (e) {
+    await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {})
+    checks.push({ name, ok: false }); console.error(`FAIL ${name}: ${e.message}`)
+  } finally { await context.close() }
+}
+const card = (page, id) => page.locator(`[data-claim="${id}"]`)
+/** 「이유 한 줄」 창에 적고 누른다 */
+const reason = async (page, text, ok) => { const d = page.getByRole('dialog'); await d.locator('input, textarea').first().fill(text); await d.getByRole('button', { name: ok, exact: true }).click() }
+
+await caseOf('plan-edit', ids.plan, async (page, ui) => {
+  const before = (await read(ids.plan)).v2
+  assert.equal(before.planBy, 'agent')
+  const n = await chats()
+  const sec = ui('목표 · 끝낼 조건 · 계획')
+  await sec.getByRole('button', { name: '수정', exact: true }).click()
+  const area = sec.locator('textarea')
+  await area.fill(`${await area.inputValue()}\n\n사용자가 더한 줄`)
+  await sec.getByRole('button', { name: '저장', exact: true }).click()
+  await area.waitFor({ state: 'detached' })
+  const after = (await read(ids.plan)).v2
+  assert.equal(after.planBy, 'user')
+  assert(after.planConfirmedAt)
+  // 고치지 않은 줄은 글자까지 그대로 (목록의 - 포함)
+  assert.equal(after.sections.plan, `${before.sections.plan}\n\n사용자가 더한 줄`)
+  assert.equal(after.sections.summary, before.sections.summary)
+  await ui('1절 미확인').waitFor({ state: 'detached' })
+  assert.equal(await chats(), n, '저장이 새 대화를 열었다')
+})
+
+await caseOf('plan-conflict', ids.end, async (page, ui) => {
+  const sec = ui('목표 · 끝낼 조건 · 계획')
+  await sec.getByRole('button', { name: '수정', exact: true }).click()
+  await sec.locator('textarea').first().fill('내가 적는 글')
+  const put = await fetch(`${R}/tasks/${ids.end}/plan`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: '다른 창에서 고친 글', baseHash: (await read(ids.end)).v2.reportHash }) })
+  assert(put.ok)
+  await sec.getByRole('button', { name: '저장', exact: true }).click()
+  await ui('지금 글').getByText('다른 창에서 고친 글').waitFor()
+  assert.equal(await sec.locator('textarea').first().inputValue(), '내가 적는 글')
+  assert.equal((await read(ids.end)).v2.sections.plan, '다른 창에서 고친 글')
+  await sec.getByRole('button', { name: '내 글로 덮어쓰기' }).click()
+  await eventually(async () => (await read(ids.end)).v2.sections.plan === '내가 적는 글', '덮어쓰기가 저장되지 않았다')
+})
+
+await caseOf('opinion-section', ids.end, async (page, ui) => {
+  const area = ui('사용자 의견').locator('textarea')
+  await area.fill('작업 전체에 대한 메모')
+  await page.locator('h1').first().click()
+  await eventually(async () => (await read(ids.end)).v2.sections.opinion === '작업 전체에 대한 메모', '칸을 떠날 때 5절이 저장되지 않았다')
+})
+
+await caseOf('verdicts', ids.judge, async (page, ui) => {
+  const n = await chats()
+  await card(page, 'C-01').locator('[data-ui="주장 승인"]').click()
+  await eventually(async () => (await claimOf(ids.judge, 'C-01')).verdict === 'approve', '승인이 저장되지 않았다')
+  await card(page, 'C-01').locator('[data-ui="주장 상태"]').getByText('승인', { exact: true }).waitFor()
+  await card(page, 'C-01').locator('[data-ui="지문"]').waitFor()
+  // ⋯ 폐기: 이유를 받는다
+  await card(page, 'C-02').locator('.tk-more button').click()
+  await page.getByRole('menuitem', { name: '폐기' }).click()
+  await reason(page, '더 볼 까닭이 없음', '폐기')
+  await eventually(async () => (await claimOf(ids.judge, 'C-02')).reason === '더 볼 까닭이 없음', '폐기의 이유가 저장되지 않았다')
+  assert.equal((await claimOf(ids.judge, 'C-02')).verdict, 'discard')
+  // 의견 보내기: 빈 글은 보내지 않고, 보낸 글은 그 주장의 이유로 남는다
+  await card(page, 'C-01').locator('[data-ui="주장 의견"]').click()
+  await ui('주장 의견 칸').locator('textarea').fill('표도 붙여 주세요')
+  await ui('주장 의견 칸').locator('textarea').press('ControlOrMeta+Enter')
+  await eventually(async () => (await claimOf(ids.judge, 'C-01')).verdict === 'send-back', '의견이 저장되지 않았다')
+  assert.equal((await claimOf(ids.judge, 'C-01')).reason, '표도 붙여 주세요')
+  assert.equal(await chats(), n, '의견이 새 대화를 열었다')
+})
+
+// 시각은 분 단위라, 승인 → 정정 → 다시 승인이 한 분 안에 일어나면 정정이 승인 뒤인지 가를 수 없다(서버는 다시 묻는 쪽을 고른다). 앞의 둘을 지난 날로 옮긴다
+{
+  const file = path.join(repo, 'workbench/tasks', ids.recheck)
+  const md = await fs.readFile(`${file}.md`, 'utf8')
+  await fs.writeFile(`${file}.md`, md.replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/g, '2026-01-01 10:00'))
+  const lines = (await fs.readFile(`${file}.runs.jsonl`, 'utf8')).trimEnd().split('\n').map((l) => JSON.parse(l))
+  // 근거로 든 실행의 줄은 지문에 들어가니 그대로 두고, 정정한 줄의 시각만 옮긴다
+  await fs.writeFile(`${file}.runs.jsonl`, `${lines.map((r) => JSON.stringify(r.supersedes ? { ...r, at: '2026-01-01 11:00' } : r)).join('\n')}\n`)
+}
+await caseOf('recheck-approve', ids.recheck, async (page) => {
+  await card(page, 'C-01').locator('[data-ui="재확인 사유"]').getByText('R1').waitFor()
+  await card(page, 'C-01').locator('[data-ui="주장 승인"]').click()
+  await card(page, 'C-01').locator('[data-ui="재확인 사유"]').waitFor({ state: 'detached' })
+  await page.locator('[data-ui="작업 상태"]').getByText('완료').waitFor()
+})
+
+await caseOf('run-chip', ids.judge, async (page, ui) => {
+  await card(page, 'C-01').locator('[data-ui="실행 칩"]').nth(1).click()
+  await page.locator('[data-ui="실행 자세히"][data-ui-item="R2"]').getByText('에이전트가 보고함').waitFor()
+  const row = page.locator('[data-ui="실행 줄"][data-ui-item="R2"]')
+  await eventually(() => row.evaluate((el) => { const b = el.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight }), '부록의 줄이 화면에 오지 않았다')
+  assert.equal(await ui('실행 자세히').count(), 1)
+})
+
+await caseOf('end-close-reopen', ids.end, async (page, ui) => {
+  await ui('끝낼 조건 확인').getByRole('button').click()
+  await ui('작업 상태').getByText('완료').waitFor()
+  assert((await read(ids.end)).v2.endConfirmedAt)
+  await ui('작업 닫기').getByRole('button', { name: '작업 멈추기' }).click()
+  await reason(page, '다음 달에', '작업 멈추기')
+  await ui('닫은 작업').getByText('다음 달에').waitFor()
+  assert.equal(await ui('작업 닫기').count(), 0)
+  await ui('닫은 작업').getByRole('button', { name: '다시 열기' }).click()
+  await ui('작업 닫기').waitFor()
+  assert.equal((await read(ids.end)).v2.closed, undefined)
+})
+
+await caseOf('replaced-link', ids.replaced, async (page, ui) => {
+  await ui('바뀐 주장').click()
+  await eventually(() => card(page, 'C-03').evaluate((el) => { const b = el.getBoundingClientRect(); return b.top >= 0 && b.top < innerHeight }), '새 주장이 화면에 오지 않았다')
+})
+
+await browser.close()
+for (const c of checks) console.log(`${c.ok ? 'ok' : 'FAIL'} ${c.name}`)
+assert(checks.length > 0, `Unknown or missing test case: ${process.env.RW_TEST_CASE ?? '(all)'}`)
+process.exit(checks.every((c) => c.ok) ? 0 : 1)

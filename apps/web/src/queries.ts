@@ -45,6 +45,9 @@ export const qk = {
   repo: (rid: string) => ['project', rid, 'repo'] as const,
   /** 맡긴 일 (workbench/tasks/*.md) */
   tasks: (rid: string) => ['project', rid, 'tasks'] as const,
+  /** 형식 2 작업의 실행 기록 · 지문 비교 (명세 107). tasks 아래라 작업 알림이 오면 함께 다시 받는다 */
+  taskRuns: (rid: string, id: string) => ['project', rid, 'tasks', id, 'runs'] as const,
+  taskMarks: (rid: string, id: string, hash: string) => ['project', rid, 'tasks', id, 'marks', hash] as const,
   /** STATUS.md와 같은 현황 글: 프로젝트의 거의 모든 파일에서 뽑으므로 그 프로젝트의 알림마다 다시 받는다 */
   status: (rid: string) => ['project', rid, 'status'] as const,
   /** 변경사항 (프로젝트 정보 › 변경사항 · 홈 카드의 수): 저장소의 거의 모든 파일에서 뽑으므로 현황처럼 그 프로젝트의 알림마다 다시 받는다 */

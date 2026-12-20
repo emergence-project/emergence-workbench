@@ -367,8 +367,10 @@ export function newChatIn(rid: string): void {
 // ---------- 오른쪽 사이드바의 에이전트 탭 패널 ----------
 
 /** 지금 프로젝트의 대화. 머리줄(11/28): 대화가 열린 곳의 표시(12/1) · 「에이전트 대화」와 대화 목록 · 나란히 · 넓게 보기. 연 대화는 그 아래 둘째 줄(제목, 묶음과 상태 · 시각)에 보이고 프로젝트마다 기억한다 */
-export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarget }: {
+export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarget, only }: {
   rid: string
+  /** 이 대화 하나만 보인다: 대화 목록 · 새 대화 · 기억한 대화를 쓰지 않는다 (작업 문서의 맡은 대화, 명세 107 C11) */
+  only?: string
   note?: { file: string; title: string }
   onSaved(m: string): void
   /** 연 대화를 노트 옆 패널의 탭으로 */
@@ -379,7 +381,8 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   recordTarget?: { target: string; title: string; source?: string }
 }) {
   const key = agentPanelKey(rid)
-  const [open, setOpenState] = useState<string | null>(() => store.get<string | null>(key, null, str))
+  const [picked, setOpenState] = useState<string | null>(() => store.get<string | null>(key, null, str))
+  const open = only ?? picked
   const setOpen = (v: string | null) => { setOpenState(v); store.set(key, v) }
   // 기록 · 수정 검토의 「대화 보기」가 이 패널에서 대화를 연다 (agentPanelOpen.ts)
   useEffect(() => {
@@ -410,7 +413,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
       <PlaceMark rid={opened?.rid ?? rid} projects={projects} />
       {/* 제목을 누르면 넓게 보기 (12/8 사용자 결정): 단추를 늘리지 않고 위젯 제목처럼 크게 연다. ⋯ 안의 항목도 그대로 */}
       <span className="rs-name-t"><TextButton inherit data-ui="패널 제목 넓게 보기" data-tip={t('넓게 보기', 'Open wide')} onClick={widen}>{t('에이전트 대화', 'Agent conversation')}</TextButton></span>
-      <IconButton sm on={!current} data-ui="대화 목록으로" aria-pressed={!current} disabled={!current}
+      <IconButton sm on={!current} data-ui="대화 목록으로" aria-pressed={!current} disabled={!current || !!only}
         data-tip={rid === LIBRARY_RID ? t('지식의 대화 목록', 'Knowledge conversations') : t('이 프로젝트의 대화 목록', 'Conversations in this project')} aria-label={t('대화 목록', 'Conversations')} onClick={() => setOpen(null)}>{Icon.list}</IconButton>
       <IconButton sm className="ac-panel-changes" data-ui="패널 변경사항" disabled={!current || !opened?.changed.length}
         data-tip={!current ? t('변경사항 (대화를 먼저 여세요)', 'Changes (open a conversation first)') : opened?.changed.length ? t(`변경사항 +${added} −${removed} · 에이전트 화면에서 보기`, `Changes +${added} −${removed}, view in the agent page`) : t('변경사항 (아직 없음)', 'Changes (none yet)')}
@@ -419,6 +422,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
       <MoreMenu small items={more} />
     </div>
   )
+  if (only && !current) return <div className="rs ac-panel" data-ui="에이전트 패널">{head}<EmptyBox center>{t('이 작업을 맡은 대화가 이 컴퓨터에 없습니다.', 'The conversation that holds this task is not on this computer.')}</EmptyBox></div>
   // 안 A (10/28 23:08 결정): 목록 ↔ 대화. 대화를 열면 둘째 줄이 제목 · 묶음 · 상태 · ⋯ 이다
   if (current) return (
     <div className="rs ac-panel" data-ui="에이전트 패널">

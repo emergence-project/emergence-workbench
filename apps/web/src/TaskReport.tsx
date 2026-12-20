@@ -12,7 +12,9 @@ import { AgentTag } from './parts/NameTag'
 import { agentAction, confirmDiscard, copyAgentPrompt, JudgeButtons, readOnlyLabel, sendJudgment, SendBackRow, TaskDialog, TaskMoreMenu, TaskReadOnlyNote, useTasks, type TaskDraft } from './WorkTasks'
 import { t as tr } from './i18n'
 import { NoteAsk, taskTarget } from './Comments'
+import { TaskDoc } from './TaskDoc'
 import { fromTasks } from './TaskInfo'
+import { TaskOldDoc } from './TaskOldDoc'
 import { Empty } from './parts/Empty'
 import { SegmentedInline } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -33,11 +35,11 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
   /** 이 보고서가 지금 칸에서 보이면 그 탭 key: 절(요약과 결론 · 근거 · 남은 문제 · 다음 지시)을 왼쪽 사이드바 맨 아래 목차에 알린다 */
   tocOwner?: string | null
 }) {
-  const { tasks, loaded, error, reload } = useTasks(rid)
+  const { tasks, loaded, error, reload, format2 } = useTasks(rid)
   const t = tasks.find((x) => x.id === id)
   const opened = useRef(Date.now())
   const scroller = useRef<HTMLDivElement>(null)
-  useNoteSections(scroller, t ? tocOwner : null, t ? `${t.hash}` : '', '.tk-sec > h2')
+  useNoteSections(scroller, t && !t.v2 ? tocOwner : null, t ? `${t.hash}` : '', '.tk-sec > h2')
   const [sendBack, setSendBack] = useState(false)
   const [dialog, setDialog] = useState<TaskDraft | null>(null)
   if (!t) return <div className="ws-doc"><section className="pane"><Empty className="tk-empty tk-pad">{loaded ? `${tr('지시를 찾지 못했습니다', 'Instruction not found')}: workbench/tasks/${id}.md` : error ? tr(`지시 파일을 읽지 못했습니다: ${error}`, `Could not read the instruction file: ${error}`) : tr('불러오는 중…', 'Loading…')}</Empty></section></div>
@@ -46,7 +48,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
     <div className="ws-doc" data-ui="보고서">
       <section className="pane">
         <PaneHead className="tk-rep-head" ui="머리줄">
-          <Tag data-ui="지시 상태">{readOnlyLabel()}</Tag>
+          <Tag caution data-ui="지시 상태">{readOnlyLabel()}</Tag>
           <span className="muted crumb">{t.file}</span>
         </PaneHead>
         <div className="tk-rep" ref={scroller}>
@@ -56,6 +58,9 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
       </section>
     </div>
   )
+  // 형식 2 작업은 새 문서 화면, 옛 형식 작업은 저장소가 형식 2를 켰으면 읽기 화면 (명세 107 C17). 켜지 않은 저장소는 아래 옛 화면 그대로
+  if (t.v2) return <TaskDoc rid={rid} task={t} v2={t.v2} canWrite={format2} topics={topics} onSaved={onSaved} tocOwner={tocOwner} />
+  if (format2) return <TaskOldDoc rid={rid} task={t} />
   const seconds = () => (Date.now() - opened.current) / 1000
   const judge = (verdict: 'approve' | 'send-back' | 'pause' | 'discard', note?: string) => sendJudgment(rid, t, verdict, { note, seconds: seconds() }, onSaved, reload)
   const canJudge = t.state === 'result' || t.state === 'proposed'

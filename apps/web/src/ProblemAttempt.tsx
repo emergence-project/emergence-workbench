@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { attemptStrength, fileStrength } from '@rw/core/plugins/flow'
 import type { Attempt, AttemptState, Claim } from './api/problems'
+import { Facts } from './parts/Facts'
 import { AgentTag, UserTag } from './parts/NameTag'
 import { Icon } from './icons'
 import { t } from './i18n'
@@ -105,19 +106,19 @@ export function Detail({ a, locked, busy, onVerdict }: { a: Attempt; locked: boo
     <div className="pb-detail">
       <Steps a={a} />
       {a.returned && a.state !== 'holds' && a.state !== 'dropped' && <p className="pb-returned" data-ui="수정 요청"><span className="turn-dot" aria-hidden />{t(`수정 요청 ${when(a.returned.at)}`, `Sent back ${when(a.returned.at)}`)}<span>{a.returned.note}</span></p>}
-      <dl className="pb-facts">
+      <Facts>
         {row(t('결과', 'Result'), a.result, 'pb-result')}
         {row(t('작업 내용', 'Work done'), a.did)}
         {row(t('파일', 'Files'), a.files.length > 0 && <span className="pb-files">{a.files.map((f) => <span key={f}><CodeText text={f} />{fileStrength(f) === 'pointer' && <span className="pb-pointer" title={t('무엇이 있었는지만 알려 주는 근거라 성립을 주지 않습니다', 'This only points to what existed, so it cannot make a holds')}>{t('가리킴만', 'Pointer only')}</span>}{a.changed?.includes(f) && <span className="pb-stale-file"><span className="turn-dot" aria-hidden />{t('판정 후 변경', 'changed after verdict')}</span>}</span>)}</span>)}
         {row(t('실행', 'Run'), a.run && <span className="pb-files">{a.run.command && <code>{a.run.command}</code>}{a.run.commit && <span className="muted">{t(`커밋 ${a.run.commit}`, `commit ${a.run.commit}`)}{a.run.trailer === false && <span className="pb-pointer" data-ui="꼬리말 없음" title={t('이 커밋 메시지에 Attempt 꼬리말이 없습니다 (경고, 예외 기록에 남음)', 'This commit message has no Attempt trailer (a warning, logged)')}>{t('꼬리말 없음', 'No trailer')}</span>}</span>}</span>)}
         {row(t('검사', 'Test'), a.test && <span className="pb-files"><code>{a.test}</code>{a.verdict && (tested === 'pass' ? <span className="pb-tested"><span className="ico" aria-hidden>{Icon.check}</span>{t('통과', 'Passed')}</span> : tested === 'fail' ? <span className="error-text">{t('실패', 'Failed')}</span> : <span className="muted">{t('미실행', 'Not run')}</span>)}</span>)}
-      </dl>
-      {(a.verdict?.note || a.verdict?.check || a.lesson || a.reopen) && <dl className="pb-facts pb-verdict" data-ui="판정 내용">
+      </Facts>
+      {(a.verdict?.note || a.verdict?.check || a.lesson || a.reopen) && <Facts className="pb-verdict" data-ui="판정 내용">
         {!sameReason && row(a.state === 'dropped' && !a.lesson ? t('폐기 사유', 'Why dropped') : t('근거', 'Basis'), a.verdict?.note)}
         {row(t('교차 검증', 'Cross-check'), a.verdict?.check)}
         {row(t('폐기 사유', 'Why dropped'), a.lesson)}
         {row(t('다시 열 조건', 'Reopen if'), a.reopen)}
-      </dl>}
+      </Facts>}
       {judging && <div className="pb-acts">
         {a.state === 'reported' && <Button sm data-ui="성립" disabled={busy || !a.claim || pointerOnly} title={!a.claim ? t('주장이 없는 시도는 성립으로 판정할 수 없습니다', 'An attempt without a claim cannot hold') : pointerOnly ? t('근거가 가리킴만입니다. 다시 돌릴 명령이나 다시 읽을 글이 있어야 성립입니다', 'The evidence only points. Holds needs a command to rerun or text to reread') : undefined} onClick={() => onVerdict(a, 'holds')}>{t('성립', 'Holds')}</Button>}
         <Button sm data-ui="폐기" disabled={busy} title={a.state === 'candidate' ? t('해 보지 않고 폐기합니다', 'Drop without trying') : undefined} onClick={() => onVerdict(a, 'dropped')}>{t('폐기', 'Drop')}</Button>

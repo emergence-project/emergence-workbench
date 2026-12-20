@@ -1,10 +1,11 @@
-// pnpm test:browser — 예제 모드(매번 임시 폴더에 새로 만드는 예제, sample-dir.mjs)로 앱을 띄우고 브라우저 검사 셋을 돌린다.
+// pnpm test:browser — 예제 모드(매번 임시 폴더에 새로 만드는 예제, sample-dir.mjs)로 앱을 띄우고 브라우저 검사를 돌린다.
 //   누르고 적는 차례를 따라가며 본다(pnpm shots는 그림만 찍는다):
 //   - input-drafts.mjs: 초안 · 검색 결과가 사라지거나 뒤바뀌지 않는지
 //   - autosave-close.mjs: 저장이 실패 · 충돌 · 진행 중일 때 탭을 닫아도 고친 글이 남는지 (노트와 개념노트)
 //   - notice-banners.mjs: 새 답할 것의 알림 배너가 뜨고 사라지고(가리키면 멈춤) 종 목록에 남는지, 누르면 그곳으로 가는지, 종의 긴 수(99+)가 옆 단추에 덮이지 않는지
 //   - chat-drop.mjs: 에이전트 입력란에 그림 파일을 끌어 놓으면 놓을 곳이 보이고 그림 칩이 붙는지, 대화 칸 밖에 놓으면 아무 일이 없는지 (12/2). 피드백 모드의 「열린 대화에 붙이기」가 프로젝트 밖 화면에서도 열린 입력란에 붙는지 (12/2)
 //   - first-run.mjs: 시작하기의 세 단계(로그인 · 폴더 · 첫 질문)를 실제 화면으로 따라가 「준비됐습니다」까지 가는지, 건너뛰기 · 다시 보기 (12/2)
+//   - task-doc-check.mjs: 작업 문서(명세 107)에서 1절 확인 · 판정 · 의견 · 닫기가 저장되고, 부딪히면 적은 글이 남는지. 예제의 형식 2 쓰기를 켜므로 맨 끝에 둔다
 //   실패한 사례는 그 순간의 그림을 shots/<검사 이름>/<사례>.png에 남긴다. 사례 하나만: RW_TEST_CASE=<사례 이름>.
 //   pnpm shots와 같게: 화면을 먼저 빌드하고(SHOTS_SKIP_BUILD=1이면 건너뜀), 브라우저는 CHROMIUM_PATH, 실제 저장소 · ~/.config는 쓰지 않는다.
 import { spawn } from 'node:child_process'
@@ -47,7 +48,7 @@ try {
   else {
     // 앞 검사가 실패해도 뒤 검사까지 돌려 한 번에 다 본다. RW_TEST_CASE로 고른 사례가 없는 검사는 건너뛴다
     code = 0
-    for (const name of ['input-drafts', 'autosave-close', 'notice-banners', 'chat-drop', 'first-run']) {
+    for (const name of ['input-drafts', 'autosave-close', 'notice-banners', 'chat-drop', 'first-run', 'task-doc-check']) {
       const file = path.join(root, `scripts/shots/${name}.mjs`)
       if (process.env.RW_TEST_CASE && !fs.readFileSync(file, 'utf8').includes(process.env.RW_TEST_CASE.replace(/^concept-/, ''))) continue
       console.log(`\n▶ ${name}`)
