@@ -88,14 +88,22 @@ describe('C3 · C5 판정과 재확인', () => {
 
 describe('C7 · C8 의견과 닫기', () => {
   const sent = claim({ verdict: 'send-back', reason: '다시 보세요' })
-  it('받을 대화가 없으면 저장했다고 알리고, 앱이 못 보낸 것도 「의견 전달 못 함」으로 보인다. 다시 보내는 단추는 아직 없다 (제안)', () => {
+  it('받을 대화가 없으면 저장했다고 알리고, 앱이 못 보낸 것은 「다시 보내기」로 보낸다', () => {
     const no = html(task({ claims: [sent], chat: undefined }), { marks: { delivery: 'no-chat' } })
     expect(no).toContain('새 대화를 자동으로 열지 않습니다')
     expect(no).not.toContain('다시 보내기')
     const unsent = html(task({ claims: [sent] }), { marks: { delivery: 'unsent' } })
     expect(unsent).toContain('의견 전달 못 함')
     expect(unsent).toContain('아직 맡은 대화에 보내지 못했습니다')
-    expect(unsent).not.toContain('다시 보내기')
+    expect(unsent).toContain('data-ui="의견 다시 보내기"')
+    expect(html(task({ claims: [sent] }), { marks: { delivery: 'unsent' }, canWrite: false })).not.toContain('의견 다시 보내기')
+    for (const delivery of ['waiting', 'none'] as const) expect(html(task({ claims: [sent] }), { marks: { delivery } })).not.toContain('의견 다시 보내기')
+  })
+  it('사용자가 멈춘 대화면 멈춰 두어 보내지 않았다고 알리고, 이어 가기 전에는 다시 보내기가 없다', () => {
+    const h = html(task({ claims: [sent] }), { marks: { delivery: 'stopped' } })
+    expect(h).toContain('맡은 대화를 멈춰 두어 의견 1건을 보내지 않았습니다')
+    expect(h).toContain('의견 전달 못 함')
+    expect(h).not.toContain('의견 다시 보내기')
   })
   it('주장이 없는 작업은 2절에 「끝낼 조건 확인」이 있고, 보고 전에는 없다', () => {
     expect(html(task({ claims: [] }))).toMatch(/<button[^>]*>끝낼 조건 확인/)

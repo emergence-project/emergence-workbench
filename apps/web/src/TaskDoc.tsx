@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Claim, TaskV2, Verdict } from '@rw/core/contract/tasks'
 import { openChatInSidebar } from './agentPanelOpen'
 import { isLive, useChatList } from './AgentChatParts'
@@ -52,6 +52,16 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
     onSaved(e instanceof ConflictError ? tr('읽은 뒤 바뀌어 적지 않았습니다. 새 내용을 보고 다시 하세요', 'Not saved: it changed after you read it. Look at the new content and try again') : e instanceof Error ? e.message : String(e))
     return false
   }
+  /** 못 보낸 의견을 다시 보낸다. 서버가 보내지 못했으면 보냈다고 하지 않는다 */
+  const resend = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const r = await api.sendOpinions(t.id)
+      void apply(r.task)
+      onSaved(r.delivery === 'none' ? tr('의견을 맡은 대화에 보냈습니다', 'Comments sent to the conversation') : r.delivery === 'waiting' ? tr('대화의 차례가 끝나면 보냅니다', 'They go out when the conversation finishes its turn') : tr('의견을 보내지 못했습니다', 'The comments were not sent'))
+    } catch (e) { await failed(e) } finally { setBusy(false) }
+  }
   /** 요청 하나: 되면 고친 작업을 바로 보이고 한 줄로 알린다 */
   const act = async (call: () => Promise<Task>, done: string) => {
     if (busy) return
@@ -79,6 +89,11 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const opinionZone = useZone(`${rid}/${t.id}/opinion`, s?.opinion ?? '', v2.reportHash, async (text, baseHash) => { void apply(await api.opinion(t.id, { text, baseHash })) }, apply)
 
   const waiting = v2.claims.filter((c) => c.verdict === 'send-back' && !c.sentAt)
+  // 맡은 대화를 멈추거나 이어 가거나 보관하면 못 보낸 의견의 전달 상태가 달라진다: 작업 파일은 그대로라 여기서 다시 받는다
+  const row = useChatList(rid).data?.chats.find((c) => c.id === v2.chat)
+  const chatNow = waiting.length ? `${row?.state}/${row?.archived}` : ''
+  const chatSeen = useRef(chatNow)
+  useEffect(() => { if (chatSeen.current !== chatNow) { chatSeen.current = chatNow; if (chatNow) void refetch() } }, [chatNow, refetch])
   const sent = v2.claims.filter((c) => c.verdict === 'send-back')
   return (
     <div className="ws-doc" data-ui="작업 문서">
@@ -100,9 +115,10 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
               {!canWrite && <Card><Line>{tr('이 저장소는 작업 형식 2로 쓰기를 켜지 않아 읽기만 합니다.', 'This repository has not turned on writing task format 2, so this is read-only.')}</Line></Card>}
               {closed && <Card data-ui="닫은 작업"><Line end={canWrite && <Button sm disabled={busy} data-ui="다시 열기" onClick={() => void act(() => api.reopen(t.id), tr('다시 열었습니다', 'Reopened'))}>{tr('다시 열기', 'Reopen')}</Button>}>
                 {tr(`사용자가 닫은 작업입니다 (${[CLOSED_NAME[closed.kind], shortStamp(closed.at), closed.note].filter(Boolean).join(' · ')}). 판정과 주장은 그대로 남습니다.`, `You closed this task (${[CLOSED_NAME[closed.kind], shortStamp(closed.at), closed.note].filter(Boolean).join(' · ')}). Verdicts and claims stay.`)}</Line></Card>}
-              {!closed && waiting.length > 0 && (delivery === 'no-chat' || delivery === 'unsent') && <Card data-ui="전달 못 한 의견"><Line>
+              {!closed && waiting.length > 0 && (delivery === 'no-chat' || delivery === 'stopped' || delivery === 'unsent') && <Card data-ui="전달 못 한 의견"><Line end={delivery === 'unsent' && canWrite && <Button sm disabled={busy} data-ui="의견 다시 보내기" onClick={() => void resend()}>{tr('다시 보내기', 'Send again')}</Button>}>
                 <span className="g blocked" aria-hidden />{delivery === 'no-chat'
                   ? tr(`보낼 의견 ${waiting.length}건을 받을 대화가 없습니다. 의견은 저장해 두었습니다. 새 대화를 자동으로 열지 않습니다.`, `No conversation can receive your ${waiting.length} comment(s). They are saved. No new conversation opens on its own.`)
+                  : delivery === 'stopped' ? tr(`맡은 대화를 멈춰 두어 의견 ${waiting.length}건을 보내지 않았습니다. 의견은 저장해 두었습니다. 대화를 이어 간 뒤에 보낼 수 있습니다.`, `You stopped the conversation, so ${waiting.length} comment(s) were not sent. They are saved. You can send them after you continue the conversation.`)
                   : tr(`의견 ${waiting.length}건을 아직 맡은 대화에 보내지 못했습니다. 의견은 저장해 두었습니다.`, `${waiting.length} comment(s) have not reached the conversation yet. They are saved.`)}</Line></Card>}
               {!closed && !v2.chat && <Card><Line>{tr('맡은 대화 없음. 차례는 같은 규칙으로 계산합니다.', 'No conversation holds this task. Turns follow the same rules.')}</Line></Card>}
             </header>

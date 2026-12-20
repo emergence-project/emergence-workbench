@@ -156,7 +156,7 @@ export class AgentChats extends AgentChatsRun {
       // 쉬던 에이전트에 보낸 지시는 새 차례를 연다: 되돌릴 자리 (일하는 중에 섞여 읽힌 지시는 아니다)
       // 일하는 중이면 그 차례에 섞여 읽히는 지시(mid): 차례를 열지 않는다 (다시 켜질 때 끊긴 명령을 찾는 길이 이 줄을 건너뛴다, agentInterrupted.ts)
       c.items.push(LIVE.has(c.state) ? userItem(m, false, undefined, true) : userItem(m, false, this.point(c)))
-      if (!LIVE.has(c.state)) c.state = 'running'
+      if (!LIVE.has(c.state)) { c.state = 'running'; delete c.stoppedBy }
       this.touch(c)
       return wireOf(c)
     }
@@ -389,8 +389,8 @@ export class AgentChats extends AgentChatsRun {
     return wireOf(c)
   }
 
-  stop(id: string): Chat {
-    const c = this.must(id)
+  stop(id: string, by?: 'user'): Chat {
+    const c = this.must(id); if (LIVE.has(c.state)) c.stoppedBy = by
     // 멈추면 열린 시안 카드도 닫는다 (쉬는 대화의 카드도: 답하지 않고 치우는 길). 기다리던 새 말 보내기는 거두고, 간 적 없는 답은 다음 차례가 읽는다
     cancelMockupDelivery(c)
     if (closeMockups(c)) this.touch(c)

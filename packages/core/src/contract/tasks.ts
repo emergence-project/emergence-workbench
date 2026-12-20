@@ -379,8 +379,8 @@ export const ClaimMarks = z.object({
   text: z.string().optional(),
   items: z.array(MarkCheck),
 }).strict()
-/** 의견 전달: waiting = 모으는 중이거나 대화의 차례가 끝나기를 기다림 · no-chat = 받을 대화가 없음(맡은 대화 없음 · 보관 · 끝남) · none = 보낼 의견이 없음 · unsent = 보내지 못한 의견이 남음 */
-export const OPINION_DELIVERY = ['none', 'waiting', 'unsent', 'no-chat'] as const
+/** 의견 전달: waiting = 모으는 중이거나 대화의 차례가 끝나기를 기다림 · no-chat = 받을 대화가 없음(맡은 대화 없음 · 보관 · 끝남) · stopped = 사용자가 멈춘 대화라 깨우지 않음 · none = 보낼 의견이 없음 · unsent = 보내지 못한 의견이 남음 */
+export const OPINION_DELIVERY = ['none', 'waiting', 'unsent', 'no-chat', 'stopped'] as const
 /** GET tasks/:id/marks. status는 지문까지 본 상태다(GET tasks/:id의 status는 지문을 보지 않는다) */
 export const TaskMarks = z.object({ hash: z.string(), status: TaskStatus, claims: z.array(ClaimMarks), delivery: z.enum(OPINION_DELIVERY) }).strict()
 
