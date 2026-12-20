@@ -36,7 +36,7 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
 }) {
   // 오른쪽 사이드바의 넓게 보기 · 할 일 목록 › · 첫 화면 할 일이 고른 곳이나 종류로 연다 (한 번만 읽고 지운다)
   const board = useBoardState(() => placeView() ?? viewOf(readRecordFilter()))
-  const { setView } = board
+  const { setView, setFolded } = board
   useEffect(() => { forgetKinds(); clearRecordPlace() }, [])
   useEffect(() => {
     const kinds = (e: Event) => { setView(viewOf((e as CustomEvent<string>).detail)); forgetKinds() }
@@ -57,10 +57,10 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   // 첫 화면 작업 패널에서 누른 할 일: 그 카드를 골라(테두리) 그 자리로 내려간다
   const [focusTodo, setFocusTodo] = useState<string | null>(() => peekTodoFocus())
   useEffect(() => {
-    const take = () => { const key = peekTodoFocus(); if (key) { setView(viewOf(readRecordFilter())); forgetKinds(); setFocusTodo(key) } }
+    const take = () => { const key = peekTodoFocus(); if (key) { setView(viewOf(readRecordFilter())); setFolded(new Set()); forgetKinds(); setFocusTodo(key) } }
     window.addEventListener(TODO_FOCUS_EVENT, take)
     return () => window.removeEventListener(TODO_FOCUS_EVENT, take)
-  }, [setView])
+  }, [setView, setFolded])
   useEffect(() => {
     if (!focusTodo || !recordsLoaded) return
     const cut = focusTodo.lastIndexOf('/')

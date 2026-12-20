@@ -168,7 +168,7 @@ try {
     if (name === 'note-history') {
       try { seedNoteHistory(researches[0].path, 'workbench/topics/kempe/list-coloring/note.md') } catch (e) { problems.push(`${name}: 예제 노트 이력을 만들지 못함 (${e.message})`) }
     }
-    // 작업 목록의 상태들 (명세 108): 형식 2 작업과 읽지 못하는 작업을 이때만 넣는다 (맨 끝 화면들). 앞 화면의 보기가 남지 않게 새로 연다
+    // 작업 목록의 상태들 (명세 108): 형식 2 작업과 읽지 못하는 작업을 이때부터 넣는다 (맨 끝에 가까운 화면들). 앞 화면의 보기가 남지 않게 새로 연다
     if (name.startsWith('task-list-')) {
       await page.goto('about:blank')
       try { seedTaskList(researches[0].path, options.lang) } catch (e) { problems.push(`${name}: 예제 작업을 넣지 못함 (${e.message})`) }

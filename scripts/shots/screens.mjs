@@ -509,6 +509,12 @@ export const DEFAULT_SCREENS = [
   // 종료 창 (11/11): 답을 고르면 그 답이 기대는 성립한 주장이 줄마다 나오고, 줄마다 승인 · 수정 · 기각. 결정을 기다리는 흐름이라 방향 보고의 「종료」로 연다
   ['problem-close', '#/r/{rid}/problems/greedy-five-colors?view=list', '근거 주장', ['종료', '[data-ui="흐름의 답 고르기"] button:text-matches("^(아니오|No)$")']],
   ['problem-edit', '#/r/{rid}/problems/torus-seven-colors?view=list', '흐름 창', '흐름 수정'],
+  // 작업 목록의 상태들 (명세 108 C10): 형식 2 · 옛 형식 · 읽기 전용이 섞인 카드, 「끝남 · 닫음」을 펼친 표, 보기: 내 차례. 작업은 이때만 넣는다 (task-list.mjs)
+  ['task-list-states', '#/r/{rid}/tasks', '작업 카드'],
+  ['task-list-table', '#/r/{rid}/tasks', '작업 줄', ['[data-ui="작업 목록 머리"] .segmented button:first-child', '[data-ui="끝난 작업"] summary']],
+  ['task-list-turn', '#/r/{rid}/tasks', '작업 카드', '[data-ui="작업 보기"]=turn'],
+  // 접은 모습 (명세 108 C10의 ④ · ⑤): 왼쪽 목차 「기록」을 접으면 부모 줄에 합계, 문서별 묶음 하나를 접은 메모 화면. 왼쪽 목차를 접은 채로 남지만 뒤 화면은 그 줄에 기대지 않는다
+  ['records-folded', '#/r/{rid}/records', '작업 기록 목록', ['[data-ui="기록 묶음"] summary', '[data-ui="기록 블록"]']],
   // 프로젝트의 개념노트 탭으로 연 없는 이름 (11/30 결정 2 B): 탭이 늘어 앞 화면의 기억을 바꾸지 않게 맨 끝
   ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 보고서 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 작업 파일의 마지막 커밋(codex)이 보인다
@@ -517,12 +523,6 @@ export const DEFAULT_SCREENS = [
   ['figure-info-changed', '#/figures/open/{rid}%2Fwheel.svg', '그림 정보'],
   // 노트 이력 (12/1 이력 카드): 정보 칸의 시계를 켜고 둘째 커밋(나와 에이전트가 두 절을 고침)을 고른 모습. 예제 노트를 이때 세 번 고쳐 커밋한다(changes.mjs)
   ['note-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 이력"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]', '+정보 칸 더 보기', '+이력 보기', '[data-ui="노트 이력"] [data-ui="이력 커밋"] >> nth=1']],
-  // 작업 목록의 상태들 (명세 108 C10): 형식 2 · 옛 형식 · 읽기 전용이 섞인 카드, 「끝남 · 닫음」을 펼친 표, 보기: 내 차례. 작업은 이때만 넣는다 (task-list.mjs)
-  ['task-list-states', '#/r/{rid}/tasks', '작업 카드'],
-  ['task-list-table', '#/r/{rid}/tasks', '작업 줄', ['[data-ui="작업 목록 머리"] .segmented button:first-child', '[data-ui="끝난 작업"] summary']],
-  ['task-list-turn', '#/r/{rid}/tasks', '작업 카드', '[data-ui="작업 보기"]=turn'],
-  // 접은 모습 (명세 108 C10의 ④ · ⑤): 왼쪽 목차 「기록」을 접으면 부모 줄에 합계, 문서별 묶음 하나를 접은 메모 화면. 접은 상태가 남으니 맨 끝
-  ['records-folded', '#/r/{rid}/records', '작업 기록 목록', ['[data-ui="기록 묶음"] summary', '[data-ui="기록 블록"]']],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
