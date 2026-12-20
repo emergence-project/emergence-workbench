@@ -16,6 +16,7 @@ import { sampleDir } from './sample-dir.mjs'
 import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
 import { seedChanges, seedNoteHistory } from './changes.mjs'
 import { endTaskDocs, seedTaskDocs } from './task-docs.mjs'
+import { seedTaskList } from './task-list.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -177,6 +178,13 @@ try {
     // 노트 이력 (12/1): 예제 노트를 세 번 고쳐 커밋한다 (맨 끝 화면)
     if (name === 'note-history') {
       try { seedNoteHistory(researches[0].path, 'workbench/topics/kempe/list-coloring/note.md') } catch (e) { problems.push(`${name}: 예제 노트 이력을 만들지 못함 (${e.message})`) }
+    }
+    // 작업 목록의 상태들 (명세 108): 형식 2 작업과 읽지 못하는 작업을 이때부터 넣는다 (맨 끝에 가까운 화면들). 앞 화면의 보기가 남지 않게 새로 연다
+    if (name.startsWith('task-list-')) {
+      // 앞 화면들이 열어 둔 탭을 비운다: 새로 열 때 뒤에 있는 개념노트 탭까지 다시 읽는다
+      await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
+      await page.goto('about:blank')
+      try { seedTaskList(researches[0].path, options.lang) } catch (e) { problems.push(`${name}: 예제 작업을 넣지 못함 (${e.message})`) }
     }
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
@@ -683,6 +691,9 @@ try {
       const c0 = on ? c1.slice(1) : c1
       const force = c0.startsWith('!')
       const c = force ? c0.slice(1) : c0
+      // '[고르기 상자]=값'은 누르지 않고 그 값을 고른다 (머릿줄의 「보기 ▾」 · 「묶기 ▾」, 명세 108)
+      const pickOne = /^(\[data-ui="[^"]+"\])=([\w-]+)$/.exec(c)
+      if (pickOne?.[1] && pickOne[2]) { await page.locator(pickOne[1]).filter({ visible: true }).first().selectOption(pickOne[2], { timeout: 10_000 }).catch(() => problems.push(`${name}: ${c}를 고르지 못함`)); continue }
       const sel = c.startsWith('[') ? c : `[data-ui="${c}"]`
       // 숨은 탭(열어 둔 다른 노트)에도 같은 부위가 있으니 보이는 것을 누른다
       const target = page.locator(sel).filter({ visible: true }).first()

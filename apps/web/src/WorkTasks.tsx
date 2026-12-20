@@ -1,29 +1,25 @@
 import { MoreMenu } from './parts/MoreMenu'
-import type { JournalEntry } from '@rw/core'
 import { SendBox } from './parts/SendArea'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ConflictError, taskRules, tasksApi, type NewTask, type OpenTodo, type Task, type TaskDiagnostic, type Topic, type Verdict } from './api'
+import { ConflictError, taskRules, tasksApi, type NewTask, type Task, type TaskDiagnostic, type Topic, type Verdict } from './api'
 import { Dialog } from './parts/Dialog'
 import { askConfirm } from './askText'
 import type { FlashAction } from './flash'
-import { isoDay, monthDay } from './format'
-import { WEEK_DAYS, weekStartOf } from './homeData'
 import { Icon } from './icons'
 import { AgentTag } from './parts/NameTag'
 import { useTaskScan } from './projectQueries'
 import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
-import { agentName, agentPrompt, briefCounts, cardAsks, cardConclusion, judgeFace, needsJudgment, TASK_DOT, TASK_STATE_LABEL, taskTiming, weekItems, type WeekItem, type WeekMark } from './taskView'
+import { agentName, agentPrompt, cardAsks, cardConclusion, judgeFace, needsJudgment, TASK_DOT, TASK_STATE_LABEL, taskTiming } from './taskView'
 import { t } from './i18n'
-import { MarkIcon } from './marks'
 import { draftMap } from './unsent'
 import { ListArea } from './parts/ListArea'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
-import { Button, IconButton, TextButton } from './parts/Button'
+import { Button, IconButton } from './parts/Button'
 import { Banner } from './parts/Banner'
 
 /**
@@ -224,69 +220,6 @@ export function TaskDiagnostics({ diagnostics }: { diagnostics: readonly TaskDia
       {diagnostics.map((d, i) => <div key={`${d.file}:${d.line}:${i}`}><code>{d.file}:{d.line}{d.column ? `:${d.column}` : ''}</code> · {d.message}</div>)}
     </div>
   </Banner>
-}
-
-/** 하루 칸에 보일 항목 수. 나머지는 "외 N개" (홈 달력과 같은 규칙) */
-const SHOWN = 3
-// 맡김 · 판단한 결과는 글("맡김 · …", "결과 · …")이 이미 말하므로 기호를 두지 않는다 (10/15 15:04 피드백)
-function Mark({ m }: { m: WeekMark }) {
-  return m === 'result' ? <span className="g blocked" aria-hidden /> : m === 'given' || m === 'returned' ? <i aria-hidden /> : <MarkIcon k={m} />
-}
-
-/**
- * 브리핑 한 줄과 이 프로젝트의 한 주 달력 (시안: 맡김 · 결과 도착(사용자 차례) · 끝낸 할 일 · 메모 · 마감).
- * 날짜를 누르면 그날 항목을 아래에 모두 펼친다.
- */
-export function TaskWeek({ rid, tasks, entries, todos, now = new Date() }: { rid: string; tasks: Task[]; entries: JournalEntry[]; todos: OpenTodo[]; now?: Date }) {
-  const [start, setStart] = useState(() => weekStartOf(now))
-  const [picked, setPicked] = useState<string | null>(null)
-  const today = isoDay(now)
-  const days = Array.from({ length: 7 }, (_, i) => isoDay(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)))
-  const shift = (n: number) => { setPicked(null); setStart(new Date(start.getFullYear(), start.getMonth(), start.getDate() + n * 7)) }
-  const byDay = weekItems(tasks, entries, todos)
-  const itemsOn = (iso: string) => (byDay.get(iso) ?? []).filter((x) => (x.mark === 'due' ? iso >= today : iso <= today))
-  const thisWeek = Array.from({ length: 7 }, (_, i) => isoDay(new Date(weekStartOf(now).getFullYear(), weekStartOf(now).getMonth(), weekStartOf(now).getDate() + i)))
-  const c = briefCounts(tasks, thisWeek.filter((d) => d >= today), byDay)
-  const lastDays = c.lastResult === null ? null : Math.max(0, Math.floor((now.getTime() - c.lastResult) / 86_400_000))
-  const openItem = (x: WeekItem) => { if (x.task) go({ page: 'task', rid, task: x.task }) }
-  return (
-    <section className="tk-week" data-ui="작업 달력">
-      <div className="tk-brief" data-ui="브리핑">
-        <span className={c.judge ? 'turn' : ''}><b>{t(`판단 ${c.judge}`, `${c.judge} to decide`)}</b>{t(' 기다림', '')}</span>
-        <span>{t(`지시 ${c.working} 진행 중`, `${c.working} ${c.working === 1 ? 'instruction' : 'instructions'} in progress`)}</span>
-        <span>{t(`이번 주 마감 ${c.due}`, `${c.due} due this week`)}</span>
-        {lastDays !== null && <span className="muted">{t('마지막 결과', 'Last result')} {lastDays === 0 ? t('오늘', 'today') : t(`${lastDays}일 전`, `${lastDays} d ago`)}</span>}
-        <span className="sp" />
-        <IconButton sm aria-label={t('지난주', 'Last week')} data-tip={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</IconButton>
-        <TextButton onClick={() => { setPicked(null); setStart(weekStartOf(now)) }}>{t('이번 주', 'This week')}</TextButton>
-        <IconButton sm aria-label={t('다음 주', 'Next week')} data-tip={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</IconButton>
-      </div>
-      <div className="tk-wk" data-ui="주 칸">
-        {days.map((iso, i) => {
-          const items = itemsOn(iso)
-          return (
-            <button key={iso} className={`tk-wd${iso === today ? ' is-today' : ''}${iso > today ? ' future' : ''}${picked === iso ? ' on' : ''}`} data-ui="하루" aria-pressed={picked === iso}
-              onClick={() => setPicked(picked === iso ? null : iso)} title={items.map((x) => `${x.time} ${x.text}`).join('\n') || undefined}>
-              <span className="tk-wh" aria-label={`${WEEK_DAYS[i]} ${monthDay(iso)}${iso === today ? t(' 오늘', ' today') : ''}`}><span className="tk-wn" aria-hidden>{WEEK_DAYS[i]}</span><b aria-hidden>{i === 0 || iso.endsWith('-01') ? monthDay(iso) : Number(iso.slice(8))}</b></span>
-              {items.slice(0, SHOWN).map((x) => <span key={x.key} className={`tk-ev m-${x.mark}`}><Mark m={x.mark} />{x.text}</span>)}
-              {items.length > SHOWN && <span className="tk-ev-more">{t(`외 ${items.length - SHOWN}개`, `+${items.length - SHOWN} more`)}</span>}
-            </button>
-          )
-        })}
-      </div>
-      {picked && <div className="tk-day" data-ui="하루 자세히">
-        <div className="tk-day-h">{monthDay(picked)} ({WEEK_DAYS[new Date(`${picked}T00:00`).getDay()]}) <IconButton data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={() => setPicked(null)}>{Icon.x}</IconButton></div>
-        {itemsOn(picked).map((x) => (
-          <div key={x.key} className={`tk-day-i m-${x.mark}`}>
-            <span className="tm">{x.time}</span><Mark m={x.mark} /><span className="tx">{x.text}</span>
-            {x.task ? <TextButton sm onClick={() => openItem(x)}>{t('보고서', 'Report')}</TextButton> : <span />}
-          </div>
-        ))}
-        {!itemsOn(picked).length && <p className="muted tk-none">{t('이날은 기록이 없습니다.', 'No records on this day.')}</p>}
-      </div>}
-      <div className="tk-legend"><span className="g blocked" aria-hidden /> {t('결과 도착(판단 대기)', 'Result in (awaiting decision)')} · <MarkIcon k="done" /> {t('끝낸 할 일', 'Done to-do')} · <MarkIcon k="memo" /> {t('메모', 'Memo')} · <MarkIcon k="status" /> {t('상태 바꿈', 'Status changed')} · <MarkIcon k="due" /> {t('마감 · 날짜를 누르면 그날을 자세히 봅니다', 'Due · Click a date to see that day')}</div>
-    </section>
-  )
 }
 
 export type TaskDraft = Partial<NewTask> & { mode?: 'new' | 'proposal' | 'next'; from?: Task; nextIndex?: number }
