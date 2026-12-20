@@ -1,7 +1,7 @@
 import { t } from './i18n'
 import { describe, expect, it } from 'vitest'
 import type { Task } from './api/tasks'
-import { agentPrompt, briefCounts, cardAsks, cardConclusion, durationText, judgeFace, judgeOrder, shortStamp, splitJudge, splitReport, taskLine, taskTiming, weekItems } from './taskView'
+import { agentPrompt, cardAsks, cardConclusion, durationText, judgeFace, judgeOrder, shortStamp, splitJudge, splitReport, taskLine, taskTiming } from './taskView'
 
 const task = (over: Partial<Task>): Task => ({
   id: '2026-10-05-x', file: 'workbench/tasks/2026-10-05-x.md', title: 'x', agent: 'claude-code', created: '2026-10-05 09:10', state: 'working', task: '일',
@@ -60,25 +60,6 @@ describe('맡긴 일 화면 말', () => {
   it('에이전트에게 줄 말은 작업 파일과 규칙 문서를 가리킨다', () => {
     expect(agentPrompt('workbench/tasks/2026-10-07-a.md', '~/code/workbench/docs/agent-delegated-work.md'))
       .toBe('workbench/tasks/2026-10-07-a.md에 맡긴 일을 해 줘. 먼저 이 파일과 규칙 문서 ~/code/workbench/docs/agent-delegated-work.md를 읽고, 결과는 같은 파일에 채워. MCP emergence-workbench가 있으면 read_task로 읽고 결과는 report_task로 써.')
-  })
-
-  it('한 주 달력: 맡김 · 결과 · 일지 · 마감(기록의 할 일)을 날짜별로, 브리핑 수', () => {
-    const tasks = [task({ state: 'result', resultAt: '2026-10-06 12:59' }), task({ id: 'b', created: '2026-10-07 08:00' })]
-    const byDay = weekItems(tasks, [
-      { date: '2026-10-06', time: '09:00', kind: 'memo', target: '연구', text: '메모 하나', index: 0 },
-      // 예전 일지의 할 일 줄은 달력에 올리지 않는다 (정본은 기록)
-      { date: '2026-10-05', time: '09:00', kind: 'todo', target: '연구', text: '10/8까지 — 예전 줄', index: 1 },
-    ], [{ target: 'project', id: 'c-20261005-0900', text: '10/9까지 — 검토', due: '2026-10-09' }])
-    expect(byDay.get('2026-10-08')).toBeUndefined()
-    expect(byDay.get('2026-10-05')!.map((x) => [x.mark, x.text])).toEqual([['given', '맡김 · x']])
-    expect(byDay.get('2026-10-06')!.map((x) => x.mark)).toEqual(['memo', 'result'])
-    expect(byDay.get('2026-10-09')!.map((x) => [x.mark, x.text])).toEqual([['due', '마감 · 검토']])
-    expect(briefCounts(tasks, ['2026-10-07', '2026-10-08', '2026-10-09'], byDay)).toMatchObject({ judge: 1, working: 1, due: 1 })
-
-    // 확인만(종결 조건 통과, 물음 없음)은 판단 수에 넣지 않는다 (명세 59)
-    const confirmOnly = task({ id: 'c', state: 'result', resultAt: '2026-10-06 13:00', endCheck: 'pass' })
-    expect(splitJudge([confirmOnly]).confirm).toHaveLength(1)
-    expect(briefCounts([...tasks, confirmOnly], ['2026-10-07'], byDay).judge).toBe(1)
   })
 })
 

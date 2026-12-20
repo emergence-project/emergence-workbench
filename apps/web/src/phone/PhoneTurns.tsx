@@ -207,7 +207,7 @@ function TurnSheet({ x, onClose, onSaved }: { x: TurnItem; onClose(): void; onSa
     inner = <>
       <div className="ph-meta"><Project rid={x.rid} name={x.project} />{t('지시', 'Instruction')}</div>
       <TaskCard rid={x.rid} task={x.task} open onToggle={onClose} onSaved={onSaved} reload={() => undefined}
-        onEditProposal={() => go({ page: 'records', rid: x.rid })} />
+        onEditProposal={() => go({ page: 'task', rid: x.rid, task: x.task.id })} />
     </>
   } else return null
   return <Sheet head={head} onClose={onClose}>{inner}</Sheet>

@@ -1,6 +1,5 @@
-import { stripDue, taskTurn, type BlockStatus, type JournalEntry } from '@rw/core'
+import { taskTurn, type BlockStatus } from '@rw/core'
 import type { Task, TaskAsk, TaskState } from './api/tasks'
-import type { OpenTodo } from './api/research'
 import { plural, t as tr } from './i18n'
 
 /**
@@ -151,17 +150,6 @@ export function endCheckOf(t: Pick<Task, 'endCheck'>): { text: string; tone: 'ok
     : { text: tr('종결 조건 모름', 'Criteria unknown'), tone: 'bad' }
 }
 
-/** 지시 카드의 「지금」 (11/30 안 A): 진행 · 멈춤인 일에서 에이전트가 덮어쓴 지금 상태 한 줄, 또는 그 뒤로 새 소식이 없는 보낸 의견(값 send-back, 12/1 전 화면 이름 「반려」). 없으면 null */
-export function taskNow(t: Task): string | null {
-  if (t.state !== 'working' && t.state !== 'paused') return null
-  const last = t.judged.at(-1)
-  if (t.state === 'working' && last?.verdict === 'send-back' && !(t.checkpointAt && last.at && t.checkpointAt > last.at)) return `${tr('보낸 의견', 'Your comment')}: ${last.note ?? ''}`
-  return t.checkpoint ?? null
-}
-
-/** 지시 카드의 「다음」: 다음 지시를 승인해 시작한 일의 id (보고서 4절의 줄 차례) */
-export const startedNext = (t: Pick<Task, 'next'>): string[] => t.next.flatMap((n) => n.started ? [n.started] : [])
-
 /** 답하지 않은 확인 요청 (물음 번호는 1부터) */
 export const openAsks = (t: Pick<Task, 'asks' | 'answers'>): TaskAsk[] => {
   const answered = new Set(t.answers.map((a) => a.n))
@@ -191,49 +179,6 @@ export function judgeFace(t: Task, now = Date.now()): JudgeFace {
     act: proposed ? { kind: 'prop', label: tr('승인', 'Approve') }
       : t.asks.length ? { kind: 'ask', label: tr(`답하기 ${t.asks.length}`, `Answer ${t.asks.length}`) }
       : { kind: 'res', label: tr('검토', 'Review') },
-  }
-}
-
-// ---------- 작업 탭의 한 주 달력 ----------
-
-/** result: 결과가 와서 판단을 기다림(사용자 차례, 주황), returned: 결과가 왔고 이미 판단함 */
-export type WeekMark = 'given' | 'result' | 'returned' | 'done' | 'memo' | 'status' | 'due'
-export interface WeekItem { key: string; time: string; mark: WeekMark; text: string; task?: string }
-
-const timeOf = (stamp: string | undefined) => /\d{1,2}:\d{2}/.exec(stamp ?? '')?.[0] ?? ''
-
-/**
- * 날짜별 항목: 맡김 · 결과 도착(사용자 차례) · 끝낸 할 일 · 메모 · 상태 기록, 앞으로의 날에는 마감.
- * 같은 날 안에서는 시각 순.
- */
-export function weekItems(tasks: Task[], entries: JournalEntry[], todos: Pick<OpenTodo, 'target' | 'id' | 'text' | 'due'>[] = []): Map<string, WeekItem[]> {
-  const out = new Map<string, WeekItem[]>()
-  const push = (date: string, item: WeekItem) => out.set(date, [...(out.get(date) ?? []), item])
-  for (const t of tasks) {
-    push(t.created.slice(0, 10), { key: `given-${t.id}`, time: timeOf(t.created), mark: 'given', text: `${tr('맡김', 'Delegated')} · ${t.title}`, task: t.id })
-    if (t.resultAt) push(t.resultAt.slice(0, 10), { key: `result-${t.id}`, time: timeOf(t.resultAt), mark: needsJudgment(t) ? 'result' : 'returned', text: `${tr('결과', 'Result')} · ${t.title}`, task: t.id })
-  }
-  for (const e of entries) {
-    const first = e.text.split('\n').find((x) => x.trim()) ?? ''
-    // 끝내지 않은 할 일의 마감은 기록에서 (아래). 예전 일지의 할 일 줄은 달력에 올리지 않는다
-    if (e.kind === 'todo') continue
-    // 판단 기록은 맡긴 일 항목과 겹치므로 상태 기록으로만 둔다
-    push(e.date, { key: `${e.date}-${e.index}`, time: e.time, mark: e.kind === 'done' ? 'done' : e.kind === 'memo' ? 'memo' : 'status', text: e.kind === 'done' ? stripDue(first) : first })
-  }
-  for (const todo of todos) if (todo.due) push(todo.due, { key: `due-${todo.target}/${todo.id}`, time: '', mark: 'due', text: `${tr('마감', 'Due')} · ${stripDue(todo.text)}` })
-  for (const items of out.values()) items.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))
-  return out
-}
-
-/** 브리핑 한 줄: "판단 3 기다림 · 맡긴 일 2 진행 중 · 이번 주 마감 1 · 마지막 결과 1일 전" */
-export function briefCounts(tasks: Task[], days: string[], byDay: Map<string, WeekItem[]>) {
-  const results = tasks.map((t) => stampMs(t.resultAt)).filter((x): x is number => x !== null)
-  return {
-    // 확인만 남은 지시는 판단 수에서 뺀다 (명세 59: 내 차례 · 레일과 같게, 확인만은 옅은 수로 따로)
-    judge: splitJudge(tasks).decide.length,
-    working: tasks.filter((t) => t.state === 'working').length,
-    due: days.reduce((n, d) => n + (byDay.get(d) ?? []).filter((i) => i.mark === 'due').length, 0),
-    lastResult: results.length ? Math.max(...results) : null,
   }
 }
 
