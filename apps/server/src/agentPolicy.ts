@@ -59,7 +59,7 @@ export interface PolicyCtx extends ProtectedCtx {
   sandboxed?: () => boolean
   /** 실행기가 격리를 못 띄우면 명령이 실패하게 넘겼는지 (failIfUnavailable, agentSandbox sandboxFor). sandboxed 와 함께 참일 때만 격리 안의 짧은 판정(boxedBash) */
   sandboxUp?: () => boolean
-  /** git으로 되살릴 수 있는 지우기 줄인가 (restorableDelete, 보호 목록을 건넴). 없으면 늘 묻는다 */ restorable?: (cmd: string, protectedList?: readonly string[] | null) => boolean
+  /** 되살릴 지우기인가 (restorableDelete, 보호 경로는 거짓). 자동 모드에서만 본다(12/20). 없으면 묻는다 */ restorable?: (cmd: string) => boolean
   /** 묻지 않고 읽는 다른 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: string[]
   /** 다른 대화가 잡은 파일이면 그 대화 이름 */
@@ -493,8 +493,7 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
   const secretAsk: Verdict = { kind: 'ask', summary, key: `secret:${cmd}`, label: t(`비밀 · ${what}`, `Secret · ${what}`), once: true }
   if (secret && touchesSecret(summary)) return secretAsk
   const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true, ...fresh(ctx) })
-  // git으로 되살릴 수 있는 지우기는 자동 모드에서만 묻지 않는다 (12/14 피드백 15:40 「자동 모드에서는」, restorableDelete.ts). 앱 고치기의 편집 자동 수락 · 승인한 계획도 이 판정을 거치므로 모드를 본다 (12/20 검토). 보호 경로가 걸리면 묻는다
-  if (anywhere === 'delete') return !secret && ctx.mode === 'auto' && ctx.restorable?.(cmd, ctx.protectedPaths ? ctx.protectedPaths() : undefined) === true ? { kind: 'allow' } : once('delete', t('삭제', 'Delete'))
+  if (anywhere === 'delete') return !secret && ctx.mode === 'auto' && ctx.restorable?.(cmd) === true ? { kind: 'allow' } : once('delete', t('삭제', 'Delete'))
   const crit = commandCritical(bare)
   if (crit) return once('outside', t(crit.ko, crit.en), crit.key)
   if (!secret && ctx.scope.kind === 'app' && FROZEN_INSTALL.test(cmd) && cmd.includes('--frozen-lockfile')) return { kind: 'allow' }
