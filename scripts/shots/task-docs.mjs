@@ -7,6 +7,12 @@ import path from 'node:path'
 
 const WHO = { GIT_AUTHOR_NAME: 'Ada E. Example', GIT_AUTHOR_EMAIL: 'sample@example.org', GIT_COMMITTER_NAME: 'Ada E. Example', GIT_COMMITTER_EMAIL: 'sample@example.org' }
 
+/** 형식 2 쓰기를 다시 끈다: 뒤에 찍는 휴대폰의 옛 작업 화면(phone-task-report)이 읽기 화면으로 바뀌지 않게 */
+export function endTaskDocs(repo) {
+  const yaml = path.join(repo, 'workbench/research.yaml')
+  fs.writeFileSync(yaml, fs.readFileSync(yaml, 'utf8').replace(/\n?^task-format: 2\n/m, ''))
+}
+
 /** 만든 작업의 id: { judge, recheck, end, closed, plan, replaced } */
 export async function seedTaskDocs(base, rid, repo) {
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...WHO }, stdio: 'pipe' })
