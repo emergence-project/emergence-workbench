@@ -57,10 +57,10 @@ export function AcpAgents({ onSaved }: { onSaved(message: string): void }) {
   const check = async (id: string) => {
     setChecking(id); setErr(null)
     try { const r = await agentChatsApi.acpCheck(id); await refresh(); if (r.state === 'ok') onSaved(t('연결을 확인했습니다', 'Connection checked')) }
-    catch (e) { setErr((e as Error).message) } finally { setChecking(null) }
+    catch (e) { setErr(String(e instanceof Error ? e.message : e)) } finally { setChecking(null) }
   }
   const remove = async (a: Row) => {
-    try { await agentChatsApi.acpRemove(a.id); await refresh(); onSaved(t(`${a.name}을 삭제했습니다. 다시 더하면 그 대화도 이어 갑니다`, `Removed ${a.name}. Add it again to continue its conversations`)) } catch (e) { setErr((e as Error).message) }
+    try { await agentChatsApi.acpRemove(a.id); await refresh(); onSaved(t(`${a.name}을 삭제했습니다. 다시 더하면 그 대화도 이어 갑니다`, `Removed ${a.name}. Add it again to continue its conversations`)) } catch (e) { setErr(String(e instanceof Error ? e.message : e)) }
   }
   return (<>
     <h3 className="set-h3">{t('맡길 에이전트', 'Agents to hand work to')}</h3>
@@ -107,12 +107,12 @@ function AddAcpDialog({ onClose, onAdded }: { onClose(): void; onAdded(id: strin
       {q.isLoading ? <p className="muted">{t('찾는 중…', 'Looking…')}</p>
         : found.length === 0 ? <p className="muted" data-ui="찾은 에이전트 없음">{t(`${HERE.ko}에서 더할 에이전트를 찾지 못했습니다. 지금 앱이 아는 것은 Antigravity(agy)입니다.`, `No agent to add was found on ${HERE.en}. The app currently knows Antigravity (agy).`)}</p>
         : found.map((f) => (
-          <p key={f.name} className="notes ag-hint" data-ui="이 컴퓨터에서 찾음" data-ui-item={f.name}>
-            <AgentLogo agent={`x-${f.name}`} /> <b>{f.name}</b> <code>{[f.command, ...f.args].join(' ')}</code>{' '}
+          <p key={f.name} className="notes ag-hint ag-found" data-ui="이 컴퓨터에서 찾음" data-ui-item={f.name}>
+            <AgentLogo agent={`x-${f.name}`} /><b>{f.name}</b><code>{[f.command, ...f.args].join(' ')}</code>
             <Button sm primary data-ui="찾은 에이전트 추가" disabled={add.isPending} onClick={() => add.mutate(f.name)}>{add.isPending && add.variables === f.name ? t('더하는 중…', 'Adding…') : t('추가', 'Add')}</Button>
           </p>
         ))}
-      {add.error && <p className="error-text">{(add.error as Error).message}</p>}
+      {add.error && <p className="error-text">{add.error.message}</p>}
       <HintBox>{t('로그인은 그 CLI에서 미리 해 둡니다. 앱은 키나 토큰을 받지 않습니다. 더한 에이전트는 새 대화의 에이전트 메뉴 · 단체방 초대 · @부르기에 나옵니다.', 'Sign in with that CLI beforehand. The app never receives keys or tokens. An added agent shows in the agent menu of new conversations, room invites and @mentions.')}</HintBox>
     </Dialog>
   )
