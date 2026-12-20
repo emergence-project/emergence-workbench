@@ -1,5 +1,5 @@
 // 맡길 에이전트 (12/14 사용자 결정 「에이전트 추가 · 삭제」, 시안 mockups/acp-agents): 설정 › 에이전트 › 계정과 기기관리의 기기별 계정 표 · API 키 아래 절.
-// 대화 · 단체방에서 부를 수 있는 에이전트와 이 컴퓨터의 설치 · 연결을 부르기 전에 보이고, 사용자가 ACP 에이전트를 더하고 지운다(Zed의 사용자 정의 에이전트와 같은 모양).
+// 대화 · 단체방에서 부를 수 있는 에이전트와 이 컴퓨터의 설치 · 연결을 부르기 전에 보이고, 사용자가 앱이 아는 ACP 에이전트를 이 컴퓨터에서 찾아 더하고 지운다(12/17: 직접 입력 칸 없이).
 // 기본 제공 셋(Claude · Codex · Gemini)은 지우지 못한다. 더한 것은 「연결 확인」(ACP 초기화 + 세션 열기)으로 로그인을 본다
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -17,7 +17,6 @@ import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'
 
 type Row = ChatAgents['agents'][number]
-const NAME_RE = /^[A-Za-z][A-Za-z0-9]{0,23}$/
 
 const when = (iso: string) => { const d = new Date(iso); return d.toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }
 
@@ -85,52 +84,34 @@ export function AcpAgents({ onSaved }: { onSaved(message: string): void }) {
         <tfoot><tr><td colSpan={4}>
           <span className="ag-foot">
             <Button data-ui="에이전트 추가" onClick={() => setAdding(true)}>{t('＋ 에이전트 추가', '＋ Add agent')}</Button>
-            <span className="muted">{t('ACP를 지원하는 CLI면 됩니다 (예: agy acp)', 'Any CLI that speaks ACP (e.g. agy acp)')}</span>
+            <span className="muted">{t(`앱이 아는 ACP CLI를 ${HERE.ko}에서 찾아 더합니다 (예: agy)`, `Adds an ACP CLI the app knows from ${HERE.en} (e.g. agy)`)}</span>
           </span>
           {err && <span className="error-text"> {err}</span>}
         </td></tr></tfoot>
       </table>
     </div>
-    {adding && <AddAcpDialog taken={(kinds ?? []).map((k) => k.name.toLowerCase())} onClose={() => setAdding(false)} onAdded={async (id, name) => {
+    {adding && <AddAcpDialog onClose={() => setAdding(false)} onAdded={async (id, name) => {
       setAdding(false); await refresh(); onSaved(t(`${name}을 더했습니다. 연결을 확인합니다`, `Added ${name}. Checking the connection`)); void check(id)
     }} />}
   </>)
 }
 
-function AddAcpDialog({ taken, onClose, onAdded }: { taken: string[]; onClose(): void; onAdded(id: string, name: string): void }) {
-  const found = useQuery({ queryKey: ['acp-found'], queryFn: agentChatsApi.acpFound, staleTime: 0 }).data ?? []
-  const [name, setName] = useState('')
-  const [command, setCommand] = useState('')
-  const [args, setArgs] = useState('')
-  const add = useMutation({
-    mutationFn: () => agentChatsApi.acpAdd({ name: name.trim(), command: command.trim(), args: args.split(/\s+/).filter(Boolean) }),
-    onSuccess: () => onAdded(`x-${name.trim()}`, name.trim()),
-  })
-  const bad = !!name.trim() && !NAME_RE.test(name.trim()) ? t('이름은 영문자로 시작하는 영문자 · 숫자만 (@부르기에 씁니다)', 'Name: letters and digits, starting with a letter (used for @mentions)')
-    : taken.includes(name.trim().toLowerCase()) || ['all', 'everyone'].includes(name.trim().toLowerCase()) ? t('이미 쓰는 이름입니다', 'That name is taken') : undefined
-  const ok = !!name.trim() && !!command.trim() && !bad && !add.isPending
-  const go = () => { if (ok) add.mutate() }
+/** 앱이 아는 ACP CLI 가운데 이 컴퓨터에 깔린 것만 보이고, 누르면 더한다. 이름 · 명령 · 인자를 넣는 칸은 없다 (12/17 사용자) */
+function AddAcpDialog({ onClose, onAdded }: { onClose(): void; onAdded(id: string, name: string): void }) {
+  const q = useQuery({ queryKey: ['acp-found'], queryFn: agentChatsApi.acpFound, staleTime: 0 })
+  const found = q.data ?? []
+  const add = useMutation({ mutationFn: (name: string) => agentChatsApi.acpAdd({ name }), onSuccess: (_r, name) => onAdded(`x-${name}`, name) })
   return (
-    <Dialog title={t('에이전트 추가', 'Add agent')} onClose={onClose} footer={<>
-      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
-      <Button primary disabled={!ok} data-ui="에이전트 추가하기" onClick={go}>{add.isPending ? t('더하는 중…', 'Adding…') : t('추가하고 연결 확인', 'Add and check connection')}</Button>
-    </>}>
-      {found.map((f) => (
-        <p key={f.name} className="notes ag-hint" data-ui="이 컴퓨터에서 찾음">
-          <b>{t(`${HERE.ko}에서 찾음`, `Found on ${HERE.en}`)}</b> · {f.name} <code>{[f.command, ...f.args].join(' ')}</code>{' '}
-          <Button sm data-ui="찾은 에이전트로 채우기" onClick={() => { setName(f.name); setCommand(f.command); setArgs(f.args.join(' ')) }}>{t('이것으로 채우기', 'Fill in')}</Button>
-        </p>
-      ))}
-      <label className="field"><span>{t('이름 (화면과 @부르기에 씀)', 'Name (shown and used for @mentions)')}</span>
-        <input autoFocus value={name} maxLength={24} placeholder="Antigravity" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) go() }} />
-      </label>
-      {bad && <p className="error-text">{bad}</p>}
-      <label className="field"><span>{t('실행 명령 (이름 또는 전체 경로)', 'Command (name or full path)')}</span>
-        <input value={command} maxLength={500} placeholder="agy" spellCheck={false} onChange={(e) => setCommand(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) go() }} />
-      </label>
-      <label className="field"><span>{t('인자 (빈칸으로 나눔)', 'Arguments (separated by spaces)')}</span>
-        <input value={args} maxLength={500} placeholder="acp" spellCheck={false} onChange={(e) => setArgs(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) go() }} />
-      </label>
+    <Dialog title={t('에이전트 추가', 'Add agent')} onClose={onClose} footer={<Button onClick={onClose}>{t('닫기', 'Close')}</Button>}>
+      <p className="set-desc">{t(`앱이 아는 ACP CLI 가운데 ${HERE.ko}에 깔린 것입니다. 누르면 더하고 연결을 확인합니다.`, `ACP CLIs the app knows that are installed on ${HERE.en}. Click one to add it and check the connection.`)}</p>
+      {q.isLoading ? <p className="muted">{t('찾는 중…', 'Looking…')}</p>
+        : found.length === 0 ? <p className="muted" data-ui="찾은 에이전트 없음">{t(`${HERE.ko}에서 더할 에이전트를 찾지 못했습니다. 지금 앱이 아는 것은 Antigravity(agy)입니다.`, `No agent to add was found on ${HERE.en}. The app currently knows Antigravity (agy).`)}</p>
+        : found.map((f) => (
+          <p key={f.name} className="notes ag-hint" data-ui="이 컴퓨터에서 찾음" data-ui-item={f.name}>
+            <AgentLogo agent={`x-${f.name}`} /> <b>{f.name}</b> <code>{[f.command, ...f.args].join(' ')}</code>{' '}
+            <Button sm primary data-ui="찾은 에이전트 추가" disabled={add.isPending} onClick={() => add.mutate(f.name)}>{add.isPending && add.variables === f.name ? t('더하는 중…', 'Adding…') : t('추가', 'Add')}</Button>
+          </p>
+        ))}
       {add.error && <p className="error-text">{(add.error as Error).message}</p>}
       <HintBox>{t('로그인은 그 CLI에서 미리 해 둡니다. 앱은 키나 토큰을 받지 않습니다. 더한 에이전트는 새 대화의 에이전트 메뉴 · 단체방 초대 · @부르기에 나옵니다.', 'Sign in with that CLI beforehand. The app never receives keys or tokens. An added agent shows in the agent menu of new conversations, room invites and @mentions.')}</HintBox>
     </Dialog>

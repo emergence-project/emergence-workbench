@@ -1,5 +1,6 @@
 // 사용자가 더한 ACP 에이전트 (12/14 사용자 결정 「에이전트 추가 · 삭제」, 시안 「맡길 에이전트」): 설정 › 에이전트 › 계정과 기기관리의 「맡길 에이전트」 절에서
-// 이름 · 실행 명령 · 인자를 넣으면 Codex · Gemini처럼 새 대화 · 단체방 초대 · @부르기 · room_ask에 쓰인다. Zed 편집기의 사용자 정의 에이전트(agent_servers)와 같은 모양이다.
+// 앱이 아는 ACP CLI(KNOWN_ACP) 가운데 이 컴퓨터에 깔린 것을 골라 더하면 Codex · Gemini처럼 새 대화 · 단체방 초대 · @부르기 · room_ask에 쓰인다.
+// 이름 · 명령 · 인자를 직접 넣는 칸은 두지 않는다 (12/17 사용자: 쓰지 않을 기능이고, 적은 명령을 그대로 실행하는 위험만 는다).
 // 목록은 이 컴퓨터의 앱 설정 폴더 acp-agents.json에만 둔다: 실행 파일은 컴퓨터마다 다르고, 실행할 명령이라 다른 기기 · 저장소로 나가지 않게 한다.
 // 더하기 · 지우기 · 연결 확인은 사람만 화면에서 한다 (routes/acpAgents.ts가 에이전트를 막는다).
 import fs from 'node:fs'
@@ -50,11 +51,13 @@ export function customAcp(configDir: string | undefined, id: AgentKind | string)
   return isCustomId(id) ? readCustomAcp(configDir).find((x) => x.id === id) : undefined
 }
 
+/** 앱이 아는 목록(KNOWN_ACP)에 있는 것만 더한다: 명령 · 인자는 목록이 정하고, 화면이나 요청이 아무 명령이나 넣지 못한다 (12/17 사용자) */
 export function addCustomAcp(configDir: string, b: AcpAgentAddBody): CustomAcp {
+  const k = KNOWN_ACP.find((x) => x.name.toLowerCase() === b.name.toLowerCase())
+  if (!k) throw new WorkbenchError(400, t(`${b.name}은 앱이 아는 에이전트가 아닙니다`, `${b.name} is not an agent the app knows`))
   const list = readCustomAcp(configDir)
-  const lower = b.name.toLowerCase()
-  if (TAKEN.has(lower) || list.some((x) => x.name.toLowerCase() === lower)) throw new WorkbenchError(409, t(`이름 ${b.name}은 이미 씁니다. 다른 이름을 넣어 주세요`, `The name ${b.name} is taken. Use another name`))
-  const it: CustomAcp = { id: `x-${b.name}`, name: b.name, command: b.command.trim(), args: b.args.map((a) => a.trim()).filter(Boolean) }
+  if (list.some((x) => x.name.toLowerCase() === k.name.toLowerCase() || x.command === k.command)) throw new WorkbenchError(409, t(`${k.name}은 이미 더했습니다`, `${k.name} is already added`))
+  const it: CustomAcp = { id: idOf(k.name), name: k.name, command: k.command, args: [...k.args] }
   save(configDir, [...list, it])
   return it
 }

@@ -403,8 +403,8 @@ export const ChatAgents = z.object({
   agents: z.array(z.object({ id: AgentId, name: z.string(), installed: z.boolean(), version: z.string().optional(), login: z.boolean().optional(), install: z.string().optional(), bundled: z.boolean().optional(), key: z.literal(true).optional(), email: z.string().optional(), plan: z.string().optional(),
     custom: z.literal(true).optional(), command: z.string().optional(), checked: AcpCheck.optional() }).strict()),
 }).strict()
-/** 설정 › 에이전트 › 맡길 에이전트: 사람이 더하는 ACP 에이전트 (이름 = @부르기, command = 실행 파일 이름이나 전체 경로, args = 인자) */
-export const AcpAgentAddBody = z.object({ name: z.string().regex(CUSTOM_AGENT_NAME), command: z.string().trim().min(1).max(500), args: z.array(z.string().max(200)).max(20) }).strict()
+/** 설정 › 에이전트 › 맡길 에이전트: 사람이 더하는 ACP 에이전트. 앱이 아는 목록(KNOWN_ACP)의 이름만 받고, 명령 · 인자는 서버가 그 목록에서 정한다 (12/17 사용자: 직접 입력 칸 없이) */
+export const AcpAgentAddBody = z.object({ name: z.string().regex(CUSTOM_AGENT_NAME) }).strict()
 /** 이 컴퓨터에서 찾은, 아직 더하지 않은 알려진 ACP CLI (추가 창의 「이 컴퓨터에서 찾음」) */
 export const AcpAgentFound = z.object({ found: z.array(z.object({ name: z.string(), command: z.string(), args: z.array(z.string()) }).strict()) }).strict()
 export type AcpCheck = z.infer<typeof AcpCheck>

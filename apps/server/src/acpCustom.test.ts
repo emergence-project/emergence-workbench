@@ -4,7 +4,7 @@ import path from 'node:path'
 import Fastify from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mentionsOf, routeOf } from '@rw/core'
-import { AgentId } from '@rw/core/contract/agentChats'
+import { AcpAgentAddBody, AgentId } from '@rw/core/contract/agentChats'
 import { addCustomAcp, readCustomAcp, removeCustomAcp } from './acpCustom.js'
 import { acpAgentRunner, acpProbe } from './agentAcp.js'
 import { acpSpecOf, agentsHere, customSpec, isAcp } from './agentKinds.js'
@@ -37,15 +37,16 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
   })
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
 
-  it('id는 x-이름이고, 기본 제공 셋 · @모두 · 대소문자만 다른 이름은 받지 않는다', () => {
+  it('id는 x-이름이고, 앱이 아는 목록에 있는 것만 명령 · 인자를 목록에서 정해 한 번 더한다', () => {
     expect(AgentId.safeParse('x-Antigravity').success).toBe(true)
     expect(AgentId.safeParse('x-a b').success).toBe(false)
     expect(AgentId.safeParse('agy').success).toBe(false)
+    expect(AcpAgentAddBody.safeParse({ name: 'Antigravity', command: 'rm', args: ['-rf'] }).success).toBe(false)
     const cfg = path.join(dir, 'names')
-    addCustomAcp(cfg, { name: 'Antigravity', command: 'agy', args: ['acp'] })
-    expect(() => addCustomAcp(cfg, { name: 'antigravity', command: 'x', args: [] })).toThrow(/이미/)
-    expect(() => addCustomAcp(cfg, { name: 'Codex', command: 'x', args: [] })).toThrow(/이미/)
-    expect(() => addCustomAcp(cfg, { name: 'All', command: 'x', args: [] })).toThrow(/이미/)
+    expect(() => addCustomAcp(cfg, { name: 'Mytool' })).toThrow(/아는 에이전트가 아닙니다|not an agent the app knows/)
+    expect(() => addCustomAcp(cfg, { name: 'Codex' })).toThrow(/아는 에이전트가 아닙니다|not an agent the app knows/)
+    addCustomAcp(cfg, { name: 'antigravity' })
+    expect(() => addCustomAcp(cfg, { name: 'Antigravity' })).toThrow(/이미|already/)
     expect(readCustomAcp(cfg)).toEqual([{ id: 'x-Antigravity', name: 'Antigravity', command: 'agy', args: ['acp'] }])
     expect(isAcp('x-Antigravity')).toBe(true)
     expect(acpSpecOf('x-Antigravity', cfg)).toMatchObject({ bin: 'agy', args: ['acp'], custom: true })
@@ -56,8 +57,9 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
 
   it('설정 › 에이전트 목록: 전체 경로의 명령을 찾으면 설치됨, 로그인은 연결 확인 전에는 모름', () => {
     const cfg = path.join(dir, 'list')
-    addCustomAcp(cfg, { name: 'Fake', command: bin, args: ['acp'] })
-    addCustomAcp(cfg, { name: 'Gone', command: path.join(dir, 'nope'), args: [] })
+    // 목록 파일은 화면이 아는 것만 쓰지만, 읽기는 파일에 적힌 명령을 그대로 쓴다 (시험용 가짜 에이전트)
+    fs.mkdirSync(cfg, { recursive: true })
+    fs.writeFileSync(path.join(cfg, 'acp-agents.json'), JSON.stringify({ agents: [{ name: 'Fake', command: bin, args: ['acp'] }, { name: 'Gone', command: path.join(dir, 'nope'), args: [] }] }))
     const rows = agentsHere(dir, cfg).filter((a) => a.custom)
     expect(rows.map((a) => [a.id, a.installed, a.login, a.command])).toEqual([['x-Fake', true, undefined, `${bin} acp`], ['x-Gone', false, undefined, path.join(dir, 'nope')]])
   })
@@ -95,12 +97,13 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
     const cfg = path.join(dir, 'routes')
     const app = Fastify()
     registerAcpAgents(app, cfg, true)
-    const agent = await app.inject({ method: 'POST', url: '/api/acp-agents', headers: { 'x-rw-agent': 'c1' }, payload: { name: 'Antigravity', command: 'agy', args: ['acp'] } })
+    const agent = await app.inject({ method: 'POST', url: '/api/acp-agents', headers: { 'x-rw-agent': 'c1' }, payload: { name: 'Antigravity' } })
     expect(agent.statusCode).toBe(403)
     expect(readCustomAcp(cfg)).toEqual([])
     const found = await app.inject({ method: 'GET', url: '/api/acp-agents/found' })
     expect(found.json()).toEqual({ found: [{ name: 'Antigravity', command: 'agy', args: ['acp'] }] })
-    const user = await app.inject({ method: 'POST', url: '/api/acp-agents', payload: { name: 'Antigravity', command: 'agy', args: ['acp'] } })
+    expect((await app.inject({ method: 'POST', url: '/api/acp-agents', payload: { name: 'Antigravity', command: 'sh', args: [] } })).statusCode).toBe(400)
+    const user = await app.inject({ method: 'POST', url: '/api/acp-agents', payload: { name: 'Antigravity' } })
     expect(user.statusCode).toBe(200)
     expect((await app.inject({ method: 'GET', url: '/api/acp-agents/found' })).json()).toEqual({ found: [] })
     expect((await app.inject({ method: 'DELETE', url: '/api/acp-agents/x-Antigravity', headers: { 'x-rw-agent': 'c1' } })).statusCode).toBe(403)
