@@ -4,7 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import YAML from 'yaml'
 import { BRIEF_MAX } from '@rw/core/plugins/flow'
-import { fingerprint, headCommit } from './problemFiles.js'
+import { changedSince, fingerprint, fingerprints, headCommit } from './problemFiles.js'
 import { nextAttemptId, parseAttempt, parseClaim, parseProblem, problemSlug, reportAttempt } from './problems.js'
 import { Workbench } from './workbench.js'
 import { R, app, repo, useSampleApp } from './testkit.js'
@@ -292,6 +292,23 @@ describe('flows: question, claims and attempts (workbench/problems/)', () => {
     fs.writeFileSync(path.join(top, '.git', 'HEAD'), `${'9'.repeat(40)}\n`)
     expect(headCommit(top)).toBe('9'.repeat(12))
     expect(fingerprint(top, '../outside.txt')).toBe('-')
+    fs.rmSync(top, { recursive: true, force: true })
+  })
+
+  it('옛 흐름의 지문: 300개를 넘은 폴더 · 읽기 권한 없음은 바뀜으로 세지 않고, 없음과 섞지 않는다 (명세 107)', () => {
+    const top = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-print-'))
+    fs.mkdirSync(path.join(top, 'many'))
+    for (let i = 0; i < 300; i++) fs.writeFileSync(path.join(top, 'many', `${i}.txt`), 'x')
+    fs.writeFileSync(path.join(top, 'a.txt'), 'a')
+    const marks = fingerprints(top, ['many', 'a.txt'])
+    expect(marks['a.txt']).toBe('ca978112ca1b')
+    expect(changedSince(top, marks)).toEqual([])
+    fs.writeFileSync(path.join(top, 'many', '300.txt'), 'x')
+    fs.chmodSync(path.join(top, 'a.txt'), 0); fs.utimesSync(path.join(top, 'a.txt'), 1, 1)
+    expect(fingerprint(top, 'a.txt')).toBeUndefined()
+    expect(changedSince(top, marks)).toEqual([])
+    fs.rmSync(path.join(top, 'a.txt'))
+    expect(changedSince(top, marks)).toEqual(['a.txt'])
     fs.rmSync(top, { recursive: true, force: true })
   })
 

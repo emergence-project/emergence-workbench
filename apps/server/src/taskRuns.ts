@@ -59,11 +59,12 @@ function insideRepo(wb: Workbench, dir: string): void {
 }
 
 /** 한 작업의 실행 기록을 읽는다. 파일이 없으면 빈 목록 */
-export function readRuns(wb: Workbench, taskId: string): C.TaskRuns & { lastId: number } {
+/** lines = 실행 id → 파일의 그 줄 원문 (두 기기가 같은 id를 만들었으면 여럿). 판정 지문이 쓴다 (taskMarks.ts) */
+export function readRuns(wb: Workbench, taskId: string): C.TaskRuns & { lastId: number; lines: Map<string, string[]> } {
   let text = ''
   plainFile(runsPath(wb, taskId))
   try { text = fs.readFileSync(runsPath(wb, taskId), 'utf8') } catch { /* 아직 실행 기록이 없다 */ }
-  const runs: RunRecord[] = []; const seen = new Set<string>(); const duplicates = new Set<string>(); let skipped = 0; let lastId = 0
+  const runs: RunRecord[] = []; const seen = new Set<string>(); const duplicates = new Set<string>(); const lines = new Map<string, string[]>(); let skipped = 0; let lastId = 0
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue
     let raw: unknown
@@ -81,8 +82,9 @@ export function readRuns(wb: Workbench, taskId: string): C.TaskRuns & { lastId: 
     if (seen.has(parsed.data.id)) duplicates.add(parsed.data.id)
     seen.add(parsed.data.id)
     runs.push(parsed.data)
+    lines.set(parsed.data.id, [...(lines.get(parsed.data.id) ?? []), line])
   }
-  return { runs, duplicates: [...duplicates], skipped, lastId }
+  return { runs, duplicates: [...duplicates], skipped, lastId, lines }
 }
 
 /** 같은 요청인가를 가리는 글: 에이전트가 넘긴 칸만 (서버가 채운 시각 · 커밋 · sha는 빼고) */
@@ -142,7 +144,7 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
   if (existing && existing.format !== 2) throw new WorkbenchError(409, tl('옛 형식 작업에는 실행 기록을 적지 않습니다.', 'Run records are not kept on old-format tasks.'))
   const draft = existing ? undefined : draftFormat2(wb, { title: body.title, slug: body.slug, agent: by, chat: body.chat }, now)
   const taskId = existing?.id ?? draft!.id
-  const had = existing ? readRuns(wb, taskId) : { runs: [], duplicates: [], skipped: 0, lastId: 0 }
+  const had = existing ? readRuns(wb, taskId) : { runs: [], duplicates: [], skipped: 0, lastId: 0, lines: new Map<string, string[]>() }
 
   // 멱등: 같은 키 같은 내용이면 앞의 id, 내용이 다르면 거절 (AIP-155)
   const same = had.runs.find((r) => r.requestId === body.requestId)

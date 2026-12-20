@@ -8,6 +8,10 @@ import { lastChange } from '../fileHistory.js'
 import { answerTask, checkpointTask, createTask, judgeTask, nextTask, scanTasks, readTask, reportTask, RULES_DOC, taskPath } from '../tasks.js'
 import { reportTask2, taskOfChat } from '../taskReport2.js'
 import { readRuns, recordRun } from '../taskRuns.js'
+import { TaskOpinions } from '../taskOpinions.js'
+import { closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan } from '../taskVerdict.js'
+import { t } from '../i18n.js'
+import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 
 export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
@@ -67,5 +71,61 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   app.get<{ Params: { rid: string }; Querystring: { chat?: string } }>('/api/researches/:rid/task-of-chat', replies(C.TaskOfChat), async (req): Promise<C.TaskOfChat> => {
     const task = req.query.chat ? taskOfChat(wbOf(req.params.rid), req.query.chat) : undefined
     return task ? { task } : {}
+  })
+
+  // ---- 형식 2에서 사용자가 쓰는 것 (명세 107 PR 1). 사용자만: 에이전트 이름표(x-rw-agent)가 붙은 요청은 거절한다. 저장은 대화를 깨우지 않는다(의견 보내기만 보낸다) ----
+  const userOnly = (req: { headers: Record<string, unknown> }) => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('판정 · 1절 · 5절 · 확인 · 닫기는 사용자가 작업 문서에서 직접 합니다. 에이전트 도구로는 하지 못합니다', 'Only the user judges claims, edits sections 1 and 5, confirms and closes a task, in the task document. Agent tools cannot'))
+  }
+  const opinions = new TaskOpinions(() => ctx.agentChats, wbOf, ctx.opts.taskOpinionMs)
+  app.addHook('onClose', async () => opinions.close())
+  const library = () => ctx.registry.libraryPath
+  /** 주장마다 지금 지문(판정 요청의 seen)과, 승인한 주장은 판정 때와 견준 결과. 큰 파일을 다 읽을 때까지 답이 늦을 수 있다 */
+  app.get<{ Params: P }>('/api/researches/:rid/tasks/:id/marks', replies(C.TaskMarks), async (req): Promise<C.TaskMarks> => {
+    const { rid, id } = req.params
+    const marks = await readMarks(wbOf(rid), library(), id)
+    return { ...marks, delivery: opinions.state(rid, readTask(wbOf(rid), id)) }
+  })
+  /** 주장 하나의 판정: 승인 · 의견 보내기 · 멈춤으로 두기 · 폐기 */
+  app.post<{ Params: P & { cid: string } }>('/api/researches/:rid/tasks/:id/claims/:cid/verdict', replies(C.VerdictReply), async (req): Promise<C.VerdictReply> => {
+    userOnly(req)
+    const { rid, id, cid } = req.params
+    const body = parseBody(C.VerdictBody, req.body)
+    const task = await judgeClaim(wbOf(rid), library(), id, cid, body)
+    if (body.verdict === 'send-back') opinions.queue(rid, id)
+    return { task, delivery: opinions.state(rid, task) }
+  })
+  /** 전달하지 못한 의견을 지금 보낸다 (대화를 되살린 뒤 · 앱을 다시 켠 뒤) */
+  app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/send-opinions', replies(C.VerdictReply), async (req): Promise<C.VerdictReply> => {
+    userOnly(req)
+    const { rid, id } = req.params
+    readTask(wbOf(rid), id)
+    opinions.send(rid, id)
+    const task = readTask(wbOf(rid), id)
+    return { task, delivery: opinions.state(rid, task) }
+  })
+  /** 1절 저장 · 「이대로 확인」(text 없음) */
+  app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/plan', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: savePlan(wbOf(req.params.rid), req.params.id, parseBody(C.PlanBody, req.body)) }
+  })
+  /** 5절 저장 */
+  app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/opinion', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: saveOpinion(wbOf(req.params.rid), req.params.id, parseBody(C.OpinionBody, req.body)) }
+  })
+  /** 끝낼 조건 확인 (주장 없는 작업) */
+  app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/end-confirm', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: confirmEnd(wbOf(req.params.rid), req.params.id, parseBody(C.EndConfirmBody, req.body)) }
+  })
+  /** 작업 멈추기 · 버리기 · 이대로 끝냄 */
+  app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/close', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: closeTask(wbOf(req.params.rid), req.params.id, parseBody(C.CloseBody, req.body)) }
+  })
+  app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/reopen', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: reopenTask(wbOf(req.params.rid), req.params.id) }
   })
 }
