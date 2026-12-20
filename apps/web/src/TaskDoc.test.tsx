@@ -1,0 +1,155 @@
+// 작업 문서 화면 (명세 107): 상태마다 무엇이 보이고 무엇이 없는지. 누르는 차례는 scripts/shots/task-doc-check.mjs가 진짜 서버에 대고 본다
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import type { Claim, TaskMarks, TaskRuns, TaskV2 } from '@rw/core/contract/tasks'
+import type { Task } from './api'
+import { qk } from './queries'
+import { TaskDoc } from './TaskDoc'
+import { TaskDocInfo } from './TaskDocInfo'
+import { TaskOldDoc } from './TaskOldDoc'
+import { TaskReport } from './TaskReport'
+
+// 본 기록(localStorage 구독)은 서버 그리기를 받지 않는다: 대화 목록만 빈 것으로 둔다
+vi.mock('./agentSeen', async (orig) => ({ ...(await orig<typeof import('./agentSeen')>()), useSeen: () => ({ since: '', ids: {} }) }))
+vi.mock('./Comments', async (orig) => ({ ...(await orig<typeof import('./Comments')>()), NoteAsk: ({ children }: { children: ReactNode }) => children }))
+
+const claim = (x: Partial<Claim> = {}): Claim => ({ id: 'C-01', statement: '지수는 0.23이다', question: '쓸 수 있는가', evidence: [{ kind: 'run', ref: 'R1' }], history: [], ...x })
+const v2 = (x: Partial<TaskV2> = {}): TaskV2 => ({ planBy: 'user', planConfirmedAt: '2026-12-20 10:00', sections: { plan: '### 목표\n\n목표 글', summary: '결론 글', process: '과정 글', issues: '', opinion: '' }, claims: [claim()], status: { top: 'judge', reasons: [{ kind: 'judge', count: 1 }] }, reportHash: 'a.b.c.d', chat: 'c-1', ...x }) as TaskV2
+const task = (x: Partial<TaskV2> = {}, more: Partial<Task> = {}) => { const v = v2(x); return { id: 't', file: 'workbench/tasks/t.md', title: '작업 이름', format: 2, hash: 'h', agent: 'claude-code', created: '2026-12-19', resultAt: '2026-12-20 09:00', state: 'done', body: '본문', next: [], check: {}, issues: [], references: [], outputs: [], questions: [], commits: [], judged: [], asks: [], answers: [], v2: v, ...more } as unknown as Task & { v2: TaskV2 } }
+const marks = (t: Task & { v2: TaskV2 }, x: Partial<TaskMarks> = {}): TaskMarks => ({ hash: 'h', status: t.v2.status, claims: t.v2.claims.map((c) => ({ id: c.id, seen: 'seen', items: [] })), delivery: 'none', ...x }) as TaskMarks
+const RUNS = { runs: [{ id: 'R1', kind: 'calc', at: '2026-12-20 08:00', agent: 'claude-code', cmd: 'python run.py', result: '0.23', env: { host: 'mac', locks: [] }, lean: undefined }], duplicates: [], skipped: 0 } as unknown as TaskRuns
+const wrap = (node: ReactNode, fill?: (q: QueryClient) => void) => { const q = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } }); fill?.(q); return renderToStaticMarkup(<QueryClientProvider client={q}>{node}</QueryClientProvider>) }
+const html = (t: ReturnType<typeof task>, o: { marks?: Partial<TaskMarks> | null; canWrite?: boolean } = {}) => wrap(
+  <TaskDoc rid="r" task={t} v2={t.v2} canWrite={o.canWrite ?? true} topics={[]} onSaved={() => {}} tocOwner={null} />,
+  (q) => { q.setQueryData(qk.taskRuns('r', 't'), RUNS); if (o.marks !== null) q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t, o.marks)) })
+const count = (s: string, x: string) => s.split(x).length - 1
+
+describe('C1 · C2 다섯 절과 주장 카드', () => {
+  it('다섯 절과 부록이 차례대로 있고, 주장 카드는 2절에만 있다', () => {
+    const h = html(task())
+    const at = ['목표 · 끝낼 조건 · 계획', '결론', '과정', '남은 문제 · 다음 일', '사용자 의견', '실행 기록'].map((x) => h.indexOf(`class="td-sec" data-ui="${x}"`))
+    expect(at.every((x) => x > 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+    expect(count(h, 'data-ui="주장 카드"')).toBe(1)
+    const card = h.indexOf('data-ui="주장 카드"')
+    expect(card > at[1]! && card < at[2]!).toBe(true)
+    expect(h).toContain('>주장 C-01<')
+  })
+  it('plan-by: agent면 주의 태그와 「이대로 확인」, user면 둘 다 없고 「고치기」만', () => {
+    const a = html(task({ planBy: 'agent' }))
+    expect(a).toMatch(/class="[^"]*tag[^"]*caution[^"]*"[^>]*>에이전트 제안 · 미확인/)
+    expect(a).toContain('이대로 확인')
+    const u = html(task())
+    expect(u).not.toContain('에이전트 제안 · 미확인')
+    expect(u).not.toContain('이대로 확인')
+    expect(u).toContain('>수정<')
+  })
+  it('주제 후보는 네 칸이고, 기대는 주장이 없으면 그렇다고 적는다. 「안 됨」을 보인다', () => {
+    const h = html(task({ claims: [claim({ negative: true })] }, { next: [{ task: '후보', near: 'N', gap: 'G', first: 'F' }, { task: '보통 일' }] } as Partial<Task>))
+    for (const x of ['가까운 연구', '빈자리', '기대는 주장', '첫 걸음', '없음 (원문에서 읽은 가정만)', '→ 보통 일', '안 됨 (부정 결과)']) expect(h).toContain(x)
+    expect(count(h, 'data-ui="주제 후보"')).toBe(1)
+  })
+  it('절을 읽지 못하면 까닭과 본문을 보이고, 절을 고치는 단추가 없다', () => {
+    const h = html(task({ sections: undefined, sectionsError: '2절이 없습니다' } as Partial<TaskV2>))
+    expect(h).toContain('2절이 없습니다')
+    expect(h).toContain('본문')
+    expect(h).not.toContain('>수정<')
+  })
+})
+
+describe('C3 · C5 판정과 재확인', () => {
+  it('지문을 받기 전에는 판정 단추가 꺼져 있고, 받은 뒤에 켜진다', () => {
+    expect(html(task(), { marks: null })).toMatch(/data-ui="주장 승인"[^>]*disabled|disabled[^>]*data-ui="주장 승인"/)
+    expect(html(task())).not.toMatch(/data-ui="주장 승인"[^>]*disabled|disabled[^>]*data-ui="주장 승인"/)
+  })
+  const approved = claim({ verdict: 'approve', judgedAt: '2026-12-20 10:00' })
+  const changed = { id: 'C-01', seen: 's', result: 'changed', items: [{ kind: 'run', name: '실행 R1', hash: 'abcdef0123456789', now: 'changed', text: '실행 R1이 정정됨' }] }
+  it('달라진 항목의 이름이 재확인 사유로 보이고, 주의 태그를 쓰지 않는다', () => {
+    const h = html(task({ claims: [approved] }), { marks: { status: { top: 'recheck', reasons: [{ kind: 'recheck', count: 1 }] }, claims: [changed] } as never })
+    const row = h.slice(h.indexOf('data-ui="재확인 사유"'), h.indexOf('data-ui="지문"'))
+    expect(row).toContain('실행 R1이 정정됨')
+    expect(row).not.toContain('caution')
+    expect(h).toContain('재확인 필요')
+    expect(h).toContain('abcdef012345<')
+  })
+  it('비교 못 함과 닫은 작업의 근거 변경은 주의 태그이고 차례 점이 없다', () => {
+    const unable = { id: 'C-01', seen: 's', result: 'unable', items: [{ kind: 'file', name: 'a.csv', now: 'unable', text: '이 기기에 파일 없음 · a.csv' }] }
+    const u = html(task({ claims: [approved], status: { top: 'done', reasons: [] } as never }), { marks: { claims: [unable] } as never })
+    expect(u).toMatch(/caution[^>]*>이 기기에 파일 없음 · a.csv/)
+    expect(u).not.toContain('재확인 필요')
+    const c = html(task({ claims: [approved], closed: { kind: 'pause', at: '2026-12-20 11:00' }, status: { top: 'closed', note: 'pause', reasons: [] } as never }), { marks: { claims: [changed] } as never })
+    expect(c).toMatch(/caution[^>]*>실행 R1이 정정됨/)
+    expect(c).not.toContain('data-ui="재확인 사유"')
+  })
+})
+
+describe('C7 · C8 의견과 닫기', () => {
+  const sent = claim({ verdict: 'send-back', reason: '다시 보세요' })
+  it('받을 대화가 없으면 저장했다고 알리고, 앱이 못 보낸 것도 「의견 전달 못 함」으로 보인다. 다시 보내는 단추는 아직 없다 (제안)', () => {
+    const no = html(task({ claims: [sent], chat: undefined }), { marks: { delivery: 'no-chat' } })
+    expect(no).toContain('새 대화를 자동으로 열지 않습니다')
+    expect(no).not.toContain('다시 보내기')
+    const unsent = html(task({ claims: [sent] }), { marks: { delivery: 'unsent' } })
+    expect(unsent).toContain('의견 전달 못 함')
+    expect(unsent).toContain('아직 맡은 대화에 보내지 못했습니다')
+    expect(unsent).not.toContain('다시 보내기')
+  })
+  it('주장이 없는 작업은 2절에 「끝낼 조건 확인」이 있고, 보고 전에는 없다', () => {
+    expect(html(task({ claims: [] }))).toMatch(/<button[^>]*>끝낼 조건 확인/)
+    const h = html(task({ claims: [] }, { resultAt: undefined }))
+    expect(h).toContain('첫 보고를 기다립니다')
+    expect(h).not.toMatch(/<button[^>]*>끝낼 조건 확인/)
+  })
+  it('닫은 작업에는 다시 열기만 있고 판정 · 고치기 · 닫기 단추가 없다. 끝난 작업에는 「이대로 끝냄」이 없다', () => {
+    const c = html(task({ closed: { kind: 'drop', at: '2026-12-20 11:00', note: '까닭' }, status: { top: 'closed', note: 'drop', reasons: [] } as never }))
+    expect(c).toContain('다시 열기')
+    expect(c).toContain('까닭')
+    for (const x of ['data-ui="주장 승인"', 'data-ui="작업 닫기"', '>수정<']) expect(c).not.toContain(x)
+    const d = html(task({ status: { top: 'done', reasons: [] } as never }))
+    expect(d).not.toContain('이대로 끝냄')
+    expect(d).toContain('작업 멈추기')
+  })
+  it('바뀐 주장은 새 주장으로 가는 링크와 까닭을 보인다', () => {
+    const h = html(task({ claims: [claim({ replacedBy: 'C-05' })] }))
+    expect(h).toMatch(/data-ui="바뀐 주장"[^>]*>C-05로 바꿈/)
+    expect(h).toContain('새 주장 ')
+  })
+})
+
+describe('C10 · C16 부록과 정보 칸', () => {
+  it('실행은 부록 표의 한 줄이고, 근거의 실행은 그 줄로 가는 칩이다', () => {
+    const h = html(task())
+    expect(h).toMatch(/data-ui="실행 칩"[^>]*>R1/)
+    expect(h).toMatch(/data-ui="실행 줄"[^>]*data-ui-item="R1"|data-ui-item="R1"[^>]*data-ui="실행 줄"/)
+  })
+  it('정보 칸은 형식 · 1절 · 담당 대화 · 세 신호를 보이고, 노트 편입은 아직 없다', () => {
+    const t = task()
+    const h = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)))
+    for (const x of ['format: 2', 'plan-by: user', '담당 대화', '저장하지 않고 계산', '주장 1개의 세 신호', '계산 1 · 문헌 0', '판정 대기 1']) expect(h).toContain(x)
+    expect(h).not.toContain('노트 편입')
+  })
+})
+
+describe('C17 스위치', () => {
+  const old = { ...task(), format: undefined, v2: undefined, task: '맡긴 일 글', endCondition: '조건 글', state: 'review', judged: [{ at: '2026-12-01', verdict: 'approve' }] } as unknown as Task
+  const report = (t: Task, format2: boolean) => wrap(<TaskReport rid="r" id="t" version={0} topics={[]} onSaved={() => {}} tocOwner={null} />, (q) => q.setQueryData(qk.tasks('r'), { tasks: [t], ...(format2 ? { format2 } : {}) }))
+  it('켠 저장소의 옛 형식 작업은 읽기 화면이고 쓰기 단추가 없다', () => {
+    const h = report(old, true)
+    expect(h).toContain('data-ui="옛 형식 작업"')
+    for (const x of ['맡긴 일 글', '조건 글', '승인', '이력으로만 보입니다']) expect(h).toContain(x)
+    expect(h).not.toMatch(/<textarea|>승인<\/button>/)
+    expect(wrap(<TaskOldDoc rid="r" task={old} />)).not.toContain('<textarea')
+  })
+  it('켜지 않은 저장소의 옛 형식 작업은 옛 화면 그대로다', () => {
+    const h = report(old, false)
+    expect(h).not.toContain('data-ui="옛 형식 작업"')
+    expect(h).toContain('data-ui="보고서"')
+  })
+  it('켜지 않은 저장소의 형식 2 작업은 읽기만 하고 까닭을 적는다', () => {
+    const h = html(task({ planBy: 'agent' }), { canWrite: false })
+    expect(h).toContain('작업 형식 2로 쓰기를 켜지 않아')
+    for (const x of ['data-ui="주장 승인"', '이대로 확인', '>수정<', 'data-ui="작업 닫기"', '<textarea']) expect(h).not.toContain(x)
+  })
+})

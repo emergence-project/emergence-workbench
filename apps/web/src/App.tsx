@@ -35,7 +35,7 @@ import { RightRail } from './RightRail'
 import { RecordsPanel } from './RecordsPanel'
 import { recordPdfTab, recordRoute } from './recordsPanelHelpers'
 import { NoteInfo, RightSidebar } from './RightSidebar'
-import { TaskInfo } from './TaskInfo'
+import { TaskAgentPanel, TaskInfo, useFormat2Task } from './taskSide'
 import { OutputsPage } from './OutputsPage'
 import { OutputInfo } from './OutputInfo'
 import { CHATS_PAGE, OUTPUTS_PAGE } from './agentChatGroups'
@@ -264,8 +264,8 @@ export function App() {
   const rightAble = (!!rid && !globalPage) || globalRightAble || agentSideAble
   // 열린 것에 정보가 없으면(주제 · 프로젝트 첫 화면 · PDF 등) 정보 칸 버튼을 보이지 않는다 (11/28 틀 「빈 칸을 열어 두지 않는다」)
   const focusPane = layout.panes[layout.split ? layout.focus : 0], focusTab = homeShown(layout, route.page) ? undefined : focusPane?.tabs.find((x) => tabKey(x) === focusPane.active)
-  // 맡긴 일 보고서도 정보 칸이 있다 (11/30 8c, TaskInfo.tsx)
-  // 작업물 화면은 고른 작업물의 정보 (12/2 「작업물 · Outputs」)
+  const docTask = useFormat2Task(rid, focusTab?.k === 'task' ? focusTab.task : undefined)
+  // 맡긴 일 보고서도 정보 칸이 있다 (11/30 8c, TaskInfo.tsx). 작업물 화면은 고른 작업물의 정보 (12/2 「작업물 · Outputs」)
   const outputsHere = homeShown(layout, route.page) && route.page === 'outputs'
   const infoHere = outputsHere || (focusTab?.k === 'part' ? notes.some((n) => n.file === focusTab.file) : focusTab?.k === 'task' || (focusTab?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === focusTab.id)?.format === 'md'))
   const rightFallback: RightMode[] = agentSideAble ? ['agent'] : globalPage ? ['info', 'agent'] : infoHere ? ['agent', 'info', 'records'] : ['agent', 'records']
@@ -491,7 +491,7 @@ export function App() {
               const t = homeShown(layout, route.page) ? undefined : p.tabs.find((x) => tabKey(x) === p.active)
               const tabName = (x: Tab) => tabTitle(x, summary, manuscripts, library, topics)
               // LaTeX 노트·원고의 코멘트는 그 원고 PDF에 남긴 것
-              const ct = targetOfTab(t, tabName) ?? (t?.k === 'part' && msOfFile(t.file) ? manuscriptTarget(msOfFile(t.file)!.name, msOfFile(t.file)!.key || undefined) : null)
+              const ct = docTask ? null : targetOfTab(t, tabName) ?? (t?.k === 'part' && msOfFile(t.file) ? manuscriptTarget(msOfFile(t.file)!.name, msOfFile(t.file)!.key || undefined) : null)
               const row = t?.k === 'part' ? notes.find((n) => n.file === t.file) : undefined
               // 개념노트 탭이면 그 노트의 메모·연결 (2026-10-04 15:18 피드백: 오른쪽 사이드바에서)
               const cmd = t?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === t.id)?.format === 'md' ? t.id : undefined
@@ -502,7 +502,7 @@ export function App() {
                   : t?.k === 'task' ? <TaskInfo key={t.task} rid={rid} id={t.task} project={current?.title ?? summary.research.title} topics={topics} />
                   : null
               // 개념노트의 기록은 라이브러리 기록 파일 (.workbench/comments/concept-<id>.md, 10/18): 프로젝트 기록과 같은 패널
-              const agent = cmd ? agentPanelOf(LIBRARY_RID, undefined, LIBRARY_RID) : agentPanelOf(rid, ct ?? { target: 'project', title: summary.research.title })
+              const agent = cmd ? agentPanelOf(LIBRARY_RID, undefined, LIBRARY_RID) : docTask ? <TaskAgentPanel rid={rid} chat={docTask.chat} onSaved={flash} /> : agentPanelOf(rid, ct ?? { target: 'project', title: summary.research.title })
               return <RightSidebar info={info} agent={agent} terminalRid={rid}
                 records={cmd ? <ConceptRecordsPanel key={cmd} id={cmd} title={library?.notes.find((n) => n.kind === 'concept' && n.id === cmd)?.title ?? cmd} /> : <RecordsPanel key={`${rid}|${ct?.target ?? 'project'}`} rid={rid}
                   target={ct ?? { target: 'project', title: summary.research.title }}

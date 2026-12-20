@@ -37,6 +37,8 @@ export function useTasks(rid: string) {
   const q = useTaskScan(rid)
   return {
     tasks: q.data?.tasks ?? [], diagnostics: q.data?.diagnostics ?? [], loaded: q.isSuccess, error: q.error?.message ?? null,
+    /** 이 저장소가 형식 2 쓰기를 켰다 (명세 107 C17) */
+    format2: q.data?.format2 === true,
     reload: () => client.invalidateQueries({ queryKey: qk.tasks(rid) }),
   }
 }
@@ -158,7 +160,7 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
     <article className={`tk${open ? ' open' : ''}`} data-ui="판단 카드" data-ui-item={tk.id}>
       <button className="tk-row" aria-expanded={open} onClick={onToggle}>
         <span className="tk-title">{tk.title}</span>
-        <span className="tk-meta"><Tag data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag></span>
+        <span className="tk-meta"><Tag caution data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag></span>
         <span className="tk-chev" aria-hidden />
       </button>
       {open && <div className="tk-open"><TaskReadOnlyNote task={tk} /></div>}

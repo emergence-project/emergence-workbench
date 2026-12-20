@@ -50,7 +50,7 @@ export function TaskRecordCard({ rid, task: tk, turn, titleOf, topicOf, onSaved,
       onClick={(e) => { if (e.target instanceof Element && !e.target.closest('button, a, input, textarea, summary, form')) report() }}
       top={<>
         <CardLabel icon={Icon.send}>{kindLabel('지시')}</CardLabel>
-        <Tag className="task-card-state" data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag>
+        <Tag caution className="task-card-state" data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag>
       </>}
       bottom={<TextButton data-ui="보고서 열기" onClick={report}>{t('보고서', 'Report')} ›</TextButton>}>
       <div className="kcard-title task-card-title">{tk.title}</div>

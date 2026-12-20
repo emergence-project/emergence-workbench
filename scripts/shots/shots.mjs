@@ -15,6 +15,7 @@ import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { sampleDir } from './sample-dir.mjs'
 import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
 import { seedChanges, seedNoteHistory } from './changes.mjs'
+import { seedTaskDocs } from './task-docs.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -123,6 +124,8 @@ try {
   let shotOutputs = []
   let appchat = ''
   let central = ''
+  /** 작업 문서 화면의 작업 id들 (task-docs.mjs) */
+  let taskDocs = null
   // 중앙이 연 하위 대화 (11/30): 시안 카드를 연 앱 고치기 · 중앙이 전한 말로 계획 카드를 기다리는 프로젝트 작성
   let kidapp = ''
   let kidplan = ''
@@ -162,6 +165,14 @@ try {
       // 앞에서 받아 둔 수(0)가 남지 않게 새로 연다
       await page.goto('about:blank')
       try { seedChanges(researches[0].path, path.join(sandbox, options.sample === 'subjects' ? 'subjects-config' : 'config'), rid) } catch (e) { problems.push(`${name}: 예제 git을 만들지 못함 (${e.message})`) }
+    }
+    // 작업 문서 (명세 107): 형식 2 쓰기를 켜고 상태마다 작업을 만든다. 글 상자 · 메뉴가 같은 주소의 뒤 화면에 남지 않게 늘 새로 연다
+    if (hash.includes('{doc:') && !taskDocs) {
+      try { taskDocs = await seedTaskDocs(base, rid, researches[0].path) } catch (e) { problems.push(`${name}: 예제 작업 문서를 만들지 못함 (${e.message})`); taskDocs = {} }
+    }
+    if (/^task-doc/.test(name)) {
+      if (name === 'task-doc-judge') await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
+      await page.goto('about:blank')
     }
     // 노트 이력 (12/1): 예제 노트를 세 번 고쳐 커밋한다 (맨 끝 화면)
     if (name === 'note-history') {
@@ -644,7 +655,7 @@ try {
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
-    await page.goto(base + hash.replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
+    await page.goto(base + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
     await page.waitForLoadState('networkidle')
     if (name === 'paper-open' || name === 'paper-open-paint') {

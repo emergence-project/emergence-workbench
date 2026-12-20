@@ -519,6 +519,21 @@ export const DEFAULT_SCREENS = [
   ['figure-info-changed', '#/figures/open/{rid}%2Fwheel.svg', '그림 정보'],
   // 노트 이력 (12/1 이력 카드): 정보 칸의 시계를 켜고 둘째 커밋(나와 에이전트가 두 절을 고침)을 고른 모습. 예제 노트를 이때 세 번 고쳐 커밋한다(changes.mjs)
   ['note-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 이력"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]', '+정보 칸 더 보기', '+이력 보기', '[data-ui="노트 이력"] [data-ui="이력 커밋"] >> nth=1']],
+  // 작업 문서 (명세 107): 형식 2 쓰기를 켠 예제의 작업들. 시안이 견주는 여덟 상태와 옛 형식의 읽기 화면, 정보 칸 · 맡은 대화 칸.
+  // 스위치를 켜면 옛 형식 작업 화면이 바뀌므로 맨 끝에 둔다 (task-docs.mjs). 앞의 정보 칸은 끄고 시작한다
+  ['task-doc-judge', '#/r/{rid}/k/{doc:judge}', '주장 카드'],
+  ['task-doc-recheck', '#/r/{rid}/k/{doc:recheck}', '재확인 사유'],
+  ['task-doc-opinion', '#/r/{rid}/k/{doc:judge}', '주장 카드', '주장 의견'],
+  ['task-doc-more', '#/r/{rid}/k/{doc:judge}', '주장 카드', '[data-ui="주장 카드"] .tk-more button'],
+  ['task-doc-run', '#/r/{rid}/k/{doc:judge}', '주장 카드', '실행 칩'],
+  ['task-doc-end', '#/r/{rid}/k/{doc:end}', '끝낼 조건 확인'],
+  ['task-doc-closed', '#/r/{rid}/k/{doc:closed}', '닫은 작업'],
+  ['task-doc-plan', '#/r/{rid}/k/{doc:plan}', '1절 미확인'],
+  ['task-doc-plan-edit', '#/r/{rid}/k/{doc:plan}', '1절 미확인', '[data-ui="목표 · 끝낼 조건 · 계획"] .sec-head .a'],
+  ['task-doc-replaced', '#/r/{rid}/k/{doc:replaced}', '바뀐 주장'],
+  ['task-doc-old', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '옛 형식 작업'],
+  ['task-doc-info', '#/r/{rid}/k/{doc:judge}', '세 신호', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
+  ['task-doc-agent', '#/r/{rid}/k/{doc:judge}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패

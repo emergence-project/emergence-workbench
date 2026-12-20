@@ -3,7 +3,7 @@ import type { FileLastChange } from '@rw/core/contract/history'
 import { enc, json, req, send } from './http'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/tasks.ts). 타입만 가져와 번들에 zod가 들어가지 않는다
-import type { AnswerBody, JudgeBody, NewTaskBody, NextBody, TaskCreated, TaskNextDone, TaskOne, TaskScan } from '@rw/core/contract/tasks'
+import type { AnswerBody, CloseBody, JudgeBody, NewTaskBody, NextBody, TaskCreated, TaskMarks, TaskNextDone, TaskOne, TaskRuns, TaskScan, VerdictBody, VerdictReply } from '@rw/core/contract/tasks'
 export type { Task, TaskAnswer, TaskAsk, TaskDiagnostic, TaskIssue, TaskJudgment, TaskNext, TaskScan, TaskState, Verdict } from '@rw/core/contract/tasks'
 export type NewTask = NewTaskBody
 
@@ -28,5 +28,15 @@ export function tasksApi(rid: string) {
     lastChange: (id: string) => req(`${one(id)}/last`).then((r) => json<FileLastChange>(r)),
     next: (id: string, body: NextBody) =>
       req(`${one(id)}/next`, send('POST', body)).then((r) => json<TaskNextDone>(r)),
+    // ---- 형식 2 (명세 107). baseHash는 읽은 reportHash, 판정의 seen은 화면이 본 지문(marks) ----
+    runs: (id: string) => req(`${one(id)}/runs`).then((r) => json<TaskRuns>(r)),
+    marks: (id: string) => req(`${one(id)}/marks`).then((r) => json<TaskMarks>(r)),
+    verdict: (id: string, claim: string, body: VerdictBody) => req(`${one(id)}/claims/${enc(claim)}/verdict`, send('POST', body)).then((r) => json<VerdictReply>(r)),
+    /** text가 없으면 「이대로 확인」 */
+    plan: (id: string, body: { text?: string; baseHash: string }) => req(`${one(id)}/plan`, send('PUT', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
+    opinion: (id: string, body: { text: string; baseHash: string }) => req(`${one(id)}/opinion`, send('PUT', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
+    endConfirm: (id: string, baseHash: string) => req(`${one(id)}/end-confirm`, send('POST', { baseHash })).then((r) => json<TaskOne>(r)).then((r) => r.task),
+    close: (id: string, body: CloseBody) => req(`${one(id)}/close`, send('POST', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
+    reopen: (id: string) => req(`${one(id)}/reopen`, send('POST', {})).then((r) => json<TaskOne>(r)).then((r) => r.task),
   }
 }

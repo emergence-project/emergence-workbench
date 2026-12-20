@@ -175,8 +175,8 @@ export const Task = z.object({
   v2: TaskV2.optional(),
 }).strict()
 
-/** GET /tasks. rules = 규칙 문서 경로 (에이전트에게 줄 말에 넣는다) */
-export const TaskScan = z.object({ tasks: z.array(Task), diagnostics: z.array(TaskDiagnostic), rules: z.string() }).strict()
+/** GET /tasks. rules = 규칙 문서 경로 (에이전트에게 줄 말에 넣는다). format2 = 이 저장소가 형식 2 쓰기를 켰다(`task-format: 2`): 옛 형식 작업을 읽기 화면으로 보인다 (명세 107 C17) */
+export const TaskScan = z.object({ tasks: z.array(Task), diagnostics: z.array(TaskDiagnostic), rules: z.string(), format2: z.boolean().optional() }).strict()
 /** GET /tasks/:id, POST judge · answer */
 export const TaskOne = z.object({ task: Task }).strict()
 /** POST /tasks (맡기기) */

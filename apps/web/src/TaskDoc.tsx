@@ -1,0 +1,250 @@
+import { useRef, useState, type ReactNode } from 'react'
+import type { Claim, TaskV2, Verdict } from '@rw/core/contract/tasks'
+import { openChatInSidebar } from './agentPanelOpen'
+import { isLive, useChatList } from './AgentChatParts'
+import { ConflictError, tasksApi, type Task, type TaskNext, type Topic } from './api'
+import { askText } from './askText'
+import { t as tr } from './i18n'
+import { followLink, useNoteSections } from './MarkdownNote'
+import { ObsidianMarkdown } from './ObsidianMarkdown'
+import { Button, TextButton } from './parts/Button'
+import { Card } from './parts/Card'
+import { Empty } from './parts/Empty'
+import { EvidenceList, EvidenceRow, Facts } from './parts/Facts'
+import { ListArea } from './parts/ListArea'
+import { AgentTag } from './parts/NameTag'
+import { SecHead } from './parts/PageHead'
+import { Tag } from './parts/Tag'
+import { go } from './router'
+import { ClaimCard, ClaimStateTag } from './TaskClaim'
+import { useApplyTask, useTaskMarks, useTaskRuns, useZone, type Zone } from './taskDocData'
+import { CLOSED_NAME, claimState, statusFace, turnReasons } from './taskFacts'
+import { TaskRunTable } from './TaskRunTable'
+import { shortStamp } from './taskView'
+
+/**
+ * 형식 2 작업의 문서 (명세 107, 설계는 명세 102 절 2): 파일 하나가 보고서다.
+ * 1 목표 · 끝낼 조건 · 계획과 5 사용자 의견은 사용자 구역이라 여기서 고친다. 2–4절은 에이전트가 쓰고, 2절의 주장마다 사용자가 판정한다.
+ * 상태와 내 차례는 서버가 계산한 것(지문까지 본 marks.status)을 보인다. 담당 대화가 도는지는 작은 표시로만 보이고 차례에 넣지 않는다 (C11).
+ * 쓰기는 저장소가 형식 2를 켰을 때만(canWrite) 보인다: 켜지 않은 저장소의 서버는 쓰기를 모두 거절한다.
+ */
+export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner }: {
+  rid: string; task: Task; v2: TaskV2; canWrite: boolean; topics: Topic[]; onSaved(m: string): void; tocOwner: string | null
+}) {
+  const scroller = useRef<HTMLDivElement>(null)
+  useNoteSections(scroller, tocOwner, t.hash, '.td-sec > .sec-head h2')
+  const { marks, checking, error: marksError, refetch } = useTaskMarks(rid, t)
+  const runs = useTaskRuns(rid, t.id)
+  const apply = useApplyTask(rid)
+  const [run, setRun] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const api = tasksApi(rid)
+  const status = marks?.status ?? v2.status
+  const delivery = marks?.delivery
+  const face = statusFace(status, delivery)
+  const why = turnReasons(status, delivery)
+  const closed = v2.closed
+  const s = v2.sections
+  const topic = t.topic ? topics.find((x) => x.id === t.topic)?.title ?? t.topic : null
+
+  const failed = async (e: unknown) => {
+    await apply()
+    onSaved(e instanceof ConflictError ? tr('읽은 뒤 바뀌어 적지 않았습니다. 새 내용을 보고 다시 하세요', 'Not saved: it changed after you read it. Look at the new content and try again') : e instanceof Error ? e.message : String(e))
+    return false
+  }
+  /** 요청 하나: 되면 고친 작업을 바로 보이고 한 줄로 알린다 */
+  const act = async (call: () => Promise<Task>, done: string) => {
+    if (busy) return
+    setBusy(true)
+    try { void apply(await call()); onSaved(done) } catch (e) { await failed(e) } finally { setBusy(false) }
+  }
+  const verdict = async (claim: string, v: Verdict, reason: string | undefined, seen: string) => {
+    try {
+      const r = await api.verdict(t.id, claim, { verdict: v, seen, ...(reason ? { reason } : {}) })
+      void apply(r.task)
+      onSaved(v === 'approve' ? tr(`${claim} 승인했습니다`, `${claim} approved`) : v === 'pause' ? tr(`${claim} 멈춤으로 두었습니다`, `${claim} paused`) : v === 'discard' ? tr(`${claim} 폐기했습니다. 주장은 지우지 않고 남깁니다`, `${claim} dropped. The claim itself stays`)
+        : r.delivery === 'waiting' ? tr(`${claim} 의견을 저장했습니다. 모아서 맡은 대화에 보냅니다`, `Comment on ${claim} saved. It goes to the conversation with the others`) : tr(`${claim} 의견을 저장했습니다. 받을 대화가 없어 전달하지 못했습니다`, `Comment on ${claim} saved but not delivered: there is no conversation to receive it`))
+      return true
+    } catch (e) { return failed(e) }
+  }
+  const close = async (kind: 'done' | 'pause' | 'drop', title: string, ok: string) => {
+    const note = await askText({ title, label: tr('메모 한 줄 (비워도 됩니다)', 'Note in one line (optional)'), hint: tr('판정과 주장은 그대로 남습니다. 나중에 다시 열 수 있습니다.', 'Verdicts and claims stay. You can reopen it later.'), ok })
+    if (note !== null) await act(() => api.close(t.id, { kind, ...(note.trim() ? { note: note.trim() } : {}) }), tr('작업을 닫았습니다', 'Task closed'))
+  }
+  const to = (selector: string) => scroller.current?.querySelector(selector)?.scrollIntoView({ block: 'center' })
+  const showRun = (id: string) => { setRun(id); to(`[data-ui="실행 줄"][data-ui-item="${CSS.escape(id)}"]`) }
+  const showClaim = (id: string) => to(`[data-claim="${CSS.escape(id)}"]`)
+
+  const planZone = useZone(`${rid}/${t.id}/plan`, s?.plan ?? '', v2.reportHash, async (text, baseHash) => { void apply(await api.plan(t.id, { text, baseHash })) }, apply)
+  const opinionZone = useZone(`${rid}/${t.id}/opinion`, s?.opinion ?? '', v2.reportHash, async (text, baseHash) => { void apply(await api.opinion(t.id, { text, baseHash })) }, apply)
+
+  const waiting = v2.claims.filter((c) => c.verdict === 'send-back' && !c.sentAt)
+  const sent = v2.claims.filter((c) => c.verdict === 'send-back')
+  return (
+    <div className="ws-doc" data-ui="작업 문서">
+      <section className="pane">
+        {/* 본문 틀은 노트 화면과 같다 (명세 107 H7) */}
+        <div className="scroll" ref={scroller} onClick={(e) => followLink(rid, e)}>
+          <div className="page-body cn-body td-body">
+            <header className="td-top" data-ui="작업 머리">
+              <TextButton muted type="button" data-ui="작업 목록으로" onClick={() => go({ page: 'records', rid })}>← {tr('작업', 'Tasks')}</TextButton>
+              <h1>{t.title}</h1>
+              <div className="td-line">
+                <Tag data-ui="작업 상태"><span className={`g ${face.dot}`} aria-hidden />{face.name}</Tag>
+                {why.length > 0 && <span data-ui="내 차례 사유">{tr('내 차례', 'Your turn')}: <b>{why.join(' · ')}</b></span>}
+                <ChatMark rid={rid} id={v2.chat} />
+                {checking && !marks && <span className="muted" role="status">{tr('근거를 확인하는 중…', 'Checking the evidence…')}</span>}
+              </div>
+              <div className="td-line muted"><span className="mono">{t.id}</span>{topic && <>· <TextButton type="button" onClick={() => { if (t.topic) go({ page: 'topic', rid, tid: t.topic }) }}>{topic}</TextButton></>}· <AgentTag by={t.agent} /> · <span>{shortStamp(t.resultAt ?? t.created)}</span></div>
+              {marksError && <Card data-ui="지문 실패"><Line end={<Button sm onClick={() => void refetch()}>{tr('다시 확인', 'Check again')}</Button>}><span className="error-text">{tr(`근거를 판정 때와 견주지 못했습니다: ${marksError}`, `Could not compare the evidence with the verdicts: ${marksError}`)}</span></Line></Card>}
+              {!canWrite && <Card><Line>{tr('이 저장소는 작업 형식 2로 쓰기를 켜지 않아 읽기만 합니다.', 'This repository has not turned on writing task format 2, so this is read-only.')}</Line></Card>}
+              {closed && <Card data-ui="닫은 작업"><Line end={canWrite && <Button sm disabled={busy} data-ui="다시 열기" onClick={() => void act(() => api.reopen(t.id), tr('다시 열었습니다', 'Reopened'))}>{tr('다시 열기', 'Reopen')}</Button>}>
+                {tr(`사용자가 닫은 작업입니다 (${[CLOSED_NAME[closed.kind], shortStamp(closed.at), closed.note].filter(Boolean).join(' · ')}). 판정과 주장은 그대로 남습니다.`, `You closed this task (${[CLOSED_NAME[closed.kind], shortStamp(closed.at), closed.note].filter(Boolean).join(' · ')}). Verdicts and claims stay.`)}</Line></Card>}
+              {!closed && waiting.length > 0 && (delivery === 'no-chat' || delivery === 'unsent') && <Card data-ui="전달 못 한 의견"><Line>
+                <span className="g blocked" aria-hidden />{delivery === 'no-chat'
+                  ? tr(`보낼 의견 ${waiting.length}건을 받을 대화가 없습니다. 의견은 저장해 두었습니다. 새 대화를 자동으로 열지 않습니다.`, `No conversation can receive your ${waiting.length} comment(s). They are saved. No new conversation opens on its own.`)
+                  : tr(`의견 ${waiting.length}건을 아직 맡은 대화에 보내지 못했습니다. 의견은 저장해 두었습니다.`, `${waiting.length} comment(s) have not reached the conversation yet. They are saved.`)}</Line></Card>}
+              {!closed && !v2.chat && <Card><Line>{tr('맡은 대화 없음. 차례는 같은 규칙으로 계산합니다.', 'No conversation holds this task. Turns follow the same rules.')}</Line></Card>}
+            </header>
+
+            {!s && <Card data-ui="절 오류">
+              <p className="error-text">{tr(`본문의 절이 맞지 않아 1 · 5절을 고칠 수 없습니다: ${v2.sectionsError ?? ''}`, `Sections 1 and 5 cannot be edited because the body sections do not fit: ${v2.sectionsError ?? ''}`)}</p>
+              <ObsidianMarkdown text={t.body} />
+            </Card>}
+
+            {s && <PlanSection plan={s.plan} v2={v2} zone={planZone} canWrite={canWrite && !closed} busy={busy} onSaved={onSaved}
+              onConfirm={() => void act(() => api.plan(t.id, { baseHash: v2.reportHash }), tr('1절을 확인했습니다. 에이전트는 이제 1절을 쓰지 못합니다', 'Section 1 confirmed. The agent can no longer write it'))} />}
+
+            <section className="td-sec" data-ui="결론">
+              <Head n={2} title={tr('결론', 'Conclusion')} who={tr('에이전트가 쓰고, 사용자가 주장마다 판정', 'Written by the agent; you judge each claim')} />
+              {s?.summary && <ObsidianMarkdown text={s.summary} />}
+              {runs.error && <p className="error-text">{tr(`실행 기록을 읽지 못해 근거의 사실을 보이지 못합니다: ${runs.error.message}`, `The run log could not be read, so run facts are missing: ${runs.error.message}`)}</p>}
+              {v2.claims.map((c) => <ClaimCard key={c.id} taskId={t.id} claim={c} marks={marks?.claims.find((m) => m.id === c.id)} marksFailed={!!marksError} runs={runs.data} delivery={delivery} agent={t.agent}
+                closed={!!closed} canJudge={canWrite && !closed} onVerdict={verdict}
+                onRun={showRun} onClaim={showClaim} onProcess={() => to('[data-ui="과정"]')} />)}
+              {!v2.claims.length && (t.resultAt
+                ? <Card data-ui="끝낼 조건 확인"><Line end={canWrite && !closed && (endConfirmed(t, v2) ? <Tag><span className="g solved" aria-hidden />{tr('확인함', 'Confirmed')}</Tag>
+                  : <Button sm disabled={busy} onClick={() => void act(() => api.endConfirm(t.id, v2.reportHash), tr('끝낼 조건을 확인했습니다', 'End condition confirmed'))}>{tr('끝낼 조건 확인', 'Confirm the end condition')}</Button>)}>
+                  {tr('판단할 주장이 없는 작업입니다. 끝낼 조건을 확인하면 끝납니다.', 'This task has no claims to judge. It ends when you confirm the end condition.')}</Line></Card>
+                : <Empty>{tr('아직 보고가 없습니다. 첫 보고를 기다립니다.', 'No report yet. Waiting for the first one.')}</Empty>)}
+            </section>
+
+            {s && <section className="td-sec" data-ui="과정">
+              <Head n={3} title={tr('과정', 'Process')} who={tr('에이전트 · 1절 계획을 따라 차례대로, 막힌 길 포함', 'Agent · in order along the plan, dead ends included')} />
+              {s.process ? <ObsidianMarkdown text={s.process} /> : <Empty>{tr('아직 적은 과정이 없습니다.', 'No process written yet.')}</Empty>}
+            </section>}
+
+            {s && <section className="td-sec" data-ui="남은 문제 · 다음 일">
+              <Head n={4} title={tr('남은 문제 · 다음 일', 'Open issues · next')} who={tr('에이전트', 'Agent')} />
+              {s.issues && <ObsidianMarkdown text={s.issues} />}
+              <NextList next={t.next} onClaim={showClaim} stateTag={(id) => { const c = v2.claims.find((x) => x.id === id); return c && <ClaimTag c={c} mark={marks?.claims.find((m) => m.id === id)} delivery={delivery} /> }} />
+              {!s.issues && !t.next.length && <Empty>{tr('적은 것이 없습니다.', 'Nothing written.')}</Empty>}
+            </section>}
+
+            <section className="td-sec" data-ui="사용자 의견">
+              <Head n={5} title={tr('사용자 의견', 'Your comments')} who={tr('사용자 구역 · 바로 수정, 에이전트는 덮어쓰지 않음', 'Your section · edit in place; the agent does not overwrite it')} />
+              {s && (canWrite ? <ZoneArea zone={opinionZone} rows={3} now={s.opinion} blur
+                label={tr('이 작업에 대한 의견 · 메모 (Markdown). 에이전트는 다음에 작업을 읽을 때(read_task) 봅니다.', 'Comments and notes on this task (Markdown). The agent sees them the next time it reads the task (read_task).')} onSaved={() => onSaved(tr('5절을 저장했습니다', 'Section 5 saved'))} />
+                : s.opinion && <ObsidianMarkdown text={s.opinion} />)}
+              {sent.length > 0 && <EvidenceList data-ui="보낸 의견 목록">{sent.map((c) => <EvidenceRow key={c.id}><Tag line>{tr(`${c.id} 의견 보내기`, `Comment on ${c.id}`)}</Tag><span>{c.reason}</span>
+                <span className="muted">{c.sentAt ? tr(`전달 ${shortStamp(c.sentAt)}`, `delivered ${shortStamp(c.sentAt)}`) : delivery === 'waiting' ? tr('보내는 중', 'sending') : delivery === 'no-chat' ? tr('전달 못 함 (받을 대화 없음)', 'not delivered (no conversation)') : tr('전달 못 함', 'not delivered')}</span></EvidenceRow>)}</EvidenceList>}
+              <div className="td-line">
+                <span className="muted">{tr('2–4절은 에이전트가 씁니다. 고칠 것은 ', 'The agent writes sections 2–4. To change them, use ')}{v2.chat
+                  ? <TextButton type="button" onClick={() => openChatInSidebar(rid, v2.chat ?? '')}>{tr('맡은 에이전트와 대화 ›', 'the conversation with the agent ›')}</TextButton> : tr('맡은 대화에서 고칩니다.', 'the conversation that holds the task.')}</span>
+                <span className="sp" />
+                {canWrite && !closed && <span className="td-acts" data-ui="작업 닫기">
+                  {status.top !== 'done' && <Button sm disabled={busy} onClick={() => void close('done', tr('이대로 끝낼까요?', 'Finish as is?'), tr('이대로 끝냄', 'Finish as is'))}>{tr('이대로 끝냄', 'Finish as is')}</Button>}
+                  <Button sm disabled={busy} onClick={() => void close('pause', tr('작업을 멈출까요?', 'Pause this task?'), tr('작업 멈추기', 'Pause task'))}>{tr('작업 멈추기', 'Pause task')}</Button>
+                  <Button sm disabled={busy} onClick={() => void close('drop', tr('작업을 버릴까요?', 'Drop this task?'), tr('작업 버리기', 'Drop task'))}>{tr('작업 버리기', 'Drop task')}</Button>
+                </span>}
+              </div>
+            </section>
+
+            <section className="td-sec" data-ui="실행 기록">
+              <Head title={tr('부록 · 실행 · 검증 기록', 'Appendix · runs and checks')} who={<>{tr('앱이 적음', 'Written by the app')} · <span className="mono">{t.id}.runs.jsonl</span></>} />
+              {runs.error ? <p className="error-text">{runs.error.message} <TextButton type="button" onClick={() => void runs.refetch()}>{tr('다시 읽기', 'Read again')}</TextButton></p>
+                : !runs.data ? <Empty>{tr('읽는 중…', 'Loading…')}</Empty>
+                  : runs.data.runs.length || runs.data.skipped ? <TaskRunTable taskId={t.id} data={runs.data} picked={run} onPick={setRun} /> : <Empty>{tr('실행 기록이 없습니다.', 'No runs recorded.')}</Empty>}
+            </section>
+          </div>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+/** 끝낼 조건을 마지막 보고 뒤에 확인했나 (규칙은 core task-status와 같다: 시각은 글 차례로 견준다) */
+const endConfirmed = (t: Task, v2: TaskV2) => !!v2.endConfirmedAt && !!t.resultAt && v2.endConfirmedAt >= t.resultAt
+
+const Head = ({ n, title, who, children }: { n?: number; title: string; who: ReactNode; children?: ReactNode }) =>
+  <SecHead ui="절 머리"><h2>{n ? `${n}. ` : ''}{title}</h2><span className="count">{who}</span><span className="sp" />{children}</SecHead>
+
+/** 카드 안의 한 줄: 글과 오른쪽 끝의 단추 */
+const Line = ({ children, end }: { children: ReactNode; end?: ReactNode }) => <div className="td-line"><span>{children}</span><span className="sp" />{end}</div>
+
+const ClaimTag = ({ c, mark, delivery }: { c: Claim; mark: Parameters<typeof claimState>[1]; delivery: Parameters<typeof claimState>[2] }) => <ClaimStateTag s={claimState(c, mark, delivery)} />
+
+/** 맡은 대화가 도는 중 · 오류 (C11): 작은 표시일 뿐이고 내 차례 수를 바꾸지 않는다 */
+function ChatMark({ rid, id }: { rid: string; id: string | undefined }) {
+  const row = useChatList(rid).data?.chats.find((c) => c.id === id)
+  if (!row) return null
+  if (row.state === 'error') return <span className="error-text" data-ui="대화 오류">{tr('맡은 대화에 오류', 'Error in the conversation')}</span>
+  return isLive(row.state) ? <Tag line data-ui="일하는 중"><span className="g in-progress" aria-hidden />{tr('일하는 중', 'Working')}</Tag> : null
+}
+
+/** 1절: 사용자 구역. 저장하거나 「이대로 확인」하면 plan-by: user로 잠긴다 */
+function PlanSection({ plan, v2, zone, canWrite, busy, onConfirm, onSaved }: { plan: string; v2: TaskV2; zone: Zone; canWrite: boolean; busy: boolean; onConfirm(): void; onSaved(m: string): void }) {
+  const editing = canWrite && zone.open
+  return (
+    <section className="td-sec" data-ui="목표 · 끝낼 조건 · 계획">
+      <Head n={1} title={tr('목표 · 끝낼 조건 · 계획', 'Goal · end condition · plan')} who={tr('사용자 구역 · 에이전트는 덮어쓰지 않음', 'Your section · the agent does not overwrite it')}>
+        <span className="td-acts">
+          {v2.planBy === 'agent' ? <Tag caution data-ui="1절 미확인">{tr('에이전트 제안 · 미확인', 'Proposed by the agent · not confirmed')}</Tag> : v2.planBy === 'none' ? <Tag line>{tr('1절 확인 전', 'Section 1 not confirmed')}</Tag> : <span className="muted">{tr(`사용자 확인 ${shortStamp(v2.planConfirmedAt)}`, `Confirmed by you ${shortStamp(v2.planConfirmedAt)}`)}</span>}
+          {canWrite && !editing && <>
+            {v2.planBy !== 'user' && plan.trim() && <Button sm disabled={busy} onClick={onConfirm}>{tr('이대로 확인', 'Confirm as is')}</Button>}
+            <TextButton muted type="button" onClick={zone.start}>{tr('수정', 'Edit')}</TextButton>
+          </>}
+        </span>
+      </Head>
+      {editing ? <ZoneArea zone={zone} rows={8} now={plan} label={tr('목표 · 끝낼 조건 · 계획 (Markdown)', 'Goal · end condition · plan (Markdown)')} onSaved={() => onSaved(tr('1절을 저장했습니다', 'Section 1 saved'))}
+        hint={tr('저장하면 1절은 사용자 확인으로 잠깁니다. 에이전트는 다음에 작업을 읽거나 보고할 때 변경사항을 받습니다(따로 깨우지 않음).', 'Saving locks section 1 as confirmed by you. The agent gets the change the next time it reads the task or reports (it is not woken).')} />
+        : plan.trim() ? <ObsidianMarkdown text={plan} />
+          : <Empty>{tr('목표 · 끝낼 조건 · 계획이 아직 비어 있습니다. 에이전트가 한 번 제안으로 채울 수 있고, 사용자가 바로 적어도 됩니다.', 'Goal, end condition and plan are still empty. The agent may fill them in once as a proposal, or you can write them now.')}</Empty>}
+    </section>
+  )
+}
+
+/** 사용자 구역의 글 상자. blur: 칸을 떠날 때 저장 (5절). 그사이 바뀌었으면 지금 글을 보이고, 덮어쓸지는 사용자가 고른다 */
+function ZoneArea({ zone, rows, label, hint, now, blur = false, onSaved }: { zone: Zone; rows: number; label: string; hint?: string; now: string; blur?: boolean; onSaved(): void }) {
+  const save = async (over = false) => { if (await zone.save(over)) onSaved() }
+  return (
+    <div className="field td-zone" data-ui="사용자 구역 입력란">
+      <ListArea grow rows={rows} value={zone.text} aria-label={label} placeholder={label} onText={zone.write} onSend={() => void save()} onBlur={blur ? () => { if (zone.dirty && !zone.fail) void save() } : undefined} />
+      {zone.fail && <p className="error-text" role="alert">{zone.fail.text}</p>}
+      {zone.fail?.conflict && <Card data-ui="지금 글"><p className="muted">{tr('지금 파일의 글', 'What the file says now')}</p>{now.trim() ? <ObsidianMarkdown text={now} /> : <p className="muted">{tr('비어 있음', 'Empty')}</p>}</Card>}
+      {(!blur || zone.dirty) && <div className="td-line"><span className="muted">{hint ?? (zone.busy ? tr('저장하는 중…', 'Saving…') : tr('아직 저장하지 않음', 'Not saved yet'))}</span><span className="sp" /><span className="td-acts">
+        <Button sm onMouseDown={(e) => e.preventDefault()} disabled={zone.busy} onClick={zone.cancel}>{tr('취소', 'Cancel')}</Button>
+        <Button sm primary onMouseDown={(e) => e.preventDefault()} disabled={zone.busy} onClick={() => void save(zone.fail?.conflict)}>{zone.fail?.conflict ? tr('내 글로 덮어쓰기', 'Overwrite with mine') : tr('저장', 'Save')}</Button>
+      </span></div>}
+    </div>
+  )
+}
+
+/** 다음 일. 주제 후보(가까운 연구 · 빈자리 · 기대는 주장 · 첫 걸음)는 카드로, 나머지는 한 줄로 */
+function NextList({ next, onClaim, stateTag }: { next: TaskNext[]; onClaim(id: string): void; stateTag(id: string): ReactNode }) {
+  const isTopic = (n: TaskNext) => !!(n.near || n.gap || n.rests || n.first)
+  const topics = next.filter(isTopic)
+  return <>
+    {next.filter((n) => !isTopic(n)).map((n, i) => <p key={i} className="td-next">→ {n.task}{n.endCondition && <span className="muted"> · {tr('끝낼 조건', 'End condition')}: {n.endCondition}</span>}</p>)}
+    {topics.length > 0 && <h3>{tr('주제 후보', 'Topic candidates')}</h3>}
+    {topics.map((n, i) => <Card key={i} data-ui="주제 후보">
+      <p className="td-next td-old"><b>{n.task}</b></p>
+      <Facts>
+        {n.near && <><dt>{tr('가까운 연구', 'Close work')}</dt><dd>{n.near}</dd></>}
+        {n.gap && <><dt>{tr('빈자리', 'Gap')}</dt><dd>{n.gap}</dd></>}
+        <dt>{tr('기대는 주장', 'Rests on')}</dt><dd>{n.rests?.length ? <EvidenceList>{n.rests.map((id) => <EvidenceRow key={id}><TextButton type="button" onClick={() => onClaim(id)}>{id}</TextButton>{stateTag(id)}</EvidenceRow>)}</EvidenceList> : <span className="muted">{tr('없음 (원문에서 읽은 가정만)', 'None (only assumptions read from the sources)')}</span>}</dd>
+        {n.first && <><dt>{tr('첫 걸음', 'First step')}</dt><dd>{n.first}</dd></>}
+      </Facts>
+    </Card>)}
+  </>
+}
