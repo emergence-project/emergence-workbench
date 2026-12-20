@@ -1,0 +1,269 @@
+// 판정 때의 지문 (명세 107 PR 1, 규칙의 정본은 명세 102 절 6): 주장의 칸과 근거가 닿는 것마다 항목 하나를 적고, 열 때 지금과 견준다.
+// - 계획(planClaim)은 동기다: 작업 · 실행 기록 · 서지 · 기록을 읽어 항목을 늘어놓고, 파일은 경로만 둔다. 해시(takePrint)만 비동기다.
+// - 해시는 늘 파일 전체의 SHA-256이다. 크기 · 수정 시각을 믿고 해시를 건너뛰지 않는다.
+// - 「바뀜」과 「비교 못 함」을 가른다. 기기마다 다른 것(git 밖 파일 · 라이브러리의 서지)이 없는 것은 바뀜으로 세지 않는다.
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import * as C from '@rw/core/contract/tasks'
+import type { Claim, ClaimMark, ClaimMarks, MarkCheck, MarkItem } from '@rw/core/contract/tasks'
+import { cachedRecordFile, recordFileNames } from './commentsRead.js'
+import { fullPrint, shapeOf, type FullPrint, type NoPrint } from './filePrint.js'
+import { isInside } from './fsutil.js'
+import { git, GIT_TIMEOUT } from './git.js'
+import { t as tl } from './i18n.js'
+import { listMaterials, materialPath } from './materials.js'
+import { outputFile } from './outputs.js'
+import { libraryBibEntries } from './papers.js'
+import { ARCHIVE_DIR } from './recordArchive.js'
+import { readRuns, runsPath } from './taskRuns.js'
+import type { Workbench } from './workbench.js'
+
+/** 이 앱이 적고 견주는 지문의 판 */
+export const MARK_VERSION = 1
+
+type Why = NoPrint | 'not-found'
+/** 지문 항목 하나의 지금 모습. abs가 있으면 해시할 파일 · 폴더다 */
+interface Part { kind: MarkItem['kind']; ref?: string; path?: string; name: string; hash?: string; abs?: string; why?: Why; /** 문헌의 원문 파일: 판정 뒤에 생겨도 바뀜이 아니다 */ extra?: true }
+export interface ClaimPlan { id: string; parts: Part[]; superseded: { ref: string; at: string }[] }
+export interface ClaimPrint extends ClaimPlan { /** 화면과 서버가 같은 것을 봤는지 견주는 값 */ seen: string; shapes: Map<string, string> }
+
+const sha = (v: unknown) => createHash('sha256').update(typeof v === 'string' ? v : JSON.stringify(v), 'utf8').digest('hex')
+/** 작업물은 새 판이 나오면 옛 판의 경로가 바뀐다: 파일 항목은 ref(작업물@판)가 있으면 그것으로 가린다 */
+const keyOf = (i: Pick<Part, 'kind' | 'ref' | 'path'>) => `${i.kind}\0${i.kind === 'file' ? i.ref ?? i.path ?? '' : i.ref ?? ''}`
+const josa = (word: string, a: string, b: string): string => {
+  const last = word.at(-1) ?? ''
+  const c = last.charCodeAt(0) - 0xac00
+  if (c >= 0 && c < 11172) return c % 28 ? a : b
+  return /[013678lmnr]/i.test(last) ? a : b
+}
+
+/** 한 작업의 근거를 찾는 곳들. 요청마다 새로 만들고, 쓰는 근거가 있을 때만 읽는다 */
+function finders(wb: Workbench, taskId: string, library: string | undefined) {
+  const lazy = <T>(make: () => T) => { let v: { v: T } | undefined; return () => (v ??= { v: make() }).v }
+  const runs = lazy(() => {
+    try { if (fs.existsSync(runsPath(wb, taskId))) fs.accessSync(runsPath(wb, taskId), fs.constants.R_OK); return readRuns(wb, taskId) } catch { return null }
+  })
+  const materials = lazy(() => { const sources = wb.readResearch().sources; return { sources, ...listMaterials(wb.root, sources) } })
+  const records = lazy(() => {
+    const out = new Map<string, string[]>()
+    const dir = path.join(wb.root, 'comments')
+    for (const d of [dir, path.join(dir, ARCHIVE_DIR)]) for (const n of recordFileNames(d)) {
+      for (const c of cachedRecordFile(path.join(d, n))?.file.comments ?? []) out.set(c.id, [...(out.get(c.id) ?? []), c.body])
+    }
+    return out
+  })
+  /** 서지 항목: 저장소의 bib를 먼저, 없으면 라이브러리 */
+  const bib = (ref: string) => {
+    const want = ref.trim().replace(/^\[?@?/, '').replace(/\]$/, '')
+    const doi = want.replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:)/i, '').toLowerCase()
+    const arxiv = want.replace(/^(https?:\/\/arxiv\.org\/abs\/|arxiv:)/i, '').toLowerCase()
+    return [...materials().bib, ...libraryBibEntries(library)].find((e) => e.key === want || e.doi?.toLowerCase() === doi || e.eprint?.toLowerCase() === arxiv)
+  }
+  /** 저장소 안의 원문 PDF. 라이브러리의 PDF는 저장소 밖이라 적을 경로가 없어 서지 정보만 견준다 */
+  const original = (key: string): string | undefined => {
+    const m = materials()
+    const f = m.files.find((x) => path.basename(x.name) === `${key}.pdf`)
+    return f ? materialPath(wb.root, f.name, m.sources) : undefined
+  }
+  return { runs, records, bib, original }
+}
+
+const litHash = (e: { key: string; doi?: string | undefined; eprint?: string | undefined } | undefined) => sha(['lit', e?.key ?? null, e?.doi ?? null, e?.eprint ?? null])
+
+/** 주장 하나의 항목들 (파일은 아직 해시하지 않는다) */
+function planOne(wb: Workbench, claim: Claim, find: ReturnType<typeof finders>): ClaimPlan {
+  const parts: Part[] = [
+    { kind: 'statement', name: tl('주장 문장', 'Claim statement'), hash: sha(claim.statement) },
+    { kind: 'condition', name: tl('조건', 'Condition'), hash: sha(claim.condition ?? '') },
+    { kind: 'question', name: tl('판정할 것', 'What to judge'), hash: sha(claim.question ?? '') },
+    { kind: 'negative', name: tl('「안 됨」 표시', '"Does not work" mark'), hash: sha(String(claim.negative === true)) },
+  ]
+  const superseded: ClaimPlan['superseded'] = []
+  const rel = (abs: string) => path.relative(wb.repo, abs).split(path.sep).join('/')
+  const file = (raw: string) => {
+    const abs = path.resolve(wb.repo, raw)
+    // 저장소 밖 경로는 읽지 않는다
+    if (path.isAbsolute(raw) || !isInside(wb.repo, abs)) parts.push({ kind: 'file', path: raw, name: path.basename(raw), why: 'no-access' })
+    else parts.push({ kind: 'file', path: rel(abs), name: path.basename(abs), abs })
+  }
+  claim.evidence.forEach((e, i) => {
+    const ref = e.ref?.trim()
+    const note = () => parts.push({ kind: 'note', ref: String(i + 1), name: tl(`근거 ${i + 1}의 글`, `Note of evidence ${i + 1}`), hash: sha(e.note ?? '') })
+    if (e.kind === 'reason' || !ref) { note(); return }
+    if (e.kind === 'run') {
+      const name = tl(`실행 ${ref}`, `Run ${ref}`)
+      const all = find.runs()
+      const lines = all?.lines.get(ref)
+      if (!all || !lines) { parts.push({ kind: 'run', ref, name, why: all ? 'not-found' : 'no-access' }); return }
+      // 두 기기가 같은 id를 만들었으면 그 줄을 모두 본다 (합친 차례와 상관없이)
+      parts.push({ kind: 'run', ref, name, hash: sha(lines.length === 1 ? lines[0] : [...lines].sort()) })
+      for (const r of all.runs) if (r.supersedes === ref) superseded.push({ ref, at: r.at })
+      for (const r of all.runs.filter((x) => x.id === ref)) {
+        for (const o of r.out ?? []) {
+          if (o.output === undefined) { if (o.path) file(o.path); continue }
+          const id = o.version === undefined ? o.output : `${o.output}@${o.version}`
+          let abs: string | undefined
+          try { if (o.version !== undefined) abs = outputFile(wb, o.output, o.version) } catch { /* 이 컴퓨터에 그 판의 파일이 없다 */ }
+          const at = abs && rel(abs)
+          parts.push({ kind: 'file', ref: id, name: tl(`작업물 ${id}`, `Output ${id}`), ...(abs && at && !at.startsWith('..') ? { path: at, abs } : { why: 'missing' }) })
+        }
+        for (const x of r.in ?? []) file(x.replace(/#[0-9a-f]{7,64}$/i, ''))
+      }
+      return
+    }
+    if (e.kind === 'lit') {
+      const entry = find.bib(ref)
+      parts.push({ kind: 'lit', ref, name: tl(`문헌 ${ref}`, `Reference ${ref}`), hash: litHash(entry), ...(entry ? {} : { why: 'not-found' }) })
+      // 쪽 · 식 번호 · 판은 근거의 note에 적힌다 (report_task의 안내)
+      if (e.note?.trim()) note()
+      const pdf = entry && find.original(entry.key)
+      if (pdf) parts.push({ kind: 'file', path: rel(pdf), name: path.basename(pdf), abs: pdf, extra: true })
+      return
+    }
+    const name = tl(`기록 ${ref}`, `Record ${ref}`)
+    try {
+      const all = find.records()
+      const id = all.has(ref) ? ref : ref.split(/[/#:\s]+/).at(-1) ?? ref
+      const bodies = all.get(id)
+      parts.push(bodies ? { kind: 'record', ref, name, hash: sha(bodies.length === 1 ? bodies[0] : [...bodies].sort()) } : { kind: 'record', ref, name, why: 'not-found' })
+    } catch { parts.push({ kind: 'record', ref, name, why: 'no-access' }) }
+  })
+  const seen = new Set<string>()
+  return { id: claim.id, parts: parts.filter((p) => !seen.has(keyOf(p)) && !!seen.add(keyOf(p))), superseded }
+}
+
+/** 주장들의 항목. 동기라 부르는 쪽이 저장 직전에 다시 불러 그사이 바뀐 것을 가린다 */
+export function planClaims(wb: Workbench, taskId: string, claims: readonly Claim[], library: string | undefined): ClaimPlan[] {
+  const find = finders(wb, taskId, library)
+  return claims.map((c) => planOne(wb, c, find))
+}
+
+/** 화면을 여럿 열어도 같은 큰 파일을 동시에 여러 번 읽지 않게: 지금 읽는 중인 것만 함께 쓴다 (다 읽으면 버린다) */
+const reading = new Map<string, Promise<FullPrint>>()
+
+/**
+ * 파일을 해시해 지문을 만든다. 한 요청 안에서 같은 파일은 한 번만 읽고, 하나씩 차례로 읽는다.
+ * fresh = 판정 직전: 앞서 시작한 읽기를 쓰지 않고 처음부터 읽는다.
+ */
+export async function takePrints(plans: readonly ClaimPlan[], fresh = false): Promise<ClaimPrint[]> {
+  const done = new Map<string, FullPrint>()
+  const print = async (abs: string): Promise<FullPrint> => {
+    const had = done.get(abs)
+    if (had) return had
+    const going = fresh ? undefined : reading.get(abs)
+    const p = going ?? fullPrint(abs)
+    if (!going && !fresh) { reading.set(abs, p); void p.finally(() => reading.delete(abs)) }
+    const r = await p
+    done.set(abs, r)
+    return r
+  }
+  const out: ClaimPrint[] = []
+  for (const plan of plans) {
+    const shapes = new Map<string, string>()
+    const parts: Part[] = []
+    for (const part of plan.parts) {
+      if (!part.abs) { parts.push(part); continue }
+      const r = await print(part.abs)
+      for (const [f, s] of r.shapes) shapes.set(f, s)
+      parts.push({ ...part, ...(r.hash ? { hash: r.hash } : { why: r.why ?? 'no-access' }) })
+    }
+    out.push({ id: plan.id, parts, superseded: plan.superseded, shapes, seen: sha([parts.map((p) => [keyOf(p), p.hash ?? '', p.why ?? '']), plan.superseded.map((s) => s.ref)]) })
+  }
+  return out
+}
+
+/** 해시한 파일들이 읽은 뒤에도 그대로인가 (판정을 적기 직전에 본다) */
+export function unmoved(print: ClaimPrint): boolean {
+  for (const [f, s] of print.shapes) { try { if (shapeOf(fs.statSync(f)) !== s) return false } catch { return false } }
+  return true
+}
+
+/** git이 추적하는 경로들 (파일, 또는 추적하는 파일이 든 폴더). git을 부르지 못하면 빈 집합: 없는 파일을 바뀜으로 세지 않는 쪽 */
+export async function trackedPaths(repo: string, paths: readonly string[]): Promise<Set<string>> {
+  const out = new Set<string>()
+  for (let i = 0; i < paths.length; i += 200) {
+    const some = paths.slice(i, i + 200)
+    let listed: string[]
+    try { listed = (await git(repo, ['--literal-pathspecs', 'ls-files', '-z', '--', ...some], { timeout: GIT_TIMEOUT.read })).split('\0').filter(Boolean).map((p) => p.normalize('NFC')) } catch { return out }
+    for (const p of some) { const n = p.normalize('NFC'); if (listed.some((l) => l === n || l.startsWith(`${n}/`))) out.add(p) }
+  }
+  return out
+}
+export const filePaths = (print: ClaimPrint): string[] => print.parts.flatMap((p) => (p.kind === 'file' && p.path && p.abs ? [p.path] : []))
+
+/** 판정과 함께 적을 mark. 지문을 내지 못한 항목은 hash 없이 skip으로 남긴다 */
+export function markOf(print: ClaimPrint, tracked: ReadonlySet<string>, at: string): ClaimMark {
+  const items = print.parts.map((p): MarkItem => ({
+    kind: p.kind, ...(p.ref !== undefined ? { ref: p.ref } : {}), ...(p.path !== undefined ? { path: p.path } : {}),
+    ...(p.hash ? { hash: p.hash } : { skip: p.why === 'too-many' ? 'too-many' : 'no-access' }),
+    ...(p.kind === 'file' ? { git: p.path !== undefined && tracked.has(p.path) } : {}),
+  }))
+  return { version: MARK_VERSION, at, items: items.map((i) => C.MarkItem.parse(i)) }
+}
+
+const unableText = (why: 'absent' | 'no-mark' | 'no-access' | 'too-many' | 'not-found', name: string): string => ({
+  absent: tl(`이 기기에 파일 없음 · ${name}`, `File not on this device · ${name}`),
+  'no-mark': tl(`비교 못 함 · 판정 때 지문 없음 · ${name}`, `Cannot compare · no fingerprint at the verdict · ${name}`),
+  'no-access': tl(`비교 못 함 · 읽지 못함 · ${name}`, `Cannot compare · cannot be read · ${name}`),
+  'too-many': tl(`비교 못 함 · 파일이 300개를 넘는 폴더 · ${name}`, `Cannot compare · folder with more than 300 files · ${name}`),
+  'not-found': tl(`비교 못 함 · 이 기기에서 찾지 못함 · ${name}`, `Cannot compare · not found on this device · ${name}`),
+})[why]
+const changedText = (why: 'edited' | 'superseded' | 'gone' | 'added' | 'removed', name: string): string => {
+  const s = `${name}${josa(name, '이', '가')}`
+  return { edited: tl(`${s} 바뀜`, `${name} changed`), superseded: tl(`${s} 정정됨`, `${name} was corrected`), gone: tl(`${s} 없어짐`, `${name} is gone`), added: tl(`${s} 더해짐`, `${name} was added`), removed: tl(`${s} 근거에서 빠짐`, `${name} was removed from the evidence`) }[why]
+}
+
+/** 저장된 항목 이름: 지금 주장에 없는 항목도 이름을 보인다 */
+const nameOf = (i: MarkItem): string => (i.kind === 'file' ? (i.ref ? tl(`작업물 ${i.ref}`, `Output ${i.ref}`) : path.posix.basename(i.path ?? ''))
+  : i.kind === 'run' ? tl(`실행 ${i.ref}`, `Run ${i.ref}`) : i.kind === 'lit' ? tl(`문헌 ${i.ref}`, `Reference ${i.ref}`)
+  : i.kind === 'record' ? tl(`기록 ${i.ref}`, `Record ${i.ref}`) : tl(`근거 ${i.ref}의 글`, `Note of evidence ${i.ref}`))
+
+/** 승인한 주장의 지문을 지금과 견준다. 그 밖의 주장은 지금 지문만 돌려준다 (의견을 보냄 · 멈춤 · 폐기는 바뀌어도 표시하지 않는다) */
+export function compareMark(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
+  const base = (p: Pick<Part, 'kind' | 'ref' | 'path'>, name: string, hash: string | undefined) => ({ kind: p.kind, ...(p.ref !== undefined ? { ref: p.ref } : {}), ...(p.path !== undefined ? { path: p.path } : {}), name, ...(hash ? { hash } : {}) })
+  const plain = (): MarkCheck[] => print.parts.map((p) => {
+    if (!p.why || (p.kind === 'lit' && p.hash)) return base(p, p.name, p.hash)
+    const why = p.why === 'missing' ? 'absent' : p.why
+    return { ...base(p, p.name, p.hash), why, text: unableText(why, p.name) }
+  })
+  if (claim.verdict !== 'approve') return { id: claim.id, seen: print.seen, items: plain() }
+  const whole = (text: string): ClaimMarks => ({ id: claim.id, seen: print.seen, result: 'unable', text, items: plain() })
+  const mark = claim.mark
+  if (!mark) return whole(tl('비교 못 함 · 판정 때 지문 없음', 'Cannot compare · no fingerprint at the verdict'))
+  const parsed = mark.version === MARK_VERSION ? C.MarkItem.array().safeParse(mark.items) : undefined
+  if (!parsed?.success) return whole(tl('비교 못 함 · 이 앱이 모르는 지문의 판', 'Cannot compare · this app does not know the fingerprint version'))
+
+  const now = new Map(print.parts.map((p) => [keyOf(p), p]))
+  const items = parsed.data.map((i): MarkCheck => {
+    const cur = now.get(keyOf(i))
+    const name = cur?.name ?? nameOf(i)
+    const row = base(i, name, i.hash)
+    const changed = (why: Parameters<typeof changedText>[0]): MarkCheck => ({ ...row, now: 'changed', why, text: changedText(why, name) })
+    const unable = (why: Parameters<typeof unableText>[0]): MarkCheck => ({ ...row, now: 'unable', why, text: unableText(why, name) })
+    // git이 추적하던 파일이 없으면 바뀜, git 밖 파일이 없으면 이 기기에 없을 뿐이다
+    const missing = () => (i.git ? changed('gone') : unable('absent'))
+    if (i.kind === 'run' && print.superseded.some((s) => s.ref === i.ref && (!mark.at || s.at >= mark.at))) return changed('superseded')
+    if (!cur) {
+      if (i.kind === 'file' && i.path && !path.isAbsolute(i.path)) {
+        const abs = path.resolve(wb.repo, i.path)
+        if (isInside(wb.repo, abs) && !fs.existsSync(abs)) return missing()
+      }
+      return changed('removed')
+    }
+    if (i.skip) return cur.why === 'missing' ? unable('absent') : i.skip === 'too-many' ? unable('too-many') : cur.why ? unable(cur.why) : unable('no-mark')
+    if (i.kind === 'lit') {
+      if (i.hash === cur.hash) return { ...row, now: 'match' }
+      // 서지가 없는 기기(라이브러리를 연결하지 않음)를 바뀜으로 세지 않는다. 판정 때 서지가 없던 문헌은 id만 견준 것이다
+      return cur.why === 'not-found' ? unable('not-found') : i.hash === litHash(undefined) ? { ...row, now: 'match' } : changed('edited')
+    }
+    if (cur.why === 'missing') return missing()
+    if (cur.why === 'not-found') return changed('gone')
+    if (cur.why) return unable(cur.why)
+    return i.hash === cur.hash ? { ...row, now: 'match' } : changed('edited')
+  })
+  const had = new Set(parsed.data.map(keyOf))
+  for (const p of print.parts) if (!had.has(keyOf(p)) && !p.extra) items.push({ ...base(p, p.name, p.hash), now: 'changed', why: 'added', text: changedText('added', p.name) })
+  const result = items.some((i) => i.now === 'changed') ? 'changed' : items.some((i) => i.now === 'unable') ? 'unable' : 'match'
+  return { id: claim.id, seen: print.seen, result, items }
+}

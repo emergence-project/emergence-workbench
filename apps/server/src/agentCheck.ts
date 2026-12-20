@@ -16,7 +16,7 @@ import { DECISION_FILE, DECISIONS_DIR, folderMap, RULE_FILE, RULES_DIR, STANDARD
 
 export interface WorkbenchDiagnostic { level: 'error' | 'warning'; file: string; line: number; message: string }
 export interface WorkbenchCheck { files: number; diagnostics: WorkbenchDiagnostic[] }
-const RESEARCH_KEYS = new Set(['title', 'question', 'started', 'agent-status', 'latex-macros', 'latex-template', 'image', 'concepts', 'topics', 'sources', 'folders'])
+const RESEARCH_KEYS = new Set(['title', 'question', 'started', 'agent-status', 'latex-macros', 'latex-template', 'image', 'concepts', 'topics', 'sources', 'folders', 'task-format'])
 /** 결정·규칙의 status (검토 문서와 같은 말, core/review-status.ts). 옛 이름은 awaitsUserReview가 받는다 */
 const DOC_STATUSES = ['draft', 'in-progress', 'in-review', 'accepted', 'closed', 'superseded']
 const NOTE_KEYS = new Set(['name', 'from', 'description', 'state', 'resume', 'topics', 'concepts', 'kind', 'star'])

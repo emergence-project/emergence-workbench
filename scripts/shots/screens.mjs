@@ -163,10 +163,11 @@ export const DEFAULT_SCREENS = [
   ['agent-app', '#/agent/{appchat}', '대화 헤더'],
   // 콘솔 계정으로 도는 앱 고치기 대화의 「이 대화」 칸 (11/30): 기본정보의 콘솔 지출 막대 · 「API로 청구됨」
   ['agent-app-console', '#/agent/{appchat}', '콘솔 지출', '이 대화 칸 버튼'],
-  // 크게 본 시안 아래의 지시 칸 (11/23 피드백 "아티팩트처럼 바로 지시"): 예제 실행기가 남긴 시안을 눌러 연 모습
-  ['agent-mockup-say', '#/agent/{appchat}', '시안 지시', ['[data-ui="시안"] .ac-mockup-pic']],
+  // 크게 본 시안 옆의 그 대화 (11/23 피드백 "아티팩트처럼 바로 지시", 12/18 그림 + 대화): 예제 실행기가 남긴 시안을 눌러 연 모습. 오른쪽에 대화 그대로와 「위치 찍기」
+  ['agent-mockup-say', '#/agent/{appchat}', '그림 대화', ['[data-ui="시안"] .ac-mockup-pic']],
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
-  ['feedback-mockup-decide', '#/feedback', '시안 논의', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="시안 논의"]']],
+  // 12/18 그림 + 대화부터 논의 글칸은 늘 열려 있고(↑ = 논의), 아래 줄에 「위치 찍기」: 위치 찍기를 켠 모습
+  ['feedback-mockup-decide', '#/feedback', '시안 결정', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="위치 찍기"]']],
   // 오른쪽 사이드바 머리줄의 「>_」로 그 자리를 터미널로 바꾼 모습 (11/19 B1, 11/23부터 사이드바 안)
   // 11/30 「구조 통일」부터 터미널은 머리줄 ⋯ 안
   ['agent-terminal', '#/agent/{done}', '터미널 칸', ['사이드바 더 보기', '터미널 버튼']],
@@ -556,7 +557,7 @@ export const PHONE_SCREENS = [
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]
 
-// --sample subjects: a separate .sandbox-shots/subjects-library fixture, preserving the default L2b shots.
+// --sample subjects: a separate subjects-library fixture in the sample folder, preserving the default L2b shots.
 /** @type {Screen[]} */
 export const SUBJECT_SCREENS = [
   ['subjects-knowledge-list', '#/library/list', '지식 목록 줄'],

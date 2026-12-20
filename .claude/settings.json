@@ -19,6 +19,32 @@
       "Edit(~/.local/share/research-workspace/app/**)"
     ]
   },
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "excludedCommands": ["gh *", "pnpm install", "pnpm install *", "pnpm shots", "pnpm shots *", "pnpm test:browser"],
+    "network": { "allowLocalBinding": true },
+    "filesystem": {
+      "denyWrite": [
+        ".agents/rules",
+        ".agents/skills",
+        "apps/web/src/about/principles",
+        "app-guide",
+        ".agents/goals",
+        ".agents/reference",
+        ".agents/README.md",
+        ".agents/specs/README.md",
+        ".agents/decisions.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".github",
+        "scripts/ci",
+        ".claude",
+        "~/.config/research-workspace",
+        "~/.local/share/research-workspace/app"
+      ]
+    }
+  },
   "hooks": {
     "SessionStart": [
       {

@@ -20,6 +20,10 @@ code:
   - apps/web/src/taskView.ts
   - apps/server/src/tasks.ts
   - apps/server/src/taskValidation.ts
+  - apps/server/src/taskVerdict.ts
+  - apps/server/src/taskMarks.ts
+  - apps/server/src/filePrint.ts
+  - apps/server/src/taskOpinions.ts
   - apps/server/src/routes/tasks.ts
   - apps/server/src/mcpTasks.ts
   - apps/web/src/api/tasks.ts
@@ -27,7 +31,7 @@ code:
   - apps/web/src/TurnGroup.tsx
   - packages/core/src/task-turn.ts
   - apps/web/src/taskAnswerNotes.ts
-mcp: [list_tasks, read_task, add_task, report_task, checkpoint_task]
+mcp: [list_tasks, read_task, add_task, report_task, record_run, checkpoint_task]
 figure: TaskFlowFigure
 ---
 <!-- ko -->
@@ -46,6 +50,13 @@ figure: TaskFlowFigure
 - 보고서 본문(결론 · 근거)에서 글을 고르면 노트와 같은 고른 글 메뉴(하이라이트 · 코멘트)가 뜨고, 기록은 그 지시에 남습니다(기록 › 그 밖).
 - 다음 지시를 승인하면 그대로 새 일이 됩니다.
 - 종결 조건이 있는 지시는 한 번에 끝나는 일(정리 · 옮기기 · 고치기처럼 끝이 분명한 일)을 맡기는 자리입니다. 질문에 답을 찾아 가는 일은 「흐름」에서 흐름을 열어 시도로 합니다. 지시는 흐름을 만들거나 바꾸지 않습니다.
+- 읽기 전용 작업: 작업 파일이 이 앱이 모르는 형식(`format` 칸이 있고 `1` · `2`가 아님)이거나 머리말에 오류가 있으면(깨진 YAML, 모르는 상태 값 등), 그 지시는 목록에 「읽기 전용」 태그로 남습니다. 카드와 보고서는 주의 글과 오류 위치(파일 · 줄 · 이유)만 보이고 판단 · 답 · 다음 지시 단추가 없습니다. 앱은 그 파일의 내용을 풀지 않고, 서버는 그 파일의 모든 쓰기(판단 · 답 · 다음 지시 · 보고 · 「지금」 줄)를 거절합니다. 앱은 그 파일을 고쳐 주지 않습니다.
+- 형식 2 작업(`format: 2`): 서버는 형식 2 작업 파일을 읽고 씁니다. 다섯 절(1 목표 · 끝낼 조건 · 계획, 2 결론, 3 과정, 4 남은 문제 · 다음 일, 5 사용자 의견)과 머리말의 주장(`claims`) · 다음 일(`next`)을 풀고, 상태는 파일에 저장하지 않고 읽을 때마다 계산합니다(닫음 · 재확인 필요 · 판정 대기 · 의견 전달 못 함 · 끝낼 조건 확인 대기 · 에이전트 차례 · 멈춘 주장 있음 · 끝남). 새 지시를 형식 2로 만드는 것은 저장소마다 켭니다: `workbench/research.yaml`에 `task-format: 2`가 있을 때만이고, 두 컴퓨터의 앱이 모두 형식 2를 읽는 판이 된 뒤에 사용자가 켭니다. 켜지 않은 저장소는 지금처럼 옛 형식으로 만듭니다.
+- 형식 2 작업의 보고: 에이전트는 MCP `report_task`로 2–4절과 주장 · 다음 일 · 작업물을 보냅니다. 보낸 칸만 바뀌고, 보낸 절은 그 절의 글을 통째로 바꿉니다. 주장 번호(C-01 …)는 서버가 매깁니다. 1절은 계획이 없을 때 한 번만 제안할 수 있고, 5절 · 판정 · 닫음은 에이전트가 쓰지 못합니다. 사용자가 「의견 보내기」로 돌려보낸 주장을 에이전트가 고치면 그 판정은 이력으로 내려가고 다시 판정 대기가 됩니다. 다른 판정을 받은 주장은 고쳐도 판정이 남습니다. 사용자가 1절 · 5절이나 판정을 고친 직후의 보고는 거절하지 않고, 그사이 바뀐 것을 에이전트에게 알립니다. 사용자가 닫은 작업의 보고는 거절합니다. 앱 안 연구 대화에는 대화마다 작업이 하나이고, 첫 보고가 그 작업을 만듭니다. 문헌 근거에는 확인 수준(원문 확인 · 초록만)을 적습니다.
+- 실행 기록: 에이전트는 계산 · 형식 검증 · 빌드를 돌릴 때마다 MCP `record_run`으로 작업 옆 파일 `workbench/tasks/<id>.runs.jsonl`에 한 줄을 덧붙입니다. 있는 줄은 고치거나 지우지 않고, 틀린 실행은 고친 실행이 가리킵니다. 에이전트는 실행의 종류(계산 · 형식 검증 · 빌드)를 적습니다. 서버가 실행 번호(R1 …) · 시각 · 대화 · 그 대화의 모델(앱이 알 때) · 커밋 · 커밋 안 한 코드로 돌렸는지 · 환경 · 만든 파일의 해시를 채웁니다. 같은 요청을 두 번 보내도 한 줄만 남습니다. 닫은 작업에도 덧붙일 수 있습니다. 다른 실행을 다시 돌린 검산에서 일치 · 불일치는 쓴 기준이 있어야 하고, 기준 없이 돌린 검산은 「기준 없음」과 본 차이로 적습니다.
+- 형식 2 작업의 판정(서버만 있고 화면은 아직 없습니다): 주장의 판정, 1절 · 5절 고치기, 끝낼 조건 확인, 닫기와 다시 열기는 사용자만 합니다. 서버는 에이전트의 같은 요청을 거절합니다. 서버는 판정할 때마다 주장과 그 근거가 가리키는 것(실행 기록 · 파일 · 문헌 · 기록)의 지문(SHA-256)을 적습니다. 사용자가 작업을 열면 서버가 승인한 주장을 그 지문과 견줍니다. 근거가 바뀌었으면 「재확인 필요」가 되고, 이 기기에서 견줄 수 없으면(git 밖 파일이 없음 · 읽을 수 없음 · 파일이 300개를 넘는 폴더) 주의로만 알립니다. 사용자가 읽은 뒤 주장이나 근거가 바뀌었으면 판정을 거절합니다. 「의견 보내기」의 의견은 10초 동안 모아, 담당 대화의 차례가 끝난 뒤 한 번에 넣습니다. 그 대화가 보관됐거나 없으면 깨우지 않고 새 대화도 열지 않으며, 작업은 「의견 전달 못 함」이 됩니다. 1절 · 5절 저장은 대화를 깨우지 않습니다.
+- 형식 2 작업의 화면은 아직 옛 카드입니다: 상태는 계산한 값을 옛 상태 이름으로 옮겨 보이고, 판단 · 답 · 다음 지시 버튼은 형식 2 작업에 쓰지 못하고 거절됩니다. 주장을 판정하고 절을 보이는 작업 문서 화면은 다음 업데이트에서 만듭니다.
+- 서버는 작업 파일을 저장하기 직전에 형식과 해시를 다시 검사합니다. 검사한 뒤 저장하기 전에 파일이 바뀌면 쓰지 않습니다. 앱이 뜻을 모르는 머리말 칸은 쓰기 뒤에도 그대로 남고, 그대로 둘 수 없으면 쓰지 않습니다.
 - 지시를 흐름의 주장으로 올리기와 지시 나누기는 아직 없고, 다음 업데이트에서 합니다.
 ### 목적
 - 끝이 분명한 일을 에이전트에게 맡기면, 언제 끝났는지와 결과가 맞는지를 사용자가 판단해야 합니다.
@@ -64,6 +75,7 @@ figure: TaskFlowFigure
 - 승인은 사용자만 합니다.
 - 지시는 흐름을 만들거나 바꾸지 않습니다.
 - 「지금」 줄은 결과를 보고하면 지워집니다.
+- 앱은 모르는 형식이거나 머리말에 오류가 있는 작업 파일에 쓰지 않습니다.
 ### 결정
 - **맡긴 일에 「지금」 한 줄을 두고, 에이전트가 일하는 도중 고비마다 덮어쓴다.** (2026-10-30)
   - 출처: #321
@@ -79,6 +91,10 @@ figure: TaskFlowFigure
   - 출처: #911
 - **한국어 제목의 지시 파일 이름이 겹치지 않게 하고, `add_task`가 영어 이름 `slug`를 받는다.** (2026-12-02)
   - 출처: #976
+- **모르는 형식이거나 머리말에 오류가 있는 작업 파일은 사라지지 않고 읽기 전용으로 남으며, 앱은 그 파일에 쓰지 않는다. 그 전에는 오류가 하나라도 있으면 목록에서 사라졌다.** (2026-12-18)
+  - 까닭: 작업 형식 2를 쓰기 시작하면 옛 판의 앱이 새 형식 파일을 숨기거나 옛 모양으로 덮어쓸 수 있다. 오류가 있는 작업이 목록에서 사라지면 사용자가 그 작업을 찾지 못한다.
+  - 다시 볼 때: 앱이 작업 형식 2를 읽고 쓰게 될 때(명세 106), 읽기 전용으로 둘 범위를 다시 정한다.
+  - 출처: 명세 105
 
 <!-- en -->
 - The separate kind "delegated task" was merged into the record kind "instruction". An instruction with completion criteria and a report is what used to be a delegated task. No data was moved or converted.
@@ -96,6 +112,13 @@ figure: TaskFlowFigure
 - Select text in the report body (conclusion, grounds) and the same selection menu as in notes (highlight · comment) appears. The record stays on that instruction (Records › Other).
 - Approve the next instructions and they become a new task as they are.
 - An instruction with completion criteria is for work that ends in one go (tidying, moving, fixing: work with a clear end). Work that looks for the answer to a question goes under "Flow", as attempts of a flow the user opens. Instructions do not create or change flows.
+- Read-only tasks: when a task file has a format this app does not know (a `format` field that is not `1` or `2`) or errors in its front matter (broken YAML, an unknown status value and so on), the instruction stays in the list with a "Read-only" tag. The card and the report show only a caution note and the error positions (file, line, reason), with no decide, answer or next-instruction buttons. The app does not interpret the file's content, and the server refuses every write to it (decision, answer, next instruction, report, the "Now" line). The app does not repair the file.
+- Format 2 tasks (`format: 2`): the server reads and writes format 2 task files. It reads the five sections (1 goal, end condition and plan; 2 conclusion; 3 process; 4 open issues and next work; 5 user comments) and the claims (`claims`) and next work (`next`) in the front matter, and it computes the status each time it reads instead of storing it in the file (closed, recheck needed, awaiting judgment, comment not delivered, awaiting end-condition confirmation, the agent's turn, paused claims, finished). Creating new instructions in format 2 is turned on per repository: only when `workbench/research.yaml` has `task-format: 2`, and the user turns it on after the app on both computers is a version that reads format 2. A repository without it creates instructions in the old format as before.
+- Reports on a format 2 task: the agent sends sections 2–4, claims, next work and outputs with MCP `report_task`. Only the fields it sends change, and a section it sends replaces the whole text of that section. The server assigns the claim numbers (C-01 …). Section 1 can be proposed once, only while there is no plan; the agent cannot write section 5, verdicts or closing. When the agent fixes a claim the user sent back, that verdict moves to the history and the claim waits for judgment again. A claim with any other verdict keeps its verdict when it is changed. A report sent right after the user changed section 1, section 5 or a verdict is not refused; the agent is told what changed meanwhile. A report on a task the user closed is refused. A research conversation inside the app has one task per conversation, and its first report creates that task. Literature evidence carries how far it was checked (full text or abstract only).
+- Run records: each time the agent runs a calculation, a formal check or a build, it appends one line to the file beside the task, `workbench/tasks/<id>.runs.jsonl`, with MCP `record_run`. Existing lines are never changed or removed; a corrected run points to the wrong one. The agent says what kind of run it is (calculation, formal check or build). The server fills the run number (R1 …), the time, the conversation, that conversation's model (when the app knows it), the commit, whether the code had uncommitted changes, the environment and the hashes of the files it made. Sending the same request twice leaves one line. A closed task still accepts run records. When a run re-runs another, match and mismatch need the criterion used; a re-run with no criterion is recorded as “no criterion” with the difference seen.
+- Judging a format 2 task (the server side only; there is no screen yet): only the user judges claims, edits sections 1 and 5, confirms the end condition, and closes or reopens a task. The server refuses the same requests from an agent. With each verdict the server stores a fingerprint (SHA-256) of the claim and of what its evidence points to (run records, files, references, records). When the user opens the task, the server compares an approved claim with that fingerprint: changed evidence makes it "needs re-check", and evidence that cannot be compared on this device (a file outside git that is not here, a file that cannot be read, a folder with more than 300 files) is only a caution. A verdict is refused when the claim or its evidence changed after the user read it. Comments sent back are collected for 10 seconds and put into the conversation in charge at once, after its turn ends. If that conversation is archived or gone, the server does not wake it or open a new one, and the task shows "comment not delivered". Saving sections 1 and 5 wakes no conversation.
+- The screen for format 2 tasks is still the old card: the status is the computed value shown under the old status name, and the decision, answer and next-instruction buttons do not work on a format 2 task and are refused. The task document screen that judges claims and shows sections comes in a later update.
+- The server checks the format and the hash again right before it saves a task file. If the file changed after the check and before the save, it does not write. Front matter fields the app does not understand stay as they are after a write; if they cannot be kept, the app does not write.
 - Raising an instruction into a flow claim and splitting an instruction are not here yet. They come in a later update.
 ### Purpose
 - When the user hands an agent work with a clear end, the user must judge when it is done and whether the result is right.
@@ -114,6 +137,7 @@ figure: TaskFlowFigure
 - Only the user approves.
 - Instructions do not create or change flows.
 - The "Now" line is removed when the result is reported.
+- The app does not write a task file with an unknown format or front matter errors.
 ### Decisions
 - **A delegated task has one "Now" line, which the agent overwrites at milestones while it works.** (2026-10-30)
   - Source: #321
@@ -129,3 +153,7 @@ figure: TaskFlowFigure
   - Source: #911
 - **Instruction file names from Korean titles do not collide, and `add_task` takes an English name, `slug`.** (2026-12-02)
   - Source: #976
+- **A task file with an unknown format or front matter errors no longer disappears: it stays read-only, and the app does not write it. Before, one error removed the task from the list.** (2026-12-18)
+  - Why: once task format 2 is written, an older version of the app could hide a new-format file or overwrite it in the old shape. When a task with an error disappears from the list, the user cannot find it.
+  - Revisit when: the app reads and writes task format 2 (spec 106); decide again what stays read-only.
+  - Source: spec 105

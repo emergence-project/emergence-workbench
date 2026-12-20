@@ -128,8 +128,9 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
     // 확인만은 머리 없이 내 차례 아래에 옅은 점으로 이어진다 (11/30 「내 차례는 한 목록」)
     confirm: judge.confirm.length ? { count: judge.confirm.length, node: <div className="record-flat">{judge.confirm.map((x) => <div key={x.id}>{card(x, 'confirm')}</div>)}</div>,
       approveAll: () => approveTasks(rid, judge.confirm, onSaved, reloadTasks) } : null,
-    rest: tasks.filter((x) => x.state === 'working' || x.state === 'paused').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: card(x, null) })),
-    done: tasks.filter((x) => x.state === 'done' || x.state === 'stopped').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskDoneLine task={x}>{card(x, null)}</TaskDoneLine> })),
+    // 읽기 전용 작업(명세 105)은 접힌 완료가 아니라 보이는 목록에 남긴다
+    rest: tasks.filter((x) => x.readOnly || x.state === 'working' || x.state === 'paused').map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: card(x, null) })),
+    done: tasks.filter((x) => !x.readOnly && (x.state === 'done' || x.state === 'stopped')).map((x) => ({ key: `task/${x.id}`, stamp: stampOf(x.created), node: <TaskDoneLine task={x}>{card(x, null)}</TaskDoneLine> })),
   }
   // 남길 곳: 필터에서 고른 곳, 아니면 이 프로젝트
   const placeFile = isRecordPlace(files, board.place) ? files.find((f) => f.target === board.place) : undefined
@@ -161,7 +162,8 @@ export function WorkPage({ rid, rapi, summary, notes, topics, onSaved, focus, fi
             {journalError && <Banner danger>{t(`일지를 읽지 못해 일지의 기록이 빠져 있습니다: ${journalError}`, `The journal could not be read, so its entries are missing: ${journalError}`)}</Banner>}
             {/* 지시 파일을 받지 못하면 없는 것으로 보였다 (11/27) */}
             {tasksError && <Banner danger>{t(`지시 파일(workbench/tasks)을 읽지 못해 종결 조건이 있는 지시가 빠져 있습니다: ${tasksError}`, `Instruction files (workbench/tasks) could not be read, so instructions with completion criteria are missing: ${tasksError}`)}</Banner>}
-            <TaskDiagnostics diagnostics={diagnostics} />
+            {/* 읽기 전용 카드로 보이는 파일의 오류는 그 카드에 있으니 띠에서 뺀다 (명세 105) */}
+            <TaskDiagnostics diagnostics={diagnostics.filter((d) => !tasks.some((x) => x.readOnly && x.file === d.file))} />
           </>}
           footer={(filtered, place) => <>
             {!filtered && <RecordArchive rid={rid} target={place ?? undefined} onChanged={() => undefined} />}
