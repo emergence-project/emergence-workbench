@@ -30,6 +30,7 @@ import type { UsageRow } from '@rw/core/contract/agentChats'
 import { claudeLimits, codexLimits, saveClaudeLimits, type Limits } from './agentLimits.js'
 import { claudeSpend } from './agentSpend.js'
 import { claudeEnv, claudeExecutable, setClaudeBaseDir } from './ask.js'
+import { stopChild } from './childStop.js'
 import { codexBin } from './codexCli.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -312,7 +313,8 @@ export class ClaudeAccounts {
     if (!dir) throw new WorkbenchError(400, this.kind === 'codex' ? t('기본 계정은 「이 컴퓨터」 줄의 「다른 계정으로」에서 바꿉니다', 'Switch the default account with "Switch account" in the "This computer" row') : t('기본 계정은 터미널에서 claude → /login으로 바꿉니다', 'Switch the default account with claude → /login in the terminal'))
     const cli = this.cli()
     if (!cli) throw new WorkbenchError(409, t(`이 컴퓨터에 ${this.spec.name}가 없습니다`, `${this.spec.name} is not on this computer`))
-    this.signing.get(id)?.proc.kill()
+    const prev = this.signing.get(id)
+    if (prev) stopChild(prev.proc)
     fs.mkdirSync(dir, { recursive: true })
     const isConsole = this.read().accounts.find((a) => a.id === id)?.type === 'console'
     const args = remote && this.kind === 'codex' ? ['login', '--device-auth'] : this.spec.login(isConsole)
@@ -333,7 +335,7 @@ export class ClaudeAccounts {
       else s.error = plain(out).trim().split('\n').at(-1)?.slice(0, 300) || t('로그인하지 못했습니다', 'Sign-in failed')
     })
     // 10분 안에 끝나지 않으면 닫는다
-    setTimeout(() => { if (this.signing.get(id) === s && proc.exitCode === null) { proc.kill(); s.error = t('10분 안에 로그인하지 않아 닫았습니다', 'Closed after 10 minutes without sign-in') } }, 10 * 60_000).unref()
+    setTimeout(() => { if (this.signing.get(id) === s && proc.exitCode === null) { stopChild(proc); s.error = t('10분 안에 로그인하지 않아 닫았습니다', 'Closed after 10 minutes without sign-in') } }, 10 * 60_000).unref()
     return this.state()
   }
 
@@ -380,7 +382,8 @@ export class ClaudeAccounts {
   remove(id: string): State {
     const dir = this.dirOf(id)
     if (!dir) throw new WorkbenchError(400, t('기본 계정은 빼지 않습니다', 'The default account cannot be removed'))
-    this.signing.get(id)?.proc.kill()
+    const prev = this.signing.get(id)
+    if (prev) stopChild(prev.proc)
     this.signing.delete(id)
     const cli = this.cli()
     if (cli) spawnSync(cli, this.spec.logout, { env: { ...claudeEnv(), [this.spec.envVar]: dir }, timeout: 15_000, windowsHide: true })
@@ -395,7 +398,7 @@ export class ClaudeAccounts {
 
   stopAll(): void {
     this.closing = true
-    for (const s of this.signing.values()) s.proc.kill()
+    for (const s of this.signing.values()) stopChild(s.proc)
   }
 }
 

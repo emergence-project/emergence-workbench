@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { isInside as inside } from './fsutil.js'
 
@@ -58,7 +59,10 @@ export function beginInputs(repo: string, explicit: string[] = []): Map<string, 
 }
 
 const SYSTEM_ROOTS = ['/usr/local/texlive', '/usr/share/texlive', '/usr/share/texmf', '/var/lib/texmf', '/etc/texmf', '/System/Library/Fonts', '/Library/Fonts', '/usr/share/fonts']
-const systemInput = (file: string) => SYSTEM_ROOTS.some((dir) => inside(dir, file))
+// TeX가 사용자 홈에 만드는 캐시 · 설정(updmap-user의 pdftex.map 등): 원고가 아니라 TeX 설치의 일부다.
+// 넣지 않으면 저장소 밖 입력이라 추적하지 못한 것으로 보고 PDF 상태가 늘 「모름」이 된다 (12/22). ~/texmf(사용자 스타일)는 그대로 본다
+const USER_TEX = /^(Library\/texlive\/[^/]+|\.texlive[^/]*)\/texmf-(var|config)\//
+const systemInput = (file: string) => SYSTEM_ROOTS.some((dir) => inside(dir, file)) || (inside(os.homedir(), file) && USER_TEX.test(path.relative(os.homedir(), file)))
 
 /** Recorder files describe actual inputs; the chapter parser is deliberately not reused. */
 export function recordedInputs(dir: string, out: string, base: string): { files: string[]; complete: boolean } {
