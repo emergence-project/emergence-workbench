@@ -54,7 +54,11 @@ async function caseOf(name, run) {
   // 사례마다 시간 한도 (11/26): page.evaluate 등은 한도가 없어, 한 사례가 멈추면 작업 전체가 10분을 다 쓰고 취소됐다 (어느 사례인지도 남지 않았다)
   try { await within(CASE_LIMIT_MS, run(page), `The case did not finish in ${CASE_LIMIT_MS / 1000} s`); assert.deepEqual(errors, [], 'Application threw during the browser regression'); checks.push({ name, ok: true }); console.log(`PASS ${name}`) }
   catch (e) { await within(15000, page.screenshot({ path: `${out}/${name}.png` }), 'screenshot').catch(() => {}); checks.push({ name, ok: false, error: e.message }); console.error(`FAIL ${name}: ${e.message}`) }
-  finally { await within(15000, context.close(), 'close').catch(() => {}) }
+  finally {
+    // 서버 답을 기다리는 가로채기(route.fetch)가 남은 채 닫으면, 처리기의 오류가 검사 전체를 멈춘다
+    await within(15000, page.unrouteAll({ behavior: 'ignoreErrors' }), 'unroute').catch(() => {})
+    await within(15000, context.close(), 'close').catch(() => {})
+  }
 }
 async function taskPage(page, answers = [], responseGate, asks = original.asks) {
   let task = { ...original, asks, answers, hash: 'browser-original' }
