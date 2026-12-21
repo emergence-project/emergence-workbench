@@ -290,4 +290,19 @@ describe('recorder input boundaries', () => {
     expect(start.has(path.join(repo, '.conda/env/ignored.tex'))).toBe(false)
     expect(finishInputs(start, [path.join(root, 'outside.tex')]).complete).toBe(false)
   })
+
+  // 12/22: updmap-user가 만든 홈의 pdftex.map이 입력에 끼면 PDF 상태가 늘 「모름」이었다
+  it('treats the TeX caches TeX keeps in the home folder as system files, but still tracks ~/texmf', () => {
+    const home = path.join(root, 'home')
+    vi.stubEnv('HOME', home)
+    try {
+      const out = buildDirOf(wb)
+      const mac = path.join(home, 'Library/texlive/2026basic/texmf-var/fonts/map/pdftex/updmap/pdftex.map')
+      const linux = path.join(home, '.texlive2026/texmf-config/web2c/fmtutil.cnf')
+      const mine = path.join(home, 'texmf/tex/latex/mine.sty')
+      write(path.join(out, 'main.fls'), `PWD ${repo}\nINPUT ${mac}\nINPUT ${linux}\nINPUT ${mine}\n`)
+      write(path.join(out, 'main.fdb_latexmk'), '# Fdb version 4\n')
+      expect(recordedInputs(repo, out, 'main').files).toEqual([mine])
+    } finally { vi.unstubAllEnvs() }
+  })
 })

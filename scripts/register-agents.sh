@@ -22,7 +22,8 @@ else say "– Claude Code (없음)" "– Claude Code (not installed)"; fi
 TOML="$HOME/.codex/config.toml"
 # PATH에 없어도 ChatGPT 데스크톱 앱에 든 Codex CLI를 쓴다 (10/22 맥미니)
 CODEX="$(command -v codex)"
-BUNDLED="/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
+# RW_CODEX_BUNDLED: 시험이 이 맥의 실제 앱을 보지 않게 비운다
+BUNDLED="${RW_CODEX_BUNDLED-/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex}"
 [ -z "$CODEX" ] && [ -x "$BUNDLED" ] && CODEX="$BUNDLED"
 if [ -n "$CODEX" ]; then
   if [ -f "$TOML" ] && grep -qF "$MCP" "$TOML"; then say "– Codex (이미 등록)" "– Codex (already registered)"

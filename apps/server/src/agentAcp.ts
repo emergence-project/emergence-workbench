@@ -17,6 +17,7 @@ import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type T
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { gitIdentityEnv } from './git.js'
 import { ensureCodexAcp } from './codexAcp.js'
+import { stopChild } from './childStop.js'
 import { codexAppGuideConfig, codexBin } from './codexCli.js'
 import { HERE, t } from './i18n.js'
 import { mcpToolKinds } from './mcpToolKinds.js'
@@ -210,12 +211,12 @@ function modelLister(spec: AcpSpec, configDir?: string): () => Promise<ModelChoi
     const p = (async () => {
       await ready(spec, configDir)
       const proc = launch(spec, cwd, undefined, configDir)
-      const timer = setTimeout(() => proc.kill(), 20_000)
+      const timer = setTimeout(() => stopChild(proc), 20_000)
       try {
         const conn = new AcpConnection(proc, () => undefined, async () => { throw new Error('not supported') })
         await conn.request('initialize', INIT)
         return modelsOf(await conn.request('session/new', { cwd, mcpServers: [] }))
-      } finally { clearTimeout(timer); proc.kill() }
+      } finally { clearTimeout(timer); stopChild(proc) }
     })()
     got = { at: Date.now(), list: p }
     p.catch(() => { got = undefined })
@@ -229,7 +230,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
     const out = new Inbox<RunEvent>()
     await ready(spec, configDir)
     const proc = launch(spec, input.cwd, input.env, configDir)
-    const kill = () => { if (proc.exitCode === null) proc.kill() }
+    const kill = () => stopChild(proc)
     input.signal.addEventListener('abort', kill, { once: true })
     // 종류 표시가 없는 물음(토론방의 자리 · 검토자)은 글로만 답한다: 앱 도구를 붙이지 않는다 (12/5)
     const server = !input.appChat && !input.central && !input.chat ? undefined : mcp({ ...(input.appChat && { appChat: input.appChat }), ...(input.central && { central: true }), ...(input.chat && { chat: input.chat }), gate: input.canUseTool })

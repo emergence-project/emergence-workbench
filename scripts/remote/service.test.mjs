@@ -177,7 +177,7 @@ function runCommon(fn, { bins = {}, path: pathDirs = [], env = {} } = {}) {
     fs.chmodSync(node, 0o755)
   }
   const PATH = [...pathDirs.map((d) => path.join(root, d)), '/usr/bin', '/bin'].join(':')
-  const r = spawnSync('/bin/zsh', ['-c', `source ${JSON.stringify(common)}\n${fn}`], { encoding: 'utf8', env: { HOME: root, PATH, ...env } })
+  const r = spawnSync('/bin/zsh', ['-c', `source ${JSON.stringify(common)}\n${fn}`], { encoding: 'utf8', env: { HOME: root, PATH, RW_NODE22_FALLBACK: '', ...env } })
   return { ...r, root }
 }
 
