@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import chokidar from 'chokidar'
 import { afterAll, beforeAll, expect, vi } from 'vitest'
 import { BUILTIN_TEMPLATES, DEFAULT_AUTHORS, templateTex, texFilesUsed } from '@rw/core'
+import type { AgentRunner } from './agentChats.js'
 import { buildApp } from './app.js'
 
 export const fixture = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../fixtures/sample-research')
@@ -67,12 +68,21 @@ export function makeRepo(name: string, withWorkbench = true): string {
   return dir
 }
 
+/**
+ * 예제 앱의 대화 실행기: 곧바로 답하고 끝난다.
+ * 넘기지 않으면 이 컴퓨터의 실제 Claude Code가 대화를 돌린다. 사용자 계정을 쓰고, 답이 늦으면 시험이 가끔 실패했다 (12/22 terminal.test.ts)
+ */
+export const quietRunner: AgentRunner = async function* () {
+  yield { type: 'session', id: 'sample-session' }
+  yield { type: 'text', text: '끝' }
+}
+
 /** 이 파일의 테스트 앞뒤로 임시 폴더를 만들고, 예제 연구를 등록한 앱을 띄운다 */
 export function useSampleApp(): void {
   beforeAll(async () => {
     tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-test-'))
     repo = makeRepo('sample-research')
-    app = buildApp({ configDir: path.join(tmp, 'config') })
+    app = buildApp({ configDir: path.join(tmp, 'config'), agentRunner: quietRunner })
     const res = await app.inject({ method: 'POST', url: '/api/researches', payload: { path: repo } })
     expect(res.statusCode).toBe(200)
     // 실사용은 처음에 저자가 없다(registry.ts). 예제 모드처럼 예시 저자를 넣어 둔다
