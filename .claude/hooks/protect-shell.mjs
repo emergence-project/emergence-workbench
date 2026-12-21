@@ -7,6 +7,9 @@
 // - 묻기만 한다. 막지 않는다(deny 아님). 훅이 스스로 실패하면 묻는 쪽으로 간다.
 // - 셸 샌드박스(settings.json의 sandbox) 안에서 도는 명령은 묻지 않는다: 운영체제가 보호 경로 쓰기를 막는다 (명세 117).
 //   샌드박스 밖에서 도는 명령(밖으로 낸 재시도 · 제외한 명령)과 샌드박스가 꺼진 세션은 아래 글자 보기로 판정한다.
+// - 워크트리 세션(.claude/worktrees/<이름>/ 에 선 셸)은 그 워크트리를 맨 위로 보고 판정한다 (할 일 117의 고칠 명세).
+//   워크트리는 보호 폴더 .claude 아래지만, 그 안의 보통 파일은 보호 경로가 아니다. 워크트리의 보호 경로와
+//   워크트리 밖(본 저장소 · 다른 워크트리)의 보호 경로는 그대로 묻는다.
 // 앱 안 에이전트는 저장소 설정을 읽지 않아(settingSources: []) 이 훅을 받지 않는다.
 // node 기본 모듈만 쓴다 (설치 없이 돈다).
 import fs from 'node:fs'
@@ -219,18 +222,31 @@ const ROOT_WORDS = new Set(['*'])
 /**
  * 낱말 하나가 보호 경로를 가리킬 수 있는지 보는 함수. ctx.prefix: 셸이 선 자리의 저장소 기준 경로 ('' 맨 위, null 모름). 상대 경로는 그 자리에서 잰다.
  * protectedOnly: 보호 경로(와 그 아래)만 본다 (cd가 보호 폴더 안으로 들어가는지 볼 때).
+ * skip: 저장소 기준 폴더 하나. 그 폴더와 그 아래를 가리키는 경로 낱말은 세지 않는다 (세션 워크트리: 그 안은 따로 판정한다).
+ *   skip을 주면 풀어 읽지 못하는 낱말 속의 `..`도 센다 (따옴표 안에 빈칸이 든 '../../skills/x y').
+ * anyCase: 홈 폴더를 대소문자를 가리지 않고 찾고, 맥의 /System/Volumes/Data 앞머리를 뗀다 (워크트리 세션에서만 쓴다).
  */
-export function makeMatcher(paths, { home = os.homedir(), root = '', fsRoot = root } = {}) {
+export function makeMatcher(paths, { home = os.homedir(), root = '', fsRoot = root, skip = '', anyCase = false } = {}) {
+  const hl = anyCase && home && home !== '/' ? home.toLowerCase() : ''
+  /** 견줄 꼴 (tidy). anyCase면 맥의 /System/Volumes/Data 앞머리를 떼고, 대소문자가 다른 홈 폴더도 ~ 로 바꾼다 */
+  const td = (x) => {
+    if (!anyCase) return tidy(x, home)
+    const t = tidy(x.replace(/(^|=)\/System\/Volumes\/Data(?=\/)/i, '$1'), home)
+    return hl ? t.split(hl).join('~') : t
+  }
   const ps = paths.map((p) => p.toLowerCase())
   const pSegsList = ps.map((p, n) => ({ segs: p.split('/'), dir: !/\.[a-z]+$/.test(paths[n]) || paths[n].endsWith('/') }))
   const parents = parentsOf(ps)
   const homeParents = parents.filter((q) => q.startsWith('~'))
-  const r = root ? tidy(root, home).replace(/\/$/, '') : ''
+  const r = root ? td(root).replace(/\/$/, '') : ''
   const toRepo = (s) => (r && (s === r ? '' : s.startsWith(`${r}/`) ? s.slice(r.length + 1) : null)) ?? null
+  const sk = skip ? skip.toLowerCase().replace(/\/$/, '') : ''
+  /** 저장소 기준 경로가 건너뛸 폴더 안인가 */
+  const skipped = (rp) => !!sk && rp != null && (rp === sk || rp.startsWith(`${sk}/`))
   /** s가 p 자리에서 시작하는 경로인가 (p 자체 · p 아래 · p 뒤 glob) */
   const startsAt = (s, p) => s === p || s.startsWith(`${p}/`) || (s.startsWith(p) && GLOB.test(s[p.length] ?? ''))
   const one = (raw, ctx, protectedOnly) => {
-    let w = tidy(raw, home)
+    let w = td(raw)
     const opt = /^(?:--?[\w-]+|[a-z]+)=(.+)$/.exec(w) // --file=… · dd of=…
     if (opt) w = opt[1]
     // 변수 · 치환으로 시작하는 경로 ($CLAUDE_PROJECT_DIR/x, $(pwd)/x): 저장소 맨 위나 지금 자리에서 잰다. 모르는 변수는 맨 위로 본다
@@ -241,7 +257,7 @@ export function makeMatcher(paths, { home = os.homedir(), root = '', fsRoot = ro
       return one(v[4] || '.', here ? ctx : { ...ctx, prefix: '', here: null }, protectedOnly)
     }
     // 경로 낱말이 아니면(스크립트 글 · 여기 문서 · 치환) 글 어디든 보호 경로가 보이면 센다
-    if (/[\s'"(){};,`]/.test(w)) return ps.some((p) => containsPath(w, p))
+    if (/[\s'"(){};,`]/.test(w)) return ps.some((p) => containsPath(w, p)) || (!!sk && /(^|[^\w.])\.\.(?![\w.])/.test(w))
     let abs = w.startsWith('/') || w.startsWith('~')
     let s = w.replace(/^\.\//, '').replace(/\/$/, '')
     // 셸이 선 자리를 알면 상대 경로를 절대 경로로 바꾼다 (../repo/AGENTS.md)
@@ -249,6 +265,7 @@ export function makeMatcher(paths, { home = os.homedir(), root = '', fsRoot = ro
     if (abs) s = path.posix.normalize(s).replace(/\/$/, '')
     // 상대 경로는 셸이 선 자리(저장소 맨 위에서 prefix) 기준으로 저장소 경로를 만든다. 저장소 밖이면 세지 않는다
     const repoPath = abs ? toRepo(s) : ctx.prefix == null ? null : path.posix.normalize(path.posix.join(ctx.prefix, s)).replace(/^\.$/, '')
+    if (skipped(repoPath)) return ps.some((p) => p.startsWith('~') && startsAt(s, p))
     if (ps.some((p) => (p.startsWith('~') ? startsAt(s, p) : repoPath != null && startsAt(repoPath, p)))) return true
     if (protectedOnly) return false
     // leaf: 받는 곳(cp · mv의 끝, mkdir)이 보호 폴더의 위 폴더면 새 파일만 생긴다. 보호 경로 자체만 센다
@@ -264,22 +281,31 @@ export function makeMatcher(paths, { home = os.homedir(), root = '', fsRoot = ro
     return pieces.flatMap(expandBraces).some((x) => one(x, ctx, protectedOnly))
   }
   /** 저장소 맨 위인가 (cd 판정) */
-  matches.isRoot = (raw) => !!r && tidy(raw, home).replace(/\/$/, '') === r
+  matches.isRoot = (raw) => !!r && td(raw).replace(/\/$/, '') === r
   /** 절대 경로 → 저장소 기준 경로 (밖이면 null) */
-  matches.repoRel = (raw) => toRepo(path.posix.normalize(tidy(raw, home)).replace(/\/$/, ''))
+  matches.repoRel = (raw) => toRepo(path.posix.normalize(td(raw)).replace(/\/$/, ''))
   /** 절대 경로의 견줄 꼴 */
-  matches.tidy = (raw) => path.posix.normalize(tidy(raw, home)).replace(/\/$/, '')
+  matches.tidy = (raw) => path.posix.normalize(td(raw)).replace(/\/$/, '')
   matches.root = r
   /** 낱말이 저장소 안의 보호되지 않은 폴더 · 파일을 가리키는가 (목록을 그 폴더로 좁혔는가). 보호 경로 · 그 위 폴더 · 맨 위는 아니다 */
   matches.narrows = (raw, ctx) => {
     if (raw.startsWith('-') || raw.startsWith(':') || /[\s$`*?[]/.test(raw) || raw.includes('..') && !raw.includes('/')) return false
     if (one(raw, ctx, false)) return false
-    let s = tidy(raw, home).replace(/^\.\//, '')
+    let s = td(raw).replace(/^\.\//, '')
     if (!(s.startsWith('/') || s.startsWith('~'))) s = ctx.here ? path.posix.join(ctx.here, s) : r ? path.posix.join(r, ctx.prefix ?? '', s) : s
     const rel = toRepo(path.posix.normalize(s))
     if (rel == null || rel === '' || rel.startsWith('..') || !fsRoot) return false
     try { fs.statSync(path.join(fsRoot, rel)); return true } catch { return false }
   }
+  /** skip을 줬을 때: 폴더 낱말이 건너뛸 폴더 안이라고 확인되지 않는가 (git -C <폴더>의 폴더가 세션 워크트리 밖일 수 있는가) */
+  matches.outside = sk ? (raw, ctx) => {
+    const w = td(raw)
+    if (/[\s'"(){};,`$*?[]/.test(w)) return true
+    const abs = w.startsWith('/') || w.startsWith('~')
+    const s = abs ? w : ctx.here ? path.posix.join(ctx.here, w) : w
+    const rp = abs || ctx.here ? toRepo(path.posix.normalize(s).replace(/\/$/, '')) : ctx.prefix == null ? null : path.posix.normalize(path.posix.join(ctx.prefix, s)).replace(/^\.$/, '')
+    return !skipped(rp)
+  } : null
   return matches
 }
 
@@ -375,6 +401,18 @@ export function listerPaths(words) {
   if (base === 'find') { const e = args.findIndex((a) => a.startsWith('-') || a === '(' || a === '!'); return args.slice(0, e < 0 ? args.length : e) }
   if (base === 'fd' || base === 'fdfind') return pos(args, ['-e', '--extension', '-t', '--type', '-E', '--exclude', '-d', '--max-depth', '-x', '--exec', '-X', '--exec-batch']).slice(1)
   return pos(args, [])
+}
+
+/** 다른 폴더에서 돌게 하는 깃발 (git -C x, pnpm --dir x, make -C x) */
+const DIR_FLAGS = { git: ['-C', '--work-tree', '--git-dir'], make: ['-C', '--directory'] }
+for (const n of ['pnpm', 'npm', 'yarn']) DIR_FLAGS[n] = ['-C', '--dir', '--prefix', '--cwd']
+/** 그 깃발들의 값 (-C x · --dir=x · make -Cx) */
+export function dirFlagValues(words) {
+  const [name = '', ...args] = strip(words)
+  const base = name.split('/').pop() ?? ''
+  const flags = Object.hasOwn(DIR_FLAGS, base) ? DIR_FLAGS[base] : []
+  return args.flatMap((a, k) => (flags.includes(args[k - 1]) ? [a]
+    : [...flags.filter((f) => f.startsWith('--') && a.startsWith(`${f}=`)).map((f) => a.slice(f.length + 1)), ...(base === 'make' && /^-C./.test(a) ? [a.slice(2)] : [])]))
 }
 
 /** 값을 받는 깃발(-C apps/web)의 값을 뺀 낱말들 */
@@ -560,6 +598,8 @@ export function judgeCommand(command, matches, { cwdProtected = false, prefix = 
       if (bad) return `보호 경로에 쓰기(> ${bad})`
       const c = classify(cmd.words)
       const hits = inProtected || c.targets.some((t) => matches(t, ctx)) || (c.leafTargets ?? []).some((t) => matches(t, { ...ctx, leaf: true }))
+        // 워크트리 세션: 다른 폴더에서 돌게 하는 깃발이 워크트리 밖을 가리킬 수 있으면 센다 (git -C <본 저장소> checkout -- .)
+        || (!!matches.outside && dirFlagValues(cmd.words).some((d) => matches.outside(d, ctx)))
       if (hits) mentioned = true
       if (c.readOnly) continue
       if (hits) return `보호 경로를 고칠 수 있는 명령(${words[0]})`
@@ -626,6 +666,15 @@ export function leavesSandbox(toolInput, excluded) {
 }
 
 /**
+ * 셸이 선 자리가 본 저장소의 세션 워크트리(.claude/worktrees/<이름>/) 안이면 그 워크트리의 저장소 기준 경로, 아니면 null.
+ * @param {string} root @param {string} cwd @returns {string | null}
+ */
+export function worktreeOf(root, cwd) {
+  const m = /^\.claude\/worktrees\/([^/]+)(\/|$)/.exec(path.relative(root, cwd).split(path.sep).join('/'))
+  return m && m[1] !== '..' ? `.claude/worktrees/${m[1]}` : null
+}
+
+/**
  * 훅 입력(JSON) → 훅 출력(JSON) 또는 null(그대로 진행). sandbox: 샌드박스가 켜졌는지 (시험이 정한다. 없으면 설정 파일에서 읽는다)
  * @param {any} input
  * @param {{ root?: string, home?: string, sandbox?: boolean }} [o]
@@ -642,13 +691,27 @@ export function decide(input, { root = process.env.CLAUDE_PROJECT_DIR || path.re
   const excluded = [settings, ...seen].flatMap((s) => (Array.isArray(s?.sandbox?.excludedCommands) ? s.sandbox.excludedCommands : []))
   if (on && !leavesSandbox(input.tool_input, excluded)) return null
   const paths = protectedFromAsk(settings.permissions?.ask)
-  const matches = makeMatcher(paths, { home, root })
   const cwd = input.cwd ? path.resolve(input.cwd) : root
-  const rel = path.relative(root, cwd)
-  const inRepo = !rel.startsWith('..') && !path.isAbsolute(rel)
-  const cwdProtected = (inRepo && !!rel && paths.some((p) => !p.startsWith('~') && (rel === p || rel.startsWith(`${p}/`))))
-    || paths.some((p) => p.startsWith('~') && tidy(cwd, home).startsWith(p.toLowerCase()))
-  const why = judgeCommand(command, matches, { cwdProtected, prefix: inRepo ? rel.split(path.sep).join('/') : null, cwd })
+  /** 셸이 base 저장소의 어디에 섰는가: 저장소 기준 경로(밖이면 null)와 보호 폴더 안인지 */
+  const standing = (base) => {
+    const rel = path.relative(base, cwd)
+    const inRepo = !rel.startsWith('..') && !path.isAbsolute(rel)
+    const posix = rel.split(path.sep).join('/')
+    const cwdProtected = (inRepo && !!posix && paths.some((p) => !p.startsWith('~') && (posix === p || posix.startsWith(`${p}/`))))
+      || paths.some((p) => p.startsWith('~') && tidy(cwd, home).startsWith(p.toLowerCase()))
+    return { cwdProtected, prefix: inRepo ? posix : null }
+  }
+  const wt = worktreeOf(root, cwd)
+  let why
+  if (wt) {
+    // 워크트리 세션: 워크트리 안의 경로는 워크트리를 맨 위로 보고 잰다
+    const inside = path.join(root, wt)
+    why = judgeCommand(command, makeMatcher(paths, { home, root: inside, anyCase: true }), { ...standing(inside), cwd })
+      // 워크트리 밖(본 저장소 · 다른 워크트리)을 가리키는 경로는 본 저장소를 맨 위로 보고 잰다. 워크트리 안은 위에서 봤다
+      ?? judgeCommand(command, makeMatcher(paths, { home, root, skip: wt, anyCase: true }), { cwdProtected: false, prefix: path.relative(root, cwd).split(path.sep).join('/'), cwd })
+  } else {
+    why = judgeCommand(command, makeMatcher(paths, { home, root }), { ...standing(root), cwd })
+  }
   return why && ask(`${why}: 보호 영역은 사용자의 허락이 있어야 고칩니다 (개발 원칙 「허락 없이 고치지 않는 것」)`)
 }
 
