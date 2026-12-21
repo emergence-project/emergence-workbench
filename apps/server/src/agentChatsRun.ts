@@ -91,7 +91,14 @@ export abstract class AgentChatsRun extends AgentChatsBase {
    * 에이전트를 열어 첫 지시를 넘기고, 닫힐 때까지 여러 차례를 받는다. 차례가 끝나면(result) 쉬는 상태로 두고 열어 둔다:
    * 다음 지시는 send가 inbox로 바로 넘기고, 뒤에서 돌던 명령이 끝나 에이전트가 스스로 이어 가면 다시 일하는 중이 된다.
    */
+  /**
+   * 사용자가 화면에서 멈춰 세워 둔 대화인가 (명세 107 C7: 작업의 의견이 이런 대화를 깨우지 않는다). 앱 재시작 · 에이전트 · 한도로 멈춘 것은 아니다.
+   * 표시(stoppedBy)는 새 차례가 시작할 때 지운다. 차례가 끝날 때 지우면, 멈추는 신호 뒤에 「잘 끝남」이 늦게 온 차례에서 사라진다. 화면 · 다른 컴퓨터에는 보내지 않는다
+   */
+  stoppedByUser(id: string): boolean { const c = this.chats.get(id); return c?.state === 'stopped' && c.stoppedBy === 'user' }
+
   protected async run(c: Stored, prompt: string, images?: ImageIn[]): Promise<void> {
+    delete c.stoppedBy
     this.startedAt.set(c.id, Date.now())
     const abort = new AbortController()
     this.aborts.set(c.id, abort)
@@ -335,7 +342,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (e.type === 'status') { if (!!c.compacting !== e.compacting) { c.compacting = e.compacting || undefined; this.touch(c) } continue }
         // 쉬던 에이전트가 스스로 이어 감 (뒤에서 돌던 명령이 끝남 등) 또는 쉬는 동안 받은 지시
         if (!LIVE.has(c.state)) {
-          c.state = 'running'
+          c.state = 'running'; delete c.stoppedBy
           if (session.idle) { clearTimeout(session.idle); session.idle = undefined }
           turnStart()
           this.touch(c)

@@ -483,7 +483,7 @@ workbench/notes/
   - `result`가 1,000자를 넘거나 `lean`이 16KiB를 넘으면 원문을 `data-space/task-runs/<작업 id>/<실행 id>-result.txt` · `-lean.txt`에 두고 줄에는 `resultFile` · `leanFile`(`{path, sha, bytes}`)만 적는다.
   - `taskId`가 있으면 그 작업에 덧붙이고 작업을 만들지 않는다. 없으면 `chat`의 작업에 적고, 없으면 그때 만든다. `checks`가 있으면 `taskId`가 필수다. 닫은 작업에도 덧붙인다. 옛 형식 · 읽기 전용 작업에는 적지 않는다.
   - 읽을 때(`GET …/tasks/:id/runs`): `format`이 `1`이 아닌 줄과 깨진 줄은 건너뛰고 수(`skipped`)만 센다. `kind`가 있고 `run`이 아닌 줄(증명 검토, 명세 110)은 실행으로 읽지 않는다. 두 기기가 같은 `id`를 만들었으면 `duplicates`로 알린다.
-- **직접 쓰기 검사.** `pnpm agent:check`는 형식 2 작업 파일에서 MCP가 쓰는 꼴이 아닌 사용자 구역의 변화(1절 · 5절 · 판정 칸 · `plan-by` · `plan-confirmed-at` · `end-confirmed-at` · `closed` · 주장 지움)를 오류(`approval`)로 알린다. 기준 커밋과 지금 파일만 견주므로 사용자가 앱에서 한 변화도 걸린다.
+- **직접 쓰기 검사.** `pnpm agent:check`는 형식 2 작업 파일에서 MCP가 쓰는 꼴이 아닌 사용자 구역의 변화(1절 · 5절 · 판정 칸 · `plan-by` · `plan-confirmed-at` · `end-confirmed-at` · `closed` · 주장 지움)를 경고(`user-zone`, 「사용자 확인 필요」)로 알린다. 기준 커밋과 지금 파일만 견주어 사용자가 앱에서 한 변화도 걸리므로 오류가 아니다.
 
 ## 8. 그림
 
@@ -734,6 +734,7 @@ workbench/
 | `approval` | 노트를 해결로(`note.yaml` `state: done`), 맡긴 일을 `done`으로, `judged`·`answers`를 씀 | 오류 |
 | `attempt-skipped` | 진행 중인 흐름(§16)이 있는데, 바꾼 노트를 그 흐름들의 어느 시도도 `files`로 가리키지 않음(11/11, 옛 `flow-skipped`를 바꿈). 진행 중인 흐름이 없으면 보지 않는다. 흐름과 상관없는 손질이면 넘어가도 된다 | 경고 |
 | `nonstandard-new-file` | 표준 배치 저장소에서 표준도 `folders:`도 아닌 맨 위 폴더에 새 파일 | 경고 |
+| `user-zone` | 형식 2 작업의 사용자 구역(1절 · 5절 · 판정 · 확인 · 닫음)이 MCP 도구 밖에서 바뀜. 사용자가 앱에서 한 것도 걸린다 | 경고 |
 | `confirmed-edit` | 해결 노트, `status: accepted` 결정·규칙을 고침 | 경고 |
 | `outside-workbench` | `workbench/` 밖 변경 (맨 위 폴더마다 한 줄) | 경고 |
 | `move-delete` | 지우거나 옮긴 파일 (한 줄로 묶음) | 경고 |

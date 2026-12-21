@@ -20,6 +20,23 @@ const R = `${base.href}api/researches/${encodeURIComponent(rid)}`
 const read = async (id) => (await (await fetch(`${R}/tasks/${id}`)).json()).task
 const chats = async () => (await (await fetch(`${base.href}api/agent-chats`)).json()).chats.length
 const claimOf = async (id, c) => (await read(id)).v2.claims.find((x) => x.id === c)
+// 못 보낸 의견 (resend): 보관한 대화에 의견을 남긴다. 서버가 의견을 모으는 10초(OPINION_BUNDLE_MS)가 지나야 「보내지 못함」이 되므로 맨 앞에서 만들고 맨 끝에서 본다
+const post = async (url, body, agent) => {
+  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(agent && { 'x-rw-agent': agent }) }, body: JSON.stringify(body) })
+  const got = await res.json()
+  assert(res.ok, `${url} → ${res.status} ${got.error ?? ''}`)
+  return got
+}
+const mail = { chat: (await post(`${base.href}api/agent-chats`, { rid, text: '의견을 받을 대화', write: 'notes' })).chat.id }
+const chatState = async () => (await (await fetch(`${base.href}api/agent-chats/${mail.chat}`)).json()).chat.state
+const archive = (archived) => post(`${base.href}api/agent-chats/${mail.chat}/archive`, { archived })
+await eventually(async () => (await chatState()) === 'idle', '의견을 받을 대화가 첫 차례를 마치지 않았다')
+mail.task = (await post(`${R}/task-reports`, { title: '의견을 다시 보낼 작업', slug: 'resend', chat: mail.chat, summary: '결론', claims: { add: [{ statement: '평균 길이는 3.1이다.', question: '쓸 수 있는가', evidence: [{ kind: 'reason', ref: '3절' }] }] } }, 'claude-code')).taskId
+await archive(true)
+const seen = (await (await fetch(`${R}/tasks/${mail.task}/marks`)).json()).claims[0].seen
+await post(`${R}/tasks/${mail.task}/claims/C-01/verdict`, { verdict: 'send-back', reason: '표도 붙여 주세요', seen })
+const gathered = Date.now() + 10_500
+
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 const checks = []
 async function eventually(fn, message) {
@@ -152,6 +169,19 @@ await caseOf('end-close-reopen', ids.end, async (page, ui) => {
 await caseOf('replaced-link', ids.replaced, async (page, ui) => {
   await ui('바뀐 주장').click()
   await eventually(() => card(page, 'C-03').evaluate((el) => { const b = el.getBoundingClientRect(); return b.top >= 0 && b.top < innerHeight }), '새 주장이 화면에 오지 않았다')
+})
+
+// 화면을 연 채로 대화를 되살리면 단추가 나타나고, 누르면 맡은 대화에 한 번 들어간다
+await caseOf('resend', mail.task, async (page, ui) => {
+  await ui('전달 못 한 의견').getByText('받을 대화가 없습니다').waitFor()
+  assert.equal(await ui('의견 다시 보내기').count(), 0)
+  await new Promise((r) => setTimeout(r, Math.max(0, gathered - Date.now())))
+  await archive(false)
+  await ui('의견 다시 보내기').click()
+  await ui('전달 못 한 의견').waitFor({ state: 'detached' })
+  assert((await claimOf(mail.task, 'C-01')).sentAt, '보낸 시각이 적히지 않았다')
+  const { items } = (await (await fetch(`${base.href}api/agent-chats/${mail.chat}`)).json()).chat
+  assert.equal(items.filter((x) => x.kind === 'user' && x.text.includes('표도 붙여 주세요')).length, 1)
 })
 
 await browser.close()

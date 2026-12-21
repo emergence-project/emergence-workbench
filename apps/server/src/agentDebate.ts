@@ -296,9 +296,9 @@ export class DebateChats extends RoomChats {
     return this.get(id)
   }
 
-  override stop(id: string): Chat {
+  override stop(id: string, by?: 'user'): Chat {
     const c = this.must(id)
-    if (!isDebate(c)) return super.stop(id)
+    if (!isDebate(c)) return super.stop(id, by)
     if (c.state === 'running') {
       this.runs.set(id, (this.runs.get(id) ?? 0) + 1)
       c.state = 'stopped'

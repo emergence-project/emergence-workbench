@@ -811,6 +811,19 @@ describe('앱이 다시 켜지면', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
 
+  it('사용자가 멈춘 것은 앱을 다시 켜도 남고, 재시작으로 멈춘 대화는 사용자가 멈춘 것이 아니다 (명세 107 C7)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-stopped-'))
+    const at = new Date().toISOString()
+    const chat = (id: string, more: object) => fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ id, rid: 'p', title: id, agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'stopped', claims: [], changed: [], items: [], todos: [], created: at, updated: at, ...more }))
+    chat('by-user', { stoppedBy: 'user' })
+    chat('by-app', {})
+    chat('was-running', { state: 'running', stoppedBy: 'user' })
+    const chats = new AgentChats({ dir, runner: fake, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+    expect(['by-user', 'by-app', 'was-running', 'none'].map((id) => chats.stoppedByUser(id))).toEqual([true, false, false, false])
+    expect(chats.get('by-user')).not.toHaveProperty('stoppedBy')
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
   it('세션이 있던 대화는 같은 세션으로 저절로 이어 가고, 두 번 이어 간 대화와 보관한 대화는 멈춤 그대로', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-restart-'))
     const at = new Date().toISOString()

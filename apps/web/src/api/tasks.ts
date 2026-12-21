@@ -33,6 +33,7 @@ export function tasksApi(rid: string) {
     marks: (id: string) => req(`${one(id)}/marks`).then((r) => json<TaskMarks>(r)),
     verdict: (id: string, claim: string, body: VerdictBody) => req(`${one(id)}/claims/${enc(claim)}/verdict`, send('POST', body)).then((r) => json<VerdictReply>(r)),
     /** text가 없으면 「이대로 확인」 */
+    sendOpinions: (id: string) => req(`${one(id)}/send-opinions`, send('POST', {})).then((r) => json<VerdictReply>(r)),
     plan: (id: string, body: { text?: string; baseHash: string }) => req(`${one(id)}/plan`, send('PUT', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
     opinion: (id: string, body: { text: string; baseHash: string }) => req(`${one(id)}/opinion`, send('PUT', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
     endConfirm: (id: string, baseHash: string) => req(`${one(id)}/end-confirm`, send('POST', { baseHash })).then((r) => json<TaskOne>(r)).then((r) => r.task),
