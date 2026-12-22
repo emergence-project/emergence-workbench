@@ -4,7 +4,7 @@ import type { AutosaveGroup } from './autosave'
 export type Tab =
   | { k: 'overview' } | { k: 'log' } | { k: 'map' } | { k: 'todo' } | { k: 'records' } | { k: 'tasks' } | { k: 'info' } | { k: 'agents' } | { k: 'status' } | { k: 'changes' } | { k: 'repo' } | { k: 'files' } | { k: 'notes' } | { k: 'concepts' } | { k: 'papers' } | { k: 'edits' } | { k: 'problems' } | { k: 'outputs' }
   | { k: 'doc'; name: string } | { k: 'file'; path: string } | { k: 'statement'; sid: string }
-  | { k: 'part'; file: string } | { k: 'mspdf'; ms?: string } | { k: 'concept'; id: string } | { k: 'paper'; id: string } | { k: 'topic'; tid: string } | { k: 'task'; task: string }
+  | { k: 'part'; file: string } | { k: 'mspdf'; ms?: string } | { k: 'concept'; id: string } | { k: 'paper'; id: string } | { k: 'topic'; tid: string } | { k: 'task'; task: string } | { k: 'output'; id: string }
   /** 에이전트 대화를 노트 옆 칸에 (10/21 "창 분할로 나란히"): 주소는 없고 탭으로만 */
   | { k: 'chat'; chat: string }
 
@@ -29,6 +29,7 @@ export function tabOfRoute(r: Route): Tab | null {
     case 'concept': return { k: 'concept', id: r.id }
     case 'paper': return { k: 'paper', id: r.id }
     case 'task': return { k: 'task', task: r.task }
+    case 'output': return { k: 'output', id: r.id }
     default: return null
   }
 }
@@ -63,6 +64,7 @@ export function routeOfTab(rid: string, t: Tab): Route | null {
     case 'concept': return { page: 'concept', rid, id: t.id }
     case 'paper': return { page: 'paper', rid, id: t.id }
     case 'task': return { page: 'task', rid, task: t.task }
+    case 'output': return { page: 'output', rid, id: t.id }
     case 'chat': return null
   }
 }

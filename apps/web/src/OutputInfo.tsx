@@ -13,17 +13,18 @@ import { Button, IconButton, TextButton } from './parts/Button'
 import { useState } from 'react'
 import { canEditText, OutputTextEdit } from './OutputTextEdit'
 
-/** place: 받은편지함(에이전트 › 작업물)에서 연 것이면 그 프로젝트 이름 — 「곳」 줄과 그 작업물 화면으로 가는 단추 */
-export function OutputInfo({ rid, place }: { rid: string; place?: string }) {
+/** id: 지금 앞에 있는 작업물 탭의 작업물(없으면 카드로 고른 것). 탭에 이미 전부 보이므로 작은 미리보기는 뺀다. place: 받은편지함(에이전트 › 작업물)에서 연 것이면 그 프로젝트 이름 — 「곳」 줄과 그 작업물 화면으로 가는 단추 */
+export function OutputInfo({ rid, id: fixed, place }: { rid: string; id?: string; place?: string }) {
   const list = useOutputs(rid).data?.outputs
-  const id = usePickedOutput(rid)
+  const picked = usePickedOutput(rid)
+  const id = fixed ?? picked
   const o = list?.find((x) => x.id === id)
   if (!o) return <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 근거 사용처가 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></EmptyBox>
-  return <OutputDetail key={o.id} rid={rid} o={o} place={place} />
+  return <OutputDetail key={o.id} rid={rid} o={o} place={place} inTab={!!fixed} />
 }
 
 /** 고른 작업물 하나의 정보 (테스트가 바로 그린다) */
-export function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; place?: string }) {
+export function OutputDetail({ rid, o, place, inTab }: { rid: string; o: OutputRow; place?: string; inTab?: boolean }) {
   const a = useOutputActions(rid)
   const [editing, setEditing] = useState(false)
   const used = o.uses.length > 0
@@ -46,7 +47,7 @@ export function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; pla
   }
   return (
     <div className="out-info" data-ui="작업물 정보">
-      <div className="out-info-pv"><OutputPreview rid={rid} o={o} /></div>
+      {!inTab && <div className="out-info-pv"><OutputPreview rid={rid} o={o} /></div>}
       <div className="out-info-name">
         <span className="nm" title={o.name}>{o.name}</span>
         <IconButton sm className={used ? 'dim' : ''} data-ui="작업물 정보 삭제" disabled={used}

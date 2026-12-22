@@ -1,0 +1,125 @@
+// 작업물 탭 (12/22): 주소 ↔ 탭, 머리줄, 형식마다의 본문, 가둔 틀, 표의 끝, 여는 길
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { OutputRow } from './api'
+import { OutputBody, pageWidth, TableSheet, viewOf } from './OutputBody'
+import { OutputDetail } from './OutputInfo'
+import { OutputSheet, OutputTab } from './OutputTab'
+import { outputMenu, type useOutputActions } from './outputActions'
+import { onSecondPress, outputName } from './outputsView'
+import { numberCols, parseTable, TABLE_ROWS } from './outputTable'
+import { qk } from './queries'
+import { href, parseRoute } from './router'
+import { isSection, routeOfTab, tabKey, tabOfRoute } from './workspaceTabs'
+
+const row = (x: Partial<OutputRow> = {}): OutputRow => ({
+  id: '2026-12-22-damping', folder: 'workbench/outputs/2026-12-22-damping/', name: '감쇠.svg', kind: 'figure', group: 'file', ext: 'svg', state: 'waiting', stored: 'waiting', size: 10, total: 10, outsideGit: false,
+  versions: [{ n: 1, at: '2026-12-22T10:00', by: 'user', size: 10, kept: true }, { n: 2, at: '2026-12-22T15:48', by: 'user', size: 10, kept: true }], uses: [], created: '2026-12-22T10:00', updated: '2026-12-22T15:48', preview: 'image', hash: 'h', ...x,
+})
+const html = (node: ReactNode, set?: (c: QueryClient) => void) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  set?.(client)
+  return renderToStaticMarkup(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
+}
+const body = (x: Partial<OutputRow>, text?: string) => html(<OutputBody rid="p" o={row(x)} />, (c) => { if (text !== undefined) c.setQueryData(qk.outputText('p', row(x).id, '2026-12-22T15:48.2'), text) })
+
+describe('작업물 탭의 주소', () => {
+  it('주소 · 화면 · 탭이 서로 바뀌고, 갈래 화면이 아니라 열어 두는 탭이다', () => {
+    const r = { page: 'output', rid: 'p', id: '2026-12-22-damping' } as const
+    expect(href(r)).toBe('#/r/p/outputs/2026-12-22-damping')
+    expect(parseRoute(href(r))).toEqual(r)
+    expect(parseRoute('#/r/p/outputs')).toEqual({ page: 'outputs', rid: 'p' })
+    const tab = tabOfRoute(r)!
+    expect(tab).toEqual({ k: 'output', id: r.id })
+    expect(routeOfTab('p', tab)).toEqual(r)
+    expect(isSection(tab.k)).toBe(false)
+    expect(tabKey(tab)).not.toBe(tabKey({ k: 'outputs' }))
+  })
+  it('이름을 읽기 전에는 폴더 이름', () => expect(outputName('p', 'x')).toBe('x'))
+})
+
+describe('작업물 탭', () => {
+  it('머리줄: 기다림 점 · 이름 · 상태 · 판 · 확인함으로. 확인한 것에는 점과 단추가 없다', () => {
+    const w = html(<OutputSheet rid="p" o={row()} focused />)
+    for (const s of ['kcard-turn', '감쇠.svg', '기다림', '판 2', '확인함으로', '기본 앱으로 열기', '작업물 메뉴']) expect(w).toContain(s)
+    expect(w).not.toContain('바깥 연결 막음')
+    const c = html(<OutputSheet rid="p" o={row({ state: 'checked' })} focused />)
+    expect(c).not.toContain('kcard-turn')
+    expect(c).not.toContain('확인함으로')
+    expect(html(<OutputSheet rid="p" o={row({ ext: 'html', name: 'a.html' })} focused />)).toContain('바깥 연결 막음')
+  })
+  it('지웠거나 없는 작업물은 그렇다고 적는다', () => {
+    const w = html(<OutputTab rid="p" id="2026-01-01-gone" focused />, (c) => c.setQueryData(qk.outputs('p'), { outputs: [row()] }))
+    expect(w).toContain('이 작업물이 없습니다')
+    expect(body({ missing: true })).toContain('파일이 작업물 폴더에 없습니다')
+  })
+  it('정보 칸은 앞에 있는 탭의 작업물이면 작은 미리보기를 뺀다', () => {
+    expect(html(<OutputDetail rid="p" o={row()} />)).toContain('out-info-pv')
+    expect(html(<OutputDetail rid="p" o={row()} inTab />)).not.toContain('out-info-pv')
+  })
+})
+
+describe('작업물 본문', () => {
+  it('형식마다 그리는 법', () => {
+    expect(['svg', 'pdf', 'csv', 'md', 'html', 'py', 'docx', ''].map(viewOf)).toEqual(['image', 'pdf', 'table', 'markdown', 'html', 'text', 'none', 'none'])
+    expect(body({})).toMatch(/<img class="wide"[^>]*alt="감쇠.svg"/)
+    expect(body({ ext: 'md', name: 'a.md' }, '# 큰 제목')).toContain('큰 제목')
+    const none = body({ ext: 'docx', name: 'a.docx' })
+    expect(none).toContain('미리 보지 못합니다')
+    expect(none).toContain('기본 앱으로 열기')
+    expect(body({ ext: 'csv', size: 30 * 1024 * 1024 })).toContain('파일이 커서')
+  })
+  it('웹 쪽의 틀은 allow-scripts 하나만 풀고, 가둔 주소를 연다', () => {
+    const w = body({ ext: 'html', name: 'a.html' })
+    expect(w.match(/sandbox="[^"]*"/g)).toEqual(['sandbox="allow-scripts"'])
+    expect(w).toMatch(/src="[^"]*\/outputs\/2026-12-22-damping\/file\?view=frame&amp;/)
+  })
+  it('웹 쪽을 그리는 폭: 70% 아래로 줄이지 않고, 좁으면 그 폭 그대로', () => {
+    expect([375, 700, 1100, 1600].map(pageWidth)).toEqual([375, 1000, 1440, 1600])
+  })
+})
+
+describe('작업물 표', () => {
+  it('따옴표 안의 쉼표 · 줄바꿈 · 겹따옴표를 읽는다', () => {
+    expect(parseTable('\uFEFFa,b\r\n"1,5","x\ny ""z"""\r\n\r\n2,', 'csv')).toEqual({ rows: [['a', 'b'], ['1,5', 'x\ny "z"'], ['2', '']], total: 3, cols: 2 })
+    expect(parseTable('a\t"b\n1\t2', 'tsv').rows).toEqual([['a', '"b'], ['1', '2']])
+  })
+  it('수만 있는 칸은 오른쪽에 맞춘다', () => {
+    expect(numberCols([['n', 'v', 's', 'e'], ['1', '\u22120.9', 'a', ''], ['2', '1.5e-3', '3', '']], 4)).toEqual([true, true, false, false])
+  })
+  it('줄 · 열 수를 적고, 끝을 넘은 줄은 뺀 수를 적는다', () => {
+    expect(renderToStaticMarkup(<TableSheet text={'a,b\n1,2\n3,4'} ext="csv" />)).toMatch(/2줄 · 2열\s*<\/p>/)
+    const long = `a,b\n${'1,2\n'.repeat(TABLE_ROWS + 5)}`
+    const w = renderToStaticMarkup(<TableSheet text={long} ext="csv" />)
+    expect(w).toContain('앞 1,999줄만 보이고 6줄은 뺐습니다')
+    expect(w.match(/<tr>/g)).toHaveLength(TABLE_ROWS)
+  })
+})
+
+describe('작업물 탭을 여는 길', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('카드 ⋯의 맨 앞이 「탭으로 열기」, 탭 자신의 메뉴에는 없다', () => {
+    // 메뉴는 할 일 함수를 부르지 않고 만들기만 한다
+    const open = vi.fn(), a = {} as ReturnType<typeof useOutputActions>
+    const items = outputMenu(row(), a, open)
+    expect(items[0]!.label).toBe('탭으로 열기')
+    items[0]!.onClick!()
+    expect(open).toHaveBeenCalledOnce()
+    expect(outputMenu(row(), a).map((x) => x.label)).not.toContain('탭으로 열기')
+  })
+  it('같은 자리를 곧바로 한 번 더 누르면 연다. 늦거나 다른 자리면 아니다', () => {
+    const press = (dx: number, dt: number) => {
+      const doc = new EventTarget(), run = vi.fn()
+      vi.stubGlobal('document', doc)
+      onSecondPress({ clientX: 10, clientY: 10, timeStamp: 0 }, run)
+      const e = Object.defineProperties(new Event('click', { cancelable: true }), { clientX: { value: 10 + dx }, clientY: { value: 10 }, timeStamp: { value: dt } })
+      doc.dispatchEvent(e)
+      return [run.mock.calls.length, e.defaultPrevented]
+    }
+    expect(press(1, 200)).toEqual([1, true])
+    expect(press(40, 200)).toEqual([0, false])
+    expect(press(0, 900)).toEqual([0, false])
+  })
+})

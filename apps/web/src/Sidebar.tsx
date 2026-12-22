@@ -232,7 +232,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
           <button className={`nav side-row${route.page === 'doc' ? ' on' : ''}`} data-ui="재료" aria-expanded={refsOpen} title={t('가진 논문 PDF와 파일을 바로 아래에 펼칩니다', 'Show your paper PDFs and files right below')} onClick={() => setRefsOpen((v) => !v)}>
             <span className="q-ico" aria-hidden>{Icon.clip}</span><span className="label">{t('참고 자료', 'References')}</span>{matCount ? <span className="n">{matCount}</span> : null}<span className="tree-chev" aria-hidden><span>›</span></span></button>
           {refsOpen && <div className="side-tab-body" data-ui="참고 자료 하위 목록">{materials}</div>}
-          <OutputsRow rid={rid} on={route.page === 'outputs'} />
+          <OutputsRow rid={rid} on={route.page === 'outputs' || route.page === 'output'} />
         </div>
 
         {/* 켠 확장의 줄 (12/8 「확장 › 흐름」): 확장은 이 갈래 아래 줄 하나만 더한다. 켠 확장이 없으면 갈래도 없다 */}

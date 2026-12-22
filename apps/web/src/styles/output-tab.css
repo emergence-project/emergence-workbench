@@ -1,0 +1,35 @@
+/* 작업물 탭 (OutputTab.tsx)과 본문 (OutputBody.tsx, 「크게 보기」도 함께 쓴다) */
+.ws-doc.output-tab { flex-direction: column; }
+/* 머리줄은 늘 한 줄. 좁으면 시각이 먼저 빠지고(둘째 줄로 넘어가 가려진다) 그다음 판, 그다음 이름이 5글자쯤까지, 그래도 모자라면 상태 태그가 가려진다 */
+.output-tab > .pane-head > * { flex-shrink: 0; }
+.output-tab > .pane-head > .output-name { flex-shrink: 20; min-width: 5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: var(--fw-strong); }
+.output-tab > .pane-head > .output-tags { flex-shrink: 1; min-width: 0; height: 20px; display: flex; flex-flow: row-reverse wrap; justify-content: flex-end; align-items: center; gap: var(--sp-2); overflow: hidden; }
+.output-tags > .tag { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.output-tab > .pane-head > .output-when { flex-shrink: 1000; min-width: 0; height: 1lh; display: flex; flex-wrap: wrap; overflow: hidden; white-space: nowrap; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+.ob-scroll { flex: 1; min-height: 0; overflow: auto; }
+.ob-none { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+.ob-none p { margin: 0; }
+/* 그림: 칸 폭에 맞춘다. 투명한 그림도 다크에서 읽히게 늘 흰 종이 위에 */
+.ob-image { display: grid; padding: var(--sp-4); }
+.ob-image img { display: block; margin: auto; max-width: 100%; background: var(--paper); }
+.ob-image img.wide { width: 100%; }
+
+.ob-table { flex: 1; min-height: 0; overflow: auto; }
+.ob-table table { min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.ob-table :is(th, td) { padding: 6px var(--sp-3); border: solid var(--line); border-width: 0 1px 1px 0; text-align: left; white-space: nowrap; font-weight: var(--fw-normal); }
+.ob-table :is(th, td):last-child { border-right: 0; }
+.ob-table .num { text-align: right; }
+.ob-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-sunken); border-bottom-color: var(--line-strong); font-weight: var(--fw-strong); }
+.ob-table :is(thead, tbody) th:first-child { position: sticky; left: 0; padding-left: var(--sp-4); }
+.ob-table tbody th { background: var(--bg); }
+.ob-table thead th:first-child { z-index: 2; }
+.ob-count { flex: none; margin: 0; padding: var(--sp-2) var(--sp-4); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-2); }
+
+/* 웹 쪽: 넓은 창으로 그려 줄인다 (OutputBody.tsx pageWidth). 쪽의 바탕은 흰색 */
+.ob-web { flex: 1; min-height: 0; margin: var(--sp-3); position: relative; overflow: hidden; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); }
+.ob-web iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; transform-origin: 0 0; }
+
+@media (max-width: 600px) {
+  .ob-web { margin: 0; border: 0; border-radius: 0; }
+}

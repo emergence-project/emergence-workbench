@@ -10,6 +10,7 @@ import { RecordsPanel } from './RecordsPanel'
 import { NoteInfo, RightSidebar } from './RightSidebar'
 import { TaskAgentPanel, TaskInfo, type useFormat2Task } from './taskSide'
 import { OutputInfo } from './OutputInfo'
+import type { AutoDoc } from './ChatChips'
 import { tabTitle } from './appCrumbs'
 import type { FlashAction } from './flash'
 import type { useProjectData } from './projectData'
@@ -26,7 +27,7 @@ export interface AppRightDeps extends Pick<ReturnType<typeof useProjectData>, 'l
   layout: ReturnType<typeof useLayout>[0]
   docTask: ReturnType<typeof useFormat2Task>
   outputsHere: boolean
-  agentNote: { file: string; title: string } | undefined
+  agentNote: AutoDoc | undefined
   flash: (message: string, action?: FlashAction, error?: boolean) => void
   changed: () => void
   msOfFile: (file: string) => ManuscriptInfo | null
@@ -49,6 +50,7 @@ export function renderRightPane({ rid, summary, route, version, current, layout,
   const info = cmd ? <div className="cn-ctx"><ConceptSidePanel key={cmd} id={cmd} info={library} rid={rid} project={summary.research.title} slot onChanged={libraryChanged} onSaved={flash} /></div>
     : row ? <NoteInfo key={row.file} rid={rid} row={row} topics={topics} proves={provesOf({ statements: summary.statements, notes }, row.id)} projectKind={current?.kind ?? 'research'} version={version}
       onChanged={() => { notesChanged(); changed() }} onSaved={flash} />
+      : t?.k === 'output' ? <OutputInfo key={`${rid}/${t.id}`} rid={rid} id={t.id} />
       : outputsHere ? <OutputInfo key={rid} rid={rid} />
       : t?.k === 'task' ? <TaskInfo key={t.task} rid={rid} id={t.task} project={current?.title ?? summary.research.title} topics={topics} />
       : null

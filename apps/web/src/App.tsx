@@ -49,6 +49,8 @@ import { usePageH1 } from './usePageH1'
 import { useRailOrder } from './useRailOrder'
 import { renderAppTab } from './appTabs'
 import { renderRightPane } from './appRightPane'
+import type { AutoDoc } from './ChatChips'
+import { useOutputs } from './outputsView'
 import { useProjectRemove } from './projectRemove'
 import { usePublishFailureFlash } from './RecordsPublish'
 import { homeShown, isSection, manuscriptPdfTab, retargetNoteTabs, showBeside, tabKey, useLayout, useWorkspaceDragging, Workspace, type Tab, type TabRenderContext, type WorkspaceOpenRequest } from './Workspace'
@@ -160,6 +162,8 @@ export function App() {
     const to = routeFile ? moved(routeFile) : undefined
     if (to) go({ page: 'part', rid, file: to })
   }, [notes, notesOf, routeFile, rid, setLayout])
+  // 작업물 탭의 이름과 입력란 첨부 (사이드바 작업물 줄과 같은 캐시)
+  const outputs = useOutputs(rid ?? '', !!rid).data?.outputs
   const issues = useProjectIssues(researches)
   // 기록을 저절로 올리다 실패하면 화면 아래 알림 (10/19 안 B)
   usePublishFailureFlash(rid)
@@ -224,7 +228,7 @@ export function App() {
   const docTask = useFormat2Task(rid, focusTab?.k === 'task' ? focusTab.task : undefined)
   // 맡긴 일 보고서도 정보 칸이 있다 (11/30 8c, TaskInfo.tsx). 작업물 화면은 고른 작업물의 정보 (12/2 「작업물 · Outputs」)
   const outputsHere = homeShown(layout, route.page) && route.page === 'outputs'
-  const infoHere = outputsHere || (focusTab?.k === 'part' ? notes.some((n) => n.file === focusTab.file) : focusTab?.k === 'task' || (focusTab?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === focusTab.id)?.format === 'md'))
+  const infoHere = outputsHere || focusTab?.k === 'output' || (focusTab?.k === 'part' ? notes.some((n) => n.file === focusTab.file) : focusTab?.k === 'task' || (focusTab?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === focusTab.id)?.format === 'md'))
   const rightFallback: RightMode[] = agentSideAble ? ['agent'] : globalPage ? ['info', 'agent'] : infoHere ? ['agent', 'info', 'records'] : ['agent', 'records']
   const pickRight = (m: RightMode, on: boolean) => {
     if (on) { toggleRight(); return }
@@ -286,11 +290,13 @@ export function App() {
     msOfFile, msKeyOfTab, firstPartOfRecord, openRecordPdf, noteOfPane, library, libraryChanged, manuscripts, topics, notes, notesChanged,
   })
 
-  /** 지금 칸에서 보는 노트 (에이전트 입력란에 저절로 붙는다) */
-  const noteOfPane = (i: number) => {
+  /** 지금 칸에서 보는 노트 · 작업물 (에이전트 입력란에 저절로 붙는다) */
+  const noteOfPane = (i: number): AutoDoc | undefined => {
     const p = layout.panes[i]
     const t = homeShown(layout, route.page) && i === (layout.split ? layout.focus : 0) ? undefined : p?.tabs.find((x) => tabKey(x) === p.active)
     const row = t?.k === 'part' ? notes.find((n) => n.file === t.file) : undefined
+    const out = t?.k === 'output' ? outputs?.find((o) => o.id === t.id && !o.missing) : undefined
+    if (out) return { kind: 'file', file: `${out.folder}${out.name}`, title: out.name }
     return row ? { file: row.file, title: row.title } : t?.k === 'part' ? { file: t.file, title: tabTitle(t, summary, manuscripts, library, topics) } : undefined
   }
   const agentNote = noteOfPane(layout.split ? layout.focus : 0)
