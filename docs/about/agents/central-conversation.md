@@ -20,6 +20,7 @@ code:
   - apps/server/src/agentProjectCard.ts
   - apps/web/src/AgentProjectCard.tsx
   - apps/server/src/agentCentral.ts
+  - apps/server/src/agentCentralOpen.ts
   - apps/server/src/agentCentralBase.ts
   - apps/server/src/agentCentralWake.ts
   - apps/server/src/agentCentralDigest.ts
