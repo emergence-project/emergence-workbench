@@ -10,6 +10,7 @@ code:
   - apps/server/src/agentChatsAppPr.ts
   - apps/server/src/agentChatsResume.ts
   - apps/server/src/agentChatsBase.ts
+  - apps/server/src/agentChatsStored.ts
   - apps/server/src/agentChatsRun.ts
   - apps/server/src/agentRunner.ts
   - apps/server/src/agentPolicy.ts
@@ -41,7 +42,8 @@ code:
 | core | `packages/core/src/contract/agentChatsItems.ts` | 그 바탕: 대화 · 항목 · 범위 · 모델 · 목록 줄의 모양 (agentChats.ts가 다시 내보냄) |
 | server | `apps/server/src/agentChats.ts` | 대화의 상태 기계: 차례 돌리기 · 항목 쌓기 · 저장 · 멈춤 · 다시 켰을 때 이어 가기 · 화면에 알리기 (바깥에 보이는 동작) |
 | server | `apps/server/src/agentChatsView.ts` · `agentChatsSide.ts` · `agentChatsAppPr.ts` · `agentChatsResume.ts` | agentChats.ts에서 나눈 것: 읽기(목록 · 다시 시작이 기다릴 대화) · 곁 질문과 사용량과 기록 초안 · 앱 고치기의 PR과 CI · 이어 가기 |
-| server | `apps/server/src/agentChatsBase.ts` | 위의 바탕: 저장 모양 · 상수 · 줄 서기와 차례 시작 · 끝 |
+| server | `apps/server/src/agentChatsBase.ts` | 위의 바탕: 줄 서기와 차례 시작 · 끝 |
+| server | `apps/server/src/agentChatsStored.ts` | 저장 모양 · 상수 · 바깥에서 받는 것(`AgentChatsDeps`). agentChatsBase.ts가 다시 내보낸다 |
 | server | `apps/server/src/agentChatsRun.ts` | 차례 하나를 돌리고(에이전트 이벤트 → 항목) 끝난 뒤 검토 · 기록 답을 붙인다 |
 | server | `apps/server/src/agentRunner.ts` | Claude Agent SDK의 `query()`를 띄우고 사건(글 조각 · 도구 · 결과)으로 바꾼다. 곁 질문 · 맥락 줄이기 |
 | server | `apps/server/src/agentPolicy.ts` | 허락 규칙(순수 함수): 도구 하나를 허락 · 묻기 · 막기로 판정, 파일 잡기. 단계 한 줄 요약(`describeStep`): `feedback_answer`는 「key · 상태」로 적어 피드백 화면이 묶음 대화를 항목별로 나눈다(11/23) |
