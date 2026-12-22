@@ -20,6 +20,7 @@ code:
   - packages/core/src/contract/verification.ts
   - apps/web/src/api/verification.ts
   - apps/web/src/styles/verification.css
+  - apps/server/src/templates.ts
 ---
 <!-- ko -->
 - **열면 할 일만 보입니다.** 할 일은 「판정 대기」 · 「다시 확인」 · 「반례 있음」입니다. 왼쪽 목차의 주황 수도 이 셋의 수입니다. 상태를 「모두」로 바꾸면 프로젝트의 블록이 빠짐없이 나옵니다.
@@ -35,6 +36,13 @@ code:
 - **수치 계산과 기호 계산의 결과:** 주장의 근거와 작업의 실행 기록에 결과와 근거의 세기가 함께 보입니다. 에이전트가 보고한 값이고, 어느 것도 증명이 아닙니다.
   - 수치 계산: 「반례 없음 · 표본」은 고른 값에서만, 「반례 없음 · 범위 전체」는 적힌 범위에서 빠짐없이 본 것입니다. 「반례 있음」에는 그 값이 붙습니다.
   - 기호 계산: 「식 확인됨」에는 쓴 조건이 붙습니다. 「식이 다름」은 두 식이 다른 값을 찾은 때만 쓰고, 도구가 가리지 못했으면 「확인 못 함」입니다.
+- **Lean 증명:** 세부정보의 「Lean 증명」은 그 블록의 이름표가 붙은 Lean 문장과 마지막 검사의 결과를 보입니다. 「증명됨」은 앱이 돌린 검사에서만 나옵니다.
+  - 「증명됨」은 보이는 Lean 문장이 참이라는 뜻입니다. 블록의 글과 같은 뜻인지는 말해 주지 않습니다. 「조건부」는 아직 증명하지 않은 가정이 남은 것이고, 「문장만」은 증명이 없는 것입니다.
+  - Lean 코드가 바뀌면 「다시 확인」이 붙습니다. 검사가 오류로 끝나면 앞의 결과를 그대로 두고 오류를 보입니다.
+- **검사 설정:** 표 머리줄의 「검사 설정」에서 검증 코드 폴더를 만들고, 검사 명령을 허락하고, 검사를 시작하고 멈춥니다. 허락은 사용자만 하고, 프로젝트와 컴퓨터마다 한 번입니다.
+  - 명령이나 그 도구 파일이 바뀌면 무엇이 바뀌었는지 보이고 다시 묻습니다. 그때까지 돌지 않습니다.
+  - 검사는 한 번에 하나만 돕니다. 인터넷이 없고, 빌드 결과와 임시 파일만 쓸 수 있습니다. 확장을 끄면 돌던 검사도 멈춥니다. 지금은 맥에서만 돕니다.
+  - Lean을 내려받지는 않습니다. 컴퓨터에 깔린 Lean을 씁니다.
 - **판정:** 세부정보의 주장 카드에서 승인하거나 의견을 보냅니다. 멈춤과 폐기는 카드의 ⋯에 있습니다. 카드는 작업 문서의 것과 같아서, 어느 쪽에서 판정해도 두 곳에 같이 보입니다. 닫은 작업과 작업 형식 2를 켜지 않은 프로젝트에서는 읽기만 합니다.
 - **견주어 보기:** 「다시 확인」인 블록을 열면 승인한 때의 글과 지금 글을 겹쳐 보입니다. 지운 말에는 줄을 긋고 더한 말에는 밑줄을 칩니다. 「변경사항」 대신 「지금 글」이나 「승인한 글」만 볼 수도 있습니다. 참조한 블록이 바뀌었으면 「참조」의 그 카드 아래에 같은 꼴로 보입니다. 승인한 글은 그 노트의 git 이력에서 찾으므로, 커밋한 적이 없는 글이면 찾지 못했다고 알립니다.
 - **노트의 블록 띠:** 제목 띠의 ⋯ 앞에 상태가 보이고, 누르면 세부정보가 열립니다. 끼워 넣은 블록에는 원래 블록의 상태가 보입니다. 「검증 전」인 블록에는 두지 않습니다.
@@ -43,7 +51,7 @@ code:
   - 판정한 뒤에는 「승인」 · 「고칠 것」 · 「멈춤」이고, 부정 결과를 승인하면 「성립하지 않음」입니다. 승인한 뒤 주장이나 근거가 바뀌면 「다시 확인」입니다.
   - 블록의 글이 바뀌거나, 참조한 블록과 거기서 정의로 이어지는 블록의 글이 바뀌어도 「다시 확인」입니다. 무엇이 바뀌었는지는 주장 카드가 알립니다. 제목 · 태그 · 색 · 빈칸만 바꾸거나 참조 줄만 고친 것은 세지 않고, 글을 되돌리면 승인으로 돌아옵니다.
 - **바뀐 날**은 그 블록의 줄을 마지막으로 고친 커밋과 주장의 판정 · 보고 가운데 나중 날입니다. 커밋하지 않은 줄은 파일을 고친 때입니다.
-- **아직 없는 것:** Lean 문장을 수식으로 옮긴 「검증한 식」과 코드입니다.
+- **아직 없는 것:** Lean 문장을 수식으로 옮긴 「검증한 식」, 뜻 점검, Lean 라이브러리 내려받기입니다.
 ### 목적
 - 정리와 정의는 여러 노트에 흩어져 있어, 무엇을 확인했고 무엇이 남았는지 한눈에 보기 어렵습니다.
 ### 의도
@@ -59,6 +67,8 @@ code:
 - 목록과 상태를 따로 저장하지 않습니다.
 - 「모두」는 프로젝트의 블록을 빠뜨리지 않습니다.
 - 계산 · Lean · 판정을 하나로 합친 「검증됨」을 쓰지 않습니다.
+- 허락하지 않았거나 허락한 뒤 바뀐 검사 명령은 돌리지 않습니다.
+- 「증명됨」은 이 컴퓨터의 앱이 돌린 검사의 결과에서만 보입니다.
 ### 결정
 - **열면 할 일만 보이고, 나머지는 상태를 「모두」로 바꾸어 본다.** (2026-12-22)
   - 까닭: 사용자가 지금 볼 것이 먼저 보입니다. 버린 안은 처음부터 모두 보이는 것입니다.
@@ -71,6 +81,14 @@ code:
 - **계산 결과에는 근거의 세기를 늘 붙인다. 사용자 결정 「모두 넣어서 수치·기호 구분 시작」.** (2026-12-23)
   - 까닭: 표본 몇 개와 범위 전체를 본 결과가 같은 말로 보이면 판정이 어긋납니다. 버린 안은 「반례 없음」만 보이고 방법은 실행 기록에만 두는 것입니다.
   - 다시 볼 때: 에이전트가 「범위 전체」를 잘못 적는 일이 나올 때.
+  - 출처: 명세 123
+- **검사 명령은 저장소에, 허락은 이 컴퓨터의 앱 설정 폴더에 둔다. 사용자 결정 「검사 명령 시작」.** (2026-12-23)
+  - 까닭: 에이전트는 저장소를 고칠 수 있지만 설정 폴더에는 닿지 못합니다. 버린 안은 허락도 저장소에 두는 것입니다.
+  - 다시 볼 때: 컴퓨터마다 허락하는 것이 번거로울 때.
+  - 출처: 명세 123
+- **결과 파일이 앱이 적은 것과 다르면 결과를 보이지 않는다.** (2026-12-23)
+  - 까닭: 파일을 고쳐 「증명됨」을 만들 수 없습니다. 버린 안은 저장소의 결과를 그대로 믿는 것입니다. 대신 다른 컴퓨터에서는 다시 검사해야 합니다.
+  - 다시 볼 때: 컴퓨터를 옮길 때마다 다시 검사하는 것이 번거로울 때.
   - 출처: 명세 123
 - **판정은 작업 문서의 주장 카드를 그대로 써서 한다.** (2026-12-22)
   - 까닭: 판정의 규칙(본 근거의 지문, 의견 전달)이 한 곳에만 있습니다. 버린 안은 이 칸에 판정 단추를 따로 만드는 것입니다.
@@ -111,6 +129,13 @@ code:
 - **Numerical and symbolic results:** a claim's evidence and the task's run log show each result with how strong it is. The agent reports them, and none of them is a proof.
   - Numerical: "No counterexample · Sample" covers only the chosen values, and "No counterexample · Whole range" covers the stated range with nothing left out. "Counterexample" comes with its values.
   - Symbolic: "Formula holds" comes with the conditions used. "Formula differs" is only for a value where the two sides were found to differ; when the tool could not tell, it is "Undecided".
+- **Lean proof:** "Lean proof" in the details shows the Lean statement carrying the block's label and the result of the last check. "Proved" comes only from a check that the app ran.
+  - "Proved" means the Lean statement shown is true. It does not say that the statement means the same as the block. "Conditional" rests on hypotheses not proved yet, and "Statement only" has no proof.
+  - When the Lean code changes, "Recheck" appears. When a check ends in an error, the earlier result stays and the error is shown.
+- **Check settings:** "Check settings" in the table's header makes the verification folder, approves the check command, and starts and stops a check. Only the user approves, once per project and computer.
+  - When the command or one of its tool files changes, the app shows what changed and asks again. It does not run until then.
+  - One check runs at a time, without internet access, writing only build output and temporary files. Turning the extension off stops a running check. For now it runs on macOS only.
+  - It does not download Lean. It uses the Lean installed on the computer.
 - **Verdict:** approve or send a comment on the claim card in the details. Pause and drop are in the card's ⋯. It is the same card as in the task document, so a verdict given in either place shows in both. Closed tasks, and projects that have not turned on task format 2, are read-only.
 - **Compare:** opening a "Check again" block lays the approved text over the current one, with removed words struck through and added words underlined. "Now" and "Approved" show one text alone. When a referenced block changed, the same view appears under its card in "References". The approved text comes from the note's git history, so text that was never committed is reported as not found.
 - **The block's bar in a note** shows the status before the ⋯, and clicking it opens the details. An embedded block shows the status of the original. A "Not checked" block shows nothing.
@@ -119,7 +144,7 @@ code:
   - After a verdict it is "Approved", "Needs changes" or "Paused", and an approved negative result is "Does not hold". When the claim or its evidence changes after approval, it is "Check again".
   - It is also "Check again" when the text of the block changes, or the text of a block it references or of a definition reached from there. The claim card says what changed. Changing only the title, tags, color, spacing or the reference line does not count, and restoring the text brings back "Approved".
 - **Changed** is the later of the last commit that touched the block's lines and the claim's verdict or report. For lines not committed yet, it is when the file was edited.
-- **Not there yet:** the checked statement (the Lean sentence turned into math) with its code.
+- **Not there yet:** the checked statement (the Lean sentence turned into math), the meaning check, and downloading the Lean library.
 ### Purpose
 - Theorems and definitions are spread over many notes, so it is hard to see what has been checked and what is left.
 ### Intent
@@ -135,6 +160,8 @@ code:
 - The list and the statuses are not stored anywhere.
 - "All" never leaves out a block of the project.
 - There is no single "verified" that merges computation, Lean and the verdict.
+- A check command that is not approved, or changed since, never runs.
+- "Proved" appears only from a check that this computer's app ran.
 ### Decisions
 - **It opens on the to-dos only, and the rest appears when the status is set to "All".** (2026-12-22)
   - Why: what the user should look at now comes first. The rejected option was showing everything from the start.
@@ -147,6 +174,14 @@ code:
 - **A calculation's result always shows how strong it is. The user's decision: include all three marks.** (2026-12-23)
   - Why: when a few samples and a whole range read the same, the verdict goes wrong. The rejected option was showing only "No counterexample" and keeping the method in the run log.
   - Revisit when: agents report "Whole range" wrongly.
+  - Source: spec 123
+- **The check command is kept in the repository, and its approval in this computer's app settings folder. The user's decision: start the check command.** (2026-12-23)
+  - Why: agents can edit the repository but cannot reach the settings folder. The rejected option was keeping the approval in the repository too.
+  - Revisit when: approving on each computer is a burden.
+  - Source: spec 123
+- **A result file that differs from what the app wrote is not shown.** (2026-12-23)
+  - Why: editing the file cannot make "Proved". The rejected option was trusting the result in the repository. In return, another computer has to check again.
+  - Revisit when: checking again after moving between computers is a burden.
   - Source: spec 123
 - **Verdicts use the claim card of the task document as it is.** (2026-12-22)
   - Why: the rules of a verdict (the fingerprint of the evidence seen, delivery of comments) stay in one place. The rejected option was separate verdict buttons in this pane.

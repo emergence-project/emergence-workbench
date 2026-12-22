@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { VerificationList } from '@rw/core/contract/verification'
 import { blockState, claimsByBlock } from '@rw/core/plugins/verification'
 import { git, GIT_TIMEOUT } from '../../git.js'
+import { leanByLabel, type CheckAt } from './check.js'
 import { placedBlocks } from '../../noteBlocks.js'
 import { listTasks } from '../../tasks.js'
 import { readMarks } from '../../taskVerdict.js'
@@ -42,12 +43,13 @@ const msOf = (s: string | undefined) => (s && Date.parse(s.replace(' ', 'T'))) |
 /** 태그와 이름이 같은 개념노트 찾기 (ConceptIndex) */
 type ConceptNames = { resolve(name: string): { title: string; aliases: string[] } | null }
 
-export async function verificationList(wb: Workbench, library: string | undefined, concepts: ConceptNames | null = null): Promise<VerificationList> {
+export async function verificationList(wb: Workbench, library: string | undefined, concepts: ConceptNames | null = null, check?: CheckAt): Promise<VerificationList> {
   const placed = placedBlocks(wb), tasks = listTasks(wb), claims = claimsByBlock(tasks)
   const found = placed.map((p) => ({ ...p, linked: p.block.label ? claims.get(p.block.label) : undefined }))
   // 승인한 뒤 근거가 바뀌었는지는 그런 주장이 있는 작업만 견준다
   const judged = [...new Set(found.flatMap((f) => (f.linked?.claim.verdict === 'approve' ? [f.linked.task] : [])))]
   const changed = new Set((await Promise.all(judged.map(async (id) => (await readMarks(wb, library, id)).claims.flatMap((c) => (c.result === 'changed' ? [`${id}/${c.id}`] : []))))).flat())
+  const lean = check ? leanByLabel(check) : new Map<string, never>()
   const files = new Map([...new Set(placed.map((p) => p.block.doc))].map((doc) => [doc, lineTimes(wb.repo, doc)]))
   const taskOf = new Map(tasks.map((t) => [t.id, t]))
   const tagNames = Object.fromEntries([...new Set(placed.flatMap((p) => p.block.tags))].flatMap((tag) => { const c = concepts?.resolve(tag); return c ? [[tag, [c.title, ...c.aliases]]] : [] }))
@@ -57,7 +59,7 @@ export async function verificationList(wb: Workbench, library: string | undefine
     const closed = task?.v2?.closed?.kind
     const state = blockState(claim, { changed: !!linked && changed.has(`${linked.task}/${linked.claim.id}`), ...(closed && { closed }) })
     return {
-      ...block, refs, state, ...(linked && { claim: { task: linked.task, id: linked.claim.id, ...(closed && { closed: true as const }) } }),
+      ...block, refs, state, ...(block.label && lean.has(block.label) && { lean: lean.get(block.label) }), ...(linked && { claim: { task: linked.task, id: linked.claim.id, ...(closed && { closed: true as const }) } }),
       at: Math.max(times.length ? Math.max(...times) : file?.mtime ?? 0, claim ? msOf(claim.judgedAt ?? task?.resultAt ?? task?.created) : 0),
     }
   })) }

@@ -20,6 +20,7 @@ import { useVerdict } from '../../useVerdict'
 import { BlockName, BlockRow, StateTag } from './blockParts'
 import { BlockText } from './BlockText'
 import { HandOver } from './HandOver'
+import { LeanProof } from './LeanProof'
 import { findPicked, paneBlocks } from './list'
 import { setPaneView, showBlock, useApproved, usePaneView, usePicked, useVerification, type PaneView } from './pick'
 
@@ -72,6 +73,7 @@ export function BlockDetail({ rid, b, data }: { rid: string; b: VerificationBloc
       {b.claim ? <ClaimResult rid={rid} claim={b.claim} /> : <Empty>{t('아직 검증하지 않음', 'Not checked yet')}</Empty>}
       {canHandOver(b.state, !!b.claim?.closed) && <HandOver rid={rid} b={b} />}
     </InfoSection>
+    <LeanProof rid={rid} b={b} />
     {b.tags.length > 0 && <InfoSection label={t('태그', 'Tags')} ui="블록 태그"><div className="rs-chips">{b.tags.map((x) => <Tag label key={x}>{x}</Tag>)}</div></InfoSection>}
     {rows.length > 0 && <InfoSection label={t('참조', 'References')} count={rows.length} ui="블록 참조">
       <div className="vf-rows">{rows.map(({ ref, to }) => {
