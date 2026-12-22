@@ -16,6 +16,7 @@ code:
   - apps/web/src/FilesPage.tsx
   - apps/web/src/FileTree.tsx
   - apps/web/src/RepoFileTab.tsx
+  - apps/web/src/WebPage.tsx
   - apps/web/src/repoPaths.tsx
   - apps/server/src/repoFiles.ts
   - apps/server/src/routes/files.ts
