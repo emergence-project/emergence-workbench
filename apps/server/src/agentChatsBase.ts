@@ -6,7 +6,7 @@ import path from 'node:path'
 import { APP_RID, CENTRAL_RID, startModel } from '@rw/core/contract/agentChats'
 import type { AskAnswer, CentralOpenBody, Chat, ChatItem, ChatMessageBody, ChatMode, ChatRow, ImageIn, ModelChoice, Todo } from '@rw/core/contract/agentChats'
 import type { AppWork, Snap } from './appWorktree.js'
-import { agentAsks, feedbackRests, kindVia, type AgentSettings } from '@rw/core'
+import { agentAsks, feedbackRests, hasPath, kindVia, type AgentSettings } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { FRESH_MS } from './appMemory.js'
@@ -521,7 +521,7 @@ export abstract class AgentChatsBase {
   protected claimedBy(self: string, file: string, rid = this.chats.get(self)?.rid): string | undefined {
     // 다른 앱을 고치는 앱 고치기 대화끼리는 같은 경로라도 다른 저장소다 (11/20)
     const mine = this.chats.get(self)?.scope.app
-    for (const o of this.chats.values()) if (o.id !== self && (o.rid !== APP_RID || o.scope.app === mine) && (LIVE.has(o.state) && o.claims.includes(o.rid === rid ? file : `${rid}:${file}`) || o.rid === rid && o.rid === APP_RID && (LIVE.has(o.state) || !!o.pr) && !o.merged && !o.archived && o.changed.includes(file))) return o.title
+    for (const o of this.chats.values()) if (o.id !== self && (o.rid !== APP_RID || o.scope.app === mine) && (LIVE.has(o.state) && hasPath(o.claims, o.rid === rid ? file : `${rid}:${file}`) || o.rid === rid && o.rid === APP_RID && (LIVE.has(o.state) || !!o.pr) && !o.merged && !o.archived && hasPath(o.changed, file))) return o.title
     return undefined
   }
 
