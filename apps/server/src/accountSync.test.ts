@@ -230,6 +230,36 @@ describe('AccountSync', () => {
 })
 
 describe('adopt', () => {
+  it('finishes a first receive or first upload that was cut off, without publishing the missing files as deletions', async () => {
+    const a = await computer('CutA', 'cut')
+    fs.writeFileSync(path.join(a.library, 'mine-a.md'), 'a\n')
+    await a.sync.run()
+    const repo = bare('cut', LIBRARY_REPO)
+    const before = show(repo, 'mine-a.md')
+    const b = await computer('CutB', 'cut')
+    // B의 첫 받기가 끊긴 모습: 주소와 색인은 GitHub 것인데 파일은 아직 없고, 브랜치가 GitHub를 따라가지 않는다
+    const gb = (...x: string[]) => execFileSync('git', ['-C', b.library, ...x], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim()
+    if (!fs.existsSync(path.join(b.library, '.git'))) gb('init', '-q', '-b', 'main')
+    gb('remote', 'add', 'origin', `https://github.com/cut/${LIBRARY_REPO}`); gb('fetch', '-q', 'origin'); gb('reset', '-q', '--mixed', 'origin/main')
+    expect(fs.existsSync(path.join(b.library, 'mine-a.md'))).toBe(false)
+    await b.sync.run()
+    expect(b.sync.view().error).toBeNull()
+    expect(read(path.join(b.library, 'mine-a.md'))).toBe('a\n')
+    expect(show(repo, 'mine-a.md')).toBe(before)
+    expect(gb('rev-parse', '--abbrev-ref', '@{upstream}')).toBe('origin/main')
+
+    // 첫 올리기가 끊긴 모습: 주소는 있는데 GitHub가 비어 있다
+    const c = await computer('CutC', 'cut2')
+    const empty = bare('cut2', LIBRARY_REPO)
+    fs.mkdirSync(empty, { recursive: true }); execFileSync('git', ['init', '--quiet', '--bare', '-b', 'main', empty])
+    if (!fs.existsSync(path.join(c.library, '.git'))) execFileSync('git', ['init', '-q', '-b', 'main', c.library])
+    execFileSync('git', ['-C', c.library, 'remote', 'add', 'origin', `https://github.com/cut2/${LIBRARY_REPO}`])
+    fs.writeFileSync(path.join(c.library, 'mine-c.md'), 'c\n')
+    await c.sync.run()
+    expect(c.sync.view().error).toBeNull()
+    expect(show(empty, 'mine-c.md')).toBe('c\n')
+  }, 60_000)
+
   it('leaves the folder alone when the GitHub repository is empty', async () => {
     const dir = path.join(tmp, 'adopt-empty')
     fs.mkdirSync(dir)

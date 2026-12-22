@@ -8,6 +8,7 @@ import { projectColor } from '../format'
 import { t } from '../i18n'
 import { Icon } from '../icons'
 import { noteKindLabel } from '../noteKinds'
+import { useProjectIssues } from '../projectIssues'
 import { qk } from '../queries'
 import { RecordList } from '../RecordList'
 import { recordRoute } from '../recordsPanelHelpers'
@@ -15,7 +16,6 @@ import { go, type Route } from '../router'
 import { StatusDot } from '../parts/StatusDot'
 import { judgeOrder } from '../taskView'
 import { TaskCard } from '../WorkTasks'
-import { useTurns } from './turns'
 import { Empty } from '../parts/Empty'
 import { Segmented } from '../parts/Segmented'
 import { TextButton } from '../parts/Button'
@@ -76,14 +76,15 @@ function StatusCounts({ notes }: { notes: NoteRow[] }) {
 }
 
 function ProjectList({ projects, empty }: { projects: ResearchListItem[]; empty: string }) {
-  const { items } = useTurns()
+  // 레일의 프로젝트 배지와 같은 수
+  const issues = useProjectIssues(projects)
   const shown = projects.filter((r) => r.available)
   const active = shown.filter((r) => r.state === 'active')
   const others = shown.filter((r) => r.state !== 'active')
   const notes = useQueries({ queries: shown.map((r) => ({ queryKey: qk.notes(r.id), queryFn: () => notesApi(r.id).list() })) })
   const notesOf = (id: string) => notes[shown.findIndex((r) => r.id === id)]?.data ?? []
   const card = (r: ResearchListItem) => {
-    const turn = items.filter((x) => x.kind !== 'feedback' && x.rid === r.id).length
+    const turn = issues.counts[r.id] ?? 0
     const ns = notesOf(r.id)
     return <OpenCard key={r.id} ui="폰 프로젝트 카드" strip={projectColor(r.id, r.color)} onOpen={() => go({ page: 'projects', project: r.id })}
       top={<><CardTitle>{r.title}</CardTitle>{turn > 0 && <span className="rail-count ph-turn-n" aria-label={t(`내 차례 ${turn}`, `${turn} for you`)}>{turn}</span>}</>}
@@ -190,6 +191,6 @@ function Tasks({ rid, onSaved }: { rid: string; onSaved(m: string): void }) {
   return <div className="ph-tasks">
     {tasks.map((x) => <TaskCard key={x.id} rid={rid} task={x} open={open === x.id} onToggle={() => setOpen(open === x.id ? null : x.id)} onSaved={onSaved}
       reload={() => query.refetch()} onEditProposal={() => go({ page: 'projects', project: rid, view: 'records' })} />)}
-    {!tasks.length && <Empty className="ph-empty">{emptyText(query, t('종결 조건이 있는 지시가 없습니다.', 'No instructions with completion criteria.'))}</Empty>}
+    {!tasks.length && <Empty className="ph-empty">{emptyText(query, t('끝낼 조건이 있는 지시가 없습니다.', 'No instructions with an end condition.'))}</Empty>}
   </div>
 }

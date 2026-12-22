@@ -6,7 +6,7 @@ import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
 import type { AgentRunner } from './agentChats.js'
-import { RUN_OVERFLOW_DIR } from './taskRuns.js'
+import { RUN_OVERFLOW_DIR } from './taskId.js'
 import { app, R, repo, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -63,6 +63,23 @@ describe('C7 · record_run', () => {
     const out = (lines(id)[0]!.out as Record<string, unknown>[])[0]!
     expect(out).toMatchObject({ output: output.id, version: output.versions.at(-1).n })
     expect(out.bytes).toBe(8)
+  })
+
+  it('작업 파일만 지워져도 같은 이름의 새 작업은 남은 실행 기록 · 넘친 결과의 이름을 다시 쓰지 않는다', async () => {
+    const id = await task('Reused')
+    await run({ taskId: id, requestId: 'a', result: 'x'.repeat(1001) })
+    fs.rmSync(path.join(dir(), `${id}.md`))
+    const kept = fs.readFileSync(runsFile(id), 'utf8')
+    const again = await task('Reused')
+    expect(again).toBe(`${id}-2`)
+    // 첫 실행 기록이 작업을 만드는 길도 같다
+    const made = (await run({ requestId: 'b', chat: 'c-new', title: 'Reused' })).json()
+    expect(made).toEqual({ taskId: `${id}-3`, runId: 'R1' })
+    expect((await runsOf(again)).runs).toEqual([])
+    expect(fs.readFileSync(runsFile(id), 'utf8')).toBe(kept)
+    // 실행 기록까지 지워지고 넘친 결과만 남아도 그 폴더를 섞어 쓰지 않는다
+    fs.rmSync(runsFile(id))
+    expect(await task('Reused')).toBe(`${id}-4`)
   })
 
   it('작업 스캐너는 runs.jsonl을 작업으로 읽지 않는다', async () => {

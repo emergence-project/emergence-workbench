@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type DragEvent, type RefObject } from 'react'
 import { Popover } from './parts/Popover'
 import type { ResearchListItem } from './api'
-import { initials, projectColor } from './format'
+import { initials, projectColor, countBadge } from './format'
 import { t } from './i18n'
 import { PROJECT_KIND_LABEL, railFit } from './projectProfile'
 import { ProjectRailCount, type useProjectIssues } from './projectIssues'
@@ -80,7 +80,7 @@ export function RailProjects({ box, ids, order, researches, rid, issues, draggin
             <button className={`rail-proj more${menu ? ' on' : ''}`} data-ui="숨은 프로젝트" aria-haspopup="menu" aria-expanded={!!menu}
               data-tip={menu ? undefined : t(`프로젝트 ${hidden.length}개 더 보기`, `${hidden.length} more projects`)} aria-label={t(`프로젝트 ${hidden.length}개 더 보기`, `${hidden.length} more projects`)}
               onClick={() => setMenu(!menu)}>
-              +{hidden.length}{hiddenCount > 0 && <span className="rail-count">{hiddenCount}</span>}
+              +{hidden.length}{hiddenCount > 0 && <span {...countBadge(hiddenCount)} />}
             </button>
             {menu && (
               <Popover anchor={menuBox} onClose={() => setMenu(false)} side="right" className="rail-more-menu" role="menu">
@@ -88,7 +88,7 @@ export function RailProjects({ box, ids, order, researches, rid, issues, draggin
                   <button key={r.id} role="menuitem" title={tip(r)} onClick={() => { setMenu(false); onOpen(r.id) }}>
                     <span className="rail-more-mark" style={pc(r.id)}>{initials(r.title)}</span>
                     <span className="rail-more-name">{r.title}</span>
-                    {issues.counts[r.id] ? <span className="rail-count">{issues.counts[r.id]}</span> : null}
+                    {issues.counts[r.id] ? <span {...countBadge(issues.counts[r.id]!)} /> : null}
                   </button>
                 ))}
                 {!add && <button role="menuitem" onClick={() => { setMenu(false); onRegister() }}><span className="rail-more-mark add">＋</span><span className="rail-more-name">{t('프로젝트 등록', 'Register project')}</span></button>}

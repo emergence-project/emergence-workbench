@@ -52,6 +52,17 @@ describe('작업 목록 화면 (명세 108 C3)', () => {
     const idle = html({}, tasks, 'idle')
     for (const ui of ['일하는 중', '대화 오류']) expect(idle).not.toContain(`"${ui}"`)
   })
+  it('점은 상태 글 앞에 하나뿐이고 상태 글과 고친 때를 다 보인다 (12/22: 주황 점이 제목과 상태에 둘이었다)', () => {
+    const judge = [tasks[2]!], confirm = [oldTask('ok', 'result', 5, { endCheck: 'pass' })]
+    for (const view of ['cards', 'list'] as const) {
+      expect(html({ view }, judge, 'idle').match(/class="g blocked"/g)).toHaveLength(1)
+      expect(html({ view }, judge, 'idle')).not.toContain('turn-dot')
+      const only = html({ view }, confirm)
+      expect(only.match(/turn-dot pale/g)).toHaveLength(1)
+      expect(only).not.toContain('class="g ')
+    }
+    expect(html({}, judge)).toContain('kcard-when')
+  })
   it('브리핑 상자와 작업의 종류를 보이지 않고, 목록에서 판정하지 않는다', () => {
     for (const word of ['브리핑', '작업 달력', '승인', '의견 보내기', '명제 증명']) expect(html()).not.toContain(word)
   })

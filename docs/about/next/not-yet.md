@@ -7,7 +7,7 @@ summary:
   en: Features the app does not have yet, and what is put off.
 ---
 <!-- ko -->
-- **본문 검색** — 상단바 검색은 이름 · 개념노트 본문 · 기록을 찾습니다. 일지 글, 원고·노트 본문, 논문·그림 라이브러리, 종결 조건이 있는 지시는 아직 찾지 않습니다
+- **본문 검색** — 상단바 검색은 이름 · 개념노트 본문 · 기록을 찾습니다. 일지 글, 원고·노트 본문, 논문·그림 라이브러리, 끝낼 조건이 있는 지시는 아직 찾지 않습니다
 - **구글 캘린더에 마감 바로 쓰기** — 쓰기 권한은 구글이 민감하게 보는 권한이라 두지 않습니다. 마감은 홈의 「마감 내보내기」 파일을 구글 캘린더에서 가져와 넣습니다
 - **이력** — 에이전트가 파일을 고친 것을 하나씩 비교하고 되돌리기 (지시의 결과를 승인하거나 수정으로 돌려보내는 것은 기록 › 작업에서 연 보고서에 있습니다)
 - **노트 쓰기 도움** — `\ref` 자동완성, 그림 끌어다 넣기 (`[@` 인용 찾기는 있습니다)
@@ -30,7 +30,7 @@ summary:
 - **대화별 체크리스트** — 12/3 결정: 대화마다 할 일 목록을 두고, 에이전트와 사용자가 함께 지운다
 
 <!-- en -->
-- **Full-text search**: The top bar search finds names, concept note bodies and records. It does not search journal text, manuscript and note bodies, the paper and figure libraries, or instructions with completion criteria yet
+- **Full-text search**: The top bar search finds names, concept note bodies and records. It does not search journal text, manuscript and note bodies, the paper and figure libraries, or instructions with an end condition yet
 - **Writing deadlines straight to Google Calendar**: Write access is a scope Google treats as sensitive, so the app does not ask for it. Deadlines go in by importing the "Export deadlines" file from Home into Google Calendar
 - **History**: Compare and undo each change an agent made to files, one by one (approving or sending back instruction results is at the top of Records)
 - **Help writing notes**: `\ref` autocomplete, dragging in figures (searching citations with `[@` is there)

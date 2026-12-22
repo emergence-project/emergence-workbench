@@ -10,7 +10,9 @@ import { Icon } from './icons'
 import { type RenderOptions } from './ObsidianMarkdown'
 import { go, parseRoute, ROUTE_AGAIN, type Route } from './router'
 import { ConceptRecords, ConceptRecordsPanel, setShownConcept } from './ConceptRecords'
-import { onOutside } from './autosave'
+import { onOutside, reread } from './autosave'
+import type { Draft } from './autosaveDraft'
+import { DraftOffer } from './DraftOffer'
 import { useNoteEdit } from './noteEdit'
 import { NoteScreen } from './NoteScreenFrame'
 import { RightSidebar } from './RightSidebar'
@@ -343,7 +345,18 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     await renameTo(draft)
     await tools.endEdit()
   })
-  const discardAndReload = () => { edit.setEditing(false); void conceptsApi.read(id).then((n) => { saver.load(n.body, n.hash); adopt(n); setNotice(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.')) }, (e: Error) => setNotice(e.message)) }
+  const discardAndReload = () => void reread(saver, () => conceptsApi.read(id), (n) => {
+    edit.setEditing(false)
+    saver.load(n.body, n.hash)
+    adopt(n)
+    setNotice(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.'))
+  }, { discard: true }).catch((e: Error) => setNotice(e.message))
+  const restoreDraft = async (d: Draft) => {
+    if (busy || tools.busy || !await tools.beginEdit()) return
+    saver.restore(d)
+    setInitial(d.text)
+    edit.start(note?.meta.title ?? '', true)
+  }
   // 다른 노트로 가면 고치기를 끝낸다 (고치던 것은 저장기가 내려가며 저장한다)
   useEffect(() => { edit.setEditing(false); setNotice(null) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   /** 본문의 [[링크]]를 누르면 그 개념으로(프로젝트 탭이면 프로젝트 안에서), [@인용]을 누르면 출처로 */
@@ -382,6 +395,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const shownBody = dropNoteTitle(note.body, m.title)
   return (
     <NoteScreen ui="개념노트" className={`cn-doc${side === 'inline' && rightOpen ? ' cn-with-side' : ''}`} notice={notice} onCloseNotice={() => setNotice(null)}
+      banner={<DraftOffer saver={saver} hidden={editing} onRestore={restoreDraft} />}
       // 프로젝트 탭: 문서 정보는 앱 오른쪽 사이드바 "정보" 맨 위에 (ConceptSidePanel의 slot)
       tocOwner={side === 'external' ? tocOwner : null} side={side === 'external' && <ConceptDocInfo id={id} doc={doc} />}
       toolbar={{

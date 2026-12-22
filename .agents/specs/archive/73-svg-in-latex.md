@@ -49,3 +49,5 @@
 **건드릴 영역.** 보호 영역 · 고위험 영역 없음. 서버 의존성(`apps/server/package.json` · `pnpm-lock.yaml`)을 더한다. 설치판 계약(`.agents/reference/release-contract.md`)에 맞게 묶이는지 `scripts/bundle-app.mjs`로 확인한다.
 
 **승인.** 2026-12-12 「승인」 (정할 것은 추천대로: ① (가) pdfkit + svg-to-pdfkit, ② (나) 컴파일 엔진과 같게)
+
+끝: 2026-12-22 · 이룸 · #1202

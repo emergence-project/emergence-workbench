@@ -6,7 +6,7 @@ import path from 'node:path'
 import { APP_RID, CENTRAL_RID, startModel } from '@rw/core/contract/agentChats'
 import type { AskAnswer, CentralOpenBody, Chat, ChatItem, ChatMessageBody, ChatMode, ChatRow, ImageIn, ModelChoice, Todo } from '@rw/core/contract/agentChats'
 import type { AppWork, Snap } from './appWorktree.js'
-import { agentAsks, feedbackRests, kindVia, type AgentSettings } from '@rw/core'
+import { agentAsks, feedbackRests, hasPath, kindVia, type AgentSettings } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { FRESH_MS } from './appMemory.js'
@@ -26,6 +26,7 @@ import { relayPrompt } from './agentRelay.js'
 import type { GuideKind } from './agentGuide.js'
 import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
 import type { Wake } from './agentCentralWake.js'
+import { readJsonKeepingCorrupt, writeAtomic } from './fsutil.js'
 export { openCards, keptPlan }
 export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs'> & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
@@ -211,8 +212,8 @@ export abstract class AgentChatsBase {
     fs.mkdirSync(deps.dir, { recursive: true })
     for (const f of fs.readdirSync(deps.dir)) {
       if (!f.endsWith('.json')) continue
+      const c = readJsonKeepingCorrupt<Stored>(path.join(deps.dir, f)); if (!c) continue // 반쪽으로 쓰인 파일은 옆으로 옮겨 둔다
       try {
-        const c: Stored = JSON.parse(fs.readFileSync(path.join(deps.dir, f), 'utf8'))
         c.mode ??= 'edit'; c.model ??= 'default'; c.model = startModel(c.agent ?? 'claude-code', c.model); c.effort ??= 'medium'; c.changed ??= []; c.todos ??= []
         delete c.live
         delete c.tasks
@@ -245,9 +246,8 @@ export abstract class AgentChatsBase {
               : t('앱이 다시 켜져 멈췄습니다. 이어서 지시하면 다시 시작합니다', 'Stopped because the app restarted. Send a message to continue') })
           this.write(c)
         } else if (!c.archived && this.keepAsks(c)) this.write(c) // 닫히며 멈춤으로 적힌 대화(stopAll)의 남은 카드
-
         this.chats.set(c.id, c)
-      } catch { /* 깨진 파일은 건너뛴다 */ }
+      } catch { /* 형식이 맞지 않는 대화는 건너뛴다 */ }
     }
   }
 
@@ -337,7 +337,7 @@ export abstract class AgentChatsBase {
       if (kept.length) c.items.unshift(...kept)
       if (cut.length > kept.length) c.trimmed = (c.trimmed ?? 0) + cut.length - kept.length
     }
-    fs.writeFileSync(this.fileOf(c.id), JSON.stringify({ ...c, draft: undefined }, null, 1))
+    writeAtomic(this.fileOf(c.id), JSON.stringify({ ...c, draft: undefined }, null, 1))
   }
 
   /** 쓰는 중인 글: 0.3초에 한 번만 화면에 보낸다 */
@@ -521,7 +521,7 @@ export abstract class AgentChatsBase {
   protected claimedBy(self: string, file: string, rid = this.chats.get(self)?.rid): string | undefined {
     // 다른 앱을 고치는 앱 고치기 대화끼리는 같은 경로라도 다른 저장소다 (11/20)
     const mine = this.chats.get(self)?.scope.app
-    for (const o of this.chats.values()) if (o.id !== self && (o.rid !== APP_RID || o.scope.app === mine) && (LIVE.has(o.state) && o.claims.includes(o.rid === rid ? file : `${rid}:${file}`) || o.rid === rid && o.rid === APP_RID && (LIVE.has(o.state) || !!o.pr) && !o.merged && !o.archived && o.changed.includes(file))) return o.title
+    for (const o of this.chats.values()) if (o.id !== self && (o.rid !== APP_RID || o.scope.app === mine) && (LIVE.has(o.state) && hasPath(o.claims, o.rid === rid ? file : `${rid}:${file}`) || o.rid === rid && o.rid === APP_RID && (LIVE.has(o.state) || !!o.pr) && !o.merged && !o.archived && hasPath(o.changed, file))) return o.title
     return undefined
   }
 

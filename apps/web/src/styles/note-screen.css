@@ -101,7 +101,7 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .tree-chev { flex: none; width: 22px; height: 26px; display: grid; place-items: center; color: var(--text-3); border-radius: var(--r-xs); }
 .tree-chev span { display: inline-block; transition: transform .12s; }
 .tree-head.open .tree-chev span { transform: rotate(90deg); }
-.tree-name { flex: 1; min-width: 0; text-align: left; padding: 5px 0; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tree-name { flex: 1; min-width: 0; text-align: left; padding: var(--sp-1) 0; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tree-head.open .tree-name, .tree-head.on .tree-name { font-weight: var(--fw-strong); }
 .tree-head .n { flex: none; padding-right: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .tree-notes { margin: 1px 0 var(--sp-1) 10px; padding-left: var(--sp-2); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px; }

@@ -2,6 +2,7 @@
 //   누르고 적는 차례를 따라가며 본다(pnpm shots는 그림만 찍는다):
 //   - input-drafts.mjs: 초안 · 검색 결과가 사라지거나 뒤바뀌지 않는지
 //   - autosave-close.mjs: 저장이 실패 · 충돌 · 진행 중일 때 탭을 닫아도 고친 글이 남는지 (노트와 개념노트)
+//   - autosave-leave.mjs: 저장하지 못한 글을 두고 화면을 떠나면 묻는지, 다시 열면 복원되는지, 다시 읽는 사이 적은 글이 남는지 (12/22)
 //   - notice-banners.mjs: 새 답할 것의 알림 배너가 뜨고 사라지고(가리키면 멈춤) 종 목록에 남는지, 누르면 그곳으로 가는지, 종의 긴 수(99+)가 옆 단추에 덮이지 않는지
 //   - chat-drop.mjs: 에이전트 입력란에 그림 파일을 끌어 놓으면 놓을 곳이 보이고 그림 칩이 붙는지, 대화 칸 밖에 놓으면 아무 일이 없는지 (12/2). 피드백 모드의 「열린 대화에 붙이기」가 프로젝트 밖 화면에서도 열린 입력란에 붙는지 (12/2)
 //   - first-run.mjs: 시작하기의 세 단계(로그인 · 폴더 · 첫 질문)를 실제 화면으로 따라가 「준비됐습니다」까지 가는지, 건너뛰기 · 다시 보기 (12/2)
@@ -48,7 +49,7 @@ try {
   else {
     // 앞 검사가 실패해도 뒤 검사까지 돌려 한 번에 다 본다. RW_TEST_CASE로 고른 사례가 없는 검사는 건너뛴다
     code = 0
-    for (const name of ['input-drafts', 'autosave-close', 'notice-banners', 'chat-drop', 'first-run', 'task-doc-check']) {
+    for (const name of ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'first-run', 'task-doc-check']) {
       const file = path.join(root, `scripts/shots/${name}.mjs`)
       if (process.env.RW_TEST_CASE && !fs.readFileSync(file, 'utf8').includes(process.env.RW_TEST_CASE.replace(/^concept-/, ''))) continue
       console.log(`\n▶ ${name}`)
