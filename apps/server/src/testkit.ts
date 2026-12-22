@@ -56,6 +56,32 @@ export function trackWatchers(): () => Promise<void> {
   return async () => {
     expect(ready.length, '기다릴 파일 감시가 없음').toBeGreaterThan(0)
     await Promise.all(ready)
+    await watchLive()
+  }
+}
+
+/**
+ * 이 프로세스의 파일 감시가 정말 돌 때까지 기다린다 (할 일 121).
+ * macOS에서 Node는 감시를 더할 때마다 프로세스가 함께 쓰는 FSEvents 흐름을 새로 만들고, 새 흐름이 돌기 전의 변경은 전하지 않는다.
+ * chokidar의 ready는 그 전에 오므로, ready 바로 뒤에 쓴 파일의 알림을 가끔 받지 못했다(12/23 잼: 열다섯 번에 여덟 번).
+ * 흐름은 하나라서, 나중에 더한 시험용 감시가 알림을 받으면 먼저 켠 감시도 돈다.
+ */
+export async function watchLive(): Promise<void> {
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-watch-live-'))
+  let live = false
+  const w = fs.watch(dir, () => { live = true })
+  w.on('error', () => { live = true }) // 감시를 막는 환경(샌드박스)은 시험이 따로 건너뛴다 (testEnv.ts canWatch)
+  try {
+    const end = Date.now() + 10_000
+    for (let i = 0; !live && Date.now() < end; i++) {
+      fs.writeFileSync(path.join(dir, `${i}`), '')
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    expect(live, '파일 감시가 돌지 않음').toBe(true)
+  } finally {
+    // 닫지 않는다: 감시를 빼도 흐름을 다시 만들어 같은 틈이 생길 수 있다. 프로세스를 붙잡지는 않는다
+    w.unref()
+    fs.rmSync(dir, { recursive: true, force: true })
   }
 }
 
