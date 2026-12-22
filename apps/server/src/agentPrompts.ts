@@ -67,7 +67,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
   const claude = !o.agent || o.agent === 'claude-code'
   if (o.other) return otherAppBrief(o, o.other, claude)
   const lines = [
-    `You are fixing the Emergence Workbench app itself, from inside the app. The current folder is a separate git worktree of the app repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
+    `You are fixing the Emergence Workbench app itself, from inside the app. The current folder is a separate clone of the app repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
     // 규칙은 그 대화에 필요한 것만 (차례마다 다시 읽는 앞 내용을 줄이려고, 10/22): 피드백 처리 규칙은 피드백을 맡은 대화만.
     // 12/4 D2: 관리자 개인 규칙 파일을 지웠다. rules는 더 읽지 않는다(넘기는 쪽 agentChatsRun.ts의 배선은 D3에서 지운다)
     // 받는 지침은 앱이 끝에 넣는다 (12/4 D1). 없으면(시험 · 옛 배선) 예전처럼 AGENTS.md를 읽게
@@ -114,7 +114,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
  */
 function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; parent?: boolean; place?: ChatPlace; lang?: 'ko' | 'en' }, app: { name: string; brief?: string[] }, claude: boolean): string {
   const lines = [
-    `You are fixing the ${app.name} app, from inside the Emergence Workbench app. The current folder is a separate git worktree of the ${app.name} repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
+    `You are fixing the ${app.name} app, from inside the Emergence Workbench app. The current folder is a separate clone of the ${app.name} repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
     ...(app.brief ?? []),
     o.write === 'read'
       ? 'This conversation is read-only: do not change files. Tell the user what you would change.'
