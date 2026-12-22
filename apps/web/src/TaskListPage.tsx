@@ -32,6 +32,11 @@ const COLUMNS: { id: TaskListSort; label: string; width: string }[] = [
 const isSort = (id: string): id is TaskListSort => COLUMNS.some((c) => c.id === id)
 const editedAt = (task: Task) => { const [date = '', time = ''] = localStamp(task.mtime).split(' '); return journalWhen(date, time) }
 
+/** 상태 글 앞의 점 하나. 내 차례인 상태는 이 점이 이미 주황이라 제목 앞에 차례 점을 또 두지 않는다 (12/22). 확인만은 옅은 고리 */
+const TaskDot = ({ row }: { row: TaskListRow }) => row.turn === 'confirm'
+  ? <CardTurn pale tip={t('확인만: 승인 한 번이면 끝납니다', 'Confirm only: one approval finishes it')} />
+  : <StatusDot s={row.dot} name={TASK_LIST_LABEL[row.state]} />
+
 /** 형식 태그: 앱이 풀지 못하는 파일은 「읽기 전용」, 형식 2가 아닌 작업은 「옛 형식」 */
 function FormatTag({ task: tk }: { task: Task }) {
   if (tk.readOnly) return <Tag data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag>
@@ -52,14 +57,12 @@ function TaskDocCard({ rid, row, mark, onOpen }: { rid: string; row: TaskListRow
   const tk = row.task
   const raw = useQuery({ queryKey: [...qk.tasks(rid), 'head', tk.id, tk.hash], enabled: !!tk.readOnly, queryFn: () => readTextHead(researchApi(rid).repoFileRawUrl(tk.file)) })
   const preview: DocPreview = tk.readOnly ? { text: raw.data ?? '', plain: true } : { text: tk.body.replace(/<!--[^]*?-->/g, ''), format: 'md' }
-  // 하단줄은 늘 한 줄(card.css)이라, 태그가 있으면 고친 때를 툴팁으로 옮겨 상태 글이 눌리지 않게 한다. 읽기 전용은 태그가 상태를 말한다
-  const tagged = !tk.v2 || mark !== null || row.cautions > 0
+  // 상태 글은 제 줄을 다 쓰고 줄바꿈한다(records-sidebar.css .task-list-cards), 고친 때와 태그는 그 아랫줄 (12/22: 「판정 대…」로 잘렸다). 읽기 전용은 태그가 상태를 말한다
   return <DocCard ui="작업 카드" item={tk.id} preview={preview} title={tk.title} titleTip={tk.title} onOpen={onOpen}
-    turn={row.turn && <CardTurn pale={row.turn === 'confirm'} tip={row.turn === 'confirm' ? t('확인만: 승인 한 번이면 끝납니다', 'Confirm only: one approval finishes it') : undefined} />}
     metaTip={`${row.text} · ${editedAt(tk)}`}
     meta={<>
-      {!tk.readOnly && <span className="kcard-fill"><StatusDot s={row.dot} name={TASK_LIST_LABEL[row.state]} /> {row.text}</span>}
-      {(tk.readOnly || !tagged) && <span className="kcard-when">{editedAt(tk)}</span>}
+      {!tk.readOnly && <span className="kcard-fill"><TaskDot row={row} /> {row.text}</span>}
+      <span className="kcard-when">{editedAt(tk)}</span>
       <SideTags row={row} mark={mark} />
       <FormatTag task={tk} />
     </>} />
@@ -116,8 +119,8 @@ export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, f
   const cell = (id: TaskListSort, r: TaskListRow) => id === 'title' ? r.task.title : id === 'state' ? r.text : id === 'topic' ? r.task.topic ? topicName(r.task.topic) : '—' : id === 'agent' ? r.task.agent || '—' : editedAt(r.task)
   const columns: ListColumn<TaskListRow>[] = COLUMNS.map((c) => ({
     id: c.id, label: c.label, width: c.width, grow: c.id === 'title', value: (r) => cell(c.id, r),
-    ...(c.id === 'title' && { cell: (r: TaskListRow) => <span className="task-list-cell">{r.turn && <CardTurn pale={r.turn === 'confirm'} />}<span className="lt-label">{r.task.title}</span><FormatTag task={r.task} /></span> }),
-    ...(c.id === 'state' && { cell: (r: TaskListRow) => <span className="task-list-cell"><StatusDot s={r.dot} name={TASK_LIST_LABEL[r.state]} /><span className="lt-label">{r.text}</span><SideTags row={r} mark={markOf(r)} /></span> }),
+    ...(c.id === 'title' && { cell: (r: TaskListRow) => <span className="task-list-cell"><span className="lt-label">{r.task.title}</span><FormatTag task={r.task} /></span> }),
+    ...(c.id === 'state' && { cell: (r: TaskListRow) => <span className="task-list-cell"><TaskDot row={r} /><span className="lt-label">{r.text}</span><SideTags row={r} mark={markOf(r)} /></span> }),
     ...(c.id === 'agent' && { cell: (r: TaskListRow) => r.task.agent ? <AgentTag by={r.task.agent} /> : '—' }),
   }))
   const table = (list: TaskListRow[], more?: 'closed' | 'broken') => (!more || list.length > 0) && <ListTable rows={list} cols={columns} rowKey={(r) => r.task.id} className={more && 'task-list-more'}

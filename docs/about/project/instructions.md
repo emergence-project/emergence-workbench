@@ -51,7 +51,7 @@ figure: TaskFlowFigure
 - 실행은 앱 밖(맥의 Claude Code · Codex)이고, 「에이전트에게 줄 말 복사」로 넘깁니다.
 - 지시의 상태는 진행 · 끝낼 조건 승인 대기 · 판정 대기 · 멈춤 · 해결 · 폐기입니다.
 - 판단할 지시의 보고서에는 「의견 보내기」 · 「승인」이 있고, ⋯ 안에 「고쳐서 승인」(끝낼 조건 제안) · 「멈춤으로 두기」 · 「폐기」가 있습니다. 의견 보내기는 고칠 것 한 줄을 받고, 작업 파일에는 전처럼 돌려보냄으로 적힙니다. 목록에서는 판단하지 않습니다.
-- 작업 목록: 왼쪽 목차 「기록」의 하위 줄 「작업」이 지시 파일을 모두 보입니다. 보기는 카드(처음)와 표이고, 카드에는 문서 본문의 앞부분이 보입니다. 목록의 항목을 누르면 보고서가 열립니다.
+- 작업 목록: 왼쪽 목차 「기록」의 하위 줄 「작업」이 지시 파일을 모두 보입니다. 보기는 카드(처음)와 표이고, 카드에는 문서 본문의 앞부분이 보입니다. 목록의 항목을 누르면 보고서가 열립니다. 상태는 상태 글 앞의 점 하나와 줄이지 않은 글로 보입니다.
 - 작업 목록의 차례는 내 차례(재확인 필요 → 판정 대기 → 의견 전달 못 함 → 끝낼 조건 확인 대기) → 에이전트 차례 → 멈춘 것 → 접힌 「끝남 · 닫음 n」 → 읽지 못하는 파일입니다. 같은 상태 안에서는 최근 고친 것이 먼저입니다. 정렬을 바꿔도 「끝남 · 닫음」과 읽지 못하는 파일의 자리는 그대로입니다.
 - 작업 목록의 「내 차례 n」은 작업 단위로 셉니다. 작업마다 상태 글에 주장 수를 붙입니다(예: 「재확인 필요 1 · 판정 대기 2」). 「보기」에서 내 차례 · 상태 하나 · 주제 하나를 고릅니다.
 - 담당 대화가 일하는 중이거나 오류로 멈추면 카드에 작은 표시가 보입니다. 이 표시는 내 차례 수에 넣지 않습니다. 형식 2가 아닌 작업에는 「옛 형식」 태그가 있습니다.
@@ -120,7 +120,7 @@ figure: TaskFlowFigure
 - The work runs outside the app (Claude Code or Codex on the Mac). Hand it over with "Copy prompt for agent".
 - The status of an instruction is In progress, Awaiting end-condition approval, Awaiting verdict, Blocked, Solved or Dropped.
 - The report of an instruction to decide has "Send comment" and "Approve", and inside ⋯ "Edit and approve" (for proposed criteria), "Leave as blocked" and "Drop". Send comment takes one line on what to change, and the task file records it as a send-back, as before. Nothing is decided in the list.
-- List of tasks: the sub-line "Tasks" under "Records" in the left sidebar shows every task file, as cards (the default) or as a table. A card previews the start of the document. Click an item to open its report.
+- List of tasks: the sub-line "Tasks" under "Records" in the left sidebar shows every task file, as cards (the default) or as a table. A card previews the start of the document. Click an item to open its report. The status shows as one dot in front of its text, and the text is not cut.
 - The order of the list is the user's turn (needs recheck → awaiting verdict → comment not delivered → awaiting criteria check) → the agent's turn → paused → the folded "Finished · Closed n" → files the app cannot read. Within one status the most recently edited comes first. Changing the sort keeps "Finished · Closed" and the unreadable files in their places.
 - "Your turn n" in the list counts tasks, and the status text of each task carries the number of claims (for example "Needs recheck 1 · Awaiting verdict 2"). "Show" selects the user's turn, one status or one topic.
 - When the conversation that does the task is working or has stopped with an error, the card shows a small mark. It is not counted as the user's turn. A task that is not format 2 has an "Old format" tag.
