@@ -23,7 +23,7 @@ import { NoteAsk, type CommentTarget, type TextFound } from './Comments'
 import { askConfirm } from './askText'
 import { t } from './i18n'
 import { findBlock, frontMatterEnd } from '@rw/core'
-import { NoteHistoryBody, pickedFor, useNoteHistory } from './NoteHistory'
+import { NoteHistoryBody, openBlockHistory, pickedFor, useNoteHistory } from './NoteHistory'
 import { NoteSuggestions } from './NoteSuggestions'
 import { useReviewTargetOwner } from './suggestionView'
 
@@ -181,7 +181,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   // 수정 검토 칸이 볼 문서 (12/1): 고른 칸에 보이는 노트만 알린다. 고치는 중에도 칸은 그대로다
   const reviewDoc = useMemo(() => (file && tocOwner ? { scope: rid, file } : null), [rid, file, tocOwner])
   useReviewTargetOwner(reviewDoc)
-  // 이력 보기에서 커밋을 고르면 본문 대신 그 버전과 바뀐 곳 (11/16 시안 2절 ③′)
+  // 버전 기록에서 커밋을 고르면 본문 대신 그 버전과 바뀐 곳 (11/16 시안 2절 ③′)
   const history = useNoteHistory()
   if (!editing && file && pickedFor(history, `${rid}/${file}`).length) return <NoteHistoryBody rid={rid} file={file} options={options} asset={asset} head={head} />
   if (editing) {
@@ -208,7 +208,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     <div ref={scroller} className="scroll md-note-read" onClick={(e) => { if (!followEmbed(e, openRef) && !followOutput(rid, e)) followLink(rid, e) }} onKeyDown={(e) => { if (!followEmbed(e, openRef)) followOutput(rid, e) }} data-ui="노트 본문">
       {head}
       <div className="page-body cn-body md-note-body">
-        {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={options} asset={asset} onBlock={editBlock} otherBlocks={others} openRef={openRef} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
+        {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={options} asset={asset} onBlock={editBlock} otherBlocks={others} openRef={openRef} onBlockHistory={file ? (b) => openBlockHistory(rid, file, b) : undefined} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
         {file && <NoteSuggestions rid={rid} file={file} body={scroller} />}
         {footer}
         {citeList}

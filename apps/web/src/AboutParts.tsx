@@ -172,7 +172,7 @@ export function Reference() {
 }
 
 export const PartTitle = createContext('')
-/** 절 머리의 확인 상태와 이력 보기에 쓰는 것 */
+/** 절 머리의 확인 상태와 버전 기록에 쓰는 것 */
 export interface SectionCheckView { key: string; rec?: AboutCheck; prs: number[]; dates: Record<string, string>; enabled: boolean; history: boolean; state: AboutCheckState }
 
 /** 2026-11-03 → 11/3 */
@@ -185,7 +185,7 @@ export function Section({ name, ui, id, check, onReview, noToc, children }: { na
     <section data-ui={ui} id={id && `about-${id}`}>
       <SecHead {...(noToc && { 'data-toc-off': '' })}>
         <h2>{name}</h2><span className="sp" />
-        {check?.state === 'unchecked' && <button type="button" className="about-unsure" data-ui="확인 전" data-tip={t('이력에서 확인하기', 'Review in History')} onClick={onReview}>{t('확인 전 ›', 'Not reviewed ›')}</button>}
+        {check?.state === 'unchecked' && <button type="button" className="about-unsure" data-ui="확인 전" data-tip={t('버전 기록에서 확인하기', 'Review in version history')} onClick={onReview}>{t('확인 전 ›', 'Not reviewed ›')}</button>}
         {check?.state === 'pending' && <Tag className="about-pending" data-ui="반영 대기" title={t('고쳐 보낸 글을 아직 반영하지 않았습니다', 'The text you sent has not been applied yet')}>{t('반영 대기', 'Waiting to apply')}</Tag>}
         {check?.history && checked && <span className="about-checked" data-ui="확인함"><i className="mark-ico" aria-hidden>{Icon.check}</i>{t(`확인함 ${shortDate(check.rec!.at)}`, `Reviewed ${shortDate(check.rec!.at)}`)}</span>}
       </SecHead>

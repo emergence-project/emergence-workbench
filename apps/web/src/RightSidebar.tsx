@@ -56,7 +56,7 @@ export function RightSidebar({ info, records, agent, terminalRid, ownSlots = tru
   return (
     <div className="rs" data-ui="오른쪽 사이드바">
       {(mode === 'info' || mode === 'records' || mode === 'review') && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{mode === 'review' ? <>{t('수정 검토', 'Edit review')}{waiting > 0 && <span className="rs-name-n">{waiting}</span>}</> : mode === 'info' ? viewHead ?? t('정보', 'Info') : t('기록', 'Records')}</span>
-        {/* 노트 문서는 보기 단추 셋(정보 · 링크 · 인용한 논문)과 ⋯(이력 보기), 연필은 기본정보 줄 끝 (명세 70 정보 패널, InfoViews.tsx) */}
+        {/* 노트 문서는 보기 단추 셋(정보 · 링크 · 인용한 논문)과 ⋯(버전 기록), 연필은 기본정보 줄 끝 (명세 70 정보 패널, InfoViews.tsx) */}
         {mode === 'info' && viewHead && <InfoViewTabs history={tools.history} />}
         {mode === 'info' && !viewHead && tools.history && <HistoryButton on={history.on} onChange={setNoteHistory} />}
         {mode === 'info' && !viewHead && tools.edit && !(tools.history && history.on) && <IconButton on={editing} data-ui="정보 고치기" aria-pressed={editing}
@@ -124,7 +124,7 @@ function MoreList<T>({ items, render, empty }: { items: T[]; render(x: T): React
   </>
 }
 
-/** 정보 갈래. 머리줄의 시계(이력 보기)가 켜져 있으면 Markdown 노트는 그 파일을 고친 커밋 목록 (11/16 시안 2절 ③′, 시계는 11/28에 노트 머리줄에서 정보 머리줄로) */
+/** 정보 갈래. 머리줄의 시계(버전 기록)가 켜져 있으면 Markdown 노트는 그 파일을 고친 커밋 목록 (11/16 시안 2절 ③′, 시계는 11/28에 노트 머리줄에서 정보 머리줄로) */
 export function NoteInfo(props: Parameters<typeof NoteInfoBody>[0]) {
   const history = useNoteHistory()
   const md = props.row.file.endsWith('.md')

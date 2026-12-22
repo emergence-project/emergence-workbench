@@ -21,7 +21,7 @@ summary:
 - **저장 값 영어로** — 연구 파일에 쓰는 값(일지 머리·상태 이름 등)을 영어로 바꾸기, 파일 형식 명세와 함께
 - **레일에서 프로젝트 숨기기**
 - **글 역할 일곱을 가운데 화면에도 · 설정에서 역할마다 크기 고르기** — 12/1: 글 역할 일곱(소개 › 디자인 › 값과 부품)을 가운데 화면에도 맞추고, 어긴 줄을 잡는 검사를 더합니다. 그 뒤 반드시 설정에서 제목 · 본문 · 보조 글 크기를 따로 고르게 합니다(11/30 결정). 그때까지는 설정의 「글자 크기」 배율 하나가 모든 글을 함께 키웁니다
-- **개념노트의 이력** — 개념노트에서도 이력 보기
+- **개념노트의 이력** — 개념노트에서도 버전 기록
 - **중앙의 물음 카드** — 물음 카드의 「이 대화에서 늘」을 중앙에서는 「한 번」만
 - **기록에서 여는 대화는 자동 권한으로** — 12/1: 기록의 질문 · 지시에서 여는 대화
 - **다른 컴퓨터도 앱 폴더 분리** — 12/1: 실사용 앱을 작업 폴더와 다른 폴더에서 돌리는 것(#887)을 한 대에서 본 뒤 다른 컴퓨터로 넓히기 (소개 › 실험, 다시 볼 날 12/5)
@@ -44,7 +44,7 @@ summary:
 - **Stored values in English**: Change the values written into research files (journal headings, status names and so on) to English, together with the file format spec
 - **Hiding projects from the rail**
 - **The seven text roles in the center screens · picking a size per role in Settings**: 12/1: apply the seven text roles (About › Design › Values and components) to the center screens too, and add a check that catches lines breaking them. After that, choosing title, body and secondary text sizes separately in Settings will be done (decided 11/30). Until then the single Text size setting scales all text together
-- **Concept note history**: View history in concept notes too
+- **Concept note history**: Version history in concept notes too
 - **Question cards in the central conversation**: "Always in this conversation" on question cards becomes "Once" in the central conversation
 - **Automatic permissions for conversations opened from records**: 12/1: conversations opened from a question or instruction in records
 - **Split app folder on the other computers too**: 12/1: running the live app from a folder other than the work folder (#887) is tried on one computer first, then extended (About › Experiments, review date 12/5)

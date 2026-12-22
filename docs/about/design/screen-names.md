@@ -7,6 +7,7 @@ summary:
   en: The names for parts of the screen, such as the rail, top bar, sidebars, panes and header rows. The source is the screen names in the name dictionary docs/names.yaml; pnpm names:about writes this body from it.
 ---
 <!-- ko -->
+- **버전 기록**: 노트나 블록 하나를 고친 커밋의 목록. 커밋을 고르면 바뀐 글을 본문에 겹쳐 보입니다. git에서 읽습니다
 - **작업 문서**: 형식 2 작업을 여는 화면. 다섯 절(목표 · 끝낼 조건 · 계획, 결론, 과정, 남은 문제 · 다음 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다
 - **주장 카드**: 작업 문서 2절에서 주장 하나를 보이고 판정하는 카드. 상단줄에 주장 번호와 상태, 본문에 조건 · 근거 · 판정할 것이 있습니다
 - **근거 줄**: 주장 카드에서 근거 하나를 보이는 줄. 실행 칩, 기록에서 계산한 사실, 주의 태그가 차례로 놓입니다
@@ -48,6 +49,7 @@ summary:
 - **분류 · 분야**: 분류는 라이브러리 나무(subjects.yaml), 분야는 프로젝트 · 사람에 붙이는 태그(분류에서 고른다)
 - **성격 · 종류**: 성격은 노트(증명 · 계산 …) · 프로젝트(연구 · 업무), 종류는 피드백(디자인 · 버그 · 기능 · 질문)
 <!-- en -->
+- **Version history**: The list of commits that changed a note or one block. Selecting a commit shows the changed text over the body. The app reads it from git
 - **Task document**: The screen of a format 2 task. The five sections (goal, end condition and plan; conclusion; process; open issues and next; your comments) and the appendix "Runs and checks" are on one page
 - **Claim card**: The card in section 2 of a task document that shows one claim and takes your verdict. The top line has the claim number and status; the body has the condition, evidence and what to judge
 - **Evidence line**: A line in a claim card that shows one piece of evidence: the run chip, the facts computed from the records, and caution tags

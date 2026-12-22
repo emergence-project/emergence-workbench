@@ -29,7 +29,7 @@ import { PaneHead } from './parts/PageHead'
  * 머리줄 연필을 켜면 「수정」: 본문의 한 곳을 눌러 고친 글을 담아 보낸다(AboutFix.tsx). 둘 다 켜고 끄는 단추라 다시 누르면 기본정보로 돌아온다.
  * 확인 전인 절은 절 제목 옆 무채색 「확인 전 ›」, 왼쪽 목록 줄 끝의 옅은 주황 점, 머리줄 「소개」 옆 옅은 수(모든 쪽의 합)로 보인다
  * (본문 위 확인 항목 상자는 11/20에 없앰. 줄마다의 「확인 n」 알약은 11/29 사용자 결정 「머리줄에 합만, 줄에는 점」으로 바꿈).
- * 모두 누르면 이력 보기를 켜고 그 절의 가장 최근 확인 전 줄을 고른다 (11/20 피드백 08:54 「클릭하면 오른쪽 사이드바가 뜨거나 알려 줘야」). 기본정보의 「이력 ›」도 같은 길.
+ * 모두 누르면 버전 기록을 켜고 그 절의 가장 최근 확인 전 줄을 고른다 (11/20 피드백 08:54 「클릭하면 오른쪽 사이드바가 뜨거나 알려 줘야」). 기본정보의 「버전 기록 ›」도 같은 길.
  */
 const REVIEW_EVENT = 'rw-about-review'
 /** 「확인 전」 · 목록의 점 · 머리줄의 수를 눌렀을 때: 그 쪽의 그 절(없으면 첫 확인 전 절)을 이력에서 연다 */
@@ -82,7 +82,7 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
   const sec = at >= 0 ? p.sections![at] : undefined
   useEffect(() => { if (!side) setPicked(null) }, [side])
   const showTab = (v: SideTab) => { setTab(v); keepTab(v); if (v !== 'history') setPicked(null) }
-  // 기본정보의 「이력 ›」: 확인 전인 절이면 「확인 전 ›」처럼 그 절의 최근 확인 전 줄을 고르고, 아니면 이력 보기만 켠다
+  // 기본정보의 「버전 기록 ›」: 확인 전인 절이면 「확인 전 ›」처럼 그 절의 최근 확인 전 줄을 고르고, 아니면 버전 기록만 켠다
   const historyHere = () => {
     if (sec && prsSince(sec, checkRecord(checks.sections, p, sec, sectionAnchor(sec, at))).length) openReview(p.id, at)
     else showTab('history')
@@ -211,7 +211,7 @@ export function AboutSidebar({ part: partIn, anchor: anchorIn }: { part?: string
                     <span className="tree-chev" aria-hidden>{secs.length > 0 && <span>›</span>}</span>
                     <span className="n">{ABOUT_PARTS.indexOf(p) + 1}</span><span className="label">{p.title}</span>
                     {/* 줄마다는 수 없이 옅은 점 하나, 수는 머리줄에 합만 (11/29 사용자 결정 안 B). 점은 확인만 남은 것의 모양(.turn-dot.pale) */}
-                    {count > 0 && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} tip={t(`확인 전인 절 ${count}: 눌러 이력에서 보기`, `Sections not reviewed: ${count}. Click to see them in History`)}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
+                    {count > 0 && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} tip={t(`확인 전인 절 ${count}: 눌러 버전 기록에서 보기`, `Sections not reviewed: ${count}. Click to see them in version history`)}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
                   </a>
                   {open && <div className="tree-notes about-nav-secs" data-ui="소개 절 목록">
                     {navRuns(secs).map((run, _, runs) => {
@@ -227,7 +227,7 @@ export function AboutSidebar({ part: partIn, anchor: anchorIn }: { part?: string
                             className={`nav tree-note about-nav-row${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="소개 절 줄" data-ui-item={sec.ui ?? sec.title} title={sec.title}>
                             {pad && !inGroup && <span className="tree-chev" aria-hidden />}
                             <span className="label">{label}</span>
-                            {unchecked && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} sec={i} tip={t('확인 전인 절: 눌러 이력에서 보기', 'Section not reviewed. Click to see it in History')}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
+                            {unchecked && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} sec={i} tip={t('확인 전인 절: 눌러 버전 기록에서 보기', 'Section not reviewed. Click to see it in version history')}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
                           </a>
                         )
                       }
@@ -288,7 +288,7 @@ function AboutHeadCount({ checks, current }: { checks: AboutChecks; current: Abo
   const n = ABOUT_PARTS.reduce((sum, x) => sum + uncheckedCount(x, checks), 0)
   const to = uncheckedCount(current, checks) > 0 ? current : ABOUT_PARTS.find((x) => uncheckedCount(x, checks) > 0)
   if (!n || !to) return null
-  const tip = t(`확인 전인 절 ${n}: 눌러 이력에서 보기`, `Sections not reviewed: ${n}. Click to see them in History`)
+  const tip = t(`확인 전인 절 ${n}: 눌러 버전 기록에서 보기`, `Sections not reviewed: ${n}. Click to see them in version history`)
   return <button type="button" className="rail-count pale about-head-n" data-ui="확인 전 절 수" data-tip={tip} aria-label={tip} onClick={() => openReview(to.id)}>{n}</button>
 }
 

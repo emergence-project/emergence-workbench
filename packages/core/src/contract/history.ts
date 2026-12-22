@@ -1,8 +1,31 @@
 /**
- * 파일 이력 API의 계약 (11/16 시안 N7ik 2절 ③′ 이력 보기). 서버 fileHistory.ts · routes/history.ts, 화면 api/history.ts · NoteHistory.tsx.
+ * 파일 이력 API의 계약 (11/16 시안 N7ik 2절 ③′ 버전 기록). 서버 fileHistory.ts · routes/history.ts, 화면 api/history.ts · NoteHistory.tsx.
  * 노트 파일을 고친 커밋 목록과, 고른 커밋(들)의 전 · 후 글.
  */
 import { z } from 'zod'
+
+/**
+ * 커밋 하나가 이 파일에서 바꾼 것 (12/1 이력 카드의 본문줄): 늘고 준 줄 수와 바뀐 곳(절마다 한 줄, 앞의 셋).
+ * 목록을 읽을 때 모든 커밋을 견주지 않고, 카드가 화면에 보일 때 그 커밋만 읽는다 (GET …/history/change?path=&commit=)
+ */
+export const FileChangePlace = z.object({
+  /** meta = 파일 머리의 속성(--- 사이), top = 첫 절 제목 앞, section = 절 */
+  where: z.enum(['meta', 'top', 'section']),
+  /** 절 제목 (section일 때만 글이 있다) */
+  section: z.string(),
+  /** 그 절에서 한 일: 더하기만 · 지우기만 · 고침 */
+  kind: z.enum(['add', 'del', 'edit']),
+  /** 바뀐 첫 줄의 앞부분 (지우기만 했으면 지운 줄). 제목만 바뀌었으면 빈 글 */
+  text: z.string(),
+}).strict()
+
+export const FileChange = z.object({
+  added: z.number().int(),
+  removed: z.number().int(),
+  places: z.array(FileChangePlace),
+  /** places에 싣지 않은 바뀐 곳의 수 */
+  more: z.number().int(),
+}).strict()
 
 export const FileCommit = z.object({
   hash: z.string(),
@@ -14,6 +37,8 @@ export const FileCommit = z.object({
   authors: z.array(z.object({ name: z.string(), agent: z.boolean() }).strict()),
   /** 그 커밋 때의 파일 경로 (이름을 바꾼 이력을 따라감) */
   path: z.string(),
+  /** 블록 하나의 이력일 때 (명세 123): 그 커밋이 그 블록에서 바꾼 것 */
+  change: FileChange.optional(),
 }).strict()
 
 export const FileHistory = z.object({ commits: z.array(FileCommit) }).strict()
@@ -37,29 +62,6 @@ export const FileLastChange = z.object({
   }).strict().nullable(),
   /** 커밋하지 않은 고침(새 파일 포함)이 있는지 */
   uncommitted: z.boolean(),
-}).strict()
-
-/**
- * 커밋 하나가 이 파일에서 바꾼 것 (12/1 이력 카드의 본문줄): 늘고 준 줄 수와 바뀐 곳(절마다 한 줄, 앞의 셋).
- * 목록을 읽을 때 모든 커밋을 견주지 않고, 카드가 화면에 보일 때 그 커밋만 읽는다 (GET …/history/change?path=&commit=)
- */
-export const FileChangePlace = z.object({
-  /** meta = 파일 머리의 속성(--- 사이), top = 첫 절 제목 앞, section = 절 */
-  where: z.enum(['meta', 'top', 'section']),
-  /** 절 제목 (section일 때만 글이 있다) */
-  section: z.string(),
-  /** 그 절에서 한 일: 더하기만 · 지우기만 · 고침 */
-  kind: z.enum(['add', 'del', 'edit']),
-  /** 바뀐 첫 줄의 앞부분 (지우기만 했으면 지운 줄). 제목만 바뀌었으면 빈 글 */
-  text: z.string(),
-}).strict()
-
-export const FileChange = z.object({
-  added: z.number().int(),
-  removed: z.number().int(),
-  places: z.array(FileChangePlace),
-  /** places에 싣지 않은 바뀐 곳의 수 */
-  more: z.number().int(),
 }).strict()
 
 export type FileChange = z.infer<typeof FileChange>
