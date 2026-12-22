@@ -371,7 +371,7 @@ export class AgentChats extends AgentChatsResume {
     this.chats.delete(id)
     for (const f of [this.fileOf(id), packFile(this.deps.dir, id)]) fs.rmSync(f, { force: true })
     const w = this.workOf(c)
-    if (c.worktree && w) void w.dispose(c.worktree, c.branch).catch(() => undefined)
+    if (c.worktree && w) void w.dispose(c.worktree, c.branch).catch((e: Error) => console.warn(`지운 대화의 작업 폴더를 치우지 못함: ${c.worktree}`, e.message))
   }
 
   /** 기록에 이어진 대화 (보관한 것도 찾는다: 한 기록에 대화 하나) */

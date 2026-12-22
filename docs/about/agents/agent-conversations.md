@@ -44,7 +44,7 @@ code:
 - 노트는 앱을 거쳐서만 고치고(수정 검토에 오름), 파일을 바로 쓰지 못합니다. 고치는 동안 그 노트를 잡아 다른 대화가 같은 노트를 고치지 못합니다. 도는 대화와 사용 중인 파일은 `GET /api/agent-work`에도 보입니다.
 - **기록으로 남기기**: 직접 연 대화에서 남길 것이 나오면, 에이전트가 대화를 바탕으로 물은 것 한 줄 · 결론 몇 줄 · 고친 곳을 초안으로 씁니다. 사용자가 고친 뒤 「저장」해야 기록이 됩니다.
 - 차례가 끝나도 에이전트는 10분 동안 열려 있어 다음 말을 바로 받습니다. 멈추기는 하던 차례만 끊고 에이전트는 열어 두어, 다음 말이 앞 내용을 처음부터 다시 읽지 않고 이어 갑니다(뒤에서 돌던 명령도 함께 멈춤).
-- **되돌리기**: 사용자의 지시를 되돌리면 그 지시와 그 뒤 대화를 지우고 지시를 입력란에 다시 넣어, 고쳐 보내면 그 앞 컨텍스트에서 이어 갑니다(Claude Code의 rewind). 앱 수정 대화는 작업 폴더의 파일도 그때로 되돌리고(그 뒤에 커밋했으면 하지 않음), 연구 대화의 노트 고침은 수정 검토에 남습니다.
+- **되돌리기**: 사용자의 지시를 되돌리면 그 지시와 그 뒤 대화를 지우고 지시를 입력란에 다시 넣어, 고쳐 보내면 그 앞 컨텍스트에서 이어 갑니다(Claude Code의 rewind). 앱 수정 대화는 작업 폴더의 파일과 커밋도 그때로 되돌리고(되돌리기 전의 모습은 작업 폴더의 git `refs/rewound`에 남김), 연구 대화의 노트 고침은 수정 검토에 남습니다.
 - 오류나 멈춤(앱 재시작 포함)으로 끝난 대화는 「이어 하기」로 같은 대화에서 이어 가고, 도는 동안 보냈지만 읽지 못한 지시는 「다음에 보냄」에 남았다가 함께 읽힙니다.
 - **맥 알림**: 앱 창을 보고 있지 않을 때 에이전트가 답을 마치거나, 허락 · 계획 승인을 기다리거나, 오류로 멈추면 맥 알림이 뜨고 누르면 그 대화가 열립니다. 설정 › 에이전트 › 권한과 자동화 범위의 「대화 알림」에서 끕니다.
 - **앱 수정 대화**: 새 대화에서 프로젝트 대신 「워크벤치 전체: 앱 수정」을 고르면 앱 자체를 고치는 대화가 열립니다(앱 저장소가 있는 맥에서만). 앱 저장소의 따로 둔 폴더에서 파일을 고치고, 그 폴더에서 명령(형식 검사 · 시험 · 화면 그림)을 돌려 스스로 확인합니다. 자세한 길은 [에이전트가 앱을 고치는 길](#/about/agents/app-fix)에 있습니다.
@@ -68,7 +68,7 @@ code:
 - 대화는 고른 프로젝트만 고칩니다. 그 밖은 읽기만 합니다.
 - 노트는 앱 도구로만 고치고, 고치는 동안 그 노트를 잡습니다.
 - 앱 수정 대화의 올리기 · PR · 합치기는 앱의 정해 둔 코드가 합니다. 합치기는 마지막 커밋의 CI가 모두 초록이고 main과 부딪히지 않을 때만 됩니다.
-- 되돌리기는 커밋한 뒤의 작업 폴더 파일을 되돌리지 않습니다.
+- 되돌리기는 되돌리기 전의 커밋과 커밋하지 않은 파일을 먼저 따로 남깁니다.
 ### 결정
 - **에이전트 대화를 프로젝트마다 범위 · 잡은 파일 · 허락 카드와 함께 앱 안에 둔다.** (2026-10-21)
   - 출처: #229
@@ -98,7 +98,7 @@ code:
 - Notes are edited only through the app (they go to edit review), never written directly. While editing, the conversation claims the note so no other conversation edits it. Running conversations and claimed files also show in `GET /api/agent-work`.
 - **Leave as a record**: when a conversation the user opened themselves has something worth keeping, the agent drafts one line on what was asked, a few lines of conclusion and the places edited. It becomes a record only after the user edits it and presses Save.
 - After a turn ends the agent stays open for 10 minutes, so it takes the next message at once. Stop ends only the current turn and keeps the agent open, so the next message carries on without rereading everything (background commands stop too).
-- **Rewind**: rewinding one of the user's messages deletes it and everything after it and puts it back in the input box; send it again, edited, and the conversation continues from the context before it (Claude Code's rewind). An app fix also rewinds files in its work folder (not if it committed after that); note edits in a research conversation stay in edit review.
+- **Rewind**: rewinding one of the user's messages deletes it and everything after it and puts it back in the input box; send it again, edited, and the conversation continues from the context before it (Claude Code's rewind). An app fix also rewinds the files and commits in its work folder (what was there before stays in the work folder's git under `refs/rewound`); note edits in a research conversation stay in edit review.
 - A conversation that ended on an error or a stop (an app restart included) continues in the same conversation with Continue, and messages sent while it ran but not read wait under "Sends next" and are read with it.
 - **Mac notifications**: when the app window is not in view and an agent finishes, waits for a permission or plan approval, or stops on an error, a Mac notification shows; clicking it opens that conversation. Turn it off with "Conversation notifications" in Settings › Agents › Permissions and automation.
 - **App fixes**: choosing "Whole workbench: app fix" instead of a project in a new conversation opens a conversation that fixes the app itself (only on a Mac with the app repository). It edits files in a separate folder of the app repository and checks its own work there with commands (type check, tests, screen pictures). The full path is in [How agents fix the app](#/about/agents/app-fix).
@@ -122,7 +122,7 @@ code:
 - A conversation edits only the picked projects. It only reads elsewhere.
 - Notes are edited only through the app tools, and the conversation claims a note while it edits it.
 - For app fixes, the app's fixed code pushes, opens pull requests and merges. A merge happens only when every CI check on the last commit is green and there is no conflict with main.
-- Rewind never rewinds work-folder files after a commit.
+- Rewind first keeps a copy of the commits and uncommitted files it is about to undo.
 ### Decisions
 - **Agent conversations live inside the app, with scope, claimed files and permission cards per project.** (2026-10-21)
   - Source: #229
