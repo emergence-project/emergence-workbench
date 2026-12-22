@@ -89,7 +89,7 @@ function OutputView({ rid, o }: { rid: string; o: OutputRow }) {
       </>}
     </PillBar>}
     {v !== undefined && <Banner data-ui="작업물 앞 판 알림"><span>{t(`앞 판(판 ${v})을 보고 있습니다`, `You are looking at an earlier version (v${v})`)}</span><Button sm onClick={() => { c.off(); setSeen(undefined) }}>{t('지금 판으로', 'Go to the current version')}</Button></Banner>}
-    <section className="pane" data-ui="본문">{e.on ? <OutputEditor o={o} e={e} zoom={zoom} />
+    <section className="pane" data-ui="본문">{e.on ? <OutputEditor rid={rid} o={o} e={e} zoom={zoom} />
       : <OutputBody rid={rid} o={o} v={v} zoom={zoom} pick={{ on: c.on, now: c.open?.spot, kept: v ? [] : c.kept, place: c.place }} ask={c} more={more} />}</section>
     <CommentBox c={c} />
     {toNote && <OutputToNote rid={rid} o={o} onClose={() => setToNote(false)} />}

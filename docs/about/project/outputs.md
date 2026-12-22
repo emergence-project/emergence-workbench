@@ -21,6 +21,10 @@ code:
   - apps/web/src/OutputTab.tsx
   - apps/web/src/OutputBody.tsx
   - apps/web/src/OutputEditor.tsx
+  - apps/web/src/TikzCanvas.tsx
+  - apps/web/src/tikzDrawing.ts
+  - packages/core/src/tikz-points.ts
+  - apps/server/src/outputDrawing.ts
   - apps/web/src/outputEdit.ts
   - apps/web/src/OutputToNote.tsx
   - apps/web/src/noteInsert.ts
@@ -54,6 +58,7 @@ mcp: [list_outputs, add_output]
   - 「보내기」는 그 작업물을 건넨 대화로 위치와 말을 보냅니다. 그 대화가 없거나 보관했으면 새 대화를 엽니다. 「모으기」로 붙여 둔 댓글은 번호가 붙어 이 브라우저에만 남고, 다음 「보내기」에 한 번에 갑니다. 폰에서는 확대 단추가 없습니다.
   - md · txt · tex · tikz · svg · csv · tsv의 막대에는 「보기」와 「편집」이 있습니다. 탭은 늘 「보기」로 열리고, 「보기」에서는 손으로 내용이 바뀌지 않습니다. 「편집」에서 글은 원본을, 표는 칸을 눌러 바로 고칩니다. 표에서 고치지 않은 칸은 글자 하나까지 그대로입니다.
   - 「저장」을 누르면 고친 것이 한 번에 「나」의 새 판이 되고, 앞 판은 남습니다. 저장하지 않고 「보기」로 바꾸거나 탭을 닫으면 묻습니다. 고치는 사이 새 판이 생겼으면 저장하지 않고 알리며, 고친 글은 그대로 둡니다.
+  - tikz는 TeX로 그린 그림으로 봅니다. 「편집」에서는 원본 옆에 그림이 있고, 이름 붙인 자리의 동그라미를 끌면 원본에서 그 자리의 숫자 둘만 바뀌고 그림이 다시 그려집니다. 끌 수 있는 자리는 `\coordinate (이름) at (x,y);`처럼 숫자로 적은 것뿐입니다. 폰에서는 끌지 않고 원본만 고칩니다. 그리지 못하면 까닭과 원본 줄 번호를 알립니다.
   - 막대 끝의 ⋯에는 「노트에 넣기」 · 「판」 · 보관 · 폴더에서 보기 · 기본 앱으로 열기 · 삭제가 있습니다. 「노트에 넣기」는 옆 패널에서 편집하는 노트의 커서 자리에 넣고, 그런 노트가 없으면 고른 노트의 끝에 넣습니다. 그림과 PDF는 그림으로, 나머지는 작업물 이름으로 보입니다. 「판」에서 앞 판을 고르면 「앞 판을 보고 있습니다」가 보이고 편집은 막힙니다.
   - 노트에 적힌 작업물 이름을 눌러도 탭이 열립니다. 무엇을 작업물로 보는지는 쓰임을 세는 규칙과 같습니다([노트 화면](#/about/notes/note-screen)).
   - 표는 머리 행과 첫 열이 붙어 있고, 앞 2,000줄 · 60열까지 그리며 뺀 수를 아래에 적습니다. 앱이 그리지 못하는 형식과 20MB가 넘는 표 · 글 · 웹 쪽은 「기본 앱으로 열기」만 보입니다.
@@ -105,6 +110,10 @@ mcp: [list_outputs, add_output]
   - 까닭: 고칠 곳을 말로 설명하면 어긋난다. 만든 대화가 그 파일의 앞뒤를 안다.
   - 다시 볼 때: 건넨 대화가 너무 길어 새 대화가 낫다고 할 때.
   - 출처: 사용자 결정(12/22 「클로드 댓글처럼 영역을 지시하는 기능」)
+- **작업물 탭의 tikz는 PDF로 그린다. dvisvgm을 쓰지 않는다.** (2026-12-22)
+  - 까닭: 기본 TeX(BasicTeX)에는 dvisvgm이 없어 그림이 나오지 않는다. PDF는 TeX만 있으면 그리고, 이름 붙인 자리도 TeX가 적은 쪽 좌표에서 정확히 읽는다. 공용 그림은 노트와 옵시디언이 SVG를 쓰므로 그대로 둔다.
+  - 다시 볼 때: 작업물 tikz를 노트에 그림으로 넣을 때.
+  - 출처: 개발 중 확인(12/22, pdflatex · xelatex · lualatex에서 글자 자리와 견줌)
 - **「보기/편집」은 편집 잠금이다. 탭의 편집은 저절로 저장하지 않고, 「저장」 한 번이 판 하나다(사용자 승인, 명세 122).** (2026-12-22)
   - 까닭: 보다가 실수로 고치지 않게 한다. 노트처럼 저절로 저장하면 판이 글자마다 쌓인다.
   - 다시 볼 때: 저장을 잊어 고친 것을 잃는 일이 있을 때.
@@ -119,6 +128,7 @@ mcp: [list_outputs, add_output]
   - "Send" sends the place and the words to the conversation that handed the output over. If that conversation is gone or archived, a new one opens. What you keep with "Collect" gets a number, stays in this browser only, and goes together with the next "Send". The phone has no zoom buttons.
   - For md, txt, tex, tikz, svg, csv and tsv the bar has "View" and "Edit". The tab always opens in "View", where nothing changes by hand. In "Edit" the user changes the source of a text, or clicks a cell of a table and types. Cells the user did not change stay the same to the last character.
   - "Save" turns all edits at once into one new version by "Me", and earlier versions stay. Switching to "View" or closing the tab without saving asks first. If a new version arrived meanwhile, the app does not save, says so, and keeps the user's text.
+  - A tikz output shows as the figure TeX draws. In "Edit" the figure sits beside the source. Dragging the circle of a named place changes only its two numbers in the source, and the figure is drawn again. Only places written with plain numbers, as in `\coordinate (name) at (x,y);`, can be dragged. On the phone the user edits only the source. When TeX fails, the app shows the reason and the source line.
   - The ⋯ at the end of the bar holds "Add to a note", "Version", Archive, Show in folder, Open in the default app and Delete. "Add to a note" puts the output at the cursor of the note being edited in the other pane, or at the end of a note the user picks. Pictures and PDFs show as a figure, the rest as the output's name. Picking an earlier version shows "You are looking at an earlier version" and turns editing off.
   - Clicking an output's name in a note opens the tab too. What counts as an output there is the same rule that counts uses ([Note screen](#/about/notes/note-screen)).
   - A table keeps its header row and first column in place, draws up to the first 2,000 rows and 60 columns, and says below how many it left out. Formats the app cannot draw, and tables, text and web pages over 20 MB, only offer "Open in the default app".
@@ -170,6 +180,10 @@ mcp: [list_outputs, add_output]
   - Why: describing the place in words goes wrong, and the conversation that made the file knows its background.
   - Revisit when: the handing conversation is too long and a new one is better.
   - Source: user decision (12/22)
+- **The output tab draws tikz as a PDF, without dvisvgm.** (2026-12-22)
+  - Why: a basic TeX (BasicTeX) has no dvisvgm, so no figure would appear. TeX alone makes a PDF, and the named places come exactly from the page positions TeX writes. Shared figures stay SVG, because notes and Obsidian use it.
+  - Revisit when: a tikz output is put into a note as a figure.
+  - Source: checked while building (12/22, against letter positions in pdflatex, xelatex and lualatex)
 - **"View / Edit" is an edit lock. Editing in the tab does not save by itself, and one "Save" is one version (user approval, spec 122).** (2026-12-22)
   - Why: nothing should change by accident while looking. Saving by itself, as notes do, would pile up versions.
   - Revisit when: the user loses edits by forgetting to save.

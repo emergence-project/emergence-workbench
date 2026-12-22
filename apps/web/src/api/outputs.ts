@@ -1,5 +1,5 @@
 // ---------- 작업물 (서버 routes/outputs.ts, 12/2 「작업물 · Outputs」) ----------
-import type { OutputInbox, OutputList, OutputOk, OutputOne, OutputStored } from '@rw/core/contract/outputs'
+import type { OutputDrawing, OutputInbox, OutputList, OutputOk, OutputOne, OutputStored } from '@rw/core/contract/outputs'
 import { enc, json, req, send } from './http'
 import { t } from '../i18n'
 
@@ -19,6 +19,8 @@ export function outputsApi(rid: string) {
     editText: (id: string, baseHash: string, text: string, note?: string) => req(`${base}/${enc(id)}/text`, send('PUT', { baseHash, text, ...(note && { note }) })).then((r) => json<OutputOne>(r)),
     /** 판 하나의 글 (없으면 지금 판) */
     text: (id: string, v?: number) => req(`${base}/${enc(id)}/file${v ? `?v=${v}` : ''}`).then(async (r) => { if (!r.ok) throw new Error(t(`파일을 읽지 못함 (${r.status})`, `Could not read the file (${r.status})`)); return r.text() }),
+    /** tikz를 그린다: text는 저장하기 전의 글, v는 앞 판 */
+    drawing: (id: string, of: { text?: string; v?: number } = {}) => req(`${base}/${enc(id)}/drawing`, send('POST', of)).then((r) => json<OutputDrawing>(r)),
     /** 삭제 (확인 창에서만) */
     remove: (id: string, baseHash: string) => req(`${base}/${enc(id)}`, send('DELETE', { baseHash })).then((r) => json<OutputOk>(r)),
     reveal: (id: string) => req(`${base}/${enc(id)}/reveal`, send('POST', {})).then((r) => json<OutputOk>(r)),

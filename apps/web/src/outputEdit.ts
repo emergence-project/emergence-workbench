@@ -24,6 +24,9 @@ export async function readNow(api: Api, id: string): Promise<Base> {
   return { hash: now.hash, text: await api.text(id) }
 }
 
+/** 판의 한 줄 (200자까지): 다음에 고치는 에이전트가 사용자가 무엇을 옮겼는지 안다 */
+export const movedNote = (names: string[]) => (names.length ? t(`끌어 옮김: ${names.join(' · ')}`, `Dragged: ${names.join(', ')}`).slice(0, 200) : undefined)
+
 /**
  * 새 판으로 저장한다. 그 사이 상태(확인함 · 보관)만 바뀌었으면 새 hash로 한 번 더 저장하고,
  * 글이 바뀌었으면 null을 돌려준다: 덮지 않는다
@@ -44,20 +47,24 @@ export interface OutputEdit {
   stale: boolean
   /** 편집을 새로 열거나 파일을 다시 읽을 때마다 바뀐다 (글 편집기의 key) */
   round: number
-  start(): void; change(text: string): void; save(): Promise<void>
+  start(): void; change(text: string): void
+  /** 그림에서 끌어 옮긴 것의 이름: 저장할 때 판에 한 줄로 적는다 */
+  moved(name: string): void
+  save(): Promise<void>
   /** 「보기」로. 저장하지 않은 것이 있으면 묻고, 그만두면 false */
   stop(): Promise<boolean>
   /** 내가 고친 것을 버리고 새 판을 읽는다 */
   reread(): Promise<void>
 }
 
-export function useOutputEdit(rid: string, o: OutputRow, note?: () => string | undefined): OutputEdit {
+export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
   const key = `${rid}/${o.id}`, api = outputsApi(rid), client = useQueryClient()
   const [d, setDraft] = useState<Draft | null>(() => drafts.get(key) ?? null)
   const [busy, setBusy] = useState(false)
   const [stale, setStale] = useState(false)
   const [round, setRound] = useState(0)
   const now = useRef(d)
+  const names = useRef(new Set<string>())
   const saving = useRef<Promise<void> | null>(null)
   const set = (next: Draft | null) => {
     now.current = next
@@ -77,8 +84,9 @@ export function useOutputEdit(rid: string, o: OutputRow, note?: () => string | u
     if (!cur || !isDirty() || stale) return
     setBusy(true)
     try {
-      const r = await saveEdit(api, o.id, cur.base, cur.text, note?.())
+      const r = await saveEdit(api, o.id, cur.base, cur.text, movedNote([...names.current]))
       if (!r) { setStale(true); return }
+      names.current.clear()
       // 저장하는 동안 더 고친 글은 그대로 두고, 그만큼이 저장하지 않은 것으로 남는다
       set({ base: r.base, text: now.current?.text ?? cur.text })
       await Promise.all([client.invalidateQueries({ queryKey: qk.outputs(rid) }), client.invalidateQueries({ queryKey: qk.outputsInbox })])
@@ -92,7 +100,7 @@ export function useOutputEdit(rid: string, o: OutputRow, note?: () => string | u
   }
   const stop = async () => {
     if (!(await discardable())) return false
-    set(null); setStale(false)
+    set(null); setStale(false); names.current.clear()
     return true
   }
   // 탭을 닫을 때 묻는다 (Workspace.tsx close → AutosaveGroup)
@@ -110,6 +118,7 @@ export function useOutputEdit(rid: string, o: OutputRow, note?: () => string | u
     on: !!d, text: d?.text ?? '', dirty, busy, stale, round,
     start: () => { if (!d && !busy) void open() },
     change: (text) => { if (now.current) set({ ...now.current, text }) },
+    moved: (name) => { names.current.add(name) },
     save, stop,
     reread: async () => { if (await discardable()) await open() },
   }

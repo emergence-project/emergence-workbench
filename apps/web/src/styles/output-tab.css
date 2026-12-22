@@ -45,3 +45,14 @@
 .ob-table.editing :is(th, td):hover { background: var(--bg-hover); }
 .ob-cell-input { position: absolute; z-index: 4; box-sizing: border-box; min-width: 80px; padding: 0 var(--sp-3); border: 2px solid var(--focus-line); border-radius: 0; background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; outline: none; }
 @media (max-width: 600px) { .text-edit.in-tab.split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
+
+/* tikz 편집의 그림 쪽 (TikzCanvas.tsx): 이름 붙인 자리의 손잡이. 폰에서는 끌지 않고 원본만 고친다 */
+.tikz-pv { flex-direction: column; gap: var(--sp-3); }
+.tikz-pic { position: relative; margin: auto; }
+.tikz-pic img { display: block; width: 100%; max-width: none; max-height: none; background: var(--paper); }
+.tikz-handle { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border: 2px solid var(--accent-plum); border-radius: 50%; background: color-mix(in srgb, var(--accent-plum) 10%, transparent); cursor: grab; touch-action: none; }
+.tikz-handle:is(:hover, .on) { background: color-mix(in srgb, var(--accent-plum) 45%, transparent); }
+.tikz-handle.on { cursor: grabbing; }
+.tikz-note { flex: none; margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .tikz-handle { display: none; } }
+.tikz-note.err { color: var(--danger); }

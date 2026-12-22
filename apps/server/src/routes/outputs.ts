@@ -8,6 +8,8 @@ import { parseBody, replies } from '../contract.js'
 import { git, GIT_TIMEOUT } from '../git.js'
 import { contentTypeOf, openWithSystem, revealInFinder } from '../materials.js'
 import { outputFrame, OUTPUT_FRAME_CSP } from '../outputFrame.js'
+import { outputDrawing } from '../outputDrawing.js'
+import { tikzSetupOf } from '../figures.js'
 import { addOutput, deleteOutput, editOutputText, listOutputs, outputFile, outputInbox, patchOutput, readOutput } from '../outputs.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
@@ -55,6 +57,14 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   app.put<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid/text', replies(C.OutputOne), async (req): Promise<C.OutputOne> => {
     const b = parseBody(C.OutputTextBody, req.body)
     return { output: editOutputText(wbOf(req.params.rid), req.params.oid, b, agentOf(req) === null, lib(req.params.rid)) }
+  })
+  /** tikz 작업물 그리기 (명세 122): { v?, text? }. text(저장하기 전의 글)는 사용자만. 파일은 바뀌지 않는다 */
+  app.post<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid/drawing', replies(C.OutputDrawing), async (req): Promise<C.OutputDrawing> => {
+    const b = parseBody(C.OutputDrawBody, req.body ?? {})
+    if (b.text !== undefined && agentOf(req) !== null) throw new WorkbenchError(403, t('저장하기 전의 글은 사용자의 화면에서만 그립니다', 'Only the user\'s screen draws unsaved text'))
+    const file = outputFile(wbOf(req.params.rid), req.params.oid, b.v)
+    if (!/\.tikz$/i.test(file)) throw new WorkbenchError(400, t('tikz 작업물만 이렇게 그립니다', 'Only tikz outputs are drawn this way'))
+    return outputDrawing(b.text ?? await fs.promises.readFile(file, 'utf8'), tikzSetupOf(ctx.registry))
   })
   /** 삭제 (사용자가 확인 창에서 누를 때만, 근거로 쓰이면 거절): { baseHash } */
   app.delete<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOk), async (req): Promise<C.OutputOk> => {

@@ -15,14 +15,16 @@ import type { Anchor } from './menuPlace'
 import type { ViewComments } from './ViewComments'
 import { circled } from './pictureMarks'
 import { cellsWhere, markSpot, textWhere, type CellRange, type Spot, type ViewComment } from './viewSpots'
+import { drawTikz } from './tikzDrawing'
+import { Banner } from './parts/Banner'
 import { Button } from './parts/Button'
 import { Empty, EmptyBox } from './parts/Empty'
 import type { MoreItem } from './parts/MoreMenu'
 
-export type OutputView = 'image' | 'pdf' | 'table' | 'markdown' | 'text' | 'html' | 'none'
+export type OutputView = 'image' | 'tikz' | 'pdf' | 'table' | 'markdown' | 'text' | 'html' | 'none'
 const VIEW: Record<string, OutputView> = {
   png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', svg: 'image',
-  pdf: 'pdf', csv: 'table', tsv: 'table', md: 'markdown', html: 'html', htm: 'html',
+  tikz: 'tikz', pdf: 'pdf', csv: 'table', tsv: 'table', md: 'markdown', html: 'html', htm: 'html',
   txt: 'text', tex: 'text', json: 'text', jsonl: 'text', bib: 'text', py: 'text', js: 'text', ts: 'text', log: 'text',
 }
 /** 형식(확장자)마다 그리는 법 */
@@ -50,6 +52,7 @@ export function OutputBody({ rid, o, v, zoom = 1, pick = NO_PICK, ask, more }: {
   if (view === 'pdf') return <PdfView url={file} highlight={NO_BOXES} onPick={() => undefined} remember={`output:${rid}/${o.id}`} ask={ask} more={more} />
   if (size > READ_MAX) return <NoPreview rid={rid} o={o} why={t(`파일이 커서(${bytes(size)}) 앱에서 미리 보지 않습니다.`, `The file is too large (${bytes(size)}) to preview in the app.`)} />
   if (view === 'html') return <WebPage src={outputsApi(rid).frameUrl(o.id, stampOf(o), v)} title={o.name} zoom={zoom} />
+  if (view === 'tikz') return <TikzBody rid={rid} o={o} v={v} zoom={zoom} pick={pick} />
   return <TextBody rid={rid} o={o} v={v} view={view} zoom={zoom} pick={pick} />
 }
 
@@ -61,14 +64,22 @@ function NoPreview({ rid, o, why }: { rid: string; o: OutputRow; why: string }) 
   </EmptyBox>
 }
 
+/** tikz: TeX로 그린 그림. 그리지 못하면 까닭을 알리고 원본 글을 보인다 */
+function TikzBody({ rid, o, v, zoom, pick }: { rid: string; o: OutputRow; v?: number; zoom: number; pick: BodyPick }) {
+  const q = useQuery({ queryKey: qk.outputDrawing(rid, o.id, v ? `v${v}` : stampOf(o)), queryFn: async () => drawTikz(await outputsApi(rid).drawing(o.id, v ? { v } : {})), retry: false, staleTime: Infinity })
+  if (q.data) return <Picture src={q.data.src} name={o.name} wide={false} size={q.data.width} zoom={zoom} pick={pick} />
+  if (!q.error) return <Empty center>{t('그리는 중…', 'Drawing…')}</Empty>
+  return <><Banner danger data-ui="작업물 그리기 실패"><span>{q.error.message}</span><Button sm onClick={() => void q.refetch()}>{t('다시 그리기', 'Draw again')}</Button></Banner><TextBody rid={rid} o={o} v={v} view="text" zoom={zoom} pick={pick} /></>
+}
+
 /** 그림: 확대는 폭으로 한다. 폭에 맞춘 크기(작은 그림은 원래 크기)의 몇 배 */
-function Picture({ src, name, wide, zoom, pick }: { src: string; name: string; wide: boolean; zoom: number; pick: BodyPick }) {
-  const [natural, setNatural] = useState(0)
+function Picture({ src, name, wide, size, zoom, pick }: { src: string; name: string; wide: boolean; /** 원래 폭(px)을 따로 알 때 */ size?: number; zoom: number; pick: BodyPick }) {
+  const [loaded, setLoaded] = useState(0), natural = size ?? loaded
   const width = wide ? `${zoom * 100}%` : natural ? `min(${zoom * 100}%, ${zoom * natural}px)` : undefined
   const marks = [...pick.kept.flatMap((c) => (c.spot?.mark ? [{ ...c.spot.mark, n: c.n }] : [])), ...(pick.now?.mark ? [{ ...pick.now.mark, n: Math.max(0, ...pick.kept.map((c) => c.n)) + 1 }] : [])]
   return <div className="ob-scroll ob-image">
     <div className="ob-media" style={{ width }}>
-      <img src={src} alt={name} draggable={false} onLoad={(e) => setNatural(e.currentTarget.naturalWidth)} />
+      <img src={src} alt={name} draggable={false} onLoad={(e) => setLoaded(e.currentTarget.naturalWidth)} />
       <MarkLayer marks={marks} on={pick.on} onAdd={(m, size, at) => pick.place(markSpot(m, size), at)} />
     </div>
   </div>

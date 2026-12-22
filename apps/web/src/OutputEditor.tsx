@@ -5,28 +5,30 @@ import { flash } from './flash'
 import type { OutputEdit } from './outputEdit'
 import { TableSheet, viewOf } from './OutputBody'
 import { setCell } from './outputTable'
+import { TikzCanvas } from './TikzCanvas'
 import { TextArea } from './TextEditDialog'
 import { t } from './i18n'
 import { Banner } from './parts/Banner'
 import { Button } from './parts/Button'
 
-export function OutputEditor({ o, e, zoom }: { o: OutputRow; e: OutputEdit; zoom: number }) {
+export function OutputEditor({ rid, o, e, zoom }: { rid: string; o: OutputRow; e: OutputEdit; zoom: number }) {
   return <>
     {e.stale && <Banner danger data-ui="작업물 새 판 알림">
       <span>{t('고치는 사이 새 버전이 생겨 저장하지 않았습니다. 고친 글은 그대로 있습니다.', 'A new version arrived while you were editing, so nothing was saved. Your edits are still here.')}</span>
       <Button sm onClick={() => void navigator.clipboard.writeText(e.text).then(() => flash(t('고친 글을 복사했습니다', 'Copied your text')), (x: Error) => flash(x.message, undefined, { error: true }))}>{t('고친 글 복사', 'Copy my text')}</Button>
       <Button sm onClick={() => void e.reread()}>{t('새 버전 읽기', 'Read the new version')}</Button>
     </Banner>}
-    {viewOf(o.ext) === 'table' ? <TableEditor key={e.round} o={o} e={e} zoom={zoom} /> : <SourceEditor key={e.round} o={o} e={e} />}
+    {viewOf(o.ext) === 'table' ? <TableEditor key={e.round} o={o} e={e} zoom={zoom} /> : <SourceEditor key={e.round} rid={rid} o={o} e={e} />}
   </>
 }
 
-function SourceEditor({ o, e }: { o: OutputRow; e: OutputEdit }) {
+function SourceEditor({ rid, o, e }: { rid: string; o: OutputRow; e: OutputEdit }) {
   // 처음 연 글로 편집기를 한 번만 만든다: 고칠 때마다 다시 만들면 커서와 되돌리기가 사라진다
   const [initial] = useState(e.text)
-  const svg = o.ext === 'svg'
-  return <div className={`text-edit in-tab${svg ? ' split' : ''}`}>
-    <TextArea ui="작업물 원본" ext={o.ext} initial={initial} onChange={e.change} onSave={() => void e.save()} />
+  const svg = o.ext === 'svg', tikz = o.ext === 'tikz'
+  return <div className={`text-edit in-tab${svg || tikz ? ' split' : ''}`}>
+    <TextArea ui="작업물 원본" ext={o.ext} initial={initial} value={e.text} onChange={e.change} onSave={() => void e.save()} />
+    {tikz && <TikzCanvas rid={rid} o={o} text={e.text} onMove={(name, next) => { e.moved(name); e.change(next) }} />}
     {svg && <div className="text-edit-pv" data-ui="작업물 원본 미리 보기"><img alt={o.name} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(e.text)}`} /></div>}
   </div>
 }

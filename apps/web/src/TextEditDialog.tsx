@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { EditorState } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands'
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
 import { stex } from '@codemirror/legacy-modes/mode/stex'
 import { xml } from '@codemirror/legacy-modes/mode/xml'
@@ -11,7 +11,7 @@ import { tags } from '@lezer/highlight'
 import { ConflictError } from './api/http'
 import { Dialog } from './parts/Dialog'
 import { Button } from './parts/Button'
-import { keepLineBreaks } from './lineBreaks'
+import { changedPart, keepLineBreaks } from './lineBreaks'
 import { t } from './i18n'
 
 export interface TextBase { text: string; hash: string }
@@ -32,7 +32,8 @@ const modeOf = (ext: string) => (ext === 'tex' || ext === 'tikz' ? [StreamLangua
   : ext === 'svg' ? [StreamLanguage.define(xml), syntaxHighlighting(style)] : [])
 
 /** 고칠 수 있는 글 칸 (줄 번호 · 되돌리기 · ⌘S 저장). 작업물 탭의 편집도 쓴다 */
-export function TextArea({ ui, ext, initial, onChange, onSave }: { ui: string; ext: string; initial: string; onChange(text: string): void; onSave(): void }) {
+export function TextArea({ ui, ext, initial, value, onChange, onSave }: { ui: string; ext: string; initial: string; /** 밖(그림에서 끌기)에서 바꾼 글. 편집기와 다르면 다른 곳만 바꿔 넣어 되돌리기가 이어진다 */ value?: string; onChange(text: string): void; onSave(): void }) {
+  const made = useRef<EditorView | null>(null)
   const host = useRef<HTMLDivElement>(null)
   const cb = useRef({ onChange, onSave })
   cb.current = { onChange, onSave }
@@ -48,9 +49,16 @@ export function TextArea({ ui, ext, initial, onChange, onSave }: { ui: string; e
         ],
       }),
     })
+    made.current = view
     view.focus()
-    return () => view.destroy()
+    return () => { made.current = null; view.destroy() }
   }, [ext, initial])
+  useEffect(() => {
+    const view = made.current
+    if (!view || value === undefined) return
+    const change = changedPart(view.state.doc.toString(), value.replace(/\r\n?/g, '\n'))
+    if (change) view.dispatch({ changes: change, selection: { anchor: change.from, head: change.from + change.insert.length }, scrollIntoView: true, annotations: isolateHistory.of('full') })
+  }, [value])
   return <div className="text-edit-code" data-ui={`${ui} 글`} ref={host} />
 }
 
