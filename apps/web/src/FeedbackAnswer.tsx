@@ -75,7 +75,7 @@ const PILL_DESC: Record<Opinion, string> = {
   논의: t('고치기 전에 시안 · 물음', 'mockup or question before any change'), 반려: t('결과가 틀렸다', 'the result is wrong'), 중단: t('여기서 멈추기', 'stop here'),
 }
 /** pill: 피드백 화면의 한 줄 입력란. 종류 고르기는 상자 안 왼쪽 아래 작은 알약(위로 열리는 메뉴), 아니면(크게 보기 · 폰) 상자 위 세그먼트 */
-/** marks: 크게 본 그림 옆이면 위치 찍기 (단추는 아래 줄, 칩은 글 칸 위, 보낼 때 찍은 위치를 글 끝에, PictureChat.tsx) */
+/** marks: 크게 본 그림 옆이면 그림에 모은 댓글 (칩은 글 칸 위, 보낼 때 위치와 말을 글 끝에, PictureChat.tsx) */
 /** start: 처음 골라 둘 의견 종류. 폰 카드의 「질문」으로 열면 「진행」이 골라져 있어, 물은 글이 진행으로 갔다 (12/22) */
 export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: FeedbackItem; focus?: boolean; start?: Opinion; prefix?: string; approve?: boolean; pill?: boolean; marks?: MarkKit }) {
   // 적던 답은 다른 항목 · 다른 화면을 보고 와도 남는다 (보내면 지움, 앱을 다시 열면 없음)
@@ -109,7 +109,7 @@ export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: 
   return (
     <ComposeBox value={text} onChange={setText} placeholder={pill ? t(`${PILL_NAME[choice]} · ${NEEDS_TEXT.includes(choice) ? '적어 주세요' : '덧붙일 말 (선택)'}`, `${PILL_NAME[choice]} · ${NEEDS_TEXT.includes(choice) ? 'write it here' : 'anything to add (optional)'}`) : hint}
       error={error} focus={focus} rows={pill ? 1 : undefined} chips={<MarkChips kit={marks} />}
-      start={pick || <>{approve && <ApproveButton e={e} inline />}{marks?.button}</>}
+      start={pick || (approve && <ApproveButton e={e} inline />)}
       send={{ onSend: send, disabled: busy || !canSend, tip: canSend ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write a reply to send') }}
       waiting={feedbackBucket(e) === '대기' ? (pill ? t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer') : t('관리자의 답을 기다립니다', 'Waiting for the maintainer to answer')) : undefined}
       lead={!pill && choices.length > 1 && (

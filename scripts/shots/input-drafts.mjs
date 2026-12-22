@@ -474,8 +474,8 @@ try {
     await delay(500)
     await page.goto(new URL(`#/agent/${id}`, base).href)
     assert.equal(await (await open()).inputValue(), '버튼을 왼쪽으로', 'The mockup instruction draft was lost after visiting another screen')
-    // 위치 찍기 (12/18 그림 + 대화): 켜고 그림 위를 끌면 ①이 그려지고 입력란에 「이름 ①」 붙임이 생긴다
-    await page.locator('[data-ui="위치 찍기"]').click()
+    // 그림에 댓글 (명세 122): 켜고 그림 위를 끌면 ①과 댓글 칸이 뜨고, 「모으기」는 옆 입력란에 말과 「이름 ①」 붙임을 넣는다
+    await page.locator('[data-ui="그림 크게 보기"] [data-ui="댓글"]').click()
     const layer = page.locator('[data-ui="찍은 위치"]')
     const r = await layer.boundingBox()
     await page.mouse.move(r.x + r.width * 0.2, r.y + r.height * 0.2)
@@ -483,7 +483,10 @@ try {
     await page.mouse.move(r.x + r.width * 0.5, r.y + r.height * 0.4, { steps: 4 })
     await page.mouse.up()
     await eventually(async () => (await layer.locator('.pc-mark.area').count()) === 1, 'Dragging on the picture did not mark an area')
-    await eventually(async () => (await page.locator('[data-ui="그림 대화"]').getByText('①').count()) >= 1, 'The marked area was not attached to the input')
+    await page.locator('[data-ui="댓글 칸"] textarea').fill('여기를 넓게')
+    await page.locator('[data-ui="댓글 모으기"]').click()
+    await eventually(async () => (await page.locator('[data-ui="그림 대화"] [data-ui="첨부 칩"]').getByText('①').count()) === 1, 'The marked area was not attached to the input')
+    assert.equal(await page.locator('[data-ui="그림 대화"] textarea').inputValue(), '버튼을 왼쪽으로\n\n① 여기를 넓게', 'The collected comment did not join the draft')
   })
   // 피드백 시안도 같은 그림 + 대화 (12/18 PR2): 위치를 찍고 논의를 보내면 글 끝에 그 위치가 붙는다
   await caseOf('feedback-mockup-mark-sends-position', async (page) => {
@@ -491,15 +494,28 @@ try {
     await page.goto(new URL('#/feedback', base).href)
     await page.locator('[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]').first().click()
     await page.locator('[data-ui="피드백 시안"] .ac-mockup-pic').first().click()
-    await page.locator('[data-ui="위치 찍기"]').click()
+    await page.locator('[data-ui="그림 크게 보기"] [data-ui="댓글"]').click()
     const layer = page.locator('[data-ui="찍은 위치"]')
     const r = await layer.boundingBox()
     await page.mouse.click(r.x + r.width * 0.5, r.y + r.height * 0.25)
+    await page.locator('[data-ui="댓글 칸"] textarea').fill('제목이 작다')
+    await page.locator('[data-ui="댓글 모으기"]').click()
     await eventually(async () => (await page.locator('[data-ui="찍은 위치 칩"]').getByText('①').count()) === 1, 'The marked point did not show as a chip')
     await page.locator('[data-ui="시안 결정"] textarea').fill('여기를 크게')
     await page.locator('button[data-ui="시안 논의"]').click()
     await eventually(() => sent.length > 0, 'Sending the discussion did not write')
-    assert.match(sent[0].body.note, /여기를 크게\n\n- .+ ①: point at x 50%, y 25%/, 'The sent discussion did not carry the marked position')
+    assert.match(sent[0].body.note, /여기를 크게\n\n- .+ ①: point at x 50%, y 25%.* — 제목이 작다/, 'The sent discussion did not carry the marked position')
+    // 댓글 칸에서 바로 보내도 논의로만 간다: 시안으로 진행하지 않는다
+    await page.locator('[data-ui="그림 크게 보기"] [data-ui="닫기"], [data-ui="그림 크게 보기"] [aria-label="닫기"]').first().click()
+    await page.locator('[data-ui="피드백 시안"] .ac-mockup-pic').first().click()
+    await page.locator('[data-ui="그림 크게 보기"] [data-ui="댓글"]').click()
+    const again = await layer.boundingBox()
+    await page.mouse.click(again.x + again.width * 0.25, again.y + again.height * 0.5)
+    await page.locator('[data-ui="댓글 칸"] textarea').fill('왼쪽을 비워')
+    await page.locator('[data-ui="댓글 보내기"]').click()
+    await eventually(() => sent.length > 1, 'Sending the comment did not write')
+    assert.equal(sent[1].body.verdict, sent[0].body.verdict, 'A comment on a mockup must go as a discussion')
+    assert.match(sent[1].body.note, /왼쪽을 비워\n\n- .+ ①: point at x 25%, y 50%/, 'The sent comment did not carry its place')
   })
   // 피드백 카드 (12/1 「올리기 전에 그 대화에서 카드로 묻기」): 「수정하기」로 고치던 글은 다른 화면에 다녀와도 남고, 남아 있는 동안 저절로 하는 새로 고침을 미루며,
   // 「올리기」는 고친 유형 · 위치 · 본문 그대로 보낸다. 카드를 여는 것만으로는 피드백에 아무것도 생기지 않는다

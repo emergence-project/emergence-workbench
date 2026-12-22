@@ -67,12 +67,11 @@ export { AGENT_OPEN, sendToAgent } from './ChatChips'
 export { CENTRAL_PAGE } from './CentralChat'
 
 /** 대화 하나: 머리, 주고받은 줄, 입력란 위의 할 일 · 다음에 보냄, 입력란 (auto = 지금 보는 노트) */
-export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, lead, fillIn, onSent, at }: {
+export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at }: {
   id: string
   auto?: Attach
   head?: boolean
-  /** 그림 + 대화(PictureChat): 입력란 아래 줄 ＋ 다음 단추(위치 찍기) · 바깥에서 붙일 것(찍은 위치) · 보낸 뒤 · 처음 맞출 줄(data-pic 값) */
-  lead?: ReactNode
+  /** 그림 + 대화(PictureChat): 바깥에서 붙일 것(모은 댓글) · 보낸 뒤 · 처음 맞출 줄(data-pic 값) */
   fillIn?: Fill
   onSent?(): void
   at?: string
@@ -206,7 +205,7 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
         <AskDock chat={chat} onError={setFail} />
         <QueuedBar chat={chat} onEdit={(f) => setFill({ ...f, n: Date.now() })} onError={setFail} />
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
-        <Composer rid={chat.rid} keep={chat.id} auto={auto} lead={lead} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
+        <Composer rid={chat.rid} keep={chat.id} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
           placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
       </div>}

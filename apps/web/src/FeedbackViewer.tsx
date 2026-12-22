@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { type FeedbackItem } from './api'
+import { api, type FeedbackItem } from './api'
 import type { GalleryPicture } from './PictureGallery'
 import { PictureTalk } from './PictureChat'
 import type { MarkKit } from './MarkChips'
 import { Decide, MockupThread, MockupThumbs, groupMockups, mockupUrl, threadCount } from './FeedbackMockups'
-import { Compose, answerable } from './FeedbackAnswer'
+import { Compose, answerable, askOpinion } from './FeedbackAnswer'
+import { feedbackBucket } from './feedbackBuckets'
+import { marksSuffix } from './pictureMarks'
+import type { CommentTo } from './ViewComments'
 import { latestReply } from './feedbackThread'
 import { t } from './i18n'
 
@@ -35,24 +38,38 @@ function mockupPictures(paths?: string[]): Shown[] {
   }))
 }
 
+/** 그림에 단 댓글이 가는 의견: 진행 · 승인으로는 가지 않는다 */
+export const commentAs = (e: FeedbackItem, kind?: Shown['kind']): '코멘트' | '논의' => (kind === 'mockup' && answerable(e)) || askOpinion(e) !== '코멘트' ? '논의' : '코멘트'
+
 /**
  * 크게 본 창: live면 답 칸까지 (지금 처리의 그림), 아니면 대화만.
- * 12/18부터 에이전트 대화와 같은 그림 + 대화(PictureTalk): 답 칸에서 「위치 찍기」로 그림 위 점 · 영역을 찍으면 보낼 글 끝에 그 위치가 붙는다
+ * 12/18부터 에이전트 대화와 같은 그림 + 대화(PictureTalk): 막대의 「댓글」로 그림 위 점 · 영역을 고르면 이 피드백의 대화로 바로 보내거나 답 칸에 모은다.
+ * 댓글은 승인 · 진행이 아니다: 시안이면 「논의」, 전후 그림이면 「질문」(질문을 못 받는 때는 「논의」)으로 간다 (명세 122)
  */
 function Viewer({ e, shown, start, live, onClose }: { e: FeedbackItem; shown: Shown[]; start: number; live: boolean; onClose(): void }) {
+  const kindOf = (p: GalleryPicture) => shown.find((x) => x.src === p.src)?.kind
+  const prefixOf = (p: GalleryPicture) => kindOf(p) === 'mockup' ? `${t('시안', 'Mockup')} ${p.alt}:` : kindOf(p) === 'after' ? t('후 그림:', 'After picture:') : t('전 그림:', 'Before picture:')
+  const to = (p: GalleryPicture): CommentTo => ({
+    name: t('이 피드백', 'this feedback'),
+    send: async (m) => {
+      const said = `${prefixOf(p)} ${m.text}${marksSuffix(m.attach ?? [])}`
+      const as = commentAs(e, kindOf(p))
+      await (as === '코멘트' ? api.commentFeedback(e.key, said) : api.reviewFeedback(e.key, as, said))
+    },
+  })
+  // 에이전트의 답을 기다리는 동안에는 입력란도 댓글도 없다
+  const takes = live && feedbackBucket(e) !== '대기'
   const side = (p: GalleryPicture, kit: MarkKit) => {
-    const s = shown.find((x) => x.src === p.src)
-    const prefix = s?.kind === 'mockup' ? `${t('시안', 'Mockup')} ${p.alt}:` : s?.kind === 'after' ? t('후 그림:', 'After picture:') : t('전 그림:', 'Before picture:')
     return (
       <div key={p.src} className="fbp-viewer-side" data-ui="크게 보기 대화">
         <MockupThread e={e} />
-        {live && (s?.kind === 'mockup' && answerable(e)
+        {live && (kindOf(p) === 'mockup' && answerable(e)
           ? <Decide e={e} name={p.alt} marks={kit} />
-          : <Compose e={e} prefix={prefix} approve marks={kit} />)}
+          : <Compose e={e} prefix={prefixOf(p)} approve marks={kit} />)}
       </div>
     )
   }
-  return <PictureTalk pictures={shown} start={start} onClose={onClose} side={side} fold={{ count: threadCount(e) }} />
+  return <PictureTalk pictures={shown} start={start} onClose={onClose} side={side} to={takes ? to : undefined} fold={{ count: threadCount(e) }} />
 }
 
 /** 한 처리의 전후 그림 [전, 후] 작은 그림 */

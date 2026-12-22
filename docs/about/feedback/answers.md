@@ -30,7 +30,7 @@ code:
 - 전후 그림과 시안은 한 창에서 봅니다(11/23). 그 창에는 늘 그 항목의 원문과 주고받은 대화가 함께 있어, 이력을 읽으며 답합니다. 대화를 접은 상태는 다음에 열 때도 그대로입니다.
   - 전후 그림을 보며 답하면 진행 · 질문 · 논의 · 재처리(맞으면 승인)을 고르고, 보낸 글 앞에 「후 그림:」이 붙습니다.
   - 결정을 기다리는 답의 시안을 보며 답하면 글칸에 적어 ↑로 「논의」를 보내거나, 아래 「이 시안으로 진행」을 누릅니다. 보낸 글 앞에 시안 이름이 붙습니다.
-  - 이 창은 에이전트 대화와 같은 그림 + 대화 부품입니다(12/18). 답 칸의 「위치 찍기」를 켜고 그림을 누르면 점, 끌면 영역이 ①②로 찍혀 글칸 위에 칩으로 붙고, 보낸 글 끝에 그 위치(그림 대비 % · 픽셀)가 한 줄씩 붙습니다.
+  - 이 창은 에이전트 대화와 같은 그림 + 대화 부품입니다(12/18). 그림 위 알약 막대의 「댓글」(12/22)을 켜고 그림을 누르면 점, 끌면 영역 옆에 댓글 칸이 열립니다. 「모으기」는 ①②로 글칸 위에 칩으로 붙이고, 보낸 글 끝에 그 위치(그림 대비 % · 픽셀)와 말이 한 줄씩 붙습니다. 「보내기」는 바로 보냅니다: 시안이면 「논의」, 전후 그림이면 「질문」이고, 승인이나 진행으로는 가지 않습니다. 에이전트의 답을 기다리는 동안과 지난 처리의 그림에는 「댓글」이 없습니다.
 - 쓰지 않을 시안은 에이전트에게 빼 달라고 하면 그 항목의 답에서 뺍니다(11/24). 원문 · 사용자의 답 · 코멘트와 전후 그림은 그대로입니다.
 - 승인 · 진행 · 재처리는 뜻이 다릅니다(11/9 · 11/10). 재처리는 기록에 반려로 남습니다.
   - 승인은 지금 결과로 끝내는 것이라 결과를 알린 답(수정 완료 · 답변 · 거절 · 나중에)에만 있고, 에이전트가 더 할 일은 없습니다.
@@ -83,7 +83,7 @@ code:
 - Before/after pictures and mockups open in one window (11/23). That window always shows the item's original text and conversation, so the user answers while reading the history. Folding the conversation stays the next time they open it.
   - When the user answers while viewing before/after pictures, they pick Proceed, Ask, Discuss or Revise (Approve when it fits), and "After picture:" goes in front of what they send.
   - When the user answers while viewing a mockup on an answer that waits for their call, they type in the box and send "Discuss" with ↑, or press "Go ahead with this mockup" below. The mockup's name goes in front of what they send.
-  - This view is the same picture + conversation part as agent conversations (12/18). Turn on "Mark a spot" in the reply box and click the picture for a point or drag for an area: it is numbered ①②, shows as a chip above the box, and its position (% and pixels of the picture) is added as a line at the end of the sent text.
+  - This view is the same picture + conversation part as agent conversations (12/18). Turn on "Ask" in the pill bar above the picture (12/22), then click the picture for a point or drag for an area, and an input opens beside it. "Collect" adds it as a numbered chip above the reply box, and its position (% and pixels of the picture) and words go as a line at the end of the sent text. "Send" sends it right away: as "Discuss" for a mockup and "Ask" for a before/after picture, never as an approval or a go-ahead. There is no "Ask" while the agent's answer is pending or on pictures of past handling.
 - Mockups the user will not use are taken off that item's answers when they ask the agent (11/24). The original text, the user's answers, comments and the before/after pictures stay.
 - Approve, Proceed and Revise mean different things (11/9, 11/10).
   - Approve closes the item with the current result, so it appears only on answers that report a result (Fixed, Answered, Declined, Later) and leaves the agent nothing more to do.

@@ -16,8 +16,11 @@ import { COMMENTS_MAX, commentMessage, nextN, readKept, writeKept, type CommentF
 /** 댓글을 받는 곳. name = 「대화 이름」 또는 「새 대화」 */
 export interface CommentTo { name: string; send(m: Pick<ChatMessageBody, 'text' | 'attach'>): Promise<void> }
 
+/** 옆에 입력란이 있는 창: 「모으기」가 그 입력란에 붙인다. list = 이미 붙인 것 (번호를 잇는다) */
+export interface CommentInto { list: readonly ViewComment[]; add(c: ViewComment): void }
+
 export interface ViewComments {
-  on: boolean; kept: ViewComment[]; note: string; busy: boolean; to: CommentTo
+  on: boolean; kept: ViewComment[]; full: boolean; note: string; busy: boolean; to: CommentTo
   /** 열린 댓글 칸. spot이 없으면 전체에 대한 말 */
   open: { at: Anchor; spot?: Spot } | null
   pill: PillComment
@@ -27,16 +30,19 @@ export interface ViewComments {
 }
 
 /**
- * keep: 이 브라우저에 남길 이름(파일마다 하나). whole: 한 부분을 고를 수 없는 형식(웹 쪽)이라 전체에 대한 말만 받는다
+ * 모은 댓글이 가는 곳은 하나: keep이면 이 브라우저(파일마다 이름 하나)에 남겨 다음 「보내기」에 함께 가고,
+ * into면 옆에 있는 입력란에 붙어 그 입력란의 보내기로 간다(그림 + 대화). whole: 한 부분을 고를 수 없는 형식(웹 쪽)이라 전체에 대한 말만 받는다
  */
-export function useViewComments({ keep: key, file, to, whole = false }: { keep: string; file: CommentFile; to: CommentTo; whole?: boolean }): ViewComments {
+export function useViewComments({ keep: key, into, file, to, whole = false }: { keep?: string; into?: CommentInto; file: CommentFile; to: CommentTo; whole?: boolean }): ViewComments {
   const [on, setOn] = useState(false)
-  const [kept, setKept] = useState(() => readKept(key))
+  const [kept, setKept] = useState(() => (key ? readKept(key) : []))
   const [note, setNote] = useState('')
   const [open, setOpen] = useState<ViewComments['open']>(null)
   const [busy, setBusy] = useState(false)
-  const save = (list: ViewComment[]) => { setKept(list); writeKept(key, list) }
-  const typed = (): ViewComment[] => (note.trim() ? [{ n: nextN(kept), note: note.trim(), ...(open?.spot && { spot: open.spot }) }] : [])
+  const save = (list: ViewComment[]) => { setKept(list); if (key) writeKept(key, list) }
+  const collected = into?.list ?? kept
+  const full = collected.length >= COMMENTS_MAX - 1
+  const typed = (): ViewComment[] => (note.trim() ? [{ n: nextN(collected), note: note.trim(), ...(open?.spot && { spot: open.spot }) }] : [])
   const close = () => setOpen(null)
   const toggle = (el: Element) => {
     if (on) { setOn(false); close(); return }
@@ -52,13 +58,13 @@ export function useViewComments({ keep: key, file, to, whole = false }: { keep: 
     return () => document.removeEventListener('keydown', key)
   }, [idle])
   return {
-    on, kept, note, busy, to, open, setNote, close,
+    on, kept, full, note, busy, to, open, setNote, close,
     pill: {
-      on, count: kept.length, onToggle: toggle,
+      on, count: collected.length, onToggle: toggle,
       tip: on ? t('댓글 끄기', 'Stop asking') : whole ? t('에이전트에게 말하기', 'Tell the agent') : t('고칠 곳을 골라 에이전트에게 말하기', 'Pick a place and tell the agent'),
     },
     place: (spot, at) => setOpen({ spot, at }),
-    keep: () => { const add = typed(); if (add.length && kept.length < COMMENTS_MAX - 1) { save([...kept, ...add]); setNote(''); close() } },
+    keep: () => { const add = typed(); if (!add.length || full) return; if (into) into.add(add[0]!); else save([...kept, ...add]); setNote(''); close() },
     drop: (n) => save(kept.filter((c) => c.n !== n)),
     send: async () => {
       const list = [...kept, ...typed()]
@@ -90,7 +96,7 @@ export function CommentBox({ c }: { c: ViewComments }) {
         onChange={(e) => c.setNote(e.target.value)} onSend={() => void c.send()} />
       <div className="view-comment-foot">
         <span className="muted" title={c.to.name}>{t(`${c.to.name}에 보냄`, `To ${c.to.name}`)}</span>
-        <Button sm type="button" data-ui="댓글 모으기" disabled={!c.note.trim() || c.busy || c.kept.length >= COMMENTS_MAX - 1} data-tip={t('붙여 두고 다음 곳을 고릅니다', 'Keep it and pick the next place')} onClick={c.keep}>{t('모으기', 'Collect')}</Button>
+        <Button sm type="button" data-ui="댓글 모으기" disabled={!c.note.trim() || c.busy || c.full} data-tip={t('붙여 두고 다음 곳을 고릅니다', 'Keep it and pick the next place')} onClick={c.keep}>{t('모으기', 'Collect')}</Button>
         <Button sm primary type="button" data-ui="댓글 보내기" disabled={!n || c.busy} onClick={() => void c.send()}>{n > 1 ? t(`${n}개 보내기`, `Send ${n}`) : t('보내기', 'Send')}</Button>
       </div>
     </Popover>

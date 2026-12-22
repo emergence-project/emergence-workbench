@@ -95,7 +95,7 @@ export function MockupThread({ e }: { e: FeedbackItem }) {
 
 /**
  * 크게 본 시안 옆 대화 아래 (12/18 그림 + 대화 시안 2): 글칸은 늘 열려 있고 ↑로 보내면 「논의」, 아래 「이 시안으로 진행」은 바로 보낸다.
- * 보낸 글 앞에 시안 이름, 끝에 찍은 위치(marks)가 붙는다
+ * 보낸 글 앞에 시안 이름, 끝에 그림에 모은 댓글(marks)이 붙는다
  */
 export function Decide({ e, name, marks }: { e: FeedbackItem; name: string; marks?: MarkKit }) {
   const [text, setText] = useState('')
@@ -121,7 +121,6 @@ export function Decide({ e, name, marks }: { e: FeedbackItem; name: string; mark
             onText={setText} onSend={() => send('논의')} />
         </div>
         <div className="fbp-mockup-decide-row">
-          {marks?.button}
           {error && <span className="error-text">{error}</span>}
           <button type="button" className="ac-send" data-ui="시안 논의" disabled={busy || (!text.trim() && !marked)} data-tip={t('논의 보내기 (⌘↵)', 'Send discussion (⌘↵)')} aria-label={t('논의 보내기', 'Send discussion')} onClick={() => send('논의')}>{Icon.up}</button>
         </div>
