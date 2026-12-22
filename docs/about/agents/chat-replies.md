@@ -74,8 +74,8 @@ code:
 - **글 속 링크를 갈 곳의 색 가족 칩으로 한다: 소통 보라 · 연구 글 초록 · 일 호박 · 그 밖 무채색, 앱 밖은 파랑 밑줄.** (2026-12-22)
   - 까닭: 링크가 갈 곳을 색으로 바로 읽고, 웹 링크와 앱 안 링크를 가른다. 「비슷한 기능은 비슷한 색」 「외부 웹 링크들은 비슷한 색」 「가에서 구분이 더 확실해야」
   - 다시 볼 때: 칩 색이 상태 색(연결 초록 · 주의 노랑)과 헷갈린다는 말이 나올 때.
-  - 바꾼 것: 12/2 결정 「답 · 기록 글 속 링크를 코드 글씨 대신 갈 곳 기호와 밑줄 글로 한다」(#989). 기호는 그대로 두고 밑줄 글을 색 칩으로 바꿈
   - 출처: 사용자 결정(12/22 시안 카드에서 가′ 「가족마다 한 색」을 고름)
+  - 바꾼 것: 12/2 결정 「답 · 기록 글 속 링크를 코드 글씨 대신 갈 곳 기호와 밑줄 글로 한다」(#989). 기호는 그대로 두고 밑줄 글을 색 칩으로 바꿈
 
 <!-- en -->
 - **One answer per turn** (12/2): when a turn ends, all text after the last tool is gathered in one card. The card always has Copy (the card's Markdown source, on a phone too) and "End of this turn · time · context". Short text written between earlier tools folds into the Process line as "Interim notes", and the process summary gets "Interim notes n". Text of a turn still running shows as it is written and is gathered when the turn ends.
@@ -127,5 +127,5 @@ code:
 - **Links in text become color-family chips for where they go: talk violet, research writing green, work amber, others neutral; links that leave the app are blue underlined.** (2026-12-22)
   - Why: color tells at once where a link goes, and web links stand apart from in-app links: "similar features in similar colors", "external web links in a similar color", "A should separate more clearly".
   - Revisit when: someone finds the chip colors confused with status colors (connected green, caution yellow).
-  - Replaces: the 12/2 decision "Links in answers and records show a mark of where they go and underlined text instead of code type" (#989). The marks stay; underlined text becomes color chips
   - Source: user decision (12/22, picked A′ "one color per family" on the mockup card)
+  - Replaces: the 12/2 decision "Links in answers and records show a mark of where they go and underlined text instead of code type" (#989). The marks stay; underlined text becomes color chips
