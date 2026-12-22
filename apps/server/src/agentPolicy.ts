@@ -10,7 +10,7 @@ import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, wr
 import { appTreeGit } from './agentAppTree.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
-import { placer } from './agentPlaces.js'
+import { placer, writePlace } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical } from './critical.js'
 import { boxedBash, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
@@ -223,15 +223,16 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
   const readOnly: Verdict = { kind: 'deny', reason: t('읽기만 하는 대화라 고치지 않습니다', 'This conversation is read-only'), message: 'This conversation is read-only: do not change files. Tell the user what you would change instead.' }
   const notYet: Verdict = { kind: 'deny', reason: t('계획을 승인하기 전이라 고치지 않습니다', 'Not changed before the plan is approved'), message: `Plan first: do not change anything yet. Call ${PLAN_TOOL} with the plan; the user approves it in the app, then you can make the changes.` }
   if ((FILE_WRITE_TOOLS as readonly string[]).includes(tool)) {
-    const p = pathOf(input)
-    const abs = p ? path.resolve(ctx.repo, p) : ''
-    const rel = abs && isInside(ctx.repo, abs) ? posix(path.relative(ctx.repo, abs)) : ''
     if (ctx.write === 'read') return readOnly
     if (gated) return notYet
-    if (!rel || rel === '.git' || rel.startsWith('.git/')) {
-      return { kind: 'deny', reason: t(`작업 폴더 밖이라 고치지 않습니다: ${p}`, `Outside the work folder: ${p}`), message: `${p} is outside this conversation's work folder (${ctx.repo}). Change files only inside it.` }
+    // 적힌 글자가 아니라 실제로 써질 자리로 본다 (할 일 103): 링크 · 대소문자 · 하위 .git
+    const at = writePlace(ctx.repo, [str(input.file_path), str(input.notebook_path), str(input.path)])
+    if (!at) {
+      const p = pathOf(input)
+      return { kind: 'deny', reason: t(`작업 폴더 밖이거나 git 내부라 고치지 않습니다: ${p}`, `Outside the work folder or inside git's own folder: ${p}`), message: `${p} is outside this conversation's work folder (${ctx.repo}) once links are followed, or inside a .git folder. Change files only inside the work folder, and never git's own files.` }
     }
-    const other = ctx.claimedBy(rel)
+    const rel = at.file
+    const other = at.all.map((f) => ctx.claimedBy(f)).find(Boolean)
     if (other) {
       return {
         kind: 'deny',
@@ -239,7 +240,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
         message: `Another app conversation ("${other}") has changed ${rel} and its pull request is not merged yet. Do not change this file now: finish without it, or tell the user that it has to wait until that pull request merges.`,
       }
     }
-    return protectedAsk(ctx, rel) ?? (ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${rel}`, `Edit file: ${rel}`), key: `edit:${rel}`, label: t(`파일 고치기 · ${rel}`, `Edit file · ${rel}`), claim: rel } : { kind: 'allow', claim: rel })
+    return protectedAsk(ctx, at) ?? (ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${rel}`, `Edit file: ${rel}`), key: `edit:${rel}`, label: t(`파일 고치기 · ${rel}`, `Edit file · ${rel}`), claim: rel } : { kind: 'allow', claim: rel })
   }
   if (tool === 'Bash') {
     const cmd = str(input.command)

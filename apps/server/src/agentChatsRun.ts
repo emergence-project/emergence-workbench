@@ -171,9 +171,9 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (!c.claims.includes(file)) c.claims.push(file)
         if (!c.changed.includes(file)) c.changed.push(file)
       }
-      const edited = (tool: string, input: Record<string, unknown>) => {
+      const edited = (tool: string, input: Record<string, unknown>, at?: string) => {
         if (app && (FILE_WRITE_TOOLS as readonly string[]).includes(tool)) {
-          const file = posix(path.relative(p.repo, path.resolve(p.repo, pathOf(input))))
+          const file = at ?? posix(path.relative(p.repo, path.resolve(p.repo, pathOf(input)))) // 잡은 이름과 같게 (다시 켠 뒤 changed 를 이 줄에서 되찾는다)
           const e = fileEditOf(tool, input)
           // 앞뒤 글을 모르는 고침(Codex의 패치 등)은 차례 끝의 git diff로 보인다
           if (e.added || e.removed) { touched.add(file); this.push(c, { kind: 'edit', at: now(), file, ...e }) }
@@ -202,7 +202,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         // 새 카드를 띄우면 앞 카드의 허락은 버린다: 이 카드에서 거절하면 허락이 남지 않는다. 다시 켜기 전의 허락도 이 호출에는 쓰지 않고 버린다 (12/1 독립 검토)
         if (risky) { delete c.riskOk; if (c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed }
         if (v.kind === 'allow') {
-          if (v.claim) { claim(v.claim); edited(tool, input) }
+          if (v.claim) { claim(v.claim); edited(tool, input, v.claim) }
           return { allow: true }
         }
         if (v.kind === 'deny') {
@@ -210,7 +210,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
           return { allow: false, message: v.message }
         }
         // 허락한 일: 잡기 · 고친 파일. 우회는 돌릴 때마다 대화에 남긴다 (언제 · 어느 대화 · 무슨 명령)
-        const ran = (how: 'once' | 'always') => { claim(v.claim); edited(tool, input); if (v.bypass !== undefined) this.push(c, { kind: 'bypass', at: now(), command: v.bypass, how }) }
+        const ran = (how: 'once' | 'always') => { claim(v.claim); edited(tool, input, v.claim); if (v.bypass !== undefined) this.push(c, { kind: 'bypass', at: now(), command: v.bypass, how }) }
         // 되돌릴 수 없는 일이면 사용자가 문장을 쳐서 허락한다 (12/9 할 일 31, critical.ts heavyOf): 묻는 판정은 그대로이고 카드에 대상만 붙인다. 옛 「늘」로도 지나가지 않는다
         const heavy = heavyOf({ tool: tool.replace(MCP, ''), summary: v.summary, does: v.does, plan: v.plan, cmd: typeof input.command === 'string' ? input.command : undefined, unread: v.key.startsWith('unread:') })
         if (!heavy && c.alwaysKeys?.some((a) => a.key === v.key)) {
