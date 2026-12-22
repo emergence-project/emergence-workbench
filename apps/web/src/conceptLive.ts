@@ -107,8 +107,8 @@ function build(state: EditorState): DecorationSet {
     const images: { from: number; to: number; html: string }[] = []
     tree.iterate({ enter: (n) => {
       if (n.name !== 'Image') return
-      const m = /^!\[([^]*)\]\(([^()\s]+)\)$/.exec(text.slice(n.from, n.to))
-      if (m) images.push({ from: n.from, to: n.to, html: renderNoteFigure({ n: '', caption: m[1]!, file: m[2]! }, options, note?.asset, true) })
+      const m = /^!\[([^]*)\]\((?:<([^<>\n]+)>|([^()\s]+))\)$/.exec(text.slice(n.from, n.to))
+      if (m) images.push({ from: n.from, to: n.to, html: renderNoteFigure({ n: '', caption: m[1]!, file: (m[2] ?? m[3])! }, options, note?.asset, true) })
       return false
     } })
     for (const m of text.matchAll(/!\[\[[^\]\n]+\]\]/g)) {

@@ -30,6 +30,8 @@ export interface RenderOptions {
   figure?(name: string): { url: string; pdf: boolean; id?: string } | undefined
   /** 저장소 파일 미리 보기: 글에 적힌 그림 경로(![설명](경로) · ![[경로]])의 주소. 없으면(저장소 밖) 이름만 보인다. 주면 그림만 있는 문단은 설명을 단 그림이 된다 */
   image?(src: string): string | undefined
+  /** 연구노트: 그림 문단이 아닌 ![설명](경로)(문장 속 그림 · 이름에 빈칸이 있는 그림)의 주소. ![[이름]]은 바꾸지 않는다 */
+  picture?(src: string): string | undefined
   /** 있는 작업물의 이름 (연구노트). 주면 글 속 작업물 경로를 이름 칩으로 그린다 (outputMention.ts) */
   output?(id: string): string | undefined
 }
@@ -102,7 +104,7 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
 
   // 증명은 접어 둔다 (10/4 17:09): "**증명.**"·"*Proof.*"로 시작하는 문단부터 □·∎로 끝나는 문단(또는 다음 제목 앞)까지
   const tokens = md.parse(text, {})
-  drawImages(tokens, opts.image, (s) => { for (let i = 0; i < 3; i++) s = s.replace(/\u0001(\d+)\u0001/g, (_, n: string) => plains[Number(n)] ?? ''); return s })
+  drawImages(tokens, opts, (s) => { for (let i = 0; i < 3; i++) s = s.replace(/\u0001(\d+)\u0001/g, (_, n: string) => plains[Number(n)] ?? ''); return s })
   foldProofs(tokens, (s) => s.replace(/\u0001(\d+)\u0001/g, (_, n: string) => slots[Number(n)] ?? ''))
   let html = md.renderer.render(tokens, md.options, {})
   // 콜아웃: <blockquote><p>[!type] 제목<br> …  또는  <blockquote><p>[!type] 제목</p>
@@ -121,11 +123,11 @@ const decoded = (url: string) => { try { return decodeURIComponent(url) } catch 
  * ![설명](경로)를 그린다. markdown-it의 alt는 설명 속 자리표시를 그대로 두어, 되돌린 수식의 HTML이 속성을 깨뜨렸다 (12/15 피드백 21:41).
  * plain: 자리표시를 태그 없는 글로. image를 주면 주소를 그것으로 바꾸고, 그림만 있는 문단은 노트의 그림(figure.md-fig)처럼 설명을 아래에 단다.
  */
-function drawImages(tokens: Token[], image: RenderOptions['image'], plain: (s: string) => string): void {
+function drawImages(tokens: Token[], { image, picture }: Pick<RenderOptions, 'image' | 'picture'>, plain: (s: string) => string): void {
   const draw = (img: Token) => {
     const src = String(img.attrGet('src') ?? ''), title = img.attrGet('title')
     const caption = md.renderInline(img.content.replace(/\s*\\label\{[^{}]*\}/g, ''))
-    const url = image && /\.pdf$/i.test(src) ? undefined : image ? image(src) : src
+    const url = image && /\.pdf$/i.test(src) ? undefined : image ? image(src) : picture?.(decoded(src)) ?? src
     // renderInline이 이미 &lt; · &quot;로 바꾼 글이라 태그만 떼고, 자리표시의 글만 따로 바꾼다
     const alt = caption.replace(/<[^>]*>/g, '').replace(/\u0001\d+\u0001/g, (m) => esc(plain(m)))
     return { caption, html: url === undefined ? missing(decoded(src)) : `<img src="${esc(url)}" alt="${alt}"${title ? ` title="${esc(plain(title))}"` : ''}>` }

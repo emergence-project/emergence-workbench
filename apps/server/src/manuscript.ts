@@ -192,15 +192,19 @@ function partOf(wb: Workbench, file: string): { abs: string; key: string } {
 }
 const partFile = (wb: Workbench, file: string) => partOf(wb, file).abs
 
-/** Markdown 노트가 부르는 그림 (노트 폴더 안의 그림·PDF만). 읽기 화면의 ![](파일)이 쓴다 */
+/**
+ * Markdown 노트가 부르는 그림 (노트 폴더 안의 그림·PDF만). 읽기 화면의 ![](파일)이 쓴다.
+ * outputs(작업물 폴더)를 주면 노트에 적은 작업물 그림 ../../outputs/<작업물>/<파일>도 내준다. 그 아래 폴더(앞 판 .versions/)는 아니다
+ */
 export const NOTE_ASSET = /\.(png|jpe?g|gif|svg|webp|pdf)$/i
-export function noteAsset(wb: Workbench, file: string, name: string): string {
+export function noteAsset(wb: Workbench, file: string, name: string, outputs?: string): string {
   const { abs } = partOf(wb, file)
   const dir = path.dirname(abs)
   const target = path.resolve(dir, name)
-  if (!target.startsWith(dir + path.sep) || !NOTE_ASSET.test(target)) throw new WorkbenchError(400, t(`노트 폴더 안의 그림이 아님: ${name}`, `Not a figure in the note folder: ${name}`))
+  const root = target.startsWith(dir + path.sep) ? dir : outputs && path.dirname(path.dirname(target)) === outputs ? path.dirname(target) : undefined
+  if (!root || !NOTE_ASSET.test(target)) throw new WorkbenchError(400, t(`노트 폴더나 작업물의 그림이 아님: ${name}`, `Not a figure in the note folder or an output: ${name}`))
   const real = fs.existsSync(target) ? fs.realpathSync(target) : ''
-  if (!real || !isInside(fs.realpathSync(dir), real) || !fs.statSync(real).isFile()) throw new WorkbenchError(404, t(`그림이 없음: ${name}`, `No such figure: ${name}`))
+  if (!real || !isInside(fs.realpathSync(root), real) || !fs.statSync(real).isFile()) throw new WorkbenchError(404, t(`그림이 없음: ${name}`, `No such figure: ${name}`))
   return real
 }
 

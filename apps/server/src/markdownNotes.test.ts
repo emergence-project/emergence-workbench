@@ -63,6 +63,29 @@ describe('Markdown 연구노트', () => {
     await a.close()
   })
 
+  it('노트에 적은 작업물 그림(../../outputs/…)도 내준다. 앞 판 · 그림이 아닌 것 · 작업물 폴더 밖은 거절', async () => {
+    const { a, proj, R } = await setup('md-note-output')
+    const dir = path.join(proj, 'workbench/outputs/2026-12-22-plot')
+    fs.mkdirSync(path.join(dir, '.versions/1'), { recursive: true })
+    fs.writeFileSync(path.join(dir, '감쇠 진폭.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    fs.writeFileSync(path.join(dir, 'output.yaml'), 'format: 1\n')
+    fs.writeFileSync(path.join(dir, '.versions/1/old.png'), 'old')
+    fs.writeFileSync(path.join(proj, 'secret.png'), 'outside')
+    fs.symlinkSync(path.join(proj, 'secret.png'), path.join(dir, 'link.png'))
+    const get = (name: string) => a.inject({ method: 'GET', url: `${R}/manuscript/asset?file=${encodeURIComponent('workbench/notes/ground/note.md')}&name=${encodeURIComponent(name)}` })
+    const img = await get('../../outputs/2026-12-22-plot/감쇠 진폭.svg')
+    expect(img.statusCode).toBe(200)
+    expect(img.headers['content-type']).toBe('image/svg+xml')
+    expect(img.headers['content-security-policy']).toBe("script-src 'none'")
+    expect((await get('../../outputs/2026-12-22-plot/none.png')).statusCode).toBe(404)
+    expect((await get('../../outputs/2026-12-22-plot/link.png')).statusCode).toBe(404)
+    expect((await get('../../outputs/2026-12-22-plot/output.yaml')).statusCode).toBe(400)
+    expect((await get('../../outputs/2026-12-22-plot/.versions/1/old.png')).statusCode).toBe(400)
+    expect((await get('../../outputs/../../secret.png')).statusCode).toBe(400)
+    expect((await get('../../../secret.png')).statusCode).toBe(400)
+    await a.close()
+  })
+
   it('내보내기는 Markdown을 LaTeX 본문으로 바꿔 프로젝트 서식에 넣는다 (노트 파일은 그대로)', async () => {
     const { a, proj, R } = await setup('md-export')
     const list = (await a.inject({ method: 'GET', url: `${R}/manuscripts` })).json() as { key: string; name: string }[]
