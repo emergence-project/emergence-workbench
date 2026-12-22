@@ -61,7 +61,7 @@ export function refItems(blocks: NoteBlock[], n: number, edit: EditBlocks, canLa
         try {
           const label = b.label ?? await others!.label(b)
           patch(blocks, n, edit, { refs: [...refs, blockRefTo({ ...b, label }, others!.doc)] })
-        } catch (e) { flash((e as Error).message, undefined, { error: true }) }
+        } catch (e) { flash(e instanceof Error ? e.message : String(e), undefined, { error: true }) }
       },
     })),
     ...refs.filter((r) => !here.has(r) && !foundAt.get(r)).map((r): MoreItem => ({
@@ -97,13 +97,13 @@ export function BlockMenuBody({ blocks, n, page, setPage, close, edit, canLabel,
   const q = draft.trim().toLowerCase()
   const hits = !q ? items : page === 'tags' ? items.filter((x) => x.label.toLowerCase().includes((name ?? q).toLowerCase())) : items.filter((x) => `${x.label} ${x.note ?? ''}`.toLowerCase().includes(q))
   const shown = page === 'refs' ? hits.slice(0, REFS_SHOWN) : hits
+  const finds = page === 'tags' ? t('태그 찾기나 새 태그', 'Find or add a tag') : page === 'refs' && items.length > REFS_SHOWN ? t('제목이나 노트 이름으로 찾기', 'Find by title or note name') : ''
   const add = () => { if (name && !b.tags.includes(name)) patch(blocks, n, edit, { tags: [...b.tags, name] }); if (name) setDraft('') }
   return <>
     <button type="button" className="nb-back" role="menuitem" onClick={() => setPage('main')}><span className="more-menu-lead" aria-hidden>{Icon.back}</span><span className="more-menu-label">{names[page]}</span></button>
     {/* 부품 예외: 고르기 상자와 같은 모양의 찾기 입력란 (분류 고르기와 같음) */}
-    {page === 'tags' && <input className="rs-select nb-tag-input" autoFocus value={draft} aria-label={t('태그 찾기나 새 태그', 'Find or add a tag')} placeholder={t('태그 찾기나 새 태그', 'Find or add a tag')}
-      onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); add() } }} />}
-    {page === 'refs' && (items.length > REFS_SHOWN || !!q) && <input className="rs-select nb-tag-input" autoFocus value={draft} aria-label={t('블록 찾기', 'Find a block')} placeholder={t('제목이나 노트 이름', 'Title or note name')} onChange={(e) => setDraft(e.target.value)} />}
+    {finds && <input className="rs-select nb-tag-input" autoFocus value={draft} aria-label={finds} placeholder={finds} onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={(e) => { if (page === 'tags' && e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); add() } }} />}
     {shown.map((it) => row(it, close, true))}
     {page === 'tags' && name && !items.some((x) => x.label === name) && row({ label: t(`「${name}」 새로 만들기`, `Create “${name}”`), onClick: add }, () => {}, true)}
     {page === 'tags' && draft.trim() && !name && <p className="kh-hint">{t('글자, 숫자, -, _만 쓸 수 있습니다', 'Use letters, numbers, - and _ only')}</p>}

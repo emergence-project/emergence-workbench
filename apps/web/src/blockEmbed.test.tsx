@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { parseNoteBlocks, type PlacedBlock } from '@rw/core'
 import { describe, expect, it } from 'vitest'
-import { refItems, EmbedMenuBody } from './BlockMenu'
+import { BlockMenuBody, refItems, EmbedMenuBody } from './BlockMenu'
 import { blockEmbedPreviews } from './conceptLive'
 import { renderNote } from './noteRender'
 
@@ -56,6 +56,13 @@ describe('다른 노트의 블록을 참조로 고르기', () => {
     expect(items.map((i) => [i.label, i.note, i.checked])).toEqual([['SSA', 'Entropy <facts>', true], ['No label', 'Entropy <facts>', false]])
     await items[0]!.onClick()
     expect(parseNoteBlocks(out!)[0]!.refs).toEqual([])
+  })
+  it('블록이 많으면 앞의 12개와 찾기 칸을 보인다', () => {
+    const many = { ...others, blocks: place('b/note.md', 'B', Array.from({ length: 15 }, (_, i) => `> [!lemma] L${i}\n> x.\n`).join('\n')) }
+    const show = (o: typeof others) => renderToStaticMarkup(<BlockMenuBody blocks={mine} n={0} page="refs" setPage={() => {}} close={() => {}} edit={edit} canLabel others={o} />)
+    expect(show(many).match(/>L\d+</g)).toHaveLength(12)
+    expect(show(many)).toContain('제목이나 노트 이름으로 찾기')
+    expect(show(others)).not.toContain('제목이나 노트 이름으로 찾기')
   })
   it('이름표가 없던 블록은 그 노트에 이름표를 붙인 뒤 가리킨다', async () => {
     await refItems(mine, 0, edit, true, others)[1]!.onClick()
