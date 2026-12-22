@@ -27,6 +27,8 @@ export interface RenderOptions {
   citeTitle?(key: string): string
   /** ![[이름]]이 그림 라이브러리의 그림이면 그 주소 (figureEmbed.ts). PDF 그림은 노트 화면이 첫 쪽을 그린다 */
   figure?(name: string): { url: string; pdf: boolean; id?: string } | undefined
+  /** 저장소 파일 미리 보기: 글에 적힌 그림 경로(![설명](경로) · ![[경로]])의 주소. 없으면(저장소 밖) 이름만 보인다. 주면 그림만 있는 문단은 설명을 단 그림이 된다 */
+  image?(src: string): string | undefined
 }
 
 /** Pandoc 꼴 인용: [@a], [@a; @b], [see @a, p. 3]. 뒤에 (가 오면 링크라서 아님 */
@@ -54,16 +56,18 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
   const k = (tex: string, displayMode: boolean) => katex.renderToString(tex, { displayMode, throwOnError: false, ...(opts.macros && { macros: { ...opts.macros } }) })
   const asset = opts.assetUrl ?? studyAsset
   const slots: string[] = []
-  const hold = (html: string) => `\u0001${slots.push(html) - 1}\u0001`
+  /** 자리표시마다 태그 없는 글: 그림 설명(alt)처럼 HTML이 들어갈 수 없는 자리에 쓴다 */
+  const plains: string[] = []
+  const hold = (html: string, plain = '') => { plains.push(plain); return `\u0001${slots.push(html) - 1}\u0001` }
 
   let text = src.replace(/\r\n/g, '\n')
   // 코드 블록은 그대로 둔다 (그 안의 $·[[ ]]는 바꾸지 않게)
   text = text.replace(/```[\s\S]*?```/g, (m) => hold(md.render(m)))
   // 표시 수식 $$…$$ — 콜아웃 안이면 줄 앞 "> "를 뗀다
   text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex: string) =>
-    hold(k(tex.replace(/^\s*>\s?/gm, '').trim(), true)))
+    hold(k(tex.replace(/^\s*>\s?/gm, '').trim(), true), tex.trim()))
   // 글 속 수식 $…$ (한 줄 안, 앞뒤가 공백이 아닌 것)
-  text = text.replace(/\$(?!\s)([^$\n]+?)(?<!\s)\$/g, (_, tex: string) => hold(k(tex, false)))
+  text = text.replace(/\$(?!\s)([^$\n]+?)(?<!\s)\$/g, (_, tex: string) => hold(k(tex, false), tex))
   // ![[그림|폭]] 과 [[대상#절|별칭]]
   text = text.replace(/!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_, name: string, opt?: string) => {
     const file = name.trim()
@@ -73,22 +77,26 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
     const figId = fig?.id ? ` data-fig-id="${esc(fig.id)}"` : ''
     if (fig) return hold(fig.pdf ? `<canvas class="md-fig-pdf ob-fig" data-src="${esc(fig.url)}" aria-label="${esc(file)}"${figId}${style}></canvas>` : `<img class="ob-img ob-fig" src="${esc(fig.url)}" alt="${esc(file)}"${figId}${style}>`)
     if (!IMAGE.test(file)) return hold(`<span class="ob-embed" title="${esc(file)}">↪ ${esc(file)}</span>`)
-    return hold(`<img class="ob-img" src="${esc(asset(file))}" alt="${esc(file)}"${style}>`)
+    const url = opts.image ? opts.image(file.split('/').map(encodeURIComponent).join('/')) : asset(file)
+    return hold(url === undefined ? missing(file) : `<img class="ob-img" src="${esc(url)}" alt="${esc(file)}"${style}>`)
   })
-  text = text.replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_, target: string, alias?: string) =>
-    hold(`<span class="ob-link" role="link" tabindex="0" title="${esc(target.trim())}">${esc((alias ?? target).trim().replace(/#.*$/, (h) => (alias ? '' : ` › ${h.slice(1)}`)))}</span>`))
+  text = text.replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_, target: string, alias?: string) => {
+    const name = (alias ?? target).trim().replace(/#.*$/, (h) => (alias ? '' : ` › ${h.slice(1)}`))
+    return hold(`<span class="ob-link" role="link" tabindex="0" title="${esc(target.trim())}">${esc(name)}</span>`, name)
+  })
   const cite = opts.cite
   if (cite) text = text.replace(CITE, (whole, inner: string) => {
     const keys = citeKeys(inner)
     if (!keys.length) return whole
     // 쪽수 등 꼬리말: [@a, p. 3] → [1, p. 3]
     const tail = /,\s*([^;@]*\S)\s*$/.exec(inner.replace(/.*@[A-Za-z0-9_:.\-]*[A-Za-z0-9_]/, ''))?.[1]
-    return hold(`<a class="ob-cite" href="#" data-keys="${esc(keys.join(' '))}" title="${esc(keys.map((k) => opts.citeTitle?.(k) ?? k).join('\n'))}">[${esc(citeNumbers(keys.map(cite)))}${tail ? `, ${esc(tail)}` : ''}]</a>`)
+    return hold(`<a class="ob-cite" href="#" data-keys="${esc(keys.join(' '))}" title="${esc(keys.map((k) => opts.citeTitle?.(k) ?? k).join('\n'))}">[${esc(citeNumbers(keys.map(cite)))}${tail ? `, ${esc(tail)}` : ''}]</a>`, whole)
   })
-  text = text.replace(/==([^=\n]+)==/g, (_, t: string) => hold(`<mark>${md.renderInline(t)}</mark>`))
+  text = text.replace(/==([^=\n]+)==/g, (_, t: string) => hold(`<mark>${md.renderInline(t)}</mark>`, t))
 
   // 증명은 접어 둔다 (10/4 17:09): "**증명.**"·"*Proof.*"로 시작하는 문단부터 □·∎로 끝나는 문단(또는 다음 제목 앞)까지
   const tokens = md.parse(text, {})
+  drawImages(tokens, opts.image, (s) => { for (let i = 0; i < 3; i++) s = s.replace(/\u0001(\d+)\u0001/g, (_, n: string) => plains[Number(n)] ?? ''); return s })
   foldProofs(tokens, (s) => s.replace(/\u0001(\d+)\u0001/g, (_, n: string) => slots[Number(n)] ?? ''))
   let html = md.renderer.render(tokens, md.options, {})
   // 콜아웃: <blockquote><p>[!type] 제목<br> …  또는  <blockquote><p>[!type] 제목</p>
@@ -100,6 +108,36 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
 }
 
 type Token = ReturnType<typeof md.parse>[number]
+const missing = (name: string) => `<span class="md-fig-missing">${esc(name)}</span>`
+const decoded = (url: string) => { try { return decodeURIComponent(url) } catch { return url } }
+
+/**
+ * ![설명](경로)를 그린다. markdown-it의 alt는 설명 속 자리표시를 그대로 두어, 되돌린 수식의 HTML이 속성을 깨뜨렸다 (12/15 피드백 21:41).
+ * plain: 자리표시를 태그 없는 글로. image를 주면 주소를 그것으로 바꾸고, 그림만 있는 문단은 노트의 그림(figure.md-fig)처럼 설명을 아래에 단다.
+ */
+function drawImages(tokens: Token[], image: RenderOptions['image'], plain: (s: string) => string): void {
+  const draw = (img: Token) => {
+    const src = String(img.attrGet('src') ?? ''), title = img.attrGet('title')
+    const caption = md.renderInline(img.content.replace(/\s*\\label\{[^{}]*\}/g, ''))
+    const url = image && /\.pdf$/i.test(src) ? undefined : image ? image(src) : src
+    // renderInline이 이미 &lt; · &quot;로 바꾼 글이라 태그만 떼고, 자리표시의 글만 따로 바꾼다
+    const alt = caption.replace(/<[^>]*>/g, '').replace(/\u0001\d+\u0001/g, (m) => esc(plain(m)))
+    return { caption, html: url === undefined ? missing(decoded(src)) : `<img src="${esc(url)}" alt="${alt}"${title ? ` title="${esc(plain(title))}"` : ''}>` }
+  }
+  for (let i = 0; i < tokens.length; i++) {
+    const kids = tokens[i]!.children
+    if (tokens[i]!.type !== 'inline' || !kids) continue
+    const only = kids.length === 1 && kids[0]!.type === 'image' && tokens[i - 1]?.type === 'paragraph_open' ? kids[0]! : null
+    if (image && only) {
+      const { html, caption } = draw(only)
+      const content = `<figure class="md-fig">${html}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>\n`
+      tokens.splice(i - 1, 3, Object.assign(tokens[i - 1]!, { type: 'html_block', tag: '', nesting: 0, content }))
+      i--
+      continue
+    }
+    for (const kid of kids) if (kid.type === 'image') Object.assign(kid, { content: draw(kid).html, type: 'html_inline', tag: '', children: null })
+  }
+}
 const PROOF_START = /^(?:(\*\*|\*|__|_)(증명|Proof)\.?\1\.?|(증명|Proof)\.)\s*/i
 const PROOF_END = /(?:[□∎■]|\\square|\\blacksquare|\\Box)\s*[.)]?\s*$/
 

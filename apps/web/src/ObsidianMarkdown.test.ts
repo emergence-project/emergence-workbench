@@ -18,3 +18,27 @@ describe('증명 접기', () => {
     expect(renderObsidian('증명하기 어렵다.')).not.toContain('details')
   })
 })
+
+describe('보통 그림 ![설명](경로)', () => {
+  const image = (src: string) => (src.startsWith('..') ? undefined : `/raw/${src}`)
+  const caption = '평균 $|\\Delta_{\\alpha}|$ **값** \\label{fig:a_b}'
+  it('설명 속 수식의 HTML이 alt 밖으로 나오지 않는다', () => {
+    const h = renderObsidian(`글 ![${caption}](a.png) 글`)
+    expect(h).toContain('<img src="a.png" alt="평균 |\\Delta_{\\alpha}| 값">')
+    expect(h).not.toContain('katex')
+  })
+  it('설명 속 따옴표와 꺾쇠는 속성을 닫지 못한다', () => {
+    const h = renderObsidian('글 ![a" onerror="x $b"<c$ [[d"e]]](a.png)')
+    expect(h).toContain('alt="a&quot; onerror=&quot;x b&quot;&lt;c d&quot;e"')
+  })
+  it('image를 주면 주소를 바꾸고, 그림만 있는 문단은 설명을 단 그림으로 그린다', () => {
+    const h = renderObsidian(`![${caption}](a.png)`, { image })
+    expect(h).toMatch(/^<figure class="md-fig"><img src="\/raw\/a\.png" alt="[^"<>]*"><figcaption>평균 <span class="katex">[^]*<strong>값<\/strong><\/figcaption><\/figure>/)
+    expect(h).not.toContain('label')
+    expect(renderObsidian('글 ![b](a.png) 글', { image })).toContain('<p>글 <img src="/raw/a.png" alt="b"> 글</p>')
+  })
+  it('주소가 없는 그림과 PDF는 이름만 보인다', () => {
+    expect(renderObsidian('![b](../a%20b.png)', { image })).toContain('<span class="md-fig-missing">../a b.png</span>')
+    expect(renderObsidian('![b](a.pdf)', { image })).toContain('<span class="md-fig-missing">a.pdf</span>')
+  })
+})

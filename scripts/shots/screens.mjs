@@ -556,6 +556,8 @@ export const PHONE_SCREENS = [
   ['phone-project', '#/r/{rid}', '작업 화면'],
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   ['phone-feedback', '#/feedback', '피드백 표'],
+  // 저장소 쪽의 긴 파일 (12/15 피드백 21:43): 글은 아래 탭 위에서 끝나고 칸 안에서 스크롤한다
+  ['phone-files', '#/r/{rid}/repo', '파일 미리 보기'],
   ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 그림을 고른 정보 칸 (11/30 정보 칸 한 양식): 폰은 오른쪽 칸이 본문 아래
   ['phone-figures-picked', '#/figures/list', '그림 정보', '[data-ui="그림 카드"][data-ui-item="세 나라 지도"], [data-ui="그림 카드"][data-ui-item="Three-country map"]'],

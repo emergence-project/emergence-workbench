@@ -34,7 +34,13 @@
 .ob-callout-title { font-weight: var(--fw-title); font-size: .95em; margin-bottom: 2px; text-transform: none; }
 .ob-link { color: var(--text); border-bottom: 1px dotted currentColor; cursor: default; }
 .ob-embed { color: var(--text-3); font-size: .9em; }
+/* 글 가운데 그림도 칸 폭을 넘지 않게 */
+.ob-md img { max-width: 100%; }
 .ob-img { display: block; max-width: 100%; margin: .6em auto; border-radius: var(--r-sm); background: var(--paper); }
+/* 글 속 링크: 색을 정하지 않으면 브라우저 기본 파랑이라 다크에서 안 보인다 (12/15 피드백 21:42). 웹 링크는 앱 밖 링크의 색(--lk-ext, link-chip.css와 같게), 그 밖은 글 색 + 밑줄 */
+.ob-md a:not([class]) { color: inherit; text-underline-offset: 3px; }
+.ob-md a[href^="http"]:not([class]) { color: var(--lk-ext); text-decoration-color: color-mix(in srgb, var(--lk-ext) 45%, transparent); }
+.ob-md a[href^="http"]:not([class]):hover { text-decoration-color: currentColor; }
 .ob-md mark { background: var(--mark-bg); color: inherit; padding: 0 2px; border-radius: 2px; }
 
 /* ---------- 지식 화면 · 지식 지도 (Library.tsx · KnowledgeMap.tsx) ---------- */

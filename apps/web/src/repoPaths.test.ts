@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { looksLikeRepoPath, replaceRecordPath } from './repoPaths'
+import { looksLikeRepoPath, replaceRecordPath, repoPathFrom } from './repoPaths'
+
+describe('저장소 글 속 상대 경로', () => {
+  it('그 글의 폴더를 기준으로 풀고, /로 시작하면 저장소 맨 위부터', () => {
+    expect(repoPathFrom('docs/report/note.md', 'a.png')).toBe('docs/report/a.png')
+    expect(repoPathFrom('docs/report/note.md', './figs/a%20b.png?v=1#x')).toBe('docs/report/figs/a b.png')
+    expect(repoPathFrom('docs/report/note.md', '../../top.png')).toBe('top.png')
+    expect(repoPathFrom('README.md', 'docs/a.png')).toBe('docs/a.png')
+    expect(repoPathFrom('docs/report/note.md', '/figs/a.png')).toBe('figs/a.png')
+  })
+  it('저장소 밖으로 나가는 경로는 없다', () => {
+    for (const s of ['../../../x.png', '%2e%2e/%2e%2e/%2e%2e/x.png', '..\\..\\..\\x.png', '/../x.png', '../../../report/x.png', '%zz.png', '', '../..'])
+      expect(repoPathFrom('docs/report/note.md', s), s).toBeUndefined()
+  })
+})
 
 describe('기록 글 속 저장소 경로 (10/19)', () => {
   it('슬래시와 확장자가 있는 상대 경로만 링크로 본다', () => {

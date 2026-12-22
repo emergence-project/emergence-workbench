@@ -47,6 +47,25 @@ export function movedNote(f: Pick<RepoFile, 'status' | 'at'>): string | null {
   return f.status === 'moved' ? t(`옮김${when}`, `Moved${when}`) : f.status === 'deleted' ? t(`지움${when}`, `Deleted${when}`) : null
 }
 
+/** 저장소 글(file) 속에 적힌 경로를 저장소 맨 위 기준으로: 그 글의 폴더에서 풀고, /로 시작하면 맨 위에서. 저장소 밖이면 없음 (서버의 repoRelative가 다시 막는다) */
+export function repoPathFrom(file: string, src: string): string | undefined {
+  let asked: string
+  try { asked = decodeURIComponent(src.replace(/[?#].*$/, '')).replace(/\\/g, '/') } catch { return undefined }
+  if (!asked) return undefined
+  const out = asked.startsWith('/') ? [] : file.split('/').slice(0, -1)
+  for (const part of asked.split('/')) {
+    if (part === '..') { if (out.pop() === undefined) return undefined } else if (part && part !== '.') out.push(part)
+  }
+  return out.join('/') || undefined
+}
+
+/** 저장소 글 속 그림의 주소: 웹 주소는 그대로, 경로는 저장소 파일 원본 길(file/raw)로만 */
+export function repoImageUrl(rid: string, file: string, src: string): string | undefined {
+  if (/^(?:https?:)?\/\/|^data:/i.test(src)) return src
+  const path = repoPathFrom(file, src)
+  return path && api.research(rid).repoFileRawUrl(path)
+}
+
 /** label: [이름](경로) 링크의 이름 (없으면 경로를 코드로). 경로가 아니거나 찾지 못하면 이름만 */
 export function CodeText({ text, label }: { text: string; label?: ReactNode }) {
   const ctx = useContext(RepoPathContext)
