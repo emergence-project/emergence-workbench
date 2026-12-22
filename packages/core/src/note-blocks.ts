@@ -205,6 +205,26 @@ export function findBlock<T extends Pick<PlacedBlock, 'doc' | 'note' | 'label'>>
   return same.find((b) => linkName(b.note) === name) ?? (same.length === 1 ? same[0]! : null)
 }
 
+/**
+ * 이 블록의 뜻이 기대는 블록: 바로 참조한 것과, 거기서 정의로만 이어지는 것. 정리가 증명에 쓰는 다른 정리는 그 문장의 뜻을 바꾸지 않아 따라가지 않는다.
+ * 찾지 못한 참조는 block이 없다.
+ */
+export function blocksBehind<T extends Pick<PlacedBlock, 'doc' | 'note' | 'label' | 'kind' | 'refs'>>(blocks: readonly T[], from: T): { label: string; block?: T }[] {
+  const out = new Map<string, { label: string; block?: T }>()
+  const walk = (b: T, all: boolean) => {
+    for (const ref of b.refs) {
+      const label = BLOCK_REF.exec(ref)?.[2], to = findBlock(blocks, ref, b.doc)
+      if (!label || to === from || out.has(label) || (!all && to?.kind !== 'definition')) continue
+      out.set(label, { label, ...(to && { block: to }) })
+      if (to) walk(to, false)
+    }
+  }
+  walk(from, true)
+  return [...out.values()]
+}
+/** 블록의 글이 같은지 견줄 때의 꼴: Markdown과 TeX에서 뜻이 없는 빈칸 · 줄바꿈의 차이를 뺀다 */
+export const blockTextKey = (body: string) => body.replace(/\s+/g, ' ').trim()
+
 /** doc 노트에서 이름표가 있는 블록을 가리키는 글 */
 export const blockRefTo = (b: Pick<PlacedBlock, 'doc' | 'note' | 'label'>, doc: string) => `${b.doc === doc ? '' : linkName(b.note)}#^${b.label}`
 /** 가리키는 글에서 노트 이름만 */

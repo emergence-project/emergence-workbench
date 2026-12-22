@@ -37,6 +37,7 @@ code:
 - **상태는 저장하지 않습니다.** 블록의 이름표(`rw-claim`)를 가리키는 작업의 주장에서 읽을 때마다 계산합니다. 가리키는 주장이 여럿이면 나중 작업의 나중 주장을 봅니다.
   - 주장이 없으면 「검증 전」, 근거가 아직 없으면 「검증 중」, 근거가 왔고 판정이 없으면 「판정 대기」, 부정 결과면 「반례 있음」입니다.
   - 판정한 뒤에는 「승인」 · 「고칠 것」 · 「멈춤」이고, 부정 결과를 승인하면 「성립하지 않음」입니다. 승인한 뒤 주장이나 근거가 바뀌면 「다시 확인」입니다.
+  - 블록의 글이 바뀌거나, 참조한 블록과 거기서 정의로 이어지는 블록의 글이 바뀌어도 「다시 확인」입니다. 무엇이 바뀌었는지는 주장 카드가 알립니다. 제목 · 태그 · 색 · 빈칸만 바꾸거나 참조 줄만 고친 것은 세지 않고, 글을 되돌리면 승인으로 돌아옵니다.
 - **바뀐 날**은 그 블록의 줄을 마지막으로 고친 커밋과 주장의 판정 · 보고 가운데 나중 날입니다. 커밋하지 않은 줄은 파일을 고친 때입니다.
 - **아직 없는 것:** Lean 문장을 수식으로 옮긴 「검증한 식」과 코드입니다.
 ### 목적
@@ -67,6 +68,10 @@ code:
   - 까닭: 판정의 규칙(본 근거의 지문, 의견 전달)이 한 곳에만 있습니다. 버린 안은 이 칸에 판정 단추를 따로 만드는 것입니다.
   - 다시 볼 때: 이 칸에만 필요한 판정 정보가 많아져 카드가 어긋날 때.
   - 출처: 명세 123
+- **참조한 정리가 증명에 쓰는 정리는 「다시 확인」에서 따라가지 않는다.** (2026-12-23)
+  - 까닭: 정리의 문장은 증명에 쓴 다른 정리가 바뀌어도 그대로지만, 정의가 바뀌면 문장의 뜻이 바뀝니다. 버린 안은 참조를 끝까지 따라가는 것입니다. 바탕의 정리 하나를 고치면 상관없는 정리까지 다시 확인하게 됩니다.
+  - 다시 볼 때: 바탕의 정리가 틀린 것을 고쳤는데 그것에 기댄 정리를 놓쳤을 때.
+  - 출처: 명세 123
 - **「검증 전」은 블록 띠에 보이지 않는다.** (2026-12-22)
   - 까닭: 맡긴 적이 없는 블록이 많아, 모두 적으면 노트를 읽기 어렵습니다. 버린 안은 모든 띠에 상태를 적는 것입니다.
   - 다시 볼 때: 사용자가 맡기지 않은 블록을 띠에서 가려내고 싶을 때.
@@ -92,6 +97,7 @@ code:
 - **Status is not stored.** It is worked out on every read from the task claim that points to the block's label (`rw-claim`). When several claims point to it, the later claim of the later task counts.
   - With no claim the block is "Not checked"; with a claim that has no evidence yet, "Checking"; with evidence and no verdict, "Awaiting verdict"; with a negative result, "Counterexample".
   - After a verdict it is "Approved", "Needs changes" or "Paused", and an approved negative result is "Does not hold". When the claim or its evidence changes after approval, it is "Check again".
+  - It is also "Check again" when the text of the block changes, or the text of a block it references or of a definition reached from there. The claim card says what changed. Changing only the title, tags, color, spacing or the reference line does not count, and restoring the text brings back "Approved".
 - **Changed** is the later of the last commit that touched the block's lines and the claim's verdict or report. For lines not committed yet, it is when the file was edited.
 - **Not there yet:** the checked statement (the Lean sentence turned into math) with its code.
 ### Purpose
@@ -121,6 +127,10 @@ code:
 - **Verdicts use the claim card of the task document as it is.** (2026-12-22)
   - Why: the rules of a verdict (the fingerprint of the evidence seen, delivery of comments) stay in one place. The rejected option was separate verdict buttons in this pane.
   - Revisit when: this pane needs verdict information of its own and the card no longer fits.
+  - Source: spec 123
+- **"Check again" does not follow the theorems that a referenced theorem uses in its proof.** (2026-12-23)
+  - Why: a theorem's statement stays the same when another theorem used in its proof changes, but its meaning changes when a definition does. The rejected option was following references to the end, which would reopen unrelated theorems whenever one basic theorem is edited.
+  - Revisit when: a wrong basic theorem is fixed and a theorem resting on it is missed.
   - Source: spec 123
 - **"Not checked" does not appear on the block's bar.** (2026-12-22)
   - Why: many blocks are never handed over, and marking them all makes a note hard to read. The rejected option was a status on every bar.

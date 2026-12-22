@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editNoteBlock, isTagName, newBlockLabel, parseNoteBlocks, setNoteBlock, stripBlockMeta, toggleBlockRef } from './note-blocks.js'
+import { blocksBehind, blockTextKey, editNoteBlock, isTagName, newBlockLabel, parseNoteBlocks, setNoteBlock, stripBlockMeta, toggleBlockRef } from './note-blocks.js'
 
 const THEOREM = [
   '앞 글.', '',
@@ -108,5 +108,23 @@ describe('⋯ 메뉴의 고침 (명세 123)', () => {
     const on = toggleBlockRef(src, 0, at(src, 0), 1, () => 0)!
     expect(parseNoteBlocks(on).map((b) => [b.label, b.refs])).toEqual([[undefined, ['#^aaaaa']], ['aaaaa', []]])
     expect(toggleBlockRef(src, 1, at(src, 1), 1)).toBeNull()
+  })
+})
+
+describe('블록의 뜻이 기대는 블록', () => {
+  const b = (label: string, kind: 'definition' | 'lemma', ...refs: string[]) => ({ doc: 'a.md', note: 'A', label, kind, refs: refs.map((r) => `#^${r}`) })
+  const labels = (blocks: ReturnType<typeof b>[]) => blocksBehind(blocks, blocks[0]!).map((x) => `${x.label}${x.block ? '' : '?'}`)
+
+  it('바로 참조한 것과 거기서 정의로 이어지는 것만 모은다', () => {
+    expect(labels([b('aaaaa', 'lemma', 'bbbbb', 'ddddd'), b('bbbbb', 'lemma', 'ccccc', 'eeeee'), b('ccccc', 'lemma'), b('ddddd', 'definition'), b('eeeee', 'definition', 'fffff'), b('fffff', 'definition')])).toEqual(['bbbbb', 'eeeee', 'fffff', 'ddddd'])
+  })
+  it('서로 참조해도 끝나고 자기 자신은 넣지 않는다', () => {
+    expect(labels([b('aaaaa', 'definition', 'bbbbb'), b('bbbbb', 'definition', 'aaaaa', 'bbbbb')])).toEqual(['bbbbb'])
+  })
+  it('찾지 못한 참조도 알린다', () => {
+    expect(labels([b('aaaaa', 'lemma', 'zzzzz')])).toEqual(['zzzzz?'])
+  })
+  it('빈칸과 줄바꿈의 차이는 같은 글이다', () => {
+    expect(blockTextKey(' A  state\n$x$ ')).toBe(blockTextKey('A state $x$'))
   })
 })
