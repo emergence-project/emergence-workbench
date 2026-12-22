@@ -204,8 +204,8 @@ export function chooseFolder(prompt: string, start?: string): Promise<string | n
   }))
 }
 
-/** 시스템 앱으로 여는 파일 종류: 문서·그림·글만. 받은(clone) 저장소의 .command·.app·스크립트는 열지(실행하지) 않는다 */
-export const OPENABLE = /\.(pdf|key|pages|numbers|pptx?|docx?|xlsx?|png|jpe?g|gif|svg|webp|tiff?|eps|ai|txt|md|csv|tex|bib)$/i
+/** 시스템 앱으로 여는 파일 종류: 문서·그림·글·웹 쪽만 (웹 쪽은 브라우저가 연다, 12/22 사용자 결정). 받은(clone) 저장소의 .command·.app·스크립트는 열지(실행하지) 않는다 */
+export const OPENABLE = /\.(pdf|key|pages|numbers|pptx?|docx?|xlsx?|png|jpe?g|gif|svg|webp|tiff?|eps|ai|txt|md|csv|tex|bib|html?)$/i
 
 export function openWithSystem(file: string): Promise<void> {
   // 이름이 a.pdf인 링크가 실행 파일을 가리킬 수 있으니, 링크를 따라간 실제 대상의 이름도 본다

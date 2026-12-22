@@ -122,6 +122,8 @@ export function researchApi(rid: string) {
     /** 프로젝트 정보 › 파일: 저장소 파일 목록과 커밋 안 한 변경 */
     repoTree: () => req(`${base}/files`).then((r) => json<RepoTree>(r)),
     repoFileRawUrl: (path: string) => `${base}/file/raw?path=${enc(path)}`,
+    /** 웹 쪽을 가둔 틀로 볼 때의 주소 (서버 outputFrame.ts). iframe에도 sandbox를 함께 쓴다 (WebPage.tsx) */
+    repoFileFrameUrl: (path: string) => `${base}/file/raw?view=frame&path=${enc(path)}`,
     openRepoFile: (path: string) => req(`${base}/file/open`, send('POST', { path })).then((r) => json<Ok>(r)),
     uploadMaterial: (file: File) => req(`${base}/materials/${enc(file.name)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file }).then((r) => json<MaterialUploaded>(r)),
     // ---------- 메인 노트 정하기 (갈래 T2) ----------
