@@ -20,6 +20,31 @@ const TEXT_ESC: Record<string, string> = {
 }
 export const escapeLatexText = (s: string) => s.replace(/[\\{}#$%&_~^]/g, (c) => TEXT_ESC[c]!)
 
+/**
+ * 노트 이름 → LaTeX 제목 줄에 넣을 글: 짝이 맞는 $…$는 수식 그대로, 나머지 문자는 글자로 보이게 바꾼다.
+ * 돈($5, $10)이나 중괄호가 어긋난 것처럼 수식이 아니거나 컴파일을 깨는 $…$는 글자로 둔다
+ */
+export function latexTitle(name: string): string {
+  const s = name.replace(/\s+/g, ' ').trim()
+  let out = '', at = 0
+  for (const m of s.matchAll(/\$([^$\s](?:[^$]*[^$\s])?)\$(?!\d)/g)) {
+    if (!safeMath(m[1]!)) continue
+    out += escapeLatexText(s.slice(at, m.index)) + m[0]
+    at = m.index + m[0].length
+  }
+  return out + escapeLatexText(s.slice(at))
+}
+function safeMath(tex: string): boolean {
+  let depth = 0
+  for (let i = 0; i < tex.length; i++) {
+    const c = tex[i]
+    if (c === '\\') { if (++i >= tex.length) return false; continue }
+    if (c === '%' || c === '#' || c === '&' || (c === '}' && --depth < 0)) return false
+    if (c === '{') depth++
+  }
+  return depth === 0
+}
+
 /** 맨 위 YAML 머리말을 뗀 본문 */
 export const stripMdFrontMatter = stripFrontMatter
 

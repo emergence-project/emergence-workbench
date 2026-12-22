@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { buildFrontMatter, buildSettingTex, canonicalNoteFile, isBodyOnly, sameNoteFile, markdownToLatex, markRecords, resolveRecordMarks, PDF_RECORDS_PREAMBLE, type RecordMark, MD_PREAMBLE, parseLatexErrors, type Author, parseSynctexEdit, parseSynctexView, type LatexTemplate, type PdfBox, frontMatterLines } from '@rw/core'
+import { buildFrontMatter, buildSettingTex, canonicalNoteFile, isBodyOnly, sameNoteFile, latexTitle, markdownToLatex, markRecords, resolveRecordMarks, PDF_RECORDS_PREAMBLE, type RecordMark, MD_PREAMBLE, parseLatexErrors, type Author, parseSynctexEdit, parseSynctexView, type LatexTemplate, type PdfBox, frontMatterLines } from '@rw/core'
 import { hashOf, writeAtomic, isInside } from './fsutil.js'
 import { hasFrontMatter, hasMaketitle, needsBodyOnly, NOTE_MACROS } from './noteBody.js'
 import { COMPILE_STOPPED, compileStopped, isCompletePdf, noLatexmk, type CompileResult, type Engine } from './latex.js'
@@ -288,15 +288,16 @@ export function wrapBodyOnly(o: { template: LatexTemplate; noteFile: string; tit
 export function frontFor(template: LatexTemplate, authors: Author[], title: string, body: string, kind: NoteKind = 'paper', o: { byline?: boolean; date?: string } = {}): string[] {
   if (template.kind === 'slides' || hasFrontMatter(body)) return []
   const date = o.date ?? (kind === 'paper' ? '\\today' : '')
-  if (!(o.byline ?? kind === 'paper')) return [NO_TITLE_BLOCK, ...(title ? [noteHeading(title, date)] : [])]
-  return [...buildFrontMatter({ setup: template, authors, title, date }), ...(hasMaketitle(body) ? [] : ['\\maketitle'])]
+  const shown = latexTitle(title)
+  if (!(o.byline ?? kind === 'paper')) return [NO_TITLE_BLOCK, ...(shown ? [noteHeading(shown, date)] : [])]
+  return [...buildFrontMatter({ setup: template, authors, title: shown, date }), ...(hasMaketitle(body) ? [] : ['\\maketitle'])]
 }
 
 /** 연구노트에서 본문에 남은 \\maketitle과 초록(abstract)을 찍지 않게 하는 줄 */
 export const NO_TITLE_BLOCK = '\\let\\maketitle\\relax\\DeclareDocumentEnvironment{abstract}{+b}{}{}'
 
-/** 연구노트 맨 위에 두는 작은 제목 (저자·날짜 없이) */
-export const noteHeading = (title: string, date = '') => `{\\centering\\large\\bfseries ${title.replace(/[\\{}%#&$^_~]/g, ' ').replace(/\s+/g, ' ').trim()}\\par}${date ? `{\\centering\\small ${date}\\par}` : ''}\\bigskip`
+/** 연구노트 맨 위에 두는 작은 제목 (저자·날짜 없이). title은 latexTitle을 거친 글 */
+const noteHeading = (title: string, date = '') => `{\\centering\\large\\bfseries ${title}\\par}${date ? `{\\centering\\small ${date}\\par}` : ''}\\bigskip`
 
 /** 원고 전체 컴파일. 같은 원고는 한 번에 하나씩. template: 본문만 있는 노트에 붙일 서식, authors: 그 앞머리의 저자 */
 // pick: 컴파일 설정에서 고른 저자(차례대로)와 날짜 (10/4 20:56 "기본값을 정해두고, 원할 때 변경"). 빼면 원고는 authors 모두·\\today, 노트는 저자·날짜 없이

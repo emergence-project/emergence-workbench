@@ -44,7 +44,8 @@
 @container note-toolbar (max-width: 640px) { .cn-confirm .cn-confirm-text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } }
 @container note-toolbar (max-width: 600px) {
   .nt-with-view { display: flex; flex-wrap: wrap; padding-block: var(--sp-1); }
-  .nt-with-view .nt-left { flex: 1 1 auto; max-width: 40%; }
+  /* 제목이 먼저 줄어든다: 자리가 남는데 단추가 아랫줄로 밀리지 않게 (12/22) */
+  .nt-with-view .nt-left { flex: 1 1 120px; max-width: 40%; }
   .nt-view { flex: none; }
   .nt-with-view .nt-right { flex: 1 0 auto; }
 }
