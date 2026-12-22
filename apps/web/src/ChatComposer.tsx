@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type AttachKind, type ChatEffort, type ChatMessageBody, type ChatMode, type ChatModel, type ChatSettings, type ImageIn } from './api'
+import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type ChatEffort, type ChatMessageBody, type ChatModel, type ImageIn } from './api'
 import { useCmdEnter } from './cmdEnter'
 import { bulletsToMarkdown, markdownToBullets } from '@rw/core'
 import { onListKey } from './listInput'
@@ -9,19 +9,21 @@ import { Icon } from './icons'
 import { qk } from './queries'
 import { href } from './router'
 import { useDismiss } from './useDismiss'
-import { attachKey, ChipPeek, ImageCard, useInbox } from './ChatChips'
+import { ATTACH_NAME, attachKey, ChipPeek, ImageCard, useInbox } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { captureScreen, cropShot } from './screenCapture'
 import { placeOf, screenLine } from './screenView'
 import { lastRecordSelection } from './RecordContext'
 import type { ComposerRoom } from './CentralRoom'
 import { AgentLogo } from './agentLogos'
-import { AccountChoices, AgentChoices, agentOf, agentSwitch, effortsOf, familyName, familyOf, fitEffort, isClaude, modelFamilies, modelName, pickFamily, useComposerAccount, useModels } from './AgentPick'
+import { AccountChoices, AgentChoices, agentSwitch, effortsOf, familyName, familyOf, fitEffort, modelFamilies, modelName, pickFamily, useComposerAccount, useModels } from './AgentPick'
+import { agentOf, isClaude } from './agentKind'
 import { draftMap } from './unsent'
 import { imageType, useFileDrop } from './chatDrop'
 import { PopButton } from './parts/PopButton'
 import { Tag } from './parts/Tag'
 import { IconButton } from './parts/Button'
+import type { Trust } from './chatTrust'
 
 /**
  * 에이전트 입력란 (AgentChats.tsx의 대화 · 새 대화 · 패널이 함께 쓴다): / 명령 · @ 붙이기 · 그림,
@@ -34,8 +36,6 @@ export type Fill = { text?: string; n: number; attach?: Attach[]; images?: Image
 
 // ---------- 권한 · 모델 · 생각 깊이 ----------
 
-/** 권한(예전 이름 맡기는 정도): 읽기 전용(write read) 또는 고치는 대화의 모드 셋 */
-export type Trust = 'read' | ChatMode
 /** 메뉴와 ⇧⇥ 차례: Claude의 모드 메뉴 순서 (11/26). 이름은 12/1 「단계 하나를 고르게」로 수동 → 묻기, 편집 자동 수락 → 편집 자동 (저장 값 그대로) */
 const TRUSTS: Trust[] = ['auto', 'ask', 'edit', 'plan', 'read']
 export const TRUST_NAME: Record<Trust, string> = { read: t('읽기 전용', 'Read only'), ask: t('묻기', 'Ask'), plan: t('계획', 'Plan'), edit: t('편집 자동', 'Auto edit'), auto: t('자동', 'Auto') }
@@ -59,8 +59,6 @@ const TRUST_HINT: Record<Trust, string> = {
 /** 중앙 대화 (11/20): 명령은 맡기는 정도와 상관없이 같은 판정 — 읽기 명령은 묻지 않고, 바꾸는 일은 하위 대화에 맡긴다 */
 const CENTRAL_COMMANDS = t('읽기 명령은 묻지 않고 돌립니다. 바꾸는 일은 하위 대화에 맡깁니다', 'Read commands run without asking. Changes go to a sub-conversation')
 const CENTRAL_HINT: Record<Trust, string> = { read: CENTRAL_COMMANDS, ask: CENTRAL_COMMANDS, plan: TRUST_HINT.plan, edit: CENTRAL_COMMANDS, auto: CENTRAL_COMMANDS }
-export const trustOf = (c: { write: string; mode: ChatMode }): Trust => (c.write === 'read' ? 'read' : c.mode)
-export const settingsOf = (v: Trust): ChatSettings => (v === 'read' ? { write: 'read' } : { write: 'notes', mode: v })
 /** ⇧⇥: 다음 맡기는 정도 */
 export const nextTrust = (v: Trust, claude = true): Trust => { const n = TRUSTS[(TRUSTS.indexOf(v) + 1) % TRUSTS.length]!; return n === 'plan' && !claude ? nextTrust(n) : n }
 export const EFFORT_NAME: Record<ChatEffort, string> = { low: t('노력 낮음', 'Low effort'), medium: t('노력 보통', 'Medium effort'), high: t('노력 높음', 'High effort'), xhigh: t('노력 더 높음', 'Extra-high effort'), max: t('노력 최대', 'Max effort') }
@@ -105,8 +103,6 @@ export function sideQuestion(text: string): string | undefined {
   const m = /^\/(곁|btw)\s+([\s\S]+)$/.exec(text.trim())
   return m?.[2]!.trim() || undefined
 }
-
-export const ATTACH_NAME: Record<AttachKind, string> = { note: t('노트', 'Note'), topic: t('주제', 'Topic'), file: t('파일', 'File'), selection: t('고른 글', 'Selection'), paper: t('문헌', 'Paper'), record: t('기록', 'Record'), connector: t('커넥터', 'Connector'), element: t('화면 요소', 'Screen element'), terminal: t('터미널', 'Terminal'), screen: t('지금 화면', 'Current screen') }
 
 export { ChatQuoteMenu } from './ChatQuote'
 

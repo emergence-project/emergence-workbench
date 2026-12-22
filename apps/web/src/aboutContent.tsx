@@ -22,6 +22,7 @@ import type { AboutPart, AboutSection, ColorRow } from './about/types'
 import { lang } from './i18n'
 import { addUiNames } from './uiNames'
 import v1Anchors from './about/v1-anchors.json'
+import { aboutPlaceOf, sectionAnchor, setAboutParts } from './about/places'
 
 export type { AboutItem, AboutPart, AboutSection, ColorRow, SymbolRow } from './about/types'
 export { COLOR_ROWS_EN, COLOR_ROWS_KO, SYMBOL_GROUPS_EN, SYMBOL_GROUPS_KO }
@@ -87,15 +88,13 @@ const withUi = (en: AboutPart[]): AboutPart[] => en.map((p, i) => {
 })
 
 export const ABOUT_PARTS: AboutPart[] = lang === 'ko' ? ABOUT_PARTS_KO : withUi(ABOUT_PARTS_EN)
+setAboutParts(ABOUT_PARTS)
 // 피드백의 부위 이름 「소개 › 원칙 › 디자인 원칙」은 쪽 · 절의 한국어 제목이다: 영어 화면은 그 쪽 · 절의 영어 제목으로 보인다 (12/2)
 if (lang === 'en') addUiNames(Object.fromEntries(ABOUT_PARTS.flatMap((p) => [[p.ui ?? p.title, p.title], ...(p.sections ?? []).map((s) => [s.ui ?? s.title, s.title])])))
 export const COLOR_ROWS: ColorRow[] = lang === 'ko' ? COLOR_ROWS_KO : COLOR_ROWS_EN
 export const SYMBOL_GROUPS: typeof SYMBOL_GROUPS_KO = lang === 'ko' ? SYMBOL_GROUPS_KO : SYMBOL_GROUPS_EN
 
 export const partOf = (id: string | undefined) => ABOUT_PARTS.find((p) => p.id === id) ?? ABOUT_PARTS[0]!
-
-/** 절의 주소 이름 (#/about/<쪽>/<이것>): id가 없으면 쪽 안의 순서(1부터) */
-export const sectionAnchor = (sec: AboutSection, i: number) => sec.id ?? String(i + 1)
 
 /** 카드로 쓰는 쪽 (V2 정의 · 확장 · 기능). 여기서 카드가 아닌 절은 옛 절이라 화면이 「바꾸기 전」을 단다 (12/7: 빈 머리말을 한꺼번에 만들지 않고 이것으로) */
 export const CARD_PARTS = new Set(['definitions', 'extensions', 'f-library', 'f-project', 'f-common', 'f-network', 'f-agents', 'f-app', 'f-ext'])
@@ -111,16 +110,6 @@ export function aboutRoute(part: string | undefined, anchor: string | undefined)
   const key = (anchor && V1_ANCHORS[`${part}/${anchor}`]) || Object.entries(V1_ANCHORS).find(([k]) => k.startsWith(`${part}/`))?.[1]
   const at = key ? aboutPlaceOf(key) : undefined
   return at ? { part: at.part, anchor: at.anchor, moved: true } : { part, anchor }
-}
-
-/** 절 키 "<폴더>/<파일>" → 목차에서 그 절이 있는 쪽 · 자리 · 차례 (12/7: 목차를 바꿔도 파일은 옮기지 않으니 폴더가 쪽 id라고 가정하지 않는다) */
-export function aboutPlaceOf(key: string): { part: string; anchor: string; order: number } | undefined {
-  let order = 0
-  for (const p of ABOUT_PARTS) for (const [i, sec] of (p.sections ?? []).entries()) {
-    if (sec.key === key) return { part: p.id, anchor: sectionAnchor(sec, i), order }
-    order++
-  }
-  return undefined
 }
 
 export interface AboutRef { part: string; anchor?: string; label: string }

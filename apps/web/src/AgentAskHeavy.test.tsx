@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Chat, ChatItem } from './api'
-import { AskCard } from './AgentChatItems'
+import { AskCard } from './AgentAskCards'
 import { heavyEnter, heavyReady } from './AgentAskHeavy'
 
 type Ask = Extract<ChatItem, { kind: 'ask' }>

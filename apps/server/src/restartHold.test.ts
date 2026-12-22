@@ -29,6 +29,23 @@ describe('다시 시작 기다림', () => {
     expect(h.holds({ running: 2, background: 0 }, T0 + 20 * MIN)).toBe(0)
   })
 
+  it('상한이 되었을 때 차례 안에서 명령(시험 등)이 도는 중이면 그 명령이 끝날 때까지 10분까지만 더 기다리고, 그동안 새 차례는 줄을 선다', () => {
+    const h = new RestartHold()
+    h.begin(T0)
+    // 상한 전에는 두 번 세지 않는다
+    expect(h.holds({ running: 2, background: 0, command: 1 }, T0 + 19 * MIN)).toBe(2)
+    expect(h.holds({ running: 2, background: 0, command: 1 }, T0 + 20 * MIN)).toBe(1)
+    expect(h.queues(T0 + 20 * MIN)).toBe(true)
+    expect(h.deadline()).toBe(new Date(T0 + 30 * MIN).toISOString())
+    // 명령이 끝나면 차례가 남아 있어도 다시 시작한다
+    expect(h.holds({ running: 2, background: 0, command: 0 }, T0 + 21 * MIN)).toBe(0)
+    // 끝나지 않는 명령은 30분에 끊는다
+    expect(h.holds({ running: 1, background: 0, command: 1 }, T0 + 30 * MIN)).toBe(0)
+    // 뒤에서 도는 계산도 기다리면 언제 끝날지 모르니 줄 세우지 않는다
+    expect(h.holds({ running: 1, background: 1, command: 1 }, T0 + 22 * MIN)).toBe(2)
+    expect(h.queues(T0 + 22 * MIN)).toBe(false)
+  })
+
   it('뒤에서 도는 명령도 끊기로 하면 상한 뒤에는 아무것도 기다리지 않는다', () => {
     const h = new RestartHold(RESTART_HOLD_MS, 'cut')
     h.begin(T0)

@@ -11,15 +11,13 @@ import { AgentLogo } from './agentLogos'
 import { qk } from './queries'
 import { obj, store, str } from './store'
 import { accountLabel, KIND_ACCOUNT, ROLE, useAgentAccounts } from './ClaudeAccountsSettings'
-import { settingsOf, type Settings } from './ChatComposer'
+import type { Settings } from './ChatComposer'
+import { settingsOf } from './chatTrust'
+import { agentOf, isClaude } from './agentKind'
 
 export const AGENT_KINDS: AgentKind[] = ['claude-code', 'codex', 'gemini']
 export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
 const AGENT_CLASS: Record<AgentKind, string> = { 'claude-code': 'cc', codex: 'cx', gemini: 'gm' }
-/** 저장된 값이 모르는 에이전트면 Claude */
-export const agentOf = (v: string | undefined): AgentKind => (v === 'codex' || v === 'gemini' ? v : 'claude-code')
-/** Claude만 되는 것 (계획 · 되돌리기 · 탐색 하위 에이전트 · 맥락 막대) */
-export const isClaude = (v: string | undefined) => agentOf(v) === 'claude-code'
 
 /** 에이전트 이름 표: 로고와 이름 (11/9 사용자 "에이전트별 아이콘으로", 디자인 문서 2절) */
 export function AgentChip({ agent }: { agent: string }) {
