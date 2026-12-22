@@ -9,6 +9,7 @@ import { ConceptEditor } from './ConceptEditor'
 import { COMMON_COMMANDS, type Command } from './conceptCommands'
 import { OPTIONAL_AUX_NOTE_COMMANDS } from './auxNoteCommands'
 import { followLink, useNoteRender } from './noteReading'
+import { useClaimCautions } from './claimLinks'
 import { openBlock, useProjectBlocks } from './noteBlocks'
 import { withEmbeds } from './ObsidianMarkdown'
 import { usePluginBlockMark, usePluginOpenBlock } from './plugins'
@@ -116,11 +117,12 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   const blocks = useProjectBlocks(file ? rid : undefined)
   const block = useMemo(() => (file ? (ref: string) => blocks && findBlock(blocks, ref, file) : undefined), [blocks, file])
   const base = useNoteRender(useMemo(() => withEmbeds(body, block), [body, block]), rapi, rid)
+  const claimCaution = useClaimCautions(rid, file, body)
   const outputs = useOutputs(rid).data?.outputs
   const options = useMemo(() => {
     const names = new Map(outputs?.filter((o) => !o.missing).map((o) => [o.id, o.name]))
-    return { ...base, block, output: (id: string) => names.get(id) }
-  }, [base, block, outputs])
+    return { ...base, block, output: (id: string) => names.get(id), claimCaution }
+  }, [base, block, outputs, claimCaution])
   const openRef = (ref: string) => { const b = block?.(ref); if (b) openBlock(rid, b) }
   const openDetail = usePluginOpenBlock(), Mark = usePluginBlockMark()
   const others = useMemo((): OtherBlocks | undefined => (file && blocks ? { doc: file, blocks, label: docsApi(rid).labelBlock } : undefined), [file, blocks, rid])

@@ -19,6 +19,11 @@ code:
   - apps/web/src/TaskReport.tsx
   - apps/web/src/TaskDoc.tsx
   - apps/web/src/TaskClaim.tsx
+  - apps/web/src/ClaimToNote.tsx
+  - apps/server/src/claimToNote.ts
+  - apps/server/src/routes/claimNotes.ts
+  - packages/core/src/claim-link.ts
+  - packages/core/src/contract/claimNotes.ts
   - apps/web/src/TaskStart.tsx
   - apps/web/src/taskStartText.ts
   - apps/web/src/TaskRunTable.tsx
@@ -80,6 +85,7 @@ figure: TaskFlowFigure
   - 작업 목록은 형식 2 작업을 계산한 상태로 보이고, 누르면 이 문서를 엽니다.
 - 형식 2를 켠 저장소에서 작업 만들고 맡기기: 작업 목록의 「＋ 작업 추가」 · 4절 다음 일의 「새 작업으로 ›」 · 내가 쓴 질문과 옛 지시 기록의 「작업으로 전환 ›」이 같은 창을 엽니다. 칸은 제목 · 주제 · 목표 · 끝낼 조건 · 참고 자료이고, 아래 줄에서 대화 입력란과 같은 고르기로 에이전트 · 모델 · 계정 · 노력을 고릅니다. 「만들고 맡기기」를 누르면 앱이 작업 파일을 만들고 이 컴퓨터에 새 대화를 열어 1절을 첫 말로 보냅니다. 끝낼 조건을 비우면 에이전트가 끝낼 조건과 계획을 한 번 제안하고, 사용자가 적은 목표는 그대로 둡니다.
   - 전환한 기록: 1절에 원문을 인용하고, 기록에 작업 링크와 「전환함 · 자동 처리 멈춤」을 붙입니다. 같은 기록을 다시 전환하면 있는 작업을 엽니다. 답하기 · 완료는 그대로입니다.
+  - 노트에 반영: 승인했고 근거가 그대로인 주장에 있습니다. 사용자가 Markdown 노트와 절을 고르면 앱이 주장마다 문단 하나(주장 문장 · 조건 · 출처 링크)를 그 절 끝에 넣습니다. 에이전트를 부르지 않고, 있는 문단은 바꾸지 않습니다. 쓰기 직전에 주장과 노트가 화면에서 본 것과 다르면 아무것도 쓰지 않습니다. 넣은 문단은 [수정 검토](#/about/project/edits)에 올라갑니다. 카드는 그 주장이 든 노트를 보이고, 다시 승인해 버전이 달라지면 노트의 문단도 다시 반영할지 묻습니다. 「⋯」의 「출처 링크 복사」로 얻은 링크를 손으로 쓴 글 뒤에 붙여도 똑같이 셉니다.
   - 담당 대화 넘기기: 맡은 대화가 없거나 보관 · 삭제되었으면 작업 문서에 「새 대화에 맡기기」가 보이고, 보관한 대화면 「대화 복원」도 보입니다. 둘 다 전달하지 못한 의견을 함께 보냅니다. 맡지 않은 대화의 보고(`report_task`)는 서버가 거절하고, 실행 기록(`record_run`)은 받습니다.
   - 주장으로 남기기: 에이전트의 답에서 글을 고르면 뜨는 메뉴에 있습니다. 고른 문장이 그 대화의 작업에 판정할 주장으로 들어가고, 작업이 없으면 대화 제목으로 만듭니다. 노트에는 쓰지 않습니다.
 - 서버는 작업 파일을 저장하기 직전에 형식과 해시를 다시 검사합니다. 검사한 뒤 저장하기 전에 파일이 바뀌면 쓰지 않습니다. 앱이 뜻을 모르는 머리말 칸은 쓰기 뒤에도 그대로 남고, 그대로 둘 수 없으면 쓰지 않습니다.
@@ -154,6 +160,7 @@ figure: TaskFlowFigure
   - The task list shows a format 2 task with its computed status, and clicking it opens this document.
 - Creating and handing over a task in a repository with format 2: "+ Add task" in the task list, "Start as a new task ›" on next work in section 4, and "Turn into a task ›" on a question you wrote or an old instruction record all open the same dialog. It has title, topic, goal, end condition and references, and its bottom row has the same picker as the conversation input for agent, model, account and effort. "Create and hand over" makes the task file, opens a new conversation on this computer and sends section 1 as its first message. If you leave the end condition empty, the agent proposes an end condition and a plan once, and the goal you wrote stays as it is.
   - A record turned into a task: section 1 quotes the original text, and the record gets a link to the task and "Turned into a task · automatic handling stopped". Turning the same record again opens the existing task. Replying and completing work as before.
+  - Put in a note: available on a claim that is approved and whose evidence has not changed. Choose a Markdown note and a section, and the app adds one paragraph per claim (statement, condition, source link) at the end of that section. It calls no agent and changes no existing paragraph. If the claim or the note differs from what the screen showed right before writing, nothing is written. The paragraphs go to [Edit review](#/about/project/edits). The card shows the notes that hold the claim, and when a new approval changes its version, it asks whether to update the paragraph too. A link from "Copy source link" in the "⋯" menu counts the same when you paste it after your own text.
   - Changing the conversation that holds a task: when it has none, or the conversation is archived or deleted, the task document shows "Hand to a new conversation", and for an archived conversation also "Restore conversation". Both send the comments that were not delivered. The server refuses a report (`report_task`) from a conversation that does not hold the task and accepts its run records (`record_run`).
   - Keep as a claim: it is in the menu that appears when you select text in an agent's answer. The sentence goes into that conversation's task as a claim to judge, and if there is no task, one is made with the conversation's title. Notes are not changed.
 - The server checks the format and the hash again right before it saves a task file. If the file changed after the check and before the save, it does not write. Front matter fields the app does not understand stay as they are after a write; if they cannot be kept, the app does not write.
