@@ -31,3 +31,5 @@
 **건드릴 영역.** 고위험: `apps/server/src/agentPolicy.ts` · `packages/core/src/chat-auto.ts` · `packages/core/src/chat-known.ts`, 판정 테스트. 보호: 없음.
 
 **승인.** 2026-12-12 사용자: 「승인」 (명세 전문과 `pnpm install` 허락을 함께 물은 질문에 대한 답)
+
+끝: 2026-12-22 · 이룸 · #1208

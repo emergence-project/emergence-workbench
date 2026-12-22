@@ -18,15 +18,15 @@ An experimental project that gives theoretical researchers a convenient and effi
    - Concept notes, papers, figures and research notes in one searchable library.
    - Agents build on it; their additions wait for your review.
    - Plain files in your own git, hash-checked writes, OS-sandboxed commands.
-3. **Research flows: automation you can audit at a glance.**
-   - Question → claims → attempts, run by agents within your attempt limit.
-   - Judged by you or another agent, never by its author; claim states follow from their grounds.
-   - The flow chart shows what holds, what was dropped and why.
+3. **Delegated work that ends in your verdict.**
+   - You set the completion criteria; the agent fills in the result as a report.
+   - You accept the report or send it back with an opinion. An agent never closes its own work.
 4. **Many agents that check each other.**
    - A main agent hands work to project agents.
    - Codex and Gemini join through ACP and review Claude's work.
-   - Their reviews cover research work: project conversations, the debate room and flow verdicts.
-   - An experimental debate room for costly verdicts.
+   - Their reviews cover research work in project conversations.
+
+**In development, not in the public app yet:** research flows (question → claims → attempts, with a chart of what holds and why) and a debate room for costly verdicts. Settings › Features lists them as coming later.
 
 Emergence Workbench runs locally on your Mac and works with Claude Code, and optionally Codex and Gemini.
 
@@ -180,15 +180,15 @@ Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.
    - 개념노트 · 논문 · 그림 · 연구노트를 찾을 수 있는 라이브러리 하나로.
    - 에이전트는 그 위에서 일하고, 더한 것은 내 검토를 기다림.
    - 내 git의 평범한 파일, hash로 확인하는 쓰기, OS가 가두는 명령.
-3. **흐름: 한눈에 감사할 수 있는 연구 자동화.**
-   - 질문 → 주장 → 시도. 에이전트가 내가 정한 시도 한도 안에서 진행.
-   - 판정은 만든 에이전트가 아니라 나나 다른 에이전트가. 주장의 상태는 근거에서 계산.
-   - 흐름 차트에서 무엇이 성립하고 무엇이 왜 버려졌는지 봄.
+3. **내 판정으로 끝나는 맡긴 일.**
+   - 끝난 조건은 내가 정하고, 에이전트는 결과를 보고서로 채움.
+   - 보고서를 받아들이거나 의견을 적어 돌려보냄. 에이전트는 자기 일을 스스로 닫지 못함.
 4. **서로 검토하는 여러 에이전트.**
    - 중앙 에이전트가 프로젝트 에이전트에게 일을 맡김.
    - Codex · Gemini가 ACP로 들어와 Claude의 작업을 검토.
-   - 검토 범위는 연구 일(프로젝트 대화 · 토론 방 · 흐름 판정).
-   - 틀리면 비싼 판정을 위한 실험 기능, 토론 방.
+   - 검토 범위는 프로젝트 대화의 연구 일.
+
+**만드는 중(공개판에는 아직 없음):** 흐름(질문 → 주장 → 시도, 무엇이 왜 성립하는지 보이는 차트)과 틀리면 비싼 판정을 위한 토론 방. 설정 › 기능에 「추후 배포 예정」으로 보입니다.
 
 Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원하면 Codex · Gemini)와 함께 일합니다.
 
