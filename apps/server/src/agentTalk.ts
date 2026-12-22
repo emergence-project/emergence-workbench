@@ -234,7 +234,7 @@ export abstract class TalkChats extends CentralOpenChats {
       // 마지막 말은 보내기가 말풍선을 만들고, 앞의 말은 먼저 놓는다
       this.withPosts(c, posts, () => {
         if (last) c.items.pop()
-        const out = super.send(id, { text: last?.text ?? none, relayed: true } as SendBody, posts.map(talkPrompt).join('\n\n'))
+        const out = super.send(id, { text: last?.text ?? none, relayed: true }, posts.map(talkPrompt).join('\n\n'))
         const it = [...c.items].reverse().find((x): x is UserItem => x.kind === 'user')
         if (it) {
           if (last) it.from = this.bubble({ id: last.from, title: last.title }, last.what === 'ask' ? 'ask' : 'answer', '').from
