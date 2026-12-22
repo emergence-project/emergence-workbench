@@ -417,7 +417,8 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
         if (have) { if (b.hits?.length) have.hits = b.hits } else items.push({ kind: 'concept', id: b.id, title: b.title, ...(b.hits?.length ? { hits: b.hits } : {}) })
       }
     }
-    return json(items.slice(0, 50))
+    const more = items.length > 50 ? `\n… at least ${items.length - 50} more (add words to query, or pass kind, to narrow)` : ''
+    return text(JSON.stringify(items.slice(0, 50), null, 1) + more) // 본문 찾기도 30개까지라 「적어도」다
   })
 
   server.registerTool('read_concept', {

@@ -125,12 +125,22 @@ export function chatDigest(c: Chat, last: number, now = new Date()): string {
   return maskSecrets([...head, `--- last ${shown.length} of ${groups.length} entries${older ? ` (${older} older not shown)` : ''}`, ...shown.map((g) => `${hm(g.at)} ${g.line}`)].join('\n'))
 }
 
-/** 모든 대화 한 줄씩 (chat_list all) */
-export function chatRows(rows: readonly ChatRow[], archived: boolean, now = new Date(), max = 60): string {
-  const list = rows.filter((r) => archived || !r.archived)
-  const lines = list.slice(0, max).map((r) =>
+/** chat_list의 찾기와 다음 쪽 (12/18 피드백: 60개 뒤의 대화에 닿을 길이 없었다). 세 입구(중앙 all · 앱 고치기와 피드백 · 프로젝트)가 같이 쓴다 */
+export const CHAT_FIND = {
+  query: z.string().optional().describe('Only conversations whose title, id or project has every word'),
+  offset: z.number().int().min(0).optional().describe('Skip this many, for the next ones after a cut list (default 0)'),
+}
+type ChatFind = { archived?: boolean | undefined; query?: string | undefined; offset?: number | undefined }
+
+/** 모든 대화 한 줄씩 (chat_list all). max개에서 자르고, 남은 수와 그것을 보는 길을 끝줄에 적는다 */
+function chatRows(rows: readonly ChatRow[], { archived, query = '', offset = 0 }: ChatFind, now = new Date(), max = 60): string {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const list = rows.filter((r) => (archived || !r.archived) && words.every((w) => `${r.id} ${r.rid} ${r.title}`.toLowerCase().includes(w)))
+  const lines = list.slice(offset, offset + max).map((r) =>
     `${r.id} · ${r.rid} · "${r.title}" · ${r.state}${r.wait ? `/${r.wait}` : ''}${r.archived ? ' · archived' : ''}${r.machine ? ` · on ${r.machine}` : ''}${r.parent ? ' · yours' : ''}${r.pr ? ` · PR #${r.pr.number}` : ''} · ${ago(r.updated, now)}`)
-  return maskSecrets([`${list.length} conversations${archived ? '' : ' (archived left out)'}, newest first:`, ...lines, ...(list.length > max ? [`… ${list.length - max} more`] : [])].join('\n'))
+  const next = offset + max
+  return maskSecrets([`${list.length} conversations${words.length ? ` matching "${words.join(' ')}"` : ''}${archived ? '' : ' (archived left out)'}, newest first${offset ? `, from number ${offset + 1}` : ''}:`, ...lines,
+    ...(list.length > next ? [`… ${list.length - next} more (offset: ${next} for the next ones, or query: words of the title)`] : [])].join('\n'))
 }
 
 /** 저장소 상태 표 (repos_status) */
@@ -234,16 +244,16 @@ export function registerProjectChatTools(server: McpServer, get: (url: string) =
   }
   server.registerTool('chat_list', {
     title: 'Conversations in this project',
-    description: 'The other conversations of this project (on this computer and synced from other computers), newest first, one line each: id, title, state, how long ago. Read one with chat_read to see what was asked, decided and done there. Conversations of other projects are not listed.',
-    inputSchema: { archived: z.boolean().optional().describe('Include archived ones') },
+    description: 'The other conversations of this project (on this computer and synced from other computers), newest first, one line each: id, title, state, how long ago; a long list is cut and its last line says how to see the rest. Read one with chat_read to see what was asked, decided and done there. Conversations of other projects are not listed.',
+    inputSchema: { archived: z.boolean().optional().describe('Include archived ones'), ...CHAT_FIND },
     annotations: ro,
-  }, async ({ archived }) => {
+  }, async (find) => {
     const rid = await ridOf()
     if (typeof rid !== 'string') return rid
     const r = await get('/api/agent-chats')
     if (!r.ok) return r.error
     const b = ChatList.safeParse(r.body)
-    return text(b.success ? chatRows(b.data.chats.filter((c) => c.rid === rid && c.id !== own), !!archived) : SHAPE)
+    return text(b.success ? chatRows(b.data.chats.filter((c) => c.rid === rid && c.id !== own), find) : SHAPE)
   })
   server.registerTool('chat_read', {
     title: 'Read a conversation of this project',
@@ -266,9 +276,9 @@ export function registerProjectChatTools(server: McpServer, get: (url: string) =
 }
 
 /** chat_list all: 모든 대화 (GET /api/agent-chats) */
-export async function allChats(get: (url: string) => Promise<Reply>, archived: boolean): Promise<Text> {
+export async function allChats(get: (url: string) => Promise<Reply>, find: ChatFind): Promise<Text> {
   const r = await get('/api/agent-chats')
   if (!r.ok) return r.error
   const b = ChatList.safeParse(r.body)
-  return text(b.success ? chatRows(b.data.chats, archived) : SHAPE)
+  return text(b.success ? chatRows(b.data.chats, find) : SHAPE)
 }
