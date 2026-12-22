@@ -12,7 +12,7 @@ import { RECORD_KIND_ICON, RecordList, type RecordPlaceOf } from './RecordList'
 import { cardClass, CardLabel } from './parts/Card'
 import { useRecordActions, type RecordWrites } from './useRecordActions'
 import { flatRecords, hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, recordDue, recordKind, recordRuns, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
-import { kindLabel } from './recordLabels'
+import { kindLabel, recordTitleLabel } from './recordLabels'
 import { placesOf } from './workRecords'
 import { HeadPick, PageHead } from './parts/PageHead'
 import { qk } from './queries'
@@ -133,7 +133,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
     const open = !state.folded.has(p.target), rows = flat.open.filter((r) => r.file.target === p.target)
     return <details key={p.target} className="record-done-fold" data-ui="기록 묶음" data-ui-item={p.title} open={open}
       onToggle={(e) => { const now = e.currentTarget.open; state.setFolded((v) => { if (v.has(p.target) === !now) return v; const next = new Set(v); if (now) next.delete(p.target); else next.add(p.target); return next }) }}>
-      <summary>{p.title} <span className="n">{p.count}</span>{p.turn > 0 && <> <span className="rail-count" title={t(`내 차례 ${p.turn}`, `Your turn: ${p.turn}`)}>{p.turn}</span></>}</summary>
+      <summary>{recordTitleLabel(p.title)} <span className="n">{p.count}</span>{p.turn > 0 && <> <span className="rail-count" title={t(`내 차례 ${p.turn}`, `Your turn: ${p.turn}`)}>{p.turn}</span></>}</summary>
       {open && list(rows, false)}
     </details>
   })
@@ -181,7 +181,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
       {option('due', t('마감 있는 할 일', 'To-dos with a deadline'))}
       {option('old', t('7일 넘게 열린 질문', 'Questions open over 7 days'))}
       <optgroup label={t('종류', 'Kind')}>{allKinds.map((k) => option(`kind:${k}`, kindLabel(k)))}</optgroup>
-      {places.length > 0 && <optgroup label={t('곳', 'Place')}>{places.map((p) => <option key={p.target} value={`place:${p.target}`}>{`${p.title} ${p.count}`}</option>)}</optgroup>}
+      {places.length > 0 && <optgroup label={t('곳', 'Place')}>{places.map((p) => <option key={p.target} value={`place:${p.target}`}>{`${recordTitleLabel(p.title)} ${p.count}`}</option>)}</optgroup>}
     </HeadPick>
   </span>}>
     <HeadPick label={t('묶기', 'Group')} ui="기록 묶기" value={state.group} onChange={(e) => state.setGroup(e.target.value === 'new' ? 'new' : 'doc')}>

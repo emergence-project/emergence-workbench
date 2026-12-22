@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { texApi } from './api'
-import { onWindows, t } from './i18n'
+import { onWindows, shown as storedName, t } from './i18n'
 import { Button } from './parts/Button'
 import { FindBox } from './parts/FindBox'
 import { Switch } from './parts/SetRow'
@@ -67,7 +67,7 @@ export function TexSection({ onSaved }: { onSaved(message: string): void }) {
             {shown.slice(0, 200).map((p) => (
               <li key={p.name} data-ui="TeX 설치된 패키지 줄" data-ui-item={p.name}>
                 <code>{p.name}</code>
-                {p.uses.length > 0 && <span className="tex-package-uses">{p.uses.join(' · ')}</span>}
+                {p.uses.length > 0 && <span className="tex-package-uses">{p.uses.map(storedName).join(' · ')}</span>}
               </li>
             ))}
           </ul>
