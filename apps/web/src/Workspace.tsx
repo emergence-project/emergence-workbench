@@ -8,7 +8,7 @@ import { obj, store } from './store'
 import { dragSideWidth, resetSideWidth, useSideWidth } from './sideWidth'
 import { paneName } from './uiNames'
 export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, hasVisibleManuscriptEditor } from './workspaceTabs'
-import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab } from './workspaceTabs'
+import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab, setNewTabIntent, takeNewTabIntent } from './workspaceTabs'
 import { EmptyBox } from './parts/Empty'
 import { IconButton } from './parts/Button'
 
@@ -276,10 +276,6 @@ export function useWorkspaceDragging() {
   return dragging
 }
 
-/** 마지막 클릭이 ⌘/Ctrl+클릭이었는지. 주소 열기가 한 번 읽고 지운다 (뒤로 가기 등은 같은 탭에서) */
-let newTabIntent = false
-const takeNewTabIntent = () => { const v = newTabIntent; newTabIntent = false; return v }
-
 export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, uiTitleOf = titleOf, kindOf, ownPdfOf, renderTab, home, context, openRequest, onOpened, onCloseFailed }: {
   rid: string
   route: Route
@@ -321,7 +317,7 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
 
   // ⌘/Ctrl+클릭으로 연 것만 새 탭으로 (그냥 누르면 지금 탭에서 이동)
   useEffect(() => {
-    const note = (e: MouseEvent) => { newTabIntent = e.metaKey || e.ctrlKey }
+    const note = (e: MouseEvent) => { setNewTabIntent(e.metaKey || e.ctrlKey) }
     document.addEventListener('click', note, true)
     return () => document.removeEventListener('click', note, true)
   }, [])

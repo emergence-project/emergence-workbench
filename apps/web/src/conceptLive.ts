@@ -6,6 +6,7 @@ import katex from 'katex'
 import { findCites, findMath, findWikiLinks } from './conceptLiveParse'
 import { notePreview as prepareNotePreview } from './notePreview'
 import { CITE, type RenderOptions } from './ObsidianMarkdown'
+import { findOutputMentions, outputChipHtml } from './outputMention'
 import { noteInline, noteRenderOptions, renderNoteFigure, renderNoteFootnote } from './noteRender'
 
 /**
@@ -36,6 +37,11 @@ class HtmlWidget extends WidgetType {
     return el
   }
   ignoreEvent() { return false }
+}
+
+/** 작업물 칩: 누르면 커서를 옮기지 않고 탭을 연다 (MarkdownNote.tsx). 원문은 커서를 그 줄로 옮기면 보인다 */
+class OutputWidget extends HtmlWidget {
+  ignoreEvent() { return true }
 }
 
 class MathWidget extends WidgetType {
@@ -73,8 +79,8 @@ function build(state: EditorState): DecorationSet {
   const lineTouched = (p: number) => { const l = lineOf(p); return touches(l.from, l.to) }
 
   // 1) 코드 자리 (그 안의 $는 수식이 아니다)
-  const code: [number, number][] = []
-  tree.iterate({ enter: (n) => { if (n.name === 'InlineCode' || n.name === 'FencedCode' || n.name === 'CodeBlock') { code.push([n.from, n.to]); return false } } })
+  const code: [number, number][] = [], blocks: [number, number][] = []
+  tree.iterate({ enter: (n) => { if (n.name === 'InlineCode' || n.name === 'FencedCode' || n.name === 'CodeBlock') { code.push([n.from, n.to]); if (n.name !== 'InlineCode') blocks.push([n.from, n.to]); return false } } })
   const note = state.facet(notePreviewFacet)
   const preview = note ? prepareNotePreview(text, code, note.title) : undefined
   const options = note && noteRenderOptions(text, note.options)
@@ -111,6 +117,14 @@ function build(state: EditorState): DecorationSet {
     for (const img of images) if (!overlapsMath(img.from, img.to, [...math, ...covered, ...code.map(([from, to]) => ({ from, to }))])) {
       covered.push(img)
       replace(img, img.html)
+    }
+  }
+  // 작업물 경로는 읽기 화면처럼 이름 칩으로 (커서가 있는 줄은 원문)
+  if (options?.output) {
+    for (const m of findOutputMentions(text, options.output, [...blocks, ...[...math, ...covered].map((r) => [r.from, r.to] as const)])) {
+      if (lineTouched(m.from)) continue
+      covered.push(m)
+      out.push(Decoration.replace({ widget: new OutputWidget(outputChipHtml(m, m.label && noteInline(m.label, { ...options, output: undefined }))) }).range(m.from, m.to))
     }
   }
   const macros = state.facet(macrosFacet)

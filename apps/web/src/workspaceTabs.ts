@@ -1,4 +1,4 @@
-import type { Route } from './router'
+import { go, href, type Route } from './router'
 import type { AutosaveGroup } from './autosave'
 
 export type Tab =
@@ -164,3 +164,14 @@ export const addTab = (p: PaneState, t: Tab): PaneState =>
   p.tabs.some((x) => tabKey(x) === tabKey(t)) ? { ...p, active: tabKey(t) } : { tabs: [...p.tabs, t], active: tabKey(t) }
 export const removeTab = (p: PaneState, key: string): PaneState =>
   ({ tabs: p.tabs.filter((x) => tabKey(x) !== key), active: p.active === key ? null : p.active })
+
+/** 마지막 클릭이 ⌘/Ctrl+클릭이었는지. 주소 열기가 한 번 읽고 지운다 (뒤로 가기 등은 같은 탭에서) */
+let newTabIntent = false
+export const setNewTabIntent = (v: boolean) => { newTabIntent = v }
+export const takeNewTabIntent = () => { const v = newTabIntent; newTabIntent = false; return v }
+/** 지금 탭을 바꾸지 않고 새 탭으로 연다 (노트 속 작업물 칩). 이미 그 주소면 할 일이 없다 */
+export function goNewTab(r: Route): void {
+  if (href(r) === location.hash) return
+  setNewTabIntent(true)
+  go(r)
+}
