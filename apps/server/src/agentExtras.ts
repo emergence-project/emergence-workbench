@@ -109,7 +109,7 @@ export function userConnectors(reserved: string): Record<string, McpConfig> {
  */
 export function chatExtras(reserved: string, repo?: string): ChatExtras {
   const mine = userSkills()
-  const theirs = repo ? repoSkills(repo).filter((r) => !mine.some((u) => u.id === r.id)) : []
+  const theirs = repo ? repoSkills(repo).filter((r) => !mine.some((u) => u.id.toLowerCase() === r.id.toLowerCase())) : []
   return {
     skills: [...mine.map(({ name, description }) => ({ name, description })), ...theirs.map(({ name, description }) => ({ name, description, repo: true }))],
     connectors: Object.entries(userConnectors(reserved)).map(([name, c]) => ({ name, type: c.type === 'http' || c.type === 'sse' ? c.type : c.url ? 'http' : 'stdio' })),
@@ -123,7 +123,7 @@ export function chatExtras(reserved: string, repo?: string): ChatExtras {
  */
 export function skillsPluginDir(base = path.join(os.tmpdir(), `rw-agent-skills-${process.getuid?.() ?? 'u'}`), cwd?: string): string | null {
   const mine = userSkills()
-  const repo = cwd ? repoSkills(cwd).filter((r) => !mine.some((u) => u.id === r.id)).map((r) => ({ ...r, text: readSkill(r.dir, cwd) ?? '' })) : []
+  const repo = cwd ? repoSkills(cwd).filter((r) => !mine.some((u) => u.id.toLowerCase() === r.id.toLowerCase())).map((r) => ({ ...r, text: readSkill(r.dir, cwd) ?? '' })) : []
   const skills: { id: string; dir: string; text?: string }[] = [...mine, ...repo]
   if (!skills.length) return null
   // 저장소 스킬은 본문을 고쳐 넣으므로 본문까지 지문에 넣는다 (본문이 바뀌면 새 폴더)
@@ -137,11 +137,11 @@ export function skillsPluginDir(base = path.join(os.tmpdir(), `rw-agent-skills-$
   fs.writeFileSync(path.join(tmp, '.claude-plugin', 'plugin.json'), `${JSON.stringify({ name: SKILLS_PLUGIN, description: 'Skills from ~/.claude/skills and the work folder\'s .claude/skills, passed in by the workbench app' }, null, 2)}\n`)
   for (const s of skills) {
     if (s.text === undefined) { fs.symlinkSync(s.dir, path.join(tmp, 'skills', s.id), 'dir'); continue }
-    // 저장소 스킬: SKILL.md만 머리말을 새로 쓴 사본(safeSkill), 나머지 파일은 링크. 점으로 시작하는 것은 Claude Code가 설정으로 읽을 수 있어 뺀다
-    const to = path.join(tmp, 'skills', s.id)
+    // 저장소 스킬: 머리말을 새로 쓴 SKILL.md 하나만 (safeSkill). 작업 폴더로 가는 링크는 두지 않는다: 맥은 대소문자를 가리지 않아 skill.md로 건 링크가
+    // SKILL.md가 되고, 에이전트가 훅을 다시 적을 수 있었다 (12/22 검토). 딸린 파일은 자리를 글로 알린다
+    const to = path.join(tmp, 'skills', s.id), more = fs.readdirSync(s.dir).some((f) => f.toLowerCase() !== 'skill.md' && !f.startsWith('.'))
     fs.mkdirSync(to)
-    for (const f of fs.readdirSync(s.dir)) if (f !== 'SKILL.md' && !f.startsWith('.')) fs.symlinkSync(path.join(s.dir, f), path.join(to, f))
-    fs.writeFileSync(path.join(to, 'SKILL.md'), safeSkill(s.text, s.id))
+    fs.writeFileSync(path.join(to, 'SKILL.md'), `${safeSkill(s.text, s.id)}${more ? `\n\nThe other files of this skill are in ${s.dir}\n` : ''}`, { flag: 'wx' })
   }
   try { fs.renameSync(tmp, dir) } catch { fs.rmSync(tmp, { recursive: true, force: true }) /* 다른 차례가 먼저 만들었다 */ }
   return dir

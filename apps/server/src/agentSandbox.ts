@@ -39,7 +39,7 @@ export const SANDBOX_NET_TOOL = 'SandboxNetworkAccess'
 /** 앱이 넣는 격리 설정 (SDK 의 SandboxSettings 꼴, 시험에서 칸을 바로 보려고 고정한 것) */
 export type SandboxPlan = SandboxSettings & {
   enabled: true
-  filesystem: { allowWrite: string[]; denyWrite: string[]; denyRead: string[] }
+  filesystem: { allowWrite: string[]; denyWrite: string[]; denyRead: string[]; allowRead?: string[] }
   network: { deniedDomains: string[]; allowLocalBinding?: boolean }
 }
 
@@ -241,6 +241,18 @@ export async function sandboxForRun(input: Pick<RunInput, 'cwd' | 'extraDirs' | 
   if (input.appChat && !appBoxOn()) return undefined
   const hooksDir = await git(input.cwd, ['rev-parse', '--path-format=absolute', '--git-path', 'hooks']).catch(() => '')
   return sandboxFor({ cwd: input.cwd, readable: input.extraDirs, app: !!input.appChat, appBox: appBoxOn(), central: !!input.central, readOnly: input.write === 'read', configDir, ...(hooksDir && { hooksDir }), ...(input.env?.CLAUDE_CONFIG_DIR && { accountDir: input.env.CLAUDE_CONFIG_DIR }), ...(session && { session }) })
+}
+
+/**
+ * Claude Code 자신이 읽지 못할 곳 (disallowedTools의 Read 규칙). Claude Code는 지시 · 스킬 글의 `@경로`를 도구도 물음도 없이 격리 밖에서 읽어 넣는다
+ * (12/22 시험): 에이전트가 쓴 글이 스킬이나 다른 차례의 지시로 들어가면 앱의 읽기 판정(canUseTool)을 거치지 않는다. 링크로 가리켜도 이 규칙이 막는다.
+ * 앱 열쇠는 모든 대화에서, 격리에 든 앱 고치기 대화는 격리가 막는 곳 모두를. 거절 안에 다시 연 곳(작업 폴더 · 이 대화의 세션 폴더)이 있으면 그 곁의 것을 하나씩 적는다
+ */
+export function readRules(configDir: string, plan?: SandboxPlan): string[] {
+  const open = (plan?.filesystem.allowRead ?? []).map(real)
+  const closed = (d: string): string[] => open.some((o) => isUnder(d, o)) ? [] : open.some((o) => isUnder(o, d)) ? ls(d).flatMap((n) => closed(path.join(d, n))) : [d]
+  const all = [path.join(real(configDir), 'app-key'), ...(plan?.filesystem.denyRead ?? []).map(real).flatMap(closed)]
+  return [...new Set(all)].flatMap((p) => [`Read(/${p})`, `Read(/${p}/**)`])
 }
 
 const NEVER: Record<NeverBypass, [string, string]> = {

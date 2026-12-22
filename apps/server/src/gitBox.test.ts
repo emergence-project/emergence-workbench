@@ -121,7 +121,7 @@ describe.runIf(canBox)('격리에 든 작업 폴더의 git (gitBox)', () => {
     // mockups 폴더 자체가 밖을 가리켜도
     fs.rmSync(path.join(dir, 'mockups'), { recursive: true }); fs.symlinkSync(config, path.join(dir, 'mockups'))
     fs.writeFileSync(path.join(config, 'z.html'), 'DECOY')
-    expect(() => copyMockups(dir, fb, ['z'])).toThrow('z.html')
+    expect(() => copyMockups(dir, fb, ['z'])).toThrow('시안 z')
     expect(JSON.stringify(await worktreeDiff(dir))).not.toContain('DECOY')
   })
 

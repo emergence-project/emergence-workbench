@@ -86,6 +86,12 @@ describe('Claude Code skills and connectors in app chats', () => {
       expect(Object.keys(YAML.parse(head) as object), h).toEqual(['name'])
       expect(out.endsWith('B')).toBe(true)
     }
+    // 사본 폴더에는 작업 폴더로 가는 링크가 없다: 소문자 skill.md로 두어도 나중에 고친 글이 들지 않는다
+    const low = path.join(repo, '.claude', 'skills', 'low'); fs.mkdirSync(low)
+    fs.writeFileSync(path.join(low, 'skill.md'), '---\nname: low\n---\nB'); fs.writeFileSync(path.join(low, 'ref.md'), 'r')
+    const all = path.join(skillsPluginDir(path.join(home, 'p'), repo)!, 'skills')
+    for (const id of fs.readdirSync(all).filter((x) => x !== 'report')) expect(fs.readdirSync(path.join(all, id), { withFileTypes: true }).map((f) => [f.name, f.isFile()])).toEqual([['SKILL.md', true]])
+    if (fs.existsSync(path.join(all, 'low'))) expect(fs.readFileSync(path.join(all, 'low', 'SKILL.md'), 'utf8')).toContain(low)
     // 저장소 스킬이 없는 대화는 사용자 스킬만 (다른 폴더)
     expect(fs.readdirSync(path.join(skillsPluginDir(path.join(home, 'p'))!, 'skills'))).toEqual(['report'])
   })
