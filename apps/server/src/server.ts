@@ -327,7 +327,8 @@ if (process.env.RW_EXIT_WITH_PARENT === '1') {
   })
 }
 // 앱 밖에서 등록한 에이전트의 MCP 입구가 이번 포트와 열쇠를 찾게 한다 (mcp.ts serverTarget)
-if (serverKey) {
+// 저장소에서 다른 포트로 잠깐 켠 둘째 서버는 적지 않는다: 끄고 나면 MCP 입구가 죽은 포트를 부른다
+if (serverKey && (!keepKey || port === 5174)) {
   try { writeServerInfo(configDir, { url: `http://127.0.0.1:${port}`, key: serverKey, pid: process.pid }) } catch (e) { console.warn(`server.json을 쓰지 못했습니다: ${(e as Error).message}`) }
 }
 console.log(`research-workspace server: http://127.0.0.1:${port}  config=${configDir}`)

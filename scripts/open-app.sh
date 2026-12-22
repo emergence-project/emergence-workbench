@@ -14,6 +14,8 @@ if [ -r "$KEY_FILE" ]; then
 fi
 # --browser: 기본 브라우저를 앱과 잇는다 (pnpm app:open)
 [ "$1" = "--browser" ] && exec open "$URL"
+# --chrome: 크롬을 앱과 잇는다. 크롬에서 「앱으로 설치」한 창은 주소를 받지 않고 크롬의 저장소를 쓴다
+[ "$1" = "--chrome" ] && exec open -a "Google Chrome" "$URL"
 for PWA in "$HOME/Applications/Chrome Apps.localized/Emergence Workbench.app" "$HOME/Applications/Chrome Apps/Emergence Workbench.app" "$HOME/Applications/Chrome Apps.localized/연구 작업대.app" "$HOME/Applications/Chrome Apps/연구 작업대.app"; do
   [ -d "$PWA" ] && exec open "$PWA"
 done

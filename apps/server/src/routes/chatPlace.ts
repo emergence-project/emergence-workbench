@@ -258,12 +258,11 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     }
   }
   app.get('/api/chat-place', replies(C.ChatPlace), async (): Promise<C.ChatPlace> => view())
-  /** 서버 화면으로 넘어간다: 서버가 열쇠를 쓰면 한 번만 쓰는 번호로 들어가 그 화면의 쿠키를 받는다 (appKey.ts) */
-  app.get('/api/chat-place/go', async (_req, reply) => {
+  /** 서버 화면을 열 주소: 서버가 열쇠를 쓰면 한 번만 쓰는 번호가 든다 (appKey.ts). 번호를 주므로 화면의 열쇠가 있어야 한다(GET으로 열지 않는다) */
+  app.post('/api/chat-place/go', replies(C.ChatPlaceGo), async (_req, reply): Promise<C.ChatPlaceGo> => {
     const r = remote()
-    if (!r) return reply.redirect('/', 303)
     reply.header('cache-control', 'no-store')
-    return reply.redirect(`${r.url}${(await serverOpenPath(r.url, r.secret, doFetch)) ?? '/'}`, 303)
+    return { url: r ? `${r.url}${(await serverOpenPath(r.url, r.secret, doFetch)) ?? '/'}` : '/' }
   })
   /** 설정 › 기기 관리 「닿으면 서버 화면으로 열기」: 이 컴퓨터의 config.yaml에만 */
   app.put('/api/chat-place/open', replies(C.ChatPlace), async (req): Promise<C.ChatPlace> => {

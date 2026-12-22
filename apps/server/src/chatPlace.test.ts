@@ -240,12 +240,12 @@ describe('대화를 서버에서', () => {
     const fake: typeof fetch = async (_input, init) => { seen.push(new Headers(init?.headers).get('x-rw-device-key')); return code === 200 ? Response.json({ open: '/__open?t=abc' }) : new Response('', { status: code }) }
     const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
     try {
-      const go = await app.inject({ method: 'GET', url: '/api/chat-place/go' })
-      expect([go.statusCode, go.headers.location]).toEqual([303, `${url}/__open?t=abc`])
+      const go = await app.inject({ method: 'POST', url: '/api/chat-place/go' })
+      expect([go.statusCode, go.json()]).toEqual([200, { url: `${url}/__open?t=abc` }])
       expect(seen).toEqual([secret])
       // 열쇠를 쓰지 않는 옛 서버는 첫 화면으로
       code = 404
-      expect((await app.inject({ method: 'GET', url: '/api/chat-place/go' })).headers.location).toBe(`${url}/`)
+      expect((await app.inject({ method: 'POST', url: '/api/chat-place/go' })).json()).toEqual({ url: `${url}/` })
     } finally { await app.close() }
   })
 

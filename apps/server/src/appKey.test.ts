@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
-import { ensureServerKey, hasKey, keyCookie, makeTickets, openTarget, readServerInfo, serverTarget, TICKET_MS, TICKET_PATH, writeServerInfo } from './appKey.js'
+import { ensureServerKey, hasKey, keyCookie, makeTickets, openTarget, PAGE_PATH, readServerInfo, serverTarget, TICKET_MS, TICKET_PATH, viewable, viewValue, writeServerInfo, WS_PREFIX } from './appKey.js'
 import { serveStatic } from './static.js'
 
 const KEY = 'a'.repeat(48)
@@ -22,6 +22,8 @@ describe('설치 파일로 깐 앱의 서버 열쇠', () => {
     expect(openTarget('/#/r/x')).toBe('/#/r/x')
     expect(openTarget('//evil.example')).toBe('/')
     expect(openTarget('/\\evil.example')).toBe('/')
+    // 브라우저는 주소의 탭 · 줄바꿈을 지우고 읽는다
+    expect(openTarget('/\t/evil.example/')).toBe('/')
     expect(openTarget('https://evil.example')).toBe('/')
     expect(openTarget(undefined)).toBe('/')
   })
@@ -78,7 +80,8 @@ describe('저장소에서 돌리는 서버의 열쇠 (명세 58)', () => {
     serveStatic(app, dist)
     return { app, stop: async () => { await app.close(); fs.rmSync(dir, { recursive: true, force: true }) } }
   }
-  const mine = `${keyCookie(PORT)}=${KEY}`
+  const view = `${keyCookie(PORT)}=${viewValue(KEY)}`
+  const phoneHost = 'example-mac.tail0000.ts.net'
 
   it('열쇠를 한 번 만들어 그대로 쓰고, 이 사용자만 읽는다. 깨진 열쇠는 새로 만든다', () => {
     const dir = temp()
@@ -110,14 +113,17 @@ describe('저장소에서 돌리는 서버의 열쇠 (명세 58)', () => {
     try {
       expect((await app.inject({ method: 'GET', url: '/api' })).statusCode).toBe(200)
       const page = await app.inject({ method: 'GET', url: '/' })
-      expect(String(page.headers['set-cookie'])).toContain(`${mine}; Path=/; HttpOnly; SameSite=Lax; Max-Age=`)
+      expect(String(page.headers['set-cookie'])).toContain(`${view}; Path=/; HttpOnly; SameSite=Lax; Max-Age=`)
+      expect(String(page.headers['set-cookie'])).not.toContain(KEY)
+      expect((await app.inject({ method: 'POST', url: PAGE_PATH })).json()).toEqual({ key: KEY })
       expect((await app.inject({ method: 'GET', url: '/api' })).headers['set-cookie']).toBeUndefined()
       // DNS를 이 컴퓨터로 돌린 사이트에는 쿠키가 가지 않는다
       const evil = await app.inject({ method: 'GET', url: '/', headers: { host: 'evil.example' } })
       expect(evil.statusCode).toBe(403)
       expect(evil.headers['set-cookie']).toBeUndefined()
       expect((await app.inject({ method: 'POST', url: TICKET_PATH })).statusCode).toBe(401)
-      expect((await app.inject({ method: 'POST', url: TICKET_PATH, headers: { cookie: mine } })).statusCode).toBe(200)
+      expect((await app.inject({ method: 'POST', url: TICKET_PATH, headers: { cookie: view } })).statusCode).toBe(401)
+      expect((await app.inject({ method: 'POST', url: TICKET_PATH, headers: { 'x-rw-key': KEY } })).statusCode).toBe(200)
     } finally { await stop() }
   })
 
@@ -132,8 +138,33 @@ describe('저장소에서 돌리는 서버의 열쇠 (명세 58)', () => {
         expect(r.body).not.toContain(KEY)
       }
       expect((await app.inject({ method: 'POST', url: TICKET_PATH })).statusCode).toBe(401)
-      expect((await app.inject({ method: 'GET', url: '/', headers: { cookie: mine } })).statusCode).toBe(200)
+      expect((await app.inject({ method: 'POST', url: PAGE_PATH })).statusCode).toBe(401)
     } finally { await stop() }
+  })
+
+  it('쿠키의 보기 값은 다른 포트로 새어도 화면 파일과 그림만 연다. 폰인 척해도 열쇠로 바꾸지 못한다', async () => {
+    const { app, stop } = start(true)
+    try {
+      const page = await app.inject({ method: 'GET', url: '/', headers: { cookie: view } })
+      expect(page.statusCode).toBe(200)
+      expect(String(page.headers['set-cookie'])).toContain(view)
+      // 이름을 폰의 주소로 꾸며도(문지기가 받는 이름이어도) 열쇠가 든 쿠키는 나가지 않는다
+      const posed = await app.inject({ method: 'GET', url: '/', headers: { cookie: view, host: phoneHost } })
+      expect(String(posed.headers['set-cookie'] ?? '')).not.toContain(KEY)
+      for (const url of ['/api', '/api/settings', '/api/researches', '/api/events', '/api/terminal/ws', '/api/chat-place', '/API/settings']) expect((await app.inject({ method: 'GET', url, headers: { cookie: view } })).statusCode, url).toBe(401)
+      for (const url of [TICKET_PATH, PAGE_PATH, '/api/chat-place/go', '/api/figures/file']) expect((await app.inject({ method: 'POST', url, headers: { cookie: view } })).statusCode, url).toBe(401)
+      // 그림 주소는 열쇠 문을 지난다 (그런 그림이 없으니 401이 아닌 답)
+      expect((await app.inject({ method: 'GET', url: '/api/figures/file?id=x', headers: { cookie: view } })).statusCode).not.toBe(401)
+      // 보기 값을 머리나 웹소켓에 실어도 열쇠가 아니다
+      expect(hasKey({ 'x-rw-key': viewValue(KEY) }, KEY, PORT)).toBe(false)
+      expect(hasKey({ 'sec-websocket-protocol': `${WS_PREFIX}${viewValue(KEY)}` }, KEY, PORT)).toBe(false)
+      expect(hasKey({ 'sec-websocket-protocol': `${WS_PREFIX}${KEY}` }, KEY, PORT)).toBe(true)
+    } finally { await stop() }
+  })
+
+  it('보기 값으로 여는 주소는 그림 · PDF · 받기뿐이다', () => {
+    for (const p of ['/', '/assets/a.js', '/api/papers/k%2F1/pdf', '/api/researches/r/materials/a.pdf', '/api/researches/r/export', '/api/agent-mockups/d/f.html']) expect(viewable(p), p).toBe(true)
+    for (const p of ['/api', '/api/', '/api/researches/r/export/options', '/api/researches/r/materials', '/api/researches/r/file', '/api/agent-mockups/d', '/api/papers', '/api/chat-place/go', '/api/app-key/page']) expect(viewable(p), p).toBe(false)
   })
 
   it('요구할 때: 번호로 한 번 들어온 브라우저는 그 뒤로 열린다. 쓴 번호는 다른 브라우저에서 못 쓴다', async () => {
@@ -142,12 +173,19 @@ describe('저장소에서 돌리는 서버의 열쇠 (명세 58)', () => {
       const { open } = (await app.inject({ method: 'POST', url: TICKET_PATH, headers: { 'x-rw-key': KEY } })).json()
       expect(open).not.toContain(KEY)
       const first = await app.inject({ method: 'GET', url: open })
-      expect(first.statusCode).toBe(303)
-      expect(first.headers.location).toBe('/')
+      // 이 컴퓨터의 브라우저: 열쇠는 저장소에 넣는 쪽으로, 쿠키에는 보기 값만
+      expect(first.statusCode).toBe(200)
+      expect(first.body).toContain(`localStorage.setItem('rw-key',"${KEY}")`)
+      expect(String(first.headers['set-cookie'])).not.toContain(KEY)
       const cookie = String(first.headers['set-cookie']).split(';')[0]!
       expect((await app.inject({ method: 'GET', url: '/', headers: { cookie } })).statusCode).toBe(200)
       expect((await app.inject({ method: 'GET', url: open })).statusCode).toBe(401)
-      expect((await app.inject({ method: 'GET', url: open, headers: { cookie } })).statusCode).toBe(303)
+      const again = await app.inject({ method: 'GET', url: open, headers: { cookie } })
+      expect(again.statusCode).toBe(303)
+      expect(again.headers['set-cookie']).toBeUndefined()
+      // 넘길 곳에 태그를 넣어도 스크립트를 벗어나지 못한다
+      const second = (await app.inject({ method: 'POST', url: TICKET_PATH, headers: { 'x-rw-key': KEY } })).json().open
+      expect((await app.inject({ method: 'GET', url: `${second}&to=${encodeURIComponent('/</script><b>')}` })).body.match(/<\/script>/g)).toHaveLength(1)
     } finally { await stop() }
   })
 })
