@@ -28,10 +28,10 @@ export function tagFrom(text: string): string | null {
 
 const patch = (blocks: NoteBlock[], n: number, edit: EditBlocks, p: BlockPatch) => edit((src) => editNoteBlock(src, n, blocks[n]!, p))
 
-/** 이 블록의 태그(켜짐)와 노트의 다른 블록이 쓰는 태그(꺼짐) */
-export function tagItems(blocks: NoteBlock[], n: number, edit: EditBlocks): MoreItem[] {
+/** 이 블록의 태그(켜짐), 이 노트와 다른 노트의 블록이 쓰는 태그(꺼짐) */
+export function tagItems(blocks: NoteBlock[], n: number, edit: EditBlocks, others?: OtherBlocks): MoreItem[] {
   const { tags } = blocks[n]!
-  return [...new Set([...tags, ...blocks.flatMap((b) => b.tags)])].map((x) => ({
+  return [...new Set([...tags, ...[...blocks, ...others?.blocks ?? []].flatMap((b) => b.tags)])].map((x) => ({
     label: x, checked: tags.includes(x),
     onClick: () => patch(blocks, n, edit, { tags: tags.includes(x) ? tags.filter((y) => y !== x) : [...tags, x] }),
   }))
@@ -73,8 +73,8 @@ export function refItems(blocks: NoteBlock[], n: number, edit: EditBlocks, canLa
 
 interface BodyProps { others?: OtherBlocks; blocks: NoteBlock[]; n: number; page: BlockPage; setPage(p: BlockPage): void; close(): void; edit: EditBlocks; canLabel: boolean }
 
-/** 참조 목록에 한 번에 보이는 수. 더 있으면 찾아서 고른다 */
-const REFS_SHOWN = 12
+/** 태그 · 참조 목록에 한 번에 보이는 수. 더 있으면 찾아서 고른다 */
+const LIST_SHOWN = 12
 
 export function BlockMenuBody({ blocks, n, page, setPage, close, edit, canLabel, others }: BodyProps) {
   const b = blocks[n]!
@@ -92,12 +92,12 @@ export function BlockMenuBody({ blocks, n, page, setPage, close, edit, canLabel,
   const names = { kind: t('종류', 'Kind'), tags: t('태그', 'Tags'), refs: t('참조', 'References') }
   const items = page === 'kind'
     ? BLOCK_KINDS.map((k): MoreItem => ({ label: blockKindName(k), checked: b.kind === k, radio: { group: names.kind }, onClick: () => { if (k !== b.kind) patch(blocks, n, edit, { kind: k }) } }))
-    : page === 'tags' ? tagItems(blocks, n, edit) : refItems(blocks, n, edit, canLabel, others)
+    : page === 'tags' ? tagItems(blocks, n, edit, others) : refItems(blocks, n, edit, canLabel, others)
   const name = tagFrom(draft)
   const q = draft.trim().toLowerCase()
   const hits = !q ? items : page === 'tags' ? items.filter((x) => x.label.toLowerCase().includes((name ?? q).toLowerCase())) : items.filter((x) => `${x.label} ${x.note ?? ''}`.toLowerCase().includes(q))
-  const shown = page === 'refs' ? hits.slice(0, REFS_SHOWN) : hits
-  const finds = page === 'tags' ? t('태그 찾기나 새 태그', 'Find or add a tag') : page === 'refs' && items.length > REFS_SHOWN ? t('제목이나 노트 이름으로 찾기', 'Find by title or note name') : ''
+  const shown = page === 'kind' ? hits : hits.slice(0, LIST_SHOWN)
+  const finds = page === 'tags' ? t('태그 찾기나 새 태그', 'Find or add a tag') : page === 'refs' && items.length > LIST_SHOWN ? t('제목이나 노트 이름으로 찾기', 'Find by title or note name') : ''
   const add = () => { if (name && !b.tags.includes(name)) patch(blocks, n, edit, { tags: [...b.tags, name] }); if (name) setDraft('') }
   return <>
     <button type="button" className="nb-back" role="menuitem" onClick={() => setPage('main')}><span className="more-menu-lead" aria-hidden>{Icon.back}</span><span className="more-menu-label">{names[page]}</span></button>
@@ -107,7 +107,7 @@ export function BlockMenuBody({ blocks, n, page, setPage, close, edit, canLabel,
     {shown.map((it) => row(it, close, true))}
     {page === 'tags' && name && !items.some((x) => x.label === name) && row({ label: t(`「${name}」 새로 만들기`, `Create “${name}”`), onClick: add }, () => {}, true)}
     {page === 'tags' && draft.trim() && !name && <p className="kh-hint">{t('글자, 숫자, -, _만 쓸 수 있습니다', 'Use letters, numbers, - and _ only')}</p>}
-    {page === 'refs' && hits.length > shown.length && <p className="kh-hint">{t(`${hits.length - shown.length}개 더 있음. 찾아서 고르세요`, `${hits.length - shown.length} more. Search to find them`)}</p>}
+    {hits.length > shown.length && <p className="kh-hint">{t(`${hits.length - shown.length}개 더 있음. 찾아서 고르세요`, `${hits.length - shown.length} more. Search to find them`)}</p>}
     {page === 'refs' && !shown.length && <p className="kh-hint">{q ? t('맞는 블록이 없습니다', 'No matching blocks') : t('다른 블록이 없습니다', 'No other blocks')}</p>}
   </>
 }

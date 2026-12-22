@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { parseNoteBlocks, type PlacedBlock } from '@rw/core'
 import { describe, expect, it } from 'vitest'
-import { BlockMenuBody, refItems, EmbedMenuBody } from './BlockMenu'
+import { BlockMenuBody, refItems, EmbedMenuBody, tagItems } from './BlockMenu'
 import { blockEmbedPreviews } from './conceptLive'
 import { renderNote } from './noteRender'
 
@@ -56,6 +56,9 @@ describe('다른 노트의 블록을 참조로 고르기', () => {
     expect(items.map((i) => [i.label, i.note, i.checked])).toEqual([['SSA', 'Entropy <facts>', true], ['No label', 'Entropy <facts>', false]])
     await items[0]!.onClick()
     expect(parseNoteBlocks(out!)[0]!.refs).toEqual([])
+  })
+  it('태그는 다른 노트가 쓰는 것도 고른다', () => {
+    expect(tagItems(mine, 0, edit, others).map((i) => [i.label, i.checked])).toEqual([['qi', false]])
   })
   it('블록이 많으면 앞의 12개와 찾기 칸을 보인다', () => {
     const many = { ...others, blocks: place('b/note.md', 'B', Array.from({ length: 15 }, (_, i) => `> [!lemma] L${i}\n> x.\n`).join('\n')) }
