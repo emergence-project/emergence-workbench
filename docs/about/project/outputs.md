@@ -20,6 +20,19 @@ code:
   - apps/web/src/OutputPreview.tsx
   - apps/web/src/OutputTab.tsx
   - apps/web/src/OutputBody.tsx
+  - apps/web/src/OutputEditor.tsx
+  - apps/web/src/TikzCanvas.tsx
+  - apps/web/src/SvgCanvas.tsx
+  - apps/web/src/outputLook.tsx
+  - apps/web/src/outputText.ts
+  - apps/web/src/svgEdit.ts
+  - apps/server/src/svgFrame.ts
+  - apps/web/src/tikzDrawing.ts
+  - packages/core/src/tikz-points.ts
+  - apps/server/src/outputDrawing.ts
+  - apps/web/src/outputEdit.ts
+  - apps/web/src/OutputToNote.tsx
+  - apps/web/src/noteInsert.ts
   - apps/web/src/outputComments.ts
   - apps/web/src/ViewComments.tsx
   - apps/web/src/viewSpots.ts
@@ -48,7 +61,13 @@ mcp: [list_outputs, add_output]
 - 작업물은 노트처럼 가운데 탭으로도 엽니다. 카드를 두 번 누르거나, 고른 카드에서 Enter를 누르거나, 카드 ⋯의 「탭으로 열기」를 누릅니다. 탭은 그림 · PDF · 표 · 글 · 웹 쪽을 전부 보이고, 사이드바와 옆 패널은 그대로 쓸 수 있습니다. 오른쪽 정보 패널은 그 작업물의 판과 근거를 보이고, 에이전트 입력란에는 그 파일이 저절로 붙습니다. 폰에서 카드를 한 번 누르면 전처럼 정보가 열립니다.
   - 탭 위쪽 가운데의 알약 막대에는 「댓글」과 확대/축소가 있습니다. 「댓글」을 켜고 고칠 곳을 고르면 그 옆에 입력 칸이 열립니다. 그림은 점이나 영역, 표는 칸 · 여러 칸 · 열(머리 행), 글은 고른 글입니다. PDF는 고른 글이나 빈 곳에서 끈 영역이고, 막대가 목차 · 쪽 · 찾기와 같은 줄에 있습니다. 웹 쪽은 한 곳을 고르지 못하고 전체에 대한 말만 보냅니다.
   - 「보내기」는 그 작업물을 건넨 대화로 위치와 말을 보냅니다. 그 대화가 없거나 보관했으면 새 대화를 엽니다. 「모으기」로 붙여 둔 댓글은 번호가 붙어 이 브라우저에만 남고, 다음 「보내기」에 한 번에 갑니다. 폰에서는 확대 단추가 없습니다.
+  - md · txt · tex · tikz · svg · csv · tsv의 막대에는 「보기」와 「편집」이 있습니다. 탭은 늘 「보기」로 열리고, 「보기」에서는 손으로 내용이 바뀌지 않습니다. 「편집」에서 글은 원본을, 표는 칸을 눌러 바로 고칩니다. 표에서 고치지 않은 칸은 글자 하나까지 그대로입니다.
+  - 「저장」을 누르면 고친 것이 한 번에 「나」의 새 판이 되고, 앞 판은 남습니다. 저장하지 않고 「보기」로 바꾸거나 탭을 닫으면 묻습니다. 고치는 사이 새 판이 생겼으면 저장하지 않고 알리며, 고친 글은 그대로 둡니다.
+  - tikz는 TeX로 그린 그림으로 봅니다. 「편집」에서는 원본 옆에 그림이 있고, 이름 붙인 자리의 동그라미를 끌면 원본에서 그 자리의 숫자 둘만 바뀌고 그림이 다시 그려집니다. 끌 수 있는 자리는 `\coordinate (이름) at (x,y);`처럼 숫자로 적은 것뿐입니다. 폰에서는 끌지 않고 원본만 고칩니다. 그리지 못하면 까닭과 원본 줄 번호를 알립니다.
+  - svg의 「편집」에서는 원본 옆의 그림에서 레전드와 글을 끌어 옮기고, 글을 두 번 눌러 고칩니다. 화살표가 달린 주석은 글과 화살표가 함께 갑니다. 축의 눈금 글은 옮기면 값이 틀리므로 끌지 못합니다. 글이 도형으로 저장된 그림은 옮길 수만 있고, 앱이 그 까닭을 알립니다. 끈 것의 이름은 새 판에 한 줄로 남아, 에이전트가 그림을 만드는 코드에도 반영합니다. 그림은 가둔 틀 안에 있어 svg 속 스크립트는 돌지 않습니다.
+  - 막대 끝의 ⋯에는 「노트에 넣기」 · 「판」 · 보관 · 폴더에서 보기 · 기본 앱으로 열기 · 삭제가 있습니다. 「노트에 넣기」는 옆 패널에서 편집하는 노트의 커서 자리에 넣고, 그런 노트가 없으면 고른 노트의 끝에 넣습니다. 그림과 PDF는 그림으로, 나머지는 작업물 이름으로 보입니다. 「판」에서 앞 판을 고르면 「앞 판을 보고 있습니다」가 보이고 편집은 막힙니다.
   - 노트에 적힌 작업물 이름을 눌러도 탭이 열립니다. 무엇을 작업물로 보는지는 쓰임을 세는 규칙과 같습니다([노트 화면](#/about/notes/note-screen)).
+  - 「보기」에서 ⋯의 맨 위에는 그 형식의 보기가 있습니다. 표는 「정렬」과 「줄 찾기」, md · tex는 「목차」와 「찾기」, txt와 코드는 「찾기」, 그림은 「배경」, 웹 쪽은 「다시 불러오기」입니다. 모두 보기만 바꾸고 파일은 그대로입니다. 찾기는 ⌘F로도 엽니다. 목차는 노트처럼 왼쪽 사이드바에 보이고, 사이드바를 접었으면 ⋯에서 고릅니다. 정렬한 표에 단 댓글은 파일의 줄 번호로 갑니다.
   - 표는 머리 행과 첫 열이 붙어 있고, 앞 2,000줄 · 60열까지 그리며 뺀 수를 아래에 적습니다. 앱이 그리지 못하는 형식과 20MB가 넘는 표 · 글 · 웹 쪽은 「기본 앱으로 열기」만 보입니다.
   - 웹 쪽은 가둔 틀에서 스크립트까지 돌립니다. 쪽은 앱의 자료와 열쇠를 읽지 못하고, 바깥 주소의 그림 · 글꼴 · 자료를 불러오지 못하고, 다른 주소로 옮겨 가지 못합니다. 머리줄에 「바깥 연결 막음」이 보입니다.
 - 상태는 기다림(건넨 뒤 아직 보지 않음, 사용자 차례) · 확인함 · 쓰임 · 보관입니다. 쓰임은 파일에 적지 않고 근거에서 계산합니다. 노트 본문이나 흐름 시도의 근거 파일이 `workbench/outputs/<폴더>/<파일>`을 가리키면 쓰임이고, 근거에서 빼면 바로 돌아갑니다. 공용 그림으로 가져온 작업물은 그 그림을 넣은 노트도 쓰임으로 셉니다([작업물을 공용 그림으로 가져오기](#/about/project/outputs-to-library)).
@@ -98,6 +117,14 @@ mcp: [list_outputs, add_output]
   - 까닭: 고칠 곳을 말로 설명하면 어긋난다. 만든 대화가 그 파일의 앞뒤를 안다.
   - 다시 볼 때: 건넨 대화가 너무 길어 새 대화가 낫다고 할 때.
   - 출처: 사용자 결정(12/22 「클로드 댓글처럼 영역을 지시하는 기능」)
+- **작업물 탭의 tikz는 PDF로 그린다. dvisvgm을 쓰지 않는다.** (2026-12-22)
+  - 까닭: 기본 TeX(BasicTeX)에는 dvisvgm이 없어 그림이 나오지 않는다. PDF는 TeX만 있으면 그리고, 이름 붙인 자리도 TeX가 적은 쪽 좌표에서 정확히 읽는다. 공용 그림은 노트와 옵시디언이 SVG를 쓰므로 그대로 둔다.
+  - 다시 볼 때: 작업물 tikz를 노트에 그림으로 넣을 때.
+  - 출처: 개발 중 확인(12/22, pdflatex · xelatex · lualatex에서 글자 자리와 견줌)
+- **「보기/편집」은 편집 잠금이다. 탭의 편집은 저절로 저장하지 않고, 「저장」 한 번이 판 하나다(사용자 승인, 명세 122).** (2026-12-22)
+  - 까닭: 보다가 실수로 고치지 않게 한다. 노트처럼 저절로 저장하면 판이 글자마다 쌓인다.
+  - 다시 볼 때: 저장을 잊어 고친 것을 잃는 일이 있을 때.
+  - 출처: 사용자 결정(12/22 「보기/편집은 편집 제한의 의도」)
 
 <!-- en -->
 - Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `add_output` instead of leaving only a path in the conversation, the app moves it to `workbench/outputs/<date>-<name>/` (a git-tracked file is copied) and writes the info file `output.yaml`.
@@ -106,7 +133,13 @@ mcp: [list_outputs, add_output]
 - An output also opens as a tab in the center, like a note. Double-click its card, press Enter on the picked card, or choose "Open in a tab" in the card's ⋯ menu. The tab shows the whole picture, PDF, table, text or web page, while the sidebars and the other pane stay in use. The info panel on the right shows that output's versions and evidence, and the file is attached to the agent input by itself. On a phone, one tap on a card opens the info as before.
   - A pill bar at the top center of the tab holds "Ask" and zoom. Turn on "Ask" and pick a place, and an input opens beside it. In a picture the place is a point or an area, in a table a cell, several cells or a column (from the header row), in text the selected words. In a PDF it is selected text or an area dragged from an empty spot, and the bar shares one row with the contents, page and search. A web page has no places to pick, so what you ask there is about the whole page.
   - "Send" sends the place and the words to the conversation that handed the output over. If that conversation is gone or archived, a new one opens. What you keep with "Collect" gets a number, stays in this browser only, and goes together with the next "Send". The phone has no zoom buttons.
+  - For md, txt, tex, tikz, svg, csv and tsv the bar has "View" and "Edit". The tab always opens in "View", where nothing changes by hand. In "Edit" the user changes the source of a text, or clicks a cell of a table and types. Cells the user did not change stay the same to the last character.
+  - "Save" turns all edits at once into one new version by "Me", and earlier versions stay. Switching to "View" or closing the tab without saving asks first. If a new version arrived meanwhile, the app does not save, says so, and keeps the user's text.
+  - A tikz output shows as the figure TeX draws. In "Edit" the figure sits beside the source. Dragging the circle of a named place changes only its two numbers in the source, and the figure is drawn again. Only places written with plain numbers, as in `\coordinate (name) at (x,y);`, can be dragged. On the phone the user edits only the source. When TeX fails, the app shows the reason and the source line.
+  - In "Edit", an svg shows beside its source. The user drags the legend and the words, and double-clicks words to change them. A note with an arrow moves together with its arrow. Tick labels cannot be dragged, because a moved label would show a wrong value. Where the words were saved as shapes, they can be moved but not changed, and the app says why. The new version lists what was dragged, so an agent can put it into the plotting code too. The picture sits in a closed frame, so scripts inside the svg never run.
+  - The ⋯ at the end of the bar holds "Add to a note", "Version", Archive, Show in folder, Open in the default app and Delete. "Add to a note" puts the output at the cursor of the note being edited in the other pane, or at the end of a note the user picks. Pictures and PDFs show as a figure, the rest as the output's name. Picking an earlier version shows "You are looking at an earlier version" and turns editing off.
   - Clicking an output's name in a note opens the tab too. What counts as an output there is the same rule that counts uses ([Note screen](#/about/notes/note-screen)).
+  - In "View", the top of ⋯ holds the views of that format: "Sort" and "Find rows" for a table, "Contents" and "Find" for md and tex, "Find" for txt and code, "Background" for a figure, and "Reload" for a web page. They change only what is shown, never the file. ⌘F also opens find. The contents appear in the left sidebar as for notes, or are picked from ⋯ when the sidebar is closed. A comment on a sorted table carries the row numbers of the file.
   - A table keeps its header row and first column in place, draws up to the first 2,000 rows and 60 columns, and says below how many it left out. Formats the app cannot draw, and tables, text and web pages over 20 MB, only offer "Open in the default app".
   - A web page runs in a closed frame, scripts included. The page cannot read the app's data or key, cannot load pictures, fonts or data from outside, and cannot move to another address. The header says "Outside blocked".
 - The states are Waiting (handed over, not looked at yet: the user's turn), Checked, Used and Archived. Used is not written in the file; it is computed from the evidence. When a note body or a flow attempt's evidence files point to `workbench/outputs/<folder>/<file>`, it is Used, and when the user removes it from the evidence the state goes back at once. For an output imported as a shared figure, notes that embed that figure count as uses too ([Importing outputs as shared figures](#/about/project/outputs-to-library)).
@@ -155,4 +188,12 @@ mcp: [list_outputs, add_output]
 - **What you ask about an output goes to the conversation that handed it over. "Ask" is what you tell the agent, kept apart from the comments you record for yourself (user approval, spec 122).** (2026-12-22)
   - Why: describing the place in words goes wrong, and the conversation that made the file knows its background.
   - Revisit when: the handing conversation is too long and a new one is better.
+  - Source: user decision (12/22)
+- **The output tab draws tikz as a PDF, without dvisvgm.** (2026-12-22)
+  - Why: a basic TeX (BasicTeX) has no dvisvgm, so no figure would appear. TeX alone makes a PDF, and the named places come exactly from the page positions TeX writes. Shared figures stay SVG, because notes and Obsidian use it.
+  - Revisit when: a tikz output is put into a note as a figure.
+  - Source: checked while building (12/22, against letter positions in pdflatex, xelatex and lualatex)
+- **"View / Edit" is an edit lock. Editing in the tab does not save by itself, and one "Save" is one version (user approval, spec 122).** (2026-12-22)
+  - Why: nothing should change by accident while looking. Saving by itself, as notes do, would pile up versions.
+  - Revisit when: the user loses edits by forgetting to save.
   - Source: user decision (12/22)

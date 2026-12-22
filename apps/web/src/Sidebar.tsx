@@ -152,7 +152,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
     <div className="project-toc" data-ui="프로젝트 목차">
       <SideTabs label={t('프로젝트', 'Project')} turn={turns.total} home={{ icon: Icon.layers, tip: t('프로젝트 홈', 'Project home'), onClick: () => go({ page: 'overview', rid }) }}
         turnTip={t(`내 차례: 에이전트가 물은 기록 ${askCount} · 지시 결과 ${taskCount}${reviewCount ? ` · 검토할 문서 ${reviewCount}` : ''} · 흐름 결정 ${judgeCount} · 수정 검토 ${editCount}`, `Your turn: ${plural(askCount, 'agent question')}, ${plural(taskCount, 'instruction result')}${reviewCount ? `, ${plural(reviewCount, 'document to review')}` : ''}, ${plural(judgeCount, 'flow decision')}, ${plural(editCount, 'edit review')}`)}
-        show={!!current || route.page === 'part' || route.page === 'task' || route.page === 'concept'}
+        show={!!current || route.page === 'part' || route.page === 'task' || route.page === 'concept' || route.page === 'output'}
         files={<FileTree rid={rid} current={currentFile} onOpen={openFile} />}>
       <div className="project-nav">
         {/* 목차 (12/8 시안 「프로젝트 목차」 안 3): 프로젝트 정보 · 에이전트 · 기록 | 문서(수정 검토 · 원고 · 주제) | 자료(참고 자료 · 작업물) | 확장.

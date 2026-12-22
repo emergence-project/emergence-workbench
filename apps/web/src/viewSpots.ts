@@ -4,8 +4,8 @@ import type { Attach } from './api'
 import { circled, markText, type PicMark, type PicSize } from './pictureMarks'
 import { obj, store } from './store'
 
-/** 표에서 고른 칸들 (양 끝 포함). 줄 0 = 머리 행 */
-export interface CellRange { r0: number; r1: number; c0: number; c1: number }
+/** 표에서 고른 칸들 (양 끝 포함). 줄 0 = 머리 행. at = 정렬하거나 거른 표에서 고른 줄들의 파일 줄 번호 (이때 r0 · r1은 쓰지 않는다) */
+export interface CellRange { r0: number; r1: number; c0: number; c1: number; at?: number[] }
 /** 고른 곳 하나: 에이전트에게 갈 위치 글과, 화면에 다시 그릴 자리 */
 export interface Spot { where: string; mark?: Omit<PicMark, 'n'>; cells?: CellRange; pdf?: PdfPlace }
 /** PDF의 자리: 쪽과 사각형 [x, y, w, h] (PDF 포인트, 쪽 왼쪽 위 원점). 크기가 0이면 점. text = 고른 글의 줄들 */
@@ -25,17 +25,28 @@ const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 export const markSpot = (m: Omit<PicMark, 'n'>, size?: PicSize): Spot => ({ where: markText({ ...m, n: 0 }, size), mark: m })
 
 /** 표에서 고른 칸의 위치 글: 줄 번호는 머리 행을 뺀 차례. 머리 행부터 고르면 열 전체 */
-export function cellsWhere(rows: readonly string[][], { r0, r1, c0, c1 }: CellRange): string {
+export function cellsWhere(rows: readonly string[][], { r0, r1, c0, c1 }: CellRange, order?: readonly number[]): string {
+  const no = (r: number) => order?.[r] ?? r
   const col = (c: number) => { const name = oneLine(rows[0]?.[c] ?? ''); return name ? `"${clip(name, 80)}"` : String(c + 1) }
   const cols = c0 === c1 ? `column ${col(c0)}` : `columns ${col(c0)} to ${col(c1)}`
   if (r0 === 0) return `table ${cols}`
   const cell = (r: number, c: number) => oneLine(rows[r]?.[c] ?? '')
   if (r0 === r1 && c0 === c1) {
     const key = c0 > 0 && oneLine(rows[0]?.[0] ?? '') && cell(r0, 0)
-    return `table row ${r0}${key ? ` (${oneLine(rows[0]![0]!)} = "${clip(key, 80)}")` : ''}, ${cols}: "${clip(cell(r0, c0), WHERE_MAX)}"`
+    return `table row ${no(r0)}${key ? ` (${oneLine(rows[0]![0]!)} = "${clip(key, 80)}")` : ''}, ${cols}: "${clip(cell(r0, c0), WHERE_MAX)}"`
   }
   const values = rows.slice(r0, r1 + 1).map((_, i) => Array.from({ length: c1 - c0 + 1 }, (_x, k) => cell(r0 + i, c0 + k)).join(' | ')).join(' / ')
-  return `table ${r0 === r1 ? `row ${r0}` : `rows ${r0}-${r1}`}, ${cols}: ${clip(values, WHERE_MAX)}`
+  return `table ${r0 === r1 ? `row ${no(r0)}` : `rows ${order ? clip(Array.from({ length: r1 - r0 + 1 }, (_, i) => no(r0 + i)).join(', '), 300) : `${r0}-${r1}`}`}, ${cols}: ${clip(values, WHERE_MAX)}`
+}
+
+/** 파일의 줄로 적어 둔 칸들이 지금 보이는 표에서 놓인 자리. 정렬하면 여럿으로 나뉘고, 걸러져 안 보이면 없다 */
+export function shownCells(cells: CellRange, order: readonly number[] | undefined): CellRange[] {
+  if (cells.r0 === 0 || (!order && !cells.at)) return [cells]
+  const want = new Set(cells.at ?? Array.from({ length: cells.r1 - cells.r0 + 1 }, (_, i) => cells.r0 + i)), out: CellRange[] = []
+  const put = (r: number) => { const last = out.at(-1); if (last?.r1 === r - 1) last.r1 = r; else out.push({ r0: r, r1: r, c0: cells.c0, c1: cells.c1 }) }
+  if (order) order.forEach((src, r) => { if (want.has(src)) put(r) })
+  else [...want].sort((a, b) => a - b).forEach(put)
+  return out
 }
 
 /** 고른 글의 위치 글. 고른 글이 든 줄이 원본에 하나뿐이면 그 줄 번호도 */
@@ -85,9 +96,10 @@ function numbers<K extends string>(v: unknown, keys: readonly K[]): Record<K, nu
 function parseSpot(v: unknown): Spot | undefined {
   const o = obj(v)
   if (typeof o?.where !== 'string') return undefined
-  const mark = numbers(o.mark, ['x', 'y', 'w', 'h']), cells = numbers(o.cells, ['r0', 'r1', 'c0', 'c1'])
+  const mark = numbers(o.mark, ['x', 'y', 'w', 'h']), cells = numbers(o.cells, ['r0', 'r1', 'c0', 'c1']), at = obj(o.cells)?.at
+  const rows = Array.isArray(at) ? at.filter((n): n is number => Number.isInteger(n)) : []
   const pdf = obj(o.pdf), page = pdf?.page, rects = Array.isArray(pdf?.rects) ? pdf.rects.filter((r): r is number[] => Array.isArray(r) && r.length === 4 && r.every((n) => typeof n === 'number' && Number.isFinite(n))) : []
-  return { where: o.where, ...(mark && { mark }), ...(cells && { cells }), ...(typeof page === 'number' && rects.length && { pdf: { page, rects, ...(pdf?.text === true && { text: pdf.text }) } }) }
+  return { where: o.where, ...(mark && { mark }), ...(cells && { cells: rows.length ? { ...cells, at: rows } : cells }), ...(typeof page === 'number' && rects.length && { pdf: { page, rects, ...(pdf?.text === true && { text: pdf.text }) } }) }
 }
 export function parseKept(v: unknown): Kept | undefined {
   const o = obj(v)

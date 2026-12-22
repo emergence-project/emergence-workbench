@@ -29,6 +29,8 @@ export interface ViewComments {
   setNote(v: string): void
   place(spot: Spot, at: Anchor): void
   keep(): void; send(): Promise<void>; drop(n: number): void; close(): void
+  /** 댓글을 끈다 (편집으로 바꾸거나 다른 판을 볼 때) */
+  off(): void
 }
 
 /**
@@ -66,6 +68,7 @@ export function useViewComments({ keep: key, into, file, to, whole = false }: { 
       tip: on ? t('댓글 끄기', 'Stop asking') : whole ? t('에이전트에게 말하기', 'Tell the agent') : file.read ? t('한 곳을 골라 에이전트에게 묻기', 'Pick a place and ask the agent') : t('고칠 곳을 골라 에이전트에게 말하기', 'Pick a place and tell the agent'),
     },
     place: (spot, at) => setOpen({ spot, at }),
+    off: () => { setOn(false); close() },
     keep: () => { const add = typed(); if (!add.length || full) return; if (into) into.add(add[0]!); else save([...kept, ...add]); setNote(''); close() },
     drop: (n) => save(kept.filter((c) => c.n !== n)),
     send: async () => {
