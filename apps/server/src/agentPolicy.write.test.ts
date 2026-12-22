@@ -103,7 +103,8 @@ describe.skipIf(process.platform === 'win32')('앱 고치기 대화의 파일 �
 
   it('보호 경로는 대소문자 · 링크 · 링크 뒤의 .. 로 비켜 가지 못한다', () => {
     const protectedPaths = () => ['.github/', 'scripts/ci/', 'code/']
-    for (const p of ['.Github/workflows/ci.yml', 'Scripts/CI/x.mjs', 'gh/workflows/new.yml', 'GH/x', 'code/a.ts', `${repo}/gh/workflows/../x.yml`]) {
+    // 대소문자를 가리는 디스크(리눅스)에서 GH는 링크 gh가 아니라 다른 새 폴더다
+    for (const p of ['.Github/workflows/ci.yml', 'Scripts/CI/x.mjs', 'gh/workflows/new.yml', ...(foldsCase ? ['GH/x'] : []), 'code/a.ts', `${repo}/gh/workflows/../x.yml`]) {
       for (const mode of ['edit', 'auto', 'ask'] as const) expect(write(p, { protectedPaths, mode }), `${mode} · ${p}`).toMatchObject({ kind: 'ask', once: true, critical: 'delete' })
     }
     expect(write('gh/workflows/ci.yml', { protectedPaths })).toMatchObject({ key: 'protected:.github/workflows/ci.yml' })
