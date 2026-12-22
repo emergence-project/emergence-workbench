@@ -148,7 +148,7 @@ const ignored = (dir: string) => fs.existsSync(path.join(dir, '.gitignore'))
  * 사용자가 폴더에서 직접 고친 지금 판을 「나」의 새 판으로 받는다 (10MB 이하만: 지금 판의 사본과 내용이 다르면).
  * 기다림이면 확인함으로 센다. 받았으면 true
  */
-export function takeUserEdit(dir: string, raw: RawOutput): boolean {
+export function takeUserEdit(dir: string, raw: RawOutput, note?: string): boolean {
   const last = raw.versions.at(-1)
   const cur = path.join(dir, raw.name)
   if (!last?.sha) return false
@@ -158,7 +158,7 @@ export function takeUserEdit(dir: string, raw: RawOutput): boolean {
   const copy = versionFile(dir, n, raw.name)
   fs.mkdirSync(path.dirname(copy), { recursive: true })
   tracked(copy, () => fs.copyFileSync(cur, copy))
-  raw.versions.push({ n, at: stamp('t'), by: ME, size: size(cur) ?? 0, sha })
+  raw.versions.push({ n, at: stamp('t'), by: ME, ...(note && { note }), size: size(cur) ?? 0, sha })
   if (raw.state === 'waiting') raw.state = 'checked'
   return true
 }
@@ -301,7 +301,7 @@ export function editOutputText(wb: Workbench, id: string, body: OutputTextBody, 
   if (!byUser) throw new WorkbenchError(403, t('작업물은 사용자가 화면에서 고칩니다. 에이전트는 add_output으로 다음 판을 건넵니다', 'The user edits outputs on the screen. An agent hands over the next version with add_output'))
   const dir = folderOf(wb, id)
   const { raw, text } = load(dir)
-  if (!(OUTPUT_TEXT_EDIT as readonly string[]).includes(extOf(raw.name))) throw new WorkbenchError(400, t('앱에서 고치는 형식이 아닙니다 (md · txt · tex · tikz · svg · csv)', 'This format is not edited in the app (md, txt, tex, tikz, svg, csv)'))
+  if (!(OUTPUT_TEXT_EDIT as readonly string[]).includes(extOf(raw.name))) throw new WorkbenchError(400, t('앱에서 고치는 형식이 아닙니다 (md · txt · tex · tikz · svg · csv · tsv)', 'This format is not edited in the app (md, txt, tex, tikz, svg, csv, tsv)'))
   if (hashOf(text) !== body.baseHash) throw new ConflictError(t('읽은 뒤 작업물이 바뀌었습니다. 다시 읽고 고치세요', 'The output changed after you read it. Read it again'), hashOf(text))
   const cur = path.join(dir, raw.name)
   const last = raw.versions.at(-1)
@@ -316,7 +316,7 @@ export function editOutputText(wb: Workbench, id: string, body: OutputTextBody, 
   }
   if (shaOf(real) !== last.sha) throw new ConflictError(t('폴더에서 고친 내용이 있습니다. 다시 읽고 고치세요', 'The file was changed in its folder. Read it again'), hashOf(text))
   writeAtomic(cur, body.text)
-  const took = takeUserEdit(dir, raw)
+  const took = takeUserEdit(dir, raw, body.note?.trim())
   // 옛 판의 sha는 비교에만 쓰고 적지 않는다 (그 판의 사본과 다를 수 있다)
   if (legacy) delete last.sha
   const next = took ? save(dir, raw) : text

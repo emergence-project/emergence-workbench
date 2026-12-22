@@ -34,6 +34,7 @@ export const qk = {
   /** 작업물 (workbench/outputs/, 12/2) */
   outputs: (rid: string) => ['project', rid, 'outputs'] as const,
   /** 작업물 탭의 글 · 표 (outputs 아래라 함께 다시 받는다). at: 판 */
+  outputDrawing: (rid: string, id: string, at: string) => ['project', rid, 'outputs', id, 'drawing', at] as const,
   outputText: (rid: string, id: string, at: string) => ['project', rid, 'outputs', id, at] as const,
   /** 에이전트 › 작업물 받은편지함: 모든 프로젝트의 기다림 작업물 (12/8). 어느 프로젝트의 작업물 · 근거가 바뀌어도 다시 받는다 */
   outputsInbox: ['outputs-inbox'] as const,

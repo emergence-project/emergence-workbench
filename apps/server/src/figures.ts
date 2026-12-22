@@ -420,10 +420,10 @@ export const TIKZ_LIBS = 'arrows.meta,calc,decorations.pathmorphing,decorations.
  * tikz 원본을 그대로 컴파일되는 문서로: \documentclass가 있으면 드라이버 줄만 앞에 붙이고, tikzpicture가 없으면 감싼다.
  * 공용 서식은 빌드 폴더에 복사한 preamble/<이름>.tex를 \input 한다 (문서에 컴퓨터의 경로가 들어가지 않게).
  */
-export function tikzDocument(src: string, preambles: readonly string[] = []): string {
-  if (/\\documentclass/.test(src)) return `${TIKZ_DRIVER}\n${src}`
+export function tikzDocument(src: string, preambles: readonly string[] = [], driver = TIKZ_DRIVER): string {
+  if (/\\documentclass/.test(src)) return `${driver}\n${src}`
   const body = /\\begin\{tikzpicture\}/.test(src) ? src : `\\begin{tikzpicture}\n${src}\n\\end{tikzpicture}`
-  return [TIKZ_DRIVER, '\\documentclass[tikz,border=2pt]{standalone}', '\\usepackage{amsmath,amssymb}', ...preambles.map((f) => `\\input{${f}}`), `\\usetikzlibrary{${TIKZ_LIBS}}`, '\\begin{document}', body, '\\end{document}', ''].join('\n')
+  return [driver, '\\documentclass[tikz,border=2pt]{standalone}', '\\usepackage{amsmath,amssymb}', ...preambles.map((f) => `\\input{${f}}`), `\\usetikzlibrary{${TIKZ_LIBS}}`, '\\begin{document}', body, '\\end{document}', ''].join('\n')
 }
 
 /** 엔진마다 dvisvgm이 읽는 출력(DVI · XDV)을 내는 명령. 출력 파일 이름은 fig.<확장자> */
@@ -440,13 +440,15 @@ const execRun: Runner = (cmd, args, cwd) => new Promise((resolve, reject) =>
 let runner: Runner = execRun
 /** 테스트가 TeX · dvisvgm 대신 쓴다 */
 export function useTikzRunner(r: Runner | null): void { runner = r ?? execRun }
+/** TeX 명령 하나 (작업물 tikz의 outputDrawing.ts도 쓴다) */
+export const runTikz: Runner = (cmd, args, cwd) => runner(cmd, args, cwd)
 
 const making = new Map<string, Promise<string>>()
 /** 그림 첫 화면이 tikz 여러 개를 한꺼번에 부르면 latex가 한꺼번에 뜬다. 동시에 둘까지만 */
 const TIKZ_AT_ONCE = 2
 let tikzRunning = 0
 const tikzWaiting: (() => void)[] = []
-async function withTikzSlot<T>(work: () => Promise<T>): Promise<T> {
+export async function withTikzSlot<T>(work: () => Promise<T>): Promise<T> {
   if (tikzRunning >= TIKZ_AT_ONCE) await new Promise<void>((go) => tikzWaiting.push(go))
   tikzRunning++
   try { return await work() } finally { tikzRunning--; tikzWaiting.shift()?.() }

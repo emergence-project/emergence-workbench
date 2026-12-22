@@ -128,7 +128,7 @@ export function publishPageToc(next: NoteToc | null) {
 }
 const tocNow = () => toc.get() ?? pageToc.get()
 const onToc = (f: () => void) => { const a = toc.subscribe(f), b = pageToc.subscribe(f); return () => { a(); b() } }
-export const useNoteToc = () => useSyncExternalStore(onToc, tocNow)
+export const useNoteToc = () => useSyncExternalStore(onToc, tocNow, tocNow)
 /** 왼쪽 사이드바를 「목차」 탭으로 (논문 PDF 머리줄의 목차 단추, 11/9 22:50 시안 11절). SideTabs가 듣는다 */
 export const SHOW_SIDE_TOC = 'rw:show-side-toc'
 export const showSideToc = () => window.dispatchEvent(new Event(SHOW_SIDE_TOC))
@@ -163,7 +163,7 @@ const repoWant = tiny<{ rid: string; path: string; n: number } | null>(null)
 export const useRepoOpen = () => useSyncExternalStore(repoOpen.subscribe, repoOpen.get)
 /** 목차 탭을 가진 사이드바가 화면에 있는 동안 (SideTabs가 부른다) */
 export function sideMounted() { sides.set(sides.get() + 1); return () => sides.set(sides.get() - 1) }
-export const useSideShown = () => useSyncExternalStore(sides.subscribe, sides.get) > 0
+export const useSideShown = () => useSyncExternalStore(sides.subscribe, sides.get, sides.get) > 0
 export const useRepoCurrent = () => useSyncExternalStore(repoCurrent.subscribe, repoCurrent.get)
 export const useRepoWant = () => useSyncExternalStore(repoWant.subscribe, repoWant.get)
 /** 저장소 쪽: 열려 있는 동안 켜 두고, 지금 보이는 파일을 알린다 */

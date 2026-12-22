@@ -7,7 +7,7 @@ import { Dialog } from './parts/Dialog'
 import { flash } from './flash'
 import { qk } from './queries'
 import { plural, t } from './i18n'
-import { bytes } from './outputsView'
+import { bytes, whenLong } from './outputsView'
 import type { MoreItem } from './parts/MoreMenu'
 import { Button } from './parts/Button'
 
@@ -47,6 +47,19 @@ export function useOutputActions(rid: string) {
 export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, openTab?: () => void): MoreItem[] {
   const items = menuItems(o, a)
   return openTab ? [{ label: t('탭으로 열기', 'Open in a tab'), ui: '작업물 탭으로 열기', onClick: openTab }, ...items.map((it, i) => (i === 0 ? { ...it, divider: true } : it))] : items
+}
+/** 막대 ⋯ (작업물 탭, 명세 122): 노트에 넣기 · 판 바꿔 보기 · 카드와 같은 일 */
+export function outputBarMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, view: { /** 그 형식의 보기 (outputLook.tsx): 맨 위에 둔다 */ top?: MoreItem[]; v?: number; onVersion(v?: number): void; onNote(): void }): MoreItem[] {
+  const last = o.versions.at(-1)?.n, seen = [...o.versions].reverse().filter((v) => v.n === last || v.kept)
+  return [
+    ...view.top ?? [],
+    { label: t('노트에 넣기', 'Add to a note'), ui: '작업물 노트에 넣기', divider: !!view.top?.length, disabled: !!o.missing, onClick: view.onNote },
+    ...(seen.length > 1 ? [{
+      label: t('판', 'Version'), ui: '작업물 판 고르기', onClick: () => undefined,
+      select: { value: String(view.v ?? last), options: seen.map((v) => ({ value: String(v.n), label: v.n === last ? t(`판 ${v.n} · 지금`, `v${v.n} · current`) : t(`판 ${v.n} · ${whenLong(v.at)}`, `v${v.n} · ${whenLong(v.at)}`) })), onChange: (x: string) => view.onVersion(Number(x) === last ? undefined : Number(x)) },
+    }] : []),
+    ...menuItems(o, a).map((it, i) => (i === 0 ? { ...it, divider: true } : it)),
+  ]
 }
 function menuItems(o: OutputRow, a: ReturnType<typeof useOutputActions>): MoreItem[] {
   return [

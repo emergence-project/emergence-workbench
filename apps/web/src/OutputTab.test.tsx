@@ -7,11 +7,11 @@ import type { OutputRow } from './api'
 import { OutputBody, TableSheet, viewOf } from './OutputBody'
 import { pageWidth } from './WebPage'
 import { OutputDetail } from './OutputInfo'
-import { hasBar, OutputSheet, OutputTab } from './OutputTab'
+import { canLook, OutputSheet, OutputTab } from './OutputTab'
 import { handedBy, openedBy } from './outputComments'
-import { outputMenu, type useOutputActions } from './outputActions'
+import { outputBarMenu, outputMenu, type useOutputActions } from './outputActions'
 import { onSecondPress, outputName } from './outputsView'
-import { numberCols, parseTable, TABLE_ROWS } from './outputTable'
+import { numberCols, parseTable, setCell, TABLE_ROWS } from './outputTable'
 import { qk } from './queries'
 import { href, parseRoute } from './router'
 import { isSection, routeOfTab, tabKey, tabOfRoute } from './workspaceTabs'
@@ -45,17 +45,39 @@ describe('작업물 탭의 주소', () => {
 describe('작업물 탭', () => {
   it('머리줄: 기다림 점 · 이름 · 상태 · 판 · 확인함으로. 확인한 것에는 점과 단추가 없다', () => {
     const w = html(<OutputSheet rid="p" o={row()} focused />)
-    for (const s of ['kcard-turn', '감쇠.svg', '기다림', '판 2', '확인함으로', '기본 앱으로 열기', '작업물 메뉴']) expect(w).toContain(s)
+    for (const s of ['kcard-turn', '감쇠.svg', '기다림', '판 2', '확인함으로', '기본 앱으로 열기', '막대 메뉴']) expect(w).toContain(s)
     expect(w).not.toContain('바깥 연결 막음')
     const c = html(<OutputSheet rid="p" o={row({ state: 'checked' })} focused />)
     expect(c).not.toContain('kcard-turn')
     expect(c).not.toContain('확인함으로')
     expect(html(<OutputSheet rid="p" o={row({ ext: 'html', name: 'a.html' })} focused />)).toContain('바깥 연결 막음')
   })
-  it('형식마다 막대: 그림 · 표 · 글 · 웹 쪽에는 댓글과 확대가 있고, PDF(제 도구 줄) · 못 그리는 형식 · 없는 파일에는 없다', () => {
+  it('형식마다 막대: 그림 · 표 · 글 · 웹 쪽에는 댓글과 확대가 있고, 못 그리는 형식 · 없는 파일에는 ⋯만 있다', () => {
     const bar = (x: Partial<OutputRow>) => { const w = html(<OutputSheet rid="p" o={row(x)} focused />); return [w.includes('data-ui="댓글"'), w.includes('data-ui="확대"')] }
     for (const ext of ['svg', 'png', 'csv', 'md', 'tex', 'py', 'html']) expect(bar({ ext, name: `a.${ext}` })).toEqual([true, true])
-    for (const x of [{ ext: 'pdf' }, { ext: 'docx' }, { missing: true as const }, { ext: 'csv', size: 30 * 1024 * 1024 }]) expect(hasBar(row(x))).toBe(false)
+    for (const x of [{ ext: 'docx' }, { missing: true as const }, { ext: 'csv', size: 30 * 1024 * 1024 }]) {
+      expect(canLook(row(x))).toBe(false)
+      expect(bar(x)).toEqual([false, false])
+      expect(html(<OutputSheet rid="p" o={row(x)} focused />)).toContain('막대 메뉴')
+    }
+  })
+  it('보기/편집: 고칠 수 있는 형식에만 있고, 늘 「보기」로 열린다', () => {
+    const w = (x: Partial<OutputRow>) => html(<OutputSheet rid="p" o={row(x)} focused />)
+    for (const ext of ['svg', 'csv', 'tsv', 'md', 'tex', 'txt']) {
+      expect(w({ ext, name: `a.${ext}` })).toMatch(/aria-pressed="true" data-ui="작업물 보기"/)
+      expect(w({ ext, name: `a.${ext}` })).not.toContain('작업물 저장')
+    }
+    for (const x of [{ ext: 'png' }, { ext: 'py' }, { ext: 'html' }, { ext: 'csv', outsideGit: true as const }]) expect(w(x)).not.toContain('작업물 편집')
+  })
+  it('막대 ⋯: 노트에 넣기 · 판 · 카드와 같은 일. 사본이 없는 앞 판은 고르지 못한다', () => {
+    const pick = vi.fn(), menu = (o: OutputRow) => outputBarMenu(o, {} as ReturnType<typeof useOutputActions>, { onVersion: pick, onNote: () => undefined })
+    expect(menu(row()).map((x) => x.label)).toEqual(['노트에 넣기', '판', '확인함으로', '보관', '폴더에서 보기', '기본 앱으로 열기', '삭제'])
+    const v = menu(row())[1]!.select!
+    expect(v.options.map((x) => x.value)).toEqual(['2', '1'])
+    v.onChange('1'); v.onChange('2')
+    expect(pick.mock.calls).toEqual([[1], [undefined]])
+    const one = row(); one.versions = one.versions.map((x) => ({ ...x, kept: x.n === 2 }))
+    expect(menu(one).map((x) => x.label)).not.toContain('판')
   })
   it('댓글은 마지막 판을 건넨 대화로. 없거나 보관했으면 처음 건넨 대화, 그것도 없으면 없음(새 대화)', () => {
     const v = (n: number, by: string) => ({ n, by, at: '', size: 1, kept: true })
@@ -105,6 +127,33 @@ describe('작업물 본문', () => {
   })
   it('웹 쪽을 그리는 폭: 70% 아래로 줄이지 않고, 좁으면 그 폭 그대로', () => {
     expect([375, 700, 1100, 1600].map(pageWidth)).toEqual([375, 1000, 1440, 1600])
+  })
+})
+
+describe('작업물 앞 판', () => {
+  it('앞 판의 파일을 그린다', () => {
+    expect(html(<OutputBody rid="p" o={row()} v={1} />)).toContain('/file?v=1&amp;')
+    expect(html(<OutputBody rid="p" o={row({ ext: 'html', name: 'a.html' })} v={1} />)).toContain('v=1')
+  })
+})
+
+describe('표 칸 고치기', () => {
+  it('고친 칸만 바뀌고 나머지 글자(따옴표 · 빈칸 · 줄바꿈 · BOM)는 그대로다', () => {
+    const csv = '\uFEFFa,b , "c,d"\r\n\r\n1, 2 ,"x ""y"""\r\n3'
+    expect(setCell(csv, 'csv', 1, 1, '5')).toBe(csv.replace(' 2 ', ' 5 '))
+    expect(setCell(csv, 'csv', 1, 2, 'z')).toBe(csv.replace('"x ""y"""', '"z"'))
+    expect(setCell(csv, 'csv', 2, 0, '4')).toBe(csv.replace(/3$/, '4'))
+    expect(setCell(csv, 'csv', 1, 1, '2')).toBe(csv)
+  })
+  it('쉼표 · 따옴표 · 줄바꿈이 든 값은 따옴표로 감싼다. 짧은 줄은 칸을 채운다', () => {
+    expect(setCell('a,b\n1,2\n', 'csv', 1, 0, 'x, "y"')).toBe('a,b\n"x, ""y""",2\n')
+    expect(setCell('a,b,c\n1\n2,3,4\n', 'csv', 1, 2, '9')).toBe('a,b,c\n1,,9\n2,3,4\n')
+    expect(setCell('a,b,c\n1\n', 'csv', 1, 2, '')).toBe('a,b,c\n1\n')
+    expect(setCell('a\tb\n1\t2\n', 'tsv', 1, 1, 'x\ty, "z"')).toBe('a\tb\n1\tx y, "z"\n')
+    expect(setCell('a,b\n1,2\n', 'csv', 1, 0, '')).toBe('a,b\n,2\n')
+  })
+  it('고친 뒤 다시 읽으면 그 값이다', () => {
+    for (const v of ['-1.5', 'a"b', 'x,y', '줄\n바꿈', '']) expect(parseTable(setCell('h,i\n"1,5",2\n', 'csv', 1, 0, v), 'csv').rows[1]).toEqual([v, '2'])
   })
 })
 
