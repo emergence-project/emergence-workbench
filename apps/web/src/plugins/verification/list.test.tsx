@@ -1,0 +1,64 @@
+// 모아 보는 화면 (명세 123 C10): 열면 할 일만, 「모두」면 빠짐없이, 열마다 정렬
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import type { VerificationBlock } from '../../api/verification'
+import { changedDay, filterBlocks, FIRST_FILTER, FIRST_SORT, sortBlocks } from './list'
+import { VerificationView } from './VerificationPage'
+
+const block = (title: string, o: Partial<VerificationBlock>): VerificationBlock => ({ doc: 'workbench/notes/a/note.md', note: 'A', n: 0, kind: 'theorem', title, tags: [], body: '', line: 1, state: 'none', at: 0, ...o })
+const ALL = [
+  block('Markov', { n: 0, state: 'judge', tags: ['quantum-markov-state'], at: 5, note: 'B' }),
+  block('Local', { n: 1, kind: 'lemma', state: 'recheck', at: 4 }),
+  block('Conjugate', { n: 2, state: 'checking', tags: ['commutator', 'entropy'], at: 9, body: '$J(A,B,C)$ changes sign' }),
+  block('', { n: 3, kind: 'definition', at: 1, body: 'Let $A$ be a disk' }),
+  block('Positivity', { n: 4, kind: 'lemma', state: 'counterexample', at: 3 }),
+]
+const names = (list: VerificationBlock[]) => list.map((b) => b.title)
+const view = (blocks: VerificationBlock[], state?: string) => renderToStaticMarkup(<VerificationView data={{ blocks, tagNames: {} }} onOpen={() => {}} first={state ? { state } : {}} />)
+
+describe('고르기와 찾기', () => {
+  it('처음에는 할 일만, 「모두」면 빠짐없이 나온다', () => {
+    expect(names(filterBlocks(ALL, FIRST_FILTER))).toEqual(['Markov', 'Local', 'Positivity'])
+    expect(filterBlocks(ALL, { ...FIRST_FILTER, state: 'all' })).toHaveLength(ALL.length)
+  })
+  it('종류 · 태그 · 상태를 함께 고른다', () => {
+    expect(names(filterBlocks(ALL, { ...FIRST_FILTER, kind: 'lemma', state: 'counterexample' }))).toEqual(['Positivity'])
+    expect(names(filterBlocks(ALL, { ...FIRST_FILTER, tag: 'entropy', state: 'all' }))).toEqual(['Conjugate'])
+  })
+  it('제목 · 내용 · 태그와, 태그인 개념노트의 다른 이름으로 찾는다', () => {
+    const find = (q: string) => names(filterBlocks(ALL, { ...FIRST_FILTER, state: 'all', q }, { 'quantum-markov-state': ['Quantum Markov state', '양자 마르코프 상태'] }))
+    expect([find('markov'), find('changes SIGN'), find('commut'), find('마르코프 상태'), find('마르코프 없음')]).toEqual([['Markov'], ['Conjugate'], ['Conjugate'], ['Markov'], []])
+  })
+})
+
+describe('정렬', () => {
+  const by = (col: string, dir: 1 | -1 = 1) => names(sortBlocks(ALL, { col, dir }))
+  it('첫 정렬은 바뀐 날이 가까운 것부터다', () => expect(names(sortBlocks(ALL, FIRST_SORT))).toEqual(['Conjugate', 'Markov', 'Local', 'Positivity', '']))
+  it('종류와 상태는 정한 차례, 제목 · 태그 · 노트는 글자 차례다. 비어 있으면 거꾸로 해도 맨 끝이다', () => {
+    expect(by('kind')).toEqual(['Markov', 'Conjugate', 'Local', 'Positivity', ''])
+    expect(by('state')).toEqual(['Markov', 'Local', 'Positivity', 'Conjugate', ''])
+    expect(by('title')).toEqual(['Conjugate', 'Local', 'Markov', 'Positivity', ''])
+    expect(by('title', -1)).toEqual(['Positivity', 'Markov', 'Local', 'Conjugate', ''])
+    expect(by('tag').slice(0, 2)).toEqual(['Conjugate', 'Markov'])
+    expect(by('note', -1)[0]).toBe('Markov')
+  })
+})
+
+describe('화면', () => {
+  it('할 일의 수와 줄을 보인다', () => {
+    const html = view(ALL)
+    expect(html).toContain('할 일 3개')
+    expect(html.match(/data-ui="블록 줄"/g)).toHaveLength(3)
+    expect(view(ALL, 'all')).toContain('블록 5개')
+  })
+  it('할 일이 없으면 수를 비우고 「모두 보기」를 낸다. 블록이 하나도 없으면 버튼도 없다', () => {
+    const html = view([ALL[2]!])
+    expect(html).toContain('할 일 없음'); expect(html).toContain('모두 보기'); expect(html).not.toContain('data-ui="블록 수"')
+    expect(view([], 'all')).not.toContain('모두 보기')
+  })
+})
+
+it('바뀐 날은 오늘 · 어제 · 날짜로 적는다', () => {
+  const now = new Date(2026, 11, 22, 0, 30), at = (y: number, m: number, d: number) => changedDay(new Date(y, m - 1, d, 23).getTime(), now)
+  expect([changedDay(now.getTime(), now), at(2026, 12, 21), at(2026, 12, 20), at(2025, 12, 20)]).toEqual(['오늘', '어제', '12월 20일', '2025년 12월 20일'])
+})

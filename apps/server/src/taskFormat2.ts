@@ -103,6 +103,7 @@ function claimProblem(v: unknown): string | null {
   if (!Array.isArray(v.evidence)) return tl(`${where}: evidence는 목록이어야 합니다(비어도 됩니다).`, `${where}: evidence must be a list (it may be empty).`)
   if (!v.evidence.every(evidenceOk)) return tl(`${where}: 근거는 { kind, ref, note, level }이고 kind는 ${EVIDENCE_KINDS.join(' · ')} 중 하나입니다. level은 kind가 lit일 때만 적고 ${EVIDENCE_LEVELS.join(' · ')} 중 하나입니다.`, `${where}: evidence is { kind, ref, note, level } and kind is one of ${EVIDENCE_KINDS.join(' · ')}. level goes only with kind lit and is one of ${EVIDENCE_LEVELS.join(' · ')}.`)
   for (const key of ['condition', 'question', 'reason', 'judged-at', 'sent-at', 'replaced-by']) if (!optText(v, key)) return tl(`${where}: ${key}는 글로 적어야 합니다.`, `${where}: ${key} must be text.`)
+  if (v.block !== undefined && (typeof v.block !== 'string' || !/^[a-z0-9]{5}$/.test(v.block))) return tl(`${where}: block은 블록의 이름표(소문자와 숫자 다섯 글자)입니다.`, `${where}: block is a block label (five lowercase letters or digits).`)
   if (v.negative !== undefined && typeof v.negative !== 'boolean') return tl(`${where}: negative는 true · false입니다.`, `${where}: negative is true or false.`)
   if (v.verdict !== undefined && v.verdict !== null && !oneOf(v.verdict, VERDICTS)) return tl(`${where}: verdict는 ${VERDICTS.join(' · ')} 중 하나입니다.`, `${where}: verdict is one of ${VERDICTS.join(' · ')}.`)
   if (v.from !== undefined && !fromOk(v.from)) return tl(`${where}: from은 { chat, turn }입니다.`, `${where}: from is { chat, turn }.`)
@@ -190,6 +191,7 @@ const texts = (v: unknown) => (Array.isArray(v) ? v.map(str).filter((s) => s !==
 const claimOf = (v: Rec): Claim => C.Claim.parse(prune({
   id: v.id,
   statement: str(v.statement),
+  block: v.block,
   evidence: recs(v.evidence).map((e) => prune({ kind: e.kind, ref: str(e.ref), note: str(e.note), level: str(e.level) })),
   condition: str(v.condition),
   negative: v.negative === true ? true : undefined,

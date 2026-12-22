@@ -8,7 +8,7 @@ function lcs(a: string[], b: string[]): number {
   return L[0]![0]!
 }
 
-describe('이력 보기의 낱말 비교 (11/16 시안 2절 ③′)', () => {
+describe('버전 기록의 낱말 비교 (11/16 시안 2절 ③′)', () => {
   it('짝은 같은 낱말이고 순서를 지키며 가장 길다', () => {
     const cases: [string, string][] = [
       ['the plateau appears at one third of the saturation', 'the plateau appears at 1/3 of the saturation'],
