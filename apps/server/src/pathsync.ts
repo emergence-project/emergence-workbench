@@ -12,7 +12,7 @@ import { writeAtomic } from './fsutil.js'
  * 정한 경로 밖은 절대 올리지 않고, 작업 트리·HEAD도 바꾸지 않는다(원고와 다른 에이전트의 작업을 건드리지 않는다).
  *
  * 1. 정한 경로의 변경만 이 컴퓨터에 커밋한다.
- * 2. GitHub가 이 컴퓨터보다 앞서 있거나, 이 컴퓨터에 경로 밖을 바꾼 커밋이 있으면, GitHub 최신 커밋 위에
+ * 2. GitHub가 이 컴퓨터보다 앞서 있거나, 이 컴퓨터에 경로 밖을 바꾼 커밋이 있으면(뒤에서 되돌렸어도), GitHub 최신 커밋 위에
  *    정한 경로의 파일만 얹은 커밋을 따로 만들어 올린다. 이 컴퓨터의 커밋은 다음 git pull·앱 업데이트 때 합쳐진다
  *    (같은 내용이라 충돌 없이 사라진다).
  * 3. GitHub에서도 그 파일이 이 컴퓨터가 모르는 내용으로 바뀌었으면 아무것도 올리지 않고 멈춘다.
@@ -165,17 +165,22 @@ async function mergeFile(root: string, tmp: string, file: string, base: string |
   }
 }
 
+/** base 뒤의 이 컴퓨터 커밋이 하나하나 모두 정한 경로 안만 바꿨는지 (병합 커밋이 있으면 false). 처음과 끝만 견주면 넣었다 지운 파일이 안 보인다 */
+async function commitsInPaths(root: string, paths: string[], base: string): Promise<boolean> {
+  if (await git(root, ['rev-list', '--merges', `${base}..HEAD`])) return false
+  for (const c of lines(await git(root, ['rev-list', `${base}..HEAD`]))) {
+    if (lines(await git(root, ['diff-tree', '-r', '--no-commit-id', '--name-only', c])).some((f) => !inPaths(paths, f))) return false
+  }
+  return true
+}
+
 /**
  * 이 컴퓨터의 브랜치를 GitHub에 올린 커밋으로 옮긴다. 올린 커밋은 GitHub 최신 + 이 컴퓨터가 바꾼 정한 경로의 파일이라
  * 이 컴퓨터의 내용을 모두 담는다. 이 컴퓨터에만 있는 커밋(병합 커밋 없이)이 모두 정한 경로 안이고,
  * 바뀌는 파일이 이 컴퓨터에서 고쳐져 있지 않고 추적하지 않는 파일과 겹치지 않을 때만. 옮겼으면 true
  */
 async function adoptPushed(root: string, paths: string[], onTop: string): Promise<boolean> {
-  const base = await git(root, ['merge-base', 'HEAD', onTop])
-  if (await git(root, ['rev-list', '--merges', `${base}..HEAD`])) return false
-  for (const c of lines(await git(root, ['rev-list', `${base}..HEAD`]))) {
-    if (lines(await git(root, ['diff-tree', '-r', '--no-commit-id', '--name-only', c])).some((f) => !inPaths(paths, f))) return false
-  }
+  if (!await commitsInPaths(root, paths, await git(root, ['merge-base', 'HEAD', onTop]))) return false
   // reset --keep은 git이 무시하는 파일을 덮어쓰므로, 새로 생기는 파일과 이름이 같은 파일이 있으면 옮기지 않는다
   for (const f of lines(await git(root, ['diff', '--name-only', '--diff-filter=A', 'HEAD', onTop]))) {
     if (fs.existsSync(path.join(root, f))) return false
@@ -223,9 +228,9 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
     await git(root, ['fetch', '--quiet', remote]).catch(() => undefined)
   }
 
-  // 2-a. GitHub가 앞서 있지 않고 이 컴퓨터의 커밋이 모두 정한 경로 안이면 그대로 올린다
-  const outside = lines(await git(root, ['diff', '--name-only', up, 'HEAD'])).filter((f) => !inPaths(paths, f))
-  if (base === up && !outside.length) {
+  // 2-a. GitHub가 앞서 있지 않고 이 컴퓨터의 커밋이 모두 정한 경로 안이면 그대로 올린다.
+  // 커밋마다 본다: 커밋했다가 지운 초고도 커밋째 올리면 GitHub의 이력에 남는다
+  if (base === up && await commitsInPaths(root, paths, up)) {
     await push('HEAD')
     return { commit, pushed: true, files, message: t(`GitHub에 올렸습니다 (${files.length}개 파일)`, `Pushed to GitHub (${files.length} ${files.length === 1 ? 'file' : 'files'})`) }
   }

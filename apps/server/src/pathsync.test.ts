@@ -108,6 +108,23 @@ describe('정한 경로만 GitHub에 올리기', () => {
     expect(done).toBe(true)
   })
 
+  it('경로 밖에 커밋했다가 지운 초고는 이력으로도 올리지 않는다', async () => {
+    const { remote, mac } = setup('draft')
+    write(mac, 'draft.txt', '올리지 않을 초고\n'); g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'draft')
+    g(mac, 'rm', '-q', 'draft.txt'); g(mac, 'commit', '-qm', 'remove draft')
+    const head = g(mac, 'rev-parse', 'HEAD')
+    write(mac, 'workbench/comments/a.md', '# a\n- 코멘트\n')
+    expect(await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })).toMatchObject({ pushed: true, files: ['workbench/comments/a.md'], adopted: false })
+    expect(g(remote, 'log', '--format=%s', 'main').split('\n')).toEqual(['Add comments', 'init'])
+    expect(g(remote, 'log', '--format=%h', 'main', '--', 'draft.txt')).toBe('')
+    // 이 컴퓨터의 초고 이력은 그대로이고, 다음 기록도 이어서 올라간다
+    expect(g(mac, 'rev-parse', 'HEAD~1')).toBe(head)
+    write(mac, 'workbench/comments/a.md', '# a\n- 코멘트\n- 둘째\n')
+    expect(await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })).toMatchObject({ pushed: true })
+    expect(g(remote, 'show', 'main:workbench/comments/a.md')).toContain('둘째')
+    expect(g(remote, 'log', '--format=%h', 'main', '--', 'draft.txt')).toBe('')
+  })
+
   it('원격에서도 같은 파일이 이 컴퓨터가 모르는 내용으로 바뀌었으면 올리지 않고 멈춘다', async () => {
     const { remote, mac, cloud } = setup('conflict')
     write(cloud, 'workbench/comments/a.md', '# a\n- 클라우드\n'); g(cloud, 'commit', '-qam', 'cloud comment'); g(cloud, 'push', '-q')
