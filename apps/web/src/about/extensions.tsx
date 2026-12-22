@@ -5,6 +5,7 @@ const buildingCoreAndExtensions = mdSection('building/core-and-extensions')
 const layoutFeedback = mdSection('layout/feedback')
 const extFlow = mdSection('ext/flow')
 const extProposals = mdSection('ext/proposals')
+const extVerification = mdSection('ext/verification')
 const extStudy = mdSection('ext/study')
 const extGroupRoom = mdSection('ext/group-room')
 
@@ -13,11 +14,11 @@ const extGroupRoom = mdSection('ext/group-room')
 export const ko: AboutPart = {
   id: 'extensions', title: '확장',
   sub: '꺼도 앱이 도는 것입니다. 단계(본체 · 기본 확장 · 선택 확장)와, 확장마다 붙는 자리와 끄면 달라지는 것입니다.',
-  sections: [buildingCoreAndExtensions.ko, layoutFeedback.ko, extFlow.ko, extProposals.ko, extStudy.ko, extGroupRoom.ko],
+  sections: [buildingCoreAndExtensions.ko, layoutFeedback.ko, extFlow.ko, extProposals.ko, extVerification.ko, extStudy.ko, extGroupRoom.ko],
 }
 
 export const en: AboutPart = {
   id: 'extensions', title: 'Extensions',
   sub: 'What the app runs without. The tiers (core, default extension, optional extension), and for each extension where it attaches and what changes when it is off.',
-  sections: [buildingCoreAndExtensions.en, layoutFeedback.en, extFlow.en, extProposals.en, extStudy.en, extGroupRoom.en],
+  sections: [buildingCoreAndExtensions.en, layoutFeedback.en, extFlow.en, extProposals.en, extVerification.en, extStudy.en, extGroupRoom.en],
 }

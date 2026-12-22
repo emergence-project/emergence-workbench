@@ -17,6 +17,7 @@ import { t } from '../i18n'
 import { MoreMenu, type MoreItem } from '../parts/MoreMenu'
 import { flowWeb } from './flow/index'
 import { proposalsWeb } from './proposals/index'
+import { verificationWeb } from './verification/index'
 import { EmptyBox } from '../parts/Empty'
 import { Button, TextButton } from '../parts/Button'
 
@@ -69,7 +70,7 @@ export interface WebPlugin {
 }
 
 /** 앱에 함께 들어 있는 플러그인 */
-export const WEB_PLUGINS: readonly WebPlugin[] = [flowWeb, proposalsWeb]
+export const WEB_PLUGINS: readonly WebPlugin[] = [flowWeb, proposalsWeb, verificationWeb]
 
 /** 설치된 플러그인의 첫 화면 위젯 */
 export function usePluginHomeWidgets(): PluginHomeWidget[] {

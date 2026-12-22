@@ -21,6 +21,7 @@ import { t } from '../i18n.js'
 import { CENTRAL_REPORTER } from '@rw/core/contract/proposals'
 import { flowPlugin } from './flow/index.js'
 import { proposalsPlugin } from './proposals/index.js'
+import { verificationPlugin } from './verification/index.js'
 
 export type McpReply = { ok: true; body: unknown } | { ok: false; error: Text }
 type Hints = { readonly readOnlyHint: boolean; readonly openWorldHint: false; readonly destructiveHint?: false; readonly idempotentHint?: false }
@@ -74,7 +75,7 @@ export function connOf(o: { appChat?: string; chat?: string; central?: boolean; 
 }
 
 /** 앱에 함께 들어 있는 플러그인 */
-export const SERVER_PLUGINS: readonly ServerPlugin[] = [flowPlugin, proposalsPlugin]
+export const SERVER_PLUGINS: readonly ServerPlugin[] = [flowPlugin, proposalsPlugin, verificationPlugin]
 
 let list: readonly ServerPlugin[] = SERVER_PLUGINS
 let states: PluginStates = statesFromEnv()

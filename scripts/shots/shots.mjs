@@ -19,6 +19,7 @@ import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs
 import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
 import { endTaskDocs, seedTaskDocs } from './task-docs.mjs'
 import { seedTaskList } from './task-list.mjs'
+import { seedVerification } from './verification.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -205,6 +206,10 @@ try {
       await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
       await page.goto('about:blank')
       try { seedTaskList(researches[0].path, options.lang) } catch (e) { problems.push(`${name}: 예제 작업을 넣지 못함 (${e.message})`) }
+    }
+    if (name.startsWith('verification-')) {
+      await page.goto('about:blank')
+      try { await seedVerification(base, researches[0].path) } catch (e) { problems.push(`${name}: 예제 블록과 작업을 넣지 못함 (${e.message})`) }
     }
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')

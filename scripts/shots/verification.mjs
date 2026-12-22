@@ -1,0 +1,68 @@
+// 기계 검증의 모아 보는 화면(verification-*)을 찍으려고 예제 연구에 블록이 든 노트 하나와 그 블록을 가리키는 작업 하나를 넣는다 (명세 123).
+// 다른 화면의 수를 바꾸지 않게 화면 목록 맨 끝에서만 부르고, 확장도 이때 켠다 (screens.mjs)
+import fs from 'node:fs'
+import path from 'node:path'
+
+const NOTE = `# Colorings of small planar graphs
+
+> [!theorem] Five colors suffice
+> Every finite planar graph $G$ satisfies $\\chi(G) \\le 5$.
+> #graph-coloring #planar-graph
+<!-- rw-claim: a1b2c -->
+
+> [!lemma] A vertex of small degree
+> Every finite planar graph has a vertex of degree at most $5$.
+> #planar-graph
+<!-- rw-claim: b2c3d -->
+
+> [!lemma] Two chains at once
+> Two Kempe chains that share a color can always be swapped at the same time.
+> #kempe-chain
+<!-- rw-claim: c3d4e -->
+
+> [!proposition] Wheels with an odd rim
+> The wheel $W_{2k+1}$ satisfies $\\chi(W_{2k+1}) = 4$.
+> #graph-coloring
+<!-- rw-claim: d4e5f -->
+
+> [!corollary] Disjoint unions
+> If $\\chi(G) \\le k$ and $\\chi(H) \\le k$, then $\\chi(G \\sqcup H) \\le k$.
+> #graph-coloring
+<!-- rw-claim: e5f6g -->
+
+> [!definition]
+> A proper coloring gives the two ends of every edge different colors.
+`
+const claim = (n, block, statement, more) => `  - { id: C-0${n}, block: ${block}, statement: "${statement}", ${more} }\n`
+const run = 'evidence: [{ kind: run, ref: R1 }]'
+const TASK = `---
+format: 2
+title: Check the coloring lemmas
+agent: claude-code
+created: 2026-10-08
+plan-by: user
+result-at: "2026-10-09 10:20"
+claims:
+${claim(1, 'a1b2c', 'Five colors suffice for every finite planar graph', run)}${claim(2, 'b2c3d', 'A planar graph has a vertex of degree at most 5', `${run}, verdict: approve, judged-at: "2026-10-09 11:00", mark: { version: 1, at: "2026-10-09 11:00", items: [{ kind: statement, hash: "${'0'.repeat(64)}" }], more: [] }`)}${claim(3, 'c3d4e', 'Two chains that share a color can be swapped at the same time', `${run}, negative: true`)}${claim(4, 'd4e5f', 'Odd wheels need four colors', 'evidence: []')}---
+
+## 1. 목표 · 끝낼 조건 · 계획
+
+Check the lemmas of the coloring note by computation.
+
+## 2. 결론
+
+## 3. 과정
+
+## 4. 남은 문제 · 다음 일
+
+## 5. 사용자 의견
+`
+
+export async function seedVerification(base, repo) {
+  const put = (rel, text) => { const f = path.join(repo, 'workbench', rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text) }
+  put('notes/small-planar-colorings/note.md', NOTE)
+  put('notes/small-planar-colorings/note.yaml', 'name: Small planar colorings\n')
+  put('tasks/2026-10-08-coloring-lemmas.md', TASK)
+  const r = await fetch(`${base}api/plugins/verification`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ installed: true }) })
+  if (!r.ok) throw new Error(`확장을 켜지 못함 (${r.status})`)
+}

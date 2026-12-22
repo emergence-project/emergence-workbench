@@ -92,6 +92,7 @@ export type Route =
   | { page: 'repo'; rid: string }
   | { page: 'files'; rid: string }
   | { page: 'outputs'; rid: string }
+  | { page: 'verification'; rid: string }
   | { page: 'output'; rid: string; id: string }
   | { page: 'notes'; rid: string }
   | { page: 'concepts'; rid: string }
@@ -152,6 +153,7 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'repo') return { page: 'repo', rid: parts[1] }
     if (parts[2] === 'files') return { page: 'files', rid: parts[1] }
     if (parts[2] === 'outputs') return parts[3] ? { page: 'output', rid: parts[1], id: parts[3] } : { page: 'outputs', rid: parts[1] }
+    if (parts[2] === 'verification') return { page: 'verification', rid: parts[1] }
     if (parts[2] === 'notes') return { page: 'notes', rid: parts[1] }
     if (parts[2] === 'concepts') return { page: 'concepts', rid: parts[1] }
     if (parts[2] === 'papers') return { page: 'papers', rid: parts[1] }
@@ -293,6 +295,7 @@ export function href(r: Route): string {
     case 'changes': return `#/r/${e(r.rid)}/changes`
     case 'repo': return `#/r/${e(r.rid)}/repo`
     case 'files': return `#/r/${e(r.rid)}/files`
+    case 'verification': return `#/r/${e(r.rid)}/verification`
     case 'outputs': return `#/r/${e(r.rid)}/outputs`
     case 'output': return `#/r/${e(r.rid)}/outputs/${e(r.id)}`
     case 'notes': return `#/r/${e(r.rid)}/notes`

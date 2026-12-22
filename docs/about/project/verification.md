@@ -1,0 +1,83 @@
+---
+id: verification
+card: feature
+tier: optional
+status: active
+definition: ext/verification
+title: { ko: 기계 검증, en: Machine verification }
+goal:
+  ko: 사용자는 프로젝트의 정리와 정의를 한 화면에서 보고, 지금 자기가 볼 것부터 연다.
+  en: The user sees the project's theorems and definitions on one screen and opens what needs them first.
+summary:
+  ko: 왼쪽 목차 「확장 › 기계 검증」이 여는 화면입니다. 노트의 블록(Theorem · Lemma · Proposition · Corollary · Definition)을 상태와 함께 표로 모읍니다. 열면 할 일만 보입니다.
+  en: The screen that "Extensions › Machine verification" in the left sidebar opens. It lists the blocks in notes (Theorem, Lemma, Proposition, Corollary, Definition) with their status. It opens on the to-dos only.
+code:
+  - apps/web/src/plugins/verification/*.ts
+  - apps/web/src/plugins/verification/*.tsx
+  - apps/server/src/plugins/verification/*.ts
+  - packages/core/src/plugins/verification/*.ts
+  - packages/core/src/contract/verification.ts
+  - apps/web/src/api/verification.ts
+  - apps/web/src/styles/verification.css
+---
+<!-- ko -->
+- **열면 할 일만 보입니다.** 할 일은 「판정 대기」 · 「다시 확인」 · 「반례 있음」입니다. 왼쪽 목차의 주황 수도 이 셋의 수입니다. 상태를 「모두」로 바꾸면 프로젝트의 블록이 빠짐없이 나옵니다.
+- **찾기와 고르기:** 제목 · 내용 · 태그로 찾고, 종류 · 태그 · 상태로 고릅니다. 태그와 이름이 같은 개념노트가 있으면 그 노트의 다른 이름으로도 찾습니다.
+- **정렬:** 표의 머리를 누르면 그 열로 정렬하고, 한 번 더 누르면 거꾸로입니다. 태그가 여럿이면 첫 태그로 정렬합니다. 처음에는 바뀐 날이 가까운 것부터입니다.
+- **줄을 누르면** 원래 노트의 그 블록으로 갑니다.
+- **상태는 저장하지 않습니다.** 블록의 이름표(`rw-claim`)를 가리키는 작업의 주장에서 읽을 때마다 계산합니다. 가리키는 주장이 여럿이면 나중 작업의 나중 주장을 봅니다.
+  - 주장이 없으면 「검증 전」, 근거가 아직 없으면 「검증 중」, 근거가 왔고 판정이 없으면 「판정 대기」, 부정 결과면 「반례 있음」입니다.
+  - 판정한 뒤에는 「승인」 · 「고칠 것」 · 「멈춤」이고, 부정 결과를 승인하면 「성립하지 않음」입니다. 승인한 뒤 주장이나 근거가 바뀌면 「다시 확인」입니다.
+- **바뀐 날**은 그 블록의 줄을 마지막으로 고친 커밋과 주장의 판정 · 보고 가운데 나중 날입니다. 커밋하지 않은 줄은 파일을 고친 때입니다.
+- **아직 없는 것:** 블록을 에이전트에게 맡기기, 이 화면에서 판정하기, 오른쪽 레일의 버튼입니다. 그래서 지금은 작업의 주장에 `block`이 적힌 블록만 「검증 전」이 아닌 상태가 됩니다.
+### 목적
+- 정리와 정의는 여러 노트에 흩어져 있어, 무엇을 확인했고 무엇이 남았는지 한눈에 보기 어렵습니다.
+### 의도
+- 사용자의 판정이 필요한 것부터 보이고, 상태는 늘 노트와 작업의 지금 내용에서 나옵니다.
+### 종결 조건
+- 사용자가 이 화면을 실제 연구에 쓴다.
+- 사용자는 할 일에서 정리를 열어 판정까지 마친다.
+### 범위 밖
+- 다른 프로젝트와 라이브러리의 블록은 모으지 않습니다. 명세 123의 차례 7에서 더합니다.
+### 중단 조건
+- 사용자가 노트의 블록 띠만으로 상태를 충분히 볼 때.
+### 지킬 것
+- 목록과 상태를 따로 저장하지 않습니다.
+- 「모두」는 프로젝트의 블록을 빠뜨리지 않습니다.
+- 계산 · Lean · 판정을 하나로 합친 「검증됨」을 쓰지 않습니다.
+### 결정
+- **열면 할 일만 보이고, 나머지는 상태를 「모두」로 바꾸어 본다.** (2026-12-22)
+  - 까닭: 사용자가 지금 볼 것이 먼저 보입니다. 버린 안은 처음부터 모두 보이는 것입니다.
+  - 다시 볼 때: 사용자가 열 때마다 「모두」로 바꿀 때.
+  - 출처: 명세 123
+
+<!-- en -->
+- **It opens on the to-dos only.** A to-do is "Awaiting verdict", "Check again" or "Counterexample". The orange number in the left sidebar counts the same three. Set the status to "All" to see every block in the project.
+- **Find and filter:** find by title, text or tag, and filter by kind, tag and status. When a concept note has the same name as a tag, its aliases also find the block.
+- **Sort:** click a table header to sort by that column, and click again to reverse. Blocks with several tags sort by the first one. The list starts with the most recently changed.
+- **Clicking a row** goes to that block in its note.
+- **Status is not stored.** It is worked out on every read from the task claim that points to the block's label (`rw-claim`). When several claims point to it, the later claim of the later task counts.
+  - With no claim the block is "Not checked"; with a claim that has no evidence yet, "Checking"; with evidence and no verdict, "Awaiting verdict"; with a negative result, "Counterexample".
+  - After a verdict it is "Approved", "Needs changes" or "Paused", and an approved negative result is "Does not hold". When the claim or its evidence changes after approval, it is "Check again".
+- **Changed** is the later of the last commit that touched the block's lines and the claim's verdict or report. For lines not committed yet, it is when the file was edited.
+- **Not there yet:** handing a block to an agent, giving a verdict on this screen, and a button in the right rail. So for now only blocks named by `block` in a task claim have a status other than "Not checked".
+### Purpose
+- Theorems and definitions are spread over many notes, so it is hard to see what has been checked and what is left.
+### Intent
+- What needs the user's verdict comes first, and every status comes from what the notes and tasks say now.
+### Done when
+- The user uses this screen in real research.
+- The user opens a theorem from the to-dos and finishes its verdict.
+### Out of scope
+- Blocks of other projects and of the library are not listed. Step 7 of spec 123 adds them.
+### Stop when
+- The block bar in the note alone shows the user enough of the status.
+### Keep
+- The list and the statuses are not stored anywhere.
+- "All" never leaves out a block of the project.
+- There is no single "verified" that merges computation, Lean and the verdict.
+### Decisions
+- **It opens on the to-dos only, and the rest appears when the status is set to "All".** (2026-12-22)
+  - Why: what the user should look at now comes first. The rejected option was showing everything from the start.
+  - Revisit when: the user switches to "All" every time.
+  - Source: spec 123
