@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { menuPlace } from './menuPlace'
+import { placeStyle } from './parts/Popover'
 
 const view = { width: 1440, height: 778 }
 
@@ -32,5 +33,13 @@ describe('menuPlace', () => {
     const at = menuPlace({ left: 265, right: 287, top: 50, bottom: 72 }, { width: 300, height: 1200 }, view)
     expect(at.top).toBe(76)
     expect(at.maxHeight).toBe(778 - 72 - 8)
+  })
+})
+
+describe('자리를 재는 동안의 띄움 층', () => {
+  it('보이지 않되 초점은 받는다: visibility로 숨기면 안의 입력란(autoFocus)이 커서를 못 받는다 (12/22)', () => {
+    expect(placeStyle(null)).toMatchObject({ opacity: 0 })
+    expect(placeStyle(null)).not.toHaveProperty('visibility')
+    expect(placeStyle({ left: 1, top: 2 })).not.toHaveProperty('opacity')
   })
 })
