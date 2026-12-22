@@ -162,6 +162,10 @@
   .files-page .fv-side { width: auto; flex: none; max-height: 38%; border-right: 0; border-bottom: 1px solid var(--line); }
   .files-page .fv-side .fv-tree { flex: 0 1 auto; }
   .files-page .fv-main { flex: 1; min-height: 0; }
+  /* 작업 목록의 끝 카드가 떠 있는 ＋ 메모에 가려지지 않게 (12/22) */
+  .task-list-scroll { padding-bottom: calc(var(--input-h-lg) + var(--sp-4) + var(--sp-3)); }
+  /* 주장 카드: 폰 폭에서는 판정 단추가 카드 밖으로 넘치지 않게 다음 줄로 (12/22) */
+  .kcard[data-kind="claim"] > .kcard-top { flex-wrap: wrap; }
   /* 주제 · 노트 카드: 정한 폭(184px)은 폰에서 한 줄에 하나만 들어가 오른쪽 절반이 빈다. 두 단으로 나눠 쓴다 */
   .kc-grid, .landing .kc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
   .kc-grid > .kc, .kc-grid > .doc-card, .kc-grid > .kc-new, .kc-grid > .kc-new-split, .landing .kc-grid > .kc, .landing .kc-grid > .doc-card, .landing .kc-grid > .kc-new { width: 100%; }

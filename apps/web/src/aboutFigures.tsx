@@ -35,7 +35,7 @@ export function DocMapFigure() {
             <span className="muted dm-foot">{t('주제가 없는 노트는 "노트들"에', 'Notes without a topic go in "Loose notes"')}</span>
           </div>
           <div className="dm-col">
-            <div className="dm-box dm-small" data-ui="그림의 작업"><b>{t('작업', 'Tasks')}</b><span className="muted">{t('에이전트가 할 일. 작업 하나 = 보고서 파일 하나', 'work given to an agent, one task = one report file')}</span>
+            <div className="dm-box dm-small"><b>{t('작업', 'Tasks')}</b><span className="muted">{t('에이전트가 할 일. 작업 하나 = 보고서 파일 하나', 'work given to an agent, one task = one report file')}</span>
               <span className="dm-notes"><span className="dm-note">{t('목표 · 끝낼 조건', 'Goal · end condition')}</span><span aria-hidden>→</span><span className="dm-note">{t('주장과 근거', 'Claims and evidence')}</span><span aria-hidden>→</span><span className="dm-note">{turnDot}{t('내 판정', 'Your verdict')}</span></span></div>
             <div className="dm-box dm-small"><b>{t('원고', 'Manuscript')}</b><span className="muted">{t('결과를 모은 개인 초고 (LaTeX)', 'personal draft gathering results (LaTeX)')}</span></div>
             <div className="dm-box dm-small"><b>{t('참고 자료 · 작업물', 'Reference materials · Outputs')}</b><span className="muted">{t('가진 PDF·파일 · 에이전트가 건넨 파일', 'PDFs and files you have · files agents handed over')}</span></div>
