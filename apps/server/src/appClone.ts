@@ -19,11 +19,12 @@ export function isClone(dir: string): boolean {
 }
 
 /** 앱 저장소의 설정 가운데 커밋 · 주고받기에 쓰는 것만 옮긴다 (worktree일 때는 저절로 함께 썼다) */
-const CARRIED = /^(user|credential|http|url|gpg|commit)\.|^core\.(sshcommand|autocrlf)$|^remote\.origin\.pushurl$/i
+const CARRIED = /^(user|credential|http|url|gpg|commit)\.|^core\.(sshcommand|autocrlf)$|^remote\.origin\.(pushurl|gh-resolved)$/i
 
 /** root의 origin/main에서 branch를 연 clone을 dir에 만든다. 다 만든 뒤에 제 이름으로 옮겨, 멈춰도 반쯤 된 폴더가 남지 않는다 */
 export async function makeClone(root: string, dir: string, branch: string): Promise<void> {
-  const url = (await git(root, ['remote', 'get-url', 'origin'], { timeout: GIT_TIMEOUT.read })).trim()
+  const from = (await git(root, ['remote', 'get-url', 'origin'], { timeout: GIT_TIMEOUT.read })).trim()
+  const url = /^\.\.?\//.test(from) ? path.resolve(root, from) : from // 상대 경로는 앱 저장소에서 본 것이다
   const tmp = path.join(path.dirname(dir), `.clone-${path.basename(dir)}-${randomBytes(4).toString('hex')}`)
   try {
     fs.mkdirSync(tmp, { recursive: true })
@@ -37,23 +38,63 @@ export async function makeClone(root: string, dir: string, branch: string): Prom
     // main만 받는다: 앱 저장소의 다른 브랜치 · 다른 대화의 커밋은 딸려 오지 않는다
     await git(tmp, ['fetch', '--quiet', '--no-tags', '--update-shallow', root, '+refs/remotes/origin/main:refs/remotes/origin/main'], { timeout: GIT_TIMEOUT.clone })
     await git(tmp, ['checkout', '--quiet', '-B', branch, 'origin/main'])
+    // 지우다 멈춰 .git 없이 남은 것은 지우지 않고 비켜 둔다
+    if (fs.existsSync(dir)) fs.renameSync(dir, path.join(path.dirname(dir), `.left-${path.basename(dir)}-${randomBytes(4).toString('hex')}`))
     fs.renameSync(tmp, dir)
   } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 }
 
-/** clone의 브랜치 · stash 가운데 GitHub에서 받은 ref에도 except에도 없는 커밋을 가진 것 (지우면 잃는 것) */
-export async function onlyHere(dir: string, except: string[] = []): Promise<string[]> {
-  const refs = (await git(dir, ['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/stash'])).split('\n').filter(Boolean)
-  const out: string[] = []
-  for (const ref of refs) if ((await git(dir, ['rev-list', '--count', ref, '--not', '--remotes=origin', ...except])).trim() !== '0') out.push(ref)
+/** 지우면 잃는 커밋 하나와, 앱 저장소에서 가질 이름 */
+interface Left { sha: string; to: string }
+
+/**
+ * clone을 지우면 잃는 커밋: 브랜치 · 태그 · stash(쌓인 것 모두) · 되돌리기 전의 모습(refs/rewound) · 브랜치 밖의 HEAD 가운데 origin/main에도 except에도 없는 것.
+ * origin의 다른 브랜치에 있는 것은 믿지 않는다: GitHub에서 지워졌어도 여기에는 받은 때의 ref가 남는다
+ */
+export async function leftIn(dir: string, branch: string, except: string[] = []): Promise<Left[]> {
+  const lines = async (...a: string[]) => (await git(dir, a)).split('\n').filter(Boolean)
+  const all: Left[] = (await lines('for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads', 'refs/tags', REWOUND)).map((l) => {
+    const at = l.indexOf(' '), sha = l.slice(0, at), ref = l.slice(at + 1)
+    if (ref.startsWith(`${REWOUND}/`)) return { sha, to: `${REWOUND}/${branch}/${ref.slice(REWOUND.length + 1)}` }
+    if (ref.startsWith('refs/tags/')) return { sha, to: `refs/heads/${branch}--tag/${ref.slice('refs/tags/'.length)}` }
+    const name = ref.slice('refs/heads/'.length)
+    return { sha, to: `refs/heads/${name === branch ? branch : `${branch}--${name}`}` }
+  })
+  if ((await lines('for-each-ref', '--format=%(refname)', 'refs/stash')).length) for (const sha of await lines('rev-list', '-g', 'refs/stash')) all.push({ sha, to: `refs/heads/${branch}--stash-${sha.slice(0, 8)}` })
+  // 브랜치 밖이면(rebase 도중 등) HEAD에만 있는 커밋
+  if (!(await git(dir, ['symbolic-ref', '-q', 'HEAD']).catch(() => ''))) { const [sha] = await lines('rev-parse', 'HEAD'); if (sha) all.push({ sha, to: `refs/heads/${branch}--detached-${sha.slice(0, 8)}` }) }
+  const out: Left[] = []
+  for (const one of all) if ((await git(dir, ['rev-list', '--count', one.sha, '--not', 'refs/remotes/origin/main', ...except])).trim() !== '0') out.push(one)
   return out
 }
 
-/** 지우기 전에: 다른 곳에 없는 커밋을 앱 저장소의 브랜치로 옮긴다 (대화의 브랜치는 제 이름으로, 나머지는 `<브랜치>--<이름>`). 옮기지 못하면 던진다 (부르는 쪽은 지우지 않는다) */
-export async function handOver(root: string, dir: string, branch: string): Promise<void> {
-  const specs = (await onlyHere(dir)).map((ref) => {
-    const name = ref.replace(/^refs\/(heads\/)?/, '')
-    return `+${ref}:refs/heads/${name === branch ? branch : `${branch}--${name.replace(/\//g, '-')}`}`
-  })
-  if (specs.length) await git(root, ['fetch', '--quiet', '--no-tags', dir, ...specs], { timeout: GIT_TIMEOUT.clone })
+/**
+ * 지우기 전에: 잃을 커밋을 앱 저장소로 옮긴다 (대화의 브랜치는 제 이름으로, 나머지는 `<브랜치>--<이름>`, 되돌리기 전의 모습은 refs/rewound/<브랜치>/…).
+ * 앱 저장소에 같은 이름의 다른 커밋이 있으면 덮지 않고 이름 뒤에 커밋을 붙인다. 옮기지 못하면 던진다 (부르는 쪽은 지우지 않는다)
+ */
+export async function handOver(root: string, dir: string, branch: string, except: string[] = []): Promise<void> {
+  const specs: string[] = []
+  for (const { sha, to } of await leftIn(dir, branch, except)) {
+    const there = await git(root, ['rev-parse', '--verify', '-q', to]).catch(() => '')
+    if (there === sha) continue
+    const ahead = !there || await git(dir, ['merge-base', '--is-ancestor', there, sha]).then(() => true, () => false)
+    specs.push(`${sha}:${ahead ? to : `${to}-${sha.slice(0, 8)}`}`)
+  }
+  if (specs.length) await git(root, ['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', dir, ...specs], { timeout: GIT_TIMEOUT.clone })
+}
+
+/** clone을 지운다: 먼저 이름을 바꿔, 지우다 멈춰도 반쯤 된 폴더가 대화의 자리에 남지 않는다 */
+export function dropClone(dir: string): void {
+  const gone = path.join(path.dirname(dir), `.gone-${path.basename(dir)}-${randomBytes(4).toString('hex')}`)
+  fs.renameSync(dir, gone)
+  fs.rmSync(gone, { recursive: true, force: true })
+}
+
+/** 만들거나 지우다 멈춘 우리 임시 폴더(.clone-… · .gone-…)를 치운다. 지금 만드는 것과 겹치지 않게 하루 지난 것만 */
+export function sweepHalves(base: string, now = Date.now()): void {
+  for (const n of fs.readdirSync(base)) {
+    if (!/^\.(clone|gone)-.+-[0-9a-f]{8}$/.test(n)) continue
+    const p = path.join(base, n)
+    if (now - fs.lstatSync(p).mtimeMs > 86_400_000) fs.rmSync(p, { recursive: true, force: true })
+  }
 }

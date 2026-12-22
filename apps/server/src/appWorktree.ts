@@ -13,7 +13,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
-import { handOver, isClone, makeClone, REWOUND } from './appClone.js'
+import { dropClone, handOver, isClone, makeClone, REWOUND, sweepHalves } from './appClone.js'
 import { clean, keepMockups, keptMockups, pushed, restoreMockups, type Gh } from './appWorktreeTidy.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
@@ -282,7 +282,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
   // 앱 저장소(root)를 바꾸는 git은 저장소 잠금 안에서: 앱 업데이트(appupdate.ts)와 겹치면 index.lock · 브랜치가 엉킨다 (안정성 검토 #1)
   const atRoot = <T>(f: () => Promise<T>): Promise<T> => withRepoLock(root, f)
   const remove = (dir: string) => atRoot(async () => {
-    if (isClone(dir)) { fs.rmSync(dir, { recursive: true, force: true }); return }
+    if (isClone(dir)) return dropClone(dir)
     await git(root, ['worktree', 'remove', '--force', dir]).catch(() => undefined)
     fs.rmSync(dir, { recursive: true, force: true })
     await git(root, ['worktree', 'prune']).catch(() => undefined)
@@ -304,6 +304,8 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       if (fs.existsSync(path.join(dir, '.git'))) return { dir, branch }
       fs.mkdirSync(base, { recursive: true })
       await atRoot(async () => {
+        if (fs.existsSync(path.join(dir, '.git'))) return // 기다리는 사이 먼저 만들었다
+        sweepHalves(base)
         await git(root, ['fetch', 'origin', 'main'])
         await makeClone(root, dir, branch)
       })
@@ -320,15 +322,17 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
     async dispose(dir, branch) {
       await tidying.get(dir)
       const safe = !!branch && fs.existsSync(path.join(dir, '.git')) && await pushed(root, dir, branch, ghRun).catch(() => false)
-      // clone은 지우면 커밋도 사라진다: 올리지 않은 것은 앱 저장소의 브랜치로 남긴다. 남기지 못하면 지우지 않는다
+      // clone은 지우면 커밋도 사라진다: 다른 곳에 없는 것은 앱 저장소로 옮긴다. 옮기지 못하면 지우지 않는다
       const clone = isClone(dir)
-      if (clone && !safe) await atRoot(() => handOver(root, dir, branch ?? `claude/app-${path.basename(dir)}`))
+      if (clone) await atRoot(() => handOver(root, dir, branch ?? `claude/app-${path.basename(dir)}`, safe ? ['HEAD'] : []))
       await remove(dir)
       fs.rmSync(keptMockups(dir), { recursive: true, force: true })
       if (safe && branch && !clone) await dropBranch(branch)
     },
     async tidy(dir, branch, still = () => true) {
-      if (tidying.has(dir) || !fs.existsSync(path.join(dir, '.git')) || !(await clean(dir)) || !(await pushed(root, dir, branch, ghRun)) || !still()) return false
+      if (tidying.has(dir) || !fs.existsSync(path.join(dir, '.git')) || !(await clean(dir)) || !(await pushed(root, dir, branch, ghRun))) return false
+      if (isClone(dir)) await atRoot(() => handOver(root, dir, branch, ['HEAD']))
+      if (!still()) return false
       // 여기부터는 사이에 끼어들 수 없다: still을 물은 같은 차례에 시안을 옮기고 치우는 중으로 적는다 (prepare가 기다린다)
       const clone = isClone(dir)
       const work = (async () => {
@@ -354,6 +358,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         throw new WorkbenchError(400, `${t('올리기 전 검사에서 떨어져 올리지 않았습니다. 고친 뒤 다시 app_submit 하세요', 'Local checks failed, so nothing was pushed. Fix and call app_submit again')}\n\n${failed}`)
       }
       await git(dir, ['push', '-u', ...await rewoundLease(dir, branch), 'origin', `HEAD:refs/heads/${branch}`])
+      await markPushed(dir, branch)
       const had = await prOf(dir, branch)
       const pr = had ?? await (async () => {
         await ghRun(dir, ['pr', 'create', '--base', 'main', '--head', branch, '--title', o.title, '--body', o.body])
@@ -371,6 +376,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         await git(dir, ['add', frag.file])
         await git(dir, ['commit', '-m', `소개 이력: #${pr.number}에서 고친 절`])
         await git(dir, ['push', '-u', 'origin', `HEAD:refs/heads/${branch}`])
+        await markPushed(dir, branch)
       }
       return { ...pr, created: !had, ...(notes.length && { notes }) }
     },
@@ -490,13 +496,16 @@ export async function worktreeRestore(dir: string, snap: Snap): Promise<number> 
   if (!(await has(`${snap.head}^{commit}`)) || !(await has(`${snap.tree}^{tree}`))) throw new WorkbenchError(409, t('작업 폴더를 새로 만들어 그때의 파일이 남아 있지 않습니다', 'The work folder was recreated, so the files from that point are gone'))
   if (!(await git(dir, ['symbolic-ref', '-q', 'HEAD'], { timeout: GIT_TIMEOUT.read }).catch(() => ''))) throw new WorkbenchError(409, t('작업 폴더가 브랜치 밖에 있어 파일을 되돌릴 수 없습니다', 'Files cannot be restored: the work folder is not on a branch'))
   const now = await worktreeSnapshot(dir)
+  const names = async (...o: string[]) => (await git(dir, ['diff-tree', '-r', '-z', '--name-only', '--no-renames', ...o, snap.tree, now.tree])).split('\0').filter(Boolean)
   if (now.tree === snap.tree && now.head === snap.head) return 0
+  const changed = await names(), added = await names('--diff-filter=A')
+  // 폴더 속 git 저장소는 내용을 남겨 둘 수 없다: 반쯤 지우다 멈추지 않게 먼저 거절한다
+  if (added.some((f) => fs.lstatSync(path.join(dir, f), { throwIfNoEntry: false })?.isDirectory())) throw new WorkbenchError(409, t('작업 폴더 안에 새로 생긴 다른 git 저장소가 있어 파일을 되돌릴 수 없습니다', 'Files cannot be restored: another git repository was created inside the work folder'))
   const who = { GIT_AUTHOR_NAME: 'Emergence Workbench', GIT_AUTHOR_EMAIL: 'workbench@localhost', GIT_COMMITTER_NAME: 'Emergence Workbench', GIT_COMMITTER_EMAIL: 'workbench@localhost' }
   const kept = await git(dir, ['commit-tree', now.tree, '-p', now.head, '-m', 'Before rewind'], { env: who })
   await git(dir, ['update-ref', `${REWOUND}/${new Date().toISOString().replace(/[:.]/g, '-')}-${kept.slice(0, 8)}`, kept])
-  const changed = (await git(dir, ['diff-tree', '-r', '--name-only', '--no-renames', snap.tree, now.tree])).split('\n').filter(Boolean)
   // 그 뒤에 생긴 파일은 지우고, 나머지는 그때 내용으로 쓴다
-  for (const f of (await git(dir, ['diff-tree', '-r', '--name-only', '--no-renames', '--diff-filter=A', snap.tree, now.tree])).split('\n').filter(Boolean)) fs.rmSync(path.join(dir, f), { force: true })
+  for (const f of added) fs.rmSync(path.join(dir, f), { force: true })
   await withIndex(dir, async (env) => {
     await git(dir, ['read-tree', snap.tree], { env })
     await git(dir, ['checkout-index', '-a', '-f'], { env })
@@ -507,11 +516,16 @@ export async function worktreeRestore(dir: string, snap: Snap): Promise<number> 
 
 /**
  * 올린 커밋보다 앞으로 되돌린 브랜치의 다음 올리기: 보통 push는 거절되므로, 그 대화의 브랜치만 바꿔 올리는 인자를 돌려준다.
- * GitHub의 끝 커밋이 우리가 마지막으로 본 것이고 refs/rewound에 남아 있을 때만이다. 그 밖(남이 더 올림)은 빈 배열이라 전처럼 거절된다
+ * GitHub의 끝 커밋이 앱이 마지막으로 올린 것(refs/pushed)이고 refs/rewound에 남아 있을 때만이다. 그 밖(남이 더 올림)은 빈 배열이라 전처럼 거절된다
  */
+/** 앱이 마지막으로 올린 커밋을 적어 두는 ref (작업 폴더 안에만) */
+const PUSHED = 'refs/pushed'
+const markPushed = (dir: string, branch: string) => git(dir, ['update-ref', `${PUSHED}/${branch}`, 'HEAD'])
 async function rewoundLease(dir: string, branch: string): Promise<string[]> {
   const tip = await git(dir, ['rev-parse', '--verify', '-q', `refs/remotes/origin/${branch}`], { timeout: GIT_TIMEOUT.read }).catch(() => '')
   if (!tip || await git(dir, ['merge-base', '--is-ancestor', tip, 'HEAD']).then(() => true, () => false)) return []
+  // 앱이 올린 뒤 남이 더 올린 것(GitHub의 Update branch 등)을 받아 왔으면, 되돌리며 그것까지 빼지 않게 아니다
+  if (await git(dir, ['rev-parse', '--verify', '-q', `${PUSHED}/${branch}`], { timeout: GIT_TIMEOUT.read }).catch(() => '') !== tip) return []
   const kept = await git(dir, ['for-each-ref', '--contains', tip, '--format=%(refname)', REWOUND])
   return kept ? [`--force-with-lease=refs/heads/${branch}:${tip}`] : []
 }

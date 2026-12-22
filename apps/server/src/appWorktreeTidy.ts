@@ -8,7 +8,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
-import { isClone, onlyHere } from './appClone.js'
 import { git, GIT_TIMEOUT } from './git.js'
 
 /** gh를 정해 둔 인자로 부르는 것 (appWorktree.ts의 gh, 시험은 정해 둔 답) */
@@ -42,11 +41,10 @@ const Prs = z.array(z.object({ number: z.number(), state: z.string(), headRefOid
  * 작업 폴더의 커밋이 모두 다른 곳에 있는가 (치워도 잃는 커밋이 없다):
  * 그 대화의 브랜치에 있고, main에 없는 커밋이 없거나, 폴더의 끝 커밋이 끝난(합쳐진 · 닫힌) PR에 들어 있다.
  * 열린 PR이 있으면 아니다 (CI · 합치기가 남았다). squash로 합치면 커밋이 main의 조상이 아니라서 PR의 끝 커밋과 견준다
- * clone(appClone.ts)은 지우면 다른 브랜치 · stash도 함께 사라지므로, 그것들에만 있는 커밋이 있어도 아니다
+ * clone(appClone.ts)의 다른 브랜치 · stash · 되돌리기 전의 모습은 여기서 보지 않는다: 지우기 전에 앱 저장소로 옮긴다(handOver)
  */
 export async function pushed(root: string, dir: string, branch: string, gh: Gh): Promise<boolean> {
   if ((await git(dir, ['rev-parse', '--abbrev-ref', 'HEAD'], { timeout: GIT_TIMEOUT.read })) !== branch) return false
-  if (isClone(dir) && (await onlyHere(dir, ['HEAD'])).length) return false
   if ((await git(dir, ['rev-list', '--count', 'origin/main..HEAD'])) === '0') return true
   const head = await git(dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read })
   const prs = Prs.parse(JSON.parse(await gh(root, ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'number,state,headRefOid'])))

@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { handOver, isClone, onlyHere, REWOUND } from './appClone.js'
+import { handOver, isClone, leftIn, REWOUND, sweepHalves } from './appClone.js'
 import { repoState } from './repoStatus.js'
 import { appWorktrees, type AppProfile, type AppWork } from './appWorktree.js'
 
@@ -76,8 +76,8 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     await w.dispose(a.dir, a.branch)
     expect(fs.existsSync(a.dir)).toBe(false)
     expect(g(root, 'rev-parse', a.branch)).toBe(mine)
-    expect(g(root, 'rev-parse', `${a.branch}--try-two`)).toBe(two)
-    expect(g(root, 'show', `${a.branch}--stash:README.md`)).toBe('stashed')
+    expect(g(root, 'rev-parse', `${a.branch}--try/two`)).toBe(two)
+    expect(g(root, 'show', `${g(root, 'for-each-ref', '--format=%(refname)', 'refs/heads').split('\n').find((r) => r.includes('--stash-'))}:README.md`)).toBe('stashed')
   })
 
   it('옮기지 못하면 폴더를 지우지 않는다', async () => {
@@ -90,14 +90,61 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     await expect(handOver(root, a.dir, a.branch)).rejects.toThrow()
   })
 
-  it('저절로 치우기: 다른 브랜치에만 있는 커밋이 있으면 두고, 받은 커밋만 있으면 치운다', async () => {
+  it('저절로 치우기: 다른 브랜치 · 되돌리기 전의 모습을 앱 저장소로 옮긴 뒤에 치운다. 옮기지 못하면 둔다', async () => {
     const a = await w.prepare('2026-12-22-eeeeeeee')
     g(a.dir, 'checkout', '-b', 'side'); commit(a.dir, 'side\n'); g(a.dir, 'checkout', a.branch)
-    expect(await onlyHere(a.dir)).toEqual(['refs/heads/side'])
-    expect(await w.tidy!(a.dir, a.branch)).toBe(false)
-    g(a.dir, 'branch', '-D', 'side')
+    const side = g(a.dir, 'rev-parse', 'side')
+    // GitHub에서 지워진 브랜치의 받은 때 ref는 믿지 않는다
+    g(a.dir, 'update-ref', 'refs/remotes/origin/side', side)
+    expect(await leftIn(a.dir, a.branch)).toEqual([{ sha: side, to: `refs/heads/${a.branch}--side` }])
+    // 커밋하고 되돌린 것: 되돌리기 전의 커밋은 refs/rewound에만 있다
+    const snap = await w.snapshot!(a.dir)
+    commit(a.dir, 'undone\n'); const undone = g(a.dir, 'rev-parse', 'HEAD')
+    await w.restore!(a.dir, snap)
+    // 앱 저장소를 쓰지 못하면 그대로 둔다
+    const refs = path.join(root, '.git', 'refs')
+    fs.renameSync(refs, `${refs}-x`); fs.writeFileSync(refs, '')
+    await expect(w.tidy!(a.dir, a.branch)).rejects.toThrow()
+    expect(fs.existsSync(a.dir)).toBe(true)
+    fs.rmSync(refs); fs.renameSync(`${refs}-x`, refs)
     expect(await w.tidy!(a.dir, a.branch)).toBe(true)
-    expect(fs.existsSync(a.dir)).toBe(false)
+    expect(fs.readdirSync(base)).toEqual([])
+    expect(g(root, 'rev-parse', `${a.branch}--side`)).toBe(side)
+    expect(g(root, 'for-each-ref', '--contains', undone, '--format=%(refname)', REWOUND)).toContain(`${REWOUND}/${a.branch}/`)
+  })
+
+  it('지우기: 쌓인 stash 모두 · 브랜치 밖 커밋 · 태그를 남기고, 앱 저장소의 같은 이름 브랜치는 덮지 않는다', async () => {
+    const a = await w.prepare('2026-12-22-abababab')
+    for (const x of ['one\n', 'two\n']) { fs.writeFileSync(path.join(a.dir, 'README.md'), x); g(a.dir, 'stash') }
+    commit(a.dir, 'mine\n'); const mine = g(a.dir, 'rev-parse', 'HEAD')
+    g(a.dir, 'checkout', '--detach'); commit(a.dir, 'loose\n'); const loose = g(a.dir, 'rev-parse', 'HEAD')
+    g(a.dir, 'checkout', '--detach', 'origin/main'); commit(a.dir, 'tagged\n'); g(a.dir, 'tag', 'keep/me'); const tagged = g(a.dir, 'rev-parse', 'HEAD')
+    g(a.dir, 'checkout', '--detach', loose)
+    // 앱 저장소에 같은 이름의 다른 커밋
+    const tree = g(root, 'rev-parse', 'origin/main^{tree}'), other = g(root, 'commit-tree', tree, '-m', 'other')
+    g(root, 'update-ref', `refs/heads/${a.branch}`, other)
+    await w.dispose(a.dir, a.branch)
+    expect(fs.readdirSync(base)).toEqual([])
+    expect(g(root, 'rev-parse', a.branch)).toBe(other)
+    expect(g(root, 'rev-parse', `${a.branch}-${mine.slice(0, 8)}`)).toBe(mine)
+    expect(g(root, 'rev-parse', `${a.branch}--detached-${loose.slice(0, 8)}`)).toBe(loose)
+    expect(g(root, 'rev-parse', `${a.branch}--tag/keep/me`)).toBe(tagged)
+    expect(g(root, 'for-each-ref', '--format=%(refname)', 'refs/heads').split('\n').filter((r) => r.includes('--stash-'))).toHaveLength(2)
+  })
+
+  it('지우다 멈춘 폴더는 비켜 두고 새로 만들며, 하루 지난 우리 임시 폴더만 치운다', async () => {
+    const id = '2026-12-22-cdcdcdcd'
+    fs.mkdirSync(path.join(base, id), { recursive: true }); fs.writeFileSync(path.join(base, id, 'left.txt'), 'x')
+    const [a, b] = await Promise.all([w.prepare(id), w.prepare(id)])
+    expect(isClone(a.dir)).toBe(true)
+    expect(b).toEqual(a)
+    expect(fs.readdirSync(base).filter((n) => n.startsWith('.left-'))).toHaveLength(1)
+    fs.mkdirSync(path.join(base, '.clone-x-00000000')); fs.mkdirSync(path.join(base, '.other'))
+    sweepHalves(base)
+    expect(fs.existsSync(path.join(base, '.clone-x-00000000'))).toBe(true)
+    sweepHalves(base, Date.now() + 2 * 86_400_000)
+    expect(fs.existsSync(path.join(base, '.clone-x-00000000'))).toBe(false)
+    expect(fs.existsSync(path.join(base, '.other')) && fs.existsSync(a.dir)).toBe(true)
   })
 
   it('12/22 전에 만든 worktree 대화는 그대로 쓰고 전처럼 치운다', async () => {
@@ -153,6 +200,12 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     await w.restore!(a.dir, snap)
     write(a.dir, 'third try\n')
     await expect(w.submit(a.dir, a.branch, { title: 'three', body: '' })).rejects.toThrow()
+    expect(g(origin, 'rev-parse', a.branch)).toBe(theirs)
+    // 그것을 받아 온 뒤 되돌려도 빼지 않는다
+    g(a.dir, 'fetch', 'origin'); g(a.dir, 'reset', '--hard', `origin/${a.branch}`)
+    await w.restore!(a.dir, snap)
+    write(a.dir, 'fourth try\n')
+    await expect(w.submit(a.dir, a.branch, { title: 'four', body: '' })).rejects.toThrow()
     expect(g(origin, 'rev-parse', a.branch)).toBe(theirs)
   })
 })
