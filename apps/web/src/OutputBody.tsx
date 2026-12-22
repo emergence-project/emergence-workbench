@@ -1,4 +1,4 @@
-// 작업물 본문을 전부 그린다 (12/22 「작업물 탭」). 가운데 탭(OutputTab.tsx)이 쓰고, 다음에 만들 「크게 보기」도 이 부품을 쓴다.
+// 작업물 본문을 전부 그린다 (12/22 「작업물 탭」). 가운데 탭(OutputTab.tsx)이 쓰고, 대화에서 크게 볼 때(ChatItemBody.tsx)도 이 부품을 쓴다.
 // 그림 · PDF · 표 · 글 · 웹 쪽. 앱이 그리지 못하는 형식은 그렇다고 적고 「기본 앱으로 열기」를 둔다
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -40,6 +40,12 @@ const TEXT_MAX = 1024 * 1024
 const NO_BOXES: never[] = []
 /** 판마다 다른 표: 같은 분에 새 판이 와도 다시 받는다 */
 export const stampOf = (o: OutputRow) => `${o.updated}.${o.versions.at(-1)?.n ?? 0}`
+
+/** 고르거나 키울 것이 있는지: 그리지 못하는 형식 · 너무 큰 파일 · 없는 파일의 막대에는 ⋯만 있다 */
+export function canLook(o: OutputRow): boolean {
+  const view = viewOf(o.ext)
+  return !o.missing && view !== 'none' && (view === 'image' || view === 'pdf' || o.size <= READ_MAX)
+}
 
 /** 댓글을 달 곳 고르기 (명세 122). on = 댓글이 켜짐, now = 지금 댓글 칸이 가리키는 곳, kept = 모아 둔 것 */
 export interface BodyPick { on: boolean; now?: Spot; kept: readonly ViewComment[]; place(spot: Spot, at: Anchor): void }

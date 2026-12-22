@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useOutputs, STATE_LABEL, STATE_TIP, whenLong } from './outputsView'
 import { askDelete, OutputDeleteDialog, outputBarMenu, useAskingDelete, useOutputActions } from './outputActions'
-import { OutputBody, READ_MAX, viewOf } from './OutputBody'
+import { canLook, OutputBody, viewOf } from './OutputBody'
 import type { OutputRow } from './api'
 import { Icon } from './icons'
 import { t } from './i18n'
@@ -59,12 +59,6 @@ export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; fo
     <OutputView key={o.id} rid={rid} o={o} focused={focused} />
     {focused && asking?.includes(o.id) && <OutputDeleteDialog list={[o]} onDone={() => askDelete(null)} onDelete={a.remove} />}
   </div>
-}
-
-/** 고르거나 키울 것이 있는지: 그리지 못하는 형식 · 너무 큰 파일 · 없는 파일의 막대에는 ⋯만 있다 */
-export function canLook(o: OutputRow): boolean {
-  const view = viewOf(o.ext)
-  return !o.missing && view !== 'none' && (view === 'image' || view === 'pdf' || o.size <= READ_MAX)
 }
 
 /** 막대와 본문 (명세 122). PDF의 막대는 제 도구 줄 안에 있다 (PdfView.tsx) */

@@ -75,7 +75,7 @@ mcp: [list_outputs, add_output]
 - 10MB가 넘는 파일은 작업물 폴더의 `.gitignore` 한 줄로 git에서 빼고 이 컴퓨터에만 둡니다. 두 컴퓨터 합치기는 바꾸지 않았습니다.
 - 에이전트 화면의 대화 목록에는 중앙 바로 아래 「작업물」 줄이 있습니다. 모든 프로젝트에서 기다림인 작업물이 있으면 그 수가 주황 「기다림 n」으로 붙습니다. 누르면 가운데에 받은편지함이 열립니다.
 - 받은편지함은 모든 프로젝트의 기다림 작업물만 같은 카드로 최근 판부터 보입니다. 카드 하단줄에는 크기 대신 곳(프로젝트 이름)이 있고, 누르면 오른쪽 정보 칸에 곳 · 판 · 근거가 열립니다. 아래 「곳마다 관리」 줄은 작업물이 있는 프로젝트마다 기다림 수 · 개수 · 크기와 그 프로젝트의 자료 › 작업물로 가는 링크입니다.
-- 대화가 `add_output`으로 건넨 작업물은 그 차례의 답 말풍선 안에도 작은 카드로 보입니다. 이 대화가 건넸으므로 하단줄은 형식 · 크기 · 시각입니다. 누르면 그 작업물을 가운데 탭으로 엽니다. 어느 차례에 건넸는지는 `output.yaml`의 판(건넨 대화 · 시각)에서 찾습니다.
+- 대화가 `add_output`으로 건넨 작업물은 그 차례의 답 말풍선 안에도 작은 카드로 보입니다. 이 대화가 건넸으므로 하단줄은 형식 · 크기 · 시각입니다. 누르면 이 대화를 옆에 둔 채 엽니다: 그 프로젝트의 사이드바에서는 가운데 탭으로, 그 밖에서는 크게([에이전트 답 읽기](#/about/agents/chat-replies)). 어느 차례에 건넸는지는 `output.yaml`의 판(건넨 대화 · 시각)에서 찾습니다.
 - 상태를 바꾸고(확인함 · 보관 · 꺼내기) 지우는 것은 사용자만 합니다. 근거로 쓰이는 동안은 보관 · 삭제하지 않습니다. 삭제는 무엇이 사라지고 무엇이 남는지 보이는 확인 창에서 누를 때만이고, 앱은 아무것도 저절로 지우지 않습니다. 보관한 지 30일이 넘고 쓰이지 않는 것은 「정리해도 될 것 n개」로 알리기만 합니다.
 - 파일 형식은 `docs/repo-format.md` §17, 에이전트 도구는 `docs/agent-mcp.md`입니다.
 ### 목적
@@ -147,7 +147,7 @@ mcp: [list_outputs, add_output]
 - A file over 10 MB is kept out of git with one line in the output folder's `.gitignore` and stays on this computer only. Syncing between two computers is unchanged.
 - In the agent screen's conversation list, an "Outputs" row sits right under Central. When outputs are waiting in any project, their number shows in orange as "Waiting n". Click it to open the inbox in the center.
 - The inbox shows only the waiting outputs of every project, with the same cards, most recent version first. The card's bottom row shows the place (the project name) instead of the size, and clicking a card opens its place, versions and evidence in the info panel on the right. Below, the "Manage per place" rows list each project that has outputs with its waiting count, number and size, and a link to that project's Materials › Outputs.
-- Outputs a conversation handed over with `add_output` also show as small cards inside that turn's answer bubble. As this conversation handed them over, the bottom row shows format, size and time. Click one to open that output as a tab in the center. Which turn handed it over is found from the versions in `output.yaml` (the handing conversation and the time).
+- Outputs a conversation handed over with `add_output` also show as small cards inside that turn's answer bubble. As this conversation handed them over, the bottom row shows format, size and time. Click one to open it with this conversation beside it: as a tab in the center from that project's sidebar, large from anywhere else ([Reading agent answers](#/about/agents/chat-replies)). Which turn handed it over is found from the versions in `output.yaml` (the handing conversation and the time).
 - Only the user changes the state (Checked, Archive, Unarchive) and deletes. Outputs used as evidence are not archived or deleted. Deleting happens only when the user presses it in a confirmation dialog that says what goes away and what stays, and the app never deletes anything on its own. Outputs archived over 30 days ago and not used are only listed as "n could be cleaned up".
 - File format: `docs/repo-format.md` §17. Agent tools: `docs/agent-mcp.md`.
 ### Purpose
