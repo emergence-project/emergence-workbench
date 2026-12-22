@@ -5,6 +5,7 @@ import path from 'node:path'
 import { git as gitAt, gitBuffer, gitRun } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import { t } from './i18n.js'
+import { writeAtomic } from './fsutil.js'
 
 /**
  * 이 컴퓨터에서 남긴 사용자 기록(앱 피드백, 연구의 코멘트 등)만 GitHub에 올려 클라우드의 Claude가 읽게 한다.
@@ -71,6 +72,11 @@ const firstLine = (e: unknown) => String((e as { stderr?: string }).stderr || (e
 
 const git = (root: string, args: string[], extraEnv: Record<string, string> = {}) => gitAt(root, args, { env: extraEnv })
 const lines = (s: string) => s.split('\n').filter(Boolean)
+/** 작업 트리 파일이 앞서 읽은 바이트와 같은가. 기다리지 않고 바로 본다 */
+function sameBytes(file: string, before: Buffer | undefined): boolean {
+  try { return !!before && fs.readFileSync(file).equals(before) } catch { return false }
+}
+
 const blobOf = (root: string, rev: string, file: string) => git(root, ['rev-parse', '--verify', '--quiet', `${rev}:${file}`]).catch(() => null)
 
 function checkPaths(paths: string[]): void {
@@ -227,15 +233,21 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-pathmerge-'))
     try {
       const out = new Map<string, string>()
+      const bytes = new Map<string, Buffer>()
       for (const f of conflicts) {
         const ours = await blobOf(root, 'HEAD', f)
         const text = await mergeFile(root, tmp, f, await blobOf(root, base, f), ours, await blobOf(root, up, f), opts.mergeText)
         const disk = path.join(root, f)
         if (text === null || !fs.existsSync(disk) || await git(root, ['hash-object', '--', f]) !== ours) { out.clear(); break }
+        bytes.set(f, fs.readFileSync(disk))
         out.set(f, text)
       }
+      // 합친 글을 쓰기 바로 전에, 기다리는 사이(git 호출) 누가 그 파일을 고치지 않았는지 다시 본다.
+      // 여기서부터 쓰기까지는 await가 없어 끼어들 수 없다 (안정성 검토 #3: 사이에 저장한 글을 덮을 수 있었다)
+      // (바이트를 그대로 견준다: 줄 끝 변환 · 필터가 있는 저장소에서도 hash-object와 어긋나지 않게)
+      if (out.size === conflicts.length && [...out.keys()].some((f) => !sameBytes(path.join(root, f), bytes.get(f)))) out.clear()
       if (out.size === conflicts.length) {
-        for (const [f, text] of out) fs.writeFileSync(path.join(root, f), text)
+        for (const [f, text] of out) writeAtomic(path.join(root, f), text)
         await git(root, ['add', '--', ...out.keys()])
         await git(root, ['commit', '--only', '-m', `${opts.message} (merged with GitHub)`, '--', ...out.keys()], who)
         commit = await git(root, ['rev-parse', '--short', 'HEAD'])

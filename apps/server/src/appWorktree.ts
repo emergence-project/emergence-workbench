@@ -17,6 +17,7 @@ import { clean, keepMockups, keptMockups, pushed, restoreMockups, type Gh } from
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
+import { withRepoLock } from './repoLock.js'
 import type { OtherAppEntry, Warn } from './otherAppsConfig.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -277,11 +278,14 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
     const list = JSON.parse(await ghRun(at(dir), ['pr', 'list', '--state', 'open', '--head', branch, '--json', 'number,url'])) as { number: number; url: string }[]
     return list[0]
   }
-  const remove = async (dir: string) => {
+  // 앱 저장소(root)를 바꾸는 git은 저장소 잠금 안에서: 앱 업데이트(appupdate.ts)와 겹치면 index.lock · 브랜치가 엉킨다 (안정성 검토 #1)
+  const atRoot = <T>(f: () => Promise<T>): Promise<T> => withRepoLock(root, f)
+  const remove = (dir: string) => atRoot(async () => {
     await git(root, ['worktree', 'remove', '--force', dir]).catch(() => undefined)
     fs.rmSync(dir, { recursive: true, force: true })
     await git(root, ['worktree', 'prune']).catch(() => undefined)
-  }
+  })
+  const dropBranch = (branch: string) => atRoot(() => git(root, ['branch', '-D', branch]).catch(() => undefined))
   const headOf = async (dir: string, number: number): Promise<{ title: string; head: string; risk?: MergeRisk }> => {
     const v = JSON.parse(await ghRun(dir, ['pr', 'view', String(number), '--json', 'title,headRefOid'])) as { title: string; headRefOid: string }
     return { title: v.title, head: v.headRefOid }
@@ -297,8 +301,10 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       await tidying.get(dir)
       if (fs.existsSync(path.join(dir, '.git'))) return { dir, branch }
       fs.mkdirSync(base, { recursive: true })
-      await git(root, ['fetch', 'origin', 'main'])
-      await git(root, ['worktree', 'add', '-B', branch, dir, 'origin/main'])
+      await atRoot(async () => {
+        await git(root, ['fetch', 'origin', 'main'])
+        await git(root, ['worktree', 'add', '-B', branch, dir, 'origin/main'])
+      })
       // 치웠다가 다시 만든 작업 폴더: 남겨 둔 시안을 되돌려 놓는다
       restoreMockups(dir)
       // 에이전트가 바로 시험을 돌리게 의존성을 깐다 (받아 둔 저장소에서. 실패해도 에이전트가 다시 할 수 있다).
@@ -314,7 +320,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       const safe = !!branch && fs.existsSync(path.join(dir, '.git')) && await pushed(root, dir, branch, ghRun).catch(() => false)
       await remove(dir)
       fs.rmSync(keptMockups(dir), { recursive: true, force: true })
-      if (safe && branch) await git(root, ['branch', '-D', branch]).catch(() => undefined)
+      if (safe && branch) await dropBranch(branch)
     },
     async tidy(dir, branch, still = () => true) {
       if (tidying.has(dir) || !fs.existsSync(path.join(dir, '.git')) || !(await clean(dir)) || !(await pushed(root, dir, branch, ghRun)) || !still()) return false
@@ -322,7 +328,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       const work = (async () => {
         keepMockups(dir)
         await remove(dir)
-        await git(root, ['branch', '-D', branch]).catch(() => undefined)
+        await dropBranch(branch)
       })()
       tidying.set(dir, work.catch(() => undefined))
       try { await work } finally { tidying.delete(dir) }
