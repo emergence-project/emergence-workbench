@@ -468,7 +468,7 @@ workbench/notes/
   - 닫은 작업(`closed`)의 보고는 409 「사용자가 닫음」이다.
   - 응답: `{taskId, hash, claimIds[], userChanged?}`.
 - **사용자가 쓰는 것 (명세 107).** 에이전트 이름표(`x-rw-agent`)가 붙은 요청은 모두 403이다. `task-format: 2`를 켠 저장소의 형식 2 작업에만 쓴다(그 밖에는 409). 앞은 모두 `/api/researches/:rid/tasks/:id`다.
-  - `GET …/marks` → `{hash, status, claims: [{id, seen, result?, text?, items[]}], delivery}`. `seen`은 지금 주장과 근거의 지문 하나다. `result`(`match` · `changed` · `unable`)와 항목의 `now` · `why` · `text`는 승인한 주장에만 있다. `status`는 이 비교까지 본 상태다(`GET …/tasks/:id`의 상태는 지문을 보지 않는다). 파일에 아무것도 쓰지 않는다.
+  - `GET …/marks` → `{hash, status, claims: [{id, seen, result?, text?, items[], drift?[]}], delivery}`. `seen`은 지금 주장과 근거의 지문 하나다. `result`(`match` · `changed` · `unable`)와 항목의 `now` · `why` · `text`는 승인한 주장에만 있다. `drift`(2026-12-22~)는 계산 근거의 실행이 `out` · `in`에 적은 해시와 지금 파일이 다른 것 `{run, text}`이다. 판정과 상관없이 알리고 상태와 판정에 쓰지 않는다. 해시가 없는 것 · 짧은 `in` 해시 · 폴더 · 이 기기에 없는 파일 · 같은 번호의 실행이 둘인 것은 견주지 않는다. `status`는 이 비교까지 본 상태다(`GET …/tasks/:id`의 상태는 지문을 보지 않는다). 파일에 아무것도 쓰지 않는다.
   - `POST …/claims/:cid/verdict` `{verdict, reason?, seen}` → `{task, delivery}`. `seen`이 지금과 다르거나 해시하는 동안 그 주장 · 근거가 바뀌면 409다. `send-back`은 `reason`이 꼭 있어야 한다. 앞 판정이 있으면 `history`로 내린다(`by: rejudge`). 닫은 작업은 409다.
   - `PUT …/plan` `{text?, baseHash}` → `{task}`. `plan-by: user`와 `plan-confirmed-at`을 적는다. `text`가 없으면 「이대로 확인」이고 본문은 그대로다. `PUT …/opinion` `{text, baseHash}` → `{task}`(5절). `baseHash`는 `v2.reportHash`이고 그 절의 마디만 견준다.
   - `POST …/end-confirm` `{baseHash}`(주장이 없고 보고가 있는 작업) · `POST …/close` `{kind: pause|drop|done, note?}` · `POST …/reopen` → `{task}`. 주장의 판정 칸은 바뀌지 않는다.

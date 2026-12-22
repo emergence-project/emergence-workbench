@@ -320,6 +320,42 @@ describe('C5 · 열 때의 비교', () => {
   })
 })
 
+describe('실행 뒤에 바뀐 파일', () => {
+  it('실행이 적은 해시와 지금 파일이 다르면 그 실행의 주의로 알리고, 승인은 막지 않는다', async () => {
+    put('data-space/in.txt', '입력')
+    const id = await withRun({ out: ['results/tracked.csv'], in: ['data-space/in.txt'] })
+    expect(await mark1(id)).not.toHaveProperty('drift')
+    put('results/tracked.csv', 'L,eta\n32,0.99\n')
+    expect((await mark1(id)).drift).toEqual([{ run: 'R1', text: '실행 뒤 tracked.csv가 바뀜' }])
+    put('data-space/in.txt', '다른 입력')
+    await ok(judge(id))
+    const m = await marks(id)
+    expect(m.claims[0]).toMatchObject({ result: 'match', drift: [{ run: 'R1', text: '실행 뒤 tracked.csv가 바뀜' }, { run: 'R1', text: '실행 뒤 in.txt가 바뀜' }] })
+    expect(m.status.reasons.some((r) => r.kind === 'recheck')).toBe(false)
+    // 다시 돌려 기록한 실행은 지금 파일과 같다. 같은 파일을 든 앞 실행에만 주의가 남는다
+    await run(id, { out: ['results/tracked.csv'] })
+    await update(id, { evidence: [{ kind: 'run', ref: 'R1' }, { kind: 'run', ref: 'R2' }] })
+    expect((await mark1(id)).drift!.map((d) => d.run)).toEqual(['R1', 'R1'])
+  })
+  it('해시를 모르거나 견줄 수 없으면 바뀌었다고 하지 않는다: 폴더 · 짧은 해시 · 없는 파일', async () => {
+    put('data-space/many/a.txt', 'x'); put('data-space/gone.txt', 'x')
+    const id = await withRun({ in: ['data-space/many', 'results/tracked.csv#abcdef0'], out: ['data-space/gone.txt'] })
+    put('data-space/many/a.txt', 'y'); fs.rmSync(at('data-space/gone.txt'))
+    expect(await mark1(id)).not.toHaveProperty('drift')
+  })
+  it('작업물은 앱이 적은 짧은 해시로도 견준다', async () => {
+    const id = await withRun({ out: ['data-space/a.txt'] })
+    const runs = at(`workbench/tasks/${id}.runs.jsonl`)
+    put('workbench/outputs/2026-12-20-o1/plot.txt', 'v1')
+    put('workbench/outputs/2026-12-20-o1/output.yaml', YAML.stringify({ format: 1, name: 'plot.txt', versions: [{ n: 1, at: '2026-12-20 10:00', by: 'claude-code', size: 2, sha: sha('v1').slice(0, 12) }] }))
+    fs.writeFileSync(runs, fs.readFileSync(runs, 'utf8').replace(/"out":\[[^\]]*\]/, `"out":[{"output":"2026-12-20-o1","version":1,"sha":"${sha('v1').slice(0, 12)}","bytes":2}]`))
+    expect((await mark1(id)).items.find((i) => i.ref === '2026-12-20-o1@1')?.hash).toBe(sha('v1'))
+    expect(await mark1(id)).not.toHaveProperty('drift')
+    put('workbench/outputs/2026-12-20-o1/plot.txt', 'v2')
+    expect((await mark1(id)).drift).toEqual([{ run: 'R1', text: '실행 뒤 작업물 2026-12-20-o1@1이 바뀜' }])
+  })
+})
+
 describe('C6 · 큰 파일', () => {
   it('큰 파일을 해시하는 동안 작업 목록 요청에 답한다', async () => {
     put('data-space/seed', '')

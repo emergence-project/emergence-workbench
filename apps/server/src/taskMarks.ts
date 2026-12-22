@@ -25,8 +25,10 @@ export const MARK_VERSION = 1
 type Why = NoPrint | 'not-found'
 /** 지문 항목 하나의 지금 모습. abs가 있으면 해시할 파일 · 폴더다 */
 interface Part { kind: MarkItem['kind']; ref?: string; path?: string; name: string; hash?: string; abs?: string; why?: Why; /** 문헌의 원문 파일: 판정 뒤에 생겨도 바뀜이 아니다 */ extra?: true }
-export interface ClaimPlan { id: string; parts: Part[]; superseded: { ref: string; at: string }[] }
-export interface ClaimPrint extends ClaimPlan { /** 화면과 서버가 같은 것을 봤는지 견주는 값 */ seen: string; shapes: Map<string, string> }
+/** 실행이 적어 둔 파일의 해시. 작업물은 output.yaml의 앞 12자다 */
+interface Ran { run: string; abs: string; name: string; sha: string }
+export interface ClaimPlan { id: string; parts: Part[]; superseded: { ref: string; at: string }[]; ran: Ran[] }
+export interface ClaimPrint extends ClaimPlan { /** 실행 뒤에 바뀐 파일 (ClaimMarks.drift) */ drift: { run: string; text: string }[]; /** 화면과 서버가 같은 것을 봤는지 견주는 값 */ seen: string; shapes: Map<string, string> }
 
 const sha = (v: unknown) => createHash('sha256').update(typeof v === 'string' ? v : JSON.stringify(v), 'utf8').digest('hex')
 /** 작업물은 새 판이 나오면 옛 판의 경로가 바뀐다: 파일 항목은 ref(작업물@판)가 있으면 그것으로 가린다 */
@@ -99,6 +101,7 @@ function planOne(wb: Workbench, claim: Claim, find: ReturnType<typeof finders>):
     { kind: 'negative', name: tl('「안 됨」 표시', '"Does not work" mark'), hash: sha(String(claim.negative === true)) },
   ]
   const superseded: ClaimPlan['superseded'] = []
+  const ran: Ran[] = []
   const rel = (abs: string) => path.relative(wb.repo, abs).split(path.sep).join('/')
   const file = (raw: string) => {
     const abs = path.resolve(wb.repo, raw)
@@ -118,16 +121,26 @@ function planOne(wb: Workbench, claim: Claim, find: ReturnType<typeof finders>):
       // 두 기기가 같은 id를 만들었으면 그 줄을 모두 본다 (합친 차례와 상관없이)
       parts.push({ kind: 'run', ref, name, hash: sha(lines.length === 1 ? lines[0] : [...lines].sort()) })
       for (const r of all.runs) if (r.supersedes === ref) superseded.push({ ref, at: r.at })
+      /** 서버가 적은 해시만 견준다: 에이전트가 경로#sha로 보낸 짧은 값은 무엇의 해시인지 모른다. 같은 번호의 실행이 둘이면 어느 실행인지 모른다 */
+      const recorded = (raw: string, name: string, hash: string | undefined) => {
+        const abs = path.resolve(wb.repo, raw)
+        if (hash && lines.length === 1 && !path.isAbsolute(raw) && isInside(wb.repo, abs)) ran.push({ run: ref, abs, name, sha: hash })
+      }
       for (const r of all.runs.filter((x) => x.id === ref)) {
         for (const o of r.out ?? []) {
-          if (o.output === undefined) { if (o.path) file(o.path); continue }
+          if (o.output === undefined) { if (o.path) { file(o.path); recorded(o.path, path.basename(o.path), o.sha) } continue }
           const id = o.version === undefined ? o.output : `${o.output}@${o.version}`
           let abs: string | undefined
           try { if (o.version !== undefined) abs = outputFile(wb, o.output, o.version) } catch { /* 이 컴퓨터에 그 판의 파일이 없다 */ }
           const at = abs && rel(abs)
           parts.push({ kind: 'file', ref: id, name: tl(`작업물 ${id}`, `Output ${id}`), ...(abs && at && !at.startsWith('..') ? { path: at, abs } : { why: 'missing' }) })
+          if (at) recorded(at, tl(`작업물 ${id}`, `Output ${id}`), o.sha)
         }
-        for (const x of r.in ?? []) file(x.replace(/#[0-9a-f]{7,64}$/i, ''))
+        for (const x of r.in ?? []) {
+          const raw = x.replace(/#[0-9a-f]{7,64}$/i, '')
+          file(raw)
+          recorded(raw, path.basename(raw), /#([0-9a-f]{64})$/.exec(x)?.[1])
+        }
       }
       return
     }
@@ -150,7 +163,7 @@ function planOne(wb: Workbench, claim: Claim, find: ReturnType<typeof finders>):
   })
   parts.push(...moreParts(claim))
   const seen = new Set<string>()
-  return { id: claim.id, parts: parts.filter((p) => !seen.has(keyOf(p)) && !!seen.add(keyOf(p))), superseded }
+  return { id: claim.id, parts: parts.filter((p) => !seen.has(keyOf(p)) && !!seen.add(keyOf(p))), superseded, ran }
 }
 
 /** 주장들의 항목. 동기라 부르는 쪽이 저장 직전에 다시 불러 그사이 바뀐 것을 가린다 */
@@ -188,7 +201,10 @@ export async function takePrints(plans: readonly ClaimPlan[], fresh = false): Pr
       for (const [f, s] of r.shapes) shapes.set(f, s)
       parts.push({ ...part, ...(r.hash ? { hash: r.hash } : { why: r.why ?? 'no-access' }) })
     }
-    out.push({ id: plan.id, parts, superseded: plan.superseded, shapes, seen: sha([parts.map((p) => [keyOf(p), p.hash ?? '', p.why ?? '']), plan.superseded.map((s) => s.ref)]) })
+    // 폴더 · 없는 파일은 실행이 적은 해시와 견줄 수 없다 (shapes에 그 경로가 있으면 보통 파일이다)
+    const moved = plan.ran.filter((r) => { const p = done.get(r.abs); return !!p?.hash && p.shapes.has(r.abs) && !p.hash.startsWith(r.sha) })
+    const drift = [...new Map(moved.map((r) => [`${r.run}\0${r.name}`, { run: r.run, text: tl(`실행 뒤 ${r.name}${josa(r.name, '이', '가')} 바뀜`, `${r.name} changed after the run`) }])).values()]
+    out.push({ ...plan, parts, drift, shapes, seen: sha([parts.map((p) => [keyOf(p), p.hash ?? '', p.why ?? '']), plan.superseded.map((s) => s.ref)]) })
   }
   return out
 }
@@ -242,6 +258,9 @@ const nameOf = (i: MarkItem): string => (i.kind === 'file' ? (i.ref ? tl(`작업
 
 /** 승인한 주장의 지문을 지금과 견준다. 그 밖의 주장은 지금 지문만 돌려준다 (의견을 보냄 · 멈춤 · 폐기는 바뀌어도 표시하지 않는다) */
 export function compareMark(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
+  return { ...compare(wb, claim, print), ...(print.drift.length ? { drift: print.drift } : {}) }
+}
+function compare(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
   const base = (p: Pick<Part, 'kind' | 'ref' | 'path'>, name: string, hash: string | undefined) => ({ kind: p.kind, ...(p.ref !== undefined ? { ref: p.ref } : {}), ...(p.path !== undefined ? { path: p.path } : {}), name, ...(hash ? { hash } : {}) })
   const plain = (): MarkCheck[] => print.parts.map((p) => {
     if (!p.why || (p.kind === 'lit' && p.hash)) return base(p, p.name, p.hash)

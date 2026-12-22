@@ -137,11 +137,14 @@ function runFact(taskId: string, ref: string, record: TaskRuns | undefined): Pic
 
 export const EVIDENCE_NAME: Record<ClaimEvidence['kind'], string> = { run: t('계산', 'Computation'), lit: t('문헌', 'Literature'), reason: t('추론', 'Reasoning'), user: t('사용자 판단', 'Your judgment') }
 
-/** 주장의 근거를 종류별로 묶는다 (계산 · 문헌 · 추론 · 사용자 판단) */
-export function evidenceGroups(taskId: string, c: Pick<Claim, 'evidence'>, runs: TaskRuns | undefined): { kind: ClaimEvidence['kind']; rows: EvidenceFact[] }[] {
+/** 주장의 근거를 종류별로 묶는다 (계산 · 문헌 · 추론 · 사용자 판단). drift = 실행 뒤에 바뀐 파일 (서버가 견준 글 그대로) */
+export function evidenceGroups(taskId: string, c: Pick<Claim, 'evidence'>, runs: TaskRuns | undefined, drift: ClaimMarks['drift'] = []): { kind: ClaimEvidence['kind']; rows: EvidenceFact[] }[] {
   const row = (e: ClaimEvidence): EvidenceFact => {
     const base = { kind: e.kind, ...(e.ref ? { ref: e.ref } : {}), ...(e.note ? { note: e.note } : {}), facts: [], cautions: [], tags: [] }
-    if (e.kind === 'run' && e.ref) return { ...base, run: e.ref, ...runFact(taskId, e.ref, runs) }
+    if (e.kind === 'run' && e.ref) {
+      const f = runFact(taskId, e.ref, runs)
+      return { ...base, run: e.ref, ...f, cautions: [...f.cautions, ...drift.filter((d) => d.run === e.ref).map((d) => d.text)] }
+    }
     // 확인 수준은 에이전트가 적은 값이다. 비어 있으면 표시하지 않는다
     if (e.level === 'abstract') return { ...base, cautions: [t('초록만 (에이전트가 보고함)', 'Abstract only (reported by the agent)')] }
     if (e.level === 'full') return { ...base, facts: [t('원문 확인 (에이전트가 보고함)', 'Full text read (reported by the agent)')] }

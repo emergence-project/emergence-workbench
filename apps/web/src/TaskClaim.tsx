@@ -72,7 +72,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
   }
   const wait = !seen
   const waitTip = marksFailed ? t('근거를 견주지 못해 판정할 수 없습니다', 'Cannot judge: the evidence could not be checked') : t('근거를 확인하는 중', 'Checking the evidence')
-  const groups = evidenceGroups(taskId, c, runs)
+  const groups = evidenceGroups(taskId, c, runs, marks?.drift)
   return (
     <Card kind="claim" wide data-ui="주장 카드" data-ui-item={c.id} data-claim={c.id} aria-label={t(`주장 ${c.id}`, `Claim ${c.id}`)}
       top={<>

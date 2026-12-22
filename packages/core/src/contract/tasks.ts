@@ -384,6 +384,8 @@ export const ClaimMarks = z.object({
   /** 지문 전체를 견줄 수 없는 까닭 (판정 때 지문 없음 · 모르는 판) */
   text: z.string().optional(),
   items: z.array(MarkCheck),
+  /** 실행이 적어 둔 해시와 지금 파일이 다른 것 (실행 뒤에 바뀐 파일). 판정과 상관없이 알리는 주의이고 판정을 막지 않는다 */
+  drift: z.array(z.object({ run: z.string(), text: z.string() }).strict()).optional(),
 }).strict()
 /** 의견 전달: waiting = 모으는 중이거나 대화의 차례가 끝나기를 기다림 · no-chat = 받을 대화가 없음(맡은 대화 없음 · 보관 · 끝남) · stopped = 사용자가 멈춘 대화라 깨우지 않음 · none = 보낼 의견이 없음 · unsent = 보내지 못한 의견이 남음 */
 export const OPINION_DELIVERY = ['none', 'waiting', 'unsent', 'no-chat', 'stopped'] as const

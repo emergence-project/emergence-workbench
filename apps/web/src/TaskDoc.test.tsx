@@ -75,6 +75,13 @@ describe('C3 · C5 판정과 재확인', () => {
     expect(h).toContain('재확인 필요')
     expect(h).toContain('abcdef012345<')
   })
+  it('실행 뒤에 바뀐 파일은 그 실행의 줄에 주의 태그로 보이고, 판정 대기는 그대로 판정할 수 있다', () => {
+    const h = html(task(), { marks: { claims: [{ id: 'C-01', seen: 's', items: [], drift: [{ run: 'R1', text: '실행 뒤 a.csv가 바뀜' }] }] } as never })
+    const row = h.slice(h.indexOf('data-ui="근거 줄"'), h.indexOf('판정할 것'))
+    expect(row).toMatch(/caution[^>]*>실행 뒤 a.csv가 바뀜/)
+    expect(h).toContain('판정 대기')
+    expect(h).not.toMatch(/data-ui="주장 승인"[^>]*disabled|disabled[^>]*data-ui="주장 승인"/)
+  })
   it('비교 못 함과 닫은 작업의 근거 변경은 주의 태그이고 차례 점이 없다', () => {
     const unable = { id: 'C-01', seen: 's', result: 'unable', items: [{ kind: 'file', name: 'a.csv', now: 'unable', text: '이 기기에 파일 없음 · a.csv' }] }
     const u = html(task({ claims: [approved], status: { top: 'done', reasons: [] } as never }), { marks: { claims: [unable] } as never })
