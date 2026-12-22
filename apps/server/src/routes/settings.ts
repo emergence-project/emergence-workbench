@@ -10,6 +10,7 @@ import type { RouteContext } from './context.js'
 import { aiKeyView, readAiKeys, removeAiKey, saveAiKey, useAi } from '../aiKey.js'
 import { installCodexAcp } from '../codexAcp.js'
 import { codexStatus, installCodex, loginCodex, switchCodex } from '../codexCli.js'
+import { CLAUDE_UPDATE_MS, updateClaudeCode } from '../claudeUpdate.js'
 import { releaseChecker } from '../releaseCheck.js'
 import { t } from '../i18n.js'
 import { SYNC_RECHECK_MS, syncDefaultMode, syncDelayMs } from '../syncTiming.js'
@@ -424,5 +425,9 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     // 새 버전이 없으면 updateApp은 확인만 하고 받기 · 빌드 · 다시 켜기를 하지 않는다
     repeat(app, { first: syncDelayMs(ctx.registry, 'update', every) ?? SYNC_RECHECK_MS, every: () => syncDelayMs(ctx.registry, 'update', every), run: tick,
       onError: (e) => console.error(`app auto update: ${(e as Error).message}`) })
+    // 대화를 돌리는 Claude Code도 최신으로 (새 모델이 목록에 보이게). 앱 업데이트를 수동으로 두었으면 이것도 저절로 하지 않는다
+    const claudeLog = errorLog('claude code update')
+    repeat(app, { first: 60_000, every: () => syncDelayMs(ctx.registry, 'update', every) === null ? null : CLAUDE_UPDATE_MS, onError: (e) => claudeLog.fail(e),
+      run: async () => { await updateClaudeCode(); claudeLog.ok() } })
   }
 }

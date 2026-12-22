@@ -93,6 +93,10 @@ function bundledClaudeVersion(resolve: (id: string) => string): string | undefin
 
 /** 깐 claude의 버전 (claude --version). 스스로 업데이트되므로 10분만 기억한다 */
 const versions = new Map<string, { at: number; v?: string }>()
+/** 앱이 Claude Code를 업데이트할 때마다 하나 는다: 기억해 둔 모델 목록을 버릴 때를 안다 (claudeUpdate.ts) */
+let revision = 0
+export const claudeRevision = (): number => revision
+export function forgetClaudeVersion(): void { versions.clear(); revision++ }
 function claudeVersion(bin: string): string | undefined {
   const got = versions.get(bin)
   if (got && Date.now() - got.at < 10 * 60_000) return got.v
