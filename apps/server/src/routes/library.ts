@@ -5,6 +5,7 @@ import { parseBody, replies } from '../contract.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { compileLibraryNote } from '../latex.js'
+import { isLatexSafePath } from '../fsutil.js'
 import { listLibraryPreambles } from '../library.js'
 import { contentTypeOf, listMaterials } from '../materials.js'
 import { libraryBibEntries } from '../papers.js'
@@ -65,6 +66,8 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
     const template = typeof tid === 'string' && tid ? registry.template(tid) : undefined
     if (template?.kind === 'slides') throw new WorkbenchError(400, t('발표 서식은 노트 PDF에 쓸 수 없습니다 (본문을 장면으로 나눠야 함).', 'A slides template cannot be used for a note PDF (the body must be split into frames).'))
     const lib = registry.libraryPath
+    // 라이브러리는 어느 경로에나 둘 수 있지만 bibtex가 공백 든 경로를 읽지 못한다: PDF를 만들 때만 알린다 (명세 91)
+    if (lib && !isLatexSafePath(lib)) throw new WorkbenchError(400, t('라이브러리 경로에 공백이나 특수문자가 있어 노트 PDF를 만들 수 없습니다. 노트를 읽고 고치는 것은 그대로 됩니다.', 'The library path has spaces or special characters, so a note PDF cannot be made. Reading and editing notes still work.'))
     const note = libraryNoteFile(lib, req.params.kind, req.params.id)
     const preambles = listLibraryPreambles(lib).map((p) => path.join(lib!, p.file))
     // 참고문헌: 노트는 \cite{키}만 쓰고, 라이브러리 references.bib(Zotero가 내보낼 곳)에서 인용한 것만 붙인다

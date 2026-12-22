@@ -3,7 +3,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { identityOf } from './meSync.js'
 import { BUILTIN_TEMPLATES, DEFAULT_TEMPLATE_ID, newTemplateId, normalizeAuthors, normalizePeople, normalizeTemplate, normalizeTemplates, normalizeUi, normalizeAgentSettings, agentSettingsAtInstall, normalizeSyncSettings, normalizePluginStates, withInstallDefaults, type PluginStates, type AgentSettings, type SyncSettings, type Author, type LatexTemplate, type Person, type UiSettings } from '@rw/core'
-import { isLatexSafePath } from './fsutil.js'
 import { readYaml, writeYaml } from './yamlFile.js'
 import type { Engine } from './latex.js'
 import { WorkbenchError } from './workbench.js'
@@ -35,12 +34,11 @@ export abstract class RegistrySettings {
 
   get engine(): Engine { return this.config.engine }
 
-  /** 라이브러리 폴더. 설정에 없거나 폴더가 없거나 LaTeX 경로로 쓸 수 없으면 undefined */
+  /** 라이브러리 폴더. 설정에 없거나 폴더가 없으면 undefined. LaTeX가 읽지 못하는 경로(공백 등)는 PDF를 만들 때만 알린다 (routes/library.ts) */
   get libraryPath(): string | undefined {
     const p = this.config.library
     if (!p || !fs.existsSync(p)) return undefined
-    const real = fs.realpathSync(p)
-    return isLatexSafePath(real) ? real : undefined
+    return fs.realpathSync(p)
   }
 
   /** 설정에 적힌 라이브러리 경로 그대로 (없어진 폴더도). 처음 켠 때인지 볼 때 (starter.ts) */
@@ -48,7 +46,6 @@ export abstract class RegistrySettings {
 
   setLibrary(p: string): void {
     if (!path.isAbsolute(p) || !fs.existsSync(p) || !fs.statSync(p).isDirectory()) throw new WorkbenchError(400, tl('라이브러리 폴더가 없습니다.', 'The library folder does not exist.'))
-    if (!isLatexSafePath(fs.realpathSync(p))) throw new WorkbenchError(400, tl('라이브러리 경로에 공백이나 특수문자가 있어 쓸 수 없습니다.', 'The library path has spaces or special characters, so it cannot be used.'))
     this.config.library = fs.realpathSync(p)
     this.save()
   }

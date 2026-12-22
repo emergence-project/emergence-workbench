@@ -243,7 +243,8 @@ export const repoPreambleOf = (wb: Workbench) => path.join(wb.root, 'preamble.te
 export function inputRepoPreamble(file: string, searchPath: string[]): string[] {
   const ok = (p: string) => !/[\s{}%\\#~$^&]/.test(p)
   if (!ok(file)) return []
-  const dirs = searchPath.filter(ok).map((d) => `{${d.endsWith('/') ? d : `${d}/`}}`)
+  // 찾는 폴더는 공백이 있어도 TeX가 읽는다 (공백 든 라이브러리, 명세 91). 나머지 특수문자는 뺀다
+  const dirs = searchPath.filter((d) => ok(d.replace(/ /g, ''))).map((d) => `{${d.endsWith('/') ? d : `${d}/`}}`)
   return [
     `\\makeatletter\\def\\input@path{${dirs.join('')}}\\makeatother`,
     '\\makeatletter',
