@@ -5,7 +5,7 @@ import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult,
 import type { RecordsPublished } from '@rw/core/contract/feedback'
 import type { UnsummarizedCites } from '@rw/core/contract/papers'
 import { choiceParams, type ExportChoice } from './noteExport'
-import { ConflictError, enc, json, req, send } from './http'
+import { ConflictError, enc, json, openWs, req, send } from './http'
 
 export type {
   AgentRules, BibEntry, CompileResult, LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView,
@@ -164,7 +164,7 @@ export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnec
   // 한 번이라도 끊겼으면(처음 연결부터 실패한 것도: 서버가 다시 시작하는 중에 연 화면) 붙을 때 다시 읽는다
   let lost = false
   const connect = () => {
-    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/events`)
+    ws = openWs('/api/events')
     ws.onopen = () => { if (lost) onReconnect?.(); lost = false }
     ws.onmessage = (m) => { try { onEvent(JSON.parse(String(m.data))) } catch { /* 무시 */ } }
     ws.onclose = () => { lost = true; if (!stopped) retry = window.setTimeout(connect, 1500) }

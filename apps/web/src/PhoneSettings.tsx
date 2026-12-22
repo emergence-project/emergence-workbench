@@ -14,6 +14,16 @@ export function PhoneSettings() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  // 폰이 처음 한 번 여는 경로 (서버 appKey.ts): 한 번 · 10분만 쓸 수 있어, 켜져 있는 동안 9분마다 새로 받는다. 열쇠를 쓰지 않는 서버면 주소만 보인다
+  const [open, setOpen] = useState('')
+  const fresh = () => phoneApi.ticket().then((x) => setOpen(x.open ?? ''), () => setOpen(''))
+  const on = !!st?.on
+  useEffect(() => {
+    if (!on) return
+    void fresh()
+    const timer = setInterval(() => void fresh(), 9 * 60_000)
+    return () => clearInterval(timer)
+  }, [on])
   const load = () => { setErr(null); return phoneApi.status().then(setSt).catch((e: Error) => setErr(e.message)) }
   useEffect(() => { void load() }, [])
   const act = (f: () => Promise<PhoneStatus>) => {
@@ -60,9 +70,10 @@ export function PhoneSettings() {
           </div>
           <div className="set-desc">
             {t('폰도 같은 Tailscale 계정으로 로그인한 뒤 QR을 찍으세요.', 'Sign in to Tailscale on the phone too, then scan the QR code.')}
+            {open && <>{' '}{t('폰마다 처음 한 번만 찍습니다. QR 하나는 한 번만 쓸 수 있습니다.', 'Scan once on each phone. Each QR code works only once.')} <TextButton data-ui="새 QR" onClick={() => void fresh()}>{t('새 QR 만들기', 'Make a new QR code')}</TextButton></>}
           </div>
         </div>
-        <Qr text={st.url} />
+        <Qr text={`${st.url}${open}`} />
       </div>}
     </div>
   )
