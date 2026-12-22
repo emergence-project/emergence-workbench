@@ -15,7 +15,7 @@
 | [105](../specs/archive/105-task-unknown-format-guard.md) | M0 모르는 형식 막기 | 절 11의 M0 · 옛 앱, 절 2 · 7의 한 줄씩 | 1 | 없음 |
 | [106](../specs/archive/106-task-format2-server.md) | M1-1 형식 2 · 도구 · 상태 계산(서버) | 절 1–5 · 7 · 11(Parallel Change ① · ②) | 2 | 없음 |
 | [107](../specs/107-task-doc-verdict-mark.md) | M1-2 작업 문서 화면 · 판정 · 지문 | 절 2(판정 칸) · 4(부록 표) · 6 · 7(닫기 · 의견 전달) · 12(주장 카드 · 주의 태그) | 2 | 없음 |
-| [108](../specs/108-log-task-list-create.md) | M1-3 기록 하위 줄 · 작업 목록 · 작업 만들기 | 절 3(사용자 만들기 · 주장으로 남기기) · 7(담당 · 세기 · 정렬) · 12(머릿줄 · 메모 · 옛 지시 전환) · 13(`LogPage.tsx`) | 2 | 없음 |
+| [108](../specs/archive/108-log-task-list-create.md) | M1-3 기록 하위 줄 · 작업 목록 · 작업 만들기 | 절 3(사용자 만들기 · 주장으로 남기기) · 7(담당 · 세기 · 정렬) · 12(머릿줄 · 메모 · 옛 지시 전환) · 13(`LogPage.tsx`) | 2 | 없음 |
 | [109](../specs/109-claim-to-note.md) | M1-4 노트에 반영 | 절 9 | 1–2 | 없음 (노트 글은 보호 영역: 사용자 동작으로만 씀) |
 | [110](../specs/110-independent-check.md) | M1-5 독립 검산 | 절 10 · 4(재실행 · 검토 기록) · 5(`record_review`) | 1–2 | 없음 (닿으면 멈추고 묻는다) |
 | [111](../specs/111-chat-two-layers.md) | M1-6 대화 계층 | 절 8 | 2 | 없음 (닿으면 멈추고 묻는다) |
