@@ -3,6 +3,7 @@ import type { Claim, ClaimMarks, OpinionDelivery, TaskRuns, Verdict } from '@rw/
 import { askText } from './askText'
 import { josa, t } from './i18n'
 import { Icon } from './icons'
+import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { AgentTag } from './parts/NameTag'
 import { TextButton } from './parts/Button'
 import { Card, CardAct, CardActions, CardLabel, CardTurn } from './parts/Card'
@@ -31,6 +32,9 @@ export function ClaimStateTag({ s }: { s: ClaimState }) {
   return <Tag line={f.line} data-ui="주장 상태">{f.dot && <span className={`g ${f.dot}`} aria-hidden />}{f.name}</Tag>
 }
 
+/** 주장의 글: 수식이 있을 때만 노트처럼 그린다 (없으면 적은 글자 그대로) */
+const ClaimText = ({ text }: { text: string }) => (text.includes('$') ? <ObsidianMarkdown text={text} /> : <>{text}</>)
+
 export interface ClaimCardProps {
   taskId: string
   claim: Claim
@@ -39,6 +43,8 @@ export interface ClaimCardProps {
   marksFailed: boolean
   runs: TaskRuns | undefined
   delivery: OpinionDelivery | undefined
+  /** 그 작업의 마지막 보고 때 */
+  resultAt: string | undefined
   agent: string
   /** 닫은 작업: 상태만 보이고 판정하지 않는다 */
   closed: boolean
@@ -51,11 +57,11 @@ export interface ClaimCardProps {
   onProcess(): void
 }
 
-export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery, agent, closed, canJudge, onVerdict, onRun, onClaim, onProcess }: ClaimCardProps) {
+export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery, resultAt, agent, closed, canJudge, onVerdict, onRun, onClaim, onProcess }: ClaimCardProps) {
   const key = `${taskId}/${c.id}`
   const [opinion, setOpinion] = useState<string | null>(() => opinions.get(key) ?? null)
   const [busy, setBusy] = useState(false)
-  const s = claimState(c, marks, delivery)
+  const s = claimState(c, resultAt, marks, delivery)
   const { changed, unable } = markTexts(marks)
   const write = (v: string) => { opinions.set(key, v); setOpinion(v) }
   // 판정은 화면이 본 지문을 싣는다: 지문을 받기 전에는 판정하지 않는다
@@ -98,12 +104,12 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
         {c.verdict && c.verdict !== 'send-back' && c.reason && <span className="td-why">{t('이유', 'Reason')}: {c.reason}</span>}
         {c.judgedAt && <span className="kcard-when">{t(`판정 ${shortStamp(c.judgedAt)}`, `Judged ${shortStamp(c.judgedAt)}`)}</span>}
       </>}>
-      <ClaimPeek statement={c.statement}>
-        <dt>{t('조건', 'Condition')}</dt><dd>{c.condition || <span className="muted">{t('(에이전트가 채울 것)', '(the agent fills this in)')}</span>}</dd>
+      <ClaimPeek statement={<ClaimText text={c.statement} />}>
+        <dt>{t('조건', 'Condition')}</dt><dd>{c.condition ? <ClaimText text={c.condition} /> : <span className="muted">{t('(에이전트가 채울 것)', '(the agent fills this in)')}</span>}</dd>
         {groups.length ? groups.map((g) => <Row key={g.kind} name={EVIDENCE_NAME[g.kind]}>
           <EvidenceList data-ui="근거 줄">{g.rows.map((r, i) => <Evidence key={i} r={r} onRun={onRun} onProcess={onProcess} />)}</EvidenceList>
-        </Row>) : <><dt>{t('근거', 'Evidence')}</dt><dd className="muted">{t('아직 없음 (대화에서 막 남긴 주장, 에이전트가 채움)', 'None yet (just kept from a conversation; the agent fills this in)')}</dd></>}
-        {c.question && <><dt>{t('판정할 것', 'To judge')}</dt><dd>{c.question}</dd></>}
+        </Row>) : <><dt>{t('근거', 'Evidence')}</dt><dd className="muted">{c.from ? t('아직 없음 (대화에서 막 남긴 주장, 에이전트가 채움)', 'None yet (just kept from a conversation; the agent fills this in)') : t('아직 없음 (에이전트가 채울 것)', 'None yet (the agent fills this in)')}</dd></>}
+        {c.question && <><dt>{t('판정할 것', 'To judge')}</dt><dd><ClaimText text={c.question} /></dd></>}
         {s === 'recheck' && !closed && <Row name={t('재확인', 'Recheck')} ui="재확인 사유">
           <EvidenceList><EvidenceRow>{changed.map((x) => <Tag key={x}>{x}</Tag>)}</EvidenceRow></EvidenceList>
           {t('승인은 그대로 둡니다. 다시 보고 승인하거나 의견을 보내세요.', 'Your approval stays. Look again, then approve or send a comment.')}

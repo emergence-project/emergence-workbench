@@ -26,8 +26,8 @@ import { draftMap } from './unsent'
  * 「작업 추가」 · 4절 「새 작업으로 ›」 · 기록의 「작업으로 전환 ›」이 같은 창(TaskStartDialog)이고, 있는 작업은 「새 대화에 맡기기」(HandOverDialog)다.
  */
 
-/** 두 창이 함께 쓰는 고르기. first = 작업 머리말의 agent. 대화는 작업 파일이 있는 이 컴퓨터에서 열리니 이 컴퓨터의 설정을 보인다 */
-function useStart(rid: string, first?: string): { pick: ReactNode; start: TaskStart } {
+/** 맡기는 창들이 함께 쓰는 고르기 (블록 맡기기 plugins/verification/HandOver.tsx도). first = 작업 머리말의 agent. 대화는 작업 파일이 있는 이 컴퓨터에서 열리니 이 컴퓨터의 설정을 보인다 */
+export function useStart(rid: string, first?: string): { pick: ReactNode; start: TaskStart } {
   const [settings, change, picked] = useChatSettings('project', true, first ? agentOf(first) : undefined)
   const acc = useNewChatAccount(settings.agent, 'project', change)
   return {
@@ -37,7 +37,7 @@ function useStart(rid: string, first?: string): { pick: ReactNode; start: TaskSt
   }
 }
 
-const failText = (e: unknown) => e instanceof ConflictError ? `${e.message} ${t('닫고 새 내용을 본 뒤 다시 하세요.', 'Close this, look at the new content, and try again.')}` : e instanceof Error ? e.message : String(e)
+export const failText = (e: unknown) => e instanceof ConflictError ? `${e.message} ${t('닫고 새 내용을 본 뒤 다시 하세요.', 'Close this, look at the new content, and try again.')}` : e instanceof Error ? e.message : String(e)
 
 export type StartFrom = { task: Task; index: number; next: TaskNext } | { record: { target: string; id: string }; text: string }
 /** 창을 Esc · 바깥 누르기로 닫아도 적던 것이 남게: 만드는 곳마다 하나, 만들면 지운다 */

@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import { chromiumLaunch } from './boxed.mjs'
 import { seedVerification } from './verification.mjs'
 
-// 기계 검증 (명세 123의 C4)을 진짜 서버(예제 모드)에 대고 본다: 세부정보에서 한 판정이 작업 · 표 · 노트의 블록 띠에 보이고, 작업에서 한 판정이 세부정보에 보이는지. 확장을 끄면 띠가 비는지.
+// 기계 검증 (명세 123의 C4)을 진짜 서버(예제 모드)에 대고 본다: 세부정보에서 한 판정이 작업 · 표 · 노트의 블록 띠에 보이고, 작업에서 한 판정이 세부정보에 보이는지, 블록을 맡기면 작업에 주장이 하나 생기는지. 확장을 끄면 띠가 비는지.
 // pnpm test:browser (browser-check.mjs)의 맨 끝에서 돈다: 확장과 형식 2 쓰기를 켠다.
 // 이미 떠 있는 예제 서버에 대고: node scripts/shots/verification-check.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/verification-check.mjs <loopback-sandbox-url> [output-directory]')
@@ -77,6 +77,26 @@ try {
   await card.locator('[data-ui="주장 승인"]').click()
   await page.goto(note('small-planar-colorings'))
   await shows(band(1), '승인', '작업에서 다시 승인한 블록의 띠')
+
+  // 검증 전인 블록을 맡긴다 → 주장 하나가 든 작업과 새 대화, 노트의 이름표, 띠의 「검증 중」
+  await page.locator('.nb[data-n="4"] .nb-more').click()
+  await page.getByRole('menuitem', { name: '세부정보' }).click()
+  await pane.locator('[data-ui="블록 맡기기"]').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('덧붙일 말').fill('유한 그래프만 봐 주세요')
+  await page.screenshot({ path: path.join(out, 'hand-over.png') })
+  await dialog.locator('[data-ui="블록 맡기기 보내기"]').click()
+  await dialog.waitFor({ state: 'detached' })
+  await shows(band(4), '검증 중', '맡긴 블록의 띠')
+  await pane.locator('[data-ui="주장 카드"][data-ui-item="C-01"]').waitFor()
+  assert.equal(await pane.locator('[data-ui="블록 맡기기"]').count(), 0, '맡긴 블록은 다시 맡기지 않는다')
+  await page.screenshot({ path: path.join(out, 'handed.png') })
+  const handed = (await (await fetch(`${base.href}api/researches/${encodeURIComponent(rid)}/verification`)).json()).blocks.find((b) => b.n === 4 && b.doc.includes('small-planar'))
+  const made = (await (await fetch(`${base.href}api/researches/${encodeURIComponent(rid)}/tasks/${handed.claim.task}`)).json()).task
+  assert(made.v2.chat, '맡은 대화가 없다')
+  assert.deepEqual(made.v2.claims.map((c) => [c.id, c.block]), [['C-01', handed.label]])
+  assert(made.v2.sections.plan.includes('유한 그래프만 봐 주세요'))
+  assert((await fs.readFile(path.join(repo, 'workbench/notes/small-planar-colorings/note.md'), 'utf8')).includes(`<!-- rw-claim: ${handed.label} -->`))
 
   // 끼워 넣은 블록
   await page.goto(note('inset'))

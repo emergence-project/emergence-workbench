@@ -11,11 +11,11 @@ export function Facts({ className, ...p }: ComponentProps<'dl'>) {
  * statement를 주면 카드 안의 꼴이다: 테두리 없이 주장 문장을 크게 쓰고 사실 줄을 줄이지 않는다 (작업 문서의 주장 카드).
  */
 export function ClaimPeek({ head, statement, className, children, ...p }: Omit<ComponentProps<'div'>, 'children'> & {
-  head?: ReactNode; statement?: string
+  head?: ReactNode; statement?: ReactNode
   /** 사실 줄의 dt · dd */
   children: ReactNode
 }) {
-  if (statement !== undefined) return <div {...p} className={cx('claim-peek', className)}><p className="claim-text">{statement}</p><Facts>{children}</Facts></div>
+  if (statement !== undefined) return <div {...p} className={cx('claim-peek', className)}><div className="claim-text">{statement}</div><Facts>{children}</Facts></div>
   return (
     <div {...p} className={cx('pb-peek', className)}>
       <div className="pb-peek-head">{head}</div>

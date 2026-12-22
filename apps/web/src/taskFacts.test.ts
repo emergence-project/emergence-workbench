@@ -9,18 +9,19 @@ const runs = (...r: RunRecord[]): TaskRuns => ({ runs: r, duplicates: [], skippe
 const one = (r: TaskRuns | undefined, ref = 'R1') => evidenceGroups('t', claim({ evidence: [{ kind: 'run', ref }] }), r)[0]!.rows[0]!
 const marks = (x: Partial<ClaimMarks>): ClaimMarks => ({ id: 'C-01', seen: 'x', items: [], ...x }) as ClaimMarks
 
+const AT = '2026-12-20 09:00'
 describe('주장의 상태', () => {
   it('승인은 판정 때의 지문이 바뀐 때만 재확인이고, 비교 못 함은 승인 그대로다', () => {
     const c = claim({ verdict: 'approve' })
-    expect(claimState(c, marks({ result: 'changed' }))).toBe('recheck')
-    expect(claimState(c, marks({ result: 'unable' }))).toBe('approve')
-    expect(claimState(c)).toBe('approve')
+    expect(claimState(c, AT, marks({ result: 'changed' }))).toBe('recheck')
+    expect(claimState(c, AT, marks({ result: 'unable' }))).toBe('approve')
+    expect(claimState(c, AT)).toBe('approve')
   })
   it('의견은 전달 전 · 보내는 중 · 전달 뒤가 갈리고, 보내는 중은 내 차례가 아니다', () => {
     const c = claim({ verdict: 'send-back', reason: 'r' })
-    expect(claimState(c, undefined, 'no-chat')).toBe('undelivered')
-    expect(claimState(c, undefined, 'waiting')).toBe('sending')
-    expect(claimState({ ...c, sentAt: '2026-12-20 10:00' })).toBe('rereport')
+    expect(claimState(c, AT, undefined, 'no-chat')).toBe('undelivered')
+    expect(claimState(c, AT, undefined, 'waiting')).toBe('sending')
+    expect(claimState({ ...c, sentAt: '2026-12-20 10:00' }, AT)).toBe('rereport')
     expect((['recheck', 'judge', 'undelivered', 'sending', 'rereport', 'approve'] as const).filter(claimMine)).toEqual(['recheck', 'judge', 'undelivered'])
   })
   it('대표 상태와 사유: 보내는 중인 의견은 내 차례 사유에서 뺀다', () => {
@@ -73,7 +74,7 @@ describe('지문의 글과 세 신호', () => {
     expect(markTexts(m)).toEqual({ changed: ['실행 R1이 정정됨'], unable: ['이 기기에 파일 없음'] })
   })
   it('재확인 필요한 승인은 승인에도 센다', () => {
-    const n = claimSignals([claim({ verdict: 'approve', evidence: [{ kind: 'run', ref: 'R1' }] }), claim({ id: 'C-02' })], [marks({ result: 'changed' })])
+    const n = claimSignals([claim({ verdict: 'approve', evidence: [{ kind: 'run', ref: 'R1' }] }), claim({ id: 'C-02' })], AT, [marks({ result: 'changed' })])
     expect(n).toMatchObject({ approve: 1, recheck: 1, judge: 1, evidence: { run: 1, lit: 0 } })
   })
 })

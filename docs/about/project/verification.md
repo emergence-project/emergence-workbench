@@ -29,13 +29,16 @@ code:
 - **오른쪽 레일의 버튼:** 프로젝트 화면에서 본체 아이콘 아래 구분선 밑에 있고, 주황 수는 프로젝트의 할 일입니다. 칸에는 보기가 둘 있습니다.
   - 목록: 연 노트의 블록을 한 줄씩, 할 일부터 보입니다. 노트를 열지 않았으면 프로젝트의 할 일입니다.
   - 세부정보: 블록의 글, 주장과 근거, 태그, 참조한 블록과 그 상태입니다. 노트의 블록 ⋯ 메뉴의 「세부정보」도 이것을 엽니다. 「노트에서 보기」는 원래 블록으로, 「작업에서 보기」는 그 주장의 작업으로 갑니다.
+- **맡기기:** 세부정보의 「맡기기」는 작업 하나와 새 대화 하나를 만듭니다. 이 블록이 그 작업의 주장 C-01이 되고, 노트의 블록에 이름표가 붙습니다. 창에서 덧붙일 말을 적고 에이전트 · 모델을 고릅니다. 대화는 반례부터 찾고 나서 근거를 보고하고, 정의는 답을 아는 예에서 확인합니다.
+  - 단추는 맡긴 적이 없거나 폐기한 블록, 맡은 작업을 닫아 이어 갈 곳이 없는 블록에만 있습니다. 열린 작업의 주장은 의견을 보내 이어 갑니다.
+  - 작업 형식 2를 켜지 않은 프로젝트에서는 단추 대신 까닭을 보입니다.
 - **판정:** 세부정보의 주장 카드에서 승인하거나 의견을 보냅니다. 멈춤과 폐기는 카드의 ⋯에 있습니다. 카드는 작업 문서의 것과 같아서, 어느 쪽에서 판정해도 두 곳에 같이 보입니다. 닫은 작업과 작업 형식 2를 켜지 않은 프로젝트에서는 읽기만 합니다.
 - **노트의 블록 띠:** 제목 띠의 ⋯ 앞에 상태가 보이고, 누르면 세부정보가 열립니다. 끼워 넣은 블록에는 원래 블록의 상태가 보입니다. 「검증 전」인 블록에는 두지 않습니다.
 - **상태는 저장하지 않습니다.** 블록의 이름표(`rw-claim`)를 가리키는 작업의 주장에서 읽을 때마다 계산합니다. 가리키는 주장이 여럿이면 나중 작업의 나중 주장을 봅니다.
   - 주장이 없으면 「검증 전」, 근거가 아직 없으면 「검증 중」, 근거가 왔고 판정이 없으면 「판정 대기」, 부정 결과면 「반례 있음」입니다.
   - 판정한 뒤에는 「승인」 · 「고칠 것」 · 「멈춤」이고, 부정 결과를 승인하면 「성립하지 않음」입니다. 승인한 뒤 주장이나 근거가 바뀌면 「다시 확인」입니다.
 - **바뀐 날**은 그 블록의 줄을 마지막으로 고친 커밋과 주장의 판정 · 보고 가운데 나중 날입니다. 커밋하지 않은 줄은 파일을 고친 때입니다.
-- **아직 없는 것:** 블록을 에이전트에게 맡기기와, Lean 문장을 수식으로 옮긴 「검증한 식」과 코드입니다. 그래서 지금은 작업의 주장에 `block`이 적힌 블록만 「검증 전」이 아닌 상태가 됩니다.
+- **아직 없는 것:** Lean 문장을 수식으로 옮긴 「검증한 식」과 코드입니다.
 ### 목적
 - 정리와 정의는 여러 노트에 흩어져 있어, 무엇을 확인했고 무엇이 남았는지 한눈에 보기 어렵습니다.
 ### 의도
@@ -68,6 +71,10 @@ code:
   - 까닭: 맡긴 적이 없는 블록이 많아, 모두 적으면 노트를 읽기 어렵습니다. 버린 안은 모든 띠에 상태를 적는 것입니다.
   - 다시 볼 때: 사용자가 맡기지 않은 블록을 띠에서 가려내고 싶을 때.
   - 출처: 명세 123
+- **블록 하나를 맡기면 작업 하나와 새 대화 하나가 생긴다.** (2026-12-22)
+  - 까닭: 형식 2는 대화 하나에 작업 하나이고, 본체의 「작업 추가」와 같은 길을 씁니다. 버린 안은 블록 여럿을 한 작업에 모으는 것입니다.
+  - 다시 볼 때: 서로 기대는 블록을 한꺼번에 맡길 일이 잦을 때.
+  - 출처: 명세 123
 
 <!-- en -->
 - **It opens on the to-dos only.** A to-do is "Awaiting verdict", "Check again" or "Counterexample". The orange number in the left sidebar counts the same three. Set the status to "All" to see every block in the project.
@@ -77,13 +84,16 @@ code:
 - **The right rail button** sits below the divider under the core icons on project screens. Its orange number is the project's to-dos. The pane has two views.
   - List: the blocks of the open note, one per line, to-dos first. With no note open, it is the project's to-dos.
   - Details: the block's text, the claim and its evidence, tags, and the referenced blocks with their status. "Details" in a block's ⋯ menu opens it too. "Show in the note" goes to the block, and "Open in the task" goes to the claim's task.
+- **Hand over:** "Hand over" in the details creates one task and one new conversation. The block becomes claim C-01 of that task, and the block in the note gets a label. In the dialog, add a note and choose the agent and model. The conversation looks for a counterexample first and then reports evidence; a definition is checked on examples with known answers.
+  - The button is only on blocks never handed over or dropped, and on blocks whose task was closed with nowhere to continue. A claim of an open task continues by sending a comment.
+  - A project that has not turned on task format 2 shows the reason instead of the button.
 - **Verdict:** approve or send a comment on the claim card in the details. Pause and drop are in the card's ⋯. It is the same card as in the task document, so a verdict given in either place shows in both. Closed tasks, and projects that have not turned on task format 2, are read-only.
 - **The block's bar in a note** shows the status before the ⋯, and clicking it opens the details. An embedded block shows the status of the original. A "Not checked" block shows nothing.
 - **Status is not stored.** It is worked out on every read from the task claim that points to the block's label (`rw-claim`). When several claims point to it, the later claim of the later task counts.
   - With no claim the block is "Not checked"; with a claim that has no evidence yet, "Checking"; with evidence and no verdict, "Awaiting verdict"; with a negative result, "Counterexample".
   - After a verdict it is "Approved", "Needs changes" or "Paused", and an approved negative result is "Does not hold". When the claim or its evidence changes after approval, it is "Check again".
 - **Changed** is the later of the last commit that touched the block's lines and the claim's verdict or report. For lines not committed yet, it is when the file was edited.
-- **Not there yet:** handing a block to an agent, and the checked statement (the Lean sentence turned into math) with its code. So for now only blocks named by `block` in a task claim have a status other than "Not checked".
+- **Not there yet:** the checked statement (the Lean sentence turned into math) with its code.
 ### Purpose
 - Theorems and definitions are spread over many notes, so it is hard to see what has been checked and what is left.
 ### Intent
@@ -115,4 +125,8 @@ code:
 - **"Not checked" does not appear on the block's bar.** (2026-12-22)
   - Why: many blocks are never handed over, and marking them all makes a note hard to read. The rejected option was a status on every bar.
   - Revisit when: the user wants to pick out unchecked blocks from the bars.
+  - Source: spec 123
+- **Handing over one block creates one task and one new conversation.** (2026-12-22)
+  - Why: format 2 keeps one task per conversation, and it uses the same path as the core "Add task". The rejected option was gathering several blocks in one task.
+  - Revisit when: the user often hands over blocks that depend on each other together.
   - Source: spec 123

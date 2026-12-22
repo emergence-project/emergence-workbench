@@ -66,7 +66,7 @@ export { TASK_STATES } from './taskValidation.js'
 export const VERDICTS = C.VERDICTS
 export const AGENTS = ['claude-code', 'codex'] as const
 
-const TITLE_MAX = 80
+export const TITLE_MAX = 80
 
 const text = (v: unknown): string | undefined => {
   if (typeof v === 'string') return v.trim() || undefined

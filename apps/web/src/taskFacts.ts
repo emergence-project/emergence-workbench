@@ -1,3 +1,4 @@
+import { awaitsFirstReport } from '@rw/core'
 import type { Claim, ClaimEvidence, ClaimMarks, OpinionDelivery, RunRecord, TaskRuns, TaskStatus, TaskV2 } from '@rw/core/contract/tasks'
 import { eulReul, josa, t } from './i18n'
 
@@ -6,11 +7,12 @@ import { eulReul, josa, t } from './i18n'
  * 등급을 매기지 않는다: 실행 기록과 근거 칸에 적힌 것만 그 말 그대로 낸다. 모르는 것은 모른다고 적거나 빼고, 있는 것처럼 보이지 않는다.
  */
 
-/** 주장의 상태. sending = 의견을 모아 보내는 중(앱이 보내고 있으니 내 차례로 보이지 않는다) */
-export type ClaimState = 'recheck' | 'judge' | 'undelivered' | 'sending' | 'rereport' | 'approve' | 'discard' | 'pause'
+/** 주장의 상태. first = 블록을 맡겨 생긴 주장이 첫 보고를 기다린다 (에이전트 차례). sending = 의견을 모아 보내는 중(앱이 보내고 있으니 내 차례로 보이지 않는다) */
+export type ClaimState = 'recheck' | 'judge' | 'first' | 'undelivered' | 'sending' | 'rereport' | 'approve' | 'discard' | 'pause'
 
-export function claimState(c: Claim, marks?: ClaimMarks, delivery?: OpinionDelivery): ClaimState {
-  if (!c.verdict) return 'judge'
+/** resultAt = 그 작업의 마지막 보고 때 */
+export function claimState(c: Claim, resultAt: string | undefined, marks?: ClaimMarks, delivery?: OpinionDelivery): ClaimState {
+  if (!c.verdict) return awaitsFirstReport(c, resultAt) ? 'first' : 'judge'
   if (c.verdict === 'approve') return marks?.result === 'changed' ? 'recheck' : 'approve'
   if (c.verdict === 'send-back') return c.sentAt ? 'rereport' : delivery === 'waiting' ? 'sending' : 'undelivered'
   return c.verdict
@@ -22,6 +24,7 @@ type Dot = 'blocked' | 'in-progress' | 'solved' | 'stopped'
 export const CLAIM_STATE: Record<ClaimState, { name: string; dot?: Dot; line?: boolean }> = {
   recheck: { name: t('재확인 필요', 'Recheck needed'), dot: 'blocked' },
   judge: { name: t('판정 대기', 'Awaiting verdict'), dot: 'blocked' },
+  first: { name: t('첫 보고 대기', 'Awaiting first report'), dot: 'in-progress' },
   undelivered: { name: t('의견 전달 못 함', 'Comment not delivered'), dot: 'blocked' },
   sending: { name: t('의견 보내는 중', 'Sending comment'), dot: 'in-progress' },
   rereport: { name: t('재보고 대기', 'Awaiting new report'), dot: 'in-progress' },
@@ -164,9 +167,9 @@ export function markTexts(m: ClaimMarks | undefined): { changed: string[]; unabl
 }
 
 /** 「세 신호」의 수 (정보 칸): 그 종류의 근거가 있는 주장 수 · 판정 */
-export function claimSignals(claims: readonly Claim[], marks: readonly ClaimMarks[] | undefined) {
+export function claimSignals(claims: readonly Claim[], resultAt: string | undefined, marks: readonly ClaimMarks[] | undefined) {
   const has = (kind: ClaimEvidence['kind']) => claims.filter((c) => c.evidence.some((e) => e.kind === kind)).length
-  const states = claims.map((c) => claimState(c, marks?.find((m) => m.id === c.id)))
+  const states = claims.map((c) => claimState(c, resultAt, marks?.find((m) => m.id === c.id)))
   const n = (s: ClaimState) => states.filter((x) => x === s).length
   return { evidence: { run: has('run'), lit: has('lit'), reason: has('reason'), user: has('user') }, approve: n('approve') + n('recheck'), recheck: n('recheck'), judge: n('judge') }
 }
