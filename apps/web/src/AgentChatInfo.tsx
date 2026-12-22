@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { LIBRARY_RID } from '@rw/core'
+import { costOf, LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, DEBATE_RID, type Chat, type ChatItem } from './api'
 import { relativeTime } from './format'
 import { go } from './router'
@@ -24,7 +24,7 @@ import { paneTabIn, paneTabsFor } from './agentPaneTab'
 import { useRoom } from './CentralRoom'
 import { EFFORT_NAME, effortLabel } from './ChatComposer'
 import { SpendBar } from './ConsoleSpend'
-import { costOf, tokensName } from './agentTokens'
+import { tokensName } from './agentTokens'
 import { IconButton, TextButton } from './parts/Button'
 
 /**

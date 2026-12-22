@@ -65,6 +65,33 @@ describe('이번 달 추정 지출', () => {
     expect(JSON.parse(fs.readFileSync(path.join(tmp, 'agent-spend.json'), 'utf8')).sessions.fork1).toBe(30.5)
   })
 
+  // 12/16 피드백 「차례 끝」: 맥이 갑자기 꺼지면 Claude Code는 대화 기록에 마지막으로 적어 둔 옛 누적값에서 이어 간다.
+  // 줄어든 누적값을 /clear로 보고 옛 값 전체를 다시 더했다 (0초 · 토큰 0 차례가 $8.50)
+  it('앱이 다시 켜져 옛 누적값에서 이어 가면, 앞에서 센 몫을 다시 더하지 않고 그 뒤 늘어난 만큼만', () => {
+    mk()
+    const f = path.join(tmp, 'agent-spend.json')
+    setSpendFile(f)
+    const dir = path.join(tmp, 'acct')
+    const now = new Date(2026, 10, 30, 12)
+    noteClaudeSpend(dir, 's1', 8.5, now)
+    expect(noteClaudeSpend(dir, 's1', 13.5, now)).toBe(5)
+    setSpendFile(f)
+    expect(noteClaudeSpend(dir, 's1', 8.5, now, 's1')).toBe(0) // 다시 연 뒤 첫 결과: 쓴 것 없음
+    expect(noteClaudeSpend(dir, 's1', 12, now)).toBe(3.5)
+    expect(claudeSpend(dir, now).usd).toBe(17)
+    // 첫 결과에 그 차례의 몫이 섞여 와도: 이어 간 값(12)을 찾아 그 뒤만 더한다
+    noteClaudeSpend(dir, 's1', 15, now)
+    setSpendFile(f)
+    expect(noteClaudeSpend(dir, 's1', 12.75, now, 's1')).toBe(0.75)
+    // 되돌려 가른 세션도 앞 세션이 적어 둔 옛 값에서
+    expect(noteClaudeSpend(dir, 'fork1', 8.75, now, 's1')).toBe(0.25)
+    // 누적값의 이력이 없는 옛 기록은 어디서 이어 갔는지 모른다: 기준만 적고 더하지 않는다
+    fs.writeFileSync(f, JSON.stringify({ dirs: {}, sessions: { old: 13.5 } }))
+    setSpendFile(f)
+    expect(noteClaudeSpend(dir, 'old', 8.5, now, 'old')).toBe(0)
+    expect(noteClaudeSpend(dir, 'old', 9, now)).toBe(0.5)
+  })
+
   it('달이 바뀌면 0부터, 달을 넘긴 세션은 지난달 몫을 다시 더하지 않는다', () => {
     mk()
     const dir = path.join(tmp, 'acct')

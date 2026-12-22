@@ -236,7 +236,9 @@ export function useComposerAccount(settings: Settings, rid: string) {
   const follows = settings.accountBy !== 'pick'
   const name = nameOf(settings.account), roleName = ROLE[role]()[0]
   return {
-    name, follows, id: settings.account, accounts: book.accounts.filter((a) => a.login),
+    name, follows, id: settings.account, 
+    // 로그인이 만료된 계정도 지금 도는 계정이면 남긴다: 둘뿐일 때 메뉴가 사라져 다른 계정으로 바꾸지 못하지 않게
+    accounts: book.accounts.filter((a) => a.login || a.id === settings.account),
     /** 「설정을 따름」 줄 아래 흐린 글: 어느 종류의 설정이고 그 계정이 무엇인지 */
     kind: `${roleName} · ${nameOf(kindAccountOf(book, role, rid)) ?? ''}`,
     tip: name ? (follows ? t(` · 계정: ${name} (${roleName} 설정을 따름)`, ` · account: ${name} (follows the ${roleName} setting)`) : t(` · 계정: ${name} (이 대화에서 직접 고름)`, ` · account: ${name} (picked for this conversation)`)) : '',

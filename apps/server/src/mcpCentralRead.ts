@@ -3,6 +3,7 @@
 // 중앙 대화만 받는다(mcpChats.ts의 opts.central). chat_read와 chat_list all은 앱 고치기 · 피드백 대화도 받는다(12/2, registerChatReadTool). 프로젝트 대화는 같은 프로젝트의 대화만(명세 87, registerProjectChatTools). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다. 답의 열쇠 · 토큰 · 이메일은 가린다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
+import { costOf } from '@rw/core'
 import { ChatList, ChatOne, type Chat, type ChatItem, type ChatRow } from '@rw/core/contract/agentChats'
 import { CentralGh, CentralRepos, GH_READS, type RepoState } from '@rw/core/contract/centralRepos'
 import { AppServer } from '@rw/core/contract/app'
@@ -97,8 +98,12 @@ export function chatDigest(c: Chat, last: number, now = new Date()): string {
     const doing = c.todos.find((x) => x.state === 'in_progress')
     head.push(`todos ${c.todos.filter((x) => x.state === 'completed').length}/${c.todos.length} done${doing ? `; now: ${flat(doing.text, 120)}` : ''}`)
   }
-  const result = [...c.items].reverse().find((i): i is Extract<ChatItem, { kind: 'result' }> => i.kind === 'result')
-  if (result?.context) head.push(`context ${Math.round(result.context.used / 1000)}k / ${Math.round(result.context.window / 1000)}k tokens${result.cost !== undefined ? ` · cost so far $${result.cost.toFixed(2)}` : ''}`)
+  const results = c.items.filter((i): i is Extract<ChatItem, { kind: 'result' }> => i.kind === 'result')
+  const result = results.at(-1)
+  // 누적값(cost)은 다시 켜면 옛 값으로 돌아갈 수 있어 차례마다 쓴 값을 더한다. 기록이 길어 앞이 잘렸으면 남은 첫 차례 앞의 누적값부터
+  const [first] = results
+  const before = first?.cost !== undefined && first.spent !== undefined ? Math.max(0, first.cost - first.spent) : 0
+  if (result?.context) head.push(`context ${Math.round(result.context.used / 1000)}k / ${Math.round(result.context.window / 1000)}k tokens${result.cost !== undefined ? ` · cost so far $${(before + costOf(results)).toFixed(2)}` : ''}`)
   const jobs = (c.jobs ?? []).filter((j) => j.state === 'running' || j.state === 'waiting')
   if (jobs.length) head.push(`background: ${jobs.map((j) => `${j.kind} "${flat(j.title, 60)}" ${j.state}`).join('; ')}`)
   for (const a of c.items) {

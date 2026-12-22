@@ -31,12 +31,13 @@ import { claudeLimits, codexLimits, saveClaudeLimits, type Limits } from './agen
 import { claudeSpend } from './agentSpend.js'
 import { claudeEnv, claudeExecutable, setClaudeBaseDir } from './ask.js'
 import { stopChild } from './childStop.js'
+import { setLoginBook } from './claudeLogin.js'
 import { codexBin } from './codexCli.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
-/** type console = 콘솔 계정(API 사용량 청구), limit = 사용자가 적은 월 한도(달러, 콘솔 계정만) */
-interface SavedAccount { id: string; name: string; type?: 'console'; limit?: number }
+/** type console = 콘솔 계정(API 사용량 청구), limit = 사용자가 적은 월 한도(달러, 콘솔 계정만), expired = Claude 로그인이 만료됨 (12/22: 계정 폴더에 이메일이 남아 로그인된 것처럼 보인다) */
+interface SavedAccount { id: string; name: string; type?: 'console'; limit?: number; expired?: true }
 interface Saved { accounts: SavedAccount[]; roles: Partial<Record<AccountRole, string>>; base?: string }
 
 /** 로그인 명령에 쓸 claude: 이 컴퓨터에 깐 것, 없으면 Agent SDK에 든 것 */
@@ -132,7 +133,7 @@ export class ClaudeAccounts {
     this.kind = opts.kind ?? 'claude'
     this.spec = KINDS[this.kind]
     // 그 밖의 Claude 일(제목 짓기 · 묻기 등)도 기본 계정으로 (claudeEnv)
-    if (opts.global && this.kind === 'claude') setClaudeBaseDir(() => this.dirOf(this.read().base))
+    if (opts.global && this.kind === 'claude') { setClaudeBaseDir(() => this.dirOf(this.read().base)); setLoginBook(this) }
   }
 
   private get file() { return path.join(this.configDir, this.spec.file) }
@@ -145,7 +146,7 @@ export class ClaudeAccounts {
       if (typeof x.id !== 'string' || !/^a[0-9a-f]{6}$/.test(x.id) || typeof x.name !== 'string') return []
       const isConsole = x.type === 'console'
       const limit = isConsole && typeof x.limit === 'number' && Number.isFinite(x.limit) && x.limit > 0 ? x.limit : undefined
-      return [{ id: x.id, name: x.name, ...(isConsole && { type: 'console' as const }), ...(limit !== undefined && { limit }) }]
+      return [{ id: x.id, name: x.name, ...(isConsole && { type: 'console' as const }), ...(limit !== undefined && { limit }), ...(x.expired === true && { expired: true as const }) }]
     })
     const r = o.roles && typeof o.roles === 'object' ? Object.fromEntries(Object.entries(o.roles)) : {}
     const roles: Saved['roles'] = {}
@@ -164,6 +165,23 @@ export class ClaudeAccounts {
     if (!id || id === DEFAULT_ACCOUNT || !this.read().accounts.some((a) => a.id === id)) return undefined
     return path.join(this.configDir, this.spec.folder, id)
   }
+
+  /** 더한 계정의 만료 표시를 적거나 지운다. 바뀔 때만 파일을 쓴다. 기기 기본 로그인 · 모르는 폴더면 undefined */
+  private mark(dir: string | undefined, expired: boolean): string | undefined {
+    if (!dir) return undefined
+    const v = this.read()
+    const a = v.accounts.find((x) => path.resolve(this.configDir, this.spec.folder, x.id) === path.resolve(dir))
+    if (a && !!a.expired !== expired) {
+      if (expired) a.expired = true
+      else delete a.expired
+      this.save(v)
+    }
+    return a?.name
+  }
+  /** Claude가 로그인 만료로 답하지 못했다 (claudeLogin.ts): 그 줄에 「로그인」이 보이게 적고 계정 이름을 준다 */
+  expired(dir: string | undefined): string | undefined { return this.mark(dir, true) }
+  /** 그 계정으로 Claude가 답했다: 만료 표시를 지운다 */
+  works(dir: string | undefined): void { this.mark(dir, false) }
 
   /** 에이전트 프로세스에 더할 환경. 이 컴퓨터 계정이면 기본 계정이 다른 계정이어도 이 컴퓨터 폴더로 못 박는다 */
   env(id: string | undefined): Record<string, string> {
@@ -205,7 +223,7 @@ export class ClaudeAccounts {
       const isConsole = this.kind === 'claude' && (a.billing === 'console' || (saved?.type === 'console' && a.billing !== 'subscription'))
       const limits = a.email && !isConsole ? this.spec.limits(home) : undefined
       const spend = isConsole ? { ...claudeSpend(home), ...(saved?.limit !== undefined && { limit: saved.limit }) } : undefined
-      return { id, name, ...a, login: !!a.email, ...(saved?.type && { type: saved.type }), ...(limits && { limits }), ...(spend && { spend }), ...(s && { signing: { ...(s.url && { url: s.url }), ...(s.userCode && { userCode: s.userCode }), ...(s.error && { error: s.error }) } }) }
+      return { id, name, ...a, login: !!a.email && !saved?.expired, ...(saved?.type && { type: saved.type }), ...(limits && { limits }), ...(spend && { spend }), ...(s && { signing: { ...(s.url && { url: s.url }), ...(s.userCode && { userCode: s.userCode }), ...(s.error && { error: s.error }) } }) }
     }
     return {
       kind: this.kind,
@@ -331,7 +349,9 @@ export class ClaudeAccounts {
     proc.on('error', (e) => { s.error = e.message })
     proc.on('close', (code) => {
       if (this.signing.get(id) !== s) return
-      if (code === 0 || this.spec.read(this.home, dir).email) this.signing.delete(id)
+      if (code === 0) this.works(dir)
+      // 만료된 계정은 이메일이 남아 있어 그것으로는 로그인됐는지 모른다
+      if (code === 0 || (this.spec.read(this.home, dir).email && !this.read().accounts.find((a) => a.id === id)?.expired)) this.signing.delete(id)
       else s.error = plain(out).trim().split('\n').at(-1)?.slice(0, 300) || t('로그인하지 못했습니다', 'Sign-in failed')
     })
     // 10분 안에 끝나지 않으면 닫는다

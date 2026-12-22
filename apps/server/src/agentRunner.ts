@@ -31,6 +31,7 @@ import { Unread } from './agentInbox.js'
 import { noteClaudeLimit, usageLimits, type Limits } from './agentLimits.js'
 import { noteClaudeSpend } from './agentSpend.js'
 import { apiLimitNotice } from './agentApiLimit.js'
+import { isLoginExpired, loginNotice, loginWorks } from './claudeLogin.js'
 import { JobTracker } from './agentJobs.js'
 import { breakdownOf, contextUsageOf } from './agentContextUsage.js'
 import type { ContextBreakdown } from '@rw/core/contract/agentChats'
@@ -158,6 +159,9 @@ async function sideAnswer(o: OneShot): Promise<string> {
       if (r.subtype !== 'success' || r.is_error) throw new Error(r.errors?.join('\n') || r.result || r.subtype || 'failed')
       answer = r.result ?? ''
     }
+  } catch (e) {
+    const expired = loginNotice(e instanceof Error ? e.message : String(e), claudeEnv().CLAUDE_CONFIG_DIR)
+    throw expired ? new Error(expired) : e
   } finally { q.close() }
   return answer
 }
@@ -299,16 +303,24 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
       return ok
     }, unread: () => unread.left(), stopTask: (id) => q.stopTask(id) })
     let context = 0
+    // 이어 연 세션: 첫 결과의 비용만 그 세션의 앞 값에서 잇는다. 그 뒤에 줄면 /clear다 (agentSpend.ts)
+    let resumed = input.sessionId
+    // 로그인 만료를 이 에이전트의 결과로 이미 알렸다
+    let told = false
+    const loginDir = input.env?.CLAUDE_CONFIG_DIR ?? claudeEnv().CLAUDE_CONFIG_DIR
     // 사용자가 보낸 /context의 구조 값 (12/2): 차례 끝 물음이 안 되면 이것을 남긴다
     let slashContext: ContextBreakdown | undefined
     try {
       for await (const m of q) {
-        const msg = m as Parameters<typeof eventsOf>[0] & { message?: { usage?: Usage }; context_usage?: unknown }
+        const msg = m as Parameters<typeof eventsOf>[0] & { message?: { usage?: Usage }; context_usage?: unknown; error?: unknown }
         // 계정마다 한도 (11/20 시안 4절): 이 계정 폴더의 값으로 적어 둔다 (설정 › 에이전트 › 에이전트 계정과 기기관리)
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)
         // 콘솔 계정의 이번 달 추정 지출 (11/30): 이 계정 폴더의 값에 이 세션이 늘린 만큼 더한다 (agentSpend.ts)
         // 더한 몫은 차례 끝 기록에 spent로 남는다 (화면의 대화 비용 합 · 차례 툴팁). 이어 연 · 되돌려 가른 세션은 이어 연 세션의 값에서 센다
-        const spent = msg.type === 'result' ? noteClaudeSpend(input.env?.CLAUDE_CONFIG_DIR, msg.session_id, msg.total_cost_usd, new Date(), input.sessionId) : undefined
+        // 비정상 종료 · 시작 오류의 결과는 비용이 0으로 비어 올 수 있다(sdk.d.ts): 누적값으로 적으면 다음 결과가 전체를 다시 더한다
+        const zeroed = msg.type === 'result' && msg.total_cost_usd === 0 && (msg.is_error || msg.subtype !== 'success')
+        const spent = zeroed ? 0 : msg.type === 'result' ? noteClaudeSpend(input.env?.CLAUDE_CONFIG_DIR, msg.session_id, msg.total_cost_usd, new Date(), resumed) : undefined
+        if (spent !== undefined && !zeroed) resumed = undefined
         if (msg.type === 'assistant' && !msg.parent_tool_use_id) unread.read(msg.user_message_uuids ?? (msg.user_message_uuid ? [msg.user_message_uuid] : []))
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.message?.usage) context = inputOf(msg.message.usage) + (msg.message.usage.output_tokens ?? 0)
         // 일 목록 읽기에서 오류가 나도 차례는 이어 간다 (보여 주기만을 위한 것)
@@ -317,7 +329,12 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         for (const j of seen) yield { type: 'job', ...j }
         if (msg.type === 'assistant' && msg.context_usage) slashContext = breakdownOf(msg.context_usage, new Date().toISOString()) ?? slashContext
         for (const e of eventsOf(msg, context, input.compactWindow)) {
+          // 로그인 만료를 Claude Code가 답 글로도 넘긴 것: 바로 뒤의 실패 결과가 안내로 보이므로 원문은 보이지 않는다
+          if (e.type === 'text' && msg.error === 'authentication_failed' && isLoginExpired(e.text)) continue
           if (e.type !== 'result') { yield e; continue }
+          const expired = e.error && loginNotice(e.error, loginDir, true)
+          if (expired) { told = true; e.error = expired }
+          else if (e.ok) loginWorks(loginDir)
           // 항목별 몫 (12/2 「이 대화」 › 모델 · 컨텍스트): 입력이 닫히기 전에 한 번 묻는다. 안 되면 /context 값, 그것도 없으면 없이 (차례는 그대로 끝난다)
           const breakdown = e.ok ? (await contextUsageOf(q, new Date().toISOString())) ?? slashContext : undefined
           slashContext = undefined
@@ -326,6 +343,12 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         }
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.uuid) yield { type: 'mark', uuid: msg.uuid }
       }
+    } catch (e) {
+      // 로그인 만료: 실패 결과 뒤에 SDK가 같은 글을 다시 던진다. 이미 알렸으면 그대로 끝내고(앱의 비정상 종료가 아니다), 결과 없이 끝났으면 안내로 바꾼다
+      const raw = e instanceof Error ? e.message : String(e)
+      if (told && !input.signal.aborted) return
+      const expired = loginNotice(raw, loginDir, true)
+      throw expired ? new Error(expired) : e
     } finally {
       done()
       q.close()
