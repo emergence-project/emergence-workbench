@@ -336,7 +336,9 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
       if (autoNow(ctx).read) return { kind: 'allow' }
     }
     if (ok(abs)) return { kind: 'allow' }
-    return { kind: 'ask', summary: t(`등록한 폴더 밖 읽기: ${abs}`, `Read outside registered folders: ${abs}`), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`) }
+    // 앱 고치기 대화는 등록한 프로젝트도 묻고 읽는다: 막은 까닭은 작업 폴더 밖이라서다 (명세 125)
+    const summary = ctx.scope.kind === 'app' ? t(`이 대화의 작업 폴더 밖 읽기: ${abs}`, `Read outside this conversation's work folder: ${abs}`) : t(`등록한 폴더 밖 읽기: ${abs}`, `Read outside registered folders: ${abs}`)
+    return { kind: 'ask', summary, key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`) }
   }
   if (ctx.scope.kind === 'app') return judgeApp(ctx, tool, input)
   const boxed = tool === 'Bash' ? boxedBash(ctx, str(input.command)) : undefined; if (boxed) return boxed // 격리가 걸린 대화의 명령 (12/2)
