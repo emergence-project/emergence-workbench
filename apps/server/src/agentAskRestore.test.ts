@@ -167,10 +167,10 @@ describe('앱이 다시 켜져도 남는 허락 카드 (11/28)', () => {
 
   it('다시 시작이 기다릴 대화: 차례가 도는 대화와 뒤에서 계산이 도는 대화만 센다 (허락을 기다리는 대화는 빼고)', async () => {
     const { dir, r, chats } = await restartWithCard()
-    expect(chats.restartHolds()).toEqual({ running: 0, background: 0 })
+    expect(chats.restartHolds()).toEqual({ running: 0, background: 0, command: 0 })
     const c = chats.create({ rid: 'p', text: 'bash please' })
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('waiting'))
-    expect(chats.restartHolds()).toEqual({ running: 0, background: 0 })
+    expect(chats.restartHolds()).toEqual({ running: 0, background: 0, command: 0 })
     await shut(chats, dir, r)
   })
 })

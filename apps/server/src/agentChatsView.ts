@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import type { Chat, ChatRow, WorkState } from '@rw/core/contract/agentChats'
 import { accountEnv } from './claudeAccounts.js'
 import { inList } from './agentChatsList.js'
+import { interruptedCommands } from './agentInterrupted.js'
 import { LIVE, rowOf, wireOf } from './agentChatsBase.js'
 import { AgentChatsRun } from './agentChatsRun.js'
 
@@ -28,15 +29,16 @@ export abstract class AgentChatsView extends AgentChatsRun {
 
   /**
    * 다시 시작이 기다릴 대화 (11/28): running = 차례가 도는 대화, background = 차례는 끝났지만 뒤에서 명령(계산 등)이 도는 대화.
+   * command = running 가운데 지금 명령의 결과를 기다리는 대화: 다시 켜면 「끊긴 명령」이 될 것이 있는 대화다 (agentInterrupted.ts와 같은 판단).
    * 허락 · 계획 카드를 기다리는 대화는 세지 않는다: 다시 켜도 카드가 남고 답하면 이어 간다 (agentAskRestore.ts)
    */
-  restartHolds(): { running: number; background: number } {
-    let running = 0, background = 0
+  restartHolds(): { running: number; background: number; command: number } {
+    let running = 0, background = 0, command = 0
     for (const c of this.chats.values()) {
       // 뒤에서 명령이 도는 대화는 차례가 돌든 아니든 계산 쪽으로 센다 (11/29 검토): 차례로만 세면 상한 뒤 다시 시작해 그 계산이 끊긴다
       if (c.live && (c.tasks ?? 0) > 0) background++
-      else if (c.state === 'running') running++
+      else if (c.state === 'running') { running++; if (interruptedCommands(c.items).length) command++ }
     }
-    return { running, background }
+    return { running, background, command }
   }
 }

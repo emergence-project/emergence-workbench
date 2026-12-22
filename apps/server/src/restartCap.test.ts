@@ -63,6 +63,8 @@ function runnerOf(seen: string[], gate: Promise<void>): AgentRunner {
     if (input.prompt.includes('계산')) yield { type: 'tasks', count: 1 }
     // 「허락」이 든 지시는 명령을 돌려도 되는지 묻는다
     if (input.prompt.includes('허락')) await input.canUseTool('Bash', { command: 'python x.py' })
+    // 「시험」이 든 지시는 차례 안에서 명령을 돌리고 결과를 기다린다. 결과가 온 뒤에도 차례는 이어진다
+    if (input.prompt.includes('시험')) { yield { type: 'tool', tool: 'Bash', input: { command: 'pnpm test' }, id: 'test' }; await gate; yield { type: 'toolDone', id: 'test' }; await new Promise((r) => input.signal.addEventListener('abort', r)) }
     if (input.prompt.includes('오래')) await gate
     if (input.prompt.includes('계산')) yield { type: 'tasks', count: 0 }
     yield { type: 'result', ok: true }
@@ -329,6 +331,33 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
       release()
     } finally { vi.useRealTimers(); await app.close() }
   }, 30_000)
+
+  // 12/22: 20분이 되는 순간 도는 시험이 한가운데서 끊겨, 다시 켜진 뒤 처음부터 다시 돌렸다
+  it('20분이 되었을 때 차례 안에서 명령이 도는 중이면 그 명령이 끝난 뒤에 다시 시작한다. 그동안 저절로 여는 차례는 계속 줄을 선다', async () => {
+    const repo = preparedRepo()
+    const calls: string[] = [], seen: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const app = buildApp({ configDir: path.join(tmp, 'config'), appRepo: { ...repo, steps: stepsOf(calls) }, agentApp: sampleAppWork(path.join(tmp, 'wt')), agentRunner: runnerOf(seen, gate) })
+    try {
+      await openCentral(app)
+      const id = await newChat(app, '시험을 돌려')
+      const step = async () => (await chatOf(app, id)).items.find((x: { kind: string }) => x.kind === 'step')
+      await until(async () => expect(await step()).toMatchObject({ summary: 'pnpm test', done: false }))
+      vi.useFakeTimers({ toFake: ['setInterval'] })
+      expect((await app.inject({ method: 'POST', url: '/api/app/restart' })).statusCode).toBe(409)
+      const auto = await autoChat(app, '기다리는 중에 중앙이 연 대화')
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + RESTART_HOLD_MS + 1000)
+      // 판단은 git 상태를 읽은 뒤라 한 박자 늦다: 끝날 때까지 기다린 뒤에 본다
+      for (let i = 0; i < 3; i++) { await vi.advanceTimersByTimeAsync(10_000); await new Promise((r) => setTimeout(r, 700)) }
+      expect(calls).toEqual([])
+      expect((await chatOf(app, auto)).state).toBe('queued')
+      release()
+      await until(async () => expect(await step()).toMatchObject({ done: true }))
+      await vi.advanceTimersByTimeAsync(10_000)
+      await until(() => expect(calls).toEqual(['restart']))
+    } finally { vi.restoreAllMocks(); vi.useRealTimers(); await app.close() }
+  }, 40_000)
 
   // 11/29 검토: 차례가 도는 중이면서 뒤에서 계산도 도는 대화가 차례로만 세어져 상한 뒤 끊겼다
   it('뒤에서 계산이 도는 대화는 차례가 돌든 아니든 상한 뒤에도 기다린다. 상한이 지나 계산만 기다리는 동안에는 새 차례를 줄 세우지 않는다', async () => {
