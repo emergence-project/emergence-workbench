@@ -14,6 +14,8 @@ summary:
   en: A turn's answer is gathered in one card, and the thinking and tool steps fold into one line. Math, tables, quotes, headings and code are drawn, and conversation ids, feedback keys, pull request numbers and repository paths become links marked with where they go.
 code:
   - apps/web/src/AgentChatItems.tsx
+  - apps/web/src/AgentAskCards.tsx
+  - apps/web/src/AgentAskFrame.tsx
   - apps/web/src/AgentAnswer.tsx
   - apps/web/src/AppLinkText.tsx
   - apps/web/src/appLinks.ts

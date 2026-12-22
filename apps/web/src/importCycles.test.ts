@@ -73,7 +73,7 @@ describe('화면 모듈의 불러오기', () => {
     const graph = webGraph()
     expect(graph.size).toBeGreaterThan(300) // 파일을 못 찾아 그냥 통과하지 않게
     expect(cycles(graph)).toEqual([])
-  })
+  }, 30_000) // 화면 파일을 모두 읽는다: 컴퓨터가 바쁘면 5초를 넘는다
 
   it('물린 묶음을 찾고, 타입만 가져온 것은 세지 않는다', () => {
     expect(cycles(new Map([['a', ['b']], ['b', ['c']], ['c', ['b']], ['d', ['a']]]))).toEqual([['b', 'c']])
