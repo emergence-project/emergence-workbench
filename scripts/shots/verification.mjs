@@ -36,6 +36,7 @@ const NOTE = `# Colorings of small planar graphs
 `
 const claim = (n, block, statement, more) => `  - { id: C-0${n}, block: ${block}, statement: "${statement}", ${more} }\n`
 const run = 'evidence: [{ kind: run, ref: R1 }]'
+const ran = (...ids) => `evidence: [${ids.map((id) => `{ kind: run, ref: ${id} }`).join(', ')}]`
 const TASK = `---
 format: 2
 title: Check the coloring lemmas
@@ -44,7 +45,7 @@ created: 2026-10-08
 plan-by: user
 result-at: "2026-10-09 10:20"
 claims:
-${claim(1, 'a1b2c', 'Five colors suffice for every finite planar graph', run)}${claim(2, 'b2c3d', 'A planar graph has a vertex of degree at most 5', `${run}, verdict: approve, judged-at: "2026-10-09 11:00", mark: { version: 1, at: "2026-10-09 11:00", items: [{ kind: statement, hash: "${'0'.repeat(64)}" }], more: [] }`)}${claim(3, 'c3d4e', 'Two chains that share a color can be swapped at the same time', `${run}, negative: true`)}${claim(4, 'd4e5f', 'Odd wheels need four colors', 'evidence: []')}---
+${claim(1, 'a1b2c', 'Five colors suffice for every finite planar graph', ran('R1', 'R2'))}${claim(2, 'b2c3d', 'A planar graph has a vertex of degree at most 5', `${run}, verdict: approve, judged-at: "2026-10-09 11:00", mark: { version: 1, at: "2026-10-09 11:00", items: [{ kind: statement, hash: "${'0'.repeat(64)}" }], more: [] }`)}${claim(3, 'c3d4e', 'Two chains that share a color can be swapped at the same time', `${ran('R3')}, negative: true`)}${claim(4, 'd4e5f', 'Odd wheels need four colors', 'evidence: []')}---
 
 ## 1. 목표 · 끝낼 조건 · 계획
 
@@ -59,7 +60,10 @@ Check the lemmas of the coloring note by computation.
 ## 5. 사용자 의견
 `
 
-const RUN = `${JSON.stringify({ format: 1, id: 'R1', at: '2026-10-09T01:10:00.000Z', agent: 'claude-code', requestId: 'shots-r1', kind: 'calc', cmd: 'python check_colorings.py --max-vertices 9', result: 'No counterexample among planar graphs with up to 9 vertices', env: { host: 'sample', locks: [] } })}\n`
+const runLine = (id, cmd, result, finding) => `${JSON.stringify({ format: 1, id, at: '2026-10-09T01:10:00.000Z', agent: 'claude-code', requestId: `shots-${id}`, kind: 'calc', cmd, result, env: { host: 'sample', locks: [] }, finding })}\n`
+const RUN = runLine('R1', 'python check_colorings.py --max-vertices 9', 'No counterexample among planar graphs with up to 9 vertices', { method: 'numeric', result: 'none-found', coverage: 'sample', range: '2,000 random planar graphs, up to 9 vertices', tool: 'NetworkX' })
+  + runLine('R2', 'python average_degree.py', '6 - 12/v is below 6', { method: 'symbolic', result: 'holds', assumes: ['v >= 3'], tool: 'SymPy' })
+  + runLine('R3', 'python kempe_swap.py', 'The second swap breaks the coloring', { method: 'numeric', result: 'counterexample', at: 'the Errera graph, 17 vertices', tool: 'exact search' })
 
 export async function seedVerification(base, repo) {
   const put = (rel, text) => { const f = path.join(repo, 'workbench', rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text) }

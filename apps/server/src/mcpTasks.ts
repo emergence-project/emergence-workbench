@@ -180,6 +180,7 @@ export function registerTaskTools(server: McpServer, o: {
       + 'The server fills the run id (R1…), time, agent, conversation, commit and dirty (uncommitted code), the environment (OS, lock files) and the version or sha of each out. '
       + 'requestId is required: make one id per run (e.g. a UUID) and reuse it when you retry the same call; the same id with the same content returns the first run id, and with different content is refused. '
       + 'A wrong run is never erased: record the corrected run with supersedes. checks marks a re-run of another run ({ taskId, runId, result: match | mismatch | unable | no-criterion, criterion, diff }) and then taskId is required: match and mismatch need criterion (the comparison you used); a re-run with no criterion to compare by is no-criterion and needs diff. '
+      + 'finding says what a calculation means for the claim, when it tests one: numeric none-found (needs coverage sample | whole and range) or counterexample (needs at); symbolic holds (needs assumes, [] if none), differs (needs at: a value where the sides differ) or undecided (the tool could not decide; a failed simplification is this, not differs). whole only when nothing in the range is left out: interval arithmetic, or every case checked exactly. None of these is a proof. '
       + 'kind says what the run is: calc (default), formal (a formal check) or build. The model is filled by the app; do not pass it. '
       + 'Inside the app omit taskId to use this conversation\'s task (created if missing: pass title, and slug when the title is Korean). Accepted on a task the user closed. Literature searches are not runs: write them in section 3.',
     inputSchema: z.object({
@@ -198,6 +199,7 @@ export function registerTaskTools(server: McpServer, o: {
       compare: z.union([z.object({ rtol: z.number().optional(), atol: z.number().optional() }).strict(), z.string()]).optional().describe('How a re-run of this run should be compared'),
       supersedes: z.string().optional().describe('Run id this run corrects'),
       lean: z.string().optional().describe('Output of a formal check (#check, #print axioms)'),
+      finding: C.RunFinding.optional().describe('What a numeric or symbolic calculation found about the claim. tool = method and program, e.g. "NumPy, random states", "interval arithmetic (Arb)", "SymPy"'),
     }).strict(),
     annotations: appends,
   }, async ({ project: rid, ...body }) => {
