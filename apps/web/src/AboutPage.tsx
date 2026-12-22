@@ -11,6 +11,7 @@ import type { AboutCheck, AboutChecks, RulesView } from './api'
 import { Tag } from './parts/Tag'
 import { askPart, needsUser, useRuleAsks } from './ResearchTables'
 import { queryClient, qk } from './queries'
+import { countBadge } from './format'
 import { t } from './i18n'
 import { oneOf, store } from './store'
 import { go, href, type Route } from './router'
@@ -301,30 +302,29 @@ const sectionChecks = (x: AboutPart, c: AboutChecks): SectionCheck[] => c.enable
 /** 쪽에서 확인 전인 절 수 (왼쪽 목록의 점과 머리줄의 합, 레일 소개 버튼의 수) */
 const uncheckedCount = (x: AboutPart, c: AboutChecks) => sectionChecks(x, c).filter((s) => s.state === 'unchecked').length
 
-/** 레일의 소개 버튼에 붙는 수: 확인 전인 절 (10/4 15:37 피드백 "피드백과 마찬가지로 알림을") */
 /** 띠의 소개 버튼: 확인할 곳이 있으면 그 첫 쪽으로 연다 (10/8 11:36 "알림이 가리키는 곳으로") */
 export function aboutRailRoute(): Route {
   const c = queryClient.getQueryData<AboutChecks>(qk.aboutChecks)
-  const part = c && ABOUT_PARTS.find((x) => uncheckedCount(x, c) > 0)
-  if (part) return { page: 'about', part: part.id }
-  // 확인할 절이 없으면 결정을 기다리는 규칙 · 실험으로 (소개 › 실험)
+  // 레일의 수와 같은 차례: 결정을 기다리는 규칙 · 실험(주황, 소개 › 실험)이 먼저, 없으면 확인 전인 절(옅은 수)
   const ask = queryClient.getQueryData<RulesView>(qk.rules)?.rows.find(needsUser)
-  return ask ? { page: 'about', part: askPart(ask) } : { page: 'about' }
+  if (ask) return { page: 'about', part: askPart(ask) }
+  const part = c && ABOUT_PARTS.find((x) => uncheckedCount(x, c) > 0)
+  return part ? { page: 'about', part: part.id } : { page: 'about' }
 }
 
-/** 소개에서 확인 전인 절 수 (레일의 수 · 알림 종) */
-export function useAboutUncheckedCount(): number {
+/** 소개에서 확인 전인 절 수 (레일의 옅은 수. 알림 종의 답할 것에는 넣지 않는다, 12/22) */
+function useAboutUncheckedCount(): number {
   const checks = useAboutChecks()
   return ABOUT_PARTS.reduce((sum, x) => sum + uncheckedCount(x, checks), 0)
 }
-/** 레일의 수: 확인 전인 절 + 결정을 기다리는 규칙 · 실험 (종의 수와 같게) */
+/** 레일의 수: 결정을 기다리는 규칙 · 실험은 주황(종의 수와 같게). 없으면 확인 전인 절을 옅은 수로: 앱을 익히는 확인이라 연구의 차례와 섞지 않는다 (12/22) */
 export function AboutRailCount() {
   const sections = useAboutUncheckedCount()
   const asks = useRuleAsks().length
-  const n = sections + asks
+  const n = asks || sections
   if (!n) return null
   const title = [sections && t(`소개에서 확인 전인 절 ${sections}`, `About sections not reviewed: ${sections}`), asks && t(`결정을 기다리는 규칙 · 실험 ${asks}`, `Rules or experiments awaiting a decision: ${asks}`)].filter(Boolean).join(' · ')
-  return <span className="rail-count" data-ui="확인할 곳 수" title={title}>{n}</span>
+  return <span {...countBadge(n, !asks)} data-ui="확인할 곳 수" title={title} />
 }
 
 /** 기본정보 · 이력 · 수정 가운데 고른 보기 (기본은 기본정보, 11/30). 「확인 전 ›」 등이 켠 이력은 적지 않는다: 다음에 열면 고른 보기로.

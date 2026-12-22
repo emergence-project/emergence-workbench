@@ -3,6 +3,7 @@ import { LIBRARY_RID, taskTurn } from '@rw/core'
 import { api, commentsApi, tasksApi, type FeedbackItem, type ResearchListItem, type Task } from '../api'
 import { userTurn } from '../feedbackBuckets'
 import { t } from '../i18n'
+import { needCount, useNotices, type Notice } from '../NoticeBell'
 import { qk } from '../queries'
 import { judgeOrder } from '../taskView'
 import { userTurnRecords, type FlatRecord } from '../workRecords'
@@ -12,6 +13,7 @@ import { userTurnRecords, type FlatRecord } from '../workRecords'
  * 모든 프로젝트에서 나를 기다리는 것을 한 목록으로. 계산은 맥 화면과 같다 —
  * 피드백은 피드백 화면의 "확인 필요"(userTurn), 기록은 기록 화면 맨 위의 내가 답할 것(userTurnRecords), 맡긴 일은 판단 카드(judgeOrder),
  * 수정 검토는 홈 카드의 수(research-issues edits), 흐름은 결정을 기다리는 방향 보고의 수(research-issues problems, 레일 · 사이드바 기록 줄이 세는 것).
+ * 무엇이 내 차례인지는 알림 종의 「답할 것」이 정한다 (12/22, NoticeBell.tsx useNotices): 수(count)는 종의 수 그대로이고, 폰에 카드가 따로 없는 답할 것(대화 · 점검 · 저장소 …)은 notice로 온다.
  */
 export type TurnItem =
   | { kind: 'feedback'; key: string; at: string; item: FeedbackItem; turn: 'answer' | 'confirm' }
@@ -21,15 +23,27 @@ export type TurnItem =
   | { kind: 'task'; key: string; at: string; rid: string; project: string; task: Task }
   | { kind: 'flow'; key: string; at: string; rid: string; project: string; n: number }
   | { kind: 'edits'; key: string; at: string; rid: string; project: string; n: number }
+  /** 위에 카드가 없는 답할 것: 알림 종의 줄 그대로. 누르면 그 화면으로 간다 */
+  | { kind: 'notice'; key: string; at: string; notice: Notice }
 
-/** 확인만 (11/23 결정 필요 · 확인만): 반영이 끝난 피드백과 종결 조건을 통과한 맡긴 일. 탭 수 · 알림에 넣지 않는다 */
+/** 확인만 (11/23 결정 필요 · 확인만): 반영이 끝난 피드백과 끝낼 조건을 통과한 맡긴 일. 탭 수 · 알림에 넣지 않는다 */
 export const isConfirm = (x: TurnItem) => (x.kind === 'feedback' && x.turn === 'confirm') || (x.kind === 'task' && taskTurn(x.task) === 'confirm')
 
-export const TURN_GROUPS = ['feedback', 'record', 'task', 'flow', 'edits', 'library'] as const satisfies TurnItem['kind'][]
+export const TURN_GROUPS = ['feedback', 'record', 'task', 'flow', 'edits', 'library', 'notice'] as const satisfies TurnItem['kind'][]
 
-export function useTurns(): { items: TurnItem[]; loading: boolean; projects: ResearchListItem[]; failed: string[] } {
+/** 이 화면이 제 자료로 카드를 그리는 답할 것 (알림 열쇠의 앞머리, noticesOf). 나머지 답할 것은 알림 줄 그대로 보인다 */
+const OWN_CARD = /^(record|task|edit|flow|feedback):/
+export const noticeTurns = (notices: Notice[]): TurnItem[] =>
+  notices.filter((n) => n.need && !OWN_CARD.test(n.key)).map((n) => ({ kind: 'notice', key: n.key, at: n.at ?? '', notice: n }))
+/** 카드들이 뜻하는 답할 것의 수: 확인만은 빼고, 한 장이 여럿이면 그 수만큼 (종의 needCount와 같다) */
+export const turnSum = (items: TurnItem[]): number =>
+  items.reduce((sum, x) => sum + (isConfirm(x) ? 0 : x.kind === 'notice' ? x.notice.n ?? 1 : x.kind === 'flow' || x.kind === 'edits' ? x.n : 1), 0)
+
+export function useTurns(): { items: TurnItem[]; /** 답할 것의 수: 알림 종의 수와 같은 셈 */ count: number; loading: boolean; projects: ResearchListItem[]; failed: string[] } {
   const list = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() })
-  const projects = (list.data?.researches ?? []).filter((r) => r.available && r.state === 'active')
+  // 멈춘 · 끝난 프로젝트의 차례도 알림 종이 세므로 여기서도 보인다 (12/22)
+  const projects = (list.data?.researches ?? []).filter((r) => r.available)
+  const { notices } = useNotices()
   const feedback = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll() })
   // 수정 검토 · 흐름 결정의 수: 레일 · 홈과 같은 자료 (useProjectIssues)
   const issues = useQuery({ queryKey: qk.researchIssues, queryFn: () => api.researchIssues(), enabled: projects.length > 0 })
@@ -54,6 +68,7 @@ export function useTurns(): { items: TurnItem[]; loading: boolean; projects: Res
   })
   const libraryName = t('지식 라이브러리', 'Knowledge library')
   for (const rec of userTurnRecords(library.data?.files ?? [])) items.push({ kind: 'library', key: `lib:${rec.file.target}:${rec.entry.id}`, at: rec.entry.id, rid: LIBRARY_RID, project: libraryName, rec })
+  items.push(...noticeTurns(notices))
   const loading = list.isPending || feedback.isPending || records.some((q) => q.isPending) || tasks.some((q) => q.isPending)
   // 받지 못한 것: 그 묶음이 없는 것으로 보이지 않게 이름을 돌려준다 (11/27: 피드백을 못 읽으면 피드백 답 묶음이 말없이 빠졌다)
   const failed = [
@@ -64,5 +79,5 @@ export function useTurns(): { items: TurnItem[]; loading: boolean; projects: Res
     issues.isError && t('수정 검토 · 흐름', 'edit reviews and flows'),
     library.isError && t('지식 라이브러리 기록', 'knowledge library records'),
   ].filter((x): x is string => !!x)
-  return { items, loading, projects, failed }
+  return { items, count: needCount(notices), loading, projects, failed }
 }

@@ -3,6 +3,10 @@ import type { ProjectColor } from '@rw/core/contract/research'
 import { t } from './i18n'
 
 
+/** 수 알약(.rail-count)의 글자와 클래스: 99가 넘으면 「99+」. 레일에서 세 글자는 오른쪽 끝에 맞춰(is-wide) 띠 밖으로 잘리지 않게 한다 (12/22, 소개의 195). 정확한 수는 말풍선에 적는다 */
+export const countBadge = (n: number, pale = false): { className: string; children: string } =>
+  ({ className: `rail-count${pale ? ' pale' : ''}${n > 99 ? ' is-wide' : ''}`, children: n > 99 ? '99+' : String(n) })
+
 export function statusOf(s: string | undefined): BlockStatus {
   return isBlockStatus(s) ? s : 'in-progress'
 }

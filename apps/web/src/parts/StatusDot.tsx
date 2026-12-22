@@ -6,7 +6,7 @@ import { PROOF_TEXT } from '../notes'
  * 상태 표시: 색 점 하나 (10/4 대화 "기호 말고 색으로"). 폐기는 속이 빈 고리라 색을 못 가려도 구별된다.
  * 자리가 있으면 옆에 이름(진행·멈춤·해결·폐기)을 함께 쓰고, 점만 둘 때도 title로 이름이 뜬다.
  */
-export function StatusDot({ s, label, name: as }: { s: BlockStatus; label?: boolean; /** 색은 s를 쓰고 이름만 다르게 (맡긴 일의 "판단 대기"는 멈춤과 같은 주황이지만 이름은 판단 대기) */ name?: string }) {
+export function StatusDot({ s, label, name: as }: { s: BlockStatus; label?: boolean; /** 색은 s를 쓰고 이름만 다르게 (맡긴 일의 "판정 대기"는 멈춤과 같은 주황이지만 이름은 판정 대기) */ name?: string }) {
   const name = as ?? statusLabel(s)
   return <>
     <span className={`g ${s}`} role="img" aria-label={name} title={name} />

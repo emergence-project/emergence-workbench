@@ -14,10 +14,12 @@ import { feedbackKindName, REPLY } from '../feedbackTags'
 import { go, type Route } from '../router'
 import { agentName, TASK_STATE_LABEL, taskLine } from '../taskView'
 import { AgentTag } from '../parts/NameTag'
+import { NoticePlace, noticeKindName, type Notice } from '../NoticeBell'
 import { recordLine } from '../workRecords'
 import { SendBackRow, sendJudgment, TaskCard } from '../WorkTasks'
 import { qk } from '../queries'
 import { ApproveConfirmAll, approveEach } from '../TurnGroup'
+import { TurnsMemo } from './PhoneMemo'
 import { Sheet } from './Sheet'
 import { isConfirm, TURN_GROUPS, useTurns, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
@@ -31,7 +33,8 @@ import { Banner } from '../parts/Banner'
  * 글이 필요한 답(질문 · 반려)과 기록 · 맡긴 일은 카드를 눌러 아래에서 올라오는 시트에서 한다. 시트 안은 맥 화면과 같은 부품이다.
  */
 export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
-  const { items, loading, failed } = useTurns()
+  const { items, count, loading, failed } = useTurns()
+  const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
   const [open, setOpen] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   // 카드에서 바로 보낸 답: 끝날 때까지 그 카드의 단추를 꺼서 두 번 보내지 않게 (맥 피드백 화면의 busy와 같다)
@@ -50,14 +53,14 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
   return (
     <main className="stage full ph-turns" data-ui="내 차례">
       <h1 className="sr-only">{t('내 차례', 'Your turn')}</h1>
-      {/* 수 줄 (11/30): 왼쪽 수, 오른쪽 끝 「확인만 모두 승인」(맥 목록 둘째 줄의 행동과 같다) */}
-      {items.length > 0 && <div className="ph-head"><span className="muted">{confirm.length ? t(`결정 ${decide.length} · 확인 ${confirm.length}`, `Decide ${decide.length} · Confirm ${confirm.length}`) : t(`${items.length}개`, `${items.length}`)}</span>
-        <span className="sp" /><ApproveConfirmAll count={confirm.length} onApprove={async () => { await approveEach(confirm, approve); onSaved(t('모두 승인했습니다', 'Approved all')) }} /></div>}
+      {/* 수 줄 (11/30): 왼쪽 수, 오른쪽 끝 「확인만 모두 승인」(맥 목록 둘째 줄의 행동과 같다)과 ＋ 메모 */}
+      <div className="ph-head">{items.length > 0 && <span className="muted">{confirm.length ? t(`결정 ${count} · 확인 ${confirm.length}`, `Decide ${count} · Confirm ${confirm.length}`) : t(`${count}개`, `${count}`)}</span>}
+        <span className="sp" /><ApproveConfirmAll count={confirm.length} onApprove={async () => { await approveEach(confirm, approve); onSaved(t('모두 승인했습니다', 'Approved all')) }} /><TurnsMemo /></div>
       {error && <Banner danger>{error}</Banner>}
       {failed.length > 0 && <Banner danger>{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</Banner>}
       {/* 묶음 머리 없이 한 목록 (11/30 사용자 결정, 맥과 같다. 11/23~11/29는 결정 필요 · 확인만 두 머리, 그 전에는 종류마다 머리 셋): 결정 필요 카드가 종류 차례로, 그 아래 확인만 줄 */}
       {items.length > 0 && <section className="ph-group" data-ui="내 차례 묶음">
-        {TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g)).map((x) => <TurnCard key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />)}
+        {TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g)).map((x) => x.kind === 'notice' ? <NoticeCard key={x.key} notice={x.notice} projects={projects} /> : <TurnCard key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />)}
         {confirm.map((x) => <ConfirmLine key={x.key} x={x} onOpen={() => setOpen(x.key)} busy={busy === x.key} onApprove={() => act(x.key, () => approve(x))} />)}
       </section>}
       {!items.length && <Empty className="ph-empty">{loading ? t('불러오는 중…', 'Loading…') : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 지시의 결과, 흐름의 방향 보고가 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, instruction results and flow direction reports show up here.')}</Empty>}
@@ -97,7 +100,7 @@ const opens = (open: () => void) => ({
  * 하단줄 쓴 이 · 시각 · 곳. 폰은 판단 단추를 상단줄 아이콘 대신 하단줄 아래 전체 폭 줄에(누르기 쉽게, 시안 6절 「폰」), 채우지 않은 모양으로.
  * 글이 필요한 답은 시트에서. 피드백의 결정을 묻는 답: 질문(시트) · 중단 · 진행, 지시: 의견 보내기(카드 안 입력란) · 승인 (12/1 사용자 답)
  */
-function TurnCard({ x, onOpen, busy, act, onSaved }: { x: TurnItem; onOpen(): void; busy: boolean; act(send: () => Promise<unknown>): void; onSaved(m: string): void }) {
+function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { kind: 'notice' }>; onOpen(): void; busy: boolean; act(send: () => Promise<unknown>): void; onSaved(m: string): void }) {
   const client = useQueryClient()
   // 지시의 의견 보내기: 카드 안 한 줄 입력란 (시트의 지시 카드와 같은 부품 · 같은 판단 보내기)
   const [sendBack, setSendBack] = useState(false)
@@ -159,6 +162,17 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: TurnItem; onOpen(): vo
       <div className="kcard-bot">{bottom}</div>
       {buttons && <div className={`ph-btns${sendBack ? ' is-form' : ''}`}>{buttons}</div>}
     </article>
+  )
+}
+
+/** 폰에 카드가 따로 없는 답할 것 (12/22): 알림 종의 줄을 같은 카드 틀로. 누르면 처리하는 화면으로 간다 */
+function NoticeCard({ notice, projects }: { notice: Notice; projects?: { id: string; title: string }[] }) {
+  return (
+    <Card link className="ph-card" data-ui="내 차례 카드" {...opens(() => notice.open?.())}
+      top={<><CardTurn /><CardLabel>{noticeKindName(notice)}</CardLabel></>}
+      bottom={notice.place && <NoticePlace id={notice.place} projects={projects} />}>
+      <div className="kcard-title">{notice.text}</div>
+    </Card>
   )
 }
 

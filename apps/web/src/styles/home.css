@@ -15,12 +15,12 @@
 .week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .week-day { border-left: 1px solid var(--line); min-height: 200px; display: flex; flex-direction: column; min-width: 0; }
 .week-day:first-child { border-left: 0; }
-.week-dh { display: flex; align-items: baseline; gap: 6px; padding: 7px 10px; background: var(--bg-sunken); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
+.week-dh { display: flex; align-items: baseline; gap: 6px; padding: var(--sp-2) 10px; background: var(--bg-sunken); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
 .week-dh b { font-size: var(--fs-sm); color: var(--text); }
 .week-day.is-today .week-dh { background: var(--focus); border-bottom-color: var(--focus-line); }
 .week-day.future .week-dh b { color: var(--text-2); }
 .week-db { padding: var(--sp-2); display: flex; flex-direction: column; gap: 6px; }
-.week-chip { --rc: var(--s-progress); display: flex; flex-direction: column; gap: 1px; text-align: left; border-left: 3px solid var(--rc); padding: 2px 0 2px 7px; border-radius: 2px; min-width: 0; }
+.week-chip { --rc: var(--s-progress); display: flex; flex-direction: column; gap: 1px; text-align: left; border-left: 3px solid var(--rc); padding: 2px 0 2px var(--sp-2); border-radius: 2px; min-width: 0; }
 .week-chip:hover { background: var(--bg-hover); }
 .week-chip.c1 { --rc: var(--proj-1); } .week-chip.c2 { --rc: var(--proj-2); } .week-chip.c3 { --rc: var(--proj-3); } .week-chip.c4 { --rc: var(--proj-4); } .week-chip.c5 { --rc: var(--proj-5); }
 .week-rt { font-size: var(--fs-2xs); font-weight: var(--fw-strong); color: var(--text-2); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
@@ -71,7 +71,7 @@ button.week-dh { width: 100%; text-align: left; }
 .hp-row:first-child { border-top: 0; }
 .hp-row:not(.hp-th):not(.off):hover { background: var(--bg-hover); }
 .hp-row.off { cursor: default; opacity: .7; }
-.hp-th { cursor: default; background: var(--bg-sunken); font-size: var(--fs-xs); color: var(--text-3); padding-top: 7px; padding-bottom: 7px; }
+.hp-th { cursor: default; background: var(--bg-sunken); font-size: var(--fs-xs); color: var(--text-3); padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
 .hp-th > :first-child { text-align: center; }
 .hp-mark { display: flex; justify-content: center; }
 /* 머리 글자 네모(40px)가 두 줄을 차지하고, 이름 · 설명은 그 오른쪽 (10/7 작업 탭 시안 "홈") */

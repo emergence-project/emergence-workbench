@@ -1,7 +1,7 @@
 /* 팝업 메뉴 (공용 부품, 디자인 문서 3절 「팝업 메뉴」, 12/2 피드백 시안): MoreMenu의 pop 모양.
    둥근 카드(--r-lg) · 옅은 그림자 · 넉넉한 줄 · 오른쪽 회색 수 · 체크는 네모, 하나 고르기는 동그라미. 자리 · 열기는 MoreMenu(.more-menu-pop)가 정한다 */
 .menu.pop-menu { min-width: 210px; padding: 6px; border-color: var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
-.pop-menu button { gap: 10px; padding: 7px 10px; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text); }
+.pop-menu button { gap: 10px; padding: var(--sp-2) 10px; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text); }
 .pop-menu button.on { background: var(--bg-sunken); font-weight: var(--fw-normal); }
 .pop-menu button.on:hover { background: var(--bg-hover); }
 .pop-menu button.divided { margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); padding-top: var(--sp-2); }

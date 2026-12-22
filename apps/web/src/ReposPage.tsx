@@ -1,7 +1,7 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from './api'
-import { relativeTime } from './format'
+import { countBadge, relativeTime } from './format'
 import { plural, t } from './i18n'
 import { repoBehindAhead, SyncButton, useRepoState } from './ProjectInfoPage'
 import { qk } from './queries'
@@ -82,7 +82,7 @@ export function useReposDiffCount(): number {
 }
 export function ReposRailCount() {
   const n = useReposDiffCount()
-  return n ? <span className="rail-count" title={t(`GitHub와 다른 프로젝트 ${n}개`, `${plural(n, 'project')} out of sync with GitHub`)}>{n}</span> : null
+  return n ? <span {...countBadge(n)} title={t(`GitHub와 다른 프로젝트 ${n}개`, `${plural(n, 'project')} out of sync with GitHub`)} /> : null
 }
 
 /**
