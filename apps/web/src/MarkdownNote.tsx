@@ -1,18 +1,19 @@
-import type { EditBlocks } from './BlockMenu'
+import type { EditBlocks, OtherBlocks } from './BlockMenu'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { sectionOf } from './conceptSection'
 import type { EditView } from './NoteToolbar'
 import { openCite, publishToc } from './noteScreen'
 import { useCitesInView } from './NoteCites'
 import { headingTitle } from './pageToc'
-import { conceptsApi, type BibEntry, type ResearchApi } from './api'
+import { conceptsApi, docsApi, type BibEntry, type ResearchApi } from './api'
 import { ConceptEditor } from './ConceptEditor'
 import { COMMON_COMMANDS, type Command } from './conceptCommands'
 import { OPTIONAL_AUX_NOTE_COMMANDS } from './auxNoteCommands'
 import { useConceptRender } from './conceptRender'
 import { CITE_EVENT, citeKeys } from './citeKeys'
 import { loadCitedBib } from './citedBib'
-import type { RenderOptions } from './ObsidianMarkdown'
+import { openBlock, useProjectBlocks } from './noteBlocks'
+import { withEmbeds, type RenderOptions } from './ObsidianMarkdown'
 import { NoteMarkdown } from './NoteMarkdown'
 import { go } from './router'
 import { outputPressed } from './outputMention'
@@ -21,7 +22,7 @@ import { goNewTab } from './workspaceTabs'
 import { NoteAsk, type CommentTarget, type TextFound } from './Comments'
 import { askConfirm } from './askText'
 import { t } from './i18n'
-import { frontMatterEnd } from '@rw/core'
+import { findBlock, frontMatterEnd } from '@rw/core'
 import { NoteHistoryBody, pickedFor, useNoteHistory } from './NoteHistory'
 import { NoteSuggestions } from './NoteSuggestions'
 import { useReviewTargetOwner } from './suggestionView'
@@ -38,6 +39,9 @@ const H = {
   claim: t('주장', 'Claim'), proof: t('증명', 'Proof'), left: t('남은 것', 'Left to do'), calc: t('계산', 'Calculation'),
 }
 
+/** 같은 프로젝트의 다른 노트에 있는 블록 끼워 넣기 (명세 123). 고르면 ![[노트#^이름표]]가 된다 */
+const EMBED_COMMAND: Command = { label: t('블록 끼워 넣기', 'Embed block'), detail: t('다른 노트의 Theorem · Definition', 'Theorem or definition from another note'), tpl: '![[${}]]', then: 'block' }
+
 /** 연구노트 틀 (10/4): 절은 ## 제목. 커지면 하위 노트 대신 이어지는 노트를 따로 만든다 */
 export const RESEARCH_NOTE_COMMANDS: Command[] = [
   { label: t('노트 틀', 'Note outline'), detail: `${H.goal} · ${H.progress} · ${H.result} · ${H.open}`, tpl: `## ${H.goal}\n\n\${}\n\n## ${H.progress}\n\n## ${H.result}\n\n## ${H.open}\n` },
@@ -46,6 +50,7 @@ export const RESEARCH_NOTE_COMMANDS: Command[] = [
   { label: t('남은 문제', 'Open problems'), detail: `## ${H.open}`, tpl: `## ${H.open}\n\n- \${}` },
   { label: t('이어지는 노트', 'Next notes'), detail: `## ${H.next} [[ ]]`, tpl: `## ${H.next}\n\n- [[\${}]]`, then: 'link' },
   { label: t('증명', 'Proof'), detail: t('**Proof.** … ∎ (접힘)', '**Proof.** … ∎ (folded)'), tpl: '**Proof.** ${} ∎' },
+  EMBED_COMMAND,
   ...COMMON_COMMANDS,
 ]
 
@@ -56,6 +61,7 @@ export const AUX_NOTE_COMMANDS: Command[] = [
   { label: t('증명', 'Proof'), detail: t('**Proof.** … ∎ (접힘)', '**Proof.** … ∎ (folded)'), tpl: '**Proof.** ${} ∎' },
   { label: t('계산', 'Calculation'), detail: `## ${H.calc}`, tpl: `## ${H.calc}\n\n$$\n\${}\n$$` },
   ...OPTIONAL_AUX_NOTE_COMMANDS,
+  EMBED_COMMAND,
   ...COMMON_COMMANDS,
 ]
 
@@ -99,6 +105,16 @@ export function followLink(rid: string, e: React.MouseEvent): void {
   void conceptsApi.resolve(target).then((r) => { const section = r ? sectionOf(link) : undefined; go({ page: 'concept', rid, id: r?.id ?? target, ...(section && { section }) }) }).catch(() => {})
 }
 
+/** 끼워 넣은 블록의 띠에 있는 노트 이름을 누르거나 Enter: 원래 블록으로 (명세 123) */
+function followEmbed(e: React.MouseEvent | React.KeyboardEvent, open: (ref: string) => void): boolean {
+  const ref = e.target instanceof Element ? e.target.closest('.nb-from')?.closest<HTMLElement>('[data-ref]')?.dataset.ref : undefined
+  if (!ref || ('key' in e && e.key !== 'Enter')) return false
+  e.preventDefault()
+  e.stopPropagation()
+  open(ref)
+  return true
+}
+
 /** 노트 속 작업물 칩을 누르거나 Enter: 그 작업물을 탭으로. 나눈 화면이면 옆 칸에(openRoute), 아니면 노트 탭을 그대로 둔 새 탭으로 */
 function followOutput(rid: string, e: React.MouseEvent | React.KeyboardEvent): boolean {
   const id = outputPressed({ target: e.target, ...('key' in e && { key: e.key }) })
@@ -140,12 +156,16 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
 }) {
   const start = frontMatterEnd(text)
   const body = text.slice(start)
-  const base = useNoteRender(body, rapi, rid)
+  const blocks = useProjectBlocks(file ? rid : undefined)
+  const block = useMemo(() => (file ? (ref: string) => blocks && findBlock(blocks, ref, file) : undefined), [blocks, file])
+  const base = useNoteRender(useMemo(() => withEmbeds(body, block), [body, block]), rapi, rid)
   const outputs = useOutputs(rid).data?.outputs
   const options = useMemo(() => {
     const names = new Map(outputs?.filter((o) => !o.missing).map((o) => [o.id, o.name]))
-    return { ...base, output: (id: string) => names.get(id) }
-  }, [base, outputs])
+    return { ...base, block, output: (id: string) => names.get(id) }
+  }, [base, block, outputs])
+  const openRef = (ref: string) => { const b = block?.(ref); if (b) openBlock(rid, b) }
+  const others = useMemo((): OtherBlocks | undefined => (file && blocks ? { doc: file, blocks, label: docsApi(rid).labelBlock } : undefined), [file, blocks, rid])
   // 원고 그림 API는 연구·계산 노트만 받는다. 보조 노트의 로컬 그림은 읽기처럼 파일 위젯으로 둔다.
   const asset = useMemo(() => (file && kind === 'note' ? (name: string) => rapi.noteAssetUrl(file, name) : undefined), [file, kind, rapi])
   const editBlock = onBlock && ((change: (src: string) => string | null) => onBlock((full) => {
@@ -167,10 +187,10 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   if (editing) {
     const front = text.slice(0, frontMatterEnd(text))
     return (
-      <div className="md-note-editing" onClick={(e) => { followOutput(rid, e) }} onKeyDown={(e) => { followOutput(rid, e) }}>
+      <div className="md-note-editing" onClick={(e) => { if (!followEmbed(e, openRef)) followOutput(rid, e) }} onKeyDown={(e) => { followOutput(rid, e) }}>
         {head}
         {citeList}
-        <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start}><ConceptEditor initial={body} options={options} notePreview asset={asset} rid={rid} editView={view ?? 'live'}
+        <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start}><ConceptEditor initial={body} options={options} notePreview asset={asset} rid={rid} doc={file} editView={view ?? 'live'}
           commands={kind === 'note' ? RESEARCH_NOTE_COMMANDS : AUX_NOTE_COMMANDS}
           label={t('노트 본문', 'Note body')}
           hint={kind === 'note' ? t('## 제목으로 절을 나눕니다. "/"로 틀과 수식을 넣을 수 있습니다.', 'Split sections with ## headings. Type "/" to insert outlines and math.') : t('주장 하나를 적습니다. "/"로 틀과 수식을 넣을 수 있습니다.', 'Write one claim. Type "/" to insert outlines and math.')}
@@ -185,10 +205,10 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     )
   }
   return (
-    <div ref={scroller} className="scroll md-note-read" onClick={(e) => { if (!followOutput(rid, e)) followLink(rid, e) }} onKeyDown={(e) => { followOutput(rid, e) }} data-ui="노트 본문">
+    <div ref={scroller} className="scroll md-note-read" onClick={(e) => { if (!followEmbed(e, openRef) && !followOutput(rid, e)) followLink(rid, e) }} onKeyDown={(e) => { if (!followEmbed(e, openRef)) followOutput(rid, e) }} data-ui="노트 본문">
       {head}
       <div className="page-body cn-body md-note-body">
-        {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={options} asset={asset} onBlock={editBlock} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
+        {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={options} asset={asset} onBlock={editBlock} otherBlocks={others} openRef={openRef} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
         {file && <NoteSuggestions rid={rid} file={file} body={scroller} />}
         {footer}
         {citeList}

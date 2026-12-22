@@ -22,6 +22,8 @@ export const qk = {
   project: (rid: string) => ['project', rid] as const,
   summary: (rid: string) => ['project', rid, 'summary'] as const,
   notes: (rid: string) => ['project', rid, 'notes'] as const,
+  /** 노트에 있는 블록 (명세 123): 노트가 바뀌면 끼워 넣은 곳도 다시 그린다 */
+  blocks: (rid: string) => ['project', rid, 'blocks'] as const,
   topics: (rid: string) => ['project', rid, 'topics'] as const,
   manuscripts: (rid: string) => ['project', rid, 'manuscripts'] as const,
   journal: (rid: string, days: number) => ['project', rid, 'journal', days] as const,
@@ -209,7 +211,7 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
     // research.yaml(제목 · 주제 · 원고 선언 …)이 바뀌면 그 프로젝트의 모든 자료와 프로젝트 목록
     case 'research': return [qk.project(rid), qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
     // 노트 파일: 노트 목록 · 주제 카드 수 · 원고(노트도 원고일 수 있다) · 라이브러리의 "쓰는 곳" · 고침 검토
-    case 'note': return [qk.notes(rid), qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox]
+    case 'note': return [qk.notes(rid), qk.blocks(rid), qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox]
     case 'statement': return [qk.summary(rid)]
     // 기록: 요약의 할 일과 기록 모음, 안 올린 기록 (일지도 올리는 기록이다)
     // 사람 페이지의 "나오는 곳"이 기록에서 이름을 찾는다

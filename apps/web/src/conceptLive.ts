@@ -1,4 +1,4 @@
-import { parseNoteBlocks } from '@rw/core'
+import { blockEmbeds, parseNoteBlocks } from '@rw/core'
 import { ensureSyntaxTree, HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language'
 import { type EditorState, Facet, type Range, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
@@ -88,6 +88,12 @@ export function blockPreviews(state: EditorState, preview?: ReturnType<typeof pr
   })
 }
 
+/** 한 줄에 혼자 적은 끼워 넣은 블록: 읽기 화면과 같은 모양으로 (명세 123) */
+export function blockEmbedPreviews(text: string, options: RenderOptions): { from: number; to: number; html: string }[] {
+  if (!options.block) return []
+  return blockEmbeds(text).filter((e) => options.block!(e.ref) !== undefined).map((e) => ({ from: e.from, to: e.to, html: `<div class="ob-md">${renderObsidian(text.slice(e.from, e.to), options)}</div>` }))
+}
+
 const hide = Decoration.replace({})
 const listIndent = Decoration.mark({ class: 'cm-list-indent' })
 const quoteLine = Decoration.line({ class: 'cm-quote' })
@@ -113,7 +119,7 @@ function build(state: EditorState): DecorationSet {
 
   const out: Range<Decoration>[] = []
   // 블록은 커서가 안에 없을 때 통째로 그린다. 그 안의 수식 · 그림은 블록 그림이 맡는다
-  const cards = blockPreviews(state, preview, options).filter((b) => !touches(b.from, b.to))
+  const cards = [...blockPreviews(state, preview, options), ...(options ? blockEmbedPreviews(text, options) : [])].filter((b) => !touches(b.from, b.to))
   const spans = [...cards, ...(preview?.comments ?? []), ...(preview?.footnotes ?? []), ...(preview?.figures ?? [])]
   // 큰 위젯 안의 각주·그림·주석은 그 위젯이 그린다. 겹친 replacement를 만들지 않는다.
   const covered = spans.filter((r) => !spans.some((outer) => outer !== r && outer.from <= r.from && outer.to >= r.to)

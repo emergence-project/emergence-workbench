@@ -83,6 +83,8 @@ export const DEFAULT_SCREENS = [
   ['note-blocks', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 본문"] .nb'],
   ['note-blocks-menu', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="블록 메뉴 항목"]', '[data-n="1"] [data-ui="블록 메뉴"]'],
   ['note-blocks-edit', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '개념노트 편집기', '고치기'],
+  // 다른 노트의 정리를 끼워 넣은 블록: 띠에 원래 노트 이름
+  ['note-blocks-embed', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="노트 본문"] .nb[data-embed]'],
   // 노트 화면 (10/5 시안): 오른쪽 사이드바 정보를 연 모습
   // 11/30 문서 정보 칸 한 양식: 기본정보(종류 · 상태 · 요약 · 파일)와 노트만의 절. 고친 때는 예제가 git이 된 뒤(note-info-changed)
   ['note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '맥락 칸 켜고 끄기'],

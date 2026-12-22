@@ -42,6 +42,12 @@
 .nb-more { flex: none; display: inline-flex; }
 /* 부품 예외: 회색 · 색 띠 위라 눌린 바탕을 흰색으로 (명세 123 시안 11) */
 .nb-more .icon-btn:hover, .nb-more .icon-btn.on { background: var(--bg); }
+/* 끼워 넣은 블록의 원래 노트 이름: 자리가 좁으면 제목은 두고 이름을 줄인다 */
+.nb-from { flex: 0 100 auto; min-width: 4em; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-2); cursor: pointer; }
+.nb-from:hover { color: var(--text); text-decoration: underline; }
+.nb-gone { border: 1px dashed var(--line-strong); }
+.nb-gone > .nb-body { display: flex; align-items: center; gap: var(--sp-2); }
+.nb-gone .nb-more { margin-left: auto; }
 .nb-body { padding: var(--sp-2) var(--sp-3); }
 .nb-body:empty { display: none; }
 .nb-body > :first-child { margin-top: 0; }

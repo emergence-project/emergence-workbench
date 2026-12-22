@@ -26,6 +26,8 @@ const sessions = new Map<string, BlockSession>()
 const listeners = new Set<() => void>()
 
 export const sessionKey = (rid: string, bid: string) => `${rid}/${bid}`
+/** 원고 전체가 한 PDF라 메인 노트마다 세션 하나 */
+export const msKey = (rid: string, ms = '') => sessionKey(rid, ms ? `__manuscript-${ms}` : '__manuscript')
 
 export function getSession(key: string): BlockSession { return sessions.get(key) ?? EMPTY }
 

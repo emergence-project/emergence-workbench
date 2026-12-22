@@ -12,6 +12,7 @@ import { bibliographyLines, libraryCitedBib, LIBRARY_CITED_BIB, noteBibFiles } f
 import { writeFigureEmbeds, type FigureEmbedResolver } from './figureEmbeds.js'
 import { readNoteMeta, type NoteMeta } from './noteMeta.js'
 import { assertRealInside, isMarkdownNote, WorkbenchError, type NoteKind, type SaveResult, type Workbench } from './workbench.js'
+import { withBlocks } from './noteBlocks.js'
 import { t } from './i18n.js'
 import { addHighlightQuads, noteRecordMarks, XDVIPDFMX_PLAIN, type RecordScope } from './pdfRecords.js'
 import type { ManuscriptPart } from '@rw/core/contract/research'
@@ -333,8 +334,10 @@ function compileInputs(wb: Workbench, key: string, o: ManuscriptCompileOptions) 
   const own = wb.readResearch().latexMacros
   const macros = own ? path.join(repo, own) : path.join(wb.root, 'macros.tex')
   const noteMacros = path.join(dir, NOTE_MACROS)
-  const figures = wrapped && isMarkdownNote(main) ? o.figures?.(text, [dir], true, true) : undefined
-  const body = wrapped && isMarkdownNote(main) ? markdownToLatex(text, { figure: figures?.figure, image: figures?.image }) : ''
+  // 끼워 넣은 블록은 원래 노트의 글로 (명세 123). 원래 노트가 바뀌면 body가 달라져 PDF가 낡은 것으로 보인다
+  const source = wrapped && isMarkdownNote(main) ? withBlocks(wb, main, text) : ''
+  const figures = wrapped && isMarkdownNote(main) ? o.figures?.(source, [dir], true, true) : undefined
+  const body = wrapped && isMarkdownNote(main) ? markdownToLatex(source, { figure: figures?.figure, image: figures?.image }) : ''
   const marks = wrapped && o.records ? noteRecordMarks(wb.root, main, o.records) : []
   const bibs = body ? noteBibFiles(wb, main, body) : []
   // 라이브러리에서 뽑을 항목이 있으면 references.bib도 입력으로 본다 (그 파일이 바뀌면 PDF가 낡는다)
@@ -433,7 +436,7 @@ async function doCompile(wb: Workbench, key: string, readOptions: () => Manuscri
       // 인용이 있으면 노트 폴더(없으면 프로젝트)의 .bib로 참고문헌 목록을 붙인다. 노트 폴더 것은 이름만, 밖의 것은 절대 경로
       if (md) {
         if (explicit.figures) writeFigureEmbeds(explicit.figures, out)
-        const toLatex = (src: string) => markdownToLatex(src, { figure: explicit.figures?.figure, image: explicit.figures?.image })
+        const toLatex = (src: string) => markdownToLatex(withBlocks(wb, main, src), { figure: explicit.figures?.figure, image: explicit.figures?.image })
         const body = explicit.marks.length ? withRecords(text, explicit.marks, engine, toLatex) : toLatex(text)
         const own = noteBibFiles(wb, main, body)
         // 거기 없는 인용 키는 공유 라이브러리 references.bib에서 그 항목만 빌드 폴더의 library-refs.bib로 뽑는다

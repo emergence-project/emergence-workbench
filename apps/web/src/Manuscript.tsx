@@ -5,7 +5,7 @@ import type { BlockStatus } from '@rw/core'
 import type { FlashAction } from './App'
 import { statusLabel } from './format'
 import { NOTE_STATE, NoteStatus } from './NoteStatus'
-import { applyManuscriptPdf, beginManuscriptRefresh, getSession, hasPendingParts, manuscriptPdfLabel, pdfShortNote, partStateWithoutTab, runManuscriptCompile, sessionKey, setPartSaveState, setSession, useSession, type PartSaveState } from './blockSession'
+import { applyManuscriptPdf, beginManuscriptRefresh, getSession, hasPendingParts, manuscriptPdfLabel, pdfShortNote, partStateWithoutTab, runManuscriptCompile, setPartSaveState, setSession, useSession, type PartSaveState, msKey } from './blockSession'
 import { Editor, type EditorHandle } from './Editor'
 import { CommentablePdf, manuscriptTarget, noteTarget, useSlot } from './Comments'
 import { go } from './router'
@@ -33,10 +33,9 @@ import { TexMissingAsk } from './texStatus'
 import { Banner } from './parts/Banner'
 import { PaneHead } from './parts/PageHead'
 
-/** 원고 전체가 한 PDF라 메인 노트마다 세션 하나 */
 /** 본문 찾기로 연 줄을 그 노트가 받아 쓰는 동안 (그 뒤에 다시 열면 맨 위부터) */
 const FOUND_FRESH_MS = 10_000
-export const msKey = (rid: string, ms = '') => sessionKey(rid, ms ? `__manuscript-${ms}` : '__manuscript')
+export { msKey }
 
 function usePartPending(key: string, file: string) {
   const current = useRef({ key, file, state: 'saved' as PartSaveState, open: true })

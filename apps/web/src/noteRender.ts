@@ -1,12 +1,12 @@
 import { stripBlockMeta } from '@rw/core'
 import { numberNote, type NoteFigure } from './noteNumbers'
-import { renderObsidian, type RenderOptions } from './ObsidianMarkdown'
+import { renderObsidian, withEmbeds, type RenderOptions } from './ObsidianMarkdown'
 import { citeKeys } from './citeKeys'
 import { t } from './i18n'
 
 /** 편집 중 새로 넣거나 옮긴 인용도 현재 문서에서 처음 나온 순서로 표시한다. */
 export function noteRenderOptions(text: string, options: RenderOptions): RenderOptions {
-  const keys = citeKeys(text)
+  const keys = citeKeys(withEmbeds(text, options.block))
   return { ...options, cite: (key) => { const at = keys.indexOf(key); return at < 0 ? '?' : String(at + 1) } }
 }
 
