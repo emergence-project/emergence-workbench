@@ -19,6 +19,9 @@ code:
   - apps/web/src/RightRail.tsx
   - apps/web/src/RightSidebar.tsx
   - apps/web/src/noteEdit.tsx
+  - apps/web/src/autosaveDraft.ts
+  - apps/web/src/DraftOffer.tsx
+  - apps/web/src/leaveGuard.ts
   - apps/web/src/noteScreen.ts
   - apps/server/src/noteTrash.ts
   - apps/server/src/routes/noteTrash.ts
@@ -33,6 +36,9 @@ figure: NoteToolbarFigure
   - 바로 보기는 커서가 있는 줄과 커서가 든 수식만 원문으로 보이고, 나머지는 읽기 화면처럼 보입니다. 예를 들어 `>` 인용은 왼쪽 선으로 보입니다(11/4).
 - ▶은 노트를 컴파일하고 PDF를 옆 패널에 엽니다.
 - 앱은 저장 중, 충돌, 실패와 그 해결 버튼을 숨기지 않습니다. PDF가 노트보다 오래되었으면 「PDF는 이전 결과」를 보입니다.
+- 저장하지 못한 글은 이 브라우저에 초안으로 남습니다. 노트 · 원고 · 개념노트 · 문헌노트 · 진술이 모두 같습니다.
+  - 저장에 실패했거나 충돌한 글을 두고 그 편집기가 닫히는 화면으로 가면, 앱이 한 번 더 저장해 보고 그래도 남으면 떠날지 묻습니다.
+  - 그 문서를 다시 열면 앱이 초안을 알리고, 사용자가 「복원」이나 「버리기」를 고릅니다. 그사이 파일이 바뀌었으면 복원한 글을 충돌로 두어 파일을 덮어쓰지 않습니다.
 - 앱은 노트를 늘 왼쪽 패널에 엽니다. 그 노트의 PDF가 있으면 오른쪽 패널에 PDF를 함께 열고, 없으면 노트가 패널 하나를 다 씁니다. 앱은 탭과 배치를 기억하지만, 예전의 노트와 PDF를 다시 열지는 않습니다.
 - 오른쪽 사이드바는 정보, 기록, 수정 검토, 에이전트를 보입니다. 정보는 지금 상태와 지난 이력, 기록은 대화, 수정 검토는 사용자가 정할 변경사항입니다.
   - 앱은 마지막에 본 패널로 사이드바를 엽니다. 정보가 없는 화면에서는 정보 패널이 없습니다. 본문을 고치는 동안에도 사이드바는 열려 있습니다.
@@ -72,6 +78,9 @@ figure: NoteToolbarFigure
   - Live shows the source only for the line with the cursor and the math that holds the cursor; the rest looks like the reading view. For example, a `>` quote shows with a line on the left (11/4).
 - ▶ compiles the note and opens the PDF in the side panel.
 - The app does not hide Saving, Conflict, Failed and their resolve buttons. If the PDF is older than the note, it shows "PDF is an earlier result".
+- Text that could not be saved stays in this browser as a draft. This is the same for notes, manuscripts, concept notes, literature notes and statements.
+  - When the user leaves text with a failed save or a conflict for a screen that closes its editor, the app tries to save once more. If the text is still not saved, the app asks whether to leave.
+  - When the user opens the document again, the app shows that a draft exists, and the user selects "Restore" or "Discard". If the file changed in the meantime, the restored text stays in conflict and does not overwrite the file.
 - The app always opens a note in the left panel. If the note has a PDF, the app also opens the PDF in the right panel; if not, the note uses the full panel. The app remembers the tabs and the layout, but it does not open old notes and PDFs again.
 - The right sidebar shows the info, the records, the edit review and the agent. The info is the current state and the past history, the records are conversations, and the edit review is the changes that the user decides on.
   - The app opens the sidebar with the panel the user saw last. On a screen without info, there is no Info panel. The sidebar stays open while the user edits the body.

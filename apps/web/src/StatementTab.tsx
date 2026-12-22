@@ -9,7 +9,8 @@ import { NoteHead, NoteToolbar } from './NoteToolbar'
 import { go } from './router'
 import { targetOfTab, useSlot } from './Comments'
 import { recordRevealRange } from './recordHelpers'
-import { onOutside, useAutosave } from './autosave'
+import { onOutside, reread, useAutosave } from './autosave'
+import { DraftOffer } from './DraftOffer'
 import { t } from './i18n'
 import { EmptyBox } from './parts/Empty'
 import { Button } from './parts/Button'
@@ -41,14 +42,13 @@ export function StatementTab({ rid, sid, rapi, summary, notes, bus, onChanged }:
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 기록 열기(nonce)가 바뀔 때만 그 자리로 간다
   }, [recordSlot.reveal?.nonce, loaded])
 
-  const load = useCallback(async (msg?: string) => {
-    const d = await rapi.readStatement(sid)
+  const load = useCallback((msg?: string, discard = false) => reread(saver, () => rapi.readStatement(sid), (d) => {
     saver.load(d.content, d.hash)
     if (loaded) editor.current?.replaceContent(d.content)
     else setLoaded({ content: d.content, file: d.file })
     if (msg) setNotice(msg)
-  }, [rapi, sid, loaded, saver])
-  useEffect(() => { load().catch((e: Error) => setNotice(e.message)) }, [sid]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, { discard }).catch((e: Error) => setNotice(e.message)), [rapi, sid, loaded, saver])
+  useEffect(() => { void load() }, [sid]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = useCallback(() => saver.flush(), [saver])
   const onChange = useCallback((text: string) => saver.edit(text), [saver])
@@ -82,11 +82,11 @@ export function StatementTab({ rid, sid, rapi, summary, notes, bus, onChanged }:
           <NoteToolbar status={<span className="note-status"><ProofMark p={p} /><span className="g-name">{PROOF_TEXT[p]}</span></span>}
             save={state} saveUi="상태줄" editing={false}
             saveAction={state === 'conflict'
-              ? <Button sm onClick={() => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits made on this screen were discarded.'))}>{t('파일 다시 읽기', 'Reload file')}</Button>
+              ? <Button sm onClick={() => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits made on this screen were discarded.'), true)}>{t('파일 다시 읽기', 'Reload file')}</Button>
               : state === 'error' ? <Button sm onClick={() => void save()}>{t('다시 저장', 'Save again')}</Button> : undefined}
             menu={[
               { label: t('지도', 'Map'), tip: t('지도에서 이 진술의 이웃 보기', 'Show this statement\'s neighbors on the map'), onClick: () => go({ page: 'map', rid }) },
-              { label: t('파일 다시 읽기', 'Reload file'), onClick: () => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits made on this screen were discarded.')) },
+              { label: t('파일 다시 읽기', 'Reload file'), onClick: () => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits made on this screen were discarded.'), true) },
             ]} />
         </div>
         {state === 'conflict' && (
@@ -94,6 +94,7 @@ export function StatementTab({ rid, sid, rapi, summary, notes, bus, onChanged }:
             {t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'This file changed elsewhere (an agent or another editor), so saving stopped. Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
           </Banner>
         )}
+        <DraftOffer saver={saver} onRestore={(d) => { saver.restore(d); editor.current?.replaceContent(d.text) }} />
         {notice && <Banner data-ui="알림" onClose={() => setNotice(null)}>{notice}</Banner>}
         <div className="statement-head" data-ui="진술 머리">
           <NoteHead title={s.title ?? s.id} editing={false}>
