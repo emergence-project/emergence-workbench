@@ -11,10 +11,11 @@ import { claudeEnv, forgetClaudeVersion } from './ask.js'
 export const CLAUDE_UPDATE_MS = 6 * 60 * 60_000
 const TIMEOUT_MS = 10 * 60_000
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const readJson = (file: string): Record<string, unknown> => {
   try {
     const v: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
-    return v && typeof v === 'object' ? v as Record<string, unknown> : {}
+    return isObject(v) ? v : {}
   } catch { return {} }
 }
 const OFF = ['DISABLE_AUTOUPDATER', 'DISABLE_UPDATES']
@@ -23,7 +24,7 @@ const isOn = (v: unknown) => v !== undefined && !['', '0', 'false'].includes(Str
 /** 사용자가 Claude Code의 저절로 업데이트를 껐나 (환경 변수 · settings.json의 env · ~/.claude.json의 autoUpdates) */
 export function claudeUpdatesOff(home: string, env: NodeJS.ProcessEnv): boolean {
   const set = readJson(path.join(home, '.claude', 'settings.json')).env
-  const own = set && typeof set === 'object' ? set as Record<string, unknown> : {}
+  const own = isObject(set) ? set : {}
   if (OFF.some((k) => isOn(env[k]) || isOn(own[k]))) return true
   // autoUpdatesProtectedForNative: 공식 설치로 옮길 때 Claude Code가 스스로 적은 false라, 끈 것으로 보지 않는다
   const c = readJson(path.join(home, '.claude.json'))
