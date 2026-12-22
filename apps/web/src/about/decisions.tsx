@@ -1,5 +1,5 @@
 import { aboutDecisions } from '@rw/core'
-import { aboutPlaceOf } from '../aboutContent'
+import { aboutPlaceOf } from './places'
 import { TextButton } from '../parts/Button'
 import { ABOUT_MD, decisionText } from './md'
 import type { AboutPart, AboutSection } from './types'
@@ -12,7 +12,7 @@ const DECISIONS = aboutDecisions(ABOUT_MD)
 /** 결정 번호 n이 있는 이 쪽의 절 주소 (달마다 한 절) */
 export const decisionMonthId = (date: string) => `d-${date.slice(0, 7)}`
 
-/** 결정이 적힌 절로 가는 링크 (목차의 자리는 그릴 때 찾는다: aboutContent가 이 파일을 모으므로) */
+/** 결정이 적힌 절로 가는 링크 (목차의 자리는 그릴 때 찾는다: aboutContent가 이 파일을 모은 뒤 places.ts에 알려 주므로) */
 function SectionLink({ sectionKey, lang }: { sectionKey: string; lang: 'ko' | 'en' }) {
   const at = aboutPlaceOf(sectionKey)
   const title = ABOUT_MD.get(sectionKey)?.title[lang] ?? sectionKey
