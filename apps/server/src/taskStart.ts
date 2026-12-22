@@ -3,7 +3,7 @@
 // - 대화는 작업 파일이 있는 이 컴퓨터에서 연다: 의견을 받는 대화도 이 컴퓨터의 것만이다(taskOpinions.ts).
 // - 함수는 모두 동기다: 대화 열기와 파일 쓰기 사이에 다른 요청이 끼지 않아 「프로젝트 + 대화」마다 작업이 하나다. await를 넣지 않는다.
 import YAML from 'yaml'
-import { convertedTask, convertedText, frontMatter } from '@rw/core'
+import { convertedTask, convertedText, frontMatter, sourceRecordText } from '@rw/core'
 import type { Task, TaskStart } from '@rw/core/contract/tasks'
 import type { AgentChats } from './agentChats.js'
 import { LIVE } from './agentChatsBase.js'
@@ -64,7 +64,7 @@ export function startTask(wb: Workbench, rid: string, input: NewTask, chats: Age
   const row = chats?.recordChat(rid, record.target, record.id)
   if (row && LIVE.has(row.state)) throw new WorkbenchError(409, tl('에이전트가 이 기록을 처리하는 중입니다. 끝나거나 멈춘 뒤에 전환하세요.', 'The agent is working on this record. Convert it after that ends or you stop it.'))
   const original = q.body.trim() || q.quote?.trim() || ''
-  const quote = { text: original, source: `${quoted(original)}\n\n${tl('출처', 'Source')}: ${tl('기록', 'record')} ${q.id} · ${file.title} (workbench/comments/${record.target}.md)` }
+  const quote = { text: original, source: `${quoted(original)}\n\n${sourceRecordText({ target: record.target, id: q.id, title: file.title }, { source: tl('출처', 'Source'), record: tl('기록', 'record') })}` }
   const task = createTask(wb, input, now, false, { open, quote })
   appendAnswer(wb.root, record.target, record.id, '앱', convertedText(task.id), now, '답함')
   return { task }

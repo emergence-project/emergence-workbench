@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { sourceRecord } from '@rw/core'
 import type { Task } from '@rw/core/contract/tasks'
 import type { AgentRunner } from './agentChats.js'
 import { buildApp } from './app.js'
@@ -150,7 +151,7 @@ describe('C8 · 기록을 작업으로 전환', () => {
     const a = await good(post('/tasks', body))
     expect(a.task.v2).toMatchObject({ planBy: 'none' })
     expect(a.task.v2.sections.plan).toContain('> 6×4 결과를 표로 정리해 줘')
-    expect(a.task.v2.sections.plan).toContain(entry.id)
+    expect(sourceRecord(a.task.v2.sections.plan)).toMatchObject({ target: 'project', id: entry.id })
     const rec = readComments(root(), 'project').comments.find((c) => c.id === entry.id)!
     expect(rec).toMatchObject({ kind, state: '답함', body: '6×4 결과를 표로 정리해 줘' })
     expect(rec.answers.at(-1)!.body).toContain(`workbench/tasks/${a.task.id}.md`)

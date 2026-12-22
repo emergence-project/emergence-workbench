@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { sourceRecord } from '@rw/core'
 import type { Claim, TaskV2, Verdict } from '@rw/core/contract/tasks'
 import { openChatInSidebar } from './agentPanelOpen'
 import { isLive, useChatList } from './AgentChatParts'
@@ -9,6 +10,7 @@ import { t as tr } from './i18n'
 import { useNoteSections } from './MarkdownNote'
 import { followLink } from './noteReading'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
+import { openRecord } from './openRecord'
 import { Button, TextButton } from './parts/Button'
 import { Card } from './parts/Card'
 import { Empty } from './parts/Empty'
@@ -17,6 +19,7 @@ import { ListArea } from './parts/ListArea'
 import { AgentTag } from './parts/NameTag'
 import { SecHead } from './parts/PageHead'
 import { Tag } from './parts/Tag'
+import { useRecords } from './projectQueries'
 import { qk } from './queries'
 import { go, parseRoute, ROUTE_AGAIN } from './router'
 import { useClaimToNote } from './ClaimToNote'
@@ -222,10 +225,19 @@ const Line = ({ children, end }: { children: ReactNode; end?: ReactNode }) => <d
 
 const ClaimTag = ({ c, resultAt, mark, delivery }: { c: Claim; resultAt: string | undefined; mark: Parameters<typeof claimState>[2]; delivery: Parameters<typeof claimState>[3] }) => <ClaimStateTag s={claimState(c, resultAt, mark, delivery)} />
 
-/** 1절의 출처 링크 (C13): 이 작업이 나온 대화. 원래 기록과 요청 원문은 작업 파일에 칸이 없어, 1절 글에 적힌 대로만 보인다 (만들 때 적는 일은 명세 108) */
-function ChatSource({ rid, id }: { rid: string; id: string | undefined }) {
-  const row = useChatList(rid).data?.chats.find((c) => c.id === id)
-  return row ? <p className="muted" data-ui="1절 출처">{tr('맡은 대화', 'Conversation')} · <TextButton muted type="button" onClick={() => openChatInSidebar(rid, row.id)}>{row.title} ›</TextButton></p> : null
+/** 1절의 출처 링크 (C13): 이 작업이 나온 대화와, 기록에서 전환한 작업이면 그 원래 기록 (1절의 출처 줄에서 읽는다) */
+function PlanSource({ rid, chat, plan }: { rid: string; chat: string | undefined; plan: string }) {
+  const row = useChatList(rid).data?.chats.find((c) => c.id === chat)
+  const from = sourceRecord(plan)
+  const file = useRecords(rid, !!from).data?.files.find((f) => f.target === from?.target)
+  if (!row && !from) return null
+  // 읽은 목록에 그 기록이 없으면 보관한 것이다: 기록 칸의 「보관」에서 보인다
+  const open = from && (() => openRecord({ rid, target: from.target, id: from.id, ...(file?.source && { source: file.source }), ...(file && !file.comments.some((c) => c.id === from.id) && { archived: true as const }) }))
+  return <p className="muted" data-ui="1절 출처">
+    {row && <>{tr('맡은 대화', 'Conversation')} · <TextButton muted type="button" onClick={() => openChatInSidebar(rid, row.id)}>{row.title} ›</TextButton></>}
+    {row && open && ' · '}
+    {open && <TextButton muted type="button" data-ui="원래 기록" onClick={open}>{tr('원래 기록', 'Original record')} ›</TextButton>}
+  </p>
 }
 
 /** 맡은 대화가 도는 중 · 오류 (C11): 작은 표시일 뿐이고 내 차례 수를 바꾸지 않는다 */
@@ -254,7 +266,7 @@ function PlanSection({ rid, plan, v2, zone, canWrite, busy, onConfirm, onSaved }
         hint={tr('저장하면 1절은 사용자 확인으로 잠깁니다. 에이전트는 다음에 작업을 읽거나 보고할 때 변경사항을 받습니다(따로 깨우지 않음).', 'Saving locks section 1 as confirmed by you. The agent gets the change the next time it reads the task or reports (it is not woken).')} />
         : plan.trim() ? <ObsidianMarkdown text={plan} />
           : <Empty>{tr('목표 · 끝낼 조건 · 계획이 아직 비어 있습니다. 에이전트가 한 번 제안으로 채울 수 있고, 사용자가 바로 적어도 됩니다.', 'Goal, end condition and plan are still empty. The agent may fill them in once as a proposal, or you can write them now.')}</Empty>}
-      {!editing && <ChatSource rid={rid} id={v2.chat} />}
+      {!editing && <PlanSource rid={rid} chat={v2.chat} plan={plan} />}
     </section>
   )
 }

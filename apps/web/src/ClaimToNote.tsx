@@ -15,6 +15,7 @@ import { EvidenceList, EvidenceRow } from './parts/Facts'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { qk } from './queries'
+import { useClaimNotes } from './taskDocData'
 
 /**
  * 「노트에 반영」 (명세 109, 규칙은 명세 102 절 9): 사용자가 승인한 주장을 고른 노트와 절에 넣는다. 에이전트를 부르지 않는다.
@@ -37,7 +38,7 @@ function whyNot(c: Claim, result: 'match' | 'changed' | 'unable' | undefined): s
 export function useClaimToNote({ rid, task, v2, marks, canWrite }: { rid: string; task: Task; v2: TaskV2; marks: TaskMarks | undefined; canWrite: boolean }) {
   const [open, setOpen] = useState<{ from: string; ids: string[] } | null>(null)
   const [, redraw] = useState(0)
-  const notes = useQuery({ queryKey: qk.claimNotes(rid, task.id), queryFn: () => tasksApi(rid).notes(task.id), refetchOnMount: 'always' }).data ?? []
+  const notes = useClaimNotes(rid, task.id) ?? []
   const rows = useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list() }).data ?? []
   const resultOf = (c: Claim) => marks?.claims.find((m) => m.id === c.id)?.result
   const can = (c: Claim) => canPutInNote(c, resultOf(c))
