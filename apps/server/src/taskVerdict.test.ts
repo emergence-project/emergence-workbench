@@ -560,6 +560,15 @@ describe('스위치 (task-format: 2)', () => {
     const id = await make(); const yaml = fs.readFileSync(at('workbench/research.yaml'), 'utf8'); const seen = (await mark1(id)).seen; const kept = text(id)
     put('workbench/research.yaml', yaml.replace('task-format: 2\n', ''))
     try {
+      // 옛 형식의 판단 · 답 · 다음 지시도 사용자만 한다. 에이전트의 요청은 파일을 바꾸지 않는다
+      const mine = (await send('POST', '/tasks', { title: 'Mine', task: '대조', endCondition: '표 하나' })).json().task as Task
+      await send('POST', `/tasks/${mine.id}/report`, { kind: 'result', conclusion: '됨', endCheck: 'pass', summary: 's', evidence: 'e', ask: ['맞나요?'], next: [{ task: '다음 일' }], baseHash: mine.hash }, AGENT)
+      const result = await read(mine.id); expect(result.state).toBe('result'); const was = text(mine.id)
+      const baseHash = result.hash
+      const calls = [['judge', { verdict: 'approve', baseHash }], ['next', { i: 1, action: 'drop', baseHash }], ['answer', { n: 1, answer: '네', baseHash }]] as const
+      for (const [url, body] of calls) expect((await send('POST', `/tasks/${mine.id}/${url}`, body, AGENT)).statusCode, url).toBe(403)
+      expect(text(mine.id)).toBe(was)
+      for (const [url, body] of [...calls].reverse()) { const { hash } = await read(mine.id); expect((await send('POST', `/tasks/${mine.id}/${url}`, { ...body, baseHash: hash })).statusCode, url).toBe(200) }
       const old = (await send('POST', '/tasks', { title: 'Old task', task: '대조', endCondition: '표 하나' })).json().task as Task
       expect(old.format).toBeUndefined()
       const done = await send('POST', `/tasks/${old.id}/judge`, { verdict: 'pause', note: 'n', baseHash: old.hash })
