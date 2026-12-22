@@ -8,7 +8,7 @@ import { buildApp } from './app.js'
 import { hashOf } from './fsutil.js'
 import { COMPILE_STOPPED, judgeCompile } from './latex.js'
 import { pathKeyOf } from './manuscript.js'
-import { app, hasLatex, makeRepo, R, repo, tmp, useSampleApp } from './testkit.js'
+import { app, hasLatex, makeRepo, R, repo, tmp, useSampleApp, watchLive } from './testkit.js'
 import { watchWorkbench, type WorkbenchEvent } from './watcher.js'
 import { canWatch } from './testEnv.js'
 
@@ -330,6 +330,7 @@ describe('파일 감시', () => {
     const events: WorkbenchEvent[] = []
     const w = watchWorkbench('sample-research', root, (e) => events.push(e))
     await new Promise<void>((r) => w.on('ready', () => r()))
+    await watchLive() // ready 뒤에도 macOS는 잠깐 변경을 전하지 않는다
     fs.appendFileSync(file, '에이전트가 더한 줄\n')
     try {
       await vi.waitFor(() => expect(events.some((e) => e.type === 'note')).toBe(true), { timeout: 15_000, interval: 50 })
