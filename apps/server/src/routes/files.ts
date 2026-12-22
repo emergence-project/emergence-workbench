@@ -5,8 +5,9 @@ import path from 'node:path'
 import * as C from '@rw/core/contract/research'
 import { parseBody, replies } from '../contract.js'
 import { contentTypeOf, openWithSystem } from '../materials.js'
-import { findRepoFile, listRepoTree, readRepoText, repoRelative } from '../repoFiles.js'
-import { assertRealInside } from '../workbench.js'
+import { findRepoFile, listRepoTree, readRepoText, repoFileKind, repoRelative } from '../repoFiles.js'
+import { OUTPUT_FRAME_CSP, outputFrame } from '../outputFrame.js'
+import { assertRealInside, WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 
@@ -21,11 +22,16 @@ export function registerFiles(app: FastifyInstance, ctx: RouteContext): void {
     const body = await readRepoText(root, found)
     return body ? { ...found, ...body } : found
   })
-  /** 지금 있는 파일의 원본 (PDF · 그림을 탭에 그릴 때) */
-  app.get<{ Params: { rid: string }; Querystring: { path?: string } }>('/api/researches/:rid/file/raw', async (req, reply) => {
+  /** 지금 있는 파일의 원본 (PDF · 그림을 탭에 그릴 때). ?view=frame: 웹 쪽을 작업물 탭과 같은 가둔 틀로 (outputFrame.ts) */
+  app.get<{ Params: { rid: string }; Querystring: { path?: string; view?: string } }>('/api/researches/:rid/file/raw', async (req, reply) => {
     const root = ctx.repoPath(req.params.rid)
     // 링크를 따라간 실제 파일도 저장소 안이어야 한다 (보안 검토 L1)
     const file = assertRealInside(root, path.join(root, repoRelative(root, req.query.path ?? '')), t('저장소에 없는 파일', 'File not in the repository'))
+    if (req.query.view !== undefined) {
+      if (req.query.view !== 'frame' || repoFileKind(file) !== 'html') throw new WorkbenchError(400, t('웹 쪽만 이렇게 봅니다', 'Only web pages are shown this way'))
+      reply.header('content-security-policy', OUTPUT_FRAME_CSP).header('x-dns-prefetch-control', 'off').header('referrer-policy', 'no-referrer').header('cache-control', 'no-store')
+      return reply.type('text/html; charset=utf-8').send(outputFrame(await fs.promises.readFile(file, 'utf8')))
+    }
     return reply.type(contentTypeOf(file)).header('cache-control', 'no-store').send(fs.createReadStream(file))
   })
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/file/open', replies(C.Ok), async (req): Promise<C.Ok> => {

@@ -20,6 +20,7 @@ code:
   - apps/web/src/OutputPreview.tsx
   - apps/web/src/OutputTab.tsx
   - apps/web/src/OutputBody.tsx
+  - apps/web/src/WebPage.tsx
   - apps/web/src/outputComments.ts
   - apps/web/src/ViewComments.tsx
   - apps/web/src/viewSpots.ts
