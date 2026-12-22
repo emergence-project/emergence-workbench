@@ -42,7 +42,7 @@ import { OutputInfo } from './OutputInfo'
 import { CHATS_PAGE, OUTPUTS_PAGE } from './agentChatGroups'
 import { TopBar } from './TopBar'
 import { crumbsOf, msKeyOfPdfTab, tabTitle } from './appCrumbs'
-import { useAppKeys } from './appHooks'
+import { useAppKeys, useGuardedRoute } from './appHooks'
 import { SideResize, useSideWidth } from './sideWidth'
 import { PageHeadingToc } from './pageToc'
 import { OverviewPage } from './OverviewPage'
@@ -58,7 +58,7 @@ import { moveId, railProjects } from './projectProfile'
 import { railDragImage, useRailSlide } from './railDrag'
 import { setFeedbackNote } from './feedbackNote'
 import type { ProfilePatch } from './ProjectProfileFields'
-import { go, useRoute, type Route } from './router'
+import { go, type Route } from './router'
 import { useProjectData } from './projectData'
 import { batchInvalidation, invalidationKeys, qk, slowInvalidationKeys } from './queries'
 import { recordWrites } from './useRecordActions'
@@ -81,7 +81,7 @@ export type { FlashAction } from './flash'
 
 
 export function App() {
-  const route = useRoute()
+  const route = useGuardedRoute()
   const regDraft = route.page === 'home' ? route.register : undefined // #/register?title=… 링크가 채워 여는 등록 창 (12/14 피드백 14:44)
   // 맥 알림 (창을 보고 있지 않을 때): 에이전트가 답을 마치거나 내 차례가 될 때, 피드백이 새로 확인 필요가 될 때
   useAgentNotify(); useFeedbackNotify()
