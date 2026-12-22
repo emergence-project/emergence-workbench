@@ -1,15 +1,12 @@
 import { findBlock } from '@rw/core'
 import { canHandOver } from '@rw/core/plugins/verification'
 import { useQueryClient } from '@tanstack/react-query'
-import { useMemo } from 'react'
-import { researchApi, type Task } from '../../api'
+import type { Task } from '../../api'
 import type { VerificationBlock, VerificationList } from '../../api/verification'
 import { flash } from '../../flash'
 import { t } from '../../i18n'
 import { Icon } from '../../icons'
-import { followLink, useNoteRender } from '../../noteReading'
 import { openBlock } from '../../noteBlocks'
-import { NoteMarkdown } from '../../NoteMarkdown'
 import { Button, IconButton, TextButton } from '../../parts/Button'
 import { Empty } from '../../parts/Empty'
 import { Tag } from '../../parts/Tag'
@@ -21,9 +18,10 @@ import { ClaimCard } from '../../TaskClaim'
 import { useTaskMarks, useTaskRuns } from '../../taskDocData'
 import { useVerdict } from '../../useVerdict'
 import { BlockName, BlockRow, StateTag } from './blockParts'
+import { BlockText } from './BlockText'
 import { HandOver } from './HandOver'
 import { findPicked, paneBlocks } from './list'
-import { setPaneView, showBlock, usePaneView, usePicked, useVerification, type PaneView } from './pick'
+import { setPaneView, showBlock, useApproved, usePaneView, usePicked, useVerification, type PaneView } from './pick'
 
 const VIEWS: { v: PaneView; icon: React.ReactNode; name: string; ui: string }[] = [
   { v: 'list', icon: Icon.list, name: t('목록', 'List'), ui: '블록 목록 보기' },
@@ -58,23 +56,29 @@ export function BlockList({ rows, note, picked, onOpen }: { rows: VerificationBl
   return <div className="vf-rows" data-ui="블록 카드 목록">{rows.map((b) => <BlockRow key={`${b.doc}:${b.n}`} b={b} on={b === picked} onOpen={onOpen} />)}</div>
 }
 
-function BlockDetail({ rid, b, data }: { rid: string; b: VerificationBlock; data: VerificationList }) {
-  const rapi = useMemo(() => researchApi(rid), [rid])
-  const base = useNoteRender(b.body, rapi, rid)
-  const options = useMemo(() => ({ ...base, block: (ref: string) => { const to = findBlock(data.blocks, ref, b.doc); return to && { ...to, from: 0, to: 0 } } }), [base, data, b.doc])
-  const asset = useMemo(() => (name: string) => rapi.noteAssetUrl(b.doc, name), [rapi, b.doc])
+export function BlockDetail({ rid, b, data }: { rid: string; b: VerificationBlock; data: VerificationList }) {
+  const old = useApproved(rid, b)
+  const oldOf = (label: string | undefined) => old.data?.blocks.find((x) => x.label === label)
   const refs = b.refs.map((ref) => ({ ref, to: findBlock(data.blocks, ref, b.doc) }))
+  // 바로 참조하지 않았지만 정의를 거쳐 이어진 블록이 바뀌었으면 함께 보인다
+  const behind = (old.data?.blocks ?? []).filter((x) => x.label !== b.label && !refs.some((r) => r.to?.label === x.label)).flatMap((x) => { const to = data.blocks.find((d) => d.label === x.label); return to ? [{ ref: x.label, to }] : [] })
+  const rows = [...refs, ...behind]
   return <div className="vf-detail" data-ui="블록 세부정보 내용">
     <div className="vf-title"><h3><BlockName b={b} /></h3><StateTag s={b.state} /></div>
     <Button sm data-ui="노트에서 보기" onClick={() => openBlock(rid, b)}>{t('노트에서 보기', 'Show in the note')}</Button>
-    <div className="vf-text" data-ui="블록 글" onClick={(e) => followLink(rid, e)}><NoteMarkdown text={b.body} options={options} asset={asset} /></div>
+    <BlockText rid={rid} b={b} blocks={data.blocks} old={oldOf(b.label)} pick />
+    {old.error && <p className="error-text">{t('승인한 때의 글을 읽지 못했습니다: ', 'Could not read the approved text: ')}{old.error.message}</p>}
     <InfoSection label={t('검증 결과', 'Verification')} ui="블록 검증 결과">
       {b.claim ? <ClaimResult rid={rid} claim={b.claim} /> : <Empty>{t('아직 검증하지 않음', 'Not checked yet')}</Empty>}
       {canHandOver(b.state, !!b.claim?.closed) && <HandOver rid={rid} b={b} />}
     </InfoSection>
     {b.tags.length > 0 && <InfoSection label={t('태그', 'Tags')} ui="블록 태그"><div className="rs-chips">{b.tags.map((x) => <Tag label key={x}>{x}</Tag>)}</div></InfoSection>}
-    {refs.length > 0 && <InfoSection label={t('참조', 'References')} count={refs.length} ui="블록 참조">
-      <div className="vf-rows">{refs.map(({ ref, to }) => (to ? <BlockRow key={ref} b={to} onOpen={(x) => showBlock(rid, x)} /> : <p key={ref} className="muted">{t('찾을 수 없음: ', 'Not found: ')}{ref}</p>))}</div>
+    {rows.length > 0 && <InfoSection label={t('참조', 'References')} count={rows.length} ui="블록 참조">
+      <div className="vf-rows">{rows.map(({ ref, to }) => {
+        if (!to) return <p key={ref} className="muted">{t('찾을 수 없음: ', 'Not found: ')}{ref}</p>
+        const was = oldOf(to.label)
+        return <div key={ref}><BlockRow b={to} onOpen={(x) => showBlock(rid, x)} />{was && <BlockText rid={rid} b={to} blocks={data.blocks} old={was} />}</div>
+      })}</div>
     </InfoSection>}
   </div>
 }

@@ -17,5 +17,7 @@
 .nh-ins.ag { background: color-mix(in srgb, var(--s-progress) 14%, transparent); text-decoration-color: var(--s-progress); }
 .nh-ins.me { background: var(--bg-sunken); text-decoration-color: var(--text-3); }
 .nh-del { color: var(--text-3); text-decoration: line-through; }
+/* 줄 긋기는 수식 안까지 가지 않는다: 가운데에 한 줄을 긋는다 */
+.nh-del .katex { background: linear-gradient(currentcolor, currentcolor) center / 100% 1px no-repeat; }
 .nh-del .katex, img.nh-ins, canvas.nh-ins { opacity: .8; }
 img.nh-ins, canvas.nh-ins { outline: 2px solid var(--line-strong); }
