@@ -10,7 +10,7 @@ import { git as gitAt, gitBuffer, gitRun, GIT_TIMEOUT } from './git.js'
 import { HERE, t } from './i18n.js'
 import type { ProjectProfile } from './registry.js'
 import { writeDevice, type DeviceRecord } from './devices.js'
-import { resetCopy } from './backupCopy.js'
+import { moveBase, resetCopy, SYNCED } from './backupCopy.js'
 import { SERVER_FILE } from './deviceServer.js'
 import { withRepoLock } from './repoLock.js'
 
@@ -27,6 +27,8 @@ import { withRepoLock } from './repoLock.js'
  *   맥에서만 바뀐 파일은 올리고, GitHub에서만 바뀐 파일은 맥으로 받는다.
  *   양쪽이 다르게 바뀌었으면 맥 것을 두고 GitHub 것은 옆에 `이름.github-YYYYMMDD.확장자`로 받아 둔다(잃지 않게).
  *   지난번 기록이 없으면(첫 맞추기) 맥에 없는 파일만 받고, 나머지는 맥 것을 올린다.
+ * - 통째로 없어진 것은 지운 것으로 보지 않는다: 맞춘 적이 있는 workbench/가 없거나 비었으면 그 연구를 멈추고 알린다(되돌아오면 이어서 맞춘다).
+ *   GitHub 쪽에서 통째로 없어졌으면 맥 것을 다시 올린다. 파일 하나하나를 지운 것은 양쪽으로 맞춘다.
  * - 컴파일 결과(.build/)는 다시 만들 수 있어서 뺀다.
  */
 export interface BackupTarget { id: string; path: string }
@@ -42,7 +44,6 @@ export async function workbenchTracked(repoPath: string): Promise<boolean> {
   try { return (await git(repoPath, ['ls-files', '--', 'workbench'])).length > 0 } catch { return false }
 }
 
-const SYNCED = 'refs/rw/synced'
 /** 앱 설정을 둘 저장소 안 경로의 컴퓨터 이름: 호스트 이름에서 .local을 떼고 파일 이름에 쓸 수 있는 글자만 */
 export function machineName(host = os.hostname()): string {
   return host.replace(/\.local$/i, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'computer'
@@ -100,7 +101,8 @@ const SKIP = new Set(['.build', '.DS_Store'])
 async function treeMap(dir: string, ref: string | null, prefix: string): Promise<Map<string, string>> {
   const m = new Map<string, string>()
   if (!ref) return m
-  const out = await git(dir, ['ls-tree', '-r', '-z', ref, '--', prefix]).catch(() => '')
+  // 읽지 못한 것을 「파일이 없다」로 넘기지 않는다: 모두 지운 것처럼 보인다
+  const out = await git(dir, ['ls-tree', '-r', '-z', ref, '--', prefix])
   for (const line of out.split('\0')) {
     const t = line.indexOf('\t')
     if (t < 0) continue
@@ -196,7 +198,8 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
   let settingsPulled = false
   /** 저장소 안 이름 → 맥의 실제 경로. prefix 하나(연구 하나 또는 설정)를 세 갈래로 맞춘다 */
   const merge = async (prefix: string, files: Map<string, string>, toAbs: (repoPath: string) => string): Promise<void> => {
-    const [B, R, L] = await Promise.all([treeMap(opts.dir, baseRef, prefix), treeMap(opts.dir, remoteRef, prefix), localMap(opts.dir, files)])
+    const [was, R, L] = await Promise.all([treeMap(opts.dir, baseRef, prefix), treeMap(opts.dir, remoteRef, prefix), localMap(opts.dir, files)])
+    const B = R.size ? was : new Map<string, string>() // GitHub에서 통째로 없어졌으면 지난 기록 없이 본다: 맥 것을 지우지 않고 다시 올린다
     for (const p of new Set([...B.keys(), ...R.keys(), ...L.keys()])) {
       const b = B.get(p), r = R.get(p), l = L.get(p)
       if (l === r) continue
@@ -224,14 +227,22 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
   }
 
   const projects: string[] = []
+  /** 맞춘 적이 있는데 workbench/가 없거나 빈 연구: 올리지도 받지도 않는다 */
+  const paused: string[] = []
+  /** 맞추기 시작할 때 맥에 있던 파일 (저장소 안 이름) */
+  const seen: string[] = []
   for (const t of candidates) {
     const prefix = `${t.id}/workbench`
     const wb = path.join(t.path, 'workbench')
-    const hasRemote = (await treeMap(opts.dir, remoteRef, prefix)).size > 0
-    if (!fs.existsSync(wb) && !hasRemote) continue
-    projects.push(t.id)
-    const files = new Map(walk(wb).map((r) => [`${prefix}/${r}`, path.join(wb, r)]))
-    try { await merge(prefix, files, (p) => path.join(wb, p.slice(prefix.length + 1))) } catch (e) { return fail(`${t.id}: ${firstLine(e)}`) }
+    try {
+      const hasRemote = (await treeMap(opts.dir, remoteRef, prefix)).size > 0
+      if (!fs.existsSync(wb) && !hasRemote) continue
+      const files = new Map(walk(wb).map((r) => [`${prefix}/${r}`, path.join(wb, r)]))
+      if (!files.size && hasRemote && (await treeMap(opts.dir, baseRef, prefix)).size) { paused.push(t.id); continue }
+      projects.push(t.id)
+      seen.push(...files.keys())
+      await merge(prefix, files, (p) => path.join(wb, p.slice(prefix.length + 1)))
+    } catch (e) { return fail(`${t.id}: ${firstLine(e)}`) }
   }
   if (opts.settings) {
     const s = opts.settings
@@ -248,6 +259,13 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
     const from = candidates.find((t) => t.id === id)!.path
     fs.rmSync(to, { recursive: true, force: true })
     if (fs.existsSync(path.join(from, 'workbench'))) fs.cpSync(path.join(from, 'workbench'), to, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) })
+  }
+  // 맞추는 사이에 없어진 파일은 이번에 지우지 않는다 (폴더가 통째로 빠지는 중일 수 있다). 다음 맞추기가 다시 본다
+  const gone = seen.filter((p) => !fs.existsSync(path.join(opts.dir, p)))
+  if (gone.length && remoteRef) {
+    const tracked = new Set((await git(opts.dir, ['ls-files', '-z'])).split('\0'))
+    const back = gone.filter((p) => tracked.has(p))
+    if (back.length) await gitAt(opts.dir, ['checkout-index', '--force', '-z', '--stdin'], { timeout: GIT_TIMEOUT.backup, input: back.join('\0') + '\0' })
   }
   const paths = [...projects]
   if (opts.settings && fs.existsSync(opts.settings)) {
@@ -273,13 +291,17 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
   // 서버로 정한 컴퓨터(설정 › 기기 관리)는 이 사본에 _settings/server.yaml을 쓴다. 함께 올려야 다른 컴퓨터가 받아 서버에 알린다 (11/20 맥북에서 안 보임)
   if (fs.existsSync(path.join(opts.dir, SERVER_FILE))) paths.push(SERVER_FILE)
   const extra = { pulled, conflicts, settingsPulled }
+  const stopped = paused.length ? t(`${paused.join(', ')}: workbench/ 폴더가 없거나 비어 있어 맞추지 않았습니다. 폴더를 제자리에 돌려놓으면 이어서 맞춥니다. GitHub의 것은 그대로이고, 사본은 ${opts.dir}의 같은 이름 폴더에 있습니다`, `${paused.join(', ')}: not synced because the workbench/ folder is missing or empty. Put it back and syncing continues. GitHub still has the files, and a copy is in the folder of the same name in ${opts.dir}`) : ''
+  const said = (message: string) => (stopped ? { message: `${message} · ${stopped}`, error: stopped } : { message })
+  /** 이번에 양쪽을 견준 경로: 기준은 이것만 옮긴다 */
+  const compared = [...projects.map((id) => `${id}/workbench`), ...(opts.settings ? [SETTINGS] : [])]
   const what = [pulled.length && t(`GitHub에서 ${pulled.length}개 받음`, `pulled ${pulled.length} from GitHub`), conflicts.length && t(`양쪽에서 고친 ${conflicts.length}개는 GitHub 것을 옆에 받아 둠`, `${conflicts.length} edited on both sides: the GitHub copy was saved alongside`)].filter(Boolean).join(', ')
   try {
     if (paths.length) await git(opts.dir, ['add', '-A', '--', ...paths])
     const changed = paths.length > 0 && (await git(opts.dir, ['status', '--porcelain', '--', ...paths])).length > 0
     if (!changed) {
-      await git(opts.dir, ['update-ref', SYNCED, 'HEAD']).catch(() => undefined)
-      return { at, projects, commit: null, pushed: false, ...extra, message: what ? t(`맞췄습니다: ${what}`, `Synced: ${what}`) : t(`바뀐 것이 없습니다 (${[...projects, ...(opts.settings ? ['앱 설정'] : [])].join(', ')})`, `Nothing changed (${[...projects, ...(opts.settings ? ['app settings'] : [])].join(', ')})`) }
+      await moveBase(opts.dir, baseRef, compared).catch(() => undefined)
+      return { at, projects, commit: null, pushed: false, ...extra, ...said(what ? t(`맞췄습니다: ${what}`, `Synced: ${what}`) : t(`바뀐 것이 없습니다 (${[...projects, ...(opts.settings ? ['앱 설정'] : [])].join(', ')})`, `Nothing changed (${[...projects, ...(opts.settings ? ['app settings'] : [])].join(', ')})`)) }
     }
     await git(opts.dir, ['-c', 'user.name=research-workspace', '-c', 'user.email=research-workspace@localhost', 'commit', '--quiet', '-m', `Sync workbench: ${paths.join(', ')}`])
     const commit = await git(opts.dir, ['rev-parse', '--short', 'HEAD'])
@@ -290,8 +312,8 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
     } catch (e) {
       return { at, projects, commit, pushed: false, ...extra, message: t(`${HERE.ko}에는 커밋했지만 GitHub에 올리지 못했습니다 — ${firstLine(e)}`, `Committed on ${HERE.en} but could not push to GitHub: ${firstLine(e)}`), error: firstLine(e) }
     }
-    await git(opts.dir, ['update-ref', SYNCED, 'HEAD'])
-    return { at, projects, commit, pushed: true, ...extra, message: t(`맞췄습니다: ${[...projects, ...(paths.includes(path.dirname(SETTINGS)) ? ['앱 설정'] : [])].join(', ')}${what ? ` (${what})` : ''}`, `Synced: ${[...projects, ...(paths.includes(path.dirname(SETTINGS)) ? ['app settings'] : [])].join(', ')}${what ? ` (${what})` : ''}`) }
+    await moveBase(opts.dir, baseRef, compared)
+    return { at, projects, commit, pushed: true, ...extra, ...said(t(`맞췄습니다: ${[...projects, ...(paths.includes(path.dirname(SETTINGS)) ? ['앱 설정'] : [])].join(', ')}${what ? ` (${what})` : ''}`, `Synced: ${[...projects, ...(paths.includes(path.dirname(SETTINGS)) ? ['app settings'] : [])].join(', ')}${what ? ` (${what})` : ''}`)) }
   } catch (e) {
     return fail(firstLine(e))
   }

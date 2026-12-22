@@ -1,4 +1,4 @@
-// 끊긴 맞추기 뒤에도 다음 맞추기가 된다 (임시 저장소만 쓴다)
+// 폴더가 통째로 없어진 것을 「지웠다」로 보지 않는다. 끊긴 맞추기 뒤에도 다음 맞추기가 된다 (임시 저장소만 쓴다)
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -10,6 +10,7 @@ import { readServerConfig, writeServerConfig } from './deviceServer.js'
 let tmp: string
 beforeAll(() => { tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-backup-guard-')) })
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
+const g = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim()
 
 const NOTE = 'workbench/notes/n/note.md'
 /** 같은 개인 저장소를 쓰는 두 컴퓨터. 둘 다 프로젝트 p를 한 번 맞춘 상태 */
@@ -31,8 +32,88 @@ async function pair(name: string) {
   a.write('workbench/research.yaml', 'title: T\n'); a.write(NOTE, 'v1\n')
   await a.run(); await b.run()
   expect(b.read(NOTE)).toBe('v1\n')
-  return { a, b }
+  return { remote, a, b, files: () => g(remote, 'ls-tree', '-r', '--name-only', 'main').split('\n').filter((f) => f.startsWith('p/')) }
 }
+const BOTH = ['p/workbench/notes/n/note.md', 'p/workbench/research.yaml']
+
+describe('맞추기: 통째로 없어진 폴더', () => {
+  it.each([['없음', false], ['비어 있음', true]])('workbench/ 폴더가 %s이면 그 프로젝트를 멈추고 알리며, GitHub와 다른 컴퓨터의 것은 지우지 않는다', async (_n, empty) => {
+    const { a, b, files } = await pair(`gone-${empty}`)
+    fs.rmSync(a.at('workbench'), { recursive: true })
+    if (empty) fs.mkdirSync(a.at('workbench/notes'), { recursive: true })
+    const r = await a.run()
+    expect(r).toMatchObject({ projects: [], pulled: [], commit: null })
+    expect(r.message).toContain('p')
+    expect(r.message).toContain('workbench/')
+    expect(r.error).toBeTruthy()
+    expect(files()).toEqual(BOTH)
+    expect(await b.run()).toMatchObject({ pulled: [] })
+    expect(b.read(NOTE)).toBe('v1\n')
+  })
+
+  it('멈춘 사이 다른 컴퓨터가 고친 글을, 되돌아온 옛 폴더로 덮지 않는다', async () => {
+    const { remote, a, b } = await pair('back')
+    fs.renameSync(a.at('workbench'), a.at('away'))
+    await a.run()
+    b.write(NOTE, 'v2 from b\n'); await b.run()
+    await a.run()
+    fs.rmSync(a.at('workbench'), { recursive: true, force: true })
+    fs.renameSync(a.at('away'), a.at('workbench'))
+    expect(await a.run()).toMatchObject({ pulled: ['p/workbench/notes/n/note.md'], conflicts: [] })
+    expect(a.read(NOTE)).toBe('v2 from b\n')
+    expect(g(remote, 'show', `main:p/${NOTE}`)).toBe('v2 from b')
+  })
+
+  it('프로젝트 폴더가 통째로 빠져 있던 동안의 일도 같다', async () => {
+    const { a, b } = await pair('offline')
+    fs.renameSync(a.dir, `${a.dir}-away`)
+    await a.run({ chats: { x: '{}' } })
+    b.write(NOTE, 'v2 from b\n'); await b.run()
+    await a.run({ chats: { x: '{"n":1}' } })
+    fs.renameSync(`${a.dir}-away`, a.dir)
+    await a.run()
+    expect(a.read(NOTE)).toBe('v2 from b\n')
+  })
+
+  it('GitHub에서 프로젝트가 통째로 없어져도 이 컴퓨터의 글을 지우지 않고 다시 올린다', async () => {
+    const { remote, b, files } = await pair('remote-gone')
+    const other = path.join(tmp, 'remote-gone-other')
+    execFileSync('git', ['clone', '-q', remote, other])
+    fs.writeFileSync(path.join(other, 'README.md'), 'x\n'); g(other, 'add', '.')
+    g(other, 'rm', '-rq', 'p'); g(other, 'commit', '-qm', 'rm'); g(other, 'push', '-q', 'origin', 'main')
+    expect(await b.run()).toMatchObject({ pulled: [], pushed: true })
+    expect(b.read(NOTE)).toBe('v1\n')
+    expect(files()).toEqual(BOTH)
+  })
+
+  it('파일 하나를 지운 것은 전처럼 다른 컴퓨터에도 지워진다', async () => {
+    const { a, b, files } = await pair('one')
+    fs.rmSync(a.at(NOTE))
+    expect(await a.run()).toMatchObject({ pushed: true })
+    expect(files()).toEqual(['p/workbench/research.yaml'])
+    expect(await b.run()).toMatchObject({ pulled: ['p/workbench/notes/n/note.md'] })
+    expect(b.read(NOTE)).toBeNull()
+  })
+
+  it('맞추는 도중에 폴더가 없어져도 지운 것으로 올리지 않는다', async () => {
+    const { a, b, remote, files } = await pair('midway')
+    const other = path.join(tmp, 'midway-q') // 뒤에 맞추는 프로젝트: 이것을 받는 사이에 p의 폴더가 없어진다
+    fs.mkdirSync(other)
+    execFileSync('git', ['init', '-q', other])
+    b.write(NOTE, 'v2\n'); await b.run({ targets: [{ id: 'p', path: b.dir }, { id: 'q', path: b.dir }] })
+    await a.run()
+    const both = [{ id: 'p', path: a.dir }, { id: 'q', path: other }]
+    let hit = false
+    await a.run({ targets: both, beforeWrite: () => { hit = true; fs.rmSync(a.at('workbench'), { recursive: true, force: true }) } })
+    expect(hit).toBe(true)
+    expect(files()).toEqual(BOTH)
+    expect((await a.run({ targets: both })).error).toContain('workbench/')
+    expect(files()).toEqual(BOTH)
+    expect(g(remote, 'show', `main:p/${NOTE}`)).toBe('v2')
+    await b.run()
+    expect(b.read(NOTE)).toBe('v2\n')
+  })
+})
 
 describe('맞추기: 끊긴 뒤', () => {
   it('복사하다 끊겨 사본이 어지러워도 다음 맞추기가 된다', async () => {
