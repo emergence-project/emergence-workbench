@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { git, GIT_TIMEOUT } from './git.js'
+import { git, GIT_TIMEOUT, sendBoxed } from './git.js'
 
 /** 되돌리기 전의 모습을 남기는 ref (appWorktree.ts의 worktreeRestore) */
 export const REWOUND = 'refs/rewound'
@@ -93,7 +93,7 @@ export async function handOver(root: string, dir: string, branch: string, except
     const ahead = !there || await git(dir, ['merge-base', '--is-ancestor', there, sha]).then(() => true, () => false)
     specs.push(`${sha}:${ahead ? to : `${to}-${sha.slice(0, 8)}`}`)
   }
-  if (specs.length) await git(root, ['-c', 'protocol.version=2', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', dir, ...specs], { timeout: GIT_TIMEOUT.clone })
+  if (specs.length) await git(root, ['-c', 'protocol.version=2', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', ...sendBoxed(dir), dir, ...specs], { timeout: GIT_TIMEOUT.clone })
 }
 
 /** clone을 지운다: 먼저 이름을 바꿔, 지우다 멈춰도 반쯤 된 폴더가 대화의 자리에 남지 않는다 */

@@ -5,11 +5,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAppBox } from './appBox.js'
-import { makeClone } from './appClone.js'
+import { handOver, makeClone } from './appClone.js'
 import { syncClone } from './appInstall.js'
 import { worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
 import { git, setFallbackIdentity } from './git.js'
-import { gitBoxEnv, moveIn, removeIn, useGitBox, writeIn } from './gitBox.js'
+import { gitBoxEnv, gitProfile, moveIn, netError, removeIn, useGitBox, writeIn } from './gitBox.js'
 
 // 실제 맥 격리로 본다. 이 시험이 이미 격리 안에서 돌면(격리를 겹쳐 띄울 수 없다) 건너뛴다
 const canBox = process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1'
@@ -82,11 +82,34 @@ describe.runIf(canBox)('격리에 든 작업 폴더의 git (gitBox)', () => {
     await removeIn(dir, ['new/f.txt']); expect(fs.existsSync(path.join(dir, 'new/f.txt'))).toBe(false)
   })
 
+  it('앱 저장소와 다른 저장소의 git은 감싸지 않는다', async () => {
+    await git(root, ['config', 'alias.zz', 'status'])
+    expect(plain(root, 'config', 'alias.zz')).toBe('status')
+    expect(gitBoxEnv(root)).toEqual({})
+  })
+
   it('git은 앱 설정을 읽지 못하고, 제 설정 · 훅 자리에 쓰지 못한다', async () => {
     fs.writeFileSync(path.join(config, 'app-key'), 'DECOY')
     await expect(git(dir, ['hash-object', path.join(config, 'app-key')])).rejects.toThrow()
     await expect(git(dir, ['config', 'core.sshCommand', 'x'])).rejects.toThrow(/^Command failed: \(sandboxed\) \//)
     await expect(writeIn(dir, '.git/HOOKS/post-commit', 'x')).rejects.toThrow()
+  })
+
+  it('올리는 git의 오류에도 앱 열쇠가 실리지 않는다', async () => {
+    fs.writeFileSync(path.join(config, 'app-key'), 'DECOY-KEY-1')
+    fs.symlinkSync(path.join(config, 'app-key'), path.join(dir, '.git/objects/info/alternates'))
+    // 격리가 읽기를 막는다: 오류를 거르기 전의 글에도 없다
+    const push = (profile: string) => { try { execFileSync('/usr/bin/sandbox-exec', ['-p', profile, 'git', '-C', dir, 'push', 'origin', 'HEAD:refs/heads/x'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); return '' } catch (e) { return e && typeof e === 'object' && 'stderr' in e ? String(e.stderr) : '' } }
+    expect(push('(version 1)(allow default)(deny file-write*)(allow file-write* (literal "/dev/null"))')).toContain('DECOY-KEY-1')
+    expect(push(gitProfile(dir, config, { net: true }))).not.toContain('DECOY')
+    const said = await git(dir, ['push', 'origin', 'HEAD:refs/heads/x']).then(() => '', (e: Error) => `${e.message}${'stderr' in e ? String(e.stderr) : ''}`)
+    expect(said).toContain('could not exchange'); expect(said).not.toContain('DECOY')
+  })
+
+  it('지우기 전에 커밋을 앱 저장소로 옮길 때도 보내는 쪽은 격리 안이다', async () => {
+    fs.writeFileSync(path.join(dir, 'b.txt'), 'b'); await git(dir, ['add', '-A']); await git(dir, ['commit', '-m', 'b'])
+    await handOver(root, dir, 'claude/app-1')
+    expect(plain(root, 'rev-parse', 'claude/app-1')).toBe(plain(dir, 'rev-parse', 'HEAD'))
   })
 
   it('찍고 되돌리기 · 커밋 · 올리기 · main 받기는 그대로 된다', async () => {
@@ -113,5 +136,15 @@ describe.runIf(canBox)('격리에 든 작업 폴더의 git (gitBox)', () => {
     try { execFileSync('git', ['status', '--porcelain'], { cwd: dir, env, stdio: 'ignore' }) } catch { /* 하위 저장소를 읽지 못해 실패해도 된다 */ }
     expect(ran()).toBe(false)
     expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, env, encoding: 'utf8' }).trim()).toBe('a')
+  })
+})
+
+// 격리를 띄우지 못하는 곳(CI)에서도 돈다
+describe('GitHub와 주고받는 git의 오류 (netError)', () => {
+  it('정해 둔 줄만 남긴다', () => {
+    const e = Object.assign(new Error('Command failed: git push\nerror: object directory /w/.git/objects/SECRET does not exist'), { stderr: "error: object directory /w/.git/objects/SECRET does not exist\nfatal: unexpected line in .git/packed-refs: SECRET\nremote: Permission to a/b denied\n ! [rejected]        HEAD -> x (fetch first)\nerror: failed to push some refs to 'https://github.com/a/b'\n" })
+    const m = netError(e).message
+    expect(m).not.toContain('SECRET')
+    expect(m).toContain('fetch first'); expect(m).toContain('Permission to a/b denied')
   })
 })

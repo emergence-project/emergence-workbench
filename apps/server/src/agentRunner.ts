@@ -282,7 +282,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           return d.allow ? { behavior: 'allow', updatedInput: d.input ?? toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
-        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...input.env, ...(sandbox && input.appChat && gitBoxEnv(input.cwd)) },
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...input.env, ...(sandbox && input.appChat && gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env })) },
         ...executable(),
       },
     })

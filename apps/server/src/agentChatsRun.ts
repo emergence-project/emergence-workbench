@@ -299,7 +299,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (got.answer === 'deny' || !got.answers) return { allow: false, message: got.note ? `The user closed the questions without picking and said: ${got.note}` : 'The user closed the questions without answering. Continue without these answers or ask in words.' }
         return { allow: true, input: { ...input, answers: got.answers } }
       }
-      const env = { ...(app && appEnv(c.id, c.worktree)), ...accountEnv(this.deps.accounts, c) }
+      const env = { ...(app && appEnv(c.id, (c.agent ?? 'claude-code') === 'claude-code' ? c.worktree : undefined)), ...accountEnv(this.deps.accounts, c) }
       // 받는 지침 (12/4 D1, agentGuide.ts): 다른 앱(profile)을 고치는 대화는 그 앱의 규칙을 따르므로 넣지 않는다. 언어는 설정 › 대화 언어
       const guideOf = (kind: GuideKind, repo?: string) => ({ ...(this.deps.guide && !app?.profile?.id && { guide: this.deps.guide({ kind, ...(repo && { repo }) }) }), ...(this.deps.lang && { lang: this.deps.lang() }) })
       // 중앙이 연 하위 대화는 시작할 때 서버 주소 · 작업 폴더 · 계정을 안다 (11/30 피드백 「하위 대화」)

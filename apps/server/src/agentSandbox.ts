@@ -109,6 +109,11 @@ const SECRET_VARS = [...new Set(['RW_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'ANTHROPI
  */
 const READ_DENIED = [...new Set([...HOME_SECRETS, ...Object.values(ACP_AGENTS).flatMap((a) => a.loginFiles)])]
 
+/** 이 컴퓨터의 Claude Code 계정 폴더 (로그인 · 모든 대화의 기록) */
+const claudeDirOf = (home: string, env: NodeJS.ProcessEnv, account?: string) => real(account || env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'))
+/** 홈에서 에이전트의 명령이 읽지 못하는 곳 모두. 에이전트의 폴더에서 서버가 부르는 git도 같다 (gitBox.ts) */
+export const homeDenied = (home = os.homedir(), env: NodeJS.ProcessEnv = process.env, account?: string): string[] => [...READ_DENIED.map((p) => path.join(home, p)), claudeDirOf(home, env, account)]
+
 /** Claude Code 계정 폴더를 통째로 막은 뒤 다시 여는 곳: 명령마다 읽는 셸 환경 (PATH 등). 이 대화의 세션 폴더 · session-env/<세션>은 따로 연다 */
 const CLAUDE_OPEN = ['shell-snapshots']
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -204,8 +209,8 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   const config = o.app ? [configDir] : isUnder(cwd, configDir) ? ls(configDir).map((n) => path.join(configDir, n)).filter((d) => !isUnder(cwd, d)) : [configDir]
   // Claude Code 계정 폴더 (12/2): 통째로 막고(로그인 파일 · 모든 대화의 기록 · history.jsonl · file-history …), 셸 환경과 이 대화의 세션 폴더
   // (tool-results · 하위 에이전트)만 다시 연다. Claude Code는 로그인과 대화 기록을 한 폴더에 두고 나누는 설정이 없다. 더한 계정 · 기본 계정 모두 같게
-  const claudeDir = real(o.accountDir || env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'))
-  const denyRead = [...new Set([...config, ...READ_DENIED.map((p) => path.join(home, p)), claudeDir])]
+  const claudeDir = claudeDirOf(home, env, o.accountDir)
+  const denyRead = [...new Set([...config, ...homeDenied(home, env, o.accountDir)])]
   const own = o.session && SESSION_ID.test(o.session) ? [...sessionDirs(claudeDir, o.cwd, o.session), path.join(claudeDir, 'session-env', o.session)] : []
   const allowRead = [...(o.app ? [cwd] : []), ...CLAUDE_OPEN.map((d) => path.join(claudeDir, d)), ...own]
   return {

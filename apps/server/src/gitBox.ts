@@ -4,7 +4,8 @@
  * 길을 하나씩 막지 않고 git이 할 수 있는 일을 줄인다:
  * - 쓰기는 그 작업 폴더만 (제 `.git`의 설정 · 훅 자리는 빼고).
  * - GitHub와 주고받지 않는 git은 git 말고 다른 프로그램을 띄우지 못하고, 인터넷을 쓰지 못하고, 앱 설정과 홈의 열쇠를 읽지 못한다.
- * - GitHub와 주고받는 git(push · fetch origin)은 로그인이 있어야 해서 쓰기만 줄인다. 작업 폴더의 파일과 하위 저장소는 보지 않게 한다.
+ * - GitHub와 주고받는 git(push · fetch origin)은 로그인이 있어야 해서 인터넷 · 프로그램 · git의 로그인 자리(LOGIN)를 연다. 작업 폴더의 파일과 하위 저장소는 보지 않게 한다.
+ *   연 자리를 링크로 가리키면 git이 그 글을 오류에 적으므로, 오류는 정해 둔 줄만 돌려준다 (netError). 오류 글은 에이전트에게 간다.
  * Claude Code가 스스로 부르는 git도 같다: PATH 맨 앞의 boxbin/git이 이 격리로 돌린다.
  */
 import { execFile, execFileSync } from 'node:child_process'
@@ -12,7 +13,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { HOME_SECRETS } from '@rw/core'
+import { homeDenied } from './agentSandbox.js'
 import { boxedClone } from './appBox.js'
 import { setGitBox } from './git.js'
 
@@ -40,25 +41,37 @@ function gitHere(): { git: string; dir: string } {
   return found
 }
 
+/** git이 로그인할 때 읽는 홈의 자리: GitHub와 주고받을 때만 연다 */
+const LOGIN = ['.ssh', '.config/gh', '.git-credentials', '.config/git', '.netrc', 'Library/Keychains']
+
+/** GitHub와 주고받는 git의 오류에서 돌려줄 줄: 거절된 브랜치, GitHub가 보낸 말, 연결 · 로그인 실패. 나머지는 읽어서는 안 되는 파일의 글일 수 있다 */
+const NET_LINE = /^(?: ! \[(?:remote )?rejected\] |remote: |fatal: (?:unable to access 'https?:|Authentication failed for 'https?:|could not read (?:Username|Password) for 'https?:|Could not read from remote repository|couldn't find remote ref )|ssh: |git@[\w.-]+: Permission denied)/
+export function netError(e: unknown): Error {
+  const text = e && typeof e === 'object' && 'stderr' in e ? String(e.stderr) : ''
+  const lines = text.split('\n').filter((l) => NET_LINE.test(l))
+  return new Error(`git could not exchange with the remote repository.\n${lines.length ? lines.join('\n') : 'Its output is not shown, because it may quote files outside the work folder.'}`)
+}
+
 /** 격리 규칙 글. net = GitHub와 주고받는 git. shell = 앱 저장소에서 받는 fetch: git이 보내는 쪽 git을 sh로 띄운다. run = git 말고 돌릴 명령 하나. also = 함께 쓸 폴더 */
 export function gitProfile(dir: string, configDir: string, o: { net?: boolean; shell?: boolean; run?: string; also?: string } = {}): string {
   const at = real(dir), git = gitHere(), home = os.homedir()
+  const login = LOGIN.map((p) => path.join(home, p)), secret = homeDenied().filter((p) => !o.net || !login.includes(p))
   const open = [at, ...(o.also ? [real(o.also)] : [])]
   return ['(version 1)', '(allow default)', '(deny file-write*)',
     `(allow file-write* ${open.map(under).join(' ')} (literal "/dev/null"))`,
     `(deny file-write* (regex ${JSON.stringify(`^${literal(at)}/${anyCase('.git').replace('.', '\\.')}/(${KEPT.map(anyCase).join('|')})(/|$)`).replace(/^"/, '#"').replace(/\\\\/g, '\\')}))`,
+    `(deny file-read-data ${[real(configDir), ...secret].map(under).join(' ')})`,
+    `(allow file-read-data ${open.map(under).join(' ')})`,
     ...(o.net ? [] : [
       '(deny network*)',
-      `(deny file-read-data ${[real(configDir), ...HOME_SECRETS.map((p) => path.join(home, p))].map(under).join(' ')})`,
-      `(allow file-read-data ${open.map(under).join(' ')})`,
       '(deny process-exec*)',
       `(allow process-exec* (literal ${q(o.run ?? git.git)}) (literal ${q(git.git)}) ${under(git.dir)}${o.shell ? ' (literal "/bin/sh") (literal "/bin/bash")' : ''})`,
     ])].join('\n')
 }
 
 let config: string | undefined
-/** 이 폴더의 일을 격리로 돌리는가. 이 서버가 이미 격리 안이면(에이전트가 돌리는 시험) 자식도 그 안이다: 격리를 겹쳐 띄울 수 없다 */
-const boxed = (dir: string): string | undefined => (config && process.env.SANDBOX_RUNTIME !== '1' && !path.basename(dir).startsWith('.clone-') && boxedClone(dir) ? config : undefined)
+/** 이 폴더의 일을 격리로 돌리는가: 대화의 작업 폴더(<설정 폴더>/agent-worktrees/<대화>)만. 앱 저장소 · 연구 저장소의 git은 전과 같다. 이 서버가 이미 격리 안이면(에이전트가 돌리는 시험) 자식도 그 안이다: 격리를 겹쳐 띄울 수 없다 */
+const boxed = (dir: string): string | undefined => (config && process.env.SANDBOX_RUNTIME !== '1' && real(path.dirname(dir)) === path.join(real(config), 'agent-worktrees') && !path.basename(dir).startsWith('.clone-') && boxedClone(dir) ? config : undefined)
 const subcommand = (args: string[]) => { let i = 0; while (args[i] === '-c') i += 2; return args[i] }
 
 /** git이 돌 때마다 그 폴더를 보고 격리로 감싼다 (git.ts). 앱이 켜질 때 스위치와 함께 켠다 (server.ts) */
@@ -68,7 +81,7 @@ export function useGitBox(configDir: string | undefined): void {
     const at = boxed(dir)
     if (!at) return undefined
     const sub = subcommand(args), net = sub === 'push' || (sub === 'fetch' && args.includes('origin'))
-    return { file: '/usr/bin/sandbox-exec', args: ['-p', gitProfile(dir, at, { net, shell: sub === 'fetch' }), gitHere().git, ...QUIET] }
+    return { file: '/usr/bin/sandbox-exec', args: ['-p', gitProfile(dir, at, { net, shell: sub === 'fetch' }), gitHere().git, ...QUIET], ...(net && { error: netError }) }
   })
 }
 

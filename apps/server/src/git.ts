@@ -70,13 +70,13 @@ const authEnv = (): Record<string, string> => githubHeader
   : {}
 
 /** 에이전트가 쓰는 작업 폴더의 git을 격리로 감싼다 (gitBox.ts). 앞에 붙일 프로그램과 인자를 돌려준다 */
-type GitBox = (dir: string, args: string[]) => { file: string; args: string[] } | undefined
+type GitBox = (dir: string, args: string[]) => { file: string; args: string[]; error?: (e: unknown) => Error } | undefined
 let box: GitBox | undefined
 export function setGitBox(b: GitBox | undefined): void { box = b }
 
 const run = (args: string[], o: GitOptions) => {
   const r = plain(args, o), b = args[0] === '-C' && args[1] ? box?.(args[1], args.slice(2)) : undefined
-  return b ? { ...r, file: b.file, args: [...b.args, ...r.args] } : r
+  return { ...r, ...(b && { file: b.file, args: [...b.args, ...r.args], error: b.error }) }
 }
 const plain = (args: string[], o: GitOptions) => ({
   file: 'git',
@@ -89,7 +89,8 @@ const plain = (args: string[], o: GitOptions) => ({
 })
 
 /** 격리로 감싼 git의 오류에는 격리 규칙이 통째로 든다: 보통 git처럼 보이게 줄인다 */
-const short = (r: { file: string; args: string[] }) => (e: unknown): never => {
+const short = (r: { file: string; args: string[]; error?: (e: unknown) => Error }) => (e: unknown): never => {
+  if (r.error) throw r.error(e)
   if (r.file !== 'git' && e instanceof Error) e.message = e.message.replace([r.file, ...r.args.slice(0, 2)].join(' '), '(sandboxed)')
   throw e
 }
@@ -102,6 +103,15 @@ export async function gitRun(args: string[], o: GitOptions = {}): Promise<string
     const p = execFile(r.file, r.args, opts, (e, out) => (e ? reject(e) : resolve(out)))
     p.stdin!.end(o.input)
   }).catch(short(r))
+}
+
+/**
+ * 에이전트의 작업 폴더에서 다른 저장소로 받을 때 붙일 인자: 보내는 쪽 git(upload-pack)도 그 폴더의 격리 안에서 돈다. 격리가 없으면 빈 배열
+ * (fetch를 부르는 git은 받는 저장소의 것이라 감싸지 않는다)
+ */
+export function sendBoxed(dir: string): string[] {
+  const b = box?.(dir, ['upload-pack'])
+  return b ? [`--upload-pack=${[b.file, ...b.args, 'upload-pack'].map((a) => `'${a.replace(/'/g, `'\\''`)}'`).join(' ')}`] : []
 }
 
 /** 제 .git 폴더에 commondir이 있으면 git이 다른 저장소에 쓴다. git이 만드는 일은 없으니(worktree의 .git은 파일이다) 돌리지 않는다 (12/22 명세 58) */
