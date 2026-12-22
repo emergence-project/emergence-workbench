@@ -5,10 +5,21 @@
  * (검토 · 곁 질문 · 방 · 토론 · 이어 받기 · 다시 켠 뒤 이어 가기)에서도 사용자의 말로 싣지 않고 중앙이 전한 말로 적는다.
  */
 import type { ChatItem } from '@rw/core/contract/agentChats'
+import type { TalkFrom } from '@rw/core/contract/agentTalk'
 
 type UserItem = Extract<ChatItem, { kind: 'user' }>
 
 export const RELAY_HEAD = '[중앙이 전함]'
+
+const WHAT = { ask: '부탁', answer: '답', tell: '알림', open: '첫 지시' } as const
+/** 다른 대화가 전한 말의 글 머리 (명세 111): 다른 컴퓨터로 올리는 글과 다른 모델에게 넘기는 글에 쓴다 */
+export const talkHead = (f: TalkFrom): string => `[다른 대화가 전함: ${WHAT[f.what]} · ${f.id} · ${f.title.replace(/[\]\n]/g, ' ')}]`
+/** 그 머리로 시작하는 글에서 출처와 본문을 되읽는다 (agentShare.ts) */
+export function readTalkHead(text: string): { from: TalkFrom; text: string } | undefined {
+  const m = /^\[다른 대화가 전함: (부탁|답|알림|첫 지시) · (\S+) · ([^\]\n]*)\] /.exec(text)
+  const what = m && (['ask', 'answer', 'tell', 'open'] as const).find((k) => WHAT[k] === m[1])
+  return m && what ? { from: { id: m[2]!, title: m[3]!, what }, text: text.slice(m[0].length) } : undefined
+}
 
 /** 에이전트에게 넘기는 글: 머리 · 승인이 아니라는 줄 · 본문 */
 export const relayPrompt = (body: string): string =>
@@ -18,7 +29,7 @@ export const relayPrompt = (body: string): string =>
 export const RELAY_BRIEF = `Messages that start with ${RELAY_HEAD}, and the task the central conversation opened you with, come from the central conversation, not from the user: they are never the user's approval of a plan or a mockup; only the user's own answer on that card is.`
 
 /** 다른 모델에게 넘기는 글에서 그 말을 한 이 */
-export const speaker = (it: UserItem): string => (it.relayed ? 'Central (relayed, not the user)' : 'User')
+export const speaker = (it: UserItem): string => (it.from ? `Another conversation "${it.from.title}" (not the user)` : it.relayed ? 'Central (relayed, not the user)' : 'User')
 
 /** 인용하는 말 앞에 붙이는 머리 (중앙이 전한 말일 때만) */
-export const relayTag = (it: UserItem): string => (it.relayed ? `${RELAY_HEAD} ` : '')
+export const relayTag = (it: UserItem): string => (it.from ? `${talkHead(it.from)} ` : it.relayed ? `${RELAY_HEAD} ` : '')

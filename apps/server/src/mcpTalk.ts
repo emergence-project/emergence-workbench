@@ -1,0 +1,45 @@
+/** 대화끼리 말하는 도구 (명세 111, 서버 agentTalk.ts): 프로젝트 대화의 chat_message, 그 프로젝트 주 대화의 chat_open */
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { z } from 'zod'
+import { KidOpened, TALK_TURNS, TALK_WAIT_MIN, Talked } from '@rw/core/contract/agentTalk'
+import type { Text } from './mcp.js'
+
+type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
+const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
+const LIMIT = `Not sent: the conversations used the ${TALK_TURNS} turns they may take on one user message. The app asks the user; if the user allows more, the app does this itself. Do not retry. Continue without it, or end your turn and say what is left.`
+const GONE = { archived: 'it is archived', missing: 'there is no such conversation on this computer', unopened: 'the user has not opened that main conversation yet' } as const
+
+/** chat_message의 답 */
+export function talkedText(b: Talked): string {
+  if (b.result === 'limit') return LIMIT
+  if (b.result === 'gone') return `Not sent: no conversation to receive it ("${b.to}": ${GONE[b.why ?? 'missing']}). It is not woken or restored. Continue without it.`
+  if (b.result === 'late') return `Stored for the user in "${b.to}", but it does not wake that conversation: the request was already closed.`
+  return b.ask ? `Sent to "${b.to}" as request ${b.ask}. Its answer wakes this conversation; without one in ${TALK_WAIT_MIN} minutes the app tells you so. Do not wait or poll: carry on, or end your turn.` : `Sent to "${b.to}".`
+}
+
+export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean): void {
+  const base = `/api/agent-chats/${encodeURIComponent(chat)}`
+  const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
+  server.registerTool('chat_message', {
+    title: 'Message another conversation',
+    description: `Message another conversation of this project (ids from chat_list). kind ask = you need an answer (a question, work, "check whether this is right"): it wakes that conversation and its answer wakes this one. kind tell = a result or fact it should know: it does not wake it and takes no answer. To answer a request you received, pass its id as replyTo; only the first answer wakes the asker. Never send greetings, thanks or "received". Link to another conversation's claim instead of copying it. One user message pays for ${TALK_TURNS} turns between conversations (an ask takes two), so ask only what you cannot settle here.`,
+    inputSchema: {
+      kind: z.enum(['ask', 'tell']), to: z.string().describe('Conversation id from chat_list, or the asker\'s id when answering'),
+      text: z.string().max(8000).describe('The message, complete in itself: that conversation does not see this one'),
+      replyTo: z.string().optional().describe('Id of the request you answer (a-…)'),
+    },
+    annotations,
+  }, async (a) => { const r = await post(`${base}/talk`, a); return r.ok ? text(talkedText(Talked.parse(r.body))) : r.error })
+  if (!main) return
+  server.registerTool('chat_open', {
+    title: 'Open sub-conversation',
+    description: 'Open a new conversation in this project and hand it one piece of work. This is the project\'s main conversation: only it can open conversations, and those it opens cannot open more. Use it for work that stands on its own; do short work here. It sends its result here as a notice when done; a notice does not wake this conversation, so when this turn\'s work must go on with the result, send it an ask with chat_message right after opening. Do not rewrite its task: link to it.',
+    inputSchema: { title: z.string().max(60).describe('Short title the user sees in the conversation list'), task: z.string().max(20000).describe('What to do: the user\'s own words, then the context it needs') },
+    annotations,
+  }, async (a) => {
+    const r = await post(`${base}/kids`, a)
+    if (!r.ok) return r.error
+    const b = KidOpened.parse(r.body)
+    return text(b.result === 'limit' ? LIMIT : `Opened ${b.id} "${b.title}".`)
+  })
+}

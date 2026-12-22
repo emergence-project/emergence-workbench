@@ -29,7 +29,7 @@ export function helpReply(b: CentralHelped): string {
   const together = b.together ? ` News from ${b.together} other conversation${b.together > 1 ? 's' : ''} comes to it in the same wake-up.` : ''
   const back = b.mine
     ? 'If the central conversation has something for you, it comes to this conversation as a message.'
-    : 'This conversation is not one of its sub-conversations, so the central conversation cannot message it: it opens a conversation for the work or tells the user.'
+    : 'The central conversation answers with a message to this conversation, opens a conversation for the work, or tells the user.'
   return `${head}${when}${why}${ahead}${together}\n${back} Do not send this request again and do not wait for a reply: continue with your own work.`
 }
 

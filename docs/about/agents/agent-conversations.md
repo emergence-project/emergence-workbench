@@ -26,6 +26,11 @@ code:
   - apps/server/src/agentRunner.ts
   - apps/server/src/agentInbox.ts
   - apps/server/src/centralHelp.ts
+  - apps/server/src/agentTalk.ts
+  - apps/server/src/talkLedger.ts
+  - apps/server/src/mcpTalk.ts
+  - packages/core/src/contract/agentTalk.ts
+  - apps/web/src/AgentTalk.tsx
   - apps/web/src/AgentChats.tsx
   - apps/web/src/AgentSide.tsx
   - apps/web/src/AgentProjectPick.tsx
@@ -40,7 +45,12 @@ code:
 - 프로젝트 하나에 일 하나씩 대화를 엽니다. 맥의 Claude Code(또는 고른 다른 에이전트)가 그 프로젝트 저장소에서 일합니다. 프로젝트 안에서는 오른쪽 사이드바의 에이전트가 지금 프로젝트의 대화이고, 기록의 질문 · 지시에서도 대화를 엽니다. 기록에 딸린 대화는 그 기록을 완료하면 보관함으로 갑니다.
 - **어느 화면에서나**(11/16): 홈 · 피드백 · 소개 · 설정처럼 프로젝트 밖 화면에서도 오른쪽 사이드바에 에이전트가 열립니다. 중앙과 모든 프로젝트의 최근 대화를 그 자리에서 이어 가고, 거기서 새로 쓴 말은 중앙에게 갑니다.
 - **고칠 프로젝트**(11/8, 11/19): 새 대화에서 고칠 프로젝트를 여럿 고를 수 있고, 하나는 늘 남습니다. 대화는 처음 고른 프로젝트에서 열리고 **고른 프로젝트만 고칩니다**. 다른 프로젝트 · 라이브러리(개념노트)는 필요할 때 읽기만 하고 대화에 「범위 밖」으로 보입니다. 예전의 「전체」 범위는 없앴고, 전에 연 전체 · 주제 · 노트 대화는 그대로입니다. 프로젝트 안에서 연 새 대화는 그 프로젝트만 고칩니다.
-- **중앙에 중재 요청**: 범위 밖을 고칠 일이나 대화 중에 만난 앱 버그는 에이전트가 `central_help`로 중앙 대화에 요청합니다. 중앙 대화는 그 대화가 도는 중에도 깨어나 맞는 하위 대화(그 프로젝트 · 앱 수정)를 엽니다. 중앙 대화가 없으면 에이전트가 사용자에게 말로 알립니다.
+- **중앙에 중재 요청**: 범위 밖을 고칠 일이나 대화 중에 만난 앱 버그는 에이전트가 `central_help`로 중앙 대화에 요청합니다. 중앙 대화는 그 대화가 도는 중에도 깨어나 맞는 하위 대화(그 프로젝트 · 앱 수정)를 엽니다. 같은 요청은 하나로 합치고, 중앙이 답하거나 사용자가 그 대화에 말하기 전에는 다른 요청을 받지 않습니다. 중앙은 자기가 열지 않은 대화에도 답합니다(12/23, 명세 111).
+- **대화끼리 말하기**(12/23 사용자 승인, 명세 111): 프로젝트의 대화는 두 층입니다(주 대화 → 하위 대화). 주 대화의 에이전트만 그 프로젝트에 하위 대화를 엽니다(`chat_open`). 같은 프로젝트의 대화끼리는 `chat_message`로 말합니다.
+  - **부탁**은 받는 대화를 깨우고, 첫 답은 부탁한 대화를 깨웁니다. **알림**은 깨우지 않고 다음 차례에 읽히며 답을 받지 않습니다. 보낸 대화에는 한 줄(「○○에 부탁함 · 답을 기다림」)이, 받은 대화에는 보낸 대화의 이름이 붙은 말풍선이 남습니다. 전한 말은 사용자의 승인이 아닙니다.
+  - 사용자의 말 하나로 대화끼리 10차례까지 주고받습니다. 부탁 하나는 두 차례를 씁니다. 다 쓰면 그 말을 한 대화에 카드가 떠서 사용자가 「10차례 더」나 「여기서 멈춤」을 고릅니다. 그 대화에 새로 말해도 이어집니다.
+  - 30분 안에 답이 없으면 「답 없음」으로 닫고 부탁한 대화에 알립니다. 늦은 답은 보이기만 합니다.
+  - 일하는 중이거나 허락을 기다리거나 사용자가 멈춘 대화는 깨우지 않고 말을 모아 둡니다. 보관한 대화는 되살리지 않고 「받을 대화 없음」으로 알립니다.
 - **중앙 대화와 피드백 가르기**(12/22): 지금 하는 일을 이어 가는 데 필요하면 중앙 대화에 요청하고, 앱에 대해 나중에 처리해도 되는 말은 피드백으로 남깁니다.
   - 중앙 대화: 다른 프로젝트 · 개념노트를 고칠 일, 지금 일을 막는 앱 버그. 중앙이 맞는 대화에 맡깁니다.
   - 피드백: 앱의 수정 · 질문 · 제안. 사용자가 카드의 「올리기」를 누르면 항목으로 남고, 사용자는 피드백 화면에서 처리와 답을 봅니다.
@@ -98,7 +108,12 @@ code:
 - The user opens one conversation per task in one project. Claude Code on the Mac (or another agent the user picks) works in that project's repository. Inside a project, the Agent pane of the right sidebar holds the current project's conversations, and questions and instructions in Records also open conversations. A conversation attached to a record goes to the archive when they complete that record.
 - **From any page** (11/16): on pages outside a project (home, feedback, about, settings) the right sidebar also opens agents. The user continues Central and recent conversations from every project in place, and what they type there goes to Central.
 - **Projects to edit** (11/8, 11/19): a new conversation can pick several projects to edit, and one always stays. The conversation opens in the first project picked and **edits only the picked projects**. Other projects and the library (concept notes) are read only when needed and show as "out of scope" in the conversation. The old "Everything" scope is gone; earlier Everything, topic and note conversations stay as they were. A new conversation opened inside a project edits only that project.
-- **Asking Central to mediate**: for an edit outside its scope, or an app bug met on the way, the agent asks the central conversation with `central_help`. Central wakes even while that conversation runs and opens the right sub-conversation (that project or an app fix). Without a central conversation, the agent tells the user in words.
+- **Asking Central to mediate**: for an edit outside its scope, or an app bug met on the way, the agent asks the central conversation with `central_help`. Central wakes even while that conversation runs and opens the right sub-conversation (that project or an app fix). The same request is merged into one, and another is not taken until Central answers or the user speaks in that conversation. Central also answers conversations it did not open (12/23, spec 111).
+- **Conversations talking to each other** (12/23 user approval, spec 111): a project's conversations have two layers (main → sub-conversations). Only the main conversation's agent opens sub-conversations in that project (`chat_open`). Conversations of the same project talk with `chat_message`.
+  - A **request** wakes the receiver, and its first answer wakes the asker. A **notice** wakes nobody: it is read in the next turn and takes no answer. The sender keeps one line ("asked · waiting for the answer"), and the receiver shows a bubble with the sender's name. A relayed message is never the user's approval.
+  - One user message pays for 10 turns between conversations, and a request takes two. When they run out, a card appears in the conversation where the user spoke, with "10 more turns" and "Stop here". A new message there also lets them go on.
+  - A request without an answer in 30 minutes closes as "No answer" and the asker is told. A late answer is only shown.
+  - A conversation that is working, waits for a permission, or was stopped by the user is not woken: messages wait. An archived conversation is not restored; the sender sees "No receiver".
 - **Central or feedback** (12/22): ask the central conversation when the current work needs it to go on, and leave feedback for anything about the app that can be handled later.
   - Central conversation: an edit in another project or a concept note, or an app bug that blocks the current work. Central hands it to the right conversation.
   - Feedback: a fix, question or suggestion about the app. It becomes an item when the user presses "File it" on the card, and the user sees the handling and the answer on the Feedback screen.

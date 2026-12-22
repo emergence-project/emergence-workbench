@@ -22,7 +22,7 @@ import { LIVE, rowOf, type Stored } from './agentChats.js'
 import { inList } from './agentChatsList.js'
 import { MockupChats } from './agentMockupChats.js'
 import { packFile } from './agentTidy.js'
-import { RELAY_HEAD, speaker } from './agentRelay.js'
+import { RELAY_HEAD, readTalkHead, talkHead, speaker } from './agentRelay.js'
 import { machineName } from './backup.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -60,14 +60,17 @@ export function shareItems(items: ChatItem[]): ChatItem[] {
  */
 const MARK = '\u2060'
 function sharedText(it: Extract<ChatItem, { kind: 'user' }>): string {
+  if (it.from) return `${talkHead(it.from)} ${it.text}`
   if (it.relayed) return `${RELAY_HEAD} ${it.text}`
-  return it.text.startsWith(`${RELAY_HEAD} `) || it.text.startsWith(MARK) ? `${MARK}${it.text}` : it.text
+  return readTalkHead(it.text) || it.text.startsWith(`${RELAY_HEAD} `) || it.text.startsWith(MARK) ? `${MARK}${it.text}` : it.text
 }
 
 /** 올린 줄의 머리를 되돌린다 (shareItems의 거꾸로): 표시 글자로 시작하면 그 글자만 떼고(사용자의 글), 「[중앙이 전함] 」이면 relayed */
 export function relayedFromShare(it: ChatItem): ChatItem {
   if (it.kind !== 'user' || it.relayed) return it
   if (it.text.startsWith(MARK)) return { ...it, text: it.text.slice(MARK.length) }
+  const talk = readTalkHead(it.text)
+  if (talk) return { ...it, ...talk, relayed: true }
   if (!it.text.startsWith(`${RELAY_HEAD} `)) return it
   return { ...it, text: it.text.slice(RELAY_HEAD.length + 1), relayed: true }
 }

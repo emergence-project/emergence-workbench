@@ -17,7 +17,7 @@ import { APP_RID, CENTRAL_RID, type CentralAnswerBody, type CentralMemo, type Ce
 import { LIVE, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { CC_COMMAND, endSummaryPrompt } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
-import { CentralOpenChats } from './agentCentralOpen.js'
+import { TalkChats } from './agentTalk.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -36,7 +36,7 @@ export { criticalOf, kidOf } from './agentKid.js'
 /** 아직 세션이 없는 중앙에 /compact · /context */
 const NOTHING_YET = () => t('중앙 대화에 아직 앞 내용이 없습니다. 먼저 말을 보내세요', 'Central has no earlier turns yet. Send a message first')
 
-export class CentralChats extends CentralOpenChats {
+export class CentralChats extends TalkChats {
   /** 하위 대화가 바뀐 뒤 중앙을 깨우기까지 모으는 시간 (시험은 줄인다) */
   wakeMs = 10_000
   // 부모 생성자가 touch를 부를 수 있어 필드 초기값 대신 처음 쓸 때 만든다
@@ -265,7 +265,13 @@ export class CentralChats extends CentralOpenChats {
   help(id: string, text: string): CentralHelped {
     const k = this.must(id)
     if (k.rid === CENTRAL_RID) throw new WorkbenchError(400, t('중앙 대화 자신은 중재를 청하지 않습니다', 'The central conversation does not ask itself'))
-    const w = this.w()
+    const w = this.w(), l = this.ledgerOf(), open = l.help(id)
+    // 대화마다 미처리 요청은 하나 (명세 111 C6): 같은 요청은 합치고, 다른 요청은 중앙이 답하거나 사용자가 그 대화에 말한 뒤에
+    const again = !!open && !open.done && !!this.central()
+    if (again && open.text.trim() !== text.trim()) throw new WorkbenchError(409, t('이 대화가 중앙에 보낸 요청이 아직 처리되지 않았습니다', 'An earlier request of this conversation to central is still open. Central answers it, or the user does, before another one is accepted'))
+    if (again) return helpStatus(this.central()!, { opened: false, mine: k.parent === this.central()!.id, restart: !!this.deps.holding?.(), together: 0 })
+    l.setHelp(id, text)
+    l.save()
     this.note(id, { kind: 'help', text }, `help:${id}:${w.seen.size}:${text}`)
     const together = [...w.events].filter(([x, evs]) => x !== id && evs.some((e) => !e.quiet)).length
     const now = this.central()
@@ -360,13 +366,17 @@ export class CentralChats extends CentralOpenChats {
 
   /** 중앙이 하위 대화에 이어 보낸다 (chat_send). 저절로 깨어난 차례에는 사용자가 다시 말할 때까지 AUTO_SEND_MAX번까지 */
   sendKid(id: string, text: string): CentralKid {
-    const k = this.kidOfCentral(id), w = this.w()
+    // 중재를 청한 대화에는 중앙이 열지 않았어도 답한다 (명세 111 C6). 보관한 대화는 되살리지 않는다
+    const asked = this.ledgerOf().help(id) && this.chats.get(id)
+    const k = asked && !asked.archived ? asked : this.kidOfCentral(id), w = this.w()
     if (w.auto) {
       const n = (w.sends.get(id) ?? 0) + 1
       if (n > AUTO_SEND_MAX) throw new WorkbenchError(409, t(`사용자 없이 이 하위 대화에 이미 ${AUTO_SEND_MAX}번 보냈습니다. 더 보내지 말고 「지금 확인할 것」으로 사용자에게 물어보세요`, `Already sent ${AUTO_SEND_MAX} automatic messages to this sub-conversation. Do not send more; ask the user with "지금 확인할 것"`))
       w.sends.set(id, n)
     }
     this.relay(k.id, text)
+    this.ledgerOf().helpDone(id)
+    this.ledgerOf().save()
     return kidOf(this.must(id))
   }
 
