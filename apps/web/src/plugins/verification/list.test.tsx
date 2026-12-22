@@ -2,10 +2,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { VerificationBlock } from '../../api/verification'
-import { changedDay, filterBlocks, FIRST_FILTER, FIRST_SORT, sortBlocks } from './list'
+import { BlockList } from './BlockPane'
+import { changedDay, filterBlocks, findPicked, FIRST_FILTER, paneBlocks, FIRST_SORT, sortBlocks } from './list'
 import { VerificationView } from './VerificationPage'
 
-const block = (title: string, o: Partial<VerificationBlock>): VerificationBlock => ({ doc: 'workbench/notes/a/note.md', note: 'A', n: 0, kind: 'theorem', title, tags: [], body: '', line: 1, state: 'none', at: 0, ...o })
+const block = (title: string, o: Partial<VerificationBlock>): VerificationBlock => ({ doc: 'workbench/notes/a/note.md', note: 'A', n: 0, kind: 'theorem', title, tags: [], refs: [], body: '', line: 1, state: 'none', at: 0, ...o })
 const ALL = [
   block('Markov', { n: 0, state: 'judge', tags: ['quantum-markov-state'], at: 5, note: 'B' }),
   block('Local', { n: 1, kind: 'lemma', state: 'recheck', at: 4 }),
@@ -28,6 +29,29 @@ describe('고르기와 찾기', () => {
   it('제목 · 내용 · 태그와, 태그인 개념노트의 다른 이름으로 찾는다', () => {
     const find = (q: string) => names(filterBlocks(ALL, { ...FIRST_FILTER, state: 'all', q }, { 'quantum-markov-state': ['Quantum Markov state', '양자 마르코프 상태'] }))
     expect([find('markov'), find('changes SIGN'), find('commut'), find('마르코프 상태'), find('마르코프 없음')]).toEqual([['Markov'], ['Conjugate'], ['Conjugate'], ['Markov'], []])
+  })
+})
+
+describe('오른쪽 칸', () => {
+  const file = 'workbench/notes/a/note.md'
+  const more = [...ALL, block('Elsewhere', { doc: 'workbench/notes/b/note.md', state: 'judge', label: 'k7m2q' })]
+  it('노트를 열었으면 그 노트의 블록이 할 일부터, 아니면 프로젝트의 할 일만 나온다', () => {
+    expect(names(paneBlocks(more, file))).toEqual(['Markov', 'Local', 'Positivity', 'Conjugate', ''])
+    expect(names(paneBlocks(more, undefined))).toEqual(['Markov', 'Local', 'Positivity', 'Elsewhere'])
+  })
+  it('이름표가 있으면 자리와 노트가 바뀌어도 같은 블록을 찾고, 지운 블록 대신 그 자리의 다른 블록을 보이지 않는다', () => {
+    expect(findPicked(more, { doc: file, n: 9, label: 'k7m2q' })?.title).toBe('Elsewhere')
+    expect(findPicked(more, { doc: file, n: 0, label: 'zzzzz' })).toBeUndefined()
+    expect(findPicked(more, { doc: file, n: 1 })?.title).toBe('Local')
+    expect(findPicked(more, null)).toBeUndefined()
+  })
+  it('줄마다 종류 · 제목 · 상태가 있고 고른 줄이 켜진다', () => {
+    const html = renderToStaticMarkup(<BlockList rows={ALL} note picked={ALL[1]} onOpen={() => {}} />)
+    expect(html.match(/data-ui="블록 카드"/g)).toHaveLength(ALL.length)
+    expect(html.match(/is-on/g)).toHaveLength(1)
+    expect(html).toContain('<strong>Lemma</strong> · ')
+    expect(html).toContain('다시 확인')
+    expect(renderToStaticMarkup(<BlockList rows={[]} note onOpen={() => {}} />)).toContain('이 노트에 블록 없음')
   })
 })
 

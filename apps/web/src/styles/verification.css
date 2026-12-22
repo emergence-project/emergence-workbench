@@ -14,3 +14,18 @@
   .lib-head-right { grid-column: 1; justify-content: flex-start; }
   .head-pick, .head-pick .mini-select { min-width: 0; }
 }
+
+/* 오른쪽 레일의 「기계 검증」 칸: 목록의 줄과 블록 하나의 세부정보 */
+.vf-pane { font-size: var(--fs-sm); }
+@media (min-width: 761px) { .vf-pane .pb-facts { grid-template-columns: 5em minmax(0, 1fr); column-gap: var(--sp-2); } }
+.vf-pane .pb-facts + .btn { margin-top: var(--sp-2); }
+.vf-rows { display: flex; flex-direction: column; gap: var(--sp-2); }
+.kcard-top > .vf-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.vf-detail { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-3); }
+.vf-detail > .btn { align-self: flex-start; }
+.vf-title { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.vf-title h3 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-md); font-weight: var(--fw-normal); overflow-wrap: anywhere; }
+.vf-title .tag { flex: none; }
+.vf-text { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); overflow-x: auto; }
+.vf-text .ob-md > :first-child { margin-top: 0; }
+.vf-text .ob-md > :last-child { margin-bottom: 0; }

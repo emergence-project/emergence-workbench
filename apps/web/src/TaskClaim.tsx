@@ -136,7 +136,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
 const Row = ({ name, ui, children }: { name: string; ui?: string; children: ReactNode }) => <><dt>{name}</dt><dd data-ui={ui}>{children}</dd></>
 
 /** 근거 한 줄: 실행이면 부록의 그 줄로 가는 칩, 추론이면 3절로 */
-function Evidence({ r, onRun, onProcess }: { r: EvidenceFact; onRun(id: string): void; onProcess(): void }) {
+export function Evidence({ r, onRun, onProcess }: { r: EvidenceFact; onRun(id: string): void; onProcess(): void }) {
   return (
     <EvidenceRow>
       {r.run ? <TagButton line type="button" className="mono" data-ui="실행 칩" title={t('부록의 이 실행으로', 'Go to this run in the appendix')} onClick={() => onRun(r.run ?? '')}>{r.run}</TagButton>

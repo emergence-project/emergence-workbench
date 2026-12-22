@@ -7,6 +7,7 @@ const NOTE = `# Colorings of small planar graphs
 
 > [!theorem] Five colors suffice
 > Every finite planar graph $G$ satisfies $\\chi(G) \\le 5$.
+> Uses: [[#^b2c3d]], [[#^c3d4e]]
 > #graph-coloring #planar-graph
 <!-- rw-claim: a1b2c -->
 
@@ -58,11 +59,14 @@ Check the lemmas of the coloring note by computation.
 ## 5. 사용자 의견
 `
 
+const RUN = `${JSON.stringify({ format: 1, id: 'R1', at: '2026-10-09T01:10:00.000Z', agent: 'claude-code', requestId: 'shots-r1', kind: 'calc', cmd: 'python check_colorings.py --max-vertices 9', result: 'No counterexample among planar graphs with up to 9 vertices', env: { host: 'sample', locks: [] } })}\n`
+
 export async function seedVerification(base, repo) {
   const put = (rel, text) => { const f = path.join(repo, 'workbench', rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text) }
   put('notes/small-planar-colorings/note.md', NOTE)
   put('notes/small-planar-colorings/note.yaml', 'name: Small planar colorings\n')
   put('tasks/2026-10-08-coloring-lemmas.md', TASK)
+  put('tasks/2026-10-08-coloring-lemmas.runs.jsonl', RUN)
   const r = await fetch(`${base}api/plugins/verification`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ installed: true }) })
   if (!r.ok) throw new Error(`확장을 켜지 못함 (${r.status})`)
 }

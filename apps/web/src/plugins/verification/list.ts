@@ -37,5 +37,17 @@ export function changedDay(ms: number, now = new Date()): string {
   if (d.toDateString() === now.toDateString()) return t('오늘', 'Today')
   if (d.toDateString() === before.toDateString()) return t('어제', 'Yesterday')
   const year = d.getFullYear() !== now.getFullYear()
-  return d.toLocaleDateString(t('ko-KR', 'en-US'), { month: t('long', 'short') as 'long', day: 'numeric', ...(year && { year: 'numeric' }) })
+  return d.toLocaleDateString(t('ko-KR', 'en-US'), { month: 'long', day: 'numeric', ...(year && { year: 'numeric' }) })
+}
+
+/** 세부정보에 연 블록. 이름표가 있으면 그것으로 찾아, 제목이나 자리가 바뀌어도 같은 블록이다 */
+export interface Picked { doc: string; n: number; label?: string }
+export const findPicked = (blocks: readonly VerificationBlock[], p: Picked | null): VerificationBlock | undefined =>
+  p ? blocks.find((b) => (p.label ? b.label === p.label : b.doc === p.doc && b.n === p.n)) : undefined
+
+/** 칸의 목록: 노트를 열었으면 그 노트의 블록(할 일이 위, 나머지는 적힌 차례), 아니면 프로젝트의 할 일 */
+export function paneBlocks(blocks: readonly VerificationBlock[], file: string | undefined): VerificationBlock[] {
+  const here = file ? blocks.filter((b) => b.doc === file) : blocks
+  const todo = here.filter((b) => isBlockTodo(b.state))
+  return file ? [...todo, ...here.filter((b) => !isBlockTodo(b.state))] : todo
 }

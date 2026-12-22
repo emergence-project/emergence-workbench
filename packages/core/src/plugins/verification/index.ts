@@ -12,7 +12,10 @@ export const VERIFICATION_MANIFEST: PluginManifest = {
   installedByDefault: false,
   reads: [{ ko: '프로젝트의 노트에 있는 블록, 작업의 주장과 판정, git 이력', en: "Blocks in the project's notes, claims and verdicts in tasks, and git history" }],
   about: { part: 'project', anchor: 'verification' },
-  contributes: { places: [{ where: 'sidebar-row', label: { ko: '프로젝트 사이드바 › 기계 검증', en: 'Project sidebar › Machine verification' } }] },
+  contributes: { places: [
+    { where: 'sidebar-row', label: { ko: '프로젝트 사이드바 › 기계 검증', en: 'Project sidebar › Machine verification' } },
+    { where: 'rail-pane', label: { ko: '오른쪽 레일 › 기계 검증', en: 'Right rail › Machine verification' } },
+  ] },
 }
 
 /**

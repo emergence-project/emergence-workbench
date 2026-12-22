@@ -56,13 +56,13 @@ export async function verificationList(wb: Workbench, library: string | undefine
   const files = new Map([...new Set(placed.map((p) => p.block.doc))].map((doc) => [doc, lineTimes(wb.repo, doc)]))
   const taskOf = new Map(tasks.map((t) => [t.id, t]))
   const tagNames = Object.fromEntries([...new Set(placed.flatMap((p) => p.block.tags))].flatMap((tag) => { const c = concepts?.resolve(tag); return c ? [[tag, [c.title, ...c.aliases]]] : [] }))
-  return { tagNames, blocks: await Promise.all(found.map(async ({ block, last, linked }) => {
+  return { tagNames, blocks: await Promise.all(found.map(async ({ block, refs, last, linked }) => {
     const file = files.get(block.doc), times = (await file?.times ?? []).slice(block.line, last + 1).filter((x) => x !== undefined)
     const task = linked && taskOf.get(linked.task), claim = linked?.claim
     const closed = task?.v2?.closed?.kind
     const state = blockState(claim, { changed: !!linked && changed.has(`${linked.task}/${linked.claim.id}`), ...(closed && { closed }) })
     return {
-      ...block, state, ...(linked && { claim: { task: linked.task, id: linked.claim.id } }),
+      ...block, refs, state, ...(linked && { claim: { task: linked.task, id: linked.claim.id } }),
       at: Math.max(times.length ? Math.max(...times) : file?.mtime ?? 0, claim ? msOf(claim.judgedAt ?? task?.resultAt ?? task?.created) : 0),
     }
   })) }
