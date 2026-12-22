@@ -42,6 +42,7 @@ import { isLive, useChatList, useChat, useProjects, rank, ChatLine, askNotify, u
 import { TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
 import { AnswerView } from './AgentAnswer'
 import { RepoPathContext } from './repoPaths'
+import { ChatViewContext } from './PictureChat'
 import { LongBand, OldCentralBar } from './CentralFresh'
 import { AskDock } from './AgentAskDock'
 import { PlaceMark } from './PlaceMark'
@@ -187,7 +188,7 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
   const openChanges = onChanges ?? (onPane ? () => { if (!pane) onPane() } : undefined)
   act.current = { rewind: (p) => void rewind(p), changes: openChanges }
   return (
-    <AppLinkProvider feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={chat.rid === CENTRAL_RID || chat.rid === APP_RID ? null : { rid: chat.rid, chat: chat.id }}><div className="ac-chat" data-ui="에이전트 대화">
+    <AppLinkProvider feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={chat.rid === CENTRAL_RID || chat.rid === APP_RID ? null : { rid: chat.rid, chat: chat.id }}><ChatViewContext.Provider value={ChatView}><div className="ac-chat" data-ui="에이전트 대화">
       {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && chat.rid === CENTRAL_RID && <RoomStrip />}{head && <DebateStrip chat={chat} />}
       {chat.record && <RecordBanner rid={chat.rid} record={chat.record} />}
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
@@ -208,7 +209,7 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
           placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
       </div>}
-    </div></RepoPathContext.Provider></AppLinkProvider>
+    </div></ChatViewContext.Provider></RepoPathContext.Provider></AppLinkProvider>
   )
 }
 

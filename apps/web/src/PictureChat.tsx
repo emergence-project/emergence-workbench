@@ -1,6 +1,6 @@
-import { createContext, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { createContext, useContext, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import type { Attach } from './api'
-import { ChatView } from './AgentChats'
+import type { ChatView } from './AgentChats'
 import { circled, markAttach, type PicMark, type PicSize } from './pictureMarks'
 import { syncDraft, type Fill } from './ChatComposer'
 import { PictureGallery, type GalleryFold, type GalleryPicture } from './PictureGallery'
@@ -19,6 +19,12 @@ type Size = PicSize
 
 /** 창 안의 대화에서 다른 그림 링크를 누르면 창을 겹쳐 열지 않고 그 그림으로 바꾼다 */
 export const PictureChatContext = createContext<{ show(pictures: GalleryPicture[], start: number): void } | null>(null)
+
+/**
+ * 그림 옆에 그릴 대화 화면. ChatView(AgentChats.tsx)가 자기 자신을 넣는다: 대화가 그림 링크를 그리고, 그 링크가 여는 이 창이 다시 대화를 그려서
+ * 바로 불러오면 서로 물린다. 그림 링크(RepoPathContext의 chat · Mockups)는 늘 ChatView 안에 있다
+ */
+export const ChatViewContext = createContext<typeof ChatView | null>(null)
 
 type Placed = { src: string; mark: PicMark; attach: Attach }
 
@@ -59,12 +65,14 @@ export function PictureTalk({ pictures, start, onClose, tools, fold, onMark, sid
 /** 에이전트 대화를 옆에 둔 그림 + 대화: 대화 그대로(앞 글 전체 · 입력란), 입력란에 지금 그림과 찍은 위치가 붙는다 */
 export function PictureChat({ pictures, start, chat, onClose, tools }: { pictures: GalleryPicture[]; start: number; chat: string; onClose(): void; tools?(p: GalleryPicture): ReactNode }) {
   const [fill, setFill] = useState<Fill>()
+  const View = useContext(ChatViewContext)
+  if (!View) throw new Error('PictureChat must be opened inside ChatView')
   const close = () => { syncDraft(chat); onClose() }
   return (
     <PictureTalk pictures={pictures} start={start} onClose={close} tools={tools} onMark={(a) => setFill({ attach: [a], n: Date.now() })}
       side={(p, kit, at) => (
         <div className="pc-chat" data-ui="그림 대화">
-          <ChatView id={chat} head={false} at={at} fillIn={fill} onSent={kit.clear} onDeleted={close} onSaved={() => undefined}
+          <View id={chat} head={false} at={at} fillIn={fill} onSent={kit.clear} onDeleted={close} onSaved={() => undefined}
             auto={{ kind: 'file', ref: p.path ?? p.src, label: p.alt }} lead={kit.button} />
         </div>
       )} />
