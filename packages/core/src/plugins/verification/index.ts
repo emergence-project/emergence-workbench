@@ -15,6 +15,7 @@ export const VERIFICATION_MANIFEST: PluginManifest = {
   contributes: { places: [
     { where: 'sidebar-row', label: { ko: '프로젝트 사이드바 › 기계 검증', en: 'Project sidebar › Machine verification' } },
     { where: 'rail-pane', label: { ko: '오른쪽 레일 › 기계 검증', en: 'Right rail › Machine verification' } },
+    { where: 'block-bar', label: { ko: '노트 › 블록의 제목 띠와 ⋯ 메뉴', en: "Note › a block's title bar and ⋯ menu" } },
   ] },
 }
 

@@ -18,7 +18,9 @@
 /* 오른쪽 레일의 「기계 검증」 칸: 목록의 줄과 블록 하나의 세부정보 */
 .vf-pane { font-size: var(--fs-sm); }
 @media (min-width: 761px) { .vf-pane .pb-facts { grid-template-columns: 5em minmax(0, 1fr); column-gap: var(--sp-2); } }
-.vf-pane .pb-facts + .btn { margin-top: var(--sp-2); }
+/* 주장 카드는 작업 문서의 것 그대로이고, 칸이 좁으면 단추를 둘째 줄로 내린다 */
+.vf-detail .kcard[data-claim] > .kcard-top { flex-wrap: wrap; row-gap: var(--sp-1); }
+.vf-detail .kcard + .btn { margin-top: var(--sp-2); }
 .vf-rows { display: flex; flex-direction: column; gap: var(--sp-2); }
 .kcard-top > .vf-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .vf-detail { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-3); }

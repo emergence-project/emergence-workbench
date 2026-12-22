@@ -4,6 +4,7 @@ import type { WebPlugin } from '..'
 import { plural, t } from '../../i18n'
 import { Icon } from '../../icons'
 import { go } from '../../router'
+import { BlockMark } from './BlockMark'
 import { BlockPane } from './BlockPane'
 import { showBlock, useTodoCount } from './pick'
 import { VerificationPage } from './VerificationPage'
@@ -26,5 +27,6 @@ export const verificationWeb: WebPlugin = {
   page: { name: 'verification', render: ({ rid }) => <VerificationPage key={rid} rid={rid} /> },
   rail: { icon: Icon.verify, useCount: useTodoCount, Pane: BlockPane },
   openBlock: showBlock,
+  BlockMark,
   SidebarRow: ({ rid, route }) => <Row rid={rid} on={route.page === 'verification'} />,
 }

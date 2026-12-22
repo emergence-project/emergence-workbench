@@ -11,7 +11,7 @@ import { OPTIONAL_AUX_NOTE_COMMANDS } from './auxNoteCommands'
 import { followLink, useNoteRender } from './noteReading'
 import { openBlock, useProjectBlocks } from './noteBlocks'
 import { withEmbeds } from './ObsidianMarkdown'
-import { usePluginOpenBlock } from './plugins'
+import { usePluginBlockMark, usePluginOpenBlock } from './plugins'
 import { NoteMarkdown } from './NoteMarkdown'
 import { outputPressed } from './outputMention'
 import { useOutputs } from './outputsView'
@@ -122,7 +122,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     return { ...base, block, output: (id: string) => names.get(id) }
   }, [base, block, outputs])
   const openRef = (ref: string) => { const b = block?.(ref); if (b) openBlock(rid, b) }
-  const openDetail = usePluginOpenBlock()
+  const openDetail = usePluginOpenBlock(), Mark = usePluginBlockMark()
   const others = useMemo((): OtherBlocks | undefined => (file && blocks ? { doc: file, blocks, label: docsApi(rid).labelBlock } : undefined), [file, blocks, rid])
   // 원고 그림 API는 연구·계산 노트만 받는다. 보조 노트의 로컬 그림은 읽기처럼 파일 위젯으로 둔다.
   const asset = useMemo(() => (file && kind === 'note' ? (name: string) => rapi.noteAssetUrl(file, name) : undefined), [file, kind, rapi])
@@ -167,6 +167,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
       {head}
       <div className="page-body cn-body md-note-body">
         {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={options} asset={asset} onBlock={editBlock} otherBlocks={others} openRef={openRef} onBlockHistory={file ? (b) => openBlockHistory(rid, file, b) : undefined}
+          blockMark={file && Mark ? (at) => <Mark rid={rid} doc={file} at={at} /> : undefined}
           onBlockDetail={file && openDetail ? (n, label) => openDetail(rid, { doc: file, n, ...(label && { label }) }) : undefined} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
         {file && <NoteSuggestions rid={rid} file={file} body={scroller} />}
         {footer}

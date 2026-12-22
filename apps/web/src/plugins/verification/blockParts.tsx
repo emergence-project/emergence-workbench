@@ -8,10 +8,11 @@ import { Tag } from '../../parts/Tag'
 import { STATE_NAME } from './list'
 
 const DOT: Partial<Record<BlockState, 'blocked' | 'in-progress' | 'solved'>> = { judge: 'blocked', recheck: 'blocked', checking: 'in-progress', approved: 'solved' }
-export function StateTag({ s }: { s: BlockState }) {
+export function StateFace({ s }: { s: BlockState }) {
   const dot = DOT[s]
-  return <Tag danger={s === 'counterexample'} data-ui="블록 상태">{dot && <StatusDot s={dot} name={STATE_NAME[s]} />}{STATE_NAME[s]}</Tag>
+  return <>{dot && <StatusDot s={dot} name={STATE_NAME[s]} />}{STATE_NAME[s]}</>
 }
+export const StateTag = ({ s }: { s: BlockState }) => <Tag danger={s === 'counterexample'} data-ui="블록 상태"><StateFace s={s} /></Tag>
 
 /** 제목이 없는 블록은 내용의 첫 줄을 옅게 보인다 */
 export const firstLine = (b: VerificationBlock) => b.body.split('\n').find((l) => l.trim()) ?? '—'

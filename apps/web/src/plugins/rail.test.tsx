@@ -30,5 +30,6 @@ describe('오른쪽 레일의 확장 자리', () => {
   it('프로젝트 밖의 화면에는 없다', () => expect(modes(html(true, null))).toEqual(['agent', 'info', 'records']))
   it('이름표에 자리를 적은 확장만 버튼을 낸다', () => {
     for (const p of WEB_PLUGINS) expect([p.manifest.id, (p.manifest.contributes?.places ?? []).filter((x) => x.where === 'rail-pane').length]).toEqual([p.manifest.id, p.rail ? 1 : 0])
+    for (const p of WEB_PLUGINS) expect([p.manifest.id, (p.manifest.contributes?.places ?? []).some((x) => x.where === 'block-bar')]).toEqual([p.manifest.id, !!(p.BlockMark || p.openBlock)])
   })
 })

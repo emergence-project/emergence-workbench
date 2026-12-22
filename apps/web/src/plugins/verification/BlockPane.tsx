@@ -1,7 +1,9 @@
 import { findBlock } from '@rw/core'
+import { useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { researchApi, type Task } from '../../api'
 import type { VerificationBlock, VerificationList } from '../../api/verification'
+import { flash } from '../../flash'
 import { t } from '../../i18n'
 import { Icon } from '../../icons'
 import { followLink, useNoteRender } from '../../noteReading'
@@ -9,14 +11,14 @@ import { openBlock } from '../../noteBlocks'
 import { NoteMarkdown } from '../../NoteMarkdown'
 import { Button, IconButton, TextButton } from '../../parts/Button'
 import { Empty } from '../../parts/Empty'
-import { EvidenceList, EvidenceRow, Facts } from '../../parts/Facts'
 import { Tag } from '../../parts/Tag'
 import { useTaskScan } from '../../projectQueries'
 import { InfoSection } from '../../InfoSection'
+import { qk } from '../../queries'
 import { go } from '../../router'
-import { Evidence } from '../../TaskClaim'
+import { ClaimCard } from '../../TaskClaim'
 import { useTaskMarks, useTaskRuns } from '../../taskDocData'
-import { EVIDENCE_NAME, evidenceGroups, markTexts } from '../../taskFacts'
+import { useVerdict } from '../../useVerdict'
 import { BlockName, BlockRow, StateTag } from './blockParts'
 import { findPicked, paneBlocks } from './list'
 import { setPaneView, showBlock, usePaneView, usePicked, useVerification, type PaneView } from './pick'
@@ -65,7 +67,7 @@ function BlockDetail({ rid, b, data }: { rid: string; b: VerificationBlock; data
     <Button sm data-ui="노트에서 보기" onClick={() => openBlock(rid, b)}>{t('노트에서 보기', 'Show in the note')}</Button>
     <div className="vf-text" data-ui="블록 글" onClick={(e) => followLink(rid, e)}><NoteMarkdown text={b.body} options={options} asset={asset} /></div>
     <InfoSection label={t('검증 결과', 'Verification')} ui="블록 검증 결과">
-      {b.claim ? <ClaimResult rid={rid} claim={b.claim} recheck={b.state === 'recheck'} /> : <Empty>{t('아직 검증하지 않음', 'Not checked yet')}</Empty>}
+      {b.claim ? <ClaimResult rid={rid} claim={b.claim} /> : <Empty>{t('아직 검증하지 않음', 'Not checked yet')}</Empty>}
     </InfoSection>
     {b.tags.length > 0 && <InfoSection label={t('태그', 'Tags')} ui="블록 태그"><div className="rs-chips">{b.tags.map((x) => <Tag label key={x}>{x}</Tag>)}</div></InfoSection>}
     {refs.length > 0 && <InfoSection label={t('참조', 'References')} count={refs.length} ui="블록 참조">
@@ -74,28 +76,22 @@ function BlockDetail({ rid, b, data }: { rid: string; b: VerificationBlock; data
   </div>
 }
 
-/** 작업에 적힌 주장과 근거. 실행 기록에 있는 사실만 그 말 그대로 보이고, 판정은 작업에서 한다 */
-function ClaimResult({ rid, claim, recheck }: { rid: string; claim: { task: string; id: string }; recheck: boolean }) {
-  const scan = useTaskScan(rid)
+/** 이 블록의 주장: 작업 문서와 같은 카드라, 여기서 한 판정과 작업에서 한 판정이 같다 */
+export function ClaimResult({ rid, claim }: { rid: string; claim: { task: string; id: string } }) {
+  const scan = useTaskScan(rid), client = useQueryClient()
   const task: Task | undefined = scan.data?.tasks.find((x) => x.id === claim.task)
   const c = task?.v2?.claims.find((x) => x.id === claim.id)
   const runs = useTaskRuns(rid, claim.task), marks = useTaskMarks(rid, task)
+  const { verdict } = useVerdict(rid, claim.task, flash)
   const openTask = () => go({ page: 'task', rid, task: claim.task })
   if (scan.error) return <p className="error-text">{t('작업을 읽지 못했습니다: ', 'Could not read the task: ')}{scan.error.message}</p>
-  if (!c) return <Empty>{scan.isPending ? t('불러오는 중…', 'Loading…') : t('주장을 찾을 수 없습니다', 'The claim was not found')}</Empty>
-  const mark = marks.marks?.claims.find((m) => m.id === c.id)
-  const groups = evidenceGroups(claim.task, c, runs.data, mark?.drift)
+  if (!task || !c) return <Empty>{scan.isPending ? t('불러오는 중…', 'Loading…') : t('주장을 찾을 수 없습니다', 'The claim was not found')}</Empty>
+  const closed = !!task.v2?.closed
   return <>
-    <Facts>
-      <dt>{t('주장', 'Claim')}</dt><dd>{c.statement}</dd>
-      {c.condition && <><dt>{t('조건', 'Condition')}</dt><dd>{c.condition}</dd></>}
-      {groups.map((g) => <Row key={g.kind} name={EVIDENCE_NAME[g.kind]}><EvidenceList>{g.rows.map((r, i) => <Evidence key={i} r={r} onRun={openTask} onProcess={openTask} />)}</EvidenceList></Row>)}
-      {!groups.length && <><dt>{t('근거', 'Evidence')}</dt><dd className="muted">{t('아직 없음', 'None yet')}</dd></>}
-      {recheck && mark && <Row name={t('변경사항', 'Changes')}><EvidenceList><EvidenceRow>{markTexts(mark).changed.map((x) => <Tag key={x}>{x}</Tag>)}</EvidenceRow></EvidenceList></Row>}
-      {c.question && <><dt>{t('판정할 것', 'To judge')}</dt><dd>{c.question}</dd></>}
-    </Facts>
+    <ClaimCard taskId={task.id} claim={c} marks={marks.marks?.claims.find((m) => m.id === c.id)} marksFailed={!!marks.error} runs={runs.data} delivery={marks.marks?.delivery} agent={task.agent}
+      closed={closed} canJudge={scan.data?.format2 === true && !closed} onRun={openTask} onClaim={openTask} onProcess={openTask}
+      onVerdict={async (...a) => { const ok = await verdict(...a); void client.invalidateQueries({ queryKey: qk.verification(rid) }); return ok }} />
     {(runs.error || marks.error) && <p className="error-text">{t('근거를 읽지 못했습니다: ', 'Could not read the evidence: ')}{runs.error?.message ?? marks.error}</p>}
     <Button sm data-ui="작업에서 보기" onClick={openTask}>{t('작업에서 보기', 'Open in the task')}</Button>
   </>
 }
-const Row = ({ name, children }: { name: string; children: React.ReactNode }) => <><dt>{name}</dt><dd>{children}</dd></>
