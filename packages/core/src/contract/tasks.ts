@@ -183,8 +183,10 @@ export const Task = z.object({
 
 /** GET /tasks. rules = 규칙 문서 경로 (에이전트에게 줄 말에 넣는다). format2 = 이 저장소가 형식 2 쓰기를 켰다(`task-format: 2`): 옛 형식 작업을 읽기 화면으로 보인다 (명세 107 C17) */
 export const TaskScan = z.object({ tasks: z.array(Task), diagnostics: z.array(TaskDiagnostic), rules: z.string(), format2: z.boolean().optional() }).strict()
-/** GET /tasks/:id, POST judge · answer */
-export const TaskOne = z.object({ task: Task }).strict()
+/** 보고를 적은 브랜치가 저장소의 기본 브랜치가 아닐 때만 (에이전트에게 알린다) */
+const OtherBranch = z.object({ branch: z.string(), defaultBranch: z.string() }).strict()
+/** GET /tasks/:id, POST judge · answer · report (otherBranch는 report만) */
+export const TaskOne = z.object({ task: Task, otherBranch: OtherBranch.optional() }).strict()
 /** POST /tasks (맡기기) */
 export const TaskCreated = z.object({ task: Task, rules: z.string() }).strict()
 /** POST next: start면 새로 맡긴 일(started)도 */
@@ -290,6 +292,7 @@ export const Report2Reply = z.object({
   /** 이번에 더한 주장의 id (add의 차례대로) */
   claimIds: z.array(z.string()),
   userChanged: z.array(z.enum(USER_ZONES)).optional(),
+  otherBranch: OtherBranch.optional(),
 }).strict()
 
 /**

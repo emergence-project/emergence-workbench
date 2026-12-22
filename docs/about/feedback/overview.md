@@ -44,6 +44,7 @@ code:
 - 지금 보이는 목록에서 여럿을 골라 공개 저장소의 버그 양식 하나에 적고, 올릴 글 전부를 보고 고친 뒤 브라우저에 엽니다(GitHub 이슈로 보내기, [관리자에게 보내기](#/about/feedback/send-to-maintainer)). 올리기 · 보내기 결과는 화면 아래 알림으로 보입니다.
 - 항목 하나의 주소는 `#/feedback/<키>`입니다(11/20). 그 주소로 오면 그 항목이 보이게 거르기를 풀고, 펼쳐서 그 자리로 내립니다. 에이전트 대화 글의 피드백 키를 누르면 이 주소로 옵니다.
 - 끝난 항목은 차례에서 「끝남」을 고르면 보입니다.
+- 중앙 대화에 요청할 일과 피드백으로 남길 일은 [앱에서 맡기는 대화](#/about/agents/agent-conversations)의 「중앙 대화와 피드백 가르기」가 나눕니다.
 ### 목적
 - 피드백이 쌓여도 지금 사용자가 답할 것과 에이전트가 할 것을 한눈에 가립니다.
 ### 의도
@@ -95,6 +96,7 @@ code:
 - The user can pick several items from the list on screen, write them into one bug form of the public repository, check and edit the whole text, and open it in the browser (Send as GitHub issue, [Sending to the maintainer](#/about/feedback/send-to-maintainer)). Results of pushing and sending show as a notice at the bottom of the screen.
 - The address of one item is `#/feedback/<key>` (11/20). Opening it clears the filters so the item shows, opens it and scrolls to it. Clicking a feedback key in an agent conversation comes here.
 - To see finished items, pick Done among the turns.
+- What to ask the central conversation and what to leave as feedback is in "Central or feedback" of [Conversations started from the app](#/about/agents/agent-conversations).
 ### Purpose
 - Even as feedback piles up, tell at a glance what the user needs to answer now and what the agent will do.
 ### Intent

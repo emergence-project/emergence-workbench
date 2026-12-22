@@ -6,6 +6,7 @@ import path from 'node:path'
 import * as H from '@rw/core/contract/history'
 import { lastChange } from '../fileHistory.js'
 import { answerTask, checkpointTask, createTask, judgeTask, nextTask, scanTasks, readTask, reportTask, RULES_DOC, taskPath } from '../tasks.js'
+import { otherBranch } from '../agentOverview.js'
 import { reportTask2, taskOfChat } from '../taskReport2.js'
 import { writesFormat2 } from '../taskFormat2.js'
 import { readRuns, recordRun } from '../taskRuns.js'
@@ -53,9 +54,14 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     userOnly(req)
     return { task: answerTask(wbOf(req.params.rid), req.params.id, parseBody(C.AnswerBody, req.body)) }
   })
+  /** 보고를 적은 뒤, 기본 브랜치가 아닌 브랜치에 적혔으면 그 사실을 답에 붙인다 */
+  const withBranch = async <T extends object>(rid: string, done: T) => {
+    const other = await otherBranch(wbOf(rid).repo)
+    return other ? { ...done, otherBranch: other } : done
+  }
   /** 에이전트의 보고: 종결 조건 제안(proposed) 또는 결과(result). MCP report_task가 부른다 (10/21) */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/report', replies(C.TaskOne), async (req): Promise<C.TaskOne> =>
-    ({ task: reportTask(wbOf(req.params.rid), req.params.id, parseBody(C.ReportBody, req.body)) }))
+    withBranch(req.params.rid, { task: reportTask(wbOf(req.params.rid), req.params.id, parseBody(C.ReportBody, req.body)) }))
   /** 지금 상태 한 줄 (10/30): MCP checkpoint_task가 부른다 */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/checkpoint', replies(C.TaskOne), async (req): Promise<C.TaskOne> =>
     ({ task: checkpointTask(wbOf(req.params.rid), req.params.id, parseBody(C.CheckpointBody, req.body)) }))
@@ -67,7 +73,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   // ---- 형식 2 (명세 106 PR 2). 요청마다 동기로 끝난다: 작업마다 쓰기가 한 줄로 서고, 한 대화에 작업이 하나만 생긴다 ----
   /** 형식 2 작업의 보고 (MCP report_task의 새 칸). taskId가 없으면 그 대화의 작업을 찾거나 만든다 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-reports', replies(C.Report2Reply), async (req): Promise<C.Report2Reply> =>
-    reportTask2(wbOf(req.params.rid), parseBody(C.Report2Body, req.body), agentOf(req)))
+    withBranch(req.params.rid, reportTask2(wbOf(req.params.rid), parseBody(C.Report2Body, req.body), agentOf(req))))
   /** 실행 기록 하나 덧붙이기 (MCP record_run) */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-runs', replies(C.RunReply), async (req): Promise<C.RunReply> =>
   {
