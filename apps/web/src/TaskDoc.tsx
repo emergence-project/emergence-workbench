@@ -18,7 +18,7 @@ import { SecHead } from './parts/PageHead'
 import { Tag } from './parts/Tag'
 import { go } from './router'
 import { ClaimCard, ClaimStateTag } from './TaskClaim'
-import { useApplyTask, useTaskMarks, useTaskRuns, useZone, type Zone } from './taskDocData'
+import { useApplyTask, useTaskMarks, useTaskRuns, useVerdict, useZone, type Zone } from './taskDocData'
 import { CLOSED_NAME, claimState, statusFace, turnReasons } from './taskFacts'
 import { TaskRunTable } from './TaskRunTable'
 import { shortStamp } from './taskView'
@@ -48,11 +48,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const s = v2.sections
   const topic = t.topic ? topics.find((x) => x.id === t.topic)?.title ?? t.topic : null
 
-  const failed = async (e: unknown) => {
-    await apply()
-    onSaved(e instanceof ConflictError ? tr('읽은 뒤 바뀌어 적지 않았습니다. 새 내용을 보고 다시 하세요', 'Not saved: it changed after you read it. Look at the new content and try again') : e instanceof Error ? e.message : String(e))
-    return false
-  }
+  const { failed, verdict } = useVerdict(rid, t.id, onSaved)
   /** 못 보낸 의견을 다시 보낸다. 서버가 보내지 못했으면 보냈다고 하지 않는다 */
   const resend = async () => {
     if (busy) return
@@ -68,15 +64,6 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
     if (busy) return
     setBusy(true)
     try { void apply(await call()); onSaved(done) } catch (e) { await failed(e) } finally { setBusy(false) }
-  }
-  const verdict = async (claim: string, v: Verdict, reason: string | undefined, seen: string) => {
-    try {
-      const r = await api.verdict(t.id, claim, { verdict: v, seen, ...(reason ? { reason } : {}) })
-      void apply(r.task)
-      onSaved(v === 'approve' ? tr(`${claim} 승인했습니다`, `${claim} approved`) : v === 'pause' ? tr(`${claim} 멈춤으로 두었습니다`, `${claim} paused`) : v === 'discard' ? tr(`${claim} 폐기했습니다. 주장은 지우지 않고 남깁니다`, `${claim} dropped. The claim itself stays`)
-        : r.delivery === 'waiting' ? tr(`${claim} 의견을 저장했습니다. 모아서 맡은 대화에 보냅니다`, `Comment on ${claim} saved. It goes to the conversation with the others`) : tr(`${claim} 의견을 저장했습니다. 받을 대화가 없어 전달하지 못했습니다`, `Comment on ${claim} saved but not delivered: there is no conversation to receive it`))
-      return true
-    } catch (e) { return failed(e) }
   }
   const close = async (kind: 'done' | 'pause' | 'drop', title: string, ok: string) => {
     const note = await askText({ title, label: tr('메모 한 줄 (비워도 됩니다)', 'Note in one line (optional)'), hint: tr('판정과 주장은 그대로 남습니다. 나중에 다시 열 수 있습니다.', 'Verdicts and claims stay. You can reopen it later.'), ok })

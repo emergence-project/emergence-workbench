@@ -5,6 +5,7 @@
  * 꽂는 자리: 흐름이 쓰는 프로젝트 페이지 · 사이드바 줄 · 내 차례 · 첫 화면 위젯(12/5), 에이전트 제안이 쓰는 피드백 화면의 갈래(12/2),
  * 오른쪽 사이드바 「정보」의 절(info-section, 2026-11-29. 아직 쓰는 플러그인이 없다), 그리고 기계 검증이 쓰는 오른쪽 레일의 버튼과 칸(rail-pane, 12/22).
  */
+import type { MarkedBlock } from '../BlockMarks'
 import { Component, type ComponentType, type ErrorInfo, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { pluginInstalled, type PluginManifest, type PluginScope, type PluginStates, type PluginText } from '@rw/core'
@@ -70,6 +71,8 @@ export interface WebPlugin {
   rail?: PluginRailSlot
   /** 노트의 블록 ⋯ 메뉴에 「세부정보」를 낸다: 그 블록을 자기 칸에서 연다 */
   openBlock?: (rid: string, b: { doc: string; n: number; label?: string }) => void
+  /** 노트의 블록 띠에 두는 표시 (자리 block-bar, 메뉴의 openBlock과 한 자리) */
+  BlockMark?: ComponentType<{ rid: string; doc: string; at: MarkedBlock }>
   /** 사이드바 줄 (count = useTurns의 count) */
   SidebarRow?: ComponentType<{ rid: string; route: Route; kind?: ProjectKind; count: number }>
   /** 사용자 차례. enabled가 false면 서버에 묻지 않고 비어 있어야 한다 (훅: 목록이 고정이라 부르는 차례가 바뀌지 않는다) */
@@ -201,6 +204,11 @@ export function PluginRailPane({ mode, rid, file }: { mode: ExtMode; rid: string
 export function usePluginOpenBlock(): WebPlugin['openBlock'] {
   const on = usePluginOn()
   return WEB_PLUGINS.find((p) => p.openBlock && on(p.manifest.id))?.openBlock
+}
+/** 켠 확장이 노트의 블록 띠에 두는 표시. 그런 확장이 없으면 undefined */
+export function usePluginBlockMark(): WebPlugin['BlockMark'] {
+  const on = usePluginOn()
+  return WEB_PLUGINS.find((p) => p.BlockMark && on(p.manifest.id))?.BlockMark
 }
 
 // ---------- 오른쪽 사이드바 「정보」의 절 (info-section) ----------
