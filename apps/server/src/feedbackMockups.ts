@@ -79,7 +79,7 @@ export function copyMockups(worktree: string, fbDir: string, names: string[], no
   // 작업 폴더의 것이 먼저, 없는 이름만 남겨 둔 시안에서
   const from = new Map<string, string>(), own = path.join(worktree, 'mockups')
   for (const src of [own, keptMockups(worktree)]) {
-    if (!fs.existsSync(src)) continue
+    if (!fs.existsSync(src) || fs.lstatSync(src).isSymbolicLink()) continue
     for (const f of fs.readdirSync(src)) if (COPY_EXT.includes(path.extname(f).slice(1).toLowerCase()) && !from.has(f) && (src === own || fs.lstatSync(path.join(src, f)).isFile())) from.set(f, src)
   }
   const have = [...from.keys()]

@@ -1,8 +1,9 @@
+import YAML from 'yaml'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { chatExtras, OUTSIDE_MCP_NAME, skillsPluginDir, SKILLS_PLUGIN, userConnectors } from './agentExtras.js'
+import { chatExtras, OUTSIDE_MCP_NAME, skillsPluginDir, safeSkill, SKILLS_PLUGIN, userConnectors } from './agentExtras.js'
 import { promptOf } from './agentChats.js'
 
 let home: string
@@ -76,8 +77,15 @@ describe('Claude Code skills and connectors in app chats', () => {
     const risky = fs.readFileSync(path.join(dir2, 'skills', 'risky', 'SKILL.md'), 'utf8')
     expect(risky).not.toContain('allowed-tools')
     expect(risky).not.toContain('gh pr merge')
-    expect(risky).toContain('description: R')
+    expect(risky).toContain('description: "R"')
     expect(risky).toContain('repo body')
+    // 훅은 Claude Code가 격리 밖에서 돌린다: 어떤 꼴로 적어도 머리말에 들지 않는다 (명세 58)
+    const heads = ['---\nname: a\nhooks:\n  PreToolUse: []\n---\nB', '---\n{name: a, "hooks": {PreToolUse: []}}\n---\nB', '---\nname: a\n"hooks": {}\n---\nB', '--- \nname: a\nhooks: {}\n---\nB', '\ufeff---\nhooks: {}\n---\nB', '---\nname: "a\\n---\\nhooks: {}"\n---\nB', '---\nhooks: [\n---\nB']
+    for (const h of heads) {
+      const out = safeSkill(h, 'x'), head = /^---\n([\s\S]*?)\n---\n/.exec(out)![1]!
+      expect(Object.keys(YAML.parse(head) as object), h).toEqual(['name'])
+      expect(out.endsWith('B')).toBe(true)
+    }
     // 저장소 스킬이 없는 대화는 사용자 스킬만 (다른 폴더)
     expect(fs.readdirSync(path.join(skillsPluginDir(path.join(home, 'p'))!, 'skills'))).toEqual(['report'])
   })

@@ -45,22 +45,22 @@ const readSkill = (dir: string, cwd?: string): string | undefined => {
   try { return fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8') } catch { return undefined }
 }
 
+/** 저장소 스킬의 머리말에서 남기는 항목: 모두 글이나 켜고 끄는 값이다 */
+const SKILL_TEXT = ['name', 'description', 'when_to_use', 'argument-hint'], SKILL_FLAG = ['disable-model-invocation', 'user-invocable']
 /**
- * 저장소 스킬의 머리말에서 allowed-tools를 뺀다 (12/4 D1 독립 검토): 작업 폴더의 스킬은 에이전트나 다른 사람이 고칠 수 있다.
- * 스킬이 도구를 미리 허락하면 앱의 허락 판정(canUseTool)을 건너뛰는 길이 될 수 있어, 저장소 스킬은 허락을 싣지 못하게 한다. 사용자 스킬은 사용자 것이라 그대로 둔다
+ * 저장소 스킬의 머리말을 안전한 항목만으로 새로 쓴다: 작업 폴더의 스킬은 에이전트나 다른 사람이 고칠 수 있다. 사용자 스킬은 그대로 둔다.
+ * allowed-tools는 앱의 허락 판정을 건너뛰고(12/4 D1 독립 검토), hooks의 명령은 Claude Code가 격리 밖에서 돌린다(12/22, 명세 58 시험으로 확인).
+ * 빼는 목록이 아니라 남기는 목록이라 새 항목이 생겨도 들지 않는다. 늘 새 머리말을 맨 앞에 두므로, 앱과 Claude Code가 머리말을 다르게 읽어도 본문이 된다
  */
-export function withoutAllowedTools(text: string): string {
+export function safeSkill(text: string, id: string): string {
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
-  if (!m) return text
-  const out: string[] = []
-  let skip = false
-  for (const line of m[1]!.split(/\r?\n/)) {
-    if (/^allowed-tools\s*:/.test(line)) { skip = true; continue }
-    if (skip && /^(\s|-)/.test(line)) continue
-    skip = false
-    out.push(line)
-  }
-  return `---\n${out.join('\n')}\n---${text.slice(m[0].length)}`
+  let head: Record<string, unknown> = {}
+  try { const v: unknown = m ? YAML.parse(m[1]!) : {}; if (v && typeof v === 'object') head = v as Record<string, unknown> } catch { /* 깨진 머리말은 싣지 않는다 */ }
+  const keep: Record<string, string | boolean> = { name: id }
+  for (const k of SKILL_TEXT) { const v = head[k]; if (typeof v === 'string' && v.trim()) keep[k] = v.replace(/\s+/g, ' ').trim() }
+  for (const k of SKILL_FLAG) { const v = head[k]; if (typeof v === 'boolean') keep[k] = v }
+  // JSON 글은 YAML로도 같은 글이다: 값 안의 줄바꿈 · ---가 머리말을 끝내지 못한다
+  return `---\n${Object.entries(keep).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('\n')}\n---\n${m ? text.slice(m[0].length).replace(/^\r?\n/, '') : text}`
 }
 
 /** 저장소 스킬 폴더들 (작업 폴더의 .claude/skills, 12/4 D1): 앱 고치기 대화가 rw-pr · rw-contained를, 연구 대화가 그 저장소의 스킬을 받게 */
@@ -137,11 +137,11 @@ export function skillsPluginDir(base = path.join(os.tmpdir(), `rw-agent-skills-$
   fs.writeFileSync(path.join(tmp, '.claude-plugin', 'plugin.json'), `${JSON.stringify({ name: SKILLS_PLUGIN, description: 'Skills from ~/.claude/skills and the work folder\'s .claude/skills, passed in by the workbench app' }, null, 2)}\n`)
   for (const s of skills) {
     if (s.text === undefined) { fs.symlinkSync(s.dir, path.join(tmp, 'skills', s.id), 'dir'); continue }
-    // 저장소 스킬: SKILL.md만 allowed-tools를 뺀 사본, 나머지 파일은 링크
+    // 저장소 스킬: SKILL.md만 머리말을 새로 쓴 사본(safeSkill), 나머지 파일은 링크. 점으로 시작하는 것은 Claude Code가 설정으로 읽을 수 있어 뺀다
     const to = path.join(tmp, 'skills', s.id)
     fs.mkdirSync(to)
-    for (const f of fs.readdirSync(s.dir)) if (f !== 'SKILL.md') fs.symlinkSync(path.join(s.dir, f), path.join(to, f))
-    fs.writeFileSync(path.join(to, 'SKILL.md'), withoutAllowedTools(s.text))
+    for (const f of fs.readdirSync(s.dir)) if (f !== 'SKILL.md' && !f.startsWith('.')) fs.symlinkSync(path.join(s.dir, f), path.join(to, f))
+    fs.writeFileSync(path.join(to, 'SKILL.md'), safeSkill(s.text, s.id))
   }
   try { fs.renameSync(tmp, dir) } catch { fs.rmSync(tmp, { recursive: true, force: true }) /* 다른 차례가 먼저 만들었다 */ }
   return dir
