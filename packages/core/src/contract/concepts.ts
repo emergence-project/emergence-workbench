@@ -146,6 +146,15 @@ export const SameName = z.object({
   to: z.string(),
   notes: z.array(z.object({ id: z.string(), title: z.string(), as: z.enum(['title', 'alias', 'id']) }).strict()),
 }).strict()
+/** 점검의 자세한 칸 (?detail=1, MCP library_check). 첫 화면은 받지 않는다 */
+export const ConceptBriefDetail = z.object({
+  /** 끊긴 링크가 있는 노트(stats.brokenLink와 같은 노트)와 그 링크 이름 */
+  brokenLinks: z.array(z.object({ id: z.string(), names: z.array(z.string()) }).strict()),
+  /** 다른 개념노트가 [[링크]] · related로 가리키지 않는 노트 (빈 노트도 센다, 프로젝트 노트의 링크는 보지 않는다) */
+  noIncoming: IdCount,
+  /** 노트 머리말에 있지만 subjects.yaml에 없는 분류와 그 노트. subjects.yaml이 없으면 null */
+  unknownSubjects: z.array(z.object({ subject: z.string(), ids: z.array(z.string()) }).strict()).nullable(),
+}).strict()
 export const ConceptBrief = z.object({
   total: z.number(),
   /** 최근 고친 개념노트 */
@@ -163,6 +172,7 @@ export const ConceptBrief = z.object({
   }).strict(),
   /** 통계(이상, 에이전트 차례) */
   stats: z.object({ empty: IdCount, emptySection: IdCount, todo: IdCount, brokenLink: IdCount, noSource: IdCount, unknownCite: IdCount }).strict(),
+  detail: ConceptBriefDetail.optional(),
 }).strict()
 
 // ---------- 출처와 쓰는 곳 ----------
@@ -239,6 +249,7 @@ export type ConceptRules = z.infer<typeof ConceptRules>
 export type CommonRules = z.infer<typeof CommonRules>
 export type IdCount = z.infer<typeof IdCount>
 export type SameName = z.infer<typeof SameName>
+export type ConceptBriefDetail = z.infer<typeof ConceptBriefDetail>
 export type ConceptBrief = z.infer<typeof ConceptBrief>
 export type ConceptBibEntry = z.infer<typeof ConceptBibEntry>
 export type ConceptSource = z.infer<typeof ConceptSource>

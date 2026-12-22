@@ -22,7 +22,9 @@ export const StudyBookRow = z.object({
 export const StudyBooks = z.object({ enabled: z.boolean(), books: z.array(StudyBookRow) }).strict()
 
 /** 장에 이은 개념노트 (없는 id면 missing = 아직 만들지 않은 노트). done: 이 장에서 정리함 (11/11 체크리스트) */
-export const StudyConcept = z.object({ id: z.string(), title: z.string(), checked: CheckState, missing: z.boolean(), done: z.boolean() }).strict()
+export const StudyConcept = z.object({ id: z.string(), title: z.string(), checked: CheckState, missing: z.boolean(), done: z.boolean(),
+  /** 제목 · 틀뿐인 노트 (지식 점검의 「비어 있음」과 같은 판정). 아니면 칸이 없다 */
+  empty: z.literal(true).optional() }).strict()
 /** 읽을 것 하나: 문헌(references.bib 키 + 쪽 · 절) 또는 글과 주소. label은 화면에 보일 짧은 이름(저자 연도), 키가 bib에 없으면 missing */
 export const StudyRead = z.object({
   key: z.string().optional(),
