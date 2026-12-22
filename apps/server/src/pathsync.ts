@@ -253,8 +253,10 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
         const ours = await blobOf(root, 'HEAD', f)
         const text = await mergeFile(root, tmp, f, await blobOf(root, base, f), ours, await blobOf(root, up, f), opts.mergeText)
         const disk = path.join(root, f)
-        if (text === null || !fs.existsSync(disk) || await git(root, ['hash-object', '--', f]) !== ours) { out.clear(); break }
+        if (text === null || !fs.existsSync(disk)) { out.clear(); break }
+        // 견주기 전에 읽어 둔다: 견준 뒤에 읽으면 견주는 사이에 저장한 글을 「견준 글」로 안다
         bytes.set(f, fs.readFileSync(disk))
+        if (await git(root, ['hash-object', '--', f]) !== ours) { out.clear(); break }
         out.set(f, text)
       }
       // 합친 글을 쓰기 바로 전에, 기다리는 사이(git 호출) 누가 그 파일을 고치지 않았는지 다시 본다.

@@ -125,6 +125,35 @@ describe('정한 경로만 GitHub에 올리기', () => {
     expect(g(remote, 'log', '--format=%h', 'main', '--', 'draft.txt')).toBe('')
   })
 
+  it.each([['견준 뒤', false], ['견주는 도중', true]])('합친 글을 쓰기 전, %s에 저장한 답을 덮지 않는다', async (_n, inHash) => {
+    const { mac, cloud, remote } = setup(`race-${inHash}`)
+    const body = (first: string) => `${first}\n2\n3\n4\n5\n6\n`
+    write(mac, 'workbench/comments/a.md', body('1')); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    write(cloud, 'workbench/comments/a.md', body('CLOUD')); write(cloud, 'workbench/comments/b.md', 'cloud\n'); g(cloud, 'add', '.'); g(cloud, 'commit', '-qm', 'cloud'); g(cloud, 'push', '-q')
+    const a = path.join(mac, 'workbench/comments/a.md')
+    fs.appendFileSync(a, 'mine\n'); write(mac, 'workbench/comments/b.md', 'mac\n')
+    // 견주는 도중: git이 a.md를 다 읽은 바로 뒤(clean 필터)에 앱이 저장한다. 견준 뒤: 다음 파일(b.md)을 합치는 사이에 저장한다
+    const armed = path.join(tmp, `race-${inHash}-armed`)
+    const sh = path.join(tmp, `race-${inHash}.sh`)
+    fs.writeFileSync(sh, `cat\nif [ -e '${armed}' ]; then rm '${armed}'; printf '틈에 쓴 답\\n' >> '${a}'; fi\n`)
+    g(mac, 'config', 'filter.late.clean', `sh '${sh}'`)
+    fs.writeFileSync(path.join(mac, '.git/info/attributes'), 'a.md filter=late\n')
+    let hit = false
+    const mergeText = (file: string) => (_b: string, ours: string, theirs: string) => {
+      if (file.endsWith('b.md')) { if (!inHash) { hit = true; fs.appendFileSync(a, '틈에 쓴 답\n') } return 'both\n' }
+      if (inHash) { hit = true; fs.writeFileSync(armed, '') }
+      return ours.replace('1\n', theirs.split('\n')[0]! + '\n')
+    }
+    await expect(publishPaths(mac, PATHS, { ...opts, merge: true, mergeText })).rejects.toThrow('같은 파일')
+    expect(hit).toBe(true)
+    expect(fs.existsSync(armed)).toBe(false)
+    expect(fs.readFileSync(a, 'utf8')).toContain('틈에 쓴 답')
+    // 다시 올리면 셋이 모두 있다
+    await publishPaths(mac, PATHS, { ...opts, merge: true, mergeText: (f) => (f.endsWith('b.md') ? () => 'both\n' : undefined) })
+    const up = g(remote, 'show', 'main:workbench/comments/a.md')
+    for (const part of ['CLOUD', 'mine', '틈에 쓴 답']) expect(up).toContain(part)
+  })
+
   it('원격에서도 같은 파일이 이 컴퓨터가 모르는 내용으로 바뀌었으면 올리지 않고 멈춘다', async () => {
     const { remote, mac, cloud } = setup('conflict')
     write(cloud, 'workbench/comments/a.md', '# a\n- 클라우드\n'); g(cloud, 'commit', '-qam', 'cloud comment'); g(cloud, 'push', '-q')
