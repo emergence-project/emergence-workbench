@@ -10,7 +10,7 @@ import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, wr
 import { appTreeGit } from './agentAppTree.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
-import { placer, writePlace } from './agentPlaces.js'
+import { outsideRead, placer, writePlace } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical } from './critical.js'
 import { boxedBash, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
@@ -336,7 +336,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
       if (autoNow(ctx).read) return { kind: 'allow' }
     }
     if (ok(abs)) return { kind: 'allow' }
-    return { kind: 'ask', summary: t(`등록한 폴더 밖 읽기: ${abs}`, `Read outside registered folders: ${abs}`), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`) }
+    return { kind: 'ask', summary: outsideRead(ctx.scope.kind === 'app', abs), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`) }
   }
   if (ctx.scope.kind === 'app') return judgeApp(ctx, tool, input)
   const boxed = tool === 'Bash' ? boxedBash(ctx, str(input.command)) : undefined; if (boxed) return boxed // 격리가 걸린 대화의 명령 (12/2)
