@@ -152,7 +152,7 @@ export function registerTaskTools(server: McpServer, o: {
       if (old.length) return fail(`Without kind this is a format 2 report, which has no ${old.join(', ')}. Use summary, process, issues, claims, next, outputs (and plan for section 1), or pass kind for an old-format task.`)
       if (typeof rest.issues === 'object') return fail('Format 2: issues is one Markdown string (section 4), not a list.')
       const taskId = rest.taskId ?? id
-      const payload = { ...pick(rest, ['baseHash', 'title', 'slug', 'plan', 'summary', 'process', 'issues', 'claims', 'next', 'outputs']), ...(taskId ? { taskId } : taskChat ? { chat: taskChat } : {}) }
+      const payload = { ...pick(rest, ['baseHash', 'title', 'slug', 'plan', 'summary', 'process', 'issues', 'claims', 'next', 'outputs']), ...(taskId ? { taskId } : {}), ...(taskChat ? { chat: taskChat } : {}) }
       const r = await write(`/api/researches/${enc(rid)}/task-reports`, payload)
       if (!r.ok) return r.error
       const done = C.Report2Reply.parse(r.body)

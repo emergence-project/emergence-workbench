@@ -22,7 +22,7 @@ import { AgentChip, effortsOf, familyName, familyOf, useModels } from './AgentPi
 import { isClaude } from './agentKind'
 import { paneTabIn, paneTabsFor } from './agentPaneTab'
 import { useRoom } from './CentralRoom'
-import { EFFORT_NAME, effortLabel } from './ChatComposer'
+import { EFFORT_NAME, effortLabel } from './ModelPick'
 import { SpendBar } from './ConsoleSpend'
 import { tokensName } from './agentTokens'
 import { IconButton, TextButton } from './parts/Button'

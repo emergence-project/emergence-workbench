@@ -16,6 +16,7 @@ code:
   - apps/web/src/ChatComposer.tsx
   - apps/web/src/ChatChips.tsx
   - apps/web/src/ChatQuote.tsx
+  - apps/web/src/ModelPick.tsx
   - apps/web/src/chatDrop.ts
   - apps/web/src/openChats.ts
   - apps/server/src/agentExtras.ts
@@ -28,7 +29,7 @@ code:
   - 그 대화가 받는 저장소 스킬(그 프로젝트 저장소의 `.claude/skills`, 앱 저장소는 고정 사본 `app-guide/skills`)도 `/` 메뉴에 「저장소 스킬」로 보입니다. 이름이 같으면 에이전트가 받는 것과 같이 맥의 스킬만 보입니다. 중앙 · 토론 대화는 저장소 스킬을 받지 않아 보이지 않습니다.
 - **그림**: 그림은 고르거나 붙여넣거나 끌어 놓아 붙입니다(셋 다 같은 그림 카드, 12/2). 노트 · 파일 · 고른 글 · 화면 요소는 이름 칩으로 붙습니다. 끌어 놓을 곳은 입력란만이 아니라 그 대화 패널 전체(연 대화 · 패널 · 새 대화 · 중앙 시작)입니다. 그림이 아닌 파일은 붙지 않고 까닭이 뜨며, 대화 패널 밖에 놓은 파일은 아무 일도 하지 않습니다(창이 그 파일로 넘어가거나 밖에서 열리지 않음, 12/2). 데스크톱 앱에서도 Finder의 파일 · 스크린샷 썸네일을 끌어 놓을 수 있습니다(11/20). 보낸 지시에는 붙인 그림이 파일 이름으로 보입니다.
 - **화면 고르기**(11/18): 앱 화면의 한 곳을 골라 붙이면 부위 이름 · 글자 · 둘레 그림이 칩 하나로 붙습니다. 앱 고치기 · 중앙 대화에는 소스 파일:줄도 붙습니다(11/30). `Esc`로 그만둡니다.
-- **답글**(11/19): 대화 줄에서 앞 답 일부를 끌어 고르면 그 글을 「고른 글」로 붙여(여러 개) 보낼 때 인용으로 함께 보냅니다. 노트에서 고른 글은 「코멘트」로 기록 적기 입력란에 붙고, 질문 · 지시로 남기면 에이전트가 답합니다(10/31).
+- **답글**(11/19): 대화 줄에서 앞 답 일부를 끌어 고르면 그 글을 「고른 글」로 붙여(여러 개) 보낼 때 인용으로 함께 보냅니다. 노트에서 고른 글은 「코멘트」로 기록 적기 입력란에 붙고, 질문 · 지시로 남기면 에이전트가 답합니다(10/31). 작업 형식 2를 켠 프로젝트에서는 에이전트의 답을 고르면 「주장으로 남기기」도 뜹니다(12/22).
 - **도는 동안 보낸 말**: Claude Code처럼 그 차례에 바로 넘어가, 에이전트가 하던 일 사이에 읽고 이어 갑니다. 모델 · 노력 · 권한을 바꾼 뒤 보낸 말과 멈춰서 읽지 못한 말만 「다음에 보냄」으로 기다렸다가 다음 차례에 읽힙니다. 기다리는 말은 다시 고치거나 뺄 수 있습니다.
 - **쓰기**: `Enter`는 줄바꿈, `⌘↵`는 보내기입니다. `- ` · `* ` · `1. `로 시작한 줄에서 줄을 바꾸면 다음 줄에 같은 표시가 붙고(번호는 하나 늘림), 빈 항목에서 줄을 바꾸면 목록이 끝납니다. 목록 줄에서 `⇥` · `⇧⇥`는 들여쓰기 · 내어쓰기입니다(11/19). 줄 맨 앞의 - · * 뒤에 빈칸을 치면 글머리 •로 보이고, 보낼 때는 - 로 갑니다(11/30). 중앙에게 말하는 입력란과 시안 지시 입력란도 같은 입력란입니다(11/29–11/30).
 - **권한 · 모델 · 노력**: 권한은 자동 · 묻기 · 편집 자동 · 계획 · 읽기 전용에서 고르고(Claude의 모드 메뉴와 같은 순서, 11/26), `⇧⇥`로 차례로 바꿉니다. 모델과 노력은 따로 고릅니다(11/9). 노력은 고른 모델이 받는 깊이만 보입니다. 계정이 둘 이상이면 모델 단추에 지금 도는 계정 이름도 붙습니다(12/1, [대화가 도는 계정](#/about/agents/chat-accounts)).
@@ -85,7 +86,7 @@ code:
   - The repository skills the conversation receives (`.claude/skills` in that project's repository, or the frozen copy `app-guide/skills` in the app repository) also show in the `/` menu as "Repository skill". When names clash, only the Mac's skill shows, as the agent receives it. Central and debate conversations receive no repository skills, so none show.
 - **Images**: pick, paste or drop an image (all three make the same image card, 12/2). Notes, files, quoted text and screen elements attach as name chips. The user can drop anywhere in that conversation panel (an open conversation, a panel, a new conversation, the Central start), not only on the input box. A file that is not an image is not attached and the reason shows; a file dropped outside a conversation panel does nothing (the window does not switch to it or open it elsewhere, 12/2). The desktop app also takes files and screenshot thumbnails dragged from Finder (11/20). A sent message shows attached images by file name.
 - **Pick on screen** (11/18): pick one place on the app screen and its name, text and a picture of its surroundings attach as one chip. App fixes and Central also get the source file and line (11/30). `Esc` cancels.
-- **Reply** (11/19): select part of an earlier answer and it attaches as quoted text (several allowed) and goes with the user's message as a quote. Text selected in a note goes to the record input box with "Comment", and the agent answers it when the user leaves it as a question or instruction (10/31).
+- **Reply** (11/19): select part of an earlier answer and it attaches as quoted text (several allowed) and goes with the user's message as a quote. Text selected in a note goes to the record input box with "Comment", and the agent answers it when the user leaves it as a question or instruction (10/31). In a project with task format 2, selecting an agent's answer also offers "Keep as a claim" (12/22).
 - **Messages sent while it runs** reach that turn at once, as in Claude Code: the agent reads them between its steps and carries on. Only a message sent after changing model, effort or permission, and a message a stop kept from being read, wait under "Sends next" and are read in the next turn. The user can edit or remove a waiting message.
 - **Writing**: `Enter` adds a line, `⌘↵` sends. A new line after a line starting with `- `, `* ` or `1. ` gets the same mark (numbers count up), and a new line on an empty item ends the list. On a list line `⇥` and `⇧⇥` indent and outdent (11/19). A space after - or * at the start of a line shows as a bullet •, and it is sent as - (11/30). The box for talking to Central and the mockup instruction input box are the same input box (11/29–11/30).
 - **Permission, model, effort**: choose the permission from Auto, Ask, Auto edit, Plan and Read only (the same order as Claude's mode menu, 11/26); `⇧⇥` steps through them. Model and effort are chosen separately (11/9). Effort shows only the depths the chosen model takes. With two or more accounts the model button also names the account in use (12/1, [Which account a conversation runs on](#/about/agents/chat-accounts)).

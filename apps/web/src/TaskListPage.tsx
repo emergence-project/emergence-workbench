@@ -21,6 +21,7 @@ import { liveChat } from './recordChat'
 import { go } from './router'
 import { isTaskFilter, matchTask, sortTaskList, TASK_CLOSED_LABEL, TASK_LIST_LABEL, TASK_LIST_ORDER, taskListRow, taskTurnCount, type TaskListFilter, type TaskListRow, type TaskListSort, type TaskListState } from './taskList'
 import { localStamp } from './taskView'
+import { TaskStartDialog } from './TaskStart'
 import { readOnlyLabel, TaskDiagnostics, TaskDialog, useTasks } from './WorkTasks'
 
 type Mark = 'working' | 'error' | null
@@ -73,7 +74,7 @@ function TaskDocCard({ rid, row, mark, onOpen }: { rid: string; row: TaskListRow
  * 열린 작업은 내 차례부터(taskList.ts), 끝남 · 닫음은 그 아래 접기 줄 하나, 앱이 풀지 못하는 파일은 맨 아래에 펼쳐 둔다. 판정은 여기서 하지 않고 작업 문서에서 한다.
  */
 export function TaskListPage({ rid, topics, onSaved }: { rid: string; topics: Topic[]; onSaved(message: string, action?: FlashAction): void }) {
-  const { tasks, diagnostics, loaded, error, reload } = useTasks(rid)
+  const { tasks, diagnostics, loaded, error, reload, format2 } = useTasks(rid)
   const chats = useQuery({ queryKey: qk.agentChatList(rid), queryFn: () => agentChatsApi.list(rid) }).data?.chats
   const [adding, setAdding] = useState(false)
   return <>
@@ -83,7 +84,9 @@ export function TaskListPage({ rid, topics, onSaved }: { rid: string; topics: To
         {/* 읽기 전용으로 보이는 파일의 오류는 그 작업 문서에 있으니 띠에서 뺀다 (명세 105) */}
         <TaskDiagnostics diagnostics={diagnostics.filter((d) => !tasks.some((x) => x.readOnly && x.file === d.file))} />
       </>} />
-    {adding && <TaskDialog rid={rid} topics={topics} draft={{}} onClose={() => setAdding(false)} onSaved={onSaved} reload={reload} />}
+    {/* 형식 2를 켠 저장소는 만들면서 새 대화에 맡긴다 (명세 108 C5). 켜지 않은 저장소는 작업 파일만 만드는 옛 창 그대로 */}
+    {adding && format2 && <TaskStartDialog rid={rid} onClose={() => setAdding(false)} />}
+    {adding && !format2 && <TaskDialog rid={rid} topics={topics} draft={{}} onClose={() => setAdding(false)} onSaved={onSaved} reload={reload} />}
   </>
 }
 

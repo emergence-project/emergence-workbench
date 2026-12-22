@@ -11,6 +11,7 @@ import { reportTask2, taskOfChat } from '../taskReport2.js'
 import { writesFormat2 } from '../taskFormat2.js'
 import { readRuns, recordRun } from '../taskRuns.js'
 import { TaskOpinions } from '../taskOpinions.js'
+import { handOver, keepClaim, startTask } from '../taskStart.js'
 import { closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan } from '../taskVerdict.js'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
@@ -43,7 +44,23 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   })
   /** 맡기기 → workbench/tasks/<날짜>-<이름>.md */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/tasks', replies(C.TaskCreated), async (req): Promise<C.TaskCreated> =>
-    ({ task: createTask(wbOf(req.params.rid), parseBody(C.NewTaskBody, req.body), new Date(), typeof req.headers['x-rw-agent'] === 'string'), rules: RULES_DOC }))
+  {
+    const { rid } = req.params, body = parseBody(C.NewTaskBody, req.body), byAgent = req.headers['x-rw-agent'] !== undefined
+    if (body.start || body.record) userOnly(req) // 새 대화에 맡기기와 기록 전환은 사용자만 (명세 108)
+    return { ...(byAgent ? { task: createTask(wbOf(rid), body, new Date(), true) } : startTask(wbOf(rid), rid, body, ctx.agentChats)), rules: RULES_DOC }
+  })
+  /** 새 대화에 맡기기 (명세 108 C6): 맡은 대화가 없거나 보관 · 삭제된 작업만 */
+  app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/hand-over', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    const { rid, id } = req.params
+    return { task: handOver(wbOf(rid), rid, id, parseBody(C.HandOverBody, req.body).start, ctx.agentChats) }
+  })
+  /** 주장으로 남기기 (명세 108 C7): 대화의 답에서 고른 문장을 그 대화의 작업에 */
+  app.post<{ Params: { rid: string } }>('/api/researches/:rid/claims-from-chat', replies(C.ClaimKept), async (req): Promise<C.ClaimKept> => {
+    userOnly(req)
+    const { rid } = req.params
+    return keepClaim(wbOf(rid), rid, parseBody(C.KeepClaimBody, req.body), ctx.agentChats)
+  })
   /** 판단 (승인 · 수정 요청 · 멈춤 · 폐기) */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/judge', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
     userOnly(req)
@@ -68,7 +85,8 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   /** 다음 지시: 맡기기 · 빼기 · 되살리기 */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/next', replies(C.TaskNextDone), async (req): Promise<C.TaskNextDone> => {
     userOnly(req)
-    return nextTask(wbOf(req.params.rid), req.params.id, parseBody(C.NextBody, req.body))
+    const { rid, id } = req.params, wb = wbOf(rid), now = new Date()
+    return nextTask(wb, id, parseBody(C.NextBody, req.body), now, (input) => startTask(wb, rid, input, ctx.agentChats, now).task)
   })
   // ---- 형식 2 (명세 106 PR 2). 요청마다 동기로 끝난다: 작업마다 쓰기가 한 줄로 서고, 한 대화에 작업이 하나만 생긴다 ----
   /** 형식 2 작업의 보고 (MCP report_task의 새 칸). taskId가 없으면 그 대화의 작업을 찾거나 만든다 */

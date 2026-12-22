@@ -159,10 +159,11 @@ export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
  * 보이는 값은 설정 › 대화 종류별 설정의 그 종류 값이고(서버를 쓰면 서버의 값), 입력란에서 바꾼 칸만 직접 고른 것으로 보낸다(body).
  * 12/1 전에는 설정 값을 입력란에 한 번 심고 늘 보내서 서버가 「직접 고름」을 가를 수 없었고, 모델 · 노력은 이 브라우저의 마지막 값이 셋째 출처였다.
  * 에이전트만 이 브라우저에 기억한다. 기억한 것이 없으면 설정 › 대화 기본 설정의 기본 에이전트(12/12, 명세 85), 그것도 없으면 Claude.
+ * first = 기억한 것보다 먼저 볼 에이전트 (작업 머리말의 agent, 명세 108).
  * 고른 에이전트가 이 컴퓨터에 없거나 로그인하지 않았으면 쓸 수 있는 것으로 바꾼다(readyAgent, 11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다)
  */
-export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
-  const [kept, setAgent] = useState<string | undefined>(() => store.get<string | undefined>(AGENT_PICK_KEY, undefined, (v) => str(obj(v)?.agent)))
+export function useChatSettings(kind: ConvKind, here = false, first?: AgentKind): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
+  const [kept, setAgent] = useState<string | undefined>(() => first ?? store.get<string | undefined>(AGENT_PICK_KEY, undefined, (v) => str(obj(v)?.agent)))
   const [picked, setPicked] = useState<Picked>({})
   // 보이는 값 = 그 대화가 도는 컴퓨터의 값: 서버에서 돌면 서버 값(theirs), 「이 맥」이면 이 맥 값(맞춘 맥은 서버 값과 같게 맞춰 둔다, routes/settings.ts)
   const server = useStartKinds(), mine = useAgentPrefs()

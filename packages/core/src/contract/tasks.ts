@@ -4,6 +4,7 @@
  * 파일 형식은 docs/agent-delegated-work.md, 여기는 앱 서버와 화면 사이의 모양이다.
  */
 import { z } from 'zod'
+import { AGENT_KINDS, CHAT_EFFORTS, ChatModel } from './agentChatsItems.js'
 
 // ---------- 응답 ----------
 
@@ -83,7 +84,7 @@ export const Claim = z.object({
   negative: z.boolean().optional(),
   /** 사용자가 판정할 것 */
   question: z.string().optional(),
-  /** 「주장으로 남기기」의 출처 */
+  /** 「주장으로 남기기」의 출처: 대화와, 그 대화의 처음부터 센 답의 줄 번호(1부터) */
   from: z.object({ chat: z.string(), turn: z.number().optional() }).strict().optional(),
   verdict: z.enum(VERDICTS).optional(),
   /** 판정의 한 줄 이유 · 「의견 보내기」의 의견 글 */
@@ -188,7 +189,8 @@ const OtherBranch = z.object({ branch: z.string(), defaultBranch: z.string() }).
 /** GET /tasks/:id, POST judge · answer · report (otherBranch는 report만) */
 export const TaskOne = z.object({ task: Task, otherBranch: OtherBranch.optional() }).strict()
 /** POST /tasks (맡기기) */
-export const TaskCreated = z.object({ task: Task, rules: z.string() }).strict()
+/** already = 이미 이 기록에서 전환한 작업이 있어 새로 만들지 않고 그것을 돌려줌 */
+export const TaskCreated = z.object({ task: Task, rules: z.string(), already: z.literal(true).optional() }).strict()
 /** POST next: start면 새로 맡긴 일(started)도 */
 export const TaskNextDone = z.object({ task: Task, started: Task.optional() }).strict()
 
@@ -200,6 +202,8 @@ const optionalText = z.string().nullish()
 const ordinal = z.union([z.number().int().positive(), z.string().regex(/^\d+$/).transform(Number)])
 const baseHash = z.string().min(1, 'baseHash (the hash received when reading) is required')
 
+/** 새 대화에 맡길 때 고른 것 (대화 입력란의 고르기와 같은 값). 고르지 않은 칸은 대화 종류별 설정을 따른다 */
+export const TaskStart = z.object({ agent: z.enum(AGENT_KINDS).optional(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional(), account: z.string().min(1).max(64).optional() }).strict()
 export const NewTaskBody = z.object({
   title: z.string(),
   task: z.string(),
@@ -210,7 +214,16 @@ export const NewTaskBody = z.object({
   avoid: optionalText,
   /** 파일 이름에 쓸 영어 낱말 (12/2 피드백: 한국어 제목은 이름을 만들지 못해 <날짜>-task로만 정해졌다). 없으면 제목에서, 제목에 영문이 없으면 task-<짧은 해시> */
   slug: optionalText,
+  /** 있으면 같은 요청에서 새 대화를 열어 맡긴다 (형식 2, 사용자만, 명세 108) */
+  start: TaskStart.optional(),
+  /** 이 질문 · 지시 기록에서 전환한다: 원문을 1절에 인용하고 기록에 작업 경로를 적는다 (형식 2, 사용자만) */
+  record: z.object({ target: z.string().min(1), id: z.string().min(1) }).strict().optional(),
 })
+/** POST tasks/:id/hand-over: 새 대화에 맡기기 */
+export const HandOverBody = z.object({ start: TaskStart }).strict()
+/** POST claims-from-chat: 대화의 답에서 고른 문장을 주장으로. at = 그 답의 시각 */
+export const KeepClaimBody = z.object({ chat: z.string().min(1), at: z.string().min(1), statement: z.string().min(1).max(4000) }).strict()
+export const ClaimKept = z.object({ task: Task, claim: z.string() }).strict()
 export const JudgeBody = z.object({
   verdict: z.enum(VERDICTS),
   note: z.string().optional(),
@@ -458,6 +471,10 @@ export type TaskCreated = z.infer<typeof TaskCreated>
 export type TaskNextDone = z.infer<typeof TaskNextDone>
 /** 보내는 쪽(화면) 모양. 서버가 받은 뒤의 모양은 z.output */
 export type NewTaskBody = z.input<typeof NewTaskBody>
+export type TaskStart = z.infer<typeof TaskStart>
+export type HandOverBody = z.input<typeof HandOverBody>
+export type KeepClaimBody = z.input<typeof KeepClaimBody>
+export type ClaimKept = z.infer<typeof ClaimKept>
 export type JudgeBody = z.input<typeof JudgeBody>
 export type AnswerBody = z.input<typeof AnswerBody>
 export type NextBody = z.input<typeof NextBody>

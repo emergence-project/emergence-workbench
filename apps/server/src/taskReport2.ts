@@ -25,6 +25,7 @@ const TITLE_MAX = 80
 
 /** 닫은 작업의 보고를 거절하는 말 (명세 102 절 5 · 7) */
 export const closedError = () => new WorkbenchError(409, tl('사용자가 닫음: 닫은 작업에는 보고하지 않습니다. 다시 여는 것은 사용자만 합니다. 실행 기록(record_run)은 받습니다.', 'Closed by the user: a closed task takes no report. Only the user reopens it. Run records (record_run) are still accepted.'))
+const notHolder = (id: string) => new WorkbenchError(409, tl(`${id}은(는) 다른 대화가 맡은 작업입니다. 보고는 맡은 대화만 합니다. 실행 기록(record_run)은 이 대화에서도 남길 수 있습니다. 넘기는 것은 사용자가 작업 문서의 「새 대화에 맡기기」로 합니다.`, `Another conversation holds ${id}, and only that one reports on it. You can still log runs with record_run. Handing a task over is the user's: "Hand to a new conversation" in the task document.`))
 const oldFormatError = (id: string) => new WorkbenchError(409, tl(`${id}은(는) 옛 형식 작업입니다. 옛 형식은 report_task의 kind(proposal · result)로 보고합니다.`, `${id} is an old-format task. Report on it with kind (proposal or result) of report_task.`))
 const switchError = () => new WorkbenchError(409, tl('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다(workbench/research.yaml의 task-format: 2). 켜는 것은 사용자가 합니다. 그때까지 새 작업은 add_task로 만들고 옛 형식으로 보고합니다.', 'This repository has not turned on writing task format 2 (task-format: 2 in workbench/research.yaml). The user turns it on. Until then create tasks with add_task and report in the old format.'))
 
@@ -65,7 +66,13 @@ export function draftFormat2(wb: Workbench, o: { title?: string | undefined; slu
   return { id, content }
 }
 
-const planText = (p: NonNullable<Report['plan']>) => [`### ${tl('목표', 'Goal')}`, '', p.goal.trim(), '', `### ${tl('끝낼 조건', 'End condition')}`, '', ...p.endCondition.map((c) => `- ${one(c)}`), '', `### ${tl('계획', 'Plan')}`, '', p.plan.trim()].join('\n')
+/** 다음 주장 id: 쓴 번호는 다시 쓰지 않는다 */
+export const nextClaimId = (claims: readonly unknown[]): string =>
+  `C-${String(Math.max(0, ...claims.map((c) => Number(/^C-(\d+)$/.exec(isRec(c) ? String(c.id) : '')?.[1] ?? 0))) + 1).padStart(2, '0')}`
+
+/** 1절에 사용자가 적은 목표가 있는가 (앱이 만들 때 붙인 소제목). 있으면 에이전트의 제안은 끝낼 조건과 계획만 그 아래에 더한다 (명세 102의 25) */
+const HAS_GOAL = /^### (?:목표|Goal)[ \t]*$/m
+const planText = (p: NonNullable<Report['plan']>, goal: boolean) => [...(goal ? [`### ${tl('목표', 'Goal')}`, '', p.goal.trim(), ''] : []), `### ${tl('끝낼 조건', 'End condition')}`, '', ...p.endCondition.map((c) => `- ${one(c)}`), '', `### ${tl('계획', 'Plan')}`, '', p.plan.trim()].join('\n')
 
 /** 판정을 이력으로 내린다 (덧붙이기만): 재보고 · 새 주장으로 바뀜 · 사용자가 다시 판정함(taskVerdict.ts). 판정 칸과 지문은 비운다. 판정을 새로 만들지 않는다 */
 export function lowerVerdict(claim: Rec, by: (typeof C.HISTORY_BY)[number], at: string): void {
@@ -121,7 +128,7 @@ export function applyReport(t: Task, content: string, body: Report, now: Date): 
   setSection(2, body.summary)
   if (body.plan) {
     const kept = sectionText(1).replace(/\s+$/, '')
-    putSection(1, `${kept}${kept.trim() ? `${eol}${eol}` : eol}${lines(planText(body.plan))}${eol}${eol}`)
+    putSection(1, `${kept}${kept.trim() ? `${eol}${eol}` : eol}${lines(planText(body.plan, !HAS_GOAL.test(kept)))}${eol}${eol}`)
     doc.set('plan-by', 'agent')
   }
   const after = scanSections(text)
@@ -150,10 +157,9 @@ export function applyReport(t: Task, content: string, body: Report, now: Date): 
     // 여기 온 의견은 에이전트가 읽은 것이다(reportTask2의 needOpinionsRead). 대화로 넣은 적이 없으면 읽고 답한 지금이 전달된 때다
     if (claim.verdict === 'send-back') { claim['sent-at'] ??= at; lowerVerdict(claim, 'rereport', at) }
   }
-  let last = Math.max(0, ...claims.map((c) => Number(/^C-(\d+)$/.exec(String(c.id))?.[1] ?? 0)))
   const claimIds: string[] = []
   for (const a of adds) {
-    const id = `C-${String(++last).padStart(2, '0')}`
+    const id = nextClaimId(claims)
     if (a.replaces) {
       const old = claims.find((c) => c.id === a.replaces && !claimIds.includes(String(c.id)))
       if (!old) throw new WorkbenchError(400, tl(`replaces: 없는 주장 ${a.replaces}`, `replaces: no such claim ${a.replaces}`))
@@ -241,6 +247,8 @@ export function reportTask2(wb: Workbench, body: Report, by: string | undefined,
   if (existing) {
     const t = readFormat2(wb, existing.id)
     if (t.v2.closed) throw closedError()
+    // 담당만 쓰기 (명세 102 절 7): 다른 대화가 맡은 작업에는 보고하지 못한다. 실행 기록(record_run)은 막지 않는다
+    if (body.chat && t.v2.chat && t.v2.chat !== body.chat) throw notHolder(t.id)
     const userChanged = checkBase(t, body)
     needOpinionsRead(t, body.baseHash, [...(body.claims?.update ?? []).map((u) => u.id), ...(body.claims?.add ?? []).flatMap((a) => a.replaces ?? [])])
     let claimIds: string[] = []

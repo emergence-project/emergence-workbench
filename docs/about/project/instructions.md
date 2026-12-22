@@ -19,6 +19,8 @@ code:
   - apps/web/src/TaskReport.tsx
   - apps/web/src/TaskDoc.tsx
   - apps/web/src/TaskClaim.tsx
+  - apps/web/src/TaskStart.tsx
+  - apps/web/src/taskStartText.ts
   - apps/web/src/TaskRunTable.tsx
   - apps/web/src/TaskOldDoc.tsx
   - apps/web/src/TaskDocInfo.tsx
@@ -28,6 +30,9 @@ code:
   - apps/web/src/TaskInfo.tsx
   - apps/web/src/taskView.ts
   - apps/server/src/tasks.ts
+  - apps/server/src/taskNew2.ts
+  - apps/server/src/taskStart.ts
+  - packages/core/src/record-task.ts
   - apps/server/src/taskValidation.ts
   - apps/server/src/taskVerdict.ts
   - apps/server/src/taskMarks.ts
@@ -46,9 +51,9 @@ figure: TaskFlowFigure
 <!-- ko -->
 - 따로 있던 종류 「맡긴 일」은 기록 종류 「지시」로 합쳤습니다. 끝낼 조건과 보고서가 있는 지시가 예전의 맡긴 일입니다. 옮기거나 바꾼 자료는 없습니다.
 - 예전 맡긴 일 파일은 그 자리(`workbench/tasks/*.md`)에서 그대로 읽고, 끝낼 조건이 있는 새 지시도 같은 파일 형식으로 만듭니다. 에이전트 도구(`pnpm agent:*`, MCP `list_tasks` · `read_task` · `report_task` 등)는 그대로 씁니다.
-- 작업 목록의 「＋ 작업 추가」가 여는 「맡기기」 창에서 제목 · 주제 · 맡을 에이전트(Claude Code · Codex) · 작업 내용 · 끝낼 조건(에이전트가 먼저 제안 / 직접 적기) · 참고 자료 · 하지 말 것을 적습니다.
+- 옛 형식으로 만드는 저장소에서는 작업 목록의 「＋ 작업 추가」가 여는 「맡기기」 창에서 제목 · 주제 · 맡을 에이전트(Claude Code · Codex) · 작업 내용 · 끝낼 조건(에이전트가 먼저 제안 / 직접 적기) · 참고 자료 · 하지 말 것을 적습니다.
 - 끝낼 조건이 있는 지시 하나가 `workbench/tasks/<날짜>-<이름>.md` 파일 하나이고, 그 파일이 보고서입니다. 이름은 제목의 영문 낱말이고, 영문이 없는 한국어 제목이면 `task-<짧은 해시>`라 겹치지 않습니다. 에이전트의 `add_task`는 영어 이름 `slug`도 받습니다.
-- 실행은 앱 밖(맥의 Claude Code · Codex)이고, 「에이전트에게 줄 말 복사」로 넘깁니다.
+- 옛 형식 작업의 실행은 앱 밖(맥의 Claude Code · Codex)이고, 「에이전트에게 줄 말 복사」로 넘깁니다.
 - 지시의 상태는 진행 · 끝낼 조건 승인 대기 · 판정 대기 · 멈춤 · 해결 · 폐기입니다.
 - 판단할 지시의 보고서에는 「의견 보내기」 · 「승인」이 있고, ⋯ 안에 「고쳐서 승인」(끝낼 조건 제안) · 「멈춤으로 두기」 · 「폐기」가 있습니다. 의견 보내기는 고칠 것 한 줄을 받고, 작업 파일에는 전처럼 돌려보냄으로 적힙니다. 목록에서는 판단하지 않습니다.
 - 작업 목록: 왼쪽 목차 「기록」의 하위 줄 「작업」이 지시 파일을 모두 보입니다. 보기는 카드(처음)와 표이고, 카드에는 문서 본문의 앞부분이 보입니다. 목록의 항목을 누르면 보고서가 열립니다. 상태는 상태 글 앞의 점 하나와 줄이지 않은 글로 보입니다.
@@ -72,6 +77,10 @@ figure: TaskFlowFigure
   - 문서 옆의 에이전트 칸은 그 작업을 맡은 대화 하나만 보이고, 기록은 프로젝트에 남깁니다. 작업에 말하는 길은 5절과 「의견 보내기」입니다.
   - `task-format: 2`를 켠 저장소에서 옛 형식 작업은 읽기 화면(작업 · 끝낼 조건 · 결론 · 판정 이력)으로 열립니다. 켜지 않은 저장소의 옛 형식 작업은 답과 판단이 되는 옛 화면 그대로이고, 형식 2 작업은 읽기만 합니다.
   - 작업 목록은 형식 2 작업을 계산한 상태로 보이고, 누르면 이 문서를 엽니다.
+- 형식 2를 켠 저장소에서 작업 만들고 맡기기: 작업 목록의 「＋ 작업 추가」 · 4절 다음 일의 「새 작업으로 ›」 · 내가 쓴 질문과 옛 지시 기록의 「작업으로 전환 ›」이 같은 창을 엽니다. 칸은 제목 · 주제 · 목표 · 끝낼 조건 · 참고 자료이고, 아래 줄에서 대화 입력란과 같은 고르기로 에이전트 · 모델 · 계정 · 노력을 고릅니다. 「만들고 맡기기」를 누르면 앱이 작업 파일을 만들고 이 컴퓨터에 새 대화를 열어 1절을 첫 말로 보냅니다. 끝낼 조건을 비우면 에이전트가 끝낼 조건과 계획을 한 번 제안하고, 사용자가 적은 목표는 그대로 둡니다.
+  - 전환한 기록: 1절에 원문을 인용하고, 기록에 작업 링크와 「전환함 · 자동 처리 멈춤」을 붙입니다. 같은 기록을 다시 전환하면 있는 작업을 엽니다. 답하기 · 완료는 그대로입니다.
+  - 담당 대화 넘기기: 맡은 대화가 없거나 보관 · 삭제되었으면 작업 문서에 「새 대화에 맡기기」가 보이고, 보관한 대화면 「대화 복원」도 보입니다. 둘 다 전달하지 못한 의견을 함께 보냅니다. 맡지 않은 대화의 보고(`report_task`)는 서버가 거절하고, 실행 기록(`record_run`)은 받습니다.
+  - 주장으로 남기기: 에이전트의 답에서 글을 고르면 뜨는 메뉴에 있습니다. 고른 문장이 그 대화의 작업에 판정할 주장으로 들어가고, 작업이 없으면 대화 제목으로 만듭니다. 노트에는 쓰지 않습니다.
 - 서버는 작업 파일을 저장하기 직전에 형식과 해시를 다시 검사합니다. 검사한 뒤 저장하기 전에 파일이 바뀌면 쓰지 않습니다. 앱이 뜻을 모르는 머리말 칸은 쓰기 뒤에도 그대로 남고, 그대로 둘 수 없으면 쓰지 않습니다.
 - 지시를 흐름의 주장으로 올리기와 지시 나누기는 아직 없고, 다음 업데이트에서 합니다.
 ### 목적
@@ -115,9 +124,9 @@ figure: TaskFlowFigure
 <!-- en -->
 - The separate kind "delegated task" was merged into the record kind "instruction". An instruction with an end condition and a report is what used to be a delegated task. No data was moved or converted.
 - Old task files are read where they are (`workbench/tasks/*.md`), and a new instruction with an end condition uses the same file format. The agent tools (`pnpm agent:*`, MCP `list_tasks` · `read_task` · `report_task` and so on) work as before.
-- "+ Add task" in the list of tasks opens the "Delegate" dialog, where the user writes the title, topic, agent (Claude Code · Codex), task description, end condition (the agent proposes first / the user writes it), reference materials and what not to do.
+- In a repository that creates old-format tasks, "+ Add task" in the list of tasks opens the "Delegate" dialog, where the user writes the title, topic, agent (Claude Code · Codex), task description, end condition (the agent proposes first / the user writes it), reference materials and what not to do.
 - Each instruction with an end condition is one file, `workbench/tasks/<date>-<name>.md`, and that file is the report. The name is the English words of the title. A Korean title with no English words gets `task-<short hash>`, so names do not collide. An agent's `add_task` also takes an English name, `slug`.
-- The work runs outside the app (Claude Code or Codex on the Mac). Hand it over with "Copy prompt for agent".
+- The work of an old-format task runs outside the app (Claude Code or Codex on the Mac). Hand it over with "Copy prompt for agent".
 - The status of an instruction is In progress, Awaiting end-condition approval, Awaiting verdict, Blocked, Solved or Dropped.
 - The report of an instruction to decide has "Send comment" and "Approve", and inside ⋯ "Edit and approve" (for proposed criteria), "Leave as blocked" and "Drop". Send comment takes one line on what to change, and the task file records it as a send-back, as before. Nothing is decided in the list.
 - List of tasks: the sub-line "Tasks" under "Records" in the left sidebar shows every task file, as cards (the default) or as a table. A card previews the start of the document. Click an item to open its report. The status shows as one dot in front of its text, and the text is not cut.
@@ -141,6 +150,10 @@ figure: TaskFlowFigure
   - Beside the document, the Agent pane shows only the conversation that holds the task, and records go to the project: to speak to a task, use section 5 or "Send comment".
   - In a repository with `task-format: 2`, an old-format task opens as a read-only page (task, end condition, conclusion, verdict history). In a repository without it, old-format tasks keep the old screen with its answers and decisions, and a format 2 task is read-only.
   - The task list shows a format 2 task with its computed status, and clicking it opens this document.
+- Creating and handing over a task in a repository with format 2: "+ Add task" in the task list, "Start as a new task ›" on next work in section 4, and "Turn into a task ›" on a question you wrote or an old instruction record all open the same dialog. It has title, topic, goal, end condition and references, and its bottom row has the same picker as the conversation input for agent, model, account and effort. "Create and hand over" makes the task file, opens a new conversation on this computer and sends section 1 as its first message. If you leave the end condition empty, the agent proposes an end condition and a plan once, and the goal you wrote stays as it is.
+  - A record turned into a task: section 1 quotes the original text, and the record gets a link to the task and "Turned into a task · automatic handling stopped". Turning the same record again opens the existing task. Replying and completing work as before.
+  - Changing the conversation that holds a task: when it has none, or the conversation is archived or deleted, the task document shows "Hand to a new conversation", and for an archived conversation also "Restore conversation". Both send the comments that were not delivered. The server refuses a report (`report_task`) from a conversation that does not hold the task and accepts its run records (`record_run`).
+  - Keep as a claim: it is in the menu that appears when you select text in an agent's answer. The sentence goes into that conversation's task as a claim to judge, and if there is no task, one is made with the conversation's title. Notes are not changed.
 - The server checks the format and the hash again right before it saves a task file. If the file changed after the check and before the save, it does not write. Front matter fields the app does not understand stay as they are after a write; if they cannot be kept, the app does not write.
 - Raising an instruction into a flow claim and splitting an instruction are not here yet. They come in a later update.
 ### Purpose
