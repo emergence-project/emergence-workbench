@@ -190,6 +190,6 @@ function Tasks({ rid, onSaved }: { rid: string; onSaved(m: string): void }) {
   return <div className="ph-tasks">
     {tasks.map((x) => <TaskCard key={x.id} rid={rid} task={x} open={open === x.id} onToggle={() => setOpen(open === x.id ? null : x.id)} onSaved={onSaved}
       reload={() => query.refetch()} onEditProposal={() => go({ page: 'projects', project: rid, view: 'records' })} />)}
-    {!tasks.length && <Empty className="ph-empty">{emptyText(query, t('종결 조건이 있는 지시가 없습니다.', 'No instructions with completion criteria.'))}</Empty>}
+    {!tasks.length && <Empty className="ph-empty">{emptyText(query, t('끝낼 조건이 있는 지시가 없습니다.', 'No instructions with an end condition.'))}</Empty>}
   </div>
 }

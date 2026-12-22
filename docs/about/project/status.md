@@ -21,7 +21,7 @@ mcp: [project_status]
 <!-- ko -->
 - 현황 맨 위는 동기화 줄입니다(10/28). GitHub와 같은지, 커밋 안 한 변경 수, 언제 확인했는지를 보이고, 레일의 저장소로 가는 길이 있습니다(10/31).
 - 그 아래는 에이전트가 `STATUS.md`와 MCP로 읽는 것과 같은 내용을 칸으로 나눈 것입니다.
-  - 내 차례: 판단을 기다리는 지시 · 결정을 기다리는 흐름 · 에이전트가 물은 기록입니다. 수는 결정 필요 · 확인만으로 나뉘고, 종결 조건을 통과한 지시는 「확인만」 줄로 그 자리에서 승인합니다(11/23).
+  - 내 차례: 판단을 기다리는 지시 · 결정을 기다리는 흐름 · 에이전트가 물은 기록입니다. 수는 결정 필요 · 확인만으로 나뉘고, 끝낼 조건을 통과한 지시는 「확인만」 줄로 그 자리에서 승인합니다(11/23).
   - 지시 수, 주제마다 노트 상태별 수, 최근 7일 기록입니다.
   - 줄을 누르면 그 지시 · 흐름 · 기록이나 주제로 갑니다.
 - 「원문 보기」는 `STATUS.md`의 글을 보입니다. 그 가운데 규칙 절(공통 규칙 · 폴더와 편집 규칙 · 프로젝트 규칙)은 여기서 빼고 규칙 쪽에 보입니다.
@@ -55,7 +55,7 @@ mcp: [project_status]
 <!-- en -->
 - The top of Status is the sync line (10/28). It shows whether the project matches GitHub, the count of uncommitted changes and when it was checked, with a way to Repositories on the rail (10/31).
 - Below it, Status splits into sections the same content that agents read in `STATUS.md` and over MCP.
-  - Your turn: instructions waiting for the user's decision, flows waiting for the user's decision, and records agents asked. The count splits into needs a decision and confirm only, and an instruction that passed its completion criteria is a "Confirm only" row that the user approves right there (11/23).
+  - Your turn: instructions waiting for the user's decision, flows waiting for the user's decision, and records agents asked. The count splits into needs a decision and confirm only, and an instruction that passed its end condition is a "Confirm only" row that the user approves right there (11/23).
   - The instruction count, note counts by status for each topic, and the last 7 days of journal.
   - Click a row to go to that instruction, flow, record or topic.
 - "Show the text agents read" shows the `STATUS.md` text. Its rule sections (common rules, folder and editing rules, project rules) are left out here and shown on the Rules page.

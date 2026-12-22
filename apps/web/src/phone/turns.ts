@@ -22,7 +22,7 @@ export type TurnItem =
   | { kind: 'flow'; key: string; at: string; rid: string; project: string; n: number }
   | { kind: 'edits'; key: string; at: string; rid: string; project: string; n: number }
 
-/** 확인만 (11/23 결정 필요 · 확인만): 반영이 끝난 피드백과 종결 조건을 통과한 맡긴 일. 탭 수 · 알림에 넣지 않는다 */
+/** 확인만 (11/23 결정 필요 · 확인만): 반영이 끝난 피드백과 끝낼 조건을 통과한 맡긴 일. 탭 수 · 알림에 넣지 않는다 */
 export const isConfirm = (x: TurnItem) => (x.kind === 'feedback' && x.turn === 'confirm') || (x.kind === 'task' && taskTurn(x.task) === 'confirm')
 
 export const TURN_GROUPS = ['feedback', 'record', 'task', 'flow', 'edits', 'library'] as const satisfies TurnItem['kind'][]

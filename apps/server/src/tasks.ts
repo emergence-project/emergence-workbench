@@ -381,7 +381,7 @@ export function judgeTask(wb: Workbench, id: string, body: Judge, now = new Date
   const verdict = body.verdict
   const note = body.note?.replace(/\s+/g, ' ').trim() ?? ''
   if (verdict === 'send-back' && !note) throw new WorkbenchError(400, tl('무엇을 고칠지 한 줄이 필요함', 'Write one line on what to change'))
-  if (verdict === 'approve' && t.state !== 'result' && t.state !== 'proposed') throw new WorkbenchError(409, tl('판단 대기나 종결 조건 제안만 승인할 수 있음', 'Only tasks awaiting decision or proposed completion criteria can be approved'))
+  if (verdict === 'approve' && t.state !== 'result' && t.state !== 'proposed') throw new WorkbenchError(409, tl('판정 대기나 끝낼 조건 제안만 승인할 수 있음', 'Only tasks awaiting verdict or a proposed end condition can be approved'))
   const seconds = body.seconds === undefined ? undefined : Math.round(body.seconds)
   const at = stamp(now)
   const after = editFront(wb, t, (doc) => {
@@ -489,7 +489,7 @@ export function reportTask(wb: Workbench, id: string, body: Report, now = new Da
   const one = (s: string) => s.replace(/\s+/g, ' ').trim()
   if (body.kind === 'proposal') {
     const conds = body.endCondition.map(one).filter(Boolean)
-    if (!conds.length) throw new WorkbenchError(400, tl('종결 조건 제안이 비었음', 'The proposed completion criteria are empty'))
+    if (!conds.length) throw new WorkbenchError(400, tl('끝낼 조건 제안이 비었음', 'The proposed end condition is empty'))
     return editFront(wb, t, (doc) => {
       doc.set('proposal', doc.createNode({ 'end-condition': conds, ...(body.reason?.trim() ? { reason: one(body.reason) } : {}) }))
       doc.set('state', 'proposed')

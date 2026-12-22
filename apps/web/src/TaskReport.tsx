@@ -25,7 +25,7 @@ const END_CHECK = { pass: tr('✓ 통과', '✓ Met'), fail: tr('! 미달', '! N
 
 /**
  * 맡긴 일의 보고서 (시안 v31): 작업 파일 자체를 읽는 화면.
- * 머리 표는 판단에 쓰는 줄만(맡긴 일(11/8: 무엇을 맡겼는지 접지 않고) · 종결 조건 · 검증, 11/30 8c). 프로젝트 · 주제 · 맡긴 날 · 결과 · 파일은 오른쪽 정보 칸(TaskInfo.tsx),
+ * 머리 표는 판단에 쓰는 줄만(맡긴 일(11/8: 무엇을 맡겼는지 접지 않고) · 끝낼 조건 · 검증, 11/30 8c). 프로젝트 · 주제 · 맡긴 날 · 결과 · 파일은 오른쪽 정보 칸(TaskInfo.tsx),
  * 상태 · 에이전트 · 시각은 머리줄. 1 요약과 결론(사용자 확인 요청에 답하기),
  * 2 근거, 3 남은 문제, 4 다음 지시(승인 · 고치기 · 빼기, 직접 적기). 접힌 절: 검증 상세, 맡길 때 적은 것.
  * 판단에 쓴 시간은 이 화면을 연 때부터 잰다(보이지 않음).
@@ -68,7 +68,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
   const timing = taskTiming(t)
   const titleOf = (tid: string) => tasks.find((x) => x.id === tid)?.title ?? tid
   const fromTask = fromTasks(t)
-  const human = t.check.human ?? (canJudge ? tr('판단 대기', 'Awaiting decision') : t.state === 'done' ? tr('승인', 'Approved') : tr('아직', 'Not yet'))
+  const human = t.check.human ?? (canJudge ? tr('판정 대기', 'Awaiting verdict') : t.state === 'done' ? tr('승인', 'Approved') : tr('아직', 'Not yet'))
   const conflict = (e: unknown) => onSaved(e instanceof ConflictError ? tr('에이전트가 파일을 고쳤습니다. 새 내용을 보고 다시 하세요', 'The agent edited the file. Check the new content and try again') : (e as Error).message)
   const next = (i: number, action: 'start' | 'drop' | 'restore') => tasksApi(rid).next(t.id, { i, action, baseHash: t.hash })
     .then((r) => onSaved(action === 'start' ? tr('맡겼습니다', 'Delegated') : action === 'drop' ? tr('뺐습니다', 'Removed') : tr('되살렸습니다', 'Restored'), r.started && agentAction(r.started.file, onSaved)), conflict).then(reload)
@@ -79,7 +79,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
           <span className="tk-state"><StatusDot s={TASK_DOT[t.state]} name={TASK_STATE_LABEL[t.state]} />{TASK_STATE_LABEL[t.state]}</span>
           <span className="muted crumb" title={timing.tip}><AgentTag by={t.agent} /> · {timing.text}</span>
           <span className="sp" />
-          {canJudge && <JudgeButtons approveTip={t.state === 'proposed' ? tr('승인: 이 종결 조건으로 시작', 'Approve: start with these criteria') : tr('승인', 'Approve')} onApprove={() => void judge('approve')} onSendBack={() => setSendBack(true)} />}
+          {canJudge && <JudgeButtons approveTip={t.state === 'proposed' ? tr('승인: 이 끝낼 조건으로 시작', 'Approve: start with this end condition') : tr('승인', 'Approve')} onApprove={() => void judge('approve')} onSendBack={() => setSendBack(true)} />}
           {t.state !== 'stopped' && t.state !== 'done' && <TaskMoreMenu items={[
             ...(t.state === 'working' ? [{ label: tr('에이전트에게 줄 말 복사', 'Copy prompt for agent'), onClick: () => copyAgentPrompt(t.file, onSaved) }] : []),
             // 멈춘 지시는 무엇부터 할지 한 줄을 받아 다시 시작한다 (명세 59)
@@ -96,7 +96,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
           {/* 판단에 쓰는 줄만 (11/30 8c): 프로젝트 · 주제 · 맡긴 날 · 결과 · 파일은 오른쪽 정보 칸(TaskInfo.tsx), 상태 · 맡은 에이전트는 위 머리줄 */}
           <dl className="tk-props" aria-label={tr('판단에 쓰는 것', 'For your decision')}>
             {t.task && <><dt>{tr('작업 내용', 'Task')}</dt><dd>{t.task}</dd></>}
-            <dt>{tr('종결 조건', 'Completion criteria')}</dt><dd>{t.endCheck && <b className="tk-pass">{END_CHECK[t.endCheck]}</b>}{t.endCheck && t.endCondition && ' · '}
+            <dt>{tr('끝낼 조건', 'End condition')}</dt><dd>{t.endCheck && <b className="tk-pass">{END_CHECK[t.endCheck]}</b>}{t.endCheck && t.endCondition && ' · '}
               {t.endCondition ?? (t.proposal ? <span className="muted">{tr('제안', 'Proposed')}: {t.proposal.endCondition.join(', ')}</span> : <span className="muted">{tr('에이전트가 먼저 제안합니다', 'The agent proposes them first')}</span>)}</dd>
             <dt>{tr('검증', 'Verification')}</dt><dd className="tk-verify">
               <span>{tr('기계', 'Machine')} <span className="muted">{t.check.machine ? '✓' : tr('아직', 'Not yet')}</span></span>
@@ -134,7 +134,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
                 return (
                   <div key={i} className={`tk-next-row${n.started || n.dropped ? ' sent' : ''}`} data-ui="다음 지시 줄">
                     <span className="n">{i}</span>
-                    <div className="b"><div>{n.task}</div>{n.endCondition && <div className="c">{tr('종결 조건', 'Completion criteria')} · {n.endCondition}</div>}</div>
+                    <div className="b"><div>{n.task}</div>{n.endCondition && <div className="c">{tr('끝낼 조건', 'End condition')} · {n.endCondition}</div>}</div>
                     {n.started ? <TextButton sm onClick={() => go({ page: 'task', rid, task: n.started! })}>{tr('맡김', 'Delegated')} · {titleOf(n.started)}</TextButton>
                       : n.dropped ? <TextButton sm onClick={() => void next(i, 'restore')}>{tr('복원', 'Restore')}</TextButton>
                       : <span className="tk-next-act">
@@ -154,7 +154,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
           </details>
           <details className="tk-fold"><summary>{tr('맡길 때 적은 것', 'What was written when delegating')}</summary>
             <dl className="tk-kv2">
-              <dt>{tr('종결 조건', 'Completion criteria')}</dt><dd>{t.endCondition ?? tr('에이전트가 먼저 제안', 'The agent proposes first')}</dd>
+              <dt>{tr('끝낼 조건', 'End condition')}</dt><dd>{t.endCondition ?? tr('에이전트가 먼저 제안', 'The agent proposes first')}</dd>
               {t.references.length > 0 && <><dt>{tr('참고 자료', 'References')}</dt><dd>{t.references.map((r) => <div key={r} className="mono">{fromTask.some((f) => r.endsWith(`${f}.md`)) ? <TextButton onClick={() => go({ page: 'task', rid, task: /tasks\/(.+)\.md$/.exec(r)![1]! })}>{titleOf(/tasks\/(.+)\.md$/.exec(r)![1]!)}</TextButton> : r}</div>)}</dd></>}
               {t.avoid && <><dt>{tr('하지 말 것', 'Avoid')}</dt><dd>{t.avoid}</dd></>}
             </dl>

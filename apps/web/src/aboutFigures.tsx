@@ -35,7 +35,7 @@ export function DocMapFigure() {
           <div className="dm-col">
             <div className="dm-box dm-small"><b>{t('흐름', 'Flows')}</b><span className="muted">{t('질문 › 주장 › 시도', 'question › claims › attempts')}</span></div>
             <div className="dm-box dm-small"><b>{t('원고', 'Manuscript')}</b><span className="muted">{t('결과를 모은 개인 초고 (LaTeX)', 'personal draft gathering results (LaTeX)')}</span></div>
-            <div className="dm-box dm-small"><b>{t('지시', 'Instructions')}</b><span className="muted">{t('종결 조건이 있는 지시와 보고서', 'instructions with completion criteria, and their reports')}</span></div>
+            <div className="dm-box dm-small"><b>{t('지시', 'Instructions')}</b><span className="muted">{t('끝낼 조건이 있는 지시와 보고서', 'instructions with an end condition, and their reports')}</span></div>
             <div className="dm-box dm-small"><b>{t('참고 자료', 'Reference materials')}</b><span className="muted">{t('가진 PDF·파일', 'PDFs and files you have')}</span></div>
           </div>
         </div>
@@ -96,7 +96,7 @@ export const DOC_KINDS: { name: string; what: string; format: string; where: Rea
   { name: t('개념노트', 'Concept note'), what: t('여러 연구가 다시 쓰는 정의·성질. 개념 하나에 노트 하나', 'Definitions and properties reused across projects. One note per concept'), format: 'Markdown + KaTeX', where: <>shared-library {c('concepts/')}</> },
   { name: t('문헌노트', 'Literature note'), what: t('논문 한 편의 정리', 'Summary of one paper'), format: 'LaTeX', where: <>shared-library {c('papers/')}</> },
   { name: t('흐름', 'Flow'), what: t('예 · 아니오 질문 하나와 그 아래 주장, 주장마다 근거인 시도', 'One yes-or-no question, the claims under it, and the attempts that ground each claim'), format: 'YAML + Markdown', where: c(t('workbench/problems/<흐름>/', 'workbench/problems/<flow>/')) },
-  { name: t('지시', 'Instruction'), what: t('종결 조건이 있는 지시 하나. 그 파일이 보고서', 'One instruction with completion criteria. The file is the report'), format: t('Markdown + YAML 머리말', 'Markdown + YAML front matter'), where: c('workbench/tasks/') },
+  { name: t('지시', 'Instruction'), what: t('끝낼 조건이 있는 지시 하나. 그 파일이 보고서', 'One instruction with an end condition. The file is the report'), format: t('Markdown + YAML 머리말', 'Markdown + YAML front matter'), where: c('workbench/tasks/') },
 ]
 
 export function DocKindsTable() {
@@ -117,7 +117,7 @@ export function StatesTable() {
       <thead><tr><th>{t('대상', 'Item')}</th><th>{t('상태 (색 점과 이름)', 'Status (colored dot and name)')}</th><th>{t('사용자가 고르는 곳', 'Where you set it')}</th></tr></thead>
       <tbody>
         <tr><td><b>{t('노트', 'Notes')}</b></td><td>{d('in-progress', IP)} {d('blocked', BL)} {d('stopped', DR)} {d('solved', SO)}</td><td className="muted">{t('노트 머리줄 왼쪽의 상태. 멈춤·폐기는 다시 열 조건을 적음', 'Status at the left of the note header row. Blocked and Dropped get a reopen condition')}</td></tr>
-        <tr><td><b>{t('지시', 'Instructions')}</b></td><td>{d('in-progress', IP)} {d('blocked', t('판단 대기', 'Awaiting decision'))} {d('blocked', BL)} {d('stopped', DR)} {d('solved', SO)}</td><td className="muted">{t('기록 화면 맨 위의 지시 카드(의견 보내기 · 승인 · ⋯ 멈춤 · 폐기)', 'Instruction cards at the top of Records (Send back · Approve · ⋯ Blocked · Dropped)')}</td></tr>
+        <tr><td><b>{t('지시', 'Instructions')}</b></td><td>{d('in-progress', IP)} {d('blocked', t('판정 대기', 'Awaiting verdict'))} {d('blocked', BL)} {d('stopped', DR)} {d('solved', SO)}</td><td className="muted">{t('기록 화면 맨 위의 지시 카드(의견 보내기 · 승인 · ⋯ 멈춤 · 폐기)', 'Instruction cards at the top of Records (Send back · Approve · ⋯ Blocked · Dropped)')}</td></tr>
         <tr><td><b>{t('프로젝트', 'Projects')}</b></td><td>{d('in-progress', IP)} {d('blocked', BL)} {d('solved', t('완료', 'Done'))}</td><td className="muted">{t('프로젝트 수정 창', 'Edit project dialog')}</td></tr>
         <tr><td><b>{t('진술', 'Statements')}</b></td><td><span className="about-state"><ProofMark p="solved" /> {t('증명 작업의 상태', 'status of the proof work')}</span> <span className="about-state"><ProofMark p="none" /> {t('증명 작업 없음', 'no proof work')}</span> <span className="about-state"><ProofMark p="given" /> {t('공리·정의', 'axiom or definition')}</span></td><td className="muted">{t('증명하는 노트의 상태를 따라감', 'Follows the status of the note that proves it')}</td></tr>
         <tr><td><b>{t('개념노트', 'Concept notes')}</b></td><td><span className="about-state"><i className="mark-ico" aria-hidden>{Icon.check}</i> {t('확인함', 'Reviewed')}</span> <span className="about-state"><i className="mark-ico" aria-hidden>{Icon.unchecked}</i> {t('확인 전', 'Not reviewed')}</span> <span className="about-state muted">{t('미완성 · 잠김', 'Incomplete · Locked')}</span></td><td className="muted">{t('개념노트 머리줄의 확인 (미완성은 앱이 붙임)', 'Review in the concept note header row (Incomplete is set by the app)')}</td></tr>
@@ -132,7 +132,7 @@ export function StatesTable() {
 export function TurnFigure() {
   return (
     <div className="about-turns" role="img" aria-label={t('주황은 사용자 차례, 회색은 에이전트 차례', 'Orange is your turn, gray is the agent\'s turn')}>
-      <div><span className="rail-count about-turn">3</span><span className="turn-dot" /><b>{t('사용자 차례', 'Your turn')}</b><span className="muted">{t('레일 배지, 확인 필요, 판단 대기, 점검. 주황 알약 수나 주황 점 하나의 모양', 'Rail badge, Needs review, Awaiting decision, Check. An orange pill with a count or a single orange dot')}</span></div>
+      <div><span className="rail-count about-turn">3</span><span className="turn-dot" /><b>{t('사용자 차례', 'Your turn')}</b><span className="muted">{t('레일 배지, 확인 필요, 판정 대기, 점검. 주황 알약 수나 주황 점 하나의 모양', 'Rail badge, Needs review, Awaiting verdict, Check. An orange pill with a count or a single orange dot')}</span></div>
       <div><Tag className="about-wait">{t('에이전트 대기', 'Waiting on agent')}</Tag><b>{t('에이전트 차례', 'Agent\'s turn')}</b><span className="muted">{t('질문의 답, 피드백 처리를 기다림. 무채색 글자', 'Waiting for an answer to a question or for feedback handling. Neutral text')}</span></div>
     </div>
   )
@@ -168,15 +168,15 @@ function Flow({ steps, label }: { steps: { title: ReactNode; sub: ReactNode; tur
   )
 }
 
-/** 지시(종결 조건이 있는): 맡기기 → 종결 조건 → 진행 → 판단 */
+/** 지시(끝낼 조건이 있는): 맡기기 → 끝낼 조건 → 진행 → 판단 */
 export function TaskFlowFigure() {
   return (
     <figure className="about-fig">
       <Flow label={t('지시가 끝나기까지', 'How an instruction runs')} steps={[
-        { title: <>＋ {t('맡기기', 'Delegate')}</>, sub: t('작업 내용 · 종결 조건 · 참고 자료 · 하지 말 것. 파일 하나가 생김', 'Task description · completion criteria · reference materials · what not to do. One file is created') },
-        { title: <><StatusDot s="blocked" name={t('종결 조건 승인 대기', 'Awaiting criteria approval')} /> {t('종결 조건', 'Completion criteria')}</>, sub: t('비워 두면 에이전트가 먼저 제안하고 내가 승인', 'If left empty, the agent proposes first and you approve'), turn: true },
+        { title: <>＋ {t('맡기기', 'Delegate')}</>, sub: t('작업 내용 · 끝낼 조건 · 참고 자료 · 하지 말 것. 파일 하나가 생김', 'Task description · end condition · reference materials · what not to do. One file is created') },
+        { title: <><StatusDot s="blocked" name={t('끝낼 조건 승인 대기', 'Awaiting end-condition approval')} /> {t('끝낼 조건', 'End condition')}</>, sub: t('비워 두면 에이전트가 먼저 제안하고 내가 승인', 'If left empty, the agent proposes first and you approve'), turn: true },
         { title: <><StatusDot s="in-progress" /> {t('진행', 'In progress')}</>, sub: t('컴퓨터의 Claude Code · Codex가 앱 밖에서 일하고 같은 파일에 결과를 채움', 'Claude Code or Codex on the computer works outside the app and fills the result into the same file') },
-        { title: <><StatusDot s="blocked" name={t('판단 대기', 'Awaiting decision')} /> {t('판단 대기', 'Awaiting decision')}</>, sub: t('결론 · 확인 요청 · 남은 문제 · 다음 지시 제안', 'Conclusion · review requests · open problems · proposed next instructions'), turn: true },
+        { title: <><StatusDot s="blocked" name={t('판정 대기', 'Awaiting verdict')} /> {t('판정 대기', 'Awaiting verdict')}</>, sub: t('결론 · 확인 요청 · 남은 문제 · 다음 지시 제안', 'Conclusion · review requests · open problems · proposed next instructions'), turn: true },
       ]} />
       <div className="about-verdicts">
         <span>{Icon.approve}<b>{t('승인', 'Approve')}</b><span className="muted">→ <StatusDot s="solved" label /></span></span>
