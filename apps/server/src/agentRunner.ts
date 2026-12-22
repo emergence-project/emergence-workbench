@@ -299,6 +299,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
       return ok
     }, unread: () => unread.left(), stopTask: (id) => q.stopTask(id) })
     let context = 0
+    // 이어 연 세션: 첫 결과의 비용만 그 세션의 앞 값에서 잇는다. 그 뒤에 줄면 /clear다 (agentSpend.ts)
+    let resumed = input.sessionId
     // 사용자가 보낸 /context의 구조 값 (12/2): 차례 끝 물음이 안 되면 이것을 남긴다
     let slashContext: ContextBreakdown | undefined
     try {
@@ -308,7 +310,10 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)
         // 콘솔 계정의 이번 달 추정 지출 (11/30): 이 계정 폴더의 값에 이 세션이 늘린 만큼 더한다 (agentSpend.ts)
         // 더한 몫은 차례 끝 기록에 spent로 남는다 (화면의 대화 비용 합 · 차례 툴팁). 이어 연 · 되돌려 가른 세션은 이어 연 세션의 값에서 센다
-        const spent = msg.type === 'result' ? noteClaudeSpend(input.env?.CLAUDE_CONFIG_DIR, msg.session_id, msg.total_cost_usd, new Date(), input.sessionId) : undefined
+        // 비정상 종료 · 시작 오류의 결과는 비용이 0으로 비어 올 수 있다(sdk.d.ts): 누적값으로 적으면 다음 결과가 전체를 다시 더한다
+        const zeroed = msg.type === 'result' && msg.total_cost_usd === 0 && (msg.is_error || msg.subtype !== 'success')
+        const spent = zeroed ? 0 : msg.type === 'result' ? noteClaudeSpend(input.env?.CLAUDE_CONFIG_DIR, msg.session_id, msg.total_cost_usd, new Date(), resumed) : undefined
+        if (spent !== undefined && !zeroed) resumed = undefined
         if (msg.type === 'assistant' && !msg.parent_tool_use_id) unread.read(msg.user_message_uuids ?? (msg.user_message_uuid ? [msg.user_message_uuid] : []))
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.message?.usage) context = inputOf(msg.message.usage) + (msg.message.usage.output_tokens ?? 0)
         // 일 목록 읽기에서 오류가 나도 차례는 이어 간다 (보여 주기만을 위한 것)

@@ -98,6 +98,12 @@ describe('프로젝트 대화의 chat_list · chat_read (명세 87 PR 2)', () =>
 })
 
 describe('chat_read', () => {
+  it('비용 합은 차례마다 쓴 값의 합이다: 다시 켠 뒤 누적값이 옛 값으로 돌아가도 줄지 않는다 (12/16 피드백)', () => {
+    const at = '2026-12-01T09:00:00.000Z'
+    const r = (cost: number, spent: number) => ({ kind: 'result' as const, at, ok: true, cost, spent, context: { used: 47_000, window: 200_000 } })
+    const c = chat()
+    expect(chatDigest({ ...c, items: [r(8.5, 8.5), r(13.5, 5), r(8.5, 0)] }, 0, NOW)).toContain('cost so far $13.50')
+  })
   it('머리(상태 · 기다리는 카드 전문 · PR · 할 일 · 맥락)와 마지막 항목을 줄여 보이고, 이메일 · 열쇠를 가린다', () => {
     const out = chatDigest(chat(), 10, NOW)
     expect(out).toContain('state waiting (waits on ask)')
