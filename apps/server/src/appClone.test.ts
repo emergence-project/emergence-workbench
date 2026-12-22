@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { handOver, isClone, leftIn, REWOUND, sweepHalves } from './appClone.js'
+import { withRepoLock } from './repoLock.js'
 import { repoState } from './repoStatus.js'
 import { appWorktrees, type AppProfile, type AppWork } from './appWorktree.js'
 
@@ -76,7 +77,7 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     await w.dispose(a.dir, a.branch)
     expect(fs.existsSync(a.dir)).toBe(false)
     expect(g(root, 'rev-parse', a.branch)).toBe(mine)
-    expect(g(root, 'rev-parse', `${a.branch}--try/two`)).toBe(two)
+    expect(g(root, 'rev-parse', `${a.branch}--try-two`)).toBe(two)
     expect(g(root, 'show', `${g(root, 'for-each-ref', '--format=%(refname)', 'refs/heads').split('\n').find((r) => r.includes('--stash-'))}:README.md`)).toBe('stashed')
   })
 
@@ -113,12 +114,35 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     expect(g(root, 'for-each-ref', '--contains', undone, '--format=%(refname)', REWOUND)).toContain(`${REWOUND}/${a.branch}/`)
   })
 
+  it('저절로 치우기: 저장소 잠금을 기다리는 사이 커밋이 생기면 지우지 않는다', async () => {
+    const a = await w.prepare('2026-12-22-dededede')
+    let go!: () => void
+    const held = withRepoLock(root, () => new Promise<void>((r) => { go = r }))
+    const tidy = w.tidy!(a.dir, a.branch)
+    await new Promise((r) => setTimeout(r, 600))
+    const late = commit(a.dir, 'late\n')
+    go(); await held
+    expect(await tidy).toBe(false)
+    expect(g(a.dir, 'rev-parse', 'HEAD')).toBe(late)
+  })
+
+  it('되돌리다 한 파일을 쓰지 못하면 되돌리기 전 그대로 둔다', async () => {
+    const a = await w.prepare('2026-12-22-fafafafa')
+    fs.mkdirSync(path.join(a.dir, 'z')); fs.writeFileSync(path.join(a.dir, 'z', 'f'), 'old'); write(a.dir, 'old\n')
+    const snap = await w.snapshot!(a.dir)
+    fs.writeFileSync(path.join(a.dir, 'z', 'f'), 'new'); write(a.dir, 'new\n'); fs.writeFileSync(path.join(a.dir, 'added'), 'x')
+    fs.chmodSync(path.join(a.dir, 'z'), 0o555)
+    await expect(w.restore!(a.dir, snap)).rejects.toThrow()
+    fs.chmodSync(path.join(a.dir, 'z'), 0o755)
+    expect(['README.md', 'z/f', 'added'].map((f) => fs.readFileSync(path.join(a.dir, f), 'utf8'))).toEqual(['new\n', 'new', 'x'])
+  })
+
   it('지우기: 쌓인 stash 모두 · 브랜치 밖 커밋 · 태그를 남기고, 앱 저장소의 같은 이름 브랜치는 덮지 않는다', async () => {
     const a = await w.prepare('2026-12-22-abababab')
     for (const x of ['one\n', 'two\n']) { fs.writeFileSync(path.join(a.dir, 'README.md'), x); g(a.dir, 'stash') }
     commit(a.dir, 'mine\n'); const mine = g(a.dir, 'rev-parse', 'HEAD')
     g(a.dir, 'checkout', '--detach'); commit(a.dir, 'loose\n'); const loose = g(a.dir, 'rev-parse', 'HEAD')
-    g(a.dir, 'checkout', '--detach', 'origin/main'); commit(a.dir, 'tagged\n'); g(a.dir, 'tag', 'keep/me'); const tagged = g(a.dir, 'rev-parse', 'HEAD')
+    g(a.dir, 'checkout', '--detach', 'origin/main'); commit(a.dir, 'tagged\n'); g(a.dir, 'tag', '-a', '-m', 'x', 'keep/me'); const tagged = g(a.dir, 'rev-parse', 'HEAD')
     g(a.dir, 'checkout', '--detach', loose)
     // 앱 저장소에 같은 이름의 다른 커밋
     const tree = g(root, 'rev-parse', 'origin/main^{tree}'), other = g(root, 'commit-tree', tree, '-m', 'other')
@@ -128,7 +152,7 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     expect(g(root, 'rev-parse', a.branch)).toBe(other)
     expect(g(root, 'rev-parse', `${a.branch}-${mine.slice(0, 8)}`)).toBe(mine)
     expect(g(root, 'rev-parse', `${a.branch}--detached-${loose.slice(0, 8)}`)).toBe(loose)
-    expect(g(root, 'rev-parse', `${a.branch}--tag/keep/me`)).toBe(tagged)
+    expect(g(root, 'rev-parse', `${a.branch}--tag-keep-me`)).toBe(tagged)
     expect(g(root, 'for-each-ref', '--format=%(refname)', 'refs/heads').split('\n').filter((r) => r.includes('--stash-'))).toHaveLength(2)
   })
 
@@ -201,11 +225,20 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     write(a.dir, 'third try\n')
     await expect(w.submit(a.dir, a.branch, { title: 'three', body: '' })).rejects.toThrow()
     expect(g(origin, 'rev-parse', a.branch)).toBe(theirs)
-    // 그것을 받아 온 뒤 되돌려도 빼지 않는다
+    // 그것을 받아 온 뒤 되돌려도, 그 위에 앱이 올린 뒤 되돌려도 빼지 않는다
     g(a.dir, 'fetch', 'origin'); g(a.dir, 'reset', '--hard', `origin/${a.branch}`)
+    const withTheirs = await w.snapshot!(a.dir)
     await w.restore!(a.dir, snap)
     write(a.dir, 'fourth try\n')
     await expect(w.submit(a.dir, a.branch, { title: 'four', body: '' })).rejects.toThrow()
     expect(g(origin, 'rev-parse', a.branch)).toBe(theirs)
+    await w.restore!(a.dir, withTheirs)
+    write(a.dir, 'on theirs\n')
+    await w.submit(a.dir, a.branch, { title: 'five', body: '' })
+    const five = g(origin, 'rev-parse', a.branch)
+    await w.restore!(a.dir, snap)
+    write(a.dir, 'sixth try\n')
+    await expect(w.submit(a.dir, a.branch, { title: 'six', body: '' })).rejects.toThrow()
+    expect(g(origin, 'rev-parse', a.branch)).toBe(five)
   })
 })

@@ -52,19 +52,30 @@ interface Left { sha: string; to: string }
  * origin의 다른 브랜치에 있는 것은 믿지 않는다: GitHub에서 지워졌어도 여기에는 받은 때의 ref가 남는다
  */
 export async function leftIn(dir: string, branch: string, except: string[] = []): Promise<Left[]> {
+  const flat = (name: string) => name.replace(/\//g, '-') // `a`와 `a/b`는 브랜치 이름으로 함께 있을 수 없다
   const lines = async (...a: string[]) => (await git(dir, a)).split('\n').filter(Boolean)
-  const all: Left[] = (await lines('for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads', 'refs/tags', REWOUND)).map((l) => {
-    const at = l.indexOf(' '), sha = l.slice(0, at), ref = l.slice(at + 1)
+  // 주석 달린 태그는 태그가 가리키는 커밋으로 (태그 객체는 브랜치로 받을 수 없다). 커밋이 아닌 것을 가리키면 뺀다
+  const all: Left[] = (await lines('for-each-ref', '--format=%(objecttype) %(objectname) %(*objecttype) %(*objectname) %(refname)', 'refs/heads', 'refs/tags', REWOUND)).flatMap((l) => {
+    const [type = '', own = '', inner = '', peeled = '', ref = ''] = l.split(' ')
+    const sha = type === 'commit' ? own : inner === 'commit' ? peeled : ''
+    if (!sha) return []
     if (ref.startsWith(`${REWOUND}/`)) return { sha, to: `${REWOUND}/${branch}/${ref.slice(REWOUND.length + 1)}` }
-    if (ref.startsWith('refs/tags/')) return { sha, to: `refs/heads/${branch}--tag/${ref.slice('refs/tags/'.length)}` }
+    if (ref.startsWith('refs/tags/')) return { sha, to: `refs/heads/${branch}--tag-${flat(ref.slice('refs/tags/'.length))}` }
     const name = ref.slice('refs/heads/'.length)
-    return { sha, to: `refs/heads/${name === branch ? branch : `${branch}--${name}`}` }
+    return { sha, to: `refs/heads/${name === branch ? branch : `${branch}--${flat(name)}`}` }
   })
   if ((await lines('for-each-ref', '--format=%(refname)', 'refs/stash')).length) for (const sha of await lines('rev-list', '-g', 'refs/stash')) all.push({ sha, to: `refs/heads/${branch}--stash-${sha.slice(0, 8)}` })
   // 브랜치 밖이면(rebase 도중 등) HEAD에만 있는 커밋
   if (!(await git(dir, ['symbolic-ref', '-q', 'HEAD']).catch(() => ''))) { const [sha] = await lines('rev-parse', 'HEAD'); if (sha) all.push({ sha, to: `refs/heads/${branch}--detached-${sha.slice(0, 8)}` }) }
-  const out: Left[] = []
-  for (const one of all) if ((await git(dir, ['rev-list', '--count', one.sha, '--not', 'refs/remotes/origin/main', ...except])).trim() !== '0') out.push(one)
+  // origin을 뺀 폴더면 견줄 main이 없다: 모두 옮긴다
+  const main = await lines('for-each-ref', '--format=%(refname)', 'refs/remotes/origin/main')
+  const out: Left[] = [], names = new Set<string>()
+  for (const one of all) {
+    if ((await git(dir, ['rev-list', '--count', one.sha, '--not', ...main, ...except])).trim() === '0') continue
+    const to = names.has(one.to) ? `${one.to}-${one.sha.slice(0, 8)}` : one.to
+    names.add(to)
+    out.push({ sha: one.sha, to })
+  }
   return out
 }
 
@@ -80,14 +91,15 @@ export async function handOver(root: string, dir: string, branch: string, except
     const ahead = !there || await git(dir, ['merge-base', '--is-ancestor', there, sha]).then(() => true, () => false)
     specs.push(`${sha}:${ahead ? to : `${to}-${sha.slice(0, 8)}`}`)
   }
-  if (specs.length) await git(root, ['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', dir, ...specs], { timeout: GIT_TIMEOUT.clone })
+  if (specs.length) await git(root, ['-c', 'protocol.version=2', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', dir, ...specs], { timeout: GIT_TIMEOUT.clone })
 }
 
 /** clone을 지운다: 먼저 이름을 바꿔, 지우다 멈춰도 반쯤 된 폴더가 대화의 자리에 남지 않는다 */
 export function dropClone(dir: string): void {
   const gone = path.join(path.dirname(dir), `.gone-${path.basename(dir)}-${randomBytes(4).toString('hex')}`)
   fs.renameSync(dir, gone)
-  fs.rmSync(gone, { recursive: true, force: true })
+  // 쓰기를 막은 폴더가 들어 있으면 다 지우지 못한다: 커밋은 이미 옮겼으니 넘어가고, 다음에 sweepHalves가 다시 해 본다
+  try { fs.rmSync(gone, { recursive: true, force: true }) } catch (e) { console.warn(`작업 폴더를 다 지우지 못함: ${gone}`, String(e)) }
 }
 
 /** 만들거나 지우다 멈춘 우리 임시 폴더(.clone-… · .gone-…)를 치운다. 지금 만드는 것과 겹치지 않게 하루 지난 것만 */
@@ -95,6 +107,6 @@ export function sweepHalves(base: string, now = Date.now()): void {
   for (const n of fs.readdirSync(base)) {
     if (!/^\.(clone|gone)-.+-[0-9a-f]{8}$/.test(n)) continue
     const p = path.join(base, n)
-    if (now - fs.lstatSync(p).mtimeMs > 86_400_000) fs.rmSync(p, { recursive: true, force: true })
+    try { if (now - fs.lstatSync(p).mtimeMs > 86_400_000) fs.rmSync(p, { recursive: true, force: true }) } catch { /* 하나를 못 지워도 새 작업 폴더 만들기를 막지 않는다 */ }
   }
 }
