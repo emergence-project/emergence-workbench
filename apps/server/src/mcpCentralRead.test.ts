@@ -154,6 +154,30 @@ describe('chat_read', () => {
   })
 })
 
+describe('chat_list가 60개에서 자를 때 (12/18 피드백: 화면에서 가리킨 대화가 잘린 73개에 있어 찾지 못했다)', () => {
+  const many = Array.from({ length: 133 }, (_, n) => chat({ id: `c-${n}`, rid: 'proj', title: n === 100 ? 'Test Card A' : `대화 ${n}`, scope: { kind: 'project' } }))
+  const fetch = (async (input: string | URL) => new URL(String(input)).pathname === '/api/agent-chats'
+    ? json({ chats: many.map((c) => ChatRow.strip().parse(c)), limit: 6, app: true, handOff: true })
+    : json({ chat: chat({ id: 'own', rid: 'proj' }) })) as typeof globalThis.fetch
+  // 세 입구: 중앙(all) · 앱 고치기 · 연구 프로젝트 대화
+  for (const [name, opts, base] of [['중앙', { central: true, chat: 'c0' }, { all: true }], ['앱 고치기', { appChat: 'own' }, {}], ['프로젝트', { chat: 'own' }, {}]] as const) {
+    it(`${name}: 빠진 수와 나머지를 보는 길을 알리고, offset · query로 닿는다`, async () => {
+      const c = await connect({ ...opts, fetch })
+      const list = async (a: Record<string, unknown> = {}) => textOf(await c.callTool({ name: 'chat_list', arguments: { ...base, ...a } }))
+      const first = await list()
+      expect(first.split('\n')).toHaveLength(62)
+      expect(first).toMatch(/\n… 73 more \(offset: 60 for the next ones, or query: words of the title\)$/)
+      expect(await list({ offset: 60 })).toMatch(/newest first, from number 61:\nc-60 · [^]*\n… 13 more \(offset: 120 /)
+      const last = await list({ offset: 120 })
+      expect(last).toContain('c-132 · ')
+      expect(last).not.toContain(' more (')
+      const found = await list({ query: 'card test' })
+      expect(found).toMatch(/^1 conversations matching "card test"/)
+      expect(found).toContain('c-100 · proj · "Test Card A"')
+    })
+  }
+})
+
 describe('repos_status', () => {
   const run = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString().trim()
 

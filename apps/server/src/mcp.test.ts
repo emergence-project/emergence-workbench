@@ -546,6 +546,14 @@ describe('MCP 입구 (읽기)', () => {
     expect(urls.some((u) => u.includes('/api/concepts/search'))).toBe(false)
   })
 
+  it('search_library는 50개에서 자르면 빠진 수와 좁히는 길을 끝줄에 알린다', async () => {
+    const items = Array.from({ length: 53 }, (_, n) => ({ kind: 'paper', id: `p${n}`, title: `Planar graph ${n}` }))
+    const c = await connect((async () => new Response(JSON.stringify({ items }), { status: 200 })) as typeof fetch)
+    const out = textOf(await c.callTool({ name: 'search_library', arguments: { query: 'planar', kind: 'paper' } }))
+    expect(out).toMatch(/\]\n… at least 3 more \(add words to query, or pass kind, to narrow\)$/)
+    expect(JSON.parse(out.slice(0, out.lastIndexOf('\n')))).toHaveLength(50)
+  })
+
   it('search_text는 모든 프로젝트의 노트 본문 줄을 파일 · 줄 번호와 앞뒤 줄로 돌려준다 (명세 87 PR 3)', async () => {
     const c = await connect()
     const hit = textOf(await c.callTool({ name: 'search_text', arguments: { query: '아직 확인하지' } }))

@@ -12,7 +12,7 @@ import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
 import { groupRoomNow, installedPlugins, type ServerPlugin } from './plugins/index.js'
 import { registerReviewTools } from './mcpReview.js'
 import { mockupAnswerText } from './agentMockupText.js'
-import { allChats, registerCentralReadTools, registerGhRead, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
+import { allChats, CHAT_FIND, registerCentralReadTools, registerGhRead, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
 import { registerCentralTidyTools } from './mcpCentralTidy.js'
 import { AppSynced, CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply } from './centralHelp.js'
@@ -165,10 +165,10 @@ export function registerChatTools(server: McpServer, o: {
     })
     server.registerTool('chat_list', {
         title: 'Every conversation',
-        description: 'Every conversation on this computer and synced from other computers (app, feedback, central and project conversations), newest first, one line each: id, project (_app = an app conversation, _central = central), title, state, pull request, how long ago. Read one with chat_read. Use these instead of calling the app API with curl.',
-        inputSchema: { archived: z.boolean().optional().describe('Include archived ones') },
+        description: 'Every conversation on this computer and synced from other computers (app, feedback, central and project conversations), newest first, one line each: id, project (_app = an app conversation, _central = central), title, state, pull request, how long ago; a long list is cut and its last line says how to see the rest. Read one with chat_read. Use these instead of calling the app API with curl.',
+        inputSchema: { archived: z.boolean().optional().describe('Include archived ones'), ...CHAT_FIND },
         annotations: ro,
-      }, async ({ archived }) => allChats(get, !!archived))
+      }, async (find) => allChats(get, find))
       registerChatReadTool(server, get, ro)
     }
   }
@@ -275,13 +275,15 @@ export function registerChatTools(server: McpServer, o: {
     }
     server.registerTool('chat_list', {
       title: 'Sub-conversations',
-      description: 'Your sub-conversations, and apps = the other apps whose repositories are on this computer (open an app conversation for one with chat_open app). Each: id, project (_app = an app conversation, app = which other app if not this one), title, state, wait (ask = a permission card; plan / mockup = a card only the user answers), pull request, report (with reported: true its own report section from the last turn, whole: what changed, where, decision, what is left; otherwise its last agent text, cut) and, for closed ones, the summary. Check it before opening a new one. all: true lists every conversation instead (yours and the others, on this computer and synced from other computers), one line each; read one with chat_read.',
+      description: 'Your sub-conversations, and apps = the other apps whose repositories are on this computer (open an app conversation for one with chat_open app). Each: id, project (_app = an app conversation, app = which other app if not this one), title, state, wait (ask = a permission card; plan / mockup = a card only the user answers), pull request, report (with reported: true its own report section from the last turn, whole: what changed, where, decision, what is left; otherwise its last agent text, cut) and, for closed ones, the summary. Check it before opening a new one. all: true lists every conversation instead (yours and the others, on this computer and synced from other computers), one line each (a long list is cut; its last line says how to see the rest); read one with chat_read.',
       inputSchema: {
         all: z.boolean().optional().describe('Every conversation, not only yours (one line each)'),
         archived: z.boolean().optional().describe('With all: include archived ones'),
+        query: CHAT_FIND.query.describe('With all: only conversations whose title, id or project has every word'),
+        offset: CHAT_FIND.offset.describe('With all: skip this many, for the next ones after a cut list'),
       },
       annotations: ro,
-    }, async ({ all, archived }) => (all && get ? allChats(get, !!archived) : call('/api/agent-central', (b: { kids: unknown[]; apps?: unknown[] }) => (b.apps?.length ? { kids: b.kids, apps: b.apps } : b.kids))))
+    }, async ({ all, ...find }) => (all && get ? allChats(get, find) : call('/api/agent-central', (b: { kids: unknown[]; apps?: unknown[] }) => (b.apps?.length ? { kids: b.kids, apps: b.apps } : b.kids))))
     server.registerTool('chat_open', {
       title: 'Open sub-conversation',
       description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory is free, otherwise held and opened by the app when memory frees; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation or a pull request merged in the last 3 days changed them (ask the user, then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. It starts working right away.',
