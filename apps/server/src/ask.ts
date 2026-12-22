@@ -13,6 +13,7 @@ import { t } from './i18n.js'
 import { fixMarkRule } from './recordFix.js'
 import type { RuleFile } from './agentRules.js'
 import { apiRunner, readAiKey } from './aiKey.js'
+import { loginNotice } from './claudeLogin.js'
 
 /**
  * PDF를 읽으며 남긴 질문에 맥의 Claude Code(`claude -p`)가 답한다 (2026-10-01 결정: 논문 Q&A는 맥의 claude -p).
@@ -135,8 +136,11 @@ function runnerWith(args: string[]): AskRunner {
     })
     p.on('close', (code) => {
       clearTimeout(timer)
-      if (code === 0 && out.trim()) resolve(out.trim())
-      else reject(new WorkbenchError(502, t(`Claude가 답하지 못했습니다${err.trim() ? `: ${err.trim().slice(0, 300)}` : ` (종료 코드 ${code})`}`, `Claude could not answer${err.trim() ? `: ${err.trim().slice(0, 300)}` : ` (exit code ${code})`}`)))
+      if (code === 0 && out.trim()) return resolve(out.trim())
+      // claude -p는 로그인 오류를 표준 출력에 적기도 한다
+      const expired = loginNotice(`${err}\n${out}`.trim(), claudeEnv().CLAUDE_CONFIG_DIR)
+      if (expired) return reject(new WorkbenchError(401, expired))
+      reject(new WorkbenchError(502, t(`Claude가 답하지 못했습니다${err.trim() ? `: ${err.trim().slice(0, 300)}` : ` (종료 코드 ${code})`}`, `Claude could not answer${err.trim() ? `: ${err.trim().slice(0, 300)}` : ` (exit code ${code})`}`)))
     })
     p.stdin.on('error', () => {}) // 입력을 다 읽기 전에 끝나면 EPIPE: 결과는 close에서 판단한다 (codexCli.ts와 같음)
     p.stdin.end(prompt)
