@@ -25,7 +25,14 @@ export const VerificationList = z.object({
 }).strict()
 /** POST /researches/:rid/verification/hand-over: 화면이 본 블록 하나를 새 작업의 주장으로 만들어 새 대화에 맡긴다. note = 사용자가 덧붙인 말. 돌려주는 것은 만든 작업(TaskOne) */
 export const HandBlockBody = z.object({ block: DocBlockLabelBody, note: z.string().max(4000).optional(), start: TaskStart }).strict()
+/** GET /researches/:rid/verification/approved: 승인한 뒤 바뀐 블록(주장의 블록과 그 뜻이 기대는 블록)마다 승인한 때의 글 */
+export const ApprovedQuery = z.object({ task: z.string().min(1), claim: z.string().min(1) }).strict()
+export const ApprovedTexts = z.object({
+  /** body는 노트의 git 이력에서 찾은 글. 커밋한 적이 없으면 없다 */
+  blocks: z.array(z.object({ label: z.string(), body: z.string().optional() }).strict()),
+}).strict()
 
+export type ApprovedTexts = z.infer<typeof ApprovedTexts>
 export type HandBlockBody = z.input<typeof HandBlockBody>
 export type VerificationBlock = z.infer<typeof VerificationBlock>
 export type VerificationList = z.infer<typeof VerificationList>

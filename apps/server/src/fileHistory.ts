@@ -167,7 +167,7 @@ export async function fileHistory(root: string, rel: string, block?: BlockMark):
 }
 
 /** 그 커밋 때의 파일 글. 없던 파일이면 '' */
-async function textAt(root: string, rev: string, rel: string): Promise<string> {
+export async function textAt(root: string, rev: string, rel: string): Promise<string> {
   return gitBuffer(root, ['show', `${rev}:./${rel}`], { timeout: GIT_TIMEOUT.remote }).then((b) => b.toString('utf8')).catch(() => '')
 }
 

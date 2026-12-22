@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
@@ -97,6 +98,28 @@ try {
   assert.deepEqual(made.v2.claims.map((c) => [c.id, c.block]), [['C-01', handed.label]])
   assert(made.v2.sections.plan.includes('유한 그래프만 봐 주세요'))
   assert((await fs.readFile(path.join(repo, 'workbench/notes/small-planar-colorings/note.md'), 'utf8')).includes(`<!-- rw-claim: ${handed.label} -->`))
+
+  // 승인한 뒤 글과 참조한 블록을 고치면 「다시 확인」이고, 승인한 글(git 이력)과 지금 글을 겹쳐 보인다. 다시 승인하면 사라진다
+  const noteFile = path.join(repo, 'workbench/notes/small-planar-colorings/note.md')
+  const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=T', '-c', 'user.email=t@example.com', ...args])
+  git('init', '-q') // 예제 연구에는 git이 없을 수 있다. 있으면 그대로 둔다
+  git('add', noteFile); git('commit', '-qm', 'Approved note', '--', noteFile)
+  const text = await fs.readFile(noteFile, 'utf8')
+  await fs.writeFile(noteFile, text.replace('Every finite planar graph $G$ satisfies $\\chi(G) \\le 5$', 'Every planar graph $G$, finite or not, satisfies $\\chi(G) \\le 6$').replace('of degree at most $5$', 'of degree at most $5$ and no loops'))
+  await shows(band(0), '다시 확인', '고친 블록의 띠')
+  await band(0).click()
+  const compared = pane.locator('[data-ui="견준 글"]')
+  await eventually(async () => (await compared.count()) === 2, '블록과 참조한 블록을 견주어 보이지 않는다')
+  assert.match(await compared.first().locator('.nh-del').first().innerText(), /finite/)
+  assert.match(await compared.first().locator('.nh-ins').first().innerText(), /finite or not/)
+  assert.equal(await compared.first().locator('.nh-ins.katex, .nh-ins .katex').count(), 1, '바뀐 수식을 칠하지 않았다')
+  assert.match(await compared.nth(1).locator('.nh-ins').innerText(), /and no loops/)
+  await page.screenshot({ path: path.join(out, 'compare.png') })
+  await pane.getByRole('radio', { name: '승인한 글' }).click()
+  assert.match(await pane.locator('[data-ui="블록 글"]').first().innerText(), /^Every finite planar graph/)
+  await pane.locator('[data-ui="주장 승인"]').click()
+  await shows(band(0), '승인', '다시 승인한 블록의 띠')
+  await eventually(async () => (await compared.count()) === 0, '다시 승인했는데 견준 글이 남았다')
 
   // 끼워 넣은 블록
   await page.goto(note('inset'))

@@ -26,6 +26,7 @@ export const qk = {
   blocks: (rid: string) => ['project', rid, 'blocks'] as const,
   /** 기계 검증의 목록 (명세 123): 노트와 작업에서 만든다 */
   verification: (rid: string) => ['project', rid, 'verification'] as const,
+  verificationApproved: (rid: string, task: string, claim: string) => ['project', rid, 'verification', 'approved', task, claim] as const,
   topics: (rid: string) => ['project', rid, 'topics'] as const,
   manuscripts: (rid: string) => ['project', rid, 'manuscripts'] as const,
   journal: (rid: string, days: number) => ['project', rid, 'journal', days] as const,

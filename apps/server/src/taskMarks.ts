@@ -95,15 +95,16 @@ function moreParts(claim: Claim): Part[] {
   return [...found.values()].map(({ kind, ref, values }) => ({ kind, ref, name: moreName(kind, ref), hash: sha(values.length === 1 ? values[0] : [...values].sort()) }))
 }
 
+/** 블록의 글의 지문 */
+export const blockHash = (body: string): string => sha(blockTextKey(body))
 /** 주장이 가리키는 노트의 블록과, 그 뜻이 기대는 블록 (명세 123). 글만 본다: 제목 · 태그 · 색 · 참조 줄은 뜻을 바꾸지 않는다 */
 function blockParts(claim: Claim, find: ReturnType<typeof finders>): Part[] {
   if (!claim.block) return []
   const all = find.blocks(), own = all.find((b) => b.label === claim.block)
   const base = { kind: 'block' as const, ref: claim.block, name: moreName('block') }
   if (!own) return [{ ...base, why: 'not-found' }]
-  const hash = (body: string) => sha(blockTextKey(body))
-  return [{ ...base, hash: hash(own.body) }, ...blocksBehind(all, own).map(({ label, block: b }): Part => (b
-    ? { kind: 'block-ref', ref: label, name: tl(`참조한 ${blockKindName(b.kind)} (${b.title || label})`, `Referenced ${blockKindName(b.kind)} (${b.title || label})`), hash: hash(b.body) }
+  return [{ ...base, hash: blockHash(own.body) }, ...blocksBehind(all, own).map(({ label, block: b }): Part => (b
+    ? { kind: 'block-ref', ref: label, name: tl(`참조한 ${blockKindName(b.kind)} (${b.title || label})`, `Referenced ${blockKindName(b.kind)} (${b.title || label})`), hash: blockHash(b.body) }
     : { kind: 'block-ref', ref: label, name: moreName('block-ref', label), why: 'not-found' }))]
 }
 

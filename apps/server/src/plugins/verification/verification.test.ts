@@ -155,6 +155,29 @@ describe('승인한 뒤 블록이 바뀌면 다시 확인 (C6)', () => {
     await approve()
     expect(await main()).toBe('approved')
   })
+  it('승인한 때의 글을 노트의 git 이력에서 찾아 준다. 커밋한 적이 없으면 못 찾았다고 한다', async () => {
+    const git = (...args: string[]) => execFileSync('git', ['-C', proj, '-c', 'user.name=T', '-c', 'user.email=t@example.com', ...args])
+    const approved = async () => (fresh(), await a.inject({ method: 'GET', url: `${R}/verification/approved?task=${id}&claim=C-01` })).json().blocks
+    write({ lemma: 'Approved,  text $x$.' })
+    git('add', N2); git('commit', '-qm', 'approved')
+    await approve()
+    expect(await approved()).toEqual([])
+    write({ lemma: 'In between.' })
+    git('commit', '-qam', 'later')
+    write({ lemma: 'Now.', base: 'New base.' })
+    // 고친 것만: 바로 참조하지 않은 정의도 넣고, 그 블록의 이름표로 가른다
+    expect(await approved()).toEqual([{ label: 'mm111', body: 'Approved,  text $x$.' }, { label: 'bb444', body: 'Base text.' }])
+    write({ lemma: 'Never committed.' })
+    await approve()
+    write({ lemma: 'Now.' })
+    expect(await approved()).toEqual([{ label: 'mm111' }])
+    write()
+    await approve()
+  })
+  it('없는 작업이나 주장이면 404', async () => {
+    for (const q of ['task=2026-12-21-none&claim=C-01', `task=${id}&claim=C-09`]) expect((await a.inject({ method: 'GET', url: `${R}/verification/approved?${q}` })).statusCode).toBe(404)
+    expect((await a.inject({ method: 'GET', url: `${R}/verification/approved` })).statusCode).toBe(400)
+  })
   it('판정은 캐시가 아니라 지금 노트를 본다: 화면이 본 글과 다르면 거절한다', async () => {
     write()
     const seen = (await marks()).seen

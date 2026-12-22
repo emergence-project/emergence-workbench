@@ -2,12 +2,17 @@
 import { isBlockTodo } from '@rw/core/plugins/verification'
 import { useQuery } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
-import { verificationList } from '../../api/verification'
+import { approvedTexts, verificationList, type VerificationBlock } from '../../api/verification'
 import { openRight, tiny } from '../../noteScreen'
 import { qk } from '../../queries'
 import type { Picked } from './list'
 
 export const useVerification = (rid: string, enabled = true) => useQuery({ queryKey: qk.verification(rid), queryFn: () => verificationList(rid), enabled })
+/** 승인한 뒤 바뀐 블록마다 승인한 때의 글. 「다시 확인」일 때만 읽는다 */
+export function useApproved(rid: string, { state, claim }: VerificationBlock) {
+  const q = useQuery({ queryKey: qk.verificationApproved(rid, claim?.task ?? '', claim?.id ?? ''), queryFn: () => approvedTexts(rid, claim?.task ?? '', claim?.id ?? ''), enabled: state === 'recheck' && !!claim })
+  return state === 'recheck' ? q : { data: undefined, error: null }
+}
 /** 버튼과 줄에 붙는 수: 이 프로젝트에서 사용자가 볼 블록 */
 export const useTodoCount = (rid: string, enabled: boolean): number => useVerification(rid, enabled).data?.blocks.filter((b) => isBlockTodo(b.state)).length ?? 0
 
