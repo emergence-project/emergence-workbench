@@ -421,14 +421,14 @@ workbench/notes/
 | `check` | `{machine?, repro?, human?}` |
 
 - 본문의 `## 요약과 결론`, `## 근거`는 관례이고 앱이 읽지 않는다.
-- 앱은 머리말만 다시 쓰고(주석은 남음) 본문 바이트는 그대로 둔다. 판단·답·다음 일은 파일 전체의 `baseHash`가 필요하다.
+- 앱은 머리말만 다시 쓰고(주석은 남음) 본문 바이트는 그대로 둔다. 판단·답·다음 일은 파일 전체의 `baseHash`가 필요하다. 이 셋은 사용자만 한다: 에이전트 이름표(`x-rw-agent`)가 붙은 요청은 403이다(2026-12-22~).
 
 ### 7.1 형식 2 (`format: 2`, 2026-12-18~, 명세 106)
 
 설계의 정본은 `.agents/specs/102-flow-reports-design.md` 절 1–5 · 7 · 11이다. 앱은 형식 2 파일을 읽고 상태를 계산하며, 에이전트의 보고와 실행 기록, 사용자의 판정 · 1절 · 5절 · 확인 · 닫기를 받아 쓴다. 사용자가 쓰는 화면은 아직 없다(명세 107 PR 2).
 
 - **스위치.** `workbench/research.yaml`에 `task-format: 2`가 있는 저장소만 새 작업을 형식 2로 만든다(§2). 없으면 새 작업은 옛 형식이고, 형식 2 보고로 작업을 만들지 않는다(409). 두 기기의 앱이 모두 형식 2를 읽는 판이 된 뒤에 사용자가 켠다.
-- **작업 만들기.** id 규칙은 옛 형식과 같다(`slug` → 제목의 영어 낱말 → `task-<해시>`, 겹치면 `-2`). 사용자가 만든 작업은 적은 글이 1절에 들어가고 `plan-by: user`다. 에이전트가 `add_task`로 만든 작업은 `plan-by: agent`다. 앱 안 대화의 첫 보고나 첫 실행 기록이 만든 작업은 `plan-by: none`이고 `chat`에 그 대화 id를 적는다. 「프로젝트 + 대화」마다 작업은 하나다.
+- **작업 만들기.** id 규칙은 옛 형식과 같다(`slug` → 제목의 영어 낱말 → `task-<해시>`, 겹치면 `-2`. 작업 파일이 없어도 `<id>.runs.jsonl`이나 `data-space/task-runs/<id>/`가 남아 있으면 겹친 것이다). 사용자가 만든 작업은 적은 글이 1절에 들어가고 `plan-by: user`다. 에이전트가 `add_task`로 만든 작업은 `plan-by: agent`다. 앱 안 대화의 첫 보고나 첫 실행 기록이 만든 작업은 `plan-by: none`이고 `chat`에 그 대화 id를 적는다. 「프로젝트 + 대화」마다 작업은 하나다.
 
 - **본문은 다섯 절이다.** 절 머리는 줄 맨 앞의 `## 1.` … `## 5.`이고 앱은 번호만 본다(뒤의 글은 보지 않는다). 코드 울타리(```` ``` ```` · `~~~`) 안의 줄은 절 머리가 아니다.
   - 1 목표 · 끝낼 조건 · 계획(사용자 구역) · 2 결론(요약. 주장은 머리말 `claims`) · 3 과정 · 4 남은 문제 · 다음 일(다음 일은 머리말 `next`) · 5 사용자 의견(사용자 구역).
@@ -452,14 +452,15 @@ workbench/notes/
   - `id`는 `C-01` 꼴이고 한 작업 안에서 겹치지 않는다. `statement`는 필수다. `evidence`는 필수인 목록이고 비어도 된다. 근거 하나는 `{kind, ref?, note?, level?}`다. `level`은 문헌 근거의 확인 수준(`full` 원문 확인 · `abstract` 초록만)이고 `kind: lit`에만 적는다. 다른 근거의 `level`과 모르는 값은 오류다(2026-12-18~).
   - 근거 하나는 `{kind, ref?, note?}`이고 `kind`는 `run`(계산, `ref` = 실행 id) · `lit`(문헌) · `reason`(추론) · `user`(사용자 판단) 넷뿐이다. 다른 값은 오류다.
   - `negative`는 `true` · `false`이고 뜻은 「안 됨」(부정 결과) 하나다.
-  - `verdict`는 `approve` · `send-back` · `pause` · `discard`. `from`은 `{chat, turn?}`. `mark`는 `{version, at?, items: [...]}`(판정 때의 지문, 아래).
+  - `verdict`는 `approve` · `send-back` · `pause` · `discard`. `from`은 `{chat, turn?}`. `mark`는 `{version, at?, items: [...], more?: [...]}`(판정 때의 지문, 아래).
   - `history`는 `{verdict, reason?, at, sent-at?, ended-at, by: rereport|replaced|rejudge}` 목록이다.
 
 - **에이전트의 보고 (`POST /api/researches/:rid/task-reports`, MCP `report_task`에서 `kind` 없이).** 보낸 칸만 고친다.
   - 칸: `taskId?` · `chat?`(MCP 입구가 붙이는 앱 안 대화 id) · `baseHash?` · `title?` · `slug?`(둘은 만들 때만 읽음) · `plan?{goal, endCondition[], plan}` · `summary?`(2절) · `process?`(3절) · `issues?`(4절) · `claims?{add[], update[]}` · `next?[]` · `outputs?[]`. 다른 칸은 400이다(판정 · 지문 · `from` · `plan-by` · 상태 · 옛 `kind` · `conclusion` 등).
-  - 보낸 절은 그 절 본문을 통째로 바꾸고, 빈 글은 그 절을 비운다. 1절과 5절의 바이트는 바뀌지 않는다. 보낸 글이 절의 틀을 깨면(줄 맨 앞의 `## 1.` … `## 5.`, 닫지 않은 코드 울타리) 400이다.
+  - 보낸 절은 그 절 본문을 통째로 바꾸고, 빈 글은 그 절을 비운다. 1절과 5절의 바이트는 바뀌지 않는다. 보낸 글이 절의 틀을 깨면(줄 맨 앞의 `## 1.` … `## 5.`, 닫지 않은 코드 울타리) 400이다. 서버는 쓰기 전에 다섯 절의 글이 있어야 할 글과 바이트로 같은지 견준다(2026-12-22~). 작업을 만들 때 1절에 적는 글도 같다.
   - 주장 id는 서버가 `C-01`부터 매긴다. `claims`는 하나라도 실패하면 아무것도 저장하지 않는다. `update`는 `id`와 보낸 에이전트 칸(`statement` · `evidence` · `condition` · `negative` · `question`)만 고친다.
   - 판정한 주장을 고칠 때: `verdict: send-back`인 주장을 고치면 판정 칸(`verdict` · `reason` · `judged-at` · `sent-at` · `mark`)이 `history`로 내려가고(`by: rereport`) 판정 대기가 된다. 다른 판정은 판정과 `mark`를 그대로 둔다. `add`의 `replaces`는 옛 주장에 `replaced-by`를 적고, 옛 판정이 `send-back`이면 `history`로 내린다(`by: replaced`).
+  - 아직 전달하지 못한 의견(`send-back`인데 `sent-at` 없음)이 있는 주장을 에이전트가 그 의견을 읽지 않은 채 고치거나 바꾸면 409이고 아무것도 쓰지 않는다. 답의 `error`에 의견의 글과 다시 보낼 `baseHash`가 있다. 그 `baseHash`(또는 `read_task`의 `v2.reportHash`)로 다시 보내면 받고, 그때를 `sent-at`으로 적어 `history`로 내린다. 의견의 글 없이 돌려주는 해시(보고의 응답 · 다른 409의 `currentHash`)는 판정 마디가 지금 값이 아니어서 의견을 읽은 것으로 치지 않는다(2026-12-22~).
   - `plan`은 `plan-by: none`일 때 한 번만 받는다: 1절에 「목표 / 끝낼 조건 / 계획」 소제목으로 적고 `plan-by: agent`로 바꾼다. 그 밖에는 409다.
   - `next`는 에이전트의 제안 목록을 통째로 바꾼다. 사용자가 시작하거나 뺀 항목(`started` · `dropped`)은 남는다.
   - `result-at`은 에이전트 구역(2–4절 · 주장의 에이전트 칸 · `next` · `outputs`)이 바뀌어 저장될 때만 적는다. `plan`만 보낸 보고와 실행 기록은 적지 않는다.
@@ -467,14 +468,15 @@ workbench/notes/
   - 닫은 작업(`closed`)의 보고는 409 「사용자가 닫음」이다.
   - 응답: `{taskId, hash, claimIds[], userChanged?}`.
 - **사용자가 쓰는 것 (명세 107).** 에이전트 이름표(`x-rw-agent`)가 붙은 요청은 모두 403이다. `task-format: 2`를 켠 저장소의 형식 2 작업에만 쓴다(그 밖에는 409). 앞은 모두 `/api/researches/:rid/tasks/:id`다.
-  - `GET …/marks` → `{hash, status, claims: [{id, seen, result?, text?, items[]}], delivery}`. `seen`은 지금 주장과 근거의 지문 하나다. `result`(`match` · `changed` · `unable`)와 항목의 `now` · `why` · `text`는 승인한 주장에만 있다. `status`는 이 비교까지 본 상태다(`GET …/tasks/:id`의 상태는 지문을 보지 않는다). 파일에 아무것도 쓰지 않는다.
+  - `GET …/marks` → `{hash, status, claims: [{id, seen, result?, text?, items[], drift?[]}], delivery}`. `seen`은 지금 주장과 근거의 지문 하나다. `result`(`match` · `changed` · `unable`)와 항목의 `now` · `why` · `text`는 승인한 주장에만 있다. `drift`(2026-12-22~)는 계산 근거의 실행이 `out` · `in`에 적은 해시와 지금 파일이 다른 것 `{run, text}`이다. 판정과 상관없이 알리고 상태와 판정에 쓰지 않는다. 해시가 없는 것 · 짧은 `in` 해시 · 폴더 · 이 기기에 없는 파일 · 같은 번호의 실행이 둘인 것은 견주지 않는다. `status`는 이 비교까지 본 상태다(`GET …/tasks/:id`의 상태는 지문을 보지 않는다). 파일에 아무것도 쓰지 않는다.
   - `POST …/claims/:cid/verdict` `{verdict, reason?, seen}` → `{task, delivery}`. `seen`이 지금과 다르거나 해시하는 동안 그 주장 · 근거가 바뀌면 409다. `send-back`은 `reason`이 꼭 있어야 한다. 앞 판정이 있으면 `history`로 내린다(`by: rejudge`). 닫은 작업은 409다.
   - `PUT …/plan` `{text?, baseHash}` → `{task}`. `plan-by: user`와 `plan-confirmed-at`을 적는다. `text`가 없으면 「이대로 확인」이고 본문은 그대로다. `PUT …/opinion` `{text, baseHash}` → `{task}`(5절). `baseHash`는 `v2.reportHash`이고 그 절의 마디만 견준다.
   - `POST …/end-confirm` `{baseHash}`(주장이 없고 보고가 있는 작업) · `POST …/close` `{kind: pause|drop|done, note?}` · `POST …/reopen` → `{task}`. 주장의 판정 칸은 바뀌지 않는다.
   - 의견 전달: `send-back`의 의견을 10초 모아 담당 대화에 한 번에 넣고, 넣은 뒤에만 `sent-at`을 적는다. 대화가 일하는 중이면 차례가 끝난 뒤에 넣는다. 맡은 대화가 없거나 보관했거나 이 컴퓨터의 이 프로젝트에 없으면 넣지 않고 새 대화도 열지 않는다. `POST …/send-opinions` → `{task, delivery}`는 남은 의견을 지금 보낸다. `delivery`는 `none`(보낼 것 없음) · `waiting`(모으는 중이거나 차례가 끝나기를 기다림) · `unsent`(남음) · `no-chat`(받을 대화 없음)이다.
-- **판정 때의 지문 (`mark`).** `{version: 1, at, items[]}`. 네 판정 모두에 적는다. 항목은 `{kind, ref?, path?, hash, git?}`이고 `hash`는 전체 SHA-256이다. 적지 못한 항목은 `hash` 없이 `skip: too-many | no-access`다.
+- **판정 때의 지문 (`mark`).** `{version: 1, at, items[], more[]}`. 네 판정 모두에 적는다. 항목은 `{kind, ref?, path?, hash, git?}`이고 `hash`는 전체 SHA-256이다. 적지 못한 항목은 `hash` 없이 `skip: too-many | no-access`다.
   - `statement` · `condition` · `question` · `negative`(주장의 칸, 늘 넷) · `run`(`ref` = 실행 id, `runs.jsonl`의 그 줄) · `file`(그 실행의 `out` · `in`마다 하나, `path` = 저장소 기준 경로, `git` = 판정 때 git이 추적했나. 작업물은 `ref` = `<작업물 id>@<판>`) · `lit`(`ref` = 문헌 id, 서지의 키 · DOI · arXiv 번호) · `record`(`ref` = 기록 id, 본문) · `note`(`ref` = 근거의 차례, 추론 근거와 문헌 근거의 글). 저장소 안의 원문 PDF(`workbench/materials/` 등)는 `file`로 따로 적는다. 라이브러리의 PDF는 저장소 밖이라 적지 않는다.
-  - 바뀜: 해시가 다름 · 실행이 정정됨(`supersedes`) · 근거가 더해지거나 빠짐 · git이 추적하던 파일이 없음. 비교 못 함: git 밖 파일이 없음 · 읽기 권한 없음 · 300개를 넘는 폴더 · `skip` · 서지를 찾지 못함 · 지문이 없거나 모르는 `version`.
+  - `more`(2026-12-22~, 항목의 모양은 `items`와 같고 비어도 적는다): `evidence-note`(`ref` = 실행 id · 기록 id, 그 근거의 글) · `level`(`ref` = 문헌 id, 확인 수준) · `correction`(`ref` = 정정한 실행 id, 판정 때 알던 정정마다 하나). 빈 글은 적지 않는다. `more`가 없는 지문은 그 전의 것이라, 지금 글이나 확인 수준이 있는 근거만 「비교 못 함」이고, 정정은 예전처럼 시각으로 가린다(정정의 `at`이 지문의 `at`과 같거나 뒤면 바뀜). 이 칸을 모르는 옛 판의 앱은 `items`만 견주고, 판정을 새로 적지 않는 한 `more`를 그대로 둔다.
+  - 바뀜: 해시가 다름 · 실행이 정정됨(`supersedes`, 판정 때 알던 정정은 뺀다) · 근거가 더해지거나 빠짐 · git이 추적하던 파일이 없음. 비교 못 함: git 밖 파일이 없음 · 읽기 권한 없음 · 300개를 넘는 폴더 · `skip` · 서지를 찾지 못함 · 지문이 없거나 모르는 `version`.
 - **실행 기록 (`workbench/tasks/<id>.runs.jsonl`, `POST /api/researches/:rid/task-runs`, MCP `record_run`).** 한 줄이 실행 하나인 JSON이다. 덧붙이기만 한다: 있는 줄을 고치거나 지우지 않는다. 작업 목록은 `.md`만 읽는다.
   - 에이전트가 넘기는 칸: `requestId`(필수) · `cmd` · `result` · `out?[]` · `kind?`(`calc` · `formal` · `build`, 비우면 줄에 적지 않고 `calc`로 읽는다) · `checks?{taskId, runId, result: match|mismatch|unable|no-criterion, criterion?, diff?}`(`match` · `mismatch`는 `criterion`이 필수, 기준 없이 다시 돌린 검산 `no-criterion`은 `diff`가 필수) · `in?[]` · `ext?[]`(`주소@40자 커밋`만) · `compare?`(`{rtol?, atol?}` 또는 글) · `supersedes?` · `lean?`. 작업을 고르는 칸: `taskId?` · `chat?` · `title?` · `slug?`.
   - 서버가 채우는 칸: `format: 1` · `id`(`R1`…, 그 파일의 모든 줄 뒤 번호) · `at` · `agent` · `model`(앱이 그 대화에 정해 둔 모델, 모르면 없다. 에이전트가 보낸 값은 받지 않는다) · `chat` · `commit` · `dirty`(워크벤치 폴더 밖에 커밋 안 한 변경이 있는가) · `env{host, locks[경로#sha]}` · `out`의 칸(`{path, sha, bytes}` 또는 작업물이면 `{output, version, sha, bytes}`, 없는 파일은 `missing: true`) · `in`의 `경로#sha` · `fingerprint`(넘긴 칸의 해시).
