@@ -160,6 +160,9 @@ export abstract class RegistrySettings {
     return this.plugins
   }
 
+  /** 라이브러리를 맞추는 방식 (config.yaml `librarySync:`, 명세 91). 이 컴퓨터만의 값이다 */
+  get librarySync(): 'github' | 'folder' { return this.config.librarySync ?? 'github' }
+
   /** 설정 › 고급 › 「여러 기기로 쓰기」에서 켜고 끈 값 (12/2). 적은 적이 없으면 undefined: 기본은 multiDevice.ts가 정한다 */
   get multiDeviceSaved(): boolean | undefined { return this.config.multiDevice }
   setMultiDevice(on: boolean): void {
@@ -279,7 +282,7 @@ export abstract class RegistrySettings {
     // 예전 설정의 latex:(서식 하나)는 PRL 서식으로 옮긴다
     const latexTemplates = normalizeTemplates(raw.latexTemplates, raw.latex, raw.latexBuiltins)
     const latexBuiltins = BUILTIN_TEMPLATES.map((t) => t.id)
-    return { engine, library, ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0, !!firstRun)), agents: agentSettingsAtInstall(raw.agents, !!firstRun), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.multiDevice === 'boolean' && { multiDevice: raw.multiDevice }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), ...(firstRun && { firstRun }), ...tutorialOf(raw.tutorial), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
+    return { engine, library, ...(raw.librarySync === 'folder' && { librarySync: 'folder' }), ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0, !!firstRun)), agents: agentSettingsAtInstall(raw.agents, !!firstRun), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.multiDevice === 'boolean' && { multiDevice: raw.multiDevice }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), ...(firstRun && { firstRun }), ...tutorialOf(raw.tutorial), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
   }
 
   protected save(): void {
