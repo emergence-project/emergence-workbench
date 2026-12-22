@@ -292,7 +292,7 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 /* 피드백 시안 (11/19 FeedbackMockups.tsx): 보고서 · 대화 글 아래 작은 그림. 크게 본 채로 「이 시안으로 진행」 · 「논의」 */
 .fbp-mockup-decide { display: flex; flex-direction: column; gap: var(--sp-1); }
 .fbp-mockup-decide-row { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
-/* 12/18 그림 + 대화: 글칸 아래 줄은 왼쪽 「위치 찍기」, 오른쪽 ↑. 그 아래 「이 시안으로 진행」은 칸 폭 */
+/* 12/18 그림 + 대화: 글칸 아래 줄은 오른쪽 ↑. 그 아래 「이 시안으로 진행」은 칸 폭 */
 .fbp-mockup-decide-row > .ac-send { margin-left: auto; }
 .fbp-mockup-decide > [data-ui="시안으로 진행"] { justify-content: center; }
 /* 크게 본 시안 오른쪽 칸의 주고받은 대화 (11/23 피드백: 크게 보기가 아래 대화를 덮어 논의할 때 이력이 안 보였다) */
