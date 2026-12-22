@@ -554,7 +554,7 @@ euler-check.svg:
 | `to-learn.yaml` | 공부할 것 (`items: [{id, term, at, note?, from?, concept?}]`). 앱은 YAML 문서로 읽어 고친 항목만 바꾼다. 주석, 다른 키, 앱이 못 읽는 항목(id 없는 것 등)은 남는다 |
 | `preamble/*.tex` | 컴파일 머리. 이름 `^[a-z0-9-]+\.tex$`, 머리 `% place: first|last` |
 
-앱의 기록 폴더는 점 폴더 `.workbench/`다(12/12, [명세 86](../.agents/specs/86-obsidian-vault-library.md)). 라이브러리를 옵시디언 볼트로 열어도 기록 파일이 노트 목록에 보이지 않고, git 기록에는 그대로 남는다. 연구 저장소의 기록 폴더는 그대로 `workbench/`다.
+앱의 기록 폴더는 점 폴더 `.workbench/`다(12/12, [명세 86](../.agents/specs/archive/86-obsidian-vault-library.md)). 라이브러리를 옵시디언 볼트로 열어도 기록 파일이 노트 목록에 보이지 않고, git 기록에는 그대로 남는다. 연구 저장소의 기록 폴더는 그대로 `workbench/`다.
 
 - 12/12 전의 자리는 `workbench/`였다. 앱은 켤 때와 라이브러리 기록을 읽고 쓸 때, `pnpm agent:answer`는 쓰기 전에 옛 자리의 파일을 `.workbench/`의 같은 자리로 옮긴다(`libraryRecordsDir.ts`). 다른 컴퓨터의 옛 앱이 옛 자리에 다시 쓰면 다음에 또 옮긴다.
 - 새 자리에 같은 글이 있으면 옛 것만 지운다. 기록 파일(`comments/*.md`)이 양쪽에 다르게 있으면 새 자리에 없는 카드(id)만 덧붙인다. 같은 id의 카드는 새 자리의 것을 둔다. 그 밖의 파일이 서로 다르면 옛 자리에 두고 서버 기록에 경고를 남긴다.
