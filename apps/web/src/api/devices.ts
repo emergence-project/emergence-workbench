@@ -10,8 +10,6 @@ export const devicesApi = {
   /** 서버 화면을 열 주소 (서버가 열쇠를 쓰면 한 번만 쓰는 번호가 든다) */
   serverGo: () => req('/api/chat-place/go', { method: 'POST' }).then((r) => json<ChatPlaceGo>(r)),
   /** 서버가 다른 컴퓨터인지 · 닿는지 (새 대화의 서버 | 이 맥 고르기, 에이전트 패널 한 줄) */
-  /** 서버 화면을 열 주소 (서버가 열쇠를 쓰면 한 번만 쓰는 번호가 든다) */
-  serverGo: () => req('/api/chat-place/go', { method: 'POST' }).then((r) => json<ChatPlaceGo>(r)),
   chatPlace: () => req('/api/chat-place').then((r) => json<ChatPlace>(r)),
   /** 「닿으면 서버 화면으로 열기」 (1단계, 11/30): 이 컴퓨터 설정 */
   setOpenServer: (on: boolean) => req('/api/chat-place/open', send('PUT', { on })).then((r) => json<ChatPlace>(r)),
