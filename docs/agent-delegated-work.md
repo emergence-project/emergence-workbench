@@ -158,4 +158,7 @@ pnpm agent:check-tasks <연구 저장소 폴더>
 - 틀린 실행은 지우지 않는다. 고친 실행을 `supersedes`로 잇는다.
 - 다른 실행을 다시 돌려 검산했으면 `checks`에 원래 실행 · 결과(`match` 일치 · `mismatch` 불일치 · `unable` 검산 불가 · `no-criterion` 기준 없음) · 쓴 기준 · 실제 오차를 적고 `taskId`를 넘긴다. 일치 · 불일치는 쓴 기준(`criterion`)을 함께 적는다. 견줄 기준 없이 다시 돌렸으면 일치라고 적지 않고 `no-criterion`과 본 차이(`diff`)를 적는다.
 - 실행의 종류를 `kind`에 적는다: `calc`(계산, 비우면 이것) · `formal`(형식 검증) · `build`(빌드). 모델은 앱이 적는다.
+- 주장을 시험한 계산이면 `finding`에 결과와 근거의 세기를 적는다. 어느 결과도 증명이 아니다.
+  - 수치(`numeric`): 반례를 찾지 못했으면 `none-found`와 `range`(본 범위), `coverage`를 적는다. 고른 값이나 무작위 표본이면 `sample`, 구간 계산이나 정확한 수로 모든 경우를 보아 빠진 곳이 없으면 `whole`이다. 반례를 찾았으면 `counterexample`과 `at`(그 값, 어긋난 크기와 수치 오차)을 적는다.
+  - 기호(`symbolic`): 식이 맞으면 `holds`와 `assumes`(쓴 조건, 없으면 빈 목록)를 적는다. 두 식이 다른 값을 찾았을 때만 `differs`와 `at`을 적는다. 도구가 정리하지 못했을 뿐이면 `undecided`다. SMT 풀이도 여기에 넣는다.
 - 바깥 코드는 `ext`에 `주소@40자 커밋`으로 적는다. 브랜치 · 태그는 받지 않는다.

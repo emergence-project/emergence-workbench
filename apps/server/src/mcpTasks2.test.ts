@@ -96,8 +96,12 @@ describe('C8 · read_task와 도구 목록', () => {
     expect(none.isError).toBe(true)
     expect(none.text).toContain('criterion')
     expect((await call(c, 'record_run', { ...run, requestId: 'r5', taskId: id, checks: { taskId: id, runId: 'R1', result: 'no-criterion', diff: '같은 출력' } })).text).toContain('Recorded run R2')
+    const finding = { method: 'symbolic', result: 'holds', assumes: ['x > 0'], tool: 'SymPy' }
+    expect((await call(c, 'record_run', { ...run, requestId: 'r6', finding })).text).toContain('Recorded run R3')
+    expect((await call(c, 'record_run', { ...run, requestId: 'r7', finding: { ...finding, assumes: undefined } })).text).toContain('assumes')
     const lines = fs.readFileSync(path.join(dir(), `${id}.runs.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>)
-    expect(lines).toHaveLength(2)
+    expect(lines).toHaveLength(3)
+    expect(lines[2]).toMatchObject({ id: 'R3', finding })
     expect(lines[0]).toMatchObject({ id: 'R1', kind: 'formal', chat: 'c-fields' })
     expect(lines[1]).toMatchObject({ id: 'R2', chat: 'c-fields', checks: { result: 'no-criterion', diff: '같은 출력' } })
   })

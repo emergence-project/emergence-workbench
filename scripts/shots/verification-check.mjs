@@ -52,6 +52,8 @@ try {
   await pane.locator('[data-ui="주장 카드"][data-ui-item="C-01"]').waitFor()
   // 칸의 폭 안에 단추가 다 들어온다 (좁은 칸에서 승인이 잘린 적이 있다)
   for (const n of ['주장 의견', '주장 승인']) assert(await pane.locator(`[data-ui="${n}"]`).evaluate((e) => e.getBoundingClientRect().right <= (e.closest('[data-ui="블록 세부정보 내용"]') ?? e).getBoundingClientRect().right), `${n} 단추가 칸 밖으로 나갔다`)
+  // 계산의 결과에는 근거의 세기(표본인지, 쓴 조건)가 붙는다
+  for (const text of ['반례 없음 · 표본', '식 확인됨', '쓴 조건: v >= 3']) await shows(pane.locator('[data-ui="주장 카드"]'), text, '주장의 근거')
   await page.screenshot({ path: path.join(out, 'judge.png') })
 
   // 세부정보에서 승인 → 작업 파일 · 칸 · 띠
@@ -63,6 +65,7 @@ try {
   // 세부정보에서 의견 → 작업
   await band(2).click()
   await pane.locator('[data-ui="주장 카드"][data-ui-item="C-03"]').waitFor()
+  await shows(pane.locator('[data-ui="주장 카드"]'), '반례: the Errera graph', '반례의 근거')
   await pane.locator('[data-ui="주장 의견"]').click()
   await pane.locator('[data-ui="주장 의견 칸"] textarea').fill('반례를 그림으로도 보여 주세요')
   await page.keyboard.press('Meta+Enter')
@@ -75,6 +78,9 @@ try {
   const card = page.locator('[data-ui="작업 문서"] [data-ui="주장 카드"][data-ui-item="C-02"]')
   await card.waitFor()
   assert.equal(await page.locator('[data-ui="작업 문서"] [data-ui="주장 카드"][data-ui-item="C-01"] [data-ui="주장 상태"]').innerText(), '승인', '작업 문서에 세부정보의 승인이 보인다')
+  await page.locator('[data-ui="작업 문서"] [data-ui="주장 카드"][data-ui-item="C-01"] [data-ui="실행 칩"]').last().click()
+  await shows(ui('실행 자세히'), '쓴 조건: v >= 3', '실행 자세히')
+  await page.screenshot({ path: path.join(out, 'runs.png') })
   await card.locator('[data-ui="주장 승인"]').click()
   await page.goto(note('small-planar-colorings'))
   await shows(band(1), '승인', '작업에서 다시 승인한 블록의 띠')

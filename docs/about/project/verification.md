@@ -32,6 +32,9 @@ code:
 - **맡기기:** 세부정보의 「맡기기」는 작업 하나와 새 대화 하나를 만듭니다. 이 블록이 그 작업의 주장 C-01이 되고, 노트의 블록에 이름표가 붙습니다. 창에서 덧붙일 말을 적고 에이전트 · 모델을 고릅니다. 대화는 반례부터 찾고 나서 근거를 보고하고, 정의는 답을 아는 예에서 확인합니다.
   - 단추는 맡긴 적이 없거나 폐기한 블록, 맡은 작업을 닫아 이어 갈 곳이 없는 블록에만 있습니다. 열린 작업의 주장은 의견을 보내 이어 갑니다.
   - 작업 형식 2를 켜지 않은 프로젝트에서는 단추 대신 까닭을 보입니다.
+- **수치 계산과 기호 계산의 결과:** 주장의 근거와 작업의 실행 기록에 결과와 근거의 세기가 함께 보입니다. 에이전트가 보고한 값이고, 어느 것도 증명이 아닙니다.
+  - 수치 계산: 「반례 없음 · 표본」은 고른 값에서만, 「반례 없음 · 범위 전체」는 적힌 범위에서 빠짐없이 본 것입니다. 「반례 있음」에는 그 값이 붙습니다.
+  - 기호 계산: 「식 확인됨」에는 쓴 조건이 붙습니다. 「식이 다름」은 두 식이 다른 값을 찾은 때만 쓰고, 도구가 가리지 못했으면 「확인 못 함」입니다.
 - **판정:** 세부정보의 주장 카드에서 승인하거나 의견을 보냅니다. 멈춤과 폐기는 카드의 ⋯에 있습니다. 카드는 작업 문서의 것과 같아서, 어느 쪽에서 판정해도 두 곳에 같이 보입니다. 닫은 작업과 작업 형식 2를 켜지 않은 프로젝트에서는 읽기만 합니다.
 - **견주어 보기:** 「다시 확인」인 블록을 열면 승인한 때의 글과 지금 글을 겹쳐 보입니다. 지운 말에는 줄을 긋고 더한 말에는 밑줄을 칩니다. 「변경사항」 대신 「지금 글」이나 「승인한 글」만 볼 수도 있습니다. 참조한 블록이 바뀌었으면 「참조」의 그 카드 아래에 같은 꼴로 보입니다. 승인한 글은 그 노트의 git 이력에서 찾으므로, 커밋한 적이 없는 글이면 찾지 못했다고 알립니다.
 - **노트의 블록 띠:** 제목 띠의 ⋯ 앞에 상태가 보이고, 누르면 세부정보가 열립니다. 끼워 넣은 블록에는 원래 블록의 상태가 보입니다. 「검증 전」인 블록에는 두지 않습니다.
@@ -64,6 +67,10 @@ code:
 - **세부정보는 오른쪽 레일에 새로 둔 칸에 보인다. 사용자 결정 「정보페이지 말고, 새로 버튼을 두는게 좋지 않을까?」.** (2026-12-22)
   - 까닭: 끄면 버튼과 칸만 빠지고 본체의 정보 칸은 그대로입니다. 버린 안은 「정보」 칸에 절을 더하는 것입니다.
   - 다시 볼 때: 버튼을 내는 확장이 여럿이 되어 레일이 길어질 때.
+  - 출처: 명세 123
+- **계산 결과에는 근거의 세기를 늘 붙인다. 사용자 결정 「모두 넣어서 수치·기호 구분 시작」.** (2026-12-23)
+  - 까닭: 표본 몇 개와 범위 전체를 본 결과가 같은 말로 보이면 판정이 어긋납니다. 버린 안은 「반례 없음」만 보이고 방법은 실행 기록에만 두는 것입니다.
+  - 다시 볼 때: 에이전트가 「범위 전체」를 잘못 적는 일이 나올 때.
   - 출처: 명세 123
 - **판정은 작업 문서의 주장 카드를 그대로 써서 한다.** (2026-12-22)
   - 까닭: 판정의 규칙(본 근거의 지문, 의견 전달)이 한 곳에만 있습니다. 버린 안은 이 칸에 판정 단추를 따로 만드는 것입니다.
@@ -101,6 +108,9 @@ code:
 - **Hand over:** "Hand over" in the details creates one task and one new conversation. The block becomes claim C-01 of that task, and the block in the note gets a label. In the dialog, add a note and choose the agent and model. The conversation looks for a counterexample first and then reports evidence; a definition is checked on examples with known answers.
   - The button is only on blocks never handed over or dropped, and on blocks whose task was closed with nowhere to continue. A claim of an open task continues by sending a comment.
   - A project that has not turned on task format 2 shows the reason instead of the button.
+- **Numerical and symbolic results:** a claim's evidence and the task's run log show each result with how strong it is. The agent reports them, and none of them is a proof.
+  - Numerical: "No counterexample · Sample" covers only the chosen values, and "No counterexample · Whole range" covers the stated range with nothing left out. "Counterexample" comes with its values.
+  - Symbolic: "Formula holds" comes with the conditions used. "Formula differs" is only for a value where the two sides were found to differ; when the tool could not tell, it is "Undecided".
 - **Verdict:** approve or send a comment on the claim card in the details. Pause and drop are in the card's ⋯. It is the same card as in the task document, so a verdict given in either place shows in both. Closed tasks, and projects that have not turned on task format 2, are read-only.
 - **Compare:** opening a "Check again" block lays the approved text over the current one, with removed words struck through and added words underlined. "Now" and "Approved" show one text alone. When a referenced block changed, the same view appears under its card in "References". The approved text comes from the note's git history, so text that was never committed is reported as not found.
 - **The block's bar in a note** shows the status before the ⋯, and clicking it opens the details. An embedded block shows the status of the original. A "Not checked" block shows nothing.
@@ -133,6 +143,10 @@ code:
 - **Details appear in a new pane of the right rail. The user's decision "wouldn't a new button be better than the Info page?".** (2026-12-22)
   - Why: turning it off removes only the button and the pane, and the core Info pane stays as it is. The rejected option was adding a section to Info.
   - Revisit when: several extensions add buttons and the rail gets long.
+  - Source: spec 123
+- **A calculation's result always shows how strong it is. The user's decision: include all three marks.** (2026-12-23)
+  - Why: when a few samples and a whole range read the same, the verdict goes wrong. The rejected option was showing only "No counterexample" and keeping the method in the run log.
+  - Revisit when: agents report "Whole range" wrongly.
   - Source: spec 123
 - **Verdicts use the claim card of the task document as it is.** (2026-12-22)
   - Why: the rules of a verdict (the fingerprint of the evidence seen, delivery of comments) stay in one place. The rejected option was separate verdict buttons in this pane.

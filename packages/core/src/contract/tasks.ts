@@ -327,6 +327,34 @@ export const RunChecks = RunChecksShape.superRefine((c, ctx) => {
 })
 /** 실행의 종류: 계산 · 형식 검증 · 빌드. 비면 계산으로 읽는다 (명세 102의 12/18 정함 16). 같은 파일의 검토 줄은 `kind: review`다(명세 110) */
 export const RUN_KINDS = ['calc', 'formal', 'build'] as const
+/**
+ * 수치 · 기호 계산이 주장에 대해 말하는 것 (명세 123). 근거의 세기를 함께 적는다.
+ * 수치: 반례 없음(표본인지 범위 전체인지와 그 범위) · 반례 있음(그 값). 기호: 식 확인됨(쓴 조건) · 식이 다름(다른 값을 찾은 때만) · 확인 못 함.
+ */
+export const FINDING_RESULTS = { numeric: ['none-found', 'counterexample'], symbolic: ['holds', 'differs', 'undecided'] } as const
+const said = z.string().trim().min(1).max(500)
+const RunFindingShape = z.object({
+  method: z.enum(['numeric', 'symbolic']),
+  result: z.enum([...FINDING_RESULTS.numeric, ...FINDING_RESULTS.symbolic]),
+  /** 쓴 방법과 도구 */
+  tool: said,
+  coverage: z.enum(['sample', 'whole']).optional(),
+  range: said.optional(),
+  /** 쓴 조건. 없으면 빈 목록 */
+  assumes: z.array(said).max(20).optional(),
+  /** 반례나, 두 식이 다른 값 */
+  at: said.optional(),
+})
+/** 에이전트가 보내는 결과: 방법에 맞는 결과인지, 근거의 세기를 적었는지 본다 */
+export const RunFinding = RunFindingShape.strict().superRefine((f, ctx) => {
+  const need = (path: 'result' | 'coverage' | 'range' | 'assumes' | 'at', message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message })
+  if (!FINDING_RESULTS[f.method].some((r) => r === f.result)) return need('result', `finding.result for ${f.method} is one of: ${FINDING_RESULTS[f.method].join(', ')}.`)
+  if (f.result === 'none-found' && !f.coverage) need('coverage', 'none-found needs coverage: sample (points or random cases) or whole (interval arithmetic or every case checked exactly).')
+  if (f.result === 'none-found' && !f.range) need('range', 'none-found needs range: what was covered.')
+  if (f.result === 'counterexample' && !f.at) need('at', 'counterexample needs at: the values, and the size of the violation against the numerical error.')
+  if (f.result === 'holds' && !f.assumes) need('assumes', 'holds needs assumes: the conditions used, or [] if none.')
+  if (f.result === 'differs' && !f.at) need('at', 'differs needs at: a value where the two sides differ. If the tool only failed to simplify, send undecided.')
+})
 /** 원래 실행의 비교 기준: 허용 오차나 비교 방법 글 */
 export const RunCompare = z.union([z.object({ rtol: z.number().nonnegative().optional(), atol: z.number().nonnegative().optional() }).strict(), z.string().trim().min(1)])
 /** 바깥 코드: 주소@40자 커밋. 브랜치 · 태그는 받지 않는다 */
@@ -358,6 +386,7 @@ export const RunBody = z.object({
   supersedes: z.string().regex(/^R\d+$/).optional(),
   /** 형식 검증의 출력 (#check · #print axioms 등) */
   lean: z.string().optional(),
+  finding: RunFinding.optional(),
 }).strict()
 const RunFile = z.object({ path: z.string(), sha: z.string(), bytes: z.number() })
 /** runs.jsonl의 한 줄. 모르는 칸은 읽을 때 버린다(같은 판 안에서 뒤 버전이 더한 선택 칸). out의 한 칸: 작업물이면 output · version, 파일이면 path. 없는 파일은 missing */
@@ -374,6 +403,8 @@ export const RunRecord = z.object({
   in: z.array(z.string()).optional(), ext: z.array(z.string()).optional(),
   checks: RunChecksShape.optional(), compare: RunCompare.optional(), supersedes: z.string().optional(),
   lean: z.string().optional(), leanFile: RunFile.optional(),
+  /** 모르는 값(뒤 판이 더한 결과)이면 이 칸만 버리고 실행은 읽는다 */
+  finding: RunFindingShape.optional().catch(undefined),
   commit: z.string().optional(), dirty: z.boolean().optional(),
   env: z.object({ host: z.string(), locks: z.array(z.string()) }),
   /** 에이전트가 넘긴 칸의 해시: 같은 requestId가 같은 내용인지 가린다 */

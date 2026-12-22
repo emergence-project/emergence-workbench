@@ -88,7 +88,7 @@ export function readRuns(wb: Workbench, taskId: string): C.TaskRuns & { lastId: 
 }
 
 /** 같은 요청인가를 가리는 글: 에이전트가 넘긴 칸만 (서버가 채운 시각 · 커밋 · sha는 빼고) */
-const fingerprint = (b: Run) => JSON.stringify([b.cmd, b.result, b.out ?? [], b.checks ?? null, b.in ?? [], b.ext ?? [], b.compare ?? null, b.supersedes ?? null, b.lean ?? null, ...(b.kind && b.kind !== 'calc' ? [b.kind] : [])])
+const fingerprint = (b: Run) => JSON.stringify([b.cmd, b.result, b.out ?? [], b.checks ?? null, b.in ?? [], b.ext ?? [], b.compare ?? null, b.supersedes ?? null, b.lean ?? null, ...(b.kind && b.kind !== 'calc' ? [b.kind] : []), ...(b.finding ? [b.finding] : [])])
 
 /** 저장소 안의 경로로 고른다. 저장소 밖 · 절대 경로는 거절한다 */
 function repoRel(wb: Workbench, raw: string, what: string): string {
@@ -139,6 +139,7 @@ function overflow(wb: Workbench, taskId: string, runId: string, name: string, te
 export function recordRun(wb: Workbench, body: Run, by: string | undefined, now = new Date(), model?: string): C.RunReply {
   if (body.checks && !body.taskId) throw new WorkbenchError(400, tl('checks가 있는 실행(검산)은 taskId가 필요합니다: 검산한 실행을 어느 작업에 적을지 밝히세요.', 'A run with checks (a re-run) needs taskId: say which task the checking run is recorded on.'))
   if (!body.taskId && !body.chat) throw new WorkbenchError(400, tl('taskId가 필요합니다. 앱 밖 에이전트는 report_task로 작업을 먼저 만들고 그 taskId를 넘기세요.', 'taskId is required. An agent outside the app creates the task with report_task first and passes its taskId.'))
+  if (body.finding && body.kind && body.kind !== 'calc') throw new WorkbenchError(400, tl('finding은 계산(kind calc)에만 적습니다. 형식 검증의 출력은 lean에 적으세요.', 'finding is only for a calculation (kind calc). Put the output of a formal check in lean.'))
   const existing = body.taskId ? readTask(wb, body.taskId) : taskOfChat(wb, body.chat ?? '')
   if (existing?.readOnly) throw new WorkbenchError(422, tl('읽기 전용 작업입니다. 실행 기록을 덧붙이지 않습니다.', 'This task is read-only. No run record is appended.'))
   if (existing && existing.format !== 2) throw new WorkbenchError(409, tl('옛 형식 작업에는 실행 기록을 적지 않습니다.', 'Run records are not kept on old-format tasks.'))
@@ -176,6 +177,7 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
     ...(out?.length ? { out } : {}), ...(inputs?.length ? { in: inputs } : {}), ...(body.ext?.length ? { ext: body.ext } : {}),
     ...(body.checks ? { checks: body.checks } : {}), ...(body.compare !== undefined ? { compare: body.compare } : {}), ...(body.supersedes ? { supersedes: body.supersedes } : {}),
     ...(body.lean === undefined ? {} : bigLean ? { leanFile: overflow(wb, taskId, runId, 'lean', body.lean) } : { lean: body.lean }),
+    ...(body.finding ? { finding: body.finding } : {}),
     ...(commit ? { commit } : {}), ...(status !== null ? { dirty: status.trim() !== '' } : {}),
     env: environment(wb),
   }
