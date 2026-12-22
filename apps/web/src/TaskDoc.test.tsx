@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { sourceRecordText } from '@rw/core'
 import type { Claim, TaskMarks, TaskRuns, TaskV2 } from '@rw/core/contract/tasks'
 import type { Task } from './api'
 import { qk } from './queries'
@@ -151,11 +152,14 @@ describe('C10 · C16 부록과 정보 칸', () => {
     expect(h).toMatch(/data-ui="실행 칩"[^>]*>R1/)
     expect(h).toMatch(/data-ui="실행 줄"[^>]*data-ui-item="R1"|data-ui-item="R1"[^>]*data-ui="실행 줄"/)
   })
-  it('정보 칸은 형식 · 1절 · 담당 대화 · 세 신호를 보이고, 노트 편입은 아직 없다', () => {
+  it('정보 칸은 형식 · 1절 · 담당 대화 · 세 신호를 보인다. 노트 편입은 노트 링크에서 센 주장 수다', () => {
     const t = task()
     const h = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)))
     for (const x of ['format: 2', 'plan-by: user', '담당 대화', '저장하지 않고 계산', '주장 1개의 세 신호', '계산 1 · 문헌 0', '판정 대기 1']) expect(h).toContain(x)
     expect(h).not.toContain('노트 편입')
+    const note = (claim: string, file: string) => ({ claim, file, title: file, mark: 'm', hash: 'h', line: 1, reviewing: false })
+    const n = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => q.setQueryData(qk.claimNotes('r', 't'), [note('C-01', 'a'), note('C-01', 'b')]))
+    expect(n).toMatch(/노트 편입[\s\S]*1개 \(노트 링크에서 계산\)/)
   })
 })
 
@@ -178,6 +182,12 @@ describe('C11 맡은 대화', () => {
     expect(at > h.indexOf('data-ui="목표 · 끝낼 조건 · 계획"') && at < h.indexOf('class="td-sec" data-ui="결론"')).toBe(true)
     expect(h.slice(at, at + 300)).toContain('맡은 대화 제목 ›')
     expect(html(task({ chat: 'gone' }))).not.toContain('data-ui="1절 출처"')
+  })
+  it('기록에서 전환한 작업은 1절에 원래 기록으로 가는 링크가 있다 (C13)', () => {
+    const line = sourceRecordText({ target: 'project', id: 'q-1', title: '프로젝트' })
+    const plan = (p: string) => html(task({ sections: { plan: p, summary: '', process: '', issues: '', opinion: '' } }))
+    expect(plan(`> 원문\n\n${line}`)).toMatch(/data-ui="1절 출처"[\s\S]{0,300}원래 기록 ›/)
+    expect(plan(`> ${line}`)).not.toContain('원래 기록 ›')
   })
   it('맡은 대화가 없는 작업의 에이전트 칸은 그렇다고 적고 새 대화를 열지 않는다', () => {
     const h = wrap(<TaskAgentPanel rid="r" chat={undefined} onSaved={() => {}} />)
