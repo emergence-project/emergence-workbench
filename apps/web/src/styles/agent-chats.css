@@ -114,7 +114,12 @@
 /* 답할 카드의 새 틀 (12/15 사용자 결정 「대화 카드 모음」, AgentAskParts.tsx): 머리줄 [차례 점][갈래 태그][묻는 말] … [도구 · 넘기기],
  * 옅은 이유 줄, 흰 내용 상자(앱에서 보이는 모양 그대로), 단추 줄(앱 기본 단추 28px: 왼쪽 고치기 · 오른쪽 끝내기, 맨 오른쪽 주 행동 하나) */
 .ac-card .ac-kind { flex: none; margin-right: 0; }
-.ac-card .ac-q-title { font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--text); }
+.ac-card .ac-q-title { min-width: 0; font-size: var(--fs-md); font-weight: var(--fw-medium); line-height: var(--card-row-h); color: var(--text); overflow-wrap: anywhere; }
+/* 묻는 말은 길이가 정해지지 않은 글이라 줄이지 않고 줄을 바꾼다. 점 · 태그 · 오른쪽 칸은 첫 줄에 맞춘다 (피드백 12/16 00:28) */
+.ac-card > .kcard-top:has(.ac-q-title) { align-items: flex-start; }
+.ac-card > .kcard-top > .kcard-label:has(> .ac-q-title) { flex: 0 1 auto; min-width: 0; white-space: normal; }
+.ac-card > .kcard-top:has(.ac-q-title) > :is(.kcard-turn, .kcard-act) { min-height: var(--card-row-h); }
+.ac-card > .kcard-top:has(.ac-q-title) > .ac-kind { margin-top: calc((var(--card-row-h) - var(--tag-h)) / 2); }
 .ac-card .ac-src { color: var(--text-3); }
 .ac-why { font-size: var(--fs-sm); }
 .ac-well { min-width: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }

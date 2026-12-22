@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { chromium, request } from 'playwright-core'
+import { chromiumLaunch } from './boxed.mjs'
+
+// 질문 카드의 긴 글 (피드백 12/16 00:28 · 00:38): 긴 묻는 말이 카드 밖으로 나가지 않고 줄을 바꾸는지,
+// 긴 선택지의 번호가 이름과 같은 줄에 남는지, 선택지 사이에 구분선이 있는지. 데스크톱 · 폰 폭, 라이트 · 다크에서 잰다.
+// 예제 대화 하나를 만들고, 답할 질문 카드가 있는 것처럼 대화 응답만 바꾼다(shots.mjs의 agent-ask-dock과 같게). 쓰기 요청은 막는다.
+// 사례마다 그림을 남긴다. pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/question-card.mjs <url> [그림 폴더]
+assert(process.argv[2], 'Usage: node scripts/shots/question-card.mjs <loopback-sandbox-url> [output-directory]')
+const base = new URL(process.argv[2])
+assert(['http:', 'https:'].includes(base.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
+const out = path.resolve(process.argv[3] ?? 'shots/question-card')
+await fs.mkdir(out, { recursive: true })
+const api = await request.newContext({ baseURL: base.href })
+const registry = await (await api.get('/api/researches')).json()
+assert.equal(registry.sandbox, true, 'Requires a sandbox server')
+const id = (await (await api.post('/api/agent-chats', { data: { rid: registry.researches[0].id, text: '질문 카드 사례', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+
+const ask = {
+  kind: 'ask', at: new Date().toISOString(), id: 'long-question', tool: 'AskUserQuestion', summary: '',
+  questions: [{
+    question: '켐페 사슬 확인은 지금 최대 차수 4까지만 되어 있습니다. 차수 5부터는 두 사슬이 꼬이는 경우가 있어 계산이 오래 걸리는데, 노트의 Checks 절을 어느 범위까지 다시 계산해서 채울까요?',
+    header: '범위', multi: false,
+    options: [
+      { label: '차수 5까지 모두 계산 (추천)', description: '① 꼬이는 사슬을 따로 세고 ② 다섯 색이 남는지 경우마다 확인하고 ③ 차수 4까지의 옛 결과와 견주어 다른 것이 있으면 노트의 Checks 절에 까닭과 함께 한 줄씩 적습니다. 가장 오래 걸립니다.' },
+      { label: '꼬이는 경우만 계산', description: '옛 결과는 그대로 둡니다.' },
+    ],
+  }],
+}
+
+let failed = false
+async function caseOf(name, viewport, colorScheme) {
+  if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
+  const browser = await chromium.launch(chromiumLaunch([])) // 셸 격리 안의 브라우저는 컨텍스트를 하나만 연다
+  try {
+    const page = await (await browser.newContext({ viewport, colorScheme, reducedMotion: 'reduce', deviceScaleFactor: 2 })).newPage()
+    page.setDefaultTimeout(10000)
+    await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+    await page.route(`${base.origin}/api/**`, async (route) => {
+      const req = route.request()
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method())) return route.fulfill({ status: 405, json: { error: 'Unexpected mutation blocked by read-only browser test' } })
+      if (!new URL(req.url()).pathname.endsWith(`/agent-chats/${encodeURIComponent(id)}`)) return route.fallback()
+      const res = await route.fetch()
+      const body = await res.json()
+      return route.fulfill({ response: res, json: { ...body, chat: { ...body.chat, state: 'waiting', wait: 'ask', items: [...body.chat.items, ask] } } })
+    })
+    await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+    const card = page.locator('[data-ui="답할 카드"] [data-ui="질문 카드"]')
+    await card.waitFor()
+    await page.screenshot({ path: `${out}/${name}.png` })
+    const seen = await card.evaluate((el) => {
+      const lines = (node) => { const r = document.createRange(); r.selectNodeContents(node); return [...r.getClientRects()] }
+      const box = el.getBoundingClientRect()
+      const options = [...el.querySelectorAll('[data-ui="질문 선택지"], [data-ui="질문 직접 쓰기"]')]
+      return {
+        titleOut: Math.max(...lines(el.querySelector('.ac-q-title')).map((r) => r.right)) - box.right,
+        cardOut: el.scrollWidth - el.clientWidth,
+        // 번호의 가운데가 이름 첫 줄 안에 있어야 같은 줄이다
+        apart: options.map((o) => {
+          const n = o.querySelector('b')?.getBoundingClientRect()
+          const name = lines(o.querySelector('.ac-q-opt-text > span') ?? o.lastChild)[0]
+          if (!n || !name) return true
+          const mid = (n.top + n.bottom) / 2
+          return mid < name.top || mid > name.bottom || n.right > name.left + 1
+        }),
+        lines: options.slice(1).map((o) => { const s = getComputedStyle(o, '::before'); return s.content !== 'none' && parseFloat(s.borderTopWidth) > 0 }),
+      }
+    })
+    const wrong = []
+    if (seen.titleOut > 0 || seen.cardOut > 0) wrong.push(`the question runs ${Math.round(Math.max(seen.titleOut, seen.cardOut))}px out of the card`)
+    if (seen.apart.some(Boolean)) wrong.push(`choice ${seen.apart.indexOf(true) + 1} has its number on another line than its name`)
+    if (!seen.lines.every(Boolean)) wrong.push('no line between choices')
+    assert.equal(wrong.join(' · '), '')
+    console.log(`PASS ${name}`)
+  } catch (e) { failed = true; console.error(`FAIL ${name}: ${e.message}`) }
+  finally { await browser.close().catch(() => {}) }
+}
+
+for (const scheme of ['light', 'dark']) {
+  await caseOf(`question-card-desktop-${scheme}`, { width: 1440, height: 900 }, scheme)
+  await caseOf(`question-card-phone-${scheme}`, { width: 390, height: 844 }, scheme)
+}
+await api.dispose()
+process.exit(failed ? 1 : 0)
