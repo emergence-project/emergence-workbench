@@ -23,6 +23,7 @@ code: [apps/server/src/accountSync.ts, apps/server/src/receiveInPlace.ts, apps/s
   - GitHub로 로그인하면 바로, 그다음은 2분마다 이 컴퓨터의 프로젝트(각 `workbench/`) · 공용 라이브러리 · 논문 PDF를 사용자 계정의 비공개 저장소에 올립니다. 저장소는 프로젝트마다 폴더 이름으로 하나, `emergence-workbench-library` · `-papers`, 설정과 프로젝트 목록을 두는 `-home`입니다.
   - 같은 계정으로 로그인한 다른 컴퓨터는 처음 한 번 그 프로젝트를 모두 받아 등록하고, 라이브러리 · 논문 폴더는 그 자리에서 계정의 것으로 맞춥니다. 이 컴퓨터에서 고친 파일이 다르면 `이름.this-computer-날짜`로 옆에 남깁니다. 받는 사이에 저장한 글도 같습니다. 처음 받기나 올리기가 도중에 끊기면 다음에 처음부터 다시 합니다. 그 뒤 고친 것은 자동으로 받습니다.
   - 95MB가 넘는 파일은 GitHub가 받지 않아 이 컴퓨터에만 두고, 줄에 이름을 보입니다.
+  - 앱 설정 파일 `config.yaml`에 `librarySync: folder`를 적으면 라이브러리는 빼고 맞춥니다. 라이브러리를 iCloud Drive 같은 동기화 폴더에 둘 때 씁니다. 프로젝트 · 논문 · 설정은 그대로 맞춥니다. 이 값은 컴퓨터마다 따로이고, 화면에서 고르는 칸은 아직 없습니다.
   - 줄에는 마지막 동기화 때 · 한 일 · 오류와 「동기화하기」가 있습니다.
 - 피드백은 계정 저장소가 아니라 앱 관리자에게 갑니다.
 ### 목적
@@ -61,6 +62,7 @@ code: [apps/server/src/accountSync.ts, apps/server/src/receiveInPlace.ts, apps/s
   - Right after GitHub sign-in, and every 2 minutes after that, it pushes this computer's projects (each `workbench/`), the shared library and the paper PDFs to private repositories in the user's account: one per project named after its folder, `emergence-workbench-library`, `-papers`, and `-home` for the settings and the project list.
   - Another computer signed in to the same account downloads and registers all those projects once, and sets its library and paper folders to the account's copies in place. A file edited differently on this computer is kept beside it as `name.this-computer-date`. The same goes for text saved while it is being received. A first download or upload that was cut off starts over the next time. After that, changes are pulled automatically.
   - Files over 95 MB are not accepted by GitHub, so they stay on this computer and the row shows their names.
+  - With `librarySync: folder` in the app settings file `config.yaml`, the library is left out of the sync. Use it when the library is in a synced folder such as iCloud Drive. Projects, papers and settings still sync. Each computer has its own value, and there is no control for it on screen yet.
   - The row shows the last sync time, what it did, errors, and "Sync now".
 - Feedback goes to the app administrator, not to the account repositories.
 ### Purpose

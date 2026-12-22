@@ -12,6 +12,8 @@
  * - 새 컴퓨터: 처음 한 번 다른 컴퓨터의 프로젝트를 모두 받는다. 라이브러리 · 논문은 GitHub 것을 받고,
  *   이 컴퓨터에만 있던 파일은 그 위에 얹는다. 같은 이름이 다르면 이 컴퓨터 것을 `이름.this-computer-YYYYMMDD.확장자`로 남긴다(잃지 않게).
  *
+ * config.yaml `librarySync: folder`면 라이브러리는 빼고 맞춘다(동기화 폴더가 맞춘다, 명세 91). 저절로 받기(routes/sync.ts)와 라이브러리 기록 올리기(routes/recordsPublish.ts)도 같다.
+ *
  * 맥에서 저장소로 돌리는 앱(관리자)은 쓰지 않는다: 그쪽은 연구 저장소마다 사람이 정한 규칙이 있다.
  */
 import fs from 'node:fs'
@@ -145,7 +147,8 @@ export class AccountSync {
     })
 
     // 2. 라이브러리 · 논문 폴더
-    const lib = registry.libraryPath
+    // 동기화 폴더(iCloud Drive 등)가 맞추는 라이브러리는 올리지 않는다 (명세 91). 논문 · 프로젝트 · 설정은 그대로 맞춘다
+    const lib = registry.librarySync === 'folder' ? undefined : registry.libraryPath
     if (lib) await step(t('라이브러리', 'Library'), async () => { skipped.push(...(await this.folder(lib, LIBRARY_REPO, owned, notes, this.d.libraryTemplate)).map((f) => `${t('라이브러리', 'Library')}/${f}`)) })
     const papers = registry.pdfFolders[0]
     if (papers) await step(t('논문 PDF', 'Paper PDFs'), async () => { skipped.push(...await this.folder(papers, PAPERS_REPO, owned, notes)) })

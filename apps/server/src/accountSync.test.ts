@@ -184,6 +184,22 @@ describe('AccountSync', () => {
     expect(pa.id).toBeTruthy()
   }, 60_000)
 
+  it('leaves the library out when a synced folder keeps it in step (librarySync: folder, spec 91), and still pushes the papers', async () => {
+    const c = await computer('computer-folder', 'cloudfriend')
+    const config = path.join(c.home, 'config', 'config.yaml')
+    fs.appendFileSync(config, 'librarySync: folder\n')
+    c.registry.reload()
+    expect(c.registry.librarySync).toBe('folder')
+    fs.writeFileSync(path.join(c.papers, 'smith2024.pdf'), '%PDF-1.4 small')
+    await c.sync.run()
+    expect(c.sync.view().error).toBeNull()
+    expect(fs.existsSync(bare('cloudfriend', LIBRARY_REPO))).toBe(false)
+    expect(await remoteOf(c.library)).toBeNull()
+    expect(show(bare('cloudfriend', PAPERS_REPO), 'smith2024.pdf')).toBe('%PDF-1.4 small')
+    // 앱이 설정을 다시 써도(계정 저장소 주소를 적음) 고른 방식이 남는다
+    expect(read(config)).toMatch(/^librarySync: folder$/m)
+  }, 30_000)
+
   it('gives a second project with the same name its own repository', async () => {
     const c = await computer('computer-c', 'other')
     const first = await createProjectFolder(c.base, 'Same')
