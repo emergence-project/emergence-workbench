@@ -8,6 +8,7 @@ import { t } from './i18n'
 import { findInPage, readLinks, readOutline, type FindHit, type OutlineItem, type PdfLink, type TextPiece } from './pdfNav'
 import { PdfFind, PdfToc } from './PdfNavPanels'
 import { publishToc, showSideToc, useSideShown } from './noteScreen'
+import { useFindKey } from './useFindKey'
 import { obj, store } from './store'
 import { stepZoom, ZOOM_MAX, ZOOM_MIN, ZOOMS } from './viewZoom'
 import { type Annotation, textAt, mergeLines, type PdfNote, NO_NOTES, NoteLayer, measureContext, TextLayer, serverReason } from './pdfLayers'
@@ -307,18 +308,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
     setFind({ q: find.q, i })
     showHit(i)
   }
-  // ⌘F: 마우스가 PDF 위에 있거나 PDF 안에 초점이 있을 때만 (브라우저 찾기 대신)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const shell = wrap.current?.parentElement
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'f' || !shell || !pages.length) return
-      if (!shell.matches(':hover') && !shell.contains(document.activeElement)) return
-      e.preventDefault()
-      setFind((f) => f ? { ...f } : { q: '', i: -1 })
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [pages.length])
+  useFindKey(() => wrap.current?.parentElement, pages.length > 0, () => setFind((f) => f ? { ...f } : { q: '', i: -1 }))
 
   // 읽던 자리: 처음 그릴 때 한 번 되돌리고, 그 뒤로 쪽 · 배율이 바뀌면 적어 둔다
   const restored = useRef('')

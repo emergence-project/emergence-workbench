@@ -14,6 +14,10 @@
 .ob-image { display: flex; padding: var(--sp-4); }
 .ob-media { position: relative; flex: none; margin: auto; }
 .ob-media img { display: block; width: 100%; background: var(--paper); }
+/* 배경 바꿔 보기 (⋯ 「배경」): 투명한 곳이 어디인지, 어두운 바탕에서 읽히는지 본다. 두 테마에서 같은 색 */
+.ob-image.on-dark { background: var(--record-menu-ink); }
+.ob-image.on-check { background: repeating-conic-gradient(color-mix(in srgb, var(--record-menu-ink) 16%, var(--paper)) 0 25%, var(--paper) 0 50%) 0 0 / 16px 16px; }
+.ob-image:is(.on-dark, .on-check) img { background: none; }
 
 .ob-table { flex: 1; min-height: 0; overflow: auto; }
 .ob-table table { min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
@@ -29,6 +33,17 @@
 .ob-table tbody th { background: var(--bg); }
 .ob-table thead th:first-child { z-index: 2; }
 .ob-count { flex: none; margin: 0; padding: var(--sp-2) var(--sp-4); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-2); }
+
+.ob-sort { margin-left: var(--sp-1); color: var(--text-2); }
+
+/* 이 글에서 찾기 (outputText.ts): 읽기 화면은 highlight, 코드 보기는 편집기의 표시. 칸은 PDF의 찾기 칸 */
+.output-tab > .pane > .pdf-find { top: var(--sp-2); }
+/* 표에서는 위에 한 줄을 차지한다: 떠 있으면 마지막 열의 머리를 가린다 */
+.output-tab > .pane:has(> .ob-table) > .pdf-find { position: static; align-self: flex-end; margin: 0 var(--sp-3) var(--sp-2); }
+::highlight(output-found) { background-color: var(--hl-bg); }
+::highlight(output-found-on) { background-color: color-mix(in srgb, var(--accent-plum) 35%, transparent); }
+.ob-found { background: var(--hl-bg); border-radius: 2px; }
+.ob-found.on { outline: 2px solid var(--focus-line); }
 
 /* 웹 쪽: 넓은 창으로 그려 줄인다 (OutputBody.tsx pageWidth). 쪽의 바탕은 흰색 */
 .ob-web { flex: 1; min-height: 0; margin: var(--sp-3); position: relative; overflow: hidden; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); }

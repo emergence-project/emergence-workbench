@@ -66,3 +66,22 @@ export function numberCols(rows: readonly string[][], cols: number): boolean[] {
     return values.length > 0 && values.every((v) => NUMBER.test(v))
   })
 }
+
+/** 표를 보는 법: 정렬한 열과 찾는 글. 파일은 그대로다 */
+export interface RowView { sort?: { c: number; desc: boolean }; q?: string }
+const numberOf = (v: string) => Number(v.replace(/[,%]/g, '').replace('\u2212', '-'))
+/** 보일 줄의 차례 (parseTable의 줄 번호). 머리 행(0)은 늘 맨 앞이고, 빈칸은 정렬 방향과 상관없이 맨 뒤다 */
+export function arrangeRows(rows: readonly string[][], { sort, q }: RowView): number[] {
+  const want = q?.trim().toLowerCase(), at: number[] = []
+  for (let r = 1; r < rows.length; r++) if (!want || rows[r]!.some((x) => x.toLowerCase().includes(want))) at.push(r)
+  if (sort) {
+    const { c, desc } = sort, of = (r: number) => rows[r]![c] ?? ''
+    const num = rows.every((x, r) => r === 0 || !x[c] || NUMBER.test(x[c])), words = new Intl.Collator(undefined, { numeric: true })
+    at.sort((a, b) => {
+      const x = of(a), y = of(b)
+      if (!x || !y) return x ? -1 : y ? 1 : 0
+      return (num ? numberOf(x) - numberOf(y) : words.compare(x, y)) * (desc ? -1 : 1)
+    })
+  }
+  return rows.length ? [0, ...at] : []
+}
