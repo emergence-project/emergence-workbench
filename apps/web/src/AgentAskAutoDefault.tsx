@@ -1,4 +1,4 @@
-// 허락 카드 아래의 「앞으로 새 대화는 자동으로 시작」 한 줄 (AgentChatItems.tsx AskCard에서 나눔)
+// 허락 카드 아래의 「앞으로 새 대화는 자동으로 시작」 한 줄 (AgentAskCards.tsx AskCard에서 나눔)
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from './api'

@@ -1,7 +1,7 @@
 /**
  * 작업 현황의 내 차례 줄에서 하위 대화의 허락에 바로 답하기 (12/1 사용자 결정, 시안 「허락에 답하는 자리」 안 A + 「이 대화에서 늘」도 함께).
  *
- * 줄 아래에 그 대화의 허락 카드를 그대로 그린다(AgentChatItems.tsx의 AskCard): 보이는 명령 · 선택지 · 「늘」을 주는 조건 · 답이 가는 서버 호출이
+ * 줄 아래에 그 대화의 허락 카드를 그대로 그린다(AgentAskCards.tsx의 AskCard): 보이는 명령 · 선택지 · 「늘」을 주는 조건 · 답이 가는 서버 호출이
  * 그 대화에서 답할 때와 같은 코드다. 새 판정이나 새 길을 만들지 않는다. 「늘」의 범위도 그 하위 대화다(답은 그 대화의 id로 간다).
  * 카드는 줄이 가리키는 물음 id로만 찾는다: 그 사이 답했거나 다른 물음으로 바뀌었으면 그리지 않고, 낡은 답은 서버가 409로 거절한다.
  * 계획 · 시안 카드는 여기서 답하지 않는다(그 대화에서 그림 · 계획을 보고 답한다).
@@ -9,7 +9,8 @@
  */
 import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { AskCard, askPending } from './AgentChatItems'
+import { AskCard } from './AgentAskCards'
+import { askPending } from './AgentAskFrame'
 import { useChat } from './AgentChatParts'
 import { flash } from './flash'
 import { t } from './i18n'
