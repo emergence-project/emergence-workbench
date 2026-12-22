@@ -59,6 +59,12 @@ describe('작업물 탭', () => {
     expect(html(<OutputDetail rid="p" o={row()} />)).toContain('out-info-pv')
     expect(html(<OutputDetail rid="p" o={row()} inTab />)).not.toContain('out-info-pv')
   })
+  it('앞 판의 「보기」: 웹 쪽은 가둔 틀로(스크립트가 돈다), 나머지는 파일 그대로', () => {
+    expect(html(<OutputDetail rid="p" o={row({ ext: 'html' })} />)).toContain('/file?view=frame&amp;v=1&amp;')
+    const svg = html(<OutputDetail rid="p" o={row()} />)
+    expect(svg).toContain('/file?v=1')
+    expect(svg).not.toContain('view=frame')
+  })
 })
 
 describe('작업물 본문', () => {

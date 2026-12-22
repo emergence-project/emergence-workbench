@@ -12,6 +12,7 @@ import { TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { useState } from 'react'
 import { canEditText, OutputTextEdit } from './OutputTextEdit'
+import { viewOf } from './OutputBody'
 
 /** id: 지금 앞에 있는 작업물 탭의 작업물(없으면 카드로 고른 것). 탭에 이미 전부 보이므로 작은 미리보기는 뺀다. place: 받은편지함(에이전트 › 작업물)에서 연 것이면 그 프로젝트 이름 — 「곳」 줄과 그 작업물 화면으로 가는 단추 */
 export function OutputInfo({ rid, id: fixed, place }: { rid: string; id?: string; place?: string }) {
@@ -71,7 +72,7 @@ export function OutputDetail({ rid, o, place, inTab }: { rid: string; o: OutputR
           <span className="when">{whenLong(v.at)}</span>
           <span className="sp" />
           {i === 0 ? <span className="end muted">{t('지금', 'Current')}</span>
-            : v.kept ? <TextButton className="end" href={outputsApi(rid).fileUrl(o.id, v.n)} target="_blank" rel="noreferrer">{t('보기', 'View')}</TextButton>
+            : v.kept ? <TextButton className="end" href={viewOf(o.ext) === 'html' ? outputsApi(rid).frameUrl(o.id, v.at, v.n) : outputsApi(rid).fileUrl(o.id, v.n)} target="_blank" rel="noreferrer">{t('보기', 'View')}</TextButton>
               : <span className="end muted" title={t('10MB가 넘는 판은 사본을 두지 않았습니다', 'No copy kept of versions over 10 MB')}>{t('사본 없음', 'No copy')}</span>}
         </div>)}
       </div>
