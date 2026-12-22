@@ -41,7 +41,7 @@ code:
   - Lean 코드가 바뀌면 「다시 확인」이 붙습니다. 검사가 오류로 끝나면 앞의 결과를 그대로 두고 오류를 보입니다.
 - **검사 설정:** 표 머리줄의 「검사 설정」에서 검증 코드 폴더를 만들고, 검사 명령을 허락하고, 검사를 시작하고 멈춥니다. 허락은 사용자만 하고, 프로젝트와 컴퓨터마다 한 번입니다.
   - 명령이나 그 도구 파일이 바뀌면 무엇이 바뀌었는지 보이고 다시 묻습니다. 그때까지 돌지 않습니다.
-  - 검사는 한 번에 하나만 돕니다. 인터넷이 없고, 빌드 결과와 임시 파일만 쓸 수 있습니다. 확장을 끄면 돌던 검사도 멈춥니다. 지금은 맥에서만 돕니다.
+  - 검사는 한 번에 하나만 돕니다. 저장소가 아니라 앱 설정 폴더의 사본에서 돌아, 도는 동안 저장소를 고쳐도 섞이지 않습니다. 인터넷이 없고, 빌드 결과와 임시 파일만 쓸 수 있습니다. 확장을 끄면 돌던 검사도 멈춥니다. 지금은 맥에서만 돕니다.
   - Lean을 내려받지는 않습니다. 컴퓨터에 깔린 Lean을 씁니다.
 - **판정:** 세부정보의 주장 카드에서 승인하거나 의견을 보냅니다. 멈춤과 폐기는 카드의 ⋯에 있습니다. 카드는 작업 문서의 것과 같아서, 어느 쪽에서 판정해도 두 곳에 같이 보입니다. 닫은 작업과 작업 형식 2를 켜지 않은 프로젝트에서는 읽기만 합니다.
 - **견주어 보기:** 「다시 확인」인 블록을 열면 승인한 때의 글과 지금 글을 겹쳐 보입니다. 지운 말에는 줄을 긋고 더한 말에는 밑줄을 칩니다. 「변경사항」 대신 「지금 글」이나 「승인한 글」만 볼 수도 있습니다. 참조한 블록이 바뀌었으면 「참조」의 그 카드 아래에 같은 꼴로 보입니다. 승인한 글은 그 노트의 git 이력에서 찾으므로, 커밋한 적이 없는 글이면 찾지 못했다고 알립니다.
@@ -106,10 +106,6 @@ code:
   - 까닭: 정리의 문장은 증명에 쓴 다른 정리가 바뀌어도 그대로지만, 정의가 바뀌면 문장의 뜻이 바뀝니다. 버린 안은 참조를 끝까지 따라가는 것입니다. 바탕의 정리 하나를 고치면 상관없는 정리까지 다시 확인하게 됩니다.
   - 다시 볼 때: 바탕의 정리가 틀린 것을 고쳤는데 그것에 기댄 정리를 놓쳤을 때.
   - 출처: 명세 123
-- **「검증 전」은 블록 띠에 보이지 않는다.** (2026-12-22)
-  - 까닭: 맡긴 적이 없는 블록이 많아, 모두 적으면 노트를 읽기 어렵습니다. 버린 안은 모든 띠에 상태를 적는 것입니다.
-  - 다시 볼 때: 사용자가 맡기지 않은 블록을 띠에서 가려내고 싶을 때.
-  - 출처: 명세 123
 - **블록 하나를 맡기면 작업 하나와 새 대화 하나가 생긴다.** (2026-12-22)
   - 까닭: 형식 2는 대화 하나에 작업 하나이고, 본체의 「작업 추가」와 같은 길을 씁니다. 버린 안은 블록 여럿을 한 작업에 모으는 것입니다.
   - 다시 볼 때: 서로 기대는 블록을 한꺼번에 맡길 일이 잦을 때.
@@ -134,7 +130,7 @@ code:
   - When the Lean code changes, "Recheck" appears. When a check ends in an error, the earlier result stays and the error is shown.
 - **Check settings:** "Check settings" in the table's header makes the verification folder, approves the check command, and starts and stops a check. Only the user approves, once per project and computer.
   - When the command or one of its tool files changes, the app shows what changed and asks again. It does not run until then.
-  - One check runs at a time, without internet access, writing only build output and temporary files. Turning the extension off stops a running check. For now it runs on macOS only.
+  - One check runs at a time. It runs on a copy in the app's settings folder, not in the repository, so edits made meanwhile do not mix in. It runs without internet access, writing only build output and temporary files. Turning the extension off stops a running check. For now it runs on macOS only.
   - It does not download Lean. It uses the Lean installed on the computer.
 - **Verdict:** approve or send a comment on the claim card in the details. Pause and drop are in the card's ⋯. It is the same card as in the task document, so a verdict given in either place shows in both. Closed tasks, and projects that have not turned on task format 2, are read-only.
 - **Compare:** opening a "Check again" block lays the approved text over the current one, with removed words struck through and added words underlined. "Now" and "Approved" show one text alone. When a referenced block changed, the same view appears under its card in "References". The approved text comes from the note's git history, so text that was never committed is reported as not found.
@@ -198,10 +194,6 @@ code:
 - **"Check again" does not follow the theorems that a referenced theorem uses in its proof.** (2026-12-23)
   - Why: a theorem's statement stays the same when another theorem used in its proof changes, but its meaning changes when a definition does. The rejected option was following references to the end, which would reopen unrelated theorems whenever one basic theorem is edited.
   - Revisit when: a wrong basic theorem is fixed and a theorem resting on it is missed.
-  - Source: spec 123
-- **"Not checked" does not appear on the block's bar.** (2026-12-22)
-  - Why: many blocks are never handed over, and marking them all makes a note hard to read. The rejected option was a status on every bar.
-  - Revisit when: the user wants to pick out unchecked blocks from the bars.
   - Source: spec 123
 - **Handing over one block creates one task and one new conversation.** (2026-12-22)
   - Why: format 2 keeps one task per conversation, and it uses the same path as the core "Add task". The rejected option was gathering several blocks in one task.

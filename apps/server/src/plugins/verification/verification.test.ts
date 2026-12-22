@@ -9,7 +9,11 @@ import { buildApp } from '../../app.js'
 import { invalidateProjects } from '../../projectReadCache.js'
 import { makeRepo, tmp, useSampleApp } from '../../testkit.js'
 import { Workbench } from '../../workbench.js'
+import { createMcpServer } from '../../mcp.js'
+import { registeredTools } from '../../mcpResearchWrites.js'
+import { verificationPlugin } from './index.js'
 import { blameTimes, verificationList } from './list.js'
+import { CHECK_INSTRUCTIONS } from './mcp.js'
 
 useSampleApp()
 
@@ -213,4 +217,10 @@ describe('검사 명령의 API (C5 · C7)', () => {
     expect((await a.inject({ method: 'GET', url: at() })).statusCode).toBe(404)
     await install(true)
   })
+})
+
+it('에이전트 안내에 적은 도구는 켰을 때 모두 있고, 허락하는 도구는 없다', () => {
+  const names = registeredTools(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', plugins: [verificationPlugin] })).map((x) => x.name)
+  for (const w of [...CHECK_INSTRUCTIONS.matchAll(/verification_[a-z]+/g)]) expect(names).toContain(w[0])
+  expect(names.filter((x) => x.startsWith('verification_')).sort()).toEqual(['verification_check', 'verification_result'])
 })

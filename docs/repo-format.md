@@ -668,6 +668,16 @@ chapters:
 - 항목 사이 빈 줄 하나. `@type{키,` 모양(`(`는 쓰지 않는다).
 - arXiv 찾기: `eprint`가 없는 항목에 사용자가 고른 번호를 적을 때는 그 항목의 닫는 `}` 앞에 `eprint = {번호},`와 `archiveprefix = {arXiv},` 두 줄만 넣고 다른 칸과 글은 그대로 둔다. 이미 `eprint`가 있거나 다른 항목에 같은 번호가 있으면 쓰지 않는다.
 
+### 10.7 검사 명령과 Lean 결과 (`verification.yaml` · `verification/lean.json`, 2026-12-23~)
+
+기계 검증 확장이 쓴다. 확장을 꺼도 파일은 남는다.
+
+- **`workbench/verification.yaml`** (사람과 에이전트가 고친다): `check`(명령과 인자의 배열, 셸을 거치지 않는다) · `tools`(명령이 쓰는 파일이 든 폴더의 배열) · `lean`(Lean 코드 폴더). 셋 다 필수이고 다른 칸은 받지 않는다. 경로는 저장소 기준이고 링크와 저장소 밖은 받지 않는다. 바꾸면 사용자가 다시 허락해야 돈다.
+- **명령에 주는 환경:** `RW_CHECK_LEAN`(= `lean`)과 `RW_CHECK_OUT`(결과를 적을 파일). 명령은 저장소가 아니라 앱 설정 폴더의 사본에서 돈다. 사본에는 `verification.yaml` · `tools` · `lean`의 파일만 있고(`.lake` · `.git` · `__pycache__`와 링크는 뺀다, 파일 하나 10MB까지), 쓰기는 사본의 `<lean>/.lake`와 `TMPDIR`만 된다.
+- **`RW_CHECK_OUT`의 꼴:** `{version: 1, items: [{label, name, file, line?, statement, stage, assumes, axioms}], problems: []}`. `stage`는 `failed` · `statement` · `conditional` · `proved` · `definition`이다. 앱이 공리와 가정을 보고 `proved`를 낮출 수 있다.
+- **`workbench/verification/lean.json`** (앱만 쓴다): `{format: 1, at, print, code, report}`. `print` = 허락한 것의 지문, `code` = Lean 코드의 지문. 앱은 이 글의 해시를 설정 폴더 `verification/checks.json`에 적고, 다르면 결과를 보이지 않는다.
+- Lean 코드에서는 `@[claim "이름표"]`가 노트의 블록(`rw-claim`)을 가리킨다.
+
 ## 11. 앱 설정 (연구 저장소 밖)
 
 `~/.config/research-workspace/`(`RW_CONFIG_DIR`로 바꿈). 사용자 컴퓨터마다 다르고 git에 넣지 않는다.

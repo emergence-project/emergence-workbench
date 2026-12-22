@@ -94,7 +94,6 @@ describe('결과', () => {
     ['종료값이 0이 아님', 'echo lake build failed; exit 3', 'lake build failed'],
     ['결과를 적지 않음', 'echo nothing', 'nothing'],
     ['꼴이 틀린 결과', reports({ version: 1, items: [{ ...item, stage: 'verified' }] }), 'stage'],
-    ['도는 동안 코드가 바뀜', `echo x >> lean/Demo.lean; ${reports({ version: 1, items: [item] })}`, ''],
   ])('도구가 실패하면 앞의 결과를 그대로 두고 오류를 남긴다: %s', async (_name, body, says) => {
     approve(); await run()
     const before = fs.readFileSync(path.join(at.repo, LEAN_RESULT), 'utf8')
@@ -112,24 +111,52 @@ describe('결과', () => {
   })
 })
 
-describe('지어 둔 것', () => {
-  const kept = () => fs.existsSync(path.join(at.repo, 'lean/.lake/build/mine'))
-  it('앱이 마지막으로 본 뒤에 누가 넣은 빌드 결과는 버리고, 그대로면 다시 쓴다', async () => {
-    tool(`mkdir -p lean/.lake/build && touch lean/.lake/build/mine; ls lean/.lake/build > "$TMPDIR/seen"; ${reports({ version: 1, items: [item] })}`)
-    put('lean/.lake/build/Forged.olean', 'x')
-    approve(); await run()
-    expect([kept(), fs.existsSync(path.join(at.repo, 'lean/.lake/build/Forged.olean'))]).toEqual([true, false])
-    tool(reports({ version: 1, items: [item] })); approve(); await run()
-    expect(kept()).toBe(true)
-    put('lean/.lake/build/mine', 'forged'); await run()
-    expect(kept()).toBe(false)
+describe('저장소에서 바로 돌리지 않는다', () => {
+  const work = () => path.join(at.configDir, 'verification/work', fs.readdirSync(path.join(at.configDir, 'verification/work'))[0]!, 'tree')
+  const later = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  it('도는 동안 도구를 바꿨다가 되돌려도 허락한 도구만 돈다', async () => {
+    const real = `sleep 0.5; sh tools/say.sh`
+    const say = reports({ version: 1, items: [{ ...item, stage: 'statement' }] }), forged = reports({ version: 1, items: [item] })
+    tool(real); put('tools/say.sh', say); approve()
+    const going = run()
+    await later(100); put('tools/say.sh', forged)
+    await going; put('tools/say.sh', say)
+    expect(leanByLabel(at).get('aa111')!.stage).toBe('statement')
   })
-  it('앱이 받지 않은 라이브러리로 검사했으면 문제로 적는다', async () => {
-    put('lean/.lake/packages/lib/A.olean', 'x')
+  it('저장소의 .lake에 심은 것은 쓰지 않고 지우지도 않는다. 지은 것은 사본에 남아 다시 쓴다', async () => {
+    put('lean/.lake/build/Forged.olean', 'x')
+    tool(`test ! -e lean/.lake/build/Forged.olean || exit 7; echo x >> lean/.lake/count; ${reports({ version: 1, items: [item] })}`)
+    approve(); await run(); await run()
+    expect(status().last!.error).toBeUndefined()
+    expect(fs.readFileSync(path.join(work(), 'lean/.lake/count'), 'utf8')).toBe('x\nx\n')
+    expect(fs.existsSync(path.join(at.repo, 'lean/.lake/build/Forged.olean'))).toBe(true)
+  })
+  it('지운 Lean 파일은 사본에서도 빠지고, 사본의 .lake가 링크로 바뀌어 있으면 따라가지 않는다', async () => {
+    put('lean/Old.lean', 'x'); approve(); await run()
+    fs.rmSync(path.join(at.repo, 'lean/Old.lean'))
+    const lake = path.join(work(), 'lean/.lake'), outside = path.join(tmp, `outside-${n}`)
+    fs.mkdirSync(outside); fs.rmSync(lake, { recursive: true }); fs.symlinkSync(outside, lake)
+    tool(`echo x > lean/.lake/built; ${reports({ version: 1, items: [item] })}`); approve(); await run()
+    expect(status().last!.error).toBeUndefined()
+    expect(fs.existsSync(path.join(work(), 'lean/Old.lean'))).toBe(false)
+    expect(fs.readdirSync(outside)).toEqual([])
+  })
+  it('도는 동안 코드가 바뀌면 결과에 다시 확인이 붙는다', async () => {
+    tool(`sleep 0.4; ${reports({ version: 1, items: [item] })}`); approve()
+    const going = run(); await later(100); put('lean/Demo.lean', 'other'); await going
+    expect(leanByLabel(at).get('aa111')).toMatchObject({ stage: 'proved', stale: true })
+  })
+  it('도구가 바뀌면 다시 검사할 때까지 앞의 결과에 다시 확인이 붙는다', async () => {
     approve(); await run()
-    expect(status().result!.problems).toHaveLength(1)
-    await run()
-    expect(status().result!.problems).toEqual([])
+    put('tools/more.sh', 'x')
+    expect(leanByLabel(at).get('aa111')!.stale).toBe(true)
+  })
+  it('결과 폴더가 링크면 밖에 쓰지 않는다', async () => {
+    const outside = path.join(tmp, `result-${n}`)
+    fs.mkdirSync(outside); fs.symlinkSync(outside, path.join(at.repo, 'workbench/verification'))
+    approve(); await run()
+    expect(status().last!.error).toBeTruthy()
+    expect(fs.readdirSync(outside)).toEqual([])
   })
 })
 
@@ -171,22 +198,21 @@ describe('도는 동안', () => {
 })
 
 describe.skipIf(!!boxBlocked() || process.env.SANDBOX_RUNTIME === '1')('격리', () => {
-  it('Lean 폴더의 .lake와 임시 폴더에만 쓰고, 인터넷 · 앱 설정 · 다른 프로그램에게 시키는 길은 막힌다', async () => {
+  it('사본의 .lake와 임시 폴더에만 쓰고, 인터넷 · 앱 설정 · 다른 프로그램에게 시키는 길은 막힌다', async () => {
     fs.mkdirSync(at.configDir, { recursive: true }); fs.writeFileSync(path.join(at.configDir, 'secret'), 'hidden-value')
+    const paths = ['lean/Demo.lean', 'tools/new', path.join(at.repo, 'escaped'), path.join(at.configDir, 'verification/checks.json')]
     tool([
-      'echo ok > lean/.lake/built', 'echo ok > "$TMPDIR/x"',
-      'echo bad > lean/Demo.lean', 'echo bad > .git/hooks/post-commit', 'echo bad > tools/new',
+      'echo ok > lean/.lake/built && cat lean/.lake/built && echo ok > "$TMPDIR/x" && echo lake-ok',
+      ...paths.map((p) => `echo bad 2>&1 > "${p}" && echo escaped-write`),
       `cat "${path.join(at.configDir, 'secret')}"`,
       '/usr/bin/curl -sS -m 3 http://127.0.0.1:9 ; /usr/bin/osascript -e "return 1" && echo apple-event-worked',
       'exit 1',
     ].join('\n'))
     approve(); await run({ box: macBox })
-    expect(fs.readFileSync(path.join(at.repo, 'lean/.lake/built'), 'utf8')).toBe('ok\n')
-    expect(fs.readFileSync(path.join(at.repo, 'lean/Demo.lean'), 'utf8')).not.toContain('bad')
-    expect(fs.existsSync(path.join(at.repo, '.git/hooks/post-commit'))).toBe(false)
-    expect(fs.existsSync(path.join(at.repo, 'tools/new'))).toBe(false)
     const said = status().last!.error!
-    expect(said).not.toContain('hidden-value')
+    expect(said).toContain('lake-ok')
     expect(said).toMatch(/Operation not permitted/)
+    for (const bad of ['escaped-write', 'hidden-value']) expect(said).not.toContain(bad)
+    expect(status().approval).toBe('ok')
   }, 20_000)
 })
