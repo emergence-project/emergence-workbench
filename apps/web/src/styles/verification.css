@@ -33,3 +33,14 @@
 .vf-text { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); overflow-x: auto; }
 .vf-text .ob-md > :first-child { margin-top: 0; }
 .vf-text .ob-md > :last-child { margin-bottom: 0; }
+
+/* 검사 설정 창과 세부정보의 Lean 증명 */
+.vf-check { display: flex; flex-direction: column; gap: var(--sp-3); }
+.vf-check > p { margin: 0; }
+.vf-check > .btn { align-self: flex-start; }
+.vf-code { overflow-wrap: anywhere; }
+.vf-files { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); overflow-wrap: anywhere; }
+.vf-out { margin: var(--sp-1) 0; padding: var(--sp-2) var(--sp-3); max-height: 16em; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); font-family: "SF Mono", Menlo, Consolas, monospace; font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+.vf-lean > div { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.vf-lean > p { margin: var(--sp-1) 0; overflow-wrap: anywhere; }
+.vf-acts { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }

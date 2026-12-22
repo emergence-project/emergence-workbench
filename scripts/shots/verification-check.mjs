@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
@@ -126,6 +127,46 @@ try {
   await pane.locator('[data-ui="주장 승인"]').click()
   await shows(band(0), '승인', '다시 승인한 블록의 띠')
   await eventually(async () => (await compared.count()) === 0, '다시 승인했는데 견준 글이 남았다')
+
+  // 검사 명령 (C5 · C7): 폴더를 만들고 허락하고, 도구를 고치면 다시 묻는다. 결과는 앱이 적은 그대로일 때만 보인다
+  await page.goto(`${R}/verification`)
+  await ui('검사 설정 열기').first().click()
+  await ui('검증 코드 폴더 만들기').click()
+  await ui('검사 명령 허락하기').waitFor()
+  assert.match(await ui('검사 명령의 파일').innerText(), /verification\/tools\/check\.sh/)
+  await page.screenshot({ path: path.join(out, 'check-settings.png') })
+  await ui('검사 명령 허락하기').click()
+  await ui('검사 명령 허락 거두기').waitFor()
+  await fs.appendFile(path.join(repo, 'verification/tools/check.sh'), '\n# changed\n')
+  await page.reload()
+  await ui('검사 설정 열기').first().click()
+  await ui('검사 명령 허락하기').waitFor()
+  assert.match(await ui('검사 명령의 파일').innerText(), /check\.sh 바뀜/)
+  await page.screenshot({ path: path.join(out, 'check-changed.png') })
+  await ui('검사 명령 허락하기').click()
+  await ui('검사 명령 허락 거두기').waitFor()
+  await ui('검사 설정 닫기').click()
+  // 이 검사는 격리 안에서 돌아 명령의 격리를 또 띄우지 못한다: 앱이 적은 결과와 그 봉인을 예제의 설정 폴더에 넣는다 (돌리기는 check.test.ts가 본다)
+  const ledger = path.join(path.dirname(repo), 'config/verification/checks.json')
+  const item = (label, stage, statement, more = {}) => ({ label, name: `Coloring.${label}`, file: 'verification/lean/Verification.lean', line: 1, statement, stage, assumes: [], axioms: [], ...more })
+  const result = `${JSON.stringify({ format: 1, at: '2026-10-09T03:00:00.000Z', print: 'x', code: 'x', report: { version: 1, problems: [], items: [
+    item('b2c3d', 'proved', 'theorem exists_degree_le_five (G : PlanarGraph) :\n  ∃ v : G.V, G.degree v ≤ 5'), item('a1b2c', 'conditional', 'theorem five_colors (h : KempeSwap) (G : PlanarGraph) :\n  G.Colorable 5', { assumes: ['KempeSwap'] })] } })}\n`
+  await fs.mkdir(path.join(repo, 'workbench/verification'), { recursive: true })
+  await fs.writeFile(path.join(repo, 'workbench/verification/lean.json'), result)
+  const kept = JSON.parse(await fs.readFile(ledger, 'utf8'))
+  await fs.writeFile(ledger, JSON.stringify({ ...kept, [rid]: { ...kept[rid], seal: createHash('sha256').update(result).digest('hex') } }))
+  await page.goto(note('small-planar-colorings'))
+  await page.reload()
+  await band(0).click()
+  await shows(ui('Lean 단계'), '조건부', '가정이 남은 Lean 증명')
+  await ui('Lean 문장').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: path.join(out, 'lean.png') })
+  await fs.writeFile(path.join(repo, 'workbench/verification/lean.json'), result.replace('"conditional"', '"proved"'))
+  await page.reload()
+  await band(0).click()
+  await ui('블록 Lean 증명').waitFor()
+  await eventually(async () => /앱이 적은 것과 다릅니다/.test(await ui('블록 Lean 증명').innerText()), '고친 결과 파일을 알리지 않는다')
+  assert.equal(await ui('Lean 단계').count(), 0, '손으로 고친 결과를 보였다')
 
   // 끼워 넣은 블록
   await page.goto(note('inset'))

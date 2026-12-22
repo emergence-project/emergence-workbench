@@ -1,6 +1,6 @@
 // MCP 연결 안내와 모든 도구가 지키는 것 (mcp.ts에서 나눔, 12/4 D1: 파일 줄 한도)
 import { FEEDBACK_INSTRUCTION } from './mcpChats.js'
-import { SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
+import { installedPlugins, type ServerPlugin } from './plugins/index.js'
 import { PROOFREAD_INSTRUCTION } from './mcpRuleDocs.js'
 
 /** 모든 도구가 지키는 것. rules 도구가 맡긴 일 규칙과 함께 돌려준다 (도구 이름·설명은 영어, 2026-10-08) */
@@ -16,7 +16,7 @@ export const SAFETY = [
 /**
  * 연결할 때 에이전트에게 주는 안내: 어떤 일에 어떤 도구를 어떤 순서로 (10/15, 도구마다 설명을 따로 찾지 않게).
  * 도구를 더하거나 바꾸면 여기의 순서도 고친다 (mcp.test.ts가 여기 적은 이름이 모두 실제 도구인지 본다).
- * 설치된 플러그인(설정 › 기능)의 안내 줄이 가운데에 들어간다. INSTRUCTIONS는 모든 플러그인이 설치된 때
+ * 설치된 플러그인(설정 › 기능)의 안내 줄이 가운데에 들어간다. INSTRUCTIONS는 설정을 읽기 전의 기본 설치일 때
  */
 /** chat = 대화가 정해진 연결 (앱 안 대화 id · 중앙 · 앱 밖 입구): 대화마다 세는 플러그인 도구(에이전트 제안의 보고)의 안내는 그때만 */
 /** inApp = 앱 안 대화 (12/4 D1): 받는 지침이 프롬프트 끝에 이미 있어 rules부터 시작하지 않는다 */
@@ -39,4 +39,4 @@ export const instructionsFor = (plugins: readonly ServerPlugin[], outside = fals
   'Find a note: list_notes (status filter). Agent edits waiting for the user: list_edit_reviews.',
   'The user\'s turn (notes to review, task results to judge, agent edits) is for the user; never act on it for them.',
 ].join('\n')
-export const INSTRUCTIONS = instructionsFor(SERVER_PLUGINS)
+export const INSTRUCTIONS = instructionsFor(installedPlugins())

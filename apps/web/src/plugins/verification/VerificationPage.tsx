@@ -1,6 +1,6 @@
 import { BLOCK_KINDS, blockKindName } from '@rw/core'
 import { BLOCK_STATES } from '@rw/core/plugins/verification'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { VerificationBlock, VerificationList } from '../../api/verification'
 import { t } from '../../i18n'
 import { Banner } from '../../parts/Banner'
@@ -13,6 +13,7 @@ import { HeadPick, PageHead } from '../../parts/PageHead'
 import { Tag } from '../../parts/Tag'
 import { firstLine, StateTag } from './blockParts'
 import { changedDay, filterBlocks, findPicked, FIRST_FILTER, FIRST_SORT, sortBlocks, STATE_NAME, type BlockFilter } from './list'
+import { CheckButton } from './CheckSettings'
 import { showBlock, usePicked, useVerification } from './pick'
 
 const COLUMNS: ListColumn<VerificationBlock>[] = [
@@ -31,13 +32,13 @@ const COLUMNS: ListColumn<VerificationBlock>[] = [
 export function VerificationPage({ rid }: { rid: string }) {
   const { data, error, refetch } = useVerification(rid)
   const picked = findPicked(data?.blocks ?? [], usePicked(rid))
-  return <VerificationView data={data} picked={picked} onOpen={(b) => showBlock(rid, b)}
+  return <VerificationView data={data} act={<CheckButton rid={rid} />} picked={picked} onOpen={(b) => showBlock(rid, b)}
     head={error && <Banner danger>{t('목록을 읽지 못했습니다: ', 'Could not read the list: ')}{error.message} <TextButton onClick={() => void refetch()}>{t('다시 읽기', 'Reload')}</TextButton></Banner>} />
 }
 
 const keyOf = (b: VerificationBlock) => `${b.doc}:${b.n}`
 
-export function VerificationView({ data, head, onOpen, first, picked }: { data: VerificationList | undefined; /** 세부정보에 열린 블록 */ picked?: VerificationBlock; head?: React.ReactNode; onOpen(b: VerificationBlock): void; /** 처음 고른 것 (시험용) */ first?: Partial<BlockFilter> }) {
+export function VerificationView({ data, head, act, onOpen, first, picked }: { data: VerificationList | undefined; /** 머리줄 오른쪽 끝의 행동 */ act?: ReactNode; /** 세부정보에 열린 블록 */ picked?: VerificationBlock; head?: React.ReactNode; onOpen(b: VerificationBlock): void; /** 처음 고른 것 (시험용) */ first?: Partial<BlockFilter> }) {
   const [filter, setFilter] = useState<BlockFilter>({ ...FIRST_FILTER, ...first })
   const [sort, setSort] = useState(FIRST_SORT)
   const set = (f: Partial<BlockFilter>) => setFilter((old) => ({ ...old, ...f }))
@@ -68,6 +69,7 @@ export function VerificationView({ data, head, onOpen, first, picked }: { data: 
             <option value="all">{t('모두', 'All')}</option>
             {states.map((s) => <option key={s} value={s}>{STATE_NAME[s]}</option>)}
           </HeadPick>
+          {act}
         </PageHead>
         <div className="scroll vf-scroll">
           {head}

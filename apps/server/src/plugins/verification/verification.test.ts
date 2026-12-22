@@ -9,7 +9,11 @@ import { buildApp } from '../../app.js'
 import { invalidateProjects } from '../../projectReadCache.js'
 import { makeRepo, tmp, useSampleApp } from '../../testkit.js'
 import { Workbench } from '../../workbench.js'
+import { createMcpServer } from '../../mcp.js'
+import { registeredTools } from '../../mcpResearchWrites.js'
+import { verificationPlugin } from './index.js'
 import { blameTimes, verificationList } from './list.js'
+import { CHECK_INSTRUCTIONS } from './mcp.js'
 
 useSampleApp()
 
@@ -192,4 +196,31 @@ describe('승인한 뒤 블록이 바뀌면 다시 확인 (C6)', () => {
     expect(await main()).toBe('approved')
     expect((await marks()).result).toBe('unable')
   })
+})
+
+describe('검사 명령의 API (C5 · C7)', () => {
+  const at = (what = '') => `${R}/verification/check${what}`
+  const post = (what: string, payload: object = {}, agent?: string) => a.inject({ method: 'POST', url: at(what), payload, headers: agent ? { 'x-rw-agent': agent } : {} })
+  it('에이전트는 허락하거나 폴더를 만들지 못하고, 허락 전에는 검사를 시작하지 못한다', async () => {
+    expect((await post('/folder', {}, 'claude-code')).statusCode).toBe(403)
+    const made = await post('/folder')
+    expect(made.statusCode, made.body).toBe(200)
+    const { print } = made.json()
+    for (const what of ['/approve', '/revoke']) expect((await post(what, { print }, 'claude-code')).statusCode).toBe(403)
+    expect((await post('/run', {}, 'claude-code')).statusCode).not.toBe(200)
+    expect((await post('/approve', { print: 'other' })).statusCode).toBe(409)
+    expect((await post('/approve', { print })).json().approval).toBe('ok')
+    expect((await post('/revoke')).json().approval).toBe('none')
+  })
+  it('확장을 끄면 막힌다', async () => {
+    await install(false)
+    expect((await a.inject({ method: 'GET', url: at() })).statusCode).toBe(404)
+    await install(true)
+  })
+})
+
+it('에이전트 안내에 적은 도구는 켰을 때 모두 있고, 허락하는 도구는 없다', () => {
+  const names = registeredTools(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', plugins: [verificationPlugin] })).map((x) => x.name)
+  for (const w of [...CHECK_INSTRUCTIONS.matchAll(/verification_[a-z]+/g)]) expect(names).toContain(w[0])
+  expect(names.filter((x) => x.startsWith('verification_')).sort()).toEqual(['verification_check', 'verification_result'])
 })

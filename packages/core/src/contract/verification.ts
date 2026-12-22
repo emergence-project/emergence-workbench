@@ -4,6 +4,24 @@ import { DocBlock, DocBlockLabelBody } from './docs.js'
 import { TaskStart } from './tasks.js'
 import { BLOCK_STATES } from '../plugins/verification/index.js'
 
+/** Lean 검사 결과의 단계. definition = 증명할 것이 없는 정의. 「증명됨」(proved)은 앱이 돌린 검사의 결과에서만 나온다 */
+export const LEAN_STAGES = ['failed', 'statement', 'conditional', 'proved', 'definition'] as const
+const short = z.string().max(500)
+/** 검사 도구가 이름표마다 적는 한 줄 */
+export const LeanItem = z.object({
+  label: z.string().regex(/^[a-z0-9]{5}$/),
+  /** Lean의 이름과 그 자리 (저장소 기준) */
+  name: short.min(1), file: short.min(1), line: z.number().int().positive().optional(),
+  /** Lean 문장 (증명은 빼고) */
+  statement: z.string().max(20_000),
+  stage: z.enum(LEAN_STAGES),
+  /** 조건부일 때: 아직 증명하지 않은 가정 */
+  assumes: z.array(short).max(100).default([]),
+  axioms: z.array(short).max(100).default([]),
+}).strict()
+/** 검사 도구가 RW_CHECK_OUT에 적는 파일 */
+export const LeanReport = z.object({ version: z.literal(1), items: z.array(LeanItem).max(5000), problems: z.array(z.string().max(2000)).max(500).default([]) }).strict()
+
 export const VerificationBlock = DocBlock.extend({
   state: z.enum(BLOCK_STATES),
   /** 이 블록이 쓰는 다른 블록 (노트의 Uses 줄에 적힌 그대로) */
@@ -16,6 +34,8 @@ export const VerificationBlock = DocBlock.extend({
     /** 그 작업을 닫았다 */
     closed: z.literal(true).optional(),
   }).strict().optional(),
+  /** 이 컴퓨터의 앱이 돌린 Lean 검사의 결과. stale = 그 뒤에 Lean 코드가 바뀜 */
+  lean: LeanItem.omit({ label: true }).extend({ at: z.string(), stale: z.literal(true).optional() }).strict().optional(),
 }).strict()
 /** GET /researches/:rid/verification: 프로젝트의 블록 모두. 목록은 저장하지 않고 노트와 작업에서 만든다 */
 export const VerificationList = z.object({
@@ -32,6 +52,32 @@ export const ApprovedTexts = z.object({
   blocks: z.array(z.object({ label: z.string(), body: z.string().optional() }).strict()),
 }).strict()
 
+/** GET /researches/:rid/verification/check: 검사 명령과 허락, 지금 도는 검사, 마지막 결과 */
+export const CheckStatus = z.object({
+  /** missing = workbench/verification.yaml이 없음, broken = 읽지 못함(error) */
+  config: z.enum(['missing', 'broken', 'ready']), error: z.string().optional(),
+  command: z.array(z.string()).optional(), lean: z.string().optional(),
+  /** 허락에 드는 파일 모두 (저장소 기준) */
+  files: z.array(z.string()).optional(),
+  /** 허락할 것의 지문. 화면이 본 것과 같은 때만 허락을 받는다 */
+  print: z.string().optional(),
+  approval: z.enum(['none', 'changed', 'ok']),
+  /** 허락한 뒤 바뀐 것: 파일 경로나 command */
+  changed: z.array(z.string()).optional(),
+  /** 이 컴퓨터에서 돌릴 수 없는 까닭 */
+  blocked: z.string().optional(),
+  running: z.object({ at: z.string() }).strict().optional(),
+  /** 마지막으로 돌린 것. error가 있으면 결과를 바꾸지 않았다 */
+  last: z.object({ at: z.string(), seconds: z.number(), error: z.string().optional() }).strict().optional(),
+  /** 결과 파일. trusted = 이 컴퓨터의 앱이 적은 그대로다. 아니면 블록에 결과를 보이지 않는다 */
+  result: z.object({ at: z.string(), trusted: z.boolean(), stale: z.boolean(), items: z.number(), problems: z.array(z.string()) }).strict().optional(),
+}).strict()
+/** POST …/check/approve: 사용자만 */
+export const CheckApproveBody = z.object({ print: z.string().min(1) }).strict()
+
+export type LeanItem = z.infer<typeof LeanItem>
+export type LeanReport = z.infer<typeof LeanReport>
+export type CheckStatus = z.infer<typeof CheckStatus>
 export type ApprovedTexts = z.infer<typeof ApprovedTexts>
 export type HandBlockBody = z.input<typeof HandBlockBody>
 export type VerificationBlock = z.infer<typeof VerificationBlock>
