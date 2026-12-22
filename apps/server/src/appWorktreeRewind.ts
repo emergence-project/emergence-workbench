@@ -3,15 +3,17 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { REWOUND } from './appClone.js'
+import { isClone, REWOUND } from './appClone.js'
 import { git, GIT_TIMEOUT } from './git.js'
+import { removeIn } from './gitBox.js'
 import { t } from './i18n.js'
 import type { Snap } from './appWorktree.js'
 import { WorkbenchError } from './workbench.js'
 
 /** 따로 둔 색인 파일로 git을 부른다 (작업 폴더의 색인은 건드리지 않는다) */
 async function withIndex<T>(dir: string, f: (env: Record<string, string>) => Promise<T>): Promise<T> {
-  const idx = path.join(os.tmpdir(), `rw-snap-${crypto.randomBytes(6).toString('hex')}`)
+  // clone이면 제 .git 안에: 격리에 든 git은 작업 폴더에만 쓴다 (gitBox.ts)
+  const idx = path.join(isClone(dir) ? path.join(dir, '.git') : os.tmpdir(), `rw-snap-${crypto.randomBytes(6).toString('hex')}`)
   try { return await f({ GIT_INDEX_FILE: idx }) } finally { fs.rmSync(idx, { force: true }) }
 }
 
@@ -49,11 +51,11 @@ export async function worktreeRestore(dir: string, snap: Snap): Promise<number> 
     await git(dir, ['checkout-index', '-a', '-f'], { env })
   })
   try {
-    for (const f of added) fs.rmSync(path.join(dir, f), { force: true })
+    await removeIn(dir, added)
     await write(snap.tree)
   } catch (e) {
     // 한 파일이라도 쓰지 못하면 되돌리기 전으로 돌려놓는다 (반만 바뀐 채 두지 않게)
-    for (const f of await names('--diff-filter=D')) try { fs.rmSync(path.join(dir, f), { force: true }) } catch { /* 쓰지 못한 자리 */ }
+    for (const f of await names('--diff-filter=D')) await removeIn(dir, [f]).catch(() => undefined) // 쓰지 못한 자리
     await write(now.tree).catch(() => undefined)
     throw e
   }

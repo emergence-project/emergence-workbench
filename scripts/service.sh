@@ -128,7 +128,12 @@ PLIST
         rm -f "$BOX"
         loaded && { launchctl kickstart -k "$DOMAIN/$LABEL"; wait_up; }
         say "격리를 껐습니다" "Isolation is off" ;;
-      status) [ -e "$BOX" ] && say "켜짐" "On" || say "꺼짐" "Off" ;;
+      status)
+        # 도는 앱이 열쇠를 요구하는지도 묻는다: 파일만 있고 앱이 다시 켜지지 않았을 수 있다
+        CODE="$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' "${URL%/}/api/researches" || true)"
+        if [ ! -e "$BOX" ]; then say "꺼짐" "Off"
+        elif [ "$CODE" = 401 ]; then say "켜짐" "On"
+        else say "스위치는 켰지만 도는 앱에는 아직 들지 않았습니다. 앱을 다시 켜세요 (service.sh restart)" "The switch is on, but the running app does not have it yet. Restart the app (service.sh restart)"; fi ;;
       *) say "사용법: service.sh box on|off|status" "Usage: service.sh box on|off|status"; exit 1 ;;
     esac ;;
   where)

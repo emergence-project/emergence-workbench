@@ -10,6 +10,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { isInside } from './fsutil.js'
 import { git, GIT_TIMEOUT } from './git.js'
+import { moveIn } from './gitBox.js'
 
 const exec = promisify(execFile)
 /** 깔 때 읽는 파일: 잠금 파일 · 꾸러미 목록 · pnpm 설정 */
@@ -52,8 +53,8 @@ export async function syncClone(root: string, dir: string, install: Install = pn
       // 링크로 바꿔 놓은 폴더면 작업 폴더 밖에 쓰게 된다
       if (!fs.existsSync(at) || !isInside(fs.realpathSync(dir), fs.realpathSync(at))) continue
       const to = path.join(at, 'node_modules')
-      if (fs.lstatSync(to, { throwIfNoEntry: false })) fs.renameSync(to, path.join(stage, d, 'old_modules'))
-      fs.renameSync(path.join(stage, d, 'node_modules'), to)
+      if (fs.lstatSync(to, { throwIfNoEntry: false })) await moveIn(dir, stage, to, path.join(stage, d, 'old_modules'))
+      await moveIn(dir, stage, path.join(stage, d, 'node_modules'), to)
     }
   } finally { fs.rmSync(stage, { recursive: true, force: true }) }
   return { base, installed: true, changed }

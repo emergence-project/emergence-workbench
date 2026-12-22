@@ -10,7 +10,7 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
   /** 앱 고치기 대화: 바뀐 것을 커밋해 올리고 PR을 연다 (에이전트의 app_submit. 허락 판정은 judge가 이미 했다) */
   async appSubmit(id: string, b: AppSubmitBody): Promise<AppSubmitted> {
     const { c, w } = this.appOf(id)
-    const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: b.body })
+    const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: b.body, ...((c.agent ?? 'claude-code') !== 'claude-code' && { unboxed: true }) })
     c.pr = { number: pr.number, url: pr.url }; c.ci = 'pending'; newPrRound(c)
     this.touch(c)
     return pr

@@ -25,6 +25,7 @@ import { gitUsable, setAppIdentity, setFallbackIdentity } from './git.js'
 import { serveStatic } from './static.js'
 import { ensureServerKey, writeServerInfo } from './appKey.js'
 import { appBoxAsked, freshKeyForBox, setAppBox } from './appBox.js'
+import { useGitBox } from './gitBox.js'
 import { BUSY_RESTART_GAP_MS } from './restartHold.js'
 import { appPush } from './appPush.js'
 import { exitWithParent } from './parentLink.js'
@@ -294,6 +295,7 @@ if (boxed && freshKeyForBox(configDir)) console.log('앱 고치기 대화의 격
 const serverKey = windowKey ?? (keepKey ? ensureServerKey(configDir) : undefined)
 const keyMode = keepKey ? { required: boxed || process.env.RW_KEY_REQUIRED === '1', keep: true } : undefined
 setAppBox(boxed)
+useGitBox(boxed ? configDir : undefined)
 // 열쇠는 이 서버만 쥔다 (11/27 보안 검토): 이 서버가 띄우는 git · 에이전트 · 터미널이 물려받지 않게 환경에서 뺀다. 앱 안 에이전트의 MCP는 열쇠를 따로 받고,
 // 바깥 MCP 입구(pnpm mcp)는 포트도 없으면 server.json(이 사용자만 읽음)에서 포트와 열쇠를 함께 찾는다 (appKey.ts serverTarget)
 if (process.env.RW_KEY) { delete process.env.RW_KEY; delete process.env.RW_PORT }
