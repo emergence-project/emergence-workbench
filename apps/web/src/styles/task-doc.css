@@ -17,6 +17,12 @@
 .td-sec h3 { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); }
 .td-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .td-next { margin: 0; }
+.td-line > .td-grow { flex: 1 1 24em; }
+/* 노트에 반영 (ClaimToNote.tsx, 명세 109): 카드의 사실 줄 아래에 서는 묻는 줄 · 단추 · 창. 노트와 절 이름은 길어 고르기 칸을 넓힌다 */
+.td-put, .td-put .kcard-body { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.td-put { margin-top: var(--sp-2); }
+.td-put p { margin: 0; }
+.td-put .mini-select { max-width: 260px; }
 .td-old { margin-bottom: var(--sp-3); }
 .td-zone { display: flex; flex-direction: column; gap: var(--sp-2); }
 .td-zone p { margin: 0; }

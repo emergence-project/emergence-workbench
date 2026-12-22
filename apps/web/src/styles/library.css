@@ -60,6 +60,8 @@
 .nb[data-color="green"] > .nb-head { background: linear-gradient(var(--paint-green), var(--paint-green)), var(--bg); }
 .nb[data-color="blue"] > .nb-head { background: linear-gradient(var(--paint-blue), var(--paint-blue)), var(--bg); }
 .nb[data-color="pink"] > .nb-head { background: linear-gradient(var(--paint-pink), var(--paint-pink)), var(--bg); }
+.claim-link { color: var(--text-3); text-decoration: none; }
+a.claim-link:hover { color: var(--text); text-decoration: underline; }
 .ob-link { color: var(--text); border-bottom: 1px dotted currentColor; cursor: default; }
 .ob-embed { color: var(--text-3); font-size: .9em; }
 /* 글 가운데 그림도 칸 폭을 넘지 않게 */

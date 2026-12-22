@@ -79,6 +79,7 @@ import { registerOutputs } from './routes/outputs.js'
 import { registerTasks } from './routes/tasks.js'
 import { registerChanges } from './routes/changes.js'
 import { registerAgentEdits } from './routes/agentEdits.js'
+import { registerClaimNotes } from './routes/claimNotes.js'
 import { registerAgentFileCommits } from './routes/agentFileCommits.js'
 import { registerAgentMockups } from './routes/agentMockups.js'
 import { registerAgentChats } from './routes/agentChats.js'
@@ -522,6 +523,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerTasks(app, ctx)
   registerChanges(app, ctx)
   registerAgentEdits(app, ctx)
+  registerClaimNotes(app, ctx)
   registerAgentMockups(app, path.join(opts.configDir, 'agent-worktrees'))
   // 앱 고치기 · 피드백 맡기기는 관리자 앱(피드백을 직접 받는 앱)에서만: 바깥 앱(중계로 보내거나 개인 저장소가 없는 앱)은 앱 저장소가 있어도 끈다 (11/13, 12/12)
   // 다른 앱 (11/20): 이 컴퓨터의 설정(other-apps.yaml, 12/8)에 적은 앱도 앱 고치기 대화로 고친다 (appWorktree.ts otherApps). 켤 때 한 번 본다

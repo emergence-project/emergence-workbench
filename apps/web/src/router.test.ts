@@ -39,6 +39,7 @@ const ROUTES: Route[] = [
   { page: 'concept', rid: 'alpha', id: 'graph-coloring' },
   { page: 'concept', rid: 'alpha', id: 'graph-coloring', section: 'Proof of 4/5 #2' },
   { page: 'concept', rid: 'alpha', id: 'c#sharp', section: 'Use' },
+  { page: 'task', rid: 'alpha', task: '2026-12-22-fit', claim: 'C-05' },
   { page: 'library', topic: 'modular-flow', section: '정의 ?' },
   { page: 'paper', rid: 'alpha', id: 'ex2023' },
   { page: 'overview', rid: 'alpha' },

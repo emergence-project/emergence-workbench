@@ -103,7 +103,8 @@ export type Route =
   | { page: 'file'; rid: string; path: string }
   | { page: 'part'; rid: string; file: string }
   | { page: 'topic'; rid: string; tid: string }
-  | { page: 'task'; rid: string; task: string }
+  /** claim: 노트의 출처 링크로 열 때 내려갈 주장 (명세 109, 주소 끝의 #C-05) */
+  | { page: 'task'; rid: string; task: string; claim?: string }
 
 /** 설정 › 에이전트의 하위 쪽 (12/1 사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」, 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눔. 12/4 D1 받는 지침을 더함, 12/5 공통 규칙을 이 아래로) */
 export const AGENT_SUBS = ['accounts', 'conversation', 'permissions', 'tools', 'guides', 'rules'] as const
@@ -163,7 +164,7 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'f' && parts[3]) return { page: 'file', rid: parts[1], path: parts[3] }
     if (parts[2] === 'w' && parts[3]) return { page: 'part', rid: parts[1], file: parts[3] }
     if (parts[2] === 't' && parts[3]) return { page: 'topic', rid: parts[1], tid: parts[3] }
-    if (parts[2] === 'k' && parts[3]) return { page: 'task', rid: parts[1], task: parts[3] }
+    if (parts[2] === 'k' && parts[3]) { const [task, claim] = withSection(raw[3]!); return { page: 'task', rid: parts[1], task, ...(claim && { claim }) } }
     if (parts[2] === 'c' && parts[3]) { const [id, section] = withSection(raw[3]!); return { page: 'concept', rid: parts[1], id, ...(section && { section }) } }
     if (parts[2] === 'p' && parts[3]) return { page: 'paper', rid: parts[1], id: parts[3] }
     return { page: 'overview', rid: parts[1], anchor }
@@ -307,7 +308,7 @@ export function href(r: Route): string {
     case 'file': return `#/r/${e(r.rid)}/f/${e(r.path)}`
     case 'part': return `#/r/${e(r.rid)}/w/${e(r.file)}`
     case 'topic': return `#/r/${e(r.rid)}/t/${e(r.tid)}`
-    case 'task': return `#/r/${e(r.rid)}/k/${e(r.task)}`
+    case 'task': return `#/r/${e(r.rid)}/k/${e(r.task)}${r.claim ? `#${e(r.claim)}` : ''}`
   }
 }
 

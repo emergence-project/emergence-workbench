@@ -1,5 +1,6 @@
 // ---------- 맡긴 일 (작업 탭, 10/7): workbench/tasks/*.md, 서버 tasks.ts. 형식은 docs/agent-delegated-work.md ----------
 import type { FileLastChange } from '@rw/core/contract/history'
+import type { ClaimLinkStates, ClaimNotes, NotePut, NoteSections, PutAgainBody, PutInNoteBody } from '@rw/core/contract/claimNotes'
 import { enc, json, req, send } from './http'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/tasks.ts). 타입만 가져와 번들에 zod가 들어가지 않는다
@@ -41,6 +42,12 @@ export function tasksApi(rid: string) {
     handOver: (id: string, body: HandOverBody) => req(`${one(id)}/hand-over`, send('POST', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
     /** 주장으로 남기기 (C7): 대화의 답에서 고른 문장을 그 대화의 작업에 */
     keepClaim: (body: KeepClaimBody) => req(`/api/researches/${enc(rid)}/claims-from-chat`, send('POST', body)).then((r) => json<ClaimKept>(r)),
+    /** 노트에 반영 (명세 109): 이 작업의 주장이 든 노트 · 넣기 · 다시 반영, 노트의 절과 출처 링크의 상태 */
+    notes: (id: string) => req(`${one(id)}/notes`).then((r) => json<ClaimNotes>(r)).then((r) => r.notes),
+    toNote: (id: string, body: PutInNoteBody) => req(`${one(id)}/to-note`, send('POST', body)).then((r) => json<NotePut>(r)),
+    toNoteAgain: (id: string, body: PutAgainBody) => req(`${one(id)}/to-note-again`, send('POST', body)).then((r) => json<NotePut>(r)),
+    noteSections: (file: string) => req(`/api/researches/${enc(rid)}/note-sections?file=${enc(file)}`).then((r) => json<NoteSections>(r)),
+    noteClaims: (file: string) => req(`/api/researches/${enc(rid)}/note-claims?file=${enc(file)}`).then((r) => json<ClaimLinkStates>(r)).then((r) => r.links),
     close: (id: string, body: CloseBody) => req(`${one(id)}/close`, send('POST', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
     reopen: (id: string) => req(`${one(id)}/reopen`, send('POST', {})).then((r) => json<TaskOne>(r)).then((r) => r.task),
   }

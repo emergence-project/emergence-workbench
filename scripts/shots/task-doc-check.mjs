@@ -145,6 +145,41 @@ await caseOf('recheck-approve', ids.recheck, async (page) => {
   await page.locator('[data-ui="작업 상태"]').getByText('완료').waitFor()
 })
 
+// 승인한 주장을 노트에 넣고, 노트의 출처 링크로 돌아오고, 되돌린다 (명세 109). 앞에서 두 주장이 승인됐다
+await caseOf('to-note', ids.recheck, async (page, ui) => {
+  const noteOf = async () => (await (await fetch(`${R}/notes`)).json()).notes.find((n) => n.format === 'md' && !n.locked)
+  const note = await noteOf(), file = path.join(repo, note.file), before = await fs.readFile(file, 'utf8')
+  if ((await claimOf(ids.recheck, 'C-01')).history?.length !== 1) {
+    // 이 검사만 따로 돌릴 때: C-01을 다시 승인한다
+    const m = await (await fetch(`${R}/tasks/${ids.recheck}/marks`)).json()
+    await post(`${R}/tasks/${ids.recheck}/claims/C-01/verdict`, { verdict: 'approve', seen: m.claims.find((c) => c.id === 'C-01').seen })
+    await page.reload()
+  }
+  await card(page, 'C-01').locator('[data-ui="노트에 반영"]:enabled').click()
+  const box = ui('노트에 반영 창')
+  await box.getByLabel('노트', { exact: true }).selectOption(note.file)
+  await box.getByRole('button', { name: '취소' }).click()
+  assert.equal(await fs.readFile(file, 'utf8'), before, '취소했는데 노트가 바뀌었다')
+  await ui('모두 노트에 반영').click()
+  await box.getByLabel('노트', { exact: true }).selectOption(note.file)
+  await box.getByRole('button', { name: '넣기' }).click()
+  await box.waitFor({ state: 'detached' })
+  await card(page, 'C-02').locator('[data-ui="노트에 반영됨"]').getByText('수정 검토 중').waitFor()
+  assert.equal(((await fs.readFile(file, 'utf8')).match(/#claim=C-0[12]&mark=[0-9a-f]{64}/g) ?? []).length, 2)
+  // 같은 버전은 다시 넣지 않는다
+  await ui('모두 노트에 반영').click()
+  await box.getByLabel('노트', { exact: true }).selectOption(note.file)
+  await box.getByText('C-02 이미 넣음 (같은 버전)').waitFor()
+  assert(await box.getByRole('button', { name: '넣기' }).isDisabled())
+  await box.getByRole('button', { name: '넣은 자리 열기 ›' }).last().click()
+  await page.locator('a.claim-link', { hasText: 'C-02' }).first().click()
+  await ui('작업 문서').waitFor()
+  assert(page.url().endsWith('#C-02'), page.url())
+  // 노트에서 링크를 지우면 표시도 사라진다 (따로 저장한 것이 없다)
+  await fs.writeFile(file, before)
+  await ui('노트에 반영됨').first().waitFor({ state: 'detached' })
+})
+
 await caseOf('run-chip', ids.judge, async (page, ui) => {
   await card(page, 'C-01').locator('[data-ui="실행 칩"]').nth(1).click()
   await page.locator('[data-ui="실행 자세히"][data-ui-item="R2"]').getByText('에이전트가 보고함').waitFor()

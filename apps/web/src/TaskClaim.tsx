@@ -55,9 +55,13 @@ export interface ClaimCardProps {
   onRun(id: string): void
   onClaim(id: string): void
   onProcess(): void
+  /** 노트에 반영 (명세 109, ClaimToNote.tsx): 사실 줄 · 카드 본문의 끝 · 「출처 링크 복사」. 작업 문서만 준다 */
+  noteRow?: ReactNode
+  noteFoot?: ReactNode
+  onCopyLink?: (() => void) | undefined
 }
 
-export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery, resultAt, agent, closed, canJudge, onVerdict, onRun, onClaim, onProcess }: ClaimCardProps) {
+export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery, resultAt, agent, closed, canJudge, onVerdict, onRun, onClaim, onProcess, noteRow, noteFoot, onCopyLink }: ClaimCardProps) {
   const key = `${taskId}/${c.id}`
   const [opinion, setOpinion] = useState<string | null>(() => opinions.get(key) ?? null)
   const [busy, setBusy] = useState(false)
@@ -96,6 +100,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
             { label: t('멈춤으로 두기', 'Pause'), onClick: () => void withReason('pause', t(`주장 ${c.id} 멈춤으로 두기`, `Pause claim ${c.id}`), t('멈춤으로 두기', 'Pause')) },
             { label: t('폐기', 'Drop'), dot: 'stopped', onClick: () => void withReason('discard', t(`주장 ${c.id} 폐기`, `Drop claim ${c.id}`), t('폐기', 'Drop')) },
             { label: t('이유 적고 승인', 'Approve with a reason'), onClick: () => void withReason('approve', t(`주장 ${c.id} 승인`, `Approve claim ${c.id}`), t('승인', 'Approve')) },
+            ...(onCopyLink ? [{ label: t('출처 링크 복사', 'Copy source link'), onClick: onCopyLink }] : []),
           ]} />}
         </CardActions>}
       </>}
@@ -127,11 +132,13 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
             : s === 'sending' ? t('· 저장했습니다. 의견을 모아 맡은 대화에 보내는 중입니다.', '· Saved. Comments are being gathered and sent to the conversation.')
               : delivery === 'no-chat' ? t('· 저장만 하고 전달하지 못했습니다(받을 대화 없음).', '· Saved but not delivered (no conversation to receive it).') : delivery === 'stopped' ? t('· 저장만 했습니다(맡은 대화를 멈춰 둠).', '· Saved but not sent (you stopped the conversation).') : t('· 저장만 하고 전달하지 못했습니다.', '· Saved but not delivered.')}</span>
         </Row>}
+        {noteRow}
         {c.verdict === 'approve' && <MarkRow marks={marks} />}
         {c.history.length > 0 && <Row name={t('이력', 'History')}>
           <EvidenceList data-ui="판정 이력">{c.history.map((h, i) => <EvidenceRow key={i} className="muted">{`${shortStamp(h.at)} ${VERDICT_NAME[h.verdict]}${h.reason ? `: ${h.reason}` : ''} → ${shortStamp(h.endedAt)} ${ENDED_BY[h.by]}`}</EvidenceRow>)}</EvidenceList>
         </Row>}
       </ClaimPeek>
+      {noteFoot}
       {canJudge && opinion !== null && <div className="ns-opinion" data-ui="주장 의견 칸">
         <ComposeBox value={opinion} onChange={write} focus placeholder={t('무엇을 고쳐 다시 해 올지 적기', 'What should be done again, and how')} send={{ onSend: () => void send(), disabled: busy || wait || !opinion.trim() }} />
       </div>}

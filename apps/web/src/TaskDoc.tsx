@@ -18,7 +18,8 @@ import { AgentTag } from './parts/NameTag'
 import { SecHead } from './parts/PageHead'
 import { Tag } from './parts/Tag'
 import { qk } from './queries'
-import { go } from './router'
+import { go, parseRoute, ROUTE_AGAIN } from './router'
+import { useClaimToNote } from './ClaimToNote'
 import { ClaimCard, ClaimStateTag } from './TaskClaim'
 import { HandOverDialog, NextStart } from './TaskStart'
 import { useApplyTask, useTaskMarks, useTaskRuns, useZone, type Zone } from './taskDocData'
@@ -54,6 +55,19 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const s = v2.sections
   const topic = t.topic ? topics.find((x) => x.id === t.topic)?.title ?? t.topic : null
 
+  // 노트의 출처 링크로 왔으면(주소 끝의 #C-05) 그 주장으로. 같은 주소를 다시 눌러도 간다 (명세 109)
+  useEffect(() => {
+    const toClaim = () => {
+      const r = parseRoute(location.hash)
+      const id = r.page === 'task' && r.task === t.id ? r.claim : undefined
+      if (id) requestAnimationFrame(() => scroller.current?.querySelector(`[data-claim="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' }))
+    }
+    toClaim()
+    window.addEventListener('hashchange', toClaim)
+    window.addEventListener(ROUTE_AGAIN, toClaim)
+    return () => { window.removeEventListener('hashchange', toClaim); window.removeEventListener(ROUTE_AGAIN, toClaim) }
+  }, [t.id])
+  const toNote = useClaimToNote({ rid, task: t, v2, marks, canWrite: canWrite && !v2.closed })
   const { failed, verdict } = useVerdict(rid, t.id, onSaved)
   /** 못 보낸 의견을 다시 보낸다. 서버가 보내지 못했으면 보냈다고 하지 않는다 */
   const resend = async () => {
@@ -144,7 +158,8 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
               {runs.error && <p className="error-text">{tr(`실행 기록을 읽지 못해 근거의 사실을 보이지 못합니다: ${runs.error.message}`, `The run log could not be read, so run facts are missing: ${runs.error.message}`)}</p>}
               {v2.claims.map((c) => <ClaimCard key={c.id} taskId={t.id} claim={c} marks={marks?.claims.find((m) => m.id === c.id)} marksFailed={!!marksError} runs={runs.data} delivery={delivery} resultAt={t.resultAt} agent={t.agent}
                 closed={!!closed} canJudge={canWrite && !closed} onVerdict={verdict}
-                onRun={showRun} onClaim={showClaim} onProcess={() => to('[data-ui="과정"]')} />)}
+                onRun={showRun} onClaim={showClaim} onProcess={() => to('[data-ui="과정"]')} noteRow={toNote.row(c)} noteFoot={toNote.foot(c)} onCopyLink={toNote.copy(c)} />)}
+              {toNote.all}
               {!v2.claims.length && (t.resultAt
                 ? <Card data-ui="끝낼 조건 확인"><Line end={canWrite && !closed && (endConfirmed(t, v2) ? <Tag><span className="g solved" aria-hidden />{tr('확인함', 'Confirmed')}</Tag>
                   : <Button sm disabled={busy} onClick={() => void act(() => api.endConfirm(t.id, v2.reportHash), tr('끝낼 조건을 확인했습니다', 'End condition confirmed'))}>{tr('끝낼 조건 확인', 'Confirm the end condition')}</Button>)}>

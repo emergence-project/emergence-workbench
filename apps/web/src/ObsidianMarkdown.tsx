@@ -1,7 +1,7 @@
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import MarkdownIt from 'markdown-it'
-import { blockEmbeds, blockHead, blockKindName, blockMarkdown, blockRefNote, expandBlockEmbeds, stripBlockMeta, type PlacedBlock } from '@rw/core'
+import { blockEmbeds, blockHead, claimRefOf, type ClaimRef, blockKindName, blockMarkdown, blockRefNote, expandBlockEmbeds, stripBlockMeta, type PlacedBlock } from '@rw/core'
 import { useMemo, useRef } from 'react'
 import { useRecordPaint } from './recordPaint'
 import { useFigureZoom } from './figureZoom'
@@ -40,6 +40,10 @@ export interface RenderOptions {
   block?(ref: string): PlacedBlock | null | undefined
   /** 있는 작업물의 이름 (연구노트). 주면 글 속 작업물 경로를 이름 칩으로 그린다 (outputMention.ts) */
   output?(id: string): string | undefined
+  /** 출처 링크 (명세 109)를 누르면 갈 주소. 없으면 링크의 글만 보인다 */
+  claimHref?(ref: ClaimRef): string
+  /** 출처 링크 뒤에 붙일 주의 태그의 글. 없으면 붙이지 않는다 */
+  claimCaution?(ref: ClaimRef): string | undefined
 }
 
 /** Pandoc 꼴 인용: [@a], [@a; @b], [see @a, p. 3]. 뒤에 (가 오면 링크라서 아님 */
@@ -117,6 +121,7 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
   drawImages(tokens, opts, (s) => { for (let i = 0; i < 3; i++) s = s.replace(/\u0001(\d+)\u0001/g, (_, n: string) => plains[Number(n)] ?? ''); return s })
   foldProofs(tokens, (s) => s.replace(/\u0001(\d+)\u0001/g, (_, n: string) => slots[Number(n)] ?? ''))
   drawBlocks(tokens)
+  drawClaims(tokens, opts)
   let html = md.renderer.render(tokens, md.options, {})
   // 콜아웃: <blockquote><p>[!type] 제목<br> …  또는  <blockquote><p>[!type] 제목</p>
   html = html.replace(/<blockquote>\s*<p>\[!(\w+)\]([+-]?)[ \t]*([^<\n]*)(<br>\n?|<\/p>)/g, (_, type: string, _fold: string, title: string, end: string) =>
@@ -170,6 +175,25 @@ function drawImages(tokens: Token[], { image, picture }: Pick<RenderOptions, 'im
       continue
     }
     for (const kid of kids) if (kid.type === 'image') Object.assign(kid, { content: draw(kid).html, type: 'html_inline', tag: '', children: null })
+  }
+}
+
+/** 출처 링크 (명세 109): 노트에 적힌 상대 경로는 화면의 주소가 아니라서 그 작업의 그 주장으로 가는 주소로 바꾸고, 주장의 지금 상태가 다르면 주의 태그를 붙인다 */
+function drawClaims(tokens: Token[], { claimHref, claimCaution }: Pick<RenderOptions, 'claimHref' | 'claimCaution'>): void {
+  for (const { type, children } of tokens) {
+    if (type !== 'inline' || !children) continue
+    let ref: ClaimRef | undefined
+    for (const kid of children) {
+      const html = (content: string) => Object.assign(kid, { type: 'html_inline', tag: '', content })
+      if (kid.type === 'link_open') {
+        ref = claimRefOf(String(kid.attrGet('href') ?? ''))
+        if (ref) html(claimHref ? `<a class="claim-link" href="${esc(claimHref(ref))}">` : '<span class="claim-link">')
+      } else if (kid.type === 'link_close' && ref) {
+        const caution = claimCaution?.(ref)
+        html(`${claimHref ? '</a>' : '</span>'}${caution ? ` <span class="tag caution">${esc(caution)}</span>` : ''}`)
+        ref = undefined
+      }
+    }
   }
 }
 
