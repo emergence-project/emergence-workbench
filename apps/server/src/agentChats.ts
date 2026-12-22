@@ -14,7 +14,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { APP_RID, startModel } from '@rw/core/contract/agentChats'
-import type { AskAnswer, Attach, Chat, ChatItem, ChatMode, ChatRow, ChatSettings, ImageIn, NewChatBody } from '@rw/core/contract/agentChats'
+import type { AskAnswer, Attach, Chat, ChatItem, ChatMode, ChatRow, ChatSettings, ImageIn, NewChatBody, Todo } from '@rw/core/contract/agentChats'
 export { appEnv } from './appWorktree.js'
 import { autoCustom, autoOf, convKindOf, heavySentence, heavyTyped } from '@rw/core'
 import { startOf } from './agentStartTrust.js'
@@ -101,6 +101,8 @@ export class AgentChats extends AgentChatsResume {
     // /usage는 앱이 직접 받는다 (11/30): Claude Code가 낸 결과는 대화에 보이지 않아(local_command_output) 에이전트에게 보내지 않는다
     if (prompt === undefined && USAGE_COMMAND.test(m.text.trim()) && this.deps.accounts?.claude) return this.usage(id)
     const c = this.must(id), s = this.sessions.get(id)
+    // 보관한 대화에 보내면 보관에서 꺼낸다: 꺼내지 않으면 답을 기다려도 「내 차례」 · 알림에 보이지 않는다 (12/22)
+    if (c.archived) c.archived = false
     // 쉬던 대화의 새 차례: 계정 규칙을 다시 맞춘다 (대화 종류별 계정이 그사이 바뀌었으면 아래 keyOf가 달라져 에이전트를 다시 연다, 12/1)
     if (this.settled(c)) { this.fitAccount(c); this.fitTrust(c) } // 시작 권한도 같은 때 (좁아졌으면 낮춤: write · mode가 바뀌면 keyOf가 달라져 다시 연다)
     // 가지 않은 시안 카드의 답(멈춤으로 거둔 것 등)은 이 지시와 함께 꼭 한 번 (열어 둔 에이전트로 가는 길도, agentMockupAsk.ts). 명령은 앞에 붙이지 않고 따로 새 말로
@@ -278,6 +280,8 @@ export class AgentChats extends AgentChatsResume {
     c.points = Object.fromEntries(Object.entries(c.points ?? {}).filter(([k]) => left.has(k)))
     c.pending = []
     c.claims = []
+    // 할 일도 그때의 것으로 (12/22): 남은 대화의 마지막 할 일, 없으면 비움
+    c.todos = c.items.reduce<Todo[]>((last, x) => (x.kind === 'todos' ? x.todos : last), [])
     c.changed = [...new Set(c.items.flatMap((x) => (x.kind === 'edit' ? [x.file] : [])))]
     c.sessionId = pt.session
     c.resumeAt = pt.session ? pt.resumeAt : undefined
@@ -404,7 +408,6 @@ export class AgentChats extends AgentChatsResume {
       this.write(s)
       return wireOf(s)
     }
-    if (c.archived) { c.archived = false }
     c.recordSent = o.count
     c.recordTurn = true
     return o.reply ? this.send(c.id, { text: o.reply.shown }, o.reply.prompt) : this.send(c.id, { text: o.shown }, o.first)

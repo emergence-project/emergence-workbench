@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, type AskAnswer, type Chat, type ChatItem, type ChatMode } from './api'
 import { useCmdEnter } from './cmdEnter'
+import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
 import { qk } from './queries'
 import { errorOf } from './AgentChatParts'
@@ -18,9 +19,9 @@ interface Choice { label: string; ui: string; run(): void; /** 왼쪽 자리: �
  * 번호 키는 그대로: 1 · 2 · 3이 choices 순서, 마지막이 할 말(say). 번호는 단추 툴팁에.
  * 할 말을 고르면 단추 줄 위에 할 말 칸이 열린다
  */
-export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { label: string; placeholder: string; send(note: string): void }; busy: boolean }) {
-  const [saying, setSaying] = useState(false)
-  const [note, setNote] = useState('')
+export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { label: string; placeholder: string; send(note: string): void; /** 적던 말을 둘 이름 (askScope): 다른 화면을 보고 와도 남는다 */ keep: string }; busy: boolean }) {
+  const [note, setNote] = useKept(say?.keep ?? 'ask', 'note', '')
+  const [saying, setSaying] = useState(!!note)
   const group = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // 입력 중이 아니면 단추 줄에 초점 (번호 키로 바로 답한다). 단추 하나에 두면 그 툴팁이 늘 떠 있어 줄 자체에 둔다
@@ -60,12 +61,15 @@ export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { lab
   )
 }
 
+/** 답할 카드에 고르거나 적던 답을 둘 이름 (keptEdit.ts, 12/22): 다른 대화 · 화면을 보고 와도 남고, 답하면 지운다 */
+export const askScope = (chat: string, ask: string) => `ask:${chat}:${ask}`
+
 export function useAnswer(chat: Chat, id: string, onError: (m: string) => void) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const answer = async (a: AskAnswer, more?: { note?: string; mode?: ChatMode; choice?: number; typed?: string; answers?: Record<string, string> }) => {
     setBusy(true)
-    try { client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.answer(chat.id, id, a, more)) } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
+    try { client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.answer(chat.id, id, a, more)); forgetKept(askScope(chat.id, id)) } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
   }
   return { busy, answer }
 }
