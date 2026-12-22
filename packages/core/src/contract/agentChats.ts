@@ -12,10 +12,14 @@ import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto,
 
 /** 붙여 넣은 그림 (base64, 한 장 5MB까지). name은 파일 이름으로 보낸 지시의 칩에 보인다 */
 export const ImageIn = z.object({ type: z.enum(IMAGE_TYPES), data: z.string().max(7_000_000), name: z.string().max(200).optional() }).strict()
+/** 한 번에 보내는 글의 길이 한도. 입력란이 보내기 전에 같은 값으로 알린다 */
+export const CHAT_TEXT_MAX = 20000
+/** 한 번에 붙이는 그림 수 */
+export const CHAT_IMAGES_MAX = 4
 const message = {
-  text: z.string().trim().min(1).max(20000),
+  text: z.string().trim().min(1).max(CHAT_TEXT_MAX),
   attach: z.array(Attach).max(20).optional(),
-  images: z.array(ImageIn).max(4).optional(),
+  images: z.array(ImageIn).max(CHAT_IMAGES_MAX).optional(),
   /** 보낸 기기의 지금 화면 한 줄 (앱 화면 · 프로젝트 · 노트나 파일 · 주소). 서버는 대화마다 마지막 것과 다를 때만 지시에 붙인다 */
   view: z.string().trim().max(400).optional(),
 }

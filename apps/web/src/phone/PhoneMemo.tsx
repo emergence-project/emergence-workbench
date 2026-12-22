@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
 import { flash } from '../flash'
@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { Icon } from '../icons'
 import { qk } from '../queries'
 import type { Route } from '../router'
+import { draftMap } from '../unsent'
 import { recordWrites } from '../useRecordActions'
 import { Sheet } from './Sheet'
 import { ListArea } from '../parts/ListArea'
@@ -59,13 +60,18 @@ export const memoProjects = <R extends { id: string; available: boolean; state: 
 export const memoProject = (projects: { id: string }[], picked?: string): string | undefined =>
   (projects.some((r) => r.id === picked) ? picked : projects[0]?.id)
 
+/** 적던 메모: 시트를 닫아도 남고, 다시 열면 적던 프로젝트 · 종류 그대로 이어 쓴다. 저장하면 지운다 (12/22) */
+const unsentMemo = draftMap<{ rid?: string; kind: Kind; text: string }>()
+
 function MemoSheet({ start, onClose }: { start?: string; onClose(): void }) {
   const projects = memoProjects(useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches ?? [], start)
-  const [picked, setPicked] = useState(start)
+  const [kept] = useState(() => unsentMemo.get('memo'))
+  const [picked, setPicked] = useState(kept ? kept.rid : start)
   const rid = memoProject(projects, picked)
   const project = projects.find((r) => r.id === rid)
-  const [kind, setKind] = useState<Kind>('메모')
-  const [text, setText] = useState('')
+  const [kind, setKind] = useState<Kind>(kept?.kind ?? '메모')
+  const [text, setText] = useState(kept?.text ?? '')
+  useEffect(() => { if (text) unsentMemo.set('memo', { rid, kind, text }); else unsentMemo.delete('memo') }, [rid, kind, text])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const save = async () => {
@@ -74,6 +80,7 @@ function MemoSheet({ start, onClose }: { start?: string; onClose(): void }) {
     try {
       await recordWrites(project.id).add('project', { kind, text: text.trim(), title: project.title })
       flash(t(`${kind} 저장됨 — 기록 · ${project.title}`, `${KIND_NAME[kind]()} saved to records · ${project.title}`))
+      unsentMemo.delete('memo')
       onClose()
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }

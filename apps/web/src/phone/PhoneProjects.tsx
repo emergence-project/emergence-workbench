@@ -5,11 +5,12 @@ import { api, commentsApi, notesApi, tasksApi, type NoteRow, type ResearchListIt
 import { Card, CardTitle } from '../parts/Card'
 import { CardDescription } from '../parts/cardParts'
 import { projectColor } from '../format'
-import { t } from '../i18n'
+import { plural, t } from '../i18n'
 import { Icon } from '../icons'
 import { noteKindLabel } from '../noteKinds'
 import { useProjectIssues } from '../projectIssues'
 import { qk } from '../queries'
+import { recordTitleLabel } from '../recordLabels'
 import { RecordList } from '../RecordList'
 import { recordRoute } from '../recordsPanelHelpers'
 import { go, type Route } from '../router'
@@ -88,7 +89,7 @@ function ProjectList({ projects, empty }: { projects: ResearchListItem[]; empty:
     const ns = notesOf(r.id)
     return <OpenCard key={r.id} ui="폰 프로젝트 카드" strip={projectColor(r.id, r.color)} onOpen={() => go({ page: 'projects', project: r.id })}
       top={<><CardTitle>{r.title}</CardTitle>{turn > 0 && <span className="rail-count ph-turn-n" aria-label={t(`내 차례 ${turn}`, `${turn} for you`)}>{turn}</span>}</>}
-      bottom={ns.length > 0 && <><span>{t(`노트 ${ns.length}`, `${ns.length} notes`)}</span><StatusCounts notes={ns} /></>} />
+      bottom={ns.length > 0 && <><span>{t(`노트 ${ns.length}`, plural(ns.length, 'note'))}</span><StatusCounts notes={ns} /></>} />
   }
   return <>
     <h1 className="sr-only">{t('프로젝트', 'Projects')}</h1>
@@ -139,7 +140,7 @@ function Topics({ rid }: { rid: string }) {
   const loose = notes.filter((n) => !n.topics.length)
   const row = (id: string, title: string, sub: string | undefined, ns: NoteRow[], done?: boolean) => (
     <OpenCard key={id} ui="폰 주제" onOpen={() => go({ page: 'projects', project: rid, tid: id })} top={<CardTitle>{title}</CardTitle>} desc={sub}
-      bottom={<><span>{t(`노트 ${ns.length}`, `${ns.length} notes`)}</span>{done && <span>{t('끝냄', 'Done')}</span>}<StatusCounts notes={ns} /></>} />
+      bottom={<><span>{t(`노트 ${ns.length}`, plural(ns.length, 'note'))}</span>{done && <span>{t('끝냄', 'Done')}</span>}<StatusCounts notes={ns} /></>} />
   )
   const list = topics.data ?? []
   return <div className="ph-list">
@@ -173,7 +174,7 @@ function Records({ rid }: { rid: string }) {
   return <div className="ph-records">
     {files.map((f) => (
       <section key={f.target} className="ph-group" data-ui="폰 기록 묶음">
-        <h2>{f.target === 'project' ? t('이 프로젝트', 'This project') : f.title}</h2>
+        <h2>{f.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(f.title)}</h2>
         <RecordList rid={rid} file={f} filter="전체" work onGo={() => { const r = recordRoute(rid, f, () => undefined); if (r) go(r) }} />
       </section>
     ))}
