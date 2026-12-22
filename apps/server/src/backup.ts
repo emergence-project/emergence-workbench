@@ -10,6 +10,7 @@ import { git as gitAt, gitBuffer, gitRun, GIT_TIMEOUT } from './git.js'
 import { HERE, t } from './i18n.js'
 import type { ProjectProfile } from './registry.js'
 import { writeDevice, type DeviceRecord } from './devices.js'
+import { resetCopy } from './backupCopy.js'
 import { SERVER_FILE } from './deviceServer.js'
 import { withRepoLock } from './repoLock.js'
 
@@ -184,7 +185,7 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
     await git(opts.dir, ['fetch', '--quiet', 'origin'])
     remoteRef = await git(opts.dir, ['rev-parse', '--verify', '--quiet', 'origin/main']).catch(() => null)
     baseRef = await git(opts.dir, ['rev-parse', '--verify', '--quiet', SYNCED]).catch(() => null)
-    if (remoteRef) await git(opts.dir, ['checkout', '--quiet', '-B', 'main', 'origin/main'])
+    if (remoteRef) await resetCopy(opts.dir, remoteRef)
     else await git(opts.dir, ['checkout', '--quiet', '-B', 'main']).catch(() => undefined)
   } catch (e) {
     return fail(t(`백업 저장소(${opts.remote})를 받지 못했습니다: ${firstLine(e)}`, `Could not pull the backup repository (${opts.remote}): ${firstLine(e)}`))
