@@ -1,6 +1,6 @@
 import { autocompletion, type Completion, type CompletionContext, type CompletionResult, snippet, startCompletion } from '@codemirror/autocomplete'
 import type { EditorView } from '@codemirror/view'
-import { CONCEPT_TEMPLATE_SNIPPET, wikiLinkInner } from '@rw/core'
+import { BLOCK_KINDS, blockKindName, CONCEPT_TEMPLATE_SNIPPET, wikiLinkInner } from '@rw/core'
 import { conceptsApi } from './api'
 import { slashQuery } from './conceptLiveParse'
 import { t } from './i18n'
@@ -21,6 +21,8 @@ const COMMANDS: Command[] = [
   { label: t('참고', 'Remarks'), detail: '## Remarks', tpl: '## Remarks\n\n${}' },
   { label: t('제목', 'Heading'), detail: t('## 제목', '## Heading'), tpl: '## ${}' },
   { label: t('작은 제목', 'Subheading'), detail: t('### 제목', '### Heading'), tpl: '### ${}' },
+  // 노트 블록 (명세 123). 종류의 이름은 어느 화면 언어에서나 영어다
+  ...BLOCK_KINDS.map((k) => ({ label: blockKindName(k), detail: `> [!${k}]`, tpl: `> [!${k}] \${${t('제목', 'title')}}\n> \${}` })),
   { label: t('수식 블록', 'Display math'), detail: '$$ … $$', tpl: '$$\n${}\n$$' },
   { label: t('줄 안 수식', 'Inline math'), detail: '$ … $', tpl: '$${}$' },
   { label: t('개념 링크', 'Concept link'), detail: t('[[이름]]', '[[name]]'), tpl: '[[${}]]', then: 'link' },

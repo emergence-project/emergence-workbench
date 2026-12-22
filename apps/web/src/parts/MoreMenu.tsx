@@ -60,7 +60,7 @@ const popMark = (it: MoreItem) => it.radio
   : <span className={`pop-menu-box${it.checked ? ' on' : ''}`} aria-hidden>{it.checked ? Icon.check : null}</span>
 
 /** 메뉴의 한 줄 */
-function row(it: MoreItem, close: () => void, pop: boolean): ReactNode {
+export function row(it: MoreItem, close: () => void, pop: boolean): ReactNode {
   if (it.select) return <SelectRow key={it.label} it={{ ...it, select: it.select }} />
   const role = it.radio ? 'menuitemradio' : it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'
   if (it.heading) return <Fragment key={it.id ?? it.label}><div className={`pop-menu-title${it.divider ? ' divided' : ''}`}>{it.heading}</div>{row({ ...it, heading: undefined, divider: false }, close, pop)}</Fragment>

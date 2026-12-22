@@ -230,6 +230,7 @@ export function NoteSyntaxTable() {
     ['$…$, $$…$$', t('수식 (KaTeX). 기호는 workbench/macros.tex', 'Math (KaTeX). Symbols in workbench/macros.tex')],
     ['\\label{…} · \\ref{…} · \\eqref{…}', t('번호와 참조. 읽기 화면과 PDF에 같은 번호', 'Numbering and references. Same numbers in the reading view and the PDF')],
     [t('![캡션 \\label{…}](파일)', '![caption \\label{…}](file)'), t('그림 문단. 노트 폴더에 없는 이름이면 그림 라이브러리의 그림', 'A figure paragraph. A name not in the note folder means a figure from the figure library')],
+    [t('> [!theorem] 제목', '> [!theorem] title'), t('블록. theorem · lemma · proposition · corollary · definition. PDF에서는 그 이름의 환경', 'A block: theorem, lemma, proposition, corollary or definition. In the PDF, the environment of that name')],
     [t('[[개념]]', '[[concept]]'), t('개념노트 링크', 'Concept note link')],
     [t('[@키]', '[@key]'), t('인용 (references.bib). PDF에서는 \\cite', 'Citation (references.bib). \\cite in the PDF')],
     ['^[…]', t('각주', 'Footnote')],

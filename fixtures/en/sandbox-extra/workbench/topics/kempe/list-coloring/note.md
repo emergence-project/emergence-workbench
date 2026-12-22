@@ -28,3 +28,19 @@ $$
 ## What remains
 
 - How much of the [[Planar graph]] condition list coloring needs
+
+## Example blocks
+
+> [!definition] List assignment
+> Let $G$ be a graph. A list assignment $L$ gives each vertex $v$ of $G$ a finite set $L(v)$ of colors.
+> #list-coloring
+<!-- rw-claim: k7m2q -->
+
+> [!theorem|yellow] Colorings from lists of size five
+> Let $G$ be a finite planar graph and let $L$ be a list assignment with $|L(v)| \ge 5$ for every vertex $v$. Then there is a coloring $c$ of $G$ such that
+> $$
+> c(v) \in L(v), \qquad c(u) \ne c(v) \ \text{for every edge } uv .
+> $$
+> Uses: [[#^k7m2q]]
+> #list-coloring #planar-graph
+<!-- rw-claim: x3f9a -->

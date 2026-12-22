@@ -1,3 +1,4 @@
+import { BlockMenus, type EditBlocks } from './BlockMenu'
 import { useEffect, useMemo, useRef } from 'react'
 import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
@@ -9,7 +10,13 @@ import { useFigureZoom } from './figureZoom'
  * 연구노트·보조 노트 읽기 화면: 개념노트처럼 그리고, 식·그림·절·표 번호와 \\ref·\\eqref, 각주, 그림(PDF도)을 더한다.
  * asset: 노트 폴더 안의 그림 주소 (없으면 파일 이름만 보인다)
  */
-export function NoteMarkdown({ text, options, asset, title }: { text: string; options: RenderOptions; asset?(name: string): string; title?: string }) {
+export function NoteMarkdown({ text, options, asset, title, onBlock, blockLabels = true }: {
+  text: string; options: RenderOptions; asset?(name: string): string; title?: string
+  /** 주면 블록의 띠에 ⋯ 메뉴를 둔다 (명세 123). 받은 고침을 노트의 글에 해서 저장한다 */
+  onBlock?: EditBlocks
+  /** 이 노트의 블록에 이름표를 새로 붙여도 되는지 */
+  blockLabels?: boolean
+}) {
   const html = useMemo(() => renderNote(text, options, asset, title), [text, options, asset, title])
   const ref = useRef<HTMLDivElement>(null)
   const openMark = useRecordPaint(ref, html)
@@ -52,5 +59,6 @@ export function NoteMarkdown({ text, options, asset, title }: { text: string; op
       else zoom.onClick(event.target)
     }} onKeyDown={(event) => { openMark(event) }} dangerouslySetInnerHTML={{ __html: html }} />
     {zoom.gallery}
+    {onBlock && <BlockMenus root={ref} html={html} text={text} edit={onBlock} canLabel={blockLabels} />}
   </>
 }

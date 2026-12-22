@@ -146,6 +146,7 @@ try {
   let debate = ''
   // 여러 기기로 쓰기 (12/2): 예제는 옛 설치처럼 켜져 있고, 이름이 -solo로 끝나는 화면만 끈 채(새 설치의 혼자 쓰기) 찍는다
   let soloNow = false
+  let wasBlocks = false
   for (const [name, hash, ui, click] of SCREENS) {
     current = name
     // 앞 화면이 되돌리지 못하고 끝났으면 여기서 되돌린다
@@ -184,6 +185,9 @@ try {
     if (hash.includes('{doc:') && !taskDocs) {
       try { taskDocs = await seedTaskDocs(base, rid, researches[0].path) } catch (e) { problems.push(`${name}: 예제 작업 문서를 만들지 못함 (${e.message})`); taskDocs = {} }
     }
+    // 노트 블록 (명세 123): 메뉴 · 고치는 중이 같은 노트의 뒤 화면에 남지 않게, 앞뒤로 새로 연다
+    if (name.startsWith('note-blocks') || wasBlocks) await page.goto('about:blank')
+    wasBlocks = name.startsWith('note-blocks')
     if (/^task-doc/.test(name)) {
       if (name === 'task-doc-judge') await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
       await page.goto('about:blank')
@@ -796,6 +800,14 @@ try {
         return [...lines]
       })
       if (left.length) hangul.push(`${name}:\n    ${left.join('\n    ')}`)
+    }
+    if (/^note-blocks/.test(name)) {
+      // 편집기는 보이는 줄만 그리므로 굴리는 칸을 끝까지 내린다
+      await page.locator(name === 'note-blocks-edit' ? '.md-note-editing .cm-content' : '[data-ui="노트 본문"] .nb').filter({ visible: true }).last().evaluate((el) => {
+        for (let box = el.parentElement; box; box = box.parentElement) if (/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box.scrollTop = box.scrollHeight
+      })
+      await page.locator('.nb').filter({ visible: true }).last().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 블록이 보이지 않음`))
+      await page.waitForTimeout(300)
     }
     if (name === 'home-calendar') {
       await page.locator('[data-ui="구글 일정"]').first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 구글 일정이 보이지 않음`))

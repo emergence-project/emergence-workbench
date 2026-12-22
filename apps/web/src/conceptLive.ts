@@ -1,3 +1,4 @@
+import { parseNoteBlocks } from '@rw/core'
 import { ensureSyntaxTree, HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language'
 import { type EditorState, Facet, type Range, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
@@ -5,7 +6,7 @@ import { tags } from '@lezer/highlight'
 import katex from 'katex'
 import { findCites, findMath, findWikiLinks } from './conceptLiveParse'
 import { notePreview as prepareNotePreview } from './notePreview'
-import { CITE, type RenderOptions } from './ObsidianMarkdown'
+import { CITE, renderObsidian, type RenderOptions } from './ObsidianMarkdown'
 import { findOutputMentions, outputChipHtml } from './outputMention'
 import { noteInline, noteRenderOptions, renderNoteFigure, renderNoteFootnote } from './noteRender'
 
@@ -64,6 +65,29 @@ class LabelWidget extends WidgetType {
   ignoreEvent() { return false }
 }
 
+/** 글의 블록마다 읽기 화면과 같은 그림. 번호 · 참조 · 각주는 문서 전체에서 센 것을 쓴다 */
+export function blockPreviews(state: EditorState, preview?: ReturnType<typeof prepareNotePreview>, options?: RenderOptions): { from: number; to: number; html: string }[] {
+  const text = state.doc.toString()
+  const note = state.facet(notePreviewFacet)
+  const opts = options ?? { macros: state.facet(macrosFacet) }
+  return parseNoteBlocks(text).map((b, n) => {
+    const edits = preview ? [
+      ...preview.math.map((m) => ({ ...m, s: m.block ? `$$${m.tex}$$` : `$${m.tex}$` })),
+      ...preview.comments.map((c) => ({ ...c, s: '' })), ...preview.labels.map((l) => ({ ...l, s: '' })),
+      ...preview.references.map((r) => ({ ...r, s: r.label })),
+      ...preview.footnotes.map((f) => ({ ...f, s: `\u0003N${f.n - 1}\u0003` })),
+      ...preview.figures.map((f, i) => ({ ...f, s: `\u0003F${i}\u0003` })),
+    ].filter((e) => e.from >= b.from && e.to <= b.to).sort((x, y) => x.from - y.from || y.to - x.to) : []
+    let src = '', at = b.from
+    for (const e of edits) if (e.from >= at) { src += text.slice(at, e.from) + e.s; at = e.to }
+    const html = renderObsidian(src + text.slice(at, b.to), opts)
+      .replace(/\u0003F(\d+)\u0003/g, (_, k: string) => renderNoteFigure(preview!.figures[Number(k)]!, opts, note?.asset, true))
+      .replace(/\u0003N(\d+)\u0003/g, (_, k: string) => renderNoteFootnote(preview!.footnotes.find((f) => f.n - 1 === Number(k))!.content, Number(k), opts))
+      .replace(' data-n="0"', ` data-n="${n}"`)
+    return { from: b.from, to: b.to, html: `<div class="ob-md">${html}</div>` }
+  })
+}
+
 const hide = Decoration.replace({})
 const listIndent = Decoration.mark({ class: 'cm-list-indent' })
 const quoteLine = Decoration.line({ class: 'cm-quote' })
@@ -88,7 +112,9 @@ function build(state: EditorState): DecorationSet {
   const inMath = (p: number) => math.some((m) => p >= m.from && p < m.to)
 
   const out: Range<Decoration>[] = []
-  const spans = [...(preview?.comments ?? []), ...(preview?.footnotes ?? []), ...(preview?.figures ?? [])]
+  // 블록은 커서가 안에 없을 때 통째로 그린다. 그 안의 수식 · 그림은 블록 그림이 맡는다
+  const cards = blockPreviews(state, preview, options).filter((b) => !touches(b.from, b.to))
+  const spans = [...cards, ...(preview?.comments ?? []), ...(preview?.footnotes ?? []), ...(preview?.figures ?? [])]
   // 큰 위젯 안의 각주·그림·주석은 그 위젯이 그린다. 겹친 replacement를 만들지 않는다.
   const covered = spans.filter((r) => !spans.some((outer) => outer !== r && outer.from <= r.from && outer.to >= r.to)
     && !(preview?.comments.includes(r) && math.some((m) => m.from <= r.from && m.to >= r.to)))
@@ -97,6 +123,7 @@ function build(state: EditorState): DecorationSet {
     const block = lineOf(span.from).from === span.from && lineOf(span.to).to === span.to
     out.push((html ? Decoration.replace({ widget: new HtmlWidget(html, block), block }) : hide).range(span.from, span.to))
   }
+  for (const b of cards) if (covered.includes(b)) replace(b, b.html)
   if (preview && options) {
     for (const c of preview.comments) if (covered.includes(c)) replace(c, '')
     for (const f of preview.figures) if (covered.includes(f)) replace(f, renderNoteFigure(f, options, note?.asset, true))
