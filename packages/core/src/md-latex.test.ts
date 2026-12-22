@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { inlineToLatex, markdownToLatex, stripMdFrontMatter, tableCells } from './md-latex.js'
+import { inlineToLatex, latexTitle, markdownToLatex, stripMdFrontMatter, tableCells } from './md-latex.js'
+
+describe('latexTitle', () => {
+  it('노트 이름의 수식은 두고 특수 문자는 글자로 보이게 한다', () => {
+    expect(latexTitle('Bound  on $x^2$ & 100% of A_1')).toBe('Bound on $x^2$ \\& 100\\% of A\\_1')
+    expect(latexTitle('$\\mathbb{Z}_2$: C#')).toBe('$\\mathbb{Z}_2$: C\\#')
+  })
+  it('수식이 아니거나 컴파일을 깨는 $는 글자로 둔다', () => {
+    expect(latexTitle('from $5 to $10')).toBe('from \\$5 to \\$10')
+    expect(latexTitle('$a{b$ x')).toBe('\\$a\\{b\\$ x')
+    expect(latexTitle('$a%b$')).toBe('\\$a\\%b\\$')
+    expect(latexTitle('one $')).toBe('one \\$')
+  })
+})
 
 describe('markdownToLatex', () => {
   it('머리말을 빼고 제목·문단·수식을 바꾼다', () => {

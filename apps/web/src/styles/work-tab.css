@@ -81,6 +81,8 @@
 .tk-props { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px var(--sp-4); margin: var(--sp-1) 0 var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); font-size: var(--fs-sm); }
 .tk-props dt { color: var(--text-3); }
 .tk-props dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* 맡긴 글의 줄바꿈을 그대로 보인다 */
+.tk-task { white-space: pre-line; }
 .tk-props .g { margin: 0 2px 0 0; }
 .tk-props .mono { font-size: var(--fs-xs); }
 .tk-pass { font-weight: var(--fw-strong); }
