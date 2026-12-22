@@ -80,6 +80,16 @@ describe('합치기와 커밋 안 한 글', () => {
     expect(leftovers(mine)).toEqual(CLEAN)
   })
 
+  it('GitHub가 폴더를 파일로 바꿀 때 그 폴더 안의 무시하는 파일을 지우지 않는다', async () => {
+    const { mine, old, read } = diverged('aside-dir', { 'data/x.md': null, data: '이제 파일\n' }, { ...FILES, 'data/x.md': 'x\n' })
+    // 하위 폴더에 숨어 있어도 본다
+    fs.mkdirSync(path.join(mine, 'data/sub'))
+    fs.writeFileSync(path.join(mine, 'data/sub/ignored.txt'), '계산 결과\n')
+    await expect(mergeDiverged(mine)).rejects.toThrow('그대로 두었습니다')
+    expect(read('data/sub/ignored.txt')).toBe('계산 결과\n')
+    expect([g(mine, 'rev-parse', 'HEAD'), read('data/x.md')]).toEqual([old, 'x\n'])
+  })
+
   it('합치는 사이에 다른 곳에서 커밋하면 그 커밋을 버리지 않고 멈추고, 다시 누르면 함께 올라간다', async () => {
     const { mine, old, read } = diverged('aside-commit')
     const ran = during(mine, `git symbolic-ref -q HEAD >/dev/null && [ ! -e c.md ] && printf '터미널 커밋\\n' > c.md && git add c.md && git commit -qm Terminal -- c.md`)

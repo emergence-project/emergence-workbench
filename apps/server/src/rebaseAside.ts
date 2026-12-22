@@ -40,7 +40,10 @@ export async function rebaseAside(root: string, upstream: string, keepOld?: stri
     // read-tree는 고친 파일 · 새 파일은 덮지 않지만 무시하는(.gitignore) 파일은 덮는다: 그것만 여기서 본다
     const inWay = [...new Set((await changed(old, next, '--diff-filter=A')).flatMap((f) => occupant(root, f) ?? []))]
     const ignored = inWay.length ? list(await gitAt(root, ['check-ignore', '-z', '--stdin'], { input: inWay.join('\0') + '\0' }).catch(() => '')) : []
-    if (ignored.length) throw new Error(t(`받을 파일과 이름이 같은 파일이 있습니다: ${ignored.slice(0, 5).join(', ')}`, `Files with the same name are in the way: ${ignored.slice(0, 5).join(', ')}`))
+    // 폴더가 파일로 바뀌면 그 안의 무시하는 파일까지 지운다: 폴더는 안을 본다
+    const dirs = inWay.filter((p) => fs.lstatSync(path.join(root, p), { throwIfNoEntry: false })?.isDirectory())
+    if (dirs.length) ignored.push(...list(await git('ls-files', '--others', '--ignored', '--exclude-standard', '-z', '--', ...dirs.map((p) => `:(top,literal,icase)${p}`))))
+    if (ignored.length) throw new Error(t(`받을 파일의 자리에 git이 무시하는 파일이 있습니다: ${ignored.slice(0, 5).join(', ')}`, `Files that git ignores are in the way: ${ignored.slice(0, 5).join(', ')}`))
     await git('read-tree', '-m', '-u', old, next)
   })
 }
