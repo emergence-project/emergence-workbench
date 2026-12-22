@@ -54,11 +54,11 @@ const SKILL_TEXT = ['name', 'description', 'when_to_use', 'argument-hint'], SKIL
  */
 export function safeSkill(text: string, id: string): string {
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
-  let head: Record<string, unknown> = {}
-  try { const v: unknown = m ? YAML.parse(m[1]!) : {}; if (v && typeof v === 'object') head = v as Record<string, unknown> } catch { /* 깨진 머리말은 싣지 않는다 */ }
+  let head = new Map<string, unknown>()
+  try { const v: unknown = m ? YAML.parse(m[1]!) : {}; if (v && typeof v === 'object') head = new Map(Object.entries(v)) } catch { /* 깨진 머리말은 싣지 않는다 */ }
   const keep: Record<string, string | boolean> = { name: id }
-  for (const k of SKILL_TEXT) { const v = head[k]; if (typeof v === 'string' && v.trim()) keep[k] = v.replace(/\s+/g, ' ').trim() }
-  for (const k of SKILL_FLAG) { const v = head[k]; if (typeof v === 'boolean') keep[k] = v }
+  for (const k of SKILL_TEXT) { const v = head.get(k); if (typeof v === 'string' && v.trim()) keep[k] = v.replace(/\s+/g, ' ').trim() }
+  for (const k of SKILL_FLAG) { const v = head.get(k); if (typeof v === 'boolean') keep[k] = v }
   // JSON 글은 YAML로도 같은 글이다: 값 안의 줄바꿈 · ---가 머리말을 끝내지 못한다
   return `---\n${Object.entries(keep).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('\n')}\n---\n${m ? text.slice(m[0].length).replace(/^\r?\n/, '') : text}`
 }
