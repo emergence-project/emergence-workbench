@@ -108,7 +108,7 @@ updated: 2026-12-22
 - [ ] **91 동기화 폴더(iCloud Drive · Dropbox · Syncthing)를 라이브러리로 쓴다 (12/12).** [명세 91](.agents/specs/91-sync-folder-library.md). GitHub 계정 없이 여러 컴퓨터에서 같은 라이브러리를 쓴다. 먼저 맥 시험(PR 1)과 86-8 경로 검사(PR 2)를 한다.
 - [ ] **92 작업물 라이브러리에서 작업물 · 그림을 고치고 tikz로 간단한 그림을 그린다 (12/12, 공개 전).** [명세](.agents/specs/92-output-edit-draw.md). PR 넷으로 나눴다. [자세히](.agents/notes/2026-12-22-todo-details.md#92)
 - [ ] **93 쌓인 앱 기록 · 캐시를 한 화면에서 정리한다 (12/13, v0.4.0 공개 뒤).** [명세 93](.agents/specs/93-tidy-app-records.md). 정할 것 다섯은 12/13에 사용자가 골랐고, 명세도 12/13에 승인했다. PR 셋(정리 대상 세기와 앱 휴지통 → 정리 화면과 종 → 문서), #1251 뒤.
-- [ ] **58 앱 고치기 대화에 OS 격리를 넣는다 (12/12, 할 일 43에서 나눔).** 명세 초안: `.agents/specs/58-app-chat-sandbox.md` (12/22, 승인 전). 먼저 정할 것: worktree를 clone으로 바꿀지, 화면 그림과 이 컴퓨터 접속(루프백) 차단, HEAD가 움직인 뒤 되돌리기(`.agents/notes/2026-12-11-verdict-design-review.md` 3 · 4절).
+- [ ] **58 앱 고치기 대화에 OS 격리를 넣는다 (12/12, 할 일 43에서 나눔).** 명세: `.agents/specs/58-app-chat-sandbox.md` (12/22 승인). PR 넷을 차례대로 만든다: 화면 그림 → 앱 열쇠 → 대화마다 clone → 격리 켜기.
 - [ ] **82 명령 판정에 남은 것 (12/12, 명세 57에서 나눔).** 첫째 줄은 #1208로 끝났다. 남은 것: `chat-readonly.ts`가 `constructor` 같은 이름에서 멈추는 것과 겹친 명령의 판정 시간. [자세히](.agents/notes/2026-12-22-todo-details.md#82)
 - [ ] **53 앱에서 받는 지침을 보고 고친다 (옛 할 일 7에서 나눔).** 받는 글 보기 · `AGENTS.md` 연필 고치기 · 공통 규칙 세 부분의 탭. 「할 일」을 둘 곳도 이때 정한다.
 - [ ] **17 결정 양식을 소개에 들인다 (12/4).** 남은 것은 자세히에 있다. [자세히](.agents/notes/2026-12-22-todo-details.md#17)
