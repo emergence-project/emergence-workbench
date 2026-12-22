@@ -9,6 +9,7 @@ import { findInPage, readLinks, readOutline, type FindHit, type OutlineItem, typ
 import { PdfFind, PdfToc } from './PdfNavPanels'
 import { publishToc, showSideToc, useSideShown } from './noteScreen'
 import { obj, store } from './store'
+import { stepZoom, ZOOM_MAX, ZOOM_MIN, ZOOMS } from './viewZoom'
 import { type Annotation, textAt, mergeLines, type PdfNote, NO_NOTES, NoteLayer, measureContext, TextLayer, serverReason } from './pdfLayers'
 import { Empty } from './parts/Empty'
 import { Button, IconButton } from './parts/Button'
@@ -53,7 +54,6 @@ interface Props {
 interface RenderedPage { page: number; widthPt: number; heightPt: number }
 
 const NO_TEXT: TextPiece[] = []
-const ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
 const TOC_KEY = 'rw-pdf-toc'
 const PLACE_KEY = 'rw-pdf-place'
 /** 쪽으로 옮길 때 쪽 위에 남기는 틈 (px). 머리줄은 PDF 칸 위의 한 줄이라 가리지 않는다 (11/30, 전에는 떠 있던 막대 높이까지 56) */
@@ -387,11 +387,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
 
   if (!url) return <div className="pdf-area" data-ui="PDF" ref={wrap}><Empty center className="pdf-empty">{t('아직 컴파일하지 않았습니다. ', 'Not compiled yet. Press ')}<kbd>⌘↵</kbd>{t('로 컴파일하세요.', ' to compile.')}</Empty></div>
 
-  const zoomStep = (dir: 1 | -1) => {
-    const i = ZOOMS.findIndex((z) => z >= zoom - 1e-6)
-    const next = dir > 0 ? ZOOMS.find((z) => z > zoom + 1e-6) : [...ZOOMS].reverse().find((z) => z < zoom - 1e-6)
-    setZoom(next ?? ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i))]!)
-  }
+  const zoomStep = (dir: 1 | -1) => setZoom(stepZoom(zoom, dir))
   const goPage = (n: number) => { const p = Math.max(1, Math.min(pages.length, n)); setCurrent(p); scrollToPage(p) }
 
   return (
@@ -419,9 +415,9 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
           {tools && <span className="tb-sep pdf-tools-sep" />}
           {tools?.({ page: current, sel, clearSel })}
           <span className="tb-sep pdf-tools-sep" />
-          <IconButton className="pdf-zoom-step" data-ui="축소" title={t('축소', 'Zoom out')} aria-label={t('축소', 'Zoom out')} disabled={zoom <= ZOOMS[0]!} onClick={() => zoomStep(-1)}>{Icon.minus}</IconButton>
+          <IconButton className="pdf-zoom-step" data-ui="축소" title={t('축소', 'Zoom out')} aria-label={t('축소', 'Zoom out')} disabled={zoom <= ZOOM_MIN} onClick={() => zoomStep(-1)}>{Icon.minus}</IconButton>
           <button className="zoom-pct" data-ui="폭에 맞춤" title={t('폭에 맞춤', 'Fit width')} onClick={() => setZoom(1)}>{Math.round(scale * 100)}%</button>
-          <IconButton className="pdf-zoom-step" data-ui="확대" title={t('확대', 'Zoom in')} aria-label={t('확대', 'Zoom in')} disabled={zoom >= ZOOMS.at(-1)!} onClick={() => zoomStep(1)}>{Icon.plus}</IconButton>
+          <IconButton className="pdf-zoom-step" data-ui="확대" title={t('확대', 'Zoom in')} aria-label={t('확대', 'Zoom in')} disabled={zoom >= ZOOM_MAX} onClick={() => zoomStep(1)}>{Icon.plus}</IconButton>
         </div>
       </PaneHead>
       {overlay}

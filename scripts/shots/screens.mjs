@@ -463,6 +463,8 @@ export const DEFAULT_SCREENS = [
   ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', '선택 삭제'],
   // 작업물 탭 (12/22): 표 한 장을 가운데 탭으로. 머리줄 · 붙은 머리 행 · 줄 수 (예제 파일은 fixtures/sandbox-extra/workbench/outputs)
   ['output-tab', '#/r/{rid}/outputs/2026-11-28-planar-graphs', '작업물 표'],
+  // 알약 막대의 댓글 (명세 122): 웹 쪽은 켜면 바로 댓글 칸이 열린다
+  ['output-comment', '#/r/{rid}/outputs/2026-12-02-recolor-mockup', '댓글 칸', '[data-ui="작업물 탭"] [data-ui="댓글"]'],
   // 오른쪽 칸을 연 채로 남으므로 배치를 비우는 dark-topic 바로 앞에 둔다
   ['task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   ['dark-task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],

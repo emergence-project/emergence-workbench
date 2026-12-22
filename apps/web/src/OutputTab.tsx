@@ -1,17 +1,22 @@
 // 작업물 탭 (12/22 사용자 「중앙탭을 보이는 것은 사이드바 및 작업을 같이 하고 싶은 것」): 작업물 하나를 노트처럼 가운데 탭에서 전부 본다.
 // 머리줄 하나(이름 · 상태 · 판 · 할 일)와 본문(OutputBody.tsx). 판 · 근거는 오른쪽 정보 칸(OutputInfo.tsx)
+import { useState } from 'react'
 import { useOutputs, STATE_LABEL, STATE_TIP, whenLong } from './outputsView'
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
-import { OutputBody, viewOf } from './OutputBody'
+import { OutputBody, READ_MAX, viewOf } from './OutputBody'
 import type { OutputRow } from './api'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { go } from './router'
+import { useOutputCommentTo } from './outputComments'
+import { CommentBox, useViewComments } from './ViewComments'
+import { stepZoom, ZOOM_MAX, ZOOM_MIN } from './viewZoom'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { CardTurn } from './parts/Card'
 import { Empty, EmptyBox } from './parts/Empty'
 import { MoreMenu } from './parts/MoreMenu'
 import { PaneHead } from './parts/PageHead'
+import { PillBar } from './parts/PillBar'
 import { Tag } from './parts/Tag'
 
 /** focused: 지금 칸의 탭. 삭제 확인 창은 지금 칸의 탭만 그린다 (작업물 화면이 옆 칸에 있어도 두 번 뜨지 않게) */
@@ -47,7 +52,24 @@ export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; fo
       <IconButton sm className="tip-end" data-ui="작업물 열기" disabled={!!o.missing} data-tip={t('기본 앱으로 열기', 'Open in the default app')} aria-label={t('기본 앱으로 열기', 'Open in the default app')} onClick={() => void a.open(o)}>{Icon.external}</IconButton>
       <MoreMenu small items={outputMenu(o, a)} ui="작업물 메뉴" tip={t('보관 · 삭제 · 폴더에서 보기', 'Archive, delete, show in folder')} />
     </PaneHead>
-    <section className="pane" data-ui="본문"><OutputBody rid={rid} o={o} /></section>
+    <OutputView key={o.id} rid={rid} o={o} />
     {focused && asking?.includes(o.id) && <OutputDeleteDialog list={[o]} onDone={() => askDelete(null)} onDelete={a.remove} />}
   </div>
+}
+
+/** 막대를 둘지: PDF는 제 도구 줄이 있고, 그리지 못하는 형식과 없는 파일에는 고르거나 키울 것이 없다 */
+export function hasBar(o: OutputRow): boolean {
+  const view = viewOf(o.ext)
+  return !o.missing && view !== 'none' && view !== 'pdf' && (view === 'image' || o.size <= READ_MAX)
+}
+
+/** 막대와 본문 (명세 122) */
+function OutputView({ rid, o }: { rid: string; o: OutputRow }) {
+  const [zoom, setZoom] = useState(1)
+  const c = useViewComments({ keep: `output:${rid}/${o.id}`, file: { ref: `${o.folder}${o.name}`, name: o.name, v: o.versions.at(-1)?.n }, to: useOutputCommentTo(rid, o), whole: viewOf(o.ext) === 'html' })
+  return <>
+    {hasBar(o) && <PillBar comment={c.pill} zoom={{ label: `${Math.round(zoom * 100)}%`, canOut: zoom > ZOOM_MIN, canIn: zoom < ZOOM_MAX, onStep: (d) => setZoom(stepZoom(zoom, d)), onFit: () => setZoom(1) }} />}
+    <section className="pane" data-ui="본문"><OutputBody rid={rid} o={o} zoom={zoom} pick={{ on: c.on, now: c.open?.spot, kept: c.kept, place: c.place }} /></section>
+    <CommentBox c={c} />
+  </>
 }

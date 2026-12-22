@@ -9,6 +9,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
 import { Empty } from './parts/Empty'
 import { Banner } from './parts/Banner'
 import { Segmented } from './parts/Segmented'
+import { PillBar } from './parts/PillBar'
 import { Select } from './parts/Select'
 import { Tag, TagButton } from './parts/Tag'
 import { Switch } from './parts/SetRow'
@@ -70,6 +71,8 @@ export function PartsFigure() {
             <Segmented key={String(small)} small={small} role="radiogroup" aria-label={t('보기', 'View')}>
               {views.map((v, i) => <button key={v} type="button" role="radio" aria-checked={view === i} className={view === i ? 'on' : ''} onClick={() => setView(i)}>{v}</button>)}
             </Segmented>))}</>, t('둘 이상 중 하나 고르기', 'Picking one of a few'))}
+          {row(t('알약 막대', 'Pill bar'), 'PillBar', <PillBar comment={{ on, count: 2, tip: t('고칠 곳을 골라 에이전트에게 말하기', 'Pick a place and tell the agent'), onToggle: () => setOn(!on) }}
+            zoom={{ label: '100%', canOut: true, canIn: true, onStep: () => undefined, onFit: () => undefined }} />, t('그림 · 표 · 글 · PDF를 보는 곳의 도구. 늘 댓글 | 확대/축소 | 그곳의 것 | ⋯ 차례', 'Tools where pictures, tables, text and PDFs are viewed. Always Ask | zoom | what that place adds | ⋯'))}
           {row(t('고르기 상자', 'Select'), 'Select', <>
             <span><Select aria-label={t('기본', 'Normal')}><option>{t('기본', 'Normal')}</option></Select></span><Select mini aria-label={t('작게', 'Small')}><option>{t('작게', 'Small')}</option></Select><Select quiet aria-label={t('조용히', 'Quiet')}><option>{t('＋ 조용히…', '+ Quiet…')}</option></Select><span><Select lg aria-label={t('크게', 'Large')}><option>{t('크게', 'Large')}</option></Select></span>
           </>, t('고를 것이 많을 때. 머리줄과 작은 줄은 mini, 글 버튼 사이는 quiet, 큰 입력란 옆은 lg', 'When there are many choices. mini in header and small rows, quiet between text buttons, lg next to large inputs'))}

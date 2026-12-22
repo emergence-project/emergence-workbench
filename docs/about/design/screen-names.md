@@ -37,6 +37,8 @@ summary:
 - **기록**: 메모 · 할 일 · 질문 · 하이라이트. 오른쪽 사이드바 "정보 | 기록"
 - **하이라이트**: 고른 글에 네 색을 칠한 것
 - **코멘트**: 연구 내용(노트 · PDF)에 남기는 기록. 앱 화면에 남기는 말은 "피드백"
+- **댓글**: 보는 것(그림 · 표 · 글 · PDF)의 한 곳을 가리켜 에이전트에게 보내는 말. 내 기록인 "코멘트"와 다르다
+- **알약 막대**: 보는 것 위의 둥근 도구 줄(댓글 | 확대/축소 | 그곳의 것 | ⋯)
 - **점검**: 앱이 자동으로 모은 볼 것(라이브러리 첫 화면)
 - **확인**: 사람이 하는 확인(확인 필요 · 확인함 · 확인 전)
 - **질문 · 중단 · 진행**: 피드백 재답변: 처리를 그대로 두고 묻기 · 물은 것을 하지 않고 끝내기 · 물은 대로 하게 하기
@@ -76,6 +78,8 @@ summary:
 - **Record**: Memo · to-do · question · highlight. "Info | Records" in the right sidebar
 - **Highlight**: Selected text painted in one of four colours
 - **Comment**: A record left on research content (note, PDF). Words left on the app screen are "feedback"
+- **Ask**: Words sent to the agent about one place in what you are viewing (picture, table, text, PDF). Not a "comment", which is your own record
+- **Pill bar**: The rounded row of tools above what you are viewing (Ask | zoom | what that place adds | ⋯)
 - **Check**: Things the app gathered for the user to look at (Library home)
 - **Review**: A check that a person does (needs review · reviewed · not reviewed)
 - **Ask · Stop · Proceed**: Feedback re-answers: ask and keep the handling · end without doing what was asked · let it do what was asked

@@ -44,7 +44,7 @@ describe('모드', () => {
     expect(p).toContain('  > 둘째 줄')
     // 그림 + 대화에서 찍은 위치 (12/18): 파일 줄 아래에 위치
     expect(promptOf('빼 줘', [{ kind: 'file', ref: 'out/a.png', label: 'a.png ①', text: 'box x 10-40%, y 20-30% from the top left' }]))
-      .toContain('file (Read): out/a.png (a.png ①)\n  marked on the picture: box x 10-40%, y 20-30% from the top left')
+      .toContain('file (Read): out/a.png (a.png ①)\n  marked by the user: box x 10-40%, y 20-30% from the top left')
     // 화면 요소: 화면 주소와 부위 이름 · 글자
     const el = promptOf('고쳐 줘', [{ kind: 'element', ref: '#/agents', label: '보내기', text: '에이전트 입력란 › 지시 보내기\n보내기' }])
     // (11/30 짧게: 경로 · 화면 주소 한 줄 + 글, 앱 고치기 · 중앙은 그 요소를 그리는 소스 파일:줄도)

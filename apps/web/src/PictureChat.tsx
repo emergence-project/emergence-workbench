@@ -1,7 +1,8 @@
-import { createContext, useContext, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import type { Attach } from './api'
 import type { ChatView } from './AgentChats'
-import { circled, markAttach, type PicMark, type PicSize } from './pictureMarks'
+import { markAttach, type PicMark, type PicSize } from './pictureMarks'
+import { MarkLayer } from './MarkLayer'
 import { syncDraft, type Fill } from './ChatComposer'
 import { PictureGallery, type GalleryFold, type GalleryPicture } from './PictureGallery'
 import { Button } from './parts/Button'
@@ -76,38 +77,5 @@ export function PictureChat({ pictures, start, chat, onClose, tools }: { picture
             auto={{ kind: 'file', ref: p.path ?? p.src, label: p.alt }} lead={kit.button} />
         </div>
       )} />
-  )
-}
-
-/** 그림 위 층: 찍은 위치를 그리고, 켜져 있으면 누르기(점) · 끌기(영역)를 받는다. 꺼져 있으면 그림(시안 html)을 그대로 누른다 */
-function MarkLayer({ marks, on, onAdd }: { marks: PicMark[]; on: boolean; onAdd(m: Omit<PicMark, 'n'>, size?: Size): void }) {
-  const [drag, setDrag] = useState<{ x0: number; y0: number; x: number; y: number } | null>(null)
-  const frac = (e: PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    const clamp = (v: number) => Math.min(1, Math.max(0, v))
-    return { x: clamp((e.clientX - r.left) / (r.width || 1)), y: clamp((e.clientY - r.top) / (r.height || 1)) }
-  }
-  const up = (e: PointerEvent<HTMLDivElement>) => {
-    if (!drag) return
-    const img = e.currentTarget.parentElement?.querySelector('img')
-    const size = img?.naturalWidth ? { w: img.naturalWidth, h: img.naturalHeight } : undefined
-    const w = Math.abs(drag.x - drag.x0), h = Math.abs(drag.y - drag.y0)
-    // 1%보다 작게 끌면 점
-    onAdd(w < 0.01 && h < 0.01 ? { x: drag.x0, y: drag.y0, w: 0, h: 0 } : { x: Math.min(drag.x, drag.x0), y: Math.min(drag.y, drag.y0), w, h }, size)
-    setDrag(null)
-  }
-  const box = (m: { x: number; y: number; w: number; h: number }) => ({ left: `${m.x * 100}%`, top: `${m.y * 100}%`, width: `${m.w * 100}%`, height: `${m.h * 100}%` })
-  return (
-    <div className={`pc-marks${on ? ' on' : ''}`} data-ui="찍은 위치"
-      onPointerDown={on ? (e) => { e.currentTarget.setPointerCapture(e.pointerId); const f = frac(e); setDrag({ x0: f.x, y0: f.y, ...f }) } : undefined}
-      onPointerMove={on && drag ? (e) => { const f = frac(e); setDrag((d) => d && { ...d, ...f }) } : undefined}
-      onPointerUp={on ? up : undefined}>
-      {marks.map((m) => (
-        <span key={m.n} className={`pc-mark${m.w || m.h ? ' area' : ''}`} style={box(m)}>
-          <b className="pc-mark-n">{circled(m.n)}</b>
-        </span>
-      ))}
-      {drag && <span className="pc-mark area drawing" style={box({ x: Math.min(drag.x, drag.x0), y: Math.min(drag.y, drag.y0), w: Math.abs(drag.x - drag.x0), h: Math.abs(drag.y - drag.y0) })} />}
-    </div>
   )
 }

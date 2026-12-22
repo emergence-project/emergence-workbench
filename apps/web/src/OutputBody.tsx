@@ -1,6 +1,6 @@
 // 작업물 본문을 전부 그린다 (12/22 「작업물 탭」). 가운데 탭(OutputTab.tsx)이 쓰고, 다음에 만들 「크게 보기」도 이 부품을 쓴다.
 // 그림 · PDF · 표 · 글 · 웹 쪽. 앱이 그리지 못하는 형식은 그렇다고 적고 「기본 앱으로 열기」를 둔다
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { outputsApi, type OutputRow } from './api'
 import { useOutputActions } from './outputActions'
@@ -10,6 +10,10 @@ import { PdfView } from './PdfView'
 import { qk } from './queries'
 import { RepoFileBody } from './RepoFileTab'
 import { t } from './i18n'
+import { MarkLayer } from './MarkLayer'
+import type { Anchor } from './menuPlace'
+import { circled } from './pictureMarks'
+import { cellsWhere, markSpot, textWhere, type CellRange, type Spot, type ViewComment } from './viewSpots'
 import { Button } from './parts/Button'
 import { Empty, EmptyBox } from './parts/Empty'
 
@@ -30,17 +34,21 @@ const NO_BOXES: never[] = []
 /** 판마다 다른 표: 같은 분에 새 판이 와도 다시 받는다 */
 const stampOf = (o: OutputRow) => `${o.updated}.${o.versions.at(-1)?.n ?? 0}`
 
-/** 작업물 하나의 지금 판. 감싸는 곳은 세로 flex 칸이어야 한다 (본문이 남은 높이를 채운다) */
-export function OutputBody({ rid, o }: { rid: string; o: OutputRow }) {
+/** 댓글을 달 곳 고르기 (명세 122). on = 댓글이 켜짐, now = 지금 댓글 칸이 가리키는 곳, kept = 모아 둔 것 */
+export interface BodyPick { on: boolean; now?: Spot; kept: readonly ViewComment[]; place(spot: Spot, at: Anchor): void }
+const NO_PICK: BodyPick = { on: false, kept: [], place: () => undefined }
+
+/** 작업물 하나의 지금 판. 감싸는 곳은 세로 flex 칸이어야 한다 (본문이 남은 높이를 채운다). zoom 1 = 폭에 맞춤 */
+export function OutputBody({ rid, o, zoom = 1, pick = NO_PICK }: { rid: string; o: OutputRow; zoom?: number; pick?: BodyPick }) {
   const view = viewOf(o.ext)
   const file = outputsApi(rid).fileUrl(o.id, undefined, stampOf(o))
   if (o.missing) return <Empty center>{t('파일이 작업물 폴더에 없습니다. 지웠거나 이름을 바꿨을 수 있습니다', 'The file is not in the output folder. It may have been deleted or renamed')}</Empty>
   if (view === 'none') return <NoPreview rid={rid} o={o} why={t('이 형식은 앱에서 미리 보지 못합니다.', 'The app cannot preview this format.')} />
-  if (view === 'image') return <div className="ob-scroll ob-image"><img className={o.ext === 'svg' ? 'wide' : undefined} src={file} alt={o.name} /></div>
+  if (view === 'image') return <Picture src={file} name={o.name} wide={o.ext === 'svg'} zoom={zoom} pick={pick} />
   if (view === 'pdf') return <PdfView url={file} highlight={NO_BOXES} onPick={() => undefined} remember={`output:${rid}/${o.id}`} />
   if (o.size > READ_MAX) return <NoPreview rid={rid} o={o} why={t(`파일이 커서(${bytes(o.size)}) 앱에서 미리 보지 않습니다.`, `The file is too large (${bytes(o.size)}) to preview in the app.`)} />
-  if (view === 'html') return <WebPage src={outputsApi(rid).frameUrl(o.id, stampOf(o))} title={o.name} />
-  return <TextBody rid={rid} o={o} view={view} />
+  if (view === 'html') return <WebPage src={outputsApi(rid).frameUrl(o.id, stampOf(o))} title={o.name} zoom={zoom} />
+  return <TextBody rid={rid} o={o} view={view} zoom={zoom} pick={pick} />
 }
 
 function NoPreview({ rid, o, why }: { rid: string; o: OutputRow; why: string }) {
@@ -51,37 +59,140 @@ function NoPreview({ rid, o, why }: { rid: string; o: OutputRow; why: string }) 
   </EmptyBox>
 }
 
+/** 그림: 확대는 폭으로 한다. 폭에 맞춘 크기(작은 그림은 원래 크기)의 몇 배 */
+function Picture({ src, name, wide, zoom, pick }: { src: string; name: string; wide: boolean; zoom: number; pick: BodyPick }) {
+  const [natural, setNatural] = useState(0)
+  const width = wide ? `${zoom * 100}%` : natural ? `min(${zoom * 100}%, ${zoom * natural}px)` : undefined
+  const marks = [...pick.kept.flatMap((c) => (c.spot?.mark ? [{ ...c.spot.mark, n: c.n }] : [])), ...(pick.now?.mark ? [{ ...pick.now.mark, n: Math.max(0, ...pick.kept.map((c) => c.n)) + 1 }] : [])]
+  return <div className="ob-scroll ob-image">
+    <div className="ob-media" style={{ width }}>
+      <img src={src} alt={name} draggable={false} onLoad={(e) => setNatural(e.currentTarget.naturalWidth)} />
+      <MarkLayer marks={marks} on={pick.on} onAdd={(m, size, at) => pick.place(markSpot(m, size), at)} />
+    </div>
+  </div>
+}
+
 /** 표 · 글: 지금 판의 글을 읽어 그린다 */
-function TextBody({ rid, o, view }: { rid: string; o: OutputRow; view: 'table' | 'markdown' | 'text' }) {
+function TextBody({ rid, o, view, zoom, pick }: { rid: string; o: OutputRow; view: 'table' | 'markdown' | 'text'; zoom: number; pick: BodyPick }) {
   const q = useQuery({ queryKey: qk.outputText(rid, o.id, stampOf(o)), queryFn: () => outputsApi(rid).text(o.id) })
   if (q.error) return <Empty center>{q.error.message}</Empty>
   if (q.data === undefined) return <Empty center>{t('불러오는 중…', 'Loading…')}</Empty>
-  if (view === 'table') return <TableSheet text={q.data} ext={o.ext} />
+  if (view === 'table') return <TableSheet text={q.data} ext={o.ext} zoom={zoom} pick={pick} />
   const path = `${o.folder}${o.name}`
-  return <div className="ob-scroll"><RepoFileBody rid={rid} data={{ asked: path, path, status: 'here', kind: view, text: q.data.slice(0, TEXT_MAX), ...(q.data.length > TEXT_MAX && { truncated: true }) }} /></div>
+  return <TextPick source={q.data} zoom={zoom} pick={pick}><RepoFileBody rid={rid} data={{ asked: path, path, status: 'here', kind: view, text: q.data.slice(0, TEXT_MAX), ...(q.data.length > TEXT_MAX && { truncated: true }) }} /></TextPick>
+}
+
+const HIGHLIGHT = 'view-comment'
+/** 고른 글의 자리를 칠해 둔다: 입력 칸으로 옮겨 가면 브라우저의 고름 표시가 사라진다 */
+function paint(range: Range | null) {
+  if (typeof CSS === 'undefined' || !('highlights' in CSS) || typeof Highlight === 'undefined') return
+  if (range) CSS.highlights.set(HIGHLIGHT, new Highlight(range))
+  else CSS.highlights.delete(HIGHLIGHT)
+}
+/** 칸 안에서 지금 고른 글 (없으면 null) */
+function pickedText(box: Element | null, source: string): { spot: Spot; at: Anchor; range: Range } | null {
+  const s = window.getSelection()
+  if (!box || !s?.rangeCount || s.isCollapsed) return null
+  const range = s.getRangeAt(0), text = s.toString()
+  if (!text.trim() || !box.contains(range.commonAncestorContainer)) return null
+  const { left, right, top, bottom } = range.getBoundingClientRect()
+  return { spot: { where: textWhere(source, text) }, at: { left, right, top, bottom }, range: range.cloneRange() }
+}
+
+/** 글: 켜 둔 동안 고른 글에 댓글을 단다. 손가락으로 고르면 고르기를 멈춘 뒤에 연다 (양 끝을 옮길 틈) */
+function TextPick({ source, zoom, pick, children }: { source: string; zoom: number; pick: BodyPick; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const { on, place } = pick
+  const placeRef = useRef(place)
+  placeRef.current = place
+  useEffect(() => {
+    if (!on) return
+    let wait = 0
+    const read = () => { const got = pickedText(box.current, source); if (got) { paint(got.range); placeRef.current(got.spot, got.at) } }
+    const up = (e: globalThis.PointerEvent) => { if (e.pointerType !== 'touch') window.setTimeout(read, 0) }
+    const change = () => { window.clearTimeout(wait); if (matchMedia('(pointer: coarse)').matches) wait = window.setTimeout(read, 900) }
+    read() // 먼저 고르고 댓글을 켠 때
+    document.addEventListener('pointerup', up)
+    document.addEventListener('selectionchange', change)
+    return () => { window.clearTimeout(wait); document.removeEventListener('pointerup', up); document.removeEventListener('selectionchange', change) }
+  }, [on, source])
+  const shown = !!pick.now
+  useEffect(() => {
+    if (!shown) return
+    const got = pickedText(box.current, source)
+    if (got) paint(got.range)
+    return () => paint(null)
+  }, [shown]) // eslint-disable-line react-hooks/exhaustive-deps -- 댓글 칸이 열리고 닫힐 때만 칠하고 지운다
+  return <div className="ob-scroll" ref={box} data-ui="작업물 글"><div style={{ zoom }}>{children}</div></div>
 }
 
 /** 표: 머리 행과 첫 열은 붙어 있고, 아래 얇은 줄에 줄 · 열 수를 적는다. 끝(TABLE_ROWS · TABLE_COLS)을 넘은 것은 뺀 수도 */
-export function TableSheet({ text, ext }: { text: string; ext: string }) {
+export function TableSheet({ text, ext, zoom = 1, pick = NO_PICK }: { text: string; ext: string; zoom?: number; pick?: BodyPick }) {
   const { rows, total, cols, num } = useMemo(() => {
     const p = parseTable(text, ext)
     return { ...p, num: numberCols(p.rows, Math.min(p.cols, TABLE_COLS)) }
   }, [text, ext])
-  const [head, ...body] = rows
-  if (!head) return <Empty center>{t('빈 표입니다', 'The table is empty')}</Empty>
-  const cls = (c: number) => (num[c] ? 'num' : undefined)
-  const moreRows = total - rows.length, moreCols = cols - num.length
+  const table = useRef<HTMLTableElement>(null)
+  const [drag, setDrag] = useState<{ from: Cell; to: Cell } | null>(null)
+  // 칸이 12만 개까지라, 고르는 동안 표는 다시 그리지 않고 위에 상자만 얹는다
+  const drawn = useMemo(() => {
+    const [head, ...body] = rows
+    const cls = (c: number) => (num[c] ? 'num' : undefined)
+    return head && <table ref={table}>
+      <thead><tr>{num.map((_, c) => <th key={c} scope="col" className={cls(c)}>{head[c] ?? ''}</th>)}</tr></thead>
+      <tbody>{body.map((r, i) => <tr key={i}>{num.map((_, c) => c === 0 ? <th key={c} scope="row" className={cls(c)}>{r[c] ?? ''}</th> : <td key={c} className={cls(c)}>{r[c] ?? ''}</td>)}</tr>)}</tbody>
+    </table>
+  }, [rows, num])
+  if (!drawn) return <Empty center>{t('빈 표입니다', 'The table is empty')}</Empty>
+  const moreRows = total - rows.length, moreCols = cols - num.length, shown = rows.length - 1
+  const range = drag && rangeOf(drag.from, drag.to)
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    const cell = e.button === 0 ? cellAt(e.clientX, e.clientY, table.current) : null
+    if (cell) { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setDrag({ from: cell, to: cell }) }
+  }
+  const move = (e: PointerEvent<HTMLDivElement>) => { const cell = drag && cellAt(e.clientX, e.clientY, table.current); if (cell && drag && (cell.r !== drag.to.r || cell.c !== drag.to.c)) setDrag({ ...drag, to: cell }) }
+  const up = () => {
+    if (!drag || !range) return
+    setDrag(null)
+    const a = table.current?.rows[drag.to.r]?.cells[drag.to.c]?.getBoundingClientRect()
+    if (a) pick.place({ where: cellsWhere(rows, range), cells: range }, a)
+  }
+  const now = range ?? pick.now?.cells
   return <>
-    <div className="ob-table" data-ui="작업물 표" tabIndex={0} role="region" aria-label={t('표', 'Table')}>
-      <table>
-        <thead><tr>{num.map((_, c) => <th key={c} scope="col" className={cls(c)}>{head[c] ?? ''}</th>)}</tr></thead>
-        <tbody>{body.map((r, i) => <tr key={i}>{num.map((_, c) => c === 0 ? <th key={c} scope="row" className={cls(c)}>{r[c] ?? ''}</th> : <td key={c} className={cls(c)}>{r[c] ?? ''}</td>)}</tr>)}</tbody>
-      </table>
+    <div className={`ob-table${pick.on ? ' picking' : ''}`} data-ui="작업물 표" tabIndex={0} role="region" aria-label={t('표', 'Table')}
+      {...(pick.on && { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: () => setDrag(null) })}>
+      <div className="ob-table-in" style={{ zoom }}>
+        {drawn}
+        {pick.kept.map((c) => c.spot?.cells && <CellBox key={c.n} table={table} range={c.spot.cells} n={c.n} />)}
+        {now && <CellBox table={table} range={now} />}
+      </div>
     </div>
     <p className="ob-count" data-ui="작업물 표 수">{t(`${(total - 1).toLocaleString()}줄 · ${cols}열`, `${(total - 1).toLocaleString()} rows · ${cols} columns`)}
-      {moreRows > 0 && ` · ${t(`앞 ${body.length.toLocaleString()}줄만 보이고 ${moreRows.toLocaleString()}줄은 뺐습니다`, `showing the first ${body.length.toLocaleString()} rows, ${moreRows.toLocaleString()} left out`)}`}
+      {moreRows > 0 && ` · ${t(`앞 ${shown.toLocaleString()}줄만 보이고 ${moreRows.toLocaleString()}줄은 뺐습니다`, `showing the first ${shown.toLocaleString()} rows, ${moreRows.toLocaleString()} left out`)}`}
       {moreCols > 0 && ` · ${t(`앞 ${num.length}열만 보이고 ${moreCols}열은 뺐습니다`, `showing the first ${num.length} columns, ${moreCols} left out`)}`}</p>
   </>
+}
+
+type Cell = { r: number; c: number }
+const rangeOf = (a: Cell, b: Cell): CellRange => ({ r0: Math.min(a.r, b.r), r1: Math.max(a.r, b.r), c0: Math.min(a.c, b.c), c1: Math.max(a.c, b.c) })
+/** 화면의 그 자리에 있는 칸 (줄 0 = 머리 행) */
+function cellAt(x: number, y: number, table: HTMLTableElement | null): Cell | null {
+  const cell = document.elementFromPoint(x, y)?.closest('td, th'), row = cell?.parentElement
+  return table?.contains(cell ?? null) && cell instanceof HTMLTableCellElement && row instanceof HTMLTableRowElement ? { r: row.rowIndex, c: cell.cellIndex } : null
+}
+
+/** 고른 칸들을 두른 상자. 머리 행부터 고르면 열 전체. 붙어 있는 첫 열 · 머리 행은 구르면 자리가 바뀌므로 0으로 센다 */
+function CellBox({ table, range, n }: { table: RefObject<HTMLTableElement | null>; range: CellRange; n?: number }) {
+  const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
+  const { r0, r1, c0, c1 } = range
+  useLayoutEffect(() => {
+    const rows = table.current?.rows, first = rows?.[r0], last = rows?.[r0 === 0 ? rows.length - 1 : r1]
+    const a = first?.cells[c0], b = last?.cells[c1]
+    if (!first || !last || !a || !b) { setBox(null); return }
+    const left = c0 ? a.offsetLeft : 0, top = r0 ? first.offsetTop : 0
+    setBox({ left, top, width: (c1 ? b.offsetLeft : 0) + b.offsetWidth - left, height: last.offsetTop + last.offsetHeight - top })
+  }, [table, r0, r1, c0, c1])
+  return box && <span className="pc-mark area ob-cells" style={box}>{n !== undefined && <b className="pc-mark-n">{circled(n)}</b>}</span>
 }
 
 /**
@@ -91,7 +202,7 @@ export function TableSheet({ text, ext }: { text: string; ext: string }) {
 export const pageWidth = (box: number): number => (box < 500 ? box : Math.max(box, Math.min(1440, Math.round(box / 0.7))))
 
 /** 가둔 틀: sandbox는 allow-scripts 하나뿐이다 (출처 · 새 창 · 양식 · 맨 위 이동 없음). 나머지는 응답의 CSP가 막는다 (서버 outputFrame.ts) */
-export function WebPage({ src, title }: { src: string; title: string }) {
+export function WebPage({ src, title, zoom = 1 }: { src: string; title: string; zoom?: number }) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
   useEffect(() => {
@@ -101,7 +212,7 @@ export function WebPage({ src, title }: { src: string; title: string }) {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const w = size ? pageWidth(size.w) : 0
+  const w = size ? pageWidth(size.w) / zoom : 0
   const scale = size ? size.w / w : 1
   return <div className="ob-web" ref={box} data-ui="작업물 웹 쪽">
     <iframe title={title} src={src} sandbox="allow-scripts" referrerPolicy="no-referrer" style={size && scale !== 1 ? { width: w, height: size.h / scale, transform: `scale(${scale})` } : undefined} />
