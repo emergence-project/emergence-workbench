@@ -37,6 +37,8 @@
     "mac:install": "zsh scripts/install.sh",
     "desktop:build": "zsh scripts/make-desktop.sh",
     "agents:register": "zsh scripts/register-agents.sh",
+    "app:open": "zsh scripts/open-app.sh --browser",
+    "app:open:chrome": "zsh scripts/open-app.sh --chrome",
     "service:install": "zsh scripts/service.sh install",
     "service:start": "zsh scripts/service.sh start",
     "service:restart": "zsh scripts/service.sh restart",

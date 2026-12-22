@@ -18,6 +18,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - 폰에서 보기는 설정 › 고급 아래에 있고, 여러 기기로 쓰기가 켜져 있을 때만 보입니다.
 - **폰에서 보기** 스위치를 켜면 맥이 `tailscale serve`로 이 앱을 `https://<맥 이름>.<tailnet>.ts.net`에 걸고, 그 주소 · 복사 · QR을 보입니다. 폰에 Tailscale 앱을 깔고 같은 계정으로 로그인한 뒤 QR을 찍으면 열리고, 「홈 화면에 추가」로 앱처럼 둡니다.
 - 서버는 그대로 맥 안 주소에서만 받고, Tailscale이 전해 준 요청 가운데 이 컴퓨터와 같은 계정에서 온 것만 받습니다.
+- QR에는 한 번만, 10분 동안 쓸 수 있는 번호가 들어 있습니다. 폰마다 처음 한 번 QR로 열면 그 폰이 앱의 열쇠를 받아, 그 뒤로는 주소로 열립니다. 다른 폰은 「새 QR 만들기」를 누르고 찍습니다. 열쇠는 [앱으로 열기](#/about/settings/desktop-app)에 있습니다.
 - 맥에 Tailscale이 없거나 꺼져 있으면 그렇다고 알리고 받을 곳을 가리킵니다. 처음 한 번 tailnet에서 HTTPS를 허락해야 하면 그 쪽으로 가는 링크를 보입니다. 맥이 잠자면 폰에서도 열리지 않으니 늘 켜 두는 컴퓨터에서 켭니다.
 - 폰에서는 읽기, 피드백 답, 기록 메모, 에이전트 대화를 합니다. 폰 폭(600px 아래)에서는 탭 넷(차례 · 프로젝트 · 대화 · 설정)이 있고, 폰으로 처음 열면 **내 차례**가 뜹니다.
 - **내 차례**는 모든 프로젝트에서 사용자를 기다리는 것을 카드로 모은 한 목록입니다: 피드백 답 · 에이전트 질문 · 지시 결과 · 흐름 결정 · 수정 검토, 지식 라이브러리의 에이전트 질문 · 지시, 그리고 맨 아래에 알림 종의 나머지 답할 것(허락을 기다리는 대화 · 라이브러리 점검 · 저장소 등). 맨 아래 카드는 누르면 처리하는 화면으로 갑니다. 결정이 필요한 카드가 종류 차례로 놓입니다.
@@ -72,6 +73,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - On your phone is under Settings › Advanced and shows only while Use on several devices is on.
 - Turning the **On your phone** switch on makes the Mac publish this app at `https://<mac name>.<tailnet>.ts.net` with `tailscale serve`, and shows that address, Copy and a QR code. Install the Tailscale app on the phone, sign in with the same account and scan the QR code to open it; "Add to Home Screen" keeps it like an app.
 - The server still listens only on the Mac's own address, and of the requests Tailscale passes on, it accepts only those from the same account as this computer.
+- The QR code holds a code that works once, within 10 minutes. Opening it once on each phone gives that phone the app key, and after that the address opens by itself. For another phone, press "Make a new QR code" and scan it. The key is described in [Open as an app](#/about/settings/desktop-app).
 - If the Mac has no Tailscale or it is off, the app says so and points to where to get it. If HTTPS must be allowed once on the tailnet, it shows a link to that page. When the Mac sleeps it does not open on the phone either, so turn it on on a Mac that stays on.
 - On the phone the user reads, answers feedback, writes record memos and talks with agents. At phone width (under 600px) there are four tabs (Turn · Projects · Chats · Settings), and the first time the user opens it on a phone, **Your turn** shows.
 - **Your turn** is one list of cards for what waits for the user in all projects: feedback answers, agent questions, instruction results, flow decisions and edit reviews, agent questions and instructions from the knowledge library, and at the bottom the bell's other things to answer (conversations waiting for permission, library checks, repositories and so on). A card at the bottom opens the screen where the user handles it. Cards that need a decision come in order of kind.

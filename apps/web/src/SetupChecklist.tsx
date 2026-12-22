@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useState, type ReactNode } from 'react'
-import { accountApi, githubRepos, googleApi, setupApi, type AccountSyncView, type AccountView, type AgentKind, type GitHubRepoItem, type GitHubRepoList, type PersonView, type SetupView } from './api'
+import { accountApi, githubRepos, googleApi, req, setupApi, type AccountSyncView, type AccountView, type AgentKind, type GitHubRepoItem, type GitHubRepoList, type PersonView, type SetupView } from './api'
 import { Card, CardLabel, CardTurn } from './parts/Card'
 import { Dialog } from './parts/Dialog'
 import { ElsewhereHomeCard, ElsewhereSection } from './ElsewhereProjects'
@@ -200,7 +200,7 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
 
 /** 서버가 꺼졌다가(최대 15초 기다림) 다시 답하면 화면을 새로 읽는다. 2분이 지나면 그만둔다 */
 async function reloadAfterRestart(): Promise<void> {
-  const up = async () => { try { return (await fetch('/api/app/status')).ok } catch { return false } }
+  const up = async () => { try { return (await req('/api/app/status')).ok } catch { return false } }
   const wait = () => new Promise((r) => setTimeout(r, 1000))
   for (let i = 0; i < 15 && await up(); i++) await wait()
   for (let i = 0; i < 120; i++) { if (await up()) { location.reload(); return } await wait() }

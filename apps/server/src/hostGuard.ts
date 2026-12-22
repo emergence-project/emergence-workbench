@@ -42,6 +42,17 @@ export function sameComputer(req: { headers: Record<string, string | string[] | 
   return a === '::1' || a.startsWith('127.') || a.startsWith('::ffff:127.')
 }
 
+/**
+ * 라우터와 문이 다르게 읽는 주소인가 (12/22 독립 검토). 라우터는 `/%61pi/x`(퍼센트로 적은 보통 글자)와 `http://곳/api/x`(통째로 적은 주소)를 `/api/x`로 풀고 `#` 뒤를 버리지만,
+ * 열쇠 · 계약 · 대화 자리의 문과 파일 머리는 적힌 글자를 본다. 그래서 그렇게 적은 주소는 맨 앞에서 거절한다.
+ * `%00`은 파일을 여는 곳에서 500이 되므로 함께 거절한다.
+ * 브라우저와 encodeURIComponent는 영문 · 숫자 · `-._~`를 퍼센트로 적지 않으므로 보통 요청은 걸리지 않는다
+ */
+export function oddPath(url: string): boolean {
+  const p = url.split('?')[0]!
+  return !p.startsWith('/') || p.includes('#') || /%(00|2[DE]|3[0-9]|[46][1-9A-F]|[57][0-9A]|5F|7E)/i.test(p)
+}
+
 export const extraHosts =(env = process.env.RW_ALLOWED_HOSTS): string[] =>
   (env ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
 
