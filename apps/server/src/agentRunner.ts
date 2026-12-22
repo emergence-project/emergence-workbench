@@ -20,7 +20,7 @@ import { CHAT_EFFORTS, CLAUDE_START_MODEL, type ChatEffort, type ModelChoice } f
 import { COMPACT_DEFAULTS, compactAtOf, compactWindowFor } from '@rw/core'
 import { defaultConfigDir } from './appKey.js'
 import { sandboxForRun } from './agentSandbox.js'
-import { claudeEnv, claudeExecutable } from './ask.js'
+import { claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
 import { skillsPluginDir, userConnectors } from './agentExtras.js'
 import type { HookCallback, McpServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import { aboutNotifier } from './aboutGuide.js'
@@ -120,11 +120,11 @@ export function choicesOf(list: { value: string; displayName: string; descriptio
 /** 「기본 모델」은 고르지 않는다 (11/20): 계정마다 다른 모델로 풀려 화면과 실제가 달랐다. 대화는 정한 모델로 시작해 대화 안에서 바꾼다 */
 export const withoutDefault = (list: ModelChoice[]): ModelChoice[] => list.filter((m) => m.value !== 'default')
 
-/** 고를 수 있는 모델: 지시 없이 Claude Code를 띄워 묻고 닫는다(토큰을 쓰지 않음). 30분 동안 기억한다 */
+/** 고를 수 있는 모델: 지시 없이 Claude Code를 띄워 묻고 닫는다(토큰을 쓰지 않음). 30분 동안, Claude Code를 업데이트하기 전까지 기억한다 */
 function modelLister(): () => Promise<ModelChoice[]> {
-  let got: { at: number; list: Promise<ModelChoice[]> } | undefined
+  let got: { at: number; rev: number; list: Promise<ModelChoice[]> } | undefined
   return () => {
-    if (got && Date.now() - got.at < 30 * 60_000) return got.list
+    if (got && got.rev === claudeRevision() && Date.now() - got.at < 30 * 60_000) return got.list
     const list = (async () => {
       const { query } = await import('@anthropic-ai/claude-agent-sdk')
       let done!: () => void
@@ -133,7 +133,7 @@ function modelLister(): () => Promise<ModelChoice[]> {
       const q = query({ prompt: prompt(), options: { settingSources: [], env: claudeEnv(), ...executable() } })
       try { return withoutDefault(choicesOf(await q.supportedModels())) } finally { done(); q.close() }
     })()
-    got = { at: Date.now(), list }
+    got = { at: Date.now(), rev: claudeRevision(), list }
     // 실패하면 다음에 다시 묻는다
     list.catch(() => { got = undefined })
     return list
