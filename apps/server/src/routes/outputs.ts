@@ -7,6 +7,7 @@ import * as C from '@rw/core/contract/outputs'
 import { parseBody, replies } from '../contract.js'
 import { git, GIT_TIMEOUT } from '../git.js'
 import { contentTypeOf, openWithSystem, revealInFinder } from '../materials.js'
+import { outputFrame, OUTPUT_FRAME_CSP } from '../outputFrame.js'
 import { addOutput, deleteOutput, editOutputText, listOutputs, outputFile, outputInbox, patchOutput, readOutput } from '../outputs.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
@@ -28,12 +29,20 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputList), async (req): Promise<C.OutputList> => listOutputs(wbOf(req.params.rid), undefined, lib(req.params.rid)))
   /** 작업물 하나 */
   app.get<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOne), async (req): Promise<C.OutputOne> => ({ output: readOutput(wbOf(req.params.rid), req.params.oid, lib(req.params.rid)) }))
-  /** 판 하나의 파일 (?v=판, 없으면 지금 판): 미리보기 · 보기. 스크립트는 돌지 않게 */
-  app.get<{ Params: { rid: string; oid: string }; Querystring: { v?: string } }>('/api/researches/:rid/outputs/:oid/file', async (req, reply) => {
+  /**
+   * 판 하나의 파일 (?v=판, 없으면 지금 판): 미리보기 · 보기. 스크립트는 돌지 않게 (이 CSP는 app.ts의 공통 훅이 덮지 않는다).
+   * ?view=frame: 웹 쪽만, 작업물 탭의 가둔 틀이 여는 감싼 쪽. 스크립트는 돌지만 바깥 연결 · 이동 · 앱 API는 막는다 (outputFrame.ts)
+   */
+  app.get<{ Params: { rid: string; oid: string }; Querystring: { v?: string; view?: string } }>('/api/researches/:rid/outputs/:oid/file', async (req, reply) => {
     const v = req.query.v === undefined ? undefined : Number(req.query.v)
     if (v !== undefined && !(Number.isInteger(v) && v > 0)) throw new WorkbenchError(400, t('판 번호가 올바르지 않음', 'Invalid version number'))
     const file = outputFile(wbOf(req.params.rid), req.params.oid, v)
     reply.header('cache-control', 'no-cache')
+    if (req.query.view !== undefined) {
+      if (req.query.view !== 'frame' || !/\.html?$/i.test(file)) throw new WorkbenchError(400, t('웹 쪽만 이렇게 봅니다', 'Only web pages are shown this way'))
+      reply.header('content-security-policy', OUTPUT_FRAME_CSP).header('x-dns-prefetch-control', 'off').header('referrer-policy', 'no-referrer')
+      return reply.type('text/html; charset=utf-8').send(outputFrame(await fs.promises.readFile(file, 'utf8')))
+    }
     reply.header('content-security-policy', "script-src 'none'; sandbox")
     return reply.type(PLAIN.test(file) ? 'text/plain; charset=utf-8' : contentTypeOf(file)).send(fs.createReadStream(file))
   })

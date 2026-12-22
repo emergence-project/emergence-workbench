@@ -4,6 +4,7 @@ import MarkdownIt from 'markdown-it'
 import { useMemo, useRef } from 'react'
 import { useRecordPaint } from './recordPaint'
 import { useFigureZoom } from './figureZoom'
+import { findOutputMentions, outputChipHtml } from './outputMention'
 
 /**
  * Study(Obsidian) 노트를 Obsidian에서처럼 그린다 (읽기만).
@@ -29,6 +30,8 @@ export interface RenderOptions {
   figure?(name: string): { url: string; pdf: boolean; id?: string } | undefined
   /** 저장소 파일 미리 보기: 글에 적힌 그림 경로(![설명](경로) · ![[경로]])의 주소. 없으면(저장소 밖) 이름만 보인다. 주면 그림만 있는 문단은 설명을 단 그림이 된다 */
   image?(src: string): string | undefined
+  /** 있는 작업물의 이름 (연구노트). 주면 글 속 작업물 경로를 이름 칩으로 그린다 (outputMention.ts) */
+  output?(id: string): string | undefined
 }
 
 /** Pandoc 꼴 인용: [@a], [@a; @b], [see @a, p. 3]. 뒤에 (가 오면 링크라서 아님 */
@@ -84,6 +87,9 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
     const name = (alias ?? target).trim().replace(/#.*$/, (h) => (alias ? '' : ` › ${h.slice(1)}`))
     return hold(`<span class="ob-link" role="link" tabindex="0" title="${esc(target.trim())}">${esc(name)}</span>`, name)
   })
+  if (opts.output) for (const m of findOutputMentions(text, opts.output).reverse()) {
+    text = text.slice(0, m.from) + hold(outputChipHtml(m, m.label && md.renderInline(m.label)), m.label ?? m.name) + text.slice(m.to)
+  }
   const cite = opts.cite
   if (cite) text = text.replace(CITE, (whole, inner: string) => {
     const keys = citeKeys(inner)

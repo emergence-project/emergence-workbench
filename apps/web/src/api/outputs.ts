@@ -11,6 +11,8 @@ export function outputsApi(rid: string) {
     list: () => req(base).then((r) => json<OutputList>(r)),
     /** 판 하나의 파일 주소 (없으면 지금 판). at: 캐시 깨기 (판의 시각) */
     fileUrl: (id: string, v?: number, at?: string) => `${base}/${enc(id)}/file${v || at ? `?${[v && `v=${v}`, at && `t=${enc(at)}`].filter(Boolean).join('&')}` : ''}`,
+    /** 웹 쪽을 가둔 틀로 볼 때의 주소 (서버 outputFrame.ts: 스크립트는 돌고 바깥 연결은 막힌다). iframe에도 sandbox="allow-scripts"를 함께 쓴다 */
+    frameUrl: (id: string, at: string, v?: number) => `${base}/${enc(id)}/file?view=frame${v ? `&v=${v}` : ''}&t=${enc(at)}`,
     /** 상태(확인함 · 보관 · 되돌리기)와 설명 */
     patch: (id: string, baseHash: string, patch: { state?: OutputStored; description?: string }) => req(`${base}/${enc(id)}`, send('PATCH', { baseHash, ...patch })).then((r) => json<OutputOne>(r)),
     /** 앱 안 편집기로 지금 판 고치기: 「나」의 새 판 (명세 92) */

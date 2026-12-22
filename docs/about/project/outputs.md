@@ -18,12 +18,18 @@ code:
   - apps/web/src/OutputChatCards.tsx
   - apps/web/src/OutputInfo.tsx
   - apps/web/src/OutputPreview.tsx
+  - apps/web/src/OutputTab.tsx
+  - apps/web/src/OutputBody.tsx
+  - apps/web/src/outputTable.ts
   - apps/web/src/outputActions.tsx
   - apps/web/src/outputsView.ts
   - apps/web/src/styles/outputs.css
+  - apps/web/src/styles/output-tab.css
   - apps/web/src/api/outputs.ts
   - apps/server/src/outputs.ts
   - apps/server/src/outputUses.ts
+  - packages/core/src/output-mention.ts
+  - apps/server/src/outputFrame.ts
   - apps/server/src/routes/outputs.ts
   - apps/server/src/mcpOutputs.ts
   - packages/core/src/contract/outputs.ts
@@ -33,12 +39,16 @@ mcp: [list_outputs, add_output]
 - 작업물은 노트와 원고를 뺀 파일입니다. 대화가 사용자에게 보라고 만든 계산 결과 · 데이터 · 그림 · 보고서 · 시안이 여기 모입니다. 에이전트가 대화 글에 경로만 남기지 않고 `add_output`으로 건네면, 앱이 그 파일을 `workbench/outputs/<날짜>-<이름>/`으로 옮기고(git이 추적하는 파일은 복사) 정보 파일 `output.yaml`을 씁니다.
 - 작업물 화면은 개수 · 모든 판의 크기 · git 밖에 둔 수와 상태 요약을 보이고, 파일 · 데이터와 상태로 거르고 정렬하고 여럿을 고릅니다. 아직 보지 않은 것이 있으면 사이드바 줄에 그 수가 주황으로 붙습니다.
 - 작업물은 기다림이 먼저, 그다음 최근 판부터 놓입니다. 미리보기는 그림 · 글 · 표 · 웹 쪽을 줄여 보이고, 판 수 · 「이 컴퓨터에만」 · 상태 · 형식(확장자) · 크기 · 건넨 대화 · 시각을 함께 보입니다. 누르면 오른쪽 정보 패널에 열립니다.
+- 작업물은 노트처럼 가운데 탭으로도 엽니다. 카드를 두 번 누르거나, 고른 카드에서 Enter를 누르거나, 카드 ⋯의 「탭으로 열기」를 누릅니다. 탭은 그림 · PDF · 표 · 글 · 웹 쪽을 전부 보이고, 사이드바와 옆 패널은 그대로 쓸 수 있습니다. 오른쪽 정보 패널은 그 작업물의 판과 근거를 보이고, 에이전트 입력란에는 그 파일이 저절로 붙습니다. 폰에서 카드를 한 번 누르면 전처럼 정보가 열립니다.
+  - 노트에 적힌 작업물 이름을 눌러도 탭이 열립니다. 무엇을 작업물로 보는지는 쓰임을 세는 규칙과 같습니다([노트 화면](#/about/notes/note-screen)).
+  - 표는 머리 행과 첫 열이 붙어 있고, 앞 2,000줄 · 60열까지 그리며 뺀 수를 아래에 적습니다. 앱이 그리지 못하는 형식과 20MB가 넘는 표 · 글 · 웹 쪽은 「기본 앱으로 열기」만 보입니다.
+  - 웹 쪽은 가둔 틀에서 스크립트까지 돌립니다. 쪽은 앱의 자료와 열쇠를 읽지 못하고, 바깥 주소의 그림 · 글꼴 · 자료를 불러오지 못하고, 다른 주소로 옮겨 가지 못합니다. 머리줄에 「바깥 연결 막음」이 보입니다.
 - 상태는 기다림(건넨 뒤 아직 보지 않음, 사용자 차례) · 확인함 · 쓰임 · 보관입니다. 쓰임은 파일에 적지 않고 근거에서 계산합니다. 노트 본문이나 흐름 시도의 근거 파일이 `workbench/outputs/<폴더>/<파일>`을 가리키면 쓰임이고, 근거에서 빼면 바로 돌아갑니다. 공용 그림으로 가져온 작업물은 그 그림을 넣은 노트도 쓰임으로 셉니다([작업물을 공용 그림으로 가져오기](#/about/project/outputs-to-library)).
 - 같은 대화가 같은 이름을 다시 건네면 새 판이 되고 다시 기다림이 됩니다. 폴더에서 직접 고쳐 저장하면 「나」의 새 판이 되고, 기다림이었으면 확인함으로 셉니다. 정보 패널에서 판마다 건넨 이 · 시각을 보고 예전 판을 엽니다.
 - 10MB가 넘는 파일은 작업물 폴더의 `.gitignore` 한 줄로 git에서 빼고 이 컴퓨터에만 둡니다. 두 컴퓨터 합치기는 바꾸지 않았습니다.
 - 에이전트 화면의 대화 목록에는 중앙 바로 아래 「작업물」 줄이 있습니다. 모든 프로젝트에서 기다림인 작업물이 있으면 그 수가 주황 「기다림 n」으로 붙습니다. 누르면 가운데에 받은편지함이 열립니다.
 - 받은편지함은 모든 프로젝트의 기다림 작업물만 같은 카드로 최근 판부터 보입니다. 카드 하단줄에는 크기 대신 곳(프로젝트 이름)이 있고, 누르면 오른쪽 정보 칸에 곳 · 판 · 근거가 열립니다. 아래 「곳마다 관리」 줄은 작업물이 있는 프로젝트마다 기다림 수 · 개수 · 크기와 그 프로젝트의 자료 › 작업물로 가는 링크입니다.
-- 대화가 `add_output`으로 건넨 작업물은 그 차례의 답 말풍선 안에도 작은 카드로 보입니다. 이 대화가 건넸으므로 하단줄은 형식 · 크기 · 시각입니다. 누르면 그 프로젝트의 자료 › 작업물에서 그 작업물을 고르고 정보 칸을 엽니다. 어느 차례에 건넸는지는 `output.yaml`의 판(건넨 대화 · 시각)에서 찾습니다.
+- 대화가 `add_output`으로 건넨 작업물은 그 차례의 답 말풍선 안에도 작은 카드로 보입니다. 이 대화가 건넸으므로 하단줄은 형식 · 크기 · 시각입니다. 누르면 그 작업물을 가운데 탭으로 엽니다. 어느 차례에 건넸는지는 `output.yaml`의 판(건넨 대화 · 시각)에서 찾습니다.
 - 상태를 바꾸고(확인함 · 보관 · 꺼내기) 지우는 것은 사용자만 합니다. 근거로 쓰이는 동안은 보관 · 삭제하지 않습니다. 삭제는 무엇이 사라지고 무엇이 남는지 보이는 확인 창에서 누를 때만이고, 앱은 아무것도 저절로 지우지 않습니다. 보관한 지 30일이 넘고 쓰이지 않는 것은 「정리해도 될 것 n개」로 알리기만 합니다.
 - 파일 형식은 `docs/repo-format.md` §17, 에이전트 도구는 `docs/agent-mcp.md`입니다.
 ### 목적
@@ -68,17 +78,29 @@ mcp: [list_outputs, add_output]
 - **작업물은 파일(사람이 보는 결과)과 데이터(다시 계산에 쓰는 결과)로 나누고, 갈래와 형식은 앱이 확장자로 정한다(사용자 결정). 카드는 종류 대신 확장자를 보인다.** (2026-12-09)
   - 까닭: 옛 종류(그림 · 데이터 · 보고서 · 시안)는 형식과 목적이 섞여, 같은 pdf가 보고서도 그림도 됐다. 옛 `kind`는 읽기만 한다.
 - **작업물 화면 · 정보 패널 · 받은편지함에서 「라이브러리로 올리기」를 뺀다. 라이브러리가 그림 형식 작업물을 가져온다(사용자 결정, 「작업물을 공용 그림으로 가져오기」).** (2026-12-09)
+- **작업물을 가운데 탭으로도 연다. 화면을 다 쓰는 「크게 보기」는 따로 만든다(사용자 결정).** (2026-12-22)
+  - 까닭: 탭은 사이드바와 다른 일을 함께 보며 쓰는 자리이고, 크게 보기는 작업물만 놓고 일하는 자리다.
+  - 다시 볼 때: 「크게 보기」를 만들 때.
+  - 출처: 사용자 결정(12/22 「중앙탭을 보이는 것은 사이드바 및 작업을 같이 하고 싶은 것」)
+- **작업물의 파일 주소는 스크립트를 막고, 탭의 웹 쪽만 가둔 틀에서 스크립트를 돌린다.** (2026-12-22)
+  - 까닭: 에이전트가 만든 쪽은 끌고 눌러 봐야 쓸모가 있지만, 앱의 자료나 바깥에 닿으면 안 된다. 파일 주소도 전에는 공통 규칙이 덮어써 스크립트가 돌았다.
+  - 다시 볼 때: 브라우저가 WebRTC를 막는 규칙을 받아들일 때. 지금은 쪽이 일부러 틀을 하나 더 만들어 WebRTC를 쓰면 바깥에 신호를 보낼 수 있다.
+  - 출처: 작업물 탭을 만들며 브라우저에서 재 본 것
 
 <!-- en -->
 - Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `add_output` instead of leaving only a path in the conversation, the app moves it to `workbench/outputs/<date>-<name>/` (a git-tracked file is copied) and writes the info file `output.yaml`.
 - The Outputs screen shows the count, the size of all versions, how many are outside git and a state summary, and the user filters by file or data and by state, sorts, and selects several. When there are outputs the user has not looked at yet, their number shows in orange on the sidebar row.
 - Outputs are ordered waiting first, then by the most recent version. The preview shows a picture, text, a table or a web page in small, together with the number of versions, "This computer only", the state, the format (file extension), the size, the conversation that handed it over and the time. Click one to open it in the info panel on the right.
+- An output also opens as a tab in the center, like a note. Double-click its card, press Enter on the picked card, or choose "Open in a tab" in the card's ⋯ menu. The tab shows the whole picture, PDF, table, text or web page, while the sidebars and the other pane stay in use. The info panel on the right shows that output's versions and evidence, and the file is attached to the agent input by itself. On a phone, one tap on a card opens the info as before.
+  - Clicking an output's name in a note opens the tab too. What counts as an output there is the same rule that counts uses ([Note screen](#/about/notes/note-screen)).
+  - A table keeps its header row and first column in place, draws up to the first 2,000 rows and 60 columns, and says below how many it left out. Formats the app cannot draw, and tables, text and web pages over 20 MB, only offer "Open in the default app".
+  - A web page runs in a closed frame, scripts included. The page cannot read the app's data or key, cannot load pictures, fonts or data from outside, and cannot move to another address. The header says "Outside blocked".
 - The states are Waiting (handed over, not looked at yet: the user's turn), Checked, Used and Archived. Used is not written in the file; it is computed from the evidence. When a note body or a flow attempt's evidence files point to `workbench/outputs/<folder>/<file>`, it is Used, and when the user removes it from the evidence the state goes back at once. For an output imported as a shared figure, notes that embed that figure count as uses too ([Importing outputs as shared figures](#/about/project/outputs-to-library)).
 - Handing over the same name from the same conversation makes a new version and sets it back to Waiting. Edit and save the file in its folder and it becomes a new version by "Me"; if it was Waiting, it counts as Checked. The info panel lists who handed over each version and when, and opens earlier versions.
 - A file over 10 MB is kept out of git with one line in the output folder's `.gitignore` and stays on this computer only. Syncing between two computers is unchanged.
 - In the agent screen's conversation list, an "Outputs" row sits right under Central. When outputs are waiting in any project, their number shows in orange as "Waiting n". Click it to open the inbox in the center.
 - The inbox shows only the waiting outputs of every project, with the same cards, most recent version first. The card's bottom row shows the place (the project name) instead of the size, and clicking a card opens its place, versions and evidence in the info panel on the right. Below, the "Manage per place" rows list each project that has outputs with its waiting count, number and size, and a link to that project's Materials › Outputs.
-- Outputs a conversation handed over with `add_output` also show as small cards inside that turn's answer bubble. As this conversation handed them over, the bottom row shows format, size and time. Click one to pick it in that project's Materials › Outputs and open the info panel. Which turn handed it over is found from the versions in `output.yaml` (the handing conversation and the time).
+- Outputs a conversation handed over with `add_output` also show as small cards inside that turn's answer bubble. As this conversation handed them over, the bottom row shows format, size and time. Click one to open that output as a tab in the center. Which turn handed it over is found from the versions in `output.yaml` (the handing conversation and the time).
 - Only the user changes the state (Checked, Archive, Unarchive) and deletes. Outputs used as evidence are not archived or deleted. Deleting happens only when the user presses it in a confirmation dialog that says what goes away and what stays, and the app never deletes anything on its own. Outputs archived over 30 days ago and not used are only listed as "n could be cleaned up".
 - File format: `docs/repo-format.md` §17. Agent tools: `docs/agent-mcp.md`.
 ### Purpose
@@ -108,3 +130,11 @@ mcp: [list_outputs, add_output]
 - **Outputs are split into files (results a person looks at) and data (results reused in computation), and the app sets the group and the format from the file extension (user decision). Cards show the extension instead of the kind.** (2026-12-09)
   - Why: the old kinds (figure, data, report, mockup) mixed format and purpose, so the same pdf was a report or a figure. The old `kind` is only read.
 - **The Outputs screen, the Info panel and the inbox no longer have "Add to the library". The library imports figure outputs instead (user decision, see "Importing outputs as shared figures").** (2026-12-09)
+- **Outputs also open as a tab in the center. A "large view" that uses the whole screen is built separately (user decision).** (2026-12-22)
+  - Why: the tab is for looking at an output next to the sidebars and other work; the large view is for working on the output alone.
+  - Revisit when: the large view is built.
+  - Source: user decision (12/22)
+- **An output's file address blocks scripts, and only the tab's web page runs scripts, in a closed frame.** (2026-12-22)
+  - Why: a page an agent made is only useful when the user can drag and click it, but it must not reach the app's data or the outside. Before, a common rule overwrote the header and scripts ran on the file address too.
+  - Revisit when: browsers accept a rule that blocks WebRTC. Until then, a page that builds one more frame on purpose to use WebRTC can still send a signal outside.
+  - Source: measured in a browser while building the output tab

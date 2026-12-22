@@ -62,6 +62,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
  */
 
 export { effortsOf, fitEffort, modelName } from './AgentPick'
+import { docAttach, type AutoDoc } from './ChatChips'
 export { AGENT_OPEN, sendToAgent } from './ChatChips'
 export { CENTRAL_PAGE } from './CentralChat'
 
@@ -217,7 +218,7 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
 
 /** 새 대화: 고칠 프로젝트(rid가 없을 때, 여럿) · 입력란 하나 */
 /** lead: 입력란 아래 줄 맨 앞에 더할 것 (오른쪽 사이드바의 보낼 곳 칩, 11/30) */
-export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: string; note?: { file: string; title: string }; onCreated(c: Chat): void; lead?: ReactNode }) {
+export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: string; note?: AutoDoc; onCreated(c: Chat): void; lead?: ReactNode }) {
   const client = useQueryClient()
   const projects = useProjects()
   // 앱 고치기 대화는 에이전트 화면에서만, 앱 저장소가 있는 맥에서만 (2단계 10/21)
@@ -257,7 +258,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const lead = <>{before}{!fixed && <ProjectPick picked={rid ? [rid, ...more] : []} projects={projects ?? []} appOk={appOk} apps={apps} appTarget={target} onAppTarget={(id) => { setAppPick(id); store.set('rw-agent-app', id) }} onPick={([r = '', ...rest]) => { setPick(r); store.set('rw-agent-project', r); setAlso(rest); store.set('rw-agent-also', rest) }} />}</>
   return (
     <div className="ac-new" data-ui="새 대화">
-      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note ? { kind: 'note', ref: note.file, label: note.title } : undefined} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} place={<ChatPlaceChip h={here} />}
+      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && docAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} place={<ChatPlaceChip h={here} />}
         placeholder={app ? t('고칠 것을 쓰세요 · 그림 붙여넣기', 'What should change in the app? · paste images') : t('맡길 일을 쓰세요 · / 명령 · @ 노트 붙이기 · 그림 붙여넣기', 'What should the agent do? · / commands · @ attach · paste images')} />}
       {app && <AppFixHint name={target && (apps.find((a) => a.id === target)?.name ?? target)} />}
     </div>
@@ -373,7 +374,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   rid: string
   /** 이 대화 하나만 보인다: 대화 목록 · 새 대화 · 기억한 대화를 쓰지 않는다 (작업 문서의 맡은 대화, 명세 107 C11) */
   only?: string
-  note?: { file: string; title: string }
+  note?: AutoDoc
   onSaved(m: string): void
   /** 연 대화를 노트 옆 패널의 탭으로 */
   onBeside?(id: string): void
@@ -396,7 +397,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   const list = useChatList(rid, true).data?.chats, centralRow = useChatList().data?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
   const known = open && (list?.some((c) => c.id === open) || open === centralRow?.id)
   const current = open && (known || !list) ? open : null
-  const auto: Attach | undefined = note ? { kind: 'note', ref: note.file, label: note.title } : undefined
+  const auto: Attach | undefined = note && docAttach(note)
   const sorted = [...(list ?? [])].filter((c) => !c.archived || c.id === current).sort((a, b) => rank(a) - rank(b) || b.updated.localeCompare(a.updated))
   // 보관한 대화는 목록 아래 접은 묶음에서 열고 되살린다 (명세 59)
   const archived = (list ?? []).filter((c) => c.archived && c.id !== current).sort((a, b) => b.updated.localeCompare(a.updated))

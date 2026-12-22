@@ -6,6 +6,7 @@ import { LOOSE_NOTES_LABEL, LOOSE_NOTES_UI, LOOSE_TOPIC_ID } from './noteKinds'
 import { chatTitles } from './AgentChats'
 import { taskTitles } from './taskView'
 import { shortLabel } from './notes'
+import { outputName } from './outputsView'
 import type { noteOfRoute } from './Sidebar'
 import type { Route } from './router'
 import type { Crumb } from './TopBar'
@@ -42,6 +43,7 @@ return current && rid
     : route.page === 'file' ? [{ label: t('파일', 'File') }, { label: route.path }]
       : route.page === 'concept' || route.page === 'paper' ? [{ label: route.page === 'concept' ? t('개념노트', 'Concept note') : t('문헌노트', 'Literature note') }, { label: library?.notes.find((n) => n.kind === route.page && n.id === route.id)?.title ?? route.id }]
       : route.page === 'task' ? [{ label: t('작업', 'Tasks'), to: { page: 'tasks' as const, rid } }, { label: titles.get(route.task) ?? route.task }]
+      : route.page === 'output' ? [{ label: outputName(rid, route.id) }]
       : route.page === 'topic' ? [{ label: route.tid === LOOSE_TOPIC_ID ? LOOSE_NOTES_LABEL : topics.find((x) => x.id === route.tid)?.title ?? route.tid }]
       : route.page === 'part' ? ((): Crumb[] => {
         const ms = msOfFile(route.file)
@@ -88,6 +90,7 @@ export function tabTitle(tab: Tab, summary: ResearchSummary | null, manuscripts:
     case 'doc': return tab.name
     case 'file': return tab.path.split('/').pop()!
     case 'task': return taskTitles.get(tab.task) ?? tab.task
+    case 'output': return outputName(summary?.id ?? '', tab.id)
     case 'chat': return chatTitles.get(tab.chat) ?? L('대화', 'Conversation')
     case 'topic': return tab.tid === LOOSE_TOPIC_ID ? (ko ? LOOSE_NOTES_UI : LOOSE_NOTES_LABEL) : topics.find((x) => x.id === tab.tid)?.title ?? tab.tid
     case 'part': return manuscripts.flatMap((m) => m.parts).find((p) => p.file === tab.file && !p.line)?.title ?? manuscripts.find((m) => m.main === tab.file)?.name ?? tab.file.split('/').pop()!

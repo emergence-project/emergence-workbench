@@ -16,6 +16,7 @@ code:
   - apps/web/src/NoteToolbar.tsx
   - apps/web/src/NoteScreenFrame.tsx
   - apps/web/src/MarkdownNote.tsx
+  - apps/web/src/outputMention.ts
   - apps/web/src/RightRail.tsx
   - apps/web/src/RightSidebar.tsx
   - apps/web/src/noteEdit.tsx
@@ -34,6 +35,7 @@ figure: NoteToolbarFigure
   - LaTeX 본문은 늘 편집기입니다. LaTeX 노트에서 연필은 이름을 고칩니다.
   - Markdown 편집기는 닫히지 않은 `$$`, `\[`, `\(`에 빨강 물결 밑줄을 긋습니다. 바로 보기에서는 커서가 든 수식에만 긋습니다.
   - 바로 보기는 커서가 있는 줄과 커서가 든 수식만 원문으로 보이고, 나머지는 읽기 화면처럼 보입니다. 예를 들어 `>` 인용은 왼쪽 선으로 보입니다(11/4).
+- Markdown 노트의 글에 적힌 작업물 경로는 읽기 화면과 바로 보기에서 작업물 이름 칩으로 보입니다. 칩을 누르거나 Enter를 누르면 그 작업물이 탭으로 열립니다. 화면을 나눴으면 옆 패널에, 아니면 같은 패널의 새 탭에 엽니다. 파일의 글은 그대로이고, 없는 작업물의 경로는 적은 그대로 보입니다. 그림으로 넣은 작업물은 그림으로 남습니다. 컴파일한 PDF에는 칩이 없습니다.
 - ▶은 노트를 컴파일하고 PDF를 옆 패널에 엽니다.
 - 앱은 저장 중, 충돌, 실패와 그 해결 버튼을 숨기지 않습니다. PDF가 노트보다 오래되었으면 「PDF는 이전 결과」를 보입니다.
 - 저장하지 못한 글은 이 브라우저에 초안으로 남습니다. 노트 · 원고 · 개념노트 · 문헌노트 · 진술이 모두 같습니다.
@@ -76,6 +78,7 @@ figure: NoteToolbarFigure
   - A LaTeX body is always an editor. In a LaTeX note, the pencil edits the name.
   - The Markdown editor puts a red wavy underline under an unclosed `$$`, `\[` or `\(`. In Live, it underlines only the math that holds the cursor.
   - Live shows the source only for the line with the cursor and the math that holds the cursor; the rest looks like the reading view. For example, a `>` quote shows with a line on the left (11/4).
+- An output path written in a Markdown note shows as a chip with the output's name, in the reading view and in Live. Click the chip or press Enter on it to open that output as a tab: in the other pane when the window is split, or as a new tab in the same pane when it is not. The text in the file stays as it is, and the path of an output that does not exist shows exactly as written. An output embedded as a picture stays a picture. A compiled PDF has no chips.
 - ▶ compiles the note and opens the PDF in the side panel.
 - The app does not hide Saving, Conflict, Failed and their resolve buttons. If the PDF is older than the note, it shows "PDF is an earlier result".
 - Text that could not be saved stays in this browser as a draft. This is the same for notes, manuscripts, concept notes, literature notes and statements.

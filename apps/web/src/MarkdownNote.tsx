@@ -14,6 +14,9 @@ import { loadCitedBib } from './citedBib'
 import type { RenderOptions } from './ObsidianMarkdown'
 import { NoteMarkdown } from './NoteMarkdown'
 import { go } from './router'
+import { outputPressed } from './outputMention'
+import { useOutputs } from './outputsView'
+import { goNewTab } from './workspaceTabs'
 import { NoteAsk, type CommentTarget, type TextFound } from './Comments'
 import { askConfirm } from './askText'
 import { t } from './i18n'
@@ -95,6 +98,16 @@ export function followLink(rid: string, e: React.MouseEvent): void {
   void conceptsApi.resolve(target).then((r) => { const section = r ? sectionOf(link) : undefined; go({ page: 'concept', rid, id: r?.id ?? target, ...(section && { section }) }) }).catch(() => {})
 }
 
+/** 노트 속 작업물 칩을 누르거나 Enter: 그 작업물을 탭으로. 나눈 화면이면 옆 칸에(openRoute), 아니면 노트 탭을 그대로 둔 새 탭으로 */
+function followOutput(rid: string, e: React.MouseEvent | React.KeyboardEvent): boolean {
+  const id = outputPressed({ target: e.target, ...('key' in e && { key: e.key }) })
+  if (!id) return false
+  e.preventDefault()
+  e.stopPropagation()
+  goNewTab({ page: 'output', rid, id })
+  return true
+}
+
 /**
  * 본문 읽기·고치기. text는 파일 전체, onSave는 파일 전체를 받는다 (머리말은 지금 파일의 것 그대로).
  * editing은 바깥이 가진다 (노트 머리줄의 고치기).
@@ -124,7 +137,12 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
 }) {
   const start = frontMatterEnd(text)
   const body = text.slice(start)
-  const options = useNoteRender(body, rapi, rid)
+  const base = useNoteRender(body, rapi, rid)
+  const outputs = useOutputs(rid).data?.outputs
+  const options = useMemo(() => {
+    const names = new Map(outputs?.filter((o) => !o.missing).map((o) => [o.id, o.name]))
+    return { ...base, output: (id: string) => names.get(id) }
+  }, [base, outputs])
   // 원고 그림 API는 연구·계산 노트만 받는다. 보조 노트의 로컬 그림은 읽기처럼 파일 위젯으로 둔다.
   const asset = useMemo(() => (file && kind === 'note' ? (name: string) => rapi.noteAssetUrl(file, name) : undefined), [file, kind, rapi])
   const scroller = useRef<HTMLDivElement>(null)
@@ -142,7 +160,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   if (editing) {
     const front = text.slice(0, frontMatterEnd(text))
     return (
-      <div className="md-note-editing">
+      <div className="md-note-editing" onClick={(e) => { followOutput(rid, e) }} onKeyDown={(e) => { followOutput(rid, e) }}>
         {head}
         {citeList}
         <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start}><ConceptEditor initial={body} options={options} notePreview asset={asset} rid={rid} editView={view ?? 'live'}
@@ -160,7 +178,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     )
   }
   return (
-    <div ref={scroller} className="scroll md-note-read" onClick={(e) => followLink(rid, e)} data-ui="노트 본문">
+    <div ref={scroller} className="scroll md-note-read" onClick={(e) => { if (!followOutput(rid, e)) followLink(rid, e) }} onKeyDown={(e) => { followOutput(rid, e) }} data-ui="노트 본문">
       {head}
       <div className="page-body cn-body md-note-body">
         {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={options} asset={asset} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}

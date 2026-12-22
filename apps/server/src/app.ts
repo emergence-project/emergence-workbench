@@ -276,7 +276,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
 
   // 연구 저장소에서 온 파일(SVG·HTML)을 앱 주소에서 열어도 스크립트가 돌지 않게 한다 (hostGuard.ts의 fileResponseHeaders)
   app.addHook('onSend', async (req, reply, payload) => {
-    if (req.url.startsWith('/api/')) for (const [k, v] of Object.entries(fileResponseHeaders(reply.getHeader('content-type')))) reply.header(k, v)
+    if (req.url.startsWith('/api/')) for (const [k, v] of Object.entries(fileResponseHeaders(reply.getHeader('content-type'), reply.getHeader('content-security-policy')))) reply.header(k, v)
     return payload
   })
 

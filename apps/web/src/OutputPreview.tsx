@@ -4,24 +4,10 @@ import { AgentTag, agentFace, UserTag } from './parts/NameTag'
 import { AgentLogo } from './agentLogos'
 import { Icon } from './icons'
 import { t } from './i18n'
+import { parseTable } from './outputTable'
 
-/** 표 미리보기: 앞 9줄 · 6칸 (csv는 쉼표, tsv는 탭. 따옴표 안 쉼표는 나누지 않는다) */
-export function tableOf(text: string, ext: string, rows = 9, cols = 6): string[][] {
-  const sep = ext === 'tsv' ? '\t' : ','
-  const split = (line: string): string[] => {
-    if (sep === '\t') return line.split('\t')
-    const out: string[] = []
-    let cur = '', quoted = false
-    for (const ch of line) {
-      if (ch === '"') quoted = !quoted
-      else if (ch === sep && !quoted) { out.push(cur); cur = '' }
-      else cur += ch
-    }
-    out.push(cur)
-    return out
-  }
-  return text.split(/\r?\n/).filter((l) => l.trim()).slice(0, rows).map((l) => split(l).slice(0, cols).map((c) => c.trim()))
-}
+/** 표 미리보기: 앞 9줄 · 6칸 */
+export const tableOf = (text: string, ext: string, rows = 9, cols = 6): string[][] => parseTable(text, ext, rows, cols).rows
 
 /** 글 미리보기: 마크다운이면 첫 제목을 굵게, 나머지는 문단 몇 개 */
 function TextSheet({ text }: { text: string }) {

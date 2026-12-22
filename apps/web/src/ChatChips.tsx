@@ -70,4 +70,8 @@ export function useInbox(rid: string, take: (a: Inbound[]) => void, el?: RefObje
   }, [rid, tick])
 }
 
+/** 지금 보는 문서: 입력란에 저절로 붙는다. 노트, 또는 작업물의 파일(kind 'file', 12/22). 이름과 경로만 간다 */
+export interface AutoDoc { file: string; title: string; kind?: 'file' }
+export const docAttach = (d: AutoDoc): Attach => ({ kind: d.kind ?? 'note', ref: d.file, label: d.title })
+
 export const ATTACH_NAME: Record<AttachKind, string> = { note: t('노트', 'Note'), topic: t('주제', 'Topic'), file: t('파일', 'File'), selection: t('고른 글', 'Selection'), paper: t('문헌', 'Paper'), record: t('기록', 'Record'), connector: t('커넥터', 'Connector'), element: t('화면 요소', 'Screen element'), terminal: t('터미널', 'Terminal'), screen: t('지금 화면', 'Current screen') }

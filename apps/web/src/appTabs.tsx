@@ -14,6 +14,8 @@ import { DocTab } from './Materials'
 import { RepoFileTab } from './RepoFileTab'
 import { LibraryNote } from './Library'
 import { OutputsPage } from './OutputsPage'
+import { OutputTab } from './OutputTab'
+import { docAttach, type AutoDoc } from './ChatChips'
 import { OverviewPage } from './OverviewPage'
 import { AgentsPage, ProjectInfoPage, StatusPage } from './ProjectInfoPage'
 import { ChangesPage } from './ChangesPage'
@@ -49,7 +51,7 @@ export interface AppTabDeps extends Pick<ReturnType<typeof useProjectData>, 'lib
   msKeyOfTab: (t: { ms?: string }) => string
   firstPartOfRecord: (target: string) => string | undefined
   openRecordPdf: (file: RecordFile) => boolean
-  noteOfPane: (i: number) => { file: string; title: string } | undefined
+  noteOfPane: (i: number) => AutoDoc | undefined
 }
 
 /** 작업 화면의 탭 하나를 그린다 */
@@ -76,7 +78,7 @@ export function renderAppTab(t: Tab, context: TabRenderContext | undefined, { ri
       // 대화 탭에는 다른 패널에서 보는 노트가 붙는다
       const at = layout.panes.findIndex((p) => p.tabs.some((x) => tabKey(x) === tabKey(t)))
       const n = at === -1 ? undefined : noteOfPane(1 - at)
-      return <ChatTab key={t.chat} id={t.chat} auto={n && { kind: 'note', ref: n.file, label: n.title }} onSaved={flash} />
+      return <ChatTab key={t.chat} id={t.chat} auto={n && docAttach(n)} onSaved={flash} />
     }
     case 'task': return <Lazy><TaskReport key={`${rid}/${t.task}`} rid={rid} id={t.task} version={version} topics={topics} onSaved={flash} tocOwner={context?.focused ? tabKey(t) : null} /></Lazy>
     case 'topic': return <TopicPage key={t.tid} rid={rid} rapi={rapi} tid={t.tid} notes={notes} manuscripts={manuscripts} project={current?.title ?? summary.research.title} pc={projectColor(rid)}
@@ -88,6 +90,7 @@ export function renderAppTab(t: Tab, context: TabRenderContext | undefined, { ri
     case 'changes': return <ChangesPage key="changes" rid={rid} />
     // 저장소와 파일은 한 쪽이다(10/28 시안 1-2절). 예전 주소 #/…/files도 같은 쪽
     case 'outputs': return <OutputsPage key="outputs" rid={rid} />
+    case 'output': return <OutputTab key={`${rid}/${t.id}`} rid={rid} id={t.id} focused={context?.focused ?? false} />
     case 'repo': case 'files': return <FilesPage key="repo" rid={rid} rapi={rapi} root={summary.root} version={version} />
     case 'info': return (
       <ProjectInfoPage rid={rid} rapi={rapi} summary={summary} notes={notes} manuscripts={manuscripts}

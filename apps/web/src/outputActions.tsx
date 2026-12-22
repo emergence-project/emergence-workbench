@@ -16,7 +16,7 @@ let asking: string[] | null = null
 const listeners = new Set<() => void>()
 export function askDelete(ids: string[] | null) { asking = ids; listeners.forEach((f) => f()) }
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
-export const useAskingDelete = () => useSyncExternalStore(subscribe, () => asking)
+export const useAskingDelete = () => useSyncExternalStore(subscribe, () => asking, () => asking)
 
 export function useOutputActions(rid: string) {
   const client = useQueryClient()
@@ -43,8 +43,12 @@ export function useOutputActions(rid: string) {
   }
 }
 
-/** 카드 ⋯ 메뉴 (정보 칸의 단추와 같은 일) */
-export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>): MoreItem[] {
+/** 카드 ⋯ 메뉴 (정보 칸의 단추와 같은 일). openTab: 맨 앞에 「탭으로 열기」 (탭 자신의 메뉴에는 없다) */
+export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, openTab?: () => void): MoreItem[] {
+  const items = menuItems(o, a)
+  return openTab ? [{ label: t('탭으로 열기', 'Open in a tab'), ui: '작업물 탭으로 열기', onClick: openTab }, ...items.map((it, i) => (i === 0 ? { ...it, divider: true } : it))] : items
+}
+function menuItems(o: OutputRow, a: ReturnType<typeof useOutputActions>): MoreItem[] {
   return [
     ...(o.state === 'waiting' ? [{ label: t('확인함으로', 'Mark checked'), ui: '작업물 확인함', onClick: () => void a.check([o]) }] : []),
     o.state === 'archived'

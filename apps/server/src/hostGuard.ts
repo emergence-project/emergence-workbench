@@ -58,9 +58,11 @@ export const extraHosts =(env = process.env.RW_ALLOWED_HOSTS): string[] =>
 
 /**
  * API가 내보내는 파일 응답에 붙이는 머리. 모두 nosniff, 스크립트를 품을 수 있는 종류(SVG·XML)는 스크립트를 막고, HTML은 출처 없는 sandbox로 연다.
+ * 라우트가 스스로 적은 CSP(own)가 있으면 그것을 그대로 둔다: 작업물 파일처럼 더 막는 곳을 여기서 풀지 않게 (12/22).
  * 받은(clone) 저장소의 SVG를 새 탭에서 열면 앱 주소에서 돌아 API를 모두 쓸 수 있기 때문이다. PDF·그림·JSON은 그대로 둔다.
  */
-export function fileResponseHeaders(contentType: unknown): Record<string, string> {
+export function fileResponseHeaders(contentType: unknown, own?: unknown): Record<string, string> {
+  if (typeof own === 'string' && own) return { 'x-content-type-options': 'nosniff' }
   const type = String(contentType ?? '').toLowerCase()
   // HTML(발표자료 · 강의 슬라이드)은 스크립트가 돌아야 넘기기 · 크기 맞춤이 되므로, 스크립트는 두고 출처를 없앤다(sandbox).
   // 출처가 없는 페이지의 요청은 Origin이 null이라 allowedRequest가 막고, 앱의 저장소 · 쿠키도 읽지 못한다

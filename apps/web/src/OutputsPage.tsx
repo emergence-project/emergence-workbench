@@ -11,7 +11,7 @@ import { go } from './router'
 import { openRight } from './noteScreen'
 import { OutputPreview, VersionWho } from './OutputPreview'
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
-import { bytes, filterOutputs, formatLabel, GROUP_LABEL, NO_FILTER, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
+import { bytes, filterOutputs, formatLabel, GROUP_LABEL, NO_FILTER, onSecondPress, openOutputTab, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
 import type { OutputRow } from './api'
 import { Empty, EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
@@ -27,13 +27,15 @@ export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
 
 /**
  * 작업물 카드 하나 (프로젝트 작업물 화면 · 에이전트 › 작업물 · 대화 안이 함께 쓴다, 12/2 시안 F 4차).
- * 하단줄: 형식(확장자) · 크기 · 건넨 이 · 시각. place가 있으면(받은편지함) 크기 · 건넨 이 대신 곳, who가 false면(대화 안: 이 대화가 건넴) 건넨 이를 뺀다. menu가 없으면 ⋯도 없다
+ * 하단줄: 형식(확장자) · 크기 · 건넨 이 · 시각. place가 있으면(받은편지함) 크기 · 건넨 이 대신 곳, who가 false면(대화 안: 이 대화가 건넴) 건넨 이를 뺀다. menu가 없으면 ⋯도 없다.
+ * onOpen이 있으면 두 번 누르기(고른 카드에서 Enter도)가 작업물을 탭으로 연다. 한 번 누르기와 Space는 그대로 onPick
  */
-export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, onPick }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; onPick(): void }) {
+export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, onPick, onOpen }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; onPick(): void; onOpen?(): void }) {
   const last = o.versions[o.versions.length - 1]
   return (
     <Card link on={on || chosen} className="ocard" data-ui="작업물 카드" data-ui-item={o.name} tabIndex={0} role="button" aria-pressed={picking ? chosen : on}
-      onClick={onPick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick() } }}
+      onClick={(e) => { onPick(); if (onOpen) onSecondPress(e, onOpen) }}
+      onKeyDown={(e) => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); if (e.key === 'Enter' && on && onOpen) onOpen(); else onPick() }}
       preview={<>
         <OutputPreview rid={rid} o={o} />
         {picking && <input type="checkbox" className="out-cb" checked={chosen} readOnly tabIndex={-1} aria-label={o.name} />}
@@ -84,7 +86,7 @@ export function OutputsPage({ rid }: { rid: string }) {
     pickOutput(rid, o.id)
     openRight('info')
   }
-  const card = (o: OutputRow) => <OutputCard key={o.id} rid={rid} o={o} on={current === o.id} picking={!!picked} chosen={!!picked?.has(o.id)} menu={outputMenu(o, a)} onPick={() => onPick(o)} />
+  const card = (o: OutputRow) => <OutputCard key={o.id} rid={rid} o={o} on={current === o.id} picking={!!picked} chosen={!!picked?.has(o.id)} menu={outputMenu(o, a, () => openOutputTab(rid, o.id))} onPick={() => onPick(o)} onOpen={picked ? undefined : () => openOutputTab(rid, o.id)} />
   const groupItems: MoreItem[] = OUTPUT_GROUPS_UI.map((g) => ({ label: GROUP_LABEL[g](), checked: filter.groups.includes(g), onClick: () => setFilter((f) => ({ ...f, groups: f.groups.includes(g) ? f.groups.filter((x) => x !== g) : [...f.groups, g] })) }))
   const stateItems: MoreItem[] = OUTPUT_STATES_UI.map((s, i) => ({ label: STATE_LABEL[s](), divider: i === 0, checked: filter.states.includes(s), onClick: () => setFilter((f) => ({ ...f, states: f.states.includes(s) ? f.states.filter((x) => x !== s) : [...f.states, s] })) }))
   const sortItems: MoreItem[] = ([['recent', t('최근 판부터', 'Most recent')], ['name', t('이름', 'Name')], ['size', t('크기', 'Size')]] as const).map(([k, label]) => ({ label, checked: sort === k, radio: { group: 'sort' }, onClick: () => setSort(k) }))

@@ -4,11 +4,35 @@ import { useQuery } from '@tanstack/react-query'
 import { outputsApi, type OutputGroup, type OutputRow, type OutputState } from './api'
 import { qk } from './queries'
 import { t } from './i18n'
+import { go } from './router'
 
 /** 프로젝트의 작업물 (화면 캐시: 사이드바 줄 · 작업물 화면 · 정보 칸이 함께 쓴다) */
 export function useOutputs(rid: string, enabled = true) {
-  return useQuery({ queryKey: qk.outputs(rid), queryFn: () => outputsApi(rid).list(), enabled })
+  return useQuery({ queryKey: qk.outputs(rid), queryFn: () => outputsApi(rid).list().then((r) => { for (const o of r.outputs) names.set(`${rid}/${o.id}`, o.name); return r }), enabled })
 }
+/** 작업물 탭 · 위치 표시의 이름. 목록을 읽기 전이나 지운 것은 폴더 이름 */
+const names = new Map<string, string>()
+export const outputName = (rid: string, id: string): string => names.get(`${rid}/${id}`) ?? id
+
+/** 작업물을 가운데 탭으로 연다 (카드 두 번 누르기 · ⋯ 「탭으로 열기」 · 대화 안 카드) */
+export const openOutputTab = (rid: string, id: string) => go({ page: 'output', rid, id })
+
+/**
+ * 카드를 누른 뒤 곧바로 같은 자리를 한 번 더 누르면 run (두 번 누르기). dblclick을 쓰지 않는 까닭: 첫 누름이 정보 칸을 열면
+ * 카드 격자가 좁아져, 둘째 누름이 다른 카드나 정보 칸에 떨어진다. 그 둘째 누름은 여기서 거두어 다른 것을 누르지 않게 한다
+ */
+export function onSecondPress(first: { clientX: number; clientY: number; timeStamp: number }, run: () => void) {
+  const { clientX: x, clientY: y, timeStamp: at } = first
+  const next = (e: MouseEvent) => {
+    document.removeEventListener('click', next, true)
+    if (e.timeStamp - at > SECOND_PRESS_MS || Math.hypot(e.clientX - x, e.clientY - y) > 6) return
+    e.preventDefault()
+    e.stopPropagation()
+    run()
+  }
+  document.addEventListener('click', next, true)
+}
+const SECOND_PRESS_MS = 500
 
 // ---------- 고른 작업물 (작업물 화면 ↔ 오른쪽 정보 칸) ----------
 

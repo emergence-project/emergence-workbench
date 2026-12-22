@@ -106,6 +106,7 @@ import './styles/agent-settings.css'
 import './styles/feedback-proposals.css'
 import './styles/tutorial.css'
 import './styles/outputs.css'
+import './styles/output-tab.css'
 import './styles/agent-question.css'
 import './styles/agent-chats-page.css'
 
