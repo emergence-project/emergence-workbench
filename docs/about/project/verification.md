@@ -24,12 +24,15 @@ code:
 - **열면 할 일만 보입니다.** 할 일은 「판정 대기」 · 「다시 확인」 · 「반례 있음」입니다. 왼쪽 목차의 주황 수도 이 셋의 수입니다. 상태를 「모두」로 바꾸면 프로젝트의 블록이 빠짐없이 나옵니다.
 - **찾기와 고르기:** 제목 · 내용 · 태그로 찾고, 종류 · 태그 · 상태로 고릅니다. 태그와 이름이 같은 개념노트가 있으면 그 노트의 다른 이름으로도 찾습니다.
 - **정렬:** 표의 머리를 누르면 그 열로 정렬하고, 한 번 더 누르면 거꾸로입니다. 태그가 여럿이면 첫 태그로 정렬합니다. 처음에는 바뀐 날이 가까운 것부터입니다.
-- **줄을 누르면** 원래 노트의 그 블록으로 갑니다.
+- **줄을 누르면** 오른쪽 「기계 검증」 칸에 그 블록의 세부정보가 열립니다. 표와 고른 줄은 그대로 남습니다.
+- **오른쪽 레일의 버튼:** 프로젝트 화면에서 본체 아이콘 아래 구분선 밑에 있고, 주황 수는 프로젝트의 할 일입니다. 칸에는 보기가 둘 있습니다.
+  - 목록: 연 노트의 블록을 한 줄씩, 할 일부터 보입니다. 노트를 열지 않았으면 프로젝트의 할 일입니다.
+  - 세부정보: 블록의 글, 주장과 근거, 태그, 참조한 블록과 그 상태입니다. 노트의 블록 ⋯ 메뉴의 「세부정보」도 이것을 엽니다. 「노트에서 보기」는 원래 블록으로, 「작업에서 보기」는 판정하는 작업으로 갑니다.
 - **상태는 저장하지 않습니다.** 블록의 이름표(`rw-claim`)를 가리키는 작업의 주장에서 읽을 때마다 계산합니다. 가리키는 주장이 여럿이면 나중 작업의 나중 주장을 봅니다.
   - 주장이 없으면 「검증 전」, 근거가 아직 없으면 「검증 중」, 근거가 왔고 판정이 없으면 「판정 대기」, 부정 결과면 「반례 있음」입니다.
   - 판정한 뒤에는 「승인」 · 「고칠 것」 · 「멈춤」이고, 부정 결과를 승인하면 「성립하지 않음」입니다. 승인한 뒤 주장이나 근거가 바뀌면 「다시 확인」입니다.
 - **바뀐 날**은 그 블록의 줄을 마지막으로 고친 커밋과 주장의 판정 · 보고 가운데 나중 날입니다. 커밋하지 않은 줄은 파일을 고친 때입니다.
-- **아직 없는 것:** 블록을 에이전트에게 맡기기, 이 화면에서 판정하기, 오른쪽 레일의 버튼입니다. 그래서 지금은 작업의 주장에 `block`이 적힌 블록만 「검증 전」이 아닌 상태가 됩니다.
+- **아직 없는 것:** 블록을 에이전트에게 맡기기, 이 칸에서 판정하기, Lean 문장을 수식으로 옮긴 「검증한 식」과 코드입니다. 그래서 지금은 작업의 주장에 `block`이 적힌 블록만 「검증 전」이 아닌 상태가 됩니다.
 ### 목적
 - 정리와 정의는 여러 노트에 흩어져 있어, 무엇을 확인했고 무엇이 남았는지 한눈에 보기 어렵습니다.
 ### 의도
@@ -50,17 +53,24 @@ code:
   - 까닭: 사용자가 지금 볼 것이 먼저 보입니다. 버린 안은 처음부터 모두 보이는 것입니다.
   - 다시 볼 때: 사용자가 열 때마다 「모두」로 바꿀 때.
   - 출처: 명세 123
+- **세부정보는 오른쪽 레일에 새로 둔 칸에 보인다. 사용자 결정 「정보페이지 말고, 새로 버튼을 두는게 좋지 않을까?」.** (2026-12-22)
+  - 까닭: 끄면 버튼과 칸만 빠지고 본체의 정보 칸은 그대로입니다. 버린 안은 「정보」 칸에 절을 더하는 것입니다.
+  - 다시 볼 때: 버튼을 내는 확장이 여럿이 되어 레일이 길어질 때.
+  - 출처: 명세 123
 
 <!-- en -->
 - **It opens on the to-dos only.** A to-do is "Awaiting verdict", "Check again" or "Counterexample". The orange number in the left sidebar counts the same three. Set the status to "All" to see every block in the project.
 - **Find and filter:** find by title, text or tag, and filter by kind, tag and status. When a concept note has the same name as a tag, its aliases also find the block.
 - **Sort:** click a table header to sort by that column, and click again to reverse. Blocks with several tags sort by the first one. The list starts with the most recently changed.
-- **Clicking a row** goes to that block in its note.
+- **Clicking a row** opens that block's details in the "Machine verification" pane on the right. The table and the chosen row stay.
+- **The right rail button** sits below the divider under the core icons on project screens. Its orange number is the project's to-dos. The pane has two views.
+  - List: the blocks of the open note, one per line, to-dos first. With no note open, it is the project's to-dos.
+  - Details: the block's text, the claim and its evidence, tags, and the referenced blocks with their status. "Details" in a block's ⋯ menu opens it too. "Show in the note" goes to the block, and "Open in the task" goes to the task where you give the verdict.
 - **Status is not stored.** It is worked out on every read from the task claim that points to the block's label (`rw-claim`). When several claims point to it, the later claim of the later task counts.
   - With no claim the block is "Not checked"; with a claim that has no evidence yet, "Checking"; with evidence and no verdict, "Awaiting verdict"; with a negative result, "Counterexample".
   - After a verdict it is "Approved", "Needs changes" or "Paused", and an approved negative result is "Does not hold". When the claim or its evidence changes after approval, it is "Check again".
 - **Changed** is the later of the last commit that touched the block's lines and the claim's verdict or report. For lines not committed yet, it is when the file was edited.
-- **Not there yet:** handing a block to an agent, giving a verdict on this screen, and a button in the right rail. So for now only blocks named by `block` in a task claim have a status other than "Not checked".
+- **Not there yet:** handing a block to an agent, giving a verdict in this pane, and the checked statement (the Lean sentence turned into math) with its code. So for now only blocks named by `block` in a task claim have a status other than "Not checked".
 ### Purpose
 - Theorems and definitions are spread over many notes, so it is hard to see what has been checked and what is left.
 ### Intent
@@ -80,4 +90,8 @@ code:
 - **It opens on the to-dos only, and the rest appears when the status is set to "All".** (2026-12-22)
   - Why: what the user should look at now comes first. The rejected option was showing everything from the start.
   - Revisit when: the user switches to "All" every time.
+  - Source: spec 123
+- **Details appear in a new pane of the right rail. The user's decision "wouldn't a new button be better than the Info page?".** (2026-12-22)
+  - Why: turning it off removes only the button and the pane, and the core Info pane stays as it is. The rejected option was adding a section to Info.
+  - Revisit when: several extensions add buttons and the rail gets long.
   - Source: spec 123

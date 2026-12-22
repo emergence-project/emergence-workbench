@@ -20,13 +20,13 @@ const freshBlocks = (wb: Workbench): PlacedBlock[] => noteBodies(wb, true).filte
 export const projectBlocks = (wb: Workbench): DocBlock[] => placedBlocks(wb).map((b) => b.block)
 
 /** 블록과, 그 블록의 마지막 줄 (첫 줄은 block.line) */
-export function placedBlocks(wb: Workbench): { block: DocBlock; last: number }[] {
+export function placedBlocks(wb: Workbench): { block: DocBlock; refs: string[]; last: number }[] {
   const bodies = noteBodies(wb).filter(({ row }) => row.format === 'md')
   const keys = new Map(allManuscripts(wb).map((m) => [m.main, m.key]))
-  return bodies.flatMap(({ row, body }) => blocksOf(row, body).map(({ from, to, refs: _refs, label, ...b }) => {
+  return bodies.flatMap(({ row, body }) => blocksOf(row, body).map(({ from, to, refs, label, ...b }) => {
     const key = keys.get(row.file)
     const lineAt = (i: number) => body.slice(0, i).split('\n').length
-    return { block: { ...b, ...(label && { label }), line: lineAt(from), ...(key && { key }) }, last: lineAt(to) }
+    return { block: { ...b, ...(label && { label }), line: lineAt(from), ...(key && { key }) }, refs, last: lineAt(to) }
   }))
 }
 

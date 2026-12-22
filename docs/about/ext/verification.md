@@ -19,7 +19,7 @@ code:
 - 수학 · 물리 연구에서 기계로 확인할 수 있는 정리를, 연구와 나란히 확인해 가게 합니다.
 ### 끄면 달라지는 것
 - 설정 › 기능의 「기계 검증」 스위치로 이 컴퓨터에서 켜고 끕니다(플러그인 `verification`, 단계 「실험」).
-- 끄면 왼쪽 목차의 줄과 화면, API가 다시 시작 없이 빠집니다. 노트의 블록과 작업은 그대로이고, 다시 켜면 앞의 상태가 보입니다.
+- 끄면 왼쪽 목차의 줄과 화면, 오른쪽 레일의 버튼과 칸, 블록 ⋯ 메뉴의 「세부정보」, API가 다시 시작 없이 빠집니다. 노트의 블록과 작업은 그대로이고, 다시 켜면 앞의 상태가 보입니다.
 ### 결정
 - **확장 하나로 만들고 스위치 하나로 모두 켜고 끈다. 사용자 결정 「그냥 키면 다켜지고, 끄면 다 꺼지는게 낫지 않아?」.** (2026-12-22)
   - 까닭: 부분마다 켜면 끈 부분에 기대는 화면이 어긋납니다. 버린 안은 계산 · 기호 계산 · Lean을 따로 켜는 스위치입니다.
@@ -33,7 +33,7 @@ code:
 - In mathematics and physics research, check the theorems a machine can check alongside the research itself.
 ### When off
 - Turn it on or off on this computer with the "Machine verification" switch in Settings › Features (plugin `verification`, stage "Experiment").
-- When it is off, the sidebar row, the screen and the API go away without a restart. Blocks in notes and tasks stay, and the earlier status comes back when it is turned on again.
+- When it is off, the sidebar row, the screen, the right rail button and its pane, "Details" in a block's ⋯ menu, and the API go away without a restart. Blocks in notes and tasks stay, and the earlier status comes back when it is turned on again.
 ### Decisions
 - **Build it as one extension with one switch for everything. The user's decision "just turn it all on when on, and all off when off".** (2026-12-22)
   - Why: with a switch per part, a screen that leans on a part turned off goes wrong. The rejected option was separate switches for computation, symbolic computation and Lean.

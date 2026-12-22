@@ -5,6 +5,8 @@ import { BLOCK_STATES } from '../plugins/verification/index.js'
 
 export const VerificationBlock = DocBlock.extend({
   state: z.enum(BLOCK_STATES),
+  /** 이 블록이 쓰는 다른 블록 (노트의 Uses 줄에 적힌 그대로) */
+  refs: z.array(z.string()),
   /** 블록의 글이나 상태가 마지막으로 바뀐 때 (ms) */
   at: z.number(),
   /** 이 상태를 읽은 작업의 주장. 맡긴 적이 없으면 없다 */

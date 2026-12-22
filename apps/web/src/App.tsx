@@ -377,7 +377,7 @@ export function App() {
           </div>
         )}</CrashScreen>
         {agentSideShown && <aside className="agent-side" data-ui="에이전트 사이드바"><AgentSideBody onSaved={flash} terminalOnly={route.page === 'agent'} chatId={route.page === 'agent' ? route.id : undefined} /><SideResize edge="right" /></aside>}
-        {rightAble && <RightRail fallback={rightFallback} open={rightOpenNow} onPick={pickRight} />}
+        {rightAble && <RightRail rid={globalPage ? null : rid} fallback={rightFallback} open={rightOpenNow} onPick={pickRight} />}
       </div>
 
       {quickMemo && rapi && summary && (() => {

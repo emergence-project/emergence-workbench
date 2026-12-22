@@ -1,21 +1,18 @@
 import type { EditBlocks, OtherBlocks } from './BlockMenu'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { sectionOf } from './conceptSection'
 import type { EditView } from './NoteToolbar'
-import { openCite, publishToc } from './noteScreen'
+import { publishToc } from './noteScreen'
 import { useCitesInView } from './NoteCites'
 import { headingTitle } from './pageToc'
-import { conceptsApi, docsApi, type BibEntry, type ResearchApi } from './api'
+import { docsApi, type ResearchApi } from './api'
 import { ConceptEditor } from './ConceptEditor'
 import { COMMON_COMMANDS, type Command } from './conceptCommands'
 import { OPTIONAL_AUX_NOTE_COMMANDS } from './auxNoteCommands'
-import { useConceptRender } from './conceptRender'
-import { CITE_EVENT, citeKeys } from './citeKeys'
-import { loadCitedBib } from './citedBib'
+import { followLink, useNoteRender } from './noteReading'
 import { openBlock, useProjectBlocks } from './noteBlocks'
-import { withEmbeds, type RenderOptions } from './ObsidianMarkdown'
+import { withEmbeds } from './ObsidianMarkdown'
+import { usePluginOpenBlock } from './plugins'
 import { NoteMarkdown } from './NoteMarkdown'
-import { go } from './router'
 import { outputPressed } from './outputMention'
 import { useOutputs } from './outputsView'
 import { goNewTab } from './workspaceTabs'
@@ -64,46 +61,6 @@ export const AUX_NOTE_COMMANDS: Command[] = [
   EMBED_COMMAND,
   ...COMMON_COMMANDS,
 ]
-
-
-/** 기호 모음(공유 기호 파일) + 이 노트에서 처음 나온 순서의 인용 번호 + bib의 제목 (프로젝트 bib, 없으면 공유 라이브러리) */
-export function useNoteRender(text: string, rapi: ResearchApi, rid?: string): RenderOptions {
-  const base = useConceptRender(rid)
-  const [bib, setBib] = useState<BibEntry[] | null>(null)
-  const keys = useMemo(() => citeKeys(text), [text])
-  const keyList = keys.join(',')
-  useEffect(() => { void loadCitedBib(rapi, keyList ? keyList.split(',') : []).then(setBib) }, [rapi, keyList])
-  return useMemo(() => {
-    const byKey = new Map((bib ?? []).map((e) => [e.key, e]))
-    return {
-      ...base,
-      // 예전 LaTeX 노트에서 옮긴 명령 가운데 KaTeX에 없는 것 (파일은 그대로 두고 그릴 때만)
-      macros: { '\\Tilde': '\\tilde', ...base.macros },
-      cite: (k: string) => { const i = keys.indexOf(k); return i >= 0 ? String(i + 1) : '?' },
-      citeTitle: (k: string) => { const e = byKey.get(k); return e ? [e.author?.split(/\s+and\s+/)[0], e.year, e.title].filter(Boolean).join(' · ') : k },
-    }
-  }, [base, keys, bib])
-}
-
-/** [[링크]]를 누르면 그 개념노트를 이 프로젝트 작업 화면에서 연다 */
-export function followLink(rid: string, e: React.MouseEvent): void {
-  const link = (e.target as HTMLElement).closest('.ob-link')?.getAttribute('title')
-  const target = link?.replace(/#.*$/, '').split('/').pop()
-  const cite = (e.target as HTMLElement).closest('.ob-cite')
-  if (cite) {
-    e.preventDefault()
-    // [1]을 누르면 그 논문을 고른다: 본문 아래 붙박이 「인용한 논문」 칸이 있으면 거기서(10/7 19:42), 없으면 정보 칸의 「인용한 논문」 보기에서 (명세 70 정보 패널)
-    const key = cite.getAttribute('data-keys')?.split(' ')[0]
-    const box = (e.currentTarget as HTMLElement).querySelector('.cited')
-    if (key && box) box.dispatchEvent(new CustomEvent(CITE_EVENT, { detail: key }))
-    else if (key) openCite(key)
-    return
-  }
-  if (!target) return
-  // 없는 이름이면 그 이름으로 개념노트 탭을 연다: 탭이 「아직 없는 노트」 화면을 보인다 (11/30 결정 2 B)
-  // [[노트#절]]은 그 절로 (명세 58)
-  void conceptsApi.resolve(target).then((r) => { const section = r ? sectionOf(link) : undefined; go({ page: 'concept', rid, id: r?.id ?? target, ...(section && { section }) }) }).catch(() => {})
-}
 
 /** 끼워 넣은 블록의 띠에 있는 노트 이름을 누르거나 Enter: 원래 블록으로 (명세 123) */
 function followEmbed(e: React.MouseEvent | React.KeyboardEvent, open: (ref: string) => void): boolean {
@@ -165,6 +122,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     return { ...base, block, output: (id: string) => names.get(id) }
   }, [base, block, outputs])
   const openRef = (ref: string) => { const b = block?.(ref); if (b) openBlock(rid, b) }
+  const openDetail = usePluginOpenBlock()
   const others = useMemo((): OtherBlocks | undefined => (file && blocks ? { doc: file, blocks, label: docsApi(rid).labelBlock } : undefined), [file, blocks, rid])
   // 원고 그림 API는 연구·계산 노트만 받는다. 보조 노트의 로컬 그림은 읽기처럼 파일 위젯으로 둔다.
   const asset = useMemo(() => (file && kind === 'note' ? (name: string) => rapi.noteAssetUrl(file, name) : undefined), [file, kind, rapi])
@@ -208,7 +166,8 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     <div ref={scroller} className="scroll md-note-read" onClick={(e) => { if (!followEmbed(e, openRef) && !followOutput(rid, e)) followLink(rid, e) }} onKeyDown={(e) => { if (!followEmbed(e, openRef)) followOutput(rid, e) }} data-ui="노트 본문">
       {head}
       <div className="page-body cn-body md-note-body">
-        {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={options} asset={asset} onBlock={editBlock} otherBlocks={others} openRef={openRef} onBlockHistory={file ? (b) => openBlockHistory(rid, file, b) : undefined} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
+        {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={options} asset={asset} onBlock={editBlock} otherBlocks={others} openRef={openRef} onBlockHistory={file ? (b) => openBlockHistory(rid, file, b) : undefined}
+          onBlockDetail={file && openDetail ? (n, label) => openDetail(rid, { doc: file, n, ...(label && { label }) }) : undefined} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
         {file && <NoteSuggestions rid={rid} file={file} body={scroller} />}
         {footer}
         {citeList}

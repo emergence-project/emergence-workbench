@@ -1937,5 +1937,19 @@
   "블록 표 머리": "Block table head",
   "블록 상태": "Block status",
   "블록 없음": "No blocks",
-  "블록 모두 보기": "Show all blocks"
+  "블록 모두 보기": "Show all blocks",
+  "기계 검증 칸 머리": "Machine verification pane head",
+  "블록 목록 보기": "Block list view",
+  "블록 세부정보 보기": "Block details view",
+  "블록 카드": "Block card",
+  "블록 카드 목록": "Block card list",
+  "블록 세부정보": "Block details",
+  "블록 세부정보 내용": "Block details content",
+  "노트에서 보기": "Show in the note",
+  "블록 글": "Block text",
+  "블록 검증 결과": "Block verification",
+  "블록 태그": "Block tags",
+  "블록 참조": "Block references",
+  "작업에서 보기": "Open in the task",
+  "확장 버튼 구분선": "Extension buttons divider"
 }

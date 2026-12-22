@@ -71,12 +71,12 @@ export function refItems(blocks: NoteBlock[], n: number, edit: EditBlocks, canLa
   ]
 }
 
-interface BodyProps { /** 이 블록의 버전 기록 열기 */ history?(): void; others?: OtherBlocks; blocks: NoteBlock[]; n: number; page: BlockPage; setPage(p: BlockPage): void; close(): void; edit: EditBlocks; canLabel: boolean }
+interface BodyProps { /** 확장이 낸 세부정보 열기 (명세 123 기계 검증) */ detail?(): void; /** 이 블록의 버전 기록 열기 */ history?(): void; others?: OtherBlocks; blocks: NoteBlock[]; n: number; page: BlockPage; setPage(p: BlockPage): void; close(): void; edit: EditBlocks; canLabel: boolean }
 
 /** 태그 · 참조 목록에 한 번에 보이는 수. 더 있으면 찾아서 고른다 */
 const LIST_SHOWN = 12
 
-export function BlockMenuBody({ blocks, n, page, setPage, close, edit, canLabel, others, history }: BodyProps) {
+export function BlockMenuBody({ blocks, n, page, setPage, close, edit, canLabel, others, history, detail }: BodyProps) {
   const b = blocks[n]!
   const [draft, setDraft] = useState('')
   const open = (to: BlockPage, label: string, note: string) => <button key={to} type="button" role="menuitem" aria-haspopup="menu" onClick={() => setPage(to)}>
@@ -88,7 +88,8 @@ export function BlockMenuBody({ blocks, n, page, setPage, close, edit, canLabel,
     {open('refs', t('참조', 'References'), b.refs.length ? String(b.refs.length) : '')}
     <div className="nb-paint"><span className="more-menu-label">{t('하이라이트', 'Highlight')}</span>
       <PaintDots color={b.color ?? null} onClear={() => patch(blocks, n, edit, { color: null })} onChange={(color) => patch(blocks, n, edit, { color })} /></div>
-    {history && row({ label: t('버전 기록', 'Version history'), divider: true, ui: '블록 버전 기록', onClick: history }, close, true)}
+    {detail && row({ label: t('세부정보', 'Details'), divider: true, ui: '블록 세부정보', onClick: detail }, close, true)}
+    {history && row({ label: t('버전 기록', 'Version history'), divider: !detail, ui: '블록 버전 기록', onClick: history }, close, true)}
   </>
   const names = { kind: t('종류', 'Kind'), tags: t('태그', 'Tags'), refs: t('참조', 'References') }
   const items = page === 'kind'
@@ -144,7 +145,7 @@ function BlockMenu({ page, setPage, ...rest }: Omit<BodyProps, 'page' | 'setPage
  * 읽기 화면의 블록마다 띠 끝에 ⋯ 메뉴를 둔다 (명세 123). 본문은 글로 만든 HTML이라, 그린 뒤 띠를 찾아 단추를 끼운다.
  * 고치면 본문을 다시 그려 띠가 새것이 되므로, 어느 메뉴가 열렸는지는 여기서 기억한다: 태그를 잇달아 붙여도 메뉴가 닫히지 않는다.
  */
-export function BlockMenus({ root, html, text, edit, canLabel, others, openRef, onHistory }: { root: RefObject<HTMLElement | null>; html: string; text: string; edit: EditBlocks; canLabel: boolean; others?: OtherBlocks; openRef?(ref: string): void; onHistory?(b: BlockMark): void }) {
+export function BlockMenus({ root, html, text, edit, canLabel, others, openRef, onHistory, onDetail }: { root: RefObject<HTMLElement | null>; html: string; text: string; edit: EditBlocks; canLabel: boolean; others?: OtherBlocks; openRef?(ref: string): void; onDetail?(n: number, label?: string): void; onHistory?(b: BlockMark): void }) {
   const blocks = useMemo(() => parseNoteBlocks(text), [text])
   const [heads, setHeads] = useState<{ n: number; el: Element }[]>([])
   const [embeds, setEmbeds] = useState<{ n: number; ref: string; gone: boolean; el: Element }[]>([])
@@ -158,7 +159,7 @@ export function BlockMenus({ root, html, text, edit, canLabel, others, openRef, 
     setEmbeds(inset.every((e) => here[e.n]?.ref === e.ref) ? inset : [])
   }, [root, html, blocks, text])
   return [...heads.filter(({ n }) => blocks[n]).map(({ n, el }) => createPortal(
-    <BlockMenu blocks={blocks} n={n} edit={edit} canLabel={canLabel} others={others} history={onHistory && (() => { const { kind, title, label } = blocks[n]!; onHistory({ n, kind, title, ...(label && { label }) }) })} page={open?.n === n ? open.page : null} setPage={(page) => setOpen(page && { n, page })} />, el, String(n))),
+    <BlockMenu blocks={blocks} n={n} edit={edit} canLabel={canLabel} others={others} detail={onDetail && (() => onDetail(n, blocks[n]!.label))} history={onHistory && (() => { const { kind, title, label } = blocks[n]!; onHistory({ n, kind, title, ...(label && { label }) }) })} page={open?.n === n ? open.page : null} setPage={(page) => setOpen(page && { n, page })} />, el, String(n))),
   ...embeds.map(({ n, ref, gone, el }) => createPortal(
     <EmbedMenu {...(!gone && openRef && { open: () => openRef(ref) })} remove={() => edit((src) => removeBlockEmbed(src, n, ref))} />, el, `embed-${n}`))]
 }
