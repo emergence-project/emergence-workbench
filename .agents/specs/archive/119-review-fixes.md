@@ -22,3 +22,5 @@
 **건드릴 영역.** 고위험: `gitsync.ts` · `agentPolicy.ts` · `scripts/ci/` · `.github/`. 보호: `.agents/rules/` · `.agents/skills/` · `.agents/specs/README.md` · `AGENTS.md` · `app-guide/` · `scripts/ci/` · `.github/`.
 
 **승인.** 2026-12-22, 사용자가 검토 보고서 전체를 대화에서 본 뒤: 「지적한 모든 내용 다 수정해」
+
+끝: 2026-12-22 · 이룸 · #1337 · #1380 · #1381 · #1382 · #1383 · #1384 · #1385 · #1386 · #1387 · #1388 · #1389

@@ -5,9 +5,10 @@
  */
 import { useEffect, useState } from 'react'
 import type { Chat } from './api'
-import type { Ask } from './AgentChatItems'
+import type { Ask } from './AgentAskFrame'
 import { t } from './i18n'
-import { AskCard, askPending, ASK_FOCUS, MockupCard, PlanCard } from './AgentChatItems'
+import { AskCard, MockupCard, PlanCard } from './AgentAskCards'
+import { askPending, ASK_FOCUS } from './AgentAskFrame'
 import { FeedbackCard, feedbackCardPending, pruneFeedbackDrafts, type FeedbackCardItem } from './AgentFeedbackCard'
 import { ProjectCard, projectCardPending, type ProjectCardItem } from './AgentProjectCard'
 import { QuestionCard } from './AgentQuestionCard'

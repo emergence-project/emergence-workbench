@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ConflictError, notesApi, type NoteRow, type ManuscriptInfo, type ManuscriptPart, type ResearchApi, type Topic, type TrashedNote } from './api'
 import type { BlockStatus } from '@rw/core'
-import type { FlashAction } from './App'
 import { statusLabel } from './format'
 import { descriptionLines, MathText } from './parts/cardParts'
 import { useConceptMacros } from './conceptMacros'
@@ -13,7 +12,7 @@ import { store } from './store'
 import { TopicEditDialog } from './TopicEditDialog'
 import { isClosed, notesOfTopic, SORTS, sortNotes, STATUS_ORDER, type NoteSort } from './topicNotes'
 import { openPart } from './Manuscript'
-import { partNumber } from './OverviewPage'
+import { partNumber } from './partNumber'
 import { NOTE_KIND_LABEL } from './NewNote'
 import { Card, CardActions } from './parts/Card'
 import { Icon } from './icons'
@@ -30,6 +29,7 @@ import { StarIcon } from './marks'
 import { Segmented } from './parts/Segmented'
 import { cx } from './parts/cx'
 import { IconButton, TextButton } from './parts/Button'
+import { TRASH_DAYS } from './noteTrash'
 
 /**
  * 주제 (10/5 "주제와 노트"): 노트를 묶기만 하는 한 단계. research.yaml의 topics:에 적는다 (서버 topics.ts).
@@ -47,21 +47,6 @@ const allParts = (manuscripts: ManuscriptInfo[]): PartRef[] =>
 export const topicParts = (t: Topic, manuscripts: ManuscriptInfo[]) => allParts(manuscripts).filter((r) => t.parts.includes(r.p.id))
 /** ★ 먼저, 그다음 적은 순 */
 export const byStar = (list: Topic[]) => [...list.filter((t) => t.star), ...list.filter((t) => !t.star)]
-
-export const TRASH_DAYS = 15
-
-/** 연구노트·계산 노트를 바로 지우고 되돌리기를 알린다. 휴지통에 15일 보관하며 원고는 지우지 않는다. */
-export function trashNoteWithUndo(rapi: ResearchApi, ms: ManuscriptInfo, onChanged: () => void, onSaved: (m: string, action?: FlashAction) => void) {
-  return rapi.trashNote(ms.key).then((trashed) => {
-    onChanged()
-    onSaved(tr(`"${ms.name}"${eulReul(ms.name)} 지웠습니다`, `Deleted "${ms.name}"`), {
-      label: tr('되돌리기', 'Undo'),
-      run: () => rapi.restoreNote(trashed.id)
-        .then(() => { onChanged(); onSaved(tr('되살렸습니다', 'Restored')) })
-        .catch((e: Error) => onSaved(e.message)),
-    })
-  }).catch((e: Error) => onSaved(e.message))
-}
 
 /** 원고(논문) 하나 = 카드 하나 (10/4 16:10 반려 "아직 수정 필요": 장 목록을 늘어놓지 않는다. 장은 원고를 열면 목차에) */
 export function PaperCards({ rid, manuscripts, onCopy, onRemove, onAdd }: { rid: string; manuscripts: ManuscriptInfo[]; onCopy?(key: string): void; onRemove?(ms: ManuscriptInfo): void; onAdd?(): void }) {
@@ -200,7 +185,6 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
         </div>
       ) : <p className="ts-desc muted">{tr('설명이 없습니다. 연필을 눌러 적습니다.', 'No description. Click the pencil to write one.')}</p>}
     </header>}
-
 
     <div className="ts-bar">
       <span className="ts-sum" title={loose ? tr('주제가 없는 노트 · 오른쪽 사이드바에서 주제를 고릅니다', 'Notes without a topic · Pick a topic in the right sidebar') : undefined}>{notesError && !notes.length ? <span className="error-text">{tr(`노트 목록을 읽지 못했습니다: ${notesError.message}`, `Could not read the notes: ${notesError.message}`)}</span> : <span>{tr('노트', 'Notes')} {mine.length}</span>}{statusCounts(STATUS_ORDER)}</span>

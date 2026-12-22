@@ -4,7 +4,7 @@ import { askConfirm } from './askText'
 import type { FlashAction } from './flash'
 import type { ToolbarItem } from './NoteToolbar'
 import { Tag } from './parts/Tag'
-import { TRASH_DAYS } from './Topics'
+import { TRASH_DAYS } from './noteTrash'
 import { eulReul, josa, plural, revealLabel, t } from './i18n'
 
 /**

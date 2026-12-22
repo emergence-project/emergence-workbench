@@ -15,9 +15,12 @@ summary:
 code:
   - apps/server/src/restartHold.ts
   - apps/server/src/agentChatsBase.ts
+  - apps/server/src/agentChatsStored.ts
   - apps/server/src/routes/settings.ts
   - apps/server/src/agentAskRestore.ts
   - apps/server/src/agentChats.ts
+  - apps/server/src/agentChatsView.ts
+  - apps/server/src/agentChatsResume.ts
   - apps/web/src/AgentAskRestored.tsx
 ---
 <!-- ko -->

@@ -2,8 +2,6 @@ import { SUBJECTS_CHANGED } from './SubjectPicker'
 import { subjectsApi, type SubjectCount } from './api/subjects'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { conceptsApi, knowledgeApi, topicKey, type ConceptMd, type ConceptRow, type ConceptSources, type KnowledgeInfo, type KnowledgeTopic, type LibraryInfo } from './api'
-import { useConceptMacros } from './conceptMacros'
-import { useFigureUrl } from './figureEmbed'
 import { ConceptEditor } from './ConceptEditor'
 import { useStudyBooks } from './Study'
 import { Icon } from './icons'
@@ -29,7 +27,6 @@ import { useReviewTargetOwner } from './suggestionView'
 import { SideTabs } from './SectionToc'
 import { SideResize } from './sideWidth'
 import { t } from './i18n'
-import { obj, store, strings } from './store'
 export { sourceUrl, citeLabel, ConceptSidePanel } from './ConceptNoteSide'
 import { type DocState, ConceptCites, ConceptDocInfo, citeLabel, ConceptSidePanel, conceptFile } from './ConceptNoteSide'
 import { NoteCitesPortal, useCitesInView } from './NoteCites'
@@ -43,6 +40,7 @@ import { dropNoteTitle } from './noteNumbers'
 import { TextButton } from './parts/Button'
 import { ConceptTitle, afterConceptRename } from './ConceptTitle'
 import { scrollToSection, sectionOf } from './conceptSection'
+import { useConceptRender } from './conceptRender'
 
 /**
  * 개념노트 (2026-10-04 재설계, shared-library/concepts/*.md).
@@ -66,12 +64,6 @@ export function useKnowledge(info: LibraryInfo | null): { data: KnowledgeInfo | 
 }
 
 export { forgetConceptMacros } from './conceptMacros'
-/** rid: 그 프로젝트의 노트를 그릴 때 (![[그림]]을 그 프로젝트 전용 그림에서 먼저 찾는다) */
-export function useConceptRender(rid?: string): RenderOptions {
-  const macros = useConceptMacros()
-  const figure = useFigureUrl(rid)
-  return useMemo(() => ({ macros, assetUrl: conceptsApi.assetUrl, ...(figure && { figure }) }), [macros, figure])
-}
 
 const isUnfinished = (t: KnowledgeTopic) => !!t.concept && (t.concept.format === 'md' ? (t.concept.unfinished?.length ?? 0) > 0 : t.concept.empty)
 const isChecked = (t: KnowledgeTopic) => !!t.concept && (t.concept.format === 'md' ? t.concept.checked === 'ok' : t.concept.status === 'reviewed')
@@ -79,23 +71,6 @@ const isChecked = (t: KnowledgeTopic) => !!t.concept && (t.concept.format === 'm
 export function conceptCounts(topics: KnowledgeTopic[]) {
   const notes = topics.filter((t) => t.concept)
   return { notes: notes.length, unfinished: notes.filter(isUnfinished).length, checked: notes.filter(isChecked).length, studyOnly: topics.filter((t) => !t.concept && t.study).length }
-}
-
-const RECENT_KEY = 'rw-concepts-recent'
-/** 연 때까지 적은 기록 (지식 첫 화면 "최근 노트"의 "오늘 열었음"). 옛 기록(id만)은 연 때 없이 읽는다 */
-const OPENED_KEY = 'rw-concepts-opened'
-const readRecent = (): string[] => store.get<string[]>(RECENT_KEY, [], strings)
-/** 최근 연 개념노트 (최근 것부터, 10개까지): id와 연 때(ms, 모르면 없음) */
-export function readOpened(): { id: string; at?: number }[] {
-  // 못 읽으면 옛 기록만
-  const timed = store.get<{ id: string; at: number }[]>(OPENED_KEY, [], (v) => (Array.isArray(v) ? v.flatMap((x) => { const o = obj(x); return typeof o?.id === 'string' && typeof o.at === 'number' ? [{ id: o.id, at: o.at }] : [] }) : undefined))
-  const seen = new Set(timed.map((x) => x.id))
-  return [...timed, ...readRecent().filter((id) => !seen.has(id)).map((id) => ({ id }))].slice(0, 10)
-}
-/** 저장 못 해도 목록은 돈다 */
-export const pushRecent = (id: string) => {
-  store.set(RECENT_KEY, [id, ...readRecent().filter((x) => x !== id)].slice(0, 10))
-  store.set(OPENED_KEY, [{ id, at: Date.now() }, ...readOpened().filter((x) => x.id !== id && x.at !== undefined)].slice(0, 10))
 }
 
 /** 분류만 보이는 나무. 이름은 목록을 거르고, 꺾쇠는 하위 분류를 여닫는다. */

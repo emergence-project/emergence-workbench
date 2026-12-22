@@ -1,5 +1,5 @@
 import type { AboutPart, AboutSection } from './aboutContent'
-import { sectionAnchor } from './aboutContent'
+import { sectionAnchor } from './about/places'
 import { checkRecord, checkState, lastPr, prsSince, useAboutChecks } from './aboutChecks'
 import type { AboutCheck } from './api'
 import { portUrl } from './about/code'

@@ -11,7 +11,7 @@ import { Banner } from './parts/Banner'
 import { Button, TextButton } from './parts/Button'
 import { qk } from './queries'
 import { href } from './router'
-import { CopyCommandButton } from './SetupChecklist'
+import { CopyCommandButton } from './CopyCommandButton'
 
 export const DIST: Record<NonNullable<TexStatus['dist']>, string> = { tinytex: 'TinyTeX', mactex: 'MacTeX', texlive: 'TeX Live', miktex: 'MiKTeX' }
 

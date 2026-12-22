@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { EditReviewRow, EditSuggestion } from './api'
-import { useConceptRender } from './ConceptNotes'
+import { useConceptRender } from './conceptRender'
 import { InlineReview } from './InlineEdits'
 import { useRightMode } from './noteScreen'
 import { useAgentEdits } from './projectQueries'

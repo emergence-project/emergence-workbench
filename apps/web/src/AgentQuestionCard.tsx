@@ -2,7 +2,7 @@
 // 허락 카드의 코드 상자 대신 질문 · 선택지 단추를 보인다. 고른 답은 도구의 답으로 에이전트에게 간다 (서버 agentQuestions.ts). 사용자만 답한다
 import { useState } from 'react'
 import type { Chat } from './api'
-import { useAnswer, AskFrame, type Ask } from './AgentChatItems'
+import { useAnswer, AskFrame, type Ask } from './AgentAskFrame'
 import { CardLabel, CardPager } from './parts/Card'
 import { AskBox, AskHead } from './AgentAskParts'
 import { Tag } from './parts/Tag'

@@ -21,12 +21,12 @@ import { t, HERE } from './i18n'
 import { NoLibraryActions } from './LibraryLink'
 import { SideTabs } from './SectionToc'
 import { loadPdfjs } from './pdfjs'
-export { PAPERS_CHANGED } from './PaperInfo'
 import { CHANGED, announce, PaperListSlots, PaperSide, PaperInfoPane } from './PaperInfo'
 import { openRight, useRightMode } from './noteScreen'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
+import { matchPaper, takePendingPick } from './paperPick'
 
 /**
  * 논문 라이브러리 (10/6 L2: 첫 화면은 LibraryHome.tsx, 이 파일은 "목록").
@@ -92,14 +92,6 @@ const filterTest = (f: PaperFilter | undefined): ((p: PaperRow) => boolean) => {
   return FILTERS.find((x) => x.id === f)?.test ?? (() => true)
 }
 
-/** 찾기: 제목 · 저자 · 저널 · bib 키 · arXiv 번호 (낱말마다 모두 맞아야) */
-export function matchPaper(p: PaperRow, q: string): boolean {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-  if (!words.length) return true
-  const hay = [p.title, p.authors.join(' '), p.venue ?? '', p.key, p.eprint ?? '', p.year ?? ''].join(' ').toLowerCase()
-  return words.every((w) => hay.includes(w))
-}
-
 /** 논문 사이드바. 목차 보기는 연 논문이면 PDF 목차(11/9 22:50 진행), 첫 화면이면 구역 제목(11/30) */
 export function PapersSide({ filter, list }: { filter?: PaperFilter; list: boolean }) {
   const [data] = usePapers()
@@ -152,9 +144,6 @@ const sortOf = (v: unknown): Sort | undefined => {
   return o && c && (o.dir === 1 || o.dir === -1) ? { col: c.id, dir: o.dir, ...(typeof o.lead === 'string' && { lead: o.lead }) } : undefined
 }
 
-/** 첫 화면에서 목록으로: 고른 논문을 오른쪽 칸에 연 채로 (목록이 처음 그릴 때 한 번 가져간다) */
-let pendingPick: string | null = null
-export function showPaper(key: string) { pendingPick = key; go({ page: 'shelf', list: true }) }
 // ---------- 화면 ----------
 
 export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSaved }: { filter?: PaperFilter; open?: string; rightOpen?: boolean; onSaved(m: string): void }) {
@@ -173,7 +162,7 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
   const [show, setShowState] = useState<Show>(isShow(routeFilter) ? routeFilter : 'all')
   useEffect(() => { if (isShow(routeFilter)) setShowState(routeFilter) }, [routeFilter])
   const setShow = (v: Show) => { setShowState(v); if (isShow(routeFilter)) go({ page: 'shelf', list: true }) }
-  const [picked, setPicked] = useState<string | null>(() => { const k = pendingPick; pendingPick = null; return k })
+  const [picked, setPicked] = useState<string | null>(takePendingPick)
   // 고르면 정보 칸을 연다 (닫혀 있으면 고른 것이 보이지 않는다). 고른 것을 다시 눌러 풀 때는 그대로 둔다
   const pick = (k: string | null) => { setPicked(k); if (k) openRight('info') }
   // 첫 화면에서 골라 온 논문(showPaper)도: 화면을 옮길 때 폰이 사이드바를 닫는 것(App.tsx의 usePhoneCloses) 뒤에 열리게 한 박자 늦춘다
