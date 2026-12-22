@@ -6,8 +6,7 @@ import YAML from 'yaml'
 import { git as gitAt } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import { HERE, t } from './i18n.js'
-import { fetchProblem } from './gitsync.js'
-import { rebaseAside } from './rebaseAside.js'
+import { fetchProblem, rebaseAside } from './gitsync.js'
 
 const exec = promisify(execFile)
 
@@ -254,7 +253,7 @@ async function updateAppNow(root: string, running: string, steps: UpdateSteps, r
     }
     const ahead = Number(await git(root, 'rev-list', '--count', '@{upstream}..HEAD'))
     try {
-      // 앱과 상관없는 고친 파일이 남아 있을 수 있다. 치우지 않고 그 자리에 둔 채 옮긴다 (rebaseAside.ts. 받을 버전이 같은 파일을 고치면 inspect가 이미 막았다)
+      // 앱과 상관없는 고친 파일이 남아 있을 수 있다. 치우지 않고 그 자리에 둔 채 옮긴다 (gitsync.ts rebaseAside. 받을 버전이 같은 파일을 고치면 inspect가 이미 막았다)
       if (ahead > 0) await rebaseAside(root, '@{upstream}')
       else await git(root, 'merge', '--ff-only', '--quiet', '@{upstream}')
     } catch (e) {

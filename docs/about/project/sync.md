@@ -17,7 +17,6 @@ code:
   - apps/web/src/ProjectInfoPage.tsx
   - apps/web/src/SyncSettings.tsx
   - apps/server/src/gitsync.ts
-  - apps/server/src/rebaseAside.ts
   - apps/server/src/pathOccupant.ts
   - apps/server/src/gitSyncState.ts
   - apps/server/src/syncTiming.ts
