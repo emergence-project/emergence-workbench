@@ -13,12 +13,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { z } from 'zod'
 import { LeanReport, type CheckStatus, type LeanItem } from '@rw/core/contract/verification'
+import type { LentPlace } from '../../agentLent.js'
 import { writeAtomic } from '../../fsutil.js'
 import { t } from '../../i18n.js'
 import { WorkbenchError } from '../../workbench.js'
 import { newJob, runBoxed, tail, type Job } from './boxedRun.js'
 import { boxBlocked, macBox, type Box } from './checkBox.js'
-import { copyForRun, leanHash, readCheck, type CheckSetup } from './checkConfig.js'
+import { CHECK_CONFIG, commandPath, copyForRun, leanHash, readCheck, type CheckSetup } from './checkConfig.js'
 import { dropLibrary, getLibrary, giveLibrary, libraryGot, libraryOf } from './library.js'
 
 export const LEAN_RESULT = 'workbench/verification/lean.json'
@@ -30,6 +31,8 @@ type Saved = z.infer<typeof Saved>
 const Ledger = z.record(z.string(), z.object({
   approved: z.object({ print: z.string(), at: z.string(), command: z.array(z.string()), files: z.record(z.string(), z.string()) }).optional(),
   seal: z.string().optional(),
+  /** 수정 권한: 켤 때의 저장소와 사용자가 본 폴더. 설정 파일이 바뀌거나 같은 이름으로 다른 저장소를 등록해도 넓어지지 않는다 */
+  edit: z.object({ at: z.string(), repo: z.string(), dirs: z.array(z.string()) }).optional(),
   last: z.object({ at: z.string(), seconds: z.number(), error: z.string().optional() }).optional(),
   /** 라이브러리를 받다 난 오류 */
   libraryError: z.string().optional(),
@@ -82,6 +85,7 @@ export function checkStatus(at: CheckAt, blocked = boxBlocked()): CheckStatus {
     ...(setup && { command: setup.command, lean: setup.lean, files: Object.keys(setup.files), print: setup.print }),
     approval, ...(approval === 'changed' && { changed }), ...(blocked && { blocked }),
     ...(library && { library }),
+    ...(mine.edit && sameRepo(at.repo, mine.edit.repo) ? { edit: { on: true, dirs: mine.edit.dirs } } : setup && { edit: { on: false, dirs: editDirs(setup) } }),
     ...(running?.rid === at.rid && running.what === 'check' && { running: { at: running.at } }), ...(mine.last && { last: mine.last }),
     ...(s && { result: { at: s.at, trusted: s.trusted, stale: staleOf(at.repo, s, setup), items: s.report.items.length, problems: s.report.problems } }),
   }
@@ -103,6 +107,24 @@ export function approveCheck(at: CheckAt, print: string, now = new Date()): void
   note(at.configDir, at.rid, { approved: { print, at: now.toISOString(), command: read.setup.command, files: read.setup.files } })
 }
 export const revokeCheck = (at: CheckAt): void => note(at.configDir, at.rid, { approved: undefined })
+
+const sameRepo = (repo: string, was: string) => { try { return fs.realpathSync(repo) === was } catch { return false } }
+const editDirs = (s: CheckSetup) => [...new Set([s.lean, ...s.tools].map((d) => path.posix.normalize(d).replace(/\/$/, '')))]
+/** 앱 고치기 대화가 이 프로젝트의 검증 코드를 고치게 켜고(화면이 본 지문 print) 끈다(undefined). 검사 명령의 허락과는 따로다 */
+export function lendEdit(at: CheckAt, print: string | undefined, now = new Date()): void {
+  if (print === undefined) { note(at.configDir, at.rid, { edit: undefined }); return }
+  const read = readCheck(at.repo)
+  if (read.config !== 'ready') throw new WorkbenchError(409, t('검사 명령을 읽지 못했습니다', 'The check command could not be read'))
+  if (read.setup.print !== print) throw new WorkbenchError(409, t('보는 동안 검사 명령이나 도구가 바뀌었습니다. 다시 확인하세요', 'The check command or its tools changed while you were looking. Look again'))
+  const dirs = editDirs(read.setup)
+  // 노트와 기록이 든 폴더, 점으로 시작하는 폴더(.git · .claude처럼 다른 도구의 설정)는 빌려주지 않는다
+  if (dirs.some((d) => /^workbench(\/|$)|(^|\/)\./i.test(d))) throw new WorkbenchError(409, t('도구나 Lean 폴더가 workbench 안이거나 점으로 시작해 켤 수 없습니다', 'Cannot be turned on: a tools or Lean folder is inside workbench or starts with a dot'))
+  note(at.configDir, at.rid, { edit: { at: now.toISOString(), repo: fs.realpathSync(at.repo), dirs } })
+}
+export function lentPlaces(configDir: string, projects: { rid: string; repo: string }[]): LentPlace[] {
+  const all = ledger(configDir)
+  return projects.flatMap(({ rid, repo }) => { const e = all[rid]?.edit; return e && sameRepo(repo, e.repo) ? [{ rid, repo, dirs: e.dirs, files: [CHECK_CONFIG] }] : [] })
+}
 
 /** 도구가 적은 단계를 그대로 믿지 않고 공리와 가정으로 한 번 더 낮춘다. 이름표가 겹치면 어느 것도 고르지 않는다 */
 export function settle(report: LeanReport): LeanReport {

@@ -128,6 +128,8 @@ export interface AgentChatsDeps extends OtherRunners {
   project: (rid: string) => { repo: string; title: string; appRoot?: string; state?: import('@rw/core/contract/research').ProjectState }
   /** 묻지 않고 읽는 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: () => string[]
+  /** 이 앱을 고치는 대화가 고칠 수 있는 연구 프로젝트의 자리 (사용자가 켠 것만, agentLent.ts) */
+  lent?: () => import('./agentLent.js').LentPlace[]
   /** 에이전트가 처음부터 함께 보는 폴더 (공용 라이브러리) */
   extraDirs: () => string[]
   /** 대화가 바뀌면 (화면 알림) */
