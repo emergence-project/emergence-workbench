@@ -20,11 +20,11 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - 서버는 그대로 맥 안 주소에서만 받고, Tailscale이 전해 준 요청 가운데 이 컴퓨터와 같은 계정에서 온 것만 받습니다.
 - 맥에 Tailscale이 없거나 꺼져 있으면 그렇다고 알리고 받을 곳을 가리킵니다. 처음 한 번 tailnet에서 HTTPS를 허락해야 하면 그 쪽으로 가는 링크를 보입니다. 맥이 잠자면 폰에서도 열리지 않으니 늘 켜 두는 컴퓨터에서 켭니다.
 - 폰에서는 읽기, 피드백 답, 기록 메모, 에이전트 대화를 합니다. 폰 폭(600px 아래)에서는 탭 넷(차례 · 프로젝트 · 대화 · 설정)이 있고, 폰으로 처음 열면 **내 차례**가 뜹니다.
-- **내 차례**는 모든 프로젝트에서 사용자를 기다리는 것을 카드로 모은 한 목록입니다: 피드백 답 · 에이전트 질문 · 지시 결과 · 흐름 결정 · 수정 검토, 그리고 맨 아래 지식 라이브러리의 에이전트 질문 · 지시. 결정이 필요한 카드가 종류 차례로 놓입니다.
+- **내 차례**는 모든 프로젝트에서 사용자를 기다리는 것을 카드로 모은 한 목록입니다: 피드백 답 · 에이전트 질문 · 지시 결과 · 흐름 결정 · 수정 검토, 지식 라이브러리의 에이전트 질문 · 지시, 그리고 맨 아래에 알림 종의 나머지 답할 것(허락을 기다리는 대화 · 라이브러리 점검 · 저장소 등). 맨 아래 카드는 누르면 처리하는 화면으로 갑니다. 결정이 필요한 카드가 종류 차례로 놓입니다.
   - 글 없이 끝나는 답(승인 · 진행 · 중단)은 카드에서 바로 누릅니다. 보내는 동안 그 카드의 단추는 꺼집니다. 질문 · 재처리와 기록 · 지시는 카드를 눌러 시트에서 답합니다.
   - 결정을 묻는 피드백 답은 **질문 · 중단 · 진행** 셋(피드백 답의 종류 그대로), 지시는 **의견 보내기 · 승인**입니다. 의견 보내기는 카드 안 한 줄 입력란이고, 시트의 지시 카드와 같은 판단입니다. 카드의 다른 곳을 누르면 시트에서 보고서를 읽습니다.
   - 반영이 끝난 피드백과 끝낼 조건을 통과한 지시는 그 아래 옅은 **확인만** 줄로 하나씩 이어지고, 줄마다 승인합니다. 「확인만 모두 승인」은 확인 창 없이 한꺼번에 승인합니다.
-  - 맨 위 수 줄은 「결정 n · 확인 n」이고, 「차례」 탭의 수는 결정 필요만 셉니다.
+  - 맨 위 수 줄은 「결정 n · 확인 n」이고, 「차례」 탭의 수는 결정 필요만 셉니다. 이 수는 맥 상단바 알림 종의 답할 것 수와 같습니다([알림 종과 배너](#/about/f-common/notices)).
 - **프로젝트** 탭은 프로젝트 목록(「내 차례」 수와 노트 상태 수) → 프로젝트 안(주제 · 기록 · 지시) → 주제의 노트 목록이고, 노트를 누르면 읽기 화면으로 열립니다. 폰의 노트 화면에는 수정 · 컴파일이 없고, 코멘트는 남깁니다.
 - **대화** 탭은 메신저처럼 대화 목록이 먼저이고, 줄을 누르면 맥과 같은 대화가 이어지며, 새 대화는 시트에서 씁니다.
 - **＋ 메모**는 어느 화면에서나 프로젝트 기록(메모 · 할 일 · 질문)을 남기고, 지금 보는 프로젝트가 먼저 골라져 있습니다(끝난 프로젝트여도).
@@ -69,11 +69,11 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - The server still listens only on the Mac's own address, and of the requests Tailscale passes on, it accepts only those from the same account as this computer.
 - If the Mac has no Tailscale or it is off, the app says so and points to where to get it. If HTTPS must be allowed once on the tailnet, it shows a link to that page. When the Mac sleeps it does not open on the phone either, so turn it on on a Mac that stays on.
 - On the phone the user reads, answers feedback, writes record memos and talks with agents. At phone width (under 600px) there are four tabs (Turn · Projects · Chats · Settings), and the first time the user opens it on a phone, **Your turn** shows.
-- **Your turn** is one list of cards for what waits for the user in all projects: feedback answers, agent questions, instruction results, flow decisions and edit reviews, and at the bottom agent questions and instructions from the knowledge library. Cards that need a decision come in order of kind.
+- **Your turn** is one list of cards for what waits for the user in all projects: feedback answers, agent questions, instruction results, flow decisions and edit reviews, agent questions and instructions from the knowledge library, and at the bottom the bell's other things to answer (conversations waiting for permission, library checks, repositories and so on). A card at the bottom opens the screen where the user handles it. Cards that need a decision come in order of kind.
   - Answers that need no text (Approve · Proceed · Stop) are pressed right on the card. While one is being sent, that card's buttons are off. Questions, returns, records and instructions are answered in a sheet opened from the card.
   - A feedback answer that asks for a decision has three buttons, **Question · Stop · Proceed** (the kinds of feedback answer as they are), and an instruction has **Send comment · Approve**. Send comment is a one-line input inside the card and is the same decision as the instruction card in the sheet. Clicking elsewhere on the card opens the report in the sheet.
   - Feedback that has shipped and instructions that passed their done conditions follow below as faint **Review only** rows, approved one by one. "Approve all review-only" approves them all at once without a confirm dialog.
-  - The count row at the top reads "Decide n · Review n", and the count on the Turn tab counts only what needs a decision.
+  - The count row at the top reads "Decide n · Review n", and the count on the Turn tab counts only what needs a decision. It equals the number of things to answer in the Mac's notice bell ([Notice bell and banners](#/about/f-common/notices)).
 - The **Projects** tab goes project list (Your turn counts and note status counts) → inside a project (topics · records · instructions) → a topic's note list, and a note opens in the reading view. The phone's note screen has no edit or compile; comments still work.
 - The **Chats** tab lists conversations first, like a messenger; a row continues the same conversation as on the Mac, and a new conversation is written in a sheet.
 - **＋ Memo** leaves a project record (memo · to-do · question) from any screen, with the project the user is looking at chosen first (even a finished one).
