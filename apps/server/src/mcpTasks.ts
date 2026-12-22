@@ -16,6 +16,8 @@ const enc = encodeURIComponent
 /** 앱 서버가 돌려준 맡긴 일 (답에 쓰는 칸만) */
 const TaskReply = z.object({ task: z.object({ id: z.string(), file: z.string(), state: z.string(), hash: z.string() }).passthrough() })
 const taskOf = (body: unknown) => TaskReply.parse(body).task
+/** 보고가 기본 브랜치가 아닌 브랜치의 작업 폴더에 적혔을 때 붙이는 말 */
+const branchNote = (o: C.Report2Reply['otherBranch']) => (o ? ` Note: this was written on branch ${o.branch}, not ${o.defaultBranch}, because the repository is checked out there. Tell the user.` : '')
 /** 형식 2 작업의 계산한 상태와 대화 (목록에 보일 것만) */
 const statusOf = (t: Record<string, unknown>) => { const v = C.TaskV2.safeParse(t.v2); return v.success ? { status: v.data.status, ...(v.data.chat ? { chat: v.data.chat } : {}) } : {} }
 
@@ -154,7 +156,7 @@ export function registerTaskTools(server: McpServer, o: {
       const r = await write(`/api/researches/${enc(rid)}/task-reports`, payload)
       if (!r.ok) return r.error
       const done = C.Report2Reply.parse(r.body)
-      return text(`Reported on ${done.taskId}.${done.claimIds.length ? ` New claims: ${done.claimIds.join(', ')}.` : ''} reportHash: ${done.hash}.${done.userChanged ? ` The user changed ${done.userChanged.join(', ')} since you read it: read_task again.` : ''}`)
+      return text(`Reported on ${done.taskId}.${done.claimIds.length ? ` New claims: ${done.claimIds.join(', ')}.` : ''} reportHash: ${done.hash}.${done.userChanged ? ` The user changed ${done.userChanged.join(', ')} since you read it: read_task again.` : ''}${branchNote(done.otherBranch)}`)
     }
     const taskId = id ?? rest.taskId
     if (!taskId || !rest.baseHash) return fail('kind (old format) needs id and baseHash.')
@@ -167,7 +169,8 @@ export function registerTaskTools(server: McpServer, o: {
     const r = await write(`/api/researches/${enc(rid)}/tasks/${enc(taskId)}/report`, payload)
     if (!r.ok) return r.error
     const t = taskOf(r.body)
-    return text(`Reported. The task is now ${t.state}${t.state === 'result' || t.state === 'proposed' ? ' (the user\'s turn)' : ''}. Hash: ${t.hash}. Run agent:check-tasks only if you also edited task files directly.`)
+    const { otherBranch } = C.Report2Reply.pick({ otherBranch: true }).strip().parse(r.body)
+    return text(`Reported. The task is now ${t.state}${t.state === 'result' || t.state === 'proposed' ? ' (the user\'s turn)' : ''}. Hash: ${t.hash}. Run agent:check-tasks only if you also edited task files directly.${branchNote(otherBranch)}`)
   })
 
   server.registerTool('record_run', {

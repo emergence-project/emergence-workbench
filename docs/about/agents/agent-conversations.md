@@ -41,6 +41,10 @@ code:
 - **어느 화면에서나**(11/16): 홈 · 피드백 · 소개 · 설정처럼 프로젝트 밖 화면에서도 오른쪽 사이드바에 에이전트가 열립니다. 중앙과 모든 프로젝트의 최근 대화를 그 자리에서 이어 가고, 거기서 새로 쓴 말은 중앙에게 갑니다.
 - **고칠 프로젝트**(11/8, 11/19): 새 대화에서 고칠 프로젝트를 여럿 고를 수 있고, 하나는 늘 남습니다. 대화는 처음 고른 프로젝트에서 열리고 **고른 프로젝트만 고칩니다**. 다른 프로젝트 · 라이브러리(개념노트)는 필요할 때 읽기만 하고 대화에 「범위 밖」으로 보입니다. 예전의 「전체」 범위는 없앴고, 전에 연 전체 · 주제 · 노트 대화는 그대로입니다. 프로젝트 안에서 연 새 대화는 그 프로젝트만 고칩니다.
 - **중앙에 중재 요청**: 범위 밖을 고칠 일이나 대화 중에 만난 앱 버그는 에이전트가 `central_help`로 중앙 대화에 요청합니다. 중앙 대화는 그 대화가 도는 중에도 깨어나 맞는 하위 대화(그 프로젝트 · 앱 수정)를 엽니다. 중앙 대화가 없으면 에이전트가 사용자에게 말로 알립니다.
+- **중앙 대화와 피드백 가르기**(12/22): 지금 하는 일을 이어 가는 데 필요하면 중앙 대화에 요청하고, 앱에 대해 나중에 처리해도 되는 말은 피드백으로 남깁니다.
+  - 중앙 대화: 다른 프로젝트 · 개념노트를 고칠 일, 지금 일을 막는 앱 버그. 중앙이 맞는 대화에 맡깁니다.
+  - 피드백: 앱의 수정 · 질문 · 제안. 사용자가 카드의 「올리기」를 누르면 항목으로 남고, 사용자는 피드백 화면에서 처리와 답을 봅니다.
+  - 같은 일은 둘 가운데 한 곳에만 남깁니다.
 - 노트는 앱을 거쳐서만 고치고(수정 검토에 오름), 파일을 바로 쓰지 못합니다. 고치는 동안 그 노트를 잡아 다른 대화가 같은 노트를 고치지 못합니다. 도는 대화와 사용 중인 파일은 `GET /api/agent-work`에도 보입니다.
 - **기록으로 남기기**: 직접 연 대화에서 남길 것이 나오면, 에이전트가 대화를 바탕으로 물은 것 한 줄 · 결론 몇 줄 · 고친 곳을 초안으로 씁니다. 사용자가 고친 뒤 「저장」해야 기록이 됩니다.
 - 차례가 끝나도 에이전트는 10분 동안 열려 있어 다음 말을 바로 받습니다. 멈추기는 하던 차례만 끊고 에이전트는 열어 두어, 다음 말이 앞 내용을 처음부터 다시 읽지 않고 이어 갑니다(뒤에서 돌던 명령도 함께 멈춤).
@@ -95,6 +99,10 @@ code:
 - **From any page** (11/16): on pages outside a project (home, feedback, about, settings) the right sidebar also opens agents. The user continues Central and recent conversations from every project in place, and what they type there goes to Central.
 - **Projects to edit** (11/8, 11/19): a new conversation can pick several projects to edit, and one always stays. The conversation opens in the first project picked and **edits only the picked projects**. Other projects and the library (concept notes) are read only when needed and show as "out of scope" in the conversation. The old "Everything" scope is gone; earlier Everything, topic and note conversations stay as they were. A new conversation opened inside a project edits only that project.
 - **Asking Central to mediate**: for an edit outside its scope, or an app bug met on the way, the agent asks the central conversation with `central_help`. Central wakes even while that conversation runs and opens the right sub-conversation (that project or an app fix). Without a central conversation, the agent tells the user in words.
+- **Central or feedback** (12/22): ask the central conversation when the current work needs it to go on, and leave feedback for anything about the app that can be handled later.
+  - Central conversation: an edit in another project or a concept note, or an app bug that blocks the current work. Central hands it to the right conversation.
+  - Feedback: a fix, question or suggestion about the app. It becomes an item when the user presses "File it" on the card, and the user sees the handling and the answer on the Feedback screen.
+  - Put the same matter in only one of the two.
 - Notes are edited only through the app (they go to edit review), never written directly. While editing, the conversation claims the note so no other conversation edits it. Running conversations and claimed files also show in `GET /api/agent-work`.
 - **Leave as a record**: when a conversation the user opened themselves has something worth keeping, the agent drafts one line on what was asked, a few lines of conclusion and the places edited. It becomes a record only after the user edits it and presses Save.
 - After a turn ends the agent stays open for 10 minutes, so it takes the next message at once. Stop ends only the current turn and keeps the agent open, so the next message carries on without rereading everything (background commands stop too).
