@@ -160,10 +160,6 @@ export async function readMarks(wb: Workbench, library: string | undefined, id: 
   return { hash: t.hash, status: taskStatus({ ...t.v2, resultAt: t.resultAt }, results), claims }
 }
 
-/** 아직 담당 대화에 넣지 않은 의견들. 닫은 작업의 의견은 보내지 않는다 */
-export const unsentOpinions = (t: Task): { id: string; statement: string; reason: string; judgedAt: string | undefined }[] =>
-  (t.v2 && !t.v2.closed ? t.v2.claims.flatMap((c) => (c.verdict === 'send-back' && !c.sentAt ? [{ id: c.id, statement: c.statement, reason: c.reason ?? '', judgedAt: c.judgedAt }] : [])) : [])
-
 /** 담당 대화에 넣은 의견에 sent-at을 적는다 (넣는 데 성공한 뒤에만 부른다). 부르는 쪽이 읽은 때와 사이에 await가 없어야 한다 */
 export function markSent(wb: Workbench, id: string, claimIds: readonly string[], now = new Date()): Task {
   return edit(wb, mine(wb, id), (doc) => { for (const cid of claimIds) editClaim(doc, cid, (claim) => { claim['sent-at'] = stamp(now) }) })

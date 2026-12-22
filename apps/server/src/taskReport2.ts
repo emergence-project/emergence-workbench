@@ -13,6 +13,7 @@ import { t as tl } from './i18n.js'
 import { userZoneChanges } from './taskChangeCheck.js'
 import { newFormat2, readSections, scanSections, writesFormat2 } from './taskFormat2.js'
 import { parseTask, readTask, saveTask, scanTasks, stamp, taskIdFor, taskPath, TASKS_DIR } from './tasks.js'
+import { hashWithoutOpinions, hasReadOpinions, needOpinionsRead } from './taskUnsent.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 import path from 'node:path'
 
@@ -146,7 +147,8 @@ export function applyReport(t: Task, content: string, body: Report, now: Date): 
     setText(claim, 'question', u.question)
     if (u.negative === true) claim.negative = true; else if (u.negative === false) delete claim.negative
     // 재보고: 「의견 보내기」를 받은 주장을 고치면 판정이 이력으로 내려가고 판정 대기가 된다. 다른 판정(승인 · 멈춤 · 폐기)과 지문은 그대로 둔다
-    if (claim.verdict === 'send-back') lowerVerdict(claim, 'rereport', at)
+    // 여기 온 의견은 에이전트가 읽은 것이다(reportTask2의 needOpinionsRead). 대화로 넣은 적이 없으면 읽고 답한 지금이 전달된 때다
+    if (claim.verdict === 'send-back') { claim['sent-at'] ??= at; lowerVerdict(claim, 'rereport', at) }
   }
   let last = Math.max(0, ...claims.map((c) => Number(/^C-(\d+)$/.exec(String(c.id))?.[1] ?? 0)))
   const claimIds: string[] = []
@@ -157,7 +159,7 @@ export function applyReport(t: Task, content: string, body: Report, now: Date): 
       if (!old) throw new WorkbenchError(400, tl(`replaces: 없는 주장 ${a.replaces}`, `replaces: no such claim ${a.replaces}`))
       if (typeof old['replaced-by'] === 'string' && old['replaced-by']) throw new WorkbenchError(409, tl(`${a.replaces}는 이미 ${old['replaced-by']}로 바뀌었습니다.`, `${a.replaces} was already replaced by ${old['replaced-by']}.`))
       old['replaced-by'] = id
-      if (old.verdict === 'send-back') lowerVerdict(old, 'replaced', at)
+      if (old.verdict === 'send-back') { old['sent-at'] ??= at; lowerVerdict(old, 'replaced', at) }
     }
     const claim: Rec = { id, statement: a.statement, evidence: a.evidence.map(evidenceOut) }
     setText(claim, 'condition', a.condition)
@@ -222,28 +224,28 @@ function checkBase(t: Task & { v2: NonNullable<Task['v2']> }, body: Report): Use
   if (body.claims?.update?.length) filled.push('claims.update')
   const changed = (base: string | undefined) => { const z = base ? zones(base) : []; return z.length ? tl(` 그사이 사용자가 바꾼 것(userChanged): ${z.join(', ')}.`, ` The user changed meanwhile (userChanged): ${z.join(', ')}.`) : '' }
   if (body.baseHash === undefined) {
-    if (filled.length) throw new ConflictError(tl(`baseHash가 필요합니다: 이미 글이 있는 칸(${filled.join(', ')})을 바꾸려 합니다. read_task로 다시 읽고 reportHash를 baseHash로 보내세요.`, `baseHash is required: this would change fields that already have content (${filled.join(', ')}). Read again with read_task and send reportHash as baseHash.`), t.v2.reportHash)
+    if (filled.length) throw new ConflictError(tl(`baseHash가 필요합니다: 이미 글이 있는 칸(${filled.join(', ')})을 바꾸려 합니다. read_task로 다시 읽고 reportHash를 baseHash로 보내세요.`, `baseHash is required: this would change fields that already have content (${filled.join(', ')}). Read again with read_task and send reportHash as baseHash.`), hashWithoutOpinions(t, body.baseHash))
     return undefined
   }
-  if (body.baseHash.split('.')[0] !== agent) throw new ConflictError(tl('그새 에이전트 구역(2–4절 · 주장 · next · outputs)이 바뀌었습니다. read_task로 다시 읽은 뒤 보고하세요.', 'The agent zone (sections 2–4, claims, next, outputs) changed in the meantime. Read again with read_task, then report.') + changed(body.baseHash), t.v2.reportHash)
+  if (body.baseHash.split('.')[0] !== agent) throw new ConflictError(tl('그새 에이전트 구역(2–4절 · 주장 · next · outputs)이 바뀌었습니다. read_task로 다시 읽은 뒤 보고하세요.', 'The agent zone (sections 2–4, claims, next, outputs) changed in the meantime. Read again with read_task, then report.') + changed(body.baseHash), hashWithoutOpinions(t, body.baseHash))
   const z = zones(body.baseHash)
   return z.length ? z : undefined
 }
 
 /** 형식 2 작업의 보고. by = 부른 에이전트 이름 (MCP 입구의 x-rw-agent) */
 export function reportTask2(wb: Workbench, body: Report, by: string | undefined, now = new Date()): C.Report2Reply {
-  const reply = (id: string, claimIds: string[], userChanged?: UserZone[]) => {
-    const v2 = readFormat2(wb, id).v2
-    return { taskId: id, hash: v2.reportHash, claimIds, ...(userChanged ? { userChanged } : {}) }
+  const reply = (id: string, claimIds: string[], userChanged?: UserZone[], read = true) => {
+    return { taskId: id, hash: hashWithoutOpinions(readFormat2(wb, id), body.baseHash, read), claimIds, ...(userChanged ? { userChanged } : {}) }
   }
   const existing = body.taskId ? readFormat2(wb, body.taskId) : body.chat ? taskOfChat(wb, body.chat) : undefined
   if (existing) {
     const t = readFormat2(wb, existing.id)
     if (t.v2.closed) throw closedError()
     const userChanged = checkBase(t, body)
+    needOpinionsRead(t, body.baseHash, [...(body.claims?.update ?? []).map((u) => u.id), ...(body.claims?.add ?? []).flatMap((a) => a.replaces ?? [])])
     let claimIds: string[] = []
     saveTask(wb, t, (content) => { const r = applyReport(t, content, body, now); claimIds = r.claimIds; return r.content })
-    return reply(t.id, claimIds, userChanged)
+    return reply(t.id, claimIds, userChanged, hasReadOpinions(t, body.baseHash))
   }
   // 새 작업: 앱 안 대화의 첫 보고(chat을 적는다)이거나 앱 밖 에이전트(chat 없음). 글을 다 만든 뒤 한 번에 쓴다: 보고가 거절되면 빈 작업도 남지 않는다
   const draft = draftFormat2(wb, { title: body.title, slug: body.slug, agent: by, chat: body.chat }, now)

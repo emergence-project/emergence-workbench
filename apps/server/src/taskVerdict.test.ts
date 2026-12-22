@@ -349,6 +349,43 @@ describe('C7 · 의견 전달', () => {
     expect(prompts.length).toBe(n)
     expect(await chatCount()).toBe(count)
   })
+  it('에이전트가 읽지 않은 의견이 있는 주장을 고치면 409로 의견을 건네고, 읽고 다시 보내면 받는다. 의견은 어느 쪽으로도 사라지지 않는다', async () => {
+    const id = await two(); const old = (await read(id)).v2!.reportHash
+    await both(id)
+    const post = (payload: Record<string, unknown>) => send('POST', '/task-reports', { taskId: id, ...payload }, AGENT)
+    const kept = text(id)
+    for (const claims of [{ update: [{ id: 'C-01', condition: 'L=32' }] }, { add: [{ ...claim(), replaces: 'C-01' }] }]) {
+      const r = await post({ baseHash: old, claims })
+      expect(r.statusCode, r.body).toBe(409)
+      expect(r.json().error).toContain('첫 의견'); expect(r.json().error).toContain('둘째 의견')
+      expect(r.json().currentHash).toBe((await read(id)).v2!.reportHash)
+      expect(text(id)).toBe(kept)
+    }
+    // 다른 칸만 고친 보고는 받지만, 그 답의 해시로는 의견을 읽은 것이 되지 않는다 (답에 의견의 글이 없다)
+    const other = await post({ baseHash: old, summary: '새 결론' })
+    expect(other.statusCode).toBe(200)
+    expect(other.json().userChanged).toEqual(['verdicts'])
+    const noText = await post({ process: '덮기', summary: '덮기' })
+    for (const hash of [other.json().hash, noText.json().currentHash]) expect((await post({ baseHash: hash, claims: { update: [{ id: 'C-01', condition: 'L=32' }] } })).statusCode).toBe(409)
+    expect((await read(id)).v2!.status.top).toBe('undelivered')
+    // 409가 건넨 해시로 그대로 다시 보내면 받는다: 맡은 대화가 없는 앱 밖 에이전트도 막히지 않는다
+    const told = await post({ baseHash: other.json().hash, claims: { update: [{ id: 'C-01', condition: 'L=32' }] } })
+    const done = await post({ baseHash: told.json().currentHash, claims: { update: [{ id: 'C-01', condition: 'L=32' }] } })
+    expect(done.statusCode, done.body).toBe(200)
+    const [a, b] = (await read(id)).v2!.claims
+    expect(a!.history).toMatchObject([{ verdict: 'send-back', reason: '첫 의견', by: 'rereport', sentAt: expect.stringMatching(/^\d{4}-/) }])
+    expect(b).toMatchObject({ verdict: 'send-back', reason: '둘째 의견' }); expect(b!.sentAt).toBeUndefined()
+  })
+  it('일하는 중인 대화가 읽지 않은 의견을 보고로 내리지 못하고, 차례가 끝나면 의견이 전달된다', async () => {
+    const chat = await openChat('길게 생각해 주세요')
+    await vi.waitFor(() => expect(holds.has(chat)).toBe(true))
+    const id = await two(chat); const old = (await read(id)).v2!.reportHash; const n = prompts.length
+    await both(id)
+    expect((await send('POST', '/task-reports', { chat, baseHash: old, claims: { update: [{ id: 'C-01', condition: 'L=32' }] } }, AGENT)).statusCode).toBe(409)
+    holds.get(chat)!()
+    await vi.waitFor(() => expect(sentAt(id).every(Boolean)).toBe(true), { timeout: 5000 })
+    await vi.waitFor(() => expect(prompts.slice(n).some((p) => p.includes('첫 의견') && p.includes('둘째 의견'))).toBe(true))
+  })
   it('대화에 넣지 못하면 sent-at을 적지 않는다', async () => {
     const chat = await openChat(); const id = await two(chat); await both(id)
     const rows = (await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats
