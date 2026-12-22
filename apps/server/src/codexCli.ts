@@ -10,6 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { gitBoxEnv } from './gitBox.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { pdfPages } from './pdfText.js'
@@ -252,7 +253,7 @@ export async function codexAsk(configDir: string, cwd: string, prompt: string, f
   /** 한 번 돌린다. 답이 없으면 종료 코드와 stderr 끝 */
   const run = (pickArgs: string[]) => new Promise<{ answer: string } | { code: number | null; err: string }>((resolve, reject) => {
     fs.rmSync(out, { force: true })
-    const p = spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...pickArgs, ...codexAppGuideArgs(cwd), '--cd', cwd, '--output-last-message', out, '-'], { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    const p = spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...pickArgs, ...codexAppGuideArgs(cwd), '--cd', cwd, '--output-last-message', out, '-'], { cwd, env: { ...process.env, ...gitBoxEnv(cwd) }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     let err = ''
     p.stdout.resume()
     p.stderr.on('data', (d: Buffer) => { err = (err + d.toString()).slice(-4000) })

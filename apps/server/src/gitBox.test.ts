@@ -8,6 +8,8 @@ import { setAppBox } from './appBox.js'
 import { handOver, makeClone } from './appClone.js'
 import { syncClone } from './appInstall.js'
 import { worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
+import { worktreeDiff } from './appWorktree.js'
+import { copyMockups } from './feedbackMockups.js'
 import { git, setFallbackIdentity } from './git.js'
 import { gitBoxEnv, gitProfile, moveIn, netError, removeIn, useGitBox, writeIn } from './gitBox.js'
 
@@ -104,6 +106,22 @@ describe.runIf(canBox)('격리에 든 작업 폴더의 git (gitBox)', () => {
     expect(push(gitProfile(dir, config, { net: true }))).not.toContain('DECOY')
     const said = await git(dir, ['push', 'origin', 'HEAD:refs/heads/x']).then(() => '', (e: Error) => `${e.message}${'stderr' in e ? String(e.stderr) : ''}`)
     expect(said).toContain('could not exchange'); expect(said).not.toContain('DECOY')
+  })
+
+  it('서버가 작업 폴더의 파일을 읽어 내줄 때 링크를 따라가지 않는다', async () => {
+    fs.writeFileSync(path.join(config, 'app-key'), 'DECOY-KEY-2')
+    fs.mkdirSync(path.join(dir, 'mockups')); fs.writeFileSync(path.join(dir, 'mockups/ok.html'), 'fine')
+    fs.symlinkSync(path.join(config, 'app-key'), path.join(dir, 'mockups/k.html'))
+    const fb = path.join(root, '..', 'fb')
+    expect(copyMockups(dir, fb, ['ok']).map((f) => fs.readFileSync(path.join(fb, f), 'utf8'))).toEqual(['fine'])
+    expect(() => copyMockups(dir, fb, ['k'])).toThrow('k.html')
+    // 본 뒤에 바꿔 놓아도 격리가 읽기를 막는다
+    expect(() => execFileSync('/usr/bin/sandbox-exec', ['-p', gitProfile(dir, config, { run: '/bin/cat' }), '/bin/cat', path.join(dir, 'mockups/k.html')], { stdio: 'pipe' })).toThrow('not permitted')
+    // mockups 폴더 자체가 밖을 가리켜도
+    fs.rmSync(path.join(dir, 'mockups'), { recursive: true }); fs.symlinkSync(config, path.join(dir, 'mockups'))
+    fs.writeFileSync(path.join(config, 'z.html'), 'DECOY')
+    expect(() => copyMockups(dir, fb, ['z'])).toThrow('z.html')
+    expect(JSON.stringify(await worktreeDiff(dir))).not.toContain('DECOY')
   })
 
   it('지우기 전에 커밋을 앱 저장소로 옮길 때도 보내는 쪽은 격리 안이다', async () => {

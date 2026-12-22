@@ -15,6 +15,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { homeDenied } from './agentSandbox.js'
 import { boxedClone } from './appBox.js'
+import { isInside } from './fsutil.js'
 import { setGitBox } from './git.js'
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'boxbin')
@@ -113,6 +114,21 @@ export async function writeIn(dir: string, file: string, text: string): Promise<
   await change(dir, at, '/bin/mkdir', ['-p', '--', path.dirname(to)])
   await change(dir, at, '/usr/bin/tee', ['--', to], { input: text })
 }
+
+/**
+ * 작업 폴더의 파일 하나를 읽는다 (서버가 읽어 에이전트나 화면에 내줄 때). 링크와 폴더 밖의 것은 읽지 않는다: undefined.
+ * 본 뒤에 링크로 바꿔 놓을 수 있으므로, 격리에 든 폴더면 에이전트가 읽지 못하는 곳을 함께 막은 격리 안에서 읽는다
+ */
+export function readIn(dir: string, file: string): Buffer | undefined {
+  const from = path.join(dir, file), at = boxed(dir)
+  try {
+    if (!fs.lstatSync(from).isFile() || !isInside(real(dir), real(from))) return undefined
+    return at ? execFileSync('/usr/bin/sandbox-exec', ['-p', gitProfile(dir, at, { run: '/bin/cat' }), '/bin/cat', '--', from], { cwd: '/', timeout: 10_000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }) : fs.readFileSync(from)
+  } catch { return undefined }
+}
+
+/** 격리에 든 작업 폴더인가: 그 폴더의 설정을 읽어 프로그램을 띄우는 다른 에이전트(Gemini)는 여기서 돌리지 않는다 */
+export const inGitBox = (dir: string): boolean => boxed(dir) !== undefined
 
 /** 폴더를 옮긴다: from과 to 가운데 하나는 작업 폴더, 하나는 앱이 만든 임시 폴더(stage) 안 */
 export async function moveIn(dir: string, stage: string, from: string, to: string): Promise<void> {

@@ -13,7 +13,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import { boxedClone } from './appBox.js'
-import { writeIn } from './gitBox.js'
+import { readIn, writeIn } from './gitBox.js'
 import { writePlace } from './agentPlaces.js'
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
 import { syncClone, type Synced } from './appInstall.js'
@@ -478,9 +478,8 @@ export async function worktreeDiff(dir: string): Promise<FileDiff[]> {
     out.push({ file, added: Number(m[1]) || 0, removed: Number(m[2]) || 0, patch })
   }
   for (const file of (await git(dir, ['ls-files', '--others', '--exclude-standard'])).split('\n').filter(Boolean)) {
-    let text = ''
-    try { if (!fs.lstatSync(path.join(dir, file)).isFile()) continue; text = fs.readFileSync(path.join(dir, file), 'utf8').slice(0, MAX_PATCH) } catch { continue }
-    if (text.includes('\0')) continue
+    const text = readIn(dir, file)?.toString('utf8').slice(0, MAX_PATCH)
+    if (text === undefined || text.includes('\0')) continue
     const lines = text.split('\n')
     out.push({ file, added: lines.length, removed: 0, patch: `@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => `+${l}`).join('\n')}` })
   }

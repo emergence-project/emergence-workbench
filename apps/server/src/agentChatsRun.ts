@@ -7,6 +7,7 @@ import type { AskQuestion, Chat, ChatItem, ImageIn } from '@rw/core/contract/age
 import { ASK_TOOL, questionsOf } from './agentQuestions.js'
 export { answerQuestions } from './agentQuestions.js'
 import { boxedClone } from './appBox.js'
+import { inGitBox } from './gitBox.js'
 import { appEnv, personalReadable } from './appWorktree.js'
 import { protectedNote, readProtectedList } from './protectedList.js'
 import { andAuto, autoOf, reviewersOf, type AgentSettings } from '@rw/core'
@@ -75,8 +76,11 @@ export abstract class AgentChatsRun extends AgentChatsBase {
   /** 다른 에이전트의 검토 (agentReviewers.ts): 고른 검토자마다 따로 읽기만 하며 묻고 카드를 하나씩 붙인다. 읽는 중인 검토자는 건너뛴다 */
   review(id: string, auto = false, by: readonly Reviewer[] = ['codex']): Chat {
     const c = this.must(id)
-    const can = by.filter((a) => reviewerOf(a, this.deps))
+    let can = by.filter((a) => reviewerOf(a, this.deps))
     if (!can.length) throw new WorkbenchError(404, t(`${HERE.ko}에서는 ${by.map(reviewerName).join(' · ')} 검토를 쓸 수 없습니다`, `${by.map(reviewerName).join(', ')} review is not available on ${HERE.en}`))
+    // Gemini는 폴더의 설정에 적힌 프로그램을 띄운다: 격리에 든 작업 폴더에서 돌리면 에이전트가 적어 둔 것이 격리 밖에서 돈다
+    if (inGitBox(this.cwdOf(c))) can = can.filter((a) => a !== 'gemini')
+    if (!can.length) throw new WorkbenchError(409, t('격리에 든 대화는 Gemini가 검토할 수 없습니다. Codex 검토를 쓰세요', 'Gemini cannot review an isolated conversation. Use a Codex review'))
     const free = can.filter((a) => !c.items.some((it) => it.kind === 'review' && it.by === a && it.text === undefined && !it.error))
     if (!free.length) throw new WorkbenchError(409, t('이미 검토하는 중입니다', 'A review is already running'))
     const { prompt, edits } = reviewPrompt(c)
