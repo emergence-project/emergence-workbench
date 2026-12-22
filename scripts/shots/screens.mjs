@@ -185,6 +185,8 @@ export const DEFAULT_SCREENS = [
   ['agent-answer', '#/agent/{done}', '에이전트 답'],
   // 대화 안 작업물 카드 (12/8, 12/2 시안 F 4차): 이 대화가 건넨 그림 · 표 둘(shots.mjs가 그 대화 이름으로 건네고 찍은 뒤 지운다)이 답 말풍선 안에 작은 정사각 카드로
   ['agent-output-card', '#/agent/{done}', '대화 작업물'],
+  // 카드를 누르면 화면을 옮기지 않고 그 대화를 옆에 둔 채 크게 (명세 124)
+  ['agent-output-big', '#/agent/{done}', '크게 보기 본문', '[data-ui="대화 작업물"] [data-ui="작업물 카드"]'],
   ['agent-answer-steps', '#/agent/{done}', '중간 보고', '과정 표시'],
   ['dark-agent-answer', '#/agent/{done}', '에이전트 답'],
   // 확인하지 않은 대화 (11/16 피드백): 본 기록을 비우고 계획 대화를 열어, 끝난 두 대화의 줄 앞 주황 점 · 「내 차례 3」 · 레일 배지 (shots.mjs가 비운다)

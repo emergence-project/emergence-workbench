@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type MouseEvent, type ReactNode } from 'react'
 import { api } from './api'
 import { agentChatsApi } from './api/agentChats'
 import { appLinkIndex, appLinks, repoOfPr, type AppLinkIndex, type AppLinkPart } from './appLinks'
@@ -7,6 +7,8 @@ import { feedbackSummary } from './feedbackFormat'
 import { LinkMark, linkChipClass, type LinkMarkKind } from './linkMark'
 import { Icon } from './icons'
 import { t } from './i18n'
+import { filePicture, outputPicture, useOpenFromChat } from './chatOpen'
+import { useOutputs } from './outputsView'
 import { qk } from './queries'
 import { CodeText, looksLikeRepoPath } from './repoPaths'
 import { href, parseRoute, type Route } from './router'
@@ -97,6 +99,8 @@ export const routeMark = (route: Route): LinkMarkKind => ROUTE_MARK[route.page] 
  * 웹 주소는 새 창, 저장소 경로는 기록 화면처럼 파일을 여는 링크. 그 밖의 주소는 이름만
  */
 export function MdLink({ to, name, children }: { to: string; name: string; children: ReactNode }) {
+  const open = useOpenFromChat(), at = open && to.startsWith('#/') ? parseRoute(to) : undefined
+  const outputs = useOutputs(at?.page === 'output' ? at.rid : '', at?.page === 'output').data?.outputs
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches(), enabled: to.startsWith('#/') }).data?.researches
   if (to.startsWith('#/')) {
     const route = parseRoute(to)
@@ -104,7 +108,11 @@ export function MdLink({ to, name, children }: { to: string; name: string; child
     const project = rid ? projects?.find((p) => p.id === rid)?.title : undefined
     // 갈 곳의 색 가족 칩 (12/12 22:52 대화 링크 칩 → 12/22 시안 가′ 모든 앱 안 링크)
     const mark = routeMark(route)
-    return <TextButton className={`app-link ${linkChipClass(mark)}`} data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)}><LinkMark kind={mark} />{children}</TextButton>
+    // 대화 속 작업물 · 파일 링크는 화면을 옮기지 않고 대화를 옆에 둔 채 연다 (명세 124). 새 창으로 여는 누름(⌘ · 가운데 단추)은 그대로
+    const row = at?.page === 'output' ? outputs?.find((o) => o.id === at.id) : undefined
+    const pic = at?.page === 'file' ? filePicture(at.rid, at.path) : at?.page === 'output' && row ? outputPicture(at.rid, row) : undefined
+    return <TextButton className={`app-link ${linkChipClass(mark)}`} data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)} data-pic={pic?.path} data-pic-rid={pic?.rid}
+      onClick={open && pic ? (e: MouseEvent<HTMLElement>) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); open(pic, e.currentTarget) } : undefined}><LinkMark kind={mark} />{children}</TextButton>
   }
   if (/^https?:\/\//.test(to)) return <ExternalLink to={to}>{children}</ExternalLink>
   return looksLikeRepoPath(to) ? <CodeText text={to.replace(/^\.\//, '')} label={children} /> : <>{children}</>

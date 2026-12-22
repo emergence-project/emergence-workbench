@@ -59,7 +59,7 @@
 .gallery-html iframe { display: block; border: 0; background: var(--paper); }
 .gallery-body .gallery-zoomed :is(.gallery-html, .gallery-pdf.fg-pv) { height: 100%; }
 /* 그림 + 대화 (PictureChat, 12/18): 오른쪽 칸은 그 에이전트 대화 그대로라 시안 지시 칸보다 넓다. 대화 줄만 스크롤하고 입력란은 아래에 남는다 */
-.gallery-box.with-foot:has(.pc-chat) { grid-template-columns: minmax(0, 1fr) 400px; }
+@media (min-width: 721px) { .gallery-box.with-foot:has(.pc-chat) { grid-template-columns: minmax(0, 1fr) 400px; } }
 .gallery-foot:has(.pc-chat) { overflow: hidden; }
 .pc-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); }
 .pc-chat .ac-items { padding: var(--sp-2) var(--sp-3); }
@@ -69,6 +69,14 @@
 /* 댓글의 자리 (MarkLayer): 그림 칸을 그림 크기에 맞춘 틀, 그 위 층에 ①② (그림 · pdf · 시안 html 모두) */
 .gallery-media { position: relative; display: flex; min-width: 0; max-width: 100%; }
 .gallery-media.wide { width: 100%; }
+/* 대화에서 연 작업물 · 파일 (ChatItemBody.tsx): 본문이 칸을 채우고 스스로 스크롤한다. 여럿이면 양옆에 넘기기 단추 자리를 둔다 */
+.gallery-own { align-self: stretch; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.gallery-own.paged { padding: 0 calc(var(--sp-6) + var(--sp-4)); }
+.gallery-view:has(.gallery-own) { flex: 1; }
+.gallery-own .ob-media img { max-height: none; border: 0; border-radius: 0; background: var(--paper); }
+/* 대화가 아래로 가면 줄 높이가 본문을 따르므로 본문의 높이를 정한다 */
+@media (max-width: 720px) { .gallery-own { height: min(var(--gallery-in), 48vh); } .gallery-own.paged { padding: 0; } }
+.gallery-own-file { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .pc-marks { position: absolute; inset: 0; pointer-events: none; }
 .pc-marks.on { pointer-events: auto; cursor: crosshair; touch-action: none; }
 .pc-mark { position: absolute; pointer-events: none; }

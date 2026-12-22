@@ -15,7 +15,10 @@ import { IconButton, TextButton } from './parts/Button'
  * 새 창은 작은 그림 아래 「html 새 창에서 열기 ↗」로만 연다: 칸 안에서 html을 그대로 누를 수 있어 크게 본 창에는 두지 않는다 (11/23 피드백).
  * tab: 위 줄의 짧은 이름(전 · 후 · 시안 이름). 하나라도 있으면 이름 대신 고르는 줄을 보인다
  */
-export interface GalleryPicture { src: string; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string; /** 에이전트가 읽을 경로 (그림 + 대화, PictureChat) */ path?: string }
+export interface GalleryPicture { src: string; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string; /** 에이전트가 읽을 경로 (그림 + 대화, PictureChat) */ path?: string; /** 대화에서 연 것이 있는 프로젝트 (chatOpen.tsx) */ rid?: string; /** 작업물이면 그 id */ output?: string; /** 그림 · PDF가 아닌 저장소 파일 */ file?: true }
+
+/** 그림이 아닌 본문 (작업물 · 파일, ChatItemBody.tsx): 스스로 스크롤한다. zoom이 없으면 확대 단추를, bar가 false면 막대를 뺀다 */
+export interface GalleryOwn { body(zoom: number): ReactNode; zoom: boolean; bar: boolean }
 
 /** 오른쪽 칸(foot)을 접을 수 있게 할 때: count는 접은 띠에 적을 글 수. 접은 뒤 늘면 띠에 점이 붙는다 */
 export interface GalleryFold { count: number }
@@ -34,7 +37,7 @@ export const foldedAtStart = () => store.get(FOLD_KEY, false, (v) => v === true 
  * fold가 있으면 위 줄 단추로 그 칸을 접어 그림을 넓게 본다 (11/23 피드백 "대화영역을 접을 수도"): 접으면 오른쪽 끝에 말풍선과 글 수만 남고, 접은 상태는 기억한다 */
 /** 그림 위에는 알약 막대가 있다 (명세 122): 확대/축소는 늘, 「댓글」(comment)은 받는 곳이 있을 때만.
  * layer: 그림 위에 겹칠 것 (댓글의 자리, PictureChat). tools: 위 줄 닫기 앞에 둘 단추 (대화 속 파일의 「파일 탭에서 열기」) */
-export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, fold, layer, tools, comment }: { pictures: GalleryPicture[]; start: number; onClose(): void; onOpenFigure?(id: string): void; foot?(p: GalleryPicture): ReactNode; fold?: GalleryFold; layer?(p: GalleryPicture): ReactNode; tools?(p: GalleryPicture): ReactNode; comment?: PillComment }) {
+export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, fold, layer, tools, comment, own, onShow }: { pictures: GalleryPicture[]; start: number; onClose(): void; onOpenFigure?(id: string): void; foot?(p: GalleryPicture): ReactNode; fold?: GalleryFold; layer?(p: GalleryPicture): ReactNode; own?(p: GalleryPicture): GalleryOwn | undefined; /** 보이는 것이 바뀔 때 */ onShow?(p: GalleryPicture): void; tools?(p: GalleryPicture): ReactNode; comment?: PillComment }) {
   const [kept, setAt] = useState(start)
   const [folded, setFoldedState] = useState(() => !!fold && foldedAtStart())
   // 접을 때의 글 수: 그 뒤 새 글이 오면 띠에 점
@@ -66,7 +69,10 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
   }, [n, onClose]) // eslint-disable-line react-hooks/exhaustive-deps
   const p = pictures[at]
   const zoom = useMediaZoom(p?.html ?? p?.src ?? '')
+  const ownZoom = useOwnZoom(p?.src ?? '')
+  useEffect(() => { if (p) onShow?.(p) }, [p?.src]) // eslint-disable-line react-hooks/exhaustive-deps -- 넘길 때만
   if (!p) return null
+  const mine = own?.(p)
   const fresh = folded && !!fold && fold.count > seen.current
   const foldTip = folded ? t('대화 펼치기', 'Show conversation') : t('대화 접기', 'Hide conversation')
   return (
@@ -86,12 +92,12 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
           <IconButton type="button" data-tip={t('닫기 (Esc)', 'Close (Esc)')} aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton>
         </div>
         <div className="gallery-view">
-        <PillBar comment={comment} zoom={zoom.pill} />
+        {mine?.bar !== false && <PillBar comment={comment} zoom={!mine ? zoom.pill : mine.zoom ? ownZoom.pill : undefined} />}
         <div className="gallery-body">
           {n > 1 && <IconButton type="button" className="gallery-nav prev" data-tip={t('이전 (←)', 'Previous (←)')} aria-label={t('이전 그림', 'Previous picture')} onClick={() => step(-1)}>{Icon.back}</IconButton>}
-          <div ref={zoom.scroll} className={`gallery-scroll${zoom.style ? ' gallery-zoomed' : ''}`}>
+          {mine ? <div className={`gallery-own${n > 1 ? ' paged' : ''}`} data-ui="크게 보기 본문">{mine.body(ownZoom.z)}</div> : <div ref={zoom.scroll} className={`gallery-scroll${zoom.style ? ' gallery-zoomed' : ''}`}>
             <div ref={zoom.media} className={`gallery-media${p.html || p.pdf || p.fit ? ' wide' : ''}`} style={zoom.style}>{media(p, zoom.z)}{layer?.(p)}</div>
-          </div>
+          </div>}
           {n > 1 && <IconButton type="button" className="gallery-nav next" data-tip={t('다음 (→)', 'Next (→)')} aria-label={t('다음 그림', 'Next picture')} onClick={() => step(1)}>{Icon.forward}</IconButton>}
         </div>
         </div>
@@ -105,6 +111,13 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
       </div>
     </div>
   )
+}
+
+/** 스스로 그리는 본문의 확대: 배수만 넘긴다. 다른 것으로 넘기면 100%로 돌아온다 */
+function useOwnZoom(key: string) {
+  const [size, setSize] = useState({ key, z: 1 })
+  const z = size.key === key ? size.z : 1
+  return { z, pill: { label: `${Math.round(z * 100)}%`, canOut: z > ZOOM_MIN, canIn: z < ZOOM_MAX, onStep: (d: 1 | -1) => setSize({ key, z: stepZoom(z, d) }), onFit: () => setSize({ key, z: 1 }) } }
 }
 
 /**

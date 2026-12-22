@@ -30,12 +30,12 @@ export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
  * 하단줄: 형식(확장자) · 크기 · 건넨 이 · 시각. place가 있으면(받은편지함) 크기 · 건넨 이 대신 곳, who가 false면(대화 안: 이 대화가 건넴) 건넨 이를 뺀다. menu가 없으면 ⋯도 없다.
  * onOpen이 있으면 두 번 누르기(고른 카드에서 Enter도)가 작업물을 탭으로 연다. 한 번 누르기와 Space는 그대로 onPick
  */
-export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, onPick, onOpen }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; onPick(): void; onOpen?(): void }) {
+export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, pic, onPick, onOpen }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; /** 대화 안 카드: 파일 경로 (chatOpen.tsx가 같은 답의 것을 모은다) */ pic?: string; onPick(el: HTMLElement): void; onOpen?(): void }) {
   const last = o.versions[o.versions.length - 1]
   return (
-    <Card link on={on || chosen} className="ocard" data-ui="작업물 카드" data-ui-item={o.name} tabIndex={0} role="button" aria-pressed={picking ? chosen : on}
-      onClick={(e) => { onPick(); if (onOpen) onSecondPress(e, onOpen) }}
-      onKeyDown={(e) => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); if (e.key === 'Enter' && on && onOpen) onOpen(); else onPick() }}
+    <Card link on={on || chosen} className="ocard" data-ui="작업물 카드" data-ui-item={o.name} data-pic={pic} data-pic-rid={pic && rid} tabIndex={0} role="button" aria-pressed={picking ? chosen : on}
+      onClick={(e) => { onPick(e.currentTarget); if (onOpen) onSecondPress(e, onOpen) }}
+      onKeyDown={(e) => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); if (e.key === 'Enter' && on && onOpen) onOpen(); else onPick(e.currentTarget) }}
       preview={<>
         <OutputPreview rid={rid} o={o} />
         {picking && <input type="checkbox" className="out-cb" checked={chosen} readOnly tabIndex={-1} aria-label={o.name} />}
