@@ -10,8 +10,7 @@ code:
   - apps/server/src/agentIsolation.ts
   - apps/server/src/appBox.ts
   - apps/server/src/appInstall.ts
-  - apps/server/src/appBox.ts
-  - apps/server/src/appInstall.ts
+  - apps/server/src/gitBox.ts
 ---
 <!-- ko -->
 - **명령은 OS 격리 안에서 돕니다**(11/27): 연구 프로젝트 · 지식 대화의 에이전트가 돌리는 명령은 운영체제가 가둡니다. 묻는 판정이 놓친 명령이라도 이 대화의 작업 폴더와 임시 폴더 밖에는 쓰지 못하고(함께 읽는 폴더는 읽기만, 읽기 전용 대화는 작업 폴더도 읽기만), git의 훅 · 설정과 git이 따라가는 자리 파일을 고치지 못하며, 앱 설정 폴더(대화 기록 · 계정 · 열쇠)와 `~/.ssh` 같은 로그인 · 열쇠 파일을 읽지 못하고, 앱 · GitHub 토큰 같은 환경 변수를 보지 못합니다.
@@ -35,7 +34,7 @@ code:
 ### 지킬 것
 - 이 컴퓨터로 가는 네트워크 물음에 사용자의 「허락」을 내주지 않습니다. 허락은 호스트 단위이고 대화 내내 남습니다.
 - 거절 목록에는 에이전트 라이브러리가 받는 꼴(주소 · 점이 든 맨 이름)만 넣습니다. 받지 않는 꼴(무늬 `*.localhost` · 범위 `127.0.0.0/8`)은 물음의 판정이 맡습니다.
-- 앱 서버는 격리에 든 작업 폴더의 스크립트를 격리 밖에서 돌리지 않습니다. 앱 고치기 대화의 격리와 앱 열쇠 요구는 따로 켜지 않습니다.
+- 앱 서버는 격리에 든 작업 폴더의 스크립트를 격리 밖에서 돌리지 않습니다. 그 폴더에서 부르는 git과 파일 바꾸기는 그 폴더만 쓸 수 있는 좁은 격리 안에서 하고, gh는 앱 저장소에서 부릅니다. 앱 고치기 대화의 격리와 앱 열쇠 요구는 따로 켜지 않습니다.
 - 격리 밖 대화(스위치를 끈 앱 고치기 · Codex · Gemini · 격리를 띄우지 못한 대화)의 판정은 건드리지 않습니다. 격리 안의 명령은 「실제로 격리가 걸렸다」를 알 때만 묻지 않습니다.
 - 격리 안의 거절은 절대 금지 넷과 반드시 실패하는 줄(이 컴퓨터로 가는 `curl` · 중앙의 `gh` · `git fetch`)에 두고 늘리지 않습니다. 계획 승인 전의 읽기 아닌 명령은 격리 밖과 같은 판정입니다.
 - 벽은 격리가 세웁니다. 격리가 막는 것을 판정 · 안내에 다시 늘어놓지 않고, 돌리기 전의 거절은 반드시 실패하는 몇 가지에만 둡니다(헛된 시도를 줄이는 알림).
@@ -76,7 +75,7 @@ code:
 ### Keep
 - Never offer the user an Allow for a network question about this computer. An Allow is per host and lasts for the whole conversation.
 - Put only forms the agent library accepts into the deny list (addresses, plain names with a dot). Forms it does not accept (the pattern `*.localhost`, the range `127.0.0.0/8`) are left to the verdict on the question.
-- The app server never runs scripts of an isolated work folder outside the isolation. The isolation of app-fixing conversations and the app key requirement are not turned on separately.
+- The app server never runs scripts of an isolated work folder outside the isolation. The git it calls there, and the file changes it makes there, run in a small sandbox that can write only that folder. It calls gh from the app repository. The isolation of app-fixing conversations and the app key requirement are not turned on separately.
 - Leave the verdicts of conversations outside the isolation (app fixing with the switch off, Codex, Gemini, conversations that could not be isolated) alone. Commands go unasked only when the isolation is known to have started.
 - Keep the refusals inside the isolation to the four never-allowed forms and the lines that always fail (`curl` to this computer, Central's `gh` and `git fetch`); do not add more. Before plan approval, commands other than reads get the same verdict as outside the isolation.
 - The isolation is the wall. Do not list again in verdicts and instructions what it already blocks; refuse before running only the few things that always fail (a notice that saves wasted attempts).
