@@ -11,7 +11,7 @@ import { canLook } from './OutputBody'
 import { OutputSheet, OutputTab } from './OutputTab'
 import { handedBy, openedBy } from './outputComments'
 import { outputBarMenu, outputMenu, type useOutputActions } from './outputActions'
-import { onSecondPress, outputName } from './outputsView'
+import { keepOutputOrder, onSecondPress, outputName, outputOrder } from './outputsView'
 import { numberCols, parseTable, setCell, TABLE_ROWS } from './outputTable'
 import { qk } from './queries'
 import { href, parseRoute } from './router'
@@ -53,6 +53,24 @@ describe('작업물 탭', () => {
     expect(c).not.toContain('확인함으로')
     expect(html(<OutputSheet rid="p" o={row({ ext: 'html', name: 'a.html' })} focused />)).toContain('바깥 연결 막음')
   })
+  it('앞뒤 작업물: 둘 이상이면 차례와 ← →가 있고, 하나뿐이거나 보관한 것이면 없다', () => {
+    const w = (o: OutputRow, ...rest: OutputRow[]) => html(<OutputSheet rid="nav" o={o} focused />, (c) => c.setQueryData(qk.outputs('nav'), { outputs: [o, ...rest] }))
+    const two = w(row(), row({ id: 'b', state: 'checked' }))
+    expect(two).toContain('>1/2<')
+    expect(two.match(/aria-label="(이전|다음) 작업물"/g)).toHaveLength(2)
+    expect(w(row({ id: 'only' }))).not.toContain('다음 작업물')
+    expect(w(row({ id: 'old', state: 'archived' }), row(), row({ id: 'b' }))).not.toContain('다음 작업물')
+  })
+  it('넘기는 차례: 작업물 화면의 차례를 따르고, 확인함으로 바꿔도 그대로다. 그 차례에 없는 것이면 기본 차례로', () => {
+    const a = row({ id: 'a', updated: '2026-12-03' }), b = row({ id: 'b', updated: '2026-12-02' }), c = row({ id: 'c', state: 'checked', updated: '2026-12-04' })
+    expect(outputOrder('r', [c, b, a], 'a')).toEqual(['a', 'b', 'c'])
+    expect(outputOrder('r', [c, b, { ...a, state: 'checked' }], 'a')).toEqual(['a', 'b', 'c'])
+    keepOutputOrder('r', ['c', 'b'])
+    expect(outputOrder('r', [a, b, c], 'b')).toEqual(['c', 'b'])
+    expect(outputOrder('r', [a, b], 'b')).toEqual(['b'])
+    expect(outputOrder('r', [a, b, c], 'a')).toEqual(['a', 'b', 'c'])
+    expect(outputOrder('r', [{ ...a, state: 'archived' }, b, c], 'a')).toEqual([])
+  })
   it('형식마다 막대: 그림 · 표 · 글 · 웹 쪽에는 댓글과 확대가 있고, 못 그리는 형식 · 없는 파일에는 ⋯만 있다', () => {
     const bar = (x: Partial<OutputRow>) => { const w = html(<OutputSheet rid="p" o={row(x)} focused />); return [w.includes('data-ui="댓글"'), w.includes('data-ui="확대"')] }
     for (const ext of ['svg', 'png', 'csv', 'md', 'tex', 'py', 'html']) expect(bar({ ext, name: `a.${ext}` })).toEqual([true, true])
@@ -72,7 +90,7 @@ describe('작업물 탭', () => {
   })
   it('막대 ⋯: 노트에 넣기 · 판 · 카드와 같은 일. 사본이 없는 앞 판은 고르지 못한다', () => {
     const pick = vi.fn(), menu = (o: OutputRow) => outputBarMenu(o, {} as ReturnType<typeof useOutputActions>, { onVersion: pick, onNote: () => undefined })
-    expect(menu(row()).map((x) => x.label)).toEqual(['노트에 넣기', '판', '확인함으로', '보관', '폴더에서 보기', '기본 앱으로 열기', '삭제'])
+    expect(menu(row()).map((x) => x.label)).toEqual(['노트에 넣기', '판', '확인함으로 표시', '보관', '폴더에서 보기', '기본 앱으로 열기', '삭제'])
     const v = menu(row())[1]!.select!
     expect(v.options.map((x) => x.value)).toEqual(['2', '1'])
     v.onChange('1'); v.onChange('2')

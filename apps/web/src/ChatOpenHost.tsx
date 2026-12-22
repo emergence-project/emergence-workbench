@@ -2,7 +2,9 @@ import { useCallback, useContext, useRef, useState, type ReactNode } from 'react
 import { useQueryClient } from '@tanstack/react-query'
 import type { OutputRow } from './api'
 import { BesideContext, openInTab, OpenFromChatContext, opensInTab, picturesNear, type OpenFromChat } from './chatOpen'
+import { useChatItem } from './ChatItemBody'
 import { t } from './i18n'
+import { OutputCheck } from './outputActions'
 import { TextButton } from './parts/Button'
 import { usePhone } from './phoneLayout'
 import { PictureChat, PictureChatContext } from './PictureChat'
@@ -25,6 +27,14 @@ export function ChatOpenHost({ chat, children }: { chat: string; children: React
   return <OpenFromChatContext.Provider value={open}>
     {children}
     {big && <PictureChat chat={chat} pictures={big.pictures} start={big.start} onClose={() => setBig(null)}
-      tools={(p) => p.rid && <TextButton type="button" data-ui="탭으로 열기" data-tip={t('프로젝트의 가운데 탭으로 옮기고, 이 대화는 오른쪽 사이드바에 둡니다', 'Moves it to a tab in the project, with this conversation in the right sidebar')} onClick={() => { setBig(null); openInTab(chat, p, phone) }}>{t('탭으로 열기', 'Open in a tab')}</TextButton>} />}
+      tools={(p) => p.rid && <>
+        {p.output && <ItemCheck rid={p.rid} p={p} />}
+        <TextButton type="button" data-ui="탭으로 열기" data-tip={t('프로젝트의 가운데 탭으로 옮기고, 이 대화는 오른쪽 사이드바에 둡니다', 'Moves it to a tab in the project, with this conversation in the right sidebar')} onClick={() => { setBig(null); openInTab(chat, p, phone) }}>{t('탭으로 열기', 'Open in a tab')}</TextButton>
+      </>} />}
   </OpenFromChatContext.Provider>
+}
+
+/** 보고 있는 작업물이 기다림이면 여기서 바로 확인함으로 */
+function ItemCheck({ rid, p }: { rid: string; p: GalleryPicture }) {
+  return <OutputCheck rid={rid} o={useChatItem(p).o} />
 }
