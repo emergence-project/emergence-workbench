@@ -7,6 +7,7 @@
  *   > #tag-one #tag-two
  *   <!-- rw-claim: x3f9a -->
  *
+ * 같은 프로젝트의 다른 노트에 있는 블록은 한 줄에 ![[노트#^이름표]]를 혼자 적어 끼워 넣는다. 글은 원래 노트에만 있다.
  * 참조 줄 · 태그 줄은 블록 끝에만 오고 읽는 화면과 PDF에서 숨긴다. 이름표는 한 번 정하면 바뀌지 않는다.
  * 검증 상태는 노트에 적지 않는다. 읽기 화면 · 편집기 · PDF · 서버가 모두 이 파일로 블록을 읽는다.
  */
@@ -62,20 +63,28 @@ function linesOf(src: string): Line[] {
   return out
 }
 
+/** 줄마다 코드 블록과 숨긴 메모의 밖인지. 인용문 안의 것은 세지 않는다 */
+function plainLines(lines: Line[]): boolean[] {
+  let fence: string | null = null
+  let comment = false
+  return lines.map(({ text: t }) => {
+    if (comment) { if (t.includes('-->')) comment = false; return false }
+    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(t)?.[1]
+    if (fence) { if (mark && mark[0] === fence[0] && mark.length >= fence.length) fence = null; return false }
+    if (mark) { fence = mark; return false }
+    if (!QUOTE.test(t) && t.lastIndexOf('<!--') > t.lastIndexOf('-->')) comment = true
+    return true
+  })
+}
+
 interface Found { block: NoteBlock; first: number; last: number; body: string[]; labelLine?: number }
 
 function find(src: string): Found[] {
   const lines = linesOf(src)
+  const plain = plainLines(lines)
   const out: Found[] = []
-  let fence: string | null = null
-  let comment = false
   for (let i = 0; i < lines.length; i++) {
-    const t = lines[i]!.text
-    if (comment) { if (t.includes('-->')) comment = false; continue }
-    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(t)?.[1]
-    if (fence) { if (mark && mark[0] === fence[0] && mark.length >= fence.length) fence = null; continue }
-    if (mark) { fence = mark; continue }
-    if (!QUOTE.test(t)) { if (t.lastIndexOf('<!--') > t.lastIndexOf('-->')) comment = true; continue }
+    if (!plain[i] || !QUOTE.test(lines[i]!.text)) continue
     const first = i
     while (i + 1 < lines.length && QUOTE.test(lines[i + 1]!.text)) i++
     const inner = lines.slice(first, i + 1).map((l) => l.text.replace(QUOTE, ''))
@@ -156,4 +165,66 @@ export function stripBlockMeta(src: string): string {
     lines.splice(f.first + 1 + f.body.length, f.last - f.first - f.body.length, ...(next?.trim() ? [''] : []))
   }
   return lines.join('\n')
+}
+
+/** 어느 노트의 몇째 블록인지와 함께 */
+export interface PlacedBlock extends NoteBlock {
+  /** 노트 본문 파일 */
+  doc: string
+  /** 노트 이름 */
+  note: string
+  n: number
+}
+
+const BLOCK_REF = /^([^#|\]\n]*)#\^([a-z0-9]{5})$/
+/** [[ ]] 안에 쓸 수 없는 글자를 뺀 노트 이름 */
+const linkName = (s: string) => s.replace(/[[\]|#^]/g, ' ').replace(/\s+/g, ' ').trim()
+
+/** doc 노트에 적은 `노트#^이름표`가 가리키는 블록. 노트 이름이 바뀌었어도 그 이름표가 하나뿐이면 찾는다 */
+export function findBlock<T extends Pick<PlacedBlock, 'doc' | 'note' | 'label'>>(blocks: readonly T[], ref: string, doc: string): T | null {
+  const m = BLOCK_REF.exec(ref)
+  if (!m) return null
+  const name = linkName(m[1]!), same = blocks.filter((b) => b.label === m[2])
+  if (!name) return same.find((b) => b.doc === doc) ?? null
+  return same.find((b) => linkName(b.note) === name) ?? (same.length === 1 ? same[0]! : null)
+}
+
+/** doc 노트에서 이름표가 있는 블록을 가리키는 글 */
+export const blockRefTo = (b: Pick<PlacedBlock, 'doc' | 'note' | 'label'>, doc: string) => `${b.doc === doc ? '' : linkName(b.note)}#^${b.label}`
+/** 가리키는 글에서 노트 이름만 */
+export const blockRefNote = (ref: string) => ref.replace(/#.*$/, '').trim()
+
+export interface BlockEmbed { ref: string; from: number; to: number }
+/** 한 줄에 혼자 있는 ![[노트#^이름표]] */
+export function blockEmbeds(src: string): BlockEmbed[] {
+  const lines = linesOf(src), plain = plainLines(lines)
+  return lines.flatMap(({ text, from, to }, i) => {
+    const ref = plain[i] && /^ {0,3}!\[\[([^\]\n]+)\]\][ \t]*$/.exec(text)?.[1]?.trim()
+    return ref && BLOCK_REF.test(ref) ? [{ ref, from, to }] : []
+  })
+}
+
+/** 화면이 본 n째 끼워 넣기를 뺀다 (원래 블록은 그대로). 그 사이 바뀌었으면 null */
+export function removeBlockEmbed(src: string, n: number, ref: string): string | null {
+  const e = blockEmbeds(src)[n]
+  if (e?.ref !== ref) return null
+  const before = src.slice(0, e.from), after = src.slice(e.to).replace(/^\r?\n/, '')
+  // 위아래가 모두 빈 줄이면 하나만 남긴다. 글의 끝이면 앞의 빈 줄을 뗀다
+  if (!after.trim()) return before.replace(/(\r?\n)(?:[ \t]*\r?\n)+$/, '$1') + after
+  return before + (/(?:^|\n)[ \t]*\r?\n$/.test(before) ? after.replace(/^[ \t]*\r?\n/, '') : after)
+}
+
+/** 참조 · 태그 · 이름표를 뺀 블록 하나의 Markdown */
+export const blockMarkdown = (b: Pick<NoteBlock, 'kind' | 'color' | 'title' | 'body'>) =>
+  [`[!${b.kind}${b.color ? `|${b.color}` : ''}] ${b.title}`, ...(b.body ? b.body.split('\n') : [])].map((l) => `> ${l}`.trimEnd()).join('\n')
+
+/** 끼워 넣은 줄을 원래 블록의 글로 바꾼다 (PDF로 바꾸기 전에). 찾지 못한 줄은 missing(노트 이름)으로 */
+export function expandBlockEmbeds(src: string, find: (ref: string) => Pick<NoteBlock, 'kind' | 'color' | 'title' | 'body'> | null, missing: (note: string) => string): string {
+  let out = '', at = 0
+  for (const e of blockEmbeds(src)) {
+    const b = find(e.ref)
+    out += `${src.slice(at, e.from)}\n${b ? blockMarkdown(b) : missing(blockRefNote(e.ref))}\n`
+    at = e.to
+  }
+  return out + src.slice(at)
 }

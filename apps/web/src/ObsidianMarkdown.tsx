@@ -1,10 +1,11 @@
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import MarkdownIt from 'markdown-it'
-import { blockHead, blockKindName, stripBlockMeta } from '@rw/core'
+import { blockEmbeds, blockHead, blockKindName, blockMarkdown, blockRefNote, expandBlockEmbeds, stripBlockMeta, type PlacedBlock } from '@rw/core'
 import { useMemo, useRef } from 'react'
 import { useRecordPaint } from './recordPaint'
 import { useFigureZoom } from './figureZoom'
+import { t } from './i18n'
 import { findOutputMentions, outputChipHtml } from './outputMention'
 
 /**
@@ -13,6 +14,7 @@ import { findOutputMentions, outputChipHtml } from './outputMention'
  * - [[대상|별칭]] 위키링크, ![[그림.png|500]] 그림(이름으로 Study 안에서 찾음), ==강조==
  * - 콜아웃: > [!note] 제목 → 상자
  * - 블록: > [!theorem] 제목 → 띠와 글 (core note-blocks.ts, 명세 123). 참조 · 태그 · 이름표는 숨긴다
+ * - 끼워 넣은 블록: 한 줄에 혼자 있는 ![[노트#^이름표]] → 원래 블록의 글과 원래 노트 이름
  * 마크다운 해석 전에 수식·링크를 자리표시로 떼어 두었다가, 해석한 HTML에 되돌려 넣는다 (마크다운이 \ · _ · * 를 망가뜨리지 않게).
  */
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: false })
@@ -34,6 +36,8 @@ export interface RenderOptions {
   image?(src: string): string | undefined
   /** 연구노트: 그림 문단이 아닌 ![설명](경로)(문장 속 그림 · 이름에 빈칸이 있는 그림)의 주소. ![[이름]]은 바꾸지 않는다 */
   picture?(src: string): string | undefined
+  /** 끼워 넣은 블록의 원래 블록 (연구노트, 명세 123). 없으면 null, 아직 읽는 중이면 undefined */
+  block?(ref: string): PlacedBlock | null | undefined
   /** 있는 작업물의 이름 (연구노트). 주면 글 속 작업물 경로를 이름 칩으로 그린다 (outputMention.ts) */
   output?(id: string): string | undefined
 }
@@ -68,6 +72,10 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
   const hold = (html: string, plain = '') => { plains.push(plain); return `\u0001${slots.push(html) - 1}\u0001` }
 
   let text = stripBlockMeta(src.replace(/\r\n/g, '\n'))
+  if (opts.block) {
+    const embeds = blockEmbeds(text).map((e, n) => ({ ...e, html: embedHtml(e.ref, n, opts) }))
+    for (const e of embeds.reverse()) if (e.html) text = `${text.slice(0, e.from)}\n${hold(e.html)}\n${text.slice(e.to)}`
+  }
   // 코드 블록은 그대로 둔다 (그 안의 $·[[ ]]는 바꾸지 않게)
   text = text.replace(/```[\s\S]*?```/g, (m) => hold(md.render(m)))
   // 표시 수식 $$…$$ — 콜아웃 안이면 줄 앞 "> "를 뗀다
@@ -113,10 +121,25 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
   // 콜아웃: <blockquote><p>[!type] 제목<br> …  또는  <blockquote><p>[!type] 제목</p>
   html = html.replace(/<blockquote>\s*<p>\[!(\w+)\]([+-]?)[ \t]*([^<\n]*)(<br>\n?|<\/p>)/g, (_, type: string, _fold: string, title: string, end: string) =>
     `<blockquote class="ob-callout" data-type="${esc(type.toLowerCase())}"><div class="ob-callout-title">${title.trim() || esc(type)}</div>${end.startsWith('<br') ? '<p>' : ''}`)
+  // 끼워 넣은 블록은 문단이 아니다
+  html = html.replace(/<p>\u0001(\d+)\u0001<\/p>/g, (whole, n: string) => (slots[Number(n)]!.startsWith('<section') ? slots[Number(n)]! : whole))
   // 자리표시를 되돌린다 (자리표시 안에 또 자리표시가 있을 수 있어 몇 번)
   for (let i = 0; i < 3 && html.includes('\u0001'); i++) html = html.replace(/\u0001(\d+)\u0001/g, (_, n: string) => slots[Number(n)] ?? '')
   return html
 }
+
+/** 끼워 넣은 블록 하나: 원래 블록과 같은 모양에, 띠 오른쪽에 원래 노트 이름을 단다. data-embed는 글에서 몇째 끼워 넣기인지 */
+function embedHtml(ref: string, n: number, opts: RenderOptions): string | null {
+  const b = opts.block!(ref)
+  if (b === undefined) return null
+  const at = `data-embed="${n}" data-ref="${esc(ref)}"`
+  if (!b) return `<section class="nb nb-gone" ${at}><div class="nb-body">${t('블록을 찾을 수 없음', 'Block not found')} <span class="muted">${esc(blockRefNote(ref))}</span></div></section>`
+  // 식 이름은 원래 노트의 것이라 여기서는 뺀다
+  const html = renderObsidian(blockMarkdown(b).replace(/\\label\{[^{}]*\}/g, ''), { ...opts, block: undefined })
+  return html.trim().replace(' data-n="0"', () => ` ${at}`).replace('</header>', () => `<span class="nb-from" role="link" tabindex="0" title="${esc(b.note)}">${esc(b.note)}</span></header>`)
+}
+/** 인용 번호를 셀 글: 끼워 넣은 블록의 인용도 그 자리에서 센다 */
+export const withEmbeds = (text: string, block: RenderOptions['block']) => (block ? expandBlockEmbeds(text, (ref) => block(ref) ?? null, () => '') : text)
 
 type Token = ReturnType<typeof md.parse>[number]
 const missing = (name: string) => `<span class="md-fig-missing">${esc(name)}</span>`
