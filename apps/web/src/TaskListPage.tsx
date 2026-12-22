@@ -39,7 +39,7 @@ const TaskDot = ({ row }: { row: TaskListRow }) => row.turn === 'confirm'
 
 /** 형식 태그: 앱이 풀지 못하는 파일은 「읽기 전용」, 형식 2가 아닌 작업은 「옛 형식」 */
 function FormatTag({ task: tk }: { task: Task }) {
-  if (tk.readOnly) return <Tag data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag>
+  if (tk.readOnly) return <Tag caution data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag>
   return tk.v2 ? null : <Tag line data-ui="옛 형식">{t('옛 형식', 'Old format')}</Tag>
 }
 
@@ -48,7 +48,7 @@ function SideTags({ row, mark }: { row: TaskListRow; mark: Mark }) {
   return <>
     {mark === 'working' && <Tag line data-ui="일하는 중"><StatusDot s="in-progress" />{t('일하는 중', 'Working')}</Tag>}
     {mark === 'error' && <Tag line data-ui="대화 오류">{t('대화 오류', 'Conversation error')}</Tag>}
-    {row.cautions > 0 && <Tag line data-ui="작업 주의">{t(`주의 ${row.cautions}`, `${row.cautions} ${row.cautions === 1 ? 'caution' : 'cautions'}`)}</Tag>}
+    {row.cautions > 0 && <Tag caution data-ui="작업 주의">{t(`주의 ${row.cautions}`, `${row.cautions} ${row.cautions === 1 ? 'caution' : 'cautions'}`)}</Tag>}
   </>
 }
 

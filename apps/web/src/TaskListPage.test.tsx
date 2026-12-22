@@ -40,7 +40,7 @@ describe('작업 목록 화면 (명세 108 C3)', () => {
     expect(h.indexOf('data-ui-item="broken"')).toBeGreaterThan(fold)
   })
   it('형식 태그: 풀지 못하는 파일은 「읽기 전용」, 옛 작업은 「옛 형식」, 형식 2는 없다', () => {
-    expect(html({}, [tasks[0]!])).toContain('읽기 전용')
+    expect(html({}, [tasks[0]!])).toMatch(/class="[^"]*caution[^"]*"[^>]*>읽기 전용/)
     expect(html({}, [tasks[3]!])).toContain('옛 형식')
     expect(html({}, [tasks[2]!])).not.toMatch(/옛 형식|읽기 전용/)
   })
