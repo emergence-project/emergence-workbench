@@ -23,3 +23,7 @@ export const PhoneStatus = z.object({
 }).strict()
 
 export type PhoneStatus = z.infer<typeof PhoneStatus>
+
+/** POST /app-key/ticket: 앱을 한 번 열 수 있는 경로 (`/__open?t=…`, 10분). 서버가 열쇠를 쓰지 않으면(예제 모드) 이 길이 없다(404) */
+export const AppTicket = z.object({ open: z.string() }).strict()
+export type AppTicket = z.infer<typeof AppTicket>

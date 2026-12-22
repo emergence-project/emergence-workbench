@@ -3,6 +3,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
+import { AppTicket } from '@rw/core/contract/phone'
+import { replies } from './contract.js'
+import { WorkbenchError } from './workbench.js'
 
 /**
  * 설치 파일로 깐 앱의 서버 열쇠 (11/8 점검 "공용 PC에서 남의 앱이 열린다").
@@ -11,12 +14,23 @@ import type { FastifyInstance } from 'fastify'
  * - 창: 처음 한 번 `/__open?k=<열쇠>&to=<화면>`으로 들어와 쿠키를 받고, 그 뒤로는 쿠키가 따라간다.
  * - MCP 입구 · 앱이 띄운 에이전트: 머리 `x-rw-key`. 앱 밖에서 등록한 에이전트는 설정 폴더의 server.json에서 주소와 열쇠를 읽는다.
  * 같은 컴퓨터의 다른 사용자 계정이나 다른 프로그램은 열쇠를 모르므로 이 서버를 쓰지 못한다.
- * 저장소에서 돌리는 맥 서비스(5174)와 예제 모드는 열쇠 없이 그대로다.
+ *
+ * 저장소에서 돌리는 맥 서비스(5174, 명세 58 PR 2): 열쇠를 설정 폴더의 app-key에 한 번 만들어 다시 켜도 그대로 쓴다. 격리 안의 명령은 그 폴더를 읽지 못한다.
+ * - 나눠 주는 동안(required 아님): 열쇠 없는 요청도 받고, 화면을 연 브라우저에 쿠키를 준다. 쓰던 브라우저 · 창 · 폰이 저절로 열쇠를 갖는다.
+ * - 요구할 때(required): 열쇠를 가진 요청만 받는다. 화면은 열쇠를 내주지 않는다. 새 브라우저는 앱 아이콘 · `pnpm app:open`으로, 폰은 설정의 QR로 받는다.
+ * - QR과 여는 명령의 주소에는 열쇠 대신 한 번만 쓰는 번호(ticket)를 넣는다: 방문 기록에 열쇠가 남지 않게.
+ * 예제 모드는 열쇠가 없다.
  */
 export const KEY_HEADER = 'x-rw-key'
 export const OPEN_PATH = '/__open'
 /** 다른 컴퓨터가 서버로 정한 이 컴퓨터에 알리는 경로 (routes/devices.ts의 DEVICE_REMOTE_PATHS와 같게) */
 export const DEVICE_PATHS = ['/api/devices/beat', '/api/devices/remote-logout']
+/** 한 번만 쓰는 번호를 만드는 경로. 나눠 주는 동안에도 열쇠가 있어야 한다 */
+export const TICKET_PATH = '/api/app-key/ticket'
+/** 번호를 쓸 수 있는 동안 */
+export const TICKET_MS = 10 * 60_000
+/** 브라우저가 쿠키를 가장 오래 두는 동안(400일). 화면을 열 때마다 다시 센다 */
+const KEEP_SECONDS = 400 * 86_400
 export const keyCookie = (port: number): string => `rw_k_${port}`
 
 function same(a: string, b: string): boolean {
@@ -42,16 +56,51 @@ export function hasKey(headers: Record<string, string | string[] | undefined>, k
   return c !== undefined && same(c, key)
 }
 
+/** 저장소에서 돌리는 서버의 열쇠: 없으면 만든다 (이 사용자만 읽는다). 비었거나 깨졌으면 새로 만든다 */
+export function ensureServerKey(configDir: string): string {
+  const file = path.join(configDir, 'app-key')
+  const read = () => { try { const k = fs.readFileSync(file, 'utf8').trim(); return /^[0-9a-f]{48}$/.test(k) ? k : null } catch { return null } }
+  const kept = read()
+  if (kept) return kept
+  fs.mkdirSync(configDir, { recursive: true })
+  const key = crypto.randomBytes(24).toString('hex')
+  fs.writeFileSync(file, `${key}\n`, { mode: 0o600 })
+  try { fs.chmodSync(file, 0o600) } catch { /* 윈도우: 사용자 폴더의 권한을 따른다 */ }
+  return key
+}
+
+/** 한 번만 쓰는 번호들. 메모리에만 있다: 서버가 다시 켜지면 모두 못 쓴다 */
+export function makeTickets(now: () => number = Date.now, ms = TICKET_MS): { issue(): string; use(code: string): boolean } {
+  const live = new Map<string, number>()
+  const sweep = () => { for (const [c, until] of live) if (until <= now()) live.delete(c) }
+  return {
+    issue() {
+      sweep()
+      // 화면을 오래 열어 두어도 쌓이지 않게 오래된 것부터 버린다
+      while (live.size >= 100) { const oldest = live.keys().next().value; if (oldest === undefined) break; live.delete(oldest) }
+      const code = crypto.randomBytes(24).toString('base64url')
+      live.set(code, now() + ms)
+      return code
+    },
+    use(code) { sweep(); return live.delete(code) },
+  }
+}
+
 /** `/__open`이 넘겨 보낼 곳: 이 서버 안의 경로만 (`//다른곳`이나 주소는 첫 화면으로) */
 export function openTarget(to: unknown): string {
   return typeof to === 'string' && to.startsWith('/') && !to.startsWith('//') && !to.startsWith('/\\') ? to : '/'
 }
 
+/** required: 열쇠 없는 요청을 막는가. keep: 다시 켜도 같은 열쇠라 쿠키를 오래 두는가 (저장소에서 돌리는 서버) */
+export interface KeyMode { required: boolean; keep: boolean }
+
 /**
  * 열쇠 검사와 `/__open`. 다른 훅보다 먼저 건다. 화면 글은 고르지 않고 두 말로 적는다(열쇠 없는 요청은 언어 설정도 모른다)
  * 쿠키는 SameSite=Lax: 창의 여는 중 쪽(tauri://)에서 넘어오는 첫 이동에도 실려야 한다. 다른 사이트의 요청은 hostGuard가 막는다
  */
-export function registerKeyGate(app: FastifyInstance, key: string, port: number, deviceOk: (headers: Record<string, string | string[] | undefined>) => boolean = () => false): void {
+export function registerKeyGate(app: FastifyInstance, key: string, port: number, deviceOk: (headers: Record<string, string | string[] | undefined>) => boolean = () => false, mode: KeyMode = { required: true, keep: false }): void {
+  const tickets = makeTickets()
+  const cookie = `${keyCookie(port)}=${key}; Path=/; HttpOnly; SameSite=Lax${mode.keep ? `; Max-Age=${KEEP_SECONDS}` : ''}`
   app.addHook('onRequest', async (req, reply) => {
     const pathOnly = req.url.split('?')[0] ?? ''
     // Codex · Gemini 대화의 MCP 입구는 주소에 대화마다 만든 긴 열쇠가 들어 있다 (agentMcpHttp.ts)
@@ -59,13 +108,30 @@ export function registerKeyGate(app: FastifyInstance, key: string, port: number,
     if (pathOnly === OPEN_PATH || pathOnly.startsWith('/api/agent-mcp/') || DEVICE_PATHS.includes(pathOnly) || hasKey(req.headers, key, port)) return
     // 대화를 서버에서 (3단계): 다른 컴퓨터가 넘긴 대화 요청 · 실시간 알림은 기기 열쇠로 받는다 (routes/chatPlace.ts)
     if (pathOnly.startsWith('/api/') && deviceOk(req.headers)) return
-    const msg = '앱 창에서만 열 수 있습니다 · Open this from the app window'
+    if (!mode.required) return
+    const msg = mode.keep
+      ? '이 브라우저는 아직 앱과 이어지지 않았습니다. 이 컴퓨터에서는 앱 아이콘으로 열거나 앱 폴더에서 pnpm app:open을 돌리세요. 폰에서는 컴퓨터의 설정 › 폰에서 보기의 QR을 찍으세요.\nThis browser is not linked to the app yet. On this computer, open the app icon or run pnpm app:open in the app folder. On a phone, scan the QR code in Settings › On your phone.'
+      : '앱 창에서만 열 수 있습니다 · Open this from the app window'
     return pathOnly === '/api' || pathOnly.startsWith('/api/') ? reply.status(401).send({ error: msg }) : reply.status(401).type('text/plain; charset=utf-8').send(msg)
   })
-  app.get<{ Querystring: { k?: string; to?: string } }>(OPEN_PATH, async (req, reply) => {
+  // 화면을 연 브라우저에 쿠키를 준다: 요구하지 않는 동안은 누구에게나, 요구할 때는 이미 가진 브라우저의 기한만 늘린다.
+  // 다 보낸 화면(200 html)에만 붙인다: hostGuard가 막은 이름(DNS를 이 맥으로 돌린 사이트)에는 쿠키가 가지 않아야 한다
+  if (mode.keep) app.addHook('onSend', async (req, reply, payload) => {
+    const html = String(reply.getHeader('content-type') ?? '').includes('text/html')
+    if (req.method === 'GET' && reply.statusCode === 200 && html && !req.url.startsWith('/api/') && (!mode.required || hasKey(req.headers, key, port))) reply.header('set-cookie', cookie)
+    return payload
+  })
+  app.post(TICKET_PATH, replies(AppTicket), async (req, reply): Promise<AppTicket> => {
+    if (!hasKey(req.headers, key, port) && !deviceOk(req.headers)) throw new WorkbenchError(401, '앱의 열쇠가 필요합니다 · The app key is needed')
+    reply.header('cache-control', 'no-store')
+    return { open: `${OPEN_PATH}?t=${tickets.issue()}` }
+  })
+  app.get<{ Querystring: { k?: string; t?: string; to?: string } }>(OPEN_PATH, async (req, reply) => {
     const q = req.query
-    if (typeof q.k !== 'string' || !hasKey({ [KEY_HEADER]: q.k }, key, port)) return reply.status(401).type('text/plain; charset=utf-8').send('열쇠가 맞지 않습니다 · Wrong key')
-    reply.header('set-cookie', `${keyCookie(port)}=${key}; Path=/; HttpOnly; SameSite=Lax`)
+    const ok = typeof q.k === 'string' ? hasKey({ [KEY_HEADER]: q.k }, key, port) : typeof q.t === 'string' && tickets.use(q.t)
+    // 이미 이어진 브라우저가 쓴 번호를 다시 열면(뒤로 가기 · 새로 고침) 그대로 화면으로 보낸다
+    if (!ok && !(typeof q.t === 'string' && hasKey(req.headers, key, port))) return reply.status(401).type('text/plain; charset=utf-8').send(typeof q.t === 'string' ? '이미 썼거나 10분이 지난 주소입니다. 새로 여세요 · This address was already used or is older than 10 minutes. Open a new one' : '열쇠가 맞지 않습니다 · Wrong key')
+    reply.header('set-cookie', cookie)
     reply.header('cache-control', 'no-store')
     return reply.redirect(openTarget(q.to), 303)
   })
@@ -95,7 +161,7 @@ export const defaultConfigDir = (): string => process.env.RW_CONFIG_DIR ?? path.
 
 /**
  * 부를 서버와 그 열쇠 (MCP 입구 mcp.ts가 쓴다). 차례대로: RW_URL(예제 모드 pnpm dev는 8130) → 앱이 띄운 에이전트가 물려받은 RW_PORT · RW_KEY →
- * 설치 파일로 깐 앱이 켤 때마다 적어 두는 server.json(포트와 열쇠가 매번 바뀐다) → 맥의 실사용 서버(scripts/serve.sh, 5174)
+ * 서버가 켤 때마다 적어 두는 server.json(설치판은 포트와 열쇠가 매번 바뀐다) → 맥의 실사용 서버(scripts/serve.sh, 5174)
  */
 export function serverTarget(env: NodeJS.ProcessEnv = process.env, configDir = defaultConfigDir()): { url: string; key?: string } {
   const key = env.RW_KEY ? { key: env.RW_KEY } : {}

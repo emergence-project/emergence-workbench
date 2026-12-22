@@ -19,6 +19,8 @@ code: [apps/server/src/appKey.ts]
 - 맥에 Rust가 있으면 설치가 이 앱을 크롬 대신 자기 창(Tauri)으로 만듭니다. 창만 닫히고 서버는 계속 돌며, 논문 · GitHub 같은 바깥 링크는 기본 브라우저로 엽니다.
 - 창 크기 · 자리와 마지막에 보던 화면을 기억하고, 메뉴에서 설정(⌘,) · 업데이트 확인 · 새로 고침(⌘R)을 고릅니다.
 - Rust가 없으면 크롬의 전용 창으로 엽니다.
+- **앱 열쇠**: 서버는 설정 폴더에 열쇠 하나를 만들어 두고, 화면을 연 브라우저 · 창 · 폰에 쿠키로 줍니다. 지금은 나눠 주기만 하고, 열쇠가 없는 요청도 받습니다. 앱 고치기 대화를 OS 격리에 넣을 때부터 열쇠가 있는 요청만 받습니다.
+  - 이어지지 않은 브라우저는 앱 아이콘이나 `pnpm app:open`으로, 폰은 [폰에서 보기](#/about/settings/phone)의 QR로 잇습니다. 주소에는 열쇠 대신 한 번만 쓰는 번호가 들어갑니다.
 ### 목적
 - 브라우저 탭으로 쓰면 앱이 다른 탭 사이에 묻히고, 탭을 닫으면 일하던 화면을 잃습니다.
 ### 의도
@@ -34,6 +36,7 @@ code: [apps/server/src/appKey.ts]
 ### 지킬 것
 - 창을 닫아도 서버는 계속 돕니다.
 - 바깥 링크는 기본 브라우저로 엽니다.
+- 열쇠를 요구할 때는 열쇠 없는 요청에 화면도 열쇠도 주지 않습니다.
 ### 결정
 - **크롬 대신 자기 창(Tauri)으로 연다.** (2026-10-30)
   - 출처: #328
@@ -41,12 +44,18 @@ code: [apps/server/src/appKey.ts]
   - 출처: #329
 - **Dock이 예전 크롬 창을 가리키면 새 창으로 돌린다.** (2026-10-30)
   - 출처: #333
+- **저장소에서 돌리는 앱도 열쇠를 쓴다. 폰도 처음 한 번 QR로 열쇠를 받는다.** (2026-12-22)
+  - 까닭: 격리 안의 명령이 앱에 시켜 격리 밖의 일을 하는 길을 막는다. 폰은 요청에 붙은 이름과 계정만 보고 받아, 다른 프로그램이 폰인 척할 수 있었다. 쓰던 기기가 갑자기 막히지 않게 먼저 나눠 주고 나중에 요구한다.
+  - 다시 볼 때: 이어진 브라우저가 열쇠를 자주 잃을 때.
+  - 출처: 명세 58, 사용자 결정 「네, QR로 바꿔」
 
 <!-- en -->
 - Open it from the "Emergence Workbench" icon on the desktop.
 - If the Mac has Rust, the install makes this app its own window (Tauri) instead of Chrome. Closing the window leaves the server running, and outside links such as papers and GitHub open in the default browser.
 - It remembers the window size and place and the last screen the user saw, and its menu has Settings (⌘,), Check for updates and Refresh (⌘R).
 - Without Rust it opens in a dedicated Chrome window.
+- **App key**: the server makes one key in its settings folder and gives it as a cookie to each browser, window and phone that opens a screen. For now it only hands the key out and still accepts requests without it. Once the app-fixing conversations run inside the OS sandbox, it accepts only requests that carry the key.
+  - A browser that is not linked yet is linked with the app icon or `pnpm app:open`, and a phone with the QR code in [On your phone](#/about/settings/phone). The address carries a one-time code instead of the key.
 ### Purpose
 - As a browser tab the app gets lost among other tabs, and closing the tab loses the screen the user was working on.
 ### Intent
@@ -62,6 +71,7 @@ code: [apps/server/src/appKey.ts]
 ### Keep
 - Closing the window leaves the server running.
 - Outside links open in the default browser.
+- While the key is required, a request without it gets neither a screen nor the key.
 ### Decisions
 - **The app opens in its own window (Tauri) instead of Chrome.** (2026-10-30)
   - Source: #328
@@ -69,3 +79,7 @@ code: [apps/server/src/appKey.ts]
   - Source: #329
 - **If the Dock points at the old Chrome window, it is switched to the new window.** (2026-10-30)
   - Source: #333
+- **The app run from the repository uses a key too, and a phone gets the key once by QR code.** (2026-12-22)
+  - Why: it closes the path where a sandboxed command asks the app to act outside the sandbox. The app recognized a phone only by the name and account written on the request, so another program could pose as one. The key is handed out first and required later, so devices in use are not cut off suddenly.
+  - Revisit when: linked browsers often lose the key.
+  - Source: spec 58, user decision
