@@ -10,15 +10,19 @@
 .ob-scroll { flex: 1; min-height: 0; overflow: auto; }
 .ob-none { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
 .ob-none p { margin: 0; }
-/* 그림: 칸 폭에 맞춘다. 투명한 그림도 다크에서 읽히게 늘 흰 종이 위에 */
-.ob-image { display: grid; padding: var(--sp-4); }
-.ob-image img { display: block; margin: auto; max-width: 100%; background: var(--paper); }
-.ob-image img.wide { width: 100%; }
+/* 그림: 칸 폭에 맞춘다. 투명한 그림도 다크에서 읽히게 늘 흰 종이 위에. 확대는 .ob-media의 폭 (OutputBody.tsx Picture) */
+.ob-image { display: flex; padding: var(--sp-4); }
+.ob-media { position: relative; flex: none; margin: auto; }
+.ob-media img { display: block; width: 100%; background: var(--paper); }
 
 .ob-table { flex: 1; min-height: 0; overflow: auto; }
 .ob-table table { min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .ob-table :is(th, td) { padding: 6px var(--sp-3); border: solid var(--line); border-width: 0 1px 1px 0; text-align: left; white-space: nowrap; font-weight: var(--fw-normal); }
 .ob-table :is(th, td):last-child { border-right: 0; }
+/* 댓글을 달 칸 고르기 */
+.ob-table-in { position: relative; width: max-content; min-width: 100%; }
+.ob-table.picking { cursor: cell; user-select: none; touch-action: none; }
+.ob-cells { z-index: 3; box-sizing: border-box; }
 .ob-table .num { text-align: right; }
 .ob-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-sunken); border-bottom-color: var(--line-strong); font-weight: var(--fw-strong); }
 .ob-table :is(thead, tbody) th:first-child { position: sticky; left: 0; padding-left: var(--sp-4); }

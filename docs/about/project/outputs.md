@@ -20,6 +20,12 @@ code:
   - apps/web/src/OutputPreview.tsx
   - apps/web/src/OutputTab.tsx
   - apps/web/src/OutputBody.tsx
+  - apps/web/src/outputComments.ts
+  - apps/web/src/ViewComments.tsx
+  - apps/web/src/viewSpots.ts
+  - apps/web/src/viewZoom.ts
+  - apps/web/src/MarkLayer.tsx
+  - apps/web/src/styles/pill-bar.css
   - apps/web/src/outputTable.ts
   - apps/web/src/outputActions.tsx
   - apps/web/src/outputsView.ts
@@ -40,6 +46,8 @@ mcp: [list_outputs, add_output]
 - 작업물 화면은 개수 · 모든 판의 크기 · git 밖에 둔 수와 상태 요약을 보이고, 파일 · 데이터와 상태로 거르고 정렬하고 여럿을 고릅니다. 아직 보지 않은 것이 있으면 사이드바 줄에 그 수가 주황으로 붙습니다.
 - 작업물은 기다림이 먼저, 그다음 최근 판부터 놓입니다. 미리보기는 그림 · 글 · 표 · 웹 쪽을 줄여 보이고, 판 수 · 「이 컴퓨터에만」 · 상태 · 형식(확장자) · 크기 · 건넨 대화 · 시각을 함께 보입니다. 누르면 오른쪽 정보 패널에 열립니다.
 - 작업물은 노트처럼 가운데 탭으로도 엽니다. 카드를 두 번 누르거나, 고른 카드에서 Enter를 누르거나, 카드 ⋯의 「탭으로 열기」를 누릅니다. 탭은 그림 · PDF · 표 · 글 · 웹 쪽을 전부 보이고, 사이드바와 옆 패널은 그대로 쓸 수 있습니다. 오른쪽 정보 패널은 그 작업물의 판과 근거를 보이고, 에이전트 입력란에는 그 파일이 저절로 붙습니다. 폰에서 카드를 한 번 누르면 전처럼 정보가 열립니다.
+  - 탭 위쪽 가운데의 알약 막대에는 「댓글」과 확대/축소가 있습니다. 「댓글」을 켜고 고칠 곳을 고르면 그 옆에 입력 칸이 열립니다. 그림은 점이나 영역, 표는 칸 · 여러 칸 · 열(머리 행), 글은 고른 글입니다. 웹 쪽은 한 곳을 고르지 못하고 전체에 대한 말만 보냅니다.
+  - 「보내기」는 그 작업물을 건넨 대화로 위치와 말을 보냅니다. 그 대화가 없거나 보관했으면 새 대화를 엽니다. 「모으기」로 붙여 둔 댓글은 번호가 붙어 이 브라우저에만 남고, 다음 「보내기」에 한 번에 갑니다. 폰에서는 확대 단추가 없습니다.
   - 노트에 적힌 작업물 이름을 눌러도 탭이 열립니다. 무엇을 작업물로 보는지는 쓰임을 세는 규칙과 같습니다([노트 화면](#/about/notes/note-screen)).
   - 표는 머리 행과 첫 열이 붙어 있고, 앞 2,000줄 · 60열까지 그리며 뺀 수를 아래에 적습니다. 앱이 그리지 못하는 형식과 20MB가 넘는 표 · 글 · 웹 쪽은 「기본 앱으로 열기」만 보입니다.
   - 웹 쪽은 가둔 틀에서 스크립트까지 돌립니다. 쪽은 앱의 자료와 열쇠를 읽지 못하고, 바깥 주소의 그림 · 글꼴 · 자료를 불러오지 못하고, 다른 주소로 옮겨 가지 못합니다. 머리줄에 「바깥 연결 막음」이 보입니다.
@@ -86,12 +94,18 @@ mcp: [list_outputs, add_output]
   - 까닭: 에이전트가 만든 쪽은 끌고 눌러 봐야 쓸모가 있지만, 앱의 자료나 바깥에 닿으면 안 된다. 파일 주소도 전에는 공통 규칙이 덮어써 스크립트가 돌았다.
   - 다시 볼 때: 브라우저가 WebRTC를 막는 규칙을 받아들일 때. 지금은 쪽이 일부러 틀을 하나 더 만들어 WebRTC를 쓰면 바깥에 신호를 보낼 수 있다.
   - 출처: 작업물 탭을 만들며 브라우저에서 재 본 것
+- **작업물에 단 댓글은 그 작업물을 건넨 대화로 간다. 「댓글」은 에이전트에게 보내는 말이고, 내 기록인 「코멘트」와 나눈다(사용자 승인, 명세 122).** (2026-12-22)
+  - 까닭: 고칠 곳을 말로 설명하면 어긋난다. 만든 대화가 그 파일의 앞뒤를 안다.
+  - 다시 볼 때: 건넨 대화가 너무 길어 새 대화가 낫다고 할 때.
+  - 출처: 사용자 결정(12/22 「클로드 댓글처럼 영역을 지시하는 기능」)
 
 <!-- en -->
 - Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `add_output` instead of leaving only a path in the conversation, the app moves it to `workbench/outputs/<date>-<name>/` (a git-tracked file is copied) and writes the info file `output.yaml`.
 - The Outputs screen shows the count, the size of all versions, how many are outside git and a state summary, and the user filters by file or data and by state, sorts, and selects several. When there are outputs the user has not looked at yet, their number shows in orange on the sidebar row.
 - Outputs are ordered waiting first, then by the most recent version. The preview shows a picture, text, a table or a web page in small, together with the number of versions, "This computer only", the state, the format (file extension), the size, the conversation that handed it over and the time. Click one to open it in the info panel on the right.
 - An output also opens as a tab in the center, like a note. Double-click its card, press Enter on the picked card, or choose "Open in a tab" in the card's ⋯ menu. The tab shows the whole picture, PDF, table, text or web page, while the sidebars and the other pane stay in use. The info panel on the right shows that output's versions and evidence, and the file is attached to the agent input by itself. On a phone, one tap on a card opens the info as before.
+  - A pill bar at the top center of the tab holds "Ask" and zoom. Turn on "Ask" and pick a place, and an input opens beside it. In a picture the place is a point or an area, in a table a cell, several cells or a column (from the header row), in text the selected words. A web page has no places to pick, so what you ask there is about the whole page.
+  - "Send" sends the place and the words to the conversation that handed the output over. If that conversation is gone or archived, a new one opens. What you keep with "Collect" gets a number, stays in this browser only, and goes together with the next "Send". The phone has no zoom buttons.
   - Clicking an output's name in a note opens the tab too. What counts as an output there is the same rule that counts uses ([Note screen](#/about/notes/note-screen)).
   - A table keeps its header row and first column in place, draws up to the first 2,000 rows and 60 columns, and says below how many it left out. Formats the app cannot draw, and tables, text and web pages over 20 MB, only offer "Open in the default app".
   - A web page runs in a closed frame, scripts included. The page cannot read the app's data or key, cannot load pictures, fonts or data from outside, and cannot move to another address. The header says "Outside blocked".
@@ -138,3 +152,7 @@ mcp: [list_outputs, add_output]
   - Why: a page an agent made is only useful when the user can drag and click it, but it must not reach the app's data or the outside. Before, a common rule overwrote the header and scripts ran on the file address too.
   - Revisit when: browsers accept a rule that blocks WebRTC. Until then, a page that builds one more frame on purpose to use WebRTC can still send a signal outside.
   - Source: measured in a browser while building the output tab
+- **What you ask about an output goes to the conversation that handed it over. "Ask" is what you tell the agent, kept apart from the comments you record for yourself (user approval, spec 122).** (2026-12-22)
+  - Why: describing the place in words goes wrong, and the conversation that made the file knows its background.
+  - Revisit when: the handing conversation is too long and a new one is better.
+  - Source: user decision (12/22)

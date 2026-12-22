@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OutputRow } from './api'
 import { OutputBody, pageWidth, TableSheet, viewOf } from './OutputBody'
 import { OutputDetail } from './OutputInfo'
-import { OutputSheet, OutputTab } from './OutputTab'
+import { hasBar, OutputSheet, OutputTab } from './OutputTab'
+import { handedBy } from './outputComments'
 import { outputMenu, type useOutputActions } from './outputActions'
 import { onSecondPress, outputName } from './outputsView'
 import { numberCols, parseTable, TABLE_ROWS } from './outputTable'
@@ -50,6 +51,19 @@ describe('작업물 탭', () => {
     expect(c).not.toContain('확인함으로')
     expect(html(<OutputSheet rid="p" o={row({ ext: 'html', name: 'a.html' })} focused />)).toContain('바깥 연결 막음')
   })
+  it('형식마다 막대: 그림 · 표 · 글 · 웹 쪽에는 댓글과 확대가 있고, PDF(제 도구 줄) · 못 그리는 형식 · 없는 파일에는 없다', () => {
+    const bar = (x: Partial<OutputRow>) => { const w = html(<OutputSheet rid="p" o={row(x)} focused />); return [w.includes('data-ui="댓글"'), w.includes('data-ui="확대"')] }
+    for (const ext of ['svg', 'png', 'csv', 'md', 'tex', 'py', 'html']) expect(bar({ ext, name: `a.${ext}` })).toEqual([true, true])
+    for (const x of [{ ext: 'pdf' }, { ext: 'docx' }, { missing: true as const }, { ext: 'csv', size: 30 * 1024 * 1024 }]) expect(hasBar(row(x))).toBe(false)
+  })
+  it('댓글은 마지막 판을 건넨 대화로. 없거나 보관했으면 처음 건넨 대화, 그것도 없으면 없음(새 대화)', () => {
+    const v = (n: number, by: string) => ({ n, by, at: '', size: 1, kept: true })
+    const chats = (...xs: [string, boolean?][]) => xs.map(([id, archived = false]) => ({ id, archived }))
+    const o = { chat: 'c1', versions: [v(1, 'c1'), v(2, 'c2'), v(3, 'me')] }
+    expect(handedBy(o, chats(['c1'], ['c2']))?.id).toBe('c2')
+    expect(handedBy(o, chats(['c1'], ['c2', true]))?.id).toBe('c1')
+    expect(handedBy(o, chats(['c9']))).toBeUndefined()
+  })
   it('지웠거나 없는 작업물은 그렇다고 적는다', () => {
     const w = html(<OutputTab rid="p" id="2026-01-01-gone" focused />, (c) => c.setQueryData(qk.outputs('p'), { outputs: [row()] }))
     expect(w).toContain('이 작업물이 없습니다')
@@ -70,7 +84,7 @@ describe('작업물 탭', () => {
 describe('작업물 본문', () => {
   it('형식마다 그리는 법', () => {
     expect(['svg', 'pdf', 'csv', 'md', 'html', 'py', 'docx', ''].map(viewOf)).toEqual(['image', 'pdf', 'table', 'markdown', 'html', 'text', 'none', 'none'])
-    expect(body({})).toMatch(/<img class="wide"[^>]*alt="감쇠.svg"/)
+    expect(body({})).toMatch(/class="ob-media" style="width:100%"><img [^>]*alt="감쇠.svg"/)
     expect(body({ ext: 'md', name: 'a.md' }, '# 큰 제목')).toContain('큰 제목')
     const none = body({ ext: 'docx', name: 'a.docx' })
     expect(none).toContain('미리 보지 못합니다')

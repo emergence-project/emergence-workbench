@@ -230,7 +230,7 @@ export function promptOf(text: string, attach?: Attach[], o: { files?: boolean }
   const lines = attach.map((a) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}`
     : a.kind === 'element' ? elementLines(a, o.files)
     : a.kind === 'screen' ? `- ${how.screen}: ${a.text ?? a.label} (${a.ref})`
-    : `- ${how[a.kind]}: ${a.ref}${a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked on the picture: ${a.text}` : ''}`)
+    : `- ${how[a.kind]}: ${a.ref}${a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked by the user: ${a.text}` : ''}`)
   return `${text}\n\nAttached by the user (read these first, nothing else unless needed):\n${lines.join('\n')}`
 }
 
