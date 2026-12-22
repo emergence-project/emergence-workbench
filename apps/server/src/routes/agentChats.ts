@@ -347,6 +347,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
 
   /** 앱 고치기 대화: 커밋해 PR 열기 · CI 결과 (에이전트가 앱 MCP app_submit · app_checks로 부른다) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/submit', replies(C.AppSubmitted), async (req): Promise<C.AppSubmitted> => chats.appSubmit(req.params.id, parseBody(C.AppSubmitBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/sync', replies(C.AppSynced), async (req): Promise<C.AppSynced> => chats.appSync(req.params.id))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/merge', replies(C.AppMerged), async (req): Promise<C.AppMerged> => {
     const m = await chats.appMerge(req.params.id)
     // 이 앱을 고친 대화면: 합친 커밋이 도는 앱에 들어 있는지와 도는 앱의 버전 한 줄을 함께 답한다 (11/29: 합쳤어도 다시 시작하기 전에는 옛 버전이 돈다).

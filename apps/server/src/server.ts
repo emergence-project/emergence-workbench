@@ -24,6 +24,7 @@ import { prepareStarter } from './starter.js'
 import { gitUsable, setAppIdentity, setFallbackIdentity } from './git.js'
 import { serveStatic } from './static.js'
 import { ensureServerKey, writeServerInfo } from './appKey.js'
+import { appBoxAsked, freshKeyForBox, setAppBox } from './appBox.js'
 import { BUSY_RESTART_GAP_MS } from './restartHold.js'
 import { appPush } from './appPush.js'
 import { exitWithParent } from './parentLink.js'
@@ -286,10 +287,13 @@ if (bundled && process.env.RW_SANDBOX !== '1') {
 }
 // 설치 파일로 깐 앱: 창이 켤 때마다 만든 열쇠(appKey.ts). 예제 모드는 쓰지 않는다
 const windowKey = process.env.RW_SANDBOX !== '1' && process.env.RW_KEY ? process.env.RW_KEY : undefined
-// 저장소에서 돌리는 실사용 서버: 설정 폴더에 둔 열쇠를 쓴다 (명세 58). 아직은 나눠 주기만 하고, 요구하는 것은 앱 고치기 대화의 격리를 켤 때다 (RW_KEY_REQUIRED=1로 미리 켜 본다)
+// 저장소에서 돌리는 실사용 서버: 설정 폴더에 둔 열쇠를 쓴다 (명세 58). 요구하는 것은 앱 고치기 대화의 격리를 켰을 때다 (appBox.ts, `pnpm app:box on`). 끄면 나눠 주기만 한다
 const keepKey = !windowKey && process.env.RW_SANDBOX !== '1' && process.env.RW_STATIC === '1'
+const boxed = keepKey && appBoxAsked(configDir)
+if (boxed && freshKeyForBox(configDir)) console.log('앱 고치기 대화의 격리를 켰습니다: 앱 열쇠를 새로 만들어, 열려 있던 브라우저 · 폰은 앱을 다시 이어야 합니다 (pnpm app:open)')
 const serverKey = windowKey ?? (keepKey ? ensureServerKey(configDir) : undefined)
-const keyMode = keepKey ? { required: process.env.RW_KEY_REQUIRED === '1', keep: true } : undefined
+const keyMode = keepKey ? { required: boxed || process.env.RW_KEY_REQUIRED === '1', keep: true } : undefined
+setAppBox(boxed)
 // 열쇠는 이 서버만 쥔다 (11/27 보안 검토): 이 서버가 띄우는 git · 에이전트 · 터미널이 물려받지 않게 환경에서 뺀다. 앱 안 에이전트의 MCP는 열쇠를 따로 받고,
 // 바깥 MCP 입구(pnpm mcp)는 포트도 없으면 server.json(이 사용자만 읽음)에서 포트와 열쇠를 함께 찾는다 (appKey.ts serverTarget)
 if (process.env.RW_KEY) { delete process.env.RW_KEY; delete process.env.RW_PORT }

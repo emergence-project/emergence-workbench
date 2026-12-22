@@ -127,6 +127,7 @@ describe('MCP 입구 (읽기)', () => {
     const names = (await c.listTools()).tools.map((t) => t.name)
     expect(names).toContain('app_submit')
     expect(names).toContain('app_checks')
+    expect(names).toEqual(expect.arrayContaining(['app_sync', 'gh_read']))
     expect(textOf(await c.callTool({ name: 'app_submit', arguments: { title: '고침', body: 'b' } }))).toContain('Opened PR #5')
     await c.callTool({ name: 'app_checks', arguments: {} })
     expect(names).toContain('app_merge')

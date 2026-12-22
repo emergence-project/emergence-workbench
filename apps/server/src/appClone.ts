@@ -35,6 +35,8 @@ export async function makeClone(root: string, dir: string, branch: string): Prom
       const at = one.indexOf('\n'), key = at < 0 ? one : one.slice(0, at)
       if (CARRIED.test(key)) await git(tmp, ['config', '--local', '--add', key, at < 0 ? 'true' : one.slice(at + 1)])
     }
+    // 격리 안의 명령은 .git/config에 쓰지 못한다 (명세 58): 브랜치를 열 때 따라갈 브랜치를 적지 않게 한다. 적으려다 실패하면 옮겨 가던 git이 반쯤 멈춘다
+    await git(tmp, ['config', '--local', 'branch.autoSetupMerge', 'false'])
     // main만 받는다: 앱 저장소의 다른 브랜치 · 다른 대화의 커밋은 딸려 오지 않는다
     await git(tmp, ['fetch', '--quiet', '--no-tags', '--update-shallow', root, '+refs/remotes/origin/main:refs/remotes/origin/main'], { timeout: GIT_TIMEOUT.clone })
     await git(tmp, ['checkout', '--quiet', '-B', branch, 'origin/main'])
@@ -102,10 +104,10 @@ export function dropClone(dir: string): void {
   try { fs.rmSync(gone, { recursive: true, force: true }) } catch (e) { console.warn(`작업 폴더를 다 지우지 못함: ${gone}`, String(e)) }
 }
 
-/** 만들거나 지우다 멈춘 우리 임시 폴더(.clone-… · .gone-…)를 치운다. 지금 만드는 것과 겹치지 않게 하루 지난 것만 */
+/** 만들거나 지우다 멈춘 우리 임시 폴더(.clone-… · .gone-… · appInstall.ts의 .install-…)를 치운다. 지금 만드는 것과 겹치지 않게 하루 지난 것만 */
 export function sweepHalves(base: string, now = Date.now()): void {
   for (const n of fs.readdirSync(base)) {
-    if (!/^\.(clone|gone)-.+-[0-9a-f]{8}$/.test(n)) continue
+    if (!/^\.(clone|gone|install)-.+-[0-9a-f]{8}$/.test(n)) continue
     const p = path.join(base, n)
     try { if (now - fs.lstatSync(p).mtimeMs > 86_400_000) fs.rmSync(p, { recursive: true, force: true }) } catch { /* 하나를 못 지워도 새 작업 폴더 만들기를 막지 않는다 */ }
   }

@@ -164,24 +164,29 @@ export function serverLine(body: unknown, base: string, now = new Date()): strin
   return `Server: started ${s.data.started} (${ago(s.data.started, now)}), pid ${s.data.pid}${port ? `, port ${port}` : ''}.`
 }
 
-export function registerCentralReadTools(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
+/** gh_read: 중앙 대화와 앱 고치기 대화(격리 안이라 gh가 로그인하지 못한다, 명세 58). fallback = 저장소를 적지 않았을 때 */
+export function registerGhRead(server: McpServer, get: (url: string) => Promise<Reply>, fallback?: 'app'): void {
   server.registerTool('gh_read', {
     title: 'Read GitHub (gh)',
     description: 'Read GitHub through the app server instead of gh in the shell (your shell runs in an OS sandbox where gh cannot log in). what: pr-list (open pull requests; branch = only that head branch), pr-view and pr-checks (number or branch), run-list (workflow runs; branch filters), run-view and run-log (number = run id; run-log gives the log of the failed steps, its end when long), repo-view. repo: app, work or a project id as repos_status shows them (default: the work folder, else the app folder). Read only: nothing changes on GitHub or in a repository, and there is no other gh command here. A gh command that changes something (merge, comment, edit, create) belongs to the sub-conversation that owns the pull request. Long output is cut; keys, tokens and emails are hidden.',
     inputSchema: {
       what: z.enum(GH_READS),
-      repo: z.string().optional().describe('app, work or a project id (default: work folder, else app folder)'),
+      repo: z.string().optional().describe(`app, work or a project id (default: ${fallback ?? 'work folder, else app folder'})`),
       number: z.number().int().positive().optional().describe('Pull request number (pr-view, pr-checks) or run id (run-view, run-log)'),
       branch: z.string().optional().describe('Branch name (pr-list, pr-view, pr-checks, run-list)'),
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async (a) => {
-    const r = await get(`/api/agent-central/gh?${new URLSearchParams(Object.entries(a).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])))}`)
+    const r = await get(`/api/agent-central/gh?${new URLSearchParams(Object.entries({ ...(fallback && { repo: fallback }), ...a }).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])))}`)
     if (!r.ok) return r.error
     const b = CentralGh.safeParse(r.body)
     if (!b.success) return text(SHAPE)
     return text(maskSecrets(`${b.data.ok ? '' : 'Not read: '}${b.data.repo ? `[${b.data.repo}] ` : ''}${b.data.text}${b.data.cut ? `\n… (${b.data.cut} characters cut)` : ''}`))
   })
+}
+
+export function registerCentralReadTools(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
+  registerGhRead(server, get)
   registerChatReadTool(server, get, ro)
   server.registerTool('repos_status', {
     title: 'Repositories and work copies',

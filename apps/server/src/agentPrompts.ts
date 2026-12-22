@@ -7,7 +7,7 @@ import path from 'node:path'
 import type { Attach, Chat, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
 import { APP_RID, CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
 import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
-import { APP_CHECKS, APP_MERGE, APP_SUBMIT, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
+import { APP_CHECKS, APP_MERGE, APP_SUBMIT, APP_SYNC, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -63,7 +63,7 @@ export function placeBrief(p: ChatPlace): string {
 /** 피드백 처리 규칙의 자리 (12/4 D2: 소개 절이 정본, docs/feedback/agent.md는 그 절을 가리킨다) */
 export const FEEDBACK_RULES = 'About section feedback/feedback-rules (docs/about/feedback/feedback-rules.md; the workbench MCP tool about with section feedback/feedback-rules)'
 
-export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean } & Guided): string {
+export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean; boxed?: boolean } & Guided): string {
   const claude = !o.agent || o.agent === 'claude-code'
   if (o.other) return otherAppBrief(o, o.other, claude)
   const lines = [
@@ -103,16 +103,20 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
   // 중앙이 연 하위 대화 (11/18): 중앙이 끝남 · CI · 합쳐짐에 저절로 깨어 이어 받으므로, 「나중에 하겠다」로 끝내지 않는다
   // 중앙이 연 앱 고치기 · 피드백 대화는 중앙의 표(centralRules.ts)에서 하위 대화 몫도 읽는다 (11/30: 고위험 PR은 사용자가 합침 · 화면은 시안을 보이고 진행을 기다림, 그때는 이 차례에 끝내지 않아도 된다)
   if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn, ${MOCKUP_WAIT}. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, RELAY_BRIEF, ...kidRules(), ...(o.place ? [placeBrief(o.place)] : []))
+  if (o.boxed) lines.push(appBoxBrief())
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. ${writeIn(o.lang)}, briefly: result first.`)
   return withGuide(lines, o.guide)
 }
 
+/** 격리 안에서 도는 앱 고치기 대화의 안내 (명세 58). 위 줄들과 다르면 이 줄이 맞다 */
+const appBoxBrief = (other?: boolean): string => `Your commands run inside an OS sandbox, so the app does not stop to ask about them. This replaces what is said above where they differ. You can write only this folder and $TMPDIR (use mktemp -d "$TMPDIR/x.XXXXXX"), and local ports are open for tests and pictures. pnpm install, gh, git push and git repositories nested in this folder do not work here: packages and the latest main come from ${APP_SYNC}, ${other ? '' : 'GitHub is read with gh_read, '}and a new dependency is for the user to decide. ${APP_SUBMIT} does not run the checks for you: run pnpm type-check, the tests and ${other ? 'the checks this app\'s guidance names' : 'node scripts/ci/check-about.mjs, check-ports.mjs and check-ratchet.mjs'} before it. When something is blocked, do not try to get around it: use the tool named here or tell the user.`
+
 /**
  * 다른 앱을 고치는 대화의 안내 (11/20, 퀀텀캐드): 올리기 · CI · 합치기 도구와 막는 명령은 같고,
  * 그 앱의 규칙 파일 · 검사 명령을 따른다. 이 앱의 소개 · 디자인 문서 · 공개 저장소 규칙은 쓰지 않는다
  */
-function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; parent?: boolean; place?: ChatPlace; lang?: 'ko' | 'en' }, app: { name: string; brief?: string[] }, claude: boolean): string {
+function otherAppBrief(o: { boxed?: boolean; branch: string; write: ChatWrite; mode?: ChatMode; parent?: boolean; place?: ChatPlace; lang?: 'ko' | 'en' }, app: { name: string; brief?: string[] }, claude: boolean): string {
   const lines = [
     `You are fixing the ${app.name} app, from inside the Emergence Workbench app. The current folder is a separate clone of the ${app.name} repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
     ...(app.brief ?? []),
@@ -127,6 +131,7 @@ function otherAppBrief(o: { branch: string; write: ChatWrite; mode?: ChatMode; p
     'Research projects are read-only here: do not change notes, records, tasks or problems of other repositories.',
   ]
   if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
+  if (o.boxed) lines.push(appBoxBrief(true))
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. ${writeIn(o.lang)}, briefly: result first.`)
   return lines.join('\n')

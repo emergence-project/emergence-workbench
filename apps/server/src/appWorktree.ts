@@ -12,7 +12,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
+import { boxedClone } from './appBox.js'
+import { writePlace } from './agentPlaces.js'
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
+import { syncClone, type Synced } from './appInstall.js'
 import { markPushed, markTheirs, rewoundLease, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
 import { clean, keepMockups, keptMockups, pushed, restoreMockups, type Gh } from './appWorktreeTidy.js'
 import { git, GIT_TIMEOUT } from './git.js'
@@ -56,6 +59,8 @@ export interface AppWork {
   tidy?(dir: string, branch: string, still?: () => boolean): Promise<boolean>
   /** 바뀐 것을 모두 커밋해 브랜치를 올리고, PR이 없으면 연다 */
   submit(dir: string, branch: string, o: { title: string; body: string }): Promise<AppPr>
+  /** 최신 main과, 브랜치가 갈라져 나온 main의 꾸러미를 작업 폴더에 넣는다 (appInstall.ts). 격리 안의 대화가 스스로 받지 못하는 것 */
+  sync?(dir: string): Promise<Synced>
   /** 그 브랜치 PR의 CI. 실패한 것이 있으면 실패 기록 끝부분 */
   checks(dir: string, branch: string): Promise<AppChecks>
   /**
@@ -354,9 +359,10 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       if (staged) await git(dir, ['commit', '-m', `${o.title}\n\n${o.body}`.trim()])
       const ahead = (await git(dir, ['rev-list', '--count', 'origin/main..HEAD'])).trim()
       if (ahead === '0') throw new WorkbenchError(400, t('바뀐 것이 없어 올리지 않았습니다', 'Nothing changed, so nothing was pushed'))
+      // 격리 안에서 도는 대화의 것은 돌리지 않는다 (명세 58): 검사는 에이전트가 고친 스크립트라 격리 밖에서 도는 셈이 된다. 에이전트가 올리기 전에 돌리고 CI가 다시 본다
       // 형식 검사 · 이식 안내서 · 소개 · 구조 래칫 검사를 먼저: 떨어지면 방금 한 커밋을 풀고(고친 것은 그대로) 오류를 대화에 돌려준다
       const notes: string[] = []
-      const failed = await localChecks(dir, undefined, profile.checks, notes)
+      const failed = boxedClone(dir) ? undefined : await localChecks(dir, undefined, profile.checks, notes)
       if (failed) {
         if (staged) await git(dir, ['reset', '--soft', 'HEAD~1'])
         throw new WorkbenchError(400, `${t('올리기 전 검사에서 떨어져 올리지 않았습니다. 고친 뒤 다시 app_submit 하세요', 'Local checks failed, so nothing was pushed. Fix and call app_submit again')}\n\n${failed}`)
@@ -375,6 +381,8 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       const files = (await git(dir, ['diff', '--name-only', 'origin/main...HEAD'])).split('\n').filter(Boolean)
       const frag = profile.about && aboutFragment(files, await git(dir, ['log', '--format=%B', 'origin/main..HEAD']), pr.number)
       const at = frag && path.join(dir, frag.file)
+      // 링크를 따라 작업 폴더 밖에 쓰지 않게
+      if (at && !writePlace(dir, [at])) throw new WorkbenchError(400, t(`소개 이력을 적을 자리가 작업 폴더 밖을 가리킵니다: ${frag.file}`, `The place for the About history points outside the work folder: ${frag.file}`))
       if (frag && at && (!fs.existsSync(at) || fs.readFileSync(at, 'utf8') !== frag.text)) {
         fs.mkdirSync(path.dirname(at), { recursive: true })
         fs.writeFileSync(at, frag.text)
@@ -384,6 +392,9 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         await markPushed(dir, branch)
       }
       return { ...pr, created: !had, ...(notes.length && { notes }) }
+    },
+    async sync(dir) {
+      return atRoot(async () => { await git(root, ['fetch', 'origin', 'main']); return syncClone(root, dir) })
     },
     async checks(dir, branch) {
       const pr = await prOf(dir, branch)
@@ -498,10 +509,13 @@ export function notStarted(r: AppChecks, selfHosted?: boolean): AppChecks {
   return { ...r, log: 'No check has started yet: the self-hosted runner (Mac mini) is off or busy with other runs. Tell the user instead of waiting again.' }
 }
 
+/** 격리 안에서 다르게 돌아야 하는 것: 파일 감시는 폴링으로, pnpm은 명령 앞의 꾸러미 확인을 건너뛴다 (격리 안에서는 깔지 못한다) */
+const BOXED_ENV = { CHOKIDAR_USEPOLLING: '1', pnpm_config_verify_deps_before_run: 'false', npm_config_verify_deps_before_run: 'false' }
+
 /** 앱 고치기 대화의 환경: 대화마다 다른 화면 그림 포트, 맥의 Chrome (playwright 브라우저를 받지 않아도 되게),
  * 반 크기 그림(SHOTS_SCALE=1: 에이전트가 읽는 그림 한 장이 약 3천 → 1.2천 토큰, 11/23. 전후 그림은 CI 산출물이라 그대로 2배) */
-export function appEnv(id: string): Record<string, string> {
+export function appEnv(id: string, dir?: string): Record<string, string> {
   const n = parseInt(crypto.createHash('sha1').update(id).digest('hex').slice(0, 6), 16)
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  return { SHOTS_PORT: String(8200 + (n % 600)), SHOTS_SCALE: '1', ...(!process.env.CHROMIUM_PATH && fs.existsSync(chrome) && { CHROMIUM_PATH: chrome }) }
+  return { SHOTS_PORT: String(8200 + (n % 600)), SHOTS_SCALE: '1', ...(!process.env.CHROMIUM_PATH && fs.existsSync(chrome) && { CHROMIUM_PATH: chrome }), ...(dir && boxedClone(dir) && BOXED_ENV) }
 }

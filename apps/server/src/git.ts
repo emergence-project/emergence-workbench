@@ -88,14 +88,22 @@ export async function gitRun(args: string[], o: GitOptions = {}): Promise<string
   })
 }
 
+/** 제 .git 폴더에 commondir이 있으면 git이 다른 저장소에 쓴다. git이 만드는 일은 없으니(worktree의 .git은 파일이다) 돌리지 않는다 (12/22 명세 58) */
+function notMoved(root: string): void {
+  const at = path.join(root, '.git', 'commondir')
+  if (fs.existsSync(at)) throw new Error(`git not run: ${at} points to another repository`)
+}
+
 /** git -C root args. 앞뒤 공백을 뗀 출력. -z 출력은 첫 항목 앞 공백(status의 ' M')도 뜻이 있어 그대로 */
 export async function git(root: string, args: string[], o: GitOptions = {}): Promise<string> {
+  notMoved(root)
   const out = await gitRun(['-C', root, ...args], o)
   return args.includes('-z') ? out : out.trim()
 }
 
 /** git -C root args의 출력을 바이트 그대로 (파일 내용) */
 export async function gitBuffer(root: string, args: string[], o: GitOptions = {}): Promise<Buffer> {
+  notMoved(root)
   const r = run(['-C', root, ...args], o)
   return (await exec('git', r.args, { timeout: r.timeout, maxBuffer: r.maxBuffer, env: r.env, encoding: 'buffer' })).stdout
 }

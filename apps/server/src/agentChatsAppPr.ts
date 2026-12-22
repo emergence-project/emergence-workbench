@@ -1,5 +1,5 @@
 /** 앱 고치기 대화의 PR 올리기와 CI 보기 (agentChats.ts에서 나눔). 에이전트의 app_submit · app_checks가 부른다. 합치기(app_merge)는 agentCentralReview.ts에 있다 */
-import type { AppChecks, AppSubmitBody, AppSubmitted } from '@rw/core/contract/agentChats'
+import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced } from '@rw/core/contract/agentChats'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -14,6 +14,13 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     c.pr = { number: pr.number, url: pr.url }; c.ci = 'pending'; newPrRound(c)
     this.touch(c)
     return pr
+  }
+
+  /** 앱 고치기 대화: 최신 main과 꾸러미를 작업 폴더에 넣는다 (에이전트의 app_sync) */
+  async appSync(id: string): Promise<AppSynced> {
+    const { c, w } = this.appOf(id)
+    if (!w.sync) throw new WorkbenchError(400, t('이 앱에서는 쓰지 않습니다', 'Not available for this app'))
+    return w.sync(c.worktree!)
   }
 
   /**
