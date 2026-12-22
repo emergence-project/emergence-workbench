@@ -8,7 +8,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { monthDay } from './format'
 import { t } from './i18n'
-import { LinkMark } from './linkMark'
+import { LinkMark, linkChipClass } from './linkMark'
 
 /**
  * 기록 글 속 저장소 경로(`docs/x.md`)를 링크로 (10/19 피드백 09:53, 시안 안 1). 링크는 코드 글씨가 아니라 파일 기호 + 밑줄 글 (12/2 피드백 19:13).
@@ -83,7 +83,7 @@ function RepoPathLink({ rid, path, from, chat, label }: { rid: string; path: str
     go({ page: 'file', rid, path: data.asked })
   }
   return <>
-    <button type="button" className="memo-path" title={tip} data-pic={pic} onClick={(e) => {
+    <button type="button" className={`memo-path ${linkChipClass('file')}`} title={tip} data-pic={pic} onClick={(e) => {
       e.stopPropagation()
       if (!pic) return toTab()
       const near = picturesNear(e.currentTarget, pic)
