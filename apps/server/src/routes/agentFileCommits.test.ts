@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../app.js'
+import { hashOf } from '../fsutil.js'
 import { allManuscripts } from '../manuscript.js'
 import { withRepoLock } from '../repoLock.js'
 import { Workbench } from '../workbench.js'
@@ -91,4 +92,82 @@ describe('에이전트 요청이 쓴 파일만 커밋한다', () => {
       expect(g(s.remote, 'log', '--name-only', '--format=', 'main')).not.toContain('private/')
     } finally { await s.app.close() }
   }, 120_000)
+
+  it('노트를 옮기는 요청: 그 폴더에 사람이 커밋하지 않은 고침이 있으면 옮긴 것을 커밋하지 않는다', async () => {
+    const s = await setup('moved')
+    try {
+      write(s.mac, NOTE, '# Note\n\nMine, a draft.\n')
+      const hash = (await s.app.inject({ url: `/api/researches/${s.id}/notes` })).json().notes.find((x: { file: string }) => x.file === NOTE).hash
+      const head = g(s.mac, 'rev-parse', 'HEAD')
+      expect((await s.app.inject({ method: 'PATCH', url: `/api/researches/${s.id}/notes/head`, headers: agent, payload: { file: NOTE, patch: { topics: [] }, baseHash: hash } })).statusCode).toBe(200)
+      await new Promise((r) => setTimeout(r, 300)); await withRepoLock(s.mac, async () => undefined)
+      expect(g(s.mac, 'rev-parse', 'HEAD')).toBe(head)
+    } finally { await s.app.close() }
+  }, 60_000)
+})
+
+describe('커밋을 기다리는 사이 사람이 쓴 글은 에이전트 것으로 커밋하지 않는다', () => {
+  it('edit_note의 커밋이 저장소 줄을 기다리는 사이 사람이 더한 문단은 커밋하지 않은 고침으로 남는다', async () => {
+    const s = await setup('queued')
+    try {
+      let free = () => {}
+      const held = withRepoLock(s.mac, () => new Promise<void>((r) => { free = r }))
+      const from = g(s.remote, 'rev-parse', 'main')
+      const target = { kind: 'note', rid: s.id, file: NOTE }
+      const edit = async (text: string, more: string) => {
+        const baseHash = hashOf(fs.readFileSync(path.join(s.mac, NOTE), 'utf8'))
+        const r = await s.app.inject({ method: 'POST', url: '/api/agent-edits/write', headers: agent, payload: { target, baseHash, agent: 'claude', summary: more, edits: [{ old: text, new: `${text}\n\n${more}` }] } })
+        expect(r.statusCode, r.body).toBe(200)
+      }
+      await edit('Mine.', 'Agent one.')
+      await edit('Agent one.', 'Agent two.')
+      fs.appendFileSync(path.join(s.mac, NOTE), '\nPerson, later.\n')
+      await new Promise((r) => setTimeout(r, 200))
+      free(); await held
+      await s.pushed(from)
+      expect(g(s.remote, 'show', `main:${NOTE}`)).toBe('# Note\n\nMine.\n\nAgent one.\n\nAgent two.')
+      expect(g(s.remote, 'log', '-2', '--format=%an|%s', 'main')).toBe('Claude|Claude: Agent two.\nClaude|Claude: Agent one.')
+      expect(g(s.mac, 'diff', '--', NOTE)).toContain('+Person, later.')
+      expect(g(s.mac, 'blame', '--line-porcelain', '--', NOTE).split('\n').filter((l) => l.startsWith('author ')).at(-1)).toBe('author Not Committed Yet')
+    } finally { await s.app.close() }
+  }, 60_000)
+
+  it('받은 제안도 같다: 승인한 문단만 제안 커밋에 들어가고, 그 뒤 쓴 문단은 남는다', async () => {
+    const s = await setup('taken')
+    try {
+      const file = path.join(s.mac, NOTE)
+      const post = (url: string, headers: Record<string, string>, payload: object) => s.app.inject({ method: 'POST', url, headers, payload })
+      await post('/api/agent-edits/write', agent, { target: { kind: 'note', rid: s.id, file: NOTE }, baseHash: hashOf(fs.readFileSync(file, 'utf8')), agent: 'claude', edits: [{ old: 'Mine.', new: 'Mine, better.' }] })
+      const [suggestion] = (await s.app.inject({ url: `/api/agent-edits/suggestions?scope=${s.id}` })).json().suggestions
+      let free = () => {}
+      const held = withRepoLock(s.mac, () => new Promise<void>((r) => { free = r }))
+      const from = g(s.remote, 'rev-parse', 'main')
+      expect((await post('/api/agent-edits/suggestions', {}, { id: suggestion.id, take: true })).statusCode).toBe(200)
+      fs.appendFileSync(file, '\nPerson, later.\n')
+      await new Promise((r) => setTimeout(r, 200))
+      free(); await held
+      await s.pushed(from)
+      expect(g(s.remote, 'show', `main:${NOTE}`)).toBe('# Note\n\nMine, better.')
+      expect(g(s.remote, 'log', '-1', '--format=%an|%b', 'main')).toBe('Researcher|Co-Authored-By: Claude <claude@agents.emergence-workbench>')
+      expect(g(s.mac, 'diff', '--', NOTE)).toContain('+Person, later.')
+    } finally { await s.app.close() }
+  }, 60_000)
+
+  it('새로 만든 파일도 같다: add_task의 커밋이 기다리는 사이 사람이 고친 글은 남는다', async () => {
+    const s = await setup('queuedtask')
+    try {
+      let free = () => {}
+      const held = withRepoLock(s.mac, () => new Promise<void>((r) => { free = r }))
+      const from = g(s.remote, 'rev-parse', 'main')
+      const { task } = (await s.app.inject({ method: 'POST', url: `/api/researches/${s.id}/tasks`, headers: agent, payload: { title: 'Check', task: 'Run it.' } })).json()
+      const file = path.join(s.mac, 'workbench/tasks', `${task.id}.md`)
+      const made = fs.readFileSync(file, 'utf8')
+      fs.appendFileSync(file, '\nPerson, later.\n')
+      await new Promise((r) => setTimeout(r, 200))
+      free(); await held
+      await s.pushed(from)
+      expect(g(s.remote, 'show', `main:workbench/tasks/${task.id}.md`)).toBe(made.trimEnd())
+      expect(fs.readFileSync(file, 'utf8')).toBe(`${made}\nPerson, later.\n`)
+    } finally { await s.app.close() }
+  }, 60_000)
 })
