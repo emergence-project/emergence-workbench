@@ -35,7 +35,7 @@ export function DocMapFigure() {
             <span className="muted dm-foot">{t('주제가 없는 노트는 "노트들"에', 'Notes without a topic go in "Loose notes"')}</span>
           </div>
           <div className="dm-col">
-            <div className="dm-box dm-small" data-ui="그림의 작업"><b>{t('작업', 'Tasks')}</b><span className="muted">{t('에이전트에게 맡긴 일. 작업 하나 = 보고서 파일 하나', 'work given to an agent, one task = one report file')}</span>
+            <div className="dm-box dm-small" data-ui="그림의 작업"><b>{t('작업', 'Tasks')}</b><span className="muted">{t('에이전트가 할 일. 작업 하나 = 보고서 파일 하나', 'work given to an agent, one task = one report file')}</span>
               <span className="dm-notes"><span className="dm-note">{t('목표 · 끝낼 조건', 'Goal · end condition')}</span><span aria-hidden>→</span><span className="dm-note">{t('주장과 근거', 'Claims and evidence')}</span><span aria-hidden>→</span><span className="dm-note">{turnDot}{t('내 판정', 'Your verdict')}</span></span></div>
             <div className="dm-box dm-small"><b>{t('원고', 'Manuscript')}</b><span className="muted">{t('결과를 모은 개인 초고 (LaTeX)', 'personal draft gathering results (LaTeX)')}</span></div>
             <div className="dm-box dm-small"><b>{t('참고 자료 · 작업물', 'Reference materials · Outputs')}</b><span className="muted">{t('가진 PDF·파일 · 에이전트가 건넨 파일', 'PDFs and files you have · files agents handed over')}</span></div>
@@ -98,7 +98,7 @@ export const DOC_KINDS: { name: string; what: string; format: string; where: Rea
   { name: t('개념노트', 'Concept note'), what: t('여러 연구가 다시 쓰는 정의·성질. 개념 하나에 노트 하나', 'Definitions and properties reused across projects. One note per concept'), format: 'Markdown + KaTeX', where: <>shared-library {c('concepts/')}</> },
   { name: t('문헌노트', 'Literature note'), what: t('논문 한 편의 정리', 'Summary of one paper'), format: 'LaTeX', where: <>shared-library {c('papers/')}</> },
   { name: t('흐름 (확장)', 'Flow (extension)'), what: t('예 · 아니오 질문 하나와 그 아래 주장, 주장마다 근거인 시도', 'One yes-or-no question, the claims under it, and the attempts that ground each claim'), format: 'YAML + Markdown', where: c(t('workbench/problems/<흐름>/', 'workbench/problems/<flow>/')) },
-  { name: t('작업', 'Task'), what: t('에이전트에게 맡긴 일 하나(끝낼 조건이 있는 지시). 그 파일이 보고서이고 사용자가 판정', 'One piece of work given to an agent (an instruction with an end condition). The file is the report, and you give the verdict'), format: t('Markdown + YAML 머리말', 'Markdown + YAML front matter'), where: c('workbench/tasks/') },
+  { name: t('작업', 'Task'), what: t('에이전트가 할 일 하나(끝낼 조건이 있는 지시). 그 파일이 보고서이고 사용자가 판정', 'One piece of work given to an agent (an instruction with an end condition). The file is the report, and you give the verdict'), format: t('Markdown + YAML 머리말', 'Markdown + YAML front matter'), where: c('workbench/tasks/') },
 ]
 
 export function DocKindsTable() {

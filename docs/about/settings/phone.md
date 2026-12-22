@@ -64,6 +64,8 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - 출처: #979
 - **＋ 메모를 승인 · 판정 단추가 있는 화면에 띄우지 않고, 「차례」에서는 수 줄로 옮긴다.** (2026-12-22)
   - 까닭: 떠 있는 버튼이 주장 카드의 「승인」을 가렸다.
+  - 다시 볼 때: 폰의 승인 단추가 화면 아래에 고정될 때.
+  - 출처: 앱 화면 점검
 
 <!-- en -->
 - On your phone is under Settings › Advanced and shows only while Use on several devices is on.
@@ -115,3 +117,5 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - Source: #979
 - **＋ Memo does not float on screens with approve or verdict buttons, and on Turn it moves to the count row.** (2026-12-22)
   - Why: the floating button covered "Approve" on a claim card.
+  - Revisit when: approve buttons on the phone get a fixed place at the bottom.
+  - Source: app screen review

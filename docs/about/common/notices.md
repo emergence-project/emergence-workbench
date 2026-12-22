@@ -74,17 +74,6 @@ code:
 - 주황은 사용자의 차례에만 씁니다. 소식은 파랑입니다.
 - 소식(파란 점)은 배너를 띄우지 않습니다. 같은 알림이 화면 배너와 맥 알림으로 두 번 뜨지 않습니다.
 ### 결정
-- **상단바에 알림 종을 둔다.** (2026-11-20)
-  - 출처: #542
-- **알림을 답할 것과 소식으로 나누고 답할 것을 먼저 둔다.** (2026-11-23)
-  - 출처: #632
-- **라이브러리 점검 · 저장소 · 소개 · 새 추천 · 답이 온 논문 질문을 알림 종에 넣는다.** (2026-11-23)
-  - 출처: #633
-- **소식의 점을 파랑으로 한다.** (2026-11-23)
-  - 까닭: 파랑은 새로 온 것의 색이다.
-  - 출처: #636
-- **레일 네트워킹의 새 추천은 주황 수 대신 파란 점으로 둔다.** (2026-11-23)
-  - 출처: #637
 - **읽은 소식은 목록에서 빠진다.** (2026-11-23)
   - 까닭: 피드백 「읽고 나서 사라져야」.
   - 출처: #666
@@ -93,9 +82,6 @@ code:
   - 출처: #714
 - **사이드바의 기록과 흐름이 같은 흐름을 두 번 세지 않게, 한 가지는 한 줄에서만 센다.** (2026-11-26)
   - 출처: #715
-- **레일의 지식 · 그림 버튼에도 주황 수를 단다.** (2026-11-27)
-  - 까닭: 알림 종에는 있는데 레일에는 없었다.
-  - 출처: #750
 - **에이전트 레일은 답할 대화만 주황 수로 세고, 끝났는데 열어 보지 않은 대화는 파란 점으로 둔다.** (2026-11-27)
   - 출처: #758
 - **앱 창을 보는 동안 새로 답할 것은 맥 알림 같은 배너로 띄운다.** (2026-11-30)
@@ -111,6 +97,8 @@ code:
   - 출처: #894
 - **확인 전인 소개 절을 답할 것에서 빼고, 레일 소개 단추의 옅은 수로만 둔다. 종과 폰은 같은 목록을 센다.** (2026-12-22)
   - 까닭: 소개 절 195개가 연구의 차례 열몇 개를 「99+」로 덮었고, 폰의 수와 달랐다.
+  - 다시 볼 때: 소개 확인을 연구의 차례처럼 바로 처리해야 할 일로 볼 때.
+  - 출처: 앱 화면 점검
 
 <!-- en -->
 - There are two kinds of notice. **To answer** (orange) ends only when the user answers or decides, and stays even when read or days old. **News** (blue) leaves the list when the user opens it, presses "Mark all read", or after 7 days. Blue is the color of what is new.
@@ -164,17 +152,6 @@ code:
 - Use orange only for the user's turn. News is blue.
 - News (blue dot) gets no banner. The same notice never shows twice, as a banner and as a Mac notification.
 ### Decisions
-- **The top bar gets a notice bell.** (2026-11-20)
-  - Source: #542
-- **Notices split into To answer and News, with To answer first.** (2026-11-23)
-  - Source: #632
-- **Library checks, repositories, About, new suggestions and answered paper questions join the bell.** (2026-11-23)
-  - Source: #633
-- **The dot for news is blue.** (2026-11-23)
-  - Why: blue is the color of what is new.
-  - Source: #636
-- **New suggestions on Networking on the rail show a blue dot instead of an orange count.** (2026-11-23)
-  - Source: #637
 - **News that the user read leaves the list.** (2026-11-23)
   - Why: feedback "it should go away once read".
   - Source: #666
@@ -183,9 +160,6 @@ code:
   - Source: #714
 - **Each thing is counted on one line only, so Records and Flow in the sidebar do not count the same flow twice.** (2026-11-26)
   - Source: #715
-- **The Knowledge and Figures buttons on the rail get orange counts too.** (2026-11-27)
-  - Why: the bell had them but the rail did not.
-  - Source: #750
 - **The Agents rail counts only conversations to answer in orange, and finished-unopened conversations get a blue dot.** (2026-11-27)
   - Source: #758
 - **While the user looks at the app window, a new thing to answer shows a banner like a Mac notification.** (2026-11-30)
@@ -201,3 +175,5 @@ code:
   - Source: #894
 - **About sections not reviewed leave To answer and show only as a pale count on the rail's About button. The bell and the phone count the same list.** (2026-12-22)
   - Why: 195 About sections hid the dozen or so research turns behind "99+", and the count differed from the phone's.
+  - Revisit when: reviewing the About becomes something to handle at once, like a research turn.
+  - Source: app screen review
