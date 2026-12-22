@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { git as gitAt } from './git.js'
 import { t } from './i18n.js'
+import { rebaseAside } from './rebaseAside.js'
 import { withRepoLock } from './repoLock.js'
 import { syncCommands, syncChanges, workingChanges } from './gitSyncState.js'
 import type { RepoSync, RepoInfo } from '@rw/core/contract/research'
@@ -13,7 +14,7 @@ const lastFetch = new Map<string, { at: number; error?: string }>()
 
 const git = (root: string, ...args: string[]) => gitAt(root, args)
 
-const firstLine = (e: unknown) => String((e as { stderr?: string }).stderr || e).split('\n').find((l) => l.trim())?.trim() ?? t('알 수 없는 오류', 'Unknown error')
+const firstLine = (e: unknown) => String((e as { stderr?: string }).stderr || (e instanceof Error ? e.message : e)).split('\n').find((l) => l.trim())?.trim() ?? t('알 수 없는 오류', 'Unknown error')
 
 /**
  * 원격을 확인한다 (git fetch, 1분에 한 번까지. force면 바로). 작업 트리는 바꾸지 않는다.
@@ -248,7 +249,7 @@ async function syncNowUnlocked(root: string): Promise<RepoSync> {
   return s
 }
 
-/** 합치기 전 HEAD를 남겨 두는 곳. 잘못 합쳤으면 터미널에서 git reset --hard refs/workbench/before-merge로 되돌린다 */
+/** 합치기 전 HEAD를 남겨 두는 곳. 잘못 합쳤으면 터미널에서 git reset --keep refs/workbench/before-merge로 되돌린다 (--hard는 커밋 안 한 글을 지운다) */
 export const BEFORE_MERGE_REF = 'refs/workbench/before-merge'
 
 const listFiles = (raw: string) => raw.split('\0').filter(Boolean)
@@ -262,7 +263,7 @@ const fileList = (files: string[]) => {
  * 저장소 줄의 「합치기」 (11/5 00:25 질문 · 진행): 이 컴퓨터와 GitHub 양쪽에 새 커밋이 있을 때.
  * 두 쪽이 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮기고(rebase) 올린다.
  * 같은 파일을 고쳤거나, 커밋 안 한 변경이 GitHub가 고친 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알린다.
- * 커밋 안 한 다른 변경은 잠시 치웠다가 그대로 돌려놓는다(--autostash). 합치기 전 HEAD는 BEFORE_MERGE_REF에 남긴다
+ * 커밋 안 한 다른 변경은 치우지 않고 그 자리에 둔다(rebaseAside.ts). 합치기 전 HEAD는 BEFORE_MERGE_REF에 남긴다
  */
 async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
@@ -284,11 +285,7 @@ async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
     const f = fileList(touched)
     throw new SyncError(t(`커밋 안 한 변경이 GitHub가 고친 파일에 있어 합치지 않았습니다: ${f.ko}. 먼저 커밋해 주세요`, `Not merged because uncommitted changes touch files GitHub changed: ${f.en}. Commit them first`))
   }
-  await git(root, 'update-ref', BEFORE_MERGE_REF, 'HEAD')
-  try {
-    await gitAt(root, ['-c', 'rebase.autoStash=true', 'rebase', '--quiet', '--autostash', '@{upstream}'], { env: { GIT_EDITOR: 'true' } })
-  } catch (e) {
-    await git(root, 'rebase', '--abort').catch(() => '')
+  try { await rebaseAside(root, '@{upstream}', BEFORE_MERGE_REF) } catch (e) {
     throw new SyncError(t(`합치지 못해 그대로 두었습니다: ${firstLine(e)}`, `Could not merge, so nothing was changed: ${firstLine(e)}`))
   }
   return syncNowUnlocked(root)
