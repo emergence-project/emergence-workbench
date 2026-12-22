@@ -4,7 +4,8 @@ import { api } from './api'
 import { agentChatsApi } from './api/agentChats'
 import { appLinkIndex, appLinks, repoOfPr, type AppLinkIndex, type AppLinkPart } from './appLinks'
 import { feedbackSummary } from './feedbackFormat'
-import { LinkMark, type LinkMarkKind } from './linkMark'
+import { LinkMark, linkChipClass, type LinkMarkKind } from './linkMark'
+import { Icon } from './icons'
 import { t } from './i18n'
 import { qk } from './queries'
 import { CodeText, looksLikeRepoPath } from './repoPaths'
@@ -33,11 +34,16 @@ export function AppLinkProvider({ feedback, children }: { feedback: boolean; chi
 }
 
 function Link({ p, tips, children }: { p: Exclude<AppLinkPart, { kind: 'text' }>; tips: Map<string, string>; children: ReactNode }) {
-  if (p.kind === 'pr') return <TextButton data-ui="PR 링크" href={p.url} target="_blank" rel="noreferrer" title={t(`PR #${p.n} (GitHub)`, `PR #${p.n} (GitHub)`)}>{children}</TextButton>
+  if (p.kind === 'pr') return <ExternalLink data-ui="PR 링크" to={p.url} title={t(`PR #${p.n} (GitHub)`, `PR #${p.n} (GitHub)`)}>{children}</ExternalLink>
   const [to, tip] = p.kind === 'agent'
     ? [href({ page: 'agent', id: p.id }), `${t('대화', 'Conversation')} ${p.id}${tips.get(p.id) ? ` · ${tips.get(p.id)}` : ''}`]
     : [href({ page: 'feedback', key: p.key }), `${t('피드백', 'Feedback')} ${p.key}${tips.get(p.key) ? ` · ${tips.get(p.key)}` : ''}`]
-  return <TextButton className={`memo-link app-link${p.kind === 'agent' ? ' chat-chip' : ''}`} data-ui={p.kind === 'agent' ? '대화 링크' : '피드백 링크'} href={to} title={tip}><LinkMark kind={p.kind} />{children}</TextButton>
+  return <TextButton className={`app-link ${linkChipClass(p.kind)}`} data-ui={p.kind === 'agent' ? '대화 링크' : '피드백 링크'} href={to} title={tip}><LinkMark kind={p.kind} />{children}</TextButton>
+}
+
+/** 앱 밖(웹 · GitHub PR)으로 가는 글 속 링크: 파랑 밑줄 + 끝에 ↗ 기호 (12/22 사용자 결정 시안 가′, 디자인 문서 「앱 안과 밖을 기호로 가른다」) */
+export function ExternalLink({ to, title, children, ...rest }: { to: string; title?: string; children: ReactNode; 'data-ui'?: string }) {
+  return <TextButton className="memo-link ext-link" href={to} target="_blank" rel="noreferrer noopener" title={title ?? to} {...rest}>{children}<span className="ico ext-mark" aria-hidden>{Icon.external}</span></TextButton>
 }
 
 /** 대화 id는 그 대화의 지금 제목으로 보인다 (11/20 12:45 "대화 번호 말고 대화 제목으로"). 모르는(지운) 대화면 id 그대로 */
@@ -78,8 +84,13 @@ export function appRouteTip(route: Route, name: string, project?: string): strin
   return `${where} · ${t('앱 안에서 열기', 'Opens in the app')}`
 }
 
-/** 앱 안 링크의 기호: 갈 화면이 피드백 · 에이전트 대화 · 파일이면 그 기호, 그 밖의 화면은 → */
-const routeMark = (route: Route): LinkMarkKind => (route.page === 'feedback' ? 'feedback' : route.page === 'agent' ? 'agent' : route.page === 'file' ? 'file' : 'screen')
+/** 앱 안 링크의 기호 · 색 가족: 갈 화면의 것 (작업 화면 탭의 기호와 같게), 표에 없는 화면은 → 무채색 */
+const ROUTE_MARK: Partial<Record<Route['page'], LinkMarkKind>> = {
+  agent: 'agent', feedback: 'feedback',
+  file: 'file', doc: 'file', part: 'manuscript', notes: 'manuscript', statement: 'manuscript', concept: 'concept', library: 'concept', paper: 'paper',
+  task: 'task', records: 'records', todo: 'records', log: 'records', problems: 'flow',
+}
+export const routeMark = (route: Route): LinkMarkKind => ROUTE_MARK[route.page] ?? 'screen'
 
 /**
  * 글 속 [이름](주소) 링크 (12/2 피드백 15:38 답 본문): #/… 는 새 창이 아니라 앱 안에서 그 화면으로(툴팁에 갈 곳),
@@ -91,9 +102,10 @@ export function MdLink({ to, name, children }: { to: string; name: string; child
     const route = parseRoute(to)
     const rid = 'rid' in route ? route.rid : undefined
     const project = rid ? projects?.find((p) => p.id === rid)?.title : undefined
-    // 다른 대화로 가는 링크는 색 칩 (12/12 22:52 피드백)
-    return <TextButton className={`memo-link app-link${route.page === 'agent' ? ' chat-chip' : ''}`} data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)}><LinkMark kind={routeMark(route)} />{children}</TextButton>
+    // 갈 곳의 색 가족 칩 (12/12 22:52 대화 링크 칩 → 12/22 시안 가′ 모든 앱 안 링크)
+    const mark = routeMark(route)
+    return <TextButton className={`app-link ${linkChipClass(mark)}`} data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)}><LinkMark kind={mark} />{children}</TextButton>
   }
-  if (/^https?:\/\//.test(to)) return <TextButton className="memo-link" href={to} target="_blank" rel="noreferrer noopener" title={to}>{children}</TextButton>
+  if (/^https?:\/\//.test(to)) return <ExternalLink to={to}>{children}</ExternalLink>
   return looksLikeRepoPath(to) ? <CodeText text={to.replace(/^\.\//, '')} label={children} /> : <>{children}</>
 }

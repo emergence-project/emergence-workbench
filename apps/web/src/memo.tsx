@@ -8,7 +8,7 @@ import { SendBox } from './parts/SendArea'
 import { t } from './i18n'
 import { looksLikeRepoPath } from './repoPaths'
 import { textLinks } from './textLinks'
-import { AppLinkCode, AppLinkText, MdLink } from './AppLinkText'
+import { AppLinkCode, AppLinkText, ExternalLink, MdLink } from './AppLinkText'
 import { draftMap } from './unsent'
 import { TextButton } from './parts/Button'
 export { AppLinkProvider } from './AppLinkText'
@@ -16,7 +16,7 @@ export { AppLinkProvider } from './AppLinkText'
 /** 글 속 주소(https://…)는 새 창으로 여는 링크로, 나머지는 그대로 (앱 안 링크 포함). 메모 본문 밖의 한 줄 글도 이것을 쓴다 */
 export function LinkText({ text }: { text: string }) {
   return <>{textLinks(text).map((x, j) => x.kind === 'url'
-    ? <TextButton key={j} className="memo-link" href={x.text} target="_blank" rel="noreferrer noopener">{x.text}</TextButton>
+    ? <ExternalLink key={j} to={x.text}>{x.text}</ExternalLink>
     : <AppLinkText key={j} text={x.text} />)}</>
 }
 
