@@ -12,7 +12,7 @@ import { t } from '../../i18n.js'
 import { WorkbenchError } from '../../workbench.js'
 import type { ServerPlugin } from '../index.js'
 import { approvedTexts } from './approved.js'
-import { approveCheck, checkStatus, revokeCheck, runCheck, stopCheck, type CheckAt } from './check.js'
+import { approveCheck, checkStatus, fetchLibrary, removeLibrary, revokeCheck, runCheck, stopCheck, type CheckAt } from './check.js'
 import { makeCheckFolder } from './checkSetup.js'
 import { verificationList } from './list.js'
 import { CHECK_INSTRUCTIONS, registerCheckTools } from './mcp.js'
@@ -24,20 +24,23 @@ export const verificationPlugin: ServerPlugin = {
     const at = (rid: string): CheckAt => ({ rid, repo: ctx.wbOf(rid).repo, configDir: ctx.registry.configDir })
     /** 허락과 검증 코드 폴더 만들기는 사용자만 한다 */
     const userOnly = (req: FastifyRequest) => { if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('검사 명령의 허락은 사용자만 합니다', 'Only the user approves the check command')) }
+    /** 오래 걸리는 일: 시작할 수 없는 까닭은 바로 답하고, 끝은 화면과 에이전트가 상태를 다시 읽어 안다 */
+    const started = async (where: CheckAt, go: (where: CheckAt, on: () => boolean) => Promise<void>) => {
+      const run = go(where, () => pluginInstalled(VERIFICATION_MANIFEST, ctx.registry.plugins))
+      await Promise.race([run, new Promise((done) => setTimeout(done, 200))])
+      run.catch(() => { /* 돌리다 난 오류는 상태에 있다 */ })
+      return checkStatus(where)
+    }
     const check = '/api/researches/:rid/verification/check'
     app.get<{ Params: { rid: string } }>(check, replies(CheckStatus), async (req) => checkStatus(at(req.params.rid)))
     app.post<{ Params: { rid: string } }>(`${check}/folder`, replies(CheckStatus), async (req) => { userOnly(req); makeCheckFolder(at(req.params.rid).repo); return checkStatus(at(req.params.rid)) })
     app.post<{ Params: { rid: string } }>(`${check}/approve`, replies(CheckStatus), async (req) => { userOnly(req); approveCheck(at(req.params.rid), parseBody(CheckApproveBody, req.body).print); return checkStatus(at(req.params.rid)) })
     app.post<{ Params: { rid: string } }>(`${check}/revoke`, replies(CheckStatus), async (req) => { userOnly(req); stopCheck(req.params.rid); revokeCheck(at(req.params.rid)); return checkStatus(at(req.params.rid)) })
+    // 받는 데 오래 걸리고 자리를 많이 쓴다: 사용자가 크기를 보고 누른 때만
+    app.post<{ Params: { rid: string } }>(`${check}/library`, replies(CheckStatus), async (req) => { userOnly(req); return started(at(req.params.rid), (w, on) => fetchLibrary(w, { on })) })
+    app.post<{ Params: { rid: string } }>(`${check}/library-remove`, replies(CheckStatus), async (req) => { userOnly(req); await removeLibrary(at(req.params.rid)); return checkStatus(at(req.params.rid)) })
     app.post<{ Params: { rid: string } }>(`${check}/stop`, replies(CheckStatus), async (req) => { stopCheck(req.params.rid); return checkStatus(at(req.params.rid)) })
-    // 검사는 오래 걸린다: 시작할 수 없는 까닭은 바로 답하고, 끝은 화면과 에이전트가 상태를 다시 읽어 안다
-    app.post<{ Params: { rid: string } }>(`${check}/run`, replies(CheckStatus), async (req) => {
-      const where = at(req.params.rid)
-      const run = runCheck(where, { on: () => pluginInstalled(VERIFICATION_MANIFEST, ctx.registry.plugins) })
-      await Promise.race([run, new Promise((done) => setTimeout(done, 200))])
-      run.catch(() => { /* 돌리다 난 오류는 상태의 last에 있다 */ })
-      return checkStatus(where)
-    })
+    app.post<{ Params: { rid: string } }>(`${check}/run`, replies(CheckStatus), async (req) => started(at(req.params.rid), (w, on) => runCheck(w, { on })))
     app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification', replies(VerificationList), async (req) => {
       const concepts = ctx.conceptIndex()
       await concepts?.ready()

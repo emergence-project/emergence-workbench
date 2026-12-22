@@ -7,7 +7,6 @@
  * - 막지 못하는 것: 검사하는 동안 도는 Lean 코드 자체가 속이는 것(결과 파일을 먼저 쓰고 끝내기, 다른 묶음의 프로세스를 남기기). 그 코드는 보고 도구와 같은 격리 안에서 돈다.
  * - 한 번에 하나만 돌린다. 셸을 거치지 않고, 격리(checkBox.ts) 안에서 새 프로세스 묶음으로 띄워 끝나면 묶음을 모두 멈춘다.
  */
-import { spawn } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -17,12 +16,14 @@ import { LeanReport, type CheckStatus, type LeanItem } from '@rw/core/contract/v
 import { writeAtomic } from '../../fsutil.js'
 import { t } from '../../i18n.js'
 import { WorkbenchError } from '../../workbench.js'
+import { newJob, runBoxed, tail, type Job } from './boxedRun.js'
 import { boxBlocked, macBox, type Box } from './checkBox.js'
-import { commandPath, copyForRun, leanHash, readCheck, type CheckSetup } from './checkConfig.js'
+import { copyForRun, leanHash, readCheck, type CheckSetup } from './checkConfig.js'
+import { dropLibrary, getLibrary, giveLibrary, libraryGot, libraryOf } from './library.js'
 
 export const LEAN_RESULT = 'workbench/verification/lean.json'
 const STANDARD = new Set(['propext', 'Classical.choice', 'Quot.sound'])
-const TIME_LIMIT = 60 * 60_000, OUT_MAX = 8 * 1024 * 1024, FREE_MIN = 5 * 1024 ** 3, TAIL = 4000
+const TIME_LIMIT = 60 * 60_000, OUT_MAX = 8 * 1024 * 1024
 
 const Saved = z.object({ format: z.literal(1), at: z.string(), print: z.string(), code: z.string(), report: LeanReport })
 type Saved = z.infer<typeof Saved>
@@ -30,6 +31,8 @@ const Ledger = z.record(z.string(), z.object({
   approved: z.object({ print: z.string(), at: z.string(), command: z.array(z.string()), files: z.record(z.string(), z.string()) }).optional(),
   seal: z.string().optional(),
   last: z.object({ at: z.string(), seconds: z.number(), error: z.string().optional() }).optional(),
+  /** 라이브러리를 받다 난 오류 */
+  libraryError: z.string().optional(),
 }))
 type Entry = z.infer<typeof Ledger>[string]
 
@@ -55,8 +58,8 @@ function saved(at: CheckAt): (Saved & { trusted: boolean }) | undefined {
 }
 
 export interface CheckAt { rid: string; repo: string; configDir: string }
-/** 도는 검사 (앱에 하나) */
-let running: { rid: string; at: string; stop(): void } | undefined
+/** 도는 검사나 받기 (앱에 하나) */
+let running: { rid: string; at: string; what: 'check' | 'library'; job: Job } | undefined
 
 const staleOf = (repo: string, s: Saved, setup: CheckSetup | undefined) => { try { return !setup || s.print !== setup.print || leanHash(repo, setup.lean) !== s.code } catch { return true } }
 
@@ -68,11 +71,18 @@ export function checkStatus(at: CheckAt, blocked = boxBlocked()): CheckStatus {
     ...(JSON.stringify(was.command) === JSON.stringify(setup.command) ? [] : ['command']),
     ...[...new Set([...Object.keys(was.files), ...Object.keys(setup.files)])].filter((f) => was.files[f] !== setup.files[f]).sort(),
   ]
+  const lib = setup && libraryOf(at.repo, setup), got = lib && libraryGot(at.configDir, lib.key)
+  const library = lib && {
+    packages: lib.packages, lean: lib.toolchain, mathlib: lib.mathlib,
+    state: running?.rid === at.rid && running.what === 'library' ? 'getting' as const : got ? 'ready' as const : 'missing' as const,
+    ...(got && { bytes: got.bytes }), ...(!got && mine.libraryError !== undefined && { error: mine.libraryError }),
+  }
   return {
     config: read.config, ...(read.config === 'broken' && { error: read.error }),
     ...(setup && { command: setup.command, lean: setup.lean, files: Object.keys(setup.files), print: setup.print }),
     approval, ...(approval === 'changed' && { changed }), ...(blocked && { blocked }),
-    ...(running?.rid === at.rid && { running: { at: running.at } }), ...(mine.last && { last: mine.last }),
+    ...(library && { library }),
+    ...(running?.rid === at.rid && running.what === 'check' && { running: { at: running.at } }), ...(mine.last && { last: mine.last }),
     ...(s && { result: { at: s.at, trusted: s.trusted, stale: staleOf(at.repo, s, setup), items: s.report.items.length, problems: s.report.problems } }),
   }
 }
@@ -110,29 +120,56 @@ export function settle(report: LeanReport): LeanReport {
   return { ...report, items, problems }
 }
 
-const tail = (s: string) => (s.length > TAIL ? `…${s.slice(-TAIL)}` : s).trim()
 
 /** 허락한 명령을 한 번 돌린다. 도는 동안 켜져 있는지(on)를 보고, 확장을 끄면 멈춘다 */
-export async function runCheck(at: CheckAt, o: { on?: () => boolean; box?: Box; blocked?: string | undefined; limit?: number; now?: () => Date } = {}): Promise<void> {
-  const now = o.now ?? (() => new Date()), blocked = 'blocked' in o ? o.blocked : boxBlocked()
+interface RunOptions { on?: () => boolean; box?: Box; blocked?: string | undefined; limit?: number; now?: () => Date }
+/** 돌리기 전에 볼 것: 격리 · 하나만 · 허락 · 남은 공간. 허락한 설정을 돌려준다 */
+function ready(at: CheckAt, o: RunOptions, free: number): CheckSetup {
+  const blocked = 'blocked' in o ? o.blocked : boxBlocked()
   if (blocked) throw new WorkbenchError(409, blocked)
-  if (running) throw new WorkbenchError(409, t('다른 검사가 도는 중입니다. 한 번에 하나만 돌립니다', 'Another check is running. Only one runs at a time'))
+  if (running) throw new WorkbenchError(409, running.what === 'library' ? t('Lean 라이브러리를 받는 중입니다. 끝난 뒤에 돌립니다', 'A Lean library is being downloaded. Try again when it is done') : t('다른 검사가 도는 중입니다. 한 번에 하나만 돌립니다', 'Another check is running. Only one runs at a time'))
   const read = readCheck(at.repo)
   if (read.config !== 'ready') throw new WorkbenchError(409, read.config === 'missing' ? t('검사 명령이 없습니다', 'There is no check command') : read.error)
-  const { setup } = read
-  if (ledger(at.configDir)[at.rid]?.approved?.print !== setup.print) throw new WorkbenchError(403, t('허락하지 않았거나 허락한 뒤 바뀐 검사 명령입니다. 사용자가 기계 검증 화면에서 허락해야 합니다', 'This check command is not approved, or changed since. The user has to approve it on the Machine verification screen'))
+  if (ledger(at.configDir)[at.rid]?.approved?.print !== read.setup.print) throw new WorkbenchError(403, t('허락하지 않았거나 허락한 뒤 바뀐 검사 명령입니다. 사용자가 기계 검증 화면에서 허락해야 합니다', 'This check command is not approved, or changed since. The user has to approve it on the Machine verification screen'))
+  fs.mkdirSync(path.join(at.configDir, 'verification'), { recursive: true })
+  const { bavail, bsize } = fs.statfsSync(path.join(at.configDir, 'verification'))
+  if (bavail * bsize < free * 1024 ** 3) throw new WorkbenchError(409, t(`남은 공간이 ${free}GB보다 적어 돌리지 않습니다`, `Not running: less than ${free} GB free`))
+  return read.setup
+}
+
+/** Lean 라이브러리 받기. 사용자만 부른다 (용량을 화면에서 보고 누른다) */
+export async function fetchLibrary(at: CheckAt, o: RunOptions = {}): Promise<void> {
+  const setup = ready(at, o, 15), lib = libraryOf(at.repo, setup)
+  if (!lib) throw new WorkbenchError(409, t('받을 라이브러리가 없습니다', 'There is no library to download'))
+  const job = newJob()
+  running = { rid: at.rid, at: new Date().toISOString(), what: 'library', job }
+  let error: string | undefined
+  try { await getLibrary(at, setup, lib, job, { box: o.box ?? macBox, on: o.on, limit: o.limit }) } catch (e) { error = e instanceof Error ? e.message : String(e) } finally {
+    running = undefined
+    note(at.configDir, at.rid, { libraryError: error })
+  }
+}
+/** 함께 쓰는 한 벌을 지운다. 이것을 쓰는 다른 프로젝트도 다시 받아야 검사한다 */
+export async function removeLibrary(at: CheckAt): Promise<void> {
+  if (running) throw new WorkbenchError(409, t('검사나 받기가 도는 중에는 지우지 않습니다', 'Not removed while a check or download is running'))
+  const read = readCheck(at.repo), lib = read.config === 'ready' ? libraryOf(at.repo, read.setup) : undefined
+  if (!lib) return
+  running = { rid: at.rid, at: new Date().toISOString(), what: 'library', job: newJob() }
+  try { await dropLibrary(at.configDir, lib.key) } finally { running = undefined }
+}
+
+export async function runCheck(at: CheckAt, o: RunOptions = {}): Promise<void> {
+  const now = o.now ?? (() => new Date()), setup = ready(at, o, 5), lib = libraryOf(at.repo, setup), got = lib && libraryGot(at.configDir, lib.key)
+  if (lib && !got) throw new WorkbenchError(409, t('Lean 라이브러리를 아직 받지 않았습니다. 사용자가 「검사 설정」에서 받아야 합니다', 'The Lean library is not downloaded yet. The user has to download it in Check settings'))
   const folder = path.join(at.configDir, 'verification', 'work', sha(path.resolve(at.repo)).slice(0, 16))
   fs.mkdirSync(folder, { recursive: true, mode: 0o700 })
-  const { bavail, bsize } = fs.statfsSync(folder)
-  if (bavail * bsize < FREE_MIN) throw new WorkbenchError(409, t('남은 공간이 5GB보다 적어 돌리지 않습니다', 'Not running: less than 5 GB free'))
   const base = fs.realpathSync(folder), kept = path.join(base, 'lake')
-  let stopped: string | undefined, kill = () => {}
-  const started = now(), mine = { rid: at.rid, at: started.toISOString(), stop: () => { stopped ??= t('멈춤', 'Stopped'); kill() } }
-  running = mine
+  const started = now(), job = newJob()
+  running = { rid: at.rid, at: started.toISOString(), what: 'check', job }
   let error: string | undefined, putBack = () => {}
   try {
     // 검사마다 새 이름의 폴더에서 돌린다: 앞 검사가 남긴 프로세스의 격리는 옛 이름만 연다. 앱이 도중에 꺼져 남은 것도 치운다
-    for (const old of fs.readdirSync(base)) if (old.startsWith('run-')) fs.rmSync(path.join(base, old), { recursive: true, force: true })
+    for (const old of fs.readdirSync(base)) if (old.startsWith('run-')) await fs.promises.rm(path.join(base, old), { recursive: true, force: true })
     const run = fs.mkdtempSync(path.join(base, 'run-')), tree = path.join(run, 'tree'), tmp = path.join(run, 'tmp')
     fs.mkdirSync(tmp)
     copyForRun(at.repo, tree, setup)
@@ -143,24 +180,12 @@ export async function runCheck(at: CheckAt, o: { on?: () => boolean; box?: Box; 
     if (fs.lstatSync(kept, { throwIfNoEntry: false })?.isDirectory()) fs.renameSync(kept, lake)
     else { fs.rmSync(kept, { force: true }); fs.mkdirSync(lake) }
     putBack = () => { if (fs.lstatSync(lake, { throwIfNoEntry: false })?.isDirectory()) fs.renameSync(lake, kept); fs.rmSync(run, { recursive: true, force: true }) }
+    if (lib && got) await giveLibrary(base, lake, lib, got.packages)
     const { file, args } = (o.box ?? macBox)({ tree, writable: [lake, tmp], configDir: at.configDir })
-    const child = spawn(file, [...args, path.resolve(tree, setup.program), ...setup.command.slice(1)], {
-      cwd: tree, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
-      // 앱의 환경(열쇠)을 넘기지 않는다
-      env: { PATH: commandPath().join(path.delimiter), HOME: os.homedir(), TMPDIR: tmp, LANG: 'en_US.UTF-8', RW_CHECK_OUT: out, RW_CHECK_LEAN: setup.lean, PYTHONPYCACHEPREFIX: path.join(tmp, 'pycache'), PYTHONNOUSERSITE: '1' },
+    const said = await runBoxed(job, {
+      file, args: [...args, path.resolve(tree, setup.program), ...setup.command.slice(1)], cwd: tree, limit: o.limit ?? TIME_LIMIT, on: o.on,
+      env: { HOME: os.homedir(), TMPDIR: tmp, RW_CHECK_OUT: out, RW_CHECK_LEAN: setup.lean, PYTHONPYCACHEPREFIX: path.join(tmp, 'pycache'), PYTHONNOUSERSITE: '1' },
     })
-    kill = () => { if (child.pid) try { process.kill(-child.pid, 'SIGKILL') } catch { /* 이미 끝남 */ } }
-    const onExit = () => kill()
-    process.once('exit', onExit)
-    const limit = setTimeout(() => { stopped ??= t('시간 한도를 넘어 멈춤', 'Stopped at the time limit'); kill() }, o.limit ?? TIME_LIMIT)
-    const watch = setInterval(() => { if (o.on && !o.on()) mine.stop() }, 1000)
-    let said = ''
-    const hear = (b: Buffer) => { said = (said + b.toString('utf8')).slice(-TAIL * 2) }
-    child.stdout.on('data', hear); child.stderr.on('data', hear)
-    const exit = await new Promise<string>((done) => { child.on('error', (e) => done(e.message)); child.on('exit', (c, sig) => done(c === 0 ? '' : sig ?? `exit ${c}`)) })
-    clearTimeout(limit); clearInterval(watch); process.off('exit', onExit); kill()
-    if (stopped) throw new Error(stopped)
-    if (exit) throw new Error(tail(`${exit}\n${said}`))
     const st = fs.lstatSync(out, { throwIfNoEntry: false })
     if (!st?.isFile()) throw new Error(tail(`${t('검사 도구가 결과를 적지 않음', 'The check tool wrote no result')}\n${said}`))
     if (st.size > OUT_MAX) throw new Error(t('결과가 너무 큼', 'The result is too large'))
@@ -181,4 +206,4 @@ export async function runCheck(at: CheckAt, o: { on?: () => boolean; box?: Box; 
   }
 }
 /** 이 프로젝트의 도는 검사를 멈춘다. 없으면 아무 일도 없다 */
-export const stopCheck = (rid: string): void => { if (running?.rid === rid) running.stop() }
+export const stopCheck = (rid: string): void => { if (running?.rid === rid) running.job.stop() }

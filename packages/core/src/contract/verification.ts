@@ -64,6 +64,8 @@ export const CheckStatus = z.object({
   approval: z.enum(['none', 'changed', 'ok']),
   /** 허락한 뒤 바뀐 것: 파일 경로나 command */
   changed: z.array(z.string()).optional(),
+  /** 검사에 쓰는 Lean 라이브러리(Mathlib 등). 꾸러미가 없는 프로젝트에는 없다. bytes = 받아 둔 크기 */
+  library: z.object({ packages: z.array(z.string()), lean: z.string(), mathlib: z.boolean(), state: z.enum(['missing', 'getting', 'ready']), bytes: z.number().optional(), error: z.string().optional() }).strict().optional(),
   /** 이 컴퓨터에서 돌릴 수 없는 까닭 */
   blocked: z.string().optional(),
   running: z.object({ at: z.string() }).strict().optional(),
