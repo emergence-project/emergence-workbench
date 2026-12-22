@@ -116,6 +116,11 @@ End`
     expect(d.filter((x) => x.widget?.tex)).toHaveLength(0)
   })
 
+  it('draws a picture whose path has a space or parentheses when it is wrapped in <…>', () => {
+    const html = previewDecorations('![진폭](<감쇠 진폭 (2).svg>)\n\nEnd', true).flatMap((x) => x.widget?.html ? [x.widget.html] : []).join('\n')
+    expect(html).toContain('src="/assets/감쇠 진폭 (2).svg"')
+  })
+
   it('leaves code and the selected math as source', () => {
     const doc = '`[@code] \\ref{no} $x_y$`\n\n$$\\begin{equation}a=1\\end{equation}$$\n\nEnd'
     const d = previewDecorations(doc, true, doc.indexOf('a=1'))

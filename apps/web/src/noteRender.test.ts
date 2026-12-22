@@ -58,3 +58,16 @@ $$\begin{equation}b=2\label{b}\end{equation}$$`, {})
     expect(html).toContain('그림 1</p>')
   })
 })
+
+describe('그림 문단이 아닌 그림의 주소', () => {
+  const asset = (name: string) => `/asset?name=${encodeURIComponent(name)}`
+  const src = (text: string) => /<img[^>]* src="([^"]*)"/.exec(renderNote(text, {}, asset))?.[1]
+  it('문장 속 그림과 이름에 빈칸이 있는 그림도 노트의 그림 주소로 연다', () => {
+    expect(src('글 속 ![점](dot.png) 끝')).toBe(asset('dot.png'))
+    expect(src('글 속 ![점](../../outputs/2026-12-22-plot/a.svg) 끝')).toBe(asset('../../outputs/2026-12-22-plot/a.svg'))
+    expect(src('![진폭](<../../outputs/2026-12-22-plot/감쇠 진폭 (2).svg>)')).toBe(asset('../../outputs/2026-12-22-plot/감쇠 진폭 (2).svg'))
+  })
+  it('바깥 주소와 앱의 주소는 그대로 둔다', () => {
+    for (const url of ['https://example.com/a.png', '/api/figures/file?id=a.png']) expect(src(`글 속 ![점](${url}) 끝`)).toBe(url)
+  })
+})
