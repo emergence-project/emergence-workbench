@@ -27,6 +27,7 @@ import { acpAgentRunner } from '../agentAcp.js'
 import { ACP_AGENTS, agentsHere, isAcp } from '../agentKinds.js'
 import { ensureCodexAcp } from '../codexAcp.js'
 import { codexAsk } from '../codexCli.js'
+import { gitBoxEnv } from '../gitBox.js'
 import { registerChatMcp } from '../agentMcpHttp.js'
 import { parseBody, replies } from '../contract.js'
 import { createMcpServer } from '../mcp.js'
@@ -168,7 +169,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     // 하위 대화의 첫 안내에 싣는 서버 주소 (듣는 포트 그대로, 11/30 피드백 「하위 대화」)
     server: () => { const a = app.server.address(); return a && typeof a === 'object' ? { url: `http://127.0.0.1:${a.port}`, sample: !!ctx.opts.sandbox, locked: !!ctx.opts.key && (ctx.opts.keyMode?.required ?? true) } : undefined },
     // Codex 검토 (11/9): 묻기와 같은 codex exec, 읽기 전용. 예제 · 시험은 실행기의 것
-    ...(runner ? runner.review && { review: runner.review } : { review: (o: OneShot) => codexAsk(registry.configDir, o.cwd, o.prompt, undefined, o) }),
+    ...(runner ? runner.review && { review: runner.review } : { review: (o: OneShot) => codexAsk(registry.configDir, o.cwd, o.prompt, undefined, { ...o, env: gitBoxEnv(o.cwd) }) }),
     ...(inApp && { inApp }),
     ...(prInApp && { prInApp }),
     // 다시 시작을 기다리는 동안 저절로 여는 새 차례는 줄을 선다 (routes/settings.ts가 기다림을 시작 · 끝낸다). 다시 시작을 건 뒤에는 모두
@@ -347,6 +348,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
 
   /** 앱 고치기 대화: 커밋해 PR 열기 · CI 결과 (에이전트가 앱 MCP app_submit · app_checks로 부른다) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/submit', replies(C.AppSubmitted), async (req): Promise<C.AppSubmitted> => chats.appSubmit(req.params.id, parseBody(C.AppSubmitBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/sync', replies(C.AppSynced), async (req): Promise<C.AppSynced> => chats.appSync(req.params.id))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/merge', replies(C.AppMerged), async (req): Promise<C.AppMerged> => {
     const m = await chats.appMerge(req.params.id)
     // 이 앱을 고친 대화면: 합친 커밋이 도는 앱에 들어 있는지와 도는 앱의 버전 한 줄을 함께 답한다 (11/29: 합쳤어도 다시 시작하기 전에는 옛 버전이 돈다).

@@ -124,6 +124,8 @@ export const Rewound = z.object({ chat: Chat, text: z.string(), attach: z.array(
 export const AppSubmitBody = z.object({ title: z.string().trim().min(1).max(120), body: z.string().max(20000) }).strict()
 /** notes = 올리기 전 검사가 막지 않고 알린 것 (예: 소개 검사가 짚은 소개 절, 11/27) */
 export const AppSubmitted = z.object({ number: z.number(), url: z.string(), created: z.boolean(), notes: z.array(z.string()).optional() }).strict()
+/** app_sync: 브랜치가 갈라져 나온 main의 커밋, 꾸러미를 새로 깔았는지, 꾸러미 목록이 main과 다른 파일 */
+export const AppSynced = z.object({ base: z.string(), installed: z.boolean(), changed: z.array(z.string()) }).strict()
 /** 그 PR의 CI: done = 모두 끝남, ok = 모두 통과, log = 실패한 기록 끝부분 */
 export const AppChecks = z.object({
   pr: z.number().optional(),
@@ -247,6 +249,7 @@ export type MockupState = z.infer<typeof MockupState>
 export type NewChatBody = z.input<typeof NewChatBody>
 export type AppSubmitBody = z.infer<typeof AppSubmitBody>
 export type AppSubmitted = z.infer<typeof AppSubmitted>
+export type AppSynced = z.infer<typeof AppSynced>
 export type AppChecks = z.infer<typeof AppChecks>
 export type AppMerged = z.infer<typeof AppMerged>
 export type HandOffBody = z.infer<typeof HandOffBody>

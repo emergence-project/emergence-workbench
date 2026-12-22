@@ -48,12 +48,12 @@ const chat = (over: Partial<Chat> = {}): Chat => ({
 })
 
 describe('중앙의 읽기 도구는 중앙에게만 (12/1)', () => {
-  it('repos_status · gh_read는 중앙 입구에만, chat_read · chat_list는 중앙 · 앱 고치기 · 피드백 대화와 (같은 프로젝트만) 연구 대화에 붙는다. 모두 읽기 표시라 묻지 않는다', async () => {
+  it('repos_status는 중앙 입구에만, gh_read는 앱 고치기 대화에도(명세 58), chat_read · chat_list는 중앙 · 앱 고치기 · 피드백 대화와 (같은 프로젝트만) 연구 대화에 붙는다. 모두 읽기 표시라 묻지 않는다', async () => {
     const names = async (opts: Parameters<typeof createMcpServer>[0]) => new Set((await (await connect(opts)).listTools()).tools.map((t) => t.name))
     const central = await names({ central: true, chat: 'c0' })
     for (const n of READS) expect(central, n).toContain(n)
     expect(READS).toContain(GH_TOOL) // 판정의 거절 글 · 안내가 적는 이름 (centralGuide.ts)
-    for (const opts of [{}, { appChat: 'c-1', chat: 'c-1' }, { chat: 'c-2' }]) for (const n of READS.filter((x) => x !== 'chat_read')) expect((await names(opts)).has(n), `${JSON.stringify(opts)} ${n}`).toBe(false)
+    for (const opts of [{}, { appChat: 'c-1', chat: 'c-1' }, { chat: 'c-2' }]) for (const n of READS.filter((x) => x !== 'chat_read' && !(x === GH_TOOL && 'appChat' in opts))) expect((await names(opts)).has(n), `${JSON.stringify(opts)} ${n}`).toBe(false)
     // chat_read · chat_list는 앱 고치기 · 피드백 대화도 받는다 (12/2, 12/1 21:57 피드백 「허락 카드」 ①: 하위 대화가 curl로 다른 대화를 읽다 막혔다). 연구 대화 · 바깥 입구는 아니다
     const app = await names({ appChat: 'c-1', chat: 'c-1' })
     for (const n of ['chat_read', 'chat_list']) expect(app, n).toContain(n)

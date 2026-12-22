@@ -1,10 +1,11 @@
 // 설정 › 에이전트 › 대화 기본 설정 › 대화 종류별 설정의 「격리」 칸 (12/1 시안 「에이전트 설정 탭 넷」 2절, 보기만):
 // 그 종류의 Claude 대화가 OS 격리(agentSandbox.ts) 안에서 도는지와, 이 컴퓨터가 격리를 띄울 수 있는지. 대화가 도는 컴퓨터가 계산한다.
-// 격리를 넣는 판단은 agentSandbox.ts의 sandboxForRun이 한다: 앱 고치기 대화(피드백 처리 포함)는 넣지 않는다 (중앙은 12/2부터 넣는다). 이 표는 그것을 보일 뿐이다
+// 격리를 넣는 판단은 agentSandbox.ts의 sandboxForRun이 한다: 앱 고치기 대화(피드백 처리 · 화면 대화 포함)는 스위치를 켰을 때만 넣는다 (appBox.ts, 명세 58). 이 표는 그것을 보일 뿐이다
 import fs from 'node:fs'
 import path from 'node:path'
 import type { ConvKind } from '@rw/core'
 import { Isolation } from '@rw/core/contract/settings'
+import { appBoxOn } from './appBox.js'
 import { t } from './i18n.js'
 
 /** on = 격리 안, off = 밖, follow = 맡은 일을 따름 (하위 대화: 앱 고치기면 밖, 프로젝트면 안) */
@@ -27,7 +28,7 @@ export function sandboxReady(env: NodeJS.ProcessEnv = process.env, platform: Nod
 }
 
 /** 이 컴퓨터의 격리 칸 값 */
-export const isolationHere = (): Isolation => ({ ...sandboxReady(), kinds: { ...KIND_ISOLATION } })
+export const isolationHere = (): Isolation => ({ ...sandboxReady(), kinds: { ...KIND_ISOLATION, ...(appBoxOn() && { sub: 'on', feedback: 'on', screen: 'on', app: 'on' }) } })
 
 /** 서버가 보낸 설정 응답의 격리 칸 (옛 서버는 없음) */
 export function isolationFrom(raw: unknown): Isolation | undefined {

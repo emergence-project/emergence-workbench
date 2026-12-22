@@ -12,9 +12,9 @@ import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
 import { groupRoomNow, installedPlugins, type ServerPlugin } from './plugins/index.js'
 import { registerReviewTools } from './mcpReview.js'
 import { mockupAnswerText } from './agentMockupText.js'
-import { allChats, registerCentralReadTools, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
+import { allChats, registerCentralReadTools, registerGhRead, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
 import { registerCentralTidyTools } from './mcpCentralTidy.js'
-import { CentralHelped } from '@rw/core/contract/agentChats'
+import { AppSynced, CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply } from './centralHelp.js'
 import { cleanTitle, TITLE_RULE, TITLE_TOOL } from './agentChatTitle.js'
 
@@ -40,7 +40,7 @@ export function registerChatTools(server: McpServer, o: {
     const chat = encodeURIComponent(opts.appChat)
     server.registerTool('app_submit', {
       title: 'Commit and open PR',
-      description: 'Commit every change in the work folder, push the branch and open the pull request (or add to it if already open). Before pushing, the app runs pnpm type-check and the ports-guide, about and structure-ratchet checks (scripts/ci/check-ports.mjs, check-about.mjs, check-ratchet.mjs) in the work folder; if one fails it undoes its commit, pushes nothing and returns the errors, so fix them and call app_submit again. When you changed a screen but no about section, the reply names the about sections that usually change with that screen file: read them and update the one whose description no longer matches. After the pull request number is known, the app writes the about sections you changed to apps/web/src/about/prs/<number>.json and pushes once more (do not add the number to a section\'s prs yourself). Title: one Korean line the user reads in the update history. Body: follow the PR template (Before / After / How / Checks).',
+      description: 'Commit every change in the work folder, push the branch and open the pull request (or add to it if already open). Before pushing, the app runs (except in a sandboxed conversation, where you run them yourself first) pnpm type-check and the ports-guide, about and structure-ratchet checks (scripts/ci/check-ports.mjs, check-about.mjs, check-ratchet.mjs) in the work folder; if one fails it undoes its commit, pushes nothing and returns the errors, so fix them and call app_submit again. When you changed a screen but no about section, the reply names the about sections that usually change with that screen file: read them and update the one whose description no longer matches. After the pull request number is known, the app writes the about sections you changed to apps/web/src/about/prs/<number>.json and pushes once more (do not add the number to a section\'s prs yourself). Title: one Korean line the user reads in the update history. Body: follow the PR template (Before / After / How / Checks).',
       inputSchema: { title: z.string().describe('One-line Korean PR title'), body: z.string().describe('PR body following the template') },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     }, async (a) => {
@@ -68,6 +68,18 @@ export function registerChatTools(server: McpServer, o: {
       inputSchema: { wait: z.number().min(0).max(30).optional().describe('Minutes to wait for the checks to finish (default 0 = answer now)') },
       annotations: ro,
     }, async ({ wait }) => call(`/api/agent-chats/${chat}/app/checks${wait ? `?wait=${wait}` : ''}`))
+    server.registerTool('app_sync', {
+      title: 'Bring main and packages',
+      description: 'Bring the latest main of the app repository into this clone (origin/main) and install the packages that main\'s lockfile names, at the point your branch left main. It does not merge: run git merge origin/main yourself, then call app_sync again if pnpm-lock.yaml changed. It never installs packages you added to package.json; adding a dependency is the user\'s decision.',
+      inputSchema: {},
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    }, async () => {
+      const r = await post(`/api/agent-chats/${chat}/app/sync`, {})
+      if (!r.ok) return r.error
+      const b = AppSynced.parse(r.body)
+      return text(`origin/main is up to date; your branch left main at ${b.base.slice(0, 7)}. Packages: ${b.installed ? 'installed' : 'already in place'}.${b.changed.length ? ` Your branch changes ${b.changed.join(', ')}: packages it adds are not installed here.` : ''}`)
+    })
+    if (get) registerGhRead(server, get, 'app')
     // 시안 카드 (11/30 사용자 결정 「시안 승인은 사용자만」, agentMockupAsk.ts): 카드를 열고 사용자가 답할 때까지 짧게 거듭 묻는다
     server.registerTool('mockup_ask', {
       title: 'Ask the user to choose a mockup',

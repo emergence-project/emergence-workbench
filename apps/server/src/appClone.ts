@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { git, GIT_TIMEOUT } from './git.js'
+import { git, GIT_TIMEOUT, sendBoxed } from './git.js'
 
 /** 되돌리기 전의 모습을 남기는 ref (appWorktree.ts의 worktreeRestore) */
 export const REWOUND = 'refs/rewound'
@@ -35,6 +35,8 @@ export async function makeClone(root: string, dir: string, branch: string): Prom
       const at = one.indexOf('\n'), key = at < 0 ? one : one.slice(0, at)
       if (CARRIED.test(key)) await git(tmp, ['config', '--local', '--add', key, at < 0 ? 'true' : one.slice(at + 1)])
     }
+    // 격리 안의 명령은 .git/config에 쓰지 못한다 (명세 58): 브랜치를 열 때 따라갈 브랜치를 적지 않게 한다. 적으려다 실패하면 옮겨 가던 git이 반쯤 멈춘다
+    await git(tmp, ['config', '--local', 'branch.autoSetupMerge', 'false'])
     // main만 받는다: 앱 저장소의 다른 브랜치 · 다른 대화의 커밋은 딸려 오지 않는다
     await git(tmp, ['fetch', '--quiet', '--no-tags', '--update-shallow', root, '+refs/remotes/origin/main:refs/remotes/origin/main'], { timeout: GIT_TIMEOUT.clone })
     await git(tmp, ['checkout', '--quiet', '-B', branch, 'origin/main'])
@@ -91,7 +93,7 @@ export async function handOver(root: string, dir: string, branch: string, except
     const ahead = !there || await git(dir, ['merge-base', '--is-ancestor', there, sha]).then(() => true, () => false)
     specs.push(`${sha}:${ahead ? to : `${to}-${sha.slice(0, 8)}`}`)
   }
-  if (specs.length) await git(root, ['-c', 'protocol.version=2', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', dir, ...specs], { timeout: GIT_TIMEOUT.clone })
+  if (specs.length) await git(root, ['-c', 'protocol.version=2', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', ...sendBoxed(dir), dir, ...specs], { timeout: GIT_TIMEOUT.clone })
 }
 
 /** clone을 지운다: 먼저 이름을 바꿔, 지우다 멈춰도 반쯤 된 폴더가 대화의 자리에 남지 않는다 */
@@ -102,10 +104,10 @@ export function dropClone(dir: string): void {
   try { fs.rmSync(gone, { recursive: true, force: true }) } catch (e) { console.warn(`작업 폴더를 다 지우지 못함: ${gone}`, String(e)) }
 }
 
-/** 만들거나 지우다 멈춘 우리 임시 폴더(.clone-… · .gone-…)를 치운다. 지금 만드는 것과 겹치지 않게 하루 지난 것만 */
+/** 만들거나 지우다 멈춘 우리 임시 폴더(.clone-… · .gone-… · appInstall.ts의 .install-…)를 치운다. 지금 만드는 것과 겹치지 않게 하루 지난 것만 */
 export function sweepHalves(base: string, now = Date.now()): void {
   for (const n of fs.readdirSync(base)) {
-    if (!/^\.(clone|gone)-.+-[0-9a-f]{8}$/.test(n)) continue
+    if (!/^\.(clone|gone|install)-.+-[0-9a-f]{8}$/.test(n)) continue
     const p = path.join(base, n)
     try { if (now - fs.lstatSync(p).mtimeMs > 86_400_000) fs.rmSync(p, { recursive: true, force: true }) } catch { /* 하나를 못 지워도 새 작업 폴더 만들기를 막지 않는다 */ }
   }

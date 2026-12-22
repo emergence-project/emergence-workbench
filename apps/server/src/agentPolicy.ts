@@ -37,9 +37,9 @@ export const FREE_TOOLS = new Set(['Skill', 'TodoWrite', 'Task', 'Agent', 'ToolS
 export const PLAN_TOOL = 'ExitPlanMode'
 /** 파일을 바로 쓰는 도구: 1단계에서는 막는다 (노트는 edit_note로) */
 export const FILE_WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'] as const
-/** 앱 고치기 대화만 쓰는 앱 MCP 도구: 커밋해 PR 열기 · CI 결과 */
+/** 앱 고치기 대화만 쓰는 앱 MCP 도구: 커밋해 PR 열기 · CI 결과 · 최신 main과 꾸러미 받기 (appInstall.ts) */
 export const APP_SUBMIT = 'app_submit'
-export const APP_CHECKS = 'app_checks'
+export const APP_CHECKS = 'app_checks', APP_SYNC = 'app_sync'
 /** 앱 고치기 대화가 자기 PR을 CI 통과 뒤 squash로 합친다 (11/19). gh pr merge를 바로 쓰는 것은 APP_OWNED가 계속 막는다 */
 export const APP_MERGE = 'app_merge'
 /** 맡은 피드백의 처리 기록 (앱이 status.yaml에 적는다) */
@@ -163,7 +163,7 @@ export function describeStep(ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'repo'>, too
  */
 // git과 하위 명령 사이의 전역 옵션(-C <폴더> · -c k=v · --no-pager)을 건너뛴다: `git -C . push`가 비켜 가지 않게
 // 옵션 한 낱말은 한 가지로만 읽힌다(-C · -c 뒤 낱말은 값, 그 밖의 -x · --x 는 옵션): 여러 갈래로 읽히면 옵션 수만큼 곱절로 되짚어 서버가 멈춘다 (11/30 검토, critical.ts 의 합치기와 같은 꼴)
-export const APP_OWNED = /\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-9][\w-]*(?:=\S+)?))*\s+(push|worktree)\b|\bgh\s+(pr|release|repo|workflow|api)\b|\bservice:|\blaunchctl\b/
+export const APP_OWNED = /\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-9][\w-]*(?:=\S+)?))*\s+(push|worktree)\b|\bgh\s+(pr|release|repo|workflow|api)\b|\bservice:|\bapp:box\b|\blaunchctl\b/
 
 /**
  * 중앙 대화 (11/16 "중앙 에이전트"): 읽기와 하위 대화 열기 · 보내기 · 닫기만. 고치기 · 명령 · 기록 쓰기는 막고,
@@ -193,7 +193,7 @@ function judgeCentral(ctx: PolicyCtx, tool: string, input: Record<string, unknow
     if (writesFiles(cmd)) return centralWrites
     if (cmd.trim()) return appCallMark(ctx, cmd, bypassAsk(ctx, cmd, str(input.description)))
   }
-  const writes = name ? isResearchWrite(name) || name === APP_SUBMIT || name === APP_CHECKS || name === APP_MERGE || name === FEEDBACK_ANSWER : tool === 'Bash' || (FILE_WRITE_TOOLS as readonly string[]).includes(tool)
+  const writes = name ? isResearchWrite(name) || [APP_SUBMIT, APP_CHECKS, APP_SYNC, APP_MERGE, FEEDBACK_ANSWER].includes(name) : tool === 'Bash' || (FILE_WRITE_TOOLS as readonly string[]).includes(tool)
   if (!writes) return name ? { kind: 'allow' } : undefined
   return {
     kind: 'deny',
@@ -254,7 +254,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
     }
     if (ctx.write === 'read') return readOnly
     if (gated) return notYet
-    if (ctx.mode === 'auto') return judgeAuto(ctx, cmd, clip(cmd))
+    const boxed = boxedBash(ctx, cmd) ?? (ctx.mode === 'auto' ? judgeAuto(ctx, cmd, clip(cmd)) : undefined); if (boxed) return boxed // 격리가 걸렸으면 벽은 격리다 (명세 58)
     if (ctx.mode === 'ask') return appCallAsk(ctx, cmd, clip(cmd), { kind: 'ask', summary: clip(cmd), key: `Bash:${cmd}`, label: t(`명령 · ${clip(cmd, 80)}`, `Command · ${clip(cmd, 80)}`) })
     // 편집 자동 수락 · 승인한 계획 (11/26 "편집 자동 수락도 명령 판정을 거치게"): 전에는 APP_OWNED만 막고 나머지는 읽지 않고 허락했다. 자동과 같은 판정을 거친다.
     // 읽기 명령과 작업 폴더 안의 실행은 이 권한이 맡은 일이라 토글과 상관없이 묻지 않는다 (앱 고치기 대화에는 토글 표가 없다)
@@ -263,10 +263,10 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
   if (tool.startsWith(MCP)) {
     const name = tool.slice(MCP.length)
     if (name === APP_CHECKS) return { kind: 'allow' }
-    if (name === APP_SUBMIT) {
+    if (name === APP_SUBMIT || name === APP_SYNC) {
       if (ctx.write === 'read') return readOnly
       if (gated) return notYet
-      if (ctx.mode === 'ask') return { kind: 'ask', summary: t(`PR 올리기: ${clip(str(input.title), 120)}`, `Open PR: ${clip(str(input.title), 120)}`), key: APP_SUBMIT, label: t('PR 올리기', 'Open PR') }
+      if (ctx.mode === 'ask' && name === APP_SUBMIT) return { kind: 'ask', summary: t(`PR 올리기: ${clip(str(input.title), 120)}`, `Open PR: ${clip(str(input.title), 120)}`), key: APP_SUBMIT, label: t('PR 올리기', 'Open PR') }
       return { kind: 'allow' }
     }
     if (name === APP_MERGE) {
