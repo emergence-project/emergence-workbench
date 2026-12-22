@@ -77,7 +77,7 @@ code:
 - **20분이 되었을 때 도는 명령은 끝까지 기다렸다 끊는다. 더 기다리는 것은 10분까지다.** (2026-12-22)
   - 까닭: 시험이나 PR 올리기가 한가운데서 끊겨, 다시 켜진 뒤 처음부터 다시 돌렸다(사용자 요청). 명령 사이에서 끊으면 잃는 결과가 없다. 앱이 꺼져도 명령만 살려 두는 안은 버렸다. 명령을 부른 에이전트가 함께 꺼져 결과를 받을 곳이 없다.
   - 다시 볼 때: 10분을 넘겨 끊기는 명령이 자주 보일 때.
-  - 출처: #1393, 사용자 결정
+  - 출처: #1393, 사용자 요청
 
 <!-- en -->
 - When the app restarts (new version or restart), running conversations stop for a moment and then continue the same conversation by themselves. The conversation shows "The app restarted. Please continue where you stopped.", and the continue message carries the last instruction of the stopped turn (11/23). Commands running at that moment remain as [Commands cut off by a restart](#/about/agents/interrupted-commands).
@@ -133,4 +133,4 @@ code:
 - **A command running when the 20 minutes end is waited for before the cut, up to 10 more minutes.** (2026-12-22)
   - Why: tests and pull request submissions were cut midway and ran again from the start after the restart (user request). A cut between commands loses no result. Keeping only the command alive while the app is off was not chosen: the agent that called it ends too, so nothing receives the result.
   - Revisit when: commands longer than the 10 minutes are often cut.
-  - Source: #1393, user decision
+  - Source: #1393, user request
