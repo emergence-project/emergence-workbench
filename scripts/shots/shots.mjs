@@ -2,6 +2,7 @@
 //   찍은 그림: shots/<화면>.png (저장소에 넣지 않는다). 하나라도 오류가 나면 실패로 끝난다.
 //   실제 연구 저장소·~/.config는 쓰지 않는다 (RW_SANDBOX=1).
 //   브라우저: CHROMIUM_PATH, 없으면 playwright-core가 아는 chromium (CI는 실행기에 깔린 Chrome).
+//   셸 격리 안에서는 헤드리스 셸로 찍는다 (boxed.mjs).
 //   SHOTS_BROWSER=webkit이면 WebKit(Safari 엔진)으로 찍는다: 데스크톱 앱 엔진 확인용 (npx playwright install webkit 먼저).
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -10,6 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
+import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs'
 import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { sampleDir } from './sample-dir.mjs'
@@ -75,13 +77,15 @@ if (await fetch(base).then(() => true, () => false)) {
   console.error(`${base} 에 이미 서버가 떠 있습니다. 끄거나 SHOTS_PORT로 다른 포트를 쓰세요`)
   process.exit(1)
 }
+const boxed = isBoxed()
+if (boxed && process.env.SHOTS_BROWSER !== 'webkit') chromiumLaunch([]) // 헤드리스 셸이 없으면 빌드하기 전에 알린다
 if (!process.env.SHOTS_SKIP_BUILD) await run('pnpm', ['--filter', '@rw/web', 'build'])
 // 예제는 매번 fixtures에서 새로 만든다. 개발용 .sandbox/는 처음 한 번만 복사해서, fixtures가 바뀐 뒤에는 낡은 예제를 찍게 된다
 const sandbox = sampleDir(root, options.lang === 'en' ? 'shots-en' : 'shots')
 fs.rmSync(sandbox, { recursive: true, force: true })
-const server = spawn(path.join(root, 'apps/server/node_modules/.bin/tsx'), ['apps/server/src/server.ts'], {
+const server = spawn(process.execPath, serverArgs(root), {
   cwd: root, stdio: ['ignore', 'inherit', 'inherit'],
-  env: { ...process.env, RW_SANDBOX: '1', RW_SANDBOX_DIR: sandbox, RW_SUBJECTS_FIXTURE: options.sample === 'subjects' ? '1' : '', RW_STATIC: '1', RW_PORT: String(port), RW_SAMPLE_LANG: options.lang === 'en' ? 'en' : '' },
+  env: { ...process.env, ...boxedServerEnv(boxed), RW_SANDBOX: '1', RW_SANDBOX_DIR: sandbox, RW_SUBJECTS_FIXTURE: options.sample === 'subjects' ? '1' : '', RW_STATIC: '1', RW_PORT: String(port), RW_SAMPLE_LANG: options.lang === 'en' ? 'en' : '' },
 })
 const problems = []
 const hangul = []
@@ -96,19 +100,28 @@ try {
   fs.mkdirSync(out, { recursive: true })
   // 지식 지도는 WebGL(sigma.js)로 그린다: GPU가 없는 CI · 클라우드에서도 그리도록 소프트웨어 WebGL을 켠다 (11/28)
   const GL_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-  const browser = process.env.SHOTS_BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: GL_ARGS })
-  const page = await browser.newPage({ viewport: options.viewport, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: screenScheme(options.theme, SCREENS[0]?.[0] ?? '') })
-  // Start in the capture language, so the first screen does not load in the browser language and reload (i18n.ts)
-  await page.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
-  // Sample conversations finished before the page opened: count them as not checked yet, so the agent screens show the unread dot and badge (agentSeen.ts)
-  await page.addInitScript(() => { try { if (!localStorage.getItem('rw-agent-seen')) localStorage.setItem('rw-agent-seen', JSON.stringify({ since: '2000-01-01T00:00:00.000Z', ids: {} })) } catch { /* ignore */ } })
+  const launch = () => (process.env.SHOTS_BROWSER === 'webkit' ? webkit.launch() : chromium.launch(chromiumLaunch(GL_ARGS)))
+  let browser = await launch()
+  /** 큰 화면의 창. 격리 안에서는 폰 뒤에 브라우저를 새로 띄우므로, 앞에서 기억한 것(state)을 이어받아 다시 연다 */
+  const openPage = async (state) => {
+    const page = await browser.newPage({ ...(state && { storageState: state }), viewport: options.viewport, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: screenScheme(options.theme, SCREENS[0]?.[0] ?? '') })
+    // Start in the capture language, so the first screen does not load in the browser language and reload (i18n.ts)
+    await page.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
+    // Sample conversations finished before the page opened: count them as not checked yet, so the agent screens show the unread dot and badge (agentSeen.ts)
+    await page.addInitScript(() => { try { if (!localStorage.getItem('rw-agent-seen')) localStorage.setItem('rw-agent-seen', JSON.stringify({ since: '2000-01-01T00:00:00.000Z', ids: {} })) } catch { /* ignore */ } })
+    return page
+  }
+  let page = await openPage()
   let current = ''
-  page.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
   // 아직 컴파일하지 않은 노트의 PDF는 404가 정상이다 (TeX가 없는 곳에서는 늘 그렇다)
   // 못 그린 tikz는 그림 주소가 422로 답한다 (그림 화면의 TeX 묻는 줄 그림, 12/14)
   const expected = (m) => (/\/pdf(\?|$)/.test(m.location().url ?? '') && m.text().includes('404'))
     || (/\/api\/figures\/file\?id=[^&]*\.tikz/.test(m.location().url ?? '') && m.text().includes('422'))
-  page.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${current}: console ${m.text()} ${m.location().url ?? ''}`) })
+  const watchErrors = (p) => {
+    p.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
+    p.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${current}: console ${m.text()} ${m.location().url ?? ''}`) })
+  }
+  watchErrors(page)
   let chat = ''
   let done = ''
   /** 잠시 보관한 예제 대화 (되돌릴 것) */
@@ -988,11 +1001,12 @@ try {
     console.log(`찍음 ${name}`)
   }
   // 폰 (10/30, styles/phone.css): 폭 390의 따로 연 창에서 찍는다. 폰은 사이드바를 닫아 기억하므로 위 화면들과 저장소를 나누지 않는다
+  const kept = boxed ? await page.context().storageState() : null
   if (options.sample !== 'subjects') {
+    if (boxed) { await browser.close(); browser = await launch() }
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: 'light' })
     await phone.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
-    phone.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
-    phone.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${current}: console ${m.text()} ${m.location().url ?? ''}`) })
+    watchErrors(phone)
     if (taskDocs) endTaskDocs(researches[0].path)
     for (const [name, hash, ui, click] of PHONES) {
       current = name
@@ -1019,6 +1033,7 @@ try {
     const draft = await (await fetch(`${base}api/agent-central/fresh`)).json()
     const res = await fetch(`${base}api/agent-central/fresh`, { method: 'POST', headers: json, body: JSON.stringify({ from: draft.id, text: draft.text }) })
     if (!res.ok) problems.push(`${LAST}: 중앙을 새로 시작하지 못함 (${res.status})`)
+    if (boxed) { await browser.close(); browser = await launch(); page = await openPage(kept); watchErrors(page) }
     await page.goto(base)
     await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"'))
     await page.goto(base + '#/agent/chats')
