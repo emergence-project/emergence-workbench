@@ -50,6 +50,11 @@ export interface PathPublishOptions {
   timeout?: number
   /** 커밋의 작성자 (없으면 이 저장소의 git 사용자). 에이전트 저장을 에이전트 이름으로 (agentCommit.ts) */
   author?: { name: string; email: string }
+  /**
+   * 1의 커밋을 작업 트리 대신 이것이 만든다 (저장소 줄 안에서 부른다). 에이전트 저장이 그 요청이 쓴 내용만 커밋하게 (agentCommit.ts · exactCommit.ts).
+   * 돌려준 경로만 올린다. null이면 커밋할 것이 없어 올리지도 않는다
+   */
+  ownCommit?: (author: Record<string, string>) => Promise<{ commit: string; paths: string[]; message: string } | null>
 }
 
 /** 앱이 저절로 쓰고 다시 만드는 것: workbench/를 올릴 때 .gitignore로 뺀다 (STATUS.md, 컴파일 폴더) */
@@ -179,7 +184,7 @@ async function adoptPushed(root: string, paths: string[], onTop: string): Promis
 }
 
 async function publishPathsNow(root: string, paths: string[], opts: PathPublishOptions): Promise<PathPublishResult> {
-  checkPaths(paths)
+  if (!opts.ownCommit) checkPaths(paths)
   const { remote, ref } = await upstreamOf(root)
 
   // 1. 정한 경로만 커밋 (스테이징된 다른 변경은 그대로 둔다).
@@ -187,7 +192,12 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
   let commit: string | null = null
   const who: Record<string, string> = opts.author ? { GIT_AUTHOR_NAME: opts.author.name, GIT_AUTHOR_EMAIL: opts.author.email } : {}
   const changed: string[] = []
-  for (const p of paths) if (await git(root, ['status', '--porcelain', '--', p])) changed.push(p)
+  if (opts.ownCommit) {
+    const own = await opts.ownCommit(who)
+    if (!own) return { commit, pushed: false, files: [], message: t('커밋할 것이 없습니다', 'Nothing to commit') }
+    commit = own.commit; paths = own.paths; opts = { ...opts, message: own.message }
+    checkPaths(paths)
+  } else for (const p of paths) if (await git(root, ['status', '--porcelain', '--', p])) changed.push(p)
   if (changed.length) {
     await git(root, ['add', '--', ...changed])
     await git(root, ['commit', '--only', '-m', opts.message, '--', ...changed], who)
