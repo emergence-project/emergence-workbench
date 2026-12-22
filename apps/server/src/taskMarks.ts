@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { blockKindName, blocksBehind, blockTextKey } from '@rw/core'
 import * as C from '@rw/core/contract/tasks'
 import type { Claim, ClaimMark, ClaimMarks, MarkCheck, MarkItem } from '@rw/core/contract/tasks'
 import { cachedRecordFile, recordFileNames } from './commentsRead.js'
@@ -13,6 +14,7 @@ import { isInside } from './fsutil.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t as tl } from './i18n.js'
 import { listMaterials, materialPath } from './materials.js'
+import { placedBlocks } from './noteBlocks.js'
 import { outputFile } from './outputs.js'
 import { libraryBibEntries } from './papers.js'
 import { ARCHIVE_DIR } from './recordArchive.js'
@@ -43,7 +45,7 @@ const josa = (word: string, a: string, b: string): string => {
 }
 
 /** 한 작업의 근거를 찾는 곳들. 요청마다 새로 만들고, 쓰는 근거가 있을 때만 읽는다 */
-function finders(wb: Workbench, taskId: string, library: string | undefined) {
+function finders(wb: Workbench, taskId: string, library: string | undefined, fresh: boolean) {
   const lazy = <T>(make: () => T) => { let v: { v: T } | undefined; return () => (v ??= { v: make() }).v }
   const runs = lazy(() => {
     try { if (fs.existsSync(runsPath(wb, taskId))) fs.accessSync(runsPath(wb, taskId), fs.constants.R_OK); return readRuns(wb, taskId) } catch { return null }
@@ -70,12 +72,13 @@ function finders(wb: Workbench, taskId: string, library: string | undefined) {
     const f = m.files.find((x) => path.basename(x.name) === `${key}.pdf`)
     return f ? materialPath(wb.root, f.name, m.sources) : undefined
   }
-  return { runs, records, bib, original }
+  const blocks = lazy(() => placedBlocks(wb, fresh).map(({ block, refs }) => ({ ...block, refs })))
+  return { runs, records, bib, original, blocks }
 }
 
 const isMore = (kind: MarkItem['kind']) => C.MARK_MORE_KINDS.includes(kind)
 /** more에 적는 항목의 이름. 근거가 빠진 뒤에도 같은 이름을 보인다 */
-const moreName = (kind: MarkItem['kind'], ref = '') => (kind === 'level' ? tl(`문헌 ${ref}의 확인 수준`, `How far reference ${ref} was read`) : tl(`근거 ${ref}의 글`, `Note of evidence ${ref}`))
+const moreName = (kind: MarkItem['kind'], ref = '') => (kind === 'block' ? tl('블록의 글', 'Text of the block') : kind === 'block-ref' ? tl(`참조한 블록 ${ref}`, `Referenced block ${ref}`) : kind === 'level' ? tl(`문헌 ${ref}의 확인 수준`, `How far reference ${ref} was read`) : tl(`근거 ${ref}의 글`, `Note of evidence ${ref}`))
 /** 근거의 글과 확인 수준 (비어 있지 않은 것만). 차례가 아니라 가리키는 id로 묶어, 근거의 차례만 바뀐 것을 바뀜으로 세지 않는다. 문헌과 추론의 글은 items의 note가 본다 */
 function moreParts(claim: Claim): Part[] {
   const found = new Map<string, { kind: 'evidence-note' | 'level'; ref: string; values: string[] }>()
@@ -90,6 +93,18 @@ function moreParts(claim: Claim): Part[] {
     if (e.kind === 'lit') add('level', ref, e.level); else add('evidence-note', ref, e.note)
   }
   return [...found.values()].map(({ kind, ref, values }) => ({ kind, ref, name: moreName(kind, ref), hash: sha(values.length === 1 ? values[0] : [...values].sort()) }))
+}
+
+/** 주장이 가리키는 노트의 블록과, 그 뜻이 기대는 블록 (명세 123). 글만 본다: 제목 · 태그 · 색 · 참조 줄은 뜻을 바꾸지 않는다 */
+function blockParts(claim: Claim, find: ReturnType<typeof finders>): Part[] {
+  if (!claim.block) return []
+  const all = find.blocks(), own = all.find((b) => b.label === claim.block)
+  const base = { kind: 'block' as const, ref: claim.block, name: moreName('block') }
+  if (!own) return [{ ...base, why: 'not-found' }]
+  const hash = (body: string) => sha(blockTextKey(body))
+  return [{ ...base, hash: hash(own.body) }, ...blocksBehind(all, own).map(({ label, block: b }): Part => (b
+    ? { kind: 'block-ref', ref: label, name: tl(`참조한 ${blockKindName(b.kind)} (${b.title || label})`, `Referenced ${blockKindName(b.kind)} (${b.title || label})`), hash: hash(b.body) }
+    : { kind: 'block-ref', ref: label, name: moreName('block-ref', label), why: 'not-found' }))]
 }
 
 const litHash = (e: { key: string; doi?: string | undefined; eprint?: string | undefined } | undefined) => sha(['lit', e?.key ?? null, e?.doi ?? null, e?.eprint ?? null])
@@ -163,14 +178,14 @@ function planOne(wb: Workbench, claim: Claim, find: ReturnType<typeof finders>):
       parts.push(bodies ? { kind: 'record', ref, name, hash: sha(bodies.length === 1 ? bodies[0] : [...bodies].sort()) } : { kind: 'record', ref, name, why: 'not-found' })
     } catch { parts.push({ kind: 'record', ref, name, why: 'no-access' }) }
   })
-  parts.push(...moreParts(claim))
+  parts.push(...moreParts(claim), ...blockParts(claim, find))
   const seen = new Set<string>()
   return { id: claim.id, parts: parts.filter((p) => !seen.has(keyOf(p)) && !!seen.add(keyOf(p))), superseded, ran }
 }
 
-/** 주장들의 항목. 동기라 부르는 쪽이 저장 직전에 다시 불러 그사이 바뀐 것을 가린다 */
-export function planClaims(wb: Workbench, taskId: string, claims: readonly Claim[], library: string | undefined): ClaimPlan[] {
-  const find = finders(wb, taskId, library)
+/** 주장들의 항목. 동기라 부르는 쪽이 저장 직전에 다시 불러 그사이 바뀐 것을 가린다. fresh = 판정 직전: 노트를 캐시 없이 읽어 옛 글의 지문을 적지 않는다 */
+export function planClaims(wb: Workbench, taskId: string, claims: readonly Claim[], library: string | undefined, fresh = false): ClaimPlan[] {
+  const find = finders(wb, taskId, library, fresh)
   return claims.map((c) => planOne(wb, c, find))
 }
 
@@ -283,7 +298,8 @@ function compare(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
   /** 판정 뒤에 안 정정인가. 알던 정정을 적지 않은 옛 지문(more 없음)만 시각으로 가린다 */
   const fresh = (s: Correction) => (mark.more ? !known.has(s.hash) : !mark.at || s.at >= mark.at)
   const now = new Map(print.parts.map((p) => [keyOf(p), p]))
-  const items = stored.map((i): MarkCheck => {
+  // 참조 줄에서 뺀 블록은 견주지 않는다: 판정한 글은 그대로다
+  const items = stored.filter((i) => i.kind !== 'block-ref' || now.has(keyOf(i))).map((i): MarkCheck => {
     const cur = now.get(keyOf(i))
     const name = cur?.name ?? nameOf(i)
     const row = base(i, name, i.hash)
@@ -306,14 +322,15 @@ function compare(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
       return cur.why === 'not-found' ? unable('not-found') : i.hash === litHash(undefined) ? { ...row, now: 'match' } : changed('edited')
     }
     if (cur.why === 'missing') return missing()
-    if (cur.why === 'not-found') return changed('gone')
+    // 블록이 이 기기의 노트에 없을 수 있다(다른 브랜치 · 지움). 판정한 글이 바뀐 것은 아니다
+    if (cur.why === 'not-found') return i.kind === 'block' ? unable('not-found') : changed('gone')
     if (cur.why) return unable(cur.why)
     return i.hash === cur.hash ? { ...row, now: 'match' } : changed('edited')
   })
   const had = new Set(stored.map(keyOf))
-  for (const p of print.parts) if (!had.has(keyOf(p)) && !p.extra) {
+  for (const p of print.parts) if (!had.has(keyOf(p)) && !p.extra && p.kind !== 'block-ref') {
     // more가 없는 옛 지문: 판정 때 이 글을 적어 두지 않았으니 바뀌었는지 모른다
-    if (isMore(p.kind) && !mark.more) items.push({ ...base(p, p.name, p.hash), now: 'unable', why: 'no-mark', text: unableText('no-mark', p.name) })
+    if ((isMore(p.kind) && !mark.more) || p.kind === 'block') items.push({ ...base(p, p.name, p.hash), now: 'unable', why: 'no-mark', text: unableText('no-mark', p.name) })
     else items.push({ ...base(p, p.name, p.hash), now: 'changed', why: 'added', text: changedText('added', p.name) })
   }
   const result = items.some((i) => i.now === 'changed') ? 'changed' : items.some((i) => i.now === 'unable') ? 'unable' : 'match'

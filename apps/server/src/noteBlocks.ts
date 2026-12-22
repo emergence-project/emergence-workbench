@@ -19,9 +19,9 @@ const freshBlocks = (wb: Workbench): PlacedBlock[] => noteBodies(wb, true).filte
 
 export const projectBlocks = (wb: Workbench): DocBlock[] => placedBlocks(wb).map((b) => b.block)
 
-/** 블록과, 그 블록의 마지막 줄 (첫 줄은 block.line) */
-export function placedBlocks(wb: Workbench): { block: DocBlock; refs: string[]; last: number }[] {
-  const bodies = noteBodies(wb).filter(({ row }) => row.format === 'md')
+/** 블록과, 그 블록의 마지막 줄 (첫 줄은 block.line). fresh면 노트를 캐시 없이 새로 읽는다 */
+export function placedBlocks(wb: Workbench, fresh = false): { block: DocBlock; refs: string[]; last: number }[] {
+  const bodies = noteBodies(wb, fresh).filter(({ row }) => row.format === 'md')
   const keys = new Map(allManuscripts(wb).map((m) => [m.main, m.key]))
   return bodies.flatMap(({ row, body }) => blocksOf(row, body).map(({ from, to, refs, label, ...b }) => {
     const key = keys.get(row.file)

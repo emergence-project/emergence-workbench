@@ -129,7 +129,7 @@ export async function judgeClaim(wb: Workbench, library: string | undefined, id:
   const plan = () => {
     const t = mine(wb, id)
     if (t.v2.closed) throw closed()
-    return { t, plans: planClaims(wb, id, [claimOf(t, cid)], library) }
+    return { t, plans: planClaims(wb, id, [claimOf(t, cid)], library, true) }
   }
   const reason = body.reason?.trim()
   if (body.verdict === 'send-back' && !reason) throw new WorkbenchError(400, tl('의견을 적어 주세요.', 'Write your comment.'))
