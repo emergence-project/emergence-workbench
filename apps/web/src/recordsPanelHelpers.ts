@@ -2,7 +2,7 @@ import type { CommentEntry, RecordFile } from './api/comments'
 import type { Route } from './router'
 import type { Tab } from './Workspace'
 import type { RecordFilter } from './recordLabels'
-import { localDate, todoDue } from '@rw/core'
+import { endsConverted, localDate, todoDue } from '@rw/core'
 import { monthDay, recordDay } from './format'
 
 /** 오른쪽 기록 패널의 필터: 전체와 기록 종류 */
@@ -26,7 +26,7 @@ export const isUserTurnRecord = (c: Pick<CommentEntry, 'kind' | 'by' | 'state' |
  */
 export const hasNewAnswer = (c: Pick<CommentEntry, 'by' | 'state' | 'answers'>) => {
   const last = c.answers.filter((a) => a.by !== '앱').at(-1)
-  return !c.by && c.state !== '끝냄' && !!last && last.by !== USER_ANSWER_BY
+  return !c.by && c.state !== '끝냄' && !endsConverted(c) && !!last && last.by !== USER_ANSWER_BY
 }
 export const filterRecords = (items: CommentEntry[], filter: PanelFilter) => items.filter((c) => c.kind !== '하이라이트' && (filter === '전체' || recordKind(c) === filter))
 /** Count source records actually classified, excluding changed or removed entries and newly split items. */

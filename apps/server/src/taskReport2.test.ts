@@ -105,7 +105,7 @@ describe('C6 · 대화마다 작업 하나', () => {
     const a = (await report({ chat: 'c-a', title: 'Same title', summary: 'a' })).json().taskId
     const b = (await report({ chat: 'c-b', title: 'Same title', summary: 'b' })).json().taskId
     expect(b).not.toBe(a)
-    expect((await report({ taskId: a, chat: 'c-b', process: 'x' })).statusCode).toBe(200)
+    expect((await report({ taskId: a, chat: 'c-b', process: 'x' })).statusCode).toBe(409)
     expect((await read(a)).v2.chat).toBe('c-a')
   })
 
@@ -366,7 +366,7 @@ describe('C5 · 1절 · 5절은 에이전트가 쓰지 못한다', () => {
   })
 
   it('사용자가 확인한 1절(plan-by: user)에는 plan을 거절하고, 함께 보낸 다른 칸도 쓰지 않는다', async () => {
-    const made1 = await app.inject({ method: 'POST', url: `${R}/tasks`, payload: { title: 'User plan', task: 'Do it.' } })
+    const made1 = await app.inject({ method: 'POST', url: `${R}/tasks`, payload: { title: 'User plan', task: 'Do it.', endCondition: 'Done.' } })
     const id = made1.json().task.id
     const before = text(id)
     expect((await report({ taskId: id, plan, summary: '결론' })).statusCode).toBe(409)

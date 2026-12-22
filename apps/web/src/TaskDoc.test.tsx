@@ -60,6 +60,17 @@ describe('C1 · C2 다섯 절과 주장 카드', () => {
   })
 })
 
+describe('담당 대화 넘기기 (명세 108 C6)', () => {
+  it('맡은 대화가 없으면 「새 대화에 맡기기」만 있고, 닫았거나 읽기만이면 없다', () => {
+    const h = html(task({ chat: undefined }))
+    expect(h).toContain('맡은 대화 없음. 차례는 같은 규칙으로 계산합니다.')
+    expect(h).toContain('data-ui="새 대화에 맡기기"')
+    expect(h).not.toContain('data-ui="대화 복원"')
+    expect(html(task({ chat: undefined }), { canWrite: false })).not.toContain('data-ui="새 대화에 맡기기"')
+    expect(html(task({ chat: undefined, closed: { kind: 'done', at: '2026-12-20 10:00' } }))).not.toContain('data-ui="새 대화에 맡기기"')
+  })
+})
+
 describe('C3 · C5 판정과 재확인', () => {
   it('지문을 받기 전에는 판정 단추가 꺼져 있고, 받은 뒤에 켜진다', () => {
     expect(html(task(), { marks: null })).toMatch(/data-ui="주장 승인"[^>]*disabled|disabled[^>]*data-ui="주장 승인"/)

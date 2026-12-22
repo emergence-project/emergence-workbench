@@ -9,7 +9,8 @@ import { inspectTask, TASK_ID as ID, type TaskDiagnostic, type TaskInspection } 
 import { t as tl } from './i18n.js'
 import { format2Error, KNOWN_KEYS, KNOWN_KEYS2, taskFromFormat2, writesFormat2 } from './taskFormat2.js'
 import { taskIdFor } from './taskId.js'
-import { closedError, draftFormat2, sameBase } from './taskReport2.js'
+import { closedError, sameBase } from './taskReport2.js'
+import { createTask2, type CreateWith } from './taskNew2.js'
 import type { z } from 'zod'
 import * as C from '@rw/core/contract/tasks'
 import type { Task, TaskAnswer, TaskAsk, TaskIssue, TaskJudgment, TaskNext, TaskState, Verdict } from '@rw/core/contract/tasks'
@@ -261,7 +262,7 @@ type Next = z.output<typeof C.NextBody>
 const BODY_HINT = '<!-- 결과는 머리말(result-at · conclusion · end-check · ask · issues · next · outputs · check)과 아래 두 절에 적는다. 규칙: research-workspace/docs/agent-delegated-work.md -->\n\n## 요약과 결론\n\n## 근거\n'
 
 /** 맡기기: 파일을 새로 만든다. 종결 조건이 비면 에이전트가 먼저 제안한다(state는 working, end-condition 없음) */
-export function createTask(wb: Workbench, input: NewTask, now = new Date(), byAgent = false): Task {
+export function createTask(wb: Workbench, input: NewTask, now = new Date(), byAgent = false, extra: CreateWith = {}): Task {
   const title = input.title.replace(/\s+/g, ' ').trim()
   if (!title) throw new WorkbenchError(400, tl('제목이 필요함', 'A title is required'))
   if ([...title].length > TITLE_MAX) throw new WorkbenchError(400, tl(`제목은 ${TITLE_MAX}자까지`, `Titles are up to ${TITLE_MAX} characters`))
@@ -272,13 +273,7 @@ export function createTask(wb: Workbench, input: NewTask, now = new Date(), byAg
   const topic = one(input.topic)
   if (topic && !/^[a-z0-9][a-z0-9-]*$/.test(topic)) throw new WorkbenchError(400, tl(`주제 id가 아님: ${topic}`, `Not a topic id: ${topic}`))
   const references = (input.references ?? []).map((r) => r.trim()).filter(Boolean)
-  // 스위치(research.yaml의 task-format: 2)를 켠 저장소는 형식 2로 만든다 (명세 106 C3). 적은 글은 1절에 들어가고, 사용자가 적었으면 plan-by: user다
-  if (writesFormat2(wb)) {
-    const parts = [task, ...(one(input.endCondition) ? [`### ${tl('끝낼 조건', 'End condition')}`, one(input.endCondition)!] : []), ...(one(input.avoid) ? [`### ${tl('하지 말 것', 'Avoid')}`, one(input.avoid)!] : [])]
-    const d = draftFormat2(wb, { title, slug: one(input.slug), agent, topic, references, planBy: byAgent ? 'agent' : 'user', plan: parts.join('\n\n') }, now)
-    writeAtomic(taskPath(wb, d.id), d.content)
-    return readTask(wb, d.id)
-  }
+  if (writesFormat2(wb)) return createTask2(wb, { title, task, agent: input.start?.agent ?? agent, topic, references, slug: one(input.slug), end: one(input.endCondition), avoid: one(input.avoid) }, now, byAgent, extra)
   const fm: Record<string, unknown> = {
     title,
     ...(topic ? { topic } : {}),
@@ -427,7 +422,10 @@ export function answerTask(wb: Workbench, id: string, body: Answer, now = new Da
  * - drop: 목록에서 뺀다(dropped: true), restore: 되살린다
  */
 export function nextTask(wb: Workbench, id: string, body: Next, now = new Date(), make: (input: NewTask) => Task = (input) => createTask(wb, input, now)): { task: Task; started?: Task } {
-  const t = readWritable(wb, id)
+  // 형식 2의 다음 일도 같은 길이다 (명세 108 C5): started · dropped는 사용자가 쓰는 칸이다
+  const t = readTask(wb, id)
+  if (t.readOnly) throw readOnlyError(t.readOnly.errors)
+  if (t.format === 2 && !writesFormat2(wb)) throw format2Error()
   checkHash(t, body.baseHash)
   const i = body.i
   const item = t.next[i - 1]
@@ -447,7 +445,8 @@ export function nextTask(wb: Workbench, id: string, body: Next, now = new Date()
   if (item.started) throw new WorkbenchError(409, tl('이미 맡긴 제안', 'This proposal is already delegated'))
   const edit = body.edit ?? {}
   const started = make({
-    title: edit.title ?? item.task,
+    title: edit.title ?? (t.format === 2 ? [...item.task].slice(0, TITLE_MAX).join('') : item.task),
+    ...(edit.start ? { start: edit.start } : {}),
     topic: edit.topic ?? t.topic,
     agent: edit.agent ?? (t.agent || undefined),
     task: edit.task ?? item.task,

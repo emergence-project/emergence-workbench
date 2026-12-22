@@ -17,7 +17,7 @@ import { placeOf, screenLine } from './screenView'
 import { lastRecordSelection } from './RecordContext'
 import type { ComposerRoom } from './CentralRoom'
 import { AgentLogo } from './agentLogos'
-import { AccountChoices, AgentChoices, agentSwitch, effortsOf, familyName, familyOf, fitEffort, modelFamilies, modelName, pickFamily, useComposerAccount, useModels } from './AgentPick'
+import { ModelPick } from './ModelPick'
 import { agentOf, isClaude } from './agentKind'
 import { draftMap } from './unsent'
 import { imageType, useFileDrop } from './chatDrop'
@@ -62,19 +62,10 @@ const CENTRAL_COMMANDS = t('읽기 명령은 묻지 않고 돌립니다. 바꾸�
 const CENTRAL_HINT: Record<Trust, string> = { read: CENTRAL_COMMANDS, ask: CENTRAL_COMMANDS, plan: TRUST_HINT.plan, edit: CENTRAL_COMMANDS, auto: CENTRAL_COMMANDS }
 /** ⇧⇥: 다음 맡기는 정도 */
 export const nextTrust = (v: Trust, claude = true): Trust => { const n = TRUSTS[(TRUSTS.indexOf(v) + 1) % TRUSTS.length]!; return n === 'plan' && !claude ? nextTrust(n) : n }
-export const EFFORT_NAME: Record<ChatEffort, string> = { low: t('노력 낮음', 'Low effort'), medium: t('노력 보통', 'Medium effort'), high: t('노력 높음', 'High effort'), xhigh: t('노력 더 높음', 'Extra-high effort'), max: t('노력 최대', 'Max effort') }
-/** 입력란 아래 줄의 짧은 이름 (좁은 패널에서도 한 줄) */
-/** Codex 모델 id 뒤의 깊이 이름 (모르는 깊이는 그대로) */
-export const effortLabel = (suffix: string) => Object.entries(EFFORT_NAME).find(([k]) => k === suffix)?.[1] ?? (suffix ? t(`노력 ${suffix}`, `Effort ${suffix}`) : t('노력 기본', 'Default effort'))
 /** 하나씩 바꿔 권한 이름의 기본값과 다를 때의 이름 */
 export const CUSTOM_NAME = t('직접 정함', 'Custom')
 /** 권한의 아이콘: 좁은 입력란에서는 이름 대신 이것만 보인다 (11/21 사용자 "아이콘을 두어 글을 생략", 한 줄로) */
 const TRUST_ICON: Record<Trust, ReactNode> = { read: Icon.eye, ask: Icon.ask, plan: Icon.list, edit: Icon.pencil, auto: Icon.spark }
-/** 생각 깊이: 막대 of개 가운데 level개가 진하다 (글 없이도 깊이가 보이게) */
-function EffortGauge({ level, of }: { level: number; of: number }) {
-  const w = 14 / of
-  return <svg className="ac-gauge" viewBox="0 0 16 16" aria-hidden>{Array.from({ length: of }, (_, i) => { const h = 4 + (9 * (i + 1)) / of; return <rect key={i} className={i < level ? 'on' : ''} x={1 + i * w} y={14.5 - h} width={Math.max(1.4, w - 1.2)} height={h} rx="0.7" /> })}</svg>
-}
 
 /** custom = 권한 표의 토글을 하나씩 바꿔 이름이 「직접 정함」, auto = 새 대화에 걸 자동 허용 (설정 › 에이전트에서 바꾼 때만, 11/9) */
 export interface Settings { trust: Trust; model: ChatModel; effort: ChatEffort; custom?: boolean; agent: string; auto?: { read: boolean; run: boolean; web: boolean }; /** 이 대화가 도는 Claude · Codex 계정 (11/16), 직접 골랐나 · 대화 종류별 계정을 따르나, 그 종류(없으면 rid에서) */ account?: string; accountBy?: 'pick' | 'kind'; accountRole?: AccountRole }
@@ -360,16 +351,6 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   }
   const stopping = !!onStop && !text.trim()
   const shownFail = fail ?? outerFail
-  const models = useModels(settings.agent)
-  const account = useComposerAccount(settings, rid)
-  const efforts = effortsOf(settings.model, models)
-  const fam = familyOf(settings.model, models)
-  // 생각 깊이 고르기: Claude는 effort 칸, Codex는 모델 id 뒤의 깊이(gpt-…/high). 기본 모델이면 실제로 도는 모델의 깊이를 고르면 그 모델로 바뀐다
-  const variants = (fam.family?.variants.length ? fam.family : fam.real)?.variants ?? []
-  const thinking: { key: string; name: string; on: boolean; pick: Partial<Settings> }[] = variants.length > 1
-    ? variants.map((v) => ({ key: v.value, name: effortLabel(v.suffix), on: settings.model !== 'default' && v.value === settings.model, pick: { model: v.value } }))
-    : efforts.map((m) => ({ key: m, name: EFFORT_NAME[m], on: settings.effort === m, pick: { effort: m } }))
-  const thinkingNow = variants.length > 1 ? (settings.model === 'default' ? t(`${effortLabel(fam.suffix)} (기본)`, `${effortLabel(fam.suffix)} (default)`) : effortLabel(fam.suffix)) : EFFORT_NAME[settings.effort]
 
   const trustName = settings.custom ? CUSTOM_NAME : TRUST_NAME[settings.trust]
 
@@ -466,27 +447,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         </>}
         {/* 모델과 생각 깊이는 따로 (11/9 11:07): 왼쪽에서 모델을 고르고, 그 모델이 받는 깊이를 오른쪽에서 */}
         {place}
-        <span className="ac-compose-model">
-        <PopButton ui="모델 고르기" tip={t(`에이전트 · 모델: ${familyName(settings.model, models)}`, `Agent · model: ${familyName(settings.model, models)}`) + (account?.tip ?? '')} label={<><AgentLogo agent={agentOf(settings.agent)} /><span className="ac-pop-text">{familyName(settings.model, models)}</span>{account?.name && <span className="ac-pop-acct muted" data-ui="입력란 계정">{account.name}</span>}<span className="ac-pop-text">▾</span></>}>
-          {(close) => <>
-            <AgentChoices agent={settings.agent} fixed={agentFixed} onPick={(a) => { close(); if (a !== settings.agent) onSettings(agentSwitch(a, settings.trust)) }} />
-            <div className="ac-pop-h">{t('모델', 'Model')}</div>
-            {/* 「기본 모델」은 고르지 않는다 (11/20): 정한 모델로 시작해 여기서 바꾼다 */}
-            {modelFamilies(models).filter((f) => f.base !== 'default').map((f) => {
-              const on = (fam.family?.base ?? '') === f.base
-              const value = pickFamily(f, fam.suffix)
-              return <button key={f.base} role="menuitemradio" aria-checked={on} className={on ? 'on' : ''} onClick={() => { close(); onSettings({ model: value, ...fitEffort(settings.effort, effortsOf(value, models)) }) }}><span className="ac-pop-check" aria-hidden>{on ? Icon.check : null}</span>{f.base === 'default' ? modelName('default', models).replace(/ \(.*\)$/, '') : f.name}</button>
-            })}
-            {/* 계정 (11/16 "계정 전환을 쉽게", 12/1 설정을 따름 · 직접 고름): 이 대화만 다른 계정으로. 다음 차례부터 */}
-            {account && <AccountChoices a={account} onPick={(id) => { close(); if (id) onSettings({ account: id }) }} />}
-          </>}
-        </PopButton>
-        {thinking.length > 0 && (
-          <PopButton ui="생각 고르기" tip={t(`노력: ${thinkingNow}`, `Effort: ${thinkingNow}`)} label={<><EffortGauge level={thinking.findIndex((o) => o.on) + 1} of={thinking.length} /><span className="ac-pop-text">{thinkingNow} ▾</span></>}>
-            {(close) => thinking.map((o) => <button key={o.key} role="menuitemradio" aria-checked={o.on} className={o.on ? 'on' : ''} onClick={() => { close(); onSettings(o.pick) }}><span className="ac-pop-check" aria-hidden>{o.on ? Icon.check : null}</span>{o.name}</button>)}
-          </PopButton>
-        )}
-        </span>
+        <ModelPick settings={settings} rid={rid} fixed={agentFixed} onSettings={onSettings} />
         </>}
         <span className="sp" />
         {stopping
