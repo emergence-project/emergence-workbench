@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useConceptRender } from './ConceptNotes'
+import { useConceptRender } from './conceptRender'
 import { onlySpacing, paintDiff } from './diffPaint'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
 import { splitNoteFixes } from '@rw/core'

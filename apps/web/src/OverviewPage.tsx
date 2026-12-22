@@ -1,7 +1,7 @@
 import { flash } from './flash'
 import { awaitsUserReview, knownOf, stripDue, type LayoutKnown, type WidgetAmount, type WidgetPlace, type WidgetView } from '@rw/core'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ConflictError, notesApi, LIMITS, type ManuscriptInfo, type NoteRow, type OpenTodo, type ResearchApi, type ResearchListItem, type ResearchSummary, type Topic } from './api'
+import { ConflictError, notesApi, LIMITS, type NoteRow, type OpenTodo, type ResearchApi, type ResearchListItem, type ResearchSummary, type Topic } from './api'
 import { monthDay, statusOf } from './format'
 import { Icon } from './icons'
 import { MoreMenu } from './parts/MoreMenu'
@@ -65,13 +65,6 @@ interface Props {
   onProfile(patch: ProfilePatch, message: string): Promise<void>
   onChanged(): void
   onSaved(message: string): void
-}
-
-/** 장 번호: 본문은 1, 2, …, 부록은 A, B, … */
-export function partNumber(parts: ManuscriptInfo['parts'], i: number): string {
-  const p = parts[i]!
-  const n = parts.slice(0, i + 1).filter((x) => x.appendix === p.appendix).length
-  return p.appendix ? String.fromCharCode(64 + n) : String(n)
 }
 
 /** 첫 화면 작업 칸에는 제목만: 첫 줄의 " — " 앞 (전체는 툴팁, 10/7 15:31) */

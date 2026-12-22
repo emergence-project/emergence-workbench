@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { EditSuggestion } from './api'
-import { useConceptRender } from './ConceptNotes'
+import { useConceptRender } from './conceptRender'
 import { useAgentEdits } from './projectQueries'
 import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
 import { useRightMode } from './noteScreen'

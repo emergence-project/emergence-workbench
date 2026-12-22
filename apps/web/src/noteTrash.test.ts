@@ -3,10 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FlashAction } from './App'
 import type { ManuscriptInfo, ResearchApi, TrashedNote } from './api'
 import { askConfirm } from './askText'
-import { trashNoteWithUndo } from './Topics'
+import { trashNoteWithUndo } from './noteTrash'
 
-// 노트 화면의 PDF 의존성 없이 지우기와 되돌리기 동작을 검증한다.
-vi.mock('./Manuscript', () => ({ openPart: vi.fn() }))
 vi.mock('./askText', () => ({ askConfirm: vi.fn().mockResolvedValue(false), askText: vi.fn() }))
 
 const note: ManuscriptInfo = {
