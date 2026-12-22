@@ -42,6 +42,9 @@ export function blockState(c: StateClaim | undefined, { changed = false, closed 
   return c.negative ? 'counterexample' : c.evidence.length ? 'judge' : 'checking'
 }
 
+/** 지금 맡길 수 있는가: 맡긴 적이 없거나 폐기했거나, 맡은 작업을 닫아 이어 갈 곳이 없다. 열린 작업의 주장은 그 작업에서 의견으로 이어 간다 */
+export const canHandOver = (s: BlockState, closed: boolean): boolean => s === 'none' || (closed && (s === 'paused' || s === 'recheck'))
+
 export interface LinkedClaim { task: string; claim: Claim }
 /** 이름표마다 지금 볼 주장 하나: 나중 작업의 나중 주장. 새 주장으로 바뀐 것과 폐기한 것은 뺀다 */
 export function claimsByBlock(tasks: readonly { id: string; created: string; v2?: Pick<TaskV2, 'claims'> | undefined }[]): Map<string, LinkedClaim> {

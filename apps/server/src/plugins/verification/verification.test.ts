@@ -7,7 +7,7 @@ import type { VerificationBlock } from '@rw/core/contract/verification'
 import { buildApp } from '../../app.js'
 import { makeRepo, tmp, useSampleApp } from '../../testkit.js'
 import { Workbench } from '../../workbench.js'
-import { blameTimes, verificationList } from './index.js'
+import { blameTimes, verificationList } from './list.js'
 
 useSampleApp()
 

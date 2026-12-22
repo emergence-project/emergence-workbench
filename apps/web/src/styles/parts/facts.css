@@ -28,3 +28,7 @@
 /* 카드 안의 주장: 문장을 크게, 사실 줄은 줄이지 않는다 */
 .claim-peek { display: flex; flex-direction: column; gap: var(--sp-3); }
 .claim-text { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-medium); line-height: 1.6; overflow-wrap: anywhere; }
+/* 수식이 든 주장의 글: 노트처럼 그리되 글자는 그 줄의 것을 따른다 */
+:is(.claim-text, .claim-peek dd) > .ob-md { font: inherit; }
+.claim-peek .ob-md > p { margin: 0; }
+.claim-peek .ob-md > p + p { margin-top: var(--sp-2); }

@@ -52,13 +52,13 @@ const cleanTitle = (raw: string | undefined): string => {
 }
 
 /** 새 형식 2 작업의 id와 글 (아직 쓰지 않는다). 스위치가 꺼진 저장소에서는 만들지 않는다 */
-export function draftFormat2(wb: Workbench, o: { title?: string | undefined; slug?: string | undefined; agent?: string | undefined; chat?: string | undefined; topic?: string | undefined; references?: string[] | undefined; planBy?: 'none' | 'agent' | 'user'; plan?: string }, now: Date): { id: string; content: string } {
+export function draftFormat2(wb: Workbench, o: { title?: string | undefined; slug?: string | undefined; agent?: string | undefined; chat?: string | undefined; topic?: string | undefined; references?: string[] | undefined; planBy?: 'none' | 'agent' | 'user'; plan?: string; claims?: Rec[] }, now: Date): { id: string; content: string } {
   if (!writesFormat2(wb)) throw switchError()
   const title = cleanTitle(o.title)
   const id = taskIdFor(wb, title, localDate(now), o.slug?.trim() || undefined)
   const content = newFormat2({
     title, ...(o.topic ? { topic: o.topic } : {}), agent: o.agent?.trim() || 'claude-code', created: stamp(now), ...(o.chat ? { chat: o.chat } : {}),
-    'plan-by': o.planBy ?? 'none', ...(o.references?.length ? { references: o.references } : {}),
+    'plan-by': o.planBy ?? 'none', ...(o.references?.length ? { references: o.references } : {}), ...(o.claims?.length ? { claims: o.claims } : {}),
   }, o.plan)
   // 1절에 적는 글이 다른 절(사용자의 5절 포함)을 꾸미지 못하게: 읽어 낸 절이 넣은 글 그대로인지 본다
   const { sections, error } = readSections(frontMatter(content)?.body ?? '')

@@ -14,7 +14,7 @@ code:
 ---
 <!-- ko -->
 - 기계 검증은 내장 플러그인입니다. 코드는 `plugins/verification/`(core · 서버 · 화면)에 모이고, 본체는 등록부 둘(서버 · 화면)만 부릅니다.
-- 자기 파일이 없습니다. 블록은 노트에, 상태의 근거가 되는 주장과 판정은 작업에 있습니다. 확장은 둘을 읽고, 사용자의 판정은 본체의 작업에 적습니다.
+- 자기 파일이 없습니다. 블록은 노트에, 상태의 근거가 되는 주장과 판정은 작업에 있습니다. 확장은 둘을 읽고, 맡긴 블록의 이름표는 노트에, 작업과 판정은 본체의 작업에 적습니다.
 ### 목적
 - 수학 · 물리 연구에서 기계로 확인할 수 있는 정리를, 연구와 나란히 확인해 가게 합니다.
 ### 끄면 달라지는 것
@@ -28,7 +28,7 @@ code:
 
 <!-- en -->
 - Machine verification is a built-in plugin. Its code is in `plugins/verification/` (core, server and web), and the core calls only the two registries (server and web).
-- It has no files of its own. Blocks live in notes, and the claims and verdicts behind each status live in tasks. The extension reads both, and the user's verdicts are written to the core tasks.
+- It has no files of its own. Blocks live in notes, and the claims and verdicts behind each status live in tasks. The extension reads both, and writes a handed-over block's label to the note, and tasks and verdicts to the core tasks.
 ### Purpose
 - In mathematics and physics research, check the theorems a machine can check alongside the research itself.
 ### When off

@@ -142,7 +142,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
               <Head n={2} title={tr('결론', 'Conclusion')} who={tr('에이전트가 쓰고, 사용자가 주장마다 판정', 'Written by the agent; you judge each claim')} />
               {s?.summary && <ObsidianMarkdown text={s.summary} />}
               {runs.error && <p className="error-text">{tr(`실행 기록을 읽지 못해 근거의 사실을 보이지 못합니다: ${runs.error.message}`, `The run log could not be read, so run facts are missing: ${runs.error.message}`)}</p>}
-              {v2.claims.map((c) => <ClaimCard key={c.id} taskId={t.id} claim={c} marks={marks?.claims.find((m) => m.id === c.id)} marksFailed={!!marksError} runs={runs.data} delivery={delivery} agent={t.agent}
+              {v2.claims.map((c) => <ClaimCard key={c.id} taskId={t.id} claim={c} marks={marks?.claims.find((m) => m.id === c.id)} marksFailed={!!marksError} runs={runs.data} delivery={delivery} resultAt={t.resultAt} agent={t.agent}
                 closed={!!closed} canJudge={canWrite && !closed} onVerdict={verdict}
                 onRun={showRun} onClaim={showClaim} onProcess={() => to('[data-ui="과정"]')} />)}
               {!v2.claims.length && (t.resultAt
@@ -160,7 +160,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
             {s && <section className="td-sec" data-ui="남은 문제 · 다음 일">
               <Head n={4} title={tr('남은 문제 · 다음 일', 'Open issues · next')} who={tr('에이전트', 'Agent')} />
               {s.issues && <ObsidianMarkdown text={s.issues} />}
-              <NextList next={t.next} start={(n) => <NextStart rid={rid} task={t} index={t.next.indexOf(n) + 1} next={n} canStart={canWrite} />} onClaim={showClaim} stateTag={(id) => { const c = v2.claims.find((x) => x.id === id); return c && <ClaimTag c={c} mark={marks?.claims.find((m) => m.id === id)} delivery={delivery} /> }} />
+              <NextList next={t.next} start={(n) => <NextStart rid={rid} task={t} index={t.next.indexOf(n) + 1} next={n} canStart={canWrite} />} onClaim={showClaim} stateTag={(id) => { const c = v2.claims.find((x) => x.id === id); return c && <ClaimTag c={c} resultAt={t.resultAt} mark={marks?.claims.find((m) => m.id === id)} delivery={delivery} /> }} />
               {!s.issues && !t.next.length && <Empty>{tr('적은 것이 없습니다.', 'Nothing written.')}</Empty>}
             </section>}
 
@@ -205,7 +205,7 @@ const Head = ({ n, title, who, children }: { n?: number; title: string; who: Rea
 /** 카드 안의 한 줄: 글과 오른쪽 끝의 단추 */
 const Line = ({ children, end }: { children: ReactNode; end?: ReactNode }) => <div className="td-line"><span>{children}</span><span className="sp" />{end}</div>
 
-const ClaimTag = ({ c, mark, delivery }: { c: Claim; mark: Parameters<typeof claimState>[1]; delivery: Parameters<typeof claimState>[2] }) => <ClaimStateTag s={claimState(c, mark, delivery)} />
+const ClaimTag = ({ c, resultAt, mark, delivery }: { c: Claim; resultAt: string | undefined; mark: Parameters<typeof claimState>[2]; delivery: Parameters<typeof claimState>[3] }) => <ClaimStateTag s={claimState(c, resultAt, mark, delivery)} />
 
 /** 1절의 출처 링크 (C13): 이 작업이 나온 대화. 원래 기록과 요청 원문은 작업 파일에 칸이 없어, 1절 글에 적힌 대로만 보인다 (만들 때 적는 일은 명세 108) */
 function ChatSource({ rid, id }: { rid: string; id: string | undefined }) {

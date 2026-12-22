@@ -1,4 +1,5 @@
 import { findBlock } from '@rw/core'
+import { canHandOver } from '@rw/core/plugins/verification'
 import { useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { researchApi, type Task } from '../../api'
@@ -20,6 +21,7 @@ import { ClaimCard } from '../../TaskClaim'
 import { useTaskMarks, useTaskRuns } from '../../taskDocData'
 import { useVerdict } from '../../useVerdict'
 import { BlockName, BlockRow, StateTag } from './blockParts'
+import { HandOver } from './HandOver'
 import { findPicked, paneBlocks } from './list'
 import { setPaneView, showBlock, usePaneView, usePicked, useVerification, type PaneView } from './pick'
 
@@ -68,6 +70,7 @@ function BlockDetail({ rid, b, data }: { rid: string; b: VerificationBlock; data
     <div className="vf-text" data-ui="블록 글" onClick={(e) => followLink(rid, e)}><NoteMarkdown text={b.body} options={options} asset={asset} /></div>
     <InfoSection label={t('검증 결과', 'Verification')} ui="블록 검증 결과">
       {b.claim ? <ClaimResult rid={rid} claim={b.claim} /> : <Empty>{t('아직 검증하지 않음', 'Not checked yet')}</Empty>}
+      {canHandOver(b.state, !!b.claim?.closed) && <HandOver rid={rid} b={b} />}
     </InfoSection>
     {b.tags.length > 0 && <InfoSection label={t('태그', 'Tags')} ui="블록 태그"><div className="rs-chips">{b.tags.map((x) => <Tag label key={x}>{x}</Tag>)}</div></InfoSection>}
     {refs.length > 0 && <InfoSection label={t('참조', 'References')} count={refs.length} ui="블록 참조">
@@ -88,7 +91,7 @@ export function ClaimResult({ rid, claim }: { rid: string; claim: { task: string
   if (!task || !c) return <Empty>{scan.isPending ? t('불러오는 중…', 'Loading…') : t('주장을 찾을 수 없습니다', 'The claim was not found')}</Empty>
   const closed = !!task.v2?.closed
   return <>
-    <ClaimCard taskId={task.id} claim={c} marks={marks.marks?.claims.find((m) => m.id === c.id)} marksFailed={!!marks.error} runs={runs.data} delivery={marks.marks?.delivery} agent={task.agent}
+    <ClaimCard taskId={task.id} claim={c} marks={marks.marks?.claims.find((m) => m.id === c.id)} marksFailed={!!marks.error} runs={runs.data} delivery={marks.marks?.delivery} resultAt={task.resultAt} agent={task.agent}
       closed={closed} canJudge={scan.data?.format2 === true && !closed} onRun={openTask} onClaim={openTask} onProcess={openTask}
       onVerdict={async (...a) => { const ok = await verdict(...a); void client.invalidateQueries({ queryKey: qk.verification(rid) }); return ok }} />
     {(runs.error || marks.error) && <p className="error-text">{t('근거를 읽지 못했습니다: ', 'Could not read the evidence: ')}{runs.error?.message ?? marks.error}</p>}

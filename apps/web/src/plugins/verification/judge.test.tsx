@@ -18,8 +18,8 @@ const wrap = (node: ReactNode, fill: (q: QueryClient) => void) => {
   return renderToStaticMarkup(<QueryClientProvider client={q}>{node}</QueryClientProvider>)
 }
 const claim: Claim = { id: 'C-01', statement: 'Five colors suffice', block: 'a1b2c', evidence: [{ kind: 'reason', note: 'section 3' }], history: [] }
-const result = ({ format2 = true, closed }: { format2?: boolean; closed?: TaskV2['closed'] } = {}) => {
-  const v2: TaskV2 = { planBy: 'user', claims: [claim], status: { top: 'judge', mine: true, reasons: [], cautions: [] }, reportHash: 'a.b', sections: { plan: '', summary: '', process: '', issues: '', opinion: '' }, ...(closed && { closed }) }
+const result = ({ format2 = true, closed, given }: { format2?: boolean; closed?: TaskV2['closed']; given?: boolean } = {}) => {
+  const v2: TaskV2 = { planBy: 'user', claims: [given ? { ...claim, statement: 'If $\\chi(G) \\le k$, stop', evidence: [] } : claim], status: { top: 'judge', mine: true, reasons: [], cautions: [] }, reportHash: 'a.b', sections: { plan: '', summary: '', process: '', issues: '', opinion: '' }, ...(closed && { closed }) }
   const task: Task = { id: 't', file: 'workbench/tasks/t.md', title: 'T', format: 2, hash: 'h', agent: 'claude-code', created: '2026-12-19', state: 'result', references: [], outputs: [], next: [], body: '', task: '', asks: [], issues: [], check: {}, answers: [], judged: [], mtime: 0, v2 }
   const scan: TaskScan = { tasks: [task], diagnostics: [], rules: '', format2 }
   const marks: TaskMarks = { hash: 'h', status: v2.status, claims: [{ id: 'C-01', seen: 'seen', items: [], drift: [] }], delivery: 'none' }
@@ -36,6 +36,13 @@ describe('세부정보의 판정', () => {
     expect(h).toContain('data-ui="주장 승인"')
     expect(h).toContain('data-ui="주장 의견"')
     expect(h).toContain('Five colors suffice')
+  })
+  it('막 맡긴 주장은 첫 보고 대기이고, 문장의 수식을 그린다', () => {
+    const h = result({ given: true })
+    expect(h).toContain('첫 보고 대기')
+    expect(h).not.toContain('판정 대기')
+    expect(h).toContain('class="katex"')
+    expect(h).not.toContain('$\\chi')
   })
   it('닫은 작업과 형식 2를 켜지 않은 저장소에서는 읽기만 한다', () => {
     expect(result({ closed: { kind: 'done', at: '2026-12-20 10:00' } })).not.toContain('data-ui="주장 승인"')

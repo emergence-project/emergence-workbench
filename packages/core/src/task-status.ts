@@ -12,7 +12,13 @@ export interface TaskStatusClaim {
   id: string
   verdict?: 'approve' | 'send-back' | 'pause' | 'discard' | undefined
   sentAt?: string | undefined
+  evidence?: readonly unknown[] | undefined
+  /** 이 주장이 가리키는 노트의 블록 (명세 123) */
+  block?: string | undefined
 }
+
+/** 블록을 맡겨 생겼고(명세 123) 아직 보고를 받지 못한 주장: 볼 것이 없으니 판정 대기가 아니라 에이전트 차례다. 다른 주장은 근거가 없어도 보통 판정 규칙을 따른다 (명세 102 절 7) */
+export const awaitsFirstReport = (c: TaskStatusClaim, resultAt: string | undefined): boolean => !c.verdict && !resultAt && !!c.block && c.evidence?.length === 0
 
 export interface TaskStatusInput {
   closed?: { kind: 'pause' | 'drop' | 'done' } | undefined
@@ -42,12 +48,13 @@ export function taskStatus(t: TaskStatusInput, marks: Readonly<Record<string, Ma
     return { top: 'closed', note: t.closed.kind, reasons: [], mine: false, cautions }
   }
 
-  // 3 판정 대기: 판정이 없는 주장 (재보고로 판정이 이력으로 내려간 주장 · 새 주장으로 바뀐 옛 주장 포함)
-  const judge = ids((c) => !c.verdict)
+  // 3 판정 대기: 판정이 없는 주장. 첫 보고를 기다리는 주장은 뺀다 (재보고로 판정이 이력으로 내려간 주장 · 새 주장으로 바뀐 옛 주장 포함)
+  const given = (c: TaskStatusClaim) => awaitsFirstReport(c, t.resultAt)
+  const judge = ids((c) => !c.verdict && !given(c))
   // 4 의견 전달 못 함: 「의견 보내기」인데 전달 시각이 없음
   const undelivered = ids((c) => c.verdict === 'send-back' && !c.sentAt)
   // 5 끝낼 조건 확인 대기의 두 사유
-  const reported = t.claims.length > 0 || !!t.resultAt
+  const reported = t.claims.some((c) => !given(c)) || !!t.resultAt
   const planConfirm = t.planBy === 'agent' || (t.planBy === 'none' && reported)
   const endConfirm = t.planBy === 'user' && t.claims.length === 0 && !!t.resultAt && (!t.endConfirmedAt || t.endConfirmedAt < t.resultAt)
 
@@ -64,7 +71,7 @@ export function taskStatus(t: TaskStatusInput, marks: Readonly<Record<string, Ma
   if (judge.length) return out('judge')
   if (undelivered.length) return out('undelivered')
   if (planConfirm || endConfirm) return out('confirm')
-  // 6 에이전트 차례: 5의 사유가 없을 때만. 재보고 대기 = 전달한 「의견 보내기」 주장이 있음, 첫 보고 대기 = 주장도 보고도 없음
+  // 6 에이전트 차례: 5의 사유가 없을 때만. 재보고 대기 = 전달한 「의견 보내기」 주장이 있음, 첫 보고 대기 = 보고도, 블록을 맡겨 생긴 것이 아닌 주장도 없음
   if (t.claims.some((c) => c.verdict === 'send-back' && !!c.sentAt)) return out('agent', 'rereport')
   if (!reported) return out('agent', 'first-report')
   // 7 멈춘 주장 있음 · 모두 폐기됨

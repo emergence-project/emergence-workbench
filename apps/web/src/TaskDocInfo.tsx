@@ -17,7 +17,7 @@ export function TaskDocInfo({ rid, t, v2, changed }: { rid: string; t: Task; v2:
   const chats = useChatList(rid).data?.chats
   const chat = chats?.find((c) => c.id === v2.chat)
   const face = statusFace(marks?.status ?? v2.status, marks?.delivery)
-  const n = claimSignals(v2.claims, marks?.claims)
+  const n = claimSignals(v2.claims, t.resultAt, marks?.claims)
   return (
     <div className="note-info task-info" data-ui="작업 정보">
       <BasicInfo kind={tr('작업 (1 · 5절은 사용자, 2–4절은 에이전트)', 'Task (you write sections 1 and 5, the agent writes 2–4)')} file={<code>{t.file}</code>} changed={changed}

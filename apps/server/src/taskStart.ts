@@ -16,7 +16,7 @@ import { opinionsMessage } from './taskOpinions.js'
 import { draftFormat2, nextClaimId, readFormat2, taskOfChat } from './taskReport2.js'
 import { unsentOpinions } from './taskUnsent.js'
 import { markSent } from './taskVerdict.js'
-import type { OpenedTask } from './taskNew2.js'
+import type { FirstClaim, OpenedTask } from './taskNew2.js'
 import { createTask, readTask, saveTask, taskPath, type NewTask } from './tasks.js'
 import { WorkbenchError, type Workbench } from './workbench.js'
 
@@ -51,11 +51,11 @@ function openChat(chats: AgentChats | undefined, rid: string, start: TaskStart, 
 }
 
 /** 작업 추가 · 4절 「새 작업으로」 · 기록에서 전환이 함께 쓰는 만들기 */
-export function startTask(wb: Workbench, rid: string, input: NewTask, chats: AgentChats | undefined, now = new Date()): { task: Task; already?: true } {
+export function startTask(wb: Workbench, rid: string, input: NewTask, chats: AgentChats | undefined, now = new Date(), claim?: FirstClaim): { task: Task; already?: true } {
   const { start, record } = input
   if ((start || record) && !writesFormat2(wb)) throw new WorkbenchError(409, tl('작업 형식 2를 켠 저장소에서만 새 대화에 맡기거나 기록을 전환합니다.', 'Handing over to a new conversation and converting records need task format 2.'))
-  const open = start && ((t: OpenedTask) => openChat(chats, rid, start, t))
-  if (!record) return { task: createTask(wb, input, now, false, { open }) }
+  const open = start && ((t: OpenedTask) => openChat(chats, rid, start, t, claim?.more))
+  if (!record) return { task: createTask(wb, input, now, false, { open, claim }) }
   const file = readComments(wb.root, record.target)
   const q = file.comments.find((c) => c.id === record.id)
   if (!q || !isAgentKind(q.kind) || q.by) throw new WorkbenchError(404, tl('작업으로 전환할 질문이나 지시가 없습니다', 'No such question or instruction to convert'))
