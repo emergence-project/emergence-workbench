@@ -113,7 +113,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 아직 첫 줄 제목인 대화에는 제목 짓기 도구를 더한다 (12/2, agentChatTitle.ts). Codex · Gemini의 HTTP 입구는 부를 때마다 다시 만들어 지은 뒤에는 빠진다
   // 받는 지침을 프롬프트에 받은 대화만 rules가 사용자 원칙을 빼고 준다 (12/4 D1). 다른 앱을 고치는 대화 · 모르는 대화는 받지 않았다고 본다
   const guidedChat = (id?: string, central?: boolean) => { try { return id ? !!ctx.agentChats?.guided(id) : !!central } catch { return false } }
-  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, naming: !!chat && !!ctx.agentChats?.naming(chat), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central) })
+  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central) })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
   // 중앙 대화의 작업 폴더 (11/16): 앱 저장소가 있으면 그것을 읽기로, 없으면 설정 폴더 안 빈 폴더.
@@ -335,7 +335,12 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('주 대화 새로 시작은 사용자가 합니다', 'Only the user starts the main conversation fresh'))
     return { chat: chats.freshMain(req.params.id, parseBody(C.MainFreshBody, req.body).text) }
   })
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/main', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.setMain(req.params.id, parseBody(C.MainBody, req.body).main) }))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/main', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    // 하위 대화를 주 대화로 올리지 않는다 (명세 111 C1): 주 대화는 앱이 만들고(ensureMain · 새로 시작), 풀기만 받는다
+    const { main } = parseBody(C.MainBody, req.body)
+    if (main && !chats.isMain(req.params.id)) throw new WorkbenchError(409, t('하위 대화는 주 대화가 되지 않습니다. 주 대화는 앱이 만듭니다', 'A sub-conversation cannot become the main conversation. The app makes the main one'))
+    return { chat: chats.setMain(req.params.id, main) }
+  })
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/archive', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.archive(req.params.id, parseBody(C.ArchiveBody, req.body).archived) }))
 
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/stop', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.stop(req.params.id, req.headers['x-rw-agent'] === undefined ? 'user' : undefined) }))

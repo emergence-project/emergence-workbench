@@ -47,7 +47,7 @@ const hm = (iso: string) => iso.slice(11, 16)
 function itemLine(i: ChatItem, last: boolean): string | undefined {
   switch (i.kind) {
     case 'user': {
-      const who = i.relayed ? 'central (relayed)' : i.auto ? 'app (auto)' : i.nudge ? 'app (report request)' : i.resumed ? 'app (resumed)' : 'user'
+      const who = i.from ? `conversation ${i.from.id} (${i.from.what})` : i.relayed ? 'central (relayed)' : i.auto ? 'app (auto)' : i.nudge ? 'app (report request)' : i.resumed ? 'app (resumed)' : 'user'
       return `${who}${i.queued ? ' [queued]' : ''}: ${flat(i.text, 400)}${i.attach?.length ? ` [+${i.attach.length} attached]` : ''}`
     }
     case 'text': return `agent${i.sub ? ' (subagent)' : ''}: ${last ? cut(i.text, 2000) : flat(i.text, 500)}`
@@ -57,6 +57,8 @@ function itemLine(i: ChatItem, last: boolean): string | undefined {
       return `card ${i.id} ${what} ${state}${i.critical && i.critical !== 'none' ? ` [critical: ${i.critical}]` : ''}: ${flat(i.summary, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
     }
     case 'feedback': return `feedback card ${i.id} (user only) ${i.answer ? (i.answer === 'filed' ? `filed, key ${i.key ?? '?'}` : 'not filed') : 'WAITING'}: ${i.fb.kind} · ${flat(i.fb.target, 80)} · ${flat(i.fb.text, 200)}`
+    case 'talk': return `${i.what} to ${i.to.id}${i.state ? ` (${i.state})` : ''}: ${flat(i.text, 300)}`
+    case 'turns': return `turns card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.blocked.length} not sent`
     case 'todos': return `todos ${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
     case 'edit': return `edit ${i.file} +${i.added} −${i.removed}${i.via ? ' (by command)' : ''}`
     case 'blocked': return `blocked ${i.tool}: ${flat(i.reason, 200)}`

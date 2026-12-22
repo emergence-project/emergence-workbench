@@ -7,6 +7,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CENTRAL_BRIEF, CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
+import type { SendBody } from './agentChatsBase.js'
 import { HELP_FAILED, helpReply } from './centralHelp.js'
 
 describe('중앙에 청하기와 중앙 보관 빼기', () => {
@@ -55,8 +56,10 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     await idle(chats, c.id)
     expect(centralPrompts()).toHaveLength(1) // 같은 요청으로 두 번 깨우지 않는다
     // 두 번째 요청은 그 중앙이 받는다
-    expect(chats.help(other.id, '하나 더')).toMatchObject({ central: c.id, state: 'idle' })
-    expect(chats.help(other.id, '하나 더').opened).toBeUndefined()
+    const next = chats.create({ rid: 'chiral', text: '다른 일' })
+    await idle(chats, next.id)
+    expect(chats.help(next.id, '하나 더')).toMatchObject({ central: c.id, state: 'idle' })
+    expect(chats.help(next.id, '하나 더').opened).toBeUndefined()
     chats.stopAll()
   })
 
@@ -97,7 +100,8 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     await idle(chats, c.id)
     const a = await chats.openKid({ role: 'project', project: 'chiral', title: '가', task: '하나' })
     const b = await chats.openKid({ role: 'project', project: 'chiral', title: '나', task: '둘' })
-    await idle(chats, a.id); await idle(chats, b.id)
+    const d = await chats.openKid({ role: 'project', project: 'chiral', title: '다', task: '셋' })
+    await idle(chats, a.id); await idle(chats, b.id); await idle(chats, d.id)
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     await new Promise((r) => setTimeout(r, 30))
     await idle(chats, c.id)
@@ -111,14 +115,39 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     chats.talk('[hold] 기다려')
     await vi.waitFor(() => expect(release).toBeDefined())
     chats.help(b.id, '먼저 온 것')
-    const r = chats.help(a.id, '일하는 중앙에')
+    const r = chats.help(d.id, '일하는 중앙에')
     expect(r).toMatchObject({ state: 'working', together: 1, mine: true })
     expect(r.restart).toBeUndefined()
     holding.on = true
-    expect(chats.help(a.id, '다시 시작 기다림')).toMatchObject({ restart: true })
+    expect(chats.help(d.id, '일하는 중앙에')).toMatchObject({ restart: true })
     holding.on = false
     release!()
     await vi.waitFor(() => expect(centralPrompts().some((x) => x.includes('일하는 중앙에') && x.includes('먼저 온 것'))).toBe(true))
+    chats.stopAll()
+  })
+
+  it('대화마다 미처리 요청은 하나이고 같은 요청은 합친다. 중앙은 열지 않은 대화에도 답하고, 사용자가 말하면 다시 청할 수 있다 (명세 111 C6)', async () => {
+    const { chats } = make()
+    const c = chats.talk('시작')
+    await idle(chats, c.id)
+    const other = chats.create({ rid: 'chiral', text: '혼자 하는 일' })
+    await idle(chats, other.id)
+    expect(() => chats.sendKid(other.id, '먼저')).toThrow(/하위 대화|sub-conversation/) // 청하지 않은 대화에는 보내지 못한다
+    chats.help(other.id, '3절도 고쳐야 함')
+    chats.help(other.id, '3절도 고쳐야 함')
+    await vi.waitFor(() => expect(centralPrompts().some((x) => x.includes('chat_send reaches it'))).toBe(true))
+    await idle(chats, c.id)
+    expect(centralPrompts().filter((x) => x.includes('3절도 고쳐야 함'))).toHaveLength(1)
+    expect(() => chats.help(other.id, '4절도')).toThrow(/처리되지 않았습니다|still open/)
+    chats.sendKid(other.id, '3절은 그대로 둔다')
+    await vi.waitFor(() => expect(seen.at(-1)!.prompt).toContain('3절은 그대로 둔다'))
+    await idle(chats, other.id)
+    expect(() => chats.help(other.id, '4절도')).not.toThrow()
+    chats.send(other.id, { text: '계속', typed: true } as SendBody)
+    await idle(chats, other.id)
+    expect(() => chats.help(other.id, '5절도')).not.toThrow()
+    chats.archive(other.id, true)
+    expect(() => chats.sendKid(other.id, '되살리지 않음')).toThrow()
     chats.stopAll()
   })
 
@@ -134,7 +163,7 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     expect(busy).toContain('waiting to restart for a new version')
     expect(busy).toContain('2 messages from the user are ahead of it')
     expect(busy).toContain('1 other conversation comes')
-    expect(busy).toContain('cannot message it')
+    expect(busy).toContain('answers with a message to this conversation')
     expect(helpReply({ central: 'c2', opened: true, state: 'idle', ahead: 0, together: 0, mine: false })).toContain('opened a new one (c2)')
     expect(HELP_FAILED).toContain('Do not call central_help again')
   })
