@@ -16,6 +16,10 @@ port: agent-chat
 code:
   - packages/core/src/contract/agentChats.ts
   - apps/server/src/agentChats.ts
+  - apps/server/src/agentChatsView.ts
+  - apps/server/src/agentChatsSide.ts
+  - apps/server/src/agentChatsAppPr.ts
+  - apps/server/src/agentChatsResume.ts
   - apps/server/src/agentChatsBase.ts
   - apps/server/src/agentChatsRun.ts
   - apps/server/src/agentRunner.ts
