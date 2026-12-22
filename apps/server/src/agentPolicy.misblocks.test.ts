@@ -25,9 +25,10 @@ describe('임시 폴더 안의 workbench/ (실제 링크)', () => {
     fs.symlinkSync('/usr', path.join(dir, 'out'))
   })
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
-  const central: PolicyCtx = { ...base, rid: '_central', write: 'read', scope: { kind: 'all' } }
+  const boxed: PolicyCtx = { ...project, sandboxed: () => true, sandboxUp: () => true }
   it('진짜 임시 폴더면 막지 않고, 밖을 가리키는 링크면 막는다', () => {
-    expect(judge(central, 'Bash', { command: `mkdir -p ${dir}/copy/workbench/tasks` }).kind).toBe('ask')
-    expect(judge(central, 'Bash', { command: `mkdir -p ${dir}/out/workbench/tasks` }).kind).toBe('deny')
+    expect(judge(boxed, 'Bash', { command: `mkdir -p ${dir}/copy/workbench/tasks` }).kind).toBe('allow')
+    expect(judge(boxed, 'Bash', { command: `mkdir -p ${dir}/out/workbench/tasks` })).toMatchObject({ kind: 'deny', reason: expect.stringContaining('workbench/') })
+    expect(judge(boxed, 'Bash', { command: `mkdir -p ${dir}/out/plain/tasks` }).kind).toBe('allow')
   })
 })

@@ -12,6 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { foldPath } from '@rw/core'
 import { isInside } from './fsutil.js'
+import { t } from './i18n.js'
 
 /**
  * 절대 경로 글(.. 를 풀기 전)이 실제로 가리키는 자리: 마디마다 링크를 따라가고 .. 는 지금 실제 자리에서 올라간다.
@@ -167,3 +168,8 @@ export function writePlace(repo: string, paths: string[]): WritePlace | null {
   if (!first || found.some((f) => f.file !== first.file)) return null
   return { file: first.file, all: [...new Set([first.file, ...found.flatMap((f) => f.all)])] }
 }
+
+/** 폴더 밖 읽기 카드의 까닭. 앱 고치기 대화는 등록한 프로젝트도 묻고 읽는다: 막은 까닭은 작업 폴더 밖이라서다 (명세 125) */
+export const outsideRead = (app: boolean, abs: string) => app
+  ? t(`이 대화의 작업 폴더 밖 읽기: ${abs}`, `Read outside this conversation's work folder: ${abs}`)
+  : t(`등록한 폴더 밖 읽기: ${abs}`, `Read outside registered folders: ${abs}`)
