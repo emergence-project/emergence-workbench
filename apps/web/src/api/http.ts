@@ -1,4 +1,5 @@
 import { lang, onWindows, t } from '../i18n'
+import { store } from '../store'
 /** 서버 호출의 공통 도우미 (api/*.ts가 함께 쓴다) */
 
 export class ConflictError extends Error {
@@ -32,14 +33,14 @@ export function serverDownMessage({ standalone = false, windows = false, host = 
 
 /** 이 화면의 앱 열쇠. 포트마다 따로인 저장소에 있어 같은 컴퓨터의 다른 포트로는 가지 않는다 (서버 appKey.ts) */
 const KEY_ITEM = 'rw-key'
-const pageKey = (): string | null => { try { return localStorage.getItem(KEY_ITEM) } catch { return null } }
+const pageKey = (): string => store.get(KEY_ITEM, '')
 
 /** 화면을 열 때 열쇠를 받아 둔다. false = 서버가 열쇠를 요구하는데 이 브라우저에는 없다 */
 export async function linkPage(): Promise<boolean> {
   const r = await req('/api/app-key/page', { method: 'POST' })
   if (r.status === 401) return false
   const body: unknown = r.ok ? await r.json().catch(() => null) : null
-  if (body && typeof body === 'object' && 'key' in body && typeof body.key === 'string') { try { localStorage.setItem(KEY_ITEM, body.key) } catch { /* 저장소를 막은 브라우저: 나눠 주는 동안에는 그대로 된다 */ } }
+  if (body && typeof body === 'object' && 'key' in body && typeof body.key === 'string') store.set(KEY_ITEM, body.key)
   return true
 }
 
@@ -58,7 +59,7 @@ export async function req(input: string, init?: RequestInit): Promise<Response> 
     // The server answers messages in the screen language
     const headers = new Headers(init?.headers)
     headers.set('x-rw-lang', lang)
-    const key = input.startsWith('/') ? pageKey() : null
+    const key = input.startsWith('/') ? pageKey() : ''
     if (key) headers.set('x-rw-key', key)
     return await fetch(input, { ...init, headers })
   } catch {

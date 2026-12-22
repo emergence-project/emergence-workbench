@@ -44,9 +44,9 @@ export const keyCookie = (port: number): string => `rw_k_${port}`
 /** 쿠키에 넣는 보기 값. 열쇠에서 뽑지만 거꾸로 열쇠를 알 수는 없다 */
 export const viewValue = (key: string): string => crypto.createHmac('sha256', key).update('view').digest('hex').slice(0, 48)
 
-/** 화면이 머리를 붙이지 못하고 브라우저가 바로 여는 주소: 그림 · PDF · 받기 · 구글 로그인. 보기 값만으로 GET한다. 새로 더할 때는 고치거나 비밀을 주는 주소가 아닌지 본다 */
+/** 화면이 머리를 붙이지 못하고 브라우저가 바로 여는 주소: 그림 · PDF · 받기(연구 저장소의 파일 · 원고 묶음도) · 구글이 돌려보내는 쪽(열쇠로 연 로그인의 state가 있어야 한다). 보기 값만으로 GET한다. 새로 더할 때는 고치거나 비밀을 주는 주소가 아닌지 본다 */
 const VIEW_PATHS = [
-  /^\/api\/(feedback\/picture|study\/asset|concepts\/asset|figures\/file|deadlines\.ics|google\/connect|google\/callback|papers\/peek\/pdf)$/,
+  /^\/api\/(feedback\/picture|study\/asset|concepts\/asset|figures\/file|deadlines\.ics|google\/callback|papers\/peek\/pdf)$/,
   /^\/api\/(agent-mockups\/[^/]+\/[^/]+|latex-templates\/[^/]+\/preview\.pdf|latex-setup\/download\/[^/]+|library\/notes\/[^/]+\/[^/]+\/pdf|network\/people\/[^/]+\/photo|papers\/[^/]+\/pdf)$/,
   /^\/api\/researches\/[^/]+\/(image|export|file\/raw|manuscript\/asset|manuscript\/pdf|materials\/[^/]+|outputs\/[^/]+\/file|topics\/[^/]+\/image)$/,
 ]
@@ -116,8 +116,8 @@ export function openTarget(to: unknown): string {
 /** 폰 · 다른 기기가 Tailscale로 연 주소인가. 쿠키를 고르는 데만 쓴다: 머리는 꾸밀 수 있어 믿을 근거가 아니다 */
 const viaTailnet = (host: string | undefined): boolean => /\.ts\.net(:\d+)?$/i.test(host ?? '')
 
-/** 열쇠를 이 포트의 브라우저 저장소에 넣고 화면으로 넘기는 쪽. 한 번 쓰는 번호나 열쇠를 가진 요청에만 준다 */
-const linkPage = (key: string, to: string): string => `<!doctype html><meta charset="utf-8"><title>Emergence Workbench</title><script>try{localStorage.setItem('rw-key',${JSON.stringify(key)})}catch{}location.replace(${JSON.stringify(to).replace(/</g, '\\u003c')})</script>`
+/** 열쇠를 이 포트의 브라우저 저장소에 넣고(꼴은 화면의 store.ts와 같게 JSON) 화면으로 넘기는 쪽. 한 번 쓰는 번호나 열쇠를 가진 요청에만 준다 */
+const linkPage = (key: string, to: string): string => `<!doctype html><meta charset="utf-8"><title>Emergence Workbench</title><script>try{localStorage.setItem('rw-key',JSON.stringify(${JSON.stringify(key)}))}catch{}location.replace(${JSON.stringify(to).replace(/</g, '\\u003c')})</script>`
 
 /** required: 열쇠 없는 요청을 막는가. keep: 다시 켜도 같은 열쇠라 쿠키를 오래 두는가 (저장소에서 돌리는 서버) */
 export interface KeyMode { required: boolean; keep: boolean }

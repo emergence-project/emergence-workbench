@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import net, { type AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -175,7 +176,7 @@ describe('저장소에서 돌리는 서버의 열쇠 (명세 58)', () => {
       const first = await app.inject({ method: 'GET', url: open })
       // 이 컴퓨터의 브라우저: 열쇠는 저장소에 넣는 쪽으로, 쿠키에는 보기 값만
       expect(first.statusCode).toBe(200)
-      expect(first.body).toContain(`localStorage.setItem('rw-key',"${KEY}")`)
+      expect(first.body).toContain(`localStorage.setItem('rw-key',JSON.stringify("${KEY}"))`)
       expect(String(first.headers['set-cookie'])).not.toContain(KEY)
       const cookie = String(first.headers['set-cookie']).split(';')[0]!
       expect((await app.inject({ method: 'GET', url: '/', headers: { cookie } })).statusCode).toBe(200)
@@ -187,5 +188,30 @@ describe('저장소에서 돌리는 서버의 열쇠 (명세 58)', () => {
       const second = (await app.inject({ method: 'POST', url: TICKET_PATH, headers: { 'x-rw-key': KEY } })).json().open
       expect((await app.inject({ method: 'GET', url: `${second}&to=${encodeURIComponent('/</script><b>')}` })).body.match(/<\/script>/g)).toHaveLength(1)
     } finally { await stop() }
+  })
+
+  it('주소를 다르게 적어 문을 지나지 못한다: 라우터는 /%61pi를 /api로, 통째로 적은 주소를 경로로 읽는다', async () => {
+    const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-key-'))
+    const app = buildApp({ configDir, key: KEY, port: PORT, keyMode: { required: true, keep: true } })
+    try {
+      const cookie = `${keyCookie(PORT)}=${viewValue(KEY)}`
+      for (const url of ['/%61pi/researches', '/a%70i/researches', '/%61pi', '/api/rese%61rches', '/%61pi/researches?x=1']) {
+        for (const method of ['GET', 'HEAD', 'POST'] as const) expect([url, method, (await app.inject({ method, url, headers: { cookie } })).statusCode]).toEqual([url, method, 400])
+      }
+      // 통째로 적은 주소와 # 뒤는 inject가 풀어 보내므로 소켓으로 보낸다
+      await app.listen({ port: 0, host: '127.0.0.1' })
+      const at = app.server.address() as AddressInfo
+      const raw = (url: string) => new Promise<string>((done, fail) => {
+        const c = net.connect(at.port, '127.0.0.1', () => c.write(`GET ${url} HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: ${cookie}\r\nConnection: close\r\n\r\n`))
+        let got = ''
+        c.on('data', (d) => { got += String(d) }).on('end', () => done(got)).on('error', fail)
+      })
+      for (const url of ['http://127.0.0.1/api/researches', '/api/papers/peek#/pdf', '/%61pi/researches']) expect([url, (await raw(url)).split('\r\n')[0]]).toEqual([url, expect.stringContaining('400')])
+      expect((await raw('/api/researches')).split('\r\n')[0]).toContain('401')
+      // 보통 주소는 그대로: 한글 · 빗금을 퍼센트로 적은 id
+      expect((await app.inject({ url: `/api/papers/${encodeURIComponent('가/나 다')}/pdf`, headers: { cookie } })).statusCode).not.toBe(400)
+      // 구글 로그인은 열쇠로만 시작한다
+      expect((await app.inject({ method: 'POST', url: '/api/google/connect', headers: { cookie }, payload: {} })).statusCode).toBe(401)
+    } finally { await app.close(); fs.rmSync(configDir, { recursive: true, force: true }) }
   })
 })

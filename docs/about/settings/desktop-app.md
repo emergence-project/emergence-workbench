@@ -19,8 +19,9 @@ code: [apps/server/src/appKey.ts]
 - 맥에 Rust가 있으면 설치가 이 앱을 크롬 대신 자기 창(Tauri)으로 만듭니다. 창만 닫히고 서버는 계속 돌며, 논문 · GitHub 같은 바깥 링크는 기본 브라우저로 엽니다.
 - 창 크기 · 자리와 마지막에 보던 화면을 기억하고, 메뉴에서 설정(⌘,) · 업데이트 확인 · 새로 고침(⌘R)을 고릅니다.
 - Rust가 없으면 크롬의 전용 창으로 엽니다.
-- **앱 열쇠**: 서버는 설정 폴더에 열쇠 하나를 만들어 두고, 화면을 연 브라우저 · 창 · 폰에 쿠키로 줍니다. 지금은 나눠 주기만 하고, 열쇠가 없는 요청도 받습니다. 앱 고치기 대화를 OS 격리에 넣을 때부터 열쇠가 있는 요청만 받습니다.
-  - 이어지지 않은 브라우저는 앱 아이콘이나 `pnpm app:open`으로, 폰은 [폰에서 보기](#/about/settings/phone)의 QR로 잇습니다. 주소에는 열쇠 대신 한 번만 쓰는 번호가 들어갑니다.
+- **앱 열쇠**: 서버는 설정 폴더에 열쇠 하나를 만들어 두고, 화면을 연 브라우저 · 창 · 폰에 줍니다. 지금은 나눠 주기만 하고, 열쇠가 없는 요청도 받습니다. 앱 고치기 대화를 OS 격리에 넣을 때부터 열쇠가 있는 요청만 받습니다.
+  - 이어지지 않은 브라우저는 앱 아이콘이나 `pnpm app:open`으로, 폰은 [폰에서 보기](#/about/settings/phone)의 QR로 잇습니다. QR과 `pnpm app:open`의 주소에는 열쇠 대신 한 번만 쓰는 번호가 들어갑니다. 크롬에 앱으로 설치한 창이 끊기면 `pnpm app:open:chrome`으로 잇습니다.
+  - 이 컴퓨터의 브라우저는 열쇠를 이 앱의 포트에만 묶인 저장소에 둡니다. 쿠키에는 화면과 그림 · PDF · 받기만 읽는 값을 둡니다. 받기에는 연결된 저장소의 파일과 원고 묶음도 듭니다. 쿠키는 같은 컴퓨터의 다른 포트에도 가기 때문입니다. 폰의 쿠키는 인증서가 있는 폰 주소에만 갑니다.
 ### 목적
 - 브라우저 탭으로 쓰면 앱이 다른 탭 사이에 묻히고, 탭을 닫으면 일하던 화면을 잃습니다.
 ### 의도
@@ -36,7 +37,7 @@ code: [apps/server/src/appKey.ts]
 ### 지킬 것
 - 창을 닫아도 서버는 계속 돕니다.
 - 바깥 링크는 기본 브라우저로 엽니다.
-- 열쇠를 요구할 때는 열쇠 없는 요청에 화면도 열쇠도 주지 않습니다.
+- 열쇠를 요구할 때는 열쇠도 읽는 값도 없는 요청에 화면을 주지 않고, 열쇠는 열쇠를 가진 요청에만 줍니다.
 ### 결정
 - **크롬 대신 자기 창(Tauri)으로 연다.** (2026-10-30)
   - 출처: #328
@@ -54,8 +55,9 @@ code: [apps/server/src/appKey.ts]
 - If the Mac has Rust, the install makes this app its own window (Tauri) instead of Chrome. Closing the window leaves the server running, and outside links such as papers and GitHub open in the default browser.
 - It remembers the window size and place and the last screen the user saw, and its menu has Settings (⌘,), Check for updates and Refresh (⌘R).
 - Without Rust it opens in a dedicated Chrome window.
-- **App key**: the server makes one key in its settings folder and gives it as a cookie to each browser, window and phone that opens a screen. For now it only hands the key out and still accepts requests without it. Once the app-fixing conversations run inside the OS sandbox, it accepts only requests that carry the key.
-  - A browser that is not linked yet is linked with the app icon or `pnpm app:open`, and a phone with the QR code in [On your phone](#/about/settings/phone). The address carries a one-time code instead of the key.
+- **App key**: the server makes one key in its settings folder and gives it to each browser, window and phone that opens a screen. For now it only hands the key out and still accepts requests without it. Once the app-fixing conversations run inside the OS sandbox, it accepts only requests that carry the key.
+  - A browser that is not linked yet is linked with the app icon or `pnpm app:open`, and a phone with the QR code in [On your phone](#/about/settings/phone). The QR code and the `pnpm app:open` address carry a one-time code instead of the key. If a window installed from Chrome loses the link, `pnpm app:open:chrome` restores it.
+  - A browser on this computer keeps the key in storage tied to this app's port. The cookie holds only a value that reads the screen, pictures, PDFs and downloads (downloads include files and manuscript bundles of connected repositories), because a cookie also goes to other ports on the same computer. The phone's cookie goes only to the phone address, which has a certificate.
 ### Purpose
 - As a browser tab the app gets lost among other tabs, and closing the tab loses the screen the user was working on.
 ### Intent
@@ -71,7 +73,7 @@ code: [apps/server/src/appKey.ts]
 ### Keep
 - Closing the window leaves the server running.
 - Outside links open in the default browser.
-- While the key is required, a request without it gets neither a screen nor the key.
+- While the key is required, a request with neither the key nor the read-only value gets no screen, and only a request that carries the key gets the key.
 ### Decisions
 - **The app opens in its own window (Tauri) instead of Chrome.** (2026-10-30)
   - Source: #328

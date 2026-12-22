@@ -81,12 +81,13 @@ export function registerGoogle(app: FastifyInstance, ctx: RouteContext, google: 
   /** 직접 만든 클라이언트를 지운다 (설치판의 공용 클라이언트로 돌아간다) */
   app.delete('/api/google/client', replies(C.GoogleStatus), async (): Promise<C.GoogleStatus> => google.removeClient())
 
-  /** 구글 로그인 화면으로 보낸다. 끝나면 /api/google/callback 으로 돌아온다 */
-  app.get<{ Querystring: { return?: string } }>('/api/google/connect', async (req, reply) => {
+  /** 구글 로그인 화면의 주소. 끝나면 /api/google/callback 으로 돌아온다. 화면이 열쇠를 실어 부르도록 GET 이동이 아니라 POST다 (appKey.ts) */
+  app.post('/api/google/connect', replies(C.GoogleConnect), async (req): Promise<C.GoogleConnect> => {
     const host = req.headers.host ?? ''
     if (!LOOPBACK.test(host)) throw new WorkbenchError(400, t('이 컴퓨터의 앱(127.0.0.1)에서만 구글에 연결할 수 있습니다.', 'You can connect to Google only from the app on this computer (127.0.0.1).'))
-    const ret = typeof req.query.return === 'string' && /^\/(?![/\\])/.test(req.query.return) ? req.query.return : '/#/settings'
-    return reply.redirect(google.authUrl(`http://${host}/api/google/callback`, ret))
+    const back = parseBody(C.GoogleConnectBody, req.body).return
+    const ret = back !== undefined && /^\/(?![/\\])/.test(back) ? back : '/#/settings'
+    return { url: google.authUrl(`http://${host}/api/google/callback`, ret) }
   })
 
   app.get<{ Querystring: { code?: string; state?: string; error?: string } }>('/api/google/callback', async (req, reply) => {
