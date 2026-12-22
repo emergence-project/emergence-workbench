@@ -12,6 +12,7 @@ import type { RunRecord } from '@rw/core/contract/tasks'
 import { isInside, writeAtomic } from './fsutil.js'
 import { t as tl } from './i18n.js'
 import { outputsRoot, OUTPUT_YAML, parseOutput } from './outputs.js'
+import { RUN_OVERFLOW_DIR } from './taskId.js'
 import { draftFormat2, taskOfChat } from './taskReport2.js'
 import { readTask, stamp, taskPath, TASKS_DIR } from './tasks.js'
 import { WorkbenchError, type Workbench } from './workbench.js'
@@ -21,8 +22,6 @@ type Rec = Record<string, unknown>
 const isRec = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.isArray(v)
 
 export const runsPath = (wb: Workbench, taskId: string) => path.join(wb.root, TASKS_DIR, `${taskId}.runs.jsonl`)
-/** 넘친 결과 · Lean 출력의 원문을 두는 곳 (저장소 기준) */
-export const RUN_OVERFLOW_DIR = 'data-space/task-runs'
 /** 환경에 적는 잠금 파일 (저장소 맨 위에 있는 것만) */
 const LOCK_FILES = ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'uv.lock', 'poetry.lock', 'requirements.txt', 'Pipfile.lock', 'environment.yml', 'Manifest.toml', 'Cargo.lock', 'lake-manifest.json', 'lean-toolchain']
 
