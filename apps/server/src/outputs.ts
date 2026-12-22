@@ -8,6 +8,7 @@ import YAML from 'yaml'
 import { localDate, stamp } from '@rw/core'
 import { OUTPUT_KINDS, OUTPUT_TEXT_EDIT, type OutputAddBody, type OutputTextBody, type OutputInbox, type OutputGroup, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
 import { hashOf, isInside, writeAtomic } from './fsutil.js'
+import { tracked } from './writeLog.js'
 import { outputUses, type OutputLibrary } from './outputUses.js'
 import { t } from './i18n.js'
 import type { Registry } from './registry.js'
@@ -156,7 +157,7 @@ export function takeUserEdit(dir: string, raw: RawOutput): boolean {
   const n = last.n + 1
   const copy = versionFile(dir, n, raw.name)
   fs.mkdirSync(path.dirname(copy), { recursive: true })
-  fs.copyFileSync(cur, copy)
+  tracked(copy, () => fs.copyFileSync(cur, copy))
   raw.versions.push({ n, at: stamp('t'), by: ME, size: size(cur) ?? 0, sha })
   if (raw.state === 'waiting') raw.state = 'checked'
   return true
@@ -406,7 +407,8 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
     // 지금 판의 사본이 없으면(10MB가 넘는 파일) 덮기 전에 사본 자리로 옮겨 둔다
     if (last && fs.existsSync(cur) && !fs.existsSync(versionFile(dir, last.n, name))) {
       fs.mkdirSync(path.dirname(versionFile(dir, last.n, name)), { recursive: true })
-      fs.renameSync(cur, versionFile(dir, last.n, name))
+      const kept = versionFile(dir, last.n, name)
+      tracked(kept, () => tracked(cur, () => fs.renameSync(cur, kept)))
     }
   } else {
     id = newId(wb, name)
@@ -419,13 +421,13 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
   const tmpDest = path.join(dir, `.${name}.incoming`)
   if (move) moveFile(real, tmpDest)
   else fs.copyFileSync(real, tmpDest)
-  fs.renameSync(tmpDest, dest)
+  tracked(dest, () => fs.renameSync(tmpDest, dest))
   const n = (raw.versions.at(-1)?.n ?? 0) + 1
   const sha = bytes <= BIG ? shaOf(dest) ?? undefined : undefined
   if (sha) {
     const copy = versionFile(dir, n, name)
     fs.mkdirSync(path.dirname(copy), { recursive: true })
-    fs.copyFileSync(dest, copy)
+    tracked(copy, () => fs.copyFileSync(dest, copy))
   }
   raw.versions.push({ n, at, by, size: bytes, ...(body.chatTitle?.trim() && { title: body.chatTitle.trim() }), ...(actor !== ME && actor !== 'user' && { agent: actor }), ...(body.note?.trim() && { note: body.note.trim() }), ...(sha && { sha }) })
   if (body.description?.trim()) raw.description = body.description.trim()

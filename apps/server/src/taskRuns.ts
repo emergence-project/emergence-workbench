@@ -10,6 +10,7 @@ import type { z } from 'zod'
 import * as C from '@rw/core/contract/tasks'
 import type { RunRecord } from '@rw/core/contract/tasks'
 import { isInside, writeAtomic } from './fsutil.js'
+import { tracked } from './writeLog.js'
 import { t as tl } from './i18n.js'
 import { outputsRoot, OUTPUT_YAML, parseOutput } from './outputs.js'
 import { RUN_OVERFLOW_DIR } from './taskId.js'
@@ -185,6 +186,6 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
   plainFile(file)
   let prefix = ''
   try { const old = fs.readFileSync(file, 'utf8'); if (old && !old.endsWith('\n')) prefix = '\n' } catch { /* 새 파일 */ }
-  fs.appendFileSync(file, `${prefix}${JSON.stringify({ ...record, fingerprint: textSha(fingerprint(body)) })}\n`)
+  tracked(file, () => fs.appendFileSync(file, `${prefix}${JSON.stringify({ ...record, fingerprint: textSha(fingerprint(body)) })}\n`))
   return { taskId, runId }
 }

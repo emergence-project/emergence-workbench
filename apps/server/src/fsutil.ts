@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { tracked } from './writeLog.js'
 
 /** path.relative·normalize가 준 상대 경로가 기준 폴더 밖인지. `..notes` 같은 이름은 안이다 */
 export const isOutside = (rel: string): boolean => rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)
@@ -38,7 +39,7 @@ export function writeAtomic(file: string, content: string | Uint8Array, opts: { 
   try {
     if (typeof content === 'string') fs.writeFileSync(tmp, content, { encoding: 'utf8', mode: opts.mode })
     else fs.writeFileSync(tmp, content, { mode: opts.mode })
-    fs.renameSync(tmp, file)
+    tracked(file, () => fs.renameSync(tmp, file))
   } catch (e) {
     // 디스크가 찼거나 권한이 없어 실패하면 임시 파일을 남기지 않는다 (원래 파일은 그대로다)
     fs.rmSync(tmp, { force: true })
