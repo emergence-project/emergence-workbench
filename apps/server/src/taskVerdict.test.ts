@@ -275,6 +275,26 @@ describe('C5 · 열 때의 비교', () => {
     await ok(judge(id))
     expect((await mark1(id)).result).toBe('match')
   })
+  it('정정은 시각이 아니라 판정 때 알던 정정인지로 가린다: 같은 분 · 시계가 다른 기기', async () => {
+    const id = await withRun({}); const runs = at(`workbench/tasks/${id}.runs.jsonl`)
+    await run(id, { supersedes: 'R1' })
+    // 정정을 보고 같은 분에 승인했다: 바뀐 것이 없다
+    await ok(judge(id)); expect((await mark1(id)).result).toBe('match')
+    // 시계가 늦은 기기(시간대가 다른 기기)에서 온 정정: 시각은 판정보다 앞서지만 사용자는 본 적이 없다
+    const { seen } = await mark1(id)
+    await run(id, { supersedes: 'R1' })
+    fs.writeFileSync(runs, fs.readFileSync(runs, 'utf8').split('\n').map((l) => (l.includes('"id":"R3"') ? l.replace(/"at":"[^"]*"/, '"at":"2020-01-01 00:00"') : l)).join('\n'))
+    expect(notes(await mark1(id))).toEqual([['changed', 'superseded', '실행 R1이 정정됨']])
+    expect((await send('POST', `/tasks/${id}/claims/C-01/verdict`, { verdict: 'approve', seen })).statusCode).toBe(409)
+    await ok(judge(id)); expect((await mark1(id)).result).toBe('match')
+  })
+  it('알던 정정을 적지 않은 옛 지문은 예전처럼 시각으로 가린다', async () => {
+    const id = await withRun({}); await run(id, { supersedes: 'R1' }); await ok(judge(id))
+    const fm = front(id); const mark = fm.claims![0]!.mark as Record<string, unknown>; delete mark.more
+    const write = (when: string) => { mark.at = when; fs.writeFileSync(file(id), `---\n${YAML.stringify(fm)}---\n${text(id).split('---\n').slice(2).join('---\n')}`) }
+    write('2099-01-01 00:00'); expect((await mark1(id)).result).toBe('match')
+    write('2020-01-01 00:00'); expect(notes(await mark1(id))).toEqual([['changed', 'superseded', '실행 R1이 정정됨']])
+  })
   it('계산 근거의 글과 문헌의 확인 수준이 승인 뒤 바뀌거나 더해지거나 없어지면 재확인이다', async () => {
     const cases = [
       [{ kind: 'run', ref: 'R1', note: '2σ 안에서 일치' }, { kind: 'run', ref: 'R1', note: '일치하지 않음' }, '근거 R1의 글이 바뀜'],

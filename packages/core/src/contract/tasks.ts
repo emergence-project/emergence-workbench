@@ -58,9 +58,9 @@ export const ClaimHistory = z.object({
   verdict: z.enum(VERDICTS), reason: z.string().optional(), at: z.string(), sentAt: z.string().optional(), endedAt: z.string(), by: z.enum(HISTORY_BY),
 }).strict()
 /** 지문 항목의 종류 (명세 102 절 6): 주장의 칸 넷 · 실행 기록 한 줄 · 파일 · 문헌의 서지 칸 · 기록 본문 · 근거의 note */
-export const MARK_KINDS = ['statement', 'condition', 'question', 'negative', 'run', 'file', 'lit', 'record', 'note', 'evidence-note', 'level'] as const
-/** mark의 items가 아니라 more에 적는 종류 (2026-12-22~): 실행 · 기록 근거의 글 · 문헌의 확인 수준. 옛 판은 items의 모르는 항목을 바뀜으로 보므로 따로 둔다 */
-export const MARK_MORE_KINDS: readonly (typeof MARK_KINDS)[number][] = ['evidence-note', 'level']
+export const MARK_KINDS = ['statement', 'condition', 'question', 'negative', 'run', 'file', 'lit', 'record', 'note', 'evidence-note', 'level', 'correction'] as const
+/** mark의 items가 아니라 more에 적는 종류 (2026-12-22~): 실행 · 기록 근거의 글 · 문헌의 확인 수준 · 판정 때 알던 정정(ref = 정정한 실행 id). 옛 판은 items의 모르는 항목을 바뀜으로 보므로 따로 둔다 */
+export const MARK_MORE_KINDS: readonly (typeof MARK_KINDS)[number][] = ['evidence-note', 'level', 'correction']
 /** 판정 때 지문을 적지 못한 까닭: 파일이 300개를 넘는 폴더 · 읽지 못함 */
 export const MARK_SKIPS = ['too-many', 'no-access'] as const
 /** 판 1의 지문 항목. hash는 전체 SHA-256, git = 판정 때 git이 추적했는가(file만) */
