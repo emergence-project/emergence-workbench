@@ -108,8 +108,10 @@ function editClaim(doc: YAML.Document, id: string, change: (claim: Rec) => void)
   change(claim)
   const node = doc.createNode(claim)
   // 지문 항목은 한 줄에 하나
-  const items = YAML.isMap(node) ? node.getIn(['mark', 'items'], true) : undefined
-  if (YAML.isSeq(items)) for (const it of items.items) if (YAML.isMap(it)) it.flow = true
+  for (const key of ['items', 'more']) {
+    const items = YAML.isMap(node) ? node.getIn(['mark', key], true) : undefined
+    if (YAML.isSeq(items)) for (const it of items.items) if (YAML.isMap(it)) it.flow = true
+  }
   doc.setIn(['claims', i], node)
 }
 

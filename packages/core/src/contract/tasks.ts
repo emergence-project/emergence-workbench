@@ -58,7 +58,9 @@ export const ClaimHistory = z.object({
   verdict: z.enum(VERDICTS), reason: z.string().optional(), at: z.string(), sentAt: z.string().optional(), endedAt: z.string(), by: z.enum(HISTORY_BY),
 }).strict()
 /** 지문 항목의 종류 (명세 102 절 6): 주장의 칸 넷 · 실행 기록 한 줄 · 파일 · 문헌의 서지 칸 · 기록 본문 · 근거의 note */
-export const MARK_KINDS = ['statement', 'condition', 'question', 'negative', 'run', 'file', 'lit', 'record', 'note'] as const
+export const MARK_KINDS = ['statement', 'condition', 'question', 'negative', 'run', 'file', 'lit', 'record', 'note', 'evidence-note', 'level'] as const
+/** mark의 items가 아니라 more에 적는 종류 (2026-12-22~): 실행 · 기록 근거의 글 · 문헌의 확인 수준. 옛 판은 items의 모르는 항목을 바뀜으로 보므로 따로 둔다 */
+export const MARK_MORE_KINDS: readonly (typeof MARK_KINDS)[number][] = ['evidence-note', 'level']
 /** 판정 때 지문을 적지 못한 까닭: 파일이 300개를 넘는 폴더 · 읽지 못함 */
 export const MARK_SKIPS = ['too-many', 'no-access'] as const
 /** 판 1의 지문 항목. hash는 전체 SHA-256, git = 판정 때 git이 추적했는가(file만) */
@@ -67,7 +69,11 @@ export const MarkItem = z.object({
   hash: z.string().regex(/^[0-9a-f]{64}$/).optional(), git: z.boolean().optional(), skip: z.enum(MARK_SKIPS).optional(),
 }).refine((i) => (i.hash === undefined) !== (i.skip === undefined), { message: 'hash or skip' })
 /** 판정 때의 지문 (명세 102 절 6). 적고 견주는 것은 taskMarks.ts다. 모르는 version도 읽을 수 있게 항목의 모양은 여기서 보지 않는다 */
-export const ClaimMark = z.object({ version: z.number(), at: z.string().optional(), items: z.array(z.record(z.string(), z.unknown())) }).strict()
+export const ClaimMark = z.object({
+  version: z.number(), at: z.string().optional(), items: z.array(z.record(z.string(), z.unknown())),
+  /** 판 1에 더한 항목 (2026-12-22~, 항목의 모양은 items와 같다). 없으면 그 전의 지문이라 그 종류는 견주지 못한다. 옛 판의 앱은 이 칸을 읽지 않는다 */
+  more: z.array(z.record(z.string(), z.unknown())).optional(),
+}).strict()
 export const Claim = z.object({
   id: z.string().regex(CLAIM_ID),
   statement: z.string(),

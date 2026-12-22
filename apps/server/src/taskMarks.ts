@@ -69,6 +69,25 @@ function finders(wb: Workbench, taskId: string, library: string | undefined) {
   return { runs, records, bib, original }
 }
 
+const isMore = (kind: MarkItem['kind']) => C.MARK_MORE_KINDS.includes(kind)
+/** more에 적는 항목의 이름. 근거가 빠진 뒤에도 같은 이름을 보인다 */
+const moreName = (kind: MarkItem['kind'], ref = '') => (kind === 'level' ? tl(`문헌 ${ref}의 확인 수준`, `How far reference ${ref} was read`) : tl(`근거 ${ref}의 글`, `Note of evidence ${ref}`))
+/** 근거의 글과 확인 수준 (비어 있지 않은 것만). 차례가 아니라 가리키는 id로 묶어, 근거의 차례만 바뀐 것을 바뀜으로 세지 않는다. 문헌과 추론의 글은 items의 note가 본다 */
+function moreParts(claim: Claim): Part[] {
+  const found = new Map<string, { kind: 'evidence-note' | 'level'; ref: string; values: string[] }>()
+  const add = (kind: 'evidence-note' | 'level', ref: string, value: string | undefined) => {
+    if (!value?.trim()) return
+    const key = `${kind}\0${ref}`
+    found.set(key, { kind, ref, values: [...(found.get(key)?.values ?? []), value] })
+  }
+  for (const e of claim.evidence) {
+    const ref = e.ref?.trim()
+    if (!ref || e.kind === 'reason') continue
+    if (e.kind === 'lit') add('level', ref, e.level); else add('evidence-note', ref, e.note)
+  }
+  return [...found.values()].map(({ kind, ref, values }) => ({ kind, ref, name: moreName(kind, ref), hash: sha(values.length === 1 ? values[0] : [...values].sort()) }))
+}
+
 const litHash = (e: { key: string; doi?: string | undefined; eprint?: string | undefined } | undefined) => sha(['lit', e?.key ?? null, e?.doi ?? null, e?.eprint ?? null])
 
 /** 주장 하나의 항목들 (파일은 아직 해시하지 않는다) */
@@ -129,6 +148,7 @@ function planOne(wb: Workbench, claim: Claim, find: ReturnType<typeof finders>):
       parts.push(bodies ? { kind: 'record', ref, name, hash: sha(bodies.length === 1 ? bodies[0] : [...bodies].sort()) } : { kind: 'record', ref, name, why: 'not-found' })
     } catch { parts.push({ kind: 'record', ref, name, why: 'no-access' }) }
   })
+  parts.push(...moreParts(claim))
   const seen = new Set<string>()
   return { id: claim.id, parts: parts.filter((p) => !seen.has(keyOf(p)) && !!seen.add(keyOf(p))), superseded }
 }
@@ -194,12 +214,13 @@ export const filePaths = (print: ClaimPrint): string[] => print.parts.flatMap((p
 
 /** 판정과 함께 적을 mark. 지문을 내지 못한 항목은 hash 없이 skip으로 남긴다 */
 export function markOf(print: ClaimPrint, tracked: ReadonlySet<string>, at: string): ClaimMark {
-  const items = print.parts.map((p): MarkItem => ({
+  const items = print.parts.map((p): MarkItem => C.MarkItem.parse({
     kind: p.kind, ...(p.ref !== undefined ? { ref: p.ref } : {}), ...(p.path !== undefined ? { path: p.path } : {}),
     ...(p.hash ? { hash: p.hash } : { skip: p.why === 'too-many' ? 'too-many' : 'no-access' }),
     ...(p.kind === 'file' ? { git: p.path !== undefined && tracked.has(p.path) } : {}),
   }))
-  return { version: MARK_VERSION, at, items: items.map((i) => C.MarkItem.parse(i)) }
+  // 판은 1 그대로다: 옛 판의 앱도 items를 견준다. 옛 판이 모르는 종류만 more에 둔다 (비어도 적는다: 칸이 있다는 것이 「그때 보았다」는 표시다)
+  return { version: MARK_VERSION, at, items: items.filter((i) => !isMore(i.kind)), more: items.filter((i) => isMore(i.kind)) }
 }
 
 const unableText = (why: 'absent' | 'no-mark' | 'no-access' | 'too-many' | 'not-found', name: string): string => ({
@@ -217,7 +238,7 @@ const changedText = (why: 'edited' | 'superseded' | 'gone' | 'added' | 'removed'
 /** 저장된 항목 이름: 지금 주장에 없는 항목도 이름을 보인다 */
 const nameOf = (i: MarkItem): string => (i.kind === 'file' ? (i.ref ? tl(`작업물 ${i.ref}`, `Output ${i.ref}`) : path.posix.basename(i.path ?? ''))
   : i.kind === 'run' ? tl(`실행 ${i.ref}`, `Run ${i.ref}`) : i.kind === 'lit' ? tl(`문헌 ${i.ref}`, `Reference ${i.ref}`)
-  : i.kind === 'record' ? tl(`기록 ${i.ref}`, `Record ${i.ref}`) : tl(`근거 ${i.ref}의 글`, `Note of evidence ${i.ref}`))
+  : isMore(i.kind) ? moreName(i.kind, i.ref) : i.kind === 'record' ? tl(`기록 ${i.ref}`, `Record ${i.ref}`) : tl(`근거 ${i.ref}의 글`, `Note of evidence ${i.ref}`))
 
 /** 승인한 주장의 지문을 지금과 견준다. 그 밖의 주장은 지금 지문만 돌려준다 (의견을 보냄 · 멈춤 · 폐기는 바뀌어도 표시하지 않는다) */
 export function compareMark(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
@@ -231,7 +252,7 @@ export function compareMark(wb: Workbench, claim: Claim, print: ClaimPrint): Cla
   const whole = (text: string): ClaimMarks => ({ id: claim.id, seen: print.seen, result: 'unable', text, items: plain() })
   const mark = claim.mark
   if (!mark) return whole(tl('비교 못 함 · 판정 때 지문 없음', 'Cannot compare · no fingerprint at the verdict'))
-  const parsed = mark.version === MARK_VERSION ? C.MarkItem.array().safeParse(mark.items) : undefined
+  const parsed = mark.version === MARK_VERSION ? C.MarkItem.array().safeParse([...mark.items, ...(mark.more ?? [])]) : undefined
   if (!parsed?.success) return whole(tl('비교 못 함 · 이 앱이 모르는 지문의 판', 'Cannot compare · this app does not know the fingerprint version'))
 
   const now = new Map(print.parts.map((p) => [keyOf(p), p]))
@@ -249,7 +270,7 @@ export function compareMark(wb: Workbench, claim: Claim, print: ClaimPrint): Cla
         const abs = path.resolve(wb.repo, i.path)
         if (isInside(wb.repo, abs) && !fs.existsSync(abs)) return missing()
       }
-      return changed('removed')
+      return changed(isMore(i.kind) ? 'gone' : 'removed')
     }
     if (i.skip) return cur.why === 'missing' ? unable('absent') : i.skip === 'too-many' ? unable('too-many') : cur.why ? unable(cur.why) : unable('no-mark')
     if (i.kind === 'lit') {
@@ -263,7 +284,11 @@ export function compareMark(wb: Workbench, claim: Claim, print: ClaimPrint): Cla
     return i.hash === cur.hash ? { ...row, now: 'match' } : changed('edited')
   })
   const had = new Set(parsed.data.map(keyOf))
-  for (const p of print.parts) if (!had.has(keyOf(p)) && !p.extra) items.push({ ...base(p, p.name, p.hash), now: 'changed', why: 'added', text: changedText('added', p.name) })
+  for (const p of print.parts) if (!had.has(keyOf(p)) && !p.extra) {
+    // more가 없는 옛 지문: 판정 때 이 글을 적어 두지 않았으니 바뀌었는지 모른다
+    if (isMore(p.kind) && !mark.more) items.push({ ...base(p, p.name, p.hash), now: 'unable', why: 'no-mark', text: unableText('no-mark', p.name) })
+    else items.push({ ...base(p, p.name, p.hash), now: 'changed', why: 'added', text: changedText('added', p.name) })
+  }
   const result = items.some((i) => i.now === 'changed') ? 'changed' : items.some((i) => i.now === 'unable') ? 'unable' : 'match'
   return { id: claim.id, seen: print.seen, result, items }
 }

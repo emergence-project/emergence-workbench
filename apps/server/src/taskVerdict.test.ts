@@ -275,6 +275,38 @@ describe('C5 · 열 때의 비교', () => {
     await ok(judge(id))
     expect((await mark1(id)).result).toBe('match')
   })
+  it('계산 근거의 글과 문헌의 확인 수준이 승인 뒤 바뀌거나 더해지거나 없어지면 재확인이다', async () => {
+    const cases = [
+      [{ kind: 'run', ref: 'R1', note: '2σ 안에서 일치' }, { kind: 'run', ref: 'R1', note: '일치하지 않음' }, '근거 R1의 글이 바뀜'],
+      [{ kind: 'run', ref: 'R1', note: '2σ 안에서 일치' }, { kind: 'run', ref: 'R1' }, '근거 R1의 글이 없어짐'],
+      [{ kind: 'run', ref: 'R1' }, { kind: 'run', ref: 'R1', note: '새 글' }, '근거 R1의 글이 더해짐'],
+      [{ kind: 'user', ref: 'c-1', note: '가' }, { kind: 'user', ref: 'c-1', note: '나' }, '근거 c-1의 글이 바뀜'],
+      [{ kind: 'lit', ref: 'known2020', level: 'full' }, { kind: 'lit', ref: 'known2020', level: 'abstract' }, '문헌 known2020의 확인 수준이 바뀜'],
+    ] as const
+    put('workbench/comments/project.md', '# 기록: 프로젝트\n\n## c-1 · 메모 · 전체\n\n말\n')
+    for (const [before, after, why] of cases) {
+      const id = await make(); await run(id); await update(id, { evidence: [before] }); await ok(judge(id))
+      const { seen } = await mark1(id)
+      expect((await mark1(id)).result, why).toBe('match')
+      await update(id, { evidence: [after] })
+      expect(notes(await mark1(id))).toEqual([['changed', expect.any(String), why]])
+      expect(await top(id)).toEqual([true, []])
+      // 읽은 뒤 바뀐 것이라 앞서 본 지문으로는 판정하지 못한다
+      expect((await send('POST', `/tasks/${id}/claims/C-01/verdict`, { verdict: 'approve', seen })).statusCode).toBe(409)
+      await ok(judge(id)); expect((await mark1(id)).result).toBe('match')
+    }
+  })
+  it('이 칸이 생기기 전의 지문은 바뀜이 아니라 비교 못 함이고, 견줄 글이 없으면 그대로 일치다', async () => {
+    const old = (id: string) => { const fm = front(id); for (const c of fm.claims!) delete (c.mark as Record<string, unknown>).more; fs.writeFileSync(file(id), `---\n${YAML.stringify(fm)}---\n${text(id).split('---\n').slice(2).join('---\n')}`) }
+    const id = await make([{ kind: 'lit', ref: 'known2020', level: 'full' }]); await run(id)
+    await update(id, { evidence: [{ kind: 'lit', ref: 'known2020', level: 'full' }, { kind: 'run', ref: 'R1', note: '글' }] })
+    await ok(judge(id)); expect((front(id).claims![0]!.mark as { more: unknown[] }).more).toHaveLength(2)
+    old(id)
+    expect(notes(await mark1(id)).map((n) => n.slice(0, 2))).toEqual([['unable', 'no-mark'], ['unable', 'no-mark']])
+    expect(await top(id)).toEqual([false, ['mark-unable']])
+    const plain = await approved({}); old(plain)
+    expect((await mark1(plain)).result).toBe('match')
+  })
   it('멈춤 · 폐기 · 의견을 보낸 주장은 근거가 바뀌어도 견주지 않고, 닫은 작업은 주의 태그로만 보인다', async () => {
     const id = await approved({ out: ['results/tracked.csv'] })
     for (const v of ['pause', 'discard', 'send-back']) {

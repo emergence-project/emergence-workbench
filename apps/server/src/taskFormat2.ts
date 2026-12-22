@@ -91,7 +91,7 @@ export function readSections(body: string): { sections?: TaskSections; error?: s
 /** level(확인 수준)은 문헌 근거에만, 아는 값만. 모르는 값을 버리고 읽으면 뒤 판이 더한 수준을 「수준 없음」으로 보이게 된다 */
 const evidenceOk = (v: unknown) => isRec(v) && oneOf(v.kind, EVIDENCE_KINDS) && optText(v, 'ref') && optText(v, 'note') && (v.level === undefined || (v.kind === 'lit' && oneOf(v.level, EVIDENCE_LEVELS)))
 const historyOk = (v: unknown) => isRec(v) && oneOf(v.verdict, VERDICTS) && optText(v, 'reason') && isText(v.at) && optText(v, 'sent-at') && isText(v['ended-at']) && oneOf(v.by, HISTORY_BY)
-const markOk = (v: unknown) => isRec(v) && typeof v.version === 'number' && optText(v, 'at') && Array.isArray(v.items) && v.items.every(isRec)
+const markOk = (v: unknown) => isRec(v) && typeof v.version === 'number' && optText(v, 'at') && Array.isArray(v.items) && v.items.every(isRec) && (v.more === undefined || (Array.isArray(v.more) && v.more.every(isRec)))
 const fromOk = (v: unknown) => isRec(v) && isText(v.chat) && (v.turn === undefined || (Number.isInteger(v.turn) && Number(v.turn) >= 0))
 
 /** 주장 하나의 모양이 틀린 까닭 (맞으면 null) */
@@ -106,7 +106,7 @@ function claimProblem(v: unknown): string | null {
   if (v.negative !== undefined && typeof v.negative !== 'boolean') return tl(`${where}: negative는 true · false입니다.`, `${where}: negative is true or false.`)
   if (v.verdict !== undefined && v.verdict !== null && !oneOf(v.verdict, VERDICTS)) return tl(`${where}: verdict는 ${VERDICTS.join(' · ')} 중 하나입니다.`, `${where}: verdict is one of ${VERDICTS.join(' · ')}.`)
   if (v.from !== undefined && !fromOk(v.from)) return tl(`${where}: from은 { chat, turn }입니다.`, `${where}: from is { chat, turn }.`)
-  if (v.mark !== undefined && !markOk(v.mark)) return tl(`${where}: mark는 { version, at, items[] }입니다.`, `${where}: mark is { version, at, items[] }.`)
+  if (v.mark !== undefined && !markOk(v.mark)) return tl(`${where}: mark는 { version, at, items[], more[] }입니다.`, `${where}: mark is { version, at, items[], more[] }.`)
   if (v.history !== undefined && (!Array.isArray(v.history) || !v.history.every(historyOk))) return tl(`${where}: history는 { verdict, reason, at, sent-at, ended-at, by } 목록입니다.`, `${where}: history is a list of { verdict, reason, at, sent-at, ended-at, by }.`)
   return null
 }
@@ -199,7 +199,7 @@ const claimOf = (v: Rec): Claim => C.Claim.parse(prune({
   reason: str(v.reason),
   judgedAt: str(v['judged-at']),
   sentAt: str(v['sent-at']),
-  mark: isRec(v.mark) ? { version: v.mark.version, at: str(v.mark.at), items: v.mark.items } : undefined,
+  mark: isRec(v.mark) ? { version: v.mark.version, at: str(v.mark.at), items: v.mark.items, more: v.mark.more } : undefined,
   history: recs(v.history).map((h) => ({ verdict: h.verdict, reason: str(h.reason), at: str(h.at), sentAt: str(h['sent-at']), endedAt: str(h['ended-at']), by: h.by })),
   replacedBy: str(v['replaced-by']),
 }))
