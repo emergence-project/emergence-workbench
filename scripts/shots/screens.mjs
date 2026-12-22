@@ -329,7 +329,7 @@ export const DEFAULT_SCREENS = [
   // 그다음 「수정」 탭에서 개요 절의 첫 문단을 고른 모습. 사이드바와 탭이 기억되므로 소개 화면 맨 끝
   // 11/20: 카드의 「고칠 점」을 눌러 카드 바로 아래에 고칠 점 칸을 펼친 모습 (요약 줄의 💬는 커밋 본문이 있어야 보여, 얕게 받는 CI에는 없다).
   // 카드는 「전후 보기 ›」로 편다 (12/1 이력 카드. 그 전에는 날짜 글자를 눌렀다: CI에는 제목이 없어 카드 가운데가 「맞아요」라 절 전체가 확인함이 되었다)
-  ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '+이력 보기', '[data-ui="이력 표"] [data-ui="전후 보기"]', '[data-ui="이력 표"] [data-ui="고칠 점"]']],
+  ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '+버전 기록', '[data-ui="이력 표"] [data-ui="전후 보기"]', '[data-ui="이력 표"] [data-ui="고칠 점"]']],
   ['about-fix', '#/about', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
   ['settings', '#/settings', '설정'],
   // 설정 › 화면 › 부품 모양 (12/5): 다섯 줄과 견본
@@ -533,8 +533,10 @@ export const DEFAULT_SCREENS = [
   ['task-report-changed', '#/r/{rid}/k/2026-10-07-five-color-check', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   // 그림 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 프로젝트 그림의 마지막 커밋(쓴 날짜 · 누가)이 보인다
   ['figure-info-changed', '#/figures/open/{rid}%2Fwheel.svg', '그림 정보'],
+  // 그 정리 하나의 버전 기록: 오른쪽 정보 칸에 이 블록을 고친 커밋만, 고른 커밋이 바꾼 글은 본문에
+  ['note-blocks-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="이력 본문"] .nh-ins', ['[data-n="1"] [data-ui="블록 메뉴"]', '[data-ui="블록 버전 기록"]', '[data-ui="이력 커밋"]']],
   // 노트 이력 (12/1 이력 카드): 정보 칸의 시계를 켜고 둘째 커밋(나와 에이전트가 두 절을 고침)을 고른 모습. 예제 노트를 이때 세 번 고쳐 커밋한다(changes.mjs)
-  ['note-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 이력"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]', '+정보 칸 더 보기', '+이력 보기', '[data-ui="노트 이력"] [data-ui="이력 커밋"] >> nth=1']],
+  ['note-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 이력"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]', '+정보 칸 더 보기', '+버전 기록', '[data-ui="노트 이력"] [data-ui="이력 커밋"] >> nth=1']],
   // 작업 문서 (명세 107): 형식 2 쓰기를 켠 예제의 작업들. 시안이 견주는 여덟 상태와 옛 형식의 읽기 화면, 정보 칸 · 맡은 대화 칸.
   // 스위치를 켜면 옛 형식 작업 화면이 바뀌므로 맨 끝에 둔다 (task-docs.mjs). 앞의 정보 칸은 끄고 시작한다
   ['task-doc-judge', '#/r/{rid}/k/{doc:judge}', '주장 카드'],
@@ -552,6 +554,10 @@ export const DEFAULT_SCREENS = [
   // 「작업 추가」 창 (명세 108 C5): 다섯 칸과 아래 줄의 고르기
   ['task-doc-add', '#/r/{rid}/tasks', '[role="dialog"]', '작업 추가'],
   ['task-doc-agent', '#/r/{rid}/k/{doc:judge}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
+  // 기계 검증의 모아 보는 화면 (명세 123, 시안-16): 할 일만 · 모두 · 맞는 것 없음. 노트와 작업을 넣고 확장을 켜므로 맨 끝 (verification.mjs)
+  ['verification-todo', '#/r/{rid}/verification', '블록 줄'],
+  ['verification-all', '#/r/{rid}/verification', '블록 줄', '[data-ui="상태 고르기"]=all'],
+  ['verification-empty', '#/r/{rid}/verification', '블록 없음', '[data-ui="종류 고르기"]=definition'],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패

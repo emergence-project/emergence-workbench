@@ -1,7 +1,7 @@
 // 명세 70 정보 패널: 정보 칸의 보기 셋과 「인용한 논문」 목록의 겉모양
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-// 이력 보기 상태는 이 시험에서 늘 꺼 둔다 (서버 그리기에는 그 저장소의 서버 값이 없다)
+// 버전 기록 상태는 이 시험에서 늘 꺼 둔다 (서버 그리기에는 그 저장소의 서버 값이 없다)
 vi.mock('./NoteHistory', () => ({ useNoteHistory: () => ({ on: false, picked: [] }), setNoteHistory: () => {} }))
 import { InfoViewTabs, InfoViews, LinkGroup } from './InfoViews'
 import { NoteCites, citeLines, watchCites, followCites, type CiteItem, type CiteWatch } from './NoteCites'
@@ -90,7 +90,7 @@ describe('지금 보이는 인용 (파란 점)', () => {
     followCites(w, body, start)
     followCites(w, body, start)
     expect(log).toEqual(['start body'])
-    // 이력 보기에서 돌아와 새 칸이 생기면 옛 칸을 그만두고 새 칸을
+    // 버전 기록에서 돌아와 새 칸이 생기면 옛 칸을 그만두고 새 칸을
     const next = { id: 'next' } as unknown as Element
     followCites(w, next, start)
     expect(log).toEqual(['start body', 'stop body', 'start next'])

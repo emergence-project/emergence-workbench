@@ -78,6 +78,8 @@ export const ClaimMark = z.object({
 export const Claim = z.object({
   id: z.string().regex(CLAIM_ID),
   statement: z.string(),
+  /** 이 주장이 확인하는 노트 블록의 이름표 (명세 123 기계 검증) */
+  block: z.string().regex(/^[a-z0-9]{5}$/).optional(),
   evidence: z.array(ClaimEvidence),
   condition: z.string().optional(),
   /** 「안 됨」(부정 결과) 표시 하나. 「없다」 주장은 칸이 없다 */

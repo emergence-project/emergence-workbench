@@ -1046,7 +1046,7 @@ try {
     assert.equal(await basket.locator('b').first().innerText(), '담은 곳 1', 'The collected spot was lost when the page changed')
     assert.equal(await page.locator('[data-ui="바라는 점"]').inputValue(), '표에 줄 하나 추가', 'The wish was lost when the page changed')
     // 다른 보기(이력)에 다녀와도
-    await tabs.getByRole('button', { name: /^이력/ }).click()
+    await tabs.getByRole('button', { name: /^버전 기록/ }).click()
     await openAboutFix(tabs)
     assert.equal(await basket.locator('b').first().innerText(), '담은 곳 1', 'The collected spot was lost when the tab changed')
     assert.equal(await basket.locator('li').count(), 1)

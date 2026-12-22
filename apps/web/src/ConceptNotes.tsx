@@ -37,7 +37,7 @@ import { NoteMarkdown } from './NoteMarkdown'
 import { NoteTitleInput } from './NoteToolbar'
 import { reloadMenuItem, useDocTools } from './docTools'
 import { ReviewMark } from './noteInfoParts'
-import { NoteHistoryBody, pickedFor, useNoteHistory } from './NoteHistory'
+import { NoteHistoryBody, openBlockHistory, pickedFor, useNoteHistory } from './NoteHistory'
 import { dropNoteTitle } from './noteNumbers'
 import { TextButton } from './parts/Button'
 import { ConceptTitle, afterConceptRename } from './ConceptTitle'
@@ -261,7 +261,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   // 수정 검토 칸이 볼 문서 (12/1): 고른 칸에 보이는 노트만 알린다 (목차와 같게)
   const reviewDoc = useMemo(() => (tocOwner ? { scope: LIBRARY_SCOPE, concept: id } : null), [tocOwner, id])
   useReviewTargetOwner(reviewDoc)
-  // 이력 보기에서 커밋을 고르면 본문 대신 그 버전과 바뀐 곳 (프로젝트 노트와 같은 부품)
+  // 버전 기록에서 커밋을 고르면 본문 대신 그 버전과 바뀐 곳 (프로젝트 노트와 같은 부품)
   const history = useNoteHistory()
   const { data } = useKnowledge(info)
   const [srcs, setSrcs] = useState<ConceptSources | null>(null)
@@ -401,7 +401,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
           <header className="cn-head">
           <ConceptTitle note={note} disabled={busy || tools.busy} rename={renameTo} />
           </header>
-          <ConceptRecords note={note} shown={shownBody}><NoteMarkdown text={shownBody} options={options} asset={conceptsApi.assetUrl} blockLabels={false}
+          <ConceptRecords note={note} shown={shownBody}><NoteMarkdown text={shownBody} options={options} asset={conceptsApi.assetUrl} blockLabels={false} onBlockHistory={(b) => openBlockHistory(LIBRARY_RID, conceptFile(id), b)}
             onBlock={!m.locked && !busy && !tools.busy && save !== 'conflict' && !phone ? onBlock : undefined} /></ConceptRecords>
           {/* 내 문단에 대한 에이전트 제안: 고칠 문단의 하이라이트와 「제안 n」 태그 (연구노트와 같은 부품, 12/1) */}
           <ConceptSuggestions id={id} body={bodyEl} />

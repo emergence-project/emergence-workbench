@@ -14,6 +14,7 @@ const feedbackAboutReview = mdSection('feedback/about-review')
 const projectFlow = mdSection('project/flow')
 const projectFlowPastWork = mdSection('project/flow-past-work')
 const projectFlowExceptions = mdSection('project/flow-exceptions')
+const projectVerification = mdSection('project/verification')
 const feedbackProposals = mdSection('feedback/proposals')
 const knowledgeStudy = mdSection('knowledge/study')
 const agentsGroupRoom = mdSection('agents/group-room')
@@ -25,14 +26,14 @@ const researchExperiments = mdSection('research/experiments')
 
 export const ko: AboutPart = {
   id: 'f-ext', title: '확장 기능',
-  sub: '확장에 속한 기능입니다. 확장: 피드백 · 흐름 · 에이전트 제안 · 공부 · 단체방 · 토론.',
+  sub: '확장에 속한 기능입니다. 확장: 피드백 · 흐름 · 에이전트 제안 · 기계 검증 · 공부 · 단체방 · 토론.',
   open: [{ label: '피드백 모아 보기 열기', to: { page: 'feedback' } }],
-  sections: [feedbackLeavingFeedback.ko, feedbackSendToMaintainer.ko, feedbackFromChat.ko, feedbackOverview.ko, feedbackWorkSpec.ko, feedbackAnswers.ko, feedbackHandlingAndShipping.ko, feedbackAutoHandling.ko, feedbackOutsideAgents.ko, feedbackAboutReview.ko, projectFlow.ko, projectFlowPastWork.ko, projectFlowExceptions.ko, feedbackProposals.ko, knowledgeStudy.ko, agentsGroupRoom.ko, agentsDebate.ko, researchExperiments.ko],
+  sections: [feedbackLeavingFeedback.ko, feedbackSendToMaintainer.ko, feedbackFromChat.ko, feedbackOverview.ko, feedbackWorkSpec.ko, feedbackAnswers.ko, feedbackHandlingAndShipping.ko, feedbackAutoHandling.ko, feedbackOutsideAgents.ko, feedbackAboutReview.ko, projectFlow.ko, projectFlowPastWork.ko, projectFlowExceptions.ko, feedbackProposals.ko, projectVerification.ko, knowledgeStudy.ko, agentsGroupRoom.ko, agentsDebate.ko, researchExperiments.ko],
 }
 
 export const en: AboutPart = {
   id: 'f-ext', title: 'Extension features',
-  sub: 'Features that belong to extensions. Extensions: Feedback · Flow · Agent proposals · Study · Group room and debate.',
+  sub: 'Features that belong to extensions. Extensions: Feedback · Flow · Agent proposals · Machine verification · Study · Group room and debate.',
   open: [{ label: 'Open feedback overview', to: { page: 'feedback' } }],
-  sections: [feedbackLeavingFeedback.en, feedbackSendToMaintainer.en, feedbackFromChat.en, feedbackOverview.en, feedbackWorkSpec.en, feedbackAnswers.en, feedbackHandlingAndShipping.en, feedbackAutoHandling.en, feedbackOutsideAgents.en, feedbackAboutReview.en, projectFlow.en, projectFlowPastWork.en, projectFlowExceptions.en, feedbackProposals.en, knowledgeStudy.en, agentsGroupRoom.en, agentsDebate.en, researchExperiments.en],
+  sections: [feedbackLeavingFeedback.en, feedbackSendToMaintainer.en, feedbackFromChat.en, feedbackOverview.en, feedbackWorkSpec.en, feedbackAnswers.en, feedbackHandlingAndShipping.en, feedbackAutoHandling.en, feedbackOutsideAgents.en, feedbackAboutReview.en, projectFlow.en, projectFlowPastWork.en, projectFlowExceptions.en, feedbackProposals.en, projectVerification.en, knowledgeStudy.en, agentsGroupRoom.en, agentsDebate.en, researchExperiments.en],
 }

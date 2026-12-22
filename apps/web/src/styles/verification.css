@@ -1,0 +1,16 @@
+/* 기계 검증 확장의 모아 보는 화면 (plugins/verification, 명세 123). 머리 · 표 · 빈 상태는 목록 페이지 부품 그대로 */
+.vf-page { display: flex; flex-direction: column; min-height: 0; }
+.vf-scroll { flex: 1; min-height: 0; }
+.vf-scroll > .banner { margin: var(--sp-3) var(--sp-4); }
+.vf-tags { display: flex; gap: var(--sp-1); overflow: hidden; }
+.vf-tags > .tag { flex: none; }
+.vf-empty { padding: var(--sp-6) var(--sp-4); text-align: center; }
+.vf-empty p { margin-bottom: var(--sp-2); }
+/* 폭이 좁으면 고르기 상자를 둘째 줄로 내린다 (논문 목록과 같은 꼴) */
+.vf-page { container: vf-page / inline-size; }
+@container vf-page (max-width: 620px) {
+  .pane-head.lib-head { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-2); height: auto; min-height: var(--head-h); padding-block: var(--sp-2); }
+  .lib-head-left:empty { display: none; }
+  .lib-head-right { grid-column: 1; justify-content: flex-start; }
+  .head-pick, .head-pick .mini-select { min-width: 0; }
+}

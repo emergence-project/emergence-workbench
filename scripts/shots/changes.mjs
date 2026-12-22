@@ -39,6 +39,22 @@ export function seedChanges(repo, configDir, rid) {
  * 노트 이력 화면(note-history)을 찍으려고 노트 하나를 세 번 고쳐 커밋한다: 내가 문단 하나, 나와 에이전트가 두 절(제목 끝에 PR 번호), 내가 새 절.
  * 앞 화면이 예제를 git으로 만들지 않았으면(그 화면만 찍을 때) 여기서 만든다. 변경사항 화면보다 뒤에서 부른다
  */
+/** 정리 하나를 두 번 고쳐 커밋한다: 블록의 버전 기록 (명세 123). 사이에 다른 곳만 고친 커밋 하나 */
+export function seedBlockHistory(repo, rel) {
+  const git = (args, env = {}) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...env }, stdio: 'pipe' })
+  const file = path.join(repo, rel), src = fs.readFileSync(file, 'utf8')
+  const save = (text, msg, name, email, hours) => {
+    fs.writeFileSync(file, text); git(['add', '-A'])
+    git(['commit', '-q', '--allow-empty', '-m', msg], { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email, GIT_AUTHOR_DATE: ago(hours), GIT_COMMITTER_DATE: ago(hours) })
+  }
+  const me = ['Ada E. Example', 'sample@example.org'], agent = ['Claude', 'claude@agents.emergence-workbench']
+  if (!fs.existsSync(path.join(repo, '.git'))) git(['init', '-q', '-b', 'main'])
+  save(src.replace('Let $G$ be a finite planar graph', 'Let $G$ be a planar graph').replace('Colorings from lists of size five', 'List colorings'), 'Add the theorem', ...me, 72)
+  save(fs.readFileSync(file, 'utf8').replace('List colorings', 'Colorings from lists of size five'), 'Name the theorem after its statement', ...agent, 48)
+  save(`${fs.readFileSync(file, 'utf8')}\n`, 'Tidy the note', ...me, 30)
+  save(src, 'State that the graph is finite', ...me, 24)
+}
+
 export function seedNoteHistory(repo, rel) {
   const git = (args, env = {}) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...env }, stdio: 'pipe' })
   const who = { GIT_AUTHOR_NAME: 'Ada E. Example', GIT_AUTHOR_EMAIL: 'sample@example.org', GIT_COMMITTER_NAME: 'Ada E. Example', GIT_COMMITTER_EMAIL: 'sample@example.org' }

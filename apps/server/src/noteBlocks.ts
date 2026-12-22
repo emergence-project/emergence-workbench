@@ -17,12 +17,16 @@ const blocksOf = (row: NoteRow, body: string): (PlacedBlock & { locked?: true })
 /** 고치거나 PDF를 만들기 직전: 캐시 없이 새로 읽는다 */
 const freshBlocks = (wb: Workbench): PlacedBlock[] => noteBodies(wb, true).filter(({ row }) => row.format === 'md').flatMap(({ row, body }) => blocksOf(row, body))
 
-export function projectBlocks(wb: Workbench): DocBlock[] {
+export const projectBlocks = (wb: Workbench): DocBlock[] => placedBlocks(wb).map((b) => b.block)
+
+/** 블록과, 그 블록의 마지막 줄 (첫 줄은 block.line) */
+export function placedBlocks(wb: Workbench): { block: DocBlock; last: number }[] {
   const bodies = noteBodies(wb).filter(({ row }) => row.format === 'md')
   const keys = new Map(allManuscripts(wb).map((m) => [m.main, m.key]))
-  return bodies.flatMap(({ row, body }) => blocksOf(row, body).map(({ from, to: _to, refs: _refs, label, ...b }) => {
+  return bodies.flatMap(({ row, body }) => blocksOf(row, body).map(({ from, to, refs: _refs, label, ...b }) => {
     const key = keys.get(row.file)
-    return { ...b, ...(label && { label }), line: body.slice(0, from).split('\n').length, ...(key && { key }) }
+    const lineAt = (i: number) => body.slice(0, i).split('\n').length
+    return { block: { ...b, ...(label && { label }), line: lineAt(from), ...(key && { key }) }, last: lineAt(to) }
   }))
 }
 

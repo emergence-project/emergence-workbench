@@ -160,17 +160,21 @@ export function applyReport(t: Task, content: string, body: Report, now: Date): 
   const claimIds: string[] = []
   for (const a of adds) {
     const id = nextClaimId(claims)
+    let block: unknown
     if (a.replaces) {
       const old = claims.find((c) => c.id === a.replaces && !claimIds.includes(String(c.id)))
       if (!old) throw new WorkbenchError(400, tl(`replaces: 없는 주장 ${a.replaces}`, `replaces: no such claim ${a.replaces}`))
       if (typeof old['replaced-by'] === 'string' && old['replaced-by']) throw new WorkbenchError(409, tl(`${a.replaces}는 이미 ${old['replaced-by']}로 바뀌었습니다.`, `${a.replaces} was already replaced by ${old['replaced-by']}.`))
       old['replaced-by'] = id
+      block = old.block
       if (old.verdict === 'send-back') { old['sent-at'] ??= at; lowerVerdict(old, 'replaced', at) }
     }
     const claim: Rec = { id, statement: a.statement, evidence: a.evidence.map(evidenceOut) }
     setText(claim, 'condition', a.condition)
     setText(claim, 'question', a.question)
     if (a.negative === true) claim.negative = true
+    // 블록을 확인하던 주장을 새 주장으로 바꾸면 블록도 새 주장을 따라간다 (명세 123)
+    if (typeof block === 'string') claim.block = block
     claims.push(claim)
     claimIds.push(id)
   }

@@ -33,6 +33,22 @@ export interface NoteBlock {
   to: number
 }
 
+/** 노트의 다른 판에서 같은 블록을 찾을 때 보는 것 (버전 기록). n은 노트에서 몇째 블록인지 */
+export type BlockMark = Pick<NoteBlock, 'kind' | 'title' | 'label'> & { n: number }
+
+/**
+ * 다른 판의 블록 가운데 같은 블록: 이름표 → 제목(같은 종류 먼저, 여럿이면 가까운 것) → 제목이 없으면 같은 자리의 같은 종류.
+ * 다른 이름표가 붙은 블록은 고르지 않는다. 확실하지 않으면 null (다른 블록의 이력을 보이지 않게)
+ */
+export function matchBlock<T extends NoteBlock>(blocks: T[], b: BlockMark): T | null {
+  const same = b.label && blocks.find((x) => x.label === b.label)
+  if (same) return same
+  const free = (x: T) => !b.label || !x.label
+  if (!b.title) { const x = blocks[b.n]; return x && x.kind === b.kind && !x.title && free(x) ? x : null }
+  const near = blocks.map((x, i) => ({ x, d: Math.abs(i - b.n) })).filter(({ x }) => x.title === b.title && free(x)).sort((p, q) => Number(q.x.kind === b.kind) - Number(p.x.kind === b.kind) || p.d - q.d)
+  return near[0]?.x ?? null
+}
+
 const HEAD = /^\[!([A-Za-z]+)(?:\|([a-z]+))?\][+-]?[ \t]*(.*)$/
 const QUOTE = /^ {0,3}>[ \t]?/
 const LABEL_LINE = /^[ \t]*<!--\s*rw-claim:\s*([a-z0-9]{5})\s*-->[ \t]*$/

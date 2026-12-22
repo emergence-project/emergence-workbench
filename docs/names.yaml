@@ -240,6 +240,16 @@ names:
   # 영어 뜻은 소개의 영어 글, 소개에 없던 이름은 새로 옮겼다. 용어표의 「승인 · 반려」 줄은 위의 승인 · 재처리(12/5)와 겹쳐 옮기지 않았다.
   # 화면 문구 검사(check-wording)는 이 줄의 쓰지 않을 말을 세지 않는다. 화면 글의 예전 이름 가운데 일부는 scripts/ci/check-design.mjs의 OLD_TERMS(손으로 적은 목록)가 막는다.
   # 용어표 「승인 · 반려」 줄의 쓰지 않을 말(수정 요청 · 거절)은 옮기지 않았다.
+  - name: "버전 기록"
+    en: "Version history"
+    kind: screen
+    meaning:
+      ko: "노트나 블록 하나를 고친 커밋의 목록. 커밋을 고르면 바뀐 글을 본문에 겹쳐 보입니다. git에서 읽습니다"
+      en: "The list of commits that changed a note or one block. Selecting a commit shows the changed text over the body. The app reads it from git"
+    avoid:
+      ko: [이력 보기]
+      en: [Show history]
+    source: 명세 123
   - name: "작업 문서"
     en: "Task document"
     kind: screen

@@ -16,9 +16,10 @@ import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { sampleDir } from './sample-dir.mjs'
 import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
-import { seedChanges, seedNoteHistory } from './changes.mjs'
+import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
 import { endTaskDocs, seedTaskDocs } from './task-docs.mjs'
 import { seedTaskList } from './task-list.mjs'
+import { seedVerification } from './verification.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -193,6 +194,9 @@ try {
       await page.goto('about:blank')
     }
     // 노트 이력 (12/1): 예제 노트를 세 번 고쳐 커밋한다 (맨 끝 화면)
+    if (name === 'note-blocks-history') {
+      try { seedBlockHistory(researches[0].path, 'workbench/topics/kempe/list-coloring/note.md') } catch (e) { problems.push(`${name}: 예제 블록 이력을 만들지 못함 (${e.message})`) }
+    }
     if (name === 'note-history') {
       try { seedNoteHistory(researches[0].path, 'workbench/topics/kempe/list-coloring/note.md') } catch (e) { problems.push(`${name}: 예제 노트 이력을 만들지 못함 (${e.message})`) }
     }
@@ -202,6 +206,10 @@ try {
       await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
       await page.goto('about:blank')
       try { seedTaskList(researches[0].path, options.lang) } catch (e) { problems.push(`${name}: 예제 작업을 넣지 못함 (${e.message})`) }
+    }
+    if (name.startsWith('verification-')) {
+      await page.goto('about:blank')
+      try { await seedVerification(base, researches[0].path) } catch (e) { problems.push(`${name}: 예제 블록과 작업을 넣지 못함 (${e.message})`) }
     }
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
@@ -801,7 +809,7 @@ try {
       })
       if (left.length) hangul.push(`${name}:\n    ${left.join('\n    ')}`)
     }
-    if (/^note-blocks/.test(name)) {
+    if (/^note-blocks(?!-history)/.test(name)) {
       // 편집기는 보이는 줄만 그리므로 굴리는 칸을 끝까지 내린다
       await page.locator(name === 'note-blocks-edit' ? '.md-note-editing .cm-content' : '[data-ui="노트 본문"] .nb').filter({ visible: true }).last().evaluate((el) => {
         for (let box = el.parentElement; box; box = box.parentElement) if (/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box.scrollTop = box.scrollHeight
@@ -1007,8 +1015,8 @@ try {
     if (name === 'knowledge-agent' || name === 'agent-pick-several') await page.goto('about:blank')
     // 소개 정보 칸의 보기(기본정보 · 이력 · 수정)는 기억된다: 수정을 켠 그림 뒤에는 기본정보로 되돌려 폰 그림이 기본정보를 찍게 (11/30)
     if (name === 'about-fix') await page.evaluate(() => localStorage.removeItem('rw-about-side-tab'))
-    // 노트 이력 보기도 기억된다: 뒤 화면이 정보 칸을 찍게 끈다
-    if (name === 'note-history') await page.evaluate(() => localStorage.removeItem('rw-note-history'))
+    // 노트 버전 기록도 기억된다: 뒤 화면이 정보 칸을 찍게 끈다
+    if (name === 'note-history' || name === 'note-blocks-history') await page.evaluate(() => localStorage.removeItem('rw-note-history'))
     if (name === 'agent-side') { await page.evaluate(() => { localStorage.removeItem('rw-agent-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
     console.log(`찍음 ${name}`)
   }
