@@ -7,6 +7,8 @@ export const devicesApi = {
   get: () => req('/api/devices').then((r) => json<Devices>(r)),
   /** 이 컴퓨터를 서버로 (2단계) */
   makeServer: () => req('/api/devices/server', send('POST', {})).then((r) => json<Devices>(r)),
+  /** 서버 화면을 열 주소 (서버가 열쇠를 쓰면 한 번만 쓰는 번호가 든다) */
+  serverGo: () => req('/api/chat-place/go', { method: 'POST' }).then((r) => json<ChatPlaceGo>(r)),
   /** 서버가 다른 컴퓨터인지 · 닿는지 (새 대화의 서버 | 이 맥 고르기, 에이전트 패널 한 줄) */
   /** 서버 화면을 열 주소 (서버가 열쇠를 쓰면 한 번만 쓰는 번호가 든다) */
   serverGo: () => req('/api/chat-place/go', { method: 'POST' }).then((r) => json<ChatPlaceGo>(r)),

@@ -94,7 +94,7 @@ async function sendKeyWhileComposing(page, syllable) {
 }
 /** 화면이 보낸 쓰기 요청을 모은다 (서버에는 닿지 않는다) */
 /** 프로젝트를 열면 앱이 스스로 주 대화를 만든다 (#1320): 입력란이 보낸 쓰기가 아니므로 세지 않는다 */
-const byApp = (r) => new URL(r.url()).pathname === '/api/agent-chats/main'
+const byApp = (r) => ['/api/agent-chats/main', '/api/app-key/page'].includes(new URL(r.url()).pathname) // 뒤엣것: 화면이 열릴 때 받는 앱 열쇠 (명세 58)
 async function catchWrites(page) {
   const sent = []
   await page.route(`${base.origin}/api/**`, (route) => {
@@ -1225,6 +1225,7 @@ try {
     await page.route(`${base.origin}/api/chat-place`, (route) => route.request().method() === 'GET'
       ? route.fulfill({ json: { server: { machine: 'mini', label: 'Mac mini', this: false }, remote: true, live: true, checked: true, url: 'https://mini.example.ts.net', open: false } })
       : route.fallback())
+    await page.route(`${base.origin}/api/chat-place/go`, (route) => route.fulfill({ json: { url: 'https://mini.example.ts.net' } }))
     await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}/log`)
     const box = page.locator('[data-ui="기록 화면"] [data-ui="적기 칸"] textarea')
     await box.click()
