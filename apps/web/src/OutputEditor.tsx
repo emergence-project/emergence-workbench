@@ -1,0 +1,57 @@
+// 작업물 탭의 「편집」 본문 (명세 122): 글은 원본, 표는 칸을 눌러 바로 고친다. 저장은 outputEdit.ts
+import { useCallback, useRef, useState } from 'react'
+import type { OutputRow } from './api'
+import { flash } from './flash'
+import type { OutputEdit } from './outputEdit'
+import { TableSheet, viewOf } from './OutputBody'
+import { setCell } from './outputTable'
+import { TextArea } from './TextEditDialog'
+import { t } from './i18n'
+import { Banner } from './parts/Banner'
+import { Button } from './parts/Button'
+
+export function OutputEditor({ o, e, zoom }: { o: OutputRow; e: OutputEdit; zoom: number }) {
+  return <>
+    {e.stale && <Banner danger data-ui="작업물 새 판 알림">
+      <span>{t('고치는 사이 새 버전이 생겨 저장하지 않았습니다. 고친 글은 그대로 있습니다.', 'A new version arrived while you were editing, so nothing was saved. Your edits are still here.')}</span>
+      <Button sm onClick={() => void navigator.clipboard.writeText(e.text).then(() => flash(t('고친 글을 복사했습니다', 'Copied your text')), (x: Error) => flash(x.message, undefined, { error: true }))}>{t('고친 글 복사', 'Copy my text')}</Button>
+      <Button sm onClick={() => void e.reread()}>{t('새 버전 읽기', 'Read the new version')}</Button>
+    </Banner>}
+    {viewOf(o.ext) === 'table' ? <TableEditor key={e.round} o={o} e={e} zoom={zoom} /> : <SourceEditor key={e.round} o={o} e={e} />}
+  </>
+}
+
+function SourceEditor({ o, e }: { o: OutputRow; e: OutputEdit }) {
+  // 처음 연 글로 편집기를 한 번만 만든다: 고칠 때마다 다시 만들면 커서와 되돌리기가 사라진다
+  const [initial] = useState(e.text)
+  const svg = o.ext === 'svg'
+  return <div className={`text-edit in-tab${svg ? ' split' : ''}`}>
+    <TextArea ui="작업물 원본" ext={o.ext} initial={initial} onChange={e.change} onSave={() => void e.save()} />
+    {svg && <div className="text-edit-pv" data-ui="작업물 원본 미리 보기"><img alt={o.name} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(e.text)}`} /></div>}
+  </div>
+}
+
+function TableEditor({ o, e, zoom }: { o: OutputRow; e: OutputEdit; zoom: number }) {
+  const past = useRef<string[]>([])
+  const text = useRef(e.text)
+  text.current = e.text
+  const { change } = e
+  const changeRef = useRef(change)
+  changeRef.current = change
+  const put = useCallback((r: number, c: number, value: string) => {
+    const next = setCell(text.current, o.ext, r, c, value)
+    if (next === text.current) return
+    past.current.push(text.current)
+    if (past.current.length > 100) past.current.shift()
+    changeRef.current(next)
+  }, [o.ext])
+  return <div className="ob-edit" onKeyDown={(ev) => {
+    if (!(ev.metaKey || ev.ctrlKey) || ev.altKey || ev.nativeEvent.isComposing) return
+    const k = ev.key.toLowerCase()
+    if (k === 's') { ev.preventDefault(); if (ev.target instanceof HTMLElement) ev.target.blur(); window.setTimeout(() => void e.save(), 0) }
+    // 칸에 적는 중의 되돌리기는 그 입력란이 한다. 막 연 칸(고치지 않음)에서는 앞에 고친 칸을 되돌린다
+    else if (k === 'z' && !ev.shiftKey && !(ev.target instanceof HTMLInputElement && !ev.target.dataset.clean)) { const back = past.current.pop(); if (back !== undefined) { ev.preventDefault(); change(back) } }
+  }}>
+    <TableSheet text={e.text} ext={o.ext} zoom={zoom} edit={put} />
+  </div>
+}

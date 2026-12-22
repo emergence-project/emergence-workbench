@@ -6,32 +6,55 @@ export const TABLE_COLS = 60
 
 export interface OutputTable { rows: string[][]; /** 머리 행을 포함한 모든 줄 수 */ total: number; /** 가장 넓은 줄의 칸 수 */ cols: number }
 
-/** csv: 따옴표 안의 쉼표 · 줄바꿈 · ""를 읽는다. tsv: 탭과 줄바꿈만 나눈다. 빈 줄은 세지 않는다 */
-export function parseTable(text: string, ext: string, maxRows = TABLE_ROWS, maxCols = TABLE_COLS): OutputTable {
+interface Cell { text: string; /** 원문에서 이 칸의 자리 (따옴표 포함, 구분자와 줄바꿈 빼고) */ from: number; to: number }
+
+/** csv: 따옴표 안의 쉼표 · 줄바꿈 · ""를 읽는다. tsv: 탭과 줄바꿈만 나눈다. 빈 줄은 세지 않는다. 줄마다 부르고, false를 돌려주면 멈춘다 */
+function scan(text: string, ext: string, each: (row: Cell[]) => boolean | void): void {
   const tsv = ext === 'tsv', sep = tsv ? '\t' : ','
-  const out: OutputTable = { rows: [], total: 0, cols: 0 }
-  let row: string[] = [], cell = '', quoted = false
-  const endRow = () => {
-    row.push(cell.trim()); cell = ''
-    if (row.length > 1 || row[0]) {
-      out.total++
-      out.cols = Math.max(out.cols, row.length)
-      if (out.rows.length < maxRows) out.rows.push(row.slice(0, maxCols))
-    }
-    row = []
-  }
-  for (let i = text.charCodeAt(0) === 0xfeff ? 1 : 0; i < text.length; i++) {
+  let row: Cell[] = [], cell = '', quoted = false, from = text.charCodeAt(0) === 0xfeff ? 1 : 0
+  const endCell = (to: number) => { row.push({ text: cell.trim(), from, to }); cell = '' }
+  const endRow = () => { const r = row; row = []; return r.length > 1 || r[0]?.text ? each(r) : undefined }
+  for (let i = from; i < text.length; i++) {
     const ch = text[i]!
     if (quoted) {
       if (ch !== '"') cell += ch
       else if (text[i + 1] === '"') { cell += '"'; i++ }
       else quoted = false
     } else if (ch === '"' && !tsv && !cell.trim()) { quoted = true; cell = '' }
-    else if (ch === sep) { row.push(cell.trim()); cell = '' }
-    else if (ch === '\n') endRow()
+    else if (ch === sep) { endCell(i); from = i + 1 }
+    else if (ch === '\n') { endCell(text[i - 1] === '\r' && i > from ? i - 1 : i); from = i + 1; if (endRow() === false) return }
     else if (ch !== '\r') cell += ch
   }
-  if (cell || row.length) endRow()
+  if (cell || row.length) { endCell(text.length); endRow() }
+}
+
+export function parseTable(text: string, ext: string, maxRows = TABLE_ROWS, maxCols = TABLE_COLS): OutputTable {
+  const out: OutputTable = { rows: [], total: 0, cols: 0 }
+  scan(text, ext, (row) => {
+    out.total++
+    out.cols = Math.max(out.cols, row.length)
+    if (out.rows.length < maxRows) out.rows.push(row.slice(0, maxCols).map((c) => c.text))
+  })
+  return out
+}
+
+/** 칸 하나만 고친 원문 (r · c는 parseTable의 자리). 다른 칸은 따옴표 · 빈칸까지 그대로이고, 값이 같으면 원문 그대로다 */
+export function setCell(text: string, ext: string, r: number, c: number, value: string): string {
+  const tsv = ext === 'tsv', sep = tsv ? '\t' : ','
+  let n = -1, out = text
+  scan(text, ext, (row) => {
+    if (++n < r) return true
+    const cell = row[c]
+    const v = tsv ? value.replace(/[\t\r\n]+/g, ' ') : value
+    if ((cell?.text ?? '') === v.trim()) return false
+    const raw = cell ? text.slice(cell.from, cell.to) : ''
+    const [, lead = '', trail = ''] = raw.trim() ? /^(\s*)[^]*?(\s*)$/.exec(raw) ?? [] : []
+    const quote = !tsv && (raw.trim().startsWith('"') || /[",\r\n]/.test(v))
+    const put = lead + (quote ? `"${v.replace(/"/g, '""')}"` : v) + trail
+    const end = row[row.length - 1]!.to
+    out = cell ? text.slice(0, cell.from) + put + text.slice(cell.to) : text.slice(0, end) + sep.repeat(c - row.length + 1) + put + text.slice(end)
+    return false
+  })
   return out
 }
 

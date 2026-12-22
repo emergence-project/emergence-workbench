@@ -87,7 +87,7 @@ export function OutputDetail({ rid, o, place, inTab }: { rid: string; o: OutputR
       </> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'Marked as used when a note or a flow attempt points to workbench/outputs/<folder>/<file>')}</p>}
       {used && <p className="out-hint">{t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted')}</p>}
       <div className="out-btns">
-        {canEditText(o) && <Button primary data-ui="작업물 고치기" onClick={() => setEditing(true)}>{t('수정', 'Edit')}</Button>}
+        {canEditText(o) && !inTab && <Button primary data-ui="작업물 고치기" onClick={() => setEditing(true)}>{t('수정', 'Edit')}</Button>}
         <Button data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</Button>
         {!o.missing && <Button data-ui="작업물 열기" onClick={() => void a.open(o)}>{t('열기', 'Open')}</Button>}
       </div>

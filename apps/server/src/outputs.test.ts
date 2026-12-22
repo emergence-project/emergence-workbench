@@ -165,6 +165,14 @@ describe('작업물', () => {
     expect((await app.inject({ method: 'PUT', url: `${R}/outputs/${png.id}/text`, payload: { baseHash: png.hash, text: 'x' } })).statusCode).toBe(400)
   })
 
+  it('tsv도 고치고, 판에 적을 한 줄(note)을 받는다 (명세 122)', async () => {
+    fs.writeFileSync(path.join(repo, 'edit.tsv'), 'a\tb\n1\t2\n')
+    const o = (await add({ path: 'edit.tsv', chat: 'chat-edit' })).json().output
+    const r = await app.inject({ method: 'PUT', url: `${R}/outputs/${o.id}/text`, payload: { baseHash: o.hash, text: 'a\tb\n1\t3\n', note: ' 값을 고침 ' } })
+    expect(r.statusCode).toBe(200)
+    expect(r.json().output.versions.at(-1)).toMatchObject({ n: 2, by: 'me', note: '값을 고침' })
+  })
+
   it('sha를 적기 전에 만든 옛 판도 앱 안 편집기로 고친다 (명세 92 Mac 확인)', async () => {
     fs.writeFileSync(path.join(repo, 'old-note.md'), '# 옛 글\n')
     const o = (await add({ path: 'old-note.md', chat: 'chat-old' })).json().output

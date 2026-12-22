@@ -20,6 +20,10 @@ code:
   - apps/web/src/OutputPreview.tsx
   - apps/web/src/OutputTab.tsx
   - apps/web/src/OutputBody.tsx
+  - apps/web/src/OutputEditor.tsx
+  - apps/web/src/outputEdit.ts
+  - apps/web/src/OutputToNote.tsx
+  - apps/web/src/noteInsert.ts
   - apps/web/src/outputComments.ts
   - apps/web/src/ViewComments.tsx
   - apps/web/src/viewSpots.ts
@@ -48,6 +52,9 @@ mcp: [list_outputs, add_output]
 - 작업물은 노트처럼 가운데 탭으로도 엽니다. 카드를 두 번 누르거나, 고른 카드에서 Enter를 누르거나, 카드 ⋯의 「탭으로 열기」를 누릅니다. 탭은 그림 · PDF · 표 · 글 · 웹 쪽을 전부 보이고, 사이드바와 옆 패널은 그대로 쓸 수 있습니다. 오른쪽 정보 패널은 그 작업물의 판과 근거를 보이고, 에이전트 입력란에는 그 파일이 저절로 붙습니다. 폰에서 카드를 한 번 누르면 전처럼 정보가 열립니다.
   - 탭 위쪽 가운데의 알약 막대에는 「댓글」과 확대/축소가 있습니다. 「댓글」을 켜고 고칠 곳을 고르면 그 옆에 입력 칸이 열립니다. 그림은 점이나 영역, 표는 칸 · 여러 칸 · 열(머리 행), 글은 고른 글입니다. PDF는 고른 글이나 빈 곳에서 끈 영역이고, 막대가 목차 · 쪽 · 찾기와 같은 줄에 있습니다. 웹 쪽은 한 곳을 고르지 못하고 전체에 대한 말만 보냅니다.
   - 「보내기」는 그 작업물을 건넨 대화로 위치와 말을 보냅니다. 그 대화가 없거나 보관했으면 새 대화를 엽니다. 「모으기」로 붙여 둔 댓글은 번호가 붙어 이 브라우저에만 남고, 다음 「보내기」에 한 번에 갑니다. 폰에서는 확대 단추가 없습니다.
+  - md · txt · tex · tikz · svg · csv · tsv의 막대에는 「보기」와 「편집」이 있습니다. 탭은 늘 「보기」로 열리고, 「보기」에서는 손으로 내용이 바뀌지 않습니다. 「편집」에서 글은 원본을, 표는 칸을 눌러 바로 고칩니다. 표에서 고치지 않은 칸은 글자 하나까지 그대로입니다.
+  - 「저장」을 누르면 고친 것이 한 번에 「나」의 새 판이 되고, 앞 판은 남습니다. 저장하지 않고 「보기」로 바꾸거나 탭을 닫으면 묻습니다. 고치는 사이 새 판이 생겼으면 저장하지 않고 알리며, 고친 글은 그대로 둡니다.
+  - 막대 끝의 ⋯에는 「노트에 넣기」 · 「판」 · 보관 · 폴더에서 보기 · 기본 앱으로 열기 · 삭제가 있습니다. 「노트에 넣기」는 옆 패널에서 편집하는 노트의 커서 자리에 넣고, 그런 노트가 없으면 고른 노트의 끝에 넣습니다. 그림과 PDF는 그림으로, 나머지는 작업물 이름으로 보입니다. 「판」에서 앞 판을 고르면 「앞 판을 보고 있습니다」가 보이고 편집은 막힙니다.
   - 노트에 적힌 작업물 이름을 눌러도 탭이 열립니다. 무엇을 작업물로 보는지는 쓰임을 세는 규칙과 같습니다([노트 화면](#/about/notes/note-screen)).
   - 표는 머리 행과 첫 열이 붙어 있고, 앞 2,000줄 · 60열까지 그리며 뺀 수를 아래에 적습니다. 앱이 그리지 못하는 형식과 20MB가 넘는 표 · 글 · 웹 쪽은 「기본 앱으로 열기」만 보입니다.
   - 웹 쪽은 가둔 틀에서 스크립트까지 돌립니다. 쪽은 앱의 자료와 열쇠를 읽지 못하고, 바깥 주소의 그림 · 글꼴 · 자료를 불러오지 못하고, 다른 주소로 옮겨 가지 못합니다. 머리줄에 「바깥 연결 막음」이 보입니다.
@@ -98,6 +105,10 @@ mcp: [list_outputs, add_output]
   - 까닭: 고칠 곳을 말로 설명하면 어긋난다. 만든 대화가 그 파일의 앞뒤를 안다.
   - 다시 볼 때: 건넨 대화가 너무 길어 새 대화가 낫다고 할 때.
   - 출처: 사용자 결정(12/22 「클로드 댓글처럼 영역을 지시하는 기능」)
+- **「보기/편집」은 편집 잠금이다. 탭의 편집은 저절로 저장하지 않고, 「저장」 한 번이 판 하나다(사용자 승인, 명세 122).** (2026-12-22)
+  - 까닭: 보다가 실수로 고치지 않게 한다. 노트처럼 저절로 저장하면 판이 글자마다 쌓인다.
+  - 다시 볼 때: 저장을 잊어 고친 것을 잃는 일이 있을 때.
+  - 출처: 사용자 결정(12/22 「보기/편집은 편집 제한의 의도」)
 
 <!-- en -->
 - Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `add_output` instead of leaving only a path in the conversation, the app moves it to `workbench/outputs/<date>-<name>/` (a git-tracked file is copied) and writes the info file `output.yaml`.
@@ -106,6 +117,9 @@ mcp: [list_outputs, add_output]
 - An output also opens as a tab in the center, like a note. Double-click its card, press Enter on the picked card, or choose "Open in a tab" in the card's ⋯ menu. The tab shows the whole picture, PDF, table, text or web page, while the sidebars and the other pane stay in use. The info panel on the right shows that output's versions and evidence, and the file is attached to the agent input by itself. On a phone, one tap on a card opens the info as before.
   - A pill bar at the top center of the tab holds "Ask" and zoom. Turn on "Ask" and pick a place, and an input opens beside it. In a picture the place is a point or an area, in a table a cell, several cells or a column (from the header row), in text the selected words. In a PDF it is selected text or an area dragged from an empty spot, and the bar shares one row with the contents, page and search. A web page has no places to pick, so what you ask there is about the whole page.
   - "Send" sends the place and the words to the conversation that handed the output over. If that conversation is gone or archived, a new one opens. What you keep with "Collect" gets a number, stays in this browser only, and goes together with the next "Send". The phone has no zoom buttons.
+  - For md, txt, tex, tikz, svg, csv and tsv the bar has "View" and "Edit". The tab always opens in "View", where nothing changes by hand. In "Edit" the user changes the source of a text, or clicks a cell of a table and types. Cells the user did not change stay the same to the last character.
+  - "Save" turns all edits at once into one new version by "Me", and earlier versions stay. Switching to "View" or closing the tab without saving asks first. If a new version arrived meanwhile, the app does not save, says so, and keeps the user's text.
+  - The ⋯ at the end of the bar holds "Add to a note", "Version", Archive, Show in folder, Open in the default app and Delete. "Add to a note" puts the output at the cursor of the note being edited in the other pane, or at the end of a note the user picks. Pictures and PDFs show as a figure, the rest as the output's name. Picking an earlier version shows "You are looking at an earlier version" and turns editing off.
   - Clicking an output's name in a note opens the tab too. What counts as an output there is the same rule that counts uses ([Note screen](#/about/notes/note-screen)).
   - A table keeps its header row and first column in place, draws up to the first 2,000 rows and 60 columns, and says below how many it left out. Formats the app cannot draw, and tables, text and web pages over 20 MB, only offer "Open in the default app".
   - A web page runs in a closed frame, scripts included. The page cannot read the app's data or key, cannot load pictures, fonts or data from outside, and cannot move to another address. The header says "Outside blocked".
@@ -155,4 +169,8 @@ mcp: [list_outputs, add_output]
 - **What you ask about an output goes to the conversation that handed it over. "Ask" is what you tell the agent, kept apart from the comments you record for yourself (user approval, spec 122).** (2026-12-22)
   - Why: describing the place in words goes wrong, and the conversation that made the file knows its background.
   - Revisit when: the handing conversation is too long and a new one is better.
+  - Source: user decision (12/22)
+- **"View / Edit" is an edit lock. Editing in the tab does not save by itself, and one "Save" is one version (user approval, spec 122).** (2026-12-22)
+  - Why: nothing should change by accident while looking. Saving by itself, as notes do, would pile up versions.
+  - Revisit when: the user loses edits by forgetting to save.
   - Source: user decision (12/22)

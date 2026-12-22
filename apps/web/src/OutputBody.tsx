@@ -1,6 +1,6 @@
 // 작업물 본문을 전부 그린다 (12/22 「작업물 탭」). 가운데 탭(OutputTab.tsx)이 쓰고, 다음에 만들 「크게 보기」도 이 부품을 쓴다.
 // 그림 · PDF · 표 · 글 · 웹 쪽. 앱이 그리지 못하는 형식은 그렇다고 적고 「기본 앱으로 열기」를 둔다
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { outputsApi, type OutputRow } from './api'
 import { useOutputActions } from './outputActions'
@@ -17,6 +17,7 @@ import { circled } from './pictureMarks'
 import { cellsWhere, markSpot, textWhere, type CellRange, type Spot, type ViewComment } from './viewSpots'
 import { Button } from './parts/Button'
 import { Empty, EmptyBox } from './parts/Empty'
+import type { MoreItem } from './parts/MoreMenu'
 
 export type OutputView = 'image' | 'pdf' | 'table' | 'markdown' | 'text' | 'html' | 'none'
 const VIEW: Record<string, OutputView> = {
@@ -40,16 +41,16 @@ export interface BodyPick { on: boolean; now?: Spot; kept: readonly ViewComment[
 const NO_PICK: BodyPick = { on: false, kept: [], place: () => undefined }
 
 /** 작업물 하나의 지금 판. 감싸는 곳은 세로 flex 칸이어야 한다 (본문이 남은 높이를 채운다). zoom 1 = 폭에 맞춤 */
-export function OutputBody({ rid, o, zoom = 1, pick = NO_PICK, ask }: { rid: string; o: OutputRow; zoom?: number; pick?: BodyPick; /** PDF의 도구 줄에 넣을 댓글 */ ask?: ViewComments }) {
+export function OutputBody({ rid, o, v, zoom = 1, pick = NO_PICK, ask, more }: { rid: string; o: OutputRow; /** 앞 판 (없으면 지금 판) */ v?: number; zoom?: number; pick?: BodyPick; /** PDF의 도구 줄에 넣을 댓글과 ⋯ */ ask?: ViewComments; more?: MoreItem[] }) {
   const view = viewOf(o.ext)
-  const file = outputsApi(rid).fileUrl(o.id, undefined, stampOf(o))
-  if (o.missing) return <Empty center>{t('파일이 작업물 폴더에 없습니다. 지웠거나 이름을 바꿨을 수 있습니다', 'The file is not in the output folder. It may have been deleted or renamed')}</Empty>
+  const file = outputsApi(rid).fileUrl(o.id, v, stampOf(o)), size = o.versions.find((x) => x.n === v)?.size ?? o.size
+  if (o.missing && !v) return <Empty center>{t('파일이 작업물 폴더에 없습니다. 지웠거나 이름을 바꿨을 수 있습니다', 'The file is not in the output folder. It may have been deleted or renamed')}</Empty>
   if (view === 'none') return <NoPreview rid={rid} o={o} why={t('이 형식은 앱에서 미리 보지 못합니다.', 'The app cannot preview this format.')} />
   if (view === 'image') return <Picture src={file} name={o.name} wide={o.ext === 'svg'} zoom={zoom} pick={pick} />
-  if (view === 'pdf') return <PdfView url={file} highlight={NO_BOXES} onPick={() => undefined} remember={`output:${rid}/${o.id}`} ask={ask} />
-  if (o.size > READ_MAX) return <NoPreview rid={rid} o={o} why={t(`파일이 커서(${bytes(o.size)}) 앱에서 미리 보지 않습니다.`, `The file is too large (${bytes(o.size)}) to preview in the app.`)} />
-  if (view === 'html') return <WebPage src={outputsApi(rid).frameUrl(o.id, stampOf(o))} title={o.name} zoom={zoom} />
-  return <TextBody rid={rid} o={o} view={view} zoom={zoom} pick={pick} />
+  if (view === 'pdf') return <PdfView url={file} highlight={NO_BOXES} onPick={() => undefined} remember={`output:${rid}/${o.id}`} ask={ask} more={more} />
+  if (size > READ_MAX) return <NoPreview rid={rid} o={o} why={t(`파일이 커서(${bytes(size)}) 앱에서 미리 보지 않습니다.`, `The file is too large (${bytes(size)}) to preview in the app.`)} />
+  if (view === 'html') return <WebPage src={outputsApi(rid).frameUrl(o.id, stampOf(o), v)} title={o.name} zoom={zoom} />
+  return <TextBody rid={rid} o={o} v={v} view={view} zoom={zoom} pick={pick} />
 }
 
 function NoPreview({ rid, o, why }: { rid: string; o: OutputRow; why: string }) {
@@ -74,8 +75,8 @@ function Picture({ src, name, wide, zoom, pick }: { src: string; name: string; w
 }
 
 /** 표 · 글: 지금 판의 글을 읽어 그린다 */
-function TextBody({ rid, o, view, zoom, pick }: { rid: string; o: OutputRow; view: 'table' | 'markdown' | 'text'; zoom: number; pick: BodyPick }) {
-  const q = useQuery({ queryKey: qk.outputText(rid, o.id, stampOf(o)), queryFn: () => outputsApi(rid).text(o.id) })
+function TextBody({ rid, o, v, view, zoom, pick }: { rid: string; o: OutputRow; v?: number; view: 'table' | 'markdown' | 'text'; zoom: number; pick: BodyPick }) {
+  const q = useQuery({ queryKey: qk.outputText(rid, o.id, v ? `v${v}` : stampOf(o)), queryFn: () => outputsApi(rid).text(o.id, v) })
   if (q.error) return <Empty center>{q.error.message}</Empty>
   if (q.data === undefined) return <Empty center>{t('불러오는 중…', 'Loading…')}</Empty>
   if (view === 'table') return <TableSheet text={q.data} ext={o.ext} zoom={zoom} pick={pick} />
@@ -128,12 +129,13 @@ function TextPick({ source, zoom, pick, children }: { source: string; zoom: numb
 }
 
 /** 표: 머리 행과 첫 열은 붙어 있고, 아래 얇은 줄에 줄 · 열 수를 적는다. 끝(TABLE_ROWS · TABLE_COLS)을 넘은 것은 뺀 수도 */
-export function TableSheet({ text, ext, zoom = 1, pick = NO_PICK }: { text: string; ext: string; zoom?: number; pick?: BodyPick }) {
+export function TableSheet({ text, ext, zoom = 1, pick = NO_PICK, edit }: { text: string; ext: string; zoom?: number; pick?: BodyPick; /** 편집: 누른 칸을 고친다 */ edit?(r: number, c: number, value: string): void }) {
   const { rows, total, cols, num } = useMemo(() => {
     const p = parseTable(text, ext)
     return { ...p, num: numberCols(p.rows, Math.min(p.cols, TABLE_COLS)) }
   }, [text, ext])
   const table = useRef<HTMLTableElement>(null)
+  const [cell, setCell] = useState<Cell | null>(null)
   const [drag, setDrag] = useState<{ from: Cell; to: Cell } | null>(null)
   // 칸이 12만 개까지라, 고르는 동안 표는 다시 그리지 않고 위에 상자만 얹는다
   const drawn = useMemo(() => {
@@ -159,11 +161,21 @@ export function TableSheet({ text, ext, zoom = 1, pick = NO_PICK }: { text: stri
     if (a) pick.place({ where: cellsWhere(rows, range), cells: range }, a)
   }
   const now = range ?? pick.now?.cells
+  const press = (e: MouseEvent) => { const at = cellAt(e.clientX, e.clientY, table.current); if (at) setCell(at) }
+  const leave = (value: string | null, step?: Cell) => {
+    if (cell && edit && value !== null) edit(cell.r, cell.c, value)
+    const next = cell && step && { r: cell.r + step.r, c: cell.c + step.c }
+    const open = next && table.current?.rows[next.r]?.cells[next.c] ? next : null
+    setCell(open)
+    // 닫히면 표가 초점을 받는다: 이어서 ⌘Z · ⌘S가 듣게
+    if (!open) table.current?.closest<HTMLElement>('.ob-table')?.focus({ preventScroll: true })
+  }
   return <>
-    <div className={`ob-table${pick.on ? ' picking' : ''}`} data-ui="작업물 표" tabIndex={0} role="region" aria-label={t('표', 'Table')}
+    <div className={`ob-table${pick.on ? ' picking' : ''}${edit ? ' editing' : ''}`} data-ui="작업물 표" tabIndex={0} role="region" aria-label={t('표', 'Table')}
       {...(pick.on && { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: () => setDrag(null) })}>
-      <div className="ob-table-in" style={{ zoom }}>
+      <div className="ob-table-in" style={{ zoom }} onClick={edit && press}>
         {drawn}
+        {edit && cell && <CellInput key={`${cell.r},${cell.c},${rows[cell.r]?.[cell.c] ?? ''}` /* 되돌리기로 값이 바뀌면 새로 연다 */} table={table} at={cell} value={rows[cell.r]?.[cell.c] ?? ''} onLeave={leave} />}
         {pick.kept.map((c) => c.spot?.cells && <CellBox key={c.n} table={table} range={c.spot.cells} n={c.n} />)}
         {now && <CellBox table={table} range={now} />}
       </div>
@@ -182,18 +194,44 @@ function cellAt(x: number, y: number, table: HTMLTableElement | null): Cell | nu
   return table?.contains(cell ?? null) && cell instanceof HTMLTableCellElement && row instanceof HTMLTableRowElement ? { r: row.rowIndex, c: cell.cellIndex } : null
 }
 
+/** 고치는 칸 위에 얹는 입력란. Enter는 아래 칸, Tab은 옆 칸으로 옮기며 적고, Esc는 버린다 */
+function CellInput({ table, at, value, onLeave }: { table: RefObject<HTMLTableElement | null>; at: Cell; value: string; onLeave(value: string | null, step?: Cell): void }) {
+  const [v, setV] = useState(value)
+  const box = useCellBox(table, { r0: at.r, r1: at.r, c0: at.c, c1: at.c }, true)
+  const left = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
+  const go = (next: string | null, step?: Cell) => { if (left.current) return; left.current = true; onLeave(next, step) }
+  const ready = !!box
+  useEffect(() => { if (ready) { input.current?.focus({ preventScroll: true }); input.current?.select(); table.current?.rows[at.r]?.cells[at.c]?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) } }, [ready, table, at.r, at.c])
+  return box && <input ref={input} className="ob-cell-input" data-ui="작업물 표 칸 고치기" style={box} value={v} data-clean={v === value || undefined} aria-label={t(`${at.r}번째 줄 ${at.c + 1}번째 열`, `Row ${at.r}, column ${at.c + 1}`)}
+    onClick={(e) => e.stopPropagation()} onChange={(e) => setV(e.target.value)} onBlur={() => go(v)}
+    onKeyDown={(e) => {
+      if (e.nativeEvent.isComposing) return
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); go(null) }
+      else if (e.key === 'Enter') { e.preventDefault(); go(v, { r: e.shiftKey ? -1 : 1, c: 0 }) }
+      else if (e.key === 'Tab') { e.preventDefault(); go(v, { r: 0, c: e.shiftKey ? -1 : 1 }) }
+    }} />
+}
+
 /** 고른 칸들을 두른 상자. 머리 행부터 고르면 열 전체. 붙어 있는 첫 열 · 머리 행은 구르면 자리가 바뀌므로 0으로 센다 */
 function CellBox({ table, range, n }: { table: RefObject<HTMLTableElement | null>; range: CellRange; n?: number }) {
+  const box = useCellBox(table, range)
+  return box && <span className="pc-mark area ob-cells" style={box}>{n !== undefined && <b className="pc-mark-n">{circled(n)}</b>}</span>
+}
+
+/** one: 그 칸 하나만 (머리 행이어도 열 전체로 보지 않고, 붙어 있는 칸은 지금 보이는 자리로) */
+function useCellBox(table: RefObject<HTMLTableElement | null>, range: CellRange, one = false) {
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
   const { r0, r1, c0, c1 } = range
   useLayoutEffect(() => {
-    const rows = table.current?.rows, first = rows?.[r0], last = rows?.[r0 === 0 ? rows.length - 1 : r1]
+    const rows = table.current?.rows, first = rows?.[r0], last = rows?.[r0 === 0 && !one ? rows.length - 1 : r1]
     const a = first?.cells[c0], b = last?.cells[c1]
     if (!first || !last || !a || !b) { setBox(null); return }
+    if (one) { setBox({ left: a.offsetLeft, top: a.offsetTop, width: a.offsetWidth, height: a.offsetHeight }); return }
     const left = c0 ? a.offsetLeft : 0, top = r0 ? first.offsetTop : 0
     setBox({ left, top, width: (c1 ? b.offsetLeft : 0) + b.offsetWidth - left, height: last.offsetTop + last.offsetHeight - top })
-  }, [table, r0, r1, c0, c1])
-  return box && <span className="pc-mark area ob-cells" style={box}>{n !== undefined && <b className="pc-mark-n">{circled(n)}</b>}</span>
+  }, [table, r0, r1, c0, c1, one])
+  return box
 }
 
 /**

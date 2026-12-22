@@ -1,0 +1,116 @@
+// 작업물 탭의 보기/편집 (명세 122). 편집은 잠금이다: 늘 「보기」로 열리고, 「편집」에서 고친 것은 「저장」을 눌러야 「나」의 새 판 하나가 된다.
+// 저장하지 않고 「보기」로 바꾸거나 탭을 닫으면 묻는다. 고치는 사이 새 판이 왔으면 덮지 않는다
+import { useContext, useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { ConflictError } from './api/http'
+import { outputsApi, type OutputRow } from './api'
+import { askConfirm } from './askText'
+import { AutosaveContext } from './autosave'
+import { flash } from './flash'
+import { t } from './i18n'
+import { qk } from './queries'
+import { draftMap } from './unsent'
+
+interface Base { text: string; hash: string }
+interface Draft { base: Base; text: string }
+/** 저장하지 않은 편집. 다른 화면에 다녀와 탭이 다시 그려져도 남는다 (앱의 새로 고침도 미룬다) */
+const drafts = draftMap<Draft>()
+
+type Api = Pick<ReturnType<typeof outputsApi>, 'list' | 'text' | 'editText'>
+/** 지금 판의 글과 hash. hash를 먼저 읽는다: 그 사이 바뀌면 저장이 409로 막힌다 */
+export async function readNow(api: Api, id: string): Promise<Base> {
+  const now = (await api.list()).outputs.find((x) => x.id === id)
+  if (!now) throw new Error(t('작업물이 없어졌습니다', 'The output is gone'))
+  return { hash: now.hash, text: await api.text(id) }
+}
+
+/**
+ * 새 판으로 저장한다. 그 사이 상태(확인함 · 보관)만 바뀌었으면 새 hash로 한 번 더 저장하고,
+ * 글이 바뀌었으면 null을 돌려준다: 덮지 않는다
+ */
+export async function saveEdit(api: Api, id: string, base: Base, text: string, note?: string): Promise<{ base: Base; n: number } | null> {
+  const put = async (hash: string) => { const o = (await api.editText(id, hash, text, note)).output; return { base: { text, hash: o.hash }, n: o.versions.at(-1)?.n ?? 1 } }
+  try { return await put(base.hash) } catch (e) {
+    if (!(e instanceof ConflictError)) throw e
+    const now = await readNow(api, id)
+    if (now.text !== base.text) return null
+    try { return await put(now.hash) } catch (again) { if (again instanceof ConflictError) return null; throw again }
+  }
+}
+
+export interface OutputEdit {
+  on: boolean; text: string; dirty: boolean; busy: boolean
+  /** 다른 곳에서 새 판이 생겨 저장이 막혔다 */
+  stale: boolean
+  /** 편집을 새로 열거나 파일을 다시 읽을 때마다 바뀐다 (글 편집기의 key) */
+  round: number
+  start(): void; change(text: string): void; save(): Promise<void>
+  /** 「보기」로. 저장하지 않은 것이 있으면 묻고, 그만두면 false */
+  stop(): Promise<boolean>
+  /** 내가 고친 것을 버리고 새 판을 읽는다 */
+  reread(): Promise<void>
+}
+
+export function useOutputEdit(rid: string, o: OutputRow, note?: () => string | undefined): OutputEdit {
+  const key = `${rid}/${o.id}`, api = outputsApi(rid), client = useQueryClient()
+  const [d, setDraft] = useState<Draft | null>(() => drafts.get(key) ?? null)
+  const [busy, setBusy] = useState(false)
+  const [stale, setStale] = useState(false)
+  const [round, setRound] = useState(0)
+  const now = useRef(d)
+  const saving = useRef<Promise<void> | null>(null)
+  const set = (next: Draft | null) => {
+    now.current = next
+    setDraft(next)
+    if (next && next.text !== next.base.text) drafts.set(key, next)
+    else drafts.delete(key)
+  }
+  const dirty = !!d && d.text !== d.base.text
+  const isDirty = () => !!now.current && now.current.text !== now.current.base.text
+  const fail = (e: unknown) => flash(e instanceof Error ? e.message : String(e), undefined, { error: true })
+  const open = async () => {
+    setBusy(true)
+    try { const base = await readNow(api, o.id); set({ base, text: base.text }); setStale(false); setRound((n) => n + 1) } catch (e) { fail(e) } finally { setBusy(false) }
+  }
+  const write = async () => {
+    const cur = now.current
+    if (!cur || !isDirty() || stale) return
+    setBusy(true)
+    try {
+      const r = await saveEdit(api, o.id, cur.base, cur.text, note?.())
+      if (!r) { setStale(true); return }
+      // 저장하는 동안 더 고친 글은 그대로 두고, 그만큼이 저장하지 않은 것으로 남는다
+      set({ base: r.base, text: now.current?.text ?? cur.text })
+      await Promise.all([client.invalidateQueries({ queryKey: qk.outputs(rid) }), client.invalidateQueries({ queryKey: qk.outputsInbox })])
+      flash(t(`판 ${r.n}으로 저장했습니다`, `Saved as v${r.n}`))
+    } catch (e) { fail(e) } finally { setBusy(false) }
+  }
+  const save = () => (saving.current ??= write().finally(() => { saving.current = null }))
+  const discardable = async () => {
+    await saving.current
+    return !isDirty() || askConfirm({ title: t('저장하지 않은 수정을 버릴까요?', 'Discard unsaved edits?'), hint: t(`「${o.name}」의 지금 판은 그대로 남습니다.`, `The current version of "${o.name}" stays as it is.`), ok: t('버리기', 'Discard'), danger: true })
+  }
+  const stop = async () => {
+    if (!(await discardable())) return false
+    set(null); setStale(false)
+    return true
+  }
+  // 탭을 닫을 때 묻는다 (Workspace.tsx close → AutosaveGroup)
+  const group = useContext(AutosaveContext)
+  const latest = useRef(stop)
+  latest.current = stop
+  useEffect(() => group?.register({ get pending() { return isDirty() || !!saving.current }, flush: () => latest.current() }), [group])
+  useEffect(() => {
+    if (!dirty) return
+    const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [dirty])
+  return {
+    on: !!d, text: d?.text ?? '', dirty, busy, stale, round,
+    start: () => { if (!d && !busy) void open() },
+    change: (text) => { if (now.current) set({ ...now.current, text }) },
+    save, stop,
+    reread: async () => { if (await discardable()) await open() },
+  }
+}

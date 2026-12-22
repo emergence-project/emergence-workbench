@@ -11,6 +11,7 @@ import { tags } from '@lezer/highlight'
 import { ConflictError } from './api/http'
 import { Dialog } from './parts/Dialog'
 import { Button } from './parts/Button'
+import { keepLineBreaks } from './lineBreaks'
 import { t } from './i18n'
 
 export interface TextBase { text: string; hash: string }
@@ -30,8 +31,8 @@ const theme = EditorView.theme({
 const modeOf = (ext: string) => (ext === 'tex' || ext === 'tikz' ? [StreamLanguage.define(stex), syntaxHighlighting(style)]
   : ext === 'svg' ? [StreamLanguage.define(xml), syntaxHighlighting(style)] : [])
 
-/** 고칠 수 있는 글 칸 (줄 번호 · 되돌리기 · ⌘S 저장) */
-function TextArea({ ui, ext, initial, onChange, onSave }: { ui: string; ext: string; initial: string; onChange(text: string): void; onSave(): void }) {
+/** 고칠 수 있는 글 칸 (줄 번호 · 되돌리기 · ⌘S 저장). 작업물 탭의 편집도 쓴다 */
+export function TextArea({ ui, ext, initial, onChange, onSave }: { ui: string; ext: string; initial: string; onChange(text: string): void; onSave(): void }) {
   const host = useRef<HTMLDivElement>(null)
   const cb = useRef({ onChange, onSave })
   cb.current = { onChange, onSave }
@@ -43,7 +44,7 @@ function TextArea({ ui, ext, initial, onChange, onSave }: { ui: string; ext: str
         extensions: [
           lineNumbers(), history(), EditorView.lineWrapping, theme, ...modeOf(ext),
           keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => { cb.current.onSave(); return true } }, ...defaultKeymap, ...historyKeymap]),
-          EditorView.updateListener.of((u) => { if (u.docChanged) cb.current.onChange(u.state.doc.toString()) }),
+          EditorView.updateListener.of((u) => { if (u.docChanged) cb.current.onChange(keepLineBreaks(u.state.doc.toString(), initial)) }),
         ],
       }),
     })

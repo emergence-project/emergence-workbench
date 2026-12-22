@@ -37,3 +37,11 @@
 @media (max-width: 600px) {
   .ob-web { margin: 0; border: 0; border-radius: 0; }
 }
+
+/* 편집 (OutputEditor.tsx, 명세 122): 글은 원본, 표는 누른 칸 위의 입력란 */
+.text-edit.in-tab { flex: 1; min-height: 0; height: auto; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.ob-edit { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ob-table.editing :is(th, td) { cursor: text; }
+.ob-table.editing :is(th, td):hover { background: var(--bg-hover); }
+.ob-cell-input { position: absolute; z-index: 4; box-sizing: border-box; min-width: 80px; padding: 0 var(--sp-3); border: 2px solid var(--focus-line); border-radius: 0; background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; outline: none; }
+@media (max-width: 600px) { .text-edit.in-tab.split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }

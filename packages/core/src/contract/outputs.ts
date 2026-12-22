@@ -120,9 +120,9 @@ export const OutputPatchBody = z.object({
   description: z.string().max(500).optional(),
 })
 /** 앱 안 편집기로 고치는 글 작업물의 확장자 (명세 92) */
-export const OUTPUT_TEXT_EDIT = ['md', 'txt', 'tex', 'tikz', 'svg', 'csv'] as const
+export const OUTPUT_TEXT_EDIT = ['md', 'txt', 'tex', 'tikz', 'svg', 'csv', 'tsv'] as const
 /** PUT /researches/:rid/outputs/:oid/text: 지금 판을 앱에서 고쳐 「나」의 새 판으로 (사용자만, 명세 92) */
-export const OutputTextBody = z.object({ baseHash: z.string(), text: z.string() })
+export const OutputTextBody = z.object({ baseHash: z.string(), text: z.string(), /** 이 판의 한 줄 (끌어 고친 것을 적는다, 명세 122) */ note: z.string().max(200).optional() })
 /** DELETE /researches/:rid/outputs/:oid (사용자만, 근거로 쓰이면 거절) */
 export const OutputDeleteBody = z.object({ baseHash: z.string() })
 /** POST /researches/:rid/outputs/:oid/open: 판 하나를 이 컴퓨터의 기본 앱으로 (없으면 지금 판) */

@@ -16,9 +16,9 @@ export function outputsApi(rid: string) {
     /** 상태(확인함 · 보관 · 되돌리기)와 설명 */
     patch: (id: string, baseHash: string, patch: { state?: OutputStored; description?: string }) => req(`${base}/${enc(id)}`, send('PATCH', { baseHash, ...patch })).then((r) => json<OutputOne>(r)),
     /** 앱 안 편집기로 지금 판 고치기: 「나」의 새 판 (명세 92) */
-    editText: (id: string, baseHash: string, text: string) => req(`${base}/${enc(id)}/text`, send('PUT', { baseHash, text })).then((r) => json<OutputOne>(r)),
-    /** 지금 판의 글 (편집기가 연다) */
-    text: (id: string) => req(`${base}/${enc(id)}/file`).then(async (r) => { if (!r.ok) throw new Error(t(`파일을 읽지 못함 (${r.status})`, `Could not read the file (${r.status})`)); return r.text() }),
+    editText: (id: string, baseHash: string, text: string, note?: string) => req(`${base}/${enc(id)}/text`, send('PUT', { baseHash, text, ...(note && { note }) })).then((r) => json<OutputOne>(r)),
+    /** 판 하나의 글 (없으면 지금 판) */
+    text: (id: string, v?: number) => req(`${base}/${enc(id)}/file${v ? `?v=${v}` : ''}`).then(async (r) => { if (!r.ok) throw new Error(t(`파일을 읽지 못함 (${r.status})`, `Could not read the file (${r.status})`)); return r.text() }),
     /** 삭제 (확인 창에서만) */
     remove: (id: string, baseHash: string) => req(`${base}/${enc(id)}`, send('DELETE', { baseHash })).then((r) => json<OutputOk>(r)),
     reveal: (id: string) => req(`${base}/${enc(id)}/reveal`, send('POST', {})).then((r) => json<OutputOk>(r)),

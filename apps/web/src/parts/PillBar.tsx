@@ -12,12 +12,12 @@ export interface PillComment { on: boolean; count: number; tip: string; onToggle
 export interface PillZoom { label: string; canOut: boolean; canIn: boolean; onStep(d: 1 | -1): void; onFit(): void; fitTip?: string }
 
 /** 셋째 자리의 단추. 고른 글을 쓰는 단추라 누를 때 고름을 풀지 않는다 */
-export function PillButton({ children, ui, tip, disabled, onClick }: { children: ReactNode; ui: string; tip: string; disabled?: boolean; onClick(): void }) {
-  return <button type="button" className="pill-btn" data-ui={ui} title={tip} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{children}</button>
+export function PillButton({ children, ui, tip, on, strong, disabled, onClick }: { children: ReactNode; ui: string; tip: string; /** 둘 가운데 하나인 단추(보기/편집)의 지금 것 */ on?: boolean; /** 지금 할 일 (저장) */ strong?: boolean; disabled?: boolean; onClick(): void }) {
+  return <button type="button" className={cx('pill-btn', on && 'on', strong && 'strong')} aria-pressed={on} data-ui={ui} title={tip} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{children}</button>
 }
 
-export function PillBar({ comment, zoom, more, className, ui = '알약 막대', children }: {
-  comment?: PillComment; zoom?: PillZoom; more?: MoreItem[]; className?: string; ui?: string
+export function PillBar({ comment, zoom, more, moreTip, className, ui = '알약 막대', children }: {
+  comment?: PillComment; zoom?: PillZoom; more?: MoreItem[]; moreTip?: string; className?: string; ui?: string
   /** 셋째 자리: 그곳에만 있는 것 (작업물의 보기/편집, 문헌의 하이라이트 · 코멘트) */
   children?: ReactNode
 }) {
@@ -35,7 +35,7 @@ export function PillBar({ comment, zoom, more, className, ui = '알약 막대', 
         <button type="button" className="pill-btn icon" data-ui="확대" data-tip={t('확대', 'Zoom in')} aria-label={t('확대', 'Zoom in')} disabled={!zoom.canIn} onClick={() => zoom.onStep(1)}>{Icon.plus}</button>
       </div>}
       {children && <div className="pill-group">{children}</div>}
-      {!!more?.length && <div className="pill-group"><MoreMenu small items={more} ui="막대 메뉴" /></div>}
+      {!!more?.length && <div className="pill-group"><MoreMenu small items={more} ui="막대 메뉴" tip={moreTip} /></div>}
     </div>
   )
 }
