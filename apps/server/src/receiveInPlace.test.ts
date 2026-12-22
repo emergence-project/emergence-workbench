@@ -59,6 +59,27 @@ describe('그 자리에서 받기', () => {
     expect([read('README.md'), read('notes/n.md'), read('notes.this-computer-20261201'), read('only.md')]).toEqual(['github\n', 'n\n', '파일이던 것\n', '여기에만\n'])
   })
 
+  it('가리키는 곳이 없는 링크가 있어도 끝까지 받고 링크를 남긴다', async () => {
+    const template = path.join(tmp, 'template-link')
+    write(template, 'b.md', 'template\n')
+    const { url, lib, read, names } = setup('link', { 'a.md': 'github a\n', 'b.md': 'github b\n' }, { 'a.md': 'local a\n' })
+    fs.symlinkSync(path.join(tmp, 'nowhere'), path.join(lib, 'b.md'))
+    expect(await adopt(lib, url, template, NOW)).toBe(true)
+    expect([read('a.md'), read('b.md')]).toEqual(['github a\n', 'github b\n'])
+    expect(names()).toContain('b.this-computer-20261201.md')
+  })
+
+  it('이 폴더에만 있던 커밋을 ref로 남긴다', async () => {
+    const { url, lib } = setup('commits', { 'a.md': 'github\n' }, { 'a.md': 'v1\n', 'gone.md': '커밋했다가 지운 글\n' })
+    g(lib, 'add', '.'); g(lib, 'commit', '-qm', 'one')
+    g(lib, 'rm', '-q', 'gone.md'); g(lib, 'commit', '-qm', 'two')
+    const old = g(lib, 'rev-parse', 'HEAD')
+    expect(await adopt(lib, url, undefined, NOW)).toBe(true)
+    expect(g(lib, 'for-each-ref', '--format=%(objectname)', 'refs/workbench/before-receive')).toBe(old)
+    await adopt(lib, url, undefined, NOW) // 다시 받아도 새 ref가 생기지 않는다
+    expect(g(lib, 'for-each-ref', '--format=%(objectname)', 'refs/workbench/before-receive')).toBe(old)
+  })
+
   it('줄 끝을 바꾸는 저장소에서 같은 글을 다른 글로 보지 않는다', async () => {
     const { url, lib, names } = setup('eol', { 'a.md': 'one\ntwo\n' }, { 'a.md': 'one\r\ntwo\r\n' })
     g(lib, 'config', 'core.autocrlf', 'true')

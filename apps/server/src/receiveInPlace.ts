@@ -14,7 +14,7 @@ function asideName(file: string, day: string): string {
   const stem = `${file.slice(0, file.length - ext.length)}.this-computer-${day}`
   for (let i = 1; ; i++) {
     const name = `${stem}${i === 1 ? '' : `-${i}`}${ext}`
-    if (!fs.existsSync(name)) return name
+    if (!fs.lstatSync(name, { throwIfNoEntry: false })) return name // 가리키는 곳이 없는 링크도 있는 것으로 본다
   }
 }
 
