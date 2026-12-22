@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type ChatEffort, type ChatMessageBody, type ChatModel, type ImageIn } from './api'
 import { useCmdEnter } from './cmdEnter'
 import { bulletsToMarkdown, markdownToBullets } from '@rw/core'
+import { CHAT_IMAGES_MAX, CHAT_TEXT_MAX } from '@rw/core/contract/agentChats'
 import { onListKey } from './listInput'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -202,6 +203,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const [openChip, setOpenChip] = useState<string | null>(null)
   const chips = useRef<HTMLDivElement>(null)
   useDismiss(openChip !== null, chips, () => setOpenChip(null))
+  /** 그림을 더한다. 한 번에 보내는 수를 넘으면 조용히 버리지 않고 알린다 (12/22) */
+  const addPictures = (more: (ImageIn & { name: string; of?: string })[]) => {
+    if (images.length + more.length > CHAT_IMAGES_MAX) setFail(t(`그림은 한 번에 ${CHAT_IMAGES_MAX}장까지입니다. 나머지는 붙이지 않았습니다`, `Up to ${CHAT_IMAGES_MAX} images at a time. The rest were not attached`))
+    setImages((xs) => [...xs, ...more].slice(0, CHAT_IMAGES_MAX))
+  }
   const [autoOff, setAutoOff] = useState(false)
   const [fail, setFail] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -216,7 +222,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   useInbox(rid, (got) => {
     setAttach((a) => [...a, ...got.map((g) => g.a)])
     const ims = got.flatMap((g) => (g.im ? [{ ...g.im, of: attachKey(g.a) }] : []))
-    if (ims.length) setImages((xs) => [...xs, ...ims].slice(0, 4))
+    if (ims.length) addPictures(ims)
     box.current?.focus()
   }, root)
   const autoKey = auto ? `${auto.kind}:${auto.ref}` : ''
@@ -224,10 +230,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   useEffect(() => {
     if (!fill) return
     // 빼 온 글의 「- 」 목록도 친 글처럼 「• 」로 (12/1, ListArea와 같게)
-    if (fill.text !== undefined) { setText(markdownToBullets(fill.text)); setCaret(fill.text.length) }
+    // 적던 글이 있으면 지우지 않고 그 뒤에 붙인다 (fillDraft와 같게, 12/22)
+    if (fill.text !== undefined) { const had = text.trim(), next = `${had ? `${had}\n\n` : ''}${markdownToBullets(fill.text)}`; setText(next); setCaret(next.length) }
     // 기다리던 지시를 고칠 때 붙인 것 · 그림도 함께 돌아온다
     if (fill.attach?.length) setAttach((a) => [...a, ...fill.attach!.filter((x) => !a.some((y) => y.kind === x.kind && y.ref === x.ref && y.text === x.text))])
-    if (fill.images?.length) setImages((xs) => [...xs, ...fill.images!.map((im, i) => ({ ...im, name: im.name || t(`그림 ${i + 1}`, `Image ${i + 1}`) }))].slice(0, 4))
+    if (fill.images?.length) addPictures(fill.images.map((im, i) => ({ ...im, name: im.name || t(`그림 ${i + 1}`, `Image ${i + 1}`) })))
     box.current?.focus()
   }, [fill?.n]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -300,7 +307,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (!ok.length) return false
     if (ok.some((f) => f.size > MAX_IMAGE)) { setFail(t('그림은 한 장에 5MB까지입니다', 'Images can be up to 5 MB each')); return true }
     const read = await Promise.all(ok.map(readImage))
-    setImages((xs) => [...xs, ...read].slice(0, 4))
+    addPictures(read)
     return true
   }
   const onPaste = (e: ClipboardEvent) => {
@@ -318,6 +325,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     // 화면에서만 「• 」로 보인 글머리는 마크다운 「- 」로 보낸다
     const v = bulletsToMarkdown(value.trim())
     if (!v || busy) return
+    if (v.length > CHAT_TEXT_MAX) return setFail(t(`글이 너무 깁니다: ${v.length.toLocaleString()}자. 한 번에 ${CHAT_TEXT_MAX.toLocaleString()}자까지 보냅니다`, `The message is too long: ${v.length.toLocaleString()} characters. Up to ${CHAT_TEXT_MAX.toLocaleString()} at a time`))
     setBusy(true); setFail(null)
     try {
       const ok = await onSubmit({ text: v, view: screenLine(), ...(all.length && { attach: all }), ...(images.length && { images: images.map(({ type, data, name }) => ({ type, data, name: name.slice(0, 200) })) }) })
