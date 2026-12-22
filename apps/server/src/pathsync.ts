@@ -174,6 +174,11 @@ async function commitsInPaths(root: string, paths: string[], base: string): Prom
   return true
 }
 
+/** base 뒤에 이 파일들을 바꾼 이 컴퓨터의 커밋 가운데 author가 아닌 사람의 것이 있는지 */
+async function othersCommitted(root: string, base: string, files: string[], author: { name: string; email: string }): Promise<boolean> {
+  return lines(await git(root, ['log', '--format=%an <%ae>', `${base}..HEAD`, '--', ...files])).some((who) => who !== `${author.name} <${author.email}>`)
+}
+
 /**
  * 이 컴퓨터의 브랜치를 GitHub에 올린 커밋으로 옮긴다. 올린 커밋은 GitHub 최신 + 이 컴퓨터가 바꾼 정한 경로의 파일이라
  * 이 컴퓨터의 내용을 모두 담는다. 이 컴퓨터에만 있는 커밋(병합 커밋 없이)이 모두 정한 경로 안이고,
@@ -233,6 +238,11 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
   if (base === up && await commitsInPaths(root, paths, up)) {
     await push('HEAD')
     return { commit, pushed: true, files, message: t(`GitHub에 올렸습니다 (${files.length}개 파일)`, `Pushed to GitHub (${files.length} ${files.length === 1 ? 'file' : 'files'})`) }
+  }
+
+  // 아래(3 · 2-b)는 이 컴퓨터의 커밋들을 opts.author의 커밋 하나로 묶는다. 다른 사람의 커밋이 섞여 있으면 그 줄이 작성자의 것으로 보이므로 올리지 않는다
+  if (opts.author && await othersCommitted(root, base, files, opts.author)) {
+    throw new PathSyncError(t(`이 파일에 아직 올리지 않은 다른 사람의 커밋이 있어 묶어 올리지 않았습니다: ${files.join(', ')}. 커밋은 이 컴퓨터에 남아 있습니다. 터미널에서 git pull --rebase로 합친 뒤 올려 주세요`, `Not pushed because these files have someone else's commits that are not on GitHub yet: ${files.join(', ')}. The commits stay on this computer. Merge with git pull --rebase in a terminal, then push`), commit)
   }
 
   // 3. GitHub에서 이 컴퓨터가 모르는 내용으로 바뀐 파일이 있으면 멈춘다

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { pendingPaths, publishPaths } from './pathsync.js'
+import { PathSyncError, pendingPaths, publishPaths } from './pathsync.js'
 import { buildApp } from './app.js'
 import { autoPull, syncNow } from './gitsync.js'
 import { withRepoLock } from './repoLock.js'
@@ -152,6 +152,34 @@ describe('정한 경로만 GitHub에 올리기', () => {
     await publishPaths(mac, PATHS, { ...opts, merge: true, mergeText: (f) => (f.endsWith('b.md') ? () => 'both\n' : undefined) })
     const up = g(remote, 'show', 'main:workbench/comments/a.md')
     for (const part of ['CLOUD', 'mine', '틈에 쓴 답']) expect(up).toContain(part)
+  })
+
+  it.each([['다른 파일', 'manuscript.tex'], ['같은 파일', 'workbench/comments/a.md']])('사람의 올리지 않은 커밋이 있으면 에이전트 커밋 하나로 묶어 올리지 않는다 (GitHub가 %s을 고쳐 앞섬)', async (_n, file) => {
+    const { remote, mac, cloud } = setup(`author-${path.basename(file)}`)
+    const agent = { name: 'Agent', email: 'agent@example.com' }
+    const note = 'workbench/comments/a.md'
+    write(mac, note, '# a\n2\n3\n4\n5\n'); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    write(cloud, file, `cloud\n${file === note ? '2\n3\n4\n5\n' : ''}`); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    const up = g(remote, 'rev-parse', 'main')
+    fs.appendFileSync(path.join(mac, note), '사람의 줄\n'); g(mac, 'commit', '-qam', 'person')
+    const person = g(mac, 'rev-parse', 'HEAD')
+    fs.appendFileSync(path.join(mac, note), '에이전트의 줄\n')
+    const err: unknown = await publishPaths(mac, [note], { message: 'Agent: edit', adopt: true, merge: true, author: agent }).then(() => null, (e: unknown) => e)
+    expect(err).toBeInstanceOf(PathSyncError)
+    expect(err).toMatchObject({ commit: g(mac, 'rev-parse', '--short', 'HEAD') })
+    expect(g(remote, 'rev-parse', 'main')).toBe(up)
+    expect(g(mac, 'rev-parse', 'HEAD~1')).toBe(person)
+    expect(g(mac, 'log', '-2', '--format=%an')).toBe('Agent\nt')
+    const blame = g(mac, 'blame', '--line-porcelain', '--', note).split('\n').filter((l) => l.startsWith('author ')).slice(-2)
+    expect(blame).toEqual(['author t', 'author Agent'])
+  })
+
+  it('이 컴퓨터의 올리지 않은 커밋이 모두 그 에이전트 것이면 전처럼 묶어 올린다', async () => {
+    const { remote, mac, cloud } = setup('author-own')
+    write(cloud, 'manuscript.tex', 'cloud\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    write(mac, 'workbench/comments/a.md', '# a\n에이전트\n')
+    expect(await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true, author: { name: 'Agent', email: 'agent@example.com' } })).toMatchObject({ pushed: true, adopted: true })
+    expect(g(remote, 'log', '-1', '--format=%an', 'main')).toBe('Agent')
   })
 
   it('원격에서도 같은 파일이 이 컴퓨터가 모르는 내용으로 바뀌었으면 올리지 않고 멈춘다', async () => {
