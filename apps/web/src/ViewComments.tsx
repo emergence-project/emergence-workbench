@@ -20,6 +20,8 @@ export interface CommentTo { name: string; send(m: Pick<ChatMessageBody, 'text' 
 export interface CommentInto { list: readonly ViewComment[]; add(c: ViewComment): void }
 
 export interface ViewComments {
+  /** 고칠 수 없고 읽기만 하는 파일 */
+  read: boolean
   on: boolean; kept: ViewComment[]; full: boolean; note: string; busy: boolean; to: CommentTo
   /** 열린 댓글 칸. spot이 없으면 전체에 대한 말 */
   open: { at: Anchor; spot?: Spot } | null
@@ -58,10 +60,10 @@ export function useViewComments({ keep: key, into, file, to, whole = false }: { 
     return () => document.removeEventListener('keydown', key)
   }, [idle])
   return {
-    on, kept, full, note, busy, to, open, setNote, close,
+    read: !!file.read, on, kept, full, note, busy, to, open, setNote, close,
     pill: {
       on, count: collected.length, onToggle: toggle,
-      tip: on ? t('댓글 끄기', 'Stop asking') : whole ? t('에이전트에게 말하기', 'Tell the agent') : t('고칠 곳을 골라 에이전트에게 말하기', 'Pick a place and tell the agent'),
+      tip: on ? t('댓글 끄기', 'Stop asking') : whole ? t('에이전트에게 말하기', 'Tell the agent') : file.read ? t('한 곳을 골라 에이전트에게 묻기', 'Pick a place and ask the agent') : t('고칠 곳을 골라 에이전트에게 말하기', 'Pick a place and tell the agent'),
     },
     place: (spot, at) => setOpen({ spot, at }),
     keep: () => { const add = typed(); if (!add.length || full) return; if (into) into.add(add[0]!); else save([...kept, ...add]); setNote(''); close() },
@@ -92,7 +94,7 @@ export function CommentBox({ c }: { c: ViewComments }) {
         {c.kept.map((k) => <li key={k.n}><b>{circled(k.n)}</b><span title={k.spot?.where}>{k.note}</span>
           <IconButton sm muted aria-label={t(`${circled(k.n)} 댓글 제거`, `Remove ${circled(k.n)}`)} onClick={() => c.drop(k.n)}>{Icon.x}</IconButton></li>)}
       </ul>}
-      <SendArea rows={3} autoFocus maxLength={2000} value={c.note} aria-label={label} placeholder={c.open.spot ? t('여기를 어떻게 고칠까요?', 'What should change here?') : t('무엇을 고칠까요?', 'What should change?')}
+      <SendArea rows={3} autoFocus maxLength={2000} value={c.note} aria-label={label} placeholder={c.read ? t('무엇을 물을까요?', 'What do you want to ask?') : c.open.spot ? t('여기를 어떻게 고칠까요?', 'What should change here?') : t('무엇을 고칠까요?', 'What should change?')}
         onChange={(e) => c.setNote(e.target.value)} onSend={() => void c.send()} />
       <div className="view-comment-foot">
         <span className="muted" title={c.to.name}>{t(`${c.to.name}에 보냄`, `To ${c.to.name}`)}</span>

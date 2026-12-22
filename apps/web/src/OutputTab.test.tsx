@@ -7,7 +7,7 @@ import type { OutputRow } from './api'
 import { OutputBody, pageWidth, TableSheet, viewOf } from './OutputBody'
 import { OutputDetail } from './OutputInfo'
 import { hasBar, OutputSheet, OutputTab } from './OutputTab'
-import { handedBy } from './outputComments'
+import { handedBy, openedBy } from './outputComments'
 import { outputMenu, type useOutputActions } from './outputActions'
 import { onSecondPress, outputName } from './outputsView'
 import { numberCols, parseTable, TABLE_ROWS } from './outputTable'
@@ -63,6 +63,12 @@ describe('작업물 탭', () => {
     expect(handedBy(o, chats(['c1'], ['c2']))?.id).toBe('c2')
     expect(handedBy(o, chats(['c1'], ['c2', true]))?.id).toBe('c1')
     expect(handedBy(o, chats(['c9']))).toBeUndefined()
+  })
+  it('PDF의 댓글은 오른쪽에 열린 대화로. 보관했거나 입력란이 없는 대화면 새 대화', () => {
+    const c = (id: string, x: object = {}) => ({ id, archived: false, ...x })
+    expect(openedBy('c1', [c('c1'), c('c2')])?.id).toBe('c1')
+    for (const x of [{ archived: true }, { machine: 'mac' }, { oldMain: true }]) expect(openedBy('c1', [c('c1', x)])).toBeUndefined()
+    expect(openedBy(null, [c('c1')])).toBeUndefined()
   })
   it('지웠거나 없는 작업물은 그렇다고 적는다', () => {
     const w = html(<OutputTab rid="p" id="2026-01-01-gone" focused />, (c) => c.setQueryData(qk.outputs('p'), { outputs: [row()] }))

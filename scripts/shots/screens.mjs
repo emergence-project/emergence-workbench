@@ -440,6 +440,8 @@ export const DEFAULT_SCREENS = [
   ['paper-read', '#/papers/read/0000.10001', 'PDF'],
   ['paper-read-doi', '#/papers/read/10.0000%2Fexample.2026.022', '넣기 전 논문'],
   ['paper-open-paint', '#/papers/open/doeStructurePlanar2004', '칠한 곳 메뉴', '![data-ui="PDF"] .pdf-paint'],
+  // PDF 도구 줄의 알약 막대로 댓글 켜기 (12/22 명세 122) 다음 그림에 댓글이 켜진 채 남지 않게 이 화면의 끝에 둔다
+  ['paper-open-ask', '#/papers/open/doeStructurePlanar2004', 'PDF', '[data-ui="알약 막대"] [data-ui="댓글"]'],
   // 그림 라이브러리 (4단계; 10/6 L2 첫 화면): 첫 화면, 목록의 카드(공용 · 프로젝트 전용, tikz 하나), 카드를 고른 모습(오른쪽 칸), 표
   ['figures', '#/figures', '통계 줄'],
   ['figures-cards', '#/figures/list', '그림 카드'],

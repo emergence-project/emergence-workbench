@@ -6,7 +6,18 @@
 .pdf-shell > .pdf-area { position: relative; } /* 쪽의 offsetTop이 스크롤 칸 기준이 되게 (PdfView PAGE_GAP) */
 .pdf-tools { white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 .pdf-tools > *, .pdf-tools-where > *, .pdf-tools-act > * { flex-shrink: 0; }
-.pdf-tools-where, .pdf-tools-act { display: flex; align-items: center; gap: 2px; }
+.pdf-tools-where, .pdf-tools-act { flex: 1 0 auto; display: flex; align-items: center; gap: 2px; }
+.pdf-tools-act { justify-content: flex-end; }
+/* 알약 막대가 머리줄 한 줄 안에 든다: 높이와 그림자를 줄인다 */
+.pdf-tools .pill-bar { margin: 0; padding: 1px; max-width: none; box-shadow: none; }
+.pdf-tools .pill-btn { height: var(--input-h-sm); }
+.pdf-tools .pill-btn .ico svg { width: 15px; height: 15px; }
+/* 댓글을 켠 동안: 글 위에서는 고르고, 빈 곳에서는 영역을 끈다. 링크는 누르지 않는다 */
+.pdf-shell.asking .pdf-page { cursor: crosshair; }
+.pdf-shell.asking .pdf-text { cursor: crosshair; }
+.pdf-shell.asking .pdf-text span { cursor: text; }
+.pdf-shell.asking .pdf-link { pointer-events: none; }
+.pdf-page > .pc-mark { z-index: 3; pointer-events: none; }
 /* 부품 예외: 다른 화면이 막대에 넣는 버튼(tools)을 막대의 옅은 도구 색에 맞춘다 */
 .pdf-tools .btn { padding: 0 var(--sp-2); color: var(--text-2); }
 /* 부품 예외: 위와 같은 막대 도구 색 */
@@ -15,9 +26,8 @@
 /* 부품 예외: 막대 도구는 못 누를 때 흐리게 대신 옅은 색 */
 .pdf-tools .btn:disabled { opacity: 1; color: var(--text-3); }
 /* 두 칸으로 나눠 PDF 칸이 좁을 때 (10/5 피드백 "pdf의 코멘트 기능이 깨짐"): 글자 이름을 빼고 기호만, 더 좁으면 확대·축소 · 쪽 넘기기도 뺀다 */
-@container (max-width: 540px) { .pdf-tool-label { display: none; } .pdf-tools { padding: 0 var(--sp-2); } }
-@container (max-width: 400px) { .pdf-tools [data-ui="축소"], .pdf-tools [data-ui="확대"], .pdf-tools [data-ui="이전 쪽"], .pdf-tools [data-ui="다음 쪽"], .pdf-tools-sep { display: none; } }
-@container (max-width: 260px) { .pdf-tools [data-ui="폭에 맞춤"] { display: none; } }
+@container (max-width: 620px) { .pdf-tool-label { display: none; } .pdf-tools { padding: 0 var(--sp-2); } }
+@container (max-width: 400px) { .pdf-tools [data-ui="이전 쪽"], .pdf-tools [data-ui="다음 쪽"], .pdf-tools .pill-zoom { display: none; } }
 .pdf-pageno { display: inline-flex; align-items: center; gap: 3px; margin: 0 var(--sp-1); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .pdf-pageno input { width: 34px; height: var(--input-h-sm); text-align: right; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font-size: var(--fs-sm); padding: 0 var(--sp-1); }
 

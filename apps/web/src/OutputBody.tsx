@@ -12,6 +12,7 @@ import { RepoFileBody } from './RepoFileTab'
 import { t } from './i18n'
 import { MarkLayer } from './MarkLayer'
 import type { Anchor } from './menuPlace'
+import type { ViewComments } from './ViewComments'
 import { circled } from './pictureMarks'
 import { cellsWhere, markSpot, textWhere, type CellRange, type Spot, type ViewComment } from './viewSpots'
 import { Button } from './parts/Button'
@@ -39,13 +40,13 @@ export interface BodyPick { on: boolean; now?: Spot; kept: readonly ViewComment[
 const NO_PICK: BodyPick = { on: false, kept: [], place: () => undefined }
 
 /** 작업물 하나의 지금 판. 감싸는 곳은 세로 flex 칸이어야 한다 (본문이 남은 높이를 채운다). zoom 1 = 폭에 맞춤 */
-export function OutputBody({ rid, o, zoom = 1, pick = NO_PICK }: { rid: string; o: OutputRow; zoom?: number; pick?: BodyPick }) {
+export function OutputBody({ rid, o, zoom = 1, pick = NO_PICK, ask }: { rid: string; o: OutputRow; zoom?: number; pick?: BodyPick; /** PDF의 도구 줄에 넣을 댓글 */ ask?: ViewComments }) {
   const view = viewOf(o.ext)
   const file = outputsApi(rid).fileUrl(o.id, undefined, stampOf(o))
   if (o.missing) return <Empty center>{t('파일이 작업물 폴더에 없습니다. 지웠거나 이름을 바꿨을 수 있습니다', 'The file is not in the output folder. It may have been deleted or renamed')}</Empty>
   if (view === 'none') return <NoPreview rid={rid} o={o} why={t('이 형식은 앱에서 미리 보지 못합니다.', 'The app cannot preview this format.')} />
   if (view === 'image') return <Picture src={file} name={o.name} wide={o.ext === 'svg'} zoom={zoom} pick={pick} />
-  if (view === 'pdf') return <PdfView url={file} highlight={NO_BOXES} onPick={() => undefined} remember={`output:${rid}/${o.id}`} />
+  if (view === 'pdf') return <PdfView url={file} highlight={NO_BOXES} onPick={() => undefined} remember={`output:${rid}/${o.id}`} ask={ask} />
   if (o.size > READ_MAX) return <NoPreview rid={rid} o={o} why={t(`파일이 커서(${bytes(o.size)}) 앱에서 미리 보지 않습니다.`, `The file is too large (${bytes(o.size)}) to preview in the app.`)} />
   if (view === 'html') return <WebPage src={outputsApi(rid).frameUrl(o.id, stampOf(o))} title={o.name} zoom={zoom} />
   return <TextBody rid={rid} o={o} view={view} zoom={zoom} pick={pick} />

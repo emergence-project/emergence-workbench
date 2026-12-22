@@ -57,7 +57,7 @@ export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; fo
   </div>
 }
 
-/** 막대를 둘지: PDF는 제 도구 줄이 있고, 그리지 못하는 형식과 없는 파일에는 고르거나 키울 것이 없다 */
+/** 막대를 따로 둘지: PDF의 막대는 제 도구 줄 안에 있고(PdfView.tsx), 그리지 못하는 형식과 없는 파일에는 고르거나 키울 것이 없다 */
 export function hasBar(o: OutputRow): boolean {
   const view = viewOf(o.ext)
   return !o.missing && view !== 'none' && view !== 'pdf' && (view === 'image' || o.size <= READ_MAX)
@@ -69,7 +69,7 @@ function OutputView({ rid, o }: { rid: string; o: OutputRow }) {
   const c = useViewComments({ keep: `output:${rid}/${o.id}`, file: { ref: `${o.folder}${o.name}`, name: o.name, v: o.versions.at(-1)?.n }, to: useOutputCommentTo(rid, o), whole: viewOf(o.ext) === 'html' })
   return <>
     {hasBar(o) && <PillBar comment={c.pill} zoom={{ label: `${Math.round(zoom * 100)}%`, canOut: zoom > ZOOM_MIN, canIn: zoom < ZOOM_MAX, onStep: (d) => setZoom(stepZoom(zoom, d)), onFit: () => setZoom(1) }} />}
-    <section className="pane" data-ui="본문"><OutputBody rid={rid} o={o} zoom={zoom} pick={{ on: c.on, now: c.open?.spot, kept: c.kept, place: c.place }} /></section>
+    <section className="pane" data-ui="본문"><OutputBody rid={rid} o={o} zoom={zoom} pick={{ on: c.on, now: c.open?.spot, kept: c.kept, place: c.place }} ask={c} /></section>
     <CommentBox c={c} />
   </>
 }

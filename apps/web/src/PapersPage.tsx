@@ -8,6 +8,8 @@ import { papersApi, type PaperList, type PaperRow } from './api'
 import { CommentablePdf, libraryPaperTarget } from './Comments'
 import { RecordsPanel } from './RecordsPanel'
 import { LIBRARY_RID } from '@rw/core'
+import { ANYWHERE } from './agentPanelOpen'
+import { useSideCommentTo } from './outputComments'
 import { Card } from './parts/Card'
 import { CardGrid } from './parts/CardGrid'
 import { AddRow } from './parts/AddRow'
@@ -383,7 +385,7 @@ export function AddPaper({ look, onSaved, onAdded, compact = false }: { look: 'r
  * 형광펜 네 색, 글을 고르지 않고 남긴 기록은 논문 전체에 대한 것.
  */
 function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; data: PaperList; ctx: Ctx; rightOpen: boolean; onSaved(m: string): void }) {
-  const target = libraryPaperTarget(paper.key, `논문 ${paper.title}`)
+  const target = libraryPaperTarget(paper.key, `논문 ${paper.title}`), to = useSideCommentTo(LIBRARY_RID, ANYWHERE)
   return (
     <main className={`stage full pl pl-open${rightOpen ? ' with-side' : ''}`} data-ui="논문 열기">
       <section className="pane">
@@ -392,7 +394,7 @@ function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; 
           <span className="sp" />
           <span className="muted">{paper.pdf.where === 'cloud' ? t('클라우드 (여는 동안 받아 옵니다)', 'Cloud (downloads while opening)') : t(`${HERE.ko}에 있음`, `On ${HERE.en}`)}</span>
         </PaneHead>
-        <CommentablePdf rid={LIBRARY_RID} target={target} url={paper.pdf.where === 'none' ? null : papersApi.pdfUrl(paper.key)} highlight={NO_BOXES} onPick={() => undefined} remember={paper.key} sideToc={`paper:${paper.key}`} />
+        <CommentablePdf rid={LIBRARY_RID} target={target} url={paper.pdf.where === 'none' ? null : papersApi.pdfUrl(paper.key)} file={{ ref: paper.key, name: paper.title, paper: true, read: true }} to={to} highlight={NO_BOXES} onPick={() => undefined} remember={paper.key} sideToc={`paper:${paper.key}`} />
       </section>
       {/* 오른쪽 사이드바 (11/24, 11/29): 상단바 단추로 여닫고, 오른쪽 레일로 정보 · 기록 · 에이전트를 오간다 */}
       {rightOpen && <InfoOrAgent ui="논문 열기 오른쪽" infoClass="pl-rs" onSaved={onSaved}
