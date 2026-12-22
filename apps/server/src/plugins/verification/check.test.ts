@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { LeanReport } from '@rw/core/contract/verification'
 import { makeRepo, tmp, useSampleApp } from '../../testkit.js'
 import { approveCheck, checkStatus, LEAN_RESULT, leanByLabel, revokeCheck, runCheck, settle, stopCheck, type CheckAt } from './check.js'
+import { copyForRun, readCheck } from './checkConfig.js'
 import { makeCheckFolder } from './checkSetup.js'
 import { boxBlocked, macBox, type Box } from './checkBox.js'
 
@@ -155,6 +156,14 @@ describe('저장소에서 바로 돌리지 않는다', () => {
     tool(`echo x > lean/.lake/built; ${reports({ version: 1, items: [item] })}`); approve(); await run()
     expect(status().last!.error).toBeUndefined()
     expect(fs.readdirSync(outside)).toEqual([])
+  })
+  it('중간 폴더가 링크면 저장소 밖의 파일을 사본에 옮기지 않는다', () => {
+    const outside = path.join(tmp, `secret-${n}`), to = path.join(tmp, `copy-${n}`)
+    fs.mkdirSync(outside); fs.writeFileSync(path.join(outside, 'key'), 'hidden'); fs.symlinkSync(outside, path.join(at.repo, 'lean/d'))
+    const read = readCheck(at.repo)
+    if (read.config !== 'ready') throw new Error('설정')
+    expect(() => copyForRun(at.repo, to, { ...read.setup, lean: 'tools', files: { 'lean/d/key': '' } })).toThrow()
+    expect(fs.existsSync(path.join(to, 'lean/d/key'))).toBe(false)
   })
   it('도는 동안 코드가 바뀌면 결과에 다시 확인이 붙는다', async () => {
     tool(`sleep 0.4; ${reports({ version: 1, items: [item] })}`); approve()
