@@ -10,7 +10,8 @@ import * as C from '@rw/core/contract/tasks'
 import type { Task, UserZone } from '@rw/core/contract/tasks'
 import { localDate, writeAtomic } from './fsutil.js'
 import { t as tl } from './i18n.js'
-import { newFormat2, scanSections, writesFormat2 } from './taskFormat2.js'
+import { userZoneChanges } from './taskChangeCheck.js'
+import { newFormat2, readSections, scanSections, writesFormat2 } from './taskFormat2.js'
 import { parseTask, readTask, saveTask, scanTasks, stamp, taskIdFor, taskPath, TASKS_DIR } from './tasks.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 import path from 'node:path'
@@ -25,6 +26,8 @@ const TITLE_MAX = 80
 export const closedError = () => new WorkbenchError(409, tl('사용자가 닫음: 닫은 작업에는 보고하지 않습니다. 다시 여는 것은 사용자만 합니다. 실행 기록(record_run)은 받습니다.', 'Closed by the user: a closed task takes no report. Only the user reopens it. Run records (record_run) are still accepted.'))
 const oldFormatError = (id: string) => new WorkbenchError(409, tl(`${id}은(는) 옛 형식 작업입니다. 옛 형식은 report_task의 kind(proposal · result)로 보고합니다.`, `${id} is an old-format task. Report on it with kind (proposal or result) of report_task.`))
 const switchError = () => new WorkbenchError(409, tl('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다(workbench/research.yaml의 task-format: 2). 켜는 것은 사용자가 합니다. 그때까지 새 작업은 add_task로 만들고 옛 형식으로 보고합니다.', 'This repository has not turned on writing task format 2 (task-format: 2 in workbench/research.yaml). The user turns it on. Until then create tasks with add_task and report in the old format.'))
+
+const frameError = (why = '') => new WorkbenchError(400, tl(`보낸 글이 절의 틀을 깹니다: ${why || '보낸 글이 다른 절까지 번집니다.'} 절 글 안에는 줄 맨 앞에 \`## 1.\` … \`## 5.\` 꼴을 쓰지 않습니다(소제목은 ###). 코드 울타리는 닫아야 합니다.`, `The text you sent breaks the section frame: ${why || 'it spills into another section.'} Inside a section do not start a line with \`## 1.\` … \`## 5.\` (use ### for subheadings), and close every code fence.`))
 
 /** 쓸 형식 2 작업을 읽는다: 없으면 404, 읽기 전용 · 옛 형식이면 거절 */
 export function readFormat2(wb: Workbench, id: string): Task & { v2: NonNullable<Task['v2']> } {
@@ -55,6 +58,9 @@ export function draftFormat2(wb: Workbench, o: { title?: string | undefined; slu
     title, ...(o.topic ? { topic: o.topic } : {}), agent: o.agent?.trim() || 'claude-code', created: stamp(now), ...(o.chat ? { chat: o.chat } : {}),
     'plan-by': o.planBy ?? 'none', ...(o.references?.length ? { references: o.references } : {}),
   }, o.plan)
+  // 1절에 적는 글이 다른 절(사용자의 5절 포함)을 꾸미지 못하게: 읽어 낸 절이 넣은 글 그대로인지 본다
+  const { sections, error } = readSections(frontMatter(content)?.body ?? '')
+  if (!sections || sections.plan !== (o.plan ?? '').replace(/\r\n/g, '\n').trim() || sections.summary || sections.process || sections.issues || sections.opinion) throw frameError(error)
   return { id, content }
 }
 
@@ -101,22 +107,26 @@ export function applyReport(t: Task, content: string, body: Report, now: Date): 
   // 절: 뒤에서부터 바꿔 앞 절의 자리가 밀리지 않게 한다
   const sectionText = (n: number) => { const s = scan.spans[n - 1]!; return text.slice(s.textStart, s.end) }
   const lines = (md: string) => md.trim().split(/\r?\n/).join(eol)
-  const setSection = (n: number, md: string | undefined) => {
-    if (md === undefined) return
+  /** 다 쓴 뒤에 절마다 있어야 할 글. 보내지 않은 절은 지금 바이트 그대로다 */
+  const want = [1, 2, 3, 4, 5].map(sectionText)
+  const putSection = (n: number, next: string) => {
     const s = scan.spans[n - 1]!
-    text = `${text.slice(0, s.textStart)}${md.trim() ? `${eol}${lines(md)}${eol}${eol}` : eol}${text.slice(s.end)}`
+    want[n - 1] = next
+    text = `${text.slice(0, s.textStart)}${next}${text.slice(s.end)}`
   }
+  const setSection = (n: number, md: string | undefined) => { if (md !== undefined) putSection(n, md.trim() ? `${eol}${lines(md)}${eol}${eol}` : eol) }
   setSection(4, body.issues)
   setSection(3, body.process)
   setSection(2, body.summary)
   if (body.plan) {
-    const s = scan.spans[0]!
     const kept = sectionText(1).replace(/\s+$/, '')
-    text = `${text.slice(0, s.textStart)}${kept}${kept.trim() ? `${eol}${eol}` : eol}${lines(planText(body.plan))}${eol}${eol}${text.slice(s.end)}`
+    putSection(1, `${kept}${kept.trim() ? `${eol}${eol}` : eol}${lines(planText(body.plan))}${eol}${eol}`)
     doc.set('plan-by', 'agent')
   }
   const after = scanSections(text)
-  if (!after.ok) throw new WorkbenchError(400, tl(`보낸 글이 절의 틀을 깹니다: ${after.error} 절 글 안에는 줄 맨 앞에 \`## 1.\` … \`## 5.\` 꼴을 쓰지 않습니다(소제목은 ###). 코드 울타리는 닫아야 합니다.`, `The text you sent breaks the section frame: ${after.error} Inside a section do not start a line with \`## 1.\` … \`## 5.\` (use ### for subheadings), and close every code fence.`))
+  if (!after.ok) throw frameError(after.error)
+  // 절이 다섯인 것만으로는 모자란다: 꾸민 절 머리 뒤에 울타리를 열어 두면 진짜 절이 그 안에 가려진다. 절마다 있어야 할 글과 바이트로 견준다
+  if (after.spans.some((s, i) => text.slice(s.textStart, s.end) !== want[i])) throw frameError()
 
   // 주장: 머리말의 원래 값(줄표 칸)을 주장 단위로 고친다. 앱이 모르는 하위 칸은 그대로 남는다
   const rawFront: unknown = doc.toJS()
@@ -186,6 +196,9 @@ export function applyReport(t: Task, content: string, body: Report, now: Date): 
   if (agentPart(check(build()).reportHash) !== agentPart(v2.reportHash)) doc.set('result-at', at)
   const next = build()
   check(next)
+  // 마지막 확인: 어느 칸으로 왔든 보고가 사용자 구역(1 · 5절 · 판정 칸 · 닫음 · 확인 시각)을 바꾸지 않는다. 규칙은 바뀐 것 검사와 같다
+  const touched = userZoneChanges(content, next)
+  if (touched.length) throw new WorkbenchError(400, tl(`보고가 사용자 구역을 바꾸게 되어 쓰지 않았습니다: ${touched.join(', ')}.`, `Not written: the report would change what only the user writes: ${touched.join(', ')}.`))
   return { content: next, claimIds }
 }
 
