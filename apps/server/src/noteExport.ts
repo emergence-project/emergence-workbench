@@ -10,6 +10,7 @@ import { collectTexFiles, slugOf } from './noteCopy.js'
 import { WorkbenchError, type Workbench } from './workbench.js'
 import { makeZip, type ZipEntry } from './zip.js'
 import type { FigureEmbedResolver, FigureEmbeds } from './figureEmbeds.js'
+import { withBlocks } from './noteBlocks.js'
 import { t as tl } from './i18n.js'
 
 /**
@@ -102,10 +103,12 @@ function exportBody(m: ExportSource, text: string, files: string[], dir: string,
   return { body, renamed }
 }
 
-function filesOf(m: ExportSource, repo: string): { mainAbs: string; text: string; files: string[]; skipped: string[]; dir: string; prefix: string } {
-  const mainAbs = path.join(repo, m.main)
-  const text = fs.readFileSync(mainAbs, 'utf8')
-  const { files, skipped } = m.format === 'md' ? { files: new Set([path.basename(mainAbs), ...markdownAssets(fs.readFileSync(mainAbs, 'utf8'), path.dirname(mainAbs))]), skipped: [] } : collectTexFiles(mainAbs)
+function filesOf(m: ExportSource, wb: Workbench): { mainAbs: string; text: string; files: string[]; skipped: string[]; dir: string; prefix: string } {
+  const mainAbs = path.join(wb.repo, m.main)
+  const source = fs.readFileSync(mainAbs, 'utf8')
+  // 끼워 넣은 블록은 원래 노트의 글로 (명세 123)
+  const text = m.format === 'md' ? withBlocks(wb, mainAbs, source) : source
+  const { files, skipped } = m.format === 'md' ? { files: new Set([path.basename(mainAbs), ...markdownAssets(text, path.dirname(mainAbs))]), skipped: [] } : collectTexFiles(mainAbs)
   const dir = path.dirname(mainAbs)
   // 같은 폴더의 .bib는 \bibliography 없이도 빌드에 쓰일 수 있어 함께 둔다 (연구노트 복사와 같게)
   for (const f of fs.readdirSync(dir)) if (f.endsWith('.bib')) files.add(f)
@@ -164,7 +167,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
 
   if (picked.length === 1) {
     const m = picked[0]!
-    const { mainAbs, text, files, skipped, dir, prefix } = filesOf(m, repo)
+    const { mainAbs, text, files, skipped, dir, prefix } = filesOf(m, wb)
     skippedAll.push(...skipped.map((s) => `${m.name}: ${s}`))
     root = slugOf(m.name)
     filename = m.name
@@ -202,7 +205,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
     const parts: string[] = []
     const noteMacros: string[] = []
     for (const m of picked) {
-      const { mainAbs, text, files, skipped } = filesOf(m, repo)
+      const { mainAbs, text, files, skipped } = filesOf(m, wb)
       skippedAll.push(...skipped.map((s) => `${m.name}: ${s}`))
       let slug = slugOf(m.name)
       for (let n = 2; used.has(slug); n++) slug = `${slugOf(m.name)}-${n}`
