@@ -13,6 +13,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import type { ChatExtras } from '@rw/core/contract/agentChats'
 import { appFile } from './agentPaths.js'
+import { inGitBox, readIn } from './gitBox.js'
 
 /** 플러그인 이름: 스킬은 에이전트 안에서 `${SKILLS_PLUGIN}:<이름>`이 된다 */
 export const SKILLS_PLUGIN = 'my-skills'
@@ -22,10 +23,9 @@ type McpConfig = Record<string, unknown> & { type?: string; command?: string; ur
 const home = () => process.env.RW_CLAUDE_HOME ?? os.homedir()
 
 /** SKILL.md 머리말의 name · description (없으면 폴더 이름 · 빈 설명) */
-function skillOf(dir: string, id: string): { name: string; description: string } | null {
-  const file = path.join(dir, 'SKILL.md')
-  let text: string
-  try { text = fs.readFileSync(file, 'utf8') } catch { return null }
+function skillOf(dir: string, id: string, cwd?: string): { name: string; description: string } | null {
+  const text = readSkill(dir, cwd)
+  if (text === undefined) return null
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
   let head: Record<string, unknown> = {}
   try { head = m ? (YAML.parse(m[1]!) ?? {}) as Record<string, unknown> : {} } catch { /* 머리말이 깨졌으면 폴더 이름만 */ }
@@ -39,7 +39,11 @@ export function userSkills(): { id: string; dir: string; name: string; descripti
   return skillsIn(path.join(home(), '.claude', 'skills'))
 }
 
-const readSkill = (dir: string): string => { try { return fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8') } catch { return '' } }
+/** SKILL.md의 글. 격리에 든 작업 폴더(cwd)의 것은 링크를 따라가지 않는다: 읽은 글을 에이전트에게 주므로, 읽지 못하는 파일을 가리켜 두면 그 글이 나간다 */
+const readSkill = (dir: string, cwd?: string): string | undefined => {
+  if (cwd && inGitBox(cwd)) return readIn(cwd, path.relative(cwd, path.join(dir, 'SKILL.md')))?.toString('utf8')
+  try { return fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8') } catch { return undefined }
+}
 
 /**
  * 저장소 스킬의 머리말에서 allowed-tools를 뺀다 (12/4 D1 독립 검토): 작업 폴더의 스킬은 에이전트나 다른 사람이 고칠 수 있다.
@@ -64,15 +68,15 @@ export function repoSkills(cwd: string, frozen = path.resolve(cwd) === path.reso
   // 앱 안 대화가 받는 앱 저장소의 스킬은 로컬 지침(.claude/skills → .agents/skills) 대신 고정 사본이다 (12/9 「떼어 두기」, core guide.ts APP_GUIDE_DIR).
   // 앱 저장소일 때만 고른다: 다른 저장소에 우연히 같은 이름의 폴더가 있어도 그 저장소의 .claude/skills를 준다
   if (frozen) { const dir = path.join(cwd, 'app-guide', 'skills'); if (fs.existsSync(dir)) return skillsIn(dir) }
-  return skillsIn(path.join(cwd, '.claude', 'skills'))
+  return skillsIn(path.join(cwd, '.claude', 'skills'), cwd)
 }
 
-function skillsIn(root: string): { id: string; dir: string; name: string; description: string }[] {
+function skillsIn(root: string, cwd?: string): { id: string; dir: string; name: string; description: string }[] {
   let names: string[]
   try { names = fs.readdirSync(root) } catch { return [] }
   return names.filter((n) => !n.startsWith('.')).sort().flatMap((id) => {
     const dir = path.join(root, id)
-    const s = skillOf(dir, id)
+    const s = skillOf(dir, id, cwd)
     return s ? [{ id, dir, ...s }] : []
   })
 }
@@ -119,7 +123,7 @@ export function chatExtras(reserved: string, repo?: string): ChatExtras {
  */
 export function skillsPluginDir(base = path.join(os.tmpdir(), `rw-agent-skills-${process.getuid?.() ?? 'u'}`), cwd?: string): string | null {
   const mine = userSkills()
-  const repo = cwd ? repoSkills(cwd).filter((r) => !mine.some((u) => u.id === r.id)).map((r) => ({ ...r, text: readSkill(r.dir) })) : []
+  const repo = cwd ? repoSkills(cwd).filter((r) => !mine.some((u) => u.id === r.id)).map((r) => ({ ...r, text: readSkill(r.dir, cwd) ?? '' })) : []
   const skills: { id: string; dir: string; text?: string }[] = [...mine, ...repo]
   if (!skills.length) return null
   // 저장소 스킬은 본문을 고쳐 넣으므로 본문까지 지문에 넣는다 (본문이 바뀌면 새 폴더)

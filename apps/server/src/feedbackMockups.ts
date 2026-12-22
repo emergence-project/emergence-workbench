@@ -80,7 +80,7 @@ export function copyMockups(worktree: string, fbDir: string, names: string[], no
   const from = new Map<string, string>(), own = path.join(worktree, 'mockups')
   for (const src of [own, keptMockups(worktree)]) {
     if (!fs.existsSync(src)) continue
-    for (const f of fs.readdirSync(src)) if (COPY_EXT.includes(path.extname(f).slice(1).toLowerCase()) && !from.has(f)) from.set(f, src)
+    for (const f of fs.readdirSync(src)) if (COPY_EXT.includes(path.extname(f).slice(1).toLowerCase()) && !from.has(f) && (src === own || fs.lstatSync(path.join(src, f)).isFile())) from.set(f, src)
   }
   const have = [...from.keys()]
   const out: string[] = []

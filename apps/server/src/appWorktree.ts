@@ -465,6 +465,8 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
 }
 
 const MAX_PATCH = 6000
+/** 글까지 읽어 보일 새 파일의 수: 넘으면 이름만 (하나씩 읽는 동안 서버가 멈추지 않게) */
+const MAX_NEW = 200
 
 /** 작업 폴더의 바뀐 파일: main과 갈라진 곳부터 지금 파일까지 (커밋 · 올리지 않은 것 · 새 파일) */
 export async function worktreeDiff(dir: string): Promise<FileDiff[]> {
@@ -477,7 +479,8 @@ export async function worktreeDiff(dir: string): Promise<FileDiff[]> {
     const patch = (await git(dir, ['diff', base, '--', file]).catch(() => '')).slice(0, MAX_PATCH)
     out.push({ file, added: Number(m[1]) || 0, removed: Number(m[2]) || 0, patch })
   }
-  for (const file of (await git(dir, ['ls-files', '--others', '--exclude-standard'])).split('\n').filter(Boolean)) {
+  for (const [i, file] of (await git(dir, ['ls-files', '--others', '--exclude-standard'])).split('\n').filter(Boolean).entries()) {
+    if (i >= MAX_NEW) { out.push({ file, added: 0, removed: 0, patch: '' }); continue }
     const text = readIn(dir, file)?.toString('utf8').slice(0, MAX_PATCH)
     if (text === undefined || text.includes('\0')) continue
     const lines = text.split('\n')
