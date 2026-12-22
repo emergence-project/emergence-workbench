@@ -19,6 +19,7 @@ import { recordLine } from '../workRecords'
 import { SendBackRow, sendJudgment, TaskCard } from '../WorkTasks'
 import { qk } from '../queries'
 import { ApproveConfirmAll, approveEach } from '../TurnGroup'
+import { TurnsMemo } from './PhoneMemo'
 import { Sheet } from './Sheet'
 import { isConfirm, TURN_GROUPS, useTurns, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
@@ -52,9 +53,9 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
   return (
     <main className="stage full ph-turns" data-ui="내 차례">
       <h1 className="sr-only">{t('내 차례', 'Your turn')}</h1>
-      {/* 수 줄 (11/30): 왼쪽 수, 오른쪽 끝 「확인만 모두 승인」(맥 목록 둘째 줄의 행동과 같다) */}
+      {/* 수 줄 (11/30): 왼쪽 수, 오른쪽 끝 「확인만 모두 승인」(맥 목록 둘째 줄의 행동과 같다)과 ＋ 메모 */}
       <div className="ph-head">{items.length > 0 && <span className="muted">{confirm.length ? t(`결정 ${count} · 확인 ${confirm.length}`, `Decide ${count} · Confirm ${confirm.length}`) : t(`${count}개`, `${count}`)}</span>}
-        <span className="sp" /><ApproveConfirmAll count={confirm.length} onApprove={async () => { await approveEach(confirm, approve); onSaved(t('모두 승인했습니다', 'Approved all')) }} /></div>
+        <span className="sp" /><ApproveConfirmAll count={confirm.length} onApprove={async () => { await approveEach(confirm, approve); onSaved(t('모두 승인했습니다', 'Approved all')) }} /><TurnsMemo /></div>
       {error && <Banner danger>{error}</Banner>}
       {failed.length > 0 && <Banner danger>{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</Banner>}
       {/* 묶음 머리 없이 한 목록 (11/30 사용자 결정, 맥과 같다. 11/23~11/29는 결정 필요 · 확인만 두 머리, 그 전에는 종류마다 머리 셋): 결정 필요 카드가 종류 차례로, 그 아래 확인만 줄 */}

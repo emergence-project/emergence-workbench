@@ -27,7 +27,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - 맨 위 수 줄은 「결정 n · 확인 n」이고, 「차례」 탭의 수는 결정 필요만 셉니다. 이 수는 맥 상단바 알림 종의 답할 것 수와 같습니다([알림 종과 배너](#/about/f-common/notices)).
 - **프로젝트** 탭은 프로젝트 목록(「내 차례」 수와 노트 상태 수) → 프로젝트 안(주제 · 기록 · 지시) → 주제의 노트 목록이고, 노트를 누르면 읽기 화면으로 열립니다. 폰의 노트 화면에는 수정 · 컴파일이 없고, 코멘트는 남깁니다.
 - **대화** 탭은 메신저처럼 대화 목록이 먼저이고, 줄을 누르면 맥과 같은 대화가 이어지며, 새 대화는 시트에서 씁니다.
-- **＋ 메모**는 어느 화면에서나 프로젝트 기록(메모 · 할 일 · 질문)을 남기고, 지금 보는 프로젝트가 먼저 골라져 있습니다(끝난 프로젝트여도).
+- **＋ 메모**는 프로젝트 기록(메모 · 할 일 · 질문)을 남기고, 지금 보는 프로젝트가 먼저 골라져 있습니다(끝난 프로젝트여도). 읽는 화면에서는 오른쪽 아래에 떠 있고, 「차례」에서는 맨 위 수 줄에 있습니다. 승인 · 판정 단추가 있는 화면(작업 문서 · 수정 검토 · 흐름)과 입력란이 있는 화면(대화 · 기록)에는 띄우지 않습니다.
 ### 목적
 - 연구실 밖에서는 사용자의 판단을 기다리는 일과 에이전트 대화에 닿을 수 없어, 맥 앞에 돌아올 때까지 일이 멈춥니다.
 ### 의도
@@ -62,6 +62,8 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - 출처: #937, 「카드 통일」
 - **폰에서 보기는 여러 기기로 쓰기가 켜져 있을 때만 보인다.** (2026-12-02)
   - 출처: #979
+- **＋ 메모를 승인 · 판정 단추가 있는 화면에 띄우지 않고, 「차례」에서는 수 줄로 옮긴다.** (2026-12-22)
+  - 까닭: 떠 있는 버튼이 주장 카드의 「승인」을 가렸다.
 
 <!-- en -->
 - On your phone is under Settings › Advanced and shows only while Use on several devices is on.
@@ -76,7 +78,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - The count row at the top reads "Decide n · Review n", and the count on the Turn tab counts only what needs a decision. It equals the number of things to answer in the Mac's notice bell ([Notice bell and banners](#/about/f-common/notices)).
 - The **Projects** tab goes project list (Your turn counts and note status counts) → inside a project (topics · records · instructions) → a topic's note list, and a note opens in the reading view. The phone's note screen has no edit or compile; comments still work.
 - The **Chats** tab lists conversations first, like a messenger; a row continues the same conversation as on the Mac, and a new conversation is written in a sheet.
-- **＋ Memo** leaves a project record (memo · to-do · question) from any screen, with the project the user is looking at chosen first (even a finished one).
+- **＋ Memo** leaves a project record (memo · to-do · question), with the project the user is looking at chosen first (even a finished one). It floats at the bottom right on reading screens and sits in the count row on Turn. It does not float on screens with approve or verdict buttons (task document, edit review, Flow) or with their own input (conversations, records).
 ### Purpose
 - Away from the lab the user cannot reach the work waiting for their decision or their agent conversations, so work stops until they are back at the Mac.
 ### Intent
@@ -111,3 +113,5 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - Source: #937, "one card design"
 - **On your phone shows only while Use on several devices is on.** (2026-12-02)
   - Source: #979
+- **＋ Memo does not float on screens with approve or verdict buttons, and on Turn it moves to the count row.** (2026-12-22)
+  - Why: the floating button covered "Approve" on a claim card.

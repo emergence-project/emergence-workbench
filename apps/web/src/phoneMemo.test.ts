@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { memoProject, memoProjects } from './phone/PhoneMemo'
+import { memoFloats, memoProject, memoProjects } from './phone/PhoneMemo'
 
 const p = (id: string, state = 'active', available = true) => ({ id, state, available })
 
@@ -12,6 +12,10 @@ describe('폰 ＋ 메모의 프로젝트 (10/31 폰 시안 ①)', () => {
     const projects = memoProjects(list, 'b')
     expect(projects.map((r) => r.id)).toEqual(['a', 'b'])
     expect(memoProject(projects, 'b')).toBe('b')
+  })
+  it('승인 · 판정 단추가 있는 화면에는 메모 버튼을 띄우지 않는다 (12/22: 주장 카드의 승인을 가렸다)', () => {
+    for (const page of ['task', 'turns', 'edits', 'review', 'problems', 'records'] as const) expect(memoFloats(page), page).toBe(false)
+    for (const page of ['home', 'projects', 'tasks', 'notes'] as const) expect(memoFloats(page), page).toBe(true)
   })
   it('고른 프로젝트가 목록에 없으면 첫 프로젝트', () => {
     expect(memoProject(memoProjects(list, 'c'), 'c')).toBe('a')
