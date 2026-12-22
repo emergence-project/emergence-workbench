@@ -1,10 +1,41 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { Icon } from '../icons'
 import { IconButton } from '../parts/Button'
 
-/** 폰의 아래에서 올라오는 시트. 바깥(어두운 곳)이나 ×를 누르면 닫힌다 (내 차례 답 · 새 대화 · ＋ 메모) */
+/** 열린 시트 하나가 이력에 두는 자리의 이름 */
+const marked = (): unknown => (history.state as { sheet?: unknown } | null)?.sheet
+let opened = 0
+
+/**
+ * 뒤로 가기(폰의 밀기 · 버튼)와 Esc로 시트만 닫는다 (12/22). 전에는 뒤로 가기가 시트 아래 화면을 앞 화면으로 바꿨다.
+ * 시트를 열 때 같은 주소의 자리를 이력에 하나 더하고, 다른 길(× · 바깥 · 저장)로 닫으면 그 자리를 거둔다.
+ * 시트 안의 링크로 다른 화면에 가면 이력이 이미 옮겨 갔으니 거두지 않는다.
+ */
+function useSheetBack(onClose: () => void) {
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const id = `sheet-${++opened}`
+    // 한 박자 뒤에: 개발 모드(StrictMode)가 곧바로 떼었다 다시 붙일 때 이력을 건드리지 않게
+    let pushed = false
+    const timer = window.setTimeout(() => { pushed = true; history.pushState({ ...history.state, sheet: id }, '') })
+    const back = () => { if (pushed && marked() !== id) close.current() }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) close.current() }
+    window.addEventListener('popstate', back)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('popstate', back)
+      window.removeEventListener('keydown', key)
+      if (pushed && marked() === id) history.back()
+    }
+  }, [])
+}
+
+/** 폰의 아래에서 올라오는 시트. 바깥(어두운 곳) · × · 뒤로 가기 · Esc로 닫힌다 (내 차례 답 · 새 대화 · ＋ 메모) */
 export function Sheet({ head, ui = '답 시트', onClose, children }: { head: ReactNode; ui?: string; onClose(): void; children: ReactNode }) {
+  useSheetBack(onClose)
   return (
     <div className="ph-sheet-wrap" data-ui={ui}>
       <div className="ph-scrim" onClick={onClose} />

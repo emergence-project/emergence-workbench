@@ -63,6 +63,10 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
  */
 type Opinion = '코멘트' | '반려' | '진행' | '중단' | '논의'
 const NEEDS_TEXT: Opinion[] = ['반려', '논의', '코멘트']
+/** 이 항목에 고를 수 있는 의견 종류 (까닭은 아래 Compose) */
+const opinions = (e: FeedbackItem): Opinion[] => !answerable(e) ? ['코멘트'] : isCentralAsk(e.status) && !e.review ? ['진행', '논의', '중단'] : asksUser(e) || centralUnconfirmed(e) ? ['진행', '코멘트', '논의', '중단'] : ['진행', '코멘트', '논의', '반려']
+/** 폰 카드의 「질문」 단추가 고를 종류. 질문을 받지 않는 항목(중앙 대화가 남긴 글)은 논의 (12/22) */
+export const askOpinion = (e: FeedbackItem): Opinion => opinions(e).includes('코멘트') ? '코멘트' : '논의'
 const unsentAnswers = draftMap<string>()
 /** 피드백 화면 입력란의 작은 고르기 (12/2 시안 3절): 줄마다 이름 + 한 줄 설명. 저장 값 반려는 「재처리」로 보인다 */
 const PILL_NAME: Record<Opinion, string> = { 진행: t('진행', 'Proceed'), 코멘트: t('질문', 'Ask'), 논의: t('논의', 'Discuss'), 반려: t('재처리', 'Redo'), 중단: t('중단', 'Stop') }
@@ -72,17 +76,18 @@ const PILL_DESC: Record<Opinion, string> = {
 }
 /** pill: 피드백 화면의 한 줄 입력란. 종류 고르기는 상자 안 왼쪽 아래 작은 알약(위로 열리는 메뉴), 아니면(크게 보기 · 폰) 상자 위 세그먼트 */
 /** marks: 크게 본 그림 옆이면 위치 찍기 (단추는 아래 줄, 칩은 글 칸 위, 보낼 때 찍은 위치를 글 끝에, PictureChat.tsx) */
-export function Compose({ e, focus, prefix, approve, pill, marks }: { e: FeedbackItem; focus?: boolean; prefix?: string; approve?: boolean; pill?: boolean; marks?: MarkKit }) {
+/** start: 처음 골라 둘 의견 종류. 폰 카드의 「질문」으로 열면 「진행」이 골라져 있어, 물은 글이 진행으로 갔다 (12/22) */
+export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: FeedbackItem; focus?: boolean; start?: Opinion; prefix?: string; approve?: boolean; pill?: boolean; marks?: MarkKit }) {
   // 적던 답은 다른 항목 · 다른 화면을 보고 와도 남는다 (보내면 지움, 앱을 다시 열면 없음)
   const draft = prefix ? `${e.key}\n${prefix}` : e.key
   const [text, setText] = useState(() => unsentAnswers.get(draft) ?? '')
   useEffect(() => { if (text) unsentAnswers.set(draft, text); else unsentAnswers.delete(draft) }, [draft, text])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [picked, setPicked] = useState<Opinion | null>(null)
+  const [picked, setPicked] = useState<Opinion | null>(start ?? null)
   // 중앙 대화가 남긴 글의 확인 물음(11/30)에는 진행 · 논의 · 중단만: 확인 전 코멘트는 답할 관리자가 없다 (규약 6절).
   // 확인 전에는 논의 뒤에도 반려 대신 중단 (12/1): 서버가 반려 · 승인을 받지 않으므로, 어떤 답이 적혀 있든 닫을 길을 둔다
-  const choices: Opinion[] = !answerable(e) ? ['코멘트'] : isCentralAsk(e.status) && !e.review ? ['진행', '논의', '중단'] : asksUser(e) || centralUnconfirmed(e) ? ['진행', '코멘트', '논의', '중단'] : ['진행', '코멘트', '논의', '반려']
+  const choices = opinions(e)
   // 결정을 묻는 답은 「진행」이 골라진 채로 시작해 그대로 보내면 된다 (11/8 20:41 시안 코멘트). 나머지는 질문
   const choice = picked && choices.includes(picked) ? picked : choices.includes('진행') && asksUser(e) ? '진행' : '코멘트'
   const marked = !!marks?.marks.length

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { usePhone } from './phoneLayout'
 import { ConflictError, notesApi, type NoteRow, type LibraryInfo, type ManuscriptInfo, type ManuscriptPart, type ResearchApi, type ResearchSummary } from './api'
 import type { BlockStatus } from '@rw/core'
 import type { FlashAction } from './App'
@@ -269,6 +270,8 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
   const [ex, setEx] = useState(false)
   const [cursorLine, setCursorLine] = useState(1)
   const editor = useRef<EditorHandle>(null)
+  // 폰의 노트 화면은 읽기만 (소개 「폰에서 보기」). 전에는 고치기 버튼만 숨겨 본문을 누르면 고쳐졌다 (12/22)
+  const phone = usePhone()
   const viewTimer = useRef<number | undefined>(undefined)
   // 본문은 늘 고치는 중이고, 연필은 이름만 고친다 (연구노트·계산 노트만)
   const edit = useNoteEdit(`${rid}/${file}`, {
@@ -367,7 +370,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
                 .catch((e: Error) => onSaved(e.message))
             }}>{t('본문만 남기기', 'Keep body only')}</Button></Banner>
         )}</>}>
-        {loaded !== null && <Editor key={file} ref={editor} initial={loaded} errorLines={problems.map((p) => p.line)} onChange={onChange} onCursorLine={onCursorLine} onSave={() => void save()} onCompile={() => void compile()} />}
+        {loaded !== null && <Editor key={file} ref={editor} initial={loaded} readOnly={phone} errorLines={problems.map((p) => p.line)} onChange={onChange} onCursorLine={onCursorLine} onSave={() => void save()} onCompile={() => void compile()} />}
         {problems.length > 0 && (
           <div className="problems"><div className="problems-head">{t(`이 장의 오류 ${problems.length}`, `Errors in this chapter ${problems.length}`)}</div>
             {problems.map((p, i) => <button key={i} className="problem" onClick={() => editor.current?.revealLines(p.line, p.line)}><span className="where">{t(`${p.line}줄`, `line ${p.line}`)}</span><span>{p.message}</span></button>)}
