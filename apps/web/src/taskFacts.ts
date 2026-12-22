@@ -66,6 +66,8 @@ export interface EvidenceFact {
   run?: string
   ref?: string
   note?: string
+  /** 수치 · 기호 계산의 결과. 실행 번호 바로 뒤에 보인다 */
+  finding?: { name: string; against: boolean }
   /** 보통 글 */
   facts: string[]
   /** 주의 태그 */
@@ -99,8 +101,28 @@ export const CHECK_RESULT: Record<NonNullable<RunRecord['checks']>['result'], st
   match: t('일치', 'Match'), mismatch: t('불일치', 'Mismatch'), unable: t('검산 불가', 'Could not check'), 'no-criterion': t('차이만 보고 (기준 없음)', 'Difference only (no criterion)'),
 }
 
+type Finding = NonNullable<RunRecord['finding']>
+export const FINDING_METHOD: Record<Finding['method'], string> = { numeric: t('수치 계산', 'Numerical'), symbolic: t('기호 계산', 'Symbolic') }
+/** 수치 · 기호 결과의 이름. 「반례 없음」에는 표본인지 범위 전체인지가 늘 붙는다 (명세 123) */
+export function findingName(f: Finding): string {
+  switch (f.result) {
+    case 'none-found': return `${t('반례 없음', 'No counterexample')} · ${f.coverage === 'whole' ? t('범위 전체', 'Whole range') : t('표본', 'Sample')}`
+    case 'counterexample': return t('반례 있음', 'Counterexample')
+    case 'holds': return t('식 확인됨', 'Formula holds')
+    case 'differs': return t('식이 다름', 'Formula differs')
+    case 'undecided': return t('확인 못 함', 'Undecided')
+  }
+}
+export const isAgainst = (f: Finding) => f.result === 'counterexample' || f.result === 'differs'
+/** 근거의 세기를 알 수 있는 것: 범위 · 쓴 조건 · 반례나 다른 값 */
+export const findingDetails = (f: Finding): string[] => [
+  ...(f.range ? [t(`범위: ${f.range}`, `Range: ${f.range}`)] : []),
+  ...(f.assumes ? [f.assumes.length ? t(`쓴 조건: ${f.assumes.join(', ')}`, `Assumes: ${f.assumes.join(', ')}`) : t('쓴 조건 없음', 'No assumptions')] : []),
+  ...(f.at ? [f.result === 'differs' ? t(`다른 값: ${f.at}`, `Differs at: ${f.at}`) : t(`반례: ${f.at}`, `Counterexample: ${f.at}`)] : []),
+]
+
 /** 계산 근거 하나의 사실: 결과 · 커밋 · 다시 돌렸는지 · 형식 검증의 대응 */
-function runFact(taskId: string, ref: string, record: TaskRuns | undefined): Pick<EvidenceFact, 'facts' | 'cautions' | 'tags'> {
+function runFact(taskId: string, ref: string, record: TaskRuns | undefined): Pick<EvidenceFact, 'facts' | 'cautions' | 'tags' | 'finding'> {
   if (!record) return { facts: [], cautions: [], tags: [] }
   const same = record.runs.filter((r) => r.id === ref)
   const r = same[0]
@@ -109,6 +131,7 @@ function runFact(taskId: string, ref: string, record: TaskRuns | undefined): Pic
   if (record.duplicates.includes(ref) || same.length > 1) return { facts: [], cautions: [t('같은 번호의 실행이 둘 이상', 'More than one run has this number')], tags: [] }
   const fixed = supersededBy(record.runs)
   const facts: string[] = [], cautions: string[] = [], tags: string[] = []
+  if (r.finding) facts.push(`${FINDING_METHOD[r.finding.method]} (${r.finding.tool})`, ...findingDetails(r.finding))
   if (r.result) facts.push(r.result)
   if (r.commit) facts.push(t(`커밋 ${r.commit.slice(0, 7)}`, `commit ${r.commit.slice(0, 7)}`))
   const agains = record.runs.filter((x) => x.checks?.runId === ref && x.checks.taskId === taskId && !fixed.has(x.id))
@@ -135,7 +158,7 @@ function runFact(taskId: string, ref: string, record: TaskRuns | undefined): Pic
   if (r.dirty) cautions.push(t('커밋하지 않은 코드로 돌림', 'Ran with uncommitted code'))
   const by = fixed.get(ref)
   if (by) tags.push(t(`${by}${josa(by, '로')} 정정됨`, `Corrected by ${by}`))
-  return { facts, cautions, tags }
+  return { facts, cautions, tags, ...(r.finding && { finding: { name: findingName(r.finding), against: isAgainst(r.finding) } }) }
 }
 
 export const EVIDENCE_NAME: Record<ClaimEvidence['kind'], string> = { run: t('계산', 'Computation'), lit: t('문헌', 'Literature'), reason: t('추론', 'Reasoning'), user: t('사용자 판단', 'Your judgment') }

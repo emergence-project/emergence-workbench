@@ -148,6 +148,7 @@ function Evidence({ r, onRun, onProcess }: { r: EvidenceFact; onRun(id: string):
       {r.run ? <TagButton line type="button" className="mono" data-ui="실행 칩" title={t('부록의 이 실행으로', 'Go to this run in the appendix')} onClick={() => onRun(r.run ?? '')}>{r.run}</TagButton>
         : r.kind === 'reason' ? <TextButton type="button" onClick={onProcess}>{t('3절 과정', 'Section 3, Process')}{r.ref ? ` · ${r.ref}` : ''}</TextButton>
           : r.ref && <span>{r.ref}</span>}
+      {r.finding && <Tag line={!r.finding.against} caution={r.finding.against}>{r.finding.name}</Tag>}
       {r.facts.length > 0 && <span>{r.facts.join(' · ')}</span>}
       {r.note && <span className="muted">{r.note}</span>}
       {r.cautions.map((x) => <Tag key={x} caution>{x}</Tag>)}

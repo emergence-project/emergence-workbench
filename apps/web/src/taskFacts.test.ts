@@ -56,6 +56,22 @@ describe('근거의 사실', () => {
     expect(lean("'a' depends on axioms: [propext, Quot").facts).toContain('공리 목록을 끝까지 읽지 못함')
     expect(axiomsOf(run({ lean: "warning: declaration uses 'sorry'" })).outside).toEqual(['sorryAx'])
   })
+  it('수치 · 기호 결과는 근거의 세기를 함께 보이고, 증명됐다고 하지 않는다', () => {
+    const found = (finding: unknown) => one(runs(run({ finding } as never)))
+    const numeric = { method: 'numeric', result: 'none-found', range: '[0, 1]', tool: 'Arb' }
+    expect(found({ ...numeric, coverage: 'sample' })).toMatchObject({ finding: { name: '반례 없음 · 표본', against: false } })
+    expect(found({ ...numeric, coverage: 'whole' })).toMatchObject({ finding: { name: '반례 없음 · 범위 전체', against: false } })
+    expect(found({ ...numeric, coverage: 'whole' }).facts.slice(0, 2)).toEqual(['수치 계산 (Arb)', '범위: [0, 1]'])
+    expect(found({ method: 'numeric', result: 'counterexample', at: 'x = 0.3', tool: 'NumPy' })).toMatchObject({ finding: { name: '반례 있음', against: true } })
+    const symbolic = { method: 'symbolic', tool: 'SymPy' }
+    expect(found({ ...symbolic, result: 'holds', assumes: ['x > 0', 'n ≥ 1'] })).toMatchObject({ finding: { name: '식 확인됨', against: false } })
+    expect(found({ ...symbolic, result: 'holds', assumes: ['x > 0', 'n ≥ 1'] }).facts).toContain('쓴 조건: x > 0, n ≥ 1')
+    expect(found({ ...symbolic, result: 'holds', assumes: [] }).facts).toContain('쓴 조건 없음')
+    const differs = found({ ...symbolic, result: 'differs', at: 'x = -1' })
+    expect(differs.finding).toEqual({ name: '식이 다름', against: true })
+    expect(differs.facts).toContain('다른 값: x = -1')
+    expect(found({ ...symbolic, result: 'undecided' })).toMatchObject({ finding: { name: '확인 못 함', against: false } })
+  })
   it('기록에 없는 실행 · 같은 번호 둘은 사실을 고르지 않고 주의로, 아직 못 읽은 기록은 아무 말도 하지 않는다', () => {
     expect(one(runs()).cautions).toEqual(['실행 기록에 없음'])
     expect(one({ ...runs(run(), run()), duplicates: ['R1'] })).toMatchObject({ facts: [], cautions: ['같은 번호의 실행이 둘 이상'] })

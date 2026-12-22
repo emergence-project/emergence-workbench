@@ -20,7 +20,7 @@ import { verificationList } from './list.js'
 /** 새 대화에 주는 안내 (도구 안내처럼 영어) */
 const guide = (label: string) => [
   `Claim C-01 already holds the block (label ${label}). Report on that claim: read_task for baseHash, then report_task claims.update with id C-01 and its evidence, condition and question. Do not add a second claim for the same statement.`,
-  'Look for a counterexample by computation first, and say what range you covered. If you find one, set negative: true with the run as evidence. If not, prove as much as the statement needs. Log every calculation and formal check with record_run.',
+  'Look for a counterexample by computation first, and say what range you covered. If you find one, set negative: true with the run as evidence. If not, prove as much as the statement needs. Log every calculation and formal check with record_run, and give each calculation its finding.',
   'Do not edit the block in the note. If the statement has to change, say how in the claim question and let the user decide. If you use another theorem, check that its conditions hold here and write that down.',
 ].join('\n')
 
