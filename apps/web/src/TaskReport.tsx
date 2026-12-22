@@ -95,7 +95,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
           <h1 className="tk-rep-title">{t.title}</h1>
           {/* 판단에 쓰는 줄만 (11/30 8c): 프로젝트 · 주제 · 맡긴 날 · 결과 · 파일은 오른쪽 정보 칸(TaskInfo.tsx), 상태 · 맡은 에이전트는 위 머리줄 */}
           <dl className="tk-props" aria-label={tr('판단에 쓰는 것', 'For your decision')}>
-            {t.task && <><dt>{tr('작업 내용', 'Task')}</dt><dd>{t.task}</dd></>}
+            {t.task && <><dt>{tr('작업 내용', 'Task')}</dt><dd className="tk-task">{t.task}</dd></>}
             <dt>{tr('끝낼 조건', 'End condition')}</dt><dd>{t.endCheck && <b className="tk-pass">{END_CHECK[t.endCheck]}</b>}{t.endCheck && t.endCondition && ' · '}
               {t.endCondition ?? (t.proposal ? <span className="muted">{tr('제안', 'Proposed')}: {t.proposal.endCondition.join(', ')}</span> : <span className="muted">{tr('에이전트가 먼저 제안합니다', 'The agent proposes them first')}</span>)}</dd>
             <dt>{tr('검증', 'Verification')}</dt><dd className="tk-verify">

@@ -248,7 +248,8 @@ export function App() {
   const openNote = noteOfRoute(route, notes)
   setFeedbackNote(openNote && current ? `${current.title} › ${openNote.title} (${openNote.file})` : undefined)
   const crumbs = crumbsOf({ current, rid, route, openNote, topics, library, msOfFile, summary, titles: taskTitles })
-  const place = [...crumbs.map((c) => c.label), ...(openNote ? [openNote.title] : [])]
+  // 창 제목은 수식을 그릴 수 없으니 $ 표시만 뺀다
+  const place = [...crumbs.map((c) => c.label), ...(openNote ? [openNote.title] : [])].map((s) => s.replace(/\$([^$]+)\$/g, '$1'))
 
   // 브라우저 탭·기록에 지금 화면이 보이게 (에이전트가 어느 화면인지 제목으로 안다). 같은 값이면 브라우저가 무시한다
   // 앱으로 설치한 창(standalone)은 브라우저가 창 제목 앞에 앱 이름을 붙이므로 화면 이름만 둔다 (10/8 "Emergence Workbench - 홈 — Emergence Workbench")

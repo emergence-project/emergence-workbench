@@ -239,6 +239,7 @@ export function addFigure(registry: Registry, scope: unknown, name: unknown, bod
   const folder = folders(registry).find((f) => f.scope === scope)
   if (!folder) throw new WorkbenchError(400, tl(`둘 곳이 없음: ${String(scope)}`, `No place to store it: ${String(scope)}`))
   const file = typeof name === 'string' ? path.basename(name.trim()) : ''
+  if (file && kindOf(file) && !SAFE_FILE.test(file)) throw new WorkbenchError(400, tl(`그림 파일 이름을 바꿔 다시 넣어 주세요: ${file.slice(0, 120)}. 이름에는 글자 · 숫자 · 공백 · . _ - ( )만 쓸 수 있고, 120자까지이며, 점으로 시작할 수 없습니다`, `Rename the figure file and add it again: ${file.slice(0, 120)}. A name may use only letters, digits, spaces and . _ - ( ), up to 120 characters, and may not start with a dot`))
   if (!SAFE_FILE.test(file) || !kindOf(file)) throw new WorkbenchError(400, tl('그림은 tikz(.tikz · .tex) · svg · png · jpg · pdf 파일이어야 합니다', 'A figure must be a tikz (.tikz · .tex) · svg · png · jpg · pdf file'))
   if (!body?.length) throw new WorkbenchError(400, tl('빈 파일', 'Empty file'))
   fs.mkdirSync(folder.dir, { recursive: true })

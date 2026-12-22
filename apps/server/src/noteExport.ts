@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { isOutside } from './fsutil.js'
-import { buildExportMainTex, buildSettingTex, markdownToLatex, MD_PREAMBLE, type Author, type LatexTemplate } from '@rw/core'
+import { buildExportMainTex, buildSettingTex, latexTitle, markdownToLatex, MD_PREAMBLE, type Author, type LatexTemplate } from '@rw/core'
 import { SHARED_MACROS, templateFilePath } from './latexFiles.js'
 import { allManuscripts, frontFor, isBodyOnly, NO_TITLE_BLOCK, type ManuscriptInfo } from './manuscript.js'
 import { bibliographyLines, libraryCitedBib, LIBRARY_CITED_BIB, noteBibFiles } from './noteBib.js'
@@ -112,8 +112,6 @@ function filesOf(m: ExportSource, repo: string): { mainAbs: string; text: string
   return { mainAbs, text, files: [...files], skipped, dir, prefix: '' }
 }
 
-const titleFor = (s: string) => s.replace(/[\\{}%#&$^_~]/g, ' ').replace(/\s+/g, ' ').trim()
-
 export function exportNotes(wb: Workbench, keys: string[], latex: ExportLatex): ExportedNotes {
   if (keys.length === 0) throw new WorkbenchError(400, tl('내보낼 노트를 고르세요', 'Choose notes to export'))
   const all = allManuscripts(wb)
@@ -179,7 +177,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
       collectFigures(figures)
       const own = fs.existsSync(path.join(dir, NOTE_MACROS))
       if (own && !files.includes(NOTE_MACROS)) files.push(NOTE_MACROS)
-      const front = frontFor(t, authors, titleFor(m.name), body, m.kind, { byline, date })
+      const front = frontFor(t, authors, m.name, body, m.kind, { byline, date })
       const extra = [...(own ? [`\\input{${NOTE_MACROS.replace(/\.tex$/, '')}}`] : []), ...(m.format === 'md' ? [MD_PREAMBLE] : []), ...figurePreambles]
       // Markdown 노트의 참고문헌: 노트 폴더의 .bib(함께 묶인다), 없으면 프로젝트 bib를 묶음에 넣어 쓴다.
       // 거기 없는 인용 키는 공유 라이브러리 references.bib에서 그 항목만 뽑아 library-refs.bib로 넣는다
@@ -191,7 +189,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
       const bib = bibliographyLines(t, [...bibFiles.map((f) => bibName(f)), ...(libBib !== null ? [LIBRARY_CITED_BIB] : [])].map((n) => n.replace(/\.bib$/, '')))
       // 발표 서식은 제목을 \\begin{document} 앞에 두는 buildExportMainTex를 따른다
       const main = t.kind === 'slides' && !/\\(?:title|author)\s*[[{]/.test(body)
-        ? `${note}\n${buildExportMainTex({ setup: setup(extra), authors, title: titleFor(m.name), body, date })}`
+        ? `${note}\n${buildExportMainTex({ setup: setup(extra), authors, title: latexTitle(m.name), body, date })}`
         : [note, t.documentClass, setup(extra).preamble, '', '\\begin{document}', '', ...front, ...(front.length ? [''] : []), body, ...bib, '\\end{document}', ''].join('\n')
       entries.push({ name: 'main.tex', data: main }, ...header(true))
       const taken = new Set(entries.map((e) => e.name))
@@ -222,7 +220,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
       parts.push(
         t.kind === 'slides' ? '' : '\\clearpage',
         `% ---- ${m.name} ----`,
-        ...(t.kind === 'slides' ? [] : [`\\begin{center}\\Large\\bfseries ${titleFor(m.name)}\\end{center}`]),
+        ...(t.kind === 'slides' ? [] : [`\\begin{center}\\Large\\bfseries ${latexTitle(m.name)}\\end{center}`]),
         `\\subimport{notes/${slug}/}{body}`,
         '',
       )
@@ -231,7 +229,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
     // 연구·계산 노트만 모은 것은 (저자를 넣지 않으면) 저자·소속 없이 노트마다 이름만 작게 두고 바로 본문으로 간다 (10/4 16:53 사용자)
     const data = t.kind !== 'slides' && !byline
       ? [all.documentClass, all.preamble, '', '\\begin{document}', '', NO_TITLE_BLOCK, ...(date ? [`{\\centering\\small ${date}\\par}\\bigskip`] : []), '', parts.join('\n').replace(/^\\clearpage\n/, ''), '\\end{document}', ''].join('\n')
-      : buildExportMainTex({ setup: all, authors, title: titleFor(filename), body: parts.join('\n'), date })
+      : buildExportMainTex({ setup: all, authors, title: latexTitle(filename), body: parts.join('\n'), date })
     entries.unshift({ name: 'main.tex', data: `${note}\n${data}` }, ...header(true))
   }
 

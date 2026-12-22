@@ -13,7 +13,7 @@ import { CopyButton } from './AgentChatParts'
 import { CardActions, CardLabel } from './parts/Card'
 import { Tag } from './parts/Tag'
 import { TextButton } from './parts/Button'
-import { Choices, useAnswer, type Ask, type CardProps, AskFrame } from './AgentAskFrame'
+import { Choices, useAnswer, type Ask, type CardProps, AskFrame, askScope } from './AgentAskFrame'
 
 const answeredName = (it: Ask): string => {
   if (it.replaced) return t('새 계획으로 바뀜', 'Replaced by a newer plan')
@@ -66,7 +66,7 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
             // 삭제 · 외부는 「늘」 없이 한 번씩 (되돌리기 어려워서). 다시 켠 뒤에는 바뀐 것이 없을 때만
             ...(it.once || changed ? [] : [{ label: alwaysName(it), ui: '늘 허락 버튼', run: () => void answer('always') }]),
           ]}
-          say={{ label: t('거절 · 이유 쓰기', 'Decline with a reason'), placeholder: t('어떻게 하라고 할까요? (비워 두면 그냥 거절)', 'What should it do instead? (empty = just decline)'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
+          say={{ keep: askScope(chat.id, it.id), label: t('거절 · 이유 쓰기', 'Decline with a reason'), placeholder: t('어떻게 하라고 할까요? (비워 두면 그냥 거절)', 'What should it do instead? (empty = just decline)'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
       )}
       {!done && !it.heavy && !it.once && chat.agent === 'claude-code' && chat.rid !== CENTRAL_RID && <AutoDefaultLine />}
     </AskFrame>
@@ -122,7 +122,7 @@ export function PlanCard({ chat, it, onError, dock, pager }: CardProps) {
             { label: t('허락 · 수정 자동', 'Allow, auto-edit'), ui: '계획 승인 버튼', run: () => void answer('allow', { mode: 'edit' }) },
             { label: t('허락 · 하나씩 확인', 'Allow, confirm one by one'), ui: '계획 승인 묻기 버튼', run: () => void answer('allow', { mode: 'ask' }) },
           ]}
-          say={{ label: t('아니요, 바꿀 점 쓰기', 'No, say what to change'), placeholder: t('계획에서 무엇을 바꿀까요?', 'What should change in the plan?'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
+          say={{ keep: askScope(chat.id, it.id), label: t('아니요, 바꿀 점 쓰기', 'No, say what to change'), placeholder: t('계획에서 무엇을 바꿀까요?', 'What should change in the plan?'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
       </>}
     </AskFrame>
   )
@@ -156,7 +156,7 @@ export function MockupCard({ chat, it, onError, dock, pager }: CardProps) {
         choices={m.options.length > 1
           ? m.options.map((o, i) => ({ label: t(`${o}로 진행`, `Go with ${o}`), ui: '시안 진행 버튼', run: () => void answer('allow', { choice: i }) }))
           : [{ label: t('진행', 'Go ahead'), ui: '시안 진행 버튼', run: () => void answer('allow') }]}
-        say={{ label: t('아니요, 바꿀 점 쓰기', 'No, say what to change'), placeholder: t('시안에서 무엇을 바꿀까요?', 'What should change in the mockup?'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
+        say={{ keep: askScope(chat.id, it.id), label: t('아니요, 바꿀 점 쓰기', 'No, say what to change'), placeholder: t('시안에서 무엇을 바꿀까요?', 'What should change in the mockup?'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
     </AskFrame>
   )
 }

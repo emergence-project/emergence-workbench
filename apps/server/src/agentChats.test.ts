@@ -597,6 +597,12 @@ describe('대화 API', () => {
     const a = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: true } })
     expect(a.json().chat.archived).toBe(true)
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: false } })).json().chat.archived).toBe(false)
+    // 보관한 대화에 보내면 보관에서 꺼낸다 (답을 기다려도 「내 차례」에 보이지 않던 것, 12/22)
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: true } })
+    const back = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '다시' } })
+    expect(back.json().chat.archived).toBe(false)
+    gate!()
+    await settle(c.id)
   })
 
   it('차례가 끝나도 에이전트를 열어 두어 다음 지시를 같은 실행에 넘기고, 뒤에서 도는 명령 · 앞 내용 요약이 보이며, 설정을 바꾸면 다시 연다', async () => {
