@@ -26,12 +26,12 @@ describe('대화끼리 주고받은 말', () => {
     expect(view({ ...ask, state: 'wait' })).toContain('b1') // 상대 대화로 가는 링크
   })
 
-  it('중앙에 보낸 요청의 결과: 맡음 · 자리 기다림 · 끝남 · 맡지 않음, 맡은 대화 링크', () => {
+  it('중앙에 보낸 요청의 결과: 맡음 · 자리 기다림 · 완료됨 · 맡지 않음, 맡은 대화 링크', () => {
     const line = { kind: 'talk', at, id: 't-1', to, what: 'taken', text: '' } as const
     expect(text(view(line))).toBe('중앙이 요청을 맡음 · 전수 확인 · 21:40')
     expect(view(line)).toContain('b1')
     expect(text(view({ ...line, what: 'held' }))).toBe('중앙이 요청을 맡음 · 전수 확인 · 21:40 · 자리가 나면 대화를 엶')
-    expect(text(view({ ...line, what: 'done', text: '그림 고침' }))).toBe('중앙에 보낸 요청이 끝남 · 전수 확인 · 21:40 · 그림 고침')
+    expect(text(view({ ...line, what: 'done', text: '그림 고침' }))).toBe('중앙에 보낸 요청이 완료됨 · 전수 확인 · 21:40 · 그림 고침')
     expect(text(view({ ...line, what: 'declined', text: '이미 됨' }))).toBe('중앙이 요청을 맡지 않음 · 전수 확인 · 21:40 · 이미 됨')
   })
 

@@ -44,10 +44,10 @@ export function TalkNote({ it }: { it: TalkLine }) {
   )
 }
 
-/** 중앙에 보낸 요청의 결과 한 줄 (12/18 피드백 「중앙대화 요청」): 맡음 · 끝남 · 맡지 않음, 일을 맡은 대화(없으면 중앙) 링크 */
+/** 중앙에 보낸 요청의 결과 한 줄 (12/18 피드백 「중앙대화 요청」): 맡음 · 완료됨 · 맡지 않음, 일을 맡은 대화(없으면 중앙) 링크 */
 function HelpNote({ it, what }: { it: TalkLine; what: HelpResult }) {
   const took = t('중앙이 요청을 맡음', 'Central took the request')
-  const head = { held: took, taken: took, done: t('중앙에 보낸 요청이 끝남', 'The request to Central is finished'), declined: t('중앙이 요청을 맡지 않음', 'Central declined the request') }[what]
+  const head = { held: took, taken: took, done: t('중앙에 보낸 요청이 완료됨', 'The request to Central is finished'), declined: t('중앙이 요청을 맡지 않음', 'Central declined the request') }[what]
   const tail = what === 'held' ? t('자리가 나면 대화를 엶', 'opens a conversation when there is room') : it.text
   return (
     <li className="ac-note muted" data-ui="대화에 보낸 말" title={`${new Date(it.at).toLocaleString()}${it.text && `\n${it.text}`}`}>
