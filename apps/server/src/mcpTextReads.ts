@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { PaperText, type UnsummarizedCite } from '@rw/core/contract/papers'
 import { TextSearch } from '@rw/core/contract/search'
 import type { Text } from './mcp.js'
+import { registerLibraryReads } from './mcpLibraryReads.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 type Hints = { readonly readOnlyHint: boolean; readonly openWorldHint: false }
@@ -20,6 +21,8 @@ export function unsummarizedLine(items: UnsummarizedCite[]): string {
 
 export function registerTextReads(server: McpServer, o: { get: (url: string) => Promise<Reply>; ro: Hints }): void {
   const { get, ro } = o
+  // 라이브러리 상태 · 공부 계획의 한 장 (12/20 피드백). mcp.ts가 줄 한도에 닿아 여기서 건다
+  registerLibraryReads(server, o)
   // 논문 PDF 본문 (명세 87 PR 2): 문헌노트를 쓰거나 근거를 확인할 때 PDF를 직접 읽는다. 읽기만 한다
   server.registerTool('read_paper_text', {
     title: 'Read paper text',
