@@ -4,6 +4,8 @@
  */
 import { agentTurnReasons, agentTurns, userTurn } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type CentralFeedback, type CentralHeldOrder, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type CentralState } from '@rw/core/contract/agentChats'
+import type { HelpResult } from '@rw/core/contract/agentTalk'
+import type { OpenForBody } from './centralHelp.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
 import { listAllFeedback } from './feedback.js'
 import { keysOf } from './feedbackGroups.js'
@@ -20,6 +22,9 @@ export abstract class CentralOpenChats extends CentralBaseChats {
   /** 남은 메모리 읽기 (시험은 값을 넣는다) */
   memory: () => Promise<Mem> = readMemory
   private opening?: Promise<void>
+  /** 중앙에 보낸 요청의 확인 · 결과 한 줄 (agentTalk.ts가 채운다) */
+  protected checkRequest(_from: string): void { /* agentTalk.ts */ }
+  protected helped(_from: string, _what: HelpResult, _kid?: { id: string; title: string }, _note?: string): boolean { return false }
 
   private fbCache?: { at: number; items: NonNullable<CentralState['feedback']> }
   /** 사용자가 답할 피드백 (확인 필요 가운데 물음이 남은 것). 대화가 바뀔 때마다 불리므로 10초 모아 읽는다 */
@@ -75,13 +80,15 @@ export abstract class CentralOpenChats extends CentralBaseChats {
       try {
         const kid = this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b))
         c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`자동: 기다리던 「${b.title}」을 열었습니다 (${kid.id}, ${this.roomWhy(r)})`, `Automatic: opened the held "${b.title}" (${kid.id}, ${this.roomWhy(r)})`) })
+        if (b.request) this.helped(b.request, 'taken', kid)
       } catch { /* 열지 못하면 버리지 않고 다음 차례에 */ c.held.unshift(b); break }
       this.touch(c)
     }
   }
 
   /** 중앙이 하위 대화를 연다 (chat_open). 남은 메모리가 모자라면 기다리게 두고(held) 그 순서를 돌려준다 */
-  async openOrHold(b: CentralOpenBody): Promise<CentralOpened> {
+  async openOrHold(b: OpenForBody): Promise<CentralOpened> {
+    if (b.request) this.checkRequest(b.request)
     await this.checkOpen(b) // 열기 전 겹침 (centralOpen.ts, 11/30): 겹치면 409로 중앙이 먼저 묻는다
     const c = this.central()
     if (c && b.role === 'app' && !b.urgent) {
@@ -91,10 +98,13 @@ export abstract class CentralOpenChats extends CentralBaseChats {
         const why = this.roomWhy(r)
         c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`자동: 「${b.title}」을 기다리게 두었습니다 (${c.held.length}번째, ${why}). ${roomRule()}`, `Automatic: "${b.title}" is held (#${c.held.length}, ${why}). It ${roomRule()}`) })
         this.touch(c)
+        if (b.request) this.helped(b.request, 'held')
         return { held: c.held.length }
       }
     }
-    return { kid: await this.openKid(b) }
+    const kid = await this.openKid(b)
+    if (b.request) this.helped(b.request, 'taken', kid)
+    return { kid }
   }
   /** 기다리는 앱 고치기의 여는 순서를 바꾼다 (chat_priority, agentHeld.ts) */ priority(b: CentralPriorityBody): CentralHeldOrder { const c = this.central(), r = moveHeld(c, b); if (c) this.touch(c); return r }
 

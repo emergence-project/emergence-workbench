@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { TALK_TURNS, TALK_WAIT_MIN, type TalkFrom, type TalkLine, type TurnsCard as TurnsCardItem } from '@rw/core/contract/agentTalk'
+import { TALK_TURNS, TALK_WAIT_MIN, type HelpResult, type TalkFrom, type TalkLine, type TurnsCard as TurnsCardItem } from '@rw/core/contract/agentTalk'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
 import { hm } from './AgentAskCards'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
@@ -30,6 +30,7 @@ export function TalkHead({ from, at }: { from: TalkFrom; at: string }) {
 
 /** 보낸 쪽의 한 줄 */
 export function TalkNote({ it }: { it: TalkLine }) {
+  if (it.what === 'held' || it.what === 'taken' || it.what === 'done' || it.what === 'declined') return <HelpNote it={it} what={it.what} />
   const gone = it.state === 'gone', none = it.state === 'none', time = hm(it.at)
   const why = it.why && { archived: t('보관한 대화', 'archived conversation'), missing: t('없는 대화', 'no such conversation'), unopened: t('아직 열지 않은 주 대화', 'main conversation not opened yet') }[it.why]
   const what = gone ? { ask: t('에 부탁하지 못함', ': request not sent'), answer: t('에 답하지 못함', ': answer not sent'), tell: t('에 알리지 못함', ': notice not sent'), open: '' }[it.what]
@@ -39,6 +40,18 @@ export function TalkNote({ it }: { it: TalkLine }) {
     <li className="ac-note muted" data-ui="대화에 보낸 말" title={`${new Date(it.at).toLocaleString()}\n${it.text}`}>
       {(gone || none) && <Tag caution>{gone ? t('받을 대화 없음', 'No receiver') : t('답 없음', 'No answer')}</Tag>}
       <span>{it.why === 'missing' ? it.to.title : <ChatLink id={it.to.id} title={it.to.title} />}{what} · {time}{tail && ` · ${tail}`}</span>
+    </li>
+  )
+}
+
+/** 중앙에 보낸 요청의 결과 한 줄 (12/18 피드백 「중앙대화 요청」): 맡음 · 끝남 · 맡지 않음, 일을 맡은 대화(없으면 중앙) 링크 */
+function HelpNote({ it, what }: { it: TalkLine; what: HelpResult }) {
+  const took = t('중앙이 요청을 맡음', 'Central took the request')
+  const head = { held: took, taken: took, done: t('중앙에 보낸 요청이 끝남', 'The request to Central is finished'), declined: t('중앙이 요청을 맡지 않음', 'Central declined the request') }[what]
+  const tail = what === 'held' ? t('자리가 나면 대화를 엶', 'opens a conversation when there is room') : it.text
+  return (
+    <li className="ac-note muted" data-ui="대화에 보낸 말" title={`${new Date(it.at).toLocaleString()}${it.text && `\n${it.text}`}`}>
+      <span>{head} · <ChatLink id={it.to.id} title={it.to.title} /> · {hm(it.at)}{tail && ` · ${tail}`}</span>
     </li>
   )
 }

@@ -1,7 +1,7 @@
 /** 대화끼리 말하는 도구 (명세 111, 서버 agentTalk.ts): 프로젝트 대화의 chat_message, 그 프로젝트 주 대화의 chat_open */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { KidOpened, TALK_TURNS, TALK_WAIT_MIN, Talked } from '@rw/core/contract/agentTalk'
+import { KidOpened, RequestClosed, TALK_TURNS, TALK_WAIT_MIN, Talked } from '@rw/core/contract/agentTalk'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -15,6 +15,21 @@ export function talkedText(b: Talked): string {
   if (b.result === 'gone') return `Not sent: no conversation to receive it ("${b.to}": ${GONE[b.why ?? 'missing']}). It is not woken or restored. Continue without it.`
   if (b.result === 'late') return `Stored for the user in "${b.to}", but it does not wake that conversation: the request was already closed.`
   return b.ask ? `Sent to "${b.to}" as request ${b.ask}. Its answer wakes this conversation; without one in ${TALK_WAIT_MIN} minutes the app tells you so. Do not wait or poll: carry on, or end your turn.` : `Sent to "${b.to}".`
+}
+
+/** 중앙이 하위 대화 없이 요청(central_help)을 닫는다 (12/18 피드백): 요청한 대화에 한 줄, 깨우지 않는다 */
+export function registerRequestClose(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>): void {
+  server.registerTool('request_close', {
+    title: 'Close a request',
+    description: 'Close a request another conversation sent you with central_help when no sub-conversation takes it: result done = you settled it yourself, declined = it will not be done. The app leaves one line with your text in that conversation without waking it; its agent reads it in its next turn. Use chat_send instead when that conversation must go on right now with your answer. Not needed for work you handed over with request: chat_close reports that.',
+    inputSchema: { id: z.string().describe('Id of the conversation that asked'), result: z.enum(['done', 'declined']), text: z.string().max(2000).describe('One line the user also reads: the result, or why not') },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async (a) => {
+    const r = await post('/api/agent-central/request-close', a)
+    if (!r.ok) return r.error
+    const b = RequestClosed.parse(r.body)
+    return text(b.left ? `Closed: one line left in "${b.title}"` : `Closed. "${b.title}" is archived or deleted, so no line was left`)
+  })
 }
 
 export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean): void {

@@ -8,8 +8,10 @@ import { readJsonKeepingCorrupt, writeAtomic } from './fsutil.js'
 
 /** 부탁 하나. root = 그 예산의 뿌리 대화 */
 export interface TalkAsk { id: string; root: string; from: string; to: string; text: string; due: number; state: 'wait' | 'answered' | 'none' }
-/** 아직 에이전트에게 전하지 않은 말. quiet = 깨우지 않고 다음 차례에 (알림), none = 답 없음 소식 (gone = 전하기 전에 받는 대화가 보관되거나 지워짐) */
-export interface TalkPost { to: string; from: string; title: string; what: 'ask' | 'answer' | 'tell' | 'none'; text: string; root: string; ask?: string; gone?: true }
+/** 중앙이 맡긴 요청: kid = 일을 맡은 대화, from = 요청한 대화 */
+interface HelpJob { kid: string; from: string; text: string }
+/** 아직 에이전트에게 전하지 않은 말. quiet = 깨우지 않고 다음 차례에 (알림 · help 중앙에 보낸 요청의 결과), none = 답 없음 소식 (gone = 전하기 전에 받는 대화가 보관되거나 지워짐) */
+export interface TalkPost { to: string; from: string; title: string; what: 'ask' | 'answer' | 'tell' | 'none' | 'help'; text: string; root: string; ask?: string; gone?: true }
 interface Data {
   /** 대화 → 지금 그 대화가 쓰는 예산의 뿌리. 없으면 자기 자신 */
   of: Record<string, string>
@@ -21,16 +23,18 @@ interface Data {
   posts: TalkPost[]
   /** 중앙에 보낸 요청(central_help): 대화 → 글. done = 중앙이 답함 (답한 뒤에도 중앙은 그 대화에 말할 수 있다) */
   helps: Record<string, { text: string; done?: true }>
+  /** 하위 대화가 맡아 아직 끝나지 않은 요청들 */
+  jobs: HelpJob[]
 }
 /** 닫힌 부탁을 남겨 두는 때 (늦은 답을 알아보게) */
 const KEEP_MS = 7 * 24 * 3600_000
 
-export const quietPost = (p: TalkPost): boolean => p.what === 'tell'
+export const quietPost = (p: TalkPost): boolean => p.what === 'tell' || p.what === 'help'
 
 export class TalkLedger {
   private readonly d: Data
   constructor(private readonly file: string) {
-    const empty: Data = { of: {}, used: {}, stopped: [], asks: [], posts: [], helps: {} }
+    const empty: Data = { of: {}, used: {}, stopped: [], asks: [], posts: [], helps: {}, jobs: [] }
     this.d = { ...empty, ...readJsonKeepingCorrupt<Partial<Data>>(file) }
   }
   save(now = Date.now()): void {
@@ -72,4 +76,20 @@ export class TalkLedger {
   help(id: string): { text: string; done?: true } | undefined { return this.d.helps[id] }
   setHelp(id: string, text: string): void { this.d.helps[id] = { text } }
   helpDone(id: string): void { const h = this.d.helps[id]; if (h) h.done = true }
+
+  /** 그 요청을 하위 대화가 맡음. 이미 적힌 것이면 false */
+  addJob(kid: string, from: string): boolean {
+    const text = this.d.helps[from]?.text ?? ''
+    if (this.d.jobs.some((j) => j.kid === kid && j.from === from && j.text === text)) return false
+    this.d.jobs.push({ kid, from, text })
+    return true
+  }
+  /** 하위 대화를 닫음: 그 대화가 맡았던 요청의 대화들 (꺼내고 지운다) */
+  endJobs(kid: string): string[] {
+    const mine = this.d.jobs.filter((j) => j.kid === kid)
+    this.d.jobs = this.d.jobs.filter((j) => j.kid !== kid)
+    return [...new Set(mine.map((j) => j.from))]
+  }
+  /** 중앙이 그 대화의 마지막 요청을 직접 닫음: 맡긴 대화가 나중에 닫혀도 다시 알리지 않게 */
+  dropJob(from: string): void { const text = this.d.helps[from]?.text; this.d.jobs = this.d.jobs.filter((j) => j.from !== from || j.text !== text) }
 }

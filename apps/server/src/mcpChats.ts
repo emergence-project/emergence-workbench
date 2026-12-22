@@ -13,10 +13,10 @@ import { groupRoomNow, installedPlugins, type ServerPlugin } from './plugins/ind
 import { registerReviewTools } from './mcpReview.js'
 import { mockupAnswerText } from './agentMockupText.js'
 import { allChats, CHAT_FIND, registerCentralReadTools, registerGhRead, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
-import { registerTalkTools } from './mcpTalk.js'
+import { registerRequestClose, registerTalkTools } from './mcpTalk.js'
 import { registerCentralTidyTools } from './mcpCentralTidy.js'
 import { AppSynced, CentralHelped } from '@rw/core/contract/agentChats'
-import { HELP_FAILED, helpReply } from './centralHelp.js'
+import { HELP_FAILED, helpReply, REQUEST } from './centralHelp.js'
 import { cleanTitle, TITLE_RULE, TITLE_TOOL } from './agentChatTitle.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -290,7 +290,7 @@ export function registerChatTools(server: McpServer, o: {
       title: 'Open sub-conversation',
       description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory is free, otherwise held and opened by the app when memory frees; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation or a pull request merged in the last 3 days changed them (ask the user, then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. It starts working right away.',
       inputSchema: {
-        role: z.enum(['app', 'project', 'feedback']),
+        role: z.enum(['app', 'project', 'feedback']), request: z.string().optional().describe(REQUEST),
         title: z.string().max(60).describe(`The title the user sees in the conversation list: ${TITLE_RULE}`),
         task: z.string().describe('What to do: the user\'s own words verbatim, then needed context'),
         project: z.string().optional().describe('Project id for role project (from list_projects)'), feedback: z.string().optional().describe('One feedback key for role feedback'),
@@ -309,7 +309,7 @@ export function registerChatTools(server: McpServer, o: {
     server.registerTool('chat_send', {
       title: 'Send to sub-conversation',
       description: 'Send a message to one of your sub-conversations (change direction, add what the user said, ask for a report). A working one reads it in its current turn. It arrives marked as relayed by you (「중앙이 전함」), not as the user\'s own words, and never counts as the user\'s answer to a plan or mockup card.',
-      inputSchema: { id: z.string().describe('Sub-conversation id from chat_list'), text: z.string() },
+      inputSchema: { id: z.string().describe('Sub-conversation id from chat_list'), text: z.string(), request: z.string().optional().describe(REQUEST) },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async (a) => kidCall('/api/agent-central/send', a, 'Sent'))
     server.registerTool('memo_write', {
@@ -337,7 +337,7 @@ export function registerChatTools(server: McpServer, o: {
     }, async (a) => kidCall('/api/agent-central/close', a, 'Closed'))
     // 단체방 · 토론 도구(room_ask · room_invite · room_remove · debate_open)는 켜져 있을 때만 (12/2 새 설치는 꺼짐)
     if (room) registerRoomTools(server, post)
-    registerArchiveTool(server, post); registerReviewTools(server, post)
+    registerArchiveTool(server, post); registerReviewTools(server, post); registerRequestClose(server, post)
     // 12/1: 대화 내용 · 저장소 상태를 셸(curl · git 반복문) 없이 읽는다. 중앙에게만 (다른 대화가 다른 프로젝트의 대화를 읽지 않게)
     if (get) registerCentralReadTools(server, get, ro)
     // 12/1: 합쳐진 작업 사본 치우기 · main 받기는 서버가 확인하고 대신 한다 (중앙의 셸에서는 git 쓰기를 뺐다)
