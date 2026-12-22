@@ -673,7 +673,7 @@ chapters:
 기계 검증 확장이 쓴다. 확장을 꺼도 파일은 남는다.
 
 - **`workbench/verification.yaml`** (사람과 에이전트가 고친다): `check`(명령과 인자의 배열, 셸을 거치지 않는다) · `tools`(명령이 쓰는 파일이 든 폴더의 배열) · `lean`(Lean 코드 폴더). 셋 다 필수이고 다른 칸은 받지 않는다. 경로는 저장소 기준이고 링크와 저장소 밖은 받지 않는다. 바꾸면 사용자가 다시 허락해야 돈다.
-- **명령에 주는 환경:** `RW_CHECK_LEAN`(= `lean`)과 `RW_CHECK_OUT`(결과를 적을 파일). 명령은 저장소가 아니라 앱 설정 폴더의 사본에서 돈다. 사본에는 `verification.yaml` · `tools` · `lean`의 파일만 있고(`.lake` · `.git` · `__pycache__`와 링크는 뺀다, 파일 하나 10MB까지), 쓰기는 사본의 `<lean>/.lake`와 `TMPDIR`만 된다.
+- **명령에 주는 환경:** `RW_CHECK_LEAN`(= `lean`)과 `RW_CHECK_OUT`(결과를 적을 파일). 명령은 저장소가 아니라 앱 설정 폴더의 사본에서 돈다. 사본에는 `verification.yaml` · `tools` · `lean`의 파일만 있고(`.lake` · `.git` · `__pycache__`와 링크는 뺀다, 파일 하나 10MB, 모두 100MB까지), 쓰기는 사본의 `<lean>/.lake`와 `TMPDIR`만 된다.
 - **`RW_CHECK_OUT`의 꼴:** `{version: 1, items: [{label, name, file, line?, statement, stage, assumes, axioms}], problems: []}`. `stage`는 `failed` · `statement` · `conditional` · `proved` · `definition`이다. 앱이 공리와 가정을 보고 `proved`를 낮출 수 있다.
 - **`workbench/verification/lean.json`** (앱만 쓴다): `{format: 1, at, print, code, report}`. `print` = 허락한 것의 지문, `code` = Lean 코드의 지문. 앱은 이 글의 해시를 설정 폴더 `verification/checks.json`에 적고, 다르면 결과를 보이지 않는다.
 - Lean 코드에서는 `@[claim "이름표"]`가 노트의 블록(`rw-claim`)을 가리킨다.

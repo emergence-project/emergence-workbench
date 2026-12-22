@@ -112,7 +112,7 @@ describe('결과', () => {
 })
 
 describe('저장소에서 바로 돌리지 않는다', () => {
-  const work = () => path.join(at.configDir, 'verification/work', fs.readdirSync(path.join(at.configDir, 'verification/work'))[0]!, 'tree')
+  const work = () => path.join(at.configDir, 'verification/work', fs.readdirSync(path.join(at.configDir, 'verification/work'))[0]!)
   const later = (ms: number) => new Promise((r) => setTimeout(r, ms))
   it('도는 동안 도구를 바꿨다가 되돌려도 허락한 도구만 돈다', async () => {
     const real = `sleep 0.5; sh tools/say.sh`
@@ -128,17 +128,32 @@ describe('저장소에서 바로 돌리지 않는다', () => {
     tool(`test ! -e lean/.lake/build/Forged.olean || exit 7; echo x >> lean/.lake/count; ${reports({ version: 1, items: [item] })}`)
     approve(); await run(); await run()
     expect(status().last!.error).toBeUndefined()
-    expect(fs.readFileSync(path.join(work(), 'lean/.lake/count'), 'utf8')).toBe('x\nx\n')
+    expect(fs.readFileSync(path.join(work(), 'lake/count'), 'utf8')).toBe('x\nx\n')
     expect(fs.existsSync(path.join(at.repo, 'lean/.lake/build/Forged.olean'))).toBe(true)
   })
-  it('지운 Lean 파일은 사본에서도 빠지고, 사본의 .lake가 링크로 바뀌어 있으면 따라가지 않는다', async () => {
-    put('lean/Old.lean', 'x'); approve(); await run()
-    fs.rmSync(path.join(at.repo, 'lean/Old.lean'))
-    const lake = path.join(work(), 'lean/.lake'), outside = path.join(tmp, `outside-${n}`)
-    fs.mkdirSync(outside); fs.rmSync(lake, { recursive: true }); fs.symlinkSync(outside, lake)
+  it('.lake와 대소문자만 다른 폴더로도 심지 못한다', async () => {
+    approve(); await run()
+    put('lean/.LAKE/build/Forged.olean', 'x'); put('lean/Sub/.Lake/x', 'x')
+    tool(`test ! -e lean/.lake/build || exit 7; test ! -e lean/Sub || exit 8; ${reports({ version: 1, items: [item] })}`)
+    approve(); await run()
+    expect(status().last!.error).toBeUndefined()
+    expect(fs.existsSync(path.join(work(), 'lake/build'))).toBe(false)
+  })
+  it('사본은 검사마다 새 이름으로 처음부터 만들고 끝나면 치운다', async () => {
+    put('lean/Old/A.lean', 'x'); tool(`pwd >> lean/.lake/where; ls lean >> lean/.lake/where; ${reports({ version: 1, items: [item] })}`); approve(); await run()
+    fs.rmSync(path.join(at.repo, 'lean/Old'), { recursive: true }); put('lean/Old', 'x')
+    fs.mkdirSync(path.join(work(), 'run-left')); await run()
+    expect(status().last!.error).toBeUndefined()
+    const [a, b] = fs.readFileSync(path.join(work(), 'lake/where'), 'utf8').split('\n').filter((l) => l.endsWith('/tree'))
+    expect(a).not.toBe(b)
+    expect(fs.readdirSync(work())).toEqual(['lake'])
+  })
+  it('지어 둔 것이 링크로 바뀌어 있으면 따라가지 않는다', async () => {
+    approve(); await run()
+    const outside = path.join(tmp, `outside-${n}`)
+    fs.mkdirSync(outside); fs.rmSync(path.join(work(), 'lake'), { recursive: true }); fs.symlinkSync(outside, path.join(work(), 'lake'))
     tool(`echo x > lean/.lake/built; ${reports({ version: 1, items: [item] })}`); approve(); await run()
     expect(status().last!.error).toBeUndefined()
-    expect(fs.existsSync(path.join(work(), 'lean/Old.lean'))).toBe(false)
     expect(fs.readdirSync(outside)).toEqual([])
   })
   it('도는 동안 코드가 바뀌면 결과에 다시 확인이 붙는다', async () => {

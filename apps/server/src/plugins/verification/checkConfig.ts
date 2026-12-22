@@ -9,6 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import YAML from 'yaml'
 import { z } from 'zod'
+import { foldPath } from '@rw/core'
 import { isInside } from '../../fsutil.js'
 import { t } from '../../i18n.js'
 import { fileSha } from '../../taskRuns.js'
@@ -18,11 +19,11 @@ const Config = z.object({ check: z.array(z.string().min(1).max(1000)).min(1).max
 /** Lean 폴더에서 무엇을 받아 어떻게 지을지 정하는 파일: 검사 도구처럼 허락에 든다 */
 const LEAN_SETUP = ['lakefile.lean', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain']
 const MAX_FILES = 5000, MAX_SIZE = 10 * 1024 * 1024
-/** 지문에 넣지 않고 사본에도 옮기지 않는 폴더: 지어 둔 것과 캐시 */
+/** 지문에 넣지 않고 사본에도 옮기지 않는 폴더: 지어 둔 것과 캐시. 맥은 .LAKE도 .lake로 열어 대소문자를 가리지 않고 견준다 */
 const SKIP: ReadonlySet<string> = new Set(['.lake', '.git', '__pycache__'])
 
-/** 명령을 찾는 자리. 사용자의 셸 설정을 따르지 않는다. 맥의 /usr/bin/git은 껍데기라 격리 안에서 부를 때마다 몇 초씩 기다린다(라이브러리가 있으면 183초가 4.7초로): 진짜가 든 폴더를 앞에 둔다 */
-export const commandPath = (home = os.homedir()): string[] => [path.join(home, '.elan/bin'), '/Library/Developer/CommandLineTools/usr/bin', '/Applications/Xcode.app/Contents/Developer/usr/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin']
+/** 명령을 찾는 자리. 사용자의 셸 설정을 따르지 않는다. 맥의 /usr/bin/git은 껍데기라 격리 안에서 부를 때마다 몇 초씩 기다린다(라이브러리가 있으면 183초가 4.7초로): 진짜가 든 폴더를 그 앞에 둔다 */
+export const commandPath = (home = os.homedir()): string[] => [path.join(home, '.elan/bin'), '/opt/homebrew/bin', '/usr/local/bin', '/Library/Developer/CommandLineTools/usr/bin', '/Applications/Xcode.app/Contents/Developer/usr/bin', '/usr/bin', '/bin']
 
 export interface CheckSetup { command: string[]; /** 명령의 실제 자리. 저장소의 파일이면 저장소 기준 */ program: string; tools: string[]; lean: string; files: Record<string, string>; print: string }
 export type ReadCheck = { config: 'missing' } | { config: 'broken'; error: string } | { config: 'ready'; setup: CheckSetup }
@@ -46,7 +47,7 @@ export function filesIn(repo: string, dir: string): string[] {
   const out: string[] = []
   const walk = (at: string) => {
     for (const e of fs.readdirSync(at, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-      if (SKIP.has(e.name)) continue
+      if (SKIP.has(foldPath(e.name))) continue
       const p = path.join(at, e.name)
       if (e.isDirectory()) walk(p)
       else if (e.isFile()) out.push(path.relative(repo, p).split(path.sep).join('/'))
@@ -103,28 +104,24 @@ export function leanHash(repo: string, lean: string): string {
 }
 
 /**
- * 돌릴 것(설정 · 도구 · Lean 코드)을 to로 옮긴다. 전에 옮긴 것 가운데 없어진 파일은 지우고, 지어 둔 .lake는 남긴다.
+ * 돌릴 것(설정 · 도구 · Lean 코드)을 빈 폴더 to로 옮긴다.
  * 에이전트가 고칠 수 있는 저장소에서 바로 돌리지 않는 까닭: 지문을 본 뒤 바꾸었다가 되돌리면 알 수 없다. 지문은 옮긴 뒤 사본에서 본다
  */
 export function copyForRun(repo: string, to: string, setup: CheckSetup): void {
   const from = fs.realpathSync(repo)
-  const want = new Set([CHECK_CONFIG, ...Object.keys(setup.files), ...filesIn(repo, path.join(repo, setup.lean))])
-  fs.mkdirSync(to, { recursive: true, mode: 0o700 })
-  for (const f of filesIn(to, to)) if (!want.has(f)) fs.rmSync(path.join(to, f))
+  fs.mkdirSync(to)
   let total = 0
-  for (const f of want) {
-    // 링크를 거쳐 저장소 밖의 파일(열쇠 등)을 사본에 넣지 않는다
-    const src = path.join(from, f), here = () => fs.realpathSync(src) === src
-    const fd = fs.openSync(src, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW)
+  for (const f of new Set([CHECK_CONFIG, ...Object.keys(setup.files), ...filesIn(repo, path.join(repo, setup.lean))])) {
+    const src = path.join(from, f), fd = fs.openSync(src, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW)
     let data: Buffer
     try {
-      if (!here() || !fs.fstatSync(fd).isFile() || (total += fs.fstatSync(fd).size) > MAX_SIZE * 10) throw new Broken(t(`옮길 수 없는 파일: ${f}`, `Cannot copy: ${f}`))
+      // 링크를 거쳐 저장소 밖의 파일(열쇠 등)을 사본에 넣지 않는다: 연 파일이 지금 그 자리의 파일인지도 본다
+      const st = fs.fstatSync(fd), now = fs.lstatSync(src)
+      if (!st.isFile() || st.ino !== now.ino || st.dev !== now.dev || fs.realpathSync(src) !== src || (total += st.size) > MAX_SIZE * 10) throw new Broken(t(`옮길 수 없는 파일: ${f}`, `Cannot copy: ${f}`))
       data = fs.readFileSync(fd)
-      if (!here()) throw new Broken(t(`옮길 수 없는 파일: ${f}`, `Cannot copy: ${f}`))
     } finally { fs.closeSync(fd) }
     const dst = path.join(to, f)
-    if (fs.existsSync(dst) && fs.readFileSync(dst).equals(data)) continue
     fs.mkdirSync(path.dirname(dst), { recursive: true })
-    fs.writeFileSync(dst, data)
+    fs.writeFileSync(dst, data, { flag: 'wx' })
   }
 }

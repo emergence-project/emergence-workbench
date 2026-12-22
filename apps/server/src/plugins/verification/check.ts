@@ -2,7 +2,7 @@
  * 검사 명령의 허락 · 실행 · 결과 (명세 123 차례 3).
  * - 허락과 봉인은 이 컴퓨터의 앱 설정 폴더(<설정>/verification/checks.json)에 둔다. 연구 대화는 격리가 그 폴더를 막아 허락을 스스로 적지 못한다.
  * - 결과는 연구 저장소의 workbench/verification/lean.json(git)에 두고, 그 글의 해시를 봉인으로 적는다. 누가 그 파일을 고치면 해시가 달라 「증명됨」이 사라진다.
- * - 저장소에서 바로 돌리지 않는다. 설정 · 도구 · Lean 코드를 설정 폴더의 사본(<설정>/verification/work/<프로젝트>)으로 옮기고, 그 사본의 지문이 허락과 같은 때만 사본을 돌린다.
+ * - 저장소에서 바로 돌리지 않는다. 설정 · 도구 · Lean 코드를 설정 폴더의 사본(<설정>/verification/work/<프로젝트>/run-…)으로 옮기고, 그 사본의 지문이 허락과 같은 때만 사본을 돌린다.
  *   빌드 결과도 거기에 있어, 에이전트는 도는 것을 바꾸거나 지어 둔 결과를 심지 못한다.
  * - 막지 못하는 것: 검사하는 동안 도는 Lean 코드 자체가 속이는 것(결과 파일을 먼저 쓰고 끝내기, 다른 묶음의 프로세스를 남기기). 그 코드는 보고 도구와 같은 격리 안에서 돈다.
  * - 한 번에 하나만 돌린다. 셸을 거치지 않고, 격리(checkBox.ts) 안에서 새 프로세스 묶음으로 띄워 끝나면 묶음을 모두 멈춘다.
@@ -125,19 +125,24 @@ export async function runCheck(at: CheckAt, o: { on?: () => boolean; box?: Box; 
   fs.mkdirSync(folder, { recursive: true, mode: 0o700 })
   const { bavail, bsize } = fs.statfsSync(folder)
   if (bavail * bsize < FREE_MIN) throw new WorkbenchError(409, t('남은 공간이 5GB보다 적어 돌리지 않습니다', 'Not running: less than 5 GB free'))
-  const base = fs.realpathSync(folder), tree = path.join(base, 'tree'), tmp = path.join(base, 'tmp')
+  const base = fs.realpathSync(folder), kept = path.join(base, 'lake')
   let stopped: string | undefined, kill = () => {}
   const started = now(), mine = { rid: at.rid, at: started.toISOString(), stop: () => { stopped ??= t('멈춤', 'Stopped'); kill() } }
   running = mine
-  let error: string | undefined
+  let error: string | undefined, putBack = () => {}
   try {
-    fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp)
+    // 검사마다 새 이름의 폴더에서 돌린다: 앞 검사가 남긴 프로세스의 격리는 옛 이름만 연다. 앱이 도중에 꺼져 남은 것도 치운다
+    for (const old of fs.readdirSync(base)) if (old.startsWith('run-')) fs.rmSync(path.join(base, old), { recursive: true, force: true })
+    const run = fs.mkdtempSync(path.join(base, 'run-')), tree = path.join(run, 'tree'), tmp = path.join(run, 'tmp')
+    fs.mkdirSync(tmp)
     copyForRun(at.repo, tree, setup)
     const copy = readCheck(tree)
     if (copy.config !== 'ready' || copy.setup.print !== setup.print) throw new Error(t('옮기는 동안 검사 명령이나 도구가 바뀜', 'The check command or its tools changed while being copied'))
     const code = leanHash(tree, setup.lean), out = path.join(tmp, 'report.json'), lake = path.join(tree, setup.lean, '.lake')
-    // 앞 검사의 코드가 .lake를 다른 것으로 바꿔 놓았으면 버린다
-    if (!fs.lstatSync(lake, { throwIfNoEntry: false })?.isDirectory()) { fs.rmSync(lake, { force: true }); fs.mkdirSync(lake) }
+    // 지어 둔 것은 사본을 다 만든 뒤에 옮겨 넣고, 끝나면 도로 뺀다: 저장소에서 온 파일이 섞일 자리가 없다
+    if (fs.lstatSync(kept, { throwIfNoEntry: false })?.isDirectory()) fs.renameSync(kept, lake)
+    else { fs.rmSync(kept, { force: true }); fs.mkdirSync(lake) }
+    putBack = () => { if (fs.lstatSync(lake, { throwIfNoEntry: false })?.isDirectory()) fs.renameSync(lake, kept); fs.rmSync(run, { recursive: true, force: true }) }
     const { file, args } = (o.box ?? macBox)({ tree, writable: [lake, tmp], configDir: at.configDir })
     const child = spawn(file, [...args, path.resolve(tree, setup.program), ...setup.command.slice(1)], {
       cwd: tree, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
@@ -171,7 +176,7 @@ export async function runCheck(at: CheckAt, o: { on?: () => boolean; box?: Box; 
     error = e instanceof Error ? e.message : String(e)
   } finally {
     running = undefined
-    fs.rmSync(tmp, { recursive: true, force: true })
+    try { putBack() } catch { /* 다음 검사가 치우고 다시 짓는다 */ }
     note(at.configDir, at.rid, { last: { at: started.toISOString(), seconds: Math.round((now().getTime() - started.getTime()) / 1000), ...(error !== undefined && { error }) } })
   }
 }
