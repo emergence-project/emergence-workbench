@@ -803,7 +803,7 @@ try {
     }
     if (/^note-blocks/.test(name)) {
       // 편집기는 보이는 줄만 그리므로 굴리는 칸을 끝까지 내린다
-      await page.locator(name === 'note-blocks-edit' ? '.cm-content' : '[data-ui="노트 본문"] .nb').filter({ visible: true }).last().evaluate((el) => {
+      await page.locator(name === 'note-blocks-edit' ? '.md-note-editing .cm-content' : '[data-ui="노트 본문"] .nb').filter({ visible: true }).last().evaluate((el) => {
         for (let box = el.parentElement; box; box = box.parentElement) if (/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box.scrollTop = box.scrollHeight
       })
       await page.locator('.nb').filter({ visible: true }).last().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 블록이 보이지 않음`))
