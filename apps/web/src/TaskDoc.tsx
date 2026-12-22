@@ -18,10 +18,11 @@ import { SecHead } from './parts/PageHead'
 import { Tag } from './parts/Tag'
 import { go } from './router'
 import { ClaimCard, ClaimStateTag } from './TaskClaim'
-import { useApplyTask, useTaskMarks, useTaskRuns, useVerdict, useZone, type Zone } from './taskDocData'
+import { useApplyTask, useTaskMarks, useTaskRuns, useZone, type Zone } from './taskDocData'
 import { CLOSED_NAME, claimState, statusFace, turnReasons } from './taskFacts'
 import { TaskRunTable } from './TaskRunTable'
 import { shortStamp } from './taskView'
+import { useVerdict } from './useVerdict'
 
 /**
  * 형식 2 작업의 문서 (명세 107, 설계는 명세 102 절 2): 파일 하나가 보고서다.
