@@ -190,6 +190,12 @@ describe('저장소에서 돌리는 서버의 열쇠 (명세 58)', () => {
     } finally { await stop() }
   })
 
+  it('열쇠를 쓰지 않는 서버는 화면 열쇠와 QR 번호를 오류 없이 비워 답한다', async () => {
+    const app = buildApp({ configDir: fs.mkdtempSync(path.join(os.tmpdir(), 'rw-nokey-')) })
+    for (const url of [PAGE_PATH, TICKET_PATH]) { const r = await app.inject({ method: 'POST', url }); expect([r.statusCode, r.json()]).toEqual([200, {}]) }
+    await app.close()
+  })
+
   it('주소를 다르게 적어 문을 지나지 못한다: 라우터는 /%61pi를 /api로, 통째로 적은 주소를 경로로 읽는다', async () => {
     const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-key-'))
     const app = buildApp({ configDir, key: KEY, port: PORT, keyMode: { required: true, keep: true } })

@@ -95,8 +95,8 @@ import { registerMultiDevice } from './routes/multiDevice.js'
 import { Google } from './google.js'
 import { CalendarFeeds } from './calendarFeeds.js'
 import type { RepoIO } from './githubRepos.js'
-import { AppPageKey } from '@rw/core/contract/phone'
-import { PAGE_PATH, registerKeyGate, type KeyMode } from './appKey.js'
+import { AppPageKey, AppTicket } from '@rw/core/contract/phone'
+import { PAGE_PATH, registerKeyGate, TICKET_PATH, type KeyMode } from './appKey.js'
 import { machineName } from './backup.js'
 import { deviceKeyOk } from './deviceServer.js'
 import { EventSockets, fromOtherServer } from './eventSockets.js'
@@ -249,7 +249,10 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 설치 파일로 깐 앱: 창이 넘긴 열쇠가 없는 요청은 받지 않는다 (appKey.ts). 창은 /__open으로 한 번 들어와 쿠키를 받는다
   setAppPort(opts.port)
   if (opts.key) registerKeyGate(app, opts.key, opts.port ?? 0, (h) => deviceKeyOk(h, [opts.backup?.dir, opts.personalDir], machineName()), opts.keyMode)
-  else app.post(PAGE_PATH, replies(AppPageKey), async () => ({}))
+  else {
+    app.post(PAGE_PATH, replies(AppPageKey), async () => ({}))
+    app.post(TICKET_PATH, replies(AppTicket), async () => ({}))
+  }
   // 다른 컴퓨터가 보낸 고치는 요청: 계약 번호가 다르면 읽기만 (sharedContract.ts, 11/29 결정 14)
   registerContractGuard(app)
 

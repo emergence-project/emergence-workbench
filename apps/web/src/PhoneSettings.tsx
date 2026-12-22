@@ -16,7 +16,7 @@ export function PhoneSettings() {
   const [copied, setCopied] = useState(false)
   // 폰이 처음 한 번 여는 경로 (서버 appKey.ts): 한 번 · 10분만 쓸 수 있어, 켜져 있는 동안 9분마다 새로 받는다. 열쇠를 쓰지 않는 서버면 주소만 보인다
   const [open, setOpen] = useState('')
-  const fresh = () => phoneApi.ticket().then((x) => setOpen(x.open), () => setOpen(''))
+  const fresh = () => phoneApi.ticket().then((x) => setOpen(x.open ?? ''), () => setOpen(''))
   const on = !!st?.on
   useEffect(() => {
     if (!on) return
