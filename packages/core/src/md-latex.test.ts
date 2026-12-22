@@ -125,3 +125,17 @@ describe('markdownToLatex', () => {
       .toBe('값은 $[-W/2, W/2]$이다\\footnote{범위 $[0,1]$ \\cite{a} 참고.} 끝.\\\\\n다음 줄\n')
   })
 })
+
+describe('노트 블록 → theorem 환경 (명세 123)', () => {
+  it('종류마다 그 환경으로 바꾸고 태그 · 참조 · 이름표 · 하이라이트는 뺀다', () => {
+    const out = markdownToLatex('> [!theorem|yellow] On $J$ [x]\n> If $x$, then\n> $$\n> y\n> $$\n> Uses: [[#^k7m2q]]\n> #tag\n<!-- rw-claim: x3f9a -->\n> [!definition]\n> A **state**.')
+    expect(out).toContain('\\begin{theorem}[{On $J$ [x]}]\nIf $x$, then')
+    expect(out).toContain('\\end{theorem}')
+    expect(out).toContain('\\begin{definition}\nA \\textbf{state}.\n\\end{definition}')
+    expect(out).not.toMatch(/Uses|tag|yellow|x3f9a|begin\{quote\}/)
+  })
+  it('목록으로 시작하는 글도 제목 뒤에서 깨지지 않는다', () => {
+    expect(markdownToLatex('> [!lemma] L\n> [a] 글')).toContain('\\begin{lemma}[{L}]')
+    expect(markdownToLatex('> [!lemma]\n> [a] 글')).toContain('\\begin{lemma}\n{}[a] 글')
+  })
+})

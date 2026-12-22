@@ -1,6 +1,7 @@
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import MarkdownIt from 'markdown-it'
+import { blockHead, blockKindName, stripBlockMeta } from '@rw/core'
 import { useMemo, useRef } from 'react'
 import { useRecordPaint } from './recordPaint'
 import { useFigureZoom } from './figureZoom'
@@ -11,6 +12,7 @@ import { findOutputMentions, outputChipHtml } from './outputMention'
  * - 수식: $…$, $$…$$ (여러 줄, align 등 환경 포함. 콜아웃 안의 "> "는 떼고 계산)
  * - [[대상|별칭]] 위키링크, ![[그림.png|500]] 그림(이름으로 Study 안에서 찾음), ==강조==
  * - 콜아웃: > [!note] 제목 → 상자
+ * - 블록: > [!theorem] 제목 → 띠와 글 (core note-blocks.ts, 명세 123). 참조 · 태그 · 이름표는 숨긴다
  * 마크다운 해석 전에 수식·링크를 자리표시로 떼어 두었다가, 해석한 HTML에 되돌려 넣는다 (마크다운이 \ · _ · * 를 망가뜨리지 않게).
  */
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: false })
@@ -65,7 +67,7 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
   const plains: string[] = []
   const hold = (html: string, plain = '') => { plains.push(plain); return `\u0001${slots.push(html) - 1}\u0001` }
 
-  let text = src.replace(/\r\n/g, '\n')
+  let text = stripBlockMeta(src.replace(/\r\n/g, '\n'))
   // 코드 블록은 그대로 둔다 (그 안의 $·[[ ]]는 바꾸지 않게)
   text = text.replace(/```[\s\S]*?```/g, (m) => hold(md.render(m)))
   // 표시 수식 $$…$$ — 콜아웃 안이면 줄 앞 "> "를 뗀다
@@ -106,6 +108,7 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
   const tokens = md.parse(text, {})
   drawImages(tokens, opts, (s) => { for (let i = 0; i < 3; i++) s = s.replace(/\u0001(\d+)\u0001/g, (_, n: string) => plains[Number(n)] ?? ''); return s })
   foldProofs(tokens, (s) => s.replace(/\u0001(\d+)\u0001/g, (_, n: string) => slots[Number(n)] ?? ''))
+  drawBlocks(tokens)
   let html = md.renderer.render(tokens, md.options, {})
   // 콜아웃: <blockquote><p>[!type] 제목<br> …  또는  <blockquote><p>[!type] 제목</p>
   html = html.replace(/<blockquote>\s*<p>\[!(\w+)\]([+-]?)[ \t]*([^<\n]*)(<br>\n?|<\/p>)/g, (_, type: string, _fold: string, title: string, end: string) =>
@@ -144,6 +147,28 @@ function drawImages(tokens: Token[], { image, picture }: Pick<RenderOptions, 'im
       continue
     }
     for (const kid of kids) if (kid.type === 'image') Object.assign(kid, { content: draw(kid).html, type: 'html_inline', tag: '', children: null })
+  }
+}
+
+/** 맨 바깥 인용문 가운데 블록을 띠와 글로 바꾼다. data-n은 글에서 몇째 블록인지 (parseNoteBlocks의 차례와 같다) */
+function drawBlocks(tokens: Token[]): void {
+  let n = 0
+  for (let i = 0; i < tokens.length; i++) {
+    const open = tokens[i]!, inline = tokens[i + 2]
+    if (open.type !== 'blockquote_open' || open.level !== 0 || inline?.type !== 'inline') continue
+    const [first, ...rest] = inline.content.split('\n')
+    const head = blockHead(first!)
+    if (!head) continue
+    const end = tokens.findIndex((x, k) => k > i && x.type === 'blockquote_close' && x.level === 0)
+    const kids = inline.children ?? []
+    const cut = kids.findIndex((x) => x.type === 'softbreak' || x.type === 'hardbreak')
+    const title = head.title ? ` <span class="nb-title">(${md.renderInline(head.title)})</span>` : ''
+    const html = (t: Token, content: string) => Object.assign(t, { type: 'html_block', tag: '', nesting: 0, content })
+    html(open, `<section class="nb" data-kind="${head.kind}"${head.color ? ` data-color="${head.color}"` : ''} data-n="${n++}"><header class="nb-head"><span class="nb-name"><b class="nb-kind">${blockKindName(head.kind)}</b>${title}</span></header><div class="nb-body">`)
+    html(tokens[end]!, '</div></section>\n')
+    inline.content = rest.join('\n')
+    inline.children = cut < 0 ? [] : kids.slice(cut + 1)
+    if (cut < 0) tokens.splice(i + 1, 3)
   }
 }
 const PROOF_START = /^(?:(\*\*|\*|__|_)(증명|Proof)\.?\1\.?|(증명|Proof)\.)\s*/i

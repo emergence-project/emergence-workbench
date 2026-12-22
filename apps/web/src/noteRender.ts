@@ -1,3 +1,4 @@
+import { stripBlockMeta } from '@rw/core'
 import { numberNote, type NoteFigure } from './noteNumbers'
 import { renderObsidian, type RenderOptions } from './ObsidianMarkdown'
 import { citeKeys } from './citeKeys'
@@ -43,7 +44,8 @@ export function renderNoteFootnote(text: string, index: number, options: RenderO
 /** 원문은 건드리지 않고 문서 전체의 번호를 붙인 뒤 읽기용 HTML만 만든다. title: 본문 첫 줄의 노트 제목은 번호를 달지 않는다 (numberNote) */
 export function renderNote(text: string, options: RenderOptions, asset?: (name: string) => string, title?: string): string {
   options = { ...noteRenderOptions(text, options), ...(asset && { picture: (src: string) => (NOTE_ASSET.test(src) && !/^(?:[a-z][a-z\d+.-]*:|\/)/i.test(src) ? asset(src) : undefined) }) }
-  const r = numberNote(text, undefined, title)
+  // 블록의 이름표를 먼저 뺀다: 숨긴 메모를 줄째로 빼면 위아래 블록이 하나로 붙는다
+  const r = numberNote(stripBlockMeta(text.replace(/\r\n/g, '\n')), undefined, title)
   const figure = (k: string) => r.figures[Number(k)] ? renderNoteFigure(r.figures[Number(k)]!, options, asset) : ''
   let html = renderObsidian(r.text, options)
     .replace(/<p>\u0003F(\d+)\u0003<\/p>/g, (_, k: string) => figure(k))

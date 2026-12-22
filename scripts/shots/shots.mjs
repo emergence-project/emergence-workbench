@@ -797,6 +797,14 @@ try {
       })
       if (left.length) hangul.push(`${name}:\n    ${left.join('\n    ')}`)
     }
+    if (/^note-blocks/.test(name)) {
+      // 편집기는 보이는 줄만 그리므로 굴리는 칸을 끝까지 내린다
+      await page.locator(name === 'note-blocks-edit' ? '.cm-content' : '[data-ui="노트 본문"] .nb').last().evaluate((el) => {
+        for (let box = el.parentElement; box; box = box.parentElement) if (/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box.scrollTop = box.scrollHeight
+      })
+      await page.locator('.nb').last().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 블록이 보이지 않음`))
+      await page.waitForTimeout(300)
+    }
     if (name === 'home-calendar') {
       await page.locator('[data-ui="구글 일정"]').first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 구글 일정이 보이지 않음`))
       await page.locator('[data-ui="한 일 달력"]').first().scrollIntoViewIfNeeded({ timeout: 10_000 })

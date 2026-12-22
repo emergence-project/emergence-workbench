@@ -32,6 +32,21 @@
 .ob-callout[data-type="warning"], .ob-callout[data-type="caution"] { border-left-color: var(--s-caution-dot) !important; background: color-mix(in srgb, var(--s-caution-dot) 10%, var(--bg)); }
 .ob-callout[data-type="tip"], .ob-callout[data-type="success"], .ob-callout[data-type="example"] { border-left-color: var(--s-solved) !important; background: color-mix(in srgb, var(--s-solved) 7%, var(--bg)); }
 .ob-callout-title { font-weight: var(--fw-title); font-size: .95em; margin-bottom: 2px; text-transform: none; }
+/* 노트 블록 (명세 123, 시안 「회색 띠」): 띠와 글. 색은 하이라이트에만 쓴다 */
+.nb { margin: var(--sp-3) 0; border-radius: var(--r-md); overflow: hidden; --math-bg: color-mix(in srgb, var(--bg-hover) 40%, var(--bg)); background: var(--math-bg); }
+/* 편집기는 줄바꿈을 그대로 보이므로, 그린 블록 안에서는 끈다 */
+.cm-note-widget .nb { white-space: normal; }
+.nb-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); background: var(--bg-hover); }
+.nb-name { min-width: 0; }
+.nb-kind { font-weight: var(--fw-strong); }
+.nb-body { padding: var(--sp-2) var(--sp-3); }
+.nb-body:empty { display: none; }
+.nb-body > :first-child { margin-top: 0; }
+.nb-body > :last-child { margin-bottom: 0; }
+.nb[data-color="yellow"] > .nb-head { background: linear-gradient(var(--paint-yellow), var(--paint-yellow)), var(--bg); }
+.nb[data-color="green"] > .nb-head { background: linear-gradient(var(--paint-green), var(--paint-green)), var(--bg); }
+.nb[data-color="blue"] > .nb-head { background: linear-gradient(var(--paint-blue), var(--paint-blue)), var(--bg); }
+.nb[data-color="pink"] > .nb-head { background: linear-gradient(var(--paint-pink), var(--paint-pink)), var(--bg); }
 .ob-link { color: var(--text); border-bottom: 1px dotted currentColor; cursor: default; }
 .ob-embed { color: var(--text-3); font-size: .9em; }
 /* 글 가운데 그림도 칸 폭을 넘지 않게 */
