@@ -1,9 +1,9 @@
 // 앱 안 글 편집 창 (명세 92): 작업물(PR 1)과 그림 원본(PR 2)이 같이 쓴다.
 // CodeMirror로 고치고, 저장하면 base hash를 함께 보낸다. 409면 「다시 읽기」. svg는 옆에 실시간 미리 보기(<img>라 스크립트는 돌지 않는다)
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { EditorState } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, isolateHistory, redo, undo } from '@codemirror/commands'
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
 import { stex } from '@codemirror/legacy-modes/mode/stex'
 import { xml } from '@codemirror/legacy-modes/mode/xml'
@@ -32,7 +32,7 @@ const modeOf = (ext: string) => (ext === 'tex' || ext === 'tikz' ? [StreamLangua
   : ext === 'svg' ? [StreamLanguage.define(xml), syntaxHighlighting(style)] : [])
 
 /** 고칠 수 있는 글 칸 (줄 번호 · 되돌리기 · ⌘S 저장). 작업물 탭의 편집도 쓴다 */
-export function TextArea({ ui, ext, initial, value, onChange, onSave }: { ui: string; ext: string; initial: string; /** 밖(그림에서 끌기)에서 바꾼 글. 편집기와 다르면 다른 곳만 바꿔 넣어 되돌리기가 이어진다 */ value?: string; onChange(text: string): void; onSave(): void }) {
+export function TextArea({ ui, ext, initial, value, history: undoer, onChange, onSave }: { ui: string; ext: string; initial: string; /** 밖(그림에서 끌기)에서 바꾼 글. 편집기와 다르면 다른 곳만 바꿔 넣어 되돌리기가 이어진다 */ value?: string; /** 편집기 밖(그림)에서 누른 ⌘Z가 부를 되돌리기 */ history?: RefObject<((redo: boolean) => void) | null>; onChange(text: string): void; onSave(): void }) {
   const made = useRef<EditorView | null>(null)
   const host = useRef<HTMLDivElement>(null)
   const cb = useRef({ onChange, onSave })
@@ -50,9 +50,10 @@ export function TextArea({ ui, ext, initial, value, onChange, onSave }: { ui: st
       }),
     })
     made.current = view
+    if (undoer) undoer.current = (again) => { (again ? redo : undo)(view) }
     view.focus()
-    return () => { made.current = null; view.destroy() }
-  }, [ext, initial])
+    return () => { made.current = null; if (undoer) undoer.current = null; view.destroy() }
+  }, [ext, initial, undoer])
   useEffect(() => {
     const view = made.current
     if (!view || value === undefined) return

@@ -25,7 +25,7 @@ export async function readNow(api: Api, id: string): Promise<Base> {
 }
 
 /** 판의 한 줄 (200자까지): 다음에 고치는 에이전트가 사용자가 무엇을 옮겼는지 안다 */
-export const movedNote = (names: string[]) => (names.length ? t(`끌어 옮김: ${names.join(' · ')}`, `Dragged: ${names.join(', ')}`).slice(0, 200) : undefined)
+export const movedNote = (names: string[]) => (names.length ? t(`그림에서 바꿈: ${names.join(' · ')}`, `Edited on the figure: ${names.join(', ')}`).slice(0, 200) : undefined)
 
 /**
  * 새 판으로 저장한다. 그 사이 상태(확인함 · 보관)만 바뀌었으면 새 hash로 한 번 더 저장하고,
@@ -48,7 +48,7 @@ export interface OutputEdit {
   /** 편집을 새로 열거나 파일을 다시 읽을 때마다 바뀐다 (글 편집기의 key) */
   round: number
   start(): void; change(text: string): void
-  /** 그림에서 끌어 옮긴 것의 이름: 저장할 때 판에 한 줄로 적는다 */
+  /** 그림에서 끌거나 고친 것의 이름: 저장할 때 판에 한 줄로 적는다 */
   moved(name: string): void
   save(): Promise<void>
   /** 「보기」로. 저장하지 않은 것이 있으면 묻고, 그만두면 false */

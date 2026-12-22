@@ -45,7 +45,8 @@ export function readPlaces(text: string, points: { p: TikzPoint; pic: number }[]
     const ax = (ex[0] ?? 0) - ox, ay = (ex[1] ?? 0) - oy, bx = (ey[0] ?? 0) - ox, by = (ey[1] ?? 0) - oy
     const off = Math.hypot(ox + p.x * ax + p.y * bx - nx, oy + p.x * ay + p.y * by - ny)
     if (!(off < 0.5) || !(w > 0) || !(h > 0) || Math.abs(ax * by - ay * bx) < 1e-6) return []
-    return [{ name: p.name, left: (px / 65536 + nx) / w, top: 1 - (py / 65536 + ny) / h, unit: [ax / w, -ay / h, bx / w, -by / h] as [number, number, number, number] }]
+    const unit: OutputDrawing['points'][number]['unit'] = [ax / w, -ay / h, bx / w, -by / h]
+    return [{ name: p.name, left: (px / 65536 + nx) / w, top: 1 - (py / 65536 + ny) / h, unit }]
   })
 }
 

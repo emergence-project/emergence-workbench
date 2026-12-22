@@ -22,6 +22,9 @@ code:
   - apps/web/src/OutputBody.tsx
   - apps/web/src/OutputEditor.tsx
   - apps/web/src/TikzCanvas.tsx
+  - apps/web/src/SvgCanvas.tsx
+  - apps/web/src/svgEdit.ts
+  - apps/server/src/svgFrame.ts
   - apps/web/src/tikzDrawing.ts
   - packages/core/src/tikz-points.ts
   - apps/server/src/outputDrawing.ts
@@ -59,6 +62,7 @@ mcp: [list_outputs, add_output]
   - md · txt · tex · tikz · svg · csv · tsv의 막대에는 「보기」와 「편집」이 있습니다. 탭은 늘 「보기」로 열리고, 「보기」에서는 손으로 내용이 바뀌지 않습니다. 「편집」에서 글은 원본을, 표는 칸을 눌러 바로 고칩니다. 표에서 고치지 않은 칸은 글자 하나까지 그대로입니다.
   - 「저장」을 누르면 고친 것이 한 번에 「나」의 새 판이 되고, 앞 판은 남습니다. 저장하지 않고 「보기」로 바꾸거나 탭을 닫으면 묻습니다. 고치는 사이 새 판이 생겼으면 저장하지 않고 알리며, 고친 글은 그대로 둡니다.
   - tikz는 TeX로 그린 그림으로 봅니다. 「편집」에서는 원본 옆에 그림이 있고, 이름 붙인 자리의 동그라미를 끌면 원본에서 그 자리의 숫자 둘만 바뀌고 그림이 다시 그려집니다. 끌 수 있는 자리는 `\coordinate (이름) at (x,y);`처럼 숫자로 적은 것뿐입니다. 폰에서는 끌지 않고 원본만 고칩니다. 그리지 못하면 까닭과 원본 줄 번호를 알립니다.
+  - svg의 「편집」에서는 원본 옆의 그림에서 레전드와 글을 끌어 옮기고, 글을 두 번 눌러 고칩니다. 화살표가 달린 주석은 글과 화살표가 함께 갑니다. 축의 눈금 글은 옮기면 값이 틀리므로 끌지 못합니다. 글이 도형으로 저장된 그림은 옮길 수만 있고, 앱이 그 까닭을 알립니다. 끈 것의 이름은 새 판에 한 줄로 남아, 에이전트가 그림을 만드는 코드에도 반영합니다. 그림은 가둔 틀 안에 있어 svg 속 스크립트는 돌지 않습니다.
   - 막대 끝의 ⋯에는 「노트에 넣기」 · 「판」 · 보관 · 폴더에서 보기 · 기본 앱으로 열기 · 삭제가 있습니다. 「노트에 넣기」는 옆 패널에서 편집하는 노트의 커서 자리에 넣고, 그런 노트가 없으면 고른 노트의 끝에 넣습니다. 그림과 PDF는 그림으로, 나머지는 작업물 이름으로 보입니다. 「판」에서 앞 판을 고르면 「앞 판을 보고 있습니다」가 보이고 편집은 막힙니다.
   - 노트에 적힌 작업물 이름을 눌러도 탭이 열립니다. 무엇을 작업물로 보는지는 쓰임을 세는 규칙과 같습니다([노트 화면](#/about/notes/note-screen)).
   - 표는 머리 행과 첫 열이 붙어 있고, 앞 2,000줄 · 60열까지 그리며 뺀 수를 아래에 적습니다. 앱이 그리지 못하는 형식과 20MB가 넘는 표 · 글 · 웹 쪽은 「기본 앱으로 열기」만 보입니다.
@@ -129,6 +133,7 @@ mcp: [list_outputs, add_output]
   - For md, txt, tex, tikz, svg, csv and tsv the bar has "View" and "Edit". The tab always opens in "View", where nothing changes by hand. In "Edit" the user changes the source of a text, or clicks a cell of a table and types. Cells the user did not change stay the same to the last character.
   - "Save" turns all edits at once into one new version by "Me", and earlier versions stay. Switching to "View" or closing the tab without saving asks first. If a new version arrived meanwhile, the app does not save, says so, and keeps the user's text.
   - A tikz output shows as the figure TeX draws. In "Edit" the figure sits beside the source. Dragging the circle of a named place changes only its two numbers in the source, and the figure is drawn again. Only places written with plain numbers, as in `\coordinate (name) at (x,y);`, can be dragged. On the phone the user edits only the source. When TeX fails, the app shows the reason and the source line.
+  - In "Edit", an svg shows beside its source. The user drags the legend and the words, and double-clicks words to change them. A note with an arrow moves together with its arrow. Tick labels cannot be dragged, because a moved label would show a wrong value. Where the words were saved as shapes, they can be moved but not changed, and the app says why. The new version lists what was dragged, so an agent can put it into the plotting code too. The picture sits in a closed frame, so scripts inside the svg never run.
   - The ⋯ at the end of the bar holds "Add to a note", "Version", Archive, Show in folder, Open in the default app and Delete. "Add to a note" puts the output at the cursor of the note being edited in the other pane, or at the end of a note the user picks. Pictures and PDFs show as a figure, the rest as the output's name. Picking an earlier version shows "You are looking at an earlier version" and turns editing off.
   - Clicking an output's name in a note opens the tab too. What counts as an output there is the same rule that counts uses ([Note screen](#/about/notes/note-screen)).
   - A table keeps its header row and first column in place, draws up to the first 2,000 rows and 60 columns, and says below how many it left out. Formats the app cannot draw, and tables, text and web pages over 20 MB, only offer "Open in the default app".

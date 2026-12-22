@@ -10,6 +10,7 @@ import { contentTypeOf, openWithSystem, revealInFinder } from '../materials.js'
 import { outputFrame, OUTPUT_FRAME_CSP } from '../outputFrame.js'
 import { outputDrawing } from '../outputDrawing.js'
 import { tikzSetupOf } from '../figures.js'
+import { SVG_FRAME, SVG_FRAME_CSP } from '../svgFrame.js'
 import { addOutput, deleteOutput, editOutputText, listOutputs, outputFile, outputInbox, patchOutput, readOutput } from '../outputs.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
@@ -27,6 +28,8 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   /** 에이전트 › 작업물 받은편지함 (12/8): 등록한 모든 프로젝트의 기다림 작업물과 곳마다의 수 · 크기 */
   app.get('/api/outputs/inbox', replies(C.OutputInbox), async (): Promise<C.OutputInbox> =>
     outputInbox(ctx.registry.list().map((r) => ({ rid: r.id, title: r.title, wb: () => wbOf(r.id) })), ctx.registry))
+  /** svg의 레전드 · 글을 끄는 가둔 틀 (늘 같은 쪽, svg는 화면이 넣는다: svgFrame.ts) */
+  app.get('/api/outputs/svg-frame', async (_req, reply) => reply.header('content-security-policy', SVG_FRAME_CSP).header('referrer-policy', 'no-referrer').header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(SVG_FRAME))
   /** 프로젝트의 작업물 (최근 판부터) · 모든 판 크기 · 정리해도 될 것 */
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputList), async (req): Promise<C.OutputList> => listOutputs(wbOf(req.params.rid), undefined, lib(req.params.rid)))
   /** 작업물 하나 */

@@ -6,6 +6,7 @@ import type { OutputEdit } from './outputEdit'
 import { TableSheet, viewOf } from './OutputBody'
 import { setCell } from './outputTable'
 import { TikzCanvas } from './TikzCanvas'
+import { SvgCanvas } from './SvgCanvas'
 import { TextArea } from './TextEditDialog'
 import { t } from './i18n'
 import { Banner } from './parts/Banner'
@@ -26,10 +27,17 @@ function SourceEditor({ rid, o, e }: { rid: string; o: OutputRow; e: OutputEdit 
   // 처음 연 글로 편집기를 한 번만 만든다: 고칠 때마다 다시 만들면 커서와 되돌리기가 사라진다
   const [initial] = useState(e.text)
   const svg = o.ext === 'svg', tikz = o.ext === 'tikz'
-  return <div className={`text-edit in-tab${svg || tikz ? ' split' : ''}`}>
-    <TextArea ui="작업물 원본" ext={o.ext} initial={initial} value={e.text} onChange={e.change} onSave={() => void e.save()} />
+  const history = useRef<((redo: boolean) => void) | null>(null)
+  // 그림에 초점이 있을 때의 ⌘Z · ⌘S (편집기 안의 것은 편집기가 한다)
+  const key = (k: string, shift: boolean) => { if (k === 's') void e.save(); else history.current?.(shift) }
+  return <div onKeyDown={(ev) => {
+    const k = ev.key.toLowerCase()
+    if (!(ev.metaKey || ev.ctrlKey) || (k !== 's' && k !== 'z') || (ev.target instanceof Element && ev.target.closest('.cm-editor'))) return
+    ev.preventDefault(); key(k, ev.shiftKey)
+  }} className={`text-edit in-tab${svg || tikz ? ' split' : ''}`}>
+    <TextArea ui="작업물 원본" ext={o.ext} initial={initial} value={e.text} history={history} onChange={e.change} onSave={() => void e.save()} />
     {tikz && <TikzCanvas rid={rid} o={o} text={e.text} onMove={(name, next) => { e.moved(name); e.change(next) }} />}
-    {svg && <div className="text-edit-pv" data-ui="작업물 원본 미리 보기"><img alt={o.name} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(e.text)}`} /></div>}
+    {svg && <SvgCanvas o={o} rid={rid} text={e.text} onChange={(next, name) => { if (name) e.moved(name); e.change(next) }} onKey={key} />}
   </div>
 }
 

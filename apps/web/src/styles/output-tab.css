@@ -40,6 +40,9 @@
 
 /* 편집 (OutputEditor.tsx, 명세 122): 글은 원본, 표는 누른 칸 위의 입력란 */
 .text-edit.in-tab { flex: 1; min-height: 0; height: auto; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.text-edit-pv.svg-pv { flex-direction: column; padding: 0; }
+.svg-pv iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--paper); }
+.svg-pv .tikz-note { padding: var(--sp-2) var(--sp-3); }
 .ob-edit { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .ob-table.editing :is(th, td) { cursor: text; }
 .ob-table.editing :is(th, td):hover { background: var(--bg-hover); }
