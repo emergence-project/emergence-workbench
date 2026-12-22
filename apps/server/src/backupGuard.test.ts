@@ -86,6 +86,69 @@ describe('맞추기: 통째로 없어진 폴더', () => {
     expect(files()).toEqual(BOTH)
   })
 
+  it.each([
+    ['일지 하나가 새로 생김', { 'workbench/log/2026-12-01.md': '새 일지\n' }],
+    ['앱이 뼈대를 다시 만듦', { 'workbench/research.yaml': 'title: 새로 만듦\n' }],
+  ])('폴더가 없어진 뒤 %s: 남은 파일이 있어도 멈춘다', async (_n, left) => {
+    const { a, b, files } = await pair(`left-${Object.keys(left)[0]!.length}`)
+    fs.rmSync(a.at('workbench'), { recursive: true })
+    for (const [f, text] of Object.entries(left)) a.write(f, text)
+    expect(await a.run()).toMatchObject({ projects: [], commit: null, error: expect.stringContaining('workbench/') })
+    expect(files()).toEqual(BOTH)
+    await b.run()
+    expect([b.read(NOTE), b.read('workbench/research.yaml')]).toEqual(['v1\n', 'title: T\n'])
+  })
+
+  it('절반 넘게 한꺼번에 없어지면 멈추고, 몇 개를 지우거나 폴더째 옮긴 것은 맞춘다', async () => {
+    const { a, files } = await pair('many')
+    for (let i = 0; i < 8; i++) a.write(`workbench/notes/m/${i}.md`, `글 ${i}\n`)
+    await a.run()
+    expect(files()).toHaveLength(10)
+    fs.renameSync(a.at('workbench/notes/m'), a.at('workbench/moved')) // 옮긴 것: 글이 그대로 있다
+    expect((await a.run()).error).toBeUndefined()
+    expect(files().filter((f) => f.includes('/moved/'))).toHaveLength(8)
+    for (let i = 0; i < 6; i++) fs.rmSync(a.at(`workbench/moved/${i}.md`))
+    expect((await a.run()).error).toBeTruthy()
+    expect(files()).toHaveLength(10)
+    for (let i = 2; i < 6; i++) a.write(`workbench/moved/${i}.md`, `글 ${i}\n`)
+    expect((await a.run()).error).toBeUndefined()
+    expect(files()).toHaveLength(8)
+  })
+
+  it('멈춘 뒤 개인 저장소에서도 지우면 지운 것으로 받아들인다', async () => {
+    const { remote, a, files } = await pair('meant')
+    a.write('workbench/a.md', 'a\n'); await a.run()
+    const other = path.join(tmp, 'meant-other')
+    execFileSync('git', ['clone', '-q', remote, other])
+    fs.rmSync(a.at('workbench'), { recursive: true }); a.write('workbench/fresh.md', 'f\n')
+    expect((await a.run()).error).toBeTruthy()
+    g(other, 'rm', '-rq', 'p'); fs.writeFileSync(path.join(other, 'README.md'), 'x\n'); g(other, 'add', '.'); g(other, 'commit', '-qm', 'rm'); g(other, 'push', '-q', 'origin', 'main')
+    expect((await a.run()).error).toBeUndefined()
+    expect(files()).toEqual(['p/workbench/fresh.md'])
+  })
+
+  it('받는 도중에 폴더가 없어지면 받은 파일만 남아도 지운 것으로 올리지 않는다', async () => {
+    const { a, b, files } = await pair('vanish')
+    b.write('workbench/new1.md', '1\n'); b.write('workbench/new2.md', '2\n'); await b.run()
+    let n = 0
+    const r = await a.run({ beforeWrite: () => { if (!n++) fs.rmSync(a.at('workbench'), { recursive: true }) } })
+    expect(r).toMatchObject({ projects: [], commit: null, error: expect.any(String) })
+    expect((await a.run()).error).toBeTruthy()
+    expect(files()).toHaveLength(4)
+    await b.run()
+    expect(b.read(NOTE)).toBe('v1\n')
+  })
+
+  it('지난번 기록(사본)이 없어지면 다르게 바뀐 GitHub 글을 옆에 남긴다', async () => {
+    const { remote, a, b } = await pair('base')
+    b.write(NOTE, 'v2 from b\n'); await b.run()
+    fs.rmSync(a.copy, { recursive: true })
+    expect(await a.run()).toMatchObject({ conflicts: ['p/workbench/notes/n/note.md'] })
+    expect([a.read(NOTE), a.read('workbench/notes/n/note.github-20261201.md')]).toEqual(['v1\n', 'v2 from b\n'])
+    expect(g(remote, 'show', 'main:p/workbench/notes/n/note.github-20261201.md')).toBe('v2 from b')
+    expect(fs.readdirSync(a.at('workbench')).sort()).toEqual(['notes', 'research.yaml']) // 같은 글은 사본이 없다
+  })
+
   it('파일 하나를 지운 것은 전처럼 다른 컴퓨터에도 지워진다', async () => {
     const { a, b, files } = await pair('one')
     fs.rmSync(a.at(NOTE))

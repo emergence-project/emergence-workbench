@@ -10,6 +10,7 @@ import { git as gitAt, gitBuffer, gitRun, GIT_TIMEOUT } from './git.js'
 import { HERE, t } from './i18n.js'
 import type { ProjectProfile } from './registry.js'
 import { writeDevice, type DeviceRecord } from './devices.js'
+import { lostTooMany } from './backupPause.js'
 import { moveBase, resetCopy, SYNCED } from './backupCopy.js'
 import { SERVER_FILE } from './deviceServer.js'
 import { withRepoLock } from './repoLock.js'
@@ -26,9 +27,9 @@ import { withRepoLock } from './repoLock.js'
  * - 양쪽 맞추기: 지난번 맞춘 상태(설정 폴더 사본의 refs/rw/synced)와 비교해
  *   맥에서만 바뀐 파일은 올리고, GitHub에서만 바뀐 파일은 맥으로 받는다.
  *   양쪽이 다르게 바뀌었으면 맥 것을 두고 GitHub 것은 옆에 `이름.github-YYYYMMDD.확장자`로 받아 둔다(잃지 않게).
- *   지난번 기록이 없으면(첫 맞추기) 맥에 없는 파일만 받고, 나머지는 맥 것을 올린다.
- * - 통째로 없어진 것은 지운 것으로 보지 않는다: 맞춘 적이 있는 workbench/가 없거나 비었으면 그 연구를 멈추고 알린다(되돌아오면 이어서 맞춘다).
- *   GitHub 쪽에서 통째로 없어졌으면 맥 것을 다시 올린다. 파일 하나하나를 지운 것은 양쪽으로 맞춘다.
+ *   지난번 기록이 없으면(첫 맞추기, 사본이 없어짐) 맥에 없는 파일은 받고, 양쪽이 다르면 위와 같이 둘 다 둔다.
+ * - 한꺼번에 많이 없어진 것은 지운 것으로 보지 않는다(기준은 backupPause.ts): 그 연구를 멈추고 알린다(되돌아오면 이어서 맞춘다).
+ *   맞추는 도중에 지난번에 맞춘 파일이 없어져도 이번에는 멈춘다. GitHub 쪽에서 통째로 없어졌으면 맥 것을 다시 올린다. 파일 하나하나를 지운 것은 양쪽으로 맞춘다.
  * - 컴파일 결과(.build/)는 다시 만들 수 있어서 뺀다.
  */
 export interface BackupTarget { id: string; path: string }
@@ -196,10 +197,14 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
   const pulled: string[] = []
   const conflicts: string[] = []
   let settingsPulled = false
-  /** 저장소 안 이름 → 맥의 실제 경로. prefix 하나(연구 하나 또는 설정)를 세 갈래로 맞춘다 */
-  const merge = async (prefix: string, files: Map<string, string>, toAbs: (repoPath: string) => string): Promise<void> => {
+  /**
+   * 저장소 안 이름 → 맥의 실제 경로. prefix 하나(연구 하나 또는 설정)를 세 갈래로 맞춘다.
+   * 지난번에 맞췄고 지금도 양쪽에 있는 파일을 돌려준다. canPause인데 한꺼번에 많이 없어졌으면 아무것도 하지 않고 null
+   */
+  const merge = async (prefix: string, files: Map<string, string>, toAbs: (repoPath: string) => string, canPause = false): Promise<string[] | null> => {
     const [was, R, L] = await Promise.all([treeMap(opts.dir, baseRef, prefix), treeMap(opts.dir, remoteRef, prefix), localMap(opts.dir, files)])
     const B = R.size ? was : new Map<string, string>() // GitHub에서 통째로 없어졌으면 지난 기록 없이 본다: 맥 것을 지우지 않고 다시 올린다
+    if (canPause && lostTooMany(B, R, L)) return null
     for (const p of new Set([...B.keys(), ...R.keys(), ...L.keys()])) {
       const b = B.get(p), r = R.get(p), l = L.get(p)
       if (l === r) continue
@@ -216,21 +221,21 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
         if (content) writeAtomic(abs, content); else fs.rmSync(abs, { force: true })
         pulled.push(p)
       }
-      if (!baseRef) { if (!l && r) await take(); continue } // 첫 맞추기: 맥에 없는 것만 받는다
-      if (l === b) { await take(); continue } // GitHub에서만 바뀜
+      if (l === b) { await take(); continue } // GitHub에서만 바뀜 (지난 기록이 없으면: 맥에 없는 파일)
       if (r === b) continue // 맥에서만 바뀜: 아래에서 올린다
       if (r && l) {
         await keepAside()
       } else if (r && !l) { await take() } // 맥에서 지웠는데 GitHub에서 고침: 고친 것을 살린다
       // 맥에서 고쳤는데 GitHub에서 지움: 맥 것을 올린다
     }
+    return [...B.keys()].filter((p) => R.has(p) && L.has(p))
   }
 
   const projects: string[] = []
-  /** 맞춘 적이 있는데 workbench/가 없거나 빈 연구: 올리지도 받지도 않는다 */
+  /** 파일이 한꺼번에 많이 없어진 연구: 올리지 않고 기준도 옮기지 않는다 */
   const paused: string[] = []
-  /** 맞추기 시작할 때 맥에 있던 파일 (저장소 안 이름) */
-  const seen: string[] = []
+  /** 연구마다 맞추기 시작할 때 맥에 있던, 지난번에도 맞춘 파일 (저장소 안 이름) */
+  const seen = new Map<string, string[]>()
   for (const t of candidates) {
     const prefix = `${t.id}/workbench`
     const wb = path.join(t.path, 'workbench')
@@ -238,10 +243,10 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
       const hasRemote = (await treeMap(opts.dir, remoteRef, prefix)).size > 0
       if (!fs.existsSync(wb) && !hasRemote) continue
       const files = new Map(walk(wb).map((r) => [`${prefix}/${r}`, path.join(wb, r)]))
-      if (!files.size && hasRemote && (await treeMap(opts.dir, baseRef, prefix)).size) { paused.push(t.id); continue }
+      const both = await merge(prefix, files, (p) => path.join(wb, p.slice(prefix.length + 1)), true)
+      if (!both) { paused.push(t.id); continue }
       projects.push(t.id)
-      seen.push(...files.keys())
-      await merge(prefix, files, (p) => path.join(wb, p.slice(prefix.length + 1)))
+      seen.set(t.id, both)
     } catch (e) { return fail(`${t.id}: ${firstLine(e)}`) }
   }
   if (opts.settings) {
@@ -254,18 +259,17 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
   }
 
   // 맥(맞춘 뒤)의 내용을 사본에 그대로 옮겨 올린다
-  for (const id of projects) {
+  for (const id of [...projects]) {
     const to = path.join(opts.dir, id, 'workbench')
     const from = candidates.find((t) => t.id === id)!.path
     fs.rmSync(to, { recursive: true, force: true })
     if (fs.existsSync(path.join(from, 'workbench'))) fs.cpSync(path.join(from, 'workbench'), to, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) })
-  }
-  // 맞추는 사이에 없어진 파일은 이번에 지우지 않는다 (폴더가 통째로 빠지는 중일 수 있다). 다음 맞추기가 다시 본다
-  const gone = seen.filter((p) => !fs.existsSync(path.join(opts.dir, p)))
-  if (gone.length && remoteRef) {
-    const tracked = new Set((await git(opts.dir, ['ls-files', '-z'])).split('\0'))
-    const back = gone.filter((p) => tracked.has(p))
-    if (back.length) await gitAt(opts.dir, ['checkout-index', '--force', '-z', '--stdin'], { timeout: GIT_TIMEOUT.backup, input: back.join('\0') + '\0' })
+    // 맞추는 사이에 없어진 파일이 있으면 폴더가 통째로 빠지는 중일 수 있다: 사본을 GitHub 것으로 되돌리고 이번에는 멈춘다. 다음 맞추기가 다시 본다
+    if (seen.get(id)?.every((p) => fs.existsSync(path.join(opts.dir, p)))) continue
+    fs.rmSync(to, { recursive: true, force: true })
+    try { await git(opts.dir, ['checkout', '--quiet', '--force', 'HEAD', '--', `${id}/workbench`]) } catch (e) { return fail(`${id}: ${firstLine(e)}`) }
+    projects.splice(projects.indexOf(id), 1)
+    paused.push(id)
   }
   const paths = [...projects]
   if (opts.settings && fs.existsSync(opts.settings)) {
@@ -291,7 +295,7 @@ async function backupWorkbenchesNow(opts: BackupOptions): Promise<BackupResult> 
   // 서버로 정한 컴퓨터(설정 › 기기 관리)는 이 사본에 _settings/server.yaml을 쓴다. 함께 올려야 다른 컴퓨터가 받아 서버에 알린다 (11/20 맥북에서 안 보임)
   if (fs.existsSync(path.join(opts.dir, SERVER_FILE))) paths.push(SERVER_FILE)
   const extra = { pulled, conflicts, settingsPulled }
-  const stopped = paused.length ? t(`${paused.join(', ')}: workbench/ 폴더가 없거나 비어 있어 맞추지 않았습니다. 폴더를 제자리에 돌려놓으면 이어서 맞춥니다. GitHub의 것은 그대로이고, 사본은 ${opts.dir}의 같은 이름 폴더에 있습니다`, `${paused.join(', ')}: not synced because the workbench/ folder is missing or empty. Put it back and syncing continues. GitHub still has the files, and a copy is in the folder of the same name in ${opts.dir}`) : ''
+  const stopped = paused.length ? t(`${paused.join(', ')}: workbench/의 파일이 없거나 한꺼번에 많이 없어져 지운 것을 올리지 않고 멈췄습니다. 파일을 제자리에 돌려놓으면 이어서 맞춥니다. 정말 지운 것이면 개인 저장소에서도 지워 주세요. GitHub의 것은 그대로이고, 사본은 ${opts.dir}의 같은 이름 폴더에 있습니다`, `${paused.join(', ')}: stopped without pushing the deletions, because the files in workbench/ are missing or many disappeared at once. Put them back and syncing continues. If you meant to delete them, delete them in the personal repository too. GitHub still has the files, and a copy is in the folder of the same name in ${opts.dir}`) : ''
   const said = (message: string) => (stopped ? { message: `${message} · ${stopped}`, error: stopped } : { message })
   /** 이번에 양쪽을 견준 경로: 기준은 이것만 옮긴다 */
   const compared = [...projects.map((id) => `${id}/workbench`), ...(opts.settings ? [SETTINGS] : [])]
