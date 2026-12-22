@@ -15,6 +15,7 @@ import { registerAgentCentral } from './agentCentral.js'
 import { registerChatOutside } from './agentChatOutside.js'
 import { registerClaudeAccounts } from './claudeAccounts.js'
 import { ClaudeAccounts, claudeCli } from '../claudeAccounts.js'
+import { claudeLogin } from '../agentAccounts.js'
 import { setLimitsFile } from '../agentLimits.js'
 import { setSpendFile } from '../agentSpend.js'
 import { chatExtras } from '../agentExtras.js'
@@ -254,7 +255,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     if (!process.env.VITEST) void ensureCodexAcp(registry.configDir)
     const agents = agentsHere(undefined, registry.configDir)
     // 예제 모드 · 시험(실행기를 넣은 앱)은 이 컴퓨터의 실제 계정을 보이지 않는다: 그림 · CI 산출물에 남지 않게 예제 계정으로
-    return { agents: runner ? agents.map(({ email: _e, plan: _p, ...a }) => (a.id === 'claude-code' && a.installed ? { ...a, email: 'name@example.com', plan: 'Max' } : a)) : agents }
+    return { agents: runner ? agents.map(({ email: _e, plan: _p, ...a }) => (a.id === 'claude-code' && a.installed ? { ...a, login: true, email: 'name@example.com', plan: 'Max' } : a)) : agents.map((a) => (a.id === 'claude-code' && a.installed ? { ...a, ...claudeLogin(accounts.state().accounts.map((x) => x.login)) } : a)) }
   })
 
 
