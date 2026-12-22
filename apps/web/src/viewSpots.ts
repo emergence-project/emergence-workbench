@@ -7,11 +7,13 @@ import { obj, store } from './store'
 /** 표에서 고른 칸들 (양 끝 포함). 줄 0 = 머리 행 */
 export interface CellRange { r0: number; r1: number; c0: number; c1: number }
 /** 고른 곳 하나: 에이전트에게 갈 위치 글과, 화면에 다시 그릴 자리 */
-export interface Spot { where: string; mark?: Omit<PicMark, 'n'>; cells?: CellRange }
+export interface Spot { where: string; mark?: Omit<PicMark, 'n'>; cells?: CellRange; pdf?: PdfPlace }
+/** PDF의 자리: 쪽과 사각형 [x, y, w, h] (PDF 포인트, 쪽 왼쪽 위 원점). 크기가 0이면 점. text = 고른 글의 줄들 */
+export interface PdfPlace { page: number; rects: number[][]; text?: true }
 /** 댓글 하나. spot이 없으면 전체에 대한 말 */
 export interface ViewComment { n: number; note: string; spot?: Spot }
 /** 댓글을 단 파일: 저장소 기준 경로 · 이름 · 보고 있던 판 */
-export interface CommentFile { ref: string; name: string; v?: number }
+export interface CommentFile { ref: string; name: string; v?: number; /** 라이브러리 논문: ref는 서지 키 */ paper?: true; /** 고칠 수 없고 읽기만 하는 것 (논문 · 자료): 고칠 말이 아니라 물을 말을 받는다 */ read?: true }
 
 /** 한 번에 보내는 댓글 수 (한 메시지의 첨부 한도와 같다) */
 export const COMMENTS_MAX = 20
@@ -43,14 +45,27 @@ export function textWhere(source: string, picked: string): string {
   return `selected text${at.length === 1 ? ` near line ${at[0]}` : ''}: "${clip(oneLine(picked), WHERE_MAX)}"`
 }
 
+/** PDF에서 고른 글의 자리 */
+export const pdfTextSpot = (page: number, rects: number[][], text: string): Spot => ({ where: `p. ${page}, selected text: "${clip(oneLine(text), WHERE_MAX)}"`, pdf: { page, rects, text: true } })
+/** PDF 쪽에서 끈 영역이나 누른 점. m은 쪽에 대한 비율, inside는 그 안의 글 */
+export function pdfAreaSpot(page: { page: number; widthPt: number; heightPt: number }, m: Omit<PicMark, 'n'>, inside: string): Spot {
+  const text = oneLine(inside)
+  return {
+    where: `p. ${page.page}, ${markText({ ...m, n: 0 })} of the page${text && `, text inside: "${clip(text, WHERE_MAX)}"`}`,
+    pdf: { page: page.page, rects: [[m.x * page.widthPt, m.y * page.heightPt, m.w * page.widthPt, m.h * page.heightPt]] },
+  }
+}
+
 /** 모은 댓글을 한 번에 보내는 말. 위치마다 첨부 하나, 여럿이면 말 앞에 같은 번호를 단다 */
 export function commentMessage(file: CommentFile, list: readonly ViewComment[]): { text: string; attach: Attach[] } {
   const ref = file.ref.slice(0, 400), name = file.name.slice(0, 180)
   const version = file.v === undefined ? '' : `version ${file.v}`
-  const placed = list.flatMap((c): Attach[] => (c.spot ? [{ kind: 'file', ref, label: `${name} ${circled(c.n)}`, text: `${c.spot.where}${version && ` (${version})`}` }] : []))
+  // 논문 첨부는 이름만 가므로(agentPrompts.ts), 고른 곳이 있으면 고른 글로 보낸다
+  const at: Pick<Attach, 'kind' | 'ref'> = file.paper ? { kind: 'selection', ref: `library paper ${ref}` } : { kind: 'file', ref }
+  const placed = list.flatMap((c): Attach[] => (c.spot ? [{ ...at, label: `${name} ${circled(c.n)}`, text: `${c.spot.where}${version && ` (${version})`}` }] : []))
   return {
     text: list.length === 1 ? list[0]!.note : list.map((c) => `${circled(c.n)} ${c.note}`).join('\n'),
-    attach: placed.length ? placed : [{ kind: 'file', ref, label: name, ...(version && { text: version }) }],
+    attach: placed.length ? placed : [{ kind: file.paper ? 'paper' : 'file', ref, label: name, ...(version && { text: version }) }],
   }
 }
 
@@ -71,7 +86,8 @@ function parseSpot(v: unknown): Spot | undefined {
   const o = obj(v)
   if (typeof o?.where !== 'string') return undefined
   const mark = numbers(o.mark, ['x', 'y', 'w', 'h']), cells = numbers(o.cells, ['r0', 'r1', 'c0', 'c1'])
-  return { where: o.where, ...(mark && { mark }), ...(cells && { cells }) }
+  const pdf = obj(o.pdf), page = pdf?.page, rects = Array.isArray(pdf?.rects) ? pdf.rects.filter((r): r is number[] => Array.isArray(r) && r.length === 4 && r.every((n) => typeof n === 'number' && Number.isFinite(n))) : []
+  return { where: o.where, ...(mark && { mark }), ...(cells && { cells }), ...(typeof page === 'number' && rects.length && { pdf: { page, rects, ...(pdf?.text === true && { text: pdf.text }) } }) }
 }
 export function parseKept(v: unknown): Kept | undefined {
   const o = obj(v)

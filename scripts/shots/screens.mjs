@@ -435,6 +435,8 @@ export const DEFAULT_SCREENS = [
   ['paper-open-info', '#/papers/open/doeStructurePlanar2004', '[data-ui="논문 열기 오른쪽"] .pl-rs-body', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['paper-read', '#/papers/read/0000.10001', 'PDF'],
   ['paper-read-doi', '#/papers/read/10.0000%2Fexample.2026.022', '넣기 전 논문'],
+  // PDF 도구 줄의 알약 막대로 댓글 켜기 (12/22 명세 122)
+  ['paper-open-ask', '#/papers/open/doeStructurePlanar2004', 'PDF', '[data-ui="알약 막대"] [data-ui="댓글"]'],
   ['paper-open-paint', '#/papers/open/doeStructurePlanar2004', '칠한 곳 메뉴', '![data-ui="PDF"] .pdf-paint'],
   // 그림 라이브러리 (4단계; 10/6 L2 첫 화면): 첫 화면, 목록의 카드(공용 · 프로젝트 전용, tikz 하나), 카드를 고른 모습(오른쪽 칸), 표
   ['figures', '#/figures', '통계 줄'],

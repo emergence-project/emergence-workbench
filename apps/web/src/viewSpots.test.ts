@@ -1,6 +1,6 @@
 // 보는 것에 단 댓글(명세 122): 고른 곳의 위치 글, 여럿을 한 번에 보내는 말, 이 브라우저에 남긴 것 읽기
 import { describe, expect, it } from 'vitest'
-import { cellsWhere, commentMessage, markSpot, nextN, parseKept, textWhere } from './viewSpots'
+import { cellsWhere, commentMessage, markSpot, nextN, parseKept, pdfAreaSpot, pdfTextSpot, textWhere } from './viewSpots'
 import { stepZoom } from './viewZoom'
 
 const rows = [['n', 'value', 'note'], ['1', '0.5', 'a'], ['2', '0.7', 'b'], ['3', '0.9', 'c']]
@@ -24,6 +24,27 @@ describe('고른 곳의 위치 글', () => {
     expect(textWhere(src, '둘째  문장이다.')).toBe('selected text near line 4: "둘째 문장이다."')
     expect(textWhere(src, '같은 말')).toBe('selected text: "같은 말"')
     expect(textWhere(src, '없는 말')).toBe('selected text: "없는 말"')
+  })
+})
+
+describe('PDF에 단 댓글', () => {
+  const page = { page: 3, widthPt: 600, heightPt: 800 }
+  it('고른 글은 쪽 번호와 함께, 영역은 쪽의 비율과 그 안의 글로 적는다', () => {
+    expect(pdfTextSpot(3, [[1, 2, 3, 4]], '첫  줄\n둘째')).toEqual({ where: 'p. 3, selected text: "첫 줄 둘째"', pdf: { page: 3, rects: [[1, 2, 3, 4]], text: true } })
+    const a = pdfAreaSpot(page, { x: 0.1, y: 0.5, w: 0.5, h: 0.25 }, 'Figure 1')
+    expect(a.where).toBe('p. 3, box x 10-60%, y 50-75% from the top left of the page, text inside: "Figure 1"')
+    expect(a.pdf).toEqual({ page: 3, rects: [[60, 400, 300, 200]] })
+    expect(pdfAreaSpot(page, { x: 0.5, y: 0.5, w: 0, h: 0 }, '').where).toBe('p. 3, point at x 50%, y 50% from the top left of the page')
+  })
+  it('라이브러리 논문은 고른 글로 보내 위치가 빠지지 않는다. 전체에 대한 말은 논문만 붙인다', () => {
+    const paper = { ref: 'kim2020', name: 'A paper', paper: true as const }
+    expect(commentMessage(paper, [{ n: 1, note: '왜?', spot: pdfTextSpot(3, [[1, 2, 3, 4]], 'claim') }]).attach).toEqual([{ kind: 'selection', ref: 'library paper kim2020', label: 'A paper ①', text: 'p. 3, selected text: "claim"' }])
+    expect(commentMessage(paper, [{ n: 1, note: '요약' }]).attach).toEqual([{ kind: 'paper', ref: 'kim2020', label: 'A paper' }])
+  })
+  it('남겨 둔 자리를 다시 읽고, 틀린 사각형은 버린다', () => {
+    const c = (rects: unknown) => parseKept({ k: [{ n: 1, note: 'a', spot: { where: 'w', pdf: { page: 2, rects } } }] })!.k![0]!.spot
+    expect(c([[1, 2, 3, 4], [1, 'x']])).toEqual({ where: 'w', pdf: { page: 2, rects: [[1, 2, 3, 4]] } })
+    expect(c('x')).toEqual({ where: 'w' })
   })
 })
 

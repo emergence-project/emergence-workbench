@@ -8,6 +8,7 @@ import { NOTE_STATE, NoteStatus } from './NoteStatus'
 import { applyManuscriptPdf, beginManuscriptRefresh, getSession, hasPendingParts, manuscriptPdfLabel, pdfShortNote, partStateWithoutTab, runManuscriptCompile, sessionKey, setPartSaveState, setSession, useSession, type PartSaveState } from './blockSession'
 import { Editor, type EditorHandle } from './Editor'
 import { CommentablePdf, manuscriptTarget, noteTarget, useSlot } from './Comments'
+import { useSideCommentTo } from './outputComments'
 import { go } from './router'
 import { CitedPapers, NoteCitedPapers } from './Materials'
 import { recordRevealRange } from './recordHelpers'
@@ -425,6 +426,7 @@ export function ManuscriptPdfTab({ rid, info, rapi, onSaved, active, pairedEdito
       if (spot.file !== info?.main || info.parts.some((p) => p.line)) go({ page: 'part', rid, file: spot.file })
     }).catch((e: Error) => onSaved(e.message))
   }
+  const to = useSideCommentTo(rid)
   const errs = s.result?.problems ?? []
   const status = s.manuscriptPdf
   const pending = hasPendingParts(key)
@@ -439,7 +441,7 @@ export function ManuscriptPdfTab({ rid, info, rapi, onSaved, active, pairedEdito
           onClick={() => { compileManuscript(rid, rapi, info).catch((e: Error) => onSaved(e.message)) }}>{s.compiling ? '…' : Icon.play}</Button>}
       </PaneHead>
       {(showStatus || pending) && <Banner role="status">{pending ? t('저장하지 않은 내용이 있습니다. 해당 노트에서 저장하거나 파일을 다시 읽으세요.', 'There are unsaved changes. Save them in that note or reload the file.') : status && manuscriptPdfLabel(status)}</Banner>}
-      <CommentablePdf rid={rid} target={manuscriptTarget(info?.name, info?.key)} url={s.pdfVersion !== null ? rapi.manuscriptPdfUrl(s.pdfVersion, info?.key) : null} highlight={s.highlight} onPick={onPick} />
+      <CommentablePdf rid={rid} target={manuscriptTarget(info?.name, info?.key)} url={s.pdfVersion !== null ? rapi.manuscriptPdfUrl(s.pdfVersion, info?.key) : null} file={{ ref: info?.main ?? '', name: `${info?.name ?? t('원고', 'Manuscript')} PDF` }} to={to} highlight={s.highlight} onPick={onPick} />
     </div>
   )
 }

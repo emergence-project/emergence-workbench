@@ -73,6 +73,7 @@
 .pc-marks.on { pointer-events: auto; cursor: crosshair; touch-action: none; }
 .pc-mark { position: absolute; pointer-events: none; }
 .pc-mark.area { border: 2px dashed var(--accent-plum); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent-plum) 8%, transparent); }
-.pc-mark:not(.area)::before { content: ''; position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border: 2px solid var(--accent-plum); border-radius: 50%; }
+.pc-mark.text { background: color-mix(in srgb, var(--accent-plum) 18%, transparent); }
+.pc-mark:not(.area, .text)::before { content: ''; position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border: 2px solid var(--accent-plum); border-radius: 50%; }
 .pc-mark-n { position: absolute; right: -10px; top: -10px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 3px; border-radius: var(--r-pill); background: var(--accent-plum); color: var(--on-primary); font-size: var(--fs-xs); font-weight: var(--fw-strong); line-height: 1; }
-.pc-mark:not(.area) .pc-mark-n { right: auto; left: 8px; top: -24px; }
+.pc-mark:not(.area, .text) .pc-mark-n { right: auto; left: 8px; top: -24px; }

@@ -11,6 +11,11 @@ import { MoreMenu, type MoreItem } from './MoreMenu'
 export interface PillComment { on: boolean; count: number; tip: string; onToggle(at: Element): void }
 export interface PillZoom { label: string; canOut: boolean; canIn: boolean; onStep(d: 1 | -1): void; onFit(): void; fitTip?: string }
 
+/** 셋째 자리의 단추. 고른 글을 쓰는 단추라 누를 때 고름을 풀지 않는다 */
+export function PillButton({ children, ui, tip, disabled, onClick }: { children: ReactNode; ui: string; tip: string; disabled?: boolean; onClick(): void }) {
+  return <button type="button" className="pill-btn" data-ui={ui} title={tip} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{children}</button>
+}
+
 export function PillBar({ comment, zoom, more, className, ui = '알약 막대', children }: {
   comment?: PillComment; zoom?: PillZoom; more?: MoreItem[]; className?: string; ui?: string
   /** 셋째 자리: 그곳에만 있는 것 (작업물의 보기/편집, 문헌의 하이라이트 · 코멘트) */
