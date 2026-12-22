@@ -1,6 +1,7 @@
+import { LIBRARY_RID } from '@rw/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type RefObject } from 'react'
-import { APP_RID, CENTRAL_RID, tasksApi, type Attach, type Chat } from './api'
+import { APP_RID, CENTRAL_RID, DEBATE_RID, tasksApi, type Attach, type Chat } from './api'
 import { flash } from './flash'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -69,10 +70,14 @@ export function ChatQuoteMenu({ list, onQuote, onClaim }: { list: RefObject<HTML
   )
 }
 
+/** 주장을 받을 프로젝트: 앱 고치기 · 중앙 · 토론 · 라이브러리 대화에는 작업 목록이 없고(물으면 404), 다른 컴퓨터의 대화는 그 컴퓨터에서 남긴다 */
+export const claimProject = (chat: Pick<Chat, 'rid' | 'machine'>): string | undefined =>
+  chat.machine || [APP_RID, CENTRAL_RID, DEBATE_RID, LIBRARY_RID].includes(chat.rid) ? undefined : chat.rid
+
 /** 「주장으로 남기기」 (명세 108 C7). 작업 형식 2를 켠 프로젝트의 이 컴퓨터 대화에서만 쓴다: 그 밖에는 undefined라 메뉴에 보이지 않는다 */
 export function useKeepClaim(chat: Chat | undefined) {
   const client = useQueryClient()
-  const rid = chat && !chat.machine && chat.rid !== CENTRAL_RID && chat.rid !== APP_RID ? chat.rid : undefined
+  const rid = chat && claimProject(chat)
   const on = useTaskScan(rid ?? '', !!rid).data?.format2 === true
   if (!on || !rid || !chat) return undefined
   return (at: string, statement: string) => void tasksApi(rid).keepClaim({ chat: chat.id, at, statement }).then(({ task, claim }) => {

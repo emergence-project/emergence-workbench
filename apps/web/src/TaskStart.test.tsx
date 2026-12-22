@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { convertedText, LIBRARY_RID } from '@rw/core'
 import type { CommentEntry, Task } from './api'
+import { claimProject } from './ChatQuote'
 import { qk } from './queries'
 import { hasNewAnswer } from './recordsPanelHelpers'
 import { NextStart, RecordTask } from './TaskStart'
@@ -53,4 +54,9 @@ describe('4절 다음 일 (C5)', () => {
     expect(nextGoal({ task: '후보', near: 'N', gap: 'G', rests: ['C-01', 'C-02'], first: 'F' })).toBe('후보\n\n- 가까운 연구: N\n- 빈자리: G\n- 기대는 주장: C-01, C-02\n- 첫 걸음: F')
     expect(taskTitleOf(`## ${'가'.repeat(100)}\n둘째`)).toBe('가'.repeat(80))
   })
+})
+
+it('주장으로 남기기는 프로젝트 대화에서만: 토론 · 중앙 · 앱 고치기 · 라이브러리의 작업 목록은 묻지 않는다 (C7)', () => {
+  expect(claimProject({ rid: 'r' })).toBe('r')
+  for (const rid of ['_debate', '_central', '_app', LIBRARY_RID]) expect(claimProject({ rid })).toBeUndefined()
 })
