@@ -19,12 +19,13 @@ import path from 'node:path'
 import { otherMachineProjects } from './backup.js'
 import { cloneInto, parseGitHubRepo } from './clone.js'
 import { writeAtomic } from './fsutil.js'
-import { git as gitAt, gitBuffer, GIT_TIMEOUT } from './git.js'
+import { git as gitAt, GIT_TIMEOUT } from './git.js'
 import type { GithubAccount } from './githubAccount.js'
 import { autoPull } from './gitsync.js'
 import { assertPrivateRemote, assertPrivateUrl } from './personalRepo.js'
 import { plural, t } from './i18n.js'
 import { ensureWorkbenchIgnore, publishPaths } from './pathsync.js'
+import { checkoutKeepingLocal } from './receiveInPlace.js'
 import type { Registry } from './registry.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -303,21 +304,13 @@ export async function adopt(dir: string, url: string, template?: string, now = n
   await git(dir, ['fetch', '--quiet', 'origin'], FAR)
   const up = await git(dir, ['rev-parse', '--verify', '--quiet', 'origin/main']).catch(() => '')
   if (!up) { await git(dir, ['remote', 'remove', 'origin']); return false }
-  const files = (await git(dir, ['ls-tree', '-r', '-z', '--name-only', up], { timeout: GIT_TIMEOUT.backup })).split('\0').filter(Boolean)
-  for (const f of files) {
-    const local = path.join(dir, f)
-    if (!fs.existsSync(local) || !fs.statSync(local).isFile()) continue
-    const mine = fs.readFileSync(local)
-    const theirs = await gitBuffer(dir, ['cat-file', 'blob', `${up}:${f}`], { maxBuffer: 256 * 1024 * 1024 })
-    if (mine.equals(theirs)) continue
-    const fromTemplate = template && fs.existsSync(path.join(template, f)) && fs.readFileSync(path.join(template, f)).equals(mine)
-    if (fromTemplate) continue
-    const ext = path.extname(f)
-    fs.writeFileSync(path.join(dir, `${f.slice(0, f.length - ext.length)}.this-computer-${stamp(now)}${ext}`), mine)
+  const fromTemplate = (f: string, abs: string) => {
+    if (!template || !fs.existsSync(path.join(template, f)) || !fs.statSync(abs).isFile()) return false
+    return fs.readFileSync(path.join(template, f)).equals(fs.readFileSync(abs))
   }
-  // HEAD · 색인을 GitHub 것으로 두고(작업 트리는 그대로), GitHub의 파일을 모두 쓴다
+  // HEAD · 색인을 GitHub 것으로 두고(작업 트리는 그대로), GitHub의 파일을 쓴다. 받는 사이에 저장한 글도 옆에 남긴다
   await git(dir, ['reset', '--quiet', '--mixed', up])
-  await git(dir, ['checkout-index', '-a', '-f'])
+  await checkoutKeepingLocal(dir, stamp(now), fromTemplate)
   await git(dir, ['branch', '--quiet', '--set-upstream-to', 'origin/main'])
   return true
 }
