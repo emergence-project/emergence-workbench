@@ -1,3 +1,4 @@
+import type { EditBlocks } from './BlockMenu'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { sectionOf } from './conceptSection'
 import type { EditView } from './NoteToolbar'
@@ -113,7 +114,7 @@ function followOutput(rid: string, e: React.MouseEvent | React.KeyboardEvent): b
  * editing은 바깥이 가진다 (노트 머리줄의 고치기).
  * view·onDraft를 주면 노트 머리줄이 보기를 바꾸고 고칠 때마다 파일 전체를 받아 저절로 저장한다 (10/5 노트 머리줄 "편집 완료").
  */
-export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, cites, file, target, view, onDraft, tocOwner, found }: {
+export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, cites, file, target, view, onDraft, onBlock, tocOwner, found }: {
   rid: string; text: string; rapi: ResearchApi; kind: 'note' | 'aux'; editing: boolean
   /** 글을 골라 남기는 질문의 대상 (Comments.tsx) */
   target?: CommentTarget | null
@@ -130,6 +131,8 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   cites?(root: React.RefObject<HTMLDivElement | null>, active: boolean): React.ReactNode
   view?: EditView
   onDraft?(full: string): void
+  /** 읽기 화면에서 블록의 ⋯ 메뉴로 고치기 (명세 123). 파일 전체를 받아 고치는 함수를 넘긴다. 없으면 메뉴를 두지 않는다 */
+  onBlock?: EditBlocks
   /** 이 노트가 지금 칸에서 보이면 그 탭 key: 왼쪽 사이드바 맨 아래 절 목차에 알린다 */
   tocOwner?: string | null
   /** 본문 찾기로 연 줄 (읽기 화면에서 그 자리로 내려 찾는 말을 잠깐 칠한다) */
@@ -145,6 +148,10 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   }, [base, outputs])
   // 원고 그림 API는 연구·계산 노트만 받는다. 보조 노트의 로컬 그림은 읽기처럼 파일 위젯으로 둔다.
   const asset = useMemo(() => (file && kind === 'note' ? (name: string) => rapi.noteAssetUrl(file, name) : undefined), [file, kind, rapi])
+  const editBlock = onBlock && ((change: (src: string) => string | null) => onBlock((full) => {
+    const at = frontMatterEnd(full), next = change(full.slice(at))
+    return next === null ? null : full.slice(0, at) + next
+  }))
   const scroller = useRef<HTMLDivElement>(null)
   useNoteSections(scroller, editing ? null : tocOwner ?? null, body)
   // 본문에 지금 보이는 인용을 「인용한 논문」 목록에 알린다 (파란 점)
@@ -181,7 +188,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     <div ref={scroller} className="scroll md-note-read" onClick={(e) => { if (!followOutput(rid, e)) followLink(rid, e) }} onKeyDown={(e) => { followOutput(rid, e) }} data-ui="노트 본문">
       {head}
       <div className="page-body cn-body md-note-body">
-        {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={options} asset={asset} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
+        {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={options} asset={asset} onBlock={editBlock} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
         {file && <NoteSuggestions rid={rid} file={file} body={scroller} />}
         {footer}
         {citeList}

@@ -123,6 +123,30 @@ export function newBlockLabel(used: ReadonlySet<string>, random: () => number = 
   }
 }
 
+/** 화면이 본 블록(seen)이 지금 글에서도 n째에 그대로 있으면 그 블록. 그 사이 바뀌었으면 null */
+function blockAt(src: string, n: number, seen: NoteBlock): NoteBlock | null {
+  const b = parseNoteBlocks(src)[n]
+  return b && b.kind === seen.kind && b.title === seen.title && b.body === seen.body ? b : null
+}
+
+/** 화면에서 고른 블록을 고친다. 그 사이 글이 바뀌어 다른 블록이 되었으면 고치지 않고 null */
+export function editNoteBlock(src: string, n: number, seen: NoteBlock, patch: BlockPatch): string | null {
+  const b = blockAt(src, n, seen)
+  return b && setNoteBlock(src, b, patch)
+}
+
+/** n째 블록의 참조에 같은 글의 m째 블록을 넣거나 뺀다. 가리킬 이름표가 없으면 그때 붙인다 */
+export function toggleBlockRef(src: string, n: number, seen: NoteBlock, m: number, random?: () => number): string | null {
+  const blocks = parseNoteBlocks(src)
+  const target = blocks[m]
+  if (n === m || !target || !blockAt(src, n, seen)) return null
+  const label = target.label ?? newBlockLabel(new Set(blocks.flatMap((b) => b.label ?? [])), random)
+  const named = setNoteBlock(src, target, { label })
+  const b = parseNoteBlocks(named)[n]!
+  const ref = `#^${label}`
+  return setNoteBlock(named, b, { refs: b.refs.includes(ref) ? b.refs.filter((r) => r !== ref) : [...b.refs, ref] })
+}
+
 /** 그리기 전에 참조 · 태그 줄과 이름표를 뺀다. 블록 뒤에는 빈 줄을 두어, 바로 아래 붙은 글이나 인용문이 블록에 섞이지 않게 한다 */
 export function stripBlockMeta(src: string): string {
   const lines = src.split('\n')

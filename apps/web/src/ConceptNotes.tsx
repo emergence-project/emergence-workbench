@@ -6,6 +6,8 @@ import { ConceptEditor } from './ConceptEditor'
 import { useStudyBooks } from './Study'
 import { Icon } from './icons'
 import { type RenderOptions } from './ObsidianMarkdown'
+import { BLOCK_CHANGED } from './BlockMenu'
+import { usePhone } from './phoneLayout'
 import { go, parseRoute, ROUTE_AGAIN, type Route } from './router'
 import { ConceptRecords, ConceptRecordsPanel, setShownConcept } from './ConceptRecords'
 import { onOutside, reread } from './autosave'
@@ -215,6 +217,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   /** 읽는 본문: 제안 카드를 그 문단 밑에 끼운다 */
   const bodyEl = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
+  const phone = usePhone()
   const [busy, setBusy] = useState(false)
   /** 고치기를 연 때의 본문 (편집기의 처음 글) */
   const [initial, setInitial] = useState('')
@@ -320,6 +323,14 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     await renameTo(draft)
     await tools.endEdit()
   })
+  /** 읽기 화면의 블록 ⋯ 메뉴 (명세 123): 지금 글을 고쳐 바로 저장한다. 바깥에서 바뀌었으면 저장기가 멈춘다 */
+  const onBlock = (change: (src: string) => string | null) => {
+    const next = change(saver.text)
+    if (next === null) return setNotice(BLOCK_CHANGED())
+    saver.edit(next)
+    setNote((n) => n && { ...n, body: next })
+    void edit.saveNow()
+  }
   const discardAndReload = () => void reread(saver, () => conceptsApi.read(id), (n) => {
     edit.setEditing(false)
     saver.load(n.body, n.hash)
@@ -390,7 +401,8 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
           <header className="cn-head">
           <ConceptTitle note={note} disabled={busy || tools.busy} rename={renameTo} />
           </header>
-          <ConceptRecords note={note} shown={shownBody}><NoteMarkdown text={shownBody} options={options} asset={conceptsApi.assetUrl} /></ConceptRecords>
+          <ConceptRecords note={note} shown={shownBody}><NoteMarkdown text={shownBody} options={options} asset={conceptsApi.assetUrl} blockLabels={false}
+            onBlock={!m.locked && !busy && !tools.busy && save !== 'conflict' && !phone ? onBlock : undefined} /></ConceptRecords>
           {/* 내 문단에 대한 에이전트 제안: 고칠 문단의 하이라이트와 「제안 n」 태그 (연구노트와 같은 부품, 12/1) */}
           <ConceptSuggestions id={id} body={bodyEl} />
         </div>}

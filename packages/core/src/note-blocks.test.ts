@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isTagName, newBlockLabel, parseNoteBlocks, setNoteBlock, stripBlockMeta } from './note-blocks.js'
+import { editNoteBlock, isTagName, newBlockLabel, parseNoteBlocks, setNoteBlock, stripBlockMeta, toggleBlockRef } from './note-blocks.js'
 
 const THEOREM = [
   '앞 글.', '',
@@ -79,4 +79,34 @@ it('보이지 않을 줄(참조 · 태그 · 이름표)만 빼고, 붙은 두 �
 it('태그 이름', () => {
   expect(['modular-commutator', 'α', '얽힘'].every(isTagName)).toBe(true)
   expect(['a b', '#a', '', '-a'].some(isTagName)).toBe(false)
+})
+
+describe('⋯ 메뉴의 고침 (명세 123)', () => {
+  const src = '# 노트\n\n> [!definition] State\n> A state.\n\n> [!theorem] SSA\n> Text.\n> #entropy\n'
+  const at = (s: string, n: number) => parseNoteBlocks(s)[n]!
+
+  it('n째 블록만 고치고 나머지 글자는 그대로 둔다', () => {
+    expect(editNoteBlock(src, 1, at(src, 1), { kind: 'lemma', color: 'blue', tags: ['entropy', 'state'] }))
+      .toBe('# 노트\n\n> [!definition] State\n> A state.\n\n> [!lemma|blue] SSA\n> Text.\n> #entropy #state\n')
+  })
+
+  it('화면이 본 블록과 다르면 고치지 않는다', () => {
+    const seen = at(src, 1)
+    expect(editNoteBlock(src.replace('Text.', 'Other.'), 1, seen, { color: 'blue' })).toBeNull()
+    expect(editNoteBlock('> [!lemma] 새 블록\n\n' + src, 1, seen, { color: 'blue' })).toBeNull()
+    expect(editNoteBlock('# 노트\n', 1, seen, { color: 'blue' })).toBeNull()
+  })
+
+  it('참조를 고르면 그 블록에 이름표를 붙이고, 다시 고르면 참조만 뺀다', () => {
+    const on = toggleBlockRef(src, 1, at(src, 1), 0, () => 0)!
+    expect(on).toBe('# 노트\n\n> [!definition] State\n> A state.\n<!-- rw-claim: aaaaa -->\n\n> [!theorem] SSA\n> Text.\n> Uses: [[#^aaaaa]]\n> #entropy\n')
+    const off = toggleBlockRef(on, 1, at(on, 1), 0)!
+    expect(parseNoteBlocks(off).map((b) => [b.label, b.refs])).toEqual([['aaaaa', []], [undefined, []]])
+  })
+
+  it('뒤에 있는 블록도 고를 수 있고, 자기 자신은 고르지 못한다', () => {
+    const on = toggleBlockRef(src, 0, at(src, 0), 1, () => 0)!
+    expect(parseNoteBlocks(on).map((b) => [b.label, b.refs])).toEqual([[undefined, ['#^aaaaa']], ['aaaaa', []]])
+    expect(toggleBlockRef(src, 1, at(src, 1), 1)).toBeNull()
+  })
 })

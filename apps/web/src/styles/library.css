@@ -39,6 +39,9 @@
 .nb-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); background: var(--bg-hover); }
 .nb-name { min-width: 0; }
 .nb-kind { font-weight: var(--fw-strong); }
+.nb-more { flex: none; display: inline-flex; }
+/* 부품 예외: 회색 · 색 띠 위라 눌린 바탕을 흰색으로 (명세 123 시안 11) */
+.nb-more .icon-btn:hover, .nb-more .icon-btn.on { background: var(--bg); }
 .nb-body { padding: var(--sp-2) var(--sp-3); }
 .nb-body:empty { display: none; }
 .nb-body > :first-child { margin-top: 0; }

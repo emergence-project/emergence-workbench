@@ -20,6 +20,7 @@ import { reloadMenuItem, useDocTools } from './docTools'
 import { ReviewMark } from './noteInfoParts'
 import { CompileSettings, ExportLink, groupOf, savedLatexChoice } from './NoteExport'
 import { MarkdownNoteBody } from './MarkdownNote'
+import { BLOCK_CHANGED } from './BlockMenu'
 import { NOTE_KIND_LABEL } from './NewNote'
 import { reread, useFileEvents } from './autosave'
 import type { Draft } from './autosaveDraft'
@@ -169,6 +170,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   const { s: ms, markStale } = useMsPdf(key, info)
   const markPending = usePartPending(key, file)
   const [text, setText] = useState<string | null>(null)
+  const phone = usePhone()
   const [cs, setCs] = useState(false)
   const [ex, setEx] = useState(false)
   const edit = useNoteEdit(`${rid}/${file}`, {
@@ -194,6 +196,14 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     reload: () => { if (editingRef.current) { saver.conflict(); return } void load(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).')) },
   })
 
+  /** 읽기 화면의 블록 ⋯ 메뉴 (명세 123): 지금 글을 고쳐 바로 저장한다. 바깥에서 바뀌었으면 저장기가 멈춘다 */
+  const onBlock = (change: (src: string) => string | null) => {
+    const next = change(saver.text)
+    if (next === null) return setNotice(BLOCK_CHANGED())
+    saver.edit(next)
+    setText(next)
+    void saveNow()
+  }
   const saveNow = edit.saveNow
   const onDraft = useCallback((full: string) => saver.edit(full), [saver])
   // 잠금 · 이름 · Finder · 지우기는 개념노트와 같은 문서 도구 (명세 70)
@@ -251,7 +261,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
           </div>
         )}
         {text !== null && <MarkdownNoteBody rid={rid} text={text} rapi={rapi} kind="note" file={file} target={noteTarget(file, info?.name)} editing={editing}
-          view={view} onDraft={onDraft} tocOwner={tocOwner} found={found}
+          view={view} onDraft={onDraft} onBlock={tools.doc && !tools.doc.locked && !conflict && !phone ? onBlock : undefined} tocOwner={tocOwner} found={found}
           head={!editing && <NoteHead title={title} editing={false} />}
           cites={(root, active) => <NoteCitedPapers rid={rid} rapi={rapi} text={text} library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} root={root} active={active} />}
           onSave={(t) => { onDraft(t); void saveNow() }} onCancel={() => void finish()} />}

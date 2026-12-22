@@ -81,6 +81,7 @@ export const DEFAULT_SCREENS = [
   ['aux-note', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 본문'],
   // 노트 블록 (명세 123): 정의와 정리 블록까지 내려 찍는다(shots.mjs). 고치는 화면은 커서가 없는 블록을 읽기 화면처럼 그린다
   ['note-blocks', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 본문"] .nb'],
+  ['note-blocks-menu', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="블록 메뉴 항목"]', '[data-n="1"] [data-ui="블록 메뉴"]'],
   ['note-blocks-edit', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '개념노트 편집기', '고치기'],
   // 노트 화면 (10/5 시안): 오른쪽 사이드바 정보를 연 모습
   // 11/30 문서 정보 칸 한 양식: 기본정보(종류 · 상태 · 요약 · 파일)와 노트만의 절. 고친 때는 예제가 git이 된 뒤(note-info-changed)
