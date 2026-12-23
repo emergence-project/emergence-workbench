@@ -567,6 +567,7 @@ euler-check.svg:
 
 앱의 기록 폴더는 점 폴더 `.workbench/`다(12/12, [명세 86](../.agents/specs/archive/86-obsidian-vault-library.md)). 라이브러리를 옵시디언 볼트로 열어도 기록 파일이 노트 목록에 보이지 않고, git 기록에는 그대로 남는다. 연구 저장소의 기록 폴더는 그대로 `workbench/`다.
 
+- 개념노트의 블록을 검증한 작업은 `.workbench/tasks/`(형식 2, 연구 저장소의 `workbench/tasks/`와 같은 꼴), 뜻 점검과 보관은 `.workbench/verification/`에 둔다(12/23~, §10.7). 계산과 Lean 코드, `lean.json`은 앱 설정 `libraryCode`가 가리키는 프로젝트의 저장소에 있다. 라이브러리의 기록을 저절로 올릴 때 이 두 폴더도 올린다.
 - 12/12 전의 자리는 `workbench/`였다. 앱은 켤 때와 라이브러리 기록을 읽고 쓸 때, `pnpm agent:answer`는 쓰기 전에 옛 자리의 파일을 `.workbench/`의 같은 자리로 옮긴다(`libraryRecordsDir.ts`). 다른 컴퓨터의 옛 앱이 옛 자리에 다시 쓰면 다음에 또 옮긴다.
 - 새 자리에 같은 글이 있으면 옛 것만 지운다. 기록 파일(`comments/*.md`)이 양쪽에 다르게 있으면 새 자리에 없는 카드(id)만 덧붙인다. 같은 id의 카드는 새 자리의 것을 둔다. 그 밖의 파일이 서로 다르면 옛 자리에 두고 서버 기록에 경고를 남긴다.
 - `pnpm agent:records`는 아무것도 옮기지 않는다. 옛 자리에만 기록이 있으면 그곳을 읽는다.

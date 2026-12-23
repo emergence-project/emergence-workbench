@@ -42,6 +42,7 @@ export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName,
 import { isLive, useChatList, useChat, useProjects, rank, ChatLine, askNotify, useBulkChats } from './AgentChatParts'
 import { TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
 import { AnswerView } from './AgentAnswer'
+import { appFilesRid } from './appFiles'
 import { RepoPathContext } from './repoPaths'
 import { ChatViewContext } from './PictureChat'
 import { BesideContext } from './chatOpen'
@@ -191,8 +192,10 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
   const showTodos = chat.todos.length > 0 && (live || chat.todos.some((x) => x.state !== 'completed'))
   const openChanges = onChanges ?? (onPane ? () => { if (!pane) onPane() } : undefined)
   act.current = { rewind: (p) => void rewind(p), changes: openChanges }
+  // 글 속 파일 경로를 찾을 곳. 중앙은 여러 프로젝트를 다뤄 어느 저장소의 경로인지 알 수 없다
+  const files = chat.rid === CENTRAL_RID ? null : { rid: chat.rid === APP_RID ? appFilesRid(chat) : chat.rid }
   return (
-    <AppLinkProvider feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={chat.rid === CENTRAL_RID || chat.rid === APP_RID ? null : { rid: chat.rid }}><ChatViewContext.Provider value={ChatView}><ChatOpenHost chat={chat.id}><div className="ac-chat" data-ui="에이전트 대화">
+    <AppLinkProvider feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={files}><ChatViewContext.Provider value={ChatView}><ChatOpenHost chat={chat.id}><div className="ac-chat" data-ui="에이전트 대화">
       {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && chat.rid === CENTRAL_RID && <RoomStrip />}{head && <DebateStrip chat={chat} />}
       {chat.record && <RecordBanner rid={chat.rid} record={chat.record} />}
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>

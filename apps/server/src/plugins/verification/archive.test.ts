@@ -43,7 +43,7 @@ describe('보관', () => {
     expect(await of('Second')).toMatchObject({ archived: true, label: expect.any(String) })
   })
   it('깨진 목록은 덮어쓰지 않고, 아무것도 숨기지 않는다', async () => {
-    const file = path.join(proj, ARCHIVE_FILE), old = fs.readFileSync(file, 'utf8')
+    const file = path.join(proj, 'workbench', ARCHIVE_FILE), old = fs.readFileSync(file, 'utf8')
     fs.writeFileSync(file, '<<<<<<<')
     expect((await of('Second')).archived).toBeUndefined()
     expect((await archive(await of('First'), true)).statusCode).toBe(409)

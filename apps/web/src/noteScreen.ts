@@ -150,10 +150,10 @@ export function latexSections(text: string): (NoteSection & { line: number })[] 
 /** 줄 번호가 든 절 */
 export const sectionAtLine = (secs: { line: number }[], line: number) => secs.reduce((cur, s, i) => (s.line <= line ? i : cur), -1)
 
-// ---------- 왼쪽 사이드바 「파일」 탭의 파일 나무 ----------
+// ---------- 왼쪽 사이드바 「파일」 보기의 파일 나무 ----------
 
 /**
- * 왼쪽 사이드바는 「프로젝트 · 파일 · 목차」 세 탭이다(10/28 시안 6절, 10/29 결정). 파일 나무는 「파일」 탭 한 곳에만 있고,
+ * 파일 나무는 왼쪽 사이드바 한 곳에만 있고(10/29 결정, 머리줄 ⋯ › 「파일」로 연다: 11/30, SectionToc.tsx),
  * 저장소 쪽 가운데에는 연 파일만 보인다. 나무에서 파일을 누르면 저장소 쪽을 열고 그 파일을 탭으로 연다.
  * 사이드바가 접혀 있으면(sides 0) 저장소 쪽이 나무를 본문 왼쪽에 그린다.
  */

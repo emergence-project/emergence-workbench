@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { LIBRARY_RID } from '@rw/core'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { checkDo, checkStatus, type CheckStatus } from '../../api/verification'
 import { askConfirm } from '../../askText'
@@ -12,14 +13,17 @@ import { SetRow } from '../../parts/SetRow'
 import { StatusDot } from '../../parts/StatusDot'
 import { qk } from '../../queries'
 import { href } from '../../router'
+import { PairPick } from './PairPick'
 
+/** 검사의 결과를 쓰는 목록: 이 프로젝트와, 여기를 짝으로 둔 라이브러리 */
+const staleBlocks = (client: QueryClient, rid: string) => Promise.all([rid, LIBRARY_RID].map((x) => client.invalidateQueries({ queryKey: qk.verification(x) })))
 /** 검사 명령의 상태. 도는 동안은 2초마다 다시 읽고, 끝나면 블록 목록을 다시 받는다 */
 export function useCheck(rid: string) {
   const client = useQueryClient()
   const q = useQuery({ queryKey: qk.verificationCheck(rid), queryFn: () => checkStatus(rid), refetchInterval: (x) => (x.state.data?.running || x.state.data?.library?.state === 'getting' ? 2000 : false) })
   const running = !!q.data?.running, was = useRef(running)
   useEffect(() => {
-    if (was.current && !running) void client.invalidateQueries({ queryKey: qk.verification(rid) })
+    if (was.current && !running) void staleBlocks(client, rid)
     was.current = running
   }, [running, client, rid])
   return q
@@ -28,7 +32,7 @@ export function useCheckDo(rid: string) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: ({ what, print }: { what: Parameters<typeof checkDo>[1]; print?: string }) => checkDo(rid, what, print),
-    onSuccess: (s) => { client.setQueryData(qk.verificationCheck(rid), s); void client.invalidateQueries({ queryKey: qk.verification(rid) }) },
+    onSuccess: (s) => { client.setQueryData(qk.verificationCheck(rid), s); void staleBlocks(client, rid) },
     onError: (e) => { flash(e.message, undefined, { error: true }); void client.invalidateQueries({ queryKey: qk.verificationCheck(rid) }) },
   })
 }
@@ -54,6 +58,7 @@ export function CheckDialog({ rid, onClose }: { rid: string; onClose(): void }) 
   </>}>
     {error ? <Banner danger>{error.message}</Banner> : !data ? <Empty>{t('불러오는 중…', 'Loading…')}</Empty>
       : <CheckSettings rid={rid} s={data} busy={act.isPending} act={(what, print) => act.mutate({ what, ...(print && { print }) })} />}
+    <PairPick />
   </Dialog>
 }
 
@@ -82,6 +87,7 @@ export function CheckSettings({ rid, s, busy, act }: { rid: string; s: CheckStat
       <SetRow ui="검사 돌리기" name={t('마지막 검사', 'Last check')} desc={s.running ? t('검사 중…', 'Checking…') : s.last ? `${day(s.last.at)} · ${s.last.error === undefined ? t(`${s.last.seconds}초`, `${s.last.seconds}s`) : t('실패', 'Failed')}` : t('아직 없음', 'None yet')}>
         <RunButton s={s} busy={busy} act={act} />
       </SetRow>
+      {s.pair && <SetRow ui="라이브러리 코드와 버전 견주기" name={t('라이브러리 코드와 버전', 'Versions against the library code')} desc={pairText(s.pair)} />}
       {s.library && <LibraryRow s={s} library={s.library} busy={busy} act={act} />}
     </div>
     <p className="muted">{t('허락하면 이 명령이 이 컴퓨터에서 돕니다. 인터넷은 막고, 빌드 결과와 임시 파일만 쓸 수 있습니다. 명령이나 아래 파일이 바뀌면 다시 묻습니다.', 'Once approved, this command runs on this computer without internet access, writing only build output and temporary files. If the command or a file below changes, you are asked again.')}</p>
@@ -92,6 +98,11 @@ export function CheckSettings({ rid, s, busy, act }: { rid: string; s: CheckStat
     <CheckTrouble s={s} />
   </div>
 }
+
+/** 이 프로젝트의 Lean 판이 라이브러리의 코드와 같은지. 다르면 그 코드를 불러 쓸 수 없다 */
+export const pairText = (p: NonNullable<CheckStatus['pair']>): string => (p.same ? t(`${p.project} · 같음 (Lean ${p.lean})`, `${p.project} · same (Lean ${p.lean})`)
+  : p.mathlib ? t(`${p.project} · mathlib의 커밋이 다름. 맞추어야 그 코드를 불러 씁니다`, `${p.project} · different mathlib commits. Match them to use that code`)
+    : t(`${p.project} · 다름: 여기는 Lean ${p.lean}, 그쪽은 ${p.theirs}. 맞추어야 그 코드를 불러 씁니다`, `${p.project} · different: Lean ${p.lean} here, ${p.theirs} there. Match them to use that code`))
 
 const gb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}GB` : `${Math.max(1, Math.round(n / 1e6))}MB`)
 /** Lean 라이브러리: 받기 전에 무엇을 얼마나 받는지 보인다. 판이 같은 프로젝트는 한 벌을 함께 쓴다 */
