@@ -56,8 +56,10 @@ export const DEFAULT_SCREENS = [
   // 프로젝트 정보의 네 쪽 (10/16): 개요 · 현황 · 규칙 · 저장소
   ['info', '#/r/{rid}/info', '노트 정보'],
   ['info-status', '#/r/{rid}/status', '최근 기록'],
-  // 모든 저장소 (10/31, 레일의 에이전트 아래 폴더 아이콘): 프로젝트마다 GitHub와 같은지 · 동기화하기
+  // 모든 저장소 (10/31, 12/23부터 설정 › 저장소): 프로젝트마다 GitHub와 같은지 · 동기화하기
   ['repos', '#/repos', '저장소 줄'],
+  // 프로젝트 하나의 저장소 (12/23): 에이전트 왼쪽 사이드바의 「저장소」 줄이 여는 가운데 화면
+  ['agent-repo', '#/agent/repo/{rid}', '저장소 줄'],
   // 규칙 쪽 (옛 AGENTS.md 쪽): 저장소의 AGENTS.md, STATUS.md의 규칙 절, workbench/decisions/
   ['info-agents', '#/r/{rid}/agents', '결정'],
   // 지침 파일 탭 (명세 126): 규칙 아래 파일 줄 · 잠그기 · 연필, 연필을 누른 원문

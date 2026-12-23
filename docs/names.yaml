@@ -294,8 +294,8 @@ names:
     en: "Rail"
     kind: screen
     meaning:
-      ko: "맨 왼쪽 아이콘 세로 줄(에이전트 · 저장소 | 프로젝트 | 지식 · 논문 · 그림 · 네트워킹 | 아래쪽에 새 버전 · 피드백 · 소개 · 계정 · 설정). 프로젝트 버튼은 진행 중인 것, 지금 연 것, \"레일에 보이기\"를 켠 것만 보이고 끌어서 순서를 바꿉니다"
-      en: "The vertical icon strip at the far left (Agents · Repositories | projects | Knowledge · Papers · Figures · Networking | at the bottom, new version · Feedback · About · Account · Settings). Project buttons show only active projects, the open one and those with \"Show on rail\"; drag to reorder"
+      ko: "맨 왼쪽 아이콘 세로 줄(에이전트 | 프로젝트 | 지식 · 논문 · 그림 · 네트워킹 | 아래쪽에 새 버전 · 피드백 · 소개 · 계정 · 설정). 프로젝트 버튼은 진행 중인 것, 지금 연 것, \"레일에 보이기\"를 켠 것만 보이고 끌어서 순서를 바꿉니다"
+      en: "The vertical icon strip at the far left (Agents | projects | Knowledge · Papers · Figures · Networking | at the bottom, new version · Feedback · About · Account · Settings). Project buttons show only active projects, the open one and those with \"Show on rail\"; drag to reorder"
     avoid:
       ko: ["왼쪽 띠"]
       en: []
