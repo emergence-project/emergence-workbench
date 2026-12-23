@@ -3,6 +3,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { registerOutputTools } from './mcpOutputs.js'
+import type { ChatAsked } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/tasks'
 import { pick, type Text } from './mcp.js'
 
@@ -34,7 +35,7 @@ export function registerTaskTools(server: McpServer, o: {
   /** 앱 안 연구 대화의 id: 형식 2의 보고 · 실행 기록이 「프로젝트 + 대화」의 작업을 찾거나 만든다. 앱 고치기 · 중앙 대화와 앱 밖 입구는 없다 */
   taskChat?: string | undefined
   /** 앱이 검산하라고 연 대화 (명세 110): read_task는 첫 말과 같은 자료만 준다 */
-  asked?: boolean | undefined
+  asked?: ChatAsked['kind'] | undefined
   /** GET 하나를 그대로 */
   read: (url: string) => Promise<Reply>
 }): void {
@@ -214,6 +215,26 @@ export function registerTaskTools(server: McpServer, o: {
     if (!r.ok) return r.error
     const done = C.RunReply.parse(r.body)
     return text(`${done.existing ? 'Already recorded' : 'Recorded'} run ${done.runId} on ${done.taskId}. Cite it in a claim as evidence { kind: "run", ref: "${done.runId}" }.`)
+  })
+
+  // 증명 검토를 시켜 연 대화에만 있다 (명세 110): 무엇을 검토했는지는 앱이 연 때 적어 두었으므로 받지 않는다
+  if (o.asked === 'review') server.registerTool('record_review', {
+    title: 'Report the proof review',
+    description: 'Report the review the app asked this conversation for. result: objection (you found a step that is wrong or does not follow: say which step and why), no-objection (you checked every step and found none; this does not mean the statement is proved) or inconclusive (you could not decide: say what is missing). '
+      + 'note is one line the user reads next to the claim. The app fills the claim, the text you reviewed, the time and the model. To correct your own report, send a new requestId with supersedes.',
+    inputSchema: z.object({
+      project,
+      requestId: z.string().describe('Idempotency key: one per report, the same on a retry'),
+      result: z.enum(C.REVIEW_RESULTS),
+      note: z.string().max(1000).describe('One line: the step and the objection, what you checked, or what is missing'),
+      supersedes: z.string().optional().describe('Id of your own earlier review that this one corrects'),
+    }).strict(),
+    annotations: appends,
+  }, async ({ project: rid, ...body }) => {
+    const r = await write(`/api/researches/${enc(rid)}/task-reviews`, { ...body, chat: taskChat })
+    if (!r.ok) return r.error
+    const done = C.RunReply.parse(r.body)
+    return text(`${done.existing ? 'Already recorded' : 'Recorded'} review ${done.runId} on ${done.taskId}.`)
   })
 
   server.registerTool('checkpoint_task', {

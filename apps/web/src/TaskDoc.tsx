@@ -24,6 +24,7 @@ import { qk } from './queries'
 import { go, parseRoute, ROUTE_AGAIN } from './router'
 import { useClaimToNote } from './ClaimToNote'
 import { ClaimCard, ClaimStateTag } from './TaskClaim'
+import { ReviewDialog } from './ProofReview'
 import { OngoingChecks, RunCheckButton, RunCheckDialog, RunCheckMenu } from './RunCheck'
 import { HandOverDialog, NextStart } from './TaskStart'
 import { useApplyTask, useTaskMarks, useTaskRuns, useZone, type Zone } from './taskDocData'
@@ -49,7 +50,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const [run, setRun] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [handing, setHanding] = useState(false)
-  const [checkId, setCheckId] = useState<string | null>(null)
+  const [checkId, setCheckId] = useState<string | null>(null), [reviewing, setReviewing] = useState(false)
   const client = useQueryClient()
   const api = tasksApi(rid)
   const status = marks?.status ?? v2.status
@@ -126,6 +127,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
     <div className="ws-doc" data-ui="작업 문서">
       {handing && <HandOverDialog rid={rid} task={t} opinions={waiting.length} onClose={() => setHanding(false)} />}
       {checked && <RunCheckDialog rid={rid} task={t} claims={v2.claims} r={checked} onClose={() => setCheckId(null)} />}
+      {reviewing && s && <ReviewDialog rid={rid} task={t} claims={v2.claims} sections={s} onClose={() => setReviewing(false)} />}
       <section className="pane">
         {/* 본문 틀은 노트 화면과 같다 (명세 107 H7) */}
         <div className="scroll" ref={scroller} onClick={(e) => followLink(rid, e)}>
@@ -208,11 +210,11 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
             </section>
 
             <section className="td-sec" data-ui="실행 기록">
-              <Head title={tr('부록 · 실행 · 검증 기록', 'Appendix · runs and checks')} who={<>{tr('앱이 적음', 'Written by the app')} · <span className="mono">{t.id}.runs.jsonl</span></>}>{onCheck && runs.data && <RunCheckMenu data={runs.data} onCheck={onCheck} />}</Head>
+              <Head title={tr('부록 · 실행 · 검증 기록', 'Appendix · runs and checks')} who={<>{tr('앱이 적음', 'Written by the app')} · <span className="mono">{t.id}.runs.jsonl</span></>}>{onCheck && runs.data && <RunCheckMenu data={runs.data} onCheck={onCheck} onReview={s?.process.trim() && v2.claims.length ? () => setReviewing(true) : undefined} />}</Head>
               <OngoingChecks rid={rid} taskId={t.id} chats={list.data?.chats ?? []} />
               {runs.error ? <p className="error-text">{runs.error.message} <TextButton type="button" onClick={() => void runs.refetch()}>{tr('다시 읽기', 'Read again')}</TextButton></p>
                 : !runs.data ? <Empty>{tr('읽는 중…', 'Loading…')}</Empty>
-                  : runs.data.runs.length || runs.data.skipped ? <TaskRunTable taskId={t.id} data={runs.data} picked={run} onPick={setRun} onCheck={onCheck} /> : <Empty>{tr('실행 기록이 없습니다.', 'No runs recorded.')}</Empty>}
+                  : runs.data.runs.length || runs.data.reviews?.length || runs.data.skipped ? <TaskRunTable taskId={t.id} data={runs.data} picked={run} onPick={setRun} onCheck={onCheck} /> : <Empty>{tr('실행 기록이 없습니다.', 'No runs recorded.')}</Empty>}
             </section>
           </div>
         </div>

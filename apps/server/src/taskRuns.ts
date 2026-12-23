@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { z } from 'zod'
+import { proofText } from '@rw/core'
 import * as C from '@rw/core/contract/tasks'
 import type { RunRecord } from '@rw/core/contract/tasks'
 import { isInside, writeAtomic } from './fsutil.js'
@@ -60,11 +61,11 @@ function insideRepo(wb: Workbench, dir: string): void {
 
 /** 한 작업의 실행 기록을 읽는다. 파일이 없으면 빈 목록 */
 /** lines = 실행 id → 파일의 그 줄 원문 (두 기기가 같은 id를 만들었으면 여럿). 판정 지문이 쓴다 (taskMarks.ts) */
-export function readRuns(wb: Workbench, taskId: string): C.TaskRuns & { lastId: number; lines: Map<string, string[]> } {
+export function readRuns(wb: Workbench, taskId: string): C.TaskRuns & { reviews: C.ReviewRecord[]; lastId: number; lines: Map<string, string[]> } {
   let text = ''
   plainFile(runsPath(wb, taskId))
   try { text = fs.readFileSync(runsPath(wb, taskId), 'utf8') } catch { /* 아직 실행 기록이 없다 */ }
-  const runs: RunRecord[] = []; const seen = new Set<string>(); const duplicates = new Set<string>(); const lines = new Map<string, string[]>(); let skipped = 0; let lastId = 0
+  const runs: RunRecord[] = []; const reviews: C.ReviewRecord[] = []; const seen = new Set<string>(); const duplicates = new Set<string>(); const lines = new Map<string, string[]>(); let skipped = 0; let lastId = 0
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue
     let raw: unknown
@@ -74,7 +75,8 @@ export function readRuns(wb: Workbench, taskId: string): C.TaskRuns & { lastId: 
     const n = Number(/^R(\d+)$/.exec(String(raw.id))?.[1] ?? 0)
     if (n > lastId) lastId = n
     if (raw.format !== 1) { skipped++; continue }
-    // 같은 파일에 덧붙는 다른 종류의 줄(증명 검토 kind: review, 명세 110)은 실행이 아니다
+    // 같은 파일에 덧붙는 증명 검토(kind: review, 명세 110)는 실행이 아니다
+    if (raw.kind === 'review') { const v = C.ReviewRecord.safeParse(raw); if (v.success) reviews.push(v.data); else skipped++; continue }
     // 실행의 kind는 calc · formal · build이고 없으면 calc다. 모르는 kind(뒤 판이 더한 줄)도 실행으로 세지 않는다
     if (raw.kind !== undefined && !C.RUN_KINDS.some((k) => k === raw.kind)) continue
     const parsed = C.RunRecord.safeParse(raw)
@@ -84,7 +86,7 @@ export function readRuns(wb: Workbench, taskId: string): C.TaskRuns & { lastId: 
     runs.push(parsed.data)
     lines.set(parsed.data.id, [...(lines.get(parsed.data.id) ?? []), line])
   }
-  return { runs, duplicates: [...duplicates], skipped, lastId, lines }
+  return { runs, duplicates: [...duplicates], skipped, reviews, lastId, lines }
 }
 
 /** 같은 요청인가를 가리는 글: 에이전트가 넘긴 칸만 (서버가 채운 시각 · 커밋 · sha는 빼고) */
@@ -146,7 +148,7 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
   if (existing && existing.format !== 2) throw new WorkbenchError(409, tl('옛 형식 작업에는 실행 기록을 적지 않습니다.', 'Run records are not kept on old-format tasks.'))
   const draft = existing ? undefined : draftFormat2(wb, { title: body.title, slug: body.slug, agent: by, chat: body.chat }, now)
   const taskId = existing?.id ?? draft!.id
-  const had = existing ? readRuns(wb, taskId) : { runs: [], duplicates: [], skipped: 0, lastId: 0, lines: new Map<string, string[]>() }
+  const had = existing ? readRuns(wb, taskId) : { runs: [], duplicates: [], skipped: 0, reviews: [], lastId: 0, lines: new Map<string, string[]>() }
 
   // 멱등: 같은 키 같은 내용이면 앞의 id, 내용이 다르면 거절 (AIP-155)
   const same = had.runs.find((r) => r.requestId === body.requestId)
@@ -185,10 +187,43 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
   // 쓰기 전에 읽는 쪽 계약으로 한 번 본다: 읽지 못할 줄을 덧붙이지 않는다
   C.RunRecord.parse(record)
   if (draft) writeAtomic(taskPath(wb, taskId), draft.content)
+  appendLine(wb, taskId, { ...record, fingerprint: textSha(fingerprint(body)) })
+  return { taskId, runId }
+}
+
+/** 기록 파일의 끝에 한 줄을 덧붙인다 */
+function appendLine(wb: Workbench, taskId: string, record: object): void {
   const file = runsPath(wb, taskId)
   plainFile(file)
   let prefix = ''
   try { const old = fs.readFileSync(file, 'utf8'); if (old && !old.endsWith('\n')) prefix = '\n' } catch { /* 새 파일 */ }
-  tracked(file, () => fs.appendFileSync(file, `${prefix}${JSON.stringify({ ...record, fingerprint: textSha(fingerprint(body)) })}\n`))
-  return { taskId, runId }
+  tracked(file, () => fs.appendFileSync(file, `${prefix}${JSON.stringify(record)}\n`))
+}
+
+/** 증명 검토 하나를 덧붙인다 (명세 110). 무엇을 검토했는지(o)는 앱이 대화를 열 때 적은 것이다 */
+export function recordReview(wb: Workbench, o: { task: string; claim: string; part?: string | undefined; seen: C.ReviewSeen }, body: z.output<typeof C.ReviewBody>, by: { agent: string; model?: string | undefined }, now = new Date()): C.RunReply {
+  const had = readRuns(wb, o.task)
+  const same = had.reviews.find((r) => r.requestId === body.requestId && r.chat === body.chat)
+  if (same) {
+    if (same.result !== body.result || same.note !== body.note) throw new WorkbenchError(409, tl(`requestId ${body.requestId}는 이미 다른 내용의 검토(${same.id})에 썼습니다.`, `requestId ${body.requestId} was already used for a review with different content (${same.id}). To correct it, send a new requestId with supersedes.`))
+    return { taskId: o.task, runId: same.id, existing: true }
+  }
+  if (body.supersedes !== undefined && !had.reviews.some((r) => r.id === body.supersedes && r.chat === body.chat)) throw new WorkbenchError(403, tl('자기가 적은 검토만 정정합니다.', 'A review can correct only one this conversation recorded.'))
+  const id = `R${had.lastId + 1}`
+  appendLine(wb, o.task, C.ReviewRecord.parse({
+    format: 1, id, kind: 'review', at: stamp(now), agent: by.agent, ...(by.model?.trim() ? { model: by.model.trim() } : {}), chat: body.chat, requestId: body.requestId,
+    claim: o.claim, ...(o.part === undefined ? {} : { part: o.part }), seen: o.seen, result: body.result, note: body.note, ...(body.supersedes ? { supersedes: body.supersedes } : {}),
+  }))
+  return { taskId: o.task, runId: id }
+}
+
+/** 검토한 글의 해시 */
+export const reviewSeen = (claim: Pick<C.Claim, 'statement' | 'condition'>, proof: string): C.ReviewSeen => ({ statement: textSha(claim.statement), condition: textSha(claim.condition ?? ''), proof: textSha(proof) })
+/** 검토한 뒤 주장 · 조건 · 증명이 바뀌었는가. process가 null이면 3절을 읽지 못한 것이다: 증명은 견주지 않는다(반론을 말없이 빼지 않게) */
+export function reviewOld(r: C.ReviewRecord, claim: Pick<C.Claim, 'statement' | 'condition'> | undefined, process: string | null): boolean {
+  if (!claim) return true
+  const proof = process === null ? null : proofText(process, r.part)
+  if (process !== null && proof === null) return true
+  const now = reviewSeen(claim, proof ?? '')
+  return now.statement !== r.seen.statement || now.condition !== r.seen.condition || (proof !== null && now.proof !== r.seen.proof)
 }

@@ -18,7 +18,8 @@ import { blockReader } from './noteBlocks.js'
 import { outputFile } from './outputs.js'
 import { libraryBibEntries } from './papers.js'
 import { ARCHIVE_DIR } from './recordArchive.js'
-import { readRuns, runsPath } from './taskRuns.js'
+import { readFormat2 } from './taskReport2.js'
+import { readRuns, reviewOld, runsPath } from './taskRuns.js'
 import type { Workbench } from './workbench.js'
 
 /** 이 앱이 적고 견주는 지문의 판 */
@@ -33,7 +34,7 @@ interface Ran { run: string; abs: string; name: string; sha: string }
  * 근거로 든 실행(ref)을 정정한 실행(by), 또는 다시 돌려 불일치가 난 검산(by, mismatch: 명세 110 C7). 판정 때 알던 것은 mark에 correction으로 적고, 모르던 것만 재확인 사유다.
  * hash로 하나하나를 가린다: 두 기기가 같은 실행 id를 만들 수 있다
  */
-interface Correction { ref: string; by: string; at: string; hash: string; mismatch?: true }
+interface Correction { ref: string; by: string; at: string; hash: string; mismatch?: true; /** 증명 검토의 반론 (명세 110 C9): 실행이 아니라 주장에 붙어 ref가 비어 있다 */ objection?: true }
 export interface ClaimPlan { id: string; parts: Part[]; superseded: Correction[]; ran: Ran[] }
 export interface ClaimPrint extends ClaimPlan { /** 실행 뒤에 바뀐 파일 (ClaimMarks.drift) */ drift: { run: string; text: string }[]; /** 화면과 서버가 같은 것을 봤는지 견주는 값 */ seen: string; shapes: Map<string, string> }
 
@@ -76,7 +77,11 @@ function finders(wb: Workbench, taskId: string, library: string | undefined, fre
     return f ? materialPath(wb.root, f.name, m.sources) : undefined
   }
   const blocks = lazy(() => blockReader(wb, fresh))
-  return { runs, records, bib, original, blocks }
+  /** 이 주장에 대한 증명 검토의 반론. 그 대화가 정정(supersedes)한 것은 뺀다 */
+  const objections = (claim: string) => { const all = runs()?.reviews ?? []; return all.filter((r) => r.claim === claim && r.result === 'objection' && !all.some((x) => x.supersedes === r.id && x.chat === r.chat)) }
+  /** 3절의 글. 읽지 못하면 null */
+  const process = lazy(() => { try { return readFormat2(wb, taskId).v2.sections?.process ?? null } catch { return null } })
+  return { runs, records, bib, original, blocks, objections, process }
 }
 
 const isMore = (kind: MarkItem['kind']) => C.MARK_MORE_KINDS.includes(kind)
@@ -192,6 +197,8 @@ function planOne(wb: Workbench, taskId: string, claim: Claim, find: ReturnType<t
       parts.push(bodies ? { kind: 'record', ref, name, hash: sha(bodies.length === 1 ? bodies[0] : [...bodies].sort()) } : { kind: 'record', ref, name, why: 'not-found' })
     } catch { parts.push({ kind: 'record', ref, name, why: 'no-access' }) }
   })
+  // 증명 검토의 반론: 검산 불일치와 같은 규칙이다. 그 뒤 주장 · 조건 · 증명이 바뀌었으면 옛 글을 본 것이라 세지 않는다
+  for (const r of find.objections(claim.id)) if (!reviewOld(r, claim, find.process())) superseded.push({ ref: '', by: r.id, at: r.at, hash: sha(['objection', r.id, r.requestId, claim.id]), objection: true })
   parts.push(...moreParts(claim), ...blockParts(claim, find), ...useParts(claim, find))
   const seen = new Set<string>()
   return { id: claim.id, parts: parts.filter((p) => !seen.has(keyOf(p)) && !!seen.add(keyOf(p))), superseded, ran }
@@ -349,6 +356,7 @@ function compare(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
     if ((isMore(p.kind) && !mark.more) || p.kind === 'block') items.push({ ...base(p, p.name, p.hash), now: 'unable', why: 'no-mark', text: unableText('no-mark', p.name) })
     else items.push({ ...base(p, p.name, p.hash), now: 'changed', why: 'added', text: changedText('added', p.name) })
   }
+  for (const s of print.superseded) if (s.objection && fresh(s)) items.push({ kind: 'correction', ref: s.by, name: tl(`증명 검토 ${s.by}`, `Proof review ${s.by}`), hash: s.hash, now: 'changed', why: 'objection', text: tl(`증명 검토 반론 있음 · ${s.by}`, `Proof review found an objection · ${s.by}`) })
   const result = items.some((i) => i.now === 'changed') ? 'changed' : items.some((i) => i.now === 'unable') ? 'unable' : 'match'
   return { id: claim.id, seen: print.seen, result, items }
 }

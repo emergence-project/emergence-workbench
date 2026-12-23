@@ -168,5 +168,6 @@ export interface AgentChatsDeps {
 /** 화면에 주는 칸 */
 export const askedRow = (a: import('./agentAsked.js').Asked): import('@rw/core/contract/agentChats').ChatAsked => {
   const reported = a.reported && { reported: a.reported }
+  if (a.kind === 'review') return { kind: a.kind, task: a.task, claim: a.claim, ...(a.part === undefined ? {} : { part: a.part }), ...reported }
   return a.kind === 'meaning' ? { kind: a.kind, label: a.label, ...reported } : { kind: a.kind, task: a.task, run: a.run, ...reported }
 }

@@ -136,8 +136,11 @@ describe('개념노트의 블록 맡기기', () => {
     expect((await a.inject({ method: 'POST', url: `${LIB}/task-runs`, headers: { 'x-rw-agent': 'claude-code' }, payload: run })).statusCode).toBe(403)
   })
 
-  it('라이브러리 작업의 실행은 독립 검산을 받지 않고 까닭을 말한다', async () => {
-    const r = await a.inject({ method: 'POST', url: `${LIB}/tasks/${(await list())[0]!.claim!.task}/runs/R1/check`, payload: { start: START } })
-    expect(r.statusCode, r.body).toBe(409)
+  it('라이브러리 작업은 독립 검산과 증명 검토를 받지 않는다', async () => {
+    const at = `${LIB}/tasks/${(await list())[0]!.claim!.task}`
+    for (const [url, payload] of [['runs/R1/check', { start: START }], ['review', { claim: 'C-01', start: START }]] as const) {
+      const r = await a.inject({ method: 'POST', url: `${at}/${url}`, payload })
+      expect([r.statusCode, r.body.includes('라이브러리의 작업')], url).toEqual([409, true])
+    }
   })
 })
