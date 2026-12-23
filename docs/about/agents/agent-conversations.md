@@ -110,10 +110,12 @@ code:
   - 출처: #556
 - **AskUserQuestion을 허락 카드 대신 질문 카드로 묻고 고른 답을 도구의 답으로 돌려준다.** (2026-12-13)
   - 까닭: 허락 카드는 질문과 선택지를 코드 상자로 보이고 「네 · 아니요」만 있어 고를 수 없었다.
-- **프로젝트 대화는 노트 쓰기 도구 없이 시작하고, 사용자가 대화마다 「노트 쓰기 허용」을 켠다.** (2026-12-23)
-  - 배경: 노트에는 사람이 확인한 결과만 넣는다. 길은 주장 승인 뒤의 「노트에 반영」이다. 막는 법은 권한 판정에서 거절하기 대신 도구 목록에서 빼기로 했다. 에이전트가 막힐 시도를 하지 않고, 판정 코드를 고치지 않는다. 자리는 권한 메뉴 안 스위치로 정했다. 버린 안은 대화 제목의 ⋯ 메뉴다(시안 B, 켜진 것이 입력란에서 보이지 않음).
   - 다시 볼 때: Claude Code가 이 도구의 입력 · 답 형식을 바꿀 때.
   - 출처: #1275, 사용자 피드백 12/10 09:52와 12/13 진행 「(가) 방법이 좋을 것 같아」
+- **프로젝트 대화는 노트 쓰기 도구 없이 시작하고, 사용자가 대화마다 「노트 쓰기 허용」을 켠다.** (2026-12-23)
+  - 까닭: 노트에는 사람이 확인한 결과만 넣는다. 길은 주장 승인 뒤의 「노트에 반영」이다. 막는 법은 권한 판정에서 거절하기 대신 도구 목록에서 빼기로 했다. 에이전트가 막힐 시도를 하지 않고, 판정 코드를 고치지 않는다. 자리는 권한 메뉴 안 스위치로 정했다. 버린 안은 대화 제목의 ⋯ 메뉴다(시안 B, 켜진 것이 입력란에서 보이지 않음).
+  - 다시 볼 때: 대화가 이 도구 없이 노트 파일을 직접 고친 일이 한 번이라도 나올 때, 또는 켜 달라는 말이 잦아 일이 끊길 때.
+  - 출처: 12/23 사용자 「권한 메뉴 안 스위치로 승인, 진행」 (명세 112)
 <!-- en -->
 - The user opens one conversation per task in one project. Claude Code on the Mac (or another agent the user picks) works in that project's repository. Inside a project, the Agent pane of the right sidebar holds the current project's conversations, and questions and instructions in Records also open conversations. A conversation attached to a record goes to the archive when they complete that record.
 - **From any page** (11/16): on pages outside a project (home, feedback, about, settings) the right sidebar also opens agents. The user continues Central and recent conversations from every project in place, and what they type there goes to Central.
@@ -180,7 +182,9 @@ code:
   - Source: #556
 - **Ask AskUserQuestion with a question card instead of a permission card, and return the picks as the tool's answer.** (2026-12-13)
   - Why: the permission card showed the questions and options in a code box with only Yes and No, so nothing could be picked.
-- **Project conversations start without the note-writing tools, and the user turns on "Allow note writing" per conversation.** (2026-12-23)
-  - Background: only results a person has checked go into notes, through "Put in a note" after approving a claim. The tools are left out of the tool list instead of being refused by the permission check: the agent makes no attempt that will be blocked, and the check itself is unchanged. The switch sits in the permission menu. The dropped option was the ⋯ menu of the conversation title, where the input box would not show that it is on.
   - Revisit when: Claude Code changes this tool's input or answer format.
   - Source: #1275, the user's feedback 12/10 09:52 and 12/13 go-ahead "option (a) looks good"
+- **Project conversations start without the note-writing tools, and the user turns on "Allow note writing" per conversation.** (2026-12-23)
+  - Why: only results a person has checked go into notes, through "Put in a note" after approving a claim. The tools are left out of the tool list instead of being refused by the permission check: the agent makes no attempt that will be blocked, and the check itself is unchanged. The switch sits in the permission menu. The dropped option was the ⋯ menu of the conversation title, where the input box would not show that it is on.
+  - Revisit when: a conversation changes a note file directly without these tools even once, or work often stops to ask for the switch.
+  - Source: the user, 12/23, approving the switch in the permission menu (spec 112)
