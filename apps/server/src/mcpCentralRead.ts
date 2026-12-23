@@ -60,6 +60,7 @@ function itemLine(i: ChatItem, last: boolean): string | undefined {
     case 'talk': return `${i.what} to ${i.to.id}${i.state ? ` (${i.state})` : ''}: ${flat(i.text, 300)}`
     case 'turns': return `turns card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.blocked.length} not sent`
     case 'confirm': return `confirm card ${i.id} (user only) ${i.answer ?? 'WAITING'}${i.state ? ` ${i.state}` : ''}: ${i.repo.slug} ${i.branch} → ${i.base}${i.pr ? ` · PR #${i.pr.number}` : ''}${i.why ? ` · ${flat(i.why, 200)}` : ''}`
+    case 'info': return `project info card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'todos': return `todos ${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
     case 'edit': return `edit ${i.file} +${i.added} −${i.removed}${i.via ? ' (by command)' : ''}`
     case 'blocked': return `blocked ${i.tool}: ${flat(i.reason, 200)}`
