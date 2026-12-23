@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type ChatEffort, type ChatMessageBody, type ChatModel, type ImageIn } from './api'
 import { useCmdEnter } from './cmdEnter'
@@ -7,6 +7,8 @@ import { CHAT_IMAGES_MAX, CHAT_TEXT_MAX } from '@rw/core/contract/agentChats'
 import { onListKey } from './listInput'
 import { t } from './i18n'
 import { Icon } from './icons'
+import { isAppFiles } from './appFiles'
+import { RepoPathContext } from './repoPaths'
 import { qk } from './queries'
 import { href } from './router'
 import { useDismiss } from './useDismiss'
@@ -237,7 +239,9 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const topics = useQuery({ queryKey: qk.topics(rid), queryFn: () => api.research(rid).topics(), enabled: research && menu?.kind === '@' }).data
   // 맥의 Claude Code 스킬 · 커넥터 (10/21 22:40): / 메뉴 · @ 메뉴에 함께 보인다. 이 대화가 받는 저장소 스킬도 (12/5 할 일 32)
   const extras = useQuery({ queryKey: qk.agentExtras(rid), queryFn: () => agentChatsApi.extras(rid), enabled: !!menu, staleTime: 60_000 }).data
-  const tree = useQuery({ queryKey: qk.repoTree(rid), queryFn: () => api.research(rid).repoTree(), enabled: research && menu?.kind === '@' && (menu.query.length >= 2) }).data
+  // 앱 고치기 대화의 @ 파일은 그 대화의 작업 폴더에서 (12/23, appFiles.tsx). 새 대화는 아직 작업 폴더가 없다
+  const chatFiles = useContext(RepoPathContext)?.rid, filesRid = research ? rid : isAppFiles(chatFiles) ? chatFiles : undefined
+  const tree = useQuery({ queryKey: qk.repoTree(filesRid ?? ''), queryFn: () => api.research(filesRid ?? '').repoTree(), enabled: !!filesRid && menu?.kind === '@' && (menu.query.length >= 2) }).data
 
   // 화면 요소 붙이기 (11/18): 피드백 모드와 같은 고르기로 한 곳을 누르면 부위 이름 · 글자와 그 둘레 그림을 붙인다
   const pickElement = async (p: Picked) => {
@@ -421,7 +425,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
             )
             return <>
               {item(Icon.image, t('그림 추가', 'Add images'), () => file.current?.click())}
-              {item(Icon.pdf, research ? t('노트 · 파일 추가', 'Add notes or files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
+              {item(Icon.pdf, research ? t('노트 · 파일 추가', 'Add notes or files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
               {item(Icon.command, t('명령 고르기', 'Pick a command'), () => startToken('/'), '/')}
               {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: (location.hash || '#/').slice(0, 400), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }))}
               {item(Icon.quote, t('고른 글 추가', 'Add selected text'), () => { if (sel) addAttach({ kind: 'selection', ref: where!.slice(0, 400), label: sel.quote.replace(/\s+/g, ' ').slice(0, 40), text: sel.quote.slice(0, 4000) }) },
