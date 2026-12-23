@@ -1,14 +1,14 @@
 // ---------- 프로젝트 (연구 저장소 하나: 요약·진술·원고·카드·자료·일지) ----------
 import type { RecordTurns } from '@rw/core/contract/comments'
 import type { JournalEntry } from '@rw/core'
-import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CreatedNote, InfoBody, InfoSaved, JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, MaterialFile, MaterialList, MaterialUploaded, NoteMetaBody, Ok, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RemovedProjects, RepoReply, ResearchList, ResearchListItem, ResearchOrder, ResearchSummary, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList } from '@rw/core/contract/research'
+import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CreatedNote, GuideDoc, GuideList,InfoBody, InfoSaved, JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, MaterialFile, MaterialList, MaterialUploaded, NoteMetaBody, Ok, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RemovedProjects, RepoReply, ResearchList, ResearchListItem, ResearchOrder, ResearchSummary, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList } from '@rw/core/contract/research'
 import type { RecordsPublished } from '@rw/core/contract/feedback'
 import type { UnsummarizedCites } from '@rw/core/contract/papers'
 import { choiceParams, type ExportChoice } from './noteExport'
 import { ConflictError, enc, json, openWs, req, send } from './http'
 
 export type {
-  AgentRules, BibEntry, CompileResult, LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView,
+  AgentRules, BibEntry, CompileResult, GuideDoc,LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView,
   MaterialFile, RepoFile, RepoTree, NoteKind, NoteState, OpenTodo, PdfBox, ProjectColor, ProjectInfo, ProjectIssues, ProjectKind, ProjectState, RemovedProject, RepoInfo, RepoSync, ResearchListItem, ResearchSummary, SourceSpot, Statement,
   Topic, TrashedNote,
 } from '@rw/core/contract/research'
@@ -95,6 +95,11 @@ export function researchApi(rid: string) {
     setInfo: (patch: Omit<InfoBody, 'baseHash'>, baseHash: string) => req(`${base}/info`, send('PATCH', { ...patch, baseHash })).then((r) => json<InfoSaved>(r)),
     agentStatus: () => req(`${base}/agent-status`).then((r) => json<AgentStatusPreview>(r)),
     agentRules: () => req(`${base}/agent-rules`).then((r) => json<AgentRules>(r)),
+    /** 지침 파일 (명세 126): 목록 · 하나 · 본문 고치기 · 잠금. baseHash가 다르면 ConflictError */
+    guides: () => req(`${base}/guides`).then((r) => json<GuideList>(r)),
+    guide: (file: string) => req(`${base}/guides/doc?file=${enc(file)}`).then((r) => json<GuideDoc>(r)),
+    saveGuide: (file: string, body: string, baseHash: string) => req(`${base}/guides/doc`, send('PUT', { file, body, baseHash })).then((r) => json<GuideDoc>(r)),
+    lockGuide: (file: string, locked: boolean, baseHash: string) => req(`${base}/guides/lock`, send('PUT', { file, locked, baseHash })).then((r) => json<GuideDoc>(r)),
     manuscripts: () => req(`${base}/manuscripts`).then((r) => json<ManuscriptList>(r)),
     manuscript: (ms = '', o: ExportChoice = {}) => req(`${base}/manuscript?${[`ms=${enc(ms)}`, ...choiceParams(o)].join('&')}`).then((r) => json<ManuscriptView>(r)),
     topics: () => req(`${base}/topics`).then((r) => json<TopicList>(r)).then((r) => r.topics),

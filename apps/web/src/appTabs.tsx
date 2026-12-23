@@ -11,7 +11,7 @@ import { AgentEditsPage, Lazy, MapPage, TaskReport } from './lazyPages'
 import { NotesPage } from './NotesPage'
 import { StatementTab } from './StatementTab'
 import { DocTab } from './Materials'
-import { RepoFileTab } from './RepoFileTab'
+import { FileTab } from './GuideFile'
 import { LibraryNote } from './Library'
 import { OutputsPage } from './OutputsPage'
 import { OutputTab } from './OutputTab'
@@ -59,7 +59,7 @@ export function renderAppTab(t: Tab, context: TabRenderContext | undefined, { ri
   if (!rid || !summary || !rapi) return null
   switch (t.k) {
     case 'doc': return <DocTab rid={rid} name={t.name} rapi={rapi} />
-    case 'file': return <RepoFileTab key={`${rid}/${t.path}`} rid={rid} path={t.path} />
+    case 'file': return <FileTab key={`${rid}/${t.path}`} rid={rid} path={t.path} />
     case 'part': return <PartTab key={`${rid}/${t.file}`} rid={rid} file={t.file} info={msOfFile(t.file)} rapi={rapi} summary={summary} bus={bus} onSaved={flash} library={library} onLibraryChanged={libraryChanged}
       row={notes.find((n) => n.file === t.file) ?? null} tocOwner={context?.focused ? tabKey(t) : null} onChanged={() => { changed(); notesChanged() }}
       onShowPdf={() => setLayout((l) => showBeside(l, manuscriptPdfTab(msOfFile(t.file)?.key ?? ''), tabKey(t)))} />
