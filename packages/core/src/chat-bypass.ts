@@ -260,15 +260,29 @@ export function neverBypassBoxed(cmd0: string): NeverBypass | undefined {
  * neverBypass(cmd) 가 걸리는 줄은 거기서 읽기를 멈추므로 다 찾지 못한다: 그 줄은 이미 막힌다 (부르는 쪽이 neverBypass 를 먼저 본다)
  */
 export const treeGits = (cmd: string): TreeSeen => watchTree(cmd, () => { neverBypass(cmd) })
+/**
+ * 다 읽지 못한 글(readings 의 unread, 명세 127)에 막는 일의 낱말이 있으면 막는다. 옵션과 받는 곳은 가리지 않는다: 어디에 붙은 것인지 읽지 못했다.
+ * 사람과 에이전트가 쓰는 명령은 여기에 오지 않는다. 낱말을 쪼갠 따옴표 · \\ · 펼침(r${x:-e}set)은 떼고도 본다
+ */
+function neverUnread(cmd0: string): NeverBypass | undefined {
+  const cmd = prepare(cmd0)
+  const text = `${cmd}\n${cmd.replace(/\$\{\w+\}|\$\{\w*:?[-=+]|\$\w+|["'\\{}]/g, '')}`
+  if (/workbench/i.test(text)) return 'workbench-write'
+  if (/push|send-pack/.test(text)) return 'force-push'
+  if (/reset/.test(text)) return 'reset-hard'
+  if (/branch|-ref\b/.test(text)) return 'delete-main'
+  return !line?.rmOk && /\brm\b|-delete\b/.test(text) ? 'rm-outside-temp' : undefined
+}
 function neverAny(cmd0: string, depth: number): NeverBypass | undefined {
   // 히어독으로도, 다른 셸로도 읽어 본다 (본문의 따옴표가 뒤 명령을 가리는 꼴, chat-readings.ts). 원래 글에서 걸리면 그것으로
-  const { cmd, docs, old, zsh, bash, ksh } = readings(cmd0, depth)
+  const { cmd, docs, old, zsh, bash, ksh, unread } = readings(cmd0, depth)
   const hit = neverCore(cmd, depth)
   if (hit) return hit
   for (const alt of [...docs, ...new Set([...old, ...zsh, ...bash, ...ksh])]) {
     const other = neverCore(alt, depth)
     if (other) return other
   }
+  if (unread) { if (treeWatching()) noteLost(); return neverUnread(cmd) }
   return undefined
 }
 
@@ -329,8 +343,8 @@ const keep = (p: string) => SINK.test(p) || inTemp(p)
  */
 export function writesFiles(cmd0: string, depth = 0): boolean {
   return outermost(cmd0, () => once(line!.writes, cmd0, depth, () => {
-    const { cmd, docs, old, zsh, bash, ksh } = readings(cmd0, depth)
-    return [cmd, ...docs, ...new Set([...old, ...zsh, ...bash, ...ksh])].some((alt) => writesCore(alt, depth))
+    const { cmd, docs, old, zsh, bash, ksh, unread } = readings(cmd0, depth)
+    return unread || [cmd, ...docs, ...new Set([...old, ...zsh, ...bash, ...ksh])].some((alt) => writesCore(alt, depth))
   }))
 }
 

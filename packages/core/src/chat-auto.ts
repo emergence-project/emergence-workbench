@@ -175,6 +175,7 @@ function kindAny(cmd0: string, o: Where, depth: number): ChatKind {
     consider(more.zsh, true)
     consider(more.bash, foreign)
     if (foreign) consider(more.ksh, true)
+    if (more.unread && kind !== 'delete') kind = 'outside'
   }
   // 나머지가 읽기뿐일 때만 「웹 보기」다. 다른 일(실행 · 편집 · 삭제)이 이어진 줄은 전처럼 「외부」로 둔다:
   // 한 줄의 판정은 하나라, 「웹 보기」로 올리면 웹 보기만 켠 대화에서 그 실행 · 편집까지 묻지 않고 지나간다 (gh pr view 1; sh f)

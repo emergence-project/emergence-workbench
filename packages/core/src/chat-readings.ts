@@ -165,26 +165,53 @@ const PLACES_MAX = 2000
 /** 판정 한 번(맨 바깥 글 하나)에서 안쪽 글들이 따로 보는 자리의 총수: 겹칠 때마다 일이 곱절로 늘지 않게 한다 */
 const INNER_TAILS_MAX = 256
 let innerTails = INNER_TAILS_MAX
-/** 따로 보지 못한 자리는 짧은 글로 잘라 한 글에 모은다. 따옴표 · 묶음의 기호를 뗀다 (남기면 옆 글과 짝이 되어 명령을 가린다): 따옴표 친 인자는 쪼개지니, 따로 보는 것보다 덜 정확하다 */
-const PACKED_LENGTH = 120
-const packed = (cmd: string, at: number) => cmd.slice(at, at + PACKED_LENGTH).replace(/[;&|\n][^]*$/, '').replace(/\$?[(){}`]/g, '\n').replace(/[\\#<>"']/g, ' ').split('\n').map((x) => x.trim().replace(/\s+/g, ' '))
+/** 받는 줄에 이런 이름이 있거나 줄이 | 로 끝나면 히어독 본문을 셸이 읽을 수 있다 */
+const BODY_RUNS = /(^|[\s/;|&(])(\w*sh|eval|source|\.|xargs|env)(?=[\s;|&)<>]|$)|\|&?\s*$/
+/** at 의 << 가 따옴표 친 구분자의 히어독이고 셸이 받지 않으면, 본문을 뺀 글. 본문은 글자 그대로라 그 안의 꺾쇠는 돌려보내기가 아니다. 아니면 null */
+function withoutBody(cmd: string, at: number): string | null {
+  const m = /^<<(-?)[ \t]*(?:'(\w+)'|"(\w+)")(?=[\s;&|<>)])/.exec(cmd.slice(at, at + 80))
+  const nl = cmd.indexOf('\n', at)
+  if (!m || nl < 0 || BODY_RUNS.test(cmd.slice(cmd.lastIndexOf('\n', at) + 1, nl))) return null
+  const end = new RegExp(`\\n${m[1] ? '\\t*' : ''}${m[2] ?? m[3]}(?=\\n|$)`, 'g')
+  end.lastIndex = nl
+  const hit = end.exec(cmd)
+  return hit && hit.index > nl ? cmd.slice(0, nl + 1) + cmd.slice(hit.index) : null
+}
+/** 네 읽기의 끝이 같으면 그 자리, 다르거나 짝이 맞지 않으면 0 */
+const agreed = (cmd: string, ends: number[]) => (ends[0]! <= cmd.length && ends.every((x) => x === ends[0]) ? ends[0]! : 0)
+/**
+ * 셸이 읽지 않는 것이 확실한 히어독 본문을 뺀 글. 뺀 것이 없으면 받은 글 그대로 (명세 127의 읽기만 쓴다. 원래 글은 받는 쪽이 따로 판정한다). 끝을 모르는 글이 나오면 거기서 멈춘다: 그 뒤의 << 는 따옴표 안일 수 있다.
+ * "$(cat <<'E' … )" 는 맨 바깥(zsh)에서만 본다: bash 3.2는 치환 안의 본문에서도 괄호와 따옴표의 짝을 센다
+ */
+function withoutBodies(cmd0: string, depth: number): string {
+  if (!/<<-?[ \t]*['"]/.test(cmd0)) return cmd0
+  let cmd = prepare(cmd0), cut = false
+  const drop = (at: number) => { const x = withoutBody(cmd, at); if (x !== null) { cmd = x; cut = true } }
+  for (let i = 0; i < cmd.length;) {
+    const cat = depth === 0 && /["$]/.test(cmd[i]!) ? /^(?:"[^"\\$`]*)?\$\(cat[ \t]+(?=<<)/.exec(cmd.slice(i, i + TAIL_LENGTH)) : null
+    if (cat) drop(i + cat[0].length)
+    if (cmd.startsWith('<<', i)) { if (cmd[i + 2] !== '<') drop(i); i += cmd[i + 2] === '<' ? 3 : 2; continue }
+    const end = /["'$`\\]/.test(cmd[i]!) ? agreed(cmd, WAYS.map((way) => skipUnit(cmd, i, way))) : i + 1
+    if (!end) break
+    i = Math.max(end, i + 1)
+  }
+  return cut ? cmd : cmd0
+}
 /**
  * 끝을 모르는 이름 뒤의 글들 (명세 127). 큰따옴표 안의 ${ … } 에 따옴표가 겹치면 이름의 끝이 셸마다, 그 안의 연산자(:- · # · %)마다 다르다.
  * 그 규칙을 다 흉내 내지 않는다: 네 읽기(Way)의 끝이 다르거나 짝이 맞지 않는 이름은 빈칸마다 그 뒤를 명령으로 본다. 끝이 같은 보통 이름에는 없다.
- * seen = 이미 본 글: 읽기마다 같은 글을 다시 보지 않는다
+ * seen = 이미 본 글: 읽기마다 같은 글을 다시 보지 않는다. unread = 한도를 넘어 다 보지 못했다: 받는 쪽이 무겁게 본다 (놓치지 않게)
  */
-function tailReadings(cmd0: string, depth: number, seen: Set<string>): string[] {
+function tailReadings(cmd0: string, depth: number, seen: Set<string>): { tails: string[]; unread: boolean } {
   if (depth === 0) innerTails = INNER_TAILS_MAX
-  if (!/[<>]/.test(cmd0) || !cmd0.includes('${') || !/["'{]/.test(cmd0)) return []
+  if (!/[<>]/.test(cmd0) || !cmd0.includes('${') || !/["'{]/.test(cmd0)) return { tails: [], unread: false }
   const cmd = prepare(cmd0)
   const places = new Set<number>()
-  // 네 읽기의 끝이 같으면 그 자리, 다르거나 짝이 맞지 않으면 0
-  const agreed = (ends: number[]) => (ends[0]! <= cmd.length && ends.every((x) => x === ends[0]) ? ends[0]! : 0)
   let unsure = 0
   for (let i = 0; i < cmd.length && unsure < UNSURE_MAX && places.size < PLACES_MAX;) {
     if (cmd[i] !== '<' && cmd[i] !== '>') {
       // 끝을 모르는 따옴표 글은 건너뛰지 않는다: 그 안팎의 꺾쇠를 모두 본다
-      const end = /["'$`\\]/.test(cmd[i]!) ? agreed(WAYS.map((way) => skipUnit(cmd, i, way))) : i + 1
+      const end = /["'$`\\]/.test(cmd[i]!) ? agreed(cmd, WAYS.map((way) => skipUnit(cmd, i, way))) : i + 1
       if (!end) unsure++
       i = end || i + 1
       continue
@@ -192,7 +219,7 @@ function tailReadings(cmd0: string, depth: number, seen: Set<string>): string[] 
     const names = WAYS.map((way) => nameAt(cmd, i, way))
     if (!names[0]) { i++; continue }
     const ends = names.map((x) => x!.to)
-    const end = agreed(ends)
+    const end = agreed(cmd, ends)
     if (end) {
       // 앞에 끝을 모르는 글이 있었으면 다른 읽기는 이 꺾쇠를 따옴표 안으로 볼 수 있다: 이름 뒤를 따로 본다
       if (unsure && names[0].odd) places.add(end)
@@ -209,12 +236,17 @@ function tailReadings(cmd0: string, depth: number, seen: Set<string>): string[] 
   const fresh = (x: string) => { if (!x.trim() || seen.has(x)) return false; seen.add(x); return true }
   const all = [...places].sort((a, b) => a - b)
   const tails: string[] = []
-  const pack: string[] = []
+  let unread = unsure >= UNSURE_MAX || places.size >= PLACES_MAX
   all.forEach((at, n) => {
     const text = cmd.slice(at, at + TAIL_LENGTH)
-    if ((n < TAILS_MAX / 2 || n >= all.length - TAILS_MAX / 2) && (depth === 0 || innerTails > 0)) { if (fresh(text)) { tails.push(text); if (depth) innerTails-- } } else pack.push(...packed(cmd, at).filter(fresh))
+    if (seen.has(text)) return
+    if ((n >= TAILS_MAX / 2 && n < all.length - TAILS_MAX / 2) || (depth > 0 && innerTails <= 0)) { unread = true; return }
+    if (at + TAIL_LENGTH < cmd.length) unread = true
+    if (!fresh(text)) return
+    tails.push(text)
+    if (depth) innerTails--
   })
-  return pack.length ? [...tails, pack.join('\n')] : tails
+  return { tails, unread }
 }
 
 /**
@@ -249,23 +281,28 @@ const BOTH_DEPTH = 8
 /**
  * 판정할 글들. cmd = 원래 글, docs = 히어독으로 읽은 것. 나머지는 cmd · docs 를 다르게 읽은 것이다. 받는 쪽은 모두 판정해 무거운 쪽을 쓴다.
  * old = 명세 126까지의 읽기(bash의 느낌표 · zsh의 숫자 무늬). 명세 127의 읽기: zsh = 에이전트의 셸이 읽는 글(숫자 무늬 · &! ), bash = 느낌표를 파일로, ksh = dash · ksh.
+ * unread = 끝을 모르는 이름이 너무 길거나 많아 다 읽지 못한 글: 받는 쪽은 「외부」 · 파일 쓰기 · 막는 일로 본다.
  * 뒤의 셋에는 받는 이름을 끝까지 읽은 글(targetReading)을 저마다 함께 넣는다
  */
-export interface Readings { cmd: string; docs: string[]; old: string[]; zsh: string[]; bash: string[]; ksh: string[] }
+export interface Readings { cmd: string; docs: string[]; old: string[]; zsh: string[]; bash: string[]; ksh: string[]; unread: boolean }
 export function readings(cmd: string, depth: number): Readings {
-  if (depth >= BOTH_DEPTH) return { cmd: bashReading(cmd, />&!(?=[ \t])/g, '"!"') ?? cmd, docs: [], old: [], zsh: [], bash: [], ksh: [] }
+  if (depth >= BOTH_DEPTH) return { cmd: bashReading(cmd, />&!(?=[ \t])/g, '"!"') ?? cmd, docs: [], old: [], zsh: [], bash: [], ksh: [], unread: false }
   const docs = depth < 3 ? heredocVariants(cmd).slice(0, depth === 0 ? 4 : 1) : []
   const base = [cmd, ...docs]
-  const texts = [...base, ...base.flatMap((x) => hashReading(x) ?? [])]
+  // (# 읽기가 먼저다: 본문을 뺄 때 prepare 가 주석을 정리한다)
+  const texts = [...new Set([...base, ...base.flatMap((x) => hashReading(x) ?? [])].map((x) => withoutBodies(x, depth)))]
   const read = (by: (x: string) => string | null) => texts.flatMap((x) => by(x) ?? [])
   const seen = new Set<string>()
   const ways = (x: string): Way[] => !x.includes('${') ? [''] : ['', ...(x.includes('"') && x.includes("'") ? ['quote' as const, 'flat' as const] : []), ...(/[^$]\{/.test(x) ? ['brace' as const] : [])]
-  const whole = (list: string[]) => [...new Set(list.flatMap((x) => [...ways(x).flatMap((way) => targetReading(x, way) ?? []), ...tailReadings(x, depth, seen)]))]
+  let unread = false
+  const tails = (x: string) => { const t = tailReadings(x, depth, seen); unread ||= t.unread; return t.tails }
+  const whole = (list: string[]) => [...new Set(list.flatMap((x) => [...ways(x).flatMap((way) => targetReading(x, way) ?? []), ...tails(x)]))]
   const bash = read(bashReading), ksh = read(kshReading)
   const zsh = read((x) => { const glob = globReading(x); return disownReading(glob ?? x) ?? glob })
+  const alts = { zsh: [...zsh, ...whole([...texts, ...zsh])], bash: [...bash, ...whole(bash)], ksh: [...ksh, ...whole(ksh)] }
   return {
     cmd, docs, old: base.flatMap((x) => [bashReading(x) ?? [], globReading(x) ?? []].flat()),
-    zsh: [...zsh, ...whole([...texts, ...zsh])], bash: [...bash, ...whole(bash)], ksh: [...ksh, ...whole(ksh)],
+    ...alts, unread,
   }
 }
 

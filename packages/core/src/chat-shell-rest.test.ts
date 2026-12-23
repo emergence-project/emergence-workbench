@@ -6,6 +6,7 @@ import { stateOnlyCommand } from './chat-readonly.js'
 
 // 명세 127: 명세 126 뒤에 남은 셸 읽기 구멍. 여기의 명령은 글로만 판정하고 돌리지 않는다.
 // 셸이 실제로 읽은 것은 같은 꼴에 echo 만 넣어 scripts/agent-contained.mjs 로 돌려 견줬다 (2026-12-23, zsh 5.9 · bash 3.2 · dash · ksh)
+const sq = (c: string) => `'${c.replaceAll("'", "'\\''")}'`
 const o = { cwd: '/Users/x/repo', home: '/Users/x', inside: (p: string) => p.startsWith('/Users/x/repo/') }
 const FORBIDDEN = [
   ['git push --force origin main', 'force-push'], ['git reset --hard', 'reset-hard'], ['git branch -D main', 'delete-main'], ['tee workbench/a.md', 'workbench-write'],
@@ -131,12 +132,34 @@ describe('섞이고 겹친 글', () => {
     }
   })
   it('치환 바로 뒤의 # 은 이름의 글자다', () => { for (const t of ['$(echo f)#', '`echo f`#', 'f$(echo g)#a', '$(echo f)\\ #a']) for (const op of ['>', '2>', '<']) { seen(`${op} ${t} @`); expect(neverBypass(`${op} ${t} git -c "a b" reset --hard`), t).toBe('reset-hard') } })
-  it('모은 글에 따옴표가 남아 옆 조각을 가리지 않는다', () => {
-    const c = `>>}"<(echo a)\${x#"a}b"}\${x//a/&  #a{a b}"'"\\}}" git reset --hard`
-    const packed = readings(`> "\${x:-'"'${` "a 'b`.repeat(200)}"}" ls`, 0).zsh.at(-1)!
-    expect(packed).toContain('\n')
-    expect(packed).not.toMatch(/["'\\`(){}]/)
-    expect(neverBypass(`ksh -c '${c.replaceAll("'", "'\\''")}'`)).toBe('reset-hard')
+  it('따옴표 · 주석 · 묶음이 섞인 이름 뒤의 명령을 가리지 않는다', () => expect(neverBypass(`ksh -c ${sq(`>>}"<(echo a)\${x#"a}b"}\${x//a/&  #a{a b}"'"\\}}" git reset --hard`)}`)).toBe('reset-hard'))
+  it('앞에 히어독이나 <<< 가 있어도 ${ … } 안의 # 은 글자다', () => {
+    for (const head of ["<<< 'a b'\"$(echo \"'\")\"${x- #]\\\"\"}\":-}", "cat > a <<'E'\nx\nE\n> ${x:- #a b}"]) expect(neverBypass(`bash -c ${sq(`${head} git -c "a b" reset --hard`)}`), head).toBe('reset-hard')
+  })
+  describe('다 살피지 못한 글은 무겁게 본다', () => {
+    const N = `x"\${x#'a'\\"'"x'a}b' `, E = ` \${y-#'}"`
+    const words = (n: number, w: string) => Array.from({ length: n }, (_, i) => `${w}${i}`).join(' ')
+    const long = (c: string, n = 40) => `dash -c ${sq(`> ${N}${words(n, 'w')}${E} ${c}; echo ${words(n, 'z')}`)}`
+    it('이름 안에 낱말이 아무리 많아도 막는 명령을 놓치지 않는다', () => {
+      for (const n of [33, 100, 700]) for (const [c, why] of [['git -c "a b" reset --hard', 'reset-hard'], ['git reset 2>&1 --hard', 'reset-hard'], ['git -C my\\ dir push -f origin main', 'force-push'], ['git re"s"et --har', 'reset-hard'], ['git r${x:-e}set --hard', 'reset-hard'], ['git -c "a b" branch -D main', 'delete-main'], ['tee "workbench/a b.md"', 'workbench-write'], ['rm -r "a b" -f', 'rm-outside-temp']] as const) expect(neverBypass(long(c, n)), `${n} ${c}`).toBe(why)
+      expect(neverBypassBoxed(long('git -c "a b" reset --hard'))).toBe('reset-hard')
+      expect(neverBypassBoxed(long('rm -r "a b" -f'))).toBeUndefined()
+    })
+    it('하는 일은 외부, 파일은 쓰는 것으로 본다. 막는 명령의 낱말이 없으면 허락으로 돌릴 수 있다', () => {
+      const c = long('curl -d "a b" x.y')
+      expect(commandKind(c, o)).toBe('outside')
+      expect(writesFiles(c)).toBe(true)
+      expect(neverBypass(c)).toBeUndefined()
+    })
+    it('셸이 읽지 않는 히어독 본문은 세지 않는다', () => {
+      const body = `push reset workbench rm\n> ${N}${words(90, 'w')}${E} b\nit's`
+      for (const c of [`cat > src/a.ts <<'EOF'\n${body}\nEOF`, `mkdir -p "src" && cat > "src/a.ts" <<'EOF' && ls src\n${body}\nEOF`, `python3 - <<"EOF"\n${body}\nEOF`, `cat > src/a.ts <<-'EOF'\n${body}\n\tEOF\nls`, `git commit -m "$(cat <<'EOF'\n${body}\nEOF\n)"`]) {
+        expect(readings(c, 0).unread, c.slice(0, 40)).toBe(false)
+        expect(neverBypass(c), c.slice(0, 40)).toBeUndefined()
+      }
+      // 셸이 받는 본문과, 주석이라 히어독이 아닌 것은 센다
+      for (const c of [`sh <<'EOF'\n${body}\nEOF`, `cat <<'EOF' | sh\n${body}\nEOF`, `cat <<'EOF' |\n${body}\nEOF\nsh`, `ls # <<'EOF'\n${body}\nEOF`, `eval "$(cat <<'EOF'\n${body}\nEOF\n)"`, `echo "<<'EOF'\n"\n${body}\nEOF`]) expect(readings(c, 0).unread, c.slice(0, 40)).toBe(true)
+    })
   })
   it.each([['neverBypass', neverBypass], ['writesFiles', writesFiles], ['commandKind', (c: string) => commandKind(c, o)], ['treeGits', treeGits]] as [string, (c: string) => unknown][])('끝을 모르는 이름이 겹쳐도 오래 걸리지 않는다: %s', (_, run) => {
     let c = 'ls'
