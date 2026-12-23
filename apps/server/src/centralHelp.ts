@@ -39,7 +39,7 @@ export function helpReply(b: CentralHelped): string {
   const back = b.mine
     ? 'If the central conversation has something for you, it comes to this conversation as a message.'
     : 'The central conversation answers with a message to this conversation, opens a conversation for the work, or tells the user.'
-  const line = 'When it takes, finishes or declines the request, the app leaves one line here that you read in your next turn.'
+  const line = 'When it reads, takes, finishes or declines the request, the app leaves one line here that you read in your next turn.'
   return `${head}${when}${why}${ahead}${together}\n${back} ${line} Do not send this request again and do not wait for a reply: continue with your own work.`
 }
 

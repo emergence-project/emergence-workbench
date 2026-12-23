@@ -8,6 +8,7 @@ import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
 import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadLabel, unreadWhy, varOnlyOutside, type ChatAutoValues, type ChatKind } from '@rw/core'
 import { appTreeGit } from './agentAppTree.js'
+import { judgeLent, lentRead, writePaths, type LentCtx } from './agentLent.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { outsideRead, placer, writePlace } from './agentPlaces.js'
@@ -45,7 +46,7 @@ export const APP_MERGE = 'app_merge'
 /** 맡은 피드백의 처리 기록 (앱이 status.yaml에 적는다) */
 export const FEEDBACK_ANSWER = 'feedback_answer'
 
-export interface PolicyCtx extends ProtectedCtx {
+export interface PolicyCtx extends ProtectedCtx, LentCtx {
   rid: string
   write: ChatWrite
   mode: ChatMode
@@ -59,6 +60,7 @@ export interface PolicyCtx extends ProtectedCtx {
   sandboxed?: () => boolean
   /** 실행기가 격리를 못 띄우면 명령이 실패하게 넘겼는지 (failIfUnavailable, agentSandbox sandboxFor). sandboxed 와 함께 참일 때만 격리 안의 짧은 판정(boxedBash) */
   sandboxUp?: () => boolean
+  /** 되살릴 지우기인가 (restorableDelete, 보호 경로는 거짓). 자동 모드에서만 본다(12/20). 없으면 묻는다 */ restorable?: (cmd: string) => boolean
   /** 묻지 않고 읽는 다른 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: string[]
   /** 다른 대화가 잡은 파일이면 그 대화 이름 */
@@ -226,13 +228,12 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
     if (ctx.write === 'read') return readOnly
     if (gated) return notYet
     // 적힌 글자가 아니라 실제로 써질 자리로 본다 (할 일 103): 링크 · 대소문자 · 하위 .git
-    const at = writePlace(ctx.repo, [str(input.file_path), str(input.notebook_path), str(input.path)])
+    const at = writePlace(ctx.repo, writePaths(input))
     if (!at) {
-      const p = pathOf(input)
+      const p = pathOf(input), lent = judgeLent(ctx, writePaths(input)); if (lent) return lent
       return { kind: 'deny', reason: t(`작업 폴더 밖이거나 git 내부라 고치지 않습니다: ${p}`, `Outside the work folder or inside git's own folder: ${p}`), message: `${p} is outside this conversation's work folder (${ctx.repo}) once links are followed, or inside a .git folder. Change files only inside the work folder, and never git's own files.` }
     }
-    const rel = at.file
-    const other = at.all.map((f) => ctx.claimedBy(f)).find(Boolean)
+    const rel = at.file, other = at.all.map((f) => ctx.claimedBy(f)).find(Boolean)
     if (other) {
       return {
         kind: 'deny',
@@ -322,9 +323,9 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     const p = pathOf(input).replace(/^~(?=\/|$)/, os.homedir())
     const base = p ? path.resolve(ctx.repo, p) : ctx.repo
     // 링크를 따라간 실제 자리로 본다 (11/27 보안 검토: 프로젝트 안의 링크가 ~/.ssh 를 가리키면 묻지 않고 읽혔다)
-    const inRoots = placer([ctx.repo, ...ctx.readable])
+    const inRoots = placer([ctx.repo, ...ctx.readable]), lent = lentRead(ctx)
     const rawBase = p ? (path.isAbsolute(p) ? p : `${ctx.repo}/${p}`) : ctx.repo
-    const ok = (at: string) => inRoots(at, at === base ? rawBase : undefined)
+    const ok = (at: string) => [inRoots, lent].some((f) => f(at, at === base ? rawBase : undefined))
     // Glob의 무늬가 폴더를 벗어나면(/etc/** · ../../**) 그 자리를 본다: 별표 앞까지가 찾는 폴더다
     const pat = tool === 'Glob' ? str(input.pattern).replace(/^~(?=\/|$)/, os.homedir()) : ''
     const wild = pat.split('/').findIndex((seg) => /[*?[{]/.test(seg))
@@ -418,10 +419,9 @@ function judgeCommand(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
 /** 방금 쓴 임시 파일을 치우는 rm 을 빼고 볼지 (chat-cleanup.ts): 읽기 전용 대화에서는 빼지 않는다. 빼면 줄이 「실행」이 되어 편집 · 삭제 막기를 지나간다 (12/1 검토) */
 const fresh = (ctx: PolicyCtx) => (ctx.write === 'read' ? {} : { exists })
 function commandCore(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
-  const does = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true, ...fresh(ctx) })
-  const auto = ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode })
-  const what = clip(cmd, 80)
   const gated = ctx.mode === 'plan' && !ctx.planOk
+  const does = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true, keepEdit: ctx.write === 'read' || gated, ...fresh(ctx) }) // keepEdit: 막던 편집이 묻기로 풀리지 않게 (명세 127)
+  const auto = ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode }), what = clip(cmd, 80)
   if (ctx.mode === 'auto' && ctx.write !== 'read') return autoCore(ctx, cmd, summary)
   // 읽기 전용: 새 자리와 주고받는 git 가운데 저장소를 바꾸는 것(설정 쓰기 · 원격 정하기 · 받기)은 그 git 때문에 밖이 되어도 전처럼 막는다 (11/27 검토)
   if (ctx.write === 'read' && does === 'outside' && GIT_REPO_WRITE.test(cmd) && commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true }) === 'outside') return { kind: 'deny', reason: t('읽기만 하는 대화라 고치지 않습니다', 'This conversation is read-only'), message: 'This conversation is read-only: do not change, move or delete files. Tell the user what you would change instead.' }
@@ -493,7 +493,7 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
   const secretAsk: Verdict = { kind: 'ask', summary, key: `secret:${cmd}`, label: t(`비밀 · ${what}`, `Secret · ${what}`), once: true }
   if (secret && touchesSecret(summary)) return secretAsk
   const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true, ...fresh(ctx) })
-  if (anywhere === 'delete') return once('delete', t('삭제', 'Delete'))
+  if (anywhere === 'delete') return !secret && ctx.mode === 'auto' && ctx.restorable?.(cmd) === true ? { kind: 'allow' } : once('delete', t('삭제', 'Delete'))
   const crit = commandCritical(bare)
   if (crit) return once('outside', t(crit.ko, crit.en), crit.key)
   if (!secret && ctx.scope.kind === 'app' && FROZEN_INSTALL.test(cmd) && cmd.includes('--frozen-lockfile')) return { kind: 'allow' }

@@ -77,5 +77,16 @@ export function sortTaskList(rows: TaskListRow[], sort: TaskListSort = 'state', 
 export type TaskListFilter = 'all' | 'turn' | TaskListState | `topic:${string}`
 export const isTaskFilter = (v: string): v is TaskListFilter => v === 'all' || v === 'turn' || v.startsWith('topic:') || TASK_LIST_ORDER.some((s) => s === v)
 export const matchTask = (r: TaskListRow, f: TaskListFilter) => f === 'all' || (f === 'turn' ? r.turn === 'mine' : f.startsWith('topic:') ? r.task.topic === f.slice(6) : r.state === f)
+/** 작업 목록을 이 「보기」로 연다 (홈의 「결과 판정」, 명세 114). 이미 열린 목록도 바뀐다 */
+export const TASK_FILTER_EVENT = 'rw-tasks-filter'
+let pendingFilter: TaskListFilter | null = null
+export function chooseTaskFilter(f: TaskListFilter) {
+  pendingFilter = f
+  window.dispatchEvent(new Event(TASK_FILTER_EVENT))
+}
+/** 기다리는 「보기」. 렌더 중에는 읽기만 하고, 목록이 보인 뒤 clearTaskFilter로 지운다 */
+export const peekTaskFilter = (): TaskListFilter | null => pendingFilter
+export const clearTaskFilter = () => { pendingFilter = null }
+
 /** 작업 단위의 내 차례 수 (왼쪽 목차의 「작업」 배지와 같은 셈) */
 export const taskTurnCount = (rows: TaskListRow[]) => rows.filter((r) => r.turn === 'mine').length

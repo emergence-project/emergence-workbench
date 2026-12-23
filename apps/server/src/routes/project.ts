@@ -1,5 +1,5 @@
 // 프로젝트 정본 · 에이전트 요약
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as C from '@rw/core/contract/research'
@@ -12,6 +12,7 @@ import { setResearchInfo } from '../projectInfo.js'
 import { researchHash } from '../mainNote.js'
 import { WorkbenchError, assertRealInside, ConflictError } from '../workbench.js'
 import { listDecisions } from '../projectFolders.js'
+import { listGuides, lockGuide, readGuide, writeGuide } from '../guideFiles.js'
 import { cardFigureRef } from '../figures.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
@@ -67,6 +68,22 @@ export function registerProject(app: FastifyInstance, ctx: RouteContext): void {
     if (req.params.rid === LIBRARY_RID) return { files: projectRules(ctx.repoPath(LIBRARY_RID)), decisions: [] }
     const wb = wbOf(req.params.rid)
     return { files: projectRules(path.dirname(wb.root)), decisions: listDecisions(wb) }
+  })
+  /** 지침 파일을 보고 고치고 잠근다 (명세 126). 고치기와 잠금은 화면의 사용자만: 에이전트는 x-rw-agent로 가려 거절한다 */
+  const guideUser = (req: FastifyRequest) => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('지침은 사용자가 화면에서 고치고 잠급니다', 'The user edits and locks guidance on the screen'))
+  }
+  app.get<{ Params: { rid: string } }>('/api/researches/:rid/guides', replies(C.GuideList), async (req): Promise<C.GuideList> => ({ files: listGuides(wbOf(req.params.rid)) }))
+  app.get<{ Params: { rid: string }; Querystring: { file?: string } }>('/api/researches/:rid/guides/doc', replies(C.GuideDoc), async (req): Promise<C.GuideDoc> => readGuide(wbOf(req.params.rid), String(req.query.file ?? '')))
+  app.put<{ Params: { rid: string } }>('/api/researches/:rid/guides/doc', replies(C.GuideDoc), async (req): Promise<C.GuideDoc> => {
+    guideUser(req)
+    const { file, body, baseHash } = parseBody(C.GuideBody, req.body)
+    return writeGuide(wbOf(req.params.rid), file, body, baseHash)
+  })
+  app.put<{ Params: { rid: string } }>('/api/researches/:rid/guides/lock', replies(C.GuideDoc), async (req): Promise<C.GuideDoc> => {
+    guideUser(req)
+    const { file, locked, baseHash } = parseBody(C.GuideLockBody, req.body)
+    return lockGuide(wbOf(req.params.rid), file, locked, baseHash)
   })
   /** 연구 공통 규칙: 모든 연구 저장소에 통하는 규칙 한 파일 (MCP rules 도구가 모아 준다). 없으면 null */
   app.get('/api/rules/common', replies(CC.CommonRules), async (): Promise<CC.CommonRules> => ({ rules: commonRules(registry.configDir) }))

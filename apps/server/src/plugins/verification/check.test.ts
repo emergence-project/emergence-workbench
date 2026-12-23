@@ -4,7 +4,7 @@ import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { LeanReport } from '@rw/core/contract/verification'
 import { makeRepo, tmp, useSampleApp } from '../../testkit.js'
-import { approveCheck, checkStatus, LEAN_RESULT, leanByLabel, revokeCheck, runCheck, settle, stopCheck, type CheckAt } from './check.js'
+import { approveCheck, checkStatus, LEAN_RESULT, leanByLabel, lendEdit, lentPlaces, revokeCheck, runCheck, settle, stopCheck, type CheckAt } from './check.js'
 import { copyForRun, readCheck } from './checkConfig.js'
 import { makeCheckFolder } from './checkSetup.js'
 import { boxBlocked, macBox, type Box } from './checkBox.js'
@@ -181,6 +181,44 @@ describe('저장소에서 바로 돌리지 않는다', () => {
     approve(); await run()
     expect(status().last!.error).toBeTruthy()
     expect(fs.readdirSync(outside)).toEqual([])
+  })
+})
+
+describe('수정 권한', () => {
+  it('기본은 꺼짐. 켜면 그때 보인 폴더만 빌려주고, 설정 파일이 폴더를 바꿔도 넓어지지 않는다', () => {
+    expect(status().edit).toEqual({ on: false, dirs: ['lean', 'tools'] })
+    expect(lentPlaces(at.configDir, [at])).toEqual([])
+    lendEdit(at, status().print)
+    const lent = [{ rid: at.rid, repo: at.repo, dirs: ['lean', 'tools'], files: ['workbench/verification.yaml'] }]
+    expect(status().edit).toEqual({ on: true, dirs: ['lean', 'tools'] })
+    expect(lentPlaces(at.configDir, [at])).toEqual(lent)
+    put('notes/a.md', 'x')
+    put('workbench/verification.yaml', 'check: [sh, tools/check.sh]\ntools: [tools, notes]\nlean: lean\n')
+    expect(lentPlaces(at.configDir, [at])).toEqual(lent)
+    lendEdit(at, undefined)
+    expect(lentPlaces(at.configDir, [at])).toEqual([])
+  })
+  it('보는 동안 바뀌었거나 노트가 든 폴더면 켜지 않는다', () => {
+    expect(() => lendEdit(at, 'old')).toThrow()
+    put('workbench/tools/x.sh', 'x')
+    put('workbench/verification.yaml', 'check: [sh, tools/check.sh]\ntools: [tools, workbench/tools]\nlean: lean\n')
+    expect(() => lendEdit(at, status().print)).toThrow(/workbench/)
+    expect(lentPlaces(at.configDir, [at])).toEqual([])
+  })
+  it('같은 이름으로 다른 저장소를 등록하면 열리지 않는다', () => {
+    lendEdit(at, status().print)
+    const other = { ...at, repo: makeRepo(`check-other-${n}`) }
+    expect(lentPlaces(at.configDir, [other])).toEqual([])
+    expect(checkStatus(other, undefined).edit?.on).not.toBe(true)
+  })
+  it('점으로 시작하는 폴더는 빌려주지 않는다', () => {
+    put('.claude/x.sh', 'x')
+    put('workbench/verification.yaml', 'check: [sh, tools/check.sh]\ntools: [tools, .claude]\nlean: lean\n')
+    expect(() => lendEdit(at, status().print)).toThrow()
+  })
+  it('켜도 검사 명령의 허락은 따로다', () => {
+    lendEdit(at, status().print)
+    expect(status().approval).toBe('none')
   })
 })
 

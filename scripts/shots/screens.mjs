@@ -60,6 +60,9 @@ export const DEFAULT_SCREENS = [
   ['repos', '#/repos', '저장소 줄'],
   // 규칙 쪽 (옛 AGENTS.md 쪽): 저장소의 AGENTS.md, STATUS.md의 규칙 절, workbench/decisions/
   ['info-agents', '#/r/{rid}/agents', '결정'],
+  // 지침 파일 탭 (명세 126): 규칙 아래 파일 줄 · 잠그기 · 연필, 연필을 누른 원문
+  ['guide-file', '#/r/{rid}/f/workbench%2Frules%2Fwriting-style.md', '지침 잠금'],
+  ['guide-file-edit', '#/r/{rid}/f/workbench%2Frules%2Fwriting-style.md', '지침 원문', '[data-ui="지침 고치기"]'],
   // 저장소 쪽 (10/28: 저장소와 파일을 합침, 나무는 왼쪽 사이드바 목차 탭). info-repo는 「자세히」를 펼친 모습
   ['info-repo', '#/r/{rid}/repo', '저장소 정보', '[data-ui="저장소 상태 줄"] > .btn'],
   ['info-files', '#/r/{rid}/files', '파일 나무'],
@@ -202,6 +205,10 @@ export const DEFAULT_SCREENS = [
   ['agent-ask-dock', '#/agent/{done}', '답할 카드'],
   // 무거운 허락 카드 (12/9 할 일 31): 되돌릴 수 없는 일(노트 지우기)은 「사용자는 <대상>을 허용합니다」를 쳐서 허락한다. 위에는 친 문장이 남은 답한 카드(강제 올리기) (shots.mjs)
   ['agent-ask-heavy', '#/agent/{done}', '답할 카드'],
+  // 확정 카드 (12/23 명세 95): 비공개 저장소(설명 없는 커밋 하나) · 공개 저장소(문장을 쳐야 켜짐) · 답한 뒤의 줄 (shots.mjs)
+  ['agent-confirm-card', '#/agent/{done}', '확정할 것'],
+  ['agent-confirm-public', '#/agent/{done}', '확정할 것'],
+  ['agent-confirm-done', '#/agent/{done}', '확정 카드'],
   // 새 대화의 프로젝트 고르기 (11/8 14:16 제안): 입력란 아래 알약 버튼의 메뉴(찾기 · 여럿 고르는 프로젝트 목록 · 고칠 곳 안내, 11/19)
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],
   // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 순서 (자동 · 묻기 · 편집 자동 · 계획, 그다음 읽기 전용. 이름은 12/1 「단계 하나를 고르게」로 바꿈)
@@ -239,7 +246,7 @@ export const DEFAULT_SCREENS = [
   ['agent-panel-review', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="대화 헤더"] [data-ui="검토 버튼"]']],
   ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],
   // 중앙 대화 (11/16 "중앙 에이전트"): 처음 말하는 화면, 그리고 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연 중앙 (shots.mjs, {central})
-  // 에이전트 › 작업물 (12/8, 12/2 시안 F 안 A): 대화 목록 중앙 아래 「작업물 · 기다림 n」 줄과 받은편지함(모든 프로젝트의 기다림 카드 · 곳마다 관리). 둘째는 카드를 골라 오른쪽 정보 칸(곳 · 판)을 연 모습
+  // 에이전트 › 작업물 (12/8, 12/2 시안 F 안 A): 대화 목록 중앙 아래 「작업물 · 기다림 n」 줄과 받은편지함(모든 프로젝트의 기다림 카드를 프로젝트 → 건넨 대화로 묶음, 12/20 시안 A2). 둘째는 카드를 골라 오른쪽 정보 칸(곳 · 판)을 연 모습
   ['agent-outputs', '#/agent/outputs', '[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"]'],
   ['agent-outputs-info', '#/agent/outputs', '작업물 판', '[data-ui="작업물 받은편지함"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(1)'],
   ['agent-central-start', '#/agent/central', '중앙 시작'],
@@ -469,6 +476,9 @@ export const DEFAULT_SCREENS = [
   ['materials', '#/r/{rid}/notes', '논문 라이브러리로', '재료'],
   // 맡긴 일 보고서의 정보 칸 (11/30 「화면 결정 모음」 8c): 오른쪽 레일의 정보 버튼으로 연 기본정보(종류 · 파일 · 고친 때)와 보고서 절(프로젝트 · 주제 · 맡긴 날 · 결과), 다크.
   // 작업물 (12/2 「작업물 · Outputs」): 정사각 카드 격자(기다림 먼저) · 접힌 보관 · 정리해도 될 것, 보고서를 고른 정보 칸(판 · 근거), 고르기 줄, 삭제 확인 창. 파일은 fixtures/sandbox-extra/workbench/outputs 고른 작업물이 오른쪽 칸을 열어 두므로 배치를 비우는 dark-topic 앞에 둔다
+  // 프로젝트의 에이전트 화면과 그 대화 목록 (명세 114)
+  ['project-agent', '#/r/{rid}/agent', '최근 작업 줄'],
+  ['project-agent-chats', '#/r/{rid}/agent/chats', '[data-ui="프로젝트 대화 목록"] [data-ui="대화 줄"]'],
   ['outputs', '#/r/{rid}/outputs', '작업물 카드'],
   ['outputs-info', '#/r/{rid}/outputs', '작업물 판', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)'],
   ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(4)', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)']],
@@ -505,14 +515,12 @@ export const DEFAULT_SCREENS = [
   ['info-changes', '#/r/{rid}/changes', '변경사항 표'],
   // 노트 정보의 「고친 때」 (11/30 8e): 앞 화면에서 예제가 git이 되어 마지막 커밋의 날짜 · 고친 이가 보인다
   ['note-info-changed', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 정보"] [data-ui="고친 때"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
-  // 흐름: 질문 › 주장 › 시도 (11/11, 점의 뜻은 11/13): 목록(진행 · 쓰는 중 · 접힌 제안), 흐름 하나(흐름 열기 · 폐기 사유 · 주장과 그 아래 시도, 성립한 시도와 판정 대기 시도를 펼친 모습), 방향 보고와 결정, 흐름 수정 창. 흐름 파일은 fixtures/sandbox-extra/workbench/problems
+  // 흐름: 질문 › 주장 › 시도 (11/11, 점의 뜻은 11/13): 목록(진행 · 쓰는 중 · 접힌 제안), 흐름 하나(흐름 열기 · 폐기 사유 · 주장과 그 아래 시도, 성립한 시도와 판정 대기 시도를 펼친 모습), 방향 보고. 읽기만 한다(명세 113). 흐름 파일은 fixtures/sandbox-extra/workbench/problems
   // 차트 보기 (11/12, 11/13 "점 = 주장, 시도는 근거". 고르지 않았을 때의 보기): 줄마다 흐름 하나, 질문 ◇에서 주장 ○가 왼쪽에서 오른쪽으로 갈라지고 점 위 작은 점이 시도다. 흐름 하나에서는 점 2를 눌러 그 주장과 근거를 차트 아래에 편 모습
   ['problems-chart', '#/r/{rid}/problems', '흐름 차트'],
   ['problem-chart', '#/r/{rid}/problems/kempe-degree-five', '점 미리보기', '[data-ui="점"][data-ui-item^="2 "]'],
   // 주장 화면: 미리보기의 「열기」가 여는 화면. 경로 차트(질문 ─ 1 ─ 2)와 주장의 근거(시도 D · E). 판정 대기 시도 E를 펼친 모습
   ['problem-claim', '#/r/{rid}/problems/kempe-degree-five/e', '시도 단계'],
-  // 「＋ 한 일」 창 (11/14, 근거 칸과 한 날 기본값 11/20)
-  ['problem-record', '#/r/{rid}/problems/kempe-degree-five/2', '한 일 창', '[data-ui="한 일 추가"]'],
   // 아래는 목록 보기 (주소에 view=list)
   ['problems', '#/r/{rid}/problems?view=list', '흐름 줄'],
   // 예외 기록 (11/11 "해 보면서 판단"): 목록 아래 접힌 줄을 펼친 모습. 앱이 거절하며 적은 줄과 에이전트가 적은 줄. 파일은 fixtures/sandbox-extra/workbench/problems/_exceptions
@@ -520,12 +528,7 @@ export const DEFAULT_SCREENS = [
   // 성립한 시도 B를 펼친 모습: 단계 띠(제안 · 작업 · 판정)와 판정 내용(근거 · 교차 검증), 판정 후 변경
   ['problem-judged', '#/r/{rid}/problems/kempe-degree-five?view=list', '주장 목록', '[data-ui="시도"][data-ui-item^="B "] .pb-node-main'],
   ['problem', '#/r/{rid}/problems/kempe-degree-five?view=list', '주장 목록', '[data-ui="시도"][data-ui-item^="E "] .pb-node-main'],
-  // 판정 창 (11/11 실행 · 검사): 검사 명령이 있는 시도의 성립 판정, 다시 돌린 결과 고르기. 앞 화면에서 펼친 E가 그대로 남아 있어 성립만 누른다
-  ['problem-verdict', '#/r/{rid}/problems/kempe-degree-five?view=list', '검사 결과', '성립'],
   ['problem-decision', '#/r/{rid}/problems/greedy-five-colors?view=list', '방향 보고'],
-  // 종료 창 (11/11): 답을 고르면 그 답이 기대는 성립한 주장이 줄마다 나오고, 줄마다 승인 · 수정 · 기각. 결정을 기다리는 흐름이라 방향 보고의 「종료」로 연다
-  ['problem-close', '#/r/{rid}/problems/greedy-five-colors?view=list', '근거 주장', ['종료', '[data-ui="흐름의 답 고르기"] button:text-matches("^(아니오|No)$")']],
-  ['problem-edit', '#/r/{rid}/problems/torus-seven-colors?view=list', '흐름 창', '흐름 수정'],
   // 작업 목록의 상태들 (명세 108 C10): 형식 2 · 옛 형식 · 읽기 전용이 섞인 카드, 「끝남 · 닫음」을 펼친 표, 보기: 내 차례. 작업은 이때만 넣는다 (task-list.mjs)
   ['task-list-states', '#/r/{rid}/tasks', '작업 카드'],
   ['task-list-table', '#/r/{rid}/tasks', '작업 줄', ['[data-ui="작업 목록 머리"] .segmented button:first-child', '[data-ui="끝난 작업"] summary']],

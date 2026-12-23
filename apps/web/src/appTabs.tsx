@@ -6,12 +6,14 @@ import { ProjectConceptTab } from './ProjectConceptTab'
 import { projectColor } from './format'
 import { WorkPage } from './LogPage'
 import { TaskListPage } from './TaskListPage'
+import { ProjectAgentPage } from './ProjectAgentPage'
+import { ProjectChatsPage } from './AgentChatsPage'
 import { ManuscriptPdfTab, PartTab } from './Manuscript'
 import { AgentEditsPage, Lazy, MapPage, TaskReport } from './lazyPages'
 import { NotesPage } from './NotesPage'
 import { StatementTab } from './StatementTab'
 import { DocTab } from './Materials'
-import { RepoFileTab } from './RepoFileTab'
+import { FileTab } from './GuideFile'
 import { LibraryNote } from './Library'
 import { OutputsPage } from './OutputsPage'
 import { OutputTab } from './OutputTab'
@@ -59,7 +61,7 @@ export function renderAppTab(t: Tab, context: TabRenderContext | undefined, { ri
   if (!rid || !summary || !rapi) return null
   switch (t.k) {
     case 'doc': return <DocTab rid={rid} name={t.name} rapi={rapi} />
-    case 'file': return <RepoFileTab key={`${rid}/${t.path}`} rid={rid} path={t.path} />
+    case 'file': return <FileTab key={`${rid}/${t.path}`} rid={rid} path={t.path} />
     case 'part': return <PartTab key={`${rid}/${t.file}`} rid={rid} file={t.file} info={msOfFile(t.file)} rapi={rapi} summary={summary} bus={bus} onSaved={flash} library={library} onLibraryChanged={libraryChanged}
       row={notes.find((n) => n.file === t.file) ?? null} tocOwner={context?.focused ? tabKey(t) : null} onChanged={() => { changed(); notesChanged() }}
       onShowPdf={() => setLayout((l) => showBeside(l, manuscriptPdfTab(msOfFile(t.file)?.key ?? ''), tabKey(t)))} />
@@ -68,6 +70,8 @@ export function renderAppTab(t: Tab, context: TabRenderContext | undefined, { ri
     case 'mspdf': return <ManuscriptPdfTab key={msKeyOfTab(t)} rid={rid} info={manuscripts.find((m) => m.key === msKeyOfTab(t)) ?? null} rapi={rapi} onSaved={flash} version={version}
       active={context?.active ?? false} pairedEditor={hasVisibleManuscriptEditor(context?.visibleTabs ?? [], msKeyOfTab(t), (file) => msOfFile(file)?.key)} />
     // 기록의 두 하위 줄 (명세 108). 옛 작업 탭(todo) · 작업 일지(log) 주소는 메모 화면을 연다
+    case 'agent-home': return <ProjectAgentPage key={rid} rid={rid} onFoldRight={() => setLayout((l) => (l.ctx ? { ...l, ctx: false } : l))} />
+    case 'agent-chats': return <ProjectChatsPage key={rid} rid={rid} />
     case 'tasks': return <TaskListPage key={rid} rid={rid} topics={topics} onSaved={flash} />
     case 'todo': case 'records': case 'log': return <WorkPage key="records" rid={rid} summary={summary} firstPartOf={firstPartOfRecord} onOpenPdf={openRecordPdf} />
     case 'map': return <Lazy><MapPage key={rid} rid={rid} summary={summary} notes={notes} /></Lazy>

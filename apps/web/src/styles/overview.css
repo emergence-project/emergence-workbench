@@ -69,6 +69,9 @@ button.t:hover { text-decoration: underline; }
 .now .sec-head { display: flex; align-items: baseline; gap: var(--sp-3); }
 .now-all { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .now { position: relative; }
+/* 결과 판정: 두 줄짜리 작업 셋이 2줄 높이(208px)에 들어가게 아래 여백과 머리 여백을 줄인다 (명세 114) */
+.now[data-ui="결과 판정 패널"] { padding-bottom: var(--sp-1); }
+.now[data-ui="결과 판정 패널"] .sec-head { margin-bottom: var(--sp-1); }
 /* 필터: 하나만 고르는 한 줄 선택 칸 (10/18 시안 3절). 사용자 차례 칸은 이름 옆 주황 알약 */
 .now-filters { margin: var(--sp-1) 0; padding: 1px; }
 .now-filters > button { padding: 0 var(--sp-1); gap: var(--sp-1); }
@@ -76,9 +79,9 @@ button.t:hover { text-decoration: underline; }
 /* 묶음이 넷 이상이면 고르기 상자 + 사용자 차례 수 하나 (11/29) */
 .now-pick { display: flex; align-items: center; gap: var(--sp-2); padding: 0; }
 .now-pick .mini-select { max-width: none; }
-/* 줄 앞 칸은 멈춤 줄(상태 점)이 있을 때만 */
-.now-list:not(.marked) .now-row { grid-template-columns: minmax(0, 1fr) auto; }
-.now-list:not(.marked) .now-mark { display: none; }
+/* 줄 앞 칸은 상태 점이나 완료 칸이 있는 줄이 보일 때만. 줄을 보고 저절로 맞춘다 (명세 114) */
+.now-list:not(:has(> .now-row > :is(.g, .now-done))) .now-row { grid-template-columns: minmax(0, 1fr) auto; }
+.now-list:not(:has(> .now-row > :is(.g, .now-done))) .now-mark { display: none; }
 /* 표처럼: 줄 사이 옅은 선, 묶음 태그는 오른쪽 끝 같은 폭 (10/15 사용자) */
 .now-list .now-row { border-radius: 0; }
 .now-list .now-row + .now-row { border-top: 1px solid var(--line); }
@@ -124,7 +127,7 @@ input.now-done { margin: 0; width: 13px; height: 13px; align-self: center; justi
 .wg-body > .now { container: now / inline-size; }
 @container now (max-width: 260px) {
   .now-row { grid-template-columns: 14px minmax(0, 1fr); row-gap: 2px; }
-  .now-list:not(.marked) .now-row { grid-template-columns: minmax(0, 1fr); }
+  .now-list:not(:has(> .now-row > :is(.g, .now-done))) .now-row { grid-template-columns: minmax(0, 1fr); }
   .now-row .now-end { grid-column: -2 / -1; align-self: start; justify-self: start; }
   .now-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 }

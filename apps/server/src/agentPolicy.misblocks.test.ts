@@ -31,4 +31,16 @@ describe('임시 폴더 안의 workbench/ (실제 링크)', () => {
     expect(judge(boxed, 'Bash', { command: `mkdir -p ${dir}/out/workbench/tasks` })).toMatchObject({ kind: 'deny', reason: expect.stringContaining('workbench/') })
     expect(judge(boxed, 'Bash', { command: `mkdir -p ${dir}/out/plain/tasks` }).kind).toBe('allow')
   })
+  it('$TMPDIR 로 적은 줄은 전처럼 막고, 실제 경로로 적으라고 알린다. 다른 막힘에는 그 말이 없다', () => {
+    const hint = 'with that literal path instead of $TMPDIR'
+    const deny = (command: string) => {
+      const v = judge(boxed, 'Bash', { command })
+      expect(v.kind, command).toBe('deny')
+      return v.kind === 'deny' ? v.message : ''
+    }
+    for (const c of ['mkdir -p $TMPDIR/fmt/workbench/tasks', 'cp a.md "${TMPDIR}/fmt/workbench/a.md"', 'git show main:workbench/research.yaml > $TMPDIR/fmt/workbench/research.yaml']) expect(deny(c), c).toContain(hint)
+    // 실제 경로로 바꿔도 막힐 줄에는 붙이지 않는다: 저장소에 쓰는 줄, 임시 사본을 빼지 않는 프로그램 (독립 검토)
+    for (const c of ['cp $TMPDIR/fmt/a.md workbench/tasks/a.md', "sed -i '' s/a/b/ $TMPDIR/fmt/workbench/a.md", 'git -C $TMPDIR/fmt checkout -- workbench/a.md']) expect(deny(c), c).not.toContain(hint)
+    for (const c of ['cp a.md workbench/tasks/a.md', 'mkdir -p /w/wt/workbench/tasks','mkdir -p $TMPDIRX/workbench/tasks', 'git push --force origin x > $TMPDIR/log']) expect(deny(c), c).not.toContain(hint)
+  })
 })

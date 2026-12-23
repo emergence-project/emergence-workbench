@@ -4,7 +4,7 @@ import type { ClaimLinkStates, ClaimNotes, NotePut, NoteSections, PutAgainBody, 
 import { enc, json, req, send } from './http'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/tasks.ts). 타입만 가져와 번들에 zod가 들어가지 않는다
-import type { AnswerBody, ClaimKept, CloseBody, HandOverBody, JudgeBody, KeepClaimBody, NewTaskBody, NextBody, RunCheckBody, ReviewStart, RunCheckStarted, TaskCreated, TaskMarks, TaskNextDone, TaskOne, TaskRuns, TaskScan, VerdictBody, VerdictReply } from '@rw/core/contract/tasks'
+import type { AnswerBody, ClaimKept, CloseBody, HandOverBody, JudgeBody, KeepClaimBody, NewTaskBody, NextBody, RunCheckBody, ConvertStart, ReviewStart, RunCheckStarted, TaskCreated, TaskMarks, TaskNextDone, TaskOne, TaskRuns, TaskScan, VerdictBody, VerdictReply } from '@rw/core/contract/tasks'
 export type { Task, TaskAnswer, TaskAsk, TaskDiagnostic, TaskIssue, TaskJudgment, TaskNext, TaskScan, TaskState, Verdict } from '@rw/core/contract/tasks'
 export type NewTask = NewTaskBody
 
@@ -42,6 +42,8 @@ export function tasksApi(rid: string) {
     checkRun: (id: string, run: string, body: RunCheckBody) => req(`${one(id)}/runs/${enc(run)}/check`, send('POST', body)).then((r) => json<RunCheckStarted>(r)),
     /** 증명 검토를 새 대화에 맡긴다 (명세 110) */
     review: (id: string, body: ReviewStart) => req(`${one(id)}/review`, send('POST', body)).then((r) => json<RunCheckStarted>(r)),
+    /** 옛 형식 작업 옮기기를 새 대화 하나에 맡긴다 (명세 113) */
+    convert: (body: ConvertStart) => req(`/api/researches/${enc(rid)}/task-converts`, send('POST', body)).then((r) => json<RunCheckStarted>(r)),
     /** 새 대화에 맡기기 (명세 108 C6) */
     handOver: (id: string, body: HandOverBody) => req(`${one(id)}/hand-over`, send('POST', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
     /** 주장으로 남기기 (C7): 대화의 답에서 고른 문장을 그 대화의 작업에 */

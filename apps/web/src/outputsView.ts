@@ -70,7 +70,7 @@ export function usePickedOutput(rid: string): string | null {
 
 /** 고른 작업물 (프로젝트와 함께): 에이전트 › 작업물처럼 여러 프로젝트의 카드가 한 화면에 있을 때 */
 export function usePickedAny(): { rid: string; id: string } | null {
-  return useSyncExternalStore(subscribe, () => picked)
+  return useSyncExternalStore(subscribe, () => picked, () => picked)
 }
 
 /**

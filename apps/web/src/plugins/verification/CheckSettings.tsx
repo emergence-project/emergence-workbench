@@ -11,6 +11,7 @@ import { Dialog } from '../../parts/Dialog'
 import { Empty } from '../../parts/Empty'
 import { SetRow } from '../../parts/SetRow'
 import { StatusDot } from '../../parts/StatusDot'
+import { Switch } from '../../parts/SetRow'
 import { qk } from '../../queries'
 import { href } from '../../router'
 import { PairPick } from './PairPick'
@@ -89,6 +90,11 @@ export function CheckSettings({ rid, s, busy, act }: { rid: string; s: CheckStat
       </SetRow>
       {s.pair && <SetRow ui="라이브러리 코드와 버전 견주기" name={t('라이브러리 코드와 버전', 'Versions against the library code')} desc={pairText(s.pair)} />}
       {s.library && <LibraryRow s={s} library={s.library} busy={busy} act={act} />}
+      {s.edit && <SetRow ui="수정 권한" name={t('수정 권한', 'Editing')} desc={<>
+        {s.edit.on ? t('앱 수정 대화가 고칠 수 있습니다: ', 'App conversations may edit: ') : t('켜면 앱 수정 대화가 고칠 수 있습니다: ', 'When on, app conversations may edit: ')}
+        <code>{['workbench/verification.yaml', ...s.edit.dirs].join(', ')}</code></>}>
+        <Switch on={s.edit.on} disabled={busy || (!s.edit.on && !s.print)} label={t('수정 권한', 'Editing')} ui="수정 권한 스위치" onChange={(on) => act(on ? 'lend' : 'unlend', on ? s.print : undefined)} />
+      </SetRow>}
     </div>
     <p className="muted">{t('허락하면 이 명령이 이 컴퓨터에서 돕니다. 인터넷은 막고, 빌드 결과와 임시 파일만 쓸 수 있습니다. 명령이나 아래 파일이 바뀌면 다시 묻습니다.', 'Once approved, this command runs on this computer without internet access, writing only build output and temporary files. If the command or a file below changes, you are asked again.')}</p>
     <details open={s.approval !== 'ok'} data-ui="검사 명령의 파일"><summary>{t(`허락에 드는 파일 ${files.length}개`, `Files covered by the approval: ${files.length}`)}</summary>

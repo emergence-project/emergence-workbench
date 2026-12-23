@@ -15,7 +15,7 @@ import type { ServerPlugin } from '../index.js'
 import { labelBlock } from '../../noteBlocks.js'
 import { setArchived } from './archive.js'
 import { approvedTexts } from './approved.js'
-import { approveCheck, checkStatus, fetchLibrary, removeLibrary, revokeCheck, runCheck, stopCheck, type CheckAt } from './check.js'
+import { approveCheck, checkStatus, fetchLibrary, lendEdit, lentPlaces, removeLibrary, revokeCheck, runCheck, stopCheck, type CheckAt } from './check.js'
 import { makeCheckFolder } from './checkSetup.js'
 import { verificationList } from './list.js'
 import { mathlibRoot, searchMathlib } from './mathlib.js'
@@ -28,6 +28,7 @@ import { CHECK_INSTRUCTIONS, registerCheckTools } from './mcp.js'
 export const verificationPlugin: ServerPlugin = {
   manifest: VERIFICATION_MANIFEST,
   mcp: { instructions: CHECK_INSTRUCTIONS, register: registerCheckTools },
+  lends: lentPlaces,
   routes: (app, ctx) => {
     const { registry, taskWbOf: wbOf } = ctx, place = () => ({ lib: registry.libraryPath, wbOf, recordsRoot: ctx.recordsRoot })
     const at = (rid: string): CheckAt => ({ rid, repo: ctx.wbOf(rid).repo, configDir: registry.configDir })
@@ -39,7 +40,7 @@ export const verificationPlugin: ServerPlugin = {
       return { ...checkStatus(where), ...(versions && { pair: versions }) }
     }
     /** 허락과 검증 코드 폴더 만들기는 사용자만 한다 */
-    const userOnly = (req: FastifyRequest) => { if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('검사 명령의 허락은 사용자만 합니다', 'Only the user approves the check command')) }
+    const userOnly = (req: FastifyRequest) => { if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('검사 설정은 사용자만 바꿉니다', 'Only the user changes the check settings')) }
     /** 오래 걸리는 일: 시작할 수 없는 까닭은 바로 답하고, 끝은 화면과 에이전트가 상태를 다시 읽어 안다 */
     const started = async (where: CheckAt, go: (where: CheckAt, on: () => boolean) => Promise<void>) => {
       const run = go(where, () => pluginInstalled(VERIFICATION_MANIFEST, ctx.registry.plugins))
@@ -52,6 +53,8 @@ export const verificationPlugin: ServerPlugin = {
     app.post<{ Params: { rid: string } }>(`${check}/folder`, replies(CheckStatus), async (req) => { userOnly(req); makeCheckFolder(at(req.params.rid).repo); return status(at(req.params.rid)) })
     app.post<{ Params: { rid: string } }>(`${check}/approve`, replies(CheckStatus), async (req) => { userOnly(req); approveCheck(at(req.params.rid), parseBody(CheckApproveBody, req.body).print); return status(at(req.params.rid)) })
     app.post<{ Params: { rid: string } }>(`${check}/revoke`, replies(CheckStatus), async (req) => { userOnly(req); stopCheck(req.params.rid); revokeCheck(at(req.params.rid)); return status(at(req.params.rid)) })
+    app.post<{ Params: { rid: string } }>(`${check}/lend`, replies(CheckStatus), async (req) => { userOnly(req); lendEdit(at(req.params.rid), parseBody(CheckApproveBody, req.body).print); return status(at(req.params.rid)) })
+    app.post<{ Params: { rid: string } }>(`${check}/unlend`, replies(CheckStatus), async (req) => { userOnly(req); lendEdit(at(req.params.rid), undefined); return status(at(req.params.rid)) })
     // 받는 데 오래 걸리고 자리를 많이 쓴다: 사용자가 크기를 보고 누른 때만
     app.post<{ Params: { rid: string } }>(`${check}/library`, replies(CheckStatus), async (req) => { userOnly(req); return started(at(req.params.rid), (w, on) => fetchLibrary(w, { on })) })
     app.post<{ Params: { rid: string } }>(`${check}/library-remove`, replies(CheckStatus), async (req) => { userOnly(req); await removeLibrary(at(req.params.rid)); return status(at(req.params.rid)) })

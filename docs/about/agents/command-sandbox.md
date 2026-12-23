@@ -53,7 +53,7 @@ code:
   - 다시 볼 때: 하루 써 본 뒤 기본으로 켤지 정할 때.
   - 출처: `.agents/specs/58-app-chat-sandbox.md`.
 - **임시 폴더에 만든 사본의 `workbench/` 쓰기는 막지 않고, 앱 고치기 대화의 읽기 카드는 「이 대화의 작업 폴더 밖 읽기」라고 말한다.** (2026-12-23)
-  - 까닭: 에이전트가 작업 파일의 사본으로 형식 검사를 돌리지 못했고, 카드가 등록한 프로젝트를 읽을 때도 「등록한 폴더 밖」이라고 말했습니다.
+  - 까닭: 에이전트가 작업 파일의 사본으로 형식 검사를 돌리지 못했고, 카드가 등록한 프로젝트를 읽을 때도 「등록한 폴더 밖」이라고 말했습니다. `$TMPDIR`로 적은 경로는 판정이 그 값을 몰라 그대로 막고, 막힘 안내가 임시 폴더의 사본이면 실제 경로로 적으라고 에이전트에게 알립니다.
   - 다시 볼 때: 임시 폴더의 사본을 거쳐 연구 저장소가 바뀐 일이 생기면.
   - 출처: 사용자 「명세 125 승인」, 명세 125
 
@@ -98,6 +98,6 @@ code:
   - Revisit when: deciding whether to turn it on by default, after a day of use.
   - Source: `.agents/specs/58-app-chat-sandbox.md`.
 - **Writing the `workbench/` of a copy inside a temp folder is not refused, and the read card of an app-fixing conversation says "Read outside this conversation's work folder".** (2026-12-23)
-  - Why: agents could not run the format check on a copy of a task file, and the card said "outside registered folders" even when reading a registered project.
+  - Why: agents could not run the format check on a copy of a task file, and the card said "outside registered folders" even when reading a registered project. A path written with `$TMPDIR` is still refused because the verdict does not know its value; the refusal tells the agent to write the literal path when the target is a copy in the temp folder.
   - Revisit when: a research repository is changed through a copy in a temp folder.
   - Source: user "approve spec 125", spec 125
