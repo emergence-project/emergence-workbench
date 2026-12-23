@@ -7,6 +7,7 @@ import { useConceptRender } from './conceptRender'
 import { sectionOf } from './conceptSection'
 import { openCite } from './noteScreen'
 import type { RenderOptions } from './ObsidianMarkdown'
+import { looksLikeRepoPath } from './repoPaths'
 import { go } from './router'
 
 /** 기호 모음(공유 기호 파일) + 이 노트에서 처음 나온 순서의 인용 번호 + bib의 제목 (프로젝트 bib, 없으면 공유 라이브러리) */
@@ -26,6 +27,19 @@ export function useNoteRender(text: string, rapi: ResearchApi, rid?: string): Re
       citeTitle: (k: string) => { const e = byKey.get(k); return e ? [e.author?.split(/\s+and\s+/)[0], e.year, e.title].filter(Boolean).join(' · ') : k },
     }
   }, [base, keys, bib])
+}
+
+/**
+ * 작업 문서의 [이름](저장소/경로.md): 입력란의 @로 넣은 노트 · 파일 링크를 파일 탭으로 연다. 그대로 두면 브라우저가 앱 주소 밑의 없는 쪽을 연다.
+ * 노트 본문에는 쓰지 않는다: 노트의 경로는 그 노트의 폴더에서 센다
+ */
+export function followPath(rid: string, e: React.MouseEvent): boolean {
+  let to = (e.target instanceof Element ? e.target.closest('a[href]')?.getAttribute('href') : null) ?? ''
+  try { to = decodeURI(to) } catch { /* 풀 수 없는 주소는 적힌 그대로 본다 */ }
+  if (to.startsWith('#') || !looksLikeRepoPath(to)) return false
+  e.preventDefault()
+  go({ page: 'file', rid, path: to.replace(/^\.\//, '') })
+  return true
 }
 
 /** [[링크]]를 누르면 그 개념노트를 이 프로젝트 작업 화면에서 연다 */
