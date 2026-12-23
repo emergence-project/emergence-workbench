@@ -6,12 +6,12 @@ import { agentChatsApi, type Chat, type ChatSettings } from './api'
 import { t } from './i18n'
 import { qk } from './queries'
 
-type PermRow = { ui: string; name: string; what: string; turn?: keyof ChatAutoValues | 'edit'; asks?: boolean }
+type PermRow = { ui: string; name: string; what: string; turn?: keyof ChatAutoValues | 'edit'; asks?: boolean; writes?: boolean }
 /** 권한 표 (10/28 사용자 결정 "권한을 명령 대신 하는 일로", 시안 4절): 앱이 명령을 하는 일로 나누고, 켠 것은 묻지 않는다 */
 const PERM_ROWS: PermRow[] = [
   { ui: '읽기', name: t('읽기', 'Read'), what: t('ls · cat · grep · git log (프로젝트와 등록한 폴더 안)', 'ls · cat · grep · git log (inside the project and registered folders)'), turn: 'read' },
   { ui: '편집', name: t('편집', 'Edit'), what: t('범위 안 노트 수정 · sed -i · mv', 'Edit notes in scope · sed -i · mv'), turn: 'edit' },
-  { ui: '지우기', name: t('삭제', 'Delete'), what: t('rm · 파일 삭제 · 고친 것 버리기', 'rm · deleting files · discarding changes'), asks: true },
+  { ui: '지우기', name: t('삭제', 'Delete'), what: t('rm · 파일 삭제 · 고친 것 버리기', 'rm · deleting files · discarding changes'), asks: true, writes: true },
   { ui: '실행', name: t('실행', 'Run'), what: t('python · julia · pnpm test …', 'python · julia · pnpm test …'), turn: 'run' },
   { ui: '웹 보기', name: t('웹 보기', 'Web'), what: t('웹 검색 · 페이지 읽기 · gh 로 읽기(pr view · list …)', 'Web search · reading pages · reading with gh (pr view · list …)'), turn: 'web' },
   { ui: '외부', name: t('외부', 'Outside'), what: t('폴더 밖 · git push · gh 로 쓰기 · 설치 · 내려받기', 'Outside the folders · git push · writing with gh · installs · downloads'), asks: true },
@@ -37,7 +37,7 @@ export function PermTable({ chat, onSaved }: { chat: Chat; onSaved(m: string): v
       <div className="ac-perm-row ac-perm-head" role="row"><span role="columnheader">{t('하는 일', 'Does')}</span><span role="columnheader">{t('자동 허용', 'Auto')}</span></div>
       {PERM_ROWS.map((r) => {
         const on = r.turn === 'edit' ? (chat.mode === 'edit' || chat.mode === 'auto') && !readOnly : r.turn ? auto[r.turn] : false
-        const blocked = readOnly && (r.turn === 'edit' || r.ui === '지우기')
+        const blocked = readOnly && (r.turn === 'edit' || r.writes === true)
         return (
           <div key={r.ui} className="ac-perm-row" role="row" data-ui={`권한 ${r.ui}`}>
             <span className="ac-perm-what" role="cell"><b>{r.name}</b><span className="muted">{r.what}</span></span>
