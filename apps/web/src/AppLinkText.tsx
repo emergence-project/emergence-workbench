@@ -97,7 +97,7 @@ export function AppLinkCode({ text }: { text: string }) {
 const ROUTE_NAME: Partial<Record<Route['page'], string>> = {
   overview: t('첫 화면', 'Start'), records: t('기록', 'Records'), todo: t('기록', 'Records'), log: t('기록', 'Records'), task: t('지시', 'Instruction'),
   file: t('파일', 'File'), doc: t('자료', 'Materials'), part: t('원고', 'Manuscript'), notes: t('원고', 'Manuscript'), topic: t('주제', 'Topic'),
-  concept: t('개념노트', 'Concept note'), paper: t('문헌노트', 'Literature note'), problems: t('흐름', 'Flow'), verification: t('기계 검증', 'Machine verification'), edits: t('수정 검토', 'Edit review'),
+  concept: t('개념노트', 'Concept note'), paper: t('문헌노트', 'Literature note'), problems: t('흐름', 'Flow'), 'agent-home': t('에이전트', 'Agent'), 'agent-chats': t('대화 목록', 'Conversations'), verification: t('기계 검증', 'Machine verification'), edits: t('수정 검토', 'Edit review'),
   statement: t('진술', 'Statement'), info: t('프로젝트 정보', 'Project info'), agent: t('에이전트 대화', 'Agent conversation'), feedback: t('피드백', 'Feedback'),
   about: t('소개', 'About'), settings: t('설정', 'Settings'), review: t('수정 검토', 'Edit review'), library: t('지식', 'Knowledge'),
   shelf: t('논문', 'Papers'),
