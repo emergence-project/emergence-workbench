@@ -7,7 +7,7 @@ import { josa, t } from './i18n'
 import { go } from './router'
 import { OutputPreview, VersionWho } from './OutputPreview'
 import { askDelete, lockText, openElsewhereLabel, useOutputActions } from './outputActions'
-import { bytes, GROUP_LABEL, STATE_LABEL, STATE_TIP, useOutputs, usePickedOutput, whenLong } from './outputsView'
+import { bytes, changedText, changedTip, GROUP_LABEL, STATE_LABEL, STATE_TIP, useOutputs, usePickedOutput, whenLong } from './outputsView'
 import { EmptyBox } from './parts/Empty'
 import { TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -34,7 +34,9 @@ export function OutputDetail({ rid, o, place, inTab }: { rid: string; o: OutputR
   const used = o.uses.length > 0, noDelete = lockText(deleteLock(o.uses), 'delete'), noArchive = lockText(archiveLock(o.uses), 'archive')
   const versions = [...o.versions].reverse()
   // 공용 그림으로 가져와 쓰는 노트는 그 그림마다 묶어 「공용 그림 「이름」으로 씀」 줄 아래에 둔다 (명세 51 B)
-  const direct = o.uses.filter((u) => !u.via)
+  // 아직 보지 않은 새 판이 바꾼 노트는 맨 위에 따로 모은다 (명세 114)
+  const isChanged = (u: OutputRow['uses'][number]) => u.kind === 'note' && !u.via && !!o.changedNotes?.includes(u.ref)
+  const changed = o.uses.filter(isChanged), direct = o.uses.filter((u) => !u.via && !isChanged(u))
   const viaFigure = new Map<string, { name: string; uses: OutputRow['uses'] }>()
   for (const u of o.uses) if (u.via) {
     const g = viaFigure.get(u.via.id) ?? { name: u.via.name, uses: [] }
@@ -83,6 +85,10 @@ export function OutputDetail({ rid, o, place, inTab }: { rid: string; o: OutputR
       <p className="out-hint">{o.outsideGit ? t('10MB가 넘는 파일은 폴더에서 고쳐도 새 판으로 세지 않습니다', 'Edits to files over 10 MB are not counted as new versions') : t('「수정」이나 폴더에서 고쳐 저장하면 「나」의 새 판이 됩니다. 기다림인 파일을 고치면 확인함으로 셉니다', 'Edit it with Edit or in the folder and it becomes a new version by you. Editing a waiting file counts as checked')}</p>
       <h4>{t('사용처', 'Used in')}</h4>
       {used ? <>
+        {changed.length > 0 && <div className="out-via-group" data-ui="작업물 바뀐 노트">
+          <p className="out-via" title={changedTip()}>{t(`새 버전으로 ${changedText(changed.length)}`,`New version: ${changedText(changed.length)}`)}</p>
+          <div className="out-cite">{changed.map(useTag)}</div>
+        </div>}
         {direct.length > 0 && <div className="out-cite" data-ui="작업물 근거">{direct.map(useTag)}</div>}
         {[...viaFigure].map(([fid, g]) => <div key={fid} className="out-via-group">
           <p className="out-via" data-ui="작업물 공용 그림">{t(`공용 그림 「${g.name}」${josa(g.name, '로')} 씀`, `Used as shared figure "${g.name}"`)} · <TextButton sm data-ui="작업물 공용 그림 열기" onClick={() => showFigure(fid)}>{t('그림 열기', 'Open figure')}</TextButton></p>

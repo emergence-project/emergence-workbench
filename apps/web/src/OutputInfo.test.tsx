@@ -42,6 +42,19 @@ describe('작업물 정보 칸 › 작업 (명세 114 C8)', () => {
   })
 })
 
+describe('작업물 정보 칸 › 새 판 알림 (명세 114)', () => {
+  const html = (o: OutputRow) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><OutputDetail rid="r" o={o} /></QueryClientProvider>)
+  const a = { kind: 'note' as const, label: '노트 「가」', ref: 'a.md' }, b = { kind: 'note' as const, label: '노트 「나」', ref: 'b.md' }
+  it('새 판이 바꾼 노트를 먼저 모으고, 나머지 사용처는 그 아래에. 태그는 한 번씩만', () => {
+    const s = html({ ...row, state: 'waiting', stored: 'waiting', uses: [a, b], changedNotes: ['b.md'] })
+    expect(s).toContain('새 버전으로 노트 1개도 바뀜')
+    expect(s.indexOf('노트 「나」')).toBeLessThan(s.indexOf('노트 「가」'))
+    expect(s.split('노트 「나」')).toHaveLength(2)
+    expect(s).toContain('확인함으로 표시')
+  })
+  it('바뀐 노트가 없으면 보이지 않는다', () => expect(html({ ...row, uses: [a, b] })).not.toContain('바뀜'))
+})
+
 describe('작업물 정보 칸 › 수정 (명세 92)', () => {
   const html = (o: OutputRow) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><OutputDetail rid="r" o={o} /></QueryClientProvider>)
   it('글 형식(md · txt · tex · tikz · svg · csv)이고 git 안 · 파일이 있으면 「수정」 단추를 둔다', () => {

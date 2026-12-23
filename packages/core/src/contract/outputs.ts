@@ -71,6 +71,8 @@ export const OutputRow = z.object({
   /** 판 (오래된 것부터) */
   versions: z.array(OutputVersion),
   uses: z.array(OutputUse),
+  /** 아직 보지 않은 새 판이 바꾼 노트 (본문 파일, 지금도 쓰는 것만). 있으면 상태는 쓰임이 아니라 기다림 (명세 114) */
+  changedNotes: z.array(z.string()).optional(),
   created: z.string(),
   /** 마지막 판의 시각 */
   updated: z.string(),

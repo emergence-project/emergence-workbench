@@ -35,6 +35,52 @@ async function task(title: string, outputs: string[]): Promise<string> {
 const file = (id: string) => path.join(tasks(), `${id}.md`)
 const front = (id: string, line: string) => fs.writeFileSync(file(id), fs.readFileSync(file(id), 'utf8').replace(/\n---\n/, `\n${line}\n---\n`))
 
+describe('새 판 알림: 노트가 쓰는 작업물에 새 판이 오면', () => {
+  const noteDir = (x: string) => path.join(repo, 'workbench/notes', x)
+  const note = (x: string, text: string) => { fs.mkdirSync(noteDir(x), { recursive: true }); fs.writeFileSync(path.join(noteDir(x), 'note.md'), `# ${x}\n\n${text}\n`) }
+  const again = async (name: string, body: string) => {
+    fs.writeFileSync(path.join(repo, name), body)
+    expect((await app.inject({ method: 'POST', url: `${R}/outputs`, headers: AGENT, payload: { path: name, chat: 'chat-x' } })).statusCode).toBe(200)
+  }
+  const check = async (id: string, state = 'checked') => (await app.inject({ method: 'PATCH', url: `${R}/outputs/${id}`, payload: { baseHash: (await one(id)).hash, state } })).json().output as { state: string; changedNotes?: string[] }
+  const changed = async (id: string) => { const o = await one(id) as { state: string; changedNotes?: string[] }; return [o.state, o.changedNotes] }
+
+  it('기다림으로 돌아가 바뀐 노트를 알리고, 확인하면 쓰임이 된다. 보관 · 삭제는 계속 막는다', async () => {
+    const id = await hand(), name = (await one(id)).name, link = `![표](../../outputs/${id}/${name})`
+    note('nv-a', link)
+    expect(await changed(id)).toEqual(['used', undefined])
+    await again(name, 'a,b\n3,4\n')
+    expect(await changed(id)).toEqual(['waiting', ['workbench/notes/nv-a/note.md']])
+    expect(await archive(id)).toBe(400)
+    expect(await remove(id)).toBe(400)
+    // 새 판이 온 뒤에 넣은 노트는 바뀐 것이 아니다. 보지 않은 채 판이 하나 더 오면 그 노트도 바뀐다
+    note('nv-b', link)
+    expect((await changed(id))[1]).toEqual(['workbench/notes/nv-a/note.md'])
+    await again(name, 'a,b\n5,6\n')
+    expect((await changed(id))[1]).toEqual(['workbench/notes/nv-a/note.md', 'workbench/notes/nv-b/note.md'])
+    // 노트에서 빼면 세지 않는다
+    fs.rmSync(noteDir('nv-a'), { recursive: true })
+    expect((await changed(id))[1]).toEqual(['workbench/notes/nv-b/note.md'])
+    const seen = await check(id)
+    expect([seen.state, seen.changedNotes]).toEqual(['used', undefined])
+    // 「되돌리기」는 알림까지 되돌린다
+    expect((await check(id, 'waiting')).changedNotes).toEqual(['workbench/notes/nv-b/note.md'])
+    // 확인한 뒤에 온 판은 그때의 노트만 센다
+    await check(id)
+    fs.rmSync(noteDir('nv-b'), { recursive: true })
+    await again(name, 'a,b\n7,8\n')
+    note('nv-b', link)
+    expect(await changed(id)).toEqual(['used', undefined])
+    fs.rmSync(noteDir('nv-b'), { recursive: true })
+  })
+
+  it('노트가 쓰지 않으면 알리지 않는다', async () => {
+    const id = await hand(), name = (await one(id)).name
+    await again(name, 'a,b\n9,9\n')
+    expect(await changed(id)).toEqual(['waiting', undefined])
+  })
+})
+
 describe('작업이 가리키는 작업물', () => {
   it('쓰임 목록에 작업이 보이고 상태는 기다림 그대로다. 진행 중이면 보관 · 삭제를 거절한다', async () => {
     const id = await hand()

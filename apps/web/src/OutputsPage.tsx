@@ -19,7 +19,7 @@ import { openRight, wantRepoFile } from './noteScreen'
 import { qk } from './queries'
 import { OutputPreview, VersionWho } from './OutputPreview'
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
-import { bytes, filterOutputs, formatLabel, GROUP_LABEL, keepOutputOrder, NO_FILTER, onSecondPress, openOutputTab, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, repoFigures, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
+import { bytes, changedText, changedTip, filterOutputs, formatLabel, GROUP_LABEL, keepOutputOrder, NO_FILTER, onSecondPress, openOutputTab, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, repoFigures, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
 import { api, type OutputRow } from './api'
 import { Empty, EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
@@ -50,7 +50,7 @@ export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, 
         {picking && <input type="checkbox" className="out-cb" checked={chosen} readOnly tabIndex={-1} aria-label={o.name} />}
         {(o.versions.length > 1 || o.outsideGit) && <span className="out-tags">
           {o.outsideGit && <Tag line plain title={t('10MB가 넘어 git에 올리지 않음: 다른 컴퓨터에는 없습니다', 'Over 10 MB and kept out of git: not on your other computers')}>{t('이 컴퓨터에만', 'This computer only')}</Tag>}
-          {o.versions.length > 1 && <Tag line plain>{t(`판 ${o.versions.length}`, `v${o.versions.length}`)}</Tag>}
+          {o.versions.length > 1 && <Tag line plain title={o.changedNotes && changedTip()}>{t(`판 ${o.versions.length}`, `v${o.versions.length}`)}{o.changedNotes && ` · ${changedText(o.changedNotes.length)}`}</Tag>}
         </span>}
         <span className="out-state"><Tag plain title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}</Tag></span>
       </>}
