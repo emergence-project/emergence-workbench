@@ -1,8 +1,8 @@
 // 작업물 탭 (12/22 사용자 「중앙탭을 보이는 것은 사이드바 및 작업을 같이 하고 싶은 것」): 작업물 하나를 노트처럼 가운데 탭에서 전부 본다.
 // 머리줄 하나(이름 · 상태 · 판 · 할 일)와 본문(OutputBody.tsx). 판 · 근거는 오른쪽 정보 칸(OutputInfo.tsx)
-import { useState } from 'react'
-import { useOutputs, STATE_LABEL, STATE_TIP, whenLong } from './outputsView'
-import { askDelete, OutputDeleteDialog, outputBarMenu, useAskingDelete, useOutputActions } from './outputActions'
+import { useEffect, useRef, useState } from 'react'
+import { openOutputTab, outputOrder, useOutputs, STATE_LABEL, STATE_TIP, whenLong } from './outputsView'
+import { askDelete, OutputCheck, OutputDeleteDialog, outputBarMenu, useAskingDelete, useOutputActions } from './outputActions'
 import { canLook, OutputBody, viewOf } from './OutputBody'
 import type { OutputRow } from './api'
 import { Icon } from './icons'
@@ -42,6 +42,10 @@ export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; fo
   const a = useOutputActions(rid)
   const asking = useAskingDelete()
   const n = o.versions.at(-1)?.n ?? 1
+  const all = useOutputs(rid).data?.outputs
+  const order = all ? outputOrder(rid, all, o.id) : [], at = order.indexOf(o.id)
+  const to = (d: number) => order[(at + d + order.length) % order.length]
+  const step = at >= 0 && order.length > 1 ? (d: number) => { const id = to(d); if (id) openOutputTab(rid, id) } : undefined
   return <div className="ws-doc output-tab" data-ui="작업물 탭" data-ui-item={o.name}>
     <PaneHead ui="작업물 탭 머리줄">
       {o.state === 'waiting' && <CardTurn tip={t('기다림: 아직 보지 않음', 'Waiting: not looked at yet')} />}
@@ -53,21 +57,45 @@ export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; fo
       </span>
       <span className="output-when" title={`${t(`판 ${n}`, `v${n}`)} · ${whenLong(o.updated)}`}><span>{t(`판 ${n}`, `v${n}`)}</span><span>&nbsp;· {whenLong(o.updated)}</span></span>
       <span className="sp" />
-      {o.state === 'waiting' && <Button sm data-ui="작업물 확인함" onClick={() => void a.check([o])}>{t('확인함으로', 'Mark checked')}</Button>}
+      {step && <>
+        <span className="muted output-at">{at + 1}/{order.length}</span>
+        <IconButton data-tip={t('이전 작업물 (←)', 'Previous output (←)')} aria-label={t('이전 작업물', 'Previous output')} onClick={() => step(-1)}>{Icon.back}</IconButton>
+        <IconButton data-tip={t('다음 작업물 (→)', 'Next output (→)')} aria-label={t('다음 작업물', 'Next output')} onClick={() => step(1)}>{Icon.forward}</IconButton>
+      </>}
+      <OutputCheck rid={rid} o={o} />
       <IconButton sm className="tip-end" data-ui="작업물 열기" disabled={!!o.missing} data-tip={t('기본 앱으로 열기', 'Open in the default app')} aria-label={t('기본 앱으로 열기', 'Open in the default app')} onClick={() => void a.open(o)}>{Icon.external}</IconButton>
     </PaneHead>
-    <OutputView key={o.id} rid={rid} o={o} focused={focused} />
+    <OutputView key={o.id} rid={rid} o={o} focused={focused} step={step} />
     {focused && asking?.includes(o.id) && <OutputDeleteDialog list={[o]} onDone={() => askDelete(null)} onDelete={a.remove} />}
   </div>
 }
 
+/** 키보드 ← →로 앞뒤 작업물. 글을 쓰는 중 · 메뉴와 탭 줄 안 · 창이 떠 있을 때는 그쪽의 키다 */
+function useStepKeys(step: ((d: number) => void) | undefined) {
+  const now = useRef(step)
+  now.current = step
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+      if (!d || !now.current || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="tablist"], [role="separator"]')) return
+      if (document.querySelector('.overlay')) return
+      e.preventDefault()
+      now.current(d)
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [])
+}
+
 /** 막대와 본문 (명세 122). PDF의 막대는 제 도구 줄 안에 있다 (PdfView.tsx) */
-function OutputView({ rid, o, focused }: { rid: string; o: OutputRow; focused: boolean }) {
+function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focused: boolean; step?(d: number): void }) {
   const [zoom, setZoom] = useState(1)
   const [seen, setSeen] = useState<number>()
   const [toNote, setToNote] = useState(false)
   const a = useOutputActions(rid)
   const e = useOutputEdit(rid, o)
+  useStepKeys(focused && !e.on ? step : undefined)
   const last = o.versions.at(-1)?.n
   const v = seen === last ? undefined : seen
   const c = useViewComments({ keep: `output:${rid}/${o.id}`, file: { ref: `${o.folder}${o.name}`, name: o.name, v: v ?? last }, to: useOutputCommentTo(rid, o), whole: viewOf(o.ext) === 'html' })

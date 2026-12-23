@@ -141,6 +141,20 @@ export function splitArchived(list: readonly OutputRow[]): { live: OutputRow[]; 
   return { live: list.filter((o) => o.state !== 'archived'), archived: list.filter((o) => o.state === 'archived') }
 }
 
+/**
+ * 작업물 탭의 ← →가 넘기는 차례 (12/23 피드백): 작업물 화면에서 마지막으로 본 필터 · 정렬의 차례, 보관은 뺀다.
+ * 차례를 적어 두고 쓴다: 확인함으로 바꾸면 목록에서는 기다림 아래로 내려가는데, 그때마다 다시 세면 넘기다 건너뛰는 것이 생긴다
+ */
+const orders = new Map<string, string[]>()
+export const keepOutputOrder = (rid: string, ids: string[]) => { orders.set(rid, ids) }
+/** 적어 둔 차례에 이것이 없으면(주소로 바로 엶 · 새로 옴) 기본 차례로 다시 적는다. 보관한 것이면 빈 목록 */
+export function outputOrder(rid: string, all: readonly OutputRow[], id: string): string[] {
+  const live = splitArchived(all).live, has = new Set(live.map((o) => o.id))
+  if (!has.has(id)) return []
+  if (!orders.get(rid)?.includes(id)) orders.set(rid, sortOutputs(live, 'recent').map((o) => o.id))
+  return (orders.get(rid) ?? []).filter((x) => has.has(x))
+}
+
 /** 상태별 수 (둘째 줄 요약) */
 export function stateCounts(list: readonly OutputRow[]): Record<OutputState, number> {
   const n: Record<OutputState, number> = { waiting: 0, used: 0, checked: 0, archived: 0 }

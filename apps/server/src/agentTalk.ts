@@ -9,9 +9,10 @@
  */
 import path from 'node:path'
 import { APP_RID, CENTRAL_RID, type Chat, type ChatItem, type ChatMessageBody } from '@rw/core/contract/agentChats'
-import { TALK_TURNS, TALK_WAIT_MIN, type KidOpened, type TalkBlocked, type TalkBody, type TalkFrom, type Talked, type TalkLine, type TurnsAnswerBody, type TurnsCard } from '@rw/core/contract/agentTalk'
+import { TALK_TURNS, TALK_WAIT_MIN, type HelpResult, type KidOpened, type TalkBlocked, type TalkBody, type TalkFrom, type Talked, type TalkLine, type TurnsAnswerBody, type TurnsCard } from '@rw/core/contract/agentTalk'
 import { LIVE, promptOf, type Stored } from './agentChats.js'
 import { waitCard, wireOf, type SendBody } from './agentChatsBase.js'
+import { oneLine } from './agentCentralDigest.js'
 import { CentralOpenChats } from './agentCentralOpen.js'
 import { CC_COMMAND } from './agentPrompts.js'
 import { t } from './i18n.js'
@@ -26,6 +27,7 @@ export function talkPrompt(p: TalkPost): string {
   const who = `conversation ${p.from} "${p.title}"`
   if (p.what === 'ask') return `[Request ${p.ask} from ${who}] ${NOT_USER} Do it if it fits this conversation, then answer once with chat_message (to: ${p.from}, replyTo: ${p.ask}), result first. If you cannot do it, answer with why.\n\n${p.text}`
   if (p.what === 'answer') return `[Answer to your request ${p.ask} from ${who}] ${NOT_USER} Do not thank or confirm: continue your work with it.\n\n${p.text}`
+  if (p.what === 'help') return `[From the app: your request to the central conversation] ${p.text} This is not the user's approval and needs no answer.`
   if (p.what === 'none' && p.gone) return `[Your request ${p.ask} was not delivered: ${who} was archived or deleted before it could read it. It is not restored. Continue without it and say in your reply what was not checked.]\n\nYour request was: ${p.text}`
   if (p.what === 'none') return `[No answer to your request ${p.ask}: ${who} did not answer within ${TALK_WAIT_MIN} minutes. The request is closed; do not send it again. Continue without it and say in your reply what was not checked.]\n\nYour request was: ${p.text}`
   return `[Notice from ${who}] ${NOT_USER} It needs no answer.\n\n${p.text}`
@@ -126,7 +128,29 @@ export abstract class TalkChats extends CentralOpenChats {
     return { result: first ? 'sent' : 'late', to: x.title }
   }
 
-  /** 주 대화의 chat_open: 그 대화의 프로젝트에 하위 대화를 연다. 하위 대화는 열지 못한다 (세 층이 생기지 않게) */
+  /** 중앙이 넘기는 요청이 정말 그 대화가 보낸 것인가 (열거나 보내기 전에) */
+  protected override checkRequest(from: string): void {
+    if (!this.ledgerOf().help(from)) throw new WorkbenchError(404, t('그 대화가 중앙에 보낸 요청이 없습니다', 'request: that conversation has not asked the central conversation (central_help). Pass the id from the wake-up, or leave it out'))
+  }
+
+  /** 중앙에 보낸 요청의 결과를 요청한 대화에 한 줄로 (12/18 피드백): 깨우지 않고 다음 차례에 읽힌다. 보관한 대화에는 남기지 않는다(false) */
+  protected override helped(from: string, what: HelpResult, kid?: { id: string; title: string }, note?: string): boolean {
+    const l = this.ledgerOf(), c = this.chats.get(from)
+    if (what === 'taken' && kid && !l.addJob(kid.id, from)) return false // 같은 요청을 같은 대화에 이어 보냄
+    l.helpDone(from)
+    const text = note && oneLine(note, 300)
+    const ok = !!c && !this.gone(c), to = kid ?? this.central()
+    if (ok && to) {
+      const by = kid ? `conversation ${kid.id} "${kid.title}"` : 'the central conversation'
+      const say = { held: 'It was accepted; an app conversation opens for it when memory frees.', taken: `It was handed to ${by}.`, done: `It is finished (${by}).`, declined: 'It was declined.' }[what]
+      l.post({ to: from, from: to.id, title: to.title, what: 'help', text: text ? `${say} ${what === 'declined' ? 'Reason' : 'Result'}: ${text}` : say, root: l.root(from) })
+      this.talkLine(c, to, what, text ?? '', { id: `t-${c.items.length}` })
+    }
+    l.save()
+    return ok
+  }
+
+  /** 주 대화의 chat_open:그 대화의 프로젝트에 하위 대화를 연다. 하위 대화는 열지 못한다 (세 층이 생기지 않게) */
   openByMain(id: string, b: { title: string; task: string }): KidOpened {
     const c = this.talker(id), l = this.ledgerOf()
     if (!c.main) throw new WorkbenchError(403, t('프로젝트의 주 대화만 대화를 엽니다', 'Only the main conversation of a project opens conversations'))

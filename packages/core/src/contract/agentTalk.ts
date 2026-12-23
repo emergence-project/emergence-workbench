@@ -15,14 +15,25 @@ export type TalkFrom = z.infer<typeof TalkFrom>
 
 /**
  * 보낸 쪽 대화의 한 줄. state는 부탁에만: wait 답을 기다림 · answered 답이 옴 · none 답 없음(기한이 지남), gone은 모든 말에(받을 대화 없음).
- * why = 받을 수 없는 까닭
+ * why = 받을 수 없는 까닭.
+ * HELP_RESULTS는 중앙에 보낸 요청(central_help)의 결과 (12/18 피드백 「중앙대화 요청」): held 맡음(앱 고치기 자리를 기다림) · taken 맡음 · done 끝남 · declined 맡지 않음.
+ * 이때 to = 일을 맡은 대화(없으면 중앙), text = 결과나 까닭 한 줄(없으면 빈 글)
  */
+export const HELP_RESULTS = ['held', 'taken', 'done', 'declined'] as const
+export type HelpResult = (typeof HELP_RESULTS)[number]
 export const TalkLine = z.object({
   kind: z.literal('talk'), at: z.string(), id: z.string(), to: z.object({ id: z.string(), title: z.string() }).strict(),
-  what: z.enum(['ask', 'answer', 'tell', 'open']), text: z.string(),
+  what: z.enum(['ask', 'answer', 'tell', 'open', ...HELP_RESULTS]), text: z.string(),
   state: z.enum(['wait', 'answered', 'none', 'gone']).optional(), why: z.enum(['archived', 'missing', 'unopened']).optional(),
 }).strict()
 export type TalkLine = z.infer<typeof TalkLine>
+
+/** POST /api/agent-central/request-close (중앙의 request_close): id = 요청한 대화 */
+export const RequestCloseBody = z.object({ id: z.string().trim().min(1), result: z.enum(['done', 'declined']), text: z.string().trim().min(1).max(2000) }).strict()
+export type RequestCloseBody = z.infer<typeof RequestCloseBody>
+/** left = 줄을 남김. 보관한 대화에는 남기지 않는다 */
+export const RequestClosed = z.object({ title: z.string(), left: z.boolean() }).strict()
+export type RequestClosed = z.infer<typeof RequestClosed>
 
 /** 예산을 다 써 보내지 못한 말. to가 없으면 주 대화가 열려던 새 대화 */
 export const TalkBlocked = z.object({ from: z.string(), to: z.string().optional(), title: z.string(), text: z.string() }).strict()

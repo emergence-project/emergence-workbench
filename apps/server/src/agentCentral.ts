@@ -14,6 +14,7 @@
  */
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { APP_RID, CENTRAL_RID, type CentralAnswerBody, type CentralMemo, type CentralKid, type CentralState, type CentralFreshDraft, type CentralHelped, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
+import type { RequestCloseBody, RequestClosed } from '@rw/core/contract/agentTalk'
 import { LIVE, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { CC_COMMAND, endSummaryPrompt } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
@@ -365,7 +366,8 @@ export class CentralChats extends TalkChats {
   }
 
   /** 중앙이 하위 대화에 이어 보낸다 (chat_send). 저절로 깨어난 차례에는 사용자가 다시 말할 때까지 AUTO_SEND_MAX번까지 */
-  sendKid(id: string, text: string): CentralKid {
+  sendKid(id: string, text: string, request?: string): CentralKid {
+    if (request) this.checkRequest(request)
     // 중재를 청한 대화에는 중앙이 열지 않았어도 답한다 (명세 111 C6). 보관한 대화는 되살리지 않는다
     const asked = this.ledgerOf().help(id) && this.chats.get(id)
     const k = asked && !asked.archived ? asked : this.kidOfCentral(id), w = this.w()
@@ -377,7 +379,15 @@ export class CentralChats extends TalkChats {
     this.relay(k.id, text)
     this.ledgerOf().helpDone(id)
     this.ledgerOf().save()
+    if (request && request !== id) this.helped(request, 'taken', k)
     return kidOf(this.must(id))
+  }
+
+  /** 중앙이 하위 대화 없이 요청을 닫는다 (request_close): 스스로 끝냈거나 맡지 않음. 요청한 대화에 한 줄, 깨우지 않는다 */
+  closeRequest(b: RequestCloseBody): RequestClosed {
+    this.checkRequest(b.id)
+    this.ledgerOf().dropJob(b.id)
+    return { title: this.chats.get(b.id)?.title ?? b.id, left: this.helped(b.id, b.result, undefined, b.text) }
   }
 
   /**
@@ -413,6 +423,7 @@ export class CentralChats extends TalkChats {
     this.archive(id, true)
     this.w().events.delete(id)
     this.saveWakes()
+    for (const from of this.ledgerOf().endJobs(id)) this.helped(from, 'done', k, k.summary) // 이 일을 청한 대화에
     return kidOf(this.must(id))
   }
 
