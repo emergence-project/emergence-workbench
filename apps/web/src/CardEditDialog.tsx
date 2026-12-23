@@ -88,12 +88,12 @@ export function CardEditDialog({ title, location, pc, ui, className = '', childr
             <IconButton type="button" muted className="td-x" aria-label={t('닫기', 'Close')} title={t('닫기 (Esc)', 'Close (Esc)')} onClick={onClose}>×</IconButton>
           </div>
           <div className="td-grid">
-            <div className="td-fields td-top">{children}</div>
+            <div className="td-fields td-main">{children}</div>
             <div className="td-card">{preview}</div>
             {lower && <div className="td-fields td-low">{lower}</div>}
             {look && <div className="td-look">{look}</div>}
             {foot && <div className="td-foot">{foot}</div>}
-            <div className="td-acts">
+            <div className="td-btns">
               {/* 단축키는 버튼 글자가 아니라 툴팁에 (11/29 사용자 결정, 디자인 문서 4절) */}
               <Button type="button" lg data-tip={t('취소 (Esc)', 'Cancel (Esc)')} onClick={onClose}>{t('취소', 'Cancel')}</Button>
               <Button type="button" primary lg data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} disabled={!canSave} onClick={onSave}>{t('저장', 'Save')}</Button>
