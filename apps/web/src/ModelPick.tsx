@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import type { AgentKind, ChatEffort } from './api'
 import type { Settings } from './ChatComposer'
-import { AGENT_KINDS, AgentChip, agentName, agentSwitch, effortsOf, familyName, familyOf, fitEffort, modelFamilies, pickFamily, readyAgent, useAgentKinds, useComposerAccount, useModels } from './AgentPick'
+import { AGENT_KINDS, AgentChip, agentName, agentSwitch, effortsOf, familyName, familyOf, fitEffort, modelFamilies, pickFamily, readyAgent, useAgentKinds, useComposerAccount, useModels, type ModelFamily } from './AgentPick'
+import { latestModels } from './modelLines'
 import { agentOf } from './agentKind'
 import { AgentLogo } from './agentLogos'
 import { agentTrouble, TROUBLE_NAME, troubleRoute } from './agentTrouble'
@@ -10,7 +11,6 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { IconButton, TextButton } from './parts/Button'
 import { PopButton } from './parts/PopButton'
-import { Select } from './parts/Select'
 import { href, type Route } from './router'
 
 export const EFFORT_NAME: Record<ChatEffort, string> = { low: t('노력 낮음', 'Low effort'), medium: t('노력 보통', 'Medium effort'), high: t('노력 높음', 'High effort'), xhigh: t('노력 더 높음', 'Extra-high effort'), max: t('노력 최대', 'Max effort') }
@@ -76,11 +76,20 @@ export function ModelMenu({ settings, account, fixed, onSettings, close }: { set
   }
   // 「기본 모델」은 고르지 않는다 (11/20): 정한 모델로 시작해 여기서 바꾼다. 목록을 받지 못한 에이전트만 그 하나를 보인다
   const all = modelFamilies(models), families = all.some((f) => f.base !== 'default') ? all.filter((f) => f.base !== 'default') : all
+  const { latest, older } = latestModels(families)
+  const [old, setOld] = useState(false)
+  const modelRow = (f: ModelFamily) => {
+    const value = pickFamily(f, fam.suffix)
+    return <Choice key={f.base} on={fam.family?.base === f.base} onClick={() => { setAsked(undefined); onSettings({ model: value, ...fitEffort(settings.effort, effortsOf(value, models)) }) }}>{f.name}</Choice>
+  }
   const about = asked ?? now
   const why = troubleOf(about)
   const fix: { text: string; to: Route } | undefined = !asked && signedOut(account)
     ? { text: t('로그인 풀림', 'Signed out'), to: troubleRoute(now, 'login') }
     : why && { text: `${agentName(about)} ${TROUBLE_NAME[why]}`, to: troubleRoute(about, why) }
+  // kind는 「대화 종류 · 계정」: 여기서는 계정 이름만
+  const follow = t('설정을 따름', 'Follow settings') + (account ? account.kind.slice(account.kind.indexOf(' · ')) : '')
+  const picked = account?.follows ? undefined : account?.accounts.find((x) => x.id === account.id)
   const to = href(fix?.to ?? { page: 'settings', part: 'agents', sub: 'accounts' })
   return <>
     <div className="mp-cols">
@@ -95,10 +104,11 @@ export function ModelMenu({ settings, account, fixed, onSettings, close }: { set
       </div>
       <div role="group" aria-label={t('모델', 'Model')}>
         <div className="ac-pop-h">{t('모델', 'Model')}</div>
-        {families.map((f) => {
-          const value = pickFamily(f, fam.suffix)
-          return <Choice key={f.base} on={fam.family?.base === f.base} onClick={() => { setAsked(undefined); onSettings({ model: value, ...fitEffort(settings.effort, effortsOf(value, models)) }) }}>{f.name}</Choice>
-        })}
+        {latest.map(modelRow)}
+        {/* 이전 버전 (12/23 피드백): 접어 두되, 이 대화가 쓰는 것은 접혀 있어도 보인다 */}
+        {!old && older.filter((f) => f.base === fam.family?.base).map(modelRow)}
+        {older.length > 0 && <button className="muted" role="menuitem" aria-expanded={old} data-ui="이전 모델 버전" onClick={() => setOld(!old)}><span className="ac-pop-check" aria-hidden>{Icon.more}</span>{t(`이전 버전 ${older.length}`, `Older versions ${older.length}`)}</button>}
+        {old && older.map(modelRow)}
       </div>
       <div role="group" aria-label={t('노력', 'Effort')} data-ui="생각 고르기">
         <div className="ac-pop-h">{t('노력', 'Effort')}</div>
@@ -110,11 +120,13 @@ export function ModelMenu({ settings, account, fixed, onSettings, close }: { set
       {/* 계정 (11/16 "계정 전환을 쉽게", 12/1 설정을 따름 · 직접 고름): 이 대화만 다른 계정으로. 다음 차례부터, 계정이 달라지면 일하는 중에는 서버가 막는다 */}
       {account && account.accounts.length > 1 && <>
         <span className="ac-pop-h">{t('계정', 'Account')}</span>
-        <Select mini data-ui="계정 직접 고르기" aria-label={t('이 대화의 계정', 'Account for this conversation')} value={account.follows ? KIND_ACCOUNT : account.id} onChange={(e) => onSettings({ account: e.target.value })}>
-          {/* kind는 「대화 종류 · 계정」: 여기서는 계정 이름만 */}
-          <option value={KIND_ACCOUNT}>{t('설정을 따름', 'Follow settings')}{account.kind.slice(account.kind.indexOf(' · '))}</option>
-          {account.accounts.map((x) => <option key={x.id} value={x.id}>{accountLabel(x)}</option>)}
-        </Select>
+        {/* 단추 바로 위에 뜬다 (12/23 피드백: 브라우저 고르기는 아래로 떠 굴려야 했다). 고르면 이것만 닫히고 메뉴는 열려 있다 */}
+        <PopButton pill ui="계정 직접 고르기" tip={t('이 대화의 계정', 'Account for this conversation')} label={<><span className="ac-pop-text">{picked ? accountLabel(picked) : follow}</span><span aria-hidden>▴</span></>}>
+          {(shut) => <>
+            <Choice ui="계정 설정 따름" on={account.follows} onClick={() => { onSettings({ account: KIND_ACCOUNT }); shut() }}>{follow}</Choice>
+            {account.accounts.map((x) => <Choice key={x.id} on={x === picked} onClick={() => { onSettings({ account: x.id }); shut() }}>{accountLabel(x)}</Choice>)}
+          </>}
+        </PopButton>
       </>}
       <span className="sp" />
       {fix && <span className="mp-why"><TextButton inherit href={to} onClick={close}>{fix.text}</TextButton></span>}

@@ -4,9 +4,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const sdk = vi.hoisted(() => ({ q: {} as Record<string, unknown>, closed: 0, env: undefined as NodeJS.ProcessEnv | undefined }))
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({ query: (o: { options?: { env?: NodeJS.ProcessEnv } }) => { sdk.env = o.options?.env; return { ...sdk.q, close: () => { sdk.closed++ } } } }))
 
-const { envFor, usageOf } = await import('./agentRunner.js')
+const { envFor, followLatest, usageOf } = await import('./agentRunner.js')
 
 afterEach(() => { sdk.q = {}; sdk.closed = 0; sdk.env = undefined })
+
+it('가장 새 Fable만 새 버전을 따르는 별칭으로 바꾸고, 이전 버전과 이미 별칭인 목록은 그대로다 (12/23)', () => {
+  const m = (value: string) => ({ value, name: value, desc: '', resolved: value })
+  expect(followLatest([m('opus'), m('claude-fable-5-2'), m('claude-fable-5-1'), m('claude-opus-5-5')]))
+    .toEqual([m('opus'), { ...m('claude-fable-5-2'), value: 'fable' }, m('claude-fable-5-1'), m('claude-opus-5-5')])
+  const aliased = [m('fable'), m('claude-fable-5-1')]
+  expect(followLatest(aliased)).toEqual(aliased)
+})
 
 describe('usageOf', () => {
   it('실험판 물음이 없으면 던지지 않고 undefined, 띄운 것은 닫는다', async () => {

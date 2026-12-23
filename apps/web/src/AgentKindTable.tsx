@@ -9,6 +9,7 @@ import { Fragment, useState } from 'react'
 import { ACCOUNT_NAME, RolePick, useAccountBooks } from './AgentAccountRoles'
 import { useChatList } from './AgentChatParts'
 import { effortsOf, kindAccountOf, useModels } from './AgentPick'
+import { knownModel } from './modelLines'
 import { AgentLogo } from './agentLogos'
 import type { ChatEffort, ChatRow } from './api'
 import { ROLE } from './ClaudeAccountsSettings'
@@ -80,7 +81,9 @@ export function AgentKindTable({ s, save, locked }: { s: AgentSettings; save(p: 
             const [name, desc] = rowName(r)
             const row = s.kinds[r], base = s.kinds.base
             const kidsPicked = r === 'base' ? [] : picked[r] ?? []
-            const model = r === 'base' ? base.model ?? 'opus' : row.model
+            // 전에 고른 버전 id(claude-fable-5-2)가 지금 목록의 최신 줄이면 그 줄로 보인다
+            const saved = r === 'base' ? base.model ?? 'opus' : row.model
+            const model = saved && knownModel(saved, models)
             const efforts = model ? effortsOf(model, models) : []
             return (<Fragment key={r}>
               <tr data-ui={r === 'base' ? '기본 줄' : '대화 종류 줄'} data-ui-item={name}>

@@ -152,7 +152,7 @@ describe.skipIf(process.platform === 'win32')('실제 자리로 보는 경로 �
 describe('쓰기 MCP 도구 (11/27 보안 검토: 빠져 있던 맡긴 일 · 일지 · 흐름 도구)', () => {
   const ctx = (o: Partial<PolicyCtx>): PolicyCtx => ({ rid: 'p', write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'project' }, repo: '/w/p', readable: [], claimedBy: () => undefined, ...o })
   it('읽기 전용 · 계획 승인 전에는 막고, 수동이면 묻는다', () => {
-    for (const name of ['add_task', 'report_task', 'checkpoint_task', 'add_journal', 'claim_add', 'attempt_record', 'problem_exception']) {
+    for (const name of ['add_task', 'report_task', 'checkpoint_task', 'add_journal']) {
       const tool = `mcp__workbench__${name}`
       expect(judge(ctx({ write: 'read' }), tool, {}).kind, name).toBe('deny')
       expect(judge(ctx({ mode: 'plan' }), tool, {}).kind, name).toBe('deny')

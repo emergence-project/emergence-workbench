@@ -2,6 +2,7 @@
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
+import { installedPlugins } from '../plugins/index.js'
 import { groupRoomOn, LIBRARY_RID, type KindChat } from '@rw/core'
 import { projectContextBrief } from '../projectContext.js'
 import { useProjectContext } from '../agentPrompts.js'
@@ -37,6 +38,7 @@ import { createMcpServer } from '../mcp.js'
 import { commitChecker, prChecker } from '../commitsInApp.js'
 import { repeat } from '../scheduler.js'
 import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
+import { threadEnv, withThreadShare } from '../threadShare.js'
 import { machineName } from '../backup.js'
 import { listAllFeedback, publishFeedback } from '../feedback.js'
 import { remoteServer } from '../serverRelay.js'
@@ -116,7 +118,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 받는 지침을 프롬프트에 받은 대화만 rules가 사용자 원칙을 빼고 준다 (12/4 D1). 다른 앱을 고치는 대화 · 모르는 대화는 받지 않았다고 본다
   const guidedChat = (id?: string, central?: boolean) => { try { return id ? !!ctx.agentChats?.guided(id) : !!central } catch { return false } }
   // notesOff (명세 112): 「노트 쓰기 허용」을 켜지 않은 프로젝트 대화에는 노트 쓰기 도구를 주지 않는다
-  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, notesOff: !appChat && !central && !!chat && (ctx.agentChats?.notesOff(chat) ?? true), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central) })
+  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), notesOff: !appChat && !central && !!chat && (ctx.agentChats?.notesOff(chat) ?? true), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central) })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
   // 중앙 대화의 작업 폴더 (11/16): 앱 저장소가 있으면 그것을 읽기로, 없으면 설정 폴더 안 빈 폴더.
@@ -134,7 +136,10 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const cap = runner ? CHAT_LIMIT : chatCap()
   // 앱 고치기 · 중앙 대화의 차례 머리에 도는 앱의 버전 한 줄 (11/29 0½단계, agentVersionHead.ts). 앱 저장소가 있는 컴퓨터에서만.
   // 다른 앱을 고치는 대화는 도는 앱이 그 앱이 아니라 붙이지 않는다
-  const headed = (r: AgentRunner): AgentRunner => !ctx.opts.appRepo ? r : withVersionHead(r, async (input) => {
+  // 계산 스레드 수의 처음 값도 모든 실행기에 준다 (12/23, threadShare.ts). 예제 · 시험의 가짜 실행기에는 주지 않는다
+  const liveCap = () => Math.min(cap, registry.agents.limits?.chats ?? cap)
+  const shared = (r: AgentRunner): AgentRunner => runner ? r : withThreadShare(r, () => threadEnv(liveCap()))
+  const headed = (r: AgentRunner): AgentRunner => !ctx.opts.appRepo ? shared(r) : withVersionHead(shared(r), async (input) => {
     if (input.appChat && chats.get(input.appChat).scope.app) return null
     return (await appVersionOf(app, ctx, input.cwd))?.line ?? null
   })
@@ -162,10 +167,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
       return r
     } }),
     // 설정 › 앱이 정하는 값의 동시 실행 수 (12/2): 앱이 정한 상한(cap)보다 낮추기만
-    get limit() { return Math.min(cap, registry.agents.limits?.chats ?? cap) },
+    get limit() { return liveCap() },
     ...(gauge && { room: (live: number, fresh: number) => { const m = gauge.current; return m ? chatRoom(live, fresh, m, cap).ok : live < CHAT_LIMIT } }),
     project: (rid) => rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? { repo: centralDir(), title: t('중앙', 'Central'), ...(ctx.opts.appRepo && { appRoot: ctx.opts.appRepo.root }) } : ((r) => ({ repo: repoPath(rid), title: rid === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : r?.title ?? rid, ...(r && { state: r.state }) }))(registry.list().find((r) => r.id === rid)),
     readable: () => [...(registry.libraryPath ? [registry.libraryPath] : []), ...registry.list().map((r) => r.path)],
+    lent: () => { const at = registry.list().map((r) => ({ rid: r.id, repo: r.path })); const all = [...at.map((x) => x.repo), ...(registry.libraryPath ? [registry.libraryPath] : [])]; return installedPlugins().flatMap((p) => p.lends?.(registry.configDir, at) ?? []).map((l) => ({ ...l, others: all.filter((r) => r !== l.repo) })) },
     extraDirs: () => (registry.libraryPath ? [registry.libraryPath] : []),
     notify: (c) => { broadcast({ type: 'agent-chat', research: c.rid, id: c.id }); ctx.chatChanged?.(c) },
     draft: (c, text) => broadcast({ type: 'agent-draft', research: c.rid, id: c.id, text }),

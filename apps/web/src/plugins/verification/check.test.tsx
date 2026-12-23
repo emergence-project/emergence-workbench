@@ -21,6 +21,12 @@ describe('검사 설정', () => {
     expect(settings({ approval: 'ok', library: { ...library, state: 'ready', bytes: 7.4e9 } })).toContain('7.4GB')
     expect(settings({})).not.toContain('Lean 라이브러리')
   })
+  it('수정 권한은 켜기 전에 열릴 폴더를 보인다', () => {
+    const edit = { on: false, dirs: ['verification/lean', 'verification/tools'] }
+    expect(settings({ edit })).toContain('workbench/verification.yaml, verification/lean, verification/tools')
+    expect(settings({ edit })).toContain('켜면')
+    expect(settings({ edit: { ...edit, on: true } })).not.toContain('켜면')
+  })
   it('허락 전에는 명령과 그 파일을 모두 보이고 검사를 막는다', () => {
     const h = settings({})
     for (const x of ['sh v/check.sh', 'v/check.sh', 'v/report.lean']) expect(h).toContain(x)

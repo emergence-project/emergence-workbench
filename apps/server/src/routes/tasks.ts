@@ -10,6 +10,7 @@ import { otherBranch } from '../agentOverview.js'
 import { reportTask2, taskOfChat } from '../taskReport2.js'
 import { writesFormat2 } from '../taskFormat2.js'
 import { readRuns, recordReview, recordRun } from '../taskRuns.js'
+import { convertInChat, startConvert } from '../taskConvert.js'
 import { startReview, withOld } from '../proofReview.js'
 import { TaskOpinions } from '../taskOpinions.js'
 import { handOver, keepClaim, startTask } from '../taskStart.js'
@@ -132,6 +133,16 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const { rid, id, run } = req.params, wb = wbOf(rid)
     if (!writesFormat2(wb)) throw new WorkbenchError(409, t('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다.', 'This repository has not turned on writing task format 2.'))
     return { chat: await startRunCheck(wb, rid, id, run, parseBody(C.RunCheckBody, req.body), ctx.agentChats) }
+  })
+  /** 옛 형식 작업 옮기기를 연다 (명세 113): 새 대화 하나가 고른 작업을 차례로 옮긴다 */
+  app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-converts', replies(C.RunCheckStarted), async (req): Promise<C.RunCheckStarted> => {
+    userOnly(req)
+    return { chat: startConvert(wbOf(req.params.rid), req.params.rid, parseBody(C.ConvertStart, req.body), ctx.agentChats) }
+  })
+  /** 작업 하나를 옮긴다 (MCP convert_task). 옮기라고 연 대화만, 고른 작업만 */
+  app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/convert', replies(C.ConvertReply), async (req): Promise<C.ConvertReply> => {
+    const { rid, id } = req.params
+    return convertInChat(wbOf(rid), rid, id, parseBody(C.ConvertBody, req.body).chat, ctx.agentChats)
   })
   /** 증명 검토를 연다 (명세 110) */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/review', replies(C.RunCheckStarted), async (req): Promise<C.RunCheckStarted> => {
