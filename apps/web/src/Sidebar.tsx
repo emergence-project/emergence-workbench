@@ -12,8 +12,7 @@ import { FileTree } from './FileTree'
 import { isGuideRoute } from './GuideFile'
 import { openRight, useRepoCurrent, wantRepoFile } from './noteScreen'
 import { routeOfNote } from './RightSidebar'
-import { useRightShown } from './RightRail'
-import { useProjectAnswerCount } from './AgentChatParts'
+import { useChatList, useProjectAnswerCount } from './AgentChatParts'
 import { SideTabs } from './SectionToc'
 import { go, type Route } from './router'
 import { StatusDot } from './parts/StatusDot'
@@ -42,6 +41,9 @@ export function recordsSubOf(route: Route): 'tasks' | 'records' | null {
   if (route.page === 'tasks' || route.page === 'task') return 'tasks'
   return route.page === 'records' || route.page === 'todo' || route.page === 'log' ? 'records' : null
 }
+
+/** 「에이전트」의 하위 줄은 에이전트 화면에 있을 때만 펼친다 (명세 114): 목차의 처음 줄 수가 늘지 않는다 */
+export const agentSubOf = (route: Route): 'home' | 'chats' | null => (route.page === 'agent-home' ? 'home' : route.page === 'agent-chats' ? 'chats' : null)
 
 /** 지금 주소가 연 노트 */
 export function noteOfRoute(route: Route, notes: NoteRow[]): NoteRow | null {
@@ -131,9 +133,10 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   const infoSub = route.page === 'status' || route.page === 'changes' || guideOn
   const [infoOpen, setInfoOpen] = useState(infoSub)
   useEffect(() => { if (infoSub) setInfoOpen(true) }, [infoSub])
-  // 에이전트 줄: 이 프로젝트에서 답할 대화 수(레일과 같은 셈), 에이전트 칸이 열려 있으면 켠 모양 (명세 59)
+  // 에이전트 줄: 이 프로젝트에서 답할 대화 수(레일과 같은 셈). 하위 줄의 수는 그 화면에 보이는 대화 수 (명세 114)
   const agentAnswer = useProjectAnswerCount(rid)
-  const agentOn = useRightShown() === 'agent'
+  const agentSub = agentSubOf(route)
+  const liveChats = (useChatList(rid, true).data?.chats ?? []).filter((c) => !c.archived).length
   // 주제는 다섯까지 (별표 먼저). 연 노트의 주제가 접힌 쪽이면 그 주제도 보인다
   const [topicsOpen, setTopicsOpen] = useState(false)
   const starred = byStar(topics)
@@ -173,10 +176,14 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
               <span className="label">{t('규칙', 'Rules')}</span></button>
           </div>
           </>}
-          {/* 이 프로젝트의 대화: 오른쪽 사이드바의 에이전트 칸을 연다 (12/8 피드백 「에이전트는 이 프로젝트 대화 목록의 입구」) */}
-          <button className={`nav side-row${agentOn ? ' on' : ''}`} aria-pressed={agentOn} data-ui="에이전트 블록" title={t('이 프로젝트의 대화 — 오른쪽 사이드바의 에이전트 칸', "This project's conversations, in the right sidebar's Agent panel")} onClick={() => openRight('agent')}>
+          {/* 이 프로젝트의 에이전트 화면 (명세 114). 오른쪽 에이전트 칸은 오른쪽 레일의 아이콘으로 여닫는다 (12/8에는 이 줄이 그 칸을 열었다) */}
+          <button className={`nav side-row${agentSub === 'home' ? ' on' : ''}`} aria-current={agentSub === 'home' ? 'page' : undefined} data-ui="에이전트 블록" title={t('새 대화 · 최근 대화 · 최근 작업과 작업물', 'New conversation, recent conversations, recent tasks and outputs')} onClick={() => go({ page: 'agent-home', rid })}>
             <span className="q-ico" aria-hidden>{Icon.spark}</span><span className="label">{t('에이전트', 'Agent')}</span>
             {agentAnswer > 0 && <span className="rail-count" data-ui="답할 대화 수" title={t(`이 프로젝트에서 답할 대화 ${agentAnswer}개 (허락 · 계획을 기다리거나 에이전트가 물음)`, `${plural(agentAnswer, 'conversation')} to answer in this project (waiting for approval or a plan, or the agent asked)`)}>{agentAnswer}</span>}</button>
+          {agentSub && <div className="tree-notes side-sub">
+            <button className={`nav tree-note${agentSub === 'chats' ? ' on' : ''}`} aria-current={agentSub === 'chats' ? 'page' : undefined} data-ui="대화 목록 블록" title={t('이 프로젝트의 모든 대화: 보관 · 복원 · 삭제', "All of this project's conversations: archive, restore, delete")} onClick={() => go({ page: 'agent-chats', rid })}>
+              <span className="label">{t('대화 목록', 'Conversations')}</span>{liveChats > 0 && <span className="n">{liveChats}</span>}</button>
+          </div>}
           {/* 기록 (명세 108): 하위 줄 「작업」 · 「메모 · 할 일 · 질문」. 갈래에 들어가면 펼치고, 그 안에서 다시 누르면 접는다. 수는 하위 줄에 두고 접었을 때만 부모 줄에 합계 */}
           <button className="nav side-row" aria-expanded={recordsOpen} data-ui="기록 블록" title={t('작업과 메모 · 할 일 · 질문', 'Tasks, and memos, to-dos and questions')}
             onClick={() => { if (recordsSub) setRecordsOpen((v) => !v); else { setRecordsOpen(true); go({ page: lastRecords, rid }) } }}>

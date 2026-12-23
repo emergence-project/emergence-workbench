@@ -85,6 +85,9 @@ export type Route =
   /** 메모 · 할 일 · 질문. 작업은 tasks (명세 108) */
   | { page: 'records'; rid: string }
   | { page: 'tasks'; rid: string }
+  /** 프로젝트의 에이전트 화면(새 대화 · 최근 대화 · 최근 작업과 작업물)과 그 하위 줄 「대화 목록」 (명세 114) */
+  | { page: 'agent-home'; rid: string }
+  | { page: 'agent-chats'; rid: string }
   | { page: 'edits'; rid: string; key?: string }
   | { page: 'problems'; rid: string; id?: string; view?: FlowView; at?: string; attempt?: string }
   | { page: 'info'; rid: string }
@@ -140,6 +143,7 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'todo') return { page: 'records', rid: parts[1] }
     if (parts[2] === 'records') return { page: 'records', rid: parts[1] }
     if (parts[2] === 'tasks') return { page: 'tasks', rid: parts[1] }
+    if (parts[2] === 'agent') return { page: parts[3] === 'chats' ? 'agent-chats' : 'agent-home', rid: parts[1] }
     if (parts[2] === 'problems') {
       const q = new URLSearchParams(query), view = q.get('view'), at = q.get('at')
       // 시도 화면은 보기 · 고른 점 없이 흐름과 시도만
@@ -287,6 +291,8 @@ export function href(r: Route): string {
     case 'todo': return `#/r/${e(r.rid)}/todo`
     case 'records': return `#/r/${e(r.rid)}/records`
     case 'tasks': return `#/r/${e(r.rid)}/tasks`
+    case 'agent-home': return `#/r/${e(r.rid)}/agent`
+    case 'agent-chats': return `#/r/${e(r.rid)}/agent/chats`
     case 'problems': {
       if (r.id && r.attempt) return `#/r/${e(r.rid)}/problems/${e(r.id)}/${e(r.attempt)}`
       const q = [r.view && `view=${r.view}`, r.id && r.at && `at=${e(r.at)}`].filter(Boolean).join('&')

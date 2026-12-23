@@ -34,7 +34,7 @@ was: [layout/terms, principles/definitions]
 - **원고** — 결과를 모으는 개인 초고. 왼쪽 사이드바 › 문서 › 원고에서 봅니다.
 - **참고 자료** — 실제로 가진 PDF · 파일. 노트가 인용한 논문 정보(bib)와 논문 라이브러리의 PDF는 따로 봅니다. 왼쪽 사이드바 › 자료에서 봅니다.
 - **작업물** — 에이전트가 건넨 파일. 왼쪽 사이드바 › 자료 › 작업물에서 봅니다.
-- **왼쪽 목차** — 프로젝트 정보 · 에이전트 · 기록, 문서(수정 검토 · 원고 · 주제), 자료(참고 자료 · 작업물), 확장(켠 확장의 줄, 예: 흐름) 차례입니다. 에이전트 줄은 오른쪽 사이드바의 이 프로젝트 대화를 엽니다.
+- **왼쪽 목차** — 프로젝트 정보 · 에이전트 · 기록, 문서(수정 검토 · 원고 · 주제), 자료(참고 자료 · 작업물), 확장(켠 확장의 줄, 예: 흐름) 차례입니다. 에이전트 줄은 가운데에 이 프로젝트의 에이전트 화면(새 대화 · 최근 대화 · 최근 작업과 작업물)을 열고, 그 화면에 있을 때만 하위 줄 「대화 목록」을 펼칩니다(12/23).
 - **파일** — 저장소의 모든 파일. 왼쪽 사이드바 머리줄의 ⋯ › 「파일」에서 봅니다.
 ### 지킬 것
 - 앱은 연구 저장소의 구조를 앱에 맞게 바꾸지 않습니다. 앱이 남기는 것은 `workbench/`에만 둡니다.
@@ -49,6 +49,10 @@ was: [layout/terms, principles/definitions]
   - 출처: #868, 사용자 결정 「안 A」
 - **왼쪽 목차를 프로젝트 정보 · 에이전트 · 기록 | 문서 | 자료 | 확장으로 나눈다(시안 「프로젝트 목차」 안 3). 원고는 내가 쓰는 글이라 문서로, 자료는 읽는 파일과 만든 파일만. 프로젝트 정보의 하위 줄은 늘 접고, 주제는 다섯까지 보인다.** (2026-12-08)
   - 까닭: 목차가 길고 갈래 이름이 하는 일을 말하지 않았다.
+- **왼쪽 목차의 「에이전트」 줄은 가운데에 에이전트 화면을 연다. 2026-12-08에는 이 줄이 오른쪽 에이전트 칸을 열었다. 그 칸은 이제 오른쪽 레일의 아이콘으로 여닫는다.** (2026-12-23)
+  - 까닭: 사용자가 새 대화를 시작하고, 최근에 한 일을 한 화면에서 이어 간다. 하위 줄은 그 화면에서만 펼쳐 목차의 처음 줄 수가 늘지 않는다.
+  - 다시 볼 때: 사용자가 오른쪽 칸을 여닫는 길을 찾지 못할 때.
+  - 출처: #1504, 사용자 결정(명세 114)
 
 <!-- en -->
 - A project is one piece of research, and its kind is Research or Work. Open it from its rail button or from Home.
@@ -74,7 +78,7 @@ was: [layout/terms, principles/definitions]
 - **Manuscript** — a personal draft that gathers results. Seen in Left sidebar › Documents › Manuscript.
 - **Reference materials** — PDFs and files the user actually has. Paper details a note cites (bib) and PDFs in the paper library are seen separately. Seen in Left sidebar › Materials.
 - **Outputs** — files that agents handed over. Seen in Left sidebar › Materials › Outputs.
-- **Left table of contents** — Project info, Agent and Records; Documents (Edit review, Manuscript, Topics); Materials (References, Outputs); Extensions (rows of extensions that are on, such as Flow). The Agent row opens this project's conversations in the right sidebar.
+- **Left table of contents** — Project info, Agent and Records; Documents (Edit review, Manuscript, Topics); Materials (References, Outputs); Extensions (rows of extensions that are on, such as Flow). The Agent row opens this project's agent page in the center (new conversation, recent conversations, recent tasks and outputs), and shows its sub-row "Conversations" only while the user is there (12/23).
 - **Files** — every file of the repository. Seen in ⋯ › Files in the left sidebar header.
 ### Keep
 - The app does not change the structure of a research repository to suit itself. What the app keeps goes only in `workbench/`.
@@ -89,3 +93,7 @@ was: [layout/terms, principles/definitions]
   - Source: #868, user decision "option A"
 - **The left table of contents is split into Project info, Agent, Records | Documents | Materials | Extensions (mockup "Project table of contents", option 3). Manuscripts are the user's own writing, so they move to Documents; Materials keeps only files read and files made. Project info's sub-rows stay folded, and up to five topics show.** (2026-12-08)
   - Why: the list was long and its group names did not say what they held.
+- **The "Agent" row in the left contents opens the agent page in the center. On 2026-12-08 the row opened the Agent panel on the right. The user now opens and closes that panel with its icon on the right rail.** (2026-12-23)
+  - Why: the user starts a conversation and picks up recent work on one screen. The sub-row opens only on that screen, so the contents do not start longer.
+  - Revisit when: the user cannot find how to open or close the right panel.
+  - Source: #1504, the user's decision (spec 114)

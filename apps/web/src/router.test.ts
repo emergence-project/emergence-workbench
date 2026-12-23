@@ -49,6 +49,8 @@ const ROUTES: Route[] = [
   { page: 'map', rid: 'alpha' },
   { page: 'records', rid: 'alpha' },
   { page: 'tasks', rid: 'alpha' },
+  { page: 'agent-home', rid: 'alpha' },
+  { page: 'agent-chats', rid: 'alpha' },
   { page: 'info', rid: 'alpha' },
   { page: 'notes', rid: 'alpha' },
   { page: 'concepts', rid: 'alpha' },
