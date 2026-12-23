@@ -28,6 +28,10 @@ code:
   - apps/web/src/AgentAskParts.tsx
   - apps/web/src/AgentAskHeavy.tsx
   - apps/web/src/askReason.ts
+  - apps/web/src/AgentConfirmCard.tsx
+  - apps/server/src/agentConfirmCard.ts
+  - apps/server/src/repoConfirm.ts
+  - packages/core/src/contract/agentConfirm.ts
 ---
 <!-- ko -->
 - **권한 이름**: 대화마다 읽기 전용 · 묻기 · 계획 · 편집 자동 · 자동 가운데 하나를 고릅니다(12/1 전 이름 수동 · 편집 자동 수락). 앱은 명령을 하는 일(읽기 · 편집 · 삭제 · 실행 · 웹 보기 · 외부)로 나누어 판정합니다([명령 판정](#/about/agents/command-verdict)).
@@ -40,8 +44,13 @@ code:
     - 지우기 카드는 대상이 git이 추적하는 파일이어도 모두 문장입니다(「자동」에서 묻지 않는 지우기는 카드가 없음). 앱은 카드를 잴 때 git을 돌리지 않습니다: 에이전트가 고친 저장소 설정의 명령이 격리 밖에서 돌 수 있고, 에이전트 셸의 자리도 알 수 없기 때문입니다.
 - **계획 카드**: 「계획」 권한의 대화는 계획 카드에 답 셋으로 답합니다: 1 허락 · 수정 자동 · 2 허락 · 하나씩 확인(편집마다 묻는 「묻기」 권한. 전 이름 「네, 수동」은 온전한 「네」가 아니라서 바꿈, 12/1 결정, #918) · 3 아니요, 바꿀 점 쓰기(그 자리에 바꿀 것을 씀). 고른 답이 그 뒤의 권한이 되고, 숫자 키로도 고릅니다. 계획 카드는 사용자만 답합니다(카드에 적힘, 11/30).
 - **질문 카드**(12/13): 에이전트가 AskUserQuestion으로 물으면 허락 카드의 코드 상자 대신 질문 카드가 뜹니다. 묻는 말은 머리줄에, 번호 붙은 선택지(이름과 옅은 설명)와 「직접 쓰기」는 내용 상자에 있고, 여럿 고르기 질문은 여러 개를 고릅니다. 질문이 여럿이면 한 장씩 넘깁니다: 답할 카드 묶음과 같은 「‹ 1 / 3 ›」(CardPager)이 질문 머리줄에 있고, 하나 고르기 질문은 고르면 다음 장으로 가며, 모두 답하면 「보내기」가 켜집니다. 질문 하나 · 하나 고르기면 누르는 즉시 보내고, 아니면 「보내기」로 보냅니다. 고른 답은 도구의 답으로 에이전트에게 갑니다. 「답하지 않고 닫기」는 도구를 거절합니다. 이 도구는 무엇도 바꾸지 않으므로 권한 판정을 거치지 않고, 사용자만 답합니다(중앙은 답하지 못함).
+- **확정 카드**(12/23): 프로젝트 대화가 브랜치의 일을 마치면 「확정할까요?」 카드를 띄웁니다(도구 `confirm_ask`). 카드는 저장소와 공개 여부, 올릴 컴퓨터, 브랜치 → 기본 브랜치, 바뀐 파일 수, PR 제목, 설명 항목과 근거 커밋을 보입니다. 어느 설명에도 없는 커밋은 「설명 없는 커밋」으로 따로 보입니다. 답은 1 확정(올리기 · PR · 합치기) · 2 PR까지만 · 3 하지 않기 · 4 아니요, 할 말 쓰기입니다. 누르면 브랜치가 있는 컴퓨터의 앱이 합니다. 대화는 GitHub 로그인을 받지 않습니다.
+  - 공개 저장소에서는 「사용자는 <소유자/저장소>에 공개로 올리기를 허용합니다」를 쳐야 1과 2가 켜집니다. 공개인지 읽지 못하면 공개로 봅니다.
+  - 그 브랜치에 열린 PR이 이미 있으면 그 PR에 올립니다. 카드가 번호를 보이고, 그 PR의 제목과 설명은 고치지 않습니다.
+  - 합치기는 커밋과 작성자를 그대로 남깁니다(merge commit). GitHub 검사가 도는 중이면 60분까지 기다리고, 앱을 다시 켜도 이어 기다립니다.
+  - 카드를 연 뒤 새 커밋이 생기거나, 검사가 실패하거나, 기본 브랜치와 부딪히거나, 올릴 권한이 없으면 합치지 않습니다. 까닭은 접힌 카드와 대화에 보입니다.
 - **시작 권한**: 새 대화가 시작할 권한은 대화 종류마다 설정 › 에이전트 › 대화 기본 설정에서 고릅니다(12/1). Codex · Gemini는 에이전트마다 정한 **상한**보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
-- **OS 격리**(11/27): 연구 프로젝트 · 지식 · 중앙 대화의 명령은 운영체제가 가둡니다. 쓰기 · 읽기 · 네트워크의 벽과 이 컴퓨터로 나가지 못하는 것(12/1)은 [명령의 OS 격리](#/about/agents/command-sandbox)에 있습니다.
+- **OS 격리**(11/28 결정, #774): 연구 프로젝트 · 지식 · 중앙 대화의 명령은 운영체제가 가둡니다. 쓰기 · 읽기 · 네트워크의 벽과 이 컴퓨터로 나가지 못하는 것(12/1)은 [명령의 OS 격리](#/about/agents/command-sandbox)에 있습니다.
 ### 목적
 - 에이전트가 일하는 동안 사용자가 매번 묻는 카드에 붙잡히지 않으면서, 되돌릴 수 없는 일은 사용자가 정하게 합니다.
 ### 의도
@@ -59,14 +68,13 @@ code:
 - 실행의 「늘」은 그 프로그램만 허락합니다. 한 줄에 다른 프로그램이 붙으면 다시 묻습니다.
 - 계획 카드와 읽지 못한 명령 카드는 사용자만 답합니다. 중앙이 대신 답하지 않습니다.
 - 앱이 무겁다고 가려낸 일은 사용자가 친 문장으로만 허락합니다. 중앙은 이 카드에 답하지 않고, 서버도 친 문장을 다시 견줍니다.
+- 확정 카드는 사용자만 답합니다. 앱은 카드에 적힌 끝 커밋만, 강제로 올리지 않고, 연구 저장소의 훅과 설정을 쓰지 않고 올립니다.
 - Codex · Gemini는 상한보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
 ### 결정
 - **실행의 「늘」이 뒤에 붙인 다른 프로그램까지 돌리지 않는다.** (2026-11-21)
   - 출처: #618
 - **권한에 「자동」을 더한다: 읽기 · 작업 폴더 명령 · 웹은 묻지 않고 크리티컬한 일만 묻는다.** (2026-11-23)
   - 출처: #667
-- **연구 · 지식 대화의 명령을 OS 격리 안에서 돌린다.** (2026-11-28)
-  - 출처: #774
 - **계획 카드는 사용자만 답한다.** (2026-11-30)
   - 출처: #879
 - **시작 권한을 대화 종류마다 대화 기본 설정의 표에서 고른다.** (2026-12-01)
@@ -77,6 +85,10 @@ code:
 - **지우기는 모두 무겁다. git 상태로 좁히던 것을 뺀다(사용자 결정 12/9 「좁히기를 뺀」).** (2026-12-09)
   - 까닭: 카드를 잴 때 git을 돌리면 에이전트가 고친 설정의 명령이 서버에서 돌고, 에이전트 셸의 자리를 알 수 없다.
 - **이 앱 저장소의 `claude/*` 브랜치 push는 공개 저장소지만 묻지 않는다. 그 브랜치는 PR 검토를 거쳐야 main에 들어간다(사용자 결정 「예외로 둠」). main push와 남의 저장소 push는 그대로 묻는다.** (2026-12-09)
+- **프로젝트 대화의 올리기 · PR · 합치기는 「확정할까요?」 카드 하나로 한다. 앱이 대신 하고, 대화의 격리는 풀지 않는다(사용자 결정 「시안 confirm-card로 진행」).** (2026-12-23)
+  - 까닭: 격리된 대화는 GitHub에 올릴 수 없어, 사용자가 터미널 명령을 받아 직접 돌려야 했다.
+  - 다시 볼 때: 파일을 골라 확정하는 일(할 일 97의 3단계)이 이 카드를 넓힐 때.
+  - 출처: 피드백 12/14 14:40
 - **앱이 다 읽지 못했을 뿐인 명령은 문장 없이 한 번 눌러 허락한다. 보이는 지우기 · 강제 올리기 · 보내기만 문장의 대상이고, 명령 전문은 문장에 넣지 않는다(사용자 결정 「이렇게 하자」).** (2026-12-23)
   - 까닭: 긴 명령이 문장에 들어가 읽지 않고 붙여 넣게 되었다. 앱이 읽지 못한 글 속에 숨은 지우기가 한 번 눌러 지나갈 수 있음은 감수한다.
   - 다시 볼 때: 한 번 누른 명령이 숨은 지우기를 돌린 일이 생기면.
@@ -93,8 +105,13 @@ code:
     - Every delete card needs the sentence, even for files git tracks (a delete that Auto does not ask about has no card). The app does not run git while weighing a card: repository config the agent can change could run commands outside isolation, and the app cannot see the agent shell's directory.
 - **Question cards** (12/13): when an agent asks with AskUserQuestion, a question card shows instead of a permission card with a code box. The question is on the head line, and the numbered options (name and a light description) and "Write my own" are in the content box; a pick-any question takes several. Several questions page one at a time with the same "‹ 1 / 3 ›" pager as the stacked answer cards (CardPager), on the question's head line; a single-pick question moves on when picked, and "Send" turns on once every question has an answer. With one single-pick question a click sends at once; otherwise "Send" sends. The picks go back to the agent as the tool's answer. "Close without answering" declines the tool. The tool changes nothing, so it skips the permission verdict, and only the user answers it (central cannot).
 - **Plan cards**: a conversation on Plan answers the plan card with three answers: 1 Allow, auto-edit · 2 Allow, confirm one by one (Ask, which asks for each edit; formerly "Yes, manual", renamed because it was not a full "yes", 12/1 decision, #918) · 3 No, say what to change (type the change there). The chosen answer becomes the permission from then on, and number keys pick it too. Only the user answers plan cards (the card says so, 11/30).
+- **Confirm card** (12/23): when a project conversation has finished the work on a branch, it opens a "Confirm this?" card (tool `confirm_ask`). The card shows the repository and whether it is public, the computer that will push, branch → default branch, the number of changed files, the pull request title, and the descriptions with their commits. Commits that no description covers show separately as "commits without a description". The answers are 1 Confirm (push, pull request, merge) · 2 Pull request only · 3 Do not do it · 4 No, write a note. The app on the computer that has the branch then does the work. The conversation never gets the GitHub login.
+  - For a public repository, 1 and 2 turn on only after the user types "The user allows publishing to the public repository <owner/repository>". A repository whose visibility cannot be read counts as public.
+  - When the branch already has an open pull request, the app uses it. The card shows its number, and its title and description stay as they are.
+  - The merge keeps the commits and their authors as they are (merge commit). While GitHub checks run, the app waits up to 60 minutes, and goes on waiting after an app restart.
+  - The app does not merge when a new commit appeared after the card opened, a check failed, the branch conflicts with the default branch, or there is no permission to push. The folded card and the conversation show the reason.
 - **Starting permission**: the permission a new conversation starts with is chosen per conversation kind in Settings › Agents › Conversation defaults (12/1). Codex and Gemini never start wider than the **limit** set for each agent. A permission changed inside a conversation applies to that conversation only.
-- **OS isolation** (11/27): the operating system confines the commands of research project, knowledge and Central conversations. The walls for writing, reading and the network, and why commands cannot reach this computer (12/1), are in [OS isolation for commands](#/about/agents/command-sandbox).
+- **OS isolation** (11/28 decision, #774): the operating system confines the commands of research project, knowledge and Central conversations. The walls for writing, reading and the network, and why commands cannot reach this computer (12/1), are in [OS isolation for commands](#/about/agents/command-sandbox).
 ### Purpose
 - Keep the user from being held up by a card for every step while an agent works, and still leave the steps that cannot be undone to the user.
 ### Intent
@@ -112,14 +129,13 @@ code:
 - "Always" for running allows only that program. Another program added to the line asks again.
 - Only the user answers plan cards and cards for commands that could not be read. Central does not answer them.
 - A step the app finds heavy is allowed only by the sentence the user types. Central does not answer these cards, and the server checks the typed sentence again.
+- Only the user answers confirm cards. The app pushes only the last commit shown on the card, never forces, and does not use the hooks or config of the research repository.
 - Codex and Gemini never start wider than their limit. A permission changed inside a conversation applies to that conversation only.
 ### Decisions
 - **"Always" for running does not run other programs added to the line.** (2026-11-21)
   - Source: #618
 - **Add the "Auto" permission: reading, work-folder commands and the web do not ask; only critical steps ask.** (2026-11-23)
   - Source: #667
-- **Commands in research and knowledge conversations run inside OS isolation.** (2026-11-28)
-  - Source: #774
 - **Only the user answers plan cards.** (2026-11-30)
   - Source: #879
 - **The starting permission is chosen per conversation kind in the Conversation defaults table.** (2026-12-01)
@@ -130,6 +146,10 @@ code:
 - **Every delete is heavy. Narrowing by git state is removed (user decision 12/9).** (2026-12-09)
   - Why: running git while weighing a card would run commands from config the agent controls on the server, and the app cannot see the agent shell's directory.
 - **Pushing a `claude/*` branch of this app's repository is not asked about, although the repository is public. Such a branch reaches main only through a reviewed PR (user decision). Pushing main or another repository is still asked about.** (2026-12-09)
+- **A project conversation pushes, opens a pull request and merges through one "Confirm this?" card. The app does the work, and the conversation stays isolated (user decision).** (2026-12-23)
+  - Why: an isolated conversation cannot push to GitHub, so the user had to run terminal commands by hand.
+  - Revisit when: confirming picked files (step 3 of to-do 97) widens this card.
+  - Source: feedback 12/14 14:40
 - **A command the app merely could not read in full is allowed with one click, without a sentence. Only visible deletes, force pushes and sends are the target of the sentence, and the whole command never goes into it (user decision).** (2026-12-23)
   - Why: long commands ended up in the sentence, so users pasted it without reading. A delete hidden in text the app cannot read may pass with one click; this is accepted.
   - Revisit when: a command allowed with one click ran a hidden delete.

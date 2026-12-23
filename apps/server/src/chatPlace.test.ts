@@ -94,6 +94,13 @@ describe('대화를 서버에서', () => {
     expect(calls).toHaveLength(m)
     await app.inject({ method: 'POST', url: '/api/agent-chats/s1/feedback-card', payload: { card: 'c1', answer: 'file' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/feedback-card')
+    // 확정 카드의 답 (12/23 명세 95 C6 · C9)도 같다: 화면의 누름은 브랜치가 있는 서버로 가고, 에이전트의 요청은 여기서 멈춘다
+    const k = calls.length
+    // 글자를 바꿔 적은 주소(%2D)는 app.ts의 oddPath가 먼저 거절한다
+    for (const [p, code] of [['confirm-card', 403], ['confirm%2Dcard', 400]] as const) expect((await app.inject({ method: 'POST', url: `/api/agent-chats/s1/${p}`, payload: { card: 'c1', answer: 'confirm' }, headers: { 'x-rw-agent': 'claude-code' } })).statusCode).toBe(code)
+    expect(calls).toHaveLength(k)
+    await app.inject({ method: 'POST', url: '/api/agent-chats/s1/confirm-card', payload: { card: 'c1', answer: 'confirm' } })
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/confirm-card')
     // 서버에서 도는 대화의 것은 전처럼 넘긴다
     await app.inject({ method: 'POST', url: '/api/agent-central/help', payload: { chat: 's1', text: '도와 주세요' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/help')
