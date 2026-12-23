@@ -3,10 +3,12 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { FeedbackItem } from './api'
 import { agentChatsApi, type ChatItem, type ChatRow } from './api/agentChats'
-import { ChatStateMark, stateName as chatStateName, useChat } from './AgentChats'
+import { ChatStateMark, ChatView, stateName as chatStateName, useChat } from './AgentChats'
 import { useFeedbackChat } from './FeedbackAgentLine'
+import { FeedbackTalk } from './FeedbackConversation'
 import { feedbackChatPart } from './feedbackChatPart'
-import { t } from './i18n'
+import { feedbackConversation } from './feedbackThread'
+import { plural, t } from './i18n'
 import { qk } from './queries'
 import { href } from './router'
 import { TextButton } from './parts/Button'
@@ -40,6 +42,25 @@ export function useFeedbackTalkChat(e: FeedbackItem): { chat: ChatRow | null; li
   const bundle = chat.bundle && chat.bundle.length > 1 ? chat.bundle : undefined
   const part = full && feedbackChatPart(full.items, e.key, bundle)
   return { chat, live, lines: part ? chatLines(part.items, e.key) : [], ...(bundle && { bundle: bundle.length }) }
+}
+
+/**
+ * 자동 처리를 켠 항목의 대화 (12/23): 맡은 대화를 여느 에이전트 대화와 같은 모양 · 같은 입력란으로 보고서 아래에 둔다.
+ * 피드백 화면에서 주고받은 옛 기록(처리 · 답 · 마지막 답 되돌리기)은 위에 접어 둔다
+ */
+export function OwnTalk({ e, chat }: { e: FeedbackItem; chat: ChatRow }) {
+  const n = feedbackConversation(e).filter((s) => s.kind !== '대기').length
+  return <>
+    {n > 0 && (
+      <details className="fbp-earlier">
+        <summary>{t(`보고서에 남은 처리와 답 ${n}개`, `${plural(n, 'handling or answer', 'handlings and answers')} kept with the report`)}</summary>
+        <FeedbackTalk e={e} chatWaiting />
+      </details>
+    )}
+    <div className="fbp-own">
+      <ChatView id={chat.id} head={false} onDeleted={() => undefined} onSaved={() => undefined} />
+    </div>
+  </>
 }
 
 /** 대화 머리 오른쪽: 맡은 대화의 상태 · PR · 대화 화면에서 열기 · 일하는 중이면 멈추기 */

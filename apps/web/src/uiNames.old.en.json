@@ -1,4 +1,5 @@
 {
+  "새 대화에 맡기기 창": "Hand over dialog",
   "지시 상태": "Instruction status",
   "판단할 지시": "Instruction to decide",
   "맡긴 일 수": "Delegated work counts",
@@ -49,6 +50,10 @@
   "시도 이름": "Attempt name",
   "절 이력": "Section history",
   "작업 현황 끝남 · 오늘": "Work status: done today",
+  "작업 현황 진행 중": "Work status: in progress",
+  "작업 현황 합칠 준비": "Work status: ready to merge",
+  "작업 현황 종료 · 오늘": "Work status: done today",
+  "피드백 모두 보기": "See all feedback",
   "그림에 대한 말": "About the figure",
   "방 답하는 방식": "Answer mode",
   "중앙 계정": "Central account",

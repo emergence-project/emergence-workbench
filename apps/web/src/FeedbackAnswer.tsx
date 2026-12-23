@@ -4,6 +4,7 @@ import { ComposeBox } from './parts/Conversation'
 import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
 import { centralUnconfirmed, confirmedInChat, isCentralAsk } from '@rw/core'
 import { t } from './i18n'
+import { useFeedbackAuto } from './FeedbackAgentLine'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
 import { draftMap } from './unsent'
@@ -50,6 +51,27 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
 }
 
 /**
+ * 주 버튼 하나 (primaryOf): 이대로 진행 · 확인 · 닫기. 보고서의 행동 줄과 크게 본 창의 위 줄이 함께 쓴다.
+ * 승인은 결과를 알린 답에만 (확인 전인 중앙 대화의 글 · 대화에서 함께 끝낸 처리는 빼고, 12/1).
+ * stale: 보던 판보다 새 판이 있으면 그 판을 보기 전에는 누르지 못한다. note: 진행과 함께 적을 말 (크게 본 시안의 이름)
+ */
+export function JudgeButton({ e, verdict, stale, note }: { e: FeedbackItem; verdict: '진행' | '승인' | null; stale?: boolean; note?: string }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  if (!verdict || (verdict === '승인' && (!answerable(e) || centralUnconfirmed(e) || confirmedInChat(e)))) return null
+  const send = () => {
+    setBusy(true)
+    api.reviewFeedback(e.key, verdict, note).then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
+  }
+  const go = verdict === '진행'
+  return <>
+    {error && <span className="error-text">{error}</span>}
+    <Button type="button" primary data-ui={go ? '이대로 진행' : '처리 승인'} disabled={busy || stale} onClick={send}
+      title={stale ? t('새 판을 먼저 보세요', 'See the new version first') : go ? t('이 보고서대로 만들게 합니다', 'Have it built as this report says') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')}>{go ? t('이대로 진행', 'Go ahead') : t('확인 · 닫기', 'Confirm · close')}</Button>
+  </>
+}
+
+/**
  * 아래 입력란 (10/8 시안 · 11/8 시안 N7ik 3절): 승인이 아닌 의견은 여기서 종류를 고르고 글을 적어 보낸다. 의견은 주고받은 대화에 남는다.
  * 의견 종류는 상자 위, 상자는 에이전트 대화의 작은 입력란이고 보내기는 상자 안 오른쪽 아래 둥근 ↑(⌘↵) (11/30 사용자 결정 안 A).
  * - 결과를 알린 답(반영 · 답변 · 거절 · 나중에): 진행 · 질문 · 논의 · 반려. 승인은 위 지금 처리 카드에.
@@ -77,6 +99,7 @@ const PILL_DESC: Record<Opinion, string> = {
 /** pill: 피드백 화면의 한 줄 입력란. 종류 고르기는 상자 안 왼쪽 아래 작은 알약(위로 열리는 메뉴), 아니면(크게 보기 · 폰) 상자 위 세그먼트 */
 /** marks: 크게 본 그림 옆이면 그림에 모은 댓글 (칩은 글 칸 위, 보낼 때 위치와 말을 글 끝에, PictureChat.tsx) */
 /** start: 처음 골라 둘 의견 종류. 폰 카드의 「질문」으로 열면 「진행」이 골라져 있어, 물은 글이 진행으로 갔다 (12/22) */
+/** 자동 처리를 켰으면 종류를 고르지 않는다 (12/23): 글은 맡은 대화로 바로 가고 에이전트가 말뜻을 읽는다. 진행은 「이대로 진행」으로 */
 export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: FeedbackItem; focus?: boolean; start?: Opinion; prefix?: string; approve?: boolean; pill?: boolean; marks?: MarkKit }) {
   // 적던 답은 다른 항목 · 다른 화면을 보고 와도 남는다 (보내면 지움, 앱을 다시 열면 없음)
   const draft = prefix ? `${e.key}\n${prefix}` : e.key
@@ -87,7 +110,8 @@ export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: 
   const [picked, setPicked] = useState<Opinion | null>(start ?? null)
   // 중앙 대화가 남긴 글의 확인 물음(11/30)에는 진행 · 논의 · 중단만: 확인 전 코멘트는 답할 관리자가 없다 (규약 6절).
   // 확인 전에는 논의 뒤에도 반려 대신 중단 (12/1): 서버가 반려 · 승인을 받지 않으므로, 어떤 답이 적혀 있든 닫을 길을 둔다
-  const choices = opinions(e)
+  const talks = useFeedbackAuto(e).on
+  const choices: Opinion[] = talks ? ['코멘트'] : opinions(e)
   // 결정을 묻는 답은 「진행」이 골라진 채로 시작해 그대로 보내면 된다 (11/8 20:41 시안 코멘트). 나머지는 질문
   const choice = picked && choices.includes(picked) ? picked : choices.includes('진행') && asksUser(e) ? '진행' : '코멘트'
   const marked = !!marks?.marks.length
@@ -101,13 +125,13 @@ export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: 
       .then(() => { setText(''); setPicked(null); setError(null); marks?.clear() }, (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
   // 관리자 차례(처리 전 · 코멘트에 답하기 전 · 다시 처리하기 전)에는 입력란을 두지 않는다 (10/10 13:02)
-  const hint = NEEDS_TEXT.includes(choice) ? `${REPLY_MEANING[choice]}: ${t('적어 주세요', 'write it here')}` : `${REPLY_MEANING[choice]} · ${t('덧붙일 말 (선택)', 'anything to add (optional)')}`
+  const hint = talks ? t('이어서 말하기', 'Keep talking') : NEEDS_TEXT.includes(choice) ? `${REPLY_MEANING[choice]}: ${t('적어 주세요', 'write it here')}` : `${REPLY_MEANING[choice]} · ${t('덧붙일 말 (선택)', 'anything to add (optional)')}`
   const pick = choices.length > 1 && pill && (
     <MoreMenu pop up align="start" ui="의견 종류" tip={t('의견 종류', 'Kind of reply')} chip={{ label: PILL_NAME[choice], className: 'small' }}
       items={choices.map((c) => ({ label: PILL_NAME[c], desc: PILL_DESC[c], checked: c === choice, radio: { group: t('의견 종류', 'Kind of reply') }, onClick: () => setPicked(c) }))} />
   )
   return (
-    <ComposeBox value={text} onChange={setText} placeholder={pill ? t(`${PILL_NAME[choice]} · ${NEEDS_TEXT.includes(choice) ? '적어 주세요' : '덧붙일 말 (선택)'}`, `${PILL_NAME[choice]} · ${NEEDS_TEXT.includes(choice) ? 'write it here' : 'anything to add (optional)'}`) : hint}
+    <ComposeBox value={text} onChange={setText} placeholder={pill && !talks ? t(`${PILL_NAME[choice]} · ${NEEDS_TEXT.includes(choice) ? '적어 주세요' : '덧붙일 말 (선택)'}`, `${PILL_NAME[choice]} · ${NEEDS_TEXT.includes(choice) ? 'write it here' : 'anything to add (optional)'}`) : hint}
       error={error} focus={focus} rows={pill ? 1 : undefined} chips={<MarkChips kit={marks} />}
       start={pick || (approve && <ApproveButton e={e} inline />)}
       send={{ onSend: send, disabled: busy || !canSend, tip: canSend ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write a reply to send') }}

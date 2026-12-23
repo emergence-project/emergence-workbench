@@ -56,8 +56,10 @@ export const DEFAULT_SCREENS = [
   // 프로젝트 정보의 네 쪽 (10/16): 개요 · 현황 · 규칙 · 저장소
   ['info', '#/r/{rid}/info', '노트 정보'],
   ['info-status', '#/r/{rid}/status', '최근 기록'],
-  // 모든 저장소 (10/31, 레일의 에이전트 아래 폴더 아이콘): 프로젝트마다 GitHub와 같은지 · 동기화하기
+  // 모든 저장소 (10/31, 12/23부터 설정 › 저장소): 프로젝트마다 GitHub와 같은지 · 동기화하기
   ['repos', '#/repos', '저장소 줄'],
+  // 프로젝트 하나의 저장소 (12/23): 에이전트 왼쪽 사이드바의 「저장소」 줄이 여는 가운데 화면
+  ['agent-repo', '#/agent/repo/{rid}', '저장소 줄'],
   // 규칙 쪽 (옛 AGENTS.md 쪽): 저장소의 AGENTS.md, STATUS.md의 규칙 절, workbench/decisions/
   ['info-agents', '#/r/{rid}/agents', '결정'],
   // 지침 파일 탭 (명세 126): 규칙 아래 파일 줄 · 잠그기 · 연필, 연필을 누른 원문
@@ -211,6 +213,10 @@ export const DEFAULT_SCREENS = [
   ['agent-confirm-card', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-public', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-done', '#/agent/{done}', '확정 카드'],
+  // 프로젝트 정보 제안 카드 (12/23 피드백 09:12): 바꿀 칸만 지금 → 바꿈 · 「수정」이 연 수정 창(제안한 값) · 답한 뒤의 줄 (shots.mjs)
+  ['agent-info-card', '#/agent/{done}', '바꿀 프로젝트 정보'],
+  ['agent-info-edit', '#/agent/{done}', '프로젝트 고치기 칸', ['프로젝트 정보 수정하기 버튼']],
+  ['agent-info-done', '#/agent/{done}', '프로젝트 정보 카드'],
   // 새 대화의 프로젝트 고르기 (11/8 14:16 제안): 입력란 아래 알약 버튼의 메뉴(찾기 · 여럿 고르는 프로젝트 목록 · 고칠 곳 안내, 11/19)
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],
   // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 순서 (자동 · 묻기 · 편집 자동 · 계획, 그다음 읽기 전용. 이름은 12/1 「단계 하나를 고르게」로 바꿈)
@@ -248,9 +254,9 @@ export const DEFAULT_SCREENS = [
   ['agent-panel-review', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="대화 헤더"] [data-ui="검토 버튼"]']],
   ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],
   // 중앙 대화 (11/16 "중앙 에이전트"): 처음 말하는 화면, 그리고 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연 중앙 (shots.mjs, {central})
-  // 에이전트 › 작업물 (12/8, 12/2 시안 F 안 A): 대화 목록 중앙 아래 「작업물 · 기다림 n」 줄과 받은편지함(모든 프로젝트의 기다림 카드를 프로젝트 → 건넨 대화로 묶음, 12/20 시안 A2). 둘째는 카드를 골라 오른쪽 정보 칸(곳 · 판)을 연 모습
+  // 에이전트 › 작업물 (12/8, 12/2 시안 F 안 A): 대화 목록 중앙 아래 「작업물 · 기다림 n」 줄과 받은편지함(모든 프로젝트의 기다림 카드를 프로젝트 → 건넨 대화로 묶음, 12/20 시안 A2). 둘째는 카드 ⋯ 「정보 보기」로 오른쪽 정보 칸(곳 · 판)을 연 모습
   ['agent-outputs', '#/agent/outputs', '[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"]'],
-  ['agent-outputs-info', '#/agent/outputs', '작업물 판', '[data-ui="작업물 받은편지함"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(1)'],
+  ['agent-outputs-info', '#/agent/outputs', '작업물 판', ['[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"] [data-ui="작업물 메뉴"]', '작업물 정보 보기']],
   ['agent-central-start', '#/agent/central', '중앙 시작'],
   ['agent-central', '#/agent/{central}', '작업 현황', '작업 현황 칸 버튼'],
   // 작업 현황에서 하위 대화의 허락에 바로 답하기 (12/1 안 A): 내 차례 줄 아래에 그 대화의 허락 카드(명령 · 네 · 늘 · 아니요). 꼭 매번 묻는 것(푸시)에는 「늘」이 없다.
@@ -354,6 +360,9 @@ export const DEFAULT_SCREENS = [
   ['start', '#/start', '시작하기 단계'],
   // 계정 (10/21): 시작 준비 (꼭 할 것) · 연결. 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
   ['settings-accounts', '#/account', '시작 준비 요약'],
+  // 알림 종의 「다른 컴퓨터에 새 프로젝트」 소식이 여는 절 (12/23): GitHub에 있는 것은 받기, 없는 것은 어디에 있는지
+  // 종에서 누르지 않고 주소로 연다: 전체를 찍을 때는 앞 화면이 남긴 새 소식에 밀려 이 줄이 「더 보기」 뒤에 있을 수 있다
+  ['settings-account-elsewhere', '#/account/elsewhere', '다른 컴퓨터의 프로젝트'],
   // 계정 › 연결 맨 아래 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크
   ['settings-account-agents', '#/account', '에이전트 계정 줄'],
   // 설정 › 기기 관리 (11/20): 이 앱을 쓰는 컴퓨터 목록 (예제는 지어낸 기기 셋)
@@ -483,9 +492,9 @@ export const DEFAULT_SCREENS = [
   ['project-agent-chats', '#/r/{rid}/agent/chats', '[data-ui="프로젝트 대화 목록"] [data-ui="대화 줄"]'],
   // 작업물은 작업별 묶음으로 보인다 (명세 114): shots.mjs가 색 바꾸기 그림과 2절 보고를 쓰는 작업 하나를 넣고 outputs-delete 뒤에 뺀다. 둘째 카드가 보고서, 넷째가 그래프 표다
   ['outputs', '#/r/{rid}/outputs', '작업물 작업 묶음'],
-  ['outputs-info', '#/r/{rid}/outputs', '작업물 판', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=1'],
+  ['outputs-info', '#/r/{rid}/outputs', '작업물 판', ['[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=1 >> [data-ui="작업물 메뉴"]', '작업물 정보 보기']],
   // 새 판 알림 (명세 114): 아직 보지 않은 새 판이 노트 둘을 바꾼 그림의 카드와 정보 칸. 노트와 표시는 outputs 화면의 작업과 함께 넣고 뺀다 (따로 찍을 때는 SHOTS_ONLY=outputs,outputs-changed,outputs-delete)
-  ['outputs-changed', '#/r/{rid}/outputs', '작업물 바뀐 노트', '[data-ui="작업물 화면"] [data-ui="작업물 카드"]:has-text("바뀜"), [data-ui="작업물 화면"] [data-ui="작업물 카드"]:has-text("changed")'],
+  ['outputs-changed', '#/r/{rid}/outputs', '작업물 바뀐 노트', ['[data-ui="작업물 화면"] [data-ui="작업물 카드"]:has-text("바뀜") [data-ui="작업물 메뉴"], [data-ui="작업물 화면"] [data-ui="작업물 카드"]:has-text("changed") [data-ui="작업물 메뉴"]', '작업물 정보 보기']],
   ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=3', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=1']],
   // 삭제 확인 창: 앞 화면(outputs-pick)이 고른 두 개(하나는 쓰임)를 그대로 두고 「삭제」를 누른다 (같은 주소라 고른 것이 남는다)
   ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', '선택 삭제'],
@@ -561,6 +570,8 @@ export const DEFAULT_SCREENS = [
   ['task-doc-more', '#/r/{rid}/k/{doc:judge}', '주장 카드', '[data-ui="주장 카드"] .tk-more button'],
   ['task-doc-run', '#/r/{rid}/k/{doc:judge}', '주장 카드', '실행 칩'],
   ['task-doc-end', '#/r/{rid}/k/{doc:end}', '끝낼 조건 확인'],
+  // 맡은 대화가 없는 작업을 맡기기 전에 보고 고치는 카드 (12/23 피드백)
+  ['task-doc-hand-over', '#/r/{rid}/k/{doc:end}', '맡길 내용 카드', '새 대화에 맡기기'],
   ['task-doc-closed', '#/r/{rid}/k/{doc:closed}', '닫은 작업'],
   ['task-doc-plan', '#/r/{rid}/k/{doc:plan}', '1절 미확인'],
   ['task-doc-plan-edit', '#/r/{rid}/k/{doc:plan}', '1절 미확인', '[data-ui="목표 · 끝낼 조건 · 계획"] .sec-head .a'],

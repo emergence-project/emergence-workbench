@@ -594,3 +594,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-confirm-items { list-style: none; display: grid; gap: var(--sp-1); max-height: calc(8 * 1.55em); overflow: auto; margin: var(--sp-2) 0 0; padding: var(--sp-2) 0 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
 .ac-confirm-items li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
 .ac-confirm-items .mono { flex: none; font-size: var(--fs-xs); }
+/* 프로젝트 정보 제안 카드 (12/23, AgentInfoCard.tsx): 바꿀 칸마다 지금 → 바꿈. 설명은 위아래로, 길면 그 안에서 내린다 */
+.ac-info-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ac-info-text { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-2); max-height: calc(12 * 1.55em); overflow: auto; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ac-info-text .memo-text { margin-top: 0; }
+.ac-info-warn { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }

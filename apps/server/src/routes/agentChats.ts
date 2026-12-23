@@ -13,6 +13,7 @@ import { registerAgentRoom } from './agentRoom.js'
 import { publishPaths } from '../pathsync.js'
 import { assertPrivateRemote } from '../personalRepo.js'
 import { registerAgentCentral } from './agentCentral.js'
+import { registerAgentBoard } from './agentBoard.js'
 import { registerChatOutside } from './agentChatOutside.js'
 import { registerClaudeAccounts } from './claudeAccounts.js'
 import { ClaudeAccounts, claudeCli } from '../claudeAccounts.js'
@@ -208,6 +209,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   if (!runner) repeat(app, { first: 5 * 60_000, every: 60 * 60_000, run: () => { chats.followState(); return chats.tidy() } })
   // 피드백 대화 돌보기 (CI 빨강 다시 보내기 · 합치기 · 반영됨 · 저절로 맡기기): 1분마다
   if (appWork && ctx.opts.feedbackDir) repeat(app, { first: 60_000, every: 60_000, run: () => chats.tickFeedback() })
+  // 올린 PR의 CI 상태 (「이 대화」 기본정보의 CI 줄, 12/23): 도는 동안만 1분마다
+  if (appWork) repeat(app, { first: 60_000, every: 60_000, run: () => chats.tickCi() })
   // 끝난 대화(PR을 합쳤거나 보관한 것)의 작업 폴더 치우기 (11/25): 10분마다. 잃을 것이 있는 폴더는 두고, 시안은 남긴다
   if (appWork) repeat(app, { first: 2 * 60_000, every: 10 * 60_000, run: () => chats.tidyWorktrees() })
   if (appWork && ctx.opts.feedbackDir) ctx.feedbackSaved = () => void chats.pickFeedback().catch(() => undefined)
@@ -429,6 +432,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
 
   registerAgentCentral(app, chats, ctx)
+  registerAgentBoard(app, chats, ctx)
   registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })
   registerAgentRoom(app, chats)
   // 계정 목록의 한도: 비었거나 오래된 계정만 뒤에서 채우고, 채우면 화면이 목록을 다시 받는다 (11/30)

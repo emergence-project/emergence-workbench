@@ -14,6 +14,16 @@ export const PROJECT_IMAGE_EXT = /\.(svg|png|jpe?g|webp|gif)$/i
 
 const oneLine = (v: string) => v.replace(/\s+/g, ' ').trim()
 
+/** 카드 그림 값: 저장소 기준 경로면 저장소 안의 그림 파일인지 본다. 저장(아래)과 에이전트의 제안(agentInfoCard.ts)이 함께 쓴다 */
+export function projectImage(repo: string, image: string): string {
+  const rel = image.trim()
+  if (rel && !parseCardFigureRef(rel)) {
+    const abs = path.resolve(repo, rel)
+    if (!abs.startsWith(repo + path.sep) || !PROJECT_IMAGE_EXT.test(rel) || !fs.existsSync(abs)) throw new WorkbenchError(400, t(`저장소 안의 그림 파일(svg·png·jpg)이 아님: ${rel}`, `Not a picture file (svg, png, jpg) in the repository: ${rel}`))
+  }
+  return rel
+}
+
 /**
  * research.yaml의 title·question·started·image만 바꾼다. 다른 칸(sources 등)과 주석은 그대로 둔다.
  * workbench/ 안 파일만 쓰므로 저장소의 원고·문서는 건드리지 않는다.
@@ -35,13 +45,7 @@ export function setResearchInfo(wb: Workbench, patch: InfoPatch, baseHash: unkno
   if (patch.image !== undefined) {
     // 라이브러리 참조는 라우트에서 범위·존재를 확인한다. 예전 저장소 기준 경로도 계속 받는다
     if (typeof patch.image !== 'string') throw new WorkbenchError(400, t('그림은 라이브러리 참조 또는 저장소 기준 경로', 'The picture must be a library reference or a path in the repository'))
-    const rel = patch.image.trim()
-    if (rel && !parseCardFigureRef(rel)) {
-      const repo = wb.repo
-      const abs = path.resolve(repo, rel)
-      if (!abs.startsWith(repo + path.sep) || !PROJECT_IMAGE_EXT.test(rel) || !fs.existsSync(abs)) throw new WorkbenchError(400, t(`저장소 안의 그림 파일(svg·png·jpg)이 아님: ${rel}`, `Not a picture file (svg, png, jpg) in the repository: ${rel}`))
-    }
-    next.image = rel
+    next.image = projectImage(wb.repo, patch.image)
   }
   if (!Object.keys(next).length) throw new WorkbenchError(400, t('바꿀 칸이 없음', 'Nothing to change'))
 

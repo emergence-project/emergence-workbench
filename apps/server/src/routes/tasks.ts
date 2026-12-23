@@ -65,7 +65,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/hand-over', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
     userOnly(req)
     const { rid, id } = req.params
-    return { task: handOver(wbOf(rid), rid, id, parseBody(C.HandOverBody, req.body).start, ctx.agentChats) }
+    return { task: handOver(wbOf(rid), rid, id, parseBody(C.HandOverBody, req.body), ctx.agentChats) }
   })
   /** 주장으로 남기기 (명세 108 C7): 대화의 답에서 고른 문장을 그 대화의 작업에 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/claims-from-chat', replies(C.ClaimKept), async (req): Promise<C.ClaimKept> => {

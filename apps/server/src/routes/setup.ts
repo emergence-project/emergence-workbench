@@ -95,8 +95,11 @@ export function registerSetup(app: FastifyInstance, ctx: RouteContext): void {
     ]
   }
 
-  // 예제 모드: 다른 컴퓨터에 하나 더 있는 것처럼 (시작 준비 · 홈의 "다른 컴퓨터의 프로젝트" 그림)
-  const SAMPLE_ELSEWHERE = [{ machine: 'Office-iMac', id: 'topology-notes', title: t('위상 노트', 'Topology notes'), remote: 'https://github.com/example-user/topology-notes.git', folder: 'topology-notes', tags: [], state: 'active' }]
+  // 예제 모드: 다른 컴퓨터에 둘 더 있는 것처럼 (계정의 "다른 컴퓨터의 프로젝트"와 알림 종의 소식 그림). 하나는 GitHub 주소가 없어 받을 수 없다
+  const SAMPLE_ELSEWHERE = [
+    { machine: 'Office-iMac', id: 'topology-notes', title: t('위상 노트', 'Topology notes'), remote: 'https://github.com/example-user/topology-notes.git', folder: 'topology-notes', tags: [], state: 'active' },
+    { machine: 'Office-iMac', id: 'lattice-draft', title: t('격자 초안', 'Lattice draft'), remote: null, folder: 'lattice-draft', tags: [], state: 'active' },
+  ]
   const elsewhere = async (cloneDir: string): Promise<C.SetupView['elsewhere']> => {
     // 백업 사본(한 시간마다 받음)이 먼저, 아직 없으면 시작할 때 받는 개인 저장소 사본
     const dir = [opts.backup?.dir, opts.personalDir].find((d): d is string => !!d && fs.existsSync(path.join(d, '_settings')))

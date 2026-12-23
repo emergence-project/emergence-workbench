@@ -10,6 +10,8 @@ import { Icon } from './icons'
 import { AgentTag } from './parts/NameTag'
 import { useTaskScan } from './projectQueries'
 import { qk } from './queries'
+import { RefsField } from './RefsField'
+import { refsOf, type RefsValue } from './refText'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { agentName, agentPrompt, cardAsks, cardConclusion, judgeFace, needsJudgment, TASK_DOT, TASK_STATE_LABEL, taskTiming } from './taskView'
@@ -245,13 +247,14 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
   const [task, setTask] = useState(draft.task ?? '')
   const [endMode, setEndMode] = useState<'self' | 'agent'>(kept?.endMode ?? (draft.endCondition || mode !== 'new' ? 'self' : 'agent'))
   const [end, setEnd] = useState(draft.endCondition ?? '')
-  const [refs, setRefs] = useState((draft.references ?? []).join('\n'))
+  const [refs, setRefs] = useState<RefsValue>({ list: draft.references ?? [], typed: '' })
   const [avoid, setAvoid] = useState(draft.avoid ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     if (!blank) return
-    if ([title, task, end, refs, avoid].some((x) => x.trim())) keptTasks.set(rid, { title, topic, agent, task, endCondition: end, endMode, references: refs.split('\n'), avoid })
+    const references = refsOf(refs)
+    if (references.length || [title, task, end, avoid].some((x) => x.trim())) keptTasks.set(rid, { title, topic, agent, task, endCondition: end, endMode, references, avoid })
     else keptTasks.delete(rid)
   }, [blank, rid, title, topic, agent, task, end, endMode, refs, avoid])
   const proposal = mode === 'proposal'
@@ -262,7 +265,7 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
     const input: NewTask = {
       title: title.trim(), task: task.trim(), agent, ...(topic ? { topic } : {}), ...(avoid.trim() ? { avoid: avoid.trim() } : {}),
       ...(endMode === 'self' && end.trim() ? { endCondition: end.trim() } : {}),
-      references: refs.split('\n').map((x) => x.trim()).filter(Boolean),
+      references: refsOf(refs),
     }
     try {
       if (proposal && draft.from) {
@@ -314,7 +317,7 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
             </div>
             {endMode === 'self' && <ListArea rows={2} value={end} aria-label={t('끝낼 조건', 'End condition')} placeholder={t('예: legacy 결과와 모든 k에서 1e-8 이내로 같다', 'Example: matches the legacy result within 1e-8 at every k')} onText={setEnd} />}
           </div>
-          <label className="field"><span>{t('참고 자료', 'References')} <em>{t('선택 · 에이전트가 먼저 읽을 노트 · 논문 · 폴더, 한 줄에 하나', 'Optional · notes, papers, or folders the agent reads first, one per line')}</em></span><textarea rows={2} value={refs} onChange={(e) => setRefs(e.target.value)} /></label>
+          <div className="field"><span>{t('참고 자료', 'References')} <em>{t('선택 · 에이전트가 먼저 읽을 노트 · 논문 · 폴더', 'Optional · notes, papers, or folders the agent reads first')}</em></span><RefsField rid={rid} label={t('참고 자료', 'References')} value={refs} onChange={setRefs} /></div>
           <label className="field"><span>{t('하지 말 것', "Don't")} <em>{t('선택', 'Optional')}</em></span><input value={avoid} placeholder={t('예: 공개 함수 이름은 바꾸지 않는다', 'Example: do not rename public functions')} onChange={(e) => setAvoid(e.target.value)} /></label>
         </>}
       </SendBox>

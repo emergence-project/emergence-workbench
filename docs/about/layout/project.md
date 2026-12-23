@@ -25,7 +25,7 @@ was: [layout/terms, principles/definitions]
 ### 의도
 - 저장소가 주인입니다. 앱은 저장소의 구조를 바꾸지 않고, 앱이 남기는 것은 `workbench/`에만 둡니다.
 ### 구성요소
-- **저장소** — 프로젝트와 짝인 GitHub 저장소. 맥의 폴더는 그 사본입니다. 레일 › 저장소에서 GitHub와 같은지 보고 동기화합니다.
+- **저장소** — 프로젝트와 짝인 GitHub 저장소. 맥의 폴더는 그 사본입니다. 에이전트 › 저장소와 설정 › 저장소에서 GitHub와 같은지 보고 동기화합니다.
 - **현황판** — 프로젝트를 열면 처음 보이는 위젯 격자. 탭을 열지 않았을 때 봅니다.
 - **프로젝트 정보** — 개요 · 현황 · 변경사항 · 규칙. 왼쪽 사이드바 맨 위에서 봅니다. 현황 · 변경사항 · 규칙은 늘 접혀 있고, 프로젝트 정보 줄을 누르면 펼칩니다.
 - **주제** — 프로젝트 안의 소주제. 노트를 묶기만 하고 자기 본문은 없습니다. 왼쪽 사이드바 › 문서 › 주제에서 봅니다. 다섯까지(별표 먼저) 보이고 나머지는 「주제 n개 더 보기」로 접힙니다.
@@ -44,7 +44,7 @@ was: [layout/terms, principles/definitions]
 ### 결정
 - **첫 주제를 바꾸면 앱이 노트 폴더를 그 주제로 옮긴다.** (2026-10-13)
 - **모든 프로젝트의 저장소를 레일의 「저장소」 한 곳에서 본다.** (2026-10-31)
-  - 출처: #348
+  - 출처: #348. 표는 12/23에 레일에서 설정 › 저장소로 옮겼다.
 - **옛 「맡긴 일」을 종결 조건이 있는 지시로 합친다.** (2026-11-30)
   - 출처: #868, 사용자 결정 「안 A」
 - **왼쪽 목차를 프로젝트 정보 · 에이전트 · 기록 | 문서 | 자료 | 확장으로 나눈다(시안 「프로젝트 목차」 안 3). 원고는 내가 쓰는 글이라 문서로, 자료는 읽는 파일과 만든 파일만. 프로젝트 정보의 하위 줄은 늘 접고, 주제는 다섯까지 보인다.** (2026-12-08)
@@ -69,7 +69,7 @@ was: [layout/terms, principles/definitions]
 ### Intent
 - The repository is the owner. The app does not change the repository's structure, and what the app keeps goes only in `workbench/`.
 ### Components
-- **Repository** — the GitHub repository paired with a project. The folder on the Mac is a copy. See in Rail › Repositories whether it matches GitHub, and sync it there.
+- **Repository** — the GitHub repository paired with a project. The folder on the Mac is a copy. See in Agents › Repository and Settings › Repositories whether it matches GitHub, and sync it there.
 - **Dashboard** — the widget grid the user sees first when they open a project. Seen when no tab is open.
 - **Project info** — Overview, Status, Changes and Rules. Seen at the top of the left sidebar. Status, Changes and Rules stay folded; clicking the Project info row unfolds them.
 - **Topic** — a subtopic inside a project. It only groups notes and has no body of its own. Seen in Left sidebar › Documents › Topics. Up to five show (starred first); the rest fold under "Show n more topics".
@@ -88,7 +88,7 @@ was: [layout/terms, principles/definitions]
 ### Decisions
 - **When the first topic changes, the app moves the note folder to that topic.** (2026-10-13)
 - **The repositories of all projects are seen in one place, "Repositories" on the rail.** (2026-10-31)
-  - Source: #348
+  - Source: #348. On 12/23 the table moved from the rail to Settings › Repositories.
 - **The former "delegated task" merges into instructions with completion criteria.** (2026-11-30)
   - Source: #868, user decision "option A"
 - **The left table of contents is split into Project info, Agent, Records | Documents | Materials | Extensions (mockup "Project table of contents", option 3). Manuscripts are the user's own writing, so they move to Documents; Materials keeps only files read and files made. Project info's sub-rows stay folded, and up to five topics show.** (2026-12-08)

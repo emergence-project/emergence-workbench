@@ -72,7 +72,7 @@ export function ScreenLayoutFigure() {
         </div>
         <div className="sl-body">
           <div className="sl-rail" title={t('왼쪽 레일', 'Left rail')}>
-            <i>{Icon.sparkList}</i><i>{Icon.repo}</i><span className="sl-hr" /><span className="sl-pj">AB</span><span className="sl-pj">CD</span><span className="sl-more">+n</span>
+            <i>{Icon.sparkList}</i><span className="sl-hr" /><span className="sl-pj">AB</span><span className="sl-pj">CD</span><span className="sl-more">+n</span>
             <span className="sl-hr" /><i>{Icon.library}</i><i>{Icon.papers}</i><i>{Icon.figures}</i><i>{Icon.network}</i>
           </div>
           {area(t('왼쪽 사이드바', 'Left sidebar'), t('프로젝트 정보 · 에이전트 · 기록 · 문서(수정 검토 · 원고 · 주제 › 노트) · 자료', 'Project info · Agent · Records · Documents (Edit review · Manuscript · Topic › Note) · Materials'),
@@ -86,7 +86,7 @@ export function ScreenLayoutFigure() {
           </div>
         </div>
       </div>
-      <figcaption className="muted">{t('왼쪽 레일은 에이전트 · 저장소 · 프로젝트 머리글자 · 라이브러리(지식 · 논문 · 그림) · 네트워킹으로 가는 버튼이고(아래쪽에 피드백 · 소개 · 계정 · 설정), 홈은 상단바 왼쪽 끝에 있습니다. 오른쪽 레일은 오른쪽 사이드바의 패널(에이전트 대화 · 정보 · 기록)을 고릅니다. 두 사이드바는 맨 위가 머리줄이고 상단바 양 끝 버튼(⌘\\ · ⌥⌘\\)으로 여닫으며, 옆 패널은 두 패널을 켰을 때만 보입니다', 'The left rail has buttons for Agents, Repositories, project initials, the libraries (Knowledge · Papers · Figures) and Networking (Feedback, About, Account and Settings sit at its bottom); Home is at the left end of the top bar. The right rail picks the right sidebar\'s panel (agent conversation · info · records). Both sidebars start with a header row and open and close with the buttons at both ends of the top bar (⌘\\ · ⌥⌘\\); the side pane shows only with Two panes on')}</figcaption>
+      <figcaption className="muted">{t('왼쪽 레일은 에이전트 · 프로젝트 머리글자 · 라이브러리(지식 · 논문 · 그림) · 네트워킹으로 가는 버튼이고(아래쪽에 피드백 · 소개 · 계정 · 설정), 홈은 상단바 왼쪽 끝에 있습니다. 오른쪽 레일은 오른쪽 사이드바의 패널(에이전트 대화 · 정보 · 기록)을 고릅니다. 두 사이드바는 맨 위가 머리줄이고 상단바 양 끝 버튼(⌘\\ · ⌥⌘\\)으로 여닫으며, 옆 패널은 두 패널을 켰을 때만 보입니다', 'The left rail has buttons for Agents, project initials, the libraries (Knowledge · Papers · Figures) and Networking (Feedback, About, Account and Settings sit at its bottom); Home is at the left end of the top bar. The right rail picks the right sidebar\'s panel (agent conversation · info · records). Both sidebars start with a header row and open and close with the buttons at both ends of the top bar (⌘\\ · ⌥⌘\\); the side pane shows only with Two panes on')}</figcaption>
     </figure>
   )
 }

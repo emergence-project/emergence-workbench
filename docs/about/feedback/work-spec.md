@@ -15,6 +15,7 @@ summary:
 code:
   - apps/web/src/FeedbackReport.tsx
   - apps/web/src/FeedbackSpecRows.tsx
+  - apps/web/src/FeedbackSince.tsx
   - apps/web/src/feedbackSpec.ts
   - apps/server/src/feedbackSpec.ts
 ---
@@ -28,6 +29,9 @@ code:
 - 사용자의 원문은 보고서에서 고치고 지웁니다. 고치는 입력란은 글 높이에 맞게 늘어, 번호 · 글머리 목록과 들여쓰기가 다 보입니다(12/2).
 - 완료 조건 · 범위가 없는 옛 기록은 있는 칸만 보입니다. 결과 단계나 끝남이 아니면, 진행할 때 대화가 먼저 빈 칸을 채워 다음 판을 만든 뒤 일한다고 알립니다.
 - 펼쳐 둔 동안 새 판이 오면 「새 판이 있습니다」 한 줄이 뜨고, 사용자가 누를 때 바뀝니다. 그 전에는 보던 판 그대로이고 승인할 수 없습니다.
+  - 자동 처리를 켰으면 사용자가 고칠 점을 대화에 말하고, 에이전트가 보고서를 새 판으로 고칩니다. 「의견 보내기」는 쓸 수 없고, 「이대로 진행」은 진행 승인과 답이 필요한 보고서에 늘 있습니다(12/23).
+- 보고서는 맡은 대화와 같은 상황을 말합니다(12/23). 대화에서 진행 상황이 바뀌면(멈춤 · 다시 시작 · PR · 합침 · 막힌 까닭) 에이전트가 그 차례를 끝내기 전에 보고서를 새 판으로 고칩니다.
+  - 보고서를 쓴 뒤 사용자가 말하고 에이전트가 답했으면 「보고서 이후」 줄이 섭니다. 에이전트의 마지막 글 첫 줄과 시각을 보이고, 새 판이 오면 사라집니다.
 - 사용자가 대화에서 이미 결과를 보고 끝낸 처리는 승인 대신 「대화에서 확인함 · 시각」이 붙습니다(12/1).
 - 보고서 수정(12/2): 사용자 차례나 에이전트 차례면(끝남은 빼고) 같은 표에서 제목 · 완료 조건 각 줄 · 범위 두 칸 · 정한 것을 고칩니다. 다른 칸 · 그림 · 승인은 고치는 동안 막힙니다.
   - 처리 기록은 에이전트만 쓰므로, 저장하면 사용자 답 파일에 코멘트 한 줄(고친 칸의 값)로 남고, 대화에 「수정 · 보고서를 고침」과 바뀐 칸(전 → 후)이 생기며, 에이전트 차례가 됩니다. 에이전트가 다음 판을 쓰기 전까지 보고서에는 고친 값이 「내가 고침」과 함께 보입니다.
@@ -72,6 +76,9 @@ code:
 - The user edits and deletes their own original text in the report. The edit box grows with the text, so numbered and bulleted lists and their indentation stay fully visible (12/2).
 - An old record without Done when or Scope shows only the rows it has. Unless it is at the result stage or done, it says the conversation first fills in the empty rows as the next version and then works.
 - If a new version comes in while the item is open, a line "A new version is here" appears, and it switches only when the user clicks it. Until then they keep their version and cannot approve.
+  - With auto handling on, the user says what to change in the conversation and the agent writes a new version of the report. "Send a reply" cannot be used, and "Go ahead" is always on reports that wait for a go-ahead or an answer (12/23).
+- The report tells the same situation as the conversation that handles the item (12/23). When the progress changes in the conversation (stopped, started again, pull request, merged, why it is blocked), the agent writes a new version of the report before it ends that turn.
+  - When the user said something after the report was written and the agent replied, a "Since the report" row appears. It shows the first line of the agent's latest message and its time, and it goes away when a new version comes in.
 - Handling the user already saw and closed in a conversation gets "Confirmed in chat · time" instead of an approval (12/1).
 - Edit report (12/2): on the user's turn or the agent's turn (not Done), edit the title, each Done when line, both Scope columns and Decided in the same table. Other rows, pictures and approvals are blocked while the user edits.
   - Only the agent writes the handling record. So saving leaves one comment with the edited values in the user's answer file, adds "Revise · Edited the report" with the changed rows (before → after) to the conversation, and makes it the agent's turn. Until the agent writes the next version, the report shows the user's values with "My edit".

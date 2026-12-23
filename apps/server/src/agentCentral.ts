@@ -26,6 +26,7 @@ import { AUTO_SEND_MAX, centralBrief } from './centralBrief.js'
 import { sandboxReady } from './agentIsolation.js'
 export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './centralBrief.js'
 import { digestOf, kidSig } from './agentCentralDigest.js'
+import { setCi } from './agentCi.js'
 import { lastCrash } from './agentCrash.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
 import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, type Wake, type WakeState } from './agentCentralWake.js'
@@ -366,10 +367,9 @@ export class CentralChats extends TalkChats {
         if (k.merged) { if (!live) this.note(k.id, { kind: 'merged' }, `merged:${k.id}`); continue }
         if (!k.pr || !k.worktree || !k.branch) continue
         const ck = await app.checks(k.worktree, k.branch)
-        const ci = !ck.done ? 'pending' : ck.ok ? 'passed' : 'failed'
-        if (ci !== k.ci) { k.ci = ci; this.touch(k) }
+        if (setCi(k, ck)) this.touch(k)
         // 피드백 대화의 CI는 tickFeedback이 그 대화에 바로 다시 보낸다. 일하는 중이면 끝난 뒤에 본다
-        if (k.feedback || live || ci !== 'failed') continue
+        if (k.feedback || live || k.ci !== 'failed') continue
         const sig = ck.checks.map((x) => `${x.name}:${x.state}:${x.link ?? ''}`).join('|')
         if (sig === k.ciSeen) continue
         k.ciSeen = sig

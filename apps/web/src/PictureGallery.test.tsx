@@ -17,6 +17,16 @@ describe('그림 크게 보기', () => {
     expect(html).toContain('/p/가.png')
     expect(html).toContain('1/2')
   })
+  it('대화 칸이 있으면 위 줄이 둘: 판단 단추는 그림 쪽, 접기 · 닫기는 대화 쪽 (12/23)', () => {
+    const html = renderToStaticMarkup(<PictureGallery pictures={[pic('가')]} start={0} onClose={() => {}} tools={() => <i>판단</i>} foot={() => <p>글</p>} fold={{ count: 1 }} />)
+    const [picture, talk] = html.split('gallery-head-side')
+    expect(picture).toContain('판단')
+    expect(picture).not.toContain('gallery-fold')
+    expect(talk).toContain('대화')
+    expect(talk).toContain('gallery-fold')
+    expect(html.match(/aria-label="닫기"/g)).toHaveLength(1)
+    expect(renderToStaticMarkup(<PictureGallery pictures={[pic('가')]} start={0} onClose={() => {}} />)).not.toContain('gallery-head-side')
+  })
   it('막대: 확대/축소는 늘, 댓글은 받는 곳이 있을 때만 (노트 그림 · 앱 문제 보고 · 지난 처리에는 없다)', () => {
     const show = (comment?: PillComment) => renderToStaticMarkup(<PictureGallery pictures={[pic('가')]} start={0} onClose={() => {}} comment={comment} />)
     expect(show()).toContain('data-ui="확대"')
