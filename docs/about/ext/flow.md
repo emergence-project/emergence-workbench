@@ -40,7 +40,7 @@ code:
 - **흐름은 읽기만 하고, 새 질문은 작업에서 시작한다.** (2026-12-23)
   - 까닭: 질문의 주장과 판정을 작업 문서가 맡아, 같은 일을 하는 자리가 둘이었다. 옛 도구로 쓴 요청은 까닭과 대신할 도구를 알리며 거절한다.
   - 다시 볼 때: 남은 흐름을 작업으로 옮길 때.
-  - 출처: #PRNUM
+  - 출처: #1486
 
 <!-- en -->
 - Flow is the first built-in plugin (11/27). Its code is in `plugins/flow/` (core, server and web), and the core calls only the two registries (server and web). Exception: `main.tsx` imports Flow's CSS directly because of CSS order.
@@ -70,4 +70,4 @@ code:
 - **Flows are read-only, and new questions start in tasks.** (2026-12-23)
   - Why: the task document now holds the claims of a question and their verdicts, so two places did the same work. A request from an old tool is refused with the reason and the tool to use instead.
   - Revisit when: the remaining flows are moved into tasks.
-  - Source: #PRNUM
+  - Source: #1486
