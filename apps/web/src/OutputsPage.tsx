@@ -11,7 +11,7 @@ import { go } from './router'
 import { openRight } from './noteScreen'
 import { OutputPreview, VersionWho } from './OutputPreview'
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
-import { bytes, filterOutputs, formatLabel, GROUP_LABEL, NO_FILTER, onSecondPress, openOutputTab, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
+import { bytes, filterOutputs, formatLabel, GROUP_LABEL, keepOutputOrder, NO_FILTER, onSecondPress, openOutputTab, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
 import type { OutputRow } from './api'
 import { Empty, EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
@@ -72,6 +72,9 @@ export function OutputsPage({ rid }: { rid: string }) {
   const shown = useMemo(() => sortOutputs(filterOutputs(all ?? [], filter), sort), [all, filter, sort])
   const { live, archived } = splitArchived(shown)
   const n = stateCounts(all ?? [])
+  // 탭의 ← →가 이 차례로 넘긴다. 상태만 바뀐 때는 다시 적지 않는다 (outputOrder)
+  const ids = live.map((o) => o.id), members = [...ids].sort().join('\n')
+  useEffect(() => { if (members) keepOutputOrder(rid, ids) }, [rid, filter, sort, members]) // eslint-disable-line react-hooks/exhaustive-deps
   // 다른 프로젝트로 가거나 이 화면을 떠나면 고름을 푼다
   useEffect(() => () => { pickOutput(rid, null); askDelete(null) }, [rid])
   if (q.error) return <div className="outputs-page"><Empty>{t('작업물을 읽지 못했습니다.', 'Could not read the outputs.')} {q.error.message}</Empty></div>
