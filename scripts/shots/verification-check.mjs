@@ -200,7 +200,8 @@ try {
 
   // 끼워 넣은 블록
   await page.goto(note('inset'))
-  await shows(page.locator('.nb[data-embed="0"] [data-ui="블록 띠 상태"]'), '승인', '끼워 넣은 블록의 띠')
+  // 판정의 때는 분까지만 적혀, 분이 바뀐 뒤에 온 「다름」이면 「다시 확인」이다
+  await eventually(async () => /승인|다시 확인/.test(await page.locator('.nb[data-embed="0"] [data-ui="블록 띠 상태"]').innerText()), '끼워 넣은 블록의 띠에 원래 블록의 상태가 없다')
   await page.screenshot({ path: path.join(out, 'inset.png') })
 
   // 확장을 끄면 띠가 빈다
