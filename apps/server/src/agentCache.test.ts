@@ -1,9 +1,10 @@
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { agentCacheDir, KEEP, leanDirFor, leanEnv, leanFor, wantsLean } from './agentCache.js'
-import { repoIdentity, sandboxBrief, sandboxFor, type SandboxInput } from './agentSandbox.js'
+import { agentCacheDir, KEEP, leanDirFor, leanEnv } from './agentCache.js'
+import { leanRepoOf,sandboxBrief, sandboxFor, type SandboxInput } from './agentSandbox.js'
 
 // 명세 125 PR 2: 격리된 연구 대화의 Lean 꾸러미 폴더
 describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
@@ -64,30 +65,19 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
     expect(appS.filesystem.allowWrite).not.toContain(leanDir)
   })
 
-  it('조건: 쓰는 연구 대화만 Lean 폴더를 받는다 (wantsLean · leanFor)', () => {
-    expect(wantsLean({ write: 'write' })).toBe(true)
-    expect(wantsLean({ write: 'notes' })).toBe(true)
-    expect(wantsLean({ write: 'read' })).toBe(false)
-    expect(wantsLean({ appChat: 'x', write: 'write' })).toBe(false)
-    expect(wantsLean({ central: true, write: 'write' })).toBe(false)
-    const repo = mk('f', 'repo'), got = leanFor(repoIdentity(repo), cfg, root)!
-    expect(got.dir).toBe(leanDirFor(repoIdentity(repo), cfg, root))
-    expect(got.env.RW_LEAN_DIR).toBe(got.dir)
-  })
+  const leanOf = (cwd: string) => leanDirFor(leanRepoOf(cwd), cfg, root, cwd)
 
-  it('저장소 신원: 본 폴더와 worktree 는 같은 Lean 폴더, 다른 저장소는 다른 폴더', () => {
-    const main = mk('m', 'main'), gitDir = mk('m', 'main', '.git')
-    const wtGit = mk('m', 'main', '.git', 'worktrees', 'wt')
-    fs.writeFileSync(path.join(wtGit, 'commondir'), '../..\n')
-    fs.writeFileSync(path.join(wtGit, 'gitdir'), `${path.join(tmp, 'm', 'wt', '.git')}\n`)
-    const wt = mk('m', 'wt')
-    fs.writeFileSync(path.join(wt, '.git'), `gitdir: ${wtGit}\n`)
-    const other = mk('m', 'other'); mk('m', 'other', '.git')
-    expect(repoIdentity(wt)).toBe(repoIdentity(main))
-    expect(leanFor(repoIdentity(wt), cfg, root)!.dir).toBe(leanFor(repoIdentity(main), cfg, root)!.dir)
-    expect(repoIdentity(other)).not.toBe(repoIdentity(main))
-    expect(leanFor(repoIdentity(other), cfg, root)!.dir).not.toBe(leanFor(repoIdentity(main), cfg, root)!.dir)
-    expect(gitDir).toBeTruthy()
+  it('본 폴더와 worktree(git이 만든 것)는 같은 Lean 폴더, 다른 저장소는 다른 폴더', () => {
+    const main = mk('m', 'main'), other = mk('m', 'other'), wt = path.join(tmp, 'm', 'wt')
+    const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { cwd, stdio: 'pipe' })
+    for (const d of [main, other]) { git(d, 'init', '-q'); git(d, 'commit', '-q', '--allow-empty', '-m', 'x') }
+    git(main, 'worktree', 'add', '-q', '--detach', wt)
+    expect(leanOf(main)).toBeDefined()
+    expect(leanOf(wt)).toBe(leanOf(main))
+    expect(leanOf(other)).toBeDefined()
+    expect(leanOf(other)).not.toBe(leanOf(main))
+    // 캐시 자리가 worktree 안이면 열지 않는다
+    expect(leanDirFor(leanRepoOf(wt), cfg, path.join(wt, 'cache'), wt)).toBeUndefined()
   })
 
   it('.git 을 바꿔치기해도 다른 저장소의 Lean 폴더를 열지 못한다', () => {
@@ -96,16 +86,51 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
     const evil = mk('s', 'evil'), fake = mk('s', 'evil', 'fake')
     fs.writeFileSync(path.join(fake, 'commondir'), `${path.join(tmp, 's', 'main', '.git')}\n`)
     fs.writeFileSync(path.join(evil, '.git'), `gitdir: ${fake}\n`)
-    expect(repoIdentity(evil)).toBe(fs.realpathSync(evil))
-    expect(leanFor(repoIdentity(evil), cfg, root)!.dir).not.toBe(leanFor(repoIdentity(main), cfg, root)!.dir)
+    expect(leanRepoOf(evil)).toBe(evil)
+    expect(leanOf(evil)).not.toBe(leanOf(main))
     // 2) 본 저장소의 진짜 worktree 를 가리켜도 그 worktree 의 gitdir 가 이 폴더를 되가리키지 않으면 믿지 않는다
     const wtGit = mk('s', 'main', '.git', 'worktrees', 'real')
     fs.writeFileSync(path.join(wtGit, 'commondir'), '../..\n')
     fs.writeFileSync(path.join(wtGit, 'gitdir'), `${path.join(tmp, 's', 'real', '.git')}\n`)
     const evil2 = mk('s', 'evil2')
     fs.writeFileSync(path.join(evil2, '.git'), `gitdir: ${wtGit}\n`)
-    expect(repoIdentity(evil2)).toBe(fs.realpathSync(evil2))
-    expect(leanFor(repoIdentity(evil2), cfg, root)!.dir).not.toBe(leanFor(repoIdentity(main), cfg, root)!.dir)
+    expect(leanRepoOf(evil2)).toBe(evil2)
+    expect(leanOf(evil2)).not.toBe(leanOf(main))
+  })
+
+  it('.git 이 다른 저장소의 .git 을 바로 가리키거나 그리로 가는 링크여도 열지 못한다', () => {
+    const git = mk('d', 'main', '.git')
+    const direct = mk('d', 'direct'), link = mk('d', 'link')
+    fs.writeFileSync(path.join(direct, '.git'), `gitdir: ${git}\n`)
+    fs.symlinkSync(git, path.join(link, '.git'))
+    expect(leanRepoOf(direct)).toBe(direct)
+    expect(leanRepoOf(link)).toBe(link)
+  })
+
+  it('되가리키는 기록까지 꾸며도, 작업 폴더 안이거나 worktrees/ 아래가 아니면 믿지 않는다', () => {
+    const forge = (cwd: string, gitDir: string) => {
+      fs.writeFileSync(path.join(gitDir, 'gitdir'), `${path.join(cwd, '.git')}\n`)
+      fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${gitDir}\n`)
+      return leanRepoOf(cwd)
+    }
+    // 다른 저장소(n/outer) 안에 있는 작업 폴더가 제 안에 꾸민 것: 믿으면 바깥 저장소의 자리가 나온다
+    const inner = mk('n', 'outer', 'worktrees')
+    expect(forge(inner, mk('n', 'outer', 'worktrees', 'fake'))).toBe(inner)
+    const cwd = mk('n', 'cwd')
+    expect(forge(cwd, mk('n', 'outer', 'sub', 'fake'))).toBe(cwd)
+  })
+
+  it('상대 경로로 이은 worktree 도 알아보고, 한 폴더에 있는 bare 저장소 둘은 섞지 않는다', () => {
+    const add = (common: string, name: string) => {
+      const g = mk('b', common, 'worktrees', name), wt = mk('b', name)
+      fs.writeFileSync(path.join(g, 'commondir'), '../..\n')
+      fs.writeFileSync(path.join(g, 'gitdir'), `${path.relative(g, path.join(wt, '.git'))}\n`)
+      fs.writeFileSync(path.join(wt, '.git'), `gitdir: ${path.relative(wt, g)}\n`)
+      return leanRepoOf(wt)
+    }
+    expect(add('main/.git', 'wt')).toBe(path.join(tmp, 'b', 'main'))
+    expect(add('one.git', 'w1')).not.toBe(add('two.git', 'w2'))
+    expect(leanRepoOf(path.join(tmp, 'b', 'w1'))).toBe(path.join(tmp, 'b', 'one.git'))
   })
 
   it('안내: 쓰는 대화에만 링크하는 방법을 알린다', () => {
