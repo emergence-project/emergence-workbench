@@ -93,7 +93,30 @@ describe('확정 카드', () => {
     s.chats.send(s.id, { text: '다음 일' })
     await vi.waitFor(() => expect(seen).toHaveLength(before + 1))
     expect(seen.at(-1)!.prompt).toContain('chose not to do it')
-    expect(seen.at(-1)!.prompt).toContain('다음 일')
+    expect(seen.at(-1)!.prompt).toContain('[The user writes:]\n다음 일')
+  })
+  it('중앙이 전한 말 앞에 결과가 붙어도 사용자의 말이라고 적지 않는다', async () => {
+    const s = await setup(), { card } = await s.ask(), before = seen.length
+    s.answer(card, 'drop')
+    s.chats.relay(s.id, '이어서 해')
+    await vi.waitFor(() => expect(seen).toHaveLength(before + 1))
+    expect(seen.at(-1)!.prompt).toContain('chose not to do it')
+    expect(seen.at(-1)!.prompt).toMatch(/next message starts here:\]\n\[중앙이 전함\]/)
+    expect(seen.at(-1)!.prompt).not.toContain('[The user writes:]')
+  })
+  it('긴 대화를 잘라도 결과를 아직 전하지 않은 카드는 남는다', async () => {
+    const s = await setup(), { card } = await s.ask()
+    const c = (s.chats as unknown as { chats: Map<string, { items: unknown[] }> }).chats.get(s.id)!
+    const kept = c.items.at(-1)!
+    Object.assign(kept, { answer: 'confirm', state: 'merged' })
+    expect(s.cards()[0]).toMatchObject({ id: card, state: 'merged' })
+    for (let i = 0; i < 3000; i++) c.items.push({ kind: 'text', at: '2026-12-23T00:00:00', text: `${i}` })
+    s.chats.settings(s.id, { write: 'edit' } as never)
+    expect(s.cards().map((x) => x.id)).toEqual([card])
+    Object.assign(kept, { told: true })
+    c.items.push({ kind: 'text', at: '2026-12-23T00:00:00', text: '끝' })
+    s.chats.settings(s.id, { write: 'edit' } as never)
+    expect(s.cards()).toEqual([])
   })
   it('할 말은 사용자의 말로 대화에 간다', async () => {
     const s = await setup(), { card } = await s.ask()

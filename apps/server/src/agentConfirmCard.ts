@@ -126,7 +126,9 @@ export abstract class ConfirmChats extends AlarmChats {
     if (!notes.length) return super.send(c.id, m, prompt)
     for (const x of notes) x.told = true
     const head = `[Automatic message from the app, not from the user]\n${notes.map(confirmNote).join('\n')}`
-    try { return super.send(c.id, m, prompt === '' ? head : `${head}\n\n[The user writes:]\n${prompt ?? promptOf(m.text, m.attach)}`) } catch (e) { for (const x of notes) delete x.told; throw e }
+    // 중앙 · 다른 대화가 전한 말에 「사용자가 씀」을 붙이지 않는다: 누가 한 말인지는 그 말의 머리가 밝힌다
+    const next = prompt === undefined && !m.relayed ? '[The user writes:]' : '[End of the automatic message. The next message starts here:]'
+    try { return super.send(c.id, m, prompt === '' ? head : `${head}\n\n${next}\n${prompt ?? promptOf(m.text, m.attach)}`) } catch (e) { for (const x of notes) delete x.told; throw e }
   }
   override send(id: string, m: SendBody, prompt?: string): Chat { return this.confirmSend(this.must(id), m, prompt) }
 
