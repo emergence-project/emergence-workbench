@@ -18,7 +18,7 @@ import type { CheckSetup } from './checkConfig.js'
 import { runBoxed, type Job } from './boxedRun.js'
 
 const run = promisify(execFile)
-const Manifest = z.object({ packages: z.array(z.object({ name: z.string(), type: z.string(), url: z.string().optional(), rev: z.string().optional(), inputRev: z.string().nullish(), subDir: z.string().nullish(), scope: z.string().nullish(), configFile: z.string().nullish() })) })
+const Manifest = z.object({ packages: z.array(z.object({ name: z.string(), type: z.string(), url: z.string().optional(), dir: z.string().optional(), rev: z.string().optional(), inputRev: z.string().nullish(), subDir: z.string().nullish(), scope: z.string().nullish(), configFile: z.string().nullish() })) })
 const Meta = z.object({ at: z.string(), bytes: z.number() })
 /** stable · nightly처럼 움직이는 이름은 받지 않는다: 받은 때와 검사할 때의 Lean이 달라진다 */
 const TOOLCHAIN = /^[A-Za-z0-9][\w.-]*\/[\w.-]+:(v?\d+\.\d+\.\d+(-rc\d+)?|nightly-\d{4}-\d\d-\d\d)$/
@@ -31,8 +31,16 @@ const OFFICIAL = /^https:\/\/github\.com\/leanprover(-community)?\//
 const GET_LIMIT = 3 * 60 * 60_000
 
 /** 프로젝트가 쓰는 라이브러리. key = Lean의 판과 꾸러미의 커밋 */
-export interface Library { key: string; toolchain: string; packages: string[]; mathlib: boolean; /** 받을 꾸러미: 열쇠에 든 것과 같다 */ from: Package[]; /** 받을 수 없는 까닭 */ bad?: string }
+export interface Library { key: string; toolchain: string; packages: string[]; mathlib: boolean; /** 받을 꾸러미: 열쇠에 든 것과 같다 */ from: Package[]; /** 받는 꾸러미 안에 든 꾸러미: 따로 받지 않지만 목록에 없으면 lake가 멈춘다 */ inside: Inside[]; /** 받을 수 없는 까닭 */ bad?: string }
 interface Package { name: string; url: string; rev: string; subDir: string; scope: string; configFile: string }
+
+interface Inside { name: string; dir: string; configFile: string }
+/** 받을 꾸러미(git)의 폴더 아래에 있는 것만. 프로젝트의 폴더와 그 밖을 가리키는 것은 뺀다 */
+const insideOf = (all: z.infer<typeof Manifest>['packages'], from: Package[]) => all.flatMap((p): Inside[] => {
+  if (p.type !== 'path' || !p.dir || !NAME.test(p.name)) return []
+  const dir = path.posix.normalize(p.dir), configFile = p.configFile ?? 'lakefile.lean'
+  return CONFIGS.includes(configFile) && from.some((q) => dir.startsWith(`.lake/packages/${q.name}/`) && dir.length > `.lake/packages/${q.name}/`.length) ? [{ name: p.name, dir, configFile }] : []
+}).sort((a, b) => (a.name < b.name ? -1 : 1))
 
 /** 받을 꾸러미가 없으면 undefined */
 export function libraryOf(root: string, setup: CheckSetup): Library | undefined {
@@ -51,12 +59,13 @@ export function libraryOf(root: string, setup: CheckSetup): Library | undefined 
   if (!git.length) return undefined
   const toolchain = text('lean-toolchain').trim()
   const from = git.map((p): Package => ({ name: p.name, url: p.url ?? '', rev: p.rev ?? '', subDir: p.subDir ?? '', scope: p.scope ?? '', configFile: p.configFile ?? 'lakefile.lean' })).sort((a, b) => (a.name < b.name ? -1 : 1))
+  const inside = insideOf(got.success ? got.data.packages : [], from)
   const odd = from.find((p) => !NAME.test(p.name) || !REV.test(p.rev) || !p.url.startsWith('https://') || from.some((q) => q !== p && q.name.toLowerCase() === p.name.toLowerCase()) || path.isAbsolute(p.subDir) || !CONFIGS.includes(p.configFile) || p.subDir.split('/').includes('..'))
   const official = (p: { name: string; url?: string | undefined }) => p.name === 'mathlib' && MATHLIB.test(p.url ?? '')
   const version = (p: (typeof git)[number]) => (p.inputRev && /^v?\d+\.\d+\.\d+(-rc\d+)?$/.test(p.inputRev) ? p.inputRev : p.rev?.slice(0, 7))
   return {
-    key: crypto.createHash('sha256').update(JSON.stringify([toolchain, from])).digest('hex').slice(0, 24), toolchain,
-    packages: git.map((p) => [p.name, version(p), OFFICIAL.test(p.url ?? '') ? '' : `(${p.url})`].filter(Boolean).join(' ')), mathlib: git.some(official), from,
+    key: crypto.createHash('sha256').update(JSON.stringify([toolchain, from, ...(inside.length ? [inside] : [])])).digest('hex').slice(0, 24), toolchain,
+    packages: git.map((p) => [p.name, version(p), OFFICIAL.test(p.url ?? '') ? '' : `(${p.url})`].filter(Boolean).join(' ')), mathlib: git.some(official), from, inside,
     ...(moved ? { bad: t('읽는 동안 꾸러미 목록이 바뀜. 다시 누르세요', 'The package list changed while being read. Try again') }
       : odd && { bad: t(`꾸러미 ${odd.name}의 이름 · 주소(https) · 커밋(40자)을 읽을 수 없음`, `Could not read the name, https address or 40-character commit of the package ${odd.name}`) }),
   }
@@ -75,7 +84,8 @@ function bareProject(tree: string, lib: Library): void {
   fs.writeFileSync(path.join(tree, 'lean-toolchain'), `${lib.toolchain}\n`)
   fs.writeFileSync(path.join(tree, 'lakefile.toml'), `name = "library"\n\n${lib.from.map(req).join('\n\n')}\n`)
   const packages = lib.from.map((p) => ({ type: 'git', name: p.name, url: p.url, rev: p.rev, inputRev: p.rev, subDir: p.subDir || null, scope: p.scope, inherited: false, configFile: p.configFile, manifestFile: 'lake-manifest.json' }))
-  fs.writeFileSync(path.join(tree, 'lake-manifest.json'), JSON.stringify({ version: '1.1.0', packagesDir: '.lake/packages', packages, name: 'library', lakeDir: '.lake' }))
+  const inside = lib.inside.map((p) => ({ type: 'path', name: p.name, dir: p.dir, scope: '', inherited: true, configFile: p.configFile, manifestFile: 'lake-manifest.json' }))
+  fs.writeFileSync(path.join(tree, 'lake-manifest.json'), JSON.stringify({ version: '1.1.0', packagesDir: '.lake/packages', packages: [...packages, ...inside], name: 'library', lakeDir: '.lake' }))
 }
 
 /** 지우기. 받거나 검사하던 코드가 잠가 둔 폴더(chmod 000 등)면 풀고 다시 지운다 */
