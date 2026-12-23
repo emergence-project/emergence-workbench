@@ -210,7 +210,7 @@ function TurnSheet({ x, ask, onClose, onSaved }: { x: TurnItem; ask?: boolean; o
       {pictures.length > 0 && <div className="ph-pics">{pictures.map((p, k) => (
         <figure key={p}><img src={`/api/feedback/picture?path=${encodeURIComponent(p)}`} alt={k === 0 ? t('전', 'Before') : t('후', 'After')} /><figcaption>{k === 0 ? t('전', 'Before') : t('후', 'After')}</figcaption></figure>
       ))}</div>}
-      {!partlyDone(e) && <ApproveButton e={e} />}
+      <ApproveButton e={e} />
       <Compose e={e} focus={ask} start={ask ? askOpinion(e) : undefined} />
       <TextButton className="ph-more" onClick={() => go({ page: 'feedback', key: e.key })}>{t('피드백 화면에서 전체 대화 보기', 'See the whole thread on the feedback screen')}</TextButton>
     </>
