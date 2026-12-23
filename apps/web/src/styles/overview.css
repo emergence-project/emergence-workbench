@@ -61,7 +61,9 @@ button.t:hover { text-decoration: underline; }
 .now-act { flex: none; }
 
 /* 첫 화면 왼쪽: 제목 · 설명 · 성격과 분야 · 연구 내용 */
-.landing-desc p { margin: 0; color: var(--text-2); line-height: 1.6; max-width: 62ch; }
+.landing-desc { color: var(--text-2); line-height: 1.55; }
+.landing-desc .memo-text { max-width: 62ch; overflow-wrap: anywhere; }
+.landing-desc > p { margin: 0; }
 .landing-desc p.muted { color: var(--text-3); }
 .main-notes { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .land-h { font-size: var(--fs-lg); margin: 0; font-weight: var(--fw-title); }

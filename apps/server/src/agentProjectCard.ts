@@ -9,7 +9,8 @@
 import crypto from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
-import type { ChatItem, ProjectCardAnswerBody, ProjectCardText } from '@rw/core/contract/agentChats'
+import { PROJECT_DESCRIPTION_MAX } from '@rw/core'
+import type { ChatItem,ProjectCardAnswerBody, ProjectCardText } from '@rw/core/contract/agentChats'
 import { now, type Stored } from './agentChatsBase.js'
 import { OPEN_CARDS_MAX } from './agentFeedbackCard.js'
 import { t } from './i18n.js'
@@ -27,7 +28,7 @@ export const expandHome = (p: string): string => (p === '~' ? os.homedir() : p.s
 export function tidyProject(b: { title: string; parent?: string | undefined; goal?: string | undefined }, fallbackParent: string): ProjectCardText {
   const title = b.title.replace(/\s+/g, ' ').trim().slice(0, 120)
   const parent = expandHome((b.parent ?? '').trim() || fallbackParent)
-  const goal = b.goal?.replace(/\s+/g, ' ').trim().slice(0, 300)
+  const goal = b.goal?.replace(/\s+/g, ' ').trim().slice(0, PROJECT_DESCRIPTION_MAX)
   if (!title) throw new WorkbenchError(400, t('제목이 필요함', 'title is required'))
   if (!path.isAbsolute(parent)) throw new WorkbenchError(400, t('만들 곳은 절대 경로여야 합니다', 'The location must be an absolute path'))
   return { title, parent, ...(goal && { goal }) }

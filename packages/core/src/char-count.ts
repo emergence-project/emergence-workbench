@@ -14,3 +14,9 @@ export function charCount(s: string): number {
   }
   return n
 }
+
+/** 프로젝트 설명(기본 소개)의 글자 수 한도 (12/23 피드백 09:12: 목표 · 범위 · 지금 단계가 들어가게 300 → 600). 주제 설명은 300 그대로 */
+export const PROJECT_DESCRIPTION_MAX = 600
+
+/** 프로젝트 설명의 글자 수: charCount와 같되 [이름](주소) 링크는 이름만 센다 (고른 노트의 경로가 한도를 먹지 않게) */
+export const descriptionCount = (s: string): number => charCount(s.replace(/\[([^\]\n]+)\]\([^()\s]+\)/g, '$1'))

@@ -11,6 +11,7 @@ import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, ExternalLink, MdLink } from './AppLinkText'
 import { draftMap } from './unsent'
 import { TextButton } from './parts/Button'
+import { TitleText } from './parts/cardParts'
 export { AppLinkProvider } from './AppLinkText'
 
 /** 글 속 주소(https://…)는 새 창으로 여는 링크로, 나머지는 그대로 (앱 안 링크 포함). 메모 본문 밖의 한 줄 글도 이것을 쓴다 */
@@ -27,7 +28,7 @@ function InlineText({ parts }: { parts: Inline[] }) {
       case 'bold': return <strong key={i}>{p.text}</strong>
       case 'code': return <AppLinkCode key={i} text={p.text} />
       // 앱 안 링크 · 저장소 경로 링크의 이름은 코드 글씨로 그리지 않는다 (기호 + 밑줄 글로 코드와 가름, 12/2 피드백 19:13)
-      case 'link': { const name = p.text.replace(/`/g, ''); return <MdLink key={i} to={p.href} name={name}>{p.href.startsWith('#/') || looksLikeRepoPath(p.href) ? name : <InlineText parts={parseInline(p.text)} />}</MdLink> }
+      case 'link': { const name = p.text.replace(/`/g, ''); return <MdLink key={i} to={p.href} name={name}>{p.href.startsWith('#/') || looksLikeRepoPath(p.href) ? <TitleText text={name} /> :<InlineText parts={parseInline(p.text)} />}</MdLink> }
       default: return <span key={i}><LinkText text={p.text} /></span>
     }
   })}</>

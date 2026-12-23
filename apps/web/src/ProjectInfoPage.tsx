@@ -10,6 +10,7 @@ import { go } from './router'
 import { ProjectStateDot, type ProfilePatch } from './ProjectProfileFields'
 import { Icon } from './icons'
 import { ProjectEditDialog } from './ProjectEditDialog'
+import { ProjectIntro } from './ProjectIntro'
 import { PROJECT_KIND_LABEL } from './projectProfile'
 import { locale, plural, t } from './i18n'
 import { journalTextLabel } from './recordLabels'
@@ -96,7 +97,7 @@ export function ProjectInfoPage({ rid, rapi, summary, notes, manuscripts, projec
           {listed && <IconButton muted data-ui="프로젝트 정보 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>}
         </div>
         <div data-ui="설명 칸">
-          {research.question ? <p className="info-desc">{research.question}</p> : <p className="info-desc muted">{t('설명이 없습니다 · 연필로 추가', 'No description · Add one with the pencil')}</p>}
+          {research.question ? <div className="info-desc"><ProjectIntro rid={rid} text={research.question} /></div> :<p className="info-desc muted">{t('설명이 없습니다 · 연필로 추가', 'No description · Add one with the pencil')}</p>}
         </div>
       </header>
 

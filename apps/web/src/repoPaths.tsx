@@ -64,11 +64,16 @@ export function repoImageUrl(rid: string, file: string, src: string): string | u
   return path && api.research(rid).repoFileRawUrl(path)
 }
 
+/** [이름](경로) 링크의 주소 → 저장소 경로: 빈칸 · 괄호는 %20처럼 적혀 있다 (noteLink.ts). 잘못 적힌 %는 그대로 */
+export function linkedPath(to: string): string {
+  try { return decodeURIComponent(to) } catch { return to }
+}
+
 /** label: [이름](경로) 링크의 이름 (없으면 경로를 코드로). 경로가 아니거나 찾지 못하면 이름만 */
 export function CodeText({ text, label }: { text: string; label?: ReactNode }) {
   const ctx = useContext(RepoPathContext)
   if (!ctx || !looksLikeRepoPath(text)) return label ? <>{label}</> : <code className="memo-code">{text}</code>
-  return <RepoPathLink rid={ctx.rid} path={text} from={ctx.from} label={label} />
+  return <RepoPathLink rid={ctx.rid} path={label ? linkedPath(text) : text} from={ctx.from} label={label} />
 }
 
 function RepoPathLink({ rid, path, from, label }: { rid: string; path: string; from?: RecordRef; label?: ReactNode }) {
