@@ -22,7 +22,9 @@ const NET_SERVICES = ['com.apple.trustd', 'com.apple.trustd.agent', 'com.apple.S
 /** writable은 적힌 자리 그대로 연다: 끝이 링크로 바뀌어 있어도 가리키는 곳은 열리지 않는다 (부르는 쪽이 실제 경로로 준다) */
 export function checkProfile(o: BoxInput): string {
   return ['(version 1)', '(allow default)',
-    ...(o.net ? ['(deny mach-lookup)', `(allow mach-lookup ${NET_SERVICES.map((s) => `(global-name "${s}")`).join(' ')})`, '(deny network-inbound)', '(deny network-outbound (remote ip "localhost:*"))'] : ['(deny network*)', '(deny mach-lookup)']), '(deny appleevent-send)', '(deny signal)', '(allow signal (target same-sandbox))',
+    ...(o.net ? ['(deny mach-lookup)', `(allow mach-lookup ${NET_SERVICES.map((s) => `(global-name "${s}")`).join(' ')})`, '(deny network-inbound)', '(deny network-outbound (remote ip "localhost:*"))',
+      // 소켓으로 이 컴퓨터의 다른 프로그램(docker · gpg-agent)에게 시키지 못하게 한다. 이름 풀기의 소켓만 연다
+      '(deny network-outbound (remote unix-socket))', '(allow network-outbound (literal "/private/var/run/mDNSResponder"))'] : ['(deny network*)', '(deny mach-lookup)']), '(deny appleevent-send)', '(deny signal)', '(allow signal (target same-sandbox))',
     '(deny file-write*)', `(allow file-write* ${o.writable.map(under).join(' ')} (literal "/dev/null"))`,
     `(deny file-read-data ${[real(o.configDir), ...homeDenied(), ...(o.net ? [real(os.homedir()), ...NET_HIDDEN] : [])].map(under).join(' ')})`,
     `(allow file-read-data ${[o.tree, ...o.writable, ...(o.net?.read ?? []).map(real)].map(under).join(' ')})`,

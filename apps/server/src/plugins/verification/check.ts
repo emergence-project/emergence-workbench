@@ -59,7 +59,7 @@ function saved(at: CheckAt): (Saved & { trusted: boolean }) | undefined {
 
 export interface CheckAt { rid: string; repo: string; configDir: string }
 /** 도는 검사나 받기 (앱에 하나) */
-let running: { rid: string; at: string; what: 'check' | 'library'; job: Job } | undefined
+let running: { rid: string; at: string; what: 'check' | 'library' | 'remove'; job: Job } | undefined
 
 const staleOf = (repo: string, s: Saved, setup: CheckSetup | undefined) => { try { return !setup || s.print !== setup.print || leanHash(repo, setup.lean) !== s.code } catch { return true } }
 
@@ -141,10 +141,12 @@ function ready(at: CheckAt, o: RunOptions, free: number): CheckSetup {
 export async function fetchLibrary(at: CheckAt, o: RunOptions = {}): Promise<void> {
   const setup = ready(at, o, 15), lib = libraryOf(at.repo, setup)
   if (!lib) throw new WorkbenchError(409, t('받을 라이브러리가 없습니다', 'There is no library to download'))
+  const again = readCheck(at.repo)
+  if (again.config !== 'ready' || again.setup.print !== setup.print) throw new WorkbenchError(409, t('읽는 동안 꾸러미 목록이 바뀌었습니다. 다시 허락하세요', 'The package list changed while being read. Approve it again'))
   const job = newJob()
   running = { rid: at.rid, at: new Date().toISOString(), what: 'library', job }
   let error: string | undefined
-  try { await getLibrary(at, setup, lib, job, { box: o.box ?? macBox, on: o.on, limit: o.limit }) } catch (e) { error = e instanceof Error ? e.message : String(e) } finally {
+  try { await getLibrary(at, lib, job, { box: o.box ?? macBox, on: o.on, limit: o.limit }) } catch (e) { error = e instanceof Error ? e.message : String(e) } finally {
     running = undefined
     note(at.configDir, at.rid, { libraryError: error })
   }
@@ -154,7 +156,7 @@ export async function removeLibrary(at: CheckAt): Promise<void> {
   if (running) throw new WorkbenchError(409, t('검사나 받기가 도는 중에는 지우지 않습니다', 'Not removed while a check or download is running'))
   const read = readCheck(at.repo), lib = read.config === 'ready' ? libraryOf(at.repo, read.setup) : undefined
   if (!lib) return
-  running = { rid: at.rid, at: new Date().toISOString(), what: 'library', job: newJob() }
+  running = { rid: at.rid, at: new Date().toISOString(), what: 'remove', job: newJob() }
   try { await dropLibrary(at.configDir, lib.key) } finally { running = undefined }
 }
 
@@ -205,5 +207,9 @@ export async function runCheck(at: CheckAt, o: RunOptions = {}): Promise<void> {
     note(at.configDir, at.rid, { last: { at: started.toISOString(), seconds: Math.round((now().getTime() - started.getTime()) / 1000), ...(error !== undefined && { error }) } })
   }
 }
-/** 이 프로젝트의 도는 검사를 멈춘다. 없으면 아무 일도 없다 */
-export const stopCheck = (rid: string): void => { if (running?.rid === rid) running.job.stop() }
+/** 이 프로젝트의 도는 일을 멈춘다. 없으면 아무 일도 없다. 받기를 멈추면 받은 것을 모두 버리므로 사용자만 멈춘다 */
+export const stopCheck = (rid: string, agent = false): void => {
+  if (running?.rid !== rid) return
+  if (agent && running.what !== 'check') throw new WorkbenchError(403, t('라이브러리 받기는 사용자만 멈춥니다', 'Only the user stops a library download'))
+  running.job.stop()
+}

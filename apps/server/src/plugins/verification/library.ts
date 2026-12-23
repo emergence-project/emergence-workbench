@@ -3,6 +3,7 @@
  * - Lean의 판과 꾸러미의 커밋이 모두 같은 프로젝트는 한 벌을 함께 쓴다: <설정>/verification/library/<열쇠>/packages. 앱만 쓴다.
  * - 검사에는 그 한 벌의 복제본(APFS clone)을 준다. 디스크를 거의 더 쓰지 않으면서, 한 프로젝트의 검사가 남의 라이브러리를 더럽히지 못한다.
  * - 받는 동안 꾸러미의 코드가 돈다(mathlib의 cache). 그래서 허락한 꾸러미 목록(lake-manifest.json)일 때만 받고, 격리 안에서 홈을 읽지 못하게 한다.
+ * - 받을 때는 프로젝트의 파일을 하나도 쓰지 않는다: 열쇠에 든 것만으로 앱이 lake 설정을 만든다. 한 프로젝트가 고친 한 벌로 다른 프로젝트의 증명을 속이지 못한다.
  */
 import { execFile } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -13,17 +14,22 @@ import { promisify } from 'node:util'
 import { z } from 'zod'
 import { t } from '../../i18n.js'
 import type { Box } from './checkBox.js'
-import { copyForRun, type CheckSetup } from './checkConfig.js'
+import type { CheckSetup } from './checkConfig.js'
 import { runBoxed, type Job } from './boxedRun.js'
 
 const run = promisify(execFile)
-const Manifest = z.object({ packages: z.array(z.object({ name: z.string(), type: z.string(), url: z.string().optional(), rev: z.string().optional(), inputRev: z.string().nullish(), subDir: z.string().nullish() })) })
+const Manifest = z.object({ packages: z.array(z.object({ name: z.string(), type: z.string(), url: z.string().optional(), rev: z.string().optional(), inputRev: z.string().nullish(), subDir: z.string().nullish(), scope: z.string().nullish(), configFile: z.string().nullish() })) })
 const Meta = z.object({ at: z.string(), bytes: z.number() })
 const TOOLCHAIN = /^[A-Za-z0-9][\w.-]*\/[\w.-]+:v?[\w.-]+$/
+/** 커밋이 아닌 이름(main 등)은 움직여서 한 벌의 열쇠가 되지 못한다. 이름은 폴더 이름이 된다 */
+const REV = /^[0-9a-f]{40}$/, NAME = /^[\p{L}\p{N}_«»][\p{L}\p{N}_«».-]*$/u
+const CONFIGS = ['lakefile.lean', 'lakefile.toml']
+const MATHLIB = /^https:\/\/github\.com\/leanprover-community\/mathlib4(\.git)?\/?$/
 const GET_LIMIT = 3 * 60 * 60_000
 
 /** 프로젝트가 쓰는 라이브러리. key = Lean의 판과 꾸러미의 커밋 */
-export interface Library { key: string; toolchain: string; packages: string[]; mathlib: boolean }
+export interface Library { key: string; toolchain: string; packages: string[]; mathlib: boolean; /** 받을 꾸러미: 열쇠에 든 것과 같다 */ from: Package[]; /** 받을 수 없는 까닭 */ bad?: string }
+interface Package { name: string; url: string; rev: string; subDir: string; scope: string; configFile: string }
 
 /** 받을 꾸러미가 없으면 undefined */
 export function libraryOf(root: string, setup: CheckSetup): Library | undefined {
@@ -34,10 +40,15 @@ export function libraryOf(root: string, setup: CheckSetup): Library | undefined 
   const git = got.success ? got.data.packages.filter((p) => p.type === 'git') : []
   if (!git.length) return undefined
   const toolchain = text('lean-toolchain').trim()
-  const parts = git.map((p) => [p.name, p.url ?? '', p.rev ?? '', p.subDir ?? '']).sort((a, b) => (a.join() < b.join() ? -1 : 1))
+  const from = git.map((p): Package => ({ name: p.name, url: p.url ?? '', rev: p.rev ?? '', subDir: p.subDir ?? '', scope: p.scope ?? '', configFile: p.configFile ?? 'lakefile.lean' })).sort((a, b) => (a.name < b.name ? -1 : 1))
+  const odd = from.find((p) => !NAME.test(p.name) || !REV.test(p.rev) || !p.url || !CONFIGS.includes(p.configFile) || p.subDir.split('/').includes('..'))
+  const official = (p: { name: string; url?: string | undefined }) => p.name === 'mathlib' && MATHLIB.test(p.url ?? '')
+  const version = (p: (typeof git)[number]) => (p.inputRev && /^v?\d+\./.test(p.inputRev) ? p.inputRev : p.rev?.slice(0, 7))
   return {
-    key: crypto.createHash('sha256').update(JSON.stringify([toolchain, parts])).digest('hex').slice(0, 24), toolchain,
-    packages: git.map((p) => [p.name, p.inputRev && /^v?\d+\./.test(p.inputRev) ? p.inputRev : p.rev?.slice(0, 7)].filter(Boolean).join(' ')), mathlib: git.some((p) => p.name === 'mathlib'),
+    key: crypto.createHash('sha256').update(JSON.stringify([toolchain, from])).digest('hex').slice(0, 24), toolchain,
+    // 이름만 mathlib인 다른 꾸러미는 주소까지 보인다
+    packages: git.map((p) => [p.name, version(p), p.name === 'mathlib' && !official(p) ? `(${p.url})` : ''].filter(Boolean).join(' ')), mathlib: git.some(official), from,
+    ...(odd && { bad: t(`꾸러미 ${odd.name}의 이름 · 주소 · 커밋(40자)을 읽을 수 없음`, `Could not read the name, address or 40-character commit of the package ${odd.name}`) }),
   }
 }
 
@@ -48,35 +59,46 @@ export function libraryGot(configDir: string, key: string): { packages: string; 
   try { return { packages: path.join(dir, 'packages'), bytes: Meta.parse(JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'))).bytes } } catch { return undefined }
 }
 
+/** 열쇠에 든 꾸러미만 부르는 빈 lake 프로젝트. JSON의 글은 TOML의 글로도 읽힌다 */
+function bareProject(tree: string, lib: Library): void {
+  const q = JSON.stringify, req = (p: Package) => ['[[require]]', `name = ${q(p.name)}`, ...(p.scope ? [`scope = ${q(p.scope)}`] : []), `git = ${p.subDir ? `{ url = ${q(p.url)}, subDir = ${q(p.subDir)} }` : q(p.url)}`, `rev = ${q(p.rev)}`].join('\n')
+  fs.writeFileSync(path.join(tree, 'lean-toolchain'), `${lib.toolchain}\n`)
+  fs.writeFileSync(path.join(tree, 'lakefile.toml'), `name = "library"\n\n${lib.from.map(req).join('\n\n')}\n`)
+  const packages = lib.from.map((p) => ({ type: 'git', name: p.name, url: p.url, rev: p.rev, inputRev: p.rev, subDir: p.subDir || null, scope: p.scope, inherited: false, configFile: p.configFile, manifestFile: 'lake-manifest.json' }))
+  fs.writeFileSync(path.join(tree, 'lake-manifest.json'), JSON.stringify({ version: '1.1.0', packagesDir: '.lake/packages', packages, name: 'library', lakeDir: '.lake' }))
+}
+
+const isDir = (p: string) => !!fs.lstatSync(p, { throwIfNoEntry: false })?.isDirectory()
 /** 받기: 받는 폴더에서 다 끝낸 뒤 이름을 바꿔 제자리에 둔다. 도중에 멈추면 아무것도 남기지 않는다 */
-export async function getLibrary(at: { repo: string; configDir: string }, setup: CheckSetup, lib: Library, job: Job, o: { box: Box; on?: (() => boolean) | undefined; limit?: number | undefined; elan?: string }): Promise<void> {
+export async function getLibrary(at: { configDir: string }, lib: Library, job: Job, o: { box: Box; on?: (() => boolean) | undefined; limit?: number | undefined; elan?: string }): Promise<void> {
   if (!TOOLCHAIN.test(lib.toolchain)) throw new Error(t(`lean-toolchain을 읽지 못함: ${lib.toolchain}`, `Could not read lean-toolchain: ${lib.toolchain}`))
+  if (lib.bad) throw new Error(lib.bad)
   fs.mkdirSync(root(at.configDir), { recursive: true, mode: 0o700 })
-  const base = fs.realpathSync(root(at.configDir)), elan = o.elan ?? path.join(os.homedir(), '.elan')
+  const base = fs.realpathSync(root(at.configDir)), home0 = o.elan ?? path.join(os.homedir(), '.elan'), elan = fs.existsSync(home0) ? fs.realpathSync(home0) : home0
   for (const old of fs.readdirSync(base)) if (old.startsWith('get-')) await fs.promises.rm(path.join(base, old), { recursive: true, force: true })
   const dir = fs.mkdtempSync(path.join(base, 'get-')), tree = path.join(dir, 'tree'), tmp = path.join(dir, 'tmp'), home = path.join(dir, 'home')
   try {
-    fs.mkdirSync(tmp); fs.mkdirSync(home)
-    copyForRun(at.repo, tree, setup)
-    if (libraryOf(tree, setup)?.key !== lib.key) throw new Error(t('옮기는 동안 꾸러미 목록이 바뀜', 'The package list changed while being copied'))
-    const cwd = path.join(tree, setup.lean), lake = path.join(cwd, '.lake')
-    fs.mkdirSync(lake)
+    const lake = path.join(tree, '.lake')
+    for (const d of [tree, tmp, home, lake]) fs.mkdirSync(d)
+    bareProject(tree, lib)
     const step = (writable: string[], command: string[]) => {
       const { file, args } = o.box({ tree, writable, configDir: at.configDir, net: { read: [elan] } })
       // 홈을 비운 폴더로 바꿔, git과 cache가 사용자의 설정과 캐시를 읽거나 쓰지 않게 한다
-      return runBoxed(job, { file, args: [...args, '/usr/bin/env', ...command], cwd, limit: o.limit ?? GET_LIMIT, on: o.on, env: { HOME: home, ELAN_HOME: elan, TMPDIR: tmp, MATHLIB_CACHE_DIR: path.join(home, 'mathlib'), GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' } })
+      return runBoxed(job, { file, args: [...args, '/usr/bin/env', ...command], cwd: tree, limit: o.limit ?? GET_LIMIT, on: o.on, env: { HOME: home, ELAN_HOME: elan, TMPDIR: tmp, MATHLIB_CACHE_DIR: path.join(home, 'mathlib'), GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' } })
     }
     const own = [lake, tmp, home]
     // 이 판의 Lean이 없으면 그것부터. ~/.elan 쓰기는 이때만 연다
     if (!fs.existsSync(path.join(elan, 'toolchains', lib.toolchain.replaceAll('/', '--').replaceAll(':', '---')))) await step([...own, elan], ['elan', 'toolchain', 'install', lib.toolchain])
     await step(own, ['lake', 'env', 'true'])
     if (lib.mathlib) await step(own, ['lake', 'exe', 'cache', 'get'])
-    const got = path.join(lake, 'packages'), done = path.join(base, lib.key)
-    if (!fs.lstatSync(got, { throwIfNoEntry: false })?.isDirectory()) throw new Error(t('꾸러미를 받지 못함', 'No packages were downloaded'))
+    // .lake를 쓰기 자리 밖으로 먼저 뺀 뒤에 본다: 받던 코드가 링크로 바꿔 두면 링크만 옮겨지고, 남은 프로세스도 이 자리에는 쓰지 못한다
+    const out = path.join(dir, 'out'), got = path.join(out, 'packages'), done = path.join(base, lib.key)
+    fs.renameSync(lake, out)
+    if (!isDir(out) || !isDir(got)) throw new Error(t('꾸러미를 받지 못함', 'No packages were downloaded'))
     const { stdout } = await run('/usr/bin/du', ['-sk', got])
     fs.renameSync(got, path.join(dir, 'packages'))
     fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ at: new Date().toISOString(), bytes: Number(stdout.split('\t')[0]) * 1024 }))
-    for (const x of [tree, tmp, home]) await fs.promises.rm(x, { recursive: true, force: true })
+    for (const x of [out, tree, tmp, home]) await fs.promises.rm(x, { recursive: true, force: true })
     await fs.promises.rm(done, { recursive: true, force: true })
     fs.renameSync(dir, done)
   } finally { await fs.promises.rm(dir, { recursive: true, force: true }) }
@@ -88,7 +110,7 @@ export async function giveLibrary(work: string, lake: string, lib: Library, pack
   const to = path.join(lake, 'packages')
   let was = ''
   try { was = fs.readFileSync(mark(work), 'utf8') } catch { /* 처음 */ }
-  if (was === lib.key && fs.lstatSync(to, { throwIfNoEntry: false })?.isDirectory()) return
+  if (was === lib.key && isDir(to)) return
   fs.rmSync(mark(work), { force: true })
   await fs.promises.rm(to, { recursive: true, force: true })
   await run('/bin/cp', process.platform === 'darwin' ? ['-c', '-R', packages, to] : ['-R', packages, to])

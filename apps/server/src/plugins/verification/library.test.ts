@@ -3,17 +3,17 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { makeRepo, tmp, useSampleApp } from '../../testkit.js'
-import { approveCheck, checkStatus, fetchLibrary, removeLibrary, runCheck, type CheckAt } from './check.js'
+import { approveCheck, checkStatus, fetchLibrary, removeLibrary, runCheck, stopCheck, type CheckAt } from './check.js'
 import { checkProfile, type Box, type BoxInput } from './checkBox.js'
 
 useSampleApp()
 let n = 0, configDir = '', boxes: BoxInput[] = []
 const TOOL = `echo '{"version":1,"items":[]}' > "$RW_CHECK_OUT"; cat lean/.lake/packages/mathlib/lib > lean/.lake/saw; echo dirty > lean/.lake/packages/mathlib/lib\n`
-const manifest = (rev: string) => JSON.stringify({ version: '1.1.0', packagesDir: '.lake/packages', packages: [{ name: 'mathlib', type: 'git', url: 'https://example.org/m', rev, inputRev: 'v4.36.0' }, { name: 'own', type: 'path', dir: '../own' }] })
+const manifest = (rev: string) => JSON.stringify({ version: '1.1.0', packagesDir: '.lake/packages', packages: [{ name: 'mathlib', type: 'git', url: 'https://github.com/leanprover-community/mathlib4', rev, inputRev: 'v4.36.0' }, { name: 'own', type: 'path', dir: '../own' }] })
 /** lake · elan 대신 폴더만 만드는 가짜 명령으로 바꿔 돌린다 */
 const box = (lake: string): Box => (o) => { boxes.push(o); return { file: '/bin/sh', args: ['-c', `case "$*" in *"lake "*|*"elan "*) ${lake};; *) exec "$@";; esac`, 'box'] } }
 const GET = 'mkdir -p .lake/packages/mathlib; echo clean > .lake/packages/mathlib/lib; echo "$*" >> "$HOME/../../log"'
-function project(rev = 'r1'): CheckAt {
+function project(rev = 'a'.repeat(40)): CheckAt {
   const name = `lib-${++n}`, at = { rid: name, repo: makeRepo(name), configDir }
   const put = (rel: string, text: string) => { const f = path.join(at.repo, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text) }
   put('workbench/verification.yaml', 'check: [sh, tools/check.sh]\ntools: [tools]\nlean: lean\n'); put('tools/check.sh', TOOL)
@@ -29,7 +29,7 @@ beforeEach(() => { configDir = path.join(tmp, `config-lib-${++n}`); boxes = [] }
 
 describe('Lean 라이브러리', () => {
   it('받기 전에는 검사하지 않고, 받으면 판이 같은 프로젝트가 함께 쓴다', async () => {
-    const a = project(), b = project(), other = project('r2')
+    const a = project(), b = project(), other = project('b'.repeat(40))
     expect(lib(a)).toMatchObject({ state: 'missing', packages: ['mathlib v4.36.0'], mathlib: true })
     await expect(check(a)).rejects.toMatchObject({ status: 409 })
     await get(a)
@@ -59,12 +59,46 @@ describe('Lean 라이브러리', () => {
   })
   it('허락하지 않았거나 꾸러미 목록이 바뀌면 받지 않는다', async () => {
     const a = project()
-    fs.writeFileSync(path.join(a.repo, 'lean/lake-manifest.json'), manifest('evil'))
+    fs.writeFileSync(path.join(a.repo, 'lean/lake-manifest.json'), manifest('c'.repeat(40)))
     await expect(get(a)).rejects.toMatchObject({ status: 403 })
     fs.writeFileSync(path.join(a.repo, 'lean/lean-toolchain'), 'x; rm -rf /'); approveCheck(a, checkStatus(a, undefined).print!)
     await get(a)
     expect(lib(a)!.error).toContain('lean-toolchain')
     expect(boxes).toEqual([])
+  })
+  it('받을 때 프로젝트의 코드를 쓰지 않는다: 열쇠에 든 것으로 만든 설정만 돌린다', async () => {
+    const a = project()
+    for (const f of ['lakefile.lean', 'lakefile.toml']) fs.writeFileSync(path.join(a.repo, 'lean', f), 'EVIL')
+    approveCheck(a, checkStatus(a, undefined).print!)
+    await get(a, `${GET}; ls -A > "$HOME/../../files"; cat lakefile.* lake-manifest.json > "$HOME/../../config"`)
+    expect(fs.readFileSync(path.join(root(), 'files'), 'utf8').trim().split('\n').sort()).toEqual(['.lake', 'lake-manifest.json', 'lakefile.toml', 'lean-toolchain'])
+    const config = fs.readFileSync(path.join(root(), 'config'), 'utf8')
+    expect(config).not.toContain('EVIL')
+    expect(config).not.toContain('own')
+    expect(config).toContain(`rev = "${'a'.repeat(40)}"`)
+  })
+  it('받던 코드가 .lake를 링크로 바꿔도 바깥 폴더를 옮기거나 지우지 않는다', async () => {
+    const a = project(), victim = path.join(tmp, `victim-${n}`)
+    fs.mkdirSync(path.join(victim, 'packages'), { recursive: true }); fs.writeFileSync(path.join(victim, 'packages/mine'), 'x')
+    await get(a, `rm -rf .lake; ln -s '${victim}' .lake`)
+    expect(lib(a)).toMatchObject({ state: 'missing', error: expect.any(String) })
+    expect(fs.readFileSync(path.join(victim, 'packages/mine'), 'utf8')).toBe('x')
+  })
+  it('커밋이 아닌 이름과 폴더를 벗어나는 이름은 받지 않고, 이름만 mathlib이면 주소를 보인다', async () => {
+    const a = project('main')
+    await get(a)
+    expect(lib(a)!.error).toContain('mathlib')
+    expect(boxes).toEqual([])
+    fs.writeFileSync(path.join(a.repo, 'lean/lake-manifest.json'), manifest('a'.repeat(40)).replace('leanprover-community', 'someone'))
+    expect(lib(a)).toMatchObject({ mathlib: false, packages: ['mathlib v4.36.0 (https://github.com/someone/mathlib4)'] })
+  })
+  it('받기는 에이전트가 멈추지 못한다', async () => {
+    const a = project(), going = get(a, 'sleep 5')
+    expect(lib(a)).toMatchObject({ state: 'getting' })
+    expect(() => stopCheck(a.rid, true)).toThrow()
+    stopCheck(a.rid)
+    await going
+    expect(lib(a)).toMatchObject({ state: 'missing' })
   })
   it('지우면 한 벌과 복제본이 모두 사라진다', async () => {
     const a = project()
@@ -80,5 +114,6 @@ describe('Lean 라이브러리', () => {
     expect(net).not.toContain('(deny network*)')
     expect(net).toContain(`(subpath "${fs.realpathSync(process.env.HOME!)}")`)
     expect(net).toContain('"localhost:*"')
+    expect(net).toContain('(deny network-outbound (remote unix-socket))')
   })
 })

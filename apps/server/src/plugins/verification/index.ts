@@ -39,7 +39,7 @@ export const verificationPlugin: ServerPlugin = {
     // 받는 데 오래 걸리고 자리를 많이 쓴다: 사용자가 크기를 보고 누른 때만
     app.post<{ Params: { rid: string } }>(`${check}/library`, replies(CheckStatus), async (req) => { userOnly(req); return started(at(req.params.rid), (w, on) => fetchLibrary(w, { on })) })
     app.post<{ Params: { rid: string } }>(`${check}/library-remove`, replies(CheckStatus), async (req) => { userOnly(req); await removeLibrary(at(req.params.rid)); return checkStatus(at(req.params.rid)) })
-    app.post<{ Params: { rid: string } }>(`${check}/stop`, replies(CheckStatus), async (req) => { stopCheck(req.params.rid); return checkStatus(at(req.params.rid)) })
+    app.post<{ Params: { rid: string } }>(`${check}/stop`, replies(CheckStatus), async (req) => { stopCheck(req.params.rid, req.headers['x-rw-agent'] !== undefined); return checkStatus(at(req.params.rid)) })
     app.post<{ Params: { rid: string } }>(`${check}/run`, replies(CheckStatus), async (req) => started(at(req.params.rid), (w, on) => runCheck(w, { on })))
     app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification', replies(VerificationList), async (req) => {
       const concepts = ctx.conceptIndex()

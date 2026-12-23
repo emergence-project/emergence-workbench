@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { checkDo, checkStatus, type CheckStatus } from '../../api/verification'
+import { askConfirm } from '../../askText'
 import { flash } from '../../flash'
 import { t } from '../../i18n'
 import { Banner } from '../../parts/Banner'
@@ -101,7 +102,7 @@ function LibraryRow({ s, library: l, busy, act }: { s: CheckStatus; library: Non
     : l.mathlib ? t('인터넷에서 받아 디스크를 약 8GB 씁니다', 'Downloads from the internet and takes about 8 GB of disk') : t('인터넷에서 받습니다. 크기는 받아 봐야 압니다', 'Downloads from the internet. The size is not known beforehand')
   return <SetRow ui="Lean 라이브러리" name={t('Lean 라이브러리', 'Lean library')} desc={<>{names} · {size}{l.state === 'ready' && <> · {t('판이 같은 프로젝트와 함께 씀', 'shared by projects on the same versions')}</>}</>}>
     {l.state === 'getting' ? <Button sm disabled={busy} data-ui="라이브러리 받기 멈추기" onClick={() => act('stop')}>{t('멈추기', 'Stop')}</Button>
-      : l.state === 'ready' ? <Button sm disabled={busy || !!s.running} data-ui="라이브러리 지우기" onClick={() => act('library-remove')}>{t('지우기', 'Remove')}</Button>
+      : l.state === 'ready' ? <Button sm disabled={busy || !!s.running} data-ui="라이브러리 삭제" onClick={() => void askConfirm({ title: t('Lean 라이브러리 삭제', 'Delete the Lean library'), hint: t('판이 같은 다른 프로젝트도 함께 쓰던 것입니다. 삭제하면 모두 다시 받아야 검사할 수 있습니다.', 'Other projects on the same versions share this copy. After deleting it, all of them have to download it again before checking.'), ok: t('삭제', 'Delete') }).then((yes) => { if (yes) act('library-remove') })}>{t('삭제', 'Delete')}</Button>
         : <Button sm disabled={busy || s.approval !== 'ok' || !!s.blocked || !!s.running} data-ui="라이브러리 받기" onClick={() => act('library')}>{t('받기', 'Download')}</Button>}
   </SetRow>
 }
