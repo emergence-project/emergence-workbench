@@ -326,7 +326,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
       const first = t.description?.split('\n')[0]?.replace(/^-\s+/, '')
       p(`- ${t.star ? '★ ' : ''}**${t.title}** (\`${t.id}\`)${t.done ? ' · 완결' : ''} — ${counts(t)}${first ? ` — ${clip(first, 120)}` : ''}`)
     }
-    if (overview.loose.notes) p(`- **노트들** (주제 없음) — ${counts(overview.loose)}`)
+    if (overview.loose.notes) p(`- **주제 없는 노트** — ${counts(overview.loose)}`)
     p('')
   }
 

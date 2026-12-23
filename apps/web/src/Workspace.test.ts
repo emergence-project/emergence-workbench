@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { AutosaveGroup } from './autosave'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Workspace, closeWorkspaceTab, homeShown, leaveHome, moveTab, applyWorkspaceOpenRequest, hasVisibleManuscriptEditor, manuscriptPdfTab, openRoute, pairRoutePdf, restoreLayout, retargetNoteTabs, routePdf, showBeside, tabKey, toggleSplit, workspaceVisibility, type Layout, type Tab } from './Workspace'
+import { Workspace, closeWorkspaceTab, fileTabDirs, homeShown, leaveHome, moveTab, applyWorkspaceOpenRequest, hasVisibleManuscriptEditor, manuscriptPdfTab, openRoute, pairRoutePdf, restoreLayout, retargetNoteTabs, routePdf, showBeside, tabKey, toggleSplit, workspaceVisibility, type Layout, type Tab } from './Workspace'
 import type { ManuscriptInfo } from './api'
 
 const layout = (): Layout => ({
@@ -13,6 +13,28 @@ const layout = (): Layout => ({
   ], focus: 0, split: true, ctx: false, frac: 0.5, ctxWidth: 300,
 })
 const msOfFile = (file: string) => ({ 'a.tex': '', 'b.tex': 'b' })[file]
+
+describe('folder names on file tabs with the same name', () => {
+  const dirs = (...tabs: (string | Tab)[]) => Object.fromEntries(fileTabDirs(tabs.map((x) => (typeof x === 'string' ? { k: 'file', path: x } : x))))
+
+  it('adds the folder only to files whose name is open more than once', () => {
+    expect(dirs('a/note.md', 'b/note.md', 'c/other.md')).toEqual({ 'a/note.md': 'a', 'b/note.md': 'b' })
+    expect(dirs('a/note.md', 'c/other.md')).toEqual({})
+  })
+
+  it('adds parent folders until the names differ', () => {
+    expect(dirs('x/a/note.md', 'y/a/note.md', 'z/b/note.md')).toEqual({ 'x/a/note.md': 'x/a', 'y/a/note.md': 'y/a', 'z/b/note.md': 'z/b' })
+    expect(dirs('a/note.md', 'x/a/note.md')).toEqual({ 'a/note.md': 'a', 'x/a/note.md': 'x/a' })
+  })
+
+  it('marks a file at the top of the repository with a slash', () => {
+    expect(dirs('README.md', 'docs/README.md')).toEqual({ 'README.md': '/', 'docs/README.md': 'docs' })
+  })
+
+  it('ignores the same file open in both panes, and tabs that are not files', () => {
+    expect(dirs('a/note.md', 'a/note.md', { k: 'part', file: 'b/note.md' })).toEqual({})
+  })
+})
 
 describe('opening notes from an address, sidebar or topic', () => {
   const cases: [[Tab, Tab], [Tab, Tab], [Tab, Tab]] = [

@@ -32,6 +32,7 @@ code:
 - 탭은 열어 둔 문서(주제 · 노트 · 장 · PDF · 지시 보고서 · 파일 · 작업물 등)만입니다. 첫 화면 · 프로젝트 정보 · 기록 · 수정 검토 · 흐름 · 원고 목록 같은 갈래 화면은 열어 두는 탭이 되지 않고, 보는 동안만 고른 탭 하나로 보입니다.
   - 다른 탭을 고르면 갈래 화면의 탭은 사라집니다. 주소가 없는 PDF · 대화 탭도 같습니다.
   - 갈래 화면 탭의 ×는 그 화면을 열기 전에 보던 탭으로 돌아갑니다. 그 탭이 없으면 그 패널의 마지막 탭, 패널이 비었으면 옆 패널, 그것도 없으면 첫 화면입니다.
+  - 이름이 같은 파일을 둘 이상 열면 그 탭들의 이름 뒤에 폴더 이름을 옅게 붙입니다. 폴더 이름도 같으면 갈릴 때까지 위 폴더를 더합니다(12/23).
 - 사이드바나 링크로 무엇을 열면 지금 탭이 그 화면으로 바뀝니다(브라우저처럼). ⌘/Ctrl+클릭하면 새 탭으로 열립니다.
 - 오른쪽 레일은 가운데에 열린 것의 면(에이전트 대화 · 정보 · 기록 · 수정 검토)을 골라 오른쪽 사이드바만 바꿉니다. 켜진 패널을 다시 고르면 사이드바가 닫힙니다.
   - 화면에 없는 패널은 고를 수 없습니다. 지식 · 논문 · 작업물 · 소개는 정보와 에이전트 대화, 그 밖의 화면은 에이전트 대화만 있습니다. 수정 검토는 노트 · 개념노트를 열었을 때만 있습니다.
@@ -77,6 +78,7 @@ code:
 - Tabs are only for documents the user opened (topics, notes, chapters, PDFs, instruction reports, files, outputs and so on). Section screens such as Home, Project info, Records, Edit review, Flow and the manuscript list do not stay as tabs; they show as one selected tab only while the user looks at them.
   - When the user picks another tab, the section screen's tab goes away. A PDF or conversation tab with no address does the same.
   - The × on a section screen's tab goes back to the tab the user looked at before they opened that screen. If that tab is gone, it goes to the pane's last tab, then to the other pane, then to Home.
+  - When two or more open files have the same name, their tabs show the folder name in faint text after the name. If the folder names are also the same, parent folders are added until the tabs differ (12/23).
 - When the user opens something from a sidebar or a link, the current tab changes to it (like a browser). ⌘/Ctrl+click opens it in a new tab.
 - The right rail picks a view of what is open in the middle (agent conversation, Info, Records, Edit review) and changes only the right sidebar. Picking the lit panel again closes the sidebar.
   - The user cannot pick a panel the screen does not have. Knowledge, Papers, Outputs and About have Info and the agent conversation; other screens have only the agent conversation. Edit review is there only when a note or a concept note is open.
