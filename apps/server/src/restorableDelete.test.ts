@@ -59,6 +59,41 @@ describe('restorableDelete: git으로 그대로 되살릴 수 있는 지우기�
     expect(restorableDelete(`cd ${repo}/""dir && rm x.txt`, repo)).toBe(false) // 따옴표: 셸과 다르게 읽는다
     expect(at("rm 'a.txt'")).toBe(false)
   })
+  it('독립 검토가 찾은 구멍 (12/23)', () => {
+    const at = (c: string) => restorableDelete(`cd ${repo} && ${c}`, repo)
+    const put = (f: string, text = f) => { fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), text) }
+    for (const f of ['=ls', '^a.txt', 'nest/x.txt', 'emp/x.txt', 'mode.sh', 'staged.txt', '한글/노트.md', 'ok.txt']) put(f)
+    g('add', '=ls', '^a.txt', 'nest', 'emp', 'mode.sh', 'staged.txt', '한글', 'ok.txt'); g('commit', '-qm', 'y')
+    for (const c of ['rm ok.txt', 'rm -rf nest', 'rm -rf emp', 'rm mode.sh', 'rm staged.txt', 'rm 한글/노트.md', 'rm -r 한글']) expect(at(c), c).toBe(true)
+    expect(at('rm =ls')).toBe(false) // zsh: =ls 는 /bin/ls
+    expect(at('rm -rf ^a.txt')).toBe(false) // zsh extended_glob
+    expect(at('rm ok.txt &&')).toBe(false)
+    expect(at('rm ok.txt &&& rm ok.txt')).toBe(false)
+    expect(at('rm ok.txt -v')).toBe(false) // 맥의 rm 은 -v 를 파일로 지운다
+    expect(at('git rm ok.txt -f')).toBe(false)
+    expect(restorableDelete(`cd ${repo}/nest/.. && rm ok.txt`, repo)).toBe(false)
+    fs.mkdirSync(path.join(repo, 'nest/.git'))
+    expect(at('rm -rf nest')).toBe(false) // 안쪽 저장소의 기록은 되살릴 수 없다
+    fs.mkdirSync(path.join(repo, 'emp/empty'))
+    expect(at('rm -rf emp')).toBe(false)
+    g('config', 'core.fileMode', 'false'); fs.chmodSync(path.join(repo, 'mode.sh'), 0o755)
+    expect(at('rm mode.sh')).toBe(false)
+    put('staged.txt', 'staged'); g('add', 'staged.txt'); put('staged.txt')
+    expect(at('git rm -f staged.txt')).toBe(false) // 색인에만 있는 내용
+    expect(at(`rm ${Array(21).fill('ok.txt').join(' ')}`)).toBe(false)
+  })
+  it('저장소 설정의 필터를 돌리지 않고, 물려받은 GIT_DIR 을 따르지 않는다 (12/23)', () => {
+    const at = (c: string) => restorableDelete(`cd ${repo} && ${c}`, repo)
+    const mark = path.join(repo, 'filter-ran')
+    fs.writeFileSync(path.join(repo, '.git/info/attributes'), 'ok.txt filter=x\n')
+    g('config', 'filter.x.clean', `touch ${mark}; cat`)
+    fs.utimesSync(path.join(repo, 'ok.txt'), new Date(), new Date())
+    expect(at('rm ok.txt')).toBe(true)
+    expect(fs.existsSync(mark)).toBe(false)
+    const old = process.env.GIT_DIR
+    process.env.GIT_DIR = '/nonexistent'
+    try { expect(at('rm ok.txt')).toBe(true) } finally { if (old === undefined) delete process.env.GIT_DIR; else process.env.GIT_DIR = old }
+  })
   it('git 저장소가 아니면 묻는다', () => {
     const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-plain-'))
     fs.writeFileSync(path.join(plain, 'a.txt'), 'a')

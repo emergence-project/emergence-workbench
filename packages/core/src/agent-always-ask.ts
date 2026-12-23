@@ -51,7 +51,7 @@ export interface AlwaysAskRow {
 
 /** 판정(agentPolicy.ts autoCore · readFully)에서 고른 것: 자동 단계에서도 한 번씩 묻는다 */
 const ASK: AlwaysAskRow[] = [
-  { id: 'delete', kind: 'ask', group: 1, ko: '지우기', en: 'Deleting', exKo: '파일 지우기 · 고친 것 버리기', exEn: 'deleting files, discarding changes' },
+  { id: 'delete', kind: 'ask', group: 1, ko: '되살릴 수 없는 지우기', en: 'Deleting what git cannot restore', exKo: '커밋하지 않은 파일 지우기 · 고친 것 버리기', exEn: 'deleting uncommitted files, discarding changes, any rm line that is not plain absolute paths' },
   { id: 'outside', kind: 'ask', group: 1, ko: '밖으로 보내기', en: 'Sending outside', exKo: '푸시 · 설치 · 내려받기', exEn: 'push, installs, downloads' },
   { id: 'merge', kind: 'ask', group: 1, ko: '합치기', en: 'Merging', exKo: 'PR 합치기', exEn: 'merging a pull request' },
   { id: 'restart', kind: 'ask', group: 2, ko: '앱 다시 시작', en: 'Restarting the app', exKo: '서비스 다시 시작', exEn: 'restarting the service' },
