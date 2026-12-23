@@ -184,7 +184,17 @@ describe('옮기는 길 (C1 · C3 · C4)', () => {
     const goOn = (await open('2026-10-05-bare-working')).prompt
     expect(goOn).toContain('Go on with the work')
     // report_task replaces a whole section: the conversation that goes on must keep the moved text and the record block of section 3
-    for (const x of ['replaces the whole body of each section you send', 'send all of section 3 as it is', '"### 옮기기 전 기록" unchanged', 'add your new text below that block']) expect(goOn).toContain(x)
+    for (const x of ['replaces the whole body of each section you send', 'send all of section 3 as it is', '"### 옮기기 전 기록" or "### Record from before the conversion", by the language of the file) unchanged', 'add your new text below that block']) expect(goOn).toContain(x)
+    // convert_task can write the file in the other language than the first message: the message names the block of either file
+    const lang = process.env.RW_LANG
+    for (const l of ['ko', 'en']) {
+      process.env.RW_LANG = l
+      try {
+        const head = /^### .+$/m.exec(parseTask('2026-10-05-x', 'x.md', convertText(old({ title: '짧은 일', state: 'working', task: '한다' }, ''))).v2?.sections?.process ?? '')?.[0]
+        expect(head).toBeTruthy()
+        expect(goOn).toContain(`"${head}"`)
+      } finally { process.env.RW_LANG = lang }
+    }
   })
 
   it('형식 2의 칸(chat · claims · closed · plan-by)이 든 옛 작업도 옮기고, 그 칸은 3절의 기록에 남는다', async () => {
