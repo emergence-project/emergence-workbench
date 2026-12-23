@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, type FeedbackItem } from './api'
 import type { GalleryPicture } from './PictureGallery'
 import { ChatViewContext, PictureChat, PictureTalk } from './PictureChat'
@@ -8,7 +8,7 @@ import { primaryOf, type RowState } from './feedbackRowState'
 import { TextButton } from './parts/Button'
 import type { MarkKit } from './MarkChips'
 import { Decide, MockupThread, MockupThumbs, goWith, groupMockups, mockupUrl, threadCount } from './FeedbackMockups'
-import { Compose, JudgeButton, answerable, askOpinion } from './FeedbackAnswer'
+import { Compose, JudgeButton, answerable, askOpinion, moveUnsent } from './FeedbackAnswer'
 import { feedbackBucket } from './feedbackBuckets'
 import { marksSuffix } from './pictureMarks'
 import type { CommentTo } from './ViewComments'
@@ -60,6 +60,8 @@ function Viewer({ e, shown, start, live, judge, onClose }: { e: FeedbackItem; sh
   // 옆에 둘 대화는 창을 열 때 정한다: 보는 동안 대화가 생겨 창을 새로 그리면 보던 그림 · 모으던 댓글 · 쓰던 글이 사라진다 (12/23 독립 검토).
   // 그동안 쓴 글은 코멘트로 그 대화에 가고, 창을 다시 열면 그 대화가 옆에 있다
   const [chat] = useState(() => (live ? auto.chat?.id : undefined))
+  // 대화가 생기기 전에 이 창에서 쓰다 둔 글은 그 대화의 입력란으로
+  useEffect(() => { if (chat) moveUnsent(e.key, chat, true) }, [e.key, chat])
   const kindOf = (p: GalleryPicture) => shown.find((x) => x.src === p.src)?.kind
   const prefixOf = (p: GalleryPicture) => kindOf(p) === 'mockup' ? `${t('시안', 'Mockup')} ${p.alt}:` : kindOf(p) === 'after' ? t('후 그림:', 'After picture:') : t('전 그림:', 'Before picture:')
   const to = (p: GalleryPicture): CommentTo => ({
