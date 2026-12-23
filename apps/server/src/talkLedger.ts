@@ -21,8 +21,8 @@ interface Data {
   stopped: string[]
   asks: TalkAsk[]
   posts: TalkPost[]
-  /** 중앙에 보낸 요청(central_help): 대화 → 글. done = 중앙이 답함 (답한 뒤에도 중앙은 그 대화에 말할 수 있다) */
-  helps: Record<string, { text: string; done?: true }>
+  /** 중앙에 보낸 요청(central_help): 대화 → 글. done = 중앙이 답함 (답한 뒤에도 중앙은 그 대화에 말할 수 있다). open = 아직 어떤 결과도 알리지 않음 (사용자가 그 대화에 말해도 남는다) */
+  helps: Record<string, { text: string; done?: true; open?: true }>
   /** 하위 대화가 맡아 아직 끝나지 않은 요청들 */
   jobs: HelpJob[]
 }
@@ -74,8 +74,12 @@ export class TalkLedger {
   putBack(of: readonly TalkPost[]): void { this.d.posts.unshift(...of) }
 
   help(id: string): { text: string; done?: true } | undefined { return this.d.helps[id] }
-  setHelp(id: string, text: string): void { this.d.helps[id] = { text } }
-  helpDone(id: string): void { const h = this.d.helps[id]; if (h) h.done = true }
+  setHelp(id: string, text: string): void { this.d.helps[id] = { text, open: true } }
+  helpDone(id: string): void { const h = this.d.helps[id]; if (h) { h.done = true; delete h.open } }
+  /** 아직 어떤 결과도 알리지 않은 요청의 대화들 */
+  openHelps(): string[] { return Object.keys(this.d.helps).filter((id) => this.d.helps[id]!.open) }
+  /** 읽음을 알림: 요청은 아직 처리되지 않은 채로 둔다 */
+  helpRead(id: string): void { delete this.d.helps[id]?.open }
 
   /** 그 요청을 하위 대화가 맡음. 이미 적힌 것이면 false */
   addJob(kid: string, from: string): boolean {

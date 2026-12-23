@@ -14,6 +14,8 @@ import { PageHead } from './parts/PageHead'
 import { EmptyBox } from './parts/Empty'
 import { IconButton, TextButton } from './parts/Button'
 import { go } from './router'
+import { openChatInSidebar } from './agentPanelOpen'
+import { useChatTasks } from './chatTasks'
 import { oneOf, store, strings } from './store'
 
 /** 에이전트 화면의 대화 목록 주소: #/agent/chats (중앙 'central' · 작업물 'outputs'처럼 대화 id 자리에 둔다) */
@@ -46,19 +48,27 @@ export function ChatsLine({ on }: { on: boolean }) {
   )
 }
 
-export function AgentChatsPage() {
-  const listQuery = useChatList()
+export const AgentChatsPage = () => <main className="stage full acp" data-ui="대화 목록 쪽"><ChatsPane /></main>
+
+/** 프로젝트의 「에이전트 › 대화 목록」 (명세 114): 이 프로젝트의 대화만. 대화는 오른쪽 에이전트 칸에 열고, 맡은 작업이 있으면 그 상태와 「작업 열기」를 단다 */
+export const ProjectChatsPage = ({ rid }: { rid: string }) => <div className="ws-doc acp" data-ui="프로젝트 대화 목록"><ChatsPane rid={rid} /></div>
+
+function ChatsPane({ rid }: { rid?: string }) {
+  const listQuery = useChatList(rid, !!rid)
   const listed = listQuery.data
   const chats = listed?.chats ?? []
+  const taskOf = useChatTasks(rid)
   const list = chats.filter((c) => c.rid !== CENTRAL_RID)
   // 보관함의 옛 중앙 (새로 시작으로 물러난 것): 보관함 「전체」에 「중앙」 묶음으로 읽기만 (꺼내지 않음, 12/1)
-  const oldCentrals = chats.filter((c) => c.rid === CENTRAL_RID && c.archived && !c.machine)
+  const oldCentrals = chats.filter((c) => !rid && c.rid === CENTRAL_RID && c.archived && !c.machine)
   const projects = useProjects()
-  const { targets, at, setTarget, inTarget } = useChatTarget(list, listed?.app, projects)
+  const target = useChatTarget(list, listed?.app, projects)
+  const { targets, setTarget } = target, at = rid ? ALL : target.at, inTarget = rid ? () => true : target.inTarget
   const [archive, setArchiveState] = useState(() => store.get<string>(ARCHIVE_KEY, 'all') === 'archived')
   const tab = archive ? 'archive' : 'live'
   const [groupBy, setGroupByState] = useState<Record<string, GroupBy>>(() => ({ live: store.get(`${GROUP_KEY}-live`, 'state', GROUPS), archive: store.get(`${GROUP_KEY}-archive`, 'project', GROUPS) }))
-  const by = groupBy[tab] === 'state' && archive ? 'project' : groupBy[tab]
+  // 프로젝트 하나의 목록은 프로젝트로 묶지 않는다
+  const by: GroupBy = rid ? (archive ? 'time' : 'state') : groupBy[tab] === 'state' && archive ? 'project' : groupBy[tab] ?? 'state'
   const setBy = (v: GroupBy) => { setGroupByState({ ...groupBy, [tab]: v }); store.set(`${GROUP_KEY}-${tab}`, v) }
   const [sort, setSortState] = useState<SortBy>(() => store.get(SORT_KEY, 'recent', oneOf(['recent', 'name'] as const)))
   const setSort = (v: SortBy) => { setSortState(v); store.set(SORT_KEY, v) }
@@ -97,7 +107,7 @@ export function AgentChatsPage() {
     on: picked.includes(c.id), disabled: cannot(c),
     toggle: () => setPicked(picked.includes(c.id) ? picked.filter((x) => x !== c.id) : [...picked, c.id]),
   } : undefined
-  const line = (c: ChatRow) => <ChatLine key={c.id} c={c} on={false} actions pick={pickOf(c)} onOpen={() => go({ page: 'agent', id: c.id })} />
+  const line = (c: ChatRow) => <ChatLine key={c.id} c={c} on={false} actions pick={pickOf(c)} withRid={rid} task={taskOf(c.id)} onOpen={() => (rid ? openChatInSidebar(rid, c.id) : go({ page: 'agent', id: c.id }))} />
 
   // 묶기 · 정렬
   const order = (a: ChatRow, b: ChatRow) => (sort === 'name' ? a.title.localeCompare(b.title) : b.updated.localeCompare(a.updated))
@@ -144,14 +154,13 @@ export function AgentChatsPage() {
 
   const targetItems: MoreItem[] = targets.map((r, i) => ({ label: targetName(r, projects), radio: { group: 'target', ui: '대상 메뉴' }, checked: r === at, divider: i === 1,
     note: String(list.filter((c) => c.archived === archive && (r === ALL || c.rid === r)).length), ui: '대화 대상', onClick: () => { setTarget(r); if (picked) setPicked([]) } }))
-  const groupChoices: [GroupBy, string][] = archive ? [['project', t('프로젝트', 'Project')], ['time', t('끝난 때', 'When it ended')]] : [['state', t('상태', 'State')], ['project', t('프로젝트', 'Project')]]
+  const groupChoices: [GroupBy, string][] = rid ? [] : archive ? [['project', t('프로젝트', 'Project')], ['time', t('끝난 때', 'When it ended')]] : [['state', t('상태', 'State')], ['project', t('프로젝트', 'Project')]]
   const sortItems: MoreItem[] = [
     ...groupChoices.map(([k, label]): MoreItem => ({ label, radio: { group: 'group', ui: '묶기' }, checked: by === k, onClick: () => setBy(k) })),
     ...([['recent', archive ? t('최근 끝난 것부터', 'Most recently ended') : t('최근 활동부터', 'Most recent')], ['name', t('이름', 'Name')]] as const).map(([k, label], i): MoreItem => ({ label, heading: i === 0 ? t('정렬', 'Sort') : undefined, divider: i === 0, radio: { group: 'sort', ui: '정렬' }, checked: sort === k, onClick: () => setSort(k) })),
   ]
 
   return (
-    <main className="stage full acp" data-ui="대화 목록 쪽">
       <section className="pane">
         <PageHead ui="대화 목록 머리줄" titleClass="acp-title" title={picked ? t(`${picked.length}개 선택`, `${picked.length} selected`)
           : <>{archive ? t('보관함', 'Archive') : t('에이전트 대화', 'Agent conversations')} <span className="acp-n">{archive ? archivedN : liveN}</span></>}>
@@ -162,8 +171,8 @@ export function AgentChatsPage() {
             </> : <IconButton sm data-ui="선택 보관" data-tip={t('보관', 'Archive')} aria-label={t('보관', 'Archive')} disabled={!picked.length || bulk.busy} onClick={() => void bulk.archive(picked, true).then(stopPicking)}>{Icon.archive}</IconButton>}
             <IconButton sm className="tip-end" data-ui="선택 취소" data-tip={t('선택 취소', 'Cancel selection')} aria-label={t('선택 취소', 'Cancel selection')} onClick={stopPicking}>{Icon.x}</IconButton>
           </> : <>
-            <MoreMenu small icon={Icon.filter} tip={t('필터 — 대상', 'Filter: place')} ui="대화 필터" on={at !== ALL} items={targetItems} />
-            <MoreMenu small icon={Icon.sort} tip={t('묶기 · 정렬', 'Group and sort')} ui="대화 정렬" title={t('묶기', 'Group')} items={sortItems} />
+            {!rid && <MoreMenu small icon={Icon.filter} tip={t('필터 — 대상', 'Filter: place')} ui="대화 필터" on={at !== ALL} items={targetItems} />}
+            <MoreMenu small icon={Icon.sort} tip={rid ? t('정렬', 'Sort') : t('묶기 · 정렬', 'Group and sort')} ui="대화 정렬" title={rid ? undefined : t('묶기', 'Group')} items={sortItems} />
             <IconButton sm on={archive} data-ui="보관함 아이콘" aria-pressed={archive} data-tip={archive ? t('보관함 닫기', 'Close archive') : t(`보관함 ${archivedN}`, `Archive ${archivedN}`)} aria-label={archive ? t('보관함 닫기', 'Close archive') : t('보관함 열기', 'Open archive')} onClick={() => setArchive(!archive)}>{Icon.archive}</IconButton>
             <IconButton sm className="tip-end" data-ui="대화 여러 개 고르기" data-tip={t('여럿 고르기', 'Select several')} aria-label={t('여럿 고르기', 'Select several')} disabled={!pickable.length} onClick={() => setPicked([])}>{Icon.pick}</IconButton>
           </>}
@@ -179,6 +188,5 @@ export function AgentChatsPage() {
                 : <EmptyBox>{archive ? t('보관한 대화가 없습니다', 'Nothing archived') : at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${targetName(at, projects)}의 대화가 없습니다`, `No conversations in ${targetName(at, projects)}`)}</EmptyBox>}
         </div>
       </section>
-    </main>
   )
 }

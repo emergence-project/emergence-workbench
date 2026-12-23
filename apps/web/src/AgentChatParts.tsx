@@ -8,6 +8,7 @@ import { countBadge, relativeTime } from './format'
 import { HERE, plural, t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
+import type { TaskListRow } from './taskList'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { store } from './store'
@@ -108,7 +109,8 @@ export function ChatLineMark({ rid, projects, dot }: { rid: string; projects?: {
 
 /** 목록 한 줄: 대상 표지(모서리에 상태 점) · 이름, 아래 줄에 무엇을 기다리는지(상태) · +n −n · 시각. 대상 이름은 표지의 툴팁 (12/2, 그 전에는 「전체」 보기에서 상태 글 뒤에 적었다) */
 /** withRid: 그 프로젝트의 목록에 함께 보는 대화(scope.also)로 들어온 줄이면 「함께 봄」을 단다 (명세 59) */
-export function ChatLine({ c, on, onOpen, actions = false, pick, withRid }: { c: ChatRow; on: boolean; onOpen(): void; actions?: boolean; pick?: { on: boolean; disabled?: string; toggle(): void }; withRid?: string }) {
+/** task: 이 대화가 맡은 작업 (명세 114, 프로젝트의 대화 목록): 상태를 아래 줄에, 「작업 열기 ›」를 오른쪽에 */
+export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task }: { c: ChatRow; on: boolean; onOpen(): void; actions?: boolean; task?: TaskListRow; pick?: { on: boolean; disabled?: string; toggle(): void }; withRid?: string }) {
   const [editing, setEditing] = useState(false)
   const { rename } = useChatActions(c.id)
   const projects = useProjects()
@@ -124,6 +126,7 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid }: { c:
         {c.local && <><Tag className="ac-here" data-ui="이 컴퓨터 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</Tag> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{c.machine ?? stateName(c)}
         {(c.added > 0 || c.removed > 0) && <> · <Delta added={c.added} removed={c.removed} /></>}
         {` · ${relativeTime(Date.parse(c.updated))}`}
+        {task && <> · {t('작업', 'Task')} <StatusDot s={task.dot} name={task.text} /> {task.text}</>}
       </span>{c.archived && c.summary && <span className="ac-line-sum" data-ui="결과 요약">{c.summary.split('\n')[0]}</span>}
       {/* 사용자 차례면 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 위 줄 이름은 「사용자 대기」 하나, 무엇을 해야 하는지는 이 줄의 머리(허락 · 계획 · 질문) */}
       {c.waiting && !c.archived && <span className="ac-line-wait" data-ui="기다리는 것">{waitLine(c.waiting)}</span>}
@@ -133,8 +136,9 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid }: { c:
   // 목록 줄의 고치기 (10/28 피드백 21:19, 시안 5절): 줄에 마우스를 올리면 오른쪽 위에 연필.
   // 지우기는 줄마다 두지 않고 보관함에서 골라 한꺼번에 (10/28 시안 4절 코멘트 "보관된 채팅만 지울 수 있게")
   return (
-    <div className="ac-line-wrap">
+    <div className={`ac-line-wrap${task ? ' has-task' : ''}`}>
       {line}
+      {task && <TextButton sm className="ac-line-task" data-ui="작업 열기" onClick={() => go({ page: 'task', rid: withRid ?? c.rid, task: task.task.id })}>{t('작업 열기 ›', 'Open task ›')}</TextButton>}
       {editing ? <TitleInput className="ac-line-edit" value={c.title} onDone={(v) => { setEditing(false); if (v !== null) void rename(v) }} />
         : <span className="ac-line-actions hover-actions" data-ui="대화 줄 고치기·지우기">
           <IconButton sm className="tip-end" data-tip={t('제목 바꾸기', 'Rename')} aria-label={t('제목 바꾸기', 'Rename')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>

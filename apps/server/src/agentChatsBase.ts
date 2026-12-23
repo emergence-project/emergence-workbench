@@ -1,4 +1,5 @@
 /** 에이전트 대화의 바탕: 저장 모양 · 상수 · 상태와 줄 (agentChats.ts 머리 설명 참고) */
+import { wireItem } from './agentAskFull.js'
 import { sinceOf } from './agentAskRestore.js'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -423,6 +424,6 @@ export const rowOf = (c: Stored): ChatRow => {
 }
 export const wireOf = (c: Stored): Chat => {
   const jobs = jobsWire(c.jobs, c.items, !!c.live)
-  return { ...rowOf(c), items: c.items.map((i) => ({ ...i })), always: (c.alwaysKeys ?? []).map((a) => a.label), todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(jobs && { jobs }) }
+  return { ...rowOf(c), items: c.items.map((i) => wireItem(i, c.askMeta)), always: (c.alwaysKeys ?? []).map((a) => a.label), todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(jobs && { jobs }) }
 }
 
