@@ -1,6 +1,7 @@
 /** 에이전트 대화 계약의 바탕: 대화 · 항목 · 범위 · 모델 · 목록 줄의 모양 (agentChats.ts에서 나눔, agentChats.ts가 모두 다시 내보낸다) */
 import { z } from 'zod'
 import { TalkFrom, TalkLine, TurnsCard } from './agentTalk.js'
+import { ConfirmCard } from './agentConfirm.js'
 import { ACCOUNT_ROLES, ClaudeAccountRow } from './claudeAccounts.js'
 import { ContextBreakdown } from './agentContext.js'
 export * from './agentContext.js'
@@ -201,6 +202,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
   /** 다른 대화에 보낸 말 한 줄과, 대화끼리 쓰는 차례를 다 썼을 때의 카드 (명세 111, contract/agentTalk.ts) */
   TalkLine,
   TurnsCard,
+  /** 확정 카드 「확정할까요?」 (명세 95, contract/agentConfirm.ts) */
+  ConfirmCard,
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**

@@ -1,5 +1,5 @@
 /* 글 속 링크 (linkMark.tsx · AppLinkText.tsx · repoPaths.tsx, 12/22 사용자 결정 시안 가′ 「비슷한 기능은 비슷한 색」).
-   앱 안 링크는 갈 곳의 색 가족 칩: 소통(대화 · 피드백) 보라 · 연구 글(원고 · 노트 · 파일) 초록 · 일(지시 · 기록 · 흐름) 호박 · 그 밖 화면 무채색.
+   앱 안 링크는 갈 곳의 색 가족 칩: 소통(대화 · 피드백) 보라 · 연구 글(원고 · 노트 · 작업물) 초록 · 일(지시 · 기록 · 흐름) 호박 · 그 밖 화면 무채색. 저장소 파일은 흰 칩(아래 lc-file).
    부품 예외: 칩은 밑줄 없이, 가리킬 때만 밑줄. 줄 높이를 늘리지 않게 위아래 여백은 작게 */
 .app-link.link-chip, .memo-path.link-chip { display: inline; padding: 1px var(--sp-1); border-radius: var(--r-xs); text-decoration: none; font-weight: var(--fw-medium); overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 /* 파일 칩은 button이라 줄 높이만큼 커진다: 글 높이로 맞춰 다른 칩과 같은 높이 */
@@ -12,7 +12,7 @@
 .link-chip.lc-plain { color: var(--text); background: var(--bg-sunken); }
 .link-chip.lc-plain .link-mark { color: var(--text-3); }
 .link-chip.lc-plain:hover .link-mark { color: inherit; }
-/* 노트 본문 속 저장소 파일 (noteRefs.ts · fileIcons.tsx, 12/23 사용자 결정 시안 note-links-8): 흰 칩에 파일 이름. 색은 종류 기호에만, 쓰임마다 하나 */
+/* 노트 · 대화 · 기록 글 속 저장소 파일 (noteRefs.ts · repoPaths.tsx · fileIcons.tsx, 12/23 사용자 결정 시안 note-links-8): 흰 칩에 파일 이름. 색은 종류 기호에만, 쓰임마다 하나 */
 .link-chip.lc-file { color: var(--text); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .link-chip.lc-file.fk-code .link-mark { color: var(--lk-file-code); }
 .link-chip.lc-file.fk-doc .link-mark { color: var(--lk-file-doc); }

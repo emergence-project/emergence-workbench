@@ -5,7 +5,7 @@
 //   에이전트는 대화에서 허락을 받은 뒤 approved로 다시 보낸다.
 // - 원고와 잠긴 개념노트는 고치지 않는다.
 import type { BundleBody, DecideBody, EditAttempt, EditBundle, EditReviewRow, EditTarget } from '@rw/core/contract/agentEdits'
-import { addTurn, bundlesOf, type EditSource, type EditTurn } from './agentEditBundles.js'
+import { addTurn, bundlesOf, followUser,type EditSource, type EditTurn } from './agentEditBundles.js'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -376,9 +376,14 @@ function syncPending(store: AgentEditStore, key: string, current: string): Pendi
   if (p !== found) store.update((d) => { const x = d.pending.find((y) => y.key === key); if (x) Object.assign(x, { base: p.base, after: p.after }) })
   const carried = carryUserEdits(p, current)
   if (!carried) return p
-  store.update((d) => { const x = d.pending.find((y) => y.key === key); if (x) { x.base = carried.base; x.after = current; x.yours = carried.yours } })
+  const { turns } = followed(p, current)
+  store.update((d) => { const x = d.pending.find((y) => y.key === key); if (x) { x.base = carried.base; x.after = current; x.yours = carried.yours; if (turns) x.turns = turns } })
   return store.pending(key)
 }
+
+/** 사용자가 그 뒤에 고친 문단을 제 차례에 이어 적은 기록 (묶음을 나눌 때 쓴다). 저장하지 않는다 */
+const followed = (p: PendingEdit, current: string): PendingEdit =>
+  (p.turns && p.after !== undefined ? { ...p, turns: followUser(p.turns, p.after, current) } : p)
 
 // ── 사용자 검토 ────────────────────────────────────────────────────
 
@@ -532,7 +537,7 @@ export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, r
         const q = withInfoOf(p, st.text)
         const base = carryUserEdits(q, st.text)?.base ?? q.base
         const hunks = diffBlocks(splitBlocks(base), splitBlocks(st.text))
-        if (hunks.length) v = { key: p.key, target: p.target, title: st.title, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hash: st.hash, hunks, bundles: bundlesOf(p, hunks) }
+        if (hunks.length) v = { key: p.key, target: p.target, title: st.title, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hash: st.hash, hunks, bundles: bundlesOf(followed(q, st.text), hunks) }
       } else v = reviewOf(io, store, p.key)
     } catch { continue }
     if (!v) continue

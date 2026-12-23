@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { FeedbackItem } from './api'
 import type { ChatRow } from './api/agentChats'
 import { confirmName, sayName, whenOf } from './FeedbackConversation'
+import { SinceReport } from './FeedbackSince'
 import { type EditField, type ReportDraft, type ReportView } from './feedbackSpec'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -68,6 +69,7 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
   const ed = draft
   const setDone = (done: string[], at = -1) => { if (ed) { setDraft({ ...ed, done }); setFocus(at) } }
   return <>
+    {!ed && <SinceReport e={e} />}
     {(view.done.length > 0 || ed) && (
       <Row name={t('완료 조건', 'Done when')} ui="완료 조건">
         <ol ref={list} className={`fbp-done${ed ? ' editing' : ''}`}>

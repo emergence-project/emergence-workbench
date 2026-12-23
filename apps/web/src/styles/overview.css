@@ -4,7 +4,7 @@
 .page-body.landing { max-width: calc((4 * var(--kc-card-width) + 3 * var(--kc-card-gap) - 32px) * 4 / 3 + 48px + 2 * var(--sp-6)); gap: var(--sp-5); }
 .landing .kc-grid > .kc, .landing .kc-grid > .doc-card, .landing .kc-grid > .kc-new { width: 100%; }
 .issues > summary { cursor: pointer; }
-/* 위젯 칸 안 (12/6 「더 보기로 통일」): 작업 패널 · 주제 · 노트 모두 머리 아래를 자르다가, 머리줄 「n개 더 보기」로 펴면 칸 안에서 굴린다 (작업 패널은 parts .wg-fit) */
+/* 위젯 칸 안 (12/6 「더 보기로 통일」): 할 일 · 확인 항목 · 주제 · 노트 모두 머리 아래를 자르다가, 머리줄 「n개 더 보기」로 펴면 칸 안에서 굴린다 (작업 패널은 parts .wg-fit) */
 .wg-body > .now { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .ov-widget { flex: 1; min-height: 0; }
 .ov-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3); overflow: hidden; }
@@ -45,7 +45,7 @@
 .now h2 { font-size: var(--fs-lg); margin: 0; font-weight: var(--fw-title); }
 .now .empty { padding: 2px 0; margin: 0; }
 button.t:hover { text-decoration: underline; }
-/* 작업 패널: 할 일 · 멈춤 · 검토 대기 모두 같은 줄 (10/7 15:31·17:02). 제목 한 줄 + 설명 한 줄, 넘치면 … (전체는 툴팁) */
+/* 줄 목록 위젯: 할 일 · 멈춤 · 검토 대기 모두 같은 줄 (10/7 15:31·17:02). 제목 한 줄 + 설명 한 줄, 넘치면 … (전체는 툴팁) */
 .now-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .now-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: var(--sp-2); align-items: baseline; margin: 0 calc(-1 * var(--sp-2)); padding: 6px var(--sp-2); border-radius: var(--r-sm); cursor: pointer; }
 .now-row:hover { background: var(--bg-hover); }

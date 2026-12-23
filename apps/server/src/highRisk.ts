@@ -42,6 +42,9 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
   { key: 'gate', ko: '합치기 관문과 관문을 거는 곳 · 그 시험', en: 'the merge gate, the code that applies it, and its tests', extra: true,
     paths: ['apps/server/src/highRisk.ts', 'apps/server/src/appWorktree.ts', 'apps/server/src/agentChatsRun.ts', 'apps/server/src/agentCentralReview.ts', 'apps/server/src/agentFeedbackTick.ts',
       'apps/server/src/highRisk.test.ts', 'apps/server/src/agentRiskMerge.test.ts'] },
+  // 확정 카드 (명세 95): 사용자가 고른 연구 저장소의 브랜치를 앱이 GitHub에 올리고 합친다
+  { key: 'confirm', ko: '연구 저장소를 올리고 합치는 코드 · 그 시험', en: 'code that pushes and merges research repositories, and its tests', extra: true,
+    paths: ['apps/server/src/repoConfirm.ts', 'apps/server/src/agentConfirmCard.ts', 'apps/server/src/repoConfirm.test.ts', 'apps/server/src/agentConfirmCard.test.ts'] },
 ]
 
 /** 안내 글 (중앙의 표 합치기 줄 · 하위 대화 몫, centralRules.ts) */

@@ -1,5 +1,6 @@
 // ---------- 에이전트 대화 (10/21): 서버 routes/agentChats.ts. 대화는 앱 설정 폴더에 있다 ----------
 import { enc, json, req, send } from './http'
+import type { ConfirmAnswerBody } from '@rw/core/contract/agentConfirm'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
 import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
@@ -76,6 +77,8 @@ export const agentChatsApi = {
   sendCard: (id: string, card: string, answer: 'send' | 'drop', edit?: { rid: string; text: string }, to?: string) => req(`${base}/${enc(id)}/send-card`, send('POST', { card, answer, ...(edit && { edit }), ...(to && { to }) })).then(one),
   /** 대화끼리 차례를 다 쓴 카드에 답한다 (명세 111) */
   turnsCard: (id: string, card: string, answer: 'more' | 'stop') => req(`${base}/${enc(id)}/turns`, send('POST', { card, answer })).then(one),
+  /** 확정 카드에 답한다 (명세 95). typed = 공개 저장소에서 친 문장, note = 고쳐 달라는 말 */
+  confirmCard: (id: string, card: string, answer: ConfirmAnswerBody['answer'], more: { typed?: string; note?: string } = {}) => req(`${base}/${enc(id)}/confirm-card`, send('POST', { card, answer, ...more })).then(one),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
   unqueue: (id: string, index: number) => req(`${base}/${enc(id)}/unqueue`, send('POST', { index })).then((r) => json<Unqueued>(r)),
   /** 되돌리기: 내 지시(point) 하나와 그 뒤를 지운다. 지운 지시의 글이 돌아온다 */

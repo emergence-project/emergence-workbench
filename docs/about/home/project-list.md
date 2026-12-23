@@ -19,7 +19,7 @@ was: [home/project-list-and-cards]
 - 프로젝트 목록은 **목록**(기본)과 **카드** 두 보기가 있고, 고른 보기를 기억합니다. 프로젝트를 누르면 그 프로젝트 첫 화면이 열립니다.
 - 프로젝트마다 **성격**(연구 · 업무 중 하나), **분야**(개념노트 분류에서 고르는 태그 여러 개), **진행 상태**(진행 · 멈춤 · 완료)가 있습니다. 목록은 성격(전체 · 연구 · 업무)과 진행 상태로 거릅니다. 분야는 보이기만 합니다.
   - 세 값은 프로젝트 첫 화면이나 정보 화면의 수정 창에서 고르고, 이 컴퓨터의 설정에 남습니다. 개인 저장소 백업을 쓰면 다른 컴퓨터와 맞춰져 더 늦게 고친 쪽을 따릅니다. 예전 「업무」 태그는 성격 업무로, 나머지 태그는 분야로 읽습니다.
-- 상태 기호는 둘입니다. **확인 필요**(주황 점)는 판단할 지시 · 에이전트 고침 · 에이전트가 물은 기록의 합이고, 레일의 수와 같습니다. 가리키면 내역이 나옵니다. **업데이트 필요**(돌아가는 화살표)는 GitHub에 받을 새 커밋이 있다는 뜻입니다. 둘 다면 화살표에 주황 점이 붙습니다. 기호의 뜻은 목록에도 있습니다.
+- 상태 기호는 둘입니다. **확인 필요**(주황 점)는 판단할 작업 · 에이전트 고침 · 에이전트가 물은 기록의 합이고, 레일의 수와 같습니다. 가리키면 내역이 나옵니다. **업데이트 필요**(돌아가는 화살표)는 GitHub에 받을 새 커밋이 있다는 뜻입니다. 둘 다면 화살표에 주황 점이 붙습니다. 기호의 뜻은 목록에도 있습니다.
   - 앱은 정한 간격(처음 10분, 설정 › 동기화)마다 GitHub를 확인해, 받을 수 있으면(빨리 감기만) 자동으로 받습니다. 진행 중인 프로젝트만 받습니다. 화살표가 남아 있으면 눌러서 지금 받거나, 받지 못한 까닭을 툴팁에서 봅니다.
   - 폴더가 main 같은 기본 브랜치가 아닌 다른 브랜치(에이전트가 바꿔 둔 `claude/…` 등)에 있으면 새 커밋이 없어도 화살표가 뜨고, 자동으로 받기와 기록 올리기를 멈춥니다. 터미널에서 `git switch main`으로 돌려 놓으면 다시 됩니다.
 - 그 프로젝트의 변경사항 쪽을 마지막으로 연 뒤 변경사항이 있으면, 카드에 최근 시각 대신 **변경사항 N**이 보입니다.
@@ -56,7 +56,7 @@ was: [home/project-list-and-cards]
 - The project list has two views, **List** (default) and **Cards**, and it remembers the user's choice. Clicking a project opens its home screen.
 - Each project has a **kind** (Research or Work), **fields** (several tags chosen from the concept note subjects) and a **progress status** (In progress · Paused · Done). The list filters by kind (All · Research · Work) and by progress status. Fields are only shown.
   - All three are chosen in the edit dialog on the project home screen or the info screen, and are kept in this computer's settings. With the personal repository backup they are matched across computers, and the later edit wins. An old "업무" (work) tag is read as kind Work, and other tags are read as fields.
-- There are two status marks. **Needs review** (an orange dot) is the sum of instructions to decide, agent edits and agent questions; it is the same count as on the rail. Hover for the breakdown. **Update available** (a circular arrow) means GitHub has new commits to pull. When both apply, the arrow gets an orange dot. The list also shows what the marks mean.
+- There are two status marks. **Needs review** (an orange dot) is the sum of tasks to decide, agent edits and agent questions; it is the same count as on the rail. Hover for the breakdown. **Update available** (a circular arrow) means GitHub has new commits to pull. When both apply, the arrow gets an orange dot. The list also shows what the marks mean.
   - At the set interval (10 minutes at first, Settings › Sync) the app checks GitHub and pulls on its own when it can (fast-forward only). It pulls only active projects. If the arrow stays, click it to pull now, or read the reason in its tooltip.
   - When the folder is on a branch other than the default one (such as a `claude/…` branch an agent switched to), the arrow shows even without new commits, and automatic pulls and record pushes stop. Run `git switch main` in a terminal to resume.
 - If anything changed since the user last opened that project's Changes page, the card shows **Changes N** in place of the last activity time.
