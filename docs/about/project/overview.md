@@ -70,7 +70,7 @@ mcp: [project_status, overview]
 - **소개 오른쪽에 결과 판정을 둔다. 넓은 화면에서는 주제 옆에 할 일과 확인 항목을 쌓는다.** (2026-12-23)
   - 까닭: 프로젝트를 열자마자 내가 판정할 작업이 보인다.
   - 다시 볼 때: 판정할 작업이 거의 없어 그 자리가 늘 비어 있을 때.
-  - 출처: #PRNUM, 사용자 결정(명세 114)
+  - 출처: #1499, 사용자 결정(명세 114)
 - **넓은 본문에서 현황판을 5칸으로 편다.** (2026-12-06)
   - 까닭: 카드 크기를 사이드바와 관계없이 비슷하게 둔다.
   - 출처: #1069, 사용자 결정
@@ -123,7 +123,7 @@ mcp: [project_status, overview]
 - **Put Results to judge to the right of the intro. On a wide screen, stack To-do and To check beside the topics.** (2026-12-23)
   - Why: the user sees the tasks to judge as soon as they open the project.
   - Revisit when: there is rarely a task to judge and the place stays empty.
-  - Source: #PRNUM, the user's decision (spec 114)
+  - Source: #1499, the user's decision (spec 114)
 - **Open the dashboard to 5 columns on a wide body.** (2026-12-06)
   - Why: cards keep about the same size whatever the sidebars do.
   - Source: #1069, the user's decision
