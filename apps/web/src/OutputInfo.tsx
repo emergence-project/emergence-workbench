@@ -15,9 +15,8 @@ import { canEditText, openOutputEdit } from './outputEdit'
 import { canLook, OutputBody, viewOf } from './OutputBody'
 import { PictureGallery } from './PictureGallery'
 import { outputPicture } from './chatOpen'
-import { usePhone } from './phoneLayout'
 
-/** id: 지금 앞에 있는 작업물 탭의 작업물(없으면 카드로 고른 것). 탭에 이미 전부 보이므로 작은 미리보기는 뺀다. place: 받은편지함(에이전트 › 작업물)에서 연 것이면 그 프로젝트 이름 — 「곳」 줄과 그 작업물 화면으로 가는 단추 */
+/** id: 지금 앞에 있는 작업물 탭의 작업물(없으면 카드로 고른 것). 탭에 이미 전부 보이므로 작은 미리보기는 뺀다. 「수정」도 뺀다: 탭의 막대에 같은 단추가 있다 (12/23 사용자). place: 받은편지함(에이전트 › 작업물)에서 연 것이면 그 프로젝트 이름 — 「곳」 줄과 그 작업물 화면으로 가는 단추 */
 export function OutputInfo({ rid, id: fixed, place }: { rid: string; id?: string; place?: string }) {
   const list = useOutputs(rid).data?.outputs
   const picked = usePickedOutput(rid)
@@ -31,8 +30,6 @@ export function OutputInfo({ rid, id: fixed, place }: { rid: string; id?: string
 export function OutputDetail({ rid, o, place, inTab }: { rid: string; o: OutputRow; place?: string; inTab?: boolean }) {
   const a = useOutputActions(rid)
   const [big, setBig] = useState(false)
-  // 폰에서는 이 칸이 탭을 덮는다: 그 탭의 정보면 탭의 「수정」을 쓴다
-  const phone = usePhone()
   const used = o.uses.length > 0
   const versions = [...o.versions].reverse()
   // 공용 그림으로 가져와 쓰는 노트는 그 그림마다 묶어 「공용 그림 「이름」으로 씀」 줄 아래에 둔다 (명세 51 B)
@@ -92,7 +89,7 @@ export function OutputDetail({ rid, o, place, inTab }: { rid: string; o: OutputR
       </> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'Marked as used when a note or a flow attempt points to workbench/outputs/<folder>/<file>')}</p>}
       {used && <p className="out-hint">{t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted')}</p>}
       <div className="out-btns">
-        {canEditText(o) && !(inTab && phone) && <Button primary data-ui="작업물 고치기" title={t('가운데 탭에서 바로 고칩니다', 'Edit it in the center tab')} onClick={() => openOutputEdit(rid, o.id)}>{t('수정', 'Edit')}</Button>}
+        {canEditText(o) && !inTab && <Button primary data-ui="작업물 고치기" title={t('가운데 탭에서 바로 고칩니다', 'Edit it in the center tab')} onClick={() => openOutputEdit(rid, o.id)}>{t('수정', 'Edit')}</Button>}
         {canLook(o) && <Button onClick={() => setBig(true)}>{t('크게 보기', 'View larger')}</Button>}
         <Button data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</Button>
         {!o.missing && <Button data-ui="작업물 열기" title={t('이 컴퓨터에서 그 형식에 연결된 앱(VSCode 등)으로 엽니다', 'Opens in the app this computer uses for the format, such as VSCode')} onClick={() => void a.open(o)}>{openElsewhereLabel()}</Button>}
