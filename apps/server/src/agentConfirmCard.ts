@@ -34,7 +34,7 @@ export function confirmNote(it: ConfirmCard): string {
   if (it.answer === 'drop') return `${head}: the user chose not to do it. Nothing was pushed. Do not offer it again unless the user asks.`
   if (it.state === 'merged') return `${head}: the user confirmed it and the app merged it with a merge commit.${pr}`
   if (it.state === 'pr') return `${head}: the user chose the pull request only. The app pushed the branch and the pull request is open, not merged.${pr}`
-  return `${head}: stopped, not merged. Reason: ${it.why ?? 'unknown'}.${pr || ' No pull request was opened.'} Do not give the user terminal commands for it. Fix what this conversation can fix on the branch, commit, and call confirm_ask again; otherwise tell the user the reason.`
+  return `${head}: stopped; the app did not merge it. Reason: ${it.why ?? 'unknown'}.${pr || ' No pull request was opened.'} If the reason says that it was merged outside the app, tell the user and do not ask again. Do not give the user terminal commands for it. Fix what this conversation can fix on the branch, commit, and call confirm_ask again; otherwise tell the user the reason.`
 }
 /** 화면의 자동 알림 한 줄 */
 const lineFor = (it: ConfirmCard) => `${it.branch} → ${it.base} · ${it.state === 'merged' ? t('확정함', 'Merged') : it.state === 'pr' ? t('PR까지 올림', 'Pull request opened') : t(`멈춤: ${it.why ?? ''}`, `Stopped: ${it.why ?? ''}`)}`

@@ -58,12 +58,14 @@ export const realIO: ConfirmIO = {
 /** 멈춘 까닭: 카드와 대화에 그대로 보인다 */
 class Stop extends Error {}
 const refuse = (ko: string, en: string) => new WorkbenchError(409, t(ko, en))
-const errText = (e: unknown): string => String((e as { stderr?: unknown } | null)?.stderr ?? '').trim() || (e instanceof Error ? e.message : String(e))
+/** 명령이 낸 오류의 칸 (execFile: code · stdout · stderr) */
+const part = (e: unknown, k: 'code' | 'stdout' | 'stderr'): unknown => (typeof e === 'object' && e !== null ? Reflect.get(e, k) : undefined)
+const errText = (e: unknown): string => String(part(e, 'stderr') ?? '').trim() || (e instanceof Error ? e.message : String(e))
 /** 까닭에 붙일 한 줄. 주소에 든 로그인 정보는 지운다 */
 const lineOf = (e: unknown): string => (errText(e).split('\n').map((l) => l.trim()).filter((l) => l && !/^(To |hint:)/.test(l)).at(0) ?? '').replace(/\/\/[^/@\s]+@/g, '//').slice(0, 200)
 /** 올리기 오류에서 GitHub이나 연결이 낸 줄만 (이 컴퓨터의 git이 읽은 파일의 글은 옮기지 않는다) */
 const farLine = (e: unknown): string => { const l = errText(e).split('\n').map((x) => x.trim()).find((x) => /^(remote: \S|ssh: |fatal: unable to access )/.test(x)); return l ? `: ${lineOf(l)}` : '' }
-const noLogin = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === 'ENOENT' || /gh auth login|not logged in|HTTP 401|Bad credentials|Authentication failed|could not read Username|Permission denied \(publickey/i.test(errText(e))
+const noLogin = (e: unknown): boolean => part(e, 'code') === 'ENOENT' || /gh auth login|not logged in|HTTP 401|Bad credentials|Authentication failed|could not read Username|Permission denied \(publickey/i.test(errText(e))
 const LOGIN = () => t('이 컴퓨터가 GitHub에 로그인되어 있지 않음', 'This computer is not logged in to GitHub')
 const ghStop = (e: unknown): Stop => new Stop(noLogin(e) ? LOGIN() : t(`GitHub에 묻지 못함: ${lineOf(e)}`, `GitHub did not answer: ${lineOf(e)}`))
 
@@ -119,14 +121,18 @@ type Seen = Pick<ConfirmCard, 'repo' | 'branch' | 'base' | 'head' | 'title' | 'i
 
 /** 카드의 자료를 읽는다. 아무것도 올리지 않는다. 카드를 열지 못할 까닭이 있으면 던진다. git의 오류 글은 에이전트에게 돌려주지 않는다 */
 export const inspectBranch = (io: ConfirmIO, repo: string, tmp: string, b: ConfirmAskBody): Promise<Seen> => inspect(io, repo, tmp, b)
-  .catch((e: unknown) => { throw e instanceof WorkbenchError ? e : refuse('저장소를 읽지 못해 카드를 열지 않습니다', 'No card: the app could not read this repository') })
+  .catch((e: unknown) => {
+    if (e instanceof WorkbenchError) throw e
+    console.error('confirm_ask: could not read the repository', e) // 까닭은 서버 로그에만
+    throw refuse('저장소를 읽지 못해 카드를 열지 않습니다', 'No card: the app could not read this repository')
+  })
 
 async function inspect(io: ConfirmIO, repo: string, tmp: string, b: ConfirmAskBody): Promise<Seen> {
   const remote = await io.remote(repo)
   if (!remote) throw refuse('origin이 GitHub 저장소가 아니라 카드를 열지 않습니다', 'No card: origin of this repository is not one GitHub repository')
   const branch = b.branch
   // refs/ 아래 글자 그대로의 브랜치 이름만 받는다 (@{-1} · HEAD~1 같은 말은 아니다)
-  if (!(await gitRun(['check-ref-format', `refs/heads/${branch}`]).then(() => true, () => false))) throw refuse(`브랜치 이름이 맞지 않습니다: ${branch}`, `No card: ${branch} is not a branch name`)
+  if (/\p{Cf}/u.test(branch) || !(await gitRun(['check-ref-format', `refs/heads/${branch}`]).then(() => true, () => false))) throw refuse(`브랜치 이름이 맞지 않습니다: ${branch}`, `No card: ${branch} is not a branch name`)
   const head = await tipOf(repo, branch)
   if (!head) throw refuse(`이 컴퓨터에 브랜치 ${branch}가 없습니다`, `No card: this computer has no branch ${branch}`)
   const seen = await readRepo(io, remote.slug).catch(() => undefined) // 읽지 못하면 공개로 본다 (답할 때 다시 읽는다)
@@ -140,7 +146,7 @@ async function inspect(io: ConfirmIO, repo: string, tmp: string, b: ConfirmAskBo
     const from = await g(['fetch', '--quiet', '--no-tags', '--end-of-options', remote.url, `+refs/heads/${base}:refs/heads/base`]).then(() => g(['rev-parse', '--verify', 'refs/heads/base^{commit}']), () => '')
     if (!from) throw refuse(`GitHub의 ${base}를 받지 못했습니다`, `No card: could not read ${base} from GitHub`)
     // 저장소에 든 .gitattributes 어디에든 LFS가 있으면: 큰 파일은 git만으로 올라가지 않는다. 찾지 못함은 1, 다른 오류는 그대로 던진다
-    const lfs = await g(['grep', '-l', '-I', '-e', 'filter=lfs', head, '--', ':(glob)**/.gitattributes']).catch((e: unknown) => { if ((e as { code?: unknown }).code === 1) return ''; throw e })
+    const lfs = await g(['grep', '-l', '-I', '-e', 'filter=lfs', head, '--', ':(glob)**/.gitattributes']).catch((e: unknown) => { if (part(e, 'code') === 1) return ''; throw e })
     if (lfs) throw refuse('Git LFS를 쓰는 저장소는 아직 이 카드로 올리지 못합니다', 'No card: this repository uses Git LFS, which the card cannot upload yet')
     const commits = (await g(['rev-list', '--topo-order', `${from}..${head}`])).split('\n').filter(Boolean)
     if (!commits.length) throw refuse(`${branch}에 ${base}에 없는 커밋이 없습니다`, `No card: ${branch} has no commit that ${base} lacks`)
@@ -223,7 +229,7 @@ export async function runConfirm(io: ConfirmIO, repo: string, tmp: string, it: C
       if (it.answer === 'confirm' && seen.allow_merge_commit === false) throw new Stop(t('저장소가 커밋을 그대로 남기는 합치기(merge commit)를 막음', 'The repository does not allow merge commits'))
       if (!o.alive()) return
       await withPeek(repo, tmp, (g) => g(['push', '--porcelain', '--no-verify', '--end-of-options', remote.url, `${it.head}:refs/heads/${it.branch}`], GIT_TIMEOUT.clone))
-        .catch((e: unknown) => { throw new Stop(noLogin(e) ? LOGIN() : /rejected|fetch first|non-fast-forward/i.test(errText(e) + String((e as { stdout?: unknown }).stdout ?? '')) ? t('GitHub의 같은 브랜치에 다른 커밋이 있거나 저장소 규칙이 막아 올리지 못함', 'Not pushed: the branch on GitHub has other commits, or a repository rule refused it') : t(`올리지 못함${farLine(e)}`, `Not pushed${farLine(e)}`)) })
+        .catch((e: unknown) => { throw new Stop(noLogin(e) ? LOGIN() : /rejected|fetch first|non-fast-forward/i.test(errText(e) + String(part(e, 'stdout') ?? '')) ? t('GitHub의 같은 브랜치에 다른 커밋이 있거나 저장소 규칙이 막아 올리지 못함', 'Not pushed: the branch on GitHub has other commits, or a repository rule refused it') : t(`올리지 못함${farLine(e)}`, `Not pushed${farLine(e)}`)) })
       if (!o.alive()) return
       it.pr = { ...await pullRequest(io, it).catch((e: unknown) => { throw e instanceof Stop ? e : ghStop(e) }), at: new Date().toISOString() }
       if (it.answer === 'confirm') { it.state = 'checks'; o.save() }

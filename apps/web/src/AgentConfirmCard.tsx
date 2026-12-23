@@ -72,9 +72,8 @@ export function ConfirmCard({ chat, it, onError, dock, pager }: { chat: Chat; it
       <AskBox ui="확정할 것">
         <div className="ac-confirm-row"><span className="muted">{t('저장소', 'Repository')}</span><b>{it.repo.slug}</b><Tag strong={it.repo.public}>{it.repo.public ? t('공개', 'Public') : t('비공개', 'Private')}</Tag><span className="muted">{t(`${it.machine}에서 올림`, `Pushed from ${it.machine}`)}</span></div>
         <div className="ac-confirm-row"><span className="muted">{t('브랜치', 'Branch')}</span><span>{way(it)}</span><span className="muted">{t(`파일 ${it.files}개`, `${it.files} files`)}</span></div>
-        {it.open
-          ? <div className="ac-confirm-row"><span className="muted">PR</span><span>{t(`열려 있는 PR #${it.open}에 올림`, `Goes to the open pull request #${it.open}`)}</span><span className="muted">{t('그 PR의 제목과 설명은 그대로', 'its title and description stay')}</span></div>
-          : <div className="ac-confirm-row"><span className="muted">{t('PR 제목', 'PR title')}</span><span>{it.title}</span></div>}
+        <div className="ac-confirm-row"><span className="muted">{t('PR 제목', 'PR title')}</span><span>{it.title}</span></div>
+        {it.open && <div className="ac-confirm-row"><span className="muted">{t('열린 PR', 'Open PR')}</span><span>{t(`#${it.open}에 올림`, `Goes to #${it.open}`)}</span><span className="muted">{t('그 PR의 제목과 설명은 그대로', 'its title and description stay')}</span></div>}
         <ul className="ac-confirm-items" data-ui="확정할 설명">
           {it.items.map((x, i) => <li key={i}><span>{x.text}</span><span className="mono muted" title={x.commits.join('\n')}>{shas(x.commits)}</span></li>)}
           {it.loose && <li data-ui="설명 없는 커밋"><Tag caution>{t(`설명 없는 커밋 ${it.loose.n}개`, `${it.loose.n} commits without a description`)}</Tag><span className="mono muted" title={it.loose.shas.join('\n')}>{shas(it.loose.shas, it.loose.n)}</span></li>}

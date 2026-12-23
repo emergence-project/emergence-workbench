@@ -83,7 +83,7 @@ describe('확정 카드의 자료', () => {
     await expect(ask('feature/x', main)).rejects.toThrow('근거 커밋')
     await expect(ask('nope', one)).rejects.toThrow('없습니다')
     await expect(ask('main', main)).rejects.toThrow('기본 브랜치')
-    await expect(ask('@{-1}', one)).rejects.toThrow('이름')
+    for (const bad of ['@{-1}', 'feature/\u202ex']) await expect(ask(bad, one)).rejects.toThrow('이름')
   })
   it('LFS를 쓰는 저장소는 거절한다', async () => {
     const one = commit('data/.gitattributes', '*.bin filter=lfs diff=lfs merge=lfs -text\n')
