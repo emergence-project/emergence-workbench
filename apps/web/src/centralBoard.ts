@@ -1,5 +1,5 @@
 // 작업 현황의 줄 (11/19 피드백 "뭐가 남아있고, 뭐가 정체되어 있는지", 12/23 명세 127):
-// 내 차례(사용자를 기다리는 것만) → 관리하는 대화(멈춤 → 진행 중 → 검사 중 → 시작 전) → 오늘 끝남. 서버가 준 것(BoardKid)을 단계로 옮기기만 한다
+// 내 차례(사용자를 기다리는 것만) → 관리하는 대화(멈춤 → 진행 중 → 검사 중 → 시작 전) → 오늘 완료. 서버가 준 것(BoardKid)을 단계로 옮기기만 한다
 import type { Attach, BoardKid, ChatBoard } from './api'
 import { t } from './i18n'
 import { qk } from './queries'
@@ -75,7 +75,7 @@ function kidRow(k: BoardKid, now: number): BoardRow | undefined {
   if (k.ci === 'passed') return moving(row(2, 'ci', t('합칠 준비', 'Ready to merge')), STALL_MIN.ready)
   if (k.pr) return moving(row(2, 'ci', t('검사 중', 'In checks')), STALL_MIN.ci)
   // 앱이 연 피드백 대화는 할 일이 끝나 쉬는 것이다. 맡긴 대화는 확인할 것이 남았다
-  return k.loose ? done(t('끝남', 'Finished'), 'idle') : row(0, 'idle', t('차례 끝남', 'Turn ended'))
+  return k.loose ? done(t('완료', 'Done'), 'idle') : row(0, 'idle', t('차례 끝남', 'Turn ended'))
 }
 
 const GROUPS: BoardGroup[] = ['turn', 'kids', 'done']

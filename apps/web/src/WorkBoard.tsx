@@ -119,7 +119,7 @@ export function KidsSection({ chat, rows, onPick }: { chat: string; rows: BoardR
     <section className="cb-sec" data-ui="작업 현황 관리하는 대화">
       <h3>{t('관리하는 대화', 'Managed conversations')} <span className="muted">{kids.length}</span></h3>
       {kids.map((r) => <Row key={r.key} r={r} chat={chat} onPick={onPick} />)}
-      {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 현황 오늘 끝남" aria-expanded={more} onClick={() => setMore(!more)}>{t(`오늘 끝남 ${done.length}`, `Done today ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
+      {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 현황 오늘 완료" aria-expanded={more} onClick={() => setMore(!more)}>{t(`오늘 완료${done.length}`, `Done today ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
       {more && done.map((r) => <Row key={r.key} r={r} chat={chat} onPick={onPick} />)}
     </section>
   )

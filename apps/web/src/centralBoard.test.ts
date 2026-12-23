@@ -57,13 +57,13 @@ describe('작업 현황의 줄 (명세 127)', () => {
     expect(by.late).toMatchObject({ group: 'turn', ask: 'b', mark: 'user' })
   })
 
-  it('앱이 연 피드백 대화는 쉬면 「오늘 끝남」에만, 맡긴 대화는 「차례 끝남」으로 남는다', () => {
+  it('앱이 연 피드백 대화는 쉬면 「오늘 완료」에만, 맡긴 대화는 「차례 끝남」으로 남는다', () => {
     const rows = boardRows({ kids: [
       kid('loose', { state: 'idle', loose: true }),
       kid('past', { state: 'idle', loose: true, updated: '2026-12-22T10:00:00' }),
       kid('mine', { state: 'idle', noReport: true }),
     ] }, NOW)
-    expect(rows.map((r) => [r.key, r.group, r.stage])).toEqual([['mine', 'kids', '차례 끝남'], ['loose', 'done', '끝남']])
+    expect(rows.map((r) => [r.key, r.group, r.stage])).toEqual([['mine', 'kids', '차례 끝남'], ['loose', 'done', '완료']])
     expect(rows[0]!.noReport).toBe(true)
   })
 

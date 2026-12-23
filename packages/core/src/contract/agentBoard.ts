@@ -17,7 +17,7 @@ export const BoardKid = CentralKid.omit({ bundle: true, summary: true, report: t
   turn: z.literal(true).optional(),
   /** 에이전트가 묻고 차례를 끝냄 */
   asks: z.literal(true).optional(),
-  /** 이 대화가 맡긴 것이 아니라 앱이 연 피드백 대화 (중앙의 작업 현황에만. 끝나면 「오늘 끝남」에만 보인다) */
+  /** 이 대화가 맡긴 것이 아니라 앱이 연 피드백 대화 (중앙의 작업 현황에만. 끝나면 「오늘 완료」에만 보인다) */
   loose: z.literal(true).optional(),
   /** 프로젝트 대화의 작업 노트 id */
   task: z.string().optional(),
