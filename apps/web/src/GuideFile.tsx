@@ -108,7 +108,8 @@ function GuideTab({ rid, path }: { rid: string; path: string }) {
       if (e instanceof ConflictError && draft) setStale(true)
       else {
         if (e instanceof ConflictError) void refetch()
-        flash(t(`저장하지 못했습니다 — ${(e as Error).message}`, `Could not save: ${(e as Error).message}`))
+        const why = e instanceof Error ? e.message : String(e)
+        flash(t(`저장하지 못했습니다 — ${why}`, `Could not save: ${why}`))
       }
     } finally { setBusy(false) }
   }
