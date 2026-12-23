@@ -67,6 +67,14 @@ describe('맡기기 API', () => {
     // 처음 지시는 그 항목 하나만
     const first = seen.find((s) => s.prompt.includes(`- key: ${keys[0]}`))!
     expect(first.prompt).not.toContain(`- key: ${keys[1]}`)
+    // 첫 답을 마칠 때 에이전트가 제목을 한 번 짓고 앞머리는 남는다. 사용자가 바꾼 제목은 덮지 않는다 (12/23)
+    expect(first.brief).toContain('chat_title')
+    const name = async (id: string, title: string, agent: boolean) => (await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/title`, ...(agent && { headers: { 'x-rw-agent': 'claude-code' } }), payload: { title } })).json().chat.title
+    expect(await name(chat.id, '작업물 크게 보기', true)).toBe('피드백 · 작업물 크게 보기')
+    expect(await name(chat.id, '다른 제목', true)).toBe('피드백 · 작업물 크게 보기')
+    const other = mine.find((c) => c.id !== chat.id)!
+    await name(other.id, '내 제목', false)
+    expect(await name(other.id, '에이전트 제목', true)).toBe('내 제목')
     // 같은 키를 다시 맡기면 새 대화를 열지 않고 쉬던 대화에 이어 보낸다
     const again = await app.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key: keys[0] } })
     expect(again.statusCode, again.body).toBe(200)
