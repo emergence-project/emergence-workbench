@@ -43,12 +43,23 @@ const QUOTE = /^ {0,3}> ?(.*)$/
 /** 링크로 받는 주소: 앱 안 화면(#/…), 웹 주소, 상대 경로(콜론 없는 파일 경로) */
 const LINK_HREF = /^(#\/\S*|https?:\/\/\S+|[^:\s]+)$/
 
+/**
+ * The address of a [name](address) link, as regex source. It may hold one level of matched brackets:
+ * old DOIs (10.1016/S0021-9800(69)80083-X) and wiki titles (A_(b)) have them.
+ * The one copy: parseInline (what the screen draws as a link) and descriptionCount (what the count leaves out) both build on it.
+ */
+export const LINK_ADDR = String.raw`(?:[^()\s]|\([^()\s]*\))+`
+/** A whole [name](address) link, as regex source. No capture groups */
+export const MD_LINK = String.raw`\[[^\]\n]+\]\(${LINK_ADDR}\)`
+const INLINE = new RegExp(
+  /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|(``[^\n]+?``|`[^`\n]+`)|(\*\*[^*\n]+\*\*)/.source + `|(${MD_LINK})`,
+  'g',
+)
+
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = []
-  // A link address may hold one level of matched brackets: old DOIs (10.1016/S0021-9800(69)80083-X) and wiki titles (A_(b)) have them
-  const re = /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|(``[^\n]+?``|`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[[^\]\n]+\]\((?:[^()\s]|\([^()\s]*\))+\))/g
   let last = 0
-  for (const m of text.matchAll(re)) {
+  for (const m of text.matchAll(INLINE)) {
     if (m.index! > last) out.push({ kind: 'text', text: text.slice(last, m.index) })
     const tok = m[0]
     if (m[1] || m[2]) out.push({ kind: 'math', tex: tok.slice(2, -2), display: true })
