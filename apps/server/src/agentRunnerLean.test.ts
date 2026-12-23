@@ -29,8 +29,11 @@ const { claudeAgentRunner } = await import('./agentRunner.js')
 
 describe.skipIf(process.platform === 'win32')('실행기의 Lean 꾸러미 폴더', () => {
   const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-runner-lean-')))
-  afterAll(() => fs.rmSync(cwd, { recursive: true, force: true }))
-  beforeEach(() => { seen.env = undefined; seen.leanDir = undefined; seen.boxed = true })
+  const config = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-runner-config-'))
+  afterAll(() => { vi.unstubAllEnvs(); for (const d of [cwd, config]) fs.rmSync(d, { recursive: true, force: true }) })
+  beforeEach(() => {
+    vi.stubEnv('RW_CONFIG_DIR', config) // 이 컴퓨터의 진짜 설정 폴더에 적지 않게
+ seen.env = undefined; seen.leanDir = undefined; seen.boxed = true })
   const run = async (over: object) => {
     const start = claudeAgentRunner(() => new McpServer({ name: 'fake', version: '0' }))
     for await (const _ of start({ prompt: 'hi', mode: 'ask', model: 'opus', effort: 'medium', cwd, extraDirs: [], brief: '', write: 'notes', canUseTool: async () => ({ allow: true }), signal: new AbortController().signal, ...over })) { /* 끝까지 */ }
@@ -52,6 +55,18 @@ describe.skipIf(process.platform === 'win32')('실행기의 Lean 꾸러미 폴�
     await run({ cwd: main })
     const first = seen.leanDir
     await run({ cwd: wt })
+    expect(first).toBeDefined()
+    expect(seen.leanDir).toBe(first)
+  })
+
+  it('처음 연 뒤에는 .git 을 다시 읽지 않는다: 나중에 다른 저장소의 worktree 처럼 꾸며도 폴더가 바뀌지 않는다', async () => {
+    const mine = path.join(cwd, 'mine'), other = path.join(cwd, 'other'), g = path.join(other, '.git', 'worktrees', 'a')
+    fs.mkdirSync(mine); fs.mkdirSync(g, { recursive: true })
+    await run({ cwd: mine })
+    const first = seen.leanDir
+    fs.writeFileSync(path.join(g, 'gitdir'), `${path.join(mine, '.git')}\n`)
+    fs.writeFileSync(path.join(mine, '.git'), `gitdir: ${g}\n`)
+    await run({ cwd: mine })
     expect(first).toBeDefined()
     expect(seen.leanDir).toBe(first)
   })

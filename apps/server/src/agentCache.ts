@@ -2,7 +2,7 @@
  * 격리된 연구 대화가 Lean 꾸러미(Mathlib 등)를 두는 저장소 밖의 폴더 (12/23, 명세 125 PR 2).
  * Claude Code의 셸 격리는 작업 폴더 아래 모든 .git/hooks · .git/config 쓰기를 막아, Lake가 .lake/packages 안에 저장소를 받지 못한다.
  * 그 보호는 두고, 격리(agentSandbox.ts)의 쓰기를 이 폴더 하나에만 더 연다. 에이전트는 .lake/packages를 여기로 링크한다.
- * - 저장소마다 따로다: 한 저장소의 대화가 다른 저장소의 꾸러미를 바꾸면, 거짓 증명이 맞는 것으로 나올 수 있다. 같은 저장소의 본 폴더와 worktree 는 한 폴더를 함께 쓴다 (agentSandbox.ts leanRepoOf)
+ * - 저장소마다 따로다: 한 저장소의 대화가 다른 저장소의 꾸러미를 바꾸면, 거짓 증명이 맞는 것으로 나올 수 있다. 같은 저장소의 본 폴더와 worktree 는 한 폴더를 함께 쓴다 (agentSandbox.ts leanRepoFor)
  * - 폴더 자체를 링크로 바꿔 놓으면 다음 격리가 그 링크의 자리를 열게 된다. 그래서 고치지 못하는 파일(KEEP)을 안에 두고
  *   (격리는 막은 파일의 위 폴더를 옮기거나 지우지 못하게 한다), 링크인 폴더는 열지 않는다
  */
@@ -28,11 +28,12 @@ const realNative = (p: string) => fs.realpathSync.native(p)
 
 /**
  * 저장소 하나의 Lean 폴더를 만들고 실제 자리를 돌려준다. 만들지 못하거나, 링크거나, 앱 설정 폴더 · 작업 폴더와 겹치면 없음.
- * repo 는 agentSandbox.leanRepoOf 의 답이다 (worktree 면 본 폴더). worktree 의 작업 폴더는 cwd 로 따로 받아 겹침을 본다
+ * repo 는 agentSandbox.leanRepoFor 의 답(실제 경로)이다 (worktree 면 본 폴더). worktree 의 작업 폴더는 cwd 로 따로 받아 겹침을 본다
  */
 export function leanDirFor(repo: string, configDir: string, root = agentCacheDir(), cwd = repo): string | undefined {
   try {
     const key = realNative(repo), all = path.join(root, 'lean')
+    if (key !== repo) return undefined // 저장소를 정한 뒤에 그 자리가 링크로 바뀌었다
     fs.mkdirSync(all, { recursive: true })
     const base = realNative(all)
     const config = fs.existsSync(configDir) ? realNative(configDir) : path.resolve(configDir)
@@ -43,7 +44,7 @@ export function leanDirFor(repo: string, configDir: string, root = agentCacheDir
     fs.mkdirSync(dir, { recursive: true })
     if (!fs.lstatSync(dir).isDirectory()) return undefined
     const keep = path.join(dir, KEEP)
-    if (!fs.existsSync(keep)) fs.writeFileSync(keep, `Lean packages for ${key}.Delete this whole folder while no conversation is running; it is downloaded again.\n`, { flag: 'wx' })
+    if (!fs.existsSync(keep)) fs.writeFileSync(keep, `Lean packages for ${key}. Delete this whole folder while no conversation is running; it is downloaded again.\n`, { flag: 'wx' })
     return fs.lstatSync(keep).isFile() ? dir : undefined
   } catch { return undefined }
 }

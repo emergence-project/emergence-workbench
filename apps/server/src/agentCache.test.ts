@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { agentCacheDir, KEEP, leanDirFor, leanEnv } from './agentCache.js'
-import { leanRepoOf,sandboxBrief, sandboxFor, type SandboxInput } from './agentSandbox.js'
+import { leanRepoFor, leanRepoOf, sandboxBrief,sandboxFor, type SandboxInput } from './agentSandbox.js'
 
 // 명세 125 PR 2: 격리된 연구 대화의 Lean 꾸러미 폴더
 describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
@@ -150,6 +150,48 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
       git(main, 'worktree', 'add', '-q', '--detach', path.join(sys, 'w3'))
       for (const wt of [path.join(alias, 'w1'), path.join(alias, 'moved'), path.join(sys, 'w3')]) expect([wt, leanRepoOf(wt)]).toEqual([wt, main])
     } finally { fs.rmSync(sys, { recursive: true, force: true }) }
+  })
+
+  it('판정한 뒤에 그 자리를 다른 저장소로 가는 링크로 바꿔도 열지 않는다', () => {
+    const main = mk('r', 'main'), cwd = mk('r', 'cwd'), x = path.join(tmp, 'r', 'x'), g = mk('r', 'x', '.git', 'worktrees', 'a')
+    fs.writeFileSync(path.join(g, 'gitdir'), `${path.join(cwd, '.git')}\n`)
+    fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${g}\n`)
+    const repo = leanRepoOf(cwd)
+    expect(repo).toBe(x)
+    fs.rmSync(x, { recursive: true }); fs.symlinkSync(main, x)
+    expect(leanDirFor(repo, cfg, root, cwd)).toBeUndefined()
+  })
+
+  it('대소문자가 다른 경로로 만든 진짜 worktree 를 알아보고, 이름만 비슷한 다른 폴더나 링크는 믿지 않는다', () => {
+    const main = mk('c', 'main'), wt = path.join(mk('c', 'Upper'), 'w'), typed = path.join(tmp, 'c', 'upper', 'w')
+    git(main, 'init', '-q'); git(main, 'commit', '-q', '--allow-empty', '-m', 'x')
+    if (fs.existsSync(path.dirname(typed))) { // 대소문자를 가리지 않는 디스크 (맥)
+      git(main, 'worktree', 'add', '-q', '--detach', typed)
+      expect(fs.readFileSync(path.join(main, '.git', 'worktrees', 'w', 'gitdir'), 'utf8')).toContain('/upper/')
+      expect(leanRepoOf(wt)).toBe(main)
+    } else { // 가리는 디스크 (리눅스): 두 이름은 다른 폴더다
+      git(main, 'worktree', 'add', '-q', '--detach', typed)
+      fs.mkdirSync(wt); fs.copyFileSync(path.join(typed, '.git'), path.join(wt, '.git'))
+      expect(leanRepoOf(wt)).toBe(wt)
+      fs.rmSync(path.dirname(typed), { recursive: true }); fs.symlinkSync(path.dirname(wt), path.dirname(typed))
+      expect(leanRepoOf(wt)).toBe(wt)
+    }
+  })
+
+  it('저장소를 앱 설정 폴더에 한 번 적고 그대로 쓴다. 적은 저장소가 없어지면 다시 정하고, 적을 수 없는 자리면 열지 않는다', () => {
+    const conf = mk('p', 'conf'), main = mk('p', 'main'), wt = path.join(tmp, 'p', 'wt'), file = path.join(conf, 'lean-repos.json')
+    git(main, 'init', '-q'); git(main, 'commit', '-q', '--allow-empty', '-m', 'x'); git(main, 'worktree', 'add', '-q', '--detach', wt)
+    expect(leanRepoFor(wt, conf)).toBe(main)
+    expect(leanRepoFor(main, conf)).toBe(main)
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ [wt]: main, [main]: main })
+    fs.rmSync(path.join(wt, '.git'))
+    expect(leanRepoFor(wt, conf)).toBe(main)
+    fs.renameSync(main, path.join(tmp, 'p', 'moved'))
+    expect(leanRepoFor(wt, conf)).toBe(wt)
+    // 설정 폴더가 작업 폴더 안이면 에이전트가 그 파일을 쓸 수 있다
+    expect(leanRepoFor(path.join(tmp, 'p'), conf)).toBeUndefined()
+    // 설정 폴더 자리에 파일이 있어 적지 못함
+    expect(leanRepoFor(wt, file)).toBeUndefined()
   })
 
   it('상대 경로로 이은 worktree 도 알아보고, 한 폴더에 있는 bare 저장소 둘은 섞지 않는다', () => {
