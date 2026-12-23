@@ -30,17 +30,20 @@ describe('묶음 머리', () => {
   function Heads({ small }: { small?: boolean }) {
     return <>{useBundles(rv).map((x) => <BundleHead key={x.b.id} x={x} small={!!small} busy={false} onAct={() => {}} />)}</>
   }
-  it('수 · 까닭 · 승인이 보이고, 첫 묶음만 펼쳐져 있다', () => {
+  /** 머리마다의 글: [첫 묶음(펼침), 둘째 묶음(접힘)] */
+  const heads = (html: string) => html.split('<div class="eb-head').slice(1)
+  it('수와 까닭이 보이고, 첫 묶음만 펼쳐져 있다', () => {
     const html = render(<Heads />)
     expect(html).toContain('변경사항 2')
     expect(html).toContain('Filled the table')
     expect(html).toContain('이전 수정')
-    expect(html.match(/data-ui="승인 버튼"/g)).toHaveLength(2)
     expect(html.match(/aria-expanded="true"[^>]*aria-label="묶음 접기/g)).toHaveLength(1)
     expect(html.match(/aria-label="묶음 펼치기/g)).toHaveLength(1)
   })
-  it('좁은 칸에서도 승인은 밖에 있다', () => {
-    expect(render(<Heads small />).match(/data-ui="승인 버튼"/g)).toHaveLength(2)
+  it.each([false, true])('승인은 펼친 묶음에만 있다: 접힌 묶음은 보지 않고 승인할 수 없다 (좁은 칸 %s)', (small) => {
+    const [open, folded] = heads(render(<Heads small={small} />))
+    expect(open).toContain('data-ui="승인 버튼"')
+    expect(folded).not.toContain('data-ui="승인 버튼"')
   })
 })
 

@@ -29,7 +29,7 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
 ---
 <!-- ko -->
 - 「수정 검토」는 에이전트가 이 프로젝트의 노트를 고친 것을 노트마다 모읍니다. 노트를 고르면 변경사항이 묶음으로 보입니다. 묶음을 펼치면 변경사항(문단)마다 전 · 후가 보입니다. 바뀐 낱말에는 칠이 되고, 앞뒤 문단을 펼쳐 볼 수 있습니다.
-- 한 묶음은 대화의 한 차례가 이 노트에서 고친 곳 모두입니다. 묶음 머리는 대화 제목 · 차례 시각 · 변경사항 수 · 「에이전트가 적은 고친 까닭」을 보입니다. 「승인」은 묶음 전체를 받아들이고, ⋯ 메뉴의 「되돌리기」는 그 묶음만 수정 전 글로 돌립니다. 사용자가 다시 고친 문단은 되돌리지 않고 남기며, 남은 수를 알립니다.
+- 한 묶음은 대화의 한 차례가 이 노트에서 고친 곳 모두입니다. 묶음 머리는 대화 제목 · 차례 시각 · 변경사항 수 · 「에이전트가 적은 고친 까닭」을 보입니다. 「승인」은 묶음 전체를 받아들입니다. 묶음을 펼쳤을 때만 「승인」이 보입니다. ⋯ 메뉴의 「되돌리기」는 그 묶음만 수정 전 글로 돌립니다. 사용자가 다시 고친 문단은 되돌리지 않고 남기며, 남은 수를 알립니다.
 - 여러 차례가 고친 문단은 마지막으로 고친 차례의 묶음에만 나옵니다. 앱 안 대화가 아닌 곳에서 온 수정은 「대화 밖의 수정」, 차례를 적기 전의 수정은 「이전 수정」 한 묶음입니다.
 - 오른쪽 사이드바의 「수정 검토」 · 기록 · 에이전트 대화도 같은 묶음을 보입니다. 한 곳에서 승인하면 다른 곳에서도 사라집니다.
 - 노트 이름은 그 노트를 엽니다. 변경사항에서 노트를 열면 그 문단으로 갑니다.
@@ -54,6 +54,7 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
 ### 지킬 것
 - 「승인」은 파일을 바꾸지 않습니다. 「되돌리기」는 그 부분이나 그 묶음만 수정 전 글로 돌립니다.
 - 묶음을 되돌려도 사용자가 다시 고친 문단은 지우지 않습니다.
+- 접힌 묶음에는 「승인」을 두지 않습니다. 네 곳(이 화면 · 오른쪽 사이드바 · 기록 · 에이전트 대화)이 같습니다.
 - 사용자가 확인한 노트는 에이전트가 바로 쓰지 않습니다.
 ### 결정
 - **요약 줄에 「에이전트가 적은 고친 까닭」 이름표를 달고, 변경사항의 이유와 겹치는 줄은 뺀다.** (2026-10-21)
@@ -64,14 +65,14 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
   - 출처: #645
 - **노트 이름 옆 열기 아이콘을 뺀다. 상자 밖 화살표는 앱 밖으로 나갈 때만 쓴다.** (2026-11-30)
   - 출처: #865
-- **변경사항을 대화의 한 차례마다 묶어 한 번에 승인하거나 되돌린다. 저절로 승인하지는 않는다.** (2026-12-23)
-  - 까닭: 에이전트가 하룻밤에 고친 곳이 수백 건이면 문단 하나씩 승인해서는 다 볼 수 없습니다. 묶음은 읽을 글이 아니라 승인하는 횟수를 줄입니다.
-  - 다시 볼 때: 사용자가 묶음을 펼쳐 보지 않고 승인하는 일이 잦을 때.
+- **변경사항을 대화의 한 차례마다 묶어 한 번에 승인하거나 되돌린다. 저절로 승인하지 않고, 「승인」은 묶음을 펼쳤을 때만 보인다.** (2026-12-23)
+  - 까닭: 에이전트가 하룻밤에 고친 곳이 수백 건이면 문단 하나씩 승인해서는 다 볼 수 없습니다. 묶음은 읽을 글이 아니라 승인하는 횟수를 줄입니다. 접힌 묶음에 「승인」이 있으면 내용을 보지 않고 승인할 수 있습니다.
+  - 다시 볼 때: 펼치기를 한 번 더 누르는 일이 검토를 늦춘다고 사용자가 느낄 때.
   - 출처: 피드백 2026-12-16 17:44
 
 <!-- en -->
 - "Edit review" collects, note by note, the changes agents made to the notes of this project. Select a note to see its changes in groups. Unfold a group to see the before and after of each change (paragraph). Changed words are painted, and the user can unfold the paragraphs before and after.
-- One group is everything that one turn of a conversation changed in this note. The group header shows the conversation title, the time of the turn, the number of changes and "Why the agent changed it". "Approve" accepts the whole group, and "Revert" in the ⋯ menu returns only that group to the text before the change. Paragraphs the user edited again are not reverted; the app says how many it left.
+- One group is everything that one turn of a conversation changed in this note. The group header shows the conversation title, the time of the turn, the number of changes and "Why the agent changed it". "Approve" accepts the whole group and appears only while the group is unfolded. "Revert" in the ⋯ menu returns only that group to the text before the change. Paragraphs the user edited again are not reverted; the app says how many it left.
 - A paragraph that several turns changed appears only in the group of the last turn that changed it. Changes that did not come from a conversation in the app are one group, "Edits from outside conversations". Changes from before the app recorded turns are one group, "Earlier edits".
 - "Edit review" in the right sidebar, the records and the agent conversations show the same groups. Approving a group in one place removes it from the others.
 - A note name opens that note. Opening the note from a change goes to that paragraph.
@@ -96,6 +97,7 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
 ### Keep
 - "Approve" does not change the file. "Revert" returns only that part or that group to the text before the change.
 - Reverting a group does not remove a paragraph the user edited again.
+- A folded group has no "Approve". This is the same in all four places (this screen, the right sidebar, the records and the agent conversations).
 - An agent does not write directly to a note the user has confirmed.
 ### Decisions
 - **Label the summary row "Why the agent changed it", and drop rows that repeat the reasons of the changes.** (2026-10-21)
@@ -106,7 +108,7 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
   - Source: #645
 - **Remove the open icon next to the note name. The arrow out of a box is only for leaving the app.** (2026-11-30)
   - Source: #865
-- **Group the changes by turn of a conversation, and approve or revert a group at once. Nothing is approved on its own.** (2026-12-23)
-  - Why: when an agent changes hundreds of places in one night, approving paragraph by paragraph cannot keep up. Groups reduce the number of approvals, not the text to read.
-  - Revisit when: the user often approves groups without unfolding them.
+- **Group the changes by turn of a conversation, and approve or revert a group at once. Nothing is approved on its own, and "Approve" appears only while the group is unfolded.** (2026-12-23)
+  - Why: when an agent changes hundreds of places in one night, approving paragraph by paragraph cannot keep up. Groups reduce the number of approvals, not the text to read. With "Approve" on a folded group, the user could approve changes without seeing them.
+  - Revisit when: the user finds that the extra click to unfold slows the review.
   - Source: feedback 2026-12-16 17:44

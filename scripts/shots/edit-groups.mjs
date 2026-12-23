@@ -6,7 +6,7 @@ import { clearAgentEdits, seedAgentEdits } from './agent-edits.mjs'
 import { chromiumLaunch } from './boxed.mjs'
 
 // 수정 검토의 묶음 (피드백 12/16 17:44, 12/23): 대화의 한 차례와 대화 밖의 고침이 두 묶음으로 보이고, 오른쪽 사이드바의 수가 묶음의 수이며,
-// 사이드바에서 묶음을 승인하면 수정 검토 화면에서도 사라지고, 되돌리기는 그 묶음만 수정 전 글로 돌리는지. 자리마다 그림을 남긴다.
+// 사이드바에서 묶음을 승인하면 수정 검토 화면에서도 사라지고, 되돌리기는 그 묶음만 수정 전 글로 돌리는지, 승인은 펼친 묶음에만 있는지. 자리마다 그림을 남긴다.
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/edit-groups.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/edit-groups.mjs <loopback-sandbox-url> [output-directory]')
 const base = new URL(process.argv[2])
@@ -34,6 +34,17 @@ try {
   page.setDefaultTimeout(10000)
   await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
   const heads = (root) => page.locator(`${root} .eb-head`)
+  /** 승인은 펼친 묶음에만 있다 (12/23): 접힌 둘째 묶음에는 없고, 펼치면 나오고, 접으면 사라진다 */
+  const approveOnlyWhenOpen = async (root) => {
+    const second = heads(root).nth(1)
+    const approve = second.locator('[data-ui="승인 버튼"]')
+    assert.equal(await heads(root).first().locator('[data-ui="승인 버튼"]').count(), 1, 'the open group has Approve')
+    assert.equal(await approve.count(), 0, 'a folded group has no Approve')
+    await second.locator('[data-ui="펼치기 버튼"]').click()
+    await approve.waitFor()
+    await second.locator('[data-ui="펼치기 버튼"]').click()
+    await approve.waitFor({ state: 'detached' })
+  }
   const open = async (hash) => { await page.goto('about:blank'); await page.goto(new URL(hash, base).href) }
 
   // 1. 수정 검토 화면: 묶음 둘, 첫 묶음만 펼침
@@ -43,6 +54,7 @@ try {
   assert.equal(await heads('.ae-review').count(), 2, 'two groups')
   assert.equal(await page.locator('.ae-review .ae-rows-table').count(), 1, 'only the first group is open')
   assert.match(await heads('.ae-review').nth(1).innerText(), /대화 밖의 수정/)
+  await approveOnlyWhenOpen('.ae-review')
   assert.match(await heads('.ae-review').first().innerText(), /차례 · 변경사항 \d/)
 
   // 2. 오른쪽 사이드바: 같은 묶음, 레일의 수는 묶음의 수
@@ -55,6 +67,7 @@ try {
   await page.screenshot({ path: `${out}/side.png` })
   assert.equal(await heads(side).count(), 2, 'two groups in the sidebar')
   assert.equal((await rail.locator('.rail-count').innerText()).trim(), '2', 'the rail counts groups')
+  await approveOnlyWhenOpen(side)
 
   // 3. 사이드바에서 첫 묶음 승인: 파일은 그대로, 수정 검토 화면에도 하나만 남는다
   const written = await noteText()
