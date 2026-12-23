@@ -104,6 +104,18 @@ export function useRefMenu(field: RefObject<Field | null>, onPick: (x: RefItem, 
     if (next?.start !== shut.current) shut.current = null
     setAt((now) => (!next || shut.current !== null ? null : now && now.start === next.start && now.end === next.end && now.query === next.query ? now : next))
   }
+  // Esc는 창보다 먼저 받는다: 띄운 칸(Popover)은 문서의 캡처 단계에서 Esc를 받아 적던 칸까지 닫는다 (useDismiss)
+  const start = at?.start
+  useEffect(() => {
+    if (start === undefined) return
+    const esc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing || !handle.current?.items.length) return
+      e.preventDefault(); e.stopPropagation()
+      shut.current = start; setAt(null)
+    }
+    window.addEventListener('keydown', esc, true)
+    return () => window.removeEventListener('keydown', esc, true)
+  }, [start])
   const pick = (x: RefItem) => { if (at) { onPick(x, at); close() } }
   const key = (e: KeyboardEvent): boolean => {
     const h = handle.current
@@ -111,10 +123,9 @@ export function useRefMenu(field: RefObject<Field | null>, onPick: (x: RefItem, 
     if (e.key === 'ArrowDown') h.move(1)
     else if (e.key === 'ArrowUp') h.move(-1)
     else if (e.key === 'Enter' || e.key === 'Tab') pick(h.items[h.hi]!)
-    else if (e.key === 'Escape') { shut.current = at.start; close() }
     else return false
     e.preventDefault()
-    // 창(Dialog)의 Esc 닫기와 Tab 돌리기로 넘어가지 않게
+    // 창(Dialog)의 Tab 돌리기로 넘어가지 않게
     e.stopPropagation()
     return true
   }

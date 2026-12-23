@@ -17,11 +17,8 @@ const EXEMPT: Record<string, { n: number; why: string }> = {
   'network/PersonEditDialog.tsx': { n: 1, why: '이메일 주소를 한 줄에 하나' },
   'Study.tsx': { n: 1, why: '장 · 회차 이름을 한 줄에 하나' },
   'FeedbackSend.tsx': { n: 1, why: '공개 이슈의 본문: 내 노트 · 파일의 이름과 경로를 넣지 않는다' },
-}
-// 아직 ListArea로 바꾸지 않은 곳 (둘째 PR에서 바꾸고 지운다). 여기에 새로 더하지 않는다
-const PENDING: Record<string, number> = {
-  'CentralFresh.tsx': 1, 'ViewComments.tsx': 1, 'FiguresPage.tsx': 1, 'FigureOutputs.tsx': 1, 'askText.tsx': 1,
-  'AboutHistorySide.tsx': 1, 'noteInfoParts.tsx': 1, 'FeedbackSpecRows.tsx': 1, 'WorkTasks.tsx': 1,
+  'FeedbackSpecRows.tsx': { n: 1, why: '보고서의 제목 · 완료 조건 · 범위: 한 줄에 하나' },
+  'noteInfoParts.tsx': { n: 1, why: '노트의 요약: 링크를 그리지 않으므로 목록 쓰기(useListText)만 한다' },
 }
 
 const SRC = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
@@ -41,7 +38,7 @@ describe('글을 적는 여러 줄 입력란은 ListArea', () => {
       const name = path.relative(SRC, f), n = rawAreas(fs.readFileSync(f, 'utf8'))
       if (n && name !== 'parts/ListArea.tsx' && name !== 'parts/SendArea.tsx') found[name] = n
     }
-    const allowed = { ...PENDING, ...Object.fromEntries(Object.entries(EXEMPT).map(([k, v]) => [k, v.n])) }
+    const allowed = Object.fromEntries(Object.entries(EXEMPT).map(([k, v]) => [k, v.n]))
     expect(found, '새 입력란은 parts/ListArea.tsx의 ListArea로 만든다. 꼭 빼야 하면 EXEMPT에 이유를 적는다').toEqual(allowed)
   })
 })

@@ -15,6 +15,7 @@ import { go } from './router'
 import { t } from './i18n'
 import { Card, CardActions } from './parts/Card'
 import { Dialog } from './parts/Dialog'
+import { ListArea } from './parts/ListArea'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
@@ -115,7 +116,7 @@ export function FigureImportDialog({ o, shared, onSaved }: { o: FigureOutput; sh
         <label className="field"><span>{t('그림 이름', 'Figure name')}</span>
           <input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="field"><span>{t('설명', 'Description')}</span>
-          <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+          <ListArea rows={3} rid={o.rid} value={description} onText={setDescription} /></label>
         <label className="field"><span>{t('파일 이름', 'File name')}</span>
           <input className="mono" value={file} disabled={replace} onChange={(e) => setFile(e.target.value)} /></label>
         <p className="out-hint">{t('작업물은 프로젝트에 그대로 남습니다. 같은 파일 이름의 공용 그림이 있으면 다른 파일 이름을 고릅니다.', 'The output stays in its project. If a shared figure has the same file name, choose another file name.')}</p>
