@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { briefLines, findSpans, historyRows } from './AboutHistorySide'
+import { briefLines, doneUpdates, findSpans, historyRows } from './AboutHistorySide'
 import { commitTitle, placeLine } from './NoteHistory'
 import { fixTarget, fixText } from './AboutFix'
 import type { AboutPart } from './aboutContent'
@@ -21,6 +21,19 @@ describe('소개 이력 표 (11/20 시안 2절)', () => {
     expect(rows[1]).toMatchObject({ ok: '2026-11-01', todo: false })
     expect(rows[2]).toMatchObject({ todo: true })
     expect(rows[2]!.ok).toBeUndefined()
+  })
+  it('확인한 것: 업데이트마다 한 줄, 지난달까지는 달마다, 확인 전 줄은 넣지 않는다 (12/22 피드백 18:14)', () => {
+    const row = (n: number, sec: number, date: string, ok?: string) => ({ n, sec, date, title: `제목 ${n}`, todo: ok === undefined, ...(ok !== undefined && { ok }) })
+    const got = doneUpdates([
+      row(9, 0, '2026-12-22', '2026-12-22'), row(9, 1, '2026-12-22', '2026-12-22'), row(8, 0, '2026-12-21'),
+      row(7, 0, '2026-11-30', '2026-12-01'), row(6, 0, '2026-11-02', '2026-11-03'), row(5, 0, '2026-10-01', ''), row(4, 0, '', '2026-10-01'),
+    ], '2026-12')
+    expect(got.recent.map((u) => [u.n, u.rows.length])).toEqual([[9, 2], [4, 1]])
+    expect(got.months.map((m) => [m.month, m.list.map((u) => u.n)])).toEqual([['2026-11', [7, 6]], ['2026-10', [5]]])
+    expect(got.count).toBe(5)
+    // 한 업데이트의 절 하나만 확인했으면 확인한 절만
+    expect(doneUpdates([row(3, 0, '2026-12-01', '2026-12-02'), row(3, 1, '2026-12-01')], '2026-12').recent[0]!.rows).toHaveLength(1)
+    expect(doneUpdates([row(8, 0, '2026-12-21')], '2026-12')).toEqual({ recent: [], months: [], count: 0 })
   })
   it('기록 파일이 없으면 확인 전을 세지 않는다', () => {
     expect(historyRows(part, { ...checks, exists: false, sections: {} }).every((r) => !r.todo && !r.ask)).toBe(true)

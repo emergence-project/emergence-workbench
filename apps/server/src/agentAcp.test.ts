@@ -31,7 +31,7 @@ describe('ACP 도구 → 앱의 도구 이름', () => {
     const tool = (tc: Record<string, unknown>) => { const c = callsOf(tc)[0]!; return c.mcp ? c.tool : undefined }
     // Codex: kind는 execute이고 서버 이름은 rawInput에 (codex-acp McpToolReporter)
     const codex = (server: string, name: string) => ({ kind: 'execute', title: `mcp.${server}.${name}`, rawInput: { server, tool: name, arguments: { project: 'p' } } })
-    expect(callsOf(codex('workbench', 'attempt_record'))).toEqual([{ tool: 'mcp__workbench__attempt_record', input: { project: 'p' }, mcp: true }])
+    expect(callsOf(codex('workbench', 'add_journal'))).toEqual([{ tool: 'mcp__workbench__add_journal', input: { project: 'p' }, mcp: true }])
     // Gemini: 인자가 있으면 제목에 서버가 없고, 허락 요청의 _meta나 호출 id에 있다
     const meta = (server_name: string) => ({ 'gemini-cli': { mcp: { server_name, tool_name: 'chat_open' } } })
     expect(tool({ kind: 'other', title: 'chat_open(project: p)', _meta: meta('workbench') })).toBe('mcp__workbench__chat_open')

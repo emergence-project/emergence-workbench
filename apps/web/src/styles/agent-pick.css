@@ -25,7 +25,7 @@
 .mp-cols button:disabled .ag-chip { opacity: .4; }
 .mp-foot { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--input-h-sm); margin-top: var(--sp-1); padding: var(--sp-1) 6px 0 0; border-top: 1px solid var(--line); }
 .mp-foot .ac-pop-h { flex: none; padding-block: 0; }
-.mp-foot .mini-select { flex: 0 1 auto; min-width: 0; max-width: 220px; }
+.mp-foot .ac-pop-btn { flex: 0 1 auto; width: auto; max-width: 220px; align-items: center; }
 .mp-foot .sp { flex: 1; }
 .mp-foot .a { flex: none; white-space: nowrap; }
 .mp-foot .icon-btn { flex: none; }

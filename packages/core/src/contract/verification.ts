@@ -107,6 +107,8 @@ export const CheckStatus = z.object({
   library: z.object({ packages: z.array(z.string()), lean: z.string(), mathlib: z.boolean(), state: z.enum(['missing', 'getting', 'ready']), bytes: z.number().optional(), error: z.string().optional() }).strict().optional(),
   /** 라이브러리의 검증 코드를 둔 프로젝트와 Lean · mathlib의 판이 같은지. 판이 다르면 그 코드를 불러 쓸 수 없다 */
   pair: z.object({ project: z.string(), same: z.boolean(), lean: z.string(), theirs: z.string(), /** Lean은 같고 mathlib의 커밋이 다르다 */ mathlib: z.literal(true).optional() }).strict().optional(),
+  /** 수정 권한: 앱 고치기 대화가 고칠 수 있는 폴더. 꺼져 있으면 켤 때 열릴 폴더 */
+  edit: z.object({ on: z.boolean(), dirs: z.array(z.string()) }).strict().optional(),
   /** 이 컴퓨터에서 돌릴 수 없는 까닭 */
   blocked: z.string().optional(),
   running: z.object({ at: z.string() }).strict().optional(),

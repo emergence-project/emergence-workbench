@@ -48,6 +48,11 @@ describe('작업물 정보 칸 › 수정 (명세 92)', () => {
     for (const s of ['>수정<', '>크게 보기<', '>폴더에서 보기<', '>다른 앱으로 열기<']) expect(html(row)).toContain(s)
     expect(html({ ...row, name: 'a.docx', ext: 'docx' })).not.toContain('>크게 보기<')
   })
+  it('그 작업물의 탭이 앞에 있으면 「수정」을 뺀다: 탭의 막대에 같은 단추가 있다 (12/23 사용자)', () => {
+    const inTab = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><OutputDetail rid="r" o={row} inTab /></QueryClientProvider>)
+    expect(inTab).not.toContain('>수정<')
+    expect(inTab).toContain('>크게 보기<')
+  })
   it('「수정」의 부탁은 그 작업물의 탭이 한 번만 가져간다: 다음에 열면 다시 「보기」다', () => {
     vi.stubGlobal('location', { hash: '' })
     openOutputEdit('r', row.id)

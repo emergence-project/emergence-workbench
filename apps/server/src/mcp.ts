@@ -372,7 +372,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   })
 
   const writeOnce = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
-  registerTaskTools(server, { project, call, write: (url, payload) => post(base, f, url, payload), ro, writeOnce, chat: opts.chat ?? opts.appChat, taskChat: opts.chat, asked: opts.asked, read: (url) => get(base, f, url) })
+  registerTaskTools(server, { project, call, write: (url, payload) => post(base, f, url, payload), ro, writeOnce, chat: opts.chat ?? opts.appChat, taskChat: opts.chat, asked: opts.asked, converts: opts.converts, read: (url) => get(base, f, url) })
   const deps = { project, read: (url: string) => get(base, f, url), write: (url: string, payload: unknown, method?: 'POST' | 'PATCH') => post(base, f, url, payload, method), ro, writeOnce, conn: connOf(opts, () => agentOf(server.server.getClientVersion()?.name)) }
   for (const p of plugins) p.mcp?.register(server, deps)
 
@@ -380,7 +380,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     title: 'Add a line to today\'s journal',
     description: 'Append a memo line to the project journal for today (workbench/log/<date>.md) through the app: what you did, in a sentence or two, with the files you touched. Use it instead of writing the journal file. To-dos go to add_record or add_task, not the journal.',
     inputSchema: {
-      project,
+      project: z.string().describe(`Project id (from list_projects), or ${LIBRARY_RID} for work on the knowledge library (leave target out and name the files in text)`),
       text: z.string().trim().min(1).describe('The memo (Markdown, one or two sentences)'),
       target: z.string().optional().describe('Attach to a note: workbench/notes/<name>/note.md, or workbench/topics/<topic>/<name>/note.md (default: the whole project)'),
     },

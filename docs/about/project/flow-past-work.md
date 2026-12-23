@@ -15,14 +15,13 @@ code:
   - apps/web/src/Problem*.tsx
   - apps/server/src/problems.ts
   - packages/core/src/problems.ts
-mcp: [attempt_record]
 ---
 <!-- ko -->
+- 흐름은 읽기만 하므로 지난 일을 새로 적거나 확인하지 않습니다(12/23, [흐름](#/about/project/flow)). 아래는 쓰던 때의 규칙입니다.
 - 흐름을 열기 전에 한 일도 근거로 둡니다(11/14). 겨눈 곳 · 한 일 · 한 날 · 결과 · 판정(성립 · 폐기)을 적고, 필요하면 새 주장 한 문장을 적습니다.
 - 지난 일은 시도 한도와 폐기 연속에 세지 않습니다.
 - 사용자가 적은 것은 곧바로 근거가 되고, 에이전트가 적은 것은 확인 대기로 남아 사용자만 성립 · 폐기로 확인합니다(교차 검증은 묻지 않음).
 - 확인 전의 지난 일은 주장의 상태에 들지 않습니다. 그것뿐인 주장은 차트에 「옛 기록 · 확인 전」으로 보입니다.
-- 확인할 지난 일의 수는 흐름 줄 · 사이드바 · 레일 프로젝트 버튼의 내 차례 수에 더해집니다. 셋은 한 계산을 씁니다(12/2).
 - 근거를 줄마다 하나 적을 수 있고, 한 날을 비우면 그 근거가 처음 커밋된 날이 들어갑니다(고칠 수 있음). 가리킴만인 근거로는 성립으로 적지 못합니다(11/20).
 ### 목적
 - 흐름을 열기 전에 이미 한 일을 버리지 않고 주장의 근거로 잇습니다.
@@ -49,11 +48,11 @@ mcp: [attempt_record]
   - 출처: #968
 
 <!-- en -->
+- Flows are read-only, so past work is no longer added or confirmed (12/23, [Flow](#/about/project/flow)). What follows are the rules from when flows were written.
 - Work done before the flow was opened can be a ground too (11/14). The user writes where it aims, what was done, the day it was done, the result and the verdict (holds or dropped), and optionally one new claim.
 - Past work does not count toward the attempt limit or the dropped-in-a-row stop.
 - What the user writes is a ground at once; what an agent writes waits for the user's check, and only the user confirms it as holds or dropped (no cross-check asked).
 - Past work not checked yet does not count toward a claim's state. A claim with only such records shows "Past record · unchecked" on the chart.
-- Past work to check adds to the Your turn count on the flow row, in the sidebar and on the project's rail button. All three use one calculation (12/2).
 - Evidence can be written one per line; leave the day empty and it gets the day that evidence was first committed (the user can change it). Pointer-only evidence cannot be recorded as holds (11/20).
 ### Purpose
 - Keep work already done before a flow was opened, and tie it to claims as grounds.

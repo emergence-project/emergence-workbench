@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { ChatItem, OutputInbox, OutputRow } from './api'
-import { OutputsLine } from './OutputsInbox'
+import { groupInbox, OutputsInbox, OutputsLine } from './OutputsInbox'
 import { turnSpan } from './OutputChatCards'
 import { handedIn } from './outputsView'
 import { qk } from './queries'
@@ -40,6 +40,45 @@ describe('대화 목록의 「작업물」 줄', () => {
       expect(html).not.toContain('작업물 기다림 수')
       expect(html).toContain('aria-current="page"')
     }
+  })
+})
+
+describe('받은편지함 묶기: 프로젝트 → 건넨 대화 (12/20 시안 A2)', () => {
+  const titled = (id: string, by: string, at: string, title?: string): OutputRow => {
+    const o = row(id, 'waiting', [{ by, at }])
+    return { ...o, versions: o.versions.map((v) => ({ ...v, ...(title && { title }) })) }
+  }
+  // 서버는 최근 판부터 보낸다
+  const inbox: OutputInbox = {
+    waiting: [
+      { rid: 'b', output: titled('b1', '2026-12-16-aaaaaaaa', '2026-12-16T22:00', '문제 1') },
+      { rid: 'a', output: titled('a1', '2026-12-16-bbbbbbbb', '2026-12-16T21:00', '문제 2') },
+      { rid: 'b', output: titled('b2', '2026-12-16-cccccccc', '2026-12-16T20:00', '문제 3') },
+      { rid: 'b', output: titled('b3', '2026-12-16-aaaaaaaa', '2026-12-16T19:00', '문제 1') },
+      { rid: 'a', output: titled('a2', 'codex', '2026-12-16T18:00') },
+    ],
+    places: [{ rid: 'z', title: 'Z', waiting: 0, count: 2, size: 5 }, { rid: 'a', title: 'A', waiting: 2, count: 4, size: 10 }, { rid: 'b', title: 'B', waiting: 3, count: 3, size: 3 }],
+  }
+
+  it('기다림이 있는 곳이 최근 판의 곳부터, 기다림이 없는 곳은 빈 묶음으로 뒤에', () => {
+    const g = groupInbox(inbox)
+    expect(g.map((p) => [p.rid, p.chats.length])).toEqual([['b', 2], ['a', 2], ['z', 0]])
+  })
+
+  it('대화는 지금 판의 건넨 이로 가르고 최근 판부터, 대화 id면 링크, 대화 밖 에이전트는 그 이름', () => {
+    const [b, a] = groupInbox(inbox)
+    expect(b!.chats.map((c) => [c.title, c.chat, c.outputs.map((o) => o.id)])).toEqual([['문제 1', '2026-12-16-aaaaaaaa', ['b1', 'b3']], ['문제 3', '2026-12-16-cccccccc', ['b2']]])
+    expect(a!.chats[1]).toMatchObject({ title: 'codex', chat: null })
+  })
+
+  it('화면: 프로젝트 묶음 안에 대화 묶음, 처음은 맨 위 프로젝트와 맨 위 대화만 펼침', () => {
+    const html = withInbox(inbox, <OutputsInbox rightOpen={false} onSaved={() => undefined} />)
+    expect(html.split('data-ui="작업물 프로젝트 묶음"').length - 1).toBe(3)
+    // 맨 위 프로젝트 B만 펴져 대화 묶음 둘, 그중 맨 위 「문제 1」만 카드 둘
+    expect(html.split('data-ui="작업물 대화 묶음"').length - 1).toBe(2)
+    expect(html.split('data-ui="작업물 카드"').length - 1).toBe(2)
+    expect(html).toContain('data-ui="작업물 대화 모두 확인함"')
+    expect(html).not.toContain('곳마다 관리')
   })
 })
 

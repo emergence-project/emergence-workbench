@@ -25,6 +25,7 @@ code:
 ---
 <!-- ko -->
 - 사용자가 논문을 열면 앱이 PDF와 오른쪽 사이드바를 보입니다. 오른쪽 사이드바는 정보, 기록, 에이전트 대화를 보입니다.
+- 논문 화면 머리줄의 「arXiv ↗」와 「출판사 ↗」는 그 논문의 외부 페이지를 엽니다(12/23). 앱은 있는 것만 보이고, 둘 다 있으면 둘 다 보입니다. 라이브러리에 넣기 전의 논문에도 같은 자리에 있습니다.
 - 목차는 PDF의 목차를 보이고, 지금 읽는 절을 표시합니다. 라이브러리에 넣기 전의 논문도 목차를 보입니다.
 - 사용자는 ⌘F로 PDF의 글을 찾습니다. Enter는 다음 결과로 가고, ⇧Enter는 이전 결과로 갑니다.
 - 사용자가 인용, 식, 그림 번호의 링크를 누르면 앱이 그 자리로 갑니다. 「돌아가기」는 앞에서 보던 자리로 갑니다.
@@ -58,9 +59,14 @@ code:
   - 출처: #422
 - **논문의 정보 패널은 다른 문서와 같은 양식을 쓴다.** (2026-11-30)
   - 출처: 사용자 결정 「화면 결정 모음」 8d–8f, #832
+- **외부(arXiv · 출판사)로 가는 버튼을 논문 화면 머리줄에 둔다. 둘 다 있으면 둘 다 보인다.** (2026-12-23)
+  - 까닭: 정보 칸을 닫아도 외부 페이지로 한 번에 간다.
+  - 다시 볼 때: 좁은 화면에서 제목이 너무 잘린다는 말이 나올 때.
+  - 출처: 피드백 12/23 00:59 (12/23 시안 카드에서 A를 고름)
 
 <!-- en -->
 - When the user opens a paper, the app shows the PDF and the right sidebar. The right sidebar shows the info, the records and the agent conversation.
+- "arXiv ↗" and "Publisher ↗" in the header row of the paper screen open the outside pages of the paper (12/23). The app shows only the ones that exist, and both when there are both. A paper that is not in the library yet has them in the same place.
 - The contents show the contents of the PDF and mark the section that the user is reading. A paper that is not in the library yet also shows its contents.
 - Press ⌘F to find text in the PDF. Enter goes to the next result. ⇧Enter goes to the previous result.
 - Click the link of a citation, an equation or a figure number to go to that place. "Back" returns the user to the place where they were.
@@ -94,3 +100,7 @@ code:
   - Source: #422
 - **The Info panel of a paper uses the same form as other documents.** (2026-11-30)
   - Source: the user's decision "screen decisions" 8d–8f, #832
+- **The buttons that go outside (arXiv, publisher) are in the header row of the paper screen. When there are both, both show.** (2026-12-23)
+  - Why: the user gets to the outside page in one click, also when the Info panel is closed.
+  - Revisit when: someone finds that the title is cut too short on a narrow screen.
+  - Source: feedback 12/23 00:59 (picked A on the mockup card, 12/23)

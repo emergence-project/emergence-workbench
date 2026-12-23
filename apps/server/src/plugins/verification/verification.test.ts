@@ -206,7 +206,7 @@ describe('검사 명령의 API (C5 · C7)', () => {
     const made = await post('/folder')
     expect(made.statusCode, made.body).toBe(200)
     const { print } = made.json()
-    for (const what of ['/approve', '/revoke']) expect((await post(what, { print }, 'claude-code')).statusCode).toBe(403)
+    for (const what of ['/approve', '/revoke', '/lend', '/unlend']) expect((await post(what, { print }, 'claude-code')).statusCode).toBe(403)
     expect((await post('/run', {}, 'claude-code')).statusCode).not.toBe(200)
     expect((await post('/approve', { print: 'other' })).statusCode).toBe(409)
     expect((await post('/approve', { print })).json().approval).toBe('ok')

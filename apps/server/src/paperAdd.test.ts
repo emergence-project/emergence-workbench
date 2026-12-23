@@ -43,6 +43,8 @@ describe('adding papers', () => {
     expect(parsePaperId('0000.00001')).toEqual({ arxiv: '0000.00001' })
     expect(parsePaperId('https://arxiv.org/abs/0000.00001v2')).toEqual({ arxiv: '0000.00001' })
     expect(parsePaperId('arXiv:math/0000002')).toEqual({ arxiv: 'math/0000002' })
+    expect(parsePaperId('math/0000002')).toEqual({ arxiv: 'math/0000002' })
+    expect(parsePaperId('see scan/0000002 here')).toBeNull()
     expect(parsePaperId('https://doi.org/10.0000/example.2022.001')).toEqual({ doi: '10.0000/example.2022.001' })
     expect(parsePaperId('10.48550/arXiv.0000.00001')).toEqual({ arxiv: '0000.00001' })
     expect(parsePaperId('hello')).toBeNull()
