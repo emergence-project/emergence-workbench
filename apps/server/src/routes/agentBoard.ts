@@ -2,11 +2,11 @@
 import type { FastifyInstance } from 'fastify'
 import { ChatBoard } from '@rw/core/contract/agentBoard'
 import { withTasks } from '../agentBoard.js'
-import type { CentralBaseChats } from '../agentCentralBase.js'
+import type { CentralOpenChats } from '../agentCentralOpen.js'
 import { replies } from '../contract.js'
 import type { RouteContext } from './context.js'
 
-export function registerAgentBoard(app: FastifyInstance, chats: CentralBaseChats, ctx: Pick<RouteContext, 'registry' | 'wbOf'>): void {
+export function registerAgentBoard(app: FastifyInstance, chats: CentralOpenChats, ctx: Pick<RouteContext, 'registry' | 'wbOf'>): void {
   app.get<{ Params: { id: string } }>('/api/agent-chats/:id/board', replies(ChatBoard), async (req): Promise<ChatBoard> =>
     withTasks(chats.board(req.params.id), (rid) => { try { return ctx.registry.ids().includes(rid) ? ctx.wbOf(rid) : undefined } catch { return undefined } }))
 }

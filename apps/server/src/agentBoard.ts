@@ -9,7 +9,6 @@ import { rowOf } from './agentChatsBase.js'
 import type { Stored } from './agentChatsStored.js'
 import { kidReport, oneLine } from './agentCentralDigest.js'
 import { kidOf } from './agentKid.js'
-import { listAllFeedback } from './feedback.js'
 import { t } from './i18n.js'
 import { scanTasks } from './tasks.js'
 import type { Workbench } from './workbench.js'
@@ -116,17 +115,6 @@ export function boardOf(c: Stored, all: Iterable<Stored>, feedback: ReadonlyMap<
     .map((k) => boardKid(k, { central: central || !!k.feedback, loose: loose(k), feedback }))
   const held = central ? (c.held ?? []).map((h) => { const brief = firstLine(h.task, BRIEF_CHARS); return { title: h.title, ...(brief && brief !== h.title && { brief }), ...(h.at && { at: h.at }) } }) : []
   return { kids, ...(held.length && { held }) }
-}
-
-let fbCache: { dir: string; at: number; texts: ReadonlyMap<string, string> } | undefined
-/** 피드백 키마다 본문. 대화가 바뀔 때마다 부르므로 10초 모아 읽는다 */
-export function feedbackTexts(dir: string | undefined): ReadonlyMap<string, string> {
-  if (!dir) return new Map()
-  if (fbCache?.dir === dir && Date.now() - fbCache.at < 10_000) return fbCache.texts
-  let texts: ReadonlyMap<string, string> = new Map()
-  try { texts = new Map(listAllFeedback(dir).map((e) => [e.key, e.text])) } catch { /* 피드백 폴더를 못 읽으면 맡긴 글의 첫 줄로 */ }
-  fbCache = { dir, at: Date.now(), texts }
-  return texts
 }
 
 /** 프로젝트 대화의 줄에 작업 노트를 잇는다 (형식 2 작업은 대화마다 하나). wbOf = 등록한 프로젝트의 workbench, 없으면 undefined */
