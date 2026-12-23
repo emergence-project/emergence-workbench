@@ -96,8 +96,10 @@ export function CheckSettings({ rid, s, busy, act }: { rid: string; s: CheckStat
 const gb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}GB` : `${Math.max(1, Math.round(n / 1e6))}MB`)
 /** Lean 라이브러리: 받기 전에 무엇을 얼마나 받는지 보인다. 판이 같은 프로젝트는 한 벌을 함께 쓴다 */
 function LibraryRow({ s, library: l, busy, act }: { s: CheckStatus; library: NonNullable<CheckStatus['library']>; busy: boolean; act(what: 'library' | 'library-remove' | 'stop'): void }) {
-  const [first, ...rest] = [...l.packages].sort((a, b) => Number(b.startsWith('mathlib')) - Number(a.startsWith('mathlib')))
-  const names = rest.length ? t(`${first} 외 ${rest.length}개`, `${first} and ${rest.length} more`) : first
+  // 주소가 붙은 것(Lean · mathlib을 만드는 곳이 아닌 꾸러미)은 줄이지 않고 모두 보인다
+  const odd = l.packages.filter((p) => p.includes('(')), known = l.packages.filter((p) => !p.includes('(')).sort((a, b) => Number(b.startsWith('mathlib')) - Number(a.startsWith('mathlib')))
+  const [first = '', ...rest] = known, short = rest.length ? t(`${first} 외 ${rest.length}개`, `${first} and ${rest.length} more`) : first
+  const names = [...odd, ...(short ? [short] : [])].join(' · ')
   const size = l.state === 'getting' ? t('받는 중…', 'Downloading…') : l.bytes !== undefined ? gb(l.bytes)
     : l.mathlib ? t('인터넷에서 받아 디스크를 약 8GB 씁니다', 'Downloads from the internet and takes about 8 GB of disk') : t('인터넷에서 받습니다. 크기는 받아 봐야 압니다', 'Downloads from the internet. The size is not known beforehand')
   return <SetRow ui="Lean 라이브러리" name={t('Lean 라이브러리', 'Lean library')} desc={<>{names} · {size}{l.state === 'ready' && <> · {t('판이 같은 프로젝트와 함께 씀', 'shared by projects on the same versions')}</>}</>}>

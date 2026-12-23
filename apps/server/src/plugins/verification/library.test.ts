@@ -1,7 +1,7 @@
 // Lean 라이브러리 함께 쓰기 (명세 123 차례 3): 한 벌을 받고, 판이 같은 프로젝트가 복제본으로 함께 쓰고, 지운다. Lean은 띄우지 않는다
 import fs from 'node:fs'
 import path from 'node:path'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeRepo, tmp, useSampleApp } from '../../testkit.js'
 import { approveCheck, checkStatus, fetchLibrary, removeLibrary, runCheck, stopCheck, type CheckAt } from './check.js'
 import { checkProfile, type Box, type BoxInput } from './checkBox.js'
@@ -91,6 +91,28 @@ describe('Lean 라이브러리', () => {
     expect(boxes).toEqual([])
     fs.writeFileSync(path.join(a.repo, 'lean/lake-manifest.json'), manifest('a'.repeat(40)).replace('leanprover-community', 'someone'))
     expect(lib(a)).toMatchObject({ mathlib: false, packages: ['mathlib v4.36.0 (https://github.com/someone/mathlib4)'] })
+  })
+  it('허락한 뒤 읽는 사이에만 바꿔치기한 꾸러미 목록으로 받지 않는다', async () => {
+    const a = project(), file = path.join(a.repo, 'lean/lake-manifest.json'), read = fs.readFileSync
+    const swap = vi.spyOn(fs, 'readFileSync').mockImplementation(((p: fs.PathOrFileDescriptor, o?: never) => (p === file ? Buffer.from(manifest('d'.repeat(40))) : read(p, o))) as typeof fs.readFileSync)
+    try { await get(a) } finally { swap.mockRestore() }
+    expect(boxes).toEqual([])
+    expect(lib(a)!.error).toContain('바뀜')
+  })
+  it.each([['https가 아닌 주소', { url: '--upload-pack=x' }], ['바깥 폴더', { subDir: '/opt' }], ['대소문자만 다른 이름', { name: 'Mathlib' }]])('%s는 받지 않는다', async (_, odd) => {
+    const a = project(), m = JSON.parse(manifest('a'.repeat(40)))
+    m.packages.push({ ...m.packages[0], name: 'other', ...odd })
+    fs.writeFileSync(path.join(a.repo, 'lean/lake-manifest.json'), JSON.stringify(m)); approveCheck(a, checkStatus(a, undefined).print!)
+    await get(a)
+    expect(boxes).toEqual([])
+    expect(lib(a)!.error).toBeTruthy()
+  })
+  it('받던 코드가 잠근 폴더를 남겨도 치우고 다시 받는다', async () => {
+    const a = project()
+    await get(a, 'mkdir -p .lake/x/y; chmod 000 .lake/x; exit 1')
+    expect(fs.readdirSync(root())).toEqual([])
+    await get(a)
+    expect(lib(a)).toMatchObject({ state: 'ready' })
   })
   it('받기는 에이전트가 멈추지 못한다', async () => {
     const a = project(), going = get(a, 'sleep 5')

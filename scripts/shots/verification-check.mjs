@@ -148,7 +148,7 @@ try {
   await ui('검사 설정 닫기').click()
   // 꾸러미가 있는 프로젝트: 받기 전에 크기를 보이고, 받기 전에는 검사하지 못한다 (진짜 받기는 하지 않는다)
   const manifest = path.join(repo, 'verification/lean/lake-manifest.json'), plain = await fs.readFile(manifest, 'utf8')
-  await fs.writeFile(manifest, JSON.stringify({ version: '1.1.0', packages: [{ name: 'Cli', type: 'git', url: 'x', rev: 'a1b2c3d4e5', inputRev: 'main' }, { name: 'mathlib', type: 'git', url: 'x', rev: 'f1', inputRev: 'v4.36.0' }] }))
+  await fs.writeFile(manifest, JSON.stringify({ version: '1.1.0', packages: [{ name: 'Cli', type: 'git', url: 'https://github.com/leanprover/lean4-cli', rev: 'a'.repeat(40), inputRev: 'main' }, { name: 'mathlib', type: 'git', url: 'https://github.com/leanprover-community/mathlib4', rev: 'b'.repeat(40), inputRev: 'v4.36.0' }] }))
   await page.reload()
   await ui('검사 설정 열기').first().click()
   await shows(ui('Lean 라이브러리'), '약 8GB', '받을 라이브러리의 크기')

@@ -141,8 +141,6 @@ function ready(at: CheckAt, o: RunOptions, free: number): CheckSetup {
 export async function fetchLibrary(at: CheckAt, o: RunOptions = {}): Promise<void> {
   const setup = ready(at, o, 15), lib = libraryOf(at.repo, setup)
   if (!lib) throw new WorkbenchError(409, t('받을 라이브러리가 없습니다', 'There is no library to download'))
-  const again = readCheck(at.repo)
-  if (again.config !== 'ready' || again.setup.print !== setup.print) throw new WorkbenchError(409, t('읽는 동안 꾸러미 목록이 바뀌었습니다. 다시 허락하세요', 'The package list changed while being read. Approve it again'))
   const job = newJob()
   running = { rid: at.rid, at: new Date().toISOString(), what: 'library', job }
   let error: string | undefined
@@ -171,12 +169,14 @@ export async function runCheck(at: CheckAt, o: RunOptions = {}): Promise<void> {
   let error: string | undefined, putBack = () => {}
   try {
     // 검사마다 새 이름의 폴더에서 돌린다: 앞 검사가 남긴 프로세스의 격리는 옛 이름만 연다. 앱이 도중에 꺼져 남은 것도 치운다
-    for (const old of fs.readdirSync(base)) if (old.startsWith('run-')) await fs.promises.rm(path.join(base, old), { recursive: true, force: true })
+    for (const old of fs.readdirSync(base)) if (old.startsWith('run-')) await fs.promises.rm(path.join(base, old), { recursive: true, force: true }).catch(() => {})
     const run = fs.mkdtempSync(path.join(base, 'run-')), tree = path.join(run, 'tree'), tmp = path.join(run, 'tmp')
     fs.mkdirSync(tmp)
     copyForRun(at.repo, tree, setup)
     const copy = readCheck(tree)
     if (copy.config !== 'ready' || copy.setup.print !== setup.print) throw new Error(t('옮기는 동안 검사 명령이나 도구가 바뀜', 'The check command or its tools changed while being copied'))
+    // 받은 한 벌은 저장소를 읽어 골랐다. 돌릴 사본이 같은 것을 말하는지 본다
+    if (libraryOf(tree, setup)?.key !== lib?.key) throw new Error(t('옮기는 동안 꾸러미 목록이 바뀜', 'The package list changed while being copied'))
     const code = leanHash(tree, setup.lean), out = path.join(tmp, 'report.json'), lake = path.join(tree, setup.lean, '.lake')
     // 지어 둔 것은 사본을 다 만든 뒤에 옮겨 넣고, 끝나면 도로 뺀다: 저장소에서 온 파일이 섞일 자리가 없다
     if (fs.lstatSync(kept, { throwIfNoEntry: false })?.isDirectory()) fs.renameSync(kept, lake)
