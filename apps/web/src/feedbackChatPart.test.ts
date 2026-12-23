@@ -82,6 +82,14 @@ describe('sinceReport', () => {
   })
 
   // 앱이 보내는 알림(CI 실패 · main과 부딪힘)의 글은 서버 파일에서 읽는다: 서버가 글을 바꾸거나 알림을 더하면 여기서 걸린다
+  it('does not count the resume line and the report nudge the app sends as the user speaking', () => {
+    const later = { ...text('이어서 고치는 중입니다'), at: '2026-12-23T02:00:00Z' } as ChatItem
+    for (const flag of [{ resumed: true }, { nudge: true }]) {
+      const sent = { ...user('앱이 다시 켜졌습니다. 멈춘 데서 이어서 해 주세요.'), ...flag } as ChatItem
+      expect(sinceReport([user('맡김'), answer(A), text('맺음말'), sent, later], A)).toBeUndefined()
+    }
+  })
+
   it('does not count the notices the app sends (CI failed, conflict) as the user speaking', () => {
     const src = fs.readFileSync(new URL('../../server/src/agentFeedbackTick.ts', import.meta.url), 'utf8')
     const sends = src.split('\n').filter((l) => l.includes('this.send('))

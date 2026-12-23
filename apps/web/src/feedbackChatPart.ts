@@ -12,7 +12,7 @@ const APP_NOTICE = [/^CI가 실패했습니다 \(\d+\/\d+\)\./, /^CI failed \(\d
 
 /** 사용자가 직접 한 말인가: 앱이 적은 줄(auto) · 앱이 보낸 지시문 · 앱이 보낸 알림이 아니다 */
 const saidByUser = (it: ChatItem): boolean =>
-  it.kind === 'user' && !it.auto && !isFeedbackPrompt(it.text) && !APP_NOTICE.some((re) => re.test(it.text))
+  it.kind === 'user' && !it.auto && !it.resumed && !it.nudge && !isFeedbackPrompt(it.text) && !APP_NOTICE.some((re) => re.test(it.text))
 
 const ANSWER = 'feedback_answer'
 
