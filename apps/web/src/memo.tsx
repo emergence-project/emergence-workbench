@@ -6,7 +6,7 @@ import { CodeBlock } from './CodeBlock'
 import { ListArea } from './parts/ListArea'
 import { SendBox } from './parts/SendArea'
 import { t } from './i18n'
-import { looksLikeRepoPath } from './repoPaths'
+import { looksLikeRepoPath, textPaths, TextPathsContext } from './repoPaths'
 import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, MdLink, WebLink } from './AppLinkText'
 import { draftMap } from './unsent'
@@ -66,7 +66,8 @@ function MemoBlockView({ b }: { b: MemoBlock }) {
 /** 메모 본문: 제목(#)·목록(-, *, 1.)·굵게·코드·코드 블록·수식·표·인용(>)·링크를 그린다 */
 export function MemoText({ text }: { text: string }) {
   const blocks = useMemo(() => parseMemo(text), [text])
-  return <div className="memo-text">{blocks.map((b, i) => <MemoBlockView key={i} b={b} />)}</div>
+  const paths = useMemo(() => textPaths(text), [text])
+  return <TextPathsContext.Provider value={paths}><div className="memo-text">{blocks.map((b, i) => <MemoBlockView key={i} b={b} />)}</div></TextPathsContext.Provider>
 }
 
 /** 메모 입력칸. 빠른 메모 창과 메모 탭이 함께 쓴다 */
