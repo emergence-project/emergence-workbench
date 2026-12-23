@@ -35,6 +35,7 @@ code:
 - 쓰지 않을 시안은 에이전트에게 빼 달라고 하면 그 항목의 답에서 뺍니다(11/24). 원문 · 사용자의 답 · 코멘트와 전후 그림은 그대로입니다.
 - 승인 · 진행 · 재처리는 뜻이 다릅니다(11/9 · 11/10). 재처리는 기록에 반려로 남습니다.
   - 승인은 지금 결과로 끝내는 것이라 결과를 알린 답(수정 완료 · 답변 · 거절 · 나중에)에만 있고, 에이전트가 더 할 일은 없습니다.
+    - 일부 반영은 승인할 수 없습니다(12/23). 완료 조건 가운데 PR에서 통과했거나 앱에서 확인한 표시가 없는 줄이 남은 반영입니다. 상태에 「일부 반영 7/9」처럼 통과한 수가 붙고, 날짜가 지나도 완료가 되지 않습니다. 「이대로 진행」을 누르면 에이전트가 남은 조건을 마저 하고, 필요 없는 조건은 보고서 수정에서 뺍니다. 조건이 모두 통과하면 「반영 확인」입니다. 그 전에 이미 승인한 항목은 완료 그대로입니다.
   - 진행은 에이전트에게 일을 시키는 것입니다. 결정을 물은 답(확인 필요 · 의견에 동의)에서는 물은 대로 만들라는 뜻이고, 결과 답에서는 결과는 맞으니 이 방향으로 더 하라는 뜻입니다. 함께 적은 글(주의점 · 범위 · 고를 안)은 그대로 따르는 지시가 되고, 끝나면 답이 「수정 완료」로 바뀝니다.
   - 재처리는 결과가 틀렸으니 다시 하라는 뜻이라 재처리 횟수로 셉니다. 진행은 세지 않습니다.
 ### 목적
@@ -57,8 +58,6 @@ code:
 ### 결정
 - **답 첫 줄은 정한 말 하나로 한다.** (2026-10-21)
   - 출처: #214
-- **피드백 답 · 기록에 적힌 주소를 눌러서 연다.** (2026-10-28)
-  - 출처: #284
 - **승인과 진행을 가르는 기준을 적는다.** (2026-11-10)
   - 출처: #412
 - **피드백에서 시안을 본다: 작은 그림 · 크게 넘겨 보기 · html 새 창 · 그 자리에서 진행 · 논의.** (2026-11-19)
@@ -79,6 +78,10 @@ code:
   - 까닭: 판단하는 것은 그림이고, 두 칸의 경계가 보이지 않았다.
   - 다시 볼 때: 크게 본 창의 위 줄에 단추가 더 들어올 때.
   - 출처: 사용자 결정(12/23 「버튼의 위치가 대화쪽보다는 시안쪽이 낫지 않아?」)
+- **완료 조건이 일부만 된 반영은 「일부 반영」으로 나누고, 완료로 닫지 않는다.** (2026-12-23)
+  - 까닭: 조건이 남은 항목도 「반영 확인」으로 보여, 남은 일을 둔 채 닫을 수 있었다.
+  - 다시 볼 때: 필요 없는 조건 때문에 닫지 못하는 항목이 쌓일 때.
+  - 출처: 사용자 결정(12/23 「완료 조건이 다 체크되지 않았다면 피드백은 완료된 것이 아닌 것으로 하자」)
 
 <!-- en -->
 - Feedback is handled by the kind the user picked when they left it (fix, question, suggestion). Agents do not change the kind.
@@ -93,6 +96,7 @@ code:
 - Mockups the user will not use are taken off that item's answers when they ask the agent (11/24). The original text, the user's answers, comments and the before/after pictures stay.
 - Approve, Proceed and Revise mean different things (11/9, 11/10).
   - Approve closes the item with the current result, so it appears only on answers that report a result (Fixed, Answered, Declined, Later) and leaves the agent nothing more to do.
+    - Partly done cannot be approved (12/23). It is a fix that still has a done-when line neither passed in the pull request nor checked in the app. Its state shows how many passed, like "Partly done 7/9", and it does not become done as days pass. "Go ahead" has the agent finish the rest, and Edit report removes a condition the user does not need. When every condition passes it is "Check result". Items approved before this stay done.
   - Proceed gives the agent work. On an answer that asks the user to decide (Needs your call, Agreed) it means build it as asked; on a result answer it means the result is right, go further in this direction. Any text the user adds (cautions, scope, which option) is followed as an instruction, and the answer becomes "Fixed" when done.
   - Revise means the result is wrong, do it again, and counts as a revision. Proceed does not.
 ### Purpose
@@ -115,8 +119,6 @@ code:
 ### Decisions
 - **The first line of an answer is one fixed phrase.** (2026-10-21)
   - Source: #214
-- **Addresses in feedback answers and records open when clicked.** (2026-10-28)
-  - Source: #284
 - **Write down the line between Approve and Proceed.** (2026-11-10)
   - Source: #412
 - **View mockups in feedback: small pictures, paging through them large, html in a new window, Proceed or Discuss in place.** (2026-11-19)
@@ -136,4 +138,8 @@ code:
 - **The top row of the large view splits into a picture side and a conversation side with border lines, and the decision button is on the picture side.** (2026-12-23)
   - Why: what the user decides on is the picture, and the edge between the two parts did not show.
   - Revisit when: more buttons come into the top row of the large view.
+  - Source: the user's decision (12/23)
+- **A fix with only some done-when conditions met is "Partly done" and cannot be closed as done.** (2026-12-23)
+  - Why: items with conditions left also showed as "Check result", so they could be closed with work left.
+  - Revisit when: items pile up that cannot be closed because of conditions no one needs.
   - Source: the user's decision (12/23)

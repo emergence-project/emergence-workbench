@@ -153,6 +153,8 @@ export const DEFAULT_SCREENS = [
   ['feedback-spec-edit', '#/feedback', '고치는 중 안내', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 16:00"]', '보고서 수정']],
   // 만드는 중: 완료 조건 일부가 「PR에서 통과」, 사용자가 고친 값(「내가 고침」)과 대화의 「수정 · 보고서를 고침」 변경사항
   ['feedback-building', '#/feedback', '완료 조건', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 15:00"]', '[data-ui="보고서를 고친 글"] .kcard-thread-line']],
+  // 일부 반영 (12/23): 완료 조건 셋 가운데 둘만 통과. 상태에 「일부 반영 2/3」, 주 버튼은 승인이 아니라 「이대로 진행」
+  ['feedback-partly-done', '#/feedback', '완료 조건', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:45"]']],
   // 옛 양식 (완료 조건 · 범위가 없는 처리 기록): 표 아래 점선 상자
   ['feedback-legacy', '#/feedback', '옛 양식', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]']],
   // 에이전트 제안 (12/2): 가운데 갈래 「에이전트 제안」, 올림 칩에서 맨 위 보고를 펼친 보고서와 대화, 그리고 거름 칩에서 고른 거른 것(줄마다 까닭 · 복원) (fixtures/sandbox-feedback/reports · screening)
@@ -586,6 +588,8 @@ export const DEFAULT_SCREENS = [
   ['verification-detail', '#/r/{rid}/verification', '작업에서 보기', '[data-ui="블록 줄"]'],
   ['verification-pane', '#/r/{rid}/w/workbench%2Fnotes%2Fsmall-planar-colorings%2Fnote.md', '블록 카드', '[data-mode="ext:verification"]'],
   ['verification-empty', '#/r/{rid}/verification', '블록 없음', '[data-ui="종류 고르기"]=definition'],
+  // 기록의 딸린 답을 펼친 모습 (12/23): 「ㄴ」자 선이 첫 답부터 마지막 답까지 이어진다. 펼친 것은 기억되므로 맨 끝
+  ['records-thread', '#/r/{rid}/records', '사용자 글', '[data-ui="기록 대화"] button[aria-expanded="false"]'],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패

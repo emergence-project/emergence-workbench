@@ -381,7 +381,9 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     await idle(made.id)
     expect(prompts.at(-1)).toContain('하나 더')
     // 자동 처리에는 종류 고르기가 없다 (12/23): 답만 하라고 하지 않고 말뜻을 읽게 한다
-    expect(prompts.at(-1)).toContain('종류를 고르지 않은 말 1개')
+    // 수는 고정하지 않는다: 두 대화가 거의 함께 만들어져 어느 항목이 잡히는지 다르고, 15:00 항목에는 답 없는 코멘트가 이미 하나 있다
+    expect(prompts.at(-1)).toMatch(/종류를 고르지 않은 말 [12]개/)
+    expect(prompts.at(-1)).not.toContain('답만 한다')
     expect(prompts.at(-1)).toContain('origin/main')
     expect(stored.merged).toBeUndefined()
     settings = { ...settings, feedback: 'manual' }

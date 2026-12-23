@@ -1646,6 +1646,8 @@
   "작업물 대화 묶음": "Outputs conversation group",
   "작업물 작업 묶음": "Outputs task group",
   "작업물 작업 열기": "Open the outputs' task",
+  "작업물 공통 묶음": "Outputs shared by several tasks",
+  "작업물 공통으로 가기": "Go to shared outputs",
   "작업에 적히지 않은 작업물": "Outputs not listed in a task",
   "작업물 대화 열기": "Open the conversation that handed them over",
   "작업물 대화 모두 확인함": "Mark the conversation's outputs checked",

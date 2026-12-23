@@ -1,10 +1,11 @@
 // 피드백 항목을 맡은 에이전트 대화 (11/23 "피드백 옆에 대화" → 12/2 「이대로 만들기」: 주고받은 글과 한 줄기로, FeedbackConversation.tsx)
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { FeedbackItem } from './api'
 import { agentChatsApi, type ChatItem, type ChatRow } from './api/agentChats'
 import { ChatStateMark, ChatView, stateName as chatStateName, useChat } from './AgentChats'
 import { useFeedbackChat } from './FeedbackAgentLine'
+import { moveUnsent } from './FeedbackAnswer'
 import { FeedbackTalk } from './FeedbackConversation'
 import { feedbackChatPart } from './feedbackChatPart'
 import { feedbackConversation } from './feedbackThread'
@@ -44,11 +45,21 @@ export function useFeedbackTalkChat(e: FeedbackItem): { chat: ChatRow | null; li
   return { chat, live, lines: part ? chatLines(part.items, e.key) : [], ...(bundle && { bundle: bundle.length }) }
 }
 
+/** 글은 두고 커서만 입력란에 둔다 */
+const CURSOR = { n: 1 }
+
 /**
  * 자동 처리를 켠 항목의 대화 (12/23): 맡은 대화를 여느 에이전트 대화와 같은 모양 · 같은 입력란으로 보고서 아래에 둔다.
  * 피드백 화면에서 주고받은 옛 기록(처리 · 답 · 마지막 답 되돌리기)은 위에 접어 둔다
  */
 export function OwnTalk({ e, chat }: { e: FeedbackItem; chat: ChatRow }) {
+  // 보고서 아래에서 답을 쓰는 중에 대화가 생겼으면 쓰던 글과 커서를 그 대화의 입력란으로 옮긴다. 처음 그릴 때는 앞의 입력란이 아직 화면에 있다
+  const [typing] = useState(() => {
+    const at = document.activeElement
+    return !!at?.closest('[data-ui="코멘트 입력란"]') && !at.closest('[data-ui="그림 크게 보기"]')
+  })
+  const toEnd = useRef(typing)
+  useEffect(() => moveUnsent(e.key, chat.id), [e.key, chat.id])
   const n = feedbackConversation(e).filter((s) => s.kind !== '대기').length
   return <>
     {n > 0 && (
@@ -57,8 +68,13 @@ export function OwnTalk({ e, chat }: { e: FeedbackItem; chat: ChatRow }) {
         <FeedbackTalk e={e} chatWaiting />
       </details>
     )}
-    <div className="fbp-own">
-      <ChatView id={chat.id} head={false} onDeleted={() => undefined} onSaved={() => undefined} />
+    <div className="fbp-own" onFocus={(ev) => {
+      // 옮겨 온 글의 끝에서 이어 쓰게 (글이 든 채로 처음 뜬 입력란은 커서가 맨 앞이다)
+      if (!toEnd.current || !(ev.target instanceof HTMLTextAreaElement)) return
+      toEnd.current = false
+      ev.target.setSelectionRange(ev.target.value.length, ev.target.value.length)
+    }}>
+      <ChatView id={chat.id} head={false} fillIn={typing ? CURSOR : undefined} onDeleted={() => undefined} onSaved={() => undefined} />
     </div>
   </>
 }

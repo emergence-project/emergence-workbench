@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CENTRAL_ASK_EN, conceptOfRecord, isCentralAsk } from '@rw/core'
+import { CENTRAL_ASK_EN, conceptOfRecord, isCentralAsk, partlyDone } from '@rw/core'
 import { api, type FeedbackItem } from '../api'
 import { ApproveButton, askOpinion, Compose } from '../FeedbackAnswer'
 import { projectColor } from '../format'
@@ -111,7 +111,8 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
   let label: ReactNode, state: ReactNode = null, body: ReactNode, bottom: ReactNode, kind: CardKind | undefined, buttons: ReactNode = null
   if (x.kind === 'feedback') {
     const e = x.item
-    const text = askText(e) ?? feedbackHead(e)
+    const part = partlyDone(e)
+    const text = askText(e) ?? (part ? `${t('일부 반영', 'Partly done')} ${part.met}/${part.total} · ${feedbackHead(e)}` : feedbackHead(e))
     label = <CardLabel icon={Icon.feedback}>{t('피드백', 'Feedback')}</CardLabel>
     state = e.kind && <Tag line>{feedbackKindName(e.kind)}</Tag>
     body = <><div className="kcard-title">{feedbackTitle(e)}</div>{text && <div className="ph-body">{text}</div>}</>
@@ -120,7 +121,8 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
     // 피드백 답의 종류는 지난 결정이라 셋 다 늘 보인다 (12/1 사용자 답, 채우지 않은 모양)
     buttons = <>
       <Button disabled={busy} onClick={() => onOpen(true)}>{REPLY[askOpinion(e)]}</Button>
-      <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단'))}>{REPLY['중단']}</Button>
+      {/* 일부 반영은 이미 결과를 알린 답이라 중단이 없다 (서버도 받지 않는다, 12/23) */}
+      {!partlyDone(e) && <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단'))}>{REPLY['중단']}</Button>}
       <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '진행'))}>{REPLY['진행']}</Button>
     </>
   } else if (x.kind === 'record' || x.kind === 'library') {
@@ -208,7 +210,7 @@ function TurnSheet({ x, ask, onClose, onSaved }: { x: TurnItem; ask?: boolean; o
       {pictures.length > 0 && <div className="ph-pics">{pictures.map((p, k) => (
         <figure key={p}><img src={`/api/feedback/picture?path=${encodeURIComponent(p)}`} alt={k === 0 ? t('전', 'Before') : t('후', 'After')} /><figcaption>{k === 0 ? t('전', 'Before') : t('후', 'After')}</figcaption></figure>
       ))}</div>}
-      <ApproveButton e={e} />
+      {!partlyDone(e) && <ApproveButton e={e} />}
       <Compose e={e} focus={ask} start={ask ? askOpinion(e) : undefined} />
       <TextButton className="ph-more" onClick={() => go({ page: 'feedback', key: e.key })}>{t('피드백 화면에서 전체 대화 보기', 'See the whole thread on the feedback screen')}</TextButton>
     </>
