@@ -3,5 +3,9 @@
 // 이 컴퓨터의 gh 로그인을 읽지 않고, GitHub는 404(로그인 없이 보이지 않음 = 비공개)로 답하게 둔다. 다르게 답해야 하는 테스트는 그 파일에서 바꾼다
 import { useGithubFetch, useGithubToken } from './personalRepo.js'
 
+// 앱이 띄운 대화의 셸에는 그 계정 폴더가 CLAUDE_CONFIG_DIR로 있다. 테스트가 준 home보다 앞서 실제 계정 폴더를 읽으므로 지운다 (12/23).
+// 이 변수가 필요한 테스트는 그 안에서 vi.stubEnv로 준다
+delete process.env.CLAUDE_CONFIG_DIR
+
 useGithubToken(async () => null)
 useGithubFetch(async () => new Response('', { status: 404 }))

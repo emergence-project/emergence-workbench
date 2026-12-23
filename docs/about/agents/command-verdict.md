@@ -14,6 +14,7 @@ summary:
   en: The app sorts commands into read, edit, delete, run, web view and outside. Only commands it read fully pass without asking, and paths are checked both as written and by where they really point. The check reads text, so it cannot stop every form; OS isolation stops the rest.
 code:
   - apps/server/src/agentPolicy.ts
+  - apps/server/src/restorableDelete.ts
   - apps/server/src/agentPlaces.ts
   - apps/server/src/agentOutside.ts
   - apps/server/src/agentAppTree.ts
@@ -42,6 +43,7 @@ code:
 - **값을 모르는 변수**(11/26): 값을 알 수 없는 변수가 `find` · `fd` · `git` · `sed`의 인자 맨 앞에 오면(`find . $x` · `git log $branch`) 무엇이 될지 몰라 「외부」로 한 번 묻습니다. 값이 `-delete`면 지우고 `-i`면 파일을 고치기 때문입니다. 그 줄에 글자 그대로 적은 값(`x=a`), 글자로 시작하는 낱말만 도는 반복 변수(`for f in src/*.ts`), 낱말 가운데의 변수(`src/$f`), `find -name "$pat"`처럼 값 자리의 변수는 묻지 않습니다.
 - **이음표와 돌려보내기**(12/23, 명세 126): 앱은 이음표(`|` · `&`)와 돌려보내기 기호를 zsh가 읽는 대로 나눕니다. bash가 다르게 읽는 기호가 있으면 bash로도 읽고 무거운 쪽을 씁니다. 표에 없는 이름의 명령은 언제나 모르는 프로그램입니다.
   - 받는 파일의 이름은 치환이나 펼침으로 적어도 끝까지 읽고, 프로세스 치환 안의 명령도 봅니다(12/23, 명세 127). 감싼 셸이 dash · ksh일 수 있으면 그 셸로도 읽습니다. 이름의 끝을 셸마다 다르게 읽으면 앱이 끝을 정하지 않고, 빈칸마다 그 뒤를 명령으로도 봅니다. 다르게 읽어 찾은 「외부」는 한 번 묻고, 편집을 막는 대화(읽기 전용 · 계획 승인 전)에서는 전처럼 막습니다.
+- **되살릴 수 있는 지우기**(12/23): 「자동」에서는 git으로 그대로 되살릴 수 있는 지우기를 묻지 않습니다. 줄이 `rm` · `git rm`만으로 되어 있고, 지우는 것이 모두 저장소 안의 커밋한 그대로인 파일일 때입니다. 고친 파일, git이 모르거나 무시하는 파일, 보호 경로, 무늬 · 변수 · 따옴표가 든 줄, 자리를 모르는 상대 경로는 전처럼 묻습니다.
 - **heredoc 본문**(11/26): `cat`이나 `python`이 받는 heredoc(`<<`)의 본문은 명령으로 읽지 않습니다. 본문에 든 소스 글의 경로 모양 · 명령 모양 낱말로 묻지 않습니다.
   - python 코드는 폴더 밖을 가리키는 글(홈 · 시스템 폴더의 경로, `..`으로 벗어나는 경로, 홈을 얻는 코드)만 외부로 봅니다. 다른 프로그램을 돌리는 코드(`os.system` · `subprocess`)가 있거나 python의 출력을 `| sh`처럼 다른 프로그램이 받으면 전처럼 본문 전체를 읽습니다(`tail` · `grep`처럼 출력을 읽기만 하는 것이 받을 때는 뺍니다).
   - 비밀이 든 곳 · 밖으로 보내기 · 앱 다시 시작을 한 번 묻는 판정과, 앱 수정 대화에서 앱이 맡는 명령(`git push` · `gh pr`)을 막는 판정은 `cat`이 받는 본문만 빼고 봅니다. 메모에 그런 낱말이 들어 있다고 막거나 묻지 않습니다. python이 받는 본문은 이 판정들에서 빼지 않습니다(코드는 파일을 스스로 읽고 프로그램을 스스로 돌립니다).
@@ -82,8 +84,6 @@ code:
   - 출처: #712
 - **`cat`으로 쓰는 메모의 글로 막거나 묻지 않고, python 출력을 다른 프로그램이 받는 꼴은 본문을 읽는다.** (2026-11-26)
   - 출처: #713
-- **`gh`로 읽기만 하는 명령을 「외부」 대신 「웹 보기」로 묻는다.** (2026-11-26)
-  - 출처: #721
 - **값을 알 수 없는 변수가 `find` · `fd` · `git` · `sed`의 인자 맨 앞에 오면 한 번 묻는다.** (2026-11-26)
   - 까닭: `find . $x`가 `-delete`일 수 있다.
   - 출처: #722
@@ -99,6 +99,10 @@ code:
   - 까닭: 명세 57(#1193)이 치환을 값을 모르는 변수로 보며 이런 줄이 가벼운 「외부」로 내려갔다.
   - 다시 볼 때: 명령 판정이 따옴표 밖 치환의 값을 읽을 수 있게 될 때.
   - 출처: #1208, 명세 82
+- **자동에서는 git으로 그대로 되살릴 수 있는 지우기를 묻지 않는다. 12/9의 「지우기는 모두 무겁다」를 자동에서만 좁힌다.** (2026-12-23)
+  - 까닭: 되돌릴 수 있는 일로 자동 대화가 멈추지 않게(사용자 요청 12/14). 12/9에 걱정한 둘은 이렇게 막는다: 저장소 설정의 프로그램을 돌리지 않는 git 읽기만 쓰고, 셸의 자리는 절대 경로나 앞의 `cd <절대 경로>`로만 안다.
+  - 다시 볼 때: 자동 대화의 명령이 모두 OS 격리 안에서 돌게 될 때.
+  - 출처: #1310, 사용자 요청 12/14
 
 <!-- en -->
 - **Sorted by what they do** (10/28): the app sorts commands into **read** (ls, cat, grep, git log, inside the project and registered folders), **edit** (sed -i, mv), **delete** (rm, discarding changes), **run** (python, julia, pnpm test, unknown commands too), **web view** (web search, reading pages, and read-only `gh` commands) and **outside** (outside the folders, git push, writing with `gh`, installing, downloading).
@@ -106,6 +110,7 @@ code:
 - **Variables of unknown value** (11/26): when a variable of unknown value comes first in the arguments of `find`, `fd`, `git` or `sed` (`find . $x`, `git log $branch`), the app cannot tell what it becomes and asks once as "outside": as `-delete` it deletes, as `-i` it edits files. A value written literally on that line (`x=a`), a loop variable over words that start with letters (`for f in src/*.ts`), a variable inside a word (`src/$f`) and a variable in a value position such as `find -name "$pat"` do not ask.
 - **Joins and redirections** (12/23, spec 126): the app splits joins (`|`, `&`) and redirections the way zsh reads them. Where bash reads a sign differently, the app reads the line as bash too and keeps the heavier result. A command whose name is not in a table is always an unknown program.
   - The app reads a redirection's file name to its end even when it is written with a substitution or an expansion, and it checks the commands inside process substitutions (12/23, spec 127). Where an inner shell may be dash or ksh, the app reads the text as those shells too. Where shells disagree on where the name ends, the app does not pick one end: it also reads the text after every space as a command. An outside action found by such a reading asks once; conversations that block edits (read-only, plan not yet approved) still block it as before.
+- **Deletes that can be restored** (12/23): in Auto, a delete that git can restore exactly does not ask. The line must hold only `rm` and `git rm`, and everything it deletes must be files in the repository that are unchanged since the commit. Changed files, files git does not know or ignores, protected paths, lines with patterns, variables or quotes, and relative paths from an unknown folder ask as before.
 - **Heredoc bodies** (11/26): the body of a heredoc (`<<`) that `cat` or `python` takes is not read as commands. Path-like or command-like words in source text inside it do not make it ask.
   - In python code only text that points outside the folders (paths under home or system folders, paths that escape with `..`, code that gets the home folder) counts as outside. When the code runs other programs (`os.system`, `subprocess`), or another program takes python's output like `| sh`, the whole body is read as before (except when a read-only program such as `tail` or `grep` takes it).
   - The checks that ask once for secret places, sending outside and restarting the app, and the check that blocks commands the app handles in an app fix (`git push`, `gh pr`), leave out only a body `cat` takes. A word in a memo does not block or ask. A body python takes is not left out of these checks (code reads files and runs programs by itself).
@@ -146,8 +151,6 @@ code:
   - Source: #712
 - **Do not block or ask because of text in a memo written with `cat`; read the body when another program takes python's output.** (2026-11-26)
   - Source: #713
-- **Read-only `gh` commands ask under "web view" instead of "outside".** (2026-11-26)
-  - Source: #721
 - **Ask once when a variable of unknown value comes first in the arguments of `find`, `fd`, `git` or `sed`.** (2026-11-26)
   - Why: `find . $x` could be `-delete`.
   - Source: #722
@@ -163,3 +166,7 @@ code:
   - Why: spec 57 (#1193) treated the substitution as a variable of unknown value, and such lines fell to a light "outside" card.
   - Revisit when: the command verdict can read the value of an unquoted substitution.
   - Source: #1208, spec 82
+- **In Auto, a delete that git can restore exactly does not ask. This narrows "every delete is heavy" (12/9) in Auto only.** (2026-12-23)
+  - Why: an Auto conversation should not stop for a step that can be undone (user request 12/14). The two concerns of 12/9 are handled so: the app uses only git reads that run no program from repository config, and it knows the shell's folder only from absolute paths or a leading `cd <absolute path>`.
+  - Revisit when: every Auto conversation runs its commands inside OS isolation.
+  - Source: #1310, user request 12/14

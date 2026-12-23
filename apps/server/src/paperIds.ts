@@ -2,9 +2,7 @@
  * 바깥 논문(arXiv · Semantic Scholar · Crossref)이 라이브러리에 이미 있는지, 서로 같은 논문인지 맞춰 보는 번호 (논문 찾기 · 추천).
  * 한 논문이 arXiv 번호와 DOI를 함께 가질 수 있어(arXiv 판과 저널 판), 둘 중 하나라도 겹치면 같은 논문으로 본다.
  */
-
-/** 비교용 열쇠: arXiv 번호는 판 번호를 떼고, DOI는 소문자로 */
-export const idKey = (id: string) => (/^10\./.test(id) ? `doi:${id.toLowerCase()}` : `arxiv:${id.replace(/v\d+$/, '')}`)
+import { idKey } from '@rw/core'
 
 /** 있는 번호만의 열쇠 */
 export const idKeys = (...ids: (string | undefined)[]): string[] => ids.filter((x): x is string => !!x).map(idKey)

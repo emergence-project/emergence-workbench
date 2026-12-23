@@ -16,7 +16,7 @@ export function libraryStatus(lib: string, root: string): string {
     `# 지식 라이브러리 (project _library, 폴더 ${path.basename(lib)})`,
     '',
     '> 연구 프로젝트가 아니라 모든 프로젝트가 함께 쓰는 개념노트 · 논문 라이브러리다. STATUS.md · 노트 · 주제 · 맡긴 일 · 흐름이 없다.',
-    '> 개념노트: rules part "concepts" (한 번) → search_library → read_concept → edit_concept. 기록: list_records · read_records · answer_record · add_record (project _library, target concept-<id> · paper-<bib 키>).',
+    '> 개념노트: rules part "concepts" (한 번) → search_library → read_concept → edit_concept. 기록: list_records · read_records · answer_record · add_record (project _library, target concept-<id> · paper-<bib 키>). 끝낸 일: add_journal (project _library, target 없이).',
     '',
     '## 지금 할 것',
     '',

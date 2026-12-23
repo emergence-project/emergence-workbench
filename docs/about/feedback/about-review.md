@@ -22,7 +22,8 @@ code:
 ---
 <!-- ko -->
 - 이력은 이 쪽을 고친 업데이트마다 카드 하나입니다(11/20). 업데이트 하나가 절 여럿을 고쳤으면 절마다 한 장이고, 최근이 위입니다. 카드에는 업데이트 제목과 그 업데이트가 바꾼 것(커밋에 적은 요약의 앞 셋)이 보입니다.
-- 확인은 카드마다 받습니다. 「승인」을 누르면 카드에 승인한 날이 남고, 한 절의 카드가 모두 확인되면 그 절이 확인함이 됩니다. 확인하지 않은 카드가 있는 절에는 「확인 전」이 저절로 붙습니다.
+- 이력에는 확인 전 카드만 바로 보이고, 확인한 것은 지우지 않고 맨 아래 「확인한 것 n」 한 줄로 접힙니다(12/23). 펼치면 업데이트마다 한 줄이고, 절 여럿을 고친 업데이트는 「절 2개」처럼 한 줄로 합칩니다. 지난달까지의 것은 달마다 접힙니다. 줄을 누르면 그 자리에서 카드로 펼쳐져 전후를 봅니다.
+- 확인은 카드마다 받습니다. 「승인」을 누르면 카드가 「확인한 것」으로 옮겨 가고 카드에 승인한 날이 남고, 한 절의 카드가 모두 확인되면 그 절이 확인함이 됩니다. 확인하지 않은 카드가 있는 절에는 「확인 전」이 저절로 붙습니다.
   - 확인 전 표시(절 제목 옆 · 쪽 목록 · 머리줄의 수 · 기본정보)를 누르면 이력이 열려 그 절의 가장 최근 확인 전 카드로 갑니다. 이렇게 연 이력은 기억하지 않아, 다음에 소개를 열면 고른 보기로 열립니다.
   - 에이전트의 물음이 있는 절은 그 절의 가장 최근 확인 전 카드 안에 물음이 한 줄로 보입니다.
   - 머리줄의 수는 확인 전인 절 수이고, 레일 소개 단추에도 같은 수가 옅게 보입니다. 결정을 기다리는 규칙 · 실험이 있으면 그 수가 대신 주황으로 보입니다. 확인 전인 절은 알림 종의 답할 것에 들지 않습니다. 수는 「승인」을 눌러야 줄고, 의견을 보내도 줄지 않습니다.
@@ -75,10 +76,15 @@ code:
   - 출처: #826
 - **대화에서 사용자가 승인한 업데이트는 에이전트가 확인함으로 적는다.** (2026-12-01)
   - 출처: #909
+- **확인한 이력은 지우지 않고 접으며, 쌓이면 업데이트마다 한 줄과 달 묶음으로 줄인다.** (2026-12-23)
+  - 까닭: 확인한 카드는 매번 볼 필요가 없지만, 언제 왜 바뀌었는지 찾을 때 필요합니다. 버린 안: 확인한 이력 지우기(되찾을 수 없습니다).
+  - 다시 볼 때: 접어 둔 이력에서 찾는 업데이트를 사용자가 자주 못 찾을 때.
+  - 출처: 피드백 12/22 18:14
 
 <!-- en -->
 - History has one card per update that changed this page (11/20). An update that changed several sections has a card per section, newest first. A card shows the update title and what it changed (the first three lines of the summary written in the commit).
-- Review happens per card. "Approve" leaves the date the user approved on the card, and when every card of a section is reviewed, the section is reviewed. A section with a card not reviewed gets "Not reviewed" on its own.
+- History shows only the cards not reviewed; reviewed ones are not deleted but fold into one "Reviewed n" line at the bottom (12/23). Unfolded, each update is one line, and an update that changed several sections is merged into one line such as "2 sections". Those from before this month fold by month. Clicking a line opens it as a card in place, with before and after.
+- Review happens per card. "Approve" moves the card into "Reviewed" and leaves the date the user approved on it, and when every card of a section is reviewed, the section is reviewed. A section with a card not reviewed gets "Not reviewed" on its own.
   - Clicking a not-reviewed mark (beside the section title, in the page list, the count in the header row, or the basic info) opens History at that section's newest card not reviewed. History opened this way is not remembered, so About opens next time in the view the user chose.
   - For a section with an agent's question, the question shows on one line in that section's newest card not reviewed.
   - The count in the header row is the number of sections not reviewed; the About button on the rail shows the same number as a pale count. When rules or experiments wait for a decision, their number shows in orange instead. Sections not reviewed are not among the bell's things to answer. Only "Approve" lowers the count; sending a comment does not.
@@ -131,3 +137,7 @@ code:
   - Source: #826
 - **An update the user approved in a conversation is recorded as reviewed by the agent.** (2026-12-01)
   - Source: #909
+- **Reviewed history is folded, not deleted, and shrinks to one line per update and a fold per month as it grows.** (2026-12-23)
+  - Why: the user does not need reviewed cards every time, but needs them to find when and why something changed. Rejected: deleting reviewed history (it could not be recovered).
+  - Revisit when: the user often fails to find an update in the folded history.
+  - Source: feedback 12/22 18:14

@@ -266,6 +266,9 @@ button.about-head-n:hover { box-shadow: inset 0 0 0 1px var(--s-blocked); }
 .about-info .rs-list code { overflow-wrap: anywhere; }
 .about-info-line { margin: var(--sp-2) 0 0; color: var(--text-2); overflow-wrap: anywhere; }
 .about-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+/* 확인한 것 접기 (12/22 피드백 18:14): 줄 모양은 기록의 「완료」 접기(.record-done-fold · .record-line), 여기는 간격만 */
+.about-hist + .about-hist-done { margin-top: var(--sp-2); }
+.about-hist-unfolded { margin-bottom: var(--sp-1); }
 /* 카드는 이력 카드 틀(.kcard, parts/card.css, 12/1 가-2b): 확인 전은 상단줄 앞 옅은 주황 고리로만, 고른 카드는 선택 표시 --bg-hover */
 .about-hist-ask, .about-hist-more { font-size: var(--fs-sm); color: var(--text-2); }
 .about-hist-ask { display: flex; align-items: baseline; gap: var(--sp-1); } /* 묻는 것: 앞에 주황 점, 글자는 무채색 (11/30 시안 H-2) */

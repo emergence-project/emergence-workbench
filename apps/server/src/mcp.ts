@@ -380,7 +380,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     title: 'Add a line to today\'s journal',
     description: 'Append a memo line to the project journal for today (workbench/log/<date>.md) through the app: what you did, in a sentence or two, with the files you touched. Use it instead of writing the journal file. To-dos go to add_record or add_task, not the journal.',
     inputSchema: {
-      project,
+      project: z.string().describe(`Project id (from list_projects), or ${LIBRARY_RID} for work on the knowledge library (leave target out and name the files in text)`),
       text: z.string().trim().min(1).describe('The memo (Markdown, one or two sentences)'),
       target: z.string().optional().describe('Attach to a note: workbench/notes/<name>/note.md, or workbench/topics/<topic>/<name>/note.md (default: the whole project)'),
     },

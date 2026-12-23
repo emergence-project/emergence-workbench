@@ -14,7 +14,7 @@ import { t as tx } from '../i18n.js'
 const WRITABLE_KINDS: JournalKind[] = ['memo']
 
 export function registerJournal(app: FastifyInstance, ctx: RouteContext): void {
-  const { wbOf } = ctx
+  const { taskWbOf: wbOf } = ctx // 라이브러리의 일지(<라이브러리>/.workbench/log/)도 다룬다: 라이브러리 대화도 끝낸 일을 add_journal로 남긴다 (12/23 피드백)
   app.get<{ Params: { rid: string }; Querystring: { days?: string } }>('/api/researches/:rid/journal', replies(C.JournalList), async (req): Promise<C.JournalList> => {
     const days = Math.min(365, Math.max(1, Number(req.query.days ?? 30) || 30))
     return { entries: wbOf(req.params.rid).recentJournal(days) }
