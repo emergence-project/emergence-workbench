@@ -26,7 +26,7 @@ code:
   - 결과는 라이브러리의 논문, 분류와 프로젝트, PDF 폴더에만 있는 PDF, 인터넷의 논문으로 나뉩니다.
   - 인터넷 결과는 arXiv, Semantic Scholar, Crossref에서 옵니다.
   - 목록 화면에서는 앱이 표의 논문도 바로 거릅니다.
-- 사용자는 논문을 라이브러리에 추가하기 전에 읽을 수 있습니다. 앱은 arXiv 논문의 PDF를 보이고, 다른 논문은 초록과 출판사 링크를 보입니다.
+- 사용자는 논문을 라이브러리에 추가하기 전에 읽을 수 있습니다. 앱은 arXiv 논문의 PDF를 보이고, 다른 논문은 초록을 보입니다. 외부로 가는 버튼은 머리줄에 있습니다.
 - 「＋ 추가」는 논문을 라이브러리에 추가합니다. 앱은 PDF 폴더에 있는 파일을 옮기지 않고 그 자리의 파일을 잇습니다. 사용자는 논문을 추가한 뒤에 하이라이트와 메모를 남길 수 있습니다.
 - 찾기의 바깥 결과는 라이브러리에 있는 논문을 보이지 않습니다. 앱은 arXiv 번호와 DOI 어느 쪽으로도 같은 논문을 뺍니다.
 ### 목적
@@ -60,7 +60,7 @@ code:
   - The results are in groups: papers in the library, subjects and projects, PDFs that are only in a PDF folder, and papers on the internet.
   - Internet results come from arXiv, Semantic Scholar and Crossref.
   - On the list screen, the app also filters the papers in the table.
-- The user can read a paper before they add it to the library. The app shows the PDF of an arXiv paper. For other papers, it shows the abstract and a link to the publisher.
+- The user can read a paper before they add it to the library. The app shows the PDF of an arXiv paper. For other papers, it shows the abstract. The buttons that go outside are in the header row.
 - "＋ Add" adds a paper to the library. The app does not move a file that is in a PDF folder; it links to the file in its place. After the user adds a paper, they can leave highlights and memos on it.
 - Outside search results do not show papers that are in the library. The app removes a paper that matches by arXiv number or by DOI.
 ### Purpose

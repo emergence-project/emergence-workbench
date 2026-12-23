@@ -15,6 +15,7 @@ describe('글 속 링크의 색 가족 (12/22 시안 가′)', () => {
     expect(familyOf('#/settings')).toBe('plain')
   })
   it('원고 · 노트 · 파일은 연구 글, 지시 · 기록 · 흐름은 일', () => {
+    expect(familyOf('#/papers/open/sample2004')).toBe('research')
     for (const k of ['manuscript', 'concept', 'paper', 'file'] as const) expect(linkChipClass(k)).toBe('link-chip lc-research')
     for (const k of ['task', 'records', 'flow'] as const) expect(linkChipClass(k)).toBe('link-chip lc-work')
   })
