@@ -42,21 +42,28 @@ export function RunCheckButton({ r, data, onCheck }: { r: RunRecord | undefined;
   return <TextButton muted type="button" data-ui="독립 검산" disabled={!!why} title={why} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onCheck(r.id) }}>{t('독립 검산', 'Independent check')}</TextButton>
 }
 
-/** 부록 머리의 메뉴: 검산할 실행 고르기 */
-export function RunCheckMenu({ data, onCheck }: { data: TaskRuns; onCheck(id: string): void }) {
+/** 부록 머리의 메뉴: 검산할 실행이나 증명 검토 고르기. onReview는 검토할 증명이 있을 때만 준다 */
+export function RunCheckMenu({ data, onCheck, onReview }: { data: TaskRuns; onCheck(id: string): void; onReview?: (() => void) | undefined }) {
   const rows = data.runs.flatMap((r) => { const why = checkWhy(r, data); return why === null ? [] : [{ r, why }] })
-  if (!rows.length) return null
-  return <MoreMenu pop chip={{ label: t('독립 검산', 'Independent check') }} tip={t('검산할 실행 고르기', 'Pick the run to check')} title={t('검산할 실행', 'Run to check')} ui="독립 검산 메뉴"
-    items={rows.map(({ r, why }, i) => ({ id: `${r.id}#${i}`, label: r.id, desc: resultText(r).slice(0, 60), disabled: !!why, tip: why, onClick: () => onCheck(r.id) }))} />
+  if (!rows.length && !onReview) return null
+  return <MoreMenu pop chip={{ label: t('독립 검산', 'Independent check') }} tip={t('검산할 실행이나 증명 고르기', 'Pick a run or a proof to check')} title={t('검산할 것', 'What to check')} ui="독립 검산 메뉴"
+    items={[
+      ...rows.map(({ r, why }, i) => ({ id: `${r.id}#${i}`, label: r.id, desc: resultText(r).slice(0, 60), disabled: !!why, tip: why, onClick: () => onCheck(r.id) })),
+      ...(onReview ? [{ id: 'review', label: t('증명 검토', 'Proof review'), desc: t('3절의 증명에서 반론 찾기', 'Look for objections in section 3'), onClick: onReview }] : []),
+    ]} />
 }
 
-/** 맡겼고 아직 보고하지 않은 검산 대화 */
+/** 맡겼고 아직 보고하지 않은 검산 · 검토 대화 */
 export function OngoingChecks({ rid, taskId, chats }: { rid: string; taskId: string; chats: readonly ChatRow[] }) {
-  const on = chats.flatMap((c) => (c.asked?.kind === 'run-check' && c.asked.task === taskId && !c.asked.reported && !c.archived ? [{ id: c.id, run: c.asked.run }] : []))
+  const on = chats.flatMap((c) => {
+    const a = c.asked
+    if (!a || a.kind === 'meaning' || a.task !== taskId || a.reported || c.archived) return []
+    return [{ id: c.id, what: a.kind === 'review' ? t(`${a.claim} 증명 검토를 맡겼습니다`, `Proof review of ${a.claim} handed over`) : t(`${a.run} 독립 검산을 맡겼습니다`, `Independent check of ${a.run} handed over`) }]
+  })
   if (!on.length) return null
   return <Card data-ui="도는 검산">{on.map((c) => <div key={c.id} className="td-line">
-    <span>{t(`${c.run} 독립 검산을 맡겼습니다`, `Independent check of ${c.run} handed over`)}</span><span className="muted">{t('결과는 아래 표에 붙습니다', 'The result is added to the table below')}</span>
-    <span className="sp" /><TextButton type="button" onClick={() => openChatInSidebar(rid, c.id)}>{t('검산 대화 ›', 'Open conversation ›')}</TextButton>
+    <span>{c.what}</span><span className="muted">{t('결과는 아래 표에 붙습니다', 'The result is added to the table below')}</span>
+    <span className="sp" /><TextButton type="button" onClick={() => openChatInSidebar(rid, c.id)}>{t('대화 열기 ›', 'Open conversation ›')}</TextButton>
   </div>)}</Card>
 }
 

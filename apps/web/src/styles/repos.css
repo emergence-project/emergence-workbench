@@ -1,5 +1,11 @@
-/* 모든 저장소 (레일 폴더 아이콘, 10/29 시안 3절 안 B): 프로젝트마다 한 줄 */
-.page-body.repos-page { max-width: 960px; gap: var(--sp-5); container-type: inline-size; }
+/* 저장소 표 (설정 › 저장소와 에이전트 › 저장소, 12/23): 저장소마다 한 줄 */
+.page-body.repos-page { max-width: 960px; gap: var(--sp-5); }
+.repos-box { container-type: inline-size; }
+.repos-more { margin: 0; font-size: var(--fs-sm); }
+/* 에이전트 사이드바의 「저장소」 줄 상태: 브랜치 이름만 …로 줄이고 GitHub와 같은지는 늘 보인다 */
+.ac-repo-state { display: flex; gap: var(--sp-1); min-width: 0; max-width: 65%; margin-left: auto; color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; }
+.ac-repo-branch { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ac-repo-state > :not(.ac-repo-branch) { flex: none; }
 .repos-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .repos-table th { text-align: left; font-weight: var(--fw-medium); font-size: var(--fs-xs); color: var(--text-3); padding: var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--line); white-space: nowrap; }
 .repos-table td { padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); color: var(--text-2); white-space: nowrap; vertical-align: middle; }
