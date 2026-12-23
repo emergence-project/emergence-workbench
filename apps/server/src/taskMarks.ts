@@ -212,13 +212,17 @@ export function planClaims(wb: Workbench, taskId: string, claims: readonly Claim
 
 /** 화면을 여럿 열어도 같은 큰 파일을 동시에 여러 번 읽지 않게: 지금 읽는 중인 것만 함께 쓴다 (다 읽으면 버린다) */
 const reading = new Map<string, Promise<FullPrint>>()
+/** The files one request hashed (absolute path -> print). See takePrints */
+export type Prints = Map<string, FullPrint>
 
 /**
  * 파일을 해시해 지문을 만든다. 한 요청 안에서 같은 파일은 한 번만 읽고, 하나씩 차례로 읽는다.
  * fresh = 판정 직전: 앞서 시작한 읽기를 쓰지 않고 처음부터 읽는다.
+ * shared = the files this request already hashed. A request that calls this several times passes one map, so it hashes each file once.
+ * The map must not outlive the request: it is not a cache between requests (spec 102 section 6). The verdict path (fresh) never uses it.
  */
-export async function takePrints(plans: readonly ClaimPlan[], fresh = false): Promise<ClaimPrint[]> {
-  const done = new Map<string, FullPrint>()
+export async function takePrints(plans: readonly ClaimPlan[], fresh = false, shared?: Prints): Promise<ClaimPrint[]> {
+  const done: Prints = (!fresh && shared) || new Map()
   const print = async (abs: string): Promise<FullPrint> => {
     const had = done.get(abs)
     if (had) return had

@@ -16,7 +16,7 @@ import { ConflictError, type Workbench } from './workbench.js'
  * 블록의 정본은 노트의 Markdown이다. 읽고 고치는 글자의 규칙은 core note-blocks.ts 한 곳에 있다.
  * 라이브러리(registry.library())를 주면 개념노트의 블록을 같은 꼴로 준다. 그때 doc은 파일이 아니라 개념노트의 id다 (docs.ts와 같다).
  */
-interface Body { doc: string; title: string; body: string; /** 저장소 기준 파일 */ file: string; /** 본문 앞에 있는 머리말의 줄 수 */ above: number; locked?: boolean | undefined }
+export interface Body { doc: string; title: string; body: string; /** 저장소 기준 파일 */ file: string; /** 본문 앞에 있는 머리말의 줄 수 */ above: number; locked?: boolean | undefined }
 const conceptBody = (text: string, id: string) => { const { fm, body } = splitFrontmatter(text), meta = metaOf(fm, conceptBaseName(id)); return { title: meta.title, locked: meta.locked, body, above: text.slice(0, text.length - body.length).split('\n').length - 1 } }
 const cachedText = fileCache((text) => text)
 function bodiesOf(wb: Workbench, fresh = false): Body[] {
@@ -31,17 +31,31 @@ const blocksOf = ({ doc, title, body, locked }: Body): (PlacedBlock & { locked?:
 /** 고치거나 PDF를 만들기 직전: 캐시 없이 새로 읽는다 */
 const freshBlocks = (wb: Workbench): PlacedBlock[] => bodiesOf(wb, true).flatMap(blocksOf)
 
+/** One reading of the notes with their parsed blocks (blocks[i] belongs to bodies[i]). One request passes it to blockUses, placedBlocks and sharedUses, so the notes are read and parsed once */
+export interface NoteRead { bodies: readonly Body[]; blocks: readonly (readonly (PlacedBlock & { locked?: true })[])[] }
+export function readNotes(wb: Workbench, fresh = false): NoteRead { const bodies = bodiesOf(wb, fresh); return { bodies, blocks: bodies.map(blocksOf) } }
+
+/** Character offset -> line number (from 1). Collects the line breaks once, at the first lookup, then searches them */
+export function lineFinder(body: string): (i: number) => number {
+  let breaks: number[] | undefined
+  return (i) => {
+    if (!breaks) { breaks = []; for (let at = body.indexOf('\n'); at !== -1; at = body.indexOf('\n', at + 1)) breaks.push(at) }
+    let lo = 0, hi = breaks.length
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (breaks[mid]! < i) lo = mid + 1; else hi = mid }
+    return lo + 1
+  }
+}
+
 export const projectBlocks = (wb: Workbench): DocBlock[] => placedBlocks(wb).map((b) => b.block)
 
 export interface Placed { block: DocBlock; refs: string[]; last: number; /** 저장소 기준 파일과, 그 파일에서 본문 앞의 줄 수 */ file: string; above: number }
 /** 블록과, 그 블록의 마지막 줄 (첫 줄은 block.line). fresh면 노트를 캐시 없이 새로 읽는다 */
-export function placedBlocks(wb: Workbench, fresh = false): Placed[] {
+export function placedBlocks(wb: Workbench, fresh = false, read: NoteRead = readNotes(wb, fresh)): Placed[] {
   const keys = new Map(wb.more.concepts ? [] : allManuscripts(wb).map((m) => [m.main, m.key]))
-  return bodiesOf(wb, fresh).flatMap((at) => blocksOf(at).map(({ from, to, refs, label, ...b }) => {
-    const key = keys.get(at.file)
-    const lineAt = (i: number) => at.body.slice(0, i).split('\n').length
-    return { block: { ...b, ...(label && { label }), line: lineAt(from), ...(key && { key }) }, refs, last: lineAt(to), file: at.file, above: at.above }
-  }))
+  return read.bodies.flatMap((at, i) => {
+    const key = keys.get(at.file), lineAt = lineFinder(at.body)
+    return read.blocks[i]!.map(({ from, to, refs, label, ...b }) => ({ block: { ...b, ...(label && { label }), line: lineAt(from), ...(key && { key }) }, refs, last: lineAt(to), file: at.file, above: at.above }))
+  })
 }
 
 type Linked = Pick<DocBlock, 'doc' | 'note' | 'label' | 'kind' | 'body' | 'title'> & { refs: string[] }
@@ -57,21 +71,25 @@ export function blockReader(wb: Workbench, fresh = false) {
 }
 
 /** 블록(`doc:n`)마다 그것을 참조한 블록과 끼워 넣은 줄의 수 */
-export function blockUses(wb: Workbench): Map<string, number> {
-  const bodies = bodiesOf(wb), all = bodies.flatMap(blocksOf), out = new Map<string, number>()
+export function blockUses(wb: Workbench, read: NoteRead = readNotes(wb)): Map<string, number> {
+  const bodies = read.bodies, all = read.blocks.flat(), out = new Map<string, number>()
   const count = (ref: string, doc: string) => { const b = findBlock(all, ref, doc); if (b) out.set(`${b.doc}:${b.n}`, (out.get(`${b.doc}:${b.n}`) ?? 0) + 1) }
   for (const b of all) for (const ref of new Set(b.refs)) count(ref, b.doc)
   for (const { doc, body } of bodies) for (const e of blockEmbeds(body)) count(e.ref, doc)
   return out
 }
-/** 라이브러리의 블록(`doc:n`)마다 그것을 참조하거나 끼워 넣은 프로젝트의 노트. 자기 노트에서 찾은 것은 세지 않는다 */
-export function sharedUses(shared: Workbench, wb: Workbench): Map<string, { doc: string; note: string }[]> {
-  const bodies = bodiesOf(wb), refs = bodies.flatMap((at) => [...blocksOf(at).flatMap((b) => b.refs), ...blockEmbeds(at.body).map((e) => e.ref)].map((ref) => ({ ref, at })))
+/**
+ * 라이브러리의 블록(`doc:n`)마다 그것을 참조하거나 끼워 넣은 프로젝트의 노트. 자기 노트에서 찾은 것은 세지 않는다.
+ * all = the library's blocks. It is called only when a reference is not one of the project's own blocks, and at most once. A caller that asks for several projects passes one list for all of them
+ */
+export function sharedUses(shared: Workbench, wb: Workbench, all: () => readonly PlacedBlock[] = () => readNotes(shared).blocks.flat()): Map<string, { doc: string; note: string }[]> {
+  const mine = readNotes(wb), refs = mine.bodies.flatMap((at, i) => [...mine.blocks[i]!.flatMap((b) => b.refs), ...blockEmbeds(at.body).map((e) => e.ref)].map((ref) => ({ ref, at })))
   const out = new Map<string, { doc: string; note: string }[]>()
   if (!refs.length) return out
-  const own = bodies.flatMap(blocksOf), all = bodiesOf(shared).flatMap(blocksOf)
+  const own = mine.blocks.flat()
+  let far: readonly PlacedBlock[] | undefined
   for (const { ref, at } of refs) {
-    const b = findBlock(own, ref, at.doc) ? null : findBlock(all, ref, at.doc)
+    const b = findBlock(own, ref, at.doc) ? null : findBlock((far ??= all()), ref, at.doc)
     if (b) out.set(`${b.doc}:${b.n}`, [...(out.get(`${b.doc}:${b.n}`) ?? []), { doc: at.doc, note: at.title }])
   }
   return out
