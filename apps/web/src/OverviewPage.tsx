@@ -15,6 +15,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
 import { recordWrites } from './useRecordActions'
 import { MemoText } from './memo'
+import { ProjectIntroFolded } from './ProjectIntro'
 import { openTodoPlace, todoPlace } from './todoItems'
 import { go } from './router'
 import { chooseRecordFilter, focusTodo, todoKey } from './workRecords'
@@ -95,7 +96,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
 
   const blocked = notes.filter((b) => statusOf(b.status) === 'blocked')
   const reviews = project?.reviews.filter((r) => awaitsUserReview(r.status)) ?? []
-  // 에이전트 고침 (10/8): 검토할 노트와 확인된 노트 고치기 요청. 작업 패널에 한 줄씩, 누르면 고침 검토 화면
+  // 에이전트 고침 (10/8): 검토할 노트와 확인된 노트 고치기 요청. 「확인 항목」 위젯에 한 줄씩, 누르면 고침 검토 화면
   const editList = useAgentEdits(rid).data
   const edits = editList ? [
     ...editList.attempts.map((a) => ({ key: a.key, title: a.title, sub: a.summary ? t(`수정 요청 · ${a.summary}`, `Edit request: ${a.summary}`) : t('수정 요청 · 그 대화에서 허락하면 고칩니다', 'Edit request: the agent edits once you agree in that conversation'), attempt: true })),
@@ -181,8 +182,9 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
           <h1 className="h-title to-info" data-ui="연구 제목" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>{research.title}</h1>
           {listed && <div className="ov-actions" data-ui="프로젝트 머리 행동"><IconButton className="ov-edit" data-ui="프로젝트 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton></div>}
         </div>
-        <div className="landing-desc to-info" data-ui="연구 목표" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>
-          {research.question ? <p>{research.question}</p> : <p className="muted">{t('설명이 없습니다 · 연필로 추가', 'No description · add one with the pencil')}</p>}
+        {/* 설명에는 노트 링크가 있어 프로젝트 정보로는 제목으로만 간다 (12/23) */}
+        <div className="landing-desc" data-ui="연구 목표">
+          {research.question ? <ProjectIntroFolded rid={rid} text={research.question} /> :<p className="muted">{t('설명이 없습니다 · 연필로 추가', 'No description · add one with the pencil')}</p>}
         </div>
         {listed && (
           <dl className="ov-profile" data-ui="프로젝트 성격과 분야">

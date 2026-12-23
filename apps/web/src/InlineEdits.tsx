@@ -6,7 +6,9 @@ import { useConceptRender } from './conceptRender'
 import { onlySpacing, paintDiff } from './diffPaint'
 import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
 import { claimLinks, LIBRARY_RID } from '@rw/core'
+import { isInfo } from '@rw/core/contract/conceptInfo'
 import { ClaimSources } from './ClaimSources'
+import { InfoEdit, InfoText } from './ConceptInfoDiff'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
 import { useAgentEdits } from './projectQueries'
 import { qk } from './queries'
@@ -110,10 +112,12 @@ function Text({ text, render }: { text: string; render?: RenderOptions }) {
 function InlineHunk({ rid, h, busy, render, onAct }: { rid: string; h: EditHunk; busy: boolean; render?: RenderOptions; onAct(h: EditHunk, a: EditAction, text?: string): Promise<boolean> }) {
   const [editing, setEditing] = useState<string | null>(null)
   const [epoch, setEpoch] = useState(0)
+  /** 문단이 아니라 개념노트의 정보(머리말 네 칸)가 바뀐 곳 (12/23) */
+  const info = isInfo(h.current)
   const baseRef = useRef<HTMLDivElement>(null)
   const curRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (baseRef.current && curRef.current && h.base && h.current) paintDiff(baseRef.current, curRef.current)
+    if (baseRef.current && curRef.current && h.base && h.current && !info) paintDiff(baseRef.current, curRef.current)
   }, [h.base, h.current, render, editing === null, epoch]) // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => { setEditing(null); setEpoch((n) => n + 1) }
   const sources = rid === LIBRARY_RID ? [] : claimLinks(h.current)
@@ -130,17 +134,18 @@ function InlineHunk({ rid, h, busy, render, onAct }: { rid: string; h: EditHunk;
       </div>
       {sources.length > 0 && <p className="ie-source muted" data-ui="출처 줄">{t('출처 링크', 'Source link')}: <ClaimSources rid={rid} refs={sources} /></p>}
       <div className="ie-base" ref={baseRef} key={`b${epoch}`}>
-        {h.base ? <Text text={h.base} render={render} /> : <p className="ae-none">{t('새 문단', 'New paragraph')}</p>}
+        {info ? <InfoText text={h.base} other={h.current} side="del" /> : h.base ? <Text text={h.base} render={render} /> : <p className="ae-none">{t('새 문단', 'New paragraph')}</p>}
       </div>
       <div className="ie-cur">
         {editing !== null ? <>
-          <textarea className="ae-edit" aria-label={t('고칠 글', 'Text to edit')} value={editing} rows={Math.min(12, Math.max(3, editing.split('\n').length + 1))} onChange={(e) => setEditing(e.target.value)} autoFocus />
+          {info ? <InfoEdit value={h.current} onChange={setEditing} />
+            : <textarea className="ae-edit" aria-label={t('고칠 글', 'Text to edit')} value={editing} rows={Math.min(12, Math.max(3, editing.split('\n').length + 1))} onChange={(e) => setEditing(e.target.value)} autoFocus />}
           <div className="ie-edit-acts">
             <Button sm disabled={busy} onClick={close}>{t('취소', 'Cancel')}</Button>
             <Button sm primary disabled={busy} onClick={() => void onAct(h, 'edit', editing).then((ok) => { if (ok) close() })}>{t('저장', 'Save')}</Button>
           </div>
         </> : <div ref={curRef} key={`c${epoch}`}>
-          {h.current ? <Text text={h.current} render={render} /> : <p className="ae-none">{t('지운 문단', 'Removed paragraph')}</p>}
+          {info ? <InfoText text={h.current} other={h.base} side="add" /> : h.current ? <Text text={h.current} render={render} /> : <p className="ae-none">{t('지운 문단', 'Removed paragraph')}</p>}
           {onlySpacing(h.base, h.current) && <p className="ae-none">{t('띄어쓰기 · 줄바꿈만 바뀜', 'Only spacing or line breaks changed')}</p>}
         </div>}
       </div>

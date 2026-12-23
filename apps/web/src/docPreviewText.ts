@@ -45,7 +45,10 @@ export function docPreviewText(src: string, opts: { format?: PreviewFormat; titl
   return `${cut.trimEnd()}…`
 }
 
-/** 수식 하나를 한 줄 `$…$`로 (줄바꿈은 빈칸으로) */
+/** 마크다운 글을 표시 없는 한 줄로 (홈의 프로젝트 설명, 12/23). 수식은 `$…$`로 남는다 */
+export const oneLineText = (src: string): string => docPreviewText(src, { format: 'md' }).replace(/\s*\n\s*/g, ' ')
+
+/** 수식 하나를 한 줄`$…$`로 (줄바꿈은 빈칸으로) */
 const inline = (tex: string) => `$${tex.trim().replace(/\s*\n\s*/g, ' ')}$`
 /** 따로 선 수식도 한 줄 `$…$` (원문에서 제 줄에 있으면 그대로 제 줄) */
 const display = inline

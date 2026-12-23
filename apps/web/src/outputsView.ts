@@ -1,9 +1,10 @@
 // 작업물 화면의 순수 계산과 화면끼리 나누는 작은 상태 (12/2 「작업물 · Outputs」, docs/repo-format.md §17)
 import { useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { deleteLock } from '@rw/core'
 import { outputsApi, type OutputGroup, type OutputRow, type OutputState } from './api'
 import { qk } from './queries'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { go } from './router'
 
 /** 프로젝트의 작업물 (화면 캐시: 사이드바 줄 · 작업물 화면 · 정보 칸이 함께 쓴다) */
@@ -112,6 +113,12 @@ export const STATE_TIP: Record<OutputState, () => string> = {
   archived: () => t('보관함: 목록 아래 접힌 부분에', 'Archived: in the folded section at the bottom'),
 }
 
+/** 새 판 알림 (명세 114): 사용자가 아직 보지 않은 새 판으로 함께 바뀐 노트의 수. 없으면 null */
+export function changedNotes(o: Pick<OutputRow, 'uses'>): string | null {
+  const n = o.uses.filter((u) => u.changed).length
+  return n ? t(`노트 ${n}개도 바뀜`, `${plural(n, 'note')} changed too`) : null
+}
+
 /** 바이트 → 6KB · 1.1MB · 1.3GB */
 export function bytes(n: number): string {
   if (n < 1024) return `${n}B`
@@ -179,8 +186,8 @@ export function stateCounts(list: readonly OutputRow[]): Record<OutputState, num
   return n
 }
 
-/** 고른 것 가운데 삭제할 수 있는 것 (근거로 쓰이면 뺀다) */
+/** 고른 것 가운데 삭제할 수 있는 것 (근거로 쓰이거나 닫지 않은 작업이 가리키면 뺀다) */
 export function deletable(list: readonly OutputRow[], ids: ReadonlySet<string>): { ok: OutputRow[]; used: OutputRow[] } {
   const chosen = list.filter((o) => ids.has(o.id))
-  return { ok: chosen.filter((o) => !o.uses.length), used: chosen.filter((o) => o.uses.length > 0) }
+  return { ok: chosen.filter((o) => !deleteLock(o.uses)), used: chosen.filter((o) => deleteLock(o.uses)) }
 }

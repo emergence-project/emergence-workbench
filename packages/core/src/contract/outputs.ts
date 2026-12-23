@@ -31,16 +31,20 @@ export const OutputVersion = z.object({
   kept: z.boolean(),
 }).strict()
 
-/** 근거로 쓰는 곳 하나: 노트(본문에 경로) · 흐름의 시도(files) · 라이브러리 그림(figures.yaml from) */
+/** 가리키는 곳 하나: 노트(본문에 경로) · 흐름의 시도(files) · 라이브러리 그림(figures.yaml from) · 작업(outputs · 실행 기록의 out). 작업은 근거로 세지 않는다 (output-uses.ts) */
 export const OutputUse = z.object({
-  kind: z.enum(['note', 'concept', 'attempt', 'figure']),
+  kind: z.enum(['note', 'concept', 'attempt', 'figure', 'task']),
   label: z.string(),
-  /** 노트: 본문 파일 · 개념노트: 개념 id · 시도: <흐름>/<글자> · 그림: 그림 id */
+  /** 노트: 본문 파일 · 개념노트: 개념 id · 시도: <흐름>/<글자> · 그림: 그림 id · 작업: 작업 id */
   ref: z.string(),
+  /** 작업만: 그 작업이 어디까지 왔나 */
+  task: z.enum(['open', 'done', 'closed']).optional(),
   /** 노트가 이 작업물과 다른 프로젝트에 있을 때 그 프로젝트 (공용 그림을 거친 쓰임만) */
   rid: z.string().optional(),
   /** 이 작업물을 가져온 공용 그림을 ![[이름]]으로 넣은 노트 · 개념노트: 그 공용 그림 (명세 51 B) */
   via: z.object({ id: z.string(), name: z.string() }).strict().optional(),
+  /** 노트만: 사용자가 아직 보지 않은 새 판이 오기 전부터 쓰던 노트라, 그 판으로 함께 바뀌었다 (명세 114) */
+  changed: z.literal(true).optional(),
 }).strict()
 
 export const OutputRow = z.object({

@@ -6,10 +6,10 @@ import { filePicture, useOpenFromChat } from './chatOpen'
 import { go } from './router'
 import { monthDay } from './format'
 import { t } from './i18n'
-import { LinkMark, linkChipClass } from './linkMark'
+import { fileChipClass, fileLabel, FileMark, splitLine } from './fileIcons'
 
 /**
- * 기록 글 속 저장소 경로(`docs/x.md`)를 링크로 (10/19 피드백 09:53, 시안 안 1). 링크는 코드 글씨가 아니라 파일 기호 + 밑줄 글 (12/2 피드백 19:13).
+ * 기록 글 속 저장소 경로(`docs/x.md`)를 링크로 (10/19 피드백 09:53, 시안 안 1). 링크는 코드 글씨가 아니라 종류 기호 + 파일 이름의 흰 칩, 전체 경로는 툴팁에 (12/23 시안 note-links-8).
  * `…`로 감싼 글 중 슬래시와 확장자가 있는 것만 경로로 본다. 서버가 찾아 본 뒤에야 링크가 된다:
  * 있으면 그대로, 옮겼으면 "옮김", 지웠으면 "지움"을 옆에 적고, 못 찾으면 글 그대로(툴팁 "저장소에 없는 파일").
  */
@@ -19,6 +19,21 @@ export const RepoPathContext = createContext<{ rid: string; from?: RecordRef } |
 
 export const looksLikeRepoPath = (s: string): boolean =>
   !/\s/.test(s) && !/^[a-z]+:\/\//i.test(s) && !s.startsWith('/') && /^[^/]+(\/[^/]+)+$/.test(s.replace(/^\.\//, '')) && /\.[A-Za-z0-9]{1,8}$/.test(s)
+
+const isPath = (s: string) => looksLikeRepoPath(s.replace(/^\//, ''))
+/** 한 글에 적힌 경로들: 이름이 같은 파일을 위 폴더로 가를 때 본다 (fileIcons.tsx fileLabel) */
+export function textPaths(text: string): string[] {
+  const found = text.split(/[\s`"'()<>[\]{}|*,;]+/).map((s) => /^.*\.[A-Za-z0-9]{1,8}(?![A-Za-z0-9])/.exec(s)?.[0] ?? '')
+  return [...new Set(found.filter(isPath))]
+}
+export const TextPathsContext = createContext<readonly string[]>([])
+
+/** 파일 칩의 글: text가 경로면 파일 이름만(줄 번호는 남긴다), 사람이 붙인 이름이면 그대로(children이 있으면 그것) */
+export function FileLabel({ text, children }: { text: string; children?: ReactNode }) {
+  const all = useContext(TextPathsContext)
+  const { path, line } = splitLine(text)
+  return <>{isPath(path) ? `${fileLabel(path, all)}${line}` : children ?? text}</>
+}
 
 /** 기록 글에서 `…`로 감싼 그 경로만 새 경로로 바꾼다 (`old-notes/a.md`처럼 그 경로를 품은 다른 경로는 그대로). 없으면 null */
 export function replaceRecordPath(body: string, from: string, to: string): string | null {
@@ -64,14 +79,19 @@ export function repoImageUrl(rid: string, file: string, src: string): string | u
   return path && api.research(rid).repoFileRawUrl(path)
 }
 
-/** label: [이름](경로) 링크의 이름 (없으면 경로를 코드로). 경로가 아니거나 찾지 못하면 이름만 */
-export function CodeText({ text, label }: { text: string; label?: ReactNode }) {
-  const ctx = useContext(RepoPathContext)
-  if (!ctx || !looksLikeRepoPath(text)) return label ? <>{label}</> : <code className="memo-code">{text}</code>
-  return <RepoPathLink rid={ctx.rid} path={text} from={ctx.from} label={label} />
+/** [이름](경로) 링크의 주소 → 저장소 경로: 빈칸 · 괄호는 %20처럼 적혀 있다 (noteLink.ts). 잘못 적힌 %는 그대로 */
+export function linkedPath(to: string): string {
+  try { return decodeURIComponent(to) } catch { return to }
 }
 
-function RepoPathLink({ rid, path, from, label }: { rid: string; path: string; from?: RecordRef; label?: ReactNode }) {
+/** label · name: [이름](경로) 링크의 이름과 그 글 (없으면 경로를 코드로). 경로가 아니거나 찾지 못하면 이름만 */
+export function CodeText({ text, label, name }: { text: string; label?: ReactNode; name?: string }) {
+  const ctx = useContext(RepoPathContext)
+  if (!ctx || !looksLikeRepoPath(text)) return label ? <>{label}</> : <code className="memo-code">{text}</code>
+  return <RepoPathLink rid={ctx.rid} path={label ? linkedPath(text) : text} from={ctx.from} label={label} name={name} />
+}
+
+function RepoPathLink({ rid, path, from, label, name = '' }: { rid: string; path: string; from?: RecordRef; label?: ReactNode; name?: string }) {
   const { data } = useRepoFile(rid, path)
   const open = useOpenFromChat()
   if (!data || data.status === 'missing') return label ? <span title={data ? t('저장소에 없는 파일', 'File not in the repository') : path}>{label}</span> : <code className="memo-code" title={data ? t('저장소에 없는 파일', 'File not in the repository') : undefined}>{path}</code>
@@ -87,11 +107,11 @@ function RepoPathLink({ rid, path, from, label }: { rid: string; path: string; f
     go({ page: 'file', rid, path: data.asked })
   }
   return <>
-    <button type="button" className={`memo-path ${linkChipClass('file')}`} title={tip} {...(open && { 'data-pic': at, 'data-pic-rid': rid, 'data-pic-gone': gone })} onClick={(e) => {
+    <button type="button" className={`memo-path ${fileChipClass(path)}`} title={`${path} · ${tip}`} {...(open && { 'data-pic': at, 'data-pic-rid': rid, 'data-pic-gone': gone })} onClick={(e) => {
       e.stopPropagation()
       if (open) open(filePicture(rid, at, gone), e.currentTarget)
       else toTab()
-    }}><LinkMark kind="file" />{label ?? path}</button>
+    }}><FileMark path={path} /><FileLabel text={label ? name : path}>{label}</FileLabel></button>
     {note && <span className="memo-path-note">{note}</span>}
   </>
 }

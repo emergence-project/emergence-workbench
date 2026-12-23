@@ -32,7 +32,7 @@ export function LinkMark({ kind }: { kind: LinkMarkKind }) {
 }
 
 /** 기호의 svg를 글로 (기호는 svg · path처럼 겹친 태그뿐이다) */
-const svgHtml = (n: ReactNode): string => Array.isArray(n) ? n.map(svgHtml).join('')
-  : isValidElement<{ children?: ReactNode }>(n) ? `<${String(n.type)}${Object.entries(n.props).filter(([k]) => k !== 'children').map(([k, v]) => ` ${k}="${String(v)}"`).join('')}>${svgHtml(n.props.children)}</${String(n.type)}>` : ''
+export const svgHtml = (n: ReactNode): string => Array.isArray(n) ? n.map(svgHtml).join('')
+  : isValidElement<{ children?: ReactNode }>(n) ? `<${String(n.type)}${Object.entries(n.props).filter(([k]) => k !== 'children').map(([k, v]) => ` ${k === 'strokeWidth' ? 'stroke-width' : k}="${String(v)}"`).join('')}>${svgHtml(n.props.children)}</${String(n.type)}>` : ''
 /** 같은 기호를 HTML 글로 그리는 곳(노트 본문)에 */
 export const linkMarkHtml = (kind: LinkMarkKind): string => `<span class="ico link-mark" aria-hidden="true">${svgHtml(MARK[kind])}</span>\u2060`

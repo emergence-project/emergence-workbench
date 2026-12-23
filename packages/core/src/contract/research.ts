@@ -367,6 +367,8 @@ export const RepoFile = z.object({
   kind: z.enum(['markdown', 'text', 'pdf', 'image', 'html', 'other']),
   text: z.string().optional(), truncated: z.boolean().optional(),
 }).strict()
+/** 노트에 적힌 커밋 번호 가운데 GitHub에서 열리는 것: 적힌 번호 그대로와 저장소의 웹 주소 (없으면 null) */
+export const RepoCommits = z.object({ web: z.string().nullable(), shas: z.array(z.string()) }).strict()
 /** 프로젝트 정보 › 파일 (10/21): 저장소 파일 목록 · 커밋 안 한 변경 · git으로 읽었는지(아니면 폴더를 훑음) · 너무 많아 자른 것 */
 export const RepoTree = z.object({
   files: z.array(z.object({ path: z.string(), size: z.number() }).strict()),
@@ -475,6 +477,7 @@ export type MaterialFile = z.infer<typeof MaterialFile>
 export type MaterialList = z.infer<typeof MaterialList>
 export type MaterialUploaded = z.infer<typeof MaterialUploaded>
 export type RepoFile = z.infer<typeof RepoFile>
+export type RepoCommits = z.infer<typeof RepoCommits>
 export type RepoTree = z.infer<typeof RepoTree>
 export type RepoFileOpen = z.infer<typeof RepoFileOpen>
 export type TopicList = z.infer<typeof TopicList>

@@ -6,7 +6,7 @@ import * as C from '@rw/core/contract/research'
 import { appChatRoots, appChatTree, findAppChatFile, isAppChatFiles } from '../appChatFiles.js'
 import { parseBody, replies } from '../contract.js'
 import { contentTypeOf, openWithSystem } from '../materials.js'
-import { findRepoFile, listRepoTree, readRepoText, repoFileKind, repoRelative } from '../repoFiles.js'
+import { findRepoCommits, findRepoFile, listRepoTree, readRepoText, repoFileKind, repoRelative } from '../repoFiles.js'
 import { OUTPUT_FRAME_CSP, outputFrame } from '../outputFrame.js'
 import { assertRealInside, WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
@@ -32,6 +32,9 @@ export function registerFiles(app: FastifyInstance, ctx: RouteContext): void {
     const body = await readRepoText(root, found)
     return body ? { ...found, ...body } : found
   })
+  /** 노트에 적힌 커밋 번호(sha=a,b) 가운데 GitHub에서 열리는 것 */
+  app.get<{ Params: { rid: string }; Querystring: { sha?: string } }>('/api/researches/:rid/commits', replies(C.RepoCommits), async (req): Promise<C.RepoCommits> =>
+    findRepoCommits(ctx.repoPath(req.params.rid), (req.query.sha ?? '').split(',')))
   /** 지금 있는 파일의 원본 (PDF · 그림을 탭에 그릴 때). ?view=frame: 웹 쪽을 작업물 탭과 같은 가둔 틀로 (outputFrame.ts) */
   app.get<{ Params: { rid: string }; Querystring: { path?: string; view?: string } }>('/api/researches/:rid/file/raw', async (req, reply) => {
     const { rid } = req.params

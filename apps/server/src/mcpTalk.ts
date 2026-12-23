@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { KidOpened, RequestClosed, TALK_TURNS, TALK_WAIT_MIN, Talked } from '@rw/core/contract/agentTalk'
 import { ALARM_MAX_MIN, ALARM_MIN_MIN, AlarmSet } from '@rw/core/contract/agentAlarm'
+import { ConfirmAsked } from '@rw/core/contract/agentConfirm'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -51,7 +52,30 @@ export function registerWakeTool(server: McpServer, post: (url: string, payload:
   })
 }
 
+/** 확정을 묻는 카드 (명세 95, agentConfirmCard.ts): 프로젝트의 주 대화와 하위 대화. 카드만 연다 */
+function registerConfirmTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  server.registerTool('confirm_ask', {
+    title: 'Ask to confirm a branch',
+    description: 'Ask the user to confirm one finished branch of this project\'s repository. It only opens a card in this conversation; nothing is pushed until the user answers. The user picks: confirm (the app pushes the branch, opens the pull request and merges it with a merge commit once the checks are green), pull request only, no, or a note to you. The repository is this project\'s and the target is its default branch on GitHub. Commit everything first: a commit made after the card opens stops it. Title and items become the pull request text, so write them for a reader of the repository and put no private content in them. Do not wait or poll: end your turn, the app wakes this conversation with the result. Calling it again for the same branch replaces the unanswered card.',
+    inputSchema: {
+      branch: z.string().max(200).describe('Local branch that holds the commits; not the default branch'),
+      title: z.string().max(200).describe('Pull request title, one line'),
+      items: z.array(z.object({
+        text: z.string().max(500).describe('One sentence: what changes'),
+        commits: z.array(z.string()).min(1).max(50).describe('Hashes of the commits that make this change (7 to 40 characters)'),
+      })).min(1).max(30).describe('What the branch changes. Cover every commit: the card shows commits without a description separately'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/confirm`, a)
+    if (!r.ok) return r.error
+    const b = ConfirmAsked.parse(r.body)
+    return text(`Card opened${b.replaced ? ', replacing the earlier one for this branch' : ''}: ${b.branch} → ${b.base} in ${b.repo}${b.public ? ' (public: the user must type a sentence)' : ''}. Nothing is pushed yet.${b.loose ? ` ${b.loose} commits have no description; the card shows them as such.` : ''} Tell the user in one line and end your turn.`)
+  })
+}
+
 export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean): void {
+  registerConfirmTool(server, post, chat)
   const base = `/api/agent-chats/${encodeURIComponent(chat)}`
   const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
   server.registerTool('chat_message', {

@@ -6,11 +6,12 @@ import { CodeBlock } from './CodeBlock'
 import { ListArea } from './parts/ListArea'
 import { SendBox } from './parts/SendArea'
 import { t } from './i18n'
-import { looksLikeRepoPath } from './repoPaths'
+import { looksLikeRepoPath, textPaths, TextPathsContext } from './repoPaths'
 import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, MdLink, WebLink } from './AppLinkText'
 import { draftMap } from './unsent'
 import { TextButton } from './parts/Button'
+import { TitleText } from './parts/cardParts'
 export { AppLinkProvider } from './AppLinkText'
 
 /** 글 속 주소(https://…)는 새 창으로 여는 링크로(대화의 논문 주소는 앱의 논문 화면으로), 나머지는 그대로 (앱 안 링크 포함). 메모 본문 밖의 한 줄 글도 이것을 쓴다 */
@@ -27,7 +28,7 @@ function InlineText({ parts }: { parts: Inline[] }) {
       case 'bold': return <strong key={i}>{p.text}</strong>
       case 'code': return <AppLinkCode key={i} text={p.text} />
       // 앱 안 링크 · 저장소 경로 링크의 이름은 코드 글씨로 그리지 않는다 (기호 + 밑줄 글로 코드와 가름, 12/2 피드백 19:13)
-      case 'link': { const name = p.text.replace(/`/g, ''); return <MdLink key={i} to={p.href} name={name}>{p.href.startsWith('#/') || looksLikeRepoPath(p.href) ? name : <InlineText parts={parseInline(p.text)} />}</MdLink> }
+      case 'link': { const name = p.text.replace(/`/g, ''); return <MdLink key={i} to={p.href} name={name}>{p.href.startsWith('#/') || looksLikeRepoPath(p.href) ? <TitleText text={name} /> :<InlineText parts={parseInline(p.text)} />}</MdLink> }
       default: return <span key={i}><LinkText text={p.text} /></span>
     }
   })}</>
@@ -65,7 +66,8 @@ function MemoBlockView({ b }: { b: MemoBlock }) {
 /** 메모 본문: 제목(#)·목록(-, *, 1.)·굵게·코드·코드 블록·수식·표·인용(>)·링크를 그린다 */
 export function MemoText({ text }: { text: string }) {
   const blocks = useMemo(() => parseMemo(text), [text])
-  return <div className="memo-text">{blocks.map((b, i) => <MemoBlockView key={i} b={b} />)}</div>
+  const paths = useMemo(() => textPaths(text), [text])
+  return <TextPathsContext.Provider value={paths}><div className="memo-text">{blocks.map((b, i) => <MemoBlockView key={i} b={b} />)}</div></TextPathsContext.Provider>
 }
 
 /** 메모 입력칸. 빠른 메모 창과 메모 탭이 함께 쓴다 */

@@ -90,6 +90,9 @@ export const WriteBody = z.object({
   target: z.unknown(),
   baseHash: z.string(),
   edits: z.array(z.object({ old: z.string(), new: z.string(), reason: z.string().optional() })),
+  /** 개념노트의 정보 (12/23): 보낸 칸만 그 목록으로 바꾼다. infoReason은 「정보」 변경사항 아래의 이유 한 줄 */
+  info: z.object({ subjects: z.array(z.string()), aliases: z.array(z.string()), related: z.array(z.string()), sources: z.array(z.string()) }).partial().strict().optional(),
+  infoReason: z.string().optional(),
   approved: z.boolean().optional(),
   agent: z.string().optional(),
   summary: z.string().optional(),

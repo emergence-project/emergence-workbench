@@ -14,7 +14,8 @@ export type Ask = Extract<ChatItem, { kind: 'ask' }>
  */
 export const waitingCard = (c: Stored): Ask | undefined => waitCard(c)
 
-/** 그 허락이 크리티컬하면 그 까닭 (critical.ts criticalCard: 판정도 같은 함수로 본다). 무거운 카드(12/9)도 사용자만 답한다 */
+/** 그 허락이 크리티컬하면 그 까닭 (critical.ts criticalCard: 판정도 같은 함수로 본다). 무거운 카드(12/9)도 사용자만 답한다.
+ * 읽지 못한 곳이 있는 외부 카드는 「읽지 못한 명령」의 꼴로 만들어져(critical.ts unreadShape) criticalCard가 거른다 (12/23) */
 export const criticalOf = (a: Ask, kid: Pick<Stored, 'rid'>): CriticalWhy | undefined => criticalCard(a, kid.rid) ?? (a.heavy ? HEAVY_WHY : undefined)
 
 /** 하위 대화 한 줄 */

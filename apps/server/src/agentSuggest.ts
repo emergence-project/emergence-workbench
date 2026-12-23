@@ -13,6 +13,8 @@ import { git } from './git.js'
 import { locate } from './pathsync.js'
 import path from 'node:path'
 import { splitNoteFixes } from '@rw/core'
+import { isInfo } from '@rw/core/contract/conceptInfo'
+import { takeInfo } from './agentEditsInfo.js'
 
 /** 제안 하나: 사람이 쓴 문단(before)을 에이전트가 바꾸려는 글(after). after가 ''면 지우자는 제안 */
 export interface Suggestion {
@@ -110,6 +112,7 @@ export function holdHumanEdits(text: string, next: string, mine: Set<string>): {
 
 /** 제안을 받는다: 지금 글에서 before를 꼭 한 곳 찾아 after로 바꾼 글. 못 찾으면(그사이 고침) null */
 export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after'>): string | null {
+  if (isInfo(s.before)) return takeInfo(text, s)
   const at = text.indexOf(s.before)
   if (at < 0 || text.indexOf(s.before, at + 1) >= 0) return null
   if (s.after) return text.slice(0, at) + s.after + text.slice(at + s.before.length)
