@@ -488,11 +488,13 @@ export function readings(cmd: string, depth: number): Readings {
     quotes: (zsh = false) => {
       const apart = base.map(apartBodies)
       const q = quoteReadings(apart.map((x) => x.cmd), zsh ? ZSH_WAYS : ALL_WAYS, depth)
+      const same = !q.tails.length && !q.unread && q.texts.every((x) => base.includes(x))
+      // (달라진 것이 없으면 같은 글을 두 번 판정하지 않는다)
+      if (same) return { texts: [], inner: q.inner, bodies: [...new Set(apart.flatMap((x) => x.bodies))], unread: false, same }
       const again = readTexts(q.texts, depth)
       return {
         texts: [...new Set([...q.texts, ...again.zsh, ...(zsh ? [] : [...again.bash, ...again.ksh]), ...q.tails])],
-        inner: q.inner, bodies: [...new Set(apart.flatMap((x) => x.bodies))], unread: q.unread || again.unread,
-        same: !q.tails.length && !q.unread && q.texts.every((x) => base.includes(x)),
+        inner: q.inner, bodies: [...new Set(apart.flatMap((x) => x.bodies))], unread: q.unread || again.unread, same,
       }
     },
   }
