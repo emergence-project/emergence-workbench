@@ -26,11 +26,15 @@ const label = (s: string) => s.replace(/\[/g, '(').replace(/\]/g, ')').replace(/
 /** encodeURIComponent가 두는 괄호까지: 마크다운 링크의 주소를 끊지 않게 */
 const address = (s: string) => s.replace(/\(/g, '%28').replace(/\)/g, '%29')
 
-/** 글 속에 넣을 링크. 경로를 링크로 쓸 수 없으면(띄어쓰기 · 괄호 · 맨 위 파일) 코드로 */
+/** A repository path with only the characters a link address cannot hold (blanks, brackets) escaped. repoPaths.tsx linkedPath undoes it */
+export const linkPath = (path: string): string => path.replace(/%/g, '%25').replace(/\s/g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29')
+
+/** The link to put in the text. A path with blanks or brackets is escaped in the address only. A path that cannot open as a link (a top-level file, no folder) goes in as code */
 export function refLink(x: RefItem, rid?: string): string {
   if (x.kind === 'concept') return `[${label(x.title)}](${address(href(rid ? { page: 'concept', rid, id: x.key } : { page: 'library', topic: x.key }))})`
   if (x.kind === 'paper') return `[${label(x.title)}](${address(href({ page: 'shelf', open: x.key }))})`
-  return looksLikeRepoPath(x.key) && !/[()]/.test(x.key) ? `[${label(x.title)}](${x.key})` : `\`${x.key}\``
+  const to = linkPath(x.key)
+  return looksLikeRepoPath(to) ? `[${label(x.title)}](${to})` : `\`${x.key}\``
 }
 
 /** 작업의 참고 자료 한 줄로: 경로 · [[개념노트]] · [@문헌] */

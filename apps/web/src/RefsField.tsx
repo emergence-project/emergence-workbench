@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { conceptsApi, notesApi } from './api'
+import { filePicture, useOpenFromChat, type OpenFromChat } from './chatOpen'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { TextButton } from './parts/Button'
@@ -22,11 +23,15 @@ function useRefName(text: string, rid: string): string {
   return `${refKindName(r.kind)} · ${name}`
 }
 
-/** 그 자료를 연다. 개념노트의 이름은 서버가 찾는다(없는 이름이면 「아직 없는 노트」 화면) */
-function openRef(text: string, rid: string): void {
+/**
+ * 그 자료를 연다. 개념노트의 이름은 서버가 찾는다(없는 이름이면 「아직 없는 노트」 화면).
+ * beside: inside a conversation (the handed-task card), a note or file opens with the conversation beside it, the same way a path in the card's text does (chatOpen.tsx, spec 124)
+ */
+export function openRef(text: string, rid: string, beside?: { open: OpenFromChat; el: HTMLElement }): void {
   const r = readRef(text)
   if (r?.kind === 'concept') void conceptsApi.resolve(r.key).then((n) => go({ page: 'concept', rid, id: n?.id ?? r.key })).catch(() => {})
   else if (r?.kind === 'paper') go({ page: 'shelf', open: r.key })
+  else if (r && beside) beside.open(filePicture(rid, r.key), beside.el)
   else if (r) go({ page: 'file', rid, path: r.key })
 }
 
@@ -43,7 +48,8 @@ function RefChip({ text, rid, on, onOpen, onRemove }: { text: string; rid: strin
 
 /** 누른 칩의 전문과 여는 단추 */
 function RefPeek({ text, rid }: { text: string; rid: string }) {
-  return <div className="rf-peek" data-ui="첨부 펼침"><span className="ac-chip-pop-path">{text}</span>{readRef(text) && <TextButton type="button" onClick={() => openRef(text, rid)}>{t('열기 ›', 'Open ›')}</TextButton>}</div>
+  const open = useOpenFromChat()
+  return <div className="rf-peek" data-ui="첨부 펼침"><span className="ac-chip-pop-path">{text}</span>{readRef(text) && <TextButton type="button" onClick={(e) => openRef(text, rid, open ? { open, el: e.currentTarget } : undefined)}>{t('열기 ›', 'Open ›')}</TextButton>}</div>
 }
 
 /** 읽기만 하는 참고 자료 칩들 */

@@ -45,7 +45,8 @@ const LINK_HREF = /^(#\/\S*|https?:\/\/\S+|[^:\s]+)$/
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = []
-  const re = /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|(``[^\n]+?``|`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[[^\]\n]+\]\([^()\s]+\))/g
+  // A link address may hold one level of matched brackets: old DOIs (10.1016/S0021-9800(69)80083-X) and wiki titles (A_(b)) have them
+  const re = /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|(``[^\n]+?``|`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[[^\]\n]+\]\((?:[^()\s]|\([^()\s]*\))+\))/g
   let last = 0
   for (const m of text.matchAll(re)) {
     if (m.index! > last) out.push({ kind: 'text', text: text.slice(last, m.index) })
