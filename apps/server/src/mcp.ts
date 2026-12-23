@@ -19,7 +19,7 @@ import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
 import { connOf, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
 import { SAFETY, instructionsFor } from './mcpInstructions.js'
-import { hideResearchWrites } from './mcpResearchWrites.js'
+import { hideWrites } from './mcpResearchWrites.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
 import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
@@ -108,7 +108,7 @@ export function claudeAccount(env: NodeJS.ProcessEnv = process.env, home = os.ho
 /** appChat = 앱 고치기 대화 안에서 열 때 그 대화 id (app_submit · app_merge · app_checks · feedback_answer를 더한다) */
 /** central = 중앙 대화 안에서 열 때 (chat_list · chat_open · chat_send · chat_close를 더한다, 11/16) */
 /** chat = 중앙이 아닌 앱 안 대화의 id (central_help를 더한다, 11/19), naming = 그 대화가 아직 첫 줄 제목이다 (chat_title을 더한다, 12/2) */
-export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: Fetch; appChat?: string; central?: boolean; chat?: string; /** 받는 지침을 프롬프트에 받은 대화 (없으면 앱 안 대화면 받았다고 본다) */ guided?: boolean; naming?: boolean; /** 프로젝트의 주 대화 (chat_open을 더한다, 명세 111) */ main?: boolean; outside?: boolean; screen?: boolean; account?: string; plugins?: readonly ServerPlugin[]; groupRoom?: boolean } = {}): McpServer {
+export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: Fetch; appChat?: string; central?: boolean; chat?: string; /** 받는 지침을 프롬프트에 받은 대화 (없으면 앱 안 대화면 받았다고 본다) */ guided?: boolean; naming?: boolean; /** 프로젝트의 주 대화 (chat_open을 더한다, 명세 111) */ main?: boolean; /** 노트 쓰기 도구를 뺀다 (명세 112) */ notesOff?: boolean; outside?: boolean; screen?: boolean; account?: string; plugins?: readonly ServerPlugin[]; groupRoom?: boolean } = {}): McpServer {
   // 설치된 플러그인만 도구와 안내를 낸다. 앱 서버 안의 대화는 이 컴퓨터의 설정을, 따로 뜬 입구(pnpm mcp)는 서버에 물은 것을 쓴다
   const plugins = opts.plugins ?? installedPlugins()
   const target = opts.baseUrl ? { url: opts.baseUrl, key: opts.key } : serverTarget()
@@ -130,7 +130,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     return r.ok ? json(shape(r.body as never)) : r.error
   }
   const server = new McpServer({ name: 'emergence-workbench', version: '0.1.0' }, {
-    instructions: instructionsFor(plugins, !!opts.outside, !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp),
+    instructions: instructionsFor(plugins, !!opts.outside, !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, opts.notesOff),
   })
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from list_projects)')
@@ -494,7 +494,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
   // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다
-  if (opts.appChat || opts.central) hideResearchWrites(server)
+  hideWrites(server, { research: !!(opts.appChat || opts.central), notes: !!opts.notesOff })
 
   return server
 }

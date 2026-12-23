@@ -4,6 +4,12 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 
+/** 노트를 쓰는 도구: 「노트 쓰기 허용」을 켠 프로젝트 대화만 받는다 (명세 112, agentNoteTools.ts) */
+const NOTE_WRITES = ['edit_note', 'new_note', 'edit_concept']
+function hideNoteWrites(server: McpServer): void {
+  for (const x of registeredTools(server)) if (NOTE_WRITES.includes(x.name)) x.disable()
+}
+
 /**
  * 고치는 표시가 붙었지만 연구 파일을 고치지 않는 도구. 여기에 없는 고치는 도구는 모두 연구 쓰기다.
  * 빠뜨리면 그 도구가 읽기 전용 대화에서 막힐 뿐이다 (묻지 않고 고치는 쪽으로는 틀리지 않는다).
@@ -48,6 +54,12 @@ export function registeredTools(server: McpServer): { name: string; kind: ToolKi
 }
 
 /** 연구를 고치지 않는 대화(앱 고치기 · 피드백 · 중앙)의 목록에서 연구 쓰기 도구를 뺀다. 판정(agentPolicy.ts)의 거절은 그대로 남는다 */
-export function hideResearchWrites(server: McpServer): void {
+function hideResearchWrites(server: McpServer): void {
   for (const x of registeredTools(server)) if (x.kind !== 'read' && !NOT_RESEARCH_WRITES.has(x.name)) x.disable()
+}
+
+/** 대화 종류에 맞게 쓰기 도구를 목록에서 뺀다 (mcp.ts) */
+export function hideWrites(server: McpServer, o: { research: boolean; notes: boolean }): void {
+  if (o.research) hideResearchWrites(server)
+  if (o.notes) hideNoteWrites(server)
 }
