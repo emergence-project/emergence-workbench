@@ -2,6 +2,8 @@
 
 차수 5인 꼭짓점 $v$의 이웃을 Kempe 사슬로 다시 칠해 $G-v$의 색칠을 하나의 [[Planar graph]] 색칠 $c'$로 잇는 논증을 Markdown으로 다시 적는다 [@doe2004structure].
 
+바꾸기 코드는 `code/kempe_swap.py`, 옮겨 적는 원고는 `docs/note/chapters/02-five-color.tex`, 그림은 `workbench/notes/kempe-recoloring/parts.svg`이다. 옛 코드 `code/lost/chain_walk.py`는 저장소에 없다.
+
 ## 진행 \label{sec: progress}
 
 $G-v$의 색칠 $c$에서 색 $i$, $j$인 꼭짓점만 남긴 그래프 $G_{ij}$를 성분으로 나누면

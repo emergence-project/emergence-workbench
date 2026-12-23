@@ -4,6 +4,8 @@ import type { HTMLAttributes, ReactNode } from 'react'
 import { initials, projectColor } from './format'
 import { PROJECT_KIND_LABEL } from './projectProfile'
 import type { ResearchListItem } from './api'
+import { oneLineText } from './docPreviewText'
+import { ProjectIntroLine } from './ProjectIntro'
 
 export function ProjectMain({ id, title, path, kind, question, avTip, drag, children }: {
   /** 머리 글자 네모의 색을 정하는 id (아직 없는 프로젝트는 제목) */
@@ -17,7 +19,7 @@ export function ProjectMain({ id, title, path, kind, question, avTip, drag, chil
       <span className="hp-name" data-ui="프로젝트 이름">
         <span className="t-name" title={path?.replace(/^\/Users\/[^/]+/, '~')}>{title}</span>
       </span>
-      <span className="hp-desc" data-ui="한 줄 설명" title={question}><b>{PROJECT_KIND_LABEL[kind]}</b>{question && <> · {question}</>}</span>
+      <span className="hp-desc" data-ui="한 줄 설명" title={question && oneLineText(question)}><b>{PROJECT_KIND_LABEL[kind]}</b>{question && <> · <ProjectIntroLine text={question} /></>}</span>
       {children}
     </span>
   )

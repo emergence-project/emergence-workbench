@@ -123,7 +123,7 @@ function PlacedSuggestions({ list, doc, body }: { list: EditSuggestion[]; doc: R
     const press = (e: MouseEvent) => {
       const hit = e.target instanceof Element ? e.target : null
       const mark = hit?.closest<HTMLElement>('[data-ns-id]')
-      if (!hit || !mark || !el.contains(mark) || hit.closest('a, button, .ob-link, .ob-cite, .ob-output, [data-record-id]')) return
+      if (!hit || !mark || !el.contains(mark) || hit.closest('a, button, .ob-link, .ob-cite, .ob-output, .ob-file, [data-record-id]')) return
       if (window.getSelection()?.isCollapsed === false) return
       openSuggestionReview(mark.dataset.nsId!)
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docPreviewText, guessFormat } from './docPreviewText'
+import { docPreviewText, guessFormat, oneLineText } from './docPreviewText'
 
 describe('docPreviewText (문서 카드 미리보기 글)', () => {
   it('Markdown: 머리말 · 같은 제목 줄 · 표시를 빼고 문단은 줄로 남긴다', () => {
@@ -48,6 +48,11 @@ describe('docPreviewText (문서 카드 미리보기 글)', () => {
     const out = docPreviewText('가'.repeat(1000), { limit: 400 })
     expect(out).toHaveLength(401)
     expect(out.endsWith('…')).toBe(true)
+  })
+
+  it('한 줄 글: 목록 표시와 링크 주소를 빼고 수식은 남긴다', () => {
+    expect(oneLineText('$K$-사슬을 쓴다.\n- 근거: [사슬 노트](a/b/note.md)\n- 다음 단계')).toBe('$K$-사슬을 쓴다. 근거: 사슬 노트 다음 단계')
+    expect(oneLineText('')).toBe('')
   })
 
   it('빈 글은 빈 글', () => {

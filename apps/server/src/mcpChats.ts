@@ -4,7 +4,7 @@ import os from 'node:os'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { TerminalRead } from '@rw/core/contract/terminal'
-import { FEEDBACK_MISSES } from '@rw/core'
+import { FEEDBACK_MISSES, PROJECT_DESCRIPTION_MAX } from '@rw/core'
 import { FEEDBACK_PICKABLE_KINDS, FEEDBACK_VERDICTS } from '@rw/core/contract/feedback'
 import type { Text } from './mcp.js'
 import { mergedNote } from './appVersion.js'
@@ -139,7 +139,7 @@ export function registerChatTools(server: McpServer, o: {
       inputSchema: {
         title: z.string().trim().min(1).max(120).describe('Project title the user sees'),
         parent: z.string().optional().describe('Absolute folder to make it in (~ allowed). Leave out for the usual folder of this computer\'s projects'),
-        goal: z.string().max(300).optional().describe('The project goal in one sentence, in the user\'s language'),
+        goal: z.string().max(PROJECT_DESCRIPTION_MAX).optional().describe('The project goal, in the user\'s language (the project description)'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     }, async (a) => {

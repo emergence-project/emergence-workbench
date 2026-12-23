@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { charCount } from './index.js'
+import { charCount, descriptionCount } from './index.js'
+
+describe('descriptionCount', () => {
+  it('링크는 이름만 세고 주소는 세지 않는다', () => {
+    expect(descriptionCount('근거는 [사슬 노트](workbench/topics/kempe/chain/note.md)')).toBe(4 + 5)
+    expect(descriptionCount('[$V-E+F$](a/b.md)')).toBe(5)
+  })
+  it('링크가 아닌 괄호는 그대로 센다', () => {
+    expect(descriptionCount('[가] (나)')).toBe(7)
+  })
+})
 
 describe('charCount', () => {
   it('글자를 세고 줄바꿈은 세지 않는다', () => {

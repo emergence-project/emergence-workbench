@@ -32,7 +32,7 @@
 .fv-mean { margin-left: auto; padding-left: var(--sp-2); flex: none; color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; }
 /* 종류 기호 (10/29 08:08): 무채색 선 그림, 글자 높이에 맞춘 16px */
 .fv-ic { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.fv-ic .fill { fill: var(--text-3); stroke: none; }
+.fv-ic svg { display: block; width: 100%; height: 100%; }
 .fv-row.on .fv-ic, .fv-row:hover .fv-ic { stroke: var(--text-2); }
 /* 파일 줄의 ⋯: 가리키거나 메뉴가 열린 줄에만. 오른쪽 클릭도 같은 메뉴 */
 .fv-line { position: relative; display: flex; }

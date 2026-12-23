@@ -1,5 +1,11 @@
 title: Sample research — Re-deriving the five-color theorem
-question: Re-derive the argument that every planar graph can be colored with five colors.
+# Project description: a list, math and a note link (12/23)
+question: |-
+  Re-derive the argument that every planar graph can be colored with five colors.
+  - Goal: get a vertex of degree at most 5 from $V-E+F=2$ and extend the coloring by induction.
+  - Scope: simple planar graphs only. The computer proof of the four color theorem is out of scope.
+  - Current stage: comparing the list coloring condition with the original. See [List coloring condition](workbench/topics/kempe/list-coloring/note.md).
+  - Next: write out the case where two Kempe chains meet.
 started: 2026-09-30
 # Picture in the center of the home project card (path relative to the repository)
 image: workbench/figures/project.svg
