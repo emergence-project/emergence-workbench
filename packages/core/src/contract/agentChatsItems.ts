@@ -287,6 +287,8 @@ export const ChatRow = z.object({
   claims: z.array(z.string()),
   /** 기록에서 부른 대화: 마지막 답이 고치는 일이라고 판단함. 기록의 답 아래에 「고치게 하기」를 보인다 (11/21) */
   needsEdit: z.boolean().optional(),
+  /** 「노트 쓰기 허용」을 켬 (명세 112): 프로젝트 대화는 켰을 때만 노트 쓰기 도구를 받는다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  noteTools: z.boolean().optional(),
   /** 이 대화가 고친 파일 (수정 검토로 간다) */
   changed: z.array(z.string()),
   /** 노트 고침에서 더하고 뺀 줄 수 (목록 · 머리의 +n −n) */
