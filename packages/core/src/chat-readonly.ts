@@ -4,7 +4,7 @@
  * 바꿀 수 있는 문법(파일로 돌려보내기 · 히어독 · 백그라운드 · 환경 변수 앞말 · 다른 명령을 돌리는 프로그램)은 막는다.
  * ok = 묻지 않고, sensitive = 비밀이 든 곳(~/.ssh · .env …)을 보니 한 번 묻고, no = 막는다
  */
-import { bare, joinLines, longOpt, segments, substitutions, unmask, words } from './chat-shell.js'
+import { bare, joinLines, longOpt, own, segments, substitutions, unmask, words } from './chat-shell.js'
 import { gitOutside } from './chat-place.js'
 import { printsEnvironment } from './chat-envdump.js'
 
@@ -22,7 +22,7 @@ const LEAD = /^(-g|--global|-r|--recursive|--json|--long|--parseable|-a|--all|--
 const sub = (allowed: Record<string, Rule>, bad: string[] = []): Rule => (args) => {
   let i = 0
   while (i < args.length && LEAD.test(args[i]!)) i++
-  const rule = allowed[args[i] ?? '']
+  const rule = own(allowed, args[i] ?? '')
   return !!rule && !args.some((a) => bad.includes(a) || bad.some((b) => b.startsWith('--') && a.startsWith(`${b}=`))) && rule(args.slice(i + 1))
 }
 /**
@@ -98,7 +98,7 @@ const ghApi: Rule = (a) => {
  * gh 의 하위 명령은 무리 바로 뒤의 낱말이어야 한다 (11/26 둘째 검토): 사이에 옵션을 두면 gh 는 그 옵션이 다음 낱말을 값으로 받는다고 읽어,
  * `gh pr -r view merge` 는 view 가 아니라 merge 를 돌린다 (`gh repo -r view create 이름 --public --push` 는 저장소를 만들어 올린다)
  */
-const ghSub = (allowed: Record<string, Rule>): Rule => (args) => { const rule = allowed[args[0] ?? '']; return !!rule && rule(args.slice(1)) }
+const ghSub = (allowed: Record<string, Rule>): Rule => (args) => { const rule = own(allowed, args[0] ?? ''); return !!rule && rule(args.slice(1)) }
 const LOOK: Rule = ghSub({ view: any, list: any })
 const GH: Record<string, Rule> = {
   pr: ghSub({ view: any, list: any, diff: any, checks: any, status: any }),
@@ -143,7 +143,7 @@ function gitRule(table: Record<string, Rule>): Rule {
       else if (a[i] === '--no-pager') i++
       else return versionOnly(a)
     }
-    const rule = table[a[i] ?? '']
+    const rule = own(table, a[i] ?? '')
     const rest = a.slice(i + 1)
     return !!rule && !rest.some(longOpt('--output', '--ext-diff')) && rule(rest)
   }
@@ -204,7 +204,7 @@ const findRule: Rule = (a) => {
     if (end < 0) return false
     const [prog, ...args] = a.slice(i + 1, end)
     if (!prog || prog === 'find' || (prog.includes('/') && !/^\/(usr\/)?bin\/[^/]+$/.test(prog))) return false
-    const rule = PROGRAMS[prog.split('/').pop()!]
+    const rule = own(PROGRAMS, prog.split('/').pop()!)
     if (!rule || !rule(args)) return false
     // + 는 찾은 파일을 한 번에 여럿 붙인다: 둘째 이름이 쓸 파일인 프로그램(uniq · json.tool)은 ; 로만
     if (a[end] === '+' && /^(uniq|python3?)$/.test(prog.split('/').pop()!)) return false
@@ -510,7 +510,7 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
     // 환경 변수 앞말(PAGER=… git log)이나 변수 · 저장소 안 스크립트(./ls)를 프로그램으로 돌리지 않는다
     if (prog.includes('=') || prog.includes('$')) return 'no'
     if (prog.includes('/') && !/^\/(usr\/)?s?bin\/[^/]+$/.test(prog)) return 'no'
-    const rule = programs[prog.split('/').pop()!]
+    const rule = own(programs, prog.split('/').pop()!)
     if (!rule || !rule(w.slice(1))) return 'no'
     // python -c 코드 뒤의 낱말은 sys.argv일 뿐 옵션이 되지 않는다 (for f in *.json; do python3 -I -c "…" "$f"; done)
     const name = prog.split('/').pop()!, code = /^python3?$/.test(name) ? w.indexOf('-c') : -1
