@@ -48,6 +48,8 @@ export function parsePaperId(raw: string): PaperId | null {
   if (viaDoi) return { arxiv: viaDoi[1]!.replace(/v\d+$/, '') }
   const ax = /(?:arxiv(?:\.org\/(?:abs|pdf)\/|:)\s*)?(\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?\b/i.exec(s)
     ?? /(?:arxiv(?:\.org\/(?:abs|pdf)\/|:)\s*)([a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?/i.exec(s)
+    // 앞말 없는 옛 번호(math/0000001)는 글 전체가 그 번호일 때만 (논문 화면의 주소, 추천 · 찾기 결과)
+    ?? /^([a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?$/i.exec(s)
   if (ax && (!doi || ax.index < doi.index)) return { arxiv: ax[1]! }
   if (doi) return { doi: doi[1]!.replace(/[.,;)]+$/, '') }
   return null

@@ -5,7 +5,7 @@
 import { AGENT_PREF_KINDS, KIND_ROWS, type AgentPrefKind } from '@rw/core'
 import type { AgentSettings, AgentSettingsBody } from '@rw/core/contract/settings'
 import type { ReactNode } from 'react'
-import { AGENT_NAME } from './AgentPick'
+import { agentName } from './AgentPick'
 import { t, HERE } from './i18n'
 import { href } from './router'
 import { SetRow, Switch } from './parts/SetRow'
@@ -17,7 +17,7 @@ type Theirs = NonNullable<NonNullable<AgentSettings['place']>['theirs']>
 export function differences(s: Pick<AgentSettings, 'per' | 'review' | 'kinds'>, theirs: Theirs): string[] {
   const same = (k: AgentPrefKind) => JSON.stringify(s.per[k]) === JSON.stringify(theirs.per[k])
   const kinds = !!theirs.kinds && JSON.stringify(s.kinds) !== JSON.stringify(theirs.kinds)
-  return [...(s.review !== theirs.review ? [t('자동 검토', 'Automatic review')] : []), ...AGENT_PREF_KINDS.filter((k) => theirs.per[k] && !same(k)).map((k) => AGENT_NAME[k]), ...(kinds ? [t('대화 종류별 설정', 'Settings per conversation kind')] : [])]
+  return [...(s.review !== theirs.review ? [t('자동 검토', 'Automatic review')] : []), ...AGENT_PREF_KINDS.filter((k) => theirs.per[k] && !same(k)).map((k) => agentName(k)), ...(kinds ? [t('대화 종류별 설정', 'Settings per conversation kind')] : [])]
 }
 
 /** 「이 맥 값을 서버에」: 서버가 이 맥 값으로 모두 바뀌게 칸마다 보낸다 (자동 허용이 없으면 null = 권한 이름의 기본값) */

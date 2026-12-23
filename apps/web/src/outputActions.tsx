@@ -31,6 +31,13 @@ export function useOutputActions(rid: string) {
   return {
     reload,
     check: (list: OutputRow[]) => setState(list.filter((o) => o.state === 'waiting'), 'checked'),
+    /** 받은편지함 대화 묶음의 「모두 확인함」: 알림의 되돌리기로 바꾼 것만 다시 기다림으로 */
+    checkAll: async (list: OutputRow[]) => {
+      const done: OutputRow[] = []
+      try { for (const o of list.filter((x) => x.state === 'waiting')) done.push((await api.patch(o.id, o.hash, { state: 'checked' })).output) } catch (e) { fail(e) }
+      await reload()
+      if (done.length) flash(t(`작업물 ${done.length}개를 확인함으로 바꿨습니다`, `Marked ${plural(done.length, 'output')} checked`), { label: t('되돌리기', 'Undo'), run: () => void setState(done, 'waiting') })
+    },
     archive: (list: OutputRow[]) => setState(list.filter((o) => o.state !== 'archived' && !o.uses.length), 'archived'),
     unarchive: (list: OutputRow[]) => setState(list.filter((o) => o.state === 'archived'), 'checked'),
     reveal: (o: OutputRow) => api.reveal(o.id).catch(fail),
@@ -50,6 +57,9 @@ export function OutputCheck({ rid, o }: { rid: string; o: OutputRow | undefined 
   if (o?.state !== 'waiting') return null
   return <IconButton type="button" data-ui="작업물 확인함" data-tip={t('확인함으로 표시: 기다림에서 뺍니다', 'Mark checked: takes it out of Waiting')} aria-label={t('확인함으로 표시', 'Mark checked')} onClick={() => void a.check([o])}>{Icon.check}</IconButton>
 }
+
+/** 이 컴퓨터에서 그 형식에 연결된 앱(VSCode 등)으로 여는 단추. 앱 안에서 고치는 「수정」과 이름을 나눈다 (12/23 피드백) */
+export const openElsewhereLabel = () => t('다른 앱으로 열기', 'Open in another app')
 
 /** 카드 ⋯ 메뉴 (정보 칸의 단추와 같은 일). openTab: 맨 앞에 「탭으로 열기」 (탭 자신의 메뉴에는 없다) */
 export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, openTab?: () => void): MoreItem[] {
@@ -76,7 +86,7 @@ function menuItems(o: OutputRow, a: ReturnType<typeof useOutputActions>): MoreIt
       ? { label: t('보관에서 꺼내기', 'Unarchive'), ui: '작업물 꺼내기', onClick: () => void a.unarchive([o]) }
       : { label: t('보관', 'Archive'), ui: '작업물 보관', disabled: o.uses.length > 0, desc: o.uses.length ? t('근거로 쓰이는 동안은 보관하지 않습니다', 'Not while it is used as evidence') : undefined, onClick: () => void a.archive([o]) },
     { label: t('폴더에서 보기', 'Show in folder'), ui: '작업물 폴더에서 보기', divider: true, onClick: () => void a.reveal(o) },
-    { label: t('기본 앱으로 열기', 'Open in the default app'), ui: '작업물 열기', disabled: !!o.missing, onClick: () => void a.open(o) },
+    { label: openElsewhereLabel(), ui: '작업물 열기', disabled: !!o.missing, onClick: () => void a.open(o) },
     { label: t('삭제', 'Delete'), ui: '작업물 삭제', danger: true, divider: true, disabled: o.uses.length > 0, desc: o.uses.length ? t('근거로 쓰이는 동안은 삭제할 수 없습니다', 'Cannot delete while it is used as evidence') : undefined, onClick: () => askDelete([o.id]) },
   ]
 }

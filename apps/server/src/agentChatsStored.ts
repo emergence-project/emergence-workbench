@@ -6,6 +6,7 @@ import type { AppWork, Snap } from './appWorktree.js'
 import type { AgentSettings } from '@rw/core'
 import type { AccountBook } from './claudeAccounts.js'
 import type { AgentRunner, OneShot, Turn } from './agentRun.js'
+import type { OtherRunners } from './agentOthers.js'
 import type { Inbox } from './agentInbox.js'
 import type { StoredJob } from './agentJobs.js'
 import type { GuideKind } from './agentGuide.js'
@@ -15,6 +16,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
   jobs?: StoredJob[]
   sessionId?: string; /** 앱이 시킨 일 (명세 110) */ asked?: import('./agentAsked.js').Asked
+  /** 옮기라고 고른 옛 형식 작업 (명세 113): 이 대화만, 이 작업만 convert_task로 옮긴다 */ converts?: string[]
   /** 늘 허락한 것: 판정 열쇠와 보일 이름 */
   alwaysKeys?: { key: string; label: string }[]
   /** 일하는 중에 받은 지시 (다음 차례에 함께 읽는다) */
@@ -115,11 +117,10 @@ export const LIVE = new Set(['running', 'waiting', 'queued'])
 /** 앱이 다시 켜질 때 같은 대화를 저절로 이어 가는 횟수 (차례가 잘 끝나기 전까지) */
 export const RESTART_RESUMES = 2
 
-export interface AgentChatsDeps {
+export interface AgentChatsDeps extends OtherRunners {
   dir: string
-  /** Claude 대화의 실행기, others = Codex · Gemini (ACP, 없으면 runner가 모두 맡는다: 시험) */
+  /** Claude 대화의 실행기 (Codex · Gemini · 사용자가 더한 것은 OtherRunners) */
   runner: AgentRunner
-  others?: Partial<Record<'codex' | 'gemini', AgentRunner>>
   /** 동시에 도는 대화 수의 상한 (맥이면 컴퓨터 크기로, appMemory.ts의 chatCap) */
   limit: number
   /** 상한 안에서 하나 더 시작해도 되는가 (남은 메모리, chatRoom. live = 일하는 수, fresh = 그 가운데 막 시작한 수). 없으면 상한까지 */
@@ -128,6 +129,8 @@ export interface AgentChatsDeps {
   project: (rid: string) => { repo: string; title: string; appRoot?: string; state?: import('@rw/core/contract/research').ProjectState }
   /** 묻지 않고 읽는 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: () => string[]
+  /** 이 앱을 고치는 대화가 고칠 수 있는 연구 프로젝트의 자리 (사용자가 켠 것만, agentLent.ts) */
+  lent?: () => import('./agentLent.js').LentPlace[]
   /** 에이전트가 처음부터 함께 보는 폴더 (공용 라이브러리) */
   extraDirs: () => string[]
   /** 대화가 바뀌면 (화면 알림) */

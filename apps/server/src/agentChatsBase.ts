@@ -9,6 +9,7 @@ import type { AppWork } from './appWorktree.js'
 import { agentAsks, feedbackRests, hasPath, kindVia } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
+import { otherRunnerOf } from './agentOthers.js'
 import { FRESH_MS } from './appMemory.js'
 import { DEFAULT_ACCOUNT, type AccountRole } from '@rw/core/contract/claudeAccounts'
 import { accountOf, roleOf, syncAccount } from './claudeAccounts.js'
@@ -28,6 +29,9 @@ import { readJsonKeepingCorrupt, writeAtomic } from './fsutil.js'
 export { openCards, keptPlan }
 export * from './agentChatsStored.js'
 export { lastTouched }
+
+/** 앱 고치기 대화끼리 잡지 않는 이 앱의 공용 파일 (12/23): 화면 PR마다 고치고 대부분 git이 합친다. 겹치면 합치기 앞에서 main과 부딪힘으로 멈춘다 */
+const SHARED_FILES = ['apps/web/src/uiNames.en.json', 'scripts/shots/screens.mjs']
 
 /** 대화 상태와 줄 · 차례 돌리기 (agentChats.ts에서 나눔). 차례 하나를 돌리는 run은 AgentChatsRun에 있다. */
 export abstract class AgentChatsBase {
@@ -98,16 +102,17 @@ export abstract class AgentChatsBase {
 
   get limit(): number { return this.deps.limit }
 
-  /** 고를 수 있는 모델 (실행기가 모르거나 못 물으면 빈 목록). agent = codex · gemini */
-  async models(agent?: 'codex' | 'gemini'): Promise<ModelChoice[]> {
-    try { const got = (await (agent ? this.deps.others?.[agent] : this.deps.runner)?.models?.()) ?? []; if (!agent && got.length) this.claudeModels = got; return got } catch { return [] }
+  protected otherRunner(agent: string | undefined): AgentRunner | undefined { return otherRunnerOf(this.deps, agent) }
+  /** 고를 수 있는 모델 (실행기가 모르거나 못 물으면 빈 목록). agent = codex · gemini · 사용자가 더한 것 */
+  async models(agent?: string): Promise<ModelChoice[]> {
+    try { const got = (await (agent ? this.otherRunner(agent) : this.deps.runner)?.models?.()) ?? []; if (!agent && got.length) this.claudeModels = got; return got } catch { return [] }
   }
   /** 마지막으로 받은 Claude 모델 목록 (새 대화의 종류 노력을 그 모델에 맞출 때, agentStartTrust.ts fitKindEffort) */
   protected claudeModels?: ModelChoice[]
   protected effortsFor = (model: string) => (this.claudeModels ? this.claudeModels.find((x) => x.value === model)?.efforts ?? (this.claudeModels.some((x) => x.value === model) ? [] : undefined) : undefined)
 
   /** 그 대화의 실행기 */
-  protected runnerFor(c: Stored): AgentRunner { return (c.agent === 'codex' || c.agent === 'gemini' ? this.deps.others?.[c.agent] : undefined) ?? this.deps.runner }
+  protected runnerFor(c: Stored): AgentRunner { return this.otherRunner(c.agent) ?? this.deps.runner }
 
   /** 이 맥에서 앱 고치기 대화를 열 수 있는지 */
   get app(): boolean { return !!this.deps.app }
@@ -365,7 +370,8 @@ export abstract class AgentChatsBase {
   /** 앱 고치기 대화끼리는 일하는 중이거나 PR이 아직 합쳐지지 않은 다른 대화가 고친 파일도 (합칠 때 부딪힘, 11/16 "중앙 에이전트" 2단계). 함께 고칠 프로젝트(scope.also)의 파일은 `프로젝트:파일`로 잡는다 (11/19) */
   protected claimedBy(self: string, file: string, rid = this.chats.get(self)?.rid): string | undefined {
     // 다른 앱을 고치는 앱 고치기 대화끼리는 같은 경로라도 다른 저장소다 (11/20)
-    const mine = this.chats.get(self)?.scope.app
+    const me = this.chats.get(self), mine = me?.scope.app
+    if (me?.rid === APP_RID && rid === APP_RID && !mine && hasPath(SHARED_FILES, file)) return undefined
     for (const o of this.chats.values()) if (o.id !== self && (o.rid !== APP_RID || o.scope.app === mine) && (LIVE.has(o.state) && hasPath(o.claims, o.rid === rid ? file : `${rid}:${file}`) || o.rid === rid && o.rid === APP_RID && (LIVE.has(o.state) || !!o.pr) && !o.merged && !o.archived && hasPath(o.changed, file))) return o.title
     return undefined
   }

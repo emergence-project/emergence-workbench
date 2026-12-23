@@ -15,7 +15,7 @@ import { go, href } from './router'
 import type { UiSettings } from '@rw/core'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { TexSettingsLink, texSummary, useTex, useTexPackages } from './texStatus'
-import { AGENT_NAME, useAgentKinds } from './AgentPick'
+import { agentName, useAgentKinds } from './AgentPick'
 import { useAgentAccounts } from './ClaudeAccountsSettings'
 import { AgentLogo } from './agentLogos'
 import { CopyCommandButton } from './CopyCommandButton'
@@ -129,7 +129,7 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
         <Row ok={ai.length > 0} name={t('AI 연결', 'AI connection')} sub={t('에이전트 대화 · 질문 답변', 'agent conversations, answers to questions')} ui="AI 연결"
           action={ai.length > 0 && <TextButton className="solo nowrap" data-ui="AI 계정 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 계정에서 관리 ›', 'Manage in Agent accounts ›')}</TextButton>}>
           {ai.length > 0
-            ? <>{ai.map((a, i) => <Fragment key={a}>{i > 0 && t(' · ', ', ')}<span className="ag-name"><AgentLogo agent={a} />{AGENT_NAME[a]}</span></Fragment>)}{t(' 쓸 수 있음. ', ' ready. ')}{t('하나만 있어도 됩니다.', 'One is enough.')}</>
+            ? <>{ai.map((a, i) => <Fragment key={a}>{i > 0 && t(' · ', ', ')}<span className="ag-name"><AgentLogo agent={a} />{agentName(a)}</span></Fragment>)}{t(' 쓸 수 있음. ', ' ready. ')}{t('하나만 있어도 됩니다.', 'One is enough.')}</>
             : <>{t('AI 계정 하나를 연결하면 에이전트 대화를 시작합니다. Claude 구독이 없어도 됩니다.', 'Connect one AI account to start agent conversations. No Claude subscription needed.')}
               <span className="setup-ai-picks">
                 <TextButton className="in-text" data-ui="ChatGPT로 연결" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}><span className="ag-name"><AgentLogo agent="codex" />{t('ChatGPT로 연결', 'Connect ChatGPT')}</span></TextButton>

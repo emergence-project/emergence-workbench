@@ -19,7 +19,7 @@ import { PaneHead } from './parts/PageHead'
 /**
  * 프로젝트 정보 › 저장소 (10/28 08:28 · 17:22 · 17:28, 시안 1-2절: 예전 저장소 쪽과 파일 쪽을 합침).
  * 맨 위 한 줄은 저장소 상태(폴더 · 브랜치 · GitHub와 같은지 · 동기화하기, 「자세히」로 원격 · 마지막 커밋),
- * 그 아래는 VS Code처럼 연 파일이 탭으로 쌓인다. 폴더 나무는 왼쪽 사이드바의 「파일」 탭 한 곳에만 있다(FileTree.tsx, 사이드바를 접으면 본문 왼쪽).
+ * 그 아래는 VS Code처럼 연 파일이 탭으로 쌓인다. 폴더 나무는 왼쪽 사이드바의 「파일」 보기 한 곳에만 있다(FileTree.tsx, 사이드바를 접으면 본문 왼쪽).
  * 읽기만 한다(고치기 · 옮기기 · 지우기 없음). "탭으로 열기"는 작업 화면의 읽기 전용 파일 탭으로 연다.
  */
 
@@ -56,7 +56,7 @@ export function FilesPage({ rid, rapi, root, version }: { rid: string; rapi: Res
   const current = picked && tabs.includes(picked) ? picked : tabs[0] ?? null
   useRepoPage(rid, current)
   const openFile = (path: string) => { setTabs((prev) => (prev.includes(path) ? prev : [...prev, path])); setPicked(path) }
-  // 왼쪽 「파일」 탭에서 누른 파일
+  // 왼쪽 파일 나무에서 누른 파일
   const want = useRepoWant()
   useEffect(() => {
     if (!want || want.rid !== rid) return

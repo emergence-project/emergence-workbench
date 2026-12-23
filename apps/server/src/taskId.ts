@@ -11,7 +11,7 @@ export const RUN_OVERFLOW_DIR = 'data-space/task-runs'
  * 그 id를 이미 썼는가. 작업 파일(.md)만 지워지고 실행 기록이나 넘친 결과가 남아 있으면 쓴 것이다:
  * 다시 쓰면 새 작업이 옛 실행을 제 것으로 읽고, R1부터의 번호와 넘친 결과의 파일 이름이 섞인다. 깨진 링크도 있는 것으로 본다
  */
-const taken = (wb: Workbench, id: string): boolean => [path.join(wb.root, 'tasks', `${id}.md`), path.join(wb.root, 'tasks', `${id}.runs.jsonl`), path.join(wb.repo, RUN_OVERFLOW_DIR, id)]
+const taken = (wb: Workbench, id: string): boolean => [path.join(wb.root, 'tasks', `${id}.md`), path.join(wb.root, 'tasks', `${id}.runs.jsonl`), path.join(wb.codeRepo, RUN_OVERFLOW_DIR, id)]
   .some((p) => fs.lstatSync(p, { throwIfNoEntry: false }) !== undefined)
 
 /**

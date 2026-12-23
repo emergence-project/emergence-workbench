@@ -8,15 +8,15 @@ import { SendBox } from './parts/SendArea'
 import { t } from './i18n'
 import { looksLikeRepoPath } from './repoPaths'
 import { textLinks } from './textLinks'
-import { AppLinkCode, AppLinkText, ExternalLink, MdLink } from './AppLinkText'
+import { AppLinkCode, AppLinkText, MdLink, WebLink } from './AppLinkText'
 import { draftMap } from './unsent'
 import { TextButton } from './parts/Button'
 export { AppLinkProvider } from './AppLinkText'
 
-/** 글 속 주소(https://…)는 새 창으로 여는 링크로, 나머지는 그대로 (앱 안 링크 포함). 메모 본문 밖의 한 줄 글도 이것을 쓴다 */
+/** 글 속 주소(https://…)는 새 창으로 여는 링크로(대화의 논문 주소는 앱의 논문 화면으로), 나머지는 그대로 (앱 안 링크 포함). 메모 본문 밖의 한 줄 글도 이것을 쓴다 */
 export function LinkText({ text }: { text: string }) {
   return <>{textLinks(text).map((x, j) => x.kind === 'url'
-    ? <ExternalLink key={j} to={x.text}>{x.text}</ExternalLink>
+    ? <WebLink key={j} to={x.text} name={x.text}>{x.text}</WebLink>
     : <AppLinkText key={j} text={x.text} />)}</>
 }
 
