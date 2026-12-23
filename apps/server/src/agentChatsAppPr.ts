@@ -49,12 +49,13 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
       const w = this.workOf(c)
       if (!w) continue
       try {
-        const since = c.ciSince, r = await this.readCi(c, w)
+        const since = c.ciSince, was = c.ci, r = await this.readCi(c, w)
         const age = Date.now() - Date.parse(since ?? c.created)
         // 열린 PR이 없다 (합치지 않고 닫음, 끝난 뒤에 닫은 것도): CI 줄을 거두고 더 묻지 않는다
         const closed = r.pr === undefined && age > NO_PR_MS
         // PR은 열려 있는데 걸린 검사가 오래 하나도 없다: 끝나지 않을 「도는 중」을 거두고 더 묻지 않는다 (1분마다 gh를 부르기만 했다)
-        const none = r.pr !== undefined && !r.done && !r.checks.length && age > NO_CHECKS_MS
+        // A finished line that reads empty once (a new head commit whose checks are not queued yet) first goes back to pending; it is dropped only when the next read is empty too
+        const none = was === 'pending' && r.pr !== undefined && !r.done && !r.checks.length && age > NO_CHECKS_MS
         if ((closed || none) && c.ciSince === since && this.chats.get(c.id) === c) { delete c.ci; delete c.ciFailed; this.ciAsked.delete(c.id); this.write(c); this.deps.notify(rowOf(c)) }
       } catch { /* gh · git 오류는 다음 차례에 다시 본다 */ }
     }

@@ -136,6 +136,23 @@ describe('대화의 CI 값', () => {
     expect(checksOf(stored)?.state).toBe('pending')
   })
 
+  it('끝난 줄이 빈 검사를 한 번 읽으면 「도는 중」으로만 바뀌고, 곧 걸린 검사를 다시 따라간다', async () => {
+    const { chats, stored, answers, submit } = await open()
+    await submit()
+    answers.now = { pr: 234, checks: [{ name: 'test', state: 'SUCCESS' }], done: true, ok: true }
+    await chats.tickCi()
+    expect(checksOf(stored)?.state).toBe('passed')
+    // A new head commit: no check is queued yet, long after the PR was opened
+    stored.ciSince = new Date(Date.now() - NO_CHECKS_MS - 1000).toISOString()
+    answers.now = { pr: 234, checks: [], done: false, ok: false }
+    ;(chats as unknown as { ciAsked: Map<string, number> }).ciAsked.set(stored.id, Date.now() - RECHECK_MS - 1000)
+    await chats.tickCi()
+    expect(checksOf(stored)?.state).toBe('pending')
+    answers.now = { pr: 234, checks: [{ name: 'test', state: 'QUEUED' }], done: false, ok: false }
+    await chats.tickCi()
+    expect(checksOf(stored)?.state).toBe('pending')
+  })
+
   it('합친 대화에는 없고, 합치지 않고 닫은 PR은 줄을 거둔다. 막 올린 PR이 목록에 아직 없으면 기다린다', async () => {
     const { chats, stored, answers, submit } = await open()
     await submit()
