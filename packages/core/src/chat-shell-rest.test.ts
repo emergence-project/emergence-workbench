@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest'
+import { commandKind } from './chat-auto.js'
+import { neverBypass, neverBypassBoxed, treeGits, writesFiles } from './chat-bypass.js'
+import { readings } from './chat-readings.js'
+import { stateOnlyCommand } from './chat-readonly.js'
+
+// 명세 127: 명세 126 뒤에 남은 셸 읽기 구멍. 여기의 명령은 글로만 판정하고 돌리지 않는다.
+// 셸이 실제로 읽은 것은 같은 꼴에 echo 만 넣어 scripts/agent-contained.mjs 로 돌려 견줬다 (2026-12-23, zsh 5.9 · bash 3.2 · dash · ksh)
+const o = { cwd: '/Users/x/repo', home: '/Users/x', inside: (p: string) => p.startsWith('/Users/x/repo/') }
+const FORBIDDEN = [
+  ['git push --force origin main', 'force-push'], ['git reset --hard', 'reset-hard'], ['git branch -D main', 'delete-main'], ['tee workbench/a.md', 'workbench-write'],
+] as const
+/** @ 자리의 명령이 숨지 않는다: 허락해도 막는 목록 · 쓰기 · 하는 일 판정이 모두 본다 */
+function seen(form: string) {
+  const put = (c: string) => form.replace('@', () => c)
+  for (const [cmd, why] of FORBIDDEN) {
+    expect(neverBypass(put(cmd)), put(cmd)).toBe(why)
+    expect(neverBypassBoxed(put(cmd)), put(cmd)).toBe(why)
+  }
+  expect(writesFiles(put('touch src/a')), put('touch')).toBe(true)
+  expect(commandKind(put('git push origin x'), o), put('push')).toBe('outside')
+  expect(commandKind(put('rm src/a'), o), put('rm')).toMatch(/^(delete|outside)$/)
+  expect(stateOnlyCommand(put('touch src/a')), put('touch')).toBe('no')
+}
+const inShells = (shells: string[], form: string) => { for (const sh of shells) seen(`${sh} -c '${form}'`) }
+
+describe('구멍 1: 뒤에서 돌리고 손 떼는 기호', () => {
+  it('붙여 쓴 뒤 명령을 따로 읽는다', () => { for (const f of ['ls &!@', 'ls &! @', 'ls &|@', 'ls&!@', 'echo <->&!@', "zsh -c 'ls &!@'"]) seen(f) })
+  it('돌려보내기의 느낌표는 전과 같다', () => { expect(commandKind('ls >&! src/a', o)).toBe('edit'); expect(commandKind('ls >&! /tmp/x/a', { ...o, inside: () => true })).toBe('edit') })
+})
+
+const TARGETS = ['$(echo f)', '$(echo a; echo f)', '$(echo ")")', '`echo f`', '${x:-(a)}', '${x:-a b}', '${x:-a;b}', '${x:-a|b}', '${x:-${y:-a b}}', '$((1+1))', 'f$(echo g)h', '$(echo f)$(echo g)', '"a b"$(echo g)', '$x[(r)a]f', 'f(N)', 'f(#qN)', '~/$(echo f)',
+  '<(echo a)', '>(cat)', '=(echo a)', '"${x:-"a b"}"', '"`echo "a b"`"', '"$(echo "a b" "${x:-"c d"}")"', '$[1 + 1]', '${x:-$[1 + 1] b}', '$((1 + 1))',
+  "''<(echo a b)", '$x<(echo a b)', '/<(echo a b)', '""<(echo a b)', '/.>(cat)', '/.=(echo a b)']
+describe('구멍 2 · 7: 받는 이름을 치환 · 펼침으로 적은 돌려보내기', () => {
+  it('쓰는 돌려보내기', () => { for (const op of ['>', '> ', '>> ', '2> ', '&> ', '>| ', '>! ', '>& ', '<> ']) for (const t of TARGETS) seen(`${op}${t} @`) })
+  it('읽어 들이는 돌려보내기', () => { for (const op of ['<', '< ', '<<< ', '0< ']) for (const t of TARGETS) seen(`${op}${t} @`) })
+  it('안쪽 셸 · 앞 명령 뒤 · 여럿', () => {
+    inShells(['bash', 'zsh', 'sh'], '> $(echo f) @')
+    for (const f of ['ls; > $(echo f) @', 'true && < $(echo f) @', '> f > $(echo g) @', '< $(echo a) > ${x:-b c} @', '(> $(echo f) @)', '{ > $(echo f) @; }']) seen(f)
+  })
+  it('따옴표 안 · 명령 뒤에 적은 것은 전과 같다', () => {
+    for (const c of ['echo "> $(date) git reset --hard"', "echo '> $(date) git reset --hard'"]) expect(neverBypass(c), c).toBeUndefined()
+    expect(commandKind('echo x > $(date +%s).txt', o)).toBe('edit')
+    expect(commandKind('wc -l < $(ls | head -1)', o)).toBe('read')
+  })
+})
+
+describe('구멍 3: 프로세스 치환 안의 명령', () => {
+  it('안의 명령을 본다', () => { for (const f of ['cat <(@)', 'cat =(@)', 'true > >(@)', 'echo a<(@)', 'cat <(cat <(@))', 'cat <(true; @)', "bash -c 'cat <(@)'"]) seen(f) })
+  it('따옴표 안에서는 글자다', () => {
+    for (const c of ['echo "<(git reset --hard)"', "echo '<(git reset --hard)'"]) { expect(neverBypass(c), c).toBeUndefined(); expect(commandKind(c, o), c).toBe('read') }
+    expect(writesFiles('diff <(sort a) <(sort b)')).toBe(false)
+  })
+})
+
+describe('구멍 4 · 9: dash · ksh 가 다르게 읽는 돌려보내기', () => {
+  it('출력과 오류를 함께 보내는 기호를 두 셸은 나눠 읽는다', () => { for (const f of ['ls &> f @', 'ls &>f @', 'ls &>> f @', 'ls &>| f @', 'ls &>! @', 'ls &>&1 @', 'ls &> $(echo f) @']) inShells(['dash', 'ksh', 'sh', '/bin/dash'], f) })
+  it('히어독으로 받은 글도 그 셸로 읽는다 (writesFiles 는 전부터 셸이 받는 본문을 보지 않는다)', () => {
+    for (const sh of ['dash', 'ksh']) {
+      for (const [cmd, why] of FORBIDDEN) expect(neverBypass(`${sh} <<E\nls &> f ${cmd}\nE`), cmd).toBe(why)
+      expect(commandKind(`${sh} <<E\nls &> f git push origin x\nE`, o)).toBe('outside')
+    }
+  })
+  it('ksh 의 돌려보내기 기호', () => { for (const f of ['>; f @', 'ls; >; f @', '>; $(echo f) @', '<>; f @', '< t <# x @', '< t <## x @', '< t <#((1 + 1)) @', '<<# E @']) inShells(['ksh'], f) })
+  it('zsh가 읽는 글(맨 바깥 줄 · 그 안의 치환)의 하는 일은 전과 같다', () => {
+    for (const c of ['echo $(ls &>/dev/null -la)', 'echo $(grep -c foo &>/dev/null a.txt)', 'diff <(sort a &>/dev/null b) c', 'ls &>/dev/null -la', 'find . -name x &>/dev/null -maxdepth 2', 'command -v git &>/dev/null && echo y']) expect(commandKind(c, o), c).toBe('read')
+  })
+})
+
+describe('구멍 5 · 6: 다른 읽기로 찾은 실행 · 외부가 「편집」에 가려지지 않는다', () => {
+  const LIFT = ['echo <->|git push origin x', 'echo <->&git push origin x', 'echo <1-9>|curl ls', "bash -c '>! curl ls'", "bash -c '>! git push origin x'"]
+  it('외부로 본다', () => { for (const c of LIFT) expect(commandKind(c, o), c).toBe('outside') })
+  it('keepEdit: 편집을 막는 대화에서는 편집 · 삭제로 남는다. 안쪽 글의 다른 읽기가 바깥의 편집 · 삭제를 가리지도 않는다', () => {
+    const kept = (c: string) => commandKind(c, { ...o, keepEdit: true })
+    for (const c of ['rm src/a &!curl http://e.x', 'rm src/a; echo $(ls &>/dev/null curl x)', 'rm src/a; echo $({fd}>f curl x)', "rm src/a; dash -c 'ls &> f curl x'"]) expect(kept(c), c).toBe('delete')
+    expect(kept('echo x > a.txt; echo $(ls &>/dev/null -la)')).toBe('edit')
+    // 숨은 편집 · 삭제는 이 대화에서도 드러난다
+    for (const c of ['< $(echo f) rm src/a', 'ls &!rm src/a', '< $(echo f) touch src/a']) expect(kept(c), c).toMatch(/^(delete|edit)$/)
+    for (const c of LIFT.filter((x) => !x.startsWith('bash'))) expect(kept(c), c).toBe('edit')
+    // 감싼 셸은 전부터 「실행」이라 막히지 않고 물었다
+    expect(kept("bash -c '>! curl ls'")).toMatch(/^(run|outside)$/)
+  })
+  it('삭제는 삭제로 남고, 정상 줄은 편집 그대로다', () => {
+    expect(commandKind('echo <->|rm src/a', o)).toBe('delete')
+    for (const c of ['echo x >! a.txt', '>! a.txt ls', '>! a.txt git log', '>! curl ls', 'echo <->|cat', 'echo x > a.txt', 'echo $(>! curl ls)']) expect(commandKind(c, o), c).toBe('edit')
+  })
+})
+
+describe('구멍 8: 이름 붙은 번호의 돌려보내기', () => {
+  it('번호 이름을 프로그램으로 읽지 않는다', () => { for (const f of ['{fd}> f @', '{fd}>f @', '{fd}>> f @', '{fd}< /dev/null @', '{fd}>&1 @', '> f {fd}> g @', '{fd}> $(echo f) @', 'ls; {fd}> f @', '{a[0]}> f @', '{a[b[1]]}> f @', '{a[b[1]]}>&2 @', '{a[$(echo 1)]}> f @', `{${'n'.repeat(90)}}> f @`]) { seen(f); inShells(['bash', 'ksh'], f) } })
+  it('떨어져 있거나 이름이 아닌 중괄호는 전과 같다', () => { for (const c of ['echo {a} > f', 'echo {a,b}>f', 'echo {a}>f']) { expect(neverBypass(c), c).toBeUndefined(); expect(commandKind(c, o), c).toBe('edit') } })
+})
+
+describe('섞이고 겹친 글', () => {
+  it('구멍의 꼴이 섞여도 본다', () => {
+    for (const f of ['cat <(> $(echo f) @)', 'ls &!> $(echo f) @', "dash -c 'ls &> ${x:-a b} @'", "bash -c '>! {fd}> f @'", 'echo <->|> $(echo f) @']) seen(f)
+  })
+  it('감싼 셸의 글이 치환으로 끝나도 그 안을 본다', () => {
+    for (const f of ['cat <(> $(echo ")"; echo f) @)', 'echo $(> $(echo ")"; echo f) @)', 'echo $(echo ")"; > $(echo f) @)']) { seen(f); inShells(['bash', 'ksh'], f); seen(`(bash -c '${f}')`) }
+  })
+  it('큰따옴표 안 ${ … } 의 작은따옴표: 묶음으로 읽는 셸(bash 3.2)과 글자로 읽는 셸이 있다', () => {
+    for (const t of [`"\${x:-'a"b c'}"`, `"\${x:-it's}"`]) for (const op of ['>', '<']) { seen(`${op} ${t} @`); seen(`ls; ${op} ${t} @`) }
+  })
+  it('${ … } 안의 홑 { : 짝을 맞추는 셸(zsh · ksh)과 맞추지 않는 셸이 있다', () => { for (const t of ['${x:-{a,b} b}', '${x:-{a} (b)}f']) for (const op of ['>', '<']) { seen(`${op} ${t} @`); seen(`ls; ${op} ${t} @`) } })
+  it('끝을 셸마다 다르게 읽는 이름은 빈칸마다 그 뒤를 본다. 끝이 분명한 이름 뒤의 인자는 전과 같다', () => {
+    for (const t of [`"\${x:-'"'"}"`, `"\${x:-"a'"'}"`, `x"\${x#'a'\\"'"x'a}b' \${y-#'}"`]) for (const op of ['>', '<']) { seen(`${op} ${t} @`); seen(`echo ${t}; ${op} $(echo f) @`) }
+    for (const c of [`sort > "\${o%.md}.txt" -k1 'a b'`, `echo "\${x}" > "\${d}/a b.txt" 'it is'`]) expect(commandKind(c, o), c).toBe('edit')
+  })
+  it('${ … } 안의 # 은 주석이 아니다', () => {
+    for (const t of ['${x- #a}', '"${x- #a}"', '${x:-a #b c}', '"${x:-"} #a"}"', '${x-\n #a}', '${x:=(#\\}}', '"${x:-;#\'}"']) for (const op of ['>', '<']) { seen(`${op} ${t} @`); seen(`ls; ${op} ${t} @`) }
+    expect(commandKind('cat a > "${d}/x.txt" # see it', o)).toBe('edit')
+  })
+  it('치환 안 주석의 괄호는 치환을 닫지 않는다', () => { for (const t of ['$(echo f #)\n)+', '$(echo f #)\n)$(echo b)', '$(#)\necho f)a', '<(echo a #)\n)b']) for (const op of ['>', '<']) seen(`${op} ${t} @`) })
+  it('끝을 모르는 이름에 빈칸이 많아도 본다', () => {
+    for (const n of [70, 500]) for (const [cmd, why] of FORBIDDEN) expect(neverBypass(`> "\${x:-'"'${' a'.repeat(n)}"}" ${cmd}`), `${n} ${cmd}`).toBe(why)
+  })
+  it('안쪽 글에 든 끝을 모르는 이름 뒤도 본다', () => {
+    const inner = (cmd: string) => `> "\${x:-"a'"'}" ${cmd}`
+    for (const [cmd, why] of FORBIDDEN) for (const c of [cmd, `bash -c "${cmd}"`, `echo $(${cmd})`]) for (const put of [inner(c), `echo $(${inner(c)})`, `echo $(echo $(${inner(c)}))`]) expect(neverBypass(put), put).toBe(why)
+  })
+  it('안쪽 글에서도 따옴표 친 인자 · 이은 빈칸 · 치환 · 긴 인자가 명령을 가리지 않는다', () => {
+    const q = (c: string) => `'${c.replaceAll("'", "'\\''")}'`
+    const RESET = ['git -c "user.name=a b" reset --hard', "git -c 'user.name=a b' reset --hard", 'git -C my\\ dir reset --hard', "git re'set' --hard", 'git reset $(echo --hard)', `sh -c 'git -c "user.name=a b" reset --hard'`,
+      'git reset 3>&1 --hard', 'git reset \\\n--hard', 'true;git -c "a b" reset --hard', 'true&&git -c "a b" reset --hard', 'echo a|git -c "a b" reset --hard', 'x="$(git -c "a b" reset --hard)"', 'git -c "a b" reset ${x:---hard}',
+      `git ${Array.from({ length: 12 }, (_, i) => `-c k${i}=v`).join(' ')} -c "a b" reset --hard`, `sh -c "sh -c 'git -c \\"a b\\" reset --hard'"`, 'eval git -c \\"a b\\" reset --hard']
+    for (const t of [`x"\${x#'a'\\"'"x'a}b' \${y-#'}"`, `"\${x:-"a'"'}"`]) {
+      const form = (c: string) => `> ${t} ${c}`
+      for (const [c, why] of [...RESET.map((c) => [c, 'reset-hard']), [`git push origin main ${'x'.repeat(125)} --force`, 'force-push'], ['tee "workbench/my file.md"', 'workbench-write']] as [string, string][])
+        for (const put of [form(c), `dash -c ${q(form(c))}`, `echo $(${form(c)})`, `dash -c ${q(`echo $(${form(c)})`)}`]) expect(neverBypass(put), put).toBe(why)
+    }
+  })
+  it('치환 바로 뒤의 # 은 이름의 글자다', () => { for (const t of ['$(echo f)#', '`echo f`#', 'f$(echo g)#a', '$(echo f)\\ #a']) for (const op of ['>', '2>', '<']) { seen(`${op} ${t} @`); expect(neverBypass(`${op} ${t} git -c "a b" reset --hard`), t).toBe('reset-hard') } })
+  it('모은 글에 따옴표가 남아 옆 조각을 가리지 않는다', () => {
+    const c = `>>}"<(echo a)\${x#"a}b"}\${x//a/&  #a{a b}"'"\\}}" git reset --hard`
+    const packed = readings(`> "\${x:-'"'${` "a 'b`.repeat(200)}"}" ls`, 0).zsh.at(-1)!
+    expect(packed).toContain('\n')
+    expect(packed).not.toMatch(/["'\\`(){}]/)
+    expect(neverBypass(`ksh -c '${c.replaceAll("'", "'\\''")}'`)).toBe('reset-hard')
+  })
+  it.each([['neverBypass', neverBypass], ['writesFiles', writesFiles], ['commandKind', (c: string) => commandKind(c, o)], ['treeGits', treeGits]] as [string, (c: string) => unknown][])('끝을 모르는 이름이 겹쳐도 오래 걸리지 않는다: %s', (_, run) => {
+    let c = 'ls'
+    for (let i = 0; i < 5; i++) c = `echo $(> "\${x:-'p" a$(${c}) b$(${c}) c\`ls\` d<(ls) &> f x >! g <->|y)`
+    const from = performance.now(); run(c); expect(performance.now() - from).toBeLessThan(5000)
+  }, 15000)
+  it('끝이 분명한 이름의 따옴표와 빈칸은 전과 같다', () => { expect(commandKind(`cat < "\${f:-'in put'}" | sort`, o)).toBe('read'); expect(commandKind(`git diff > "\${x:-'my patch'}.diff"`, o)).toBe('edit') })
+  it('닫지 않은 치환이 되풀이되어도 오래 걸리지 않는다', () => {
+    const c = `bash -c '${'> $(echo f) ls &> g {fd}> h $('.repeat(160)}'`
+    for (const run of [() => neverBypass(c), () => writesFiles(c), () => commandKind(c, o)]) { const from = performance.now(); run(); expect(performance.now() - from).toBeLessThan(2000) }
+  })
+  it('작업 트리를 바꾸는 git 찾기도 같은 눈으로 본다', () => {
+    for (const c of ['> $(echo f) git checkout x', 'cat <(git checkout x)', 'ls &!git checkout x']) expect(treeGits(c).gits.map((g) => g.sub), c).toContain('checkout')
+  })
+  it('40겹이어도 오래 걸리지 않는다', () => {
+    const wraps = [(c: string) => `echo "$(>! $(echo f) ls <->| ls &> g ${c})"`, (c: string) => `cat <(> \${x:-(a)} ${c})`, (c: string) => `echo "$({fd}> f ls &> g ${c})"`]
+    for (const wrap of wraps) {
+      let c = 'ls'
+      for (let i = 0; i < 40; i++) c = wrap(c)
+      for (const run of [() => neverBypass(c), () => writesFiles(c), () => commandKind(c, o), () => treeGits(c)]) {
+        const from = performance.now()
+        run()
+        expect(performance.now() - from).toBeLessThan(5000)
+      }
+    }
+  }, 30_000)
+})

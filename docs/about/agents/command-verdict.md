@@ -27,6 +27,7 @@ code:
   - packages/core/src/chat-loopback.ts
   - packages/core/src/chat-place.ts
   - packages/core/src/chat-pycode.ts
+  - packages/core/src/chat-readings.ts
   - packages/core/src/chat-readonly.ts
   - packages/core/src/chat-sed.ts
   - packages/core/src/chat-shell.ts
@@ -40,6 +41,7 @@ code:
 - **gh 읽기**(11/26): `gh pr view` · `gh pr checks` · `gh pr list` 같은 보기 · 목록 · GET은 전에는 모두 「외부」라 그때마다 물었습니다. 이제는 글자 그대로 적은 읽기 명령이고, 출력이 화면이나 읽기만 하는 프로그램(`tail` · `grep` · `jq` …)으로만 갈 때 「웹 보기」로 봅니다. 변수 · 치환이 든 것, `| sh`처럼 받아 온 글을 돌리는 것, 파일에 쓰는 것, 다른 주소로 보내는 것은 전처럼 「외부」입니다.
 - **값을 모르는 변수**(11/26): 값을 알 수 없는 변수가 `find` · `fd` · `git` · `sed`의 인자 맨 앞에 오면(`find . $x` · `git log $branch`) 무엇이 될지 몰라 「외부」로 한 번 묻습니다. 값이 `-delete`면 지우고 `-i`면 파일을 고치기 때문입니다. 그 줄에 글자 그대로 적은 값(`x=a`), 글자로 시작하는 낱말만 도는 반복 변수(`for f in src/*.ts`), 낱말 가운데의 변수(`src/$f`), `find -name "$pat"`처럼 값 자리의 변수는 묻지 않습니다.
 - **이음표와 돌려보내기**(12/23, 명세 126): 앱은 이음표(`|` · `&`)와 돌려보내기 기호를 zsh가 읽는 대로 나눕니다. bash가 다르게 읽는 기호가 있으면 bash로도 읽고 무거운 쪽을 씁니다. 표에 없는 이름의 명령은 언제나 모르는 프로그램입니다.
+  - 받는 파일의 이름은 치환이나 펼침으로 적어도 끝까지 읽고, 프로세스 치환 안의 명령도 봅니다(12/23, 명세 127). 감싼 셸이 dash · ksh일 수 있으면 그 셸로도 읽습니다. 이름의 끝을 셸마다 다르게 읽으면 앱이 끝을 정하지 않고, 빈칸마다 그 뒤를 명령으로도 봅니다. 다르게 읽어 찾은 「외부」는 한 번 묻고, 편집을 막는 대화(읽기 전용 · 계획 승인 전)에서는 전처럼 막습니다.
 - **heredoc 본문**(11/26): `cat`이나 `python`이 받는 heredoc(`<<`)의 본문은 명령으로 읽지 않습니다. 본문에 든 소스 글의 경로 모양 · 명령 모양 낱말로 묻지 않습니다.
   - python 코드는 폴더 밖을 가리키는 글(홈 · 시스템 폴더의 경로, `..`으로 벗어나는 경로, 홈을 얻는 코드)만 외부로 봅니다. 다른 프로그램을 돌리는 코드(`os.system` · `subprocess`)가 있거나 python의 출력을 `| sh`처럼 다른 프로그램이 받으면 전처럼 본문 전체를 읽습니다(`tail` · `grep`처럼 출력을 읽기만 하는 것이 받을 때는 뺍니다).
   - 비밀이 든 곳 · 밖으로 보내기 · 앱 다시 시작을 한 번 묻는 판정과, 앱 수정 대화에서 앱이 맡는 명령(`git push` · `gh pr`)을 막는 판정은 `cat`이 받는 본문만 빼고 봅니다. 메모에 그런 낱말이 들어 있다고 막거나 묻지 않습니다. python이 받는 본문은 이 판정들에서 빼지 않습니다(코드는 파일을 스스로 읽고 프로그램을 스스로 돌립니다).
@@ -103,6 +105,7 @@ code:
 - **Reading with gh** (11/26): views, lists and GETs such as `gh pr view`, `gh pr checks` and `gh pr list` used to count as "outside" and asked every time. Now a read command written out literally, whose output goes only to the screen or to read-only programs (`tail`, `grep`, `jq` …), counts as "web view". Ones with variables or substitutions, ones that run fetched text like `| sh`, ones that write files and ones that send to another address stay "outside".
 - **Variables of unknown value** (11/26): when a variable of unknown value comes first in the arguments of `find`, `fd`, `git` or `sed` (`find . $x`, `git log $branch`), the app cannot tell what it becomes and asks once as "outside": as `-delete` it deletes, as `-i` it edits files. A value written literally on that line (`x=a`), a loop variable over words that start with letters (`for f in src/*.ts`), a variable inside a word (`src/$f`) and a variable in a value position such as `find -name "$pat"` do not ask.
 - **Joins and redirections** (12/23, spec 126): the app splits joins (`|`, `&`) and redirections the way zsh reads them. Where bash reads a sign differently, the app reads the line as bash too and keeps the heavier result. A command whose name is not in a table is always an unknown program.
+  - The app reads a redirection's file name to its end even when it is written with a substitution or an expansion, and it checks the commands inside process substitutions (12/23, spec 127). Where an inner shell may be dash or ksh, the app reads the text as those shells too. Where shells disagree on where the name ends, the app does not pick one end: it also reads the text after every space as a command. An outside action found by such a reading asks once; conversations that block edits (read-only, plan not yet approved) still block it as before.
 - **Heredoc bodies** (11/26): the body of a heredoc (`<<`) that `cat` or `python` takes is not read as commands. Path-like or command-like words in source text inside it do not make it ask.
   - In python code only text that points outside the folders (paths under home or system folders, paths that escape with `..`, code that gets the home folder) counts as outside. When the code runs other programs (`os.system`, `subprocess`), or another program takes python's output like `| sh`, the whole body is read as before (except when a read-only program such as `tail` or `grep` takes it).
   - The checks that ask once for secret places, sending outside and restarting the app, and the check that blocks commands the app handles in an app fix (`git push`, `gh pr`), leave out only a body `cat` takes. A word in a memo does not block or ask. A body python takes is not left out of these checks (code reads files and runs programs by itself).
