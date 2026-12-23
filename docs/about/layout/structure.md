@@ -3,8 +3,8 @@ id: structure
 kind: reference
 title: { ko: 전체 그림, en: The whole picture }
 summary:
-  ko: 앱은 프로젝트 · 라이브러리 · 에이전트 · 네트워킹 · 피드백 · 설정과 계정으로 짜여 있고, 한 창은 상단바 · 레일 · 왼쪽 사이드바 · 작업 패널 · 오른쪽 사이드바 · 오른쪽 레일로 나뉩니다.
-  en: The app is made of projects, the library, agents, networking, feedback, and settings and account; one window is split into the top bar, rail, left sidebar, work panes, right sidebar and right rail.
+  ko: 앱은 프로젝트 · 라이브러리 · 에이전트 · 네트워킹 · 피드백 · 설정과 계정으로 짜여 있고, 한 창은 상단바 · 레일 · 왼쪽 사이드바 · 주 패널과 옆 패널 · 오른쪽 사이드바 · 오른쪽 레일로 나뉩니다.
+  en: The app is made of projects, the library, agents, networking, feedback, and settings and account; one window is split into the top bar, rail, left sidebar, main and side panes, right sidebar and right rail.
 figure: [DocMapFigure, ScreenAreasFigure]
 was: [layout/areas]
 ---

@@ -87,7 +87,7 @@ export function TaskMoreMenu({ items }: { items: { label: string; dot?: 'blocked
  * 폐기는 지시를 끝내고 되돌리는 단추가 없어 한 번 더 묻는다 (명세 59). 지시 카드 · 판단 카드 · 보고서가 함께 쓴다
  */
 export function confirmDiscard(title: string): Promise<boolean> {
-  return askConfirm({ title: t('이 지시를 폐기할까요?', 'Drop this instruction?'),
+  return askConfirm({ title: t('이 작업을 폐기할까요?', 'Drop this task?'),
     hint: t(`「${title}」이 폐기로 끝납니다. 작업 파일과 판단 기록은 남습니다.`, `"${title}" ends as dropped. The task file and its decision history stay.`), ok: t('폐기', 'Drop') })
 }
 
@@ -156,7 +156,7 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
     <article className={`tk${open ? ' open' : ''}`} data-ui="판단 카드" data-ui-item={tk.id}>
       <button className="tk-row" aria-expanded={open} onClick={onToggle}>
         <span className="tk-title">{tk.title}</span>
-        <span className="tk-meta"><Tag caution data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag></span>
+        <span className="tk-meta"><Tag caution data-ui="작업 상태" title={tk.file}>{readOnlyLabel()}</Tag></span>
         <span className="tk-chev" aria-hidden />
       </button>
       {open && <div className="tk-open"><TaskReadOnlyNote task={tk} /></div>}

@@ -113,7 +113,7 @@ function Head({ back, backLabel, title, children }: { back: Route; backLabel: st
 const VIEWS: { key: ProjectsView; label: () => string }[] = [
   { key: 'topics', label: () => t('주제', 'Topics') },
   { key: 'records', label: () => t('기록', 'Records') },
-  { key: 'tasks', label: () => t('지시', 'Instructions') },
+  { key: 'tasks', label: () => t('작업', 'Tasks') },
 ]
 
 function ProjectPage({ project: p, view, onSaved }: { project: ResearchListItem; view: ProjectsView; onSaved(m: string): void }) {
@@ -192,6 +192,6 @@ function Tasks({ rid, onSaved }: { rid: string; onSaved(m: string): void }) {
   return <div className="ph-tasks">
     {tasks.map((x) => <TaskCard key={x.id} rid={rid} task={x} open={open === x.id} onToggle={() => setOpen(open === x.id ? null : x.id)} onSaved={onSaved}
       reload={() => query.refetch()} onEditProposal={() => go({ page: 'projects', project: rid, view: 'records' })} />)}
-    {!tasks.length && <Empty className="ph-empty">{emptyText(query, t('끝낼 조건이 있는 지시가 없습니다.', 'No instructions with an end condition.'))}</Empty>}
+    {!tasks.length && <Empty className="ph-empty">{emptyText(query, t('작업이 없습니다.', 'No tasks.'))}</Empty>}
   </div>
 }
