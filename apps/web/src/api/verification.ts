@@ -25,6 +25,6 @@ export const promoteBlock = (rid: string, body: PromoteBody) => req(`/api/resear
 /** 검사 명령의 허락과 지금 상태 */
 const checkUrl = (rid: string) => `/api/researches/${enc(rid)}/verification/check`
 export const checkStatus = (rid: string) => req(checkUrl(rid)).then((r) => json<CheckStatus>(r))
-/** folder = 검증 코드 폴더 만들기, approve = 화면이 본 것(print)을 허락, library = Lean 라이브러리 받기 */
-export const checkDo = (rid: string, what: 'folder' | 'approve' | 'revoke' | 'run' | 'stop' | 'library' | 'library-remove', print?: string) =>
+/** folder = 검증 코드 폴더 만들기, approve = 화면이 본 것(print)을 허락, library = Lean 라이브러리 받기, lend · unlend = 수정 권한 켜기 · 끄기 */
+export const checkDo = (rid: string, what: 'folder' | 'approve' | 'revoke' | 'run' | 'stop' | 'library' | 'library-remove' | 'lend' | 'unlend', print?: string) =>
   req(`${checkUrl(rid)}/${what}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(print ? { print } : {}) }).then((r) => json<CheckStatus>(r))

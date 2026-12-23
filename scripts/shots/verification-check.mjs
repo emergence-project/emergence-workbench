@@ -137,6 +137,14 @@ try {
   await page.screenshot({ path: path.join(out, 'check-settings.png') })
   await ui('검사 명령 허락하기').click()
   await ui('검사 명령 허락 거두기').waitFor()
+  // 수정 권한: 기본은 꺼짐. 켜면 서버에 그 폴더가 적히고, 끄면 사라진다
+  const edit = async () => (await (await fetch(`${base.href}api/researches/${encodeURIComponent(rid)}/verification/check`)).json()).edit
+  assert.equal((await edit()).on, false)
+  await ui('수정 권한 스위치').click()
+  await eventually(async () => (await edit()).on, '수정 권한이 켜지지 않았다')
+  await page.screenshot({ path: path.join(out, 'check-edit.png') })
+  await ui('수정 권한 스위치').click()
+  await eventually(async () => !(await edit()).on, '수정 권한이 꺼지지 않았다')
   await fs.appendFile(path.join(repo, 'verification/tools/check.sh'), '\n# changed\n')
   await page.reload()
   await ui('검사 설정 열기').first().click()
