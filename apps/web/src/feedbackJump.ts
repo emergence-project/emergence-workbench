@@ -1,3 +1,4 @@
+import { highlight } from './highlight'
 import { t } from './i18n'
 /**
  * 피드백 › 그 자리로 가기 (10/4 19:21 "피드백에 해당하는 요소로 이동할 수 있는 링크"):
@@ -100,15 +101,6 @@ function notice(text: string) {
   document.body.appendChild(el)
   requestAnimationFrame(() => el.classList.add('show'))
   window.setTimeout(() => { el.classList.remove('show'); window.setTimeout(() => el.remove(), 300) }, 3000)
-}
-
-/** 그 자리로 내려가 잠깐 칠한다 (작업물 화면의 「공통 n개」도 쓴다) */
-export function highlight(el: Element) {
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  el.classList.remove('ui-jump')
-  void (el as HTMLElement).offsetWidth
-  el.classList.add('ui-jump')
-  window.setTimeout(() => el.classList.remove('ui-jump'), 2400)
 }
 
 /** 피드백 모드의 #/…와 소개에서 남긴 /… 주소를 같은 화면 주소로 맞춘다. */
