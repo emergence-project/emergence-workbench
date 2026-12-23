@@ -1,15 +1,36 @@
-// 작업물 탭의 보기/편집 (명세 122). 편집은 잠금이다: 늘 「보기」로 열리고, 「편집」에서 고친 것은 「저장」을 눌러야 「나」의 새 판 하나가 된다.
+// 작업물 탭의 보기/수정 (명세 122). 수정은 잠금이다: 「보기」로 열리고, 「수정」에서 고친 것은 「저장」을 눌러야 「나」의 새 판 하나가 된다.
+// 정보 칸의 「수정」으로 열 때만 바로 「수정」이다 (12/23 피드백).
 // 저장하지 않고 「보기」로 바꾸거나 탭을 닫으면 묻는다. 고치는 사이 새 판이 왔으면 덮지 않는다
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { OUTPUT_TEXT_EDIT } from '@rw/core/contract/outputs'
 import { ConflictError } from './api/http'
 import { outputsApi, type OutputRow } from './api'
 import { askConfirm } from './askText'
 import { AutosaveContext } from './autosave'
 import { flash } from './flash'
 import { t } from './i18n'
+import { openOutputTab } from './outputsView'
 import { qk } from './queries'
 import { draftMap } from './unsent'
+
+/** 앱에서 고칠 수 있는 작업물: 글 형식 · 10MB 이하(git 안) · 파일이 있음 */
+export const canEditText = (o: OutputRow) => (OUTPUT_TEXT_EDIT as readonly string[]).includes(o.ext) && !o.outsideGit && !o.missing
+
+// ---------- 「수정」으로 열어 달라 (정보 칸 → 가운데 탭) ----------
+let wanted: string | null = null
+const listeners = new Set<() => void>()
+const want = (key: string | null) => { wanted = key; listeners.forEach((f) => f()) }
+const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
+/** 가운데 탭을 수정 상태로 연다. 이미 열린 탭이면 그 탭이 수정으로 바뀐다 */
+export function openOutputEdit(rid: string, id: string) { want(`${rid}/${id}`); openOutputTab(rid, id) }
+export const useWantsEdit = (rid: string, id: string) => useSyncExternalStore(subscribe, () => wanted, () => wanted) === `${rid}/${id}`
+/** 부탁을 한 번만 가져간다: 다음에 여는 탭은 다시 「보기」다 */
+export function takeWantedEdit(rid: string, id: string): boolean {
+  if (wanted !== `${rid}/${id}`) return false
+  want(null)
+  return true
+}
 
 interface Base { text: string; hash: string }
 interface Draft { base: Base; text: string }
