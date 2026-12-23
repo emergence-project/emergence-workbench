@@ -84,7 +84,7 @@ export function pickOutput(rid: string, id: string | null) {
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
 /** 이 프로젝트에서 고른 작업물 id */
 export function usePickedOutput(rid: string): string | null {
-  const p = useSyncExternalStore(subscribe, () => picked)
+  const p = useSyncExternalStore(subscribe, () => picked, () => picked)
   return p?.rid === rid ? p.id : null
 }
 

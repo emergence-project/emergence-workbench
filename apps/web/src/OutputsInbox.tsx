@@ -10,7 +10,7 @@ import { OutputCard } from './OutputsPage'
 import { OutputInfo } from './OutputInfo'
 import { OutputGroupHead } from './OutputGroup'
 import { handedBy } from './outputGroups'
-import { askDelete, OutputDeleteDialog, outputMenu, outputPress, useAskingDelete, useOutputActions } from './outputActions'
+import { askDelete, infoHint, OutputDeleteDialog, outputMenu, outputPress, OutputsReadBanner, OutputsReadFailed, useAskingDelete, useOutputActions } from './outputActions'
 import { bytes, keptState, pickOutput, useKeptScroll, useOutputs, usePickedAny, whenShort } from './outputsView'
 import { usePhone } from './phoneLayout'
 import { store } from './store'
@@ -87,6 +87,8 @@ const useAllShown = keptState<boolean>(false)
 export function OutputsInbox({ rightOpen, onSaved }: { rightOpen: boolean; onSaved(m: string): void }) {
   const q = useOutputInbox()
   const picked = usePickedAny()
+  const phone = usePhone()
+  const retry = () => void q.refetch()
   const scroll = useKeptScroll('inbox', !!q.data)
   // 이 화면을 떠나면 고름을 푼다 (프로젝트 작업물 화면과 같게)
   useEffect(() => () => { pickOutput('', null); askDelete(null) }, [])
@@ -104,9 +106,10 @@ export function OutputsInbox({ rightOpen, onSaved }: { rightOpen: boolean; onSav
             {n > 0 && <b className="ob-turn">{t(`기다림 ${n}`, `Waiting ${n}`)}</b>}
           </div>
           <p className="ob-desc">{t('모든 프로젝트에서 확인을 기다리는 작업물입니다. 판 · 근거 · 보관과 정리는 그 프로젝트의 자료 › 작업물에서 합니다.', 'Outputs waiting for you in every project. Versions, evidence, archiving and tidying are in each project\'s Materials › Outputs.')}</p>
-          {q.error ? <Empty>{t('작업물을 읽지 못했습니다.', 'Could not read the outputs.')} {q.error.message}</Empty>
-            : !q.data ? <Empty>{t('불러오는 중…', 'Loading…')}</Empty>
+          {/* 받아 둔 목록이 있으면 다시 받기가 실패해도 그대로 그린다 (오류는 위의 띠로) */}
+          {!q.data ? q.error ? <OutputsReadFailed error={q.error} onRetry={retry} /> : <Empty>{t('불러오는 중…', 'Loading…')}</Empty>
               : <>
+                {q.error && <OutputsReadBanner error={q.error} onRetry={retry} />}
                 {!n && <EmptyBox className="outputs-empty"><p>{t('기다리는 작업물이 없습니다.', 'No outputs are waiting.')}</p></EmptyBox>}
                 {places.map((p) => <PlaceGroup key={p.rid} p={p} folds={folds} picked={picked} />)}
               </>}
@@ -114,7 +117,7 @@ export function OutputsInbox({ rightOpen, onSaved }: { rightOpen: boolean; onSav
       </section>
       {rightOpen && <InfoOrAgent ui="작업물 정보 사이드바" onSaved={onSaved}>
         <div className="rs-scroll">{picked ? <OutputInfo key={`${picked.rid}/${picked.id}`} rid={picked.rid} place={titleOf(picked.rid)} />
-          : <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{t('카드 ⋯의 「정보 보기」를 누르면 판과 사용처가 여기 보입니다.', 'Choose "Show info" in a card\'s ⋯ menu to see its versions and where it is used.')}</p></EmptyBox>}</div>
+          : <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{infoHint(phone)}</p></EmptyBox>}</div>
       </InfoOrAgent>}
       {picked && <InboxDialogs rid={picked.rid} />}
     </main>
@@ -181,6 +184,6 @@ function InboxDialogs({ rid }: { rid: string }) {
   const asking = useAskingDelete()
   if (!all) return null
   return <>
-    {asking && <OutputDeleteDialog list={all.filter((x) => asking.includes(x.id))} onDone={() => askDelete(null)} onDelete={async (ok) => { await a.remove(ok); if (ok.length) pickOutput(rid, null) }} />}
+    {asking && <OutputDeleteDialog list={all.filter((x) => asking.includes(x.id))} onDone={() => askDelete(null)} onDelete={async (ok) => { const { done } = await a.remove(ok); if (done.length) pickOutput(rid, null) }} />}
   </>
 }
