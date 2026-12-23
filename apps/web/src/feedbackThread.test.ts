@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { feedbackConversation, feedbackThread, lockedBefore, reworked, splitThread, summaryAt, summaryRows, talkStart } from './feedbackThread'
+import { feedbackConversation, feedbackThread, lockedBefore, reworked, talkStart } from './feedbackThread'
 
 const status = { state: '반영' as const, note: '처리한 글', commit: 'abc1234' }
 
@@ -72,14 +72,12 @@ describe('feedbackThread', () => {
       { who: 'Claude', kind: '다시 처리', note: '셋째', commit: 'c3', changes: [] },
     ])
     expect(reworked(e)).toBe(true)
-    expect(splitThread(steps)).toMatchObject({ folded: 2, latest: [{ kind: '반려', at: 'T2' }, { kind: '다시 처리', note: '셋째' }] })
   })
 
   it('반려 하나뿐이면 접지 않고, 새 반려를 다시 처리하기 전이면 대기', () => {
     const one = { status: { state: '반영' as const, note: '지금', rework: 'T1', revised: [{ at: 'T1', note: '처음' }] }, review: { verdict: '반려' as const, at: 'T1' } }
     const steps = feedbackThread(one)
     expect(steps.map((s) => s.kind)).toEqual(['처리', '반려', '다시 처리'])
-    expect(splitThread(steps).folded).toBe(0)
     const again = { ...one, review: { verdict: '반려' as const, at: 'T9', history: [{ verdict: '반려' as const, at: 'T1' }] } }
     expect(feedbackThread(again).map((s) => s.kind)).toEqual(['처리', '반려', '다시 처리', '반려', '대기'])
   })
@@ -115,36 +113,6 @@ describe('feedbackConversation (10/8 대화 화면)', () => {
     const e = { status, review: { verdict: '반려' as const, at: '2026-10-04T14:00' }, comments: [{ at: '2026-10-04T15:00', note: '그리고' }] }
     expect(feedbackConversation({ status }).map((s) => s.kind)).toEqual(['처리'])
     expect(feedbackConversation(e).map((s) => s.kind)).toEqual(['처리', '반려', '코멘트', '대기'])
-  })
-})
-
-describe('summaryRows', () => {
-  it('세 칸마다 그 글이 마지막으로 바뀐 처리의 시각', () => {
-    const rows = summaryRows({
-      state: '반영', understood: '제목만 키운다', cause: '옅은 회색', note: '진하게', handled_at: '2026-10-04T11:20',
-      revised: [
-        { at: '2026-10-04T10:00', understood: '모두 키운다', note: '모두 키움', handled_at: '2026-10-04T09:50' },
-        { at: '2026-10-04T10:40', understood: '제목만 키운다', note: '제목만 키움', handled_at: '2026-10-04T10:20' },
-      ],
-    })
-    expect(rows).toEqual([
-      { field: 'understood', text: '제목만 키운다', at: '2026-10-04T10:20' },
-      { field: 'cause', text: '옅은 회색', at: '2026-10-04T11:20' },
-      { field: 'note', text: '진하게', at: '2026-10-04T11:20' },
-    ])
-    expect(summaryRows({ state: '답변', note: '답' })).toEqual([{ field: 'note', text: '답' }])
-  })
-
-  it('처리 뒤에 단 마지막 답은 「최근 답」 줄로, 카드 시각도 그 답으로 (11/10 09:31)', () => {
-    const st = {
-      state: '답변' as const, note: '처리', handled_at: '2026-11-08T16:55',
-      replies: [{ at: '2026-11-10T00:12', to: 'b', note: '나중 답' }, { at: '2026-11-08T16:50', to: 'a', note: '처리 전 답' }],
-    }
-    expect(summaryRows(st).at(-1)).toEqual({ field: 'reply', text: '나중 답', at: '2026-11-10T00:12' })
-    expect(summaryAt(st)).toBe('2026-11-10T00:12')
-    const before = { ...st, replies: [st.replies[1]!] }
-    expect(summaryRows(before).map((r) => r.field)).toEqual(['note'])
-    expect(summaryAt(before)).toBe('2026-11-08T16:55')
   })
 })
 

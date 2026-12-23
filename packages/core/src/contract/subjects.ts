@@ -6,6 +6,9 @@ import { z } from 'zod'
 import { FIELD_COLORS } from '../field-colors.js'
 export { FIELD_COLORS, type FieldColor } from '../field-colors.js'
 
+/** 분류 id 목록이 prefix나 그 아래에 드는가. prefix가 ''이면 분류가 없는 것 (서버의 거르기 · 수 세기와 화면의 거르기가 함께 쓴다) */
+export const matchesSubject = (ids: readonly string[] | undefined, prefix: string): boolean => prefix === '' ? !ids?.length : !!ids?.some((id) => id === prefix || id.startsWith(`${prefix}/`))
+
 const counts = { notes: z.number(), figures: z.number(), papers: z.number() }
 const subject = { id: z.string(), name: z.string(), parent: z.string().nullable(), color: z.enum(FIELD_COLORS).optional() }
 

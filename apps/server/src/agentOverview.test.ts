@@ -4,7 +4,6 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { awaitsUserReview } from '@rw/core'
 import { generateOverview, overviewRow } from './agentOverview.js'
-import { isUserTurnRecord, lastAnsweringAgent } from './comments.js'
 import { gitTest, syncRepo } from './gitSyncTestkit.js'
 import { app, R, repo, tmp, useSampleApp } from './testkit.js'
 import { Workbench } from './workbench.js'
@@ -38,19 +37,6 @@ describe('agent overview', () => {
     expect(closed.statusCode).toBe(200)
     expect(await count()).toBe(before)
     expect(await turnOf(id)).toBeUndefined()
-  })
-
-  it('차례 규칙: 에이전트가 물은 것은 대기일 때, 내가 쓴 것은 마지막 글이 에이전트의 답일 때', () => {
-    const said = (by: string) => ({ by, at: '2026-10-14 10:40', body: '글' })
-    expect(isUserTurnRecord({ kind: '질문', by: 'claude', state: '대기', answers: [] })).toBe(true)
-    expect(isUserTurnRecord({ kind: '질문', by: 'claude', state: '답함', answers: [said('사용자')] })).toBe(false)
-    expect(isUserTurnRecord({ kind: '질문', state: '대기', answers: [] })).toBe(false)
-    expect(isUserTurnRecord({ kind: '질문', state: '답함', answers: [said('claude'), said('앱')] })).toBe(true)
-    expect(isUserTurnRecord({ kind: '지시', state: '대기', answers: [said('claude'), said('사용자')] })).toBe(false)
-    expect(isUserTurnRecord({ kind: '질문', state: '끝냄', answers: [said('claude')] })).toBe(false)
-    expect(isUserTurnRecord({ kind: '메모', state: null, answers: [said('claude')] })).toBe(false)
-    expect(lastAnsweringAgent({ answers: [said('codex'), said('앱')] })).toBe('codex')
-    expect(lastAnsweringAgent({ answers: [said('codex'), said('사용자')] })).toBeUndefined()
   })
 
   it('counts the user\'s turn exactly like Home and lists the agent\'s turn', async () => {

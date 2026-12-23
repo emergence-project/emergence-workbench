@@ -51,7 +51,7 @@ function PromoteDialog({ rid, b, label, onClose }: { rid: string; b: Verificatio
       flash(t('라이브러리로 옮기고 새 대화에 검사를 맡겼습니다', 'Moved to the library and handed the check to a new conversation'))
     } catch (e) { setError(failText(e)); setBusy(false) }
   }
-  return <Dialog title={t('라이브러리에 올리기', 'Move to the library')} ui="라이브러리에 올리기 창" onClose={onClose} footer={<>
+  return <Dialog title={t('라이브러리에 올리기', 'Move to the library')} ui="라이브러리에 올리기" onClose={onClose} footer={<>
     {pick}<span className="sp" />
     <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
     <Button primary disabled={busy || !chosen || !moves.length || !!stop || !pair?.rid} data-ui="라이브러리에 올리기 확인" onClick={() => void submit()}>{t('올리기', 'Move')}</Button>

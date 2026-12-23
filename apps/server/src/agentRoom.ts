@@ -12,7 +12,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { CENTRAL_RID, DEBATE_DEFAULT, RoomState as RoomStateSchema, VerdictEntry as VerdictEntrySchema, type AgentKind, type VerdictEntry, type Chat, type ChatItem, type ChatMessageBody, type CentralState, type DebateSeat, type RoomMember, type RoomPerm, type RoomRules, type RoomState } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, DEBATE_DEFAULT, ROOM_MAX, RoomState as RoomStateSchema, VerdictEntry as VerdictEntrySchema, type AgentKind, type VerdictEntry, type Chat, type ChatItem, type ChatMessageBody, type CentralState, type DebateSeat, type RoomMember, type RoomPerm, type RoomRules, type RoomState } from '@rw/core/contract/agentChats'
 import { clip, LIVE, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { readOnlyAsk } from './agentReviewers.js'
 import type { CentralChats } from './agentCentral.js'
@@ -25,8 +25,7 @@ import { WorkbenchError } from './workbench.js'
 import { speaker } from './agentRelay.js'
 import { writeAtomic } from './fsutil.js'
 
-/** 사용자 말고 방에 둘 수 있는 수 (§7-3) */
-export const ROOM_MAX = 4
+export { ROOM_MAX }
 const now = () => new Date().toISOString()
 type Member = Extract<ChatItem, { kind: 'member' }>
 const SAVED = RoomStateSchema.omit({ asking: true, log: true })

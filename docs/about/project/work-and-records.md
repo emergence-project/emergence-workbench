@@ -18,6 +18,7 @@ code:
   - apps/web/src/RecordList.tsx
   - apps/web/src/RecordBoard.tsx
   - apps/web/src/recordsPanelHelpers.ts
+  - packages/core/src/record-turn.ts
   - apps/web/src/WorkLog.tsx
   - apps/server/src/comments.ts
   - apps/server/src/commentsRead.ts

@@ -333,6 +333,8 @@ export const AllBodyOnlyResult = z.object({ notes: z.number(), template: z.strin
 // ---------- 지운 노트 (routes/noteTrash.ts) ----------
 
 /** 15일 보관하는 지운 연구노트·계산 노트. from: 원래 있던 곳 (저장소 기준), at·until: 지운 때와 정말 지워지는 때 (ISO) */
+/** 지운 노트를 휴지통에 두는 날 수 (10/4 「15일 보관 후 삭제」). 서버가 until을 이 값으로 셈하고, 화면의 안내 글이 같은 값을 말한다 */
+export const TRASH_DAYS = 15
 export const TrashedNote = z.object({ id: z.string(), name: z.string(), from: z.string(), at: z.string(), until: z.string() }).strict()
 export const TrashList = z.array(TrashedNote)
 export const RestoredNote = z.object({ path: z.string() }).strict()

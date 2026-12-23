@@ -55,16 +55,6 @@ describe('알림 종: 답할 것과 소식 (11/23)', () => {
   })
 })
 
-describe('완료로 접는 기록 (11/23)', () => {
-  it('끝낸 것과, 에이전트가 물은 것에 내가 답한 것. 내가 물어 답을 받은 것은 아니다', async () => {
-    const { isDoneRecord } = await import('./recordsPanelHelpers')
-    expect(isDoneRecord({ kind: '메모', state: '끝냄' })).toBe(true)
-    expect(isDoneRecord({ kind: '질문', by: 'claude', state: '답함' })).toBe(true)
-    expect(isDoneRecord({ kind: '질문', by: 'claude', state: '대기' })).toBe(false)
-    expect(isDoneRecord({ kind: '질문', state: '답함' })).toBe(false)
-  })
-})
-
 describe('알림 종: 수로만 아는 알림 (11/23)', () => {
   it('점검 · 저장소 · 소개는 답할 것으로 세고, 새 추천은 소식. 0이면 없다', () => {
     const list = noticesOf({ counts: [

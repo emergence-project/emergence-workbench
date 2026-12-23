@@ -199,11 +199,6 @@ export async function githubVisibility(repo: string): Promise<Visibility> {
   return { kind: 'unknown', why: t(`GitHub가 ${res.status}로 답했습니다`, `GitHub answered ${res.status}`) }
 }
 
-/** owner/name이 공개로 확인되면 true (확인하지 못하면 false: 저장소 정하기에서 공개를 거르는 데만 쓴다. 올리기는 githubVisibility로 닫힌 쪽을 본다) */
-export async function isPublicOnGitHub(repo: string): Promise<boolean> {
-  return (await githubVisibility(repo)).kind === 'open'
-}
-
 const otherHostWarned = new Set<string>()
 /**
  * 개인 저장소 · 계정 저장소에 올리기 전에 그 저장소가 공개가 아닌지 본다 (보안 검토 L4, 12/2 닫힌 쪽으로).
