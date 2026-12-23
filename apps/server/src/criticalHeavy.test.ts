@@ -36,14 +36,14 @@ function onePress(ctx: PolicyCtx, cmd: string): void {
   const ask: Ask = { kind: 'ask', at: '', id: 'a', tool: 'Bash', summary: v.summary, ...(v.does && { does: v.does }), once: true, ...(v.critical && { critical: v.critical }), ...unreadShape(v, w) }
   expect(criticalOf(ask, { rid: ctx.rid }), cmd).toBeDefined()
   // 카드의 물음 · 까닭이 보는 함수와 같다. 더 또렷한 까닭(합치기 · 비밀 …)이 있는 카드만 그 까닭을 말한다
-  if (!unreadAsk(ask)) expect(['merge', 'restart', 'git', 'money', 'delete'], cmd).toContain(ask.critical)
+  if (!unreadAsk(ask)) expect(['merge', 'restart', 'git', 'money'], cmd).toContain(ask.critical)
 }
 
 /** 글에 강제 올리기가 적혀 있지만 낱말 첫 글자만 보면 놓치는 꼴 */
 const VISIBLE_FORCE = ['git push {--force,origin} x', 'git push -{f,u} origin x', 'git push --fo{rce,rce-with-lease} origin x', 'git push origin {x,+y}', 'F=--force; git push $F origin x', 'F="--force"; git push "$F" origin x', "F='-f'; git push ${F} origin x", 'export F=-f; git push $F origin x', 'F=--force git push $F origin x',
   'git push ${F:---force} origin x', 'git push ${F:=--force} origin x', 'git push ${F:+--force} origin x', 'git push "${F:---force}" origin x', 'A=--force; B=$A; git push $B origin x', 'R=+main; git push origin $R', 'git push origin ${R:-+main}', 'git push origin ${R:-:old}', 'args=(--force origin x); git push "${args[@]}"', 'args+=(--force); git push ${args[@]} origin x',
   'for f in --force -u; do git push $f origin x; done', 'set -- --force origin x; git push "$@"', 'p(){ git push "$@"; }; p --force origin x', `sh -c 'git push "$@"' _ --force origin x`, `sh -c 'git push $0 origin x' --force`, 'read F <<< --force; git push $F origin x', 'git push $(echo --force) origin x', 'git push `echo -f` origin x', `F=--force; sh -c "git push $F origin x"`,
-  'F=--force; timeout 5 git push $F origin x', 'F=--delete; git push origin $F old', 'S=push; git $S --force origin x', 'C="push --force"; git $C origin x', 'C="git push --force origin x"; $C', 'G=git; F=-f; $G push $F origin x']
+  'F=--force; timeout 5 git push $F origin x', 'F=--delete; git push origin $F old', 'S=push; git $S --force origin x', 'C="push --force"; git $C origin x', 'C="git push --force origin x"; $C', 'G=git; F=-f; $G push $F origin x', `git push $'--force' "$B"`, 'printf -v F %s --force; git push $F origin x', `bash <<< 'git push {--force,origin} x'`, 'F=--for; git push ${F}ce origin x']
 const VISIBLE_FORCE_CONFIG = ['git -c remote.origin.mirror=true push origin', 'git -c remote.origin.mirror push origin', 'git -c Remote.origin.Mirror=1 push origin', 'git -c remote.origin.push=+x:x push origin', 'git -c remote.origin.push=:old push origin', "git -c 'remote.origin.push=+refs/heads/*:refs/heads/*' push", 'git -c remote.origin.receivepack=/tmp/x push origin',
   'V=true; git -c remote.origin.mirror=$V push origin', 'V=+x:x git --config-env=remote.origin.push=V push origin', 'git --config-env remote.origin.mirror=V push origin', 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.mirror GIT_CONFIG_VALUE_0=true git push origin', `GIT_CONFIG_PARAMETERS="'remote.origin.mirror=true'" git push origin`,
   `git -c alias.p='push -f' p origin x`, 'git -c alias.p=push p --force origin x', 'git -c alias.p=push p origin +x', `git -c alias.p='!git push --force' p origin x`, 'git -c a=b -c remote.origin.mirror=true push origin']
@@ -108,7 +108,7 @@ describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
     for (const c of VISIBLE_FORCE) expect(ko(projEdit, c), c).toMatch(/ 실행$/)
     expect(ko(projEdit, 'F=--force; git push $F origin x')).toBe('git push $F origin x 실행')
     // 강제가 적혀 있지 않으면 한 번 누른다
-    for (const c of ['F=--no-verify; git push $F origin x', 'git push ${F:-origin} x', 'git push origin {x,y}', 'for b in a b; do git push origin $b; done', 'git -c remote.origin.mirror=false push origin', 'git -c remote.origin.push=x:x push origin', 'git -c alias.p=push p origin x', 'git -c a=b commit -m "do not push -f"', 'M="push --force is bad"; git -c a=b commit -m "$M"']) onePress(projEdit, c)
+    for (const c of ['F=--no-verify; git push $F origin x', 'git push ${F:-origin} x', 'git push origin {x,y}', 'for b in a b; do git push origin $b; done', 'git -c remote.origin.mirror=false push origin', 'git -c remote.origin.push=x:x push origin', 'git -c alias.p=push p origin x', 'git push origin "$BR" # --force', 'git -c a=b commit -m "do not push -f"', 'M="push --force is bad"; git -c a=b commit -m "$M"']) onePress(projEdit, c)
   })
   it('git 설정으로 적은 강제 올리기도 문장이다: mirror · push=+ · receivepack · 별칭, -c · --config-env · GIT_CONFIG_* (12/23 둘째 독립 검토)', () => {
     for (const c of VISIBLE_FORCE_CONFIG) expect(ko(projEdit, c), c).toMatch(/ 실행$/)

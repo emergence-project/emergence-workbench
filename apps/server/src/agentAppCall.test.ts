@@ -185,7 +185,8 @@ describe('중앙의 chat_answer', () => {
     await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('waiting'))
     const ask = chats.centralState().kids.find((k) => k.id === kid.id)!.ask!
     expect(ask.critical).toBeTruthy()
-    expect(chats.get(kid.id).items.find((i) => i.kind === 'ask')).toMatchObject({ does: 'outside', once: true, critical: 'outside' })
+    // 인터프리터의 글은 앱이 읽지 못한 것이라 「읽지 못한 명령」 카드의 꼴이다 (12/23, critical.ts unreadShape)
+    expect(chats.get(kid.id).items.find((i) => i.kind === 'ask')).toMatchObject({ does: 'run', once: true, critical: 'outside' })
     let status = 0
     try { chats.answerKid({ id: kid.id, ask: ask.id, answer: 'allow' }) } catch (e) { status = (e as { status?: number }).status ?? -1 }
     expect(status).toBe(409)
@@ -196,7 +197,7 @@ describe('중앙의 chat_answer', () => {
     // 연구 대화: 실행기가 OS 격리를 걸었다고 알리지 않으면(Codex · Gemini 엔진) 격리 밖으로 보아 묻고, 알리면 전처럼 지나간다
     const acp = await chats.openKid({ role: 'project', project: 'chiral', title: '격리 없음', task: '[card]' })
     await vi.waitFor(() => expect(chats.get(acp.id).state).toBe('waiting'))
-    expect(chats.get(acp.id).items.find((i) => i.kind === 'ask')).toMatchObject({ does: 'outside', once: true, critical: 'outside' })
+    expect(chats.get(acp.id).items.find((i) => i.kind === 'ask')).toMatchObject({ does: 'run', once: true, critical: 'outside' })
     const boxed = await chats.openKid({ role: 'project', project: 'chiral', title: '격리 안', task: '[sandboxed][card]' })
     await vi.waitFor(() => expect(chats.get(boxed.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'ran' })))
     chats.stopAll()

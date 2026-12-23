@@ -149,6 +149,7 @@ function writtenValues(text: string, segs: string[], outer: Values | undefined):
   for (const m of text.matchAll(/(?:^|[\s;&|({])([A-Za-z_]\w*)\+?=(\([^)]{0,2000}\)|\$?'[^']{0,2000}'|"(?:[^"\\]|\\.){0,2000}"|[^\s;&|)]*)/g)) add(m[1]!, m[2]!)
   for (const m of text.matchAll(/\bfor\s+(\w+)\s+in\s+([^;\n]{0,2000})/g)) for (const x of m[2]!.split(/\s+/)) add(m[1]!, x)
   for (const m of text.matchAll(/\bread\s+(?:-\w+\s+)*(\w+)\s*<<<\s*(\$?'[^']{0,2000}'|"[^"]{0,2000}"|[^\s;&|)]+)/g)) add(m[1]!, m[2]!)
+  for (const m of text.matchAll(/\bprintf\s+-v\s+(\w+)\s+([^;&|\n]{0,2000})/g)) for (const x of m[2]!.split(/\s+/)) add(m[1]!, x)
   for (const m of text.matchAll(/\bset\s+--\s+([^;&|\n]{0,2000})/g)) add('@', m[1]!)
   const funcs = new Set([...text.matchAll(/([\w-]+)\s*\(\s*\)/g)].map((m) => m[1]!))
   for (const seg of segs) {
@@ -162,7 +163,7 @@ function writtenValues(text: string, segs: string[], outer: Values | undefined):
 const TRIES = 64
 /** 조각의 변수 · 기본값(${F:---force}) · $(echo …)를 적힌 값으로 바꾼 글들 */
 function filledIn(seg: string, vals: Values): string[] {
-  let texts = [seg.replace(/"(\$(?:[@*]|\{\w+\[[@*]\]\}|\{[@*]\}))"/g, '$1').replace(/\$\(\s*(?:echo|printf)\s+([^()]*)\)|`\s*(?:echo|printf)\s+([^`]*)`/g, (_, a, b) => unquoted(a ?? b))]
+  let texts = [seg.replace(/\$(?=')/g, '').replace(/"(\$(?:[@*]|\{\w+\[[@*]\]\}|\{[@*]\}))"/g, '$1').replace(/\$\(\s*(?:echo|printf)\s+([^()]*)\)|`\s*(?:echo|printf)\s+([^`]*)`/g, (_, a, b) => unquoted(a ?? b))]
   // 값 안에 다른 변수가 든 것(A=--force; B=$A)까지 세 번
   for (let round = 0; round < 3; round++) {
     texts = texts.flatMap((t) => { const d = t.replace(/\$\{\w+:?[-=+]([^{}]*)\}/g, (_, x) => unquoted(x)); return d === t ? [t] : [d, t.replace(/\$\{(\w+):?[-=+][^{}]*\}/g, '${$1}')] })
@@ -518,7 +519,7 @@ export function weighCard(a: Weighed): CardWeight {
  * 중앙의 답을 막는 판정(criticalCard)이 같은 함수(core unreadAsk)로 이 꼴을 본다. 합치기 · 비밀처럼 더 또렷한 까닭이 있는 카드는 그 까닭을 그대로 둔다(그것도 사용자만 답한다)
  */
 export const unreadShape = (a: { does?: string | undefined; critical?: string | undefined }, w: CardWeight): { does: 'run'; once: true; critical: 'outside' } | Record<string, never> =>
-  w.unread && !w.heavy && a.does === 'outside' && (!a.critical || a.critical === 'none' || a.critical === 'outside') ? { does: 'run', once: true, critical: 'outside' } : {}
+  w.unread && !w.heavy && a.does === 'outside' && (!a.critical || ['none', 'outside', 'delete'].includes(a.critical)) ? { does: 'run', once: true, critical: 'outside' } : {}
 
 /** 옛 카드의 명령 전문 (물을 때 적어 둔 열쇠에서. 열쇠에 명령이 없으면 undefined) */
 export const keyCommand = (key: string): string | undefined => /^(?:delete|outside|Bash|unread|secret|bypass):([\s\S]*)$/.exec(key)?.[1]
