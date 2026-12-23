@@ -352,6 +352,9 @@ export const DEFAULT_SCREENS = [
   ['start', '#/start', '시작하기 단계'],
   // 계정 (10/21): 시작 준비 (꼭 할 것) · 연결. 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
   ['settings-accounts', '#/account', '시작 준비 요약'],
+  // 알림 종의 「다른 컴퓨터에 새 프로젝트」 소식이 여는 절 (12/23): GitHub에 있는 것은 받기, 없는 것은 어디에 있는지
+  // 종에서 누르지 않고 주소로 연다: 전체를 찍을 때는 앞 화면이 남긴 새 소식에 밀려 이 줄이 「더 보기」 뒤에 있을 수 있다
+  ['settings-account-elsewhere', '#/account/elsewhere', '다른 컴퓨터의 프로젝트'],
   // 계정 › 연결 맨 아래 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크
   ['settings-account-agents', '#/account', '에이전트 계정 줄'],
   // 설정 › 기기 관리 (11/20): 이 앱을 쓰는 컴퓨터 목록 (예제는 지어낸 기기 셋)
@@ -482,6 +485,8 @@ export const DEFAULT_SCREENS = [
   // 작업물은 작업별 묶음으로 보인다 (명세 114): shots.mjs가 색 바꾸기 그림과 2절 보고를 쓰는 작업 하나를 넣고 outputs-delete 뒤에 뺀다. 둘째 카드가 보고서, 넷째가 그래프 표다
   ['outputs', '#/r/{rid}/outputs', '작업물 작업 묶음'],
   ['outputs-info', '#/r/{rid}/outputs', '작업물 판', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=1'],
+  // 새 판 알림 (명세 114): 아직 보지 않은 새 판이 노트 둘을 바꾼 그림의 카드와 정보 칸. 노트와 표시는 outputs 화면의 작업과 함께 넣고 뺀다 (따로 찍을 때는 SHOTS_ONLY=outputs,outputs-changed,outputs-delete)
+  ['outputs-changed', '#/r/{rid}/outputs', '작업물 바뀐 노트', '[data-ui="작업물 화면"] [data-ui="작업물 카드"]:has-text("바뀜"), [data-ui="작업물 화면"] [data-ui="작업물 카드"]:has-text("changed")'],
   ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=3', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=1']],
   // 삭제 확인 창: 앞 화면(outputs-pick)이 고른 두 개(하나는 쓰임)를 그대로 두고 「삭제」를 누른다 (같은 주소라 고른 것이 남는다)
   ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', '선택 삭제'],
