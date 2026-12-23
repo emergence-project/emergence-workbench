@@ -36,7 +36,10 @@ code:
   - 차례 계산은 레일의 수 · 기록 패널 · `pnpm agent:feedback`과 같습니다. 화면은 저장한 기록을 바꾸지 않습니다.
 - 목록의 줄에서는 승인 · 재처리를 하지 않습니다. 줄을 펼쳐 보고서와 대화를 읽고 답합니다(한 번에 한 항목).
 - 대화는 주고받은 글(처리 · 답 · 사용자의 답 · 질문)과 그 항목을 맡은 에이전트 대화의 글을 시각순 한 줄기로 보입니다. 처리에서 바뀐 칸 · 반영 커밋 · 도구 단계는 접혀 있습니다. 사용자의 글은 관리자가 답하기 전까지 고치고, 마지막 답은 되돌립니다.
-- 답 입력란은 답의 종류에 따라 고를 수 있는 답이 다릅니다.
+- 자동 처리를 켰는지에 따라 대화와 의견 보내기로 갈립니다(12/23).
+  - 켜면 보고서 아래가 그 항목을 맡은 에이전트 대화 그대로입니다(여느 대화와 같은 모양 · 입력란). 종류를 고르지 않고 말하고, 대화가 아직 없으면 첫 글이 대화를 엽니다. 만들 내용이 바뀌면 에이전트가 보고서를 새 판으로 고칩니다. 「의견 보내기」는 쓸 수 없고, 「이대로 진행」은 결정을 묻는 답 모두에 있습니다. 피드백 화면에서 주고받은 옛 기록은 대화 위에 접혀 있습니다.
+  - 끄면 「의견」 칸에서 종류를 골라 보내고, 에이전트는 맡긴 뒤에 읽습니다. 사용자가 아직 확인하지 않은 중앙 대화의 글은 켜져 있어도 이 칸입니다.
+- 의견을 보내는 답 입력란은 답의 종류에 따라 고를 수 있는 답이 다릅니다.
   - 결과를 알린 답에는 진행 · 질문 · 논의 · 재처리(결과가 틀렸다, 기록은 반려)을 고르고, 질문이 골라진 채로 시작합니다.
   - 결정을 물은 답에는 진행 · 질문 · 논의 · 중단을 고르고, 진행이 골라진 채로 시작합니다. 대화가 남긴 글의 확인 물음에는 진행 · 논의 · 중단입니다.
   - 질문 · 재처리 · 논의는 글을 써야 보내고, 진행 · 중단은 글 없이도 보냅니다. 질문은 처리를 그대로 두고 답만 받고, 진행 · 재처리 · 논의는 에이전트가 다시 처리합니다(논의는 고치지 않고 시안 · 물음으로). 에이전트 차례에는 답을 기다립니다.
@@ -78,6 +81,10 @@ code:
   - 출처: #858
 - **피드백 화면을 한 패널 보고서와 대화로 다시 짠다: 차례 칩 · 일곱 열 표 · 진행 승인과 반영 확인. 사용자 결정 「이대로 만들기」.** (2026-12-02)
   - 출처: #959
+- **자동 처리를 켜면 종류 고르기 대신 맡은 대화로 이야기하고, 끄면 의견을 보낸다.** (2026-12-23)
+  - 까닭: 글이 곧바로 대화로 가는데 종류를 또 고르게 해, 사용자와 에이전트가 헷갈렸다.
+  - 다시 볼 때: 에이전트가 대화의 말을 승인으로 잘못 읽는 일이 생길 때.
+  - 출처: 사용자 결정(12/23 「좋아 이대로 하자」)
 
 <!-- en -->
 - Pick one turn: All, Your turn, Agent's turn or Done. All leaves out Done. When the user opens the page, Your turn is picked if there is any, otherwise All, and leaving the page resets it. The user can also filter by kind (fix, question, suggestion).
@@ -88,6 +95,9 @@ code:
   - The turn rules are the same as the rail count, the records panel and `pnpm agent:feedback`. The screen does not change the saved records.
 - The user does not approve or redo from a list row. Open the row, read the report and the conversation, and answer there (one item at a time).
 - The conversation shows the replies (handling, answers, the user's answers, questions) and the messages of the agent conversation that took the item as one thread in time order. Fields changed by a handling, the applied commit and tool steps are folded. The user can edit their own message until the maintainer answers, and undo their last answer.
+- Whether auto handling is on decides between a conversation and sending a reply (12/23).
+  - On: below the report is the agent conversation that handles the item, as it is (same look and input as any conversation). The user talks without picking a kind, and when there is no conversation yet, the first message opens one. When what is to be built changes, the agent writes a new version of the report. "Send a reply" cannot be used, and "Go ahead" is on every answer that asks for a decision. Earlier replies from the feedback screen are folded above the conversation.
+  - Off: the user picks a kind and sends it under "Reply", and the agent reads it after it is handed off. Text a central conversation left that the user has not confirmed uses this box even when auto handling is on.
 - The reply box offers different answers for each kind of answer.
   - On an answer that reports a result the user picks Proceed, Ask, Discuss or Revise (the result is wrong; saved as a revision), and it starts on Ask.
   - On an answer that asks the user to decide they pick Proceed, Ask, Discuss or Stop, and it starts on Proceed. On the check question of text a conversation left, it is Proceed, Discuss or Stop.
@@ -130,3 +140,7 @@ code:
   - Source: #858
 - **Rebuild the Feedback screen as one report and conversation: turn chip, seven-column table, approve to build and check result. The user's decision "build it as shown".** (2026-12-02)
   - Source: #959
+- **With auto handling on, the user talks in the handling conversation instead of picking a kind; with it off, they send a reply.** (2026-12-23)
+  - Why: the text went straight to a conversation, yet the user still had to pick a kind, which confused both the user and the agent.
+  - Revisit when: an agent wrongly reads words in the conversation as approval.
+  - Source: the user's decision (12/23)
