@@ -3,6 +3,8 @@
  * 「기록」 = 에이전트가 물은 기록 + 판단할 맡긴 일(+ 검토 문서), 「흐름」 = 결정할 흐름, 「수정 검토」 = 검토할 노트.
  * 줄의 합(total)이 레일의 프로젝트 배지(서버 research-issues의 counts, 검토할 문서 포함 12/12) · 기록 화면의 탭 「내 차례」와 같다. 남은 할 일은 내가 적은 일이라 여기에 넣지 않는다
  */
+import { plural, t } from './i18n'
+
 /**
  * 「내 차례」 한 셈 (명세 59): 에이전트가 물은 기록 + 판단할 지시 + 검토할 문서. 결정할 흐름과 확인만 남은 지시는 넣지 않는다.
  * 사이드바 기록 줄 · 현황 화면 · 기록 화면 · 오른쪽 기록 칸이 이 함수로 센다
@@ -16,4 +18,14 @@ export interface TurnParts { records: number; tasks: number; memo: number; flow:
 export function turnParts({ ask, task, flow, edit, review = 0 }: { ask: number; task: number; flow: number; edit: number; review?: number }): TurnParts {
   const records = myTurnCount({ ask, task, review })
   return { records, tasks: task, memo: myTurnCount({ ask, task: 0, review }), flow, edit, total: records + flow + edit }
+}
+
+/**
+ * 탭 머리 「내 차례」 수의 툴팁. flow = 확장이 내는 차례(usePluginTurns)의 합: 흐름이 읽기 전용이 된 뒤(명세 113) 내는 확장이 없어 늘 0이므로, 0이면 그 조각을 보이지 않는다
+ */
+export function turnTip({ ask, task, flow, edit, review = 0 }: { ask: number; task: number; flow: number; edit: number; review?: number }): string {
+  return t(
+    `내 차례: 에이전트가 물은 기록 ${ask} · 작업 결과 ${task}${review ? ` · 검토할 문서 ${review}` : ''}${flow ? ` · 흐름 결정 ${flow}` : ''} · 수정 검토 ${edit}`,
+    `Your turn: ${plural(ask, 'agent question')}, ${plural(task, 'task result')}${review ? `, ${plural(review, 'document to review')}` : ''}${flow ? `, ${plural(flow, 'flow decision')}` : ''}, ${plural(edit, 'edit review')}`,
+  )
 }

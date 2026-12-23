@@ -32,7 +32,7 @@ export function userTurnOf(wb: Workbench, edits = 0): UserTurn {
     confirm: turns.filter((x) => x === 'confirm').length,
     edits,
     records: userTurnRecords(wb.root),
-    problems: 0,
+    problems: 0, // flows are read-only (spec 113): only a plugin's userTurns can fill this
     reviews: reviewTurns(wb),
     ...Object.assign({}, ...installedPlugins().map((p) => p.userTurns?.(wb) ?? {})),
   }
@@ -109,7 +109,7 @@ export function generateOverview(rows: (OverviewRow | { folder: string; problem:
   for (const r of rows) {
     if ('problem' in r) { out.push(`| (읽지 못함) | \`${r.folder}\` | ${r.problem.replace(/\|/g, '/')} | | | |`); continue }
     const repo = [r.other && `${r.other.branch} 브랜치를 읽음 (기본 브랜치 ${r.other.defaultBranch}의 수와 다를 수 있음)`.replace(/\|/g, '/'), r.behind && `${r.behind}커밋 뒤`, r.ahead && `안 올린 커밋 ${r.ahead}`].filter(Boolean).join(' · ') || '—'
-    out.push(`| ${r.title.replace(/\|/g, '/')} | \`${r.folder}\` | ${parts([['맡긴 일 판단', r.user.tasks], ['맡긴 일 승인만', r.user.confirm], ['수정 검토', r.user.edits], ['물은 기록', r.user.records], ['흐름 결정', r.user.problems], ['검토할 문서', r.user.reviews]])} | ${parts([['답 없는 질문', r.agent.questions], ['대기 중인 지시', r.agent.instructions], ['사용자가 답한 질문', r.agent.replies], ['분류 전 기록', r.agent.unsorted], ['진행 중 맡긴 일', r.agent.working], ['할 일', r.agent.todos]])} | ${repo} | ${r.last ?? '—'} |`)
+    out.push(`| ${r.title.replace(/\|/g, '/')} | \`${r.folder}\` | ${parts([['작업 판단', r.user.tasks], ['작업 승인만', r.user.confirm], ['수정 검토', r.user.edits], ['물은 기록', r.user.records], ['흐름 결정', r.user.problems], ['검토할 문서', r.user.reviews]])} | ${parts([['답 없는 질문', r.agent.questions], ['대기 중인 지시', r.agent.instructions], ['사용자가 답한 질문', r.agent.replies], ['분류 전 기록', r.agent.unsorted], ['진행 중 작업', r.agent.working], ['할 일', r.agent.todos]])} | ${repo} | ${r.last ?? '—'} |`)
   }
   out.push('')
   return out.join('\n')
