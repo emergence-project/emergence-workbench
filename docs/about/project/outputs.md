@@ -101,13 +101,11 @@ mcp: [list_outputs, add_output]
 - 앱은 아무것도 저절로 지우지 않습니다. 근거로 쓰이는 동안은 보관 · 삭제하지 않습니다.
 - 두 컴퓨터 합치기는 작업물 때문에 바꾸지 않습니다.
 ### 결정
-- **에이전트 대화 목록의 「작업물」 줄 · 받은편지함과 대화 안 작업물 카드를 만든다(12/2 시안 F 안 A).** (2026-12-08)
-  - 까닭: 관리는 프로젝트마다 하고, 받은편지함은 기다림만 모아 사용자 차례를 한곳에서 본다. 앱 작업물(시안 · 앱 보고서)은 `add_output`이 프로젝트만 받아 빼 둔다.
 - **작업물은 파일(사람이 보는 결과)과 데이터(다시 계산에 쓰는 결과)로 나누고, 갈래와 형식은 앱이 확장자로 정한다(사용자 결정). 카드는 종류 대신 확장자를 보인다.** (2026-12-09)
   - 까닭: 옛 종류(그림 · 데이터 · 보고서 · 시안)는 형식과 목적이 섞여, 같은 pdf가 보고서도 그림도 됐다. 옛 `kind`는 읽기만 한다.
 - **작업물 화면 · 정보 패널 · 받은편지함에서 「라이브러리로 올리기」를 뺀다. 라이브러리가 그림 형식 작업물을 가져온다(사용자 결정, 「작업물을 공용 그림으로 가져오기」).** (2026-12-09)
 - **받은편지함을 프로젝트 → 건넨 대화 두 단계로 묶고, 아래 「곳마다 관리」 줄을 프로젝트 묶음의 머리로 합친다(사용자 결정, 12/20 시안 A2). 프로젝트의 자료 › 작업물 화면은 묶지 않는다.** (2026-12-20)
-  - 까닭: 대화 하나가 문제 하나를 맡아 작업물 수십 개를 건네면, 펼친 카드로는 어느 대화의 결과인지 보이지 않는다. 흐름 · 날짜로 묶으면 실제 기다림 80개가 모두 한 묶음이 됐다(근거로 쓰인 것이 없고, 모두 같은 날).
+  - 까닭: 대화 하나가 문제 하나를 맡아 작업물 수십 개를 건네면, 펼친 카드로는 어느 대화의 결과인지 보이지 않는다. 흐름 · 날짜로 묶으면 실제 기다림 80개가 모두 한 묶음이 됐다(근거로 쓰인 것이 없고, 모두 같은 날). 관리는 프로젝트마다 하고 받은편지함은 기다림만 모으는 것(12/8, 12/2 시안 F 안 A)은 그대로다. 앱 작업물(시안 · 앱 보고서)은 `add_output`이 프로젝트만 받아 빼 둔다.
   - 다시 볼 때: 작업물이 근거로 쓰여 흐름별로 보는 편이 낫거나, 프로젝트 화면에서도 대화별로 보고 싶을 때.
   - 출처: 12/20 시안 카드(사용자가 A2를 고름)
 - **작업물을 가운데 탭으로도 연다. 화면을 다 쓰는 「크게 보기」는 따로 만든다(사용자 결정).** (2026-12-22)
@@ -186,13 +184,11 @@ mcp: [list_outputs, add_output]
 - The app never deletes anything on its own. Outputs used as evidence are not archived or deleted.
 - Syncing between two computers does not change because of outputs.
 ### Decisions
-- **Build the "Outputs" row and inbox in the agent conversation list and the output cards inside conversations (12/2 mockup F, option A).** (2026-12-08)
-  - Why: management stays per project, and the inbox gathers only waiting outputs so the user sees their turn in one place. App outputs (mockups, app reports) are left out because `add_output` only takes projects.
 - **Outputs are split into files (results a person looks at) and data (results reused in computation), and the app sets the group and the format from the file extension (user decision). Cards show the extension instead of the kind.** (2026-12-09)
   - Why: the old kinds (figure, data, report, mockup) mixed format and purpose, so the same pdf was a report or a figure. The old `kind` is only read.
 - **The Outputs screen, the Info panel and the inbox no longer have "Add to the library". The library imports figure outputs instead (user decision, see "Importing outputs as shared figures").** (2026-12-09)
 - **Group the inbox in two levels, project then the conversation that handed the outputs over, and fold the "Manage per place" rows into the project group headers (user decision, 12/20 mockup A2). The project's Materials › Outputs screen stays ungrouped.** (2026-12-20)
-  - Why: when one conversation takes one problem and hands over dozens of outputs, a flat card grid does not show which conversation made what. Grouping by flow or by date put all 80 real waiting outputs in one group (none was used as evidence, and all were from the same day).
+  - Why: when one conversation takes one problem and hands over dozens of outputs, a flat card grid does not show which conversation made what. Grouping by flow or by date put all 80 real waiting outputs in one group (none was used as evidence, and all were from the same day). Management still stays per project and the inbox still gathers only waiting outputs (12/8, 12/2 mockup F, option A). App outputs (mockups, app reports) are left out because `add_output` only takes projects.
   - Revisit when: outputs get used as evidence so that grouping by flow works better, or the user wants conversation groups on the project screen too.
   - Source: 12/20 mockup card (the user chose A2)
 - **Outputs also open as a tab in the center. A "large view" that uses the whole screen is built separately (user decision).** (2026-12-22)
