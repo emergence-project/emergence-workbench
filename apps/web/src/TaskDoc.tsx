@@ -8,7 +8,7 @@ import { agentChatsApi, ConflictError, tasksApi, type Task, type TaskNext, type 
 import { askText } from './askText'
 import { t as tr } from './i18n'
 import { useNoteSections } from './MarkdownNote'
-import { followLink } from './noteReading'
+import { followLink, followPath } from './noteReading'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { openRecord } from './openRecord'
 import { Button, TextButton } from './parts/Button'
@@ -26,7 +26,8 @@ import { useClaimToNote } from './ClaimToNote'
 import { ClaimCard, ClaimStateTag } from './TaskClaim'
 import { ReviewDialog } from './ProofReview'
 import { OngoingChecks, RunCheckButton, RunCheckDialog, RunCheckMenu } from './RunCheck'
-import { HandOverDialog, NextStart } from './TaskStart'
+import { openHandOver } from './TaskHandOver'
+import { NextStart } from './TaskStart'
 import { useApplyTask, useTaskMarks, useTaskRuns, useZone, type Zone } from './taskDocData'
 import { CLOSED_NAME, claimState, statusFace, turnReasons } from './taskFacts'
 import { TaskRunTable } from './TaskRunTable'
@@ -49,7 +50,6 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const apply = useApplyTask(rid)
   const [run, setRun] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [handing, setHanding] = useState(false)
   const [checkId, setCheckId] = useState<string | null>(null), [reviewing, setReviewing] = useState(false)
   const client = useQueryClient()
   const api = tasksApi(rid)
@@ -118,19 +118,18 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
     else onSaved(tr('맡은 대화를 복원했습니다', 'Conversation restored'))
   }
   const revive = canWrite && row?.archived && !row.machine && <Button sm disabled={busy} data-ui="대화 복원" onClick={() => void reviveChat()}>{tr('대화 복원', 'Restore conversation')}</Button>
-  const handOver = canWrite && <Button sm disabled={busy} data-ui="새 대화에 맡기기" onClick={() => setHanding(true)}>{tr('새 대화에 맡기기', 'Hand to a new conversation')}</Button>
+  const handOver = canWrite && <Button sm disabled={busy} data-ui="새 대화에 맡기기" onClick={() => openHandOver(rid, t.id)}>{tr('새 대화에 맡기기', 'Hand to a new conversation')}</Button>
   const gone = !!v2.chat && list.isSuccess && (!row || (!!row.archived && !row.machine))
   // 독립 검산 (명세 110): 닫은 작업에서는 열지 않는다
   const onCheck = canWrite && !closed && rid !== LIBRARY_RID ? setCheckId : undefined
   const checked = checkId ? runs.data?.runs.find((r) => r.id === checkId) : undefined
   return (
     <div className="ws-doc" data-ui="작업 문서">
-      {handing && <HandOverDialog rid={rid} task={t} opinions={waiting.length} onClose={() => setHanding(false)} />}
       {checked && <RunCheckDialog rid={rid} task={t} claims={v2.claims} r={checked} onClose={() => setCheckId(null)} />}
       {reviewing && s && <ReviewDialog rid={rid} task={t} claims={v2.claims} sections={s} onClose={() => setReviewing(false)} />}
       <section className="pane">
         {/* 본문 틀은 노트 화면과 같다 (명세 107 H7) */}
-        <div className="scroll" ref={scroller} onClick={(e) => followLink(rid, e)}>
+        <div className="scroll" ref={scroller} onClick={(e) => { if (!followPath(rid, e)) followLink(rid, e) }}>
           <div className="page-body cn-body td-body">
             <header className="td-top" data-ui="작업 머리">
               <TextButton muted type="button" data-ui="작업 목록으로" onClick={() => go({ page: 'records', rid })}>← {tr('작업', 'Tasks')}</TextButton>

@@ -1,6 +1,9 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type Ref, type TextareaHTMLAttributes } from 'react'
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent, type Ref, type SyntheticEvent, type TextareaHTMLAttributes } from 'react'
+import { flushSync } from 'react-dom'
 import { bulletsToMarkdown, markdownToBullets } from '@rw/core'
 import { onListKey } from '../listInput'
+import { hereRid, useRefMenu } from '../RefMenu'
+import { refLink } from '../refText'
 import { SendArea } from './SendArea'
 
 /**
@@ -17,7 +20,7 @@ export function useListText(value: string, setValue: (v: string) => void) {
   if (display !== shown) setShown(display)
   const set = (v: string) => { setShown(v); setValue(bulletsToMarkdown(v)) }
   return {
-    value: display,
+    value: display, set,
     onChange: (e: ChangeEvent<HTMLTextAreaElement>) => set(e.target.value),
     onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => onListKey(e, set, { bullets: true }),
   }
@@ -37,9 +40,14 @@ function fitHeight(el: HTMLTextAreaElement): void {
 /**
  * 목록 쓰기를 하는 여러 줄 입력란. value · onText는 마크다운. onKeyDown(Esc 닫기 등)이 먼저 받고, 막지 않았으면 목록 쓰기.
  * onSend를 주면 ⌘↵로 보내는 SendArea로 그린다.
+ * @ · [[를 치면 노트 · 개념노트 · 문헌 · 파일을 찾는 목록이 뜨고, 고른 것은 글 속 링크로 들어간다 (12/23 사용자 결정 「기본 설정으로」).
  * grow: 높이를 글에 맞춘다 (12/2 피드백 「편집할 때 itemize/enumerate가 깨진다」: 저장된 글을 고치기로 열면 세 줄 상자에 갇혀 번호 · 글머리 목록이 보이지 않았다)
  */
-export function ListArea({ value, onText, onKeyDown, onSend, grow, ref, ...rest }: AreaProps & { value: string; onText(v: string): void; onSend?(): void; grow?: boolean }) {
+export function ListArea({ value, onText, onKeyDown, onSelect, onBlur, onSend, grow, rid, ref, ...rest }: AreaProps & {
+  value: string; onText(v: string): void; onSend?(): void; grow?: boolean
+  /** 참조를 찾을 프로젝트. 없으면 지금 화면의 프로젝트 */
+  rid?: string
+}) {
   const list = useListText(value, onText)
   const own = useRef<HTMLTextAreaElement | null>(null)
   useLayoutEffect(() => { if (grow && own.current) fitHeight(own.current) }, [grow, list.value])
@@ -48,8 +56,19 @@ export function ListArea({ value, onText, onKeyDown, onSend, grow, ref, ...rest 
     if (typeof ref === 'function') ref(el)
     else if (ref) ref.current = el
   }
-  const key = (e: KeyboardEvent<HTMLTextAreaElement>) => { onKeyDown?.(e); if (!e.defaultPrevented) list.onKeyDown(e) }
-  return onSend
-    ? <SendArea {...rest} ref={setRef} value={list.value} onChange={list.onChange} onKeyDown={key} onSend={onSend} />
-    : <textarea {...rest} ref={setRef} value={list.value} onChange={list.onChange} onKeyDown={key} />
+  const refs = useRefMenu(own, (x, at) => {
+    const el = own.current
+    if (!el) return
+    const link = refLink(x, rid ?? hereRid())
+    flushSync(() => list.set(el.value.slice(0, at.start) + link + el.value.slice(at.end)))
+    el.setSelectionRange(at.start + link.length, at.start + link.length)
+  }, rid)
+  const area = {
+    ...rest, ref: setRef, value: list.value,
+    onChange: (e: ChangeEvent<HTMLTextAreaElement>) => { list.onChange(e); refs.sync() },
+    onSelect: (e: SyntheticEvent<HTMLTextAreaElement>) => { onSelect?.(e); refs.sync() },
+    onBlur: (e: FocusEvent<HTMLTextAreaElement>) => { refs.close(); onBlur?.(e) },
+    onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => { if (refs.key(e)) return; onKeyDown?.(e); if (!e.defaultPrevented) list.onKeyDown(e) },
+  }
+  return <>{onSend ? <SendArea {...area} onSend={onSend} /> : <textarea {...area} />}{refs.menu}</>
 }

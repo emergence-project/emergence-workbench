@@ -98,6 +98,10 @@ export const Attach = z.object({
   text: z.string().max(4000).optional(),
 }).strict()
 
+/** 「새 대화에 맡기기」로 보낸 작업 내용 (첫 지시에만, 서버가 붙인다): 그때 보낸 1절 · 참고 자료 · 전달하지 못했던 의견. 화면은 접힌 카드로 */
+export const HandedTask = z.object({ id: z.string(), title: z.string(), plan: z.string(), references: z.array(z.string()), opinions: z.array(z.object({ id: z.string(), text: z.string() }).strict()).optional() }).strict()
+export type HandedTask = z.infer<typeof HandedTask>
+
 export const Todo = z.object({ text: z.string(), state: z.enum(TODO_STATES) }).strict()
 
 /** 노트 고침 한 번의 바뀐 곳 (보이려고 줄인 앞뒤 글) */
@@ -154,9 +158,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * mid = 일하는 중에 보내 그 차례에 섞여 읽힌 지시 (차례를 열지 않음, 11/30),
    * nudge = 그 보고 부탁 (11/30, 사용자 말로 넘기지 않는다), resumed = 앱이 다시 켜져 멈춘 차례를 잇는 말 (보고 부탁 차례를 이은 것도 부탁한 차례로 센다),
    * relayed = 중앙 대화가 하위 대화에 보낸 말 (chat_send · chat_open의 지시, 11/30 사용자 결정): 사용자 말풍선을 왼쪽에 「중앙이 전함」으로, 에이전트에게는 「[중앙이 전함]」을 붙여 사용자의 승인이 아니라고 넘긴다,
-   * from = 다른 대화가 전한 말 (명세 111, contract/agentTalk.ts). relayed와 함께 있다
+   * from = 다른 대화가 전한 말 (명세 111, contract/agentTalk.ts). relayed와 함께 있다,
+   * task = 이 말과 함께 맡긴 작업
    */
-  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional() }).strict(),
+  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), task: HandedTask.optional(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional() }).strict(),
   z.object({ kind: z.literal('text'), at: z.string(), text: z.string(), sub: z.boolean().optional() }).strict(),
   /**
    * 에이전트가 쓴 도구 한 번. outside = 범위 밖을 읽음, sub = 서브에이전트가 씀.
