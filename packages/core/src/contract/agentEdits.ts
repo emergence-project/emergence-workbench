@@ -12,6 +12,8 @@ export const EditTarget = z.discriminatedUnion('kind', [
 ])
 /** 검토를 기다리는 노트 한 줄 (changes = 바뀐 곳 수) */
 export const EditReviewRow = z.object({ key: z.string(), target: EditTarget, title: z.string(), since: z.string(), updated: z.string(), agents: z.array(z.string()), changes: z.number(),
+  /** 한 번에 정하는 묶음의 수 (12/23) */
+  bundles: z.number(),
   /** 이번 검토에 걸린 문단의 출처 링크들 (명세 109): 저장하지 않고 글에서 계산한다. 없으면 칸도 없다 */
   sources: z.array(z.object({ task: z.string(), claim: z.string(), mark: z.string() }).strict()).optional() }).strict()
 /** 확인된 노트에 대한 에이전트 쓰기 시도 (사용자 차례) */
@@ -23,12 +25,18 @@ export const EditAttempt = z.object({ key: z.string(), target: EditTarget, title
 /** 에이전트가 고칠 때 바꾼 글마다 남긴 이유 한 줄 (10/14, MCP edit_note의 edits[].reason) */
 export const EditReason = z.object({ reason: z.string(), by: z.string().optional(), at: z.string() }).strict()
 export const EditHunk = z.object({ id: z.string(), b0: z.number(), b1: z.number(), c0: z.number(), c1: z.number(), base: z.string(), current: z.string(), section: z.string().optional(), prev: z.string().optional(), next: z.string().optional(), reason: EditReason.optional() }).strict()
+/**
+ * 바뀐 곳의 묶음 (12/23): 대화의 한 차례가 마지막으로 고친 곳들. kind: chat = 앱 안 대화의 차례(at = 그 차례가 시작한 때),
+ * outside = 대화 밖에서 온 고침(앱 밖 에이전트 · 수정 요청의 답 · 노트에 반영), before = 차례를 적기 전의 고침. hunks = 바뀐 곳의 id, 문서 순서
+ */
+export const EditBundle = z.object({ id: z.string(), kind: z.enum(['chat', 'outside', 'before']), chat: z.string().optional(), at: z.string(), notes: z.array(z.string()), hunks: z.array(z.string()) }).strict()
 export const EditReview = z.object({
   key: z.string(), target: EditTarget, title: z.string(), hash: z.string(), since: z.string(), updated: z.string(),
   agents: z.array(z.string()),
   /** 에이전트가 고칠 때 남긴 한 줄들 (최근 것이 뒤) */
   notes: z.array(z.string()),
   hunks: z.array(EditHunk),
+  bundles: z.array(EditBundle),
   /** 바뀐 곳에서 묻기(10/14)가 쓰는 노트 기록 대상 (comments/<대상>.md). 개념노트 · 기록을 붙이지 않는 노트는 없음 */
   record: z.object({ target: z.string(), title: z.string(), source: z.string().optional() }).strict().optional(),
 }).strict()
@@ -52,6 +60,8 @@ export const SuggestionDecided = z.object({ ok: z.literal(true), hash: z.string(
 export const SuggestionOpinionSent = z.object({ ok: z.literal(true), suggestion: EditSuggestion, file: CommentFile.optional() }).strict()
 /** GET · POST /agent-edits/review. 바뀐 곳이 없으면 null */
 export const EditReviewOne = z.object({ review: EditReview.nullable() }).strict()
+/** POST /agent-edits/bundle: 정한 뒤의 검토. kept = 사용자가 다시 고친 글이라 되돌리지 않고 남긴 곳의 수 */
+export const EditBundleDecided = z.object({ review: EditReview.nullable(), kept: z.number() }).strict()
 /** POST /agent-edits/write (확인된 노트를 허락 없이 쓰면 428) */
 /** suggested = 내 문단이라 쓰지 않고 제안으로 둔 곳의 수 (11/16) */
 export const AgentWritten = z.object({ ok: z.literal(true), hash: z.string(), changes: z.number(), suggested: z.number().optional(), key: z.string() }).strict()
@@ -66,6 +76,8 @@ export const EditOk = z.object({ ok: z.literal(true) }).strict()
 export const EDIT_ACTIONS = ['accept', 'revert', 'edit'] as const
 /** hash: 검토를 열 때 받은 노트 hash. text: 직접 고치기(edit)의 글 */
 export const DecideBody = z.object({ key: z.string(), hash: z.string(), hunk: z.string(), action: z.enum(EDIT_ACTIONS), text: z.string().optional() })
+/** 묶음 하나를 한 번에 승인하거나 되돌리기 (12/23) */
+export const BundleBody = z.object({ key: z.string(), hash: z.string(), bundle: z.string(), action: z.enum(['accept', 'revert']) })
 /** 바뀐 곳에서 묻기 (10/14): 질문은 답만 받고, 수정은 에이전트가 그 문단을 다시 고치게 한다 */
 export const EDIT_ASKS = ['질문', '수정'] as const
 export const DiscussBody = z.object({ key: z.string(), hash: z.string(), hunk: z.string(), ask: z.enum(EDIT_ASKS), text: z.string() })
@@ -90,6 +102,9 @@ export type EditReviewRow = z.infer<typeof EditReviewRow>
 export type EditAttempt = z.infer<typeof EditAttempt>
 export type EditHunk = z.infer<typeof EditHunk>
 export type EditReason = z.infer<typeof EditReason>
+export type EditBundle = z.infer<typeof EditBundle>
+export type EditBundleDecided = z.infer<typeof EditBundleDecided>
+export type BundleBody = z.input<typeof BundleBody>
 export type EditReview = z.infer<typeof EditReview>
 export type EditList = z.infer<typeof EditList>
 export type EditReviewOne = z.infer<typeof EditReviewOne>

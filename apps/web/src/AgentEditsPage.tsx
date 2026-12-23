@@ -16,7 +16,7 @@ import { useAgentEdits, useTopicsOverview } from './projectQueries'
 import { LOOSE_NOTES_LABEL } from './noteKinds'
 import { qk } from './queries'
 import { go, type Route } from './router'
-import { editNotes } from './editNotes'
+import { BundleHead, keptLine, useBundles } from './EditBundles'
 import { agentName, localStamp, shortStamp } from './taskView'
 import { AgentTag } from './parts/NameTag'
 import { chooseRecordFilter, chooseRecordPlace } from './workRecords'
@@ -115,7 +115,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                   </table>
                 </div>
               )}
-              {key && row && <ReviewOf key={key} k={key} raw={raw} version={version} onChanged={load} onSaved={onSaved}
+              {key && row && <ReviewOf key={key} k={key} raw={raw} version={version} stamp={`${row.updated}|${row.changes}`} onChanged={load} onSaved={onSaved}
                 view={isMarkdown(row.target) && (
                   <Segmented className="ae-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="고침 보기 고르기">
                     <button type="button" role="radio" aria-checked={!raw} className={raw ? '' : 'on'} onClick={() => setRaw(false)}>{t('보기', 'Rendered')}</button>
@@ -173,7 +173,8 @@ function EditSources({ rid, file }: { rid: string; file: string }) {
   )
 }
 
-function ReviewOf({ k, raw, version, view, onChanged, onSaved }: { k: string; raw: boolean; version: number; view?: ReactNode; onChanged(): void; onSaved(msg: string): void }) {
+/** stamp: 목록의 줄이 바뀐 표시. 오른쪽 사이드바에서 승인하면 여기서도 다시 읽는다 */
+function ReviewOf({ k, raw, version, stamp, view, onChanged, onSaved }: { k: string; raw: boolean; version: number; stamp: string; view?: ReactNode; onChanged(): void; onSaved(msg: string): void }) {
   const [rv, setRv] = useState<EditReview | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
@@ -185,7 +186,7 @@ function ReviewOf({ k, raw, version, view, onChanged, onSaved }: { k: string; ra
   const rid = rv?.target.kind === 'note' ? rv.target.rid : undefined
   const recordTarget = rv?.record?.target
   const load = useCallback(() => { agentEditsApi.review(k).then((r) => setRv(r.review)).catch((e: Error) => onSaved(e.message)) }, [k, onSaved])
-  useEffect(() => { if (!busy) load() }, [load, version]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!busy) load() }, [load, version, stamp]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!rid || !recordTarget) { setRecords([]); return }
     // 기록 파일이 아직 없으면(404) 물은 것이 없다
@@ -204,12 +205,15 @@ function ReviewOf({ k, raw, version, view, onChanged, onSaved }: { k: string; ra
       return false
     }
   }
-  const act = async (h: EditHunk, action: EditAction, text?: string): Promise<boolean> => {
+  const bundles = useBundles(rv)
+  const act = (h: EditHunk, action: EditAction, text?: string) => run((v) => agentEditsApi.decide(k, v.hash, h.id, action, text))
+  const run = async (decide: (rv: EditReview) => Promise<{ review: EditReview | null; kept?: number }>): Promise<boolean> => {
     if (!rv) return false
     setBusy(true)
     try {
-      const r = await agentEditsApi.decide(k, rv.hash, h.id, action, text)
+      const r = await decide(rv)
       setRv(r.review)
+      if (r.kept) onSaved(keptLine(r.kept))
       onChanged()
       return true
     } catch (e) {
@@ -221,33 +225,29 @@ function ReviewOf({ k, raw, version, view, onChanged, onSaved }: { k: string; ra
   const toggle = (id: string) => setExpanded((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   if (rv === undefined) return null
   if (rv === null) return <p className="muted">{t('이 노트의 고침은 모두 검토했습니다.', 'All edits to this note are reviewed.')}</p>
-  const groups = groupsOf(rv.hunks)
   const md = isMarkdown(rv.target) && !raw ? render : undefined
-  const notes = editNotes(rv.notes, rv.hunks)
   return (
     <div className="ae-review">
       {/* 아래 표의 머리: 이 자리가 무엇인지 · 바뀐 곳 수 · 보기 | 원문. 노트 이름은 위 표의 고른 줄에 있어 되풀이하지 않는다 (10/20 피드백) */}
       <div className="ae-review-head" data-ui="바뀐 곳 머리">
         <b>{t('이 노트에서 변경사항', 'Changes in this note')}</b>
-        <span className="muted">{t(`${rv.hunks.length}곳 · 절 ${groups.length} · ${when(rv.since)}부터`, `${rv.hunks.length} changed · ${groups.length} sections · since ${when(rv.since)}`)}</span>
+        <span className="muted">{t(`묶음 ${bundles.length} · 변경사항 ${rv.hunks.length}`, `${plural(bundles.length, 'group')} · ${rv.hunks.length} changed`)}</span>
         <span className="sp" />
         {view}
       </div>
-      {rv.target.kind === 'note' && <EditSources rid={rv.target.rid} file={rv.target.file} />}
-      <div className="ae-table" role="table" aria-label={t('변경사항', 'Changes')} data-ui="고침 비교" data-ui-item={rv.title}>
+      {/* 고친 대화는 묶음 머리에 있다. 차례를 적기 전의 고침이 남은 노트만 여기 모아 보인다 (12/23) */}
+      {rv.target.kind === 'note' && rv.bundles.some((b) => b.kind === 'before') && <EditSources rid={rv.target.rid} file={rv.target.file} />}
+      {bundles.map((x) => (
+      <section key={x.b.id} className="ae-table" data-ui="고침 비교" data-ui-item={rv.title}>
+      <BundleHead x={x} busy={busy} onAct={(b, action) => void run((v) => agentEditsApi.decideBundle(k, v.hash, b.id, action))} />
+      {x.open && <div className="ae-rows-table" role="table" aria-label={t('변경사항', 'Changes')}>
         <div className="ae-head" role="row">
           <span />
           <span role="columnheader">{t('전', 'Before')}</span>
           <span role="columnheader">{t('후', 'After')}</span>
           <span role="columnheader">{t('검토', 'Review')}</span>
         </div>
-        {/* 고친 까닭 (10/20 18:01 피드백): 이 고침 묶음 전체를 왜 했는지. 이름표를 달고, 바뀐 곳의 이유와 같은 말 · 되풀이는 뺀다.
-            표 머리 바로 밑 첫 줄로 (11/23 피드백: 표 밖에 떠 있어 이 표의 설명으로 안 읽혔다) */}
-        {notes.length > 0 && <div className="ae-notes" role="row" data-ui="고친 까닭">
-          <span className="ae-notes-h" role="cell">{t('에이전트가 적은 고친 까닭', 'Why the agent made these edits')}</span>
-          <ul role="cell">{notes.map((n) => <li key={n}>{n}</li>)}</ul>
-        </div>}
-        {groups.map((g, gi) => {
+        {groupsOf(x.hunks).map((g, gi) => {
           const sources = rid ? g.hunks.flatMap((h) => claimLinks(h.current)) : []
           return (
           <Fragment key={`${gi}:${g.hunks[0]!.id}`}>
@@ -264,7 +264,9 @@ function ReviewOf({ k, raw, version, view, onChanged, onSaved }: { k: string; ra
           </Fragment>
           )
         })}
-      </div>
+      </div>}
+      </section>
+      ))}
     </div>
   )
 }

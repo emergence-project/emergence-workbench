@@ -35,7 +35,7 @@ was: [layout/terms, principles/definitions]
 - **참고 자료** — 실제로 가진 PDF · 파일. 노트가 인용한 논문 정보(bib)와 논문 라이브러리의 PDF는 따로 봅니다. 왼쪽 사이드바 › 자료에서 봅니다.
 - **작업물** — 에이전트가 건넨 파일. 왼쪽 사이드바 › 자료 › 작업물에서 봅니다.
 - **왼쪽 목차** — 프로젝트 정보 · 에이전트 · 기록, 문서(수정 검토 · 원고 · 주제), 자료(참고 자료 · 작업물), 확장(켠 확장의 줄, 예: 흐름) 차례입니다. 에이전트 줄은 오른쪽 사이드바의 이 프로젝트 대화를 엽니다.
-- **파일** — 저장소의 모든 파일. 왼쪽 사이드바의 「파일」 탭에서 봅니다.
+- **파일** — 저장소의 모든 파일. 왼쪽 사이드바 머리줄의 ⋯ › 「파일」에서 봅니다.
 ### 지킬 것
 - 앱은 연구 저장소의 구조를 앱에 맞게 바꾸지 않습니다. 앱이 남기는 것은 `workbench/`에만 둡니다.
 - 정본은 GitHub에 있습니다. 맥의 폴더는 그 사본입니다.
@@ -75,7 +75,7 @@ was: [layout/terms, principles/definitions]
 - **Reference materials** — PDFs and files the user actually has. Paper details a note cites (bib) and PDFs in the paper library are seen separately. Seen in Left sidebar › Materials.
 - **Outputs** — files that agents handed over. Seen in Left sidebar › Materials › Outputs.
 - **Left table of contents** — Project info, Agent and Records; Documents (Edit review, Manuscript, Topics); Materials (References, Outputs); Extensions (rows of extensions that are on, such as Flow). The Agent row opens this project's conversations in the right sidebar.
-- **Files** — every file of the repository. Seen in the left sidebar's Files tab.
+- **Files** — every file of the repository. Seen in ⋯ › Files in the left sidebar header.
 ### Keep
 - The app does not change the structure of a research repository to suit itself. What the app keeps goes only in `workbench/`.
 - The source of truth is on GitHub. The folder on the Mac is a copy.
