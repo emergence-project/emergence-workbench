@@ -58,11 +58,7 @@ export class CentralChats extends TalkChats {
     const apps = this.otherApps, more = apps.length ? { apps } : {}
     if (!c) return { kids: [], app: this.app, ...more }
     const kids = this.kidsOf(c.id), held = (c.held ?? []).map((b) => ({ title: b.title, ...(b.at && { at: b.at }) }))
-    // 사용자가 답할 피드백. 하위 대화가 맡은 것은 그 줄이 대신한다
-    const owned = new Set(kids.filter((k) => !k.archived).flatMap((k) => [...(k.feedback ? [k.feedback] : []), ...(k.bundle ?? [])]))
-    const feedback = this.userFeedback().filter((f) => !owned.has(f.key))
-    const crashed = this.crashedOthers(c.id)
-    return { id: c.id, kids, app: this.app, ...more, ...(held.length && { held }), ...(feedback.length && { feedback }), ...(crashed.length && { crashed }) }
+    return { id: c.id, kids, app: this.app, ...more, ...(held.length && { held }) }
   }
 
   /** 중앙 메모 (설정 › 에이전트, memo_write) */

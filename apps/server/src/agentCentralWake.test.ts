@@ -173,11 +173,11 @@ describe('중앙을 저절로 깨우기', () => {
     expect(chats.get(kid.id).items.filter((i) => i.kind === 'error' && i.crash)).toHaveLength(2)
     expect(chats.get(c.id).items.some((i) => i.kind === 'user' && i.auto && i.text.includes('「2절」 비정상 종료 (2번째)'))).toBe(true)
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
-    // 하위 대화가 아닌 대화: 작업 현황의 내 차례 줄과 알림
+    // 하위 대화가 아닌 대화: 알림
     const other = chats.create({ rid: 'chiral', text: '[crash] 혼자' })
     await vi.waitFor(() => expect(centralPrompts()).toHaveLength(4))
     expect(centralPrompts()[3]).toContain('not your sub-conversation')
-    expect(chats.centralState().crashed).toEqual([expect.objectContaining({ id: other.id, count: 1 })])
+    expect(other.id).toBeTruthy()
     chats.stopAll()
   })
 

@@ -1,6 +1,6 @@
 // 중앙 대화 새로 시작 (11/30 사용자 결정 「중앙 대화 새로 시작」): 넘길 요약 초안.
 // 에이전트에게 묻지 않고 앱이 이미 가진 자료(하위 대화 · 의도 장부 · 내 차례 · 중앙의 마지막 글)로 모은다: 늘 같은 모양으로 바로 나오고, 사용자가 창에서 고친다
-import { APP_RID, CENTRAL_RID, type CentralDecision, type CentralKid, type CentralState, type ChatItem } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, type CentralDecision, type CentralKid, type ChatItem } from '@rw/core/contract/agentChats'
 import type { Stored } from './agentChats.js'
 import { oneLine } from './agentCentralDigest.js'
 import { t } from './i18n.js'
@@ -28,11 +28,14 @@ export function compactions(items: readonly ChatItem[]): { count: number; last?:
   return { count: all.length, ...(all.length && { last: all.at(-1)!.at }) }
 }
 
+/** Feedback the user has to answer: one line each in the summary handed to a fresh Central */
+export interface UserFeedback { key: string; target: string; text: string; at: string }
+
 export interface FreshSource {
   /** 옛 중앙의 하위 대화 (보관한 것은 빼고 싣는다) */
   kids: CentralKid[]
   decisions: CentralDecision[]
-  feedback: NonNullable<CentralState['feedback']>
+  feedback: UserFeedback[]
   /** 메모리 자리를 기다리는 앱 고치기의 제목 */
   held: string[]
   /** 옛 중앙의 마지막 에이전트 글 */
