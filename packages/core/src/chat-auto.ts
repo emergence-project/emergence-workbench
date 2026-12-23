@@ -182,7 +182,8 @@ function kindAny(cmd0: string, o: Where, depth: number): ChatKind {
     if (foreign) consider(more.ksh, true)
     if (more.unread && kind !== 'delete') kind = 'outside'
     if (q) {
-      const found = [...q.texts.map((x) => kindCore(x, o, depth)), ...[...q.inner, ...q.bodies].map((x) => commandKind(x, foreign ? { ...o, foreign } : o, depth + 1))]
+      // (다 읽지 못한 줄의 답은 정해져 있다: 하나씩 판정하지 않는다)
+      const found: ChatKind[] = q.unread ? [] : [...q.texts.map((x) => kindCore(x, o, depth)), ...[...q.inner, ...q.bodies].map((x) => commandKind(x, foreign ? { ...o, foreign } : o, depth + 1))]
       // 편집을 막는 대화(keepEdit): 읽기로만 보이던 줄에서 편집 · 삭제를 찾았거나 다 읽지 못했으면, 함께 찾은 「실행」 · 「외부」가 그것을 묻는 일로 풀지 않는다
       if (o.keepEdit && kind !== 'delete' && (kind === 'edit' || (first === 'read' && (q.unread || found.some((k) => k === 'edit' || k === 'delete'))))) kind = found.includes('delete') ? 'delete' : 'edit'
       else {

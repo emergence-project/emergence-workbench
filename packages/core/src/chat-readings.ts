@@ -52,9 +52,10 @@ function kshReading(cmd0: string): string | null {
 /**
  * ${ … } 안을 셸마다 다르게 읽는 곳. quote = 큰따옴표 안에서도 ' 가 따옴표다 (bash 3.2), brace = 홑 { 도 짝을 맞춘다 (zsh · ksh),
  * flat = 큰따옴표 안에서 다시 연 "…" 안의 ' 도 글자다 (zsh · dash), {} = 셋 다 아니다. 이 넷이 모든 셸을 다 그리지는 못한다: 넷이 서로 다르면 tailReadings 가 받는다.
- * 명세 128이 더한 셋: hash = 치환 안의 # 도 글자다, tick = ` … ` 안의 따옴표도 짝을 맞춘다, ansi = $'…' 를 안다 (dash는 모른다: $ 는 글자고 '…' 만 따옴표다)
+ * 명세 128이 더한 것: hash = 치환 안의 # 도 글자다, tick = ` … ` 안의 따옴표도 짝을 맞춘다, ansi = $'…' 를 안다 (dash는 모른다: $ 는 글자고 '…' 만 따옴표다),
+ * doc = 치환 안의 히어독 본문은 글자다 (bash 3.2 말고는 그렇게 읽는다)
  */
-interface Way { quote?: true; brace?: true; flat?: true; hash?: true; tick?: true; ansi?: true }
+interface Way { quote?: true; brace?: true; flat?: true; hash?: true; tick?: true; ansi?: true; doc?: true }
 /** 짝을 찾으며 겹쳐 들어가는 깊이의 한도 (넘으면 짝이 없는 것으로 본다) */
 const NEST_MAX = 100
 /**
@@ -76,11 +77,29 @@ function skipUnit(cmd: string, i: number, way: Way, dq = false, nest = 0): numbe
   if (ch === '$' && next === '[') return skipTo(cmd, i + 2, ']', way, dq, nest)
   return i + 1
 }
+/** at 의 << 가 여는 히어독의 본문: 받는 줄의 끝(from)부터 구분자 줄의 끝(to)까지. 히어독이 아니거나 닫지 않았으면 null */
+function docBody(cmd: string, at: number): { from: number; to: number } | null {
+  const m = /^<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([^\s;&|<>()'"\\]+))/.exec(cmd.slice(at, at + 80))
+  const from = m ? cmd.indexOf('\n', at + m[0].length) : -1
+  if (!m || from < 0) return null
+  const name = m[2] ?? m[3] ?? m[4]!
+  for (let i = from; i >= 0; i = cmd.indexOf('\n', i + 1)) {
+    let k = i + 1
+    if (m[1]) while (cmd[k] === '\t') k++
+    if (cmd.startsWith(name, k) && (k + name.length === cmd.length || cmd[k + name.length] === '\n')) return { from, to: k + name.length }
+  }
+  return null
+}
 /** 닫는 글자 바로 뒤의 자리. 괄호는 안쪽 괄호와 짝을 맞춘다 */
 function skipTo(cmd: string, from: number, close: string, way: Way, dq: boolean, nest: number): number {
   const open = close === ')' ? '(' : close === ']' ? '[' : close === '}' && way.brace ? '{' : ''
   let depth = 1
+  let body: { from: number; to: number } | null = null
   for (let j = from; j < cmd.length;) {
+    if (way.doc && close === ')') {
+      if (body && j >= body.from) { j = Math.max(j, body.to); body = null; continue }
+      if (cmd.startsWith('<<', j)) { if (cmd[j + 2] === '<') { j += 3; continue } body ??= docBody(cmd, j); j += 2; continue }
+    }
     if (cmd[j] === close && --depth === 0) return j + 1
     if (open && cmd[j] === open) depth++
     // 치환 안의 주석: 그 안의 ) 는 치환을 닫지 않는다. $(# … 도 주석이고, 무늬의 (#q…) 는 아니다
@@ -168,6 +187,9 @@ const PLACES_MAX = 2000
 /** 판정 한 번(맨 바깥 글 하나)에서 안쪽 글들이 따로 보는 자리의 총수: 겹칠 때마다 일이 곱절로 늘지 않게 한다 */
 const INNER_TAILS_MAX = 256
 let innerTails = INNER_TAILS_MAX
+/** 따옴표를 끝까지 읽을 때(quoteReadings) 안쪽 글들이 따로 보는 자리의 총수 (명세 128) */
+const QUOTE_TAILS_MAX = 96
+let quoteTails = QUOTE_TAILS_MAX
 /**
  * 히어독 본문을 명령으로 돌리지 않는 것을 아는 명령의 처음 (본문은 글로만 간다). 여기 없는 명령이 줄에 하나라도 있으면 본문을 빼지 않는다: 셸 · eval · 묶음 · 함수 · 산술을 하나하나 찾지 않는다.
  * 더할 때는 받은 글이나 인자를 셸로 돌리는 길이 없는지 본다 (git -c alias · pnpm exec · sed e · sort --compress-program 은 그래서 없다)
@@ -299,7 +321,7 @@ function hashReading(cmd: string): string | null {
 }
 
 /** 맨 바깥 줄은 에이전트의 셸(zsh)이 읽는다: bash 3.2 의 quote 와, dash처럼 $'…' 를 모르는 {} 는 zsh 의 읽기가 아니다 */
-const ZSH_WAYS: Way[] = [{ ansi: true }, { brace: true, ansi: true }, { flat: true, ansi: true }, { hash: true, ansi: true }, { tick: true, ansi: true }]
+const ZSH_WAYS: Way[] = [{ ansi: true }, { brace: true, ansi: true }, { flat: true, ansi: true }, { hash: true, ansi: true }, { tick: true, ansi: true }, { doc: true, ansi: true }]
 const ALL_WAYS: Way[] = [...ZSH_WAYS, { quote: true, ansi: true }, {}]
 /** 펼침 · 치환과 따옴표가 함께 있어 따옴표의 짝이 셸마다 다를 수 있는 글 */
 const QUOTED = /["'\\#]/
@@ -376,9 +398,9 @@ function quoteReadings(cmds: string[], ways: Way[], depth: number): { texts: str
     all.forEach((at, n) => {
       const text = cmd.slice(at, at + TAIL_LENGTH)
       if (tails.has(text)) return
-      if ((n >= TAILS_MAX / 2 && n < all.length - TAILS_MAX / 2) || (depth > 0 && innerTails <= 0)) { unread = true; return }
+      if ((n >= TAILS_MAX / 2 && n < all.length - TAILS_MAX / 2) || (depth > 0 && quoteTails <= 0)) { unread = true; return }
       tails.add(text)
-      if (depth) innerTails--
+      if (depth) quoteTails--
     })
   }
   for (const x of cmds) if (!mixed(x)) texts.add(x)
@@ -388,9 +410,9 @@ function quoteReadings(cmds: string[], ways: Way[], depth: number): { texts: str
 /** 글로만 쓰이는 본문을 받는 명령의 처음부터 << 앞까지: 커밋 · PR 글 */
 const TEXT_HEAD = /^[ \t]*(?:(?:do|then|else|\{)[ \t]+)?(?:git(?: -C [\w./~-]+)? commit|gh (?:pr|issue|release) \w+)(?: [^\n;&|]*)?[ \t](?:(?:-[a-z]*m|-b|-t|-n|--(?:message|body|title|notes))(?:[ \t]+|=)?"?\$\(cat|(?:-F|--(?:file|body-file|notes-file))(?:[ \t]+|=)-)[ \t]*$/
 /** 셸 스크립트가 아닌 파일 하나에 쓰는 명령 (구분자를 뺀 것) */
-const FILE_LINE = /^[ \t]*(?:cat[ \t]*>>?|tee(?:[ \t]+-a)?[ \t])[ \t]*(["']?)[\w./~@+-]+\.(?:tsx?|mjs|cjs|jsx?|py|md|json|ya?ml|tex|bib|lean|css|html|txt|csv|jl|rs|toml)\1[ \t]*(?:>[ \t]*\/dev\/null[ \t]*)?$/
+const FILE_LINE = /^[ \t]*(?:cat[ \t]*>>?|tee(?:[ \t]+-a)?[ \t])[ \t]*(["']?)(?:[\w./~@+-]|\$\w+|\$\{\w+\})+\.(?:[cm]?[tj]sx?|py|md|json|ya?ml|tex|bib|lean|css|html|txt|csv|jl|rs|toml)\1[ \t]*(?:>[ \t]*\/dev\/null[ \t]*)?$/
 /** 본문을 셸이 아닌 코드로 받는 줄 (구분자를 뺀 것) */
-const CODE_LINE = /^[ \t]*(?:python3?|node)(?:[ \t]+-)?[ \t]*$/
+const CODE_LINE = /^[ \t]*(?:python3?(?:[ \t]+-[IEsSBuq]+)*|node)(?:[ \t]+-)?[ \t]*$/
 /** 따옴표 없는 구분자의 본문에서 도는 것: 치환뿐이다. 그 밖의 따옴표는 글자다. 치환의 끝이 읽기마다 다르면 거기부터 끝까지를 준다 */
 function bodySubstitutions(body: string): string[] {
   const out: string[] = []
@@ -470,7 +492,7 @@ export function readings(cmd: string, depth: number): Readings {
     quotes: () => ({ texts: [], inner: [], bodies: [], unread: DEEP_ODD.test(cmd), same: true }) }
   const docs = depth < 3 ? heredocVariants(cmd).slice(0, depth === 0 ? 4 : 1) : []
   const base = [cmd, ...docs]
-  if (depth === 0) { bodiesAreText = false; innerTails = INNER_TAILS_MAX }
+  if (depth === 0) { bodiesAreText = false; innerTails = INNER_TAILS_MAX; quoteTails = QUOTE_TAILS_MAX }
   // (# 읽기가 먼저다: 본문을 뺄 때 prepare 가 주석을 정리한다)
   const raw = [...base, ...base.flatMap((x) => hashReading(x) ?? [])]
   const texts = [...new Set(raw.map((x) => withoutBodies(x, depth)))]
@@ -491,7 +513,7 @@ export function readings(cmd: string, depth: number): Readings {
       const same = !q.tails.length && !q.unread && q.texts.every((x) => base.includes(x))
       // (달라진 것이 없으면 같은 글을 두 번 판정하지 않는다)
       if (same) return { texts: [], inner: q.inner, bodies: [...new Set(apart.flatMap((x) => x.bodies))], unread: false, same }
-      const again = readTexts(q.texts, depth)
+      const again = readTexts(q.texts, depth, false)
       return {
         texts: [...new Set([...q.texts, ...again.zsh, ...(zsh ? [] : [...again.bash, ...again.ksh]), ...q.tails])],
         inner: q.inner, bodies: [...new Set(apart.flatMap((x) => x.bodies))], unread: q.unread || again.unread, same,
@@ -499,13 +521,13 @@ export function readings(cmd: string, depth: number): Readings {
     },
   }
 }
-/** 글들을 명세 127의 읽기로 다시 쓴 것 */
-function readTexts(texts: string[], depth: number): Pick<Readings, 'zsh' | 'bash' | 'ksh' | 'unread'> {
+/** 글들을 명세 127의 읽기로 다시 쓴 것. ends = false: 끝을 모르는 이름 뒤는 보지 않는다 (quoteReadings 가 같은 자리를 이미 본다) */
+function readTexts(texts: string[], depth: number, ends = true): Pick<Readings, 'zsh' | 'bash' | 'ksh' | 'unread'> {
   const read = (by: (x: string) => string | null) => texts.flatMap((x) => by(x) ?? [])
   const seen = new Set<string>()
   const ways = (x: string): Way[] => !x.includes('${') ? [WAYS[0]!] : WAYS.filter((way) => (way.brace ? /[^$]\{/.test(x) : !(way.quote || way.flat) || (x.includes('"') && x.includes("'"))))
   let unread = false
-  const tails = (x: string) => { const t = tailReadings(x, depth, seen); unread ||= t.unread; return t.tails }
+  const tails = (x: string) => { if (!ends) return []; const t = tailReadings(x, depth, seen); unread ||= t.unread; return t.tails }
   const whole = (list: string[]) => [...new Set(list.flatMap((x) => [...ways(x).flatMap((way) => targetReading(x, way) ?? []), ...tails(x)]))]
   const bash = read(bashReading), ksh = read(kshReading)
   const zsh = read((x) => { const glob = globReading(x); return disownReading(glob ?? x) ?? glob })

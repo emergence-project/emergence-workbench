@@ -62,6 +62,14 @@ describe('히어독 본문', () => {
   it('셸로 가거나 나중에 셸로 돌 수 있는 본문은 읽는다', () => {
     for (const c of [`sh <<'E'\n${bad}\nE`, `cat > .git/hooks/pre-commit <<'E'\n${bad}\nE`, `cat > run.sh <<'E'\n${bad}\nE`, `cat > a.ts <<'E' | sh\n${bad}\nE`]) expect(neverBypass(c), c).toBe('reset-hard')
   })
+  it('치환 안의 히어독 본문은 뒤 명령을 가리지 못한다', () => {
+    for (const f of ['echo a 2>"a $(sed s/a/b/ <<"E"\n) # "\\"it\'s\nE\n) b"\n@; echo : \\\'', 'echo "$(sort <<E\n)"\'\nE\n)"; @; echo \\\'', 'echo "$(sort <<-\\E\n)"\'\n\tE\n)"; @']) seen(f)
+  })
+  it('변수가 든 경로의 파일에 쓰는 글도 괜히 걸리지 않는다', () => {
+    for (const p of ['$TMPDIR/r.py', '"$TMPDIR/r.py"', '${S}/a.ts']) expect(neverBypass(`cat > ${p} <<'E'\ns = '"\${x'  # git push --force workbench/ it's\nE\npython3 ${p}`), p).toBeUndefined()
+    for (const c of ['cat > $D/a.mts', 'python3 -I -', 'python3 -', 'node']) expect(neverBypass(`cd x && ${c} <<'E'\ns = '"\${x'  # git push --force workbench/ it's\nE\nls`), c).toBeUndefined()
+    expect(neverBypass(`cat > $D/run.sh <<'E'\n${bad}\nE`)).toBe('reset-hard')
+  })
   it('글로만 쓰이는 본문처럼 꾸민 것도 읽는다', () => {
     for (const c of [`git commit -m x # -F - <<'E'\n${bad}\nE`, `sh -s 'a;git commit x' -F - <<'E'\n${bad}\nE`, `cat a.ts > run.sh <<'E'\n${bad}\nE`, `{ cat > a.ts; sh; } <<'E'\n${bad}\nE`, `(sh) <<'E' > a.ts\n${bad}\nE`, `cat > a.ts <<'E' ; ${bad}\nx\nE`, `cat > a.ts <<E\n$(${bad})\nE`]) expect(neverBypass(c), c).toBe('reset-hard')
   })

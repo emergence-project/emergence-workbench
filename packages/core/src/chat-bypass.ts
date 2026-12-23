@@ -302,6 +302,9 @@ function neverAny(cmd0: string, depth: number): NeverBypass | undefined {
     return undefined
   })
   if (hit) return hit
+  // (다 읽지 못한 줄은 막는 일의 낱말만으로 막는다: 남은 글을 하나씩 판정하기 전에 본다)
+  const lost = q?.unread && !treeWatching() ? neverUnread(cmd) : undefined
+  if (lost) return lost
   if (q) for (const alt of q.texts) {
     const other = neverCore(alt, depth)
     if (other) return other
