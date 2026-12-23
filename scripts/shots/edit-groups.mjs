@@ -61,7 +61,8 @@ try {
   await heads(side).first().locator('[data-ui="승인 버튼"]').click()
   await page.waitForFunction((s) => document.querySelectorAll(`${s} .eb-head`).length === 1, side)
   assert.equal(await noteText(), written, 'approving leaves the file as it is')
-  assert.equal((await rail.locator('.rail-count').innerText()).trim(), '1')
+  // 레일의 수는 목록을 다시 받은 뒤 바뀐다
+  await page.waitForFunction(() => document.querySelector('[data-ui="오른쪽 레일"] button[data-mode="review"] .rail-count')?.textContent?.trim() === '1')
   await open(`#/r/${encodeURIComponent(rid)}/edits`)
   await heads('.ae-review').first().waitFor()
   assert.equal(await heads('.ae-review').count(), 1, 'the approved group is gone here too')
