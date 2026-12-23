@@ -948,7 +948,9 @@ try {
       if (await toggle.count()) {
         await toggle.click()
         const open = await check()
-        if (open.opened + open.grown !== 1) bad.push(`펼친 상자가 ${open.opened}개, 늘어난 위젯이 ${open.grown}개`)
+        // 소개 위젯은 펴지 않아도 늘 내용만큼 늘어나 있으므로, 펴기 전보다 하나 늘었는지를 본다
+        const grew = open.grown - closed.grown
+        if (open.opened + grew !== 1) bad.push(`펼친 상자가 ${open.opened}개, 새로 늘어난 위젯이 ${grew}개`)
         bad.push(...open.out.map((b) => `펼침 — ${b}`))
         // 끝까지 내린 뒤 접으면 맨 위로 돌아오고 「더 보기」가 다시 보인다 (12/6: 내린 자리에 남아 앞쪽이 갇히던 것)
         await page.evaluate(() => { for (const el of document.querySelectorAll('.wg-fit.open, .ov-scroll.open')) el.scrollTop = el.scrollHeight })
