@@ -31,6 +31,13 @@ export function useOutputActions(rid: string) {
   return {
     reload,
     check: (list: OutputRow[]) => setState(list.filter((o) => o.state === 'waiting'), 'checked'),
+    /** 받은편지함 대화 묶음의 「모두 확인함」: 알림의 되돌리기로 바꾼 것만 다시 기다림으로 */
+    checkAll: async (list: OutputRow[]) => {
+      const done: OutputRow[] = []
+      try { for (const o of list.filter((x) => x.state === 'waiting')) done.push((await api.patch(o.id, o.hash, { state: 'checked' })).output) } catch (e) { fail(e) }
+      await reload()
+      if (done.length) flash(t(`작업물 ${done.length}개를 확인함으로 바꿨습니다`, `Marked ${plural(done.length, 'output')} checked`), { label: t('되돌리기', 'Undo'), run: () => void setState(done, 'waiting') })
+    },
     archive: (list: OutputRow[]) => setState(list.filter((o) => o.state !== 'archived' && !o.uses.length), 'archived'),
     unarchive: (list: OutputRow[]) => setState(list.filter((o) => o.state === 'archived'), 'checked'),
     reveal: (o: OutputRow) => api.reveal(o.id).catch(fail),
