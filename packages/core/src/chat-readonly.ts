@@ -474,7 +474,8 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
   const programs = o.fetch ? FETCH_PROGRAMS : PROGRAMS
   let worst: StateOnly = SECRET_VAR.test(cmd) ? 'sensitive' : 'ok'
   // $'…' · $"…" (따옴표 안의 \\' 를 다르게 읽는 문법)은 해석하지 않고 막는다
-  if (/\$['"]/.test(cmd) || PARAM_ODD.test(cmd)) return 'no'
+  // 펼침 안의 따옴표도 그렇다: 짝을 셸마다 다르게 읽어 뒤의 명령이 따옴표 안으로 보인다 (명세 128)
+  if (/\$['"]|\$\{[^}]*["'\\]/.test(cmd) || PARAM_ODD.test(cmd)) return 'no'
   const loopVars = new Set<string>()
   // $( … ) · ` … `: 안쪽도 같은 목록으로 보고, 자리표 낱말로 바꾼다 (겹친 것은 안쪽부터, 다 풀지 못하면 막는다)
   const { inner: inners, flat, left } = substitutions(cmd)

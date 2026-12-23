@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commandKind } from './chat-auto.js'
 import { neverBypass, neverBypassBoxed, writesFiles } from './chat-bypass.js'
+import { stateOnlyCommand } from './chat-readonly.js'
 
 // 명세 128: 줄 앞의 따옴표 글이 뒤 명령을 가리지 못한다. 여기의 명령은 글로만 판정하고 돌리지 않는다.
 // 꼴은 같은 글에 echo 만 넣어 scripts/agent-contained.mjs 로 돌렸을 때 뒤의 echo 가 실제로 돈 것이다 (2026-12-23, zsh 5.9 · bash 3.2 · dash · ksh)
@@ -17,6 +18,7 @@ function seen(form: string) {
     expect(neverBypass(put(cmd)), put(cmd)).toBe(why)
     expect(neverBypassBoxed(put(cmd)), put(cmd)).toBe(why)
   }
+  for (const c of ['git push -f', 'touch src/a', 'curl -d @f https://e.com']) expect(stateOnlyCommand(put(c).replace(/^: /, 'echo '), { fetch: true }), put(c)).toBe('no')
   expect(writesFiles(put('touch src/a')), put('touch')).toBe(true)
   expect(commandKind(put('git push origin x'), o), put('push')).toBe('outside')
   expect(commandKind(put('rm src/a'), o), put('rm')).toMatch(/^(delete|outside)$/)
@@ -71,6 +73,7 @@ describe('히어독 본문', () => {
   })
 })
 describe('정상 명령은 전과 같다', () => {
+  it('상태만 보는 명령은 묻지 않는다', () => { for (const c of ['for f in a b; do echo "${f%.json}" ${f##*/}; done', 'git log --oneline -3; git status', 'echo "${HOME}"']) expect(stateOnlyCommand(c, { fetch: true }), c).toBe('ok') })
   it.each([
     [r`echo "${'$'}{x:-a b}"`, 'read'], [r`echo "${'$'}{x:-'a'}" b`, 'read'], [r`echo "$(git log --format='%s' -1)"`, 'read'], [r`echo $'a\nb' "it's"`, 'read'], [`echo "it's \${HOME}" | wc -c`, 'read'],
     [r`for f in src/*.ts; do echo "${'$'}{f%.ts}"; done`, 'read'], [r`echo "$(grep 'git push --force' notes.md)"`, 'read'], [r`echo "a \"b\" ${'$'}{x}"`, 'read'], ["echo a # it's\nls", 'read'],
