@@ -32,7 +32,8 @@ export function useBundles(rv: EditReview | null | undefined): OpenBundle[] {
 /** 되돌리지 않고 남긴 곳을 알리는 글 */
 export const keptLine = (n: number) => t(`직접 고친 글이 섞인 ${n}곳은 되돌리지 않고 남겼습니다. 문단마다 정해 주세요.`, `Not reverted: ${n} with your own edits. Decide those one by one.`)
 
-/** 묶음 머리: 펼치기 · 대화 제목 · 차례 시각 · 변경사항 수 · 고친 까닭, 오른쪽에 대화 보기 · ⋯ · 승인. 좁은 칸(small)에서는 대화 보기를 ⋯에 둔다 */
+/** 묶음 머리: 펼치기 · 대화 제목 · 차례 시각 · 변경사항 수 · 고친 까닭, 오른쪽에 대화 보기 · ⋯ · 승인. 좁은 칸(small)에서는 대화 보기를 ⋯에 둔다.
+ * 승인은 펼친 묶음에만 있다: 내용을 보지 않고 승인하지 않게 (12/23 사용자 결정) */
 export function BundleHead({ x, small, busy, onAct }: { x: OpenBundle; small?: boolean; busy: boolean; onAct(b: EditBundle, action: 'accept' | 'revert'): void }) {
   const { b, hunks, open, toggle } = x
   const chat = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list(), enabled: b.kind === 'chat' }).data?.chats.find((c) => c.id === b.chat)
@@ -54,7 +55,7 @@ export function BundleHead({ x, small, busy, onAct }: { x: OpenBundle; small?: b
           ...(record ? [{ label: t('기록 보기', 'Show the record'), lead: <span className="ico">{Icon.comment}</span>, ui: '기록 보기', onClick: () => { chooseRecordFilter('전체'); chooseRecordPlace(record.target); openRight('records') } }] : []),
           { label: t('되돌리기', 'Revert'), lead: <span className="ico">{Icon.revert}</span>, ui: '되돌리기 버튼', tip: t('이 묶음의 변경사항을 모두 수정 전 글로', 'Put back the text from before the edits, for this whole group'), onClick: () => onAct(b, 'revert') },
         ]} />
-        <Button sm={!!small} data-ui="승인 버튼" disabled={busy} data-tip={t('이 묶음의 변경사항을 모두 승인합니다 (파일은 그대로)', 'Approve every change in this group (the file stays as it is)')} onClick={() => onAct(b, 'accept')}>{Icon.approve}{t('승인', 'Approve')}</Button>
+        {open && <Button sm={!!small} data-ui="승인 버튼" disabled={busy} data-tip={t('이 묶음의 변경사항을 모두 승인합니다 (파일은 그대로)', 'Approve every change in this group (the file stays as it is)')} onClick={() => onAct(b, 'accept')}>{Icon.approve}{t('승인', 'Approve')}</Button>}
       </span>
       <span className="eb-meta muted">
         <span>{b.kind === 'chat' ? t(`${at} 차례`, `Turn at ${at}`) : at} · {t(`변경사항 ${hunks.length}`, `${hunks.length} changed`)}</span>
