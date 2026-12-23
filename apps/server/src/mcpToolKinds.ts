@@ -11,7 +11,7 @@ import { SERVER_PLUGINS } from './plugins/index.js'
 export { NOT_RESEARCH_WRITES, type ToolKind } from './mcpResearchWrites.js'
 
 /** 대화 종류마다 나오는 도구가 달라, 모든 종류의 입구를 한 번씩 만들어 모은다 (도구를 부르지는 않는다) */
-const VARIANTS = [{}, { outside: true }, { appChat: 'kinds' }, { appChat: 'kinds', screen: true }, { central: true }, { chat: 'kinds', naming: true, main: true }] as const
+const VARIANTS = [{}, { outside: true }, { appChat: 'kinds' }, { appChat: 'kinds', screen: true }, { central: true }, { chat: 'kinds', naming: true, main: true }, { chat: 'kinds', asked: 'review' }] as const
 
 let table: ReadonlyMap<string, ToolKind> | undefined
 

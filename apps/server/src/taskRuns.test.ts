@@ -322,7 +322,7 @@ describe('C7 · record_run', () => {
     const id = await task()
     await run({ taskId: id, requestId: 'a' })
     const [r1] = lines(id)
-    fs.appendFileSync(runsFile(id), [JSON.stringify({ ...r1, requestId: 'other-mac' }), JSON.stringify({ format: 2, id: 'R5', cmd: 'new' }), '{ not json', JSON.stringify({ format: 1, kind: 'review', id: 'R6', at: 'x' }), JSON.stringify({ ...r1, kind: 'later-kind', id: 'R6', requestId: 'later' })].join('\n') + '\n')
+    fs.appendFileSync(runsFile(id), [JSON.stringify({ ...r1, requestId: 'other-mac' }), JSON.stringify({ format: 2, id: 'R5', cmd: 'new' }), '{ not json', JSON.stringify({ format: 1, kind: 'review', id: 'R6', at: 'x', agent: 'codex', requestId: 'v', claim: 'C-01', seen: { statement: 'a'.repeat(64), condition: 'a'.repeat(64), proof: 'a'.repeat(64) }, result: 'no-objection', note: 'x' }), JSON.stringify({ ...r1, kind: 'later-kind', id: 'R6', requestId: 'later' })].join('\n') + '\n')
     const read = await runsOf(id)
     expect(read.runs.map((r: { id: string }) => r.id)).toEqual(['R1', 'R1'])
     expect(read.duplicates).toEqual(['R1'])

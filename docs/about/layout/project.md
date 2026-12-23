@@ -39,7 +39,7 @@ was: [layout/terms, principles/definitions]
 ### 지킬 것
 - 앱은 연구 저장소의 구조를 앱에 맞게 바꾸지 않습니다. 앱이 남기는 것은 `workbench/`에만 둡니다.
 - 정본은 GitHub에 있습니다. 맥의 폴더는 그 사본입니다.
-- 주제 안에 주제를 두지 않습니다. 노트는 첫 주제의 폴더 안에 있고, 다른 주제에도 들면 노트 머리말(`note.yaml` `topics:`)에 더 적습니다. 주제가 없는 노트는 「노트들」에 모입니다.
+- 주제 안에 주제를 두지 않습니다. 노트는 첫 주제의 폴더 안에 있고, 다른 주제에도 들면 노트 머리말(`note.yaml` `topics:`)에 더 적습니다. 주제가 없는 노트는 「주제 없는 노트」에 모입니다.
 - 원고는 개인 연구와 초고까지 씁니다. 공동 집필 · 투고는 Overleaf에 둡니다.
 ### 결정
 - **첫 주제를 바꾸면 앱이 노트 폴더를 그 주제로 옮긴다.** (2026-10-13)
@@ -52,7 +52,7 @@ was: [layout/terms, principles/definitions]
 
 <!-- en -->
 - A project is one piece of research, and its kind is Research or Work. Open it from its rail button or from Home.
-- What the app keeps is in the research repository's `workbench/` (workbench data). Project info and topic order are in `research.yaml`, topics and their notes in `topics/<topic>/` (loose notes in `notes/`), records in `comments/`, instructions with an end condition in `tasks/`, the journal in `log/`, flows in `problems/`, figures in `figures/`. A manuscript can sit anywhere in the repository and is listed in `research.yaml` `sources`. Format: `docs/repo-format.md` §1–8, §16.
+- What the app keeps is in the research repository's `workbench/` (workbench data). Project info and topic order are in `research.yaml`, topics and their notes in `topics/<topic>/` (notes without a topic in `notes/`), records in `comments/`, instructions with an end condition in `tasks/`, the journal in `log/`, flows in `problems/`, figures in `figures/`. A manuscript can sit anywhere in the repository and is listed in `research.yaml` `sources`. Format: `docs/repo-format.md` §1–8, §16.
 - A project also holds the records of Shared elements and the Flow extension.
   - Records are memos, to-dos and questions. Old instructions still show; work to hand over goes in the agent input. The right Records panel holds the records of what is open. "Records" in the left sidebar has two sub-lines: "Tasks" (the list of delegated work) and "Memos · to-dos · questions" (this project's records, grouped by document) (12/18). Flow decisions and edit reviews are seen separately.
   - An instruction with an end condition is one calculation, derivation or comparison handed to an agent. The user writes the end condition and hands it over, the agent fills the file as its report, and the user approves it or sends it back (or mark it Blocked or Dropped). Unlike an attempt, it is one piece of work not tied to a flow, and the user judges its result directly.
@@ -79,7 +79,7 @@ was: [layout/terms, principles/definitions]
 ### Keep
 - The app does not change the structure of a research repository to suit itself. What the app keeps goes only in `workbench/`.
 - The source of truth is on GitHub. The folder on the Mac is a copy.
-- Topics are not nested. A note lives in the folder of its first topic; further topics go in its front matter (`note.yaml` `topics:`). Notes without a topic gather under "Loose notes".
+- Topics are not nested. A note lives in the folder of its first topic; further topics go in its front matter (`note.yaml` `topics:`). Notes that have no topic gather under "Notes without a topic".
 - A manuscript is for personal research up to a first draft. Co-writing and submission happen in Overleaf.
 ### Decisions
 - **When the first topic changes, the app moves the note folder to that topic.** (2026-10-13)

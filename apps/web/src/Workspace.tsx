@@ -7,8 +7,8 @@ import { t } from './i18n'
 import { obj, store } from './store'
 import { dragSideWidth, resetSideWidth, useSideWidth } from './sideWidth'
 import { paneName } from './uiNames'
-export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, hasVisibleManuscriptEditor } from './workspaceTabs'
-import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab, setNewTabIntent, takeNewTabIntent } from './workspaceTabs'
+export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, hasVisibleManuscriptEditor, fileTabDirs } from './workspaceTabs'
+import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab, setNewTabIntent, takeNewTabIntent, fileTabDirs } from './workspaceTabs'
 import { EmptyBox } from './parts/Empty'
 import { IconButton } from './parts/Button'
 
@@ -441,6 +441,8 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
   }
   const { shown, visibleTabs } = workspaceVisibility(layout, route.page, dragging)
   const two = shown.length === 2
+  /** 이름이 같은 파일 탭의 폴더 이름: 두 패널에 나뉘어 열려 있어도 붙인다 */
+  const tabDirs = fileTabDirs([...layout.panes[0].tabs, ...layout.panes[1].tabs])
   const cols = [
     two ? `minmax(0, ${layout.frac}fr) 5px minmax(0, ${1 - layout.frac}fr)` : 'minmax(0, 1fr)',
     layout.ctx ? `5px ${ctxW}px` : '',
@@ -449,7 +451,7 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
   return (
     <main className="ws" ref={box} style={{ gridTemplateColumns: cols }} data-ui="작업 화면">
       {([0, 1] as const).map((i) => (
-        <Pane key={i} i={i} two={two} visible={shown.includes(i)} pane={layout.panes[i]} focused={two && layout.focus === i} isFocus={shown.includes(i) && i === focused} titleOf={titleOf} uiTitleOf={uiTitleOf} kindOf={kindOf} renderTab={renderTab} visibleTabs={visibleTabs} groups={groups}
+        <Pane key={i} i={i} two={two} visible={shown.includes(i)} pane={layout.panes[i]} focused={two && layout.focus === i} isFocus={shown.includes(i) && i === focused} titleOf={titleOf} uiTitleOf={uiTitleOf} kindOf={kindOf} tabDirs={tabDirs} renderTab={renderTab} visibleTabs={visibleTabs} groups={groups}
           home={atHome && i === focused ? home : null} homeTab={atHome && i === focused ? homeTab : null} onCloseHome={() => closeHome(i)} canSwap={layout.split}
           onSplit={i === shown[shown.length - 1] ? () => setLayout((l) => toggleSplit(l, route.page)) : undefined}
           onFocus={() => focusPane(i)} onActivate={(t) => activate(i, t)} onClose={(t) => void close(t)} onDropTab={(key) => move(key, i)} onSwap={swapPanes}
@@ -466,8 +468,10 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
 // 갈래 탭의 기호는 왼쪽 사이드바 줄의 기호와 같다 (원고 · 기록)
 const ICON: Record<Tab['k'], ReactNode> = { overview: Icon.home, info: Icon.projectInfo, status: Icon.projectInfo, changes: Icon.projectInfo, repo: Icon.repo, files: Icon.repo, agents: Icon.projectInfo, notes: Icon.manuscript, concepts: Icon.concept, papers: Icon.paper, edits: Icon.review, problems: Icon.branch, verification: Icon.verify, outputs: Icon.outputs, todo: Icon.comment, records: Icon.comment, tasks: Icon.block, log: Icon.comment, map: Icon.tree, statement: Icon.statement, doc: Icon.pdf, file: Icon.block, part: Icon.block, mspdf: Icon.pdf, concept: Icon.concept, paper: Icon.paper, topic: Icon.layers, task: Icon.task, output: Icon.outputs, chat: Icon.spark }
 
-function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kindOf, renderTab, visibleTabs, groups, home, homeTab, onCloseHome, canSwap, onSplit, onFocus, onActivate, onClose, onDropTab, onSwap, divider }: {
+function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kindOf, tabDirs, renderTab, visibleTabs, groups, home, homeTab, onCloseHome, canSwap, onSplit, onFocus, onActivate, onClose, onDropTab, onSwap, divider }: {
   i: 0 | 1; two: boolean; visible: boolean; pane: PaneState; focused: boolean; isFocus: boolean; titleOf(t: Tab): string; uiTitleOf(t: Tab): string; kindOf(t: Tab): string | null; renderTab(t: Tab, context: TabRenderContext): ReactNode; visibleTabs: Tab[]; home: ReactNode
+  /** 이름이 같은 파일 탭의 폴더 이름 (fileTabDirs) */
+  tabDirs: Map<string, string>
   /** 이 패널에 보이는 갈래 화면 (탭 바 맨 앞에 고른 탭으로) */
   homeTab: Tab | null; onCloseHome(): void
   groups: Map<string, AutosaveGroup>; canSwap: boolean
@@ -478,7 +482,8 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
   const [over, setOver] = useState(false)
   const tabsRef = useRef<HTMLDivElement>(null)
   const [overflow, setOverflow] = useState({ left: false, right: false })
-  const tabSignature = JSON.stringify([homeTab && tabKey(homeTab), ...pane.tabs.map((t) => [tabKey(t), titleOf(t), kindOf(t)])])
+  const dirOf = (t: Tab) => (t.k === 'file' ? tabDirs.get(t.path) : undefined)
+  const tabSignature = JSON.stringify([homeTab && tabKey(homeTab), ...pane.tabs.map((t) => [tabKey(t), titleOf(t), kindOf(t), dirOf(t)])])
   useLayoutEffect(() => {
     const tabs = tabsRef.current
     if (!tabs) return
@@ -530,12 +535,15 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
           {pane.tabs.map((tab) => {
             const key = tabKey(tab)
             const on = !homeTab && pane.active === key
+            const dir = dirOf(tab)
+            /** 가리키거나 소리로 읽을 때의 이름: 이름이 같은 파일은 경로 전체 */
+            const full = dir && tab.k === 'file' ? tab.path : titleOf(tab)
             return (
-              <div key={key} role="tab" aria-selected={on} className={`ws-tab${on ? ' on' : ''}`} data-ui="탭 하나" data-ui-item={uiTitleOf(tab)} title={titleOf(tab)} draggable
+              <div key={key} role="tab" aria-selected={on} className={`ws-tab${on ? ' on' : ''}`} data-ui="탭 하나" data-ui-item={uiTitleOf(tab)} title={full} draggable
                 onDragStart={(e) => { e.dataTransfer.setData('text/x-rw-tab', key); e.dataTransfer.effectAllowed = 'move' }}
                 onClick={() => onActivate(tab)} onAuxClick={(e) => { if (e.button === 1) onClose(tab) }}>
-                <i aria-hidden>{ICON[tab.k]}</i>{kindOf(tab) && <span className="nk-tag">{kindOf(tab)}</span>}<span>{tab.k === 'mspdf' ? titleOf(tab).replace(/^(원고 PDF|Manuscript PDF) · /, 'PDF · ') : titleOf(tab)}</span>
-                <button className="x" aria-label={t(`탭 닫기: ${titleOf(tab)}`, `Close tab: ${titleOf(tab)}`)} onClick={(e) => { e.stopPropagation(); onClose(tab) }}>×</button>
+                <i aria-hidden>{ICON[tab.k]}</i>{kindOf(tab) && <span className="nk-tag">{kindOf(tab)}</span>}<span>{tab.k === 'mspdf' ? titleOf(tab).replace(/^(원고 PDF|Manuscript PDF) · /, 'PDF · ') : titleOf(tab)}</span>{dir && <span className="tab-dir">{dir}</span>}
+                <button className="x" aria-label={t(`탭 닫기: ${full}`, `Close tab: ${full}`)} onClick={(e) => { e.stopPropagation(); onClose(tab) }}>×</button>
               </div>
             )
           })}

@@ -9,7 +9,8 @@ import { answerTask, checkpointTask, createTask, judgeTask, nextTask, scanTasks,
 import { otherBranch } from '../agentOverview.js'
 import { reportTask2, taskOfChat } from '../taskReport2.js'
 import { writesFormat2 } from '../taskFormat2.js'
-import { readRuns, recordRun } from '../taskRuns.js'
+import { readRuns, recordReview, recordRun } from '../taskRuns.js'
+import { startReview, withOld } from '../proofReview.js'
 import { TaskOpinions } from '../taskOpinions.js'
 import { handOver, keepClaim, startTask } from '../taskStart.js'
 import { closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan } from '../taskVerdict.js'
@@ -26,8 +27,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     if (!chat || !ctx.agentChats) return undefined
     try { return ctx.agentChats.get(chat).model } catch { return undefined }
   }
-  /** 앱이 검산하라고 연 대화면 시킨 것 (명세 110) */
-  /** 앱이 일 하나만 시켜 연 대화면 그 일. 검산이 아닌 일(뜻 점검)의 대화는 실행을 적지 않는다 */
+  /** 앱이 일 하나만 시켜 연 대화면 그 일. 검산이 아닌 일(뜻 점검 · 증명 검토)의 대화는 실행을 적지 않는다 */
   const askedIn = (rid: string, chat: string | undefined) => (chat && ctx.agentChats?.list().some((c) => c.id === chat && c.rid === rid) ? ctx.agentChats.askedOf(chat) : undefined)
   const checkIn = (rid: string, chat: string | undefined) => {
     const asked = askedIn(rid, chat)
@@ -119,8 +119,8 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   app.get<{ Params: P }>('/api/researches/:rid/tasks/:id/runs', replies(C.TaskRuns), async (req): Promise<C.TaskRuns> => {
     const wb = wbOf(req.params.rid)
     readTask(wb, req.params.id)
-    const { runs, duplicates, skipped } = readRuns(wb, req.params.id)
-    return { runs, duplicates, skipped, lost: await lostCommits(wb.repo, runs) }
+    const { runs, duplicates, skipped, reviews } = readRuns(wb, req.params.id)
+    return { runs, duplicates, skipped, lost: await lostCommits(wb.repo, runs), ...(reviews.length ? { reviews: withOld(wb, req.params.id, reviews) } : {}) }
   })
   /** 독립 검산을 연다 (명세 110): 원래 대화를 보지 않은 새 대화가 그 실행을 다시 돌린다 */
   app.post<{ Params: P & { run: string } }>('/api/researches/:rid/tasks/:id/runs/:run/check', replies(C.RunCheckStarted), async (req): Promise<C.RunCheckStarted> => {
@@ -128,6 +128,22 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const { rid, id, run } = req.params, wb = wbOf(rid)
     if (!writesFormat2(wb)) throw new WorkbenchError(409, t('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다.', 'This repository has not turned on writing task format 2.'))
     return { chat: await startRunCheck(wb, rid, id, run, parseBody(C.RunCheckBody, req.body), ctx.agentChats) }
+  })
+  /** 증명 검토를 연다 (명세 110) */
+  app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/review', replies(C.RunCheckStarted), async (req): Promise<C.RunCheckStarted> => {
+    userOnly(req)
+    const { rid, id } = req.params, wb = wbOf(rid)
+    if (!writesFormat2(wb)) throw new WorkbenchError(409, t('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다.', 'This repository has not turned on writing task format 2.'))
+    return { chat: startReview(wb, rid, id, parseBody(C.ReviewStart, req.body), ctx.agentChats) }
+  })
+  /** 검토 대화의 보고 (MCP record_review). 그 대화만, 연 때 정한 주장과 글에만 */
+  app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-reviews', replies(C.RunReply), async (req): Promise<C.RunReply> => {
+    const asked = askedIn(req.params.rid, chatIn(req.body))
+    if (asked?.kind !== 'review') throw new WorkbenchError(403, t('앱이 증명 검토를 시켜 연 대화만 적습니다.', 'Only a conversation that the app opened for a proof review records one.'))
+    const body = parseBody(C.ReviewBody, req.body)
+    const done = recordReview(wbOf(req.params.rid), asked, body, { agent: agentOf(req) ?? 'agent', model: modelOfChat(body.chat) })
+    ctx.agentChats?.askedReported(body.chat, body.result !== 'inconclusive')
+    return done
   })
   /** 검산 대화의 read_task: 첫 말과 같은 자료만 */
   app.get<{ Params: { rid: string }; Querystring: { chat?: string } }>('/api/researches/:rid/run-check', async (req) => {
