@@ -16,6 +16,7 @@ import { qk } from './queries'
 import { RightSideTabs, useTakeSection, type PaneTab, type SideTab, type useSideColumn } from './WorkAside'
 import { CONTEXT_SECTION } from './CentralFresh'
 import { ChatContext } from './AgentChatContext'
+import { ChatCi } from './AgentChatCi'
 import { secondsName } from './WorkLog'
 import { otherAppName, scopeName } from './AgentProjectPick'
 import { AgentChip, effortsOf, familyName, familyOf, useModels } from './AgentPick'
@@ -29,7 +30,7 @@ import { IconButton, TextButton } from './parts/Button'
 
 /**
  * 「이 대화」 칸 맨 위 「기본정보」 (11/30 시안 chat-screen 1절 안 C: 대화 머리의 둘째 줄을 여기로, 문서 정보 칸과 같은 양식):
- * 담당 영역(12/1 피드백: 에이전트가 고칠 수 있는 곳과 읽기만 하는 곳) · 종류(직접 연 대화 · 기록의 질문 · 지시 · 중앙, 중앙의 하위 대화면 「중앙의 하위 대화 ›」) · 상태 · PR · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더
+ * 담당 영역(12/1 피드백: 에이전트가 고칠 수 있는 곳과 읽기만 하는 곳) · 종류(직접 연 대화 · 기록의 질문 · 지시 · 중앙, 중앙의 하위 대화면 「중앙의 하위 대화 ›」) · 상태 · PR · CI(12/23, AgentChatCi.tsx) · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더
  */
 export function ChatBasic({ chat }: { chat: Chat }) {
   const projects = useProjects()
@@ -47,6 +48,7 @@ export function ChatBasic({ chat }: { chat: Chat }) {
         <dt>{t('상태', 'State')}</dt><dd>{stateName(chat)} · {relativeTime(Date.parse(chat.updated))}{inBackground(chat) && <span data-ui="대화 백그라운드 명령"> · {t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span>}{chat.archived && <span className="muted"> · {t('보관함', 'Archived')}</span>}</dd>
         {chat.pr && <><dt>PR</dt><dd className="ac-info-out"><TextButton data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">#{chat.pr.number}</TextButton>
           <IconButton sm muted data-ui="PR GitHub에서 열기" data-tip={t('GitHub에서 열기', 'Open on GitHub')} aria-label={t(`GitHub에서 열기 — PR #${chat.pr.number}`, `Open PR #${chat.pr.number} on GitHub`)} href={chat.pr.url} target="_blank" rel="noreferrer">{Icon.external}</IconButton></dd></>}
+        {chat.checks && <ChatCi checks={chat.checks} />}
         <dt>{t('컴퓨터', 'Computer')}</dt><dd>{chat.machine ?? t('이 컴퓨터', 'This computer')}</dd>
         {account && <><dt>{t('계정', 'Account')}</dt><dd data-ui="대화 계정" title={[account.email, account.plan].filter(Boolean).join(' · ') || undefined}>{account.name}{account.spend && <span className="muted"> · {t('API 사용량 청구', 'API usage billing')}</span>}</dd></>}
         {account?.spend && <><dt>{t('콘솔 지출', 'Console spend')}</dt><dd><SpendBar s={account.spend} /></dd></>}

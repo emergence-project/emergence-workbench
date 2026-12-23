@@ -36,6 +36,7 @@ export const foldedAtStart = () => store.get(FOLD_KEY, false, (v) => v === true 
  * 11/23 피드백 "논의는 오른쪽에 그림은 왼쪽": 아래에 두면 큰 그림이 글칸을 덮었다.
  * fold가 있으면 위 줄 단추로 그 칸을 접어 그림을 넓게 본다 (11/23 피드백 "대화영역을 접을 수도"): 접으면 오른쪽 끝에 말풍선과 글 수만 남고, 접은 상태는 기억한다 */
 /** 그림 위에는 알약 막대가 있다 (명세 122): 확대/축소는 늘, 「댓글」(comment)은 받는 곳이 있을 때만.
+ * 오른쪽 칸(foot)이 있으면 위 줄도 둘로 나뉜다 (12/23): 그림 쪽(이름 · tools)과 대화 쪽(「대화」 · 접기 · 닫기). 위 줄 아래와 두 칸 사이에 경계선이 있다.
  * layer: 그림 위에 겹칠 것 (댓글의 자리, PictureChat). tools: 위 줄 닫기 앞에 둘 단추 (대화 속 파일의 「파일 탭에서 열기」) */
 export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, fold, layer, tools, comment, own, onShow }: { pictures: GalleryPicture[]; start: number; onClose(): void; onOpenFigure?(id: string): void; foot?(p: GalleryPicture): ReactNode; fold?: GalleryFold; layer?(p: GalleryPicture): ReactNode; own?(p: GalleryPicture): GalleryOwn | undefined; /** 보이는 것이 바뀔 때 */ onShow?(p: GalleryPicture): void; tools?(p: GalleryPicture): ReactNode; comment?: PillComment }) {
   const [kept, setAt] = useState(start)
@@ -75,6 +76,7 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
   const mine = own?.(p)
   const fresh = folded && !!fold && fold.count > seen.current
   const foldTip = folded ? t('대화 펼치기', 'Show conversation') : t('대화 접기', 'Hide conversation')
+  const close = <IconButton type="button" data-tip={t('닫기 (Esc)', 'Close (Esc)')} aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton>
   return (
     <div className="overlay gallery" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className={`gallery-box${foot ? ' with-foot' : ''}${foot && folded ? ' folded' : ''}`} role="dialog" aria-modal="true" aria-label={p.alt} data-ui="그림 크게 보기">
@@ -88,9 +90,15 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
             : <span className="gallery-label">{p.label}{n > 1 && <span className="muted"> {at + 1}/{n}</span>}</span>}
           {tools?.(p)}
           {p.figure && onOpenFigure && <TextButton type="button" className="gallery-open" data-ui="작업물 화면에서 열기" onClick={() => onOpenFigure(p.figure!)}>{t('작업물 화면에서 열기', 'Open in Outputs')}</TextButton>}
-          {foot && fold && <IconButton type="button" on={!folded} className="gallery-fold" data-ui="크게 보기 대화 접기" aria-pressed={!folded} data-tip={foldTip} aria-label={foldTip} onClick={() => setFolded(!folded)}>{Icon.panelRight}</IconButton>}
-          <IconButton type="button" data-tip={t('닫기 (Esc)', 'Close (Esc)')} aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton>
+          {!foot && close}
         </div>
+        {foot && (
+          <div className="gallery-head gallery-head-side">
+            {!folded && <b className="gallery-label">{t('대화', 'Conversation')}</b>}
+            {fold && <IconButton type="button" on={!folded} className="gallery-fold" data-ui="크게 보기 대화 접기" aria-pressed={!folded} data-tip={foldTip} aria-label={foldTip} onClick={() => setFolded(!folded)}>{Icon.panelRight}</IconButton>}
+            {close}
+          </div>
+        )}
         <div className="gallery-view">
         {mine?.bar !== false && <PillBar comment={comment} zoom={!mine ? zoom.pill : mine.zoom ? ownZoom.pill : undefined} />}
         <div className="gallery-body">

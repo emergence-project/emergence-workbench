@@ -99,6 +99,9 @@ export function MockupThread({ e }: { e: FeedbackItem }) {
   )
 }
 
+/** 시안을 보며 누른 진행에 적는 말 */
+export const goWith = (name: string): string => t(`시안 ${name}${josa(name, '로')} 진행`, `Go ahead with mockup ${name}`)
+
 /**
  * 크게 본 시안 옆 대화 아래 (12/18 그림 + 대화 시안 2): 글칸은 늘 열려 있고 ↑로 보내면 「논의」, 아래 「이 시안으로 진행」은 바로 보낸다.
  * 보낸 글 앞에 시안 이름, 끝에 그림에 모은 댓글(marks)이 붙는다
@@ -112,7 +115,7 @@ export function Decide({ e, name, marks }: { e: FeedbackItem; name: string; mark
   const send = (v: '진행' | '논의') => {
     if (v === '논의' && !text.trim() && !marked) return
     setBusy(true)
-    const said = v === '진행' ? t(`시안 ${name}${josa(name, '로')} 진행`, `Go ahead with mockup ${name}`) : `${t('시안', 'Mockup')} ${name}: ${text.trim()}`
+    const said = v === '진행' ? goWith(name) : `${t('시안', 'Mockup')} ${name}: ${text.trim()}`
     api.reviewFeedback(e.key, v, `${said}${v === '진행' && text.trim() ? ` — ${text.trim()}` : ''}${marksSuffix(marks?.marks ?? [])}`)
       .then(() => { setSent(v); setError(null); marks?.clear() }, (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }

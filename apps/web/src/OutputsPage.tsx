@@ -15,11 +15,12 @@ import { Icon } from './icons'
 import { plural, t } from './i18n'
 import { go } from './router'
 import { openChatInSidebar } from './agentPanelOpen'
-import { openRight, wantRepoFile } from './noteScreen'
+import { wantRepoFile } from './noteScreen'
 import { qk } from './queries'
 import { OutputPreview, VersionWho } from './OutputPreview'
-import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
-import { bytes, changedNotes, filterOutputs, formatLabel, GROUP_LABEL, keepOutputOrder, NO_FILTER, onSecondPress, openOutputTab, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, repoFigures, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
+import { askDelete, OutputDeleteDialog, outputMenu, outputPress, useAskingDelete, useOutputActions } from './outputActions'
+import { bytes, changedNotes, filterOutputs, formatLabel, GROUP_LABEL, keepOutputOrder, NO_FILTER, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, repoFigures, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, keptState, useKeptScroll, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort, type Press } from './outputsView'
+import { usePhone } from './phoneLayout'
 import { api, type OutputRow } from './api'
 import { Empty, EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
@@ -37,14 +38,14 @@ export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
 /**
  * 작업물 카드 하나 (프로젝트 작업물 화면 · 에이전트 › 작업물 · 대화 안이 함께 쓴다, 12/2 시안 F 4차).
  * 하단줄: 형식(확장자) · 크기 · 건넨 이 · 시각. place가 있으면(받은편지함) 크기 · 건넨 이 대신 곳, who가 false면(대화 안: 이 대화가 건넴) 건넨 이를 뺀다. menu가 없으면 ⋯도 없다.
- * onOpen이 있으면 두 번 누르기(고른 카드에서 Enter도)가 작업물을 탭으로 연다. 한 번 누르기와 Space는 그대로 onPick
+ * 누르기 · Enter · Space는 모두 onPress다. 무엇을 하는지는 부르는 쪽이 정한다 (작업물 화면 · 받은편지함은 outputPress: 가운데 탭). at은 마우스로 누른 자리
  */
-export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, pic, onPick, onOpen }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; /** 대화 안 카드: 파일 경로 (chatOpen.tsx가 같은 답의 것을 모은다) */ pic?: string; onPick(el: HTMLElement): void; onOpen?(): void }) {
+export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, pic, onPress }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; /** 대화 안 카드: 파일 경로 (chatOpen.tsx가 같은 답의 것을 모은다) */ pic?: string; onPress(el: HTMLElement, at?: Press): void }) {
   const last = o.versions[o.versions.length - 1], changed = changedNotes(o)
   return (
-    <Card link on={on || chosen} className="ocard" data-ui="작업물 카드" data-ui-item={o.name} data-pic={pic} data-pic-rid={pic && rid} tabIndex={0} role="button" aria-pressed={picking ? chosen : on}
-      onClick={(e) => { onPick(e.currentTarget); if (onOpen) onSecondPress(e, onOpen) }}
-      onKeyDown={(e) => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); if (e.key === 'Enter' && on && onOpen) onOpen(); else onPick(e.currentTarget) }}
+    <Card link on={on || chosen} className="ocard" data-ui="작업물 카드" data-ui-item={o.name} data-pic={pic} data-pic-rid={pic && rid} tabIndex={0} role="button" aria-pressed={picking ? chosen : undefined}
+      onClick={(e) => onPress(e.currentTarget, e)}
+      onKeyDown={(e) => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); onPress(e.currentTarget) }}
       preview={<>
         <OutputPreview rid={rid} o={o} />
         {picking && <input type="checkbox" className="out-cb" checked={chosen} readOnly tabIndex={-1} aria-label={o.name} />}
@@ -82,19 +83,28 @@ function RepoFiguresButton({ rid }: { rid: string }) {
   </Button>
 }
 
+const useFilter = keptState<OutputFilter>(NO_FILTER)
+const useSort = keptState<OutputSort>('recent')
+const useGrouped = keptState<boolean>(true)
+const useFolded = keptState<ReadonlySet<string>>(new Set())
+const useArchiveOpen = keptState<boolean>(false)
+
 export function OutputsPage({ rid }: { rid: string }) {
   const q = useOutputs(rid)
   const a = useOutputActions(rid)
   const current = usePickedOutput(rid)
   const asking = useAskingDelete()
-  const [filter, setFilter] = useState<OutputFilter>(NO_FILTER)
-  const [sort, setSort] = useState<OutputSort>('recent')
-  const [grouped, setGrouped] = useState(true)
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
+  // 카드를 누르면 탭으로 옮겨 가므로, 거르고 접은 것과 스크롤은 돌아왔을 때 그대로다
+  const [filter, setFilter] = useFilter(rid)
+  const [sort, setSort] = useSort(rid)
+  const [grouped, setGrouped] = useGrouped(rid)
+  const [folded, setFolded] = useFolded(rid)
   const { tasks } = useTasks(rid)
   const [picked, setPicked] = useState<Set<string> | null>(null)
-  const [archiveOpen, setArchiveOpen] = useState(false)
+  const [archiveOpen, setArchiveOpen] = useArchiveOpen(rid)
+  const phone = usePhone()
   const all = q.data?.outputs
+  const scroll = useKeptScroll(`${rid}/outputs`, !!all)
   const shown = useMemo(() => sortOutputs(filterOutputs(all ?? [], filter), sort), [all, filter, sort])
   const { live, archived } = splitArchived(shown)
   const groups = grouped ? groupByTask(live, tasks) : null
@@ -112,16 +122,14 @@ export function OutputsPage({ rid }: { rid: string }) {
   const toggle = (id: string) => setPicked((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next })
   const pickedRows = picked ? all.filter((o) => picked.has(o.id)) : []
   const lockedPicked = pickedRows.filter((o) => archiveLock(o.uses)).length
-  const onPick = (o: OutputRow) => {
-    if (picked) { toggle(o.id); return }
-    pickOutput(rid, o.id)
-    openRight('info')
+  const card = (o: OutputRow) => {
+    const { press, other } = outputPress(rid, o.id, phone)
+    return <OutputCard key={o.id} rid={rid} o={o} on={current === o.id} picking={!!picked} chosen={!!picked?.has(o.id)} menu={outputMenu(o, a, other)} onPress={(_, at) => (picked ? toggle(o.id) : press(at))} />
   }
-  const card = (o: OutputRow) => <OutputCard key={o.id} rid={rid} o={o} on={current === o.id} picking={!!picked} chosen={!!picked?.has(o.id)} menu={outputMenu(o, a, () => openOutputTab(rid, o.id))} onPick={() => onPick(o)} onOpen={picked ? undefined : () => openOutputTab(rid, o.id)} />
   const groupItems: MoreItem[] = OUTPUT_GROUPS_UI.map((g) => ({ label: GROUP_LABEL[g](), checked: filter.groups.includes(g), onClick: () => setFilter((f) => ({ ...f, groups: f.groups.includes(g) ? f.groups.filter((x) => x !== g) : [...f.groups, g] })) }))
   const stateItems: MoreItem[] = OUTPUT_STATES_UI.map((s, i) => ({ label: STATE_LABEL[s](), divider: i === 0, checked: filter.states.includes(s), onClick: () => setFilter((f) => ({ ...f, states: f.states.includes(s) ? f.states.filter((x) => x !== s) : [...f.states, s] })) }))
-  const sortItems: MoreItem[] = ([['recent', t('최근 판부터', 'Most recent')], ['name', t('이름', 'Name')], ['size', t('크기', 'Size')]] as const).map(([k, label]) => ({ label, checked: sort === k, radio: { group: 'sort' }, onClick: () => setSort(k) }))
-  sortItems.push(...[true, false].map((on): MoreItem => ({ label: on ? t('작업별로 묶기', 'Group by task') : t('묶지 않음', 'No grouping'), divider: on, checked: grouped === on, radio: { group: 'group' }, onClick: () => setGrouped(on) })))
+  const sortItems: MoreItem[] = ([['recent', t('최근 판부터', 'Most recent')], ['name', t('이름', 'Name')], ['size', t('크기', 'Size')]] as const).map(([k, label]) => ({ label, checked: sort === k, radio: { group: 'sort' }, onClick: () => setSort(() => k) }))
+  sortItems.push(...[true, false].map((on): MoreItem => ({ label: on ? t('작업별로 묶기', 'Group by task') : t('묶지 않음', 'No grouping'), divider: on, checked: grouped === on, radio: { group: 'group' }, onClick: () => setGrouped(() => on) })))
   const rest = groups?.rest.reduce((sum, g) => sum + g.outputs.length, 0) ?? 0
   const fold = (key: string) => setFolded((s) => { const next = new Set(s); if (!next.delete(key)) next.add(key); return next })
   const section = (g: OutputGroupRow) => {
@@ -136,7 +144,7 @@ export function OutputsPage({ rid }: { rid: string }) {
   }
   const filtered = filter.groups.length > 0 || filter.states.length > 0
   return (
-    <div className={cx('outputs-page', !all.length && 'blank')} data-ui="작업물 화면">
+    <div className={cx('outputs-page', !all.length && 'blank')} data-ui="작업물 화면" {...scroll}>
       <div className="outputs-head" data-ui="작업물 머리줄">
         <h2>{t('작업물', 'Outputs')}</h2>
         {all.length > 0 && <span className="outputs-sum">{t(`${all.length}개`, `${all.length}`)} · {bytes(q.data?.size ?? 0)}
@@ -174,7 +182,7 @@ export function OutputsPage({ rid }: { rid: string }) {
         </div>}
         {tidy && tidy.ids.length > 0 && <div className="outputs-tidy" data-ui="정리해도 될 것">
           {t(`정리해도 될 것 ${tidy.ids.length}개 — 보관한 지 ${tidy.days}일이 넘고 근거로 쓰이지 않음 (${bytes(tidy.size)})`, `${tidy.ids.length} could be cleaned up: archived over ${tidy.days} days ago and not used as evidence (${bytes(tidy.size)})`)}
-          <TextButton sm onClick={() => { setPicked(new Set(tidy.ids)); setArchiveOpen(true) }}>{t('고르기', 'Select them')}</TextButton>
+          <TextButton sm onClick={() => { setPicked(new Set(tidy.ids)); setArchiveOpen(() => true) }}>{t('고르기', 'Select them')}</TextButton>
         </div>}
       </>}
       {asking && <OutputDeleteDialog list={all.filter((o) => asking.includes(o.id))} onDone={() => askDelete(null)} onDelete={async (ok) => { await a.remove(ok); setPicked(null); if (current && ok.some((o) => o.id === current)) pickOutput(rid, null) }} />}

@@ -3,7 +3,8 @@ import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced } from '@rw/core
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
-import { CHECK_EVERY_MS, type Stored } from './agentChatsBase.js'
+import { CHECK_EVERY_MS, now, rowOf, type Stored } from './agentChatsBase.js'
+import { NO_PR_MS, setCi, startCi } from './agentCi.js'
 import { AgentChatsSide } from './agentChatsSide.js'
 
 export abstract class AgentChatsAppPr extends AgentChatsSide {
@@ -11,9 +12,34 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
   async appSubmit(id: string, b: AppSubmitBody): Promise<AppSubmitted> {
     const { c, w } = this.appOf(id)
     const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: b.body, ...((c.agent ?? 'claude-code') !== 'claude-code' && { unboxed: true }) })
-    c.pr = { number: pr.number, url: pr.url }; c.ci = 'pending'; newPrRound(c)
+    c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
     this.touch(c)
     return pr
+  }
+
+  /** CI를 묻고 대화에 적는다. 묻는 사이에 새로 올렸으면 앞 커밋의 결과라 적지 않는다. 대화의 바뀐 때(목록 차례)는 그대로 둔다 */
+  private async readCi(c: Stored, w: AppWork): Promise<AppChecks> {
+    const since = c.ciSince
+    const r = await w.checks(c.worktree!, c.branch!)
+    if (c.pr && r.pr !== undefined && c.ciSince === since && this.chats.get(c.id) === c && setCi(c, r)) { this.write(c); this.deps.notify(rowOf(c)) }
+    return r
+  }
+
+  /** 1분마다: CI가 도는 PR의 결과를 본다. 끝난 CI는 새로 올릴 때까지 묻지 않는다. 지금 중앙의 하위 대화는 tickCentral이 본다 */
+  async tickCi(): Promise<void> {
+    const watched = (c: Stored) => {
+      const p = c.parent ? this.chats.get(c.parent) : undefined
+      return c.ci === 'pending' && !!c.pr && !c.merged && !c.archived && !!c.worktree && !!c.branch && !(p && !p.archived && !p.retired)
+    }
+    for (const c of [...this.chats.values()].filter(watched)) {
+      const w = this.workOf(c)
+      if (!w) continue
+      try {
+        const since = c.ciSince, r = await this.readCi(c, w)
+        // 열린 PR이 없다 (합치지 않고 닫음): CI 줄을 거두고 더 묻지 않는다
+        if (r.pr === undefined && c.ciSince === since && this.chats.get(c.id) === c && Date.now() - Date.parse(since ?? c.created) > NO_PR_MS) { delete c.ci; this.write(c); this.deps.notify(rowOf(c)) }
+      } catch { /* gh · git 오류는 다음 차례에 다시 본다 */ }
+    }
   }
 
   /** 앱 고치기 대화: 최신 main과 꾸러미를 작업 폴더에 넣는다 (에이전트의 app_sync) */
@@ -31,7 +57,7 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     const { c, w } = this.appOf(id)
     const until = Date.now() + Math.min(Math.max(wait, 0), w.profile?.ciWaitMin ?? 10) * 60_000
     for (;;) {
-      const r = await w.checks(c.worktree!, c.branch!)
+      const r = await this.readCi(c, w)
       if (r.done || Date.now() + every > until || !this.aborts.has(id)) return wait && !r.done ? notStarted(r, w.profile?.selfHosted) : r
       await new Promise((ok) => setTimeout(ok, every))
     }

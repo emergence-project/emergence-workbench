@@ -16,6 +16,8 @@ describe('agentTurnReasons (pnpm agent:feedback)', () => {
     expect(agentTurnReasons(entry('고친 반려', { status: { state: '반영', rework: '2026-10-06T14:00', handled_at: '2026-10-06T15:00' }, review: { verdict: '반려', at: '2026-10-06T14:00', edited: '2026-10-06T16:00' } }), NOW))
       .toEqual(['처리 뒤에 고친 반려 글 (2026-10-06T16:00) — 다시 읽고 처리'])
     expect(agentTurnReasons(entry('코멘트', { status: { state: '반영' }, review: { verdict: '승인', at: '2026-10-06T14:00' }, comments: [{ at: '2026-10-06T15:00', note: '왜?' }] }), NOW)).toEqual(['답 없는 코멘트 1개 (에이전트 규칙 5: 답만 한다)'])
+    // 자동 처리를 켠 앱이 맡길 때: 종류를 고르지 않은 말 (12/23)
+    expect(agentTurnReasons(entry('코멘트', { status: { state: '반영' }, comments: [{ at: '2026-10-06T15:00', note: '이대로 해 줘' }] }), NOW, true)[0]).toMatch(/^종류를 고르지 않은 말 1개/)
     expect(agentTurnReasons(entry('묻지 않은 보류', { status: { state: '보류' } }), NOW)).toEqual(['보류 (물음 없음)'])
     // 사용자 차례 · 끝난 항목
     expect(agentTurnReasons(entry('물은 보류', { status: { state: '보류', ask: '어떻게?' } }), NOW)).toEqual([])

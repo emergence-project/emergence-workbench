@@ -165,11 +165,14 @@ export function userTurn(e: FeedbackItem, now = Date.now()): 'answer' | 'confirm
   return needsAnswer(e) ? 'answer' : 'confirm'
 }
 
-/** pnpm agent:feedback이 보이는 까닭 글. 할 일은 docs/feedback/agent.md 절 번호로 가리킨다 */
-export function agentTurnReasons(e: FeedbackItem, now = Date.now()): string[] {
+/**
+ * pnpm agent:feedback이 보이는 까닭 글. 할 일은 docs/feedback/agent.md 절 번호로 가리킨다.
+ * talks: 자동 처리를 켠 앱이 맡길 때 (12/23). 코멘트는 종류를 고르지 않은 말이라 답만 하지 않고 말뜻을 읽는다
+ */
+export function agentTurnReasons(e: FeedbackItem, now = Date.now(), talks = false): string[] {
   return agentTurns(e, now).map((c) => {
     switch (c) {
-      case 'comment': return `답 없는 코멘트 ${unansweredComments(e).length}개 (에이전트 규칙 5: 답만 한다)`
+      case 'comment': return talks ? `종류를 고르지 않은 말 ${unansweredComments(e).length}개 (에이전트 규칙 5 「종류 없는 말」: 말뜻을 읽고, 애매하면 되묻는다)` : `답 없는 코멘트 ${unansweredComments(e).length}개 (에이전트 규칙 5: 답만 한다)`
       case 'edited': return `처리 뒤에 고친 ${e.review!.verdict} 글 (${e.review!.edited}) — 다시 읽고 처리`
       case 'proceed': return `진행 (${e.review!.at}) — 물은 대로, 적은 글이 있으면 그대로 처리 (에이전트 규칙 4)`
       case 'discuss': return `논의 (${e.review!.at}) — 고치지 말고 시안 · 물음으로 답 (에이전트 규칙 4)`
