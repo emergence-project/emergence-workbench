@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { agentChatsApi, researchApi, type ChatRow, type Task, type Topic } from './api'
 import { CardTurn } from './parts/Card'
 import { DocCard, readTextHead, type DocPreview } from './DocCard'
@@ -19,7 +19,7 @@ import { Tag } from './parts/Tag'
 import { qk } from './queries'
 import { liveChat } from './recordChat'
 import { go } from './router'
-import { isTaskFilter, matchTask, sortTaskList, TASK_CLOSED_LABEL, TASK_LIST_LABEL, TASK_LIST_ORDER, taskListRow, taskTurnCount, type TaskListFilter, type TaskListRow, type TaskListSort, type TaskListState } from './taskList'
+import { clearTaskFilter, isTaskFilter, matchTask, peekTaskFilter, sortTaskList, TASK_FILTER_EVENT, TASK_CLOSED_LABEL, TASK_LIST_LABEL, TASK_LIST_ORDER, taskListRow, taskTurnCount, type TaskListFilter, type TaskListRow, type TaskListSort, type TaskListState } from './taskList'
 import { localStamp } from './taskView'
 import { ConvertBanner } from './TaskConvert'
 import { TaskStartDialog } from './TaskStart'
@@ -98,7 +98,13 @@ export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, f
   first?: { view?: ListView; filter?: TaskListFilter }
 }) {
   const [view, setView] = useState<ListView>(first.view ?? 'cards')
-  const [filter, setFilter] = useState<TaskListFilter>(first.filter ?? 'all')
+  const [filter, setFilter] = useState<TaskListFilter>(() => first.filter ?? peekTaskFilter() ?? 'all')
+  useEffect(() => {
+    const apply = () => { const f = peekTaskFilter(); if (f) setFilter(f); clearTaskFilter() }
+    apply()
+    window.addEventListener(TASK_FILTER_EVENT, apply)
+    return () => window.removeEventListener(TASK_FILTER_EVENT, apply)
+  }, [])
   const [cardSort, setCardSort] = useState<'state' | 'mtime'>('state')
   const [tableSort, setTableSort] = useState<TableSort & { col: TaskListSort }>({ col: 'state', dir: 1 })
   const [foldOpen, setFoldOpen] = useState(false)

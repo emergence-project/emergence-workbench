@@ -27,8 +27,8 @@ export const layoutCols = (kind: LayoutKind): number => kind === 'projectWide' ?
  * project의 work는 「확인 항목」(12/6 「작업」을 확인 항목 · 할 일 todo 둘로 나눔, 저장한 배치에서 제자리를 지키려고 id를 이어 받음)
  */
 export const LAYOUT_WIDGETS = {
-  project: ['intro', 'work', 'todo', 'topics', 'notes', 'records', 'flows', 'reviews', 'outputs'],
-  projectWide: ['intro', 'work', 'todo', 'topics', 'notes', 'records', 'flows', 'reviews', 'outputs'],
+  project: ['intro', 'judge', 'work', 'todo', 'topics', 'notes', 'records', 'flows', 'reviews', 'outputs'],
+  projectWide: ['intro', 'judge', 'work', 'todo', 'topics', 'notes', 'records', 'flows', 'reviews', 'outputs'],
   knowledge: ['find', 'recent', 'check', 'stats', 'subjects', 'map'],
   papers: ['find', 'opened', 'recommend', 'check', 'stats', 'projects'],
   figures: ['find', 'recent', 'check', 'stats', 'unused'],
@@ -131,10 +131,10 @@ export function withLayout(layouts: ScreenLayouts | undefined, kind: LayoutKind,
 export type LayoutKnown = { [K in LayoutKind]?: string[] }
 
 /**
- * 알던 목록 없이 저장된 옛 배치(12/8 전)가 몰랐던 위젯: 12/6에 「작업」을 나눠 새로 생긴 할 일(todo).
- * 옛 배치는 이것만 빼고 모두 알던 것으로 읽는다(12/8 사용자 결정: 지금 배치에도 할 일이 나타난다)
+ * 알던 목록 없이 저장된 옛 배치(12/8 전)가 몰랐던 위젯: 12/6에 「작업」을 나눠 새로 생긴 할 일(todo)과 12/23에 생긴 결과 판정(judge).
+ * 옛 배치는 이 둘만 빼고 모두 알던 것으로 읽는다(12/8 사용자 결정: 지금 배치에도 할 일이 나타난다)
  */
-const LEGACY_UNKNOWN: { [K in LayoutKind]?: readonly string[] } = { project: ['todo'], projectWide: ['todo'] }
+const LEGACY_UNKNOWN: { [K in LayoutKind]?: readonly string[] } = { project: ['todo', 'judge'], projectWide: ['todo', 'judge'] }
 
 /** 그 화면 종류의 배치가 알던 위젯. 목록이 없으면 옛 배치로 본다 */
 export function knownOf(kind: LayoutKind, known: LayoutKnown | undefined): readonly string[] {
@@ -191,7 +191,7 @@ export function patchLayouts(layouts: ScreenLayouts | undefined, patch: unknown)
 
 // ---------- 격자 계산 ----------
 
-const overlaps = (a: WidgetPlace, b: WidgetPlace) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+export const overlaps = (a: WidgetPlace, b: WidgetPlace) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 /** 배치 차례: 위에서 아래, 같은 줄이면 왼쪽부터 (폰에서 쌓는 차례) */
 export const layoutOrder = <P extends WidgetPlace>(list: readonly P[]): P[] => [...list].sort((a, b) => a.y - b.y || a.x - b.x)
 
