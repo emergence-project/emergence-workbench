@@ -108,6 +108,22 @@ describe('Git freshness in agent STATUS', () => {
     } finally { await sa.close() }
   })
 
+  it('요약에 기본 소개 줄(성격 · 분야 · 진행 상태 · 시작일)을 싣고, 저장소에 남는 STATUS.md에는 쓰지 않는다 (12/23 피드백)', async () => {
+    const { mine } = syncRepo(tmp, 'status-intro', { 'workbench/research.yaml': 'title: Intro\nquestion: 무엇을 하는가\nstarted: 2026-09-30\nagent-status: true\n' })
+    const sa = buildApp({ configDir: path.join(tmp, 'status-config-intro') })
+    try {
+      const id = (await sa.inject({ method: 'POST', url: '/api/researches', payload: { path: mine } })).json().id
+      const summary = async () => (await sa.inject({ method: 'GET', url: `/api/researches/${id}/agent-status?view=summary` })).json().markdown as string
+      expect(await summary()).toContain('**목표.** 무엇을 하는가\n\n**기본 소개.** 성격 연구 · 분야 없음 · 진행 상태 진행 · 시작일 2026-09-30\n')
+      expect((await sa.inject({ method: 'PATCH', url: `/api/researches/${id}`, payload: { kind: 'work', fields: ['Magnetism', 'Optics'], state: 'paused' } })).statusCode).toBe(200)
+      expect(await summary()).toContain('**기본 소개.** 성격 업무 · 분야 Magnetism, Optics · 진행 상태 멈춤 · 시작일 2026-09-30')
+      expect((await sa.inject({ method: 'GET', url: `/api/researches/${id}/sync?fetch=1` })).statusCode).toBe(200)
+      const file = fs.readFileSync(path.join(mine, 'workbench/STATUS.md'), 'utf8')
+      expect(file).toContain('**목표.** 무엇을 하는가')
+      expect(file).not.toContain('**기본 소개.**')
+    } finally { await sa.close() }
+  })
+
   it('does not write STATUS when agent-status is off, even after a pull', async () => {
     const { mine, incoming } = syncRepo(tmp, 'status-disabled')
     const sa = buildApp({ configDir: path.join(tmp, 'status-config-disabled') })

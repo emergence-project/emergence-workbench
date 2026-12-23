@@ -1,0 +1,137 @@
+// 개념노트 정보(분류 · 다른 이름 · 관련 개념 · 출처)의 에이전트 고침과 검토 (12/23, 피드백 「MCP edit_concept」)
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { infoText, parseInfo } from '@rw/core/contract/conceptInfo'
+import { buildApp } from './app.js'
+
+const EMPTY = { subjects: [], aliases: [], related: [], sources: [] }
+
+describe('개념노트 정보의 에이전트 고침', () => {
+  let tmp: string, lib: string, app: ReturnType<typeof buildApp>
+  const BODY = '# Loss function\n\nFirst.\n\nSecond.\n'
+  const file = (id: string) => path.join(lib, 'concepts', `${id}.md`)
+  const text = (id = 'loss') => fs.readFileSync(file(id), 'utf8')
+  const put = (id: string, head: string, body = BODY) => fs.writeFileSync(file(id), `---\n${head}\n---\n${body}`)
+  const get = async (url: string) => (await app.inject({ method: 'GET', url })).json()
+  const meta = async () => { const { subjects, aliases, related, sources } = (await get('/api/concepts/loss')).meta; return { subjects, aliases, related, sources } }
+  const write = async (payload: object, id = 'loss') => app.inject({ method: 'POST', url: '/api/agent-edits/write', payload: { target: { kind: 'concept', id }, baseHash: (await get(`/api/concepts/${id}`)).hash, edits: [], agent: 'claude', ...payload } })
+  const review = async () => (await get('/api/agent-edits/review?key=concept:loss')).review
+  const decide = async (hunk: number, action: string, more: object = {}) => { const v = await review(); return app.inject({ method: 'POST', url: '/api/agent-edits/review', payload: { key: 'concept:loss', hash: v.hash, hunk: v.hunks[hunk].id, action, ...more } }) }
+  const suggestions = async () => (await get('/api/agent-edits/suggestions?scope=library')).suggestions as { id: string; before: string; after: string; section?: string; reason?: string }[]
+
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-info-'))
+    lib = path.join(tmp, 'library')
+    fs.mkdirSync(path.join(lib, 'concepts'), { recursive: true })
+    fs.writeFileSync(path.join(lib, 'subjects.yaml'), 'machine-learning: { name: Machine learning }\nmathematics: { name: Mathematics }\n')
+    put('loss', 'title: Loss function\nsubjects: []\nstudy: keep me')
+    fs.mkdirSync(path.join(tmp, 'config'))
+    fs.writeFileSync(path.join(tmp, 'config/config.yaml'), `library: ${lib}\nresearches: []\n`)
+    app = buildApp({ configDir: path.join(tmp, 'config'), agentCommits: false })
+  })
+  afterEach(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
+
+  it('네 칸을 더하면 머리말에 쓰고 「정보」 변경사항 하나로 검토한다. 본문과 다른 머리말은 그대로다', async () => {
+    const info = { subjects: ['machine-learning'], aliases: ['cost function', '손실 함수'], related: ['[[Gradient descent]]'], sources: ['key2020'] }
+    const r = await write({ info, infoReason: '비어 있었음' })
+    expect(r.json()).toMatchObject({ ok: true, changes: 1 })
+    expect(r.json().suggested).toBeUndefined()
+    expect(await meta()).toEqual({ ...info, related: ['Gradient descent'] })
+    expect(text()).toContain('study: keep me')
+    expect(text().endsWith(`---\n${BODY}`)).toBe(true)
+    const v = await review()
+    expect(v.hunks).toHaveLength(1)
+    expect(v.hunks[0]).toMatchObject({ section: '정보', reason: { reason: '비어 있었음' } })
+    expect(parseInfo(v.hunks[0].base)).toEqual(EMPTY)
+    // 되돌리면 정보만 돌아가고 본문은 그대로다
+    expect((await decide(0, 'revert')).json().review).toBeNull()
+    expect(await meta()).toEqual(EMPTY)
+    expect(text().endsWith(`---\n${BODY}`)).toBe(true)
+  })
+
+  it('나무에 없는 분류 · 다른 노트의 이름은 거절하고 아무것도 쓰지 않는다', async () => {
+    put('other', 'title: Cost function\nsubjects: []')
+    const before = text()
+    expect((await write({ info: { subjects: ['cooking'] } })).statusCode).toBe(400)
+    expect((await write({ info: { aliases: ['Cost function'] } })).statusCode).toBe(409)
+    expect(text()).toBe(before)
+    expect(await review()).toBeNull()
+  })
+
+  it('있던 값을 지우거나 바꾸는 칸은 제안으로 남고, 더하기만 하는 칸은 쓴다. 승인하면 그 칸만 바뀐다', async () => {
+    put('loss', 'title: Loss function\nsubjects: [mathematics]\naliases: [objective]')
+    const r = await write({ info: { subjects: ['machine-learning'], aliases: ['objective', 'cost function'] }, infoReason: '주 분류가 다름' })
+    expect(r.json()).toMatchObject({ changes: 1, suggested: 1 })
+    expect(await meta()).toEqual({ ...EMPTY, subjects: ['mathematics'], aliases: ['objective', 'cost function'] })
+    // 같은 칸에 다시 보내면 같은 제안이 새 값으로 바뀐다
+    const [first] = await suggestions()
+    await write({ info: { subjects: [] } })
+    const list = await suggestions()
+    expect(list.map((s) => s.id)).toEqual([first!.id])
+    expect(list[0]).toMatchObject({ section: '정보' })
+    expect(parseInfo(list[0]!.after)!.subjects).toEqual([])
+    // 그사이 다른 칸이 바뀌어도 승인할 수 있고, 에이전트가 더한 값은 여전히 되돌릴 수 있다
+    await write({ info: { sources: ['key2020'] } })
+    expect((await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: first!.id, take: true } })).statusCode).toBe(200)
+    expect(await meta()).toEqual({ ...EMPTY, aliases: ['objective', 'cost function'], sources: ['key2020'] })
+    expect((await decide(0, 'revert')).statusCode).toBe(200)
+    expect(await meta()).toEqual({ ...EMPTY, aliases: ['objective'] })
+  })
+
+  it('에이전트가 방금 더한 값은 에이전트가 바꿀 수 있고, 승인한 뒤에는 제안이 된다', async () => {
+    await write({ info: { aliases: ['cost'] } })
+    expect((await write({ info: { aliases: ['cost function'] } })).json().suggested).toBeUndefined()
+    expect((await meta()).aliases).toEqual(['cost function'])
+    expect((await decide(0, 'accept')).json().review).toBeNull()
+    expect((await write({ info: { aliases: ['objective'] } })).json().suggested).toBe(1)
+    expect((await meta()).aliases).toEqual(['cost function'])
+  })
+
+  it('사용자가 다시 고친 칸은 되돌리지 않고, 검토에서 직접 고칠 수 있다', async () => {
+    await write({ info: { aliases: ['cost'] } })
+    fs.writeFileSync(file('loss'), text().replace('- cost', '- my name'))
+    expect((await decide(0, 'revert')).statusCode).toBe(409)
+    expect((await decide(0, 'edit', { text: 'broken' })).statusCode).toBe(400)
+    expect((await decide(0, 'edit', { text: infoText({ ...EMPTY, aliases: ['final'] }) })).json().review).toBeNull()
+    expect((await meta()).aliases).toEqual(['final'])
+  })
+
+  it('본문과 함께 고치면 변경사항이 따로 생기고, 정보의 글은 본문 바꾸기에 걸리지 않는다', async () => {
+    const r = await write({ edits: [{ old: '# Loss function', new: '# Loss function\n\nNew.', reason: '더함' }], info: { aliases: ['First.'] } })
+    expect(r.statusCode).toBe(200)
+    expect((await review()).hunks.map((h: { section?: string }) => h.section)).toEqual(['정보', 'Loss function'])
+    // 'First.'는 별칭에도 있지만 본문의 한 곳만 센다 (git 밖이라 제안으로 남는다)
+    expect((await write({ edits: [{ old: 'First.', new: 'One.', reason: '고침' }] })).json()).toMatchObject({ suggested: 1 })
+  })
+
+  it('잠긴 노트는 바뀌지 않고, 확인한 노트는 허락을 받아야 바뀐다', async () => {
+    put('loss', 'title: Loss function\nlocked: true')
+    const locked = text()
+    expect((await write({ info: { aliases: ['cost'] } })).statusCode).toBe(423)
+    expect(text()).toBe(locked)
+    put('loss', 'title: Loss function')
+    await app.inject({ method: 'PATCH', url: '/api/researches/_library/docs/head', payload: { doc: 'loss', patch: { review: 'ok' }, baseHash: (await get('/api/concepts/loss')).hash } })
+    expect((await get('/api/concepts/loss')).checked).toBe('ok')
+    expect((await write({ info: { aliases: ['cost'] } })).statusCode).toBe(428)
+    expect((await meta()).aliases).toEqual([])
+    expect((await write({ info: { aliases: ['cost'] }, approved: true })).statusCode).toBe(200)
+    expect((await meta()).aliases).toEqual(['cost'])
+  })
+
+  it('본문만 적힌 예전 검토 기록도 그대로 이어진다', async () => {
+    put('loss', 'title: Loss function\naliases: [objective]')
+    await write({ edits: [{ old: '# Loss function', new: '# Loss function\n\nNew.', reason: '더함' }] })
+    const dir = path.join(tmp, 'config/agent-edits')
+    const at = path.join(dir, fs.readdirSync(dir).find((f) => f.startsWith('edits-'))!)
+    const d = JSON.parse(fs.readFileSync(at, 'utf8'))
+    for (const k of ['base', 'after']) d.pending[0][k] = d.pending[0][k].slice(d.pending[0][k].indexOf('\n\n') + 2)
+    fs.writeFileSync(at, JSON.stringify(d))
+    expect((await get('/api/agent-edits?scope=library')).reviews).toMatchObject([{ changes: 1 }])
+    expect((await review()).hunks).toHaveLength(1)
+    await decide(0, 'revert')
+    expect(text().endsWith(BODY)).toBe(true)
+    expect((await meta()).aliases).toEqual(['objective'])
+  })
+})
