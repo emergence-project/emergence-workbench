@@ -523,6 +523,22 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: withAsks(body.chat) } : body })
       })
     }
+    if (name === 'agent-guide-card' && done) {
+      // 지침 제안 카드 (명세 126): 끝난 대화에 답할 제안 하나가 있는 것처럼 대화 응답만 바꾼다
+      await page.goto('about:blank')
+      const en = options.lang === 'en'
+      const parts = en
+        ? [{ old: '- Save figures as PNG.', new: '- Save figures as PDF (vector).\n- Write the script name in the caption.' }]
+        : [{ old: '- 그림은 PNG로 저장한다.', new: '- 그림은 PDF(벡터)로 저장한다.\n- 캡션에 그림을 만든 스크립트를 적는다.' }]
+      const card = { kind: 'guide', at: new Date().toISOString(), id: 'shot-guide-1', guide: { file: 'workbench/rules/writing-style.md', hash: 'shot', edits: parts, parts, locked: true, why: en ? 'Small letters in the figures blur in print.' : '그림의 작은 글자가 인쇄하면 흐려집니다.' } }
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, card] } } : body })
+      })
+    }
     if (name === 'agent-ask-heavy' && done) {
       // 무거운 허락 카드 (12/9 할 일 31): 끝난 대화에 답할 지우기 카드 하나와, 문장을 쳐서 허락한 강제 올리기 카드 하나가 있는 것처럼 대화 응답만 바꾼다
       await page.goto('about:blank')
@@ -539,6 +555,34 @@ try {
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: withAsks(body.chat) } : body })
+      })
+    }
+    if (name.startsWith('agent-confirm-') && done) {
+      // 확정 카드 (12/23 명세 95): 끝난 대화에 확정 카드가 있는 것처럼 대화 응답만 바꾼다 (card = 비공개 · 설명 없는 커밋 하나, public = 공개, done = 답한 뒤의 세 줄)
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const card = {
+        kind: 'confirm', at, id: 'shot-confirm-1', repo: { slug: 'sample/four-color', name: 'four-color', public: name === 'agent-confirm-public' },
+        machine: en ? 'Studio Mac' : '연구실 맥', branch: 'claude/kempe-check', base: 'main', head: '4f1c2ab90d', files: 6,
+        title: en ? 'Check the Kempe recoloring up to degree 5' : '켐페 다시 칠하기를 차수 5까지 확인',
+        items: [
+          { text: en ? 'Added code that checks the recoloring up to degree 5.' : '차수 5까지 다시 칠하기를 확인하는 코드를 더했습니다.', commits: ['a81d03e7c2', '4f1c2ab90d'] },
+          { text: en ? 'Wrote the result and its limits in the note.' : '확인한 결과와 한계를 노트에 적었습니다.', commits: ['7be2290f1a'] },
+        ],
+        ...(name === 'agent-confirm-card' && { loose: { n: 1, shas: ['c09e51d3b8'] } }),
+      }
+      const pr = (number) => ({ number, url: `https://github.com/sample/four-color/pull/${number}`, at })
+      const cards = name !== 'agent-confirm-done' ? [card] : [
+        { ...card, id: 'shot-confirm-a', answer: 'confirm', state: 'merged', pr: pr(12) },
+        { ...card, id: 'shot-confirm-b', branch: 'claude/figures', answer: 'confirm', state: 'checks', pr: pr(13) },
+        { ...card, id: 'shot-confirm-c', branch: 'claude/old-draft', answer: 'confirm', state: 'stopped', why: en ? 'not merged because it conflicts with main' : 'main과 부딪혀 합치지 않음', pr: pr(14) },
+      ]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
       })
     }
     if (name.includes('agent-feedback-card') && central) {
@@ -1010,7 +1054,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-guide-card' || name.startsWith('agent-confirm-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

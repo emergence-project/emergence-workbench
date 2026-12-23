@@ -51,7 +51,11 @@ const ROLE: Record<FileKind, FileRole> = { code: 'code', config: 'code', md: 'do
 /** 글 속 파일 칩의 class (styles/parts/link-chip.css): 흰 바탕에 얇은 선, 색은 기호에만 */
 export const fileChipClass = (path: string): string => `link-chip lc-file fk-${ROLE[fileKind(path)]}`
 
-/** 글 속 파일 칩 앞의 기호 (HTML 글). 뒤의 단어 잇기(U+2060)로 기호만 앞 줄 끝에 남지 않게 */
+/** 글 속 파일 칩 앞의 기호. 뒤의 단어 잇기(U+2060)로 기호만 앞 줄 끝에 남지 않게 */
+export function FileMark({ path }: { path: string }) {
+  return <><span className="ico link-mark" aria-hidden>{MARK[fileKind(path)]}</span>{'\u2060'}</>
+}
+/** 같은 기호를 HTML 글로 그리는 곳(노트 본문)에 */
 export const fileMarkHtml = (path: string): string => `<span class="ico link-mark" aria-hidden="true">${svgHtml(MARK[fileKind(path)])}</span>\u2060`
 
 /** 줄 번호(:12 · :12-20)를 뗀 경로와 그 줄 번호 */

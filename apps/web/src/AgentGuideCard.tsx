@@ -4,7 +4,8 @@
  */
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { agentChatsApi, type Chat, type ChatItem } from './api'
+import type { Chat, ChatItem } from './api'
+import { answerGuideCard } from './api/agentGuideCard'
 import { t } from './i18n'
 import { qk } from './queries'
 import { href } from './router'
@@ -75,7 +76,7 @@ export function GuideCard({ chat, it, onError, dock, pager }: { chat: Chat; it: 
   const run = (answer: 'approve' | 'reject') => async () => {
     setBusy(true)
     try {
-      client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.guideCard(chat.id, it.id, answer))
+      client.setQueryData(qk.agentChat(chat.id), await answerGuideCard(chat.id, it.id, answer))
       if (answer === 'approve') void client.invalidateQueries({ queryKey: it.guide.file === COMMON ? qk.commonRules : qk.guide(chat.rid, it.guide.file) })
     } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
   }

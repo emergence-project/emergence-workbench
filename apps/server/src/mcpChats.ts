@@ -15,6 +15,7 @@ import { mockupAnswerText } from './agentMockupText.js'
 import { allChats, CHAT_FIND, registerCentralReadTools, registerGhRead, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
 import { registerRequestClose, registerTalkTools, registerWakeTool } from './mcpTalk.js'
 import { registerCentralTidyTools } from './mcpCentralTidy.js'
+import { registerGuideTool } from './mcpGuide.js'
 import { AppSynced, CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply, REQUEST } from './centralHelp.js'
 import { cleanTitle, TITLE_RULE, TITLE_TOOL } from './agentChatTitle.js'
@@ -188,7 +189,7 @@ export function registerChatTools(server: McpServer, o: {
       return r.ok ? text(helpReply(CentralHelped.parse(r.body))) : { ...r.error, content: [...r.error.content, { type: 'text', text: HELP_FAILED }] }
     })
     // 같은 프로젝트의 지난 대화 읽기 (명세 87 PR 2). 앱 고치기 · 피드백 대화는 위에서 모든 대화를 읽는다
-    if (!opts.appChat) { if (get) registerProjectChatTools(server, get, ro, chat); registerTalkTools(server, post, chat, !!opts.main) }
+    if (!opts.appChat) { if (get) registerProjectChatTools(server, get, ro, chat); registerTalkTools(server, post, chat, !!opts.main); registerGuideTool(server, post, chat) }
     registerWakeTool(server, post, chat)
   }
 
@@ -275,6 +276,7 @@ export function registerChatTools(server: McpServer, o: {
       const r = await post(url, body)
       return r.ok ? text(`${verb}: ${kidLine(Kid.parse(r.body).kid)}`) : r.error
     }
+    registerGuideTool(server, post)
     server.registerTool('chat_list', {
       title: 'Sub-conversations',
       description: 'Your sub-conversations, and apps = the other apps whose repositories are on this computer (open an app conversation for one with chat_open app). Each: id, project (_app = an app conversation, app = which other app if not this one), title, state, wait (ask = a permission card; plan / mockup = a card only the user answers), pull request, report (with reported: true its own report section from the last turn, whole: what changed, where, decision, what is left; otherwise its last agent text, cut) and, for closed ones, the summary. Check it before opening a new one. all: true lists every conversation instead (yours and the others, on this computer and synced from other computers), one line each (a long list is cut; its last line says how to see the rest); read one with chat_read.',

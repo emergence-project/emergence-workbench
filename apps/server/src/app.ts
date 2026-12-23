@@ -83,6 +83,7 @@ import { registerClaimNotes } from './routes/claimNotes.js'
 import { registerAgentFileCommits } from './routes/agentFileCommits.js'
 import { registerAgentMockups } from './routes/agentMockups.js'
 import { registerAgentChats } from './routes/agentChats.js'
+import { registerAgentGuideCard } from './routes/agentGuideCard.js'
 import { registerAgentHooks } from './routes/agentHooks.js'
 import { registerTerminal } from './routes/terminal.js'
 import type { AgentRunner } from './agentChats.js'
@@ -540,7 +541,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   setUiSource(opts.appRepo?.root)
   const appWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
   registerProtectedEdit(app, opts.configDir, appWork)
-  registerAgentChats(app, ctx, opts.agentRunner, appWork, otherWork)
+  registerAgentGuideCard(app, registerAgentChats(app, ctx, opts.agentRunner, appWork, otherWork), ctx)
   registerAgentHooks(app, ctx)
   registerTerminal(app, ctx)
   registerGoogle(app, ctx, opts.google ?? new Google(opts.configDir), opts.calendars ?? new CalendarFeeds(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir)))
