@@ -2,12 +2,9 @@
  * 명령 허락 카드의 이유 줄 (12/23 피드백 「무엇을 하는지 알기 어렵다」): 앱이 왜 묻는지 한 문장으로 말한다.
  * 카드에 저장된 칸(하는 일 · 까닭 · 명령 요약)만 읽는다. 판정은 서버(agentPolicy.ts)가 이미 했다
  */
-import { unreadLabel, unreadWhy } from '@rw/core'
+import { unreadAsk, unreadLabel, unreadWhy } from '@rw/core'
 import type { Ask } from './AgentAskFrame'
 import { t } from './i18n'
-
-/** 앱이 끝까지 읽지 못한 명령의 카드 (server critical.ts criticalCard의 「읽지 못한 명령」과 같은 조건) */
-export const unreadCard = (it: Ask): boolean => it.tool === 'Bash' && it.does === 'run' && !!it.once && it.critical === 'outside'
 
 /** 읽지 못한 까닭. 요약이 잘린 명령은 남은 글만으로 까닭을 지어내지 않는다 */
 function unreadReason(cmd: string): string {
@@ -20,7 +17,7 @@ function unreadReason(cmd: string): string {
 /** 삭제 카드는 묻는 말과 칠 문장이 이미 까닭을 말하므로 없다 */
 export function askReason(it: Ask): string | undefined {
   if (it.tool !== 'Bash' || it.does === 'delete') return undefined
-  if (unreadCard(it)) return unreadReason(it.summary)
+  if (unreadAsk(it)) return unreadReason(it.summary)
   switch (it.critical) {
     case 'merge': return t('PR을 합치거나 main에 바로 올리는 명령입니다', 'It merges a pull request or pushes straight to main')
     case 'restart': return t('앱이나 서비스를 다시 시작하는 명령입니다', 'It restarts the app or a service')

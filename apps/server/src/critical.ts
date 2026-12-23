@@ -1,6 +1,6 @@
 /** 크리티컬한 허락 목록: 중앙의 chat_answer 거르기(agentKid criticalOf)와 자동 모드의 명령 판정(agentPolicy)이 함께 쓴다 (centralBrief.ts에서 나눔) */
 import os from 'node:os'
-import { commandKind, DELETES, heredocBodiesRemoved, leading, shellSegments, shellWords, touchesSecret, wrappedTexts, type HeavyTarget } from '@rw/core'
+import { commandKind, DELETES, heredocBodiesRemoved, leading, shellSegments, shellWords, touchesSecret, unreadAsk, wrappedTexts, type HeavyTarget } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 
 /**
@@ -74,7 +74,7 @@ export function criticalCard(a: CardLike, rid: string): CriticalWhy | undefined 
   // 다른 합치기 카드(git push origin main 등)의 이름은 그대로다
   if (a.tool === 'app_merge' && a.critical === 'merge') return RISK_MERGE_WHY
   // 읽지 못한 명령 (12/2): 실행 카드 가운데 「늘」 없이 크리티컬인 것은 이것뿐이다 (다른 외부 카드는 does가 outside). 줄의 낱말로 더 구체적인 까닭(main에 푸시 등)이 있으면 그 이름
-  if (a.does === 'run' && a.once && a.critical === 'outside') return criticalCard({ ...a, critical: undefined }, rid) ?? UNREAD_WHY
+  if (unreadAsk(a)) return criticalCard({ ...a, critical: undefined }, rid) ?? UNREAD_WHY
   if (a.critical && a.critical !== 'none') return CRITICAL.find((x) => x.key === a.critical)
   // none 이어도 아래의 비밀 · 크리티컬 낱말은 그대로 본다 (11/30 검토: 폴더 밖 경로를 붙였다고 덜 크리티컬해지지 않게)
   if (a.does === 'outside' && a.critical !== 'none') return of('outside')
@@ -133,11 +133,98 @@ const INTERPRETERS = /^(python[\d.]*|node|ruby|perl|php|deno|osascript)$/
 const PMS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'pnpx', 'bunx', 'corepack'])
 /** push 뒤의 낱말에 강제 올리기 · 원격 지우기가 적혀 있는지 (묶은 -fu · 줄인 --forc · +main · :old · {+a,b} 포함) */
 const pushForced = (rest: string[]) => rest.some((a) => (/^-[^-]/.test(a) && /[fd]/.test(a.slice(1))) || (a.startsWith('--') && a.length >= 3 && PUSH_HEAVY.some((h) => h.startsWith(a.split('=')[0]!))) || /^[+:]|[{,][+:]/.test(a) || /^--(receive-pack|exec)(=|$)/.test(a))
-/** git -c 로 적은 강제 올리기: 별칭(alias.p='push -f') · 원격 설정(remote.origin.push=+x:x) */
-function forcedConfig(g: string): boolean {
-  if (/^remote\..*push=[+:]/.test(g)) return true
-  const words = /^alias\.[^=]*=([\s\S]*)$/.exec(g)?.[1]!.split(/\s+/) ?? []
-  return words.includes('push') && pushForced(words.slice(words.indexOf('push') + 1))
+type Values = Map<string, string[]>
+const unquoted = (v: string) => v.replace(/^\(|\)$|\$'|["'\\]/g, '').trim()
+/**
+ * 줄에 글자로 적힌 변수 값 (F=--force · for f in … · set -- … · 함수와 sh -c 에 넘긴 말은 '@'). 읽지 못한 push 에 강제 올리기가 적혀 있는지 볼 때만 쓴다:
+ * 어느 값이 쓰이는지 가리지 않고 모두 본다(문장을 더 받는 쪽). 값이 많으면 마지막 것에 이어 붙인다
+ */
+function writtenValues(text: string, segs: string[], outer: Values | undefined): Values {
+  const vals: Values = new Map([...(outer ?? [])].map(([k, v]) => [k, [...v]]))
+  const add = (k: string, raw: string) => {
+    const v = unquoted(raw), had = vals.get(k)
+    if (!v || had?.includes(v)) return
+    if (!had) vals.set(k, [v]); else if (had.length < 8) had.push(v); else had[7] += ` ${v}`
+  }
+  for (const m of text.matchAll(/(?:^|[\s;&|({])([A-Za-z_]\w*)\+?=(\([^)]{0,2000}\)|\$?'[^']{0,2000}'|"(?:[^"\\]|\\.){0,2000}"|[^\s;&|)]*)/g)) add(m[1]!, m[2]!)
+  for (const m of text.matchAll(/\bfor\s+(\w+)\s+in\s+([^;\n]{0,2000})/g)) for (const x of m[2]!.split(/\s+/)) add(m[1]!, x)
+  for (const m of text.matchAll(/\bread\s+(?:-\w+\s+)*(\w+)\s*<<<\s*(\$?'[^']{0,2000}'|"[^"]{0,2000}"|[^\s;&|)]+)/g)) add(m[1]!, m[2]!)
+  for (const m of text.matchAll(/\bset\s+--\s+([^;&|\n]{0,2000})/g)) add('@', m[1]!)
+  const funcs = new Set([...text.matchAll(/([\w-]+)\s*\(\s*\)/g)].map((m) => m[1]!))
+  for (const seg of segs) {
+    const w = bare(shellWords(seg))
+    if (funcs.has(w[0]!) && w.length > 1) add('@', w.slice(1).join(' '))
+    const c = SHELLS.has(base(w[0])) ? w.findIndex((x) => /^-[a-z]*c$/.test(x)) : -1
+    if (c > 0 && w.length > c + 2) add('@', w.slice(c + 2).join(' '))
+  }
+  return vals
+}
+const TRIES = 64
+/** 조각의 변수 · 기본값(${F:---force}) · $(echo …)를 적힌 값으로 바꾼 글들 */
+function filledIn(seg: string, vals: Values): string[] {
+  let texts = [seg.replace(/"(\$(?:[@*]|\{\w+\[[@*]\]\}|\{[@*]\}))"/g, '$1').replace(/\$\(\s*(?:echo|printf)\s+([^()]*)\)|`\s*(?:echo|printf)\s+([^`]*)`/g, (_, a, b) => unquoted(a ?? b))]
+  // 값 안에 다른 변수가 든 것(A=--force; B=$A)까지 세 번
+  for (let round = 0; round < 3; round++) {
+    texts = texts.flatMap((t) => { const d = t.replace(/\$\{\w+:?[-=+]([^{}]*)\}/g, (_, x) => unquoted(x)); return d === t ? [t] : [d, t.replace(/\$\{(\w+):?[-=+][^{}]*\}/g, '${$1}')] })
+    const names = new Set(texts.flatMap((t) => [...t.matchAll(/\$(?:[=~^]{0,2}(\w+|[@*])|\{[=~^]{0,2}(\w+|[@*]))/g)].map((m) => m[1] ?? m[2]!)))
+    let changed = false
+    for (const name of names) {
+      const values = vals.get(/^(\d|\*)$/.test(name) ? '@' : name)
+      if (!values) continue
+      changed = true
+      const re = new RegExp(`\\$(?:[=~^]{0,2}${name === '*' ? '\\*' : name}${/\w/.test(name) ? '\\b' : ''}|\\{[=~^]{0,2}${name === '*' ? '\\*' : name}(?:\\[[^\\]]*\\])?\\})`, 'g')
+      const use = texts.length * values.length > TRIES ? [values.join(' ')] : values
+      texts = texts.flatMap((t) => use.map((v) => t.replace(re, () => v)))
+    }
+    if (!changed) break
+  }
+  return texts
+}
+/** 셸이 펼치는 중괄호 ({--force,origin} · --{force,quiet}). 너무 많으면 조각마다 */
+function braces(word: string): string[] {
+  let out = [word]
+  for (let n = 0; n < 8 && out.some((x) => /\{[^{}]*,[^{}]*\}/.test(x)); n++) {
+    out = out.flatMap((x) => { const m = /^([\s\S]*?)\{([^{}]*,[^{}]*)\}([\s\S]*)$/.exec(x); return m ? m[2]!.split(',').map((p) => m[1]! + p + m[3]!) : [x] })
+    if (out.length > TRIES) return word.split(/[{},]/)
+  }
+  return out
+}
+/**
+ * git 설정으로 적은 강제 올리기 (git -c · --config-env · GIT_CONFIG_KEY_n). rest = 하위 명령 자리부터의 낱말.
+ * remote.x.mirror(= --mirror) · remote.x.push=+… (= +ref) · remote.x.receivepack(= --receive-pack) · 별칭(alias.p='push -f', alias.p=push 뒤의 -f). 값을 모르면(undefined) 켠 것으로 본다
+ */
+function forcedConfig(key: string, value: string | undefined, rest: string[]): boolean {
+  if (/^alias\./i.test(key)) { const words = unquoted(value ?? '').split(/\s+/), at = words.indexOf('push'); return at >= 0 && pushForced([...words.slice(at + 1), ...rest]) }
+  if (/^remote\..*\.mirror$/i.test(key)) return !/^(false|no|off|0|)$/i.test(value ?? 'true')
+  if (/^remote\..*\.push$/i.test(key)) return value === undefined || /^[+:]/.test(value)
+  return /^remote\..*\.receivepack$/i.test(key)
+}
+/** 읽지 못한 조각에 강제 올리기가 글자로 적혀 있는지: 변수 · 중괄호를 적힌 값으로 펼치고 git 설정까지 본다 (12/23 둘째 독립 검토) */
+function forcedPush(seg: string, vals: Values): boolean {
+  return filledIn(seg, vals).some((t) => {
+    const w = shellWords(t).flatMap(braces)
+    const at = w.indexOf('push')
+    if (at >= 0 && pushForced(w.slice(at + 1))) return true
+    const git = w.findIndex((x) => base(x) === 'git')
+    const from = git < 0 ? 0 : git + 1
+    const sub = from + (git < 0 ? 0 : gitGlobals(w.slice(from)).length)
+    // 하위 명령이 모르는 변수면 그 뒤에 적힌 강제 옵션을 본다
+    if (git >= 0 && /[$`]/.test(w[sub] ?? '') && pushForced(w.slice(sub + 1))) return true
+    const split = (x: string): [string, string | undefined] => { const i = x.indexOf('='); return i < 0 ? [x, 'true'] : [x.slice(0, i), x.slice(i + 1)] }
+    const configs: [string, string | undefined][] = []
+    for (let i = from; i < w.length; i++) {
+      if (w[i] === '-c' && i + 1 < w.length) configs.push(split(w[i + 1]!))
+      const env = w[i] === '--config-env' ? w[i + 1] : /^--config-env=(.*)$/.exec(w[i]!)?.[1]
+      if (env) { const [key, name] = split(env); const got = vals.get(name ?? ''); if (got) configs.push(...got.map((v): [string, string] => [key, v])); else configs.push([key, undefined]) }
+    }
+    for (const [name, keys] of vals) {
+      const n = /^GIT_CONFIG_KEY_(\d+)$/.exec(name)?.[1]
+      if (n !== undefined) for (const key of keys) for (const v of vals.get(`GIT_CONFIG_VALUE_${n}`) ?? [undefined]) configs.push([key, v])
+      if (name === 'GIT_CONFIG_PARAMETERS') for (const x of keys.flatMap((k) => k.split(/\s+/))) configs.push(split(x))
+    }
+    const pushes = at >= 0 || /[$`]/.test(w[sub] ?? '')
+    return configs.some(([key, v]) => (pushes || /^alias\./i.test(key)) && forcedConfig(key, v, w.slice(sub + 1)))
+  })
 }
 // osascript 의 글에서 되돌릴 수 없는 일을 말하는 낱말
 const OSA_HEAVY = /mail|messages|send|delete|trash/i
@@ -333,7 +420,7 @@ const LATER = /^(trap|su|watch|parallel|alias)$/
 const DEPTH = 4
 
 /** 줄의 무거운 조각 전부 (감싼 명령은 안의 글까지, 네 겹까지). del = 지우기도 볼지, send = 보내기 · 강제 올리기도 볼지 */
-function heavyPieces(cmd: string, o0: { del: boolean; send: boolean; outside?: boolean; /** 바깥 줄이 자리를 옮겼다 (cd) */ moved?: boolean }, depth = 0): Piece[] {
+function heavyPieces(cmd: string, o0: { del: boolean; send: boolean; outside?: boolean; /** 바깥 줄이 자리를 옮겼다 (cd) */ moved?: boolean; /** 바깥 줄에 적힌 변수 값 */ vals?: Values }, depth = 0): Piece[] {
   const text = commentsRemoved(heredocBodiesRemoved(cmd))
   const out: Piece[] = []
   // 앞의 셸 낱말과, 짝 없이 남은 묶음의 닫는 괄호((cd x && rm y) 의 끝)를 뗀다
@@ -341,14 +428,16 @@ function heavyPieces(cmd: string, o0: { del: boolean; send: boolean; outside?: b
   // 줄 어디든 GIT_* · *_proxy 대입(export 포함)이 있으면 그 줄의 git · 웹 부름은 무엇을 하는지 모른다
   const gitEnv = /(^|[\s;&|(])GIT_\w*=/.test(text), proxyEnv = /(^|[\s;&|(])\w*_proxy=/i.test(text)
   const moved = !!o0.moved || segs.some((seg) => /^(cd|pushd|popd)$/.test(bare(shellWords(seg))[0] ?? ''))
-  const o = { ...o0, moved }
+  const vals = writtenValues(text, segs, o0.vals)
+  const o = { ...o0, moved, vals }
   for (const seg of segs) {
     const raw = shellWords(seg)
     // 꾸러미 도구(npx · pnpm exec …)를 떼어 읽고, 떼지 않고도(명세 57 전) 읽는다: npx lerna publish 의 publish 는 도구 쪽에서 보인다 (명세 57 셋째 검토)
     const bares = [bare(raw), bare(raw, false)].filter((w, i, a) => i === 0 || w.join('\0') !== a[0]!.join('\0'))
     const both = bares.map((w) => piecesOf(seg, raw, w)).filter((p) => p !== undefined)
     const found = both.find((p) => !p.unseen) ?? both[0]
-    if (found) out.push(found)
+    // 변수인 명령 낱말 · 중괄호 · git 설정 때문에 읽지 못했어도 강제 올리기가 글자로 적혀 있으면 그것이 대상이다
+    if (found) out.push(found.unseen && !found.fed && forcedPush(seg, vals) ? run(seg) : found)
   }
   function piecesOf(seg: string, raw: string[], w: string[]): Piece | undefined {
     if (!w.length) return undefined
@@ -358,13 +447,9 @@ function heavyPieces(cmd: string, o0: { del: boolean; send: boolean; outside?: b
     const one = (ws: string[], del: boolean) => (del ? deletePiece(ws, seg, moved) : undefined) ?? (o.send ? sendPiece(ws, seg, depth, !!o.outside, cmd) : undefined)
     const piece = one(w, o.del || lifted)
     if (piece && !piece.unseen) return piece
-    // 변수인 명령 낱말 · git -c 라도 강제 올리기가 적혀 있으면 그것이 대상이다
-    const push = w.indexOf('push')
     const unknown = /[$`]/.test(w[0]!)
-    if (unknown && push > 0 && pushForced(w.slice(push + 1))) return run(seg)
     // 변수가 앞말일 수 있다($SUDO rm …): 뒤 낱말에서 지우기 · 보내기가 시작되면 그것이 대상이다
     if (unknown && (w[1] === 'publish' || w.slice(1, 40).some((x, i) => /^[\w./-]+$/.test(x) && one(bare(w.slice(i + 1)), true)?.unseen === undefined && one(bare(w.slice(i + 1)), true)))) return run(seg)
-    if (prog === 'git' && gitGlobals(w.slice(1)).some(forcedConfig)) return run(seg)
     // 변수인 명령 낱말($G push) · git -c(별칭 · 설정) · 떼고도 남은 sudo · GIT_* · 프록시 대입: 보이는 되돌릴 수 없는 일이 없어도 무엇을 하는지 모른다
     if (/[$`]/.test(w[0]!) || (prog === 'git' && (gitEnv || gitGlobals(w.slice(1)).some((g) => g === '-c' || g.startsWith('--config-env')))) || (proxyEnv && /^(curl|wget|http|https|xh|xhs|git)$/.test(prog))) return unseen(seg)
     // 판정은 앞말 뒤의 지우기를 모를 수 있다: 앞말(· 떼고도 남은 sudo) 뒤에서는 지우기도 본다
@@ -383,7 +468,7 @@ function heavyPieces(cmd: string, o0: { del: boolean; send: boolean; outside?: b
     const covered = new Set(within.length ? out.filter((p) => !p.unseen && p.ko.endsWith(' 실행')).flatMap((p) => wrappedTexts(p.ko.slice(0, -3)).flatMap((t) => heavyPieces(t, o, depth + 1))).map((p) => p.ko) : [])
     out.push(...within.filter((p) => p.unseen || !covered.has(p.ko)))
     // 셸에 먹인 글: 안의 지우기 · 보내기가 보이면 그것이 대상이다. 히어독 · echo 의 글을 돌리는 것이 분명할 때만 본다
-    if (out.some((p) => p.fed)) for (const t of fedTexts(cmd, text, segs)) out.push(...heavyPieces(t, { del: true, send: true, moved }, depth + 1))
+    if (out.some((p) => p.fed)) for (const t of fedTexts(cmd, text, segs)) out.push(...heavyPieces(t, { del: true, send: true, moved, vals }, depth + 1))
   } else if (inner.length || out.some((p) => p.fed)) out.push(run(text)) // 더 깊이 감싼 글은 보지 못한다: 흔한 꼴이 아니라 문장을 그대로 둔다
   return out
 }
@@ -422,11 +507,18 @@ export function weighCard(a: Weighed): CardWeight {
   if (seen.length) return { heavy: target(seen), ...unread }
   // 판정은 지우기라는데 조각을 찾지 못한 줄만 명령 전문이 대상이다
   if (a.does === 'delete') return { heavy: target([run(cmd)]), ...unread }
-  // 읽지 못한 명령 카드와 외부 카드는 사용자만 답하고 「늘」이 없어 문장 없이도 된다(외부 카드의 나머지는 agentKid.ts criticalOf). 그 밖의 카드(실행 · 읽기 · 비밀 …)는
+  // 읽지 못한 명령 카드와 외부 카드는 사용자만 답하고 「늘」이 없어 문장 없이도 된다(외부 카드는 unreadShape가 그 꼴로 만든다). 그 밖의 카드(실행 · 읽기 · 비밀 …)는
   // 문장이 중앙의 답과 「늘」을 막던 유일한 막이라 문장을 두되, 명령 전문이 아니라 읽지 못한 조각만 대상으로 한다
   if (unread && !a.unread && a.does !== 'outside') return { heavy: target(pieces), ...unread }
   return { ...unread }
 }
+
+/**
+ * 문장 없이 한 번 누르는 외부 카드에 읽지 못한 곳이 있으면 「읽지 못한 명령」 카드의 꼴로 만든다 (12/23 둘째 독립 검토): 카드의 물음 · 까닭(web askReason.ts)과
+ * 중앙의 답을 막는 판정(criticalCard)이 같은 함수(core unreadAsk)로 이 꼴을 본다. 합치기 · 비밀처럼 더 또렷한 까닭이 있는 카드는 그 까닭을 그대로 둔다(그것도 사용자만 답한다)
+ */
+export const unreadShape = (a: { does?: string | undefined; critical?: string | undefined }, w: CardWeight): { does: 'run'; once: true; critical: 'outside' } | Record<string, never> =>
+  w.unread && !w.heavy && a.does === 'outside' && (!a.critical || a.critical === 'none' || a.critical === 'outside') ? { does: 'run', once: true, critical: 'outside' } : {}
 
 /** 옛 카드의 명령 전문 (물을 때 적어 둔 열쇠에서. 열쇠에 명령이 없으면 undefined) */
 export const keyCommand = (key: string): string | undefined => /^(?:delete|outside|Bash|unread|secret|bypass):([\s\S]*)$/.exec(key)?.[1]

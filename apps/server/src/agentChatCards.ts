@@ -1,6 +1,7 @@
 // 대화의 답하지 않은 카드 (agentChatsBase.ts에서 나눔, 12/4 D1: 파일 줄 한도)
 import type { ChatItem } from '@rw/core/contract/agentChats'
-import { heavyOf, keyCommand } from './critical.js'
+import { unreadAsk } from '@rw/core'
+import { keyCommand, unreadShape, weighCard } from './critical.js'
 
 export type AskItem = Extract<ChatItem, { kind: 'ask' }>
 /** 답하지 않은 카드: 마지막 시안 카드(mockup)와 그 밖의 마지막 카드(other, 허락 · 계획) */
@@ -36,8 +37,9 @@ export function expirePermissionCards(c: { items: ChatItem[]; askMeta?: Record<s
 export function heavyRestored(it: AskItem, meta: { key: string; mockup?: true }): void {
   const cmd = keyCommand(meta.key)
   if (meta.mockup || it.mockup || (it.heavy && (it.tool !== 'Bash' || !cmd))) return
-  const heavy = heavyOf({ ...it, cmd, unread: meta.key.startsWith('unread:') })
-  if (heavy) it.heavy = heavy
+  const w = weighCard({ ...it, cmd, unread: meta.key.startsWith('unread:') || unreadAsk(it) })
+  if (w.heavy) it.heavy = w.heavy
   else delete it.heavy
+  Object.assign(it, unreadShape(it, w))
 }
 

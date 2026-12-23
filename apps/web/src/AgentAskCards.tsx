@@ -8,7 +8,8 @@ import { RestoredLine, unchanged } from './AgentAskRestored'
 import { HeavyType, heavyReady } from './AgentAskHeavy'
 import { AutoDefaultLine } from './AgentAskAutoDefault'
 import { AskBox, AskHead, AskWhy } from './AgentAskParts'
-import { askReason, unreadCard } from './askReason'
+import { unreadAsk } from '@rw/core'
+import { askReason } from './askReason'
 import { TRUST_NAME } from './ChatComposer'
 import { CopyButton } from './AgentChatParts'
 import { CardActions, CardLabel } from './parts/Card'
@@ -53,7 +54,7 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
         {/* 답한 뒤 접힌 한 줄: 명령은 덧붙임 자리에 말줄임으로 (전문은 툴팁) */}
         <code className="kcard-m ac-ask-sum one" title={it.summary}>{it.summary}</code>
       </> : <AskHead kind="permit" pager={pager} src={it.tool} mono
-        q={it.heavy ? t('되돌릴 수 없는 일을 해도 될까요?', 'Allow something that cannot be undone?') : unreadCard(it) ? t('앱이 다 읽지 못한 명령을 실행해도 될까요?', 'Run a command the app could not fully read?') : it.tool === 'Bash' ? t('명령을 실행해도 될까요?', 'Run this command?') : t('이 일을 해도 될까요?', 'Allow this?')} />}>
+        q={it.heavy ? t('되돌릴 수 없는 일을 해도 될까요?', 'Allow something that cannot be undone?') : unreadAsk(it) ? t('앱이 다 읽지 못한 명령을 실행해도 될까요?', 'Run a command the app could not fully read?') : it.tool === 'Bash' ? t('명령을 실행해도 될까요?', 'Run this command?') : t('이 일을 해도 될까요?', 'Allow this?')} />}>
       {/* 이유 줄 (12/23): 명령보다 먼저, 앱이 왜 묻는지 한 문장 */}
       {reason && <AskWhy>{t('묻는 까닭', 'Why it asks')}: {reason}</AskWhy>}
       {/* 내용 상자: 하는 일(읽기 · 편집 · 삭제 …)과 명령 */}

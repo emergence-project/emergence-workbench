@@ -1,6 +1,6 @@
 // 무거운 허락 (12/9 할 일 31, 사용자 결정 12/5 · 12/8): 되돌릴 수 없는 일의 카드에는 대상이 붙고, 사용자가 「사용자는 <대상>을 허용합니다」를 쳐야 허락된다.
 // 판정(묻는지)은 그대로이고 카드에 대상만 붙는다. 내 저장소 push · PR 열기는 가볍다. 명령은 돌리지 않는다 (가짜 실행기는 허락 여부만 글로 적는다)
-import { DEFAULT_AGENT_SETTINGS, heavySentence } from '@rw/core'
+import { DEFAULT_AGENT_SETTINGS, heavySentence, unreadAsk } from '@rw/core'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -10,7 +10,8 @@ import { CentralChats } from './agentCentral.js'
 import { AgentChats, judge, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput } from './agentChats.js'
 import { criticalOf, type Ask } from './agentKid.js'
 import { sampleAppWork } from './appWorktree.js'
-import { criticalCard, heavyOf } from './critical.js'
+import { heavyRestored } from './agentChatCards.js'
+import { criticalCard, heavyOf, unreadShape, weighCard } from './critical.js'
 
 const base = { planOk: true, readable: [] as string[], claimedBy: () => undefined, repo: '/w/wt' }
 const appAuto: PolicyCtx = { ...base, rid: '_app', write: 'notes', mode: 'auto', scope: { kind: 'app' } }
@@ -29,12 +30,23 @@ const ko = (ctx: PolicyCtx, cmd: string) => { const h = card(ctx, cmd); return h
 function onePress(ctx: PolicyCtx, cmd: string): void {
   const v = judge(ctx, 'Bash', { command: cmd })
   if (v.kind !== 'ask') throw new Error(`${cmd}: ${v.kind}`)
-  const heavy = heavyOf({ tool: 'Bash', summary: v.summary, does: v.does, cmd, unread: v.key.startsWith('unread:') })
-  expect(heavy, cmd).toBeUndefined()
+  const w = weighCard({ tool: 'Bash', summary: v.summary, does: v.does, cmd, unread: v.key.startsWith('unread:') })
+  expect(w, cmd).toEqual({ unread: true })
   expect(v.once, cmd).toBe(true)
-  const ask: Ask = { kind: 'ask', at: '', id: 'a', tool: 'Bash', summary: v.summary, ...(v.does && { does: v.does }), once: true, ...(v.critical && { critical: v.critical }) }
-  expect(criticalOf(ask, { rid: ctx.rid, askMeta: { a: { match: '', key: v.key, label: '' } } }), cmd).toBeDefined()
+  const ask: Ask = { kind: 'ask', at: '', id: 'a', tool: 'Bash', summary: v.summary, ...(v.does && { does: v.does }), once: true, ...(v.critical && { critical: v.critical }), ...unreadShape(v, w) }
+  expect(criticalOf(ask, { rid: ctx.rid }), cmd).toBeDefined()
+  // 카드의 물음 · 까닭이 보는 함수와 같다. 더 또렷한 까닭(합치기 · 비밀 …)이 있는 카드만 그 까닭을 말한다
+  if (!unreadAsk(ask)) expect(['merge', 'restart', 'git', 'money', 'delete'], cmd).toContain(ask.critical)
 }
+
+/** 글에 강제 올리기가 적혀 있지만 낱말 첫 글자만 보면 놓치는 꼴 */
+const VISIBLE_FORCE = ['git push {--force,origin} x', 'git push -{f,u} origin x', 'git push --fo{rce,rce-with-lease} origin x', 'git push origin {x,+y}', 'F=--force; git push $F origin x', 'F="--force"; git push "$F" origin x', "F='-f'; git push ${F} origin x", 'export F=-f; git push $F origin x', 'F=--force git push $F origin x',
+  'git push ${F:---force} origin x', 'git push ${F:=--force} origin x', 'git push ${F:+--force} origin x', 'git push "${F:---force}" origin x', 'A=--force; B=$A; git push $B origin x', 'R=+main; git push origin $R', 'git push origin ${R:-+main}', 'git push origin ${R:-:old}', 'args=(--force origin x); git push "${args[@]}"', 'args+=(--force); git push ${args[@]} origin x',
+  'for f in --force -u; do git push $f origin x; done', 'set -- --force origin x; git push "$@"', 'p(){ git push "$@"; }; p --force origin x', `sh -c 'git push "$@"' _ --force origin x`, `sh -c 'git push $0 origin x' --force`, 'read F <<< --force; git push $F origin x', 'git push $(echo --force) origin x', 'git push `echo -f` origin x', `F=--force; sh -c "git push $F origin x"`,
+  'F=--force; timeout 5 git push $F origin x', 'F=--delete; git push origin $F old', 'S=push; git $S --force origin x', 'C="push --force"; git $C origin x', 'C="git push --force origin x"; $C', 'G=git; F=-f; $G push $F origin x']
+const VISIBLE_FORCE_CONFIG = ['git -c remote.origin.mirror=true push origin', 'git -c remote.origin.mirror push origin', 'git -c Remote.origin.Mirror=1 push origin', 'git -c remote.origin.push=+x:x push origin', 'git -c remote.origin.push=:old push origin', "git -c 'remote.origin.push=+refs/heads/*:refs/heads/*' push", 'git -c remote.origin.receivepack=/tmp/x push origin',
+  'V=true; git -c remote.origin.mirror=$V push origin', 'V=+x:x git --config-env=remote.origin.push=V push origin', 'git --config-env remote.origin.mirror=V push origin', 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.mirror GIT_CONFIG_VALUE_0=true git push origin', `GIT_CONFIG_PARAMETERS="'remote.origin.mirror=true'" git push origin`,
+  `git -c alias.p='push -f' p origin x`, 'git -c alias.p=push p --force origin x', 'git -c alias.p=push p origin +x', `git -c alias.p='!git push --force' p origin x`, 'git -c a=b -c remote.origin.mirror=true push origin']
 
 describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
   it('rm 은 그 경로 전부(「외 n개」 없이), 다른 지우는 명령은 그 조각', () => {
@@ -91,6 +103,23 @@ describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
     for (const c of ["echo 'rm -rf a' | sh > log", "echo 'rm -rf a' > f | sh", "echo 'rm -rf a' | sh 2>/dev/null", 'sh <<< rm\\ -rf\\ a', "$X; trap 'rm -rf a' EXIT", "$X; su root -c 'rm -rf a'", "$X; watch -n1 'rm -rf a'", "$X; alias x='rm -rf a'; x"]) expect(ko(projEdit, c), c).toBe('a 삭제')
     for (const [c, t] of [['rm a 2>/dev/null', 'a 삭제'], ['rm a > log.txt', 'a 삭제'], ['(cd x && rm -rf notes)', 'rm -rf notes 실행'], ['rm a*', 'a* 삭제'], ['$X; git send-email x.patch', 'git send-email x.patch 실행']] as const) expect(ko(projEdit, c), c).toBe(t)
     for (const c of ['$X run build', '$X commit -m "rm old files"', '"$@" > log.txt']) onePress(projEdit, c)
+  })
+  it('중괄호 · 변수 · 기본값 · 배열 · 인자 속에 적힌 강제 올리기도 문장이다 (12/23 둘째 독립 검토)', () => {
+    for (const c of VISIBLE_FORCE) expect(ko(projEdit, c), c).toMatch(/ 실행$/)
+    expect(ko(projEdit, 'F=--force; git push $F origin x')).toBe('git push $F origin x 실행')
+    // 강제가 적혀 있지 않으면 한 번 누른다
+    for (const c of ['F=--no-verify; git push $F origin x', 'git push ${F:-origin} x', 'git push origin {x,y}', 'for b in a b; do git push origin $b; done', 'git -c remote.origin.mirror=false push origin', 'git -c remote.origin.push=x:x push origin', 'git -c alias.p=push p origin x', 'git -c a=b commit -m "do not push -f"', 'M="push --force is bad"; git -c a=b commit -m "$M"']) onePress(projEdit, c)
+  })
+  it('git 설정으로 적은 강제 올리기도 문장이다: mirror · push=+ · receivepack · 별칭, -c · --config-env · GIT_CONFIG_* (12/23 둘째 독립 검토)', () => {
+    for (const c of VISIBLE_FORCE_CONFIG) expect(ko(projEdit, c), c).toMatch(/ 실행$/)
+  })
+  it('값이 많은 줄 · 긴 줄에서도 판정이 멈추지 않고 강제 올리기를 놓치지 않는다', () => {
+    const t0 = performance.now()
+    const many = `${Array.from({ length: 40 }, (_, i) => `F=v${i}`).join('; ')}; F=--force; git push $F $F $F origin x`
+    expect(ko(projEdit, many)).toBe('git push $F $F $F origin x 실행')
+    expect(ko(projEdit, `git push {${Array.from({ length: 100 }, (_, i) => `b${i}`).join(',')},--force} origin x`)).toMatch(/실행$/)
+    for (const c of [`git push ${'{a,b}'.repeat(30)} origin x`, `${'A=$A$A; '.repeat(50)}git push $A`, `git push ${'${'.repeat(3000)}`, `A="${'\\'.repeat(20001)}`, `git push $x ${'('.repeat(5000)}`, `${'x=1 '.repeat(5000)}git push $x`]) weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: c, unread: true })
+    expect(performance.now() - t0).toBeLessThan(10_000)
   })
   it('읽지 못한 줄이어도 보이는 지우기 · 강제 올리기 · 보내기는 문장이고, 대상은 그 조각뿐이다 (12/23)', () => {
     const run = 'L=/tmp/x; mkdir -p $L\nr(){ n=$1; shift; "$@" > $L/$n.log 2>&1; echo "$n exit $?"; }\nr core pnpm test &\nwait'
@@ -157,9 +186,12 @@ describe('무거운 것: 지우기 · git 기록 지우기 · 남에게 닿는 �
     // 인터프리터의 글은 읽지 못한 것이다: 외부 카드에서 한 번 누르고, 크리티컬하지 않은 외부 카드여도 사용자만 답한다
     for (const c of [`python3 -c 'import smtplib'`, `node -e 'fetch(1)'`, 'python3 -m smtpd', "python3 - <<'E'\nimport smtplib\nE"]) {
       expect(outside(c), c).toBeUndefined()
-      const ask: Ask = { kind: 'ask', at: '', id: 'a', tool: 'Bash', summary: 'x…', does: 'outside', once: true, critical: 'none' }
-      expect(criticalOf(ask, { rid: '_app', askMeta: { a: { match: '', key: `outside:${c}`, label: '' } } })?.ko, c).toBe('읽지 못한 명령')
-      expect(criticalOf(ask, { rid: '_app', askMeta: { a: { match: '', key: 'outside:cat ../a > /tmp/b', label: '' } } })).toBeUndefined()
+      // 앱을 다시 켤 때도 카드를 만들 때와 같은 꼴이 된다 (두 번 켜도 그대로)
+      const kept = (cmd: string) => { const ask: Ask = { kind: 'ask', at: '', id: 'a', tool: 'Bash', summary: 'x…', does: 'outside', once: true, critical: 'none' }; for (let n = 0; n < 2; n++) heavyRestored(ask, { key: `outside:${cmd}` }); return ask }
+      expect(kept(c), c).toMatchObject({ does: 'run', once: true, critical: 'outside' })
+      expect(kept(c)).not.toHaveProperty('heavy')
+      expect(criticalOf(kept(c), { rid: '_app' })?.ko, c).toBe('읽지 못한 명령')
+      expect(criticalOf(kept('cat ../a > /tmp/b'), { rid: '_app' })).toBeUndefined()
     }
     expect(outside('python3 scripts/fetch.py')).toBeUndefined()
     expect(heavyOf({ tool: 'Bash', summary: 'x', does: 'run', cmd: `python3 -c 'print(1)'` })).toBeUndefined()
