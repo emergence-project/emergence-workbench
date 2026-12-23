@@ -35,7 +35,7 @@ import { WorkbenchUpload } from './ProjectInfoPage'
 import { Empty } from './parts/Empty'
 import { foldCount, MoreToggle, useWidgetGrow, WidgetGrid } from './parts/WidgetGrid'
 import { projectDefs } from './projectLayout'
-import { keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
+import { JudgeWidget, keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
 import { usePluginHomeWidgets } from './plugins'
 import { Tag, TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -76,7 +76,7 @@ export const todoRows = (todos: OpenTodo[]) => todos.map((todo) => ({ todo, due:
 
 /**
  * 프로젝트 첫 화면 — 탭이 하나도 선택되지 않았을 때 보이는 현황판 (2026-10-03 12:00 피드백).
- * 12/5부터 위젯 격자(parts/WidgetGrid.tsx): 기본 배치는 projectLayout.ts(4칸: 소개 → 할 일 · 확인 항목 → 주제 → 노트, 넓은 화면 5칸: 소개 · 할 일 / 주제 · 확인 항목 / 노트).
+ * 12/5부터 위젯 격자(parts/WidgetGrid.tsx): 기본 배치는 projectLayout.ts(4칸: 소개 · 결과 판정 → 할 일 · 확인 항목 → 주제 → 노트, 넓은 화면 5칸: 소개 · 결과 판정 / 주제 · 할 일 · 확인 항목 / 노트).
  * 사용자는 「배치 고치기」로 옮기고 크기를 바꾸고 빼거나 더한다(기록 · 흐름 · 수정 검토 · 작업물).
  * 배치는 설정(config.yaml ui.layouts.project, 5칸은 projectWide) 하나를 모든 프로젝트 첫 화면이 같이 쓴다.
  */
@@ -196,6 +196,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
         )}
       </div>
     ),
+    judge: () => <JudgeWidget rid={rid} />,
     // 확인 항목 (12/6): 묶음 고르기 줄은 묶음이 둘 이상일 때만 (셋 이하 선택이면 한 줄 선택 칸, 넷이면 고르기 상자, NowPanel)
     work: () => <NowPanel title={t('확인 항목', 'To check')} tip={t('검토 대기 · 에이전트 고침 · 멈춤, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked; your turn first')} ui="지금" id="blocked"
       allUi="확인 항목 모두 보기" groups={checkShown} fitKey={keyOf(checkShown)} onAll={openCheck} filters={checkGroups.length > 1} count={checkTotal} error={error} />,

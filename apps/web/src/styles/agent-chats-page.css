@@ -14,3 +14,13 @@
 .acp-n { color: var(--text-2); font-weight: var(--fw-normal); margin-left: var(--sp-1); }
 /* 사이드바 「대화 목록」 줄 오른쪽의 보관 수: 할 일이 아니라 회색 */
 .acp-line-n { margin-left: auto; flex: none; color: var(--text-3); font-size: var(--fs-xs); }
+
+/* 프로젝트의 대화 목록 (명세 114): 맡은 작업이 있는 줄은 오른쪽에 「작업 열기 ›」. 제목 바꾸기는 그 왼쪽 */
+.acp-list .ac-line-task { position: absolute; right: var(--sp-2); top: 50%; transform: translateY(-50%); }
+.acp-list .has-task .ac-line { padding-right: 96px; }
+.acp-list .has-task .ac-line-actions { right: 88px; }
+
+/* 프로젝트의 에이전트 화면 (명세 114): 시작란 아래 두 칸, 본문이 좁으면 한 칸 */
+.ac-home { max-width: 860px; container-type: inline-size; }
+.ac-home-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); margin-top: var(--sp-3); }
+@container (max-width: 640px) { .ac-home-two { grid-template-columns: minmax(0, 1fr); } }
