@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -45,6 +46,17 @@ export function writeAtomic(file: string, content: string | Uint8Array, opts: { 
     fs.rmSync(tmp, { force: true })
     throw e
   }
+}
+
+/**
+ * 파일을 복제한다: 디스크가 받쳐 주면(맥 APFS 등) 같은 내용은 디스크를 한 번만 쓰고, 한쪽을 고쳐도 다른 쪽은 그대로다. 안 되면 보통 복사.
+ * 맥에서는 Node의 COPYFILE_FICLONE이 복제하지 않아(12/23, Node 22에서 잼) `cp -c`를 부른다
+ */
+export function cloneFile(src: string, dest: string): void {
+  if (process.platform === 'darwin') {
+    try { execFileSync('/bin/cp', ['-c', path.resolve(src), path.resolve(dest)], { stdio: 'ignore' }); return } catch { /* 아래의 보통 복사로 */ }
+  }
+  fs.copyFileSync(src, dest, fs.constants.COPYFILE_FICLONE)
 }
 
 /**

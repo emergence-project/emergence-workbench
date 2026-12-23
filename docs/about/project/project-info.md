@@ -29,6 +29,7 @@ code:
 <!-- ko -->
 - 「프로젝트 정보」는 개요 · 현황 · 변경사항 · 규칙 네 쪽입니다. 프로젝트 사이드바에는 저장소 줄이 없습니다(10/31). 저장소는 레일의 「저장소」에서 봅니다.
 - 개요는 이 프로젝트가 무엇이고 무엇이 들어 있는지입니다. 진행 상태 · 시작일 · 성격 · 분야 · 카드 그림과, 주제 · 원고 · 노트 · 진술의 수를 보입니다.
+  - 「저장소 문서」는 `workbench/` 폴더 밖의 Markdown · TeX · PDF 파일 수입니다. 「저장소 보기」는 저장소 화면을 엽니다. GitHub 원격이 있으면 그 주소를 브라우저로 여는 줄도 있습니다(12/23).
 - 프로젝트 수정 창은 현황판과 개요에서 같은 창입니다. 이름(80자) · 설명(300자) · 성격(연구 · 업무) · 분야 · 진행 상태 · 카드 그림 · 색 · 시작일을 고칩니다.
   - 이름 · 설명 · 시작일 · 카드 그림은 `workbench/research.yaml`에, 성격 · 분야 · 진행 상태와 색은 이 컴퓨터의 설정에 씁니다.
   - 색은 레일 버튼과 홈 카드에 쓰입니다. 「자동」이면 다른 프로젝트와 겹치지 않는 색을 고릅니다.
@@ -62,6 +63,7 @@ code:
 <!-- en -->
 - "Project info" has four pages: Overview, Status, Changes and Rules. The project sidebar has no Repository row (10/31). Repositories are seen in "Repositories" on the rail.
 - Overview is what this project is and what it holds. It shows the progress status, start date, kind, fields and card image, and the counts of topics, manuscripts, notes and statements.
+  - "Repository documents" is the number of Markdown, TeX and PDF files outside the `workbench/` folder. "Open repository" opens the Repository page. If the project has a GitHub remote, another row opens its address in the browser (12/23).
 - The Edit project dialog is the same on the dashboard and on Overview. The user edits the name (80 characters), description (300 characters), kind (Research · Work), fields, progress status, card image, color and start date.
   - The name, description, start date and card image are written to `workbench/research.yaml`; the kind, fields, progress status and color to this computer's settings.
   - The color is used for the rail button and the Home card. "Auto" picks a color no other project uses.

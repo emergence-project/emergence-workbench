@@ -96,6 +96,8 @@ export function gitBoxEnv(dir: string, env: NodeJS.ProcessEnv = process.env): Re
 function change(dir: string, at: string, run: string, args: string[], o: { also?: string; input?: string } = {}): Promise<void> {
   return new Promise((ok, fail) => {
     const p = execFile('/usr/bin/sandbox-exec', ['-p', gitProfile(dir, at, { run, ...(o.also && { also: o.also }) }), run, ...args], { cwd: '/', timeout: 120_000 }, (e) => (e ? fail(e) : ok()))
+    // 명령이 글을 다 읽기 전에 끝나면 EPIPE가 난다. 듣는 곳이 없으면 서버가 꺼진다. 명령의 실패는 위의 콜백이 알린다
+    p.stdin?.on('error', () => {})
     p.stdin?.end(o.input ?? '')
   })
 }

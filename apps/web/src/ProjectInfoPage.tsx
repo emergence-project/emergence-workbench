@@ -15,7 +15,7 @@ import { locale, plural, t } from './i18n'
 import { journalTextLabel } from './recordLabels'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { splitStatus, statusBody } from './statusBody'
-import { useAgentStatus, useJournal, useTopicsOverview } from './projectQueries'
+import { useAgentStatus, useJournal, useRepoInfo, useTopicsOverview } from './projectQueries'
 import { useMyTurn } from './myTurn'
 import { openRecordEntry } from './openRecord'
 import { usePluginTurns } from './plugins'
@@ -28,6 +28,7 @@ import { sendJudgment } from './WorkTasks'
 import { TurnCounts } from './TurnGroup'
 import { reviewStatusLabel } from './reviewStatus'
 import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID } from './noteKinds'
+import { ProjectRepoRows } from './ProjectRepoRows'
 import { ProjectRemoveSection } from './projectRemove'
 import { Tag } from './parts/Tag'
 import { cx } from './parts/cx'
@@ -124,6 +125,7 @@ export function ProjectInfoPage({ rid, rapi, summary, notes, manuscripts, projec
           <dt>{t('노트', 'Notes')}</dt>
           <dd><span>{notes.length} <span className="muted">({(['solved', 'in-progress', 'blocked', 'stopped'] as const).filter((s) => n(s) > 0).map((s) => `${statusLabel(s)} ${n(s)}`).join(' · ') || t('없음', 'None')})</span></span></dd>
           <dt>{t('진술', 'Statements')}</dt><dd>{statements.length || <span className="muted">{t('없음', 'None')}</span>}</dd>
+          <ProjectRepoRows rid={rid} rapi={rapi} />
         </dl>
       </section>
       {listed && <ProjectRemoveSection id={rid} title={research.title || listed.title} />}
@@ -331,9 +333,6 @@ function DecisionBody({ rid, file }: { rid: string; file: string }) {
  * 저장소 쪽, 레일 「저장소」 화면이 같은 값을 본다. .git 안의 변화는 파일 알림이 없어 1분마다, 그리고 version이 오를 때 다시 읽는다
  */
 export interface RepoState { repo: RepoInfo | null | undefined; checking: boolean; updateError: string | null; sync(): void; merge(): void; toMain(): void }
-export function useRepoInfo(rapi: ResearchApi) {
-  return useQuery({ queryKey: qk.repo(rapi.rid), queryFn: () => rapi.repo().catch(() => null), refetchInterval: 60_000 })
-}
 export function useRepoState(rapi: ResearchApi, version: number): RepoState {
   const client = useQueryClient()
   const repo = useRepoInfo(rapi).data

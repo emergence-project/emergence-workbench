@@ -422,19 +422,34 @@ export const RunRecord = z.object({
   fingerprint: z.string().optional(),
 })
 export const RunReply = z.object({ taskId: z.string(), runId: z.string(), existing: z.boolean().optional() }).strict()
+/** 증명 검토의 결과 (명세 110): 반론 있음 · 반론 못 찾음 · 판단 불가. 「반론 못 찾음」은 증명됨이 아니다 */
+export const REVIEW_RESULTS = ['objection', 'no-objection', 'inconclusive'] as const
+const Sha256 = z.string().regex(/^[0-9a-f]{64}$/)
+/** 검토한 글의 해시: 주장 문장 · 조건 · 증명. 지금과 다르면 그 검토는 옛 글을 본 것이다 */
+export const ReviewSeen = z.object({ statement: Sha256, condition: Sha256, proof: Sha256 })
+/** runs.jsonl의 증명 검토 줄. 실행이 아니라 cmd · commit · env가 없다. id는 실행과 한 줄로 센다. part = 3절의 제목(없으면 3절 전체) */
+export const ReviewRecord = z.object({
+  format: z.literal(1), id: z.string(), kind: z.literal('review'), at: z.string(), agent: z.string(), model: z.string().optional(), chat: z.string().optional(), requestId: z.string(),
+  claim: z.string(), part: z.string().optional(), seen: ReviewSeen, result: z.enum(REVIEW_RESULTS), note: z.string(), supersedes: z.string().optional(),
+})
 /** 한 작업의 실행 기록. duplicates = 두 기기가 같은 실행 id를 만든 줄의 id, skipped = 읽지 못했거나 모르는 판의 줄 수 */
-export const TaskRuns = z.object({ runs: z.array(RunRecord), duplicates: z.array(z.string()), skipped: z.number(), /** 실행이 적은 커밋 가운데 이 컴퓨터에 없는 것 */ lost: z.array(z.string()).optional() }).strict()
+export const TaskRuns = z.object({ runs: z.array(RunRecord), duplicates: z.array(z.string()), skipped: z.number(), /** 실행이 적은 커밋 가운데 이 컴퓨터에 없는 것 */ lost: z.array(z.string()).optional(),
+  /** 증명 검토. old = 검토한 뒤 주장 · 조건 · 증명이 바뀜 */ reviews: z.array(ReviewRecord.extend({ old: z.boolean().optional() })).optional() }).strict()
 
 // ---------- 독립 검산 (명세 110) ----------
 
 /** 검산을 연다. criterion을 비우면 차이만 보고한다 */
 export const RunCheckBody = z.object({ criterion: z.string().trim().max(500).optional(), start: TaskStart }).strict()
 export const RunCheckStarted = z.object({ chat: z.string() }).strict()
+/** 증명 검토를 연다. part를 비우면 3절 전체 */
+export const ReviewStart = z.object({ claim: z.string(), part: z.string().optional(), start: TaskStart }).strict()
+/** 검토 대화의 보고 (MCP record_review). 주장과 증명은 앱이 연 때 정했으므로 받지 않는다 */
+export const ReviewBody = z.object({ chat: z.string().min(1), requestId: z.string().trim().min(1), result: z.enum(REVIEW_RESULTS), note: z.string().trim().min(1).max(1000), supersedes: z.string().optional() }).strict()
 
 // ---------- 사용자의 판정 · 확인 · 닫기 (명세 107). 사용자만: 에이전트 이름표가 붙은 요청은 403이다 ----------
 
-/** 지문 항목을 견준 결과의 까닭. 앞의 여섯은 바뀜, 뒤의 다섯은 비교 못 함이다 */
-export const MARK_WHYS = ['edited', 'superseded', 'mismatch', 'gone', 'added', 'removed', 'absent', 'no-mark', 'no-access', 'too-many', 'not-found'] as const
+/** 지문 항목을 견준 결과의 까닭. 앞의 일곱은 바뀜, 뒤의 다섯은 비교 못 함이다 */
+export const MARK_WHYS = ['edited', 'superseded', 'mismatch', 'objection', 'gone', 'added', 'removed', 'absent', 'no-mark', 'no-access', 'too-many', 'not-found'] as const
 export const MarkCompare = z.enum(['match', 'changed', 'unable'])
 /** 항목 하나. 승인한 주장은 판정 때의 지문을 지금과 견준 것, 그 밖의 주장은 now 없이 지금 지문이다. text = 화면에 그대로 보일 재확인 사유 · 주의 글 */
 export const MarkCheck = z.object({
@@ -503,6 +518,9 @@ export type RunRecord = z.infer<typeof RunRecord>
 export type RunReply = z.infer<typeof RunReply>
 export type TaskRuns = z.infer<typeof TaskRuns>
 export type RunCheckBody = z.infer<typeof RunCheckBody>
+export type ReviewStart = z.infer<typeof ReviewStart>
+export type ReviewSeen = z.infer<typeof ReviewSeen>
+export type ReviewRecord = z.infer<typeof ReviewRecord>
 export type RunCheckStarted = z.infer<typeof RunCheckStarted>
 export type TaskOfChat = z.infer<typeof TaskOfChat>
 export type MarkItem = z.infer<typeof MarkItem>

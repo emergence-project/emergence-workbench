@@ -7,7 +7,7 @@ import { CardDescription } from '../parts/cardParts'
 import { projectColor } from '../format'
 import { plural, t } from '../i18n'
 import { Icon } from '../icons'
-import { noteKindLabel } from '../noteKinds'
+import { LOOSE_NOTES_LABEL, noteKindLabel } from '../noteKinds'
 import { useProjectIssues } from '../projectIssues'
 import { qk } from '../queries'
 import { recordTitleLabel } from '../recordLabels'
@@ -145,7 +145,7 @@ function Topics({ rid }: { rid: string }) {
   const list = topics.data ?? []
   return <div className="ph-list">
     {list.map((x) => row(x.id, x.title, x.description, notes.filter((n) => n.topics[0] === x.id), x.done))}
-    {loose.length > 0 && row(NO_TOPIC, t('주제 없는 노트', 'Notes without a topic'), undefined, loose)}
+    {loose.length > 0 && row(NO_TOPIC, LOOSE_NOTES_LABEL, undefined, loose)}
     {!list.length && !loose.length && <Empty className="ph-empty">{emptyText(topics, t('주제와 노트가 없습니다.', 'No topics or notes.'))}</Empty>}
   </div>
 }
@@ -155,7 +155,7 @@ function TopicNotes({ project: p, tid }: { project: ResearchListItem; tid: strin
   const query = useNotes(p.id)
   const notes = (query.data ?? []).filter((n) => tid === NO_TOPIC ? !n.topics.length : n.topics.includes(tid))
   return <>
-    <Head back={{ page: 'projects', project: p.id }} backLabel={p.title} title={tid === NO_TOPIC ? t('주제 없는 노트', 'Notes without a topic') : topic?.title ?? tid} />
+    <Head back={{ page: 'projects', project: p.id }} backLabel={p.title} title={tid === NO_TOPIC ? LOOSE_NOTES_LABEL : topic?.title ?? tid} />
     {topic?.description && <CardDescription text={topic.description} lines={3} className="ph-desc" />}
     <div className="ph-list">
       {notes.map((n) => (
