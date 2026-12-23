@@ -61,23 +61,14 @@ code:
 - 앱이 무겁다고 가려낸 일은 사용자가 친 문장으로만 허락합니다. 중앙은 이 카드에 답하지 않고, 서버도 친 문장을 다시 견줍니다.
 - Codex · Gemini는 상한보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
 ### 결정
-- **권한을 하는 일로 나눈다: 읽기 · 편집 · 실행 · 웹 보기는 자동 허용을 켤 수 있고, 삭제 · 외부는 늘 묻는다.** (2026-10-28)
-  - 출처: #298
-- **「이 대화의 권한」은 이름 한 줄로 보이고, 토글은 「상세 보기」로 펼친다.** (2026-10-29)
-  - 출처: #314
 - **실행의 「늘」이 뒤에 붙인 다른 프로그램까지 돌리지 않는다.** (2026-11-21)
   - 출처: #618
 - **권한에 「자동」을 더한다: 읽기 · 작업 폴더 명령 · 웹은 묻지 않고 크리티컬한 일만 묻는다.** (2026-11-23)
   - 출처: #667
 - **연구 · 지식 대화의 명령을 OS 격리 안에서 돌린다.** (2026-11-28)
   - 출처: #774
-- **허락 · 계획 카드를 입력란 바로 위에 모아 하나씩 답한다.** (2026-11-30)
-  - 출처: #853
 - **계획 카드는 사용자만 답한다.** (2026-11-30)
   - 출처: #879
-- **계획 카드의 「네, 수동」을 「하나씩 확인」으로 바꾼다.** (2026-12-01)
-  - 까닭: 온전한 「네」가 아니라서.
-  - 출처: #918
 - **시작 권한을 대화 종류마다 대화 기본 설정의 표에서 고른다.** (2026-12-01)
   - 출처: #933
 - **허락을 가볍고 무거운 둘로 나눈다: git으로 되돌릴 수 없는 일은 「사용자는 <대상>을 허용합니다」를 쳐서 허락하고, 그 밖은 한 번 누른다.** (2026-12-09)
@@ -89,6 +80,7 @@ code:
 - **앱이 다 읽지 못했을 뿐인 명령은 문장 없이 한 번 눌러 허락한다. 보이는 지우기 · 강제 올리기 · 보내기만 문장의 대상이고, 명령 전문은 문장에 넣지 않는다(사용자 결정 「이렇게 하자」).** (2026-12-23)
   - 까닭: 긴 명령이 문장에 들어가 읽지 않고 붙여 넣게 되었다. 앱이 읽지 못한 글 속에 숨은 지우기가 한 번 눌러 지나갈 수 있음은 감수한다.
   - 다시 볼 때: 한 번 누른 명령이 숨은 지우기를 돌린 일이 생기면.
+  - 출처: #1496
 
 <!-- en -->
 - **Permission names**: each conversation picks one of Read only, Ask, Plan, Auto edit and Auto (before 12/1 named Manual and Auto-accept edits). The app judges commands by what they do (read, edit, delete, run, web view, outside) ([Command checks](#/about/agents/command-verdict)).
@@ -122,23 +114,14 @@ code:
 - A step the app finds heavy is allowed only by the sentence the user types. Central does not answer these cards, and the server checks the typed sentence again.
 - Codex and Gemini never start wider than their limit. A permission changed inside a conversation applies to that conversation only.
 ### Decisions
-- **Permissions are split by what is done: reading, editing, running and web viewing can be allowed automatically, while deleting and outside actions always ask.** (2026-10-28)
-  - Source: #298
-- **"This conversation's permissions" shows the name on one line, and the toggles open with "Details".** (2026-10-29)
-  - Source: #314
 - **"Always" for running does not run other programs added to the line.** (2026-11-21)
   - Source: #618
 - **Add the "Auto" permission: reading, work-folder commands and the web do not ask; only critical steps ask.** (2026-11-23)
   - Source: #667
 - **Commands in research and knowledge conversations run inside OS isolation.** (2026-11-28)
   - Source: #774
-- **Permission and plan cards gather right above the input box and are answered one at a time.** (2026-11-30)
-  - Source: #853
 - **Only the user answers plan cards.** (2026-11-30)
   - Source: #879
-- **"Yes, manual" on the plan card becomes "Confirm one by one".** (2026-12-01)
-  - Why: it was not a full "yes".
-  - Source: #918
 - **The starting permission is chosen per conversation kind in the Conversation defaults table.** (2026-12-01)
   - Source: #933
 - **Approvals are split into light and heavy: a step that git cannot undo is allowed by typing "The user allows <target>", and everything else takes one click.** (2026-12-09)
@@ -150,3 +133,4 @@ code:
 - **A command the app merely could not read in full is allowed with one click, without a sentence. Only visible deletes, force pushes and sends are the target of the sentence, and the whole command never goes into it (user decision).** (2026-12-23)
   - Why: long commands ended up in the sentence, so users pasted it without reading. A delete hidden in text the app cannot read may pass with one click; this is accepted.
   - Revisit when: a command allowed with one click ran a hidden delete.
+  - Source: #1496
