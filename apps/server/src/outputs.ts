@@ -7,7 +7,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import { localDate, stamp } from '@rw/core'
 import { OUTPUT_KINDS, OUTPUT_TEXT_EDIT, type OutputAddBody, type OutputTextBody, type OutputInbox, type OutputGroup, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
-import { hashOf, isInside, writeAtomic } from './fsutil.js'
+import { cloneFile, hashOf, isInside, writeAtomic } from './fsutil.js'
 import { tracked } from './writeLog.js'
 import { outputUses, type OutputLibrary } from './outputUses.js'
 import { t } from './i18n.js'
@@ -157,7 +157,7 @@ export function takeUserEdit(dir: string, raw: RawOutput, note?: string): boolea
   const n = last.n + 1
   const copy = versionFile(dir, n, raw.name)
   fs.mkdirSync(path.dirname(copy), { recursive: true })
-  tracked(copy, () => fs.copyFileSync(cur, copy))
+  tracked(copy, () => cloneFile(cur, copy))
   raw.versions.push({ n, at: stamp('t'), by: ME, ...(note && { note }), size: size(cur) ?? 0, sha })
   if (raw.state === 'waiting') raw.state = 'checked'
   return true
@@ -416,7 +416,7 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
   const dest = path.join(dir, name)
   if (bytes > BIG) ignoreBig(dir, name)
   const tmpDest = path.join(dir, `.${name}.incoming`)
-  if (inRepo) fs.copyFileSync(real, tmpDest)
+  if (inRepo) cloneFile(real, tmpDest)
   else moveFile(real, tmpDest)
   tracked(dest, () => fs.renameSync(tmpDest, dest))
   const n = (raw.versions.at(-1)?.n ?? 0) + 1
@@ -424,7 +424,7 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
   if (sha) {
     const copy = versionFile(dir, n, name)
     fs.mkdirSync(path.dirname(copy), { recursive: true })
-    tracked(copy, () => fs.copyFileSync(dest, copy))
+    tracked(copy, () => cloneFile(dest, copy))
   }
   raw.versions.push({ n, at, by, size: bytes, ...(body.chatTitle?.trim() && { title: body.chatTitle.trim() }), ...(actor !== ME && actor !== 'user' && { agent: actor }), ...(body.note?.trim() && { note: body.note.trim() }), ...(sha && { sha }) })
   if (body.description?.trim()) raw.description = body.description.trim()
