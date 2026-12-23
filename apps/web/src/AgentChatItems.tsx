@@ -19,7 +19,7 @@ import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
 import { DebateEnd, DebateLine, DebateMember } from './Debate'
 import { TRUST_NAME, type Fill } from './ChatComposer'
-import { ATTACH_NAME } from './ChatChips'
+import { AttachChip } from './appFiles'
 import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { ChatBasic } from './AgentChatInfo'
@@ -110,7 +110,7 @@ function AttachChips({ attach, images, names }: { attach?: Attach[]; images?: nu
   if (!attach?.length && !images) return null
   return (
     <div className="ac-chips">
-      {attach?.map((a, i) => <Tag key={i} title={a.text ?? a.ref}>{ATTACH_NAME[a.kind]} · {a.label}</Tag>)}
+      {attach?.map((a, i) => <AttachChip key={i} a={a} />)}
       {names?.length ? names.map((n, i) => <Tag key={`i${i}`} title={n}>{t('그림', 'Image')} · {n || i + 1}</Tag>) : !!images && <Tag>{t(`그림 ${images}장`, `${images} image${images > 1 ? 's' : ''}`)}</Tag>}
     </div>
   )

@@ -20,6 +20,8 @@ code:
   - apps/web/src/AppLinkText.tsx
   - apps/web/src/appLinks.ts
   - apps/web/src/repoPaths.tsx
+  - apps/web/src/appFiles.tsx
+  - apps/server/src/appChatFiles.ts
   - apps/web/src/chatOpen.tsx
   - apps/web/src/ChatOpenHost.tsx
   - apps/web/src/linkMark.tsx
@@ -34,6 +36,7 @@ code:
 - **과정**(11/20): 에이전트가 생각하고 도구를 쓴 과정은 「과정 3–5 · 12초 동안 일함 · 읽기 3번 ›」 한 줄로 접혀 있습니다. 펼치면 그 자리에서 시각과 함께 한 줄씩 보이고, 줄을 다시 누르면 도구 내용이나 생각이 보입니다.
 - **그리기**: 수식은 그려서 보입니다. 글 안의 `$…$` · `\(…\)`는 그 자리에, `$$…$$` · `\[…\]`는 가운데 한 줄로 그립니다(여러 줄도, 10/28). 마크다운 표는 표로 그리고, 넓으면 폭 안에 맞춰 칸 안에서 줄을 바꿉니다(12/2. 칸이 7개를 넘는 표만 옆으로 넘김). `> `로 시작한 줄은 인용으로 보입니다(12/2). 번호 목록은 하위 항목이나 빈 줄이 끼어도 이어서 1, 2, 3으로 셉니다(11/19). `# ` · `## ` · `### `로 시작한 줄은 굵은 제목으로, 백틱으로 감싼 글은 코드로 보입니다(11/19). 메모 · 코멘트도 같습니다.
 - **링크**: `[이름](#/…)` 링크는 새 창이 아니라 앱 안에서 그 화면으로 가고, 가리키면 갈 곳이 보입니다. 작업물 · 파일 링크와 저장소 경로(`workbench/…md`)는 대화를 옆에 둔 채 엽니다(12/22). 그 프로젝트의 오른쪽 사이드바에서 누르면 가운데 탭으로, 에이전트 화면 · 홈 · 다른 프로젝트 · 폰에서 누르면 크게 봅니다. 크게 본 창의 왼쪽은 그것, 오른쪽은 이 대화입니다. 같은 답의 것은 ← →로 넘기고, Esc · ×로 보던 자리에 돌아옵니다. 위 줄 「탭으로 열기」는 프로젝트의 가운데 탭으로 옮기고 이 대화를 오른쪽 사이드바에 둡니다. 기다림인 작업물이면 그 왼쪽의 체크 단추로 확인함으로 표시합니다. 에이전트는 화면 가는 길을 글로 적지 않고 이 링크로 답합니다. `#/register?title=…&parent=…&goal=…`는 제목 · 만들 곳 · 목표가 채워진 등록 창을 열고, 만들기는 사용자가 누릅니다(12/14 피드백 14:44).
+- **앱 고치기 대화의 파일 경로**(12/23): 글 속 파일 경로가 초록 파일 링크가 되고, 누르면 이 대화를 옆에 둔 채 그 파일을 크게 엽니다. 백틱으로 감싸지 않은 경로, 붙여넣은 절대 경로, 줄 번호가 붙은 경로(`a.tsx:12`)도 됩니다. 보낸 지시의 파일 · 시안 첨부 칩도 눌러 엽니다. 입력란의 `@`는 그 대화의 작업 폴더에 있는 파일을 붙입니다(작업 폴더가 아직 없는 새 대화에서는 안 됩니다). 앱은 그 대화의 작업 폴더에서 먼저 찾고, 없으면 앱 저장소의 지금 파일에서 찾습니다. 다른 앱을 고치는 대화는 작업 폴더에서만 찾습니다. git이 빼는 파일과 비밀이 든 파일은 링크가 되지 않습니다. 줄 번호 자리로 옮겨 가지는 않습니다. 중앙 대화의 경로는 어느 저장소의 것인지 알 수 없어 글로 둡니다.
 - **대화 안 링크**(11/20): 중앙 · 하위 대화의 글에 나온 대화 id(`2026-11-19-10ac153f`, 아는 대화면 `10ac153f`만), 피드백 항목 키(`2026-11-19 12:14 에이전트`), PR 번호(`#488`)는 링크가 됩니다. 대화 id의 날짜는 이 컴퓨터 시간대의 날짜입니다(11/30). 대화 링크는 id 대신 그 대화의 이름으로 보입니다. 대화 id는 그 대화로, 피드백 키는 피드백 화면에서 그 항목을 펼쳐 처리 기록 · 답까지, PR 번호는 GitHub의 그 PR로 갑니다. 중앙은 하위 대화 · 피드백을 말할 때 이 꼴로 적고 무엇인지(대화 · 피드백 · PR) 함께 밝힙니다.
 - 링크는 코드 글씨가 아니라 갈 곳의 색 칩이고, 앞에 갈 화면의 작은 기호가 붙어 코드와 갈립니다(12/2 기호, 12/22 색 칩). 비슷한 일을 하는 곳은 같은 색입니다: 대화 · 피드백은 보라, 원고 · 개념노트 · 문헌노트 · 자료 · 저장소 파일은 초록, 지시 · 기록 · 흐름은 호박, 그 밖의 앱 화면(소개 · 설정 등)은 무채색 칩입니다. 기호는 작업 화면 탭의 것과 같습니다(대화 반짝이, 피드백, 원고, 개념노트, 문헌노트, 파일, 지시, 기록, 흐름, 그 밖 →). 웹 주소와 GitHub PR처럼 앱 밖으로 가는 링크는 칩이 아니라 파랑 밑줄 글이고 끝에 ↗ 기호가 붙습니다.
 - **피드백 처리 기록 줄**(11/23): 어느 피드백(시각 · 화면 › 부분)인지와 상태가 적혀, 피드백 화면이 묶음 대화를 항목별로 나눠 보입니다.
@@ -63,8 +66,6 @@ code:
   - 출처: #449
 - **답의 번호 목록이 1부터 다시 서지 않게 한다.** (2026-11-19)
   - 출처: #455
-- **답의 # 제목 · `코드`를 그린다.** (2026-11-19)
-  - 출처: #479
 - **생각 · 도구 줄을 대화에서 「과정 n」 한 줄로 접는다.** (2026-11-20)
   - 출처: #531
 - **중앙 답의 대화 id · 피드백 키 · PR 번호를 앱 안 링크로 한다.** (2026-11-20)
@@ -80,6 +81,10 @@ code:
   - 다시 볼 때: 칩 색이 상태 색(연결 초록 · 주의 노랑)과 헷갈린다는 말이 나올 때.
   - 출처: 사용자 결정(12/22 시안 카드에서 가′ 「가족마다 한 색」을 고름)
   - 바꾼 것: 12/2 결정 「답 · 기록 글 속 링크를 코드 글씨 대신 갈 곳 기호와 밑줄 글로 한다」(#989). 기호는 그대로 두고 밑줄 글을 색 칩으로 바꿈
+- **앱 고치기 대화의 파일 경로도 프로젝트 대화처럼 대화를 옆에 둔 채 연다. 붙여넣은 경로와 첨부 칩도 연다.** (2026-12-23)
+  - 까닭: 프로젝트 대화의 경로만 열려 방식이 갈렸다. 「직접 치는 것보다 경로를 복사하거나 첨부하거나 호출하는 일이 더 잦다」
+  - 다시 볼 때: 링크가 너무 많아 답을 읽기 어렵다는 말이 나올 때.
+  - 출처: 피드백 12/18 23:17 (12/23 시안을 보고 진행)
 
 <!-- en -->
 - **One answer per turn** (12/2): when a turn ends, all text after the last tool is gathered in one card. The card always has Copy (the card's Markdown source, on a phone too) and "End of this turn · time · context". Short text written between earlier tools folds into the Process line as "Interim notes", and the process summary gets "Interim notes n". Text of a turn still running shows as it is written and is gathered when the turn ends.
@@ -87,6 +92,7 @@ code:
 - **Process** (11/20): the agent's thinking and tool steps fold into one line, "Process 3–5 · worked 12 s · read 3 times ›". Opened, it shows one line per step with the time, and clicking a line again shows the tool content or the thinking.
 - **Drawing**: math is drawn. `$…$` and `\(…\)` are drawn in place, `$$…$$` and `\[…\]` on a centered line of their own (multi-line too, 10/28). Markdown tables are drawn as tables; a wide table fits the width and wraps inside cells (12/2; only tables with more than 7 columns scroll sideways). Lines starting with `> ` show as quotes (12/2). Numbered lists keep counting 1, 2, 3 across sub-items and blank lines (11/19). Lines starting with `# `, `## ` or `### ` show as bold headings and text in backticks as code (11/19). Memos and comments work the same.
 - **Links**: a `[name](#/…)` link goes to that page inside the app, not a new window, and hovering shows where it goes. Links to outputs and files, and repository paths (`workbench/…md`), open with the conversation beside them (12/22). From the right sidebar of that project they open as a tab in the center; from the agent page, home, another project or a phone they open large. The large view has the item on the left and this conversation on the right. ← → page through the items of the same reply, and Esc or × returns to where the user was. "Open in a tab" in the top row moves the item to a tab in the project and puts this conversation in the right sidebar. For a waiting output, the check button to its left marks it checked. Agents answer with these links instead of describing the way to a page. `#/register?title=…&parent=…&goal=…` opens the registration form with title, location and goal filled in; the user presses Create (12/14 feedback 14:44).
+- **File paths in app-fix conversations** (12/23): a file path in the text becomes a green file link, and clicking it opens the file large with this conversation beside it. Paths without backticks, pasted absolute paths and paths with a line number (`a.tsx:12`) work too. File and mockup chips on a sent message also open. `@` in the input box attaches files from that conversation's work folder (not in a new conversation, which has no work folder yet). The app looks in the conversation's work folder first, then in the current files of the app repository. A conversation that fixes another app looks only in its work folder. Files that git ignores and files that hold secrets do not become links. The view does not jump to the line number. Paths in Central stay text, because the app cannot tell which repository they belong to.
 - **Links in conversations** (11/20): in Central and sub-conversation text, conversation ids (`2026-11-19-10ac153f`, or just `10ac153f` for a known one), feedback item keys (`2026-11-19 12:14 에이전트`) and PR numbers (`#488`) become links. The date in a conversation id is the date in this computer's time zone (11/30). A conversation link shows the conversation's name instead of the id. A conversation id goes to that conversation, a feedback key opens that item on the Feedback page with its handling record and answer, and a PR number goes to that pull request on GitHub. Central writes sub-conversations and feedback in this form and says what each is (conversation, feedback, PR).
 - Links are colored chips for where they go, not code type, with a small mark of the target page in front, so they are told apart from code (12/2 marks, 12/22 color chips). Places that do similar work share a color: conversations and feedback are violet; manuscripts, concept notes, literature notes, materials and repository files are green; instructions, records and flows are amber; other app pages (About, Settings and so on) are neutral chips. The marks are the same as on workspace tabs (sparkle for conversations, feedback, manuscript, concept note, literature note, file, instruction, record, flow, → for others). Links that leave the app, such as web addresses and GitHub pull requests, are blue underlined text with a ↗ mark at the end instead of chips.
 - **Feedback handling lines** (11/23) name the feedback (time · screen › part) and its state, so the Feedback page can split a bundled conversation by item.
@@ -116,8 +122,6 @@ code:
   - Source: #449
 - **Numbered lists in answers do not restart at 1.** (2026-11-19)
   - Source: #455
-- **Answers draw # headings and `code`.** (2026-11-19)
-  - Source: #479
 - **Thinking and tool lines fold into one "Process n" line in the conversation.** (2026-11-20)
   - Source: #531
 - **Conversation ids, feedback keys and PR numbers in Central's answers become in-app links.** (2026-11-20)
@@ -133,3 +137,7 @@ code:
   - Revisit when: someone finds the chip colors confused with status colors (connected green, caution yellow).
   - Source: user decision (12/22, picked A′ "one color per family" on the mockup card)
   - Replaces: the 12/2 decision "Links in answers and records show a mark of where they go and underlined text instead of code type" (#989). The marks stay; underlined text becomes color chips
+- **File paths in app-fix conversations also open beside the conversation, as in project conversations. Pasted paths and attachment chips open too.** (2026-12-23)
+  - Why: only paths in project conversations opened, so the two worked differently. "I copy, attach or call up a path more often than I type it."
+  - Revisit when: someone finds a reply hard to read because it has too many links.
+  - Source: feedback 12/18 23:17 (approved 12/23 on the mockup)

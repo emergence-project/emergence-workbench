@@ -2042,5 +2042,15 @@
   "블록 묶음": "Block group",
   "묶기 고르기": "Choose grouping",
   "블록 보관": "Archive the block",
-  "범위 고르기": "Choose scope"
+  "범위 고르기": "Choose scope",
+  "검증 코드를 둘 프로젝트": "Project that keeps the code",
+  "대화에서 보기": "Open the conversation",
+  "블록을 쓰는 노트": "Notes that use the block",
+  "라이브러리에 올리기": "Move to the library",
+  "라이브러리에 올리기 창": "Move to the library dialog",
+  "라이브러리에 올리기 확인": "Confirm the move",
+  "함께 올릴 블록": "Blocks moved along",
+  "올릴 개념노트 찾기": "Find a concept note",
+  "올릴 개념노트 고르기": "Choose a concept note",
+  "라이브러리 코드와 버전 견주기": "Versions against the library code"
 }

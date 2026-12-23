@@ -5,14 +5,14 @@ import * as D from '@rw/core/contract/docs'
 import { parseBody, replies } from '../contract.js'
 import { docAbsPath, docBacklinks, listDocTrash, patchDocHead, readDoc, restoreDoc, searchDocs, trashDoc, writeDocBody, type DocPlace } from '../docs.js'
 import { revealInFinder } from '../materials.js'
-import { labelBlock, projectBlocks } from '../noteBlocks.js'
+import { labelBlock, labelUsers, projectBlocks } from '../noteBlocks.js'
 import { WorkbenchError } from '../workbench.js'
 import { assertConceptTitleFree } from '../conceptNotes.js'
 import { t } from '../i18n.js'
 import type { RouteContext } from './context.js'
 
 export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
-  const { registry, wbOf, recordsRoot } = ctx
+  const { registry, taskWbOf: wbOf, recordsRoot } = ctx
   const place = (): DocPlace => ({ lib: registry.libraryPath, wbOf, recordsRoot })
   const docOf = (q: { doc?: unknown }) => {
     if (typeof q.doc !== 'string' || !q.doc) throw new WorkbenchError(400, t('doc이 없음', 'doc is missing'))
@@ -44,6 +44,16 @@ export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
   })
   /** 노트의 블록 (명세 123): 프로젝트의 블록 목록과, 가리킬 이름표 붙이기 */
   app.get<Rid>('/api/researches/:rid/docs/blocks', replies(D.DocBlocks), async (req): Promise<D.DocBlocks> => ({ blocks: projectBlocks(wbOf(req.params.rid)) }))
+  app.get<Rid>('/api/researches/:rid/docs/blocks/users', replies(D.DocBlockUsers), async (req): Promise<D.DocBlockUsers> => {
+    const { rid } = req.params, q = parseBody(D.DocBlockUsersQuery, req.query), wb = wbOf(rid)
+    // 다른 노트로 옮긴 블록은 그대로 찾으므로 알리지 않는다
+    const kept = new Set([wb, wb.more.shared?.()].flatMap((w) => (w ? projectBlocks(w) : [])).flatMap((b) => (b.label && b.doc !== q.not ? [b.label] : [])))
+    const labels = new Set(q.labels.split(',').filter((l) => !kept.has(l)))
+    const users: D.DocBlockUsers['users'] = labelUsers(wb, labels, q.not).map((u) => ({ ...u, rid }))
+    // 라이브러리의 블록은 모든 프로젝트가 쓴다. 읽지 못한 프로젝트는 건너뛴다
+    if (rid === LIBRARY_RID) for (const r of registry.list()) try { if (r.available) users.push(...labelUsers(wbOf(r.id), labels).map((u) => ({ ...u, rid: r.id, project: r.title }))) } catch { /* 아래 프로젝트로 */ }
+    return { users }
+  })
   app.post<Rid>('/api/researches/:rid/docs/blocks/label', replies(D.DocBlockLabel), async (req): Promise<D.DocBlockLabel> => ({ label: labelBlock(place(), req.params.rid, parseBody(D.DocBlockLabelBody, req.body)) }))
   app.post<Rid>('/api/researches/:rid/docs/reveal', replies(D.DocOk), async (req): Promise<D.DocOk> => {
     const file = docAbsPath(place(), req.params.rid, parseBody(D.DocRevealBody, req.body).doc)

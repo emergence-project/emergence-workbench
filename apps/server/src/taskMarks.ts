@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { blockKindName, blocksBehind, blockTextKey } from '@rw/core'
+import { blockKindName, blockTextKey } from '@rw/core'
 import * as C from '@rw/core/contract/tasks'
 import type { Claim, ClaimMark, ClaimMarks, MarkCheck, MarkItem } from '@rw/core/contract/tasks'
 import { cachedRecordFile, recordFileNames } from './commentsRead.js'
@@ -14,7 +14,7 @@ import { isInside } from './fsutil.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t as tl } from './i18n.js'
 import { listMaterials, materialPath } from './materials.js'
-import { placedBlocks } from './noteBlocks.js'
+import { blockReader } from './noteBlocks.js'
 import { outputFile } from './outputs.js'
 import { libraryBibEntries } from './papers.js'
 import { ARCHIVE_DIR } from './recordArchive.js'
@@ -76,7 +76,7 @@ function finders(wb: Workbench, taskId: string, library: string | undefined, fre
     const f = m.files.find((x) => path.basename(x.name) === `${key}.pdf`)
     return f ? materialPath(wb.root, f.name, m.sources) : undefined
   }
-  const blocks = lazy(() => placedBlocks(wb, fresh).map(({ block, refs }) => ({ ...block, refs })))
+  const blocks = lazy(() => blockReader(wb, fresh))
   /** 이 주장에 대한 증명 검토의 반론. 그 대화가 정정(supersedes)한 것은 뺀다 */
   const objections = (claim: string) => { const all = runs()?.reviews ?? []; return all.filter((r) => r.claim === claim && r.result === 'objection' && !all.some((x) => x.supersedes === r.id && x.chat === r.chat)) }
   /** 3절의 글. 읽지 못하면 null */
@@ -108,10 +108,10 @@ export const blockHash = (body: string): string => sha(blockTextKey(body))
 /** 주장이 가리키는 노트의 블록과, 그 뜻이 기대는 블록 (명세 123). 글만 본다: 제목 · 태그 · 색 · 참조 줄은 뜻을 바꾸지 않는다 */
 function blockParts(claim: Claim, find: ReturnType<typeof finders>): Part[] {
   if (!claim.block) return []
-  const all = find.blocks(), own = all.find((b) => b.label === claim.block)
+  const all = find.blocks(), own = all.find(claim.block)
   const base = { kind: 'block' as const, ref: claim.block, name: moreName('block') }
   if (!own) return [{ ...base, why: 'not-found' }]
-  return [{ ...base, hash: blockHash(own.body) }, ...blocksBehind(all, own).map(({ label, block: b }): Part => (b
+  return [{ ...base, hash: blockHash(own.body) }, ...all.behind(own).map(({ label, block: b }): Part => (b
     ? { kind: 'block-ref', ref: label, name: tl(`참조한 ${blockKindName(b.kind)} (${b.title || label})`, `Referenced ${blockKindName(b.kind)} (${b.title || label})`), hash: blockHash(b.body) }
     : { kind: 'block-ref', ref: label, name: moreName('block-ref', label), why: 'not-found' }))]
 }
@@ -121,7 +121,7 @@ function useParts(claim: Claim, find: ReturnType<typeof finders>): Part[] {
   if (!claim.uses?.length) return []
   const all = find.blocks()
   return [{ kind: 'evidence-note', ref: 'uses', name: tl('쓴 정리와 조건', 'Theorems used and their conditions'), hash: sha(claim.uses) },
-    ...claim.uses.flatMap((u): Part[] => { const b = all.find((x) => x.label === u.theorem); return b ? [{ kind: 'block-ref', ref: u.theorem, name: tl(`쓴 ${blockKindName(b.kind)} (${b.title || u.theorem})`, `Used ${blockKindName(b.kind)} (${b.title || u.theorem})`), hash: blockHash(b.body) }] : [] })]
+    ...claim.uses.flatMap((u): Part[] => { const b = all.find(u.theorem); return b ? [{ kind: 'block-ref', ref: u.theorem, name: tl(`쓴 ${blockKindName(b.kind)} (${b.title || u.theorem})`, `Used ${blockKindName(b.kind)} (${b.title || u.theorem})`), hash: blockHash(b.body) }] : [] })]
 }
 
 const litHash = (e: { key: string; doi?: string | undefined; eprint?: string | undefined } | undefined) => sha(['lit', e?.key ?? null, e?.doi ?? null, e?.eprint ?? null])
@@ -136,11 +136,11 @@ function planOne(wb: Workbench, taskId: string, claim: Claim, find: ReturnType<t
   ]
   const superseded: ClaimPlan['superseded'] = []
   const ran: Ran[] = []
-  const rel = (abs: string) => path.relative(wb.repo, abs).split(path.sep).join('/')
+  const rel = (abs: string) => path.relative(wb.codeRepo, abs).split(path.sep).join('/')
   const file = (raw: string) => {
-    const abs = path.resolve(wb.repo, raw)
+    const abs = path.resolve(wb.codeRepo, raw)
     // 저장소 밖 경로는 읽지 않는다
-    if (path.isAbsolute(raw) || !isInside(wb.repo, abs)) parts.push({ kind: 'file', path: raw, name: path.basename(raw), why: 'no-access' })
+    if (path.isAbsolute(raw) || !isInside(wb.codeRepo, abs)) parts.push({ kind: 'file', path: raw, name: path.basename(raw), why: 'no-access' })
     else parts.push({ kind: 'file', path: rel(abs), name: path.basename(abs), abs })
   }
   claim.evidence.forEach((e, i) => {
@@ -159,8 +159,8 @@ function planOne(wb: Workbench, taskId: string, claim: Claim, find: ReturnType<t
       for (const r of all.runs) if (r.checks?.taskId === taskId && r.checks.runId === ref && r.checks.result === 'mismatch' && !all.runs.some((x) => x.supersedes === r.id)) superseded.push({ ref, by: r.id, at: r.at, hash: sha(['mismatch', r.id, r.requestId, ref]), mismatch: true })
       /** 서버가 적은 해시만 견준다: 에이전트가 경로#sha로 보낸 짧은 값은 무엇의 해시인지 모른다. 같은 번호의 실행이 둘이면 어느 실행인지 모른다 */
       const recorded = (raw: string, name: string, hash: string | undefined) => {
-        const abs = path.resolve(wb.repo, raw)
-        if (hash && lines.length === 1 && !path.isAbsolute(raw) && isInside(wb.repo, abs)) ran.push({ run: ref, abs, name, sha: hash })
+        const abs = path.resolve(wb.codeRepo, raw)
+        if (hash && lines.length === 1 && !path.isAbsolute(raw) && isInside(wb.codeRepo, abs)) ran.push({ run: ref, abs, name, sha: hash })
       }
       for (const r of all.runs.filter((x) => x.id === ref)) {
         for (const o of r.out ?? []) {
@@ -333,8 +333,8 @@ function compare(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
     if (news.length) { const by = [...new Set(news.map((s) => s.by))].join(', '); return { ...row, now: 'changed', why: 'mismatch', text: tl(`검산 불일치 · ${by}${josa(by, '을', '를')} ${i.ref ?? ''}에 대조`, `Check mismatch · ${by} against ${i.ref ?? ''}`) } }
     if (!cur) {
       if (i.kind === 'file' && i.path && !path.isAbsolute(i.path)) {
-        const abs = path.resolve(wb.repo, i.path)
-        if (isInside(wb.repo, abs) && !fs.existsSync(abs)) return missing()
+        const abs = path.resolve(wb.codeRepo, i.path)
+        if (isInside(wb.codeRepo, abs) && !fs.existsSync(abs)) return missing()
       }
       return changed(isMore(i.kind) ? 'gone' : 'removed')
     }

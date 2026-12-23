@@ -15,12 +15,13 @@ import { TaskOpinions } from '../taskOpinions.js'
 import { handOver, keepClaim, startTask } from '../taskStart.js'
 import { closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan } from '../taskVerdict.js'
 import { checkedBody, lostCommits, material, startRunCheck } from '../runCheck.js'
+import { LIBRARY_RID } from '@rw/core'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 
 export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
-  const { wbOf } = ctx
+  const { taskWbOf: wbOf } = ctx // 라이브러리의 작업도 다룬다
   type P = { rid: string; id: string }
   /** 그 대화에 정해 둔 모델. 앱이 모르면(앱 밖 에이전트 · 없는 대화 · 모델을 고르지 않은 대화) 비운다: 실행 기록의 model 칸 */
   const modelOfChat = (chat: string | undefined): string | undefined => {
@@ -28,7 +29,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     try { return ctx.agentChats.get(chat).model } catch { return undefined }
   }
   /** 앱이 일 하나만 시켜 연 대화면 그 일. 검산이 아닌 일(뜻 점검 · 증명 검토)의 대화는 실행을 적지 않는다 */
-  const askedIn = (rid: string, chat: string | undefined) => (chat && ctx.agentChats?.list().some((c) => c.id === chat && c.rid === rid) ? ctx.agentChats.askedOf(chat) : undefined)
+  const askedIn = (rid: string, chat: string | undefined) => (chat && ctx.agentChats?.list().some((c) => c.id === chat && (c.rid === rid || !!c.scope.also?.includes(rid))) ? ctx.agentChats.askedOf(chat) : undefined)
   const checkIn = (rid: string, chat: string | undefined) => {
     const asked = askedIn(rid, chat)
     if (asked && asked.kind !== 'run-check') throw new WorkbenchError(403, t('이 대화는 실행을 적지 않습니다.', 'This conversation does not record runs.'))
@@ -120,11 +121,14 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const wb = wbOf(req.params.rid)
     readTask(wb, req.params.id)
     const { runs, duplicates, skipped, reviews } = readRuns(wb, req.params.id)
-    return { runs, duplicates, skipped, lost: await lostCommits(wb.repo, runs), ...(reviews.length ? { reviews: withOld(wb, req.params.id, reviews) } : {}) }
+    return { runs, duplicates, skipped, lost: await lostCommits(wb.codeRepo, runs), ...(reviews.length ? { reviews: withOld(wb, req.params.id, reviews) } : {}) }
   })
+  /** 라이브러리의 작업은 독립 검산 · 증명 검토를 아직 받지 않는다: 코드가 짝 저장소에 있어 사본과 대화를 여는 길이 다르다 */
+  const ownCode = (rid: string) => { if (rid === LIBRARY_RID) throw new WorkbenchError(409, t('라이브러리의 작업은 아직 독립 검산과 증명 검토를 받지 않습니다. 코드가 다른 저장소에 있습니다.', 'Tasks in the library cannot get an independent check or a proof review yet. Their code is in another repository.')) }
   /** 독립 검산을 연다 (명세 110): 원래 대화를 보지 않은 새 대화가 그 실행을 다시 돌린다 */
   app.post<{ Params: P & { run: string } }>('/api/researches/:rid/tasks/:id/runs/:run/check', replies(C.RunCheckStarted), async (req): Promise<C.RunCheckStarted> => {
     userOnly(req)
+    ownCode(req.params.rid)
     const { rid, id, run } = req.params, wb = wbOf(rid)
     if (!writesFormat2(wb)) throw new WorkbenchError(409, t('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다.', 'This repository has not turned on writing task format 2.'))
     return { chat: await startRunCheck(wb, rid, id, run, parseBody(C.RunCheckBody, req.body), ctx.agentChats) }
@@ -132,6 +136,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   /** 증명 검토를 연다 (명세 110) */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/review', replies(C.RunCheckStarted), async (req): Promise<C.RunCheckStarted> => {
     userOnly(req)
+    ownCode(req.params.rid)
     const { rid, id } = req.params, wb = wbOf(rid)
     if (!writesFormat2(wb)) throw new WorkbenchError(409, t('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다.', 'This repository has not turned on writing task format 2.'))
     return { chat: startReview(wb, rid, id, parseBody(C.ReviewStart, req.body), ctx.agentChats) }

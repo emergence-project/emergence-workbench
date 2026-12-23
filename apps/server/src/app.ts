@@ -373,6 +373,11 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   })
 
   const wbOf = (rid: string): Workbench => registry.get(rid)
+  const taskWbOf = (rid: string): Workbench => {
+    if (rid !== LIBRARY_RID) return wbOf(rid)
+    libraryRepo()
+    return registry.library()!
+  }
   // 자료 올리기: 파일 내용을 그대로 받는다
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
 
@@ -426,7 +431,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
       if (part === 'figures') libraryReads?.invalidateFigures()
       else if (part === 'papers' || (part === 'records' && file.startsWith('workbench/comments/paper-'))) libraryReads?.invalidatePapers()
       else if (part === 'concepts') libraryReads?.invalidate()
-      broadcast({ type: 'library', research: null, part, file })
+      if (part === 'tasks') broadcast({ type: 'tasks', research: LIBRARY_RID, id: path.basename(file).replace(/\.(md|runs\.jsonl)$/, '') })
+      else broadcast({ type: 'library', research: null, part, file })
     })
     libraryWatcher = { lib, close: () => w.close() }
   }
@@ -449,7 +455,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 앱 안의 GitHub 로그인 (githubAccount.ts): 저장한 계정이 있으면 켤 때 git에 건다
   const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }))
   if (!opts.account && !opts.sandbox) void account.load().catch((e: unknown) => console.warn(`GitHub 로그인을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`))
-  const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account }
+  const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account }
   // 대화를 서버에서 (3단계): 대화 라우트보다 먼저 걸어, 서버로 정한 컴퓨터가 있으면 대화 요청을 그리로 넘긴다
   registerChatPlace(app, ctx, opts.chatPlace)
   registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
