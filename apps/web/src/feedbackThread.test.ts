@@ -4,13 +4,12 @@ import { feedbackConversation, feedbackThread, lockedBefore, reworked, splitThre
 const status = { state: '반영' as const, note: '처리한 글', commit: 'abc1234' }
 
 describe('talkStart', () => {
-  it('내 마지막 말부터 보이고, 끝이 내 말이면 그 앞의 주고받음도 보인다', () => {
-    expect(talkStart([false, true, false, true, false, false])).toBe(3)
-    expect(talkStart([false, true, false, true])).toBe(1)
-    expect(talkStart([false, false, false])).toBe(2)
-    expect(talkStart([false, true])).toBe(0)
-    expect(talkStart([true])).toBe(0)
-    expect(talkStart([])).toBe(0)
+  it('마지막 두 글부터 보이고, 두 글까지는 접지 않는다', () => {
+    expect(talkStart(32)).toBe(30)
+    expect(talkStart(3)).toBe(1)
+    expect(talkStart(2)).toBe(0)
+    expect(talkStart(1)).toBe(0)
+    expect(talkStart(0)).toBe(0)
   })
 })
 
