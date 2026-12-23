@@ -15,9 +15,10 @@ code:
   - apps/web/src/Problem*.tsx
   - apps/server/src/problems.ts
   - packages/core/src/problems.ts
-mcp: [problem_exception, problem_exceptions]
+mcp: [problem_exceptions]
 ---
 <!-- ko -->
+- 흐름은 읽기만 하므로 새 예외도 적지 않습니다(12/23, [흐름](#/about/project/flow)). 아래는 쓰던 때의 규칙입니다.
 - 흐름 목록과 흐름 하나에 「예외」가 있어, 이 규칙대로 되지 않은 일을 한 줄씩 모읍니다(11/11 시험판).
 - 앱이 규칙으로 거절한 요청(자기 시도 판정, 주장 없는 성립, 시작 전 흐름에서 일하기 등)은 앱이 거절로 적습니다.
 - 에이전트와 사용자는 진술 불가 · 판정 불가 · 결정 필요 · 우회 · 기타 가운데 종류를 골라 무슨 일이 있었는지와 대처를 적습니다.
@@ -42,6 +43,7 @@ mcp: [problem_exception, problem_exceptions]
   - 출처: #524
 
 <!-- en -->
+- Flows are read-only, so no new exceptions are added (12/23, [Flow](#/about/project/flow)). What follows are the rules from when flows were written.
 - The flow list and each flow have "Exceptions", which collect, one line each, where these rules did not fit (11/11 trial).
 - Requests the app refused under a rule (judging the user's own attempt, holds without a claim, working under a flow that was not started and so on) are logged by the app as Refused.
 - Agents and the user pick a kind from No claim · No verdict · Needs a decision · Workaround · Other and write what happened and what was done instead.
