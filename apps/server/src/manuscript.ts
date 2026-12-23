@@ -16,6 +16,7 @@ import { withBlocks } from './noteBlocks.js'
 import { t } from './i18n.js'
 import { addHighlightQuads, noteRecordMarks, XDVIPDFMX_PLAIN, type RecordScope } from './pdfRecords.js'
 import type { ManuscriptPart } from '@rw/core/contract/research'
+import { NOTE_ASSET } from '@rw/core/contract/notes'
 export type { ManuscriptPart }
 
 /**
@@ -197,7 +198,7 @@ const partFile = (wb: Workbench, file: string) => partOf(wb, file).abs
  * Markdown 노트가 부르는 그림 (노트 폴더 안의 그림·PDF만). 읽기 화면의 ![](파일)이 쓴다.
  * outputs(작업물 폴더)를 주면 노트에 적은 작업물 그림 ../../outputs/<작업물>/<파일>도 내준다. 그 아래 폴더(앞 판 .versions/)는 아니다
  */
-export const NOTE_ASSET = /\.(png|jpe?g|gif|svg|webp|pdf)$/i
+export { NOTE_ASSET }
 export function noteAsset(wb: Workbench, file: string, name: string, outputs?: string): string {
   const { abs } = partOf(wb, file)
   const dir = path.dirname(abs)
