@@ -387,6 +387,33 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     settings = { ...settings, feedback: 'manual' }
   })
 
+  it('서버가 이 맥에 맡긴 피드백의 말은 이 맥의 맡기기 설정과 상관없이 종류 없는 말로 알린다 (12/23 독립 검토)', async () => {
+    const key = chats.list().find((c) => c.feedback && c.feedback !== REWORK)!.feedback!
+    const id = chats.list().find((c) => c.feedback === key)!.id
+    addFeedbackComment(fb, key, '이건 넓게 해 줘')
+    for (const mode of ['off', 'manual'] as const) {
+      settings = { ...settings, feedback: mode }
+      // 앞서 맡은 대화에 이어 맡길 때
+      chats.handOff(key, undefined, true)
+      await idle(id)
+      expect(prompts.at(-1)).toContain('종류를 고르지 않은 말')
+      expect(prompts.at(-1)).not.toContain('답만 한다')
+      // 처음 맡아 새 대화를 열 때
+      const fresh = new FeedbackChats({
+        dir: path.join(tmp, `chats-assigned-${mode}`), runner, limit: 1,
+        project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
+        app: sampleAppWork(path.join(tmp, `wt-assigned-${mode}`)), feedback: { dir: fb }, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, feedback: mode }),
+      })
+      const said = JSON.stringify(fresh.get(fresh.handOff(key, undefined, true).id))
+      expect(said).toContain('종류를 고르지 않은 말')
+      expect(said).not.toContain('답만 한다')
+    }
+    // 이 맥에서 손으로 맡기면 이 맥의 설정을 따른다: 종류를 골라 보낸 코멘트다
+    chats.handOff(key)
+    await idle(id)
+    expect(prompts.at(-1)).toContain('답만 한다')
+  })
+
   it('피드백 그림 창에서 붙인 그림은 에이전트가 읽을 수 있는 경로로 간다 (12/23)', async () => {
     const id = chats.list().find((c) => c.feedback && c.feedback !== REWORK)!.id
     chats.send(id, { text: '제목이 작다', attach: [{ kind: 'file', ref: 'pictures/2026-10-04-1440-mockup-card-keep.png', label: 'card-keep' }] })

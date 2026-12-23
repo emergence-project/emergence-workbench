@@ -248,8 +248,9 @@ export class FeedbackChats extends SharedChats {
     if (!this.deps.app || !fb) throw new WorkbenchError(404, t(`${HERE.ko}에서는 피드백을 에이전트에게 맡길 수 없습니다 (앱 저장소 · 피드백 폴더가 필요)`, `Feedback cannot be handed to an agent on ${HERE.en} (needs the app repository and a feedback folder)`))
     // assigned = 서버가 피드백 돕기로 이 맥에 맡긴 것: 이 맥의 맡기기 설정(서버로 보냄)과 상관없다
     if (!assigned && this.deps.settings?.().feedback === 'off') throw new WorkbenchError(409, t('설정 › 에이전트에서 피드백 맡기기를 껐습니다', 'Handing feedback to the agent is off in Settings › Agents'))
-    // 자동 처리를 켜면 화면에 종류 고르기가 없다 (12/23): 코멘트를 종류 없는 말로 알린다
-    const talks = this.deps.settings?.().feedback === 'instant'
+    // 자동 처리를 켜면 화면에 종류 고르기가 없다 (12/23): 코멘트를 종류 없는 말로 알린다.
+    // 서버가 돕는 맥에 맡기는 것은 자동 처리(pickOne)뿐이라, assigned면 이 맥의 설정과 상관없이 종류 없는 말이다
+    const talks = assigned || this.deps.settings?.().feedback === 'instant'
     const busyOf = (k: string) => [...this.chats.values()].find((c) => keysOf(c).includes(k) && LIVE.has(c.state) && !feedbackRests(c))?.title
     // 앞서 이 항목을 맡은 대화가 있으면 그 대화에 이어 맡긴다: 맥락을 그대로 두고, 대화 목록에 항목마다 한 줄 (11/20)
     const earlier = [...this.chats.values()].filter((c) => keysOf(c).includes(key)).sort((a, b) => b.updated.localeCompare(a.updated))[0]
