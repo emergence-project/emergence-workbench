@@ -1,8 +1,8 @@
-import type { EditAction, EditAsk, EditDiscussed, EditList, EditOk, EditReviewOne, SuggestionDecided, SuggestionOpinionSent } from '@rw/core/contract/agentEdits'
+import type { EditAction, EditAsk, EditBundleDecided, EditDiscussed, EditList, EditOk, EditReviewOne, SuggestionDecided, SuggestionOpinionSent } from '@rw/core/contract/agentEdits'
 import { enc, json, req, send } from './http'
 
 /** 에이전트 고침 검토 (10/8). 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentEdits.ts) */
-export type { EditTarget, EditReviewRow, EditAttempt, EditHunk, EditReview, EditAction, EditAsk, EditSuggestion } from '@rw/core/contract/agentEdits'
+export type { EditTarget, EditReviewRow, EditAttempt, EditBundle, EditHunk, EditReview, EditAction, EditAsk, EditSuggestion } from '@rw/core/contract/agentEdits'
 
 export const agentEditsApi = {
   /** scope: 프로젝트 id 또는 library. 없으면 전부 */
@@ -10,6 +10,9 @@ export const agentEditsApi = {
   review: (key: string) => req(`/api/agent-edits/review?key=${enc(key)}`).then((r) => json<EditReviewOne>(r)),
   decide: (key: string, hash: string, hunk: string, action: EditAction, text?: string) =>
     req('/api/agent-edits/review', send('POST', { key, hash, hunk, action, ...(text !== undefined && { text }) })).then((r) => json<EditReviewOne>(r)),
+  /** 묶음 하나를 한 번에 승인하거나 되돌리기 (12/23) */
+  decideBundle: (key: string, hash: string, bundle: string, action: 'accept' | 'revert') =>
+    req('/api/agent-edits/bundle', send('POST', { key, hash, bundle, action })).then((r) => json<EditBundleDecided>(r)),
   /** 바뀐 곳에서 묻기 (10/14): 질문 · 수정을 그 문단의 노트 기록으로 남긴다. 답은 나중에 덧붙는다 */
   discuss: (key: string, hash: string, hunk: string, ask: EditAsk, text: string) =>
     req('/api/agent-edits/discuss', send('POST', { key, hash, hunk, ask, text })).then((r) => json<EditDiscussed>(r)),

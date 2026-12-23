@@ -5,7 +5,7 @@ import type { ErrorReply } from '@rw/core/contract/error'
 import { parseBody, replies } from '../contract.js'
 import path from 'node:path'
 import { conceptFileOf, conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
-import { agentWrite, AgentEditStore, decide, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
+import { agentWrite, AgentEditStore, decide, decideBundle, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
 import { commitAgentWrite, commitTakenSuggestion, repoTopOf } from '../agentCommit.js'
 import { collectWrites } from '../writeLog.js'
 import { CLAIM_MIN, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
@@ -205,6 +205,16 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     return { review }
   })
 
+  /** 묶음 하나를 한 번에 승인하거나 되돌리기 (12/23) */
+  app.post('/api/agent-edits/bundle', replies(C.EditBundleDecided), async (req): Promise<C.EditBundleDecided> => {
+    const b = parseBody(C.BundleBody, req.body)
+    const s = store()
+    const target = s.pending(b.key)?.target
+    const done = decideBundle(io(), s, b)
+    if (target) await notify(target)
+    return done
+  })
+
   /**
    * 바뀐 곳에서 묻기 (10/14 진행): 그 문단에 붙는 노트 기록(질문)을 남기고 바로 돌아온다. 그 뒤 맥의 Claude가 답을 쓰고,
    * 수정이면 답의 before/after 고침을 에이전트 고침으로 다시 쓴다(검토 대상으로 남는다). Claude를 부르지 못하면 기록은 대기로 남아
@@ -265,11 +275,16 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     }
   }
 
+  /** 그 대화의 지금 차례를 연 글의 시각 (검토 묶음). 아직 기다리는 글(queued)과 도는 차례에 끼운 글(mid)은 차례를 열지 않는다. 이 컴퓨터에 없는 대화면 없음 */
+  const turnStart = (chat: string): string | undefined => {
+    try { return ctx.agentChats?.get(chat).items.filter((i) => i.kind === 'user' && !i.queued && !i.mid).at(-1)?.at } catch { return undefined }
+  }
+
   /** 에이전트 쓰기: 작업 중인 노트는 바로 쓰고 기준판을 남긴다. 확인된 노트는 approved 없이 428과 사용자 차례 알림 */
   app.post('/api/agent-edits/write', replies(C.AgentWritten), async (req, reply): Promise<C.AgentWritten> => {
     const b = parseBody(C.WriteBody, req.body)
     const target = parseTarget(b.target)
-    const r = await writeAsAgent({ ...b, target, approved: b.approved === true })
+    const r = await writeAsAgent({ ...b, target, approved: b.approved === true, turn: b.chat ? turnStart(b.chat) : undefined })
     settleRevised()
     await notify(target)
     if (!r.ok) return reply.status(r.status).send({ error: r.error, key: targetKey(target) } satisfies ErrorReply)

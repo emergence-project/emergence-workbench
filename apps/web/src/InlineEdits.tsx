@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { agentEditsApi, type EditAction, type EditHunk, type EditReview, type EditTarget } from './api'
+import { agentEditsApi, type EditAction, type EditHunk, type EditReview, type EditReviewRow, type EditTarget } from './api'
+import { BundleHead, keptLine, useBundles } from './EditBundles'
 import { useConceptRender } from './conceptRender'
 import { onlySpacing, paintDiff } from './diffPaint'
 import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
@@ -43,29 +44,33 @@ export function InlineEdits({ rid, files, cards = true, archived = false }: { ri
     go(first.target.kind === 'note' ? { page: 'part', rid, file: first.target.file } : { page: 'library', topic: first.target.id })
     openSuggestionReview(first.id)
   }
-  if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} k={r.key} title={r.title} rid={rid} />)}{cards && !archived
+  if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} row={r} rid={rid} />)}{cards && !archived
     ? held.map((s) => <SuggestionCard key={s.id} s={s} rid={rid} options={options} />)
     : cards
       ? <p className="muted ie-held" data-ui="대화 안 제안 안내">{t(`내 문단에 대한 제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')} on your paragraphs.`)} <TextButton type="button" data-ui="대화 안 제안 열기" onClick={openHeld}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>
       : <p className="muted ie-held" data-ui="기록 안 제안 안내">{t(`내 문단에 대한 제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')} on your paragraphs.`)} <TextButton type="button" onClick={() => go({ page: 'edits', rid })}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>}</div>
   if (!rows.length) return <p className="muted ie-empty">{t('검토할 고친 곳이 없습니다 (모두 승인했거나 되돌림).', 'No changes left to review (all approved or reverted).')}</p>
-  return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} k={r.key} title={r.title} rid={rid} />)}</div>
+  return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} row={r} rid={rid} />)}</div>
 }
 
-export function InlineReview({ k, title, rid }: { k: string; title: string; rid: string }) {
+/** 노트 하나의 작은 검토. 목록의 줄(row)이 바뀌면(다른 자리에서 승인 · 새 고침) 다시 읽는다 */
+export function InlineReview({ row, rid }: { row: EditReviewRow; rid: string }) {
+  const { key: k, title } = row
   const client = useQueryClient()
   const [rv, setRv] = useState<EditReview | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState<string | null>(null)
   const render = useConceptRender(rid)
   const load = () => { agentEditsApi.review(k).then((r) => setRv(r.review)).catch((e: Error) => setFail(e.message)) }
-  useEffect(load, [k])
-  const act = async (h: EditHunk, action: EditAction, text?: string): Promise<boolean> => {
+  useEffect(load, [k, row.updated, row.changes])
+  const bundles = useBundles(rv)
+  const run = async (decide: (rv: EditReview) => Promise<{ review: EditReview | null; kept?: number }>): Promise<boolean> => {
     if (!rv) return false
     setBusy(true); setFail(null)
     try {
-      const r = await agentEditsApi.decide(k, rv.hash, h.id, action, text)
+      const r = await decide(rv)
       setRv(r.review)
+      if (r.kept) setFail(keptLine(r.kept))
       void client.invalidateQueries({ queryKey: qk.agentEdits(rid === LIBRARY_RID ? LIBRARY_SCOPE : rid) })
       return true
     } catch (e) {
@@ -74,19 +79,25 @@ export function InlineReview({ k, title, rid }: { k: string; title: string; rid:
       return false
     } finally { setBusy(false) }
   }
+  const act = (h: EditHunk, action: EditAction, text?: string) => run((v) => agentEditsApi.decide(k, v.hash, h.id, action, text))
   if (rv === undefined) return null
   if (rv === null) return <p className="muted ie-empty">{t('이 노트의 고침은 모두 검토했습니다.', 'All edits to this note are reviewed.')}</p>
   return (
     <div className="ie-note">
-      {/* 머리: 노트 이름 · 바뀐 곳 수, 오른쪽 넓게 보기 (자세히 볼 때만 수정 검토 화면으로, 10/28 사용자 답) */}
+      {/* 머리: 노트 이름 · 묶음 수, 오른쪽 넓게 보기 (자세히 볼 때만 수정 검토 화면으로, 10/28 사용자 답) */}
       <div className="ie-title">
         <span className="ie-name" title={title}>{title}</span>
-        <span className="muted">{t(`변경사항 ${rv.hunks.length}`, `${rv.hunks.length} changed`)}</span>
+        <span className="muted ie-count">{t(`묶음 ${bundles.length}`, plural(bundles.length, 'group'))}</span>
         <span className="sp" />
         <IconButton sm data-ui="넓게 보기" data-tip={t('수정 검토에서 넓게 보기', 'Open wide in edit review')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'edits', rid, key: k })}>{Icon.widen}</IconButton>
       </div>
       {fail && <p className="error ie-fail">{fail}</p>}
-      {rv.hunks.map((h) => <InlineHunk key={h.id} rid={rid} h={h} busy={busy} render={rv.target.kind === 'concept' || (rv.target.kind === 'note' && rv.target.file.endsWith('.md')) ? render : undefined} onAct={act} />)}
+      {bundles.map((x) => (
+        <section key={x.b.id} className="ie-bundle">
+          <BundleHead x={x} small busy={busy} onAct={(b, action) => void run((v) => agentEditsApi.decideBundle(k, v.hash, b.id, action))} />
+          {x.open && x.hunks.map((h) => <InlineHunk key={h.id} rid={rid} h={h} busy={busy} render={rv.target.kind === 'concept' || (rv.target.kind === 'note' && rv.target.file.endsWith('.md')) ? render : undefined} onAct={act} />)}
+        </section>
+      ))}
     </div>
   )
 }
