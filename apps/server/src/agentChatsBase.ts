@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { APP_RID, CENTRAL_RID, startModel } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem, ChatMessageBody, ChatRow, ImageIn, ModelChoice, Todo } from '@rw/core/contract/agentChats'
+import { confirmRuns } from '@rw/core/contract/agentConfirm'
 import type { AppWork } from './appWorktree.js'
 import { agentAsks, feedbackRests, hasPath, kindVia } from '@rw/core'
 import { t } from './i18n.js'
@@ -180,7 +181,7 @@ export abstract class AgentChatsBase {
     if (c.items.length > MAX_ITEMS) {
       // 답 없는 피드백 · 프로젝트 제안 카드는 잘라 내지 않는다 (12/1 검토: 사용자가 답하기 전에 카드가 사라졌다). 카드는 대화마다 몇 개뿐이다(agentFeedbackCard.ts OPEN_CARDS_MAX)
       const cut = c.items.splice(0, c.items.length - MAX_ITEMS)
-      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns') && !it.answer)
+      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm') && !it.answer || it.kind === 'confirm' && confirmRuns(it))
       if (kept.length) c.items.unshift(...kept)
       if (cut.length > kept.length) c.trimmed = (c.trimmed ?? 0) + cut.length - kept.length
     }
