@@ -1,0 +1,40 @@
+/**
+ * 수정 검토가 견주는 개념노트의 「정보」 조각 (12/23): 머리말 네 칸(분류 · 다른 이름 · 관련 개념 · 출처)을 본문 앞에 붙는 글 한 조각으로 적는다.
+ * 그래서 승인 · 되돌리기 · 묶음 · 제안이 본문 문단과 같은 길을 간다. 이 글은 검토 기록에만 있고 노트 파일에는 쓰지 않는다 (서버가 머리말로 옮긴다)
+ */
+export const INFO_FIELDS = ['subjects', 'aliases', 'related', 'sources'] as const
+export type InfoField = (typeof INFO_FIELDS)[number]
+export type ConceptInfo = Record<InfoField, string[]>
+
+const MARK = '<!-- concept-info -->'
+
+/** 네 칸을 조각의 글로 (한 칸에 한 줄, 값은 JSON 목록) */
+export const infoText = (v: ConceptInfo): string => [MARK, ...INFO_FIELDS.map((f) => `${f}: ${JSON.stringify(v[f])}`)].join('\n')
+
+export const isInfo = (text: string | undefined): boolean => !!text && text.startsWith(MARK)
+
+/** 조각의 글을 네 칸으로. 정보 조각이 아니거나 꼴이 깨졌으면 null */
+export function parseInfo(text: string): ConceptInfo | null {
+  const lines = text.trim().split('\n')
+  if (lines[0] !== MARK || lines.length !== INFO_FIELDS.length + 1) return null
+  const out: ConceptInfo = { subjects: [], aliases: [], related: [], sources: [] }
+  for (const [i, f] of INFO_FIELDS.entries()) {
+    const line = lines[i + 1]!
+    if (!line.startsWith(`${f}: `)) return null
+    let v: unknown
+    try { v = JSON.parse(line.slice(f.length + 2)) } catch { return null }
+    if (!Array.isArray(v) || !v.every((x): x is string => typeof x === 'string')) return null
+    out[f] = v
+  }
+  return out
+}
+
+/** 앞의 정보 조각(뒤 빈 줄까지)과 나머지로 나눈다. 없으면 head가 '' */
+export function splitInfo(text: string): { head: string; body: string } {
+  if (!isInfo(text)) return { head: '', body: text }
+  const end = text.indexOf('\n\n')
+  return end < 0 ? { head: text, body: '' } : { head: text.slice(0, end + 2), body: text.slice(end + 2) }
+}
+
+export const sameValues = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i])
+export const changedFields = (a: ConceptInfo, b: ConceptInfo): InfoField[] => INFO_FIELDS.filter((f) => !sameValues(a[f], b[f]))
