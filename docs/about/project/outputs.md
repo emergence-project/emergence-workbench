@@ -55,7 +55,7 @@ code:
 mcp: [list_outputs, add_output]
 ---
 <!-- ko -->
-- 작업물은 노트와 원고를 뺀 파일입니다. 대화가 사용자에게 보라고 만든 계산 결과 · 데이터 · 그림 · 보고서 · 시안이 여기 모입니다. 에이전트가 대화 글에 경로만 남기지 않고 `add_output`으로 건네면, 앱이 그 파일을 `workbench/outputs/<날짜>-<이름>/`으로 옮기고(git이 추적하는 파일은 복사) 정보 파일 `output.yaml`을 씁니다.
+- 작업물은 노트와 원고를 뺀 파일입니다. 대화가 사용자에게 보라고 만든 계산 결과 · 데이터 · 그림 · 보고서 · 시안이 여기 모입니다. 에이전트가 대화 글에 경로만 남기지 않고 `add_output`으로 건네면, 앱이 그 파일을 `workbench/outputs/<날짜>-<이름>/`에 두고 정보 파일 `output.yaml`을 씁니다. 저장소 안의 파일은 커밋 전이어도 원본을 제자리에 두고 복사하며, 임시 폴더의 파일은 옮깁니다.
 - 작업물이 하나도 없으면 작업물 화면은 에이전트가 건넨 파일이 여기에 보인다고 알리고, 저장소에 이미 있는 그림의 수와 「파일에서 보기」를 보입니다. 누르면 저장소 화면이 그림이 가장 많은 폴더의 첫 그림을 엽니다. 그림 파일과 그림 폴더(figs · figures · images 등) 안의 PDF를 세고, 작업물 목록에 저절로 넣지는 않습니다.
 - 작업물 화면은 개수 · 모든 판의 크기 · git 밖에 둔 수와 상태 요약을 보이고, 파일 · 데이터와 상태로 거르고 정렬하고 여럿을 고릅니다. 아직 보지 않은 것이 있으면 사이드바 줄에 그 수가 주황으로 붙습니다.
 - 작업물은 기다림이 먼저, 그다음 최근 판부터 놓입니다. 미리보기는 그림 · 글 · 표 · 웹 쪽을 줄여 보이고, 판 수 · 「이 컴퓨터에만」 · 상태 · 형식(확장자) · 크기 · 건넨 대화 · 시각을 함께 보입니다. 누르면 오른쪽 정보 패널에 열립니다.
@@ -100,8 +100,6 @@ mcp: [list_outputs, add_output]
 - **대화가 건넨 결과 · 데이터 · 그림 · 보고서를 자료 › 작업물에서 판 · 근거와 함께 보고 정리한다.** (2026-12-02)
   - 까닭: 쓰임은 근거가 정본이라, 두 곳이 어긋나지 않게 계산한다.
   - 출처: #993
-- **에이전트 대화 목록의 「작업물」 받은 편지함과 대화 안 작업물 카드는 다음 업데이트로 미룬다.** (2026-12-02)
-  - 출처: #993
 - **에이전트 대화 목록의 「작업물」 줄 · 받은편지함과 대화 안 작업물 카드를 만든다(12/2 시안 F 안 A).** (2026-12-08)
   - 까닭: 관리는 프로젝트마다 하고, 받은편지함은 기다림만 모아 사용자 차례를 한곳에서 본다. 앱 작업물(시안 · 앱 보고서)은 `add_output`이 프로젝트만 받아 빼 둔다.
 - **작업물은 파일(사람이 보는 결과)과 데이터(다시 계산에 쓰는 결과)로 나누고, 갈래와 형식은 앱이 확장자로 정한다(사용자 결정). 카드는 종류 대신 확장자를 보인다.** (2026-12-09)
@@ -127,9 +125,13 @@ mcp: [list_outputs, add_output]
   - 까닭: 보다가 실수로 고치지 않게 한다. 노트처럼 저절로 저장하면 판이 글자마다 쌓인다.
   - 다시 볼 때: 저장을 잊어 고친 것을 잃는 일이 있을 때.
   - 출처: 사용자 결정(12/22 「보기/편집은 편집 제한의 의도」)
+- **저장소 안의 파일은 커밋 전이어도 옮기지 않고 복사한다(사용자 승인).** (2026-12-23)
+  - 까닭: 옮기면 스크립트가 `data-space/`에 만든 결과가 제자리에서 사라져 재현 경로가 끊긴다. 원본을 가리키기만 하면 건넨 때의 내용이 남지 않는다.
+  - 다시 볼 때: 작업물의 크기가 디스크에 부담이 될 때.
+  - 출처: 사용자 승인(12/23, 에이전트 제안 「add_output」)
 
 <!-- en -->
-- Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `add_output` instead of leaving only a path in the conversation, the app moves it to `workbench/outputs/<date>-<name>/` (a git-tracked file is copied) and writes the info file `output.yaml`.
+- Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `add_output` instead of leaving only a path in the conversation, the app puts it in `workbench/outputs/<date>-<name>/` and writes the info file `output.yaml`. A file in the repository is copied and the original stays in place, even before it is committed. A file in the temporary folder is moved.
 - When there are no outputs, the Outputs screen says that files agents hand over appear here, and shows how many figures the repository already has with "View in files". Pressing it opens the Repository screen on the first figure of the folder with the most figures. It counts picture files and the PDFs inside figure folders (figs, figures, images and so on), and never adds them to the outputs by itself.
 - The Outputs screen shows the count, the size of all versions, how many are outside git and a state summary, and the user filters by file or data and by state, sorts, and selects several. When there are outputs the user has not looked at yet, their number shows in orange on the sidebar row.
 - Outputs are ordered waiting first, then by the most recent version. The preview shows a picture, text, a table or a web page in small, together with the number of versions, "This computer only", the state, the format (file extension), the size, the conversation that handed it over and the time. Click one to open it in the info panel on the right.
@@ -174,8 +176,6 @@ mcp: [list_outputs, add_output]
 - **See and tidy the results, data, figures and reports conversations hand over in Materials › Outputs, with versions and evidence.** (2026-12-02)
   - Why: Used comes from the evidence as the source of truth, so it is computed and the two cannot disagree.
   - Source: #993
-- **The Outputs inbox in the agent conversation list and output cards inside conversations wait for a later update.** (2026-12-02)
-  - Source: #993
 - **Build the "Outputs" row and inbox in the agent conversation list and the output cards inside conversations (12/2 mockup F, option A).** (2026-12-08)
   - Why: management stays per project, and the inbox gathers only waiting outputs so the user sees their turn in one place. App outputs (mockups, app reports) are left out because `add_output` only takes projects.
 - **Outputs are split into files (results a person looks at) and data (results reused in computation), and the app sets the group and the format from the file extension (user decision). Cards show the extension instead of the kind.** (2026-12-09)
@@ -201,3 +201,7 @@ mcp: [list_outputs, add_output]
   - Why: nothing should change by accident while looking. Saving by itself, as notes do, would pile up versions.
   - Revisit when: the user loses edits by forgetting to save.
   - Source: user decision (12/22)
+- **A file in the repository is copied, not moved, even before it is committed (user approval).** (2026-12-23)
+  - Why: moving took script results out of `data-space/` and broke the path that reproduces them. Only pointing to the original would not keep the content as it was handed over.
+  - Revisit when: the size of outputs becomes a burden on the disk.
+  - Source: user approval (12/23, agent suggestion "add_output")

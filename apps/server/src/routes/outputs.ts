@@ -5,7 +5,6 @@ import fs from 'node:fs'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import * as C from '@rw/core/contract/outputs'
 import { parseBody, replies } from '../contract.js'
-import { git, GIT_TIMEOUT } from '../git.js'
 import { contentTypeOf, openWithSystem, revealInFinder } from '../materials.js'
 import { outputFrame, OUTPUT_FRAME_CSP } from '../outputFrame.js'
 import { outputDrawing } from '../outputDrawing.js'
@@ -89,7 +88,7 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
     return { ok: true }
   })
   /**
-   * 건네기 (MCP add_output): 대화가 만든 파일을 workbench/outputs/<날짜>-<이름>/으로 옮기고 output.yaml을 쓴다.
+   * 건네기 (MCP add_output): 대화가 만든 파일을 workbench/outputs/<날짜>-<이름>/에 두고(저장소 안의 파일은 복사, 임시 폴더의 파일은 옮김) output.yaml을 쓴다.
    * 같은 대화가 같은 이름을 다시 건네면 새 판. 대화 이름은 이 컴퓨터의 대화 목록에서 채운다
    */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputOne), async (req): Promise<C.OutputOne> => {
@@ -97,7 +96,6 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
     const wb = wbOf(req.params.rid)
     const chatTitle = b.chatTitle ?? (b.chat ? ctx.agentChats?.list().find((c) => c.id === b.chat)?.title : undefined)
     const output = await addOutput(wb, { ...b, ...(chatTitle && { chatTitle }) }, agentOf(req) ?? 'user', {
-      tracked: async (rel) => { try { return (await git(wb.repo, ['ls-files', '--error-unmatch', '--', rel], { timeout: GIT_TIMEOUT.read })) !== '' } catch { return false } },
       tmpRoots: [os.tmpdir(), '/tmp'],
       lib: lib(req.params.rid),
     })

@@ -359,8 +359,6 @@ function moveFile(src: string, dest: string) {
 }
 
 export interface AddDeps {
-  /** 저장소 기준 경로가 git에 올라 있는가 (올라 있으면 옮기지 않고 복사한다) */
-  tracked(rel: string): Promise<boolean>
   /** 저장소 밖에서 건넬 수 있는 폴더 (임시 폴더) */
   tmpRoots: string[]
   /** 공용 그림으로 가져와 쓰는 노트도 쓰임으로 센다 (outputUses) */
@@ -369,7 +367,7 @@ export interface AddDeps {
 
 /**
  * 대화가 만든 파일을 작업물로 건넨다 (MCP add_output). 같은 대화(대화 밖이면 같은 에이전트)가 같은 이름을 다시 건네면 새 판.
- * 저장소 안의 파일은 git에 오르지 않은 것만 옮기고, 오른 것(원고 · data-space/ 등)은 복사한다. 임시 폴더의 파일은 옮긴다
+ * 저장소 안의 파일은 커밋 전이어도 원본을 두고 복사한다 (스크립트가 data-space/에 만든 결과가 제자리에 남게, 12/23). 임시 폴더의 파일은 옮긴다
  */
 export async function addOutput(wb: Workbench, body: OutputAddBody, actor: string, deps: AddDeps): Promise<OutputRow> {
   const src = path.isAbsolute(body.path) ? body.path : path.join(wb.repo, body.path)
@@ -388,7 +386,6 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
   const name = (body.name ?? path.basename(src)).normalize('NFC').trim()
   if (!isName(name)) throw new WorkbenchError(400, t(`파일 이름으로 쓸 수 없음: ${name}`, `Cannot be used as a file name: ${name}`))
   const by = body.chat?.trim() || actor
-  const move = !inRepo || !(await deps.tracked(rel.split(path.sep).join('/')))
   const bytes = st.size
 
   // 같은 대화 · 같은 이름이면 그 작업물의 새 판
@@ -419,8 +416,8 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
   const dest = path.join(dir, name)
   if (bytes > BIG) ignoreBig(dir, name)
   const tmpDest = path.join(dir, `.${name}.incoming`)
-  if (move) moveFile(real, tmpDest)
-  else fs.copyFileSync(real, tmpDest)
+  if (inRepo) fs.copyFileSync(real, tmpDest)
+  else moveFile(real, tmpDest)
   tracked(dest, () => fs.renameSync(tmpDest, dest))
   const n = (raw.versions.at(-1)?.n ?? 0) + 1
   const sha = bytes <= BIG ? shaOf(dest) ?? undefined : undefined
