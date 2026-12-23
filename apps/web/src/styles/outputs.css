@@ -103,13 +103,22 @@
 .ob-turn { color: var(--s-blocked); font-weight: var(--fw-strong); font-size: var(--fs-sm); white-space: nowrap; }
 .outputs-head .ob-turn { font-size: var(--fs-lg); font-weight: var(--fw-title); }
 .ob-desc { margin: 0; padding: var(--sp-1) 0 0; font-size: var(--fs-sm); color: var(--text-3); }
-.ob-places { margin-top: var(--sp-4); }
-.ob-places h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-md); font-weight: var(--fw-strong); }
-.ob-place { display: flex; align-items: center; gap: var(--sp-3); min-height: 34px; padding: 0 var(--sp-1); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
-.ob-place:last-child { border-bottom: 1px solid var(--line); }
-.ob-place-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ob-place .ob-turn { font-weight: var(--fw-normal); }
-.ob-place-sum { color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ob-place-sum { color: var(--text-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 프로젝트 → 대화 두 단계 묶음 (12/20 시안 A2) */
+.ob-sp { flex: 1; }
+.ob-proj { margin-top: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-side); }
+.ob-proj-head, .ob-chat-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.ob-proj-head { padding: var(--sp-2) var(--sp-3); }
+.ob-proj-toggle, .ob-chat-toggle { min-width: 0; padding: 0; }
+.ob-proj-toggle:disabled { cursor: default; }
+.ob-proj-toggle:disabled .tree-chev { visibility: hidden; }
+.ob-proj-name { font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-chat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-proj-body { display: flex; flex-direction: column; gap: var(--sp-2); padding: 0 var(--sp-3) var(--sp-3); }
+.ob-chat { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); padding: var(--sp-1) var(--sp-3); }
+.ob-chat-head { min-height: 32px; }
+.ob-chat .outputs-grid { padding: var(--sp-1) 0 var(--sp-2); }
+.ob-more { margin: 0 0 var(--sp-2); }
 /* 받은편지함 카드의 하단줄 「곳」: 칸이 남는 만큼 쓰고 …로 줄인다 */
 .ocard .kcard-bot > .out-place { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 대화 목록의 「작업물」 줄: 표지 자리에 상자 아이콘 */
