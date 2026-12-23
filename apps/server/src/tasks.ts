@@ -259,7 +259,7 @@ type Judge = z.output<typeof C.JudgeBody>
 type Answer = z.output<typeof C.AnswerBody>
 type Next = z.output<typeof C.NextBody>
 
-/** What the app puts in the body of a new old-format task. The conversion (taskConvert.ts) leaves out exactly this text */
+/** Body of a new old-format task; taskConvert.ts leaves out exactly this text */
 export const BODY_HINT = '<!-- 결과는 머리말(result-at · conclusion · end-check · ask · issues · next · outputs · check)과 아래 두 절에 적는다. 규칙: research-workspace/docs/agent-delegated-work.md -->\n\n## 요약과 결론\n\n## 근거\n'
 
 /** 맡기기: 파일을 새로 만든다. 종결 조건이 비면 에이전트가 먼저 제안한다(state는 working, end-condition 없음) */
@@ -323,8 +323,7 @@ function checkUnchanged(t: Task, p: string): string {
  * 작업 파일을 쓰는 한 길 (명세 105). 읽은 작업 t를 바탕으로 build가 새 내용을 만들고,
  * - 만들기 전과 저장 직전에 형식과 해시를 다시 검사한다: 검사한 뒤 저장하기 전에 파일이 바뀌면(다른 앱이 형식 2로 바꿈 · 에이전트가 고침) 쓰지 않는다.
  * - 옛 형식 파일의 모르는 선택 칸이 새 내용에 그대로 남지 않으면 쓰지 않는다.
- * - with (the conversion only): `moved` names the fields that build moved into the body on purpose, so they are not held to "kept as it is".
- *   `beforeWrite` runs after every check of the new content has passed and before the last look at the file, so a refused write leaves nothing behind.
+ * - w (conversion only): `moved` = fields build moved into the body on purpose; `beforeWrite` runs after every check passed.
  */
 export function saveTask(wb: Workbench, t: Task, build: (content: string) => string, w: { moved?: readonly string[]; beforeWrite?: (content: string) => void } = {}): Task {
   if (t.readOnly) throw readOnlyError(t.readOnly.errors)
