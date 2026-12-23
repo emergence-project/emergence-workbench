@@ -1,12 +1,15 @@
 // 에이전트가 검사를 시작하고 결과를 읽는 도구 (명세 123). 허락은 사용자만 하므로 도구로 두지 않는다
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { CheckStatus, Material, VerificationList } from '@rw/core/contract/verification'
+import { blockKindName } from '@rw/core'
+import { CheckStatus, MathlibFound, Material, VerificationAll, VerificationList } from '@rw/core/contract/verification'
+import { findBlocks } from '@rw/core/plugins/verification'
 import type { McpDeps } from '../index.js'
 
 const text = (s: string) => ({ content: [{ type: 'text' as const, text: s }] })
 
-export const CHECK_INSTRUCTIONS = `Lean proofs of note blocks: write the Lean code in the project's Lean folder (lean: in workbench/verification.yaml), put @[claim "label"] on the declaration that states the block with that label, then call verification_check and read verification_result. Only that result makes the app show "proved"; saying so in a report does not. When a statement needs a hypothesis that is not proved yet, define it as a Prop with @[assumed] and take it as an argument. Do not change the check command or its tools unless the user asks: any change needs the user's approval again.`
+export const CHECK_INSTRUCTIONS = `Before you verify a statement, call verification_find: it searches the blocks of every project, then Mathlib with source: mathlib. Try the names a mathematician would use and the Lean names. When a result matches, link it by its label instead of copying it, and check each of its conditions here. When nothing matches, write in the process section of the task what you searched for.
+Lean proofs of note blocks: write the Lean code in the project's Lean folder (lean: in workbench/verification.yaml), put @[claim "label"] on the declaration that states the block with that label, then call verification_check and read verification_result. Only that result makes the app show "proved"; saying so in a report does not. When a statement needs a hypothesis that is not proved yet, define it as a Prop with @[assumed] and take it as an argument. Do not change the check command or its tools unless the user asks: any change needs the user's approval again.`
 
 /** 에이전트가 읽을 글 */
 export function resultText(s: CheckStatus, blocks: VerificationList['blocks']): string {
@@ -25,6 +28,23 @@ export function resultText(s: CheckStatus, blocks: VerificationList['blocks']): 
     ...blocks.flatMap((b) => (b.lean ? [`- ${b.label} ${b.kind} "${b.title}": ${b.lean.stage}${b.lean.stale ? ' (stale)' : ''} · ${b.lean.name} · ${b.lean.file}${b.lean.line ? `:${b.lean.line}` : ''}${b.lean.assumes.length ? ` · assumes ${b.lean.assumes.join(', ')}` : ''}`] : [])),
   ]
   return lines.filter(Boolean).join('\n')
+}
+
+const SHOWN = 15, BODY = 700
+/** 찾은 블록. 사용자가 승인하지 않은 것은 그렇다고 적어, 에이전트가 검증된 것으로 쓰지 않게 한다 */
+export function foundText(all: VerificationAll, q: string): string {
+  const hits = findBlocks(all.blocks, q, all.tagNames).sort((a, b) => Number(b.state === 'approved') - Number(a.state === 'approved') || b.uses - a.uses)
+  const cut = (s: string) => (s.length > BODY ? `${s.slice(0, BODY)}…` : s)
+  const lines = hits.slice(0, SHOWN).map((b) => [
+    `- [${b.label ?? 'no label yet'}] ${blockKindName(b.kind)}${b.title ? ` (${b.title})` : ''} · project ${b.project} (${b.rid}) · ${b.note} (${b.doc})`,
+    `  Status: ${b.state === 'approved' ? 'approved by the user' : `${b.state}, not checked by the user: do not rest on it`}${b.lean ? ` · Lean ${b.lean.name} (${b.lean.stage}${b.lean.stale ? ', stale' : ''}), ${b.lean.file}` : ''}`,
+    ...(b.condition ? [`  Conditions: ${cut(b.condition)}`] : []),
+    `  ${cut(b.body).replace(/\n/g, '\n  ')}`,
+  ].join('\n'))
+  return [
+    hits.length ? `${hits.length} block(s) match "${q}"${hits.length > SHOWN ? `, first ${SHOWN} shown` : ''}. A block of another project cannot be embedded; name it as project and label in uses of your claim.` : `No block of any project matches "${q}". Try other words, then source: mathlib.`,
+    ...lines, ...(all.failed.length ? [`Not searched (could not be read): ${all.failed.join(', ')}`] : []),
+  ].join('\n')
 }
 
 export function registerCheckTools(server: McpServer, { project, read, write, ro, writeOnce, conn }: McpDeps): void {
@@ -50,6 +70,21 @@ export function registerCheckTools(server: McpServer, { project, read, write, ro
   }, async (a) => {
     const r = await read(`${url(a.project)}/check`)
     return r.ok ? answer(a.project, CheckStatus.parse(r.body)) : r.error
+  })
+  server.registerTool('verification_find', {
+    title: 'Find verified statements',
+    description: 'Search before verifying anything. source blocks (default): theorem and definition blocks of every project, by words in the text, conditions, tags, concept names (also Korean) and Lean names, with status and conditions. source mathlib: declarations of the Mathlib copy on this computer, by words in the name and statement (for example "trace mul comm"). All words must match.',
+    inputSchema: { project, query: z.string().min(1).max(200), source: z.enum(['blocks', 'mathlib']).optional() },
+    annotations: ro,
+  }, async ({ project: rid, query, source }) => {
+    if (source === 'mathlib') {
+      const r = await read(`${url(rid)}/mathlib?q=${encodeURIComponent(query)}`)
+      if (!r.ok) return r.error
+      const { total, items, missing } = MathlibFound.parse(r.body)
+      return text(missing ? 'This computer has no Mathlib copy for this project. The user gets it in the app: Machine verification > Check settings.' : [`${total} declaration(s) match "${query}"${total > items.length ? `, first ${items.length} shown` : ''}.`, ...items.map((x) => `- ${x.name} · ${x.file}:${x.line}\n  ${x.statement}`)].join('\n'))
+    }
+    const r = await read('/api/verification/all')
+    return r.ok ? text(foundText(VerificationAll.parse(r.body), query)) : r.error
   })
   server.registerTool('verification_material', {
     title: 'Starting material of a block',

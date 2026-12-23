@@ -4,7 +4,7 @@
  */
 import { blockKindName, pluginInstalled } from '@rw/core'
 import { TaskOne } from '@rw/core/contract/tasks'
-import { ApprovedQuery, ApprovedTexts, CheckApproveBody, CheckStatus, HandBlockBody, Material, MaterialQuery, MeaningBody, MeaningStart, MeaningStarted, VerificationList } from '@rw/core/contract/verification'
+import { ApprovedQuery, ArchiveBody, ApprovedTexts, CheckApproveBody, CheckStatus, HandBlockBody, MathlibFound, MathlibQuery, Material, MaterialQuery, MeaningBody, MeaningStart, MeaningStarted, VerificationAll, VerificationList } from '@rw/core/contract/verification'
 import { claimsByBlock, VERIFICATION_MANIFEST } from '@rw/core/plugins/verification'
 import type { FastifyRequest } from 'fastify'
 import { parseBody, replies } from '../../contract.js'
@@ -12,10 +12,13 @@ import { t } from '../../i18n.js'
 import { listTasks } from '../../tasks.js'
 import { WorkbenchError } from '../../workbench.js'
 import type { ServerPlugin } from '../index.js'
+import { labelBlock } from '../../noteBlocks.js'
+import { setArchived } from './archive.js'
 import { approvedTexts } from './approved.js'
 import { approveCheck, checkStatus, fetchLibrary, removeLibrary, revokeCheck, runCheck, stopCheck, type CheckAt } from './check.js'
 import { makeCheckFolder } from './checkSetup.js'
 import { verificationList } from './list.js'
+import { mathlibRoot, searchMathlib } from './mathlib.js'
 import { materialText } from './material.js'
 import { saveMeaning, startMeaning } from './meaning.js'
 import { CHECK_INSTRUCTIONS, registerCheckTools } from './mcp.js'
@@ -50,6 +53,23 @@ export const verificationPlugin: ServerPlugin = {
       return verificationList(ctx.wbOf(rid), ctx.registry.libraryPath, concepts, at(rid))
     }
     app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification', replies(VerificationList), async (req) => listOf(req.params.rid))
+    app.get('/api/verification/all', replies(VerificationAll), async (): Promise<VerificationAll> => {
+      const out: VerificationAll = { tagNames: {}, blocks: [], failed: [] }
+      for (const { id: rid, title: project, available } of ctx.registry.list()) {
+        // 프로젝트 하나를 읽지 못해도 나머지는 보인다
+        try {
+          if (!available) throw new Error()
+          const got = await listOf(rid)
+          Object.assign(out.tagNames, got.tagNames)
+          for (const b of got.blocks) out.blocks.push({ ...b, rid, project })
+        } catch { out.failed.push(project) }
+      }
+      return out
+    })
+    app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification/mathlib', replies(MathlibFound), async (req) => {
+      const root = mathlibRoot(at(req.params.rid)), { q } = parseBody(MathlibQuery, req.query)
+      return root ? searchMathlib(root, q) : { total: 0, items: [], missing: true as const }
+    })
     app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification/material', replies(Material), async (req) => {
       const { label } = parseBody(MaterialQuery, req.query)
       return { text: materialText(ctx.wbOf(req.params.rid), (await listOf(req.params.rid)).blocks, label) }
@@ -66,6 +86,13 @@ export const verificationPlugin: ServerPlugin = {
       const { rid } = req.params, body = parseBody(MeaningBody, req.body), chat = ctx.agentChats?.get(body.chat), wb = ctx.wbOf(rid)
       saveMeaning(wb, ctx.registry.configDir, rid, body, { agent: chat?.agent ?? 'claude-code', model: chat?.model })
       ctx.broadcast({ type: 'tasks', research: rid, id: claimsByBlock(listTasks(wb)).get(body.label)?.task ?? '' })
+      return listOf(rid)
+    })
+    app.post<{ Params: { rid: string } }>('/api/researches/:rid/verification/archive', replies(VerificationList), async (req) => {
+      if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('블록의 보관은 사용자만 합니다', 'Only the user archives a block'))
+      const { rid } = req.params, { block, on } = parseBody(ArchiveBody, req.body)
+      setArchived(ctx.wbOf(rid).repo, labelBlock({ lib: ctx.registry.libraryPath, wbOf: ctx.wbOf, recordsRoot: ctx.recordsRoot }, rid, block), on)
+      ctx.broadcast({ type: 'tasks', research: rid, id: '' })
       return listOf(rid)
     })
     app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification/approved', replies(ApprovedTexts), async (req) => {

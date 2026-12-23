@@ -204,6 +204,33 @@ try {
   await eventually(async () => /승인|다시 확인/.test(await page.locator('.nb[data-embed="0"] [data-ui="블록 띠 상태"]').innerText()), '끼워 넣은 블록의 띠에 원래 블록의 상태가 없다')
   await page.screenshot({ path: path.join(out, 'inset.png') })
 
+  // 범위 「모두」 (차례 7): 프로젝트 열이 생긴다
+  await page.goto(`${R}/verification`)
+  await page.locator('[data-ui="범위 고르기"]').selectOption('all')
+  await page.locator('[data-ui="상태 고르기"]').selectOption('all')
+  await ui('블록 줄').first().waitFor()
+  await shows(page.locator('[data-ui="블록 표 머리"]').first(), '프로젝트', '범위 「모두」의 표 머리')
+  await page.screenshot({ path: path.join(out, 'all-projects.png') })
+  await page.locator('[data-ui="범위 고르기"]').selectOption('project')
+
+  // 묶어 보기와 보관 (차례 7): 태그로 묶으면 태그마다 나오고, 보관한 블록은 「보관함」에서 되돌린다
+  await page.goto(`${R}/verification`)
+  await page.locator('[data-ui="상태 고르기"]').selectOption('all')
+  const total = await ui('블록 수').innerText()
+  await page.locator('[data-ui="묶기 고르기"]').selectOption('tag')
+  await ui('블록 묶음').first().waitFor()
+  assert.equal(await ui('블록 수').innerText(), total, '묶으면 전체 수가 달라진다')
+  await page.screenshot({ path: path.join(out, 'grouped.png') })
+  await page.locator('[data-ui="묶기 고르기"]').selectOption('none')
+  await page.locator('[data-ui="블록 줄"][data-ui-item="A vertex of small degree"]').click()
+  const paneArchive = pane.locator('[data-ui="블록 보관"]')
+  await eventually(async () => (await pane.locator('.vf-title').innerText()).includes('A vertex of small degree'), '고른 블록이 열리지 않는다')
+  await paneArchive.click()
+  await shows(paneArchive, '복원', '보관한 블록의 단추')
+  await page.screenshot({ path: path.join(out, 'archived.png') })
+  await paneArchive.click()
+  await shows(paneArchive, '보관함에 넣기', '되돌린 블록의 단추')
+
   // 확장을 끄면 띠가 빈다
   const off = await fetch(`${base.href}api/plugins/verification`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ installed: false }) })
   assert(off.ok)

@@ -7,7 +7,7 @@ import type { VerificationBlock } from '../../api/verification'
 import { qk } from '../../queries'
 import { BlockDetail } from './BlockPane'
 
-const block = (label: string, x: Partial<VerificationBlock>): VerificationBlock => ({ doc: 'a.md', note: 'A', n: 0, kind: 'lemma', title: label, label, tags: [], refs: [], body: `now ${label}`, line: 1, state: 'none', at: 0, ...x })
+const block = (label: string, x: Partial<VerificationBlock>): VerificationBlock => ({ doc: 'a.md', note: 'A', n: 0, kind: 'lemma', title: label, label, tags: [], refs: [], body: `now ${label}`, line: 1, state: 'none', uses: 0, at: 0, ...x })
 const blocks = [block('aaaaa', { state: 'recheck', refs: ['#^bbbbb', '#^ccccc'], claim: { task: 't', id: 'C-01' } }), block('bbbbb', {}), block('ccccc', {}), block('ddddd', { kind: 'definition' })]
 const html = (old: ApprovedTexts['blocks'], b = blocks[0]!) => {
   const q = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })

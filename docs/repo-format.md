@@ -679,6 +679,7 @@ chapters:
 - **`RW_CHECK_OUT`의 꼴:** `{version: 1, items: [{label, name, file, line?, statement, stage, assumes, axioms}], problems: []}`. `stage`는 `failed` · `statement` · `conditional` · `proved` · `definition`이다. 앱이 공리와 가정을 보고 `proved`를 낮출 수 있다.
 - **`workbench/verification/lean.json`** (앱만 쓴다): `{format: 1, at, print, code, report}`. `print` = 허락한 것의 지문, `code` = Lean 코드의 지문. 앱은 이 글의 해시를 설정 폴더 `verification/checks.json`에 적고, 다르면 결과를 보이지 않는다.
 - **`workbench/verification/meaning/<이름표>.json`** (앱만 쓴다, 뜻 점검의 결과): `{format: 1, at, agent, model?, result, statement, differences, seen}`. `result`는 `same` · `different`, `statement`는 검증한 것을 옮긴 글(Markdown · LaTeX), `differences`는 갈리는 점의 목록이다. `seen`(`block` · `lean?` · `runs?`)은 점검한 글 · Lean 문장 · 계산의 지문이고, 지금 것과 다르면 화면에 「다시 확인」이 붙는다. 다시 점검하면 파일을 바꾸므로 앞의 것은 git 이력에 있다.
+- **`workbench/verification/archive.json`** (앱만 쓴다, 사용자가 보관한 블록): `{format: 1, blocks: {<이름표>: {at}}}`. 파일을 읽지 못하면 아무것도 숨기지 않고, 고치지도 않는다.
 - Lean 코드에서는 `@[claim "이름표"]`가 노트의 블록(`rw-claim`)을 가리킨다.
 
 ## 11. 앱 설정 (연구 저장소 밖)
