@@ -55,6 +55,13 @@ describe('단은 왼쪽에서 고른 것을 따른다', () => {
     expect(h).not.toContain('계정 직접 고르기')
     expect(h).toContain('에이전트 계정 관리')
   })
+  it('사용자가 더한 에이전트도 그 이름으로 보인다 (메뉴 · 알약 설명 · 까닭)', () => {
+    const kinds = (login: boolean): Kind[] => [...KINDS, { id: 'x-Antigravity', name: 'Antigravity', installed: true, login }]
+    const settings = { agent: 'x-Antigravity', model: 'default' } as const
+    expect(rows(draw({ kinds: kinds(true) }), '에이전트')).toEqual(['✓Claude', 'Codex', 'Gemini', 'Antigravity'])
+    expect(draw({ kinds: kinds(true), settings, whole: true })).toContain('에이전트 · 모델 · 노력: Antigravity · ')
+    expect(draw({ kinds: kinds(false), settings })).toContain('>Antigravity 로그인 안 됨</a>')
+  })
   it('이미 시작한 대화는 다른 에이전트를 고르지 못한다', () => {
     const h = draw({ fixed: true })
     expect(rows(h, '에이전트')).toEqual(['✓Claude', '×Codex', '×Gemini'])
@@ -69,6 +76,9 @@ describe('설정이 덜 됐을 때', () => {
     expect(agentTrouble({ id: 'gemini', installed: true, login: false })).toBe('key')
     expect(agentTrouble({ id: 'codex', installed: true })).toBeUndefined()
     expect(agentTrouble(undefined)).toBeUndefined()
+    // 더한 에이전트: 연결 확인이 로그인 말고 다른 까닭으로 실패하면 「로그인 안 됨」이라 하지 않는다
+    expect(agentTrouble({ id: 'x-Antigravity', installed: true, checked: { state: 'error' } })).toBe('connect')
+    expect(agentTrouble({ id: 'x-Antigravity', installed: true, login: false, checked: { state: 'login' } })).toBe('login')
   })
   it('고치는 화면: Gemini 설치만 권한, 나머지는 계정', () => {
     expect(troubleRoute('gemini', 'install')).toMatchObject({ page: 'settings', part: 'agents', sub: 'permissions' })

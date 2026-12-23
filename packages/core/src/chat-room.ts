@@ -5,13 +5,22 @@
 import type { AgentKind, RoomState, RoomVerdict } from './contract/agentChats.js'
 
 const ALIAS: Record<string, AgentKind | 'all'> = { claude: 'claude-code', codex: 'codex', gemini: 'gemini', 모두: 'all', all: 'all', everyone: 'all' }
-/** 방에서 부르는 이름 */
-export const ROOM_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
+const BUILTIN_NAME: Record<string, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
+/** 방에서 부르는 이름: 기본 제공 셋, 사용자가 더한 에이전트(x-이름, 12/14)는 그 이름 */
+export const roomName = (a: AgentKind): string => BUILTIN_NAME[a] ?? a.replace(/^x-/, '')
 
-/** 글에서 부른 이름: @Claude · @Codex · @Gemini · @모두(@all). 앞은 줄 처음이나 빈칸, 뒤는 빈칸 · 문장 부호 · 끝 */
-export function mentionsOf(text: string): (AgentKind | 'all')[] {
+/**
+ * 글에서 부른 이름: @Claude · @Codex · @Gemini · @모두(@all). 앞은 줄 처음이나 빈칸, 뒤는 빈칸 · 문장 부호 · 끝.
+ * custom = 부를 수 있는 사용자가 더한 에이전트 (x-이름, 12/14): @이름을 대소문자 없이 그 에이전트로 읽는다. 모르는 @이름은 부른 것이 아니다
+ */
+export function mentionsOf(text: string, custom: readonly AgentKind[] = []): (AgentKind | 'all')[] {
   const out = new Set<AgentKind | 'all'>()
-  for (const m of text.matchAll(/(?:^|\s)@([A-Za-z]+|모두)(?=$|[\s.,!?:;)])/g)) { const a = ALIAS[m[1]!.toLowerCase()]; if (a) out.add(a) }
+  for (const m of text.matchAll(/(?:^|\s)@([A-Za-z][A-Za-z0-9]*|모두)(?=$|[\s.,!?:;)])/g)) {
+    const w = m[1]!.toLowerCase()
+    // hasOwn: @constructor처럼 객체가 물려받은 이름은 부른 것이 아니다
+    const a = (Object.hasOwn(ALIAS, w) ? ALIAS[w] : undefined) ?? custom.find((c) => c.startsWith('x-') && c.slice(2).toLowerCase() === w)
+    if (a) out.add(a)
+  }
   return [...out]
 }
 
@@ -28,8 +37,8 @@ export function calledAgent(text: string): AgentKind | 'default' | null {
 
 /** 받는 이: others = 방장이 아닌 부른 사람(방에 있는 사람만), host = 방장도 받는가. 부른 사람이 방에 없으면 방장이 받는다 */
 export function routeOf(text: string, room: Pick<RoomState, 'host' | 'members'>): { others: AgentKind[]; host: boolean; all: boolean } {
-  const named = mentionsOf(text), all = named.includes('all')
   const inRoom = room.members.map((m) => m.agent).filter((a) => a !== room.host)
+  const named = mentionsOf(text, inRoom), all = named.includes('all')
   const others = all ? inRoom : inRoom.filter((a) => named.includes(a))
   return { others, host: all || named.includes(room.host) || !others.length, all }
 }
