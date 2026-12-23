@@ -61,14 +61,16 @@ describe('바뀐 것 검사: 흐름 (질문 · 주장 · 시도)', () => {
     expect(found()).toEqual([])
   })
 
-  it('진행 중인 문제가 있는데 시도가 가리키지 않은 노트를 바꾸면 경고', () => {
+  it('진행 중인 문제가 있는데 시도가 가리키지 않은 노트를 바꾸면: 기본은 조용하고(흐름은 읽기만, 명세 113), 저장소의 규칙이 켰으면 알린다', () => {
     write('workbench/notes/count/note.yaml', 'title: 세기\n')
     write('workbench/notes/count/note.md', '# 세기\n')
     commit()
     startAttempt(wb, 'chain', 'a', 'claude')
     write('workbench/notes/count/note.md', '# 세기\n\n셋.\n')
-    expect(found()).toEqual([['warning', 'attempt-skipped', 'workbench/notes/count/note.md']])
-    expect(said()).toContain('가리키는 시도가 없습니다')
+    expect(found()).toEqual([])
+    const on = withLang('ko', () => checkChanges(wb, { levels: { 'attempt-skipped': 'error' } }))!.diagnostics
+    expect(on.map((d) => [d.level, d.check, d.file])).toEqual([['error', 'attempt-skipped', 'workbench/notes/count/note.md']])
+    expect(on[0]!.message).toContain('가리키는 시도가 없습니다')
   })
 
   it('사용자만 정하는 칸(질문 · 메시지 · 독자 · 한도 · 상태)을 바꾸면 오류', () => {
