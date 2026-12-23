@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type FeedbackItem } from './api'
 import { ComposeBox } from './parts/Conversation'
 import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
-import { centralUnconfirmed, confirmedInChat, isCentralAsk } from '@rw/core'
+import { centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone } from '@rw/core'
 import { t } from './i18n'
 import { useFeedbackAuto } from './FeedbackAgentLine'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
@@ -31,7 +31,8 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // 확인 전인 중앙 대화의 글은 승인하지 않는다 (12/1): 진행으로 확인하거나 중단으로 닫는다
-  if (asksUser(e) || !answerable(e) || centralUnconfirmed(e)) return null
+  // 일부 반영도 승인하지 않는다 (12/23): 서버(feedbackVerdict.ts)가 거절한다. 이 버튼을 쓰는 모든 자리(지금 처리 카드 · 크게 보기 창 · 폰)를 여기 한 곳이 숨긴다
+  if (asksUser(e) || !answerable(e) || centralUnconfirmed(e) || partlyDone(e)) return null
   // 대화에서 함께 끝낸 처리는 승인을 다시 묻지 않는다 (12/1): 마음이 바뀌면 「의견 남기기」로 반려 · 진행 · 논의 · 질문
   const closed = confirmedInChat(e)
   if (closed && (inline || !onOpinion)) return null

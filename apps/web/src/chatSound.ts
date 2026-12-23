@@ -61,6 +61,16 @@ export function claimSound(): boolean {
   return true
 }
 
+/**
+ * 소리를 누가 낼지 가른다 (useAgentNotify). fresh: 새로 사용자를 기다리는 대화, news: 이번에 OS 알림을 띄울 대화.
+ * 둘이 겹치면 그 대화의 OS 알림음에 맡기고(loud), 겹치지 않으면 앱의 두 음(chime)이다. 둘이 함께 나지 않는다.
+ * loud에 없는 알림(답을 마침 · 오류)은 소리 없이 뜬다
+ */
+export function soundPlan(fresh: ReadonlySet<string>, news: readonly string[]): { chime: boolean; loud: Set<string> } {
+  const loud = new Set(news.filter((id) => fresh.has(id)))
+  return { chime: fresh.size > 0 && loud.size === 0, loud }
+}
+
 /** OS 알림이 뜨지 않는 때(앱 창을 보고 있거나 알림이 꺼짐 · 막힘)의 소리: 앱의 두 음 */
 export async function soundForUser(): Promise<void> {
   if (!claimSound()) return

@@ -15,7 +15,7 @@ import { store } from './store'
 import { asksMe, inBackground, isUnseen, myTurn, shownState, useSeen } from './agentSeen'
 import { flash } from './flash'
 import { appInView } from './bannerQueue'
-import { armSound, claimSound, newlyAsks, soundForUser } from './chatSound'
+import { armSound, claimSound, newlyAsks, soundForUser, soundPlan } from './chatSound'
 import { AgentChip } from './AgentPick'
 import { isClaude } from './agentKind'
 import { ChatMark } from './PlaceMark'
@@ -237,9 +237,10 @@ export function useAgentNotify(): void {
     const fresh = new Set(asked ? newlyAsks(asked, asks) : [])
     const canShow = !!before && notifyOn() && notifyPermission() === 'granted' && !appInView()
     const news = canShow ? list.flatMap((c) => { const why = notifyWhy(before.get(c.id), c); return why ? [{ c, why }] : [] }) : []
-    if (fresh.size && !news.some(({ c }) => fresh.has(c.id))) void soundForUser()
+    const sound = soundPlan(fresh, news.map(({ c }) => c.id))
+    if (sound.chime) void soundForUser()
     for (const { c, why } of news) {
-      const silent = !(fresh.has(c.id) && claimSound())
+      const silent = !(sound.loud.has(c.id) && claimSound())
       const show = (body: string) => {
         const n = new Notification(c.title, { body, tag: `agent-${c.id}`, silent })
         n.onclick = () => { window.focus(); go({ page: 'agent', id: c.id }); n.close() }

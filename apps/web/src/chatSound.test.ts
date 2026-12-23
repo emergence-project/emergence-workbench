@@ -63,3 +63,29 @@ describe('알림 소리 (피드백 12/18 23:22)', () => {
     expect(m.claimSound()).toBe(true) // 다음 소식이나 다른 창이 바로 낼 수 있다
   })
 })
+
+// useAgentNotify가 소리를 가르는 분기: OS 알림음과 앱의 두 음이 함께 나거나 둘 다 빠지지 않게
+describe('소리를 누가 낼지 (soundPlan)', () => {
+  let plan: typeof import('./chatSound').soundPlan
+  beforeEach(async () => { plan = (await import('./chatSound')).soundPlan })
+
+  it('OS 알림이 뜨지 않으면(창을 봄 · 대화 알림 끔 · 막힘) 새로 기다리는 대화에 앱의 두 음', () => {
+    expect(plan(new Set(['a']), [])).toEqual({ chime: true, loud: new Set() })
+  })
+  it('새로 기다리는 대화의 OS 알림이 뜨면 그 알림음에 맡기고 앱의 두 음은 내지 않는다', () => {
+    expect(plan(new Set(['a']), ['a'])).toEqual({ chime: false, loud: new Set(['a']) })
+  })
+  it('새로 기다리는 대화와 답을 마친 대화가 함께 오면 기다리는 대화만 소리를 맡는다', () => {
+    const p = plan(new Set(['a']), ['done', 'a'])
+    expect(p.chime).toBe(false)
+    expect([...p.loud]).toEqual(['a'])
+    expect(p.loud.has('done')).toBe(false)
+  })
+  it('새로 기다리는 대화가 없으면 두 음도 없고 모든 알림이 소리 없이 뜬다', () => {
+    expect(plan(new Set(), ['done', 'error'])).toEqual({ chime: false, loud: new Set() })
+    expect(plan(new Set(), [])).toEqual({ chime: false, loud: new Set() })
+  })
+  it('새로 기다리는 대화의 알림이 없고 다른 대화의 알림만 뜨면 앱의 두 음', () => {
+    expect(plan(new Set(['a']), ['done'])).toEqual({ chime: true, loud: new Set() })
+  })
+})
