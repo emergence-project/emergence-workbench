@@ -252,6 +252,23 @@ describe('저절로 이어 가는 대화의 옛 허락 카드 (12/7)', () => {
     await shut(chats, dir, r)
   })
 
+  it('카드에 답하지 않고 새 말을 보내 차례를 열면 옛 허락 카드를 바로 닫고, 새로 물은 카드의 허락은 받는다. 계획 · 시안 카드는 남긴다 (12/23 피드백)', async () => {
+    const { dir, r, id, ask, chats } = await reopenWithFour()
+    const card = (key: string) => chats.get(id).items.find((i) => i.kind === 'ask' && i.id === key)!
+    chats.send(id, { text: 'bash again' })
+    for (const key of [ask.id, 'grep1']) expect(card(key)).toMatchObject({ answer: 'deny', expired: true })
+    expect(card('plan1')).not.toHaveProperty('answer')
+    expect(card('mock1')).not.toHaveProperty('answer')
+    await vi.waitFor(() => expect(chats.get(id).state).toBe('waiting'))
+    const fresh = chats.get(id).items.flatMap((i) => (i.kind === 'ask' && !i.answer && !i.restored ? [i] : []))
+    expect(fresh).toHaveLength(1)
+    chats.answer(id, fresh[0]!.id, 'allow')
+    await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
+    expect(card(fresh[0]!.id)).toMatchObject({ answer: 'allow' })
+    expect(chats.get(id).items.some((i) => i.kind === 'text' && i.text === 'ran')).toBe(true)
+    await shut(chats, dir, r)
+  })
+
   it('이어 가지 못하면 닫은 허락 카드도 답하기 전으로 되돌린다', async () => {
     const { dir, r, id, ask, chats } = await reopenWithFour()
     const send = vi.spyOn(chats, 'send').mockImplementationOnce(() => { throw new Error('no') })
