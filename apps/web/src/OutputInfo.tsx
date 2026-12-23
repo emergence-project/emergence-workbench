@@ -23,7 +23,7 @@ export function OutputInfo({ rid, id: fixed, place }: { rid: string; id?: string
   const picked = usePickedOutput(rid)
   const id = fixed ?? picked
   const o = list?.find((x) => x.id === id)
-  if (!o) return <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 사용처가 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></EmptyBox>
+  if (!o) return <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{t('카드 ⋯의 「정보 보기」를 누르면 판과 사용처가 여기 보입니다.', 'Choose "Show info" in a card\'s ⋯ menu to see its versions and where it is used.')}</p></EmptyBox>
   return <OutputDetail key={o.id} rid={rid} o={o} place={place} inTab={!!fixed} />
 }
 
