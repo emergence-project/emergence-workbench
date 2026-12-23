@@ -265,9 +265,10 @@ export const treeGits = (cmd: string): TreeSeen => watchTree(cmd, () => { neverB
  * 사람과 에이전트가 쓰는 명령은 여기에 오지 않는다. 낱말을 쪼갠 따옴표 · \\ · 펼침(r${x:-e}set)은 떼고도 본다
  */
 function neverUnread(cmd0: string): NeverBypass | undefined {
-  const cmd = prepare(cmd0)
+  // (따옴표의 짝을 모르는 글이라 prepare 가 두고 간 줄 잇기와 $'\\x73' 도 여기서 푼다)
+  const cmd = prepare(cmd0).replace(/\\\n/g, '').replace(/\\(?:x([0-9a-f]{1,2})|u([0-9a-f]{1,4})|0?([0-7]{1,3}))/gi, (_, x: string, u: string, o: string) => String.fromCharCode(x || u ? parseInt(x || u, 16) : parseInt(o, 8)))
   // 적어 둔 변수(c=set; git re$c)는 값으로 (값에 다른 변수가 든 것까지 몇 번), 나머지 펼침과 따옴표는 뗀다
-  const vars = [...cmd.matchAll(/(?<![\w$])([A-Za-z_]\w*)=["']?([^\s;&|"'()<>`]*)/g)].slice(0, 64)
+  const vars = [...cmd.matchAll(/(?<![\w$])([A-Za-z_]\w*)=["']?([^\s;&|"'()<>`]*)/g), ...[...cmd.matchAll(/\bfor\s+(\w+)\s+in\s+([^;\n]*)/g)].flatMap((m) => m[2]!.split(/\s+/).map((x) => ['', m[1]!, x]))].slice(0, 64)
   let letters = cmd
   for (let n = 0; n < 3; n++) for (const v of vars) letters = letters.replace(new RegExp(`\\$(?:${v[1]}(?!\\w)|\\{${v[1]}\\})`, 'g'), () => v[2]!)
   letters = letters.replace(/\$\{\w+\}|\$\{\w*:?[-=+]|\$\w+|\$(?=['"])|["'\\]/g, '')
@@ -277,16 +278,17 @@ function neverUnread(cmd0: string): NeverBypass | undefined {
   const text = `${cmd}\n${letters.split(/\s+/).flatMap((x) => open(x)).join(' ').replace(/[{}]/g, '')}`
   if (/workbench/i.test(text)) return 'workbench-write'
   if (/push|send-pack/.test(text)) return 'force-push'
-  if (/reset/.test(text)) return 'reset-hard'
+  // git 의 인자에 값을 모르는 펼침이 있으면 무엇을 하는 git 인지 모른다 (set -- · read 로 정한 값). 가장 흔한 막는 일의 이름으로 막는다
+  if (/reset/.test(text) || /\bgit\b[^;&|\n]*[$`]/.test(cmd)) return 'reset-hard'
   if (/branch|-ref\b/.test(text)) return 'delete-main'
   return !line?.rmOk && /\brm\b|-delete\b/.test(text) ? 'rm-outside-temp' : undefined
 }
 function neverAny(cmd0: string, depth: number): NeverBypass | undefined {
   // 히어독으로도, 다른 셸로도 읽어 본다 (본문의 따옴표가 뒤 명령을 가리는 꼴, chat-readings.ts). 원래 글에서 걸리면 그것으로
-  const { cmd, docs, old, zsh, bash, ksh, unread } = readings(cmd0, depth)
+  const { cmd, docs, old, zsh, bash, ksh, unread, bodies } = readings(cmd0, depth)
   const hit = neverCore(cmd, depth)
   if (hit) return hit
-  for (const alt of [...docs, ...new Set([...old, ...zsh, ...bash, ...ksh])]) {
+  for (const alt of [...docs, ...new Set([...old, ...zsh, ...bash, ...ksh, ...bodies()])]) {
     const other = neverCore(alt, depth)
     if (other) return other
   }

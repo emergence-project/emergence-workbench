@@ -192,16 +192,18 @@ function withoutBody(cmd: string, at: number): string | null {
   const hit = end.exec(cmd)
   return hit && hit.index > nl ? cmd.slice(0, nl + 1) + cmd.slice(hit.index) : null
 }
+/** 이보다 히어독이 많은 글에서는 본문을 빼지 않는다: 하나마다 줄 끝까지 본다 */
+const BODIES_MAX = 64
 /** 네 읽기의 끝이 같으면 그 자리, 다르거나 짝이 맞지 않으면 0 */
 const agreed = (cmd: string, ends: number[]) => (ends[0]! <= cmd.length && ends.every((x) => x === ends[0]) ? ends[0]! : 0)
 /**
  * 셸이 읽지 않는 것이 확실한 히어독 본문을 뺀 글. 뺀 것이 없으면 받은 글 그대로 (명세 127의 읽기만 쓴다. 원래 글은 받는 쪽이 따로 판정한다). 끝을 모르는 글이 나오면 거기서 멈춘다: 그 뒤의 << 는 따옴표 안일 수 있다.
- * 맨 바깥 줄의 명령이 모두 BODY_SAFE 일 때만 뺀다
+ * 맨 바깥 줄의 명령이 모두 BODY_SAFE 일 때만 뺀다. 그래도 본문이 파일로 가서 나중에 돌 수 있으니(git 훅), 막는 일은 본문을 둔 글로도 찾는다 (Readings 의 bodies)
  */
 function withoutBodies(cmd0: string, depth: number): string {
   if ((depth > 0 && !bodiesAreText) || !/<<-?[ \t]*['"]/.test(cmd0)) return cmd0
-  let cmd = prepare(cmd0), cut = false
-  const drop = (at: number) => { const x = withoutBody(cmd, at); if (x !== null) { cmd = x; cut = true } }
+  let cmd = prepare(cmd0), cut = false, tried = 0
+  const drop = (at: number) => { const x = ++tried > BODIES_MAX ? null : withoutBody(cmd, at); if (x !== null) { cmd = x; cut = true } }
   for (let i = 0; i < cmd.length;) {
     const cat = /["$]/.test(cmd[i]!) ? /^(?:"[^"\\$`]*)?\$\(cat[ \t]+(?=<<)/.exec(cmd.slice(i, i + TAIL_LENGTH)) : null
     if (cat) drop(i + cat[0].length)
@@ -210,7 +212,7 @@ function withoutBodies(cmd0: string, depth: number): string {
     if (!end) break
     i = Math.max(end, i + 1)
   }
-  if (!cut) return cmd0
+  if (!cut || tried > BODIES_MAX) return cmd0
   // (본문을 뺀 자리에 남은 구분자 줄은 명령이 아니다)
   if (depth === 0 && bodySafe(cmd.replace(/(<<-?[ \t]*(['"])(\w+)\2[^\n]*\n)\n\t*\3(?=\n|$)/g, '$1'))) bodiesAreText = true
   return bodiesAreText ? cmd : cmd0
@@ -221,7 +223,6 @@ function withoutBodies(cmd0: string, depth: number): string {
  * seen = 이미 본 글: 읽기마다 같은 글을 다시 보지 않는다. unread = 한도를 넘어 다 보지 못했다: 받는 쪽이 무겁게 본다 (놓치지 않게)
  */
 function tailReadings(cmd0: string, depth: number, seen: Set<string>): { tails: string[]; unread: boolean } {
-  if (depth === 0) innerTails = INNER_TAILS_MAX
   if (!/[<>]/.test(cmd0) || !cmd0.includes('${') || !/["'{]/.test(cmd0)) return { tails: [], unread: false }
   const cmd = prepare(cmd0)
   const places = new Set<number>()
@@ -300,16 +301,33 @@ const BOTH_DEPTH = 8
  * 판정할 글들. cmd = 원래 글, docs = 히어독으로 읽은 것. 나머지는 cmd · docs 를 다르게 읽은 것이다. 받는 쪽은 모두 판정해 무거운 쪽을 쓴다.
  * old = 명세 126까지의 읽기(bash의 느낌표 · zsh의 숫자 무늬). 명세 127의 읽기: zsh = 에이전트의 셸이 읽는 글(숫자 무늬 · &! ), bash = 느낌표를 파일로, ksh = dash · ksh.
  * unread = 끝을 모르는 이름이 너무 길거나 많아 다 읽지 못한 글: 받는 쪽은 「외부」 · 파일 쓰기 · 막는 일로 본다.
+ * bodies = 히어독 본문을 빼고 읽었으면, 빼지 않고 읽은 글들: 막는 일만 여기서도 찾는다. 하는 일 · 파일 쓰기는 본문의 코드에 든 꺾쇠를 돌려보내기로 잘못 보게 되어 쓰지 않는다.
  * 뒤의 셋에는 받는 이름을 끝까지 읽은 글(targetReading)을 저마다 함께 넣는다
  */
-export interface Readings { cmd: string; docs: string[]; old: string[]; zsh: string[]; bash: string[]; ksh: string[]; unread: boolean }
+export interface Readings { cmd: string; docs: string[]; old: string[]; zsh: string[]; bash: string[]; ksh: string[]; unread: boolean; bodies: () => string[] }
 export function readings(cmd: string, depth: number): Readings {
-  if (depth >= BOTH_DEPTH) return { cmd: bashReading(cmd, />&!(?=[ \t])/g, '"!"') ?? cmd, docs: [], old: [], zsh: [], bash: [], ksh: [], unread: false }
+  if (depth >= BOTH_DEPTH) return { cmd: bashReading(cmd, />&!(?=[ \t])/g, '"!"') ?? cmd, docs: [], old: [], zsh: [], bash: [], ksh: [], unread: false, bodies: () => [] }
   const docs = depth < 3 ? heredocVariants(cmd).slice(0, depth === 0 ? 4 : 1) : []
   const base = [cmd, ...docs]
-  if (depth === 0) bodiesAreText = false
+  if (depth === 0) { bodiesAreText = false; innerTails = INNER_TAILS_MAX }
   // (# 읽기가 먼저다: 본문을 뺄 때 prepare 가 주석을 정리한다)
-  const texts = [...new Set([...base, ...base.flatMap((x) => hashReading(x) ?? [])].map((x) => withoutBodies(x, depth)))]
+  const raw = [...base, ...base.flatMap((x) => hashReading(x) ?? [])]
+  const texts = [...new Set(raw.map((x) => withoutBodies(x, depth)))]
+  const { unread, ...alts } = readTexts(texts, depth)
+  return {
+    cmd, docs, old: base.flatMap((x) => [bashReading(x) ?? [], globReading(x) ?? []].flat()), ...alts, unread,
+    bodies: () => {
+      if (raw.every((x) => texts.includes(x))) return []
+      // (본문이 쓴 자리의 수는 세지 않는다: 뒤의 진짜 명령이 다 읽지 못한 글이 된다)
+      const left = innerTails
+      const all = readTexts(raw, depth)
+      innerTails = left
+      return [...all.zsh, ...all.bash, ...all.ksh]
+    },
+  }
+}
+/** 글들을 명세 127의 읽기로 다시 쓴 것 */
+function readTexts(texts: string[], depth: number): Pick<Readings, 'zsh' | 'bash' | 'ksh' | 'unread'> {
   const read = (by: (x: string) => string | null) => texts.flatMap((x) => by(x) ?? [])
   const seen = new Set<string>()
   const ways = (x: string): Way[] => !x.includes('${') ? [''] : ['', ...(x.includes('"') && x.includes("'") ? ['quote' as const, 'flat' as const] : []), ...(/[^$]\{/.test(x) ? ['brace' as const] : [])]
@@ -318,11 +336,7 @@ export function readings(cmd: string, depth: number): Readings {
   const whole = (list: string[]) => [...new Set(list.flatMap((x) => [...ways(x).flatMap((way) => targetReading(x, way) ?? []), ...tails(x)]))]
   const bash = read(bashReading), ksh = read(kshReading)
   const zsh = read((x) => { const glob = globReading(x); return disownReading(glob ?? x) ?? glob })
-  const alts = { zsh: [...zsh, ...whole([...texts, ...zsh])], bash: [...bash, ...whole(bash)], ksh: [...ksh, ...whole(ksh)] }
-  return {
-    cmd, docs, old: base.flatMap((x) => [bashReading(x) ?? [], globReading(x) ?? []].flat()),
-    ...alts, unread,
-  }
+  return { zsh: [...zsh, ...whole([...texts, ...zsh])], bash: [...bash, ...whole(bash)], ksh: [...ksh, ...whole(ksh)], unread }
 }
 
 /**

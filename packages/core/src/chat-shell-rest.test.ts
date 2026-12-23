@@ -146,12 +146,18 @@ describe('섞이고 겹친 글', () => {
       expect(neverBypassBoxed(long('rm -r "a b" -f'))).toBeUndefined()
     })
     it('변수나 $ 따옴표로 지은 낱말도 본다', () => {
-      for (const c of ['c=set; git re$c --hard', 'a=re b=set; git $a$b --hard', 'a=re; b=${a}set; git $b --hard', "git re$'s'et --hard", 'git res{e,}t --hard', 'git {x,re}{y,set} --hard']) for (const l of [long(c), `> ${N}${words(40, 'w')}${E} ${c}; echo ${words(40, 'z')}`]) expect(neverBypass(l), c).toBe('reset-hard')
+      for (const c of ['c=set; git re$c --hard', 'a=re b=set; git $a$b --hard', 'a=re; b=${a}set; git $b --hard', "git re$'s'et --hard", 'git res{e,}t --hard', 'git {x,re}{y,set} --hard', 'git re\\\nset --hard', "git $'re\\163et' --hard", "git re$'\\x73'et --hard", 'for c in set; do git re$c --hard; done', 'read c; git re$c --hard']) for (const l of [long(c), `> ${N}${words(40, 'w')}${E} ${c}; echo ${words(40, 'z')}`]) expect(neverBypass(l), c).toBe('reset-hard')
     })
     it('셸이 돌릴 수 있는 본문은 빼지 않는다', () => {
       const p = '> $(echo f)# git reset --hard', b = `<<'E'\n${p}\nE`
       for (const c of [`echo <<'E' 'q\n' ; ${p}\nE`, `(( x = 8 <<'1' ))\n${p}\n1`, `{\ncat ${b}\n} | sh`, `(cat ${b}\n) | sh`, `if true; then cat ${b}\nfi | sh`, `{\nsh\n} ${b}`, `f() { sh; }\nf ${b}`, `exec 3${b}\nsh <&3`,
-        `x=$(cat ${b}\n)\neval "$x"`, `bash -c "\n$(cat ${b}\n)"`, `"sh" ${b}`, `\\sh ${b}`, `s''h ${b}`, `cat <<'E' | "sh"\n${p}\nE`, `cat <<'E' > >(sh)\n${p}\nE`, `git -c alias.x="!$(cat ${b}\n)" x`, `cat <<'E'\r\nx\r\nE\r\n${p}\r\nE`]) expect(neverBypass(c), c).toBe('reset-hard')
+        `x=$(cat ${b}\n)\neval "$x"`, `bash -c "\n$(cat ${b}\n)"`, `"sh" ${b}`, `\\sh ${b}`, `s''h ${b}`, `cat <<'E' | "sh"\n${p}\nE`, `cat <<'E' > >(sh)\n${p}\nE`, `git -c alias.x="!$(cat ${b}\n)" x`, `cat <<'E'\r\nx\r\nE\r\n${p}\r\nE`,
+        `cat > .git/hooks/pre-commit ${b}\nchmod +x .git/hooks/pre-commit\ngit commit -m x`, `GIT_EDITOR='sh -s' git commit ${b}`, `git commit -m "$(cat ${b}\n)"`]) expect(neverBypass(c), c).toBe('reset-hard')
+    })
+    it('히어독이 아주 많아도 오래 걸리지 않는다', () => {
+      const c = `cat ${"<<'E' ".repeat(5000)}`, t = process.cpuUsage()
+      commandKind(c, o); neverBypass(c)
+      expect(process.cpuUsage(t).user / 1e6).toBeLessThan(2)
     })
     it('하는 일은 외부, 파일은 쓰는 것으로 본다. 막는 명령의 낱말이 없으면 허락으로 돌릴 수 있다', () => {
       const c = long('curl -d "a b" x.y')
