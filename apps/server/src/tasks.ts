@@ -199,8 +199,7 @@ export function taskPath(wb: Workbench, id: string): string {
 
 export interface TaskScan { tasks: Task[]; diagnostics: TaskDiagnostic[] }
 
-/** Parsed task per file for scanTasks: read again only when the file's stamp changes (readCache.ts) */
-const scanned = langFileCache((text, p, stat) => parseTask(path.basename(p, '.md'), path.posix.join(path.basename(path.dirname(path.dirname(p))), TASKS_DIR, path.basename(p)), text, stat.mtimeMs), { settle: true, max: 5000 })
+const scanned = langFileCache((text, p, stat) => parseTask(path.basename(p, '.md'), path.posix.join(path.basename(path.dirname(path.dirname(p))), TASKS_DIR, path.basename(p)), text, stat.mtimeMs), { settle: true, max: 5000 }) // per file, read again only when its stamp changes
 
 /** 잘못되거나 읽지 못한 파일도 파일·줄·이유로 남긴다. 하나의 읽기 실패가 다른 작업을 숨기지 않는다. */
 export function scanTasks(wb: Workbench): TaskScan {
@@ -222,8 +221,7 @@ export function scanTasks(wb: Workbench): TaskScan {
       const st = fs.lstatSync(p)
       if (!st.isFile()) { out.diagnostics.push({ file, code: 'read', line: 1, message: tl('일반 작업 파일이 아닙니다. 링크·폴더는 읽지 않습니다.', 'Not a regular task file. Links and folders are not read.') }); continue }
       const task = structuredClone(scanned(p)) // a copy: every caller shares the remembered task
-      out.diagnostics.push(...(task.readOnly?.errors ?? [])) // a task with diagnostics is read-only and carries them (readOnlyTask)
-      out.tasks.push(task)
+      out.diagnostics.push(...(task.readOnly?.errors ?? [])); out.tasks.push(task) // a read-only task carries its diagnostics (readOnlyTask)
     } catch (e) { out.diagnostics.push({ file, code: 'read', line: 1, message: tl(`파일을 읽지 못했습니다: ${(e as Error).message}`, `Could not read the file: ${(e as Error).message}`) }) }
   }
   const live = new Set(names); scanned.forget((f) => path.dirname(f) !== dir || live.has(path.basename(f))) // deleted files leave the cache
