@@ -69,7 +69,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `new_topic` | 주제 `{ project, title, description? }`를 만들고 id를 돌려준다(12/14 피드백: 프로젝트 안 하위 항목은 그 프로젝트 에이전트가 만든다) | `GET` 뒤 그 hash로 `POST /api/researches/:rid/topics` |
 | `note_topics` | 노트의 주제 `{ project, file, topics }`를 정한다(첫째 = 주 주제, 비면 주제 없는 노트). 본문은 그대로. `new_note`도 `topics`를 받는다 | `GET /api/researches/:rid/notes` 뒤 그 줄의 hash로 `PATCH …/notes/head` |
 | `edit_note` | 프로젝트 노트(원고 제외)를 글 바꾸기 `{ old, new, reason }`로 고친다. `reason`은 꼭 적는다: 왜 바꿨는지 한 줄로, 바뀐 문단 아래에 보인다. `read_note`의 hash를 보낸다. 바로 쓰고 사용자가 문단마다 검토한다. 상태가 해결인 노트는 첫 시도를 428로 거절하고 사용자에게 알린다. 대화에서 허락을 받은 뒤 `approved: true`로 다시 보낸다 | `POST /api/agent-edits/write` |
-| `edit_concept` | 개념노트 본문에 같은 일(머리말은 그대로). `checked: ok`인 노트도 같은 허락이 필요하고, 잠긴 노트는 고치지 않는다 | `POST /api/agent-edits/write` |
+| `edit_concept` | 개념노트의 본문과 정보(`info`: `subjects` · `aliases` · `related` · `sources`, 12/23~)에 같은 일. 정보는 검토에 변경사항 하나로 칸마다 보인다. 분류 나무에 없는 분류는 거절하고, 있던 값을 지우거나 바꾸는 칸은 제안으로 남긴다. 다른 머리말은 그대로다. `checked: ok`인 노트도 같은 허락이 필요하고, 잠긴 노트는 고치지 않는다 | `POST /api/agent-edits/write` |
 | `problems` | 프로젝트의 흐름(`workbench/problems/`, `docs/repo-format.md` §16): id · 질문 · 상태(진행 = 사용자가 시작함, 쓰는 중, 제안, 종료) · 시도 수/한도 · 다음 후보 · 멈춘 이유. 흐름은 읽기만 한다(12/23, 명세 113). 새 일은 `add_task` · `report_task` · `record_run`으로 한다. 이 경로의 쓰기 요청은 409로 거절하고 대신할 도구를 알린다 | `GET …/:rid/problems` |
 | `problem_brief` | 흐름 하나의 요약을 3KB 안에: 질문, 사용자의 메시지와 독자, 채점, 주장(번호 · 계산된 상태 · 진술 · 근거가 된 시도), 폐기 사유, 판정 대기, 다음 후보, 한도. 먼저 이것을 읽는다 | `GET …/:rid/problems/:id/brief` |
 | `problem_read` | 흐름의 모든 칸과 주장 · 시도 전체(진술 · 조건 · 작업 내용 · 결과 · 파일 · 판정 · 방향 보고와 결정). `claim`을 주면 그 주장과 그것을 겨눈 시도 · 바로 아래 주장만, `attempt`를 주면 그 시도만 | `GET …/:rid/problems/:id` |

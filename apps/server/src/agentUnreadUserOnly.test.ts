@@ -83,9 +83,9 @@ describe('중앙의 chat_answer', () => {
     expect(chats.get(kid.id).items.find((i) => i.kind === 'ask')).toMatchObject({ does: 'run', once: true, critical: 'outside' })
     expect(status(() => chats.answerKid({ id: kid.id, ask: ask.id, answer: 'allow' }))).toBe(409)
     expect(chats.get(kid.id).state).toBe('waiting')
-    // 읽지 못한 명령은 무거운 카드다 (12/9 할 일 31 재검토): 명령 전문을 담은 문장을 쳐야 허락된다
-    expect(status(() => chats.answer(kid.id, ask.id, 'allow'))).toBe(400)
-    chats.answer(kid.id, ask.id, 'allow', { typed: '사용자는 echo aGkK | base64 -d | sh 실행을 허용합니다' })
+    // 읽지 못했을 뿐인 명령은 사용자가 문장 없이 한 번 누른다 (12/23 사용자 결정, 전에는 명령 전문을 담은 문장)
+    expect(chats.get(kid.id).items.find((i) => i.kind === 'ask')).not.toHaveProperty('heavy')
+    chats.answer(kid.id, ask.id, 'allow')
     await vi.waitFor(() => expect(chats.get(kid.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'ran' })))
     expect(chats.get(kid.id).items.find((i) => i.kind === 'ask')).not.toHaveProperty('by')
 

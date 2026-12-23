@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import YAML from 'yaml'
+import { splitInfo } from '@rw/core/contract/conceptInfo'
 import { agentWrite, AgentEditStore, decideBundle, listEdits, readTarget, reviewOf, type EditTarget, type TargetIo } from './agentEdits.js'
 
 const target: EditTarget = { kind: 'concept', id: 'draft' }
@@ -13,7 +14,7 @@ const T1 = '2026-12-23T01:00:00.000Z', T2 = '2026-12-23T02:00:00.000Z'
 describe('수정 검토의 묶음', () => {
   let dir: string, io: TargetIo, store: AgentEditStore
   const file = () => path.join(dir, 'concepts/draft.md')
-  const text = () => readTarget(io, target).text.trim()
+  const text = () => splitInfo(readTarget(io, target).text).body.trim()
   /** 에이전트가 문단 하나를 고친다 */
   const write = (old: string, next: string, from: { chat?: string; turn?: string } = {}, summary?: string) => {
     const r = agentWrite(io, store, { target, baseHash: readTarget(io, target).hash, edits: [{ old, new: next }], agent: 'claude', ...from, ...(summary && { summary }) })

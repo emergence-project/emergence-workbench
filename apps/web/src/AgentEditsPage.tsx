@@ -4,7 +4,9 @@ import { useConceptRender } from './conceptRender'
 import { onlySpacing, paintDiff } from './diffPaint'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
 import { claimLinks, splitNoteFixes } from '@rw/core'
+import { isInfo } from '@rw/core/contract/conceptInfo'
 import { ClaimSources } from './ClaimSources'
+import { InfoEdit, InfoText } from './ConceptInfoDiff'
 import { agentChatsApi, agentEditsApi, commentsApi, ConflictError, type CommentEntry, type EditAction, type EditAsk, type EditAttempt, type EditHunk, type EditReview, type EditTarget } from './api'
 import { ComposeBox, SayCard } from './parts/Conversation'
 import { talksOf, talkTurn, talkWhen } from './editTalk'
@@ -291,12 +293,14 @@ function HunkRow({ h, onGoto, picked, expanded, busy, render, raw, talks, talkin
   onPick(): void; onToggle(): void; onAct(h: EditHunk, a: EditAction, text?: string): Promise<boolean>; onAsk(h: EditHunk, kind: EditAsk, text: string): Promise<boolean>
 }) {
   const [editing, setEditing] = useState<string | null>(null)
+  /** 문단이 아니라 개념노트의 정보(머리말 네 칸)가 바뀐 곳 (12/23) */
+  const info = isInfo(h.current)
   // 고치기를 닫으면 전 · 후 칸을 새로 그려 다시 칠한다
   const [epoch, setEpoch] = useState(0)
   const baseRef = useRef<HTMLDivElement>(null)
   const curRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (baseRef.current && curRef.current && h.base && h.current) paintDiff(baseRef.current, curRef.current)
+    if (baseRef.current && curRef.current && h.base && h.current && !(info && !raw)) paintDiff(baseRef.current, curRef.current)
   }, [h.base, h.current, render, raw, editing === null, epoch]) // eslint-disable-line react-hooks/exhaustive-deps
   const closeEdit = () => { setEditing(null); setEpoch((n) => n + 1) }
   const hasContext = Boolean(h.prev || h.next)
@@ -322,12 +326,14 @@ function HunkRow({ h, onGoto, picked, expanded, busy, render, raw, talks, talkin
             data-tip={tip} aria-label={tip} onClick={hasContext ? onToggle : undefined}>{expanded ? Icon.collapse : Icon.expand}</IconButton></div>
         })()}
         <div className="ae-cell base" role="cell" ref={baseRef}>
-          {h.base ? <HunkText key={`${k}:${h.base}`} text={h.base} render={render} /> : <p className="ae-none">{t('새 문단', 'New paragraph')}</p>}
+          {info && !raw ? <InfoText text={h.base} other={h.current} side="del" /> : h.base ? <HunkText key={`${k}:${h.base}`} text={h.base} render={render} /> : <p className="ae-none">{t('새 문단', 'New paragraph')}</p>}
         </div>
         <div className="ae-cell" role="cell">
           {/* 이유 줄은 칠하지 않게 바뀐 글만 감싼다 */}
           <div ref={editing === null ? curRef : undefined}>
-            {editing !== null
+            {info && editing !== null ? <InfoEdit value={h.current} onChange={setEditing} />
+              : info && !raw ? <InfoText text={h.current} other={h.base} side="add" />
+              : editing !== null
               ? <textarea className="ae-edit" aria-label={t('고칠 글', 'Text to edit')} value={editing} rows={Math.min(16, Math.max(3, editing.split('\n').length + 1))} onChange={(e) => setEditing(e.target.value)} autoFocus />
               : h.current ? <HunkText key={`${k}:${h.current}`} text={h.current} render={render} /> : <p className="ae-none">{t('지운 문단', 'Removed paragraph')}</p>}
             {editing === null && onlySpacing(h.base, h.current) && <p className="ae-none">{t('띄어쓰기 · 줄바꿈만 바뀜', 'Only spacing or line breaks changed')}</p>}
@@ -454,6 +460,7 @@ export function hunkSnippet(text: string): string {
  */
 function revealHunk(tg: EditTarget, h: EditHunk) {
   go(routeOfTarget(tg))
+  if (isInfo(h.current)) return // 정보는 본문에 자리가 없다: 노트만 연다
   const snippet = hunkSnippet(h.current || h.base)
   const want = h.section?.split(' › ').pop()?.trim()
   let tries = 0
