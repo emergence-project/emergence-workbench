@@ -5,7 +5,8 @@
  * - 보고를 마치고 쉬는 대화는 한 번 저절로 보관한다. 도는 중 · 확인 예약이나 백그라운드 일이 남음 · 답을 기다림 · 오류 · 검산 불가는 보관하지 않는다.
  */
 import type { ChatAsked } from '@rw/core/contract/agentChats'
-import { AlarmChats, pendingAlarm } from './agentAlarm.js'
+import { pendingAlarm } from './agentAlarm.js'
+import { ConfirmChats } from './agentConfirmCard.js'
 import { waitCard, type Session, type Stored } from './agentChatsBase.js'
 
 type Of<K extends ChatAsked['kind']> = Extract<ChatAsked, { kind: K }> & { /** 저절로 보관했다: 사용자가 꺼내면 다시 넣지 않는다 */ filed?: true }
@@ -15,7 +16,7 @@ export type AskedRun = Of<'run-check'> & { commit: string; dir: string; criterio
 export type AskedMeaning = Of<'meaning'> & { seen: { block: string; lean?: string | undefined; runs?: string | undefined } }
 export type Asked = AskedRun | AskedMeaning
 
-export abstract class AskedChats extends AlarmChats {
+export abstract class AskedChats extends ConfirmChats {
   askedOf(id: string): Asked | undefined { return this.chats.get(id)?.asked }
 
   /** 보고를 받았다. finished = 끝난 결과인가 (검산 불가는 사용자가 볼 것이 남아 보관하지 않는다) */
