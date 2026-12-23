@@ -8,7 +8,8 @@ import { Dialog } from './parts/Dialog'
 import { flash } from './flash'
 import { qk } from './queries'
 import { plural, t } from './i18n'
-import { bytes, deletable, whenLong } from './outputsView'
+import { bytes, deletable, dropSecondPress, openOutputTab, pickOutput, whenLong, type Press } from './outputsView'
+import { openRight } from './noteScreen'
 import type { MoreItem } from './parts/MoreMenu'
 import { Icon } from './icons'
 import { Button, IconButton } from './parts/Button'
@@ -62,10 +63,21 @@ export function OutputCheck({ rid, o }: { rid: string; o: OutputRow | undefined 
 /** 이 컴퓨터에서 그 형식에 연결된 앱(VSCode 등)으로 여는 단추. 앱 안에서 고치는 「수정」과 이름을 나눈다 (12/23 피드백) */
 export const openElsewhereLabel = () => t('다른 앱으로 열기', 'Open in another app')
 
-/** 카드 ⋯ 메뉴 (정보 칸의 단추와 같은 일). openTab: 맨 앞에 「탭으로 열기」 (탭 자신의 메뉴에는 없다) */
-export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, openTab?: () => void): MoreItem[] {
-  const items = menuItems(o, a)
-  return openTab ? [{ label: t('탭으로 열기', 'Open in a tab'), ui: '작업물 탭으로 열기', onClick: openTab }, ...items.map((it, i) => (i === 0 ? { ...it, divider: true } : it))] : items
+/**
+ * 카드 누르기 (12/23 피드백 「클릭하면 중앙 화면으로」): 누르면 가운데 탭으로 열고, 정보만 보는 길은 ⋯의 맨 앞에 둔다.
+ * 폰은 거꾸로다: 누르면 정보가 열리고 ⋯에 「탭으로 열기」가 있다. 작업물 화면과 받은편지함이 함께 쓴다
+ */
+export function outputPress(rid: string, id: string, phone: boolean): { press(at?: Press): void; other: MoreItem } {
+  const info = () => { pickOutput(rid, id); openRight('info') }
+  if (phone) return { press: info, other: { label: t('탭으로 열기', 'Open in a tab'), ui: '작업물 탭으로 열기', onClick: () => openOutputTab(rid, id) } }
+  return {
+    press: (at) => { openOutputTab(rid, id); if (at) dropSecondPress(at) },
+    other: { label: t('정보 보기', 'Show info'), ui: '작업물 정보 보기', onClick: info },
+  }
+}
+/** 카드 ⋯ 메뉴 (정보 칸의 단추와 같은 일). 맨 앞은 누르기가 하지 않는 쪽 (outputPress의 other) */
+export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, other: MoreItem): MoreItem[] {
+  return [other, ...menuItems(o, a).map((it, i) => (i === 0 ? { ...it, divider: true } : it))]
 }
 /** 막대 ⋯ (작업물 탭, 명세 122): 노트에 넣기 · 판 바꿔 보기 · 카드와 같은 일 */
 export function outputBarMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, view: { /** 그 형식의 보기 (outputLook.tsx): 맨 위에 둔다 */ top?: MoreItem[]; v?: number; onVersion(v?: number): void; onNote(): void }): MoreItem[] {

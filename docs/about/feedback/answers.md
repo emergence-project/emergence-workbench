@@ -31,6 +31,7 @@ code:
   - 전후 그림을 보며 답하면 진행 · 질문 · 논의 · 재처리(맞으면 승인)을 고르고, 보낸 글 앞에 「후 그림:」이 붙습니다.
   - 결정을 기다리는 답의 시안을 보며 답하면 글칸에 적어 ↑로 「논의」를 보내거나, 아래 「이 시안으로 진행」을 누릅니다. 보낸 글 앞에 시안 이름이 붙습니다.
   - 이 창은 에이전트 대화와 같은 그림 + 대화 부품입니다(12/18). 그림 위 알약 막대의 「댓글」(12/22)을 켜고 그림을 누르면 점, 끌면 영역 옆에 댓글 칸이 열립니다. 「모으기」는 ①②로 글칸 위에 칩으로 붙이고, 보낸 글 끝에 그 위치(그림 대비 % · 픽셀)와 말이 한 줄씩 붙습니다. 「보내기」는 바로 보냅니다: 시안이면 「논의」, 전후 그림이면 「질문」이고, 승인이나 진행으로는 가지 않습니다. 에이전트의 답을 기다리는 동안과 지난 처리의 그림에는 「댓글」이 없습니다.
+  - 자동 처리를 켰으면(12/23) 옆은 그 항목을 맡은 에이전트 대화 그대로이고, 그림의 댓글도 그 대화로 갑니다. 「보고서 n판」과 「이대로 진행」(결과를 알린 답이면 「확인 · 닫기」)은 위 줄 그림 쪽 오른쪽 끝에 있습니다. 시안을 보며 「이대로 진행」을 누르면 그 시안의 이름이 함께 적힙니다. 보던 판보다 새 판이 있으면 그 판을 보기 전에는 누를 수 없습니다. 창을 연 동안 대화가 처음 생기면 보던 그림과 쓰던 글을 지키려고 옆 칸을 바꾸지 않고, 다시 열 때 그 대화를 둡니다.
 - 쓰지 않을 시안은 에이전트에게 빼 달라고 하면 그 항목의 답에서 뺍니다(11/24). 원문 · 사용자의 답 · 코멘트와 전후 그림은 그대로입니다.
 - 승인 · 진행 · 재처리는 뜻이 다릅니다(11/9 · 11/10). 재처리는 기록에 반려로 남습니다.
   - 승인은 지금 결과로 끝내는 것이라 결과를 알린 답(수정 완료 · 답변 · 거절 · 나중에)에만 있고, 에이전트가 더 할 일은 없습니다.
@@ -74,6 +75,10 @@ code:
 - **처리 글의 주소를 어디서나 눌러 연다.** (2026-11-30)
   - 까닭: 고친 이력과 크게 본 창 옆 대화에서는 눌리지 않았다.
   - 출처: #882
+- **크게 본 창의 위 줄을 그림 쪽과 대화 쪽으로 나누고 경계선을 둔다. 판단 단추는 그림 쪽에 둔다.** (2026-12-23)
+  - 까닭: 판단하는 것은 그림이고, 두 칸의 경계가 보이지 않았다.
+  - 다시 볼 때: 크게 본 창의 위 줄에 단추가 더 들어올 때.
+  - 출처: 사용자 결정(12/23 「버튼의 위치가 대화쪽보다는 시안쪽이 낫지 않아?」)
 
 <!-- en -->
 - Feedback is handled by the kind the user picked when they left it (fix, question, suggestion). Agents do not change the kind.
@@ -84,6 +89,7 @@ code:
   - When the user answers while viewing before/after pictures, they pick Proceed, Ask, Discuss or Revise (Approve when it fits), and "After picture:" goes in front of what they send.
   - When the user answers while viewing a mockup on an answer that waits for their call, they type in the box and send "Discuss" with ↑, or press "Go ahead with this mockup" below. The mockup's name goes in front of what they send.
   - This view is the same picture + conversation part as agent conversations (12/18). Turn on "Ask" in the pill bar above the picture (12/22), then click the picture for a point or drag for an area, and an input opens beside it. "Collect" adds it as a numbered chip above the reply box, and its position (% and pixels of the picture) and words go as a line at the end of the sent text. "Send" sends it right away: as "Discuss" for a mockup and "Ask" for a before/after picture, never as an approval or a go-ahead. There is no "Ask" while the agent's answer is pending or on pictures of past handling.
+  - With auto handling on (12/23), beside the picture is the agent conversation that handles the item, as it is, and comments on the picture go there too. "Report vN" and "Go ahead" ("Confirm · close" on a result answer) are at the right end of the picture side of the top row. "Go ahead" on a mockup also records that mockup's name. When a newer version than the one on screen exists, it cannot be pressed until the user sees that version. When the conversation first opens while the view is open, the side part does not change, so the picture and the text being written stay; the conversation is there the next time the view opens.
 - Mockups the user will not use are taken off that item's answers when they ask the agent (11/24). The original text, the user's answers, comments and the before/after pictures stay.
 - Approve, Proceed and Revise mean different things (11/9, 11/10).
   - Approve closes the item with the current result, so it appears only on answers that report a result (Fixed, Answered, Declined, Later) and leaves the agent nothing more to do.
@@ -127,3 +133,7 @@ code:
 - **Addresses in handling text open when clicked, everywhere.** (2026-11-30)
   - Why: they were not clickable in the fix history or beside a large picture.
   - Source: #882
+- **The top row of the large view splits into a picture side and a conversation side with border lines, and the decision button is on the picture side.** (2026-12-23)
+  - Why: what the user decides on is the picture, and the edge between the two parts did not show.
+  - Revisit when: more buttons come into the top row of the large view.
+  - Source: the user's decision (12/23)
