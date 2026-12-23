@@ -20,7 +20,11 @@ code:
   - apps/server/src/routes/rules.ts
   - apps/server/src/mcpRuleDocs.ts
   - apps/server/src/agentRules.ts
-mcp: [rules]
+  - apps/server/src/agentGuideCard.ts
+  - apps/server/src/mcpGuide.ts
+  - apps/server/src/routes/agentGuideCard.ts
+  - apps/web/src/AgentGuideCard.tsx
+mcp: [rules, guide_propose]
 ---
 <!-- ko -->
 - 규칙은 에이전트가 이 저장소에서 읽는 것입니다. 위에서부터 지침 파일, 결정, 앱이 모은 글을 보입니다. 긴 글은 접어 두어 첫 화면에서 무엇이 있는지 봅니다(12/23).
@@ -29,6 +33,8 @@ mcp: [rules]
 - 앱이 모은 글은 `STATUS.md`의 규칙 절(공통 규칙 포함)과 이 프로젝트의 대화가 받는 지침 전체입니다. 읽기만 하고, 누르면 펼칩니다.
 - 지침 파일의 탭에서 연필을 누르면 원문을 고칩니다. 머리말은 보이지 않고 그대로 남습니다. 그 사이 바깥에서 파일이 바뀌었으면 저장하지 않고 알립니다. 저장하지 않은 글은 앱을 새로 고치기 전까지 남습니다.
 - 「잠그기」를 켜면 파일 머리말에 `locked: true`를 적고, 풀기 전에는 앱에서 고치지 않습니다. 고치기와 잠금은 사용자만 합니다. 에이전트의 요청은 거절합니다.
+- 에이전트는 지침을 바꾸자고 「지침 제안」 카드로 청합니다(`guide_propose`). 카드는 바뀔 파일과 바뀐 줄을 보이고, 사용자가 「승인」을 눌러야 파일에 들어갑니다. 「거절」하면 파일은 그대로입니다. 그 사이 파일이 바뀌었으면 넣지 않고 알립니다. 답은 사용자의 다음 말과 함께 에이전트에게 전합니다.
+- 프로젝트 대화는 그 프로젝트의 지침 파일만, 중앙 대화는 공통 규칙만 제안합니다. 잠긴 지침의 카드에는 「잠긴 지침」이 보이고, 승인하면 그 한 번만 들어가고 잠금은 남습니다.
 - 잠금은 아직 셸 명령과 앱 밖 에이전트의 쓰기를 미리 막지 못합니다. 바뀐 것은 `agent:check`가 알립니다.
 - 공통 규칙은 설정 › 에이전트 › 공통 규칙에서 고칩니다. 지침 파일 목록의 「공통 규칙」 줄이 그리로 갑니다.
 - 지식 라이브러리(에이전트가 쓰는 이름 `_library`)는 프로젝트가 아닙니다. 그래도 지식 화면의 대화가 규칙 · 현황을 물으면(`rules` · `project_status`), 라이브러리 폴더의 `AGENTS.md` · `CLAUDE.md`와 짧은 현황(무엇인지 · 쓸 도구 · 답할 질문과 지시)으로 답합니다(12/2).
@@ -45,7 +51,7 @@ mcp: [rules]
 ### 중단 조건
 - 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
-- 지침 파일을 고치고 잠그는 것은 사용자만 합니다.
+- 지침 파일을 고치고 잠그는 것과 지침 제안을 승인하는 것은 사용자만 합니다.
 - 바깥에서 바뀐 지침 파일을 덮어쓰지 않습니다.
 - 에이전트가 읽는 규칙과 같은 글을 보입니다.
 ### 결정
@@ -61,6 +67,10 @@ mcp: [rules]
   - 까닭: 지침이 긴 프로젝트에서 쪽이 화면 열 개 길이라, 파일 목록과 결정이 보이지 않았다. 왼쪽 「규칙」 아래에 파일마다 한 줄을 두는 안과 견주어 사용자가 골랐다.
   - 다시 볼 때: 사용자가 `AGENTS.md`를 보려고 매번 한 번 더 누르는 것이 불편할 때.
   - 출처: 피드백 12/13 19:34, 명세 126
+- **에이전트의 지침 변경은 대화의 「지침 제안」 카드로 받고, 카드는 바뀐 줄을 처음부터 보인다.** (2026-12-23)
+  - 까닭: 사용자가 바뀔 글을 읽고 승인해야 지침이 모르는 사이에 바뀌지 않는다. 바뀐 줄을 버튼 뒤에 접는 안과 견주어 사용자가 골랐다.
+  - 다시 볼 때: 바뀐 줄이 길어 카드가 대화를 자주 가릴 때.
+  - 출처: 피드백 12/13 19:34, 명세 126
 
 <!-- en -->
 - Rules is what agents read in this repository. From the top it shows guidance files, decisions, and text gathered by the app. Long text is folded, so the first screen shows what there is (12/23).
@@ -69,6 +79,8 @@ mcp: [rules]
 - Text gathered by the app is the rule sections of `STATUS.md` (including the common rules) and the full guidance this project's conversations receive. It is read only and unfolds on click.
 - The pencil in a guidance file's tab edits the source. The front matter is not shown and stays as it is. If the file changed elsewhere in the meantime, the app does not save and says so. Unsaved text stays until the app is reloaded.
 - "Lock" writes `locked: true` in the front matter, and the app does not edit the file until it is unlocked. Only the user edits and locks. Requests from agents are refused.
+- An agent asks to change guidance with a "Guidance proposal" card (`guide_propose`). The card shows the file and the changed lines, and the text goes into the file only when the user presses "Approve". "Decline" leaves the file as it is. If the file changed in the meantime, the app does not write and says so. The answer reaches the agent with the user's next message.
+- A project's conversation proposes only that project's guidance files, and Central proposes only the common rules. The card of a locked file says "Locked guidance"; approval writes that one time only, and the lock stays.
 - The lock does not yet stop writes by shell commands or by agents outside the app beforehand. `agent:check` reports such changes.
 - The common rules are edited in Settings › Agents › Common rules. The "Common rules" row in the guidance file list goes there.
 - The knowledge library (agents call it `_library`) is not a project. But when a conversation on the knowledge screen asks for rules or status (`rules` · `project_status`), the app answers with the library folder's `AGENTS.md` · `CLAUDE.md` and a short status (what it is, which tools to use, questions and instructions to answer) (12/2).
@@ -85,7 +97,7 @@ mcp: [rules]
 ### Stop when
 - Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
-- Only the user edits and locks guidance files.
+- Only the user edits and locks guidance files and approves guidance proposals.
 - A guidance file changed elsewhere is not overwritten.
 - It shows the same text of the rules that agents read.
 ### Decisions
@@ -100,4 +112,8 @@ mcp: [rules]
 - **The Rules page starts with the list of guidance files and folds long text. The left list keeps one "Rules" row. Before, the full `AGENTS.md` came first.** (2026-12-23)
   - Why: in a project with long guidance the page was ten screens long, and the file list and decisions were out of sight. The user chose this over one row per file under "Rules" in the left list.
   - Revisit when: the extra click to read `AGENTS.md` gets in the user's way.
+  - Source: feedback 12/13 19:34, spec 126
+- **An agent's guidance change comes as a "Guidance proposal" card in the conversation, and the card shows the changed lines from the start.** (2026-12-23)
+  - Why: guidance does not change unnoticed when the user reads the new text before approving. The user chose this over folding the changed lines behind a button.
+  - Revisit when: long changes often make the card cover the conversation.
   - Source: feedback 12/13 19:34, spec 126

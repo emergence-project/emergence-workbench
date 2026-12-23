@@ -42,10 +42,10 @@ function assertSame(raw: string, baseHash: string): void {
   if (hashOf(raw) !== baseHash) throw new ConflictError(t('다른 곳에서 파일이 바뀌어 저장하지 않았음. 다시 읽어 주세요', 'Not saved: the file was changed elsewhere. Read it again'), hashOf(raw))
 }
 
-/** 본문만 고친다. 잠긴 파일은 423, 그 사이 바뀌었으면 409. 파일의 줄바꿈(CRLF)은 지킨다 */
-export function writeGuide(wb: Workbench, file: string, body: string, baseHash: string): GuideDoc {
+/** 본문만 고친다. 잠긴 파일은 423, 그 사이 바뀌었으면 409. 파일의 줄바꿈(CRLF)은 지킨다. approved = 사용자가 지침 제안 카드에서 승인함: 잠긴 파일에도 이번 한 번 넣고, 잠금은 머리말에 그대로 남는다 */
+export function writeGuide(wb: Workbench, file: string, body: string, baseHash: string, approved = false): GuideDoc {
   const { row, abs, raw } = find(wb, file)
-  if (row.locked) throw new WorkbenchError(423, t('잠긴 지침은 고치지 않음. 잠금을 먼저 풀어 주세요', 'Locked guidance is not changed. Unlock it first'))
+  if (row.locked && !approved) throw new WorkbenchError(423, t('잠긴 지침은 고치지 않음. 잠금을 먼저 풀어 주세요', 'Locked guidance is not changed. Unlock it first'))
   assertSame(raw, baseHash)
   if (!body.trim()) throw new WorkbenchError(400, t('빈 지침은 저장하지 않습니다', 'Empty guidance is not saved'))
   const { body: old } = splitFrontmatter(raw)
