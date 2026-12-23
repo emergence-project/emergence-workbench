@@ -91,15 +91,17 @@ export function boardKid(c: Stored, o: { central: boolean; loose?: boolean; feed
 
 const keysOf = (c: Stored) => [...(c.feedback ? [c.feedback] : []), ...(c.bundle ?? [])]
 /**
- * 같은 피드백을 두 대화가 맡았으면 먼저 보일 것: 답을 기다리는 것 → 일하는 중이거나 멈춘 것 → 쉬는 것 → 보관 · 합쳐진 것.
+ * 같은 피드백을 두 대화가 맡았으면 먼저 보일 것: 답을 기다리는 것 → 일하는 것 → 그 밖 → 보관 · 합쳐진 것.
  * A resting conversation must not hide the one that works on the feedback only because a CI or merge notice touched it later
  */
-const weight = (c: Stored) => (c.archived || c.merged ? 0 : rowOf(c).wait ? 3 : LIVE.has(c.state) || c.state === 'error' || c.state === 'stopped' ? 2 : 1)
+const weight = (c: Stored) => (c.archived || c.merged ? 0 : rowOf(c).wait ? 3 : LIVE.has(c.state) ? 2 : 1)
+/** 오류 · 멈춤은 무게가 아니라 순서다: 무게에 넣으면 실패한 옛 대화가, 다시 맡아 PR을 올리고 쉬는 하위 대화를 가린다 */
+const halted = (c: Stored) => Number(c.state === 'error' || c.state === 'stopped')
 
-/** 한 피드백에 한 줄 (명세 127 C1). 맡은 피드백이 모두 앞의 줄에 있으면 뺀다. 무게가 같으면 맡긴 대화(parent)가 앱이 연 대화보다 앞이다 */
+/** 한 피드백에 한 줄 (명세 127 C1). 맡은 피드백이 모두 앞의 줄에 있으면 뺀다. 무게가 같으면 맡긴 대화(parent) → 오류 · 멈춤 → 늦게 움직인 대화 차례다 */
 export function onePerFeedback(chats: Stored[]): Stored[] {
   const seen = new Set<string>()
-  return [...chats].sort((a, b) => weight(b) - weight(a) || Number(!!b.parent) - Number(!!a.parent) || b.updated.localeCompare(a.updated)).filter((c) => {
+  return [...chats].sort((a, b) => weight(b) - weight(a) || Number(!!b.parent) - Number(!!a.parent) || halted(b) - halted(a) || b.updated.localeCompare(a.updated)).filter((c) => {
     const keys = keysOf(c)
     if (keys.length && keys.every((k) => seen.has(k))) return false
     for (const k of keys) seen.add(k)

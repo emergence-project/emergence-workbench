@@ -45,6 +45,14 @@ describe('중앙이 관리하는 대화', () => {
     }
     // 둘 다 쉬면 중앙이 맡긴 대화가 앞이다
     expect(ids(boardOf(central, [central, chat('kid', { parent: 'central', feedback: 'f1' }), chat('old-idle', { feedback: 'f1', updated: later })], none))).toEqual(['kid'])
+    // 다시 맡아 PR을 올리고 쉬는 하위 대화(검사 대기)는 오류 · 멈춤으로 남은 옛 대화에 가려지지 않는다
+    for (const state of ['error', 'stopped'] as const) {
+      const kid = chat('kid', { parent: 'central', feedback: 'f1', pr: { number: 12, url: 'https://example.test/pr/12' }, ci: 'pending', updated: '2026-12-23T05:00:00.000Z' })
+      const b = boardOf(central, [central, kid, chat('old', { feedback: 'f1', state, updated: '2026-12-22T01:00:00.000Z' })], none)
+      expect(b.kids.map((k) => [k.id, k.state]), state).toEqual([['kid', 'idle']])
+    }
+    // 맡긴 대화가 없으면 오류 · 멈춤으로 남은 대화가 더 늦게 움직인 쉬는 대화보다 앞이다
+    expect(ids(boardOf(central, [central, chat('fb-error', { feedback: 'f1', state: 'error' }), chat('fb-idle', { feedback: 'f1', updated: later })], none))).toEqual(['fb-error'])
     // 답을 기다리는 카드는 여전히 맨 앞이다
     const asking = chat('old-asking', { feedback: 'f1', wait: 'mockup', items: [ask({ mockup: { files: ['a'], options: [] } })] } as Partial<Stored>)
     expect(ids(boardOf(central, [central, chat('kid', { parent: 'central', feedback: 'f1', state: 'running' }), asking], none))).toEqual(['old-asking'])
