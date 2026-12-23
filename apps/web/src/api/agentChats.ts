@@ -72,6 +72,8 @@ export const agentChatsApi = {
   projectCard: (id: string, card: string, answer: 'made' | 'drop', rid?: string, edit?: ProjectCardText) => req(`${base}/${enc(id)}/project-card`, send('POST', { card, answer, ...(rid && { rid }), ...(edit && { edit }) })).then(one),
   /** 프로젝트로 보내기 카드에 답한다 (12/15). edit = 받을 곳 · 글을 고쳐 보냄 */
   sendCard: (id: string, card: string, answer: 'send' | 'drop', edit?: { rid: string; text: string }, to?: string) => req(`${base}/${enc(id)}/send-card`, send('POST', { card, answer, ...(edit && { edit }), ...(to && { to }) })).then(one),
+  /** 대화끼리 차례를 다 쓴 카드에 답한다 (명세 111) */
+  turnsCard: (id: string, card: string, answer: 'more' | 'stop') => req(`${base}/${enc(id)}/turns`, send('POST', { card, answer })).then(one),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
   unqueue: (id: string, index: number) => req(`${base}/${enc(id)}/unqueue`, send('POST', { index })).then((r) => json<Unqueued>(r)),
   /** 되돌리기: 내 지시(point) 하나와 그 뒤를 지운다. 지운 지시의 글이 돌아온다 */
@@ -91,7 +93,6 @@ export const agentChatsApi = {
   freshMainDraft: (id: string) => req(`${base}/${enc(id)}/main-fresh`).then((r) => json<CentralFreshDraft>(r)),
   freshMain: (id: string, text: string) => req(`${base}/${enc(id)}/main-fresh`, send('POST', { text })).then(one),
   /** 프로젝트의 주 대화로 정하거나 푼다 */
-  setMain: (id: string, main: boolean) => req(`${base}/${enc(id)}/main`, send('POST', { main })).then(one),
   archive: (id: string, archived: boolean) => req(`${base}/${enc(id)}/archive`, send('POST', { archived })).then(one),
   stop: (id: string) => req(`${base}/${enc(id)}/stop`, send('POST', {})).then(one),
   /** 백그라운드 일 하나만 멈추기 (작업 현황 「백그라운드」 줄의 ×) */

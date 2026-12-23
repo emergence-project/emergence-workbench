@@ -19,16 +19,19 @@ import { kindLabel, stateLabel } from './recordLabels'
 import { recordWrites, useRecordActions, type RecordWrites } from './useRecordActions'
 export { type CommentTarget, paperTarget, topicTarget, taskTarget, manuscriptTarget, noteTarget, targetOfTab, libraryPaperTarget, backend, keyOf, patch, load, commentsChanged, bumpPending, revealComment, useSlot, usePendingTick, OPEN_CONTEXT, asking, askErrors, askKey, useAskTick, askClaude } from './commentStore'
 import { type CommentTarget, backend, keyOf, patch, load, useSlot, openRecordsSidebar } from './commentStore'
-import { Button } from './parts/Button'
+import { PillButton } from './parts/PillBar'
+import { CommentBox, useViewComments, type CommentTo } from './ViewComments'
+import type { CommentFile as AskFile } from './viewSpots'
 
 /** 코멘트를 달 수 있는 PDF. PdfTab·원고 PDF·자료 보기가 PdfView 대신 쓴다 */
-export function CommentablePdf({ rid, target, url, highlight, onPick, remember, sideToc }: {
-  rid: string; target: CommentTarget; url: string | null; highlight: PdfBox[]; onPick(page: number, x: number, y: number, text: string): void; remember?: string; sideToc?: string
+export function CommentablePdf({ rid, target, url, file, to, highlight, onPick, remember, sideToc }: {
+  rid: string; target: CommentTarget; url: string | null; /** 댓글(에이전트에게 하는 말)이 가리킬 파일과 받는 곳. 기록에는 남지 않는다 */ file: AskFile; to: CommentTo; highlight: PdfBox[]; onPick(page: number, x: number, y: number, text: string): void; remember?: string; sideToc?: string
 }) {
   const key = keyOf(rid, target.target)
   const slot = useSlot(rid, target.target)
   const owner = useRef<HTMLDivElement>(null)
   const comments = slot.file?.comments ?? []
+  const ask = useViewComments({ keep: `pdf:${rid}/${target.target}`, file, to })
   const byId = new Map(comments.map((c) => [c.id, c]))
   const color = useHighlightColor()
   const marks: PdfMark[] = comments.filter((c) => c.page).map((c) => ({
@@ -51,18 +54,18 @@ export function CommentablePdf({ rid, target, url, highlight, onPick, remember, 
   }))
   // 이 PDF 기록 중 내 차례 수: 오른쪽 레일 기록 버튼의 주황 배지 (11/30 시안 코멘트 안 A, 머리줄의 「전체 · 답 기다림」 단추를 뺌)
   useRecordsTurnOwner(comments.filter(isUserTurnRecord).length)
-  return (
-    <PdfView rootRef={owner} url={url} highlight={highlight} onPick={onPick} marks={marks} reveal={reveal} remember={remember} sideToc={sideToc}
+  return <>
+    <PdfView rootRef={owner} ask={ask} url={url} highlight={highlight} onPick={onPick} marks={marks} reveal={reveal} remember={remember} sideToc={sideToc}
       onMark={(id) => { patch(key, { active: id }); openRecordsSidebar() }}
       paints={paint.paints} paintMenu={paint.menu}
       onSelectionDefault={(sel, clear) => { void paint.add(sel, color); clear() }}
       tools={({ page, sel, clearSel }) => <>
-        <Button ghost className="labeled" data-ui="형광펜 단추" disabled={!sel || paint.busy} title={sel ? t('고른 글을 처음 색으로 하이라이트합니다', 'Highlight the selected text in the first color') : t('글을 끌어 고른 뒤 누르면 하이라이트합니다 (고르면 뜨는 메뉴에서 색을 고릅니다)', 'Select text, then click to highlight it (pick a color in the menu that appears)')}
+        <PillButton ui="형광펜 단추" disabled={!sel || paint.busy} tip={sel ? t('고른 글을 처음 색으로 하이라이트합니다', 'Highlight the selected text in the first color') : t('글을 끌어 고른 뒤 누르면 하이라이트합니다 (고르면 뜨는 메뉴에서 색을 고릅니다)', 'Select text, then click to highlight it (pick a color in the menu that appears)')}
           onClick={() => { if (sel) { void paint.add(sel, color); clearSel() } }}>
           <span className="ico">{Icon.highlight}</span><span className="pdf-dot" style={{ background: `linear-gradient(var(--paint-${color}), var(--paint-${color})), var(--paper)` }} /> <span className="pdf-tool-label">{t('하이라이트', 'Highlight')}</span>
-        </Button>
-        <Button ghost className="labeled" data-ui="코멘트 단추" title={sel ? t('고른 글에 코멘트', 'Comment on the selected text') : library ? t('논문 전체에 코멘트 — 글을 끌어 고르면 그 부분에', 'Comment on the whole paper. Select text to comment on that part') : t(`${page}쪽에 코멘트 — 글을 끌어 고르면 그 부분에`, `Comment on page ${page}. Select text to comment on that part`)}
-          onClick={() => { open(page, sel); clearSel() }}><span className="ico">{Icon.comment}</span> <span className="pdf-tool-label">{t('코멘트', 'Comment')}</span></Button>
+        </PillButton>
+        <PillButton ui="코멘트 단추" tip={sel ? t('고른 글에 코멘트', 'Comment on the selected text') : library ? t('논문 전체에 코멘트 — 글을 끌어 고르면 그 부분에', 'Comment on the whole paper. Select text to comment on that part') : t(`${page}쪽에 코멘트 — 글을 끌어 고르면 그 부분에`, `Comment on page ${page}. Select text to comment on that part`)}
+          onClick={() => { open(page, sel); clearSel() }}><span className="ico">{Icon.comment}</span> <span className="pdf-tool-label">{t('코멘트', 'Comment')}</span></PillButton>
       </>}
       selectionMenu={(sel, clear) => <>
         <PaintDots color={color} disabled={paint.busy} onChange={(c) => { void paint.add(sel, c); clear() }} />
@@ -70,7 +73,8 @@ export function CommentablePdf({ rid, target, url, highlight, onPick, remember, 
         <button onClick={() => { open(sel.page, sel); clear() }}><span className="ico">{Icon.comment}</span> {t('코멘트', 'Comment')}</button>
         <button data-ui="고른 글 질문" title={t('고른 글에 대해 에이전트에게 묻습니다 (메모도 함께 쓸 수 있습니다)', 'Ask the agent about the selected text (you can add a note too)')} onClick={() => { open(sel.page, sel, true); clear() }}>? {t('질문', 'Question')}</button>
       </>} />
-  )
+    <CommentBox c={ask} />
+  </>
 }
 
 // ---------- PDF 하이라이트 (노트 결과 · 논문) ----------

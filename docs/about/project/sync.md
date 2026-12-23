@@ -17,6 +17,7 @@ code:
   - apps/web/src/ProjectInfoPage.tsx
   - apps/web/src/SyncSettings.tsx
   - apps/server/src/gitsync.ts
+  - apps/server/src/pathOccupant.ts
   - apps/server/src/gitSyncState.ts
   - apps/server/src/syncTiming.ts
   - apps/server/src/routes/sync.ts
@@ -29,7 +30,7 @@ code:
   - 받기는 빨리 감기만 합니다. 커밋 안 한 변경이 새 커밋과 같은 파일을 고쳤으면 받지 않습니다.
   - 양쪽에 새 커밋이 다 있으면 동기화하기 대신 「합치기」를 합니다(11/5). 두 쪽이 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨(rebase) 올립니다. 같은 파일을 고쳤거나 커밋 안 한 변경이 GitHub가 고친 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알립니다.
   - 합치기 전 상태는 `refs/workbench/before-merge`에 남아 터미널에서 되돌릴 수 있습니다.
-  - 커밋 안 한 변경은 커밋하지 않고 그대로 둡니다.
+  - 커밋 안 한 변경은 커밋하지 않고 그대로 둡니다. 합치는 동안에도 치우지 않아, 그 사이에 쓴 글도 남습니다. 합치기가 그런 글을 덮게 되면 아무것도 바꾸지 않고 까닭을 알립니다.
 - 홈의 돌아가는 화살표는 받기만 합니다. 앱도 같은 조건으로 자동으로 받습니다. 간격은 처음 10분이고, 설정 › 동기화의 「연구 저장소 · 라이브러리 받기」에서 바꾸거나 수동으로 끕니다. 자동으로 받는 것은 진행 중인 프로젝트뿐이고, 멈춤 · 완료인 프로젝트는 버튼으로만 받습니다.
 - 프로젝트의 저장소 쪽은 폴더 · 브랜치 · GitHub와 같은지 · 커밋 안 한 변경 수와, 원격 주소 · 마지막 커밋 · 새 파일 수를 보입니다. GitHub와 다르면 레일의 저장소로 가는 길을 보입니다.
 - 폴더가 main이 아닌 브랜치(에이전트의 claude/… 등)에 있으면 「main 브랜치로 돌리기」가 있습니다. 커밋 안 한 변경이 없고 그 브랜치의 커밋이 모두 GitHub에 있을 때만 돌리고, 아니면 까닭을 적습니다.
@@ -73,7 +74,7 @@ code:
   - Pulling only fast-forwards. It does not pull when uncommitted changes touch the same files as the new commits.
   - When both sides have new commits, "Merge" takes the place of Sync (11/5). If the two sides changed different files, it moves this computer's commits after the GitHub commits (rebase) and pushes. If they changed the same files, or uncommitted changes touch files GitHub changed, nothing changes and those files are listed.
   - The state before merging stays in `refs/workbench/before-merge`, so a terminal can undo it.
-  - Uncommitted changes are never committed; they stay as they are.
+  - Uncommitted changes are never committed; they stay as they are. Merging does not move them aside either, so text written meanwhile is kept. If merging would overwrite such text, nothing changes and the reason is shown.
 - The circular arrow on Home only pulls. The app also pulls on its own under the same conditions. The interval starts at 10 minutes; change it or set it to manual under "Pull research repositories and the library" in Settings › Sync. Only active projects pull on their own; paused or finished projects pull only with the button.
 - A project's Repository page shows the folder, the branch, whether it matches GitHub and the count of uncommitted changes, plus the remote address, the last commit and the new-file count. When it differs from GitHub, it shows the way to Repositories on the rail.
 - When the folder is on a branch other than main (an agent's claude/… branch, say), "Switch to main" is there. It switches only when there are no uncommitted changes and every commit on that branch is on GitHub; otherwise it says why.

@@ -19,7 +19,7 @@ import { LibraryReadIndex } from './libraryReadIndex.js'
 import { migrateLibraryPaperNotes } from './papers.js'
 import { conceptIndexOpener } from './conceptIndex.js'
 import type { RouteContext } from './routes/context.js'
-import { checkReplies } from './contract.js'
+import { checkReplies, replies } from './contract.js'
 import { registerApiIndex } from './routes/apiIndex.js'
 import { registerResearches } from './routes/researches.js'
 import { registerSettings } from './routes/settings.js'
@@ -79,6 +79,7 @@ import { registerOutputs } from './routes/outputs.js'
 import { registerTasks } from './routes/tasks.js'
 import { registerChanges } from './routes/changes.js'
 import { registerAgentEdits } from './routes/agentEdits.js'
+import { registerClaimNotes } from './routes/claimNotes.js'
 import { registerAgentFileCommits } from './routes/agentFileCommits.js'
 import { registerAgentMockups } from './routes/agentMockups.js'
 import { registerAgentChats } from './routes/agentChats.js'
@@ -88,14 +89,15 @@ import type { AgentRunner } from './agentChats.js'
 import { appWorktrees, otherApps, type AppWork } from './appWorktree.js'
 import { otherAppsIn } from './otherAppsConfig.js'
 import { registerCommonRules } from './routes/commonRules.js'
-import { allowedRequest, extraHosts, fileResponseHeaders } from './hostGuard.js'
+import { allowedRequest, extraHosts, fileResponseHeaders, oddPath } from './hostGuard.js'
 import { phoneRequestOk, samplePhone, tailscalePhone, type Phone } from './phone.js'
 import { registerPhone } from './routes/phone.js'
 import { registerMultiDevice } from './routes/multiDevice.js'
 import { Google } from './google.js'
 import { CalendarFeeds } from './calendarFeeds.js'
 import type { RepoIO } from './githubRepos.js'
-import { registerKeyGate } from './appKey.js'
+import { AppPageKey, AppTicket } from '@rw/core/contract/phone'
+import { PAGE_PATH, registerKeyGate, TICKET_PATH, type KeyMode } from './appKey.js'
 import { machineName } from './backup.js'
 import { deviceKeyOk } from './deviceServer.js'
 import { EventSockets, fromOtherServer } from './eventSockets.js'
@@ -192,6 +194,8 @@ export interface AppOptions {
   port?: number
   /** 설치 파일로 깐 앱의 서버 열쇠 (appKey.ts). 있으면 열쇠를 가진 요청만 받는다 */
   key?: string
+  /** 열쇠를 요구하는가, 오래 두는가 (기본: 설치판처럼 요구하고, 켤 때마다 바뀐다) */
+  keyMode?: KeyMode
   /** 앱 안의 GitHub 로그인 (기본: 이 OS의 보안 저장소와 진짜 GitHub. 예제 모드는 가짜 GitHub, 테스트에서 바꿈) */
   account?: GithubAccount
 }
@@ -241,9 +245,15 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   setDefaultLang(() => registry.ui?.language)
   setCoreLang(currentLang)
   app.addHook('onRequest', (req, _reply, done) => withLang(asLang(req.headers['x-rw-lang']), done))
+  // 주소를 글자로 보는 모든 문보다 먼저: 라우터가 다르게 읽을 주소는 받지 않는다 (hostGuard.ts)
+  app.addHook('onRequest', async (req, reply) => { if (oddPath(req.url)) return reply.status(400).send({ error: t('주소의 글자를 읽을 수 없습니다', 'Unreadable address') }) })
   // 설치 파일로 깐 앱: 창이 넘긴 열쇠가 없는 요청은 받지 않는다 (appKey.ts). 창은 /__open으로 한 번 들어와 쿠키를 받는다
   setAppPort(opts.port)
-  if (opts.key) registerKeyGate(app, opts.key, opts.port ?? 0, (h) => deviceKeyOk(h, [opts.backup?.dir, opts.personalDir], machineName()))
+  if (opts.key) registerKeyGate(app, opts.key, opts.port ?? 0, (h) => deviceKeyOk(h, [opts.backup?.dir, opts.personalDir], machineName()), opts.keyMode)
+  else {
+    app.post(PAGE_PATH, replies(AppPageKey), async () => ({}))
+    app.post(TICKET_PATH, replies(AppTicket), async () => ({}))
+  }
   // 다른 컴퓨터가 보낸 고치는 요청: 계약 번호가 다르면 읽기만 (sharedContract.ts, 11/29 결정 14)
   registerContractGuard(app)
 
@@ -267,7 +277,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
 
   // 연구 저장소에서 온 파일(SVG·HTML)을 앱 주소에서 열어도 스크립트가 돌지 않게 한다 (hostGuard.ts의 fileResponseHeaders)
   app.addHook('onSend', async (req, reply, payload) => {
-    if (req.url.startsWith('/api/')) for (const [k, v] of Object.entries(fileResponseHeaders(reply.getHeader('content-type')))) reply.header(k, v)
+    if (req.url.startsWith('/api/')) for (const [k, v] of Object.entries(fileResponseHeaders(reply.getHeader('content-type'), reply.getHeader('content-security-policy')))) reply.header(k, v)
     return payload
   })
 
@@ -513,6 +523,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerTasks(app, ctx)
   registerChanges(app, ctx)
   registerAgentEdits(app, ctx)
+  registerClaimNotes(app, ctx)
   registerAgentMockups(app, path.join(opts.configDir, 'agent-worktrees'))
   // 앱 고치기 · 피드백 맡기기는 관리자 앱(피드백을 직접 받는 앱)에서만: 바깥 앱(중계로 보내거나 개인 저장소가 없는 앱)은 앱 저장소가 있어도 끈다 (11/13, 12/12)
   // 다른 앱 (11/20): 이 컴퓨터의 설정(other-apps.yaml, 12/8)에 적은 앱도 앱 고치기 대화로 고친다 (appWorktree.ts otherApps). 켤 때 한 번 본다

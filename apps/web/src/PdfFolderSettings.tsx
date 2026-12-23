@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { papersApi, type PaperFolder } from './api'
 import { Icon } from './icons'
-import { PAPERS_CHANGED } from './PapersPage'
+import { PAPERS_CHANGED } from './PaperInfo'
 import { t, HERE } from './i18n'
 import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'

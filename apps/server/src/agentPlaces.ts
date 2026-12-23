@@ -8,8 +8,11 @@
  * noGit: git 내부(.git 아래)는 작업 폴더로 치지 않는다 (훅 · 설정은 git이 실행한다). .git 에 맞을 수 있는 무늬도 그렇게 본다
  */
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { foldPath } from '@rw/core'
 import { isInside } from './fsutil.js'
+import { t } from './i18n.js'
 
 /**
  * 절대 경로 글(.. 를 풀기 전)이 실제로 가리키는 자리: 마디마다 링크를 따라가고 .. 는 지금 실제 자리에서 올라간다.
@@ -108,3 +111,65 @@ export function placer(roots: string[], o: { noGit?: boolean } = {}): (abs: stri
     return v
   }
 }
+
+/** 있는 마디까지는 디스크에 적힌 이름(대소문자)으로, 없는 마디부터는 글자 그대로 */
+function onDisk(place: string): string {
+  const rest: string[] = []
+  for (let at = place; ; at = path.dirname(at)) {
+    try { return path.join(fs.realpathSync.native(at), ...rest) } catch { if (path.dirname(at) === at) return place }
+    rest.unshift(path.basename(at))
+  }
+}
+
+/** 이름 하나가 .git 으로 열릴 수 있는지: 대소문자 · 호환 글자 · 보이지 않는 글자(HFS+ 는 없는 것으로 친다)를 가리지 않는다. 무늬는 글자다 (쓰기 도구는 펼치지 않는다) */
+const isGitName = (seg: string) => foldPath(seg.replace(/\p{Default_Ignorable_Code_Point}/gu, '')) === '.git'
+
+/** 파일 쓰기 도구가 쓸 자리 (저장소 기준, / 로 나눔). file = 실제 파일, all = 적힌 글자와 실제 자리를 모두 (잡은 파일 · 보호 경로는 all 로 견준다) */
+export interface WritePlace { file: string; all: string[] }
+
+/**
+ * 파일 쓰기 도구의 경로 칸(paths)이 실제로 가리키는 자리. 저장소 밖이거나 git 내부거나 어디인지 모르면 null (막는다).
+ * 글자(path.resolve)만 보면 .GIT/hooks/x · 링크 · 하위 저장소의 .git 이 지나갔다 (할 일 103). 도구마다 경로를 읽는 법이 달라 셋을 다 본다:
+ * 글자로 푼 자리, 그 자리에서 링크를 따라간 곳, .. 를 풀기 전 글에서 링크를 따라간 곳. 앞뒤 빈칸을 떼는 것과 ~ 를 홈으로 푸는 것도 함께 본다.
+ * 명령 판정의 noGit 을 쓰지 않는 까닭: 그것은 이름을 셸 무늬로 읽고 .git 이 이미 있을 때만 막는다. 여기서는 (.)photo 가 보통 이름이고 새로 만드는 sub/.git 도 막는다.
+ * 판정한 뒤 쓰기 전에 바뀐 링크, 이미 있는 하드 링크는 보지 못한다
+ */
+export function writePlace(repo: string, paths: string[]): WritePlace | null {
+  const given = [...new Set(paths.filter(Boolean))]
+  const root = path.resolve(repo)
+  const realRoot = realPlace(root)
+  if (!given.length || !realRoot) return null
+  const diskRoot = onDisk(realRoot)
+  const relOf = (base: string, at: string) => (at !== base && isInside(base, at) ? path.relative(base, at).split(path.sep).join('/') : null)
+  const found: WritePlace[] = []
+  for (const p of given) {
+    const typed = relOf(root, path.resolve(root, p))
+    if (!typed) return null
+    let file = ''
+    const all = [typed]
+    for (const x of new Set([p, p.trim()].map((s) => s.replace(/^~(?=\/|$)/, os.homedir())))) {
+      const abs = path.resolve(root, x)
+      const raw = path.isAbsolute(x) ? x : `${root}/${x}`
+      const [lexical, followed, asOpened] = [relOf(root, abs), realPlace(abs), realPlace(raw)]
+      if (!lexical || !followed || !asOpened) return null
+      const real = relOf(diskRoot, onDisk(followed))
+      const opened = relOf(diskRoot, onDisk(asOpened))
+      if (!real || !opened) return null
+      // 디스크의 이름이 풀어 쓴 한글(NFD)이어도 적힌 글자와 같은 이름이면 적힌 대로 잡는다 (git diff 가 주는 이름과 같게)
+      const same = real.normalize('NFC') === lexical.normalize('NFC') ? lexical : real
+      file ||= same
+      all.push(lexical, same, opened)
+    }
+    if (all.some((r) => r.split('/').some(isGitName))) return null
+    found.push({ file, all })
+  }
+  // 경로 칸이 서로 다른 곳을 가리키면 도구가 어느 칸에 쓸지 모른다
+  const [first] = found
+  if (!first || found.some((f) => f.file !== first.file)) return null
+  return { file: first.file, all: [...new Set([first.file, ...found.flatMap((f) => f.all)])] }
+}
+
+/** 폴더 밖 읽기 카드의 까닭. 앱 고치기 대화는 등록한 프로젝트도 묻고 읽는다: 막은 까닭은 작업 폴더 밖이라서다 (명세 125) */
+export const outsideRead = (app: boolean, abs: string) => app
+  ? t(`이 대화의 작업 폴더 밖 읽기: ${abs}`, `Read outside this conversation's work folder: ${abs}`)
+  : t(`등록한 폴더 밖 읽기: ${abs}`, `Read outside registered folders: ${abs}`)

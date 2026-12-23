@@ -1,4 +1,5 @@
 import { stripFrontMatter } from './front-matter.js'
+import { blockHead, BLOCK_KINDS, blockKindName, stripBlockMeta } from './note-blocks.js'
 
 /**
  * Markdown + KaTeX 노트 본문 → LaTeX 본문 (10/4 결정 "연구노트·보조 노트는 개념노트와 같은 Markdown + KaTeX, PDF는 내보낼 때 프로젝트 서식으로").
@@ -9,6 +10,7 @@ import { stripFrontMatter } from './front-matter.js'
  * - **굵게**, *기울임*, `코드`, [글](주소), ![그림](파일), 목록, 인용문, 표, 코드 블록
  * - [[대상|별칭]] → 별칭(없으면 대상) 글자, [@a; @b] → \cite{a,b}
  * - **Proof.** … ∎ → proof 환경
+ * - 블록 > [!theorem] 제목 → theorem 환경 (note-blocks.ts, 태그 · 참조 · 하이라이트는 뺀다)
  * - 번호와 참조는 LaTeX 그대로: \label{…}(제목 끝·그림 캡션·$$ 안), \ref{…}, \eqref{…}. 줄 하나뿐인 \appendix도 그대로
  * - 그림만 있는 문단 ![캡션](파일) → figure 환경(캡션이 있으면 \caption), "**표.** 캡션" 바로 뒤의 표 → table 환경
  * - 각주 ^[…] → \footnote, 숨긴 메모 <!-- … --> → 뺀다
@@ -19,6 +21,31 @@ const TEXT_ESC: Record<string, string> = {
   '\\': '\\textbackslash{}', '{': '\\{', '}': '\\}', '#': '\\#', '$': '\\$', '%': '\\%', '&': '\\&', '_': '\\_', '~': '\\textasciitilde{}', '^': '\\textasciicircum{}',
 }
 export const escapeLatexText = (s: string) => s.replace(/[\\{}#$%&_~^]/g, (c) => TEXT_ESC[c]!)
+
+/**
+ * 노트 이름 → LaTeX 제목 줄에 넣을 글: 짝이 맞는 $…$는 수식 그대로, 나머지 문자는 글자로 보이게 바꾼다.
+ * 돈($5, $10)이나 중괄호가 어긋난 것처럼 수식이 아니거나 컴파일을 깨는 $…$는 글자로 둔다
+ */
+export function latexTitle(name: string): string {
+  const s = name.replace(/\s+/g, ' ').trim()
+  let out = '', at = 0
+  for (const m of s.matchAll(/\$([^$\s](?:[^$]*[^$\s])?)\$(?!\d)/g)) {
+    if (!safeMath(m[1]!)) continue
+    out += escapeLatexText(s.slice(at, m.index)) + m[0]
+    at = m.index + m[0].length
+  }
+  return out + escapeLatexText(s.slice(at))
+}
+function safeMath(tex: string): boolean {
+  let depth = 0
+  for (let i = 0; i < tex.length; i++) {
+    const c = tex[i]
+    if (c === '\\') { if (++i >= tex.length) return false; continue }
+    if (c === '%' || c === '#' || c === '&' || (c === '}' && --depth < 0)) return false
+    if (c === '{') depth++
+  }
+  return depth === 0
+}
 
 /** 맨 위 YAML 머리말을 뗀 본문 */
 export const stripMdFrontMatter = stripFrontMatter
@@ -166,7 +193,7 @@ function tableWidths(head: string, body: string[]): (number | null)[] {
 const tableCell = (text: string, w: number | null | undefined) => (w ? `\\parbox[t]{${w.toFixed(2)}\\linewidth}{\\raggedright ${text}}` : text)
 
 export function markdownToLatex(src: string, opts: MdLatexOptions = {}): string {
-  const lines = stripHtmlComments(stripMdFrontMatter(src).replace(/\r\n/g, '\n')).split('\n')
+  const lines = stripHtmlComments(stripBlockMeta(stripMdFrontMatter(src).replace(/\r\n/g, '\n'))).split('\n')
   const out: string[] = []
   let para: string[] = []
   let caption: string | null = null
@@ -243,6 +270,14 @@ export function markdownToLatex(src: string, opts: MdLatexOptions = {}): string 
       flush()
       const quote: string[] = []
       for (; i < lines.length && lines[i]!.trim().startsWith('>'); i++) quote.push(lines[i]!.trim().replace(/^>\s?/, ''))
+      const block = blockHead(quote[0] ?? '')
+      if (block) {
+        const title = block.title && `[{${inlineToLatex(block.title, opts)}}]`
+        const body = markdownToLatex(quote.slice(1).join('\n'), opts).trim()
+        // 제목이 없는데 글이 [로 시작하면 LaTeX가 제목으로 읽는다
+        out.push(`\\begin{${block.kind}}${title}`, `${!title && body.startsWith('[') ? '{}' : ''}${body}`, `\\end{${block.kind}}`, '')
+        continue
+      }
       const callout = /^\[!(\w+)\][-+]?\s*(.*)$/.exec(quote[0] ?? '')
       if (callout) quote[0] = callout[2] ? `**${callout[2]}**` : ''
       out.push('\\begin{quote}', markdownToLatex(quote.join('\n'), opts).trim(), '\\end{quote}', '')
@@ -339,6 +374,12 @@ export const MD_PREAMBLE = [
   '\\makeatletter',
   '\\@ifpackageloaded{amsthm}{}{\\@ifundefined{proof}{\\usepackage{amsthm}}{}}',
   '\\@ifpackageloaded{graphicx}{}{\\usepackage{graphicx}}',
+  // 블록의 환경은 서식 · 기호 파일이 모두 정의한 뒤에 없는 것만 더한다. 번호는 theorem과 함께 센다
+  '\\AtBeginDocument{%',
+  ...BLOCK_KINDS.map((k) => (k === 'theorem'
+    ? '  \\@ifundefined{theorem}{\\newtheorem{theorem}{Theorem}}{}%'
+    : `  \\@ifundefined{${k}}{\\@ifundefined{c@theorem}{\\newtheorem{${k}}{${blockKindName(k)}}}{\\newtheorem{${k}}[theorem]{${blockKindName(k)}}}}{}%`)),
+  '}',
   '\\makeatother',
   '\\providecommand{\\href}[2]{#2}',
   '\\providecommand{\\url}[1]{\\texttt{#1}}',

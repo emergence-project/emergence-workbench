@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { isOutside } from './fsutil.js'
-import { buildExportMainTex, buildSettingTex, markdownToLatex, MD_PREAMBLE, type Author, type LatexTemplate } from '@rw/core'
+import { buildExportMainTex, buildSettingTex, latexTitle, markdownToLatex, MD_PREAMBLE, type Author, type LatexTemplate } from '@rw/core'
 import { SHARED_MACROS, templateFilePath } from './latexFiles.js'
 import { allManuscripts, frontFor, isBodyOnly, NO_TITLE_BLOCK, type ManuscriptInfo } from './manuscript.js'
 import { bibliographyLines, libraryCitedBib, LIBRARY_CITED_BIB, noteBibFiles } from './noteBib.js'
@@ -10,6 +10,7 @@ import { collectTexFiles, slugOf } from './noteCopy.js'
 import { WorkbenchError, type Workbench } from './workbench.js'
 import { makeZip, type ZipEntry } from './zip.js'
 import type { FigureEmbedResolver, FigureEmbeds } from './figureEmbeds.js'
+import { withBlocks } from './noteBlocks.js'
 import { t as tl } from './i18n.js'
 
 /**
@@ -102,17 +103,17 @@ function exportBody(m: ExportSource, text: string, files: string[], dir: string,
   return { body, renamed }
 }
 
-function filesOf(m: ExportSource, repo: string): { mainAbs: string; text: string; files: string[]; skipped: string[]; dir: string; prefix: string } {
-  const mainAbs = path.join(repo, m.main)
-  const text = fs.readFileSync(mainAbs, 'utf8')
-  const { files, skipped } = m.format === 'md' ? { files: new Set([path.basename(mainAbs), ...markdownAssets(fs.readFileSync(mainAbs, 'utf8'), path.dirname(mainAbs))]), skipped: [] } : collectTexFiles(mainAbs)
+function filesOf(m: ExportSource, wb: Workbench): { mainAbs: string; text: string; files: string[]; skipped: string[]; dir: string; prefix: string } {
+  const mainAbs = path.join(wb.repo, m.main)
+  const source = fs.readFileSync(mainAbs, 'utf8')
+  // 끼워 넣은 블록은 원래 노트의 글로 (명세 123)
+  const text = m.format === 'md' ? withBlocks(wb, mainAbs, source) : source
+  const { files, skipped } = m.format === 'md' ? { files: new Set([path.basename(mainAbs), ...markdownAssets(text, path.dirname(mainAbs))]), skipped: [] } : collectTexFiles(mainAbs)
   const dir = path.dirname(mainAbs)
   // 같은 폴더의 .bib는 \bibliography 없이도 빌드에 쓰일 수 있어 함께 둔다 (연구노트 복사와 같게)
   for (const f of fs.readdirSync(dir)) if (f.endsWith('.bib')) files.add(f)
   return { mainAbs, text, files: [...files], skipped, dir, prefix: '' }
 }
-
-const titleFor = (s: string) => s.replace(/[\\{}%#&$^_~]/g, ' ').replace(/\s+/g, ' ').trim()
 
 export function exportNotes(wb: Workbench, keys: string[], latex: ExportLatex): ExportedNotes {
   if (keys.length === 0) throw new WorkbenchError(400, tl('내보낼 노트를 고르세요', 'Choose notes to export'))
@@ -166,7 +167,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
 
   if (picked.length === 1) {
     const m = picked[0]!
-    const { mainAbs, text, files, skipped, dir, prefix } = filesOf(m, repo)
+    const { mainAbs, text, files, skipped, dir, prefix } = filesOf(m, wb)
     skippedAll.push(...skipped.map((s) => `${m.name}: ${s}`))
     root = slugOf(m.name)
     filename = m.name
@@ -179,7 +180,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
       collectFigures(figures)
       const own = fs.existsSync(path.join(dir, NOTE_MACROS))
       if (own && !files.includes(NOTE_MACROS)) files.push(NOTE_MACROS)
-      const front = frontFor(t, authors, titleFor(m.name), body, m.kind, { byline, date })
+      const front = frontFor(t, authors, m.name, body, m.kind, { byline, date })
       const extra = [...(own ? [`\\input{${NOTE_MACROS.replace(/\.tex$/, '')}}`] : []), ...(m.format === 'md' ? [MD_PREAMBLE] : []), ...figurePreambles]
       // Markdown 노트의 참고문헌: 노트 폴더의 .bib(함께 묶인다), 없으면 프로젝트 bib를 묶음에 넣어 쓴다.
       // 거기 없는 인용 키는 공유 라이브러리 references.bib에서 그 항목만 뽑아 library-refs.bib로 넣는다
@@ -191,7 +192,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
       const bib = bibliographyLines(t, [...bibFiles.map((f) => bibName(f)), ...(libBib !== null ? [LIBRARY_CITED_BIB] : [])].map((n) => n.replace(/\.bib$/, '')))
       // 발표 서식은 제목을 \\begin{document} 앞에 두는 buildExportMainTex를 따른다
       const main = t.kind === 'slides' && !/\\(?:title|author)\s*[[{]/.test(body)
-        ? `${note}\n${buildExportMainTex({ setup: setup(extra), authors, title: titleFor(m.name), body, date })}`
+        ? `${note}\n${buildExportMainTex({ setup: setup(extra), authors, title: latexTitle(m.name), body, date })}`
         : [note, t.documentClass, setup(extra).preamble, '', '\\begin{document}', '', ...front, ...(front.length ? [''] : []), body, ...bib, '\\end{document}', ''].join('\n')
       entries.push({ name: 'main.tex', data: main }, ...header(true))
       const taken = new Set(entries.map((e) => e.name))
@@ -204,7 +205,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
     const parts: string[] = []
     const noteMacros: string[] = []
     for (const m of picked) {
-      const { mainAbs, text, files, skipped } = filesOf(m, repo)
+      const { mainAbs, text, files, skipped } = filesOf(m, wb)
       skippedAll.push(...skipped.map((s) => `${m.name}: ${s}`))
       let slug = slugOf(m.name)
       for (let n = 2; used.has(slug); n++) slug = `${slugOf(m.name)}-${n}`
@@ -222,7 +223,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
       parts.push(
         t.kind === 'slides' ? '' : '\\clearpage',
         `% ---- ${m.name} ----`,
-        ...(t.kind === 'slides' ? [] : [`\\begin{center}\\Large\\bfseries ${titleFor(m.name)}\\end{center}`]),
+        ...(t.kind === 'slides' ? [] : [`\\begin{center}\\Large\\bfseries ${latexTitle(m.name)}\\end{center}`]),
         `\\subimport{notes/${slug}/}{body}`,
         '',
       )
@@ -231,7 +232,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
     // 연구·계산 노트만 모은 것은 (저자를 넣지 않으면) 저자·소속 없이 노트마다 이름만 작게 두고 바로 본문으로 간다 (10/4 16:53 사용자)
     const data = t.kind !== 'slides' && !byline
       ? [all.documentClass, all.preamble, '', '\\begin{document}', '', NO_TITLE_BLOCK, ...(date ? [`{\\centering\\small ${date}\\par}\\bigskip`] : []), '', parts.join('\n').replace(/^\\clearpage\n/, ''), '\\end{document}', ''].join('\n')
-      : buildExportMainTex({ setup: all, authors, title: titleFor(filename), body: parts.join('\n'), date })
+      : buildExportMainTex({ setup: all, authors, title: latexTitle(filename), body: parts.join('\n'), date })
     entries.unshift({ name: 'main.tex', data: `${note}\n${data}` }, ...header(true))
   }
 

@@ -30,12 +30,16 @@
     "design:check": "node scripts/ci/check-design.mjs",
     "wording:check": "node scripts/ci/check-wording.mjs",
     "names:about": "node scripts/write-screen-names.mjs",
+    "lint": "pnpm --filter @rw/web run lint",
     "type-check": "pnpm -r run type-check && pnpm --filter @rw/server exec tsc -p ../../scripts/tsconfig.json",
     "start": "pnpm build && zsh scripts/serve.sh",
     "build": "pnpm --filter @rw/web build",
     "mac:install": "zsh scripts/install.sh",
     "desktop:build": "zsh scripts/make-desktop.sh",
     "agents:register": "zsh scripts/register-agents.sh",
+    "app:open": "zsh scripts/open-app.sh --browser",
+    "app:box": "zsh scripts/service.sh box",
+    "app:open:chrome": "zsh scripts/open-app.sh --chrome",
     "service:install": "zsh scripts/service.sh install",
     "service:start": "zsh scripts/service.sh start",
     "service:restart": "zsh scripts/service.sh restart",
@@ -48,6 +52,6 @@
     "safety:check": "node scripts/safety/check-repo.mjs"
   },
   "devDependencies": {
-    "playwright-core": "1.63.0"
+    "playwright-core": "1.66.1"
   }
 }

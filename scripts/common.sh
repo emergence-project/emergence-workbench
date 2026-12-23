@@ -17,7 +17,8 @@ msg() { if ko; then print -rn -- "$1"; else print -rn -- "$2"; fi }
 
 node22_dir() {
   local d v
-  for d in ${RW_NODE_BIN:+$RW_NODE_BIN} ${(s.:.)PATH} /opt/homebrew/opt/node@22/bin /usr/local/opt/node@22/bin; do
+  # RW_NODE22_FALLBACK: PATH 뒤에 볼 Homebrew 자리. 시험이 이 맥의 실제 node@22를 보지 않게 비운다
+  for d in ${RW_NODE_BIN:+$RW_NODE_BIN} ${(s.:.)PATH} ${=RW_NODE22_FALLBACK-/opt/homebrew/opt/node@22/bin /usr/local/opt/node@22/bin}; do
     [ -n "$d" ] && [ -x "$d/node" ] || continue
     v="$("$d/node" -e 'process.stdout.write(process.versions.node.split(".")[0])' 2>/dev/null)"
     [ "$v" = 22 ] && { print -r -- "$d"; return 0 }

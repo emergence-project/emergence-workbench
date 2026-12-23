@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type MouseEvent, type ReactNode } from 'react'
 import { api } from './api'
 import { agentChatsApi } from './api/agentChats'
 import { appLinkIndex, appLinks, repoOfPr, type AppLinkIndex, type AppLinkPart } from './appLinks'
 import { feedbackSummary } from './feedbackFormat'
-import { LinkMark, type LinkMarkKind } from './linkMark'
+import { LinkMark, linkChipClass, type LinkMarkKind } from './linkMark'
+import { Icon } from './icons'
 import { t } from './i18n'
+import { filePicture, outputPicture, useOpenFromChat } from './chatOpen'
+import { useOutputs } from './outputsView'
 import { qk } from './queries'
 import { CodeText, looksLikeRepoPath } from './repoPaths'
 import { href, parseRoute, type Route } from './router'
@@ -33,11 +36,16 @@ export function AppLinkProvider({ feedback, children }: { feedback: boolean; chi
 }
 
 function Link({ p, tips, children }: { p: Exclude<AppLinkPart, { kind: 'text' }>; tips: Map<string, string>; children: ReactNode }) {
-  if (p.kind === 'pr') return <TextButton data-ui="PR 링크" href={p.url} target="_blank" rel="noreferrer" title={t(`PR #${p.n} (GitHub)`, `PR #${p.n} (GitHub)`)}>{children}</TextButton>
+  if (p.kind === 'pr') return <ExternalLink data-ui="PR 링크" to={p.url} title={t(`PR #${p.n} (GitHub)`, `PR #${p.n} (GitHub)`)}>{children}</ExternalLink>
   const [to, tip] = p.kind === 'agent'
     ? [href({ page: 'agent', id: p.id }), `${t('대화', 'Conversation')} ${p.id}${tips.get(p.id) ? ` · ${tips.get(p.id)}` : ''}`]
     : [href({ page: 'feedback', key: p.key }), `${t('피드백', 'Feedback')} ${p.key}${tips.get(p.key) ? ` · ${tips.get(p.key)}` : ''}`]
-  return <TextButton className={`memo-link app-link${p.kind === 'agent' ? ' chat-chip' : ''}`} data-ui={p.kind === 'agent' ? '대화 링크' : '피드백 링크'} href={to} title={tip}><LinkMark kind={p.kind} />{children}</TextButton>
+  return <TextButton className={`app-link ${linkChipClass(p.kind)}`} data-ui={p.kind === 'agent' ? '대화 링크' : '피드백 링크'} href={to} title={tip}><LinkMark kind={p.kind} />{children}</TextButton>
+}
+
+/** 앱 밖(웹 · GitHub PR)으로 가는 글 속 링크: 파랑 밑줄 + 끝에 ↗ 기호 (12/22 사용자 결정 시안 가′, 디자인 문서 「앱 안과 밖을 기호로 가른다」) */
+export function ExternalLink({ to, title, children, ...rest }: { to: string; title?: string; children: ReactNode; 'data-ui'?: string }) {
+  return <TextButton className="memo-link ext-link" href={to} target="_blank" rel="noreferrer noopener" title={title ?? to} {...rest}>{children}<span className="ico ext-mark" aria-hidden>{Icon.external}</span></TextButton>
 }
 
 /** 대화 id는 그 대화의 지금 제목으로 보인다 (11/20 12:45 "대화 번호 말고 대화 제목으로"). 모르는(지운) 대화면 id 그대로 */
@@ -66,7 +74,7 @@ export function AppLinkCode({ text }: { text: string }) {
 const ROUTE_NAME: Partial<Record<Route['page'], string>> = {
   overview: t('첫 화면', 'Start'), records: t('기록', 'Records'), todo: t('기록', 'Records'), log: t('기록', 'Records'), task: t('지시', 'Instruction'),
   file: t('파일', 'File'), doc: t('자료', 'Materials'), part: t('원고', 'Manuscript'), notes: t('원고', 'Manuscript'), topic: t('주제', 'Topic'),
-  concept: t('개념노트', 'Concept note'), paper: t('문헌노트', 'Literature note'), problems: t('흐름', 'Flow'), edits: t('수정 검토', 'Edit review'),
+  concept: t('개념노트', 'Concept note'), paper: t('문헌노트', 'Literature note'), problems: t('흐름', 'Flow'), verification: t('기계 검증', 'Machine verification'), edits: t('수정 검토', 'Edit review'),
   statement: t('진술', 'Statement'), info: t('프로젝트 정보', 'Project info'), agent: t('에이전트 대화', 'Agent conversation'), feedback: t('피드백', 'Feedback'),
   about: t('소개', 'About'), settings: t('설정', 'Settings'), review: t('수정 검토', 'Edit review'), library: t('지식', 'Knowledge'),
 }
@@ -78,22 +86,34 @@ export function appRouteTip(route: Route, name: string, project?: string): strin
   return `${where} · ${t('앱 안에서 열기', 'Opens in the app')}`
 }
 
-/** 앱 안 링크의 기호: 갈 화면이 피드백 · 에이전트 대화 · 파일이면 그 기호, 그 밖의 화면은 → */
-const routeMark = (route: Route): LinkMarkKind => (route.page === 'feedback' ? 'feedback' : route.page === 'agent' ? 'agent' : route.page === 'file' ? 'file' : 'screen')
+/** 앱 안 링크의 기호 · 색 가족: 갈 화면의 것 (작업 화면 탭의 기호와 같게), 표에 없는 화면은 → 무채색 */
+const ROUTE_MARK: Partial<Record<Route['page'], LinkMarkKind>> = {
+  agent: 'agent', feedback: 'feedback',
+  file: 'file', doc: 'file', part: 'manuscript', notes: 'manuscript', statement: 'manuscript', concept: 'concept', library: 'concept', paper: 'paper',
+  task: 'task', records: 'records', todo: 'records', log: 'records', problems: 'flow',
+}
+export const routeMark = (route: Route): LinkMarkKind => ROUTE_MARK[route.page] ?? 'screen'
 
 /**
  * 글 속 [이름](주소) 링크 (12/2 피드백 15:38 답 본문): #/… 는 새 창이 아니라 앱 안에서 그 화면으로(툴팁에 갈 곳),
  * 웹 주소는 새 창, 저장소 경로는 기록 화면처럼 파일을 여는 링크. 그 밖의 주소는 이름만
  */
 export function MdLink({ to, name, children }: { to: string; name: string; children: ReactNode }) {
+  const open = useOpenFromChat(), at = open && to.startsWith('#/') ? parseRoute(to) : undefined
+  const outputs = useOutputs(at?.page === 'output' ? at.rid : '', at?.page === 'output').data?.outputs
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches(), enabled: to.startsWith('#/') }).data?.researches
   if (to.startsWith('#/')) {
     const route = parseRoute(to)
     const rid = 'rid' in route ? route.rid : undefined
     const project = rid ? projects?.find((p) => p.id === rid)?.title : undefined
-    // 다른 대화로 가는 링크는 색 칩 (12/12 22:52 피드백)
-    return <TextButton className={`memo-link app-link${route.page === 'agent' ? ' chat-chip' : ''}`} data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)}><LinkMark kind={routeMark(route)} />{children}</TextButton>
+    // 갈 곳의 색 가족 칩 (12/12 22:52 대화 링크 칩 → 12/22 시안 가′ 모든 앱 안 링크)
+    const mark = routeMark(route)
+    // 대화 속 작업물 · 파일 링크는 화면을 옮기지 않고 대화를 옆에 둔 채 연다 (명세 124). 새 창으로 여는 누름(⌘ · 가운데 단추)은 그대로
+    const row = at?.page === 'output' ? outputs?.find((o) => o.id === at.id) : undefined
+    const pic = at?.page === 'file' ? filePicture(at.rid, at.path) : at?.page === 'output' && row ? outputPicture(at.rid, row) : undefined
+    return <TextButton className={`app-link ${linkChipClass(mark)}`} data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)} data-pic={pic?.path} data-pic-rid={pic?.rid}
+      onClick={open && pic ? (e: MouseEvent<HTMLElement>) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); open(pic, e.currentTarget) } : undefined}><LinkMark kind={mark} />{children}</TextButton>
   }
-  if (/^https?:\/\//.test(to)) return <TextButton className="memo-link" href={to} target="_blank" rel="noreferrer noopener" title={to}>{children}</TextButton>
+  if (/^https?:\/\//.test(to)) return <ExternalLink to={to}>{children}</ExternalLink>
   return looksLikeRepoPath(to) ? <CodeText text={to.replace(/^\.\//, '')} label={children} /> : <>{children}</>
 }

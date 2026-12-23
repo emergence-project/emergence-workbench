@@ -1,9 +1,9 @@
 // 앱 안 글 편집 창 (명세 92): 작업물(PR 1)과 그림 원본(PR 2)이 같이 쓴다.
 // CodeMirror로 고치고, 저장하면 base hash를 함께 보낸다. 409면 「다시 읽기」. svg는 옆에 실시간 미리 보기(<img>라 스크립트는 돌지 않는다)
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { EditorState } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, isolateHistory, redo, undo } from '@codemirror/commands'
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
 import { stex } from '@codemirror/legacy-modes/mode/stex'
 import { xml } from '@codemirror/legacy-modes/mode/xml'
@@ -11,6 +11,7 @@ import { tags } from '@lezer/highlight'
 import { ConflictError } from './api/http'
 import { Dialog } from './parts/Dialog'
 import { Button } from './parts/Button'
+import { changedPart, keepLineBreaks } from './lineBreaks'
 import { t } from './i18n'
 
 export interface TextBase { text: string; hash: string }
@@ -30,8 +31,9 @@ const theme = EditorView.theme({
 const modeOf = (ext: string) => (ext === 'tex' || ext === 'tikz' ? [StreamLanguage.define(stex), syntaxHighlighting(style)]
   : ext === 'svg' ? [StreamLanguage.define(xml), syntaxHighlighting(style)] : [])
 
-/** 고칠 수 있는 글 칸 (줄 번호 · 되돌리기 · ⌘S 저장) */
-function TextArea({ ui, ext, initial, onChange, onSave }: { ui: string; ext: string; initial: string; onChange(text: string): void; onSave(): void }) {
+/** 고칠 수 있는 글 칸 (줄 번호 · 되돌리기 · ⌘S 저장). 작업물 탭의 편집도 쓴다 */
+export function TextArea({ ui, ext, initial, value, history: undoer, onChange, onSave }: { ui: string; ext: string; initial: string; /** 밖(그림에서 끌기)에서 바꾼 글. 편집기와 다르면 다른 곳만 바꿔 넣어 되돌리기가 이어진다 */ value?: string; /** 편집기 밖(그림)에서 누른 ⌘Z가 부를 되돌리기 */ history?: RefObject<((redo: boolean) => void) | null>; onChange(text: string): void; onSave(): void }) {
+  const made = useRef<EditorView | null>(null)
   const host = useRef<HTMLDivElement>(null)
   const cb = useRef({ onChange, onSave })
   cb.current = { onChange, onSave }
@@ -43,13 +45,21 @@ function TextArea({ ui, ext, initial, onChange, onSave }: { ui: string; ext: str
         extensions: [
           lineNumbers(), history(), EditorView.lineWrapping, theme, ...modeOf(ext),
           keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => { cb.current.onSave(); return true } }, ...defaultKeymap, ...historyKeymap]),
-          EditorView.updateListener.of((u) => { if (u.docChanged) cb.current.onChange(u.state.doc.toString()) }),
+          EditorView.updateListener.of((u) => { if (u.docChanged) cb.current.onChange(keepLineBreaks(u.state.doc.toString(), initial)) }),
         ],
       }),
     })
+    made.current = view
+    if (undoer) undoer.current = (again) => { (again ? redo : undo)(view) }
     view.focus()
-    return () => view.destroy()
-  }, [ext, initial])
+    return () => { made.current = null; if (undoer) undoer.current = null; view.destroy() }
+  }, [ext, initial, undoer])
+  useEffect(() => {
+    const view = made.current
+    if (!view || value === undefined) return
+    const change = changedPart(view.state.doc.toString(), value.replace(/\r\n?/g, '\n'))
+    if (change) view.dispatch({ changes: change, selection: { anchor: change.from, head: change.from + change.insert.length }, scrollIntoView: true, annotations: isolateHistory.of('full') })
+  }, [value])
   return <div className="text-edit-code" data-ui={`${ui} 글`} ref={host} />
 }
 

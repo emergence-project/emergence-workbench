@@ -5,12 +5,14 @@ import { AboutSide, markChanges, useAboutChanges, type Picked, type SideTab } fr
 import { InfoOrAgent } from './AgentSide'
 import { SideTabs } from './SectionToc'
 import { openRight, rightModeNow, useRightMode } from './noteScreen'
-import { ABOUT_PARTS, aboutPlaceOf, aboutRoute, CARD_PARTS, type AboutPart, type AboutSection, partOf, sectionAnchor } from './aboutContent'
+import { ABOUT_PARTS, aboutRoute, CARD_PARTS, type AboutPart, type AboutSection, partOf } from './aboutContent'
+import { aboutPlaceOf, sectionAnchor } from './about/places'
 import { checkKey, checkRecord, checkState, lastPr, prsSince, useAboutChecks, type AboutCheckState } from './aboutChecks'
 import type { AboutCheck, AboutChecks, RulesView } from './api'
 import { Tag } from './parts/Tag'
 import { askPart, needsUser, useRuleAsks } from './ResearchTables'
 import { queryClient, qk } from './queries'
+import { countBadge } from './format'
 import { t } from './i18n'
 import { oneOf, store } from './store'
 import { go, href, type Route } from './router'
@@ -27,7 +29,7 @@ import { PaneHead } from './parts/PageHead'
  * 머리줄 연필을 켜면 「수정」: 본문의 한 곳을 눌러 고친 글을 담아 보낸다(AboutFix.tsx). 둘 다 켜고 끄는 단추라 다시 누르면 기본정보로 돌아온다.
  * 확인 전인 절은 절 제목 옆 무채색 「확인 전 ›」, 왼쪽 목록 줄 끝의 옅은 주황 점, 머리줄 「소개」 옆 옅은 수(모든 쪽의 합)로 보인다
  * (본문 위 확인 항목 상자는 11/20에 없앰. 줄마다의 「확인 n」 알약은 11/29 사용자 결정 「머리줄에 합만, 줄에는 점」으로 바꿈).
- * 모두 누르면 이력 보기를 켜고 그 절의 가장 최근 확인 전 줄을 고른다 (11/20 피드백 08:54 「클릭하면 오른쪽 사이드바가 뜨거나 알려 줘야」). 기본정보의 「이력 ›」도 같은 길.
+ * 모두 누르면 버전 기록을 켜고 그 절의 가장 최근 확인 전 줄을 고른다 (11/20 피드백 08:54 「클릭하면 오른쪽 사이드바가 뜨거나 알려 줘야」). 기본정보의 「버전 기록 ›」도 같은 길.
  */
 const REVIEW_EVENT = 'rw-about-review'
 /** 「확인 전」 · 목록의 점 · 머리줄의 수를 눌렀을 때: 그 쪽의 그 절(없으면 첫 확인 전 절)을 이력에서 연다 */
@@ -80,7 +82,7 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
   const sec = at >= 0 ? p.sections![at] : undefined
   useEffect(() => { if (!side) setPicked(null) }, [side])
   const showTab = (v: SideTab) => { setTab(v); keepTab(v); if (v !== 'history') setPicked(null) }
-  // 기본정보의 「이력 ›」: 확인 전인 절이면 「확인 전 ›」처럼 그 절의 최근 확인 전 줄을 고르고, 아니면 이력 보기만 켠다
+  // 기본정보의 「버전 기록 ›」: 확인 전인 절이면 「확인 전 ›」처럼 그 절의 최근 확인 전 줄을 고르고, 아니면 버전 기록만 켠다
   const historyHere = () => {
     if (sec && prsSince(sec, checkRecord(checks.sections, p, sec, sectionAnchor(sec, at))).length) openReview(p.id, at)
     else showTab('history')
@@ -209,7 +211,7 @@ export function AboutSidebar({ part: partIn, anchor: anchorIn }: { part?: string
                     <span className="tree-chev" aria-hidden>{secs.length > 0 && <span>›</span>}</span>
                     <span className="n">{ABOUT_PARTS.indexOf(p) + 1}</span><span className="label">{p.title}</span>
                     {/* 줄마다는 수 없이 옅은 점 하나, 수는 머리줄에 합만 (11/29 사용자 결정 안 B). 점은 확인만 남은 것의 모양(.turn-dot.pale) */}
-                    {count > 0 && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} tip={t(`확인 전인 절 ${count}: 눌러 이력에서 보기`, `Sections not reviewed: ${count}. Click to see them in History`)}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
+                    {count > 0 && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} tip={t(`확인 전인 절 ${count}: 눌러 버전 기록에서 보기`, `Sections not reviewed: ${count}. Click to see them in version history`)}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
                   </a>
                   {open && <div className="tree-notes about-nav-secs" data-ui="소개 절 목록">
                     {navRuns(secs).map((run, _, runs) => {
@@ -225,7 +227,7 @@ export function AboutSidebar({ part: partIn, anchor: anchorIn }: { part?: string
                             className={`nav tree-note about-nav-row${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="소개 절 줄" data-ui-item={sec.ui ?? sec.title} title={sec.title}>
                             {pad && !inGroup && <span className="tree-chev" aria-hidden />}
                             <span className="label">{label}</span>
-                            {unchecked && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} sec={i} tip={t('확인 전인 절: 눌러 이력에서 보기', 'Section not reviewed. Click to see it in History')}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
+                            {unchecked && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} sec={i} tip={t('확인 전인 절: 눌러 버전 기록에서 보기', 'Section not reviewed. Click to see it in version history')}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
                           </a>
                         )
                       }
@@ -286,7 +288,7 @@ function AboutHeadCount({ checks, current }: { checks: AboutChecks; current: Abo
   const n = ABOUT_PARTS.reduce((sum, x) => sum + uncheckedCount(x, checks), 0)
   const to = uncheckedCount(current, checks) > 0 ? current : ABOUT_PARTS.find((x) => uncheckedCount(x, checks) > 0)
   if (!n || !to) return null
-  const tip = t(`확인 전인 절 ${n}: 눌러 이력에서 보기`, `Sections not reviewed: ${n}. Click to see them in History`)
+  const tip = t(`확인 전인 절 ${n}: 눌러 버전 기록에서 보기`, `Sections not reviewed: ${n}. Click to see them in version history`)
   return <button type="button" className="rail-count pale about-head-n" data-ui="확인 전 절 수" data-tip={tip} aria-label={tip} onClick={() => openReview(to.id)}>{n}</button>
 }
 
@@ -301,30 +303,29 @@ const sectionChecks = (x: AboutPart, c: AboutChecks): SectionCheck[] => c.enable
 /** 쪽에서 확인 전인 절 수 (왼쪽 목록의 점과 머리줄의 합, 레일 소개 버튼의 수) */
 const uncheckedCount = (x: AboutPart, c: AboutChecks) => sectionChecks(x, c).filter((s) => s.state === 'unchecked').length
 
-/** 레일의 소개 버튼에 붙는 수: 확인 전인 절 (10/4 15:37 피드백 "피드백과 마찬가지로 알림을") */
 /** 띠의 소개 버튼: 확인할 곳이 있으면 그 첫 쪽으로 연다 (10/8 11:36 "알림이 가리키는 곳으로") */
 export function aboutRailRoute(): Route {
   const c = queryClient.getQueryData<AboutChecks>(qk.aboutChecks)
-  const part = c && ABOUT_PARTS.find((x) => uncheckedCount(x, c) > 0)
-  if (part) return { page: 'about', part: part.id }
-  // 확인할 절이 없으면 결정을 기다리는 규칙 · 실험으로 (소개 › 실험)
+  // 레일의 수와 같은 차례: 결정을 기다리는 규칙 · 실험(주황, 소개 › 실험)이 먼저, 없으면 확인 전인 절(옅은 수)
   const ask = queryClient.getQueryData<RulesView>(qk.rules)?.rows.find(needsUser)
-  return ask ? { page: 'about', part: askPart(ask) } : { page: 'about' }
+  if (ask) return { page: 'about', part: askPart(ask) }
+  const part = c && ABOUT_PARTS.find((x) => uncheckedCount(x, c) > 0)
+  return part ? { page: 'about', part: part.id } : { page: 'about' }
 }
 
-/** 소개에서 확인 전인 절 수 (레일의 수 · 알림 종) */
-export function useAboutUncheckedCount(): number {
+/** 소개에서 확인 전인 절 수 (레일의 옅은 수. 알림 종의 답할 것에는 넣지 않는다, 12/22) */
+function useAboutUncheckedCount(): number {
   const checks = useAboutChecks()
   return ABOUT_PARTS.reduce((sum, x) => sum + uncheckedCount(x, checks), 0)
 }
-/** 레일의 수: 확인 전인 절 + 결정을 기다리는 규칙 · 실험 (종의 수와 같게) */
+/** 레일의 수: 결정을 기다리는 규칙 · 실험은 주황(종의 수와 같게). 없으면 확인 전인 절을 옅은 수로: 앱을 익히는 확인이라 연구의 차례와 섞지 않는다 (12/22) */
 export function AboutRailCount() {
   const sections = useAboutUncheckedCount()
   const asks = useRuleAsks().length
-  const n = sections + asks
+  const n = asks || sections
   if (!n) return null
   const title = [sections && t(`소개에서 확인 전인 절 ${sections}`, `About sections not reviewed: ${sections}`), asks && t(`결정을 기다리는 규칙 · 실험 ${asks}`, `Rules or experiments awaiting a decision: ${asks}`)].filter(Boolean).join(' · ')
-  return <span className="rail-count" data-ui="확인할 곳 수" title={title}>{n}</span>
+  return <span {...countBadge(n, !asks)} data-ui="확인할 곳 수" title={title} />
 }
 
 /** 기본정보 · 이력 · 수정 가운데 고른 보기 (기본은 기본정보, 11/30). 「확인 전 ›」 등이 켠 이력은 적지 않는다: 다음에 열면 고른 보기로.

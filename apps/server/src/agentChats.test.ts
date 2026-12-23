@@ -44,7 +44,7 @@ describe('모드', () => {
     expect(p).toContain('  > 둘째 줄')
     // 그림 + 대화에서 찍은 위치 (12/18): 파일 줄 아래에 위치
     expect(promptOf('빼 줘', [{ kind: 'file', ref: 'out/a.png', label: 'a.png ①', text: 'box x 10-40%, y 20-30% from the top left' }]))
-      .toContain('file (Read): out/a.png (a.png ①)\n  marked on the picture: box x 10-40%, y 20-30% from the top left')
+      .toContain('file (Read): out/a.png (a.png ①)\n  marked by the user: box x 10-40%, y 20-30% from the top left')
     // 화면 요소: 화면 주소와 부위 이름 · 글자
     const el = promptOf('고쳐 줘', [{ kind: 'element', ref: '#/agents', label: '보내기', text: '에이전트 입력란 › 지시 보내기\n보내기' }])
     // (11/30 짧게: 경로 · 화면 주소 한 줄 + 글, 앱 고치기 · 중앙은 그 요소를 그리는 소스 파일:줄도)
@@ -597,6 +597,12 @@ describe('대화 API', () => {
     const a = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: true } })
     expect(a.json().chat.archived).toBe(true)
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: false } })).json().chat.archived).toBe(false)
+    // 보관한 대화에 보내면 보관에서 꺼낸다 (답을 기다려도 「내 차례」에 보이지 않던 것, 12/22)
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: true } })
+    const back = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '다시' } })
+    expect(back.json().chat.archived).toBe(false)
+    gate!()
+    await settle(c.id)
   })
 
   it('차례가 끝나도 에이전트를 열어 두어 다음 지시를 같은 실행에 넘기고, 뒤에서 도는 명령 · 앞 내용 요약이 보이며, 설정을 바꾸면 다시 연다', async () => {
@@ -808,6 +814,19 @@ describe('앱이 다시 켜지면', () => {
     expect(c.items[0]).toMatchObject({ kind: 'ask', answer: 'deny', expired: true })
     expect(c.items.at(-1)!.kind).toBe('error')
     expect(chats.resumeRestarted()).toBe(0) // 세션이 없으면 이어 갈 것이 없다
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('사용자가 멈춘 것은 앱을 다시 켜도 남고, 재시작으로 멈춘 대화는 사용자가 멈춘 것이 아니다 (명세 107 C7)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-stopped-'))
+    const at = new Date().toISOString()
+    const chat = (id: string, more: object) => fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ id, rid: 'p', title: id, agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'stopped', claims: [], changed: [], items: [], todos: [], created: at, updated: at, ...more }))
+    chat('by-user', { stoppedBy: 'user' })
+    chat('by-app', {})
+    chat('was-running', { state: 'running', stoppedBy: 'user' })
+    const chats = new AgentChats({ dir, runner: fake, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+    expect(['by-user', 'by-app', 'was-running', 'none'].map((id) => chats.stoppedByUser(id))).toEqual([true, false, false, false])
+    expect(chats.get('by-user')).not.toHaveProperty('stoppedBy')
     fs.rmSync(dir, { recursive: true, force: true })
   })
 

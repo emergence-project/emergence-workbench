@@ -10,7 +10,7 @@ import { t } from './i18n'
  * 노트 문서의 정보 칸을 보기 셋으로 나눈다 (명세 70 정보 패널, 12/12 시안 2판 「오른쪽 단추로」):
  * 정보(기본정보와 그 노트만의 절) · 링크(거는 · 받는 · 노트 없는 링크, 개념노트는 사용처) · 인용한 논문(NoteCites.tsx).
  * 개념노트와 프로젝트 Markdown 노트가 같은 단추 · 같은 차례를 쓴다. 단추는 오른쪽 사이드바 머리줄(에이전트 칸 SideTabs와 같은 모양),
- * 이력 보기는 그 뒤 ⋯ 안, 고치기 연필은 기본정보 줄 끝(DocInfo.tsx의 InfoEditButton). 마지막에 본 보기를 기억한다(noteScreen.ts)
+ * 버전 기록은 그 뒤 ⋯ 안, 고치기 연필은 기본정보 줄 끝(DocInfo.tsx의 InfoEditButton). 마지막에 본 보기를 기억한다(noteScreen.ts)
  */
 const VIEWS: { v: InfoView; icon: ReactNode; label: () => string; ui: string }[] = [
   { v: 'info', icon: Icon.info, label: () => t('정보', 'Info'), ui: '정보 보기' },
@@ -29,7 +29,7 @@ export function useInfoViewHead(): ReactNode | null {
   return view === 'links' ? <>{t('링크', 'Links')}<span className="rs-name-n">{links}</span></> : <>{t('인용한 논문', 'Cited papers')}<span className="rs-name-n">{cites}</span></>
 }
 
-/** 머리줄 오른쪽: 보기 단추 셋과 ⋯(이력 보기) */
+/** 머리줄 오른쪽: 보기 단추 셋과 ⋯(버전 기록) */
 export function InfoViewTabs({ history }: { history: boolean }) {
   const view = useInfoView()
   const h = useNoteHistory()
@@ -41,7 +41,7 @@ export function InfoViewTabs({ history }: { history: boolean }) {
         return <IconButton key={x.v} role="tab" aria-selected={on} on={on} className="tip-end" data-ui={x.ui} data-tip={x.label()} aria-label={x.label()} onClick={() => choose(x.v)}>{x.icon}</IconButton>
       })}
       {history && <MoreMenu ui="정보 칸 더 보기" on={h.on}
-        items={[{ label: h.on ? t('이력 끄기', 'Hide history') : t('이력 보기', 'Show history'), lead: Icon.history, checked: h.on, ui: '이력 보기', onClick: () => { setInfoView('info'); setNoteHistory(!h.on) } }]} />}
+        items={[{ label: h.on ? t('버전 기록 닫기', 'Close version history') : t('버전 기록', 'Version history'), lead: Icon.history, checked: h.on, ui: '버전 기록', onClick: () => { setInfoView('info'); setNoteHistory(!h.on) } }]} />}
     </div>
   )
 }

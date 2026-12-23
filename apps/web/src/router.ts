@@ -14,6 +14,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/r/<연구>/k/<작업>    맡긴 일의 보고서 (workbench/tasks/<작업>.md)
  *   #/r/<연구>/m/<파일>    자료 (materials/의 PDF·그림)
  *   #/r/<연구>/outputs     작업물 (workbench/outputs/, 12/2: 대화가 건넨 결과 · 데이터 · 그림 · 보고서)
+ *   #/r/<연구>/outputs/<작업물>  작업물 하나를 가운데 탭으로 (12/22)
  *   #/r/<연구>/f/<경로>    저장소 파일 읽기 (기록 글 속 경로를 눌러 연다. 옮긴 · 지운 파일도, 10/19)
  *   #/r/<연구>/w/<파일>    원고의 장·부록 (research.yaml sources.manuscript)
  *   #/about[/<쪽>]        이 앱 소개 (쪽마다 한 주제: 한눈에, 홈, 프로젝트, 노트 …)
@@ -79,7 +80,9 @@ export type Route =
   | { page: 'overview'; rid: string; anchor?: string }
   | { page: 'map'; rid: string }
   | { page: 'todo'; rid: string }
+  /** 메모 · 할 일 · 질문. 작업은 tasks (명세 108) */
   | { page: 'records'; rid: string }
+  | { page: 'tasks'; rid: string }
   | { page: 'edits'; rid: string; key?: string }
   | { page: 'problems'; rid: string; id?: string; view?: FlowView; at?: string; attempt?: string }
   | { page: 'info'; rid: string }
@@ -89,6 +92,8 @@ export type Route =
   | { page: 'repo'; rid: string }
   | { page: 'files'; rid: string }
   | { page: 'outputs'; rid: string }
+  | { page: 'verification'; rid: string }
+  | { page: 'output'; rid: string; id: string }
   | { page: 'notes'; rid: string }
   | { page: 'concepts'; rid: string }
   | { page: 'papers'; rid: string }
@@ -98,7 +103,8 @@ export type Route =
   | { page: 'file'; rid: string; path: string }
   | { page: 'part'; rid: string; file: string }
   | { page: 'topic'; rid: string; tid: string }
-  | { page: 'task'; rid: string; task: string }
+  /** claim: 노트의 출처 링크로 열 때 내려갈 주장 (명세 109, 주소 끝의 #C-05) */
+  | { page: 'task'; rid: string; task: string; claim?: string }
 
 /** 설정 › 에이전트의 하위 쪽 (12/1 사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」, 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눔. 12/4 D1 받는 지침을 더함, 12/5 공통 규칙을 이 아래로) */
 export const AGENT_SUBS = ['accounts', 'conversation', 'permissions', 'tools', 'guides', 'rules'] as const
@@ -131,6 +137,7 @@ export function parseRoute(hash: string): Route {
     // 옛 작업 탭 주소는 기록 화면으로 (10/21 작업 탭을 기록 안으로 합침)
     if (parts[2] === 'todo') return { page: 'records', rid: parts[1] }
     if (parts[2] === 'records') return { page: 'records', rid: parts[1] }
+    if (parts[2] === 'tasks') return { page: 'tasks', rid: parts[1] }
     if (parts[2] === 'problems') {
       const q = new URLSearchParams(query), view = q.get('view'), at = q.get('at')
       // 시도 화면은 보기 · 고른 점 없이 흐름과 시도만
@@ -146,7 +153,8 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'changes') return { page: 'changes', rid: parts[1] }
     if (parts[2] === 'repo') return { page: 'repo', rid: parts[1] }
     if (parts[2] === 'files') return { page: 'files', rid: parts[1] }
-    if (parts[2] === 'outputs') return { page: 'outputs', rid: parts[1] }
+    if (parts[2] === 'outputs') return parts[3] ? { page: 'output', rid: parts[1], id: parts[3] } : { page: 'outputs', rid: parts[1] }
+    if (parts[2] === 'verification') return { page: 'verification', rid: parts[1] }
     if (parts[2] === 'notes') return { page: 'notes', rid: parts[1] }
     if (parts[2] === 'concepts') return { page: 'concepts', rid: parts[1] }
     if (parts[2] === 'papers') return { page: 'papers', rid: parts[1] }
@@ -156,7 +164,7 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'f' && parts[3]) return { page: 'file', rid: parts[1], path: parts[3] }
     if (parts[2] === 'w' && parts[3]) return { page: 'part', rid: parts[1], file: parts[3] }
     if (parts[2] === 't' && parts[3]) return { page: 'topic', rid: parts[1], tid: parts[3] }
-    if (parts[2] === 'k' && parts[3]) return { page: 'task', rid: parts[1], task: parts[3] }
+    if (parts[2] === 'k' && parts[3]) { const [task, claim] = withSection(raw[3]!); return { page: 'task', rid: parts[1], task, ...(claim && { claim }) } }
     if (parts[2] === 'c' && parts[3]) { const [id, section] = withSection(raw[3]!); return { page: 'concept', rid: parts[1], id, ...(section && { section }) } }
     if (parts[2] === 'p' && parts[3]) return { page: 'paper', rid: parts[1], id: parts[3] }
     return { page: 'overview', rid: parts[1], anchor }
@@ -275,6 +283,7 @@ export function href(r: Route): string {
     case 'map': return `#/r/${e(r.rid)}/map`
     case 'todo': return `#/r/${e(r.rid)}/todo`
     case 'records': return `#/r/${e(r.rid)}/records`
+    case 'tasks': return `#/r/${e(r.rid)}/tasks`
     case 'problems': {
       if (r.id && r.attempt) return `#/r/${e(r.rid)}/problems/${e(r.id)}/${e(r.attempt)}`
       const q = [r.view && `view=${r.view}`, r.id && r.at && `at=${e(r.at)}`].filter(Boolean).join('&')
@@ -287,7 +296,9 @@ export function href(r: Route): string {
     case 'changes': return `#/r/${e(r.rid)}/changes`
     case 'repo': return `#/r/${e(r.rid)}/repo`
     case 'files': return `#/r/${e(r.rid)}/files`
+    case 'verification': return `#/r/${e(r.rid)}/verification`
     case 'outputs': return `#/r/${e(r.rid)}/outputs`
+    case 'output': return `#/r/${e(r.rid)}/outputs/${e(r.id)}`
     case 'notes': return `#/r/${e(r.rid)}/notes`
     case 'concepts': return `#/r/${e(r.rid)}/concepts`
     case 'papers': return `#/r/${e(r.rid)}/papers`
@@ -297,7 +308,7 @@ export function href(r: Route): string {
     case 'file': return `#/r/${e(r.rid)}/f/${e(r.path)}`
     case 'part': return `#/r/${e(r.rid)}/w/${e(r.file)}`
     case 'topic': return `#/r/${e(r.rid)}/t/${e(r.tid)}`
-    case 'task': return `#/r/${e(r.rid)}/k/${e(r.task)}`
+    case 'task': return `#/r/${e(r.rid)}/k/${e(r.task)}${r.claim ? `#${e(r.claim)}` : ''}`
   }
 }
 

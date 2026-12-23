@@ -13,6 +13,7 @@ import { t } from './i18n.js'
 import { fixMarkRule } from './recordFix.js'
 import type { RuleFile } from './agentRules.js'
 import { apiRunner, readAiKey } from './aiKey.js'
+import { loginNotice } from './claudeLogin.js'
 
 /**
  * PDF를 읽으며 남긴 질문에 맥의 Claude Code(`claude -p`)가 답한다 (2026-10-01 결정: 논문 Q&A는 맥의 claude -p).
@@ -93,6 +94,10 @@ function bundledClaudeVersion(resolve: (id: string) => string): string | undefin
 
 /** 깐 claude의 버전 (claude --version). 스스로 업데이트되므로 10분만 기억한다 */
 const versions = new Map<string, { at: number; v?: string }>()
+/** 앱이 Claude Code를 업데이트할 때마다 하나 는다: 기억해 둔 모델 목록을 버릴 때를 안다 (claudeUpdate.ts) */
+let revision = 0
+export const claudeRevision = (): number => revision
+export function forgetClaudeVersion(): void { versions.clear(); revision++ }
 function claudeVersion(bin: string): string | undefined {
   const got = versions.get(bin)
   if (got && Date.now() - got.at < 10 * 60_000) return got.v
@@ -131,8 +136,11 @@ function runnerWith(args: string[]): AskRunner {
     })
     p.on('close', (code) => {
       clearTimeout(timer)
-      if (code === 0 && out.trim()) resolve(out.trim())
-      else reject(new WorkbenchError(502, t(`Claude가 답하지 못했습니다${err.trim() ? `: ${err.trim().slice(0, 300)}` : ` (종료 코드 ${code})`}`, `Claude could not answer${err.trim() ? `: ${err.trim().slice(0, 300)}` : ` (exit code ${code})`}`)))
+      if (code === 0 && out.trim()) return resolve(out.trim())
+      // claude -p는 로그인 오류를 표준 출력에 적기도 한다
+      const expired = loginNotice(`${err}\n${out}`.trim(), claudeEnv().CLAUDE_CONFIG_DIR)
+      if (expired) return reject(new WorkbenchError(401, expired))
+      reject(new WorkbenchError(502, t(`Claude가 답하지 못했습니다${err.trim() ? `: ${err.trim().slice(0, 300)}` : ` (종료 코드 ${code})`}`, `Claude could not answer${err.trim() ? `: ${err.trim().slice(0, 300)}` : ` (exit code ${code})`}`)))
     })
     p.stdin.on('error', () => {}) // 입력을 다 읽기 전에 끝나면 EPIPE: 결과는 close에서 판단한다 (codexCli.ts와 같음)
     p.stdin.end(prompt)

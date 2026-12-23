@@ -65,6 +65,18 @@ describe('기록 글 속 저장소 경로', () => {
     expect(raw.body).not.toContain('TOP SECRET')
   })
 
+  it('웹 쪽은 가둔 틀로 준다: 스크립트는 돌되 바깥 연결이 없고, 웹 쪽이 아니면 거절 (12/22)', async () => {
+    fs.writeFileSync(path.join(repo, 'docs/page.html'), '<!doctype html><p>쪽</p>')
+    expect((await file('path=docs/page.html&body=1')).json()).toMatchObject({ status: 'here', kind: 'html' })
+    const get = (q: string) => app.inject({ method: 'GET', url: `${R}/file/raw?${q}` })
+    const page = await get('path=docs/page.html&view=frame')
+    expect(page.headers['content-security-policy']).toMatch(/^default-src 'none'.*connect-src 'none'.*sandbox allow-scripts$/)
+    expect(page.body).toContain('<iframe sandbox="allow-scripts" srcdoc="<!doctype html>')
+    expect((await get('path=docs/reviews/guide.md&view=frame')).statusCode).toBe(400)
+    expect((await get('path=../x.html&view=frame')).statusCode).toBe(400)
+    fs.rmSync(path.join(repo, 'docs/page.html'))
+  })
+
   it('파일 목록: git이 추적하는 파일과 새 파일, 커밋 안 한 변경 (프로젝트 정보 › 파일)', async () => {
     fs.writeFileSync(path.join(repo, 'docs/reviews/guide.md'), '# Guide\n\nchanged\n')
     fs.writeFileSync(path.join(repo, 'docs/new.txt'), 'new\n')

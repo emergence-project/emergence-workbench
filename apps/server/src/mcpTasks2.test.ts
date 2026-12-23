@@ -8,7 +8,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createMcpServer, INSTRUCTIONS } from './mcp.js'
 import { tasksDoc } from './mcpRuleDocs.js'
 import { isResearchWrite } from './mcpToolKinds.js'
-import { app, repo, useSampleApp } from './testkit.js'
+import { gitTest, syncRepo } from './gitSyncTestkit.js'
+import { app, repo, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
 
@@ -95,8 +96,12 @@ describe('C8 · read_task와 도구 목록', () => {
     expect(none.isError).toBe(true)
     expect(none.text).toContain('criterion')
     expect((await call(c, 'record_run', { ...run, requestId: 'r5', taskId: id, checks: { taskId: id, runId: 'R1', result: 'no-criterion', diff: '같은 출력' } })).text).toContain('Recorded run R2')
+    const finding = { method: 'symbolic', result: 'holds', assumes: ['x > 0'], tool: 'SymPy' }
+    expect((await call(c, 'record_run', { ...run, requestId: 'r6', finding })).text).toContain('Recorded run R3')
+    expect((await call(c, 'record_run', { ...run, requestId: 'r7', finding: { ...finding, assumes: undefined } })).text).toContain('assumes')
     const lines = fs.readFileSync(path.join(dir(), `${id}.runs.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>)
-    expect(lines).toHaveLength(2)
+    expect(lines).toHaveLength(3)
+    expect(lines[2]).toMatchObject({ id: 'R3', finding })
     expect(lines[0]).toMatchObject({ id: 'R1', kind: 'formal', chat: 'c-fields' })
     expect(lines[1]).toMatchObject({ id: 'R2', chat: 'c-fields', checks: { result: 'no-criterion', diff: '같은 출력' } })
   })
@@ -120,6 +125,28 @@ describe('C8 · read_task와 도구 목록', () => {
     const hash = JSON.parse((await call(c, 'read_task', { id })).text).hash
     expect((await call(c, 'report_task', { id, baseHash: hash, kind: 'result', conclusion: '같다', endCheck: 'pass', summary: '요약', evidence: '근거', issues: [{ text: '남은 것' }], next: [{ task: '다음' }] })).text).toContain('The task is now result')
     expect((await call(c, 'report_task', { title: 'No switch', summary: 'x' })).text).toContain('task-format: 2')
+  })
+
+  it('저장소가 기본 브랜치가 아니면 보고가 어느 브랜치에 적혔는지 알린다 (두 형식 모두)', async () => {
+    const { mine } = syncRepo(tmp, 'report-branch')
+    const added = await app.inject({ method: 'POST', url: '/api/researches', payload: { path: mine } })
+    expect(added.statusCode, added.body).toBe(200)
+    const c = await connect({ outside: true })
+    const file = path.join(mine, 'workbench/research.yaml')
+    const old = fs.readFileSync(file, 'utf8')
+    const report = async (title: string) => {
+      fs.writeFileSync(file, `${old.trimEnd()}\ntask-format: 2\n`)
+      const v2 = await call(c, 'report_task', { project: 'report-branch', title, summary: '결론' })
+      fs.writeFileSync(file, old)
+      const id = /Added task (\S+) /.exec((await call(c, 'add_task', { project: 'report-branch', title: `${title} old`, task: 'Check', endCondition: 'Equal' })).text)![1]!
+      const { hash } = JSON.parse((await call(c, 'read_task', { project: 'report-branch', id })).text)
+      const v1 = await call(c, 'report_task', { project: 'report-branch', id, baseHash: hash, kind: 'result', conclusion: '같다', endCheck: 'pass', summary: '요약', evidence: '근거' })
+      expect([v2.isError, v1.isError], `${v2.text}\n${v1.text}`).toEqual([false, false])
+      return [v2.text, v1.text]
+    }
+    for (const x of await report('Before')) expect(x).not.toContain('written on')
+    gitTest(mine, 'switch', '-q', '-c', 'claude/code-work')
+    for (const x of await report('After')) expect(x).toContain('written on branch claude/code-work, not main')
   })
 
   it('앱 안 연구 대화의 목록에는 add_task가 없다. 앱 밖 입구에는 인계용으로 남는다', async () => {

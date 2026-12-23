@@ -4,7 +4,12 @@
 .ac-q-head { display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; }
 .ac-q-text { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text); }
 .ac-q-multi { font-size: var(--fs-xs); }
-.ac-q-opt-text { display: inline-flex; flex-direction: column; gap: 1px; }
+/* 선택지 한 줄: 번호 칸 · 글 칸. 글이 길면 글 칸 안에서 줄을 바꾸고, 선택지 사이는 선으로 가른다 (피드백 12/16 00:38) */
+.ac-q .ac-choices { gap: calc(2 * var(--sp-1) + 1px); }
+.ac-choice.ac-q-opt { position: relative; display: flex; align-items: baseline; }
+.ac-q-opt > b { flex: none; }
+.ac-q-opt + .ac-q-opt::before { content: ''; position: absolute; top: calc(-1 * var(--sp-1) - 1px); left: var(--sp-2); right: var(--sp-2); border-top: 1px solid var(--line); }
+.ac-q-opt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
 .ac-q-opt-text .muted { font-size: var(--fs-xs); }
 .ac-q .ac-choices textarea { width: 100%; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); resize: vertical; }
 .ac-q-picked { margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 2px; }

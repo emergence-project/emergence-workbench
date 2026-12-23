@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { buildFrontMatter, buildSettingTex, canonicalNoteFile, isBodyOnly, sameNoteFile, markdownToLatex, markRecords, resolveRecordMarks, PDF_RECORDS_PREAMBLE, type RecordMark, MD_PREAMBLE, parseLatexErrors, type Author, parseSynctexEdit, parseSynctexView, type LatexTemplate, type PdfBox, frontMatterLines } from '@rw/core'
+import { buildFrontMatter, buildSettingTex, canonicalNoteFile, isBodyOnly, sameNoteFile, latexTitle, markdownToLatex, markRecords, resolveRecordMarks, PDF_RECORDS_PREAMBLE, type RecordMark, MD_PREAMBLE, parseLatexErrors, type Author, parseSynctexEdit, parseSynctexView, type LatexTemplate, type PdfBox, frontMatterLines } from '@rw/core'
 import { hashOf, writeAtomic, isInside } from './fsutil.js'
 import { hasFrontMatter, hasMaketitle, needsBodyOnly, NOTE_MACROS } from './noteBody.js'
 import { COMPILE_STOPPED, compileStopped, isCompletePdf, noLatexmk, type CompileResult, type Engine } from './latex.js'
@@ -12,6 +12,7 @@ import { bibliographyLines, libraryCitedBib, LIBRARY_CITED_BIB, noteBibFiles } f
 import { writeFigureEmbeds, type FigureEmbedResolver } from './figureEmbeds.js'
 import { readNoteMeta, type NoteMeta } from './noteMeta.js'
 import { assertRealInside, isMarkdownNote, WorkbenchError, type NoteKind, type SaveResult, type Workbench } from './workbench.js'
+import { withBlocks } from './noteBlocks.js'
 import { t } from './i18n.js'
 import { addHighlightQuads, noteRecordMarks, XDVIPDFMX_PLAIN, type RecordScope } from './pdfRecords.js'
 import type { ManuscriptPart } from '@rw/core/contract/research'
@@ -192,15 +193,19 @@ function partOf(wb: Workbench, file: string): { abs: string; key: string } {
 }
 const partFile = (wb: Workbench, file: string) => partOf(wb, file).abs
 
-/** Markdown 노트가 부르는 그림 (노트 폴더 안의 그림·PDF만). 읽기 화면의 ![](파일)이 쓴다 */
+/**
+ * Markdown 노트가 부르는 그림 (노트 폴더 안의 그림·PDF만). 읽기 화면의 ![](파일)이 쓴다.
+ * outputs(작업물 폴더)를 주면 노트에 적은 작업물 그림 ../../outputs/<작업물>/<파일>도 내준다. 그 아래 폴더(앞 판 .versions/)는 아니다
+ */
 export const NOTE_ASSET = /\.(png|jpe?g|gif|svg|webp|pdf)$/i
-export function noteAsset(wb: Workbench, file: string, name: string): string {
+export function noteAsset(wb: Workbench, file: string, name: string, outputs?: string): string {
   const { abs } = partOf(wb, file)
   const dir = path.dirname(abs)
   const target = path.resolve(dir, name)
-  if (!target.startsWith(dir + path.sep) || !NOTE_ASSET.test(target)) throw new WorkbenchError(400, t(`노트 폴더 안의 그림이 아님: ${name}`, `Not a figure in the note folder: ${name}`))
+  const root = target.startsWith(dir + path.sep) ? dir : outputs && path.dirname(path.dirname(target)) === outputs ? path.dirname(target) : undefined
+  if (!root || !NOTE_ASSET.test(target)) throw new WorkbenchError(400, t(`노트 폴더나 작업물의 그림이 아님: ${name}`, `Not a figure in the note folder or an output: ${name}`))
   const real = fs.existsSync(target) ? fs.realpathSync(target) : ''
-  if (!real || !isInside(fs.realpathSync(dir), real) || !fs.statSync(real).isFile()) throw new WorkbenchError(404, t(`그림이 없음: ${name}`, `No such figure: ${name}`))
+  if (!real || !isInside(fs.realpathSync(root), real) || !fs.statSync(real).isFile()) throw new WorkbenchError(404, t(`그림이 없음: ${name}`, `No such figure: ${name}`))
   return real
 }
 
@@ -238,7 +243,8 @@ export const repoPreambleOf = (wb: Workbench) => path.join(wb.root, 'preamble.te
 export function inputRepoPreamble(file: string, searchPath: string[]): string[] {
   const ok = (p: string) => !/[\s{}%\\#~$^&]/.test(p)
   if (!ok(file)) return []
-  const dirs = searchPath.filter(ok).map((d) => `{${d.endsWith('/') ? d : `${d}/`}}`)
+  // 찾는 폴더는 공백이 있어도 TeX가 읽는다 (공백 든 라이브러리, 명세 91). 나머지 특수문자는 뺀다
+  const dirs = searchPath.filter((d) => ok(d.replace(/ /g, ''))).map((d) => `{${d.endsWith('/') ? d : `${d}/`}}`)
   return [
     `\\makeatletter\\def\\input@path{${dirs.join('')}}\\makeatother`,
     '\\makeatletter',
@@ -288,15 +294,16 @@ export function wrapBodyOnly(o: { template: LatexTemplate; noteFile: string; tit
 export function frontFor(template: LatexTemplate, authors: Author[], title: string, body: string, kind: NoteKind = 'paper', o: { byline?: boolean; date?: string } = {}): string[] {
   if (template.kind === 'slides' || hasFrontMatter(body)) return []
   const date = o.date ?? (kind === 'paper' ? '\\today' : '')
-  if (!(o.byline ?? kind === 'paper')) return [NO_TITLE_BLOCK, ...(title ? [noteHeading(title, date)] : [])]
-  return [...buildFrontMatter({ setup: template, authors, title, date }), ...(hasMaketitle(body) ? [] : ['\\maketitle'])]
+  const shown = latexTitle(title)
+  if (!(o.byline ?? kind === 'paper')) return [NO_TITLE_BLOCK, ...(shown ? [noteHeading(shown, date)] : [])]
+  return [...buildFrontMatter({ setup: template, authors, title: shown, date }), ...(hasMaketitle(body) ? [] : ['\\maketitle'])]
 }
 
 /** 연구노트에서 본문에 남은 \\maketitle과 초록(abstract)을 찍지 않게 하는 줄 */
 export const NO_TITLE_BLOCK = '\\let\\maketitle\\relax\\DeclareDocumentEnvironment{abstract}{+b}{}{}'
 
-/** 연구노트 맨 위에 두는 작은 제목 (저자·날짜 없이) */
-export const noteHeading = (title: string, date = '') => `{\\centering\\large\\bfseries ${title.replace(/[\\{}%#&$^_~]/g, ' ').replace(/\s+/g, ' ').trim()}\\par}${date ? `{\\centering\\small ${date}\\par}` : ''}\\bigskip`
+/** 연구노트 맨 위에 두는 작은 제목 (저자·날짜 없이). title은 latexTitle을 거친 글 */
+const noteHeading = (title: string, date = '') => `{\\centering\\large\\bfseries ${title}\\par}${date ? `{\\centering\\small ${date}\\par}` : ''}\\bigskip`
 
 /** 원고 전체 컴파일. 같은 원고는 한 번에 하나씩. template: 본문만 있는 노트에 붙일 서식, authors: 그 앞머리의 저자 */
 // pick: 컴파일 설정에서 고른 저자(차례대로)와 날짜 (10/4 20:56 "기본값을 정해두고, 원할 때 변경"). 빼면 원고는 authors 모두·\\today, 노트는 저자·날짜 없이
@@ -328,8 +335,10 @@ function compileInputs(wb: Workbench, key: string, o: ManuscriptCompileOptions) 
   const own = wb.readResearch().latexMacros
   const macros = own ? path.join(repo, own) : path.join(wb.root, 'macros.tex')
   const noteMacros = path.join(dir, NOTE_MACROS)
-  const figures = wrapped && isMarkdownNote(main) ? o.figures?.(text, [dir], true, true) : undefined
-  const body = wrapped && isMarkdownNote(main) ? markdownToLatex(text, { figure: figures?.figure, image: figures?.image }) : ''
+  // 끼워 넣은 블록은 원래 노트의 글로 (명세 123). 원래 노트가 바뀌면 body가 달라져 PDF가 낡은 것으로 보인다
+  const source = wrapped && isMarkdownNote(main) ? withBlocks(wb, main, text) : ''
+  const figures = wrapped && isMarkdownNote(main) ? o.figures?.(source, [dir], true, true) : undefined
+  const body = wrapped && isMarkdownNote(main) ? markdownToLatex(source, { figure: figures?.figure, image: figures?.image }) : ''
   const marks = wrapped && o.records ? noteRecordMarks(wb.root, main, o.records) : []
   const bibs = body ? noteBibFiles(wb, main, body) : []
   // 라이브러리에서 뽑을 항목이 있으면 references.bib도 입력으로 본다 (그 파일이 바뀌면 PDF가 낡는다)
@@ -428,7 +437,7 @@ async function doCompile(wb: Workbench, key: string, readOptions: () => Manuscri
       // 인용이 있으면 노트 폴더(없으면 프로젝트)의 .bib로 참고문헌 목록을 붙인다. 노트 폴더 것은 이름만, 밖의 것은 절대 경로
       if (md) {
         if (explicit.figures) writeFigureEmbeds(explicit.figures, out)
-        const toLatex = (src: string) => markdownToLatex(src, { figure: explicit.figures?.figure, image: explicit.figures?.image })
+        const toLatex = (src: string) => markdownToLatex(withBlocks(wb, main, src), { figure: explicit.figures?.figure, image: explicit.figures?.image })
         const body = explicit.marks.length ? withRecords(text, explicit.marks, engine, toLatex) : toLatex(text)
         const own = noteBibFiles(wb, main, body)
         // 거기 없는 인용 키는 공유 라이브러리 references.bib에서 그 항목만 빌드 폴더의 library-refs.bib로 뽑는다

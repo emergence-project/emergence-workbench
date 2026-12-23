@@ -6,6 +6,8 @@ import { CENTRAL_RID, DEBATE_RID, type Reviewer } from '@rw/core/contract/agentC
 import type { AskQuestion, Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
 import { ASK_TOOL, questionsOf } from './agentQuestions.js'
 export { answerQuestions } from './agentQuestions.js'
+import { boxedClone } from './appBox.js'
+import { inGitBox } from './gitBox.js'
 import { appEnv, personalReadable } from './appWorktree.js'
 import { protectedNote, readProtectedList } from './protectedList.js'
 import { andAuto, autoOf, reviewersOf, type AgentSettings } from '@rw/core'
@@ -74,8 +76,11 @@ export abstract class AgentChatsRun extends AgentChatsBase {
   /** 다른 에이전트의 검토 (agentReviewers.ts): 고른 검토자마다 따로 읽기만 하며 묻고 카드를 하나씩 붙인다. 읽는 중인 검토자는 건너뛴다 */
   review(id: string, auto = false, by: readonly Reviewer[] = ['codex']): Chat {
     const c = this.must(id)
-    const can = by.filter((a) => reviewerOf(a, this.deps))
+    let can = by.filter((a) => reviewerOf(a, this.deps))
     if (!can.length) throw new WorkbenchError(404, t(`${HERE.ko}에서는 ${by.map(reviewerName).join(' · ')} 검토를 쓸 수 없습니다`, `${by.map(reviewerName).join(', ')} review is not available on ${HERE.en}`))
+    // Gemini는 폴더의 설정에 적힌 프로그램을 띄운다: 격리에 든 작업 폴더에서 돌리면 에이전트가 적어 둔 것이 격리 밖에서 돈다
+    if (inGitBox(this.cwdOf(c))) can = can.filter((a) => a !== 'gemini')
+    if (!can.length) throw new WorkbenchError(409, t('격리에 든 대화는 Gemini가 검토할 수 없습니다. Codex 검토를 쓰세요', 'Gemini cannot review an isolated conversation. Use a Codex review'))
     const free = can.filter((a) => !c.items.some((it) => it.kind === 'review' && it.by === a && it.text === undefined && !it.error))
     if (!free.length) throw new WorkbenchError(409, t('이미 검토하는 중입니다', 'A review is already running'))
     const { prompt, edits } = reviewPrompt(c)
@@ -91,7 +96,14 @@ export abstract class AgentChatsRun extends AgentChatsBase {
    * 에이전트를 열어 첫 지시를 넘기고, 닫힐 때까지 여러 차례를 받는다. 차례가 끝나면(result) 쉬는 상태로 두고 열어 둔다:
    * 다음 지시는 send가 inbox로 바로 넘기고, 뒤에서 돌던 명령이 끝나 에이전트가 스스로 이어 가면 다시 일하는 중이 된다.
    */
+  /**
+   * 사용자가 화면에서 멈춰 세워 둔 대화인가 (명세 107 C7: 작업의 의견이 이런 대화를 깨우지 않는다). 앱 재시작 · 에이전트 · 한도로 멈춘 것은 아니다.
+   * 표시(stoppedBy)는 새 차례가 시작할 때 지운다. 차례가 끝날 때 지우면, 멈추는 신호 뒤에 「잘 끝남」이 늦게 온 차례에서 사라진다. 화면 · 다른 컴퓨터에는 보내지 않는다
+   */
+  stoppedByUser(id: string): boolean { const c = this.chats.get(id); return c?.state === 'stopped' && c.stoppedBy === 'user' }
+
   protected async run(c: Stored, prompt: string, images?: ImageIn[]): Promise<void> {
+    delete c.stoppedBy
     this.startedAt.set(c.id, Date.now())
     const abort = new AbortController()
     this.aborts.set(c.id, abort)
@@ -164,9 +176,9 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (!c.claims.includes(file)) c.claims.push(file)
         if (!c.changed.includes(file)) c.changed.push(file)
       }
-      const edited = (tool: string, input: Record<string, unknown>) => {
+      const edited = (tool: string, input: Record<string, unknown>, at?: string) => {
         if (app && (FILE_WRITE_TOOLS as readonly string[]).includes(tool)) {
-          const file = posix(path.relative(p.repo, path.resolve(p.repo, pathOf(input))))
+          const file = at ?? posix(path.relative(p.repo, path.resolve(p.repo, pathOf(input)))) // 잡은 이름과 같게 (다시 켠 뒤 changed 를 이 줄에서 되찾는다)
           const e = fileEditOf(tool, input)
           // 앞뒤 글을 모르는 고침(Codex의 패치 등)은 차례 끝의 git diff로 보인다
           if (e.added || e.removed) { touched.add(file); this.push(c, { kind: 'edit', at: now(), file, ...e }) }
@@ -195,7 +207,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         // 새 카드를 띄우면 앞 카드의 허락은 버린다: 이 카드에서 거절하면 허락이 남지 않는다. 다시 켜기 전의 허락도 이 호출에는 쓰지 않고 버린다 (12/1 독립 검토)
         if (risky) { delete c.riskOk; if (c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed }
         if (v.kind === 'allow') {
-          if (v.claim) { claim(v.claim); edited(tool, input) }
+          if (v.claim) { claim(v.claim); edited(tool, input, v.claim) }
           return { allow: true }
         }
         if (v.kind === 'deny') {
@@ -203,7 +215,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
           return { allow: false, message: v.message }
         }
         // 허락한 일: 잡기 · 고친 파일. 우회는 돌릴 때마다 대화에 남긴다 (언제 · 어느 대화 · 무슨 명령)
-        const ran = (how: 'once' | 'always') => { claim(v.claim); edited(tool, input); if (v.bypass !== undefined) this.push(c, { kind: 'bypass', at: now(), command: v.bypass, how }) }
+        const ran = (how: 'once' | 'always') => { claim(v.claim); edited(tool, input, v.claim); if (v.bypass !== undefined) this.push(c, { kind: 'bypass', at: now(), command: v.bypass, how }) }
         // 되돌릴 수 없는 일이면 사용자가 문장을 쳐서 허락한다 (12/9 할 일 31, critical.ts heavyOf): 묻는 판정은 그대로이고 카드에 대상만 붙인다. 옛 「늘」로도 지나가지 않는다
         const heavy = heavyOf({ tool: tool.replace(MCP, ''), summary: v.summary, does: v.does, plan: v.plan, cmd: typeof input.command === 'string' ? input.command : undefined, unread: v.key.startsWith('unread:') })
         if (!heavy && c.alwaysKeys?.some((a) => a.key === v.key)) {
@@ -291,7 +303,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (got.answer === 'deny' || !got.answers) return { allow: false, message: got.note ? `The user closed the questions without picking and said: ${got.note}` : 'The user closed the questions without answering. Continue without these answers or ask in words.' }
         return { allow: true, input: { ...input, answers: got.answers } }
       }
-      const env = { ...(app && appEnv(c.id)), ...accountEnv(this.deps.accounts, c) }
+      const env = { ...(app && appEnv(c.id, (c.agent ?? 'claude-code') === 'claude-code' ? c.worktree : undefined)), ...accountEnv(this.deps.accounts, c) }
       // 받는 지침 (12/4 D1, agentGuide.ts): 다른 앱(profile)을 고치는 대화는 그 앱의 규칙을 따르므로 넣지 않는다. 언어는 설정 › 대화 언어
       const guideOf = (kind: GuideKind, repo?: string) => ({ ...(this.deps.guide && !app?.profile?.id && { guide: this.deps.guide({ kind, ...(repo && { repo }) }) }), ...(this.deps.lang && { lang: this.deps.lang() }) })
       // 중앙이 연 하위 대화는 시작할 때 서버 주소 · 작업 폴더 · 계정을 안다 (11/30 피드백 「하위 대화」)
@@ -309,7 +321,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         ...(c.rid !== CENTRAL_RID && c.rid !== DEBATE_RID && { skillsRepo: p.repo }),
         extraDirs: app ? [] : this.deps.extraDirs(),
         brief: (app
-          ? appBriefFor({ branch: c.branch ?? '', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...guideOf(c.feedback ? 'feedback' : 'app') })
+          ? appBriefFor({ branch: c.branch ?? '', boxed: !!c.worktree && boxedClone(c.worktree) && (c.agent ?? 'claude-code') === 'claude-code', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...guideOf(c.feedback ? 'feedback' : 'app') })
           : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : 'project', p.repo) }))
           + (needsTitle(c) ? `\n${TITLE_BRIEF}` : ''), // 첫 줄 제목이면 첫 답 끝에 한 번 짓기 (12/2, agentChatTitle.ts)
         write: c.write,
@@ -335,7 +347,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (e.type === 'status') { if (!!c.compacting !== e.compacting) { c.compacting = e.compacting || undefined; this.touch(c) } continue }
         // 쉬던 에이전트가 스스로 이어 감 (뒤에서 돌던 명령이 끝남 등) 또는 쉬는 동안 받은 지시
         if (!LIVE.has(c.state)) {
-          c.state = 'running'
+          c.state = 'running'; delete c.stoppedBy
           if (session.idle) { clearTimeout(session.idle); session.idle = undefined }
           turnStart()
           this.touch(c)

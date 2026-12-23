@@ -23,7 +23,9 @@ import { markFirstRun } from './registryConfig.js'
 import { prepareStarter } from './starter.js'
 import { gitUsable, setAppIdentity, setFallbackIdentity } from './git.js'
 import { serveStatic } from './static.js'
-import { writeServerInfo } from './appKey.js'
+import { ensureServerKey, writeServerInfo } from './appKey.js'
+import { appBoxAsked, freshKeyForBox, setAppBox } from './appBox.js'
+import { useGitBox } from './gitBox.js'
 import { BUSY_RESTART_GAP_MS } from './restartHold.js'
 import { appPush } from './appPush.js'
 import { exitWithParent } from './parentLink.js'
@@ -285,7 +287,15 @@ if (bundled && process.env.RW_SANDBOX !== '1') {
   } catch (e) { console.warn(`처음 켤 때 라이브러리를 만들지 못했습니다: ${(e as Error).message}`) }
 }
 // 설치 파일로 깐 앱: 창이 켤 때마다 만든 열쇠(appKey.ts). 예제 모드는 쓰지 않는다
-const serverKey = process.env.RW_SANDBOX !== '1' && process.env.RW_KEY ? process.env.RW_KEY : undefined
+const windowKey = process.env.RW_SANDBOX !== '1' && process.env.RW_KEY ? process.env.RW_KEY : undefined
+// 저장소에서 돌리는 실사용 서버: 설정 폴더에 둔 열쇠를 쓴다 (명세 58). 요구하는 것은 앱 고치기 대화의 격리를 켰을 때다 (appBox.ts, `pnpm app:box on`). 끄면 나눠 주기만 한다
+const keepKey = !windowKey && process.env.RW_SANDBOX !== '1' && process.env.RW_STATIC === '1'
+const boxed = keepKey && appBoxAsked(configDir)
+if (boxed && freshKeyForBox(configDir)) console.log('앱 고치기 대화의 격리를 켰습니다: 앱 열쇠를 새로 만들어, 열려 있던 브라우저 · 폰은 앱을 다시 이어야 합니다 (pnpm app:open)')
+const serverKey = windowKey ?? (keepKey ? ensureServerKey(configDir) : undefined)
+const keyMode = keepKey ? { required: boxed || process.env.RW_KEY_REQUIRED === '1', keep: true } : undefined
+setAppBox(boxed)
+useGitBox(boxed ? configDir : undefined)
 // 열쇠는 이 서버만 쥔다 (11/27 보안 검토): 이 서버가 띄우는 git · 에이전트 · 터미널이 물려받지 않게 환경에서 뺀다. 앱 안 에이전트의 MCP는 열쇠를 따로 받고,
 // 바깥 MCP 입구(pnpm mcp)는 포트도 없으면 server.json(이 사용자만 읽음)에서 포트와 열쇠를 함께 찾는다 (appKey.ts serverTarget)
 if (process.env.RW_KEY) { delete process.env.RW_KEY; delete process.env.RW_PORT }
@@ -297,7 +307,7 @@ for (const name of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']) {
 // 앱 고치기는 앱 저장소에 올릴 권한이 있는 관리자 앱에서만 (appPush.ts, 12/12). 바깥 앱이면 묻지 않는다
 const outside = process.env.RW_SANDBOX !== '1' && !personal && !process.env.RW_FEEDBACK_DIR
 const push = appRepo && !outside ? await appPush(repoRoot, configDir) : null
-const app = buildApp({ configDir, google, ...(calendars && { calendars }), ...(process.env.RW_SANDBOX === '1' && { agentRunner: sampleAgentRunner, agentApp: sampleAppWork(path.join(configDir, 'agent-worktrees'), path.join(feedbackDir, 'pictures')) }), watch: true, sandbox: process.env.RW_SANDBOX === '1', ...(process.env.RW_SANDBOX === '1' && running && { aboutRepo: { root: repoRoot, running } }), feedbackDir, feedbackPublish: process.env.RW_SANDBOX !== '1' && (!!personal || !!process.env.RW_FEEDBACK_DIR), feedbackAutoPublishMs: 30_000, outside, appPush: push, feedbackSync: personal && !process.env.RW_FEEDBACK_DIR ? () => pullPersonal(personalDir) : undefined, personalDir: personal ? personalDir : undefined, appRepo, appAutoUpdate: { everyMs: 10 * 60_000, idleMs: 5 * 60_000, busyGapMs: BUSY_RESTART_GAP_MS }, researchAutoPullMs: process.env.RW_SANDBOX === '1' ? undefined : 10 * 60_000, peoplePapersMs: process.env.RW_SANDBOX === '1' ? undefined : 6 * 60 * 60_000, recordsAutoPublishMs: process.env.RW_SANDBOX === '1' ? undefined : 30_000, appVersion: (running ?? bundled?.commit)?.slice(0, 7), ...(bundled && { bundled: { commit: bundled.commit ?? '', builtAt: bundled.builtAt ?? '', ...(bundled.version && { version: bundled.version }) } }), backup, port, ...(serverKey && { key: serverKey }) })
+const app = buildApp({ configDir, google, ...(calendars && { calendars }), ...(process.env.RW_SANDBOX === '1' && { agentRunner: sampleAgentRunner, agentApp: sampleAppWork(path.join(configDir, 'agent-worktrees'), path.join(feedbackDir, 'pictures')) }), watch: true, sandbox: process.env.RW_SANDBOX === '1', ...(process.env.RW_SANDBOX === '1' && running && { aboutRepo: { root: repoRoot, running } }), feedbackDir, feedbackPublish: process.env.RW_SANDBOX !== '1' && (!!personal || !!process.env.RW_FEEDBACK_DIR), feedbackAutoPublishMs: 30_000, outside, appPush: push, feedbackSync: personal && !process.env.RW_FEEDBACK_DIR ? () => pullPersonal(personalDir) : undefined, personalDir: personal ? personalDir : undefined, appRepo, appAutoUpdate: { everyMs: 10 * 60_000, idleMs: 5 * 60_000, busyGapMs: BUSY_RESTART_GAP_MS }, researchAutoPullMs: process.env.RW_SANDBOX === '1' ? undefined : 10 * 60_000, peoplePapersMs: process.env.RW_SANDBOX === '1' ? undefined : 6 * 60 * 60_000, recordsAutoPublishMs: process.env.RW_SANDBOX === '1' ? undefined : 30_000, appVersion: (running ?? bundled?.commit)?.slice(0, 7), ...(bundled && { bundled: { commit: bundled.commit ?? '', builtAt: bundled.builtAt ?? '', ...(bundled.version && { version: bundled.version }) } }), backup, port, ...(serverKey && { key: serverKey }), ...(keyMode && { keyMode }) })
 // 예제 달력은 앱을 만든 뒤에 넣는다: 달력 이름(X-WR-CALNAME)이 설정의 화면 언어를 따르게
 if (calendars && !builtInGoogle && !calendars.count) await calendars.add(SAMPLE_FEED_URL)
 
@@ -323,7 +333,8 @@ if (process.env.RW_EXIT_WITH_PARENT === '1') {
   })
 }
 // 앱 밖에서 등록한 에이전트의 MCP 입구가 이번 포트와 열쇠를 찾게 한다 (mcp.ts serverTarget)
-if (serverKey) {
+// 저장소에서 다른 포트로 잠깐 켠 둘째 서버는 적지 않는다: 끄고 나면 MCP 입구가 죽은 포트를 부른다
+if (serverKey && (!keepKey || port === 5174)) {
   try { writeServerInfo(configDir, { url: `http://127.0.0.1:${port}`, key: serverKey, pid: process.pid }) } catch (e) { console.warn(`server.json을 쓰지 못했습니다: ${(e as Error).message}`) }
 }
 console.log(`research-workspace server: http://127.0.0.1:${port}  config=${configDir}`)

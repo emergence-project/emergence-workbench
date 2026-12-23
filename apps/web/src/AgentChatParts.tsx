@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, DEBATE_RID, type ChatItem, type ChatRow, type ChatState } from './api'
 import { askConfirm } from './askText'
-import { relativeTime } from './format'
+import { countBadge, relativeTime } from './format'
 import { HERE, plural, t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
@@ -14,7 +14,8 @@ import { store } from './store'
 import { asksMe, inBackground, isUnseen, myTurn, shownState, useSeen } from './agentSeen'
 import { flash } from './flash'
 import { appInView } from './bannerQueue'
-import { AgentChip, isClaude } from './AgentPick'
+import { AgentChip } from './AgentPick'
+import { isClaude } from './agentKind'
 import { ChatMark } from './PlaceMark'
 import { UPDATE_HOLD_REASON, useUpdateHolding } from './AppUpdate'
 import { Tag } from './parts/Tag'
@@ -259,6 +260,6 @@ export function AgentRailCount() {
   // 답할 것만 주황 수, 끝났는데 열어 보지 않은 대화 · 오류는 파랑 점(소식)
   const n = shown.filter(toAnswer).length
   const news = shown.filter((c) => !toAnswer(c) && (c.state === 'error' || isUnseen(c))).length
-  if (n) return <span className="rail-count" title={t(`답할 대화 ${n}개 (허락 · 계획을 기다리거나 에이전트가 물음)`, `${plural(n, 'conversation')} to answer (waiting for approval or a plan, or the agent asked)`)}>{n}</span>
+  if (n) return <span {...countBadge(n)} title={t(`답할 대화 ${n}개 (허락 · 계획을 기다리거나 에이전트가 물음)`, `${plural(n, 'conversation')} to answer (waiting for approval or a plan, or the agent asked)`)} />
   return news ? <span className="rail-new" role="img" aria-label={t(`새 소식이 있는 대화 ${news}개`, `${plural(news, 'conversation')} with news`)} title={t(`새 소식이 있는 대화 ${news}개 (끝났는데 열어 보지 않음 · 오류)`, `${plural(news, 'conversation')} with news (finished and not opened, or stopped with an error)`)} /> : null
 }

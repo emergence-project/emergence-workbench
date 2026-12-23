@@ -3,7 +3,7 @@
   "rules": [
     {
       "id": "high-risk-human-merge",
-      "rule": "고위험 영역(권한 판정 · 저절로 지우기 · 두 컴퓨터 합치기 · 비밀값 · CI)을 고친 PR은 CI 초록 · Fable 독립 검토(권한 판정이면 main 비교까지)를 갖춰 사용자에게 브리핑하고, 승인을 받아 에이전트가 합친다",
+      "rule": "고위험 영역(권한 판정 · 저절로 지우기 · 두 컴퓨터 합치기 · 비밀값 · CI)을 고친 PR은 CI 초록 · Fable 독립 검토(권한 판정이면 main 비교까지)를 갖춰 에이전트가 합친다. 사용자의 승인은 앱 안에서는 브리핑 뒤의 허락 카드, 앱 밖에서는 승인한 작업 명세다",
       "where": "소개 › PR과 합치기, apps/server/src/highRisk.ts (앱의 합치기 관문: 목록 · PR의 바뀐 파일 읽기 · app_merge 허락 카드)",
       "kind": "safety",
       "since": "2026-11-27",
@@ -32,7 +32,7 @@
       "enforce": "both",
       "toCode": "독립 검토 결과(chat_review)가 그 커밋에 있을 때만 허락 카드를 열게. 저장소 쪽은 고위험 경로에 CODEOWNERS · 브랜치 보호",
       "en": {
-        "rule": "A PR that changes a high-risk area (permission verdicts, automatic deletion, merging files between two computers, secrets, CI) needs green CI and an independent Fable review (plus a comparison with main for permission verdicts); the agent then briefs the user and merges once the user approves",
+        "rule": "A PR that changes a high-risk area (permission verdicts, automatic deletion, merging files between two computers, secrets, CI) needs green CI and an independent Fable review (plus a comparison with main for permission verdicts); the agent then merges. The user's approval is the permission card after a briefing inside the app, and the approved work spec outside it",
         "why": "11/25 review: the last 60 PRs were merged without human review, and some of them widened permissions",
         "where": "About › Pull requests and merging; apps/server/src/highRisk.ts (the app's merge gate: the list, reading a PR's changed files, the app_merge permission card)",
         "note": "Changed 11/30: having the user press the merge button was a bottleneck, so the agent merges and the user only approves after reading the briefing. An independent review (Fable) is now required. At review, look at how many merges the user blocked after a briefing and how many problems the review found. 12/1: the app merged a feedback PR that changed the permission verdict on its own, with no review or briefing (the rule existed only in text). Merging inside the app is now blocked in code: high-risk PRs are never merged automatically, and app_merge opens a permission card only the user can answer and merges only the approved commit. Whether the independent review and briefing actually happened, and merges outside the app (gh pr merge by agents working directly in this repository), are still enforced only in text",
@@ -644,7 +644,7 @@
           "scripts/agent-feedback.mjs"
         ],
         "seams": [
-          "apps/server/src/agentCentral.ts",
+          "apps/server/src/agentCentralOpen.ts",
           "apps/server/src/agentCentralReview.ts",
           "apps/server/src/agentChatsBase.ts",
           "apps/server/src/agentFeedbackCard.ts",
@@ -858,7 +858,7 @@
     },
     {
       "id": "release-contract",
-      "rule": "내려받는 앱은 .agents/reference/release-contract.md의 계약을 지키고, 릴리스에는 관문(release-gate.mjs)을 통과한 파일만 붙는다. 맥 dmg는 공증된 것만",
+      "rule": "내려받는 앱은 .agents/reference/release-contract.md의 계약을 지키고, 릴리스에는 관문(release-gate.mjs)을 통과한 파일만 붙는다. 공증 전의 맥 dmg는 「그래도 열기」 안내를 달고 붙인다",
       "where": "소개 › PR과 합치기, .github/workflows/desktop.yml, scripts/ci/release-gate.mjs",
       "kind": "safety",
       "audience": "fixes",
@@ -878,7 +878,7 @@
       "verdict": "watch",
       "note": "관문은 기계가 판정한다(릴리스 일이 통과한 파일만 붙인다). 글로 남는 것은 \"관문을 끄거나 우회하지 않는다\"뿐이다. 첫 서명 릴리스와 그 뒤 릴리스에서 관문이 막은 것(진짜 문제)과 헛걸음(검사 탓 실패)을 센다",
       "en": {
-        "rule": "The downloadable app keeps the contract in .agents/reference/release-contract.md, and releases attach only files that pass the gate (release-gate.mjs). Mac dmg files only if notarized",
+        "rule": "The downloadable app keeps the contract in .agents/reference/release-contract.md, and releases attach only files that pass the gate (release-gate.mjs). A Mac dmg that is not notarized yet is attached with the Open Anyway steps",
         "why": "11/27 review: the Mac app was a window that launched the repository folder, so there was no Mac download, and the built app had a broken signature that recipients' Macs blocked. The server in a hand-made release didn't know its version number. Things that worked only on the build machine shipped as is",
         "where": "About › Pull requests and merging; .github/workflows/desktop.yml, scripts/ci/release-gate.mjs",
         "note": "The machine judges the gate (the release job attaches only passing files). All that remains in text is \"don't turn off or bypass the gate\". For the first signed release and those after, count what the gate blocked (real problems) and false alarms (failures caused by the check)"
@@ -1307,7 +1307,7 @@
     },
     {
       "id": "bug-root-cause",
-      "rule": "버그를 고칠 때 가리킨 곳만 고치지 않는다: 근본 원인(그것을 허용한 설계 · 습관까지), 같은 원인이 남은 곳 목록, 재발을 막을 검사 · 시험 제안을 찾고, 고친 커밋 · PR 설명 · 피드백 답에 「근본 원인: · 같은 원인: · 막기:」 세 줄로 적는다",
+      "rule": "버그를 고칠 때 가리킨 곳만 고치지 않는다: 근본 원인(그것을 허용한 설계 · 습관까지), 같은 원인이 남은 곳 목록, 재발을 막을 검사 · 시험을 찾는다. 고친 커밋에 `근본 원인:` 한 줄을 적고, 같은 원인이 남은 곳과 막는 검사는 있을 때만 적는다",
       "where": ".agents/rules/development.md(개발 원칙 「Fixing a bug」)",
       "kind": "process",
       "since": "2026-12-14",
@@ -1317,16 +1317,16 @@
       },
       "review": "2027-01-13",
       "verdict": "watch",
-      "note": "다시 볼 때: 버그 PR 중 세 줄을 쓴 비율, 「같은 원인」 목록에서 실제로 고친 곳 수, 제안한 검사가 만들어져 다른 버그를 잡은 수를 본다. 세 줄이 의례가 되면(목록이 늘 「없음」) 고친다",
+      "note": "다시 볼 때: 버그 PR 중 `근본 원인:` 줄을 쓴 비율, 「같은 원인」 목록에서 실제로 고친 곳 수, 제안한 검사가 만들어져 다른 버그를 잡은 수를 본다. 12/22: 규칙 뒤의 커밋 79개 가운데 2개만 세 줄을 써서, 꼭 쓰는 줄을 `근본 원인:` 하나로 줄였다(사용자 「다 수정해」)",
       "audience": "fixes",
       "enforce": "prompt",
-      "toCode": "수정 피드백의 처리 기록에 근본 원인 · 같은 원인 · 막기 칸을 두고, 버그 PR 설명에 세 줄이 없으면 CI가 알리게",
+      "toCode": "수정 피드백의 처리 기록에 근본 원인 칸을 두고, 버그 PR에 그 줄이 없으면 CI가 알리게",
       "en": {
-        "rule": "When fixing a bug, do not fix only the spot pointed at: find the root cause (down to the design or habit that allowed it), list other places with the same cause, propose a check or test that prevents a repeat, and write them as three lines (근본 원인 · 같은 원인 · 막기) in the fix commit, the PR description and the feedback answer",
+        "rule": "When fixing a bug, do not fix only the spot pointed at: find the root cause (down to the design or habit that allowed it), list other places with the same cause, and find a check or test that prevents a repeat. Write one 근본 원인: line in the fix commit; list the other places and the check only when there are any",
         "why": "12/14 user: the agent header ⋯ menu was clipped in the Mac app (#1291) because there was no shared way to float popups, a design hole. The user wants agents to find root causes instead of patching, so similar bugs do not come back",
         "where": ".agents/rules/development.md (Development principles, \"Fixing a bug\")",
-        "note": "At review: the share of bug PRs with the three lines, how many listed same-cause places were actually fixed, and how many proposed checks were built and caught other bugs. If the lines become a ritual (the list is always \"none\"), change the rule",
-        "toCode": "Give a fix feedback record fields for root cause, same cause and prevention, and have CI flag a bug PR whose description lacks the three lines"
+        "note": "At review: the share of bug PRs with the 근본 원인: line, how many listed same-cause places were actually fixed, and how many proposed checks were built and caught other bugs. 12/22: only 2 of 79 commits after the rule carried the three lines, so only the 근본 원인: line is now required (user decision)",
+        "toCode": "Give a fix feedback record a field for the root cause, and have CI flag a bug PR that lacks it"
       }
     }
   ]

@@ -23,22 +23,24 @@ export function PdfToc({ items, current, onGo, onClose }: { items: OutlineItem[]
 }
 
 /** 찾기 칸: Enter 다음 · ⇧Enter 이전 · Esc 닫기 */
-export function PdfFind({ query, onQuery, count, index, loading, onStep, onClose }: {
-  query: string; onQuery(q: string): void; count: number; index: number; loading: boolean; onStep(dir: 1 | -1): void; onClose(): void
+export function PdfFind({ label = t('PDF에서 찾기', 'Find in PDF'), query, onQuery, count, index, loading, onStep, onClose }: {
+  /** 무엇에서 찾는지 (작업물 탭의 글 · 표도 이 칸을 쓴다) */
+  label?: string
+  query: string; onQuery(q: string): void; count: number; index: number; loading: boolean; /** 없으면 하나씩 옮기지 않고 찾은 수만 보인다 (표의 줄 찾기) */ onStep?(dir: 1 | -1): void; onClose(): void
 }) {
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => { input.current?.focus(); input.current?.select() }, [])
   return (
     <div className="pdf-find" data-ui="찾기 칸" role="search">
-      <input ref={input} value={query} placeholder={t('PDF에서 찾기', 'Find in PDF')} aria-label={t('PDF에서 찾기', 'Find in PDF')}
+      <input ref={input} value={query} placeholder={label} aria-label={label}
         onChange={(e) => onQuery(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') { e.preventDefault(); onStep(e.shiftKey ? -1 : 1) }
+          if (e.key === 'Enter') { e.preventDefault(); onStep?.(e.shiftKey ? -1 : 1) }
           if (e.key === 'Escape') { e.preventDefault(); onClose() }
         }} />
-      <span className="pdf-find-count muted">{!query.trim() ? '' : loading && !count ? '…' : count ? `${index + 1} / ${count}` : t('없음', 'None')}</span>
-      <IconButton sm aria-label={t('이전 찾은 곳', 'Previous match')} title={t('이전 (⇧Enter)', 'Previous (⇧Enter)')} disabled={!count} onClick={() => onStep(-1)}>↑</IconButton>
-      <IconButton sm aria-label={t('다음 찾은 곳', 'Next match')} title={t('다음 (Enter)', 'Next (Enter)')} disabled={!count} onClick={() => onStep(1)}>↓</IconButton>
+      <span className="pdf-find-count muted">{!query.trim() ? '' : loading && !count ? '…' : count ? (onStep ? `${index + 1} / ${count}` : t(`${count.toLocaleString()}줄`, count === 1 ? '1 row' : `${count.toLocaleString()} rows`)) : t('없음', 'None')}</span>
+      {onStep && <><IconButton sm aria-label={t('이전 찾은 곳', 'Previous match')} title={t('이전 (⇧Enter)', 'Previous (⇧Enter)')} disabled={!count} onClick={() => onStep(-1)}>↑</IconButton>
+      <IconButton sm aria-label={t('다음 찾은 곳', 'Next match')} title={t('다음 (Enter)', 'Next (Enter)')} disabled={!count} onClick={() => onStep(1)}>↓</IconButton></>}
       <IconButton sm aria-label={t('찾기 닫기', 'Close find')} title={t('닫기 (Esc)', 'Close (Esc)')} onClick={onClose}><span className="ico">{Icon.x}</span></IconButton>
     </div>
   )

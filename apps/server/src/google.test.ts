@@ -22,9 +22,9 @@ beforeAll(() => {
 afterAll(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
 
 async function connect() {
-  const go = await app.inject({ url: '/api/google/connect?return=/%23/', headers: host })
-  expect(go.statusCode).toBe(302)
-  const url = new URL(go.headers.location as string)
+  const go = await app.inject({ method: 'POST', url: '/api/google/connect', headers: host, payload: { return: '/#/' } })
+  expect(go.statusCode).toBe(200)
+  const url = new URL(go.json<{ url: string }>().url)
   const state = url.searchParams.get('state')!
   const back = await app.inject({ url: `/api/google/callback?code=abc&state=${state}`, headers: host })
   expect(back.statusCode).toBe(302)
@@ -34,7 +34,7 @@ async function connect() {
 describe('구글 연결', () => {
   it('클라이언트 ID가 없으면 연결하지 않는다', async () => {
     expect((await app.inject({ url: '/api/google' })).json()).toMatchObject({ configured: false, builtIn: false, connected: false })
-    expect((await app.inject({ url: '/api/google/connect', headers: host })).statusCode).toBe(409)
+    expect((await app.inject({ method: 'POST', url: '/api/google/connect', headers: host, payload: {} })).statusCode).toBe(409)
   })
 
   it('클라이언트 ID 모양을 확인하고, 비밀번호는 화면에 돌려주지 않는다', async () => {
@@ -46,12 +46,12 @@ describe('구글 연결', () => {
   })
 
   it('이 컴퓨터 밖의 주소로는 로그인을 시작하지 않는다 (주소 확인이 먼저 막는다)', async () => {
-    expect((await app.inject({ url: '/api/google/connect', headers: { host: 'evil.example.com' } })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'POST', url: '/api/google/connect', headers: { host: 'evil.example.com' }, payload: {} })).statusCode).toBe(403)
   })
 
   it('구글 로그인 주소에 PKCE와 민감하지 않은 권한만 담는다 (11/30: 달력은 iCal 주소로)', async () => {
-    const go = await app.inject({ url: '/api/google/connect', headers: host })
-    const url = new URL(go.headers.location as string)
+    const go = await app.inject({ method: 'POST', url: '/api/google/connect', headers: host, payload: {} })
+    const url = new URL(go.json<{ url: string }>().url)
     expect(url.origin).toBe('https://accounts.google.com')
     expect(url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:8130/api/google/callback')
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
@@ -66,9 +66,9 @@ describe('구글 연결', () => {
   })
 
   it('로그인 뒤 돌아갈 주소는 이 앱 안의 경로만 받는다 (/\\evil.com 같은 바깥 주소는 설정으로)', async () => {
-    for (const [ret, expected] of [['/%5Cevil.com', '/#/settings'], ['//evil.com', '/#/settings'], ['/%23/home', '/#/home']] as const) {
-      const go = await app.inject({ url: `/api/google/connect?return=${ret}`, headers: host })
-      const state = new URL(go.headers.location as string).searchParams.get('state')!
+    for (const [ret, expected] of [['/\\evil.com', '/#/settings'], ['//evil.com', '/#/settings'], ['/#/home', '/#/home']] as const) {
+      const go = await app.inject({ method: 'POST', url: '/api/google/connect', headers: host, payload: { return: ret } })
+      const state = new URL(go.json<{ url: string }>().url).searchParams.get('state')!
       const back = await app.inject({ url: `/api/google/callback?code=abc&state=${state}`, headers: host })
       expect(back.headers.location).toBe(expected)
     }
@@ -212,8 +212,8 @@ describe('공용 구글 클라이언트', () => {
     }) as typeof fetch
     const a = buildApp({ configDir, google: new Google(configDir, f, false, BUILT_IN) })
     const connect = async () => {
-      const go = await a.inject({ url: '/api/google/connect', headers: host })
-      const url = new URL(go.headers.location as string)
+      const go = await a.inject({ method: 'POST', url: '/api/google/connect', headers: host, payload: {} })
+      const url = new URL(go.json<{ url: string }>().url)
       expect((await a.inject({ url: `/api/google/callback?code=abc&state=${url.searchParams.get('state')}`, headers: host })).statusCode).toBe(302)
       return url.searchParams.get('client_id')
     }

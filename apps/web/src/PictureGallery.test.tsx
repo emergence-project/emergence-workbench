@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { PictureGallery } from './PictureGallery'
+import type { PillComment } from './parts/PillBar'
 
 const pic = (name: string) => ({ src: `/p/${name}.png`, label: name, alt: `${name} 그림` })
 
@@ -15,5 +16,11 @@ describe('그림 크게 보기', () => {
     const html = renderToStaticMarkup(<PictureGallery pictures={[pic('가'), pic('나')]} start={0} onClose={() => {}} />)
     expect(html).toContain('/p/가.png')
     expect(html).toContain('1/2')
+  })
+  it('막대: 확대/축소는 늘, 댓글은 받는 곳이 있을 때만 (노트 그림 · 앱 문제 보고 · 지난 처리에는 없다)', () => {
+    const show = (comment?: PillComment) => renderToStaticMarkup(<PictureGallery pictures={[pic('가')]} start={0} onClose={() => {}} comment={comment} />)
+    expect(show()).toContain('data-ui="확대"')
+    expect(show()).not.toContain('data-ui="댓글"')
+    expect(show({ on: false, count: 0, tip: '', onToggle: () => {} })).toContain('data-ui="댓글"')
   })
 })

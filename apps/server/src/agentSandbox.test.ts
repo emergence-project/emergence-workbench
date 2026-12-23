@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { gitDirsOf, LOOPBACK_DENIED, ownComputer, projectSlug, sandboxFor, sandboxForRun, type SandboxInput } from './agentSandbox.js'
+import { gitDirsOf, LOOPBACK_DENIED, ownComputer, projectSlug, readRules, sandboxFor, sandboxForRun, type SandboxInput } from './agentSandbox.js'
 import { setAppHosts } from './agentLoopback.js'
 import { ACP_AGENTS } from './agentKinds.js'
 import { HOME_SECRETS, touchesSecret } from '@rw/core'
@@ -251,5 +251,17 @@ describe('격리 안의 명령이 인터넷에 나갈 때 (SandboxNetworkAccess)
     const o = { names: ['mac.tail1234.ts.net'], addresses: ['192.168.0.7', 'fe80::aede:48ff:fe00:1122%en0', '100.101.102.103'], hostname: 'Mac-Studio.local' }
     for (const h of ['192.168.0.7', '100.101.102.103', 'fe80::aede:48ff:fe00:1122', '[FE80::AEDE:48FF:FE00:1122]', '::ffff:192.168.0.7', '3232235527', 'mac-studio.local', 'Mac-Studio', 'mac-studio.local.', 'MAC.tail1234.ts.net', 'localhost:5174', '127.0.0.1:5174', '[::1]:5174', 'http://localhost', 'mac-studio.local:22']) expect(ownComputer(h, o), h).toBe(true)
     for (const h of ['192.168.0.8', '10.0.0.5', 'printer.local', 'mac-studio.example.com', 'other.tail1234.ts.net', 'localtest.me', 'localhost.example.com', 'notlocalhost', '128.0.0.1', '1.0.0.127', 'pypi.org', 'pypi.org:443', '']) expect(ownComputer(h, o), h).toBe(false)
+  })
+})
+
+describe('Claude Code 자신의 읽기 거절 (readRules)', () => {
+  it('앱 열쇠는 늘, 격리에 든 대화는 막힌 곳 모두를 막고 다시 연 곳은 막지 않는다', () => {
+    const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-rules-'))), cfg = path.join(base, 'cfg'), dir = path.join(cfg, 'agent-worktrees/a')
+    for (const d of [dir, path.join(cfg, 'agent-worktrees/b'), path.join(cfg, 'chats')]) fs.mkdirSync(d, { recursive: true })
+    expect(readRules(cfg)).toEqual([`Read(/${cfg}/app-key)`, `Read(/${cfg}/app-key/**)`])
+    const rules = readRules(cfg, { enabled: true, filesystem: { allowWrite: [], denyWrite: [], denyRead: [cfg, path.join(base, '.ssh')], allowRead: [dir] }, network: { deniedDomains: [] } })
+    for (const p of [`${cfg}/app-key`, `${cfg}/chats/**`, `${cfg}/agent-worktrees/b/**`, `${base}/.ssh/**`]) expect(rules).toContain(`Read(/${p})`)
+    expect(rules.some((r) => dir.startsWith(r.slice(6).replace(/(\/\*\*)?\)$/, '')))).toBe(false)
+    fs.rmSync(base, { recursive: true, force: true })
   })
 })

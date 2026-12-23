@@ -2,6 +2,7 @@ import { registryStamp } from './projectReadCache.js'
 // 지식 첫 화면 (라이브러리 L1, requirements §8.1 "라이브러리 첫 화면" · "지식 점검 기준" · "규모 대비")
 // 개념노트 파일을 요청마다 다 읽지 않고 색인 위에서 센다. 프로젝트 노트는 등록한 연구마다 읽는다 (연구 수는 적다).
 import type { ConceptIndex } from './conceptIndex.js'
+import { conceptGaps } from './conceptGaps.js'
 import { readLearn } from './learn.js'
 import { projectConceptRefs } from './noteList.js'
 import { resolveLink } from './conceptLinks.js'
@@ -60,7 +61,7 @@ export function conceptChecks(registry: Registry, index: ConceptIndex, lib: stri
   }
 }
 
-export function conceptBrief(registry: Registry, index: ConceptIndex, lib: string, recentLimit = 8): ConceptBrief {
+export function conceptBrief(registry: Registry, index: ConceptIndex, lib: string, recentLimit = 8, detail = false): ConceptBrief {
   const issues = index.issues()
   return {
     total: index.count(),
@@ -70,6 +71,7 @@ export function conceptBrief(registry: Registry, index: ConceptIndex, lib: strin
       empty: ofIds(issues.empty), emptySection: ofIds(issues.emptySection), todo: ofIds(issues.todo),
       brokenLink: ofIds(issues.brokenLink), noSource: ofIds(issues.noSource), unknownCite: ofIds(issues.unknownCite),
     },
+    ...(detail && { detail: conceptGaps(index) }),
   }
 }
 

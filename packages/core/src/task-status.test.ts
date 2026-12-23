@@ -42,6 +42,13 @@ describe('대표 상태 여덟 (절 7의 차례)', () => {
     expect(s.top).toBe('judge')
     expect(s.reasons).toEqual([{ kind: 'judge', count: 2, claims: ['C-01', 'C-02'] }])
   })
+  it('블록을 맡겨 생긴 주장은 첫 보고 전에는 에이전트 차례다', () => {
+    const given = { id: 'C-01', evidence: [], block: 'a1b2c' }
+    expect(taskStatus(task({ claims: [given] }))).toMatchObject({ top: 'agent', note: 'first-report', mine: false, reasons: [] })
+    expect(taskStatus(task({ claims: [given], resultAt: '2026-12-18 10:00' })).top).toBe('judge')
+    expect(taskStatus(task({ claims: [{ ...given, block: undefined }] })).top).toBe('judge')
+    expect(taskStatus(task({ claims: [{ ...given, evidence: [{}] }] })).top).toBe('judge')
+  })
   it('4 의견 전달 못 함: 「의견 보내기」인데 전달 시각이 없음', () => {
     const s = taskStatus(task({ claims: [c('C-01', 'send-back'), c('C-02', 'approve')] }))
     expect(s.top).toBe('undelivered')

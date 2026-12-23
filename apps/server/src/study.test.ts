@@ -30,7 +30,7 @@ describe('study books (공부, library study/<id>.yaml)', () => {
       chapters: [{ title: 'Spin coherent states', state: '끝', concepts: ['magnon', 'gone'] }, { title: 'Holstein–Primakoff', state: '읽는 중', concepts: [] }] } })
     expect(saved.statusCode, saved.body).toBe(200)
     const after = saved.json()
-    expect(after.chapters[0].concepts).toEqual([{ id: 'magnon', title: 'Magnon', checked: 'none', missing: false, done: false }, { id: 'gone', title: 'Gone', checked: 'none', missing: true, done: false }])
+    expect(after.chapters[0].concepts).toEqual([{ id: 'magnon', title: 'Magnon', checked: 'none', missing: false, done: false, empty: true }, { id: 'gone', title: 'Gone', checked: 'none', missing: true, done: false }])
     expect((await get('/api/library/study')).books).toEqual([{ id, title: 'Interacting Electrons', kind: '책', chapters: 2, done: 1 }])
     // 파일은 사람이 읽기 쉽게: 기본값(아직 · 빈 개념노트)은 적지 않는다
     expect(YAML.parse(fs.readFileSync(path.join(lib, 'study', `${id}.yaml`), 'utf8')).chapters[1]).toEqual({ title: 'Holstein–Primakoff', state: '읽는 중' })

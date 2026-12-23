@@ -8,6 +8,8 @@ import { papersApi, type PaperList, type PaperRow } from './api'
 import { CommentablePdf, libraryPaperTarget } from './Comments'
 import { RecordsPanel } from './RecordsPanel'
 import { LIBRARY_RID } from '@rw/core'
+import { ANYWHERE } from './agentPanelOpen'
+import { useSideCommentTo } from './outputComments'
 import { Card } from './parts/Card'
 import { CardGrid } from './parts/CardGrid'
 import { AddRow } from './parts/AddRow'
@@ -21,12 +23,12 @@ import { t, HERE } from './i18n'
 import { NoLibraryActions } from './LibraryLink'
 import { SideTabs } from './SectionToc'
 import { loadPdfjs } from './pdfjs'
-export { PAPERS_CHANGED } from './PaperInfo'
 import { CHANGED, announce, PaperListSlots, PaperSide, PaperInfoPane } from './PaperInfo'
 import { openRight, useRightMode } from './noteScreen'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
+import { matchPaper, takePendingPick } from './paperPick'
 
 /**
  * 논문 라이브러리 (10/6 L2: 첫 화면은 LibraryHome.tsx, 이 파일은 "목록").
@@ -92,14 +94,6 @@ const filterTest = (f: PaperFilter | undefined): ((p: PaperRow) => boolean) => {
   return FILTERS.find((x) => x.id === f)?.test ?? (() => true)
 }
 
-/** 찾기: 제목 · 저자 · 저널 · bib 키 · arXiv 번호 (낱말마다 모두 맞아야) */
-export function matchPaper(p: PaperRow, q: string): boolean {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-  if (!words.length) return true
-  const hay = [p.title, p.authors.join(' '), p.venue ?? '', p.key, p.eprint ?? '', p.year ?? ''].join(' ').toLowerCase()
-  return words.every((w) => hay.includes(w))
-}
-
 /** 논문 사이드바. 목차 보기는 연 논문이면 PDF 목차(11/9 22:50 진행), 첫 화면이면 구역 제목(11/30) */
 export function PapersSide({ filter, list }: { filter?: PaperFilter; list: boolean }) {
   const [data] = usePapers()
@@ -152,9 +146,6 @@ const sortOf = (v: unknown): Sort | undefined => {
   return o && c && (o.dir === 1 || o.dir === -1) ? { col: c.id, dir: o.dir, ...(typeof o.lead === 'string' && { lead: o.lead }) } : undefined
 }
 
-/** 첫 화면에서 목록으로: 고른 논문을 오른쪽 칸에 연 채로 (목록이 처음 그릴 때 한 번 가져간다) */
-let pendingPick: string | null = null
-export function showPaper(key: string) { pendingPick = key; go({ page: 'shelf', list: true }) }
 // ---------- 화면 ----------
 
 export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSaved }: { filter?: PaperFilter; open?: string; rightOpen?: boolean; onSaved(m: string): void }) {
@@ -173,7 +164,7 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
   const [show, setShowState] = useState<Show>(isShow(routeFilter) ? routeFilter : 'all')
   useEffect(() => { if (isShow(routeFilter)) setShowState(routeFilter) }, [routeFilter])
   const setShow = (v: Show) => { setShowState(v); if (isShow(routeFilter)) go({ page: 'shelf', list: true }) }
-  const [picked, setPicked] = useState<string | null>(() => { const k = pendingPick; pendingPick = null; return k })
+  const [picked, setPicked] = useState<string | null>(takePendingPick)
   // 고르면 정보 칸을 연다 (닫혀 있으면 고른 것이 보이지 않는다). 고른 것을 다시 눌러 풀 때는 그대로 둔다
   const pick = (k: string | null) => { setPicked(k); if (k) openRight('info') }
   // 첫 화면에서 골라 온 논문(showPaper)도: 화면을 옮길 때 폰이 사이드바를 닫는 것(App.tsx의 usePhoneCloses) 뒤에 열리게 한 박자 늦춘다
@@ -394,7 +385,7 @@ export function AddPaper({ look, onSaved, onAdded, compact = false }: { look: 'r
  * 형광펜 네 색, 글을 고르지 않고 남긴 기록은 논문 전체에 대한 것.
  */
 function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; data: PaperList; ctx: Ctx; rightOpen: boolean; onSaved(m: string): void }) {
-  const target = libraryPaperTarget(paper.key, `논문 ${paper.title}`)
+  const target = libraryPaperTarget(paper.key, `논문 ${paper.title}`), to = useSideCommentTo(LIBRARY_RID, ANYWHERE)
   return (
     <main className={`stage full pl pl-open${rightOpen ? ' with-side' : ''}`} data-ui="논문 열기">
       <section className="pane">
@@ -403,7 +394,7 @@ function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; 
           <span className="sp" />
           <span className="muted">{paper.pdf.where === 'cloud' ? t('클라우드 (여는 동안 받아 옵니다)', 'Cloud (downloads while opening)') : t(`${HERE.ko}에 있음`, `On ${HERE.en}`)}</span>
         </PaneHead>
-        <CommentablePdf rid={LIBRARY_RID} target={target} url={paper.pdf.where === 'none' ? null : papersApi.pdfUrl(paper.key)} highlight={NO_BOXES} onPick={() => undefined} remember={paper.key} sideToc={`paper:${paper.key}`} />
+        <CommentablePdf rid={LIBRARY_RID} target={target} url={paper.pdf.where === 'none' ? null : papersApi.pdfUrl(paper.key)} file={{ ref: paper.key, name: paper.title, paper: true, read: true }} to={to} highlight={NO_BOXES} onPick={() => undefined} remember={paper.key} sideToc={`paper:${paper.key}`} />
       </section>
       {/* 오른쪽 사이드바 (11/24, 11/29): 상단바 단추로 여닫고, 오른쪽 레일로 정보 · 기록 · 에이전트를 오간다 */}
       {rightOpen && <InfoOrAgent ui="논문 열기 오른쪽" infoClass="pl-rs" onSaved={onSaved}

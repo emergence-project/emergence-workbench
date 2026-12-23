@@ -1,8 +1,9 @@
 import { autocompletion, type Completion, type CompletionContext, type CompletionResult, snippet, startCompletion } from '@codemirror/autocomplete'
 import type { EditorView } from '@codemirror/view'
-import { CONCEPT_TEMPLATE_SNIPPET, wikiLinkInner } from '@rw/core'
-import { conceptsApi } from './api'
+import { BLOCK_KINDS, blockKindName, blockRefTo, CONCEPT_TEMPLATE_SNIPPET, wikiLinkInner } from '@rw/core'
+import { conceptsApi, docsApi } from './api'
 import { slashQuery } from './conceptLiveParse'
+import { flash } from './flash'
 import { t } from './i18n'
 
 /**
@@ -10,7 +11,7 @@ import { t } from './i18n'
  * 본문 틀(Definition → Properties와 Proof → Examples), 수식, 개념 링크, 출처 인용을 넣는다.
  * `[[`를 치면 개념노트 이름을, `[@`를 치면 references.bib 항목을 찾아 준다.
  */
-export interface Command { label: string; detail: string; tpl: string; then?: 'link' | 'cite' }
+export interface Command { label: string; detail: string; tpl: string; then?: 'link' | 'cite' | 'block' }
 const COMMANDS: Command[] = [
   // 기본 양식 (10/4 17:09): ## Definition 필수, Remarks는 쓸 때만. 정본은 core CONCEPT_TEMPLATE (명세 55, 서버의 새 개념노트와 같은 글)
   { label: t('개념노트 틀', 'Concept note template'), detail: 'Definition · Properties · Examples', tpl: CONCEPT_TEMPLATE_SNIPPET },
@@ -21,6 +22,8 @@ const COMMANDS: Command[] = [
   { label: t('참고', 'Remarks'), detail: '## Remarks', tpl: '## Remarks\n\n${}' },
   { label: t('제목', 'Heading'), detail: t('## 제목', '## Heading'), tpl: '## ${}' },
   { label: t('작은 제목', 'Subheading'), detail: t('### 제목', '### Heading'), tpl: '### ${}' },
+  // 노트 블록 (명세 123). 종류의 이름은 어느 화면 언어에서나 영어다
+  ...BLOCK_KINDS.map((k) => ({ label: blockKindName(k), detail: `> [!${k}]`, tpl: `> [!${k}] \${${t('제목', 'title')}}\n> \${}` })),
   { label: t('수식 블록', 'Display math'), detail: '$$ … $$', tpl: '$$\n${}\n$$' },
   { label: t('줄 안 수식', 'Inline math'), detail: '$ … $', tpl: '$${}$' },
   { label: t('개념 링크', 'Concept link'), detail: t('[[이름]]', '[[name]]'), tpl: '[[${}]]', then: 'link' },
@@ -89,7 +92,37 @@ export const citeSource = (rid?: string) => async (ctx: CompletionContext): Prom
   }
 }
 
+/** 연구노트에서 ![[ 뒤는 블록을 찾는 자리라 개념노트를 섞지 않는다 */
+const notEmbed = (ctx: CompletionContext) => (ctx.matchBefore(/!\[\[[^\]\n]*/) ? null : linkSource(ctx))
+
+/** ![[ 뒤: 같은 프로젝트의 다른 노트에 있는 블록. 이름표가 없으면 고를 때 그 노트에 붙인다 */
+const blockSource = (rid: string, doc: string) => async (ctx: CompletionContext): Promise<CompletionResult | null> => {
+  const m = ctx.matchBefore(/!\[\[[^\]\n]*/)
+  if (!m) return null
+  const q = m.text.slice(3).trim().toLowerCase()
+  const items = (await docsApi(rid).blocks().catch(() => [])).filter((b) => b.doc !== doc && (b.label || !b.locked) && `${b.title} ${b.note} ${b.kind}`.toLowerCase().includes(q))
+  if (ctx.aborted) return null
+  return {
+    from: m.from + 3,
+    filter: false,
+    options: items.slice(0, 20).map((b) => ({
+      label: b.title || blockKindName(b.kind), detail: `${blockKindName(b.kind)} · ${b.note}`,
+      apply: (view: EditorView, _c: Completion, from: number, to: number) => {
+        const typed = view.state.sliceDoc(from - 3, to)
+        void (async () => {
+          const label = b.label ?? await docsApi(rid).labelBlock(b)
+          // 이름표를 받는 사이 그 자리의 글이 바뀌었으면 넣지 않는다
+          if (view.state.sliceDoc(from - 3, to) !== typed) return
+          const close = view.state.sliceDoc(to, to + 2) === ']]' ? 2 : 0
+          const ref = blockRefTo({ ...b, label }, doc)
+          view.dispatch({ changes: { from, to: to + close, insert: `${ref}]]` }, selection: { anchor: from + ref.length + 2 } })
+        })().catch((e: Error) => flash(e.message, undefined, { error: true }))
+      },
+    })),
+  }
+}
+
 /** commands: 명령 목록 (빼면 개념노트 틀과 공통 명령) — 연구노트·보조 노트는 자기 틀 + COMMON_COMMANDS */
-export function conceptCommands(commands: Command[] = COMMANDS, rid?: string) {
-  return autocompletion({ override: [commandSource(commands), linkSource, citeSource(rid)], icons: false, closeOnBlur: true })
+export function conceptCommands(commands: Command[] = COMMANDS, rid?: string, doc?: string) {
+  return autocompletion({ override: [commandSource(commands), ...(rid && doc ? [blockSource(rid, doc), notEmbed] : [linkSource]), citeSource(rid)], icons: false, closeOnBlur: true })
 }

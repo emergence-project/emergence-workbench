@@ -12,7 +12,7 @@ import { t } from './i18n.js'
  * 저장소 밖과 .git 안은 열지 않는다.
  */
 
-export type RepoFileKind = 'markdown' | 'text' | 'pdf' | 'image' | 'other'
+export type RepoFileKind = 'markdown' | 'text' | 'pdf' | 'image' | 'html' | 'other'
 export interface RepoFileFound {
   /** 기록에 적힌 경로 */
   asked: string
@@ -32,6 +32,7 @@ export function repoFileKind(file: string): RepoFileKind {
   if (ext === '.md' || ext === '.markdown') return 'markdown'
   if (ext === '.pdf') return 'pdf'
   if (IMAGE_EXT.has(ext)) return 'image'
+  if (ext === '.html' || ext === '.htm') return 'html'
   return TEXT_EXT.has(ext) || !ext ? 'text' : 'other'
 }
 

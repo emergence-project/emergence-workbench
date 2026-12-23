@@ -1,5 +1,6 @@
 /** 에이전트 대화 계약의 바탕: 대화 · 항목 · 범위 · 모델 · 목록 줄의 모양 (agentChats.ts에서 나눔, agentChats.ts가 모두 다시 내보낸다) */
 import { z } from 'zod'
+import { TalkFrom, TalkLine, TurnsCard } from './agentTalk.js'
 import { ACCOUNT_ROLES, ClaudeAccountRow } from './claudeAccounts.js'
 import { ContextBreakdown } from './agentContext.js'
 export * from './agentContext.js'
@@ -152,9 +153,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * queued = 일하는 중에 보내 다음 차례에 읽을 지시, auto = 사용자가 아니라 앱이 보낸 말: 중앙 대화를 깨운 알림 (하위 대화가 끝남 · CI 실패 · PR 합쳐짐, 11/18), 하위 대화에 보고를 한 번 다시 부탁함 (11/30). 화면은 흐린 한 줄로.
    * mid = 일하는 중에 보내 그 차례에 섞여 읽힌 지시 (차례를 열지 않음, 11/30),
    * nudge = 그 보고 부탁 (11/30, 사용자 말로 넘기지 않는다), resumed = 앱이 다시 켜져 멈춘 차례를 잇는 말 (보고 부탁 차례를 이은 것도 부탁한 차례로 센다),
-   * relayed = 중앙 대화가 하위 대화에 보낸 말 (chat_send · chat_open의 지시, 11/30 사용자 결정): 사용자 말풍선을 왼쪽에 「중앙이 전함」으로, 에이전트에게는 「[중앙이 전함]」을 붙여 사용자의 승인이 아니라고 넘긴다
+   * relayed = 중앙 대화가 하위 대화에 보낸 말 (chat_send · chat_open의 지시, 11/30 사용자 결정): 사용자 말풍선을 왼쪽에 「중앙이 전함」으로, 에이전트에게는 「[중앙이 전함]」을 붙여 사용자의 승인이 아니라고 넘긴다,
+   * from = 다른 대화가 전한 말 (명세 111, contract/agentTalk.ts). relayed와 함께 있다
    */
-  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional() }).strict(),
+  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional() }).strict(),
   z.object({ kind: z.literal('text'), at: z.string(), text: z.string(), sub: z.boolean().optional() }).strict(),
   /**
    * 에이전트가 쓴 도구 한 번. outside = 범위 밖을 읽음, sub = 서브에이전트가 씀.
@@ -191,6 +193,9 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * sent = 보냄(kid = 연 프로젝트 대화, edited = 고쳐서 보냄), dropped = 보내지 않기, withdrawn = 중앙이 거둠
    */
   z.object({ kind: z.literal('send'), at: z.string(), id: z.string(), send: SendCardText, answer: z.enum(['sent', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), kid: z.string().optional(), into: z.boolean().optional(), edited: z.boolean().optional() }).strict(),
+  /** 다른 대화에 보낸 말 한 줄과, 대화끼리 쓰는 차례를 다 썼을 때의 카드 (명세 111, contract/agentTalk.ts) */
+  TalkLine,
+  TurnsCard,
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**

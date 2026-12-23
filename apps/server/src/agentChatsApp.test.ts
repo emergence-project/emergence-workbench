@@ -448,7 +448,7 @@ describe('올리기 전 (11/20 토큰 아끼기)', () => {
 })
 
 describe('작업 폴더 (실제 git)', () => {
-  it('origin/main에서 대화의 브랜치로 worktree를 만들고, 다시 부르면 그대로, 치우면 사라진다', async () => {
+  it('origin/main에서 대화의 브랜치로 clone을 만들고, 다시 부르면 그대로, 치우면 사라진다', async () => {
     const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-wt-'))
     const g = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString()
     const origin = path.join(tmp, 'origin.git')
@@ -479,7 +479,7 @@ describe('작업 폴더 (실제 git)', () => {
     const d = await w.diff!(a.dir)
     expect(d.map((x) => [x.file, x.added, x.removed])).toEqual([['README.md', 2, 1], ['src/new.ts', 2, 0]])
     expect(partsOfPatch(d[0]!.patch)).toEqual([{ old: 'app', new: 'app2\nmore' }])
-    // 되돌리기: 찍어 둔 모습으로 (고친 것 · 새 파일 · 지운 파일), 색인은 건드리지 않는다. 그 뒤에 커밋했으면 하지 않는다
+    // 되돌리기: 찍어 둔 모습으로 (고친 것 · 새 파일 · 지운 파일), 색인은 건드리지 않는다. 그 뒤에 커밋했으면 브랜치도 되돌린다 (appClone.test.ts)
     const snap = await w.snapshot!(a.dir)
     expect(await w.restore!(a.dir, snap)).toBe(0)
     fs.writeFileSync(path.join(a.dir, 'README.md'), 'changed\n')
@@ -492,8 +492,6 @@ describe('작업 폴더 (실제 git)', () => {
     expect(fs.existsSync(path.join(a.dir, 'src', 'later.ts'))).toBe(false)
     expect(g(a.dir, 'diff', '--cached', '--name-only').trim()).toBe('')
     expect(g(a.dir, 'ls-files', '--others', '--exclude-standard').trim()).toBe('src/new.ts')
-    g(a.dir, 'commit', '-am', 'later')
-    await expect(w.restore!(a.dir, snap)).rejects.toMatchObject({ status: 409 })
     await w.dispose(a.dir)
     expect(fs.existsSync(a.dir)).toBe(false)
     expect(g(root, 'worktree', 'list')).not.toContain(a.dir)

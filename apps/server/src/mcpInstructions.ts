@@ -1,6 +1,6 @@
 // MCP 연결 안내와 모든 도구가 지키는 것 (mcp.ts에서 나눔, 12/4 D1: 파일 줄 한도)
 import { FEEDBACK_INSTRUCTION } from './mcpChats.js'
-import { SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
+import { installedPlugins, type ServerPlugin } from './plugins/index.js'
 import { PROOFREAD_INSTRUCTION } from './mcpRuleDocs.js'
 
 /** 모든 도구가 지키는 것. rules 도구가 맡긴 일 규칙과 함께 돌려준다 (도구 이름·설명은 영어, 2026-10-08) */
@@ -16,7 +16,7 @@ export const SAFETY = [
 /**
  * 연결할 때 에이전트에게 주는 안내: 어떤 일에 어떤 도구를 어떤 순서로 (10/15, 도구마다 설명을 따로 찾지 않게).
  * 도구를 더하거나 바꾸면 여기의 순서도 고친다 (mcp.test.ts가 여기 적은 이름이 모두 실제 도구인지 본다).
- * 설치된 플러그인(설정 › 기능)의 안내 줄이 가운데에 들어간다. INSTRUCTIONS는 모든 플러그인이 설치된 때
+ * 설치된 플러그인(설정 › 기능)의 안내 줄이 가운데에 들어간다. INSTRUCTIONS는 설정을 읽기 전의 기본 설치일 때
  */
 /** chat = 대화가 정해진 연결 (앱 안 대화 id · 중앙 · 앱 밖 입구): 대화마다 세는 플러그인 도구(에이전트 제안의 보고)의 안내는 그때만 */
 /** inApp = 앱 안 대화 (12/4 D1): 받는 지침이 프롬프트 끝에 이미 있어 rules부터 시작하지 않는다 */
@@ -30,7 +30,7 @@ export const instructionsFor = (plugins: readonly ServerPlugin[], outside = fals
   'Outputs are short on purpose: read a longer rule (rules part) or STATUS section (project_status section) only when the work needs it.',
   'Answer the user\'s questions: list_records with unanswered: true → read_note for the context → answer_record (result first, a few lines).',
   'Ask the user to check something (for example a part of a note you wrote): add_record with kind 질문 and the quoted text; when the user has answered, list_records with replied: true shows it → act on it → answer_record closes it.',
-  'Change a note: read_note (keep the hash) → edit_note with baseHash. Concept note: rules with part: "concepts" (once) → search_library → read_concept → edit_concept.',
+  'Change a note: read_note (keep the hash) → edit_note with baseHash. Concept note: rules with part: "concepts" (once) → search_library → read_concept → edit_concept. The state of the whole library: library_check. A chapter of a study plan: study_chapter.',
   PROOFREAD_INSTRUCTION,
   'Delegated tasks: rules with part: "tasks" (once) → list_tasks → read_task → report_task with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, checkpoint_task at milestones (one line: what happened, where, next). A to-do, handoff or proposal of new work: add_task.',
   'Format 2 tasks (a repository with task-format: 2, or a task with format: 2): one task per conversation and it is the report. read_task (inside the app without id: this conversation\'s task, with the user\'s opinion in section 5 and the verdict on each claim) → record_run for each calculation, formal check or build → report_task without kind: summary, process, issues as Markdown sections, claims (one judgeable sentence each, with evidence), next, outputs; only the fields you send change. The user judges each claim, confirms the plan and closes the task; you never write those. If the title is Korean, pass slug.',
@@ -39,4 +39,4 @@ export const instructionsFor = (plugins: readonly ServerPlugin[], outside = fals
   'Find a note: list_notes (status filter). Agent edits waiting for the user: list_edit_reviews.',
   'The user\'s turn (notes to review, task results to judge, agent edits) is for the user; never act on it for them.',
 ].join('\n')
-export const INSTRUCTIONS = instructionsFor(SERVER_PLUGINS)
+export const INSTRUCTIONS = instructionsFor(installedPlugins())

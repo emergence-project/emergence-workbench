@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import { fileCache } from './readCache.js'
 import path from 'node:path'
 import { parseBlock } from '@rw/core'
-import { isLatexSafePath } from './fsutil.js'
 
 /**
  * 공유 라이브러리의 서식. 파일 머리말 형식은 블록과 같다.
@@ -65,7 +64,7 @@ export function findRepoPreambles(repoRoot: string): string[] {
       if (e.name.startsWith('.') || SKIP_DIRS.has(e.name)) continue
       const full = path.join(dir, e.name)
       if (e.isDirectory() && depth < 2) walk(full, depth + 1)
-      else if (e.isFile() && PREAMBLE_NAME.test(e.name) && isLatexSafePath(full)) found.push(path.relative(repoRoot, full))
+      else if (e.isFile() && PREAMBLE_NAME.test(e.name)) found.push(path.relative(repoRoot, full))
     }
   }
   walk(repoRoot, 0)

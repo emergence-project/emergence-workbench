@@ -24,4 +24,4 @@
   - Root cause: before fixing, find why it happened, down to the design or habit that allowed it, not only the line that broke.
   - Same cause elsewhere: search the code for other places built the same way and list them.
   - Prevention: fix the cause where it is cheap, and propose a check or test that would catch the same kind of bug next time (a `parts.test.ts` rule, a shot, a CI script).
-  - Write these three lines (`근본 원인:` · `같은 원인:` · `막기:`) in the fix commit's message, the PR description and the feedback answer. When something cannot be checked here (for example a Mac-app-only behaviour), say so.
+  - Write one `근본 원인:` line in the fix commit's message. Add the other places and the check only when there are any (12/22). When something cannot be checked here (for example a Mac-app-only behaviour), say so.

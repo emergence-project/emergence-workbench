@@ -1,7 +1,6 @@
 import type { Attach } from './api'
-import type { GalleryPicture } from './PictureGallery'
 
-/** 그림 + 대화(PictureChat)의 「위치 찍기」로 찍은 위치: 그림 크기 대비 0–1 (점은 w = h = 0), n은 ①② 번호 */
+/** 그림에 단 댓글의 자리 (MarkLayer): 그림 크기 대비 0–1 (점은 w = h = 0), n은 ①② 번호 */
 export interface PicMark { n: number; x: number; y: number; w: number; h: number }
 export type PicSize = { w: number; h: number }
 
@@ -16,10 +15,6 @@ export function markText(m: PicMark, size?: PicSize): string {
     + (size ? ` (px ${px(m.x, size.w)}-${px(m.x + m.w, size.w)}, ${px(m.y, size.h)}-${px(m.y + m.h, size.h)} of ${size.w}x${size.h})` : '')
 }
 
-/** 글로만 보내는 답(피드백)에 붙일 찍은 위치: 빈 줄 뒤 한 줄에 하나 (없으면 빈 글) */
+/** 글로만 보내는 답(피드백)에 붙일 댓글의 위치: 빈 줄 뒤 한 줄에 하나 (없으면 빈 글) */
 export const marksSuffix = (marks: Attach[]): string =>
   marks.length ? `\n\n${marks.map((a) => `- ${a.label}: ${a.text ?? ''}`).join('\n')}` : ''
-
-/** 찍은 위치 하나를 입력란 붙임으로: 그림 경로 · 「이름 ①」 · 위치 글 */
-export const markAttach = (p: GalleryPicture, m: PicMark, size?: PicSize): Attach =>
-  ({ kind: 'file', ref: p.path ?? p.src, label: `${p.alt} ${circled(m.n)}`, text: markText(m, size) })

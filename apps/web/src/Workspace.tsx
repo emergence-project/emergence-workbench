@@ -8,7 +8,7 @@ import { obj, store } from './store'
 import { dragSideWidth, resetSideWidth, useSideWidth } from './sideWidth'
 import { paneName } from './uiNames'
 export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, hasVisibleManuscriptEditor } from './workspaceTabs'
-import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab } from './workspaceTabs'
+import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab, setNewTabIntent, takeNewTabIntent } from './workspaceTabs'
 import { EmptyBox } from './parts/Empty'
 import { IconButton } from './parts/Button'
 
@@ -224,9 +224,9 @@ export function openRoute(l: Layout, t: Tab, pdf: Tab | null = null, how: OpenHo
     if (!shown || isPdfTab(shown)) next = withPane(next, 1, { ...o, active: null })
     return pdf ? pairRoutePdf(next, t, pdf) : next
   }
-  // 노트를 쓰는 칸에서 논문·자료·진술을 열면 다른 칸에 연다 (쓰던 화면을 가리지 않게)
+  // 노트를 쓰는 칸에서 논문·자료·진술·작업물을 열면 다른 칸에 연다 (쓰던 화면을 가리지 않게)
   const writing = l.panes[l.focus].active?.startsWith('part:')
-  const here = at !== -1 ? at as 0 | 1 : !l.split ? 0 : (t.k === 'doc' || t.k === 'file' || t.k === 'statement' || t.k === 'concept' || t.k === 'paper') && writing ? (1 - l.focus) as 0 | 1 : l.focus
+  const here = at !== -1 ? at as 0 | 1 : !l.split ? 0 : (t.k === 'doc' || t.k === 'file' || t.k === 'statement' || t.k === 'concept' || t.k === 'paper' || t.k === 'output') && writing ? (1 - l.focus) as 0 | 1 : l.focus
   const placed = placeTab(l.panes[here], t, how)
   return dropResultPdf({ ...withPane(l, here, placed.pane), focus: here }, placed.replaced, how)
 }
@@ -276,10 +276,6 @@ export function useWorkspaceDragging() {
   return dragging
 }
 
-/** 마지막 클릭이 ⌘/Ctrl+클릭이었는지. 주소 열기가 한 번 읽고 지운다 (뒤로 가기 등은 같은 탭에서) */
-let newTabIntent = false
-const takeNewTabIntent = () => { const v = newTabIntent; newTabIntent = false; return v }
-
 export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, uiTitleOf = titleOf, kindOf, ownPdfOf, renderTab, home, context, openRequest, onOpened, onCloseFailed }: {
   rid: string
   route: Route
@@ -321,7 +317,7 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
 
   // ⌘/Ctrl+클릭으로 연 것만 새 탭으로 (그냥 누르면 지금 탭에서 이동)
   useEffect(() => {
-    const note = (e: MouseEvent) => { newTabIntent = e.metaKey || e.ctrlKey }
+    const note = (e: MouseEvent) => { setNewTabIntent(e.metaKey || e.ctrlKey) }
     document.addEventListener('click', note, true)
     return () => document.removeEventListener('click', note, true)
   }, [])
@@ -468,7 +464,7 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
 }
 
 // 갈래 탭의 기호는 왼쪽 사이드바 줄의 기호와 같다 (원고 · 기록)
-const ICON: Record<Tab['k'], ReactNode> = { overview: Icon.home, info: Icon.projectInfo, status: Icon.projectInfo, changes: Icon.projectInfo, repo: Icon.repo, files: Icon.repo, agents: Icon.projectInfo, notes: Icon.manuscript, concepts: Icon.concept, papers: Icon.paper, edits: Icon.review, problems: Icon.branch, outputs: Icon.outputs, todo: Icon.comment, records: Icon.comment, log: Icon.comment, map: Icon.tree, statement: Icon.statement, doc: Icon.pdf, file: Icon.block, part: Icon.block, mspdf: Icon.pdf, concept: Icon.concept, paper: Icon.paper, topic: Icon.layers, task: Icon.task, chat: Icon.spark }
+const ICON: Record<Tab['k'], ReactNode> = { overview: Icon.home, info: Icon.projectInfo, status: Icon.projectInfo, changes: Icon.projectInfo, repo: Icon.repo, files: Icon.repo, agents: Icon.projectInfo, notes: Icon.manuscript, concepts: Icon.concept, papers: Icon.paper, edits: Icon.review, problems: Icon.branch, verification: Icon.verify, outputs: Icon.outputs, todo: Icon.comment, records: Icon.comment, tasks: Icon.block, log: Icon.comment, map: Icon.tree, statement: Icon.statement, doc: Icon.pdf, file: Icon.block, part: Icon.block, mspdf: Icon.pdf, concept: Icon.concept, paper: Icon.paper, topic: Icon.layers, task: Icon.task, output: Icon.outputs, chat: Icon.spark }
 
 function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kindOf, renderTab, visibleTabs, groups, home, homeTab, onCloseHome, canSwap, onSplit, onFocus, onActivate, onClose, onDropTab, onSwap, divider }: {
   i: 0 | 1; two: boolean; visible: boolean; pane: PaneState; focused: boolean; isFocus: boolean; titleOf(t: Tab): string; uiTitleOf(t: Tab): string; kindOf(t: Tab): string | null; renderTab(t: Tab, context: TabRenderContext): ReactNode; visibleTabs: Tab[]; home: ReactNode

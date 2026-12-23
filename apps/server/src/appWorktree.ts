@@ -1,22 +1,28 @@
 /**
  * 앱 고치기 대화의 작업 폴더와 PR (2단계, 2026-10-21 사용자 결정 "앱 안 대화", 10/22 "권한 넓히기").
- * - 대화마다 앱 저장소의 worktree를 따로 둔다. 실사용 앱이 도는 폴더와 사용자가 고치던 파일은 건드리지 않는다.
+ * - 대화마다 앱 저장소에서 떼어 낸 clone을 따로 둔다 (appClone.ts, 12/22. 전에는 worktree). 실사용 앱이 도는 폴더와 사용자가 고치던 파일은 건드리지 않는다.
  * - 에이전트는 작업 폴더에서 명령(시험 · 형식 검사 · 화면 그림)을 돌린다(10/22 사용자 결정 "권한 넓히기").
  *   올리기 · PR 열기 · CI 결과 받기 · 합치기는 여기의 정해 둔 코드가 한다. 대화마다 자기 브랜치 · PR이라 다른 PR이 열려 있어도 올린다.
  * 작업 폴더는 끝난 대화(PR을 합쳤거나 보관한 것)에서 잃을 것이 없을 때 저절로 치우고(tidy, appWorktreeTidy.ts, 11/25), 대화를 지우면 고치던 것이 있어도 치운다.
- * 브랜치는 커밋이 모두 main이나 끝난 PR에 있을 때만 함께 지운다. 시안(mockups/)은 치울 때 앱 설정 폴더에 남긴다.
+ * 올리지 않은 커밋은 앱 저장소의 브랜치로 남긴다. 시안(mockups/)은 치울 때 앱 설정 폴더에 남긴다.
  */
 import { execFile, execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
+import { boxedClone } from './appBox.js'
+import { readIn, writeIn } from './gitBox.js'
+import { writePlace } from './agentPlaces.js'
+import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
+import { syncClone, type Synced } from './appInstall.js'
+import { markPushed, markTheirs, rewoundLease, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
 import { clean, keepMockups, keptMockups, pushed, restoreMockups, type Gh } from './appWorktreeTidy.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
+import { withRepoLock } from './repoLock.js'
 import type { OtherAppEntry, Warn } from './otherAppsConfig.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -53,7 +59,9 @@ export interface AppWork {
    */
   tidy?(dir: string, branch: string, still?: () => boolean): Promise<boolean>
   /** 바뀐 것을 모두 커밋해 브랜치를 올리고, PR이 없으면 연다 */
-  submit(dir: string, branch: string, o: { title: string; body: string }): Promise<AppPr>
+  submit(dir: string, branch: string, o: { title: string; body: string; /** 격리 밖에서 도는 대화(Codex · Gemini): 올리기 전 검사를 앱이 돌린다 */ unboxed?: boolean }): Promise<AppPr>
+  /** 최신 main과, 브랜치가 갈라져 나온 main의 꾸러미를 작업 폴더에 넣는다 (appInstall.ts). 격리 안의 대화가 스스로 받지 못하는 것 */
+  sync?(dir: string): Promise<Synced>
   /** 그 브랜치 PR의 CI. 실패한 것이 있으면 실패 기록 끝부분 */
   checks(dir: string, branch: string): Promise<AppChecks>
   /**
@@ -76,7 +84,7 @@ export interface AppWork {
   diff?(dir: string): Promise<FileDiff[]>
   /** 작업 폴더의 지금 모습을 찍어 둔다 (무시하는 파일은 빼고 새 파일은 넣는다) */
   snapshot?(dir: string): Promise<Snap>
-  /** 찍어 둔 모습으로 파일을 되돌린다. 그 뒤에 커밋했으면 하지 않는다. 바뀐 파일 수를 돌려준다 */
+  /** 찍어 둔 모습으로 파일과 브랜치를 되돌린다 (되돌리기 전의 모습은 refs/rewound에 남긴다). 바뀐 파일 수를 돌려준다 */
   restore?(dir: string, snap: Snap): Promise<number>
 }
 
@@ -269,21 +277,27 @@ export function personalReadable(dir?: string): string[] {
   return names.filter((n) => !/^[._]/.test(n)).map((n) => path.join(dir, n))
 }
 
-/** 실제: 앱 저장소(root)의 worktree를 base/<대화 id>에, PR은 gh로 */
+/** 실제: 앱 저장소(root)에서 떼어 낸 clone을 base/<대화 id>에(appClone.ts), PR은 gh로. 12/22 전에 만든 worktree 대화는 끝날 때까지 그대로 쓴다 */
 export function appWorktrees(root: string, base: string, personal?: string, profile: AppProfile = THIS_APP, ghRun: Gh = gh): AppWork {
   // 치운 작업 폴더의 대화도 PR을 물을 수 있게: 폴더가 없으면 앱 저장소에서 묻는다 (11/20 prMerged, 11/25 치우기)
-  const at = (dir: string) => (fs.existsSync(dir) ? dir : root)
+  // 격리에 든 대화의 폴더에서도 부르지 않는다: gh는 그 폴더에서 git을 격리 밖에서 부른다 (명세 58). 번호 · 브랜치를 늘 적으므로 답은 같다
+  const at = (dir: string) => (fs.existsSync(dir) && !boxedClone(dir) ? dir : root)
   const prOf = async (dir: string, branch: string): Promise<{ number: number; url: string } | undefined> => {
     const list = JSON.parse(await ghRun(at(dir), ['pr', 'list', '--state', 'open', '--head', branch, '--json', 'number,url'])) as { number: number; url: string }[]
     return list[0]
   }
-  const remove = async (dir: string) => {
+  // 앱 저장소(root)를 바꾸는 git은 저장소 잠금 안에서: 앱 업데이트(appupdate.ts)와 겹치면 index.lock · 브랜치가 엉킨다 (안정성 검토 #1)
+  const atRoot = <T>(f: () => Promise<T>): Promise<T> => withRepoLock(root, f)
+  const remove = (dir: string) => atRoot(async () => {
+    if (isClone(dir)) return dropClone(dir)
     await git(root, ['worktree', 'remove', '--force', dir]).catch(() => undefined)
     fs.rmSync(dir, { recursive: true, force: true })
     await git(root, ['worktree', 'prune']).catch(() => undefined)
-  }
+  })
+  const headIn = (dir: string) => (fs.existsSync(path.join(dir, '.git')) ? git(dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read }).catch(() => '') : Promise.resolve(''))
+  const dropBranch = (branch: string) => atRoot(() => git(root, ['branch', '-D', branch]).catch(() => undefined))
   const headOf = async (dir: string, number: number): Promise<{ title: string; head: string; risk?: MergeRisk }> => {
-    const v = JSON.parse(await ghRun(dir, ['pr', 'view', String(number), '--json', 'title,headRefOid'])) as { title: string; headRefOid: string }
+    const v = JSON.parse(await ghRun(at(dir), ['pr', 'view', String(number), '--json', 'title,headRefOid'])) as { title: string; headRefOid: string }
     return { title: v.title, head: v.headRefOid }
   }
   /** 치우는 중인 작업 폴더: 그 대화가 다시 시작하면 다 치운 뒤에 새로 만든다 */
@@ -297,8 +311,12 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       await tidying.get(dir)
       if (fs.existsSync(path.join(dir, '.git'))) return { dir, branch }
       fs.mkdirSync(base, { recursive: true })
-      await git(root, ['fetch', 'origin', 'main'])
-      await git(root, ['worktree', 'add', '-B', branch, dir, 'origin/main'])
+      await atRoot(async () => {
+        if (fs.existsSync(path.join(dir, '.git'))) return // 기다리는 사이 먼저 만들었다
+        sweepHalves(base)
+        await git(root, ['fetch', 'origin', 'main'])
+        await makeClone(root, dir, branch)
+      })
       // 치웠다가 다시 만든 작업 폴더: 남겨 둔 시안을 되돌려 놓는다
       restoreMockups(dir)
       // 에이전트가 바로 시험을 돌리게 의존성을 깐다 (받아 둔 저장소에서. 실패해도 에이전트가 다시 할 수 있다).
@@ -311,18 +329,27 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
     restore: worktreeRestore,
     async dispose(dir, branch) {
       await tidying.get(dir)
+      const head = await headIn(dir)
       const safe = !!branch && fs.existsSync(path.join(dir, '.git')) && await pushed(root, dir, branch, ghRun).catch(() => false)
+      // clone은 지우면 커밋도 사라진다: 다른 곳에 없는 것은 앱 저장소로 옮긴다. 옮기지 못하면 지우지 않는다
+      const clone = isClone(dir)
+      if (clone) await atRoot(() => handOver(root, dir, branch ?? `claude/app-${path.basename(dir)}`, safe && head ? [head] : []))
       await remove(dir)
       fs.rmSync(keptMockups(dir), { recursive: true, force: true })
-      if (safe && branch) await git(root, ['branch', '-D', branch]).catch(() => undefined)
+      if (safe && branch && !clone) await dropBranch(branch)
     },
     async tidy(dir, branch, still = () => true) {
-      if (tidying.has(dir) || !fs.existsSync(path.join(dir, '.git')) || !(await clean(dir)) || !(await pushed(root, dir, branch, ghRun)) || !still()) return false
+      const head = await headIn(dir)
+      if (tidying.has(dir) || !head || !(await clean(dir)) || !(await pushed(root, dir, branch, ghRun))) return false
+      if (isClone(dir)) await atRoot(() => handOver(root, dir, branch, [head]))
+      // 잠금을 기다리는 사이 한 차례가 돌았으면 그대로 둔다 (12/22 독립 검토)
+      if (await headIn(dir) !== head || !(await clean(dir)) || !still()) return false
       // 여기부터는 사이에 끼어들 수 없다: still을 물은 같은 차례에 시안을 옮기고 치우는 중으로 적는다 (prepare가 기다린다)
+      const clone = isClone(dir)
       const work = (async () => {
         keepMockups(dir)
         await remove(dir)
-        await git(root, ['branch', '-D', branch]).catch(() => undefined)
+        if (!clone) await dropBranch(branch)
       })()
       tidying.set(dir, work.catch(() => undefined))
       try { await work } finally { tidying.delete(dir) }
@@ -334,17 +361,20 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       if (staged) await git(dir, ['commit', '-m', `${o.title}\n\n${o.body}`.trim()])
       const ahead = (await git(dir, ['rev-list', '--count', 'origin/main..HEAD'])).trim()
       if (ahead === '0') throw new WorkbenchError(400, t('바뀐 것이 없어 올리지 않았습니다', 'Nothing changed, so nothing was pushed'))
+      // 격리 안에서 도는 대화의 것은 돌리지 않는다 (명세 58): 검사는 에이전트가 고친 스크립트라 격리 밖에서 도는 셈이 된다. 에이전트가 올리기 전에 돌리고 CI가 다시 본다
       // 형식 검사 · 이식 안내서 · 소개 · 구조 래칫 검사를 먼저: 떨어지면 방금 한 커밋을 풀고(고친 것은 그대로) 오류를 대화에 돌려준다
       const notes: string[] = []
-      const failed = await localChecks(dir, undefined, profile.checks, notes)
+      const failed = boxedClone(dir) && !o.unboxed ? undefined : await localChecks(dir, undefined, profile.checks, notes)
       if (failed) {
         if (staged) await git(dir, ['reset', '--soft', 'HEAD~1'])
         throw new WorkbenchError(400, `${t('올리기 전 검사에서 떨어져 올리지 않았습니다. 고친 뒤 다시 app_submit 하세요', 'Local checks failed, so nothing was pushed. Fix and call app_submit again')}\n\n${failed}`)
       }
-      await git(dir, ['push', '-u', 'origin', `HEAD:refs/heads/${branch}`])
+      await markTheirs(dir, branch)
+      await git(dir, ['push', ...await rewoundLease(dir, branch), 'origin', `HEAD:refs/heads/${branch}`])
+      await markPushed(dir, branch)
       const had = await prOf(dir, branch)
       const pr = had ?? await (async () => {
-        await ghRun(dir, ['pr', 'create', '--base', 'main', '--head', branch, '--title', o.title, '--body', o.body])
+        await ghRun(at(dir), ['pr', 'create', '--base', 'main', '--head', branch, '--title', o.title, '--body', o.body])
         const made = await prOf(dir, branch)
         if (!made) throw new WorkbenchError(500, t('PR을 열었는지 확인하지 못했습니다', 'Could not confirm the PR was opened'))
         return made
@@ -352,22 +382,27 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       // 번호를 안 뒤: 고친 소개 절을 그 번호의 조각 파일에 적어 한 번 더 올린다 (CI는 앞 실행을 멈추고 새로 돈다)
       const files = (await git(dir, ['diff', '--name-only', 'origin/main...HEAD'])).split('\n').filter(Boolean)
       const frag = profile.about && aboutFragment(files, await git(dir, ['log', '--format=%B', 'origin/main..HEAD']), pr.number)
-      const at = frag && path.join(dir, frag.file)
-      if (frag && at && (!fs.existsSync(at) || fs.readFileSync(at, 'utf8') !== frag.text)) {
-        fs.mkdirSync(path.dirname(at), { recursive: true })
-        fs.writeFileSync(at, frag.text)
+      const place = frag && path.join(dir, frag.file)
+      // 링크를 따라 작업 폴더 밖에 쓰지 않게
+      if (place && !writePlace(dir, [place])) throw new WorkbenchError(400, t(`소개 이력을 적을 자리가 작업 폴더 밖을 가리킵니다: ${frag.file}`, `The place for the About history points outside the work folder: ${frag.file}`))
+      if (frag && place && (!fs.existsSync(place) || fs.readFileSync(place, 'utf8') !== frag.text)) {
+        await writeIn(dir, frag.file, frag.text)
         await git(dir, ['add', frag.file])
         await git(dir, ['commit', '-m', `소개 이력: #${pr.number}에서 고친 절`])
-        await git(dir, ['push', '-u', 'origin', `HEAD:refs/heads/${branch}`])
+        await git(dir, ['push', 'origin', `HEAD:refs/heads/${branch}`])
+        await markPushed(dir, branch)
       }
       return { ...pr, created: !had, ...(notes.length && { notes }) }
+    },
+    async sync(dir) {
+      return atRoot(async () => { await git(root, ['fetch', 'origin', 'main']); return syncClone(root, dir) })
     },
     async checks(dir, branch) {
       const pr = await prOf(dir, branch)
       if (!pr) return { checks: [], done: false, ok: false }
       let rows: CheckRow[] = []
       try {
-        rows = JSON.parse(await ghRun(dir, ['pr', 'checks', String(pr.number), '--json', 'name,state,link'])) as CheckRow[]
+        rows = JSON.parse(await ghRun(at(dir), ['pr', 'checks', String(pr.number), '--json', 'name,state,link'])) as CheckRow[]
       } catch (e) {
         rows = checkRowsOfError(e)
       }
@@ -382,30 +417,30 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       let log: string | undefined
       const failed = checks.find((c) => done && !OK.has(c.state) && c.link)
       const run = failed?.link?.match(/\/actions\/runs\/(\d+)/)?.[1]
-      if (run) log = tail(await ghRun(dir, ['run', 'view', run, '--log-failed']).catch((e: Error) => e.message))
+      if (run) log = tail(await ghRun(at(dir), ['run', 'view', run, '--log-failed']).catch((e: Error) => e.message))
       return { pr: pr.number, checks, done, ok, ...(log && { log }) }
     },
     async merge(dir, branch, o) {
       const pr = await prOf(dir, branch)
       if (!pr) throw new WorkbenchError(409, t('합칠 PR이 없습니다', 'There is no PR to merge'))
       // 합치는 순간의 PR이 바꾼 파일을 읽는다: 고위험 영역이면 사용자가 허락한 그 커밋만 (highRisk.ts, 12/1). 관문이 없는 앱은 전처럼 제목과 끝 커밋만 읽는다
-      const v = profile.highRisk ? await prRisk(ghRun, dir, pr.number, profile.highRisk) : await headOf(dir, pr.number)
+      const v = profile.highRisk ? await prRisk(ghRun, at(dir), pr.number, profile.highRisk) : await headOf(dir, pr.number)
       mergeGuard(v.risk, o?.riskOk)
       // 확인한 뒤 누가 더 올렸으면 합치지 않는다 (--match-head-commit). 업데이트 이력은 커밋 제목을 읽으므로 한국어 제목 그대로
-      await ghRun(dir, ['pr', 'merge', String(pr.number), '--squash', '--subject', `${v.title} (#${pr.number})`, '--match-head-commit', v.head])
+      await ghRun(at(dir), ['pr', 'merge', String(pr.number), '--squash', '--subject', `${v.title} (#${pr.number})`, '--match-head-commit', v.head])
       await git(dir, ['push', 'origin', '--delete', branch]).catch(() => undefined)
-      const m = JSON.parse(await ghRun(dir, ['pr', 'view', String(pr.number), '--json', 'mergeCommit'])) as { mergeCommit?: { oid?: string } | null }
+      const m = JSON.parse(await ghRun(at(dir), ['pr', 'view', String(pr.number), '--json', 'mergeCommit'])) as { mergeCommit?: { oid?: string } | null }
       return { number: pr.number, sha: m.mergeCommit?.oid ?? '' }
     },
     async risk(dir, branch) {
       if (!profile.highRisk) return undefined
       const pr = await prOf(dir, branch)
-      return pr && (await prRisk(ghRun, dir, pr.number, profile.highRisk)).risk
+      return pr && (await prRisk(ghRun, at(dir), pr.number, profile.highRisk)).risk
     },
     async conflicted(dir, branch) {
       const pr = await prOf(dir, branch)
       if (!pr) return false
-      const v = JSON.parse(await ghRun(dir, ['pr', 'view', String(pr.number), '--json', 'mergeable'])) as { mergeable?: string }
+      const v = JSON.parse(await ghRun(at(dir), ['pr', 'view', String(pr.number), '--json', 'mergeable'])) as { mergeable?: string }
       return v.mergeable === 'CONFLICTING'
     },
     async prMerged(dir, branch, number) {
@@ -430,6 +465,8 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
 }
 
 const MAX_PATCH = 6000
+/** 글까지 읽어 보일 새 파일의 수: 넘으면 이름만 (하나씩 읽는 동안 서버가 멈추지 않게) */
+const MAX_NEW = 200
 
 /** 작업 폴더의 바뀐 파일: main과 갈라진 곳부터 지금 파일까지 (커밋 · 올리지 않은 것 · 새 파일) */
 export async function worktreeDiff(dir: string): Promise<FileDiff[]> {
@@ -442,46 +479,14 @@ export async function worktreeDiff(dir: string): Promise<FileDiff[]> {
     const patch = (await git(dir, ['diff', base, '--', file]).catch(() => '')).slice(0, MAX_PATCH)
     out.push({ file, added: Number(m[1]) || 0, removed: Number(m[2]) || 0, patch })
   }
-  for (const file of (await git(dir, ['ls-files', '--others', '--exclude-standard'])).split('\n').filter(Boolean)) {
-    let text = ''
-    try { text = fs.readFileSync(path.join(dir, file), 'utf8').slice(0, MAX_PATCH) } catch { continue }
-    if (text.includes('\0')) continue
+  for (const [i, file] of (await git(dir, ['ls-files', '--others', '--exclude-standard'])).split('\n').filter(Boolean).entries()) {
+    if (i >= MAX_NEW) { out.push({ file, added: 0, removed: 0, patch: '' }); continue }
+    const text = readIn(dir, file)?.toString('utf8').slice(0, MAX_PATCH)
+    if (text === undefined || text.includes('\0')) continue
     const lines = text.split('\n')
     out.push({ file, added: lines.length, removed: 0, patch: `@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => `+${l}`).join('\n')}` })
   }
   return out
-}
-
-/** 따로 둔 색인 파일로 git을 부른다 (작업 폴더의 색인은 건드리지 않는다) */
-async function withIndex<T>(dir: string, f: (env: Record<string, string>) => Promise<T>): Promise<T> {
-  const idx = path.join(os.tmpdir(), `rw-snap-${crypto.randomBytes(6).toString('hex')}`)
-  try { return await f({ GIT_INDEX_FILE: idx }) } finally { fs.rmSync(idx, { force: true }) }
-}
-
-export async function worktreeSnapshot(dir: string): Promise<Snap> {
-  const head = await git(dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read })
-  const tree = await withIndex(dir, async (env) => {
-    await git(dir, ['read-tree', 'HEAD'], { env })
-    await git(dir, ['add', '-A'], { env })
-    return git(dir, ['write-tree'], { env })
-  })
-  return { tree, head }
-}
-
-export async function worktreeRestore(dir: string, snap: Snap): Promise<number> {
-  const head = await git(dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read })
-  if (head !== snap.head) throw new WorkbenchError(409, t('그 뒤에 커밋해서 파일은 되돌릴 수 없습니다', 'Files cannot be restored: commits were made after that point'))
-  const now = await worktreeSnapshot(dir)
-  if (now.tree === snap.tree) return 0
-  const changed = (await git(dir, ['diff-tree', '-r', '--name-only', '--no-renames', snap.tree, now.tree])).split('\n').filter(Boolean)
-  // 그 뒤에 생긴 파일은 지우고, 나머지는 그때 내용으로 쓴다
-  for (const f of (await git(dir, ['diff-tree', '-r', '--name-only', '--no-renames', '--diff-filter=A', snap.tree, now.tree])).split('\n').filter(Boolean)) fs.rmSync(path.join(dir, f), { force: true })
-  await withIndex(dir, async (env) => {
-    await git(dir, ['read-tree', snap.tree], { env })
-    await git(dir, ['checkout-index', '-a', '-f'], { env })
-  })
-  await git(dir, ['reset', '-q'])
-  return changed.length
 }
 
 /** 예제 모드 · 테스트: git · gh 없이 빈 폴더와 정해 둔 PR */
@@ -507,10 +512,13 @@ export function notStarted(r: AppChecks, selfHosted?: boolean): AppChecks {
   return { ...r, log: 'No check has started yet: the self-hosted runner (Mac mini) is off or busy with other runs. Tell the user instead of waiting again.' }
 }
 
+/** 격리 안에서 다르게 돌아야 하는 것: 파일 감시는 폴링으로, pnpm은 명령 앞의 꾸러미 확인을 건너뛴다 (격리 안에서는 깔지 못한다) */
+const BOXED_ENV = { CHOKIDAR_USEPOLLING: '1', pnpm_config_verify_deps_before_run: 'false', npm_config_verify_deps_before_run: 'false' }
+
 /** 앱 고치기 대화의 환경: 대화마다 다른 화면 그림 포트, 맥의 Chrome (playwright 브라우저를 받지 않아도 되게),
  * 반 크기 그림(SHOTS_SCALE=1: 에이전트가 읽는 그림 한 장이 약 3천 → 1.2천 토큰, 11/23. 전후 그림은 CI 산출물이라 그대로 2배) */
-export function appEnv(id: string): Record<string, string> {
+export function appEnv(id: string, dir?: string): Record<string, string> {
   const n = parseInt(crypto.createHash('sha1').update(id).digest('hex').slice(0, 6), 16)
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  return { SHOTS_PORT: String(8200 + (n % 600)), SHOTS_SCALE: '1', ...(!process.env.CHROMIUM_PATH && fs.existsSync(chrome) && { CHROMIUM_PATH: chrome }) }
+  return { SHOTS_PORT: String(8200 + (n % 600)), SHOTS_SCALE: '1', ...(!process.env.CHROMIUM_PATH && fs.existsSync(chrome) && { CHROMIUM_PATH: chrome }), ...(dir && boxedClone(dir) && BOXED_ENV) }
 }

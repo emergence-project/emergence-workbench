@@ -6,9 +6,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { roomName } from '@rw/core'
 import type { DebateSeat, DebateStage } from '@rw/core/contract/agentChats'
 import { agentChatsApi, type Chat, type ChatEffort, type ChatItem } from './api'
-import { AGENT_KINDS, effortsOf, isClaude, isCustomAgent, modelFamilies, useAgentKinds, useModels } from './AgentPick'
-import { EFFORT_NAME, effortLabel } from './ChatComposer'
-import { Seg, tallyText, V_NAME, Who, type ComposerRoom } from './CentralRoom'
+import { AGENT_KINDS, effortsOf, modelFamilies, useAgentKinds, useModels } from './AgentPick'
+import { isClaude, isCustomAgent } from './agentKind'
+import { EFFORT_NAME, effortLabel } from './ModelPick'
+import { Seg, TallyChip, tallyText, V_NAME, Who, type ComposerRoom } from './CentralRoom'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { MemoText } from './memo'
@@ -61,7 +62,7 @@ export function DebateMember({ it }: { it: Extract<ChatItem, { kind: 'member' }>
         <Who agent={it.by} />{it.label && <span className="debate-label">{t(`답 ${it.label}`, `Answer ${it.label}`)}</span>}
         {it.prev && it.verdict && <span className="verdict-stance" data-ui="입장 바꿈">{t(`입장 바꿈 · ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`, `Changed · ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`)}{it.bare && <span data-ui="근거 없는 바꿈" data-tip={t('「새 근거:」 없이 판정을 바꿨습니다', 'Changed the verdict without a "New reason:" line')}> · {t('근거 없음', 'no reason')}</span>}</span>}
         {it.verdict && <span className="verdict-chip" data-ui="판정">{t('판정', 'Verdict')} · {V_NAME[it.verdict]}</span>}
-        {tally && <span className={`verdict-chip${tally.split ? ' split' : ''}`} data-ui="판정 모음">{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</span>}
+        {tally && <TallyChip split={tally.split} data-ui="판정 모음">{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</TallyChip>}
       </div>
       {body}
     </li>
@@ -77,7 +78,7 @@ export function DebateLine({ it }: { it: Extract<ChatItem, { kind: 'debate' }> }
     <li className="ac-note debate-line" data-ui="토론 줄" title={new Date(it.at).toLocaleString()}>
       <span className="debate-tag">{t('토론', 'Debate')}</span>
       <span className="debate-q" title={it.q}>{it.q}{it.line && <span className="muted"> — {it.line}</span>}</span>
-      {tally && <span className={`verdict-chip${tally.split ? ' split' : ''}`}>{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</span>}
+      {tally && <TallyChip split={tally.split}>{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</TallyChip>}
       <span className="muted debate-state">{state}</span>
       <TextButton sm data-ui="토론 열기" onClick={() => go({ page: 'agent', id: it.chat })}>{t('열기 ›', 'Open ›')}</TextButton>
     </li>

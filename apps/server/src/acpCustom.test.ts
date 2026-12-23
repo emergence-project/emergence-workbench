@@ -5,6 +5,7 @@ import Fastify from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mentionsOf, routeOf } from '@rw/core'
 import { AcpAgentAddBody, AgentId } from '@rw/core/contract/agentChats'
+import { TaskStart } from '@rw/core/contract/tasks'
 import { addCustomAcp, readCustomAcp, removeCustomAcp } from './acpCustom.js'
 import { acpAgentRunner, acpProbe } from './agentAcp.js'
 import { acpSpecOf, agentsHere, customSpec, isAcp } from './agentKinds.js'
@@ -41,6 +42,8 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
     expect(AgentId.safeParse('x-Antigravity').success).toBe(true)
     expect(AgentId.safeParse('x-a b').success).toBe(false)
     expect(AgentId.safeParse('agy').success).toBe(false)
+    // 「작업을 새 대화에 맡기기」도 대화 입력란과 같은 고르기를 쓴다
+    expect(TaskStart.safeParse({ agent: 'x-Antigravity' }).success).toBe(true)
     expect(AcpAgentAddBody.safeParse({ name: 'Antigravity', command: 'rm', args: ['-rf'] }).success).toBe(false)
     const cfg = path.join(dir, 'names')
     expect(() => addCustomAcp(cfg, { name: 'Mytool' })).toThrow(/아는 에이전트가 아닙니다|not an agent the app knows/)

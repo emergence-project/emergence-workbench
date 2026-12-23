@@ -14,7 +14,7 @@ let tmp = ''
 const make = () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-acct-'))
   // claude 대신 아무것도 하지 않고 끝나는 명령 (로그인 · 로그아웃을 띄우기만)
-  return new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => '/bin/true', home: path.join(tmp, 'home') })
+  return new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => '/usr/bin/true', home: path.join(tmp, 'home') })
 }
 afterEach(() => { vi.unstubAllEnvs(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
 
@@ -381,7 +381,7 @@ describe('Claude 계정', () => {
 describe('Codex 계정 (11/20 시안 4절)', () => {
   const makeCodex = () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-acct-'))
-    return new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => '/bin/true', home: path.join(tmp, 'home'), kind: 'codex' })
+    return new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => '/usr/bin/true', home: path.join(tmp, 'home'), kind: 'codex' })
   }
   const jwt = (claims: object) => `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`
 

@@ -8,6 +8,7 @@ import YAML from 'yaml'
 import { localDate, stamp } from '@rw/core'
 import { OUTPUT_KINDS, OUTPUT_TEXT_EDIT, type OutputAddBody, type OutputTextBody, type OutputInbox, type OutputGroup, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
 import { hashOf, isInside, writeAtomic } from './fsutil.js'
+import { tracked } from './writeLog.js'
 import { outputUses, type OutputLibrary } from './outputUses.js'
 import { t } from './i18n.js'
 import type { Registry } from './registry.js'
@@ -147,7 +148,7 @@ const ignored = (dir: string) => fs.existsSync(path.join(dir, '.gitignore'))
  * 사용자가 폴더에서 직접 고친 지금 판을 「나」의 새 판으로 받는다 (10MB 이하만: 지금 판의 사본과 내용이 다르면).
  * 기다림이면 확인함으로 센다. 받았으면 true
  */
-export function takeUserEdit(dir: string, raw: RawOutput): boolean {
+export function takeUserEdit(dir: string, raw: RawOutput, note?: string): boolean {
   const last = raw.versions.at(-1)
   const cur = path.join(dir, raw.name)
   if (!last?.sha) return false
@@ -156,8 +157,8 @@ export function takeUserEdit(dir: string, raw: RawOutput): boolean {
   const n = last.n + 1
   const copy = versionFile(dir, n, raw.name)
   fs.mkdirSync(path.dirname(copy), { recursive: true })
-  fs.copyFileSync(cur, copy)
-  raw.versions.push({ n, at: stamp('t'), by: ME, size: size(cur) ?? 0, sha })
+  tracked(copy, () => fs.copyFileSync(cur, copy))
+  raw.versions.push({ n, at: stamp('t'), by: ME, ...(note && { note }), size: size(cur) ?? 0, sha })
   if (raw.state === 'waiting') raw.state = 'checked'
   return true
 }
@@ -300,7 +301,7 @@ export function editOutputText(wb: Workbench, id: string, body: OutputTextBody, 
   if (!byUser) throw new WorkbenchError(403, t('작업물은 사용자가 화면에서 고칩니다. 에이전트는 add_output으로 다음 판을 건넵니다', 'The user edits outputs on the screen. An agent hands over the next version with add_output'))
   const dir = folderOf(wb, id)
   const { raw, text } = load(dir)
-  if (!(OUTPUT_TEXT_EDIT as readonly string[]).includes(extOf(raw.name))) throw new WorkbenchError(400, t('앱에서 고치는 형식이 아닙니다 (md · txt · tex · tikz · svg · csv)', 'This format is not edited in the app (md, txt, tex, tikz, svg, csv)'))
+  if (!(OUTPUT_TEXT_EDIT as readonly string[]).includes(extOf(raw.name))) throw new WorkbenchError(400, t('앱에서 고치는 형식이 아닙니다 (md · txt · tex · tikz · svg · csv · tsv)', 'This format is not edited in the app (md, txt, tex, tikz, svg, csv, tsv)'))
   if (hashOf(text) !== body.baseHash) throw new ConflictError(t('읽은 뒤 작업물이 바뀌었습니다. 다시 읽고 고치세요', 'The output changed after you read it. Read it again'), hashOf(text))
   const cur = path.join(dir, raw.name)
   const last = raw.versions.at(-1)
@@ -315,7 +316,7 @@ export function editOutputText(wb: Workbench, id: string, body: OutputTextBody, 
   }
   if (shaOf(real) !== last.sha) throw new ConflictError(t('폴더에서 고친 내용이 있습니다. 다시 읽고 고치세요', 'The file was changed in its folder. Read it again'), hashOf(text))
   writeAtomic(cur, body.text)
-  const took = takeUserEdit(dir, raw)
+  const took = takeUserEdit(dir, raw, body.note?.trim())
   // 옛 판의 sha는 비교에만 쓰고 적지 않는다 (그 판의 사본과 다를 수 있다)
   if (legacy) delete last.sha
   const next = took ? save(dir, raw) : text
@@ -406,7 +407,8 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
     // 지금 판의 사본이 없으면(10MB가 넘는 파일) 덮기 전에 사본 자리로 옮겨 둔다
     if (last && fs.existsSync(cur) && !fs.existsSync(versionFile(dir, last.n, name))) {
       fs.mkdirSync(path.dirname(versionFile(dir, last.n, name)), { recursive: true })
-      fs.renameSync(cur, versionFile(dir, last.n, name))
+      const kept = versionFile(dir, last.n, name)
+      tracked(kept, () => tracked(cur, () => fs.renameSync(cur, kept)))
     }
   } else {
     id = newId(wb, name)
@@ -419,13 +421,13 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
   const tmpDest = path.join(dir, `.${name}.incoming`)
   if (move) moveFile(real, tmpDest)
   else fs.copyFileSync(real, tmpDest)
-  fs.renameSync(tmpDest, dest)
+  tracked(dest, () => fs.renameSync(tmpDest, dest))
   const n = (raw.versions.at(-1)?.n ?? 0) + 1
   const sha = bytes <= BIG ? shaOf(dest) ?? undefined : undefined
   if (sha) {
     const copy = versionFile(dir, n, name)
     fs.mkdirSync(path.dirname(copy), { recursive: true })
-    fs.copyFileSync(dest, copy)
+    tracked(copy, () => fs.copyFileSync(dest, copy))
   }
   raw.versions.push({ n, at, by, size: bytes, ...(body.chatTitle?.trim() && { title: body.chatTitle.trim() }), ...(actor !== ME && actor !== 'user' && { agent: actor }), ...(body.note?.trim() && { note: body.note.trim() }), ...(sha && { sha }) })
   if (body.description?.trim()) raw.description = body.description.trim()

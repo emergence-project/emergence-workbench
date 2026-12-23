@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { Author, LatexSetup, LatexTemplate } from '@rw/core'
 import YAML from 'yaml'
 import { isOutside, writeAtomic, isInside } from './fsutil.js'
+import { tracked } from './writeLog.js'
 import { writeYaml } from './yamlFile.js'
 import { allManuscripts } from './manuscript.js'
 import { expandHeadInputs, NOTE_MACROS, needsBodyOnly, noteMacrosText, toBodyOnly } from './noteBody.js'
@@ -169,10 +170,10 @@ export function createNote(wb: Workbench, input: { kind?: unknown; name?: unknow
         const r = toBodyOnly(text)
         writeAtomic(path.join(dest, 'main.tex'), r.text)
         placeHead(wb, dest, src.main, text, [...seen], r.macros, templates)
-      } else fs.copyFileSync(path.join(baseDir, rel), path.join(dest, target))
+      } else tracked(path.join(dest, target), () => fs.copyFileSync(path.join(baseDir, rel), path.join(dest, target)))
       copied++
     }
-    for (const f of bibs) { fs.copyFileSync(path.join(baseDir, f), path.join(dest, f)); copied++ }
+    for (const f of bibs) { tracked(path.join(dest, f), () => fs.copyFileSync(path.join(baseDir, f), path.join(dest, f))); copied++ }
     writeYaml(path.join(dest, 'note.yaml'), { name, from: src.main, ...kindLine })
   } else {
     // 빈 노트는 Markdown + KaTeX (10/4 결정: 연구노트·계산 노트는 개념노트와 같은 형식, PDF는 내보낼 때 프로젝트 서식으로)
@@ -258,7 +259,7 @@ export function makeBodyOnly(wb: Workbench, key: string, templates: LatexTemplat
   const r = toBodyOnly(text)
   const placed = r.removedHead ? placeHead(wb, dir, m.main, text, files, r.macros, templates) : { macros: 0 }
   writeAtomic(abs, r.text)
-  for (const rel of expanded) fs.rmSync(path.join(dir, rel), { force: true })
+  for (const rel of expanded) tracked(path.join(dir, rel), () => fs.rmSync(path.join(dir, rel), { force: true }))
   return { path: m.main, removedHead: r.removedHead, removedFront: r.removedFront, ...placed }
 }
 

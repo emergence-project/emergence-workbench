@@ -10,7 +10,8 @@ import { phoneStart } from './phoneLayout'
 import { watchPageSelection } from './RecordContext'
 import { watchTips } from './tipPlace'
 import { guardFileDrops } from './chatDrop'
-import './i18n'
+import { t } from './i18n'
+import { linkPage } from './api/http'
 import './tokens.css'
 // 화면별 스타일. 순서가 곧 우선순위다: 새 화면은 자기 파일을 만들어 맨 아래에 한 줄 더한다
 import './styles/base.css'
@@ -64,13 +65,16 @@ import './styles/knowledge-list.css'
 import './styles/library-settings.css'
 import './styles/subject-picker.css'
 import './styles/work-tab.css'
+import './styles/task-doc.css'
 import './styles/agent-edits.css'
 import './styles/window-controls.css'
 import './styles/gallery.css'
+import './styles/pill-bar.css'
 import './styles/common-rules.css'
 import './styles/person-dialog.css'
 import './styles/file-tab.css'
 import './styles/files.css'
+import './styles/verification.css'
 import './styles/agent-chats.css'
 import './styles/feedback-agent.css'
 import './styles/changes.css'
@@ -104,6 +108,7 @@ import './styles/agent-settings.css'
 import './styles/feedback-proposals.css'
 import './styles/tutorial.css'
 import './styles/outputs.css'
+import './styles/output-tab.css'
 import './styles/agent-question.css'
 import './styles/agent-chats-page.css'
 
@@ -113,6 +118,11 @@ watchPageSelection()
 watchTips()
 // 받는 곳이 없는 자리에 놓은 파일로 창이 넘어가지 않게 (12/2)
 guardFileDrops()
+
+// 이 브라우저가 앱의 열쇠를 갖게 한다 (서버 appKey.ts). 서버가 열쇠를 요구하는데 없으면(저장소를 지움) 여는 법을 알린다
+void linkPage().then((ok) => {
+  if (!ok) document.body.textContent = t('이 브라우저는 아직 앱과 이어지지 않았습니다. 이 컴퓨터에서는 앱 아이콘으로 열거나 앱 폴더에서 pnpm app:open을 돌리세요.', 'This browser is not linked to the app yet. On this computer, open the app icon or run pnpm app:open in the app folder.')
+}, () => undefined)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

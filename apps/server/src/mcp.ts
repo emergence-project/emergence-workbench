@@ -108,7 +108,7 @@ export function claudeAccount(env: NodeJS.ProcessEnv = process.env, home = os.ho
 /** appChat = 앱 고치기 대화 안에서 열 때 그 대화 id (app_submit · app_merge · app_checks · feedback_answer를 더한다) */
 /** central = 중앙 대화 안에서 열 때 (chat_list · chat_open · chat_send · chat_close를 더한다, 11/16) */
 /** chat = 중앙이 아닌 앱 안 대화의 id (central_help를 더한다, 11/19), naming = 그 대화가 아직 첫 줄 제목이다 (chat_title을 더한다, 12/2) */
-export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: Fetch; appChat?: string; central?: boolean; chat?: string; /** 받는 지침을 프롬프트에 받은 대화 (없으면 앱 안 대화면 받았다고 본다) */ guided?: boolean; naming?: boolean; outside?: boolean; screen?: boolean; account?: string; plugins?: readonly ServerPlugin[]; groupRoom?: boolean } = {}): McpServer {
+export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: Fetch; appChat?: string; central?: boolean; chat?: string; /** 받는 지침을 프롬프트에 받은 대화 (없으면 앱 안 대화면 받았다고 본다) */ guided?: boolean; naming?: boolean; /** 프로젝트의 주 대화 (chat_open을 더한다, 명세 111) */ main?: boolean; outside?: boolean; screen?: boolean; account?: string; plugins?: readonly ServerPlugin[]; groupRoom?: boolean } = {}): McpServer {
   // 설치된 플러그인만 도구와 안내를 낸다. 앱 서버 안의 대화는 이 컴퓨터의 설정을, 따로 뜬 입구(pnpm mcp)는 서버에 물은 것을 쓴다
   const plugins = opts.plugins ?? installedPlugins()
   const target = opts.baseUrl ? { url: opts.baseUrl, key: opts.key } : serverTarget()
@@ -417,7 +417,8 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
         if (have) { if (b.hits?.length) have.hits = b.hits } else items.push({ kind: 'concept', id: b.id, title: b.title, ...(b.hits?.length ? { hits: b.hits } : {}) })
       }
     }
-    return json(items.slice(0, 50))
+    const more = items.length > 50 ? `\n… at least ${items.length - 50} more (add words to query, or pass kind, to narrow)` : ''
+    return text(JSON.stringify(items.slice(0, 50), null, 1) + more) // 본문 찾기도 30개까지라 「적어도」다
   })
 
   server.registerTool('read_concept', {

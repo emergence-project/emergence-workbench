@@ -1,0 +1,7 @@
+#!/bin/sh
+# git for an isolated app-fixing conversation (src/gitBox.ts, spec 58). Claude Code calls git by itself outside the
+# sandbox (status, diff). In a folder the agent can write, that git could start a program the agent planted, so it runs
+# in a small sandbox where git can start nothing but git. Commands of the agent (and of a Codex reviewer) are already
+# sandboxed: plain git.
+{ [ "$SANDBOX_RUNTIME" = 1 ] || [ "$CODEX_SANDBOX" = seatbelt ]; } && exec "$RW_GIT_REAL" "$@"
+exec /usr/bin/sandbox-exec -p "$RW_GIT_BOX" "$RW_GIT_REAL" "$@"

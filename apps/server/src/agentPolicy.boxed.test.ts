@@ -72,9 +72,29 @@ describe('(라) 격리가 걸리지 않은 대화는 전과 같다', () => {
       }
     })
   }
-  it('앱 고치기 대화에는 듣지 않는다', () => {
-    const app: PolicyCtx = { ...ctxOf({ mode: 'ask' }), rid: '_app', scope: { kind: 'app' }, ...up }
-    expect(bash(app, 'python3 run.py').kind).toBe('ask')
+  it('격리에 넣지 않은 앱 고치기 대화도 전과 같다 (명세 58: 스위치가 꺼졌거나 옛 worktree 대화)', () => {
+    for (const extra of [{}, { sandboxed: () => false, sandboxUp: () => true }]) expect(bash({ ...appOf('ask'), ...extra }, 'python3 run.py').kind).toBe('ask')
+  })
+})
+
+const appOf = (mode: ChatMode, o: { write?: ChatWrite; planOk?: boolean } = {}): PolicyCtx => ({ ...ctxOf({ mode, ...o }), rid: '_app', scope: { kind: 'app' } })
+describe('격리가 걸린 앱 고치기 대화 (명세 58)', () => {
+  const boxed = (['ask', 'edit', 'auto'] as const).map((mode) => ({ ...appOf(mode), ...up }))
+  it('폴더 안의 명령과 이 컴퓨터의 포트로 가는 curl은 어느 단계든 묻지 않는다', () => {
+    for (const ctx of boxed) for (const c of ['python3 run.py', 'pnpm test', 'rm -rf build', 'node -e "1"', 'git commit -m x', 'git rebase origin/main', 'curl -s http://127.0.0.1:8200/']) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('allow')
+  })
+  it('올리기 · PR · 앱 서비스 · 격리 스위치와 금지 목록은 여전히 거절한다', () => {
+    for (const ctx of boxed) for (const c of ['git push origin x', 'gh pr merge 1', 'pnpm service:restart', 'pnpm app:box off', 'git worktree add ../x', ...NEVER.slice(0, 3)]) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('deny')
+  })
+  it('읽기 전용 · 계획 승인 전은 여전히 거절한다. app_sync도 같다', () => {
+    const sync = (ctx: PolicyCtx) => judge(ctx, 'mcp__workbench__app_sync', {}).kind
+    for (const ctx of [{ ...appOf('ask', { write: 'read' }), ...up }, { ...appOf('plan'), ...up }]) { expect(bash(ctx, 'python3 run.py').kind).toBe('deny'); expect(sync(ctx)).toBe('deny') }
+    expect(sync({ ...appOf('ask'), ...up })).toBe('allow')
+  })
+  it('파일 고치기 도구 · 새 인터넷 주소의 판정은 격리 밖과 같다', () => {
+    for (const mode of ['ask', 'edit', 'auto'] as const) for (const [tool, input] of [['Edit', { file_path: '/w/p/a.ts' }], ['SandboxNetworkAccess', { host: 'example.org' }], ['WebFetch', { url: 'https://example.org' }]] as const) {
+      expect(judge({ ...appOf(mode), ...up }, tool, input), `${mode} ${tool}`).toEqual(judge(appOf(mode), tool, input))
+    }
   })
 })
 

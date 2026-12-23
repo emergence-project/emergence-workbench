@@ -48,12 +48,12 @@ const chat = (over: Partial<Chat> = {}): Chat => ({
 })
 
 describe('중앙의 읽기 도구는 중앙에게만 (12/1)', () => {
-  it('repos_status · gh_read는 중앙 입구에만, chat_read · chat_list는 중앙 · 앱 고치기 · 피드백 대화와 (같은 프로젝트만) 연구 대화에 붙는다. 모두 읽기 표시라 묻지 않는다', async () => {
+  it('repos_status는 중앙 입구에만, gh_read는 앱 고치기 대화에도(명세 58), chat_read · chat_list는 중앙 · 앱 고치기 · 피드백 대화와 (같은 프로젝트만) 연구 대화에 붙는다. 모두 읽기 표시라 묻지 않는다', async () => {
     const names = async (opts: Parameters<typeof createMcpServer>[0]) => new Set((await (await connect(opts)).listTools()).tools.map((t) => t.name))
     const central = await names({ central: true, chat: 'c0' })
     for (const n of READS) expect(central, n).toContain(n)
     expect(READS).toContain(GH_TOOL) // 판정의 거절 글 · 안내가 적는 이름 (centralGuide.ts)
-    for (const opts of [{}, { appChat: 'c-1', chat: 'c-1' }, { chat: 'c-2' }]) for (const n of READS.filter((x) => x !== 'chat_read')) expect((await names(opts)).has(n), `${JSON.stringify(opts)} ${n}`).toBe(false)
+    for (const opts of [{}, { appChat: 'c-1', chat: 'c-1' }, { chat: 'c-2' }]) for (const n of READS.filter((x) => x !== 'chat_read' && !(x === GH_TOOL && 'appChat' in opts))) expect((await names(opts)).has(n), `${JSON.stringify(opts)} ${n}`).toBe(false)
     // chat_read · chat_list는 앱 고치기 · 피드백 대화도 받는다 (12/2, 12/1 21:57 피드백 「허락 카드」 ①: 하위 대화가 curl로 다른 대화를 읽다 막혔다). 연구 대화 · 바깥 입구는 아니다
     const app = await names({ appChat: 'c-1', chat: 'c-1' })
     for (const n of ['chat_read', 'chat_list']) expect(app, n).toContain(n)
@@ -98,6 +98,12 @@ describe('프로젝트 대화의 chat_list · chat_read (명세 87 PR 2)', () =>
 })
 
 describe('chat_read', () => {
+  it('비용 합은 차례마다 쓴 값의 합이다: 다시 켠 뒤 누적값이 옛 값으로 돌아가도 줄지 않는다 (12/16 피드백)', () => {
+    const at = '2026-12-01T09:00:00.000Z'
+    const r = (cost: number, spent: number) => ({ kind: 'result' as const, at, ok: true, cost, spent, context: { used: 47_000, window: 200_000 } })
+    const c = chat()
+    expect(chatDigest({ ...c, items: [r(8.5, 8.5), r(13.5, 5), r(8.5, 0)] }, 0, NOW)).toContain('cost so far $13.50')
+  })
   it('머리(상태 · 기다리는 카드 전문 · PR · 할 일 · 맥락)와 마지막 항목을 줄여 보이고, 이메일 · 열쇠를 가린다', () => {
     const out = chatDigest(chat(), 10, NOW)
     expect(out).toContain('state waiting (waits on ask)')
@@ -152,6 +158,30 @@ describe('chat_read', () => {
     const odd = await connect({ central: true, chat: 'c0', fetch: (async () => json({ chat: { id: 1 } })) as typeof fetch })
     expect(textOf(await odd.callTool({ name: 'chat_read', arguments: { id: 'x' } }))).toContain('different versions')
   })
+})
+
+describe('chat_list가 60개에서 자를 때 (12/18 피드백: 화면에서 가리킨 대화가 잘린 73개에 있어 찾지 못했다)', () => {
+  const many = Array.from({ length: 133 }, (_, n) => chat({ id: `c-${n}`, rid: 'proj', title: n === 100 ? 'Test Card A' : `대화 ${n}`, scope: { kind: 'project' } }))
+  const fetch = (async (input: string | URL) => new URL(String(input)).pathname === '/api/agent-chats'
+    ? json({ chats: many.map((c) => ChatRow.strip().parse(c)), limit: 6, app: true, handOff: true })
+    : json({ chat: chat({ id: 'own', rid: 'proj' }) })) as typeof globalThis.fetch
+  // 세 입구: 중앙(all) · 앱 고치기 · 연구 프로젝트 대화
+  for (const [name, opts, base] of [['중앙', { central: true, chat: 'c0' }, { all: true }], ['앱 고치기', { appChat: 'own' }, {}], ['프로젝트', { chat: 'own' }, {}]] as const) {
+    it(`${name}: 빠진 수와 나머지를 보는 길을 알리고, offset · query로 닿는다`, async () => {
+      const c = await connect({ ...opts, fetch })
+      const list = async (a: Record<string, unknown> = {}) => textOf(await c.callTool({ name: 'chat_list', arguments: { ...base, ...a } }))
+      const first = await list()
+      expect(first.split('\n')).toHaveLength(62)
+      expect(first).toMatch(/\n… 73 more \(offset: 60 for the next ones, or query: words of the title\)$/)
+      expect(await list({ offset: 60 })).toMatch(/newest first, from number 61:\nc-60 · [^]*\n… 13 more \(offset: 120 /)
+      const last = await list({ offset: 120 })
+      expect(last).toContain('c-132 · ')
+      expect(last).not.toContain(' more (')
+      const found = await list({ query: 'card test' })
+      expect(found).toMatch(/^1 conversations matching "card test"/)
+      expect(found).toContain('c-100 · proj · "Test Card A"')
+    })
+  }
 })
 
 describe('repos_status', () => {

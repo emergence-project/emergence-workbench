@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { agentEditsApi, type EditAction, type EditHunk, type EditReview, type EditTarget } from './api'
-import { useConceptRender } from './ConceptNotes'
+import { useConceptRender } from './conceptRender'
 import { onlySpacing, paintDiff } from './diffPaint'
 import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
-import { LIBRARY_RID } from '@rw/core'
+import { claimLinks, LIBRARY_RID } from '@rw/core'
+import { ClaimSources } from './ClaimSources'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
 import { useAgentEdits } from './projectQueries'
 import { qk } from './queries'
@@ -85,7 +86,7 @@ export function InlineReview({ k, title, rid }: { k: string; title: string; rid:
         <IconButton sm data-ui="넓게 보기" data-tip={t('수정 검토에서 넓게 보기', 'Open wide in edit review')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'edits', rid, key: k })}>{Icon.widen}</IconButton>
       </div>
       {fail && <p className="error ie-fail">{fail}</p>}
-      {rv.hunks.map((h) => <InlineHunk key={h.id} h={h} busy={busy} render={rv.target.kind === 'concept' || (rv.target.kind === 'note' && rv.target.file.endsWith('.md')) ? render : undefined} onAct={act} />)}
+      {rv.hunks.map((h) => <InlineHunk key={h.id} rid={rid} h={h} busy={busy} render={rv.target.kind === 'concept' || (rv.target.kind === 'note' && rv.target.file.endsWith('.md')) ? render : undefined} onAct={act} />)}
     </div>
   )
 }
@@ -95,7 +96,7 @@ function Text({ text, render }: { text: string; render?: RenderOptions }) {
 }
 
 /** 바뀐 곳 하나: 든 절 · 전(옅게) · 후, 오른쪽 위 아이콘 고치기 · 되돌리기 · 승인 */
-function InlineHunk({ h, busy, render, onAct }: { h: EditHunk; busy: boolean; render?: RenderOptions; onAct(h: EditHunk, a: EditAction, text?: string): Promise<boolean> }) {
+function InlineHunk({ rid, h, busy, render, onAct }: { rid: string; h: EditHunk; busy: boolean; render?: RenderOptions; onAct(h: EditHunk, a: EditAction, text?: string): Promise<boolean> }) {
   const [editing, setEditing] = useState<string | null>(null)
   const [epoch, setEpoch] = useState(0)
   const baseRef = useRef<HTMLDivElement>(null)
@@ -104,6 +105,7 @@ function InlineHunk({ h, busy, render, onAct }: { h: EditHunk; busy: boolean; re
     if (baseRef.current && curRef.current && h.base && h.current) paintDiff(baseRef.current, curRef.current)
   }, [h.base, h.current, render, editing === null, epoch]) // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => { setEditing(null); setEpoch((n) => n + 1) }
+  const sources = rid === LIBRARY_RID ? [] : claimLinks(h.current)
   return (
     <div className="ie-hunk" data-ui="기록 안 바뀐 곳">
       <div className="ie-head">
@@ -115,6 +117,7 @@ function InlineHunk({ h, busy, render, onAct }: { h: EditHunk; busy: boolean; re
           <IconButton sm disabled={busy} data-ui="승인 버튼" data-tip={t('승인', 'Approve')} aria-label={t('승인: 이 고침을 받아들입니다 (파일은 그대로)', 'Approve: accept this edit (the file stays as it is)')} onClick={() => void onAct(h, 'accept')}>{Icon.approve}</IconButton>
         </>}
       </div>
+      {sources.length > 0 && <p className="ie-source muted" data-ui="출처 줄">{t('출처 링크', 'Source link')}: <ClaimSources rid={rid} refs={sources} /></p>}
       <div className="ie-base" ref={baseRef} key={`b${epoch}`}>
         {h.base ? <Text text={h.base} render={render} /> : <p className="ae-none">{t('새 문단', 'New paragraph')}</p>}
       </div>

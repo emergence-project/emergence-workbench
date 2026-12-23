@@ -18,6 +18,7 @@ import { latexChoices, queryList as list, type LatexChoiceQuery as Pick } from '
 import { figureEmbedResolver } from '../figureEmbeds.js'
 import { assertUnlocked, noteFileLocked } from '../docs.js'
 import { figureFile, LIBRARY_SCOPE, listFigureSources, resolveFigure } from '../figures.js'
+import { outputsRoot } from '../outputs.js'
 import { LIBRARY_BIB } from '../papers.js'
 import type { Registry } from '../registry.js'
 import type { Workbench } from '../workbench.js'
@@ -25,7 +26,7 @@ import { t } from '../i18n.js'
 
 /** 그림 문단 ![캡션](파일)의 파일: 노트 폴더에 있으면 그것, 없으면 같은 이름의 라이브러리 그림 (이 프로젝트 전용 먼저, figureEmbeds.ts와 같게) */
 function noteAssetOrFigure(registry: Registry, wb: Workbench, rid: string, file: string, name: string): string {
-  try { return noteAsset(wb, file, name) } catch (error) {
+  try { return noteAsset(wb, file, name, outputsRoot(wb)) } catch (error) {
     if (!(error instanceof WorkbenchError) || error.status !== 404) throw error
     const fig = resolveFigure(listFigureSources(registry, [LIBRARY_SCOPE, rid]), name, rid)
     const abs = fig && figureFile(registry, fig.id).abs

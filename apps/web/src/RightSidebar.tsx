@@ -5,8 +5,9 @@ import { Icon } from './icons'
 import { shortLabel } from './notes'
 import { LOOSE_NOTES_LABEL, NO_KIND_LABEL, NOTE_KIND_LABEL, noteKindChoices } from './noteKinds'
 import { HistoryButton, NoteHistorySide, setNoteHistory, useNoteHistory } from './NoteHistory'
-import { PluginInfoSections } from './plugins'
-import { setInfoEditing, setInfoLeave, toggleInfoEditing, useInfoEditing, useInfoTools, useInfoToolsOwner, useRecordsWide, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
+import { PluginInfoSections, PluginRailPane, usePluginRailModes } from './plugins'
+import { isExtMode, setInfoEditing, setInfoLeave, toggleInfoEditing, useInfoEditing, useInfoTools, useInfoToolsOwner, useRecordsWide, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
+import { InfoSection } from './InfoSection'
 import { InfoViewTabs, InfoViews, LinkGroup, NoLinks, useInfoViewHead } from './InfoViews'
 import { go, type Route } from './router'
 import { StatusDot } from './parts/StatusDot'
@@ -28,9 +29,11 @@ import { Button, IconButton, TextButton } from './parts/Button'
  * 에이전트 탭은 이 프로젝트의 대화(레일 › 에이전트와 같은 목록)이고, 패널 자리를 작업 화면 아래로 옮겼으면 그 자리를 알린다.
  * 터미널 칸(terminalRid가 있고 이 컴퓨터에서 연 화면일 때)은 그 프로젝트 폴더의 셸로, 코드 블록 「터미널에서 실행」만 연다(상단바 아이콘은 11/23에 뺌). 한 번 열면 다른 갈래로 가도 셸을 그대로 둔다
  */
-export function RightSidebar({ info, records, agent, terminalRid, ownSlots = true }: {
+export function RightSidebar({ info, records, agent, terminalRid, ext, ownSlots = true }: {
   /** 열린 것의 정보. null이면 정보 칸이 없다(레일에 버튼도 없다) */
   info: ReactNode | null; records: ReactNode; agent?: ReactNode; terminalRid?: string
+  /** 확장의 칸이 받는 것: 프로젝트와 지금 연 노트. 없으면 확장의 칸이 없다 */
+  ext?: { rid: string; file?: string }
   /** false면 칸 목록을 바깥 화면이 알린다(사이드바가 닫혀 있어도 레일이 그 화면의 칸을 보이게) */
   ownSlots?: boolean
 }) {
@@ -39,12 +42,13 @@ export function RightSidebar({ info, records, agent, terminalRid, ownSlots = tru
   const review = useReviewHere()
   const terminal = useTerminalAvailable() && !!terminalRid
   // 에이전트 · 터미널 탭이 없는 사이드바(개념노트 화면 안 등)에서는 정보를 보인다
-  const wanted = (chosen === 'agent' && !agent) || (chosen === 'terminal' && !terminal) || (chosen === 'review' && !review) ? 'info' : chosen
+  const exts = usePluginRailModes(!!ext)
+  const wanted = (isExtMode(chosen) && !exts.includes(chosen)) || (chosen === 'agent' && !agent) || (chosen === 'terminal' && !terminal) || (chosen === 'review' && !review) ? 'info' : chosen
   const mode = wanted === 'info' && info === null ? 'records' : wanted
   const [termOpened, setTermOpened] = useState(false)
   useEffect(() => { if (mode === 'terminal') setTermOpened(true) }, [mode])
   // 터미널은 레일에 두지 않는다(11/23: 터미널은 에이전트 대화 창 안). 코드 블록 「터미널에서 실행」(openRight)만 이 칸을 연다
-  const modes: RightMode[] = [...(info === null ? [] : ['info' as const]), 'records', ...(review ? ['review' as const] : []), ...(agent ? ['agent' as const] : [])]
+  const modes: RightMode[] = [...(info === null ? [] : ['info' as const]), 'records', ...(review ? ['review' as const] : []), ...(agent ? ['agent' as const] : []), ...exts]
   useRightSlotsOwner(ownSlots ? modes : null)
   const tools = useInfoTools()
   const history = useNoteHistory()
@@ -56,7 +60,7 @@ export function RightSidebar({ info, records, agent, terminalRid, ownSlots = tru
   return (
     <div className="rs" data-ui="오른쪽 사이드바">
       {(mode === 'info' || mode === 'records' || mode === 'review') && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{mode === 'review' ? <>{t('수정 검토', 'Edit review')}{waiting > 0 && <span className="rs-name-n">{waiting}</span>}</> : mode === 'info' ? viewHead ?? t('정보', 'Info') : t('기록', 'Records')}</span>
-        {/* 노트 문서는 보기 단추 셋(정보 · 링크 · 인용한 논문)과 ⋯(이력 보기), 연필은 기본정보 줄 끝 (명세 70 정보 패널, InfoViews.tsx) */}
+        {/* 노트 문서는 보기 단추 셋(정보 · 링크 · 인용한 논문)과 ⋯(버전 기록), 연필은 기본정보 줄 끝 (명세 70 정보 패널, InfoViews.tsx) */}
         {mode === 'info' && viewHead && <InfoViewTabs history={tools.history} />}
         {mode === 'info' && !viewHead && tools.history && <HistoryButton on={history.on} onChange={setNoteHistory} />}
         {mode === 'info' && !viewHead && tools.edit && !(tools.history && history.on) && <IconButton on={editing} data-ui="정보 고치기" aria-pressed={editing}
@@ -69,6 +73,7 @@ export function RightSidebar({ info, records, agent, terminalRid, ownSlots = tru
       {review && <div className="rs-col" hidden={mode !== 'review'}><SuggestionReviewPane /></div>}
       <div className="rs-col" hidden={mode !== 'records'}>{records}</div>
       {mode === 'agent' && agent && <div className="rs-col">{agent}</div>}
+      {ext && isExtMode(mode) && <div className="rs-col"><PluginRailPane mode={mode} {...ext} /></div>}
       {terminal && (termOpened || mode === 'terminal') && <div className="rs-col" hidden={mode !== 'terminal'}><TerminalPane key={terminalRid} rid={terminalRid} attach tools={<SideTerminalClose />} /></div>}
     </div>
   )
@@ -77,41 +82,8 @@ export function RightSidebar({ info, records, agent, terminalRid, ownSlots = tru
 /** 노트를 여는 주소: 본문 파일 */
 export const routeOfNote = (rid: string, n: Pick<NoteRow, 'type' | 'id' | 'file'>): Route => ({ page: 'part', rid, file: n.file })
 
-/** 접어 둔 칸 (data-ui 이름). 이 브라우저에 기억해 다른 노트를 열어도 접힌 채다 */
-const FOLD_KEY = 'rw-rs-folded'
-const foldedNow = () => new Set(store.get<string[]>(FOLD_KEY, [], strings))
-
-/**
- * 칸 하나: 이름 옆 개수(또는 짧은 도움말), 칸마다 접을 수 있다 (10/5 시안 "오른쪽 사이드바").
- * 목록이 있는 절만 이것으로 접는다(11/30 「화면 결정 모음」 8d). 한 줄 값뿐인 절은 DocInfo.tsx의 InfoFacts.
- * 고치기는 머리줄의 연필 하나로 켠다(11/28). 평소에는 값만 보이고 빈 칸은 보이지 않는다.
- * 확장이 낸 절(item = 플러그인/절)은 이름 오른쪽에 ⋯(act)이 온다
- */
-function Section({ label, count, hint, className, children, ui, item, act }: {
-  label: string; count?: number; hint?: string; className?: string; children: ReactNode; ui: string; item?: string; act?: ReactNode
-}) {
-  const fold = item ? `${ui}:${item}` : ui
-  const [open, setOpen] = useState(() => !foldedNow().has(fold))
-  const toggle = (next: boolean) => {
-    setOpen(next)
-    const f = foldedNow()
-    if (next) f.delete(fold); else f.add(fold)
-    store.set(FOLD_KEY, [...f])
-  }
-  return (
-    <details className={`rs-sec${className ? ` ${className}` : ''}`} open={open} data-ui={ui} data-ui-item={item} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== open) toggle(o) }}>
-      <summary className="rs-label" title={hint}>
-        {label}{count !== undefined && <span className="rs-n">· {count}</span>}
-        {act && <span className="rs-sec-act">{act}</span>}
-        <span className="chev" aria-hidden>›</span>
-      </summary>
-      <div className="rs-sec-body">{children}</div>
-    </details>
-  )
-}
-
 /** 소개 정보 칸(AboutInfo.tsx)도 같은 접는 칸을 쓴다 (11/30 문서 정보 칸 한 양식) */
-export { Section as InfoSection }
+export { InfoSection }
 
 /** 5개까지 보이고 나머지는 "N개 더 보기"로 그 자리에서 편다 */
 function MoreList<T>({ items, render, empty }: { items: T[]; render(x: T): ReactNode; empty: string }) {
@@ -124,7 +96,7 @@ function MoreList<T>({ items, render, empty }: { items: T[]; render(x: T): React
   </>
 }
 
-/** 정보 갈래. 머리줄의 시계(이력 보기)가 켜져 있으면 Markdown 노트는 그 파일을 고친 커밋 목록 (11/16 시안 2절 ③′, 시계는 11/28에 노트 머리줄에서 정보 머리줄로) */
+/** 정보 갈래. 머리줄의 시계(버전 기록)가 켜져 있으면 Markdown 노트는 그 파일을 고친 커밋 목록 (11/16 시안 2절 ③′, 시계는 11/28에 노트 머리줄에서 정보 머리줄로) */
 export function NoteInfo(props: Parameters<typeof NoteInfoBody>[0]) {
   const history = useNoteHistory()
   const md = props.row.file.endsWith('.md')
@@ -220,14 +192,14 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
         ['주제', t('주제', 'Topics'), (editing || row.topics.length > 0) && topicsField],
       ]} />
       {/* Markdown 노트의 링크는 「링크」 보기로 (명세 70 정보 패널). .tex 노트는 보기를 나누지 않는다 */}
-      {!md && !!links?.bodyConcepts.length && <Section label={t('본문에 쓴 개념노트', 'Concept notes used')} count={links.bodyConcepts.length} hint={usedHint} ui="쓰는 개념노트">{usedList}</Section>}
-      {!md && !!links?.citedBy.length && <Section label={t('이 노트를 인용한 노트', 'Cited by')} count={links.citedBy.length} hint={citedByHint} ui="이 노트를 인용한 노트">{citedByList}</Section>}
-      {proves.length > 0 && <Section label={t('증명하는 진술', 'Statements proved')} count={proves.length} hint={t('이 노트를 증명으로 단 진술', 'Statements that list this note as a proof')} ui="증명하는 진술">
+      {!md && !!links?.bodyConcepts.length && <InfoSection label={t('본문에 쓴 개념노트', 'Concept notes used')} count={links.bodyConcepts.length} hint={usedHint} ui="쓰는 개념노트">{usedList}</InfoSection>}
+      {!md && !!links?.citedBy.length && <InfoSection label={t('이 노트를 인용한 노트', 'Cited by')} count={links.citedBy.length} hint={citedByHint} ui="이 노트를 인용한 노트">{citedByList}</InfoSection>}
+      {proves.length > 0 && <InfoSection label={t('증명하는 진술', 'Statements proved')} count={proves.length} hint={t('이 노트를 증명으로 단 진술', 'Statements that list this note as a proof')} ui="증명하는 진술">
         <MoreList items={proves} empty={t('없음', 'None')}
           render={(s) => <TextButton type="button" onClick={() => go({ page: 'statement', rid, sid: s.id })}>{shortLabel(s)}</TextButton>} />
-      </Section>}
+      </InfoSection>}
       {/* 확장이 낸 절은 본체 절 아래에 (자리 info-section, .agents/design/design-system.md 6절 「확장의 자리」) */}
-      <PluginInfoSections at={{ scope: 'project', rid, file: row.file }} frame={(f) => <Section label={f.title} ui="확장 정보 절" item={f.key} act={f.more}>{f.body}</Section>} />
+      <PluginInfoSections at={{ scope: 'project', rid, file: row.file }} frame={(f) => <InfoSection label={f.title} ui="확장 정보 절" item={f.key} act={f.more}>{f.body}</InfoSection>} />
     </div>
   )
   if (!md) return info

@@ -4,6 +4,8 @@
 .rail-btn .rail-count, .rail-proj .rail-count { position: absolute; top: 1px; left: 20px; box-shadow: 0 0 0 2px var(--bg); }
 /* 프로젝트 버튼은 띠 버튼보다 꽉 차서 모서리 밖으로 조금 낸다 (목록 칸이 잘라 내지 않는 만큼) */
 .rail-proj .rail-count { top: -3px; left: auto; right: -3px; }
+/* 「99+」는 버튼 오른쪽 끝에 맞춘다: 왼쪽에 고정하면 52px 띠의 끝에서 잘린다 (12/22) */
+.rail-btn .rail-count.is-wide { left: auto; right: -6px; padding: 0 3px; }
 /* 셀 수가 없는 알림(설정의 새 버전)은 글자 없이 주황 점 하나 (10/4 19:36 "새"가 무슨 뜻이냐는 피드백) */
 .rail-btn .rail-count.dot { min-width: 0; width: 10px; height: 10px; padding: 0; top: 5px; left: auto; right: 5px; }
 /* 반영 커밋 옆 "앱에 있음 / 업데이트 필요" (10/4). 업데이트 필요는 사용자를 기다리는 주황 */

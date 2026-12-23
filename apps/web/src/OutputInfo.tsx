@@ -12,18 +12,20 @@ import { TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { useState } from 'react'
 import { canEditText, OutputTextEdit } from './OutputTextEdit'
+import { viewOf } from './OutputBody'
 
-/** place: 받은편지함(에이전트 › 작업물)에서 연 것이면 그 프로젝트 이름 — 「곳」 줄과 그 작업물 화면으로 가는 단추 */
-export function OutputInfo({ rid, place }: { rid: string; place?: string }) {
+/** id: 지금 앞에 있는 작업물 탭의 작업물(없으면 카드로 고른 것). 탭에 이미 전부 보이므로 작은 미리보기는 뺀다. place: 받은편지함(에이전트 › 작업물)에서 연 것이면 그 프로젝트 이름 — 「곳」 줄과 그 작업물 화면으로 가는 단추 */
+export function OutputInfo({ rid, id: fixed, place }: { rid: string; id?: string; place?: string }) {
   const list = useOutputs(rid).data?.outputs
-  const id = usePickedOutput(rid)
+  const picked = usePickedOutput(rid)
+  const id = fixed ?? picked
   const o = list?.find((x) => x.id === id)
   if (!o) return <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 근거 사용처가 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></EmptyBox>
-  return <OutputDetail key={o.id} rid={rid} o={o} place={place} />
+  return <OutputDetail key={o.id} rid={rid} o={o} place={place} inTab={!!fixed} />
 }
 
 /** 고른 작업물 하나의 정보 (테스트가 바로 그린다) */
-export function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; place?: string }) {
+export function OutputDetail({ rid, o, place, inTab }: { rid: string; o: OutputRow; place?: string; inTab?: boolean }) {
   const a = useOutputActions(rid)
   const [editing, setEditing] = useState(false)
   const used = o.uses.length > 0
@@ -46,7 +48,7 @@ export function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; pla
   }
   return (
     <div className="out-info" data-ui="작업물 정보">
-      <div className="out-info-pv"><OutputPreview rid={rid} o={o} /></div>
+      {!inTab && <div className="out-info-pv"><OutputPreview rid={rid} o={o} /></div>}
       <div className="out-info-name">
         <span className="nm" title={o.name}>{o.name}</span>
         <IconButton sm className={used ? 'dim' : ''} data-ui="작업물 정보 삭제" disabled={used}
@@ -70,7 +72,7 @@ export function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; pla
           <span className="when">{whenLong(v.at)}</span>
           <span className="sp" />
           {i === 0 ? <span className="end muted">{t('지금', 'Current')}</span>
-            : v.kept ? <TextButton className="end" href={outputsApi(rid).fileUrl(o.id, v.n)} target="_blank" rel="noreferrer">{t('보기', 'View')}</TextButton>
+            : v.kept ? <TextButton className="end" href={viewOf(o.ext) === 'html' ? outputsApi(rid).frameUrl(o.id, v.at, v.n) : outputsApi(rid).fileUrl(o.id, v.n)} target="_blank" rel="noreferrer">{t('보기', 'View')}</TextButton>
               : <span className="end muted" title={t('10MB가 넘는 판은 사본을 두지 않았습니다', 'No copy kept of versions over 10 MB')}>{t('사본 없음', 'No copy')}</span>}
         </div>)}
       </div>
@@ -85,7 +87,7 @@ export function OutputDetail({ rid, o, place }: { rid: string; o: OutputRow; pla
       </> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'Marked as used when a note or a flow attempt points to workbench/outputs/<folder>/<file>')}</p>}
       {used && <p className="out-hint">{t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted')}</p>}
       <div className="out-btns">
-        {canEditText(o) && <Button primary data-ui="작업물 고치기" onClick={() => setEditing(true)}>{t('수정', 'Edit')}</Button>}
+        {canEditText(o) && !inTab && <Button primary data-ui="작업물 고치기" onClick={() => setEditing(true)}>{t('수정', 'Edit')}</Button>}
         <Button data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</Button>
         {!o.missing && <Button data-ui="작업물 열기" onClick={() => void a.open(o)}>{t('열기', 'Open')}</Button>}
       </div>

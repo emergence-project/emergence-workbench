@@ -4,6 +4,7 @@
  * 파일 형식은 docs/agent-delegated-work.md, 여기는 앱 서버와 화면 사이의 모양이다.
  */
 import { z } from 'zod'
+import { AgentId, CHAT_EFFORTS, ChatModel } from './agentChatsItems.js'
 
 // ---------- 응답 ----------
 
@@ -58,7 +59,9 @@ export const ClaimHistory = z.object({
   verdict: z.enum(VERDICTS), reason: z.string().optional(), at: z.string(), sentAt: z.string().optional(), endedAt: z.string(), by: z.enum(HISTORY_BY),
 }).strict()
 /** 지문 항목의 종류 (명세 102 절 6): 주장의 칸 넷 · 실행 기록 한 줄 · 파일 · 문헌의 서지 칸 · 기록 본문 · 근거의 note */
-export const MARK_KINDS = ['statement', 'condition', 'question', 'negative', 'run', 'file', 'lit', 'record', 'note'] as const
+export const MARK_KINDS = ['statement', 'condition', 'question', 'negative', 'run', 'file', 'lit', 'record', 'note', 'evidence-note', 'level', 'correction', 'block', 'block-ref'] as const
+/** mark의 items가 아니라 more에 적는 종류 (2026-12-22~): 실행 · 기록 근거의 글 · 문헌의 확인 수준 · 판정 때 알던 정정(ref = 정정한 실행 id) · 주장이 가리키는 노트의 블록과 그 블록이 참조한 블록(ref = 이름표, 명세 123). 옛 판은 items의 모르는 항목을 바뀜으로 보므로 따로 둔다 */
+export const MARK_MORE_KINDS: readonly (typeof MARK_KINDS)[number][] = ['evidence-note', 'level', 'correction', 'block', 'block-ref']
 /** 판정 때 지문을 적지 못한 까닭: 파일이 300개를 넘는 폴더 · 읽지 못함 */
 export const MARK_SKIPS = ['too-many', 'no-access'] as const
 /** 판 1의 지문 항목. hash는 전체 SHA-256, git = 판정 때 git이 추적했는가(file만) */
@@ -67,17 +70,23 @@ export const MarkItem = z.object({
   hash: z.string().regex(/^[0-9a-f]{64}$/).optional(), git: z.boolean().optional(), skip: z.enum(MARK_SKIPS).optional(),
 }).refine((i) => (i.hash === undefined) !== (i.skip === undefined), { message: 'hash or skip' })
 /** 판정 때의 지문 (명세 102 절 6). 적고 견주는 것은 taskMarks.ts다. 모르는 version도 읽을 수 있게 항목의 모양은 여기서 보지 않는다 */
-export const ClaimMark = z.object({ version: z.number(), at: z.string().optional(), items: z.array(z.record(z.string(), z.unknown())) }).strict()
+export const ClaimMark = z.object({
+  version: z.number(), at: z.string().optional(), items: z.array(z.record(z.string(), z.unknown())),
+  /** 판 1에 더한 항목 (2026-12-22~, 항목의 모양은 items와 같다). 없으면 그 전의 지문이라 그 종류는 견주지 못한다. 옛 판의 앱은 이 칸을 읽지 않는다 */
+  more: z.array(z.record(z.string(), z.unknown())).optional(),
+}).strict()
 export const Claim = z.object({
   id: z.string().regex(CLAIM_ID),
   statement: z.string(),
+  /** 이 주장이 확인하는 노트 블록의 이름표 (명세 123 기계 검증) */
+  block: z.string().regex(/^[a-z0-9]{5}$/).optional(),
   evidence: z.array(ClaimEvidence),
   condition: z.string().optional(),
   /** 「안 됨」(부정 결과) 표시 하나. 「없다」 주장은 칸이 없다 */
   negative: z.boolean().optional(),
   /** 사용자가 판정할 것 */
   question: z.string().optional(),
-  /** 「주장으로 남기기」의 출처 */
+  /** 「주장으로 남기기」의 출처: 대화와, 그 대화의 처음부터 센 답의 줄 번호(1부터) */
   from: z.object({ chat: z.string(), turn: z.number().optional() }).strict().optional(),
   verdict: z.enum(VERDICTS).optional(),
   /** 판정의 한 줄 이유 · 「의견 보내기」의 의견 글 */
@@ -175,12 +184,15 @@ export const Task = z.object({
   v2: TaskV2.optional(),
 }).strict()
 
-/** GET /tasks. rules = 규칙 문서 경로 (에이전트에게 줄 말에 넣는다) */
-export const TaskScan = z.object({ tasks: z.array(Task), diagnostics: z.array(TaskDiagnostic), rules: z.string() }).strict()
-/** GET /tasks/:id, POST judge · answer */
-export const TaskOne = z.object({ task: Task }).strict()
+/** GET /tasks. rules = 규칙 문서 경로 (에이전트에게 줄 말에 넣는다). format2 = 이 저장소가 형식 2 쓰기를 켰다(`task-format: 2`): 옛 형식 작업을 읽기 화면으로 보인다 (명세 107 C17) */
+export const TaskScan = z.object({ tasks: z.array(Task), diagnostics: z.array(TaskDiagnostic), rules: z.string(), format2: z.boolean().optional() }).strict()
+/** 보고를 적은 브랜치가 저장소의 기본 브랜치가 아닐 때만 (에이전트에게 알린다) */
+const OtherBranch = z.object({ branch: z.string(), defaultBranch: z.string() }).strict()
+/** GET /tasks/:id, POST judge · answer · report (otherBranch는 report만) */
+export const TaskOne = z.object({ task: Task, otherBranch: OtherBranch.optional() }).strict()
 /** POST /tasks (맡기기) */
-export const TaskCreated = z.object({ task: Task, rules: z.string() }).strict()
+/** already = 이미 이 기록에서 전환한 작업이 있어 새로 만들지 않고 그것을 돌려줌 */
+export const TaskCreated = z.object({ task: Task, rules: z.string(), already: z.literal(true).optional() }).strict()
 /** POST next: start면 새로 맡긴 일(started)도 */
 export const TaskNextDone = z.object({ task: Task, started: Task.optional() }).strict()
 
@@ -192,6 +204,8 @@ const optionalText = z.string().nullish()
 const ordinal = z.union([z.number().int().positive(), z.string().regex(/^\d+$/).transform(Number)])
 const baseHash = z.string().min(1, 'baseHash (the hash received when reading) is required')
 
+/** 새 대화에 맡길 때 고른 것 (대화 입력란의 고르기와 같은 값). 고르지 않은 칸은 대화 종류별 설정을 따른다 */
+export const TaskStart = z.object({ agent: AgentId.optional(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional(), account: z.string().min(1).max(64).optional() }).strict()
 export const NewTaskBody = z.object({
   title: z.string(),
   task: z.string(),
@@ -202,7 +216,16 @@ export const NewTaskBody = z.object({
   avoid: optionalText,
   /** 파일 이름에 쓸 영어 낱말 (12/2 피드백: 한국어 제목은 이름을 만들지 못해 <날짜>-task로만 정해졌다). 없으면 제목에서, 제목에 영문이 없으면 task-<짧은 해시> */
   slug: optionalText,
+  /** 있으면 같은 요청에서 새 대화를 열어 맡긴다 (형식 2, 사용자만, 명세 108) */
+  start: TaskStart.optional(),
+  /** 이 질문 · 지시 기록에서 전환한다: 원문을 1절에 인용하고 기록에 작업 경로를 적는다 (형식 2, 사용자만) */
+  record: z.object({ target: z.string().min(1), id: z.string().min(1) }).strict().optional(),
 })
+/** POST tasks/:id/hand-over: 새 대화에 맡기기 */
+export const HandOverBody = z.object({ start: TaskStart }).strict()
+/** POST claims-from-chat: 대화의 답에서 고른 문장을 주장으로. at = 그 답의 시각 */
+export const KeepClaimBody = z.object({ chat: z.string().min(1), at: z.string().min(1), statement: z.string().min(1).max(4000) }).strict()
+export const ClaimKept = z.object({ task: Task, claim: z.string() }).strict()
 export const JudgeBody = z.object({
   verdict: z.enum(VERDICTS),
   note: z.string().optional(),
@@ -284,6 +307,7 @@ export const Report2Reply = z.object({
   /** 이번에 더한 주장의 id (add의 차례대로) */
   claimIds: z.array(z.string()),
   userChanged: z.array(z.enum(USER_ZONES)).optional(),
+  otherBranch: OtherBranch.optional(),
 }).strict()
 
 /**
@@ -303,6 +327,34 @@ export const RunChecks = RunChecksShape.superRefine((c, ctx) => {
 })
 /** 실행의 종류: 계산 · 형식 검증 · 빌드. 비면 계산으로 읽는다 (명세 102의 12/18 정함 16). 같은 파일의 검토 줄은 `kind: review`다(명세 110) */
 export const RUN_KINDS = ['calc', 'formal', 'build'] as const
+/**
+ * 수치 · 기호 계산이 주장에 대해 말하는 것 (명세 123). 근거의 세기를 함께 적는다.
+ * 수치: 반례 없음(표본인지 범위 전체인지와 그 범위) · 반례 있음(그 값). 기호: 식 확인됨(쓴 조건) · 식이 다름(다른 값을 찾은 때만) · 확인 못 함.
+ */
+export const FINDING_RESULTS = { numeric: ['none-found', 'counterexample'], symbolic: ['holds', 'differs', 'undecided'] } as const
+const said = z.string().trim().min(1).max(500)
+const RunFindingShape = z.object({
+  method: z.enum(['numeric', 'symbolic']),
+  result: z.enum([...FINDING_RESULTS.numeric, ...FINDING_RESULTS.symbolic]),
+  /** 쓴 방법과 도구 */
+  tool: said,
+  coverage: z.enum(['sample', 'whole']).optional(),
+  range: said.optional(),
+  /** 쓴 조건. 없으면 빈 목록 */
+  assumes: z.array(said).max(20).optional(),
+  /** 반례나, 두 식이 다른 값 */
+  at: said.optional(),
+})
+/** 에이전트가 보내는 결과: 방법에 맞는 결과인지, 근거의 세기를 적었는지 본다 */
+export const RunFinding = RunFindingShape.strict().superRefine((f, ctx) => {
+  const need = (path: 'result' | 'coverage' | 'range' | 'assumes' | 'at', message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message })
+  if (!FINDING_RESULTS[f.method].some((r) => r === f.result)) return need('result', `finding.result for ${f.method} is one of: ${FINDING_RESULTS[f.method].join(', ')}.`)
+  if (f.result === 'none-found' && !f.coverage) need('coverage', 'none-found needs coverage: sample (points or random cases) or whole (interval arithmetic or every case checked exactly).')
+  if (f.result === 'none-found' && !f.range) need('range', 'none-found needs range: what was covered.')
+  if (f.result === 'counterexample' && !f.at) need('at', 'counterexample needs at: the values, and the size of the violation against the numerical error.')
+  if (f.result === 'holds' && !f.assumes) need('assumes', 'holds needs assumes: the conditions used, or [] if none.')
+  if (f.result === 'differs' && !f.at) need('at', 'differs needs at: a value where the two sides differ. If the tool only failed to simplify, send undecided.')
+})
 /** 원래 실행의 비교 기준: 허용 오차나 비교 방법 글 */
 export const RunCompare = z.union([z.object({ rtol: z.number().nonnegative().optional(), atol: z.number().nonnegative().optional() }).strict(), z.string().trim().min(1)])
 /** 바깥 코드: 주소@40자 커밋. 브랜치 · 태그는 받지 않는다 */
@@ -334,6 +386,7 @@ export const RunBody = z.object({
   supersedes: z.string().regex(/^R\d+$/).optional(),
   /** 형식 검증의 출력 (#check · #print axioms 등) */
   lean: z.string().optional(),
+  finding: RunFinding.optional(),
 }).strict()
 const RunFile = z.object({ path: z.string(), sha: z.string(), bytes: z.number() })
 /** runs.jsonl의 한 줄. 모르는 칸은 읽을 때 버린다(같은 판 안에서 뒤 버전이 더한 선택 칸). out의 한 칸: 작업물이면 output · version, 파일이면 path. 없는 파일은 missing */
@@ -350,6 +403,8 @@ export const RunRecord = z.object({
   in: z.array(z.string()).optional(), ext: z.array(z.string()).optional(),
   checks: RunChecksShape.optional(), compare: RunCompare.optional(), supersedes: z.string().optional(),
   lean: z.string().optional(), leanFile: RunFile.optional(),
+  /** 모르는 값(뒤 판이 더한 결과)이면 이 칸만 버리고 실행은 읽는다 */
+  finding: RunFindingShape.optional().catch(undefined),
   commit: z.string().optional(), dirty: z.boolean().optional(),
   env: z.object({ host: z.string(), locks: z.array(z.string()) }),
   /** 에이전트가 넘긴 칸의 해시: 같은 requestId가 같은 내용인지 가린다 */
@@ -378,9 +433,11 @@ export const ClaimMarks = z.object({
   /** 지문 전체를 견줄 수 없는 까닭 (판정 때 지문 없음 · 모르는 판) */
   text: z.string().optional(),
   items: z.array(MarkCheck),
+  /** 실행이 적어 둔 해시와 지금 파일이 다른 것 (실행 뒤에 바뀐 파일). 판정과 상관없이 알리는 주의이고 판정을 막지 않는다 */
+  drift: z.array(z.object({ run: z.string(), text: z.string() }).strict()).optional(),
 }).strict()
-/** 의견 전달: waiting = 모으는 중이거나 대화의 차례가 끝나기를 기다림 · no-chat = 받을 대화가 없음(맡은 대화 없음 · 보관 · 끝남) · none = 보낼 의견이 없음 · unsent = 보내지 못한 의견이 남음 */
-export const OPINION_DELIVERY = ['none', 'waiting', 'unsent', 'no-chat'] as const
+/** 의견 전달: waiting = 모으는 중이거나 대화의 차례가 끝나기를 기다림 · no-chat = 받을 대화가 없음(맡은 대화 없음 · 보관 · 끝남) · stopped = 사용자가 멈춘 대화라 깨우지 않음 · none = 보낼 의견이 없음 · unsent = 보내지 못한 의견이 남음 */
+export const OPINION_DELIVERY = ['none', 'waiting', 'unsent', 'no-chat', 'stopped'] as const
 /** GET tasks/:id/marks. status는 지문까지 본 상태다(GET tasks/:id의 status는 지문을 보지 않는다) */
 export const TaskMarks = z.object({ hash: z.string(), status: TaskStatus, claims: z.array(ClaimMarks), delivery: z.enum(OPINION_DELIVERY) }).strict()
 
@@ -447,6 +504,10 @@ export type TaskCreated = z.infer<typeof TaskCreated>
 export type TaskNextDone = z.infer<typeof TaskNextDone>
 /** 보내는 쪽(화면) 모양. 서버가 받은 뒤의 모양은 z.output */
 export type NewTaskBody = z.input<typeof NewTaskBody>
+export type TaskStart = z.infer<typeof TaskStart>
+export type HandOverBody = z.input<typeof HandOverBody>
+export type KeepClaimBody = z.input<typeof KeepClaimBody>
+export type ClaimKept = z.infer<typeof ClaimKept>
 export type JudgeBody = z.input<typeof JudgeBody>
 export type AnswerBody = z.input<typeof AnswerBody>
 export type NextBody = z.input<typeof NextBody>

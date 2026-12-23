@@ -34,7 +34,7 @@ const listeners = new Set<() => void>()
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((f) => f()) }
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
 
-export const useSuggestionReview = () => useSyncExternalStore(subscribe, () => state)
+export const useSuggestionReview = () => useSyncExternalStore(subscribe, () => state, () => state)
 const sameOrder = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
 /** 지금 화면에 수정 검토 칸이 있는가: 제안을 받는 문서(Markdown 노트 · 개념노트)가 열려 있을 때 */

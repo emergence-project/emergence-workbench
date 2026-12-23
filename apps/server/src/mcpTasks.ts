@@ -16,6 +16,8 @@ const enc = encodeURIComponent
 /** 앱 서버가 돌려준 맡긴 일 (답에 쓰는 칸만) */
 const TaskReply = z.object({ task: z.object({ id: z.string(), file: z.string(), state: z.string(), hash: z.string() }).passthrough() })
 const taskOf = (body: unknown) => TaskReply.parse(body).task
+/** 보고가 기본 브랜치가 아닌 브랜치의 작업 폴더에 적혔을 때 붙이는 말 */
+const branchNote = (o: C.Report2Reply['otherBranch']) => (o ? ` Note: this was written on branch ${o.branch}, not ${o.defaultBranch}, because the repository is checked out there. Tell the user.` : '')
 /** 형식 2 작업의 계산한 상태와 대화 (목록에 보일 것만) */
 const statusOf = (t: Record<string, unknown>) => { const v = C.TaskV2.safeParse(t.v2); return v.success ? { status: v.data.status, ...(v.data.chat ? { chat: v.data.chat } : {}) } : {} }
 
@@ -150,11 +152,11 @@ export function registerTaskTools(server: McpServer, o: {
       if (old.length) return fail(`Without kind this is a format 2 report, which has no ${old.join(', ')}. Use summary, process, issues, claims, next, outputs (and plan for section 1), or pass kind for an old-format task.`)
       if (typeof rest.issues === 'object') return fail('Format 2: issues is one Markdown string (section 4), not a list.')
       const taskId = rest.taskId ?? id
-      const payload = { ...pick(rest, ['baseHash', 'title', 'slug', 'plan', 'summary', 'process', 'issues', 'claims', 'next', 'outputs']), ...(taskId ? { taskId } : taskChat ? { chat: taskChat } : {}) }
+      const payload = { ...pick(rest, ['baseHash', 'title', 'slug', 'plan', 'summary', 'process', 'issues', 'claims', 'next', 'outputs']), ...(taskId ? { taskId } : {}), ...(taskChat ? { chat: taskChat } : {}) }
       const r = await write(`/api/researches/${enc(rid)}/task-reports`, payload)
       if (!r.ok) return r.error
       const done = C.Report2Reply.parse(r.body)
-      return text(`Reported on ${done.taskId}.${done.claimIds.length ? ` New claims: ${done.claimIds.join(', ')}.` : ''} reportHash: ${done.hash}.${done.userChanged ? ` The user changed ${done.userChanged.join(', ')} since you read it: read_task again.` : ''}`)
+      return text(`Reported on ${done.taskId}.${done.claimIds.length ? ` New claims: ${done.claimIds.join(', ')}.` : ''} reportHash: ${done.hash}.${done.userChanged ? ` The user changed ${done.userChanged.join(', ')} since you read it: read_task again.` : ''}${branchNote(done.otherBranch)}`)
     }
     const taskId = id ?? rest.taskId
     if (!taskId || !rest.baseHash) return fail('kind (old format) needs id and baseHash.')
@@ -167,7 +169,8 @@ export function registerTaskTools(server: McpServer, o: {
     const r = await write(`/api/researches/${enc(rid)}/tasks/${enc(taskId)}/report`, payload)
     if (!r.ok) return r.error
     const t = taskOf(r.body)
-    return text(`Reported. The task is now ${t.state}${t.state === 'result' || t.state === 'proposed' ? ' (the user\'s turn)' : ''}. Hash: ${t.hash}. Run agent:check-tasks only if you also edited task files directly.`)
+    const { otherBranch } = C.Report2Reply.pick({ otherBranch: true }).strip().parse(r.body)
+    return text(`Reported. The task is now ${t.state}${t.state === 'result' || t.state === 'proposed' ? ' (the user\'s turn)' : ''}. Hash: ${t.hash}. Run agent:check-tasks only if you also edited task files directly.${branchNote(otherBranch)}`)
   })
 
   server.registerTool('record_run', {
@@ -177,6 +180,7 @@ export function registerTaskTools(server: McpServer, o: {
       + 'The server fills the run id (R1…), time, agent, conversation, commit and dirty (uncommitted code), the environment (OS, lock files) and the version or sha of each out. '
       + 'requestId is required: make one id per run (e.g. a UUID) and reuse it when you retry the same call; the same id with the same content returns the first run id, and with different content is refused. '
       + 'A wrong run is never erased: record the corrected run with supersedes. checks marks a re-run of another run ({ taskId, runId, result: match | mismatch | unable | no-criterion, criterion, diff }) and then taskId is required: match and mismatch need criterion (the comparison you used); a re-run with no criterion to compare by is no-criterion and needs diff. '
+      + 'finding says what a calculation means for the claim, when it tests one: numeric none-found (needs coverage sample | whole and range) or counterexample (needs at); symbolic holds (needs assumes, [] if none), differs (needs at: a value where the sides differ) or undecided (the tool could not decide; a failed simplification is this, not differs). whole only when nothing in the range is left out: interval arithmetic, or every case checked exactly. None of these is a proof. '
       + 'kind says what the run is: calc (default), formal (a formal check) or build. The model is filled by the app; do not pass it. '
       + 'Inside the app omit taskId to use this conversation\'s task (created if missing: pass title, and slug when the title is Korean). Accepted on a task the user closed. Literature searches are not runs: write them in section 3.',
     inputSchema: z.object({
@@ -195,6 +199,7 @@ export function registerTaskTools(server: McpServer, o: {
       compare: z.union([z.object({ rtol: z.number().optional(), atol: z.number().optional() }).strict(), z.string()]).optional().describe('How a re-run of this run should be compared'),
       supersedes: z.string().optional().describe('Run id this run corrects'),
       lean: z.string().optional().describe('Output of a formal check (#check, #print axioms)'),
+      finding: C.RunFinding.optional().describe('What a numeric or symbolic calculation found about the claim. tool = method and program, e.g. "NumPy, random states", "interval arithmetic (Arb)", "SymPy"'),
     }).strict(),
     annotations: appends,
   }, async ({ project: rid, ...body }) => {

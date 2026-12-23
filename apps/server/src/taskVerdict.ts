@@ -108,8 +108,10 @@ function editClaim(doc: YAML.Document, id: string, change: (claim: Rec) => void)
   change(claim)
   const node = doc.createNode(claim)
   // 지문 항목은 한 줄에 하나
-  const items = YAML.isMap(node) ? node.getIn(['mark', 'items'], true) : undefined
-  if (YAML.isSeq(items)) for (const it of items.items) if (YAML.isMap(it)) it.flow = true
+  for (const key of ['items', 'more']) {
+    const items = YAML.isMap(node) ? node.getIn(['mark', key], true) : undefined
+    if (YAML.isSeq(items)) for (const it of items.items) if (YAML.isMap(it)) it.flow = true
+  }
   doc.setIn(['claims', i], node)
 }
 
@@ -127,7 +129,7 @@ export async function judgeClaim(wb: Workbench, library: string | undefined, id:
   const plan = () => {
     const t = mine(wb, id)
     if (t.v2.closed) throw closed()
-    return { t, plans: planClaims(wb, id, [claimOf(t, cid)], library) }
+    return { t, plans: planClaims(wb, id, [claimOf(t, cid)], library, true) }
   }
   const reason = body.reason?.trim()
   if (body.verdict === 'send-back' && !reason) throw new WorkbenchError(400, tl('의견을 적어 주세요.', 'Write your comment.'))
@@ -159,10 +161,6 @@ export async function readMarks(wb: Workbench, library: string | undefined, id: 
   const results = Object.fromEntries(claims.flatMap((c) => (c.result ? [[c.id, c.result]] : [])))
   return { hash: t.hash, status: taskStatus({ ...t.v2, resultAt: t.resultAt }, results), claims }
 }
-
-/** 아직 담당 대화에 넣지 않은 의견들. 닫은 작업의 의견은 보내지 않는다 */
-export const unsentOpinions = (t: Task): { id: string; statement: string; reason: string; judgedAt: string | undefined }[] =>
-  (t.v2 && !t.v2.closed ? t.v2.claims.flatMap((c) => (c.verdict === 'send-back' && !c.sentAt ? [{ id: c.id, statement: c.statement, reason: c.reason ?? '', judgedAt: c.judgedAt }] : [])) : [])
 
 /** 담당 대화에 넣은 의견에 sent-at을 적는다 (넣는 데 성공한 뒤에만 부른다). 부르는 쪽이 읽은 때와 사이에 await가 없어야 한다 */
 export function markSent(wb: Workbench, id: string, claimIds: readonly string[], now = new Date()): Task {

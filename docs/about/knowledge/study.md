@@ -19,6 +19,7 @@ code:
   - packages/core/src/contract/study.ts
   - apps/web/src/ObsidianMarkdown.tsx
   - apps/web/src/api/study.ts
+  - apps/server/src/mcpLibraryReads.ts
 ---
 <!-- ko -->
 - 책 · 강의마다 끝낸 장 수 / 전체 장 수를 보입니다.
@@ -28,6 +29,7 @@ code:
 - 정리는 따로 쌓지 않고 처음부터 개념노트로 쌓습니다. 연구 노트는 공부에서 만든 개념노트도 똑같이 인용합니다(11/4 · 11/11).
 - 장 · 상태 · 학습 목표 · 읽을 것 · 개념노트 · 할 일은 고치기 창에서 고칩니다. 읽는 중인 장은 펼친 채로 열립니다. 학습 목표 · 할 일은 한 줄에 하나씩 적습니다.
 - 책 하나는 라이브러리의 `study/<id>.yaml` 한 파일이고, 계획과 진도만 적습니다.
+- 에이전트는 MCP 도구 `study_chapter`로 한 장의 학습 목표 · 읽을 것 · 할 일과, 그 장의 개념노트마다 상태(없음 · 빈 틀 · 초안 · 확인함)를 한 번에 읽습니다. 확인한 뒤 바뀐 노트는 초안으로 세고 그렇다고 적습니다. 읽기만 합니다.
 ### 목적
 - 책 · 강의로 배우는 것을 장마다 계획하고, 진도를 잃지 않습니다.
 ### 의도
@@ -58,6 +60,7 @@ code:
 - Notes are not kept apart; they go into concept notes from the start. Research notes cite concept notes from study like any other (11/4, 11/11).
 - Edit chapters, states, goals, readings, concept notes and to-dos in the edit dialog. Chapters being read open unfolded. Goals and to-dos take one line each.
 - One book is one file `study/<id>.yaml` in the library, holding only its plan and progress.
+- An agent reads one chapter in one call with the MCP tool `study_chapter`: its goals, readings and to-dos, and the state of each concept note (missing, empty, draft, checked). A note changed since the check counts as a draft and says so. The tool only reads.
 ### Purpose
 - Plan what the user learns from books and lectures chapter by chapter, and never lose track of progress.
 ### Intent

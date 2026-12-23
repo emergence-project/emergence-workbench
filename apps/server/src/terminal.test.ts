@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { sameComputer } from './hostGuard.js'
 import { folderFor, shellEnv, shellOf, startDir, TermLog } from './terminal.js'
 import { app, repo, useSampleApp } from './testkit.js'
+import { canPty } from './testEnv.js'
+
+const pty = await canPty()
 
 describe('sameComputer', () => {
   const local = { host: '127.0.0.1:5174' }
@@ -75,7 +78,7 @@ describe('터미널 API', () => {
     await expect(app.injectWS('/api/terminal/ws', { headers: { ...host, 'x-forwarded-for': '100.64.0.2' } })).rejects.toThrow(/403/)
   })
 
-  it.skipIf(process.platform === 'win32')('프로젝트 폴더에서 셸을 열고 친 글자를 돌려준다', async () => {
+  it.skipIf(process.platform === 'win32' || !pty)('프로젝트 폴더에서 셸을 열고 친 글자를 돌려준다', async () => {
     await app.listen({ host: '127.0.0.1', port: 0 })
     const addr = app.server.address()
     const ws = new WebSocket(`ws://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}/api/terminal/ws?rid=sample-research`)

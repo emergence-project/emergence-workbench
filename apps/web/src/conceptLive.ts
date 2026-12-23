@@ -1,3 +1,4 @@
+import { blockEmbeds, parseNoteBlocks } from '@rw/core'
 import { ensureSyntaxTree, HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language'
 import { type EditorState, Facet, type Range, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
@@ -5,7 +6,8 @@ import { tags } from '@lezer/highlight'
 import katex from 'katex'
 import { findCites, findMath, findWikiLinks } from './conceptLiveParse'
 import { notePreview as prepareNotePreview } from './notePreview'
-import { CITE, type RenderOptions } from './ObsidianMarkdown'
+import { CITE, renderObsidian, type RenderOptions } from './ObsidianMarkdown'
+import { findOutputMentions, outputChipHtml } from './outputMention'
 import { noteInline, noteRenderOptions, renderNoteFigure, renderNoteFootnote } from './noteRender'
 
 /**
@@ -38,6 +40,11 @@ class HtmlWidget extends WidgetType {
   ignoreEvent() { return false }
 }
 
+/** 작업물 칩: 누르면 커서를 옮기지 않고 탭을 연다 (MarkdownNote.tsx). 원문은 커서를 그 줄로 옮기면 보인다 */
+class OutputWidget extends HtmlWidget {
+  ignoreEvent() { return true }
+}
+
 class MathWidget extends WidgetType {
   constructor(readonly tex: string, readonly block: boolean, readonly macros?: Record<string, string>) { super() }
   eq(o: MathWidget) { return o.tex === this.tex && o.block === this.block && o.macros === this.macros }
@@ -58,6 +65,35 @@ class LabelWidget extends WidgetType {
   ignoreEvent() { return false }
 }
 
+/** 글의 블록마다 읽기 화면과 같은 그림. 번호 · 참조 · 각주는 문서 전체에서 센 것을 쓴다 */
+export function blockPreviews(state: EditorState, preview?: ReturnType<typeof prepareNotePreview>, options?: RenderOptions): { from: number; to: number; html: string }[] {
+  const text = state.doc.toString()
+  const note = state.facet(notePreviewFacet)
+  const opts = options ?? { macros: state.facet(macrosFacet) }
+  return parseNoteBlocks(text).map((b, n) => {
+    const edits = preview ? [
+      ...preview.math.map((m) => ({ ...m, s: m.block ? `$$${m.tex}$$` : `$${m.tex}$` })),
+      ...preview.comments.map((c) => ({ ...c, s: '' })), ...preview.labels.map((l) => ({ ...l, s: '' })),
+      ...preview.references.map((r) => ({ ...r, s: r.label })),
+      ...preview.footnotes.map((f) => ({ ...f, s: `\u0003N${f.n - 1}\u0003` })),
+      ...preview.figures.map((f, i) => ({ ...f, s: `\u0003F${i}\u0003` })),
+    ].filter((e) => e.from >= b.from && e.to <= b.to).sort((x, y) => x.from - y.from || y.to - x.to) : []
+    let src = '', at = b.from
+    for (const e of edits) if (e.from >= at) { src += text.slice(at, e.from) + e.s; at = e.to }
+    const html = renderObsidian(src + text.slice(at, b.to), opts)
+      .replace(/\u0003F(\d+)\u0003/g, (_, k: string) => renderNoteFigure(preview!.figures[Number(k)]!, opts, note?.asset, true))
+      .replace(/\u0003N(\d+)\u0003/g, (_, k: string) => renderNoteFootnote(preview!.footnotes.find((f) => f.n - 1 === Number(k))!.content, Number(k), opts))
+      .replace(' data-n="0"', ` data-n="${n}"`)
+    return { from: b.from, to: b.to, html: `<div class="ob-md">${html}</div>` }
+  })
+}
+
+/** 한 줄에 혼자 적은 끼워 넣은 블록: 읽기 화면과 같은 모양으로 (명세 123) */
+export function blockEmbedPreviews(text: string, options: RenderOptions): { from: number; to: number; html: string }[] {
+  if (!options.block) return []
+  return blockEmbeds(text).filter((e) => options.block!(e.ref) !== undefined).map((e) => ({ from: e.from, to: e.to, html: `<div class="ob-md">${renderObsidian(text.slice(e.from, e.to), options)}</div>` }))
+}
+
 const hide = Decoration.replace({})
 const listIndent = Decoration.mark({ class: 'cm-list-indent' })
 const quoteLine = Decoration.line({ class: 'cm-quote' })
@@ -73,8 +109,8 @@ function build(state: EditorState): DecorationSet {
   const lineTouched = (p: number) => { const l = lineOf(p); return touches(l.from, l.to) }
 
   // 1) 코드 자리 (그 안의 $는 수식이 아니다)
-  const code: [number, number][] = []
-  tree.iterate({ enter: (n) => { if (n.name === 'InlineCode' || n.name === 'FencedCode' || n.name === 'CodeBlock') { code.push([n.from, n.to]); return false } } })
+  const code: [number, number][] = [], blocks: [number, number][] = []
+  tree.iterate({ enter: (n) => { if (n.name === 'InlineCode' || n.name === 'FencedCode' || n.name === 'CodeBlock') { code.push([n.from, n.to]); if (n.name !== 'InlineCode') blocks.push([n.from, n.to]); return false } } })
   const note = state.facet(notePreviewFacet)
   const preview = note ? prepareNotePreview(text, code, note.title) : undefined
   const options = note && noteRenderOptions(text, note.options)
@@ -82,7 +118,9 @@ function build(state: EditorState): DecorationSet {
   const inMath = (p: number) => math.some((m) => p >= m.from && p < m.to)
 
   const out: Range<Decoration>[] = []
-  const spans = [...(preview?.comments ?? []), ...(preview?.footnotes ?? []), ...(preview?.figures ?? [])]
+  // 블록은 커서가 안에 없을 때 통째로 그린다. 그 안의 수식 · 그림은 블록 그림이 맡는다
+  const cards = [...blockPreviews(state, preview, options), ...(options ? blockEmbedPreviews(text, options) : [])].filter((b) => !touches(b.from, b.to))
+  const spans = [...cards, ...(preview?.comments ?? []), ...(preview?.footnotes ?? []), ...(preview?.figures ?? [])]
   // 큰 위젯 안의 각주·그림·주석은 그 위젯이 그린다. 겹친 replacement를 만들지 않는다.
   const covered = spans.filter((r) => !spans.some((outer) => outer !== r && outer.from <= r.from && outer.to >= r.to)
     && !(preview?.comments.includes(r) && math.some((m) => m.from <= r.from && m.to >= r.to)))
@@ -91,6 +129,7 @@ function build(state: EditorState): DecorationSet {
     const block = lineOf(span.from).from === span.from && lineOf(span.to).to === span.to
     out.push((html ? Decoration.replace({ widget: new HtmlWidget(html, block), block }) : hide).range(span.from, span.to))
   }
+  for (const b of cards) if (covered.includes(b)) replace(b, b.html)
   if (preview && options) {
     for (const c of preview.comments) if (covered.includes(c)) replace(c, '')
     for (const f of preview.figures) if (covered.includes(f)) replace(f, renderNoteFigure(f, options, note?.asset, true))
@@ -101,8 +140,8 @@ function build(state: EditorState): DecorationSet {
     const images: { from: number; to: number; html: string }[] = []
     tree.iterate({ enter: (n) => {
       if (n.name !== 'Image') return
-      const m = /^!\[([^]*)\]\(([^()\s]+)\)$/.exec(text.slice(n.from, n.to))
-      if (m) images.push({ from: n.from, to: n.to, html: renderNoteFigure({ n: '', caption: m[1]!, file: m[2]! }, options, note?.asset, true) })
+      const m = /^!\[([^]*)\]\((?:<([^<>\n]+)>|([^()\s]+))\)$/.exec(text.slice(n.from, n.to))
+      if (m) images.push({ from: n.from, to: n.to, html: renderNoteFigure({ n: '', caption: m[1]!, file: (m[2] ?? m[3])! }, options, note?.asset, true) })
       return false
     } })
     for (const m of text.matchAll(/!\[\[[^\]\n]+\]\]/g)) {
@@ -111,6 +150,14 @@ function build(state: EditorState): DecorationSet {
     for (const img of images) if (!overlapsMath(img.from, img.to, [...math, ...covered, ...code.map(([from, to]) => ({ from, to }))])) {
       covered.push(img)
       replace(img, img.html)
+    }
+  }
+  // 작업물 경로는 읽기 화면처럼 이름 칩으로 (커서가 있는 줄은 원문)
+  if (options?.output) {
+    for (const m of findOutputMentions(text, options.output, [...blocks, ...[...math, ...covered].map((r) => [r.from, r.to] as const)])) {
+      if (lineTouched(m.from)) continue
+      covered.push(m)
+      out.push(Decoration.replace({ widget: new OutputWidget(outputChipHtml(m, m.label && noteInline(m.label, { ...options, output: undefined }))) }).range(m.from, m.to))
     }
   }
   const macros = state.facet(macrosFacet)

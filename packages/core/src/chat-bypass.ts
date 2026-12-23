@@ -1,7 +1,7 @@
 /**
  * 중앙 대화의 우회 (11/20 사용자 결정 "권한 우회는 사용자 허락으로"): 상태 보기 목록(chat-readonly.ts)이 막은 명령도
  * 사용자가 그 명령을 보고 허락하면 돌릴 수 있다. 다만 아래는 허락해도 돌리지 않는다(우회 불가):
- * 강제 푸시 · reset --hard · main 지우기, 임시 폴더 밖 rm -rf, 연구 저장소 workbench/(노트 · 기록) 쓰기.
+ * 강제 푸시 · reset --hard · main 지우기, 임시 폴더 밖 rm -rf, 연구 저장소 workbench/(노트 · 기록) 쓰기(임시 폴더에 만든 사본은 뺀다, 명세 125).
  * 셸 감싸기(sh -c · eval · xargs · find -exec · env · sudo …), 묶음(( … ) · { …; })과 $( … ) 안쪽도 같은 규칙으로 본다.
  * 옵션 줄임꼴(--har), 펼쳐서 만드는 옵션({--force,x} · --for${u}ce), 글자 그대로 적은 값의 변수(f=--force; git push $f)도 같은 것으로 읽는다
  */
@@ -70,11 +70,41 @@ const TMPDIR_CHANGERS = /(^|[\s;&|(/])(eval|source|\.|trap|autoload|env|export|d
 
 /** 맨 바깥 판정 한 번이 끝까지 쓰는 것: 그 줄에서 $TMPDIR 를 믿는지. 안쪽 되부름(조각 · 감싼 글 · 값을 넣은 글)은 바깥 것을 그대로 쓴다 */
 /** rmOk: 임시 폴더 밖 rm -rf · find -delete 를 보지 않는다 (OS 격리가 걸린 대화, neverBypassBoxed) */
-let line: { tmpdir: boolean; rmOk?: boolean } | undefined
+let line: { tmpdir: boolean; rmOk?: boolean; cmd: string; copies?: boolean } | undefined
 function outermost<T>(cmd: string, run: () => T, rmOk?: boolean): T {
   if (line) return run()
-  line = { tmpdir: tmpdirKept(cmd), ...(rmOk && { rmOk }) }
+  line = { tmpdir: tmpdirKept(cmd), ...(rmOk && { rmOk }), cmd }
   try { return run() } finally { line = undefined }
+}
+
+/** 링크를 만들지 않는 명령. cp 는 따로 본다: 폴더째 베끼면(-R · -a) 그 안의 링크도 온다 */
+const LINKLESS = /^(mkdir|touch|tee|rm|rmdir|echo|printf|cat|ls|head|tail|wc|grep|diff|cmp|test|true|pwd|cd)$/
+const GIT_READ = /^(show|cat-file|log|diff|ls-tree|ls-files|status|rev-parse)$/
+/**
+ * 줄 안에서 링크가 새로 생긴 뒤에 쓰는 일이 없는가 (명세 125). 판정은 돌리기 전의 링크만 따라가 볼 수 있어서(reallyTemp),
+ * `ln -s <저장소> /tmp/a/l && cp x /tmp/a/l/workbench/` 는 글자로도 실제로도 임시 폴더로 보인다. 아는 명령만 든 줄에서만 그렇다고 본다.
+ * - 변수 · 치환 · 묶음 · 히어독 · 주석 · \\ · 뒤에서 돌리기(&) · 뜻이 셸마다 다른 돌려보내기(>| · >&!)가 있으면 아니다.
+ *   $TMPDIR 도 아니다: 격리 안의 값이 서버가 아는 값과 달라 링크를 확인할 수 없다 (독립 검토)
+ * - 폴더째 베끼는 cp · pnpm · node · git(설정이 프로그램을 돌린다)은 링크를 만들 수 있다: 줄의 마지막일 때만, 함께 도는 파이프 없이
+ */
+function noLinks(cmd: string): boolean {
+  const plain = cmd.replace(/&&|\|\||\d?>&\d/g, ' ')
+  if (/[$`(){}\\#&]|<<|>\s*[|!]/.test(plain)) return false
+  const all = segments(cmd).map((seg) => words(redirects(seg).rest)).filter((w) => w.length)
+  return all.every(([prog = '', ...a], i) => {
+    if (LINKLESS.test(prog)) return true
+    if (prog === 'cp') {
+      if (a.some((x) => /^-\w*t|^--t/.test(x))) return false // 받는 폴더를 앞에 적는 꼴: 마지막 낱말이 받는 곳이 아니다
+      if (!a.some((x) => /^-(?![finpv]+$)/.test(x))) return true
+    } else if (!(prog === 'pnpm' || prog === 'node' || (prog === 'git' && GIT_READ.test(a[0] ?? '')))) return false
+    return i === all.length - 1 && !plain.includes('|')
+  })
+}
+/** 임시 폴더에 만든 사본의 workbench/ 가 아닌 workbench/ (명세 125). 무늬 · 중괄호 · 빈칸이 든 경로는 어디인지 모른다: 연구 저장소로 본다 */
+function wbReal(x: string): boolean {
+  if (!wb(x)) return false
+  if (!line || !/^[\p{L}\p{N}_./@%+=:,-]+$/u.test(x) || !inTemp(x)) return true
+  return !(line.copies ??= noLinks(line.cmd))
 }
 
 const FORCE = longOpt('--force', '--force-with-lease', '--force-if-includes', '--mirror')
@@ -192,7 +222,7 @@ function segmentWords(w: string[], depth: number): NeverBypass | undefined {
   if (prog === 'git') return git(a)
   if (prog === 'rm' && !line?.rmOk && (short(a, 'r') || short(a, 'R') || a.includes('--recursive')) && (short(a, 'f') || a.includes('--force')) && (!positional(a).length || !positional(a).every(inTemp))) return 'rm-outside-temp'
   const writes = WRITERS[prog]
-  if (writes && writes(a).some(wb)) return 'workbench-write'
+  if (writes && writes(a).some(wbReal)) return 'workbench-write'
   if (/^(sed|gsed|perl)$/.test(prog) && a.some((x) => /^(-i|--in-place|-\w*i)/.test(x)) && a.some(wb)) return 'workbench-write'
   if (INLINE.test(prog) && a.some((x) => /\bworkbench\//.test(x) && WRITE_CODE.test(x))) return 'workbench-write'
   if (AWK.test(prog) && a.some((x) => /\bworkbench\//.test(x) && AWK_WRITES.test(x))) return 'workbench-write'
@@ -245,7 +275,7 @@ function neverCore(cmd0: string, depth: number): NeverBypass | undefined {
     const r = redirects(seg)
     // 파일로 돌려보내기: 받는 곳이 workbench/ 안이면
     // (받는 곳도 적힌 그대로와 펼친 것을 둘 다 본다)
-    if ([...r.out, ...expandWords(r.out)].some(wb)) return 'workbench-write'
+    if ([...r.out, ...expandWords(r.out)].some(wbReal)) return 'workbench-write'
     const all = words(r.rest)
     // 글자 그대로 적은 값의 변수는 그 값을 넣어서도 본다: f=--force; git push origin main $f
     const tried = variants(seg, vars, Math.min(256, budget)).texts

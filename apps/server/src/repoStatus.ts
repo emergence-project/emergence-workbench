@@ -11,6 +11,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import type { CentralRepos, RepoPr, RepoState, RepoWorktree } from '@rw/core/contract/centralRepos'
+import { isClone } from './appClone.js'
 import { git, GIT_TIMEOUT } from './git.js'
 
 const exec = promisify(execFile)
@@ -18,7 +19,11 @@ const exec = promisify(execFile)
 /** gh를 정해 둔 인자로 부른다 (시험은 정해 둔 답). 실패하면 던진다 */
 export type RepoGh = (dir: string, args: string[]) => Promise<string>
 /** 상태를 읽을 저장소 하나 (dir은 서버 안에서만 쓰고 답에는 이름만 싣는다) */
-export interface RepoTarget { kind: RepoState['kind']; dir: string; id?: string }
+export interface RepoTarget {
+  kind: RepoState['kind']; dir: string; id?: string
+  /** 앱 고치기 대화의 작업 폴더들이 있는 곳: 떼어 낸 clone은 git worktree list에 없어 여기서 찾아 함께 적는다 (appClone.ts, 12/22) */
+  clones?: string
+}
 
 /** gh 한 번의 시간 한도: 상태 보기라 길게 기다리지 않는다 */
 const GH_TIMEOUT = 15_000
@@ -57,6 +62,16 @@ export function parseWorktrees(out: string): { dir: string; branch: string; miss
     const branch = l.find((x) => x.startsWith('branch '))?.slice('branch refs/heads/'.length)
     return { dir: l[0]!.slice('worktree '.length), branch: branch ?? `(detached ${head})`, missing: l.some((x) => x.startsWith('prunable')) }
   })
+}
+
+/** 앱 고치기 대화의 clone들 (만드는 중인 .clone-…과, 같은 곳에 둔 다른 앱의 clone은 뺀다) */
+async function clonesIn(root: string, base: string | undefined): Promise<{ dir: string; branch: string; missing: boolean }[]> {
+  let names: string[] = []
+  try { names = base ? fs.readdirSync(base).filter((n) => !n.startsWith('.')) : [] } catch { /* 아직 없음 */ }
+  const origin = await quiet(root, ['remote', 'get-url', 'origin'])
+  const rows = await limited(names.map((n) => path.join(base!, n)).filter(isClone), PARALLEL, async (dir) =>
+    (await quiet(dir, ['remote', 'get-url', 'origin'])) === origin ? [{ dir, branch: (await quiet(dir, ['symbolic-ref', '--short', '-q', 'HEAD'])) || '(detached)', missing: false }] : [])
+  return rows.flat()
 }
 
 /** gh pr list --json의 검사 묶음을 하나로 */
@@ -107,7 +122,7 @@ export async function repoState(t: RepoTarget, gh: RepoGh = realGh): Promise<Rep
   const lr = upstream ? (await quiet(t.dir, ['rev-list', '--left-right', '--count', `HEAD...${upstream}`]))?.split(/\s+/).map(Number) : undefined
   let fetched: string | undefined
   try { if (fetchHead) fetched = fs.statSync(fetchHead).mtime.toISOString() } catch { /* 받은 적 없음 */ }
-  const all = parseWorktrees(list ?? '')
+  const all = [...parseWorktrees(list ?? ''), ...await clonesIn(t.dir, t.clones)]
   const worktrees = await limited(all.slice(0, MAX_WORKTREES), PARALLEL, async (w): Promise<RepoWorktree> => {
     const row: RepoWorktree = { name: path.basename(w.dir), branch: w.branch }
     if (w.missing || !fs.existsSync(w.dir)) return { ...row, missing: true, ...(pr.merged.has(w.branch) && { merged: true }) }

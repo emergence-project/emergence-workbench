@@ -1,7 +1,6 @@
 // 대화 입력란의 첨부: 칩을 눌러 펼쳐 보는 칸과 다른 화면에서 첨부를 보내는 통로 (11/30). 칩을 눌러 펼쳐 보는 칸 (11/30 피드백 09:23 「첨부를 눌러도 볼 수 없다」, 시안 1절 안 B). 칩 자체는 ChatComposer의 chip
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
-import type { Attach, ImageIn } from './api'
-import { ATTACH_NAME } from './ChatComposer'
+import type { Attach, AttachKind, ImageIn } from './api'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
@@ -70,3 +69,9 @@ export function useInbox(rid: string, take: (a: Inbound[]) => void, el?: RefObje
     if (got?.length) { inbox.delete(rid); ref.current(got) }
   }, [rid, tick])
 }
+
+/** 지금 보는 문서: 입력란에 저절로 붙는다. 노트, 또는 작업물의 파일(kind 'file', 12/22). 이름과 경로만 간다 */
+export interface AutoDoc { file: string; title: string; kind?: 'file' }
+export const docAttach = (d: AutoDoc): Attach => ({ kind: d.kind ?? 'note', ref: d.file, label: d.title })
+
+export const ATTACH_NAME: Record<AttachKind, string> = { note: t('노트', 'Note'), topic: t('주제', 'Topic'), file: t('파일', 'File'), selection: t('고른 글', 'Selection'), paper: t('문헌', 'Paper'), record: t('기록', 'Record'), connector: t('커넥터', 'Connector'), element: t('화면 요소', 'Screen element'), terminal: t('터미널', 'Terminal'), screen: t('지금 화면', 'Current screen') }

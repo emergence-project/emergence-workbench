@@ -33,7 +33,8 @@ for a in "$@"; do body="$a"; done
 [ -z "$body" ] && body=$(cat)
 env="$(dirname "$0")/endpoint.env"
 if [ -f "$env" ] && . "$env"; then
-  curl -s -m 2 -o /dev/null -X POST -H 'content-type: application/json' -H "x-rw-hook-agent: $agent" -H "x-rw-key: \${RW_KEY:-}" --data-binary "$body" "$RW_URL/api/agent-hooks" >/dev/null 2>&1
+  # 열쇠는 명령 인자가 아니라 표준 입력으로 준다: 인자는 같은 컴퓨터의 다른 프로그램이 ps로 본다
+  printf 'header = "x-rw-key: %s"\\n' "\${RW_KEY:-}" | curl -K - -s -m 2 -o /dev/null -X POST -H 'content-type: application/json' -H "x-rw-hook-agent: $agent" --data-binary "$body" "$RW_URL/api/agent-hooks" >/dev/null 2>&1
 fi
 if [ "$1" = "--" ]; then
   shift

@@ -1,6 +1,7 @@
 // 중앙 대화 (11/16 "중앙 에이전트"): 화면은 중앙 상태 · 말하기, 중앙 에이전트는 앱 MCP(chat_*)로 하위 대화를 열고 · 보내고 · 닫는다
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
+import * as T from '@rw/core/contract/agentTalk'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
 import { parseBody, replies } from '../contract.js'
 import { defaultCloneDir } from '../clone.js'
@@ -57,6 +58,14 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/send-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     userOnly(req.headers['x-rw-agent'], t('보내기 카드의 답', 'Answering a send card'))
     return { chat: await chats.sendCardAnswer(req.params.id, parseBody(C.SendCardAnswerBody, req.body), titleOf) }
+  })
+
+  /** 대화끼리 말하기 (명세 111, agentTalk.ts): chat_message · 주 대화의 chat_open. 프로젝트는 그 대화의 것으로 본다. 카드의 답은 사용자만 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/talk', replies(T.Talked), async (req): Promise<T.Talked> => chats.message(req.params.id, parseBody(T.TalkBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/kids', replies(T.KidOpened), async (req): Promise<T.KidOpened> => chats.openByMain(req.params.id, parseBody(T.KidOpenBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/turns', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    userOnly(req.headers['x-rw-agent'], t('차례 카드의 답', 'Answering a turns card'))
+    return { chat: chats.answerTurns(req.params.id, parseBody(T.TurnsAnswerBody, req.body)) }
   })
 
   /** 중앙 메모 (설정 › 에이전트, memo_write): 사용자가 정한 오래 갈 사실 */

@@ -23,6 +23,7 @@ import { z } from 'zod'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { speaker } from './agentRelay.js'
+import { writeAtomic } from './fsutil.js'
 
 /** 사용자 말고 방에 둘 수 있는 수 (§7-3) */
 export const ROOM_MAX = 4
@@ -96,7 +97,7 @@ export class RoomChats extends FeedbackCardChats {
     } catch { /* 처음이거나 못 읽으면 기본 방 */ }
     return structuredClone(ROOM_DEFAULT)
   }
-  protected save(): void { fs.writeFileSync(this.file(), `${JSON.stringify(this.saved, null, 2)}\n`) }
+  protected save(): void { writeAtomic(this.file(), `${JSON.stringify(this.saved, null, 2)}\n`) }
 
   roomState(): RoomState {
     const log = this.readLog()
@@ -276,7 +277,7 @@ export class RoomChats extends FeedbackCardChats {
   }
   /** 기록에 한 줄을 더한다 (최근 것이 앞) */
   protected addLog(e: VerdictEntry): void {
-    fs.writeFileSync(this.logFile(), `${JSON.stringify([e, ...this.readLog()].slice(0, LOG_MAX), null, 2)}\n`)
+    writeAtomic(this.logFile(), `${JSON.stringify([e, ...this.readLog()].slice(0, LOG_MAX), null, 2)}\n`)
     const c = this.central()
     if (c) this.touch(c)
   }
@@ -291,7 +292,7 @@ export class RoomChats extends FeedbackCardChats {
     const log = this.readLog(), e = log.find((x) => x.at === at)
     if (!e) throw new WorkbenchError(404, t('그 토론 기록이 없습니다', 'No such debate record'))
     e.flipped = flipped
-    fs.writeFileSync(this.logFile(), `${JSON.stringify(log, null, 2)}\n`)
+    writeAtomic(this.logFile(), `${JSON.stringify(log, null, 2)}\n`)
     return this.roomState()
   }
 

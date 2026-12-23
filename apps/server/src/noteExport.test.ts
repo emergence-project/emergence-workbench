@@ -165,6 +165,20 @@ describe('노트 내보내기', () => {
     await a.close()
   })
 
+  it('노트 이름의 수식과 특수 문자를 제목에 살린다 (한 노트 · 여러 노트)', async () => {
+    const { a, proj, get, unzip, R } = await setup('export-title')
+    fs.writeFileSync(path.join(proj, 'workbench/notes/proof/note.yaml'), "name: 'Bound on $x^2$ & 50%'\n")
+    const list = (await a.inject({ method: 'GET', url: `${R}/manuscripts` })).json() as { key: string; name: string }[]
+    const key = (n: string) => list.find((m) => m.name.startsWith(n))!.key
+    const title = 'Bound on $x^2$ \\& 50\\%'
+    for (const [i, keys] of [[key('Bound')], [key('Bound'), key('계산')]].entries()) {
+      const dir = unzip((await get(keys)).rawPayload, `title-${i}`)
+      const main = tree(dir).find((f) => path.basename(f) === 'main.tex')!
+      expect(fs.readFileSync(path.join(dir, main), 'utf8')).toContain(`\\bfseries ${title}`)
+    }
+    await a.close()
+  })
+
   it('본문만 있는 노트 하나: 서식의 머리·기호·제목을 붙인 main.tex, 노트 폴더는 그대로', async () => {
     const { a, proj, key, get, unzip } = await setup('export-body')
     const res = await get([key('증명 노트')])

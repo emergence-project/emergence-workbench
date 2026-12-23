@@ -3,8 +3,9 @@
  * 본체 화면은 플러그인 폴더를 직접 부르지 않고 이 파일만 부른다. 플러그인은 `plugins/<id>/`에 두고 아래 목록에 늘어놓는다.
  * 설치돼 있는지는 서버(GET /api/plugins)가 정한다. 받기 전에는 이름표의 기본값을 써서 깜박이지 않게 한다.
  * 꽂는 자리: 흐름이 쓰는 프로젝트 페이지 · 사이드바 줄 · 내 차례 · 첫 화면 위젯(12/5), 에이전트 제안이 쓰는 피드백 화면의 갈래(12/2),
- * 그리고 오른쪽 사이드바 「정보」의 절(info-section, 2026-11-29. 아직 쓰는 플러그인이 없다).
+ * 오른쪽 사이드바 「정보」의 절(info-section, 2026-11-29. 아직 쓰는 플러그인이 없다), 그리고 기계 검증이 쓰는 오른쪽 레일의 버튼과 칸(rail-pane, 12/22).
  */
+import type { MarkedBlock } from '../BlockMarks'
 import { Component, type ComponentType, type ErrorInfo, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { pluginInstalled, type PluginManifest, type PluginScope, type PluginStates, type PluginText } from '@rw/core'
@@ -13,10 +14,12 @@ import type { ProjectKind } from '../api'
 import { qk } from '../queries'
 import { go, href, type Route } from '../router'
 import { flash } from '../flash'
+import type { ExtMode } from '../noteScreen'
 import { t } from '../i18n'
 import { MoreMenu, type MoreItem } from '../parts/MoreMenu'
 import { flowWeb } from './flow/index'
 import { proposalsWeb } from './proposals/index'
+import { verificationWeb } from './verification/index'
 import { EmptyBox } from '../parts/Empty'
 import { Button, TextButton } from '../parts/Button'
 
@@ -50,6 +53,12 @@ export interface PluginHomeWidget { id: string; title: () => string; desc: () =>
 /** 피드백 화면 가운데 갈래 하나 (12/2 에이전트 제안). useRaised = 사용자가 받을 것의 수(갈래 점 · 알림 종). enabled가 false면 서버에 묻지 않고 0 */
 export interface PluginFeedbackBranch { useRaised: (enabled: boolean) => number; Page: ComponentType<{ branches: ReactNode; focus?: string }> }
 
+/**
+ * 오른쪽 레일의 버튼 하나와 그 버튼이 여는 칸 하나 (자리 rail-pane, 12/22 사용자 결정). 버튼의 이름은 확장의 이름이다.
+ * useCount = 버튼에 붙는 사용자의 할 일 수. enabled가 false면 서버에 묻지 않고 0
+ */
+export interface PluginRailSlot { icon: ReactNode; useCount(rid: string, enabled: boolean): number; Pane: ComponentType<{ rid: string; /** 지금 연 노트의 본문 파일 */ file?: string }> }
+
 export interface WebPlugin {
   manifest: PluginManifest
   /** 피드백 화면의 갈래 (피드백 화면 · 알림 종이 usePluginFeedbackBranch로 부른다) */
@@ -58,6 +67,12 @@ export interface WebPlugin {
   homeWidget?: PluginHomeWidget
   /** 프로젝트 안의 페이지 (router.ts의 page 이름) */
   page?: { name: Route['page']; render: (p: PluginPageProps) => ReactNode }
+  /** 오른쪽 레일의 버튼과 칸 (프로젝트 화면) */
+  rail?: PluginRailSlot
+  /** 노트의 블록 ⋯ 메뉴에 「세부정보」를 낸다: 그 블록을 자기 칸에서 연다 */
+  openBlock?: (rid: string, b: { doc: string; n: number; label?: string }) => void
+  /** 노트의 블록 띠에 두는 표시 (자리 block-bar, 메뉴의 openBlock과 한 자리) */
+  BlockMark?: ComponentType<{ rid: string; doc: string; at: MarkedBlock }>
   /** 사이드바 줄 (count = useTurns의 count) */
   SidebarRow?: ComponentType<{ rid: string; route: Route; kind?: ProjectKind; count: number }>
   /** 사용자 차례. enabled가 false면 서버에 묻지 않고 비어 있어야 한다 (훅: 목록이 고정이라 부르는 차례가 바뀌지 않는다) */
@@ -69,7 +84,7 @@ export interface WebPlugin {
 }
 
 /** 앱에 함께 들어 있는 플러그인 */
-export const WEB_PLUGINS: readonly WebPlugin[] = [flowWeb, proposalsWeb]
+export const WEB_PLUGINS: readonly WebPlugin[] = [flowWeb, proposalsWeb, verificationWeb]
 
 /** 설치된 플러그인의 첫 화면 위젯 */
 export function usePluginHomeWidgets(): PluginHomeWidget[] {
@@ -159,6 +174,41 @@ export function PluginPage({ name, ...props }: PluginPageProps & { name: Route['
     )
   }
   return <>{plugin.page.render(props)}</>
+}
+
+// ---------- 오른쪽 레일의 버튼과 칸 (rail-pane) ----------
+
+export const extMode = (id: string): ExtMode => `ext:${id}`
+/** 켜진 확장이 낸 칸. here가 false면 이 화면에는 확장의 칸이 없다 */
+export function usePluginRailModes(here: boolean): ExtMode[] {
+  const on = usePluginOn()
+  return here ? WEB_PLUGINS.flatMap((p) => (p.rail && on(p.manifest.id) ? [extMode(p.manifest.id)] : [])) : []
+}
+/** 오른쪽 레일이 그릴 확장의 버튼. rid가 null이면(프로젝트 밖의 화면) 없다 */
+export function usePluginRail(rid: string | null): { mode: ExtMode; icon: ReactNode; name: string; count: number }[] {
+  const on = usePluginOn()
+  const out: ReturnType<typeof usePluginRail> = []
+  // 목록이 고정이라 부르는 훅이 바뀌지 않는다 (usePluginTurns와 같다)
+  for (const { manifest: m, rail } of WEB_PLUGINS) {
+    if (!rail) continue
+    const enabled = rid !== null && on(m.id), count = rail.useCount(rid ?? '', enabled)
+    if (enabled) out.push({ mode: extMode(m.id), icon: rail.icon, name: t(m.name.ko, m.name.en), count })
+  }
+  return out
+}
+export function PluginRailPane({ mode, rid, file }: { mode: ExtMode; rid: string; file?: string }) {
+  const Pane = WEB_PLUGINS.find((p) => extMode(p.manifest.id) === mode)?.rail?.Pane
+  return Pane ? <PluginSlotBoundary key={`${mode}|${rid}`} name={mode} fallback={<EmptyBox>{t('이 칸을 그리지 못했습니다.', 'Could not draw this pane.')}</EmptyBox>}><Pane rid={rid} file={file} /></PluginSlotBoundary> : null
+}
+/** 블록의 ⋯ 메뉴 「세부정보」가 부를 것. 그런 확장이 없거나 꺼져 있으면 undefined */
+export function usePluginOpenBlock(): WebPlugin['openBlock'] {
+  const on = usePluginOn()
+  return WEB_PLUGINS.find((p) => p.openBlock && on(p.manifest.id))?.openBlock
+}
+/** 켠 확장이 노트의 블록 띠에 두는 표시. 그런 확장이 없으면 undefined */
+export function usePluginBlockMark(): WebPlugin['BlockMark'] {
+  const on = usePluginOn()
+  return WEB_PLUGINS.find((p) => p.BlockMark && on(p.manifest.id))?.BlockMark
 }
 
 // ---------- 오른쪽 사이드바 「정보」의 절 (info-section) ----------

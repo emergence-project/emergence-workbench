@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useConceptRender } from './ConceptNotes'
+import { useConceptRender } from './conceptRender'
 import { onlySpacing, paintDiff } from './diffPaint'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
-import { splitNoteFixes } from '@rw/core'
+import { claimLinks, splitNoteFixes } from '@rw/core'
+import { ClaimSources } from './ClaimSources'
 import { agentChatsApi, agentEditsApi, commentsApi, ConflictError, type CommentEntry, type EditAction, type EditAsk, type EditAttempt, type EditHunk, type EditReview, type EditTarget } from './api'
 import { ComposeBox, SayCard } from './parts/Conversation'
 import { talksOf, talkTurn, talkWhen } from './editTalk'
@@ -16,7 +17,7 @@ import { LOOSE_NOTES_LABEL } from './noteKinds'
 import { qk } from './queries'
 import { go, type Route } from './router'
 import { editNotes } from './editNotes'
-import { agentName } from './taskView'
+import { agentName, localStamp, shortStamp } from './taskView'
 import { AgentTag } from './parts/NameTag'
 import { chooseRecordFilter, chooseRecordPlace } from './workRecords'
 import { openChatInSidebar } from './agentPanelOpen'
@@ -93,7 +94,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                 <div className="ae-notes-wrap">
                   <table className="ae-notes-table" data-ui="검토할 노트 표">
                     <thead><tr>
-                      <th>{t('노트', 'Note')}</th><th className="ae-col-topic">{t('주제', 'Topic')}</th><th>{t('에이전트', 'Agent')}</th><th className="ae-col-when">{t('고친 때', 'Edited')}</th><th className="num">{t('변경사항', 'Changes')}</th>
+                      <th>{t('노트', 'Note')}</th><th className="ae-col-topic">{t('주제', 'Topic')}</th>{rid && <th className="ae-col-topic">{t('출처', 'Source')}</th>}<th>{t('에이전트', 'Agent')}</th><th className="ae-col-when">{t('고친 때', 'Edited')}</th><th className="num">{t('변경사항', 'Changes')}</th>
                     </tr></thead>
                     <tbody>
                       {list.reviews.map((r) => (
@@ -104,6 +105,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                             {/* 앱 안에서 가는 길은 대상 이름 (11/30 사용자 결정: 상자 밖 화살표는 앱 밖으로만) */}
                             <TextButton inherit className="ae-note-label" data-ui="노트 열기" aria-label={t(`노트 열기 — ${r.title}`, `Open note: ${r.title}`)} onClick={() => openTargetOf(r.target)}>{r.title}</TextButton></span></td>
                           <td className="ae-col-topic">{topicOf(r.target)}</td>
+                          {rid && <td className="ae-col-topic ae-col-source" data-ui="출처 칸">{r.sources && <ClaimSources rid={rid} refs={r.sources} max={1} />}</td>}
                           <td>{r.agents.map(agentName).join(', ')}</td>
                           <td className="num ae-col-when">{when(r.updated)}</td>
                           <td className="num">{r.changes}</td>
@@ -245,10 +247,13 @@ function ReviewOf({ k, raw, version, view, onChanged, onSaved }: { k: string; ra
           <span className="ae-notes-h" role="cell">{t('에이전트가 적은 고친 까닭', 'Why the agent made these edits')}</span>
           <ul role="cell">{notes.map((n) => <li key={n}>{n}</li>)}</ul>
         </div>}
-        {groups.map((g, gi) => (
+        {groups.map((g, gi) => {
+          const sources = rid ? g.hunks.flatMap((h) => claimLinks(h.current)) : []
+          return (
           <Fragment key={`${gi}:${g.hunks[0]!.id}`}>
             <div className="ae-sec-head" role="row" data-ui="바뀐 절" title={t('이 고침들이 든 절', 'The section these edits are in')}>
               <SectionName section={g.section} />
+              {rid && sources.length > 0 && <span className="muted">· {t('출처 링크', 'Source link')}: <ClaimSources rid={rid} refs={sources} /></span>}
               <span className="ae-count">{g.hunks.length}</span>
             </div>
             {g.hunks.map((h) => (
@@ -257,7 +262,8 @@ function ReviewOf({ k, raw, version, view, onChanged, onSaved }: { k: string; ra
                 onPick={() => setPicked(h.id)} onToggle={() => toggle(h.id)} onAct={act} onAsk={ask} />
             ))}
           </Fragment>
-        ))}
+          )
+        })}
       </div>
     </div>
   )
@@ -418,7 +424,8 @@ function answerText(body: string): string {
   return fixes.length ? `${text.trim()}\n\n${t(`(고침 ${fixes.length}곳은 위 후 칸에 반영)`, `(${plural(fixes.length, 'change')} shown in the After column above)`)}`.trim() : body
 }
 
-const when = (iso: string) => iso.slice(5, 16).replace('-', '/').replace('T', ' ')
+/** 서버는 세계 표준시로 적는다. 이 컴퓨터의 시각으로 보인다 */
+const when = (iso: string) => shortStamp(localStamp(Date.parse(iso)))
 /** 그린 글로 볼 수 있는 대상: 개념노트(Markdown 본문)와 .md 노트. LaTeX 노트는 원문 그대로 */
 const isMarkdown = (tg: EditTarget) => tg.kind === 'concept' || tg.file.endsWith('.md')
 // 연구노트는 그 프로젝트의 화면에서만 보이므로 프로젝트 이름 없이 파일만 (10/14)

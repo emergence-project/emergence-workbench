@@ -29,7 +29,7 @@ code:
 - 노트는 늘 왼쪽 패널, 그 PDF는 오른쪽 패널에 엽니다. 오른쪽에 있던 노트는 왼쪽으로 옮깁니다.
   - 지금 탭의 노트를 다른 노트로 바꾸면 바꿔 낸 노트의 PDF 탭은 닫힙니다. 원고의 장끼리 바꿀 때는 원고 PDF가 그대로 남습니다.
   - 두 패널을 하나로 합쳤다가 다시 나누면, 왼쪽으로 옮겨 갔던 PDF 탭이 오른쪽 패널로 돌아갑니다.
-- 탭은 열어 둔 문서(주제 · 노트 · 장 · PDF · 지시 보고서 · 파일 등)만입니다. 첫 화면 · 프로젝트 정보 · 기록 · 수정 검토 · 흐름 · 원고 목록 같은 갈래 화면은 열어 두는 탭이 되지 않고, 보는 동안만 고른 탭 하나로 보입니다.
+- 탭은 열어 둔 문서(주제 · 노트 · 장 · PDF · 지시 보고서 · 파일 · 작업물 등)만입니다. 첫 화면 · 프로젝트 정보 · 기록 · 수정 검토 · 흐름 · 원고 목록 같은 갈래 화면은 열어 두는 탭이 되지 않고, 보는 동안만 고른 탭 하나로 보입니다.
   - 다른 탭을 고르면 갈래 화면의 탭은 사라집니다. 주소가 없는 PDF · 대화 탭도 같습니다.
   - 갈래 화면 탭의 ×는 그 화면을 열기 전에 보던 탭으로 돌아갑니다. 그 탭이 없으면 그 패널의 마지막 탭, 패널이 비었으면 옆 패널, 그것도 없으면 첫 화면입니다.
 - 사이드바나 링크로 무엇을 열면 지금 탭이 그 화면으로 바뀝니다(브라우저처럼). ⌘/Ctrl+클릭하면 새 탭으로 열립니다.
@@ -74,7 +74,7 @@ code:
 - A note always opens in the left pane, and its PDF in the right pane. A note that was on the right moves to the left.
   - When the current tab changes to another note, the PDF tab of the replaced note closes. When the user changes between chapters of a manuscript, the manuscript PDF stays.
   - When the user merges the two panes and splits them again, the PDF tabs that moved to the left go back to the right pane.
-- Tabs are only for documents the user opened (topics, notes, chapters, PDFs, instruction reports, files and so on). Section screens such as Home, Project info, Records, Edit review, Flow and the manuscript list do not stay as tabs; they show as one selected tab only while the user looks at them.
+- Tabs are only for documents the user opened (topics, notes, chapters, PDFs, instruction reports, files, outputs and so on). Section screens such as Home, Project info, Records, Edit review, Flow and the manuscript list do not stay as tabs; they show as one selected tab only while the user looks at them.
   - When the user picks another tab, the section screen's tab goes away. A PDF or conversation tab with no address does the same.
   - The × on a section screen's tab goes back to the tab the user looked at before they opened that screen. If that tab is gone, it goes to the pane's last tab, then to the other pane, then to Home.
 - When the user opens something from a sidebar or a link, the current tab changes to it (like a browser). ⌘/Ctrl+click opens it in a new tab.

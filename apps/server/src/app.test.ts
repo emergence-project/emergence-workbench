@@ -8,8 +8,11 @@ import { buildApp } from './app.js'
 import { hashOf } from './fsutil.js'
 import { COMPILE_STOPPED, judgeCompile } from './latex.js'
 import { pathKeyOf } from './manuscript.js'
-import { app, hasLatex, makeRepo, R, repo, tmp, useSampleApp } from './testkit.js'
+import { app, hasLatex, makeRepo, R, repo, tmp, useSampleApp, watchLive } from './testkit.js'
 import { watchWorkbench, type WorkbenchEvent } from './watcher.js'
+import { canWatch } from './testEnv.js'
+
+const watch = await canWatch()
 
 useSampleApp()
 
@@ -317,7 +320,7 @@ describe('일지', () => {
 })
 
 describe('파일 감시', () => {
-  it('바깥에서 노트를 고치면 저장소 기준 경로와 해시로 알린다', async () => {
+  it.skipIf(!watch)('바깥에서 노트를 고치면 저장소 기준 경로와 해시로 알린다', async () => {
     // 앞 테스트가 같은 폴더를 보던 감시를 닫는 것과 겹치지 않게 따로 만든 폴더를 본다.
     // chokidar는 한 프로세스 안에서 같은 경로의 감시 손잡이를 나눠 써서, 닫히는 감시와 새 감시가 겹치면 알림이 빠질 수 있다 (10/20 점검)
     const root = path.join(fs.mkdtempSync(path.join(tmp, 'watch-note-')), 'workbench')
@@ -327,6 +330,7 @@ describe('파일 감시', () => {
     const events: WorkbenchEvent[] = []
     const w = watchWorkbench('sample-research', root, (e) => events.push(e))
     await new Promise<void>((r) => w.on('ready', () => r()))
+    await watchLive() // ready 뒤에도 macOS는 잠깐 변경을 전하지 않는다
     fs.appendFileSync(file, '에이전트가 더한 줄\n')
     try {
       await vi.waitFor(() => expect(events.some((e) => e.type === 'note')).toBe(true), { timeout: 15_000, interval: 50 })

@@ -7,6 +7,10 @@ summary:
   en: The names for parts of the screen, such as the rail, top bar, sidebars, panes and header rows. The source is the screen names in the name dictionary docs/names.yaml; pnpm names:about writes this body from it.
 ---
 <!-- ko -->
+- **버전 기록**: 노트나 블록 하나를 고친 커밋의 목록. 커밋을 고르면 바뀐 글을 본문에 겹쳐 보입니다. git에서 읽습니다
+- **작업 문서**: 형식 2 작업을 여는 화면. 다섯 절(목표 · 끝낼 조건 · 계획, 결론, 과정, 남은 문제 · 다음 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다
+- **주장 카드**: 작업 문서 2절에서 주장 하나를 보이고 판정하는 카드. 상단줄에 주장 번호와 상태, 본문에 조건 · 근거 · 판정할 것이 있습니다
+- **근거 줄**: 주장 카드에서 근거 하나를 보이는 줄. 실행 칩, 기록에서 계산한 사실, 주의 태그가 차례로 놓입니다
 - **레일**: 맨 왼쪽 아이콘 세로 줄(에이전트 · 저장소 | 프로젝트 | 지식 · 논문 · 그림 · 네트워킹 | 아래쪽에 새 버전 · 피드백 · 소개 · 계정 · 설정). 프로젝트 버튼은 진행 중인 것, 지금 연 것, "레일에 보이기"를 켠 것만 보이고 끌어서 순서를 바꿉니다
 - **상단바**: 창 맨 위 한 줄(홈 · 왼쪽 사이드바 여닫기 · 뒤로 · 앞으로 · 위치 | 서버 연결 표시 · 검색 · 알림 종 · 피드백 · 오른쪽 사이드바 여닫기). 두 패널 버튼은 탭 바 오른쪽 끝에 있습니다
 - **왼쪽 사이드바 · 오른쪽 사이드바**: 레일 옆 목록 · 오른쪽의 정보와 기록
@@ -34,6 +38,8 @@ summary:
 - **기록**: 메모 · 할 일 · 질문 · 하이라이트. 오른쪽 사이드바 "정보 | 기록"
 - **하이라이트**: 고른 글에 네 색을 칠한 것
 - **코멘트**: 연구 내용(노트 · PDF)에 남기는 기록. 앱 화면에 남기는 말은 "피드백"
+- **댓글**: 보는 것(그림 · 표 · 글 · PDF)의 한 곳을 가리켜 에이전트에게 보내는 말. 내 기록인 "코멘트"와 다르다
+- **알약 막대**: 보는 것 위의 둥근 도구 줄(댓글 | 확대/축소 | 그곳의 것 | ⋯)
 - **점검**: 앱이 자동으로 모은 볼 것(라이브러리 첫 화면)
 - **확인**: 사람이 하는 확인(확인 필요 · 확인함 · 확인 전)
 - **질문 · 중단 · 진행**: 피드백 재답변: 처리를 그대로 두고 묻기 · 물은 것을 하지 않고 끝내기 · 물은 대로 하게 하기
@@ -43,6 +49,10 @@ summary:
 - **분류 · 분야**: 분류는 라이브러리 나무(subjects.yaml), 분야는 프로젝트 · 사람에 붙이는 태그(분류에서 고른다)
 - **성격 · 종류**: 성격은 노트(증명 · 계산 …) · 프로젝트(연구 · 업무), 종류는 피드백(디자인 · 버그 · 기능 · 질문)
 <!-- en -->
+- **Version history**: The list of commits that changed a note or one block. Selecting a commit shows the changed text over the body. The app reads it from git
+- **Task document**: The screen of a format 2 task. The five sections (goal, end condition and plan; conclusion; process; open issues and next; your comments) and the appendix "Runs and checks" are on one page
+- **Claim card**: The card in section 2 of a task document that shows one claim and takes your verdict. The top line has the claim number and status; the body has the condition, evidence and what to judge
+- **Evidence line**: A line in a claim card that shows one piece of evidence: the run chip, the facts computed from the records, and caution tags
 - **Rail**: The vertical icon strip at the far left (Agents · Repositories | projects | Knowledge · Papers · Figures · Networking | at the bottom, new version · Feedback · About · Account · Settings). Project buttons show only active projects, the open one and those with "Show on rail"; drag to reorder
 - **Top bar**: The single line at the top of the window (Home · left sidebar toggle · back · forward · location | server connection · search · notice bell · feedback · right sidebar toggle). The two-pane button is at the right end of the tab bar
 - **Left sidebar · right sidebar**: The list next to the rail · Info and Records on the right
@@ -70,6 +80,8 @@ summary:
 - **Record**: Memo · to-do · question · highlight. "Info | Records" in the right sidebar
 - **Highlight**: Selected text painted in one of four colours
 - **Comment**: A record left on research content (note, PDF). Words left on the app screen are "feedback"
+- **Ask**: Words sent to the agent about one place in what you are viewing (picture, table, text, PDF). Not a "comment", which is your own record
+- **Pill bar**: The rounded row of tools above what you are viewing (Ask | zoom | what that place adds | ⋯)
 - **Check**: Things the app gathered for the user to look at (Library home)
 - **Review**: A check that a person does (needs review · reviewed · not reviewed)
 - **Ask · Stop · Proceed**: Feedback re-answers: ask and keep the handling · end without doing what was asked · let it do what was asked

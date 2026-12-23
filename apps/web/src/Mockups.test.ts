@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mockupRefs } from './Mockups'
-import { circled, markAttach, markText } from './pictureMarks'
+import { circled, markText } from './pictureMarks'
+import { commentMessage, markSpot } from './viewSpots'
 import { groupMockups } from './FeedbackMockups'
 
 describe('mockupRefs (글에 나온 시안 경로)', () => {
@@ -25,10 +26,9 @@ describe('groupMockups (피드백 시안 묶기)', () => {
   })
 })
 
-describe('위치 찍기 (그림 + 대화의 찍은 위치를 붙임으로)', () => {
-  const pic = { src: '/raw?path=out/a.png', label: 'out/a.png', alt: 'a.png', path: 'out/a.png' }
+describe('그림에 단 댓글의 위치', () => {
   it('점은 % 자리와 원래 픽셀, 번호는 ①로', () => {
-    expect(markAttach(pic, { n: 1, x: 0.25, y: 0.5, w: 0, h: 0 }, { w: 800, h: 600 })).toEqual({
+    expect(commentMessage({ ref: 'out/a.png', name: 'a.png' }, [{ n: 1, note: '여기', spot: markSpot({ x: 0.25, y: 0.5, w: 0, h: 0 }, { w: 800, h: 600 }) }]).attach[0]).toEqual({
       kind: 'file', ref: 'out/a.png', label: 'a.png ①', text: 'point at x 25%, y 50% from the top left (px 200, 300 of 800x600)',
     })
   })

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
 import { flash } from '../flash'
@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { Icon } from '../icons'
 import { qk } from '../queries'
 import type { Route } from '../router'
+import { draftMap } from '../unsent'
 import { recordWrites } from '../useRecordActions'
 import { Sheet } from './Sheet'
 import { ListArea } from '../parts/ListArea'
@@ -22,17 +23,33 @@ const KIND_NAME: Record<Kind, () => string> = { 메모: () => t('메모', 'Memo'
 const routeProject = (r: Route): string | undefined => ('rid' in r ? r.rid : r.page === 'projects' ? r.project : undefined)
 
 /**
- * 폰의 ＋ 메모 (10/31 폰 시안 ①, 3단계): 어느 화면에서나 오른쪽 아래 버튼으로 프로젝트 기록(메모 · 할 일 · 질문)을 남긴다.
+ * 폰의 ＋ 메모 (10/31 폰 시안 ①, 3단계): 읽는 화면에서는 오른쪽 아래 버튼으로 프로젝트 기록(메모 · 할 일 · 질문)을 남긴다.
+ * 승인 · 판정 단추가 있는 화면에는 띄우지 않는다(memoFloats). 「차례」에서는 머리의 단추(TurnsMemo)로 연다.
  * 프로젝트는 지금 보는 프로젝트가 먼저 골라져 있다. 쓴 것은 그 프로젝트의 기록 › 이 프로젝트에 붙는다(맥 기록 화면과 같은 파일).
  */
 export function PhoneMemo({ route }: { route: Route }) {
   const [open, setOpen] = useState(false)
-  // 대화 화면에는 입력란이 있고, 설정에는 기록할 곳이 없어 버튼을 두지 않는다
-  // 기록 화면은 맨 아래에 입력란이 늘 있어 이 버튼이 그 저장 버튼을 가렸다 (11/29 기록 화면도 목록 하나로)
-  if (route.page === 'agent' || route.page === 'settings' || route.page === 'records' || route.page === 'todo' || route.page === 'log') return null
+  if (!memoFloats(route.page)) return null
   return <>
     <button className="ph-fab" data-ui="폰 메모 버튼" aria-label={t('메모 남기기', 'Write a memo')} onClick={() => setOpen(true)}>{Icon.plus}<span>{t('메모', 'Memo')}</span></button>
     {open && <MemoSheet start={routeProject(route)} onClose={() => setOpen(false)} />}
+  </>
+}
+
+/**
+ * 떠 있는 메모 버튼을 두지 않는 화면.
+ * 대화에는 입력란이 있고 설정에는 기록할 곳이 없다. 기록 · 할 일 · 일지는 맨 아래 저장 버튼을 가렸다 (11/29).
+ * 차례 · 작업 문서 · 수정 검토 · 흐름은 카드의 승인 단추를 가렸다 (12/22)
+ */
+const NO_FLOAT: ReadonlySet<Route['page']> = new Set<Route['page']>(['agent', 'settings', 'records', 'todo', 'log', 'turns', 'task', 'edits', 'review', 'problems'])
+export const memoFloats = (page: Route['page']): boolean => !NO_FLOAT.has(page)
+
+/** 「차례」 머리의 ＋ 메모: 떠 있으면 카드의 승인 단추를 가려, 대화 탭의 ＋ 새 대화처럼 머리줄에 둔다 (12/22) */
+export function TurnsMemo() {
+  const [open, setOpen] = useState(false)
+  return <>
+    <Button data-ui="폰 메모 버튼" onClick={() => setOpen(true)}>{t('＋ 메모', '＋ Memo')}</Button>
+    {open && <MemoSheet onClose={() => setOpen(false)} />}
   </>
 }
 
@@ -43,13 +60,18 @@ export const memoProjects = <R extends { id: string; available: boolean; state: 
 export const memoProject = (projects: { id: string }[], picked?: string): string | undefined =>
   (projects.some((r) => r.id === picked) ? picked : projects[0]?.id)
 
+/** 적던 메모: 시트를 닫아도 남고, 다시 열면 적던 프로젝트 · 종류 그대로 이어 쓴다. 저장하면 지운다 (12/22) */
+const unsentMemo = draftMap<{ rid?: string; kind: Kind; text: string }>()
+
 function MemoSheet({ start, onClose }: { start?: string; onClose(): void }) {
   const projects = memoProjects(useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches ?? [], start)
-  const [picked, setPicked] = useState(start)
+  const [kept] = useState(() => unsentMemo.get('memo'))
+  const [picked, setPicked] = useState(kept ? kept.rid : start)
   const rid = memoProject(projects, picked)
   const project = projects.find((r) => r.id === rid)
-  const [kind, setKind] = useState<Kind>('메모')
-  const [text, setText] = useState('')
+  const [kind, setKind] = useState<Kind>(kept?.kind ?? '메모')
+  const [text, setText] = useState(kept?.text ?? '')
+  useEffect(() => { if (text) unsentMemo.set('memo', { rid, kind, text }); else unsentMemo.delete('memo') }, [rid, kind, text])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const save = async () => {
@@ -58,6 +80,7 @@ function MemoSheet({ start, onClose }: { start?: string; onClose(): void }) {
     try {
       await recordWrites(project.id).add('project', { kind, text: text.trim(), title: project.title })
       flash(t(`${kind} 저장됨 — 기록 · ${project.title}`, `${KIND_NAME[kind]()} saved to records · ${project.title}`))
+      unsentMemo.delete('memo')
       onClose()
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }

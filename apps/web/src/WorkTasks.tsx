@@ -1,29 +1,25 @@
 import { MoreMenu } from './parts/MoreMenu'
-import type { JournalEntry } from '@rw/core'
 import { SendBox } from './parts/SendArea'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ConflictError, taskRules, tasksApi, type NewTask, type OpenTodo, type Task, type TaskDiagnostic, type Topic, type Verdict } from './api'
+import { ConflictError, taskRules, tasksApi, type NewTask, type Task, type TaskDiagnostic, type Topic, type Verdict } from './api'
 import { Dialog } from './parts/Dialog'
 import { askConfirm } from './askText'
 import type { FlashAction } from './flash'
-import { isoDay, monthDay } from './format'
-import { WEEK_DAYS, weekStartOf } from './homeData'
 import { Icon } from './icons'
 import { AgentTag } from './parts/NameTag'
 import { useTaskScan } from './projectQueries'
 import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
-import { agentName, agentPrompt, briefCounts, cardAsks, cardConclusion, judgeFace, needsJudgment, TASK_DOT, TASK_STATE_LABEL, taskTiming, weekItems, type WeekItem, type WeekMark } from './taskView'
+import { agentName, agentPrompt, cardAsks, cardConclusion, judgeFace, needsJudgment, TASK_DOT, TASK_STATE_LABEL, taskTiming } from './taskView'
 import { t } from './i18n'
-import { MarkIcon } from './marks'
 import { draftMap } from './unsent'
 import { ListArea } from './parts/ListArea'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
-import { Button, IconButton, TextButton } from './parts/Button'
+import { Button, IconButton } from './parts/Button'
 import { Banner } from './parts/Banner'
 
 /**
@@ -37,6 +33,8 @@ export function useTasks(rid: string) {
   const q = useTaskScan(rid)
   return {
     tasks: q.data?.tasks ?? [], diagnostics: q.data?.diagnostics ?? [], loaded: q.isSuccess, error: q.error?.message ?? null,
+    /** 이 저장소가 형식 2 쓰기를 켰다 (명세 107 C17) */
+    format2: q.data?.format2 === true,
     reload: () => client.invalidateQueries({ queryKey: qk.tasks(rid) }),
   }
 }
@@ -44,7 +42,7 @@ export function useTasks(rid: string) {
 type Saved = (m: string, action?: FlashAction) => void
 
 /**
- * 에이전트를 깨우는 말을 복사한다 (10/7): 맡긴 뒤 · 종결 조건 승인 뒤 · 수정 요청 뒤 알림의 버튼, 보고서 ⋯ 메뉴.
+ * 에이전트를 깨우는 말을 복사한다 (10/7): 맡긴 뒤 · 끝낼 조건 승인 뒤 · 수정 요청 뒤 알림의 버튼, 보고서 ⋯ 메뉴.
  * 실행은 앱 밖이므로 사용자가 그 프로젝트 폴더의 Claude Code나 Codex에 붙여 넣는다.
  */
 export function copyAgentPrompt(file: string, onSaved: Saved) {
@@ -56,12 +54,12 @@ export function copyAgentPrompt(file: string, onSaved: Saved) {
 }
 export const agentAction = (file: string, onSaved: Saved): FlashAction => ({ label: t('에이전트에게 줄 말 복사', 'Copy prompt for agent'), run: () => copyAgentPrompt(file, onSaved) })
 
-/** 판단 하나를 보내고, 다른 곳에서 파일이 바뀌었으면 다시 읽으라고 알린다. 에이전트가 이어서 할 판단(종결 조건 승인 · 수정)이면 깨울 말 복사를 붙인다 */
+/** 판단 하나를 보내고, 다른 곳에서 파일이 바뀌었으면 다시 읽으라고 알린다. 에이전트가 이어서 할 판단(끝낼 조건 승인 · 수정)이면 깨울 말 복사를 붙인다 */
 export async function sendJudgment(rid: string, tk: Task, verdict: Verdict, extra: { note?: string; seconds?: number; endCondition?: string }, onSaved: Saved, reload: () => unknown) {
   try {
     await tasksApi(rid).judge(tk.id, { verdict, ...extra, baseHash: tk.hash })
     const wake = verdict === 'send-back' || (verdict === 'approve' && tk.state === 'proposed') ? agentAction(tk.file, onSaved) : undefined
-    onSaved(verdict === 'approve' ? (tk.state === 'proposed' ? t('종결 조건을 승인했습니다', 'Approved the completion criteria')
+    onSaved(verdict === 'approve' ? (tk.state === 'proposed' ? t('끝낼 조건을 승인했습니다', 'Approved the end condition')
       : t('승인했습니다', 'Approved')) : verdict === 'send-back' ? (tk.state === 'paused' ? t('다시 시작했습니다', 'Restarted') : t('의견을 보냈습니다', 'Comment sent')) : verdict === 'pause' ? t('멈춤으로 두었습니다', 'Set to blocked') : t('폐기했습니다', 'Dropped'), wake)
   } catch (e) {
     onSaved(e instanceof ConflictError ? t('에이전트가 파일을 고쳤습니다. 새 내용을 보고 다시 판단하세요', 'The agent edited the file. Read the new content and decide again') : (e as Error).message)
@@ -117,7 +115,7 @@ function Items({ list, empty }: { list: ReactNode[]; empty?: string }) {
 
 /**
  * 판단할 일의 접힌 카드: 여섯 영역에 뜻 하나씩 (11/23 사용자 시안 judge-list-triage). 좌상 제목 · 우상 기다린 날수,
- * 가운데 결론과 오른쪽 끝 종결 조건 검사 · 남은 문제 수, 묻는 것(있을 때만), 좌하 주제 · 우하 할 일.
+ * 가운데 결론과 오른쪽 끝 끝낼 조건 검사 · 남은 문제 수, 묻는 것(있을 때만), 좌하 주제 · 우하 할 일.
  * 에이전트 · 시작 시각 · 작업 시간은 기다린 날수의 툴팁에
  */
 function JudgeFaceRow({ task: tk, open, onToggle }: { task: Task; open: boolean; onToggle(): void }) {
@@ -158,7 +156,7 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
     <article className={`tk${open ? ' open' : ''}`} data-ui="판단 카드" data-ui-item={tk.id}>
       <button className="tk-row" aria-expanded={open} onClick={onToggle}>
         <span className="tk-title">{tk.title}</span>
-        <span className="tk-meta"><Tag data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag></span>
+        <span className="tk-meta"><Tag caution data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag></span>
         <span className="tk-chev" aria-hidden />
       </button>
       {open && <div className="tk-open"><TaskReadOnlyNote task={tk} /></div>}
@@ -187,7 +185,7 @@ export function TaskCard({ rid, task: tk, open, onToggle, onSaved, reload, onEdi
             ? <Button data-ui="고쳐서 승인" onClick={() => onEditProposal(tk)}>{Icon.pencil}{t('고쳐서 승인', 'Edit and approve')}</Button>
             : <Button data-ui="보고서 열기" onClick={() => go({ page: 'task', rid, task: tk.id })}>{t('보고서 열기', 'Open report')}</Button>}
           <span className="sp" />
-          <JudgeButtons approveTip={proposed ? t('승인: 이 종결 조건으로 시작', 'Approve: start with these completion criteria') : t('승인', 'Approve')} onApprove={() => void judge('approve')} onSendBack={() => setSendBack(true)} />
+          <JudgeButtons approveTip={proposed ? t('승인: 이 끝낼 조건으로 시작', 'Approve: start with this end condition') : t('승인', 'Approve')} onApprove={() => void judge('approve')} onSendBack={() => setSendBack(true)} />
           <TaskMoreMenu items={[{ label: t('멈춤으로 두기', 'Set to blocked'), dot: 'blocked', onClick: () => void judge('pause') }, { label: t('폐기', 'Drop'), dot: 'stopped', onClick: () => void confirmDiscard(tk.title).then((y) => { if (y) void judge('discard') }) }]} />
         </div>
         {sendBack && <SendBackRow onCancel={() => setSendBack(false)} onSend={(note) => { setSendBack(false); void judge('send-back', note) }} />}
@@ -224,74 +222,11 @@ export function TaskDiagnostics({ diagnostics }: { diagnostics: readonly TaskDia
   </Banner>
 }
 
-/** 하루 칸에 보일 항목 수. 나머지는 "외 N개" (홈 달력과 같은 규칙) */
-const SHOWN = 3
-// 맡김 · 판단한 결과는 글("맡김 · …", "결과 · …")이 이미 말하므로 기호를 두지 않는다 (10/15 15:04 피드백)
-function Mark({ m }: { m: WeekMark }) {
-  return m === 'result' ? <span className="g blocked" aria-hidden /> : m === 'given' || m === 'returned' ? <i aria-hidden /> : <MarkIcon k={m} />
-}
-
-/**
- * 브리핑 한 줄과 이 프로젝트의 한 주 달력 (시안: 맡김 · 결과 도착(사용자 차례) · 끝낸 할 일 · 메모 · 마감).
- * 날짜를 누르면 그날 항목을 아래에 모두 펼친다.
- */
-export function TaskWeek({ rid, tasks, entries, todos, now = new Date() }: { rid: string; tasks: Task[]; entries: JournalEntry[]; todos: OpenTodo[]; now?: Date }) {
-  const [start, setStart] = useState(() => weekStartOf(now))
-  const [picked, setPicked] = useState<string | null>(null)
-  const today = isoDay(now)
-  const days = Array.from({ length: 7 }, (_, i) => isoDay(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)))
-  const shift = (n: number) => { setPicked(null); setStart(new Date(start.getFullYear(), start.getMonth(), start.getDate() + n * 7)) }
-  const byDay = weekItems(tasks, entries, todos)
-  const itemsOn = (iso: string) => (byDay.get(iso) ?? []).filter((x) => (x.mark === 'due' ? iso >= today : iso <= today))
-  const thisWeek = Array.from({ length: 7 }, (_, i) => isoDay(new Date(weekStartOf(now).getFullYear(), weekStartOf(now).getMonth(), weekStartOf(now).getDate() + i)))
-  const c = briefCounts(tasks, thisWeek.filter((d) => d >= today), byDay)
-  const lastDays = c.lastResult === null ? null : Math.max(0, Math.floor((now.getTime() - c.lastResult) / 86_400_000))
-  const openItem = (x: WeekItem) => { if (x.task) go({ page: 'task', rid, task: x.task }) }
-  return (
-    <section className="tk-week" data-ui="작업 달력">
-      <div className="tk-brief" data-ui="브리핑">
-        <span className={c.judge ? 'turn' : ''}><b>{t(`판단 ${c.judge}`, `${c.judge} to decide`)}</b>{t(' 기다림', '')}</span>
-        <span>{t(`지시 ${c.working} 진행 중`, `${c.working} ${c.working === 1 ? 'instruction' : 'instructions'} in progress`)}</span>
-        <span>{t(`이번 주 마감 ${c.due}`, `${c.due} due this week`)}</span>
-        {lastDays !== null && <span className="muted">{t('마지막 결과', 'Last result')} {lastDays === 0 ? t('오늘', 'today') : t(`${lastDays}일 전`, `${lastDays} d ago`)}</span>}
-        <span className="sp" />
-        <IconButton sm aria-label={t('지난주', 'Last week')} data-tip={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</IconButton>
-        <TextButton onClick={() => { setPicked(null); setStart(weekStartOf(now)) }}>{t('이번 주', 'This week')}</TextButton>
-        <IconButton sm aria-label={t('다음 주', 'Next week')} data-tip={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</IconButton>
-      </div>
-      <div className="tk-wk" data-ui="주 칸">
-        {days.map((iso, i) => {
-          const items = itemsOn(iso)
-          return (
-            <button key={iso} className={`tk-wd${iso === today ? ' is-today' : ''}${iso > today ? ' future' : ''}${picked === iso ? ' on' : ''}`} data-ui="하루" aria-pressed={picked === iso}
-              onClick={() => setPicked(picked === iso ? null : iso)} title={items.map((x) => `${x.time} ${x.text}`).join('\n') || undefined}>
-              <span className="tk-wh" aria-label={`${WEEK_DAYS[i]} ${monthDay(iso)}${iso === today ? t(' 오늘', ' today') : ''}`}><span className="tk-wn" aria-hidden>{WEEK_DAYS[i]}</span><b aria-hidden>{i === 0 || iso.endsWith('-01') ? monthDay(iso) : Number(iso.slice(8))}</b></span>
-              {items.slice(0, SHOWN).map((x) => <span key={x.key} className={`tk-ev m-${x.mark}`}><Mark m={x.mark} />{x.text}</span>)}
-              {items.length > SHOWN && <span className="tk-ev-more">{t(`외 ${items.length - SHOWN}개`, `+${items.length - SHOWN} more`)}</span>}
-            </button>
-          )
-        })}
-      </div>
-      {picked && <div className="tk-day" data-ui="하루 자세히">
-        <div className="tk-day-h">{monthDay(picked)} ({WEEK_DAYS[new Date(`${picked}T00:00`).getDay()]}) <IconButton data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={() => setPicked(null)}>{Icon.x}</IconButton></div>
-        {itemsOn(picked).map((x) => (
-          <div key={x.key} className={`tk-day-i m-${x.mark}`}>
-            <span className="tm">{x.time}</span><Mark m={x.mark} /><span className="tx">{x.text}</span>
-            {x.task ? <TextButton sm onClick={() => openItem(x)}>{t('보고서', 'Report')}</TextButton> : <span />}
-          </div>
-        ))}
-        {!itemsOn(picked).length && <p className="muted tk-none">{t('이날은 기록이 없습니다.', 'No records on this day.')}</p>}
-      </div>}
-      <div className="tk-legend"><span className="g blocked" aria-hidden /> {t('결과 도착(판단 대기)', 'Result in (awaiting decision)')} · <MarkIcon k="done" /> {t('끝낸 할 일', 'Done to-do')} · <MarkIcon k="memo" /> {t('메모', 'Memo')} · <MarkIcon k="status" /> {t('상태 바꿈', 'Status changed')} · <MarkIcon k="due" /> {t('마감 · 날짜를 누르면 그날을 자세히 봅니다', 'Due · Click a date to see that day')}</div>
-    </section>
-  )
-}
-
 export type TaskDraft = Partial<NewTask> & { mode?: 'new' | 'proposal' | 'next'; from?: Task; nextIndex?: number }
 
 /**
- * 맡기기 창: 제목 · 주제 · 맡을 에이전트 · 작업 내용 · 종결 조건(직접 적기 / 에이전트가 먼저 제안) · 참고 자료 · 하지 말 것.
- * 다음 지시를 고쳐 맡길 때와 종결 조건 제안을 고쳐 승인할 때도 같은 창을 쓴다.
+ * 맡기기 창: 제목 · 주제 · 맡을 에이전트 · 작업 내용 · 끝낼 조건(직접 적기 / 에이전트가 먼저 제안) · 참고 자료 · 하지 말 것.
+ * 다음 지시를 고쳐 맡길 때와 끝낼 조건 제안을 고쳐 승인할 때도 같은 창을 쓴다.
  */
 /** 새로 맡기는 창을 Esc · 바깥 누르기로 닫아도 적던 것이 남게: 프로젝트마다 하나, 맡기면 지운다 (화면을 새로 열면 없어진다) */
 const keptTasks = draftMap<TaskDraft & { endMode?: 'self' | 'agent' }>()
@@ -299,7 +234,7 @@ const keptTasks = draftMap<TaskDraft & { endMode?: 'self' | 'agent' }>()
 export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload }: {
   rid: string; topics: Topic[]; draft: TaskDraft; onClose(): void; onSaved: Saved; reload(): unknown
 }) {
-  // 빈 창으로 연 때만 되살린다 (다음 지시 · 종결 조건 고치기는 그 내용으로 연다)
+  // 빈 창으로 연 때만 되살린다 (다음 지시 · 끝낼 조건 고치기는 그 내용으로 연다)
   const blank = Object.keys(given).every((k) => k === 'mode') && (given.mode ?? 'new') === 'new'
   const kept = blank ? keptTasks.get(rid) : undefined
   const draft = kept ?? given
@@ -332,7 +267,7 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
     try {
       if (proposal && draft.from) {
         await tasksApi(rid).judge(draft.from.id, { verdict: 'approve', endCondition: end.trim(), baseHash: draft.from.hash })
-        onSaved(t('고친 종결 조건으로 승인했습니다', 'Approved with the edited completion criteria'), agentAction(draft.from.file, onSaved))
+        onSaved(t('고친 끝낼 조건으로 승인했습니다', 'Approved with the edited end condition'), agentAction(draft.from.file, onSaved))
       } else if (mode === 'next' && draft.from && draft.nextIndex) {
         const { started } = await tasksApi(rid).next(draft.from.id, { i: draft.nextIndex, action: 'start', edit: input, baseHash: draft.from.hash })
         onSaved(t('고쳐서 맡겼습니다', 'Edited and delegated'), started && agentAction(started.file, onSaved))
@@ -348,7 +283,7 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
       setBusy(false)
     }
   }
-  const head = proposal ? t('종결 조건 고쳐서 승인', 'Edit and approve completion criteria') : mode === 'next' ? t('다음 지시 고쳐서 맡기기', 'Edit and delegate next instruction') : t('맡기기', 'Delegate')
+  const head = proposal ? t('끝낼 조건 고쳐서 승인', 'Edit and approve end condition') : mode === 'next' ? t('다음 지시 고쳐서 맡기기', 'Edit and delegate next instruction') : t('맡기기', 'Delegate')
   return (
     <Dialog title={head} ui="맡기기" wide onClose={onClose} footer={<>
       <span className="muted tk-path">{proposal ? draft.from?.file : t('workbench/tasks/에 작업 파일 하나가 생깁니다', 'Creates one task file in workbench/tasks/')}</span>
@@ -359,8 +294,8 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
       <SendBox className="tk-form" onSend={() => void submit()}>
         {error && <Banner danger>{error}</Banner>}
         {proposal ? <>
-          <p className="muted tk-form-note">{draft.from?.title} · {t('에이전트가 제안한 종결 조건을 고칩니다. 승인하면 이 조건으로 시작합니다.', 'Edit the completion criteria the agent proposed. Approving starts the task with these criteria.')}</p>
-          <label className="field"><span>{t('종결 조건', 'Completion criteria')}</span><ListArea autoFocus rows={4} value={end} onText={setEnd} /></label>
+          <p className="muted tk-form-note">{draft.from?.title} · {t('에이전트가 제안한 끝낼 조건을 고칩니다. 승인하면 이 조건으로 시작합니다.', 'Edit the end condition the agent proposed. Approving starts the task with it.')}</p>
+          <label className="field"><span>{t('끝낼 조건', 'End condition')}</span><ListArea autoFocus rows={4} value={end} onText={setEnd} /></label>
         </> : <>
           <label className="field"><span>{t('제목', 'Title')} <em>{t('보고서 제목과 파일 이름이 됩니다', 'Becomes the report title and file name')}</em></span><input autoFocus value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} /></label>
           <div className="tk-form-2">
@@ -372,12 +307,12 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
               </Segmented></div>
           </div>
           <label className="field"><span>{t('작업 내용', 'Task')}</span><ListArea rows={3} value={task} onText={setTask} /></label>
-          <div className="field"><span>{t('종결 조건', 'Completion criteria')} <em>{t('무엇과 대조해 어떤 기준이면 끝인지', 'What to compare against and when it counts as done')}</em></span>
-            <div className="tk-radio" role="radiogroup" aria-label={t('종결 조건', 'Completion criteria')}>
+          <div className="field"><span>{t('끝낼 조건', 'End condition')} <em>{t('무엇과 대조해 어떤 기준이면 끝인지', 'What to compare against and when it counts as done')}</em></span>
+            <div className="tk-radio" role="radiogroup" aria-label={t('끝낼 조건', 'End condition')}>
               <label><input type="radio" name="tk-end" checked={endMode === 'agent'} onChange={() => setEndMode('agent')} /> {t('에이전트가 먼저 제안하고, 내가 승인한 뒤 시작', 'Agent proposes first; start after I approve')}</label>
               <label><input type="radio" name="tk-end" checked={endMode === 'self'} onChange={() => setEndMode('self')} /> {t('직접 적기', 'Write them myself')}</label>
             </div>
-            {endMode === 'self' && <ListArea rows={2} value={end} aria-label={t('종결 조건', 'Completion criteria')} placeholder={t('예: legacy 결과와 모든 k에서 1e-8 이내로 같다', 'Example: matches the legacy result within 1e-8 at every k')} onText={setEnd} />}
+            {endMode === 'self' && <ListArea rows={2} value={end} aria-label={t('끝낼 조건', 'End condition')} placeholder={t('예: legacy 결과와 모든 k에서 1e-8 이내로 같다', 'Example: matches the legacy result within 1e-8 at every k')} onText={setEnd} />}
           </div>
           <label className="field"><span>{t('참고 자료', 'References')} <em>{t('선택 · 에이전트가 먼저 읽을 노트 · 논문 · 폴더, 한 줄에 하나', 'Optional · notes, papers, or folders the agent reads first, one per line')}</em></span><textarea rows={2} value={refs} onChange={(e) => setRefs(e.target.value)} /></label>
           <label className="field"><span>{t('하지 말 것', "Don't")} <em>{t('선택', 'Optional')}</em></span><input value={avoid} placeholder={t('예: 공개 함수 이름은 바꾸지 않는다', 'Example: do not rename public functions')} onChange={(e) => setAvoid(e.target.value)} /></label>

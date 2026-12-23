@@ -19,6 +19,10 @@ code:
   - apps/server/src/noteCopy.ts
   - apps/server/src/mainNote.ts
   - apps/web/src/noteKinds.ts
+  - packages/core/src/note-blocks.ts
+  - apps/web/src/BlockMenu.tsx
+  - apps/web/src/noteBlocks.ts
+  - apps/server/src/noteBlocks.ts
 figure: NoteSyntaxTable
 ---
 <!-- ko -->
@@ -26,6 +30,10 @@ figure: NoteSyntaxTable
 - 노트는 폴더 하나이고, 폴더에는 `note.md`와 `note.yaml`이 있습니다. 사용자는 계산 코드(.py, .ipynb)도 같은 폴더에 둡니다.
 - 노트 폴더는 주제 폴더 `workbench/topics/<주제>/` 아래에 있습니다. 주제가 없는 노트는 `workbench/notes/`에 있고, 옛 계산 노트는 `workbench/calc/`에 있습니다.
 - 사용자는 노트를 개념노트와 같은 Markdown과 KaTeX로 씁니다. 원고만 LaTeX입니다. 옛 LaTeX 노트(`main.tex`)도 앱에서 열립니다.
+- 정리와 정의는 블록으로 씁니다. 블록은 `> [!theorem] 제목`으로 시작하는 인용문이고, 종류는 Theorem, Lemma, Proposition, Corollary, Definition입니다. `> [!theorem|yellow]`처럼 적으면 제목 띠에 색이 붙습니다.
+  - 블록의 마지막 줄에는 태그(`> #real-number`)를, 그 앞줄에는 이 블록이 쓰는 블록(`> Uses: [[#^k7m2q]]`)을 적습니다. 블록 바로 아래의 `<!-- rw-claim: k7m2q -->`는 그 블록의 이름표입니다. 읽기 화면과 PDF는 이 세 줄을 숨깁니다.
+  - 읽기 화면에서 제목 띠의 ⋯ 메뉴로 종류, 태그, 참조, 하이라이트를 바꿉니다. 앱은 바꾼 것을 노트에 바로 저장합니다. 참조로 고른 블록에 이름표가 없으면 그때 붙입니다. 잠긴 노트와 폰에는 이 메뉴가 없습니다.
+  - 같은 프로젝트의 다른 노트에 있는 블록은 한 줄에 `![[노트 이름#^k7m2q]]`만 적어 끼워 넣습니다. 편집기에서 "/"의 「블록 끼워 넣기」나 `![[`로 고릅니다. 글은 원래 블록과 늘 같고, PDF에도 그 글이 들어갑니다. 띠의 노트 이름을 누르면 원래 블록으로 갑니다. 고치는 일은 원래 블록에서만 합니다.
 - 사용자는 여러 노트가 쓰고 연구와 관계없는 정의를 개념노트에 둡니다. 노트는 그 개념노트를 링크합니다. 개념노트와 문헌노트는 라이브러리 정의에 있습니다.
 - 노트가 커지면 사용자는 하위 노트 대신 「이어지는 노트」를 따로 만들고 링크합니다.
 - 「＋ 노트 만들기」는 빈 노트를 만듭니다.
@@ -53,6 +61,10 @@ figure: NoteSyntaxTable
 - A note is one folder. The folder holds `note.md` and `note.yaml`. The user also puts calculation code (.py, .ipynb) in the same folder.
 - Note folders are in the topic folder `workbench/topics/<topic>/`. A note without a topic is in `workbench/notes/`, and old calculation notes are in `workbench/calc/`.
 - The user writes notes in Markdown and KaTeX, as in concept notes. Only manuscripts are LaTeX. Old LaTeX notes (`main.tex`) also open in the app.
+- Write theorems and definitions as blocks. A block is a quote that starts with `> [!theorem] title`. The kinds are Theorem, Lemma, Proposition, Corollary and Definition. `> [!theorem|yellow]` gives the title band a color.
+  - The last line of a block holds tags (`> #real-number`), and the line before it holds the blocks that this block uses (`> Uses: [[#^k7m2q]]`). `<!-- rw-claim: k7m2q -->` directly below a block is its label. The reading view and the PDF hide these three lines.
+  - In the reading view, the ⋯ menu on the title band changes the kind, tags, references and highlight. The app saves the change to the note at once. If a block chosen as a reference has no label, the app adds one. Locked notes and phones do not have this menu.
+  - To embed a block from another note of the same project, write only `![[note name#^k7m2q]]` on a line. In the editor, choose it with "Embed block" in the "/" menu or by typing `![[`. The text is always the same as in the original block, and the PDF also contains it. The note name on the band opens the original block. Edit the text only in the original block.
 - Put definitions that several notes use and that are not specific to the research in concept notes. The notes link those concept notes. Concept notes and literature notes are in the Library definition.
 - When a note becomes long, make a separate "follow-up note" instead of a sub-note, and link it.
 - "＋ New note" makes an empty note.

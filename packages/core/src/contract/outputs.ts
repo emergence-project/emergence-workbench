@@ -120,9 +120,16 @@ export const OutputPatchBody = z.object({
   description: z.string().max(500).optional(),
 })
 /** 앱 안 편집기로 고치는 글 작업물의 확장자 (명세 92) */
-export const OUTPUT_TEXT_EDIT = ['md', 'txt', 'tex', 'tikz', 'svg', 'csv'] as const
+export const OUTPUT_TEXT_EDIT = ['md', 'txt', 'tex', 'tikz', 'svg', 'csv', 'tsv'] as const
 /** PUT /researches/:rid/outputs/:oid/text: 지금 판을 앱에서 고쳐 「나」의 새 판으로 (사용자만, 명세 92) */
-export const OutputTextBody = z.object({ baseHash: z.string(), text: z.string() })
+export const OutputTextBody = z.object({ baseHash: z.string(), text: z.string(), /** 이 판의 한 줄 (끌어 고친 것을 적는다, 명세 122) */ note: z.string().max(200).optional() })
+/** POST /researches/:rid/outputs/:oid/drawing: tikz 작업물을 그린다. text = 저장하기 전의 글 (사용자만), v = 앞 판 */
+export const OutputDrawBody = z.object({ v: z.number().int().positive().optional(), text: z.string().max(1024 * 1024).optional() })
+/** 그림(PDF 한 쪽)과 끌 수 있는 자리. left · top은 그림 폭 · 높이의 몫, unit은 x · y가 1 늘 때 옮겨 가는 만큼 [x의 left, x의 top, y의 left, y의 top] */
+export const OutputDrawing = z.object({
+  pdf: z.string(),
+  points: z.array(z.object({ name: z.string(), left: z.number(), top: z.number(), unit: z.tuple([z.number(), z.number(), z.number(), z.number()]) })),
+}).strict()
 /** DELETE /researches/:rid/outputs/:oid (사용자만, 근거로 쓰이면 거절) */
 export const OutputDeleteBody = z.object({ baseHash: z.string() })
 /** POST /researches/:rid/outputs/:oid/open: 판 하나를 이 컴퓨터의 기본 앱으로 (없으면 지금 판) */
@@ -158,6 +165,8 @@ export type OutputOne = z.infer<typeof OutputOne>
 export type OutputOk = z.infer<typeof OutputOk>
 export type OutputPatchBody = z.input<typeof OutputPatchBody>
 export type OutputTextBody = z.input<typeof OutputTextBody>
+export type OutputDrawBody = z.input<typeof OutputDrawBody>
+export type OutputDrawing = z.infer<typeof OutputDrawing>
 export type OutputDeleteBody = z.input<typeof OutputDeleteBody>
 export type OutputOpenBody = z.input<typeof OutputOpenBody>
 export type OutputAddBody = z.input<typeof OutputAddBody>
