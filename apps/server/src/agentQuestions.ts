@@ -36,8 +36,13 @@ export function answersFit(questions: readonly AskQuestion[], answers: Record<st
   return given.length > 0 && given.every(([k, v]) => v.trim().length > 0 && questions.some((q) => q.question === k))
 }
 
-/** 도구에 돌려줄 답: 건너뛴 질문은 답이 없고 승인도 아니라고 적는다. 에이전트에게 정하기를 맡긴 것으로 읽히지 않게 */
-export const SKIPPED = '(No answer: the user skipped this question. This is not an approval and not a choice of any option.)'
+/** 답이 없을 때 에이전트에게 함께 전하는 말: 승인이나 정하기를 맡긴 것으로 읽히지 않게 (한 질문 · 모두 건너뛰기 · 닫기가 같은 말) */
+export const NO_ANSWER = 'This is not an approval and not a choice of any option. Do not do anything that needs this answer.'
+/** 도구에 돌려줄 답에서 건너뛴 질문의 자리 */
+export const SKIPPED = `(No answer: the user skipped this question. ${NO_ANSWER})`
+/** 답이 하나도 없는 카드 (모두 건너뛰거나 닫음, 화면은 둘 다 deny로 보낸다)의 도구 거절 글 */
+export const closedMessage = (note?: string): string =>
+  `No answer: the user skipped or closed the questions without answering any. ${NO_ANSWER}${note ? ` The user said: ${note}` : ''}`
 export function toolAnswers(questions: readonly AskQuestion[], answers: Record<string, string>): Record<string, string> {
   return Object.fromEntries(questions.map((q) => [q.question, answers[q.question] ?? SKIPPED]))
 }

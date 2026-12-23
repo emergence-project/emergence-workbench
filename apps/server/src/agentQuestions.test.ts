@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { AgentChats, type AgentRunner, type RunEvent } from './agentChats.js'
-import { answersFit, questionsOf, SKIPPED, toolAnswers } from './agentQuestions.js'
+import { answersFit, closedMessage, questionsOf, SKIPPED, toolAnswers } from './agentQuestions.js'
 
 const Q = { questions: [{ question: '어느 방식으로 할까요?', header: '방식', multiSelect: false, options: [{ label: '가', description: '질문 카드' }, { label: '나', description: '막기' }] }] }
 
@@ -25,10 +25,14 @@ describe('질문 읽기', () => {
     const back = toolAnswers(two, { '어디에?': '여기' })
     expect(back['어디에?']).toBe('여기')
     expect(back['어느 방식으로 할까요?']).toBe(SKIPPED)
-    // 답이 없고 승인이 아니라고만 전하고, 스스로 정하라고 하지 않는다
-    expect(SKIPPED).toMatch(/No answer/)
-    expect(SKIPPED).toMatch(/not an approval/)
-    expect(SKIPPED).not.toMatch(/decide/i)
+  })
+  it('답이 없다는 글(건너뜀 · 닫음)은 승인도 선택도 아니고 답이 있어야 하는 일은 하지 말라고 하며, 스스로 정하거나 계속하라고 하지 않는다', () => {
+    for (const text of [SKIPPED, closedMessage(), closedMessage('글로 물어 줘')]) {
+      expect(text).toContain('No answer')
+      expect(text).toContain('not an approval and not a choice')
+      expect(text).toContain('Do not do anything that needs this answer')
+      expect(text).not.toMatch(/decide|continue/i)
+    }
   })
   it('답은 하나 이상, 빈 답과 모르는 질문 없이', () => {
     const qs = questionsOf(Q)!
@@ -84,11 +88,34 @@ describe('질문 카드', () => {
     expect((card(chats, c.id) as { picked?: unknown }).picked).toEqual({ '어디에 남길까요?': '노트' })
   })
 
+  it('셋 가운데 한 질문만 건너뛰면 그 질문만 답이 없다고 가고, 나머지 답은 그대로 간다', async () => {
+    const chats = make()
+    const c = chats.create({ rid: 'p', text: '셋 물어 줘' })
+    await vi.waitFor(() => expect(card(chats, c.id)).toBeTruthy())
+    chats.answer(c.id, (card(chats, c.id) as { id: string }).id, 'allow', { pressed: true, answers: { '어느 방식으로 할까요?': '나', '어디에 남길까요?': '기록' } })
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    expect(got.at(-1)).toEqual({ ...Q3, answers: { '어느 방식으로 할까요?': '나', '어디에 남길까요?': '기록', '옛 결과를 지울까요?': SKIPPED } })
+  })
+
+  // 화면은 모두 건너뛰기와 ×를 똑같이 deny로 보낸다 (questionSteps.ts의 close)
+  it.each([['질문이 하나인 카드', 'ask'], ['질문이 셋인 카드', '셋 물어 줘']])('모두 건너뛰거나 닫으면 답이 없고 승인이 아니라고 전한다: %s', async (_name, text) => {
+    const chats = make()
+    const before = got.length
+    const c = chats.create({ rid: 'p', text })
+    await vi.waitFor(() => expect(card(chats, c.id)).toBeTruthy())
+    chats.answer(c.id, (card(chats, c.id) as { id: string }).id, 'deny', { pressed: true })
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    expect(chats.get(c.id).items.flatMap((i) => (i.kind === 'text' ? [i.text] : []))).toContain('closed: No answer: the user skipped or closed the questions without answering any. This is not an approval and not a choice of any option. Do not do anything that needs this answer.')
+    expect(got.length).toBe(before)
+    expect(card(chats, c.id)).toMatchObject({ answer: 'deny' })
+    expect(card(chats, c.id)).not.toHaveProperty('picked')
+  })
+
   it('답하지 않고 닫으면 도구를 거절하고 한 말을 넘긴다', async () => {
     const chats = make()
     const c = chats.create({ rid: 'p', text: 'ask' })
     await vi.waitFor(() => expect(card(chats, c.id)).toBeTruthy())
     chats.answer(c.id, (card(chats, c.id) as { id: string }).id, 'deny', { pressed: true, note: '글로 물어 줘' })
-    await vi.waitFor(() => expect(chats.get(c.id).items.some((i) => i.kind === 'text' && i.text.includes('closed: The user closed the questions without picking and said: 글로 물어 줘'))).toBe(true))
+    await vi.waitFor(() => expect(chats.get(c.id).items.some((i) => i.kind === 'text' && i.text === `closed: ${closedMessage('글로 물어 줘')}` && i.text.endsWith('The user said: 글로 물어 줘'))).toBe(true))
   })
 })
