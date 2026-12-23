@@ -33,8 +33,8 @@ export interface StoredJob {
   tool?: string
   /** 이 일이 물은 허락 카드 (답하면 카드가 답을 가진다) */
   ask?: string
-  /** 확인 예약 (agentAlarm.ts): at = 앱이 대화를 깨울 시각, check = 확인할 것, row = 사용자의 말 없이 이어 깨운 수. 에이전트 프로세스와 상관없이 산다 */
-  alarm?: { at: string; check: string; row: number }
+  /** 확인 예약 (agentAlarm.ts): at = 앱이 대화를 깨울 시각, check = 확인할 것, row = 사용자의 말 없이 이어 깨운 수, fails = 깨우는 글을 보내지 못한 수. 에이전트 프로세스와 상관없이 산다 */
+  alarm?: { at: string; check: string; row: number; fails?: number }
 }
 
 /** 사건 하나가 바꿀 것. seen = 살아 있다는 신호만(background_tasks_changed): 모르는 일이면 더하고, 아는 일은 바꾸지 않는다 */

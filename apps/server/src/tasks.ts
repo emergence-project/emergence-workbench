@@ -7,6 +7,7 @@ import { hashOf, isBackupCopy, localDate, localTime, writeAtomic } from './fsuti
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 import { inspectTask, TASK_ID as ID, type TaskDiagnostic, type TaskInspection } from './taskValidation.js'
 import { t as tl } from './i18n.js'
+import { langFileCache } from './readCache.js'
 import { format2Error, KNOWN_KEYS, KNOWN_KEYS2, taskFromFormat2, writesFormat2 } from './taskFormat2.js'
 import { taskIdFor } from './taskId.js'
 import { closedError, sameBase } from './taskReport2.js'
@@ -198,6 +199,8 @@ export function taskPath(wb: Workbench, id: string): string {
 
 export interface TaskScan { tasks: Task[]; diagnostics: TaskDiagnostic[] }
 
+const scanned = langFileCache((text, p, stat) => parseTask(path.basename(p, '.md'), path.posix.join(path.basename(path.dirname(path.dirname(p))), TASKS_DIR, path.basename(p)), text, stat.mtimeMs), { settle: true, max: 5000 }) // per file, read again only when its stamp changes
+
 /** 잘못되거나 읽지 못한 파일도 파일·줄·이유로 남긴다. 하나의 읽기 실패가 다른 작업을 숨기지 않는다. */
 export function scanTasks(wb: Workbench): TaskScan {
   const dir = tasksDir(wb)
@@ -217,12 +220,11 @@ export function scanTasks(wb: Workbench): TaskScan {
     try {
       const st = fs.lstatSync(p)
       if (!st.isFile()) { out.diagnostics.push({ file, code: 'read', line: 1, message: tl('일반 작업 파일이 아닙니다. 링크·폴더는 읽지 않습니다.', 'Not a regular task file. Links and folders are not read.') }); continue }
-      const content = fs.readFileSync(p, 'utf8')
-      const inspection = inspectTask(file, content)
-      out.diagnostics.push(...inspection.diagnostics)
-      out.tasks.push(taskFromInspection(id, file, content, st.mtimeMs, inspection))
+      const task = structuredClone(scanned(p)) // a copy: every caller shares the remembered task
+      out.diagnostics.push(...(task.readOnly?.errors ?? [])); out.tasks.push(task) // a read-only task carries its diagnostics (readOnlyTask)
     } catch (e) { out.diagnostics.push({ file, code: 'read', line: 1, message: tl(`파일을 읽지 못했습니다: ${(e as Error).message}`, `Could not read the file: ${(e as Error).message}`) }) }
   }
+  const live = new Set(names); scanned.forget((f) => path.dirname(f) !== dir || live.has(path.basename(f))) // deleted files leave the cache
   out.tasks.sort((a, b) => (b.created || b.id).localeCompare(a.created || a.id) || b.id.localeCompare(a.id))
   return out
 }

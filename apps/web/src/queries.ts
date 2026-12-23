@@ -278,3 +278,28 @@ export function batchInvalidation(client: QueryClient, wait = 400) {
     cancel() { clearTimeout(timer); timer = undefined; pending = [] },
   }
 }
+
+/**
+ * Notices that are not a change of files the watcher reports: a conversation changed, a terminal session's state, new feedback records, the GitHub login.
+ * A changed figure or note file sends its own notice, so these do not ask for the figure list again (App.tsx).
+ */
+const NOT_FILE_NOTICES: ReadonlySet<WorkbenchEvent['type']> = new Set(['agent-chat', 'agent-hooks', 'feedback', 'account'])
+export const fileNotice = (e: WorkbenchEvent): boolean => !NOT_FILE_NOTICES.has(e.type)
+
+/** How often a conversation notice may refresh the screens that read by version (App.tsx) */
+export const CHAT_BUMP_MS = 10_000
+
+/**
+ * Runs `run` at most once per `every` ms, and always once after the last call (the first call runs after `wait`).
+ * A working conversation sends a notice per item. Those notices are not file changes, but they are the only quick sign that the agent committed
+ * (changes inside .git send no file notice), so the screens that read by version still refresh, only rarely.
+ */
+export function rareCall(run: () => void, every = CHAT_BUMP_MS, wait = 400) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let last = -Infinity
+  const call = () => {
+    if (timer !== undefined) return
+    timer = setTimeout(() => { timer = undefined; last = Date.now(); run() }, Math.max(wait, last + every - Date.now()))
+  }
+  return Object.assign(call, { cancel() { clearTimeout(timer); timer = undefined } })
+}
