@@ -568,11 +568,10 @@ try {
         [kidplan]: { ask: { kind: 'ask', at, id: 'shot-kid-edit', tool: 'mcp__workbench__edit_note', summary: 'workbench/topics/kempe/list-coloring/note.md', does: 'edit' }, why: en ? 'changing research or concept notes' : '연구 노트 · 개념 노트 변경 확정' },
         [kidapp]: { ask: { kind: 'ask', at, id: 'shot-kid-push', tool: 'Bash', summary: 'git push origin claude/export-menu', does: 'outside', once: true, critical: 'outside' }, why: en ? 'sending something outside' : '외부로 내보내기' },
       }
-      await page.route(/\/api\/agent-central$/, async (route) => {
-        if (route.request().method() !== 'GET') return route.fallback()
+      await page.route(/\/api\/agent-chats\/[^/]+\/board$/, async (route) => {
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
-        const kids = body?.kids?.map((k) => { const x = asks[k.id]; return x ? { ...k, state: 'waiting', wait: 'ask', ask: { id: x.ask.id, critical: x.why } } : k })
+        const kids = body?.kids?.map((k) => { const x = asks[k.id]; return x ? { ...k, state: 'waiting', wait: 'ask', turn: true, ask: { id: x.ask.id, critical: x.why } } : k })
         return route.fulfill({ response: res, json: kids ? { ...body, kids } : body })
       })
       await page.route(/\/api\/agent-chats\//, async (route) => {

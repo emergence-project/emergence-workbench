@@ -7,6 +7,8 @@
  * 그 전에 보관한 옛 중앙은 지우지 않고 읽기만 하며, 거기 남은 하위 대화는 지금 중앙으로 옮긴다(앱을 켤 때, 중앙을 새로 열 때).
  */
 import { CENTRAL_RID, type CentralKid, type CentralState, type Chat } from '@rw/core/contract/agentChats'
+import type { ChatBoard } from '@rw/core/contract/agentBoard'
+import { boardOf, feedbackTexts } from './agentBoard.js'
 import { rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { oneLine } from './agentCentralDigest.js'
 import { ReviewChats, type LedgerDeps } from './agentCentralReview.js'
@@ -48,6 +50,14 @@ export abstract class CentralBaseChats extends ReviewChats {
     adoptKids(this.chats.values(), old, c, (k) => { this.write(k); if (k !== c) this.deps.notify(rowOf(k)) }, moved)
   }
   protected adoptOrphans(c: Stored): void { for (const o of this.orphans()) if (o.id !== c.id) { this.adopt(o, c); this.write(o) } }
+
+  /** 화면의 작업 현황 「관리하는 대화」 (agentBoard.ts, 12/23 명세 127). 다른 컴퓨터의 대화는 줄이 없다. 중앙이 읽는 kidsOf와 따로 둔다 */
+  board(id: string): ChatBoard {
+    const c = this.chats.get(id)
+    if (c) return boardOf(c, this.chats.values(), feedbackTexts(this.deps.feedback?.dir))
+    this.getAny(id) // 없는 대화면 404
+    return { kids: [] }
+  }
 
   protected kidsOf(parent: string): CentralKid[] {
     return [...this.chats.values()].filter((k) => k.parent === parent).sort((a, b) => b.updated.localeCompare(a.updated)).map(kidOf)

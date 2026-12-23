@@ -12,7 +12,7 @@ import { RepoPathContext } from './repoPaths'
 import { qk } from './queries'
 import { href } from './router'
 import { useDismiss } from './useDismiss'
-import { ATTACH_NAME, attachKey, ChipPeek, ImageCard, useInbox } from './ChatChips'
+import { ATTACH_NAME, attachKey, chatInbox, ChipPeek, ImageCard, useInbox } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { captureScreen, cropShot } from './screenCapture'
 import { placeOf, screenLine } from './screenView'
@@ -219,6 +219,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (ims.length) addPictures(ims)
     box.current?.focus()
   }, root)
+  // 작업 현황의 물어보기가 이 대화에 붙일 것 (12/23). 대화의 입력란은 keep이 대화 id다
+  useInbox(chatInbox(keep ?? ''), (got) => { setAttach((a) => [...a, ...got.map((g) => g.a).filter((x) => !a.some((y) => attachKey(y) === attachKey(x)))]); box.current?.focus() })
   const autoKey = auto ? `${auto.kind}:${auto.ref}` : ''
   useEffect(() => setAutoOff(false), [autoKey])
   useEffect(() => {

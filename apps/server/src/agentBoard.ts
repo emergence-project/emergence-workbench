@@ -1,0 +1,140 @@
+/**
+ * 작업 현황의 「관리하는 대화」 (12/23, 명세 127). 화면에만 준다: 중앙 에이전트에게 주는 목록(agentKid.ts kidOf · digestOf)과 깨우는 일은 그대로다.
+ * 모델을 부르지 않는다. 요청 요약과 「지금」은 대화에 이미 있는 글에서 고른다.
+ */
+import { CENTRAL_RID, type ChatItem } from '@rw/core/contract/agentChats'
+import type { BoardKid, ChatBoard } from '@rw/core/contract/agentBoard'
+import { apiLimitKind } from './agentApiLimit.js'
+import { rowOf } from './agentChatsBase.js'
+import type { Stored } from './agentChatsStored.js'
+import { kidReport, oneLine } from './agentCentralDigest.js'
+import { kidOf } from './agentKid.js'
+import { listAllFeedback } from './feedback.js'
+import { t } from './i18n.js'
+import { scanTasks } from './tasks.js'
+import type { Workbench } from './workbench.js'
+
+const BRIEF_CHARS = 160
+const NOW_CHARS = 160
+
+/** 글의 첫 뜻 있는 줄: 제목 줄 · 「…:」로 끝나는 머리 줄은 건너뛰고, 목록 · 굵은 글 표시를 뗀다 */
+export function firstLine(text: string, n: number): string | undefined {
+  const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !/^(```|---+$|\|)/.test(l))
+  const bare = (l: string) => l.replace(/^(#{1,6}|[-*•>]|\d+[.)])\s+/, '').replace(/\*\*|`/g, '').trim()
+  const line = lines.find((l) => !/^#{1,6}\s/.test(l) && !/[:：]$/.test(bare(l))) ?? lines[0]
+  return line === undefined ? undefined : oneLine(bare(line), n)
+}
+
+/** 시각을 24시간으로: 「1:20pm」 → 「13:20」 */
+const hour24 = (s: string) => s.replace(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i, (_, h: string, m: string | undefined, p: string) => `${String(Number(h) % 12 + (/pm/i.test(p) ? 12 : 0)).padStart(2, '0')}:${m ?? '00'}`)
+
+/**
+ * 구독 사용량 한도로 멈춘 오류인가. until = 오류 글에 적힌 풀리는 때 (예: 「You've hit your 5-hour limit · resets 1:20pm (Asia/Seoul)」 → 13:20).
+ * 콘솔(API) 지출 한도는 agentApiLimit.ts가 따로 안내하므로 여기서 잡지 않는다
+ */
+export function limitOf(error: string): { until?: string } | undefined {
+  if (apiLimitKind(error) || !/(?:hit|reached) your [^\n]{0,40}\blimit\b|usage limit reached/i.test(error)) return undefined
+  const until = /\bresets?\s+(?:at\s+)?([^\n(|]+)/i.exec(error)?.[1]?.trim().replace(/[.\s·]+$/, '')
+  return until ? { until: hour24(until) } : {}
+}
+
+/** 마지막 지시 뒤의 마지막 오류 */
+function lastError(items: readonly ChatItem[]): string | undefined {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i]!
+    if (it.kind === 'user') return undefined
+    if (it.kind === 'error') return it.text
+  }
+  return undefined
+}
+
+function lastText(items: readonly ChatItem[]): string | undefined {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i]!
+    if (it.kind === 'text' && !it.sub && it.text.trim()) return firstLine(it.text, NOW_CHARS)
+  }
+  return undefined
+}
+
+/** 「지금」: 앞에 있는 것이 이긴다 */
+function nowOf(c: Stored, row: ReturnType<typeof rowOf>, error: string | undefined, limit: { until?: string } | undefined): string | undefined {
+  if (row.waiting) return firstLine(row.waiting.text, NOW_CHARS)
+  if (limit) return limit.until ? t(`사용량 한도로 멈춤. ${limit.until}에 풀립니다`, `Stopped by the usage limit. It resets at ${limit.until}`) : t('사용량 한도로 멈춤', 'Stopped by the usage limit')
+  if (c.state === 'error') return firstLine(error ?? '', NOW_CHARS)
+  if (c.state === 'queued') return t('앞의 대화가 끝나면 시작합니다', 'Starts when an earlier conversation ends')
+  if (c.state === 'idle' && c.pr && c.ci && !c.merged) {
+    return c.ci === 'pending' ? t('검사 결과를 기다립니다', 'Waiting for the check results') : c.ci === 'failed' ? t('검사가 실패했습니다', 'The checks failed') : t('검사를 통과했습니다', 'The checks passed')
+  }
+  const report = c.state === 'idle' ? kidReport(c.items) : undefined
+  // 보고의 첫 줄은 「- 바꾼 것: …」이다: 이름표를 뗀다
+  return (report && firstLine(report, NOW_CHARS)?.replace(/^(바꾼 것|Changed)[:：]\s*/, '')) || lastText(c.items) || c.todos.find((x) => x.state === 'in_progress')?.text || c.summary && firstLine(c.summary, NOW_CHARS) || undefined
+}
+
+/** 화면의 한 줄. central = 중앙이 허락에 답할 수 있는 대화 (중앙의 하위 대화 · 피드백 대화) */
+export function boardKid(c: Stored, o: { central: boolean; loose?: boolean; feedback?: ReadonlyMap<string, string> }): BoardKid {
+  const { bundle: _b, summary: _s, report: _r, reported: _d, ...kid } = kidOf(c)
+  const row = rowOf(c)
+  const error = c.state === 'error' ? lastError(c.items) : undefined
+  const limit = error === undefined ? undefined : limitOf(error)
+  // 허락은 크리티컬하거나, 중앙이 답하지 않는 대화의 것이거나, 다시 켠 뒤 남은 카드면 사용자 차례. 계획 · 시안 · 에이전트의 물음은 늘
+  const turn = kid.wait ? kid.wait !== 'ask' || !!kid.ask?.critical || !o.central || c.state !== 'waiting' : !!row.asks
+  const asked = c.feedback && o.feedback?.get(c.feedback)
+  const first = c.items.find((it) => it.kind === 'user' && !it.auto)
+  const brief = asked ? firstLine(asked, BRIEF_CHARS) : first?.kind === 'user' ? firstLine(first.text, BRIEF_CHARS) : undefined
+  const now = nowOf(c, row, error, limit)
+  return {
+    ...kid, ...(brief && brief !== c.title && { brief }), ...(now && { now }), ...(limit && { limited: true as const }),
+    ...(turn && { turn: true as const }), ...(row.asks && { asks: true as const }), ...(o.loose && { loose: true as const }),
+  }
+}
+
+const keysOf = (c: Stored) => [...(c.feedback ? [c.feedback] : []), ...(c.bundle ?? [])]
+/** 같은 피드백을 두 대화가 맡았으면 먼저 보일 것: 답을 기다리는 것 → 열린 것 → 최근 것 */
+const weight = (c: Stored) => (c.archived || c.merged ? 0 : rowOf(c).wait ? 2 : 1)
+
+/** 한 피드백에 한 줄 (명세 127 C1). 맡은 피드백이 모두 앞의 줄에 있으면 뺀다 */
+export function onePerFeedback(chats: Stored[]): Stored[] {
+  const seen = new Set<string>()
+  return [...chats].sort((a, b) => weight(b) - weight(a) || b.updated.localeCompare(a.updated)).filter((c) => {
+    const keys = keysOf(c)
+    if (keys.length && keys.every((k) => seen.has(k))) return false
+    for (const k of keys) seen.add(k)
+    return true
+  })
+}
+
+/** 프로젝트의 주 대화가 연 대화인가 (agentTalk.ts openByMain: parent를 적지 않고 첫 지시의 출처와 주 대화의 줄로만 남긴다) */
+const openedBy = (c: Stored, main: string) => c.items.some((it) => it.kind === 'user' && it.from?.what === 'open' && it.from.id === main)
+
+/** 대화 하나의 작업 현황. feedback = 피드백 키마다 본문 */
+export function boardOf(c: Stored, all: Iterable<Stored>, feedback: ReadonlyMap<string, string>): ChatBoard {
+  const central = c.rid === CENTRAL_RID
+  const lines = new Set(c.items.flatMap((it) => (it.kind === 'talk' && it.what === 'open' ? [it.to.id] : [])))
+  const mine = (k: Stored) => k.parent === c.id || (!!c.main && (lines.has(k.id) || openedBy(k, c.id)))
+  const loose = (k: Stored) => central && !!k.feedback && !mine(k)
+  const kids = onePerFeedback([...all].filter((k) => k.id !== c.id && k.rid !== CENTRAL_RID && (mine(k) || loose(k))))
+    .map((k) => boardKid(k, { central: central || !!k.feedback, loose: loose(k), feedback }))
+  const held = central ? (c.held ?? []).map((h) => { const brief = firstLine(h.task, BRIEF_CHARS); return { title: h.title, ...(brief && brief !== h.title && { brief }), ...(h.at && { at: h.at }) } }) : []
+  return { kids, ...(held.length && { held }) }
+}
+
+let fbCache: { dir: string; at: number; texts: ReadonlyMap<string, string> } | undefined
+/** 피드백 키마다 본문. 대화가 바뀔 때마다 부르므로 10초 모아 읽는다 */
+export function feedbackTexts(dir: string | undefined): ReadonlyMap<string, string> {
+  if (!dir) return new Map()
+  if (fbCache?.dir === dir && Date.now() - fbCache.at < 10_000) return fbCache.texts
+  let texts: ReadonlyMap<string, string> = new Map()
+  try { texts = new Map(listAllFeedback(dir).map((e) => [e.key, e.text])) } catch { /* 피드백 폴더를 못 읽으면 맡긴 글의 첫 줄로 */ }
+  fbCache = { dir, at: Date.now(), texts }
+  return texts
+}
+
+/** 프로젝트 대화의 줄에 작업 노트를 잇는다 (형식 2 작업은 대화마다 하나). wbOf = 등록한 프로젝트의 workbench, 없으면 undefined */
+export function withTasks(b: ChatBoard, wbOf: (rid: string) => Workbench | undefined): ChatBoard {
+  const notes = new Map<string, string>()
+  for (const rid of new Set(b.kids.map((k) => k.rid).filter((r) => !r.startsWith('_')))) {
+    const wb = wbOf(rid)
+    for (const x of wb ? scanTasks(wb).tasks : []) if (x.format === 2 && x.v2?.chat) notes.set(x.v2.chat, x.id)
+  }
+  return notes.size ? { ...b, kids: b.kids.map((k) => { const task = notes.get(k.id); return task ? { ...k, task } : k }) } : b
+}

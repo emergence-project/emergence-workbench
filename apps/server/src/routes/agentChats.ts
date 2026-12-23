@@ -13,6 +13,7 @@ import { registerAgentRoom } from './agentRoom.js'
 import { publishPaths } from '../pathsync.js'
 import { assertPrivateRemote } from '../personalRepo.js'
 import { registerAgentCentral } from './agentCentral.js'
+import { registerAgentBoard } from './agentBoard.js'
 import { registerChatOutside } from './agentChatOutside.js'
 import { registerClaudeAccounts } from './claudeAccounts.js'
 import { ClaudeAccounts, claudeCli } from '../claudeAccounts.js'
@@ -429,6 +430,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
 
   registerAgentCentral(app, chats, ctx)
+  registerAgentBoard(app, chats, ctx)
   registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })
   registerAgentRoom(app, chats)
   // 계정 목록의 한도: 비었거나 오래된 계정만 뒤에서 채우고, 채우면 화면이 목록을 다시 받는다 (11/30)
