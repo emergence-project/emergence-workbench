@@ -25,6 +25,7 @@ mcp: [project_status]
   - 지시 수, 주제마다 노트 상태별 수, 최근 7일 기록입니다.
   - 줄을 누르면 그 지시 · 흐름 · 기록이나 주제로 갑니다.
 - 「원문 보기」는 `STATUS.md`의 글을 보입니다. 그 가운데 규칙 절(공통 규칙 · 폴더와 편집 규칙 · 프로젝트 규칙)은 여기서 빼고 규칙 쪽에 보입니다.
+- 원문의 목표 아래에는 「기본 소개」 줄(성격 · 분야 · 진행 상태 · 시작일)이 있고, 에이전트도 MCP의 현황 요약에서 이 줄을 읽습니다(12/23). `STATUS.md` 파일에는 쓰지 않습니다. 성격 · 분야 · 진행 상태는 컴퓨터마다의 설정이라, 파일에 쓰면 두 컴퓨터가 파일을 번갈아 바꾸기 때문입니다.
 - 진행 중인 흐름이 있으면 원문에 「흐름」 절(흐름마다 질문 · 시도 수와 한도 · 다음 후보)이 함께 실리고, 흐름은 읽기만 한다는 안내가 붙습니다.
 - 현황의 「내 차례」 수는 사이드바 기록 줄의 수와 같습니다(11/21).
 ### 목적
@@ -59,6 +60,7 @@ mcp: [project_status]
   - The instruction count, note counts by status for each topic, and the last 7 days of journal.
   - Click a row to go to that instruction, flow, record or topic.
 - "Show the text agents read" shows the `STATUS.md` text. Its rule sections (common rules, folder and editing rules, project rules) are left out here and shown on the Rules page.
+- Under the goal, this text has a basic intro line (kind, fields, progress status, start date), and agents read the same line in the status summary over MCP (12/23). It is not written to the `STATUS.md` file. Kind, fields and progress status are settings of each computer, so two computers would keep changing the file in turn.
 - When a flow is open, the text also carries a "Flow" section (per flow: the question, attempts used and the limit, the next candidate), with a note that flows are read-only.
 - The "Your turn" count of Status is the same as the count on the Records row of the sidebar (11/21).
 ### Purpose
