@@ -25,7 +25,7 @@ import { WorkbenchError } from './workbench.js'
 import { AUTO_SEND_MAX, centralBrief } from './centralBrief.js'
 import { sandboxReady } from './agentIsolation.js'
 export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './centralBrief.js'
-import { digestOf, kidSig } from './agentCentralDigest.js'
+import { digestOf, kidReport, kidSig } from './agentCentralDigest.js'
 import { setCi } from './agentCi.js'
 import { lastCrash } from './agentCrash.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
@@ -88,9 +88,13 @@ export class CentralChats extends TalkChats {
   override archive(id: string, archived: boolean): Chat {
     const out = super.archive(id, archived), c = this.chats.get(id)
     if (archived && c) {
+      // To the conversation that asked for this work: a result when Central closed it, its pull request was merged, or the app archived it as done (closeDone).
+      // "Archived without a result" is only for an unmerged conversation that someone put away
+      const done = this.closingKid === id || !!c.merged || !!c.closed
+      // Read the report before tidyOne packs the items
+      const result = done ? c.summary || kidReport(c.items) : undefined
       void this.tidyOne(c, { summaries: 1 }).catch(() => undefined)
-      const done = this.closingKid === id // 이 일을 청한 대화에: 중앙이 닫으면 결과, 그 밖의 보관은 보관함
-      for (const from of this.ledgerOf().endJobs(id)) this.helped(from, done ? 'done' : 'archived', c, done ? c.summary : undefined)
+      for (const from of this.ledgerOf().endJobs(id)) this.helped(from, done ? 'done' : 'archived', c, result)
     }
     return out
   }
