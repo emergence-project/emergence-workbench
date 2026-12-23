@@ -31,7 +31,7 @@ code:
 - 파일을 누르면 본문 위에 탭으로 쌓이고, 탭은 프로젝트마다 기억합니다. Markdown은 글로, 코드 · 글 파일은 줄 번호와 문법 색으로, PDF · 그림은 그대로 바로 보입니다. 웹 쪽(html)은 작업물 탭과 같은 가둔 틀에서 보입니다. 스크립트는 돌지만, 쪽이 따로 불러오는 파일(옆의 그림 · 스타일 파일, 바깥 주소)은 보이지 않습니다. 그런 쪽은 기본 앱(브라우저)으로 엽니다.
 - 폴더 옆 말은 앱에서 그것이 무엇인지(앱 기록 · 주제 · 노트 · 흐름 · 기록 · 지시 · 규칙 · 참고문헌 · 자료 등)를 보이고, 주황 점은 커밋 안 한 변경입니다. 파일 이름으로 찾습니다.
 - 앱이 아는 파일은 「…에서 보기」로 그 화면에 갑니다.
-- 파일 탭은 읽기 전용입니다. 수정 · 옮기기 · 삭제는 없고, 고치려면 「맥 앱으로 열기」를 씁니다.
+- 파일 탭은 읽기 전용입니다. 수정 · 옮기기 · 삭제는 없고, 고치려면 「맥 앱으로 열기」를 씁니다. 지침 파일(`AGENTS.md` · `CLAUDE.md` · `workbench/rules/`)의 탭만 그 자리에서 고치고 잠급니다([규칙](#/about/project/rules)).
 ### 목적
 - 앱이 화면으로 보이지 않는 파일도 저장소에 있고, 그 파일을 앱을 떠나지 않고 찾아 읽고 싶습니다.
 ### 의도
@@ -40,12 +40,12 @@ code:
 - 사용자는 파일 나무와 파일 탭을 실제 연구에 쓴다.
 - 사용자는 어느 화면에서든 지금 연 파일의 자리를 나무에서 본다.
 ### 범위 밖
-- 파일 탭에서 수정 · 옮기기 · 삭제를 하지 않습니다. 고치려면 맥 앱으로 엽니다.
+- 파일 탭에서 수정 · 옮기기 · 삭제를 하지 않습니다. 고치려면 맥 앱으로 엽니다. 지침 파일의 수정만 예외입니다.
 ### 중단 조건
 - 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 파일 나무는 왼쪽 사이드바의 「파일」 보기 한 곳에만 둡니다.
-- 파일 탭은 읽기 전용입니다.
+- 파일 탭은 읽기 전용입니다(지침 파일은 예외).
 ### 결정
 - **프로젝트 정보에 파일을 두고, 저장소 파일을 나무로 보고 읽는다.** (2026-10-21)
   - 출처: #228
@@ -64,7 +64,7 @@ code:
 - Clicking a file stacks it as a tab above the page, and tabs are remembered per project. Markdown shows as text, code and text files with line numbers and syntax colors, and PDFs and images as they are. A web page (html) shows in the same closed frame as in the output tab. Its scripts run, but files it loads separately (pictures or style files beside it, outside addresses) do not show. Open such a page in the default app (the browser).
 - The words next to a folder say what it is in the app (app records, topic, note, flows, records, instructions, rules, references, materials and so on), and an orange dot marks uncommitted changes. The user finds files by name.
 - For files the app knows, "View in …" goes to that screen.
-- File tabs are read only. There is no editing, moving or deleting; use "Open in Mac app" to edit.
+- File tabs are read only. There is no editing, moving or deleting; use "Open in Mac app" to edit. Only the tab of a guidance file (`AGENTS.md`, `CLAUDE.md`, `workbench/rules/`) can be edited and locked in place ([Rules](#/about/project/rules)).
 ### Purpose
 - The repository also holds files the app has no screen for, and the user wants to find and read them without leaving the app.
 ### Intent
@@ -73,12 +73,12 @@ code:
 - The user actually uses the file tree and file tabs in the user's research.
 - From any screen, the user sees where the open file sits in the tree.
 ### Out of scope
-- File tabs do not edit, move or delete. To edit, open the file in a Mac app.
+- File tabs do not edit, move or delete. To edit, open the file in a Mac app. Editing guidance files is the only exception.
 ### Stop when
 - Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
 - Keep the file tree in one place, the Files view of the left sidebar.
-- File tabs are read only.
+- File tabs are read only (except guidance files).
 ### Decisions
 - **Add Files to Project info, to see repository files as a tree and read them.** (2026-10-21)
   - Source: #228
