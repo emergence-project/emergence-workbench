@@ -359,11 +359,11 @@ export const BibEntry = z.object({
 export const MaterialFile = z.object({ name: z.string(), size: z.number(), mtime: z.number(), kind: z.enum(['pdf', 'slides', 'image', 'other']), bibKey: z.string().optional() }).strict()
 export const MaterialList = z.object({ bib: z.array(BibEntry), files: z.array(MaterialFile) }).strict()
 export const MaterialUploaded = z.object({ name: z.string() }).strict()
-/** 기록 글 속 저장소 경로를 연 결과 (10/19): 적힌 자리 · 옮긴 곳 · 지운 파일(지우기 전 판) · 없음 */
+/** 기록 글 속 저장소 경로를 연 결과 (10/19): 적힌 자리 · 옮긴 곳 · 지운 파일(지우기 전 판) · 없음. short: moved 가운데 옮긴 것이 아니라 앞 폴더를 줄여 적은 것 */
 export const RepoFile = z.object({
   asked: z.string(), path: z.string(),
   status: z.enum(['here', 'moved', 'deleted', 'missing']),
-  at: z.string().optional(), commit: z.string().optional(),
+  at: z.string().optional(), commit: z.string().optional(), short: z.boolean().optional(),
   kind: z.enum(['markdown', 'text', 'pdf', 'image', 'html', 'other']),
   text: z.string().optional(), truncated: z.boolean().optional(),
 }).strict()
