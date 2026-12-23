@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { TalkFrom, TalkLine, TurnsCard } from './agentTalk.js'
 import { ConfirmCard } from './agentConfirm.js'
 import { InfoCard } from './projectInfoCard.js'
+import { ChatChecks } from './agentCi.js'
 import { ACCOUNT_ROLES, ClaudeAccountRow } from './claudeAccounts.js'
 import { ContextBreakdown } from './agentContext.js'
 export * from './agentContext.js'
@@ -405,7 +406,7 @@ export const ChatJob = z.object({
 }).strict()
 
 /** jobs = 백그라운드 일 (오른쪽 사이드바 작업 현황 「백그라운드 n」, 시작한 차례대로) */
-export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional(), jobs: z.array(ChatJob).optional() }).strict()
+export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional(), jobs: z.array(ChatJob).optional(), checks: ChatChecks.optional() }).strict()
 
 /** GET /agent-chats?rid= */
 /** app = 이 맥에서 앱 고치기 대화를 열 수 있는지 (앱 저장소가 있을 때) */

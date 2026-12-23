@@ -22,6 +22,7 @@ import { lastTouched } from './feedbackClaims.js'
 import { feedbackCloudTimezone } from './feedbackCloud.js'
 import { waitingOf, feedbackCardWaiting } from './chatWaiting.js'
 import { endJobs, jobsWire } from './agentJobs.js'
+import { checksOf } from './agentCi.js'
 import { interruptedCommands } from './agentInterrupted.js'
 import { relayPrompt } from './agentRelay.js'
 import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
@@ -424,7 +425,7 @@ export const rowOf = (c: Stored): ChatRow => {
   }
 }
 export const wireOf = (c: Stored): Chat => {
-  const jobs = jobsWire(c.jobs, c.items, !!c.live)
-  return { ...rowOf(c), items: c.items.map((i) => wireItem(i, c.askMeta)), always: (c.alwaysKeys ?? []).map((a) => a.label), todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(jobs && { jobs }) }
+  const jobs = jobsWire(c.jobs, c.items, !!c.live), checks = checksOf(c)
+  return { ...rowOf(c), items: c.items.map((i) => wireItem(i, c.askMeta)), always: (c.alwaysKeys ?? []).map((a) => a.label), todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(jobs && { jobs }), ...(checks && { checks }) }
 }
 

@@ -19,7 +19,7 @@ import { IconButton, TextButton } from './parts/Button'
 const DONE_SHOWN = 3
 
 /** 도는 일이 있으면 걸린 시간을 10초마다 다시 센다 */
-function useTick(on: boolean) {
+export function useTick(on: boolean) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!on) return
