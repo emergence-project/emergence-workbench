@@ -73,16 +73,16 @@ updated: 2026-12-23
 
 **목표.** [.agents/goals/2026-12-16-flow-reports.md](.agents/goals/2026-12-16-flow-reports.md) (12/16–18). 설계 정본은 [명세 102](.agents/specs/102-flow-reports-design.md)다.
 
-- 105–112를 승인하고 구현했다. 113은 승인하고 구현하는 중이다. 114 · 115는 승인 전이고, 사용자가 조각마다 글 전체를 본 뒤 승인한다.
+- 105–112를 승인하고 구현했다. 113은 승인하고 구현했다. 114는 승인하고 구현하는 중이다. 115는 승인 전이고, 사용자가 조각마다 글 전체를 본 뒤 승인한다.
 - 차례: 107 → 108 → 109 → 111 → 112 → 110 → 113 → 114 → 115(12/18 사용자 결정). 조각의 의존과 빈칸은 [대응표](.agents/notes/2026-12-18-m1-split-coverage.md)에, 화면의 정본은 [시안](.agents/notes/2026-12-17-flow-reports-mockup.html)에 있다.
-- 사용자가 정할 것: 홈의 5칸 배치, 「＋ 작업 추가」 창, 시안에 없는 화면 넷(111 · 112 · 113), 105를 공개판에 따로 낼지. `task-format: 2` 스위치는 이 판을 두 맥에 깐 뒤 켠다.
+- 사용자가 정할 것: 「＋ 작업 추가」 창, 시안에 없는 화면 넷(111 · 112 · 113), 105를 공개판에 따로 낼지. `task-format: 2` 스위치는 이 판을 두 맥에 깐 뒤 켠다.
 - 경과는 [옮긴 글](.agents/notes/2026-12-22-todo-details.md#작업-기반-흐름에서-옮긴-글)에 있다.
 
 - [ ] **110 다른 대화가 실행을 다시 돌리고 증명을 검토한다 (독립 검산, M1-5).** [명세 110](.agents/specs/110-independent-check.md) (12/23 승인함). 구현했다([#1463](https://github.com/emergence-project/emergence-workbench/pull/1463) · [#1472](https://github.com/emergence-project/emergence-workbench/pull/1472)). 남은 것: 실제 계산 하나와 증명 하나를 맡기는 확인, 하나는 Codex나 Gemini로(C14). 106에서 넘어온 다시 볼 것: 실행 줄의 `model`은 대화에 정해 둔 모델 이름 그대로이고, Codex · Gemini 대화에서 늘 채워지는지는 확인하지 못했다(명세 106 「고침」 PR 3).
 - [ ] **111 대화를 두 층으로 두고, 하위 대화끼리 「부탁 · 알림」으로 말한다 (M1-6).** [명세 111](.agents/specs/111-chat-two-layers.md) (12/23 승인함). 구현했다([#1439](https://github.com/emergence-project/emergence-workbench/pull/1439)). 남은 것: 실제 에이전트끼리 부탁과 답을 한 번 주고받는 확인.
 - [ ] **112 프로젝트 대화의 노트 쓰기 도구를 기본으로 빼고, 사용자가 대화마다 켠다 (M1-7).** [명세 112](.agents/specs/112-explore-chat-note-tools.md) (12/23 승인함). 구현했다([#1454](https://github.com/emergence-project/emergence-workbench/pull/1454)). 남은 것: 실제 에이전트가 꺼진 대화에서 스위치를 켜 달라고 답하는지 한 번 확인.
 - [ ] **113 옛 형식 작업을 형식 2로 옮기고, 옛 흐름의 쓰기를 끈다 (M1-8).** [명세 113](.agents/specs/113-task-migrate-flow-readonly.md) (12/23 승인함). 옮기기와 옛 흐름의 쓰기 끄기를 구현했다([#1483](https://github.com/emergence-project/emergence-workbench/pull/1483) · [#1486](https://github.com/emergence-project/emergence-workbench/pull/1486)). 남은 것: 실제 판정 대기 작업 하나를 옮겨 보는 확인(C8).
-- [ ] **114 에이전트 주 패널 · 홈 「결과 판정」 위젯 · 작업물 연결 · 「작업」 이름표 (M1-9).** [명세 114](.agents/specs/114-agent-panel-home-names.md) (승인 전). 홈 위젯 배치는 사용자가 정한다.
+- [ ] **114 에이전트 주 패널 · 홈 「결과 판정」 위젯 · 작업물 연결 · 「작업」 이름표 (M1-9).** [명세 114](.agents/specs/114-agent-panel-home-names.md) (12/23 승인함). 구현하는 중이다. 홈은 끝났다(#1499). 남은 것: 에이전트 화면 · 작업물 연결 · 이름표.
 - [ ] **115 하룻밤 다중 모델 시험으로 M1을 확인한다 (M1-10).** [명세 115](.agents/specs/115-overnight-multi-model-test.md) (승인 전). 통과 기준의 값은 사용자가 정한다.
 
 ### 이 목표 밖

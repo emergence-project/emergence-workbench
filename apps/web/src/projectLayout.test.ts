@@ -5,28 +5,30 @@ import { PROJECT_WIDGETS, projectDefs } from './projectLayout'
 import { defaultLayout, resolveLayout } from './parts/WidgetGrid'
 
 const render = () => null
-const renders = { intro: render, work: render, todo: render, topics: render, notes: render, records: render, reviews: render, outputs: render }
+const renders = { intro: render, judge: render, work: render, todo: render, topics: render, notes: render, records: render, reviews: render, outputs: render }
 
 describe('project home widgets (12/6 split of work into to-check and to-do)', () => {
   it('lists the widget ids the settings contract knows, with flows coming from the plugin', () => {
     expect([...PROJECT_WIDGETS.map((w) => w.id), 'flows'].sort()).toEqual([...LAYOUT_WIDGETS.project].sort())
   })
-  it('stacks full-width intro, to-do and to-check side by side, then full-width topics and notes in 4 columns', () => {
+  it('puts results to judge beside the intro, to-do and to-check side by side below, then full-width topics and notes in 4 columns', () => {
     expect(defaultLayout(PROJECT_WIDGETS)).toEqual([
-      { id: 'intro', x: 0, y: 0, w: 4, h: 2 },
+      { id: 'intro', x: 0, y: 0, w: 2, h: 2 },
+      { id: 'judge', x: 2, y: 0, w: 2, h: 2 },
       { id: 'work', x: 2, y: 2, w: 2, h: 2 },
       { id: 'todo', x: 0, y: 2, w: 2, h: 2 },
       { id: 'topics', x: 0, y: 4, w: 4, h: 3 },
       { id: 'notes', x: 0, y: 7, w: 4, h: 3 },
     ])
   })
-  it('puts to-do beside the intro and to-check beside topics in the wide 5-column layout, notes full width below', () => {
+  it('puts results to judge beside the intro, to-do and to-check beside topics in the wide 5-column layout, notes full width below', () => {
     expect(defaultLayout(PROJECT_WIDGETS, 5)).toEqual([
       { id: 'intro', x: 0, y: 0, w: 3, h: 2 },
-      { id: 'work', x: 3, y: 2, w: 2, h: 3 },
-      { id: 'todo', x: 3, y: 0, w: 2, h: 2 },
-      { id: 'topics', x: 0, y: 2, w: 3, h: 3 },
-      { id: 'notes', x: 0, y: 5, w: 5, h: 3 },
+      { id: 'judge', x: 3, y: 0, w: 2, h: 2 },
+      { id: 'work', x: 3, y: 4, w: 2, h: 2 },
+      { id: 'todo', x: 3, y: 2, w: 2, h: 2 },
+      { id: 'topics', x: 0, y: 2, w: 3, h: 4 },
+      { id: 'notes', x: 0, y: 6, w: 5, h: 3 },
     ])
   })
   it('stores both default layouts so they pass the strict contract and read back unchanged', () => {
@@ -46,7 +48,7 @@ describe('project home widgets (12/6 split of work into to-check and to-do)', ()
   })
   it('places plugin widgets right after records in the add list', () => {
     const flows = { id: 'flows', title: 'Flows', desc: '', ui: 'flows', size: { w: 1, h: 2 }, min: { w: 1, h: 2 }, render }
-    expect(projectDefs(renders, [flows]).map((d) => d.id)).toEqual(['intro', 'work', 'todo', 'topics', 'notes', 'records', 'flows', 'reviews', 'outputs'])
+    expect(projectDefs(renders, [flows]).map((d) => d.id)).toEqual(['intro', 'judge', 'work', 'todo', 'topics', 'notes', 'records', 'flows', 'reviews', 'outputs'])
   })
 })
 
@@ -76,6 +78,25 @@ describe('widgets added after a layout was saved (12/8 feedback 「할 일 위�
     const got = resolveLayout(PROJECT_WIDGETS, wide, 5, knownOf('projectWide', undefined))
     expect(got.find((p) => p.id === 'todo')).toBeTruthy()
     expect(got.some((p) => p.id === 'work')).toBe(false)
+    expect(overlap(got)).toBe(false)
+  })
+  // 명세 114 C9: 12/23 전의 기본 배치를 그대로 저장한 사용자
+  const before = (cols: 4 | 5) => cols === 4
+    ? [{ id: 'intro', x: 0, y: 0, w: 4, h: 2 }, { id: 'todo', x: 0, y: 2, w: 2, h: 2 }, { id: 'work', x: 2, y: 2, w: 2, h: 2 }, { id: 'topics', x: 0, y: 4, w: 4, h: 3 }, { id: 'notes', x: 0, y: 7, w: 4, h: 3 }]
+    : [{ id: 'intro', x: 0, y: 0, w: 3, h: 2 }, { id: 'todo', x: 3, y: 0, w: 2, h: 2 }, { id: 'work', x: 3, y: 2, w: 2, h: 3 }, { id: 'topics', x: 0, y: 2, w: 3, h: 3 }, { id: 'notes', x: 0, y: 5, w: 5, h: 3 }]
+  const known = LAYOUT_WIDGETS.project.filter((id) => id !== 'judge')
+  it('adds results to judge under a full-width intro as one full row, keeping the intro on top', () => {
+    const got = resolveLayout(PROJECT_WIDGETS, before(4), 4, known)
+    expect(got.find((p) => p.id === 'judge')).toEqual({ id: 'judge', x: 0, y: 2, w: 4, h: 2 })
+    expect(got.find((p) => p.id === 'intro')).toEqual(before(4)[0])
+  })
+  it('adds results to judge at its default place when that does not touch the intro', () => {
+    expect(resolveLayout(PROJECT_WIDGETS, before(5), 5, known).find((p) => p.id === 'judge')).toEqual({ id: 'judge', x: 3, y: 0, w: 2, h: 2 })
+  })
+  it.each([4, 5] as const)('keeps the size of every saved widget in %i columns', (cols) => {
+    const got = resolveLayout(PROJECT_WIDGETS, before(cols), cols, known)
+    for (const p of before(cols)) expect(got.find((q) => q.id === p.id)).toMatchObject({ w: p.w, h: p.h })
+    expect(got.find((p) => p.id === 'intro')).toMatchObject({ x: 0, y: 0 })
     expect(overlap(got)).toBe(false)
   })
 })
