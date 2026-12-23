@@ -2,6 +2,7 @@
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import * as T from '@rw/core/contract/agentTalk'
+import { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
 import { OpenForBody, SendForBody } from '../centralHelp.js'
 import { parseBody, replies } from '../contract.js'
@@ -68,6 +69,9 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
     userOnly(req.headers['x-rw-agent'], t('차례 카드의 답', 'Answering a turns card'))
     return { chat: chats.answerTurns(req.params.id, parseBody(T.TurnsAnswerBody, req.body)) }
   })
+
+  /** 확인 예약 (MCP wake_later, agentAlarm.ts): 그 시각에 앱이 이 대화를 깨운다. 지우기는 백그라운드 줄의 × (jobs/:job/stop) */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/alarm', replies(AlarmSet), async (req): Promise<AlarmSet> => chats.setAlarm(req.params.id, parseBody(AlarmBody, req.body)))
 
   /** 중앙 메모 (설정 › 에이전트, memo_write): 사용자가 정한 오래 갈 사실 */
   app.get('/api/agent-central/memo', replies(C.CentralMemo), async (): Promise<C.CentralMemo> => chats.memo())

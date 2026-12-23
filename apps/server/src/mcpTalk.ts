@@ -2,6 +2,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { KidOpened, RequestClosed, TALK_TURNS, TALK_WAIT_MIN, Talked } from '@rw/core/contract/agentTalk'
+import { ALARM_MAX_MIN, ALARM_MIN_MIN, AlarmSet } from '@rw/core/contract/agentAlarm'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -29,6 +30,24 @@ export function registerRequestClose(server: McpServer, post: (url: string, payl
     if (!r.ok) return r.error
     const b = RequestClosed.parse(r.body)
     return text(b.left ? `Closed: one line left in "${b.title}"` : `Closed. "${b.title}" is archived or deleted, so no line was left`)
+  })
+}
+
+/** 확인 예약 (12/23 피드백 「백그라운드 작업」, agentAlarm.ts): 중앙이 아닌 앱 안 모든 대화 */
+export function registerWakeTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  server.registerTool('wake_later', {
+    title: 'Wake me later',
+    description: 'Have the app wake this conversation after the time you expect a long calculation (or another outside wait) to need, instead of keeping a command waiting for it. Start the calculation in its own session first (setsid, not nohup), so that it does not end with this conversation\'s process, and write its output to a log file. Then call this and end your turn: waiting costs nothing, and the app sends you the check text at that time, also after an app restart. One per conversation: a new call replaces the one before. The user sees it under 백그라운드 in the work status and can remove it. Not for commands that finish within minutes (run_in_background) or for CI (app_checks).',
+    inputSchema: {
+      minutes: z.number().int().min(ALARM_MIN_MIN).max(ALARM_MAX_MIN).describe('Minutes from now: your estimate of the time it still needs, a little generous'),
+      check: z.string().min(1).max(1000).describe('What to check then, complete in itself: process id, log or result file, and what to do when it is done'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/alarm`, a)
+    if (!r.ok) return r.error
+    const b = AlarmSet.parse(r.body)
+    return text(`Set: the app wakes this conversation at ${new Date(b.at).toString().slice(0, 21)} (local time)${b.replaced ? ', replacing the earlier one' : ''}. Do not wait or poll. Go on with other work, or tell the user the expected time in one line and end your turn.`)
   })
 }
 
