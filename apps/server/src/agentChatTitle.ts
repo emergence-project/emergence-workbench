@@ -24,9 +24,9 @@ export interface TitleFields {
 export const TITLE_RULE = 'a short noun phrase in the language the user writes in, naming what the work is about and what kind of work it is, about 20 characters (at most 30): no question mark, no request ending such as ~해줘 or ~할까, no project name, no date. Example: 「맥미니와 맥북의 피드백 숫자가 달라.」 → 「맥 간 피드백 수 불일치」'
 
 /** 첫 차례 안내에 붙이는 한 줄 (아직 첫 줄 제목인 대화만) */
-export const TITLE_BRIEF = `This conversation is still titled by the first words of the user's message or feedback. When you finish your first answer, call the workbench MCP tool ${TITLE_TOOL} once with a title: ${TITLE_RULE}. Call it only once; do not rename it later, even if the work changes, and do not mention the title in your answer.`
-/** 피드백 대화에 더하는 한 줄: 앞머리는 앱이 남긴다 (12/23 피드백 「대화 헤더」) */
-export const TITLE_BRIEF_FEEDBACK = 'This is a feedback conversation: name what the feedback item asks for, not the handling of it. The app keeps the prefix 「피드백 · 」 (Feedback · ) before your title, so do not write it. When the tool answers that the title stays and shows the prefix with your title, your title was saved.'
+export const TITLE_BRIEF = `This conversation is still titled by the first words of the user's message or feedback. When you finish your first answer, call the workbench MCP tool ${TITLE_TOOL} once with a title: ${TITLE_RULE}. Call it only once; do not rename it later, even if the work changes, and do not mention the title in your answer. `
+  // 피드백 대화의 앞머리는 앱이 남긴다 (12/23 피드백 「대화 헤더」)
+  + 'If this conversation handles an app feedback item: name what the feedback item asks for, not the handling of it. The app keeps the prefix 「피드백 · 」 (Feedback · ) before your title, so do not write it. When the tool answers that the title stays and shows the prefix with your title, your title was saved.'
 
 /** 에이전트가 보낸 제목을 다듬는다: 빈칸 하나로, 감싼 따옴표 · 끝의 물음표 · 마침표를 빼고 TITLE_MAX자까지 */
 export function cleanTitle(raw: string): string {

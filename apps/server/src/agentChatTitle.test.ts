@@ -46,6 +46,7 @@ describe('대화 제목 짓기 (12/2)', () => {
     expect(TITLE_BRIEF).toContain(TITLE_TOOL)
     expect(TITLE_BRIEF).toMatch(/no question mark/)
     expect(TITLE_BRIEF).toMatch(/no project name, no date/)
+    expect(TITLE_BRIEF).toMatch(/app feedback item.*keeps the prefix/)
   })
 
   const tools = async (o: { chat?: string; naming?: boolean; central?: boolean }) => {
