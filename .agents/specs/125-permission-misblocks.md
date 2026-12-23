@@ -9,11 +9,11 @@
 - PR 1 (문구와 임시 폴더):
   - `apps/server/src/agentPolicy.ts`: 앱 고치기 대화의 읽기 카드 문구를 「이 대화의 작업 폴더 밖 읽기」(Read outside this conversation's work folder)로 바꾼다. 지금은 모든 대화가 「등록한 폴더 밖 읽기」라, 등록한 프로젝트를 읽을 때도 틀린 까닭을 말한다. 묻는 규칙은 바꾸지 않는다.
   - `packages/core/src/chat-bypass.ts`: 「workbench/ 쓰기」 판정에서 임시 폴더 안의 경로를 뺀다. 지금은 임시 폴더에 `workbench/`를 만드는 명령도 막아, 에이전트가 작업 파일의 사본을 만들어 형식 검사를 돌리지 못한다. 임시 폴더인지는 이미 있는 `inTemp`로 본다.
-- PR 2 (Lean 꾸러미, #1329가 합쳐진 뒤):
+- PR 2 (Lean 꾸러미, #1329를 기다리지 않고 따로):
   - 원인: Claude Code의 셸 격리가 작업 폴더 아래 모든 `.git/hooks`와 `.git/config` 쓰기를 막는다. 앱 설정이 아니다. 그래서 Lake가 `.lake/packages` 안에 Mathlib 저장소를 받지 못한다.
-  - 먼저 확인한다: `.lake/packages`를 앱 캐시 폴더(#1329, 저장소 밖)로 가는 링크로 두면 격리 안에서 `lake update`가 끝나는지.
-  - 되면 `apps/server/src/agentCache.ts`(#1329의 새 파일)에 프로젝트마다 꾸러미 폴더를 두고, 대화 안내와 막힘 안내가 이 방법을 알린다.
-  - 안 되면 고치지 않고, 결과와 다른 안을 적어 다시 승인받는다.
+  - `apps/server/src/agentCache.ts`(새 파일)에 저장소마다 Lean 꾸러미 폴더를 두고(앱 캐시 아래 `lean/<저장소>`, 저장소 밖), 격리의 쓰기를 그 폴더 하나에만 더 연다. 쓰는 연구 대화에만 열고 앱 고치기 · 중앙 · 읽기 전용 대화에는 열지 않는다. 대화 셸에 `RW_LEAN_DIR`을 주고, 격리 안내가 `.lake/packages`를 그 폴더로 링크하는 방법을 알린다.
+  - 폴더 안에 `.keep`를 두고 격리가 그 파일을 막는다: 폴더 자체를 옮기거나 링크로 바꿔, 다음 격리가 다른 자리를 열게 하는 것을 막는다.
+  - #1329는 main보다 155커밋 뒤처져 바로 합칠 수 없다. 그래서 그 PR의 캐시 폴더(uv · pip · Julia …)를 기다리지 않고, Lean 폴더만 이 PR이 따로 연다. 나중에 #1329를 합칠 때 둘을 맞춘다.
 
 **완료 조건.**
 
@@ -33,9 +33,9 @@
 - 할 일 120의 네 곳을 함께 고치지 않는다.
 - #1329의 코드를 고치지 않는다.
 
-**건드릴 영역.** 고위험: `apps/server/src/agentPolicy.ts`, `packages/core/src/chat-bypass.ts`. PR 2는 `apps/server/src/agentSandbox.ts`를 고치지 않는다. 고쳐야 하면 다시 승인받는다.
+**건드릴 영역.** 고위험: `apps/server/src/agentPolicy.ts`, `packages/core/src/chat-bypass.ts`, `apps/server/src/agentSandbox.ts`(PR 2). 그 밖: 새 파일 `apps/server/src/agentCache.ts`, `apps/server/src/agentRunner.ts`, `apps/server/src/testSetup.ts`.
 
-**승인.** 2026-12-23 「명세 125 승인」 (전문을 대화에서 보인 뒤). PR 1의 문구 바꾸기는 12/22에 사용자가 피드백에서 「진행」을 눌렀다.
+**승인.** 2026-12-23 「명세 125 승인」 (전문을 대화에서 보인 뒤). PR 1의 문구 바꾸기는 12/22에 사용자가 피드백에서 「진행」을 눌렀다. PR 2가 `agentSandbox.ts`(고위험)를 고치는 것은 12/23에 사용자가 피드백에서 「진행」을 눌러 승인했다(둘로 묻고 하나로 다시 물은 뒤).
 
 고침: 2026-12-23 · PR 1의 뒤이음. 임시 폴더를 `$TMPDIR`로 적은 명령은 PR 1 뒤에도 막힌다. 판정이 격리 안의 `$TMPDIR` 값을 모르기 때문이다(C4의 「모르는 변수」). 판정은 그대로 두고, `apps/server/src/agentSandbox.ts`의 막힘 안내에 「임시 폴더의 사본이면 실제 경로로 적으라」는 말을 더한다. 사용자가 12/23에 피드백에서 이 파일의 문구 고치기에 「진행」을 눌렀다.
 
@@ -51,3 +51,9 @@
 - 저장소의 `.lake`에는 링크와 2MB의 빌드 결과만 남았다. 꾸러미는 캐시 폴더에 7.6GB다.
 - `cache.mathlib.org`가 막히면 미리 지은 파일을 받지 못하고 Mathlib을 직접 짓는다. 정리 하나를 쓰는 빌드가 5분 12초 걸렸다. 안내 글에 이 주소를 적는다.
 - #1456은 「검사 설정」에서 받는 한 벌을 앱 설정 폴더에 둔다. 대화의 셸은 그 폴더를 읽지 못하므로 PR 2가 여전히 필요하다. 프로젝트마다 7.6GB가 겹치는 것을 줄일지는 PR 2에서 본다.
+
+고침: 2026-12-23 · PR 2를 만들었다. `agentCache.ts`가 저장소마다 Lean 폴더를 만들고, `agentSandbox.ts`가 그 폴더 하나에 쓰기를 열며 안의 `.keep`을 막는다. `agentRunner.ts`가 쓰는 연구 대화에만 폴더와 `RW_LEAN_DIR`을 주고, 격리 안내가 링크 방법을 알린다. #1329의 캐시 폴더(uv · pip …)와 그 환경 변수는 건드리지 않았다(그 PR이 남겨 둔다).
+
+- C6을 앱의 실제 격리 설정(`sandboxFor`가 만든 것)으로 확인했다. 맥 Claude Code 2.1.356. 새 프로젝트에서 `lake update`가 미리 지은 Mathlib 파일 9211개를 받아 끝났고(0, 1분 33초), 빌드도 끝났다(0, 6.5초). `.lake/packages`는 Lean 폴더로 가는 링크만 남고 저장소에는 꾸러미가 없다. 작업 폴더 안의 중첩 `git init`은 막혔다(128).
+- 폴더 바꿔치기 보호를 확인했다: 폴더 안 쓰기 · 중첩 git은 되고, `.keep` 지우기 · 이름 바꾸기 · 덮어쓰기(대문자까지)와 폴더 옮기기 · `rename()` · `rmdir` · 밖 쓰기는 모두 막혔다.
+- 시험은 대화가 아니라 같은 설정을 넣은 Claude Code로 했다. 앱의 대화에서 끝까지 도는 확인은 PR이 합쳐져 도는 앱에 들어간 뒤 한다.

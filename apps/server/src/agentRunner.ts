@@ -20,6 +20,7 @@ import { CHAT_EFFORTS, CLAUDE_START_MODEL, type ChatEffort, type ModelChoice } f
 import { COMPACT_DEFAULTS, compactAtOf, compactWindowFor } from '@rw/core'
 import { defaultConfigDir } from './appKey.js'
 import { readRules, sandboxForRun } from './agentSandbox.js'
+import { leanDirFor, leanEnv } from './agentCache.js'
 import { gitBoxEnv } from './gitBox.js'
 import { claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
 import { skillsPluginDir, userConnectors } from './agentExtras.js'
@@ -253,7 +254,9 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     input.signal.addEventListener('abort', () => { abortController.abort(); done() }, { once: true })
     // 새 세션 · 되돌려 가른 세션의 id 는 앱이 정해 넘긴다 (12/2): 격리가 이 대화의 기록 폴더만 읽기를 열려면 시작 전에 알아야 한다. 이어 열면 그 세션 그대로
     const session = input.sessionId && !input.resumeAt ? input.sessionId : crypto.randomUUID()
-    const sandbox = await sandboxForRun(input, defaultConfigDir(), session)
+    // 쓰는 연구 대화의 Lean 꾸러미 폴더 (12/23 명세 125, agentCache.ts)
+    const leanDir = input.appChat || input.central || input.write === 'read' ? undefined : leanDirFor(input.cwd, defaultConfigDir())
+    const sandbox = await sandboxForRun(input, defaultConfigDir(), session, leanDir)
     input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable)
     const q = query({
       prompt: prompt(),
@@ -297,7 +300,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           return d.allow ? { behavior: 'allow', updatedInput: d.input ?? toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
-        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }) },
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...(sandbox && leanDir && leanEnv(leanDir)), ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }) },
         ...executable(),
       },
     })
