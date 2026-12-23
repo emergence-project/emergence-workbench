@@ -13,7 +13,7 @@ import { groupRoomNow, installedPlugins, type ServerPlugin } from './plugins/ind
 import { registerReviewTools } from './mcpReview.js'
 import { mockupAnswerText } from './agentMockupText.js'
 import { allChats, CHAT_FIND, registerCentralReadTools, registerGhRead, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
-import { registerRequestClose, registerTalkTools } from './mcpTalk.js'
+import { registerRequestClose, registerTalkTools, registerWakeTool } from './mcpTalk.js'
 import { registerCentralTidyTools } from './mcpCentralTidy.js'
 import { AppSynced, CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply, REQUEST } from './centralHelp.js'
@@ -188,8 +188,8 @@ export function registerChatTools(server: McpServer, o: {
       return r.ok ? text(helpReply(CentralHelped.parse(r.body))) : { ...r.error, content: [...r.error.content, { type: 'text', text: HELP_FAILED }] }
     })
     // 같은 프로젝트의 지난 대화 읽기 (명세 87 PR 2). 앱 고치기 · 피드백 대화는 위에서 모든 대화를 읽는다
-    if (get && !opts.appChat) registerProjectChatTools(server, get, ro, chat)
-    if (!opts.appChat) registerTalkTools(server, post, chat, !!opts.main)
+    if (!opts.appChat) { if (get) registerProjectChatTools(server, get, ro, chat); registerTalkTools(server, post, chat, !!opts.main) }
+    registerWakeTool(server, post, chat)
   }
 
   // 터미널 읽기 (12/14 피드백 19:34 2단계 안 A): 앱 안 대화(중앙 빼고)가 그 프로젝트의 터미널 최근 출력을 묻지 않고 읽는다.
