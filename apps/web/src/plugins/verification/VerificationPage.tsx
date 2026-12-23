@@ -12,7 +12,7 @@ import { ListTable, type ListColumn } from '../../parts/ListTable'
 import { HeadPick, PageHead } from '../../parts/PageHead'
 import { Tag } from '../../parts/Tag'
 import { firstLine, StateTag } from './blockParts'
-import { changedDay, filterBlocks, findPicked, FIRST_FILTER, FIRST_SORT, sortBlocks, STATE_NAME, type BlockFilter } from './list'
+import { changedDay, filterBlocks, findPicked, FIRST_FILTER, FIRST_SORT, groupBlocks, isHidden, sortBlocks, STATE_NAME, type BlockFilter, type GroupBy } from './list'
 import { CheckButton } from './CheckSettings'
 import { showBlock, usePicked, useVerification } from './pick'
 
@@ -22,6 +22,7 @@ const COLUMNS: ListColumn<VerificationBlock>[] = [
   { id: 'tag', label: t('태그', 'Tags'), width: '200px', value: (b) => b.tags.join(', '), cell: (b) => <span className="vf-tags">{b.tags.map((x) => <Tag label key={x}>{x}</Tag>)}</span> },
   { id: 'note', label: t('노트', 'Note'), width: '150px', value: (b) => b.note },
   { id: 'state', label: t('상태', 'Status'), width: '124px', value: (b) => STATE_NAME[b.state], cell: (b) => <StateTag s={b.state} /> },
+  { id: 'uses', label: t('사용처', 'Used'), width: '76px', num: true, value: (b) => (b.uses ? String(b.uses) : ''), tip: (b) => t(`참조하거나 끼워 넣은 곳 ${b.uses}`, `Referenced or embedded in ${b.uses}`) },
   { id: 'at', label: t('바뀐 날', 'Changed'), width: '104px', value: (b) => changedDay(b.at), cell: (b) => <span className="muted">{changedDay(b.at)}</span> },
 ]
 
@@ -38,18 +39,22 @@ export function VerificationPage({ rid }: { rid: string }) {
 
 const keyOf = (b: VerificationBlock) => `${b.doc}:${b.n}`
 
-export function VerificationView({ data, head, act, onOpen, first, picked }: { data: VerificationList | undefined; /** 머리줄 오른쪽 끝의 행동 */ act?: ReactNode; /** 세부정보에 열린 블록 */ picked?: VerificationBlock; head?: React.ReactNode; onOpen(b: VerificationBlock): void; /** 처음 고른 것 (시험용) */ first?: Partial<BlockFilter> }) {
-  const [filter, setFilter] = useState<BlockFilter>({ ...FIRST_FILTER, ...first })
+export function VerificationView({ data, head, act, onOpen, first, picked }: { data: VerificationList | undefined; /** 머리줄 오른쪽 끝의 행동 */ act?: ReactNode; /** 세부정보에 열린 블록 */ picked?: VerificationBlock; head?: React.ReactNode; onOpen(b: VerificationBlock): void; /** 처음 고른 것 (시험용) */ first?: Partial<BlockFilter> & { group?: GroupBy } }) {
+  const [filter, setFilter] = useState<BlockFilter>(() => { const { group: _, ...f } = first ?? {}; return { ...FIRST_FILTER, ...f } })
+  const [group, setGroup] = useState<GroupBy>(first?.group ?? 'none'), [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
   const [sort, setSort] = useState(FIRST_SORT)
   const set = (f: Partial<BlockFilter>) => setFilter((old) => ({ ...old, ...f }))
-  const all = data?.blocks ?? []
-  const rows = sortBlocks(filterBlocks(all, filter, data?.tagNames), sort)
+  const every = data?.blocks ?? [], all = every.filter((b) => !isHidden(b)), stored = every.filter((b) => b.archived).length
+  const rows = sortBlocks(filterBlocks(every, filter, data?.tagNames), sort)
   const tags = [...new Set(all.flatMap((b) => b.tags))].sort((a, b) => a.localeCompare(b))
   const todo = filter.state === 'todo'
   const narrowed = !!filter.q.trim() || filter.kind !== 'all' || filter.tag !== 'all'
   // 고른 것이 목록에서 사라져도(태그를 뗌 · 상태가 바뀜) 고르기 상자가 빈칸이 되지 않게 남긴다
   const kinds = BLOCK_KINDS.filter((k) => k === filter.kind || all.some((b) => b.kind === k))
   const states = BLOCK_STATES.filter((s) => s === filter.state || all.some((b) => b.state === s))
+  const table = (list: VerificationBlock[], label: string) => <ListTable rows={list} cols={COLUMNS} rowKey={keyOf} picked={picked ? keyOf(picked) : null} label={label} sort={sort}
+    onSort={(col) => setSort((s) => ({ col, dir: s.col === col ? (s.dir === 1 ? -1 : 1) : col === 'at' || col === 'uses' ? -1 : 1 }))}
+    onRow={onOpen} rowTip={() => t('세부정보 보기', 'Show details')} rowUi="블록 줄" rowItem={(b) => b.title || blockKindName(b.kind)} headUi="블록 표 머리" />
   return (
     <div className="ws-doc" data-ui="기계 검증 화면">
       <section className="pane vf-page">
@@ -68,14 +73,26 @@ export function VerificationView({ data, head, act, onOpen, first, picked }: { d
             <option value="todo">{t('할 일', 'To do')}</option>
             <option value="all">{t('모두', 'All')}</option>
             {states.map((s) => <option key={s} value={s}>{STATE_NAME[s]}</option>)}
+            {(stored > 0 || filter.state === 'archived') && <option value="archived">{t(`보관함 ${stored}`, `Archive ${stored}`)}</option>}
+          </HeadPick>
+          <HeadPick label={t('묶기', 'Group')} ui="묶기 고르기" value={group} onChange={(e) => setGroup(e.target.value === 'note' || e.target.value === 'tag' ? e.target.value : 'none')}>
+            <option value="none">{t('안 함', 'None')}</option>
+            <option value="note">{t('노트', 'Note')}</option>
+            <option value="tag">{t('태그', 'Tag')}</option>
           </HeadPick>
           {act}
         </PageHead>
         <div className="scroll vf-scroll">
           {head}
-          {rows.length > 0 && <ListTable rows={rows} cols={COLUMNS} rowKey={keyOf} picked={picked ? keyOf(picked) : null} label={t('블록 목록', 'Block list')} sort={sort}
-            onSort={(col) => setSort((s) => ({ col, dir: s.col === col ? (s.dir === 1 ? -1 : 1) : col === 'at' ? -1 : 1 }))}
-            onRow={onOpen} rowTip={() => t('세부정보 보기', 'Show details')} rowUi="블록 줄" rowItem={(b) => b.title || blockKindName(b.kind)} headUi="블록 표 머리" />}
+          {rows.length > 0 && group === 'none' && table(rows, t('블록 목록', 'Block list'))}
+          {group !== 'none' && groupBlocks(rows, group).map((g) => {
+            const key = `${group}:${g.id}`, open = !folded.has(key), name = g.name || t('태그 없음', 'No tag')
+            return <details key={key} className="record-done-fold task-list-fold" data-ui="블록 묶음" data-ui-item={name} open={open}
+              onToggle={(e) => { const now = e.currentTarget.open; if (now !== open) setFolded((old) => { const next = new Set(old); if (now) next.delete(key); else next.add(key); return next }) }}>
+              <summary>{name} <span className="n">{g.rows.length}</span>{!todo && g.todo > 0 && <span className="turn"> {t(`할 일 ${g.todo}`, `To do ${g.todo}`)}</span>}</summary>
+              {open && table(g.rows, name)}
+            </details>
+          })}
           {!data && !head && <Empty className="vf-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
           {data && !rows.length && <EmptyBox className="vf-empty" data-ui="블록 없음">
             <p>{narrowed ? t('맞는 블록 없음', 'No matching blocks') : todo ? t('할 일 없음', 'Nothing to do') : !all.length ? t('블록 없음. 노트에 정리나 정의를 블록으로 적으면 여기에 모입니다.', 'No blocks. Theorems and definitions you write as blocks in notes appear here.') : t('이 상태의 블록 없음', 'No blocks with this status')}</p>

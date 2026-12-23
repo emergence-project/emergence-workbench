@@ -11,7 +11,7 @@ import { qk } from '../../queries'
 import { BlockMark } from './BlockMark'
 import { ClaimResult } from './BlockPane'
 
-const block = (state: BlockState, x: Partial<VerificationBlock> = {}): VerificationBlock => ({ doc: 'a.md', note: 'A', n: 0, kind: 'lemma', title: 'L', label: 'a1b2c', tags: [], refs: [], body: 'x', line: 1, state, at: 0, ...x })
+const block = (state: BlockState, x: Partial<VerificationBlock> = {}): VerificationBlock => ({ doc: 'a.md', note: 'A', n: 0, kind: 'lemma', title: 'L', label: 'a1b2c', tags: [], refs: [], body: 'x', line: 1, state, uses: 0, at: 0, ...x })
 const wrap = (node: ReactNode, fill: (q: QueryClient) => void) => {
   const q = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   fill(q)

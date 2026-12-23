@@ -4,7 +4,7 @@
  */
 import { blockKindName, pluginInstalled } from '@rw/core'
 import { TaskOne } from '@rw/core/contract/tasks'
-import { ApprovedQuery, ApprovedTexts, CheckApproveBody, CheckStatus, HandBlockBody, Material, MaterialQuery, MeaningBody, MeaningStart, MeaningStarted, VerificationList } from '@rw/core/contract/verification'
+import { ApprovedQuery, ArchiveBody, ApprovedTexts, CheckApproveBody, CheckStatus, HandBlockBody, Material, MaterialQuery, MeaningBody, MeaningStart, MeaningStarted, VerificationList } from '@rw/core/contract/verification'
 import { claimsByBlock, VERIFICATION_MANIFEST } from '@rw/core/plugins/verification'
 import type { FastifyRequest } from 'fastify'
 import { parseBody, replies } from '../../contract.js'
@@ -12,6 +12,8 @@ import { t } from '../../i18n.js'
 import { listTasks } from '../../tasks.js'
 import { WorkbenchError } from '../../workbench.js'
 import type { ServerPlugin } from '../index.js'
+import { labelBlock } from '../../noteBlocks.js'
+import { setArchived } from './archive.js'
 import { approvedTexts } from './approved.js'
 import { approveCheck, checkStatus, fetchLibrary, removeLibrary, revokeCheck, runCheck, stopCheck, type CheckAt } from './check.js'
 import { makeCheckFolder } from './checkSetup.js'
@@ -66,6 +68,13 @@ export const verificationPlugin: ServerPlugin = {
       const { rid } = req.params, body = parseBody(MeaningBody, req.body), chat = ctx.agentChats?.get(body.chat), wb = ctx.wbOf(rid)
       saveMeaning(wb, ctx.registry.configDir, rid, body, { agent: chat?.agent ?? 'claude-code', model: chat?.model })
       ctx.broadcast({ type: 'tasks', research: rid, id: claimsByBlock(listTasks(wb)).get(body.label)?.task ?? '' })
+      return listOf(rid)
+    })
+    app.post<{ Params: { rid: string } }>('/api/researches/:rid/verification/archive', replies(VerificationList), async (req) => {
+      if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('블록의 보관은 사용자만 합니다', 'Only the user archives a block'))
+      const { rid } = req.params, { block, on } = parseBody(ArchiveBody, req.body)
+      setArchived(ctx.wbOf(rid).repo, labelBlock({ lib: ctx.registry.libraryPath, wbOf: ctx.wbOf, recordsRoot: ctx.recordsRoot }, rid, block), on)
+      ctx.broadcast({ type: 'tasks', research: rid, id: '' })
       return listOf(rid)
     })
     app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification/approved', replies(ApprovedTexts), async (req) => {

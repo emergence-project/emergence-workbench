@@ -26,6 +26,9 @@ code:
 - **열면 할 일만 보입니다.** 할 일은 「판정 대기」 · 「다시 확인」 · 「반례 있음」입니다. 왼쪽 목차의 주황 수도 이 셋의 수입니다. 상태를 「모두」로 바꾸면 프로젝트의 블록이 빠짐없이 나옵니다.
 - **찾기와 고르기:** 제목 · 내용 · 태그로 찾고, 종류 · 태그 · 상태로 고릅니다. 태그와 이름이 같은 개념노트가 있으면 그 노트의 다른 이름으로도 찾습니다.
 - **정렬:** 표의 머리를 누르면 그 열로 정렬하고, 한 번 더 누르면 거꾸로입니다. 태그가 여럿이면 첫 태그로 정렬합니다. 처음에는 바뀐 날이 가까운 것부터입니다.
+- **묶기:** 노트나 태그로 묶고, 묶음을 접습니다. 묶음마다 블록의 수와 할 일의 수를 보입니다. 태그가 여럿인 블록은 태그마다 나오지만, 머리줄의 수에는 한 번만 셉니다.
+- **사용처:** 그 블록을 참조하거나 끼워 넣은 곳의 수입니다. 이 수로도 정렬합니다.
+- **보관함:** 더 쓰지 않는 블록은 세부정보의 「보관함에 넣기」로 목록에서 숨깁니다. 노트의 글, 코드, 기록은 그대로입니다. 상태를 「보관함」으로 바꾸면 보이고, 언제든 복원합니다. 보관한 블록에 할 일이 생기면 목록에 다시 나옵니다.
 - **줄을 누르면** 오른쪽 「기계 검증」 칸에 그 블록의 세부정보가 열립니다. 표와 고른 줄은 그대로 남습니다.
 - **오른쪽 레일의 버튼:** 프로젝트 화면에서 본체 아이콘 아래 구분선 밑에 있고, 주황 수는 프로젝트의 할 일입니다. 칸에는 보기가 둘 있습니다.
   - 목록: 연 노트의 블록을 한 줄씩, 할 일부터 보입니다. 노트를 열지 않았으면 프로젝트의 할 일입니다.
@@ -121,6 +124,9 @@ code:
 - **It opens on the to-dos only.** A to-do is "Awaiting verdict", "Check again" or "Counterexample". The orange number in the left sidebar counts the same three. Set the status to "All" to see every block in the project.
 - **Find and filter:** find by title, text or tag, and filter by kind, tag and status. When a concept note has the same name as a tag, its aliases also find the block.
 - **Sort:** click a table header to sort by that column, and click again to reverse. Blocks with several tags sort by the first one. The list starts with the most recently changed.
+- **Group:** group by note or tag, and fold a group. Each group shows its blocks and to-dos. A block with several tags appears under each of them, but the number in the header counts it once.
+- **Used** is how many places reference or embed the block. You can sort by it.
+- **Archive:** "Archive" in the details hides a block you no longer use from the lists. The note, the code and the records stay as they are. Set the status to "Archive" to see archived blocks and restore them at any time. An archived block that gets a to-do comes back to the list.
 - **Clicking a row** opens that block's details in the "Machine verification" pane on the right. The table and the chosen row stay.
 - **The right rail button** sits below the divider under the core icons on project screens. Its orange number is the project's to-dos. The pane has two views.
   - List: the blocks of the open note, one per line, to-dos first. With no note open, it is the project's to-dos.

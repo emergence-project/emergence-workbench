@@ -1,6 +1,6 @@
 // ---------- 기계 검증 확장 (서버 plugins/verification) ----------
 import type { TaskOne } from '@rw/core/contract/tasks'
-import type { ApprovedTexts, CheckStatus, HandBlockBody, MeaningStart, MeaningStarted, VerificationList } from '@rw/core/contract/verification'
+import type { ApprovedTexts, ArchiveBody, CheckStatus, HandBlockBody, MeaningStart, MeaningStarted, VerificationList } from '@rw/core/contract/verification'
 import { enc, json, req } from './http'
 
 export type { CheckStatus, VerificationBlock, VerificationList } from '@rw/core/contract/verification'
@@ -12,6 +12,8 @@ export const approvedTexts = (rid: string, task: string, claim: string) => req(`
 export const handBlock = (rid: string, body: HandBlockBody) => req(`/api/researches/${enc(rid)}/verification/hand-over`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => json<TaskOne>(r))
 /** 검증하지 않은 새 대화에 뜻 점검을 맡긴다 */
 export const startMeaning = (rid: string, body: MeaningStart) => req(`/api/researches/${enc(rid)}/verification/meaning/start`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => json<MeaningStarted>(r))
+/** 블록을 보관하거나 되돌린다 */
+export const archiveBlock = (rid: string, body: ArchiveBody) => req(`/api/researches/${enc(rid)}/verification/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => json<VerificationList>(r))
 /** 검사 명령의 허락과 지금 상태 */
 const checkUrl = (rid: string) => `/api/researches/${enc(rid)}/verification/check`
 export const checkStatus = (rid: string) => req(checkUrl(rid)).then((r) => json<CheckStatus>(r))

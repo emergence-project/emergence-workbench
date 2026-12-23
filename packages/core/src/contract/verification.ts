@@ -26,6 +26,10 @@ export const VerificationBlock = DocBlock.extend({
   state: z.enum(BLOCK_STATES),
   /** 이 블록이 쓰는 다른 블록 (노트의 Uses 줄에 적힌 그대로) */
   refs: z.array(z.string()),
+  /** 이 블록을 참조하거나 끼워 넣은 곳의 수 */
+  uses: z.number().int(),
+  /** 사용자가 보관했다: 할 일이 없으면 목록에서 숨긴다 */
+  archived: z.literal(true).optional(),
   /** 블록의 글이나 상태가 마지막으로 바뀐 때 (ms) */
   at: z.number(),
   /** 이 상태를 읽은 작업의 주장. 맡긴 적이 없으면 없다 */
@@ -49,6 +53,8 @@ export const VerificationList = z.object({
 }).strict()
 /** POST /researches/:rid/verification/hand-over: 화면이 본 블록 하나를 새 작업의 주장으로 만들어 새 대화에 맡긴다. note = 사용자가 덧붙인 말. 돌려주는 것은 만든 작업(TaskOne) */
 export const HandBlockBody = z.object({ block: DocBlockLabelBody, note: z.string().max(4000).optional(), start: TaskStart, /** false = 시작 자료와 막힌 길을 주지 않는다 (견주는 시험, C15) */ material: z.boolean().optional() }).strict()
+/** POST …/verification/archive: 블록을 보관하거나 되돌린다. 이름표가 없으면 붙인다 */
+export const ArchiveBody = z.object({ block: DocBlockLabelBody, on: z.boolean() }).strict()
 /** GET …/verification/material?label= : 그 블록의 시작 자료 */
 export const MaterialQuery = z.object({ label: z.string().regex(/^[a-z0-9]{5}$/) }).strict()
 export const Material = z.object({ text: z.string() }).strict()
@@ -97,6 +103,7 @@ export type LeanReport = z.infer<typeof LeanReport>
 export type CheckStatus = z.infer<typeof CheckStatus>
 export type ApprovedTexts = z.infer<typeof ApprovedTexts>
 export type HandBlockBody = z.input<typeof HandBlockBody>
+export type ArchiveBody = z.input<typeof ArchiveBody>
 export type VerificationBlock = z.infer<typeof VerificationBlock>
 export type VerificationList = z.infer<typeof VerificationList>
 export type MeaningStart = z.input<typeof MeaningStart>

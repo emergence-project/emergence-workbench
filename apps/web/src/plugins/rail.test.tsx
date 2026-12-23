@@ -12,7 +12,7 @@ const html = (installed: boolean, rid: string | null = 'r') => {
   const client = new QueryClient()
   const view: PluginsView = { later: false, groupRoom: false, plugins: WEB_PLUGINS.map(({ manifest: m }) => ({ id: m.id, name: m.name, summary: m.summary, stage: m.stage, installed: installed && m.id === 'verification', requires: [], requiredBy: [], keeps: [], version: m.version, reads: [], writes: [], places: [], settings: [], tools: [] })) }
   client.setQueryData(qk.plugins, view)
-  const list: VerificationList = { tagNames: {}, blocks: (['judge', 'approved', 'recheck'] as const).map((state, n) => ({ doc: 'a.md', note: 'A', n, kind: 'lemma', title: `L${n}`, tags: [], refs: [], body: '', line: 1, state, at: 1 })) }
+  const list: VerificationList = { tagNames: {}, blocks: (['judge', 'approved', 'recheck'] as const).map((state, n) => ({ doc: 'a.md', note: 'A', n, kind: 'lemma', title: `L${n}`, tags: [], refs: [], body: '', line: 1, state, uses: 0, at: 1 })) }
   client.setQueryData(qk.verification('r'), list)
   return renderToStaticMarkup(<QueryClientProvider client={client}><RightRail rid={rid} fallback={['agent', 'info', 'records']} open={false} onPick={() => {}} /></QueryClientProvider>)
 }
