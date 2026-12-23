@@ -6,7 +6,6 @@
 // - 원고와 잠긴 개념노트는 고치지 않는다.
 import type { BundleBody, DecideBody, EditAttempt, EditBundle, EditReviewRow, EditTarget } from '@rw/core/contract/agentEdits'
 import { addTurn, bundlesOf, followUser,type EditSource, type EditTurn } from './agentEditBundles.js'
-import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { infoOf, noteFile, readConceptMd, writeConceptWithInfo } from './conceptNotes.js'
@@ -26,79 +25,12 @@ import { infoSection, splitBlocks, type Hunk, withSections, withContext, diffBlo
 // 응답 모양은 API 계약(@rw/core/contract/agentEdits)에 있다
 export type { EditTarget, EditAttempt } from '@rw/core/contract/agentEdits'
 
-/** 검토를 기다리는 노트 하나: 기준판(사용자가 마지막으로 본 글)과 그 뒤의 에이전트 고침 */
-export interface PendingEdit {
-  key: string
-  target: EditTarget
-  title: string
-  /** 기준판: 개념노트는 정보 조각(머리말 네 칸, 12/23)과 본문, 노트는 파일 전체. 12/23 전의 개념노트 기록은 본문만이고 읽을 때 정보 조각을 채운다 (syncPending) */
-  base: string
-  /** 에이전트가 마지막으로 쓴(또는 검토로 쓴) 뒤의 글. 지금 글이 이와 다르면 그 차이는 사용자가 고친 것이다 */
-  after?: string
-  /** 에이전트가 고친 문단을 사용자가 다시 고친 조각(trim한 글). 이 조각이 든 곳은 되돌리지 않는다 */
-  yours?: string[]
-  /**
-   * 에이전트가 고친 정보의 칸을 사용자가 다시 고친 것 (칸 이름). 이 칸이 남아 있으면 「정보」를 되돌리지 않고, 에이전트가 그 칸의 값을 바꾸면 제안이 된다.
-   * 정보 조각의 글이 아니라 칸으로 적는다: 글로 적으면 다른 칸이 바뀔 때 글이 달라져 보호가 풀린다 (12/23의 첫 기록은 yours에 조각 글 전체)
-   */
-  yoursInfo?: InfoField[]
-  /** 첫 고침 · 마지막 고침 시각 (ISO) */
-  since: string
-  updated: string
-  /** 처음 고친 에이전트 (예전 기록) */
-  agent?: string
-  /** 고친 에이전트들, 처음 고친 순서 */
-  agents?: string[]
-  /** 에이전트가 고칠 때 남긴 한 줄들 (최근 것이 뒤) */
-  notes: string[]
-  /** 바꾼 글마다 남긴 이유 (10/14): text = 바꾼 글(trim). 그 글이 든 바뀐 곳 아래에 보인다. 최근 것이 뒤 */
-  reasons?: { text: string; reason: string; by?: string; at: string }[]
-  /** 차례마다 바꾼 문단 (12/23, agentEditBundles.ts). 예전 기록에는 없다 */
-  turns?: EditTurn[]
-  /** 첫 고침부터 turns에 적은 기록 */
-  tracked?: boolean
-}
-
-/** suggestions: 내 문단에 대한 에이전트 고침 (11/16 시안 2절 ②, agentSuggest.ts) */
-interface StoreData { pending: PendingEdit[]; attempts: EditAttempt[]; suggestions?: Suggestion[] }
+// 기록의 꼴과 파일은 agentEditsStore.ts에 있다
+import { AgentEditStore, type PendingEdit, type StoreData } from './agentEditsStore.js'
+export { AgentEditStore, type PendingEdit } from './agentEditsStore.js'
 
 /** 노트는 주제 폴더 사이를 옮겨도 같은 key (notes/<노트>/의 경로) */
 export const targetKey = (t: EditTarget): string => (t.kind === 'concept' ? `concept:${t.id}` : `note:${t.rid}:${canonicalNoteFile(t.file)}`)
-
-/** 설정 폴더의 agent-edits.json 하나 (라이브러리 경로마다 따로 두지 않는다: 개념노트 key는 id만) */
-export class AgentEditStore {
-  constructor(private readonly file: string) {}
-  static fileFor(configDir: string, lib: string | undefined): string {
-    // 라이브러리를 바꾸면 개념노트 기준판이 섞이지 않게 라이브러리 경로마다 파일 하나
-    const h = crypto.createHash('sha1').update(path.resolve(lib ?? '-')).digest('hex').slice(0, 12)
-    return path.join(configDir, 'agent-edits', `edits-${h}.json`)
-  }
-  read(readOnly = false): StoreData {
-    let raw: string
-    try { raw = fs.readFileSync(this.file, 'utf8') } catch { return { pending: [], attempts: [] } }
-    try {
-      const v = JSON.parse(raw) as Partial<StoreData>
-      return { pending: Array.isArray(v.pending) ? v.pending : [], attempts: Array.isArray(v.attempts) ? v.attempts : [], ...(Array.isArray(v.suggestions) && { suggestions: v.suggestions }) }
-    } catch {
-      // 깨진 기록을 빈 것으로 덮어쓰면 검토 기준판을 모두 잃는다(되돌리기 불가). 옆에 보관하고 새로 시작한다
-      if (readOnly) return { pending: [], attempts: [] }
-      const kept = `${this.file}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`
-      try { fs.renameSync(this.file, kept); console.warn(`[agent-edits] 깨진 기록을 보관함: ${kept}`) } catch { /* 이미 옮겨짐 */ }
-      return { pending: [], attempts: [] }
-    }
-  }
-  private write(d: StoreData): void {
-    fs.mkdirSync(path.dirname(this.file), { recursive: true })
-    writeAtomic(this.file, `${JSON.stringify(d, null, 1)}\n`)
-  }
-  update(fn: (d: StoreData) => void): StoreData {
-    const d = this.read()
-    fn(d)
-    this.write(d)
-    return d
-  }
-  pending(key: string): PendingEdit | undefined { return this.read().pending.find((p) => p.key === key) }
-}
 
 export interface TargetState {
   title: string
