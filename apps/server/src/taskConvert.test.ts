@@ -12,10 +12,11 @@ import type { Task } from '@rw/core/contract/tasks'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner } from './agentChats.js'
 import { buildApp } from './app.js'
-import { convertedTaskText, fitText } from './taskConvert.js'
+import { convertedTaskText, fitText, withoutHint } from './taskConvert.js'
 import { readSections } from './taskFormat2.js'
-import { parseTask } from './tasks.js'
+import { BODY_HINT, parseTask, readTask, saveTask } from './tasks.js'
 import { fixture } from './testkit.js'
+import { Workbench } from './workbench.js'
 
 type Make = (appChat?: string, central?: boolean, chat?: string) => McpServer
 const got: { make?: Make } = {}
@@ -120,6 +121,24 @@ describe('글 옮기기 (C1 · C2)', () => {
     expect(s?.process).toContain('옮기기 전 기록')
     expect(s?.opinion).toBe('')
   })
+
+  // The one exception to C1: text the app itself put in the body when it made the old task (the original stays in archive/)
+  it('앱이 넣은 옛 형식 안내 주석과 글이 없는 두 제목은 3절에 넣지 않는다. 글이 있는 제목과 다른 주석은 그대로 둔다', () => {
+    const process = (body: string) => parseTask('2026-10-05-x', 'x.md', convertText(old({ title: '짧은 일', state: 'working', task: '한다' }, body))).v2?.sections?.process ?? ''
+    for (const body of [BODY_HINT, BODY_HINT.split('\n').join('\r\n')]) {
+      const made = process(body)
+      for (const x of ['결과는 머리말', '요약과 결론', '근거']) expect(made).not.toContain(x)
+      expect(made).toMatch(/^### 옮기기 전 기록/)
+    }
+    const filled = process(BODY_HINT.replace('## 요약과 결론\n', '## 요약과 결론\n\n기울기는 0.23이다.\n'))
+    expect(filled).toMatch(/^### 요약과 결론\n\n기울기는 0.23이다\.\n\n### 옮기기 전 기록/)
+    expect(process(`${BODY_HINT}\n### 표\n\n끝 줄`)).toMatch(/^### 근거\n\n#### 표\n\n끝 줄/)
+    expect(process(`${BODY_HINT}\n\`\`\`\n## 근거\n\`\`\``)).toMatch(/^### 근거\n\n```\n## 근거\n```/)
+    // not the app's text, or not where the app puts it: nothing is left out
+    expect(withoutHint(BODY)).toBe(BODY)
+    expect(process(`<!-- 내 메모 -->\n\n${BODY_HINT}`)).toContain('결과는 머리말')
+    expect(process('## 요약과 결론\n\n## 근거')).toMatch(/^### 요약과 결론\n\n### 근거/)
+  })
 })
 
 describe('옮기는 길 (C1 · C3 · C4)', () => {
@@ -158,7 +177,39 @@ describe('옮기는 길 (C1 · C3 · C4)', () => {
     for (const x of [a, b]) expect((await ok(convert(x, chat))).task.v2.chat).toBeUndefined()
     expect(prompt).not.toContain('Go on with the work')
     await free()
-    expect((await open('2026-10-05-bare-working')).prompt).toContain('Go on with the work')
+    // The moving step sends no sections; a multi-task conversation does not go on with the work, so it gets no report rule
+    expect(prompt).toContain('During the conversion, do not send summary, process, issues or plan')
+    expect(prompt).not.toContain('옮기기 전 기록')
+    await free()
+    const goOn = (await open('2026-10-05-bare-working')).prompt
+    expect(goOn).toContain('Go on with the work')
+    // report_task replaces a whole section: the conversation that goes on must keep the moved text and the record block of section 3
+    for (const x of ['replaces the whole body of each section you send', 'send all of section 3 as it is', '"### 옮기기 전 기록" unchanged', 'add your new text below that block']) expect(goOn).toContain(x)
+  })
+
+  it('형식 2의 칸(chat · claims · closed · plan-by)이 든 옛 작업도 옮기고, 그 칸은 3절의 기록에 남는다', async () => {
+    const id = '2026-10-05-clash', before = fs.readFileSync(file(id)), { chat } = await open(id)
+    const done = await ok(convert(id, chat))
+    expect(done.task).toMatchObject({ format: 2, v2: { chat, claims: [], planBy: 'user' } })
+    expect(done.task.v2.closed).toBeUndefined()
+    const process = (await task(id)).v2?.sections?.process ?? ''
+    expect(process).toContain('#### 그 밖의 칸')
+    for (const x of ['지어낸 주장', 'c-old', 'plan-by: none', 'end-confirmed-at: 2026-10-09']) expect(process, x).toContain(x)
+    expect(fs.readFileSync(kept(id)).equals(before)).toBe(true)
+  })
+
+  it('쓰기 검사가 거절하면 보관 사본을 남기지 않는다: 원문 보관은 새 글의 검사가 모두 끝난 뒤다', () => {
+    const id = '2026-10-05-full-result', wb = new Workbench(path.join(repo, 'workbench')), before = read(file(id))
+    const drop = (content: string) => content.replace(/^updated:.*\n/m, ''), keep = vi.fn()
+    // an unknown field that the new text does not keep: refused before beforeWrite runs
+    expect(() => saveTask(wb, readTask(wb, id), drop, { beforeWrite: keep })).toThrow(/updated/)
+    expect(keep).not.toHaveBeenCalled()
+    expect(read(file(id))).toBe(before)
+    // only the fields named in moved may go, and beforeWrite sees the original while the file is still unchanged
+    expect(() => saveTask(wb, readTask(wb, id), (c) => drop(c).replace(/^scope:.*\n(?: .*\n)*/m, ''), { moved: ['updated'], beforeWrite: keep })).toThrow(/scope/)
+    saveTask(wb, readTask(wb, id), drop, { moved: ['updated'], beforeWrite: (content) => { keep(content, read(file(id))) } })
+    expect(keep.mock.calls).toEqual([[before, before]])
+    expect(read(file(id))).toBe(drop(before))
   })
 
   it('사용자만 연다. 다른 대화와 고르지 않은 작업은 거절하고, 옮기는 중이면 또 열지 않는다', async () => {
