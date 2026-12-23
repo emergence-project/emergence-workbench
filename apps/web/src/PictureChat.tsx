@@ -81,7 +81,8 @@ export function PictureTalk({ pictures, start, onClose, tools, fold, to, onColle
 }
 
 /** 에이전트 대화를 옆에 둔 그림 + 대화: 대화 그대로(앞 글 전체 · 입력란), 입력란에 지금 그림과 모은 댓글이 붙는다 */
-export function PictureChat({ pictures, start, chat, onClose, tools }: { pictures: GalleryPicture[]; start: number; chat: string; onClose(): void; tools?(p: GalleryPicture): ReactNode }) {
+/** fold: 대화 칸을 접을 수 있게 (피드백의 그림 창, FeedbackViewer.tsx). 접은 띠에는 주고받은 글 수 */
+export function PictureChat({ pictures, start, chat, onClose, tools, fold }: { pictures: GalleryPicture[]; start: number; chat: string; onClose(): void; tools?(p: GalleryPicture): ReactNode; fold?: boolean }) {
   const [fill, setFill] = useState<Fill>()
   const View = useContext(ChatViewContext)
   const client = useQueryClient()
@@ -95,7 +96,7 @@ export function PictureChat({ pictures, start, chat, onClose, tools }: { picture
     send: async (m) => { askNotify(); client.setQueryData(qk.agentChat(chat), await agentChatsApi.send(chat, m)) },
   }
   return (
-    <PictureTalk pictures={pictures} start={start} onClose={close} tools={tools} to={takes ? () => to : undefined}
+    <PictureTalk pictures={pictures} start={start} onClose={close} tools={tools} fold={fold ? { count: data?.items.filter((x) => x.kind === 'user' || x.kind === 'text').length ?? 0 } : undefined} to={takes ? () => to : undefined}
       onCollect={(c, a) => setFill({ text: `${circled(c.n)} ${c.note}`, attach: [a], n: Date.now() })}
       side={(p, kit, at) => (
         <div className="pc-chat" data-ui="그림 대화">

@@ -70,6 +70,9 @@ source: app-guide/skills/rw-feedback/SKILL.md
   - If the user edited the comment after your reply, read it again and reply.
   - A comment saying "I don't see it · it's the same · it doesn't work" is not a question; it means the fix did not land. Reproduce and fix as for a revise request, and attach a picture to the reply.
   - If a comment brings a new idea (another feature or screen), do not just reply; ask with `ask` whether to handle it separately ("Take this as a new suggestion?").
+  - **Text without a kind (12/23).** With auto handling on, the user talks right in the handling conversation without picking a kind. A comment whose reason line says "종류를 고르지 않은 말" (text without a kind) is the same. Do not only reply; read what the user means.
+    - When what is to be built changes in the talk, write a new version of the report (section 9).
+    - Read only clear words such as "go ahead" or "with option A" as approval and write them as `verdict` (section 4). When unclear, do not build; ask back.
 - **6. Fields in the handling record.**
   - For each item write `state`, `theme` (the group the agent put it in), `clean` (the original text with its grammar corrected), `understood` (the request as read), `cause`, `note` (the handling), `commit`, `handled_at`, `by`. When the user must answer, write `ask` (one sentence). When the app has versions, write `version`; for handling closed together with the user, write `confirmed` (section 8).
   - Write `handled_at`, `revised.at` and `replies.at` in the time zone of the computer running the app, without a zone mark. Writing another zone puts the turns out of order.

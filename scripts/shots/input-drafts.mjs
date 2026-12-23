@@ -517,6 +517,62 @@ try {
     assert.equal(sent[1].body.verdict, sent[0].body.verdict, 'A comment on a mockup must go as a discussion')
     assert.match(sent[1].body.note, /왼쪽을 비워\n\n- .+ ①: point at x 25%, y 50%/, 'The sent comment did not carry its place')
   })
+  // 자동 처리를 켜면 의견 대신 맡은 대화 (12/23 피드백): 종류 고르기가 없고, 의견 보내기는 쓸 수 없고, 이대로 진행은 남는다. 크게 본 창도 같은 대화.
+  // 예제에서 정말 켜면 다른 항목까지 저절로 맡기므로 설정의 답만 켠 것으로 바꾸고, 앱 고치기 대화 하나를 그 항목의 대화로 보인다
+  await caseOf('feedback-auto-talks-in-conversation', async (page) => {
+    const sent = await catchWrites(page)
+    const id = (await (await api.post('/api/agent-chats', { data: { rid: '_app', text: '카드 지우기 시안을 만들어 줘', mode: 'edit' } })).json()).chat.id
+    await eventually(async () => (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.state === 'idle', 'The sandbox app conversation did not finish')
+    let linked = false
+    const patch = (url, change) => page.route(url, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const res = await route.fetch()
+      const body = await res.json()
+      return route.fulfill({ response: res, json: change(body) })
+    })
+    await patch(/\/api\/settings\/agents$/, (b) => ({ ...b, feedback: 'instant' }))
+    await patch(/\/api\/agent-chats(\?|$)/, (b) => ({ ...b, chats: b.chats.map((c) => (linked && c.id === id ? { ...c, feedback: '2026-10-04 14:30 홈 › 프로젝트 카드' } : c)) }))
+    const open = async () => {
+      await page.goto('about:blank')
+      await page.goto(new URL('#/feedback', base).href)
+      await page.locator('[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]').first().click()
+      await page.locator('[data-ui="이대로 진행"]').waitFor()
+    }
+    // 맡은 대화가 아직 없으면: 종류 없는 입력란의 첫 글이 코멘트로 가고, 저장하는 순간 서버가 대화를 연다
+    await open()
+    await eventually(() => page.locator('[data-ui="의견 남기기"]').isDisabled(), 'Send a reply stayed enabled with auto handling on')
+    assert.equal(await page.locator('[data-ui="의견 종류"]').count(), 0, 'The kind picker showed with auto handling on')
+    await page.locator('[data-ui="코멘트 입력란"] textarea').fill('폴더는 남겨 줘')
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter')
+    await eventually(() => sent.length === 1, 'The first message was not sent')
+    assert.deepEqual([sent[0].path, sent[0].body.note], ['/api/feedback/comment', '폴더는 남겨 줘'])
+    // 맡은 대화가 있으면: 보고서 아래에 그 대화 그대로
+    linked = true
+    await open()
+    const talk = page.locator('.fbp-own')
+    await talk.locator('textarea').waitFor()
+    assert.equal(await page.locator('[data-ui="코멘트 입력란"]').count(), 0, 'The reply box showed beside the conversation')
+    await page.locator('.fbp-foot').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await page.screenshot({ path: `${out}/feedback-auto-talk.png` })
+    // 크게 본 시안: 같은 대화가 옆에, 이대로 진행은 그림 쪽 위 줄에. 누르면 보던 시안의 이름이 적힌다
+    await page.locator('[data-ui="피드백 시안"] .ac-mockup-pic').first().click()
+    const box = page.locator('[data-ui="그림 크게 보기"]')
+    await box.locator('[data-ui="그림 대화"] textarea').waitFor()
+    assert.equal(await box.locator('[data-ui="시안으로 진행"]').count(), 0)
+    await page.screenshot({ path: `${out}/feedback-auto-viewer.png` })
+    const go = await box.locator('[data-ui="이대로 진행"]').boundingBox(), side = await box.locator('.gallery-head-side').boundingBox()
+    assert(go.x + go.width <= side.x, 'Go ahead was not on the picture side')
+    await box.locator('[data-ui="이대로 진행"]').click()
+    await eventually(() => sent.length === 2, 'Go ahead was not sent')
+    assert.deepEqual([sent[1].path, sent[1].body.verdict], ['/api/feedback/review', '진행'])
+    assert.match(sent[1].body.note, /^시안 card-\S+ 진행$/)
+    // 접으면 오른쪽 끝에 띠만 남고, 다시 펼친다
+    await box.locator('[data-ui="크게 보기 대화 접기"]').click()
+    assert.equal(await box.locator('[data-ui="그림 대화"]').count(), 0, 'Folding left the conversation open')
+    await page.screenshot({ path: `${out}/feedback-auto-folded.png` })
+    await box.locator('[data-ui="접은 대화"]').click()
+    await box.locator('[data-ui="그림 대화"] textarea').waitFor()
+  })
   // 피드백 카드 (12/1 「올리기 전에 그 대화에서 카드로 묻기」): 「수정하기」로 고치던 글은 다른 화면에 다녀와도 남고, 남아 있는 동안 저절로 하는 새로 고침을 미루며,
   // 「올리기」는 고친 유형 · 위치 · 본문 그대로 보낸다. 카드를 여는 것만으로는 피드백에 아무것도 생기지 않는다
   await caseOf('feedback-card-edit-draft-survives-leaving', async (page) => {

@@ -220,6 +220,8 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-talk-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--text-3); }
 .fbp-talk-head > b { font-weight: var(--fw-strong); }
 .fbp-talk-head .sp { flex: 1; }
+/* 자동 처리를 켠 항목의 대화 (12/23): 여느 에이전트 대화 그대로. 표 안이라 높이만 묶고 줄들이 스스로 스크롤한다 */
+.fbp-own { display: flex; flex-direction: column; max-height: 70vh; min-height: 0; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); }
 .fbt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .fbt-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-bottom: var(--sp-2); }
 .fbt-item.me { align-items: flex-end; }

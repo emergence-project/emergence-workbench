@@ -28,6 +28,7 @@ code:
 - 앱 저장소가 있는 맥에서는 에이전트 차례인 항목을 에이전트에게 맡깁니다. 맡기면 그 피드백을 맡은 앱 고치기 대화가 열려, 따로 둔 작업 폴더에서 고치고 시험한 뒤 PR을 엽니다.
   - 대화의 첫 지시에는 피드백 글 · 짚은 부위 · 남길 때 그림이 붙어 갑니다. 처리 기록은 그 대화가 앱을 거쳐 적고, 고친 화면이면 CI가 찍은 그림을 남길 때 그림과 함께 전후로 붙입니다.
   - 맡긴 뒤에는 그 대화의 글이 항목의 대화에 주고받은 글과 함께 시각순으로 보입니다(12/2).
+  - 자동 처리를 켰으면 항목의 화면이 그 대화를 그대로 보이고, 사용자는 종류를 고르지 않고 거기에 말합니다. 아직 대화가 없으면 첫 글이 대화를 엽니다(12/23).
 - 피드백 하나에 대화 하나입니다(12/2). 자동 처리 · 중앙 대화 · 직접 맡기기 모두 항목마다 대화를 하나 열고, 처리 기록이 그 항목의 보고서, 대화가 작업 기록입니다. 같은 항목에 코멘트 · 반려 · 진행이 오면 새 대화를 열지 않고 그 항목의 대화가 이어 받습니다.
   - 대화가 일하지 않고 사용자를 기다리면(허락 · 계획 카드, 또는 차례를 마치고 답을 기다림) 「쉼」이고, 쉬는 대화는 동시에 도는 대화 수에 세지 않습니다. 대화 목록에서 차례를 마친 피드백 대화는 「종료」 대신 「쉼」입니다.
   - 11/19–12/2에는 같은 화면의 수정끼리, 질문 · 제안끼리 한 대화에 묶었습니다. 그때 연 묶음 대화는 그대로 읽히고, 각 항목에는 그 대화에서 그 항목 몫만 보입니다(처리 기록이 대화를 마디로 끊음).
@@ -83,6 +84,7 @@ code:
 - On a Mac with the app repository, an item on the agent's turn is handed to an agent. Handing it off opens an app-fix conversation for that feedback, which fixes and tests it in a separate work folder and opens a pull request.
   - The conversation's first message carries the feedback text, the part the user pointed at and the picture left with it. That conversation writes the handling record through the app, and for a screen fix it attaches the picture CI took next to the one left with the feedback, as before and after.
   - Once handed off, what that conversation writes shows in the item's conversation, in time order with the replies (12/2).
+  - With auto handling on, the item's screen shows that conversation as it is, and the user talks there without picking a kind. When there is no conversation yet, the first message opens one (12/23).
 - One conversation per feedback item (12/2). Auto handling, the central conversation and a direct hand-off all open one conversation per item; the handling record is that item's report and the conversation is the work log. When a comment, a revise or a go-ahead comes in on the same item, its conversation picks it up instead of a new one.
   - A conversation that is not working and waits for the user (an approval or plan card, or its turn is over and it waits for their answer) is "resting", and resting conversations do not count toward the conversations running at once. In the conversation list, a feedback conversation whose turn is over shows "Idle" instead of "Done".
   - From 11/19 to 12/2, fixes on the same screen, and questions and suggestions, were bundled into one conversation. Those bundled conversations still read as before, and each item shows only its own part of that conversation (the handling records cut the conversation into parts).

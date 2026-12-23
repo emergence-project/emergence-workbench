@@ -3,9 +3,10 @@ import { CENTRAL_ASK_EN, centralUnconfirmed, confirmedInChat, isCentralAsk } fro
 import { useRef, useState } from 'react'
 import { api, type FeedbackItem, type FeedbackPickableKind } from './api'
 import { askConfirm } from './askText'
-import { AgentLine } from './FeedbackAgentLine'
-import { ClaimLine, Compose, answerable } from './FeedbackAnswer'
-import { TalkChatHead, useFeedbackTalkChat } from './FeedbackChat'
+import { isLive } from './AgentChats'
+import { AgentLine, useFeedbackAuto } from './FeedbackAgentLine'
+import { ClaimLine, Compose, JudgeButton } from './FeedbackAnswer'
+import { OwnTalk, TalkChatHead, useFeedbackTalkChat } from './FeedbackChat'
 import { FeedbackTalk, FIELD_NAME, InApp, whenOf } from './FeedbackConversation'
 import { BeforeAfter, HandlingPictures } from './FeedbackViewer'
 import { feedbackWhen } from './feedbackFormat'
@@ -71,27 +72,25 @@ const footHint = (row: RowState): string => ({
   끝남: t('끝난 피드백입니다. 다시 열려면 의견을 보냅니다.', 'This is done. Send a reply to reopen it.'),
 }[row.state])
 
-/** 행동 줄: 왼쪽 안내, 오른쪽 의견 보내기(아래 입력란으로) + 주 버튼 */
-function Foot({ e, row, onReply, stale }: { e: FeedbackItem; row: RowState; onReply(): void; stale?: boolean }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const primary = primaryOf(row)
-  // 승인은 결과를 알린 답에만 (확인 전인 중앙 대화의 글 · 대화에서 함께 끝낸 처리는 빼고, 12/1)
-  const go = primary === '진행' || (primary === '승인' && answerable(e) && !centralUnconfirmed(e) && !confirmedInChat(e))
-  const send = () => {
-    if (!primary) return
-    setBusy(true)
-    api.reviewFeedback(e.key, primary).then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
-  }
+/** 자동 처리를 켰을 때의 안내: 고칠 점은 아래 대화에서 말하고 보고서가 그에 맞춰 새 판이 된다 (12/23) */
+const talkHint = (row: RowState): string => ({
+  '진행 승인': t('고칠 점은 아래 대화에 말하면 보고서가 새로 고쳐집니다.', 'Say what to change in the conversation below and the report is updated.'),
+  '반영 확인': t('맞으면 닫고, 아니면 아래 대화에 말합니다.', 'Close it if it is right, or say so in the conversation below.'),
+  '답 확인': t('맞으면 닫고, 아니면 아래 대화에 말합니다.', 'Close it if it is right, or say so in the conversation below.'),
+  '답 필요': t('아래 대화에서 답하거나, 이대로 진행합니다.', 'Answer in the conversation below, or go ahead as is.'),
+  '만드는 중': footHint(row),
+  '에이전트 차례': footHint(row),
+  끝남: t('끝난 피드백입니다. 다시 열려면 아래 대화에 말합니다.', 'This is done. Say so in the conversation below to reopen it.'),
+}[row.state])
+
+/** 행동 줄: 왼쪽 안내, 오른쪽 의견 보내기(아래 입력란으로) + 주 버튼. 자동 처리를 켰으면(talks) 말은 아래 대화에서 하므로 의견 보내기를 쓸 수 없다 */
+function Foot({ e, row, onReply, stale, talks }: { e: FeedbackItem; row: RowState; onReply(): void; stale?: boolean; talks: boolean }) {
   return (
     <div className="fbp-foot">
-      <span className="muted fbp-foot-hint">{footHint(row)}</span>
-      {error && <span className="error-text">{error}</span>}
+      <span className="muted fbp-foot-hint">{talks ? talkHint(row) : footHint(row)}</span>
       <span className="sp" />
-      <Button type="button" data-ui="의견 남기기" onClick={onReply}>{t('의견 보내기', 'Send a reply')}</Button>
-      {/* 보던 판보다 새 판이 있으면 그 판을 보기 전에는 승인하지 않는다 (위 새 판 알림의 보기) */}
-      {go && primary === '진행' && <Button type="button" primary data-ui="이대로 진행" disabled={busy || stale} title={stale ? t('새 판을 먼저 보세요', 'See the new version first') : t('이 보고서대로 만들게 합니다', 'Have it built as this report says')} onClick={send}>{t('이대로 진행', 'Go ahead')}</Button>}
-      {go && primary === '승인' && <Button type="button" primary data-ui="처리 승인" disabled={busy || stale} title={stale ? t('새 판을 먼저 보세요', 'See the new version first') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')} onClick={send}>{t('확인 · 닫기', 'Confirm · close')}</Button>}
+      <Button type="button" data-ui="의견 남기기" disabled={talks} title={talks ? t('자동 처리를 켜서 아래 대화에 바로 말합니다', 'Auto handling is on: talk in the conversation below') : undefined} onClick={onReply}>{t('의견 보내기', 'Send a reply')}</Button>
+      <JudgeButton e={e} verdict={primaryOf(row, talks)} stale={stale} />
     </div>
   )
 }
@@ -128,6 +127,8 @@ const RESULT_STATES: readonly RowState['state'][] = ['반영 확인', '답 확�
 export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowState; onFold(): void }) {
   const box = useRef<HTMLElement>(null)
   const talk = useFeedbackTalkChat(e)
+  // 자동 처리를 켰으면 의견 대신 맡은 대화 (12/23)
+  const auto = useFeedbackAuto(e)
   // 보던 판: 펼친 뒤 처리 시각이 바뀌면 새 판. 보기를 누르기 전에는 보던 판의 처리 기록을 그대로 보인다
   const [seen, setSeen] = useState(e.status?.handled_at)
   const snap = useRef(e.status)
@@ -206,7 +207,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
           {st && <WorkInfo st={st} locked={editing} />}
         </dl>
         {isLegacy(st) && !RESULT_STATES.includes(row.state) && <LegacyNote />}
-        {st && <div className="fbp-figs"><HandlingPictures e={vis} /></div>}
+        {st && <div className="fbp-figs"><HandlingPictures e={vis} judge={{ row, stale, n, onNew: () => setSeen(cur) }} /></div>}
         {e.merged && (
           <details className="fbp-merged" data-ui="합친 코멘트">
             <summary>{t(`같은 지적 ${e.merged.length}건을 이 항목으로 합침`, `Merged ${plural(e.merged.length, 'duplicate')} into this item`)} · {e.merged.map((m) => `${m.date.slice(5)} ${m.time}`).join(', ')}</summary>
@@ -229,18 +230,23 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
               <Button type="button" primary className="tip-end" data-ui="보고서 저장" disabled={saving} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</Button>
             </div>
           )
-          : <Foot e={e} row={row} onReply={reply} stale={stale} />}
+          : <Foot e={e} row={row} onReply={reply} stale={stale} talks={auto.on} />}
         <div className="fbp-rep-foot">
           <Earlier e={vis} />
           <ChatNow chat={talk.chat} live={talk.live} />
         </div>
       </section>
       <div className="fbp-talk-head" data-ui={talk.chat ? '에이전트 진행' : '대화 머리'}>
-        <b>{t('대화', 'Conversation')}</b>
-        {talk.chat && <TalkChatHead chat={talk.chat} live={talk.live} bundle={talk.bundle} />}
+        <b>{auto.on ? t('대화', 'Conversation') : t('의견', 'Reply')}</b>
+        {auto.chat ? <TalkChatHead chat={auto.chat} live={isLive(auto.chat.state)} /> : talk.chat && <TalkChatHead chat={talk.chat} live={talk.live} bundle={talk.bundle} />}
+        {auto.off && !talk.chat && <span>{t('자동 처리가 꺼져 있어, 에이전트는 맡긴 뒤에 읽습니다', 'Auto handling is off: the agent reads this after you hand it off')}</span>}
       </div>
-      <FeedbackTalk e={e} chatLines={talk.lines} chatWaiting={talk.live} />
-      <Compose e={e} pill />
+      {auto.chat
+        ? <OwnTalk e={e} chat={auto.chat} />
+        : <>
+          <FeedbackTalk e={e} chatLines={talk.lines} chatWaiting={talk.live} />
+          <Compose e={e} pill />
+        </>}
     </article>
   )
 }

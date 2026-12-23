@@ -380,9 +380,21 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(chats.list().length).toBe(before)
     await idle(made.id)
     expect(prompts.at(-1)).toContain('하나 더')
+    // 자동 처리에는 종류 고르기가 없다 (12/23): 답만 하라고 하지 않고 말뜻을 읽게 한다
+    expect(prompts.at(-1)).toContain('종류를 고르지 않은 말 1개')
     expect(prompts.at(-1)).toContain('origin/main')
     expect(stored.merged).toBeUndefined()
     settings = { ...settings, feedback: 'manual' }
+  })
+
+  it('피드백 그림 창에서 붙인 그림은 에이전트가 읽을 수 있는 경로로 간다 (12/23)', async () => {
+    const id = chats.list().find((c) => c.feedback && c.feedback !== REWORK)!.id
+    chats.send(id, { text: '제목이 작다', attach: [{ kind: 'file', ref: 'pictures/2026-10-04-1440-mockup-card-keep.png', label: 'card-keep' }] })
+    await idle(id)
+    expect(prompts.at(-1)).toContain(path.join(fb, 'pictures/2026-10-04-1440-mockup-card-keep.png'))
+    chats.send(id, { text: '이 파일도', attach: [{ kind: 'file', ref: 'apps/web/src/pictures/a.png', label: 'a' }] })
+    await idle(id)
+    expect(prompts.at(-1)).toContain('file (Read): apps/web/src/pictures/a.png')
   })
 
   // 전에는 피드백 대화의 PR은 앱이 합친 것만 알았다: 설정이 「합치지 않음」 · 「승인 뒤」여서 사용자가 손으로 합치면
