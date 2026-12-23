@@ -25,7 +25,8 @@ export const CONFIRM_BRIEF = 'To push a branch of this project\'s repository, op
  */
 /** chat = 대화가 정해진 연결 (앱 안 대화 id · 중앙 · 앱 밖 입구): 대화마다 세는 플러그인 도구(에이전트 제안의 보고)의 안내는 그때만 */
 /** inApp = 앱 안 대화 (12/4 D1): 받는 지침이 프롬프트 끝에 이미 있어 rules부터 시작하지 않는다 */
-export const instructionsFor = (plugins: readonly ServerPlugin[], outside = false, chat = false, inApp = false, notesOff = false, asked = false, confirms = false): string => (asked ? [ASKED_BRIEF] : [
+/** taskChat = add_task가 꺼진 연결 (mcpTasks.ts: 대화 id가 정해진 연결): 꺼진 도구 대신 report_task의 next를 안내한다 */
+export const instructionsFor = (plugins: readonly ServerPlugin[], outside = false, chat = false, inApp = false, notesOff = false, asked = false, confirms = false, taskChat = false): string => (asked ? [ASKED_BRIEF] : [
   'Read projects, notes, records (and answer questions), delegated tasks and concept notes of Emergence Workbench through its app server.',
   inApp
     ? 'Start: your standing guidance is already in your instructions. overview (every active project: the user\'s turn and your turn) → project_status for the project you work on (a short summary; fetch one section by name when needed) → changes_since for what changed since you last looked (other sessions, the other computer, the user). rules gives the safety rules, a longer rule (part) or another project\'s rules (project).'
@@ -38,7 +39,7 @@ export const instructionsFor = (plugins: readonly ServerPlugin[], outside = fals
   'Change a note: read_note (keep the hash) → edit_note with baseHash. Concept note: rules with part: "concepts" (once) → search_library → read_concept → edit_concept. The state of the whole library: library_check. A chapter of a study plan: study_chapter.',
   PROOFREAD_INSTRUCTION,
   ...(notesOff ? [NOTE_TOOLS_OFF] : []), // 명세 112
-  'Delegated tasks: rules with part: "tasks" (once) → list_tasks → read_task → report_task with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, checkpoint_task at milestones (one line: what happened, where, next). A to-do, handoff or proposal of new work: add_task.',
+  `Delegated tasks: rules with part: "tasks" (once) → list_tasks → read_task → report_task with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, checkpoint_task at milestones (one line: what happened, where, next). ${taskChat ? 'Work that should follow goes in next of report_task: this conversation does not create separate task files.' : 'A to-do, handoff or proposal of new work: add_task.'}`,
   'Format 2 tasks (a repository with task-format: 2, or a task with format: 2): one task per conversation and it is the report. read_task (inside the app without id: this conversation\'s task, with the user\'s opinion in section 5 and the verdict on each claim) → record_run for each calculation, formal check or build → report_task without kind: summary, process, issues as Markdown sections, claims (one judgeable sentence each, with evidence), next, outputs; only the fields you send change. The user judges each claim, confirms the plan and closes the task; you never write those. If the title is Korean, pass slug.',
   'When you finish a piece of work: add_journal with one or two sentences on what you did and the files you touched.',
   ...(confirms ? [CONFIRM_BRIEF] : []), // 명세 95
