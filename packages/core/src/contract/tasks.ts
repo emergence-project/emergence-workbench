@@ -227,8 +227,17 @@ export const NewTaskBody = z.object({
   /** 이 질문 · 지시 기록에서 전환한다: 원문을 1절에 인용하고 기록에 작업 경로를 적는다 (형식 2, 사용자만) */
   record: z.object({ target: z.string().min(1), id: z.string().min(1) }).strict().optional(),
 })
-/** POST tasks/:id/hand-over: 새 대화에 맡기기 */
-export const HandOverBody = z.object({ start: TaskStart }).strict()
+/**
+ * POST tasks/:id/hand-over: 새 대화에 맡기기. say = 새 대화의 첫 말 (그 대화에만 남는다).
+ * plan(1절) · references는 카드에서 고쳤을 때만 보낸다: 작업 문서에도 저장한다. plan을 보내면 baseHash(읽은 reportHash)가 있어야 한다
+ */
+export const HandOverBody = z.object({
+  start: TaskStart,
+  say: z.string().max(20_000).optional(),
+  plan: z.string().max(200_000).optional(),
+  references: z.array(z.string().trim().min(1).max(1000)).max(100).optional(),
+  baseHash: baseHash.optional(),
+}).strict().refine((b) => b.plan === undefined || b.baseHash !== undefined, 'plan needs baseHash')
 /** POST claims-from-chat: 대화의 답에서 고른 문장을 주장으로. at = 그 답의 시각 */
 export const KeepClaimBody = z.object({ chat: z.string().min(1), at: z.string().min(1), statement: z.string().min(1).max(4000) }).strict()
 export const ClaimKept = z.object({ task: Task, claim: z.string() }).strict()

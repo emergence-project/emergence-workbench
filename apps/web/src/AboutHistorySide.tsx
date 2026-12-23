@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Card, CardAct, CardActions, cardClass, CardLabel, CardNum, CardTitle, CardTurn } from './parts/Card'
 import { useSeen } from './DocCard'
-import { SendArea } from './parts/SendArea'
+import { ListArea } from './parts/ListArea'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AboutPart } from './aboutContent'
 import { sectionAnchor } from './about/places'
@@ -267,7 +267,7 @@ function FixBox({ quote, label, onSend, onClose }: { quote?: string; label: stri
   return (
     <div className="ac-composer ac-composer-sm fbp-compose record-reply about-hist-box" data-ui="고칠 점 칸" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       {quote && <div className="kcard-quote">{quote}</div>}
-      <div className="ac-input"><SendArea rows={2} autoFocus aria-label={label} placeholder={quote ? t('이 문장에 의견', 'Comment on this sentence') : label} value={v} onChange={(e) => setV(e.target.value)} onSend={() => void go()}
+      <div className="ac-input"><ListArea rows={2} autoFocus aria-label={label} placeholder={quote ? t('이 문장에 의견', 'Comment on this sentence') : label} value={v} onText={setV} onSend={() => void go()}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose() } }} /></div>
       {/* 카드 안 단추는 채우지 않은 모양 (12/1) */}
       <div className="fbp-compose-row"><span className="sp" /><Button sm data-tip={t('취소 (Esc)', 'Cancel (Esc)')} onClick={onClose}>{t('취소', 'Cancel')}</Button>

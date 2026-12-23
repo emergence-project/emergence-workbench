@@ -38,7 +38,6 @@
 .kh-side.fg-rs { padding: 0; gap: 0; overflow: hidden; }
 /* 그림 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보 · 그림 절은 parts/doc-info.css, 여기는 그림만의 자리 */
 .fg-rs-body p { margin: 0; }
-.fg-rs-desc { white-space: pre-wrap; }
 .fg-rs-edit { display: flex; flex-direction: column; gap: var(--sp-1); }
 /* 연필을 켠 이름 · 설명 입력란: 기본정보 · 그림 절의 값 자리에 */
 .fg-rs-input { box-sizing: border-box; width: 100%; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font: inherit; font-size: var(--fs-sm); color: var(--text); resize: vertical; }

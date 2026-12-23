@@ -4,6 +4,7 @@ import { descriptionLines, MathText } from './parts/cardParts'
 import { useConceptMacros } from './conceptMacros'
 import { Icon } from './icons'
 import { setInfoLeave, useInfoEditing } from './noteScreen'
+import { useListText } from './parts/ListArea'
 import { SendArea, SendBox } from './parts/SendArea'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
@@ -99,6 +100,8 @@ export function useSummaryField({ doc, written, auto, placeholder, save }: {
   const editing = useInfoEditing()
   /** 고치는 중의 글. null이면 고치지 않는 중 */
   const [desc, setDesc] = useState<string | null>(null)
+  // 요약은 글머리와 수식만 그리고 링크는 그리지 않으므로(DescriptionText) @ · [[ 없이 목록 쓰기만 한다
+  const list = useListText(desc ?? '', setDesc)
   useEffect(() => setDesc(editing ? written : null), [editing, doc]) // eslint-disable-line react-hooks/exhaustive-deps
   const ok = desc === null || summaryLength(desc) <= LIMITS.description
   useEffect(() => {
@@ -117,8 +120,8 @@ export function useSummaryField({ doc, written, auto, placeholder, save }: {
   return {
     open: true,
     field: <div>
-      <SendArea className="rs-desc-input" rows={4} value={desc} aria-label={t('요약', 'Summary')} placeholder={placeholder}
-        onChange={(e) => setDesc(e.target.value)} onSend={send} onKeyDown={keys} />
+      <SendArea className="rs-desc-input" rows={4} value={list.value} aria-label={t('요약', 'Summary')} placeholder={placeholder}
+        onChange={list.onChange} onSend={send} onKeyDown={(e) => { keys(e); if (!e.defaultPrevented) list.onKeyDown(e) }} />
       <SendBox className="rs-desc-bar" onSend={send} onKeyDown={keys}>
         <span className={`rs-count${ok ? '' : ' over'}`}>{summaryLength(desc)}/{LIMITS.description}</span>
         <span className="sp" />
