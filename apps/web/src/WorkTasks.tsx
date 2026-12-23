@@ -28,9 +28,9 @@ import { Banner } from './parts/Banner'
  */
 
 /** 이 프로젝트의 맡긴 일 (화면 캐시, 맡긴 일 파일이 바뀌면 다시 받는다). reload는 고친 뒤 부른다 */
-export function useTasks(rid: string) {
+export function useTasks(rid: string, enabled = true) {
   const client = useQueryClient()
-  const q = useTaskScan(rid)
+  const q = useTaskScan(rid, enabled)
   return {
     tasks: q.data?.tasks ?? [], diagnostics: q.data?.diagnostics ?? [], loaded: q.isSuccess, error: q.error?.message ?? null,
     /** 이 저장소가 형식 2 쓰기를 켰다 (명세 107 C17) */

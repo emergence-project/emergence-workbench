@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recordsSubOf } from './Sidebar'
+import { agentSubOf, recordsSubOf } from './Sidebar'
 import { parseRoute } from './router'
 
 describe('왼쪽 목차 「기록」의 하위 줄 (명세 108 C1 · C2)', () => {
@@ -12,5 +12,14 @@ describe('왼쪽 목차 「기록」의 하위 줄 (명세 108 C1 · C2)', () =>
   it('작업 일지의 옛 주소는 남아 메모 화면 줄을 연다', () => {
     expect(recordsSubOf(parseRoute('#/r/alpha/log'))).toBe('records')
     expect(recordsSubOf(parseRoute('#/r/alpha/todo'))).toBe('records')
+  })
+})
+
+describe('왼쪽 목차 「에이전트」의 하위 줄 (명세 114 C1)', () => {
+  it('에이전트 화면에 있을 때만 펼친다', () => {
+    expect(agentSubOf(parseRoute('#/r/alpha/agent'))).toBe('home')
+    expect(agentSubOf(parseRoute('#/r/alpha/agent/chats'))).toBe('chats')
+    expect(agentSubOf(parseRoute('#/r/alpha'))).toBeNull()
+    expect(agentSubOf(parseRoute('#/r/alpha/agents'))).toBeNull()
   })
 })
