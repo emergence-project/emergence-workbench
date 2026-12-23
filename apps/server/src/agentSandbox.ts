@@ -271,6 +271,13 @@ export function neverVerdict(why: NeverBypass, who = 'the central conversation')
     message: `This command never runs from ${who}, even with the user's permission (${en}). Do not try it another way: tell the user what should be done, or hand it to a sub-conversation whose own rules apply.`,
   }
 }
+/** $TMPDIR 로 적은 workbench/ 쓰기를 막을 때 더하는 말 (명세 125): 판정은 격리 안의 $TMPDIR 값을 모른다. 실제 경로로 적으면 그 자리를 보고 다시 판정한다 */
+const TEMP_COPY_HINT = 'One exception: if every workbench/ path this command writes is a copy inside the temp folder, run echo "$TMPDIR" first, then write the command again with that literal path instead of $TMPDIR, without a double slash (the app cannot see where $TMPDIR points). This is only for temp copies, never for the workbench/ of a repository.'
+/** $TMPDIR 자리에 임시 폴더의 실제 경로를 넣으면 막히지 않는 줄인가. 안내를 붙일지만 정한다: 판정은 원래 줄로 이미 났다 */
+function literalPasses(cmd: string): boolean {
+  const literal = cmd.replace(/\$(?:TMPDIR(?![A-Za-z0-9_])|\{TMPDIR\})/g, '/tmp/copy')
+  return literal !== cmd && !neverBypassBoxed(literal)
+}
 
 /**
  * OS 격리가 실제로 걸린 대화의 Bash (12/2 사용자 결정 「최소 · 필수 안전장치만, 일반 앱과 같게」, 설계 .agents/notes/designs/2026-11-27-agent-sandbox.md 8절).
@@ -285,7 +292,10 @@ export function boxedBash(ctx: PolicyCtx, cmd: string): Verdict | undefined {
   const fails = ctx.rid === CENTRAL_RID ? centralBoxed(ctx, 'Bash', { command: cmd }) : ctx.scope.kind !== 'app' && curlsLoopback(cmd) ? boxedDenied() : undefined
   if (fails) return fails
   const never = neverBypassBoxed(cmd)
-  if (never) return neverVerdict(never, 'this conversation')
+  if (never) {
+    const v = neverVerdict(never, 'this conversation')
+    return never === 'workbench-write' && v.kind === 'deny' && literalPasses(cmd) ? { ...v, message: `${v.message} ${TEMP_COPY_HINT}` } : v
+  }
   if (ctx.mode === 'plan' && !ctx.planOk && commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true }) !== 'read') return undefined
   return { kind: 'allow' }
 }
