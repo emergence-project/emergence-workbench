@@ -1,5 +1,5 @@
 // 흐름의 이어받기 요약(MCP problem_brief)과 STATUS의 "흐름" 절.
-// 이어받기는 다음 세션이 그 흐름을 이어 가는 데 필요한 것만 싣는다: 질문 · 메시지 · 폐기 사유 · 주장과 그 근거 · 다음 · 한도. 3KB를 넘지 않는다 (BRIEF_MAX, 주장이 한 층 더 생겨 11/13에 2KB에서 올림).
+// 흐름은 읽기만 한다 (명세 113). 이어받기는 그 흐름에서 무엇을 했는지 아는 데 필요한 것만 싣는다: 질문 · 메시지 · 폐기 사유 · 주장과 그 근거 · 다음 · 한도. 3KB를 넘지 않는다 (BRIEF_MAX, 주장이 한 층 더 생겨 11/13에 2KB에서 올림).
 // STATUS와 이어받기는 연구 파일 쪽 글이라 한국어로 쓴다.
 import { BRIEF_MAX } from '@rw/core/plugins/flow'
 import type { Attempt, Claim, Problem, ProblemStop } from '@rw/core/contract/problems'
@@ -7,10 +7,10 @@ import { listProblemIds, readProblem } from './problems.js'
 import type { Workbench } from './workbench.js'
 
 const STOP: Record<ProblemStop, string> = {
-  decision: '방향 보고가 사용자의 결정을 기다린다. 결정 전에는 새 시도를 시작하지 않는다',
-  limit: '시도 한도에 닿았다. 다음 시도 대신 방향 보고를 낸다 (direction_report)',
-  stuck: '폐기가 이어졌다. 다음 시도 대신 방향 보고를 낸다 (direction_report)',
-  exhausted: '남은 후보가 없다. 후보를 더 늘어놓거나 방향 보고를 낸다',
+  decision: '방향 보고를 내고 멈췄다',
+  limit: '시도 한도에 닿았다',
+  stuck: '폐기가 이어졌다',
+  exhausted: '남은 후보가 없다',
 }
 const STATE = { proposed: '제안', draft: '쓰는 중', open: '진행', closed: '종료' } as const
 
@@ -54,9 +54,9 @@ export function briefOf(p: Problem): string {
     ...(p.first_test ? [`- 첫 시험: ${one(p.first_test, 80)}`] : []),
     `- 시도 ${p.used} / 한도 ${p.limit}`, '',
   ]
-  const next = p.next ? [`다음: ${p.next.label} ${one(p.next.method, 60)} (attempt_start)`] : []
+  const next = p.next ? [`다음: ${p.next.label} ${one(p.next.method, 60)}`] : []
   const answer = p.closed?.answer ? ` · 답 ${p.closed.answer === 'yes' ? '예' : '아니오'}` : ''
-  const tail = p.state !== 'open' ? [p.state === 'closed' ? `종료${answer}${p.closed?.reason ? `: ${one(p.closed.reason, 120)}` : ''}` : '사용자가 시작하기 전이다. 시도를 만들거나 시작하지 않는다.']
+  const tail = p.state !== 'open' ? [p.state === 'closed' ? `종료${answer}${p.closed?.reason ? `: ${one(p.closed.reason, 120)}` : ''}` : '시작하지 않은 흐름이다.']
     : p.stop ? [`멈춤: ${STOP[p.stop]}`] : next.length ? next : ['다음 후보가 없다.']
   // 묶음의 순서가 남기는 순서다: 주장과 폐기 사유를 끝까지 남기고, 후보부터 줄인다
   return fit(head, [
@@ -65,7 +65,7 @@ export function briefOf(p: Problem): string {
     { title: '수정 요청 (작업한 쪽이 고쳐 다시 보고한다):', lines: by('active').filter((a) => a.returned).map((a) => line(a, `: ${one(a.returned!.note, 70)}`)) },
     { title: '판정 후 변경 (다시 확인한다):', lines: p.attempts.filter((a) => a.changed?.length || a.restated).map((a) => `- ${a.label}: ${one([...(a.restated ? ['주장'] : []), ...(a.changed ?? [])].join(', '), 80)}`) },
     { title: '확인 대기 지난 일 (사용자만 확인한다. 근거로 세지 않는다):', lines: by('reported').filter((a) => a.turn).map((a) => `- ${a.label}${aim(a)}${a.when ? ` · ${a.when}` : ''}: ${one(a.method, 60)}`) },
-    { title: '판정 대기 (작업하지 않은 쪽이 attempt_verdict):', lines: by('reported').filter((a) => !a.turn).map((a) => `- ${a.label}${aim(a)}${a.result ? `: ${one(a.result, 60)}` : ''}${a.worker ? ` · 작업 ${a.worker}` : ''}${a.test ? ` · 검사 \`${one(a.test, 60)}\`` : ''}`) },
+    { title: '판정 대기:', lines: by('reported').filter((a) => !a.turn).map((a) => `- ${a.label}${aim(a)}${a.result ? `: ${one(a.result, 60)}` : ''}${a.worker ? ` · 작업 ${a.worker}` : ''}${a.test ? ` · 검사 \`${one(a.test, 60)}\`` : ''}`) },
     { title: '진행:', lines: by('active').filter((a) => !a.returned).map((a) => line(a, `${aim(a)}${a.worker ? ` · ${a.worker}` : ''}`)) },
     { title: '후보 (순서대로):', lines: by('candidate').map((a) => line(a, aim(a))) },
   ], tail)
@@ -89,6 +89,6 @@ export function problemStatusSection(wb: Workbench): string[] {
     out.push(`- \`${p.id}\` ${one(p.question, 70)} · 시도 ${p.used}/${p.limit} · 성립 ${c.holds} · 폐기 ${c.dropped}${c.reported ? ` · 판정 대기 ${c.reported}` : ''} · ${now}`)
   }
   if (open.length > STATUS_SHOWN) out.push(`- 그 밖 ${open.length - STATUS_SHOWN}개 (MCP \`problems\`)`)
-  out.push('', '> 사용자가 시작한 흐름에서만 일한다: `problem_brief`로 이어받고 `attempt_add`(겨눌 주장 `claim`) · `attempt_start` · `attempt_report`(새 주장이면 판단할 수 있는 한 문장 `statement`, 질문 바로 아래면 받치는 쪽 `side`). 점 하나는 주장 하나이고 시도는 그 근거다. 성립 · 폐기는 작업한 쪽이 아닌 쪽이 정한다(`attempt_verdict`: 겨눈 주장이 이 시도의 근거에서 따라 나오는가). 멈춤이면 `direction_report`를 내고 선다. 새 흐름은 제안만 한다(`problem_propose`). 규칙대로 되지 않은 일(한 문장으로 적지 못함 · 판정하지 못함 · 사용자의 결정이 필요함 · 규칙을 돌아서 함)은 `problem_exception`으로 한 줄 남긴다. MCP가 없는 곳(클라우드)에서는 `pnpm agent:problem <폴더> …`가 같은 일을 한다.', '')
+  out.push('', '> 흐름은 읽기만 한다 (`problem_brief` · `problem_read`). 새 일은 작업으로 한다: `add_task` · `report_task` · `record_run`.', '')
   return out
 }

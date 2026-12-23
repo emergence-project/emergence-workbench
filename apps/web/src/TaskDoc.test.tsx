@@ -9,6 +9,7 @@ import type { Task } from './api'
 import { qk } from './queries'
 import { TaskDoc } from './TaskDoc'
 import { TaskDocInfo } from './TaskDocInfo'
+import { ConvertBanner } from './TaskConvert'
 import { TaskOldDoc } from './TaskOldDoc'
 import { TaskReport } from './TaskReport'
 import { TaskAgentPanel } from './taskSide'
@@ -262,6 +263,21 @@ describe('C17 스위치', () => {
     for (const x of ['맡긴 일 글', '조건 글', '승인', '이력으로만 보입니다']) expect(h).toContain(x)
     expect(h).not.toMatch(/<textarea|>승인<\/button>/)
     expect(wrap(<TaskOldDoc rid="r" task={old} />)).not.toContain('<textarea')
+  })
+  it('C4 옛 작업 문서는 본문을 보이고, 끝나지 않은 작업에만 옮기기 단추가 있다 (명세 113)', () => {
+    const doc = (state: string, body = '<!-- 안내 주석 -->\n\n## 근거\n\n본문의 줄') => wrap(<TaskOldDoc rid="r" task={{ ...old, state, body } as Task} />)
+    expect(doc('done')).toContain('본문의 줄')
+    expect(doc('done')).not.toContain('안내 주석')
+    expect(doc('done', '<!-- 안내 주석 -->')).not.toContain('data-ui="옛 작업 본문"')
+    for (const s of ['result', 'proposed']) expect(doc(s)).toContain('>새 형식으로 옮기기<')
+    for (const s of ['working', 'paused']) expect(doc(s)).toContain('>옮기고 이어서 하기<')
+    for (const s of ['done', 'stopped']) expect(doc(s)).not.toContain('data-ui="새 형식으로 옮기기"')
+  })
+  it('C4 목록의 띠는 판정 대기인 옛 작업이 있을 때만 보인다 (명세 113)', () => {
+    const band = (...tasks: Task[]) => wrap(<ConvertBanner rid="r" tasks={tasks} />)
+    const at = (state: string) => ({ ...old, state } as Task)
+    expect(band(at('result'), at('result'), at('paused'), at('done'))).toContain('옛 형식 작업이 2개')
+    expect(band(at('paused'), at('working'), at('done'), task(), { ...at('result'), readOnly: { reason: 'invalid', errors: [] } })).toBe('')
   })
   it('켜지 않은 저장소의 옛 형식 작업은 옛 화면 그대로다', () => {
     const h = report(old, false)

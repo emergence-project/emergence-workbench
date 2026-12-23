@@ -19,6 +19,8 @@ export type AskedReview = Of<'review'> & { seen: ReviewSeen }
 export type Asked = AskedRun | AskedMeaning | AskedReview
 
 export abstract class AskedChats extends AlarmChats {
+  /** 옮기라고 고른 옛 형식 작업 (명세 113) */
+  convertsOf(id: string): readonly string[] | undefined { return this.chats.get(id)?.converts }
   askedOf(id: string): Asked | undefined { return this.chats.get(id)?.asked }
 
   /** 보고를 받았다. finished = 끝난 결과인가 (검산 불가 · 판단 불가는 사용자가 볼 것이 남아 보관하지 않는다) */

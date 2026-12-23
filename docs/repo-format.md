@@ -477,6 +477,10 @@ workbench/notes/
   - `POST …/end-confirm` `{baseHash}`(주장이 없고 보고가 있는 작업) · `POST …/close` `{kind: pause|drop|done, note?}` · `POST …/reopen` → `{task}`. 주장의 판정 칸은 바뀌지 않는다.
   - 노트에 반영 (명세 109, 2026-12-23~): `POST …/to-note` `{file, baseHash, section?, claims: [{id, mark}]}` · `POST …/to-note-again` `{file, baseHash, claim: {id, mark}}` → `{hash, key}`. `file` = 노트 파일, `baseHash` = 그 파일의 해시, `section` = `GET /api/researches/:rid/note-sections?file=`이 준 차례(없으면 노트 끝), `mark` = 화면이 본 지문의 해시, `key` = 수정 검토의 이름. `format: md` 노트에만 쓴다. 쓰기 직전에 지문과 노트를 다시 견주고 하나라도 다르면 아무것도 쓰지 않는다(409). `GET …/notes` → 이 작업의 주장이 든 노트, `GET /api/researches/:rid/note-claims?file=` → 그 노트의 출처 링크와 상태. 둘 다 노트 본문에서 계산하고 저장하지 않는다.
   - 의견 전달: `send-back`의 의견을 10초 모아 담당 대화에 한 번에 넣고, 넣은 뒤에만 `sent-at`을 적는다. 대화가 일하는 중이면 차례가 끝난 뒤에 넣는다. 맡은 대화가 없거나 보관했거나 이 컴퓨터의 이 프로젝트에 없으면 넣지 않고 새 대화도 열지 않는다. `POST …/send-opinions` → `{task, delivery}`는 남은 의견을 지금 보낸다. `delivery`는 `none`(보낼 것 없음) · `waiting`(모으는 중이거나 차례가 끝나기를 기다림) · `unsent`(남음) · `no-chat`(받을 대화 없음)이다.
+- **옛 형식 작업 옮기기 (명세 113, 2026-12-23~).** `POST /api/researches/:rid/task-converts` `{tasks[], start}` → `{chat}`(사용자만, 새 대화를 연다) · `POST …/tasks/:id/convert` `{chat}` → `{taskId, archived?, task}`(그 대화가 연 때 고른 작업만, 그 밖에는 403. MCP `convert_task`). `task-format: 2`가 없는 저장소와 끝남 · 중단은 409, 읽기 전용은 422다.
+  - 원문은 바꾸기 전에 `workbench/tasks/archive/<id>.md`에 그대로 둔다. 작업 목록은 이 폴더를 읽지 않는다.
+  - 옮기는 자리: `task` · `end-condition` · `avoid` → 1절, `summary`(결론) → 2절, 본문 → 3절(`#` · `##` 제목은 낮춘다), `issues` → 4절, `next`는 머리말에 그대로. `plan-by`는 `user`이고 `proposed`만 `agent`다. `claims`는 만들지 않는다.
+  - 형식 2에 자리가 없는 칸(상태 · 보고한 때 · 판정 · 기계 검사 · 확인 요청 · 앱이 모르는 칸)은 3절 끝 「옮기기 전 기록」에 글로 남긴다.
 - **노트의 출처 링크 (2026-12-23~).** `[작업 제목 · C-05](../tasks/<작업 id>.md#claim=C-05&mark=<sha256>)`. Markdown 노트의 글 뒤에 적는 보통 링크다. `mark`는 넣을 때 그 주장의 지문을 해시한 값이고, `at` · `git`과 항목의 차례는 넣지 않는다. 앱이 넣은 것과 사람 · 에이전트가 손으로 적은 것을 똑같이 읽는다. 머리말과 코드 안의 링크는 세지 않는다. 이 링크를 모르는 도구에서는 작업 파일로 가는 링크로 보인다.
 - **판정 때의 지문 (`mark`).** `{version: 1, at, items[], more[]}`. 네 판정 모두에 적는다. 항목은 `{kind, ref?, path?, hash, git?}`이고 `hash`는 전체 SHA-256이다. 적지 못한 항목은 `hash` 없이 `skip: too-many | no-access`다.
   - `statement` · `condition` · `question` · `negative`(주장의 칸, 늘 넷) · `run`(`ref` = 실행 id, `runs.jsonl`의 그 줄) · `file`(그 실행의 `out` · `in`마다 하나, `path` = 저장소 기준 경로, `git` = 판정 때 git이 추적했나. 작업물은 `ref` = `<작업물 id>@<판>`) · `lit`(`ref` = 문헌 id, 서지의 키 · DOI · arXiv 번호) · `record`(`ref` = 기록 id, 본문) · `note`(`ref` = 근거의 차례, 추론 근거와 문헌 근거의 글). 저장소 안의 원문 PDF(`workbench/materials/` 등)는 `file`로 따로 적는다. 라이브러리의 PDF는 저장소 밖이라 적지 않는다.
@@ -532,7 +536,7 @@ euler-check.svg:
 - 절 차례: 정본 위치 → 공통 규칙 → 폴더와 편집 규칙 → 프로젝트 규칙 → 할 일 → 맡긴 일 → 흐름 → 에이전트 수정 검토 대기 → 대기 중인 질문 → 대기 중인 지시 → 사용자 검토 대기 문서 → 원고 → 주제 → 노트 → 진술 → 자료 → 최근 7일 기록. 비어 있는 선택 절은 생략한다.
 - 공통 규칙 절은 모든 연구 저장소에 통하는 규칙 파일(설정 폴더의 개인 저장소 사본 `personal/rules/research.md`, 또는 `RW_COMMON_RULES`가 가리키는 파일)이 있을 때만 보인다. 머리말, 맨 위 `# 제목`, 첫 절 앞의 머리 글을 떼고 절 제목을 한 단계 내린 그대로이고, 파일 경로와 머리말의 `status`, 우선순위(저장소 규칙은 더하거나 더 엄하게만, 그 일에 대한 사용자의 직접 지시가 가장 앞섬)를 안내 줄에 적는다. 앱은 설정 › 에이전트 › 공통 규칙에서만 이 파일을 쓴다: 사용자가 저장하면 머리말의 다른 칸은 두고 `status: accepted` · `updated` · `reviewed-by: 사용자` · `reviewed-at`을 오늘로 적고(저장이 확인), 개인 저장소 사본이면 먼저 받은 뒤 이 파일만 커밋해 올린다(커밋 `Update common research rules`, §13).
 - 폴더와 편집 규칙 절(§1.1)은 지금 있는 표준 폴더와 `folders:`의 고유 폴더, 그 밖의 맨 위 폴더를 보인다. `workbench/` 말고 표준 폴더가 없고 표준 배치도 쓰지 않으면 생략한다. 프로젝트 규칙 절은 `workbench/rules/`의 규칙을 제목·status와 함께 보인다(§13).
-- 흐름 절은 흐름(§16)이 있을 때만 보인다. 진행 중인 흐름마다 한 줄(질문 · 시도 수와 한도 · 판정 대기 · 결정 대기)이고, 자세한 것은 이어받기 요약(`problem_brief`, `pnpm agent:problem <폴더> brief <흐름>`)으로 읽는다. 짧은 요약에서는 지금 할 것 절이다. 방향 보고가 사용자의 결정을 기다리는 흐름은 홈 · 레일의 수에 넣는다(11/11).
+- 흐름 절은 흐름(§16)이 있을 때만 보인다. 진행 중인 흐름마다 한 줄(질문 · 시도 수와 한도 · 판정 대기 · 결정 대기)이고, 자세한 것은 이어받기 요약(`problem_brief`, `pnpm agent:problem <폴더> brief <흐름>`)으로 읽는다. 짧은 요약에서는 지금 할 것 절이다. 흐름은 읽기만 하므로 홈 · 레일의 수에 넣지 않는다(12/23).
 - 맡긴 일 절은 `priority`가 앞인 것부터(없으면 2), 같으면 최근에 맡긴 것부터 보인다.
 - 노트 절은 연구노트·계산 노트를 ● 진행 → ⏸︎ 멈춤 → ✓ 해결(사용자가 확인함, 고치기 전에 허락) → ■ 폐기 순으로 보인다. 같은 상태 안에서는 최근 고친 것부터다. 본문이 `note.md`이면 기록 대상 이름 `note-<폴더 slug>`·`calc-<폴더 slug>`도 보인다(영문·숫자·`.`·`_`·`-` 외 글자와 연속 `..`는 `_`로, 160자까지). `main.tex`에는 기록 칸이 없다.
 - 에이전트 수정 검토 대기는 앱 설정의 `agent-edits/edits-*.json`을 읽기만 한다. 바뀐 곳 수·에이전트·첫 고침 시각과 확인된 노트의 허락 대기를 보이고, 쓰기·검토 결정 뒤에 갱신한다. CLI는 `RW_CONFIG_DIR` 또는 기본 설정 폴더가 없으면 이 절을 생략한다.
@@ -758,7 +762,7 @@ workbench/
 | `frozen-folder` | `sources/`·`archive/`의 있는 파일을 고치거나 지우거나 옮김. 새로 넣는 것과 폴더 맨 위 `README.md`(안내, 옛 경로 → 새 경로 표)는 아래 경고만 | 오류 |
 | `locked` | 머리말(또는 YAML) `locked: true`인 파일을 고침 | 오류 |
 | `approval` | 노트를 해결로(`note.yaml` `state: done`), 맡긴 일을 `done`으로, `judged`·`answers`를 씀 | 오류 |
-| `attempt-skipped` | 진행 중인 흐름(§16)이 있는데, 바꾼 노트를 그 흐름들의 어느 시도도 `files`로 가리키지 않음(11/11, 옛 `flow-skipped`를 바꿈). 진행 중인 흐름이 없으면 보지 않는다. 흐름과 상관없는 손질이면 넘어가도 된다 | 경고 |
+| `attempt-skipped` | 진행 중인 흐름(§16)이 있는데, 바꾼 노트를 그 흐름들의 어느 시도도 `files`로 가리키지 않음(11/11, 옛 `flow-skipped`를 바꿈). 진행 중인 흐름이 없으면 보지 않는다. 흐름과 상관없는 손질이면 넘어가도 된다 흐름이 읽기만 하게 되어 기본은 끔이다(12/23) | 끔 |
 | `nonstandard-new-file` | 표준 배치 저장소에서 표준도 `folders:`도 아닌 맨 위 폴더에 새 파일 | 경고 |
 | `user-zone` | 형식 2 작업의 사용자 구역(1절 · 5절 · 판정 · 확인 · 닫음)이 MCP 도구 밖에서 바뀜. 사용자가 앱에서 한 것도 걸린다 | 경고 |
 | `confirmed-edit` | 해결 노트, `status: accepted` 결정·규칙을 고침 | 경고 |
@@ -775,7 +779,7 @@ workbench/
 ---
 title: 연구 공통 규칙
 checks:
-  attempt-skipped: error   # 흐름이 열려 있으면 시도 없이 노트를 바꾸지 않게
+  outside-workbench: off   # 코드도 함께 고치는 저장소에서
 ---
 ```
 
@@ -783,6 +787,8 @@ checks:
 ## 16. 흐름: 질문 › 주장 › 시도 (`problems/<흐름>/`, 2026-11-11~)
 
 프로젝트의 "흐름" 화면(왼쪽 사이드바)이 읽는 파일이다(11/11 결정 "흐름과 연구 프로젝트 재설계", `problems.ts` · `routes/problems.ts`). 흐름 하나에 폴더 하나, 그 안에 흐름 파일 `problem.yaml`, 주장 하나에 파일 하나(`<번호>.yaml`), 시도 하나에 파일 하나(`<글자>.yaml`)를 둔다. 11/13 사용자 결정 "점 = 주장, 시도는 근거"로 주장이 자기 파일을 갖게 됐다(`problemFormat.ts` · `problemClaims.ts`).
+
+**읽기만 (12/23, 명세 113):** 앱은 이 폴더를 읽기만 한다. 화면의 쓰는 단추와 MCP 쓰기 도구 열을 없앴고, HTTP 쓰기 길 열넷은 409로 거절하며 대신할 도구를 알린다. 새 질문은 작업(§7)에서 시작한다. 아래의 쓰는 길과 규칙은 쓰던 때의 것이고, 남은 파일을 읽을 때의 뜻이다. 앱 서버 없이 쓰는 `pnpm agent:problem`은 아직 같은 규칙으로 쓴다.
 
 **이름 (11/11):** 11/11부터 "흐름"은 질문과 그 아래 주장 · 시도의 줄기를 뜻한다(옛 흐름 점은 §14). 화면의 긴 이름은 프로젝트 종류를 따라 연구는 "연구 흐름 · Research flow", 업무는 "업무 흐름 · Workflow"이고, 짧게는 어디서나 "흐름 · Flow"다. 처음 이름이 "문제"여서 폴더(`workbench/problems/`) · 파일(`problem.yaml`) · API 경로 · MCP 도구(`problem_*`) · 명령(`pnpm agent:problem`) · 검사 이름(`problem-*`)에는 그 말이 남아 있고, 바꾸지 않는다.
 
