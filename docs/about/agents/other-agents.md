@@ -34,7 +34,7 @@ code:
 - 「이 대화」의 모델 칸은 그 에이전트가 알려 준 모델 이름입니다. Codex가 모델 이름에 붙여 보내는 노력은 앱이 떼어 따로 보이고, 입력란에서도 노력으로 고릅니다(11/9).
 - 「계획」 권한 · 되돌리기 · 탐색 하위 에이전트 · 뒤에서 도는 명령은 Claude만 됩니다(Codex · Gemini에서는 메뉴에 없음).
 - 에이전트 이름은 어디서나 Codex이고, ChatGPT는 로그인하는 계정 이름입니다.
-- **맡길 에이전트 더하기 · 삭제**(12/14): 설정 › 에이전트 › 에이전트 계정과 기기관리 아래 「맡길 에이전트」 절에 Claude · Codex · Gemini(기본 제공, 삭제 없음)와 사용자가 더한 에이전트가 줄마다 설치 · 연결과 함께 보입니다. 「＋ 에이전트 추가」 창은 앱이 아는 ACP CLI(지금은 Antigravity의 `agy acp`) 가운데 이 컴퓨터에 깔린 것만 보이고, 「추가」를 누르면 더합니다(12/17). 이름 · 명령 · 인자를 넣는 칸은 없습니다. 더한 에이전트는 새 대화와 작업 맡기기의 에이전트 메뉴 · 단체방 초대 · 토론 참가자 · @부르기(@Antigravity) · room_ask에 Codex · Gemini처럼 나옵니다.
+- **맡길 에이전트 더하기 · 삭제**(12/14): 설정 › 에이전트 › 에이전트 계정과 기기관리 아래 「맡길 에이전트」 절에 Claude · Codex · Gemini(기본 제공, 삭제 없음)와 사용자가 더한 에이전트가 줄마다 설치 · 연결과 함께 보입니다. 「＋ 에이전트 추가」 창은 앱이 아는 ACP CLI(지금은 Antigravity의 `agy acp`) 가운데 이 컴퓨터에 깔린 것만 보이고, 「추가」를 누르면 더합니다(12/17). 이름 · 명령 · 인자를 넣는 칸은 없습니다. 더한 에이전트는 새 대화와 작업 맡기기의 에이전트 메뉴 · 단체방 초대 · 토론 참가자 · @부르기(@Antigravity) · room_ask에 Codex · Gemini처럼 나옵니다. `/토론`은 방에 없는 에이전트도 @이름으로 부릅니다.
   - 설치는 실행 파일을 찾았는지, 연결은 「연결 확인」이 ACP 초기화와 세션 열기를 실제로 해 본 결과(연결됨 · 로그인 필요 · 연결 실패)입니다. 더하면 한 번 저절로 확인합니다. 그래서 불렀을 때에야 「찾지 못함」이 나오지 않습니다.
   - 목록은 이 컴퓨터의 앱 설정 폴더(acp-agents.json)에만 둡니다. 다른 기기에는 그 기기에서 더합니다. 더한 에이전트의 대화는 「묻기」에서 시작하고 그보다 넓은 상한은 없습니다. 지운 에이전트로 연 대화는 Claude로 넘기지 않고 「맡길 에이전트에 없다」고 알립니다.
 ### 목적
@@ -54,7 +54,8 @@ code:
 - Codex의 연구 대화는 읽기 전용 샌드박스에서 돌고, 쓰기 · 네트워크는 허락을 묻습니다.
 - 메뉴는 그 에이전트가 되는 것만 보입니다(계획 · 되돌리기 · 탐색 하위 에이전트 · 뒤에서 도는 명령은 Claude만).
 - 맡길 에이전트의 더하기 · 삭제 · 연결 확인은 사람만 설정 화면에서 합니다(이 컴퓨터에서 프로그램을 띄우는 일이라서). 에이전트 입구(x-rw-agent)는 막습니다.
-- 더하기는 앱이 아는 목록의 이름만 받고, 명령 · 인자는 서버가 그 목록에서 정합니다. 화면이나 요청이 아무 명령이나 넣지 못합니다.
+- 더하기는 앱이 아는 목록의 이름만 받고, 명령 · 인자는 서버가 그 목록에서 정합니다. 화면이나 요청이 아무 명령이나 넣지 못하고, 목록 파일(acp-agents.json)에 적힌 명령도 쓰지 않습니다.
+- 「터미널에서 이어 하기」는 Claude Code 대화만 됩니다. 다른 에이전트의 세션을 `claude --resume`에 넘기지 않습니다.
 - 앱은 더한 에이전트의 키 · 토큰을 받지 않습니다. 로그인은 그 CLI에서 합니다.
 ### 결정
 - **에이전트 대화에 Codex · Gemini를 공통 규약(ACP)으로 잇는다(#338, 사용자 결정 「둘 다, 공통 규약(ACP)으로」).** (2026-10-31)
@@ -65,7 +66,7 @@ code:
 - **Codex 대화의 모델 칸이 Opus로 보이던 것과, 막힌 명령 하나로 차례가 취소되던 것을 고친다.** (2026-11-09)
   - 출처: #399
 - **사용자가 ACP 에이전트를 더하고 지우게 하고, Antigravity(`agy acp`)를 기본 제공이 아닌 「이 컴퓨터에서 찾음」 추천으로 둔다(사용자 결정 「에이전트 추가 · 삭제(ACP)」, 시안 「맡길 에이전트」).** (2026-12-14)
-  - 까닭: agy는 막 나온 CLI(1.5)라 명령이 바뀔 수 있고 로그인 흔적 파일도 알려져 있지 않습니다. 기본 제공에 넣으면 앱 코드가 그것을 따라가야 하지만, 추천으로 두면 한 번 눌러 더하고 명령이 바뀌면 사용자가 고칩니다.
+  - 까닭: agy는 막 나온 CLI(1.5)라 명령이 바뀔 수 있고 로그인 흔적 파일도 알려져 있지 않습니다. 기본 제공에 넣으면 앱 코드가 그것을 따라가야 하지만, 추천으로 두면 한 번 눌러 더합니다. 명령이 바뀌면 사용자가 고치게 하려던 것은 12/17에 거두어, 앱의 알려진 목록에서 고칩니다.
   - 다시 볼 때: agy의 ACP 명령과 로그인 확인 방법이 굳어 기본 제공으로 넣을 만할 때.
   - 출처: 사용자 결정(12/14 「나로 하자」: 에이전트 추가 · 삭제(ACP)를 만들고 agy를 첫 항목으로)
 - **추가 창의 이름 · 명령 · 인자 칸을 빼고, 앱이 아는 ACP CLI 가운데 이 컴퓨터에 깔린 것만 눌러 더한다(사용자 「굳이 없어도 되는 기능을 왜 만들어?」 「한번 고치고 알려줘」).** (2026-12-17)
@@ -84,7 +85,7 @@ code:
 - The model field of This conversation shows the model name the agent reports. The effort Codex attaches to the model name is split off and shown separately, and the user also picks it as effort in the input box (11/9).
 - The Plan permission, rewind, the search sub-agent and background commands work only with Claude (the menus of Codex and Gemini do not have them).
 - The agent is called Codex everywhere; ChatGPT is the name of the account the user signs in with.
-- **Adding and deleting agents** (12/14): the "Agents to hand work to" section under Settings › Agents › Agent accounts and devices lists Claude, Codex and Gemini (built in, no delete) and the agents the user added, each with its install and connection state. "＋ Add agent" shows only the ACP CLIs the app knows (for now Antigravity's `agy acp`) that are installed on this computer, and "Add" adds one (12/17). There are no fields for a name, command or arguments. An added agent shows like Codex and Gemini in the agent menu of new conversations and of handing over a task, room invites, debate seats, @mentions (@Antigravity) and room_ask.
+- **Adding and deleting agents** (12/14): the "Agents to hand work to" section under Settings › Agents › Agent accounts and devices lists Claude, Codex and Gemini (built in, no delete) and the agents the user added, each with its install and connection state. "＋ Add agent" shows only the ACP CLIs the app knows (for now Antigravity's `agy acp`) that are installed on this computer, and "Add" adds one (12/17). There are no fields for a name, command or arguments. An added agent shows like Codex and Gemini in the agent menu of new conversations and of handing over a task, room invites, debate seats, @mentions (@Antigravity) and room_ask. `/debate` also calls an agent that is not in the room by @name.
   - Install means the command was found; connection is the result of "Check connection", which actually runs ACP initialize and opens a session (connected, sign-in needed, could not connect). Adding checks once by itself, so "not found" no longer shows only when the agent is called.
   - The list lives only in this computer's app settings folder (acp-agents.json); on another device, add it there. An added agent's conversations start at Ask, with no wider limit. A conversation opened with an agent that was later deleted does not fall back to Claude; it says the agent is not in the list.
 ### Purpose
@@ -104,7 +105,8 @@ code:
 - Codex research conversations run in a read-only sandbox, and writing or network use asks for permission.
 - Menus show only what that agent can do (Plan, rewind, the search sub-agent and background commands are Claude only).
 - Only the user adds, deletes and checks agents to hand work to, in Settings (it starts a program on this computer). The agent entry (x-rw-agent) is refused.
-- Adding takes only a name from the app's known list, and the server takes the command and arguments from that list. Neither the screen nor a request can put in an arbitrary command.
+- Adding takes only a name from the app's known list, and the server takes the command and arguments from that list. Neither the screen nor a request can put in an arbitrary command, and a command written in the list file (acp-agents.json) is not used.
+- "Continue in Terminal" works only for Claude Code conversations. Another agent's session is not passed to `claude --resume`.
 - The app does not receive keys or tokens for added agents. Sign-in happens in that CLI.
 ### Decisions
 - **Codex and Gemini join agent conversations through the common protocol (ACP) (#338, user decision "both, through the common protocol (ACP)").** (2026-10-31)
@@ -115,7 +117,7 @@ code:
 - **Fix the model field of Codex conversations showing Opus, and a single blocked command cancelling the turn.** (2026-11-09)
   - Source: #399
 - **Let the user add and delete ACP agents, and offer Antigravity (`agy acp`) as a "Found on this computer" suggestion rather than a built-in (user decision "add and delete agents (ACP)", mockup "Agents to hand work to").** (2026-12-14)
-  - Why: agy is a new CLI (1.5), its command may change and its sign-in file is not known. A built-in would make the app code follow it; a suggestion is added in one click and the user fixes the command if it changes.
+  - Why: agy is a new CLI (1.5), its command may change and its sign-in file is not known. A built-in would make the app code follow it; a suggestion is added in one click. Letting the user fix a changed command was withdrawn on 12/17; it is fixed in the app's known list.
   - Revisit when: agy's ACP command and a way to check its sign-in settle enough to make it built in.
   - Source: user decision (12/14 "let's go with (b)": build adding and deleting ACP agents, with agy first)
 - **Drop the name, command and arguments fields from the add dialog; the user clicks one of the ACP CLIs the app knows that is installed on this computer (the user: "why build a feature we don't need?", "fix it once and tell me").** (2026-12-17)

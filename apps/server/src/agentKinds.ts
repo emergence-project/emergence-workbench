@@ -167,11 +167,11 @@ export function agentsHere(home = os.homedir(), configDir?: string): ChatAgents[
     // 앱이 맡는 Codex는 codex만 있으면 깔린 것: 연결부는 대화를 열 때 받는다 (codexAcp.ts의 ensureCodexAcp)
     out.push({ id: spec.id, name: spec.name, installed: !!cmd || (own && !!configDir && !!codexBin(configDir)), ...(version && { version }), login, ...(own ? { bundled: true } : !cmd && { install: spec.install }), ...(key && { key: true }), ...(spec.id === 'codex' && login && codexAccount(home)) })
   }
-  // 사용자가 더한 에이전트 (12/14): 설치 = 실행 파일을 찾음, 로그인 = 마지막 「연결 확인」이 세션을 열었는가 (확인 전에는 모름)
+  // 사용자가 더한 에이전트 (12/14): 설치 = 실행 파일을 찾음, 로그인 = 마지막 「연결 확인」이 세션을 열었는가 (확인 전과, 로그인 말고 다른 까닭으로 실패했을 때는 모름)
   for (const c of readCustomAcp(configDir)) {
     const cmd = acpCommand(customSpec(c), configDir)
     const version = cmd ? versionOf({ ...cmd, args: [] }) : undefined
-    out.push({ id: c.id, name: c.name, installed: !!cmd, ...(version && { version }), ...(c.checked && { login: c.checked.state === 'ok', checked: c.checked }), custom: true, command: [c.command, ...c.args].join(' ') })
+    out.push({ id: c.id, name: c.name, installed: !!cmd, ...(version && { version }), ...(c.checked && { ...(c.checked.state !== 'error' && { login: c.checked.state === 'ok' }), checked: c.checked }), custom: true, command: [c.command, ...c.args].join(' ') })
   }
   return out
 }

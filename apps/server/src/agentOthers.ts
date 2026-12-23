@@ -8,6 +8,8 @@ export interface OtherRunners {
   others?: Partial<Record<'codex' | 'gemini', AgentRunner>>
   /** 사용자가 더한 ACP 에이전트 (목록에 없으면 undefined) */
   otherFor?: (agent: string) => AgentRunner | undefined
+  /** 사용자가 더한 에이전트의 id (/토론의 @이름: 방에 없어도 부른다) */
+  customIds?: () => `x-${string}`[]
 }
 
 /** 그 에이전트의 실행기 (Claude면 undefined). 설정에서 지운 x-이름은 Claude로 몰래 돌리지 않고 알린다 */

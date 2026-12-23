@@ -17,7 +17,8 @@ export function mentionsOf(text: string, custom: readonly AgentKind[] = []): (Ag
   const out = new Set<AgentKind | 'all'>()
   for (const m of text.matchAll(/(?:^|\s)@([A-Za-z][A-Za-z0-9]*|모두)(?=$|[\s.,!?:;)])/g)) {
     const w = m[1]!.toLowerCase()
-    const a = ALIAS[w] ?? custom.find((c) => c.startsWith('x-') && c.slice(2).toLowerCase() === w)
+    // hasOwn: @constructor처럼 객체가 물려받은 이름은 부른 것이 아니다
+    const a = (Object.hasOwn(ALIAS, w) ? ALIAS[w] : undefined) ?? custom.find((c) => c.startsWith('x-') && c.slice(2).toLowerCase() === w)
     if (a) out.add(a)
   }
   return [...out]

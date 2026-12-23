@@ -247,7 +247,7 @@ export async function acpProbe(spec: AcpSpec, configDir?: string, timeoutMs = 20
     return { state: 'ok' }
   } catch (e) {
     return { state: 'error', error: (e instanceof Error ? e.message : String(e)).slice(0, 300) }
-  } finally { if (timer) clearTimeout(timer); if (proc && proc.exitCode === null) proc.kill() }
+  } finally { if (timer) clearTimeout(timer); if (proc) stopChild(proc) }
 }
 
 /** configDir: 설치 파일로 깐 앱의 Codex가 앱이 받은 codex를 찾는 곳 (agentKinds.ts의 acpCommand) */

@@ -33,7 +33,7 @@ function runInTerminal(line: string): Promise<void> {
   return new Promise((resolve, reject) => execFile('osascript', [...script.flatMap((l) => ['-e', l]), line], { timeout: 30_000 }, (e) => (e ? reject(new WorkbenchError(500, e.message)) : resolve())))
 }
 
-export function registerChatOutside(app: FastifyInstance, chats: AgentChats, opts: { sandbox?: boolean }): void {
+export function registerChatOutside(app: FastifyInstance, chats: Pick<AgentChats, 'outsideOf'>, opts: { sandbox?: boolean }): void {
   const launch = !opts.sandbox && !process.env.VITEST
   const guard = (req: FastifyRequest) => {
     if (!fromHere(req)) throw new WorkbenchError(403, t('이 컴퓨터에서 연 화면에서만 엽니다', 'This works only in a window opened on this computer'))
@@ -57,7 +57,8 @@ export function registerChatOutside(app: FastifyInstance, chats: AgentChats, opt
     guard(req)
     if (process.platform !== 'darwin' && launch) throw new WorkbenchError(501, t('맥에서만 터미널에서 이어 할 수 있습니다', 'Continuing in Terminal works only on a Mac'))
     const o = folderOf(req.params.id)
-    if (o.agent === 'codex' || o.agent === 'gemini') throw new WorkbenchError(400, t('Claude Code 대화만 터미널에서 이어 할 수 있습니다', 'Only Claude Code conversations continue in Terminal'))
+    // Codex · Gemini · 사용자가 더한 에이전트(x-이름)의 세션을 claude --resume에 넘기지 않는다
+    if (o.agent && o.agent !== 'claude-code') throw new WorkbenchError(400, t('Claude Code 대화만 터미널에서 이어 할 수 있습니다', 'Only Claude Code conversations continue in Terminal'))
     if (!o.session) throw new WorkbenchError(409, t('아직 이어 할 세션이 없습니다 (첫 차례가 끝나면 생깁니다)', 'No session to continue yet (it appears after the first turn)'))
     // 앱의 에이전트가 같은 세션을 쓰는 동안 두 곳에서 이어 쓰면 대화가 엇갈린다
     if (o.running) throw new WorkbenchError(409, t('대화가 일하는 중입니다. 차례가 끝난 뒤 이어 하세요', 'The conversation is working. Continue after its turn ends'))

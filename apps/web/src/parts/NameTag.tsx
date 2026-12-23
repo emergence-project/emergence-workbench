@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { AgentKind } from '../api'
 import { accountApi, googleApi, networkApi } from '../api'
+import { isCustomAgent } from '../agentKind'
 import { AgentLogo } from '../agentLogos'
 import { t } from '../i18n'
 import { meOf } from '../network/people'
@@ -21,6 +22,7 @@ const FAMILY: [RegExp, AgentKind, string][] = [
 /** 이름의 앞부분으로 에이전트를 알아본다: 로고 종류, 보일 이름(집안 이름), 툴팁에 둘 긴 이름. 모르는 이름이면 로고 없이 그대로 */
 export function agentFace(by: string): { kind: AgentKind | null; name: string; full?: string } {
   const raw = by.trim()
+  if (isCustomAgent(raw)) return { kind: raw, name: agentName(raw) }
   const family = FAMILY.find(([re]) => re.test(raw))
   if (!family) return { kind: null, name: agentName(raw) }
   // 파일에 적힌 값(claude-code · codex)은 화면 이름(Claude Code · Codex)으로 (11/29), 그 밖의 긴 이름은 집안 이름만 남긴다

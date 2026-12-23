@@ -156,7 +156,8 @@ export class DebateChats extends RoomChats {
     if (c.rid === CENTRAL_RID && prompt === undefined && this.groupRoom() && OPEN.test(m.text)) {
       const q = m.text.replace(OPEN, '').replace(/(^|\s)@\S+/g, ' ').replace(/[ \t]+/g, ' ').trim()
       if (!q) throw new WorkbenchError(400, t('/토론 뒤에 물음을 적어 주세요', 'Write the question after /debate'))
-      const agents = mentionsOf(m.text, this.saved.members.map((x) => x.agent)).filter((a): a is AgentKind => a !== 'all')
+      // 더한 에이전트도 Codex · Gemini처럼 방에 없어도 @이름으로 참가자가 된다
+      const agents = mentionsOf(m.text, [...this.saved.members.map((x) => x.agent), ...(this.deps.customIds?.() ?? [])]).filter((a): a is AgentKind => a !== 'all')
       const mine: ChatItem = { kind: 'user', at: now(), text: m.text }
       c.items.push(mine)
       // 열지 못하면(참가자가 모자람 등) 보낸 말을 남기지 않는다: 입력란에 그대로 있어 다시 보내면 두 번 남았다

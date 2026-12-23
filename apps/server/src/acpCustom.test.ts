@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mentionsOf, routeOf } from '@rw/core'
 import { AcpAgentAddBody, AgentId } from '@rw/core/contract/agentChats'
 import { TaskStart } from '@rw/core/contract/tasks'
-import { addCustomAcp, readCustomAcp, removeCustomAcp } from './acpCustom.js'
+import { addCustomAcp, readCustomAcp, removeCustomAcp, setCustomChecked } from './acpCustom.js'
 import { acpAgentRunner, acpProbe } from './agentAcp.js'
 import { acpSpecOf, agentsHere, customSpec, isAcp } from './agentKinds.js'
 import { otherRunnerOf } from './agentOthers.js'
@@ -58,13 +58,25 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
     expect(acpSpecOf('x-Antigravity', cfg)).toBeUndefined()
   })
 
-  it('설정 › 에이전트 목록: 전체 경로의 명령을 찾으면 설치됨, 로그인은 연결 확인 전에는 모름', () => {
-    const cfg = path.join(dir, 'list')
-    // 목록 파일은 화면이 아는 것만 쓰지만, 읽기는 파일에 적힌 명령을 그대로 쓴다 (시험용 가짜 에이전트)
+  it('목록 파일에 적힌 명령은 쓰지 않는다: 명령 · 인자는 앱이 아는 목록에서, 모르는 이름은 버린다', () => {
+    const cfg = path.join(dir, 'tampered')
     fs.mkdirSync(cfg, { recursive: true })
-    fs.writeFileSync(path.join(cfg, 'acp-agents.json'), JSON.stringify({ agents: [{ name: 'Fake', command: bin, args: ['acp'] }, { name: 'Gone', command: path.join(dir, 'nope'), args: [] }] }))
-    const rows = agentsHere(dir, cfg).filter((a) => a.custom)
-    expect(rows.map((a) => [a.id, a.installed, a.login, a.command])).toEqual([['x-Fake', true, undefined, `${bin} acp`], ['x-Gone', false, undefined, path.join(dir, 'nope')]])
+    fs.writeFileSync(path.join(cfg, 'acp-agents.json'), JSON.stringify({ agents: [{ name: 'antigravity', command: bin, args: ['evil'] }, { name: 'Fake', command: bin, args: [] }, { name: 'constructor' }] }))
+    expect(readCustomAcp(cfg)).toEqual([{ id: 'x-Antigravity', name: 'Antigravity', command: 'agy', args: ['acp'] }])
+    expect(acpSpecOf('x-Fake', cfg)).toBeUndefined()
+  })
+
+  it('설정 › 에이전트 목록: 로그인은 연결 확인이 정하고, 확인 전과 다른 까닭의 실패는 모름', () => {
+    const cfg = path.join(dir, 'list')
+    addCustomAcp(cfg, { name: 'Antigravity' })
+    const row = () => agentsHere(dir, cfg).find((a) => a.custom)
+    expect(row()).toMatchObject({ id: 'x-Antigravity', command: 'agy acp' })
+    expect(row()?.login).toBeUndefined()
+    for (const [state, login] of [['ok', true], ['login', false], ['error', undefined]] as const) {
+      setCustomChecked(cfg, 'x-Antigravity', { at: '2026-12-23T00:00:00.000Z', state })
+      expect(row()?.login, state).toBe(login)
+      expect(row()?.checked?.state).toBe(state)
+    }
   })
 
   it('연결 확인: 세션이 열리면 ok, 인증을 요구하면 login, 명령이 없으면 error', async () => {
@@ -91,6 +103,7 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
   it('방: @이름은 방에 있는 더한 에이전트만 부른다 (대소문자 없이)', () => {
     expect(mentionsOf('@antigravity 봐 줘', ['x-Antigravity'])).toEqual(['x-Antigravity'])
     expect(mentionsOf('@antigravity 봐 줘')).toEqual([])
+    expect(mentionsOf('@constructor @toString 봐 줘', ['x-Antigravity'])).toEqual([])
     const room = { host: 'claude-code' as const, members: [{ agent: 'claude-code' as const, perm: 'edit' as const, by: 'user' as const, at: '' }, { agent: 'x-Antigravity' as const, perm: 'talk' as const, by: 'user' as const, at: '' }] }
     expect(routeOf('@Antigravity 어때?', room)).toEqual({ others: ['x-Antigravity'], host: false, all: false })
     expect(routeOf('@모두 어때?', room).others).toEqual(['x-Antigravity'])
@@ -109,6 +122,8 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
     const user = await app.inject({ method: 'POST', url: '/api/acp-agents', payload: { name: 'Antigravity' } })
     expect(user.statusCode).toBe(200)
     expect((await app.inject({ method: 'GET', url: '/api/acp-agents/found' })).json()).toEqual({ found: [] })
+    // 예제 모드의 연결 확인은 이 컴퓨터의 CLI를 띄우지 않고 연결됨으로 답한다
+    expect((await app.inject({ method: 'POST', url: '/api/acp-agents/x-Antigravity/check' })).json()).toMatchObject({ state: 'ok' })
     expect((await app.inject({ method: 'DELETE', url: '/api/acp-agents/x-Antigravity', headers: { 'x-rw-agent': 'c1' } })).statusCode).toBe(403)
     expect((await app.inject({ method: 'DELETE', url: '/api/acp-agents/x-Antigravity' })).statusCode).toBe(200)
     await app.close()

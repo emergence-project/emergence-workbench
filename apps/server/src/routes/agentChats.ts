@@ -26,6 +26,7 @@ import { claudeMcpStore, sampleMcpStore } from '../agentMcp.js'
 import { registerAgentMcp } from './agentMcp.js'
 import { acpAgentRunner } from '../agentAcp.js'
 import { ACP_AGENTS, acpSpecOf, agentsHere, isAcp } from '../agentKinds.js'
+import { readCustomAcp } from '../acpCustom.js'
 import { registerAcpAgents } from './acpAgents.js'
 import { ensureCodexAcp } from '../codexAcp.js'
 import { codexAsk } from '../codexCli.js'
@@ -151,8 +152,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     dir: path.join(registry.configDir, 'agent-chats'),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir)), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
-    // 사용자가 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나 (설정에서 고치면 새 실행기)
-    ...(!runner && { otherFor: (agent: string) => {
+    // 사용자가 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
+    ...(!runner && { customIds: () => readCustomAcp(registry.configDir).map((x) => x.id), otherFor: (agent: string) => {
       const spec = acpSpecOf(agent, registry.configDir)
       if (!spec?.custom) return undefined
       const key = JSON.stringify([spec.id, spec.bin, spec.args])

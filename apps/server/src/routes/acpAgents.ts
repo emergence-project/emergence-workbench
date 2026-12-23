@@ -14,7 +14,7 @@ const humanOnly = (req: FastifyRequest) => {
   if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('맡길 에이전트는 사용자가 설정 화면에서 더하고 지웁니다. 에이전트 도구로는 하지 못합니다', 'Agents to hand work to are added and removed by the user in Settings. An agent tool cannot do it'))
 }
 
-/** sample: 예제 모드 · 시험. 「이 컴퓨터에서 찾음」은 이 컴퓨터를 보지 않고 알려진 것을 다 보인다 (그림이 컴퓨터마다 같게) */
+/** sample: 예제 모드 · 시험. 「이 컴퓨터에서 찾음」은 이 컴퓨터를 보지 않고 알려진 것을 다 보이고, 「연결 확인」은 늘 연결됨이다 (그림이 컴퓨터마다 같게) */
 export function registerAcpAgents(app: FastifyInstance, configDir: string, sample: boolean): void {
   app.get('/api/acp-agents/found', replies(C.AcpAgentFound), async (): Promise<C.AcpAgentFound> => {
     const added = readCustomAcp(configDir)
@@ -40,7 +40,8 @@ export function registerAcpAgents(app: FastifyInstance, configDir: string, sampl
     humanOnly(req)
     const c = readCustomAcp(configDir).find((x) => x.id === req.params.id)
     if (!c) throw new WorkbenchError(404, t('그 에이전트가 목록에 없습니다', 'That agent is not in the list'))
-    const r = await acpProbe(customSpec(c), configDir)
+    // 예제 모드는 이 컴퓨터의 CLI를 띄우지 않는다
+    const r = sample ? { state: 'ok' as const, error: undefined } : await acpProbe(customSpec(c), configDir)
     const checked: C.AcpCheck = { at: new Date().toISOString(), state: r.state, ...(r.error && { error: r.error }) }
     setCustomChecked(configDir, c.id, checked)
     return checked

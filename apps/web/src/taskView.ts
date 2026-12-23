@@ -22,7 +22,8 @@ export const taskTitles = new Map<string, string>()
 export const needsJudgment = (t: Task) => t.state === 'result' || t.state === 'proposed'
 
 const AGENT_NAMES: Record<string, string> = { 'claude-code': 'Claude Code', codex: 'Codex', mcp: 'MCP' }
-export const agentName = (agent: string) => AGENT_NAMES[agent] ?? agent
+/** 사용자가 더한 에이전트(x-이름)는 그 이름만 */
+export const agentName = (agent: string) => AGENT_NAMES[agent] ?? agent.replace(/^x-/, '')
 
 /** "2026-10-05 09:10" → 그 시각(ms). 읽을 수 없으면 null */
 export function stampMs(stamp: string | undefined): number | null {

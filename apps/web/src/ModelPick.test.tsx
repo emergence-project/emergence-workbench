@@ -76,6 +76,9 @@ describe('설정이 덜 됐을 때', () => {
     expect(agentTrouble({ id: 'gemini', installed: true, login: false })).toBe('key')
     expect(agentTrouble({ id: 'codex', installed: true })).toBeUndefined()
     expect(agentTrouble(undefined)).toBeUndefined()
+    // 더한 에이전트: 연결 확인이 로그인 말고 다른 까닭으로 실패하면 「로그인 안 됨」이라 하지 않는다
+    expect(agentTrouble({ id: 'x-Antigravity', installed: true, checked: { state: 'error' } })).toBe('connect')
+    expect(agentTrouble({ id: 'x-Antigravity', installed: true, login: false, checked: { state: 'login' } })).toBe('login')
   })
   it('고치는 화면: Gemini 설치만 권한, 나머지는 계정', () => {
     expect(troubleRoute('gemini', 'install')).toMatchObject({ page: 'settings', part: 'agents', sub: 'permissions' })
