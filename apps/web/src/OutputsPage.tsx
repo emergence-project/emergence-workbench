@@ -19,7 +19,7 @@ import { openRight, wantRepoFile } from './noteScreen'
 import { qk } from './queries'
 import { OutputPreview, VersionWho } from './OutputPreview'
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
-import { bytes, filterOutputs, formatLabel, GROUP_LABEL, keepOutputOrder, NO_FILTER, onSecondPress, openOutputTab, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, repoFigures, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
+import { bytes, changedNotes, filterOutputs, formatLabel, GROUP_LABEL, keepOutputOrder, NO_FILTER, onSecondPress, openOutputTab, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, repoFigures, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
 import { api, type OutputRow } from './api'
 import { Empty, EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
@@ -40,7 +40,7 @@ export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
  * onOpen이 있으면 두 번 누르기(고른 카드에서 Enter도)가 작업물을 탭으로 연다. 한 번 누르기와 Space는 그대로 onPick
  */
 export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, pic, onPick, onOpen }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; /** 대화 안 카드: 파일 경로 (chatOpen.tsx가 같은 답의 것을 모은다) */ pic?: string; onPick(el: HTMLElement): void; onOpen?(): void }) {
-  const last = o.versions[o.versions.length - 1]
+  const last = o.versions[o.versions.length - 1], changed = changedNotes(o)
   return (
     <Card link on={on || chosen} className="ocard" data-ui="작업물 카드" data-ui-item={o.name} data-pic={pic} data-pic-rid={pic && rid} tabIndex={0} role="button" aria-pressed={picking ? chosen : on}
       onClick={(e) => { onPick(e.currentTarget); if (onOpen) onSecondPress(e, onOpen) }}
@@ -52,7 +52,8 @@ export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, 
           {o.outsideGit && <Tag line plain title={t('10MB가 넘어 git에 올리지 않음: 다른 컴퓨터에는 없습니다', 'Over 10 MB and kept out of git: not on your other computers')}>{t('이 컴퓨터에만', 'This computer only')}</Tag>}
           {o.versions.length > 1 && <Tag line plain>{t(`판 ${o.versions.length}`, `v${o.versions.length}`)}</Tag>}
         </span>}
-        <span className="out-state"><Tag plain title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}</Tag></span>
+        <span className="out-state"><Tag plain title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}</Tag>
+          {changed && <Tag plain title={t('이 작업물을 쓰는 노트도 새 버전을 보입니다. 정보 패널의 사용처에서 엽니다', 'The notes that use this output now show the new version. Open them from Used in, in the info panel')}>{changed}</Tag>}</span>
       </>}
       top={<>
         {o.state === 'waiting' && <CardTurn tip={t('기다림: 아직 보지 않음', 'Waiting: not looked at yet')} />}

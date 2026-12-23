@@ -43,6 +43,8 @@ export const OutputUse = z.object({
   rid: z.string().optional(),
   /** 이 작업물을 가져온 공용 그림을 ![[이름]]으로 넣은 노트 · 개념노트: 그 공용 그림 (명세 51 B) */
   via: z.object({ id: z.string(), name: z.string() }).strict().optional(),
+  /** 노트만: 사용자가 아직 보지 않은 새 판이 오기 전부터 쓰던 노트라, 그 판으로 함께 바뀌었다 (명세 114) */
+  changed: z.literal(true).optional(),
 }).strict()
 
 export const OutputRow = z.object({
