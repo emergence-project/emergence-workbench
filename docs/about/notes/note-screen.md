@@ -17,6 +17,7 @@ code:
   - apps/web/src/NoteScreenFrame.tsx
   - apps/web/src/MarkdownNote.tsx
   - apps/web/src/outputMention.ts
+  - apps/web/src/noteRefs.ts
   - apps/web/src/RightRail.tsx
   - apps/web/src/RightSidebar.tsx
   - apps/web/src/noteEdit.tsx
@@ -36,6 +37,11 @@ figure: NoteToolbarFigure
   - Markdown 편집기는 닫히지 않은 `$$`, `\[`, `\(`에 빨강 물결 밑줄을 긋습니다. 바로 보기에서는 커서가 든 수식에만 긋습니다.
   - 바로 보기는 커서가 있는 줄과 커서가 든 수식만 원문으로 보이고, 나머지는 읽기 화면처럼 보입니다. 예를 들어 `>` 인용은 왼쪽 선으로 보입니다(11/4).
 - Markdown 노트의 글에 적힌 작업물 경로는 읽기 화면과 바로 보기에서 작업물 이름 칩으로 보입니다. 칩을 누르거나 Enter를 누르면 그 작업물이 탭으로 열립니다. 화면을 나눴으면 옆 패널에, 아니면 같은 패널의 새 탭에 엽니다. 파일의 글은 그대로이고, 없는 작업물의 경로는 적은 그대로 보입니다. 그림으로 넣은 작업물은 그림으로 남습니다. 컴파일한 PDF에는 칩이 없습니다.
+- Markdown 노트에 백틱으로 적은 저장소 파일 경로는 읽기 화면에서 파일 이름 칩으로 보입니다(12/23). 가리키면 전체 경로가 보이고, 누르거나 Enter를 누르면 그 파일이 탭으로 열립니다.
+  - 칩은 흰 바탕이고, 앞의 종류 기호에만 색이 있습니다. 코드 · 설정은 청록, 문서(Markdown · LaTeX · PDF)는 초록, 자료 · 그림은 자주, 그 밖은 무채색입니다.
+  - 긴 이름은 앞부분과 확장자만 남기고 …으로 줄입니다. 한 노트에 이름이 같은 파일이 둘이면 위 폴더를 붙입니다. 옮기거나 지운 파일은 옆에 「옮김」 · 「지움」이 붙습니다.
+  - 7자 이상의 커밋 번호는 파랑 밑줄과 ↗로 보이고, 누르면 GitHub의 그 커밋을 엽니다. GitHub에 올린 커밋만 링크가 됩니다.
+  - 저장소에 없는 경로와 커밋, 폴더 없이 이름만 적은 파일, 폴더 경로, 명령 속 경로, 코드 블록은 적은 그대로 보입니다. 노트 파일의 글은 바뀌지 않고, 수정하는 화면에는 칩이 없습니다.
 - 그림 문단에 작업물 그림을 적으면(`![설명](../../outputs/<작업물>/<파일>)`) 노트에 그 그림이 보입니다. 앞 판과 다른 폴더의 파일은 보이지 않습니다. 이름에 빈칸이나 괄호가 있으면 경로를 `<…>`로 감쌉니다. 감싼 그림에는 그림 번호가 붙지 않고, 컴파일한 PDF에는 아직 들어가지 않습니다.
 - ▶은 노트를 컴파일하고 PDF를 옆 패널에 엽니다.
 - 앱은 저장 중, 충돌, 실패와 그 해결 버튼을 숨기지 않습니다. PDF가 노트보다 오래되었으면 「PDF는 이전 결과」를 보입니다.
@@ -71,6 +77,10 @@ figure: NoteToolbarFigure
 - **터미널을 오른쪽 사이드바에서 빼고 에이전트 대화 창 안에 둔다.** (2026-11-23)
   - 출처: #658
 - **머리줄에서 시계와 코멘트를 뺀다. 이력은 정보 패널의 시계가, 기록은 오른쪽 레일이 연다.** (2026-11-28)
+- **노트 본문의 파일 경로는 이름만 적힌 흰 칩으로, 커밋은 GitHub 링크로 보인다. 색은 종류 기호에만 둔다.** (2026-12-23)
+  - 까닭: 노트에 적은 근거를 저장소를 따로 열지 않고 따라간다. 코드와 문서를 색으로 가르되, VS Code처럼 이름은 글자 색으로 두어 읽기를 방해하지 않는다. 「상세한 상위 경로보다 파일 이름 정도만 있어도 충분하지 않을까?」
+  - 다시 볼 때: 이름만으로 어느 파일인지 헷갈린다는 말이 나올 때.
+  - 출처: 사용자 결정(12/23 시안 카드에서 종이 윤곽을 뺀 기호를 고름)
 
 <!-- en -->
 - All notes use the same screen. In the reading view, the body starts with the title and ends with the cited papers. `$…$` in a note name shows as math in the title, on cards and in the sidebar (11/21).
@@ -80,6 +90,11 @@ figure: NoteToolbarFigure
   - The Markdown editor puts a red wavy underline under an unclosed `$$`, `\[` or `\(`. In Live, it underlines only the math that holds the cursor.
   - Live shows the source only for the line with the cursor and the math that holds the cursor; the rest looks like the reading view. For example, a `>` quote shows with a line on the left (11/4).
 - An output path written in a Markdown note shows as a chip with the output's name, in the reading view and in Live. Click the chip or press Enter on it to open that output as a tab: in the other pane when the window is split, or as a new tab in the same pane when it is not. The text in the file stays as it is, and the path of an output that does not exist shows exactly as written. An output embedded as a picture stays a picture. A compiled PDF has no chips.
+- A repository file path written in backticks in a Markdown note shows as a chip with the file name in the reading view (12/23). Hovering shows the full path, and a click or Enter opens the file as a tab.
+  - The chip has a white background, and only the file type mark in front has color: teal for code and settings, green for documents (Markdown, LaTeX, PDF), magenta for data and pictures, neutral for the rest.
+  - A long name is shortened with … and keeps its start and its extension. When two files in one note have the same name, the parent folder is added. A moved or deleted file has "Moved" or "Deleted" beside it.
+  - A commit number of 7 or more characters shows as a blue underlined link with ↗ and opens that commit on GitHub. Only commits that are on GitHub become links.
+  - Paths and commits that are not in the repository, file names without a folder, folder paths, paths inside commands and code blocks show exactly as written. The text in the note file does not change, and the editing view has no chips.
 - A figure paragraph that names an output picture (`![caption](../../outputs/<output>/<file>)`) shows that picture in the note. Older versions and files in other folders are not shown. When the file name has a space or parentheses, wrap the path in `<…>`. A wrapped picture gets no figure number and is not in the compiled PDF yet.
 - ▶ compiles the note and opens the PDF in the side panel.
 - The app does not hide Saving, Conflict, Failed and their resolve buttons. If the PDF is older than the note, it shows "PDF is an earlier result".
@@ -115,3 +130,7 @@ figure: NoteToolbarFigure
 - **Move the terminal from the right sidebar into the agent conversation window.** (2026-11-23)
   - Source: #658
 - **Remove the clock and Comment from the header row. The clock in the Info panel opens the history, and the right rail opens the records.** (2026-11-28)
+- **A file path in a note body shows as a white chip with only the file name, and a commit as a GitHub link. Only the file type mark has color.** (2026-12-23)
+  - Why: the user follows the evidence written in a note without opening the repository separately. Color tells code from documents, but the name stays in the text color, as in VS Code, so that it does not disturb reading. "Wouldn't the file name be enough, rather than the detailed parent path?"
+  - Revisit when: someone says the name alone does not tell which file it is.
+  - Source: user decision (picked the marks without the paper outline on the 12/23 mockup card)

@@ -50,6 +50,8 @@ export const qk = {
   figureOutputs: ['figure-outputs'] as const,
   /** 기록 글 속 저장소 경로 하나 (찾기만 · 내용까지) */
   repoFile: (rid: string, path: string, body: boolean) => ['project', rid, 'file', path, body] as const,
+  /** 노트에 적힌 커밋 번호 가운데 GitHub에서 열리는 것 */
+  repoCommits: (rid: string, shas: string) => ['project', rid, 'commits', shas] as const,
   /** 기록 글 속 저장소 경로 전부: 노트 · 블록 · sources 파일이 바뀌면 다시 찾는다 */
   repoFiles: (rid: string) => ['project', rid, 'file'] as const,
   /** 지침 파일의 목록 · 하나 (명세 126). repoFiles 아래라 workbench/rules/가 바뀌면 함께 다시 받는다 */
