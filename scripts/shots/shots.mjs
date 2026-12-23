@@ -585,6 +585,28 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
       })
     }
+    if (name.startsWith('agent-info-') && done) {
+      // 프로젝트 정보 제안 카드 (12/23): 끝난 대화에 카드가 있는 것처럼 대화 응답만 바꾼다 (card = 답하기 전, edit = 「수정」을 누른 창, done = 답한 뒤의 두 줄)
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const summary = await fetch(`${base}api/researches/${encodeURIComponent(rid)}`).then((r) => r.json())
+      const listed = (await fetch(`${base}api/researches`).then((r) => r.json())).researches.find((r) => r.id === rid)
+      const was = summary.research.question
+      const card = {
+        kind: 'info', at, id: 'shot-info-1', rid, project: summary.research.title,
+        why: en ? 'Checking small maps by computer is now part of the goal, so the description and status should match.' : '작은 지도를 컴퓨터로 확인하는 일이 목표에 들어와 설명과 진행 상태를 맞춥니다.',
+        now: { question: was, fields: listed.fields, state: listed.state },
+        next: { question: `${was}\n${en ? '- Check every map with $n \\le 12$ regions by computer' : '- 나라가 $n \\le 12$개인 지도를 모두 컴퓨터로 확인'}`, fields: [...listed.fields, en ? 'Graph theory' : '그래프 이론'], state: listed.state === 'paused' ? 'active' : 'paused' },
+      }
+      const cards = name !== 'agent-info-done' ? [card] : [{ ...card, id: 'shot-info-a', answer: 'changed', edited: true }, { ...card, id: 'shot-info-b', answer: 'dropped' }]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
+      })
+    }
     if (name.includes('agent-feedback-card') && central) {
       // 피드백 카드 (12/1): 중앙이 feedback_add로 남기려는 글이 카드로 떠 있는 것처럼(done은 올린 것 하나 · 올리지 않은 것 하나) 중앙 대화 응답만 바꾼다
       await page.goto('about:blank') // 앞 화면과 같은 주소라 새 문서로 열어야 대화를 다시 받는다 (고치던 글도 비운다)
@@ -1054,7 +1076,11 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
+<<<<<<< HEAD
     if (name === 'agent-ask-heavy' || name === 'agent-guide-card' || name.startsWith('agent-confirm-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+=======
+    if (name === 'agent-ask-heavy' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+>>>>>>> origin/main
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

@@ -2,6 +2,8 @@
 import { z } from 'zod'
 import { TalkFrom, TalkLine, TurnsCard } from './agentTalk.js'
 import { ConfirmCard } from './agentConfirm.js'
+import { GuideCard } from './agentGuideCard.js'
+import { InfoCard } from './projectInfoCard.js'
 import { ChatChecks } from './agentCi.js'
 import { ACCOUNT_ROLES, ClaudeAccountRow } from './claudeAccounts.js'
 import { ContextBreakdown } from './agentContext.js'
@@ -205,6 +207,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
   TurnsCard,
   /** 확정 카드 「확정할까요?」 (명세 95, contract/agentConfirm.ts) */
   ConfirmCard,
+  /** 지침 제안 카드 「지침을 바꿀까요?」 (명세 126, contract/agentGuideCard.ts) */
+  GuideCard,
+  /** 프로젝트 정보 제안 카드 「프로젝트 정보를 바꿀까요?」 (12/23, contract/projectInfoCard.ts) */
+  InfoCard,
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**

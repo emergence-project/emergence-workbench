@@ -48,6 +48,7 @@ export function feedbackCardWaiting(items: readonly ChatItem[]): ChatRow['waitin
     if (it.kind === 'project' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트를 만들까요? · ${it.proj.title}`)) }
     if (it.kind === 'turns' && !it.answer) return { kind: 'question', text: '대화끼리 더 주고받게 할까요?' }
     if (it.kind === 'confirm' && !it.answer) return { kind: 'question', text: cut(oneLine(`확정할까요? · ${it.repo.name} · ${it.branch}`)) }
+    if (it.kind === 'info' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트 정보를 바꿀까요? · ${it.project} · ${it.why}`)) }
     if (it.kind === 'send' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트로 보낼까요? · ${it.send.title} · ${firstLine(it.send.text)}`)) }
     if (it.kind === 'guide' && !it.answer) return { kind: 'question', text: cut(oneLine(`지침을 바꿀까요? · ${it.guide.file === COMMON_GUIDE ? '공통 규칙' : it.guide.file}`)) }
     if (it.kind !== 'feedback' || it.answer) continue
