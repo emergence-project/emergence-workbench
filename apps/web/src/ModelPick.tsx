@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { AgentKind, ChatEffort } from './api'
 import type { Settings } from './ChatComposer'
-import { AGENT_KINDS, AGENT_NAME, AgentChip, agentSwitch, effortsOf, familyName, familyOf, fitEffort, modelFamilies, pickFamily, readyAgent, useAgentKinds, useComposerAccount, useModels } from './AgentPick'
+import { AGENT_KINDS, AgentChip, agentName, agentSwitch, effortsOf, familyName, familyOf, fitEffort, modelFamilies, pickFamily, readyAgent, useAgentKinds, useComposerAccount, useModels } from './AgentPick'
 import { agentOf } from './agentKind'
 import { AgentLogo } from './agentLogos'
 import { agentTrouble, TROUBLE_NAME, troubleRoute } from './agentTrouble'
@@ -54,7 +54,7 @@ export function ModelPick({ settings, rid, fixed, onSettings }: { settings: Sett
   const model = familyName(settings.model, models)
   const what = now ? `${model} · ${now}` : model
   return (
-    <PopButton pill ui="모델 고르기" tip={t(`에이전트 · 모델 · 노력: ${AGENT_NAME[agent]} · ${what}`, `Agent · model · effort: ${AGENT_NAME[agent]} · ${what}`) + (account?.tip ?? '')}
+    <PopButton pill ui="모델 고르기" tip={t(`에이전트 · 모델 · 노력: ${agentName(agent)} · ${what}`, `Agent · model · effort: ${agentName(agent)} · ${what}`) + (account?.tip ?? '')}
       label={<><AgentLogo agent={agent} /><span className="ac-pop-text">{what}</span>{account?.name && <span className="ac-pop-acct muted" data-ui="입력란 계정">{account.name}</span>}{bad && <span className="turn-dot" role="img" aria-label={t('설정이 덜 됨', 'Setup needed')} />}<span aria-hidden>▾</span></>}>
       {(close) => <ModelMenu settings={settings} account={account} fixed={fixed} onSettings={onSettings} close={close} />}
     </PopButton>
@@ -80,7 +80,7 @@ export function ModelMenu({ settings, account, fixed, onSettings, close }: { set
   const why = troubleOf(about)
   const fix: { text: string; to: Route } | undefined = !asked && signedOut(account)
     ? { text: t('로그인 풀림', 'Signed out'), to: troubleRoute(now, 'login') }
-    : why && { text: `${AGENT_NAME[about]} ${TROUBLE_NAME[why]}`, to: troubleRoute(about, why) }
+    : why && { text: `${agentName(about)} ${TROUBLE_NAME[why]}`, to: troubleRoute(about, why) }
   const to = href(fix?.to ?? { page: 'settings', part: 'agents', sub: 'accounts' })
   return <>
     <div className="mp-cols">

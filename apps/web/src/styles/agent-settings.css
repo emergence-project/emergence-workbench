@@ -53,6 +53,9 @@
 .ag-kind:disabled { opacity: .5; cursor: default; }
 .ag-kind-desc { color: var(--text-3); font-size: var(--fs-xs); }
 .notes.ag-hint { margin: 0; background: var(--bg-sunken); color: var(--text-2); }
+/* 에이전트 추가 창의 찾은 줄: 로고 · 이름 · 명령, 「추가」는 오른쪽 끝 */
+.ag-found { display: flex; align-items: center; gap: var(--sp-2); }
+.ag-found > button { margin-left: auto; }
 
 /* 대화 기본 설정 */
 .ag-order { max-width: none; margin-bottom: var(--sp-2); }

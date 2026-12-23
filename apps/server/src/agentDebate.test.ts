@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { DebateChats, pickLine } from './agentDebate.js'
+import type { OtherRunners } from './agentOthers.js'
 
 type Ask = { prompt: string; model?: string; effort?: string }
 
@@ -18,13 +19,13 @@ describe('토론', () => {
     yield { type: 'result', ok: true }
   }
   /** codex = review, gemini · 정리 = side. 단계는 물음 머리로 가린다 */
-  const make = (codex: (p: string) => string, side: (p: string) => string, wait: () => Promise<void> = async () => {}) => {
+  const make = (codex: (p: string) => string, side: (p: string) => string, wait: () => Promise<void> = async () => {}, others: OtherRunners = {}) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-debate-'))
     dirs.push(dir)
     const asked: { who: 'codex' | 'side'; o: Ask }[] = []
     const runner = Object.assign(fake, { side: async (o: Ask) => { asked.push({ who: 'side', o }); await wait(); return side(o.prompt) } })
     const review = vi.fn(async (o: Ask) => { asked.push({ who: 'codex', o }); await wait(); return codex(o.prompt) })
-    const chats = new DebateChats({ dir: path.join(dir, 'chats'), runner, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, review })
+    const chats = new DebateChats({ dir: path.join(dir, 'chats'), runner, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, review, ...others })
     return { chats, dir, asked }
   }
   const stageOf = (p: string) => (p.includes('sum up a debate') ? 'sum' : p.includes('This is the critique step') ? 'critique' : p.includes('This is the revise step') ? 'revise' : 'answer')
@@ -135,6 +136,13 @@ describe('토론', () => {
     expect(() => chats.send(id, { text: '또' })).toThrow(/도는 중/)
     expect(() => chats.endDebate(id)).toThrow(/도는 중/)
     await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
+  })
+
+  it('사용자가 더한 에이전트는 방에 없어도 @이름으로 참가한다 (Codex · Gemini와 같게)', async () => {
+    const { chats } = make(() => '판정: 맞음 — 됨', () => SUM, undefined, { customIds: () => ['x-Antigravity'], otherFor: () => fake })
+    const { id } = await open(chats, '/토론 맞아? @codex @antigravity')
+    expect(chats.get(id).debate?.seats.map((s) => s.agent)).toEqual(['codex', 'x-Antigravity'])
+    expect(chats.get(id).items.find((x) => x.kind === 'member' && x.by === 'x-Antigravity')).toMatchObject({ text: '방장 답' })
   })
 
   it('참가자가 하나면 열지 않는다 (기본은 방장 말고 방 사람)', async () => {

@@ -33,6 +33,7 @@ describe('에이전트 저장은 에이전트 이름으로 커밋 (11/8 15:16 �
   it('에이전트 이름을 git 작성자로', () => {
     expect(agentAuthor('claude')).toEqual({ name: 'Claude', email: 'claude@agents.emergence-workbench' })
     expect(agentAuthor('codex').name).toBe('Codex')
+    expect(agentAuthor('x-Antigravity')).toEqual({ name: 'Antigravity', email: 'antigravity@agents.emergence-workbench' })
     expect(agentAuthor(undefined).name).toBe('Agent')
   })
 

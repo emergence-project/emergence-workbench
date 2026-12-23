@@ -4,7 +4,7 @@
  * 파일 형식은 docs/agent-delegated-work.md, 여기는 앱 서버와 화면 사이의 모양이다.
  */
 import { z } from 'zod'
-import { AGENT_KINDS, CHAT_EFFORTS, ChatModel } from './agentChatsItems.js'
+import { AgentId, CHAT_EFFORTS, ChatModel } from './agentChatsItems.js'
 
 // ---------- 응답 ----------
 
@@ -211,7 +211,7 @@ const ordinal = z.union([z.number().int().positive(), z.string().regex(/^\d+$/).
 const baseHash = z.string().min(1, 'baseHash (the hash received when reading) is required')
 
 /** 새 대화에 맡길 때 고른 것 (대화 입력란의 고르기와 같은 값). 고르지 않은 칸은 대화 종류별 설정을 따른다 */
-export const TaskStart = z.object({ agent: z.enum(AGENT_KINDS).optional(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional(), account: z.string().min(1).max(64).optional() }).strict()
+export const TaskStart = z.object({ agent: AgentId.optional(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional(), account: z.string().min(1).max(64).optional() }).strict()
 export const NewTaskBody = z.object({
   title: z.string(),
   task: z.string(),
