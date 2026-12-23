@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import {
-  addWidget, foldLayout, GRID_COLS, GRID_GAP_PX, GRID_ROW_PX, GRID_WIDE_COLS, gridColsFor, moveWidget, nudgeWidget, removeWidget, resizeWidget, settle,
+  addWidget, foldLayout, GRID_COLS, GRID_GAP_PX, GRID_ROW_PX, GRID_WIDE_COLS, gridColsFor, moveWidget, nudgeWidget, removeWidget, resizeWidget, overlaps, settle,
   type WidgetAmount, type WidgetPeriod, type WidgetPlace, type WidgetSize, type WidgetView,
 } from '@rw/core'
 import { Icon } from '../icons'
@@ -37,6 +37,8 @@ export interface WidgetDef {
   at?: { x: number; y: number }
   /** 5칸 격자의 처음 크기와 자리 (wide를 받은 화면만). at이 없으면 5칸 기본 배치에 들지 않는다 */
   wide?: { size: WidgetSize; at?: { x: number; y: number } }
+  /** 저장한 배치에 새로 끼울 때 밀지 않을 위젯 (명세 114): 기본 자리가 이 위젯과 겹치면 그 바로 아래에 격자 폭 전체로 놓는다 */
+  under?: string
   /** 위젯 밖으로 떠 나오는 판(찾기 결과 등)을 자르지 않는다. 내용은 제 칸 안에 맞춰야 한다 */
   spill?: boolean
   /** 한 줄 높이일 때 내용 높이만 쓴다 (찾기 칸, 12/12): 그 줄에 이런 위젯만 있으면 보기에서 줄 높이를 내용에 맞춘다 (rowTracks) */
@@ -48,7 +50,7 @@ export interface WidgetDef {
 }
 
 /** 배치 계산에 쓰는 위젯 정의의 부분 (그리는 함수 없이) */
-export type WidgetShape = Pick<WidgetDef, 'id' | 'size' | 'min' | 'at' | 'wide'>
+export type WidgetShape = Pick<WidgetDef, 'id' | 'size' | 'min' | 'at' | 'wide' | 'under'>
 
 /**
  * 4 · 5칸 격자의 줄 높이 (grid-template-rows). 줄은 96px이다. 보기에서 한 줄을 한 줄 높이의 fit 위젯(찾기 칸)만 차지하면 그 줄은 내용 높이다:
@@ -91,7 +93,7 @@ export const defaultLayout = (defs: readonly WidgetShape[], cols = GRID_COLS): W
 /**
  * 저장된 배치를 이 화면의 위젯에 맞춘다: 없으면 기본 배치, 모르는 위젯은 빼고, 최소 크기보다 작으면 늘린다.
  * known(배치를 저장할 때 알던 위젯, 12/8 @rw/core knownOf)을 받으면, 기본 배치에 드는 위젯 가운데 그 목록에 없던 것(저장한 뒤 새로 생긴 위젯)을
- * 기본 자리에 더하고 겹치는 위젯은 아래로 민다. 목록에 있는데 배치에 없는 위젯은 사용자가 뺀 것이라 더하지 않는다
+ * 기본 자리에 더하고 겹치는 위젯은 아래로 민다(under로 적은 위젯은 밀지 않고 그 아래에 놓는다). 목록에 있는데 배치에 없는 위젯은 사용자가 뺀 것이라 더하지 않는다
  */
 export function resolveLayout(defs: readonly WidgetShape[], stored: readonly WidgetPlace[] | undefined, cols = GRID_COLS, known?: readonly string[]): WidgetPlace[] {
   if (!stored) return defaultLayout(defs, cols)
@@ -105,7 +107,10 @@ export function resolveLayout(defs: readonly WidgetShape[], stored: readonly Wid
   for (const d of defs) {
     if (known.includes(d.id) || list.some((p) => p.id === d.id)) continue
     const { size, at } = shapeFor(d, cols)
-    if (at) list = settle([...list, { id: d.id, x: Math.min(at.x, cols - size.w), y: at.y, w: size.w, h: size.h }], d.id)
+    if (!at) continue
+    const place: WidgetPlace = { id: d.id, x: Math.min(at.x, cols - size.w), y: at.y, w: size.w, h: size.h }
+    const keep = list.find((p) => p.id === d.under)
+    list = settle([...list, keep && overlaps(place, keep) ? { ...place, x: 0, y: keep.y + keep.h, w: cols } : place], d.id)
   }
   return list
 }

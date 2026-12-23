@@ -472,6 +472,9 @@ export const DEFAULT_SCREENS = [
   ['materials', '#/r/{rid}/notes', '논문 라이브러리로', '재료'],
   // 맡긴 일 보고서의 정보 칸 (11/30 「화면 결정 모음」 8c): 오른쪽 레일의 정보 버튼으로 연 기본정보(종류 · 파일 · 고친 때)와 보고서 절(프로젝트 · 주제 · 맡긴 날 · 결과), 다크.
   // 작업물 (12/2 「작업물 · Outputs」): 정사각 카드 격자(기다림 먼저) · 접힌 보관 · 정리해도 될 것, 보고서를 고른 정보 칸(판 · 근거), 고르기 줄, 삭제 확인 창. 파일은 fixtures/sandbox-extra/workbench/outputs 고른 작업물이 오른쪽 칸을 열어 두므로 배치를 비우는 dark-topic 앞에 둔다
+  // 프로젝트의 에이전트 화면과 그 대화 목록 (명세 114)
+  ['project-agent', '#/r/{rid}/agent', '최근 작업 줄'],
+  ['project-agent-chats', '#/r/{rid}/agent/chats', '[data-ui="프로젝트 대화 목록"] [data-ui="대화 줄"]'],
   ['outputs', '#/r/{rid}/outputs', '작업물 카드'],
   ['outputs-info', '#/r/{rid}/outputs', '작업물 판', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)'],
   ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(4)', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)']],

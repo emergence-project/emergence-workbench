@@ -169,7 +169,7 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     await idle(chats, kid!.id)
     chats.sendKid(kid!.id, '이어서', asker.id) // 같은 요청을 같은 대화에: 줄은 하나
     await idle(chats, kid!.id)
-    expect(lines()).toEqual([{ what: 'taken', to: kid!.id, text: '' }])
+    expect(lines()).toEqual([{ what: 'read', to: c.id, text: '' }, { what: 'taken', to: kid!.id, text: '' }]) // 깨어난 차례가 맡기지 않고 끝남 → 나중에 맡음
     expect(() => chats.help(asker.id, '4절도')).not.toThrow() // 맡았으면 다음 요청을 받는다
     expect(turns()).toBe(0)
 
@@ -201,6 +201,48 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     expect(again.closeRequest({ id: asker.id, result: 'done', text: '끝' })).toMatchObject({ left: false })
     expect(again.get(asker.id).archived).toBe(true)
     again.stopAll()
+  })
+
+  it('중앙이 읽고 맡기지 않은 요청은 「읽음」 한 줄을 한 번만, 맡은 대화를 사용자가 보관하면 「보관함」 한 줄을 남긴다. 깨우지 않는다 (12/23 진행)', async () => {
+    const { chats } = make()
+    const c = chats.talk('시작')
+    await idle(chats, c.id)
+    const asker = chats.create({ rid: 'chiral', text: '혼자 하는 일' })
+    await idle(chats, asker.id)
+    const lines = () => chats.get(asker.id).items.flatMap((i) => (i.kind === 'talk' ? [i.what] : []))
+
+    // 중앙이 다른 차례를 도는 동안 온 요청: 그 차례가 끝나도 아직 읽지 않았다. 사용자가 그 대화에 말해도 줄은 온다
+    chats.talk('[hold] 기다려')
+    await vi.waitFor(() => expect(release).toBeDefined())
+    chats.help(asker.id, '3절도 고쳐야 함')
+    chats.send(asker.id, { text: '계속', typed: true } as SendBody)
+    await idle(chats, asker.id)
+    chats.wakeMs = 100
+    release!()
+    await idle(chats, c.id)
+    expect(lines()).toEqual([])
+    await vi.waitFor(() => expect(lines()).toEqual(['read']))
+    chats.talk('다른 말')
+    await idle(chats, c.id)
+    expect(lines()).toEqual(['read'])
+    expect(chats.get(asker.id).state).toBe('idle')
+
+    const { kid } = await chats.openOrHold({ role: 'project', project: 'other', title: '3절', task: '고쳐', request: asker.id })
+    await idle(chats, kid!.id)
+    chats.help(asker.id, '4절도') // 새 요청은 앞 일의 보관과 따로 센다
+    chats.archive(kid!.id, true)
+    expect(lines()).toEqual(['read', 'taken', 'archived'])
+    await vi.waitFor(() => expect(lines()).toEqual(['read', 'taken', 'archived', 'read']))
+    expect(chats.get(asker.id).state).toBe('idle')
+
+    // 중앙이 그 대화에 바로 답하면 읽음 줄은 없다
+    await idle(chats, c.id)
+    chats.wakeMs = 5
+    chats.closeRequest({ id: asker.id, result: 'done', text: '끝' })
+    chats.talk('또 다른 말')
+    await idle(chats, c.id)
+    expect(lines().at(-1)).toBe('done')
+    chats.stopAll()
   })
 
   it('도구 글: 상태· 앞에 있는 것 · 다시 보내지 말 것을 한 번에 알린다', () => {
