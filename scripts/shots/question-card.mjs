@@ -133,6 +133,18 @@ await steps('question-card-own-then-next', async ({ card, ui, on, answered, sent
   assert.equal(got.answer, 'allow')
   assert.deepEqual(got.answers, { '가 질문': '내가 쓴 답', '다 질문': '다1' })
 })
+// 빨리 두 번 눌러도 보지 못한 다음 질문까지 건너뛰지 않고, 쉬었다 누르면 그 질문을 건너뛴다
+await steps('question-card-double-skip', async ({ page, ui, on, answered, sent }) => {
+  await ui('질문 건너뛰기').dblclick()
+  await on('나')
+  await page.waitForTimeout(700)
+  await on('나')
+  assert.equal(sent.length, 0)
+  await ui('질문 선택지').first().click()
+  await on('다')
+  await ui('질문 건너뛰기').click()
+  assert.deepEqual((await answered()).answers, { '나 질문': '나1' })
+})
 await steps('question-card-close', async ({ card, ui, answered }) => {
   assert.equal(await card.locator('.kcard-top [data-ui="질문 닫기"]').count(), 1)
   await ui('질문 닫기').click()

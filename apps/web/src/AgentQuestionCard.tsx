@@ -1,6 +1,6 @@
 // 질문 카드 (12/13 사용자 「(가) 방법」, 피드백 12/10 09:52 「AskUserQuestion이 도구 코드 그대로 보임」): 에이전트가 AskUserQuestion으로 물으면
 // 허락 카드의 코드 상자 대신 질문 · 선택지 단추를 보인다. 고른 답은 도구의 답으로 에이전트에게 간다 (서버 agentQuestions.ts). 사용자만 답한다
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { Chat } from './api'
 import { askScope, useAnswer, AskFrame, type Ask } from './AgentAskFrame'
 import { CardLabel, CardPager } from './parts/Card'
@@ -8,7 +8,7 @@ import { AskBox, AskHead } from './AgentAskParts'
 import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'
 import { Icon } from './icons'
-import { afterQuestion } from './questionSteps'
+import { afterQuestion, skipGate } from './questionSteps'
 import { ListArea } from './parts/ListArea'
 import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
@@ -60,7 +60,9 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
     else void answer('deny')
   }
   const send = () => { if (valueOf(here)) finish(skipped) }
+  const [maySkip] = useState(skipGate)
   const skip = () => {
+    if (!maySkip(performance.now())) return
     const skips = [...skipped.filter((q) => q !== here), here]
     setSkipped(skips)
     setPicked((p) => ({ ...p, [here]: [] }))

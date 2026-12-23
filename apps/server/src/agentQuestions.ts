@@ -36,8 +36,8 @@ export function answersFit(questions: readonly AskQuestion[], answers: Record<st
   return given.length > 0 && given.every(([k, v]) => v.trim().length > 0 && questions.some((q) => q.question === k))
 }
 
-/** 도구에 돌려줄 답: 건너뛴 질문도 그렇다고 적어, 에이전트가 답이 빠진 까닭을 안다 */
-const SKIPPED = '(The user skipped this question. Do not take it as a choice: decide it yourself or ask again later.)'
+/** 도구에 돌려줄 답: 건너뛴 질문은 답이 없고 승인도 아니라고 적는다. 에이전트에게 정하기를 맡긴 것으로 읽히지 않게 */
+export const SKIPPED = '(No answer: the user skipped this question. This is not an approval and not a choice of any option.)'
 export function toolAnswers(questions: readonly AskQuestion[], answers: Record<string, string>): Record<string, string> {
   return Object.fromEntries(questions.map((q) => [q.question, answers[q.question] ?? SKIPPED]))
 }

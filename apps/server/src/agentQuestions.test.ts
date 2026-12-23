@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { AgentChats, type AgentRunner, type RunEvent } from './agentChats.js'
-import { answersFit, questionsOf, toolAnswers } from './agentQuestions.js'
+import { answersFit, questionsOf, SKIPPED, toolAnswers } from './agentQuestions.js'
 
 const Q = { questions: [{ question: '어느 방식으로 할까요?', header: '방식', multiSelect: false, options: [{ label: '가', description: '질문 카드' }, { label: '나', description: '막기' }] }] }
 
@@ -24,7 +24,11 @@ describe('질문 읽기', () => {
     expect(answersFit(two, {})).toBe(false)
     const back = toolAnswers(two, { '어디에?': '여기' })
     expect(back['어디에?']).toBe('여기')
-    expect(back['어느 방식으로 할까요?']).toMatch(/skipped/)
+    expect(back['어느 방식으로 할까요?']).toBe(SKIPPED)
+    // 답이 없고 승인이 아니라고만 전하고, 스스로 정하라고 하지 않는다
+    expect(SKIPPED).toMatch(/No answer/)
+    expect(SKIPPED).toMatch(/not an approval/)
+    expect(SKIPPED).not.toMatch(/decide/i)
   })
   it('답은 하나 이상, 빈 답과 모르는 질문 없이', () => {
     const qs = questionsOf(Q)!
@@ -36,9 +40,10 @@ describe('질문 읽기', () => {
 
 describe('질문 카드', () => {
   const got: Record<string, unknown>[] = []
+  const Q3 = { questions: [...Q.questions, { question: '어디에 남길까요?', options: [{ label: '노트' }, { label: '기록' }] }, { question: '옛 결과를 지울까요?', options: [{ label: '네' }, { label: '아니요' }] }] }
   const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
     yield { type: 'session', id: 's1' }
-    const d = await input.canUseTool('AskUserQuestion', Q)
+    const d = await input.canUseTool('AskUserQuestion', input.prompt.includes('셋') ? Q3 : Q)
     if (d.allow) got.push(d.input ?? {})
     yield { type: 'text', text: d.allow ? 'answered' : `closed: ${d.message}` }
     yield { type: 'result', ok: true }
@@ -60,6 +65,23 @@ describe('질문 카드', () => {
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     expect(got.at(-1)).toMatchObject({ questions: Q.questions, answers: { '어느 방식으로 할까요?': '가' } })
     expect(card(chats, c.id)).toMatchObject({ answer: 'allow', picked: { '어느 방식으로 할까요?': '가' } })
+  })
+
+  it('일부만 답한 카드: 답한 것은 그대로, 건너뛴 것은 답이 없고 승인이 아니라고 도구에 돌려주고, 카드에는 답한 것만 남는다', async () => {
+    const chats = make()
+    const c = chats.create({ rid: 'p', text: '셋 물어 줘' })
+    await vi.waitFor(() => expect(card(chats, c.id)).toMatchObject({ questions: [{}, {}, {}] }))
+    const ask = card(chats, c.id) as { id: string }
+    const say = (answers: Record<string, string>) => chats.answer(c.id, ask.id, 'allow', { pressed: true, answers })
+    // 빈 답이나 카드에 없는 질문이 섞이면 받지 않고, 카드는 그대로 답을 기다린다
+    expect(() => say({ '어디에 남길까요?': '노트', '옛 결과를 지울까요?': ' ' })).toThrow(/하나 이상/)
+    expect(() => say({ '어디에 남길까요?': '노트', '없는 질문': '네' })).toThrow(/하나 이상/)
+    expect(card(chats, c.id)).not.toHaveProperty('answer')
+    say({ '어디에 남길까요?': '노트' })
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    expect(got.at(-1)).toEqual({ ...Q3, answers: { '어느 방식으로 할까요?': SKIPPED, '어디에 남길까요?': '노트', '옛 결과를 지울까요?': SKIPPED } })
+    expect(card(chats, c.id)).toMatchObject({ answer: 'allow' })
+    expect((card(chats, c.id) as { picked?: unknown }).picked).toEqual({ '어디에 남길까요?': '노트' })
   })
 
   it('답하지 않고 닫으면 도구를 거절하고 한 말을 넘긴다', async () => {

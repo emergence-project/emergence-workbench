@@ -1,6 +1,16 @@
 // 질문 카드의 보내기 · 건너뛰기 차례 (피드백 12/23 17:00)
 import { describe, expect, it } from 'vitest'
-import { afterQuestion } from './questionSteps'
+import { afterQuestion, SKIP_GAP, skipGate } from './questionSteps'
+
+describe('이어 누른 건너뛰기', () => {
+  it('빨리 이어 누른 것은 몇 번이든 한 번으로 보고, 쉬었다 누르면 다시 받는다', () => {
+    const gate = skipGate()
+    expect(gate(1000)).toBe(true)
+    expect(gate(1200)).toBe(false)
+    expect(gate(1200 + SKIP_GAP - 1)).toBe(false)
+    expect(gate(1200 + SKIP_GAP - 1 + SKIP_GAP)).toBe(true)
+  })
+})
 
 const qs = ['가', '나', '다']
 const from = (v: Record<string, string>) => (q: string) => v[q] ?? ''
