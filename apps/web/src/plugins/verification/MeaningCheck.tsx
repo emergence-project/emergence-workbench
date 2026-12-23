@@ -22,7 +22,7 @@ const STALE: Record<NonNullable<Meaning['stale']>[number], () => string> = {
 export function MeaningFacts({ rid, b, m, blocks }: { rid: string; b: VerificationBlock; m: Meaning; blocks: readonly VerificationBlock[] }) {
   return <div className="vf-lean">
     <div><Tag data-ui="뜻 점검 결과">{m.result === 'same' ? t('일치', 'Same') : t('다름', 'Different')}</Tag>{m.stale && <Tag data-ui="뜻 점검 다시 확인"><StatusDot s="blocked" name={t('다시 확인', 'Recheck')} />{t('다시 확인', 'Recheck')}</Tag>}</div>
-    {m.stale && <p className="muted">{t(`점검한 뒤 바뀐 것: ${m.stale.map((x) => STALE[x]()).join(', ')}`, `Changed since this check: ${m.stale.map((x) => STALE[x]()).join(', ')}`)}</p>}
+    {m.stale && <p className="muted">{t(`점검한 뒤의 변경사항: ${m.stale.map((x) => STALE[x]()).join(', ')}`, `Changed since this check: ${m.stale.map((x) => STALE[x]()).join(', ')}`)}</p>}
     {m.differences.length > 0 && <div data-ui="갈리는 점">
       <b>{t('갈리는 점', 'Where they differ')}</b>
       <ul className="vf-files">{m.differences.map((d) => <li key={d}>{d}</li>)}</ul>
