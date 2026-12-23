@@ -33,6 +33,8 @@ export function registerTaskTools(server: McpServer, o: {
   chat?: string | undefined
   /** 앱 안 연구 대화의 id: 형식 2의 보고 · 실행 기록이 「프로젝트 + 대화」의 작업을 찾거나 만든다. 앱 고치기 · 중앙 대화와 앱 밖 입구는 없다 */
   taskChat?: string | undefined
+  /** 앱이 검산하라고 연 대화 (명세 110): read_task는 첫 말과 같은 자료만 준다 */
+  asked?: boolean | undefined
   /** GET 하나를 그대로 */
   read: (url: string) => Promise<Reply>
 }): void {
@@ -61,6 +63,7 @@ export function registerTaskTools(server: McpServer, o: {
     inputSchema: { project, id: z.string().optional().describe('Task id from list_tasks. Omit inside the app to read this conversation\'s task') },
     annotations: ro,
   }, async ({ project: rid, id }) => {
+    if (o.asked) return call(`/api/researches/${enc(rid)}/run-check?chat=${enc(taskChat ?? '')}`, (b) => b)
     let task: Record<string, unknown> | undefined
     if (id) {
       const r = await read(`/api/researches/${enc(rid)}/tasks/${enc(id)}`)

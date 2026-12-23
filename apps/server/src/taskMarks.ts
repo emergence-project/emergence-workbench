@@ -29,8 +29,11 @@ type Why = NoPrint | 'not-found'
 interface Part { kind: MarkItem['kind']; ref?: string; path?: string; name: string; hash?: string; abs?: string; why?: Why; /** 문헌의 원문 파일: 판정 뒤에 생겨도 바뀜이 아니다 */ extra?: true }
 /** 실행이 적어 둔 파일의 해시. 작업물은 output.yaml의 앞 12자다 */
 interface Ran { run: string; abs: string; name: string; sha: string }
-/** 근거로 든 실행(ref)을 정정한 실행(by). hash로 정정 하나하나를 가린다: 두 기기가 같은 실행 id를 만들 수 있다 */
-interface Correction { ref: string; by: string; at: string; hash: string }
+/**
+ * 근거로 든 실행(ref)을 정정한 실행(by), 또는 다시 돌려 불일치가 난 검산(by, mismatch: 명세 110 C7). 판정 때 알던 것은 mark에 correction으로 적고, 모르던 것만 재확인 사유다.
+ * hash로 하나하나를 가린다: 두 기기가 같은 실행 id를 만들 수 있다
+ */
+interface Correction { ref: string; by: string; at: string; hash: string; mismatch?: true }
 export interface ClaimPlan { id: string; parts: Part[]; superseded: Correction[]; ran: Ran[] }
 export interface ClaimPrint extends ClaimPlan { /** 실행 뒤에 바뀐 파일 (ClaimMarks.drift) */ drift: { run: string; text: string }[]; /** 화면과 서버가 같은 것을 봤는지 견주는 값 */ seen: string; shapes: Map<string, string> }
 
@@ -119,7 +122,7 @@ function useParts(claim: Claim, find: ReturnType<typeof finders>): Part[] {
 const litHash = (e: { key: string; doi?: string | undefined; eprint?: string | undefined } | undefined) => sha(['lit', e?.key ?? null, e?.doi ?? null, e?.eprint ?? null])
 
 /** 주장 하나의 항목들 (파일은 아직 해시하지 않는다) */
-function planOne(wb: Workbench, claim: Claim, find: ReturnType<typeof finders>): ClaimPlan {
+function planOne(wb: Workbench, taskId: string, claim: Claim, find: ReturnType<typeof finders>): ClaimPlan {
   const parts: Part[] = [
     { kind: 'statement', name: tl('주장 문장', 'Claim statement'), hash: sha(claim.statement) },
     { kind: 'condition', name: tl('조건', 'Condition'), hash: sha(claim.condition ?? '') },
@@ -147,6 +150,8 @@ function planOne(wb: Workbench, claim: Claim, find: ReturnType<typeof finders>):
       // 두 기기가 같은 id를 만들었으면 그 줄을 모두 본다 (합친 차례와 상관없이)
       parts.push({ kind: 'run', ref, name, hash: sha(lines.length === 1 ? lines[0] : [...lines].sort()) })
       for (const r of all.runs) if (r.supersedes === ref) superseded.push({ ref, by: r.id, at: r.at, hash: sha(['correction', r.id, r.requestId, ref]) })
+      // 불일치한 검산: 나중의 일치가 지우지 않는다. 그 검산을 정정(supersedes)하면 빠진다
+      for (const r of all.runs) if (r.checks?.taskId === taskId && r.checks.runId === ref && r.checks.result === 'mismatch' && !all.runs.some((x) => x.supersedes === r.id)) superseded.push({ ref, by: r.id, at: r.at, hash: sha(['mismatch', r.id, r.requestId, ref]), mismatch: true })
       /** 서버가 적은 해시만 견준다: 에이전트가 경로#sha로 보낸 짧은 값은 무엇의 해시인지 모른다. 같은 번호의 실행이 둘이면 어느 실행인지 모른다 */
       const recorded = (raw: string, name: string, hash: string | undefined) => {
         const abs = path.resolve(wb.repo, raw)
@@ -195,7 +200,7 @@ function planOne(wb: Workbench, claim: Claim, find: ReturnType<typeof finders>):
 /** 주장들의 항목. 동기라 부르는 쪽이 저장 직전에 다시 불러 그사이 바뀐 것을 가린다. fresh = 판정 직전: 노트를 캐시 없이 읽어 옛 글의 지문을 적지 않는다 */
 export function planClaims(wb: Workbench, taskId: string, claims: readonly Claim[], library: string | undefined, fresh = false): ClaimPlan[] {
   const find = finders(wb, taskId, library, fresh)
-  return claims.map((c) => planOne(wb, c, find))
+  return claims.map((c) => planOne(wb, taskId, c, find))
 }
 
 /** 화면을 여럿 열어도 같은 큰 파일을 동시에 여러 번 읽지 않게: 지금 읽는 중인 것만 함께 쓴다 (다 읽으면 버린다) */
@@ -261,7 +266,7 @@ export function markOf(print: ClaimPrint, tracked: ReadonlySet<string>, at: stri
     ...(p.hash ? { hash: p.hash } : { skip: p.why === 'too-many' ? 'too-many' : 'no-access' }),
     ...(p.kind === 'file' ? { git: p.path !== undefined && tracked.has(p.path) } : {}),
   }))
-  // 그때 알던 정정. 시각(분 단위 · 그 기기의 시간대)으로는 판정의 앞뒤를 가리지 못한다
+  // 그때 알던 정정과 검산 불일치. 시각(분 단위 · 그 기기의 시간대)으로는 판정의 앞뒤를 가리지 못한다
   const known = [...new Map(print.superseded.map((s) => [s.hash, { kind: 'correction' as const, ref: s.by, hash: s.hash }])).values()]
   // 판은 1 그대로다: 옛 판의 앱도 items를 견준다. 옛 판이 모르는 종류만 more에 둔다 (비어도 적는다: 칸이 있다는 것이 「그때 보았다」는 표시다)
   return { version: MARK_VERSION, at, items: items.filter((i) => !isMore(i.kind)), more: [...items.filter((i) => isMore(i.kind)), ...known] }
@@ -316,7 +321,9 @@ function compare(wb: Workbench, claim: Claim, print: ClaimPrint): ClaimMarks {
     const unable = (why: Parameters<typeof unableText>[0]): MarkCheck => ({ ...row, now: 'unable', why, text: unableText(why, name) })
     // git이 추적하던 파일이 없으면 바뀜, git 밖 파일이 없으면 이 기기에 없을 뿐이다
     const missing = () => (i.git ? changed('gone') : unable('absent'))
-    if (i.kind === 'run' && print.superseded.some((s) => s.ref === i.ref && fresh(s))) return changed('superseded')
+    const news = i.kind === 'run' ? print.superseded.filter((s) => s.ref === i.ref && fresh(s)) : []
+    if (news.some((s) => !s.mismatch)) return changed('superseded')
+    if (news.length) { const by = [...new Set(news.map((s) => s.by))].join(', '); return { ...row, now: 'changed', why: 'mismatch', text: tl(`검산 불일치 · ${by}${josa(by, '을', '를')} ${i.ref ?? ''}에 대조`, `Check mismatch · ${by} against ${i.ref ?? ''}`) } }
     if (!cur) {
       if (i.kind === 'file' && i.path && !path.isAbsolute(i.path)) {
         const abs = path.resolve(wb.repo, i.path)

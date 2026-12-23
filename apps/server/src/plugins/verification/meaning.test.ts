@@ -43,6 +43,7 @@ afterAll(() => a.close())
 
 describe('뜻 점검', () => {
   let chat = ''
+  const row = async () => (await a.inject({ method: 'GET', url: `/api/agent-chats/${chat}` })).json().chat
   it('견줄 것이 없는 블록과 에이전트의 요청은 거절한다', async () => {
     expect((await list()).map((b) => [b.label, b.checkable])).toEqual([['dd444', undefined], ['aa111', true], ['bb222', undefined]])
     expect((await start('bb222')).statusCode).toBe(409)
@@ -55,6 +56,7 @@ describe('뜻 점검', () => {
     expect(r.statusCode, r.body).toBe(200)
     chat = r.json().chat
     await vi.waitFor(() => expect(prompts).toHaveLength(1))
+    expect(await row()).toMatchObject({ asked: { kind: 'meaning', label: 'aa111' }, archived: false })
     for (const has of ['$S(AB) \\ge S(B)$', 'A state is a density matrix.', 'python code/ssa.py', 'code/ssa.py', 'aa111']) expect(prompts[0]).toContain(has)
     expect(prompts[0]).not.toContain('SECRET')
     expect(prompts[0]).not.toContain('2026-12-20-ssa')
@@ -71,7 +73,10 @@ describe('뜻 점검', () => {
   })
 
   it('보고를 저장소에 적고, 글이나 코드가 바뀌면 다시 확인으로 보인다', async () => {
+    await vi.waitFor(async () => expect((await row()).state).toBe('idle'))
     expect((await report(chat)).statusCode).toBe(200)
+    // 보고를 마친 대화는 독립 검산과 같이 저절로 보관한다 (명세 110)
+    expect(await row()).toMatchObject({ asked: { kind: 'meaning', label: 'aa111', reported: 'done' }, archived: true })
     expect((await ssa()).meaning).toMatchObject({ result: 'same', agent: 'claude-code', differences: [], statement: '$S(AB)\\ge S(B)$ on 100 random states' })
     expect((await ssa()).meaning?.stale).toBeUndefined()
     expect(JSON.parse(fs.readFileSync(path.join(proj, 'workbench/verification/meaning/aa111.json'), 'utf8'))).toMatchObject({ format: 1, result: 'same' })
@@ -91,6 +96,12 @@ describe('뜻 점검', () => {
     expect(await ssa()).toMatchObject({ state: 'recheck', meaning: { result: 'different', differences: ['Is the inequality strict?'] } })
     task('    verdict: approve\n    judged-at: "2099-01-01 00:00"\n')
     expect((await ssa()).state).toBe('approved')
+  })
+
+  it('실행 기록과 작업 보고는 그 대화에서 받지 않는다', async () => {
+    const id = (await start('aa111')).json().chat, headers = { 'x-rw-agent': 'claude-code' }
+    const run = { chat: id, taskId: '2026-12-20-ssa', requestId: 'x', cmd: 'true', result: '1' }, said = { chat: id, title: 'Another', slug: 'another', summary: 'x' }
+    for (const [url, payload] of [['task-runs', run], ['task-reports', said]] as const) expect((await a.inject({ method: 'POST', url: `${R}/${url}`, headers, payload })).statusCode, url).toBe(403)
   })
 })
 

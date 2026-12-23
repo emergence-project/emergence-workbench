@@ -72,6 +72,34 @@ describe('담당 대화 넘기기 (명세 108 C6)', () => {
   })
 })
 
+describe('독립 검산 (명세 110 C1 · C6)', () => {
+  const run = (x: object) => ({ ...RUNS.runs[0], commit: 'a'.repeat(40), dirty: false, ...x })
+  const at = (runs: object[], o: { closed?: boolean; canWrite?: boolean; lost?: string[] } = {}) => {
+    const t = task(o.closed ? { closed: { kind: 'done', at: '2026-12-20 10:00' } } : {})
+    return wrap(<TaskDoc rid="r" task={t} v2={t.v2} canWrite={o.canWrite ?? true} topics={[]} onSaved={() => {}} tocOwner={null} />,
+      (q) => { q.setQueryData(qk.taskRuns('r', 't'), { ...RUNS, runs, lost: o.lost ?? [] }); q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)) })
+  }
+  const button = 'data-ui="독립 검산"'
+  it('계산 근거 줄 · 부록 표 · 부록 머리에서 연다. 닫은 작업과 읽기만인 저장소에는 없다', () => {
+    const h = at([run({})])
+    expect(count(h, button)).toBe(2)
+    expect(count(h, 'data-ui="독립 검산 메뉴"')).toBe(1)
+    expect(h).not.toMatch(/data-ui="독립 검산"[^>]*disabled|disabled[^>]*data-ui="독립 검산"/)
+    for (const x of [at([run({})], { closed: true }), at([run({})], { canWrite: false })]) expect(x).not.toContain('독립 검산')
+  })
+  it('커밋이 없거나, 커밋하지 않은 코드거나, 이 컴퓨터에 없는 커밋이면 끄고 까닭을 단다', () => {
+    for (const [h, why] of [[at([run({ commit: undefined })]), '커밋이 적혀 있지 않아'], [at([run({ dirty: true })]), '커밋하지 않은 코드로 돌려'], [at([run({})], { lost: ['a'.repeat(40)] }), '그 커밋이 이 컴퓨터에 없습니다']] as const) {
+      expect(h).toMatch(/data-ui="독립 검산"[^>]*disabled|disabled[^>]*data-ui="독립 검산"/)
+      expect(h).toContain(why)
+    }
+  })
+  it('형식 검증과 검산 줄에는 단추가 없다', () => {
+    const h = at([run({ kind: 'formal' }), run({ id: 'R2', checks: { taskId: 't', runId: 'R1', result: 'match', criterion: 'x', diff: '0' } })])
+    expect(h).not.toContain(button)
+    expect(h).not.toContain('독립 검산 메뉴')
+  })
+})
+
 describe('C3 · C5 판정과 재확인', () => {
   it('지문을 받기 전에는 판정 단추가 꺼져 있고, 받은 뒤에 켜진다', () => {
     expect(html(task(), { marks: null })).toMatch(/data-ui="주장 승인"[^>]*disabled|disabled[^>]*data-ui="주장 승인"/)

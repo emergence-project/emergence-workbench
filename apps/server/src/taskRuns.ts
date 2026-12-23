@@ -117,8 +117,8 @@ function inEntry(wb: Workbench, raw: string): string {
   return h ? `${rel}#${h.sha}` : rel
 }
 
-function environment(wb: Workbench): RunRecord['env'] {
-  const locks = LOCK_FILES.flatMap((f) => { const h = fileSha(path.join(wb.repo, f)); return h ? [`${f}#${h.sha}`] : [] })
+function environment(dir: string): RunRecord['env'] {
+  const locks = LOCK_FILES.flatMap((f) => { const h = fileSha(path.join(dir, f)); return h ? [`${f}#${h.sha}`] : [] })
   return { host: `${process.platform} ${process.arch}`, locks }
 }
 
@@ -134,9 +134,10 @@ function overflow(wb: Workbench, taskId: string, runId: string, name: string, te
 
 /**
  * 실행 기록 하나를 덧붙인다. by = 부른 에이전트 이름.
+ * copy = 독립 검산이 다시 돌린 커밋과 그 사본(명세 110): 프로젝트 폴더의 지금 커밋이 아니라 그 커밋을 적는다.
  * taskId가 있으면 그 작업에(만들지 않는다, 닫은 작업도 받는다), 없으면 지금 대화(chat)의 작업에 적고 없으면 그때 만든다.
  */
-export function recordRun(wb: Workbench, body: Run, by: string | undefined, now = new Date(), model?: string): C.RunReply {
+export function recordRun(wb: Workbench, body: Run, by: string | undefined, now = new Date(), model?: string, copy?: { commit: string; dir: string }): C.RunReply {
   if (body.checks && !body.taskId) throw new WorkbenchError(400, tl('checks가 있는 실행(검산)은 taskId가 필요합니다: 검산한 실행을 어느 작업에 적을지 밝히세요.', 'A run with checks (a re-run) needs taskId: say which task the checking run is recorded on.'))
   if (!body.taskId && !body.chat) throw new WorkbenchError(400, tl('taskId가 필요합니다. 앱 밖 에이전트는 report_task로 작업을 먼저 만들고 그 taskId를 넘기세요.', 'taskId is required. An agent outside the app creates the task with report_task first and passes its taskId.'))
   if (body.finding && body.kind && body.kind !== 'calc') throw new WorkbenchError(400, tl('finding은 계산(kind calc)에만 적습니다. 형식 검증의 출력은 lean에 적으세요.', 'finding is only for a calculation (kind calc). Put the output of a formal check in lean.'))
@@ -165,9 +166,9 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
   const inputs = body.in?.map((i) => inEntry(wb, i))
   const big = [...body.result].length > C.RUN_RESULT_MAX
   const bigLean = body.lean !== undefined && Buffer.byteLength(body.lean) > C.RUN_LEAN_MAX
-  const commit = gitOut(wb.repo, ['rev-parse', 'HEAD'])?.trim()
+  const commit = copy?.commit ?? gitOut(wb.repo, ['rev-parse', 'HEAD'])?.trim()
   // 커밋 안 한 코드로 돌렸는가: 워크벤치 폴더(작업 · 기록 파일)는 빼고 본다. 앱이 쓰는 파일만으로 늘 dirty가 되지 않게
-  const status = commit ? gitOut(wb.repo, ['status', '--porcelain', '--', '.', `:(exclude)${path.basename(wb.root)}`]) : null
+  const status = copy ? '' : commit ? gitOut(wb.repo, ['status', '--porcelain', '--', '.', `:(exclude)${path.basename(wb.root)}`]) : null
   const record = {
     format: 1, id: runId, at: stamp(now), agent: by?.trim() || 'agent', ...(body.chat ? { chat: body.chat } : {}), requestId: body.requestId,
     // kind는 보낸 때만 적는다(없으면 calc로 읽는다). model은 앱이 아는 때만: 에이전트가 보낸 값은 계약이 받지 않는다
@@ -179,7 +180,7 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
     ...(body.lean === undefined ? {} : bigLean ? { leanFile: overflow(wb, taskId, runId, 'lean', body.lean) } : { lean: body.lean }),
     ...(body.finding ? { finding: body.finding } : {}),
     ...(commit ? { commit } : {}), ...(status !== null ? { dirty: status.trim() !== '' } : {}),
-    env: environment(wb),
+    env: environment(copy?.dir ?? wb.repo),
   }
   // 쓰기 전에 읽는 쪽 계약으로 한 번 본다: 읽지 못할 줄을 덧붙이지 않는다
   C.RunRecord.parse(record)

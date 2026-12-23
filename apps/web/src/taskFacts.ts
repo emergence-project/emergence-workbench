@@ -76,6 +76,10 @@ export interface EvidenceFact {
   tags: string[]
 }
 
+/** 실행이 적은 결과 글 (길면 파일의 자리) · 비교 기준 글 */
+export const resultText = (r: RunRecord) => r.result ?? (r.resultFile ? t(`${r.resultFile.path} (${r.resultFile.bytes}바이트)`, `${r.resultFile.path} (${r.resultFile.bytes} bytes)`) : '')
+export const compareText = (c: RunRecord['compare']) => (c === undefined ? undefined : typeof c === 'string' ? c : [c.rtol !== undefined && `rtol ${c.rtol}`, c.atol !== undefined && `atol ${c.atol}`].filter(Boolean).join(' · '))
+
 /** 정정된 실행 id → 정정한 실행 id */
 export const supersededBy = (runs: readonly RunRecord[]) => new Map(runs.flatMap((r) => (r.supersedes ? [[r.supersedes, r.id] as const] : [])))
 

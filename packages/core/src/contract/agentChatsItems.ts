@@ -249,6 +249,14 @@ export const ChatItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('room'), at: z.string(), act: z.enum(['invite', 'remove', 'perm', 'rules']), agent: z.enum(AGENT_KINDS).optional(), perm: z.enum(['read', 'talk', 'edit']).optional(), prev: z.enum(['read', 'talk', 'edit']).optional(), by: z.enum(['user', 'host']), reason: z.string().optional() }).strict(),
 ])
 
+const Reported = z.enum(['done', 'unable']).optional()
+/** run-check(독립 검산) = 그 작업의 그 실행을 다시 돌린다. meaning(뜻 점검, 기계 검증 확장) = 그 이름표의 블록이 검증한 것과 같은 뜻인지 본다. reported: done = 결과를 적음, unable = 검산 불가 */
+export const ChatAsked = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('run-check'), task: z.string(), run: z.string(), reported: Reported }),
+  z.object({ kind: z.literal('meaning'), label: z.string(), reported: Reported }),
+])
+export type ChatAsked = z.infer<typeof ChatAsked>
+
 /** 토론 자리 하나: 에이전트와 그 모델 · 생각 수준 (없으면 그 에이전트의 기본) */
 export const DebateSeat = z.object({ agent: z.enum(AGENT_KINDS), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional() }).strict()
 /**
@@ -289,6 +297,8 @@ export const ChatRow = z.object({
   needsEdit: z.boolean().optional(),
   /** 「노트 쓰기 허용」을 켬 (명세 112): 프로젝트 대화는 켰을 때만 노트 쓰기 도구를 받는다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
   noteTools: z.boolean().optional(),
+  /** 앱이 일 하나만 시켜 연 대화 (명세 110, 서버 agentAsked.ts): 무엇을 시켰고 보고를 받았는지. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  asked: ChatAsked.optional(),
   /** 이 대화가 고친 파일 (수정 검토로 간다) */
   changed: z.array(z.string()),
   /** 노트 고침에서 더하고 뺀 줄 수 (목록 · 머리의 +n −n) */

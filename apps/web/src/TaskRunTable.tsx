@@ -6,7 +6,8 @@ import { Facts } from './parts/Facts'
 import { ListTable, type ListColumn } from './parts/ListTable'
 import { AgentTag } from './parts/NameTag'
 import { Tag } from './parts/Tag'
-import { axiomsOf, CHECK_RESULT, FINDING_METHOD, findingDetails, findingName, isAgainst, otherChat, supersededBy } from './taskFacts'
+import { checkWhy, RunCheckButton } from './RunCheck'
+import { axiomsOf, CHECK_RESULT, compareText, FINDING_METHOD, findingDetails, findingName, isAgainst, otherChat, resultText, supersededBy } from './taskFacts'
 import { agentName, shortStamp } from './taskView'
 
 /**
@@ -19,10 +20,8 @@ const FindingTag = ({ f }: { f: NonNullable<RunRecord['finding']> }) => <Tag lin
 
 /** 검산 한 줄: 「R1 일치」 · 「R1 불일치」 … */
 const checkName = (r: RunRecord, taskId: string) => (r.checks ? `${r.checks.taskId === taskId ? '' : `${r.checks.taskId} `}${r.checks.runId} ${CHECK_RESULT[r.checks.result]}` : '')
-const resultText = (r: RunRecord) => r.result ?? (r.resultFile ? t(`${r.resultFile.path} (${r.resultFile.bytes}바이트)`, `${r.resultFile.path} (${r.resultFile.bytes} bytes)`) : '')
-const compareText = (c: RunRecord['compare']) => (c === undefined ? undefined : typeof c === 'string' ? c : [c.rtol !== undefined && `rtol ${c.rtol}`, c.atol !== undefined && `atol ${c.atol}`].filter(Boolean).join(' · '))
 
-export function TaskRunTable({ taskId, data, picked, onPick }: { taskId: string; data: TaskRuns; picked: string | null; onPick(id: string | null): void }) {
+export function TaskRunTable({ taskId, data, picked, onPick, onCheck }: { taskId: string; data: TaskRuns; picked: string | null; onPick(id: string | null): void; /** 독립 검산 열기. 닫은 작업 · 쓰지 못하는 저장소는 주지 않는다 */ onCheck?: ((id: string) => void) | undefined }) {
   const { runs } = data
   const fixed = supersededBy(runs)
   // 두 기기가 같은 번호를 만들 수 있어 줄의 열쇠는 자리를 붙인다
@@ -32,20 +31,20 @@ export function TaskRunTable({ taskId, data, picked, onPick }: { taskId: string;
     { id: 'when', label: t('언제 · 누가', 'When · by'), width: '186px', value: ({ r }) => `${shortStamp(r.at)} ${agentName(r.agent)}`, cell: ({ r }) => <>{shortStamp(r.at)} <AgentTag by={r.agent} /></> },
     { id: 'cmd', label: t('명령 · 코드', 'Command · code'), width: '130px', grow: true, value: ({ r }) => r.cmd, cell: ({ r }) => <>{r.dirty && <Tag caution>{t('커밋 안 함', 'Uncommitted')}</Tag>}<code>{r.cmd}</code></> },
     { id: 'result', label: t('결과', 'Result'), width: '150px', value: ({ r }) => [r.finding && findingName(r.finding), resultText(r)].filter(Boolean).join(' · '), cell: ({ r }) => <>{r.finding && <><FindingTag f={r.finding} /> </>}{resultText(r)}</> },
-    { id: 'check', label: t('검산', 'Check'), width: '104px', value: ({ r }) => checkName(r, taskId), cell: ({ r }) => r.checks ? <Tag line={r.checks.result !== 'match' && r.checks.result !== 'mismatch'} caution={r.checks.result === 'mismatch'}>{r.checks.result === 'match' && <span className="g solved" aria-hidden />}{checkName(r, taskId)}</Tag> : <span className="muted">—</span> },
+    { id: 'check', label: t('검산', 'Check'), width: '104px', value: ({ r }) => checkName(r, taskId), cell: ({ r }) => r.checks ? <Tag line={r.checks.result !== 'match' && r.checks.result !== 'mismatch'} caution={r.checks.result === 'mismatch'}>{r.checks.result === 'match' && <span className="g solved" aria-hidden />}{checkName(r, taskId)}</Tag> : (onCheck && checkWhy(r, data) !== null) ? <RunCheckButton r={r} data={data} onCheck={onCheck} /> : <span className="muted">—</span> },
   ]
   const open = rows.find((x) => x.key === picked)?.r
   return <>
     <div className="td-runs">
       <ListTable rows={rows} cols={cols} rowKey={(x) => x.key} label={t('실행 · 검증 기록', 'Run and check log')} picked={picked} onRow={(x) => onPick(picked === x.key ? null : x.key)} rowUi="실행 줄" rowItem={(x) => x.key} headUi="실행 표 머리" />
     </div>
-    {open && <RunDetail taskId={taskId} r={open} data={data} />}
+    {open && <RunDetail taskId={taskId} r={open} data={data} onCheck={onCheck} />}
     {data.skipped > 0 && <p className="muted">{t(`읽지 못한 줄 ${data.skipped}개는 표에 없습니다.`, `${data.skipped} lines could not be read and are not in the table.`)}</p>}
   </>
 }
 
 /** 고른 실행의 전부 */
-function RunDetail({ taskId, r, data }: { taskId: string; r: RunRecord; data: TaskRuns }) {
+function RunDetail({ taskId, r, data, onCheck }: { taskId: string; r: RunRecord; data: TaskRuns; onCheck: ((id: string) => void) | undefined }) {
   const by = supersededBy(data.runs).get(r.id)
   const base = r.checks?.taskId === taskId ? data.runs.find((x) => x.id === r.checks?.runId) : undefined
   const other = otherChat(base, r)
@@ -69,6 +68,7 @@ function RunDetail({ taskId, r, data }: { taskId: string; r: RunRecord; data: Ta
           <div className="muted">{t(`기준 ${r.checks.criterion ?? '없음'} · 실제 ${r.checks.diff ?? '적지 않음'}`, `criterion ${r.checks.criterion ?? 'none'} · actual ${r.checks.diff ?? 'not given'}`)}</div>
           <div className="muted">{t(`모델 원래 ${base?.model ?? unknown} · 검산 ${r.model ?? unknown}`, `model: original ${base?.model ?? unknown} · check ${r.model ?? unknown}`)}</div>
         </>)}
+        {onCheck && checkWhy(r, data) && row(t('독립 검산', 'Independent check'), <span className="muted">{t('열 수 없음', 'Not available')}: {checkWhy(r, data)}</span>)}
         {row(t('정정', 'Correction'), [r.supersedes && t(`${r.supersedes}${eulReul(r.supersedes)} 정정함`, `Corrects ${r.supersedes}`), by && t(`${by}${josa(by, '로')} 정정됨`, `Corrected by ${by}`)].filter(Boolean).join(' · '))}
         {row('Lean', (r.lean || r.leanFile) && <>
           <Tag line>{t('에이전트가 보고함', 'Reported by the agent')}</Tag>

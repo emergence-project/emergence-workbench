@@ -43,7 +43,7 @@ code:
 - **Lean 증명:** 세부정보의 「Lean 증명」은 그 블록의 이름표가 붙은 Lean 문장과 마지막 검사의 결과를 보입니다. 「증명됨」은 앱이 돌린 검사에서만 나옵니다.
   - 「증명됨」은 보이는 Lean 문장이 참이라는 뜻입니다. 블록의 글과 같은 뜻인지는 말해 주지 않습니다. 「조건부」는 아직 증명하지 않은 가정이 남은 것이고, 「문장만」은 증명이 없는 것입니다.
   - Lean 코드가 바뀌면 「다시 확인」이 붙습니다. 검사가 오류로 끝나면 앞의 결과를 그대로 두고 오류를 보입니다.
-- **뜻 점검:** 검증한 것이 블록의 글과 같은 뜻인지 봅니다. 세부정보의 「점검 맡기기」를 누르면 새 대화가 Lean 문장과 계산 코드를 읽어 「검증한 식」으로 옮기고, 블록의 글과 견줍니다.
+- **뜻 점검:** 검증한 것이 블록의 글과 같은 뜻인지 봅니다. 세부정보의 「점검 맡기기」를 누르면 새 대화가 Lean 문장과 계산 코드를 읽어 「검증한 식」으로 옮기고, 블록의 글과 견줍니다. 그 대화는 점검 결과만 적을 수 있고, 보고를 마치면 저절로 보관됩니다.
   - 검증한 대화는 자기 일을 점검하지 못합니다. 새 대화에는 블록의 글, 정의, Lean 문장, 계산의 명령과 결과만 주고, 검증한 대화의 설명은 주지 않습니다.
   - 결과는 「일치」나 「다름」이고, 다르면 갈리는 점을 짧은 물음으로 보입니다. 블록의 글, Lean 문장, 계산이 바뀌면 「다시 확인」이 붙습니다. 승인한 블록에서 「다름」이 나오면 블록도 「다시 확인」이 됩니다.
   - 「검증한 식」도 에이전트가 옮긴 글입니다. 바로 위의 Lean 문장이 검사한 코드 그대로입니다.
@@ -143,7 +143,7 @@ code:
 - **Lean proof:** "Lean proof" in the details shows the Lean statement carrying the block's label and the result of the last check. "Proved" comes only from a check that the app ran.
   - "Proved" means the Lean statement shown is true. It does not say that the statement means the same as the block. "Conditional" rests on hypotheses not proved yet, and "Statement only" has no proof.
   - When the Lean code changes, "Recheck" appears. When a check ends in an error, the earlier result stays and the error is shown.
-- **Meaning check:** tells whether what was verified means the same as the block. "Have it checked" in the details opens a new conversation that reads the Lean statement and the computation code, writes them as "What was verified", and compares that with the block.
+- **Meaning check:** tells whether what was verified means the same as the block. "Have it checked" in the details opens a new conversation that reads the Lean statement and the computation code, writes them as "What was verified", and compares that with the block. That conversation can write only the result of the check, and it is archived by itself once it has reported.
   - The conversation that did the verification cannot check its own work. The new one gets only the block's text, the definitions, the Lean statement, and the commands and results of the computations, not the earlier explanation.
   - The result is "Same" or "Different", and differences are shown as short questions. When the block's text, the Lean statement or the computation changes, "Recheck" appears. "Different" on an approved block also turns the block to "Check again".
   - "What was verified" is itself written by an agent. The Lean statement just above it is the checked code as it is.

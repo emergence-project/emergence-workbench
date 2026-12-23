@@ -4,7 +4,7 @@ import type { ClaimLinkStates, ClaimNotes, NotePut, NoteSections, PutAgainBody, 
 import { enc, json, req, send } from './http'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/tasks.ts). 타입만 가져와 번들에 zod가 들어가지 않는다
-import type { AnswerBody, ClaimKept, CloseBody, HandOverBody, JudgeBody, KeepClaimBody, NewTaskBody, NextBody, TaskCreated, TaskMarks, TaskNextDone, TaskOne, TaskRuns, TaskScan, VerdictBody, VerdictReply } from '@rw/core/contract/tasks'
+import type { AnswerBody, ClaimKept, CloseBody, HandOverBody, JudgeBody, KeepClaimBody, NewTaskBody, NextBody, RunCheckBody, RunCheckStarted, TaskCreated, TaskMarks, TaskNextDone, TaskOne, TaskRuns, TaskScan, VerdictBody, VerdictReply } from '@rw/core/contract/tasks'
 export type { Task, TaskAnswer, TaskAsk, TaskDiagnostic, TaskIssue, TaskJudgment, TaskNext, TaskScan, TaskState, Verdict } from '@rw/core/contract/tasks'
 export type NewTask = NewTaskBody
 
@@ -38,6 +38,8 @@ export function tasksApi(rid: string) {
     plan: (id: string, body: { text?: string; baseHash: string }) => req(`${one(id)}/plan`, send('PUT', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
     opinion: (id: string, body: { text: string; baseHash: string }) => req(`${one(id)}/opinion`, send('PUT', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
     endConfirm: (id: string, baseHash: string) => req(`${one(id)}/end-confirm`, send('POST', { baseHash })).then((r) => json<TaskOne>(r)).then((r) => r.task),
+    /** 독립 검산을 새 대화에 맡긴다 (명세 110) */
+    checkRun: (id: string, run: string, body: RunCheckBody) => req(`${one(id)}/runs/${enc(run)}/check`, send('POST', body)).then((r) => json<RunCheckStarted>(r)),
     /** 새 대화에 맡기기 (명세 108 C6) */
     handOver: (id: string, body: HandOverBody) => req(`${one(id)}/hand-over`, send('POST', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
     /** 주장으로 남기기 (C7): 대화의 답에서 고른 문장을 그 대화의 작업에 */

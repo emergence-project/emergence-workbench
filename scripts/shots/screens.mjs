@@ -545,6 +545,7 @@ export const DEFAULT_SCREENS = [
   ['task-doc-recheck', '#/r/{rid}/k/{doc:recheck}', '재확인 사유'],
   // 노트에 반영 (명세 109): 승인한 주장의 반영 창. 재확인이 필요한 옆 주장은 단추가 막혀 있다
   ['task-doc-to-note', '#/r/{rid}/k/{doc:recheck}', '노트에 반영 창', '[data-ui="노트에 반영"]:enabled'],
+  ['task-doc-run-check', '#/r/{rid}/k/{doc:judge}', '주장 카드', '[data-ui="독립 검산"]:enabled'],
   ['task-doc-opinion', '#/r/{rid}/k/{doc:judge}', '주장 카드', '주장 의견'],
   ['task-doc-more', '#/r/{rid}/k/{doc:judge}', '주장 카드', '[data-ui="주장 카드"] .tk-more button'],
   ['task-doc-run', '#/r/{rid}/k/{doc:judge}', '주장 카드', '실행 칩'],

@@ -53,6 +53,8 @@ export interface ClaimCardProps {
   /** 판정 하나를 보낸다. 받아들여졌으면 true */
   onVerdict(claim: string, verdict: Verdict, reason: string | undefined, seen: string): Promise<boolean>
   onRun(id: string): void
+  /** 계산 근거 줄 끝의 단추 (독립 검산, RunCheck.tsx) */
+  runAct?(id: string): ReactNode
   onClaim(id: string): void
   onProcess(): void
   /** 노트에 반영 (명세 109, ClaimToNote.tsx): 사실 줄 · 카드 본문의 끝 · 「출처 링크 복사」. 작업 문서만 준다 */
@@ -61,7 +63,7 @@ export interface ClaimCardProps {
   onCopyLink?: (() => void) | undefined
 }
 
-export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery, resultAt, agent, closed, canJudge, onVerdict, onRun, onClaim, onProcess, noteRow, noteFoot, onCopyLink }: ClaimCardProps) {
+export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery, resultAt, agent, closed, canJudge, onVerdict, onRun, runAct, onClaim, onProcess, noteRow, noteFoot, onCopyLink }: ClaimCardProps) {
   const key = `${taskId}/${c.id}`
   const [opinion, setOpinion] = useState<string | null>(() => opinions.get(key) ?? null)
   const [busy, setBusy] = useState(false)
@@ -112,7 +114,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
       <ClaimPeek statement={<ClaimText text={c.statement} />}>
         <dt>{t('조건', 'Condition')}</dt><dd>{c.condition ? <ClaimText text={c.condition} /> : <span className="muted">{t('(에이전트가 채울 것)', '(the agent fills this in)')}</span>}</dd>
         {groups.length ? groups.map((g) => <Row key={g.kind} name={EVIDENCE_NAME[g.kind]}>
-          <EvidenceList data-ui="근거 줄">{g.rows.map((r, i) => <Evidence key={i} r={r} onRun={onRun} onProcess={onProcess} />)}</EvidenceList>
+          <EvidenceList data-ui="근거 줄">{g.rows.map((r, i) => <Evidence key={i} r={r} onRun={onRun} onProcess={onProcess} act={r.run && runAct?.(r.run)} />)}</EvidenceList>
         </Row>) : <><dt>{t('근거', 'Evidence')}</dt><dd className="muted">{c.from ? t('아직 없음 (대화에서 막 남긴 주장, 에이전트가 채움)', 'None yet (just kept from a conversation; the agent fills this in)') : t('아직 없음 (에이전트가 채울 것)', 'None yet (the agent fills this in)')}</dd></>}
         {!!c.uses?.length && <Row name={t('쓴 정리', 'Theorems used')} ui="쓴 정리">
           <EvidenceList>{c.uses.map((u) => <EvidenceRow key={u.theorem}><span className="mono">{u.theorem}</span>{u.conditions.map((x) => <span key={x.condition} className="muted">{x.condition}: {x.why}</span>)}</EvidenceRow>)}</EvidenceList>
@@ -155,7 +157,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
 const Row = ({ name, ui, children }: { name: string; ui?: string; children: ReactNode }) => <><dt>{name}</dt><dd data-ui={ui}>{children}</dd></>
 
 /** 근거 한 줄: 실행이면 부록의 그 줄로 가는 칩, 추론이면 3절로 */
-function Evidence({ r, onRun, onProcess }: { r: EvidenceFact; onRun(id: string): void; onProcess(): void }) {
+function Evidence({ r, onRun, onProcess, act }: { r: EvidenceFact; onRun(id: string): void; onProcess(): void; act?: ReactNode }) {
   return (
     <EvidenceRow>
       {r.run ? <TagButton line type="button" className="mono" data-ui="실행 칩" title={t('부록의 이 실행으로', 'Go to this run in the appendix')} onClick={() => onRun(r.run ?? '')}>{r.run}</TagButton>
@@ -166,6 +168,7 @@ function Evidence({ r, onRun, onProcess }: { r: EvidenceFact; onRun(id: string):
       {r.note && <span className="muted">{r.note}</span>}
       {r.cautions.map((x) => <Tag key={x} caution>{x}</Tag>)}
       {r.tags.map((x) => <Tag key={x} line>{x}</Tag>)}
+      {act}
     </EvidenceRow>
   )
 }
