@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { isLatexSafePath } from './fsutil.js'
+import { libraryRecordsRoot } from './libraryRecordsDir.js'
 import { describeTex, findRepoPreambles, listLibraryPreambles } from './library.js'
 import { Workbench, WorkbenchError } from './workbench.js'
 import { t as tl } from './i18n.js'
@@ -23,6 +24,7 @@ const legacyTags = (p: ProjectProfile) => [...(p.kind === 'work' ? [LEGACY_WORK_
 
 export class Registry extends RegistrySettings {
   private readonly workbenches = new Map<string, Workbench>()
+  private shared: Workbench | undefined
 
   /** 파일에서 설정을 다시 읽는다 (GitHub에서 받은 설정으로 바뀌었을 때, backup.ts) */
   reload(): void {
@@ -117,10 +119,29 @@ export class Registry extends RegistrySettings {
     if (!wb) {
       const root = path.join(entry.path, 'workbench')
       if (!fs.existsSync(root)) throw new WorkbenchError(404, tl(`workbench 폴더가 없음: ${root}`, `No workbench folder: ${root}`))
-      wb = new Workbench(root)
+      wb = new Workbench(root, { shared: () => this.library() })
       this.workbenches.set(id, wb)
     }
     return wb
+  }
+
+  /** 지식 라이브러리를 작업 저장소처럼 본 것 (명세 123 차례 6): 개념노트의 블록과, 그 블록을 검증한 작업. 라이브러리가 없으면 undefined */
+  library(): Workbench | undefined {
+    const lib = this.libraryPath
+    if (!lib) return undefined
+    if (this.shared?.repo !== lib) this.shared = new Workbench(libraryRecordsRoot(lib), { concepts: { lib, skipDirs: () => this.researchPaths() }, code: () => this.config.researches.find((r) => r.id === this.libraryCode)?.path })
+    return this.shared
+  }
+  /** 라이브러리와 짝인 저장소: 여러 연구가 함께 쓰는 검증 코드를 둔다. 등록한 프로젝트 가운데 사용자가 고른다 */
+  get libraryCode(): string | undefined {
+    const id = this.config.libraryCode
+    return id && this.ids().includes(id) ? id : undefined
+  }
+  setLibraryCode(id: string | null): void {
+    if (id !== null) this.get(id)
+    if (id === null) delete this.config.libraryCode
+    else this.config.libraryCode = id
+    this.save()
   }
 
   ids(): string[] { return this.config.researches.map((r) => r.id) }

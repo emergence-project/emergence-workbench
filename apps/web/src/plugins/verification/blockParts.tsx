@@ -15,8 +15,8 @@ export function StateFace({ s }: { s: BlockState }) {
 export const StateTag = ({ s }: { s: BlockState }) => <Tag danger={s === 'counterexample'} data-ui="블록 상태"><StateFace s={s} /></Tag>
 
 /** 제목이 없는 블록은 내용의 첫 줄을 옅게 보인다 */
-export const firstLine = (b: VerificationBlock) => b.body.split('\n').find((l) => l.trim()) ?? '—'
-export const BlockName = ({ b }: { b: VerificationBlock }) => <><strong>{blockKindName(b.kind)}</strong>{' · '}{b.title ? <TitleText text={b.title} /> : <span className="muted"><TitleText text={firstLine(b)} /></span>}</>
+export const firstLine = (b: Pick<VerificationBlock, 'body'>) => b.body.split('\n').find((l) => l.trim()) ?? '—'
+export const BlockName = ({ b }: { b: Pick<VerificationBlock, 'kind' | 'title' | 'body'> }) => <><strong>{blockKindName(b.kind)}</strong>{' · '}{b.title ? <TitleText text={b.title} /> : <span className="muted"><TitleText text={firstLine(b)} /></span>}</>
 
 /** 블록 한 줄: 종류 · 제목과 상태. 누르면 세부정보 */
 export function BlockRow({ b, on, onOpen }: { b: VerificationBlock; on?: boolean; onOpen(b: VerificationBlock): void }) {

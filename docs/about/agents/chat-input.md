@@ -35,7 +35,7 @@ code:
 - **쓰기**: `Enter`는 줄바꿈, `⌘↵`는 보내기입니다. `- ` · `* ` · `1. `로 시작한 줄에서 줄을 바꾸면 다음 줄에 같은 표시가 붙고(번호는 하나 늘림), 빈 항목에서 줄을 바꾸면 목록이 끝납니다. 목록 줄에서 `⇥` · `⇧⇥`는 들여쓰기 · 내어쓰기입니다(11/19). 줄 맨 앞의 - · * 뒤에 빈칸을 치면 글머리 •로 보이고, 보낼 때는 - 로 갑니다(11/30). 중앙에게 말하는 입력란과 시안 지시 입력란도 같은 입력란입니다(11/29–11/30).
 - **권한 · 모델 · 노력**: 권한은 자동 · 묻기 · 편집 자동 · 계획 · 읽기 전용에서 고르고(Claude의 모드 메뉴와 같은 순서, 11/26), `⇧⇥`로 차례로 바꿉니다. 프로젝트 대화의 권한 메뉴 맨 아래에는 「노트 쓰기 허용」 스위치가 있습니다. 켜면 단추에 「노트 쓰기」가 붙습니다(12/23, [앱에서 맡기는 대화](#/about/agents/conversations)). 에이전트 · 모델 · 노력은 알약 하나(「Opus 5.6 · 보통」)의 메뉴에서 한 번에 고릅니다(12/23). 메뉴는 왼쪽에서 오른쪽으로 세 단이고(폰은 위아래), 에이전트를 고르면 모델 단이, 모델을 고르면 노력 단이 그것이 받는 목록으로 바뀝니다. 고른 뒤에도 열려 있고 바깥을 누르거나 `Esc`로 닫습니다. 계정이 둘 이상이면 알약에 지금 도는 계정 이름도 붙습니다(12/1, [대화가 도는 계정](#/about/agents/chat-accounts)).
 - **설정이 덜 된 에이전트**(12/23): 메뉴의 에이전트 이름 옆에 「설치 안 됨」 · 「로그인 안 됨」 · 「키 없음」 · 「연결 실패」(더한 에이전트의 연결 확인)가 보입니다. 그런 에이전트를 누르면 고른 것은 그대로이고, 메뉴 아래 줄에 까닭과 그것을 고치는 설정 화면의 링크가 나옵니다. 지금 고른 에이전트나 계정이 그러면 알약에 주황 점이 붙습니다. 문제가 없어도 아래 줄 오른쪽 끝의 설정 아이콘으로 설정 › 에이전트를 엽니다.
-- **모델 목록**: 맥의 Claude Code가 고를 수 있게 하는 모델을 버전까지 보입니다(예: Opus 5.6 · Opus 5.5 · Sonnet 5.6 · Haiku 5.5). 앱에 든 Claude Code보다 이 컴퓨터에 깐 claude가 새 버전이면 그것으로 대화를 돌려, Claude가 새 모델 · 스킬을 내면 앱을 업데이트하지 않아도 목록에 보입니다(11/20). 그 claude는 앱이 켜질 때와 6시간마다 앱이 `claude update`로 올립니다(12/22: 터미널에서 열지 않는 컴퓨터는 옛 버전에 멈춰 새 모델이 나오지 않았습니다). 공식 설치만 올리고, 설정 › 동기화의 앱 업데이트 확인이 수동이거나 Claude Code의 자동 업데이트를 꺼 두었으면 올리지 않습니다.
+- **모델 목록**: 맥의 Claude Code가 고를 수 있게 하는 모델을 버전까지 보입니다. 갈래마다 최신 하나만 보이고(예: Opus 5.6 · Sonnet 5.6 · Haiku 5.5), 나머지는 「⋯ 이전 버전 10」을 눌러 펼칩니다(12/23). 이 대화가 쓰는 이전 버전은 접혀 있어도 보입니다. Claude의 최신을 고른 대화는 새 버전이 나오면 그것으로 돌고, 이전 버전을 고른 대화는 그 버전에 남습니다. Codex도 같은 모양이고, Codex가 모델마다 따로 보내는 노력은 노력 단에 모읍니다. 앱에 든 Claude Code보다 이 컴퓨터에 깐 claude가 새 버전이면 그것으로 대화를 돌려, Claude가 새 모델 · 스킬을 내면 앱을 업데이트하지 않아도 목록에 보입니다(11/20). 그 claude는 앱이 켜질 때와 6시간마다 앱이 `claude update`로 올립니다(12/22: 터미널에서 열지 않는 컴퓨터는 옛 버전에 멈춰 새 모델이 나오지 않았습니다). 공식 설치만 올리고, 설정 › 동기화의 앱 업데이트 확인이 수동이거나 Claude Code의 자동 업데이트를 꺼 두었으면 올리지 않습니다.
 - **기본 모델은 없습니다**(11/20): Claude 대화는 Opus로, Codex · Gemini 대화는 그 에이전트가 지금 쓰는 모델로 시작하고 대화 안에서 바꿉니다.
 - 고른 설정은 바로 보이고, 대화 중에 바꾼 설정은 다음 차례부터 적용됩니다. 도는 중에 글이 비어 있으면 보내기 자리가 멈추기(`Esc`)가 됩니다.
 - 차례 끝 줄에는 걸린 시간과 토큰이, 「이 대화」 패널에는 첫 차례가 끝난 뒤부터 지금 컨텍스트와 API 가격으로 친 비용이 보입니다. 구독 로그인이면 그 비용은 청구되지 않습니다.
@@ -60,7 +60,7 @@ code:
 ### 결정
 - **입력란 하나에서 / 명령 · @ 붙이기 · 그림을 다룬다.** (2026-10-21)
   - 출처: #230
-- **/ 메뉴에 맥의 스킬을, @ 메뉴에 커넥터를 보인다.** (2026-10-28)
+- **/ 메뉴에 맥의 스킬과 그 대화가 받는 저장소 스킬(사용자 결정 12/5)을, @ 메뉴에 커넥터를 보인다.** (2026-12-08)
   - 출처: #286
 - **입력란에서 화면 요소를 골라 붙이고, 피드백 · 가리키기와 같은 고르기를 쓴다.** (2026-11-19)
   - 출처: #450
@@ -76,10 +76,13 @@ code:
 - **그림 파일은 대화 패널 어디에 끌어 놓아도 붙고(#983), 붙인 그림은 그림 카드로 보인다.** (2026-12-02)
   - 까닭: 피드백 「그림 첨부가 너무 작다」.
   - 출처: #987
-- **/ 메뉴에 그 대화가 받는 저장소 스킬도 보인다(사용자 결정 12/5).** (2026-12-08)
 - **에이전트 · 모델 · 노력을 알약 하나와 세 단 메뉴에서 한 번에 고르고, 설정이 덜 됐으면 거기서 설정으로 간다(사용자 결정, 시안 B-5).** (2026-12-23)
   - 까닭: 단추가 둘이고 고를 때마다 메뉴가 닫혀, 셋을 고르려면 여러 번 열어야 했다. 에이전트는 더 늘어난다.
   - 다시 볼 때: 에이전트나 모델이 많아져 메뉴가 창 높이를 넘을 때.
+  - 출처: 피드백 12/22 17:57
+- **모델 단에는 갈래마다 최신 하나만 보이고 이전 버전은 접는다. 최신은 새 버전을 따르고, 계정은 단추 위 팝업에서 고른다(사용자 결정, 시안 C-3 안 1).** (2026-12-23)
+  - 까닭: 구버전과 신버전이 함께 떠 고르기 불편했고, 계정 목록은 아래로 떠 굴려야 했다.
+  - 다시 볼 때: 이전 버전을 자주 펼칠 때.
   - 출처: 피드백 12/22 17:57
 
 <!-- en -->
@@ -93,7 +96,7 @@ code:
 - **Writing**: `Enter` adds a line, `⌘↵` sends. A new line after a line starting with `- `, `* ` or `1. ` gets the same mark (numbers count up), and a new line on an empty item ends the list. On a list line `⇥` and `⇧⇥` indent and outdent (11/19). A space after - or * at the start of a line shows as a bullet •, and it is sent as - (11/30). The box for talking to Central and the mockup instruction input box are the same input box (11/29–11/30).
 - **Permission, model, effort**: choose the permission from Auto, Ask, Auto edit, Plan and Read only (the same order as Claude's mode menu, 11/26); `⇧⇥` steps through them. In a project conversation the permission menu ends with the "Allow note writing" switch; while it is on, the button also says "note writing" (12/23, [Conversations started from the app](#/about/agents/conversations)). One pill ("Opus 5.6 · Medium") opens one menu for the agent, model and effort (12/23). The menu has three columns from left to right (stacked on a phone): picking an agent changes the model column, and picking a model changes the effort column to what it takes. The menu stays open after a pick; a click outside or `Esc` closes it. With two or more accounts the pill also names the account in use (12/1, [Which account a conversation runs on](#/about/agents/chat-accounts)).
 - **An agent that is not set up** (12/23): the menu shows "Not installed", "Not signed in", "No key" or "Could not connect" (an added agent's connection check) next to the agent's name. Clicking such an agent keeps the current pick, and the bottom row shows the reason with a link to the settings page that fixes it. When the picked agent or account has the problem, the pill carries an orange dot. The settings icon at the right end of the bottom row always opens Settings › Agents.
-- **The model list** shows the models Claude Code on the Mac allows, with versions (for example Opus 5.6, Opus 5.5, Sonnet 5.6, Haiku 5.5). When the claude installed on this computer is newer than the Claude Code inside the app, conversations run on it, so new Claude models and skills show in the list without an app update (11/20). The app keeps that claude up to date with `claude update`, after it starts and every 6 hours (12/22: on a computer where nobody opens it in a terminal, it stayed on an old version and new models did not show). It updates only the official install, and not when the app update check in Settings › Sync is manual or automatic updates are off in Claude Code.
+- **The model list** shows the models Claude Code on the Mac allows, with versions. It shows only the newest of each line (for example Opus 5.6, Sonnet 5.6, Haiku 5.5); "⋯ Older versions 10" unfolds the rest (12/23). The older version this conversation uses shows even when folded. A conversation on Claude's newest model moves to a new version when one comes out, and a conversation on an older version stays on it. Codex looks the same, and the efforts Codex sends separately for each model are gathered in the effort column. When the claude installed on this computer is newer than the Claude Code inside the app, conversations run on it, so new Claude models and skills show in the list without an app update (11/20). The app keeps that claude up to date with `claude update`, after it starts and every 6 hours (12/22: on a computer where nobody opens it in a terminal, it stayed on an old version and new models did not show). It updates only the official install, and not when the app update check in Settings › Sync is manual or automatic updates are off in Claude Code.
 - **There is no default model** (11/20): Claude conversations start on Opus, Codex and Gemini conversations on the model that agent uses now, and the user changes it inside the conversation.
 - Chosen settings show at once, and settings changed during a conversation apply from the next turn. While a turn runs with an empty box, the send button becomes Stop (`Esc`).
 - The turn-end line shows the time taken and tokens; the This conversation panel shows the current context and the cost at API prices from the end of the first turn. With a subscription sign-in that cost is not billed.
@@ -118,7 +121,7 @@ code:
 ### Decisions
 - **One input box handles / commands, @ attachments and images.** (2026-10-21)
   - Source: #230
-- **The / menu shows the Mac's skills and the @ menu shows connectors.** (2026-10-28)
+- **The / menu shows the Mac's skills and the repository skills the conversation receives (user decision 12/5), and the @ menu shows connectors.** (2026-12-08)
   - Source: #286
 - **The user picks screen elements from the input box, with the same picker as feedback and pointing.** (2026-11-19)
   - Source: #450
@@ -134,8 +137,11 @@ code:
 - **An image file attaches wherever it is dropped in the conversation panel (#983), and attached images show as image cards.** (2026-12-02)
   - Why: feedback "image attachments are too small".
   - Source: #987
-- **The / menu also shows the repository skills the conversation receives (user decision 12/5).** (2026-12-08)
 - **One pill and a three-column menu pick the agent, model and effort at once, and lead to settings when something is not set up (user decision, mockup B-5).** (2026-12-23)
   - Why: there were two buttons and the menu closed after each pick, so choosing all three took several openings. More agents are coming.
   - Revisit when: there are so many agents or models that the menu is taller than the window.
+  - Source: feedback 12/22 17:57
+- **The model column shows only the newest of each line and folds older versions. The newest follows new versions, and the account is picked in a popup above its button (user decision, mockup C-3 option 1).** (2026-12-23)
+  - Why: old and new versions together made picking hard, and the account list opened downward and had to be scrolled.
+  - Revisit when: the user often unfolds older versions.
   - Source: feedback 12/22 17:57

@@ -24,7 +24,7 @@ code:
 ---
 <!-- ko -->
 - 수정 검토 패널은 이 노트에서 사용자를 기다리는 제안과 에이전트의 변경을 보입니다. 레일의 수정 검토 버튼이 그 수를 주황으로 보입니다. 제안은 하나씩, 에이전트의 변경은 묶음마다 하나로 셉니다.
-- 에이전트의 변경은 대화의 한 차례마다 한 묶음입니다. 사용자는 묶음을 한 번에 승인하거나 되돌리고, 펼치면 변경마다 직접 고치고 승인합니다.
+- 에이전트의 변경은 대화의 한 차례마다 한 묶음입니다. 사용자는 묶음을 펼쳐 한 번에 승인하거나, 변경마다 직접 고치고 승인합니다. 되돌리기는 묶음마다 한 번에 합니다.
 - 에이전트가 사용자의 문단을 고치면 앱은 파일에 쓰지 않고, 그 수정을 본문에 칠한 제안으로 남깁니다. 사용자가 「승인」을 누르면 앱이 파일에 씁니다. 누가 썼는지 모르는 문단도 사용자의 문단으로 봅니다. 자세한 것은 [수정 검토](#/about/f-common/edits)에 있습니다.
 - 앱은 에이전트의 변경을 그 에이전트의 이름(Claude, Codex, Gemini)으로 git에 커밋하고 GitHub에 올립니다(11/10). 그래서 git 기록은 누가 쓴 줄인지 보입니다. 사용자가 커밋하지 않은 변경이 노트에 있거나 기본 브랜치가 아니면 앱은 그때 커밋하지 않습니다. 커밋에는 에이전트가 쓴 글만 들어갑니다. 커밋을 기다리는 사이 사용자가 같은 파일에 쓴 글은 커밋하지 않은 변경으로 남습니다.
 - 에이전트가 앱으로 새로 만든 파일도 같은 길로 커밋해 올립니다(12/16): 새 노트, 작업물, 맡긴 일과 그 보고, 새 주제, 노트의 주제 바꾸기. 앱은 그 요청이 직접 쓴 파일만 커밋합니다. 요청 전부터 커밋하지 않은 파일과, 요청이 도는 사이 다른 사람이나 프로그램이 바꾼 파일은 그대로 둡니다. GitHub 원격이 없는 저장소는 커밋하지 않습니다.
@@ -57,7 +57,7 @@ code:
 
 <!-- en -->
 - The Edit review panel shows the suggestions and the agent changes in this note that wait for the user. The Edit review button on the rail shows their number in orange: each suggestion counts as one, and each group of agent changes counts as one.
-- The agent changes of one turn of a conversation are one group. The user approves or reverts a group at once, or unfolds it to edit and approve each change.
+- The agent changes of one turn of a conversation are one group. The user unfolds a group to approve it at once, or to edit and approve each change. The user reverts a group at once.
 - When an agent edits the user's paragraph, the app does not write the file; it keeps the edit as a suggestion painted on the body. When the user clicks "Approve", the app writes the file. A paragraph with an unknown author also counts as the user's. [Edit review](#/about/f-common/edits) gives the details.
 - The app commits the changes of an agent to git under the name of that agent (Claude, Codex, Gemini) and pushes them to GitHub (11/10). So the git history shows who wrote each line. If the note has changes that the user has not committed, or if the branch is not the default branch, the app does not commit at that time. The commit holds only the text that the agent wrote. Text that the user writes to the same file while the commit waits stays an uncommitted change.
 - Files an agent newly makes through the app are committed and pushed the same way (12/16): new notes, outputs, delegated tasks and their reports, new topics, and changes to a note's topics. The app commits only the files that the request itself wrote. It leaves files that were already uncommitted before the request, and files that another person or program changed while the request ran. Repositories with no GitHub remote are not committed.

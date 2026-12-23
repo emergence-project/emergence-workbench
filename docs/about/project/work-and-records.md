@@ -36,10 +36,10 @@ mcp: [list_records]
 - 메모 화면의 「묶기」는 「문서별」(처음)과 「최근 것 먼저」입니다. 문서별은 기록이 달린 곳(프로젝트 · 주제 · 노트 · 원고 · 그 밖)마다 접을 수 있는 머리를 두고, 머리에 기록 수와 내 차례 수를 보입니다. 최근 것 먼저와 오른쪽 패널은 묶음 없는 한 목록입니다.
 - 기록의 차례는 어디서나 사용자가 답할 것 → 위에 고정한 것 → 나머지(최근 것이 위) → 접힌 「완료 n」입니다. 문서별 묶음 안도 같습니다.
 - 메모 화면에서 사용자가 답할 것은 검토 대기 문서와 에이전트가 물은 질문 · 지시입니다. 검토 대기 문서는 목록 맨 위에 있습니다. 판단할 작업은 작업 목록에 있습니다.
-- 「내 차례 n」은 하위 줄마다 따로 셉니다. 「작업」은 내 차례인 작업을, 「메모 · 할 일 · 질문」은 에이전트가 물은 기록과 검토 대기 문서를 셉니다. 「기록」을 접으면 그 줄에 두 수의 합이 보입니다. 사이드바의 기록 · 수정 검토 · 흐름 수를 더하면 레일의 프로젝트 수입니다.
+- 「내 차례 n」은 하위 줄마다 따로 셉니다. 「작업」은 내 차례인 작업을, 「메모 · 할 일 · 질문」은 에이전트가 물은 기록과 검토 대기 문서를 셉니다. 「기록」을 접으면 그 줄에 두 수의 합이 보입니다. 사이드바의 기록 · 수정 검토 수를 더하면 레일의 프로젝트 수입니다.
 - 남은 할 일은 사용자가 적은 일이라 사용자의 차례에 넣지 않습니다. 에이전트가 물은 질문에 사용자가 답하면 그 기록은 완료입니다.
 - 사용자가 쓰고 답을 기다리는 질문은 따로 묶지 않고 카드의 「대기」로만 알립니다.
-- 흐름 결정과 수정 검토는 이 목록에 두지 않습니다. 각각 「흐름」과 「수정 검토」에서 엽니다.
+- 수정 검토는 이 목록에 두지 않습니다. 「수정 검토」에서 엽니다.
 - 메모 화면의 「보기」는 모두 · 답이 온 질문 · 에이전트가 일하는 중 · 마감 있는 할 일(마감이 이른 것부터) · 7일 넘게 열린 질문, 종류 하나, 곳 하나에서 고릅니다. 수가 0인 것은 보이지 않습니다. 거른 동안에도 머릿줄의 수는 전체입니다.
 - 오른쪽 패널의 필터는 종류(메모 · 할 일 · 질문)마다 수와 함께 거릅니다. 패널에는 지시 종류가 없어 옛 지시 기록이 질문에 듭니다.
 - 「보기」에서 곳을 고르면 그곳의 기록만 보이고(검토 문서는 빠짐) 입력란은 그곳에 남깁니다.
@@ -60,7 +60,7 @@ mcp: [list_records]
 - 사용자는 목록 맨 위만 보고 지금 답할 것을 안다.
 - 사용자는 메모 화면과 오른쪽 기록 패널에서 같은 카드를 본다.
 ### 범위 밖
-- 흐름 결정과 수정 검토는 기록 목록에 두지 않습니다.
+- 수정 검토는 기록 목록에 두지 않습니다.
 ### 중단 조건
 - 사용자가 기록을 종류나 곳으로 나눈 여러 목록이 낫다고 판단할 때.
 ### 지킬 것
@@ -92,10 +92,10 @@ mcp: [list_records]
 - "Group" on the memos screen is "By document" (the default) or "Newest first". By document puts a foldable heading on each place that has records (project · topics · notes · manuscript · other), with the number of records and the number on the user's turn. "Newest first" and the right panel are one list with no groups.
 - The order of records is the same everywhere: what the user must answer → pinned → the rest (newest first) → the folded "Done n". It is the same inside each document group.
 - On the memos screen, what the user must answer is the documents awaiting review and the questions and instructions that agents asked. Documents awaiting review are at the top of the list. Tasks to decide are in the list of tasks.
-- "Your turn n" is counted per sub-line. "Tasks" counts the tasks on the user's turn. "Memos · to-dos · questions" counts the records agents asked the user about and the documents awaiting review. When "Records" is folded, its line shows the sum. Records + Edit review + Flow in the sidebar add up to the project's number on the rail.
+- "Your turn n" is counted per sub-line. "Tasks" counts the tasks on the user's turn. "Memos · to-dos · questions" counts the records agents asked the user about and the documents awaiting review. When "Records" is folded, its line shows the sum. Records + Edit review in the sidebar add up to the project's number on the rail.
 - To-dos left are the user's own list, so they do not count as the user's turn. When the user answers a question an agent asked, that record is done.
 - The user's own questions that wait for an answer are not grouped apart; the card only says "Waiting".
-- Flow decisions and edit review are not in this list. Open them from "Flow" and "Edit review".
+- Edit review is not in this list. Open it from "Edit review".
 - "Show" on the memos screen selects all, answered questions, agent working, to-dos with a deadline (earliest first), questions open over 7 days, one kind, or one place. Choices with nothing in them are hidden. The number in the head stays the total while the list is filtered.
 - The filter in the right panel selects each kind (memo · to-do · question) with its count. The panel has no Instruction kind, so old instruction records count as Question there.
 - When the user selects a place in "Show", only its records show (review documents drop out), and the input saves there.
@@ -116,7 +116,7 @@ mcp: [list_records]
 - The user looks only at the top of the list and knows what to answer now.
 - The user sees the same cards on the memos screen and in the right Records panel.
 ### Out of scope
-- Flow decisions and edit review are not in the list of records.
+- Edit review is not in the list of records.
 ### Stop when
 - The user decides that several lists split by kind or place are better.
 ### Keep
