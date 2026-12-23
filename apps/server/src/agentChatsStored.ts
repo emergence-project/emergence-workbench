@@ -164,3 +164,9 @@ export interface AgentChatsDeps {
   /** 이 대화들을 돌리는 앱 서버 (하위 대화의 첫 안내에 싣는다, agentPrompts.ts placeBrief). 아직 듣기 전이면 undefined */
   server?: () => { url: string; sample: boolean; locked: boolean } | undefined
 }
+
+/** 화면에 주는 칸 */
+export const askedRow = (a: import('./agentAsked.js').Asked): import('@rw/core/contract/agentChats').ChatAsked => {
+  const reported = a.reported && { reported: a.reported }
+  return a.kind === 'meaning' ? { kind: a.kind, label: a.label, ...reported } : { kind: a.kind, task: a.task, run: a.run, ...reported }
+}

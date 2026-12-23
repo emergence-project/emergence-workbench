@@ -12,6 +12,7 @@ import { blockKindName, blocksBehind } from '@rw/core'
 import type { TaskStart } from '@rw/core/contract/tasks'
 import type { MeaningBody, VerificationBlock } from '@rw/core/contract/verification'
 import type { LinkedClaim } from '@rw/core/plugins/verification'
+import type { Asked, AskedMeaning } from '../../agentAsked.js'
 import { writeAtomic } from '../../fsutil.js'
 import { t } from '../../i18n.js'
 import { placedBlocks } from '../../noteBlocks.js'
@@ -46,12 +47,6 @@ export async function seenNow(wb: Workbench, library: string | undefined, linked
 export const meaningStale = (was: Seen, now: Seen): ('block' | 'lean' | 'runs')[] =>
   (['block', 'lean', 'runs'] as const).filter((k) => (k === 'lean' ? now.lean !== undefined && now.lean !== was.lean : now[k] !== was[k]))
 
-/** 앱이 점검하라고 연 대화 (이 컴퓨터에만) */
-const Asked = z.record(z.string(), z.object({ rid: z.string(), label: z.string(), seen: Seen }))
-const ASKED_MAX = 500
-const askedFile = (configDir: string) => path.join(configDir, 'verification', 'meaning.json')
-function asked(configDir: string): z.infer<typeof Asked> { try { return Asked.parse(JSON.parse(fs.readFileSync(askedFile(configDir), 'utf8'))) } catch { return {} } }
-
 /** 새 대화에 줄 글. 검증한 대화의 말(주장의 조건 · 근거의 글 · 보고)은 넣지 않는다 */
 function materials(wb: Workbench, linked: LinkedClaim, label: string, lean: Lean): string {
   const all = placedBlocks(wb).map(({ block, refs }) => ({ ...block, refs })), own = all.find((b) => b.label === label)
@@ -73,23 +68,19 @@ const GUIDE = `You check meaning, not truth. Another conversation did the verifi
 3. Report once with the tool verification_meaning: result same or different, statement (from step 1), and for different, each difference as one short question the user can answer without reading Lean. A hypothesis not proved yet is not a difference, but it belongs in the statement.
 Change no file.`
 
-export interface ChatDoor { create(body: TaskStart & { rid: string; text: string; title: string }, link: Record<string, never>, prompt: string): { id: string } }
-/** 사용자가 연다: 새 대화에 자료를 주고, 그 대화를 기억한다 */
-export async function startMeaning(wb: Workbench, library: string | undefined, configDir: string, o: { rid: string; label: string; title: string; linked: LinkedClaim | undefined; lean: Lean; start: TaskStart }, chats: ChatDoor | undefined): Promise<string> {
+export interface ChatDoor { create(body: TaskStart & { rid: string; text: string; title: string }, link: { asked: AskedMeaning }, prompt: string): { id: string } }
+/** 사용자가 연다: 새 대화에 자료를 주고, 무엇을 시켰는지를 그 대화의 기록에 적는다 (agentAsked.ts, 독립 검산과 같은 길) */
+export async function startMeaning(wb: Workbench, library: string | undefined, o: { rid: string; label: string; title: string; linked: LinkedClaim | undefined; lean: Lean; start: TaskStart }, chats: ChatDoor | undefined): Promise<string> {
   if (!chats) throw new WorkbenchError(409, t('이 앱에서는 대화를 열 수 없습니다', 'Conversations are not available in this app'))
   if (!o.linked || (!o.lean && !o.linked.claim.evidence.some((e) => e.kind === 'run'))) throw new WorkbenchError(409, t('아직 견줄 Lean 문장이나 계산이 없습니다', 'There is no Lean statement or computation to compare yet'))
   const seen = await seenNow(wb, library, o.linked, o.lean), given = materials(wb, o.linked, o.label, o.lean)
   const shown = t(`「${o.title}」의 글과 검증한 것이 같은 뜻인지 점검해 주세요.`, `Check whether what was verified means the same as the text of "${o.title}".`)
-  const chat = chats.create({ ...o.start, rid: o.rid, text: shown, title: t(`뜻 점검: ${o.title}`, `Meaning check: ${o.title}`) }, {}, `${GUIDE}\n\n${given}`).id
-  fs.mkdirSync(path.dirname(askedFile(configDir)), { recursive: true })
-  writeAtomic(askedFile(configDir), JSON.stringify(Object.fromEntries([...Object.entries(asked(configDir)), [chat, { rid: o.rid, label: o.label, seen }]].slice(-ASKED_MAX))))
-  return chat
+  return chats.create({ ...o.start, rid: o.rid, text: shown, title: t(`뜻 점검: ${o.title}`, `Meaning check: ${o.title}`) }, { asked: { kind: 'meaning', label: o.label, seen } }, `${GUIDE}\n\n${given}`).id
 }
 
 /** 점검한 대화의 보고. 다시 보고하면 앞의 것을 바꾼다 (앞의 것은 git 이력에 있다) */
-export function saveMeaning(wb: Workbench, configDir: string, rid: string, b: z.output<typeof MeaningBody>, by: { agent: string; model?: string | undefined }, now = new Date()): void {
-  const ask = asked(configDir)[b.chat]
-  if (ask?.rid !== rid || ask.label !== b.label) throw new WorkbenchError(403, t('뜻 점검은 앱이 그 블록을 점검하라고 연 대화만 보고합니다. 검증한 대화는 자기 일을 점검하지 못합니다', 'Only the conversation that the app opened to check this block reports its meaning. The conversation that verified it cannot check its own work'))
+export function saveMeaning(wb: Workbench, ask: Asked | undefined, b: z.output<typeof MeaningBody>, by: { agent: string; model?: string | undefined }, now = new Date()): void {
+  if (ask?.kind !== 'meaning' || ask.label !== b.label) throw new WorkbenchError(403, t('뜻 점검은 앱이 그 블록을 점검하라고 연 대화만 보고합니다. 검증한 대화는 자기 일을 점검하지 못합니다', 'Only the conversation that the app opened to check this block reports its meaning. The conversation that verified it cannot check its own work'))
   if (b.result === 'different' && !b.differences.length) throw new WorkbenchError(400, t('다르면 갈리는 점을 하나 이상 적어야 합니다', 'Give at least one difference when the result is different'))
   if (b.result === 'same' && b.differences.length) throw new WorkbenchError(400, t('갈리는 점이 있으면 결과는 different입니다', 'With differences the result is different'))
   const file = fileOf(wb.repo, b.label), dir = path.dirname(file)

@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { runCheckBlock, type RunCheckBlock } from '@rw/core'
 import type { RunRecord, TaskStart } from '@rw/core/contract/tasks'
-import type { Asked } from './agentAsked.js'
+import type { AskedRun } from './agentAsked.js'
 import type { AgentChats } from './agentChats.js'
 import { fullPrint } from './filePrint.js'
 import { isInside } from './fsutil.js'
@@ -129,14 +129,14 @@ export async function startRunCheck(wb: Workbench, rid: string, taskId: string, 
   const dir = await checkout(wb, r.commit), m = material(wb, taskId, runId, criterion), inputs = await inputLines(wb, dir, m)
   const title = tl(`독립 검산: ${m.title} ${runId}`, `Independent check: ${m.title} ${runId}`)
   const shown = tl(`작업 「${m.title}」의 실행 ${runId}을 다시 돌려 결과를 견주어 주세요.\n비교 기준: ${criterion ?? '없음 (차이만 보고)'}`, `Re-run ${runId} of the task "${m.title}" and compare the results.\nCriterion: ${criterion ?? 'none (report the difference only)'}`)
-  const asked: Asked = { kind: 'run-check', task: taskId, run: runId, commit: r.commit, dir, ...(criterion ? { criterion } : {}) }
+  const asked: AskedRun = { kind: 'run-check', task: taskId, run: runId, commit: r.commit, dir, ...(criterion ? { criterion } : {}) }
   return chats.create({ ...o.start, rid, text: shown, title }, { asked }, firstPrompt(wb, dir, m, inputs)).id
 }
 
 const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const SENDS = new Set(['taskId', 'chat', 'requestId', 'cmd', 'result', 'checks', 'supersedes', 'kind'])
 /** 검산 대화의 record_run: 시킨 실행의 검산만 받고, 비교 기준은 열 때 정한 것으로 적는다 */
-export function checkedBody(wb: Workbench, asked: Asked, raw: unknown): unknown {
+export function checkedBody(wb: Workbench, asked: AskedRun, raw: unknown): unknown {
   if (!isRec(raw)) return raw
   const { checks } = raw
   if (raw.taskId !== asked.task || !isRec(checks) || checks.taskId !== asked.task || checks.runId !== asked.run) {

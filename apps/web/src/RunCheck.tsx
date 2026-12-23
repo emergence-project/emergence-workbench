@@ -52,10 +52,10 @@ export function RunCheckMenu({ data, onCheck }: { data: TaskRuns; onCheck(id: st
 
 /** 맡겼고 아직 보고하지 않은 검산 대화 */
 export function OngoingChecks({ rid, taskId, chats }: { rid: string; taskId: string; chats: readonly ChatRow[] }) {
-  const on = chats.filter((c) => c.asked?.task === taskId && !c.asked.reported && !c.archived)
+  const on = chats.flatMap((c) => (c.asked?.kind === 'run-check' && c.asked.task === taskId && !c.asked.reported && !c.archived ? [{ id: c.id, run: c.asked.run }] : []))
   if (!on.length) return null
   return <Card data-ui="도는 검산">{on.map((c) => <div key={c.id} className="td-line">
-    <span>{t(`${c.asked?.run} 독립 검산을 맡겼습니다`, `Independent check of ${c.asked?.run} handed over`)}</span><span className="muted">{t('결과는 아래 표에 붙습니다', 'The result is added to the table below')}</span>
+    <span>{t(`${c.run} 독립 검산을 맡겼습니다`, `Independent check of ${c.run} handed over`)}</span><span className="muted">{t('결과는 아래 표에 붙습니다', 'The result is added to the table below')}</span>
     <span className="sp" /><TextButton type="button" onClick={() => openChatInSidebar(rid, c.id)}>{t('검산 대화 ›', 'Open conversation ›')}</TextButton>
   </div>)}</Card>
 }

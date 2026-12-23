@@ -27,7 +27,13 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     try { return ctx.agentChats.get(chat).model } catch { return undefined }
   }
   /** 앱이 검산하라고 연 대화면 시킨 것 (명세 110) */
+  /** 앱이 일 하나만 시켜 연 대화면 그 일. 검산이 아닌 일(뜻 점검)의 대화는 실행을 적지 않는다 */
   const askedIn = (rid: string, chat: string | undefined) => (chat && ctx.agentChats?.list().some((c) => c.id === chat && c.rid === rid) ? ctx.agentChats.askedOf(chat) : undefined)
+  const checkIn = (rid: string, chat: string | undefined) => {
+    const asked = askedIn(rid, chat)
+    if (asked && asked.kind !== 'run-check') throw new WorkbenchError(403, t('이 대화는 실행을 적지 않습니다.', 'This conversation does not record runs.'))
+    return asked
+  }
   const chatIn = (body: unknown): string | undefined => (body && typeof body === 'object' && 'chat' in body && typeof body.chat === 'string' ? body.chat : undefined)
   const agentOf = (req: { headers: Record<string, unknown> }): string | undefined => { const v = req.headers['x-rw-agent']; return typeof v === 'string' && v.trim() ? v.trim() : undefined }
   /** 사용자만 하는 것: 에이전트 이름표(x-rw-agent)가 붙은 요청은 거절한다 (옛 형식의 판단 · 답 · 다음 지시, 형식 2의 판정 · 1절 · 5절 · 확인 · 닫기) */
@@ -97,13 +103,13 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-reports', replies(C.Report2Reply), async (req): Promise<C.Report2Reply> =>
   {
     const { chat } = parseBody(C.Report2Body, req.body)
-    if (chat && ctx.agentChats?.askedOf(chat)) throw new WorkbenchError(403, t('검산 대화는 보고를 쓰지 않습니다. record_run으로 검산만 적으세요.', 'A checking conversation does not write reports: record the check with record_run.'))
+    if (chat && ctx.agentChats?.askedOf(chat)) throw new WorkbenchError(403, t('앱이 검산이나 점검을 시켜 연 대화는 작업 보고를 쓰지 않습니다.', 'A conversation that the app opened for a check does not write task reports: report with the tool for its job.'))
     return withBranch(req.params.rid, reportTask2(wbOf(req.params.rid), parseBody(C.Report2Body, req.body), agentOf(req)))
   })
   /** 실행 기록 하나 덧붙이기 (MCP record_run) */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-runs', replies(C.RunReply), async (req): Promise<C.RunReply> =>
   {
-    const wb = wbOf(req.params.rid), asked = askedIn(req.params.rid, chatIn(req.body))
+    const wb = wbOf(req.params.rid), asked = checkIn(req.params.rid, chatIn(req.body))
     const body = parseBody(C.RunBody, asked ? checkedBody(wb, asked, req.body) : req.body)
     const done = recordRun(wb, body, agentOf(req), new Date(), modelOfChat(body.chat), asked && { commit: asked.commit, dir: asked.dir })
     if (asked && body.chat) ctx.agentChats?.askedReported(body.chat, body.checks?.result !== 'unable')
@@ -125,7 +131,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   })
   /** 검산 대화의 read_task: 첫 말과 같은 자료만 */
   app.get<{ Params: { rid: string }; Querystring: { chat?: string } }>('/api/researches/:rid/run-check', async (req) => {
-    const asked = askedIn(req.params.rid, req.query.chat)
+    const asked = checkIn(req.params.rid, req.query.chat)
     if (!asked) throw new WorkbenchError(404, t('검산하라고 연 대화가 아닙니다', 'The app did not open this conversation for a check'))
     return material(wbOf(req.params.rid), asked.task, asked.run, asked.criterion)
   })

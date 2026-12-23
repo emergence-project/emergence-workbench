@@ -60,11 +60,12 @@ export const verificationPlugin: ServerPlugin = {
       const b = (await listOf(rid)).blocks.find((x) => x.label === label)
       if (!b) throw new WorkbenchError(404, t('블록을 찾을 수 없습니다', 'The block was not found'))
       const linked = claimsByBlock(listTasks(wb)).get(label)
-      return { chat: await startMeaning(wb, ctx.registry.libraryPath, ctx.registry.configDir, { rid, label, title: b.title || blockKindName(b.kind), linked, lean: b.lean, start }, ctx.agentChats) }
+      return { chat: await startMeaning(wb, ctx.registry.libraryPath, { rid, label, title: b.title || blockKindName(b.kind), linked, lean: b.lean, start }, ctx.agentChats) }
     })
     app.post<{ Params: { rid: string } }>('/api/researches/:rid/verification/meaning', replies(VerificationList), async (req) => {
       const { rid } = req.params, body = parseBody(MeaningBody, req.body), chat = ctx.agentChats?.get(body.chat), wb = ctx.wbOf(rid)
-      saveMeaning(wb, ctx.registry.configDir, rid, body, { agent: chat?.agent ?? 'claude-code', model: chat?.model })
+      saveMeaning(wb, chat?.rid === rid ? ctx.agentChats?.askedOf(body.chat) : undefined, body, { agent: chat?.agent ?? 'claude-code', model: chat?.model })
+      ctx.agentChats?.askedReported(body.chat, true)
       ctx.broadcast({ type: 'tasks', research: rid, id: claimsByBlock(listTasks(wb)).get(body.label)?.task ?? '' })
       return listOf(rid)
     })
