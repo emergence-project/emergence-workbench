@@ -105,12 +105,22 @@ names:
   - name: 지시
     en: instruction
     meaning:
-      ko: 사용자가 에이전트에게 맡긴 일.
-      en: Work the user hands to an agent.
+      ko: 사용자가 에이전트에게 해 달라고 한 말. 대화에 보낸 말과 기록 종류 「지시」 둘이다.
+      en: What the user tells an agent to do. It is a message sent to a conversation, or a record of the kind "Instruction".
     avoid:
-      ko: [맡긴 일, 작업(이 뜻으로)]
-      en: [task (in this sense), job]
-    source: 12/5 사용자 승인
+      ko: [작업(기록 종류를 뜻할 때)]
+      en: [task (for the record kind)]
+    source: 12/5 사용자 승인. 12/23 뜻을 한정함(명세 114)
+  - name: 작업
+    en: task
+    meaning:
+      ko: 사용자가 끝낼 조건과 함께 에이전트에게 맡기고 결과를 판정하는 일 하나. 파일 하나(workbench/tasks/)가 보고서다.
+      en: One piece of work the user hands to an agent with an end condition and then judges. One file (workbench/tasks/) is its report.
+    avoid:
+      ko: [맡긴 일, 과제(이 뜻으로), 태스크(이 뜻으로), 작업 보고서(작업 자체를 뜻할 때), 지시(작업 파일을 뜻할 때)]
+      en: [job, work item, instruction (for a task file)]
+    code: task
+    source: 명세 114 (12/23 사용자 승인). 작업 원칙 · 작업 영역 · 작업 폴더는 다른 말이라 그대로 쓴다
   - name: 이 컴퓨터
     en: this computer
     meaning:
@@ -320,16 +330,26 @@ names:
       ko: ["칸", "지금 칸", "다른 칸", "옆 칸", "왼쪽 칸", "오른쪽 칸"]
       en: []
     source: 디자인 시스템 5절 용어표 (10/7)
-  - name: "작업 패널"
-    en: "Work panel"
+  - name: "확인 항목"
+    en: "To check"
     kind: screen
     meaning:
-      ko: "프로젝트 첫 화면 오른쪽의 할 일 · 막힌 것"
-      en: "The to-dos and blocked items on the right of the project home screen"
+      ko: "프로젝트 첫 화면의 위젯. 검토를 기다리는 노트 · 에이전트 고침 · 멈춘 것을 보입니다"
+      en: "A widget on the project home screen. It shows notes awaiting review, agent edits and blocked items"
     avoid:
-      ko: ["작업 칸"]
+      ko: ["작업 패널", "작업 칸"]
+      en: ["work panel"]
+    source: 12/6 사용자 결정으로 「작업」 위젯을 둘로 나눔. 명세 114
+  - name: "할 일"
+    en: "To-do"
+    kind: screen
+    meaning:
+      ko: "프로젝트 첫 화면의 위젯. 이 프로젝트의 기록 가운데 할 일을 보입니다"
+      en: "A widget on the project home screen. It shows the to-dos in this project's records"
+    avoid:
+      ko: []
       en: []
-    source: 디자인 시스템 5절 용어표 (10/7)
+    source: 12/6 사용자 결정으로 「작업」 위젯을 둘로 나눔. 명세 114
   - name: "탭 바"
     en: "Tab bar"
     kind: screen

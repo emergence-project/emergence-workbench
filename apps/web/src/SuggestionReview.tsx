@@ -1,4 +1,6 @@
 import { LIBRARY_RID } from '@rw/core'
+import { isInfo } from '@rw/core/contract/conceptInfo'
+import { InfoText } from './ConceptInfoDiff'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { agentEditsApi, type EditSuggestion } from './api'
@@ -60,6 +62,8 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
   const [sent, setSent] = useState<EditSuggestion | null>(null)
   const beforeHtml = useMemo(() => renderNote(s.before, options), [s.before, options])
   const afterHtml = useMemo(() => renderNote(s.after, options), [s.after, options])
+  /** 개념노트의 정보 한 칸을 바꾸자는 제안 (12/23) */
+  const info = isInfo(s.before)
   const place = useMemo(() => recordPlace(s), [s])
   const write = (text: string | null) => { if (text) opinions.set(s.id, text); else opinions.delete(s.id); setOpinion(text) }
   // 개념노트의 제안은 어느 화면에서 정하든 라이브러리 범위의 목록이다 (프로젝트 탭에서 연 개념노트 포함)
@@ -104,7 +108,7 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
         <CardLabel>{label}</CardLabel>
         {where
           ? <span className="kcard-m" title={s.target.kind === 'note' ? s.target.file : undefined}>{s.title}{s.section ? ` › ${s.section}` : ''}</span>
-          : <span className="kcard-m">{t('내 문단', 'Your paragraph')}</span>}
+          : <span className="kcard-m">{info ? t('내가 적은 정보', 'Your info') : t('내 문단', 'Your paragraph')}</span>}
         <CardActions>
           {(place || s.chat) && <CardAct icon={Icon.comment} label={t('의견 보내기', 'Send comment')} data-ui="제안 의견" aria-expanded={opinion !== null} disabled={busy || revising}
             tip={t('의견 보내기: 에이전트가 의견을 받아 다시 제안합니다', 'Send comment: the agent revises the suggestion')} onClick={() => setOpinion(opinion === null ? opinions.get(s.id) ?? '' : null)} />}
@@ -118,10 +122,15 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
         <span className="kcard-when">{when(s.at)}</span>
       </>}>
       <div className="kcard-diff" data-ui="제안 바뀐 줄">
+        {info ? <>
+          <div className="kcard-diff-del"><span className="kcard-diff-sign" role="img" aria-label={t('바꿀 글', 'Text to replace')}>−</span><InfoText text={s.before} other={s.after} side="del" /></div>
+          <div className="kcard-diff-add"><span className="kcard-diff-sign" role="img" aria-label={t('새 글', 'New text')}>+</span><InfoText text={s.after} other={s.before} side="add" /></div>
+        </> : <>
         {s.before && <div className="kcard-diff-del"><span className="kcard-diff-sign" role="img" aria-label={t('바꿀 글', 'Text to replace')}>−</span><div className="ob-md ns-text" dangerouslySetInnerHTML={{ __html: beforeHtml }} /></div>}
         {s.after
           ? <div className="kcard-diff-add"><span className="kcard-diff-sign" role="img" aria-label={t('새 글', 'New text')}>+</span><div className="ob-md ns-text" dangerouslySetInnerHTML={{ __html: afterHtml }} /></div>
           : <p className="muted ns-none">{t('이 문단을 지우자는 제안', 'Suggests removing this paragraph')}</p>}
+        </>}
       </div>
       {opinion !== null && !revising && <div className="ns-opinion" data-ui="제안 의견 칸">
         <ComposeBox value={opinion} onChange={(v) => write(v)} focus placeholder={t('이 제안에 대한 의견', 'Your comment on this suggestion')}

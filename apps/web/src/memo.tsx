@@ -6,11 +6,13 @@ import { CodeBlock } from './CodeBlock'
 import { ListArea } from './parts/ListArea'
 import { SendBox } from './parts/SendArea'
 import { t } from './i18n'
-import { looksLikeRepoPath } from './repoPaths'
+import { splitLine } from './fileIcons'
+import { ChipHold, looksLikeRepoPath, splitOpening, textPaths, TextPathsContext } from './repoPaths'
 import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, MdLink, WebLink } from './AppLinkText'
 import { draftMap } from './unsent'
 import { TextButton } from './parts/Button'
+import { TitleText } from './parts/cardParts'
 export { AppLinkProvider } from './AppLinkText'
 
 /** 글 속 주소(https://…)는 새 창으로 여는 링크로(대화의 논문 주소는 앱의 논문 화면으로), 나머지는 그대로 (앱 안 링크 포함). 메모 본문 밖의 한 줄 글도 이것을 쓴다 */
@@ -20,15 +22,24 @@ export function LinkText({ text }: { text: string }) {
     : <AppLinkText key={j} text={x.text} />)}</>
 }
 
-function InlineText({ parts }: { parts: Inline[] }) {
+/** inLink: 웹 링크의 이름 속. 번호 · 대화 id · 피드백 키 · 주소를 다시 링크로 만들지 않는다 (링크 하나에 ↗ 하나, 12/23 피드백 15:56) */
+function InlineText({ parts, inLink }: { parts: Inline[]; inLink?: boolean }) {
+  // `경로` · [이름](경로) 바로 앞의 여는 괄호는 그 칩과 묶어 그린다 (ChipHold)
+  const opening = (i: number) => {
+    const p = parts[i], next = parts[i + 1]
+    const path = next?.kind === 'code' ? splitLine(next.text).path : next?.kind === 'link' ? next.href : ''
+    return !inLink && p?.kind === 'text' && looksLikeRepoPath(path.replace(/^\//, '')) ? splitOpening(p.text)[1] : ''
+  }
   return <>{parts.map((p, i) => {
+    const held = opening(i - 1)
+    if (held) return <ChipHold key={i} opening={held}><InlineText parts={[p]} /></ChipHold>
     switch (p.kind) {
       case 'math': return <span key={i} className={p.display ? 'memo-math-block' : undefined} dangerouslySetInnerHTML={{ __html: katex.renderToString(p.tex, { throwOnError: false, displayMode: !!p.display }) }} />
       case 'bold': return <strong key={i}>{p.text}</strong>
-      case 'code': return <AppLinkCode key={i} text={p.text} />
+      case 'code': return inLink ? <code key={i} className="memo-code">{p.text}</code> : <AppLinkCode key={i} text={p.text} />
       // 앱 안 링크 · 저장소 경로 링크의 이름은 코드 글씨로 그리지 않는다 (기호 + 밑줄 글로 코드와 가름, 12/2 피드백 19:13)
-      case 'link': { const name = p.text.replace(/`/g, ''); return <MdLink key={i} to={p.href} name={name}>{p.href.startsWith('#/') || looksLikeRepoPath(p.href) ? name : <InlineText parts={parseInline(p.text)} />}</MdLink> }
-      default: return <span key={i}><LinkText text={p.text} /></span>
+      case 'link': { const name = p.text.replace(/`/g, ''); return <MdLink key={i} to={p.href} name={name}>{p.href.startsWith('#/') || looksLikeRepoPath(p.href) ? <TitleText text={name} /> : <InlineText parts={parseInline(p.text)} inLink={/^https?:\/\//.test(p.href)} />}</MdLink> }
+      default: return <span key={i}>{inLink ? p.text : <LinkText text={p.text.slice(0, p.text.length - opening(i).length)} />}</span>
     }
   })}</>
 }
@@ -65,7 +76,8 @@ function MemoBlockView({ b }: { b: MemoBlock }) {
 /** 메모 본문: 제목(#)·목록(-, *, 1.)·굵게·코드·코드 블록·수식·표·인용(>)·링크를 그린다 */
 export function MemoText({ text }: { text: string }) {
   const blocks = useMemo(() => parseMemo(text), [text])
-  return <div className="memo-text">{blocks.map((b, i) => <MemoBlockView key={i} b={b} />)}</div>
+  const paths = useMemo(() => textPaths(text), [text])
+  return <TextPathsContext.Provider value={paths}><div className="memo-text">{blocks.map((b, i) => <MemoBlockView key={i} b={b} />)}</div></TextPathsContext.Provider>
 }
 
 /** 메모 입력칸. 빠른 메모 창과 메모 탭이 함께 쓴다 */

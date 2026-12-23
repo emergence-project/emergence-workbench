@@ -1,13 +1,16 @@
 /** 허락 · 계획 · 시안 카드 (AgentChatItems.tsx에서 나눔: 작업 현황 CentralBoardAsk.tsx도 써서 대화 줄을 거꾸로 부르지 않게) */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CENTRAL_RID } from './api'
+import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
 import { MemoText } from './memo'
 import { Mockups } from './Mockups'
 import { RestoredLine, unchanged } from './AgentAskRestored'
 import { HeavyType, heavyReady } from './AgentAskHeavy'
 import { AutoDefaultLine } from './AgentAskAutoDefault'
-import { AskBox, AskHead } from './AgentAskParts'
+import { AskBox, AskHead, AskWhy } from './AgentAskParts'
+import { unreadAsk } from '@rw/core'
+import { askReason } from './askReason'
 import { TRUST_NAME } from './ChatComposer'
 import { CopyButton } from './AgentChatParts'
 import { CardActions, CardLabel } from './parts/Card'
@@ -39,8 +42,12 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   // 앱이 다시 켜진 뒤의 카드: 바뀐 것이 있거나 아직 세는 중이면 「늘」을 숨기고, 허락은 에이전트가 바뀐 것을 보고 다시 판단한다
   const changed = !!it.restored && !unchanged(it.since)
   const done = !!it.answer
+  const reason = done ? undefined : askReason(it)
   // 무거운 허락: 칠 문장 칸의 글. 맞을 때만 단추 줄의 「허락」이 눌린다
-  const [typed, setTyped] = useState('')
+  // 치던 글은 다른 카드 · 대화를 보고 와도 남고, 답했거나 닫힌 카드의 것은 지운다 (12/23)
+  const scope = askScope(chat.id, it.id)
+  const [typed, setTyped] = useKept(scope, 'typed', '')
+  useEffect(() => { if (done) forgetKept(scope) }, [done, scope])
   const heavyOk = !!it.heavy && heavyReady(it.heavy, typed, busy)
   return (
     <AskFrame dock={dock} kind="permit" done={done} ui="허락 카드" className="ac-ask"
@@ -51,7 +58,9 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
         {/* 답한 뒤 접힌 한 줄: 명령은 덧붙임 자리에 말줄임으로 (전문은 툴팁) */}
         <code className="kcard-m ac-ask-sum one" title={it.summary}>{it.summary}</code>
       </> : <AskHead kind="permit" pager={pager} src={it.tool} mono
-        q={it.heavy ? t('되돌릴 수 없는 일을 해도 될까요?', 'Allow something that cannot be undone?') : it.tool === 'Bash' ? t('명령을 실행해도 될까요?', 'Run this command?') : t('이 일을 해도 될까요?', 'Allow this?')} />}>
+        q={it.heavy ? t('되돌릴 수 없는 일을 해도 될까요?', 'Allow something that cannot be undone?') : unreadAsk(it) ? t('앱이 다 읽지 못한 명령을 실행해도 될까요?', 'Run a command the app could not fully read?') : it.tool === 'Bash' ? t('명령을 실행해도 될까요?', 'Run this command?') : t('이 일을 해도 될까요?', 'Allow this?')} />}>
+      {/* 이유 줄 (12/23): 명령보다 먼저, 앱이 왜 묻는지 한 문장 */}
+      {reason && <AskWhy>{t('묻는 까닭', 'Why it asks')}: {reason}</AskWhy>}
       {/* 내용 상자: 하는 일(읽기 · 편집 · 삭제 …)과 명령 */}
       {!done && <AskBox label={it.does && DOES_NAME[it.does]}><AskSummary text={it.summary} /></AskBox>}
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}

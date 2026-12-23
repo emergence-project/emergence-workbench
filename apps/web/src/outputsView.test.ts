@@ -33,6 +33,10 @@ describe('작업물 화면 계산', () => {
     expect(stateCounts(list)).toEqual({ waiting: 0, used: 1, checked: 1, archived: 1 })
     const d = deletable(list, new Set(['a', 'c']))
     expect([d.ok.map((o) => o.id), d.used.map((o) => o.id)]).toEqual([['a'], ['c']])
+    // 닫은 작업만 가리키면 지울 수 있고, 진행 중 · 끝난 작업이 가리키면 지우지 못한다 (명세 114 C8)
+    const by = (id: string, task: 'open' | 'done' | 'closed') => row(id, { uses: [{ kind: 'task', label: 'T', ref: 't', task }] })
+    const tasks = deletable([by('o', 'open'), by('d', 'done'), by('x', 'closed')], new Set(['o', 'd', 'x']))
+    expect([tasks.ok.map((o) => o.id), tasks.used.map((o) => o.id)]).toEqual([['x'], ['o', 'd']])
   })
   it('크기와 시각의 짧은 글', () => {
     expect([bytes(900), bytes(6 * 1024), bytes(1.1 * 1024 * 1024), bytes(1.3 * 1024 ** 3)]).toEqual(['900B', '6KB', '1.1MB', '1.3GB'])

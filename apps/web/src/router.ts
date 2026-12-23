@@ -55,8 +55,8 @@ export type Route =
   | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 기능에서 연 기능의 id (상세 화면) */ item?: string; /** 설정 › 에이전트의 하위 쪽 (12/1). 없으면 계정 */ sub?: AgentSub }
   | { page: 'network'; person?: string }
   | { page: 'feedback'; key?: string; proposals?: true; report?: string }
-  /** part 'calendar': 계정 › 구글 › 구글 캘린더 줄로 (한 일 달력의 「구글 캘린더 연결」, 11/30) */
-  | { page: 'account'; part?: 'calendar' }
+  /** part 'calendar': 계정 › 구글 › 구글 캘린더 줄로 (한 일 달력의 「구글 캘린더 연결」, 11/30). 'elsewhere': 다른 컴퓨터의 프로젝트 절로 (알림 종의 소식, 12/23) */
+  | { page: 'account'; part?: 'calendar' | 'elsewhere' }
   /** 에이전트 대화 (10/21). id가 없으면 새 대화. project는 id 'repo'(저장소 쪽, 12/23)가 보일 프로젝트 */
   | { page: 'agent'; id?: string; project?: string }
   | { page: 'turns' }
@@ -85,6 +85,9 @@ export type Route =
   /** 메모 · 할 일 · 질문. 작업은 tasks (명세 108) */
   | { page: 'records'; rid: string }
   | { page: 'tasks'; rid: string }
+  /** 프로젝트의 에이전트 화면(새 대화 · 최근 대화 · 최근 작업과 작업물)과 그 하위 줄 「대화 목록」 (명세 114) */
+  | { page: 'agent-home'; rid: string }
+  | { page: 'agent-chats'; rid: string }
   | { page: 'edits'; rid: string; key?: string }
   | { page: 'problems'; rid: string; id?: string; view?: FlowView; at?: string; attempt?: string }
   | { page: 'info'; rid: string }
@@ -140,6 +143,7 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'todo') return { page: 'records', rid: parts[1] }
     if (parts[2] === 'records') return { page: 'records', rid: parts[1] }
     if (parts[2] === 'tasks') return { page: 'tasks', rid: parts[1] }
+    if (parts[2] === 'agent') return { page: parts[3] === 'chats' ? 'agent-chats' : 'agent-home', rid: parts[1] }
     if (parts[2] === 'problems') {
       const q = new URLSearchParams(query), view = q.get('view'), at = q.get('at')
       // 시도 화면은 보기 · 고른 점 없이 흐름과 시도만
@@ -179,7 +183,7 @@ export function parseRoute(hash: string): Route {
   // 공통 규칙의 옛 주소 (12/5 전)
   if (parts[0] === 'settings' && parts[1] === 'rules') return { page: 'settings', part: 'agents', sub: 'rules' }
   if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', sub: AGENT_SUBS.find((x) => x === parts[2]) ?? OLD_AGENT_SUB[parts[2] ?? ''] ?? 'accounts' }
-  if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && parts[1] === 'calendar' ? { page: 'account', part: 'calendar' } : { page: 'account' }
+  if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && (parts[1] === 'calendar' || parts[1] === 'elsewhere') ? { page: 'account', part: parts[1] } : { page: 'account' }
   if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }), ...(parts[1] === 'features' && parts[2] && { item: parts[2] }) } : { page: 'settings' }
   if (parts[0] === 'latex') return { page: 'settings', part: 'latex' }
   if (parts[0] === 'network') return parts[1] ? { page: 'network', person: parts[1] } : { page: 'network' }
@@ -287,6 +291,8 @@ export function href(r: Route): string {
     case 'todo': return `#/r/${e(r.rid)}/todo`
     case 'records': return `#/r/${e(r.rid)}/records`
     case 'tasks': return `#/r/${e(r.rid)}/tasks`
+    case 'agent-home': return `#/r/${e(r.rid)}/agent`
+    case 'agent-chats': return `#/r/${e(r.rid)}/agent/chats`
     case 'problems': {
       if (r.id && r.attempt) return `#/r/${e(r.rid)}/problems/${e(r.id)}/${e(r.attempt)}`
       const q = [r.view && `view=${r.view}`, r.id && r.at && `at=${e(r.at)}`].filter(Boolean).join('&')

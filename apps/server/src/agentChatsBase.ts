@@ -184,7 +184,7 @@ export abstract class AgentChatsBase {
     if (c.items.length > MAX_ITEMS) {
       // 답 없는 피드백 · 프로젝트 제안 카드는 잘라 내지 않는다 (12/1 검토: 사용자가 답하기 전에 카드가 사라졌다). 카드는 대화마다 몇 개뿐이다(agentFeedbackCard.ts OPEN_CARDS_MAX)
       const cut = c.items.splice(0, c.items.length - MAX_ITEMS)
-      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns') && !it.answer)
+      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
       if (kept.length) c.items.unshift(...kept)
       if (cut.length > kept.length) c.trimmed = (c.trimmed ?? 0) + cut.length - kept.length
     }
@@ -329,6 +329,7 @@ export abstract class AgentChatsBase {
   }
 
   protected begin(c: Stored, prompt: string, images?: ImageIn[], typed = false): void {
+    expirePermissionCards(c) // 새 말로 차례를 열면 다시 켠 뒤 남은 옛 허락 카드는 닫는다: 일하는 동안에는 답을 받지 못해 허락이 버려진다 (12/23)
     // 다시 시작 기다림을 건너뛰는 차례(typed: 사용자가 입력란에서 보낸 지시)는 기다림에 줄 선 차례 뒤에 서지 않고 자리만 본다
     if (this.holdsBack(c, typed) || (!this.unlimited(c) && (this.deps.holding?.() ? !this.canStart(false) : this.queue.length || !this.canStart()))) {
       c.state = 'queued'

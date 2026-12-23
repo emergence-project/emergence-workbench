@@ -44,3 +44,28 @@ describe('무거운 허락 카드', () => {
     expect(html).not.toContain('허락 문장 칸')
   })
 })
+
+// 12/23 피드백: 읽지 못한 명령은 문장 없이 한 번 누르고, 묻는 까닭을 명령보다 먼저 보인다
+describe('허락 카드의 이유 줄', () => {
+  const unread: Ask = { kind: 'ask', at, id: 'u', tool: 'Bash', summary: '$tool check notes', does: 'run', once: true, critical: 'outside' }
+  it('읽지 못한 명령: 까닭이 명령보다 먼저 나오고, 「허락」 한 번이며 「늘」과 문장 칸이 없다', () => {
+    const html = draw(unread)
+    expect(html).toContain('앱이 다 읽지 못한 명령을 실행해도 될까요?')
+    expect(html).toContain('변수로 정한 프로그램')
+    expect(html.indexOf('묻는 까닭')).toBeGreaterThan(-1)
+    expect(html.indexOf('묻는 까닭')).toBeLessThan(html.indexOf('$tool check notes'))
+    expect(html).toContain('data-ui="허락 버튼"')
+    expect(html).not.toContain('data-ui="늘 허락 버튼"')
+    expect(html).not.toContain('허락 문장 칸')
+  })
+  it('요약이 잘린 명령은 까닭을 지어내지 않는다', () => {
+    const html = draw({ ...unread, summary: '$tool check …' })
+    expect(html).toContain('앱이 명령을 끝까지 읽지 못해')
+    expect(html).not.toContain('변수로 정한 프로그램')
+  })
+  it('외부 카드는 까닭을 보이고, 삭제 카드와 답한 카드는 보이지 않는다', () => {
+    expect(draw({ ...unread, summary: 'curl https://example.com', does: 'outside' })).toContain('이 컴퓨터 밖으로')
+    expect(draw(heavy)).not.toContain('묻는 까닭')
+    expect(draw({ ...unread, answer: 'allow' })).not.toContain('묻는 까닭')
+  })
+})

@@ -5,6 +5,7 @@ import { api } from './api'
 import { agentChatsApi } from './api/agentChats'
 import { appLinkIndex, appLinks, repoOfPr, type AppLinkIndex, type AppLinkPart } from './appLinks'
 import { feedbackSummary } from './feedbackFormat'
+import { fileChipClass, FileMark } from './fileIcons'
 import { LinkMark, linkChipClass, type LinkMarkKind } from './linkMark'
 import { Icon } from './icons'
 import { t } from './i18n'
@@ -13,7 +14,7 @@ import { useOutputs } from './outputsView'
 import { usePapers } from './projectQueries'
 import { qk } from './queries'
 import { AppFileText, isAppFiles, PlainPaths } from './appFiles'
-import { CodeText, looksLikeRepoPath, RepoPathContext } from './repoPaths'
+import { CodeText, FileLabel, looksLikeRepoPath, RepoPathContext } from './repoPaths'
 import { href, parseRoute, type Route } from './router'
 import { TextButton } from './parts/Button'
 
@@ -97,7 +98,7 @@ export function AppLinkCode({ text }: { text: string }) {
 const ROUTE_NAME: Partial<Record<Route['page'], string>> = {
   overview: t('첫 화면', 'Start'), records: t('기록', 'Records'), todo: t('기록', 'Records'), log: t('기록', 'Records'), task: t('지시', 'Instruction'),
   file: t('파일', 'File'), doc: t('자료', 'Materials'), part: t('원고', 'Manuscript'), notes: t('원고', 'Manuscript'), topic: t('주제', 'Topic'),
-  concept: t('개념노트', 'Concept note'), paper: t('문헌노트', 'Literature note'), problems: t('흐름', 'Flow'), verification: t('기계 검증', 'Machine verification'), edits: t('수정 검토', 'Edit review'),
+  concept: t('개념노트', 'Concept note'), paper: t('문헌노트', 'Literature note'), problems: t('흐름', 'Flow'), 'agent-home': t('에이전트', 'Agent'), 'agent-chats': t('대화 목록', 'Conversations'), verification: t('기계 검증', 'Machine verification'), edits: t('수정 검토', 'Edit review'),
   statement: t('진술', 'Statement'), info: t('프로젝트 정보', 'Project info'), agent: t('에이전트 대화', 'Agent conversation'), feedback: t('피드백', 'Feedback'),
   about: t('소개', 'About'), settings: t('설정', 'Settings'), review: t('수정 검토', 'Edit review'), library: t('지식', 'Knowledge'),
   shelf: t('논문', 'Papers'),
@@ -136,11 +137,13 @@ export function MdLink({ to, name, children }: { to: string; name: string; child
     // 대화 속 작업물 · 파일 링크는 화면을 옮기지 않고 대화를 옆에 둔 채 연다 (명세 124). 새 창으로 여는 누름(⌘ · 가운데 단추)은 그대로
     const row = at?.page === 'output' ? outputs?.find((o) => o.id === at.id) : undefined
     const pic = at?.page === 'file' ? filePicture(at.rid, at.path) : at?.page === 'output' && row ? outputPicture(at.rid, row) : undefined
-    return <TextButton className={`app-link ${linkChipClass(mark)}`} data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)} data-pic={pic?.path} data-pic-rid={pic?.rid}
-      onClick={open && pic ? (e: MouseEvent<HTMLElement>) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); open(pic, e.currentTarget) } : undefined}><LinkMark kind={mark} />{children}</TextButton>
+    // 저장소 파일은 종류 기호와 파일 이름의 흰 칩, 전체 경로는 툴팁에 (12/23 시안 note-links-8)
+    const file = route.page === 'file' ? route.path : undefined
+    return <TextButton className={`app-link ${file ? fileChipClass(file) : linkChipClass(mark)}`} data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, file ?? name, project)} data-pic={pic?.path} data-pic-rid={pic?.rid}
+      onClick={open && pic ? (e: MouseEvent<HTMLElement>) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); open(pic, e.currentTarget) } : undefined}>{file ? <><FileMark path={file} /><FileLabel text={name}>{children}</FileLabel></> : <><LinkMark kind={mark} />{children}</>}</TextButton>
   }
   // 링크 이름 속의 경로는 다시 링크가 되지 않는다
   if (/^https?:\/\//.test(to)) return <WebLink to={to} name={name}><RepoPathContext.Provider value={null}>{children}</RepoPathContext.Provider></WebLink>
   if (files && isAppFiles(files.rid)) return <AppFileText rid={files.rid} text={to} label={name} none={children} />
-  return looksLikeRepoPath(to) ? <CodeText text={to.replace(/^\.\//, '')} label={children} /> : <>{children}</>
+  return looksLikeRepoPath(to) ? <CodeText text={to.replace(/^\.\//, '')} label={children} name={name} /> : <>{children}</>
 }

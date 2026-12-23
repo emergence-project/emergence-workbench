@@ -2,7 +2,7 @@ import { go, href, type Route } from './router'
 import type { AutosaveGroup } from './autosave'
 
 export type Tab =
-  | { k: 'overview' } | { k: 'log' } | { k: 'map' } | { k: 'todo' } | { k: 'records' } | { k: 'tasks' } | { k: 'info' } | { k: 'agents' } | { k: 'status' } | { k: 'changes' } | { k: 'repo' } | { k: 'files' } | { k: 'notes' } | { k: 'concepts' } | { k: 'papers' } | { k: 'edits' } | { k: 'problems' } | { k: 'outputs' } | { k: 'verification' }
+  | { k: 'overview' } | { k: 'log' } | { k: 'map' } | { k: 'todo' } | { k: 'records' } | { k: 'tasks' } | { k: 'agent-home' } | { k: 'agent-chats' } | { k: 'info' } | { k: 'agents' } | { k: 'status' } | { k: 'changes' } | { k: 'repo' } | { k: 'files' } | { k: 'notes' } | { k: 'concepts' } | { k: 'papers' } | { k: 'edits' } | { k: 'problems' } | { k: 'outputs' } | { k: 'verification' }
   | { k: 'doc'; name: string } | { k: 'file'; path: string } | { k: 'statement'; sid: string }
   | { k: 'part'; file: string } | { k: 'mspdf'; ms?: string } | { k: 'concept'; id: string } | { k: 'paper'; id: string } | { k: 'topic'; tid: string } | { k: 'task'; task: string } | { k: 'output'; id: string }
   /** 에이전트 대화를 노트 옆 칸에 (10/21 "창 분할로 나란히"): 주소는 없고 탭으로만 */
@@ -14,8 +14,8 @@ export const tabKey = (t: Tab) => ('path' in t ? `file:${t.path}` : 'chat' in t 
  * 갈래 화면(첫 화면 · 프로젝트 정보 · 할 일 · 지도 · 기록)은 탭이 아니다: 사이드바에서 고르면 칸에 고른 탭이 없을 때처럼
  * 그 칸에 보이고, 탭 줄에는 열어 둔 문서(장, 보조 노트, PDF …)만 남는다 (2026-10-03 피드백)
  */
-export type SectionPage = 'overview' | 'info' | 'agents' | 'status' | 'changes' | 'repo' | 'files' | 'todo' | 'records' | 'tasks' | 'log' | 'map' | 'notes' | 'concepts' | 'papers' | 'edits' | 'problems' | 'outputs' | 'verification'
-const SECTIONS: readonly string[] = ['overview', 'info', 'agents', 'status', 'changes', 'repo', 'files', 'todo', 'records', 'tasks', 'log', 'map', 'notes', 'concepts', 'papers', 'edits', 'problems', 'outputs', 'verification'] satisfies SectionPage[]
+export type SectionPage = 'overview' | 'info' | 'agents' | 'status' | 'changes' | 'repo' | 'files' | 'todo' | 'records' | 'tasks' | 'agent-home' | 'agent-chats' | 'log' | 'map' | 'notes' | 'concepts' | 'papers' | 'edits' | 'problems' | 'outputs' | 'verification'
+const SECTIONS: readonly string[] = ['overview', 'info', 'agents', 'status', 'changes', 'repo', 'files', 'todo', 'records', 'tasks', 'agent-home', 'agent-chats', 'log', 'map', 'notes', 'concepts', 'papers', 'edits', 'problems', 'outputs', 'verification'] satisfies SectionPage[]
 export const isSection = (page: string): page is SectionPage => SECTIONS.includes(page)
 
 export function tabOfRoute(r: Route): Tab | null {
@@ -43,6 +43,8 @@ export function routeOfTab(rid: string, t: Tab): Route | null {
     case 'todo': return { page: 'todo', rid }
     case 'records': return { page: 'records', rid }
     case 'tasks': return { page: 'tasks', rid }
+    case 'agent-home': return { page: 'agent-home', rid }
+    case 'agent-chats': return { page: 'agent-chats', rid }
     case 'info': return { page: 'info', rid }
     case 'agents': return { page: 'agents', rid }
     case 'status': return { page: 'status', rid }

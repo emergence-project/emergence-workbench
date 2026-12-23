@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { feedbackConversation, feedbackThread, lockedBefore, reworked, splitThread, summaryAt, summaryRows } from './feedbackThread'
+import { feedbackConversation, feedbackThread, lockedBefore, reworked, splitThread, summaryAt, summaryRows, talkStart } from './feedbackThread'
 
 const status = { state: '반영' as const, note: '처리한 글', commit: 'abc1234' }
+
+describe('talkStart', () => {
+  it('마지막 두 글부터 보이고, 두 글까지는 접지 않는다', () => {
+    expect(talkStart(32)).toBe(30)
+    expect(talkStart(3)).toBe(1)
+    expect(talkStart(2)).toBe(0)
+    expect(talkStart(1)).toBe(0)
+    expect(talkStart(0)).toBe(0)
+  })
+})
 
 describe('feedbackThread', () => {
   it('승인·반려가 없으면 처리 하나', () => {

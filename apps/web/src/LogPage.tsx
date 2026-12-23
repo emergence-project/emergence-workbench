@@ -54,7 +54,7 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   // 빈 상태는 한 번 받은 뒤로 두고, 다시 읽는 동안 깜박이지 않는다 (명세 59)
   const recordsShown = recordsQuery.isFetched
   const recordsError = recordsQuery.error?.message ?? null
-  // 첫 화면 작업 패널에서 누른 할 일: 그 카드를 골라(테두리) 그 자리로 내려간다
+  // 첫 화면 「할 일」 위젯에서 누른 할 일: 그 카드를 골라(테두리) 그 자리로 내려간다
   const [focusTodo, setFocusTodo] = useState<string | null>(() => peekTodoFocus())
   useEffect(() => {
     const take = () => { const key = peekTodoFocus(); if (key) { setView(viewOf(readRecordFilter())); setFolded(new Set()); forgetKinds(); setFocusTodo(key) } }

@@ -11,6 +11,7 @@ import { go } from './router'
 import { ProjectStateDot, type ProfilePatch } from './ProjectProfileFields'
 import { Icon } from './icons'
 import { ProjectEditDialog } from './ProjectEditDialog'
+import { ProjectIntro } from './ProjectIntro'
 import { PROJECT_KIND_LABEL } from './projectProfile'
 import { locale, plural, t } from './i18n'
 import { journalTextLabel } from './recordLabels'
@@ -97,7 +98,7 @@ export function ProjectInfoPage({ rid, rapi, summary, notes, manuscripts, projec
           {listed && <IconButton muted data-ui="프로젝트 정보 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>}
         </div>
         <div data-ui="설명 칸">
-          {research.question ? <p className="info-desc">{research.question}</p> : <p className="info-desc muted">{t('설명이 없습니다 · 연필로 추가', 'No description · Add one with the pencil')}</p>}
+          {research.question ? <div className="info-desc"><ProjectIntro rid={rid} text={research.question} /></div> :<p className="info-desc muted">{t('설명이 없습니다 · 연필로 추가', 'No description · Add one with the pencil')}</p>}
         </div>
       </header>
 
@@ -165,7 +166,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
   const my = useMyTurn(rid)
   const { scan, tasks } = my
   // 받지 못했으면 「읽는 중…」에 머물지 않고 이유를 보인다 (11/21)
-  const reading = scan.error ? t(`지시 파일을 읽지 못했습니다: ${scan.error.message}`, `Could not read the instruction files: ${scan.error.message}`) : t('읽는 중…', 'Loading…')
+  const reading = scan.error ? t(`작업 파일을 읽지 못했습니다: ${scan.error.message}`, `Could not read the task files: ${scan.error.message}`) : t('읽는 중…', 'Loading…')
   const overviewQ = useTopicsOverview(rid)
   const overview = overviewQ.data
   const { entries, loaded, error: journalError } = useJournal(rapi)
@@ -196,7 +197,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
 
       <section className="info-sec" data-ui="내 차례">
         <h2>{t('내 차례', 'Your turn')} {tasks && turnRows.length ? <TurnCounts decide={decideN} confirm={my.confirm.length} /> : <span className="muted">{tasks ? 0 : '…'}</span>}{turnRows.length > 0 && toWork}</h2>
-        {!tasks ? <p className="muted">{reading}</p> : !turnRows.length ? <p className="muted">{t('판단을 기다리는 지시 · 에이전트의 질문 · 검토할 문서가 없습니다', 'No instruction, agent question or document is waiting for you')}</p> : (
+        {!tasks ? <p className="muted">{reading}</p> : !turnRows.length ? <p className="muted">{t('판단을 기다리는 작업 · 에이전트의 질문 · 검토할 문서가 없습니다', 'No task, agent question or document is waiting for you')}</p> : (
           <ul className="info-list">
             {turnRows.slice(0, TURN_ROWS).map((x) => (
               <li key={x.key} className={x.approve ? 'info-confirm' : undefined} data-ui={x.approve ? '확인만 줄' : undefined}><button className="info-row" onClick={x.open}>
@@ -216,11 +217,11 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
         </ul>
       </section>}
 
-      <section className="info-sec" data-ui="맡긴 일 수">
-        <h2>{t('지시', 'Instructions')} <span className="muted">{tasks ? tasks.length : '…'}</span>{toWork}</h2>
+      <section className="info-sec" data-ui="작업 수">
+        <h2>{t('작업', 'Tasks')} <span className="muted">{tasks ? tasks.length : '…'}</span>{toWork}</h2>
         {tasks && (tasks.length
           ? <p className="info-line">{TASK_GROUPS.map((g) => ({ g, n: tasks.filter((x) => (g.states as readonly string[]).includes(x.state)).length })).filter((x) => x.n > 0).map((x) => <span key={x.g.title}>{x.g.title} <b>{x.n}</b></span>)}</p>
-          : <p className="muted">{t('끝낼 조건이 있는 지시가 없습니다', 'No instructions with an end condition')}</p>)}
+          : <p className="muted">{t('작업이 없습니다', 'No tasks')}</p>)}
       </section>
 
       <section className="info-sec" data-ui="주제 진행">

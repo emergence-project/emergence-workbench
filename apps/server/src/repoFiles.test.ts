@@ -38,6 +38,15 @@ describe('기록 글 속 저장소 경로', () => {
     expect(r.text).toContain('A1')
   })
 
+  it('앞 폴더를 줄여 적은 경로는 옮긴 것과 가른다 (12/23 피드백 15:20)', async () => {
+    expect((await file('path=reviews/guide.md')).json()).toMatchObject({ path: 'docs/reviews/guide.md', status: 'moved', short: true })
+    // 폴더가 다르면 줄인 것이 아니고, git 이력으로 찾은 것도 아니다
+    const other = (await file('path=other/guide.md')).json()
+    expect(other).toMatchObject({ path: 'docs/reviews/guide.md', status: 'moved' })
+    expect(other.short).toBeUndefined()
+    expect((await file('path=GOVERNMENT/pad/guide.md')).json().short).toBeUndefined()
+  })
+
   it('지운 파일은 지우기 전 마지막 판을 보인다', async () => {
     const r = (await file('path=GOVERNMENT/pad/old-plan.md&body=1')).json()
     expect(r).toMatchObject({ status: 'deleted', path: 'GOVERNMENT/pad/old-plan.md' })
@@ -75,6 +84,24 @@ describe('기록 글 속 저장소 경로', () => {
     expect((await get('path=docs/reviews/guide.md&view=frame')).statusCode).toBe(400)
     expect((await get('path=../x.html&view=frame')).statusCode).toBe(400)
     fs.rmSync(path.join(repo, 'docs/page.html'))
+  })
+
+  it('커밋 번호: GitHub 원격 브랜치에 있는 커밋만 돌려주고, 적힌 번호 그대로 준다 (12/23)', async () => {
+    const sha = (ref: string) => execFileSync('git', ['-C', repo, 'rev-parse', ref]).toString().trim()
+    const get = async (...shas: string[]) => (await app.inject({ method: 'GET', url: `${R}/commits?sha=${shas.join(',')}` })).json()
+    const first = sha('HEAD~1'), last = sha('HEAD'), tree = sha('HEAD^{tree}')
+    // 원격이 없으면 열 곳이 없다
+    expect(await get(first)).toEqual({ web: null, shas: [] })
+    g('remote', 'add', 'origin', 'https://github.com/example/sample.git')
+    // 첫 커밋만 올라간 모습: 올리지 않은 커밋은 뺀다
+    g('update-ref', 'refs/remotes/origin/main', first)
+    expect(await get(first.slice(0, 7), last.slice(0, 7), 'deadbeef1', tree, first.slice(0, 5), '--all')).toEqual({ web: 'https://github.com/example/sample', shas: [first.slice(0, 7)] })
+    g('update-ref', 'refs/remotes/origin/main', last)
+    expect((await get(first, last.slice(0, 9))).shas).toEqual([first, last.slice(0, 9)])
+    // GitHub이 아닌 원격
+    g('remote', 'set-url', 'origin', 'https://git.example.org/a/b.git')
+    expect(await get(first)).toEqual({ web: null, shas: [] })
+    g('remote', 'remove', 'origin')
   })
 
   it('파일 목록: git이 추적하는 파일과 새 파일, 커밋 안 한 변경 (프로젝트 정보 › 파일)', async () => {

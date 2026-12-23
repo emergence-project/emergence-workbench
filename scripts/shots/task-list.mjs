@@ -65,6 +65,39 @@ created: 2026-10-09 09:00
   ]
 }
 
+/** 작업물 화면의 작업별 묶음 (명세 114): 예제 작업물 둘을 쓰는 진행 중 작업 하나. 뒤 화면의 작업 수가 그대로이게 찍은 뒤 뺀다 */
+export function seedOutputTask(repo, lang) {
+  const file = path.join(repo, 'workbench/tasks/2026-12-01-kempe-degree-five.md'), en = lang === 'en'
+  fs.writeFileSync(file, `---
+format: 2
+title: ${en ? 'Kempe check up to degree 5' : '차수 5까지 켐페 확인'}
+topic: coloring
+agent: claude-code
+created: 2026-12-01 15:00
+plan-by: user
+outputs: [2026-12-01-color-swaps, 2026-11-30-kempe-sec2]
+---
+${body(en ? 'Goal: count the swaps up to degree 5.' : '목표: 차수 5까지 색 바꾸기 횟수를 센다.', '')}`)
+  const dropChanged = seedChangedOutput(repo, lang)
+  return () => { fs.rmSync(file, { force: true }); dropChanged() }
+}
+
+/** 새 판 알림 (명세 114): 색 바꾸기 그림을 쓰는 노트 둘과, 아직 보지 않은 새 판이 그 노트를 바꿨다는 줄. 찍은 뒤 되돌린다 */
+function seedChangedOutput(repo, lang) {
+  const en = lang === 'en', yaml = path.join(repo, 'workbench/outputs/2026-12-01-color-swaps/output.yaml')
+  const before = fs.readFileSync(yaml, 'utf8'), file = /^name: (.+)$/m.exec(before)?.[1] ?? ''
+  const notes = [{ id: 'swap-count', title: en ? 'Counting colour swaps' : '색 바꾸기 횟수 세기' }, { id: 'swap-bound', title: en ? 'A bound on swaps' : '색 바꾸기의 상한' }]
+  for (const { id, title } of notes) {
+    fs.mkdirSync(path.join(repo, 'workbench/notes', id), { recursive: true })
+    fs.writeFileSync(path.join(repo, 'workbench/notes', id, 'note.md'), `---\ntitle: ${title}\n---\n\n![${title}](<../../outputs/2026-12-01-color-swaps/${file}>)\n`)
+  }
+  fs.writeFileSync(yaml, before.replace(/^state: waiting$/m, `state: waiting\nchanged: [${notes.map(({ id }) => `workbench/notes/${id}/note.md`).join(', ')}]`))
+  return () => {
+    fs.writeFileSync(yaml, before)
+    for (const { id } of notes) fs.rmSync(path.join(repo, 'workbench/notes', id), { recursive: true, force: true })
+  }
+}
+
 export function seedTaskList(repo, lang) {
   const dir = path.join(repo, 'workbench/tasks')
   fs.mkdirSync(dir, { recursive: true })

@@ -23,6 +23,12 @@ const FIELDS = ['understood', 'cause'] as const
 const changesOf = (before: Handling, after: Handling): ThreadChange[] =>
   FIELDS.filter((f) => (before[f] ?? '') !== (after[f] ?? '')).map((f) => ({ field: f, from: before[f] ?? '', to: after[f] ?? '' }))
 
+/**
+ * 펼치지 않은 대화에서 처음 보일 자리: 누구의 글이든 마지막 두 글 (12/23 피드백 「마지막 두개 대화를 보이게하자」).
+ * 내 마지막 말부터 보이면 에이전트가 일하며 남긴 짧은 글이 모두 펼쳐졌다
+ */
+export const talkStart = (count: number): number => Math.max(0, count - 2)
+
 export function feedbackThread(e: Pick<FeedbackItem, 'status' | 'review'>): ThreadStep[] {
   const st = e.status
   if (!st) return []

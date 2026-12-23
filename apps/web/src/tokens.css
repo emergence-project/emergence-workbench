@@ -40,6 +40,8 @@
   --lk-research: #1f6b3a; --lk-research-bg: #e3f2e7;
   --lk-work: #7c4a03; --lk-work-bg: #fcefd9;
   --lk-ext: #1d5fb0;
+  /* 글 속 파일 칩의 기호 색 (12/23 사용자 결정 시안 note-links-8): 코드 · 설정 청록, 문서 초록, 자료 · 그림 자주. 이름은 글자 색, 칩은 흰 바탕 */
+  --lk-file-code: #0e7490; --lk-file-doc: #1f7a3f; --lk-file-result: #a21a6e;
   --code-bg: #fbfbfa;
   --code-cmd: #7c3aed;
   --code-math: #0e7490;
@@ -185,7 +187,7 @@
     --danger: #f28b8b; --danger-bg: #4a2b2a;
     --s-progress: #7aa2f7; --s-blocked: #f08a4b; --s-stopped: #a3abb6; --s-solved: #2dd4bf; --s-caution: #e8c15a; --s-caution-dot: #e8c15a; --s-caution-bg: #4d4226; --s-connected: #4ade80;
     --ag-cc: #f0b47a; --ag-cc-bg: #4a3424; --ag-cx: #7fd1d1; --ag-cx-bg: #213f40; --ag-gm: #aab6f2; --ag-gm-bg: #262d4d; --ag-cc-logo: #e08a6b; --ag-gm-logo: #6aa5ff;
-    --chat-chip: #cbb8fb; --chat-chip-bg: #3b3352; --lk-research: #9fe0b0; --lk-research-bg: #23392a; --lk-work: #f3c27a; --lk-work-bg: #45361f; --lk-ext: #8cb8f0;
+    --chat-chip: #cbb8fb; --chat-chip-bg: #3b3352; --lk-research: #9fe0b0; --lk-research-bg: #23392a; --lk-work: #f3c27a; --lk-work-bg: #45361f; --lk-ext: #8cb8f0; --lk-file-code: #8fd6e6; --lk-file-doc: #9fe0b0; --lk-file-result: #f0a3cf;
     --code-bg: #2f2f2e; --code-cmd: #c9a9ff; --code-math: #74cde2; --code-comment: var(--text-3);
     --math-zone: rgba(255,255,255,.07); --math-dollar: #7aa2f7; --math-paren: #c9a9ff; --math-display: #f08a4b; --math-bracket: #f472b6;
     --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
@@ -217,7 +219,7 @@
     --danger: #f28b8b; --danger-bg: #4a2b2a;
     --s-progress: #7aa2f7; --s-blocked: #f08a4b; --s-stopped: #a3abb6; --s-solved: #2dd4bf; --s-caution: #e8c15a; --s-caution-dot: #e8c15a; --s-caution-bg: #4d4226; --s-connected: #4ade80;
     --ag-cc: #f0b47a; --ag-cc-bg: #4a3424; --ag-cx: #7fd1d1; --ag-cx-bg: #213f40; --ag-gm: #aab6f2; --ag-gm-bg: #262d4d; --ag-cc-logo: #e08a6b; --ag-gm-logo: #6aa5ff;
-    --chat-chip: #cbb8fb; --chat-chip-bg: #3b3352; --lk-research: #9fe0b0; --lk-research-bg: #23392a; --lk-work: #f3c27a; --lk-work-bg: #45361f; --lk-ext: #8cb8f0;
+    --chat-chip: #cbb8fb; --chat-chip-bg: #3b3352; --lk-research: #9fe0b0; --lk-research-bg: #23392a; --lk-work: #f3c27a; --lk-work-bg: #45361f; --lk-ext: #8cb8f0; --lk-file-code: #8fd6e6; --lk-file-doc: #9fe0b0; --lk-file-result: #f0a3cf;
     --code-bg: #2f2f2e; --code-cmd: #c9a9ff; --code-math: #74cde2; --code-comment: var(--text-3);
     --math-zone: rgba(255,255,255,.07); --math-dollar: #7aa2f7; --math-paren: #c9a9ff; --math-display: #f08a4b; --math-bracket: #f472b6;
     --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);

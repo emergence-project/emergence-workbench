@@ -50,6 +50,8 @@ export const qk = {
   figureOutputs: ['figure-outputs'] as const,
   /** 기록 글 속 저장소 경로 하나 (찾기만 · 내용까지) */
   repoFile: (rid: string, path: string, body: boolean) => ['project', rid, 'file', path, body] as const,
+  /** 노트에 적힌 커밋 번호 가운데 GitHub에서 열리는 것 */
+  repoCommits: (rid: string, shas: string) => ['project', rid, 'commits', shas] as const,
   /** 기록 글 속 저장소 경로 전부: 노트 · 블록 · sources 파일이 바뀌면 다시 찾는다 */
   repoFiles: (rid: string) => ['project', rid, 'file'] as const,
   /** 지침 파일의 목록 · 하나 (명세 126). repoFiles 아래라 workbench/rules/가 바뀌면 함께 다시 받는다 */
@@ -238,7 +240,7 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
     // 프로젝트 bib는 네트워킹의 등록 추천과 사람 페이지(참고 문헌의 논문 · 나오는 곳)가 읽는다
     // 검토 문서가 바뀌면 레일 · 홈의 수(검토할 문서, 12/12)도 다시 센다
     case 'sources': return [qk.manuscripts(rid), qk.materials(rid), qk.info(rid), qk.repoFiles(rid), qk.peopleSuggestions, PERSON_PAGES, qk.researchIssues]
-    case 'tasks': return [qk.tasks(rid), qk.verification(rid), qk.verificationAll, qk.researchIssues, qk.claimLinks(rid)]
+    case 'tasks': return [qk.tasks(rid), qk.outputs(rid), qk.outputsInbox, qk.verification(rid), qk.verificationAll, qk.researchIssues, qk.claimLinks(rid)]
     case 'problems': return [qk.problems(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox]
     // 작업물 폴더: 건넨 판 · 폴더에서 고친 것 (쓰임은 노트 · 시도에서 계산하므로 그쪽 알림에도 다시 받는다)
     case 'outputs': return [qk.outputs(rid), qk.outputsInbox, qk.figureOutputs]

@@ -18,8 +18,8 @@ describe('파일 알림 → 다시 받을 자료', () => {
     expect(qk.noteTrash('p').slice(0, 3)).toEqual([...qk.notes('p')])
     // 피드백은 프로젝트 알림에 들지 않는다
     expect(['note', 'journal', 'comments'].flatMap((type) => invalidationKeys({ type, research: 'p', id: 'x', file: 'f', hash: null, date: 'd', target: 't' } as never))).not.toContainEqual(qk.feedback)
-    // 맡긴 일 파일은 맡긴 일 · 확인할 것의 수 · 현황만
-    expect(invalidationKeys({ type: 'tasks', research: 'p', id: 'x' })).toEqual([qk.tasks('p'), qk.verification('p'), qk.verificationAll, qk.researchIssues, qk.claimLinks('p'), qk.status('p'), qk.changes('p')])
+    // 작업 파일은 작업 · 그 작업이 가리키는 작업물 · 확인할 것의 수 · 현황만
+    expect(invalidationKeys({ type: 'tasks', research: 'p', id: 'x' })).toEqual([qk.tasks('p'), qk.outputs('p'), qk.outputsInbox, qk.verification('p'), qk.verificationAll, qk.researchIssues, qk.claimLinks('p'), qk.status('p'), qk.changes('p')])
     // 확인할 것의 수(레일 · 홈 · 폰 내 차례)는 일지처럼 세는 데 들지 않는 알림에는 다시 받지 않는다
     for (const type of ['journal', 'statement']) expect(invalidationKeys({ type, research: 'p', date: 'd' } as never)).not.toContainEqual(qk.researchIssues)
     // 피드백 전부는 피드백 키 아래라 피드백을 남기거나 고치면 함께 다시 받는다
