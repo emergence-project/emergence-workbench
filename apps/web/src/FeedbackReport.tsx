@@ -1,5 +1,5 @@
 // 피드백 표에서 펼친 항목 = 보고서 한 장 + 대화 (12/2 사용자 결정 「이대로 만들기」, 시안 feedback-redesign 3절). 폭과 상관없이 한 칸
-import { CENTRAL_ASK_EN, centralUnconfirmed, confirmedInChat, isCentralAsk } from '@rw/core'
+import { CENTRAL_ASK_EN, centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone } from '@rw/core'
 import { useRef, useState } from 'react'
 import { api, type FeedbackItem, type FeedbackPickableKind } from './api'
 import { askConfirm } from './askText'
@@ -42,7 +42,7 @@ function StageLine({ e, row }: { e: FeedbackItem; row: RowState }) {
   return (
     <ol className="fbp-stages" data-ui="단계 줄" aria-label={t('단계', 'Stages')}>
       {STAGES.map((s, i) => (
-        <li key={s} className={`${i < stage.now ? 'st-done' : i === stage.now ? `st-now${stage.mine ? (pale ? ' st-mine st-pale' : ' st-mine') : ''}` : ''}${GATE_STAGES.includes(i) ? ' st-gate' : ''}`} aria-current={i === stage.now ? 'step' : undefined}>{i === stage.now && stage.mine && <span className={pale ? 'turn-dot pale' : 'turn-dot'} />}{STAGE_NAME[s]}</li>
+        <li key={s} className={`${i < stage.now ? 'st-done' : i === stage.now ? `st-now${stage.mine ? (pale ? ' st-mine st-pale' : ' st-mine') : ''}` : ''}${GATE_STAGES.includes(i) ? ' st-gate' : ''}`} aria-current={i === stage.now ? 'step' : undefined}>{i === stage.now && stage.mine && <span className={pale ? 'turn-dot pale' : 'turn-dot'} />}{i === stage.now && row.state === '일부 반영' ? `${t('일부 반영', 'Partly done')} ${row.extra}` : STAGE_NAME[s]}</li>
       ))}
     </ol>
   )
@@ -53,7 +53,9 @@ function Lead({ e, row }: { e: FeedbackItem; row: RowState }) {
   const ask = LEAD_ASK[row.state]
   if (!ask) return null
   const q = ask === 'go' ? t('진행할까요?', 'Go ahead?') : ask === 'check' ? t('확인해 주세요.', 'Please check.') : t('답해 주세요.', 'Please answer.')
-  const say = row.state === '진행 승인' ? t('아직 아무것도 만들지 않았습니다. 이대로 진행하면 만들기 시작합니다.', 'Nothing is built yet. Go ahead and the agent starts building.')
+  const part = row.state === '일부 반영' ? partlyDone(e) : undefined
+  const say = part ? t(`완료 조건 ${part.total}개 가운데 ${part.total - part.met}개가 남아 아직 닫을 수 없습니다. 진행하면 에이전트가 남은 것을 마저 합니다.`, `${part.total - part.met} of ${part.total} done-when conditions are left, so it cannot be closed yet. Go ahead and the agent finishes the rest.`)
+    : row.state === '진행 승인' ?t('아직 아무것도 만들지 않았습니다. 이대로 진행하면 만들기 시작합니다.', 'Nothing is built yet. Go ahead and the agent starts building.')
     : row.state === '반영 확인' ? (e.inApp === false ? t('고친 코드가 아직 이 앱에 없습니다. 업데이트한 뒤 앱에서 확인하세요.', 'The fix is not in this app yet. Update, then check it in the app.') : t('고친 것이 앱에 들어갔습니다. 앱에서 보고 맞으면 닫습니다.', 'The fix is in the app. Check it there and close it if it is right.'))
       : row.state === '답 확인' ? t('답을 읽고 맞으면 닫습니다.', 'Read the answer and close it if it is right.')
         : isCentralAsk(e.status) ? t('중앙 대화가 남긴 글이 말씀하신 뜻과 맞나요? 맞으면 진행, 아니면 중단으로 알려 주세요.', 'Does the text the central conversation left match what you meant? Proceed if so, or Stop.') : t('아래 열린 물음에 답해 주세요.', 'Answer the open question below.')
@@ -64,6 +66,7 @@ function Lead({ e, row }: { e: FeedbackItem; row: RowState }) {
 /** 행동 줄 왼쪽의 한 줄 안내 */
 const footHint = (row: RowState): string => ({
   '진행 승인': t('승인하면 만들기 시작합니다. 고칠 점은 의견으로 보냅니다.', 'Approve to start building. Send changes as a reply.'),
+  '일부 반영': t('필요 없는 조건은 보고서 수정에서 뺍니다.', 'Remove a condition you do not need with Edit report.'),
   '반영 확인': t('맞으면 닫고, 아니면 의견을 보냅니다.', 'Close it if it is right, or send a reply.'),
   '답 확인': t('맞으면 닫고, 아니면 의견을 보냅니다.', 'Close it if it is right, or send a reply.'),
   '답 필요': t('아래 입력란에 답을 적어 보냅니다.', 'Write your answer in the box below.'),
@@ -75,6 +78,7 @@ const footHint = (row: RowState): string => ({
 /** 자동 처리를 켰을 때의 안내: 고칠 점은 아래 대화에서 말하고 보고서가 그에 맞춰 새 판이 된다 (12/23) */
 const talkHint = (row: RowState): string => ({
   '진행 승인': t('고칠 점은 아래 대화에 말하면 보고서가 새로 고쳐집니다.', 'Say what to change in the conversation below and the report is updated.'),
+  '일부 반영': footHint(row),
   '반영 확인': t('맞으면 닫고, 아니면 아래 대화에 말합니다.', 'Close it if it is right, or say so in the conversation below.'),
   '답 확인': t('맞으면 닫고, 아니면 아래 대화에 말합니다.', 'Close it if it is right, or say so in the conversation below.'),
   '답 필요': t('아래 대화에서 답하거나, 이대로 진행합니다.', 'Answer in the conversation below, or go ahead as is.'),
