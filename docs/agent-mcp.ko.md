@@ -67,7 +67,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `study_chapter` | 공부 계획의 한 장 `{ plan?, chapter? }`(계획 id나 제목, 1부터 센 차례나 장 제목의 낱말): 학습 목표 · 읽을 것 · 할 일과, 개념노트마다 상태 `missing`(없음) · `empty`(빈 틀) · `draft`(확인 전이거나 확인 뒤 바뀜) · `checked`(확인함). `chapter`가 없으면 장 목록, `plan`이 없으면 계획 목록을 준다(12/20 피드백) | `GET /api/library/study`, `GET /api/library/study/:id` |
 | `new_note` | 빈 Markdown 노트 `{ project, name, kind: note \| calc, topics? }`를 만들고 경로를 돌려준다(11/8: 에이전트도 노트를 만들게). 내용은 `edit_note`로 채워 수정 검토에 올린다. 다른 쓰기처럼 읽기만 하는 대화에서는 거절 | `POST /api/researches/:rid/notes` |
 | `new_topic` | 주제 `{ project, title, description? }`를 만들고 id를 돌려준다(12/14 피드백: 프로젝트 안 하위 항목은 그 프로젝트 에이전트가 만든다) | `GET` 뒤 그 hash로 `POST /api/researches/:rid/topics` |
-| `note_topics` | 노트의 주제 `{ project, file, topics }`를 정한다(첫째 = 주 주제, 비면 노트들). 본문은 그대로. `new_note`도 `topics`를 받는다 | `GET /api/researches/:rid/notes` 뒤 그 줄의 hash로 `PATCH …/notes/head` |
+| `note_topics` | 노트의 주제 `{ project, file, topics }`를 정한다(첫째 = 주 주제, 비면 주제 없는 노트). 본문은 그대로. `new_note`도 `topics`를 받는다 | `GET /api/researches/:rid/notes` 뒤 그 줄의 hash로 `PATCH …/notes/head` |
 | `edit_note` | 프로젝트 노트(원고 제외)를 글 바꾸기 `{ old, new, reason }`로 고친다. `reason`은 꼭 적는다: 왜 바꿨는지 한 줄로, 바뀐 문단 아래에 보인다. `read_note`의 hash를 보낸다. 바로 쓰고 사용자가 문단마다 검토한다. 상태가 해결인 노트는 첫 시도를 428로 거절하고 사용자에게 알린다. 대화에서 허락을 받은 뒤 `approved: true`로 다시 보낸다 | `POST /api/agent-edits/write` |
 | `edit_concept` | 개념노트 본문에 같은 일(머리말은 그대로). `checked: ok`인 노트도 같은 허락이 필요하고, 잠긴 노트는 고치지 않는다 | `POST /api/agent-edits/write` |
 | `problems` | 프로젝트의 흐름(`workbench/problems/`, `docs/repo-format.md` §16): id · 질문 · 상태(진행 = 사용자가 시작해 에이전트가 일할 수 있음, 쓰는 중, 제안, 종료) · 시도 수/한도 · 다음 후보 · 멈춘 이유. 앱 서버가 없는 곳(클라우드)에서는 아래 흐름 도구 열두 개를 `pnpm agent:problem <폴더> …`가 같은 규칙으로 대신한다(§16 "서버 없이 쓰기") | `GET …/:rid/problems` |

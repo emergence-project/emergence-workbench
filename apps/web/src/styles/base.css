@@ -183,6 +183,10 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 .ws-tab .nk-tag { flex: none; }
 /* 종류 태그가 이름의 자리를 먹지 않게 태그가 있는 탭은 그만큼 더 넓어질 수 있고, 패널이 좁으면 태그부터 숨긴다 (11/29) */
 .ws-tab:has(> .nk-tag) { max-width: 240px; }
+/* 이름이 같은 파일 탭 (12/23): 이름 뒤에 폴더 이름을 옅게. 이름은 제 폭만 쓰고 폴더 칸이 남은 폭을 채워 ×는 그대로 오른쪽 끝 */
+.ws-tab:has(> .tab-dir) { max-width: 240px; }
+.ws-tab:has(> .tab-dir) > span:not(.nk-tag, .tab-dir) { flex: 0 1 auto; }
+.ws-tab > .tab-dir { color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-normal); }
 .ws-tabs-wrap { container-type: inline-size; }
 @container (max-width: 480px) { .ws-tab .nk-tag { display: none; } .ws-tab:has(> .nk-tag) { max-width: 200px; } }
 .ws-tab i { font-style: normal; color: var(--text-3); flex: none; }

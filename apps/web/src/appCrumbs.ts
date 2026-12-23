@@ -37,7 +37,7 @@ export function crumbsOf({ current, rid, route, openNote, topics, library, msOfF
 return current && rid
   ? [{ label: current.title, to: { page: 'overview' as const, rid }, title: t(`${current.path} — 첫 화면으로`, `${current.path}: go to the start page`) }, ...(openNote ? ((): Crumb[] => {
       const topic = topics.find((x) => x.id === openNote.topics[0])
-      return [topic ? { label: topic.title, to: { page: 'topic' as const, rid, tid: topic.id }, title: t('주제 화면으로', 'Go to the topic') } : { label: LOOSE_NOTES_LABEL, to: { page: 'topic' as const, rid, tid: LOOSE_TOPIC_ID }, title: t('주제가 없는 노트 — 노트들 화면으로', 'A note without a topic: go to loose notes') }]
+      return [topic ? { label: topic.title, to: { page: 'topic' as const, rid, tid: topic.id }, title: t('주제 화면으로', 'Go to the topic') } : { label: LOOSE_NOTES_LABEL, to: { page: 'topic' as const, rid, tid: LOOSE_TOPIC_ID }, title: t('주제 없는 노트 — 모아 보는 화면으로', 'Notes without a topic: open their page') }]
     })()
     : route.page === 'doc' ? [{ label: t('자료', 'Materials') }, { label: route.name }]
     : route.page === 'file' ? [{ label: t('파일', 'File') }, { label: route.path }]
