@@ -14,6 +14,7 @@ import { useAgentKinds } from './AgentPick'
 import { merged, ordered, readAccountOrder, saveAccountOrder } from './accountOrder'
 import { AgentLogo } from './agentLogos'
 import { AiKeyAccounts } from './AiKeySettings'
+import { AcpAgents } from './AcpAgents'
 import { askConfirm } from './askText'
 import { ChatGptConnect } from './ChatGptConnect'
 import { ACCOUNT_API, DEFAULT_ACCOUNT, Limits, accountKey, useAgentAccounts, usesOf } from './ClaudeAccountsSettings'
@@ -40,6 +41,7 @@ export function AgentAccountsPage({ onSaved }: { onSaved(message: string): void 
   return (<>
     <AccountTable onSaved={onSaved} />
     <AiKeyAccounts onSaved={onSaved} />
+    <AcpAgents onSaved={onSaved} />
   </>)
 }
 

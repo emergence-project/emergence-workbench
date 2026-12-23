@@ -18,7 +18,7 @@ import { readOnlyAsk } from './agentReviewers.js'
 import type { CentralChats } from './agentCentral.js'
 import { FeedbackCardChats } from './agentFeedbackCardChats.js'
 import type { CentralMemoDeps } from './agentTidy.js'
-import { ROOM_NAME, routeOf, verdictOf } from '@rw/core'
+import { roomName, routeOf, verdictOf } from '@rw/core'
 import { z } from 'zod'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -44,7 +44,7 @@ export const ROOM_DEFAULT: Saved = {
 
 export { mentionsOf, routeOf } from '@rw/core'
 
-const nameOf = (a: AgentKind) => ROOM_NAME[a]
+const nameOf = (a: AgentKind) => roomName(a)
 const PERM_EN: Record<RoomPerm, string> = { read: 'read-only', talk: 'talk', edit: 'edit (host)' }
 
 /** 방 사람에게 줄 글: 방 안내 · 최근 방 대화 · 물음 */
@@ -125,6 +125,7 @@ export class RoomChats extends FeedbackCardChats {
   invite(agent: AgentKind, by: 'user' | 'host', perm?: RoomPerm, reason?: string): RoomState {
     const r = this.saved
     if (by === 'host' && !r.rules.hostInvite) throw new WorkbenchError(409, t('방 규칙상 방장은 초대할 수 없습니다. 사용자에게 부탁하세요', 'Room rules do not let the host invite. Ask the user'))
+    this.otherRunner(agent) // 설정에 없는 x-이름이면 여기서 알린다
     if (r.members.some((x) => x.agent === agent)) throw new WorkbenchError(409, t(`${nameOf(agent)}는 이미 방에 있습니다`, `${nameOf(agent)} is already in the room`))
     if (r.members.length >= ROOM_MAX) throw new WorkbenchError(409, t(`방에는 ${ROOM_MAX}명까지 둡니다`, `The room holds at most ${ROOM_MAX}`))
     const p = perm ?? r.rules.defaultPerm
@@ -200,7 +201,7 @@ export class RoomChats extends FeedbackCardChats {
   protected async oneShot(agent: AgentKind, prompt: string, seat?: Omit<DebateSeat, 'agent'>): Promise<string> {
     const cwd = this.deps.project(CENTRAL_RID).repo, pick = { ...(seat?.model && seat.model !== 'default' && { model: seat.model }), ...(seat?.effort && { effort: seat.effort }) }
     if (agent === 'codex' && this.deps.review) return this.deps.review({ prompt, cwd, ...pick })
-    const run = agent !== 'claude-code' ? this.deps.others?.[agent] : undefined
+    const run = this.otherRunner(agent)
     if (run) return readOnlyAsk(run, prompt, cwd, { ...(seat?.model && { model: seat.model }), ...(seat?.effort && { effort: seat.effort }) })
     const side = this.deps.runner.side
     if (!side) throw new WorkbenchError(404, t(`여기서는 ${nameOf(agent)}에게 물을 수 없습니다`, `${nameOf(agent)} cannot be asked here`))

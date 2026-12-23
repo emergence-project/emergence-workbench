@@ -2,10 +2,11 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import Fastify from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent } from './agentChats.js'
 import { buildApp } from './app.js'
-import { resumeLine, shellQuote } from './routes/agentChatOutside.js'
+import { registerChatOutside, resumeLine, shellQuote } from './routes/agentChatOutside.js'
 import { fixture } from './testkit.js'
 
 describe('터미널에 칠 명령', () => {
@@ -55,5 +56,14 @@ describe('Finder · 터미널 API', () => {
     expect((await post(id, 'reveal', { host: 'mac.tailnet.ts.net' })).statusCode).toBe(403)
     expect((await post(id, 'terminal', { 'x-forwarded-for': '100.64.0.2' })).statusCode).toBe(403)
     expect((await post('nope', 'reveal')).statusCode).toBe(404)
+  })
+
+  it('터미널에서 이어 하기는 Claude Code 대화만: Codex · Gemini · 더한 에이전트의 세션을 claude에 넘기지 않는다', async () => {
+    const one = Fastify()
+    registerChatOutside(one, { outsideOf: (agent) => ({ dir: tmp, session: 's1', agent, running: false, env: {} }) }, {})
+    const code = async (agent: string) => (await one.inject({ method: 'POST', url: `/api/agent-chats/${agent}/terminal`, payload: {} })).statusCode
+    expect(await code('claude-code')).toBe(200)
+    for (const a of ['codex', 'gemini', 'x-Antigravity']) expect(await code(a), a).toBe(400)
+    await one.close()
   })
 })

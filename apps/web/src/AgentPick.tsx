@@ -13,16 +13,18 @@ import { obj, store, str } from './store'
 import { accountLabel, KIND_ACCOUNT, ROLE, useAgentAccounts } from './ClaudeAccountsSettings'
 import type { Settings } from './ChatComposer'
 import { settingsOf } from './chatTrust'
-import { agentOf, isClaude } from './agentKind'
+import { agentOf, isClaude, isCustomAgent } from './agentKind'
 
 export const AGENT_KINDS: AgentKind[] = ['claude-code', 'codex', 'gemini']
 export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
-const AGENT_CLASS: Record<AgentKind, string> = { 'claude-code': 'cc', codex: 'cx', gemini: 'gm' }
+const AGENT_CLASS: Record<string, string> = { 'claude-code': 'cc', codex: 'cx', gemini: 'gm' }
+/** 에이전트 이름: 기본 제공 셋, 사용자가 더한 것은 그 이름 */
+export const agentName = (a: AgentKind): string => AGENT_NAME[a] ?? a.replace(/^x-/, '')
 
 /** 에이전트 이름 표: 로고와 이름 (11/9 사용자 "에이전트별 아이콘으로", 디자인 문서 2절) */
 export function AgentChip({ agent }: { agent: string }) {
   const a = agentOf(agent)
-  return <span className={`ag-chip logo ${AGENT_CLASS[a]}`}><AgentLogo agent={a} />{AGENT_NAME[a]}</span>
+  return <span className={`ag-chip logo ${AGENT_CLASS[a] ?? 'cu'}`}><AgentLogo agent={a} />{agentName(a)}</span>
 }
 
 const BASIC_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
@@ -126,7 +128,8 @@ export const effortsOf = (value: ChatModel, list: ModelChoice[]): ChatEffort[] =
 export function AgentChoices({ agent, fixed, onPick }: { agent: string; fixed?: boolean; onPick(a: AgentKind): void }) {
   const kinds = useAgentKinds()
   const now = agentOf(agent)
-  const shown = fixed ? [now] : AGENT_KINDS
+  // 기본 제공 셋 뒤에 사용자가 더한 에이전트 (설정 › 에이전트 › 맡길 에이전트)
+  const shown = fixed ? [now] : [...AGENT_KINDS, ...(kinds ?? []).map((k) => k.id).filter(isCustomAgent)]
   return <>
     <div className="ac-pop-h">{t('에이전트', 'Agent')}</div>
     {shown.map((a) => {
@@ -184,7 +187,8 @@ export function useChatSettings(kind: ConvKind, here = false, first?: AgentKind)
     model: picked.model ?? (claude ? ks?.model ?? CLAUDE_START_MODEL : resolved && models.some((m) => m.value === resolved) ? resolved : 'default'),
     effort: picked.effort ?? ks?.effort ?? 'medium',
   }
-  const pref = per?.[agentOf(agent)]
+  const own = agentOf(agent)
+  const pref = own === 'claude-code' || own === 'codex' || own === 'gemini' ? per?.[own] : undefined
   // 자동 허용: 고른 권한이면 그 에이전트 권한과 같을 때 거기서 고친 값(main과 같음), 아니면 종류의 한 벌. 「읽기만」에는 넓히는 자동 허용을 보내지 않는다 (12/1 검토)
   const auto = picked.trust ? (picked.trust !== 'read' && pref?.auto && picked.trust === pref.trust ? pref.auto : undefined) : ks?.auto
   const change = (s: Partial<Settings>) => {

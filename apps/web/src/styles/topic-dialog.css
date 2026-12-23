@@ -51,8 +51,8 @@ input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-wit
 .td-kinds { display: flex; gap: var(--sp-1); flex-wrap: wrap; align-items: center; font-size: var(--fs-xs); }
 .td-err { margin: 0; font-size: var(--fs-sm); color: var(--danger); }
 /* 윗줄 오른쪽: 실제 크기 카드. 아랫줄은 왼쪽 칸과 오른쪽 모양 칸이 같은 줄 높이 · 간격으로 맞는다 */
-.td-top { min-width: 0; }
-.td-top > fieldset { flex: 1; }
+.td-main { min-width: 0; }
+.td-main > fieldset { flex: 1; }
 .td-low { gap: var(--td-row-gap); }
 .td-low .td-row, .td-look .td-row > * { min-height: var(--input-h-lg); }
 .td-card { background: var(--bg-sunken); border-radius: var(--r-md); padding: var(--td-card-pad); display: flex; justify-content: center; align-items: center; min-width: 0; }
@@ -64,8 +64,8 @@ input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-wit
 .td-look .td-pick.on { max-width: 100%; }
 /* 맨 아랫줄 오른쪽 칸: 취소 · 저장이 카드 · 모양 칸과 같은 왼쪽 · 오른쪽 끝을 나눠 쓴다 */
 .td-foot { grid-column: 1; display: flex; align-items: center; min-width: 0; }
-.td-acts { grid-column: -2 / -1; display: flex; gap: 6px; padding-inline: var(--td-card-pad); }
-.td-acts .btn { flex: 1; justify-content: center; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; }
+.td-btns { grid-column: -2 / -1; display: flex; gap: 6px; padding-inline: var(--td-card-pad); }
+.td-btns .btn { flex: 1; justify-content: center; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; }
 
 /* 프로젝트 창도 같은 부품을 쓴다. 분야 메뉴는 창 밖으로 펼치고, 긴 창은 배경 영역에서 스크롤한다. */
 .overlay:has(> .project-dialog) { overflow: auto; padding-bottom: var(--sp-5); }

@@ -25,7 +25,9 @@ import type { RunInput } from '../agentRun.js'
 import { claudeMcpStore, sampleMcpStore } from '../agentMcp.js'
 import { registerAgentMcp } from './agentMcp.js'
 import { acpAgentRunner } from '../agentAcp.js'
-import { ACP_AGENTS, agentsHere, isAcp } from '../agentKinds.js'
+import { ACP_AGENTS, acpSpecOf, agentsHere, isAcp } from '../agentKinds.js'
+import { readCustomAcp } from '../acpCustom.js'
+import { registerAcpAgents } from './acpAgents.js'
 import { ensureCodexAcp } from '../codexAcp.js'
 import { codexAsk } from '../codexCli.js'
 import { gitBoxEnv } from '../gitBox.js'
@@ -145,10 +147,20 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const withMcp = (r: AgentRunner): AgentRunner => Object.assign((input: RunInput) => r({ ...input, connectors: (n: string) => mcpStore.allowed(n, mcpKind(input)) }), { ...r })
   // 프로젝트 대화가 처음부터 아는 그 프로젝트의 목록 (명세 87 PR 1). 읽지 못하면 넣지 않는다
   useProjectContext((rid) => { try { return projectContextBrief(registry.get(rid)) } catch { return '' } })
+  const customRunners = new Map<string, AgentRunner>()
   const chats = new DebateChats({
     dir: path.join(registry.configDir, 'agent-chats'),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir)), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
+    // 사용자가 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
+    ...(!runner && { customIds: () => readCustomAcp(registry.configDir).map((x) => x.id), otherFor: (agent: string) => {
+      const spec = acpSpecOf(agent, registry.configDir)
+      if (!spec?.custom) return undefined
+      const key = JSON.stringify([spec.id, spec.bin, spec.args])
+      let r = customRunners.get(key)
+      if (!r) { r = headed(acpAgentRunner(spec, chatMcp, registry.configDir)); customRunners.set(key, r) }
+      return r
+    } }),
     // 설정 › 앱이 정하는 값의 동시 실행 수 (12/2): 앱이 정한 상한(cap)보다 낮추기만
     get limit() { return Math.min(cap, registry.agents.limits?.chats ?? cap) },
     ...(gauge && { room: (live: number, fresh: number) => { const m = gauge.current; return m ? chatRoom(live, fresh, m, cap).ok : live < CHAT_LIMIT } }),
@@ -251,6 +263,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
   app.get<{ Querystring: { agent?: string } }>('/api/agent-chats/models', replies(C.ChatModels), async (req): Promise<C.ChatModels> => ({ models: await chats.models(isAcp(req.query.agent) ? req.query.agent : undefined) }))
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인했는지 · 깔 명령 */
+  registerAcpAgents(app, registry.configDir, !!runner)
   app.get('/api/agent-chats/agents', replies(C.ChatAgents), async (): Promise<C.ChatAgents> => {
     // codex는 있는데 연결부가 없으면 뒤에서 받는다 (다음에 읽을 때 Codex가 깔린 것으로 보인다)
     if (!process.env.VITEST) void ensureCodexAcp(registry.configDir)

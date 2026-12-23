@@ -4,7 +4,7 @@ import type { AgentSettings, AgentSettingsBody } from '@rw/core/contract/setting
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from './api'
-import { AGENT_NAME, rememberAgent, useAgentKinds, useAgentPrefs } from './AgentPick'
+import { agentName, rememberAgent, useAgentKinds, useAgentPrefs } from './AgentPick'
 import { agentOf } from './agentKind'
 import { AgentLogo } from './agentLogos'
 import type { AgentKind } from './api'
@@ -51,12 +51,12 @@ export function DefaultAgent({ s, save }: { s: AgentSettings; save(p: AgentSetti
   const now = agentOf(s.agent)
   const ready = AGENTS.filter((a) => { const k = kinds?.find((x) => x.id === a); return !!k?.installed && k.login !== false })
   const shown = ready.includes(now) ? ready : [now, ...ready]
-  const pick = (v: string) => { const a = agentOf(v); rememberAgent(a); save({ agent: a }) }
+  const pick = (v: string) => { const a = agentOf(v); if (a !== 'claude-code' && a !== 'codex' && a !== 'gemini') return; rememberAgent(a); save({ agent: a }) }
   return (
     <SetRow ui="기본 에이전트" name={t('새 대화의 기본 에이전트', 'Default agent for new conversations')}
       desc={t('입력란에서 다른 에이전트를 고르면 이 브라우저는 그것을 기억합니다. 중앙 대화 · 피드백 검수 · 계획 모드는 Claude로만 돕니다.', 'Picking another agent in the input box is remembered by this browser. The central conversation, feedback checks and Plan mode run on Claude only.')}>
       <span className="ag-name"><AgentLogo agent={now} /><Select className="set-select" data-ui="기본 에이전트 고르기" value={now} aria-label={t('새 대화의 기본 에이전트', 'Default agent for new conversations')} onChange={(e) => pick(e.target.value)}>
-        {shown.map((a) => <option key={a} value={a} disabled={!ready.includes(a)}>{AGENT_NAME[a]}{ready.includes(a) ? '' : t(' (연결 안 됨)', ' (not connected)')}</option>)}
+        {shown.map((a) => <option key={a} value={a} disabled={!ready.includes(a)}>{agentName(a)}{ready.includes(a) ? '' : t(' (연결 안 됨)', ' (not connected)')}</option>)}
       </Select></span>
     </SetRow>
   )
