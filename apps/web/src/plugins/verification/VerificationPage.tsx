@@ -26,8 +26,8 @@ const COLUMNS: ListColumn<Row>[] = [
   { id: 'uses', label: t('사용처', 'Used'), width: '76px', num: true, value: (b) => (b.uses ? String(b.uses) : ''), tip: (b) => t(`참조하거나 끼워 넣은 곳 ${b.uses}`, `Referenced or embedded in ${b.uses}`) },
   { id: 'at', label: t('바뀐 날', 'Changed'), width: '104px', value: (b) => changedDay(b.at), cell: (b) => <span className="muted">{changedDay(b.at)}</span> },
 ]
-/** 범위가 「모두」면 노트 앞에 프로젝트를 둔다 */
-const ALL_COLUMNS: ListColumn<Row>[] = COLUMNS.flatMap((c) => (c.id === 'note' ? [{ id: 'project', label: t('프로젝트', 'Project'), width: '140px', value: (b: Row) => b.project ?? '' }, c] : [c]))
+/** 범위가 「모두」면 프로젝트를 더하고, 좁은 화면에서도 보이게 상태를 제목 바로 뒤에 둔다 */
+const ALL_COLUMNS: ListColumn<Row>[] = COLUMNS.filter((c) => c.id !== 'state').flatMap((c) => c.id === 'title' ? [c, ...COLUMNS.filter((x) => x.id === 'state'), { id: 'project', label: t('프로젝트', 'Project'), width: '140px', value: (b: Row) => b.project ?? '' }] : [c])
 
 /**
  * 모아 보는 화면 (명세 123, 시안-16): 이 프로젝트의 블록과 상태. 열면 할 일(판정 대기 · 다시 확인 · 반례 있음)만 보이고, 상태를 「모두」로 바꾸면 나머지도 보인다.
