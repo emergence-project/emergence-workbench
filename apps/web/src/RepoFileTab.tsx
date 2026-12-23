@@ -67,7 +67,7 @@ export function RepoFileTab({ rid, path }: { rid: string; path: string }) {
 }
 
 /** 저장소의 마크다운 글: 그림은 그 글의 폴더를 기준으로 찾는다 */
-function RepoMarkdown({ rid, path, text }: { rid: string; path: string; text: string }) {
+export function RepoMarkdown({ rid, path, text }: { rid: string; path: string; text: string }) {
   const options = useMemo(() => ({ image: (src: string) => repoImageUrl(rid, path, src) }), [rid, path])
   return <div className="page-body"><ObsidianMarkdown text={stripFrontMatter(text)} options={options} /></div>
 }

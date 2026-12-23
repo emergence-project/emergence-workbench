@@ -9,6 +9,7 @@ import { LOOSE_NOTES_LABEL, LOOSE_NOTES_UI, LOOSE_TOPIC_ID } from './noteKinds'
 import { partNumber } from './partNumber'
 import { TitleText } from './parts/cardParts'
 import { FileTree } from './FileTree'
+import { GuideRows, isGuideRoute } from './GuideFile'
 import { openRight, useRepoCurrent, wantRepoFile } from './noteScreen'
 import { routeOfNote } from './RightSidebar'
 import { useRightShown } from './RightRail'
@@ -125,7 +126,9 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
     )
   }
   // 프로젝트 정보의 하위 줄: 처음은 언제나 접힘 (12/8). 하위 화면(현황 · 변경사항 · 규칙)을 다른 곳에서 열면 펼쳐 그 줄이 보이게 (명세 59)
-  const infoSub = route.page === 'status' || route.page === 'changes' || route.page === 'agents'
+  // 규칙 아래의 지침 파일 줄 (명세 126): 규칙 쪽이나 지침 파일을 열었을 때 펼친다
+  const guideOn = route.page === 'agents' || isGuideRoute(route)
+  const infoSub = route.page === 'status' || route.page === 'changes' || guideOn
   const [infoOpen, setInfoOpen] = useState(infoSub)
   useEffect(() => { if (infoSub) setInfoOpen(true) }, [infoSub])
   // 에이전트 줄: 이 프로젝트에서 답할 대화 수(레일과 같은 셈), 에이전트 칸이 열려 있으면 켠 모양 (명세 59)
@@ -168,6 +171,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
               <span className="label">{t('변경사항', 'Changes')}</span></button>
             <button className={`nav tree-note${route.page === 'agents' ? ' on' : ''}`} aria-current={route.page === 'agents' ? 'page' : undefined} data-ui="AGENTS.md 블록" title={t('에이전트가 이 저장소에서 먼저 읽는 규칙과 그 근거가 된 결정', 'Rules agents read first in this repository, and the decisions behind them')} onClick={() => go({ page: 'agents', rid })}>
               <span className="label">{t('규칙', 'Rules')}</span></button>
+            {guideOn && <GuideRows rid={rid} route={route} />}
           </div>
           </>}
           {/* 이 프로젝트의 대화: 오른쪽 사이드바의 에이전트 칸을 연다 (12/8 피드백 「에이전트는 이 프로젝트 대화 목록의 입구」) */}

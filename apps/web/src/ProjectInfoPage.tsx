@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ProjectGuideRow } from './AgentGuideView'
+import { GuideSection, GuideText, useGuides } from './GuideFile'
 import { useRepoFile } from './repoPaths'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
@@ -266,29 +267,30 @@ const ENDED = new Set(['superseded', 'closed'])
 
 /**
  * 프로젝트 정보 › 규칙: 에이전트가 이 저장소에서 먼저 읽는 규칙. 저장소의 AGENTS.md · CLAUDE.md와 STATUS.md의 규칙 절,
- * 그리고 그 근거가 된 결정(`workbench/decisions/`, 10/15 "결정은 규칙 쪽 아래에"). 예전 이름 "AGENTS.md" 쪽 (data-ui는 그대로).
- * 12/4 D1: 이 프로젝트의 대화가 받는 지침 전체(앱 원칙 · 사용자 원칙 · 이 저장소의 규칙)를 접은 줄로 보인다.
+ * workbench/rules/(GuideFile.tsx), 결정(`workbench/decisions/`). 예전 이름 "AGENTS.md" 쪽 (data-ui는 그대로). 대화가 받는 지침 전체는 접은 줄로 (12/4 D1).
  */
 export function AgentsPage({ rid, rapi, version }: { rid: string; rapi: ResearchApi; version: number }) {
   const text = useStatusText(rid, rapi)
   const [got, setGot] = useState<AgentRules | null | undefined>(undefined)
   // 읽지 못한 것을 "AGENTS.md가 없습니다 · 결정 기록이 없습니다"로 보이면 없는 것으로 읽힌다 (11/21)
   const [failed, setFailed] = useState<string | null>(null)
-  useEffect(() => { rapi.agentRules().then((r) => { setGot(r); setFailed(null) }).catch((e: Error) => { setGot(null); setFailed(e.message) }) }, [rapi, version])
+  const guidesAt = useGuides(rid).dataUpdatedAt // 탭에서 지침을 고치면 이 쪽의 글도 다시 받는다 (명세 126)
+  useEffect(() => { rapi.agentRules().then((r) => { setGot(r); setFailed(null) }).catch((e: Error) => { setGot(null); setFailed(e.message) }) }, [rapi, version, guidesAt])
   const files = got === undefined ? undefined : got?.files ?? null
   const decisions = got?.decisions ?? []
   const rules = text ? splitStatus(text).rules : ''
   return (
     <InfoShell ui="AGENTS.md">
-      <SubHead title={t('규칙', 'Rules')} desc={t('에이전트가 이 저장소에서 일하기 전에 읽는 규칙입니다. 고치려면 저장소의 파일을 고칩니다.', 'Rules agents read before working in this repository. To change them, edit the files in the repository.')} />
+      <SubHead title={t('규칙', 'Rules')} desc={t('에이전트가 이 저장소에서 일하기 전에 읽는 규칙입니다. 파일 이름을 누르면 탭으로 열고, 거기서 고치고 잠급니다.', 'Rules agents read before working in this repository. Click a file name to open it in a tab, where you can edit and lock it.')} />
       <div className="info-status">
         {files === undefined ? <p className="muted">{t('읽는 중…', 'Loading…')}</p>
           : failed ? <p className="error-text">{t(`규칙을 읽지 못했습니다: ${failed}`, `Could not read the rules: ${failed}`)}</p>
           : !files?.length ? <p className="muted">{t('저장소 맨 위에 AGENTS.md가 없습니다', 'No AGENTS.md at the top of the repository')}</p>
-          : files.map((f) => <div key={f.file} className="info-rule-file"><h3><code>{f.file}</code></h3><ObsidianMarkdown text={f.text} /></div>)}
+          : files.map((f) => <GuideText key={f.file} rid={rid} {...f} />)}
         {rules && <div className="info-rule-file"><h3>{t('함께 읽는 규칙', 'Rules read with it')} <span className="muted">{t('STATUS.md의 규칙 절', 'Rule sections of STATUS.md')}</span></h3><ObsidianMarkdown text={rules} /></div>}
         <ProjectGuideRow rid={rid} />
       </div>
+      <GuideSection rid={rid} />
       <section className="info-sec" data-ui="결정">
         <h2>{t('결정', 'Decisions')} <span className="muted"><code>workbench/decisions/</code> · {got ? decisions.length : '…'}</span></h2>
         <p className="muted info-note">{t('규칙이 왜 그런지 적은 기록입니다. 뒤집을 때는 고치지 않고 새 결정을 씁니다.', 'Records of why the rules are the way they are. To reverse one, write a new decision instead of editing it.')}</p>

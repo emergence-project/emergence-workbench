@@ -264,6 +264,14 @@ export const AgentRules = z.object({
   files: z.array(z.object({ file: z.string(), text: z.string(), truncated: z.literal(true).optional() }).strict()),
   decisions: z.array(z.object({ file: z.string(), title: z.string(), status: z.string() }).strict()),
 }).strict()
+/** 지침 파일 (명세 126, 서버 guideFiles.ts): 맨 위 AGENTS.md · CLAUDE.md와 workbench/rules/. locked = 머리말의 `locked: true` */
+export const GuideFile = z.object({ file: z.string(), title: z.string(), locked: z.boolean() }).strict()
+export const GuideList = z.object({ files: z.array(GuideFile) }).strict()
+/** GET /researches/:rid/guides/doc: body는 머리말을 뺀 본문, hash는 파일 전체의 것 (고칠 때 baseHash) */
+export const GuideDoc = GuideFile.extend({ body: z.string(), hash: z.string() }).strict()
+/** PUT /researches/:rid/guides/doc · /guides/lock (사용자만) */
+export const GuideBody = z.object({ file: z.string().min(1), body: z.string(), baseHash: z.string() }).strict()
+export const GuideLockBody = z.object({ file: z.string().min(1), locked: z.boolean(), baseHash: z.string() }).strict()
 
 // ---------- 메인 노트 = 원고 · 연구노트 · 계산 노트 (routes/manuscript.ts) ----------
 
@@ -442,6 +450,9 @@ export type ProjectInfo = z.infer<typeof ProjectInfo>
 export type InfoSaved = z.infer<typeof InfoSaved>
 export type AgentStatusPreview = z.infer<typeof AgentStatusPreview>
 export type AgentRules = z.infer<typeof AgentRules>
+export type GuideFile = z.infer<typeof GuideFile>
+export type GuideList = z.infer<typeof GuideList>
+export type GuideDoc = z.infer<typeof GuideDoc>
 export type AgentStatusWritten = z.infer<typeof AgentStatusWritten>
 export type ManuscriptPart = z.infer<typeof ManuscriptPart>
 export type NoteState = (typeof NOTE_STATES)[number]
