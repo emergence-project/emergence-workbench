@@ -39,6 +39,12 @@ code:
 - **Lean 증명:** 세부정보의 「Lean 증명」은 그 블록의 이름표가 붙은 Lean 문장과 마지막 검사의 결과를 보입니다. 「증명됨」은 앱이 돌린 검사에서만 나옵니다.
   - 「증명됨」은 보이는 Lean 문장이 참이라는 뜻입니다. 블록의 글과 같은 뜻인지는 말해 주지 않습니다. 「조건부」는 아직 증명하지 않은 가정이 남은 것이고, 「문장만」은 증명이 없는 것입니다.
   - Lean 코드가 바뀌면 「다시 확인」이 붙습니다. 검사가 오류로 끝나면 앞의 결과를 그대로 두고 오류를 보입니다.
+- **뜻 점검:** 검증한 것이 블록의 글과 같은 뜻인지 봅니다. 세부정보의 「점검 맡기기」를 누르면 새 대화가 Lean 문장과 계산 코드를 읽어 「검증한 식」으로 옮기고, 블록의 글과 견줍니다.
+  - 검증한 대화는 자기 일을 점검하지 못합니다. 새 대화에는 블록의 글, 정의, Lean 문장, 계산의 명령과 결과만 주고, 검증한 대화의 설명은 주지 않습니다.
+  - 결과는 「일치」나 「다름」이고, 다르면 갈리는 점을 짧은 물음으로 보입니다. 블록의 글, Lean 문장, 계산이 바뀌면 「다시 확인」이 붙습니다. 승인한 블록에서 「다름」이 나오면 블록도 「다시 확인」이 됩니다.
+  - 「검증한 식」도 에이전트가 옮긴 글입니다. 바로 위의 Lean 문장이 검사한 코드 그대로입니다.
+- **막힌 길과 쓴 정리:** 에이전트는 실패한 방법과 까닭을 주장에 적습니다. 근거로 확인한 실패와 근거 없이 그만둔 것을 나눠 보입니다. 막힌 길을 적어도 주장의 상태는 바뀌지 않습니다. 다른 정리를 쓰면 그 조건이 여기서 성립하는지 하나씩 적고, 성립하지 않는 조건이 있는 정리는 근거로 받지 않습니다.
+- **시작 자료:** 블록을 맡기면 앱이 쓰는 정의, 쓸 만한 정리와 그 조건, 막힌 길, 아직 증명하지 않은 가정을 골라 새 대화에 줍니다. 참조와 태그로만 고르고 증명은 넣지 않습니다.
 - **검사 설정:** 표 머리줄의 「검사 설정」에서 검증 코드 폴더를 만들고, 검사 명령을 허락하고, 검사를 시작하고 멈춥니다. 허락은 사용자만 하고, 프로젝트와 컴퓨터마다 한 번입니다.
   - 명령이나 그 도구 파일이 바뀌면 무엇이 바뀌었는지 보이고 다시 묻습니다. 그때까지 돌지 않습니다.
   - 검사는 한 번에 하나만 돕니다. 저장소가 아니라 앱 설정 폴더의 사본에서 돌아, 도는 동안 저장소를 고쳐도 섞이지 않습니다. 인터넷이 없고, 빌드 결과와 임시 파일만 쓸 수 있습니다. 확장을 끄면 돌던 검사도 멈춥니다. 지금은 맥에서만 돕니다.
@@ -52,7 +58,6 @@ code:
   - 판정한 뒤에는 「승인」 · 「고칠 것」 · 「멈춤」이고, 부정 결과를 승인하면 「성립하지 않음」입니다. 승인한 뒤 주장이나 근거가 바뀌면 「다시 확인」입니다.
   - 블록의 글이 바뀌거나, 참조한 블록과 거기서 정의로 이어지는 블록의 글이 바뀌어도 「다시 확인」입니다. 무엇이 바뀌었는지는 주장 카드가 알립니다. 제목 · 태그 · 색 · 빈칸만 바꾸거나 참조 줄만 고친 것은 세지 않고, 글을 되돌리면 승인으로 돌아옵니다.
 - **바뀐 날**은 그 블록의 줄을 마지막으로 고친 커밋과 주장의 판정 · 보고 가운데 나중 날입니다. 커밋하지 않은 줄은 파일을 고친 때입니다.
-- **아직 없는 것:** Lean 문장을 수식으로 옮긴 「검증한 식」과 뜻 점검입니다.
 ### 목적
 - 정리와 정의는 여러 노트에 흩어져 있어, 무엇을 확인했고 무엇이 남았는지 한눈에 보기 어렵습니다.
 ### 의도
@@ -129,6 +134,12 @@ code:
 - **Lean proof:** "Lean proof" in the details shows the Lean statement carrying the block's label and the result of the last check. "Proved" comes only from a check that the app ran.
   - "Proved" means the Lean statement shown is true. It does not say that the statement means the same as the block. "Conditional" rests on hypotheses not proved yet, and "Statement only" has no proof.
   - When the Lean code changes, "Recheck" appears. When a check ends in an error, the earlier result stays and the error is shown.
+- **Meaning check:** tells whether what was verified means the same as the block. "Have it checked" in the details opens a new conversation that reads the Lean statement and the computation code, writes them as "What was verified", and compares that with the block.
+  - The conversation that did the verification cannot check its own work. The new one gets only the block's text, the definitions, the Lean statement, and the commands and results of the computations, not the earlier explanation.
+  - The result is "Same" or "Different", and differences are shown as short questions. When the block's text, the Lean statement or the computation changes, "Recheck" appears. "Different" on an approved block also turns the block to "Check again".
+  - "What was verified" is itself written by an agent. The Lean statement just above it is the checked code as it is.
+- **Tried methods and theorems used:** the agent writes each method that failed, and why, in the claim. Failures confirmed by evidence are shown apart from methods given up without evidence, and neither changes the claim's status. For each theorem it uses, the agent checks every condition here, and a theorem with a condition that does not hold is not accepted as evidence.
+- **Starting material:** when a block is handed over, the app gives the new conversation the definitions it uses, results that may help with their conditions, methods already tried, and hypotheses not proved yet. They are chosen by references and tags only, without proofs.
 - **Check settings:** "Check settings" in the table's header makes the verification folder, approves the check command, and starts and stops a check. Only the user approves, once per project and computer.
   - When the command or one of its tool files changes, the app shows what changed and asks again. It does not run until then.
   - One check runs at a time. It runs on a copy in the app's settings folder, not in the repository, so edits made meanwhile do not mix in. It runs without internet access, writing only build output and temporary files. Turning the extension off stops a running check. For now it runs on macOS only.
@@ -142,7 +153,6 @@ code:
   - After a verdict it is "Approved", "Needs changes" or "Paused", and an approved negative result is "Does not hold". When the claim or its evidence changes after approval, it is "Check again".
   - It is also "Check again" when the text of the block changes, or the text of a block it references or of a definition reached from there. The claim card says what changed. Changing only the title, tags, color, spacing or the reference line does not count, and restoring the text brings back "Approved".
 - **Changed** is the later of the last commit that touched the block's lines and the claim's verdict or report. For lines not committed yet, it is when the file was edited.
-- **Not there yet:** the checked statement (the Lean sentence turned into math) and the meaning check.
 ### Purpose
 - Theorems and definitions are spread over many notes, so it is hard to see what has been checked and what is left.
 ### Intent

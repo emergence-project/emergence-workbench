@@ -21,6 +21,7 @@ import { BlockName, BlockRow, StateTag } from './blockParts'
 import { BlockText } from './BlockText'
 import { HandOver } from './HandOver'
 import { LeanProof } from './LeanProof'
+import { MeaningCheck } from './MeaningCheck'
 import { findPicked, paneBlocks } from './list'
 import { setPaneView, showBlock, useApproved, usePaneView, usePicked, useVerification, type PaneView } from './pick'
 
@@ -74,6 +75,7 @@ export function BlockDetail({ rid, b, data }: { rid: string; b: VerificationBloc
       {canHandOver(b.state, !!b.claim?.closed) && <HandOver rid={rid} b={b} />}
     </InfoSection>
     <LeanProof rid={rid} b={b} />
+    <MeaningCheck rid={rid} b={b} blocks={data.blocks} />
     {b.tags.length > 0 && <InfoSection label={t('태그', 'Tags')} ui="블록 태그"><div className="rs-chips">{b.tags.map((x) => <Tag label key={x}>{x}</Tag>)}</div></InfoSection>}
     {rows.length > 0 && <InfoSection label={t('참조', 'References')} count={rows.length} ui="블록 참조">
       <div className="vf-rows">{rows.map(({ ref, to }) => {
