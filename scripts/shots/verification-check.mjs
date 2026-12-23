@@ -295,7 +295,7 @@ try {
   await page.keyboard.press('Escape')
   await page.locator('[data-ui="개념노트"] [data-ui="고치기"]').click()
   await page.locator('.cm-content').click()
-  await page.keyboard.press('Meta+a')
+  await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.press('Backspace')
   await page.keyboard.type('Empty now.')
   await page.locator('[data-ui="개념노트"] [data-ui="다 고침"]').click()
