@@ -30,7 +30,7 @@ code:
 - 고른 글 메뉴의 「질문」은 입력란에 @claude를 먼저 적어 줍니다.
 - 기록 입력란과 종류 필터에는 「지시」가 없습니다. 맡길 일은 에이전트 입력란에 쓰고, 지금 연 노트가 자동으로 붙습니다.
 - 예전에 남긴 지시는 오른쪽 기록 패널 필터의 「질문」과 함께 보이고, 「대화 보기」로 그 대화를 엽니다. 자동 분류도 메모 · 할 일 · 질문으로만 나누고, 할 일 아래 입력란은 묻기만 합니다.
-- 소개의 다른 절에 나오는 기록의 지시는 예전 기록과, 에이전트가 MCP로 남긴 지시입니다. 보고서로 받을 큰 일은 끝낼 조건이 있는 지시로 맡깁니다.
+- 소개의 다른 절에 나오는 기록의 지시는 예전 기록과, 에이전트가 MCP로 남긴 지시입니다. 보고서로 받을 큰 일은 작업으로 맡깁니다.
 ### 목적
 - 생각을 적어 두는 일과 에이전트에게 묻는 일이 따로 있으면, 쓰기 전에 어디에 쓸지부터 골라야 합니다.
 ### 의도
@@ -65,7 +65,7 @@ code:
 - "Question" in the selection menu starts the input with @claude.
 - The record input and the kind filter have no "Instruction". Write work to hand over in the agent input. The open note is attached by itself.
 - Instructions left earlier show with "Question" in the filter of the right Records panel, and "See conversation" opens their conversation. Auto-sort only uses memo, to-do and question, and the input under a to-do only asks.
-- Record instructions in other sections of this About are earlier records and instructions that agents left over MCP. Bigger work that needs a report goes to an instruction with an end condition.
+- Record instructions in other sections of this About are earlier records and instructions that agents left over MCP. Bigger work that needs a report goes to a task.
 ### Purpose
 - When writing a thought down and asking an agent are in different places, the user must first choose where to write.
 ### Intent

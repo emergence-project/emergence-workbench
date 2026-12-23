@@ -44,6 +44,7 @@ mcp: [project_status, overview]
 - 결과 판정은 내 차례인 작업을 셋까지 보입니다(12/23). 사유마다 주장 수가 붙고, 제목 옆 주황 수는 왼쪽 목차의 「작업」과 같은 셈입니다. 줄을 누르면 그 작업으로 가고, 판정은 그 작업에서 합니다. 「n개 더 보기 ›」는 작업 목록을 「내 차례」로 엽니다.
 - 배치를 저장한 사용자에게 새 위젯을 더할 때, 결과 판정은 소개를 밀지 않습니다. 기본 자리가 소개와 겹치면 소개 바로 아래에 전체 폭으로 놓습니다. 저장한 위젯의 크기는 그대로입니다.
 - 더할 수 있는 위젯은 기록(답할 것 · 최근 기록), 흐름(흐름 기능이 켜져 있을 때), 수정 검토, 작업물입니다. 위젯은 크기에 맞춰 보이는 양을 바꾸고, 다 못 보인 것은 「n개 더 보기」로 펼칩니다. 편 뒤 목록이 줄어 칸에 다 들어가면 저절로 접힙니다(12/7, 주제 · 노트도).
+- 소개 위젯은 프로젝트 설명을 여섯 줄까지 보이고 「더 보기」로 폅니다(12/23). 설명이 길면 위젯이 그만큼 늘어 아래 위젯을 밉니다. 제목을 누르면 프로젝트 정보로 갑니다.
 - 주제 위젯은 주제 카드를 최근 작업 · 상태 · 이름 차례로 놓습니다. 카드를 누르면 주제 화면이 열리고, ☆로 즐겨찾기합니다. 보기는 카드 · 목록 둘입니다(12/6). 「＋ 주제 만들기」는 이름만 받아 주제를 만들고 주제 수정 창을 엽니다. 주제가 없는 노트가 있으면 「주제 없는 노트」로 그 묶음을 엽니다.
 - 노트 위젯은 최근 손댄 노트를 노트 카드로 보입니다. 정렬은 최신순 · 이름이고, 기간(오늘 · 이번 주(월요일부터) · 이번 달 · 전체), 보이는 양(크기에 맞춤 · 6 · 12), 보기(카드 · 목록)를 위젯마다 고릅니다(12/5). 「＋ 노트 만들기」로 만든 노트는 「주제 없는 노트」에 들어갑니다. 지운 노트는 15일 보관하고, 「지운 노트」에서 되살립니다. 「지운 노트」를 펴면 위젯 안에서 내려 마지막 줄의 「복원」까지 누를 수 있습니다(12/7).
 ### 목적
@@ -97,6 +98,7 @@ mcp: [project_status, overview]
 - Results to judge shows up to three tasks that are the user's turn (12/23). Each reason carries its number of claims, and the orange count next to the title is the same count as "Tasks" in the left contents. Click a row to open that task; the user judges there. "n more ›" opens the task list on "Your turn".
 - When a new widget joins a saved layout, Results to judge does not push the intro down. If its default place touches the intro, it takes one full-width row right under it. Saved widgets keep their size.
 - Widgets the user can add are Records (to answer · recent records), Flows (when the Flow feature is on), Edit review and Outputs. Widgets show as much as their size allows, and what does not fit opens with "Show n more". Once the list shrinks and fits again, it folds back by itself (12/7, Topics and Notes too).
+- The intro widget shows up to six lines of the project description and opens the rest with "Show more" (12/23). With a long description the widget grows and pushes the widgets below. Clicking the title opens Project info.
 - The Topics widget puts topic cards in order of recent work, status or name. Click a card to open the topic screen, and star it with ☆. The view is Cards or List (12/6). "＋ New topic" takes just a name, creates the topic and opens the Edit topic dialog. If there are notes without a topic, "Notes without a topic" opens that group.
 - The Notes widget shows recently touched notes as note cards. The sort is Newest or Name, and for each widget the user chooses the period (Today · This week (from Monday) · This month · All), the amount (Fit to size · 6 · 12) and the view (Cards · List) (12/5). A note made with "＋ New note" goes into "Notes without a topic". Deleted notes are kept for 15 days, and the user restores them from "Deleted notes". Opening "Deleted notes" lets the user scroll inside the widget down to the last "Restore" (12/7).
 ### Purpose

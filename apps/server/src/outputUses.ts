@@ -4,13 +4,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
-import { OUTPUT_IN_TEXT } from '@rw/core'
+import { OUTPUT_IN_TEXT, type OutputTaskState } from '@rw/core'
 import { LIBRARY_SCOPE } from '@rw/core/contract/figures'
 import type { OutputUse } from '@rw/core/contract/outputs'
+import type { Task } from '@rw/core/contract/tasks'
 import { FIGURES_DIR, fromOf, kindOf, listFigures, readMeta } from './figures.js'
 import { listNotes } from './noteList.js'
 import { t } from './i18n.js'
 import type { Registry } from './registry.js'
+import { runOuts } from './taskRuns.js'
+import { scanTasks } from './tasks.js'
 import type { Workbench } from './workbench.js'
 
 /** 공용 그림으로 가져온 쓰임을 셀 곳 (명세 51 B): 등록부와 이 작업물들의 프로젝트. 없으면 세지 않는다 */
@@ -93,12 +96,32 @@ function fromSharedFigures(lib: OutputLibrary, ids: Set<string>, map: Map<string
   }
 }
 
-/** 작업물 id → 근거로 쓰는 곳 (없으면 키가 없다). lib가 있으면 공용 그림으로 가져와 쓰는 노트도 센다 */
+/** 작업이 어디까지 왔나. 읽지 못하는 작업은 진행 중으로 본다: 모르면 막는 쪽이 안전하다 */
+function taskStateOf(x: Task): OutputTaskState {
+  if (x.readOnly) return 'open'
+  const closed = x.v2?.closed?.kind
+  if (closed) return closed === 'done' ? 'done' : 'closed'
+  return x.v2 ? (x.v2.status.top === 'done' ? 'done' : 'open') : x.state === 'done' ? 'done' : x.state === 'stopped' ? 'closed' : 'open'
+}
+
+/** 작업의 outputs와 실행 기록의 out이 가리키는 작업물 (명세 114 결정 5). 최근에 고친 작업부터: 화면은 첫 작업의 묶음에 보인다 */
+function fromTasks(wb: Workbench, ids: Set<string>, map: Map<string, OutputUse[]>) {
+  for (const x of [...scanTasks(wb).tasks].sort((a, b) => b.mtime - a.mtime || a.id.localeCompare(b.id))) {
+    for (const raw of [...x.outputs, ...runOuts(wb, x.id)]) {
+      const ref = raw.trim()
+      const id = ids.has(ref) ? ref : IN_FILES.exec(ref.split('#')[0]!.trim().replace(/^\.\//, ''))?.[1]
+      if (id && ids.has(id)) push(map, id, { kind: 'task', label: t(`작업 「${short(x.title, 24)}」`, `Task "${short(x.title, 24)}"`), ref: x.id, task: taskStateOf(x) })
+    }
+  }
+}
+
+/** 작업물 id → 가리키는 곳 (없으면 키가 없다). lib가 있으면 공용 그림으로 가져와 쓰는 노트도 센다 */
 export function outputUses(wb: Workbench, ids: Set<string>, lib?: OutputLibrary): Map<string, OutputUse[]> {
   const map = new Map<string, OutputUse[]>()
   if (!ids.size) return map
   fromNotes(wb, ids, map)
   fromAttempts(wb, ids, map)
+  fromTasks(wb, ids, map)
   if (lib) fromSharedFigures(lib, ids, map)
   return map
 }

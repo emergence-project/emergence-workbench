@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 대화마다 에이전트가 묻지 않고 할 일을 정하고, 그 밖의 일은 허락 카드에서 한 번 · 늘 · 다르게 하라고 답한다.
   en: The user decides per conversation what an agent may do without asking, and answers everything else on a permission card with once, always, or do it differently.
 summary:
-  ko: 대화마다 권한(읽기 전용 · 묻기 · 계획 · 편집 자동 · 자동)을 고르고, 읽기 · 편집 · 실행 · 웹 보기는 토글로 묻지 않게 할 수 있습니다. 삭제 · 외부는 늘 한 번씩 묻습니다. 꺼진 일은 허락 카드로 묻고, 계획 카드는 사용자만 답합니다.
-  en: Each conversation picks a permission (Read only, Ask, Plan, Auto edit, Auto), and reading, editing, running and web viewing can be set not to ask with toggles. Deleting and outside actions always ask once. Anything switched off asks with a permission card, and only the user answers plan cards.
+  ko: 대화마다 권한(읽기 전용 · 묻기 · 계획 · 편집 자동 · 자동)을 고르고, 읽기 · 편집 · 실행 · 웹 보기는 토글로 묻지 않게 할 수 있습니다. 삭제 · 외부에는 토글이 없고 한 번씩 묻습니다(자동에서 git으로 그대로 되살릴 수 있는 지우기는 묻지 않음). 꺼진 일은 허락 카드로 묻고, 계획 카드는 사용자만 답합니다.
+  en: Each conversation picks a permission (Read only, Ask, Plan, Auto edit, Auto), and reading, editing, running and web viewing can be set not to ask with toggles. Deleting and outside actions have no toggle and ask once (in Auto, a delete that git can restore exactly does not ask). Anything switched off asks with a permission card, and only the user answers plan cards.
 code:
   - apps/server/src/agentPolicy.ts
   - apps/server/src/agentChatCards.ts
@@ -27,56 +27,48 @@ code:
   - apps/web/src/AgentQuestionCard.tsx
   - apps/web/src/AgentAskParts.tsx
   - apps/web/src/AgentAskHeavy.tsx
+  - apps/web/src/askReason.ts
 ---
 <!-- ko -->
 - **권한 이름**: 대화마다 읽기 전용 · 묻기 · 계획 · 편집 자동 · 자동 가운데 하나를 고릅니다(12/1 전 이름 수동 · 편집 자동 수락). 앱은 명령을 하는 일(읽기 · 편집 · 삭제 · 실행 · 웹 보기 · 외부)로 나누어 판정합니다([명령 판정](#/about/agents/command-verdict)).
-- **이 대화의 권한**(10/29): 평소에는 권한 이름 한 줄만 보이고, 「상세 보기」로 펼친 표에서 읽기 · 편집 · 실행 · 웹 보기는 「자동 허용」 토글로 켜면 묻지 않고, 삭제 · 외부는 늘 한 번씩 묻습니다. 다만 OS 격리가 걸린 대화의 명령은 금지 목록에 있는 것 등을 빼고 묻지 않습니다(12/2, [명령의 OS 격리](#/about/agents/command-sandbox)).
+- **이 대화의 권한**(10/29 결정, #314): 평소에는 권한 이름 한 줄만 보이고, 토글은 「상세 보기」로 펼친 표에 있습니다. 권한은 하는 일로 나눕니다(10/28 결정, #298): 읽기 · 편집 · 실행 · 웹 보기는 「자동 허용」 토글로 켜면 묻지 않고, 삭제 · 외부는 토글 없이 한 번씩 묻습니다. 12/23부터 「자동」에서는 git으로 그대로 되살릴 수 있는 지우기를 묻지 않습니다(#1477, [명령 판정](#/about/agents/command-verdict)). OS 격리가 걸린 대화의 명령은 금지 목록에 있는 것 등을 빼고 묻지 않습니다(12/2, [명령의 OS 격리](#/about/agents/command-sandbox)).
 - 권한 이름을 고르면 토글이 그 기본값으로 맞춰집니다: 읽기 전용 · 계획은 읽기, 편집 자동은 읽기와 편집, 묻기는 모두 끔, 자동은 모두 켬입니다. 토글 하나를 바꾸면 이름이 「직접 정함」이 됩니다.
-- **허락 카드**: 꺼진 일을 하려 하면 허락 카드(하는 일 태그)가 뜨고 답할 때까지 기다립니다. 여러 개면 하나씩 넘기며 답하고, 긴 명령은 세 줄로 접히며, 대화 흐름에는 한 줄만 남습니다(11/30, 계획도). 답은 1 허락 · 2 네, … 늘 · 3 거절 · 이유 쓰기(할 말을 적으면 에이전트가 그대로 읽음)입니다.
+- **허락 카드**: 꺼진 일을 하려 하면 허락 카드(하는 일 태그)가 뜨고 답할 때까지 기다립니다. 허락 · 계획 카드는 입력란 바로 위에 모이고, 여러 개면 하나씩 넘기며 답합니다(11/30 결정, #853). 긴 명령은 세 줄로 접히며, 대화 흐름에는 한 줄만 남습니다. 답은 1 허락 · 2 네, … 늘 · 3 거절 · 이유 쓰기(할 말을 적으면 에이전트가 그대로 읽음)입니다.
   - **카드 틀**(12/15 「대화 카드 모음」): 답할 카드는 모두 같은 틀입니다. 머리줄에 차례 점 · 갈래 태그(허락 · 질문 · 제안) · 묻는 말 · 오른쪽 도구, 그 아래 흰 내용 상자(명령 · 계획 · 시안 · 만들 것을 앱에서 보이는 모양 그대로), 맨 아래 앱 기본 크기 단추 줄입니다. 단추 줄 왼쪽은 고치는 쪽(거절 · 이유 쓰기, 수정), 오른쪽은 끝내는 쪽이고 맨 오른쪽 검은 단추 하나가 주 행동입니다. 번호 키는 그대로이고 번호는 단추 툴팁에 있습니다. 허락 · 계획은 「허락」, 시안 · 질문은 「질문」, 피드백 · 프로젝트 제안은 「제안」(누르면 앱이 만듦) 갈래입니다(AgentAskParts.tsx).
   - 읽기 · 편집 · 웹 보기의 「늘」은 그 토글을 켭니다. 실행의 「늘」은 그 프로그램만 허락하고(「이 대화의 권한」에서 ×로 지움), 한 줄에 프로그램이 여럿이면 모두 허락된 때만 묻지 않습니다. 삭제 · 외부에는 「늘」이 없습니다.
-  - **무거운 허락**: git으로 되돌릴 수 없는 일(기본 원칙의 목록)은 「네」 대신 「사용자는 <대상>을 허용합니다」를 그대로 쳐서 허락합니다. 대상은 그 일 하나입니다(예: 「notes/a.md 삭제」). 문장은 복사 칸(오른쪽 끝 복사 단추)에 있고, 그 아래 입력란에 붙여 넣거나 씁니다. 맞을 때만 단추 줄의 「허락」이 켜지고 Enter로도 보냅니다(빈칸 · 끝 마침표 차이는 넘깁니다). 친 문장은 답한 뒤의 한 줄에 남습니다. 앱이 지금 무겁게 묻는 것은 지우기 전부, 강제 올리기, 남에게 닿는 보내기(메일 · 메시지 · 공개 게시), 읽지 못한 명령입니다. 내 저장소 push와 PR 열기는 한 번 누릅니다. osascript는 바깥 카드에서 무겁습니다. 공개 저장소 push, git에 없는 글 덮어쓰기, git 별칭 · 저장소 설정의 push, 배포 도구(vercel · mkdocs gh-deploy), 「늘」로 허락한 실행(run:glab · run:mail)의 보내기, 목록에 없는 보내는 도구(스크립트 · make · nc · gsutil 등)는 아직 가려내지 못해 문장을 받지 않습니다.
-    - 지우기는 대상이 git이 추적하는 파일이어도 모두 문장입니다. 앱은 카드를 잴 때 git을 돌리지 않습니다: 에이전트가 고친 저장소 설정의 명령이 격리 밖에서 돌 수 있고, 에이전트 셸의 자리도 알 수 없기 때문입니다.
-- **계획 카드**: 「계획」 권한의 대화는 계획 카드에 답 셋으로 답합니다: 1 허락 · 수정 자동 · 2 허락 · 하나씩 확인(편집마다 묻는 「묻기」 권한) · 3 아니요, 바꿀 점 쓰기(그 자리에 바꿀 것을 씀). 고른 답이 그 뒤의 권한이 되고, 숫자 키로도 고릅니다. 계획 카드는 사용자만 답합니다(카드에 적힘, 11/30).
+  - **무거운 허락**: git으로 되돌릴 수 없는 일(기본 원칙의 목록)은 「네」 대신 「사용자는 <대상>을 허용합니다」를 그대로 쳐서 허락합니다. 대상은 그 일 하나입니다(예: 「notes/a.md 삭제」). 문장은 복사 칸(오른쪽 끝 복사 단추)에 있고, 그 아래 입력란에 붙여 넣거나 씁니다. 맞을 때만 단추 줄의 「허락」이 켜지고 Enter로도 보냅니다(빈칸 · 끝 마침표 차이는 넘깁니다). 친 문장은 답한 뒤의 한 줄에 남습니다. 앱이 지금 무겁게 묻는 것은 지우기 전부, 강제 올리기, 남에게 닿는 보내기(메일 · 메시지 · 공개 게시)입니다. 앱이 다 읽지 못했을 뿐인 명령은 문장 없이 한 번 누르고, 카드가 읽지 못했다고 묻고 까닭을 보입니다(12/23, 읽지 못한 곳이 있는 외부 명령도. 그 태그는 「실행」). 합치기 · 비밀처럼 더 또렷한 까닭이 있으면 그 까닭을 보입니다. 그 줄에 지우기 · 강제 올리기 · 보내기가 보이면 그 조각만 대상으로 문장을 받습니다. 강제 올리기는 같은 줄의 변수 · 중괄호 · `git -c` 설정으로 적은 것도 봅니다. 내 저장소 push와 PR 열기는 한 번 누릅니다. osascript는 바깥 카드에서 무겁습니다. 공개 저장소 push, git에 없는 글 덮어쓰기, 저장소에 저장된 git 별칭 · 설정의 push, 배포 도구(vercel · mkdocs gh-deploy), 「늘」로 허락한 실행(run:glab · run:mail)의 보내기, 목록에 없는 보내는 도구(스크립트 · make · nc · gsutil 등)는 아직 가려내지 못해 문장을 받지 않습니다.
+    - 지우기 카드는 대상이 git이 추적하는 파일이어도 모두 문장입니다(「자동」에서 묻지 않는 지우기는 카드가 없음). 앱은 카드를 잴 때 git을 돌리지 않습니다: 에이전트가 고친 저장소 설정의 명령이 격리 밖에서 돌 수 있고, 에이전트 셸의 자리도 알 수 없기 때문입니다.
+- **계획 카드**: 「계획」 권한의 대화는 계획 카드에 답 셋으로 답합니다: 1 허락 · 수정 자동 · 2 허락 · 하나씩 확인(편집마다 묻는 「묻기」 권한. 전 이름 「네, 수동」은 온전한 「네」가 아니라서 바꿈, 12/1 결정, #918) · 3 아니요, 바꿀 점 쓰기(그 자리에 바꿀 것을 씀). 고른 답이 그 뒤의 권한이 되고, 숫자 키로도 고릅니다. 계획 카드는 사용자만 답합니다(카드에 적힘, 11/30).
 - **질문 카드**(12/13): 에이전트가 AskUserQuestion으로 물으면 허락 카드의 코드 상자 대신 질문 카드가 뜹니다. 묻는 말은 머리줄에, 번호 붙은 선택지(이름과 옅은 설명)와 「직접 쓰기」는 내용 상자에 있고, 여럿 고르기 질문은 여러 개를 고릅니다. 질문이 여럿이면 한 장씩 넘깁니다: 답할 카드 묶음과 같은 「‹ 1 / 3 ›」(CardPager)이 질문 머리줄에 있고, 하나 고르기 질문은 고르면 다음 장으로 가며, 모두 답하면 「보내기」가 켜집니다. 질문 하나 · 하나 고르기면 누르는 즉시 보내고, 아니면 「보내기」로 보냅니다. 고른 답은 도구의 답으로 에이전트에게 갑니다. 「답하지 않고 닫기」는 도구를 거절합니다. 이 도구는 무엇도 바꾸지 않으므로 권한 판정을 거치지 않고, 사용자만 답합니다(중앙은 답하지 못함).
 - **시작 권한**: 새 대화가 시작할 권한은 대화 종류마다 설정 › 에이전트 › 대화 기본 설정에서 고릅니다(12/1). Codex · Gemini는 에이전트마다 정한 **상한**보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
 - **OS 격리**(11/27): 연구 프로젝트 · 지식 · 중앙 대화의 명령은 운영체제가 가둡니다. 쓰기 · 읽기 · 네트워크의 벽과 이 컴퓨터로 나가지 못하는 것(12/1)은 [명령의 OS 격리](#/about/agents/command-sandbox)에 있습니다.
 ### 목적
 - 에이전트가 일하는 동안 사용자가 매번 묻는 카드에 붙잡히지 않으면서, 되돌릴 수 없는 일은 사용자가 정하게 합니다.
 ### 의도
-- 묻지 않고 할 일은 하는 일의 갈래로 정하고, 삭제 · 밖으로 보내기는 늘 한 번 묻습니다. 계획처럼 방향을 정하는 답은 사용자만 합니다.
+- 묻지 않고 할 일은 하는 일의 갈래로 정하고, 되살릴 수 없는 삭제와 밖으로 보내기는 한 번 묻습니다. 계획처럼 방향을 정하는 답은 사용자만 합니다.
 ### 종결 조건
 - 사용자는 권한과 허락 카드를 실제 연구에 쓴다.
 - 사용자는 대화마다 권한을 골라 에이전트가 묻는 횟수를 줄인다.
 - 사용자는 허락 카드에서 「늘」로 한 프로그램만 허락하고, 그 프로그램이 다시 묻지 않는 것을 본다.
 ### 범위 밖
-- 삭제 · 외부에 「늘」을 두는 것. 이 둘은 늘 한 번씩 묻습니다.
+- 삭제 · 외부에 「늘」을 두는 것. 이 둘의 카드는 한 번씩 답합니다.
 ### 중단 조건
 - 사용자가 대화마다 권한을 고르지 않고 하나의 권한으로 모든 대화를 돌리기로 할 때.
 ### 지킬 것
-- 삭제 · 외부는 어느 권한에서도 「늘」 없이 한 번씩 묻습니다(OS 격리 안의 명령은 격리 규칙을 따름).
+- 삭제 · 외부는 어느 권한에서도 「늘」 없이 한 번씩 묻습니다(OS 격리 안의 명령은 격리 규칙을 따르고, 「자동」에서 git으로 그대로 되살릴 수 있는 지우기는 묻지 않음, #1477).
 - 실행의 「늘」은 그 프로그램만 허락합니다. 한 줄에 다른 프로그램이 붙으면 다시 묻습니다.
 - 계획 카드와 읽지 못한 명령 카드는 사용자만 답합니다. 중앙이 대신 답하지 않습니다.
 - 앱이 무겁다고 가려낸 일은 사용자가 친 문장으로만 허락합니다. 중앙은 이 카드에 답하지 않고, 서버도 친 문장을 다시 견줍니다.
 - Codex · Gemini는 상한보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
 ### 결정
-- **권한을 하는 일로 나눈다: 읽기 · 편집 · 실행 · 웹 보기는 자동 허용을 켤 수 있고, 삭제 · 외부는 늘 묻는다.** (2026-10-28)
-  - 출처: #298
-- **「이 대화의 권한」은 이름 한 줄로 보이고, 토글은 「상세 보기」로 펼친다.** (2026-10-29)
-  - 출처: #314
 - **실행의 「늘」이 뒤에 붙인 다른 프로그램까지 돌리지 않는다.** (2026-11-21)
   - 출처: #618
 - **권한에 「자동」을 더한다: 읽기 · 작업 폴더 명령 · 웹은 묻지 않고 크리티컬한 일만 묻는다.** (2026-11-23)
   - 출처: #667
 - **연구 · 지식 대화의 명령을 OS 격리 안에서 돌린다.** (2026-11-28)
   - 출처: #774
-- **허락 · 계획 카드를 입력란 바로 위에 모아 하나씩 답한다.** (2026-11-30)
-  - 출처: #853
 - **계획 카드는 사용자만 답한다.** (2026-11-30)
   - 출처: #879
-- **계획 카드의 「네, 수동」을 「하나씩 확인」으로 바꾼다.** (2026-12-01)
-  - 까닭: 온전한 「네」가 아니라서.
-  - 출처: #918
 - **시작 권한을 대화 종류마다 대화 기본 설정의 표에서 고른다.** (2026-12-01)
   - 출처: #933
 - **허락을 가볍고 무거운 둘로 나눈다: git으로 되돌릴 수 없는 일은 「사용자는 <대상>을 허용합니다」를 쳐서 허락하고, 그 밖은 한 번 누른다.** (2026-12-09)
@@ -85,56 +77,51 @@ code:
 - **지우기는 모두 무겁다. git 상태로 좁히던 것을 뺀다(사용자 결정 12/9 「좁히기를 뺀」).** (2026-12-09)
   - 까닭: 카드를 잴 때 git을 돌리면 에이전트가 고친 설정의 명령이 서버에서 돌고, 에이전트 셸의 자리를 알 수 없다.
 - **이 앱 저장소의 `claude/*` 브랜치 push는 공개 저장소지만 묻지 않는다. 그 브랜치는 PR 검토를 거쳐야 main에 들어간다(사용자 결정 「예외로 둠」). main push와 남의 저장소 push는 그대로 묻는다.** (2026-12-09)
+- **앱이 다 읽지 못했을 뿐인 명령은 문장 없이 한 번 눌러 허락한다. 보이는 지우기 · 강제 올리기 · 보내기만 문장의 대상이고, 명령 전문은 문장에 넣지 않는다(사용자 결정 「이렇게 하자」).** (2026-12-23)
+  - 까닭: 긴 명령이 문장에 들어가 읽지 않고 붙여 넣게 되었다. 앱이 읽지 못한 글 속에 숨은 지우기가 한 번 눌러 지나갈 수 있음은 감수한다.
+  - 다시 볼 때: 한 번 누른 명령이 숨은 지우기를 돌린 일이 생기면.
+  - 출처: #1496
 
 <!-- en -->
 - **Permission names**: each conversation picks one of Read only, Ask, Plan, Auto edit and Auto (before 12/1 named Manual and Auto-accept edits). The app judges commands by what they do (read, edit, delete, run, web view, outside) ([Command checks](#/about/agents/command-verdict)).
-- **This conversation's permissions** (10/29) normally shows only the permission name, and "Details" opens a table: reading, editing, running and web viewing stop asking when their "Allow automatically" toggle is on, while deleting and outside actions always ask once. Commands in a conversation under OS isolation do not ask, except those on the blocked list and similar (12/2, [OS isolation for commands](#/about/agents/command-sandbox)).
+- **This conversation's permissions** (10/29 decision, #314) normally shows only the permission name, and "Details" opens the table with the toggles. Permissions are split by what is done (10/28 decision, #298): reading, editing, running and web viewing stop asking when their "Allow automatically" toggle is on, while deleting and outside actions have no toggle and ask once. Since 12/23, Auto does not ask for a delete that git can restore exactly (#1477, [Command checks](#/about/agents/command-verdict)). Commands in a conversation under OS isolation do not ask, except those on the blocked list and similar (12/2, [OS isolation for commands](#/about/agents/command-sandbox)).
 - Picking a permission name resets the toggles to its defaults: Read only and Plan turn on reading, Auto edit reading and editing, Ask none and Auto all. Changing one toggle renames it to "Custom".
-- **Permission cards**: when the agent tries something switched off, a permission card (with a tag for what it does) shows and waits for the user's answer. Several are answered one at a time, a long command folds to three lines, and only one line stays in the conversation (11/30, plans too). The answers are 1 Allow · 2 Yes, always … · 3 Decline with a reason (what the user types is read by the agent as it is).
+- **Permission cards**: when the agent tries something switched off, a permission card (with a tag for what it does) shows and waits for the user's answer. Permission and plan cards gather right above the input box and are answered one at a time (11/30 decision, #853). A long command folds to three lines, and only one line stays in the conversation. The answers are 1 Allow · 2 Yes, always … · 3 Decline with a reason (what the user types is read by the agent as it is).
   - **Card frame** (12/15 "Chat cards"): every answer card has the same frame. The head line has the turn dot, a kind tag (Approval · Question · Proposal), the question and the tool on the right; below it a white content box shows the command, plan, mockup or thing to create as it looks in the app; at the bottom is a row of default-size buttons. The left of the row holds the changing actions (decline with a reason, edit), the right the finishing ones, with one black primary button at the far right. Number keys still work, and each button's tooltip shows its number. Permission and plan cards are Approval, mockup and question cards are Question, feedback and project proposals are Proposal (the app makes it on click) (AgentAskParts.tsx).
   - "Always" for reading, editing and web viewing turns that toggle on. "Always" for running allows only that program (remove it with × in This conversation's permissions), and a line with several programs runs without asking only when all of them are allowed. Deleting and outside actions have no "Always".
-  - **Typed approval**: a step that git cannot undo (the list in the working principles) is allowed by typing "The user allows <target>" exactly, not by "Yes". The target is that one step (for example "deleting notes/a.md"). The sentence sits in a copy box (copy button at the right end), and the user pastes or types it in the field below. "Allow" in the button row turns on only when it matches, and Enter sends too (spaces and a trailing period are ignored). The typed sentence stays in the folded line after the answer. The app now asks for typed approval for every delete, force pushing, sending that reaches other people (email, messages, public posts), and commands it could not read. Pushing to your own repository and opening a pull request take one click. The app cannot yet tell pushes to a public repository, overwrites of text that git does not keep, pushes through git aliases or repository config, deploy tools (vercel, mkdocs gh-deploy), sends through a run allowed with "Always" (run:glab, run:mail) or senders it does not list (scripts, make, nc, gsutil and the like), so those do not ask for a sentence. osascript is heavy on outside cards.
-    - Every delete needs the sentence, even for files git tracks. The app does not run git while weighing a card: repository config the agent can change could run commands outside isolation, and the app cannot see the agent shell's directory.
+  - **Typed approval**: a step that git cannot undo (the list in the working principles) is allowed by typing "The user allows <target>" exactly, not by "Yes". The target is that one step (for example "deleting notes/a.md"). The sentence sits in a copy box (copy button at the right end), and the user pastes or types it in the field below. "Allow" in the button row turns on only when it matches, and Enter sends too (spaces and a trailing period are ignored). The typed sentence stays in the folded line after the answer. The app now asks for typed approval for every delete, force pushing, and sending that reaches other people (email, messages, public posts). A command the app merely could not read in full takes one click without a sentence, and the card says that it could not read the command and why (12/23; outside commands with an unread part too, tagged "Run"). If there is a clearer reason, such as a merge or a secret, the card shows that reason. When a delete, force push or send is visible in such a line, the sentence covers only those pieces. A force push also counts when the same line writes it through a variable, braces or a `git -c` setting. Pushing to your own repository and opening a pull request take one click. The app cannot yet tell pushes to a public repository, overwrites of text that git does not keep, pushes through git aliases or config saved in the repository, deploy tools (vercel, mkdocs gh-deploy), sends through a run allowed with "Always" (run:glab, run:mail) or senders it does not list (scripts, make, nc, gsutil and the like), so those do not ask for a sentence. osascript is heavy on outside cards.
+    - Every delete card needs the sentence, even for files git tracks (a delete that Auto does not ask about has no card). The app does not run git while weighing a card: repository config the agent can change could run commands outside isolation, and the app cannot see the agent shell's directory.
 - **Question cards** (12/13): when an agent asks with AskUserQuestion, a question card shows instead of a permission card with a code box. The question is on the head line, and the numbered options (name and a light description) and "Write my own" are in the content box; a pick-any question takes several. Several questions page one at a time with the same "‹ 1 / 3 ›" pager as the stacked answer cards (CardPager), on the question's head line; a single-pick question moves on when picked, and "Send" turns on once every question has an answer. With one single-pick question a click sends at once; otherwise "Send" sends. The picks go back to the agent as the tool's answer. "Close without answering" declines the tool. The tool changes nothing, so it skips the permission verdict, and only the user answers it (central cannot).
-- **Plan cards**: a conversation on Plan answers the plan card with three answers: 1 Allow, auto-edit · 2 Allow, confirm one by one (Ask, which asks for each edit) · 3 No, say what to change (type the change there). The chosen answer becomes the permission from then on, and number keys pick it too. Only the user answers plan cards (the card says so, 11/30).
+- **Plan cards**: a conversation on Plan answers the plan card with three answers: 1 Allow, auto-edit · 2 Allow, confirm one by one (Ask, which asks for each edit; formerly "Yes, manual", renamed because it was not a full "yes", 12/1 decision, #918) · 3 No, say what to change (type the change there). The chosen answer becomes the permission from then on, and number keys pick it too. Only the user answers plan cards (the card says so, 11/30).
 - **Starting permission**: the permission a new conversation starts with is chosen per conversation kind in Settings › Agents › Conversation defaults (12/1). Codex and Gemini never start wider than the **limit** set for each agent. A permission changed inside a conversation applies to that conversation only.
 - **OS isolation** (11/27): the operating system confines the commands of research project, knowledge and Central conversations. The walls for writing, reading and the network, and why commands cannot reach this computer (12/1), are in [OS isolation for commands](#/about/agents/command-sandbox).
 ### Purpose
 - Keep the user from being held up by a card for every step while an agent works, and still leave the steps that cannot be undone to the user.
 ### Intent
-- What runs without asking is set by the kind of work, and deleting and sending outside always ask once. Answers that set direction, such as plans, are the user's alone.
+- What runs without asking is set by the kind of work, and deletes that cannot be restored and sending outside ask once. Answers that set direction, such as plans, are the user's alone.
 ### Done when
 - The user actually uses permissions and permission cards in their research.
 - The user picks a permission per conversation and the agent asks less often.
 - The user allows one program with "Always" on a card and see that program not ask again.
 ### Out of scope
-- "Always" for deleting and outside actions. These two always ask once.
+- "Always" for deleting and outside actions. Their cards are answered one at a time.
 ### Stop when
 - The user decides to run every conversation on one permission instead of picking per conversation.
 ### Keep
-- Deleting and outside actions ask once in every permission, with no "Always" (commands inside OS isolation follow the isolation rules).
+- Deleting and outside actions ask once in every permission, with no "Always" (commands inside OS isolation follow the isolation rules, and Auto does not ask for a delete that git can restore exactly, #1477).
 - "Always" for running allows only that program. Another program added to the line asks again.
 - Only the user answers plan cards and cards for commands that could not be read. Central does not answer them.
 - A step the app finds heavy is allowed only by the sentence the user types. Central does not answer these cards, and the server checks the typed sentence again.
 - Codex and Gemini never start wider than their limit. A permission changed inside a conversation applies to that conversation only.
 ### Decisions
-- **Permissions are split by what is done: reading, editing, running and web viewing can be allowed automatically, while deleting and outside actions always ask.** (2026-10-28)
-  - Source: #298
-- **"This conversation's permissions" shows the name on one line, and the toggles open with "Details".** (2026-10-29)
-  - Source: #314
 - **"Always" for running does not run other programs added to the line.** (2026-11-21)
   - Source: #618
 - **Add the "Auto" permission: reading, work-folder commands and the web do not ask; only critical steps ask.** (2026-11-23)
   - Source: #667
 - **Commands in research and knowledge conversations run inside OS isolation.** (2026-11-28)
   - Source: #774
-- **Permission and plan cards gather right above the input box and are answered one at a time.** (2026-11-30)
-  - Source: #853
 - **Only the user answers plan cards.** (2026-11-30)
   - Source: #879
-- **"Yes, manual" on the plan card becomes "Confirm one by one".** (2026-12-01)
-  - Why: it was not a full "yes".
-  - Source: #918
 - **The starting permission is chosen per conversation kind in the Conversation defaults table.** (2026-12-01)
   - Source: #933
 - **Approvals are split into light and heavy: a step that git cannot undo is allowed by typing "The user allows <target>", and everything else takes one click.** (2026-12-09)
@@ -143,3 +130,7 @@ code:
 - **Every delete is heavy. Narrowing by git state is removed (user decision 12/9).** (2026-12-09)
   - Why: running git while weighing a card would run commands from config the agent controls on the server, and the app cannot see the agent shell's directory.
 - **Pushing a `claude/*` branch of this app's repository is not asked about, although the repository is public. Such a branch reaches main only through a reviewed PR (user decision). Pushing main or another repository is still asked about.** (2026-12-09)
+- **A command the app merely could not read in full is allowed with one click, without a sentence. Only visible deletes, force pushes and sends are the target of the sentence, and the whole command never goes into it (user decision).** (2026-12-23)
+  - Why: long commands ended up in the sentence, so users pasted it without reading. A delete hidden in text the app cannot read may pass with one click; this is accepted.
+  - Revisit when: a command allowed with one click ran a hidden delete.
+  - Source: #1496

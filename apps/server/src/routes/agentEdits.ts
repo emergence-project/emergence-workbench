@@ -14,7 +14,7 @@ import { ReviseState, type Revising } from '../agentSuggestRevise.js'
 import { lineKeyOf } from '../agentChatsWithdraw.js'
 import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
 import { addComment, commentSourceFile, readComments } from '../comments.js'
-import { readConceptMd } from '../conceptNotes.js'
+import { assertConceptTitleFree, readConceptMd } from '../conceptNotes.js'
 import { projectRules } from '../agentRules.js'
 import { writeStatusFor } from '../agentStatus.js'
 import { t } from '../i18n.js'
@@ -54,7 +54,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
    */
   const writeAsAgent = async (w: Parameters<typeof agentWrite>[2]) => {
     const top = opts.agentCommits === false ? null : await repoTopOf(targetFileOrNull(w.target))
-    // 사람이 마지막에 쓴 문단은 제안으로 (11/16 시안 2절 ②). 개념노트도 같다 (12/1 「개념노트 초안 검토」 시안 ③): 본문만 본다(머리말은 에이전트 쓰기가 건드리지 않는다)
+    // 사람이 마지막에 쓴 문단은 제안으로 (11/16 시안 2절 ②). 개념노트도 같다 (12/1 「개념노트 초안 검토」 시안 ③): 본문만 본다(정보 네 칸은 칸마다 따로 가른다, agentEditsInfo.ts planInfo)
     // 주인을 모르면(null: git 밖 · 이력을 읽지 못함) 모든 문단을 사람 것으로 보아 제안으로 올린다 (12/1, agentEdits.ts unknownOwnerBlocks).
     // 예제 모드만 예전처럼 바로 쓴다: 예제 글은 사용자가 쓴 글이 아니고 예제 폴더에는 git이 없다
     const owned = await humanBlocks(targetFileOrNull(w.target), w.target.kind === 'concept' ? conceptBody(w.target.id) : undefined)
@@ -284,6 +284,11 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   app.post('/api/agent-edits/write', replies(C.AgentWritten), async (req, reply): Promise<C.AgentWritten> => {
     const b = parseBody(C.WriteBody, req.body)
     const target = parseTarget(b.target)
+    // 다른 이름이 다른 노트의 제목 · 별칭과 겹치면 [[링크]]가 어느 노트인지 갈린다 (제목 바꾸기와 같은 검사)
+    if (target.kind === 'concept' && b.info?.aliases) {
+      const had = readConceptMd(registry.libraryPath, target.id).meta.aliases
+      for (const name of b.info.aliases) if (!had.includes(name.trim())) assertConceptTitleFree(ctx.conceptIndex()?.resolve(name), target.id, name)
+    }
     const r = await writeAsAgent({ ...b, target, approved: b.approved === true, turn: b.chat ? turnStart(b.chat) : undefined })
     settleRevised()
     await notify(target)

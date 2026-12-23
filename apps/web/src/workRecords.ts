@@ -38,7 +38,7 @@ export function chooseRecordPlace(target: string | null) {
 export const peekRecordPlace = (): string | null => pendingPlace ?? null
 export function clearRecordPlace() { pendingPlace = undefined }
 
-/** 첫 화면 작업 패널의 할 일을 누르면 작업 탭의 할 일에서 그 항목을 보인다 (10/7 15:31 수정 요청) */
+/** 첫 화면 「할 일」 위젯의 할 일을 누르면 작업 탭의 할 일에서 그 항목을 보인다 (10/7 15:31 수정 요청) */
 export const TODO_FOCUS_EVENT = 'rw-work-todo-focus'
 let pendingTodo: string | null = null
 /** 할 일 하나를 가리키는 이름: 기록 대상/기록 id (2026-10-16 할 일의 정본은 기록 파일) */

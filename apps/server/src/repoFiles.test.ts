@@ -77,6 +77,24 @@ describe('기록 글 속 저장소 경로', () => {
     fs.rmSync(path.join(repo, 'docs/page.html'))
   })
 
+  it('커밋 번호: GitHub 원격 브랜치에 있는 커밋만 돌려주고, 적힌 번호 그대로 준다 (12/23)', async () => {
+    const sha = (ref: string) => execFileSync('git', ['-C', repo, 'rev-parse', ref]).toString().trim()
+    const get = async (...shas: string[]) => (await app.inject({ method: 'GET', url: `${R}/commits?sha=${shas.join(',')}` })).json()
+    const first = sha('HEAD~1'), last = sha('HEAD'), tree = sha('HEAD^{tree}')
+    // 원격이 없으면 열 곳이 없다
+    expect(await get(first)).toEqual({ web: null, shas: [] })
+    g('remote', 'add', 'origin', 'https://github.com/example/sample.git')
+    // 첫 커밋만 올라간 모습: 올리지 않은 커밋은 뺀다
+    g('update-ref', 'refs/remotes/origin/main', first)
+    expect(await get(first.slice(0, 7), last.slice(0, 7), 'deadbeef1', tree, first.slice(0, 5), '--all')).toEqual({ web: 'https://github.com/example/sample', shas: [first.slice(0, 7)] })
+    g('update-ref', 'refs/remotes/origin/main', last)
+    expect((await get(first, last.slice(0, 9))).shas).toEqual([first, last.slice(0, 9)])
+    // GitHub이 아닌 원격
+    g('remote', 'set-url', 'origin', 'https://git.example.org/a/b.git')
+    expect(await get(first)).toEqual({ web: null, shas: [] })
+    g('remote', 'remove', 'origin')
+  })
+
   it('파일 목록: git이 추적하는 파일과 새 파일, 커밋 안 한 변경 (프로젝트 정보 › 파일)', async () => {
     fs.writeFileSync(path.join(repo, 'docs/reviews/guide.md'), '# Guide\n\nchanged\n')
     fs.writeFileSync(path.join(repo, 'docs/new.txt'), 'new\n')

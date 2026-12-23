@@ -157,7 +157,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   return (
     <div className="project-toc" data-ui="프로젝트 목차">
       <SideTabs label={t('프로젝트', 'Project')} turn={turns.total} home={{ icon: Icon.layers, tip: t('프로젝트 홈', 'Project home'), onClick: () => go({ page: 'overview', rid }) }}
-        turnTip={t(`내 차례: 에이전트가 물은 기록 ${askCount} · 지시 결과 ${taskCount}${reviewCount ? ` · 검토할 문서 ${reviewCount}` : ''} · 흐름 결정 ${judgeCount} · 수정 검토 ${editCount}`, `Your turn: ${plural(askCount, 'agent question')}, ${plural(taskCount, 'instruction result')}${reviewCount ? `, ${plural(reviewCount, 'document to review')}` : ''}, ${plural(judgeCount, 'flow decision')}, ${plural(editCount, 'edit review')}`)}
+        turnTip={t(`내 차례: 에이전트가 물은 기록 ${askCount} · 작업 결과 ${taskCount}${reviewCount ? ` · 검토할 문서 ${reviewCount}` : ''} · 흐름 결정 ${judgeCount} · 수정 검토 ${editCount}`, `Your turn: ${plural(askCount, 'agent question')}, ${plural(taskCount, 'task result')}${reviewCount ? `, ${plural(reviewCount, 'document to review')}` : ''}, ${plural(judgeCount, 'flow decision')}, ${plural(editCount, 'edit review')}`)}
         show={!!current || route.page === 'part' || route.page === 'task' || route.page === 'concept' || route.page === 'output'}
         files={<FileTree rid={rid} current={currentFile} onOpen={openFile} />}>
       <div className="project-nav">
@@ -168,9 +168,9 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
             <span className="q-ico" aria-hidden>{Icon.projectInfo}</span><span className="label">{t('프로젝트 정보', 'Project info')}</span><span className="tree-chev" aria-hidden><span>›</span></span></button>
           {infoOpen && <>
           <div className="tree-notes side-sub">
-            <button className={`nav tree-note${route.page === 'status' ? ' on' : ''}`} aria-current={route.page === 'status' ? 'page' : undefined} data-ui="현황 블록" title={t('내 차례 · 지시 · 주제 · 최근 기록 (에이전트가 STATUS.md로 읽는 것과 같은 내용)', 'Your turn, instructions, topics, recent journal (same as what agents read in STATUS.md)')} onClick={() => go({ page: 'status', rid })}>
+            <button className={`nav tree-note${route.page === 'status' ? ' on' : ''}`} aria-current={route.page === 'status' ? 'page' : undefined} data-ui="현황 블록" title={t('내 차례 · 작업 · 주제 · 최근 기록 (에이전트가 STATUS.md로 읽는 것과 같은 내용)', 'Your turn, tasks, topics, recent journal (same as what agents read in STATUS.md)')} onClick={() => go({ page: 'status', rid })}>
               <span className="label">{t('현황', 'Status')}</span></button>
-            <button className={`nav tree-note${route.page === 'changes' ? ' on' : ''}`} aria-current={route.page === 'changes' ? 'page' : undefined} data-ui="변경사항 블록" title={t('내가 마지막으로 본 뒤 바뀐 노트 · 흐름 · 지시 · 기록 · 파일, 에이전트가 본 것', 'Notes, flows, instructions, records and files changed since you last looked, and what agents have seen')} onClick={() => go({ page: 'changes', rid })}>
+            <button className={`nav tree-note${route.page === 'changes' ? ' on' : ''}`} aria-current={route.page === 'changes' ? 'page' : undefined} data-ui="변경사항 블록" title={t('내가 마지막으로 본 뒤 바뀐 노트 · 흐름 · 작업 · 기록 · 파일, 에이전트가 본 것', 'Notes, flows, tasks, records and files changed since you last looked, and what agents have seen')} onClick={() => go({ page: 'changes', rid })}>
               <span className="label">{t('변경사항', 'Changes')}</span></button>
             <button className={`nav tree-note${guideOn ? ' on' : ''}`} aria-current={route.page === 'agents' ? 'page' : undefined} data-ui="AGENTS.md 블록" title={t('에이전트가 이 저장소에서 먼저 읽는 규칙과 그 근거가 된 결정', 'Rules agents read first in this repository, and the decisions behind them')} onClick={() => go({ page: 'agents', rid })}>
               <span className="label">{t('규칙', 'Rules')}</span></button>

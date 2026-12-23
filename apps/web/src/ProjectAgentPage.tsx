@@ -9,6 +9,7 @@ import { recentChats, recentWork, useChatTasks } from './chatTasks'
 import { relativeTime } from './format'
 import { t } from './i18n'
 import { rightModeNow } from './noteScreen'
+import { taskUseOf } from './outputGroups'
 import { openOutputTab, useOutputs } from './outputsView'
 import { keyOf, NowPanel, NowRow, type NowGroupSpec } from './OverviewWidgets'
 import { StatusDot } from './parts/StatusDot'
@@ -47,7 +48,7 @@ export function ProjectAgentPage({ rid, onFoldRight }: { rid: string; onFoldRigh
         const { task, text, dot } = w.task, sub = `${t('작업', 'Task')} · ${text}`
         return <NowRow key={`task:${task.id}`} ui="최근 작업 줄" item={task.title} mark={<StatusDot s={dot} name={text} />} title={task.title} sub={sub} full={`${task.title}\n${sub}`} end={due(w.at)} onOpen={() => go({ page: 'task', rid, task: task.id })} />
       }
-      const o = w.output, from = chatTitle(o.chat), sub = [t('작업물', 'Output'), from && t(`대화 「${from}」`, `Conversation "${from}"`)].filter(Boolean).join(' · ')
+      const o = w.output, use = taskUseOf(o), from = use ? undefined : chatTitle(o.chat), sub = [t('작업물', 'Output'), use?.label, from && t(`대화 「${from}」`, `Conversation "${from}"`)].filter(Boolean).join(' · ')
       return <NowRow key={`output:${o.id}`} ui="최근 작업물 줄" item={o.name} title={o.name} sub={sub} full={`${o.name}\n${sub}`} end={due(w.at)} onOpen={() => openOutputTab(rid, o.id)} />
     }),
   }

@@ -18,7 +18,7 @@ const ctxs: [string, PolicyCtx][] = [
 const bash = (c: PolicyCtx, command: string) => judge(c, 'Bash', { command })
 
 describe('할 일 82: git 전역 옵션 뒤의 따옴표 밖 치환', () => {
-  it('변수 말고도 못 읽은 까닭이 있는 줄은 「읽지 못한 명령」(무거움 · 사용자만)이다', () => {
+  it('변수 말고도 못 읽은 까닭이 있는 줄은 「읽지 못한 명령」(문장 없이 한 번 · 사용자만)이다', () => {
     const cmds = ['git --exec-path=/x log $(cat r)', 'git --exec-path=$(cat r) status', 'git --exec-path=/x log `cat r`', 'git -C $(cat r) -c a=b log',
       'git -C $(cat r) --exec-path=/x status', 'git --exec-path=/x -C $(cat r) status', 'git --exec-path log $(cat r)', 'git -C $(cat r) status; eval x',
       'git log $(cat r) && git --exec-path=/x log']
@@ -29,7 +29,7 @@ describe('할 일 82: git 전역 옵션 뒤의 따옴표 밖 치환', () => {
       expect(v.key, `${name} · ${cmd}`).toBe(`unread:${cmd}`)
       expect(v.critical, `${name} · ${cmd}`).toBe('outside')
       expect([v.does, v.once], `${name} · ${cmd}`).toEqual(['run', true])
-      expect(heavyOf({ tool: 'Bash', summary: v.summary, does: v.does, cmd, unread: true }), `${name} · ${cmd}`).toBeTruthy()
+      expect(heavyOf({ tool: 'Bash', summary: v.summary, does: v.does, cmd, unread: true }), `${name} · ${cmd}`).toBeUndefined()
     }
   })
 })

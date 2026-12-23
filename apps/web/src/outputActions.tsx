@@ -2,12 +2,13 @@
 // 앱은 아무것도 저절로 지우지 않는다: 삭제는 사용자가 이 확인 창에서 누를 때만, 근거로 쓰이는 것은 서버도 거절한다
 import { useState, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { archiveLock, deleteLock } from '@rw/core'
 import { outputsApi, type OutputRow, type OutputStored } from './api'
 import { Dialog } from './parts/Dialog'
 import { flash } from './flash'
 import { qk } from './queries'
 import { plural, t } from './i18n'
-import { bytes, whenLong } from './outputsView'
+import { bytes, deletable, whenLong } from './outputsView'
 import type { MoreItem } from './parts/MoreMenu'
 import { Icon } from './icons'
 import { Button, IconButton } from './parts/Button'
@@ -38,7 +39,7 @@ export function useOutputActions(rid: string) {
       await reload()
       if (done.length) flash(t(`작업물 ${done.length}개를 확인함으로 바꿨습니다`, `Marked ${plural(done.length, 'output')} checked`), { label: t('되돌리기', 'Undo'), run: () => void setState(done, 'waiting') })
     },
-    archive: (list: OutputRow[]) => setState(list.filter((o) => o.state !== 'archived' && !o.uses.length), 'archived'),
+    archive: (list: OutputRow[]) => setState(list.filter((o) => o.state !== 'archived' && !archiveLock(o.uses)), 'archived'),
     unarchive: (list: OutputRow[]) => setState(list.filter((o) => o.state === 'archived'), 'checked'),
     reveal: (o: OutputRow) => api.reveal(o.id).catch(fail),
     open: (o: OutputRow, v?: number) => api.open(o.id, v).catch(fail),
@@ -79,15 +80,21 @@ export function outputBarMenu(o: OutputRow, a: ReturnType<typeof useOutputAction
     ...menuItems(o, a).map((it, i) => (i === 0 ? { ...it, divider: true } : it)),
   ]
 }
+/** 보관 · 삭제를 막는 까닭 한 줄 (규칙은 core의 output-uses.ts, 서버도 같은 것으로 거절한다) */
+export function lockText(lock: 'used' | 'task' | null, what: 'archive' | 'delete'): string | undefined {
+  if (!lock) return undefined
+  if (lock === 'used') return what === 'archive' ? t('근거로 쓰이는 동안은 보관하지 않습니다', 'Not while it is used as evidence') : t('근거로 쓰이는 동안은 삭제할 수 없습니다', 'Cannot delete while it is used as evidence')
+  return what === 'archive' ? t('진행 중인 작업이 가리키는 동안은 보관하지 않습니다', 'Not while an open task points to it') : t('버리거나 멈춰 닫은 작업만 가리킬 때 삭제할 수 있습니다', 'Can be deleted only when every task that points to it is closed as dropped or paused')
+}
 function menuItems(o: OutputRow, a: ReturnType<typeof useOutputActions>): MoreItem[] {
   return [
     ...(o.state === 'waiting' ? [{ label: t('확인함으로 표시', 'Mark checked'), ui: '작업물 확인함', onClick: () => void a.check([o]) }] : []),
     o.state === 'archived'
       ? { label: t('보관에서 꺼내기', 'Unarchive'), ui: '작업물 꺼내기', onClick: () => void a.unarchive([o]) }
-      : { label: t('보관', 'Archive'), ui: '작업물 보관', disabled: o.uses.length > 0, desc: o.uses.length ? t('근거로 쓰이는 동안은 보관하지 않습니다', 'Not while it is used as evidence') : undefined, onClick: () => void a.archive([o]) },
+      : { label: t('보관', 'Archive'), ui: '작업물 보관', disabled: !!archiveLock(o.uses), desc: lockText(archiveLock(o.uses), 'archive'), onClick: () => void a.archive([o]) },
     { label: t('폴더에서 보기', 'Show in folder'), ui: '작업물 폴더에서 보기', divider: true, onClick: () => void a.reveal(o) },
     { label: openElsewhereLabel(), ui: '작업물 열기', disabled: !!o.missing, onClick: () => void a.open(o) },
-    { label: t('삭제', 'Delete'), ui: '작업물 삭제', danger: true, divider: true, disabled: o.uses.length > 0, desc: o.uses.length ? t('근거로 쓰이는 동안은 삭제할 수 없습니다', 'Cannot delete while it is used as evidence') : undefined, onClick: () => askDelete([o.id]) },
+    { label: t('삭제', 'Delete'), ui: '작업물 삭제', danger: true, divider: true, disabled: !!deleteLock(o.uses), desc: lockText(deleteLock(o.uses), 'delete'), onClick: () => askDelete([o.id]) },
   ]
 }
 
@@ -96,7 +103,7 @@ const versionsText = (o: OutputRow) => (o.versions.length > 1 ? t(`판 ${o.versi
 /** 삭제 확인 창: 무엇이 사라지고 무엇이 남는지 적는다 (CLAUDE.md 화면 기준 「확인은 되돌릴 수 없는 지우기만, 무엇이 남는지 적어서」) */
 export function OutputDeleteDialog({ list, onDone, onDelete }: { list: OutputRow[]; onDone(): void; onDelete(ok: OutputRow[]): Promise<void> }) {
   const [busy, setBusy] = useState(false)
-  const ok = list.filter((o) => !o.uses.length), used = list.filter((o) => o.uses.length > 0)
+  const { ok, used } = deletable(list, new Set(list.map((o) => o.id)))
   const close = () => { if (!busy) onDone() }
   return (
     <Dialog title={t(`파일 ${ok.length}개를 삭제할까요?`, `Delete ${plural(ok.length, 'file')}?`)} ui="작업물 삭제" onClose={close}

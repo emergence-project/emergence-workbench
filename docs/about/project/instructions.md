@@ -5,13 +5,13 @@ tier: core
 status: active
 definition: layout/common
 component: 기록
-title: { ko: 끝낼 조건이 있는 지시, en: Instructions with an end condition }
+title: { ko: 작업, en: Tasks }
 goal:
   ko: 사용자는 끝이 분명한 일을 끝낼 조건과 함께 에이전트에게 맡기고, 에이전트가 채운 보고서를 읽고 승인하거나 의견을 보낸다.
   en: The user hands an agent work with a clear end together with an end condition, and reads the report the agent filled in and approves it or sends a comment.
 summary:
-  ko: 끝낼 조건이 있는 지시(옛 「맡긴 일」)는 파일 하나가 보고서입니다. 에이전트가 앱 밖에서 일하며 「지금」 줄을 덮어쓰고, 사용자는 작업 목록에서 지시를 열어 승인 · 의견 보내기 · 멈춤 · 폐기를 고릅니다.
-  en: An instruction with an end condition (formerly a "delegated task") is one file, and that file is its report. The agent works outside the app and overwrites the "Now" line, and the user opens it from the list of tasks and chooses approve, send comment, blocked or drop.
+  ko: 작업(옛 이름 「맡긴 일」 · 「끝낼 조건이 있는 지시」)은 파일 하나가 보고서입니다. 에이전트가 앱 밖에서 일하며 「지금」 줄을 덮어쓰고, 사용자는 작업 목록에서 작업을 열어 승인 · 의견 보내기 · 멈춤 · 폐기를 고릅니다.
+  en: A task (formerly a "delegated task" or an "instruction with an end condition") is one file, and that file is its report. The agent works outside the app and overwrites the "Now" line, and the user opens it from the list of tasks and chooses approve, send comment, blocked or drop.
 code:
   - apps/web/src/TaskListPage.tsx
   - apps/web/src/taskList.ts
@@ -64,14 +64,14 @@ mcp: [list_tasks, read_task, add_task, report_task, record_run, checkpoint_task]
 figure: TaskFlowFigure
 ---
 <!-- ko -->
-- 따로 있던 종류 「맡긴 일」은 기록 종류 「지시」로 합쳤습니다. 끝낼 조건과 보고서가 있는 지시가 예전의 맡긴 일입니다. 옮기거나 바꾼 자료는 없습니다.
-- 예전 맡긴 일 파일은 그 자리(`workbench/tasks/*.md`)에서 그대로 읽고, 끝낼 조건이 있는 새 지시도 같은 파일 형식으로 만듭니다. 에이전트 도구(`pnpm agent:*`, MCP `list_tasks` · `read_task` · `report_task` 등)는 그대로 씁니다.
+- 작업은 끝낼 조건과 보고서가 있는 `workbench/tasks/` 파일입니다. 「지시」는 기록 종류와 대화에 보낸 말만 가리킵니다. 이름만 바꾸었고, 옮기거나 바꾼 자료는 없습니다.
+- 예전 작업 파일은 그 자리(`workbench/tasks/*.md`)에서 그대로 읽고, 새 작업도 같은 파일 형식으로 만듭니다. 에이전트 도구(`pnpm agent:*`, MCP `list_tasks` · `read_task` · `report_task` 등)는 그대로 씁니다.
 - 옛 형식으로 만드는 저장소에서는 작업 목록의 「＋ 작업 추가」가 여는 「맡기기」 창에서 제목 · 주제 · 맡을 에이전트(Claude Code · Codex) · 작업 내용 · 끝낼 조건(에이전트가 먼저 제안 / 직접 적기) · 참고 자료 · 하지 말 것을 적습니다.
-- 끝낼 조건이 있는 지시 하나가 `workbench/tasks/<날짜>-<이름>.md` 파일 하나이고, 그 파일이 보고서입니다. 이름은 제목의 영문 낱말이고, 영문이 없는 한국어 제목이면 `task-<짧은 해시>`라 겹치지 않습니다. 에이전트의 `add_task`는 영어 이름 `slug`도 받습니다.
+- 작업 하나가 `workbench/tasks/<날짜>-<이름>.md` 파일 하나이고, 그 파일이 보고서입니다. 이름은 제목의 영문 낱말이고, 영문이 없는 한국어 제목이면 `task-<짧은 해시>`라 겹치지 않습니다. 에이전트의 `add_task`는 영어 이름 `slug`도 받습니다.
 - 옛 형식 작업의 실행은 앱 밖(맥의 Claude Code · Codex)이고, 「에이전트에게 줄 말 복사」로 넘깁니다.
-- 지시의 상태는 진행 · 끝낼 조건 승인 대기 · 판정 대기 · 멈춤 · 해결 · 폐기입니다.
-- 판단할 지시의 보고서에는 「의견 보내기」 · 「승인」이 있고, ⋯ 안에 「고쳐서 승인」(끝낼 조건 제안) · 「멈춤으로 두기」 · 「폐기」가 있습니다. 의견 보내기는 고칠 것 한 줄을 받고, 작업 파일에는 전처럼 돌려보냄으로 적힙니다. 목록에서는 판단하지 않습니다.
-- 작업 목록: 왼쪽 목차 「기록」의 하위 줄 「작업」이 지시 파일을 모두 보입니다. 보기는 카드(처음)와 표이고, 카드에는 문서 본문의 앞부분이 보입니다. 목록의 항목을 누르면 보고서가 열립니다. 상태는 상태 글 앞의 점 하나와 줄이지 않은 글로 보입니다.
+- 작업의 상태는 진행 · 끝낼 조건 승인 대기 · 판정 대기 · 멈춤 · 해결 · 폐기입니다.
+- 판단할 작업의 보고서에는 「의견 보내기」 · 「승인」이 있고, ⋯ 안에 「고쳐서 승인」(끝낼 조건 제안) · 「멈춤으로 두기」 · 「폐기」가 있습니다. 의견 보내기는 고칠 것 한 줄을 받고, 작업 파일에는 전처럼 돌려보냄으로 적힙니다. 목록에서는 판단하지 않습니다.
+- 작업 목록: 왼쪽 목차 「기록」의 하위 줄 「작업」이 작업 파일을 모두 보입니다. 보기는 카드(처음)와 표이고, 카드에는 문서 본문의 앞부분이 보입니다. 목록의 항목을 누르면 보고서가 열립니다. 상태는 상태 글 앞의 점 하나와 줄이지 않은 글로 보입니다.
 - 작업 목록의 차례는 내 차례(재확인 필요 → 판정 대기 → 의견 전달 못 함 → 끝낼 조건 확인 대기) → 에이전트 차례 → 멈춘 것 → 접힌 「끝남 · 닫음 n」 → 읽지 못하는 파일입니다. 같은 상태 안에서는 최근 고친 것이 먼저입니다. 정렬을 바꿔도 「끝남 · 닫음」과 읽지 못하는 파일의 자리는 그대로입니다.
 - 작업 목록의 「내 차례 n」은 작업 단위로 셉니다. 작업마다 상태 글에 주장 수를 붙입니다(예: 「재확인 필요 1 · 판정 대기 2」). 「보기」에서 내 차례 · 상태 하나 · 주제 하나를 고릅니다.
 - 기계 검증에서 블록을 맡겨 생긴 주장은 첫 보고가 올 때까지 「첫 보고 대기」이고, 내 차례로 세지 않습니다.
@@ -80,12 +80,12 @@ figure: TaskFlowFigure
 - 판단 기록에는 「의견 보냄 · 말」로 보입니다. 폰의 내 차례 · 프로젝트 화면은 아직 옛 판단 카드입니다.
 - 「지금」 줄: 맡은 에이전트가 일하는 도중 고비마다(가설을 확인하거나 반증했을 때, 막혔을 때, 다음 단계로 넘어갈 때) 덮어쓰는 한 줄입니다. 대화를 열지 않아도 어디까지 왔는지 압니다. 결과를 보고하면 이 줄은 지워집니다.
 - 작업 목록의 카드나 줄을 누르면 보고서가 탭으로 열립니다. 보고서 본문 맨 위에는 판단에 쓰는 세 줄만 있습니다: 맡길 때 적은 작업 내용 · 끝낼 조건 · 검증. 보고서는 결론 · 확인 요청 · 남은 문제 · 다음 지시 · 근거입니다.
-- 보고서의 정보 패널은 「기본정보」(종류 지시 · 파일 · 고친 때: 작업 파일의 마지막 커밋의 날짜와 누가, 커밋하지 않은 고침이 있으면 「올리기 전 고침 있음」)와 「보고서」(프로젝트 · 주제 · 맡긴 날 · 결과 · 이어받은 일)입니다. 빈 칸은 숨깁니다.
-- 보고서 본문(결론 · 근거)에서 글을 고르면 노트와 같은 고른 글 메뉴(하이라이트 · 코멘트)가 뜨고, 기록은 그 지시에 남습니다(기록 › 그 밖).
+- 보고서의 정보 패널은 「기본정보」(종류 작업 · 파일 · 고친 때: 작업 파일의 마지막 커밋의 날짜와 누가, 커밋하지 않은 고침이 있으면 「올리기 전 고침 있음」)와 「보고서」(프로젝트 · 주제 · 맡긴 날 · 결과 · 이어받은 일)입니다. 빈 칸은 숨깁니다.
+- 보고서 본문(결론 · 근거)에서 글을 고르면 노트와 같은 고른 글 메뉴(하이라이트 · 코멘트)가 뜨고, 기록은 그 작업에 남습니다(기록 › 그 밖).
 - 다음 지시를 승인하면 그대로 새 일이 됩니다.
-- 끝낼 조건이 있는 지시는 한 번에 끝나는 일(정리 · 옮기기 · 고치기처럼 끝이 분명한 일)을 맡기는 자리입니다. 질문에 답을 찾아 가는 일은 형식 2 작업에서 주장과 근거로 합니다. 옛 「흐름」은 읽기만 합니다(12/23).
-- 읽기 전용 작업: 작업 파일이 이 앱이 모르는 형식(`format` 칸이 있고 `1` · `2`가 아님)이거나 머리말에 오류가 있으면(깨진 YAML, 모르는 상태 값 등), 그 지시는 목록에 「읽기 전용」 태그로 남습니다. 카드와 보고서는 주의 글과 오류 위치(파일 · 줄 · 이유)만 보이고 판단 · 답 · 다음 지시 단추가 없습니다. 앱은 그 파일의 내용을 풀지 않고, 서버는 그 파일의 모든 쓰기(판단 · 답 · 다음 지시 · 보고 · 「지금」 줄)를 거절합니다. 앱은 그 파일을 고쳐 주지 않습니다.
-- 형식 2 작업(`format: 2`): 서버는 형식 2 작업 파일을 읽고 씁니다. 다섯 절(1 목표 · 끝낼 조건 · 계획, 2 결론, 3 과정, 4 남은 문제 · 다음 일, 5 사용자 의견)과 머리말의 주장(`claims`) · 다음 일(`next`)을 풀고, 상태는 파일에 저장하지 않고 읽을 때마다 계산합니다(닫음 · 재확인 필요 · 판정 대기 · 의견 전달 못 함 · 끝낼 조건 확인 대기 · 에이전트 차례 · 멈춘 주장 있음 · 끝남). 새 지시를 형식 2로 만드는 것은 저장소마다 켭니다: `workbench/research.yaml`에 `task-format: 2`가 있을 때만이고, 두 컴퓨터의 앱이 모두 형식 2를 읽는 판이 된 뒤에 사용자가 켭니다. 켜지 않은 저장소는 지금처럼 옛 형식으로 만듭니다.
+- 작업은 한 번에 끝나는 일(정리 · 옮기기 · 고치기처럼 끝이 분명한 일)을 맡기는 자리입니다. 질문에 답을 찾아 가는 일은 형식 2 작업에서 주장과 근거로 합니다. 옛 「흐름」은 읽기만 합니다(12/23).
+- 읽기 전용 작업: 작업 파일이 이 앱이 모르는 형식(`format` 칸이 있고 `1` · `2`가 아님)이거나 머리말에 오류가 있으면(깨진 YAML, 모르는 상태 값 등), 그 작업은 목록에 「읽기 전용」 태그로 남습니다. 카드와 보고서는 주의 글과 오류 위치(파일 · 줄 · 이유)만 보이고 판단 · 답 · 다음 지시 단추가 없습니다. 앱은 그 파일의 내용을 풀지 않고, 서버는 그 파일의 모든 쓰기(판단 · 답 · 다음 지시 · 보고 · 「지금」 줄)를 거절합니다. 앱은 그 파일을 고쳐 주지 않습니다.
+- 형식 2 작업(`format: 2`): 서버는 형식 2 작업 파일을 읽고 씁니다. 다섯 절(1 목표 · 끝낼 조건 · 계획, 2 결론, 3 과정, 4 남은 문제 · 다음 일, 5 사용자 의견)과 머리말의 주장(`claims`) · 다음 일(`next`)을 풀고, 상태는 파일에 저장하지 않고 읽을 때마다 계산합니다(닫음 · 재확인 필요 · 판정 대기 · 의견 전달 못 함 · 끝낼 조건 확인 대기 · 에이전트 차례 · 멈춘 주장 있음 · 끝남). 새 작업을 형식 2로 만드는 것은 저장소마다 켭니다: `workbench/research.yaml`에 `task-format: 2`가 있을 때만이고, 두 컴퓨터의 앱이 모두 형식 2를 읽는 판이 된 뒤에 사용자가 켭니다. 켜지 않은 저장소는 지금처럼 옛 형식으로 만듭니다.
 - 형식 2 작업의 보고: 에이전트는 MCP `report_task`로 2–4절과 주장 · 다음 일 · 작업물을 보냅니다. 보낸 칸만 바뀌고, 보낸 절은 그 절의 글을 통째로 바꿉니다. 주장 번호(C-01 …)는 서버가 매깁니다. 1절은 계획이 없을 때 한 번만 제안할 수 있고, 5절 · 판정 · 닫음은 에이전트가 쓰지 못합니다. 사용자가 「의견 보내기」로 돌려보낸 주장을 에이전트가 고치면 그 판정은 이력으로 내려가고 다시 판정 대기가 됩니다. 에이전트가 아직 읽지 않은 의견이 있는 주장을 고치려 하면 서버는 저장하지 않고 의견을 건넵니다. 에이전트가 읽고 다시 보내면 받으므로, 전달하지 못한 의견이 사라지지 않습니다. 다른 판정을 받은 주장은 고쳐도 판정이 남습니다. 사용자가 1절 · 5절이나 판정을 고친 직후의 보고는 거절하지 않고, 그사이 바뀐 것을 에이전트에게 알립니다. 사용자가 닫은 작업의 보고는 거절합니다. 앱 안 연구 대화에는 대화마다 작업이 하나이고, 첫 보고가 그 작업을 만듭니다. 문헌 근거에는 확인 수준(원문 확인 · 초록만)을 적습니다.
 - 실행 기록: 에이전트는 계산 · 형식 검증 · 빌드를 돌릴 때마다 MCP `record_run`으로 작업 옆 파일 `workbench/tasks/<id>.runs.jsonl`에 한 줄을 덧붙입니다. 있는 줄은 고치거나 지우지 않고, 틀린 실행은 고친 실행이 가리킵니다. 에이전트는 실행의 종류(계산 · 형식 검증 · 빌드)를 적고, 주장을 시험한 계산이면 수치 · 기호 결과와 근거의 세기를 함께 적습니다. 서버가 실행 번호(R1 …) · 시각 · 대화 · 그 대화의 모델(앱이 알 때) · 커밋 · 커밋 안 한 코드로 돌렸는지 · 환경 · 만든 파일의 해시를 채웁니다. 같은 요청을 두 번 보내도 한 줄만 남습니다. 닫은 작업에도 덧붙일 수 있습니다. 다른 실행을 다시 돌린 검산에서 일치 · 불일치는 쓴 기준이 있어야 하고, 기준 없이 돌린 검산은 「기준 없음」과 본 차이로 적습니다.
   - 독립 검산: 사용자가 주장의 계산 근거 줄, 실행 표, 부록 머리의 메뉴에서 엽니다. 새 대화는 주장 · 명령 · 커밋 · 입력 · 견줄 값을 받고, 원래 대화 · 작성자 · 판정 · 앞선 검산 · 3절은 받지 않습니다. 앱이 그 커밋의 코드를 임시 폴더에 꺼내므로 프로젝트 파일은 그대로입니다. 비교 기준은 사용자가 창에서 정하고, 비우면 차이만 보고합니다. 검산 대화는 그 검산의 결과만 적을 수 있고, 보고를 마치면 저절로 보관됩니다.
@@ -105,23 +105,23 @@ figure: TaskFlowFigure
   - 담당 대화 넘기기: 맡은 대화가 없거나 보관 · 삭제되었으면 작업 문서에 「새 대화에 맡기기」가 보이고, 보관한 대화면 「대화 복원」도 보입니다. 둘 다 전달하지 못한 의견을 함께 보냅니다. 맡지 않은 대화의 보고(`report_task`)는 서버가 거절하고, 실행 기록(`record_run`)은 받습니다.
   - 주장으로 남기기: 에이전트의 답에서 글을 고르면 뜨는 메뉴에 있습니다. 고른 문장이 그 대화의 작업에 판정할 주장으로 들어가고, 작업이 없으면 대화 제목으로 만듭니다. 노트에는 쓰지 않습니다.
 - 서버는 작업 파일을 저장하기 직전에 형식과 해시를 다시 검사합니다. 검사한 뒤 저장하기 전에 파일이 바뀌면 쓰지 않습니다. 앱이 뜻을 모르는 머리말 칸은 쓰기 뒤에도 그대로 남고, 그대로 둘 수 없으면 쓰지 않습니다.
-- 지시를 흐름의 주장으로 올리기와 지시 나누기는 아직 없고, 다음 업데이트에서 합니다.
+- 작업을 흐름의 주장으로 올리기와 작업 나누기는 아직 없고, 다음 업데이트에서 합니다.
 ### 목적
 - 끝이 분명한 일을 에이전트에게 맡기면, 언제 끝났는지와 결과가 맞는지를 사용자가 판단해야 합니다.
 ### 의도
 - 맡길 때 끝낼 조건을 적고, 에이전트가 채운 보고서 하나로 판단합니다. 승인은 사용자만 합니다.
 ### 종결 조건
-- 사용자는 끝낼 조건이 있는 지시를 실제 연구에 쓴다.
+- 사용자는 작업을 실제 연구에 쓴다.
 - 사용자는 보고서 맨 위의 세 줄과 결론만 읽고 승인하거나 의견을 보낸다.
 - 사용자는 대화를 열지 않고 「지금」 줄로 일이 어디까지 왔는지 안다.
 ### 범위 밖
-- 질문에 답을 찾아 가는 일은 지시가 아니라 흐름에서 합니다. 지시는 흐름을 만들거나 바꾸지 않습니다.
+- 질문에 답을 찾아 가는 일은 작업이 아니라 흐름에서 합니다. 작업은 흐름을 만들거나 바꾸지 않습니다.
 ### 중단 조건
 - 사용자가 끝이 분명한 일도 에이전트 대화에서 바로 맡기는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 지시 하나는 파일 하나이고, 그 파일이 보고서입니다. 예전 맡긴 일 파일도 그 자리에서 그대로 읽습니다.
+- 작업 하나는 파일 하나이고, 그 파일이 보고서입니다. 예전 작업 파일도 그 자리에서 그대로 읽습니다.
 - 승인은 사용자만 합니다.
-- 지시는 흐름을 만들거나 바꾸지 않습니다.
+- 작업은 흐름을 만들거나 바꾸지 않습니다.
 - 「지금」 줄은 결과를 보고하면 지워집니다.
 - 앱은 모르는 형식이거나 머리말에 오류가 있는 작업 파일에 쓰지 않습니다.
 ### 결정
@@ -149,13 +149,13 @@ figure: TaskFlowFigure
   - 출처: #1463, 명세 110
 
 <!-- en -->
-- The separate kind "delegated task" was merged into the record kind "instruction". An instruction with an end condition and a report is what used to be a delegated task. No data was moved or converted.
-- Old task files are read where they are (`workbench/tasks/*.md`), and a new instruction with an end condition uses the same file format. The agent tools (`pnpm agent:*`, MCP `list_tasks` · `read_task` · `report_task` and so on) work as before.
+- A task is a file in `workbench/tasks/` with an end condition and a report. "Instruction" means only the record kind and what is sent to a conversation. Only the name changed; no data was moved or converted.
+- Old task files are read where they are (`workbench/tasks/*.md`), and a new task uses the same file format. The agent tools (`pnpm agent:*`, MCP `list_tasks` · `read_task` · `report_task` and so on) work as before.
 - In a repository that creates old-format tasks, "+ Add task" in the list of tasks opens the "Delegate" dialog, where the user writes the title, topic, agent (Claude Code · Codex), task description, end condition (the agent proposes first / the user writes it), reference materials and what not to do.
-- Each instruction with an end condition is one file, `workbench/tasks/<date>-<name>.md`, and that file is the report. The name is the English words of the title. A Korean title with no English words gets `task-<short hash>`, so names do not collide. An agent's `add_task` also takes an English name, `slug`.
+- Each task is one file, `workbench/tasks/<date>-<name>.md`, and that file is the report. The name is the English words of the title. A Korean title with no English words gets `task-<short hash>`, so names do not collide. An agent's `add_task` also takes an English name, `slug`.
 - The work of an old-format task runs outside the app (Claude Code or Codex on the Mac). Hand it over with "Copy prompt for agent".
-- The status of an instruction is In progress, Awaiting end-condition approval, Awaiting verdict, Blocked, Solved or Dropped.
-- The report of an instruction to decide has "Send comment" and "Approve", and inside ⋯ "Edit and approve" (for proposed criteria), "Leave as blocked" and "Drop". Send comment takes one line on what to change, and the task file records it as a send-back, as before. Nothing is decided in the list.
+- The status of a task is In progress, Awaiting end-condition approval, Awaiting verdict, Blocked, Solved or Dropped.
+- The report of a task to decide has "Send comment" and "Approve", and inside ⋯ "Edit and approve" (for proposed criteria), "Leave as blocked" and "Drop". Send comment takes one line on what to change, and the task file records it as a send-back, as before. Nothing is decided in the list.
 - List of tasks: the sub-line "Tasks" under "Records" in the left sidebar shows every task file, as cards (the default) or as a table. A card previews the start of the document. Click an item to open its report. The status shows as one dot in front of its text, and the text is not cut.
 - The order of the list is the user's turn (needs recheck → awaiting verdict → comment not delivered → awaiting criteria check) → the agent's turn → paused → the folded "Finished · Closed n" → files the app cannot read. Within one status the most recently edited comes first. Changing the sort keeps "Finished · Closed" and the unreadable files in their places.
 - A claim made by handing over a block (Machine verification) is "Awaiting first report" until the first report, and does not count as the user's turn.
@@ -165,11 +165,11 @@ figure: TaskFlowFigure
 - The decision history says "Comment sent · text". The phone's Your turn and project screens still use the old decision card.
 - The "Now" line is one line the agent overwrites at milestones (a hypothesis confirmed or refuted, a blocker, a move to the next step), so the user knows how far it got without opening the conversation. The line is removed when the result is reported.
 - Click a card or a row in the list of tasks to open its report in a tab. The top of the report body keeps only the three rows the user decides with: the task description the user wrote when delegating, the end condition and the verification. A report has conclusion, review requests, open problems, next instructions and grounds.
-- The Info panel of a report has "Basic info" (kind Instruction, file, last changed: the date and author of the last commit to the task file, and "Changes not yet committed" when there are any) and "Report" (project, topic, delegated on, result, follows from). Empty rows are hidden.
-- Select text in the report body (conclusion, grounds) and the same selection menu as in notes (highlight · comment) appears. The record stays on that instruction (Records › Other).
+- The Info panel of a report has "Basic info" (kind Task, file, last changed: the date and author of the last commit to the task file, and "Changes not yet committed" when there are any) and "Report" (project, topic, delegated on, result, follows from). Empty rows are hidden.
+- Select text in the report body (conclusion, grounds) and the same selection menu as in notes (highlight · comment) appears. The record stays on that task (Records › Other).
 - Approve the next instructions and they become a new task as they are.
-- An instruction with an end condition is for work that ends in one go (tidying, moving, fixing: work with a clear end). Work that looks for the answer to a question goes in a format 2 task, as claims and their evidence. The older "Flow" is read-only (12/23).
-- Read-only tasks: when a task file has a format this app does not know (a `format` field that is not `1` or `2`) or errors in its front matter (broken YAML, an unknown status value and so on), the instruction stays in the list with a "Read-only" tag. The card and the report show only a caution note and the error positions (file, line, reason), with no decide, answer or next-instruction buttons. The app does not interpret the file's content, and the server refuses every write to it (decision, answer, next instruction, report, the "Now" line). The app does not repair the file.
+- A task is for work that ends in one go (tidying, moving, fixing: work with a clear end). Work that looks for the answer to a question goes in a format 2 task, as claims and their evidence. The older "Flow" is read-only (12/23).
+- Read-only tasks: when a task file has a format this app does not know (a `format` field that is not `1` or `2`) or errors in its front matter (broken YAML, an unknown status value and so on), the task stays in the list with a "Read-only" tag. The card and the report show only a caution note and the error positions (file, line, reason), with no decide, answer or next-instruction buttons. The app does not interpret the file's content, and the server refuses every write to it (decision, answer, next instruction, report, the "Now" line). The app does not repair the file.
 - Format 2 tasks (`format: 2`): the server reads and writes format 2 task files. It reads the five sections (1 goal, end condition and plan; 2 conclusion; 3 process; 4 open issues and next work; 5 user comments) and the claims (`claims`) and next work (`next`) in the front matter, and it computes the status each time it reads instead of storing it in the file (closed, recheck needed, awaiting judgment, comment not delivered, awaiting end-condition confirmation, the agent's turn, paused claims, finished). Creating new instructions in format 2 is turned on per repository: only when `workbench/research.yaml` has `task-format: 2`, and the user turns it on after the app on both computers is a version that reads format 2. A repository without it creates instructions in the old format as before.
 - Reports on a format 2 task: the agent sends sections 2–4, claims, next work and outputs with MCP `report_task`. Only the fields it sends change, and a section it sends replaces the whole text of that section. The server assigns the claim numbers (C-01 …). Section 1 can be proposed once, only while there is no plan; the agent cannot write section 5, verdicts or closing. When the agent fixes a claim the user sent back, that verdict moves to the history and the claim waits for judgment again. When the agent tries to change a claim that has a comment it has not read yet, the server saves nothing and hands it the comment. The report is accepted once the agent sends it again after reading, so an undelivered comment is never lost. A claim with any other verdict keeps its verdict when it is changed. A report sent right after the user changed section 1, section 5 or a verdict is not refused; the agent is told what changed meanwhile. A report on a task the user closed is refused. A research conversation inside the app has one task per conversation, and its first report creates that task. Literature evidence carries how far it was checked (full text or abstract only).
 - Run records: each time the agent runs a calculation, a formal check or a build, it appends one line to the file beside the task, `workbench/tasks/<id>.runs.jsonl`, with MCP `record_run`. Existing lines are never changed or removed; a corrected run points to the wrong one. The agent says what kind of run it is (calculation, formal check or build) and, for a calculation that tests a claim, the numerical or symbolic result with how strong it is. The server fills the run number (R1 …), the time, the conversation, that conversation's model (when the app knows it), the commit, whether the code had uncommitted changes, the environment and the hashes of the files it made. Sending the same request twice leaves one line. A closed task still accepts run records. When a run re-runs another, match and mismatch need the criterion used; a re-run with no criterion is recorded as “no criterion” with the difference seen.
@@ -190,23 +190,23 @@ figure: TaskFlowFigure
   - Changing the conversation that holds a task: when it has none, or the conversation is archived or deleted, the task document shows "Hand to a new conversation", and for an archived conversation also "Restore conversation". Both send the comments that were not delivered. The server refuses a report (`report_task`) from a conversation that does not hold the task and accepts its run records (`record_run`).
   - Keep as a claim: it is in the menu that appears when you select text in an agent's answer. The sentence goes into that conversation's task as a claim to judge, and if there is no task, one is made with the conversation's title. Notes are not changed.
 - The server checks the format and the hash again right before it saves a task file. If the file changed after the check and before the save, it does not write. Front matter fields the app does not understand stay as they are after a write; if they cannot be kept, the app does not write.
-- Raising an instruction into a flow claim and splitting an instruction are not here yet. They come in a later update.
+- Raising a task into a flow claim and splitting a task are not here yet. They come in a later update.
 ### Purpose
 - When the user hands an agent work with a clear end, the user must judge when it is done and whether the result is right.
 ### Intent
 - Write the end condition when the user hands over the work, and judge from the one report the agent fills in. Only the user approves.
 ### Done when
-- The user actually uses instructions with an end condition in the user's research.
+- The user actually uses tasks in the user's research.
 - The user reads only the three rows at the top of the report and the conclusion, and the user approves or sends a comment.
 - The user knows how far the work got from the "Now" line without opening the conversation.
 ### Out of scope
-- Work that looks for the answer to a question goes in a flow, not in an instruction. Instructions do not create or change flows.
+- Work that looks for the answer to a question goes in a flow, not in a task. Tasks do not create or change flows.
 ### Stop when
 - The user decides it is better to hand over work with a clear end directly in an agent conversation.
 ### Keep
-- One instruction is one file, and that file is the report. Old task files are still read where they are.
+- One task is one file, and that file is the report. Old task files are still read where they are.
 - Only the user approves.
-- Instructions do not create or change flows.
+- Tasks do not create or change flows.
 - The "Now" line is removed when the result is reported.
 - The app does not write a task file with an unknown format or front matter errors.
 ### Decisions

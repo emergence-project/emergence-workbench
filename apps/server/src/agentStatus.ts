@@ -18,7 +18,7 @@ import { installedPlugins } from './plugins/index.js'
 import { commonRules, type RuleFile } from './agentRules.js'
 import { DECISIONS_DIR, folderMap, listDecisions, listRules, RULES_DIR, usesStandardLayout } from './projectFolders.js'
 import type { ProjectSources, Workbench } from './workbench.js'
-import type { Registry } from './registry.js'
+import type { ProjectProfile, Registry } from './registry.js'
 import type { TaskTable, ReviewDoc } from '@rw/core/contract/research'
 export type { TaskTable, ReviewDoc }
 
@@ -117,8 +117,17 @@ function commonRulesBody(text: string): { status: string; body: string } {
   return { status, body: body.replace(/^(#{2,5}) /gm, '#$1 ').trim() }
 }
 
-/** common: 연구 공통 규칙 (agentRules.ts commonRules). 있으면 정본 위치 바로 뒤에 붙인다 (R1) */
-export async function generateStatus(wb: Workbench, now = new Date(), edits?: EditList, common?: RuleFile | null): Promise<string> {
+const KIND_KO: Record<ProjectProfile['kind'], string> = { research: '연구', work: '업무' }
+const STATE_KO: Record<ProjectProfile['state'], string> = { active: '진행', paused: '멈춤', done: '완료' }
+/** 설명 아래의 기본 소개 한 줄 (12/23 피드백 09:12): 프로젝트 수정 창의 성격 · 분야 · 진행 상태 · 시작일 */
+const introLine = (p: ProjectProfile, started: string) =>
+  `**기본 소개.** 성격 ${KIND_KO[p.kind]} · 분야 ${p.fields.join(', ') || '없음'} · 진행 상태 ${STATE_KO[p.state]} · 시작일 ${started || '없음'}`
+
+/**
+ * common: 연구 공통 규칙 (agentRules.ts commonRules). 있으면 정본 위치 바로 뒤에 붙인다 (R1).
+ * profile: 이 컴퓨터의 설정에 있는 성격 · 분야 · 진행 상태. 앱이 바로 답할 때만 넣고 STATUS.md 파일에는 쓰지 않는다
+ */
+export async function generateStatus(wb: Workbench, now = new Date(), edits?: EditList, common?: RuleFile | null, profile?: ProjectProfile): Promise<string> {
   const info = wb.readResearch()
   const repo = wb.repo
   const src = info.sources
@@ -149,6 +158,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
     `> MCP가 없거나 도구가 다루지 않는 파일을 직접 고칠 때는 형식 문서 \`${appPath('docs/repo-format.md')}\`를 따르고, 고친 뒤 \`pnpm --dir ${appPath()} agent:check ${homeShort(repo)}\`로 검사한다.`,
     '> 사용자가 확인한 것(✓ 해결 노트, `checked` 개념노트)은 고치기 전에 대화에서 허락을 받는다. 원고(`research.yaml` `sources.manuscript`의 `.tex`)는 사용자가 요청할 때만 고치고, `locked: true` 개념노트는 고치지 않는다.', '')
   if (info.question) p(`**목표.** ${info.question}`, '')
+  if (profile) p(introLine(profile, info.started), '')
 
   p('## 정본 위치', '')
   for (const c of src.canon) p(`- \`${c.path}\`${c.note ? ` — ${c.note}` : ''}`)
@@ -394,10 +404,13 @@ export async function writeStatus(wb: Workbench, now = new Date(), edits?: EditL
 
 type StatusRegistry = Pick<Registry, 'get' | 'configDir' | 'libraryPath'>
 
-/** 앱의 STATUS: 고침 기록과 공통 규칙을 늘 같이 넣는다 (미리보기 · 쓰기 · 파일 감시 · 받기 뒤가 같은 내용이 되게) */
-export function statusFor(registry: StatusRegistry, rid: string, now = new Date()): Promise<string> {
+/**
+ * 앱의 STATUS: 고침 기록과 공통 규칙을 늘 같이 넣는다 (미리보기 · 쓰기 · 파일 감시 · 받기 뒤가 같은 내용이 되게).
+ * 기본 소개 줄만 다르다: 성격 · 분야 · 진행 상태는 컴퓨터마다의 설정이라, 저장소에 남는 파일(writeStatusFor)에 쓰면 두 컴퓨터가 파일을 번갈아 바꾼다
+ */
+export function statusFor(registry: StatusRegistry & Pick<Registry, 'sharedProfile'>, rid: string, now = new Date()): Promise<string> {
   const wb = registry.get(rid)
-  return generateStatus(wb, now, readStatusEdits(wb, registry.configDir, rid, registry.libraryPath), commonRules(registry.configDir))
+  return generateStatus(wb, now, readStatusEdits(wb, registry.configDir, rid, registry.libraryPath), commonRules(registry.configDir), registry.sharedProfile(rid)?.profile)
 }
 
 /** STATUS.md 쓰기. agent-status를 켜지 않은 프로젝트는 쓰지 않고 null */

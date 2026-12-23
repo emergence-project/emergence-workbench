@@ -45,7 +45,7 @@ export function AgentMcpTable({ onSaved }: { onSaved(message: string): void }) {
         <thead><tr><th>{t('MCP 서버', 'MCP server')}</th><th>{t('어디서 도나', 'Runs')}</th><th>{t('쓰는 대화', 'Used by')}</th><th className="ag-manage">{t('관리', 'Manage')}</th></tr></thead>
         <tbody>
           <tr data-ui="MCP 서버 줄" data-ui-item={t('앱 도구', 'App tools')}>
-            <td><span className="set-name">{t('앱 도구 (이 앱)', 'App tools (this app)')}</span><span className="ag-cell-sub">{t('노트 · 기록 · 흐름 · 맡긴 일', 'Notes, records, flows, tasks')}</span></td>
+            <td><span className="set-name">{t('앱 도구 (이 앱)', 'App tools (this app)')}</span><span className="ag-cell-sub">{t('노트 · 기록 · 흐름 · 작업', 'Notes, records, flows, tasks')}</span></td>
             <td data-label={t('어디서 도나', 'Runs')}>{t('대화가 도는 컴퓨터', 'The computer the conversation runs on')}</td>
             <td data-label={t('쓰는 대화', 'Used by')}>{t('모든 대화', 'All conversations')}</td>
             <td className="ag-manage"><span className="muted">{t('고정', 'Fixed')}</span></td>
