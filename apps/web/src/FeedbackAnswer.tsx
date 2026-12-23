@@ -5,7 +5,7 @@ import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
 import { centralUnconfirmed, confirmedInChat, isCentralAsk } from '@rw/core'
 import { t } from './i18n'
 import { useFeedbackAuto } from './FeedbackAgentLine'
-import { REPLY,REPLY_MEANING } from './feedbackTags'
+import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
 import { draftMap } from './unsent'
 import { MarkChips, type MarkKit } from './MarkChips'
@@ -125,7 +125,7 @@ export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: 
       .then(() => { setText(''); setPicked(null); setError(null); marks?.clear() }, (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
   // 관리자 차례(처리 전 · 코멘트에 답하기 전 · 다시 처리하기 전)에는 입력란을 두지 않는다 (10/10 13:02)
-  const hint = talks ? t('이어서 말하기', 'Keep talking') : NEEDS_TEXT.includes(choice) ?`${REPLY_MEANING[choice]}: ${t('적어 주세요', 'write it here')}` : `${REPLY_MEANING[choice]} · ${t('덧붙일 말 (선택)', 'anything to add (optional)')}`
+  const hint = talks ? t('이어서 말하기', 'Keep talking') : NEEDS_TEXT.includes(choice) ? `${REPLY_MEANING[choice]}: ${t('적어 주세요', 'write it here')}` : `${REPLY_MEANING[choice]} · ${t('덧붙일 말 (선택)', 'anything to add (optional)')}`
   const pick = choices.length > 1 && pill && (
     <MoreMenu pop up align="start" ui="의견 종류" tip={t('의견 종류', 'Kind of reply')} chip={{ label: PILL_NAME[choice], className: 'small' }}
       items={choices.map((c) => ({ label: PILL_NAME[c], desc: PILL_DESC[c], checked: c === choice, radio: { group: t('의견 종류', 'Kind of reply') }, onClick: () => setPicked(c) }))} />

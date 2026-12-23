@@ -50,7 +50,9 @@
 .gallery-rail svg { width: 16px; height: 16px; }
 .gallery-rail-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); }
 @media (max-width: 720px) {
-  /* 대화가 그림 아래로 가도 위 줄은 한 줄: 그림 쪽 왼쪽, 접기 · 닫기 오른쪽 */
+  /* 대화가 그림 아래로 가도 위 줄은 그림 쪽 왼쪽, 접기 · 닫기 오른쪽. 그림 쪽의 단추가 많으면 줄을 바꾼다 (접기에 가리지 않게) */
+  .gallery-box.with-foot > .gallery-head:not(.gallery-head-side) { flex-wrap: wrap; }
+  .gallery-head-side { align-items: flex-start; }
   .gallery-box.with-foot, .gallery-box.with-foot.folded { grid-template-columns: minmax(0, 1fr) auto; }
   .gallery-box.with-foot { grid-template-rows: auto auto minmax(0, 1fr); }
   .gallery-box.with-foot > :is(.gallery-view, .gallery-foot, .gallery-rail) { grid-column: 1 / -1; }
@@ -59,6 +61,8 @@
   .gallery-head-side > .gallery-label { display: none; }
   .gallery-rail { flex-direction: row; justify-content: center; border-left: 0; border-top: 1px solid var(--line); }
   .gallery-box.with-foot .gallery-view { --gallery-in: calc(var(--gallery-h) - 72px - 52px - 140px); }
+  /* 대화가 그림 아래에 있으면 그림을 줄여 입력란과 보내기가 창 안에 남게 한다 */
+  .gallery-box.with-foot:not(.folded):has(.pc-chat) .gallery-view { --gallery-in: 34vh; }
 }
 /* PDF 그림은 첫 쪽을 창에 맞춰 그린다 (노트의 그림, 10/15) */
 .gallery-body .gallery-pdf.fg-pv { width: 100%; height: var(--gallery-in); max-height: none; margin: 0; padding: var(--sp-3); }

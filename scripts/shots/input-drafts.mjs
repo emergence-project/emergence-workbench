@@ -594,6 +594,17 @@ try {
     await page.screenshot({ path: `${out}/feedback-auto-folded.png` })
     await box.locator('[data-ui="접은 대화"]').click()
     await box.locator('[data-ui="그림 대화"] textarea').waitFor()
+    // 좁은 창: 대화가 그림 아래로 가도 위 줄의 단추가 창 안에 남는다
+    await page.setViewportSize({ width: 390, height: 844 })
+    await eventually(async () => {
+      const b = await box.locator('[data-ui="이대로 진행"]').boundingBox(), s = await box.locator('.gallery-head-side').boundingBox()
+      return b.x >= 0 && b.x + b.width <= s.x && s.x + s.width <= 390
+    }, 'Go ahead was covered or cut off in a narrow window')
+    await eventually(async () => {
+      const c = await box.locator('[data-ui="에이전트 입력란"]').boundingBox(), w = await box.boundingBox()
+      return c.y + c.height <= w.y + w.height + 1
+    }, 'The message box was cut off in a narrow window')
+    await page.screenshot({ path: `${out}/feedback-auto-narrow.png` })
   })
   // 피드백 카드 (12/1 「올리기 전에 그 대화에서 카드로 묻기」): 「수정하기」로 고치던 글은 다른 화면에 다녀와도 남고, 남아 있는 동안 저절로 하는 새로 고침을 미루며,
   // 「올리기」는 고친 유형 · 위치 · 본문 그대로 보낸다. 카드를 여는 것만으로는 피드백에 아무것도 생기지 않는다

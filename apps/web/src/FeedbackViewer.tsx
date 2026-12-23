@@ -93,7 +93,7 @@ function Viewer({ e, shown, start, live, judge, onClose }: { e: FeedbackItem; sh
       </ChatViewContext.Provider>
     )
   }
-  return<PictureTalk pictures={shown} start={start} onClose={onClose} side={side} to={takes ? to : undefined} tools={tools} fold={{ count: threadCount(e) }} />
+  return <PictureTalk pictures={shown} start={start} onClose={onClose} side={side} to={takes ? to : undefined} tools={tools} fold={{ count: threadCount(e) }} />
 }
 
 /** 한 처리의 전후 그림 [전, 후] 작은 그림 */
