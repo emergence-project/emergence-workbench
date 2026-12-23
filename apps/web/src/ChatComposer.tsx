@@ -23,6 +23,8 @@ import { ModelPick } from './ModelPick'
 import { agentOf, isClaude } from './agentKind'
 import { draftMap } from './unsent'
 import { imageType, useFileDrop } from './chatDrop'
+import { linksIn, pastedText } from './chatPaste'
+import { ROUTE_NAME } from './AppLinkText'
 import { CaretMenu, menuAt, useCaretMenu, type MenuPick } from './parts/CaretMenu'
 import { PopButton } from './parts/PopButton'
 import { Tag } from './parts/Tag'
@@ -297,7 +299,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   }
   const onPaste = (e: ClipboardEvent) => {
     const files = [...e.clipboardData.files]
-    if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); void addImages(files) }
+    if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); void addImages(files); return }
+    // 복사한 앱 안 링크는 이름만이 아니라 [이름](#/…)로 (12/23, chatPaste.ts). insertText라 ⌘Z로 되돌린다
+    const plain = e.clipboardData.getData('text/plain')
+    const value = pastedText(plain, linksIn(e.clipboardData.getData('text/html')), (r) => ROUTE_NAME[r.page])
+    if (value !== plain && document.execCommand('insertText', false, value)) e.preventDefault()
   }
   // 끌어 놓기 (12/2): 입력란이 든 대화 칸 어디에 놓아도 붙이기 · 붙여넣기와 같은 길(addImages)로 (chatDrop.ts)
   const dropping = useFileDrop(root, (files) => {
