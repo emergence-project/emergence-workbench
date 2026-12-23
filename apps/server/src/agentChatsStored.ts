@@ -2,6 +2,7 @@
 import { type AskMeta } from './agentAskRestore.js'
 import crypto from 'node:crypto'
 import type { AskAnswer, CentralOpenBody, Chat, ChatMode, ChatRow, ImageIn } from '@rw/core/contract/agentChats'
+import type { ChatChecks } from '@rw/core/contract/agentCi'
 import type { AppWork, Snap } from './appWorktree.js'
 import type { AgentSettings } from '@rw/core'
 import type { AccountBook } from './claudeAccounts.js'
@@ -57,7 +58,9 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   retired?: string
   /** 중앙 대화: 아직 보내지 않은 깨우기 (하위 대화 id → 까닭들, agentCentral.ts). 앱이 다시 켜져도 중재 요청 · 차례 끝 알림이 사라지지 않게 파일에 둔다 (12/5) */
   wakes?: Record<string, Wake[]>
-  ci?: 'pending' | 'failed' | 'passed' // 중앙의 앱 하위 대화: PR 검사 (올리면 pending, tickCentral이 1분마다 고친다)
+  ci?: ChatChecks['state'] // PR 검사 (올리면 pending. 중앙의 하위 대화는 tickCentral, 그 밖은 tickCi가 1분마다 고친다. agentCi.ts)
+  /** 마지막으로 올린 시각 · 떨어진 검사 (화면에는 checksOf로) */
+  ciSince?: string; ciFailed?: ChatChecks['failed']
   /** 앱 고치기 · 피드백 대화: 끝나서 저절로 보관했는지 (한 번만. 사용자가 꺼내면 다시 넣지 않는다) */
   closed?: boolean
   /** 피드백 대화: 같은 항목을 이 대화에 다시 맡긴 시각 (코멘트마다 새 대화를 열지 않고 이어 쓴다. 이 시각 뒤의 글만 다시 맡긴다) */

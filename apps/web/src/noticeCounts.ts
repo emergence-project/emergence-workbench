@@ -1,11 +1,12 @@
 // 알림 종에 넣는, 수로만 아는 알림 (11/23 "그림 라이브러리랑 네트워크는?"): 화면마다 이미 세는 수를 그대로 가져온다.
-// 답할 것: 지식 · 그림 라이브러리의 점검, GitHub와 다른 저장소, 결정을 기다리는 규칙 · 실험. 소식: 새로 추천된 사람, 답이 온 논문 질문.
+// 답할 것: 지식 · 그림 라이브러리의 점검, GitHub와 다른 저장소, 결정을 기다리는 규칙 · 실험. 소식: 새로 추천된 사람, 답이 온 논문 질문, 다른 컴퓨터에 새로 생긴 프로젝트(elsewhereNews.ts).
 // 소개의 확인 전인 절은 연구의 차례가 아니라 여기서 세지 않는다 (12/22): 소개 버튼의 옅은 수(AboutPage.tsx AboutRailCount)에만 있다
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, conceptsApi, figuresApi, papersApi } from './api'
 import { askPart, ruleShown, useRuleAsks } from './ResearchTables'
+import { useElsewhereNews } from './elsewhereNews'
 import { plural, t } from './i18n'
 import type { Notice } from './NoticeBell'
 import { markSuggestionsSeen, useNewSuggestions } from './network/Suggestions'
@@ -44,6 +45,7 @@ export function useNoticeCounts(): Omit<Notice, 'key'>[] {
   const knowledge = useKnowledgeCheckCount()
   const broken = useBrokenFigureCount()
   const answered = papers?.check.answered ?? 0
+  const elsewhere = useElsewhereNews()
   return useMemo(() => [
     { kind: 'check', need: true, place: LIBRARY_RID, n: knowledge, text: t(`점검할 개념노트 ${knowledge}개`, `${plural(knowledge, 'concept note')} to check`), open: () => go({ page: 'library' }) },
     { kind: 'check', need: true, place: FIGURES, n: broken, text: t(`그림으로 못 바꾼 tikz ${broken}개`, `${plural(broken, 'tikz source')} failed to render`), open: () => go({ page: 'figures' }) },
@@ -52,5 +54,6 @@ export function useNoticeCounts(): Omit<Notice, 'key'>[] {
     ...asks.map((r) => ({ kind: 'about' as const, need: true, place: APP_RID, text: t(`결정할 ${r.entry.kind === 'experiment' ? '실험' : '규칙'}: ${r.entry.rule}`, `${r.entry.kind === 'experiment' ? 'Experiment' : 'Rule'} to decide: ${ruleShown(r.entry).rule}`), open: () => go({ page: 'about', part: askPart(r) }) })),
     { kind: 'person', need: false, place: NETWORK, n: suggested, text: t(`새로 추천된 사람 ${suggested}명`, `${suggested} newly suggested people`), open: () => go({ page: 'network' }), read: () => markSuggestionsSeen(suggestedNames) },
     { kind: 'answer', need: false, place: PAPERS, n: answered, text: t(`답이 온 논문 질문 ${answered}개`, `${plural(answered, 'paper question')} answered`), open: () => go({ page: 'shelf' }) },
-  ], [knowledge, broken, repos, asks, suggested, suggestedNames, answered])
+    ...(elsewhere ? [elsewhere] : []),
+  ], [knowledge, broken, repos, asks, suggested, suggestedNames, answered, elsewhere])
 }

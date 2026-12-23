@@ -28,5 +28,5 @@ export function ChatOutputs({ chat, at }: { chat: Chat; at: ChatItem }) {
   const span = turnSpan(chat.items, at)
   const mine = handedIn(list, chat.id, span.from, span.to)
   if (!mine.length) return null
-  return <div className="ac-outputs" data-ui="대화 작업물">{mine.map((o) => <OutputCard key={o.id} rid={chat.rid} o={o} on={false} who={false} pic={`${o.folder}${o.name}`} onPick={(el) => open?.(outputPicture(chat.rid, o), el)} />)}</div>
+  return <div className="ac-outputs" data-ui="대화 작업물">{mine.map((o) => <OutputCard key={o.id} rid={chat.rid} o={o} on={false} who={false} pic={`${o.folder}${o.name}`} onPress={(el) => open?.(outputPicture(chat.rid, o), el)} />)}</div>
 }

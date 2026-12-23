@@ -36,10 +36,10 @@ export function relayed(v: unknown): WorkbenchEvent | null {
 /** 넘길 때 함께 보내는 머리 */
 const PASS_HEADERS = ['content-type', 'x-rw-lang', 'accept']
 /**
- * 사용자가 화면에서 눌러야만 하는 길 (피드백 카드 12/1 · 확정 카드 12/23에 답하기, routes/agentCentral.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
+ * 사용자가 화면에서 눌러야만 하는 길 (피드백 카드 12/1 · 확정 카드 · 프로젝트 정보 카드 12/23에 답하기,routes/agentCentral.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
  * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다
  */
-const SCREEN_ONLY = /^\/api\/agent-chats\/[^/]+\/(?:feedback|confirm)-card$/
+const SCREEN_ONLY = /^\/api\/agent-chats\/[^/]+\/(?:feedback|confirm|info)-card$/
 
 export const isChatPath = (url: string): boolean => {
   const p = url.split('?')[0] ?? ''

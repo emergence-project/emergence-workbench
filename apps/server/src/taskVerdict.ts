@@ -27,33 +27,34 @@ function mine(wb: Workbench, id: string): Task2 {
 }
 
 /** 머리말을 고치고, text가 있으면 그 절의 글을 바꾼다. 다른 절의 바이트는 그대로다 */
-function edit(wb: Workbench, t: Task2, change: (doc: YAML.Document) => void, section?: { n: 1 | 5; text: string }): Task {
-  return saveTask(wb, t, (content) => {
-    const m = frontMatter(content)
-    if (!m) throw new WorkbenchError(409, tl('머리말이 없는 파일입니다.', 'The file has no front matter.'))
-    const { yaml, eol } = m
-    let body = m.body
-    if (section) {
-      const scan = scanSections(body)
-      const s = scan.ok ? scan.spans[section.n - 1] : undefined
-      if (!scan.ok || !s) throw new WorkbenchError(409, tl(`본문의 절이 맞지 않아 쓰지 않았습니다: ${scan.ok ? '' : scan.error}`, `Not written: the body sections do not fit: ${scan.ok ? '' : scan.error}`))
-      const text = section.text.replace(/\r\n/g, '\n').replace(/^(?:[ \t]*\n)+|\s+$/g, '').split('\n').join(eol)
-      const before = readSections(body).sections
-      body = `${body.slice(0, s.textStart)}${text ? `${eol}${text}${eol}` : ''}${section.n === 5 ? '' : eol}${body.slice(s.end)}`
-      const after = readSections(body)
-      const others = (x: typeof before) => JSON.stringify(x && { ...x, [section.n === 1 ? 'plan' : 'opinion']: '' })
-      if (!after.sections || others(after.sections) !== others(before)) {
-        throw new WorkbenchError(400, tl(`적은 글이 문서의 절을 깹니다. 줄 맨 앞에 \`## 1.\` … \`## 5.\` 꼴을 쓰지 말고(소제목은 ###), 코드 울타리를 닫아 주세요. ${after.error ?? ''}`, `The text breaks the sections of the document. Do not start a line with \`## 1.\` … \`## 5.\` (use ### for subheadings), and close code fences. ${after.error ?? ''}`))
-      }
+const edit = (wb: Workbench, t: Task2, change: (doc: YAML.Document) => void, section?: { n: 1 | 5; text: string }): Task => saveTask(wb, t, (content) => editedText(content, change, section))
+
+/** edit가 쓸 글. 「새 대화에 맡기기」는 대화를 열기 전에 이것으로 먼저 검사한다 (taskStart.ts) */
+export function editedText(content: string, change: (doc: YAML.Document) => void, section?: { n: 1 | 5; text: string }): string {
+  const m = frontMatter(content)
+  if (!m) throw new WorkbenchError(409, tl('머리말이 없는 파일입니다.', 'The file has no front matter.'))
+  const { yaml, eol } = m
+  let body = m.body
+  if (section) {
+    const scan = scanSections(body)
+    const s = scan.ok ? scan.spans[section.n - 1] : undefined
+    if (!scan.ok || !s) throw new WorkbenchError(409, tl(`본문의 절이 맞지 않아 쓰지 않았습니다: ${scan.ok ? '' : scan.error}`, `Not written: the body sections do not fit: ${scan.ok ? '' : scan.error}`))
+    const text = section.text.replace(/\r\n/g, '\n').replace(/^(?:[ \t]*\n)+|\s+$/g, '').split('\n').join(eol)
+    const before = readSections(body).sections
+    body = `${body.slice(0, s.textStart)}${text ? `${eol}${text}${eol}` : ''}${section.n === 5 ? '' : eol}${body.slice(s.end)}`
+    const after = readSections(body)
+    const others = (x: typeof before) => JSON.stringify(x && { ...x, [section.n === 1 ? 'plan' : 'opinion']: '' })
+    if (!after.sections || others(after.sections) !== others(before)) {
+      throw new WorkbenchError(400, tl(`적은 글이 문서의 절을 깹니다. 줄 맨 앞에 \`## 1.\` … \`## 5.\` 꼴을 쓰지 말고(소제목은 ###), 코드 울타리를 닫아 주세요. ${after.error ?? ''}`, `The text breaks the sections of the document. Do not start a line with \`## 1.\` … \`## 5.\` (use ### for subheadings), and close code fences. ${after.error ?? ''}`))
     }
-    const doc = YAML.parseDocument(yaml)
-    change(doc)
-    return `---${eol}${doc.toString({ lineWidth: 0 }).replace(/\n$/, '').split('\n').join(eol)}${eol}---${eol}${body}`
-  })
+  }
+  const doc = YAML.parseDocument(yaml)
+  change(doc)
+  return `---${eol}${doc.toString({ lineWidth: 0 }).replace(/\n$/, '').split('\n').join(eol)}${eol}---${eol}${body}`
 }
 
 /** 읽은 뒤 바뀌었는지: reportHash의 네 마디(에이전트 · 1절 · 5절 · 판정) 가운데 이 저장이 기대는 것만 본다. 에이전트의 보고가 사용자의 1 · 5절 저장을 막지 않는다 */
-function sameZones(t: Task2, baseHash: string, zones: readonly number[]): void {
+export function sameZones(t: Task2, baseHash: string, zones: readonly number[]): void {
   const now = t.v2.reportHash.split('.'); const base = baseHash.split('.')
   if (zones.some((z) => base[z] !== now[z])) throw new ConflictError(tl('읽은 뒤 이 부분이 바뀌었습니다. 다시 읽고 저장해 주세요.', 'This part changed after you read it. Read it again, then save.'), t.v2.reportHash)
 }

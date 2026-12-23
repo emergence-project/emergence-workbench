@@ -1,0 +1,31 @@
+/** 대화가 올린 PR의 CI 값: 받은 결과를 대화에 적고(setCi), 화면에 줄 모양으로 바꾼다(checksOf). 「이 대화」 기본정보의 CI 줄 (12/23 피드백) */
+import type { ChatChecks } from '@rw/core/contract/agentCi'
+import type { Stored } from './agentChatsStored.js'
+import type { AppChecks } from './appWorktree.js'
+
+const PASSED = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL'])
+/** 올린 뒤 이만큼 지나도 열린 PR이 없으면 닫힌 PR로 본다 (막 올린 PR은 목록에 늦게 나올 수 있다) */
+export const NO_PR_MS = 5 * 60_000
+
+/** 새로 올림: 도는 중부터 다시 센다 */
+export function startCi(c: Stored, at: string): void {
+  c.ci = 'pending'; c.ciSince = at
+  delete c.ciFailed
+}
+
+/** 받은 결과를 적는다. 화면에 보이는 것이 바뀌었으면 true */
+export function setCi(c: Stored, r: AppChecks): boolean {
+  const ci = !r.done ? 'pending' : r.ok ? 'passed' : 'failed'
+  const failed = ci === 'failed' ? r.checks.filter((x) => !PASSED.has(x.state)).map((x) => ({ name: x.name, ...(x.link && { link: x.link }) })) : undefined
+  if (ci === c.ci && JSON.stringify(failed) === JSON.stringify(c.ciFailed)) return false
+  c.ci = ci
+  if (failed) c.ciFailed = failed
+  else delete c.ciFailed
+  return true
+}
+
+/** 화면에 줄 CI. PR이 없거나 합쳤으면 없다. 보관한 대화는 더 묻지 않으므로 끝난 결과만 */
+export function checksOf(c: Stored): ChatChecks | undefined {
+  if (!c.pr || !c.ci || c.merged || (c.archived && c.ci === 'pending')) return undefined
+  return { state: c.ci, ...(c.ciSince && { since: c.ciSince }), ...(c.ciFailed && { failed: c.ciFailed.map((x) => ({ ...x })) }) }
+}

@@ -13,7 +13,7 @@ import { fileChipClass, FileMark, splitLine } from './fileIcons'
 import { Tag } from './parts/Tag'
 import type { GalleryPicture } from './PictureGallery'
 import { qk } from './queries'
-import { FileLabel, looksLikeRepoPath, movedNote, RepoPathContext, useRepoFile } from './repoPaths'
+import { ChipHold, FileLabel, fileTip, looksLikeRepoPath, movedNote, RepoPathContext, splitOpening, useRepoFile } from './repoPaths'
 
 /** 다른 앱을 고치는 대화는 앱 저장소가 제 것이 아니라 작업 폴더에서만 찾는다 (:own) */
 export const appFilesRid = (chat: { id: string; app?: string }): string => `_app:${chat.id}${chat.app ? ':own' : ''}`
@@ -46,7 +46,7 @@ export function splitAppPaths(text: string): { text: string; path?: string }[] {
 /** 저장소 경로 링크(repoPaths.tsx)와 같은 파일 칩. text가 경로면 파일 이름만 보이고, 전체 경로는 툴팁에 */
 function Chip({ p, path, tip, gone, text }: { p: GalleryPicture; path: string; tip: string; gone?: boolean; text: string }) {
   const open = useOpenFromChat()
-  return <button type="button" className={`memo-path ${fileChipClass(path)}`} title={`${path} · ${tip}`} data-pic={p.path} data-pic-rid={p.rid} data-pic-gone={gone}
+  return <button type="button" className={`memo-path ${fileChipClass(path)}`} title={tip} data-pic={p.path} data-pic-rid={p.rid} data-pic-gone={gone}
     onClick={(e) => { e.stopPropagation(); open?.(p, e.currentTarget) }}><FileMark path={path} /><FileLabel text={text} /></button>
 }
 
@@ -55,9 +55,7 @@ function AppFileLink({ rid, path, none, text }: { rid: string; path: string; non
   const { data } = useRepoFile(rid, path)
   if (!data || data.status === 'missing') return <>{none}</>
   const gone = data.status === 'deleted', at = gone ? data.asked : data.path, note = movedNote(data)
-  const tip = gone ? t('지운 파일 · 삭제 전 판을 엽니다', 'Deleted file · opens the last version')
-    : data.status === 'moved' ? t(`옮긴 파일 · 지금 자리 ${data.path}`, `Moved · now at ${data.path}`)
-      : t('이 대화를 옆에 두고 엽니다', 'Opens with this conversation beside it')
+  const tip = fileTip(data, data.asked, t('이 대화를 옆에 두고 엽니다', 'Opens with this conversation beside it'))
   return <><Chip p={filePicture(rid, at, gone)} path={data.asked} tip={tip} gone={gone} text={text} />{note && <span className="memo-path-note">{note}</span>}</>
 }
 
@@ -71,7 +69,11 @@ const useAppFiles = (): string | null => { const rid = useContext(RepoPathContex
 export function PlainPaths({ text, rest }: { text: string; rest: (text: string) => ReactNode }) {
   const rid = useAppFiles()
   if (!rid) return <>{rest(text)}</>
-  return <>{splitAppPaths(text).map((p, i) => (p.path ? <AppFileLink key={i} rid={rid} path={p.path} none={rest(p.text)} text={p.text} /> : <Fragment key={i}>{rest(p.text)}</Fragment>))}</>
+  const parts = splitAppPaths(text)
+  const before = (i: number) => splitOpening(parts[i]?.text ?? '')
+  return <>{parts.map((p, i) => (p.path
+    ? <ChipHold key={i} opening={parts[i - 1]?.path ? '' : before(i - 1)[1]}><AppFileLink rid={rid} path={p.path} none={rest(p.text)} text={p.text} /></ChipHold>
+    : <Fragment key={i}>{rest(parts[i + 1]?.path ? before(i)[0] : p.text)}</Fragment>))}</>
 }
 
 /** `…`로 감싼 글이나 [이름](경로) 링크. 경로가 아니면 none */
@@ -95,6 +97,6 @@ function MockupChip({ dir, file, name, none }: { dir: string; file: string; name
   if (!files?.includes(file)) return <>{none}</>
   const stem = file.replace(/\.\w+$/, ''), html = `${stem}.html`
   const p: GalleryPicture = { src: mockupUrl(dir, file), label: `${t('시안', 'Mockup')} · ${stem}`, alt: stem, path: `mockups/${file}`, ...(files.includes(html) && { html: mockupUrl(dir, html) }) }
-  return <Chip p={p} path={`mockups/${file}`} tip={t('이 대화를 옆에 두고 엽니다', 'Opens with this conversation beside it')} text={name} />
+  return <Chip p={p} path={`mockups/${file}`} tip={`mockups/${file} · ${t('이 대화를 옆에 두고 엽니다', 'Opens with this conversation beside it')}`} text={name} />
 }
 

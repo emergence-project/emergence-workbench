@@ -4,6 +4,9 @@
 .app-link.link-chip, .memo-path.link-chip { display: inline; padding: 1px var(--sp-1); border-radius: var(--r-xs); text-decoration: none; font-weight: var(--fw-medium); overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 /* 파일 칩은 button이라 줄 높이만큼 커진다: 글 높이로 맞춰 다른 칩과 같은 높이 */
 .memo-path.link-chip { line-height: normal; }
+/* 여는 괄호 + 파일 칩 (repoPaths.tsx ChipHold): 괄호만 앞줄 끝에 남지 않게 한 줄에. 긴 이름은 칩 안에서 줄을 바꾼다. 칩이 되지 않은 코드 글씨는 그대로 */
+.chip-hold:has(> .memo-path) { white-space: nowrap; }
+.chip-hold > .memo-path { max-width: calc(100% - 1.5em); white-space: normal; }
 .link-chip .link-mark { color: inherit; }
 .app-link.link-chip:hover, .memo-path.link-chip:hover, .memo-path.link-chip:focus-visible { text-decoration: underline; text-decoration-color: currentColor; }
 .link-chip.lc-talk { color: var(--chat-chip); background: var(--chat-chip-bg); }
