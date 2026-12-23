@@ -1,4 +1,4 @@
-// 작업물 정보 칸의 근거 사용처 (명세 51 B): 공용 그림으로 가져와 쓰는 노트는 그 그림 줄 아래에 묶는다
+// 작업물 정보 칸의 사용처 (명세 51 B · 114): 공용 그림으로 가져와 쓰는 노트는 그 그림 줄 아래에 묶는다
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
@@ -18,7 +18,7 @@ const row: OutputRow = {
   created: '2026-12-10T10:00', updated: '2026-12-10T10:00', preview: 'image', hash: 'h',
 }
 
-describe('작업물 정보 칸 › 근거 사용처', () => {
+describe('작업물 정보 칸 › 사용처', () => {
   it('공용 그림마다 「공용 그림 「이름」(으)로 씀 · 그림 열기」 줄을 두고 그 아래에 노트 태그를', () => {
     const html = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><OutputDetail rid="r" o={row} /></QueryClientProvider>)
     expect(html).toContain('공용 그림 「바퀴」로 씀')
@@ -30,6 +30,15 @@ describe('작업물 정보 칸 › 근거 사용처', () => {
     expect(at('노트 「바퀴 노트」')).toBeLessThan(at('개념노트 「바퀴 그래프」'))
     // 쓰이는 동안 삭제 단추는 막힌다
     expect(html).toMatch(/data-ui="작업물 정보 삭제"[^>]*disabled/)
+  })
+})
+
+describe('작업물 정보 칸 › 작업 (명세 114 C8)', () => {
+  const html = (task: 'open' | 'done' | 'closed') => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><OutputDetail rid="r" o={{ ...row, state: 'checked', uses: [{ kind: 'task', label: '작업 「경계 세기」', ref: 't1', task }] }} /></QueryClientProvider>)
+  it('사용처에 작업을 보인다. 닫지 않은 작업이 가리키면 삭제를 막고 까닭을 적는다', () => {
+    expect(html('open')).toContain('작업 「경계 세기」')
+    expect((['open', 'done', 'closed'] as const).map((s) => /data-ui="작업물 정보 삭제"[^>]*disabled/.test(html(s)))).toEqual([true, true, false])
+    expect(html('open')).toContain('진행 중인 작업이 가리키는 동안은 보관 · 삭제할 수 없습니다')
   })
 })
 
