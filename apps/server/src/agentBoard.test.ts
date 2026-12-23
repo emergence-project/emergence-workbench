@@ -37,6 +37,19 @@ describe('중앙이 관리하는 대화', () => {
     expect(b.kids.find((k) => k.id === 'fb-asking')).toMatchObject({ turn: true, wait: 'mockup' })
   })
 
+  it('같은 피드백을 맡은 두 대화: 쉬는 옛 대화가 더 늦게 움직였어도 일하는 · 줄 선 · 오류로 멈춘 하위 대화가 남는다 (C1)', () => {
+    const later = '2026-12-23T03:05:00.000Z'
+    for (const state of ['running', 'queued', 'error', 'stopped'] as const) {
+      const b = boardOf(central, [central, chat('kid', { parent: 'central', feedback: 'f1', state }), chat('old-idle', { feedback: 'f1', updated: later })], none)
+      expect(b.kids.map((k) => [k.id, k.state, k.loose]), state).toEqual([['kid', state, undefined]])
+    }
+    // 둘 다 쉬면 중앙이 맡긴 대화가 앞이다
+    expect(ids(boardOf(central, [central, chat('kid', { parent: 'central', feedback: 'f1' }), chat('old-idle', { feedback: 'f1', updated: later })], none))).toEqual(['kid'])
+    // 답을 기다리는 카드는 여전히 맨 앞이다
+    const asking = chat('old-asking', { feedback: 'f1', wait: 'mockup', items: [ask({ mockup: { files: ['a'], options: [] } })] } as Partial<Stored>)
+    expect(ids(boardOf(central, [central, chat('kid', { parent: 'central', feedback: 'f1', state: 'running' }), asking], none))).toEqual(['old-asking'])
+  })
+
   it('프로젝트의 주 대화는 제가 연 대화만, 보통 대화는 맡긴 것이 없으면 비어 있다', () => {
     const main = chat('main', { rid: 'p', main: true } as Partial<Stored>)
     const all = [main, central, chat('opened', { rid: 'p', items: [user('표 2를 견줘 줘', { from: { id: 'main', title: '주 대화', what: 'open' } } as Partial<Extract<ChatItem, { kind: 'user' }>>)] }), chat('mine', { rid: 'p' }), chat('fb', { feedback: 'f1' })]
@@ -70,6 +83,16 @@ describe('지금 하는 일', () => {
     expect(now({ state: 'error', items: [user('고쳐'), error('API Error: 500')], ci: 'pending', pr }).now).toBe('API Error: 500')
     expect(now({ items: [user('고쳐'), said('올렸습니다')], ci: 'pending', pr }).now).toBe('검사 결과를 기다립니다')
     expect(now({ state: 'running', items: [user('고쳐'), said('## 진행\n\n색을 고칩니다.\n둘째 줄')] }).now).toBe('색을 고칩니다.')
+  })
+
+  it('새 지시를 받은 뒤에는 앞 차례의 마지막 글을 보이지 않는다: 진행 중인 할 일을 보인다', () => {
+    const step: ChatItem = { kind: 'step', at, tool: 'Bash', summary: 'pnpm test' }
+    const todos = [{ text: '둘째 고치기', state: 'in_progress' as const }]
+    expect(now({ state: 'running', todos, items: [user('고쳐줘'), said('PR을 올렸습니다'), user('하나 더 고쳐줘'), step] }).now).toBe('둘째 고치기')
+    expect(now({ state: 'running', items: [user('고쳐줘'), said('PR을 올렸습니다'), user('하나 더 고쳐줘'), step] }).now).toBeUndefined()
+    // 앱이 보낸 알림(auto)과 아직 줄 선 말(queued)은 새 지시가 아니다: 앞의 마지막 글이 그대로다
+    expect(now({ state: 'running', todos, items: [user('고쳐줘'), said('PR을 올렸습니다'), user('검사가 실패했습니다', { auto: true }), step] }).now).toBe('PR을 올렸습니다')
+    expect(now({ state: 'running', todos, items: [user('고쳐줘'), said('고치는 중입니다'), user('하나 더', { queued: true })] }).now).toBe('고치는 중입니다')
   })
 
   it('글의 첫 줄은 제목 · 머리 줄 · 목록 표시를 건너뛴다', () => {
