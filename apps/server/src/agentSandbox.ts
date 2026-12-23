@@ -145,6 +145,24 @@ export function gitDirsOf(cwd: string): { gitDir?: string; commonDir?: string } 
 const real = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
 const ls = (d: string) => { try { return fs.readdirSync(d) } catch { return [] } }
 
+/**
+ * Lean 꾸러미 폴더의 열쇠가 되는 저장소 신원 (12/23 명세 125). 같은 저장소의 본 폴더와 worktree 가 같은 값이 되게 공통 git 폴더(commondir)의 부모를 쓴다.
+ * 작업 폴더의 .git 파일은 에이전트가 고칠 수 있다. 그래서 링크된 worktree 는 서로 맞을 때만 믿는다: 그 git 폴더가 공통 git 폴더의 worktrees/ 아래에 있고, 그 git 폴더의 gitdir 파일이 이 작업 폴더를 되가리켜야 한다. 아니면 작업 폴더 자체로 떨어뜨려(격리) 다른 저장소의 폴더를 열지 못하게 한다.
+ * 파일만 읽는다(gitDirsOf · readFileSync). git 을 돌리지 않아, 에이전트가 고친 git 설정의 명령이 돌지 않는다.
+ */
+export function repoIdentity(cwd: string): string {
+  const root = real(cwd)
+  const { gitDir, commonDir } = gitDirsOf(root)
+  if (!commonDir) return root
+  if (gitDir && gitDir !== commonDir) {
+    const under = isInside(real(commonDir), real(gitDir))
+    let backsHere = false
+    try { backsHere = real(path.dirname(fs.readFileSync(path.join(gitDir, 'gitdir'), 'utf8').trim())) === root } catch { backsHere = false }
+    if (!under || !backsHere) return root
+  }
+  return path.dirname(real(commonDir))
+}
+
 /** git이 프로그램 이름 · 다른 폴더를 읽는 자리: 고치면 격리 밖에서 도는 git이 그것을 돌린다 */
 const GIT_KEPT = ['hooks', 'config', 'config.worktree', 'commondir', 'modules', 'info']
 /** 대소문자를 가리지 않는 무늬 (hooks → [hH][oO][oO][kK][sS]) */
