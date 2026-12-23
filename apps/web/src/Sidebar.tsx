@@ -9,7 +9,7 @@ import { LOOSE_NOTES_LABEL, LOOSE_NOTES_UI, LOOSE_TOPIC_ID } from './noteKinds'
 import { partNumber } from './partNumber'
 import { TitleText } from './parts/cardParts'
 import { FileTree } from './FileTree'
-import { GuideRows, isGuideRoute } from './GuideFile'
+import { isGuideRoute } from './GuideFile'
 import { openRight, useRepoCurrent, wantRepoFile } from './noteScreen'
 import { routeOfNote } from './RightSidebar'
 import { useRightShown } from './RightRail'
@@ -126,7 +126,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
     )
   }
   // 프로젝트 정보의 하위 줄: 처음은 언제나 접힘 (12/8). 하위 화면(현황 · 변경사항 · 규칙)을 다른 곳에서 열면 펼쳐 그 줄이 보이게 (명세 59)
-  // 규칙 아래의 지침 파일 줄 (명세 126): 규칙 쪽이나 지침 파일을 열었을 때 펼친다
+  // 지침 파일 탭도 규칙에 속한다 (명세 126): 파일은 규칙 쪽의 목록에서 고르고, 왼쪽은 「규칙」 한 줄만 켠다
   const guideOn = route.page === 'agents' || isGuideRoute(route)
   const infoSub = route.page === 'status' || route.page === 'changes' || guideOn
   const [infoOpen, setInfoOpen] = useState(infoSub)
@@ -169,9 +169,8 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
               <span className="label">{t('현황', 'Status')}</span></button>
             <button className={`nav tree-note${route.page === 'changes' ? ' on' : ''}`} aria-current={route.page === 'changes' ? 'page' : undefined} data-ui="변경사항 블록" title={t('내가 마지막으로 본 뒤 바뀐 노트 · 흐름 · 지시 · 기록 · 파일, 에이전트가 본 것', 'Notes, flows, instructions, records and files changed since you last looked, and what agents have seen')} onClick={() => go({ page: 'changes', rid })}>
               <span className="label">{t('변경사항', 'Changes')}</span></button>
-            <button className={`nav tree-note${route.page === 'agents' ? ' on' : ''}`} aria-current={route.page === 'agents' ? 'page' : undefined} data-ui="AGENTS.md 블록" title={t('에이전트가 이 저장소에서 먼저 읽는 규칙과 그 근거가 된 결정', 'Rules agents read first in this repository, and the decisions behind them')} onClick={() => go({ page: 'agents', rid })}>
+            <button className={`nav tree-note${guideOn ? ' on' : ''}`} aria-current={route.page === 'agents' ? 'page' : undefined} data-ui="AGENTS.md 블록" title={t('에이전트가 이 저장소에서 먼저 읽는 규칙과 그 근거가 된 결정', 'Rules agents read first in this repository, and the decisions behind them')} onClick={() => go({ page: 'agents', rid })}>
               <span className="label">{t('규칙', 'Rules')}</span></button>
-            {guideOn && <GuideRows rid={rid} route={route} />}
           </div>
           </>}
           {/* 이 프로젝트의 대화: 오른쪽 사이드바의 에이전트 칸을 연다 (12/8 피드백 「에이전트는 이 프로젝트 대화 목록의 입구」) */}

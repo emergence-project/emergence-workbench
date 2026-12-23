@@ -5,7 +5,6 @@ import type { GuideDoc } from './api'
 import { flash } from './flash'
 import { Icon } from './icons'
 import { openAppLabel, t } from './i18n'
-import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Empty } from './parts/Empty'
 import { PaneHead } from './parts/PageHead'
@@ -16,58 +15,39 @@ import { go, type Route } from './router'
 
 /**
  * 프로젝트의 지침 파일 (명세 126): 맨 위 AGENTS.md · CLAUDE.md와 workbench/rules/의 규칙.
- * 왼쪽 목록의 「규칙」 아래 줄, 규칙 쪽의 목록, 가운데 탭(읽기 · 연필로 고치기 · 잠그기)이 같은 목록을 읽는다.
+ * 규칙 쪽 맨 위의 목록과 가운데 탭(읽기 · 연필로 고치기 · 잠그기)이 같은 목록을 읽는다.
  * 고치기와 잠금은 사용자만 한다(서버가 에이전트의 요청을 거절한다). 공통 규칙은 설정 › 에이전트 › 공통 규칙에서 고친다.
  */
 
 /** AGENTS.md는 파일 알림이 없어 화면을 열 때마다 다시 받는다. 받는 동안은 앞의 것을 보인다 */
 export const useGuides = (rid: string) => useQuery({ queryKey: qk.guides(rid), queryFn: () => api.research(rid).guides(), staleTime: 0 })
 
-/** 지금 화면이 지침 파일 탭인가: 「규칙」 아래 줄을 펼쳐 두고 그 줄을 켠다 */
+/** 지금 화면이 지침 파일 탭인가: 왼쪽 목록의 「규칙」 줄을 켠다 */
 export const isGuideRoute = (r: Route): boolean => r.page === 'file' && /^(AGENTS|CLAUDE)\.md$|^workbench\/rules\/[^/]+\.md$/.test(r.path)
 
 const RULES = 'workbench/rules/'
 const LockedTag = () => <Tag title={t('사용자가 잠근 지침입니다. 잠금을 풀기 전에는 앱에서 고치지 않습니다', 'You locked this guidance. The app does not edit it until you unlock it')}>{t('잠김', 'Locked')}</Tag>
 
-/** 왼쪽 목록 「규칙」 아래의 파일 줄 */
-export function GuideRows({ rid, route }: { rid: string; route: Route }) {
-  const files = useGuides(rid).data?.files ?? []
-  const row = (f: { file: string; title: string; locked: boolean }) => {
-    const on = route.page === 'file' && route.path === f.file
-    return <button key={f.file} className={`nav tree-note${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="지침 파일 줄" data-ui-item={f.file} title={f.title === f.file ? f.file : `${f.title} · ${f.file}`} onClick={() => go({ page: 'file', rid, path: f.file })}>
-      <span className="label">{f.file.split('/').pop()}</span>{f.locked && <LockedTag />}</button>
-  }
-  const rules = files.filter((f) => f.file.startsWith(RULES))
-  return <div className="tree-notes" data-ui="지침 파일 목록">
-    {files.filter((f) => !f.file.startsWith(RULES)).map(row)}
-    {rules.length > 0 && <div className="side-sublabel">{RULES}</div>}
-    {rules.map(row)}
-    <button className="nav tree-note" data-ui="공통 규칙 줄" title={t('모든 연구 저장소의 에이전트가 먼저 읽는 규칙. 설정에서 고칩니다', 'Rules agents in every research repository read first. Edited in Settings')} onClick={() => go({ page: 'settings', part: 'agents', sub: 'rules' })}>
-      <span className="label">{t('공통 규칙 ›', 'Common rules ›')}</span></button>
-  </div>
-}
-
-/** 규칙 쪽의 맨 위 파일(AGENTS.md · CLAUDE.md) 글: 이름을 누르면 고칠 수 있는 탭으로 연다 */
-export function GuideText({ rid, file, text }: { rid: string; file: string; text: string }) {
-  return <div className="info-rule-file">
-    <h3><TextButton data-ui="지침 파일 열기" onClick={() => go({ page: 'file', rid, path: file })}><code>{file}</code> ›</TextButton></h3>
-    <ObsidianMarkdown text={text} />
-  </div>
-}
-
-/** 규칙 쪽의 workbench/rules/ 목록: 누르면 가운데 탭으로 연다 */
+/** 규칙 쪽 맨 위의 지침 파일 목록 (12/23 사용자가 고른 시안 B): 누르면 가운데 탭으로 연다. 공통 규칙 줄은 설정으로 간다 */
 export function GuideSection({ rid }: { rid: string }) {
   const { data, error } = useGuides(rid)
-  const rules = data?.files.filter((f) => f.file.startsWith(RULES))
-  return <section className="info-sec" data-ui="프로젝트 규칙">
-    <h2>{t('프로젝트 규칙', 'Project rules')} <span className="muted"><code>{RULES}</code> · {rules ? rules.length : '…'}</span></h2>
-    <p className="muted info-note">{t('일에 따라 필요할 때 읽는 지침입니다. 누르면 탭으로 열고, 거기서 고치고 잠급니다.', 'Guidance agents read when the work needs it. Click one to open it in a tab, where you can edit and lock it.')}</p>
-    {error ? <p className="error-text">{t(`지침을 읽지 못했습니다: ${error.message}`, `Could not read the guidance: ${error.message}`)}</p>
-      : rules && (rules.length ? <ul className="info-list">{rules.map((f) => <li key={f.file}>
-        <button className="info-row" data-ui="프로젝트 규칙 줄" title={f.file} onClick={() => go({ page: 'file', rid, path: f.file })}>
-          <span className="info-row-title">{f.title}</span>{f.locked && <LockedTag />}<span className="muted info-row-meta">{f.file.slice(RULES.length)}</span>
-        </button></li>)}</ul>
-        : <p className="muted">{t('이 프로젝트에는 규칙 파일이 없습니다', 'This project has no rule files')}</p>)}
+  const files = data?.files
+  return <section className="info-sec" data-ui="지침 파일 목록">
+    <h2>{t('지침 파일', 'Guidance files')} <span className="muted">{files ? files.length : '…'}</span></h2>
+    {error && <p className="error-text">{t(`지침을 읽지 못했습니다: ${error.message}`, `Could not read the guidance: ${error.message}`)}</p>}
+    {files && !files.some((f) => f.file === 'AGENTS.md') && <p className="muted info-note">{t('저장소 맨 위에 AGENTS.md가 없습니다', 'No AGENTS.md at the top of the repository')}</p>}
+    <ul className="info-list">
+      {files?.map((f) => {
+        const rule = f.file.startsWith(RULES)
+        return <li key={f.file}><button className="info-row" data-ui="지침 파일 줄" data-ui-item={f.file} title={f.file} onClick={() => go({ page: 'file', rid, path: f.file })}>
+          <span className="info-row-title">{rule ? f.title : <code>{f.file}</code>}</span>{f.locked && <LockedTag />}
+          <span className="muted info-row-meta">{rule ? `${f.file.slice(RULES.length)} · ${t('필요할 때 읽음', 'Read when needed')}` : t('늘 읽음', 'Always read')}</span>
+        </button></li>
+      })}
+      <li><button className="info-row" data-ui="공통 규칙 줄" title={t('모든 연구 저장소의 에이전트가 먼저 읽는 규칙. 설정에서 고칩니다', 'Rules agents in every research repository read first. Edited in Settings')} onClick={() => go({ page: 'settings', part: 'agents', sub: 'rules' })}>
+        <span className="info-row-title">{t('공통 규칙 ›', 'Common rules ›')}</span><span className="muted info-row-meta">{t('모든 프로젝트 · 설정에서 고침', 'All projects · edited in Settings')}</span>
+      </button></li>
+    </ul>
   </section>
 }
 

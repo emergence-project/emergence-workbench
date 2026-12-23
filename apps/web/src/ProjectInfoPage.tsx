@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ProjectGuideRow } from './AgentGuideView'
-import { GuideSection, GuideText, useGuides } from './GuideFile'
-import { useRepoFile } from './repoPaths'
+import { GuideText } from './AgentGuideView'
+import { GuideSection } from './GuideFile'
+import { DecisionRow, FoldRow } from './RuleRows'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
 import type { BlockStatus } from '@rw/core'
@@ -262,72 +262,46 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
   )
 }
 
-/** 결정의 status가 끝난 것(뒤집힘·닫힘)이면 흐리게 */
-const ENDED = new Set(['superseded', 'closed'])
-
 /**
- * 프로젝트 정보 › 규칙: 에이전트가 이 저장소에서 먼저 읽는 규칙. 저장소의 AGENTS.md · CLAUDE.md와 STATUS.md의 규칙 절,
- * workbench/rules/(GuideFile.tsx), 결정(`workbench/decisions/`). 예전 이름 "AGENTS.md" 쪽 (data-ui는 그대로). 대화가 받는 지침 전체는 접은 줄로 (12/4 D1).
+ * 프로젝트 정보 › 규칙: 에이전트가 이 저장소에서 읽는 규칙. 지침 파일 목록(GuideFile.tsx) → 결정(`workbench/decisions/`, 새것 다섯) →
+ * 앱이 모은 글(접음: STATUS.md의 규칙 절, 대화가 받는 지침 전체 12/4 D1). 첫 화면에 무엇이 있는지 다 보이게 긴 글은 접는다 (12/23 시안 B).
+ * 예전 이름 "AGENTS.md" 쪽 (data-ui는 그대로).
  */
+const DECISION_MAX = 5
+
 export function AgentsPage({ rid, rapi, version }: { rid: string; rapi: ResearchApi; version: number }) {
   const text = useStatusText(rid, rapi)
   const [got, setGot] = useState<AgentRules | null | undefined>(undefined)
-  // 읽지 못한 것을 "AGENTS.md가 없습니다 · 결정 기록이 없습니다"로 보이면 없는 것으로 읽힌다 (11/21)
-  const [failed, setFailed] = useState<string | null>(null)
-  const guidesAt = useGuides(rid).dataUpdatedAt // 탭에서 지침을 고치면 이 쪽의 글도 다시 받는다 (명세 126)
-  useEffect(() => { rapi.agentRules().then((r) => { setGot(r); setFailed(null) }).catch((e: Error) => { setGot(null); setFailed(e.message) }) }, [rapi, version, guidesAt])
-  const files = got === undefined ? undefined : got?.files ?? null
-  const decisions = got?.decisions ?? []
+  // 읽지 못한 것을 "결정 기록이 없습니다"로 보이면 없는 것으로 읽힌다 (11/21)
+  const [failed, setFailed] = useState(false)
+  const [all, setAll] = useState(false)
+  useEffect(() => { rapi.agentRules().then((r) => { setGot(r); setFailed(false) }).catch(() => { setGot(null); setFailed(true) }) }, [rapi, version])
+  const decisions = [...got?.decisions ?? []].reverse()
+  const hidden = all ? 0 : Math.max(0, decisions.length - DECISION_MAX)
   const rules = text ? splitStatus(text).rules : ''
   return (
     <InfoShell ui="AGENTS.md">
-      <SubHead title={t('규칙', 'Rules')} desc={t('에이전트가 이 저장소에서 일하기 전에 읽는 규칙입니다. 파일 이름을 누르면 탭으로 열고, 거기서 고치고 잠급니다.', 'Rules agents read before working in this repository. Click a file name to open it in a tab, where you can edit and lock it.')} />
-      <div className="info-status">
-        {files === undefined ? <p className="muted">{t('읽는 중…', 'Loading…')}</p>
-          : failed ? <p className="error-text">{t(`규칙을 읽지 못했습니다: ${failed}`, `Could not read the rules: ${failed}`)}</p>
-          : !files?.length ? <p className="muted">{t('저장소 맨 위에 AGENTS.md가 없습니다', 'No AGENTS.md at the top of the repository')}</p>
-          : files.map((f) => <GuideText key={f.file} rid={rid} {...f} />)}
-        {rules && <div className="info-rule-file"><h3>{t('함께 읽는 규칙', 'Rules read with it')} <span className="muted">{t('STATUS.md의 규칙 절', 'Rule sections of STATUS.md')}</span></h3><ObsidianMarkdown text={rules} /></div>}
-        <ProjectGuideRow rid={rid} />
-      </div>
+      <SubHead title={t('규칙', 'Rules')} desc={t('에이전트가 이 저장소에서 읽는 규칙입니다. 파일을 누르면 탭으로 열고, 거기서 고치고 잠급니다.', 'Rules agents read in this repository. Click a file to open it in a tab, where you can edit and lock it.')} />
       <GuideSection rid={rid} />
       <section className="info-sec" data-ui="결정">
         <h2>{t('결정', 'Decisions')} <span className="muted"><code>workbench/decisions/</code> · {got ? decisions.length : '…'}</span></h2>
-        <p className="muted info-note">{t('규칙이 왜 그런지 적은 기록입니다. 뒤집을 때는 고치지 않고 새 결정을 씁니다.', 'Records of why the rules are the way they are. To reverse one, write a new decision instead of editing it.')}</p>
         {got && (decisions.length ? (
           <ul className="info-list">
-            {[...decisions].reverse().map((d) => <DecisionRow key={d.file} rid={rid} d={d} />)}
+            {decisions.slice(0, decisions.length - hidden).map((d) => <DecisionRow key={d.file} rid={rid} d={d} />)}
+            {hidden > 0 && <li><button className="info-row" data-ui="결정 더 보기" onClick={() => setAll(true)}><span className="info-row-title muted">{t(`${hidden}개 더 보기`, `Show ${hidden} more`)}</span></button></li>}
           </ul>
         ) : <p className="muted">{t('이 프로젝트에는 결정 기록이 없습니다', 'This project has no decision records')}</p>)}
         {failed && <p className="error-text">{t('결정 기록을 읽지 못했습니다.', 'Could not read the decision records.')}</p>}
       </section>
+      <section className="info-sec" data-ui="앱이 모은 글">
+        <h2>{t('앱이 모은 글', 'Gathered by the app')} <span className="muted">{t('읽기만 · 누르면 펼침', 'Read only · click to unfold')}</span></h2>
+        <ul className="info-list">
+          {rules && <FoldRow ui="함께 읽는 규칙" title={t('함께 읽는 규칙', 'Rules read with it')} meta={t('STATUS.md의 규칙 절', 'Rule sections of STATUS.md')}><ObsidianMarkdown text={rules} /></FoldRow>}
+          <FoldRow ui="이 프로젝트의 대화가 받는 지침" title={t('이 프로젝트의 대화가 받는 지침', 'Guidance this project\'s conversations receive')} meta={t('앱 원칙 · 사용자 원칙 · 이 저장소의 규칙', 'App principles, your principles and this repository\'s rules')}><GuideText kind="project" project={rid} /></FoldRow>
+        </ul>
+      </section>
     </InfoShell>
   )
-}
-
-/** 결정 줄 하나 (명세 59): 누르면 본문을 펼친다(읽기만). 고치려면 「파일로 열기」로 저장소 파일을 연다 (결정은 앱에서 고치지 않는다, 할 일 53) */
-function DecisionRow({ rid, d }: { rid: string; d: AgentRules['decisions'][number] }) {
-  const [open, setOpen] = useState(false)
-  const date = /^(\d{4}-\d{2}-\d{2})-/.exec(d.file.split('/').pop() ?? '')?.[1]
-  return <li className={`info-decision${open ? ' open' : ''}`}>
-    <button className={`info-row${ENDED.has(d.status) ? ' ended' : ''}`} data-ui="결정 줄" aria-expanded={open} title={d.file} onClick={() => setOpen(!open)}>
-      <span className="info-row-title">{d.title}</span>
-      <span className="muted info-row-meta">{[d.status && reviewStatusLabel(d.status), date].filter(Boolean).join(' · ')}</span>
-    </button>
-    {open && <DecisionBody rid={rid} file={d.file} />}
-  </li>
-}
-
-function DecisionBody({ rid, file }: { rid: string; file: string }) {
-  const q = useRepoFile(rid, file, true)
-  const text = q.data?.text?.replace(/^---\n[\s\S]*?\n---\n/, '')
-  return <div className="info-decision-body" data-ui="결정 본문">
-    {q.isLoading ? <p className="muted">{t('읽는 중…', 'Loading…')}</p>
-      : q.error || q.data?.status !== 'here' ? <p className="error-text">{t('결정 파일을 읽지 못했습니다.', 'Could not read the decision file.')}</p>
-      : <ObsidianMarkdown text={text ?? ''} />}
-    {q.data?.truncated && <p className="muted">{t('길어서 앞부분만 보입니다.', 'Long file: only the beginning is shown.')}</p>}
-    <TextButton className="info-decision-open" data-ui="결정 파일 열기" title={t('작업 화면 탭으로 엽니다', 'Opens in a workspace tab')} onClick={() => go({ page: 'file', rid, path: file })}>{t('파일로 열기 ›', 'Open the file ›')}</TextButton>
-  </div>
 }
 
 /**
