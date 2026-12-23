@@ -28,6 +28,8 @@ export const VerificationBlock = DocBlock.extend({
   refs: z.array(z.string()),
   /** 이 블록을 참조하거나 끼워 넣은 곳의 수 */
   uses: z.number().int(),
+  /** 라이브러리의 블록을 쓰는 다른 프로젝트의 노트 */
+  usedIn: z.array(z.object({ rid: z.string(), project: z.string(), doc: z.string(), note: z.string() }).strict()).optional(),
   /** 사용자가 보관했다: 할 일이 없으면 목록에서 숨긴다 */
   archived: z.literal(true).optional(),
   /** 블록의 글이나 상태가 마지막으로 바뀐 때 (ms) */
@@ -55,6 +57,15 @@ export const VerificationList = z.object({
 }).strict()
 /** GET /verification/all: 모든 프로젝트의 블록. failed = 읽지 못한 프로젝트의 이름 */
 export const VerificationAll = z.object({ tagNames: VerificationList.shape.tagNames, blocks: z.array(VerificationBlock.extend({ rid: z.string(), project: z.string() })), failed: z.array(z.string()) }).strict()
+/** PUT /verification/pair: 라이브러리와 짝인 저장소(등록한 프로젝트)를 고른다. 여러 연구가 함께 쓰는 검증 코드를 그곳에 둔다. null = 고르지 않음 */
+export const Pair = z.object({ rid: z.string().nullable() }).strict()
+/** GET /researches/:rid/verification/promote?label=: 라이브러리에 올릴 때 함께 옮길 블록. 참조하는 블록이 앞에 온다. stop = 올릴 수 없는 까닭 */
+export const PromotePlan = z.object({
+  moves: z.array(z.object({ label: z.string(), title: z.string(), body: z.string(), kind: DocBlock.shape.kind, note: z.string(), state: z.enum(BLOCK_STATES) }).strict()),
+  stop: z.string().optional(),
+}).strict()
+/** POST …/verification/promote: 사용자만. seen = 화면이 보인 함께 옮길 블록. 개념노트로 옮긴 뒤 코드를 옮기고 검사하는 일을 새 대화에 맡긴다. 돌려주는 것은 라이브러리의 작업(TaskOne) */
+export const PromoteBody = z.object({ label: z.string().regex(/^[a-z0-9]{5}$/), concept: z.string().min(1), seen: z.array(z.string()).min(1), start: TaskStart }).strict()
 /** GET …/verification/mathlib?q=: 이 컴퓨터에 받아 둔 Mathlib의 선언. missing = 받아 둔 것이 없다 */
 export const MathlibQuery = z.object({ q: z.string().trim().min(1).max(200) })
 export const MathlibFound = z.object({ total: z.number(), items: z.array(z.object({ name: z.string(), kind: z.string(), statement: z.string(), file: z.string(), line: z.number() }).strict()), missing: z.literal(true).optional() }).strict()
@@ -94,6 +105,8 @@ export const CheckStatus = z.object({
   changed: z.array(z.string()).optional(),
   /** 검사에 쓰는 Lean 라이브러리(Mathlib 등). 꾸러미가 없는 프로젝트에는 없다. bytes = 받아 둔 크기 */
   library: z.object({ packages: z.array(z.string()), lean: z.string(), mathlib: z.boolean(), state: z.enum(['missing', 'getting', 'ready']), bytes: z.number().optional(), error: z.string().optional() }).strict().optional(),
+  /** 라이브러리의 검증 코드를 둔 프로젝트와 Lean · mathlib의 판이 같은지. 판이 다르면 그 코드를 불러 쓸 수 없다 */
+  pair: z.object({ project: z.string(), same: z.boolean(), lean: z.string(), theirs: z.string(), /** Lean은 같고 mathlib의 커밋이 다르다 */ mathlib: z.literal(true).optional() }).strict().optional(),
   /** 이 컴퓨터에서 돌릴 수 없는 까닭 */
   blocked: z.string().optional(),
   running: z.object({ at: z.string() }).strict().optional(),
@@ -113,6 +126,9 @@ export type HandBlockBody = z.input<typeof HandBlockBody>
 export type ArchiveBody = z.input<typeof ArchiveBody>
 export type VerificationBlock = z.infer<typeof VerificationBlock>
 export type VerificationAll = z.infer<typeof VerificationAll>
+export type Pair = z.infer<typeof Pair>
+export type PromotePlan = z.infer<typeof PromotePlan>
+export type PromoteBody = z.input<typeof PromoteBody>
 export type MathlibFound = z.infer<typeof MathlibFound>
 export type VerificationList = z.infer<typeof VerificationList>
 export type MeaningStart = z.input<typeof MeaningStart>

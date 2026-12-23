@@ -46,7 +46,7 @@ describe('작업물 탭의 주소', () => {
 describe('작업물 탭', () => {
   it('머리줄: 기다림 점 · 이름 · 상태 · 판 · 확인함으로. 확인한 것에는 점과 단추가 없다', () => {
     const w = html(<OutputSheet rid="p" o={row()} focused />)
-    for (const s of ['kcard-turn', '감쇠.svg', '기다림', '판 2', '확인함으로', '기본 앱으로 열기', '막대 메뉴']) expect(w).toContain(s)
+    for (const s of ['kcard-turn', '감쇠.svg', '기다림', '판 2', '확인함으로', '다른 앱으로 열기', '막대 메뉴']) expect(w).toContain(s)
     expect(w).not.toContain('바깥 연결 막음')
     const c = html(<OutputSheet rid="p" o={row({ state: 'checked' })} focused />)
     expect(c).not.toContain('kcard-turn')
@@ -90,7 +90,7 @@ describe('작업물 탭', () => {
   })
   it('막대 ⋯: 노트에 넣기 · 판 · 카드와 같은 일. 사본이 없는 앞 판은 고르지 못한다', () => {
     const pick = vi.fn(), menu = (o: OutputRow) => outputBarMenu(o, {} as ReturnType<typeof useOutputActions>, { onVersion: pick, onNote: () => undefined })
-    expect(menu(row()).map((x) => x.label)).toEqual(['노트에 넣기', '판', '확인함으로 표시', '보관', '폴더에서 보기', '기본 앱으로 열기', '삭제'])
+    expect(menu(row()).map((x) => x.label)).toEqual(['노트에 넣기', '판', '확인함으로 표시', '보관', '폴더에서 보기', '다른 앱으로 열기', '삭제'])
     const v = menu(row())[1]!.select!
     expect(v.options.map((x) => x.value)).toEqual(['2', '1'])
     v.onChange('1'); v.onChange('2')
@@ -136,7 +136,7 @@ describe('작업물 본문', () => {
     expect(body({ ext: 'md', name: 'a.md' }, '# 큰 제목')).toContain('큰 제목')
     const none = body({ ext: 'docx', name: 'a.docx' })
     expect(none).toContain('미리 보지 못합니다')
-    expect(none).toContain('기본 앱으로 열기')
+    expect(none).toContain('다른 앱으로 열기')
     expect(body({ ext: 'csv', size: 30 * 1024 * 1024 })).toContain('파일이 커서')
   })
   it('웹 쪽의 틀은 allow-scripts 하나만 풀고, 가둔 주소를 연다', () => {

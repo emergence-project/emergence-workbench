@@ -1,5 +1,5 @@
 // ---------- 노트 문서 (명세 70): 개념노트와 프로젝트 마크다운 노트를 한 경로로 (서버 docs.ts) ----------
-import type { DocBacklinks, DocBlockLabel, DocBlockLabelBody, DocBlocks, DocBodyBody, DocHeadBody, DocOk, DocRestored, DocSearch, DocTrashed, DocTrashList, NoteDoc } from '@rw/core/contract/docs'
+import type { DocBacklinks, DocBlockLabel, DocBlockLabelBody, DocBlocks, DocBlockUsers, DocBodyBody, DocHeadBody, DocOk, DocRestored, DocSearch, DocTrashed, DocTrashList, NoteDoc } from '@rw/core/contract/docs'
 import { enc, json, req, send } from './http'
 
 export type { DocBlock, DocKind, DocReview, DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc } from '@rw/core/contract/docs'
@@ -16,6 +16,8 @@ export function docsApi(rid: string) {
     /** 프로젝트의 노트에 있는 블록과, 가리킬 이름표 붙이기 (명세 123) */
     blocks: () => req(`${base}/blocks`).then((r) => json<DocBlocks>(r)).then((r) => r.blocks),
     labelBlock: ({ doc, n, kind, title, body }: DocBlockLabelBody) => req(`${base}/blocks/label`, send('POST', { doc, n, kind, title, body } satisfies DocBlockLabelBody)).then((r) => json<DocBlockLabel>(r)).then((r) => r.label),
+    /** 이 이름표를 쓰는 다른 노트 (블록이나 노트를 지울 때) */
+    blockUsers: (labels: readonly string[], not: string) => (labels.length ? req(`${base}/blocks/users?labels=${labels.join(',')}&not=${enc(not)}`).then((r) => json<DocBlockUsers>(r)).then((r) => r.users) : Promise.resolve([])),
     trash: (doc: string) => req(`${base}?doc=${enc(doc)}`, { method: 'DELETE' }).then((r) => json<DocTrashed>(r)),
     trashList: () => req(`${base}/trash`).then((r) => json<DocTrashList>(r)).then((r) => r.items),
     restore: (id: string) => req(`${base}/trash/${enc(id)}/restore`, send('POST', {})).then((r) => json<DocRestored>(r)),

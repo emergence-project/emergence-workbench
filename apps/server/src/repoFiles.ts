@@ -25,7 +25,7 @@ export interface RepoFileFound {
   kind: RepoFileKind
 }
 
-const TEXT_EXT = new Set(['.txt', '.tex', '.bib', '.py', '.json', '.yaml', '.yml', '.toml', '.csv', '.sh', '.jl', '.wl', '.m', '.ts', '.js', '.mjs', '.cfg', '.ini', '.log', '.sty', '.cls', '.r', '.c', '.h', '.cpp', '.rs', '.go'])
+const TEXT_EXT = new Set(['.txt', '.tex', '.bib', '.py', '.json', '.yaml', '.yml', '.toml', '.csv', '.sh', '.jl', '.wl', '.m', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.css', '.cfg', '.ini', '.log', '.sty', '.cls', '.r', '.c', '.h', '.cpp', '.rs', '.go'])
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp'])
 export function repoFileKind(file: string): RepoFileKind {
   const ext = path.extname(file).toLowerCase()

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { sourceRecord } from '@rw/core'
+import { LIBRARY_RID, sourceRecord } from '@rw/core'
 import type { Claim, TaskV2, Verdict } from '@rw/core/contract/tasks'
 import { openChatInSidebar } from './agentPanelOpen'
 import { isLive, useChatList } from './AgentChatParts'
@@ -121,7 +121,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const handOver = canWrite && <Button sm disabled={busy} data-ui="새 대화에 맡기기" onClick={() => setHanding(true)}>{tr('새 대화에 맡기기', 'Hand to a new conversation')}</Button>
   const gone = !!v2.chat && list.isSuccess && (!row || (!!row.archived && !row.machine))
   // 독립 검산 (명세 110): 닫은 작업에서는 열지 않는다
-  const onCheck = canWrite && !closed ? setCheckId : undefined
+  const onCheck = canWrite && !closed && rid !== LIBRARY_RID ? setCheckId : undefined
   const checked = checkId ? runs.data?.runs.find((r) => r.id === checkId) : undefined
   return (
     <div className="ws-doc" data-ui="작업 문서">
