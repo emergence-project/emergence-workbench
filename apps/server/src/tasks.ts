@@ -259,8 +259,7 @@ type Judge = z.output<typeof C.JudgeBody>
 type Answer = z.output<typeof C.AnswerBody>
 type Next = z.output<typeof C.NextBody>
 
-/** Body of a new old-format task; taskConvert.ts leaves out exactly this text */
-export const BODY_HINT = '<!-- 결과는 머리말(result-at · conclusion · end-check · ask · issues · next · outputs · check)과 아래 두 절에 적는다. 규칙: research-workspace/docs/agent-delegated-work.md -->\n\n## 요약과 결론\n\n## 근거\n'
+export const BODY_HINT = '<!-- 결과는 머리말(result-at · conclusion · end-check · ask · issues · next · outputs · check)과 아래 두 절에 적는다. 규칙: research-workspace/docs/agent-delegated-work.md -->\n\n## 요약과 결론\n\n## 근거\n' // taskConvert.ts leaves out exactly this text
 
 /** 맡기기: 파일을 새로 만든다. 종결 조건이 비면 에이전트가 먼저 제안한다(state는 working, end-condition 없음) */
 export function createTask(wb: Workbench, input: NewTask, now = new Date(), byAgent = false, extra: CreateWith = {}): Task {
@@ -325,7 +324,7 @@ function checkUnchanged(t: Task, p: string): string {
  * - 옛 형식 파일의 모르는 선택 칸이 새 내용에 그대로 남지 않으면 쓰지 않는다.
  * - w (conversion only): `moved` = fields build moved into the body on purpose; `beforeWrite` runs after every check passed.
  */
-export function saveTask(wb: Workbench, t: Task, build: (content: string) => string, w: { moved?: readonly string[]; beforeWrite?: (content: string) => void } = {}): Task {
+export function saveTask(wb: Workbench, t: Task, build: (c: string) => string, w: { moved?: readonly string[]; beforeWrite?: (c: string) => void } = {}): Task {
   if (t.readOnly) throw readOnlyError(t.readOnly.errors)
   const known = t.format === 2 ? KNOWN_KEYS2 : KNOWN_KEYS
   const p = taskPath(wb, t.id)
