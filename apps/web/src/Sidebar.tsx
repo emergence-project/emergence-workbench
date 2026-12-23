@@ -27,7 +27,7 @@ import { StarIcon } from './marks'
 
 /**
  * 왼쪽 사이드바 = 지금 프로젝트에서 어디로 갈지 (10/5 시안 S2 "주제 › 노트 나무").
- * 프로젝트 정보 · 작업 · 주제(주제 › 노트, 지금 연 노트의 주제만 펼침, 노트마다 상태 점) · "노트들"(주제 없는 노트) · 자료(원고 · 참고 자료).
+ * 프로젝트 정보 · 작업 · 주제(주제 › 노트, 지금 연 노트의 주제만 펼침, 노트마다 상태 점) · 주제 없는 노트 · 자료(원고 · 참고 자료).
  * 맨 위 탭 "프로젝트 | 파일 | 목차"(10/18, 10/29 세 탭)로 이 목록과 지금 연 노트의 절 목차를 바꿔 본다. 개념노트 · 문헌노트는 레일 "지식", 지도는 원고의 보기로 둔다.
  * 수는 사용자 차례만 주황 알약(기록 = 에이전트가 물은 기록, 수정 검토 = 검토할 노트, 10/18)이다.
  */
@@ -58,7 +58,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   confirmCount?: number; manuscripts: ManuscriptInfo[]; topics: Topic[]; notes: NoteRow[]
 }) {
   const current = noteOfRoute(route, notes)
-  /** 연 노트의 주 주제 (없으면 "노트들") */
+  /** 연 노트의 주 주제 (없으면 주제 없는 노트) */
   const here: Group | null = current ? current.topics[0] ?? LOOSE : route.page === 'topic' ? route.tid : null
   const paperOpen = route.page === 'part' && manuscripts.some((m) => m.kind === 'paper' && (m.main === route.file || m.parts.some((p) => p.file === route.file)))
   const [open, setOpen] = useState<Group[]>(() => [...(here ? [here] : []), ...(paperOpen ? ['papers'] : [])])
@@ -117,7 +117,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
       <div key={g} className="tree-topic" data-ui={g === LOOSE ? '노트들' : '나무 주제'} data-ui-item={g === LOOSE ? LOOSE_NOTES_UI : label}>
         <div className={`tree-head${on ? ' on' : ''}${opened ? ' open' : ''}`}>
           <button className="tree-chev" aria-expanded={opened} aria-label={`${opened ? t('접기', 'Collapse') : t('펼치기', 'Expand')}: ${label}`} onClick={() => toggle(g)}><span aria-hidden>›</span></button>
-          <button className="tree-name" aria-current={on ? 'page' : undefined} title={g === LOOSE ? t('주제가 없는 노트 — 노트들 화면으로', 'Notes without a topic. Open the notes screen') : t(`${label} — 주제 화면으로`, `${label}: open the topic screen`)} onClick={onName}>{star && <StarIcon on />}{label}</button>
+          <button className="tree-name" aria-current={on ? 'page' : undefined} title={g === LOOSE ? t('주제 없는 노트 — 모아 보는 화면으로', 'Notes without a topic: open their page') : t(`${label} — 주제 화면으로`, `${label}: open the topic screen`)} onClick={onName}>{star && <StarIcon on />}{label}</button>
           <span className="n">{list.length + also.length || ''}</span>
         </div>
         {opened && list.length + also.length > 0 && <div className="tree-notes">{list.map((n) => noteRow(n))}{also.map((n) => noteRow(n, true))}</div>}

@@ -32,7 +32,7 @@ export function DocMapFigure() {
               <span className="dm-note"><StatusDot s="solved" /> {t('노트', 'Note')}</span>
               <span className="dm-note"><StatusDot s="blocked" /> {t('노트', 'Note')}</span>
             </div>
-            <span className="muted dm-foot">{t('주제가 없는 노트는 "노트들"에', 'Notes without a topic go in "Loose notes"')}</span>
+            <span className="muted dm-foot">{t('주제를 정하지 않은 노트는 "주제 없는 노트"에', 'Notes with no topic set go in "Notes without a topic"')}</span>
           </div>
           <div className="dm-col">
             <div className="dm-box dm-small"><b>{t('작업', 'Tasks')}</b><span className="muted">{t('에이전트가 할 일. 작업 하나 = 보고서 파일 하나', 'work given to an agent, one task = one report file')}</span>
