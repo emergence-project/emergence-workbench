@@ -137,7 +137,7 @@ figure: TaskFlowFigure
 - **검산은 원래 대화를 보지 않은 새 대화가 계산을 다시 돌리고, 비교 기준은 돌리기 전에 사용자가 정한다.** (2026-12-23)
   - 까닭: 자기 일을 검산하는 대화는 같은 실수를 되풀이하고, 차이를 본 뒤에 고른 기준은 늘 맞습니다. 프로젝트 폴더에서 다시 돌리면 승인한 주장이 기대는 결과 파일을 덮어쓰므로, 앱이 그 커밋의 코드를 임시 폴더에 꺼냅니다.
   - 다시 볼 때: 실제 검산에서 「검산 불가」가 일치와 불일치보다 많을 때.
-  - 출처: #PRNUM, 명세 110
+  - 출처: #1463, 명세 110
 
 <!-- en -->
 - The separate kind "delegated task" was merged into the record kind "instruction". An instruction with an end condition and a report is what used to be a delegated task. No data was moved or converted.
@@ -218,4 +218,4 @@ figure: TaskFlowFigure
 - **A check reruns a computation in a new conversation that never saw the original one, and the user sets the criterion before it runs.** (2026-12-23)
   - Why: a conversation that checks its own work repeats its own mistakes, and a criterion picked after seeing the difference always fits. A rerun in the project folder would overwrite the result files that approved claims rest on, so the app puts the code of that commit in a temporary folder.
   - Revisit when: "unable" comes up more often than match and mismatch in real checks.
-  - Source: #PRNUM, spec 110
+  - Source: #1463, spec 110
