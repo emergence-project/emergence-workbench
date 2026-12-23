@@ -486,6 +486,8 @@ export const DEFAULT_SCREENS = [
   // 작업물은 작업별 묶음으로 보인다 (명세 114): shots.mjs가 색 바꾸기 그림과 2절 보고를 쓰는 작업 하나를 넣고 outputs-delete 뒤에 뺀다. 둘째 카드가 보고서, 넷째가 그래프 표다
   ['outputs', '#/r/{rid}/outputs', '작업물 작업 묶음'],
   ['outputs-info', '#/r/{rid}/outputs', '작업물 판', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=1'],
+  // 새 판 알림 (명세 114): 아직 보지 않은 새 판이 노트 둘을 바꾼 그림의 카드와 정보 칸. 노트와 표시는 outputs 화면의 작업과 함께 넣고 뺀다 (따로 찍을 때는 SHOTS_ONLY=outputs,outputs-changed,outputs-delete)
+  ['outputs-changed', '#/r/{rid}/outputs', '작업물 바뀐 노트', '[data-ui="작업물 화면"] [data-ui="작업물 카드"]:has-text("바뀜"), [data-ui="작업물 화면"] [data-ui="작업물 카드"]:has-text("changed")'],
   ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=3', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=1']],
   // 삭제 확인 창: 앞 화면(outputs-pick)이 고른 두 개(하나는 쓰임)를 그대로 두고 「삭제」를 누른다 (같은 주소라 고른 것이 남는다)
   ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', '선택 삭제'],

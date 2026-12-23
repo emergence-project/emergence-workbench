@@ -23,6 +23,8 @@ export interface RepoFileFound {
   /** 옮기거나 지운 커밋의 시각 · 짧은 이름 (이름이 같은 파일로 찾았으면 없음) */
   at?: string
   commit?: string
+  /** 옮긴 것이 아니라 앞 폴더를 줄여 적은 경로다 (`routes/a.ts` → `apps/server/src/routes/a.ts`, 12/23 피드백 15:20) */
+  short?: boolean
   kind: RepoFileKind
 }
 
@@ -80,7 +82,7 @@ export async function findRepoFile(root: string, asked: string): Promise<RepoFil
   const name = path.posix.basename(rel)
   const tracked = await git(root, ['ls-files', '-z'], { timeout: GIT_TIMEOUT.read, maxBuffer: 256 * 1024 * 1024 }).catch(() => '')
   const same = tracked.split('\0').filter((f) => f && path.posix.basename(f) === name && isFile(root, f))
-  if (same.length === 1) return { asked: rel, path: same[0]!, status: 'moved', kind: repoFileKind(same[0]!) }
+  if (same.length === 1) return { asked: rel, path: same[0]!, status: 'moved', ...(same[0]!.endsWith(`/${rel}`) && { short: true }), kind: repoFileKind(same[0]!) }
   return { asked: rel, path: rel, status: 'missing', kind }
 }
 
