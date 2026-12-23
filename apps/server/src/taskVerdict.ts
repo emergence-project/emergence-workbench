@@ -8,7 +8,7 @@ import * as C from '@rw/core/contract/tasks'
 import type { Task, TaskMarks } from '@rw/core/contract/tasks'
 import { t as tl } from './i18n.js'
 import { readSections, scanSections, writesFormat2 } from './taskFormat2.js'
-import { compareMark, filePaths, markOf, planClaims, takePrints, trackedPaths, unmoved } from './taskMarks.js'
+import { compareMark, filePaths, markOf, planClaims, takePrints, trackedPaths, unmoved, type Prints } from './taskMarks.js'
 import { lowerVerdict, readFormat2 } from './taskReport2.js'
 import { readTask, saveTask, stamp } from './tasks.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
@@ -154,10 +154,10 @@ export async function judgeClaim(wb: Workbench, library: string | undefined, id:
   }))
 }
 
-/** 열 때의 비교: 주장마다 지금 지문(판정 요청에 싣는다)과, 승인한 주장은 판정 때와 견준 결과. 파일은 쓰지 않는다 */
-export async function readMarks(wb: Workbench, library: string | undefined, id: string): Promise<Omit<TaskMarks, 'delivery'>> {
+/** 열 때의 비교: 주장마다 지금 지문(판정 요청에 싣는다)과, 승인한 주장은 판정 때와 견준 결과. 파일은 쓰지 않는다. done = the files this request already hashed (taskMarks.ts Prints) */
+export async function readMarks(wb: Workbench, library: string | undefined, id: string, done?: Prints): Promise<Omit<TaskMarks, 'delivery'>> {
   const t = readFormat2(wb, id)
-  const prints = await takePrints(planClaims(wb, id, t.v2.claims, library))
+  const prints = await takePrints(planClaims(wb, id, t.v2.claims, library), false, done)
   const claims = t.v2.claims.flatMap((c, i) => { const p = prints[i]; return p ? [compareMark(wb, c, p)] : [] })
   const results = Object.fromEntries(claims.flatMap((c) => (c.result ? [[c.id, c.result]] : [])))
   return { hash: t.hash, status: taskStatus({ ...t.v2, resultAt: t.resultAt }, results), claims }
