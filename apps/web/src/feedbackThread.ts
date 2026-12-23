@@ -23,6 +23,17 @@ const FIELDS = ['understood', 'cause'] as const
 const changesOf = (before: Handling, after: Handling): ThreadChange[] =>
   FIELDS.filter((f) => (before[f] ?? '') !== (after[f] ?? '')).map((f) => ({ field: f, from: before[f] ?? '', to: after[f] ?? '' }))
 
+/**
+ * 펼치지 않은 대화에서 처음 보일 자리: 내 마지막 말부터 끝까지 (12/23 피드백: 마지막 글만 보이면 무엇에 답한 글인지 모른다).
+ * 끝이 내 말이면(막 보낸 답) 그 앞의 주고받음도 함께. 내 말이 없으면 마지막 글만
+ */
+export function talkStart(mine: readonly boolean[]): number {
+  let i = mine.length - 1
+  while (i > 0 && mine[i]) i--
+  const said = i < 0 ? -1 : mine.lastIndexOf(true, i)
+  return said >= 0 ? said : Math.max(0, i)
+}
+
 export function feedbackThread(e: Pick<FeedbackItem, 'status' | 'review'>): ThreadStep[] {
   const st = e.status
   if (!st) return []
