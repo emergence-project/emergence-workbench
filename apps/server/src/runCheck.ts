@@ -118,7 +118,7 @@ function firstPrompt(wb: Workbench, dir: string, m: Material, inputs: string[]):
 }
 
 /** 일 하나만 시킬 대화를 열 수 있는가 (증명 검토도 쓴다) */
-export function opener(chats: AgentChats | undefined, start: TaskStart): AgentChats {
+export function opener<T extends AgentChats>(chats: T | undefined, start: TaskStart): T {
   if (!chats) throw new WorkbenchError(409, tl('이 앱에서는 대화를 열 수 없습니다', 'Conversations are not available in this app'))
   if (!chats.hasAccount(start.agent ?? 'claude-code', start.account)) throw new WorkbenchError(404, tl('고른 계정이 이 컴퓨터에 없습니다. 계정을 다시 고르세요.', 'The picked account is not on this computer. Pick one again.'))
   return chats
