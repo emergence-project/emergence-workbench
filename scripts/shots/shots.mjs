@@ -639,6 +639,12 @@ try {
       // tikz 그림은 처음 깐 TinyTeX처럼 못 그린다 (서버의 422 답과 같은 꼴)
       await page.route(/\/api\/figures\/file\?id=[^&]*\.tikz/, (route) => route.fulfill({ status: 422, json: { error: options.lang === 'en' ? "Could not draw the tikz figure: ! LaTeX Error: File `standalone.cls' not found." : "tikz 그림을 그리지 못했습니다: ! LaTeX Error: File `standalone.cls' not found." } }))
     }
+    if (name === 'repos') {
+      // 긴 브랜치 이름 (12/23 피드백): 예제는 git 저장소가 아니라, 긴 브랜치에 있는 저장소의 답을 넣는다. 저장소 이름이 글자 단위로 꺾이면 안 된다
+      await page.goto('about:blank')
+      const repo = { state: 'ok', branch: 'claude/reader-graph-boundary-coloring-check-2026-12-23', remote: { name: 'origin', shown: 'example/map-coloring', web: null }, upstream: 'origin/main', ahead: 0, behind: 0, dirty: 0, untracked: 0, fetchedAt: Date.now() }
+      await page.route(/\/api\/researches\/[^/]+\/repo(\?.*)?$/, (route) => route.fulfill({ json: { repo } }))
+    }
     if (name === 'notice-bell') {
       // 반영 대기 새 버전 (11/30 결정 4 A): 예제 모드는 앱 업데이트를 쓰지 않아, 받아 빌드해 두고 대화 하나를 기다리는 상태를 가로채 보인다
       const status = { running: 'a'.repeat(40), head: 'b'.repeat(40), branch: 'main', upstream: 'origin/main', behind: 0, blocked: null, incoming: ['Missing concept note screen (#821)', 'Info panel menu (#815)'], resolved: [], prepared: true, started: 'a'.repeat(40), waitingAgents: 1, waitingUntil: new Date(Date.now() + 18 * 60_000).toISOString() }
@@ -1001,6 +1007,7 @@ try {
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'repos') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('latex-tex-') || name === 'settings-account-tex') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
