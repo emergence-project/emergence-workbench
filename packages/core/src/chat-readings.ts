@@ -2,7 +2,7 @@
  * 한 줄을 여러 가지로 읽기 (명세 126 · 127): 셸마다 다르게 읽는 기호가 있고, 돌려보내기의 받는 이름을 chat-shell.ts 의 redirects 가 끝까지 읽지 못하는 꼴이 있다.
  * 받는 쪽(chat-bypass.ts · chat-auto.ts)은 원래 글과 여기서 고쳐 쓴 글을 모두 판정해 무거운 쪽을 쓴다: 읽기를 더할 뿐이라 이것으로 가벼워지는 줄은 없다
  */
-import { bare, heredocVariants, prepare, substitutions } from './chat-shell.js'
+import { bare, heredocVariants, prepare, redirects, segments, substitutions, words } from './chat-shell.js'
 
 /**
  * bash로 읽은 글 (명세 126): bash는 >! · >>! · >&! · &>! 뒤에 빈칸이 오면 「!」라는 파일에 쓰고 그 뒤를 명령으로 읽는다. zsh는 그 뒤 낱말을 파일로 읽는다.
@@ -165,13 +165,28 @@ const PLACES_MAX = 2000
 /** 판정 한 번(맨 바깥 글 하나)에서 안쪽 글들이 따로 보는 자리의 총수: 겹칠 때마다 일이 곱절로 늘지 않게 한다 */
 const INNER_TAILS_MAX = 256
 let innerTails = INNER_TAILS_MAX
-/** 받는 줄에 이런 이름이 있거나 줄이 | 로 끝나면 히어독 본문을 셸이 읽을 수 있다 */
-const BODY_RUNS = /(^|[\s/;|&(])(\w*sh|eval|source|\.|xargs|env)(?=[\s;|&)<>]|$)|\|&?\s*$/
-/** at 의 << 가 따옴표 친 구분자의 히어독이고 셸이 받지 않으면, 본문을 뺀 글. 본문은 글자 그대로라 그 안의 꺾쇠는 돌려보내기가 아니다. 아니면 null */
+/**
+ * 히어독 본문을 명령으로 돌리지 않는 것을 아는 명령의 처음 (본문은 글로만 간다). 여기 없는 명령이 줄에 하나라도 있으면 본문을 빼지 않는다: 셸 · eval · 묶음 · 함수 · 산술을 하나하나 찾지 않는다.
+ * 더할 때는 받은 글이나 인자를 셸로 돌리는 길이 없는지 본다 (git -c alias · pnpm exec · sed e · sort --compress-program 은 그래서 없다)
+ */
+const BODY_SAFE = /^(?:(?:cat|tee|mkdir|cd|ls|echo|printf|wc|head|tail|grep|touch|rm|cp|mv|chmod|pwd|true)(?: |$)|git (?:add|commit|tag|status|diff|log|show|push)(?: |$)|gh (?:pr|issue|release) |python3?(?: -)?$|(?:python3?|node) [\w./]|pnpm (?:-s )?(?:test|type-check|lint|build)(?: |$)|npx (?:tsc|vitest)(?: |$))/
+const bodySafe = (cmd: string): boolean => !/[<>=]\(/.test(cmd) && substitutions(cmd).inner.every(bodySafe) && segments(cmd).every((seg) => {
+  const w = words(redirects(seg).rest)
+  while (/^[A-Za-z_]\w*=[^$`]*$/.test(w[0] ?? '')) w.shift()
+  return !w.length || BODY_SAFE.test(w.slice(0, 4).join(' '))
+})
+/** 맨 바깥 줄의 모든 명령이 BODY_SAFE 인지. 안쪽 글은 자기만 봐서는 그 출력이 어디로 가는지 모르니 이것을 따른다 */
+let bodiesAreText = false
+/** at 의 << 가 따옴표 친 구분자의 히어독이면 본문을 뺀 글. 본문은 글자 그대로라 그 안의 꺾쇠는 돌려보내기가 아니다. 아니거나, 받는 줄의 따옴표 · 묶음이 줄을 넘으면(본문이 시작하는 곳을 모른다) null */
 function withoutBody(cmd: string, at: number): string | null {
-  const m = /^<<(-?)[ \t]*(?:'(\w+)'|"(\w+)")(?=[\s;&|<>)])/.exec(cmd.slice(at, at + 80))
+  const m = /^<<(-?)[ \t]*(?:'(\w+)'|"(\w+)")(?=[ \t\n;&|<>)])/.exec(cmd.slice(at, at + 80))
+  // (구분자 뒤의 \r · \f 는 셸에게 구분자의 글자라 끝 줄이 달라진다)
   const nl = cmd.indexOf('\n', at)
-  if (!m || nl < 0 || BODY_RUNS.test(cmd.slice(cmd.lastIndexOf('\n', at) + 1, nl))) return null
+  if (!m || nl < 0) return null
+  for (let i = at + m[0].length; i < nl;) {
+    i = /["'$`\\]/.test(cmd[i]!) ? Math.max(i + 1, skipUnit(cmd, i, '')) : i + 1
+    if (i > nl) return null
+  }
   const end = new RegExp(`\\n${m[1] ? '\\t*' : ''}${m[2] ?? m[3]}(?=\\n|$)`, 'g')
   end.lastIndex = nl
   const hit = end.exec(cmd)
@@ -181,21 +196,24 @@ function withoutBody(cmd: string, at: number): string | null {
 const agreed = (cmd: string, ends: number[]) => (ends[0]! <= cmd.length && ends.every((x) => x === ends[0]) ? ends[0]! : 0)
 /**
  * 셸이 읽지 않는 것이 확실한 히어독 본문을 뺀 글. 뺀 것이 없으면 받은 글 그대로 (명세 127의 읽기만 쓴다. 원래 글은 받는 쪽이 따로 판정한다). 끝을 모르는 글이 나오면 거기서 멈춘다: 그 뒤의 << 는 따옴표 안일 수 있다.
- * "$(cat <<'E' … )" 는 맨 바깥(zsh)에서만 본다: bash 3.2는 치환 안의 본문에서도 괄호와 따옴표의 짝을 센다
+ * 맨 바깥 줄의 명령이 모두 BODY_SAFE 일 때만 뺀다
  */
 function withoutBodies(cmd0: string, depth: number): string {
-  if (!/<<-?[ \t]*['"]/.test(cmd0)) return cmd0
+  if ((depth > 0 && !bodiesAreText) || !/<<-?[ \t]*['"]/.test(cmd0)) return cmd0
   let cmd = prepare(cmd0), cut = false
   const drop = (at: number) => { const x = withoutBody(cmd, at); if (x !== null) { cmd = x; cut = true } }
   for (let i = 0; i < cmd.length;) {
-    const cat = depth === 0 && /["$]/.test(cmd[i]!) ? /^(?:"[^"\\$`]*)?\$\(cat[ \t]+(?=<<)/.exec(cmd.slice(i, i + TAIL_LENGTH)) : null
+    const cat = /["$]/.test(cmd[i]!) ? /^(?:"[^"\\$`]*)?\$\(cat[ \t]+(?=<<)/.exec(cmd.slice(i, i + TAIL_LENGTH)) : null
     if (cat) drop(i + cat[0].length)
     if (cmd.startsWith('<<', i)) { if (cmd[i + 2] !== '<') drop(i); i += cmd[i + 2] === '<' ? 3 : 2; continue }
     const end = /["'$`\\]/.test(cmd[i]!) ? agreed(cmd, WAYS.map((way) => skipUnit(cmd, i, way))) : i + 1
     if (!end) break
     i = Math.max(end, i + 1)
   }
-  return cut ? cmd : cmd0
+  if (!cut) return cmd0
+  // (본문을 뺀 자리에 남은 구분자 줄은 명령이 아니다)
+  if (depth === 0 && bodySafe(cmd.replace(/(<<-?[ \t]*(['"])(\w+)\2[^\n]*\n)\n\t*\3(?=\n|$)/g, '$1'))) bodiesAreText = true
+  return bodiesAreText ? cmd : cmd0
 }
 /**
  * 끝을 모르는 이름 뒤의 글들 (명세 127). 큰따옴표 안의 ${ … } 에 따옴표가 겹치면 이름의 끝이 셸마다, 그 안의 연산자(:- · # · %)마다 다르다.
@@ -289,6 +307,7 @@ export function readings(cmd: string, depth: number): Readings {
   if (depth >= BOTH_DEPTH) return { cmd: bashReading(cmd, />&!(?=[ \t])/g, '"!"') ?? cmd, docs: [], old: [], zsh: [], bash: [], ksh: [], unread: false }
   const docs = depth < 3 ? heredocVariants(cmd).slice(0, depth === 0 ? 4 : 1) : []
   const base = [cmd, ...docs]
+  if (depth === 0) bodiesAreText = false
   // (# 읽기가 먼저다: 본문을 뺄 때 prepare 가 주석을 정리한다)
   const texts = [...new Set([...base, ...base.flatMap((x) => hashReading(x) ?? [])].map((x) => withoutBodies(x, depth)))]
   const read = (by: (x: string) => string | null) => texts.flatMap((x) => by(x) ?? [])

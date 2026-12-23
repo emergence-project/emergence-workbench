@@ -266,7 +266,15 @@ export const treeGits = (cmd: string): TreeSeen => watchTree(cmd, () => { neverB
  */
 function neverUnread(cmd0: string): NeverBypass | undefined {
   const cmd = prepare(cmd0)
-  const text = `${cmd}\n${cmd.replace(/\$\{\w+\}|\$\{\w*:?[-=+]|\$\w+|["'\\{}]/g, '')}`
+  // 적어 둔 변수(c=set; git re$c)는 값으로 (값에 다른 변수가 든 것까지 몇 번), 나머지 펼침과 따옴표는 뗀다
+  const vars = [...cmd.matchAll(/(?<![\w$])([A-Za-z_]\w*)=["']?([^\s;&|"'()<>`]*)/g)].slice(0, 64)
+  let letters = cmd
+  for (let n = 0; n < 3; n++) for (const v of vars) letters = letters.replace(new RegExp(`\\$(?:${v[1]}(?!\\w)|\\{${v[1]}\\})`, 'g'), () => v[2]!)
+  letters = letters.replace(/\$\{\w+\}|\$\{\w*:?[-=+]|\$\w+|\$(?=['"])|["'\\]/g, '')
+  // 중괄호로 쪼갠 낱말: 저마다 펼친다 (res{e,}t)
+  const braced = (x: string) => /^([^{}]*)\{([^{}]*,[^{}]*)\}(.*)$/.exec(x)
+  const open = (x: string, n = 0): string[] => { const m = n < 4 ? braced(x) : null; return m ? m[2]!.split(',').slice(0, 8).flatMap((y) => open(m[1]! + y + m[3]!, n + 1)) : [x] }
+  const text = `${cmd}\n${letters.split(/\s+/).flatMap((x) => open(x)).join(' ').replace(/[{}]/g, '')}`
   if (/workbench/i.test(text)) return 'workbench-write'
   if (/push|send-pack/.test(text)) return 'force-push'
   if (/reset/.test(text)) return 'reset-hard'
