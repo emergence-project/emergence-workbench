@@ -329,6 +329,7 @@ export abstract class AgentChatsBase {
   }
 
   protected begin(c: Stored, prompt: string, images?: ImageIn[], typed = false): void {
+    expirePermissionCards(c) // 새 말로 차례를 열면 다시 켠 뒤 남은 옛 허락 카드는 닫는다: 일하는 동안에는 답을 받지 못해 허락이 버려진다 (12/23)
     // 다시 시작 기다림을 건너뛰는 차례(typed: 사용자가 입력란에서 보낸 지시)는 기다림에 줄 선 차례 뒤에 서지 않고 자리만 본다
     if (this.holdsBack(c, typed) || (!this.unlimited(c) && (this.deps.holding?.() ? !this.canStart(false) : this.queue.length || !this.canStart()))) {
       c.state = 'queued'

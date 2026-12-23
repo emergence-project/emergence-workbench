@@ -26,6 +26,28 @@
 .td-old { margin-bottom: var(--sp-3); }
 .td-zone { display: flex; flex-direction: column; gap: var(--sp-2); }
 .td-zone p { margin: 0; }
+/* 「새 대화에 맡기기」 카드와 맡긴 작업 (TaskHandOver.tsx, 12/23): 틀은 피드백 카드의 고치기 칸이고, 이름이 길어 이름 칸만 넓힌다 */
+.ho-card { flex: none; }
+.ho-card .ac-fbcard-field > span { width: 5.5em; overflow-wrap: anywhere; }
+.ho-value { flex: 1; min-width: 0; }
+.ho-value textarea { display: block; width: 100%; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); line-height: 1.5; resize: vertical; }
+.ho-acts { margin-left: auto; flex-wrap: nowrap; }
+.ho-note {margin: var(--sp-2) 0 0; }
+.ho-said { padding-top: var(--sp-1); color: var(--text-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ho-handed { align-self: flex-end; box-sizing: border-box; width: 88%; list-style: none; }
+.ho-handed > .ac-bar-line { width: 100%; padding: 0; }
+.ho-sent { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+/* 글 입력란의 참조 (RefMenu.tsx · RefsField.tsx · ReadyArea.tsx, 12/23): 메뉴는 맨 위 층에 떠서 자리(left · top)를 부품이 정한다 */
+.rf-menu { position: fixed; inset: auto; right: auto; box-sizing: border-box; margin: 0; }
+.rf-refs { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.rf-refs .ac-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.rf-refs .ac-chip { max-width: 100%; margin: 0; }
+.rf-box { padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); cursor: text; }
+.rf-box:focus-within { border-color: var(--accent); }
+.rf-box > input, .field .rf-box > input { width: 100%; min-width: 0; padding: 2px 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.rf-peek { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-xs); }
+.rf-ready { padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font-size: var(--fs-sm); line-height: 1.5; overflow-wrap: anywhere; cursor: text; }
+.rf-ready:hover, .rf-ready:focus-visible { border-color: var(--text-3); }
 .td-why { white-space: normal; overflow-wrap: anywhere; }
 /* 표가 문서보다 넓으면 이 칸 안에서 옆으로 민다 */
 .td-runs { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-lg); }

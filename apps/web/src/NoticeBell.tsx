@@ -31,9 +31,11 @@ import { Tag } from './parts/Tag'
 import { IconButton, TextButton } from './parts/Button'
 
 /** 종류 = 처리하러 가는 화면. 질문 · 지시는 기록, 대화는 에이전트 대화 */
-type Kind = 'question' | 'order' | 'task' | 'edit' | 'flow' | 'chat' | 'feedback' | 'update' | 'error' | 'check' | 'repo' | 'about' | 'person' | 'answer' | 'archive' | 'experiment' | 'rule'
+type Kind = 'question' | 'order' | 'task' | 'edit' | 'flow' | 'chat' | 'feedback' | 'update' | 'error' | 'check' | 'repo' | 'about' | 'person' | 'answer' | 'archive' | 'experiment' | 'rule' | 'elsewhere'
 export interface Notice {
   key: string; kind: Kind; text: string
+  /** 수로만 아는 알림 가운데 무엇인지로 가르는 것: 수가 같아도 이것이 다르면 새 알림이다 (다른 컴퓨터의 새 프로젝트) */
+  id?: string
   /** 답할 것인가 (아니면 소식) */
   need: boolean
   /** 생긴 때. 수로만 아는 답할 것(맡긴 일 · 수정 검토 · 흐름)은 없다 */
@@ -61,7 +63,7 @@ const KIND_NAME: Record<Kind, string> = {
   question: t('질문', 'Question'), order: t('지시', 'Instruction'), task: t('작업 결과', 'Task result'), edit: t('수정 검토', 'Edit review'), flow: t('흐름', 'Flow'),
   chat: t('대화', 'Conversation'), feedback: t('피드백', 'Feedback'), update: t('업데이트', 'Update'), error: t('오류', 'Error'),
   check: t('점검', 'Check'), repo: t('저장소', 'Repository'), about: t('소개', 'About'), person: t('추천', 'Suggestion'), answer: t('답', 'Answer'), archive: t('보관', 'Archive'),
-  experiment: t('실험', 'Experiment'), rule: t('규칙', 'Rule'),
+  experiment: t('실험', 'Experiment'), rule: t('규칙', 'Rule'), elsewhere: t('다른 컴퓨터', 'Other computer'),
 }
 /** 프로젝트가 아닌 곳의 기호: 레일의 그 화면 아이콘 */
 const PLACE_ICON: Record<string, ReactNode> = { [APP_SELF]: Icon.update, [APP_RID]: Icon.feedback, [LIBRARY_RID]: Icon.library, [PAPERS]: Icon.papers, [FIGURES]: Icon.figures, [NETWORK]: Icon.network }
@@ -135,7 +137,7 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
   for (const [kind, by, text, open] of counted) for (const [rid, n] of Object.entries(by ?? {})) if (n > 0) need.push({ key: `${kind}:${rid}`, kind, need: true, place: rid, n, text: text(n), open: () => open(rid) })
   for (const x of tidy) news.push({ key: `archive:${x.rid}:${x.ready}`, kind: 'archive', need: false, place: x.rid, n: x.ready, text: t(`완료 기록 ${x.done}개 · ${x.ready}개를 보관으로 옮길 수 있음`, `${x.done} done records · ${x.ready} can move to the archive`), open: () => go({ page: 'records', rid: x.rid }) })
   // 수가 바뀌면 열쇠가 바뀌어, 읽은 소식도 새로 늘면 다시 새 소식이 된다
-  for (const c of counts) if ((c.n ?? 0) > 0) (c.need ? need : news).push({ ...c, key: `count:${c.kind}:${c.place ?? ''}:${c.n}` })
+  for (const c of counts) if ((c.n ?? 0) > 0) (c.need ? need : news).push({ ...c, key: `count:${c.kind}:${c.place ?? ''}:${c.id ?? c.n}` })
   for (const c of chats) {
     const place = c.rid === CENTRAL_RID ? undefined : c.rid
     if (c.shipped && c.pr) news.push({ key: `shipped:${c.id}`, kind: 'update', need: false, at: c.updated, place: APP_RID, text: `#${c.pr.number} ${c.title}`, open: () => go({ page: 'feedback', ...(c.feedback && { key: c.feedback }) }) })
