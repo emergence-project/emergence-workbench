@@ -83,6 +83,8 @@ code:
   - 출처: #959
 - **자동 처리를 켜면 종류 고르기 대신 맡은 대화로 이야기하고, 끄면 의견을 보낸다.** (2026-12-23)
   - 까닭: 글이 곧바로 대화로 가는데 종류를 또 고르게 해, 사용자와 에이전트가 헷갈렸다.
+  - 다시 볼 때: 에이전트가 대화의 말을 승인으로 잘못 읽는 일이 생길 때.
+  - 출처: 사용자 결정(12/23 「좋아 이대로 하자」)
 
 <!-- en -->
 - Pick one turn: All, Your turn, Agent's turn or Done. All leaves out Done. When the user opens the page, Your turn is picked if there is any, otherwise All, and leaving the page resets it. The user can also filter by kind (fix, question, suggestion).
@@ -140,3 +142,5 @@ code:
   - Source: #959
 - **With auto handling on, the user talks in the handling conversation instead of picking a kind; with it off, they send a reply.** (2026-12-23)
   - Why: the text went straight to a conversation, yet the user still had to pick a kind, which confused both the user and the agent.
+  - Revisit when: an agent wrongly reads words in the conversation as approval.
+  - Source: the user's decision (12/23)

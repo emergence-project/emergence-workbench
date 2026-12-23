@@ -77,6 +77,8 @@ code:
   - 출처: #882
 - **크게 본 창의 위 줄을 그림 쪽과 대화 쪽으로 나누고 경계선을 둔다. 판단 단추는 그림 쪽에 둔다.** (2026-12-23)
   - 까닭: 판단하는 것은 그림이고, 두 칸의 경계가 보이지 않았다.
+  - 다시 볼 때: 크게 본 창의 위 줄에 단추가 더 들어올 때.
+  - 출처: 사용자 결정(12/23 「버튼의 위치가 대화쪽보다는 시안쪽이 낫지 않아?」)
 
 <!-- en -->
 - Feedback is handled by the kind the user picked when they left it (fix, question, suggestion). Agents do not change the kind.
@@ -133,3 +135,5 @@ code:
   - Source: #882
 - **The top row of the large view splits into a picture side and a conversation side with border lines, and the decision button is on the picture side.** (2026-12-23)
   - Why: what the user decides on is the picture, and the edge between the two parts did not show.
+  - Revisit when: more buttons come into the top row of the large view.
+  - Source: the user's decision (12/23)
