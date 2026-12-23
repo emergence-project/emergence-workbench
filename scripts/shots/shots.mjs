@@ -934,7 +934,8 @@ try {
         // 주제 · 노트 위젯은 펴면 칸 안에서 내리지 않고 내용만큼 늘어 아래 위젯을 민다 (12/13, #1274). 늘어난 위젯은 잘리지 않아야 한다
         let grown = 0
         for (const item of document.querySelectorAll('.wg-item.is-grown')) {
-          grown++
+          // 소개 위젯은 접혀 있어도 내용만큼 늘어나 있다(12/23): 펴진 것만 센다
+          if (item.querySelector('.wg-more[aria-expanded="true"]')) grown++
           for (const el of item.querySelectorAll('.wg-body, .ov-widget, .ov-scroll')) {
             if (el instanceof HTMLElement && el.scrollHeight > el.clientHeight + 1) out.push(`${item.getAttribute('data-widget')}: 늘어난 위젯이 잘림 (${el.className})`)
           }
@@ -943,14 +944,15 @@ try {
       })
       const closed = await check()
       const bad = [...closed.out]
-      const toggle = page.locator('.wg-item .wg-more').first()
+      // 「더 보기」마다 하나씩 펴 본다 (12/23: 첫째만 누르면 소개가 첫째일 때 노트 · 주제를 보지 못한다)
+      const toggles = page.locator('.wg-item .wg-more:visible')
+      const count = await toggles.count()
       let tried = '펼칠 것 없음'
-      if (await toggle.count()) {
+      for (let i = 0; i < count; i++) {
+        const toggle = toggles.nth(i)
         await toggle.click()
         const open = await check()
-        // 소개 위젯은 펴지 않아도 늘 내용만큼 늘어나 있으므로, 펴기 전보다 하나 늘었는지를 본다
-        const grew = open.grown - closed.grown
-        if (open.opened + grew !== 1) bad.push(`펼친 상자가 ${open.opened}개, 새로 늘어난 위젯이 ${grew}개`)
+        if (open.opened + open.grown !== 1) bad.push(`펼친 상자가 ${open.opened}개, 늘어난 위젯이 ${open.grown}개`)
         bad.push(...open.out.map((b) => `펼침 — ${b}`))
         // 끝까지 내린 뒤 접으면 맨 위로 돌아오고 「더 보기」가 다시 보인다 (12/6: 내린 자리에 남아 앞쪽이 갇히던 것)
         await page.evaluate(() => { for (const el of document.querySelectorAll('.wg-fit.open, .ov-scroll.open')) el.scrollTop = el.scrollHeight })
@@ -961,8 +963,8 @@ try {
           more: [...document.querySelectorAll('.wg-item .wg-more')].filter((el) => el.getClientRects().length > 0).length,
         }))
         if (after.stuck.length) bad.push(`접은 뒤 내린 자리에 남음: ${after.stuck.join(', ')}`)
-        if (after.more === 0) bad.push('접은 뒤 「더 보기」가 사라짐')
-        tried = '펴고 내리고 접음'
+        if (after.more !== count) bad.push(`접은 뒤 「더 보기」가 ${count}개에서 ${after.more}개로 바뀜`)
+        tried = `${count}개를 하나씩 펴고 내리고 접음`
       }
       console.log(`  위젯 넘침 ${bad.length ? `틀림: ${bad.join(' · ')}` : '맞음'} (${tried})`)
       for (const b of bad) problems.push(`${name}: 위젯 넘침 — ${b}`)
