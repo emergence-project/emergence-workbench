@@ -205,9 +205,10 @@ describe('확정 카드', () => {
     expect(s.cards()[0]!.told).toBe(true)
   })
   /** 이 수정 전의 앱이 남긴 꼴: 도는 카드가 든 채 보관 · 압축된 대화 파일 (표시 칸 없음) */
-  const packOnDisk = (s: Awaited<ReturnType<typeof setup>>) => {
+  const packOnDisk = (s: Awaited<ReturnType<typeof setup>>, answeredAt?: string) => {
     const file = path.join(s.dir, `${s.id}.json`), gz = path.join(s.dir, `${s.id}.items.json.gz`)
-    const c = JSON.parse(fs.readFileSync(file, 'utf8')) as { items: unknown[]; packed?: number; archived?: boolean }
+    const c = JSON.parse(fs.readFileSync(file, 'utf8')) as { items: { kind: string; answeredAt?: string }[]; packed?: number; archived?: boolean }
+    if (answeredAt) for (const x of c.items) if (x.kind === 'confirm') x.answeredAt = answeredAt
     fs.writeFileSync(gz, zlib.gzipSync(JSON.stringify(c.items)))
     fs.writeFileSync(file, JSON.stringify({ ...c, archived: true, packed: c.items.length, items: [] }))
     return { file, gz, read: () => JSON.parse(fs.readFileSync(file, 'utf8')) as { items: unknown[]; packed?: number; packedConfirm?: boolean } }
@@ -241,13 +242,43 @@ describe('확정 카드', () => {
     await vi.waitFor(() => expect(disk.read().packedConfirm).toBe(false))
     expect(s.stored(next)).toMatchObject({ packed: expect.any(Number), items: [] })
     next.stopAll()
-    // 압축 파일을 읽으면 깨진 파일로 보고 옆으로 옮긴다: 그대로 있으면 읽지 않은 것이다
-    fs.writeFileSync(disk.gz, 'not gzip')
-    const third = s.start()
-    third.resumeRestarted()
-    await new Promise((r) => setTimeout(r, 50))
-    expect(fs.readFileSync(disk.gz, 'utf8')).toBe('not gzip')
-    expect(fs.readdirSync(s.dir).filter((f) => f.includes('.items.json.gz'))).toHaveLength(1)
+    const read = vi.spyOn(fs, 'readFileSync')
+    try {
+      const third = s.start()
+      third.resumeRestarted()
+      await new Promise((r) => setTimeout(r, 50))
+      expect(s.stored(third)).toMatchObject({ packed: expect.any(Number), packedConfirm: false })
+      expect(read.mock.calls.some(([p]) => p === disk.gz)).toBe(false)
+    } finally { read.mockRestore() }
+    // 표시 칸이 없는 옛 줄은 읽는다 (위 단언이 읽기를 보는지 확인)
+    fs.writeFileSync(disk.file, JSON.stringify({ ...disk.read(), packedConfirm: undefined }))
+    const again = vi.spyOn(fs, 'readFileSync')
+    try {
+      const fourth = s.start()
+      fourth.resumeRestarted()
+      await vi.waitFor(() => expect(again.mock.calls.some(([p]) => p === disk.gz)).toBe(true))
+    } finally { again.mockRestore() }
+  })
+  it('131 압축되어 멈춘 옛 「PR까지만」 카드가 올리지 못한 채 기한을 넘겼으면 다시 켜도 올리지 않고 멈춘다. 기한 안이면 잇는다', async () => {
+    for (const [answeredAt, state] of [[new Date(Date.now() - 61 * 60_000).toISOString(), 'stopped'], [undefined, 'pr']] as const) {
+      const s = await setup(), { card } = await s.ask()
+      let go = () => {}
+      s.hub.hold = new Promise<void>((r) => { go = r })
+      s.answer(card, 'pr')
+      expect(s.cards()[0]!.state).toBe('pushing')
+      s.chats.stopAll(); go()
+      const disk = packOnDisk(s, answeredAt)
+      s.hub.hold = undefined
+      const next = s.start()
+      next.resumeRestarted()
+      await vi.waitFor(() => expect(s.stored(next).items.find((x) => x.kind === 'confirm')).toMatchObject({ state }))
+      await new Promise((r) => setTimeout(r, 30))
+      expect(s.pushed()).toBe(state === 'pr' ? s.sha : '')
+      expect(s.wrote).toEqual(state === 'pr' ? ['create'] : [])
+      if (state === 'stopped') expect(s.cards(next)[0]!.why).toContain('보관할 때 일이 끊겨')
+      expect(disk.read().packed).toBeUndefined()
+      expect(s.wakes()).toHaveLength(0) // 보관한 대화는 알림을 받지 않는다
+    }
   })
   it('읽기 전용 · 앱 고치기 대화는 카드를 열지 못한다', async () => {
     const s = await setup(), read = s.chats.create({ rid: 'alpha', text: '읽기', title: '읽기', write: 'read' }).id

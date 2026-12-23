@@ -251,6 +251,20 @@ describe('올리기 · PR · 합치기', () => {
     expect(got.why).toContain('거절')
     expect(f.merges).toHaveLength(2)
   }, 30_000)
+  it('131 C3 다시 보내기는 세 번까지다: 요청과 확인이 거듭 끊기면 네 번 보낸 뒤 기한에 멈춘다', async () => {
+    const h = hub(), one = commit('b.md', 'b'), merges: string[][] = [], before = g(far, 'rev-parse', 'main')
+    let cut = false
+    const io: ConfirmIO = { ...h.io, gh: async (a) => {
+      if (a[1] === 'merge') { merges.push(a); cut = true; throw new Error('network is down') }
+      if (a[1] === 'view' && cut) { cut = false; throw new Error('network is down') }
+      return h.io.gh(a)
+    } }
+    const got = await run(io, { ...await opened(h, one), answeredAt: new Date(Date.now() - 60 * 60_000 + 1500).toISOString() })
+    expect(got).toMatchObject({ state: 'stopped' })
+    expect(got.why).toContain('합치기를 보냈지만')
+    expect(merges).toHaveLength(4)
+    expect(g(far, 'rev-parse', 'main')).toBe(before)
+  }, 30_000)
   it('C4 GitHub 로그인 없음', async () => {
     const h = hub(), one = commit('b.md', 'b'), it1 = await card(h.io, [one])
     h.o.login = false

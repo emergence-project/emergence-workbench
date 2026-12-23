@@ -5,7 +5,8 @@
  * - 끝나거나 멈춘 결과는 대화를 한 번 깨워 전한다. 일하는 중 · 답을 기다림 · 사용자가 멈춤이면 풀린 뒤에. 그 전에 대화가 말을 받으면 그 말 앞에 붙는다. 「하지 않기」는 깨우지 않는다.
  * - 도는 중에 앱이 다시 켜지면 같은 카드로 이어 간다.
  * - 확정이 도는 카드가 있는 대화는 보관해도 원문을 압축하지 않는다(agentCentral.ts tidyOne이 confirmBusy를 본다). 압축하면 줄이 비어 일이 말없이 끊긴다 (명세 131).
- *   이 수정 전에 그렇게 멈춘 카드는 켤 때 풀어서 잇는다. 보관한 대화는 결과 알림을 받지 않는다: 결과는 카드에 남고 꺼내면 보인다.
+ *   이 수정 전에 그렇게 멈춘 카드는 켤 때 풀어서 잇는다. 올리지 못한 채 기한이 지난 것은 「PR까지만」이어도 잇지 않고 멈춘다.
+ *   보관한 대화는 결과 알림을 받지 않는다: 결과는 카드에 남고, 꺼낸 뒤 앱이 다음에 결과를 전할 때 대화에도 전한다.
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -21,7 +22,7 @@ import { CC_COMMAND, promptOf } from './agentPrompts.js'
 import { packFile } from './agentTidy.js'
 import { machineName } from './backup.js'
 import { t } from './i18n.js'
-import { inspectBranch, realIO, runConfirm, type ConfirmIO } from './repoConfirm.js'
+import { confirmUntil, inspectBranch, realIO, runConfirm, type ConfirmIO } from './repoConfirm.js'
 import { WorkbenchError } from './workbench.js'
 
 /** 전하지 못한 결과를 다시 보는 간격 */
@@ -166,7 +167,8 @@ export abstract class ConfirmChats extends AlarmChats {
 
   /**
    * 압축된 대화에 도는 카드가 남았으면 풀어서 잇는다 (명세 131: 이 수정 전에는 확정 중에 보관하면 압축되어 카드가 「검사 기다림」에 멈췄다).
-   * 켤 때마다 압축 파일을 모두 읽지 않게 대화 줄의 packedConfirm을 본다. 칸이 없는 옛 줄만 한 번 읽어 칸을 적는다
+   * 켤 때마다 압축 파일을 모두 읽지 않게 대화 줄의 packedConfirm을 본다. 칸이 없는 옛 줄만 한 번 읽어 칸을 적는다.
+   * PR을 열지 못한 채 기한(답한 때 + 60분)이 지난 카드는 「PR까지만」이어도 잇지 않고 멈춘다: 오래전에 보관한 대화의 브랜치를 사용자가 모르는 사이에 올리지 않는다
    */
   private async resumePacked(): Promise<void> {
     for (const c of [...this.chats.values()]) {
@@ -183,8 +185,10 @@ export abstract class ConfirmChats extends AlarmChats {
       if (!c.packedConfirm) continue
       const open = this.must(c.id) // 압축을 푼다. 일이 끝나면 매시간 정리가 다시 압축한다
       delete open.packedConfirm
+      const run = cardsOf(open).filter(confirmRuns), late = run.filter((it) => !it.pr && Date.now() >= confirmUntil(it))
+      for (const it of late) { it.state = 'stopped'; it.why = t('대화를 보관할 때 일이 끊겨 끝내지 못했습니다. 다시 물어 주세요', 'The work was cut when the conversation was archived and did not finish. Ask again') }
       this.write(open)
-      for (const it of cardsOf(open)) if (confirmRuns(it)) this.startConfirm(open, it)
+      for (const it of run) if (!late.includes(it)) this.startConfirm(open, it)
     }
   }
 
