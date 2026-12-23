@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type { OutputRow } from './api'
-import { bytes, deletable, filterOutputs, NO_FILTER, sortOutputs, splitArchived, stateCounts, whenShort } from './outputsView'
+import { bytes, deletable, filterOutputs, NO_FILTER, repoFigures, sortOutputs, splitArchived, stateCounts, whenShort } from './outputsView'
 import { pageText, tableOf } from './OutputPreview'
 
 const row = (id: string, x: Partial<OutputRow> = {}): OutputRow => ({
   id, folder: `workbench/outputs/${id}/`, name: `${id}.md`, kind: 'report', group: 'file', ext: 'md', state: 'checked', stored: 'checked', size: 10, total: 10, outsideGit: false,
   versions: [{ n: 1, at: '2026-12-01T10:00', by: 'chat-a', size: 10, kept: true }], uses: [], created: '2026-12-01T10:00', updated: '2026-12-01T10:00', preview: 'text', hash: 'h', ...x,
+})
+
+describe('저장소에 이미 있는 그림 (빈 작업물 화면)', () => {
+  const at = (...paths: string[]) => repoFigures(paths.map((path) => ({ path })))
+  it('그림 파일과 그림 폴더의 PDF를 세고, 가장 많은 폴더의 첫 그림을 연다', () => {
+    expect(at('README.md', 'logo.png', 'manuscript/figs/a.pdf', 'manuscript/figs/b.pdf', 'manuscript/main.pdf')).toEqual({ count: 3, first: 'manuscript/figs/a.pdf' })
+  })
+  it('논문 PDF · 작업물 폴더 · 숨은 폴더는 세지 않는다', () => {
+    expect(at('papers/x.pdf', 'workbench/outputs/2026-12-01-a/a.svg', '.cache/figs/b.png')).toEqual({ count: 0, first: null })
+  })
 })
 
 describe('작업물 화면 계산', () => {
