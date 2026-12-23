@@ -95,7 +95,7 @@ function Compare({ repo, turn = true }: { repo: RepoInfo | null | undefined; tur
 function StateCells({ repo, compare, tip }: { repo: RepoInfo | null | undefined; compare: ReactNode; tip?: string }) {
   const changes = changesOf(repo)
   return <>
-    <td>{repo?.state === 'ok' && repo.branch ? <code>{repo.branch}</code> : <span className="muted">—</span>}</td>
+    <td>{repo?.state === 'ok' && repo.branch ? <code className="repos-branch" title={repo.branch}>{repo.branch}</code> : <span className="muted">—</span>}</td>
     <td title={tip}>{compare}</td>
     <td>{repo?.state !== 'ok' ? <span className="muted">—</span> : changes > 0 ?t(`${changes}개`, plural(changes, 'change')) : <span className="muted">{t('없음', 'None')}</span>}</td>
   </>

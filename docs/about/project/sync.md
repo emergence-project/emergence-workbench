@@ -26,7 +26,7 @@ code:
 ---
 <!-- ko -->
 - 에이전트 왼쪽 사이드바의 「저장소」 줄(12/23)은 프로젝트 하나의 브랜치와 GitHub와 같은지를 보입니다(「main · 같음」, 다르면 주황 「↓받을 수 ↑올릴 수」). 프로젝트는 고른 대상이고, 대상이 전체면 지금 연 대화의 프로젝트입니다. 누르면 그 저장소가 가운데에 열립니다. 정해진 프로젝트가 없으면 줄은 GitHub와 다른 프로젝트의 수를 보이고 설정 › 저장소를 엽니다.
-- 설정 › 저장소는 모든 프로젝트의 저장소를 한 표로 보입니다. 프로젝트마다 브랜치, GitHub와 같은지(받을 수 · 올릴 수), 커밋 안 한 변경, 언제 확인했는지를 보입니다. GitHub와 다른 프로젝트가 있으면 알림 종에 그 수가 뜹니다. 옛 주소 `#/repos`도 여기로 엽니다. 동기화하기는 이 표와 에이전트 › 저장소의 줄에만 있습니다.
+- 설정 › 저장소는 모든 프로젝트의 저장소를 한 표로 보입니다. 프로젝트마다 브랜치, GitHub와 같은지(받을 수 · 올릴 수), 커밋 안 한 변경, 언제 확인했는지를 보입니다. 긴 브랜치 이름은 …로 줄이고, 마우스를 올리면 전체를 보입니다. GitHub와 다른 프로젝트가 있으면 알림 종에 그 수가 뜹니다. 옛 주소 `#/repos`도 여기로 엽니다. 동기화하기는 이 표와 에이전트 › 저장소의 줄에만 있습니다.
 - 동기화하기는 그때 GitHub를 확인하고(git fetch), GitHub에 새 커밋이 있으면 받고, 이 컴퓨터에만 있는 커밋이 있으면 올립니다.
   - 받기는 빨리 감기만 합니다. 커밋 안 한 변경이 새 커밋과 같은 파일을 고쳤으면 받지 않습니다.
   - 양쪽에 새 커밋이 다 있으면 동기화하기 대신 「합치기」를 합니다(11/5). 두 쪽이 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨(rebase) 올립니다. 같은 파일을 고쳤거나 커밋 안 한 변경이 GitHub가 고친 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알립니다.
@@ -75,7 +75,7 @@ code:
 
 <!-- en -->
 - The "Repository" row in the left sidebar of Agents (12/23) shows one project's branch and whether it matches GitHub ("main · Same", or an orange "↓to pull ↑to push" when it differs). The project is the picked target; with All, it is the project of the open conversation. Clicking it opens that repository in the center. With no project to show, the row shows how many projects differ from GitHub and opens Settings › Repositories.
-- Settings › Repositories shows the repositories of all projects in one table. For each project it shows the branch, whether it matches GitHub (commits to pull and to push), uncommitted changes, and when it was checked. When a project differs from GitHub, the bell shows that count. The old address `#/repos` opens here too. Sync is only on the rows of this table and of Agents › Repository.
+- Settings › Repositories shows the repositories of all projects in one table. For each project it shows the branch, whether it matches GitHub (commits to pull and to push), uncommitted changes, and when it was checked. A long branch name is shortened with …, and hovering shows all of it. When a project differs from GitHub, the bell shows that count. The old address `#/repos` opens here too. Sync is only on the rows of this table and of Agents › Repository.
 - Sync checks GitHub right then (git fetch), pulls new commits from GitHub, and pushes commits that are only on this computer.
   - Pulling only fast-forwards. It does not pull when uncommitted changes touch the same files as the new commits.
   - When both sides have new commits, "Merge" takes the place of Sync (11/5). If the two sides changed different files, it moves this computer's commits after the GitHub commits (rebase) and pushes. If they changed the same files, or uncommitted changes touch files GitHub changed, nothing changes and those files are listed.
