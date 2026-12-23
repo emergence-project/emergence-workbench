@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { deleteLock } from '@rw/core'
 import { outputsApi, type OutputGroup, type OutputRow, type OutputState } from './api'
 import { qk } from './queries'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { go } from './router'
 
 /** 프로젝트의 작업물 (화면 캐시: 사이드바 줄 · 작업물 화면 · 정보 칸이 함께 쓴다) */
@@ -111,6 +111,12 @@ export const STATE_TIP: Record<OutputState, () => string> = {
   used: () => t('노트나 흐름의 시도가 근거로 가리킴 (근거에서 계산)', 'A note or a flow attempt points to it as evidence (computed from the evidence)'),
   checked: () => t('본 것', 'Looked at'),
   archived: () => t('보관함: 목록 아래 접힌 부분에', 'Archived: in the folded section at the bottom'),
+}
+
+/** 새 판 알림 (명세 114): 사용자가 아직 보지 않은 새 판으로 함께 바뀐 노트의 수. 없으면 null */
+export function changedNotes(o: Pick<OutputRow, 'uses'>): string | null {
+  const n = o.uses.filter((u) => u.changed).length
+  return n ? t(`노트 ${n}개도 바뀜`, `${plural(n, 'note')} changed too`) : null
 }
 
 /** 바이트 → 6KB · 1.1MB · 1.3GB */
