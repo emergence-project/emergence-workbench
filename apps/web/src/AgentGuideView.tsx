@@ -149,14 +149,3 @@ export function AgentGuidesPage() {
     <ProtectedPaths />
   </>)
 }
-
-/** 프로젝트 정보 › 규칙의 접은 줄: 이 프로젝트의 대화가 받는 지침 전체 */
-export function ProjectGuideRow({ rid }: { rid: string }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <details className="guide-row" data-ui="이 프로젝트의 대화가 받는 지침" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary><span className="guide-row-name">{t('이 프로젝트의 대화가 받는 지침', 'Guidance this project\'s conversations receive')}</span> <span className="muted">{t('앱 원칙 · 사용자 원칙 · 이 저장소의 규칙을 합친 글', 'App principles, your principles and this repository\'s rules combined')}</span></summary>
-      {open && <GuideText kind="project" project={rid} />}
-    </details>
-  )
-}

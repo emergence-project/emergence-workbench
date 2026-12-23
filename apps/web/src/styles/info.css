@@ -34,10 +34,6 @@
 .info-status h3 { font-size: var(--fs-sm); font-weight: var(--fw-title); margin: var(--sp-3) 0 var(--sp-1); }
 .info-status blockquote { margin: var(--sp-1) 0; padding-left: var(--sp-3); border-left: 2px solid var(--line); color: var(--text-3); }
 .info-status ul { padding-left: var(--sp-5); }
-/* 현황 · AGENTS.md 탭 (10/15) */
-.info-rule-file + .info-rule-file { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
-.info-rule-file > h3 { margin-top: 0; }
-.info-rule-file > h3 .muted { font-weight: var(--fw-normal); margin-left: var(--sp-2); }
 
 /* 현황 · 규칙 쪽의 줄 목록 (10/16 "프로젝트 정보 네 쪽") */
 .info-sec h2 { display: flex; align-items: baseline; gap: var(--sp-1); }
@@ -48,8 +44,8 @@
 .info-list { list-style: none; margin: 0; padding: var(--sp-1) 0; border: 1px solid var(--line); border-radius: var(--r-lg); font-size: var(--fs-sm); }
 .info-list > li + li { border-top: 1px solid var(--line); }
 .info-row { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-width: 0; padding: var(--sp-2) var(--sp-4); border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-button.info-row { cursor: pointer; }
-button.info-row:hover { background: var(--bg-hover); }
+button.info-row, summary.info-row { cursor: pointer; }
+button.info-row:hover, summary.info-row:hover { background: var(--bg-hover); }
 .info-row.ended { color: var(--text-3); }
 .info-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .info-row-meta { flex: none; font-size: var(--fs-xs); }
