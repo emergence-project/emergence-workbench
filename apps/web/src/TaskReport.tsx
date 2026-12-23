@@ -42,13 +42,13 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
   useNoteSections(scroller, t && !t.v2 ? tocOwner : null, t ? `${t.hash}` : '', '.tk-sec > h2')
   const [sendBack, setSendBack] = useState(false)
   const [dialog, setDialog] = useState<TaskDraft | null>(null)
-  if (!t) return <div className="ws-doc"><section className="pane"><Empty className="tk-empty tk-pad">{loaded ? `${tr('지시를 찾지 못했습니다', 'Instruction not found')}: workbench/tasks/${id}.md` : error ? tr(`지시 파일을 읽지 못했습니다: ${error}`, `Could not read the instruction file: ${error}`) : tr('불러오는 중…', 'Loading…')}</Empty></section></div>
+  if (!t) return <div className="ws-doc"><section className="pane"><Empty className="tk-empty tk-pad">{loaded ? `${tr('작업을 찾지 못했습니다', 'Task not found')}: workbench/tasks/${id}.md` : error ? tr(`작업 파일을 읽지 못했습니다: ${error}`, `Could not read the task file: ${error}`) : tr('불러오는 중…', 'Loading…')}</Empty></section></div>
   // 읽기 전용 작업 (명세 105): 모르는 형식 · 머리말 오류. 내용을 풀지 않고, 판단 · 답 · 다음 지시 단추를 두지 않는다
   if (t.readOnly) return (
     <div className="ws-doc" data-ui="보고서">
       <section className="pane">
         <PaneHead className="tk-rep-head" ui="머리줄">
-          <Tag caution data-ui="지시 상태">{readOnlyLabel()}</Tag>
+          <Tag caution data-ui="작업 상태">{readOnlyLabel()}</Tag>
           <span className="muted crumb">{t.file}</span>
         </PaneHead>
         <div className="tk-rep" ref={scroller}>
