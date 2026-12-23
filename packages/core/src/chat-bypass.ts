@@ -6,7 +6,7 @@
  * 옵션 줄임꼴(--har), 펼쳐서 만드는 옵션({--force,x} · --for${u}ce), 글자 그대로 적은 값의 변수(f=--force; git push $f)도 같은 것으로 읽는다
  */
 import { FD_EXEC, GIT_VALUE, GROUP_BUDGET, GROUP_TRIES, VARIANTS_MAX, leading, noteGroupVars, noteVars, variants, wrapped } from './chat-auto.js'
-import { alternatives, evalFlags, expandBraces, expandWords, hasBraces, heredocVariants, longOpt, prepare, reallyTemp, redirects, segments, splitGroups, substitutions, words } from './chat-shell.js'
+import { alternatives, evalFlags, expandBraces, expandWords, hasBraces, longOpt, own, prepare, readings, reallyTemp, redirects, segments, splitGroups, substitutions, words } from './chat-shell.js'
 import { noteCd, noteGh, noteGit, noteLost, treeWatching, watchTree, type TreeSeen } from './chat-tree.js'
 
 export type NeverBypass = 'force-push' | 'reset-hard' | 'delete-main' | 'rm-outside-temp' | 'workbench-write'
@@ -221,7 +221,7 @@ function segmentWords(w: string[], depth: number): NeverBypass | undefined {
   }
   if (prog === 'git') return git(a)
   if (prog === 'rm' && !line?.rmOk && (short(a, 'r') || short(a, 'R') || a.includes('--recursive')) && (short(a, 'f') || a.includes('--force')) && (!positional(a).length || !positional(a).every(inTemp))) return 'rm-outside-temp'
-  const writes = WRITERS[prog]
+  const writes = own(WRITERS, prog)
   if (writes && writes(a).some(wbReal)) return 'workbench-write'
   if (/^(sed|gsed|perl)$/.test(prog) && a.some((x) => /^(-i|--in-place|-\w*i)/.test(x)) && a.some(wb)) return 'workbench-write'
   if (INLINE.test(prog) && a.some((x) => /\bworkbench\//.test(x) && WRITE_CODE.test(x))) return 'workbench-write'
@@ -246,10 +246,11 @@ export function neverBypassBoxed(cmd0: string): NeverBypass | undefined {
  */
 export const treeGits = (cmd: string): TreeSeen => watchTree(cmd, () => { neverBypass(cmd) })
 function neverAny(cmd0: string, depth: number): NeverBypass | undefined {
-  // 히어독으로도 읽어 본다 (본문의 따옴표가 뒤 명령을 가리는 꼴). 원래 글에서 걸리면 그것으로
-  const hit = neverCore(cmd0, depth)
+  // 히어독으로도, 다른 셸로도 읽어 본다 (본문의 따옴표가 뒤 명령을 가리는 꼴, bash의 >! · zsh의 숫자 무늬). 원래 글에서 걸리면 그것으로
+  const { cmd, docs, shells } = readings(cmd0, depth)
+  const hit = neverCore(cmd, depth)
   if (hit) return hit
-  for (const alt of depth < 3 ? heredocVariants(cmd0).slice(0, depth === 0 ? 4 : 1) : []) {
+  for (const alt of [...docs, ...shells]) {
     const other = neverCore(alt, depth)
     if (other) return other
   }
@@ -312,7 +313,10 @@ const keep = (p: string) => SINK.test(p) || inTemp(p)
  * 파일 쓰기는 허락으로도 풀지 않고 하위 대화에 맡긴다). 돌려보내기(> · >> · heredoc을 받는 파일) · 쓰는 프로그램 · sed -i · 쓰는 코드를 본다
  */
 export function writesFiles(cmd0: string, depth = 0): boolean {
-  return outermost(cmd0, () => writesCore(cmd0, depth) || (depth < 3 ? heredocVariants(cmd0).slice(0, depth === 0 ? 4 : 1) : []).some((alt) => writesCore(alt, depth)))
+  return outermost(cmd0, () => {
+    const { cmd, docs, shells } = readings(cmd0, depth)
+    return [cmd, ...docs, ...shells].some((alt) => writesCore(alt, depth))
+  })
 }
 
 function writesCore(cmd0: string, depth: number): boolean {
@@ -345,7 +349,7 @@ function writesExpanded(w: string[], depth: number): boolean {
     // xargs 는 받은 낱말을 뒤에 붙인다: 어디인지 모르는 자리로 본다
     return wrapped(prog, a).some((inner) => typeof inner !== 'string' && writesWords(prog === 'find' ? inFind(inner, roots) : inner.includes('{}') ? inner : [...inner, '{}'], depth + 1))
   }
-  const writes = WRITERS[prog]
+  const writes = own(WRITERS, prog)
   if (writes && writes(a.filter((x) => !x.startsWith('-'))).some((x) => !keep(x))) return true
   // 임시 폴더 안에 밖을 가리키는 링크를 만들면 그 뒤의 「임시 폴더」 쓰기 · 지우기가 밖을 건드린다 (12/1): 가리키는 곳도 임시 폴더 안이어야 한다
   if (prog === 'ln' && positional(a).some((x) => !keep(x))) return true
