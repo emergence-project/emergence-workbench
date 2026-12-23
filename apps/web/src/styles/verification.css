@@ -8,7 +8,7 @@
 .vf-empty p { margin-bottom: var(--sp-2); }
 /* 폭이 좁으면 고르기 상자를 둘째 줄로 내린다 (논문 목록과 같은 꼴) */
 .vf-page { container: vf-page / inline-size; }
-@container vf-page (max-width: 620px) {
+@container vf-page (max-width: 760px) {
   .pane-head.lib-head { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-2); height: auto; min-height: var(--head-h); padding-block: var(--sp-2); }
   .lib-head-left:empty { display: none; }
   .lib-head-right { grid-column: 1; justify-content: flex-start; }

@@ -13,6 +13,7 @@ import { readRuns, recordRun } from '../taskRuns.js'
 import { TaskOpinions } from '../taskOpinions.js'
 import { handOver, keepClaim, startTask } from '../taskStart.js'
 import { closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan } from '../taskVerdict.js'
+import { checkedBody, lostCommits, material, startRunCheck } from '../runCheck.js'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
@@ -25,6 +26,15 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     if (!chat || !ctx.agentChats) return undefined
     try { return ctx.agentChats.get(chat).model } catch { return undefined }
   }
+  /** 앱이 검산하라고 연 대화면 시킨 것 (명세 110) */
+  /** 앱이 일 하나만 시켜 연 대화면 그 일. 검산이 아닌 일(뜻 점검)의 대화는 실행을 적지 않는다 */
+  const askedIn = (rid: string, chat: string | undefined) => (chat && ctx.agentChats?.list().some((c) => c.id === chat && c.rid === rid) ? ctx.agentChats.askedOf(chat) : undefined)
+  const checkIn = (rid: string, chat: string | undefined) => {
+    const asked = askedIn(rid, chat)
+    if (asked && asked.kind !== 'run-check') throw new WorkbenchError(403, t('이 대화는 실행을 적지 않습니다.', 'This conversation does not record runs.'))
+    return asked
+  }
+  const chatIn = (body: unknown): string | undefined => (body && typeof body === 'object' && 'chat' in body && typeof body.chat === 'string' ? body.chat : undefined)
   const agentOf = (req: { headers: Record<string, unknown> }): string | undefined => { const v = req.headers['x-rw-agent']; return typeof v === 'string' && v.trim() ? v.trim() : undefined }
   /** 사용자만 하는 것: 에이전트 이름표(x-rw-agent)가 붙은 요청은 거절한다 (옛 형식의 판단 · 답 · 다음 지시, 형식 2의 판정 · 1절 · 5절 · 확인 · 닫기) */
   const userOnly = (req: { headers: Record<string, unknown> }) => {
@@ -91,19 +101,39 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   // ---- 형식 2 (명세 106 PR 2). 요청마다 동기로 끝난다: 작업마다 쓰기가 한 줄로 서고, 한 대화에 작업이 하나만 생긴다 ----
   /** 형식 2 작업의 보고 (MCP report_task의 새 칸). taskId가 없으면 그 대화의 작업을 찾거나 만든다 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-reports', replies(C.Report2Reply), async (req): Promise<C.Report2Reply> =>
-    withBranch(req.params.rid, reportTask2(wbOf(req.params.rid), parseBody(C.Report2Body, req.body), agentOf(req))))
+  {
+    const { chat } = parseBody(C.Report2Body, req.body)
+    if (chat && ctx.agentChats?.askedOf(chat)) throw new WorkbenchError(403, t('앱이 검산이나 점검을 시켜 연 대화는 작업 보고를 쓰지 않습니다.', 'A conversation that the app opened for a check does not write task reports: report with the tool for its job.'))
+    return withBranch(req.params.rid, reportTask2(wbOf(req.params.rid), parseBody(C.Report2Body, req.body), agentOf(req)))
+  })
   /** 실행 기록 하나 덧붙이기 (MCP record_run) */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-runs', replies(C.RunReply), async (req): Promise<C.RunReply> =>
   {
-    const body = parseBody(C.RunBody, req.body)
-    return recordRun(wbOf(req.params.rid), body, agentOf(req), new Date(), modelOfChat(body.chat))
+    const wb = wbOf(req.params.rid), asked = checkIn(req.params.rid, chatIn(req.body))
+    const body = parseBody(C.RunBody, asked ? checkedBody(wb, asked, req.body) : req.body)
+    const done = recordRun(wb, body, agentOf(req), new Date(), modelOfChat(body.chat), asked && { commit: asked.commit, dir: asked.dir })
+    if (asked && body.chat) ctx.agentChats?.askedReported(body.chat, body.checks?.result !== 'unable')
+    return done
   })
   /** 한 작업의 실행 기록 (runs.jsonl) */
   app.get<{ Params: P }>('/api/researches/:rid/tasks/:id/runs', replies(C.TaskRuns), async (req): Promise<C.TaskRuns> => {
     const wb = wbOf(req.params.rid)
     readTask(wb, req.params.id)
     const { runs, duplicates, skipped } = readRuns(wb, req.params.id)
-    return { runs, duplicates, skipped }
+    return { runs, duplicates, skipped, lost: await lostCommits(wb.repo, runs) }
+  })
+  /** 독립 검산을 연다 (명세 110): 원래 대화를 보지 않은 새 대화가 그 실행을 다시 돌린다 */
+  app.post<{ Params: P & { run: string } }>('/api/researches/:rid/tasks/:id/runs/:run/check', replies(C.RunCheckStarted), async (req): Promise<C.RunCheckStarted> => {
+    userOnly(req)
+    const { rid, id, run } = req.params, wb = wbOf(rid)
+    if (!writesFormat2(wb)) throw new WorkbenchError(409, t('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다.', 'This repository has not turned on writing task format 2.'))
+    return { chat: await startRunCheck(wb, rid, id, run, parseBody(C.RunCheckBody, req.body), ctx.agentChats) }
+  })
+  /** 검산 대화의 read_task: 첫 말과 같은 자료만 */
+  app.get<{ Params: { rid: string }; Querystring: { chat?: string } }>('/api/researches/:rid/run-check', async (req) => {
+    const asked = checkIn(req.params.rid, req.query.chat)
+    if (!asked) throw new WorkbenchError(404, t('검산하라고 연 대화가 아닙니다', 'The app did not open this conversation for a check'))
+    return material(wbOf(req.params.rid), asked.task, asked.run, asked.criterion)
   })
   /** 그 대화의 작업 (프로젝트 + 대화마다 하나). 없으면 task 없이 */
   app.get<{ Params: { rid: string }; Querystring: { chat?: string } }>('/api/researches/:rid/task-of-chat', replies(C.TaskOfChat), async (req): Promise<C.TaskOfChat> => {

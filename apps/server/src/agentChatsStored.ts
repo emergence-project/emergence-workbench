@@ -12,10 +12,10 @@ import type { StoredJob } from './agentJobs.js'
 import type { GuideKind } from './agentGuide.js'
 import type { Wake } from './agentCentralWake.js'
 
-export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs'> & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
+export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked'> & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
   jobs?: StoredJob[]
-  sessionId?: string
+  sessionId?: string; /** 앱이 시킨 일 (명세 110) */ asked?: import('./agentAsked.js').Asked
   /** 늘 허락한 것: 판정 열쇠와 보일 이름 */
   alwaysKeys?: { key: string; label: string }[]
   /** 일하는 중에 받은 지시 (다음 차례에 함께 읽는다) */
@@ -95,7 +95,7 @@ export const DRAFT_MS = 300
 /** app_checks가 기다리는 동안 CI를 다시 보는 간격 */
 export const CHECK_EVERY_MS = 20_000
 export const TASKS_MS = 60 * 60_000
-export const keyOf = (c: Pick<Stored, 'mode' | 'model' | 'effort' | 'write' | 'account'>) => `${c.mode}|${c.model}|${c.effort}|${c.write}|${c.account ?? ''}`
+export const keyOf = (c: Pick<Stored, 'mode' | 'model' | 'effort' | 'write' | 'account' | 'noteTools'>) => `${c.mode}|${c.model}|${c.effort}|${c.write}|${c.account ?? ''}|${c.noteTools ? 'notes' : ''}`
 
 /** 카드에 받은 답 (거절의 할 말, 계획 승인 뒤 맡기는 정도) */
 export type Answer = { answer: AskAnswer; note?: string; mode?: ChatMode; answers?: Record<string, string> }
@@ -163,4 +163,10 @@ export interface AgentChatsDeps extends OtherRunners {
   /** Claude · Codex 계정 여럿 (claudeAccounts.ts): 대화 종류마다 · 대화마다 계정 폴더 */ accounts?: AccountBook
   /** 이 대화들을 돌리는 앱 서버 (하위 대화의 첫 안내에 싣는다, agentPrompts.ts placeBrief). 아직 듣기 전이면 undefined */
   server?: () => { url: string; sample: boolean; locked: boolean } | undefined
+}
+
+/** 화면에 주는 칸 */
+export const askedRow = (a: import('./agentAsked.js').Asked): import('@rw/core/contract/agentChats').ChatAsked => {
+  const reported = a.reported && { reported: a.reported }
+  return a.kind === 'meaning' ? { kind: a.kind, label: a.label, ...reported } : { kind: a.kind, task: a.task, run: a.run, ...reported }
 }

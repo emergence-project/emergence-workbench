@@ -222,5 +222,5 @@ describe('검사 명령의 API (C5 · C7)', () => {
 it('에이전트 안내에 적은 도구는 켰을 때 모두 있고, 허락하는 도구는 없다', () => {
   const names = registeredTools(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', plugins: [verificationPlugin] })).map((x) => x.name)
   for (const w of [...CHECK_INSTRUCTIONS.matchAll(/verification_[a-z]+/g)]) expect(names).toContain(w[0])
-  expect(names.filter((x) => x.startsWith('verification_')).sort()).toEqual(['verification_check', 'verification_result'])
+  expect(names.filter((x) => x.startsWith('verification_')).sort()).toEqual(['verification_check', 'verification_find', 'verification_material', 'verification_meaning', 'verification_result'])
 })

@@ -12,6 +12,15 @@ type Lean = NonNullable<VerificationBlock['lean']>
 const lean = (x: Partial<Lean>) => renderToStaticMarkup(<LeanFacts rid="r" lean={{ name: 'a', file: 'v/A.lean', line: 3, statement: 'theorem a : True', stage: 'proved', assumes: [], axioms: [], at: '2026-12-23T00:00:00Z', ...x }} />)
 
 describe('검사 설정', () => {
+  it('라이브러리는 받기 전에 크기를 보이고, 받기 전에는 검사하지 못한다', () => {
+    const library = { packages: ['Cli v4.36.0', 'mathlib v4.36.0'], lean: 'leanprover/lean4:v4.36.0', mathlib: true, state: 'missing' as const }
+    const html = settings({ approval: 'ok', library })
+    expect(html).toContain('mathlib v4.36.0 외 1개')
+    expect(html).toContain('약 8GB')
+    expect(html).toMatch(/<button[^>]*disabled[^>]*data-ui="검사하기"|<button[^>]*data-ui="검사하기"[^>]*disabled/)
+    expect(settings({ approval: 'ok', library: { ...library, state: 'ready', bytes: 7.4e9 } })).toContain('7.4GB')
+    expect(settings({})).not.toContain('Lean 라이브러리')
+  })
   it('허락 전에는 명령과 그 파일을 모두 보이고 검사를 막는다', () => {
     const h = settings({})
     for (const x of ['sh v/check.sh', 'v/check.sh', 'v/report.lean']) expect(h).toContain(x)

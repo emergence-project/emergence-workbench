@@ -174,6 +174,15 @@ describe('막는 경우 (C4)', () => {
     const id = await approved(); put('results/tracked.csv', 'other\n')
     await refuses(id, '재확인이 필요')
   })
+  it('검산 불일치(명세 110): 다시 판정하기 전까지 막고, 뒤의 일치가 풀지 않는다', async () => {
+    const id = await approved(), check = (result: string) => run(id, { checks: { taskId: id, runId: 'R1', result, criterion: 'atol 0.01', diff: '0.2' } })
+    await check('mismatch')
+    await refuses(id, '재확인이 필요')
+    await check('match')
+    await refuses(id, '재확인이 필요')
+    await judge(id)
+    expect((await toNote(id)).statusCode).toBe(200)
+  })
   it('비교 못 함: 이 기기에 파일 없음', async () => {
     put('data-space/raw.bin', 'raw')
     const id = await approved({ out: ['data-space/raw.bin'] }); fs.rmSync(at('data-space/raw.bin'))

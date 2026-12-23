@@ -74,6 +74,8 @@ describe('맡을 시간이 지나면 의견을 거두고 한 번짜리 실행이
   const open = async (text: string) => {
     const id = (await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: RID, text, write: 'notes' } })).json().chat.id as string
     await vi.waitFor(async () => expect((await chatOf(id)).state).toBe('idle'))
+    // 노트를 고치는 대화: 사용자가 「노트 쓰기 허용」을 켰다 (명세 112)
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/note-tools`, payload: { on: true } })
     return id
   }
   /** 대화가 쉬는 동안 그 문단의 제안을 만든다 */

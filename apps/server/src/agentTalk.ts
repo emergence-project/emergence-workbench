@@ -13,7 +13,7 @@ import { TALK_TURNS, TALK_WAIT_MIN, type HelpResult, type KidOpened, type TalkBl
 import { LIVE, promptOf, type Stored } from './agentChats.js'
 import { waitCard, wireOf, type SendBody } from './agentChatsBase.js'
 import { oneLine } from './agentCentralDigest.js'
-import { CentralOpenChats } from './agentCentralOpen.js'
+import { AskedChats } from './agentAsked.js'
 import { CC_COMMAND } from './agentPrompts.js'
 import { t } from './i18n.js'
 import { quietPost, TalkLedger, type TalkAsk, type TalkPost } from './talkLedger.js'
@@ -34,7 +34,7 @@ export function talkPrompt(p: TalkPost): string {
 }
 const openPrompt = (main: Stored, task: string) => `[Work handed over by the project's main conversation ${main.id} "${main.title}"] ${NOT_USER} Do the work here. When it is done, send the result to ${main.id} with chat_message (kind: tell), result first. You cannot open conversations yourself.\n\n${task}`
 
-export abstract class TalkChats extends CentralOpenChats {
+export abstract class TalkChats extends AskedChats {
   /** 받는 대화의 차례가 끝난 뒤 모은 말을 전하기까지 (중앙의 깨우기와 같은 10초, 시험은 줄인다) */
   talkMs = 10_000
   // 부모 생성자가 touch를 부를 수 있어 처음 쓸 때 만든다

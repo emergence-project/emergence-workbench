@@ -21,6 +21,7 @@ import { startOf } from './agentStartTrust.js'
 import { AUTO_CELLS, keepOn } from './agentTrustNarrow.js'
 import { expirePermissionCards } from './agentChatCards.js'
 import { nothingChanged, restoredPrompt } from './agentAskRestore.js'
+import { noteToolsOn, setNoteTools } from './agentNoteTools.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { startAccount, switchAccount } from './claudeAccounts.js'
@@ -45,7 +46,7 @@ const USAGE_COMMAND = /^\/usage$/
 type AnswerMore = { note?: string; mode?: ChatMode; typed?: string | undefined; pressed?: true } // typed: 무거운 카드에 친 문장, pressed: 화면에서 누름
 
 export class AgentChats extends AgentChatsResume {
-  create(b: NewChatBody, link: { feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean; screen?: boolean; hold?: boolean } = {}, prompt?: string): Chat {
+  create(b: NewChatBody, link: { feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean; screen?: boolean; hold?: boolean; asked?: import('./agentAsked.js').Asked } = {}, prompt?: string): Chat {
     const app = b.rid === APP_RID
     if (app && !this.deps.app) throw new WorkbenchError(404, t(`${HERE.ko}에는 앱 저장소가 없어 앱 고치기 대화를 열 수 없습니다`, `No app repository on ${HERE.en}, so app conversations are not available`))
     const other = app ? b.scope?.app : undefined
@@ -82,7 +83,7 @@ export class AgentChats extends AgentChatsResume {
       updated: at,
       items: [],
       ...(link.feedback && { feedback: link.feedback }), ...(link.bundle && link.bundle.length > 1 && { bundle: [...link.bundle] }),
-      ...(link.record && { record: { ...link.record } }), ...(link.screen && { screen: true }), ...(link.parent && { parent: link.parent }), ...(link.urgent && { urgent: true }),
+      ...(link.record && { record: { ...link.record } }), ...(link.screen && { screen: true }), ...(link.asked && { asked: link.asked }), ...(link.parent && { parent: link.parent }), ...(link.urgent && { urgent: true }),
     }
     // 자동 허용(읽기 · 실행 · 웹)은 권한 이름의 기본값과 다를 때만 적어 둔다 (12/1 전에는 만들 때 받은 값을 버렸다)
     if (st.auto && autoCustom({ write: c.write, mode: c.mode, auto: st.auto })) c.auto = { ...st.auto }
@@ -170,6 +171,20 @@ export class AgentChats extends AgentChatsResume {
     if (s.account) switchAccount(c, s.account, this.deps.accounts)
     this.touch(c)
     return wireOf(c)
+  }
+
+  /** 「노트 쓰기 허용」 (명세 112, agentNoteTools.ts): 다음 차례부터 */
+  noteTools(id: string, on: boolean): Chat {
+    const c = this.must(id)
+    setNoteTools(c, on)
+    this.touch(c)
+    return wireOf(c)
+  }
+
+  /** 이 대화에 노트 쓰기 도구를 빼고 주는가. 모르는 대화도 빼는 쪽 (routes/agentChats.ts mcpFor) */
+  notesOff(id: string): boolean {
+    const c = this.chats.get(id)
+    return !c || !noteToolsOn(c)
   }
 
   /** 늘 허락한 것 하나 빼기 */

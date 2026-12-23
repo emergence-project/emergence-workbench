@@ -1,8 +1,9 @@
 import { findBlock } from '@rw/core'
 import { canHandOver } from '@rw/core/plugins/verification'
 import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import type { Task } from '../../api'
-import type { VerificationBlock, VerificationList } from '../../api/verification'
+import { archiveBlock, type VerificationBlock, type VerificationList } from '../../api/verification'
 import { flash } from '../../flash'
 import { t } from '../../i18n'
 import { Icon } from '../../icons'
@@ -16,11 +17,13 @@ import { qk } from '../../queries'
 import { go } from '../../router'
 import { ClaimCard } from '../../TaskClaim'
 import { useTaskMarks, useTaskRuns } from '../../taskDocData'
+import { failText } from '../../TaskStart'
 import { useVerdict } from '../../useVerdict'
 import { BlockName, BlockRow, StateTag } from './blockParts'
 import { BlockText } from './BlockText'
 import { HandOver } from './HandOver'
 import { LeanProof } from './LeanProof'
+import { MeaningCheck } from './MeaningCheck'
 import { findPicked, paneBlocks } from './list'
 import { setPaneView, showBlock, useApproved, usePaneView, usePicked, useVerification, type PaneView } from './pick'
 
@@ -66,7 +69,11 @@ export function BlockDetail({ rid, b, data }: { rid: string; b: VerificationBloc
   const rows = [...refs, ...behind]
   return <div className="vf-detail" data-ui="블록 세부정보 내용">
     <div className="vf-title"><h3><BlockName b={b} /></h3><StateTag s={b.state} /></div>
-    <Button sm data-ui="노트에서 보기" onClick={() => openBlock(rid, b)}>{t('노트에서 보기', 'Show in the note')}</Button>
+    <div className="vf-acts">
+      <Button sm data-ui="노트에서 보기" onClick={() => openBlock(rid, b)}>{t('노트에서 보기', 'Show in the note')}</Button>
+      <ArchiveButton rid={rid} b={b} />
+    </div>
+    {b.archived && <p className="muted">{t('보관한 블록입니다. 할 일이 생길 때까지 목록에서 숨깁니다.', 'Archived. It stays out of the lists until there is something to do.')}</p>}
     <BlockText rid={rid} b={b} blocks={data.blocks} old={oldOf(b.label)} pick />
     {old.error && <p className="error-text">{t('승인한 때의 글을 읽지 못했습니다: ', 'Could not read the approved text: ')}{old.error.message}</p>}
     <InfoSection label={t('검증 결과', 'Verification')} ui="블록 검증 결과">
@@ -74,6 +81,7 @@ export function BlockDetail({ rid, b, data }: { rid: string; b: VerificationBloc
       {canHandOver(b.state, !!b.claim?.closed) && <HandOver rid={rid} b={b} />}
     </InfoSection>
     <LeanProof rid={rid} b={b} />
+    <MeaningCheck rid={rid} b={b} blocks={data.blocks} />
     {b.tags.length > 0 && <InfoSection label={t('태그', 'Tags')} ui="블록 태그"><div className="rs-chips">{b.tags.map((x) => <Tag label key={x}>{x}</Tag>)}</div></InfoSection>}
     {rows.length > 0 && <InfoSection label={t('참조', 'References')} count={rows.length} ui="블록 참조">
       <div className="vf-rows">{rows.map(({ ref, to }) => {
@@ -83,6 +91,17 @@ export function BlockDetail({ rid, b, data }: { rid: string; b: VerificationBloc
       })}</div>
     </InfoSection>}
   </div>
+}
+
+/** 목록에서 숨기거나 되돌린다. 노트의 글과 기록은 그대로다 */
+function ArchiveButton({ rid, b }: { rid: string; b: VerificationBlock }) {
+  const client = useQueryClient(), [busy, setBusy] = useState(false), { doc, n, kind, title, body } = b
+  const go = async () => {
+    setBusy(true)
+    try { client.setQueryData(qk.verification(rid), await archiveBlock(rid, { block: { doc, n, kind, title, body }, on: !b.archived })); flash(b.archived ? t('보관함에서 꺼냈습니다', 'Unarchived') : t('보관함에 넣었습니다', 'Archived')) } catch (e) { flash(failText(e)) }
+    setBusy(false)
+  }
+  return <Button sm disabled={busy} data-ui="블록 보관" onClick={() => void go()}>{b.archived ? t('보관함에서 복원', 'Restore') : t('보관함에 넣기', 'Archive')}</Button>
 }
 
 /** 이 블록의 주장: 작업 문서와 같은 카드라, 여기서 한 판정과 작업에서 한 판정이 같다 */

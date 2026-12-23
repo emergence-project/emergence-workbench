@@ -75,12 +75,18 @@ export const ClaimMark = z.object({
   /** 판 1에 더한 항목 (2026-12-22~, 항목의 모양은 items와 같다). 없으면 그 전의 지문이라 그 종류는 견주지 못한다. 옛 판의 앱은 이 칸을 읽지 않는다 */
   more: z.array(z.record(z.string(), z.unknown())).optional(),
 }).strict()
+/** 이 주장을 확인하며 쓴 다른 정리와, 여기서 성립하는지 본 그 정리의 조건 (명세 123 차례 4). theorem = 블록의 이름표나 정리의 이름 */
+export const ClaimUse = z.object({ theorem: z.string(), conditions: z.array(z.object({ condition: z.string(), why: z.string() }).strict()) }).strict()
+/** 막힌 길: 실패한 방법과 까닭. evidence(실행 id · 반례 · 오류)가 있으면 근거로 확인한 실패, 없으면 근거 없이 그만둔 것이다 */
+export const ClaimTried = z.object({ at: z.string().optional(), method: z.string(), why: z.string(), evidence: z.string().optional() }).strict()
 export const Claim = z.object({
   id: z.string().regex(CLAIM_ID),
   statement: z.string(),
   /** 이 주장이 확인하는 노트 블록의 이름표 (명세 123 기계 검증) */
   block: z.string().regex(/^[a-z0-9]{5}$/).optional(),
   evidence: z.array(ClaimEvidence),
+  uses: z.array(ClaimUse).optional(),
+  tried: z.array(ClaimTried).optional(),
   condition: z.string().optional(),
   /** 「안 됨」(부정 결과) 표시 하나. 「없다」 주장은 칸이 없다 */
   negative: z.boolean().optional(),
@@ -264,15 +270,20 @@ export const CheckpointBody = z.object({ text: z.string().trim().min(1).max(300)
 // ---------- 형식 2의 쓰기 (명세 106 PR 2, 명세 102 절 4 · 5) ----------
 
 const claimId = z.string().regex(CLAIM_ID)
+/** 조건마다 여기서 성립하는지 적는다. holds가 거짓인 정리는 근거로 받지 않는다 */
+export const ReportUse = z.object({ theorem: z.string().trim().min(1).max(200), conditions: z.array(z.object({ condition: z.string().trim().min(1).max(1000), holds: z.boolean(), why: z.string().trim().min(1).max(1000) }).strict()).min(1).max(30) }).strict()
+/** 막힌 길은 더하기만 한다: 앞에 적은 것은 바뀌거나 빠지지 않는다 */
+export const ReportTried = z.object({ method: z.string().trim().min(1).max(1000), why: z.string().trim().min(1).max(2000), evidence: z.string().trim().min(1).max(1000).optional() }).strict()
+const extra = { uses: z.array(ReportUse).max(30).optional(), tried: z.array(ReportTried).max(30).optional() }
 /** 주장을 더한다. id는 서버가 매긴다. replaces = 대신할 옛 주장 id. 판정 · 지문 · from 칸은 받지 않는다(strict) */
 export const ReportClaimAdd = z.object({
   statement: z.string().trim().min(1), evidence: z.array(ClaimEvidence), condition: z.string().optional(), negative: z.boolean().optional(),
-  question: z.string().optional(), replaces: claimId.optional(),
+  question: z.string().optional(), replaces: claimId.optional(), ...extra,
 }).strict()
 /** 주장의 에이전트 칸을 고친다: 보낸 칸만. 빈 글 · 빈 목록 · false는 그 칸을 비운다 */
 export const ReportClaimUpdate = z.object({
   id: claimId, statement: z.string().trim().min(1).optional(), evidence: z.array(ClaimEvidence).optional(), condition: z.string().optional(),
-  negative: z.boolean().optional(), question: z.string().optional(),
+  negative: z.boolean().optional(), question: z.string().optional(), ...extra,
 }).strict()
 const ReportNext = z.object({
   task: z.string().trim().min(1), endCondition: z.string().optional(),
@@ -412,12 +423,18 @@ export const RunRecord = z.object({
 })
 export const RunReply = z.object({ taskId: z.string(), runId: z.string(), existing: z.boolean().optional() }).strict()
 /** 한 작업의 실행 기록. duplicates = 두 기기가 같은 실행 id를 만든 줄의 id, skipped = 읽지 못했거나 모르는 판의 줄 수 */
-export const TaskRuns = z.object({ runs: z.array(RunRecord), duplicates: z.array(z.string()), skipped: z.number() }).strict()
+export const TaskRuns = z.object({ runs: z.array(RunRecord), duplicates: z.array(z.string()), skipped: z.number(), /** 실행이 적은 커밋 가운데 이 컴퓨터에 없는 것 */ lost: z.array(z.string()).optional() }).strict()
+
+// ---------- 독립 검산 (명세 110) ----------
+
+/** 검산을 연다. criterion을 비우면 차이만 보고한다 */
+export const RunCheckBody = z.object({ criterion: z.string().trim().max(500).optional(), start: TaskStart }).strict()
+export const RunCheckStarted = z.object({ chat: z.string() }).strict()
 
 // ---------- 사용자의 판정 · 확인 · 닫기 (명세 107). 사용자만: 에이전트 이름표가 붙은 요청은 403이다 ----------
 
-/** 지문 항목을 견준 결과의 까닭. 앞의 다섯은 바뀜, 뒤의 다섯은 비교 못 함이다 */
-export const MARK_WHYS = ['edited', 'superseded', 'gone', 'added', 'removed', 'absent', 'no-mark', 'no-access', 'too-many', 'not-found'] as const
+/** 지문 항목을 견준 결과의 까닭. 앞의 여섯은 바뀜, 뒤의 다섯은 비교 못 함이다 */
+export const MARK_WHYS = ['edited', 'superseded', 'mismatch', 'gone', 'added', 'removed', 'absent', 'no-mark', 'no-access', 'too-many', 'not-found'] as const
 export const MarkCompare = z.enum(['match', 'changed', 'unable'])
 /** 항목 하나. 승인한 주장은 판정 때의 지문을 지금과 견준 것, 그 밖의 주장은 now 없이 지금 지문이다. text = 화면에 그대로 보일 재확인 사유 · 주의 글 */
 export const MarkCheck = z.object({
@@ -481,9 +498,12 @@ export type UserZone = (typeof USER_ZONES)[number]
 export type Report2Body = z.input<typeof Report2Body>
 export type Report2Reply = z.infer<typeof Report2Reply>
 export type RunBody = z.input<typeof RunBody>
+export type ClaimTried = z.infer<typeof ClaimTried>
 export type RunRecord = z.infer<typeof RunRecord>
 export type RunReply = z.infer<typeof RunReply>
 export type TaskRuns = z.infer<typeof TaskRuns>
+export type RunCheckBody = z.infer<typeof RunCheckBody>
+export type RunCheckStarted = z.infer<typeof RunCheckStarted>
 export type TaskOfChat = z.infer<typeof TaskOfChat>
 export type MarkItem = z.infer<typeof MarkItem>
 export type MarkCheck = z.infer<typeof MarkCheck>
