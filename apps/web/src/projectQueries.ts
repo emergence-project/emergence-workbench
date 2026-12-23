@@ -44,6 +44,11 @@ export function useAgentStatus(rid: string, rapi: ResearchApi) {
   return useQuery({ queryKey: qk.status(rid), queryFn: () => rapi.agentStatus().then((r) => r.markdown).catch(() => null) })
 }
 
+/** 저장소의 지금 상태 (GitHub 주소 · 커밋). 받지 못하면 null. .git 안의 변화는 파일 알림이 없어 1분마다 다시 읽는다 */
+export function useRepoInfo(rapi: ResearchApi) {
+  return useQuery({ queryKey: qk.repo(rapi.rid), queryFn: () => rapi.repo().catch(() => null), refetchInterval: 60_000 })
+}
+
 export function useMaterials(rid: string) {
   return useQuery({ queryKey: qk.materials(rid), queryFn: () => api.research(rid).materials() })
 }

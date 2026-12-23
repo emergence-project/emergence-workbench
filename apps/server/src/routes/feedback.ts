@@ -96,7 +96,11 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
   }
   if (opts.feedbackSync) repeat(app, { first: 5 * 60_000, every: 5 * 60_000, run: async () => { syncSoon() } })
 
-  const personalNow = async (): Promise<C.PersonalRepo> => ({ repo: opts.personalDir ? await repoInfo(opts.personalDir).catch(() => null) : null, lastPull })
+  const infoOf = (dir: string | undefined) => (dir ? repoInfo(dir).catch(() => null) : Promise.resolve(null))
+  const personalNow = async (): Promise<C.PersonalRepo> => {
+    const [mine, app] = await Promise.all([infoOf(opts.personalDir), infoOf(opts.appRepo?.root)])
+    return { repo: mine, app, lastPull }
+  }
   app.get('/api/feedback/personal', replies(C.PersonalRepo), async (): Promise<C.PersonalRepo> => personalNow())
   /** 저장소 화면의 동기화하기: 남은 피드백을 올리고 바로 받는다 (1분 기다림 없이) */
   app.post('/api/feedback/personal/sync', replies(C.PersonalRepo), async (): Promise<C.PersonalRepo> => {

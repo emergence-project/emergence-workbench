@@ -4,7 +4,7 @@
 // - 반영 표시는 저장하지 않는다: 노트 본문의 출처 링크에서 계산한다.
 import path from 'node:path'
 import YAML from 'yaml'
-import { canPutInNote, claimLinks, claimLinkState, claimParagraph, frontMatter, markHash, refKey, withoutCode, type ClaimLink, type ClaimLinkState, type ClaimRef } from '@rw/core'
+import { canPutInNote, headings, claimLinks, claimLinkState, claimParagraph, frontMatter, markHash, noteSections, refKey, type ClaimLink, type ClaimLinkState, type ClaimRef } from '@rw/core'
 import type { z } from 'zod'
 import type * as N from '@rw/core/contract/claimNotes'
 import { ClaimMark, type Claim } from '@rw/core/contract/tasks'
@@ -22,30 +22,6 @@ type Task2 = ReturnType<typeof readFormat2>
 export interface NoteCtx { wb: Workbench; rid: string; library: string | undefined; io: TargetIo; store: AgentEditStore }
 
 // ── 절 ──────────────────────────────────────────────────────────────
-
-interface Head { level: number; title: string; start: number }
-/** 글의 제목들 (## 제목). 머리말과 코드 안의 # 줄은 제목이 아니다 */
-function headings(text: string): Head[] {
-  const out: Head[] = []
-  let at = 0
-  for (const line of withoutCode(text).split('\n')) {
-    // 가린 줄로 제목인지 보고(코드 안의 #은 빈칸이다), 이름은 원래 글에서 읽는다
-    const m = /^#{1,6}[ \t]/.test(line) ? /^(#{1,6})[ \t]+(\S.*?)(?:[ \t]+#+)?[ \t]*\r?$/.exec(text.slice(at, at + line.length)) : null
-    if (m) out.push({ level: m[1]!.length, title: m[2]!.replace(/\s*\\label\{[^}]*\}/g, ''), start: at })
-    at += line.length + 1
-  }
-  return out
-}
-
-/** 고를 절들: 같은 제목은 상위 절 경로로 가른다 (「결과 › 오차」) */
-export function noteSections(text: string): { at: number; path: string }[] {
-  const stack: Head[] = []
-  return headings(text).map((h, at) => {
-    while (stack.length && stack.at(-1)!.level >= h.level) stack.pop()
-    stack.push(h)
-    return { at, path: stack.map((x) => x.title).join(' › ') }
-  })
-}
 
 /** 문단들을 고른 절의 끝(다음 같은 단계나 상위 제목 바로 앞), 절이 없으면 글 끝에 넣는다. 있던 글의 바이트는 그대로다 */
 export function insertParagraphs(text: string, section: number | undefined, paragraphs: readonly string[]): string {

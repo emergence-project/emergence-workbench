@@ -3,7 +3,42 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { isInside, isOutside, writeAtomic } from './fsutil.js'
+import { cloneFile, isInside, isOutside, writeAtomic } from './fsutil.js'
+
+describe('cloneFile', () => {
+  it('같은 내용의 파일을 만들고, 한쪽을 고쳐도 다른 쪽은 그대로다', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-clone-'))
+    try {
+      const src = path.join(dir, '-원본 [1].csv'), dest = path.join(dir, '사본.csv')
+      fs.writeFileSync(src, 'a,b\n1,2\n')
+      cloneFile(src, dest)
+      expect(fs.readFileSync(dest, 'utf8')).toBe('a,b\n1,2\n')
+      // 이름을 바꿔 덮지 않고 그 파일에 바로 쓴다 (하드 링크였으면 둘 다 바뀐다)
+      fs.appendFileSync(src, '3,4\n')
+      expect(fs.readFileSync(dest, 'utf8')).toBe('a,b\n1,2\n')
+      fs.writeFileSync(dest, 'x')
+      expect(fs.readFileSync(src, 'utf8')).toBe('a,b\n1,2\n3,4\n')
+      // 이미 있는 파일은 덮는다
+      cloneFile(src, dest)
+      expect(fs.readFileSync(dest, 'utf8')).toBe('a,b\n1,2\n3,4\n')
+    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  })
+
+  it('복제 명령이 없거나 실패하면 보통 복사한다', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-clone-'))
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    try {
+      fs.writeFileSync(path.join(dir, 'a'), 'x')
+      Object.defineProperty(process, 'platform', { ...platform, value: platform.value === 'darwin' ? 'linux' : 'darwin' })
+      cloneFile(path.join(dir, 'a'), path.join(dir, 'b'))
+      expect(fs.readFileSync(path.join(dir, 'b'), 'utf8')).toBe('x')
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+    expect(() => cloneFile(path.join(dir, 'none'), path.join(dir, 'c'))).toThrow()
+  })
+})
 
 describe('writeAtomic', () => {
   it('링크는 따라가지 않고 그 자리에 새 파일을 둔다 (STATUS.md → ~/.zshrc 같은 링크)', () => {

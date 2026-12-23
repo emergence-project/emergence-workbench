@@ -106,7 +106,7 @@ await caseOf('drop-text-file-says-why', async (page, context) => {
 })
 
 await caseOf('pick-attach-on-global-page', async (page) => {
-  // 저장소 화면(프로젝트 밖): 오른쪽 사이드바의 중앙 입력란이 열려 있으면 고른 부위가 그 입력란에 붙는다
+  // 설정 › 저장소(프로젝트 밖, 옛 주소 #/repos로 연다): 오른쪽 사이드바의 중앙 입력란이 열려 있으면 고른 부위가 그 입력란에 붙는다
   await page.goto(new URL('#/repos', base).href)
   await page.locator('[data-ui="저장소 줄"]').first().waitFor()
   const toggle = page.getByRole('button', { name: '오른쪽 사이드바 켜고 끄기' })

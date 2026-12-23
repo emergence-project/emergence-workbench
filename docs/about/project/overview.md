@@ -42,8 +42,8 @@ mcp: [project_status, overview]
   - 배치가 없으면 기본 배치입니다. 배치를 저장할 때 앱은 그 버전이 아는 위젯 목록도 `ui.layoutKnown`에 함께 적습니다(12/8 #1133). 저장한 배치에 없는 위젯 가운데 그 목록에 있던 것은 사용자가 뺀 것이라 숨기고, 그 목록에 없던 것(저장한 뒤 새 버전이 더한 위젯)은 기본 자리에 저절로 더합니다. 앱이 모르는 위젯 id는 읽을 때 버립니다.
   - 배치를 저장하면 고친 화면 종류의 배치만 바뀝니다(12/7). 다른 창이나 다른 기기에서 고친 다른 화면의 배치와, 앱을 켤 때 설정을 읽지 못한 채 고쳐도 다른 화면의 저장된 배치는 남습니다.
 - 더할 수 있는 위젯은 기록(답할 것 · 최근 기록), 흐름(흐름 기능이 켜져 있을 때), 수정 검토, 작업물입니다. 위젯은 크기에 맞춰 보이는 양을 바꾸고, 다 못 보인 것은 「n개 더 보기」로 펼칩니다. 편 뒤 목록이 줄어 칸에 다 들어가면 저절로 접힙니다(12/7, 주제 · 노트도).
-- 주제 위젯은 주제 카드를 최근 작업 · 상태 · 이름 차례로 놓습니다. 카드를 누르면 주제 화면이 열리고, ☆로 즐겨찾기합니다. 보기는 카드 · 목록 둘입니다(12/6). 「＋ 주제 만들기」는 이름만 받아 주제를 만들고 주제 수정 창을 엽니다. 주제가 없는 노트가 있으면 「노트들」로 그 묶음을 엽니다.
-- 노트 위젯은 최근 손댄 노트를 노트 카드로 보입니다. 정렬은 최신순 · 이름이고, 기간(오늘 · 이번 주(월요일부터) · 이번 달 · 전체), 보이는 양(크기에 맞춤 · 6 · 12), 보기(카드 · 목록)를 위젯마다 고릅니다(12/5). 「＋ 노트 만들기」로 만든 노트는 주제 없이 「노트들」에 들어갑니다. 지운 노트는 15일 보관하고, 「지운 노트」에서 되살립니다. 「지운 노트」를 펴면 위젯 안에서 내려 마지막 줄의 「복원」까지 누를 수 있습니다(12/7).
+- 주제 위젯은 주제 카드를 최근 작업 · 상태 · 이름 차례로 놓습니다. 카드를 누르면 주제 화면이 열리고, ☆로 즐겨찾기합니다. 보기는 카드 · 목록 둘입니다(12/6). 「＋ 주제 만들기」는 이름만 받아 주제를 만들고 주제 수정 창을 엽니다. 주제가 없는 노트가 있으면 「주제 없는 노트」로 그 묶음을 엽니다.
+- 노트 위젯은 최근 손댄 노트를 노트 카드로 보입니다. 정렬은 최신순 · 이름이고, 기간(오늘 · 이번 주(월요일부터) · 이번 달 · 전체), 보이는 양(크기에 맞춤 · 6 · 12), 보기(카드 · 목록)를 위젯마다 고릅니다(12/5). 「＋ 노트 만들기」로 만든 노트는 「주제 없는 노트」에 들어갑니다. 지운 노트는 15일 보관하고, 「지운 노트」에서 되살립니다. 「지운 노트」를 펴면 위젯 안에서 내려 마지막 줄의 「복원」까지 누를 수 있습니다(12/7).
 ### 목적
 - 프로젝트를 열었을 때 지금 무엇이 있고 무엇을 볼 차례인지 한 화면에서 알고 싶습니다.
 ### 의도
@@ -89,8 +89,8 @@ mcp: [project_status, overview]
   - With no layout the default is used. When it saves a layout, the app also writes the widgets that version knows to `ui.layoutKnown` (12/8, #1133). A widget missing from the saved layout that was on that list was removed by the user and stays hidden; one that was not on it (added by a newer version after the save) is added at its default place. Widget ids the app does not know are dropped when read.
   - Saving a layout changes only the layout of the screen kind the user edited (12/7). Layouts of other screens stay, even when another window or device changed them, or when the app could not read the settings at start.
 - Widgets the user can add are Records (to answer · recent records), Flows (when the Flow feature is on), Edit review and Outputs. Widgets show as much as their size allows, and what does not fit opens with "Show n more". Once the list shrinks and fits again, it folds back by itself (12/7, Topics and Notes too).
-- The Topics widget puts topic cards in order of recent work, status or name. Click a card to open the topic screen, and star it with ☆. The view is Cards or List (12/6). "＋ New topic" takes just a name, creates the topic and opens the Edit topic dialog. If there are notes without a topic, "Loose notes" opens that group.
-- The Notes widget shows recently touched notes as note cards. The sort is Newest or Name, and for each widget the user chooses the period (Today · This week (from Monday) · This month · All), the amount (Fit to size · 6 · 12) and the view (Cards · List) (12/5). A note made with "＋ New note" goes into "Loose notes" without a topic. Deleted notes are kept for 15 days, and the user restores them from "Deleted notes". Opening "Deleted notes" lets the user scroll inside the widget down to the last "Restore" (12/7).
+- The Topics widget puts topic cards in order of recent work, status or name. Click a card to open the topic screen, and star it with ☆. The view is Cards or List (12/6). "＋ New topic" takes just a name, creates the topic and opens the Edit topic dialog. If there are notes without a topic, "Notes without a topic" opens that group.
+- The Notes widget shows recently touched notes as note cards. The sort is Newest or Name, and for each widget the user chooses the period (Today · This week (from Monday) · This month · All), the amount (Fit to size · 6 · 12) and the view (Cards · List) (12/5). A note made with "＋ New note" goes into "Notes without a topic". Deleted notes are kept for 15 days, and the user restores them from "Deleted notes". Opening "Deleted notes" lets the user scroll inside the widget down to the last "Restore" (12/7).
 ### Purpose
 - When the user opens a project, the user wants to know on one screen what is in it and what the user needs to look at.
 ### Intent

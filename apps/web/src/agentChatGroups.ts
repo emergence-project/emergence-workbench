@@ -15,6 +15,8 @@ export const stateOf = (c: ChatRow): ListState => (myTurn(c) ? 'mine' : c.state 
 
 /** 에이전트 화면에서 대화 id 자리에 두는 쪽 주소: #/agent/chats (대화 목록 쪽, 12/16). 작업물 받은편지함('outputs')도 여기서 함께 내보낸다 */
 export const CHATS_PAGE = 'chats'
+/** 프로젝트 하나의 저장소 쪽: #/agent/repo/<프로젝트> (12/23, ReposPage.tsx) */
+export const REPO_PAGE = 'repo'
 export { OUTPUTS_PAGE } from './OutputsInbox'
 
 export const ALL = 'all'

@@ -75,7 +75,8 @@ describe('담당 대화 넘기기 (명세 108 C6)', () => {
 describe('독립 검산 (명세 110 C1 · C6)', () => {
   const run = (x: object) => ({ ...RUNS.runs[0], commit: 'a'.repeat(40), dirty: false, ...x })
   const at = (runs: object[], o: { closed?: boolean; canWrite?: boolean; lost?: string[] } = {}) => {
-    const t = task(o.closed ? { closed: { kind: 'done', at: '2026-12-20 10:00' } } : {})
+    // 3절을 비운다: 증명이 있으면 부록 머리에 「증명 검토」가 있어 메뉴가 보인다
+    const base = task(o.closed ? { closed: { kind: 'done', at: '2026-12-20 10:00' } } : {}), t = { ...base, v2: { ...base.v2, sections: { plan: '', summary: '', process: '', issues: '', opinion: '' } } } as typeof base
     return wrap(<TaskDoc rid="r" task={t} v2={t.v2} canWrite={o.canWrite ?? true} topics={[]} onSaved={() => {}} tocOwner={null} />,
       (q) => { q.setQueryData(qk.taskRuns('r', 't'), { ...RUNS, runs, lost: o.lost ?? [] }); q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)) })
   }
@@ -97,6 +98,34 @@ describe('독립 검산 (명세 110 C1 · C6)', () => {
     const h = at([run({ kind: 'formal' }), run({ id: 'R2', checks: { taskId: 't', runId: 'R1', result: 'match', criterion: 'x', diff: '0' } })])
     expect(h).not.toContain(button)
     expect(h).not.toContain('독립 검산 메뉴')
+  })
+})
+
+describe('증명 검토 (명세 110 C8 · C9)', () => {
+  const review = (x: object) => ({ format: 1, id: 'R9', kind: 'review', at: '2026-12-23 10:00', agent: 'codex', model: 'gpt-x', chat: 'c-9', requestId: 'q', claim: 'C-01', seen: {}, result: 'no-objection', note: '단계마다 봄', ...x })
+  const at = (reviews: object[], o: { closed?: boolean; process?: string } = {}) => {
+    const base = task(o.closed ? { closed: { kind: 'done', at: '2026-12-20 10:00' } } : {}), t = { ...base, v2: { ...base.v2, sections: { plan: '', summary: '', process: o.process ?? '증명', issues: '', opinion: '' } } } as typeof base
+    return wrap(<TaskDoc rid="r" task={t} v2={t.v2} canWrite topics={[]} onSaved={() => {}} tocOwner={null} />,
+      (q) => { q.setQueryData(qk.taskRuns('r', 't'), { runs: [], duplicates: [], skipped: 0, reviews }); q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)) })
+  }
+  const line = (h: string) => { const i = h.indexOf('data-ui="증명 검토 줄"'); return i < 0 ? '' : h.slice(i, h.indexOf('판정할 것', i)) }
+  const table = (h: string) => h.slice(h.indexOf('data-ui="실행 기록"'))
+  it('실행이 없어도 증명이 있으면 부록 머리에서 연다. 증명이 비었거나 닫은 작업에는 없다', () => {
+    expect(at([])).toContain('data-ui="독립 검산 메뉴"')
+    for (const h of [at([], { process: ' ' }), at([], { closed: true })]) expect(h).not.toContain('독립 검산 메뉴')
+  })
+  it('「반론 못 찾음」은 확인 점도 「증명됨」도 달지 않는다', () => {
+    const h = at([review({})])
+    for (const x of [line(h), table(h)]) { expect(x).toContain('반론 못 찾음'); expect(x).toContain('단계마다 봄'); expect(x).not.toMatch(/solved|증명됨|caution/) }
+  })
+  it('반론은 주의 태그이고, 옛 글을 본 반론은 주의가 아니다. 정정한 검토는 카드에서 빠진다', () => {
+    expect(line(at([review({ result: 'objection' })]))).toMatch(/caution[^>]*>반론 있음/)
+    const old = line(at([review({ result: 'objection', old: true })]))
+    expect(old).toContain('옛 글을 검토함')
+    expect(old).not.toContain('caution')
+    const fixed = at([review({ result: 'objection' }), review({ id: 'R10', supersedes: 'R9' })])
+    expect(line(fixed)).not.toContain('반론 있음')
+    expect(table(fixed)).toContain('정정됨')
   })
 })
 

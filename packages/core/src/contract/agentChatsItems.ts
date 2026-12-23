@@ -258,9 +258,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
 ])
 
 const Reported = z.enum(['done', 'unable']).optional()
-/** run-check(독립 검산) = 그 작업의 그 실행을 다시 돌린다. meaning(뜻 점검, 기계 검증 확장) = 그 이름표의 블록이 검증한 것과 같은 뜻인지 본다. reported: done = 결과를 적음, unable = 검산 불가 */
+/** run-check(독립 검산) = 그 작업의 그 실행을 다시 돌린다. review(증명 검토) = 그 주장의 증명(3절 전체나 part 제목의 글)에서 반론을 찾는다. meaning(뜻 점검, 기계 검증 확장) = 그 이름표의 블록이 검증한 것과 같은 뜻인지 본다. reported: done = 결과를 적음, unable = 검산 불가 · 판단 불가 */
 export const ChatAsked = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('run-check'), task: z.string(), run: z.string(), reported: Reported }),
+  z.object({ kind: z.literal('review'), task: z.string(), claim: z.string(), part: z.string().optional(), reported: Reported }),
   z.object({ kind: z.literal('meaning'), label: z.string(), reported: Reported }),
 ])
 export type ChatAsked = z.infer<typeof ChatAsked>
