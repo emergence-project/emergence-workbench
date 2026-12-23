@@ -89,6 +89,19 @@ export function readRuns(wb: Workbench, taskId: string): C.TaskRuns & { reviews:
   return { runs, duplicates: [...duplicates], skipped, reviews, lastId, lines }
 }
 
+/** 실행 기록의 out이 가리키는 작업물 id와 경로. 작업물 목록이 읽을 때마다 모든 작업에서 부르므로 out이 있는 줄만 읽는다. 읽지 못하는 줄은 건너뛴다 */
+export function runOuts(wb: Workbench, taskId: string): string[] {
+  let text: string
+  try { plainFile(runsPath(wb, taskId)); text = fs.readFileSync(runsPath(wb, taskId), 'utf8') } catch { return [] }
+  return text.split(/\r?\n/).flatMap((line) => {
+    if (!line.includes('"out"')) return []
+    let raw: unknown
+    try { raw = JSON.parse(line) } catch { return [] }
+    if (!isRec(raw) || !Array.isArray(raw.out)) return []
+    return raw.out.flatMap((o: unknown) => (isRec(o) ? [o.output, o.path].filter((x) => typeof x === 'string') : []))
+  })
+}
+
 /** 같은 요청인가를 가리는 글: 에이전트가 넘긴 칸만 (서버가 채운 시각 · 커밋 · sha는 빼고) */
 const fingerprint = (b: Run) => JSON.stringify([b.cmd, b.result, b.out ?? [], b.checks ?? null, b.in ?? [], b.ext ?? [], b.compare ?? null, b.supersedes ?? null, b.lean ?? null, ...(b.kind && b.kind !== 'calc' ? [b.kind] : []), ...(b.finding ? [b.finding] : [])])
 

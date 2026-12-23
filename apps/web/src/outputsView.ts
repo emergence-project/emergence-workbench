@@ -1,6 +1,7 @@
 // 작업물 화면의 순수 계산과 화면끼리 나누는 작은 상태 (12/2 「작업물 · Outputs」, docs/repo-format.md §17)
 import { useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { deleteLock } from '@rw/core'
 import { outputsApi, type OutputGroup, type OutputRow, type OutputState } from './api'
 import { qk } from './queries'
 import { t } from './i18n'
@@ -179,8 +180,8 @@ export function stateCounts(list: readonly OutputRow[]): Record<OutputState, num
   return n
 }
 
-/** 고른 것 가운데 삭제할 수 있는 것 (근거로 쓰이면 뺀다) */
+/** 고른 것 가운데 삭제할 수 있는 것 (근거로 쓰이거나 닫지 않은 작업이 가리키면 뺀다) */
 export function deletable(list: readonly OutputRow[], ids: ReadonlySet<string>): { ok: OutputRow[]; used: OutputRow[] } {
   const chosen = list.filter((o) => ids.has(o.id))
-  return { ok: chosen.filter((o) => !o.uses.length), used: chosen.filter((o) => o.uses.length > 0) }
+  return { ok: chosen.filter((o) => !deleteLock(o.uses)), used: chosen.filter((o) => deleteLock(o.uses)) }
 }
