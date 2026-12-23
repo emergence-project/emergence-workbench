@@ -479,7 +479,7 @@ workbench/notes/
   - 의견 전달: `send-back`의 의견을 10초 모아 담당 대화에 한 번에 넣고, 넣은 뒤에만 `sent-at`을 적는다. 대화가 일하는 중이면 차례가 끝난 뒤에 넣는다. 맡은 대화가 없거나 보관했거나 이 컴퓨터의 이 프로젝트에 없으면 넣지 않고 새 대화도 열지 않는다. `POST …/send-opinions` → `{task, delivery}`는 남은 의견을 지금 보낸다. `delivery`는 `none`(보낼 것 없음) · `waiting`(모으는 중이거나 차례가 끝나기를 기다림) · `unsent`(남음) · `no-chat`(받을 대화 없음)이다.
 - **옛 형식 작업 옮기기 (명세 113, 2026-12-23~).** `POST /api/researches/:rid/task-converts` `{tasks[], start}` → `{chat}`(사용자만, 새 대화를 연다) · `POST …/tasks/:id/convert` `{chat}` → `{taskId, archived?, task}`(그 대화가 연 때 고른 작업만, 그 밖에는 403. MCP `convert_task`). `task-format: 2`가 없는 저장소와 끝남 · 중단은 409, 읽기 전용은 422다.
   - 원문은 바꾸기 전에 `workbench/tasks/archive/<id>.md`에 그대로 둔다. 작업 목록은 이 폴더를 읽지 않는다.
-  - 옮기는 자리: `task` · `end-condition` · `avoid` → 1절, `summary`(결론) → 2절, 본문 → 3절(`#` · `##` 제목은 낮춘다), `issues` → 4절, `next`는 머리말에 그대로. `plan-by`는 `user`이고 `proposed`만 `agent`다. `claims`는 만들지 않는다.
+  - 옮기는 자리: `task` · `end-condition` · `avoid` → 1절, `conclusion`(결론) → 2절, 본문 → 3절(`#` · `##` 제목은 낮춘다), `issues` → 4절, `next`는 머리말에 그대로. `plan-by`는 `user`이고 `proposed`만 `agent`다. `claims`는 만들지 않는다.
   - 형식 2에 자리가 없는 칸(상태 · 보고한 때 · 판정 · 기계 검사 · 확인 요청 · 앱이 모르는 칸)은 3절 끝 「옮기기 전 기록」에 글로 남긴다.
 - **노트의 출처 링크 (2026-12-23~).** `[작업 제목 · C-05](../tasks/<작업 id>.md#claim=C-05&mark=<sha256>)`. Markdown 노트의 글 뒤에 적는 보통 링크다. `mark`는 넣을 때 그 주장의 지문을 해시한 값이고, `at` · `git`과 항목의 차례는 넣지 않는다. 앱이 넣은 것과 사람 · 에이전트가 손으로 적은 것을 똑같이 읽는다. 머리말과 코드 안의 링크는 세지 않는다. 이 링크를 모르는 도구에서는 작업 파일로 가는 링크로 보인다.
 - **판정 때의 지문 (`mark`).** `{version: 1, at, items[], more[]}`. 네 판정 모두에 적는다. 항목은 `{kind, ref?, path?, hash, git?}`이고 `hash`는 전체 SHA-256이다. 적지 못한 항목은 `hash` 없이 `skip: too-many | no-access`다.
