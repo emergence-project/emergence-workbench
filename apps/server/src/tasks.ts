@@ -232,7 +232,7 @@ export function listTasks(wb: Workbench): Task[] { return scanTasks(wb).tasks.fi
 
 export function readTask(wb: Workbench, id: string): Task {
   const p = taskPath(wb, id)
-  if (!fs.existsSync(p) || !fs.lstatSync(p).isFile()) throw new WorkbenchError(404, tl(`맡긴 일이 없음: ${id}`, `No such delegated task: ${id}`))
+  if (!fs.existsSync(p) || !fs.lstatSync(p).isFile()) throw new WorkbenchError(404, tl(`작업이 없음: ${id}`, `No such task: ${id}`))
   const file = repoRel(wb, id)
   const content = fs.readFileSync(p, 'utf8')
   return taskFromInspection(id, file, content, fs.statSync(p).mtimeMs, inspectTask(file, content))

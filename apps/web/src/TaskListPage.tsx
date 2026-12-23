@@ -41,7 +41,7 @@ const TaskDot = ({ row }: { row: TaskListRow }) => row.turn === 'confirm'
 
 /** 형식 태그: 앱이 풀지 못하는 파일은 「읽기 전용」, 형식 2가 아닌 작업은 「옛 형식」 */
 function FormatTag({ task: tk }: { task: Task }) {
-  if (tk.readOnly) return <Tag caution data-ui="지시 상태" title={tk.file}>{readOnlyLabel()}</Tag>
+  if (tk.readOnly) return <Tag caution data-ui="작업 상태" title={tk.file}>{readOnlyLabel()}</Tag>
   return tk.v2 ? null : <Tag line data-ui="옛 형식">{t('옛 형식', 'Old format')}</Tag>
 }
 

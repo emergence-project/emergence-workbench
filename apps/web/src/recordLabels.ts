@@ -21,12 +21,12 @@ export const stateLabel = (s: string) => t(STATE_KO[s] ?? s, STATE_EN[s] ?? s)
  * 파일에는 한국어 그대로 둔다 (2026-12-02 영어 화면 점검)
  */
 const TITLE_EN: [string, string][] = [
-  ['원고 PDF', 'Manuscript PDF'], ['맡긴 일', 'Delegated task'], ['개념노트', 'Concept note'], ['노트', 'Note'],
+  ['원고 PDF', 'Manuscript PDF'], ['작업', 'Task'], ['맡긴 일', 'Task'], ['개념노트', 'Concept note'], ['노트', 'Note'],
   ['논문', 'Paper'], ['주제', 'Topic'], ['자료', 'Source'], ['진술', 'Statement'],
 ]
 export const recordTitleLabel = (title: string): string => {
   const hit = TITLE_EN.find(([ko]) => title === ko || title.startsWith(`${ko} `))
-  return hit ? t(title, title === hit[0] ? hit[1] : `${hit[1]}:${title.slice(hit[0].length)}`) : title
+  return hit ? t(hit[0] === '맡긴 일' ? `작업${title.slice(hit[0].length)}` : title, title === hit[0] ? hit[1] : `${hit[1]}:${title.slice(hit[0].length)}`) : title
 }
 
 /** 앱이 일지에 적는 상태 줄의 앞말 (agentEdits.ts). 일지 파일은 한국어 그대로, 보일 때만 영어로 */
