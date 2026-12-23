@@ -30,7 +30,7 @@ export function TalkHead({ from, at }: { from: TalkFrom; at: string }) {
 
 /** 보낸 쪽의 한 줄 */
 export function TalkNote({ it }: { it: TalkLine }) {
-  if (it.what === 'held' || it.what === 'taken' || it.what === 'done' || it.what === 'declined') return <HelpNote it={it} what={it.what} />
+  if (it.what !== 'ask' && it.what !== 'answer' && it.what !== 'tell' && it.what !== 'open') return <HelpNote it={it} what={it.what} />
   const gone = it.state === 'gone', none = it.state === 'none', time = hm(it.at)
   const why = it.why && { archived: t('보관한 대화', 'archived conversation'), missing: t('없는 대화', 'no such conversation'), unopened: t('아직 열지 않은 주 대화', 'main conversation not opened yet') }[it.why]
   const what = gone ? { ask: t('에 부탁하지 못함', ': request not sent'), answer: t('에 답하지 못함', ': answer not sent'), tell: t('에 알리지 못함', ': notice not sent'), open: '' }[it.what]
@@ -44,11 +44,11 @@ export function TalkNote({ it }: { it: TalkLine }) {
   )
 }
 
-/** 중앙에 보낸 요청의 결과 한 줄 (12/18 피드백 「중앙대화 요청」): 맡음 · 완료됨 · 맡지 않음, 일을 맡은 대화(없으면 중앙) 링크 */
+/** 중앙에 보낸 요청의 결과 한 줄 (12/18 피드백 「중앙대화 요청」): 읽음 · 맡음 · 완료됨 · 맡지 않음 · 보관함, 일을 맡은 대화(없으면 중앙) 링크 */
 function HelpNote({ it, what }: { it: TalkLine; what: HelpResult }) {
   const took = t('중앙이 요청을 맡음', 'Central took the request')
-  const head = { held: took, taken: took, done: t('중앙에 보낸 요청이 완료됨', 'The request to Central is finished'), declined: t('중앙이 요청을 맡지 않음', 'Central declined the request') }[what]
-  const tail = what === 'held' ? t('자리가 나면 대화를 엶', 'opens a conversation when there is room') : it.text
+  const head = { read: t('중앙이 요청을 읽음', 'Central read the request'), held: took, taken: took, done: t('중앙에 보낸 요청이 완료됨', 'The request to Central is finished'), declined: t('중앙이 요청을 맡지 않음', 'Central declined the request'), archived: t('요청을 맡은 대화를 보관함', 'The conversation that took the request was archived') }[what]
+  const tail = what === 'read' ? t('아직 맡기지 않음', 'not handed over yet') : what === 'held' ? t('자리가 나면 대화를 엶', 'opens a conversation when there is room') : it.text
   return (
     <li className="ac-note muted" data-ui="대화에 보낸 말" title={`${new Date(it.at).toLocaleString()}${it.text && `\n${it.text}`}`}>
       <span>{head} · <ChatLink id={it.to.id} title={it.to.title} /> · {hm(it.at)}{tail && ` · ${tail}`}</span>

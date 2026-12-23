@@ -158,6 +158,16 @@ describe('허락 규칙', () => {
     expect(judge(ctx({ mode: 'plan' }), 'Bash', { command: 'mv a.md b.md' }).kind).toBe('deny')
     // 삭제 · 외부는 토글과 상관없이 한 번씩
     expect(judge(ctx(), 'Bash', { command: 'rm -rf build' })).toMatchObject({ kind: 'ask', does: 'delete', once: true })
+    // 자동 모드: git으로 그대로 되살릴 수 있는 지우기(restorable)만 묻지 않는다 (12/14 피드백 15:40). 다른 모드 · 되살릴 수 없는 지우기는 그대로 묻는다
+    expect(judge(ctx({ mode: 'auto', restorable: () => true }), 'Bash', { command: 'rm a.md' })).toEqual({ kind: 'allow' })
+    expect(judge(ctx({ mode: 'auto', restorable: () => false }), 'Bash', { command: 'rm a.md' })).toMatchObject({ kind: 'ask', does: 'delete', once: true })
+    expect(judge(ctx({ mode: 'auto' }), 'Bash', { command: 'rm a.md' })).toMatchObject({ kind: 'ask', does: 'delete', once: true })
+    expect(judge(ctx({ mode: 'edit', restorable: () => true }), 'Bash', { command: 'rm a.md' })).toMatchObject({ kind: 'ask', does: 'delete', once: true })
+    // 앱 고치기 대화: 편집 자동 수락 · 승인한 계획도 자동 판정을 거치지만 지우기는 묻는다. 보호 경로는 restorableDelete 가 거짓으로 본다 (12/20 검토)
+    const app = (o: Partial<PolicyCtx>) => ctx({ scope: { kind: 'app' }, restorable: () => true, ...o })
+    expect(judge(app({ mode: 'auto' }), 'Bash', { command: 'rm a.md' })).toEqual({ kind: 'allow' })
+    expect(judge(app({ mode: 'edit' }), 'Bash', { command: 'rm a.md' })).toMatchObject({ kind: 'ask', does: 'delete' })
+    expect(judge(app({ mode: 'plan', planOk: true }), 'Bash', { command: 'rm a.md' })).toMatchObject({ kind: 'ask', does: 'delete' })
     expect(judge(ctx(), 'Bash', { command: 'git push origin main' })).toMatchObject({ kind: 'ask', does: 'outside', once: true })
     expect(judge(ctx(), 'Bash', { command: 'cat /etc/hosts' })).toMatchObject({ does: 'outside' })
     expect(judge(ctx(), 'Bash', { command: 'cat /r/lib/concepts/a.md' }).kind).toBe('allow')

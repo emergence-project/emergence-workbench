@@ -86,8 +86,21 @@ export class CentralChats extends TalkChats {
   /** 보관함에 넣으면 바로 요약 · 압축한다 (사용자가 넣든, 중앙이 닫든, 저절로든). 중앙은 보관하지 않는다 (agentCentralBase.ts) */
   override archive(id: string, archived: boolean): Chat {
     const out = super.archive(id, archived), c = this.chats.get(id)
-    if (archived && c) void this.tidyOne(c, { summaries: 1 }).catch(() => undefined)
+    if (archived && c) {
+      void this.tidyOne(c, { summaries: 1 }).catch(() => undefined)
+      const done = this.closingKid === id // 이 일을 청한 대화에: 중앙이 닫으면 결과, 그 밖의 보관은 보관함
+      for (const from of this.ledgerOf().endJobs(id)) this.helped(from, done ? 'done' : 'archived', c, done ? c.summary : undefined)
+    }
     return out
+  }
+  /** closeKid가 지금 닫는 하위 대화 */
+  private closingKid?: string
+
+  /** 중앙의 차례가 끝남: 읽고도 맡기거나 답하지 않은 요청마다 「읽음」 한 줄을 한 번 (12/23 진행). 아직 전하지 않았거나 읽지 않은 말에 실린 요청은 다음에 */
+  private requestsRead(central: Stored): void {
+    const s = this.sessions.get(central.id)
+    if (s?.inbox.size || s?.unread?.().length || central.pending?.length) return
+    for (const from of this.ledgerOf().openHelps()) if (!this.w().events.get(from)?.some((e) => e.kind === 'help')) this.helped(from, 'read')
   }
 
   private tidying = new Set<string>()
@@ -220,6 +233,7 @@ export class CentralChats extends TalkChats {
     if (!central) return
     const ended = LIVE.has(was) && !LIVE.has(c.state)
     if (c.id === central.id) {
+      if (ended && c.state === 'idle') this.requestsRead(c) // 실패 · 멈춤은 읽었다고 하지 않는다
       if (ended && loudWakes(w)) this.wakeLater()
       return
     }
@@ -420,10 +434,10 @@ export class CentralChats extends TalkChats {
     if (LIVE.has(k.state)) throw new WorkbenchError(409, t('아직 일하는 중이라 닫지 않습니다. 끝나기를 기다리세요', 'Still working; wait until it finishes before closing'))
     k.summary = summary.trim().slice(0, 2000)
     this.touch(k)
-    this.archive(id, true)
+    this.closingKid = id
+    try { this.archive(id, true) } finally { this.closingKid = undefined }
     this.w().events.delete(id)
     this.saveWakes()
-    for (const from of this.ledgerOf().endJobs(id)) this.helped(from, 'done', k, k.summary) // 이 일을 청한 대화에
     return kidOf(this.must(id))
   }
 

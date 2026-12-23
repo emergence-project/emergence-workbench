@@ -52,6 +52,9 @@ export const qk = {
   repoFile: (rid: string, path: string, body: boolean) => ['project', rid, 'file', path, body] as const,
   /** 기록 글 속 저장소 경로 전부: 노트 · 블록 · sources 파일이 바뀌면 다시 찾는다 */
   repoFiles: (rid: string) => ['project', rid, 'file'] as const,
+  /** 지침 파일의 목록 · 하나 (명세 126). repoFiles 아래라 workbench/rules/가 바뀌면 함께 다시 받는다 */
+  guides: (rid: string) => ['project', rid, 'file', '', 'guides'] as const,
+  guide: (rid: string, path: string) => ['project', rid, 'file', '', 'guide', path] as const,
   /** 프로젝트 정보 › 파일의 목록 (repoFiles 아래라 노트 · sources가 바뀌면 함께 다시 받는다) */
   repoTree: (rid: string) => ['project', rid, 'file', ''] as const,
   /** 저장소 상태(브랜치 · GitHub와 같은지 · 커밋 안 한 변경): 현황의 동기화 줄과 레일 「저장소」 화면이 함께 읽는다 */

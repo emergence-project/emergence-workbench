@@ -137,12 +137,14 @@ export abstract class TalkChats extends AskedChats {
   protected override helped(from: string, what: HelpResult, kid?: { id: string; title: string }, note?: string): boolean {
     const l = this.ledgerOf(), c = this.chats.get(from)
     if (what === 'taken' && kid && !l.addJob(kid.id, from)) return false // 같은 요청을 같은 대화에 이어 보냄
-    l.helpDone(from)
+    // 맡은 대화가 끝난 것은 맡을 때 이미 처리됨: 그사이 새로 보낸 요청을 처리한 것으로 적지 않는다
+    if (what === 'read') l.helpRead(from)
+    else if (!kid || what === 'taken') l.helpDone(from)
     const text = note && oneLine(note, 300)
     const ok = !!c && !this.gone(c), to = kid ?? this.central()
     if (ok && to) {
       const by = kid ? `conversation ${kid.id} "${kid.title}"` : 'the central conversation'
-      const say = { held: 'It was accepted; an app conversation opens for it when memory frees.', taken: `It was handed to ${by}.`, done: `It is finished (${by}).`, declined: 'It was declined.' }[what]
+      const say = { read: 'It read the request and ended its turn without naming a conversation for it yet. Do not send it again.', archived: `The conversation that took it was archived without a result (${by}).`, held: 'It was accepted; an app conversation opens for it when memory frees.', taken: `It was handed to ${by}.`, done: `It is finished (${by}).`, declined: 'It was declined.' }[what]
       l.post({ to: from, from: to.id, title: to.title, what: 'help', text: text ? `${say} ${what === 'declined' ? 'Reason' : 'Result'}: ${text}` : say, root: l.root(from) })
       this.talkLine(c, to, what, text ?? '', { id: `t-${c.items.length}` })
     }

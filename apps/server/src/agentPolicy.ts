@@ -60,6 +60,7 @@ export interface PolicyCtx extends ProtectedCtx, LentCtx {
   sandboxed?: () => boolean
   /** 실행기가 격리를 못 띄우면 명령이 실패하게 넘겼는지 (failIfUnavailable, agentSandbox sandboxFor). sandboxed 와 함께 참일 때만 격리 안의 짧은 판정(boxedBash) */
   sandboxUp?: () => boolean
+  /** 되살릴 지우기인가 (restorableDelete, 보호 경로는 거짓). 자동 모드에서만 본다(12/20). 없으면 묻는다 */ restorable?: (cmd: string) => boolean
   /** 묻지 않고 읽는 다른 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: string[]
   /** 다른 대화가 잡은 파일이면 그 대화 이름 */
@@ -418,10 +419,9 @@ function judgeCommand(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
 /** 방금 쓴 임시 파일을 치우는 rm 을 빼고 볼지 (chat-cleanup.ts): 읽기 전용 대화에서는 빼지 않는다. 빼면 줄이 「실행」이 되어 편집 · 삭제 막기를 지나간다 (12/1 검토) */
 const fresh = (ctx: PolicyCtx) => (ctx.write === 'read' ? {} : { exists })
 function commandCore(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
-  const does = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true, ...fresh(ctx) })
-  const auto = ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode })
-  const what = clip(cmd, 80)
   const gated = ctx.mode === 'plan' && !ctx.planOk
+  const does = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true, keepEdit: ctx.write === 'read' || gated, ...fresh(ctx) }) // keepEdit: 막던 편집이 묻기로 풀리지 않게 (명세 127)
+  const auto = ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode }), what = clip(cmd, 80)
   if (ctx.mode === 'auto' && ctx.write !== 'read') return autoCore(ctx, cmd, summary)
   // 읽기 전용: 새 자리와 주고받는 git 가운데 저장소를 바꾸는 것(설정 쓰기 · 원격 정하기 · 받기)은 그 git 때문에 밖이 되어도 전처럼 막는다 (11/27 검토)
   if (ctx.write === 'read' && does === 'outside' && GIT_REPO_WRITE.test(cmd) && commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true }) === 'outside') return { kind: 'deny', reason: t('읽기만 하는 대화라 고치지 않습니다', 'This conversation is read-only'), message: 'This conversation is read-only: do not change, move or delete files. Tell the user what you would change instead.' }
@@ -493,7 +493,7 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
   const secretAsk: Verdict = { kind: 'ask', summary, key: `secret:${cmd}`, label: t(`비밀 · ${what}`, `Secret · ${what}`), once: true }
   if (secret && touchesSecret(summary)) return secretAsk
   const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true, ...fresh(ctx) })
-  if (anywhere === 'delete') return once('delete', t('삭제', 'Delete'))
+  if (anywhere === 'delete') return !secret && ctx.mode === 'auto' && ctx.restorable?.(cmd) === true ? { kind: 'allow' } : once('delete', t('삭제', 'Delete'))
   const crit = commandCritical(bare)
   if (crit) return once('outside', t(crit.ko, crit.en), crit.key)
   if (!secret && ctx.scope.kind === 'app' && FROZEN_INSTALL.test(cmd) && cmd.includes('--frozen-lockfile')) return { kind: 'allow' }
