@@ -333,16 +333,13 @@ export type RoomAnswer = z.infer<typeof RoomAnswer>
 
 /**
  * GET /agent-central: 중앙 대화 id (아직 없으면 없음)와 하위 대화.
- * held = 자리를 기다리는 앱 고치기 (at = 맡긴 때), feedback = 사용자가 답할 피드백 가운데 하위 대화가 맡지 않은 것 (작업 현황의 「내 차례」, 11/19)
+ * held = 자리를 기다리는 앱 고치기 (at = 맡긴 때)
  */
 export const CentralState = z.object({
   id: z.string().optional(), kids: z.array(CentralKid), app: z.boolean(),
   /** 이 컴퓨터에서 고칠 수 있는 다른 앱 (chat_open app, 11/20) */
   apps: z.array(OtherApp).optional(),
   held: z.array(z.object({ title: z.string(), at: z.string().optional() }).strict()).optional(),
-  feedback: z.array(z.object({ key: z.string(), target: z.string(), text: z.string(), at: z.string() }).strict()).optional(),
-  /** 중앙의 하위 대화가 아닌 대화 가운데 비정상 종료로 멈춘 것 (작업 현황의 「내 차례」, 11/20). count = 그 대화의 비정상 종료 횟수 */
-  crashed: z.array(z.object({ id: z.string(), rid: z.string(), title: z.string(), at: z.string(), text: z.string(), count: z.number() }).strict()).optional(),
   /** 중앙 방 (11/20) */
   room: RoomState.optional(),
 }).strict()

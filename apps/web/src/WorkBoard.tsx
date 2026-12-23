@@ -6,11 +6,8 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
-import { askPending, ASK_FOCUS } from './AgentAskFrame'
-import { feedbackCardPending } from './AgentFeedbackCard'
-import { projectCardPending } from './AgentProjectCard'
-import { sendCardPending } from './AgentSendCard'
-import { turnsCardPending } from './AgentTalk'
+import { dockPending } from './AgentAskDock'
+import { ASK_FOCUS } from './AgentAskFrame'
 import { BoardAsk } from './CentralBoardAsk'
 import { boardCounts, boardKey, boardRows, rowAttach, STALL_MIN, type BoardRow } from './centralBoard'
 import { sendToChat } from './ChatChips'
@@ -36,8 +33,8 @@ export function useBoard(id: string | undefined) {
   return { rows, counts: boardCounts(rows), error: q.data ? undefined : q.error?.message }
 }
 
-/** 입력란 위에서 사용자가 답할 카드의 id (AgentAskDock.tsx가 모으는 다섯 가지와 같다) */
-const dockCards = (items: readonly ChatItem[]) => items.flatMap((x) => (askPending(x) || feedbackCardPending(x) || projectCardPending(x) || sendCardPending(x) || turnsCardPending(x) ? [x.id] : []))
+/** Ids of the cards the user answers above the input: the same test as the dock itself (AgentAskDock.tsx dockPending) */
+const dockCards = (items: readonly ChatItem[]) => items.flatMap((x) => (dockPending(x) ? [x.id] : []))
 export const hasTurn = (chat: Chat) => dockCards(chat.items).length > 0
 /** 그 카드로 간다 */
 const toDock = (id: string) => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: id }))
@@ -119,7 +116,7 @@ export function KidsSection({ chat, rows, onPick }: { chat: string; rows: BoardR
     <section className="cb-sec" data-ui="작업 현황 관리하는 대화">
       <h3>{t('관리하는 대화', 'Managed conversations')} <span className="muted">{kids.length}</span></h3>
       {kids.map((r) => <Row key={r.key} r={r} chat={chat} onPick={onPick} />)}
-      {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 현황 오늘 완료" aria-expanded={more} onClick={() => setMore(!more)}>{t(`오늘 완료${done.length}`, `Done today ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
+      {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 현황 오늘 완료" aria-expanded={more} onClick={() => setMore(!more)}>{t(`오늘 완료 ${done.length}`, `Done today ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
       {more && done.map((r) => <Row key={r.key} r={r} chat={chat} onPick={onPick} />)}
     </section>
   )
