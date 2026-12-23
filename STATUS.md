@@ -82,7 +82,7 @@ updated: 2026-12-23
 - [ ] **111 대화를 두 층으로 두고, 하위 대화끼리 「부탁 · 알림」으로 말한다 (M1-6).** [명세 111](.agents/specs/111-chat-two-layers.md) (12/23 승인함). 구현했다([#1439](https://github.com/emergence-project/emergence-workbench/pull/1439)). 남은 것: 실제 에이전트끼리 부탁과 답을 한 번 주고받는 확인.
 - [ ] **112 프로젝트 대화의 노트 쓰기 도구를 기본으로 빼고, 사용자가 대화마다 켠다 (M1-7).** [명세 112](.agents/specs/112-explore-chat-note-tools.md) (12/23 승인함). 구현했다([#1454](https://github.com/emergence-project/emergence-workbench/pull/1454)). 남은 것: 실제 에이전트가 꺼진 대화에서 스위치를 켜 달라고 답하는지 한 번 확인.
 - [ ] **113 옛 형식 작업을 형식 2로 옮기고, 옛 흐름의 쓰기를 끈다 (M1-8).** [명세 113](.agents/specs/113-task-migrate-flow-readonly.md) (12/23 승인함). 옮기기와 옛 흐름의 쓰기 끄기를 구현했다([#1483](https://github.com/emergence-project/emergence-workbench/pull/1483) · [#1486](https://github.com/emergence-project/emergence-workbench/pull/1486)). 남은 것: 실제 판정 대기 작업 하나를 옮겨 보는 확인(C8).
-- [ ] **114 에이전트 주 패널 · 홈 「결과 판정」 위젯 · 작업물 연결 · 「작업」 이름표 (M1-9).** [명세 114](.agents/specs/114-agent-panel-home-names.md) (12/23 승인함). 구현하는 중이다. 홈(#1499)과 에이전트 화면(#PRNUM)은 끝났다. 남은 것: 작업물 연결 · 이름표.
+- [ ] **114 에이전트 주 패널 · 홈 「결과 판정」 위젯 · 작업물 연결 · 「작업」 이름표 (M1-9).** [명세 114](.agents/specs/114-agent-panel-home-names.md) (12/23 승인함). 구현하는 중이다. 홈(#1499)과 에이전트 화면(#1504)은 끝났다. 남은 것: 작업물 연결 · 이름표.
 - [ ] **115 하룻밤 다중 모델 시험으로 M1을 확인한다 (M1-10).** [명세 115](.agents/specs/115-overnight-multi-model-test.md) (승인 전). 통과 기준의 값은 사용자가 정한다.
 
 ### 이 목표 밖

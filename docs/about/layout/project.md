@@ -52,7 +52,7 @@ was: [layout/terms, principles/definitions]
 - **왼쪽 목차의 「에이전트」 줄은 가운데에 에이전트 화면을 연다. 2026-12-08에는 이 줄이 오른쪽 에이전트 칸을 열었다. 그 칸은 이제 오른쪽 레일의 아이콘으로 여닫는다.** (2026-12-23)
   - 까닭: 사용자가 새 대화를 시작하고, 최근에 한 일을 한 화면에서 이어 간다. 하위 줄은 그 화면에서만 펼쳐 목차의 처음 줄 수가 늘지 않는다.
   - 다시 볼 때: 사용자가 오른쪽 칸을 여닫는 길을 찾지 못할 때.
-  - 출처: #PRNUM, 사용자 결정(명세 114)
+  - 출처: #1504, 사용자 결정(명세 114)
 
 <!-- en -->
 - A project is one piece of research, and its kind is Research or Work. Open it from its rail button or from Home.
@@ -96,4 +96,4 @@ was: [layout/terms, principles/definitions]
 - **The "Agent" row in the left contents opens the agent page in the center. On 2026-12-08 the row opened the Agent panel on the right. The user now opens and closes that panel with its icon on the right rail.** (2026-12-23)
   - Why: the user starts a conversation and picks up recent work on one screen. The sub-row opens only on that screen, so the contents do not start longer.
   - Revisit when: the user cannot find how to open or close the right panel.
-  - Source: #PRNUM, the user's decision (spec 114)
+  - Source: #1504, the user's decision (spec 114)
