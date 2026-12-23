@@ -211,6 +211,10 @@ export const DEFAULT_SCREENS = [
   ['agent-confirm-card', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-public', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-done', '#/agent/{done}', '확정 카드'],
+  // 프로젝트 정보 제안 카드 (12/23 피드백 09:12): 바꿀 칸만 지금 → 바꿈 · 「수정」이 연 수정 창(제안한 값) · 답한 뒤의 줄 (shots.mjs)
+  ['agent-info-card', '#/agent/{done}', '바꿀 프로젝트 정보'],
+  ['agent-info-edit', '#/agent/{done}', '프로젝트 고치기 칸', ['프로젝트 정보 수정하기 버튼']],
+  ['agent-info-done', '#/agent/{done}', '프로젝트 정보 카드'],
   // 새 대화의 프로젝트 고르기 (11/8 14:16 제안): 입력란 아래 알약 버튼의 메뉴(찾기 · 여럿 고르는 프로젝트 목록 · 고칠 곳 안내, 11/19)
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],
   // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 순서 (자동 · 묻기 · 편집 자동 · 계획, 그다음 읽기 전용. 이름은 12/1 「단계 하나를 고르게」로 바꿈)

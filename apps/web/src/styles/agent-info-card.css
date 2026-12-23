@@ -1,0 +1,10 @@
+/* 프로젝트 정보 제안 카드의 배치 (12/23, AgentInfoCard.tsx). 값의 글자는 agent-chats.css의 .ac-info-*.
+ * 길면 내용 상자 하나만 내리고 단추 줄은 늘 보인다. 지금 설명은 네 줄까지라 바뀔 설명이 바로 보인다 */
+.ac-ask-dock > .ac-infocard { display: flex; flex-direction: column; overflow: hidden; }
+.ac-ask-dock > .ac-infocard > .kcard-top { flex: none; }
+.ac-ask-dock > .ac-infocard > .kcard-body { display: flex; flex-direction: column; min-height: 0; }
+.ac-ask-dock > .ac-infocard > .kcard-body > * { flex: none; }
+.ac-ask-dock > .ac-infocard > .kcard-body > .ac-well { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ac-infocard .pp-fields { align-items: start; }
+.ac-infocard .ac-info-text { max-height: none; overflow: visible; }
+.ac-info-now { max-height: calc(4 * 1.55em); overflow-y: auto; }
