@@ -6,9 +6,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Attach, Chat, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
 import { APP_RID, CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
-import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
+import { alwaysAskBrief, hasNoteSwitch, LIBRARY_RID } from '@rw/core'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, APP_SYNC, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
+import { NOTE_TOOLS_BRIEF } from './agentNoteTools.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { kidRules, MOCKUP_WAIT, RISK_MERGE } from './centralRules.js'
@@ -191,6 +192,7 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
       : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`,
     // 그 프로젝트의 노트 · 논문 · 개념노트 이름 (명세 87 PR 1, projectContext.ts): 묻지 않아도 무엇이 있는지 안다
     ...contextLines(o),
+    ...(o.write !== 'read' && hasNoteSwitch(o) ? [NOTE_TOOLS_BRIEF] : []),
     // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
     ...(o.write === 'read' || boxed ? [] : [alwaysAskBrief()]),
   ]

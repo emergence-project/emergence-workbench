@@ -157,7 +157,7 @@ export class SharedChats extends MockupChats {
     const out: Record<string, string> = {}
     for (const c of this.chats.values()) {
       // 기다리는 카드(wait · waiting)는 올리지 않는다: 읽는 쪽이 버리는 칸이고, 새 값(시안 mockup)이 옛 버전에서 줄 전체를 못 읽게 한다 (11/30)
-      const { wait: _w, waiting: _wt, ...row } = rowOf(c)
+      const { wait: _w, waiting: _wt, noteTools: _n, ...row } = rowOf(c)
       out[c.id] = JSON.stringify({ row: { ...row, state: LIVE.has(row.state) ? 'idle' : row.state }, items: shareItems(itemsOf(this.deps.dir, c)) })
     }
     const asks = this.pendingAsks()
