@@ -96,7 +96,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
 
   const blocked = notes.filter((b) => statusOf(b.status) === 'blocked')
   const reviews = project?.reviews.filter((r) => awaitsUserReview(r.status)) ?? []
-  // 에이전트 고침 (10/8): 검토할 노트와 확인된 노트 고치기 요청. 작업 패널에 한 줄씩, 누르면 고침 검토 화면
+  // 에이전트 고침 (10/8): 검토할 노트와 확인된 노트 고치기 요청. 「확인 항목」 위젯에 한 줄씩, 누르면 고침 검토 화면
   const editList = useAgentEdits(rid).data
   const edits = editList ? [
     ...editList.attempts.map((a) => ({ key: a.key, title: a.title, sub: a.summary ? t(`수정 요청 · ${a.summary}`, `Edit request: ${a.summary}`) : t('수정 요청 · 그 대화에서 허락하면 고칩니다', 'Edit request: the agent edits once you agree in that conversation'), attempt: true })),

@@ -29,7 +29,22 @@ export function addTurn(turns: EditTurn[] | undefined, w: EditSource & { before:
   return [...(turns ?? []).filter((x) => x !== had), next].slice(-MAX_TURNS)
 }
 
-/** 이 바뀐 곳을 마지막으로 고친 차례. 지금 글을 쓴 차례를 먼저 찾고, 없으면(지웠거나 사용자가 다시 고침) 기준판 글에서 바뀐 길을 따라간다 */
+/**
+ * 에이전트가 쓴 글(after)을 사용자가 다시 고쳤으면(current) 그 문단을 쓴 차례에 이어 적는다. 그래야 견줄 기준판 글이 없는 새 문단도 제 차례에 남는다.
+ * 둘로 나눠 생긴 문단은 바로 앞(없으면 뒤) 문단의 차례를 따른다. 에이전트가 쓰지 않은 문단은 적지 않는다
+ */
+export function followUser(turns: EditTurn[], after: string, current: string): EditTurn[] {
+  const old = splitBlocks(after)
+  const add = new Map<EditTurn, [string, string][]>()
+  const writer = (text: string | undefined) => { const at = mark(text ?? ''); return at ? [...turns].reverse().find((x) => x.moves.some(([, to]) => to === at)) : undefined }
+  for (const u of diffBlocks(old, splitBlocks(current))) {
+    const x = u.base ? writer(u.base) : writer(old[u.b0 - 1]) ?? writer(old[u.b0])
+    if (x && u.current) add.set(x, [...(add.get(x) ?? []), [mark(u.base), mark(u.current)]])
+  }
+  return add.size ? turns.map((x) => (add.has(x) ? { ...x, moves: [...x.moves, ...add.get(x)!] } : x)) : turns
+}
+
+/** 이 바뀐 곳을 마지막으로 고친 차례.지금 글을 쓴 차례를 먼저 찾고, 없으면(지웠거나 사용자가 다시 고침) 기준판 글에서 바뀐 길을 따라간다 */
 function turnOf(h: Hunk, turns: EditTurn[]): EditTurn | undefined {
   const now = mark(h.current)
   if (now) for (let k = turns.length - 1; k >= 0; k--) if (turns[k]!.moves.some(([, to]) => to === now)) return turns[k]
@@ -41,7 +56,7 @@ function turnOf(h: Hunk, turns: EditTurn[]): EditTurn | undefined {
 
 /**
  * 바뀐 곳을 묶음으로 나눈다. 묶음은 고친 차례대로, 묶음 안은 문서 순서.
- * 차례를 찾지 못한 곳: 차례를 적기 전의 고침이 있는 노트면 「이전 수정」, 처음부터 적은 노트(사용자가 새 문단을 다시 고친 것)면 마지막 차례
+ * 차례를 찾지 못한 곳: 차례를 적기 전의 고침이 있는 노트면 「이전 수정」, 처음부터 적은 노트면 마지막 차례
  */
 export function bundlesOf(p: { since: string; updated: string; notes: string[]; turns?: EditTurn[]; tracked?: boolean }, hunks: Hunk[]): EditBundle[] {
   const turns = p.turns ?? []

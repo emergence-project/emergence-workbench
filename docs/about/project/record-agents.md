@@ -42,7 +42,7 @@ mcp: [list_records, add_record, answer_record]
 - 사용자는 부르지 않은 메모에 에이전트가 답하지 않는 것을 확인한다.
 - 사용자는 「고치게 하기」를 누른 뒤에만 노트가 바뀌는 것을 본다.
 ### 범위 밖
-- 보고서로 받을 큰 일은 이 길이 아니라 끝낼 조건이 있는 지시로 맡깁니다.
+- 보고서로 받을 큰 일은 이 길이 아니라 작업으로 맡깁니다.
 ### 중단 조건
 - 사용자가 기록에서 에이전트를 부르지 않고 에이전트 입력란만 쓰는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -80,7 +80,7 @@ mcp: [list_records, add_record, answer_record]
 - The user checks that agents do not answer a memo that calls no one.
 - The user sees a note change only after the user presses "Have it changed".
 ### Out of scope
-- Bigger work that needs a report does not go this way. It goes to an instruction with an end condition.
+- Bigger work that needs a report does not go this way. It goes to a task.
 ### Stop when
 - The user decides it is better to use only the agent input and not call agents from records.
 ### Keep

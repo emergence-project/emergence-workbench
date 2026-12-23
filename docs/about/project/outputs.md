@@ -79,8 +79,7 @@ mcp: [list_outputs, add_output]
   - 웹 쪽은 가둔 틀에서 스크립트까지 돌립니다. 쪽은 앱의 자료와 열쇠를 읽지 못하고, 바깥 주소의 그림 · 글꼴 · 자료를 불러오지 못하고, 다른 주소로 옮겨 가지 못합니다. 머리줄에 「바깥 연결 막음」이 보입니다.
 - 상태는 기다림(건넨 뒤 아직 보지 않음, 사용자 차례) · 확인함 · 쓰임 · 보관입니다. 쓰임은 파일에 적지 않고 근거에서 계산합니다. 노트 본문이나 흐름 시도의 근거 파일이 `workbench/outputs/<폴더>/<파일>`을 가리키면 쓰임이고, 근거에서 빼면 바로 돌아갑니다. 공용 그림으로 가져온 작업물은 그 그림을 넣은 노트도 쓰임으로 셉니다([작업물을 공용 그림으로 가져오기](#/about/project/outputs-to-library)). 파일 이름만 적은 것은 세지 않습니다.
 - 작업의 `outputs:`와 실행 기록의 `out`이 가리키는 것은 정보 패널의 「사용처」에 작업으로 보입니다. 이것은 상태를 쓰임으로 바꾸지 않습니다. 사용자가 아직 보지 않았으면 기다림으로 남습니다.
-- 같은 대화가 같은 이름을 다시 건네면 새 판이 되고 다시 기다림이 됩니다. 폴더에서 직접 고쳐 저장하면 「나」의 새 판이 되고, 기다림이었으면 확인함으로 셉니다. 정보 패널에서 판마다 건넨 이 · 시각을 보고 예전 판을 엽니다.
-- 노트는 늘 작업물의 지금 판을 보입니다. 노트가 쓰는 작업물에 대화가 새 판을 건네면, 카드에 「판 2 · 노트 3개도 바뀜」이 붙고 상태가 쓰임에서 기다림으로 바뀝니다. 정보 패널의 「사용처」는 바뀐 노트를 맨 위에 모읍니다. 확인함으로 표시하면 알림이 사라지고 쓰임으로 돌아갑니다. 새 판이 온 뒤에 넣은 노트와 공용 그림을 넣은 노트는 바뀌지 않았으므로 세지 않습니다.
+- 같은 대화가 같은 이름을 다시 건네면 새 판이 되고 다시 기다림이 됩니다. 노트는 늘 지금 판을 보이므로, 노트가 쓰는 작업물이면 쓰임 대신 기다림으로 두고 카드와 정보 패널에 「노트 n개도 바뀜」을 보입니다. 정보 패널의 「사용처」에서 「바뀜」이 붙은 노트를 엽니다. 확인함으로 표시하면 알림이 사라지고 쓰임으로 돌아갑니다. 새 판이 온 뒤에 넣은 노트는 세지 않습니다. 폴더에서 직접 고쳐 저장하면 「나」의 새 판이 되고, 기다림이었으면 확인함으로 셉니다. 정보 패널에서 판마다 건넨 이 · 시각을 보고 예전 판을 엽니다.
 - 10MB가 넘는 파일은 작업물 폴더의 `.gitignore` 한 줄로 git에서 빼고 이 컴퓨터에만 둡니다. 두 컴퓨터 합치기는 바꾸지 않았습니다.
 - 에이전트 화면의 대화 목록에는 중앙 바로 아래 「작업물」 줄이 있습니다. 모든 프로젝트에서 기다림인 작업물이 있으면 그 수가 주황 「기다림 n」으로 붙습니다. 누르면 가운데에 받은편지함이 열립니다.
 - 받은편지함은 모든 프로젝트의 기다림 작업물만 같은 카드로 보이고, 프로젝트 → 건넨 대화 두 단계로 묶습니다. 카드 하단줄에는 크기 대신 곳(프로젝트 이름)이 있고, 누르면 오른쪽 정보 칸에 곳 · 판 · 근거가 열립니다.
@@ -141,10 +140,10 @@ mcp: [list_outputs, add_output]
   - 까닭: 앱에서 고치는 단추와 바깥 앱으로 여는 단추가 구별되지 않아, 앱에서 고치는 길을 찾지 못했다.
   - 다시 볼 때: 작업물만 놓고 일하는 큰 화면을 따로 만들 때. 지금의 「크게 보기」는 보기만 한다.
   - 출처: 사용자 결정(12/23 피드백 「작업물 › 오른쪽 정보 패널 › 수정」)
-- **작업물 화면은 작업별로 묶는다. 작업의 참조는 「사용처」에 보이지만 기다림을 지우지 않는다. 노트가 쓰는 작업물에 새 판이 오면 「노트 n개도 바뀜」을 알리고 기다림으로 센다(사용자 승인, 명세 114).** (2026-12-23)
-  - 까닭: 작업의 참조는 에이전트가 적는다. 노트의 근거와 같이 세면 사용자가 보지 않은 작업물이 기다림에서 사라지고, 버린 작업의 작업물도 정리하지 못한다. 어느 작업의 것인지는 저장하지 않고 작업에서 계산해 정본을 하나로 둔다. 새 판을 알리는 것은, 노트는 지금 판을 보여 이미 검토한 노트의 그림이 모르는 사이 바뀔 수 있기 때문이다. 전에는 쓰임이 기다림보다 앞서 새 판이 사용자 차례로 보이지 않았다. 노트마다 판을 고정하면 노트마다 다른 그림이 남아 관리가 더 어렵다.
-  - 다시 볼 때: 확인할 작업물이 많아 기다림이 줄지 않을 때. 한 작업물의 판이 자주 바뀌어 알림이 쌓일 때.
-  - 출처: 사용자 승인(12/23 「승인, 시작」, 명세 114의 결정 5–8 · 새 판 알림은 「추천대로 하자」와 「작업물 연결 승인」)
+- **작업물 화면은 작업별로 묶는다. 작업의 참조는 「사용처」에 보이지만 기다림을 지우지 않는다(사용자 승인, 명세 114).** (2026-12-23)
+  - 까닭: 작업의 참조는 에이전트가 적는다. 노트의 근거와 같이 세면 사용자가 보지 않은 작업물이 기다림에서 사라지고, 버린 작업의 작업물도 정리하지 못한다. 어느 작업의 것인지는 저장하지 않고 작업에서 계산해 정본을 하나로 둔다.
+  - 다시 볼 때: 확인할 작업물이 많아 기다림이 줄지 않을 때.
+  - 출처: 사용자 승인(12/23 「승인, 시작」, 명세 114의 결정 5–8)
 
 <!-- en -->
 - Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `add_output` instead of leaving only a path in the conversation, the app puts it in `workbench/outputs/<date>-<name>/` and writes the info file `output.yaml`. A file in the repository is copied and the original stays in place, even before it is committed. A file in the temporary folder is moved.
@@ -168,8 +167,7 @@ mcp: [list_outputs, add_output]
   - A web page runs in a closed frame, scripts included. The page cannot read the app's data or key, cannot load pictures, fonts or data from outside, and cannot move to another address. The header says "Outside blocked".
 - The states are Waiting (handed over, not looked at yet: the user's turn), Checked, Used and Archived. Used is not written in the file; it is computed from the evidence. When a note body or a flow attempt's evidence files point to `workbench/outputs/<folder>/<file>`, it is Used, and when the user removes it from the evidence the state goes back at once. For an output imported as a shared figure, notes that embed that figure count as uses too ([Importing outputs as shared figures](#/about/project/outputs-to-library)). A file name alone does not count.
 - What a task's `outputs:` or a run record's `out` points to appears as a task under "Used in" in the info panel. It does not turn the state into Used: an output the user has not looked at stays Waiting.
-- Handing over the same name from the same conversation makes a new version and sets it back to Waiting. Edit and save the file in its folder and it becomes a new version by "Me"; if it was Waiting, it counts as Checked. The info panel lists who handed over each version and when, and opens earlier versions.
-- Notes always show an output's current version. When a conversation hands over a new version of an output that notes use, the card says "v2 · 3 notes changed" and the state goes from Used to Waiting. "Used in" in the info panel lists the changed notes first. Marking the output checked clears the notice and the state goes back to Used. Notes that started using it after the new version, and notes that embed it as a shared figure, did not change and are not counted.
+- Handing over the same name from the same conversation makes a new version and sets it back to Waiting. A note always shows the current version, so an output that a note uses stays Waiting instead of Used, and the card and the info panel show "n notes changed too". Open the notes marked "changed" from Used in, in the info panel. Marking the output checked clears the notice and returns it to Used. Notes that added the output after the new version came are not counted. Edit and save the file in its folder and it becomes a new version by "Me"; if it was Waiting, it counts as Checked. The info panel lists who handed over each version and when, and opens earlier versions.
 - A file over 10 MB is kept out of git with one line in the output folder's `.gitignore` and stays on this computer only. Syncing between two computers is unchanged.
 - In the agent screen's conversation list, an "Outputs" row sits right under Central. When outputs are waiting in any project, their number shows in orange as "Waiting n". Click it to open the inbox in the center.
 - The inbox shows only the waiting outputs of every project, with the same cards, grouped in two levels: project, then the conversation that handed them over. The card's bottom row shows the place (the project name) instead of the size, and clicking a card opens its place, versions and evidence in the info panel on the right.
@@ -230,7 +228,7 @@ mcp: [list_outputs, add_output]
   - Why: the button that edits in the app and the one that opens another app looked alike, so the user could not find how to edit in the app.
   - Revisit when: a large screen for working on one output is built. "View larger" is only for looking now.
   - Source: user decision (12/23 feedback)
-- **The Outputs screen groups by task. A task's reference shows under "Used in" but does not clear Waiting. When an output that notes use gets a new version, the app says how many notes changed and counts it as Waiting (user approval, spec 114).** (2026-12-23)
-  - Why: agents write a task's references. Counted like a note's evidence, they would take outputs the user has not seen out of Waiting, and outputs of dropped tasks could never be cleaned up. Which task an output belongs to is computed from the tasks, not stored, so there is one source of truth. The new-version notice is there because notes show the current version, so a figure in a note the user already reviewed could change unnoticed. Used used to win over Waiting, so a new version did not show as the user's turn. Pinning a version per note would leave different figures in different notes, which is harder to manage.
-  - Revisit when: there are so many outputs to check that Waiting does not shrink, or one output changes so often that the notices pile up.
-  - Source: user approval (12/23, decisions 5–8 of spec 114, and the new-version notice)
+- **The Outputs screen groups by task. A task's reference shows under "Used in" but does not clear Waiting (user approval, spec 114).** (2026-12-23)
+  - Why: agents write a task's references. Counted like a note's evidence, they would take outputs the user has not seen out of Waiting, and outputs of dropped tasks could never be cleaned up. Which task an output belongs to is computed from the tasks, not stored, so there is one source of truth.
+  - Revisit when: there are so many outputs to check that Waiting does not shrink.
+  - Source: user approval (12/23, decisions 5–8 of spec 114)

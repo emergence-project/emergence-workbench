@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { RepoFile } from './api'
 import { fileChipClass, FileIcon, fileLabel } from './fileIcons'
+import { FileLabel, textPaths, TextPathsContext } from './repoPaths'
 import { filePressed, noteRefCandidates, noteRefHtml, type NoteRefs } from './noteRefs'
 import { renderNote } from './noteRender'
 
@@ -29,6 +30,15 @@ describe('파일 칩의 이름', () => {
     expect(fileLabel('a/x/n.md', ['a/x/n.md', 'b/x/n.md'])).toBe('a/x/n.md')
     // 절대 경로와 저장소 경로로 적은 같은 파일
     expect(fileLabel('src/n.md', ['src/n.md', '/home/me/repo/src/n.md'])).toBe('n.md')
+  })
+  it('대화 글: 경로인 이름만 줄이고 줄 번호와 사람이 붙인 이름은 남긴다', () => {
+    const show = (text: string, name?: string) => renderToStaticMarkup(<TextPathsContext.Provider value={textPaths('`a/x/n.md`와 b/x/n.md를 본다')}><FileLabel text={text}>{name}</FileLabel></TextPathsContext.Provider>)
+    expect(show('apps/web/m.tsx:12')).toBe('m.tsx:12')
+    expect(show('a/x/n.md')).toBe('a/x/n.md')
+    expect(show('계획서')).toBe('계획서')
+    expect(show('계획서', '그린 이름')).toBe('그린 이름')
+    expect(show('README.md')).toBe('README.md')
+    expect(textPaths('`a/x/n.md`와 b/x/m.md를 https://e.org/x.md (c/d.ts:12)')).toEqual(['a/x/n.md', 'b/x/m.md', 'c/d.ts'])
   })
   it('기호 색은 쓰임마다 하나, 파일 목록의 기호는 색 class가 없다', () => {
     const role = (names: string[]) => [...new Set(names.map((n) => fileChipClass(`a/${n}`)))]

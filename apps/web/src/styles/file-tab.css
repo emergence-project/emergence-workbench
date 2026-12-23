@@ -7,7 +7,7 @@
 .file-tab .file-image img { max-width: 100%; }
 .file-tab .file-cut { padding: 0 var(--sp-4) var(--sp-4); font-size: var(--fs-xs); }
 
-/* 기록 글 속 경로 링크: 코드 글씨가 아니라 파일 기호(.link-mark) + 연구 글 초록 칩(.link-chip, styles/parts/link-chip.css, 12/22), 옮김 · 지움은 옆에 옅게 */
+/* 기록 글 속 경로 링크: 코드 글씨가 아니라 종류 기호(.link-mark) + 파일 이름의 흰 칩(.lc-file, styles/parts/link-chip.css, 12/23), 옮김 · 지움은 옆에 옅게 */
 .memo-path { border: 0; cursor: pointer; font: inherit; text-align: left; text-underline-offset: 3px; }
 .memo-path-note { margin-left: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 /* 코드 · 글 파일: 줄 번호와 문법 색 (CodeView.tsx, 파일 탭과 프로젝트 정보 › 파일) */

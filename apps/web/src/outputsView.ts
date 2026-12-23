@@ -113,9 +113,11 @@ export const STATE_TIP: Record<OutputState, () => string> = {
   archived: () => t('보관함: 목록 아래 접힌 부분에', 'Archived: in the folded section at the bottom'),
 }
 
-/** 새 판 알림 (명세 114): 아직 보지 않은 새 판이 이 작업물을 쓰던 노트도 바꿨다 (OutputRow.changedNotes) */
-export const changedText = (n: number) => t(`노트 ${n}개도 바뀜`, `${plural(n, 'note')} changed`)
-export const changedTip = () => t('노트는 늘 지금 버전을 보입니다. 새 버전이 들어와 이 작업물을 쓰는 노트의 내용도 바뀌었습니다', 'Notes always show the current version, so the new version also changed the notes that use this output')
+/** 새 판 알림 (명세 114): 사용자가 아직 보지 않은 새 판으로 함께 바뀐 노트의 수. 없으면 null */
+export function changedNotes(o: Pick<OutputRow, 'uses'>): string | null {
+  const n = o.uses.filter((u) => u.changed).length
+  return n ? t(`노트 ${n}개도 바뀜`, `${plural(n, 'note')} changed too`) : null
+}
 
 /** 바이트 → 6KB · 1.1MB · 1.3GB */
 export function bytes(n: number): string {

@@ -43,6 +43,8 @@ export const OutputUse = z.object({
   rid: z.string().optional(),
   /** 이 작업물을 가져온 공용 그림을 ![[이름]]으로 넣은 노트 · 개념노트: 그 공용 그림 (명세 51 B) */
   via: z.object({ id: z.string(), name: z.string() }).strict().optional(),
+  /** 노트만: 사용자가 아직 보지 않은 새 판이 오기 전부터 쓰던 노트라, 그 판으로 함께 바뀌었다 (명세 114) */
+  changed: z.literal(true).optional(),
 }).strict()
 
 export const OutputRow = z.object({
@@ -71,8 +73,6 @@ export const OutputRow = z.object({
   /** 판 (오래된 것부터) */
   versions: z.array(OutputVersion),
   uses: z.array(OutputUse),
-  /** 아직 보지 않은 새 판이 바꾼 노트 (본문 파일, 지금도 쓰는 것만). 있으면 상태는 쓰임이 아니라 기다림 (명세 114) */
-  changedNotes: z.array(z.string()).optional(),
   created: z.string(),
   /** 마지막 판의 시각 */
   updated: z.string(),
