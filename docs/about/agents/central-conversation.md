@@ -20,6 +20,7 @@ code:
   - apps/server/src/agentProjectCard.ts
   - apps/web/src/AgentProjectCard.tsx
   - apps/server/src/agentCentral.ts
+  - apps/server/src/agentCentralOpen.ts
   - apps/server/src/agentCentralBase.ts
   - apps/server/src/agentCentralWake.ts
   - apps/server/src/agentCentralDigest.ts
@@ -30,7 +31,7 @@ code:
   - apps/server/src/agentTidy.ts
   - apps/web/src/CentralChat.tsx
   - apps/web/src/centralBoard.ts
-mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close]
+mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close]
 ---
 <!-- ko -->
 - **중앙**(11/16): 에이전트 목록 맨 위의 「중앙」은 맥에 하나인 대화입니다. 중앙 줄에는 맡긴 일 가운데 내 차례인 것이 「결정 n · 멈춤 n」으로 보입니다(결정 = 허락 · 계획 · 피드백처럼 사용자의 답을 기다림, 멈춤 = 오류 · 멈춤 · 차례 끝남 · 정체, 0인 쪽은 숨김, 11/24).

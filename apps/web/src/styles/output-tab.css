@@ -1,0 +1,77 @@
+/* 작업물 탭 (OutputTab.tsx)과 본문 (OutputBody.tsx, 「크게 보기」도 함께 쓴다) */
+.ws-doc.output-tab { flex-direction: column; }
+/* 머리줄은 늘 한 줄. 좁으면 시각이 먼저 빠지고(둘째 줄로 넘어가 가려진다) 그다음 판, 그다음 이름이 5글자쯤까지, 그래도 모자라면 상태 태그가 가려진다 */
+.output-tab > .pane-head > * { flex-shrink: 0; }
+.output-tab > .pane-head > .output-name { flex-shrink: 20; min-width: 5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: var(--fw-strong); }
+.output-tab > .pane-head > .output-tags { flex-shrink: 1; min-width: 0; height: 20px; display: flex; flex-flow: row-reverse wrap; justify-content: flex-end; align-items: center; gap: var(--sp-2); overflow: hidden; }
+.output-tags > .tag { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.output-tab > .pane-head > .output-when { flex-shrink: 1000; min-width: 0; height: 1lh; display: flex; flex-wrap: wrap; overflow: hidden; white-space: nowrap; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.output-tab > .pane-head > .output-at { font-variant-numeric: tabular-nums; }
+
+.ob-scroll { flex: 1; min-height: 0; overflow: auto; }
+.ob-none { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+.ob-none p { margin: 0; }
+/* 그림: 칸 폭에 맞춘다. 투명한 그림도 다크에서 읽히게 늘 흰 종이 위에. 확대는 .ob-media의 폭 (OutputBody.tsx Picture) */
+.ob-image { display: flex; padding: var(--sp-4); }
+.ob-media { position: relative; flex: none; margin: auto; }
+.ob-media img { display: block; width: 100%; background: var(--paper); }
+/* 배경 바꿔 보기 (⋯ 「배경」): 투명한 곳이 어디인지, 어두운 바탕에서 읽히는지 본다. 두 테마에서 같은 색 */
+.ob-image.on-dark { background: var(--record-menu-ink); }
+.ob-image.on-check { background: repeating-conic-gradient(color-mix(in srgb, var(--record-menu-ink) 16%, var(--paper)) 0 25%, var(--paper) 0 50%) 0 0 / 16px 16px; }
+.ob-image:is(.on-dark, .on-check) img { background: none; }
+
+.ob-table { flex: 1; min-height: 0; overflow: auto; }
+.ob-table table { min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.ob-table :is(th, td) { padding: 6px var(--sp-3); border: solid var(--line); border-width: 0 1px 1px 0; text-align: left; white-space: nowrap; font-weight: var(--fw-normal); }
+.ob-table :is(th, td):last-child { border-right: 0; }
+/* 댓글을 달 칸 고르기 */
+.ob-table-in { position: relative; width: max-content; min-width: 100%; }
+.ob-table.picking { cursor: cell; user-select: none; touch-action: none; }
+.ob-cells { z-index: 3; box-sizing: border-box; }
+.ob-table .num { text-align: right; }
+.ob-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-sunken); border-bottom-color: var(--line-strong); font-weight: var(--fw-strong); }
+.ob-table :is(thead, tbody) th:first-child { position: sticky; left: 0; padding-left: var(--sp-4); }
+.ob-table tbody th { background: var(--bg); }
+.ob-table thead th:first-child { z-index: 2; }
+.ob-count { flex: none; margin: 0; padding: var(--sp-2) var(--sp-4); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-2); }
+
+.ob-sort { margin-left: var(--sp-1); color: var(--text-2); }
+
+/* 이 글에서 찾기 (outputText.ts): 읽기 화면은 highlight, 코드 보기는 편집기의 표시. 칸은 PDF의 찾기 칸 */
+.output-tab > .pane > .pdf-find { top: var(--sp-2); }
+/* 표에서는 위에 한 줄을 차지한다: 떠 있으면 마지막 열의 머리를 가린다 */
+.output-tab > .pane:has(> .ob-table) > .pdf-find { position: static; align-self: flex-end; margin: 0 var(--sp-3) var(--sp-2); }
+::highlight(output-found) { background-color: var(--hl-bg); }
+::highlight(output-found-on) { background-color: color-mix(in srgb, var(--accent-plum) 35%, transparent); }
+.ob-found { background: var(--hl-bg); border-radius: 2px; }
+.ob-found.on { outline: 2px solid var(--focus-line); }
+
+/* 웹 쪽: 넓은 창으로 그려 줄인다 (OutputBody.tsx pageWidth). 쪽의 바탕은 흰색 */
+.ob-web { flex: 1; min-height: 0; margin: var(--sp-3); position: relative; overflow: hidden; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); }
+.ob-web iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; transform-origin: 0 0; }
+
+@media (max-width: 600px) {
+  .ob-web { margin: 0; border: 0; border-radius: 0; }
+}
+
+/* 편집 (OutputEditor.tsx, 명세 122): 글은 원본, 표는 누른 칸 위의 입력란 */
+.text-edit.in-tab { flex: 1; min-height: 0; height: auto; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.text-edit-pv.svg-pv { flex-direction: column; padding: 0; }
+.svg-pv iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--paper); }
+.svg-pv .tikz-note { padding: var(--sp-2) var(--sp-3); }
+.ob-edit { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ob-table.editing :is(th, td) { cursor: text; }
+.ob-table.editing :is(th, td):hover { background: var(--bg-hover); }
+.ob-cell-input { position: absolute; z-index: 4; box-sizing: border-box; min-width: 80px; padding: 0 var(--sp-3); border: 2px solid var(--focus-line); border-radius: 0; background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; outline: none; }
+@media (max-width: 600px) { .text-edit.in-tab.split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
+
+/* tikz 편집의 그림 쪽 (TikzCanvas.tsx): 이름 붙인 자리의 손잡이. 폰에서는 끌지 않고 원본만 고친다 */
+.tikz-pv { flex-direction: column; gap: var(--sp-3); }
+.tikz-pic { position: relative; margin: auto; }
+.tikz-pic img { display: block; width: 100%; max-width: none; max-height: none; background: var(--paper); }
+.tikz-handle { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border: 2px solid var(--accent-plum); border-radius: 50%; background: color-mix(in srgb, var(--accent-plum) 10%, transparent); cursor: grab; touch-action: none; }
+.tikz-handle:is(:hover, .on) { background: color-mix(in srgb, var(--accent-plum) 45%, transparent); }
+.tikz-handle.on { cursor: grabbing; }
+.tikz-note { flex: none; margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .tikz-handle { display: none; } }
+.tikz-note.err { color: var(--danger); }

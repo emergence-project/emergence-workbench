@@ -1,0 +1,32 @@
+/* 작업 문서 (TaskDoc.tsx · TaskClaim.tsx · TaskRunTable.tsx · TaskOldDoc.tsx, 명세 107): 다섯 절과 부록.
+ * 본문 틀은 노트 화면(.page-body.cn-body), 카드 · 절 머리 · 사실 줄 · 근거 줄 · 표는 앱 부품이다. 여기는 자리만 정한다 */
+.td-body { display: flex; flex-direction: column; gap: var(--sp-6); }
+.td-top { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
+.td-top > h1 { margin: 0; }
+.td-top > .kcard { align-self: stretch; }
+.td-line > .tag, .td-acts > .tag { margin-right: 0; }
+.td-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; font-size: var(--fs-sm); }
+.td-line > .sp { flex: 1; }
+.td-line .g { margin-left: 0; }
+.td-line > span:not(.tag) > .g { margin-right: var(--sp-2); }
+.td-sec { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; font-size: var(--fs-sm); }
+.td-sec > .sec-head { flex-wrap: wrap; margin: 0; }
+.td-sec .ob-md { overflow-x: auto; font-size: inherit; }
+.td-sec .ob-md > :first-child { margin-top: 0; }
+.td-sec .ob-md > :last-child { margin-bottom: 0; }
+.td-sec h3 { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.td-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.td-next { margin: 0; }
+.td-line > .td-grow { flex: 1 1 24em; }
+/* 노트에 반영 (ClaimToNote.tsx, 명세 109): 카드의 사실 줄 아래에 서는 묻는 줄 · 단추 · 창. 노트와 절 이름은 길어 고르기 칸을 넓힌다 */
+.td-put, .td-put .kcard-body { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.td-put { margin-top: var(--sp-2); }
+.td-put p { margin: 0; }
+.td-put .mini-select { max-width: 260px; }
+.td-old { margin-bottom: var(--sp-3); }
+.td-zone { display: flex; flex-direction: column; gap: var(--sp-2); }
+.td-zone p { margin: 0; }
+.td-why { white-space: normal; overflow-wrap: anywhere; }
+/* 표가 문서보다 넓으면 이 칸 안에서 옆으로 민다 */
+.td-runs { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.td-lean { margin: var(--sp-1) 0 0; max-height: 320px; overflow: auto; white-space: pre-wrap; font-size: var(--fs-xs); }

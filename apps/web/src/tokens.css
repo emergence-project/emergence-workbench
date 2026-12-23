@@ -35,6 +35,11 @@
   --ag-cc-logo: #d97757; --ag-gm-logo: #3186ff;
   /* 다른 대화 링크 칩 (12/12 22:52 사용자 결정 「색과 함께 칩 형태로 강조」, 색은 상태에만의 예외: 글 속 대화 링크에만). 상태 색과 갈리는 보라, 바탕 위 글자 라이트 6.8 · 다크 6.6:1 */
   --chat-chip: #5b34b8; --chat-chip-bg: #f0ebfb;
+  /* 글 속 링크의 색 가족 (12/22 사용자 결정 시안 가′ 「비슷한 기능은 비슷한 색」): 소통 = --chat-chip 보라, 연구 글 초록, 일 호박, 앱 밖 파랑 글자.
+     상태 색이 아니라 갈 곳. 칩 바탕 위 글자 라이트 5.6 · 6.5, 다크 8.1 · 7.1:1, 앱 밖 글자 흰 바탕 6.3 · 다크 바탕 6.9:1 */
+  --lk-research: #1f6b3a; --lk-research-bg: #e3f2e7;
+  --lk-work: #7c4a03; --lk-work-bg: #fcefd9;
+  --lk-ext: #1d5fb0;
   --code-bg: #fbfbfa;
   --code-cmd: #7c3aed;
   --code-math: #0e7490;
@@ -180,7 +185,7 @@
     --danger: #f28b8b; --danger-bg: #4a2b2a;
     --s-progress: #7aa2f7; --s-blocked: #f08a4b; --s-stopped: #a3abb6; --s-solved: #2dd4bf; --s-caution: #e8c15a; --s-caution-dot: #e8c15a; --s-caution-bg: #4d4226; --s-connected: #4ade80;
     --ag-cc: #f0b47a; --ag-cc-bg: #4a3424; --ag-cx: #7fd1d1; --ag-cx-bg: #213f40; --ag-gm: #aab6f2; --ag-gm-bg: #262d4d; --ag-cc-logo: #e08a6b; --ag-gm-logo: #6aa5ff;
-    --chat-chip: #cbb8fb; --chat-chip-bg: #3b3352;
+    --chat-chip: #cbb8fb; --chat-chip-bg: #3b3352; --lk-research: #9fe0b0; --lk-research-bg: #23392a; --lk-work: #f3c27a; --lk-work-bg: #45361f; --lk-ext: #8cb8f0;
     --code-bg: #2f2f2e; --code-cmd: #c9a9ff; --code-math: #74cde2; --code-comment: var(--text-3);
     --math-zone: rgba(255,255,255,.07); --math-dollar: #7aa2f7; --math-paren: #c9a9ff; --math-display: #f08a4b; --math-bracket: #f472b6;
     --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
@@ -212,7 +217,7 @@
     --danger: #f28b8b; --danger-bg: #4a2b2a;
     --s-progress: #7aa2f7; --s-blocked: #f08a4b; --s-stopped: #a3abb6; --s-solved: #2dd4bf; --s-caution: #e8c15a; --s-caution-dot: #e8c15a; --s-caution-bg: #4d4226; --s-connected: #4ade80;
     --ag-cc: #f0b47a; --ag-cc-bg: #4a3424; --ag-cx: #7fd1d1; --ag-cx-bg: #213f40; --ag-gm: #aab6f2; --ag-gm-bg: #262d4d; --ag-cc-logo: #e08a6b; --ag-gm-logo: #6aa5ff;
-    --chat-chip: #cbb8fb; --chat-chip-bg: #3b3352;
+    --chat-chip: #cbb8fb; --chat-chip-bg: #3b3352; --lk-research: #9fe0b0; --lk-research-bg: #23392a; --lk-work: #f3c27a; --lk-work-bg: #45361f; --lk-ext: #8cb8f0;
     --code-bg: #2f2f2e; --code-cmd: #c9a9ff; --code-math: #74cde2; --code-comment: var(--text-3);
     --math-zone: rgba(255,255,255,.07); --math-dollar: #7aa2f7; --math-paren: #c9a9ff; --math-display: #f08a4b; --math-bracket: #f472b6;
     --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);

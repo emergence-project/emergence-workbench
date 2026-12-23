@@ -1,6 +1,7 @@
 // 작업물 화면 (12/2 사용자 결정 「작업물 · Outputs」, docs/repo-format.md §17): 프로젝트 › 자료 › 작업물.
 // 작업물은 노트와 원고를 뺀 파일(계산 결과 · 데이터 · 그림 · 보고서 · 시안)이고, 대화가 add_output으로 건넨다.
 // 정사각 여는 카드의 격자 · 접힌 보관 칸 · 고르기와 삭제 확인 창. 고른 것의 판 · 근거는 오른쪽 정보 칸(OutputInfo.tsx)
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { Card, CardActions, CardTurn } from './parts/Card'
 import { CardGrid } from './parts/CardGrid'
@@ -8,14 +9,16 @@ import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Icon } from './icons'
 import { plural, t } from './i18n'
 import { go } from './router'
-import { openRight } from './noteScreen'
+import { openRight, wantRepoFile } from './noteScreen'
+import { qk } from './queries'
 import { OutputPreview, VersionWho } from './OutputPreview'
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
-import { bytes, filterOutputs, formatLabel, GROUP_LABEL, NO_FILTER, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
-import type { OutputRow } from './api'
+import { bytes, filterOutputs, formatLabel, GROUP_LABEL, keepOutputOrder, NO_FILTER, onSecondPress, openOutputTab, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, repoFigures, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
+import { api, type OutputRow } from './api'
 import { Empty, EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
-import { IconButton, TextButton } from './parts/Button'
+import { Button, IconButton, TextButton } from './parts/Button'
+import { cx } from './parts/cx'
 
 /** 왼쪽 사이드바 자료 › 작업물 줄: 기다리는 것의 수(주황) */
 export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
@@ -27,13 +30,15 @@ export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
 
 /**
  * 작업물 카드 하나 (프로젝트 작업물 화면 · 에이전트 › 작업물 · 대화 안이 함께 쓴다, 12/2 시안 F 4차).
- * 하단줄: 형식(확장자) · 크기 · 건넨 이 · 시각. place가 있으면(받은편지함) 크기 · 건넨 이 대신 곳, who가 false면(대화 안: 이 대화가 건넴) 건넨 이를 뺀다. menu가 없으면 ⋯도 없다
+ * 하단줄: 형식(확장자) · 크기 · 건넨 이 · 시각. place가 있으면(받은편지함) 크기 · 건넨 이 대신 곳, who가 false면(대화 안: 이 대화가 건넴) 건넨 이를 뺀다. menu가 없으면 ⋯도 없다.
+ * onOpen이 있으면 두 번 누르기(고른 카드에서 Enter도)가 작업물을 탭으로 연다. 한 번 누르기와 Space는 그대로 onPick
  */
-export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, onPick }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; onPick(): void }) {
+export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, place, who = true, pic, onPick, onOpen }: { rid: string; o: OutputRow; on: boolean; picking?: boolean; chosen?: boolean; menu?: MoreItem[]; place?: string; who?: boolean; /** 대화 안 카드: 파일 경로 (chatOpen.tsx가 같은 답의 것을 모은다) */ pic?: string; onPick(el: HTMLElement): void; onOpen?(): void }) {
   const last = o.versions[o.versions.length - 1]
   return (
-    <Card link on={on || chosen} className="ocard" data-ui="작업물 카드" data-ui-item={o.name} tabIndex={0} role="button" aria-pressed={picking ? chosen : on}
-      onClick={onPick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick() } }}
+    <Card link on={on || chosen} className="ocard" data-ui="작업물 카드" data-ui-item={o.name} data-pic={pic} data-pic-rid={pic && rid} tabIndex={0} role="button" aria-pressed={picking ? chosen : on}
+      onClick={(e) => { onPick(e.currentTarget); if (onOpen) onSecondPress(e, onOpen) }}
+      onKeyDown={(e) => { if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); if (e.key === 'Enter' && on && onOpen) onOpen(); else onPick(e.currentTarget) }}
       preview={<>
         <OutputPreview rid={rid} o={o} />
         {picking && <input type="checkbox" className="out-cb" checked={chosen} readOnly tabIndex={-1} aria-label={o.name} />}
@@ -57,6 +62,19 @@ export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, 
   )
 }
 
+/** 빈 작업물 화면: 이 프로젝트의 저장소(폴더 이름)에 이미 있는 그림을 여는 단추 (12/18 02:05, 시안 b2). 그림이 없거나 목록을 읽지 못하면 보이지 않는다 */
+function RepoFiguresButton({ rid }: { rid: string }) {
+  const tree = useQuery({ queryKey: qk.repoTree(rid), queryFn: () => api.research(rid).repoTree() }).data
+  const root = useQuery({ queryKey: qk.summary(rid), queryFn: () => api.research(rid).summary() }).data?.root
+  const { count, first } = useMemo(() => repoFigures(tree?.files ?? []), [tree])
+  if (!first || !root) return null
+  // summary.root는 workbench/ 폴더다. 이름은 그 위의 저장소 폴더 (저장소 화면의 「폴더」와 같게)
+  const folder = root.replace(/\/workbench\/?$/, ''), more = tree?.truncated ? '+' : ''
+  return <Button sm title={folder} onClick={() => { wantRepoFile(rid, first); go({ page: 'repo', rid }) }}>
+    <span>{t('', `View ${more ? `${count}+ figures` : plural(count, 'figure')} in `)}<span className="outputs-repo">{folder.split('/').pop()}</span>{t(` 저장소의 그림 ${count}${more}개 보기`, '')}</span>
+  </Button>
+}
+
 export function OutputsPage({ rid }: { rid: string }) {
   const q = useOutputs(rid)
   const a = useOutputActions(rid)
@@ -70,6 +88,9 @@ export function OutputsPage({ rid }: { rid: string }) {
   const shown = useMemo(() => sortOutputs(filterOutputs(all ?? [], filter), sort), [all, filter, sort])
   const { live, archived } = splitArchived(shown)
   const n = stateCounts(all ?? [])
+  // 탭의 ← →가 이 차례로 넘긴다. 상태만 바뀐 때는 다시 적지 않는다 (outputOrder)
+  const ids = live.map((o) => o.id), members = [...ids].sort().join('\n')
+  useEffect(() => { if (members) keepOutputOrder(rid, ids) }, [rid, filter, sort, members]) // eslint-disable-line react-hooks/exhaustive-deps
   // 다른 프로젝트로 가거나 이 화면을 떠나면 고름을 푼다
   useEffect(() => () => { pickOutput(rid, null); askDelete(null) }, [rid])
   if (q.error) return <div className="outputs-page"><Empty>{t('작업물을 읽지 못했습니다.', 'Could not read the outputs.')} {q.error.message}</Empty></div>
@@ -84,19 +105,19 @@ export function OutputsPage({ rid }: { rid: string }) {
     pickOutput(rid, o.id)
     openRight('info')
   }
-  const card = (o: OutputRow) => <OutputCard key={o.id} rid={rid} o={o} on={current === o.id} picking={!!picked} chosen={!!picked?.has(o.id)} menu={outputMenu(o, a)} onPick={() => onPick(o)} />
+  const card = (o: OutputRow) => <OutputCard key={o.id} rid={rid} o={o} on={current === o.id} picking={!!picked} chosen={!!picked?.has(o.id)} menu={outputMenu(o, a, () => openOutputTab(rid, o.id))} onPick={() => onPick(o)} onOpen={picked ? undefined : () => openOutputTab(rid, o.id)} />
   const groupItems: MoreItem[] = OUTPUT_GROUPS_UI.map((g) => ({ label: GROUP_LABEL[g](), checked: filter.groups.includes(g), onClick: () => setFilter((f) => ({ ...f, groups: f.groups.includes(g) ? f.groups.filter((x) => x !== g) : [...f.groups, g] })) }))
   const stateItems: MoreItem[] = OUTPUT_STATES_UI.map((s, i) => ({ label: STATE_LABEL[s](), divider: i === 0, checked: filter.states.includes(s), onClick: () => setFilter((f) => ({ ...f, states: f.states.includes(s) ? f.states.filter((x) => x !== s) : [...f.states, s] })) }))
   const sortItems: MoreItem[] = ([['recent', t('최근 판부터', 'Most recent')], ['name', t('이름', 'Name')], ['size', t('크기', 'Size')]] as const).map(([k, label]) => ({ label, checked: sort === k, radio: { group: 'sort' }, onClick: () => setSort(k) }))
   const filtered = filter.groups.length > 0 || filter.states.length > 0
   return (
-    <div className="outputs-page" data-ui="작업물 화면">
+    <div className={cx('outputs-page', !all.length && 'blank')} data-ui="작업물 화면">
       <div className="outputs-head" data-ui="작업물 머리줄">
         <h2>{t('작업물', 'Outputs')}</h2>
-        <span className="outputs-sum">{t(`${all.length}개`, `${all.length}`)} · {bytes(q.data?.size ?? 0)}
-          {outside > 0 && <Tag label line title={t('10MB가 넘어 git에 올리지 않은 것', 'Over 10 MB, kept out of git')}>{t(`git 밖 ${outside}개`, `${outside} outside git`)}</Tag>}</span>
+        {all.length > 0 && <span className="outputs-sum">{t(`${all.length}개`, `${all.length}`)} · {bytes(q.data?.size ?? 0)}
+          {outside > 0 && <Tag label line title={t('10MB가 넘어 git에 올리지 않은 것', 'Over 10 MB, kept out of git')}>{t(`git 밖 ${outside}개`, `${outside} outside git`)}</Tag>}</span>}
       </div>
-      {picked ? <div className="outputs-second picking" data-ui="작업물 여럿 선택" role="toolbar" aria-label={t('고른 작업물에 할 일', 'Actions for the selected outputs')}>
+      {!all.length ? null : picked ?<div className="outputs-second picking" data-ui="작업물 여럿 선택" role="toolbar" aria-label={t('고른 작업물에 할 일', 'Actions for the selected outputs')}>
         <span className="outputs-count">{t(`${picked.size}개 선택`, `${picked.size} selected`)}</span>
         {usedPicked > 0 && <span className="outputs-note">{t(`쓰임 ${usedPicked}개는 보관 · 삭제하지 않습니다`, `${usedPicked} used as evidence will not be archived or deleted`)}</span>}
         <span className="sp" />
@@ -111,11 +132,11 @@ export function OutputsPage({ rid }: { rid: string }) {
         <span className="sp" />
         <MoreMenu small icon={Icon.filter} tip={t('필터 — 파일 · 데이터 · 상태', 'Filter: file, data, state')} ui="작업물 필터" on={filtered} items={[...groupItems, ...stateItems]} />
         <MoreMenu small icon={Icon.sort} tip={t('정렬', 'Sort')} ui="작업물 정렬" items={sortItems} />
-        <IconButton sm className="tip-end" data-ui="작업물 선택" data-tip={t('여럿 고르기', 'Select several')} aria-label={t('여럿 고르기', 'Select several')} disabled={!all.length} onClick={() => setPicked(new Set())}>{Icon.pick}</IconButton>
+        <IconButton sm className="tip-end" data-ui="작업물 선택" data-tip={t('여럿 고르기', 'Select several')} aria-label={t('여럿 고르기', 'Select several')} onClick={() => setPicked(new Set())}>{Icon.pick}</IconButton>
       </div>}
-      {!all.length ? <EmptyBox className="outputs-empty">
-        <p>{t('아직 작업물이 없습니다.', 'No outputs yet.')}</p>
-        <p className="muted">{t('대화가 계산 결과 · 데이터 · 그림 · 보고서 같은 파일을 만들면 여기로 건넵니다(add_output). 노트와 원고는 작업물이 아닙니다.', 'When a conversation makes a file such as a computed result, data, a figure or a report, it hands it over here (add_output). Notes and manuscripts are not outputs.')}</p>
+      {!all.length ? <EmptyBox center>
+        <p>{t('아직 작업물이 없습니다.', 'No outputs yet.')}<br />{t('에이전트가 건넨 파일이 여기에 보입니다.', 'Files that agents hand over appear here.')}</p>
+        <RepoFiguresButton rid={rid} />
       </EmptyBox> : <>
         {live.length > 0 ? <CardGrid min="150px" className="outputs-grid">{live.map(card)}</CardGrid> : <p className="muted outputs-none">{filtered ? t('필터에 맞는 작업물이 없습니다.', 'No outputs match the filter.') : t('보관하지 않은 작업물이 없습니다.', 'Every output is archived.')}</p>}
         {archived.length > 0 && <div className="outputs-fold" data-ui="작업물 보관 칸">

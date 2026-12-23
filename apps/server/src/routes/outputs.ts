@@ -5,8 +5,11 @@ import fs from 'node:fs'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import * as C from '@rw/core/contract/outputs'
 import { parseBody, replies } from '../contract.js'
-import { git, GIT_TIMEOUT } from '../git.js'
 import { contentTypeOf, openWithSystem, revealInFinder } from '../materials.js'
+import { outputFrame, OUTPUT_FRAME_CSP } from '../outputFrame.js'
+import { outputDrawing } from '../outputDrawing.js'
+import { tikzSetupOf } from '../figures.js'
+import { SVG_FRAME, SVG_FRAME_CSP } from '../svgFrame.js'
 import { addOutput, deleteOutput, editOutputText, listOutputs, outputFile, outputInbox, patchOutput, readOutput } from '../outputs.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
@@ -24,16 +27,26 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   /** 에이전트 › 작업물 받은편지함 (12/8): 등록한 모든 프로젝트의 기다림 작업물과 곳마다의 수 · 크기 */
   app.get('/api/outputs/inbox', replies(C.OutputInbox), async (): Promise<C.OutputInbox> =>
     outputInbox(ctx.registry.list().map((r) => ({ rid: r.id, title: r.title, wb: () => wbOf(r.id) })), ctx.registry))
+  /** svg의 레전드 · 글을 끄는 가둔 틀 (늘 같은 쪽, svg는 화면이 넣는다: svgFrame.ts) */
+  app.get('/api/outputs/svg-frame', async (_req, reply) => reply.header('content-security-policy', SVG_FRAME_CSP).header('referrer-policy', 'no-referrer').header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(SVG_FRAME))
   /** 프로젝트의 작업물 (최근 판부터) · 모든 판 크기 · 정리해도 될 것 */
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputList), async (req): Promise<C.OutputList> => listOutputs(wbOf(req.params.rid), undefined, lib(req.params.rid)))
   /** 작업물 하나 */
   app.get<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOne), async (req): Promise<C.OutputOne> => ({ output: readOutput(wbOf(req.params.rid), req.params.oid, lib(req.params.rid)) }))
-  /** 판 하나의 파일 (?v=판, 없으면 지금 판): 미리보기 · 보기. 스크립트는 돌지 않게 */
-  app.get<{ Params: { rid: string; oid: string }; Querystring: { v?: string } }>('/api/researches/:rid/outputs/:oid/file', async (req, reply) => {
+  /**
+   * 판 하나의 파일 (?v=판, 없으면 지금 판): 미리보기 · 보기. 스크립트는 돌지 않게 (이 CSP는 app.ts의 공통 훅이 덮지 않는다).
+   * ?view=frame: 웹 쪽만, 작업물 탭의 가둔 틀이 여는 감싼 쪽. 스크립트는 돌지만 바깥 연결 · 이동 · 앱 API는 막는다 (outputFrame.ts)
+   */
+  app.get<{ Params: { rid: string; oid: string }; Querystring: { v?: string; view?: string } }>('/api/researches/:rid/outputs/:oid/file', async (req, reply) => {
     const v = req.query.v === undefined ? undefined : Number(req.query.v)
     if (v !== undefined && !(Number.isInteger(v) && v > 0)) throw new WorkbenchError(400, t('판 번호가 올바르지 않음', 'Invalid version number'))
     const file = outputFile(wbOf(req.params.rid), req.params.oid, v)
     reply.header('cache-control', 'no-cache')
+    if (req.query.view !== undefined) {
+      if (req.query.view !== 'frame' || !/\.html?$/i.test(file)) throw new WorkbenchError(400, t('웹 쪽만 이렇게 봅니다', 'Only web pages are shown this way'))
+      reply.header('content-security-policy', OUTPUT_FRAME_CSP).header('x-dns-prefetch-control', 'off').header('referrer-policy', 'no-referrer')
+      return reply.type('text/html; charset=utf-8').send(outputFrame(await fs.promises.readFile(file, 'utf8')))
+    }
     reply.header('content-security-policy', "script-src 'none'; sandbox")
     return reply.type(PLAIN.test(file) ? 'text/plain; charset=utf-8' : contentTypeOf(file)).send(fs.createReadStream(file))
   })
@@ -46,6 +59,14 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   app.put<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid/text', replies(C.OutputOne), async (req): Promise<C.OutputOne> => {
     const b = parseBody(C.OutputTextBody, req.body)
     return { output: editOutputText(wbOf(req.params.rid), req.params.oid, b, agentOf(req) === null, lib(req.params.rid)) }
+  })
+  /** tikz 작업물 그리기 (명세 122): { v?, text? }. text(저장하기 전의 글)는 사용자만. 파일은 바뀌지 않는다 */
+  app.post<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid/drawing', replies(C.OutputDrawing), async (req): Promise<C.OutputDrawing> => {
+    const b = parseBody(C.OutputDrawBody, req.body ?? {})
+    if (b.text !== undefined && agentOf(req) !== null) throw new WorkbenchError(403, t('저장하기 전의 글은 사용자의 화면에서만 그립니다', 'Only the user\'s screen draws unsaved text'))
+    const file = outputFile(wbOf(req.params.rid), req.params.oid, b.v)
+    if (!/\.tikz$/i.test(file)) throw new WorkbenchError(400, t('tikz 작업물만 이렇게 그립니다', 'Only tikz outputs are drawn this way'))
+    return outputDrawing(b.text ?? await fs.promises.readFile(file, 'utf8'), tikzSetupOf(ctx.registry))
   })
   /** 삭제 (사용자가 확인 창에서 누를 때만, 근거로 쓰이면 거절): { baseHash } */
   app.delete<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOk), async (req): Promise<C.OutputOk> => {
@@ -67,7 +88,7 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
     return { ok: true }
   })
   /**
-   * 건네기 (MCP add_output): 대화가 만든 파일을 workbench/outputs/<날짜>-<이름>/으로 옮기고 output.yaml을 쓴다.
+   * 건네기 (MCP add_output): 대화가 만든 파일을 workbench/outputs/<날짜>-<이름>/에 두고(저장소 안의 파일은 복사, 임시 폴더의 파일은 옮김) output.yaml을 쓴다.
    * 같은 대화가 같은 이름을 다시 건네면 새 판. 대화 이름은 이 컴퓨터의 대화 목록에서 채운다
    */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputOne), async (req): Promise<C.OutputOne> => {
@@ -75,7 +96,6 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
     const wb = wbOf(req.params.rid)
     const chatTitle = b.chatTitle ?? (b.chat ? ctx.agentChats?.list().find((c) => c.id === b.chat)?.title : undefined)
     const output = await addOutput(wb, { ...b, ...(chatTitle && { chatTitle }) }, agentOf(req) ?? 'user', {
-      tracked: async (rel) => { try { return (await git(wb.repo, ['ls-files', '--error-unmatch', '--', rel], { timeout: GIT_TIMEOUT.read })) !== '' } catch { return false } },
       tmpRoots: [os.tmpdir(), '/tmp'],
       lib: lib(req.params.rid),
     })

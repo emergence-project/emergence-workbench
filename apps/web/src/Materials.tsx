@@ -7,6 +7,7 @@ import { api, type BibEntry, type LibraryInfo, type MaterialFile, type ResearchA
 import { useMaterials, usePapers } from './projectQueries'
 import { qk } from './queries'
 import { CommentablePdf, paperTarget } from './Comments'
+import { useSideCommentTo } from './outputComments'
 import { useDragHeight } from './dragHeight'
 import { go, type Route } from './router'
 import { Icon } from './icons'
@@ -124,7 +125,7 @@ const NO_BOXES: never[] = []
 /** 자료 탭: materials/의 PDF · 그림 · HTML */
 export function DocTab({ rid, name, rapi }: { rid: string; name: string; rapi: ResearchApi }) {
   const url = rapi.materialUrl(name)
-  const isPdf = /\.pdf$/i.test(name)
+  const isPdf = /\.pdf$/i.test(name), to = useSideCommentTo(rid)
   return (
     <div className="ws-doc pdf-tab" data-ui="자료 보기">
       <PaneHead ui="머리줄">
@@ -133,7 +134,7 @@ export function DocTab({ rid, name, rapi }: { rid: string; name: string; rapi: R
         <Button href={url} target="_blank" rel="noreferrer">{t('새 창', 'New window')}</Button>
       </PaneHead>
       {isPdf
-        ? <CommentablePdf rid={rid} target={paperTarget(name)} url={url} highlight={NO_BOXES} onPick={() => undefined} />
+        ? <CommentablePdf rid={rid} target={paperTarget(name)} url={url} file={{ ref: `workbench/materials/${name}`, name, read: true }} to={to} highlight={NO_BOXES} onPick={() => undefined} />
         : isHtml(name)
         ? <iframe className="doc-html" title={name} src={url} sandbox="allow-scripts allow-popups" />
         : <div className="scroll" style={{ display: 'grid', placeItems: 'center', padding: 'var(--sp-4)' }}><img src={url} alt={name} style={{ maxWidth: '100%' }} /></div>}

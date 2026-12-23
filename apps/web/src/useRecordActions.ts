@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { commentsApi, ConflictError, type CommentChange, type CommentFile, type CommentState, type NewComment } from './api'
-import { bumpPending, keyOf, load, patch } from './Comments'
+import { bumpPending, keyOf, load, patch } from './commentStore'
 import { flash } from './flash'
 
 /**

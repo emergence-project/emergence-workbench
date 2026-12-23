@@ -23,7 +23,7 @@
 - [x] 입력란 묶음 다섯 (12/13 분석): 같은 일을 다섯 번 짠 것이 아니라 층이다. ⌘↵ 받기(`SendArea` · `SendBox`) → 여러 줄 글(`ListArea`) → 보내는 상자(`ComposeBox`, 에이전트 대화 입력란과 같은 `.ac-composer-sm`) → 화면 쪽 쓰임(`Compose` 피드백 답, `Composer` 에이전트 대화: 모델 · 첨부 · 권한까지 맡아 부품이 아니다). 합치지 않고, 여러 화면이 쓰는 `SendArea.tsx`와 `Conversation.tsx`(`SayCard` · `ComposeBox`)만 `parts/`로 옮겨 견본에 「보내는 입력란」 줄을 더했다.
 - [x] `DocCard` · `CardImage`는 그대로 둔다 (12/13): 그림 · PDF 미리 보기를 스스로 받아 오는 화면 쪽 카드이고, 모양은 이미 `Card` 부품을 쓴다. `SideResize`는 화면 틀(`sideWidth.tsx`)의 것, `Avatar`는 사람 확장(`network/`)의 것이라 그대로.
 - [x] 카드 글: `cardParts.tsx`(설명 두세 줄 · 태그 한 줄 · 별 · 수식 글)를 `parts/cardParts.tsx`로 옮겼다 (12/13). `TitleText`(이름의 $…$를 수식으로)와 `CardTitle`(글자만)은 하는 일이 달라 그대로 둔다. 수식이 든 노트 이름이 `CardTitle`로 그려지는 곳이 있는지는 따로 본다.
-- [ ] `AskFrame`(`AgentChatItems.tsx`): 답할 카드 다섯(허락 · 계획 · 시안 · 질문 · 피드백)의 틀.
+- [ ] `AskFrame`(`AgentAskFrame.tsx`): 답할 카드 다섯(허락 · 계획 · 시안 · 질문 · 피드백)의 틀.
 
 ### 3. 클래스만 있고 부품이 없는 것 (화면마다 손으로 짠다)
 - [~] 설정 줄: `set-rows` 24곳 · `set-row` 14곳이 클래스를 직접 쓴다(`SetRow` 부품이 있는데도). `set-name` · `set-desc` · `set-h3`도 같다. 일부 규칙은 `feedback-agent.css`에 있다.

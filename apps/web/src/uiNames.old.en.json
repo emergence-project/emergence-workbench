@@ -1,4 +1,5 @@
 {
+  "이력 보기": "Show history",
   "개념 칩": "Concept chip",
   "관계 고르기": "Choose relation",
   "기대는 작업노트": "Work note it relies on",
@@ -144,5 +145,18 @@
   "프로젝트 카드 수정 취소": "Cancel editing the project card",
   "고친 프로젝트 만들기": "Create the edited project",
   "프로젝트로": "To a project",
-  "보관함 머리": "Archive heading"
+  "보관함 머리": "Archive heading",
+  "지시 주제": "Instruction topic",
+  "시각·붙은 곳": "Time and location",
+  "작업 달력": "Work calendar",
+  "하루 자세히": "Day details",
+  "지시 검증": "Instruction verification",
+  "지시 멈춤": "Set instruction to blocked",
+  "지시 폐기": "Drop instruction",
+  "다음 지시로 가기": "Go to next instruction",
+  "종결 조건 있음 필터": "Has-completion-criteria filter",
+  "한 줄 맡긴 일": "One-line delegated task",
+  "기록 곳": "Record place",
+  "곳마다 관리": "Manage per place",
+  "작업물 곳": "Outputs place row"
 }

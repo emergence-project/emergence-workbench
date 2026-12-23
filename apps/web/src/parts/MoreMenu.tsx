@@ -28,7 +28,7 @@ export interface MoreItem {
   divider?: boolean
   /** 이 항목 위의 옅은 머리말 (한 메뉴에 묶음이 둘일 때 둘째 묶음의 이름: 대화 목록의 「묶기」 · 「정렬」, 12/16). 첫 묶음의 이름은 메뉴의 title */
   heading?: string
-  /** 바로 앞 체크 항목에 딸린 항목 (넓은 기록 화면 필터의 지시 › 종결 조건 있음, 11/30): 들여 쓴다 */
+  /** 바로 앞 체크 항목에 딸린 항목 (넓은 기록 화면 필터의 지시 › 끝낼 조건 있음, 11/30): 들여 쓴다 */
   sub?: boolean
   danger?: boolean
   disabled?: boolean
@@ -60,7 +60,7 @@ const popMark = (it: MoreItem) => it.radio
   : <span className={`pop-menu-box${it.checked ? ' on' : ''}`} aria-hidden>{it.checked ? Icon.check : null}</span>
 
 /** 메뉴의 한 줄 */
-function row(it: MoreItem, close: () => void, pop: boolean): ReactNode {
+export function row(it: MoreItem, close: () => void, pop: boolean): ReactNode {
   if (it.select) return <SelectRow key={it.label} it={{ ...it, select: it.select }} />
   const role = it.radio ? 'menuitemradio' : it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'
   if (it.heading) return <Fragment key={it.id ?? it.label}><div className={`pop-menu-title${it.divider ? ' divided' : ''}`}>{it.heading}</div>{row({ ...it, heading: undefined, divider: false }, close, pop)}</Fragment>

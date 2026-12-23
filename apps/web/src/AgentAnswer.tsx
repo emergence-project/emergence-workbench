@@ -11,7 +11,7 @@ import { resultLine, resultTip } from './AgentChatItems'
 export function AnswerView({ chat, b, who }: { chat: Chat; b: Extract<Block, { kind: 'answer' }>; who?: ReturnType<typeof hostWhoAt> }) {
   const text = answerText(b)
   return (
-    <li className="ac-answer" data-ui="에이전트 답" title={new Date(b.item.at).toLocaleString()}>
+    <li className="ac-answer" data-ui="에이전트 답" data-at={b.item.at} title={new Date(b.item.at).toLocaleString()}>
       {who && <HostWho votes={who} />}
       <div className="ac-bubble"><MemoText text={text} /><Mockups text={text} chat={chat.id} /><ChatOutputs chat={chat} at={b.item} /></div>
       <div className="ac-answer-foot">

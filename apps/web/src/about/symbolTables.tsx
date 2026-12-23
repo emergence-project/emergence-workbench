@@ -13,7 +13,7 @@ import type { ColorRow, SymbolRow } from './types'
  */
 export const COLOR_ROWS_KO: ColorRow[] = [
   { status: 'in-progress', color: '파랑', name: '진행', meaning: '하고 있는 일', where: '노트, 지시, 프로젝트, 진술의 증명' },
-  { status: 'blocked', color: '주황', name: '멈춤', meaning: '무엇을 기다리는 중, 곧 다시. 다시 시작할 조건을 함께 적습니다. 지시의 판단 대기도 같은 색(이름은 판단 대기)', where: '노트, 지시, 프로젝트, 진술의 증명' },
+  { status: 'blocked', color: '주황', name: '멈춤', meaning: '무엇을 기다리는 중, 곧 다시. 다시 시작할 조건을 함께 적습니다. 지시의 판정 대기도 같은 색(이름은 판정 대기)', where: '노트, 지시, 프로젝트, 진술의 증명' },
   { status: 'stopped', color: '짙은 회색 고리', name: '폐기', meaning: '그만둔 일 (지우지는 않음). 속이 빈 고리라 색이 안 보여도 구별됩니다', where: '노트, 지시' },
   { status: 'solved', color: '청록', name: '해결', meaning: '끝남 (프로젝트와 피드백은 "완료"). ✓ 표시는 이 색이 아니라 무채색입니다', where: '노트, 지시, 프로젝트, 진술' },
   { status: 'none', color: '옅은 회색', name: '증명 작업 없음', meaning: '아직 증명을 붙이지 않은 진술', where: '진술' },
@@ -83,7 +83,7 @@ export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' 
 
 export const COLOR_ROWS_EN: ColorRow[] = [
   { status: 'in-progress', color: 'Blue', name: 'In progress', meaning: 'Work being done', where: 'Notes, instructions, projects, statement proofs' },
-  { status: 'blocked', color: 'Orange', name: 'Blocked', meaning: 'Waiting on something, back soon. The condition for restarting is written with it. Awaiting decision on instructions uses the same color (named Awaiting decision)', where: 'Notes, instructions, projects, statement proofs' },
+  { status: 'blocked', color: 'Orange', name: 'Blocked', meaning: 'Waiting on something, back soon. The condition for restarting is written with it. Awaiting verdict on instructions uses the same color (named Awaiting verdict)', where: 'Notes, instructions, projects, statement proofs' },
   { status: 'stopped', color: 'Dark gray ring', name: 'Dropped', meaning: 'Work given up (not deleted). It is a hollow ring, so it is distinct even when color cannot be seen', where: 'Notes, instructions' },
   { status: 'solved', color: 'Teal', name: 'Solved', meaning: 'Finished ("Done" for projects and feedback). The ✓ mark is neutral, not this color', where: 'Notes, instructions, projects, statements' },
   { status: 'none', color: 'Light gray', name: 'No proof work', meaning: 'A statement with no proof attached yet', where: 'Statements' },

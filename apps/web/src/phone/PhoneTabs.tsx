@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
+import { countBadge } from '../format'
 import { t } from '../i18n'
 import { Icon } from '../icons'
 import { usePhone } from '../phoneLayout'
 import { go, type Route } from '../router'
 import { PhoneMemo } from './PhoneMemo'
-import { isConfirm, useTurns } from './turns'
+import { useTurns } from './turns'
 
 /**
  * 폰의 아래 탭 넷 (10/31 사용자 결정 "안 A · 내 차례 먼저"): 차례 · 프로젝트 · 대화 · 설정.
@@ -19,10 +20,10 @@ type TabKey = 'turns' | 'projects' | 'agent' | 'settings'
 const tabOf = (r: Route): TabKey => (r.page === 'turns' ? 'turns' : r.page === 'agent' ? 'agent' : r.page === 'settings' ? 'settings' : 'projects')
 
 function Tabs({ route }: { route: Route }) {
-  const { items } = useTurns()
+  const { count } = useTurns()
   const on = tabOf(route)
   const tabs: { key: TabKey; label: string; icon: ReactNode; to: Route; n?: number }[] = [
-    { key: 'turns', label: t('차례', 'Turn'), icon: Icon.flag, to: { page: 'turns' }, n: items.filter((x) => !isConfirm(x)).length },
+    { key: 'turns', label: t('차례', 'Turn'), icon: Icon.flag, to: { page: 'turns' }, n: count },
     { key: 'projects', label: t('프로젝트', 'Projects'), icon: Icon.research, to: { page: 'projects' } },
     { key: 'agent', label: t('대화', 'Conversations'), icon: Icon.sparkList, to: { page: 'agent' } },
     { key: 'settings', label: t('설정', 'Settings'), icon: Icon.settings, to: { page: 'settings' } },
@@ -32,7 +33,7 @@ function Tabs({ route }: { route: Route }) {
       {tabs.map((x) => (
         <button key={x.key} className={`ph-tab${on === x.key ? ' on' : ''}`} aria-current={on === x.key ? 'page' : undefined} data-ui="폰 탭" data-ui-item={x.key}
           onClick={() => go(x.to)}>
-          <span className="ph-tab-icon">{x.icon}{!!x.n && <span className="rail-count ph-n" aria-label={t(`내 차례 ${x.n}`, `${x.n} for you`)}>{x.n}</span>}</span>
+          <span className="ph-tab-icon">{x.icon}{!!x.n && <span className="rail-count ph-n" aria-label={t(`내 차례 ${x.n}`, `${x.n} for you`)}>{countBadge(x.n).children}</span>}</span>
           {x.label}
         </button>
       ))}

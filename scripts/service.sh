@@ -5,6 +5,7 @@
 #   start      등록해 둔 서비스를 켠다 (install이 등록 중 실패해 꺼진 채일 때)
 #   restart    화면을 다시 빌드하고 서비스를 재시작 (코드를 고친 뒤 실사용 앱에 반영)
 #   status     켜져 있는지, 어느 폴더에서 도는지
+#   box        앱 고치기 대화의 OS 격리: box on | off | status (명세 58, apps/server/src/appBox.ts)
 #   where      등록된 서비스가 도는 앱 폴더 (등록 전이면 빈 줄)
 #   logs       최근 로그
 #   uninstall  서비스를 멈추고 등록을 지운다 (연구 파일·설정은 그대로)
@@ -111,6 +112,30 @@ PLIST
     build
     launchctl kickstart -k "$DOMAIN/$LABEL"
     wait_up ;;
+  box)
+    # 스위치는 설정 폴더의 파일 하나다. 앱이 켜질 때 읽으므로 바꾸면 다시 켠다 (빌드는 하지 않는다: 도는 앱이 다른 폴더일 수 있다)
+    BOX="${RW_CONFIG_DIR:-$HOME/.config/research-workspace}/app-box"
+    case "${2:-status}" in
+      on)
+        [ -e "$BOX" ] && { say "이미 켜져 있습니다" "Already on"; exit 0; }
+        loaded || { say "등록된 서비스가 없습니다 (install 필요)" "No service is registered (run install)"; exit 1; }
+        (umask 077; print -r -- new > "$BOX")
+        launchctl kickstart -k "$DOMAIN/$LABEL"
+        wait_up
+        say "격리를 켰습니다. 앱이 열쇠를 요구합니다: 이 컴퓨터의 브라우저는 pnpm app:open(크롬 앱 창은 pnpm app:open:chrome)으로, 폰은 설정의 QR로 한 번씩 다시 이으세요. 되돌리기: pnpm app:box off" "Isolation is on and the app now requires its key: link this computer's browser again with pnpm app:open (the Chrome app window with pnpm app:open:chrome), and phones with the QR code in Settings. To undo: pnpm app:box off" ;;
+      off)
+        [ -e "$BOX" ] || { say "꺼져 있습니다" "It is off"; exit 0; }
+        rm -f "$BOX"
+        loaded && { launchctl kickstart -k "$DOMAIN/$LABEL"; wait_up; }
+        say "격리를 껐습니다" "Isolation is off" ;;
+      status)
+        # 도는 앱이 열쇠를 요구하는지도 묻는다: 파일만 있고 앱이 다시 켜지지 않았을 수 있다
+        CODE="$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' "${URL%/}/api/researches" || true)"
+        if [ ! -e "$BOX" ]; then say "꺼짐" "Off"
+        elif [ "$CODE" = 401 ]; then say "켜짐" "On"
+        else say "스위치는 켰지만 도는 앱에는 아직 들지 않았습니다. 앱을 다시 켜세요 (service.sh restart)" "The switch is on, but the running app does not have it yet. Restart the app (service.sh restart)"; fi ;;
+      *) say "사용법: service.sh box on|off|status" "Usage: service.sh box on|off|status"; exit 1 ;;
+    esac ;;
   where)
     registered ;;
   status)
@@ -126,5 +151,5 @@ PLIST
     rm -f "$PLIST"
     say "서비스를 지웠습니다. 연구 파일과 ~/.config/research-workspace 설정은 그대로입니다." "Service removed. Research files and ~/.config/research-workspace settings are untouched." ;;
   *)
-    say "사용법: service.sh install|start|restart|status|where|logs|uninstall" "Usage: service.sh install|start|restart|status|where|logs|uninstall"; exit 1 ;;
+    say "사용법: service.sh install|start|restart|status|box|where|logs|uninstall" "Usage: service.sh install|start|restart|status|box|where|logs|uninstall"; exit 1 ;;
 esac

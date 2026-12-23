@@ -138,7 +138,7 @@ export function revealCite(root: HTMLElement | null, key: string, i: number) {
 /**
  * 본문 화면에 지금 보이는 인용 키를 알린다 (인용 목록의 파란 점). active일 때만, 본문이 다시 그려지면 다시 센다.
  * container는 인용을 담은 본문이고 스크롤 칸이 아니어도 된다: 개념노트는 옆 칸이 붙으면 .cn-body가, 아니면 .kn-read가 스크롤된다.
- * 본문 칸은 노트를 읽은 뒤에야 생긴다(읽는 중 화면, 이력 보기에서 돌아올 때). ref는 바뀌어도 알리지 않으므로
+ * 본문 칸은 노트를 읽은 뒤에야 생긴다(읽는 중 화면, 버전 기록에서 돌아올 때). ref는 바뀌어도 알리지 않으므로
  * 그릴 때마다 칸이 바뀌었는지 보고, 바뀌었을 때만 다시 지켜본다 (처음 연 노트에 점이 안 붙던 버그, 12/12 Mac 확인)
  */
 export function useCitesInView(container: RefObject<HTMLElement | null>, active: boolean) {

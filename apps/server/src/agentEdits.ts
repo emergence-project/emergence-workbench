@@ -4,7 +4,7 @@
 // - 확인된 노트(개념노트 확인함, 노트 상태 해결): 첫 쓰기를 거절하고 시도를 사용자 차례로 남긴다.
 //   에이전트는 대화에서 허락을 받은 뒤 approved로 다시 보낸다.
 // - 원고와 잠긴 개념노트는 고치지 않는다.
-import type { DecideBody, EditAttempt, EditTarget } from '@rw/core/contract/agentEdits'
+import type { DecideBody, EditAttempt, EditReviewRow, EditTarget } from '@rw/core/contract/agentEdits'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -13,7 +13,7 @@ import { hashOf, localDate, localTime, writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 import { listNotes } from './noteList.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
-import { canonicalNoteFile, noteRecordTarget, sameNoteFile } from '@rw/core'
+import { canonicalNoteFile, claimLinks, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
 import { holdHumanEdits, type Suggestion } from './agentSuggest.js'
 import { assertUnlocked } from './docs.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
@@ -251,22 +251,48 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   const hash = writeTarget(io, req.target, next, st.hash)
   const reasons = req.edits.filter((e) => typeof e.reason === 'string' && e.reason.trim() && e.new.trim())
     .map((e) => ({ text: e.new.trim(), reason: e.reason!.replace(/\s+/g, ' ').trim().slice(0, 300), ...(req.agent && { by: req.agent }), at: now }))
-  const d = store.update((d) => {
-    d.attempts = d.attempts.filter((a) => a.key !== key)
-    const p = d.pending.find((x) => x.key === key)
+  store.update((d) => { d.attempts = d.attempts.filter((a) => a.key !== key) })
+  const changes = keepForReview(store, { key, target: req.target, title: st.title, before: st.text, after: next, now, agent: req.agent, summary: req.summary, reasons })
+  return { ok: true, hash, changes, ...suggested }
+}
+
+/** 쓴 글을 수정 검토에 올린다: 처음이면 쓰기 전 글이 기준판이 된다. 남은 바뀐 곳의 수를 돌려준다 (0이면 검토를 닫는다) */
+function keepForReview(store: AgentEditStore, w: { key: string; target: EditTarget; title: string; before: string; after: string; now: string; agent?: string | undefined; summary?: string | undefined; reasons?: NonNullable<PendingEdit['reasons']> }): number {
+  const { key, title, now, agent, summary, reasons = [] } = w
+  let changes = 0
+  store.update((d) => {
+    let p = d.pending.find((x) => x.key === key)
     if (p) {
       p.updated = now
-      p.title = st.title
-      p.after = next
-      if (req.agent) { const had = agentsOf(p); if (!had.includes(req.agent)) p.agents = [...had, req.agent] }
-      if (req.summary) p.notes = [...p.notes, req.summary].slice(-20)
+      p.title = title
+      p.after = w.after
+      if (agent) { const had = agentsOf(p); if (!had.includes(agent)) p.agents = [...had, agent] }
+      if (summary) p.notes = [...p.notes, summary].slice(-20)
       if (reasons.length) p.reasons = [...(p.reasons ?? []), ...reasons].slice(-50)
-    } else d.pending.push({ key, target: req.target, title: st.title, base: st.text, after: next, since: now, updated: now, ...(req.agent && { agents: [req.agent] }), notes: req.summary ? [req.summary] : [], ...(reasons.length && { reasons }) })
+    } else {
+      p = { key, target: w.target, title, base: w.before, after: w.after, since: now, updated: now, ...(agent && { agents: [agent] }), notes: summary ? [summary] : [], ...(reasons.length && { reasons }) }
+      d.pending.push(p)
+    }
+    changes = diffBlocks(splitBlocks(p.base), splitBlocks(w.after)).length
+    if (!changes) d.pending = d.pending.filter((x) => x.key !== key)
   })
-  const p = d.pending.find((x) => x.key === key)!
-  const changes = diffBlocks(splitBlocks(p.base), splitBlocks(next)).length
-  if (!changes) store.update((d) => { d.pending = d.pending.filter((x) => x.key !== key) })
-  return { ok: true, hash, changes, ...suggested }
+  return changes
+}
+
+/**
+ * 사용자가 누른 「노트에 반영」의 쓰기 (명세 109): 사용자의 동작이 곧 허락이라 확인된 노트에도 쓰고 제안으로 돌리지 않는다. 쓴 문단은 수정 검토에 걸린다.
+ * agent = 그 글(주장)을 쓴 에이전트. change가 던지면 아무것도 쓰지 않는다
+ */
+export function userWrite(io: TargetIo, store: AgentEditStore, target: EditTarget, baseHash: string, agent: string | undefined, change: (text: string) => string): { hash: string; key: string } {
+  const key = targetKey(target)
+  const st = readTarget(io, target)
+  if (st.hash !== baseHash) throw new ConflictError(t('그사이 노트가 바뀌어 쓰지 않았습니다. 다시 보고 눌러 주세요', 'Not written: the note changed in the meantime. Look again and retry'), st.hash)
+  const next = change(st.text)
+  if (next === st.text) return { hash: st.hash, key }
+  syncPending(store, key, st.text)
+  const hash = writeTarget(io, target, next, st.hash)
+  keepForReview(store, { key, target, title: st.title, before: st.text, after: next, now: new Date().toISOString(), agent })
+  return { hash, key }
 }
 
 // ── 사용자가 그 뒤에 고친 것 ────────────────────────────────────────
@@ -403,9 +429,9 @@ export function decide(io: TargetIo, store: AgentEditStore, req: DecideRequest):
 }
 
 /** 목록: 검토를 기다리는 노트(바뀐 곳 수)와 확인된 노트 쓰기 시도. rid를 주면 그 프로젝트 노트만, 'library'면 개념노트만 */
-export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, readOnly = false): { reviews: (Omit<ReviewView, 'hunks' | 'hash' | 'notes'> & { changes: number })[]; attempts: EditAttempt[]; suggestions: Suggestion[] } {
+export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, readOnly = false): { reviews: EditReviewRow[]; attempts: EditAttempt[]; suggestions: Suggestion[] } {
   const inScope = (t0: EditTarget) => !scope || (scope === 'library' ? t0.kind === 'concept' : t0.kind === 'note' && t0.rid === scope)
-  const reviews: (Omit<ReviewView, 'hunks' | 'hash' | 'notes'> & { changes: number })[] = []
+  const reviews: EditReviewRow[] = []
   for (const p of store.read(readOnly).pending.filter((x) => inScope(x.target))) {
     let v: ReviewView | null = null
     try {
@@ -416,7 +442,9 @@ export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, r
         if (hunks.length) v = { key: p.key, target: p.target, title: st.title, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hash: st.hash, hunks }
       } else v = reviewOf(io, store, p.key)
     } catch { continue }
-    if (v) reviews.push({ key: v.key, target: v.target, title: v.title, since: v.since, updated: v.updated, agents: v.agents, changes: v.hunks.length })
+    if (!v) continue
+    const sources = v.target.kind === 'note' ? [...new Map(v.hunks.flatMap((h) => claimLinks(h.current)).map(({ task, claim, mark }) => [refKey({ task, claim, mark }), { task, claim, mark }])).values()] : []
+    reviews.push({ key: v.key, target: v.target, title: v.title, since: v.since, updated: v.updated, agents: v.agents, changes: v.hunks.length, ...(sources.length && { sources }) })
   }
   return { reviews: reviews.sort((a, b) => a.since.localeCompare(b.since)), attempts: store.read(readOnly).attempts.filter((a) => inScope(a.target)).sort((a, b) => a.at.localeCompare(b.at)), suggestions: (store.read(readOnly).suggestions ?? []).filter((x) => inScope(x.target)).sort((a, b) => a.at.localeCompare(b.at)) }
 }

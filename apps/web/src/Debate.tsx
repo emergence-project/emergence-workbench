@@ -3,12 +3,13 @@
 // 오른쪽 칸의 토론 설정(비판 회수 · 같으면 건너뛰기 · 참가자와 정리의 모델 · 생각), 머리의 「토론 끝내기」, 중앙의 한 줄
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ROOM_NAME } from '@rw/core'
+import { roomName } from '@rw/core'
 import type { DebateSeat, DebateStage } from '@rw/core/contract/agentChats'
 import { agentChatsApi, type Chat, type ChatEffort, type ChatItem } from './api'
-import { AGENT_KINDS, effortsOf, isClaude, modelFamilies, useModels } from './AgentPick'
-import { EFFORT_NAME, effortLabel } from './ChatComposer'
-import { Seg, tallyText, V_NAME, Who, type ComposerRoom } from './CentralRoom'
+import { AGENT_KINDS, effortsOf, modelFamilies, useAgentKinds, useModels } from './AgentPick'
+import { isClaude, isCustomAgent } from './agentKind'
+import { EFFORT_NAME, effortLabel } from './ModelPick'
+import { Seg, TallyChip, tallyText, V_NAME, Who, type ComposerRoom } from './CentralRoom'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { MemoText } from './memo'
@@ -61,7 +62,7 @@ export function DebateMember({ it }: { it: Extract<ChatItem, { kind: 'member' }>
         <Who agent={it.by} />{it.label && <span className="debate-label">{t(`답 ${it.label}`, `Answer ${it.label}`)}</span>}
         {it.prev && it.verdict && <span className="verdict-stance" data-ui="입장 바꿈">{t(`입장 바꿈 · ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`, `Changed · ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`)}{it.bare && <span data-ui="근거 없는 바꿈" data-tip={t('「새 근거:」 없이 판정을 바꿨습니다', 'Changed the verdict without a "New reason:" line')}> · {t('근거 없음', 'no reason')}</span>}</span>}
         {it.verdict && <span className="verdict-chip" data-ui="판정">{t('판정', 'Verdict')} · {V_NAME[it.verdict]}</span>}
-        {tally && <span className={`verdict-chip${tally.split ? ' split' : ''}`} data-ui="판정 모음">{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</span>}
+        {tally && <TallyChip split={tally.split} data-ui="판정 모음">{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</TallyChip>}
       </div>
       {body}
     </li>
@@ -77,7 +78,7 @@ export function DebateLine({ it }: { it: Extract<ChatItem, { kind: 'debate' }> }
     <li className="ac-note debate-line" data-ui="토론 줄" title={new Date(it.at).toLocaleString()}>
       <span className="debate-tag">{t('토론', 'Debate')}</span>
       <span className="debate-q" title={it.q}>{it.q}{it.line && <span className="muted"> — {it.line}</span>}</span>
-      {tally && <span className={`verdict-chip${tally.split ? ' split' : ''}`}>{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</span>}
+      {tally && <TallyChip split={tally.split}>{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</TallyChip>}
       <span className="muted debate-state">{state}</span>
       <TextButton sm data-ui="토론 열기" onClick={() => go({ page: 'agent', id: it.chat })}>{t('열기 ›', 'Open ›')}</TextButton>
     </li>
@@ -110,7 +111,7 @@ function SeatRow({ seat, role, onPick, onRemove, disabled }: { seat: DebateSeat;
   const fam = fams.find((f) => f.base === seat.model)
   const efforts: string[] = isClaude(seat.agent) ? effortsOf(seat.model ?? 'default', list) : (fam ?? fams[0])?.variants.map((v) => v.suffix) ?? []
   return (
-    <div className="debate-seat" data-ui="토론 자리" data-ui-item={ROOM_NAME[seat.agent]}>
+    <div className="debate-seat" data-ui="토론 자리" data-ui-item={roomName(seat.agent)}>
       <Who agent={seat.agent} />{role && <span className="muted">{role}</span>}
       <Select mini aria-label={t('모델', 'Model')} data-ui="토론 모델" value={seat.model ?? ''} onChange={(e) => { const { model: _m, ...rest } = seat; onPick(e.target.value ? { ...rest, model: e.target.value } : rest) }}>
         <option value="">{t('기본 모델', 'Default model')}</option>
@@ -130,11 +131,13 @@ function SeatRow({ seat, role, onPick, onRemove, disabled }: { seat: DebateSeat;
 export function DebatePanel({ chat }: { chat: Chat }) {
   const [fail, setFail] = useState<string | null>(null)
   const change = useDebateChange(chat.id, setFail)
+  // 사용자가 더한 에이전트(x-이름)도 참가자로: /토론 @이름으로 열 때와 같게
+  const kinds = useAgentKinds()
   const d = chat.debate
   if (!d) return null
   const running = chat.state === 'running' ? t('토론이 도는 중에는 참가자를 바꾸지 않습니다', 'Participants do not change while the debate runs') : undefined
   const seats = (s: DebateSeat[]) => void change(() => agentChatsApi.debateSettings(chat.id, { seats: s }))
-  const free = AGENT_KINDS.filter((a) => !d.seats.some((s) => s.agent === a))
+  const free = [...AGENT_KINDS, ...(kinds ?? []).map((k) => k.id).filter(isCustomAgent)].filter((a) => !d.seats.some((s) => s.agent === a))
   return (
     // 「이 대화」 칸의 한 절: 다른 절과 같은 제목 모양 (11/30 「구조 통일」)
     <section data-ui="토론 설정">
@@ -143,7 +146,7 @@ export function DebatePanel({ chat }: { chat: Chat }) {
       <label className="room-rule"><span>{t('모두 같은 판정이면 비판 건너뛰기', 'Skip critique when all agree')}</span><input type="checkbox" data-ui="토론 건너뛰기" checked={d.skip} onChange={(e) => void change(() => agentChatsApi.debateSettings(chat.id, { skip: e.target.checked }))} /></label>
       <div className="debate-seats">
         {d.seats.map((s, i) => <SeatRow key={s.agent} seat={s} onPick={(n) => seats(d.seats.map((x, j) => (j === i ? n : x)))} onRemove={d.seats.length > 2 ? () => seats(d.seats.filter((_, j) => j !== i)) : undefined} disabled={running} />)}
-        {free.length > 0 && !running && <div className="debate-add">{free.map((a) => <TextButton key={a} data-ui="토론 참가자 더하기" onClick={() => seats([...d.seats, { agent: a }])}>＋ {ROOM_NAME[a]}</TextButton>)}</div>}
+        {free.length > 0 && !running && <div className="debate-add">{free.map((a) => <TextButton key={a} data-ui="토론 참가자 더하기" onClick={() => seats([...d.seats, { agent: a }])}>＋ {roomName(a)}</TextButton>)}</div>}
         <SeatRow seat={d.judge} role={t('정리 · 투표 안 함', 'Sums up · no vote')} onPick={(j) => void change(() => agentChatsApi.debateSettings(chat.id, { judge: j }))} />
       </div>
       <span className="muted ac-hint">{t('참가자는 다음 물음부터 바뀝니다. 더 물으면 1단계부터 다시 돕니다', 'Participant changes apply from the next question. Asking more starts again from step 1')}</span>

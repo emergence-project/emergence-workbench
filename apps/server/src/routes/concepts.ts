@@ -78,8 +78,8 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   app.get<{ Querystring: { q?: string; limit?: string } }>('/api/concepts/search', replies(C.ConceptSearch), async (req): Promise<C.ConceptSearch> => ({ items: index().searchBody(String(req.query.q ?? ''), { limit: Number(req.query.limit) || 20 }) }))
   /** id 몇 개의 목록 줄 (최근 연 노트) */
   app.get<{ Querystring: { ids?: string } }>('/api/concepts/rows', replies(C.ConceptRows), async (req): Promise<C.ConceptRows> => ({ items: index().rows(String(req.query.ids ?? '').split(',').filter(Boolean).slice(0, 100)) }))
-  /** 지식 첫 화면: 최근 고친 노트 · 점검(연구가 쓰는 노트 중 확인 전 · 확인 뒤 바뀜, 초안 검토) · 통계(이상 종류마다 수와 id). 색인 위에서 */
-  app.get<{ Querystring: { recent?: string } }>('/api/concepts/brief', replies(C.ConceptBrief), async (req): Promise<C.ConceptBrief> => conceptBrief(registry, index(), registry.libraryPath!, Number(req.query.recent) || 8))
+  /** 지식 첫 화면: 최근 고친 노트 · 점검(연구가 쓰는 노트 중 확인 전 · 확인 뒤 바뀜, 초안 검토) · 통계(이상 종류마다 수와 id). 색인 위에서. detail=1이면 끊긴 링크 이름 · 들어오는 링크 없음 · 나무에 없는 분류도 (MCP library_check) */
+  app.get<{ Querystring: { recent?: string; detail?: string } }>('/api/concepts/brief', replies(C.ConceptBrief), async (req): Promise<C.ConceptBrief> => conceptBrief(registry, index(), registry.libraryPath!, Number(req.query.recent) || 8, req.query.detail === '1'))
   /** 기호 모음: concepts/macros.tex의 \newcommand들을 KaTeX macros로 */
   app.get('/api/concepts/macros', replies(C.ConceptMacros), async (): Promise<C.ConceptMacros> => readMacros(registry.libraryPath))
   /** 편집기의 [@ 찾기: references.bib에서 키·제목·저자·연도로. 띄어 쓴 낱말은 모두 들어 있어야 하고(순서 무관), 키가 그 말로 시작하는 것이 앞 (많아도 20개까지) */

@@ -9,6 +9,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
 import { Empty } from './parts/Empty'
 import { Banner } from './parts/Banner'
 import { Segmented } from './parts/Segmented'
+import { PillBar } from './parts/PillBar'
 import { Select } from './parts/Select'
 import { Tag, TagButton } from './parts/Tag'
 import { Switch } from './parts/SetRow'
@@ -70,12 +71,14 @@ export function PartsFigure() {
             <Segmented key={String(small)} small={small} role="radiogroup" aria-label={t('보기', 'View')}>
               {views.map((v, i) => <button key={v} type="button" role="radio" aria-checked={view === i} className={view === i ? 'on' : ''} onClick={() => setView(i)}>{v}</button>)}
             </Segmented>))}</>, t('둘 이상 중 하나 고르기', 'Picking one of a few'))}
+          {row(t('알약 막대', 'Pill bar'), 'PillBar', <PillBar comment={{ on, count: 2, tip: t('고칠 곳을 골라 에이전트에게 말하기', 'Pick a place and tell the agent'), onToggle: () => setOn(!on) }}
+            zoom={{ label: '100%', canOut: true, canIn: true, onStep: () => undefined, onFit: () => undefined }} />, t('그림 · 표 · 글 · PDF를 보는 곳의 도구. 늘 댓글 | 확대/축소 | 그곳의 것 | ⋯ 차례', 'Tools where pictures, tables, text and PDFs are viewed. Always Ask | zoom | what that place adds | ⋯'))}
           {row(t('고르기 상자', 'Select'), 'Select', <>
             <span><Select aria-label={t('기본', 'Normal')}><option>{t('기본', 'Normal')}</option></Select></span><Select mini aria-label={t('작게', 'Small')}><option>{t('작게', 'Small')}</option></Select><Select quiet aria-label={t('조용히', 'Quiet')}><option>{t('＋ 조용히…', '+ Quiet…')}</option></Select><span><Select lg aria-label={t('크게', 'Large')}><option>{t('크게', 'Large')}</option></Select></span>
           </>, t('고를 것이 많을 때. 머리줄과 작은 줄은 mini, 글 버튼 사이는 quiet, 큰 입력란 옆은 lg', 'When there are many choices. mini in header and small rows, quiet between text buttons, lg next to large inputs'))}
           {row(t('스위치', 'Switch'), 'Switch', <><Switch on={on} onChange={setOn} label={t('켬', 'On')} /><Switch on={false} disabled onChange={() => {}} label={t('못 누름', 'Disabled')} /></>, t('누르면 바로 적용되는 켬 · 끔', 'On/off that applies at once'))}
           {row(t('태그', 'Tag'), 'Tag · TagButton', <>
-            <Tag>{t('상태', 'Status')}</Tag><Tag line>{t('종류', 'Kind')}</Tag><Tag strong>{t('정리', 'Theorem')}</Tag><Tag strong mid>{t('명제', 'Proposition')}</Tag><Tag label>{t('분야', 'Field')}</Tag><Tag label line dim>{t('아직 없음', 'Not yet')}</Tag><TagButton type="button" label>{t('누르는 태그', 'Clickable')}</TagButton><Tag plain>{t('흰 바탕', 'Plain')}</Tag><Tag danger>{t('오류', 'Error')}</Tag>
+            <Tag>{t('상태', 'Status')}</Tag><Tag caution>{t('주의', 'Caution')}</Tag><Tag line>{t('종류', 'Kind')}</Tag><Tag strong>{t('정리', 'Theorem')}</Tag><Tag strong mid>{t('명제', 'Proposition')}</Tag><Tag label>{t('분야', 'Field')}</Tag><Tag label line dim>{t('아직 없음', 'Not yet')}</Tag><TagButton type="button" label>{t('누르는 태그', 'Clickable')}</TagButton><Tag plain>{t('흰 바탕', 'Plain')}</Tag><Tag danger>{t('오류', 'Error')}</Tag>
           </>, t('네모는 앱이 정한 말, 알약(label)은 사용자가 지은 말', 'Square for words the app sets, pill (label) for words you make up'))}
           {row(t('이름 태그', 'Name tag'), 'AgentTag · UserTag', <AgentTag by="Claude" />, t('쓴 이와 맡은 이', 'Who wrote it or handles it'))}
           {row(t('상태 점', 'Status dot'), 'StatusDot', <>{(['in-progress', 'blocked', 'stopped', 'solved'] as const).map((s) => <span key={s} className="about-state"><StatusDot s={s} label /></span>)}</>, t('노트 · 지시 · 프로젝트의 상태', 'Status of notes, instructions and projects'))}

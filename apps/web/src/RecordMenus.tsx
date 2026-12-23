@@ -13,10 +13,14 @@ const PAINTS: { color: PaintColor; label: string; en: string }[] = [
 const paintTip = (paint: { label: string; en: string }, action: '하이라이트' | '바꾸기') =>
   t(`${paint.label}${josa(paint.label, '로')} ${action}`, action === '하이라이트' ? `Highlight ${paint.en}` : `Change to ${paint.en}`)
 
-export function PaintDots({ color, onChange, disabled, action = '하이라이트' }: {
-  color: PaintColor; onChange(color: PaintColor): void; disabled?: boolean; action?: '하이라이트' | '바꾸기'
+export function PaintDots({ color, onChange, onClear, disabled, action = '하이라이트' }: {
+  color: PaintColor | null; onChange(color: PaintColor): void; disabled?: boolean; action?: '하이라이트' | '바꾸기'
+  /** 주면 맨 앞에 회색(색 없음)을 둔다 (노트 블록의 하이라이트, 명세 123) */
+  onClear?(): void
 }) {
   return <div className="record-colors" role="group" aria-label={t('하이라이트 색', 'Highlight color')}>
+    {onClear && <button type="button" className="record-swatch" style={{ background: 'var(--bg-hover)' }} title={t('색 없음', 'No color')} aria-label={t('색 없음', 'No color')}
+      aria-pressed={color === null} disabled={disabled} onClick={onClear} />}
     {PAINTS.map((paint) => <button key={paint.color} type="button" className="record-swatch"
       style={{ background: `linear-gradient(var(--paint-${paint.color}), var(--paint-${paint.color})), var(--paper)` }}
       title={paintTip(paint, action)} aria-label={paintTip(paint, action)}

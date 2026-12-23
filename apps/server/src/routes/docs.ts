@@ -5,6 +5,7 @@ import * as D from '@rw/core/contract/docs'
 import { parseBody, replies } from '../contract.js'
 import { docAbsPath, docBacklinks, listDocTrash, patchDocHead, readDoc, restoreDoc, searchDocs, trashDoc, writeDocBody, type DocPlace } from '../docs.js'
 import { revealInFinder } from '../materials.js'
+import { labelBlock, projectBlocks } from '../noteBlocks.js'
 import { WorkbenchError } from '../workbench.js'
 import { assertConceptTitleFree } from '../conceptNotes.js'
 import { t } from '../i18n.js'
@@ -41,6 +42,9 @@ export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
     if (library && patch.title !== undefined) ctx.conceptIndex()?.invalidate()
     return out
   })
+  /** 노트의 블록 (명세 123): 프로젝트의 블록 목록과, 가리킬 이름표 붙이기 */
+  app.get<Rid>('/api/researches/:rid/docs/blocks', replies(D.DocBlocks), async (req): Promise<D.DocBlocks> => ({ blocks: projectBlocks(wbOf(req.params.rid)) }))
+  app.post<Rid>('/api/researches/:rid/docs/blocks/label', replies(D.DocBlockLabel), async (req): Promise<D.DocBlockLabel> => ({ label: labelBlock(place(), req.params.rid, parseBody(D.DocBlockLabelBody, req.body)) }))
   app.post<Rid>('/api/researches/:rid/docs/reveal', replies(D.DocOk), async (req): Promise<D.DocOk> => {
     const file = docAbsPath(place(), req.params.rid, parseBody(D.DocRevealBody, req.body).doc)
     if (!ctx.opts.sandbox && !process.env.VITEST) await revealInFinder(file)

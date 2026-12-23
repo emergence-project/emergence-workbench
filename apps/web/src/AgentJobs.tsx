@@ -11,7 +11,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { StatusDot } from './parts/StatusDot'
-import { ASK_FOCUS } from './AgentChatItems'
+import { ASK_FOCUS } from './AgentAskFrame'
 import { JOB_KIND_NAME, JOB_STATE_NAME, jobActive, jobDot, jobElapsed, jobOrder } from './backgroundJobs'
 import { IconButton, TextButton } from './parts/Button'
 

@@ -28,7 +28,8 @@ describe('소개 두 언어', () => {
 describe('소개와 업데이트 1대1', () => {
   // V2(12/7)에서 이력을 비웠다: 절의 prs와 조각이 있으면 그 PR이 고친 절을 찾고, 없는 번호는 빈 목록
   it('업데이트(PR)가 고친 절을 찾는다', async () => {
-    const { ABOUT_PARTS, aboutChangesOf, sectionAnchor } = await import('./aboutContent')
+    const { ABOUT_PARTS, aboutChangesOf } = await import('./aboutContent')
+    const { sectionAnchor } = await import('./about/places')
     const hit = ABOUT_PARTS.flatMap((p) => (p.sections ?? []).map((s, i) => ({ p, s, i }))).find((x) => x.s.prs?.length)
     if (hit) expect(aboutChangesOf(hit.s.prs![0]!)).toContainEqual({ part: hit.p.id, anchor: sectionAnchor(hit.s, hit.i), label: `${hit.p.title} › ${hit.s.title}` })
     expect(aboutChangesOf(1)).toEqual([])
@@ -98,7 +99,7 @@ describe('소개 .md 절', () => {
     expect(aboutCardProblems(ABOUT_MD)).toEqual([])
   })
   it('MCP 도구 이름은 서버에 등록된 것이다', () => {
-    const src = ['mcp.ts', 'mcpTasks.ts', 'mcpOutputs.ts', 'mcpProblems.ts', 'mcpChats.ts', 'mcpCentralRead.ts', 'mcpCentralTidy.ts'].map((f) => fs.readFileSync(path.join(root, 'apps/server/src', f), 'utf8')).join('\n')
+    const src = ['mcp.ts', 'mcpTasks.ts', 'mcpOutputs.ts', 'mcpProblems.ts', 'mcpChats.ts', 'mcpCentralRead.ts', 'mcpCentralTidy.ts', 'mcpTalk.ts'].map((f) => fs.readFileSync(path.join(root, 'apps/server/src', f), 'utf8')).join('\n')
     const tools = new Set([...src.matchAll(/registerTool\('([\w-]+)'/g)].map((m) => m[1]))
     for (const [key, m] of ABOUT_MD) for (const t of m.mcp) expect(tools.has(t), `${key}: ${t}`).toBe(true)
   })

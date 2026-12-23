@@ -7,6 +7,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CENTRAL_BRIEF, CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
+import type { SendBody } from './agentChatsBase.js'
 import { HELP_FAILED, helpReply } from './centralHelp.js'
 
 describe('중앙에 청하기와 중앙 보관 빼기', () => {
@@ -55,8 +56,10 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     await idle(chats, c.id)
     expect(centralPrompts()).toHaveLength(1) // 같은 요청으로 두 번 깨우지 않는다
     // 두 번째 요청은 그 중앙이 받는다
-    expect(chats.help(other.id, '하나 더')).toMatchObject({ central: c.id, state: 'idle' })
-    expect(chats.help(other.id, '하나 더').opened).toBeUndefined()
+    const next = chats.create({ rid: 'chiral', text: '다른 일' })
+    await idle(chats, next.id)
+    expect(chats.help(next.id, '하나 더')).toMatchObject({ central: c.id, state: 'idle' })
+    expect(chats.help(next.id, '하나 더').opened).toBeUndefined()
     chats.stopAll()
   })
 
@@ -97,7 +100,8 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     await idle(chats, c.id)
     const a = await chats.openKid({ role: 'project', project: 'chiral', title: '가', task: '하나' })
     const b = await chats.openKid({ role: 'project', project: 'chiral', title: '나', task: '둘' })
-    await idle(chats, a.id); await idle(chats, b.id)
+    const d = await chats.openKid({ role: 'project', project: 'chiral', title: '다', task: '셋' })
+    await idle(chats, a.id); await idle(chats, b.id); await idle(chats, d.id)
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     await new Promise((r) => setTimeout(r, 30))
     await idle(chats, c.id)
@@ -111,18 +115,95 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     chats.talk('[hold] 기다려')
     await vi.waitFor(() => expect(release).toBeDefined())
     chats.help(b.id, '먼저 온 것')
-    const r = chats.help(a.id, '일하는 중앙에')
+    const r = chats.help(d.id, '일하는 중앙에')
     expect(r).toMatchObject({ state: 'working', together: 1, mine: true })
     expect(r.restart).toBeUndefined()
     holding.on = true
-    expect(chats.help(a.id, '다시 시작 기다림')).toMatchObject({ restart: true })
+    expect(chats.help(d.id, '일하는 중앙에')).toMatchObject({ restart: true })
     holding.on = false
     release!()
     await vi.waitFor(() => expect(centralPrompts().some((x) => x.includes('일하는 중앙에') && x.includes('먼저 온 것'))).toBe(true))
     chats.stopAll()
   })
 
-  it('도구 글: 상태 · 앞에 있는 것 · 다시 보내지 말 것을 한 번에 알린다', () => {
+  it('대화마다 미처리 요청은 하나이고 같은 요청은 합친다. 중앙은 열지 않은 대화에도 답하고, 사용자가 말하면 다시 청할 수 있다 (명세 111 C6)', async () => {
+    const { chats } = make()
+    const c = chats.talk('시작')
+    await idle(chats, c.id)
+    const other = chats.create({ rid: 'chiral', text: '혼자 하는 일' })
+    await idle(chats, other.id)
+    expect(() => chats.sendKid(other.id, '먼저')).toThrow(/하위 대화|sub-conversation/) // 청하지 않은 대화에는 보내지 못한다
+    chats.help(other.id, '3절도 고쳐야 함')
+    chats.help(other.id, '3절도 고쳐야 함')
+    await vi.waitFor(() => expect(centralPrompts().some((x) => x.includes('chat_send reaches it'))).toBe(true))
+    await idle(chats, c.id)
+    expect(centralPrompts().filter((x) => x.includes('3절도 고쳐야 함'))).toHaveLength(1)
+    expect(() => chats.help(other.id, '4절도')).toThrow(/처리되지 않았습니다|still open/)
+    chats.sendKid(other.id, '3절은 그대로 둔다')
+    await vi.waitFor(() => expect(seen.at(-1)!.prompt).toContain('3절은 그대로 둔다'))
+    await idle(chats, other.id)
+    expect(() => chats.help(other.id, '4절도')).not.toThrow()
+    chats.send(other.id, { text: '계속', typed: true } as SendBody)
+    await idle(chats, other.id)
+    expect(() => chats.help(other.id, '5절도')).not.toThrow()
+    chats.archive(other.id, true)
+    expect(() => chats.sendKid(other.id, '되살리지 않음')).toThrow()
+    chats.stopAll()
+  })
+
+  it('요청을 맡거나 · 끝내거나 · 맡지 않으면 요청한 대화에 맡은 대화가 든 한 줄을 남기고, 깨우지 않고 다음 차례에 읽힌다 (12/18 피드백)', async () => {
+    const { chats, dir } = make()
+    const c = chats.talk('시작')
+    await idle(chats, c.id)
+    const asker = chats.create({ rid: 'chiral', text: '혼자 하는 일' })
+    await idle(chats, asker.id)
+    const lines = (from = chats) => from.get(asker.id).items.flatMap((i) => (i.kind === 'talk' ? [{ what: i.what, to: i.to.id, text: i.text }] : []))
+    const turns = () => seen.filter((s) => !s.central && s.prompt.includes('your request to the central')).length
+    await expect(chats.openOrHold({ role: 'project', project: 'other', title: '3절', task: '고쳐', request: asker.id })).rejects.toThrow(/요청이 없습니다|has not asked/)
+    expect(chats.centralState().kids).toHaveLength(0) // 틀린 id면 열지 않는다
+
+    chats.help(asker.id, '3절도 고쳐야 함')
+    await vi.waitFor(() => expect(centralPrompts().some((x) => x.includes(`request: "${asker.id}"`))).toBe(true))
+    await idle(chats, c.id)
+    const { kid } = await chats.openOrHold({ role: 'project', project: 'other', title: '3절', task: '고쳐', request: asker.id })
+    await idle(chats, kid!.id)
+    chats.sendKid(kid!.id, '이어서', asker.id) // 같은 요청을 같은 대화에: 줄은 하나
+    await idle(chats, kid!.id)
+    expect(lines()).toEqual([{ what: 'taken', to: kid!.id, text: '' }])
+    expect(() => chats.help(asker.id, '4절도')).not.toThrow() // 맡았으면 다음 요청을 받는다
+    expect(turns()).toBe(0)
+
+    // 앱을 다시 켜도 이어진다
+    await idle(chats, c.id)
+    chats.stopAll()
+    const again = make(dir).chats
+    again.closeKid(kid!.id, '3절을 고쳤다')
+    expect(lines(again).at(-1)).toEqual({ what: 'done', to: kid!.id, text: '3절을 고쳤다' })
+    expect(again.closeRequest({ id: asker.id, result: 'declined', text: '4절은 이미 맞다' })).toMatchObject({ left: true })
+    expect(lines(again).at(-1)).toEqual({ what: 'declined', to: c.id, text: '4절은 이미 맞다' })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(again.get(asker.id).state).toBe('idle')
+    expect(turns()).toBe(0)
+
+    again.send(asker.id, { text: '계속', typed: true } as SendBody)
+    await idle(again, asker.id)
+    const p = seen.filter((s) => !s.central).at(-1)!.prompt
+    expect(p).toContain(`handed to conversation ${kid!.id}`)
+    expect(p).toContain('Result: 3절을 고쳤다')
+    expect(p).toContain('Reason: 4절은 이미 맞다')
+    expect(p.indexOf('4절은 이미')).toBeLessThan(p.indexOf('[The user writes:]'))
+    again.send(asker.id, { text: '또', typed: true } as SendBody)
+    await idle(again, asker.id)
+    expect(seen.at(-1)!.prompt).not.toContain('4절은 이미') // 한 번만
+
+    // 보관한 대화에는 남기지 않고 되살리지 않는다
+    again.archive(asker.id, true)
+    expect(again.closeRequest({ id: asker.id, result: 'done', text: '끝' })).toMatchObject({ left: false })
+    expect(again.get(asker.id).archived).toBe(true)
+    again.stopAll()
+  })
+
+  it('도구 글: 상태· 앞에 있는 것 · 다시 보내지 말 것을 한 번에 알린다', () => {
     const idle = helpReply({ central: 'c1', state: 'idle', ahead: 0, together: 0, mine: true })
     expect(idle).toContain('Received by the central conversation (c1)')
     expect(idle).toContain('woken with your request in a few seconds')
@@ -134,7 +215,7 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     expect(busy).toContain('waiting to restart for a new version')
     expect(busy).toContain('2 messages from the user are ahead of it')
     expect(busy).toContain('1 other conversation comes')
-    expect(busy).toContain('cannot message it')
+    expect(busy).toContain('answers with a message to this conversation')
     expect(helpReply({ central: 'c2', opened: true, state: 'idle', ahead: 0, together: 0, mine: false })).toContain('opened a new one (c2)')
     expect(HELP_FAILED).toContain('Do not call central_help again')
   })

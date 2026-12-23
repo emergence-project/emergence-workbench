@@ -4,6 +4,7 @@ import path from 'node:path'
 import { sameNoteFile, topicKey, type BlockStatus } from '@rw/core'
 import YAML from 'yaml'
 import { hashOf, writeAtomic } from './fsutil.js'
+import { trackedMove } from './writeLog.js'
 import { wikiTargets } from './knowledge.js'
 import { msKeyOf } from './manuscript.js'
 import { readNoteMeta } from './noteMeta.js'
@@ -242,7 +243,7 @@ function placeNoteFolder(wb: Workbench, file: string, owner: string | undefined)
   const dest = path.join(ownerDir, path.basename(dir))
   if (fs.existsSync(dest)) throw new WorkbenchError(409, t(`옮길 자리에 같은 이름의 폴더가 있어 고치지 않았음: ${path.relative(wb.repo, dest)}`, `Not changed: a folder with the same name is already at ${path.relative(wb.repo, dest)}`))
   fs.mkdirSync(ownerDir, { recursive: true })
-  fs.renameSync(dir, dest)
+  trackedMove(dir, dest, () => fs.renameSync(dir, dest))
   if (inTopic) { try { if (!fs.readdirSync(parent).length) fs.rmdirSync(parent) } catch { /* 남은 폴더는 그대로 */ } }
   return path.relative(wb.repo, path.join(dest, path.basename(abs))).split(path.sep).join('/')
 }

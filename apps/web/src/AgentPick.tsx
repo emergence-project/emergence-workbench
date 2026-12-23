@@ -11,20 +11,20 @@ import { AgentLogo } from './agentLogos'
 import { qk } from './queries'
 import { obj, store, str } from './store'
 import { accountLabel, KIND_ACCOUNT, ROLE, useAgentAccounts } from './ClaudeAccountsSettings'
-import { settingsOf, type Settings } from './ChatComposer'
+import type { Settings } from './ChatComposer'
+import { settingsOf } from './chatTrust'
+import { agentOf, isClaude, isCustomAgent } from './agentKind'
 
 export const AGENT_KINDS: AgentKind[] = ['claude-code', 'codex', 'gemini']
 export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
-const AGENT_CLASS: Record<AgentKind, string> = { 'claude-code': 'cc', codex: 'cx', gemini: 'gm' }
-/** 저장된 값이 모르는 에이전트면 Claude */
-export const agentOf = (v: string | undefined): AgentKind => (v === 'codex' || v === 'gemini' ? v : 'claude-code')
-/** Claude만 되는 것 (계획 · 되돌리기 · 탐색 하위 에이전트 · 맥락 막대) */
-export const isClaude = (v: string | undefined) => agentOf(v) === 'claude-code'
+const AGENT_CLASS: Record<string, string> = { 'claude-code': 'cc', codex: 'cx', gemini: 'gm' }
+/** 에이전트 이름: 기본 제공 셋, 사용자가 더한 것은 그 이름 */
+export const agentName = (a: AgentKind): string => AGENT_NAME[a] ?? a.replace(/^x-/, '')
 
 /** 에이전트 이름 표: 로고와 이름 (11/9 사용자 "에이전트별 아이콘으로", 디자인 문서 2절) */
 export function AgentChip({ agent }: { agent: string }) {
   const a = agentOf(agent)
-  return <span className={`ag-chip logo ${AGENT_CLASS[a]}`}><AgentLogo agent={a} />{AGENT_NAME[a]}</span>
+  return <span className={`ag-chip logo ${AGENT_CLASS[a] ?? 'cu'}`}><AgentLogo agent={a} />{agentName(a)}</span>
 }
 
 const BASIC_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
@@ -128,7 +128,8 @@ export const effortsOf = (value: ChatModel, list: ModelChoice[]): ChatEffort[] =
 export function AgentChoices({ agent, fixed, onPick }: { agent: string; fixed?: boolean; onPick(a: AgentKind): void }) {
   const kinds = useAgentKinds()
   const now = agentOf(agent)
-  const shown = fixed ? [now] : AGENT_KINDS
+  // 기본 제공 셋 뒤에 사용자가 더한 에이전트 (설정 › 에이전트 › 맡길 에이전트)
+  const shown = fixed ? [now] : [...AGENT_KINDS, ...(kinds ?? []).map((k) => k.id).filter(isCustomAgent)]
   return <>
     <div className="ac-pop-h">{t('에이전트', 'Agent')}</div>
     {shown.map((a) => {
@@ -161,10 +162,11 @@ export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
  * 보이는 값은 설정 › 대화 종류별 설정의 그 종류 값이고(서버를 쓰면 서버의 값), 입력란에서 바꾼 칸만 직접 고른 것으로 보낸다(body).
  * 12/1 전에는 설정 값을 입력란에 한 번 심고 늘 보내서 서버가 「직접 고름」을 가를 수 없었고, 모델 · 노력은 이 브라우저의 마지막 값이 셋째 출처였다.
  * 에이전트만 이 브라우저에 기억한다. 기억한 것이 없으면 설정 › 대화 기본 설정의 기본 에이전트(12/12, 명세 85), 그것도 없으면 Claude.
+ * first = 기억한 것보다 먼저 볼 에이전트 (작업 머리말의 agent, 명세 108).
  * 고른 에이전트가 이 컴퓨터에 없거나 로그인하지 않았으면 쓸 수 있는 것으로 바꾼다(readyAgent, 11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다)
  */
-export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
-  const [kept, setAgent] = useState<string | undefined>(() => store.get<string | undefined>(AGENT_PICK_KEY, undefined, (v) => str(obj(v)?.agent)))
+export function useChatSettings(kind: ConvKind, here = false, first?: AgentKind): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
+  const [kept, setAgent] = useState<string | undefined>(() => first ?? store.get<string | undefined>(AGENT_PICK_KEY, undefined, (v) => str(obj(v)?.agent)))
   const [picked, setPicked] = useState<Picked>({})
   // 보이는 값 = 그 대화가 도는 컴퓨터의 값: 서버에서 돌면 서버 값(theirs), 「이 맥」이면 이 맥 값(맞춘 맥은 서버 값과 같게 맞춰 둔다, routes/settings.ts)
   const server = useStartKinds(), mine = useAgentPrefs()
@@ -185,7 +187,8 @@ export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Pa
     model: picked.model ?? (claude ? ks?.model ?? CLAUDE_START_MODEL : resolved && models.some((m) => m.value === resolved) ? resolved : 'default'),
     effort: picked.effort ?? ks?.effort ?? 'medium',
   }
-  const pref = per?.[agentOf(agent)]
+  const own = agentOf(agent)
+  const pref = own === 'claude-code' || own === 'codex' || own === 'gemini' ? per?.[own] : undefined
   // 자동 허용: 고른 권한이면 그 에이전트 권한과 같을 때 거기서 고친 값(main과 같음), 아니면 종류의 한 벌. 「읽기만」에는 넓히는 자동 허용을 보내지 않는다 (12/1 검토)
   const auto = picked.trust ? (picked.trust !== 'read' && pref?.auto && picked.trust === pref.trust ? pref.auto : undefined) : ks?.auto
   const change = (s: Partial<Settings>) => {
@@ -238,7 +241,9 @@ export function useComposerAccount(settings: Settings, rid: string) {
   const follows = settings.accountBy !== 'pick'
   const name = nameOf(settings.account), roleName = ROLE[role]()[0]
   return {
-    name, follows, id: settings.account, accounts: book.accounts.filter((a) => a.login),
+    name, follows, id: settings.account, 
+    // 로그인이 만료된 계정도 지금 도는 계정이면 남긴다: 둘뿐일 때 메뉴가 사라져 다른 계정으로 바꾸지 못하지 않게
+    accounts: book.accounts.filter((a) => a.login || a.id === settings.account),
     /** 「설정을 따름」 줄 아래 흐린 글: 어느 종류의 설정이고 그 계정이 무엇인지 */
     kind: `${roleName} · ${nameOf(kindAccountOf(book, role, rid)) ?? ''}`,
     tip: name ? (follows ? t(` · 계정: ${name} (${roleName} 설정을 따름)`, ` · account: ${name} (follows the ${roleName} setting)`) : t(` · 계정: ${name} (이 대화에서 직접 고름)`, ` · account: ${name} (picked for this conversation)`)) : '',

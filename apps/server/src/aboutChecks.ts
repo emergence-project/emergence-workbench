@@ -81,7 +81,7 @@ export function writeAboutCheck(dir: string, key: string, action: 'check' | 'ok'
   return readAboutChecks(dir).sections[key] ?? {}
 }
 
-/** 앱 저장소의 PR 번호 → 합친 날(YYYY-MM-DD) · 제목 · 커밋. 이력 보기에 쓴다. 저장소가 없으면 빈 표 */
+/** 앱 저장소의 PR 번호 → 합친 날(YYYY-MM-DD) · 제목 · 커밋. 버전 기록에 쓴다. 저장소가 없으면 빈 표 */
 export async function prInfo(root: string, running: string): Promise<{ prDates: Record<string, string>; prTitles: Record<string, string>; prCommits: Record<string, string> }> {
   const log = await git(root, ['log', '--first-parent', '--date=format-local:%Y-%m-%d', '--format=%cd%x09%H%x09%s', running]).catch(() => '')
   const prDates: Record<string, string> = {}

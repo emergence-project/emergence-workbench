@@ -18,11 +18,11 @@
 
 /* ---------- 사이드바: 메인 노트 고정 + 접는 묶음 (R16·R17) ---------- */
 .side-quick { display: flex; gap: 2px; margin-bottom: var(--sp-2); }
-.side-quick button { flex: 1; padding: 5px 0; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text-2); text-align: center; }
+.side-quick button { flex: 1; padding: var(--sp-1) 0; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text-2); text-align: center; }
 .side-quick button:hover, .side-quick button.on { background: var(--bg-hover); color: var(--text); }
 .side-quick b { margin-left: var(--sp-1); font-weight: var(--fw-strong); color: var(--text); font-variant-numeric: tabular-nums; }
 .side-grp { border-top: 1px solid var(--line); }
-.side-grp > summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: 7px var(--sp-2); border-radius: var(--r-sm); cursor: pointer; font-size: var(--fs-sm); color: var(--text-2); user-select: none; }
+.side-grp > summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: var(--sp-2) var(--sp-2); border-radius: var(--r-sm); cursor: pointer; font-size: var(--fs-sm); color: var(--text-2); user-select: none; }
 .side-grp > summary::-webkit-details-marker { display: none; }
 .side-grp > summary:hover { background: var(--bg-hover); color: var(--text); }
 .side-grp > summary .chev { width: 10px; color: var(--text-3); transition: transform .12s; }
@@ -55,4 +55,4 @@
 .side-row[aria-expanded='true'] .tree-chev span { transform: rotate(90deg); }
 /* 목차 「문서」 갈래 안의 작은 이름 「주제」와 주제 나무의 더 보기 (12/8 시안 「프로젝트 목차」 안 3): 나무 줄의 이름 자리에 맞춘다 */
 .side-sublabel { padding: var(--sp-2) var(--sp-2) 2px; font-size: var(--fs-2xs); color: var(--text-3); }
-.side-tree > .wg-more { display: block; padding: 5px var(--sp-2) 5px var(--sp-5); }
+.side-tree > .wg-more { display: block; padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-5); }

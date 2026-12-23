@@ -14,6 +14,16 @@ const rows = async () => (await app.inject({ method: 'GET', url: '/api/figures' 
 const hashOf = async (id: string) => (await rows()).find((f) => f.id === id)!.subjectsHash
 const del = (payload: object, headers: Record<string, string> = {}) => app.inject({ method: 'DELETE', url: '/api/figures', headers, payload })
 
+describe('그림 넣기', () => {
+  it('이름에 쓸 수 없는 문자는 형식 오류가 아니라 이름 오류로 알린다', async () => {
+    const add = (name: string) => app.inject({ method: 'PUT', url: `/api/figures/upload?scope=sample-research&name=${encodeURIComponent(name)}`, headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from(SVG) })
+    const bad = await add('a#1.svg')
+    expect(bad.statusCode).toBe(400)
+    expect(bad.json().error).toContain('a#1.svg')
+    expect((await add('a.gif')).json().error).toContain('tikz')
+  })
+})
+
 describe('공용 그림 삭제', () => {
   it('파일과 figures.yaml 항목만 지우고, 거절할 것은 거절한다', async () => {
     const lib = path.join(tmp, 'fig-delete-lib')

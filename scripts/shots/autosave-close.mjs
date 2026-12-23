@@ -174,6 +174,9 @@ async function caseOf(name, run, opener = openNote) {
     checks.push({ name, ok: false, error: e.message, screenshot: page ? screenshot : null })
     console.error(`FAIL ${name}: ${e.message}`)
   } finally {
+    // A route handler still waiting in route.fetch throws when the context closes, and that uncaught error ends the whole check.
+    // Remove the routes of every tab first (a case may open more tabs).
+    for (const p of context.pages()) await within(15000, p.unrouteAll({ behavior: 'ignoreErrors' }), 'unroute').catch(() => {})
     await within(15000, context.close(), 'close').catch(() => {})
     // Closing the entire context stops page JavaScript before restoring the fixture.
     const current = await read()

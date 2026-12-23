@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { blockKindName, matchBlock, parseNoteBlocks, type BlockMark } from '@rw/core'
 import { fileChange, fileHistory, fileVersions, type FileChangePlace, type FileCommit } from './api'
 import { Card, CardNum, CardTitle } from './parts/Card'
 import { useSeen } from './DocCard'
@@ -8,14 +9,14 @@ import { paintHistory } from './historyPaint'
 import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
 import { dropNoteTitle } from './noteNumbers'
-import { openRight } from './noteScreen'
+import { openRight, setInfoView } from './noteScreen'
 import { t } from './i18n'
 import { store } from './store'
 import { Icon } from './icons'
-import { Button, IconButton } from './parts/Button'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
- * 노트 이력 보기 (11/8 15:16 논의 → 11/16 「시안은 다 추천대로」, 시안 N7ik 2절 ③′, Overleaf 방식).
+ * 노트 버전 기록 (11/8 15:16 논의 → 11/16 「시안은 다 추천대로」, 시안 N7ik 2절 ③′, Overleaf 방식).
  * 오른쪽 사이드바 「정보」 머리줄의 시계로 켜고 끈다(기본 끔. 11/28에 노트 머리줄에서 옮김). 켜면 오른쪽 사이드바 「정보」가 이 노트 파일을 고친 커밋 목록이 된다:
  * 커밋마다 이력 카드 하나(12/1 카드 통일 가-2b, 소개 이력과 같은 틀): 상단줄 커밋 제목(끝의 PR 번호는 뺌), 본문줄 바뀐 절 두세 줄과 늘고 준 줄 수,
  * 하단줄 고친 이(작성자와 Co-Authored-By) · 시각 · 커밋 일곱 자. 최근이 위. 지난 일이라 고치기 · 승인은 없고 카드 전체가 고르기다. 하나를 고르면 그 커밋의 git diff를,
@@ -23,17 +24,17 @@ import { Button, IconButton } from './parts/Button'
  * 에이전트가 고친 곳은 진행 색을 옅게, 내가 고친 곳은 회색. 재료는 git 기록뿐이다(#419부터 에이전트 저장은 에이전트 이름으로 커밋).
  */
 
-/** 이력 보기 단추: 시계 (정보 머리줄, 11/11 안 C′) */
+/** 버전 기록 단추: 시계 (정보 머리줄, 11/11 안 C′) */
 export function HistoryButton({ on, onChange }: { on: boolean; onChange(v: boolean): void }) {
   return (
-    <IconButton on={on} data-ui="이력 보기" data-tip={on ? t('이력 끄기', 'Hide history') : t('이력 보기', 'Show history')} aria-pressed={on}
-      aria-label={t('이력 보기', 'Show history')} onClick={() => onChange(!on)}>{Icon.history}</IconButton>
+    <IconButton on={on} data-ui="버전 기록" data-tip={on ? t('버전 기록 닫기', 'Close version history') : t('버전 기록', 'Version history')} aria-pressed={on}
+      aria-label={t('버전 기록', 'Version history')} onClick={() => onChange(!on)}>{Icon.history}</IconButton>
   )
 }
 
 // ---------- 켬 · 고른 커밋 (머리줄 · 사이드바 · 본문이 함께 본다) ----------
 
-interface HistoryState { on: boolean; key: string; picked: string[] }
+interface HistoryState { on: boolean; key: string; picked: string[]; /** ⋯ 메뉴에서 연 블록 하나 (명세 123): key의 노트에서만 */ block?: BlockMark }
 const KEY = 'rw-note-history'
 /** 켬: 옛 '1'/'0'(수로 읽힘)과 새 참거짓을 다 읽는다 */
 export const historyOn = () => store.get(KEY, false, (v) => v === true || v === 1)
@@ -42,7 +43,7 @@ let state = initial()
 const listeners = new Set<() => void>()
 const set = (next: HistoryState) => { state = next; listeners.forEach((f) => f()) }
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
-export const useNoteHistory = () => useSyncExternalStore(subscribe, () => state)
+export const useNoteHistory = () => useSyncExternalStore(subscribe, () => state, () => state)
 
 export function setNoteHistory(on: boolean) {
   store.set(KEY, on) // 기억하지 못해도 지금 화면은 바뀐다
@@ -51,7 +52,21 @@ export function setNoteHistory(on: boolean) {
 }
 /** 고른 커밋: 노트(rid/file)마다. 다른 노트로 가면 풀린다 */
 export const pickedFor = (s: HistoryState, key: string) => (s.on && s.key === key ? s.picked : [])
-const pick = (key: string, picked: string[]) => set({ ...state, key, picked })
+const pick = (key: string, picked: string[]) => set({ on: state.on, key, picked, ...(state.block && state.key === key && { block: state.block }) })
+/** 이 노트에서 골라 보는 블록 */
+export const blockFor = (s: HistoryState, key: string) => (s.on && s.key === key ? s.block : undefined)
+/** 블록의 ⋯ 메뉴 「버전 기록」: 정보 칸을 이 블록을 고친 커밋만으로 연다. 시계로 끄면 함께 풀린다 */
+export function openBlockHistory(rid: string, file: string, block: BlockMark) {
+  setInfoView('info')
+  setNoteHistory(true)
+  set({ on: true, key: `${rid}/${file}`, picked: [], block })
+}
+/** 그 판의 글에서 그 블록이 몇째인지 (읽기 화면의 data-n). 없으면 -1 */
+export function blockAt(text: string, mark: BlockMark): number {
+  const blocks = parseNoteBlocks(text)
+  const b = matchBlock(blocks, mark)
+  return b ? blocks.indexOf(b) : -1
+}
 
 /** 11/9 21:14 */
 const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
@@ -61,7 +76,7 @@ function Who({ c }: { c: FileCommit }) {
   return <span className="nh-who">{c.authors.map((a) => <span key={a.name} className={`nh-author${a.agent ? ' ag' : ''}`}>{a.agent ? <AgentTag by={a.name} /> : <UserTag />}</span>)}</span>
 }
 
-const useCommits = (rid: string, file: string) => useQuery({ queryKey: ['file-history', rid, file], queryFn: () => fileHistory(rid, file), staleTime: 30_000 })
+const useCommits = (rid: string, file: string, block?: BlockMark) => useQuery({ queryKey: ['file-history', rid, file, ...(block ? [block] : [])], queryFn: () => fileHistory(rid, file, block), staleTime: 30_000 })
 
 /** 커밋 제목 끝의 PR 번호 「(#12)」를 뗀다: 제목은 상단줄에, 번호는 하단줄 번호의 툴팁에 */
 export function commitTitle(subject: string): { title: string; pr?: number } {
@@ -83,7 +98,8 @@ export function placeLine(p: FileChangePlace): { name: string; what: string } {
 function CommitCard({ rid, c, on, onChoose }: { rid: string; c: FileCommit; on: boolean; onChoose(add: boolean): void }) {
   const ref = useRef<HTMLElement>(null)
   const seen = useSeen(ref)
-  const change = useQuery({ queryKey: ['file-change', rid, c.path, c.hash], queryFn: () => fileChange(rid, c.path, c.hash), enabled: seen, staleTime: Infinity }).data
+  const read = useQuery({ queryKey: ['file-change', rid, c.path, c.hash], queryFn: () => fileChange(rid, c.path, c.hash), enabled: seen && !c.change, staleTime: Infinity }).data
+  const change = c.change ?? read
   const { title, pr } = commitTitle(c.subject)
   const body: ReactNode = change && (change.places.length > 0 || change.added + change.removed > 0) && <>
     {change.places.length > 0 && <ul className="kcard-chg" data-ui="바뀐 곳 요약">
@@ -112,7 +128,8 @@ export function NoteHistorySide({ rid, file }: { rid: string; file: string }) {
   const h = useNoteHistory()
   const key = `${rid}/${file}`
   const picked = pickedFor(h, key)
-  const q = useCommits(rid, file)
+  const block = blockFor(h, key)
+  const q = useCommits(rid, file, block)
   const commits = q.data?.commits ?? []
   const choose = (hash: string, add: boolean) => {
     if (picked.includes(hash)) return pick(key, picked.filter((x) => x !== hash))
@@ -120,10 +137,11 @@ export function NoteHistorySide({ rid, file }: { rid: string; file: string }) {
   }
   return (
     <div className="nh-side" data-ui="노트 이력">
-      <div className="nh-side-head"><span className="rs-label">{t('이력', 'History')}</span><span className="muted small">{t('커밋 · 최근이 위', 'Commits · newest first')}</span></div>
+      <div className="nh-side-head"><span className="rs-label">{t('버전 기록', 'Version history')}</span><span className="muted small">{t('커밋 · 최근이 위', 'Commits · newest first')}</span></div>
+      {block && <div className="nh-side-head" data-ui="버전 기록의 블록"><span className="nh-block" title={block.title}>{[blockKindName(block.kind), block.title].filter(Boolean).join(' · ')}</span><span className="sp" /><TextButton sm onClick={() => setNoteHistory(true)}>{t('노트 전체 보기', 'Show whole note')}</TextButton></div>}
       {q.isLoading && <p className="muted">{t('불러오는 중…', 'Loading…')}</p>}
-      {q.error && <p className="muted">{t('이력을 읽지 못했습니다', 'Could not read the history')}: {(q.error).message}</p>}
-      {q.data && !commits.length && <p className="muted">{t('이 노트를 고친 커밋이 아직 없습니다. 저장한 고침은 올라간 뒤 여기에 보입니다.', 'No commit has changed this note yet. Saved edits show here once they are committed.')}</p>}
+      {q.error && <p className="muted">{t('버전 기록을 읽지 못했습니다', 'Could not read the version history')}: {(q.error).message}</p>}
+      {q.data && !commits.length && <p className="muted">{block ? t('이 블록을 고친 커밋이 아직 없습니다. 저장한 글은 커밋된 뒤 여기에 보입니다.', 'No commit has changed this block yet. Saved edits show here once they are committed.') : t('이 노트를 고친 커밋이 아직 없습니다. 저장한 고침은 올라간 뒤 여기에 보입니다.', 'No commit has changed this note yet. Saved edits show here once they are committed.')}</p>}
       <div className="nh-list" role="list">
         {commits.map((c) => <CommitCard key={c.hash} rid={rid} c={c} on={picked.includes(c.hash)} onChoose={(add) => choose(c.hash, add)} />)}
       </div>
@@ -154,7 +172,8 @@ export function NoteHistoryBody({ rid, file, options, asset, head, ownTitle }: {
   const h = useNoteHistory()
   const key = `${rid}/${file}`
   const picked = pickedFor(h, key)
-  const commits = useCommits(rid, file).data?.commits ?? []
+  const block = blockFor(h, key)
+  const commits = useCommits(rid, file, block).data?.commits ?? []
   const idx = picked.map((p) => commits.findIndex((c) => c.hash === p)).filter((i) => i >= 0).sort((a, b) => a - b)
   const newer = commits[idx[0] ?? -1], older = commits[idx[idx.length - 1] ?? -1]
   const v = useQuery({
@@ -174,7 +193,9 @@ export function NoteHistoryBody({ rid, file, options, asset, head, ownTitle }: {
     afterRef.current.innerHTML = afterHtml
     // 칠하다 실패해도 화면을 비우지 않는다: 칠하지 않은 후 글을 그대로 보인다
     try { paintHistory(beforeRef.current, afterRef.current, `nh-ins ${agentOnly ? 'ag' : 'me'}`, 'nh-del') } catch (e) { console.warn('이력 칠하기', e); afterRef.current.innerHTML = afterHtml }
-  }, [afterHtml, beforeHtml, agentOnly, v.data])
+    // 블록 하나의 버전 기록이면 그 블록이 보이게 내린다
+    if (block) afterRef.current.querySelector(`.nb[data-n="${blockAt(v.data.after, block)}"]`)?.scrollIntoView({ block: 'center' })
+  }, [afterHtml, beforeHtml, agentOnly, v.data, block])
   if (!newer) return null
   const step = (d: number) => { const i = (idx[0] ?? 0) + d; const c = commits[i]; if (c) pick(key, [c.hash]) }
   return (

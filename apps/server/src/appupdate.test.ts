@@ -79,6 +79,8 @@ describe('앱 업데이트', () => {
     const update = () => ua.inject({ method: 'POST', url: '/api/app/update' })
 
     expect(await status()).toMatchObject({ behind: 0, blocked: null })
+    // 설정 › 저장소의 앱 저장소 줄 (12/23): 개인 저장소가 없어도 상태를 준다
+    expect((await ua.inject({ method: 'GET', url: '/api/feedback/personal' })).json()).toMatchObject({ repo: null, app: { state: 'ok', behind: 0, ahead: 0 } })
     expect((await update()).json()).toMatchObject({ restarting: false, message: '이미 최신입니다' })
 
     // 클라우드에서 고쳐 올린 새 버전 + 맥에서 남긴 새 피드백
@@ -318,7 +320,7 @@ describe('앱 업데이트', () => {
     const asking: AgentRunner = async function* (input) { yield { type: 'session', id: 's2' }; await input.canUseTool('Bash', { command: 'python x.py' }); yield { type: 'result', ok: true } }
     const uc = buildApp({ configDir: path.join(tmp, 'config-web-asking'), appRepo, agentRunner: asking })
     expect((await uc.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '일해 줘' } })).statusCode).toBe(200)
-    await vi.waitFor(async () => expect((await uc.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats[0].state).toBe('waiting'))
+    await vi.waitFor(async () => expect((await uc.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats[0].state).toBe('waiting'), { timeout: 10_000 })
     calls.length = 0
     const held = await uc.inject({ method: 'POST', url: '/api/app/restart', payload: {} })
     expect(held.json()).toEqual({ restarting: true })

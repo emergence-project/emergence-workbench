@@ -7,16 +7,17 @@ import { Dialog } from './parts/Dialog'
 import { flash } from './flash'
 import { qk } from './queries'
 import { plural, t } from './i18n'
-import { bytes } from './outputsView'
+import { bytes, whenLong } from './outputsView'
 import type { MoreItem } from './parts/MoreMenu'
-import { Button } from './parts/Button'
+import { Icon } from './icons'
+import { Button, IconButton } from './parts/Button'
 
 // ---------- 삭제를 물을 것 (카드 메뉴 · 선택 줄 · 정보 칸이 열고, 작업물 화면이 창을 그린다) ----------
 let asking: string[] | null = null
 const listeners = new Set<() => void>()
 export function askDelete(ids: string[] | null) { asking = ids; listeners.forEach((f) => f()) }
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
-export const useAskingDelete = () => useSyncExternalStore(subscribe, () => asking)
+export const useAskingDelete = () => useSyncExternalStore(subscribe, () => asking, () => asking)
 
 export function useOutputActions(rid: string) {
   const client = useQueryClient()
@@ -50,15 +51,42 @@ export function useOutputActions(rid: string) {
   }
 }
 
-/** 카드 ⋯ 메뉴 (정보 칸의 단추와 같은 일) */
-export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>): MoreItem[] {
+/** 「확인함으로 표시」 단추 (작업물 탭 · 대화 옆 큰 화면). 기다림일 때만 있다. 승인(내용의 판정)이 아니라 「봤음」이라 체크 아이콘이다 (12/23 사용자 「확인함으로라는 말보다 아이콘」) */
+export function OutputCheck({ rid, o }: { rid: string; o: OutputRow | undefined }) {
+  const a = useOutputActions(rid)
+  if (o?.state !== 'waiting') return null
+  return <IconButton type="button" data-ui="작업물 확인함" data-tip={t('확인함으로 표시: 기다림에서 뺍니다', 'Mark checked: takes it out of Waiting')} aria-label={t('확인함으로 표시', 'Mark checked')} onClick={() => void a.check([o])}>{Icon.check}</IconButton>
+}
+
+/** 이 컴퓨터에서 그 형식에 연결된 앱(VSCode 등)으로 여는 단추. 앱 안에서 고치는 「수정」과 이름을 나눈다 (12/23 피드백) */
+export const openElsewhereLabel = () => t('다른 앱으로 열기', 'Open in another app')
+
+/** 카드 ⋯ 메뉴 (정보 칸의 단추와 같은 일). openTab: 맨 앞에 「탭으로 열기」 (탭 자신의 메뉴에는 없다) */
+export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, openTab?: () => void): MoreItem[] {
+  const items = menuItems(o, a)
+  return openTab ? [{ label: t('탭으로 열기', 'Open in a tab'), ui: '작업물 탭으로 열기', onClick: openTab }, ...items.map((it, i) => (i === 0 ? { ...it, divider: true } : it))] : items
+}
+/** 막대 ⋯ (작업물 탭, 명세 122): 노트에 넣기 · 판 바꿔 보기 · 카드와 같은 일 */
+export function outputBarMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, view: { /** 그 형식의 보기 (outputLook.tsx): 맨 위에 둔다 */ top?: MoreItem[]; v?: number; onVersion(v?: number): void; onNote(): void }): MoreItem[] {
+  const last = o.versions.at(-1)?.n, seen = [...o.versions].reverse().filter((v) => v.n === last || v.kept)
   return [
-    ...(o.state === 'waiting' ? [{ label: t('확인함으로', 'Mark checked'), ui: '작업물 확인함', onClick: () => void a.check([o]) }] : []),
+    ...view.top ?? [],
+    { label: t('노트에 넣기', 'Add to a note'), ui: '작업물 노트에 넣기', divider: !!view.top?.length, disabled: !!o.missing, onClick: view.onNote },
+    ...(seen.length > 1 ? [{
+      label: t('판', 'Version'), ui: '작업물 판 고르기', onClick: () => undefined,
+      select: { value: String(view.v ?? last), options: seen.map((v) => ({ value: String(v.n), label: v.n === last ? t(`판 ${v.n} · 지금`, `v${v.n} · current`) : t(`판 ${v.n} · ${whenLong(v.at)}`, `v${v.n} · ${whenLong(v.at)}`) })), onChange: (x: string) => view.onVersion(Number(x) === last ? undefined : Number(x)) },
+    }] : []),
+    ...menuItems(o, a).map((it, i) => (i === 0 ? { ...it, divider: true } : it)),
+  ]
+}
+function menuItems(o: OutputRow, a: ReturnType<typeof useOutputActions>): MoreItem[] {
+  return [
+    ...(o.state === 'waiting' ? [{ label: t('확인함으로 표시', 'Mark checked'), ui: '작업물 확인함', onClick: () => void a.check([o]) }] : []),
     o.state === 'archived'
       ? { label: t('보관에서 꺼내기', 'Unarchive'), ui: '작업물 꺼내기', onClick: () => void a.unarchive([o]) }
       : { label: t('보관', 'Archive'), ui: '작업물 보관', disabled: o.uses.length > 0, desc: o.uses.length ? t('근거로 쓰이는 동안은 보관하지 않습니다', 'Not while it is used as evidence') : undefined, onClick: () => void a.archive([o]) },
     { label: t('폴더에서 보기', 'Show in folder'), ui: '작업물 폴더에서 보기', divider: true, onClick: () => void a.reveal(o) },
-    { label: t('기본 앱으로 열기', 'Open in the default app'), ui: '작업물 열기', disabled: !!o.missing, onClick: () => void a.open(o) },
+    { label: openElsewhereLabel(), ui: '작업물 열기', disabled: !!o.missing, onClick: () => void a.open(o) },
     { label: t('삭제', 'Delete'), ui: '작업물 삭제', danger: true, divider: true, disabled: o.uses.length > 0, desc: o.uses.length ? t('근거로 쓰이는 동안은 삭제할 수 없습니다', 'Cannot delete while it is used as evidence') : undefined, onClick: () => askDelete([o.id]) },
   ]
 }

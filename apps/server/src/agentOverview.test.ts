@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { awaitsUserReview } from '@rw/core'
 import { generateOverview, overviewRow } from './agentOverview.js'
 import { isUserTurnRecord, lastAnsweringAgent } from './comments.js'
-import { app, R, repo, useSampleApp } from './testkit.js'
+import { gitTest, syncRepo } from './gitSyncTestkit.js'
+import { app, R, repo, tmp, useSampleApp } from './testkit.js'
 import { Workbench } from './workbench.js'
 
 useSampleApp()
@@ -93,6 +94,20 @@ describe('agent overview', () => {
     // 승인하면 빠진다
     fs.writeFileSync(doc, '---\nstatus: accepted\n---\n# 검토할 결정\n')
     expect((await get()).reviews[rid]).toBe(before.reviews[rid] ?? 0)
+  })
+
+  it('저장소가 기본 브랜치가 아닌 브랜치에 있으면 그 브랜치를 읽었다고 알린다 (12/18 피드백: 수가 main과 달랐는데 아무 말이 없었다)', async () => {
+    const { mine } = syncRepo(tmp, 'other-branch')
+    const table = async () => generateOverview([await overviewRow(new Workbench(path.join(mine, 'workbench')))])
+    expect(await table()).not.toContain('브랜치를 읽음')
+    // 아직 올리지 않은 브랜치 (추적하는 원격 브랜치가 없다)
+    gitTest(mine, 'switch', '-q', '-c', 'claude/code-work')
+    expect(await table()).toContain('claude/code-work 브랜치를 읽음 (기본 브랜치 main의 수와 다를 수 있음)')
+    // 올린 브랜치
+    gitTest(mine, 'push', '-q', '-u', 'origin', 'claude/code-work')
+    expect(await table()).toContain('claude/code-work 브랜치를 읽음 (기본 브랜치 main의 수와 다를 수 있음)')
+    gitTest(mine, 'switch', '-q', 'main')
+    expect(await table()).not.toContain('브랜치를 읽음')
   })
 
   it('serves the same table at /api/agent-overview', async () => {

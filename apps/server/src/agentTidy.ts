@@ -11,6 +11,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { agentAsks } from '@rw/core'
 import { CENTRAL_RID, type CentralMemo, type ChatItem } from '@rw/core/contract/agentChats'
+import { keepCorrupt, writeAtomic } from './fsutil.js'
 
 /** 끝난 대화를 보관할 때까지 (일) */
 export const TIDY_DAYS = 7
@@ -33,7 +34,7 @@ export function due(c: Tidyable, now = Date.now()): boolean {
 /** 원문을 압축해 두고 메모리에서 뺀다. 이미 뺐거나 줄이 없으면 그대로 */
 export function pack(dir: string, c: Tidyable): boolean {
   if (c.packed || !c.items.length) return false
-  fs.writeFileSync(packFile(dir, c.id), zlib.gzipSync(JSON.stringify(c.items)))
+  writeAtomic(packFile(dir, c.id), zlib.gzipSync(JSON.stringify(c.items)))
   c.packed = c.items.length
   c.items = []
   return true
@@ -45,7 +46,13 @@ export function unpack(dir: string, c: Tidyable): void {
   try {
     const items: unknown = JSON.parse(zlib.gunzipSync(fs.readFileSync(packFile(dir, c.id))).toString('utf8'))
     if (Array.isArray(items)) c.items = items
-  } catch { /* 압축 파일이 없거나 깨졌으면 빈 대화로 */ }
+    else keepCorrupt(packFile(dir, c.id), 'not a list')
+  } catch (e) {
+    // 압축 파일이 없거나 깨졌으면 빈 대화로. 깨진 파일은 다음 압축이 덮기 전에 옆으로 옮겨 둔다 (안정성 검토 #3).
+    // 열지 못한 것(파일 수 한도 등)은 깨진 것이 아니니 그대로 둔다
+    const code = e && typeof e === 'object' && 'code' in e ? String(e.code) : ''
+    if (!code || code.startsWith('Z_')) keepCorrupt(packFile(dir, c.id), e)
+  }
   delete c.packed
 }
 
@@ -69,8 +76,7 @@ export function readMemo(d?: CentralMemoDeps): CentralMemo {
 export function writeMemo(d: CentralMemoDeps, text: string): boolean {
   const body = text.trim()
   if (body.length > MEMO_MAX) return false
-  fs.mkdirSync(path.dirname(d.file), { recursive: true })
-  fs.writeFileSync(d.file, body ? `${body}\n` : '')
+  writeAtomic(d.file, body ? `${body}\n` : '')
   void d.publish?.().catch(() => undefined)
   return true
 }

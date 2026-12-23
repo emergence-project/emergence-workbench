@@ -86,6 +86,8 @@ export function registerRecordsPublish(app: FastifyInstance, ctx: RouteContext):
   const recordTimers = new Map<string, NodeJS.Timeout>()
   /** 안 올린 기록이 있으면 올린다 (git 저장소가 아니거나 GitHub 브랜치를 추적하지 않으면 올리지 않는다) */
   const publishPending = async (rid: string) => {
+    // 동기화 폴더가 맞추는 라이브러리의 기록은 저절로 올리지 않는다 (librarySync: folder, 명세 91)
+    if (rid === LIBRARY_RID && ctx.registry.librarySync === 'folder') return
     // git을 쓸 수 없는 컴퓨터(맥의 명령줄 도구 없음)에서는 저절로 git을 부르지 않는다: /usr/bin/git이 설치 창을 띄운다 (12/1, git.ts gitUsable). 오류 알림 없이 넘어간다
     if (!await gitUsable()) return
     let r: { top: string; paths: string[] }

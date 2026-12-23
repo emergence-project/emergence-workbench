@@ -16,12 +16,12 @@ function placeOf(anchor: RefObject<Element | null> | Anchor, el: HTMLElement | n
 }
 const same = (a: MenuPlace | null, b: MenuPlace | null) => a === b || (!!a && !!b && a.left === b.left && a.top === b.top && a.bottom === b.bottom && a.maxHeight === b.maxHeight)
 
-/** 띄운 것의 style: 자리를 잡기 전에는 안 보이게. 화면 CSS의 옛 자리(right · top)는 덮는다 */
+/** 띄운 것의 style: 자리를 잡기 전에는 안 보이게(visibility로 숨기면 안의 autoFocus가 커서를 못 받아 opacity로). 화면 CSS의 옛 자리(right · top)는 덮는다 */
 export function placeStyle(at: MenuPlace | null): CSSProperties {
   const p = at ?? { left: 0, top: 0 }
   return {
     position: 'fixed', right: 'auto', left: p.left, top: p.top ?? 'auto', bottom: p.bottom ?? 'auto',
-    ...(p.maxHeight !== undefined && { maxHeight: p.maxHeight, overflowY: 'auto' as const }), ...(!at && { visibility: 'hidden' as const }),
+    ...(p.maxHeight !== undefined && { maxHeight: p.maxHeight, overflowY: 'auto' as const }), ...(!at && { opacity: 0 }),
   }
 }
 

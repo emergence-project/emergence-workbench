@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type LibraryInfo } from './api'
-import { useAutosave } from './autosave'
+import { reread, useAutosave } from './autosave'
+import { DraftOffer } from './DraftOffer'
 import { ConceptEditor } from './ConceptEditor'
-import { useConceptRender } from './ConceptNotes'
+import { useConceptRender } from './conceptRender'
 import { STATUS_NAME } from './KnowledgeMap'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { Icon } from './icons'
@@ -43,7 +44,10 @@ export function PaperNoteMd({ id, info, onChanged, onSaved }: { id: string; info
     onSaved: () => onChanged(),
     onError: (e) => setError(e.message),
   })
-  const read = useCallback(() => api.readLibraryNote('paper', id).then((d) => { saver.load(d.content, d.hash); setLoaded(splitPaperNote(d.content)); setError(null) }, (e: Error) => setError(e.message)), [id, saver])
+  const read = useCallback((discard = false) => reread(saver, () => api.readLibraryNote('paper', id), (d) => {
+    saver.load(d.content, d.hash); setLoaded(splitPaperNote(d.content)); setError(null)
+    if (discard) setEditing(false) // 편집기는 열 때의 글을 쥐고 있어, 닫아야 다시 읽은 글로 연다
+  }, { discard }).catch((e: Error) => setError(e.message)), [id, saver])
   useEffect(() => { setLoaded(null); setEditing(false); void read() }, [read])
   const fm = loaded?.fm ?? ''
   const status = loaded ? paperStatus(fm) : note?.status ?? 'draft'
@@ -56,7 +60,7 @@ export function PaperNoteMd({ id, info, onChanged, onSaved }: { id: string; info
     saver.edit(nfm + loaded.body)
     if (await saver.flush()) onSaved(next === 'reviewed' ? t('확인함으로 표시했습니다', 'Marked as reviewed') : t('확인 전으로 되돌렸습니다', 'Set back to not reviewed'))
   }
-  const saving = state === 'dirty' || state === 'saving' ? t('저장 중…', 'Saving…') : state === 'conflict' ? t('저장 멈춤', 'Saving stopped') : t('저장됨', 'Saved')
+  const saving = state === 'dirty' || state === 'saving' ? t('저장 중…', 'Saving…') : state === 'conflict' ? t('저장 멈춤', 'Saving stopped') : state === 'error' ? t('저장 실패', 'Save failed') : t('저장됨', 'Saved')
   return (
     <div className="ws-doc" data-ui="문헌노트">
       <section className="pane">
@@ -75,8 +79,9 @@ export function PaperNoteMd({ id, info, onChanged, onSaved }: { id: string; info
         </PaneHead>
         {state === 'conflict' && (
           <Banner danger>{t('다른 곳(에이전트나 다른 편집기)에서 이 파일이 바뀌어 저장을 멈췄습니다. 덮어쓰지 않았습니다. 이 화면에서 고친 것 가운데 남길 것은 복사해 두고 「파일 다시 읽기」를 누르세요.', 'This file changed elsewhere (an agent or another editor), so saving stopped. Nothing was overwritten. Copy any edits you want to keep, then press Reload file.')}
-            <span className="sp" /><Button onClick={() => void read()}>{t('파일 다시 읽기', 'Reload file')}</Button></Banner>
+            <span className="sp" /><Button onClick={() => void read(true)}>{t('파일 다시 읽기', 'Reload file')}</Button></Banner>
         )}
+        <DraftOffer saver={saver} hidden={editing} onRestore={(d) => { saver.restore(d); setLoaded(splitPaperNote(d.text)); setEditing(true) }} />
         {error && <Banner danger>{error}</Banner>}
         <div className="lib-meta" data-ui="쓰는 곳">
           <span className="muted">{t('사용처', 'Used in')}</span>

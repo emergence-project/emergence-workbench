@@ -1,4 +1,4 @@
-// 무거운 허락 카드의 칠 문장 칸 (AgentChatItems.tsx AskCard에서 쓴다)
+// 무거운 허락 카드의 칠 문장 칸 (AgentAskCards.tsx AskCard에서 쓴다)
 import { useEffect, useRef } from 'react'
 import { heavySentence, heavyTyped, type HeavyTarget } from '@rw/core'
 import { lang, t } from './i18n'

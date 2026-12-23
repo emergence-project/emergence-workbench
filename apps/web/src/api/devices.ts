@@ -1,5 +1,5 @@
 // ---------- 서버 › 기기 (11/20 시안 1단계): 이 앱을 쓰는 컴퓨터 목록 (서버 routes/devices.ts · devices.ts) ----------
-import type { ChatPlace, DeviceAccountJob, Devices, MultiDevice } from '@rw/core/contract/devices'
+import type { ChatPlace, ChatPlaceGo, DeviceAccountJob, Devices, MultiDevice } from '@rw/core/contract/devices'
 import { enc, json, req, send } from './http'
 
 export type { ChatPlace, MultiDevice, Device, DeviceAccount, DeviceAccountJob, Devices, DeviceServer } from '@rw/core/contract/devices'
@@ -7,6 +7,8 @@ export const devicesApi = {
   get: () => req('/api/devices').then((r) => json<Devices>(r)),
   /** 이 컴퓨터를 서버로 (2단계) */
   makeServer: () => req('/api/devices/server', send('POST', {})).then((r) => json<Devices>(r)),
+  /** 서버 화면을 열 주소 (서버가 열쇠를 쓰면 한 번만 쓰는 번호가 든다) */
+  serverGo: () => req('/api/chat-place/go', { method: 'POST' }).then((r) => json<ChatPlaceGo>(r)),
   /** 서버가 다른 컴퓨터인지 · 닿는지 (새 대화의 서버 | 이 맥 고르기, 에이전트 패널 한 줄) */
   chatPlace: () => req('/api/chat-place').then((r) => json<ChatPlace>(r)),
   /** 「닿으면 서버 화면으로 열기」 (1단계, 11/30): 이 컴퓨터 설정 */

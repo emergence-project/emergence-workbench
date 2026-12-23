@@ -11,6 +11,7 @@ import { agentChatsApi, CENTRAL_RID, CLAUDE_START_MODEL, devicesApi, type ChatEf
 import { readOnlyText, serverSkew } from './DeviceList'
 import { ChatLine, NewChat, PanelChat, rank, useChatList } from './AgentChats'
 import { CENTRAL_PAGE, CentralLine, ChatListError } from './CentralChat'
+import { AGENT_PANEL_OPEN, agentPanelKey, ANYWHERE } from './agentPanelOpen'
 import { t } from './i18n'
 import { screenLine } from './screenView'
 import { Icon } from './icons'
@@ -23,7 +24,7 @@ import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './Termina
 import { IconButton } from './parts/Button'
 export { useTerminalAvailable } from './TerminalPane'
 
-const KEY = 'rw-agent-panel-all'
+const KEY = agentPanelKey(ANYWHERE)
 /** 사이드바 목록에 보일 최근 대화 수 (나머지는 에이전트 화면에서) */
 const RECENT = 12
 
@@ -31,6 +32,11 @@ const RECENT = 12
 export function GlobalAgentPanel({ onSaved }: { onSaved(m: string): void }) {
   const [open, setOpenState] = useState<string | null>(() => store.get<string | null>(KEY, null, str))
   const setOpen = (v: string | null) => { setOpenState(v); store.set(KEY, v) }
+  useEffect(() => {
+    const take = (e: Event) => { if (e instanceof CustomEvent && e.detail.rid === ANYWHERE) setOpenState(String(e.detail.id)) }
+    window.addEventListener(AGENT_PANEL_OPEN, take)
+    return () => window.removeEventListener(AGENT_PANEL_OPEN, take)
+  }, [])
   const list = useChatList().data?.chats
   const central = list?.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
   const current = open && (!list || list.some((c) => c.id === open)) ? open : null

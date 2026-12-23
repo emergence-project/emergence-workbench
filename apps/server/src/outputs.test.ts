@@ -14,15 +14,15 @@ const list = async () => (await app.inject({ method: 'GET', url: `${R}/outputs` 
 const add = (payload: Record<string, unknown>, headers: Record<string, string> = AGENT) => app.inject({ method: 'POST', url: `${R}/outputs`, headers, payload })
 
 describe('작업물', () => {
-  it('대화가 만든 파일을 건네면 outputs/<날짜>-<이름>/으로 옮기고, 같은 대화 · 같은 이름은 새 판이 된다', async () => {
+  it('대화가 만든 파일을 건네면 outputs/<날짜>-<이름>/에 복사하고 원본은 남기며, 같은 대화 · 같은 이름은 새 판이 된다', async () => {
     fs.writeFileSync(path.join(repo, 'report.md'), '# 2절 점검\n\n식 (3)은 세 근거에서 나온다.\n')
     const r = await add({ path: 'report.md', description: '2절 유도 점검', chat: 'chat-a', chatTitle: '켐페 노트 2절 다듬기', note: '첫 판' })
     expect(r.statusCode).toBe(200)
     const o = r.json().output
     expect(o.id).toMatch(/^\d{4}-\d{2}-\d{2}-report$/)
     expect(o).toMatchObject({ name: 'report.md', kind: 'report', group: 'file', state: 'waiting', preview: 'text', outsideGit: false, versions: [{ n: 1, by: 'chat-a', title: '켐페 노트 2절 다듬기', agent: 'claude-code', note: '첫 판', kept: true }] })
-    // git에 오르지 않은 파일은 옮긴다
-    expect(fs.existsSync(path.join(repo, 'report.md'))).toBe(false)
+    // 커밋하지 않은 파일도 원본이 제자리에 같은 내용으로 남는다
+    expect(fs.readFileSync(path.join(repo, 'report.md'), 'utf8')).toBe('# 2절 점검\n\n식 (3)은 세 근거에서 나온다.\n')
     const dir = path.join(repo, 'workbench/outputs', o.id)
     expect(fs.readFileSync(path.join(dir, 'report.md'), 'utf8')).toContain('세 근거')
     expect(fs.existsSync(path.join(dir, '.versions/1/report.md'))).toBe(true)
@@ -163,6 +163,14 @@ describe('작업물', () => {
     fs.writeFileSync(path.join(repo, 'pic.png'), Buffer.from([0x89, 0x50]))
     const png = (await add({ path: 'pic.png', chat: 'chat-edit' })).json().output
     expect((await app.inject({ method: 'PUT', url: `${R}/outputs/${png.id}/text`, payload: { baseHash: png.hash, text: 'x' } })).statusCode).toBe(400)
+  })
+
+  it('tsv도 고치고, 판에 적을 한 줄(note)을 받는다 (명세 122)', async () => {
+    fs.writeFileSync(path.join(repo, 'edit.tsv'), 'a\tb\n1\t2\n')
+    const o = (await add({ path: 'edit.tsv', chat: 'chat-edit' })).json().output
+    const r = await app.inject({ method: 'PUT', url: `${R}/outputs/${o.id}/text`, payload: { baseHash: o.hash, text: 'a\tb\n1\t3\n', note: ' 값을 고침 ' } })
+    expect(r.statusCode).toBe(200)
+    expect(r.json().output.versions.at(-1)).toMatchObject({ n: 2, by: 'me', note: '값을 고침' })
   })
 
   it('sha를 적기 전에 만든 옛 판도 앱 안 편집기로 고친다 (명세 92 Mac 확인)', async () => {

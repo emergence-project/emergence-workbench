@@ -3,6 +3,7 @@ import path from 'node:path'
 import { hashOf, isBackupCopy } from './fsutil.js'
 import { ANSWER_RE, COMMENT_STATES, HIGHLIGHT_COLORS } from './commentFormat.js'
 import { WorkbenchError } from './workbench.js'
+import { endsConverted } from '@rw/core'
 import { RECORD_AUTHOR_RE, RECORD_AUTHOR_REQUIRED_FROM, USER_ANSWER_BY, type CommentAnswer, type CommentEntry, type CommentFile, type CommentKind, type NoteHighlight, type PendingQuestion, type RecordFile as RecordGroup } from '@rw/core/contract/comments'
 import { t } from './i18n.js'
 import { fileCache, settledStamp, settling, statStamp } from './readCache.js'
@@ -16,6 +17,7 @@ export const isAgentKind = (kind: string) => kind === '질문' || kind === '지�
 const APP_ANSWER_BY = '앱'
 /** 사용자가 쓴 기록에 달린 마지막 글(앱의 안내 줄은 건너뜀)을 쓴 에이전트. 답이 없거나 마지막 글이 사용자의 것이면 undefined */
 export const lastAnsweringAgent = (c: Pick<CommentEntry, 'answers'>): string | undefined => {
+  if (endsConverted(c)) return undefined // 작업으로 전환한 기록은 작업에서 이어 본다 (명세 108)
   const last = c.answers.filter((a) => a.by !== APP_ANSWER_BY).at(-1)
   return last && last.by !== USER_ANSWER_BY ? last.by : undefined
 }

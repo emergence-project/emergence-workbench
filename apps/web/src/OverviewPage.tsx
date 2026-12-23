@@ -1,7 +1,7 @@
 import { flash } from './flash'
 import { awaitsUserReview, knownOf, stripDue, type LayoutKnown, type WidgetAmount, type WidgetPlace, type WidgetView } from '@rw/core'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ConflictError, notesApi, LIMITS, type ManuscriptInfo, type NoteRow, type OpenTodo, type ResearchApi, type ResearchListItem, type ResearchSummary, type Topic } from './api'
+import { ConflictError, notesApi, LIMITS, type NoteRow, type OpenTodo, type ResearchApi, type ResearchListItem, type ResearchSummary, type Topic } from './api'
 import { monthDay, statusOf } from './format'
 import { Icon } from './icons'
 import { MoreMenu } from './parts/MoreMenu'
@@ -65,13 +65,6 @@ interface Props {
   onProfile(patch: ProfilePatch, message: string): Promise<void>
   onChanged(): void
   onSaved(message: string): void
-}
-
-/** 장 번호: 본문은 1, 2, …, 부록은 A, B, … */
-export function partNumber(parts: ManuscriptInfo['parts'], i: number): string {
-  const p = parts[i]!
-  const n = parts.slice(0, i + 1).filter((x) => x.appendix === p.appendix).length
-  return p.appendix ? String.fromCharCode(64 + n) : String(n)
 }
 
 /** 첫 화면 작업 칸에는 제목만: 첫 줄의 " — " 앞 (전체는 툴팁, 10/7 15:31) */
@@ -351,7 +344,7 @@ function useCardFit(ratio: number, list = false, reserve?: string, frozen = fals
 /**
  * 주제 위젯 (10/5 시안 "프로젝트 첫 화면" · "만들기"): 주제 카드(★ 먼저, 정렬 최근 작업 · 상태 · 이름). 「＋ 주제 만들기」(이름만 받아 만들고 주제 고치기 창을 연다)는
  * 머리줄에 둔다(12/6 사용자 결정: 카드 자리를 차지하지 않게. 주제가 하나도 없을 때만 빈 칸에 만들기 안내). 보기는 카드 · 목록(위젯 고르기, 12/6).
- * 주제 없는 노트가 있으면 제목 옆 "노트들 n" 이름표로 그 묶음 화면에 간다. 위젯 크기에 들어가는 만큼만 보이고 나머지는 머리줄의 「주제 n개 더 보기」로 펼친다(위젯 안에서 굴림)
+ * 주제 없는 노트가 있으면 제목 옆 "주제 없는 노트 n" 이름표로 그 묶음 화면에 간다. 위젯 크기에 들어가는 만큼만 보이고 나머지는 머리줄의 「주제 n개 더 보기」로 펼친다(위젯 안에서 굴림)
  */
 function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: string; project: string; pc: string; view: WidgetView; onChanged(): void; onSaved(message: string): void }) {
   const api = notesApi(rid)
@@ -394,7 +387,7 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
       <div className="ov-head">
         <h2 className="land-h">{t('주제', 'Topics')}</h2>
         {(data?.loose.notes ?? 0) > 0 && (
-          <TagButton label line className="ov-loose" data-ui="노트들 묶음" title={t('주제가 없는 노트 — 노트들 화면으로', 'Notes without a topic: open their page')} onClick={() => go({ page: 'topic', rid, tid: LOOSE_TOPIC_ID })}>
+          <TagButton label line className="ov-loose" data-ui="노트들 묶음" title={t('주제 없는 노트 — 모아 보는 화면으로', 'Notes without a topic: open their page')} onClick={() => go({ page: 'topic', rid, tid: LOOSE_TOPIC_ID })}>
             {LOOSE_NOTES_LABEL} {data!.loose.notes}</TagButton>
         )}
         <span className="sp" />
@@ -439,7 +432,7 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
 
 /**
  * 노트 위젯: 최근 손댄 노트(★ 먼저, 정렬 최신순 · 이름). 기간 · 보이는 양 · 보기(카드 · 목록)는 위젯 고르기(12/5). 크기에 맞춤이면 들어가는 만큼,
- * 6 · 12개면 그만큼(넘치면 위젯 안에서 굴림). 못 보인 노트는 머리줄의 "노트 n개 더 보기 ▾"로 펼친다(위젯 안에서 굴림). 머리줄의 "＋ 노트 만들기"는 주제 없이 "노트들"에 만든다
+ * 6 · 12개면 그만큼(넘치면 위젯 안에서 굴림). 못 보인 노트는 머리줄의 "노트 n개 더 보기 ▾"로 펼친다(위젯 안에서 굴림). 머리줄의 "＋ 노트 만들기"는 주제 없는 노트로 만든다
  * (12/6 사용자 결정: 주제처럼 카드 자리를 차지하지 않게 머리줄로. 노트가 하나도 없을 때만 빈 칸에 만들기 카드).
  * 지운 노트(15일 보관)는 맨 아래 접는 줄.
  */

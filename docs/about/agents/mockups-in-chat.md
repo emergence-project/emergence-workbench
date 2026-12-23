@@ -15,6 +15,7 @@ summary:
 code:
   - apps/web/src/Mockups.tsx
   - apps/web/src/PictureChat.tsx
+  - apps/web/src/ChatItemBody.tsx
   - apps/web/src/pictureMarks.ts
   - apps/server/src/agentMockupChats.ts
   - apps/server/src/agentMockupAsk.ts
@@ -23,7 +24,7 @@ code:
 ---
 <!-- ko -->
 - **시안을 대화에서 바로**(11/19): 앱 고치기 대화는 화면 시안을 자기 작업 폴더의 `mockups/`에 그림(png)과, 있으면 html로 만들고 그 경로를 글과 보고에 적습니다. 대화 글 · 사용자의 지시에 그 경로가 나오면 글 아래에 시안 그림이 작게 보이고, 누르면 앱 안에서 크게 봅니다. 「새 창에서 열기」는 html이, 없으면 그림이 열립니다.
-- **그림 + 대화**(12/18, 11/23 시안 지시를 바꿈): 크게 본 시안 옆에 이 대화가 그대로 보입니다. 앞 대화를 처음부터 올려 읽을 수 있고, 시안이 나온 답에 맞춰 열립니다. 입력란에는 그 시안이 붙고, 보내면 이 대화의 보통 지시로 갑니다(일하는 중이면 그 차례에 섞어 읽음). 「위치 찍기」를 켜고 그림을 누르면 점, 끌면 영역이 ①②로 찍혀 그 위치(그림 대비 % · 픽셀)가 붙임으로 갑니다. 같은 부품(`PictureChat`)이 대화 글 속 그림 · pdf 링크도 엽니다(에이전트 답 읽기).
+- **그림 + 대화**(12/18, 11/23 시안 지시를 바꿈): 크게 본 시안 옆에 이 대화가 그대로 보입니다. 앞 대화를 처음부터 올려 읽을 수 있고, 시안이 나온 답에 맞춰 열립니다. 입력란에는 그 시안이 붙고, 보내면 이 대화의 보통 지시로 갑니다(일하는 중이면 그 차례에 섞어 읽음). 그림 위 알약 막대의 「댓글」(12/22)을 켜고 그림을 누르면 점, 끌면 영역 옆에 댓글 칸이 열립니다. 「보내기」는 그 말과 위치(그림 대비 % · 픽셀)를 이 대화로 바로 보내고, 「모으기」는 ①②로 옆 입력란에 붙입니다. 막대로 그림을 키우고 줄이기도 합니다. 입력란이 없는 대화(다른 컴퓨터의 대화 등)에는 「댓글」이 없습니다. 같은 부품(`PictureChat`)이 대화 글 속 그림 · pdf 링크도 엽니다(에이전트 답 읽기).
 - 앱은 그 대화 작업 폴더의 `mockups/` 안 그림 · html만 내주고, 그 밖을 가리키는 파일은 막습니다.
 - PR을 합치거나 대화를 보관해 작업 폴더를 치운 뒤에도(11/25) 시안은 앱 설정 폴더에 남아 대화에서 그대로 보이고, 대화를 지우면 함께 지웁니다.
 - **시안 카드**(11/30): 화면을 바꾸기 전에는 시안 카드로 사용자에게만 진행을 묻습니다. 중앙은 시안 카드에 답하지 않습니다.
@@ -56,10 +57,18 @@ code:
   - 까닭: 사용자(12/18) 「파일을 눌렀을 때 시안보는 페이지처럼 그림을 두고 오른쪽에 채팅창」 · 「이전의 대화도 옆 채팅창에서」 · 「시안의 위치를 지칭할 수 있는 도구」 · 「그림 + 채팅 도구 자체를 만들고 공통으로」, 시안 카드 A.
   - 다시 볼 때: 사용자가 크게 본 그림 옆의 대화가 좁거나, 위치 찍기를 쓰지 않는다고 할 때.
   - 출처: 12/18 사용자 대화와 시안 카드
+- **「위치 찍기」를 알약 막대의 「댓글」로 합친다. 고른 곳 옆에서 바로 말하고, 앱의 다른 보는 곳과 같은 막대를 쓴다(사용자 승인, 명세 122).** (2026-12-22)
+  - 까닭: 위치를 찍은 뒤 옆 입력란으로 가서 말을 적어야 했고, 같은 일을 하는 도구가 화면마다 달랐다.
+  - 다시 볼 때: 댓글 칸이 그림을 가려 불편하다고 할 때.
+  - 출처: 사용자 결정(12/22 「공통적으로 사용할 수 있도록 해줘」)
+- **대화에서 무엇을 열어도 그 대화는 옆에 남는다. 그 프로젝트의 사이드바에서는 가운데 탭, 그 밖에서는 「그림 + 대화」 창으로 연다. 이 창은 그림뿐 아니라 표 · 글 · 웹 쪽 · 파일도 보인다(사용자 승인, 명세 124).** (2026-12-22)
+  - 까닭: 에이전트 화면에서 작업물을 누르면 프로젝트 화면으로 옮겨 가, 보던 대화로 바로 돌아오지 못했다. 누르자마자 가운데 탭으로 옮기는 안은 잠깐 볼 때도 화면이 통째로 바뀌고, 대화 없는 팝업은 고칠 점을 말할 수 없어 고르지 않았다.
+  - 다시 볼 때: 크게 본 창에서 바로 고치고 싶다고 할 때, 늘 「탭으로 열기」를 누를 때.
+  - 출처: 사용자 결정(12/22 「일관된 규칙을 세워보자」, 시안을 본 뒤 「진행」)
 
 <!-- en -->
 - **Mockups right in the conversation** (11/19): an app fix puts screen mockups in `mockups/` of its work folder as a picture (png) and, if it made one, html, and writes the path in its text and report. When that path appears in an agent's text or the user's message, a small picture of the mockup shows under it; click it to view it large in the app. "Open in a new window" opens the html, or the picture when there is no html.
-- **Picture + conversation** (12/18, replaces the 11/23 mockup instruction box): the large mockup shows this conversation beside it as it is. The user can scroll up through the whole conversation, and it opens at the reply that showed the mockup. The mockup is attached to the input, and a sent message goes to this conversation as a normal message (read within the current turn if the agent is working). Turn on "Mark a spot" and click the picture for a point or drag for an area: it is numbered ①② and its position (% and pixels of the picture) is attached. The same part (`PictureChat`) also opens picture and pdf links in conversation text (Reading agent replies).
+- **Picture + conversation** (12/18, replaces the 11/23 mockup instruction box): the large mockup shows this conversation beside it as it is. The user can scroll up through the whole conversation, and it opens at the reply that showed the mockup. The mockup is attached to the input, and a sent message goes to this conversation as a normal message (read within the current turn if the agent is working). Turn on "Ask" in the pill bar above the picture (12/22), then click the picture for a point or drag for an area, and an input opens beside it. "Send" sends the words and the position (% and pixels of the picture) to this conversation right away; "Collect" adds them to the input beside the picture, numbered ①②. The bar also zooms the picture. A conversation without an input (one on another computer, for example) has no "Ask". The same part (`PictureChat`) also opens picture and pdf links in conversation text (Reading agent replies).
 - The app serves only pictures and html inside `mockups/` of that conversation's work folder and blocks files that point elsewhere.
 - After the work folder is cleared when the pull request is merged or the conversation is archived (11/25), mockups stay in the app settings folder and still show in the conversation; deleting the conversation deletes them too.
 - **Mockup card** (11/30): before changing a screen, the agent asks the user alone, with a mockup card, whether to go ahead. Central does not answer mockup cards.
@@ -92,3 +101,11 @@ code:
   - Why: the user (12/18) "when I click a file, show the picture like the mockup page with the chat on the right", "the earlier conversation must show in that chat too", "a tool to point at a spot on the mockup", "make the picture + chat tool itself and share it", mockup card A.
   - Revisit when: the user finds the conversation beside the picture too narrow, or does not use marking.
   - Source: the user's 12/18 conversation and mockup card
+- **"Mark a spot" becomes "Ask" in the pill bar. The user writes right beside the place, with the same bar as the other viewing places in the app (user approval, spec 122).** (2026-12-22)
+  - Why: after marking a spot the user had to go to the input to write, and each screen had its own tool for the same thing.
+  - Revisit when: the input beside the place covers the picture too much.
+  - Source: user decision (12/22)
+- **Whatever the user opens from a conversation, that conversation stays beside it. From that project's sidebar it opens as a tab in the center, from anywhere else in the "picture + conversation" view, which now also shows tables, texts, web pages and files (user approval, spec 124).** (2026-12-22)
+  - Why: clicking an output on the agent page moved to the project page, with no direct way back to the conversation. Not chosen: moving to a center tab at once with the conversation in the sidebar (the whole screen changes even for a quick look); a popup without the conversation (no way to say what to fix).
+  - Revisit when: the user wants to edit right in the large view, or always presses "Open in a tab".
+  - Source: user decision (12/22)

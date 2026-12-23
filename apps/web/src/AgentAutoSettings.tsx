@@ -11,7 +11,7 @@ import { feedbackNotifyOn, setFeedbackNotifyOn } from './feedbackNotify'
 import { AgentPrefs, locked } from './AgentPrefs'
 import { PermSteps } from './AgentPermSteps'
 import { AgentLimits } from './AgentLimits'
-import { AGENT_NAME, useAgentKinds } from './AgentPick'
+import { agentName, useAgentKinds } from './AgentPick'
 import { t, HERE } from './i18n'
 import { qk } from './queries'
 import { useAdmin } from './admin'
@@ -116,8 +116,8 @@ export function AutoReview({ s, save }: { s: Settings; save(patch: AgentSettings
       <div className="ag-review-ctl">
         {avail.length > 0 && <Select className="set-select" data-ui="검토자 고르기" value={value} disabled={locked(s)} aria-label={t('검토자', 'Reviewer')} onChange={(e) => pick(e.target.value)}>
           {none && <option value="">{t('검토자 없음', 'No reviewer')}</option>}
-          {avail.map((a) => <option key={a} value={a}>{AGENT_NAME[a]}</option>)}
-          {both && <option value={both}>{avail.map((a) => AGENT_NAME[a]).join(' · ')}</option>}
+          {avail.map((a) => <option key={a} value={a}>{agentName(a)}</option>)}
+          {both && <option value={both}>{avail.map((a) => agentName(a)).join(' · ')}</option>}
         </Select>}
         <Switch on={s.review === 'edits'} label={t('자동 검토', 'Automatic review')} disabled={locked(s)} onChange={(on) => save({ review: on ? 'edits' : 'off' })} />
       </div>

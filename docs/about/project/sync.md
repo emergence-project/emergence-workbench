@@ -17,6 +17,7 @@ code:
   - apps/web/src/ProjectInfoPage.tsx
   - apps/web/src/SyncSettings.tsx
   - apps/server/src/gitsync.ts
+  - apps/server/src/pathOccupant.ts
   - apps/server/src/gitSyncState.ts
   - apps/server/src/syncTiming.ts
   - apps/server/src/routes/sync.ts
@@ -24,16 +25,17 @@ code:
   - apps/server/src/gitSyncTestkit.ts
 ---
 <!-- ko -->
-- 레일의 「저장소」는 모든 프로젝트의 저장소를 한 표로 보입니다. 프로젝트마다 브랜치, GitHub와 같은지(받을 수 · 올릴 수), 커밋 안 한 변경, 언제 확인했는지를 보입니다. GitHub와 다른 프로젝트가 있으면 레일 버튼에 그 수가 주황으로 뜹니다. 동기화하기는 이 표 한 곳에만 있습니다.
+- 에이전트 왼쪽 사이드바의 「저장소」 줄(12/23)은 프로젝트 하나의 브랜치와 GitHub와 같은지를 보입니다(「main · 같음」, 다르면 주황 「↓받을 수 ↑올릴 수」). 프로젝트는 고른 대상이고, 대상이 전체면 지금 연 대화의 프로젝트입니다. 누르면 그 저장소가 가운데에 열립니다. 정해진 프로젝트가 없으면 줄은 GitHub와 다른 프로젝트의 수를 보이고 설정 › 저장소를 엽니다.
+- 설정 › 저장소는 모든 프로젝트의 저장소를 한 표로 보입니다. 프로젝트마다 브랜치, GitHub와 같은지(받을 수 · 올릴 수), 커밋 안 한 변경, 언제 확인했는지를 보입니다. GitHub와 다른 프로젝트가 있으면 알림 종에 그 수가 뜹니다. 옛 주소 `#/repos`도 여기로 엽니다. 동기화하기는 이 표와 에이전트 › 저장소의 줄에만 있습니다.
 - 동기화하기는 그때 GitHub를 확인하고(git fetch), GitHub에 새 커밋이 있으면 받고, 이 컴퓨터에만 있는 커밋이 있으면 올립니다.
   - 받기는 빨리 감기만 합니다. 커밋 안 한 변경이 새 커밋과 같은 파일을 고쳤으면 받지 않습니다.
   - 양쪽에 새 커밋이 다 있으면 동기화하기 대신 「합치기」를 합니다(11/5). 두 쪽이 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨(rebase) 올립니다. 같은 파일을 고쳤거나 커밋 안 한 변경이 GitHub가 고친 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알립니다.
   - 합치기 전 상태는 `refs/workbench/before-merge`에 남아 터미널에서 되돌릴 수 있습니다.
-  - 커밋 안 한 변경은 커밋하지 않고 그대로 둡니다.
+  - 커밋 안 한 변경은 커밋하지 않고 그대로 둡니다. 합치는 동안에도 치우지 않아, 그 사이에 쓴 글도 남습니다. 합치기가 그런 글을 덮게 되면 아무것도 바꾸지 않고 까닭을 알립니다.
 - 홈의 돌아가는 화살표는 받기만 합니다. 앱도 같은 조건으로 자동으로 받습니다. 간격은 처음 10분이고, 설정 › 동기화의 「연구 저장소 · 라이브러리 받기」에서 바꾸거나 수동으로 끕니다. 자동으로 받는 것은 진행 중인 프로젝트뿐이고, 멈춤 · 완료인 프로젝트는 버튼으로만 받습니다.
-- 프로젝트의 저장소 쪽은 폴더 · 브랜치 · GitHub와 같은지 · 커밋 안 한 변경 수와, 원격 주소 · 마지막 커밋 · 새 파일 수를 보입니다. GitHub와 다르면 레일의 저장소로 가는 길을 보입니다.
+- 프로젝트의 저장소 쪽은 폴더 · 브랜치 · GitHub와 같은지 · 커밋 안 한 변경 수와, 원격 주소 · 마지막 커밋 · 새 파일 수를 보입니다. GitHub와 다르면 설정 › 저장소로 가는 길을 보입니다.
 - 폴더가 main이 아닌 브랜치(에이전트의 claude/… 등)에 있으면 「main 브랜치로 돌리기」가 있습니다. 커밋 안 한 변경이 없고 그 브랜치의 커밋이 모두 GitHub에 있을 때만 돌리고, 아니면 까닭을 적습니다.
-- 표의 「앱」 묶음에는 개인 저장소(피드백 · 처리 기록 · 공통 규칙) 줄이 있습니다(11/9). 피드백 화면은 이 저장소에서 받은 처리 기록을 보이므로, 받지 못하면 그 줄에 「받지 못함」과 까닭이 뜨고, 동기화하기는 남은 피드백을 올리고 바로 받습니다. 설치 파일로 깐 앱(개인 저장소 없음)에는 이 묶음이 없습니다.
+- 표의 「앱」 묶음에는 앱 저장소(12/23)와 개인 저장소(피드백 · 처리 기록 · 공통 규칙, 11/9) 줄이 있습니다. 앱 저장소 줄은 상태만 보이고, 받기는 설정 › 앱 기본정보의 업데이트가 합니다. 피드백 화면은 이 저장소에서 받은 처리 기록을 보이므로, 받지 못하면 그 줄에 「받지 못함」과 까닭이 뜨고, 동기화하기는 남은 피드백을 올리고 바로 받습니다. 설치 파일로 깐 앱(두 저장소 모두 없음)에는 이 묶음이 없습니다.
 - `workbench/` 폴더가 이 컴퓨터에만 있고 git에 한 번도 커밋되지 않았으면, 현황판과 현황에 「workbench/ 폴더가 아직 GitHub에 없습니다」가 보입니다(10/30). 그대로 두면 다른 컴퓨터와 클라우드의 에이전트가 노트 · 흐름 · 기록을 보지 못합니다.
   - 「커밋하고 올리기」는 `workbench/` 안의 파일만 커밋해 GitHub에 올립니다. 저장소의 다른 파일은 건드리지 않고, 앱이 자동으로 쓰는 `STATUS.md`와 컴파일 폴더는 `workbench/.gitignore`로 뺍니다. 올라가면 안내는 사라집니다.
   - 프로젝트를 등록할 때 폴더를 새로 만들었으면 등록 직후 현황판에서 바로 이 안내를 봅니다.
@@ -54,7 +56,7 @@ code:
 - 받기는 빨리 감기만 합니다. 같은 파일이 걸리면 아무것도 바꾸지 않고 알립니다.
 - 커밋 안 한 변경은 커밋하지 않습니다.
 - 합치기 전 상태를 `refs/workbench/before-merge`에 남깁니다.
-- 동기화하기는 레일의 저장소 한 곳에만 둡니다.
+- 동기화하기는 저장소 표의 줄(에이전트 › 저장소, 설정 › 저장소)에만 둡니다.
 ### 결정
 - **저장소 쪽에서 버튼 하나로 동기화하고 main 브랜치로 돌린다.** (2026-10-28)
   - 출처: #282
@@ -66,18 +68,23 @@ code:
   - 출처: #376
 - **저장소 표에 개인 저장소 줄을 두고, 피드백을 받지 못하면 까닭을 보인다.** (2026-11-09)
   - 출처: #411
+- **프로젝트의 저장소는 에이전트 사이드바의 「저장소」 줄에서 보고, 모든 프로젝트의 표와 앱 저장소는 설정 › 저장소로 모은다. 레일에서는 뺀다.** (2026-12-23)
+  - 까닭: 저장소는 그 프로젝트의 에이전트와 함께 보는 것이고, 줄에는 대화를 보는 중에도 상태가 보인다. 머리줄은 좁아 단추를 더하지 않는다.
+  - 다시 볼 때: 사용자가 모든 프로젝트의 표를 날마다 열어 설정까지 가는 길이 길다고 말할 때.
+  - 출처: 사용자 결정 시안 A
 
 <!-- en -->
-- "Repositories" on the rail shows the repositories of all projects in one table. For each project it shows the branch, whether it matches GitHub (commits to pull and to push), uncommitted changes, and when it was checked. When a project differs from GitHub, the rail button shows that count in orange. Sync is only in this table.
+- The "Repository" row in the left sidebar of Agents (12/23) shows one project's branch and whether it matches GitHub ("main · Same", or an orange "↓to pull ↑to push" when it differs). The project is the picked target; with All, it is the project of the open conversation. Clicking it opens that repository in the center. With no project to show, the row shows how many projects differ from GitHub and opens Settings › Repositories.
+- Settings › Repositories shows the repositories of all projects in one table. For each project it shows the branch, whether it matches GitHub (commits to pull and to push), uncommitted changes, and when it was checked. When a project differs from GitHub, the bell shows that count. The old address `#/repos` opens here too. Sync is only on the rows of this table and of Agents › Repository.
 - Sync checks GitHub right then (git fetch), pulls new commits from GitHub, and pushes commits that are only on this computer.
   - Pulling only fast-forwards. It does not pull when uncommitted changes touch the same files as the new commits.
   - When both sides have new commits, "Merge" takes the place of Sync (11/5). If the two sides changed different files, it moves this computer's commits after the GitHub commits (rebase) and pushes. If they changed the same files, or uncommitted changes touch files GitHub changed, nothing changes and those files are listed.
   - The state before merging stays in `refs/workbench/before-merge`, so a terminal can undo it.
-  - Uncommitted changes are never committed; they stay as they are.
+  - Uncommitted changes are never committed; they stay as they are. Merging does not move them aside either, so text written meanwhile is kept. If merging would overwrite such text, nothing changes and the reason is shown.
 - The circular arrow on Home only pulls. The app also pulls on its own under the same conditions. The interval starts at 10 minutes; change it or set it to manual under "Pull research repositories and the library" in Settings › Sync. Only active projects pull on their own; paused or finished projects pull only with the button.
-- A project's Repository page shows the folder, the branch, whether it matches GitHub and the count of uncommitted changes, plus the remote address, the last commit and the new-file count. When it differs from GitHub, it shows the way to Repositories on the rail.
+- A project's Repository page shows the folder, the branch, whether it matches GitHub and the count of uncommitted changes, plus the remote address, the last commit and the new-file count. When it differs from GitHub, it shows the way to Settings › Repositories.
 - When the folder is on a branch other than main (an agent's claude/… branch, say), "Switch to main" is there. It switches only when there are no uncommitted changes and every commit on that branch is on GitHub; otherwise it says why.
-- The "App" group of the table has a row for the personal repository (feedback, handling records, common rules) (11/9). The feedback screen shows handling records pulled from this repository, so when a pull fails the row shows "Couldn't pull" with the reason, and Sync pushes remaining feedback and pulls right away. An app installed from the installer (no personal repository) has no such group.
+- The "App" group of the table has rows for the app repository (12/23) and the personal repository (feedback, handling records, common rules, 11/9). The app repository row shows only the state; Update in Settings › About this app does the pulling. The feedback screen shows handling records pulled from this repository, so when a pull fails the row shows "Couldn't pull" with the reason, and Sync pushes remaining feedback and pulls right away. An app installed from the installer (neither repository) has no such group.
 - When the `workbench/` folder exists only on this computer and was never committed to git, the dashboard and Status show "workbench/ is not on GitHub yet" (10/30). Left as is, other computers and cloud agents cannot see the notes, flows or records.
   - "Commit and upload" commits only the files inside `workbench/` and pushes them to GitHub. Other files in the repository are left alone, and the app's own `STATUS.md` and compile folder are excluded through `workbench/.gitignore`. Once uploaded, the notice goes away.
   - If the user created the folder when the user added the project, the user sees this notice on the dashboard right after adding it.
@@ -98,7 +105,7 @@ code:
 - Pulling only fast-forwards. When the same files are involved, nothing changes and the app tells the user.
 - Uncommitted changes are never committed.
 - Keep the state before merging in `refs/workbench/before-merge`.
-- Sync stays in one place, Repositories on the rail.
+- Sync stays only on the rows of the repository tables (Agents › Repository and Settings › Repositories).
 ### Decisions
 - **Sync and switching back to main with one button on the Repository page.** (2026-10-28)
   - Source: #282
@@ -110,3 +117,7 @@ code:
   - Source: #376
 - **The repositories table has a row for the personal repository and shows why feedback could not be pulled.** (2026-11-09)
   - Source: #411
+- **A project's repository is seen from the "Repository" row in the Agents sidebar; the table of all projects and the app repository gather in Settings › Repositories. The rail no longer has it.** (2026-12-23)
+  - Why: a repository is seen together with that project's agents, and the row keeps the state in view while reading a conversation. The header row is narrow, so no button is added there.
+  - Revisit when: the user opens the table of all projects every day and says the way through Settings is too long.
+  - Source: user decision, mockup A

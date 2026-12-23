@@ -23,6 +23,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
   - 주제 · 프로젝트 · 사람 · 책 고치기 창과 맡기기 창은 Esc · 바깥 누르기 · 취소로 닫아도 고치던 입력란이 남아, 다시 열면 이어 씁니다. 그 사이 다른 곳에서 그 칸이 바뀌었으면 새 값으로 엽니다.
 - **서버가 바뀐 새 버전**은 일하는 에이전트 대화(중앙 포함)가 있으면 「업데이트 대기 중 (일하는 대화 n개 끝나면 다시 시작, 늦어도 hh:mm)」으로 기다렸다가, 모두 쉬면 저절로 다시 시작합니다.
   - 차례가 도는 대화는 기다리기 시작한 때부터 20분까지만 기다립니다. 넘으면 「지금 다시 시작」과 같은 길로 다시 켠 뒤 같은 대화로 이어 갑니다. 20분은 새 버전이 준비된 때가 아니라 기다리기 시작한 때(창이 없고 5분 동안 쓰지 않았거나, 창에서 다시 시작을 청한 때)부터 셉니다.
+  - 20분이 되었을 때 그 차례에서 명령(시험 · PR 올리기 등)이 도는 중이면 한가운데서 끊지 않습니다. 그 명령이 끝날 때까지 10분까지 더 기다렸다가 다시 켭니다. 이때는 새 차례가 계속 줄을 서고 「늦어도」 시각도 10분 늦춰 보입니다.
   - 기다리는 동안 새로 시작하는 차례는 줄을 섰다가 다시 켜진 뒤 시작합니다. 중앙 · 급한 대화와 사용자가 입력란에서 보낸 말은 줄을 서지 않고 바로 시작합니다.
   - 에이전트가 일하는 동안에는 앱이 마지막으로 켜진 뒤 45분이 지나야 자동 다시 시작의 기다림을 시작합니다.
   - 차례는 끝났지만 뒤에서 명령(수치 계산 등)이 도는 대화는, 다시 켜면 그 계산이 끝나 버리므로 한도 없이 기다립니다. 20분이 지나 뒤에서 도는 계산만 기다리는 동안에는 새 차례를 줄 세우지 않고(그때 시작한 차례는 다시 시작할 때 끊겼다가 이어 감), 대기 줄은 「뒤에서 도는 계산 n개가 끝나면 다시 시작」이 됩니다.
@@ -61,7 +62,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 ### 지킬 것
 - 보내지 않은 글이 있는 창은 저절로 새로 고치지 않습니다.
 - 화면만 바뀐 새 버전은 서버를 다시 켜지 않습니다.
-- 차례가 도는 대화는 기다리기 시작한 때부터 20분까지만 기다리고, 뒤에서 도는 계산은 한도 없이 기다립니다.
+- 차례가 도는 대화는 기다리기 시작한 때부터 20분까지만(그때 도는 명령이 있으면 그 명령까지, 길어야 30분) 기다리고, 뒤에서 도는 계산은 한도 없이 기다립니다.
 - 다시 시작은 새 버전의 화면 빌드가 준비된 뒤에만 합니다.
 - 막힘 알림은 알리기만 하고, 앱 폴더에 아무것도 만들지 않습니다.
 ### 결정
@@ -106,6 +107,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
   - The edit dialogs for topics, projects, people and books, and the delegate dialog, keep what the user was typing when closed with Esc, a click outside or Cancel, so they continue when they reopen them. If the field changed elsewhere in the meantime, it opens with the new value.
 - **A new version that changes the server** waits while agent conversations are working (Central included), showing "Waiting to update (restarts when n working conversations finish, at the latest hh:mm)", and restarts on its own once they are all idle.
   - Conversations with a running turn are waited for only up to 20 minutes from when the wait started. After that the app restarts the same way as "Restart now" and continues the same conversations. The 20 minutes count from when the wait started (no window and 5 minutes unused, or a restart requested from a window), not from when the new version was ready.
+  - If a command of that turn (tests, submitting a pull request) is running when the 20 minutes end, the app does not cut it midway. It waits up to 10 more minutes for that command to finish and then restarts. New turns keep queuing meanwhile, and the "at the latest" time shows 10 minutes later.
   - New turns that start during the wait queue and start after the restart. Central and urgent conversations, and what the user sends from the input, do not queue and start right away.
   - While agents work, the wait for an automatic restart starts only 45 minutes after the app last started.
   - A conversation whose turn has ended but whose background command (a numerical computation, for example) still runs is waited for without limit, because a restart would end the computation. After 20 minutes, while only background computations are waited for, new turns are not queued (a turn started then is cut at the restart and continues), and the queue reads "Restarts when n background computations finish".
@@ -144,7 +146,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 ### Keep
 - A window with unsent text does not refresh on its own.
 - A new version that changes only the screen does not restart the server.
-- Conversations with a running turn are waited for only up to 20 minutes from the start of the wait; background computations are waited for without limit.
+- Conversations with a running turn are waited for only up to 20 minutes from the start of the wait (30 at most when a command is still running then); background computations are waited for without limit.
 - A restart happens only after the new version's screen build is ready.
 - The blocked-update notice only tells the user, and creates nothing in the app folder.
 ### Decisions

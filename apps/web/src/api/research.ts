@@ -5,7 +5,7 @@ import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult,
 import type { RecordsPublished } from '@rw/core/contract/feedback'
 import type { UnsummarizedCites } from '@rw/core/contract/papers'
 import { choiceParams, type ExportChoice } from './noteExport'
-import { ConflictError, enc, json, req, send } from './http'
+import { ConflictError, enc, json, openWs, req, send } from './http'
 
 export type {
   AgentRules, BibEntry, CompileResult, LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView,
@@ -122,6 +122,8 @@ export function researchApi(rid: string) {
     /** 프로젝트 정보 › 파일: 저장소 파일 목록과 커밋 안 한 변경 */
     repoTree: () => req(`${base}/files`).then((r) => json<RepoTree>(r)),
     repoFileRawUrl: (path: string) => `${base}/file/raw?path=${enc(path)}`,
+    /** 웹 쪽을 가둔 틀로 볼 때의 주소 (서버 outputFrame.ts). iframe에도 sandbox를 함께 쓴다 (WebPage.tsx) */
+    repoFileFrameUrl: (path: string) => `${base}/file/raw?view=frame&path=${enc(path)}`,
     openRepoFile: (path: string) => req(`${base}/file/open`, send('POST', { path })).then((r) => json<Ok>(r)),
     uploadMaterial: (file: File) => req(`${base}/materials/${enc(file.name)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file }).then((r) => json<MaterialUploaded>(r)),
     // ---------- 메인 노트 정하기 (갈래 T2) ----------
@@ -164,7 +166,7 @@ export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnec
   // 한 번이라도 끊겼으면(처음 연결부터 실패한 것도: 서버가 다시 시작하는 중에 연 화면) 붙을 때 다시 읽는다
   let lost = false
   const connect = () => {
-    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/events`)
+    ws = openWs('/api/events')
     ws.onopen = () => { if (lost) onReconnect?.(); lost = false }
     ws.onmessage = (m) => { try { onEvent(JSON.parse(String(m.data))) } catch { /* 무시 */ } }
     ws.onclose = () => { lost = true; if (!stopped) retry = window.setTimeout(connect, 1500) }

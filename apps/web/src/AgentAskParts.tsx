@@ -1,5 +1,5 @@
 // 답할 카드의 새 틀 (12/15 사용자 결정, 시안 「대화 카드 모음」 https://claude.ai/artifact/LHqHTBpqnZXktxSnHJjPg5)
-// 허락 · 계획 · 시안 · 질문 · 피드백 · 프로젝트 카드가 같은 머리줄 · 이유 줄 · 내용 상자를 쓴다. 단추 줄은 AgentChatItems.tsx의 Choices
+// 허락 · 계획 · 시안 · 질문 · 피드백 · 프로젝트 카드가 같은 머리줄 · 이유 줄 · 내용 상자를 쓴다. 단추 줄은 AgentAskFrame.tsx의 Choices
 import type { ReactNode } from 'react'
 import { t } from './i18n'
 import { FolderIcon } from './fileIcons'

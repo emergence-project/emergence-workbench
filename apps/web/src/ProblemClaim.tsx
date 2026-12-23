@@ -11,6 +11,7 @@ import { ATTEMPT_NAME, objOf, SIDE_NAME, SideTag, TargetSelect } from './problem
 import { qk } from './queries'
 import { RepoPathContext } from './repoPaths'
 import { go } from './router'
+import { ClaimPeek as PeekFrame, Facts } from './parts/Facts'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
@@ -100,14 +101,13 @@ export function ClaimPeek({ p, claim, onOpen, onGo }: { p: ProblemDoc; claim?: C
   const { tries, subs } = groundsOf(p, claim)
   const none = <span className="muted">{t('없음', 'None')}</span>
   return (
-    <div className={`pb-peek${claim ? ` s-${claim.state}` : ''}`} data-ui="점 미리보기" data-ui-item={claim ? `${claim.id} ${claim.statement}` : p.question}>
-      <div className="pb-peek-head">
+    <PeekFrame className={claim && `s-${claim.state}`} data-ui="점 미리보기" data-ui-item={claim ? `${claim.id} ${claim.statement}` : p.question}
+      head={<>
         {claim ? <><span className="pb-state"><AttemptDot s={claim.state} label /></span><ClaimNum c={claim} /></> : <span className="pb-state">{t('질문', 'Question')}</span>}
         <span className="pb-method">{claim ? <>{claim.statement}<SideTag side={claim.side} /></> : p.question}</span>
         {claim && <ClaimTags c={claim} />}
         <Button sm data-ui="주장 열기" onClick={onOpen}>{t('열기', 'Open')}</Button>
-      </div>
-      <dl className="pb-facts pb-peek-facts">
+      </>}>
         {claim?.condition && <><dt>{t('조건', 'Condition')}</dt><dd>{claim.condition}</dd></>}
         <dt>{t('시도', 'Attempts')}</dt>
         <dd className="pb-grounds-cell">{tries.length ? <ul className="pb-grounds" data-ui="근거 시도">{tries.map((a) => {
@@ -118,8 +118,7 @@ export function ClaimPeek({ p, claim, onOpen, onGo }: { p: ProblemDoc; claim?: C
           <dd className="pb-grounds-cell">{subs.length ? <ul className="pb-grounds" data-ui="근거 주장">{subs.map((c) => (
             <li key={c.id} className={`s-${c.state}`}><button className="pb-ground-go" onClick={() => onGo(c.id)}><AttemptDot s={c.state} /><b>{c.id}</b><span>{c.statement}<small>{claimTally(c)}</small></span></button></li>
           ))}</ul> : none}</dd></>}
-      </dl>
-    </div>
+    </PeekFrame>
   )
 }
 
@@ -190,10 +189,10 @@ export function ClaimView({ rid, id, at, onSaved }: { rid: string; id: string; a
       <ClaimTags c={claim} />
       {posed && <span>{posed}</span>}
     </div>}
-    {claim && (claim.condition || claim.rejected) && <dl className="pb-facts">
+    {claim && (claim.condition || claim.rejected) && <Facts>
       {claim.condition && <><dt>{t('조건', 'Condition')}</dt><dd>{claim.condition}</dd></>}
       {claim.rejected && <><dt>{t('기각 사유', 'Why rejected')}</dt><dd>{claim.rejected.note}</dd></>}
-    </dl>}
+    </Facts>}
     <RepoPathContext.Provider value={{ rid }}>
       <section className="pb-sec" data-ui="근거">
         <h3 className="pb-h3">{t('근거', 'Grounds')} <span className="muted">{t(`시도 ${tries.length} · 주장 ${subs.length}`, `${tries.length} attempts · ${subs.length} claims`)}</span><span className="sp" />

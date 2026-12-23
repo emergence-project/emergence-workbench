@@ -2,7 +2,7 @@ import type { CommentEntry, RecordFile } from './api/comments'
 import type { Route } from './router'
 import type { Tab } from './Workspace'
 import type { RecordFilter } from './recordLabels'
-import { localDate, todoDue } from '@rw/core'
+import { endsConverted, localDate, todoDue } from '@rw/core'
 import { monthDay, recordDay } from './format'
 
 /** 오른쪽 기록 패널의 필터: 전체와 기록 종류 */
@@ -26,7 +26,7 @@ export const isUserTurnRecord = (c: Pick<CommentEntry, 'kind' | 'by' | 'state' |
  */
 export const hasNewAnswer = (c: Pick<CommentEntry, 'by' | 'state' | 'answers'>) => {
   const last = c.answers.filter((a) => a.by !== '앱').at(-1)
-  return !c.by && c.state !== '끝냄' && !!last && last.by !== USER_ANSWER_BY
+  return !c.by && c.state !== '끝냄' && !endsConverted(c) && !!last && last.by !== USER_ANSWER_BY
 }
 export const filterRecords = (items: CommentEntry[], filter: PanelFilter) => items.filter((c) => c.kind !== '하이라이트' && (filter === '전체' || recordKind(c) === filter))
 /** Count source records actually classified, excluding changed or removed entries and newly split items. */
@@ -61,7 +61,7 @@ export const inSideKinds = (c: Pick<CommentEntry, 'kind'>, kinds: ReadonlySet<st
 /** 기록 → 필터 종류 */
 export type KindOf = (c: Pick<CommentEntry, 'kind'>) => string | null
 /**
- * 넓은 기록 화면의 종류 (11/30 사용자 결정 「안 A」: 맡긴 일을 기록 종류 지시로 합침): 지시 기록은 종결 조건이 있는 지시(작업 파일)와 함께 「지시」.
+ * 넓은 기록 화면의 종류 (11/30 사용자 결정 「안 A」: 맡긴 일을 기록 종류 지시로 합침): 지시 기록은 끝낼 조건이 있는 지시(작업 파일)와 함께 「지시」.
  * 오른쪽 기록 칸은 지시 종류가 없어 예전처럼 질문에 넣는다(sideKindOf)
  */
 export const wideKindOf: KindOf = (c) => recordKind(c) === '지시' ? '지시' : sideKindOf(c)

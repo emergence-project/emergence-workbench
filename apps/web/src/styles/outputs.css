@@ -1,5 +1,8 @@
 /* 작업물 화면 (12/2 「작업물 · Outputs」, OutputsPage.tsx · OutputInfo.tsx · OutputPreview.tsx): 정사각 여는 카드의 격자 · 보관 칸 · 정보 칸 */
 .outputs-page { flex: 1; min-width: 0; min-height: 0; height: 100%; overflow: auto; padding: 0 var(--sp-5) var(--sp-6); box-sizing: border-box; }
+/* 작업물이 하나도 없을 때: 안내와 단추를 남은 자리 가운데에 (Empty center). 긴 저장소 이름은 …로 줄인다 */
+.outputs-page.blank { display: flex; flex-direction: column; }
+.outputs-repo { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .outputs-head { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-4) 0 var(--sp-1); }
 .outputs-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); }
 .outputs-sum { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text-3); }
@@ -51,7 +54,7 @@
 .out-table td + td, .out-table th + th { border-left: 1px solid var(--line); }
 .out-page { width: 166%; transform: scale(.6); transform-origin: 0 0; box-sizing: border-box; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
 .out-page > .out-sheet { width: auto; transform: none; border: 0; border-radius: 0; }
-.out-page-bar { display: flex; gap: var(--sp-1); padding: 5px 7px; background: var(--bg-sunken); }
+.out-page-bar { display: flex; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2); background: var(--bg-sunken); }
 .out-page-bar i { width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--line-strong); }
 
 /* 오른쪽 정보 칸 */
@@ -69,7 +72,7 @@
 .out-info h4 { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); }
 .out-info h4 .muted { font-weight: var(--fw-normal); }
 .out-vers { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-xs); }
-.out-vers .v { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 3px 6px; border-radius: var(--r-sm); }
+.out-vers .v { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: 3px 6px; border-radius: var(--r-sm); }
 .out-vers .v.on { background: var(--bg-hover); }
 .out-vers .n { flex: none; width: 30px; font-weight: var(--fw-strong); }
 .out-vers .out-who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }

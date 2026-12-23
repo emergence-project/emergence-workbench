@@ -11,7 +11,10 @@
  * - 판정은 명령마다 본다(autoAllowBashIfSandboxed: false: 절대 금지 목록을 거절하려고). 격리가 실제로 걸린 대화의 명령은 거의 묻지 않는다(12/2, boxedBash). 에이전트가 격리를 끄고 돌리는 길은 닫는다
  * 중앙 대화도 넣는다 (12/2 사용자 결정 「절대 안 되는 것은 OS 격리로, 판정은 단순하게」, 설계 7절): 읽기 전용 대화처럼 작업 폴더도 쓰지 못한다.
  * gh 는 격리 안에서 로그인 파일을 읽지 못해 돌지 않으니 서버가 대신 읽어 준다 (MCP gh_read, centralGh.ts)
- * 앱 고치기 대화는 아직 넣지 않는다: 화면 그림 서버 · pnpm · gh가 격리 안에서 막힌다 (11/26 시험)
+ * 앱 고치기 대화(피드백 처리 · 화면 대화 · 그 하위 대화)는 스위치를 켰을 때 넣는다 (12/22 명세 58, appBox.ts). 다른 점:
+ * - 작업 폴더가 떼어 낸 clone일 때만. 전에 만든 worktree 대화는 끝날 때까지 격리 밖의 판정을 쓴다 (앱 저장소의 .git을 함께 써서 벽이 되지 않는다)
+ * - 이 컴퓨터의 포트를 연다(시험 · 화면 그림). 도는 앱은 열쇠가 없는 요청을 받지 않는다 (appKey.ts)
+ * - clone 안에 다른 .git을 만들지 못한다: 서버와 에이전트 라이브러리가 격리 밖에서 부르는 git이, 하위 저장소에 적힌 프로그램(core.fsmonitor 등)을 돌리지 않게
  */
 import fs from 'node:fs'
 import net from 'node:net'
@@ -25,6 +28,8 @@ import type { RunInput } from './agentRun.js'
 import { appHostNames, boxedDenied, centralBoxed } from './agentLoopback.js'
 import { ACP_AGENTS } from './agentKinds.js'
 import { sandboxReady } from './agentIsolation.js'
+import { appBoxOn } from './appBox.js'
+import { isClone } from './appClone.js'
 import { isInside } from './fsutil.js'
 import { t } from './i18n.js'
 import { git } from './git.js'
@@ -34,8 +39,8 @@ export const SANDBOX_NET_TOOL = 'SandboxNetworkAccess'
 /** 앱이 넣는 격리 설정 (SDK 의 SandboxSettings 꼴, 시험에서 칸을 바로 보려고 고정한 것) */
 export type SandboxPlan = SandboxSettings & {
   enabled: true
-  filesystem: { allowWrite: string[]; denyWrite: string[]; denyRead: string[] }
-  network: { deniedDomains: string[] }
+  filesystem: { allowWrite: string[]; denyWrite: string[]; denyRead: string[]; allowRead?: string[] }
+  network: { deniedDomains: string[]; allowLocalBinding?: boolean }
 }
 
 /**
@@ -104,6 +109,11 @@ const SECRET_VARS = [...new Set(['RW_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'ANTHROPI
  */
 const READ_DENIED = [...new Set([...HOME_SECRETS, ...Object.values(ACP_AGENTS).flatMap((a) => a.loginFiles)])]
 
+/** 이 컴퓨터의 Claude Code 계정 폴더 (로그인 · 모든 대화의 기록) */
+const claudeDirOf = (home: string, env: NodeJS.ProcessEnv, account?: string) => real(account || env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'))
+/** 홈에서 에이전트의 명령이 읽지 못하는 곳 모두. 에이전트의 폴더에서 서버가 부르는 git도 같다 (gitBox.ts) */
+export const homeDenied = (home = os.homedir(), env: NodeJS.ProcessEnv = process.env, account?: string): string[] => [...READ_DENIED.map((p) => path.join(home, p)), claudeDirOf(home, env, account)]
+
 /** Claude Code 계정 폴더를 통째로 막은 뒤 다시 여는 곳: 명령마다 읽는 셸 환경 (PATH 등). 이 대화의 세션 폴더 · session-env/<세션>은 따로 연다 */
 const CLAUDE_OPEN = ['shell-snapshots']
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -134,10 +144,17 @@ export function gitDirsOf(cwd: string): { gitDir?: string; commonDir?: string } 
 const real = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
 const ls = (d: string) => { try { return fs.readdirSync(d) } catch { return [] } }
 
+/** git이 프로그램 이름 · 다른 폴더를 읽는 자리: 고치면 격리 밖에서 도는 git이 그것을 돌린다 */
+const GIT_KEPT = ['hooks', 'config', 'config.worktree', 'commondir', 'modules', 'info']
+/** 대소문자를 가리지 않는 무늬 (hooks → [hH][oO][oO][kK][sS]) */
+const foldCase = (s: string) => s.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`)
+
 export interface SandboxInput {
   cwd: string
   readable: string[]
   app: boolean
+  /** 앱 고치기 대화를 격리에 넣는가 (appBox.ts의 스위치) */
+  appBox?: boolean
   central: boolean
   /** 읽기 전용 대화와 중앙 대화는 작업 폴더도 쓰지 못한다 */
   readOnly: boolean
@@ -159,12 +176,12 @@ export interface SandboxInput {
 }
 
 /**
- * 대화 하나의 격리 설정. 앱 고치기 대화이거나 RW_AGENT_SANDBOX=0 이면 넣지 않는다(undefined)
+ * 대화 하나의 격리 설정. RW_AGENT_SANDBOX=0 이거나, 앱 고치기 대화인데 스위치가 꺼졌거나 작업 폴더가 clone이 아니면 넣지 않는다(undefined)
  */
 export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   const o = { ...input, readOnly: input.readOnly || input.central }
   const env = o.env ?? process.env
-  if (o.app || env.RW_AGENT_SANDBOX === '0') return undefined
+  if (env.RW_AGENT_SANDBOX === '0' || (o.app && !(o.appBox && isClone(o.cwd)))) return undefined
   const home = o.home ?? os.homedir()
   const cwd = real(o.cwd), configDir = real(o.configDir)
   const { gitDir, commonDir } = gitDirsOf(cwd)
@@ -172,7 +189,7 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   // worktree: 커밋은 제 git 폴더와 본체의 objects · refs · logs 에 쓴다 (본체의 index · HEAD · 다른 worktree 는 열지 않는다)
   const allowWrite = o.readOnly || !worktree ? [] : [gitDir!, ...['objects', 'refs', 'logs'].map((d) => path.join(commonDir!, d))]
   const git = commonDir ? [
-    ...['hooks', 'config', 'config.worktree', 'commondir', 'modules', 'info'].map((d) => path.join(commonDir, d)),
+    ...GIT_KEPT.map((d) => path.join(commonDir, d)),
     // 다른 worktree 의 자리 파일 (그 worktree 에서 돌 git 을 다른 설정으로 돌릴 수 있다)
     ...ls(path.join(commonDir, 'worktrees')).map((w) => path.join(commonDir, 'worktrees', w)).filter((w) => w !== gitDir),
     // worktree: 라이브러리(CLI)가 본체의 git 폴더를 통째로 열어 두므로(11/27 시험), 본체 작업 폴더의 HEAD · index 도 막는다
@@ -180,17 +197,22 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
     // 읽기 전용 · 중앙: 그렇게 열린 제 git 폴더와 본체도 통째로 막는다 (12/2 시험: 작업 폴더는 막혔는데 두 곳에는 써졌다)
     ...(worktree && o.readOnly ? [gitDir!, commonDir] : []),
   ] : []
+  // 맥의 파일 시스템은 대소문자를 가리지 않는데 격리 규칙은 가린다 (12/22 시험): .git/COMMONDIR 로 쓰면 git은 commondir 로 읽는다. 대소문자를 모두 막는 꼴도 넣는다
+  const anyCase = commonDir && process.platform === 'darwin' ? GIT_KEPT.map((d) => path.join(commonDir, foldCase(d))) : []
+  // 앱 고치기: 작업 폴더 아래 어디에도 .git(폴더 · 파일 · 링크)을 새로 만들지 못한다. 제 .git 자체는 위의 칸들이 막히면서 다른 것으로 바꿔 놓지 못한다 (시험)
+  const nested = o.app ? [`${cwd}/*/**/${foldCase('.git')}`] : []
   // husky 는 .husky/_ 의 훅이 .husky/<이름> 을 돌린다: 그 위 폴더까지
   const hooks = o.hooksDir ? [real(o.hooksDir), ...(path.basename(o.hooksDir) === '_' ? [real(path.dirname(o.hooksDir))] : [])] : []
-  const denyWrite = [...new Set([...(o.readOnly ? [cwd] : []), ...git, ...hooks, ...o.readable.map(real).filter((d) => !isUnder(d, cwd))])]
+  const denyWrite = [...new Set([...(o.readOnly ? [cwd] : []), ...git, ...anyCase, ...nested, ...hooks, ...o.readable.map(real).filter((d) => !isUnder(d, cwd))])]
   // 작업 폴더가 앱 설정 폴더 안이면(그런 대화는 없어야 하지만) 그 폴더를 품은 칸만 빼고 나머지 칸을 막는다
-  const config = isUnder(cwd, configDir) ? ls(configDir).map((n) => path.join(configDir, n)).filter((d) => !isUnder(cwd, d)) : [configDir]
+  // 앱 고치기의 clone은 늘 설정 폴더 안이다: 나중에 생기는 파일까지 막게 설정 폴더를 통째로 막고, 작업 폴더만 다시 연다 (allowRead)
+  const config = o.app ? [configDir] : isUnder(cwd, configDir) ? ls(configDir).map((n) => path.join(configDir, n)).filter((d) => !isUnder(cwd, d)) : [configDir]
   // Claude Code 계정 폴더 (12/2): 통째로 막고(로그인 파일 · 모든 대화의 기록 · history.jsonl · file-history …), 셸 환경과 이 대화의 세션 폴더
   // (tool-results · 하위 에이전트)만 다시 연다. Claude Code는 로그인과 대화 기록을 한 폴더에 두고 나누는 설정이 없다. 더한 계정 · 기본 계정 모두 같게
-  const claudeDir = real(o.accountDir || env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'))
-  const denyRead = [...new Set([...config, ...READ_DENIED.map((p) => path.join(home, p)), claudeDir])]
+  const claudeDir = claudeDirOf(home, env, o.accountDir)
+  const denyRead = [...new Set([...config, ...homeDenied(home, env, o.accountDir)])]
   const own = o.session && SESSION_ID.test(o.session) ? [...sessionDirs(claudeDir, o.cwd, o.session), path.join(claudeDir, 'session-env', o.session)] : []
-  const allowRead = [...CLAUDE_OPEN.map((d) => path.join(claudeDir, d)), ...own]
+  const allowRead = [...(o.app ? [cwd] : []), ...CLAUDE_OPEN.map((d) => path.join(claudeDir, d)), ...own]
   return {
     enabled: true,
     // 격리를 띄울 수 있다고 보면 못 띄울 때 명령을 격리 없이 돌리지 않고 실패하게 한다(12/2 검토): 앱이 그 대화의 명령을 묻지 않으므로(boxedBash).
@@ -202,7 +224,8 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
     credentials: { envVars: SECRET_VARS.map((name) => ({ name, mode: 'deny' as const })), files: [{ path: path.join(claudeDir, '.credentials.json'), mode: 'deny' as const }] },
     // 이 컴퓨터로 가는 연결은 묻지 않고 막는다: 루프백, 이 컴퓨터의 네트워크 주소(그 주소로 풀리는 이름도 막힌다), 「폰에서 보기」 이름.
     // 대화를 띄울 때의 주소 · 이름으로 정해진다. 그 뒤에 바뀐 주소 · 켠 이름은 물음에서 판정이 거절한다 (ownComputer)
-    network: { deniedDomains: [...new Set([
+    // 앱 고치기: 포트를 열고 붙는 시험 · 화면 그림이 돌게 이 컴퓨터의 포트를 연다 (앱은 열쇠로 막는다)
+    network: { ...(o.app && { allowLocalBinding: true }), deniedDomains: [...new Set([
       ...LOOPBACK_DENIED,
       ...(o.addresses ?? ownAddresses()).filter((a) => net.isIP(a)).map((a) => (net.isIPv6(a) ? `[${a.toLowerCase()}]` : a)),
       ...(o.appHosts ?? appHostNames()).map((n) => n.toLowerCase().replace(/\.$/, '')).filter((n) => DOMAIN.test(n)),
@@ -215,9 +238,21 @@ const isUnder = (a: string, b: string) => isInside(path.resolve(b), path.resolve
 
 /** 실행기가 부르는 것: git 에게 실제 훅 폴더를 묻고(include · 홈 설정의 hooksPath 까지 git 이 푼다), 대화의 계정 폴더 · 읽기 전용을 넘긴다 */
 export async function sandboxForRun(input: Pick<RunInput, 'cwd' | 'extraDirs' | 'appChat' | 'central' | 'write' | 'env'>, configDir: string, session?: string): Promise<SandboxPlan | undefined> {
-  if (input.appChat) return undefined
+  if (input.appChat && !appBoxOn()) return undefined
   const hooksDir = await git(input.cwd, ['rev-parse', '--path-format=absolute', '--git-path', 'hooks']).catch(() => '')
-  return sandboxFor({ cwd: input.cwd, readable: input.extraDirs, app: false, central: !!input.central, readOnly: input.write === 'read', configDir, ...(hooksDir && { hooksDir }), ...(input.env?.CLAUDE_CONFIG_DIR && { accountDir: input.env.CLAUDE_CONFIG_DIR }), ...(session && { session }) })
+  return sandboxFor({ cwd: input.cwd, readable: input.extraDirs, app: !!input.appChat, appBox: appBoxOn(), central: !!input.central, readOnly: input.write === 'read', configDir, ...(hooksDir && { hooksDir }), ...(input.env?.CLAUDE_CONFIG_DIR && { accountDir: input.env.CLAUDE_CONFIG_DIR }), ...(session && { session }) })
+}
+
+/**
+ * Claude Code 자신이 읽지 못할 곳 (disallowedTools의 Read 규칙). Claude Code는 지시 · 스킬 글의 `@경로`를 도구도 물음도 없이 격리 밖에서 읽어 넣는다
+ * (12/22 시험): 에이전트가 쓴 글이 스킬이나 다른 차례의 지시로 들어가면 앱의 읽기 판정(canUseTool)을 거치지 않는다. 링크로 가리켜도 이 규칙이 막는다.
+ * 앱 열쇠는 모든 대화에서, 격리에 든 앱 고치기 대화는 격리가 막는 곳 모두를. 거절 안에 다시 연 곳(작업 폴더 · 이 대화의 세션 폴더)이 있으면 그 곁의 것을 하나씩 적는다
+ */
+export function readRules(configDir: string, plan?: SandboxPlan): string[] {
+  const open = (plan?.filesystem.allowRead ?? []).map(real)
+  const closed = (d: string): string[] => open.some((o) => isUnder(d, o)) ? [] : open.some((o) => isUnder(o, d)) ? ls(d).flatMap((n) => closed(path.join(d, n))) : [d]
+  const all = [path.join(real(configDir), 'app-key'), ...(plan?.filesystem.denyRead ?? []).map(real).flatMap(closed)]
+  return [...new Set(all)].flatMap((p) => [`Read(/${p})`, `Read(/${p}/**)`])
 }
 
 const NEVER: Record<NeverBypass, [string, string]> = {
@@ -245,8 +280,9 @@ export function neverVerdict(why: NeverBypass, who = 'the central conversation')
  * 실행기가 격리를 넣었고(sandboxed) 못 띄우면 명령이 실패하게 넘겼다고(failIfUnavailable, sandboxUp) 알렸을 때만. 아니면 undefined: 보통 판정
  */
 export function boxedBash(ctx: PolicyCtx, cmd: string): Verdict | undefined {
-  if (ctx.scope.kind === 'app' || !ctx.sandboxed?.() || !ctx.sandboxUp?.()) return undefined
-  const fails = ctx.rid === CENTRAL_RID ? centralBoxed(ctx, 'Bash', { command: cmd }) : curlsLoopback(cmd) ? boxedDenied() : undefined
+  if (!ctx.sandboxed?.() || !ctx.sandboxUp?.()) return undefined
+  // 앱 고치기는 이 컴퓨터의 포트에 붙을 수 있다: 시험 서버를 curl로 본다
+  const fails = ctx.rid === CENTRAL_RID ? centralBoxed(ctx, 'Bash', { command: cmd }) : ctx.scope.kind !== 'app' && curlsLoopback(cmd) ? boxedDenied() : undefined
   if (fails) return fails
   const never = neverBypassBoxed(cmd)
   if (never) return neverVerdict(never, 'this conversation')

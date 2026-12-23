@@ -74,6 +74,10 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
   - 까닭: 공개판은 처음 쓰는 사람이 많다. 11/30의 「자동」은 이 앱을 만드는 사람의 설정이었고, 이미 쓰던 맥(밤사이 작업 포함)이 업데이트로 묻기로 바뀌면 일이 멈춘다. 새 설치만 바꾸는 것은 실험 기능 · 업데이트 알림 · 화면 언어(12/2–12/12)와 같은 판별이다.
   - 다시 볼 때: 처음 실행 안내에서 권한을 고르게 할 때, 또는 처음 쓰는 사람의 피드백이 묻기 카드가 너무 많다고 할 때.
   - 출처: 사용자 결정(12/13 「묻더라도 기본설정을 자동으로 바꾸는 것을 쉽게 해줘」), #1268
+- **프로젝트 대화는 노트 쓰기 도구 없이 시작하고, 사용자가 대화마다 「노트 쓰기 허용」을 켠다.** (2026-12-23)
+  - 까닭: 노트에는 사람이 확인한 결과만 넣는다. 길은 주장 승인 뒤의 「노트에 반영」이다. 막는 법은 권한 판정에서 거절하기 대신 도구 목록에서 빼기로 했다. 에이전트가 막힐 시도를 하지 않고, 판정 코드를 고치지 않는다. 자리는 권한 메뉴 안 스위치로 정했다. 버린 안은 대화 제목의 ⋯ 메뉴다(시안 B, 켜진 것이 입력란에서 보이지 않음).
+  - 다시 볼 때: 대화가 이 도구 없이 노트 파일을 직접 고친 일이 한 번이라도 나올 때, 또는 켜 달라는 말이 잦아 일이 끊길 때.
+  - 출처: 12/23 사용자 「권한 메뉴 안 스위치로 승인, 진행」 (명세 112)
 
 <!-- en -->
 - From the top, this page has Permission levels, Always asks, Agents, [Automatic work and Notifications](#/about/settings/automatic-work), and Values the app sets ([Conversations started from the app](#/about/agents/agent-conversations)).
@@ -135,3 +139,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
   - Why: many people using the public build are new. The 11/30 Auto was the setting of the people building this app, and a Mac already in use (overnight work included) would stall if an update switched it to Ask. Changing only new installs is the same test as for experimental features, update notices and the screen language (12/2–12/12).
   - Revisit when: first-run setup lets people pick a permission, or feedback from new users says Ask shows too many cards.
   - Source: the user's decision (12/13, make it easy to switch the default to Auto even if it asks), #1268
+- **Project conversations start without the note-writing tools, and the user turns on "Allow note writing" per conversation.** (2026-12-23)
+  - Why: only results a person has checked go into notes, through "Put in a note" after approving a claim. The tools are left out of the tool list instead of being refused by the permission check: the agent makes no attempt that will be blocked, and the check itself is unchanged. The switch sits in the permission menu. The dropped option was the ⋯ menu of the conversation title, where the input box would not show that it is on.
+  - Revisit when: a conversation changes a note file directly without these tools even once, or work often stops to ask for the switch.
+  - Source: the user, 12/23, approving the switch in the permission menu (spec 112)

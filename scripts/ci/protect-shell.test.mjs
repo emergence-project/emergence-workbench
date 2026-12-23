@@ -7,7 +7,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import os from 'node:os'
-import { decide, judgeCommand, leavesSandbox, makeMatcher, parse, protectedFromAsk, sandboxOn } from '../../.claude/hooks/protect-shell.mjs'
+import { decide, judgeCommand, leavesSandbox, makeMatcher, parse, protectedFromAsk, sandboxOn, worktreeOf } from '../../.claude/hooks/protect-shell.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const HOOK = '.claude/hooks/protect-shell.mjs'
@@ -268,6 +268,116 @@ test('샌드박스 안에서 도는 명령은 묻지 않고, 밖에서 도는 �
   assert.ok(D('pnpm install > AGENTS.md', {}, { cwd: root }))
   // 꺼진 세션: 그대로다
   assert.ok(D('sed -i s/a/b/ AGENTS.md', {}, { sandbox: false, cwd: root }))
+})
+
+test('워크트리 세션은 그 워크트리를 맨 위로 보고 판정한다 (할 일 117의 고칠 명세)', () => {
+  const wt = path.join(root, '.claude/worktrees/some-session')
+  const out = { dangerouslyDisableSandbox: true }
+  const D = (command, extra = {}, o = {}) => decide({ tool_name: 'Bash', tool_input: { command, ...extra }, cwd: o.cwd ?? wt }, { root, home: HOME, sandbox: o.sandbox ?? true })
+  // 샌드박스가 켜진 세션과 꺼진 세션에서 같은 판정이다 (밖으로 나가는 명령)
+  const both = (command, extra = out, o = {}) => {
+    const a = D(command, extra, o)
+    assert.deepEqual(a, D(command, {}, { ...o, sandbox: false }), command)
+    return a
+  }
+  assert.equal(worktreeOf(root, wt), '.claude/worktrees/some-session')
+  assert.equal(worktreeOf(root, path.join(wt, 'apps/web')), '.claude/worktrees/some-session')
+  assert.equal(worktreeOf(root, root), null)
+  assert.equal(worktreeOf(root, path.join(root, '.claude/worktrees')), null)
+  assert.equal(worktreeOf(root, path.join(root, '.claude/hooks')), null)
+  assert.equal(worktreeOf(root, path.join(root, 'apps/.claude/worktrees/x')), null)
+  // C1. 보호 경로를 건드리지 않는 명령은 묻지 않는다 (셸이 .claude/ 아래에 섰다는 것만으로 묻지 않는다)
+  const line = [
+    `cd ${wt}`,
+    'H=$(gh pr view 1367 --json headRefName -q .headRefName); git fetch -q origin "$H"; O=$(git rev-parse FETCH_HEAD); echo "$H ${O:0:8}"',
+    'T=$(git merge-tree --write-tree --messages claude/x $O); echo "$T" | grep -E "CONFLICT|Auto-merging"',
+    'TREE=$(echo "$T" | head -1)',
+    `for f in $(echo "$T" | grep "CONFLICT (content)" | sed 's/.* in //'); do echo "=== $f"; git show $TREE:$f | awk '/^<<<<<<< /{p=1} p{print substr($0,1,420)} /^>>>>>>> /{p=0}'; done`,
+  ].join('\n')
+  for (const c of [line, 'H=$(gh pr view 1 --json headRefName -q .headRefName)', 'git merge-tree --write-tree a b', 'pnpm install', 'pnpm shots',
+    'gh pr create --body-file $TMPDIR/x.md', 'echo hi > notes.txt', 'sed -i s/a/b/ apps/web/src/main.tsx', `echo hi > ${wt}/notes.txt`,
+    'cd apps/web && pnpm install', 'git checkout -- apps/web/src/main.tsx', 'rm -rf apps/web/dist'])
+    assert.equal(both(c), null, c)
+  for (const c of ['pnpm install', 'pnpm shots', 'H=$(gh pr view 1 --json state -q .state); echo "$H"']) assert.equal(D(c), null, `제외한 명령: ${c}`)
+  assert.equal(both('pnpm install', out, { cwd: path.join(wt, 'apps/web') }), null)
+  // C2. 워크트리의 보호 경로는 묻는다
+  for (const c of ['sed -i s/a/b/ AGENTS.md', 'rm -rf .agents/rules', 'echo x > .claude/settings.local.json', 'cd .agents/rules && sed -i s/a/b/ working.md',
+    'gh api x > .github/workflows/ci.yml', `sed -i s/a/b/ ${wt}/AGENTS.md`, `echo x > ${wt}/.claude/hooks/protect-shell.mjs`, 'rm -rf .claude',
+    'cp /tmp/x.md .agents/rules/working.md', 'git checkout -- .agents/rules', 'git checkout -- .'])
+    assert.ok(both(c), c)
+  assert.ok(D('gh api x > .github/workflows/ci.yml'), '제외한 명령도 보호 경로에 쓰면 묻는다')
+  assert.ok(D('pnpm install > AGENTS.md'))
+  // 워크트리의 보호 폴더 안에 선 셸: 상대 경로 쓰기도 묻는다
+  assert.ok(both('sed -i s/a/b/ working.md', out, { cwd: path.join(wt, '.agents/rules') }))
+  assert.ok(both('echo x > settings.local.json', out, { cwd: path.join(wt, '.claude') }))
+  assert.equal(both('cat working.md', out, { cwd: path.join(wt, '.agents/rules') }), null)
+  // C2. 본 저장소의 보호 경로는 묻는다 (절대 경로 · 위로 올라간 경로 · cd로 나간 뒤)
+  for (const c of [`sed -i s/a/b/ ${root}/AGENTS.md`, 'cd ../../.. && rm -rf .agents', 'sed -i s/a/b/ ../../../AGENTS.md', `rm -rf ${root}/.claude/hooks`,
+    `echo x > ${root}/.claude/settings.json`, `cd ${root} && sed -i s/a/b/ AGENTS.md`, 'echo x > ../../settings.json', 'rm -rf ../..', 'rm -rf ../../..'])
+    assert.ok(both(c), c)
+  // C2. 다른 워크트리와 워크트리 폴더 자체는 본 저장소의 .claude 아래다
+  for (const c of ['rm -rf ../other-session', 'echo x > ../other-session/notes.txt', `sed -i s/a/b/ ${root}/.claude/worktrees/other-session/apps/a.ts`, 'rm -rf ../some-session-2', 'rm -rf ..'])
+    assert.ok(both(c), c)
+  // C2. 워크트리를 통째로 고치는 명령은 본 저장소 맨 위에서와 같이 묻는다
+  for (const c of ['git apply x.patch', 'prettier --write .', 'sed -i s/a/b/ $(git ls-files)', 'git ls-files | xargs sed -i s/a/b/', 'rm -rf .', 'git checkout -- .'])
+    assert.deepEqual(!!both(c), !!D(c, out, { cwd: root }), c)
+  // 갈 곳을 모르는 cd 뒤에는 맨 위로 본다
+  assert.ok(both('cd "$X" && sed -i s/a/b/ AGENTS.md'))
+  // 읽기는 그대로 묻지 않는다
+  for (const c of ['cat AGENTS.md', `cat ${root}/AGENTS.md`, 'ls ../..', 'git status']) assert.equal(both(c), null, c)
+  // 독립 검토(12/21)가 찾은 것 1. 따옴표 안에 빈칸이 든 낱말로 워크트리 밖에 쓴다
+  for (const c of [`mkdir -p '../../skills/x y' && echo hi > '../../skills/x y/SKILL.md'`, `echo hi > '../../commands/x y.md'`, `cp /tmp/x '../../hooks/a b'`, `touch '../other-session/a b'`])
+    assert.ok(both(c), c)
+  assert.ok(both(`echo hi > '../../../skills/x y/SKILL.md'`, out, { cwd: path.join(wt, 'docs') }))
+  for (const c of [`echo hi > 'docs/a b.md'`, `cat '../other-session/a b'`]) assert.equal(both(c), null, c)
+  // 찾은 것 2. 다른 폴더에서 돌게 하는 깃발이 워크트리 밖을 가리킨다
+  const docs = { cwd: path.join(wt, 'docs') }
+  for (const c of [`git -C ${root} checkout -- AGENTS.md`, 'git -C ../../../.. checkout -- .', `git -C ${root} reset --hard`, `git --work-tree=${root} checkout -- .`,
+    `pnpm -C ${root} exec prettier --write .`, `make -C ${root}`, `make -C${root}`, `npm --prefix ${root} run fmt`, 'pnpm install --dir ../../../..', 'git -C "$X" reset --hard',
+    `git -C ${root}/.claude/worktrees/other-session checkout -- apps`])
+    assert.ok(both(c, out, docs), c)
+  for (const c of [`git -C ${root} log -1`, `git -C ${root} status`, 'pnpm -C ../apps/web install', 'git -C .. checkout -- docs/x.md', `git -C ${wt} checkout -- docs/x.md`])
+    assert.equal(both(c, out, docs), null, c)
+  // 찾은 것 3. 홈 폴더의 대소문자가 다르거나 /System/Volumes/Data 로 시작하는 절대 경로 (홈 아래에 있는 저장소)
+  {
+    const home = path.dirname(root)
+    const W = (command, cwd = wt) => decide({ tool_name: 'Bash', tool_input: { command }, cwd }, { root, home, sandbox: false })
+    const up = root.toUpperCase()
+    for (const c of [`rm -rf ${up}/AGENTS.md`, `rm -rf ${up}/.claude/hooks`, `rm -rf /System/Volumes/Data${root}/AGENTS.md`, `rm -rf ${up}/.claude/worktrees/some-session/AGENTS.md`,
+      `rm -rf ${up}/.claude/worktrees/other-session`, `sed -i s/a/b/ ${root}/AGENTS.md`])
+      assert.ok(W(c), c)
+    for (const c of [`echo x > ${up}/.claude/worktrees/some-session/notes.txt`, `echo x > /System/Volumes/Data${wt}/notes.txt`, 'pnpm install']) assert.equal(W(c), null, c)
+  }
+  // 워크트리의 하위 폴더에서 밖으로 나간다
+  for (const c of ['sed -i s/a/b/ ../../../../../AGENTS.md', 'rm -rf ../../../../other-session', 'cd ../../../../.. && rm -rf .agents', 'echo x > ../../../../settings.json'])
+    assert.ok(both(c, out, { cwd: path.join(wt, 'apps/web') }), c)
+  assert.equal(both('echo x > ../../notes.txt', out, { cwd: path.join(wt, 'apps/web') }), null)
+  // 워크트리 안의 .claude/worktrees/<이름>: 워크트리의 보호 폴더 .claude 아래다
+  assert.ok(both('echo x > notes.txt', out, { cwd: path.join(wt, '.claude/worktrees/inner') }))
+})
+
+test('워크트리 세션: 폴더가 실제로 있을 때 파일 목록을 폴더로 좁힌 고치기는 묻지 않는다', () => {
+  const R = fs.mkdtempSync(path.join(os.tmpdir(), 'protect-shell-wt-'))
+  try {
+    const wt = path.join(R, '.claude/worktrees/some-session')
+    fs.mkdirSync(path.join(wt, 'apps/web/src/lib'), { recursive: true })
+    fs.mkdirSync(path.join(wt, '.agents/rules'), { recursive: true })
+    fs.mkdirSync(path.join(R, 'apps/web/src/lib'), { recursive: true })
+    fs.copyFileSync(path.join(root, '.claude/settings.json'), path.join(R, '.claude/settings.json'))
+    const D = (command, cwd = wt) => decide({ tool_name: 'Bash', tool_input: { command }, cwd }, { root: R, home: HOME, sandbox: false })
+    for (const c of ['sed -i s/a/b/ $(git ls-files apps/web/src/lib)', 'git ls-files apps/web/src/lib | xargs sed -i s/a/b/', 'find apps/web/src/lib -name "*.ts" -exec sed -i s/a/b/ {} +'])
+      assert.deepEqual(D(c), D(c, R), c)
+    assert.equal(D('sed -i s/a/b/ $(git ls-files apps/web/src/lib)'), null)
+    // 본 저장소 맨 위에서도 같은 명령은 묻지 않는다 (같은 판정)
+    assert.equal(D('sed -i s/a/b/ $(git ls-files apps/web/src/lib)', R), null)
+    assert.equal(D('git ls-files apps/web/src/lib | xargs sed -i s/a/b/'), null)
+    // 보호 폴더의 위 폴더로 좁힌 것은 좁힌 것이 아니다
+    assert.ok(D('sed -i s/a/b/ $(git ls-files apps/web/src)'))
+    for (const c of ['sed -i s/a/b/ $(git ls-files)', 'sed -i s/a/b/ $(git ls-files .agents/rules)', 'git ls-files | xargs sed -i s/a/b/', `sed -i s/a/b/ $(git -C ${R} ls-files apps/web/src/lib)`])
+      assert.ok(D(c), c)
+  } finally {
+    fs.rmSync(R, { recursive: true, force: true })
+  }
 })
 
 test('leavesSandbox: 제외 목록의 낱말 차례를 글에서 찾는다', () => {

@@ -275,6 +275,94 @@ describe('C5 · 열 때의 비교', () => {
     await ok(judge(id))
     expect((await mark1(id)).result).toBe('match')
   })
+  it('정정은 시각이 아니라 판정 때 알던 정정인지로 가린다: 같은 분 · 시계가 다른 기기', async () => {
+    const id = await withRun({}); const runs = at(`workbench/tasks/${id}.runs.jsonl`)
+    await run(id, { supersedes: 'R1' })
+    // 정정을 보고 같은 분에 승인했다: 바뀐 것이 없다
+    await ok(judge(id)); expect((await mark1(id)).result).toBe('match')
+    // 시계가 늦은 기기(시간대가 다른 기기)에서 온 정정: 시각은 판정보다 앞서지만 사용자는 본 적이 없다
+    const { seen } = await mark1(id)
+    await run(id, { supersedes: 'R1' })
+    fs.writeFileSync(runs, fs.readFileSync(runs, 'utf8').split('\n').map((l) => (l.includes('"id":"R3"') ? l.replace(/"at":"[^"]*"/, '"at":"2020-01-01 00:00"') : l)).join('\n'))
+    expect(notes(await mark1(id))).toEqual([['changed', 'superseded', '실행 R1이 정정됨']])
+    expect((await send('POST', `/tasks/${id}/claims/C-01/verdict`, { verdict: 'approve', seen })).statusCode).toBe(409)
+    await ok(judge(id)); expect((await mark1(id)).result).toBe('match')
+  })
+  // 명세 110 C7 (규칙은 명세 102 절 10)
+  const check = (id: string, result: string, more: Record<string, unknown> = {}, runId = 'R1') => run(id, { result: '0.31', checks: { taskId: id, runId, result, ...(result === 'no-criterion' ? { diff: '0.08' } : result === 'unable' ? {} : { criterion: 'rtol 0.01', diff: '0.3' }) }, ...more })
+  it('검산이 불일치면 승인한 주장은 재확인이고, 나중의 일치는 지우지 않는다. 다시 판정하면 사라진다', async () => {
+    const id = await approved({})
+    for (const quiet of ['match', 'no-criterion', 'unable']) { await check(id, quiet); expect((await mark1(id)).result, quiet).toBe('match') }
+    const before = (await mark1(id)).seen
+    await check(id, 'mismatch')
+    expect(notes(await mark1(id))).toEqual([['changed', 'mismatch', '검산 불일치 · R5를 R1에 대조']])
+    expect(await top(id)).toEqual([true, []])
+    await check(id, 'match'); expect((await mark1(id)).result).toBe('changed')
+    // 불일치를 보지 못한 화면의 판정은 받지 않는다
+    expect((await send('POST', `/tasks/${id}/claims/C-01/verdict`, { verdict: 'approve', seen: before })).statusCode).toBe(409)
+    await ok(judge(id)); expect((await mark1(id)).result).toBe('match')
+    await check(id, 'mismatch'); expect((await mark1(id)).result).toBe('changed')
+  })
+  it('잘못된 검산을 supersedes로 정정하면 불일치가 사라진다', async () => {
+    const id = await approved({})
+    await check(id, 'mismatch'); expect((await mark1(id)).result).toBe('changed')
+    await check(id, 'match', { supersedes: 'R2' }); expect((await mark1(id)).result).toBe('match')
+  })
+  it('불일치는 그 실행을 근거로 든 승인한 주장 모두에 걸리고, 판정 대기 · 멈춤 · 폐기는 상태가 그대로다', async () => {
+    const id = await withRun({}); const e = { evidence: [{ kind: 'run', ref: 'R1' }] }
+    await ok(send('POST', '/task-reports', { taskId: id, claims: { add: ['나', '다', '라', '마'].map((statement) => ({ statement, ...e })) } }, AGENT))
+    const say = async (cid: string, verdict: string) => ok(send('POST', `/tasks/${id}/claims/${cid}/verdict`, { verdict, seen: (await marks(id)).claims.find((c) => c.id === cid)!.seen }))
+    await say('C-01', 'approve'); await say('C-02', 'approve'); await say('C-03', 'pause'); await say('C-04', 'discard')
+    await check(id, 'mismatch')
+    const m = await marks(id)
+    expect(m.claims.map((c) => c.result)).toEqual(['changed', 'changed', undefined, undefined, undefined])
+    expect(m.status.reasons.flatMap((r) => (r.claims ? [[r.kind, r.claims]] : []))).toEqual([['recheck', ['C-01', 'C-02']], ['judge', ['C-05']]])
+  })
+  it('닫은 작업의 불일치는 주의 태그만 단다', async () => {
+    const id = await approved({})
+    await ok(send('POST', `/tasks/${id}/close`, { kind: 'done' }))
+    await check(id, 'mismatch')
+    expect(await top(id)).toEqual([false, ['closed-changed']])
+  })
+  it('알던 정정을 적지 않은 옛 지문은 예전처럼 시각으로 가린다', async () => {
+    const id = await withRun({}); await run(id, { supersedes: 'R1' }); await ok(judge(id))
+    const fm = front(id); const mark = fm.claims![0]!.mark as Record<string, unknown>; delete mark.more
+    const write = (when: string) => { mark.at = when; fs.writeFileSync(file(id), `---\n${YAML.stringify(fm)}---\n${text(id).split('---\n').slice(2).join('---\n')}`) }
+    write('2099-01-01 00:00'); expect((await mark1(id)).result).toBe('match')
+    write('2020-01-01 00:00'); expect(notes(await mark1(id))).toEqual([['changed', 'superseded', '실행 R1이 정정됨']])
+  })
+  it('계산 근거의 글과 문헌의 확인 수준이 승인 뒤 바뀌거나 더해지거나 없어지면 재확인이다', async () => {
+    const cases = [
+      [{ kind: 'run', ref: 'R1', note: '2σ 안에서 일치' }, { kind: 'run', ref: 'R1', note: '일치하지 않음' }, '근거 R1의 글이 바뀜'],
+      [{ kind: 'run', ref: 'R1', note: '2σ 안에서 일치' }, { kind: 'run', ref: 'R1' }, '근거 R1의 글이 없어짐'],
+      [{ kind: 'run', ref: 'R1' }, { kind: 'run', ref: 'R1', note: '새 글' }, '근거 R1의 글이 더해짐'],
+      [{ kind: 'user', ref: 'c-1', note: '가' }, { kind: 'user', ref: 'c-1', note: '나' }, '근거 c-1의 글이 바뀜'],
+      [{ kind: 'lit', ref: 'known2020', level: 'full' }, { kind: 'lit', ref: 'known2020', level: 'abstract' }, '문헌 known2020의 확인 수준이 바뀜'],
+    ] as const
+    put('workbench/comments/project.md', '# 기록: 프로젝트\n\n## c-1 · 메모 · 전체\n\n말\n')
+    for (const [before, after, why] of cases) {
+      const id = await make(); await run(id); await update(id, { evidence: [before] }); await ok(judge(id))
+      const { seen } = await mark1(id)
+      expect((await mark1(id)).result, why).toBe('match')
+      await update(id, { evidence: [after] })
+      expect(notes(await mark1(id))).toEqual([['changed', expect.any(String), why]])
+      expect(await top(id)).toEqual([true, []])
+      // 읽은 뒤 바뀐 것이라 앞서 본 지문으로는 판정하지 못한다
+      expect((await send('POST', `/tasks/${id}/claims/C-01/verdict`, { verdict: 'approve', seen })).statusCode).toBe(409)
+      await ok(judge(id)); expect((await mark1(id)).result).toBe('match')
+    }
+  })
+  it('이 칸이 생기기 전의 지문은 바뀜이 아니라 비교 못 함이고, 견줄 글이 없으면 그대로 일치다', async () => {
+    const old = (id: string) => { const fm = front(id); for (const c of fm.claims!) delete (c.mark as Record<string, unknown>).more; fs.writeFileSync(file(id), `---\n${YAML.stringify(fm)}---\n${text(id).split('---\n').slice(2).join('---\n')}`) }
+    const id = await make([{ kind: 'lit', ref: 'known2020', level: 'full' }]); await run(id)
+    await update(id, { evidence: [{ kind: 'lit', ref: 'known2020', level: 'full' }, { kind: 'run', ref: 'R1', note: '글' }] })
+    await ok(judge(id)); expect((front(id).claims![0]!.mark as { more: unknown[] }).more).toHaveLength(2)
+    old(id)
+    expect(notes(await mark1(id)).map((n) => n.slice(0, 2))).toEqual([['unable', 'no-mark'], ['unable', 'no-mark']])
+    expect(await top(id)).toEqual([false, ['mark-unable']])
+    const plain = await approved({}); old(plain)
+    expect((await mark1(plain)).result).toBe('match')
+  })
   it('멈춤 · 폐기 · 의견을 보낸 주장은 근거가 바뀌어도 견주지 않고, 닫은 작업은 주의 태그로만 보인다', async () => {
     const id = await approved({ out: ['results/tracked.csv'] })
     for (const v of ['pause', 'discard', 'send-back']) {
@@ -285,6 +373,42 @@ describe('C5 · 열 때의 비교', () => {
     await ok(judge(id)); put('results/tracked.csv', 'again\n')
     await send('POST', `/tasks/${id}/close`, { kind: 'done' })
     expect((await marks(id)).status).toMatchObject({ top: 'closed', mine: false, cautions: [{ kind: 'closed-changed', claims: ['C-01'] }] })
+  })
+})
+
+describe('실행 뒤에 바뀐 파일', () => {
+  it('실행이 적은 해시와 지금 파일이 다르면 그 실행의 주의로 알리고, 승인은 막지 않는다', async () => {
+    put('data-space/in.txt', '입력')
+    const id = await withRun({ out: ['results/tracked.csv'], in: ['data-space/in.txt'] })
+    expect(await mark1(id)).not.toHaveProperty('drift')
+    put('results/tracked.csv', 'L,eta\n32,0.99\n')
+    expect((await mark1(id)).drift).toEqual([{ run: 'R1', text: '실행 뒤 tracked.csv가 바뀜' }])
+    put('data-space/in.txt', '다른 입력')
+    await ok(judge(id))
+    const m = await marks(id)
+    expect(m.claims[0]).toMatchObject({ result: 'match', drift: [{ run: 'R1', text: '실행 뒤 tracked.csv가 바뀜' }, { run: 'R1', text: '실행 뒤 in.txt가 바뀜' }] })
+    expect(m.status.reasons.some((r) => r.kind === 'recheck')).toBe(false)
+    // 다시 돌려 기록한 실행은 지금 파일과 같다. 같은 파일을 든 앞 실행에만 주의가 남는다
+    await run(id, { out: ['results/tracked.csv'] })
+    await update(id, { evidence: [{ kind: 'run', ref: 'R1' }, { kind: 'run', ref: 'R2' }] })
+    expect((await mark1(id)).drift!.map((d) => d.run)).toEqual(['R1', 'R1'])
+  })
+  it('해시를 모르거나 견줄 수 없으면 바뀌었다고 하지 않는다: 폴더 · 짧은 해시 · 없는 파일', async () => {
+    put('data-space/many/a.txt', 'x'); put('data-space/gone.txt', 'x')
+    const id = await withRun({ in: ['data-space/many', 'results/tracked.csv#abcdef0'], out: ['data-space/gone.txt'] })
+    put('data-space/many/a.txt', 'y'); fs.rmSync(at('data-space/gone.txt'))
+    expect(await mark1(id)).not.toHaveProperty('drift')
+  })
+  it('작업물은 앱이 적은 짧은 해시로도 견준다', async () => {
+    const id = await withRun({ out: ['data-space/a.txt'] })
+    const runs = at(`workbench/tasks/${id}.runs.jsonl`)
+    put('workbench/outputs/2026-12-20-o1/plot.txt', 'v1')
+    put('workbench/outputs/2026-12-20-o1/output.yaml', YAML.stringify({ format: 1, name: 'plot.txt', versions: [{ n: 1, at: '2026-12-20 10:00', by: 'claude-code', size: 2, sha: sha('v1').slice(0, 12) }] }))
+    fs.writeFileSync(runs, fs.readFileSync(runs, 'utf8').replace(/"out":\[[^\]]*\]/, `"out":[{"output":"2026-12-20-o1","version":1,"sha":"${sha('v1').slice(0, 12)}","bytes":2}]`))
+    expect((await mark1(id)).items.find((i) => i.ref === '2026-12-20-o1@1')?.hash).toBe(sha('v1'))
+    expect(await mark1(id)).not.toHaveProperty('drift')
+    put('workbench/outputs/2026-12-20-o1/plot.txt', 'v2')
+    expect((await mark1(id)).drift).toEqual([{ run: 'R1', text: '실행 뒤 작업물 2026-12-20-o1@1이 바뀜' }])
   })
 })
 
@@ -349,14 +473,77 @@ describe('C7 · 의견 전달', () => {
     expect(prompts.length).toBe(n)
     expect(await chatCount()).toBe(count)
   })
+  it('에이전트가 읽지 않은 의견이 있는 주장을 고치면 409로 의견을 건네고, 읽고 다시 보내면 받는다. 의견은 어느 쪽으로도 사라지지 않는다', async () => {
+    const id = await two(); const old = (await read(id)).v2!.reportHash
+    await both(id)
+    const post = (payload: Record<string, unknown>) => send('POST', '/task-reports', { taskId: id, ...payload }, AGENT)
+    const kept = text(id)
+    for (const claims of [{ update: [{ id: 'C-01', condition: 'L=32' }] }, { add: [{ ...claim(), replaces: 'C-01' }] }]) {
+      const r = await post({ baseHash: old, claims })
+      expect(r.statusCode, r.body).toBe(409)
+      expect(r.json().error).toContain('첫 의견'); expect(r.json().error).toContain('둘째 의견')
+      expect(r.json().currentHash).toBe((await read(id)).v2!.reportHash)
+      expect(text(id)).toBe(kept)
+    }
+    // 다른 칸만 고친 보고는 받지만, 그 답의 해시로는 의견을 읽은 것이 되지 않는다 (답에 의견의 글이 없다)
+    const other = await post({ baseHash: old, summary: '새 결론' })
+    expect(other.statusCode).toBe(200)
+    expect(other.json().userChanged).toEqual(['verdicts'])
+    const noText = await post({ process: '덮기', summary: '덮기' })
+    for (const hash of [other.json().hash, noText.json().currentHash]) expect((await post({ baseHash: hash, claims: { update: [{ id: 'C-01', condition: 'L=32' }] } })).statusCode).toBe(409)
+    expect((await read(id)).v2!.status.top).toBe('undelivered')
+    // 409가 건넨 해시로 그대로 다시 보내면 받는다: 맡은 대화가 없는 앱 밖 에이전트도 막히지 않는다
+    const told = await post({ baseHash: other.json().hash, claims: { update: [{ id: 'C-01', condition: 'L=32' }] } })
+    const done = await post({ baseHash: told.json().currentHash, claims: { update: [{ id: 'C-01', condition: 'L=32' }] } })
+    expect(done.statusCode, done.body).toBe(200)
+    const [a, b] = (await read(id)).v2!.claims
+    expect(a!.history).toMatchObject([{ verdict: 'send-back', reason: '첫 의견', by: 'rereport', sentAt: expect.stringMatching(/^\d{4}-/) }])
+    expect(b).toMatchObject({ verdict: 'send-back', reason: '둘째 의견' }); expect(b!.sentAt).toBeUndefined()
+  })
+  it('일하는 중인 대화가 읽지 않은 의견을 보고로 내리지 못하고, 차례가 끝나면 의견이 전달된다', async () => {
+    const chat = await openChat('길게 생각해 주세요')
+    await vi.waitFor(() => expect(holds.has(chat)).toBe(true))
+    const id = await two(chat); const old = (await read(id)).v2!.reportHash; const n = prompts.length
+    await both(id)
+    expect((await send('POST', '/task-reports', { chat, baseHash: old, claims: { update: [{ id: 'C-01', condition: 'L=32' }] } }, AGENT)).statusCode).toBe(409)
+    holds.get(chat)!()
+    await vi.waitFor(() => expect(sentAt(id).every(Boolean)).toBe(true), { timeout: 5000 })
+    await vi.waitFor(() => expect(prompts.slice(n).some((p) => p.includes('첫 의견') && p.includes('둘째 의견'))).toBe(true))
+  })
   it('대화에 넣지 못하면 sent-at을 적지 않는다', async () => {
     const chat = await openChat(); const id = await two(chat); await both(id)
     const rows = (await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const tried = vi.fn(() => { throw new Error('no') })
-    new TaskOpinions(() => ({ list: () => rows, send: tried }), () => new Workbench(at('workbench')), WAIT).send(RID, id)
+    new TaskOpinions(() => ({ list: () => rows, send: tried, stoppedByUser: () => false }), () => new Workbench(at('workbench')), WAIT).send(RID, id)
     expect(tried).toHaveBeenCalledTimes(1); expect(warn).toHaveBeenCalledTimes(1)
     expect(sentAt(id)).toEqual([undefined, undefined])
+  })
+  it('사용자가 멈춘 대화는 깨우지 않는다. 이어 간 뒤에는 「다시 보내기」로 보낸다', async () => {
+    const chat = await openChat('길게 생각해 주세요')
+    await vi.waitFor(() => expect(holds.has(chat)).toBe(true))
+    const id = await two(chat); await both(id)
+    expect((await marks(id)).delivery).toBe('waiting')
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${chat}/stop` })
+    await vi.waitFor(async () => expect((await chatOf(chat)).state).toBe('stopped'))
+    const n = prompts.length; await quiet()
+    expect((await marks(id)).delivery).toBe('stopped')
+    expect((await read(id)).v2!.status.top).toBe('undelivered')
+    expect((await send('POST', `/tasks/${id}/send-opinions`)).json().delivery).toBe('stopped')
+    expect(prompts.length).toBe(n); expect(sentAt(id)).toEqual([undefined, undefined])
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${chat}/messages`, payload: { text: '이어서 해 주세요' } })
+    await vi.waitFor(async () => expect((await chatOf(chat)).state).toBe('idle'))
+    expect((await marks(id)).delivery).toBe('unsent')
+    expect((await send('POST', `/tasks/${id}/send-opinions`)).json().delivery).toBe('none')
+    expect(sentAt(id).every(Boolean)).toBe(true)
+  })
+  it('에이전트가 멈춘 대화는 사용자가 멈춘 것이 아니라 의견을 받는다', async () => {
+    const chat = await openChat('길게 생각해 주세요')
+    await vi.waitFor(() => expect(holds.has(chat)).toBe(true))
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${chat}/stop`, headers: AGENT })
+    await vi.waitFor(async () => expect((await chatOf(chat)).state).toBe('stopped'))
+    const id = await two(chat); await both(id)
+    await vi.waitFor(() => expect(sentAt(id).every(Boolean)).toBe(true))
   })
   it('되살린 대화에는 「다시 보내기」로 한 번에 보낸다', async () => {
     const chat = await openChat(); const id = await two(chat)
@@ -409,6 +596,15 @@ describe('스위치 (task-format: 2)', () => {
     const id = await make(); const yaml = fs.readFileSync(at('workbench/research.yaml'), 'utf8'); const seen = (await mark1(id)).seen; const kept = text(id)
     put('workbench/research.yaml', yaml.replace('task-format: 2\n', ''))
     try {
+      // 옛 형식의 판단 · 답 · 다음 지시도 사용자만 한다. 에이전트의 요청은 파일을 바꾸지 않는다
+      const mine = (await send('POST', '/tasks', { title: 'Mine', task: '대조', endCondition: '표 하나' })).json().task as Task
+      await send('POST', `/tasks/${mine.id}/report`, { kind: 'result', conclusion: '됨', endCheck: 'pass', summary: 's', evidence: 'e', ask: ['맞나요?'], next: [{ task: '다음 일' }], baseHash: mine.hash }, AGENT)
+      const result = await read(mine.id); expect(result.state).toBe('result'); const was = text(mine.id)
+      const baseHash = result.hash
+      const calls = [['judge', { verdict: 'approve', baseHash }], ['next', { i: 1, action: 'drop', baseHash }], ['answer', { n: 1, answer: '네', baseHash }]] as const
+      for (const [url, body] of calls) expect((await send('POST', `/tasks/${mine.id}/${url}`, body, AGENT)).statusCode, url).toBe(403)
+      expect(text(mine.id)).toBe(was)
+      for (const [url, body] of [...calls].reverse()) { const { hash } = await read(mine.id); expect((await send('POST', `/tasks/${mine.id}/${url}`, { ...body, baseHash: hash })).statusCode, url).toBe(200) }
       const old = (await send('POST', '/tasks', { title: 'Old task', task: '대조', endCondition: '표 하나' })).json().task as Task
       expect(old.format).toBeUndefined()
       const done = await send('POST', `/tasks/${old.id}/judge`, { verdict: 'pause', note: 'n', baseHash: old.hash })
@@ -419,5 +615,11 @@ describe('스위치 (task-format: 2)', () => {
       expect((await send('POST', `/tasks/${id}/claims/C-01/verdict`, { verdict: 'approve', seen })).statusCode).toBe(409)
       expect(text(id)).toBe(kept)
     } finally { put('workbench/research.yaml', yaml) }
+  })
+  it('작업 목록은 저장소가 켠 때만 format2를 싣는다: 화면이 옛 형식을 읽기 화면으로 바꾸는 스위치다 (C17)', async () => {
+    expect((await send('GET', '/tasks')).json().format2).toBe(true)
+    const yaml = fs.readFileSync(at('workbench/research.yaml'), 'utf8')
+    put('workbench/research.yaml', yaml.replace('task-format: 2\n', ''))
+    try { expect((await send('GET', '/tasks')).json()).not.toHaveProperty('format2') } finally { put('workbench/research.yaml', yaml) }
   })
 })

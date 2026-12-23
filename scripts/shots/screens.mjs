@@ -49,10 +49,10 @@ export const DEFAULT_SCREENS = [
   ['topic-edit', '#/r/{rid}/t/coloring', '주제 고치기 창', '주제 고치기'],
   ['loose-notes', '#/r/{rid}/t/__loose', '노트 카드 목록'],
   ['notes', '#/r/{rid}/notes', '원고 목록'],
-  // 기록 화면 (11/29 결정 「오른쪽 기록 칸과 같은 목록 하나로」): 위 한 줄(수 · 필터 · 정렬 · 선택 · ＋ 맡기기), 내가 답할 것(검토 문서 · 판단할 지시 · 물은 기록 · 확인만) → 고정 → 나머지 → 접힌 완료. 옛 주소 todo도 같은 화면을 연다(task-dialog). 종결 조건이 있는 지시(작업 파일)는 fixtures/sandbox-extra/workbench/tasks
+  // 메모 · 할 일 · 질문 화면 (명세 108): 왼쪽 목차 「기록」의 하위 줄. 머릿줄(수 · 보기 · 묶기 · 선택), 검토할 문서, 문서별 묶음(완료 접기 줄과 같은 머리), 접힌 완료, 입력란. 옛 주소 todo · log도 같은 화면을 연다
   ['records', '#/r/{rid}/records', '작업 기록 목록'],
-  // 필터 메뉴: 종류(메모 · 할 일 · 질문 · 지시, 지시 아래 종결 조건 있음)마다 체크와 수, 곳 고르기 상자, 완료한 것도 보기
-  ['records-filter', '#/r/{rid}/records', '더 보기 항목', '[data-ui="기록 필터"]'],
+  // 묶기를 「최근 것 먼저」로 바꾼 한 목록
+  ['records-newest', '#/r/{rid}/records', '작업 기록 목록', '[data-ui="기록 묶기"]=new'],
   // 프로젝트 정보의 네 쪽 (10/16): 개요 · 현황 · 규칙 · 저장소
   ['info', '#/r/{rid}/info', '노트 정보'],
   ['info-status', '#/r/{rid}/status', '최근 기록'],
@@ -64,12 +64,10 @@ export const DEFAULT_SCREENS = [
   ['info-repo', '#/r/{rid}/repo', '저장소 정보', '[data-ui="저장소 상태 줄"] > .btn'],
   ['info-files', '#/r/{rid}/files', '파일 나무'],
   ['map', '#/r/{rid}/map', '지도'],
-  ['log', '#/r/{rid}/log', '기록'],
-  // 맡기기 창, 지시 목록, 날짜를 누른 달력(내 차례), 보고서
-  ['task-dialog', '#/r/{rid}/todo', '맡기기 창', '맡기기'],
-  // 종결 조건이 있는 지시만 거른 목록 (11/30 안 A): 필터에서 메모 · 할 일 · 질문을 끄고 지시 › 종결 조건 있음을 켠다. 달력은 작업 일지 안(옛 주소 log가 펼친다)
-  ['task-list', '#/r/{rid}/records', '지시 카드', ['[data-ui="기록 수"]', '[data-ui="기록 필터"]', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(메모|Memo)$")', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(할 일|To-do)$")', '[data-ui="더 보기 항목"] .more-menu-label:text-matches("^(질문|Question)$")', '[data-ui="종결 조건 있음 필터"]', '[data-ui="기록 수"]']],
-  ['task-day', '#/r/{rid}/log', '하루 자세히', '[data-ui="하루"].is-today'],
+  // 작업 목록의 「＋ 작업 추가」가 여는 맡기기 창, 작업 목록, 보고서
+  ['task-dialog', '#/r/{rid}/tasks', '맡기기 창', '[data-ui="작업 추가"]'],
+  // 작업 목록 (명세 108): 카드 보기, 내 차례부터. 예제의 옛 형식 작업 여섯
+  ['task-list', '#/r/{rid}/tasks', '작업 목록'],
   ['task-report', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '다음 지시'],
   ['tex-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-chains%2Fmain.tex', EDITOR_TEXT],
   ['chapter', '#/r/{rid}/w/docs%2Fnote%2Fchapters%2F02-five-color.tex', EDITOR_TEXT],
@@ -81,6 +79,12 @@ export const DEFAULT_SCREENS = [
   // 노트 본문의 그림을 누르면 겹창으로 크게 (10/15 B′): 라이브러리 그림이면 "작업물 화면에서 열기"
   ['figure-zoom', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '그림 크게 보기', '[data-ui="노트 본문"] :is(figure.md-fig[data-fig-id] img, img.ob-fig[data-fig-id])'],
   ['aux-note', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 본문'],
+  // 노트 블록 (명세 123): 정의와 정리 블록까지 내려 찍는다(shots.mjs). 고치는 화면은 커서가 없는 블록을 읽기 화면처럼 그린다
+  ['note-blocks', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 본문"] .nb'],
+  ['note-blocks-menu', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="블록 메뉴 항목"]', '[data-n="1"] [data-ui="블록 메뉴"]'],
+  ['note-blocks-edit', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '개념노트 편집기', '고치기'],
+  // 다른 노트의 정리를 끼워 넣은 블록: 띠에 원래 노트 이름
+  ['note-blocks-embed', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="노트 본문"] .nb[data-embed]'],
   // 노트 화면 (10/5 시안): 오른쪽 사이드바 정보를 연 모습
   // 11/30 문서 정보 칸 한 양식: 기본정보(종류 · 상태 · 요약 · 파일)와 노트만의 절. 고친 때는 예제가 git이 된 뒤(note-info-changed)
   ['note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '맥락 칸 켜고 끄기'],
@@ -163,11 +167,11 @@ export const DEFAULT_SCREENS = [
   ['agent-app', '#/agent/{appchat}', '대화 헤더'],
   // 콘솔 계정으로 도는 앱 고치기 대화의 「이 대화」 칸 (11/30): 기본정보의 콘솔 지출 막대 · 「API로 청구됨」
   ['agent-app-console', '#/agent/{appchat}', '콘솔 지출', '이 대화 칸 버튼'],
-  // 크게 본 시안 옆의 그 대화 (11/23 피드백 "아티팩트처럼 바로 지시", 12/18 그림 + 대화): 예제 실행기가 남긴 시안을 눌러 연 모습. 오른쪽에 대화 그대로와 「위치 찍기」
+  // 크게 본 시안 옆의 그 대화 (11/23 피드백 "아티팩트처럼 바로 지시", 12/18 그림 + 대화): 예제 실행기가 남긴 시안을 눌러 연 모습. 오른쪽에 대화 그대로, 그림 위에 알약 막대
   ['agent-mockup-say', '#/agent/{appchat}', '그림 대화', ['[data-ui="시안"] .ac-mockup-pic']],
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
-  // 12/18 그림 + 대화부터 논의 글칸은 늘 열려 있고(↑ = 논의), 아래 줄에 「위치 찍기」: 위치 찍기를 켠 모습
-  ['feedback-mockup-decide', '#/feedback', '시안 결정', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="위치 찍기"]']],
+  // 12/18 그림 + 대화부터 논의 글칸은 늘 열려 있고(↑ = 논의), 그림 위 알약 막대의 「댓글」을 켠 모습
+  ['feedback-mockup-decide', '#/feedback', '시안 결정', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="그림 크게 보기"] [data-ui="댓글"]']],
   // 오른쪽 사이드바 머리줄의 「>_」로 그 자리를 터미널로 바꾼 모습 (11/19 B1, 11/23부터 사이드바 안)
   // 11/30 「구조 통일」부터 터미널은 머리줄 ⋯ 안
   ['agent-terminal', '#/agent/{done}', '터미널 칸', ['사이드바 더 보기', '터미널 버튼']],
@@ -181,6 +185,8 @@ export const DEFAULT_SCREENS = [
   ['agent-answer', '#/agent/{done}', '에이전트 답'],
   // 대화 안 작업물 카드 (12/8, 12/2 시안 F 4차): 이 대화가 건넨 그림 · 표 둘(shots.mjs가 그 대화 이름으로 건네고 찍은 뒤 지운다)이 답 말풍선 안에 작은 정사각 카드로
   ['agent-output-card', '#/agent/{done}', '대화 작업물'],
+  // 카드를 누르면 화면을 옮기지 않고 그 대화를 옆에 둔 채 크게 (명세 124)
+  ['agent-output-big', '#/agent/{done}', '크게 보기 본문', '[data-ui="대화 작업물"] [data-ui="작업물 카드"]'],
   ['agent-answer-steps', '#/agent/{done}', '중간 보고', '과정 표시'],
   ['dark-agent-answer', '#/agent/{done}', '에이전트 답'],
   // 확인하지 않은 대화 (11/16 피드백): 본 기록을 비우고 계획 대화를 열어, 끝난 두 대화의 줄 앞 주황 점 · 「내 차례 3」 · 레일 배지 (shots.mjs가 비운다)
@@ -325,7 +331,7 @@ export const DEFAULT_SCREENS = [
   // 그다음 「수정」 탭에서 개요 절의 첫 문단을 고른 모습. 사이드바와 탭이 기억되므로 소개 화면 맨 끝
   // 11/20: 카드의 「고칠 점」을 눌러 카드 바로 아래에 고칠 점 칸을 펼친 모습 (요약 줄의 💬는 커밋 본문이 있어야 보여, 얕게 받는 CI에는 없다).
   // 카드는 「전후 보기 ›」로 편다 (12/1 이력 카드. 그 전에는 날짜 글자를 눌렀다: CI에는 제목이 없어 카드 가운데가 「맞아요」라 절 전체가 확인함이 되었다)
-  ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '+이력 보기', '[data-ui="이력 표"] [data-ui="전후 보기"]', '[data-ui="이력 표"] [data-ui="고칠 점"]']],
+  ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '+버전 기록', '[data-ui="이력 표"] [data-ui="전후 보기"]', '[data-ui="이력 표"] [data-ui="고칠 점"]']],
   ['about-fix', '#/about', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
   ['settings', '#/settings', '설정'],
   // 설정 › 화면 › 부품 모양 (12/5): 다섯 줄과 견본
@@ -368,6 +374,9 @@ export const DEFAULT_SCREENS = [
   ['settings-claude-accounts', '#/settings/agents/accounts', '기기별 계정'],
   // 「＋ 계정 추가」 창: 종류 카드 셋 · 이름 · 안내 상자
   ['settings-account-add', '#/settings/agents/accounts', '계정 추가 창', '계정 추가'],
+  // 맡길 에이전트 (12/14 시안 「맡길 에이전트」): 기본 제공 셋과 더한 에이전트의 설치 · 연결, 「＋ 에이전트 추가」 창의 「이 컴퓨터에서 찾음」
+  ['settings-acp-agents', '#/settings/agents/accounts', '맡길 에이전트'],
+  ['settings-acp-add', '#/settings/agents/accounts', '에이전트 추가 창', '에이전트 추가'],
   // 다른 기기의 줄 (12/1 「기기별 계정을 모아 보는 한 쪽」): 기기 고르기에서 다른 기기를 고른 표 (12/8)
   ['settings-device-accounts', '#/settings/agents/accounts', '기기별 계정', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]']],
   // 다른 기기 계정 빼기 (12/2): 맥북의 더한 계정 휴지통 → 확인 창 (언제 빠지는지 · 무엇이 남는지)
@@ -438,6 +447,8 @@ export const DEFAULT_SCREENS = [
   ['paper-read', '#/papers/read/0000.10001', 'PDF'],
   ['paper-read-doi', '#/papers/read/10.0000%2Fexample.2026.022', '넣기 전 논문'],
   ['paper-open-paint', '#/papers/open/doeStructurePlanar2004', '칠한 곳 메뉴', '![data-ui="PDF"] .pdf-paint'],
+  // PDF 도구 줄의 알약 막대로 댓글 켜기 (12/22 명세 122) 다음 그림에 댓글이 켜진 채 남지 않게 이 화면의 끝에 둔다
+  ['paper-open-ask', '#/papers/open/doeStructurePlanar2004', 'PDF', '[data-ui="알약 막대"] [data-ui="댓글"]'],
   // 그림 라이브러리 (4단계; 10/6 L2 첫 화면): 첫 화면, 목록의 카드(공용 · 프로젝트 전용, tikz 하나), 카드를 고른 모습(오른쪽 칸), 표
   ['figures', '#/figures', '통계 줄'],
   ['figures-cards', '#/figures/list', '그림 카드'],
@@ -463,6 +474,10 @@ export const DEFAULT_SCREENS = [
   ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(4)', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)']],
   // 삭제 확인 창: 앞 화면(outputs-pick)이 고른 두 개(하나는 쓰임)를 그대로 두고 「삭제」를 누른다 (같은 주소라 고른 것이 남는다)
   ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', '선택 삭제'],
+  // 작업물 탭 (12/22): 표 한 장을 가운데 탭으로. 머리줄 · 붙은 머리 행 · 줄 수 (예제 파일은 fixtures/sandbox-extra/workbench/outputs)
+  ['output-tab', '#/r/{rid}/outputs/2026-11-28-planar-graphs', '작업물 표'],
+  // 알약 막대의 댓글 (명세 122): 웹 쪽은 켜면 바로 댓글 칸이 열린다
+  ['output-comment', '#/r/{rid}/outputs/2026-12-02-recolor-mockup', '댓글 칸', '[data-ui="작업물 탭"] [data-ui="댓글"]'],
   // 오른쪽 칸을 연 채로 남으므로 배치를 비우는 dark-topic 바로 앞에 둔다
   ['task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   ['dark-task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
@@ -511,14 +526,49 @@ export const DEFAULT_SCREENS = [
   // 종료 창 (11/11): 답을 고르면 그 답이 기대는 성립한 주장이 줄마다 나오고, 줄마다 승인 · 수정 · 기각. 결정을 기다리는 흐름이라 방향 보고의 「종료」로 연다
   ['problem-close', '#/r/{rid}/problems/greedy-five-colors?view=list', '근거 주장', ['종료', '[data-ui="흐름의 답 고르기"] button:text-matches("^(아니오|No)$")']],
   ['problem-edit', '#/r/{rid}/problems/torus-seven-colors?view=list', '흐름 창', '흐름 수정'],
+  // 작업 목록의 상태들 (명세 108 C10): 형식 2 · 옛 형식 · 읽기 전용이 섞인 카드, 「끝남 · 닫음」을 펼친 표, 보기: 내 차례. 작업은 이때만 넣는다 (task-list.mjs)
+  ['task-list-states', '#/r/{rid}/tasks', '작업 카드'],
+  ['task-list-table', '#/r/{rid}/tasks', '작업 줄', ['[data-ui="작업 목록 머리"] .segmented button:first-child', '[data-ui="끝난 작업"] summary']],
+  ['task-list-turn', '#/r/{rid}/tasks', '작업 카드', '[data-ui="작업 보기"]=turn'],
+  // 접은 모습 (명세 108 C10의 ④ · ⑤): 왼쪽 목차 「기록」을 접으면 부모 줄에 합계, 문서별 묶음 하나를 접은 메모 화면. 왼쪽 목차를 접은 채로 남지만 뒤 화면은 그 줄에 기대지 않는다
+  ['records-folded', '#/r/{rid}/records', '작업 기록 목록', ['[data-ui="기록 묶음"] summary', '[data-ui="기록 블록"]']],
   // 프로젝트의 개념노트 탭으로 연 없는 이름 (11/30 결정 2 B): 탭이 늘어 앞 화면의 기억을 바꾸지 않게 맨 끝
   ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 보고서 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 작업 파일의 마지막 커밋(codex)이 보인다
   ['task-report-changed', '#/r/{rid}/k/2026-10-07-five-color-check', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   // 그림 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 프로젝트 그림의 마지막 커밋(쓴 날짜 · 누가)이 보인다
   ['figure-info-changed', '#/figures/open/{rid}%2Fwheel.svg', '그림 정보'],
+  // 그 정리 하나의 버전 기록: 오른쪽 정보 칸에 이 블록을 고친 커밋만, 고른 커밋이 바꾼 글은 본문에
+  ['note-blocks-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="이력 본문"] .nh-ins', ['[data-n="1"] [data-ui="블록 메뉴"]', '[data-ui="블록 버전 기록"]', '[data-ui="이력 커밋"]']],
   // 노트 이력 (12/1 이력 카드): 정보 칸의 시계를 켜고 둘째 커밋(나와 에이전트가 두 절을 고침)을 고른 모습. 예제 노트를 이때 세 번 고쳐 커밋한다(changes.mjs)
-  ['note-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 이력"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]', '+정보 칸 더 보기', '+이력 보기', '[data-ui="노트 이력"] [data-ui="이력 커밋"] >> nth=1']],
+  ['note-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 이력"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]', '+정보 칸 더 보기', '+버전 기록', '[data-ui="노트 이력"] [data-ui="이력 커밋"] >> nth=1']],
+  // 작업 문서 (명세 107): 형식 2 쓰기를 켠 예제의 작업들. 시안이 견주는 여덟 상태와 옛 형식의 읽기 화면, 정보 칸 · 맡은 대화 칸.
+  // 스위치를 켜면 옛 형식 작업 화면이 바뀌므로 맨 끝에 둔다 (task-docs.mjs). 앞의 정보 칸은 끄고 시작한다
+  ['task-doc-judge', '#/r/{rid}/k/{doc:judge}', '주장 카드'],
+  ['task-doc-recheck', '#/r/{rid}/k/{doc:recheck}', '재확인 사유'],
+  // 노트에 반영 (명세 109): 승인한 주장의 반영 창. 재확인이 필요한 옆 주장은 단추가 막혀 있다
+  ['task-doc-to-note', '#/r/{rid}/k/{doc:recheck}', '노트에 반영 창', '[data-ui="노트에 반영"]:enabled'],
+  ['task-doc-run-check', '#/r/{rid}/k/{doc:judge}', '주장 카드', '[data-ui="독립 검산"]:enabled'],
+  ['task-doc-opinion', '#/r/{rid}/k/{doc:judge}', '주장 카드', '주장 의견'],
+  ['task-doc-more', '#/r/{rid}/k/{doc:judge}', '주장 카드', '[data-ui="주장 카드"] .tk-more button'],
+  ['task-doc-run', '#/r/{rid}/k/{doc:judge}', '주장 카드', '실행 칩'],
+  ['task-doc-end', '#/r/{rid}/k/{doc:end}', '끝낼 조건 확인'],
+  ['task-doc-closed', '#/r/{rid}/k/{doc:closed}', '닫은 작업'],
+  ['task-doc-plan', '#/r/{rid}/k/{doc:plan}', '1절 미확인'],
+  ['task-doc-plan-edit', '#/r/{rid}/k/{doc:plan}', '1절 미확인', '[data-ui="목표 · 끝낼 조건 · 계획"] .sec-head .a'],
+  ['task-doc-replaced', '#/r/{rid}/k/{doc:replaced}', '바뀐 주장'],
+  ['task-doc-old', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '옛 형식 작업'],
+  ['task-doc-info', '#/r/{rid}/k/{doc:judge}', '세 신호', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
+  // 「작업 추가」 창 (명세 108 C5): 다섯 칸과 아래 줄의 고르기
+  ['task-doc-add', '#/r/{rid}/tasks', '[role="dialog"]', '작업 추가'],
+  ['task-doc-agent', '#/r/{rid}/k/{doc:judge}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
+  // 기계 검증의 모아 보는 화면 (명세 123, 시안-16): 할 일만 · 모두 · 맞는 것 없음. 노트와 작업을 넣고 확장을 켜므로 맨 끝 (verification.mjs)
+  ['verification-todo', '#/r/{rid}/verification', '블록 줄'],
+  ['verification-all', '#/r/{rid}/verification', '블록 줄', '[data-ui="상태 고르기"]=all'],
+  // 오른쪽 레일의 「기계 검증」 칸: 표의 줄을 누르면 세부정보, 노트에서는 그 노트의 블록 목록
+  ['verification-detail', '#/r/{rid}/verification', '작업에서 보기', '[data-ui="블록 줄"]'],
+  ['verification-pane', '#/r/{rid}/w/workbench%2Fnotes%2Fsmall-planar-colorings%2Fnote.md', '블록 카드', '[data-mode="ext:verification"]'],
+  ['verification-empty', '#/r/{rid}/verification', '블록 없음', '[data-ui="종류 고르기"]=definition'],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
@@ -537,6 +587,8 @@ export const PHONE_SCREENS = [
   ['phone-project', '#/r/{rid}', '작업 화면'],
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   ['phone-feedback', '#/feedback', '피드백 표'],
+  // 저장소 쪽의 긴 파일 (12/15 피드백 21:43): 글은 아래 탭 위에서 끝나고 칸 안에서 스크롤한다
+  ['phone-files', '#/r/{rid}/repo', '파일 미리 보기'],
   ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 그림을 고른 정보 칸 (11/30 정보 칸 한 양식): 폰은 오른쪽 칸이 본문 아래
   ['phone-figures-picked', '#/figures/list', '그림 정보', '[data-ui="그림 카드"][data-ui-item="세 나라 지도"], [data-ui="그림 카드"][data-ui-item="Three-country map"]'],

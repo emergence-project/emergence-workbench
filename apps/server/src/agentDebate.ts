@@ -10,7 +10,7 @@
  * 참가자 · 정리의 모델 · 생각 수준은 토론마다 고르고, 고른 값은 다음 토론의 기본이 된다(방 상태의 debate).
  */
 import { CENTRAL_RID, DEBATE_RID, type AgentKind, type Chat, type ChatItem, type ChatMessageBody, type Debate, type DebateSeat, type DebateSettingsBody, type RoomVerdict } from '@rw/core/contract/agentChats'
-import { mentionsOf, ROOM_NAME, tallyOf, verdictOf } from '@rw/core'
+import { mentionsOf, roomName, tallyOf, verdictOf } from '@rw/core'
 import { clip, type Stored } from './agentChats.js'
 import { RoomChats } from './agentRoom.js'
 import { t } from './i18n.js'
@@ -35,7 +35,7 @@ const VERDICT_LINE = 'If the question asks for a judgment or a check (is it righ
 
 export function answerPrompt(q: string, context: string, me: AgentKind): string {
   return [
-    `You are ${ROOM_NAME[me]}, one of several agents answering the same question in a debate in Emergence Workbench, the user's research workbench app. You answer first and alone: you cannot see the others' answers.`,
+    `You are ${roomName(me)}, one of several agents answering the same question in a debate in Emergence Workbench, the user's research workbench app. You answer first and alone: you cannot see the others' answers.`,
     'Read only: do not edit files, write records or run commands that change anything. Answer in text.',
     VERDICT_LINE, 'Then at most six short lines: your answer and the reason. No preamble.', KO,
     ...(context ? ['', 'Earlier in this debate:', context] : []),
@@ -156,7 +156,8 @@ export class DebateChats extends RoomChats {
     if (c.rid === CENTRAL_RID && prompt === undefined && this.groupRoom() && OPEN.test(m.text)) {
       const q = m.text.replace(OPEN, '').replace(/(^|\s)@\S+/g, ' ').replace(/[ \t]+/g, ' ').trim()
       if (!q) throw new WorkbenchError(400, t('/토론 뒤에 물음을 적어 주세요', 'Write the question after /debate'))
-      const agents = mentionsOf(m.text).filter((a): a is AgentKind => a !== 'all')
+      // 더한 에이전트도 Codex · Gemini처럼 방에 없어도 @이름으로 참가자가 된다
+      const agents = mentionsOf(m.text, [...this.saved.members.map((x) => x.agent), ...(this.deps.customIds?.() ?? [])]).filter((a): a is AgentKind => a !== 'all')
       const mine: ChatItem = { kind: 'user', at: now(), text: m.text }
       c.items.push(mine)
       // 열지 못하면(참가자가 모자람 등) 보낸 말을 남기지 않는다: 입력란에 그대로 있어 다시 보내면 두 번 남았다
@@ -290,15 +291,15 @@ export class DebateChats extends RoomChats {
     this.addLog({ at: d.ended, q: clip(d.q.replace(/\s+/g, ' ').trim(), 200), mode: 'debate', votes: [...finals].map(([agent, v]) => ({ agent, v })), flipped: false, chat: c.id, rounds: sum?.round ?? 0, ...(sum?.changed && { changed: sum.changed }), ...(line && { line }) })
     this.line(c, { state: 'ended', ...(votes.length && { votes }), ...(line && { line }) })
     const tally = tallyOf(votes)
-    this.news.push(`[Debate ended: "${clip(d.q, 200)}" (${d.seats.map((s) => ROOM_NAME[s.agent]).join(', ')})${tally ? ` — ${tally.agree ? 'agree' : 'split'}` : ''}${line ? ` — ${line}` : ''}. The user may ask you to act on it.]`)
+    this.news.push(`[Debate ended: "${clip(d.q, 200)}" (${d.seats.map((s) => roomName(s.agent)).join(', ')})${tally ? ` — ${tally.agree ? 'agree' : 'split'}` : ''}${line ? ` — ${line}` : ''}. The user may ask you to act on it.]`)
     c.archived = true
     this.touch(c)
     return this.get(id)
   }
 
-  override stop(id: string): Chat {
+  override stop(id: string, by?: 'user'): Chat {
     const c = this.must(id)
-    if (!isDebate(c)) return super.stop(id)
+    if (!isDebate(c)) return super.stop(id, by)
     if (c.state === 'running') {
       this.runs.set(id, (this.runs.get(id) ?? 0) + 1)
       c.state = 'stopped'

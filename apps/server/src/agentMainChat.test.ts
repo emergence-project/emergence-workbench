@@ -62,19 +62,21 @@ describe('프로젝트 주 대화', () => {
     expect((await s.rows()).filter((x) => x.main)).toHaveLength(1)
   })
 
-  it('다른 대화를 주 대화로 정하면 이름이 프로젝트 이름이 되고 옛 주 대화는 풀린다. 보관하면 열 때 새로 만든다', async () => {
+  it('하위 대화는 주 대화로 올리지 못한다 (명세 111 C1). 주 대화를 보관하면 열 때 새로 만든다', async () => {
     const s = await setup()
     const first = (await s.ensure()).json().chat as Chat
     await vi.waitFor(async () => expect((await s.chatOf(first.id)).state).toBe('idle'))
     const other = (await s.app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: s.rid, text: '다른 일' } })).json().chat as Chat
     await vi.waitFor(async () => expect((await s.chatOf(other.id)).state).toBe('idle'))
     const set = await s.app.inject({ method: 'POST', url: `/api/agent-chats/${other.id}/main`, payload: { main: true } })
-    expect(set.statusCode, set.body).toBe(200)
-    expect(set.json().chat).toMatchObject({ title: 'NQS 연구', main: true })
-    // 열어 보지도 않은 옛 주 대화는 빈 대화로 남기지 않고 지운다
-    expect((await s.app.inject({ method: 'GET', url: `/api/agent-chats/${first.id}` })).statusCode).toBe(404)
+    expect(set.statusCode, set.body).toBe(409)
+    expect((await s.chatOf(other.id)).main).toBeUndefined()
+    expect((await s.chatOf(first.id)).main).toBe(true)
+    // 하위 대화의 열기 요청도 거절한다. 카드의 답은 에이전트가 하지 못한다
+    expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${other.id}/kids`, payload: { title: '셋째', task: '일' } })).statusCode).toBe(403)
+    expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${other.id}/turns`, headers: { 'x-rw-agent': '1' }, payload: { card: 'x', answer: 'more' } })).statusCode).toBe(403)
     // 보관하면 다음에 열 때 새 주 대화를 만든다 (12/15 사용자 「지우면 다시 만들 수 있어야」)
-    expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${other.id}/archive`, payload: { archived: true } })).statusCode).toBe(200)
+    expect((await s.app.inject({ method: 'POST', url: `/api/agent-chats/${first.id}/archive`, payload: { archived: true } })).statusCode).toBe(200)
     expect((await s.ensure()).json().chat).toMatchObject({ main: true })
   })
 

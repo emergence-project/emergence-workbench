@@ -9,6 +9,8 @@ const ROUTES: Route[] = [
   { page: 'about', part: 'feedback', anchor: 'tags' },
   { page: 'settings' },
   { page: 'settings', part: 'latex' },
+  { page: 'settings', part: 'repos' },
+  { page: 'agent', id: 'repo', project: 'alpha' },
   { page: 'settings', part: 'update', pr: 101 },
   { page: 'settings', part: 'agents', sub: 'accounts' },
   { page: 'settings', part: 'agents', sub: 'conversation' },
@@ -39,12 +41,14 @@ const ROUTES: Route[] = [
   { page: 'concept', rid: 'alpha', id: 'graph-coloring' },
   { page: 'concept', rid: 'alpha', id: 'graph-coloring', section: 'Proof of 4/5 #2' },
   { page: 'concept', rid: 'alpha', id: 'c#sharp', section: 'Use' },
+  { page: 'task', rid: 'alpha', task: '2026-12-22-fit', claim: 'C-05' },
   { page: 'library', topic: 'modular-flow', section: '정의 ?' },
   { page: 'paper', rid: 'alpha', id: 'ex2023' },
   { page: 'overview', rid: 'alpha' },
   { page: 'overview', rid: 'alpha', anchor: 'sec 2' },
   { page: 'map', rid: 'alpha' },
   { page: 'records', rid: 'alpha' },
+  { page: 'tasks', rid: 'alpha' },
   { page: 'info', rid: 'alpha' },
   { page: 'notes', rid: 'alpha' },
   { page: 'concepts', rid: 'alpha' },
@@ -85,6 +89,7 @@ describe('router', () => {
   it('예전 주소는 지금 화면으로 옮긴다', () => {
     expect(parseRoute('#/r/alpha/tree')).toEqual({ page: 'map', rid: 'alpha' })
     expect(parseRoute('#/latex')).toEqual({ page: 'settings', part: 'latex' })
+    expect(parseRoute('#/repos')).toEqual({ page: 'settings', part: 'repos' })
     // 설정 › 에이전트는 하위 쪽 넷 (12/1): 하위가 없는 옛 주소 · 모르는 하위는 계정으로
     expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
     expect(parseRoute('#/settings/rules')).toEqual({ page: 'settings', part: 'agents', sub: 'rules' })

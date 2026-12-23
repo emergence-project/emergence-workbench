@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { machineName } from './backup.js'
 import { readServerConfig, writeServerConfig } from './deviceServer.js'
-import { isChatPath, mergeLists, relayed, setLocalChats } from './routes/chatPlace.js'
+import { isChatPath, mergeLists, relayed, serverOpenPath, serverPageOpens, setLocalChats } from './routes/chatPlace.js'
 import { normalizeAgentSettings } from '@rw/core'
 import { startOf } from './agentStartTrust.js'
 
@@ -216,6 +216,37 @@ describe('대화를 서버에서', () => {
     app = buildApp({ configDir: path.join(dir, 'config-throw'), backup: { dir: backup, remote: null }, chatPlace: { socket: () => { throw new Error('잘못된 주소') }, fetch: fake, firstConnect: 0 } })
     await vi.waitFor(async () => expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json()).toMatchObject({ live: false, checked: true, error: '잘못된 주소' }))
     await app.close()
+  })
+
+  it('열쇠를 요구하는 서버의 화면은 기기 열쇠로 받은 한 번만 쓰는 번호로 연다 (명세 58)', async () => {
+    const url = 'https://studio.example.ts.net'
+    const answer = (open: unknown): typeof fetch => async (input, init) => {
+      const path = String(input).slice(url.length)
+      if (path === '/') return new Response('잠김', { status: 401 })
+      return new Headers(init?.headers).get('x-rw-device-key') === 'device' && init?.method === 'POST' ? Response.json({ open }) : new Response('', { status: 401 })
+    }
+    const good = answer('/__open?t=abc_-1')
+    expect(await serverPageOpens(url, good)).toBe(false)
+    expect(await serverPageOpens(url, good, 'wrong')).toBe(false)
+    expect(await serverPageOpens(url, good, 'device')).toBe(true)
+    for (const bad of ['//evil.example', '.evil.example/', '/__open?t=a&to=//x', 1, undefined]) expect(await serverOpenPath(url, 'device', answer(bad))).toBeNull()
+
+    const dir = mk()
+    const backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', url })
+    const secret = readServerConfig([backup])!.secret
+    let code = 200
+    const seen: (string | null)[] = []
+    const fake: typeof fetch = async (_input, init) => { seen.push(new Headers(init?.headers).get('x-rw-device-key')); return code === 200 ? Response.json({ open: '/__open?t=abc' }) : new Response('', { status: code }) }
+    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    try {
+      const go = await app.inject({ method: 'POST', url: '/api/chat-place/go' })
+      expect([go.statusCode, go.json()]).toEqual([200, { url: `${url}/__open?t=abc` }])
+      expect(seen).toEqual([secret])
+      // 열쇠를 쓰지 않는 옛 서버는 첫 화면으로
+      code = 404
+      expect((await app.inject({ method: 'POST', url: '/api/chat-place/go' })).json()).toEqual({ url: `${url}/` })
+    } finally { await app.close() }
   })
 
   it('서버에 닿지 않으면 503과 까닭', async () => {

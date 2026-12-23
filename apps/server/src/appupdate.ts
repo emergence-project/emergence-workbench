@@ -6,7 +6,7 @@ import YAML from 'yaml'
 import { git as gitAt } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import { HERE, t } from './i18n.js'
-import { fetchProblem } from './gitsync.js'
+import { fetchProblem, rebaseAside } from './gitsync.js'
 
 const exec = promisify(execFile)
 
@@ -253,11 +253,10 @@ async function updateAppNow(root: string, running: string, steps: UpdateSteps, r
     }
     const ahead = Number(await git(root, 'rev-list', '--count', '@{upstream}..HEAD'))
     try {
-      // 앱과 상관없는 고친 파일이 남아 있을 수 있어 잠깐 치워 두었다 되돌린다 (받을 버전이 같은 파일을 고치면 inspect가 이미 막았다)
-      if (ahead > 0) await git(root, 'rebase', '--quiet', '--autostash', '@{upstream}')
+      // 앱과 상관없는 고친 파일이 남아 있을 수 있다. 치우지 않고 그 자리에 둔 채 옮긴다 (gitsync.ts rebaseAside. 받을 버전이 같은 파일을 고치면 inspect가 이미 막았다)
+      if (ahead > 0) await rebaseAside(root, '@{upstream}')
       else await git(root, 'merge', '--ff-only', '--quiet', '@{upstream}')
     } catch (e) {
-      if (ahead > 0) await git(root, 'rebase', '--abort').catch(() => undefined)
       throw new UpdateError(t(`받아오지 못했습니다. 아무것도 바꾸지 않았습니다: ${firstLine(e)}`, `Could not pull. Nothing was changed: ${firstLine(e)}`))
     }
     if (ahead > 0) await git(root, 'push', '--quiet').catch(() => undefined) // 피드백은 다음에 다시 올려도 된다

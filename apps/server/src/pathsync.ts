@@ -5,13 +5,14 @@ import path from 'node:path'
 import { git as gitAt, gitBuffer, gitRun } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import { t } from './i18n.js'
+import { writeAtomic } from './fsutil.js'
 
 /**
  * 이 컴퓨터에서 남긴 사용자 기록(앱 피드백, 연구의 코멘트 등)만 GitHub에 올려 클라우드의 Claude가 읽게 한다.
  * 정한 경로 밖은 절대 올리지 않고, 작업 트리·HEAD도 바꾸지 않는다(원고와 다른 에이전트의 작업을 건드리지 않는다).
  *
  * 1. 정한 경로의 변경만 이 컴퓨터에 커밋한다.
- * 2. GitHub가 이 컴퓨터보다 앞서 있거나, 이 컴퓨터에 경로 밖을 바꾼 커밋이 있으면, GitHub 최신 커밋 위에
+ * 2. GitHub가 이 컴퓨터보다 앞서 있거나, 이 컴퓨터에 경로 밖을 바꾼 커밋이 있으면(뒤에서 되돌렸어도), GitHub 최신 커밋 위에
  *    정한 경로의 파일만 얹은 커밋을 따로 만들어 올린다. 이 컴퓨터의 커밋은 다음 git pull·앱 업데이트 때 합쳐진다
  *    (같은 내용이라 충돌 없이 사라진다).
  * 3. GitHub에서도 그 파일이 이 컴퓨터가 모르는 내용으로 바뀌었으면 아무것도 올리지 않고 멈춘다.
@@ -49,6 +50,11 @@ export interface PathPublishOptions {
   timeout?: number
   /** 커밋의 작성자 (없으면 이 저장소의 git 사용자). 에이전트 저장을 에이전트 이름으로 (agentCommit.ts) */
   author?: { name: string; email: string }
+  /**
+   * 1의 커밋을 작업 트리 대신 이것이 만든다 (저장소 줄 안에서 부른다). 에이전트 저장이 그 요청이 쓴 내용만 커밋하게 (agentCommit.ts · exactCommit.ts).
+   * 돌려준 경로만 올린다. null이면 커밋할 것이 없어 올리지도 않는다
+   */
+  ownCommit?: (author: Record<string, string>) => Promise<{ commit: string; paths: string[]; message: string } | null>
 }
 
 /** 앱이 저절로 쓰고 다시 만드는 것: workbench/를 올릴 때 .gitignore로 뺀다 (STATUS.md, 컴파일 폴더) */
@@ -71,6 +77,13 @@ const firstLine = (e: unknown) => String((e as { stderr?: string }).stderr || (e
 
 const git = (root: string, args: string[], extraEnv: Record<string, string> = {}) => gitAt(root, args, { env: extraEnv })
 const lines = (s: string) => s.split('\n').filter(Boolean)
+/** 파일 이름은 -z 출력으로 읽는다: 줄 단위 출력은 따옴표 · 탭 · 줄바꿈 · 역슬래시가 든 이름을 감싸서 그 파일을 찾지 못한다 */
+const names = (s: string) => s.split('\0').filter(Boolean)
+/** 작업 트리 파일이 앞서 읽은 바이트와 같은가. 기다리지 않고 바로 본다 */
+function sameBytes(file: string, before: Buffer | undefined): boolean {
+  try { return !!before && fs.readFileSync(file).equals(before) } catch { return false }
+}
+
 const blobOf = (root: string, rev: string, file: string) => git(root, ['rev-parse', '--verify', '--quiet', `${rev}:${file}`]).catch(() => null)
 
 function checkPaths(paths: string[]): void {
@@ -105,8 +118,8 @@ export async function pendingPaths(root: string, paths: string[]): Promise<strin
   let base: string
   try { base = await git(root, ['merge-base', 'HEAD', '@{upstream}']) } catch { return [] }
   const touched = new Set([
-    ...lines(await git(root, ['diff', '--name-only', base, '--', ...paths])),
-    ...lines(await git(root, ['ls-files', '--others', '--exclude-standard', '--', ...paths])),
+    ...names(await git(root, ['diff', '--name-only', '-z', base, '--', ...paths])),
+    ...names(await git(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', ...paths])),
   ])
   const out: string[] = []
   for (const f of touched) {
@@ -154,26 +167,48 @@ async function mergeFile(root: string, tmp: string, file: string, base: string |
   }
 }
 
+/** base 뒤의 이 컴퓨터 커밋이 하나하나 모두 정한 경로 안만 바꿨는지 (병합 커밋이 있으면 false). 처음과 끝만 견주면 넣었다 지운 파일이 안 보인다 */
+async function commitsInPaths(root: string, paths: string[], base: string): Promise<boolean> {
+  if (await git(root, ['rev-list', '--merges', `${base}..HEAD`])) return false
+  for (const c of lines(await git(root, ['rev-list', `${base}..HEAD`]))) {
+    if (names(await git(root, ['diff-tree', '-z', '-r', '--no-commit-id', '--name-only', c])).some((f) => !inPaths(paths, f))) return false
+  }
+  return true
+}
+
+/**
+ * 이 파일들에 author가 아닌 사람이 쓰고 아직 GitHub에 없는 커밋이 있는지. 파일마다 새 커밋부터 거슬러 보고, 그 커밋의 글이 GitHub에 있던 글이면
+ * 거기까지는 이미 올라간 것이다 (따로 얹어 올린 뒤 이 컴퓨터의 브랜치를 옮기지 못하면 올린 커밋도 base 뒤에 남는다)
+ */
+async function othersUnpublished(root: string, base: string, up: string, files: string[], author: { name: string; email: string }): Promise<boolean> {
+  for (const f of files) {
+    const onGitHub = new Set([await blobOf(root, up, f)])
+    for (const c of lines(await git(root, ['rev-list', `${base}..${up}`, '--', f]))) onGitHub.add(await blobOf(root, c, f))
+    for (const row of lines(await git(root, ['log', '--format=%H %an <%ae>', `${base}..HEAD`, '--', f]))) {
+      const sha = row.slice(0, row.indexOf(' '))
+      if (onGitHub.has(await blobOf(root, sha, f))) break
+      if (row.slice(sha.length + 1) !== `${author.name} <${author.email}>`) return true
+    }
+  }
+  return false
+}
+
 /**
  * 이 컴퓨터의 브랜치를 GitHub에 올린 커밋으로 옮긴다. 올린 커밋은 GitHub 최신 + 이 컴퓨터가 바꾼 정한 경로의 파일이라
  * 이 컴퓨터의 내용을 모두 담는다. 이 컴퓨터에만 있는 커밋(병합 커밋 없이)이 모두 정한 경로 안이고,
  * 바뀌는 파일이 이 컴퓨터에서 고쳐져 있지 않고 추적하지 않는 파일과 겹치지 않을 때만. 옮겼으면 true
  */
 async function adoptPushed(root: string, paths: string[], onTop: string): Promise<boolean> {
-  const base = await git(root, ['merge-base', 'HEAD', onTop])
-  if (await git(root, ['rev-list', '--merges', `${base}..HEAD`])) return false
-  for (const c of lines(await git(root, ['rev-list', `${base}..HEAD`]))) {
-    if (lines(await git(root, ['diff-tree', '-r', '--no-commit-id', '--name-only', c])).some((f) => !inPaths(paths, f))) return false
-  }
+  if (!await commitsInPaths(root, paths, await git(root, ['merge-base', 'HEAD', onTop]))) return false
   // reset --keep은 git이 무시하는 파일을 덮어쓰므로, 새로 생기는 파일과 이름이 같은 파일이 있으면 옮기지 않는다
-  for (const f of lines(await git(root, ['diff', '--name-only', '--diff-filter=A', 'HEAD', onTop]))) {
+  for (const f of names(await git(root, ['diff', '--name-only', '-z', '--diff-filter=A', 'HEAD', onTop]))) {
     if (fs.existsSync(path.join(root, f))) return false
   }
   try { await git(root, ['reset', '--quiet', '--keep', onTop]); return true } catch { return false }
 }
 
 async function publishPathsNow(root: string, paths: string[], opts: PathPublishOptions): Promise<PathPublishResult> {
-  checkPaths(paths)
+  if (!opts.ownCommit) checkPaths(paths)
   const { remote, ref } = await upstreamOf(root)
 
   // 1. 정한 경로만 커밋 (스테이징된 다른 변경은 그대로 둔다).
@@ -181,7 +216,12 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
   let commit: string | null = null
   const who: Record<string, string> = opts.author ? { GIT_AUTHOR_NAME: opts.author.name, GIT_AUTHOR_EMAIL: opts.author.email } : {}
   const changed: string[] = []
-  for (const p of paths) if (await git(root, ['status', '--porcelain', '--', p])) changed.push(p)
+  if (opts.ownCommit) {
+    const own = await opts.ownCommit(who)
+    if (!own) return { commit, pushed: false, files: [], message: t('커밋할 것이 없습니다', 'Nothing to commit') }
+    commit = own.commit; paths = own.paths; opts = { ...opts, message: own.message }
+    checkPaths(paths)
+  } else for (const p of paths) if (await git(root, ['status', '--porcelain', '--', p])) changed.push(p)
   if (changed.length) {
     await git(root, ['add', '--', ...changed])
     await git(root, ['commit', '--only', '-m', opts.message, '--', ...changed], who)
@@ -195,7 +235,7 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
   const up = await git(root, ['rev-parse', '@{upstream}'])
   const base = await git(root, ['merge-base', 'HEAD', up])
   const files: string[] = []
-  for (const f of lines(await git(root, ['diff', '--name-only', base, 'HEAD', '--', ...paths]))) {
+  for (const f of names(await git(root, ['diff', '--name-only', '-z', base, 'HEAD', '--', ...paths]))) {
     if (await blobOf(root, 'HEAD', f) !== await blobOf(root, up, f)) files.push(f)
   }
   if (!files.length) return { commit, pushed: false, files, message: t('올릴 것이 없습니다. 이미 GitHub에 있습니다', 'Nothing to push. It is already on GitHub') }
@@ -207,11 +247,16 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
     await git(root, ['fetch', '--quiet', remote]).catch(() => undefined)
   }
 
-  // 2-a. GitHub가 앞서 있지 않고 이 컴퓨터의 커밋이 모두 정한 경로 안이면 그대로 올린다
-  const outside = lines(await git(root, ['diff', '--name-only', up, 'HEAD'])).filter((f) => !inPaths(paths, f))
-  if (base === up && !outside.length) {
+  // 2-a. GitHub가 앞서 있지 않고 이 컴퓨터의 커밋이 모두 정한 경로 안이면 그대로 올린다.
+  // 커밋마다 본다: 커밋했다가 지운 초고도 커밋째 올리면 GitHub의 이력에 남는다
+  if (base === up && await commitsInPaths(root, paths, up)) {
     await push('HEAD')
     return { commit, pushed: true, files, message: t(`GitHub에 올렸습니다 (${files.length}개 파일)`, `Pushed to GitHub (${files.length} ${files.length === 1 ? 'file' : 'files'})`) }
+  }
+
+  // 아래(3 · 2-b)는 이 컴퓨터의 커밋들을 opts.author의 커밋 하나로 묶는다. 다른 사람의 커밋이 섞여 있으면 그 줄이 작성자의 것으로 보이므로 올리지 않는다
+  if (opts.author && await othersUnpublished(root, base, up, files, opts.author)) {
+    throw new PathSyncError(t(`이 파일에 아직 올리지 않은 다른 사람의 커밋이 있어 묶어 올리지 않았습니다: ${files.join(', ')}. 커밋은 이 컴퓨터에 남아 있습니다. 터미널에서 git pull --rebase로 합친 뒤 올려 주세요`, `Not pushed because these files have someone else's commits that are not on GitHub yet: ${files.join(', ')}. The commits stay on this computer. Merge with git pull --rebase in a terminal, then push`), commit)
   }
 
   // 3. GitHub에서 이 컴퓨터가 모르는 내용으로 바뀐 파일이 있으면 멈춘다
@@ -227,15 +272,23 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-pathmerge-'))
     try {
       const out = new Map<string, string>()
+      const bytes = new Map<string, Buffer>()
       for (const f of conflicts) {
         const ours = await blobOf(root, 'HEAD', f)
         const text = await mergeFile(root, tmp, f, await blobOf(root, base, f), ours, await blobOf(root, up, f), opts.mergeText)
         const disk = path.join(root, f)
-        if (text === null || !fs.existsSync(disk) || await git(root, ['hash-object', '--', f]) !== ours) { out.clear(); break }
+        if (text === null || !fs.existsSync(disk)) { out.clear(); break }
+        // 견주기 전에 읽어 둔다: 견준 뒤에 읽으면 견주는 사이에 저장한 글을 「견준 글」로 안다
+        bytes.set(f, fs.readFileSync(disk))
+        if (await git(root, ['hash-object', '--', f]) !== ours) { out.clear(); break }
         out.set(f, text)
       }
+      // 합친 글을 쓰기 바로 전에, 기다리는 사이(git 호출) 누가 그 파일을 고치지 않았는지 다시 본다.
+      // 여기서부터 쓰기까지는 await가 없어 끼어들 수 없다 (안정성 검토 #3: 사이에 저장한 글을 덮을 수 있었다)
+      // (바이트를 그대로 견준다: 줄 끝 변환 · 필터가 있는 저장소에서도 hash-object와 어긋나지 않게)
+      if (out.size === conflicts.length && [...out.keys()].some((f) => !sameBytes(path.join(root, f), bytes.get(f)))) out.clear()
       if (out.size === conflicts.length) {
-        for (const [f, text] of out) fs.writeFileSync(path.join(root, f), text)
+        for (const [f, text] of out) writeAtomic(path.join(root, f), text)
         await git(root, ['add', '--', ...out.keys()])
         await git(root, ['commit', '--only', '-m', `${opts.message} (merged with GitHub)`, '--', ...out.keys()], who)
         commit = await git(root, ['rev-parse', '--short', 'HEAD'])

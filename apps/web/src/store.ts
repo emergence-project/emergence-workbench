@@ -83,6 +83,15 @@ export const store = {
     if (primitive(fallback) && typeof v !== typeof fallback) return fallback
     return v as T
   },
-  set(key: string, value: unknown) { checkKey(key); try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* 무시 */ } },
+  /** 편의 기록: 적지 못해도 무시한다 */
+  set(key: string, value: unknown) { store.trySet(key, value) },
+  /** 잃으면 안 되는 글: 적었으면 true, 자리가 없거나 저장소가 막혔으면 false */
+  trySet(key: string, value: unknown): boolean { checkKey(key); try { localStorage.setItem(key, JSON.stringify(value)); return true } catch { return false } },
+  /** 이 접두로 시작하는 키들 */
+  keys(prefix: string): string[] {
+    const out: string[] = []
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith(prefix)) out.push(k) } } catch { /* 저장소가 없으면 키도 없다 */ }
+    return out
+  },
   remove(key: string) { try { localStorage.removeItem(key) } catch { /* 무시 */ } },
 }

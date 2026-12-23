@@ -10,6 +10,7 @@ import type { RouteContext } from './context.js'
 import { aiKeyView, readAiKeys, removeAiKey, saveAiKey, useAi } from '../aiKey.js'
 import { installCodexAcp } from '../codexAcp.js'
 import { codexStatus, installCodex, loginCodex, switchCodex } from '../codexCli.js'
+import { CLAUDE_UPDATE_MS, updateClaudeCode } from '../claudeUpdate.js'
 import { releaseChecker } from '../releaseCheck.js'
 import { t } from '../i18n.js'
 import { SYNC_RECHECK_MS, syncDefaultMode, syncDelayMs } from '../syncTiming.js'
@@ -283,7 +284,8 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   }
   /**
    * 다시 시작이 기다리는 에이전트 대화 수 (11/28 "다시 켠 뒤 허락 카드", 11/29 결정 12 "20분까지 기다린 뒤 다시 시작"):
-   * - 차례가 도는 대화는 기다리되 기다리기 시작한 때부터 20분까지만 (restartHold.ts. 그 뒤엔 다시 켜고 같은 세션으로 이어 간다, agentChats.ts resumeRestarted)
+   * - 차례가 도는 대화는 기다리되 기다리기 시작한 때부터 20분까지만 (restartHold.ts. 그 뒤엔 다시 켜고 같은 세션으로 이어 간다, agentChats.ts resumeRestarted).
+   *   그때 시험 · PR 올리기 같은 명령이 도는 중이면 그 명령이 끝날 때까지 10분까지 더 기다린다
    * - 뒤에서 명령(수치 계산 등)이 도는 대화는 한도 없이 기다린다 (다시 켜면 그 계산이 에이전트와 함께 끝나 결과를 잃는다)
    * - 허락 · 계획 카드를 기다리는 대화는 세지 않는다 (다시 켜도 카드가 남는다. 11/20 "미루자"를 바꿈)
    * 기다리는 동안 앱이 저절로 여는 새 차례는 시작하지 않고 줄을 선다 (routes/agentChats.ts의 holding): 도는 차례가 줄어야 기다림이 끝난다.
@@ -302,7 +304,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     return gap && now - bootedAt < gap ? bootedAt + gap : null
   }
   function agentsWorking(): number {
-    const h = ctx.agentChats?.restartHolds() ?? { running: 0, background: 0 }
+    const h = ctx.agentChats?.restartHolds() ?? { running: 0, background: 0, command: 0 }
     return hold.active ? hold.holds(h) : h.running + h.background
   }
   /**
@@ -333,7 +335,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       const busy = agentsWorking()
       quiet = busy || updating || (!late && inflight > 0) ? 0 : quiet + 1
       // 상한이 지나 뒤에서 도는 계산만 기다리는 동안에는 새 차례를 줄 세우지 않는다: 그동안 줄 섰던 차례를 시작한다
-      if (late && busy > 0) ctx.agentChats?.drain()
+      if (late && busy > 0 && !hold.queues()) ctx.agentChats?.drain()
       if (late ? busy > 0 || !!updating : quiet < 2) return
       if (repo.steps.restart()) restartingNow(`${late ? '기다림 상한이 지남' : '일하던 대화가 끝남'} (${short(s.running)} → ${short(s.head)})`)
       else { rlog.event('다시 시작하지 못함 (서비스로 돌지 않음)'); stopWaiting(); ctx.broadcast({ type: 'app', research: null }) } // 다시 시작하지 못함(서비스로 돌지 않음): 줄 세운 차례가 묶이지 않게 푼다
@@ -424,5 +426,9 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     // 새 버전이 없으면 updateApp은 확인만 하고 받기 · 빌드 · 다시 켜기를 하지 않는다
     repeat(app, { first: syncDelayMs(ctx.registry, 'update', every) ?? SYNC_RECHECK_MS, every: () => syncDelayMs(ctx.registry, 'update', every), run: tick,
       onError: (e) => console.error(`app auto update: ${(e as Error).message}`) })
+    // 대화를 돌리는 Claude Code도 최신으로 (새 모델이 목록에 보이게). 앱 업데이트를 수동으로 두었으면 이것도 저절로 하지 않는다
+    const claudeLog = errorLog('claude code update')
+    repeat(app, { first: 60_000, every: () => syncDelayMs(ctx.registry, 'update', every) === null ? null : CLAUDE_UPDATE_MS, onError: (e) => claudeLog.fail(e),
+      run: async () => { await updateClaudeCode(); claudeLog.ok() } })
   }
 }

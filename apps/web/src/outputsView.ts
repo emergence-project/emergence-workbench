@@ -4,11 +4,52 @@ import { useQuery } from '@tanstack/react-query'
 import { outputsApi, type OutputGroup, type OutputRow, type OutputState } from './api'
 import { qk } from './queries'
 import { t } from './i18n'
+import { go } from './router'
 
 /** 프로젝트의 작업물 (화면 캐시: 사이드바 줄 · 작업물 화면 · 정보 칸이 함께 쓴다) */
 export function useOutputs(rid: string, enabled = true) {
-  return useQuery({ queryKey: qk.outputs(rid), queryFn: () => outputsApi(rid).list(), enabled })
+  return useQuery({ queryKey: qk.outputs(rid), queryFn: () => outputsApi(rid).list().then((r) => { for (const o of r.outputs) names.set(`${rid}/${o.id}`, o.name); return r }), enabled })
 }
+/** 작업물 탭 · 위치 표시의 이름. 목록을 읽기 전이나 지운 것은 폴더 이름 */
+const names = new Map<string, string>()
+export const outputName = (rid: string, id: string): string => names.get(`${rid}/${id}`) ?? id
+
+const PICTURE = /\.(png|jpe?g|gif|svg|webp|eps)$/i
+const FIGURE_DIR = /^(figs?|figures?|images?|img|plots?|그림)$/i
+/**
+ * 저장소에 이미 있는 그림: 그림 확장자의 파일과, 그림 폴더(figs · figures · images …) 안의 PDF (그 밖의 PDF는 논문 · 원고라 세지 않는다).
+ * 작업물 폴더와 점으로 시작하는 폴더는 뺀다. first = 그림이 가장 많은 폴더의 첫 그림
+ */
+export function repoFigures(files: readonly { path: string }[]): { count: number; first: string | null } {
+  const dirs = new Map<string, string[]>()
+  for (const { path } of files) {
+    const seg = path.split('/').slice(0, -1), dir = seg.join('/')
+    if (seg.some((s) => s.startsWith('.')) || path.startsWith('workbench/outputs/')) continue
+    if (PICTURE.test(path) || (/\.pdf$/i.test(path) && seg.some((s) => FIGURE_DIR.test(s)))) dirs.set(dir, [...(dirs.get(dir) ?? []), path])
+  }
+  const groups = [...dirs.values()].sort((a, b) => b.length - a.length)
+  return { count: groups.reduce((n, g) => n + g.length, 0), first: groups[0]?.[0] ?? null }
+}
+
+/** 작업물을 가운데 탭으로 연다 (카드 두 번 누르기 · ⋯ 「탭으로 열기」 · 대화 안 카드) */
+export const openOutputTab = (rid: string, id: string) => go({ page: 'output', rid, id })
+
+/**
+ * 카드를 누른 뒤 곧바로 같은 자리를 한 번 더 누르면 run (두 번 누르기). dblclick을 쓰지 않는 까닭: 첫 누름이 정보 칸을 열면
+ * 카드 격자가 좁아져, 둘째 누름이 다른 카드나 정보 칸에 떨어진다. 그 둘째 누름은 여기서 거두어 다른 것을 누르지 않게 한다
+ */
+export function onSecondPress(first: { clientX: number; clientY: number; timeStamp: number }, run: () => void) {
+  const { clientX: x, clientY: y, timeStamp: at } = first
+  const next = (e: MouseEvent) => {
+    document.removeEventListener('click', next, true)
+    if (e.timeStamp - at > SECOND_PRESS_MS || Math.hypot(e.clientX - x, e.clientY - y) > 6) return
+    e.preventDefault()
+    e.stopPropagation()
+    run()
+  }
+  document.addEventListener('click', next, true)
+}
+const SECOND_PRESS_MS = 500
 
 // ---------- 고른 작업물 (작업물 화면 ↔ 오른쪽 정보 칸) ----------
 
@@ -115,6 +156,20 @@ export function filterOutputs(list: readonly OutputRow[], f: OutputFilter): Outp
 /** 나눔: 보관이 아닌 것(격자) · 보관(접힌 칸) */
 export function splitArchived(list: readonly OutputRow[]): { live: OutputRow[]; archived: OutputRow[] } {
   return { live: list.filter((o) => o.state !== 'archived'), archived: list.filter((o) => o.state === 'archived') }
+}
+
+/**
+ * 작업물 탭의 ← →가 넘기는 차례 (12/23 피드백): 작업물 화면에서 마지막으로 본 필터 · 정렬의 차례, 보관은 뺀다.
+ * 차례를 적어 두고 쓴다: 확인함으로 바꾸면 목록에서는 기다림 아래로 내려가는데, 그때마다 다시 세면 넘기다 건너뛰는 것이 생긴다
+ */
+const orders = new Map<string, string[]>()
+export const keepOutputOrder = (rid: string, ids: string[]) => { orders.set(rid, ids) }
+/** 적어 둔 차례에 이것이 없으면(주소로 바로 엶 · 새로 옴) 기본 차례로 다시 적는다. 보관한 것이면 빈 목록 */
+export function outputOrder(rid: string, all: readonly OutputRow[], id: string): string[] {
+  const live = splitArchived(all).live, has = new Set(live.map((o) => o.id))
+  if (!has.has(id)) return []
+  if (!orders.get(rid)?.includes(id)) orders.set(rid, sortOutputs(live, 'recent').map((o) => o.id))
+  return (orders.get(rid) ?? []).filter((x) => has.has(x))
 }
 
 /** 상태별 수 (둘째 줄 요약) */

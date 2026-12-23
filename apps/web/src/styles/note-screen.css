@@ -44,7 +44,8 @@
 @container note-toolbar (max-width: 640px) { .cn-confirm .cn-confirm-text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } }
 @container note-toolbar (max-width: 600px) {
   .nt-with-view { display: flex; flex-wrap: wrap; padding-block: var(--sp-1); }
-  .nt-with-view .nt-left { flex: 1 1 auto; max-width: 40%; }
+  /* 제목이 먼저 줄어든다: 자리가 남는데 단추가 아랫줄로 밀리지 않게 (12/22) */
+  .nt-with-view .nt-left { flex: 1 1 120px; max-width: 40%; }
   .nt-view { flex: none; }
   .nt-with-view .nt-right { flex: 1 0 auto; }
 }
@@ -101,7 +102,7 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .tree-chev { flex: none; width: 22px; height: 26px; display: grid; place-items: center; color: var(--text-3); border-radius: var(--r-xs); }
 .tree-chev span { display: inline-block; transition: transform .12s; }
 .tree-head.open .tree-chev span { transform: rotate(90deg); }
-.tree-name { flex: 1; min-width: 0; text-align: left; padding: 5px 0; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tree-name { flex: 1; min-width: 0; text-align: left; padding: var(--sp-1) 0; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tree-head.open .tree-name, .tree-head.on .tree-name { font-weight: var(--fw-strong); }
 .tree-head .n { flex: none; padding-right: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .tree-notes { margin: 1px 0 var(--sp-1) 10px; padding-left: var(--sp-2); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px; }
@@ -171,8 +172,8 @@ button.note-status-control:hover { background: var(--bg-hover); }
 @media (prefers-reduced-motion: reduce) { .rs-sec > summary .chev { transition: none; } }
 
 /* 왼쪽 사이드바 줄의 선 그림 */
-.side-row .q-ico { display: inline-grid; place-items: center; width: 16px; color: var(--text-2); }
-.side-row .q-ico svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+:is(.side-row, .side-sub) .q-ico { display: inline-grid; place-items: center; width: 16px; color: var(--text-2); }
+:is(.side-row, .side-sub) .q-ico svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 두 칸으로 나눠 노트 칸이 좁을 때: 제목 옆 부가 정보는 다음 줄로 내린다 */
 .ws-slot { container-type: inline-size; }

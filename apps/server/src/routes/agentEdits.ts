@@ -6,7 +6,8 @@ import { parseBody, replies } from '../contract.js'
 import path from 'node:path'
 import { conceptFileOf, conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
 import { agentWrite, AgentEditStore, decide, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
-import { cleanBeforeAgent, commitAgentWrite, commitTakenSuggestion } from '../agentCommit.js'
+import { commitAgentWrite, commitTakenSuggestion, repoTopOf } from '../agentCommit.js'
+import { collectWrites } from '../writeLog.js'
 import { CLAIM_MIN, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
 import { OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, turnOver } from '../agentSuggestChat.js'
 import { ReviseState, type Revising } from '../agentSuggestRevise.js'
@@ -48,19 +49,19 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   const targetFileOrNull = (tg: EditTarget): string => { try { return targetFile(io(), tg) } catch { return '' } }
   const conceptBody = (id: string): string | undefined => { try { return readConceptMd(registry.libraryPath, id).body } catch { return undefined } }
   /**
-   * 에이전트 쓰기. 쓰기 전에 그 파일이 깨끗하면(사람의 커밋 안 한 고침이 없으면) 쓴 뒤 그 파일만 에이전트 이름으로 커밋해 올린다
+   * 에이전트 쓰기. 쓰기 전에 그 파일이 깨끗했으면(사람의 커밋 안 한 고침이 없었으면) 에이전트가 쓴 글만 에이전트 이름으로 커밋해 올린다
    * (11/8 15:16 진행 ①, agentCommit.ts). 올리지 못해도 쓰기는 그대로이고, 다음에 사람이 올릴 때 함께 올라간다
    */
   const writeAsAgent = async (w: Parameters<typeof agentWrite>[2]) => {
-    const clean = opts.agentCommits === false ? null : await cleanBeforeAgent(targetFileOrNull(w.target))
+    const top = opts.agentCommits === false ? null : await repoTopOf(targetFileOrNull(w.target))
     // 사람이 마지막에 쓴 문단은 제안으로 (11/16 시안 2절 ②). 개념노트도 같다 (12/1 「개념노트 초안 검토」 시안 ③): 본문만 본다(머리말은 에이전트 쓰기가 건드리지 않는다)
     // 주인을 모르면(null: git 밖 · 이력을 읽지 못함) 모든 문단을 사람 것으로 보아 제안으로 올린다 (12/1, agentEdits.ts unknownOwnerBlocks).
     // 예제 모드만 예전처럼 바로 쓴다: 예제 글은 사용자가 쓴 글이 아니고 예제 폴더에는 git이 없다
     const owned = await humanBlocks(targetFileOrNull(w.target), w.target.kind === 'concept' ? conceptBody(w.target.id) : undefined)
     const mine = owned === null && opts.sandbox ? undefined : owned
-    const r = agentWrite(io(), store(), { ...w, mine })
-    if (r.ok && clean && r.hash !== w.baseHash) {
-      void commitAgentWrite(clean, w.agent, w.summary).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))
+    const { result: r, writes } = collectWrites(() => agentWrite(io(), store(), { ...w, mine }))
+    if (r.ok && top && r.hash !== w.baseHash) {
+      void commitAgentWrite(top, writes, w.agent, w.summary).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))
     }
     return r
   }
@@ -283,11 +284,11 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const b = parseBody(C.SuggestionBody, req.body)
     const s = store()
     const found = (s.read(true).suggestions ?? []).find((x) => x.id === b.id)
-    const clean = b.take && found && opts.agentCommits !== false ? await cleanBeforeAgent(targetFileOrNull(found.target)) : null
-    const r = decideSuggestion(io(), s, b.id, b.take)
+    const top = b.take && found && opts.agentCommits !== false ? await repoTopOf(targetFileOrNull(found.target)) : null
+    const { result: r, writes } = collectWrites(() => decideSuggestion(io(), s, b.id, b.take))
     reviseFailed.delete(b.id)
     if (revising.get(b.id)?.chat) revising.delete(b.id) // 대화에 맡긴 것: 그 대화가 뒤에 다시 써도 없어진 제안은 되살아나지 않는다 (새 제안이 된다)
-    if (r.hash && clean) void commitTakenSuggestion(clean, r.suggestion.by, r.suggestion.title).catch((e: unknown) => app.log.warn(e, '받은 제안 커밋 실패'))
+    if (r.hash && top) void commitTakenSuggestion(top, writes, r.suggestion.by, r.suggestion.title).catch((e: unknown) => app.log.warn(e, '받은 제안 커밋 실패'))
     await notify(r.suggestion.target)
     return { ok: true, ...(r.hash && { hash: r.hash }) }
   })

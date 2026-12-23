@@ -3,8 +3,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { agentAuthor, cleanBeforeAgent, commitAgentWrite, commitTakenSuggestion } from './agentCommit.js'
+import { agentAuthor, commitAgentWrite, commitTakenSuggestion, repoTopOf } from './agentCommit.js'
 import { buildApp } from './app.js'
+import { writeAtomic } from './fsutil.js'
+import { collectWrites } from './writeLog.js'
 
 let tmp: string
 beforeAll(() => { tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-agentcommit-')) })
@@ -12,6 +14,9 @@ afterAll(() => { fs.rmSync(tmp, { recursive: true, force: true }) })
 
 const g = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
 const write = (dir: string, file: string, text: string) => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), text) }
+
+/** 에이전트의 쓰기 하나 (앱의 쓰기 길 writeAtomic으로) */
+const wrote = (dir: string, file: string, text: string) => collectWrites(() => writeAtomic(path.join(dir, file), text)).writes
 
 function setup(name: string) {
   const remote = path.join(tmp, `${name}.git`)
@@ -28,6 +33,7 @@ describe('에이전트 저장은 에이전트 이름으로 커밋 (11/8 15:16 �
   it('에이전트 이름을 git 작성자로', () => {
     expect(agentAuthor('claude')).toEqual({ name: 'Claude', email: 'claude@agents.emergence-workbench' })
     expect(agentAuthor('codex').name).toBe('Codex')
+    expect(agentAuthor('x-Antigravity')).toEqual({ name: 'Antigravity', email: 'antigravity@agents.emergence-workbench' })
     expect(agentAuthor(undefined).name).toBe('Agent')
   })
 
@@ -35,11 +41,9 @@ describe('에이전트 저장은 에이전트 이름으로 커밋 (11/8 15:16 �
     const { remote, mac } = setup('clean')
     const note = path.join(mac, 'workbench/topics/t/n/note.md')
     write(mac, 'workbench/topics/t/m/note.md', '# Other\n\nhuman draft\n') // 다른 노트: 사람이 고치는 중
-    const at = await cleanBeforeAgent(note)
-    expect(at).toEqual({ top: fs.realpathSync(mac), rel: 'workbench/topics/t/n/note.md' })
-    write(mac, 'workbench/topics/t/n/note.md', '# Note\n\nMine.\n\nAgent paragraph.\n')
-    const r = await commitAgentWrite(at!, 'claude', 'add a paragraph')
-    expect(r?.pushed).toBe(true)
+    expect(await repoTopOf(note)).toBe(fs.realpathSync(mac))
+    const r = await commitAgentWrite(mac, wrote(mac, 'workbench/topics/t/n/note.md', '# Note\n\nMine.\n\nAgent paragraph.\n'), 'claude', 'add a paragraph')
+    expect(r.pushed).toBe(true)
     expect(g(remote, 'log', '-1', '--format=%an <%ae>|%s', 'main')).toBe('Claude <claude@agents.emergence-workbench>|Claude: add a paragraph')
     expect(g(remote, 'show', '--name-only', '--format=', 'main')).toBe('workbench/topics/t/n/note.md')
     expect(fs.readFileSync(path.join(mac, 'workbench/topics/t/m/note.md'), 'utf8')).toContain('human draft')
@@ -51,18 +55,20 @@ describe('에이전트 저장은 에이전트 이름으로 커밋 (11/8 15:16 �
 
   it('사람이 커밋하지 않은 고침이 있는 파일은 섞이므로 커밋하지 않는다', async () => {
     const { mac } = setup('dirty')
+    const head = g(mac, 'rev-parse', 'HEAD')
     write(mac, 'workbench/topics/t/n/note.md', '# Note\n\nMine, edited.\n')
-    expect(await cleanBeforeAgent(path.join(mac, 'workbench/topics/t/n/note.md'))).toBeNull()
+    expect((await commitAgentWrite(mac, wrote(mac, 'workbench/topics/t/n/note.md', '# Note\n\nMine, edited.\n\nAgent.\n'), 'claude')).commit).toBeNull()
+    // 추적하지 않는 파일도 사람이 아직 올리지 않은 글이다
     write(mac, 'workbench/topics/t/n/new.md', 'untracked\n')
-    expect(await cleanBeforeAgent(path.join(mac, 'workbench/topics/t/n/new.md'))).toBeNull()
-    expect(await cleanBeforeAgent('')).toBeNull()
+    expect((await commitAgentWrite(mac, wrote(mac, 'workbench/topics/t/n/new.md', 'untracked\n\nAgent.\n'), 'claude')).commit).toBeNull()
+    expect(g(mac, 'rev-parse', 'HEAD')).toBe(head)
+    expect(await repoTopOf('')).toBeNull()
   })
 
   it('받은 제안은 내 이름으로, 그 에이전트는 Co-Authored-By로 커밋한다 (11/16 ②)', async () => {
     const { remote, mac } = setup('taken')
-    const at = await cleanBeforeAgent(path.join(mac, 'workbench/topics/t/n/note.md'))
-    write(mac, 'workbench/topics/t/n/note.md', '# Note\n\nMine, as Claude suggested.\n')
-    expect((await commitTakenSuggestion(at!, 'claude', 'Note'))?.pushed).toBe(true)
+    const writes = wrote(mac, 'workbench/topics/t/n/note.md', '# Note\n\nMine, as Claude suggested.\n')
+    expect((await commitTakenSuggestion(mac, writes, 'claude', 'Note')).pushed).toBe(true)
     expect(g(remote, 'log', '-1', '--format=%an|%s|%b', 'main')).toBe('Researcher|제안 받기: Note|Co-Authored-By: Claude <claude@agents.emergence-workbench>')
   })
 })

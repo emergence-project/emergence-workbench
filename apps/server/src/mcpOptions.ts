@@ -1,0 +1,30 @@
+/** MCP 서버를 여는 자리(대화 · 중앙 · 앱 밖)마다 다른 것 (mcp.ts에서 나눔: 파일 줄 한도) */
+import type { ChatAsked } from '@rw/core/contract/agentChats'
+import type { ServerPlugin } from './plugins/index.js'
+
+export interface McpOptions {
+  baseUrl?: string
+  key?: string
+  fetch?: typeof fetch
+  /** 앱 고치기 대화 안에서 열 때 그 대화 id (app_submit · app_merge · app_checks · feedback_answer를 더한다) */
+  appChat?: string | undefined
+  /** 중앙 대화 안에서 열 때 (chat_list · chat_open · chat_send · chat_close를 더한다, 11/16) */
+  central?: boolean | undefined
+  /** 중앙이 아닌 앱 안 대화의 id (central_help를 더한다, 11/19) */
+  chat?: string | undefined
+  /** 앱이 일 하나만 시켜 연 대화의 그 일 (명세 110) */
+  asked?: ChatAsked['kind'] | undefined
+  /** 받는 지침을 프롬프트에 받은 대화 (없으면 앱 안 대화면 받았다고 본다) */
+  guided?: boolean
+  /** 그 대화가 아직 첫 줄 제목이다 (chat_title을 더한다, 12/2) */
+  naming?: boolean
+  /** 프로젝트의 주 대화 (chat_open을 더한다, 명세 111) */
+  main?: boolean
+  /** 노트 쓰기 도구를 뺀다 (명세 112) */
+  notesOff?: boolean
+  outside?: boolean
+  screen?: boolean
+  account?: string
+  plugins?: readonly ServerPlugin[]
+  groupRoom?: boolean
+}

@@ -14,6 +14,7 @@ summary:
   en: How many conversations run at once is set by this computer's size and free memory; the rest wait in the queue and start by themselves when room frees. Central and the urgent app fix it opens do not queue.
 code:
   - apps/server/src/agentChatsBase.ts
+  - apps/server/src/agentChatsStored.ts
   - apps/server/src/agentChatsRun.ts
   - apps/server/src/appMemory.ts
 ---

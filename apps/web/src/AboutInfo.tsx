@@ -1,5 +1,5 @@
 import type { AboutPart, AboutSection } from './aboutContent'
-import { sectionAnchor } from './aboutContent'
+import { sectionAnchor } from './about/places'
 import { checkRecord, checkState, lastPr, prsSince, useAboutChecks } from './aboutChecks'
 import type { AboutCheck } from './api'
 import { portUrl } from './about/code'
@@ -40,7 +40,7 @@ export function AboutInfo({ part, at, onHistory }: { part: AboutPart; at: number
             {review.state === 'unchecked' && <span className="turn-dot pale" aria-hidden />}
             <span>{review.text}</span>
             {/* 확인 상태에서 이력으로: 확인 전이면 그 절의 가장 최근 확인 전 줄을 고른다 (「확인 전 ›」과 같은 길) */}
-            {pr > 0 && <TextButton type="button" data-ui="이력 열기" onClick={onHistory}>{t('이력 ›', 'History ›')}</TextButton>}
+            {pr > 0 && <TextButton type="button" data-ui="이력 열기" onClick={onHistory}>{t('버전 기록 ›', 'Version history ›')}</TextButton>}
           </span>
         )}
         file={sec.file && <code title={`${sec.file.startsWith('principles/') ? 'apps/web/src/about' : 'docs/about'}/${sec.file}.md`}>about/{sec.file}.md</code>}

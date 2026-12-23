@@ -240,6 +240,46 @@ names:
   # 영어 뜻은 소개의 영어 글, 소개에 없던 이름은 새로 옮겼다. 용어표의 「승인 · 반려」 줄은 위의 승인 · 재처리(12/5)와 겹쳐 옮기지 않았다.
   # 화면 문구 검사(check-wording)는 이 줄의 쓰지 않을 말을 세지 않는다. 화면 글의 예전 이름 가운데 일부는 scripts/ci/check-design.mjs의 OLD_TERMS(손으로 적은 목록)가 막는다.
   # 용어표 「승인 · 반려」 줄의 쓰지 않을 말(수정 요청 · 거절)은 옮기지 않았다.
+  - name: "버전 기록"
+    en: "Version history"
+    kind: screen
+    meaning:
+      ko: "노트나 블록 하나를 고친 커밋의 목록. 커밋을 고르면 바뀐 글을 본문에 겹쳐 보입니다. git에서 읽습니다"
+      en: "The list of commits that changed a note or one block. Selecting a commit shows the changed text over the body. The app reads it from git"
+    avoid:
+      ko: [이력 보기]
+      en: [Show history]
+    source: 명세 123
+  - name: "작업 문서"
+    en: "Task document"
+    kind: screen
+    meaning:
+      ko: "형식 2 작업을 여는 화면. 다섯 절(목표 · 끝낼 조건 · 계획, 결론, 과정, 남은 문제 · 다음 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다"
+      en: "The screen of a format 2 task. The five sections (goal, end condition and plan; conclusion; process; open issues and next; your comments) and the appendix \"Runs and checks\" are on one page"
+    avoid:
+      ko: []
+      en: []
+    source: 명세 107
+  - name: "주장 카드"
+    en: "Claim card"
+    kind: screen
+    meaning:
+      ko: "작업 문서 2절에서 주장 하나를 보이고 판정하는 카드. 상단줄에 주장 번호와 상태, 본문에 조건 · 근거 · 판정할 것이 있습니다"
+      en: "The card in section 2 of a task document that shows one claim and takes your verdict. The top line has the claim number and status; the body has the condition, evidence and what to judge"
+    avoid:
+      ko: []
+      en: []
+    source: 명세 107
+  - name: "근거 줄"
+    en: "Evidence line"
+    kind: screen
+    meaning:
+      ko: "주장 카드에서 근거 하나를 보이는 줄. 실행 칩, 기록에서 계산한 사실, 주의 태그가 차례로 놓입니다"
+      en: "A line in a claim card that shows one piece of evidence: the run chip, the facts computed from the records, and caution tags"
+    avoid:
+      ko: []
+      en: []
+    source: 명세 107
   - name: "레일"
     en: "Rail"
     kind: screen
@@ -510,6 +550,26 @@ names:
       ko: []
       en: []
     source: 디자인 시스템 5절 용어표 (10/7)
+  - name: "댓글"
+    en: "Ask"
+    kind: screen
+    meaning:
+      ko: "보는 것(그림 · 표 · 글 · PDF)의 한 곳을 가리켜 에이전트에게 보내는 말. 내 기록인 \"코멘트\"와 다르다"
+      en: "Words sent to the agent about one place in what you are viewing (picture, table, text, PDF). Not a \"comment\", which is your own record"
+    avoid:
+      ko: []
+      en: []
+    source: 명세 122 (12/22 사용자 승인)
+  - name: "알약 막대"
+    en: "Pill bar"
+    kind: screen
+    meaning:
+      ko: "보는 것 위의 둥근 도구 줄(댓글 | 확대/축소 | 그곳의 것 | ⋯)"
+      en: "The rounded row of tools above what you are viewing (Ask | zoom | what that place adds | ⋯)"
+    avoid:
+      ko: []
+      en: []
+    source: 명세 122 (12/22 사용자 승인)
   - name: "점검"
     en: "Check"
     kind: screen

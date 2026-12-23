@@ -285,7 +285,7 @@ describe('중앙의 계정과 피드백 수', () => {
     const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> { seen.push(input); yield { type: 'session', id: 's' }; yield { type: 'result', ok: true } }
     const fb = path.join(dir, 'feedback')
     fs.cpSync(FIX, fb, { recursive: true })
-    const accounts = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/bin/true', home: path.join(dir, 'home') })
+    const accounts = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home: path.join(dir, 'home') })
     const pro = accounts.add('Pro').accounts[1]!.id
     const chats = new CentralChats({ dir, runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, accounts: { claude: accounts }, feedback: { dir: fb } })
     const waiting = chats.feedbackTurns().items.filter((i) => !i.taken && !i.chat).length

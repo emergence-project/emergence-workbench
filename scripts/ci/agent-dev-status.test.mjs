@@ -18,6 +18,15 @@ const OPEN = [
   { number: 12, title: '도는 PR', headRefName: 'b', autoMergeRequest: { mergeMethod: 'SQUASH' }, statusCheckRollup: [check('SUCCESS'), check('run')] },
   { number: 13, title: '통과한 PR', headRefName: 'c', autoMergeRequest: null, statusCheckRollup: [check('SUCCESS'), check('SKIPPED'), { __typename: 'StatusContext', state: 'SUCCESS' }] },
   { number: 14, title: '가'.repeat(100), headRefName: 'd', autoMergeRequest: null, statusCheckRollup: [] },
+  // 새 실행이 앞 실행을 취소하고 통과했다. 취소된 것도 목록에 남는다 (12/22)
+  { number: 15, title: '취소 뒤 통과한 PR', headRefName: 'e', autoMergeRequest: null, statusCheckRollup: [
+    { ...check('SUCCESS'), name: 'protected', startedAt: '2026-12-20T02:00:00Z' }, { ...check('CANCELLED'), name: 'protected', startedAt: '2026-12-20T01:00:00Z' }] },
+  { number: 16, title: '취소만 된 PR', headRefName: 'f', autoMergeRequest: null, statusCheckRollup: [{ ...check('CANCELLED'), name: 'check', startedAt: '2026-12-20T01:00:00Z' }] },
+  { number: 17, title: '다시 돌려 실패한 PR', headRefName: 'g', autoMergeRequest: null, statusCheckRollup: [
+    { ...check('SUCCESS'), name: 'check', startedAt: '2026-12-20T01:00:00Z' }, { ...check('FAILURE'), name: 'check', startedAt: '2026-12-20T02:00:00Z' }] },
+  // 새 실행이 줄에 서 있어 시작한 때가 없다
+  { number: 18, title: '다시 기다리는 PR', headRefName: 'h', autoMergeRequest: null, statusCheckRollup: [
+    { ...check('run'), name: 'check', startedAt: '0001-01-01T00:00:00Z' }, { ...check('SUCCESS'), name: 'check', startedAt: '2026-12-20T01:00:00Z' }] },
 ]
 const MERGED = [1, 2, 3, 4, 5, 6].map((n) => ({ number: 100 + n, title: `합친 것 ${n}`, mergedAt: `2026-12-0${n}T00:00:00Z` }))
 
@@ -31,6 +40,11 @@ before(() => {
   fs.writeFileSync(path.join(repo, '.agents/specs/archive/1-old.md'), '# 1 옛것\n\n**승인.** 예전\n')
   fs.writeFileSync(path.join(repo, '.agents/specs/2-yes.md'), '# 2 승인한 명세\n\n**승인.** 2026-12-11 「좋아」\n')
   fs.writeFileSync(path.join(repo, '.agents/specs/3-no.md'), '# 3 승인 전 명세\n\n**승인.**\n')
+  fs.writeFileSync(path.join(repo, '.agents/specs/4-heading.md'), '# 4 절로 승인한 명세\n\n## 승인\n\n사용자 승인(12/13): 「승인」\n')
+  fs.writeFileSync(path.join(repo, '.agents/specs/5-notyet.md'), '# 5 아직인 명세\n\n**승인.**\n승인 전. 조각마다 받는다.\n')
+  // 날짜가 없으면 어떤 말이든 승인으로 보지 않는다
+  fs.writeFileSync(path.join(repo, '.agents/specs/6-waiting.md'), '# 6 기다리는 명세\n\n**승인.** (사용자 승인을 기다린다)\n')
+  fs.writeFileSync(path.join(repo, '.agents/specs/7-bullet.md'), '# 7 줄로 적은 명세\n\n## 승인\n\n- 승인 전 (12/20에 보임)\n')
   const git = (...a) => execFileSync('git', ['-C', repo, ...a], { stdio: 'ignore' })
   git('init', '-q', '-b', 'work')
   git('add', '-A')
@@ -89,6 +103,14 @@ test('절마다 나오고 CI 네 경우 · 자동 합치기 · 제목 자르기�
   const specs = section(out, '진행 중인 명세')
   assert.match(specs, /`2-yes.md` 2 승인한 명세 · 승인함/)
   assert.match(specs, /`3-no.md` 3 승인 전 명세 · 승인 전/)
+  assert.match(specs, /`4-heading.md` 4 절로 승인한 명세 · 승인함/)
+  assert.match(specs, /`5-notyet.md` 5 아직인 명세 · 승인 전/)
+  assert.match(open, /#15 취소 뒤 통과한 PR · `e` · CI 통과\n/)
+  assert.match(open, /#16 취소만 된 PR · `f` · CI 취소됨\n/)
+  assert.match(open, /#17 다시 돌려 실패한 PR · `g` · CI 실패\n/)
+  assert.match(open, /#18 다시 기다리는 PR · `h` · CI 도는 중/)
+  assert.match(specs, /`6-waiting.md` 6 기다리는 명세 · 승인 전/)
+  assert.match(specs, /`7-bullet.md` 7 줄로 적은 명세 · 승인 전/)
   assert.doesNotMatch(specs, /README|옛것/)
   assert.equal(section(out, '피드백'), '', '피드백 폴더가 없으면 절을 뺀다')
   assert.match(section(out, '이 폴더'), /브랜치 `work` · 고친 파일 1개/)

@@ -137,7 +137,7 @@ export function CentralBoard({ onPick, titled = true }: { onPick?(): void; title
         {r.noReport && <Tag title={t('보고 없이 끝나 앱이 한 번 다시 부탁했지만 이번에도 보고가 없습니다', 'It ended without a report; the app asked once more and still got none')}>{t('보고 없음', 'No report')}</Tag>}
         <span className={r.mark === 'user' && r.group === 'turn' ? 'cb-stage turn' : r.mark === 'error' ? 'cb-stage error' : 'cb-stage'}>{r.stage}</span>
         {r.extras.map((x) => <span key={x}>· {x}</span>)}
-        {r.stalled !== undefined && <span className="cb-stall">{t(`정체 · ${r.stalled}분 그대로`, `Stalled · ${r.stalled} min unchanged`)}</span>}
+        {r.stalled !== undefined && <Tag caution>{t(`정체 · ${r.stalled}분 그대로`, `Stalled · ${r.stalled} min unchanged`)}</Tag>}
       </span>
     </>
     // 허락을 기다리는 줄 (12/1): 줄을 누르면 전처럼 그 대화로 가고, 줄 아래에 그 대화의 허락 카드가 펼쳐져 여기서 바로 답한다

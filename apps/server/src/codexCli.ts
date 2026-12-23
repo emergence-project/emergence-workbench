@@ -238,7 +238,7 @@ export function codexAppGuideArgs(cwd: string): string[] {
   return ['-c', 'project_doc_max_bytes=0', '-c', `skills.config=[${skills}]`]
 }
 
-export async function codexAsk(configDir: string, cwd: string, prompt: string, file?: string, pick: { model?: string; effort?: string } = {}): Promise<string> {
+export async function codexAsk(configDir: string, cwd: string, prompt: string, file?: string, pick: { model?: string; effort?: string; env?: Record<string, string> } = {}): Promise<string> {
   const bin = codexBin(configDir)
   if (!bin) throw new WorkbenchError(503, t('Codex가 없습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 다시 연결해 주세요', 'Codex is missing. Connect ChatGPT again in the Codex "This computer" row in Settings › Agents › Accounts'))
   if (!process.env.RW_CODEX_BIN && !codexLoggedIn(bin)) throw new WorkbenchError(401, t('ChatGPT 로그인이 필요합니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 연결해 주세요', 'ChatGPT sign-in is needed. Connect ChatGPT in the Codex "This computer" row in Settings › Agents › Accounts'))
@@ -252,7 +252,7 @@ export async function codexAsk(configDir: string, cwd: string, prompt: string, f
   /** 한 번 돌린다. 답이 없으면 종료 코드와 stderr 끝 */
   const run = (pickArgs: string[]) => new Promise<{ answer: string } | { code: number | null; err: string }>((resolve, reject) => {
     fs.rmSync(out, { force: true })
-    const p = spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...pickArgs, ...codexAppGuideArgs(cwd), '--cd', cwd, '--output-last-message', out, '-'], { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    const p = spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...pickArgs, ...codexAppGuideArgs(cwd), '--cd', cwd, '--output-last-message', out, '-'], { cwd, env: { ...process.env, ...pick.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     let err = ''
     p.stdout.resume()
     p.stderr.on('data', (d: Buffer) => { err = (err + d.toString()).slice(-4000) })

@@ -31,6 +31,7 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
 - 변경사항마다 「승인」(받아들임, 파일은 그대로) · 「묻기」(왜 바꿨는지 묻거나 다시 고쳐 달라고 함, 에이전트의 답이 그 자리에 붙음) · 「수정」 · 「되돌리기」(이 부분만 수정 전 글로)를 합니다.
 - 에이전트가 적은 고친 이유 한 줄은 그 변경사항에 붙습니다. 「에이전트가 적은 고친 까닭」은 이번 고침 묶음 전체를 왜 했는지이고, 변경사항의 이유와 같은 말은 빼고 보입니다.
 - 개념노트의 고침은 라이브러리 쪽 수정 검토(지식 첫 화면 점검의 「수정 검토」)에 있습니다.
+- 사용자가 작업의 승인한 주장을 「노트에 반영」으로 넣은 문단도 여기서 검토합니다. 표의 「출처」 칸과 변경사항의 절 줄이 그 문단의 출처 링크(작업 · 주장)를 보입니다. 앱은 이 칸을 노트 본문의 링크에서 셉니다.
 - 사용자가 확인한 노트는 에이전트가 쓰지 않고 「확인된 노트 수정 요청」으로 남깁니다. 그 대화에서 허락하면 에이전트가 다시 씁니다.
 - 사용자가 쓴 문단을 에이전트가 고친 것은 바로 바뀌지 않고 제안으로 남습니다(「내 문단에 대한 제안」).
 ### 목적
@@ -64,6 +65,7 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
 - For each change, the user chooses "Approve" (accept; the file stays as it is), "Ask" (ask why it changed or ask for another change; the agent's answer appears there), "Edit" or "Revert" (only this part goes back to the text before the change).
 - The one-line reason an agent wrote stays with that change. "Why the agent changed it" says why the whole batch was made, without the words already in the reasons of the changes.
 - Changes to concept notes are in the edit review of the library ("Edit review" in the check of the knowledge home).
+- Paragraphs the user added with "Put in a note" from an approved claim of a task are reviewed here too. The "Source" column of the table and the section row of the change show the source link (task · claim) of that paragraph. The app reads it from the link in the note's text.
 - An agent does not write to a note the user has confirmed. It leaves a "Change request for a confirmed note" instead, and writes again when the user allows it in that conversation.
 - When an agent changes a paragraph the user wrote, the paragraph does not change at once. The change stays as a suggestion ("Suggestions on your paragraphs").
 ### Purpose

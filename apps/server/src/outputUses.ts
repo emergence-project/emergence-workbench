@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
+import { OUTPUT_IN_TEXT } from '@rw/core'
 import { LIBRARY_SCOPE } from '@rw/core/contract/figures'
 import type { OutputUse } from '@rw/core/contract/outputs'
 import { FIGURES_DIR, fromOf, kindOf, listFigures, readMeta } from './figures.js'
@@ -15,8 +16,6 @@ import type { Workbench } from './workbench.js'
 /** 공용 그림으로 가져온 쓰임을 셀 곳 (명세 51 B): 등록부와 이 작업물들의 프로젝트. 없으면 세지 않는다 */
 export interface OutputLibrary { registry: Registry; rid: string }
 
-/** 글 속 작업물 경로: outputs/<날짜>-<이름> (저장소 기준 workbench/outputs/…, 노트 폴더에서의 ../../outputs/…도 같은 꼴) */
-const IN_TEXT = /(?:^|[^A-Za-z0-9_-])outputs\/(\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*)/g
 /** 시도 파일 이름 (흐름 파일 problem.yaml은 뺀다) */
 const ATTEMPT_FILE = /^([a-z][a-z0-9]{0,11})\.yaml$/
 /** 시도의 files 한 줄이 가리키는 작업물 (절 표시 #…는 뗀다) */
@@ -36,7 +35,7 @@ function fromNotes(wb: Workbench, ids: Set<string>, map: Map<string, OutputUse[]
     let text: string
     try { text = fs.readFileSync(path.join(wb.repo, n.file), 'utf8') } catch { continue }
     if (!text.includes('outputs/')) continue
-    for (const m of text.matchAll(IN_TEXT)) {
+    for (const m of text.matchAll(OUTPUT_IN_TEXT)) {
       if (ids.has(m[1]!)) push(map, m[1]!, { kind: 'note', label: t(`노트 「${short(n.title, 24)}」`, `Note "${short(n.title, 24)}"`), ref: n.file })
     }
   }

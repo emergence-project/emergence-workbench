@@ -26,7 +26,8 @@ code:
 - 알림은 두 가지입니다. **답할 것**(주황)은 답하거나 정해야 끝나고, 읽어도 며칠이 지나도 남습니다. **소식**(파랑)은 열어 보거나 「모두 읽음」을 누르거나 7일이 지나면 목록에서 빠집니다. 파랑은 새로 온 것의 색입니다.
 - 답할 것은 다음입니다. 화면마다 세는 수를 그대로 한 줄씩 둡니다.
   - 에이전트가 기록에 남긴 질문 · 지시, 판단을 기다리는 지시 · 수정 검토 · 흐름, 허락 · 계획을 기다리는 대화, 사용자 차례인 피드백.
-  - 지식 · 작업물 라이브러리의 점검, GitHub와 다른 저장소, 확인 전인 소개 절.
+  - 지식 · 작업물 라이브러리의 점검, GitHub와 다른 저장소, 결정을 기다리는 규칙 · 실험, 검토할 문서.
+  - 확인 전인 소개 절은 답할 것이 아닙니다. 앱을 익히는 확인이라, 연구의 차례와 섞지 않고 레일 소개 단추의 옅은 수로만 보입니다.
   - 받을 새 버전이 있는데 3시간 넘게 막힌 자동 업데이트. 이 줄은 시각이 오래돼도 답할 것 맨 위에 고정되고, 막힘이 풀리면 저절로 사라집니다([앱 업데이트](#/about/f-app/updates)).
 - 소식은 다음입니다.
   - 앱 업데이트, 끝났는데 열어 보지 않았거나 오류로 멈춘 대화, 오류, 새로 추천된 사람, 답이 온 논문 질문.
@@ -38,7 +39,9 @@ code:
 - 줄을 누르면 그 화면으로 가서 처리합니다. 「모두 읽음」은 소식만 읽음으로 바꿉니다. 새 추천 소식을 읽으면 레일 네트워킹의 파란 점도 함께 꺼집니다.
 - 레일 버튼의 주황 수는 그곳의 답할 것 수이고, 가리키면 무엇을 세는지 나옵니다.
   - 프로젝트는 판단할 지시 · 수정 검토(에이전트 고침) · 에이전트가 물은 기록(사용자의 답을 기다리는 기록) · 결정을 기다리는 흐름과 확인할 지난 일의 합입니다. 레일에 다 들어가지 않아 숨은 프로젝트의 수는 「+n」에 합쳐 보입니다.
-  - 저장소는 GitHub와 다른 프로젝트 수, 소개는 확인할 곳, 지식은 답을 기다리는 기록과 점검할 개념노트, 그림은 그림으로 못 바꾼 tikz입니다.
+  - GitHub와 다른 프로젝트 수는 레일에 없고 종에만 있습니다. 줄을 누르면 설정 › 저장소로 갑니다(12/23).
+  - 소개는 결정을 기다리는 규칙 · 실험, 지식은 답을 기다리는 기록과 점검할 개념노트, 그림은 그림으로 못 바꾼 tikz입니다. 소개에 주황으로 셀 것이 없으면 확인 전인 절 수가 옅은 수로 보이고, 이 수는 종의 수에 들지 않습니다.
+  - 수가 99를 넘으면 「99+」로 보입니다.
   - 피드백은 확인 필요입니다. 확인 항목은 없고 아직 GitHub에 등록하지 않은 피드백만 있으면 수 대신 주황 점입니다.
   - 에이전트의 주황 수는 답할 대화만입니다. 끝났는데 열어 보지 않은 대화 · 오류로 멈춘 대화만 있으면 파란 점입니다.
   - 네트워킹의 아직 보지 않은 등록 추천은 소식이라 수 없이 파란 점입니다. 네트워킹을 열거나 알림 종에서 그 소식을 읽으면 사라집니다.
@@ -65,23 +68,13 @@ code:
 ### 중단 조건
 - 사용자가 알림을 맥 알림 하나로만 받는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 레일의 주황 수를 모두 더하면 알림 종의 답할 것 수와 같습니다. 종에는 막힌 자동 업데이트 줄 같은 줄이 더해집니다.
+- 「내 차례」의 정의는 하나입니다. 상단바 종의 수와 폰 「차례」 탭의 수는 같은 답할 것 목록에서 셉니다.
+- 레일의 주황 수를 모두 더하면 알림 종의 답할 것 수와 같습니다. 종에는 막힌 자동 업데이트 · GitHub와 다른 저장소처럼 레일에 버튼이 없는 줄이 더해집니다.
 - 한 가지는 한 줄에서만 셉니다. 프로젝트 왼쪽 사이드바의 기록 · 수정 검토 · 흐름의 수를 더하면 레일의 그 프로젝트 수와 같습니다.
 - 종의 주황 수는 답할 것만 셉니다. 읽지 않은 소식만 있으면 작은 파란 점이 붙습니다.
 - 주황은 사용자의 차례에만 씁니다. 소식은 파랑입니다.
 - 소식(파란 점)은 배너를 띄우지 않습니다. 같은 알림이 화면 배너와 맥 알림으로 두 번 뜨지 않습니다.
 ### 결정
-- **상단바에 알림 종을 둔다.** (2026-11-20)
-  - 출처: #542
-- **알림을 답할 것과 소식으로 나누고 답할 것을 먼저 둔다.** (2026-11-23)
-  - 출처: #632
-- **라이브러리 점검 · 저장소 · 소개 · 새 추천 · 답이 온 논문 질문을 알림 종에 넣는다.** (2026-11-23)
-  - 출처: #633
-- **소식의 점을 파랑으로 한다.** (2026-11-23)
-  - 까닭: 파랑은 새로 온 것의 색이다.
-  - 출처: #636
-- **레일 네트워킹의 새 추천은 주황 수 대신 파란 점으로 둔다.** (2026-11-23)
-  - 출처: #637
 - **읽은 소식은 목록에서 빠진다.** (2026-11-23)
   - 까닭: 피드백 「읽고 나서 사라져야」.
   - 출처: #666
@@ -90,9 +83,6 @@ code:
   - 출처: #714
 - **사이드바의 기록과 흐름이 같은 흐름을 두 번 세지 않게, 한 가지는 한 줄에서만 센다.** (2026-11-26)
   - 출처: #715
-- **레일의 지식 · 그림 버튼에도 주황 수를 단다.** (2026-11-27)
-  - 까닭: 알림 종에는 있는데 레일에는 없었다.
-  - 출처: #750
 - **에이전트 레일은 답할 대화만 주황 수로 세고, 끝났는데 열어 보지 않은 대화는 파란 점으로 둔다.** (2026-11-27)
   - 출처: #758
 - **앱 창을 보는 동안 새로 답할 것은 맥 알림 같은 배너로 띄운다.** (2026-11-30)
@@ -106,12 +96,17 @@ code:
   - 출처: #889, 사용자 결정
 - **다시 볼 날이 된 실험 · 규칙을 새 소식으로 알린다.** (2026-12-01)
   - 출처: #894
+- **확인 전인 소개 절을 답할 것에서 빼고, 레일 소개 단추의 옅은 수로만 둔다. 종과 폰은 같은 목록을 센다.** (2026-12-22)
+  - 까닭: 소개 절 195개가 연구의 차례 열몇 개를 「99+」로 덮었고, 폰의 수와 달랐다.
+  - 다시 볼 때: 소개 확인을 연구의 차례처럼 바로 처리해야 할 일로 볼 때.
+  - 출처: 앱 화면 점검
 
 <!-- en -->
 - There are two kinds of notice. **To answer** (orange) ends only when the user answers or decides, and stays even when read or days old. **News** (blue) leaves the list when the user opens it, presses "Mark all read", or after 7 days. Blue is the color of what is new.
 - These are to answer. Each is one line with the count that its screen already shows.
   - Questions and instructions that agents left in records, instructions, edit reviews and flows that wait for the user's decision, conversations that wait for permission or a plan, and feedback on the user's turn.
-  - Checks in the Knowledge and Figure libraries, repositories that differ from GitHub, and About sections not reviewed.
+  - Checks in the Knowledge and Figure libraries, repositories that differ from GitHub, rules and experiments that wait for a decision, and documents to review.
+  - About sections not reviewed are not things to answer. They are a check for learning the app, so they stay apart from research turns and show only as the pale count on the About button of the rail.
   - An automatic update that has a new version to pull but has been blocked for over 3 hours. This line stays pinned at the top of To answer however old it is, and goes away by itself when the block clears ([App updates](#/about/f-app/updates)).
 - These are news.
   - App updates, conversations that finished unopened or stopped on an error, errors, newly suggested people, and answered paper questions.
@@ -123,7 +118,9 @@ code:
 - A click on a line goes to that screen, and the user handles it there. "Mark all read" marks only news as read. Reading the suggestion news also clears the blue dot on Networking on the rail.
 - An orange count on a rail button is the number of things to answer there. Hover to see what it counts.
   - A project counts instructions to decide, edit reviews (agent edits), agent questions (records that wait for the user's answer), and flows that wait for a decision or past work to check. Projects hidden because the rail is too short add their counts to "+n".
-  - Repositories counts projects that differ from GitHub, About counts places to review, Knowledge counts records that wait for the user's answer and concept notes to check, and Figures counts tikz that could not become a figure.
+  - The count of projects that differ from GitHub is not on the rail, only in the bell. Its line opens Settings › Repositories (12/23).
+  - About counts rules and experiments that wait for a decision, Knowledge counts records that wait for the user's answer and concept notes to check, and Figures counts tikz that could not become a figure. When About has nothing orange to count, it shows the number of sections not reviewed as a pale count, which is not part of the bell's count.
+  - A count over 99 shows as "99+".
   - Feedback counts Needs review. When nothing needs review but some feedback is not yet registered on GitHub, it shows an orange dot instead of a count.
   - The orange count on Agents is only conversations to answer. When only finished-unopened or error-stopped conversations remain, it shows a blue dot.
   - Suggested people on Networking that the user has not seen yet are news, so they show a blue dot without a count. It goes away when the user opens Networking or read that news in the bell.
@@ -150,23 +147,13 @@ code:
 ### Stop when
 - The user decides it is better to get notices only as Mac notifications.
 ### Keep
-- All orange counts on the rail add up to the bell's count of things to answer. The bell adds lines such as the blocked automatic update.
+- "Your turn" has one definition. The bell's count and the count on the phone's Turn tab come from the same list of things to answer.
+- All orange counts on the rail add up to the bell's count of things to answer. The bell adds lines that have no rail button, such as the blocked automatic update and repositories that differ from GitHub.
 - Count each thing on one line only. Records, Edit review and Flow in a project's left sidebar add up to that project's count on the rail.
 - The bell's orange count counts only things to answer. When only unread news remains, it gets a small blue dot.
 - Use orange only for the user's turn. News is blue.
 - News (blue dot) gets no banner. The same notice never shows twice, as a banner and as a Mac notification.
 ### Decisions
-- **The top bar gets a notice bell.** (2026-11-20)
-  - Source: #542
-- **Notices split into To answer and News, with To answer first.** (2026-11-23)
-  - Source: #632
-- **Library checks, repositories, About, new suggestions and answered paper questions join the bell.** (2026-11-23)
-  - Source: #633
-- **The dot for news is blue.** (2026-11-23)
-  - Why: blue is the color of what is new.
-  - Source: #636
-- **New suggestions on Networking on the rail show a blue dot instead of an orange count.** (2026-11-23)
-  - Source: #637
 - **News that the user read leaves the list.** (2026-11-23)
   - Why: feedback "it should go away once read".
   - Source: #666
@@ -175,9 +162,6 @@ code:
   - Source: #714
 - **Each thing is counted on one line only, so Records and Flow in the sidebar do not count the same flow twice.** (2026-11-26)
   - Source: #715
-- **The Knowledge and Figures buttons on the rail get orange counts too.** (2026-11-27)
-  - Why: the bell had them but the rail did not.
-  - Source: #750
 - **The Agents rail counts only conversations to answer in orange, and finished-unopened conversations get a blue dot.** (2026-11-27)
   - Source: #758
 - **While the user looks at the app window, a new thing to answer shows a banner like a Mac notification.** (2026-11-30)
@@ -191,3 +175,7 @@ code:
   - Source: #889, the user's decision
 - **Experiments and rules whose review date has come are news.** (2026-12-01)
   - Source: #894
+- **About sections not reviewed leave To answer and show only as a pale count on the rail's About button. The bell and the phone count the same list.** (2026-12-22)
+  - Why: 195 About sections hid the dozen or so research turns behind "99+", and the count differed from the phone's.
+  - Revisit when: reviewing the About becomes something to handle at once, like a research turn.
+  - Source: app screen review

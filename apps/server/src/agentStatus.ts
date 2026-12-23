@@ -4,7 +4,7 @@ import { awaitsUserReview, STATUS_LABEL_KO, RESEARCH_TARGET, type JournalEntry, 
 import YAML from 'yaml'
 import type { EditList } from '@rw/core/contract/agentEdits'
 import { AgentEditStore, listEdits } from './agentEdits.js'
-import { isLatexSafePath, localDate, writeAtomic } from './fsutil.js'
+import { localDate, writeAtomic } from './fsutil.js'
 import { appPath, homeShort } from './agentPaths.js'
 import { localSyncState } from './gitSyncState.js'
 import { allManuscripts, lastCompile } from './manuscript.js'
@@ -94,10 +94,7 @@ export function readStatusEdits(wb: Workbench, configDir: string, rid?: string, 
       rid = config?.researches?.find((r: { path: string }) => {
         try { return fs.realpathSync(r.path) === fs.realpathSync(wb.repo) } catch { return false }
       })?.id
-      if (typeof config?.library === 'string' && fs.existsSync(config.library)) {
-        const real = fs.realpathSync(config.library)
-        if (isLatexSafePath(real)) lib = real
-      }
+      if (typeof config?.library === 'string' && fs.existsSync(config.library)) lib = fs.realpathSync(config.library)
     }
     if (!rid) return empty
     // 앱의 GET /api/agent-edits와 같은 현재 라이브러리 기록을 읽는다.
@@ -329,7 +326,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
       const first = t.description?.split('\n')[0]?.replace(/^-\s+/, '')
       p(`- ${t.star ? '★ ' : ''}**${t.title}** (\`${t.id}\`)${t.done ? ' · 완결' : ''} — ${counts(t)}${first ? ` — ${clip(first, 120)}` : ''}`)
     }
-    if (overview.loose.notes) p(`- **노트들** (주제 없음) — ${counts(overview.loose)}`)
+    if (overview.loose.notes) p(`- **주제 없는 노트** — ${counts(overview.loose)}`)
     p('')
   }
 

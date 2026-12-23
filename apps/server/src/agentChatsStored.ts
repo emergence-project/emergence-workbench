@@ -1,0 +1,173 @@
+/** 에이전트 대화의 저장 모양 · 상수 · 바깥에서 받는 것 (agentChatsBase.ts에서 나눔, 다른 파일은 그대로 agentChatsBase.ts에서 읽는다) */
+import { type AskMeta } from './agentAskRestore.js'
+import crypto from 'node:crypto'
+import type { AskAnswer, CentralOpenBody, Chat, ChatMode, ChatRow, ImageIn } from '@rw/core/contract/agentChats'
+import type { AppWork, Snap } from './appWorktree.js'
+import type { AgentSettings } from '@rw/core'
+import type { AccountBook } from './claudeAccounts.js'
+import type { AgentRunner, OneShot, Turn } from './agentRun.js'
+import type { OtherRunners } from './agentOthers.js'
+import type { Inbox } from './agentInbox.js'
+import type { StoredJob } from './agentJobs.js'
+import type { GuideKind } from './agentGuide.js'
+import type { Wake } from './agentCentralWake.js'
+
+export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked'> & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
+  /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
+  jobs?: StoredJob[]
+  sessionId?: string; /** 앱이 시킨 일 (명세 110) */ asked?: import('./agentAsked.js').Asked
+  /** 늘 허락한 것: 판정 열쇠와 보일 이름 */
+  alwaysKeys?: { key: string; label: string }[]
+  /** 일하는 중에 받은 지시 (다음 차례에 함께 읽는다) */
+  pending?: { prompt: string; images?: ImageIn[]; typed?: true }[]
+  /** 이번 차례의 계획을 승인했는지 */
+  planOk?: boolean
+  archived?: boolean
+  /** 보관하며 압축해 둔 원문 줄 수 (agentTidy.ts): 열면 다시 푼다 */ packed?: number
+  /** 마지막으로 지시에 붙인 사용자 화면 한 줄 (promptFor: 바뀔 때만 다시 붙인다) */ view?: string
+  /** 앱 고치기 대화의 작업 폴더 */ worktree?: string
+  /** 피드백 대화: CI가 빨개 실패 기록을 다시 보낸 횟수와 마지막으로 본 실패 (같은 실패를 두 번 보내지 않게) */
+  ciRetries?: number
+  ciSeen?: string
+  /** 앱 고치기 대화: 마지막으로 본 작업 폴더의 바뀐 줄 수 (파일 → "더한/뺀"). 명령으로 고친 파일을 찾으려고 */
+  diffSeen?: Record<string, string>
+  /** 되돌릴 자리: 차례를 시작한 내 지시(point)마다 그 앞 대화의 끝과 작업 폴더 */
+  points?: Record<string, Point>
+  /** 주 에이전트의 마지막 메시지 (다음 지시의 되돌릴 자리) */
+  lastMark?: string
+  /** 앱 고치기 대화: 지난 차례가 끝났을 때 작업 폴더 */
+  snap?: Snap
+  /** 되돌린 뒤 다음 실행: sessionId의 이 메시지까지만 잇는다 */
+  resumeAt?: string
+  /** 기다리는 허락 · 계획 카드마다 다시 켠 뒤 이어 가는 데 필요한 것 (agentAskRestore.ts, 화면에는 보내지 않음) */
+  askMeta?: Record<string, AskMeta>
+  /** 다시 켠 뒤 남은 카드에 허락한 호출: 글자까지 같은 호출 하나만 묻지 않고 통과한다 (차례가 끝나면 지움) */
+  preAllowed?: { match: string; key?: string; typed?: true }
+  /** 앱이 다시 켜져 저절로 이어 간 횟수 (차례가 잘 끝나면 지운다. 같은 대화가 재시작마다 되풀이되지 않게) */
+  restarts?: number; /** 마지막 차례를 사용자가 멈춤 (agentChatsRun.ts stoppedByUser) */ stoppedBy?: 'user' | undefined
+  /** 줄 서서 기다리는 차례 (앱이 다시 켜져도 사용자의 지시가 사라지지 않게 파일에 둔다, 11/19) · 중앙이 급히 연 앱 고치기 (줄 · 메모리와 상관없이 연다) */
+  turn?: { prompt: string; images?: ImageIn[] }; urgent?: boolean
+  /** 기록 대화: 마지막으로 넘긴 기록 글의 수 (같은 글을 두 번 넘기지 않게), 지금 차례가 기록에서 왔는지 (끝나면 답을 기록에 적는다) */
+  recordSent?: number
+  recordTurn?: boolean; /** 기록 대화: 마지막 답이 고치는 일이라고 표시함 (recordFix.ts) */ needsEdit?: boolean
+  /** 중앙 대화: 남은 메모리가 모자라 기다리는 앱 고치기 (appMemory.ts). 메모리가 풀리거나 하나가 끝나면 agentCentral.ts가 차례로 연다 */
+  held?: (CentralOpenBody & { at?: string; request?: string })[]
+  /** 중앙 대화: 새로 시작으로 물러난 옛 중앙이면 이어 받은 새 중앙의 id (11/30). 보관함에서 다시 꺼내도 「그 중앙」이 되지 않는다 */
+  retired?: string
+  /** 중앙 대화: 아직 보내지 않은 깨우기 (하위 대화 id → 까닭들, agentCentral.ts). 앱이 다시 켜져도 중재 요청 · 차례 끝 알림이 사라지지 않게 파일에 둔다 (12/5) */
+  wakes?: Record<string, Wake[]>
+  ci?: 'pending' | 'failed' | 'passed' // 중앙의 앱 하위 대화: PR 검사 (올리면 pending, tickCentral이 1분마다 고친다)
+  /** 앱 고치기 · 피드백 대화: 끝나서 저절로 보관했는지 (한 번만. 사용자가 꺼내면 다시 넣지 않는다) */
+  closed?: boolean
+  /** 피드백 대화: 같은 항목을 이 대화에 다시 맡긴 시각 (코멘트마다 새 대화를 열지 않고 이어 쓴다. 이 시각 뒤의 글만 다시 맡긴다) */
+  handed?: string
+}
+
+/** 피드백 대화가 그 항목을 마지막으로 맡은 시각 (이어 맡았으면 그때, 아니면 연 때) */
+export const handedAt = (c: Pick<Stored, 'created' | 'handed'>): number => new Date(c.handed ?? c.created).getTime()
+
+/** 내 지시 하나 앞으로 되돌릴 때 쓰는 것. session이 없으면 처음부터 */
+export interface Point { session?: string; resumeAt?: string; snap?: Snap }
+
+/** 열어 둔 에이전트 하나 (대화마다 하나) */
+export interface Session {
+  inbox: Inbox<Turn>
+  /** 연 때의 설정 (모드 · 모델 · 생각 깊이 · 고치기 단계). 바뀌면 다음 지시 전에 닫고 다시 연다 */
+  key: string
+  idle?: NodeJS.Timeout
+  /** 마지막으로 무엇이 오간 때 (뒤에서 도는 명령이 있어도 너무 오래 열어 두지 않게) */
+  last: number
+  /** 하던 차례만 끊기 · 가져갔지만 읽지 않은 지시 (실행기가 주면) */
+  interrupt?: () => Promise<boolean>; unread?: () => Turn[]
+  /** 백그라운드 일 하나만 멈추기 (실행기가 주면, 작업 현황의 ×) */
+  stopTask?: (id: string) => Promise<void>
+  /** 멈춤을 눌러 차례를 끊는 중: 다음 result는 오류가 아니라 멈춤이다 */
+  stopping?: boolean
+}
+
+/** 멈춤 뒤 이만큼 기다려도 차례가 끝나지 않으면 에이전트를 닫는다 */
+export const INTERRUPT_MS = 15_000
+
+/** 차례가 끝난 뒤 에이전트를 열어 두는 시간, 뒤에서 명령이 도는 동안 열어 두는 최대 시간 */
+export const IDLE_MS = 10 * 60_000
+/** 쓰는 중인 글을 화면에 보내는 간격 */
+export const DRAFT_MS = 300
+/** app_checks가 기다리는 동안 CI를 다시 보는 간격 */
+export const CHECK_EVERY_MS = 20_000
+export const TASKS_MS = 60 * 60_000
+export const keyOf = (c: Pick<Stored, 'mode' | 'model' | 'effort' | 'write' | 'account' | 'noteTools'>) => `${c.mode}|${c.model}|${c.effort}|${c.write}|${c.account ?? ''}|${c.noteTools ? 'notes' : ''}`
+
+/** 카드에 받은 답 (거절의 할 말, 계획 승인 뒤 맡기는 정도) */
+export type Answer = { answer: AskAnswer; note?: string; mode?: ChatMode; answers?: Record<string, string> }
+
+export const MAX_ITEMS = 400
+export const MAX_TEXT = 8000
+export const now = () => new Date().toISOString()
+/**
+ * 새 대화 id (11/30 피드백 「계정」): 날짜는 UTC가 아니라 이 컴퓨터 시간대의 날짜다 (피드백 키 · 처리 기록과 같게, docs/feedback/agent.md 0-4).
+ * tz를 주면 그 시간대의 날짜 (UTC로 도는 곳이 cloud.yaml의 timezone으로 맞출 때). 지난 대화의 id는 그대로 둔다
+ */
+export function chatId(d = new Date(), tz?: string): string {
+  let day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  if (tz) try { day = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d) } catch { /* 모르는 시간대 */ }
+  return `${day}-${crypto.randomBytes(4).toString('hex')}`
+}
+export const LIVE = new Set(['running', 'waiting', 'queued'])
+/** 앱이 다시 켜질 때 같은 대화를 저절로 이어 가는 횟수 (차례가 잘 끝나기 전까지) */
+export const RESTART_RESUMES = 2
+
+export interface AgentChatsDeps extends OtherRunners {
+  dir: string
+  /** Claude 대화의 실행기 (Codex · Gemini · 사용자가 더한 것은 OtherRunners) */
+  runner: AgentRunner
+  /** 동시에 도는 대화 수의 상한 (맥이면 컴퓨터 크기로, appMemory.ts의 chatCap) */
+  limit: number
+  /** 상한 안에서 하나 더 시작해도 되는가 (남은 메모리, chatRoom. live = 일하는 수, fresh = 그 가운데 막 시작한 수). 없으면 상한까지 */
+  room?: (live: number, fresh: number) => boolean
+  /** 프로젝트의 저장소와 이름. appRoot = 도는 앱의 저장소 폴더 (중앙 대화에만, 앱 저장소가 있는 컴퓨터에서만: 판정이 그 폴더를 바꾸는 git 을 막는다) */
+  project: (rid: string) => { repo: string; title: string; appRoot?: string; state?: import('@rw/core/contract/research').ProjectState }
+  /** 묻지 않고 읽는 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
+  readable: () => string[]
+  /** 에이전트가 처음부터 함께 보는 폴더 (공용 라이브러리) */
+  extraDirs: () => string[]
+  /** 대화가 바뀌면 (화면 알림) */
+  notify: (chat: ChatRow) => void
+  /** 쓰는 중인 글을 화면에 (대화 파일은 쓰지 않는다) */
+  draft?: (chat: Pick<ChatRow, 'id' | 'rid'>, text: string) => void
+  /** 앱 고치기 대화의 작업 폴더와 PR (앱 저장소가 있는 맥에서만) */
+  app?: AppWork
+  /** 앱 고치기 대화가 고칠 수 있는 다른 앱 (id → 작업 폴더와 PR, 11/20. 12/8부터 설정 파일 other-apps.yaml에 적은 것, appWorktree.ts otherApps) */
+  apps?: Record<string, AppWork>
+  /**
+   * 앱 피드백 폴더 (맡기기 · 처리 기록). written = 처리 기록을 적은 뒤 (저절로 올리기).
+   * claims = 저절로 맡기기를 한 컴퓨터만 (feedbackClaims.ts): taken은 다른 컴퓨터가 이번 차례에 맡았는지, claim은 이 컴퓨터(machine을 주면 그 돕는 맥)가 맡기 (since = 그 항목을 마지막으로 손댄 때). elsewhere = 저절로 맡는 것은 서버(다른 컴퓨터)라 이 컴퓨터는 맡지 않음 (serverRelay.ts). helpers = 피드백 돕기 (11/23 안 A, deviceServer.ts의 DeviceHub): 서버의 자리가 찼을 때 넘치는 항목을 맡길 돕는 맥. free = 자리가 남은 맥 이름, assign = 그 맥의 다음 알림 답에 실어 보낸다
+   */
+  feedback?: { dir: string; written?: () => void; claims?: { local?: true; taken(key: string, since: number): boolean; claim(key: string, since: number, machine?: string): Promise<boolean>; pull?(): Promise<{ ok: boolean }> }; elsewhere?: () => boolean; helpers?: { free(): string | undefined; assign(name: string, keys: string[]): void; unstarted?(): string[] } }
+  /** 대화 종류가 받는 지침 (12/4 D1, agentGuide.ts): 대화를 열 때 프롬프트에 넣는다. repo = 프로젝트 대화의 저장소 */
+  guide?: (o: { kind: GuideKind; repo?: string }) => string
+  /** 에이전트가 사용자에게 쓸 말 (설정 › 대화 언어, agentLang) */
+  lang?: () => 'ko' | 'en'
+  /** 설정 › 에이전트 (피드백을 언제 맡기고 언제 합치나 · 한 차례 한도) */
+  settings?: () => AgentSettings; groupRoom?: () => boolean // groupRoom = 단체방 · 토론 (12/2 새 설치는 꺼짐, 없으면 켜짐)
+  inApp?: (sha: string) => Promise<boolean | undefined> // 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined)
+  prInApp?: (pr: number) => Promise<boolean | undefined> // PR 번호(squash 제목 「(#n)」)가 도는 앱에 있는가 (앱 밖 처리의 app(✓) 앞에, 12/2)
+  /**
+   * 새 버전이 준비돼 다시 시작을 기다리는 중인가 (restartHold.ts, 11/29 결정 12. closing = 다시 시작을 건 뒤). 이 동안 새 차례는 시작하지 않고
+   * 줄을 세운다(줄 서지 않는 차례는 holdsBack): 도는 차례가 늘지 않아야 기다림이 끝난다. 줄 선 차례는 파일에 남아 다시 켜진 뒤 시작한다
+   */
+  holding?: () => boolean | 'closing'
+  /** 기록 대화의 차례가 잘 끝나면 마지막 답 글과 이번 차례에 고친 곳을 그 기록에 적는다 (routes/comments.ts) */
+  recordAnswer?: (rid: string, record: { target: string; id: string }, text: string, edits: { file: string; added: number; removed: number }[]) => void
+  /** 다른 에이전트의 검토 (11/9): 읽기만 하는 Codex에게 묻는다 (codexCli.ts의 codexAsk). 없으면 검토를 쓸 수 없다 */
+  review?: (o: OneShot) => Promise<string>
+  /** Claude · Codex 계정 여럿 (claudeAccounts.ts): 대화 종류마다 · 대화마다 계정 폴더 */ accounts?: AccountBook
+  /** 이 대화들을 돌리는 앱 서버 (하위 대화의 첫 안내에 싣는다, agentPrompts.ts placeBrief). 아직 듣기 전이면 undefined */
+  server?: () => { url: string; sample: boolean; locked: boolean } | undefined
+}
+
+/** 화면에 주는 칸 */
+export const askedRow = (a: import('./agentAsked.js').Asked): import('@rw/core/contract/agentChats').ChatAsked => {
+  const reported = a.reported && { reported: a.reported }
+  if (a.kind === 'review') return { kind: a.kind, task: a.task, claim: a.claim, ...(a.part === undefined ? {} : { part: a.part }), ...reported }
+  return a.kind === 'meaning' ? { kind: a.kind, label: a.label, ...reported } : { kind: a.kind, task: a.task, run: a.run, ...reported }
+}

@@ -37,7 +37,7 @@ export function ConceptDocInfo({ id, doc }: { id: string; doc: DocState }) {
   const { tree, error } = useSubjects(id, note.hash)
   const m = note.meta
   const editing = useInfoEditing()
-  // 이력 보기와 고치기 연필은 정보 칸(ConceptSidePanel)이 알린다: 링크 · 인용 보기에서도 ⋯에 이력 보기가 있게 (명세 70)
+  // 버전 기록과 고치기 연필은 정보 칸(ConceptSidePanel)이 알린다: 링크 · 인용 보기에서도 ⋯에 버전 기록이 있게 (명세 70)
   const history = useNoteHistory()
   useEffect(() => () => setInfoEditing(false), [])
   // 고친 때: 노트 파일이 바뀔 때(hash) 다시 읽는다
@@ -147,10 +147,10 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
   const out = links?.out ?? []
   const missing = links?.missing ?? []
   const back = links?.back ?? []
-  // 이력 보기와 고치기 연필 (문서 정보가 있을 때): 정보 머리줄 ⋯ · 기본정보 줄 끝
+  // 버전 기록과 고치기 연필 (문서 정보가 있을 때): 정보 머리줄 ⋯ · 기본정보 줄 끝
   useInfoToolsOwner({ history: !!(doc || slot), edit: !!(doc || slot) })
   const docInfo = doc ? <ConceptDocInfo id={id} doc={doc} /> : slot ? <div ref={setRightSlot} className="rs-slot" /> : null
-  // 이력 보기가 켜지면 정보 칸 전체가 커밋 목록이 된다 (프로젝트 노트와 같다)
+  // 버전 기록이 켜지면 정보 칸 전체가 커밋 목록이 된다 (프로젝트 노트와 같다)
   if (docInfo && history.on) return <div className="cn-side-panel">{docInfo}</div>
   // 확장이 낸 절은 본체 절 아래에 (자리 info-section, .agents/design/design-system.md 6절 「확장의 자리」). 노트 정보와 같은 접는 절
   const plugins = <PluginInfoSections at={{ scope: 'concept', id, ...(rid && { rid }) }} frame={(f) => <InfoSection label={f.title} ui="확장 정보 절" item={f.key} act={f.more}>{f.body}</InfoSection>} />

@@ -1,13 +1,14 @@
 // 「의견 보내기」의 의견을 담당 대화에 넣는다 (명세 107 C7, 규칙은 명세 102 절 7 · 8).
 // - 10초 동안 모아 한 번에 보낸다(중앙의 묶음과 같은 값). 대화가 일하는 중이면 차례가 끝난 뒤에 보낸다.
-// - 대화에 넣는 데 성공했을 때만 sent-at을 적는다. 받을 대화가 없으면(맡은 대화 없음 · 보관 · 끝남) 깨우지 않고, 새 대화를 열지 않는다.
+// - 대화에 넣는 데 성공했을 때만 sent-at을 적는다. 받을 대화가 없거나(맡은 대화 없음 · 보관 · 끝남) 사용자가 멈춰 두었으면 깨우지 않고, 새 대화를 열지 않는다.
 // - 기다리는 것은 메모리에만 둔다: 앱이 다시 켜지면 sent-at이 없는 의견은 「의견 전달 못 함」으로 남고, 사용자가 다시 보낸다.
 import type { OpinionDelivery, Task } from '@rw/core/contract/tasks'
 import type { AgentChats } from './agentChats.js'
 import { LIVE } from './agentChatsBase.js'
 import { t as tl } from './i18n.js'
 import { writesFormat2 } from './taskFormat2.js'
-import { markSent, unsentOpinions } from './taskVerdict.js'
+import { unsentOpinions } from './taskUnsent.js'
+import { markSent } from './taskVerdict.js'
 import { readTask } from './tasks.js'
 import type { Workbench } from './workbench.js'
 
@@ -26,7 +27,7 @@ export function opinionsMessage(t: Task, opinions: ReturnType<typeof unsentOpini
 
 export class TaskOpinions {
   private timers = new Map<string, NodeJS.Timeout>()
-  constructor(private readonly chats: () => Pick<AgentChats, 'list' | 'send'> | undefined, private readonly wbOf: (rid: string) => Workbench, private readonly bundleMs = OPINION_BUNDLE_MS) {}
+  constructor(private readonly chats: () => Pick<AgentChats, 'list' | 'send' | 'stoppedByUser'> | undefined, private readonly wbOf: (rid: string) => Workbench, private readonly bundleMs = OPINION_BUNDLE_MS) {}
 
   /** 의견을 받을 대화: 이 컴퓨터의 이 프로젝트 대화이고 보관하지 않은 것만 */
   private receiver(rid: string, t: Task) {
@@ -37,7 +38,9 @@ export class TaskOpinions {
   /** 지금 이 작업의 의견이 어디까지 갔나 */
   state(rid: string, t: Task): OpinionDelivery {
     if (!unsentOpinions(t).length) return 'none'
-    if (!this.receiver(rid, t)) return 'no-chat'
+    const chat = this.receiver(rid, t)
+    if (!chat) return 'no-chat'
+    if (this.chats()?.stoppedByUser(chat.id)) return 'stopped'
     return this.timers.has(`${rid}/${t.id}`) ? 'waiting' : 'unsent'
   }
 
@@ -61,6 +64,7 @@ export class TaskOpinions {
       const chat = this.receiver(rid, t)
       // 스위치를 끈 저장소에는 sent-at을 적지 못하니 보내지도 않는다
       if (!opinions.length || !chat || !writesFormat2(wb)) return
+      if (this.chats()?.stoppedByUser(chat.id)) return
       if (LIVE.has(chat.state)) { this.queue(rid, id); return }
       const m = opinionsMessage(t, opinions)
       this.chats()?.send(chat.id, { text: m.shown }, m.prompt)

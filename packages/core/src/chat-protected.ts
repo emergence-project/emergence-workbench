@@ -33,16 +33,16 @@ export function protectedPaths(md: string): string[] {
   return paths
 }
 
-/**
- * 저장소 안의 파일(저장소 기준 경로, / 로 나눔)이 보호 경로인가. ~ 로 시작하는 경로(이 맥의 폴더)는 저장소 밖이라 보지 않는다.
- * 대소문자와 호환 글자를 가리지 않는다: 맥의 파일 시스템은 「goalſ」(긴 s)도 goals로 연다 (12/4 D3 독립 검토). 더 막는 쪽으로 접는다
- */
-const fold = (s: string) => s.normalize('NFKC').toUpperCase().toLowerCase()
+/** 경로를 견줄 꼴로 접는다. 대소문자와 호환 글자를 가리지 않는다: 맥의 파일 시스템은 「goalſ」(긴 s)도 goals로 연다 (12/4 D3 독립 검토). 더 막는 쪽으로 접는다 */
+export const foldPath = (s: string) => s.normalize('NFKC').toUpperCase().toLowerCase()
+/** 목록에 같은 파일이 있는가: 맥에서 New.ts 와 new.ts 는 같은 파일이다 (할 일 103) */
+export const hasPath = (list: readonly string[], file: string) => list.some((x) => foldPath(x) === foldPath(file))
+/** 저장소 안의 파일(저장소 기준 경로, / 로 나눔)이 보호 경로인가. ~ 로 시작하는 경로(이 맥의 폴더)는 저장소 밖이라 보지 않는다 */
 export function isProtected(file: string, paths: readonly string[]): boolean {
-  const f = fold(file)
+  const f = foldPath(file)
   return paths.some((p) => {
     if (p.startsWith('~')) return false
-    const q = fold(p)
+    const q = foldPath(p)
     return q.endsWith('/') ? f.startsWith(q) : f === q
   })
 }

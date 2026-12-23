@@ -38,6 +38,7 @@ describe('이름 태그 (12/1)', () => {
     expect(agentFace('codex')).toEqual({ kind: 'codex', name: 'Codex' })
     expect(agentFace('ChatGPT 5')).toEqual({ kind: 'codex', name: 'ChatGPT', full: 'ChatGPT 5' })
     expect(agentFace('gemini-pro')).toEqual({ kind: 'gemini', name: 'Gemini', full: 'gemini-pro' })
+    expect(agentFace('x-Antigravity')).toEqual({ kind: 'x-Antigravity', name: 'Antigravity' })
     expect(agentFace('mcp')).toEqual({ kind: null, name: 'MCP' })
   })
 

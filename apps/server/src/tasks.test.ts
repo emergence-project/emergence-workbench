@@ -268,6 +268,9 @@ describe('STATUS.md와 파일 감시', () => {
     expect(passed.counts['sample-research']).toBe(before.counts['sample-research'] + 1)
   })
 
+  it('workbench/tasks/의 실행 기록(.runs.jsonl)이 바뀌면 그 작업으로 알린다 (명세 107 C10)', () => {
+    expect(classify('/r/workbench', '/r/workbench/tasks/2026-10-07-a.runs.jsonl')).toEqual({ type: 'tasks', id: '2026-10-07-a' })
+  })
   it('workbench/tasks/의 .md가 바뀌면 알린다', () => {
     expect(classify('/r/workbench', '/r/workbench/tasks/2026-10-07-a.md')).toEqual({ type: 'tasks', id: '2026-10-07-a' })
     expect(classify('/r/workbench', '/r/workbench/tasks/x.txt')).toBeNull()

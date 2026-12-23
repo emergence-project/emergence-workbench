@@ -569,9 +569,15 @@ export function aboutLineText(line: AboutLine): string {
   return line.map((x) => (typeof x === 'string' ? x : 'b' in x ? aboutLineText(x.b) : 'code' in x ? x.code : aboutLineText(x.a))).join('')
 }
 
+/** glob → 정규식. 절마다 파일 수천 개를 견주므로 한 번 만든 것을 다시 쓴다 */
+const globs = new Map<string, RegExp>()
 /** 파일 경로가 glob(** · * · ?)에 맞는가 */
 export function aboutGlobMatch(glob: string, file: string): boolean {
-  const re = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '\u0000').replace(/\*\*/g, '\u0001')
-    .replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\u0000/g, '(?:.*/)?').replace(/\u0001/g, '.*')
-  return new RegExp(`^${re}$`).test(file)
+  let made = globs.get(glob)
+  if (!made) {
+    const re = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '\u0000').replace(/\*\*/g, '\u0001')
+      .replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\u0000/g, '(?:.*/)?').replace(/\u0001/g, '.*')
+    globs.set(glob, made = new RegExp(`^${re}$`))
+  }
+  return made.test(file)
 }

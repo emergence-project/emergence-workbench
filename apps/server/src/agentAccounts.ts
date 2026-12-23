@@ -28,6 +28,20 @@ export function claudeAccount(home = os.homedir(), dir = process.env.CLAUDE_CONF
   return { ...(email && { email }), ...(plan && { plan }), ...(billing && { billing }) }
 }
 
+/** 앱의 계정 목록에 보이지 않는 Claude 인증: 토큰 환경 변수와 클라우드(Bedrock · Vertex · Foundry) */
+const CLAUDE_ENV_LOGIN = ['CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']
+/**
+ * 새 대화의 에이전트를 고를 때 보는 Claude의 로그인 (명세 85: Claude가 로그인하지 않았으면 로그인한 다른 에이전트로 시작한다, 화면 AgentPick readyAgent).
+ * accounts = 계정 목록의 계정마다 로그인했나. 하나도 없어도 환경이나 ~/.claude/settings.json이 다른 열쇠를 정했으면 모름({}): 값은 읽지 않고 있는지만 본다
+ */
+export function claudeLogin(accounts: readonly boolean[], o: { home?: string; env?: NodeJS.ProcessEnv } = {}): { login?: boolean } {
+  if (accounts.some(Boolean)) return { login: true }
+  const env = o.env ?? process.env
+  const settings = readJson(path.join(env.CLAUDE_CONFIG_DIR || path.join(o.home ?? os.homedir(), '.claude'), 'settings.json'))
+  const inSettings = obj(settings.env)
+  return settings.apiKeyHelper || CLAUDE_ENV_LOGIN.some((k) => !!env[k] || !!inSettings[k]) ? {} : { login: false }
+}
+
 /**
  * 로그인한 것이 무엇으로 청구되나 (11/30 맥 시험, `claude auth login --console` · `--claudeai`로 로그인한 계정 폴더의 oauthAccount):
  * 구독 로그인은 organizationType이 claude_max · claude_pro 같은 claude_… 이고 billingType이 stripe_subscription,

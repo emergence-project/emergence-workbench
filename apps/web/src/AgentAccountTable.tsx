@@ -14,6 +14,7 @@ import { useAgentKinds } from './AgentPick'
 import { merged, ordered, readAccountOrder, saveAccountOrder } from './accountOrder'
 import { AgentLogo } from './agentLogos'
 import { AiKeyAccounts } from './AiKeySettings'
+import { AcpAgents } from './AcpAgents'
 import { askConfirm } from './askText'
 import { ChatGptConnect } from './ChatGptConnect'
 import { ACCOUNT_API, DEFAULT_ACCOUNT, Limits, accountKey, useAgentAccounts, usesOf } from './ClaudeAccountsSettings'
@@ -24,7 +25,7 @@ import { useMultiDevice } from './multiDevice'
 import { moveId } from './projectProfile'
 import { qk } from './queries'
 import { href } from './router'
-import { CopyCommandButton } from './SetupChecklist'
+import { CopyCommandButton } from './CopyCommandButton'
 import { putInTerminal, useTerminalAvailable } from './TerminalPane'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -40,6 +41,7 @@ export function AgentAccountsPage({ onSaved }: { onSaved(message: string): void 
   return (<>
     <AccountTable onSaved={onSaved} />
     <AiKeyAccounts onSaved={onSaved} />
+    <AcpAgents onSaved={onSaved} />
   </>)
 }
 

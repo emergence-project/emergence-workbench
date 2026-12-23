@@ -1,4 +1,4 @@
-import { canonicalNoteFile, commentTargetSlug as slug, paperRecordTarget } from '@rw/core'
+import { canonicalNoteFile, commentTargetSlug as slug, conceptFileOf, conceptRecordTarget, paperRecordTarget } from '@rw/core'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { commentsApi, type CommentFile, type CommentKind, type CommentState, type NewComment } from './api'
 import type { Tab } from './Workspace'
@@ -33,6 +33,9 @@ export const noteTarget = (file: string, title?: string): CommentTarget | null =
   const m = NOTE_FILE.exec(canonicalNoteFile(file))
   return m ? { target: `${m[1] === 'calc' ? 'calc' : 'note'}-${slug(m[2]!)}`, title: `노트 ${title ?? m[2]}`, source: file } : null
 }
+
+/** 개념노트 (기록 API의 rid 자리는 LIBRARY_RID, ConceptRecords.tsx) */
+export const conceptTarget = (id: string, title: string): CommentTarget => ({ target: conceptRecordTarget(id), title: `개념노트 ${title}`, source: conceptFileOf(id) })
 
 /** 작업 화면 탭의 코멘트 대상. PDF가 아닌 탭은 null */
 export function targetOfTab(t: Tab | undefined, titleOf: (t: Tab) => string): CommentTarget | null {

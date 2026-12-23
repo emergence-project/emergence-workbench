@@ -3,6 +3,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { registerOutputTools } from './mcpOutputs.js'
+import type { ChatAsked } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/tasks'
 import { pick, type Text } from './mcp.js'
 
@@ -16,6 +17,8 @@ const enc = encodeURIComponent
 /** 앱 서버가 돌려준 맡긴 일 (답에 쓰는 칸만) */
 const TaskReply = z.object({ task: z.object({ id: z.string(), file: z.string(), state: z.string(), hash: z.string() }).passthrough() })
 const taskOf = (body: unknown) => TaskReply.parse(body).task
+/** 보고가 기본 브랜치가 아닌 브랜치의 작업 폴더에 적혔을 때 붙이는 말 */
+const branchNote = (o: C.Report2Reply['otherBranch']) => (o ? ` Note: this was written on branch ${o.branch}, not ${o.defaultBranch}, because the repository is checked out there. Tell the user.` : '')
 /** 형식 2 작업의 계산한 상태와 대화 (목록에 보일 것만) */
 const statusOf = (t: Record<string, unknown>) => { const v = C.TaskV2.safeParse(t.v2); return v.success ? { status: v.data.status, ...(v.data.chat ? { chat: v.data.chat } : {}) } : {} }
 
@@ -31,6 +34,8 @@ export function registerTaskTools(server: McpServer, o: {
   chat?: string | undefined
   /** 앱 안 연구 대화의 id: 형식 2의 보고 · 실행 기록이 「프로젝트 + 대화」의 작업을 찾거나 만든다. 앱 고치기 · 중앙 대화와 앱 밖 입구는 없다 */
   taskChat?: string | undefined
+  /** 앱이 검산하라고 연 대화 (명세 110): read_task는 첫 말과 같은 자료만 준다 */
+  asked?: ChatAsked['kind'] | undefined
   /** GET 하나를 그대로 */
   read: (url: string) => Promise<Reply>
 }): void {
@@ -59,6 +64,7 @@ export function registerTaskTools(server: McpServer, o: {
     inputSchema: { project, id: z.string().optional().describe('Task id from list_tasks. Omit inside the app to read this conversation\'s task') },
     annotations: ro,
   }, async ({ project: rid, id }) => {
+    if (o.asked) return call(`/api/researches/${enc(rid)}/run-check?chat=${enc(taskChat ?? '')}`, (b) => b)
     let task: Record<string, unknown> | undefined
     if (id) {
       const r = await read(`/api/researches/${enc(rid)}/tasks/${enc(id)}`)
@@ -105,6 +111,10 @@ export function registerTaskTools(server: McpServer, o: {
   // 입력을 strict로 받는다: 판정 · 지문 · from · plan-by · 상태 같은 모르는 칸을 조용히 버리지 않고 거절한다
   const evidence = z.object({ kind: z.enum(C.EVIDENCE_KINDS), ref: z.string().optional(), note: z.string().optional(), level: z.enum(C.EVIDENCE_LEVELS).optional().describe('Only with kind lit: full = you read the full text, abstract = the abstract only') }).strict()
   const claimId = z.string().regex(C.CLAIM_ID)
+  const extra = {
+    uses: z.array(C.ReportUse).optional().describe('Every other theorem this claim rests on (theorem = block label or its name), with each of its conditions checked here: holds and why. A theorem with a condition that does not hold is refused'),
+    tried: z.array(C.ReportTried).optional().describe('Methods that failed: method, why, and evidence (run id, counterexample, error) when you confirmed the failure; without evidence it means you gave up. Entries are only added, never removed, and do not change the state of the claim'),
+  }
   server.registerTool('report_task', {
     title: 'Report on a delegated task',
     description: 'Write your report into a task instead of editing its file. Two contracts, by task format. '
@@ -130,8 +140,8 @@ export function registerTaskTools(server: McpServer, o: {
       process: z.string().optional().describe('Format 2: section 3 과정 (Markdown)'),
       issues: z.union([z.string(), z.array(z.object({ text: z.string(), impact: z.string().optional(), next: z.number().int().positive().optional() }))]).optional().describe('Format 2: section 4 남은 문제 (Markdown string). Old format result: list of open issues'),
       claims: z.object({
-        add: z.array(z.object({ statement: z.string(), evidence: z.array(evidence), condition: z.string().optional(), negative: z.boolean().optional(), question: z.string().optional(), replaces: claimId.optional() }).strict()).optional(),
-        update: z.array(z.object({ id: claimId, statement: z.string().optional(), evidence: z.array(evidence).optional(), condition: z.string().optional(), negative: z.boolean().optional(), question: z.string().optional() }).strict()).optional(),
+        add: z.array(z.object({ statement: z.string(), evidence: z.array(evidence), condition: z.string().optional(), negative: z.boolean().optional(), question: z.string().optional(), replaces: claimId.optional(), ...extra }).strict()).optional(),
+        update: z.array(z.object({ id: claimId, statement: z.string().optional(), evidence: z.array(evidence).optional(), condition: z.string().optional(), negative: z.boolean().optional(), question: z.string().optional(), ...extra }).strict()).optional(),
       }).strict().optional().describe('Format 2: claims to add or update'),
       next: z.array(z.object({ task: z.string(), endCondition: z.string().optional(), near: z.string().optional(), gap: z.string().optional(), rests: z.array(claimId).optional(), first: z.string().optional() }).strict()).optional().describe('Proposed next tasks; the user starts them in the app. near, gap, rests, first: format 2 topic candidates'),
       outputs: z.array(z.string()).optional().describe('Files, data folders, commits or output ids the work made'),
@@ -150,11 +160,11 @@ export function registerTaskTools(server: McpServer, o: {
       if (old.length) return fail(`Without kind this is a format 2 report, which has no ${old.join(', ')}. Use summary, process, issues, claims, next, outputs (and plan for section 1), or pass kind for an old-format task.`)
       if (typeof rest.issues === 'object') return fail('Format 2: issues is one Markdown string (section 4), not a list.')
       const taskId = rest.taskId ?? id
-      const payload = { ...pick(rest, ['baseHash', 'title', 'slug', 'plan', 'summary', 'process', 'issues', 'claims', 'next', 'outputs']), ...(taskId ? { taskId } : taskChat ? { chat: taskChat } : {}) }
+      const payload = { ...pick(rest, ['baseHash', 'title', 'slug', 'plan', 'summary', 'process', 'issues', 'claims', 'next', 'outputs']), ...(taskId ? { taskId } : {}), ...(taskChat ? { chat: taskChat } : {}) }
       const r = await write(`/api/researches/${enc(rid)}/task-reports`, payload)
       if (!r.ok) return r.error
       const done = C.Report2Reply.parse(r.body)
-      return text(`Reported on ${done.taskId}.${done.claimIds.length ? ` New claims: ${done.claimIds.join(', ')}.` : ''} reportHash: ${done.hash}.${done.userChanged ? ` The user changed ${done.userChanged.join(', ')} since you read it: read_task again.` : ''}`)
+      return text(`Reported on ${done.taskId}.${done.claimIds.length ? ` New claims: ${done.claimIds.join(', ')}.` : ''} reportHash: ${done.hash}.${done.userChanged ? ` The user changed ${done.userChanged.join(', ')} since you read it: read_task again.` : ''}${branchNote(done.otherBranch)}`)
     }
     const taskId = id ?? rest.taskId
     if (!taskId || !rest.baseHash) return fail('kind (old format) needs id and baseHash.')
@@ -167,7 +177,8 @@ export function registerTaskTools(server: McpServer, o: {
     const r = await write(`/api/researches/${enc(rid)}/tasks/${enc(taskId)}/report`, payload)
     if (!r.ok) return r.error
     const t = taskOf(r.body)
-    return text(`Reported. The task is now ${t.state}${t.state === 'result' || t.state === 'proposed' ? ' (the user\'s turn)' : ''}. Hash: ${t.hash}. Run agent:check-tasks only if you also edited task files directly.`)
+    const { otherBranch } = C.Report2Reply.pick({ otherBranch: true }).strip().parse(r.body)
+    return text(`Reported. The task is now ${t.state}${t.state === 'result' || t.state === 'proposed' ? ' (the user\'s turn)' : ''}. Hash: ${t.hash}. Run agent:check-tasks only if you also edited task files directly.${branchNote(otherBranch)}`)
   })
 
   server.registerTool('record_run', {
@@ -177,6 +188,7 @@ export function registerTaskTools(server: McpServer, o: {
       + 'The server fills the run id (R1…), time, agent, conversation, commit and dirty (uncommitted code), the environment (OS, lock files) and the version or sha of each out. '
       + 'requestId is required: make one id per run (e.g. a UUID) and reuse it when you retry the same call; the same id with the same content returns the first run id, and with different content is refused. '
       + 'A wrong run is never erased: record the corrected run with supersedes. checks marks a re-run of another run ({ taskId, runId, result: match | mismatch | unable | no-criterion, criterion, diff }) and then taskId is required: match and mismatch need criterion (the comparison you used); a re-run with no criterion to compare by is no-criterion and needs diff. '
+      + 'finding says what a calculation means for the claim, when it tests one: numeric none-found (needs coverage sample | whole and range) or counterexample (needs at); symbolic holds (needs assumes, [] if none), differs (needs at: a value where the sides differ) or undecided (the tool could not decide; a failed simplification is this, not differs). whole only when nothing in the range is left out: interval arithmetic, or every case checked exactly. None of these is a proof. '
       + 'kind says what the run is: calc (default), formal (a formal check) or build. The model is filled by the app; do not pass it. '
       + 'Inside the app omit taskId to use this conversation\'s task (created if missing: pass title, and slug when the title is Korean). Accepted on a task the user closed. Literature searches are not runs: write them in section 3.',
     inputSchema: z.object({
@@ -195,6 +207,7 @@ export function registerTaskTools(server: McpServer, o: {
       compare: z.union([z.object({ rtol: z.number().optional(), atol: z.number().optional() }).strict(), z.string()]).optional().describe('How a re-run of this run should be compared'),
       supersedes: z.string().optional().describe('Run id this run corrects'),
       lean: z.string().optional().describe('Output of a formal check (#check, #print axioms)'),
+      finding: C.RunFinding.optional().describe('What a numeric or symbolic calculation found about the claim. tool = method and program, e.g. "NumPy, random states", "interval arithmetic (Arb)", "SymPy"'),
     }).strict(),
     annotations: appends,
   }, async ({ project: rid, ...body }) => {
@@ -202,6 +215,26 @@ export function registerTaskTools(server: McpServer, o: {
     if (!r.ok) return r.error
     const done = C.RunReply.parse(r.body)
     return text(`${done.existing ? 'Already recorded' : 'Recorded'} run ${done.runId} on ${done.taskId}. Cite it in a claim as evidence { kind: "run", ref: "${done.runId}" }.`)
+  })
+
+  // 증명 검토를 시켜 연 대화에만 있다 (명세 110): 무엇을 검토했는지는 앱이 연 때 적어 두었으므로 받지 않는다
+  if (o.asked === 'review') server.registerTool('record_review', {
+    title: 'Report the proof review',
+    description: 'Report the review the app asked this conversation for. result: objection (you found a step that is wrong or does not follow: say which step and why), no-objection (you checked every step and found none; this does not mean the statement is proved) or inconclusive (you could not decide: say what is missing). '
+      + 'note is one line the user reads next to the claim. The app fills the claim, the text you reviewed, the time and the model. To correct your own report, send a new requestId with supersedes.',
+    inputSchema: z.object({
+      project,
+      requestId: z.string().describe('Idempotency key: one per report, the same on a retry'),
+      result: z.enum(C.REVIEW_RESULTS),
+      note: z.string().max(1000).describe('One line: the step and the objection, what you checked, or what is missing'),
+      supersedes: z.string().optional().describe('Id of your own earlier review that this one corrects'),
+    }).strict(),
+    annotations: appends,
+  }, async ({ project: rid, ...body }) => {
+    const r = await write(`/api/researches/${enc(rid)}/task-reviews`, { ...body, chat: taskChat })
+    if (!r.ok) return r.error
+    const done = C.RunReply.parse(r.body)
+    return text(`${done.existing ? 'Already recorded' : 'Recorded'} review ${done.runId} on ${done.taskId}.`)
   })
 
   server.registerTool('checkpoint_task', {

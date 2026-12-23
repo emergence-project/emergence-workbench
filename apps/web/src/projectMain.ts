@@ -22,17 +22,6 @@ export function useProjectMain(rid: string | null) {
   }, [rid, client])
 }
 
-/** 대화 ⋯의 「주 대화로 정하기」: 이 컴퓨터의 프로젝트 대화(보관 · 앱 · 중앙 · 지식 빼고)만. 아니면 undefined (메뉴에 없음) */
-export function useSetMain(chat: Chat, onSaved: (m: string) => void, onError: (m: string) => void): (() => void) | undefined {
-  const client = useQueryClient()
-  if (chat.machine || chat.archived || chat.rid === CENTRAL_RID || chat.rid === APP_RID || chat.rid === LIBRARY_RID) return undefined
-  return () => void agentChatsApi.setMain(chat.id, true).then((c) => {
-    client.setQueryData(qk.agentChat(chat.id), c)
-    void client.invalidateQueries({ queryKey: qk.agentChats })
-    onSaved(t('프로젝트의 주 대화로 정했습니다', 'Set as the project main conversation'))
-  }, (e: unknown) => onError(errorOf(e)))
-}
-
 /** 아직 열어 보지 않은 주 대화를 처음 열면 기본 점검을 시작한다 (12/15 사용자 결정 「주 대화를 처음 열 때」, 서버 openMain). 한 번만 부른다 */
 export function useOpenMain(chat: Chat | undefined) {
   const client = useQueryClient()

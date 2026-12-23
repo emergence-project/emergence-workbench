@@ -1,13 +1,14 @@
 // 질문 카드 (12/13 사용자 「(가) 방법」, 피드백 12/10 09:52 「AskUserQuestion이 도구 코드 그대로 보임」): 에이전트가 AskUserQuestion으로 물으면
 // 허락 카드의 코드 상자 대신 질문 · 선택지 단추를 보인다. 고른 답은 도구의 답으로 에이전트에게 간다 (서버 agentQuestions.ts). 사용자만 답한다
-import { useState } from 'react'
+import { useEffect } from 'react'
 import type { Chat } from './api'
-import { useAnswer, AskFrame, type Ask } from './AgentChatItems'
+import { askScope, useAnswer, AskFrame, type Ask } from './AgentAskFrame'
 import { CardLabel, CardPager } from './parts/Card'
 import { AskBox, AskHead } from './AgentAskParts'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
 import { ListArea } from './parts/ListArea'
+import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
 
 /** 직접 쓴 답의 자리 (선택지 이름과 겹치지 않게) */
@@ -17,9 +18,11 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
   const { busy, answer } = useAnswer(chat, it.id, onError)
   const qs = it.questions ?? []
   const done = !!it.answer
-  // 질문마다 고른 선택지 이름들과 직접 쓴 글
-  const [picked, setPicked] = useState<Record<string, string[]>>({})
-  const [own, setOwn] = useState<Record<string, string>>({})
+  // 질문마다 고른 선택지 이름들과 직접 쓴 글. 다른 화면을 보고 와도 남는다 (12/22)
+  const scope = askScope(chat.id, it.id)
+  useEffect(() => { if (done || it.expired) forgetKept(scope) }, [done, it.expired, scope])
+  const [picked, setPicked] = useKept<Record<string, string[]>>(scope, 'picked', {})
+  const [own, setOwn] = useKept<Record<string, string>>(scope, 'own', {})
   const valueOf = (q: string): string => {
     const names = (picked[q] ?? []).filter((n) => n !== OWN)
     const mine = (picked[q] ?? []).includes(OWN) ? (own[q] ?? '').trim() : ''
@@ -34,7 +37,7 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
   // 질문 하나 · 하나 고르기면 누르는 즉시 보낸다
   const quick = qs.length === 1 && !qs[0]!.multi
   // 질문이 여럿이면 한 장씩 넘긴다 (12/13 사용자 「질문은 넘기는 카드 방식이 아니야?」): 답할 카드 묶음과 같은 넘기기(CardPager)를 질문 머리줄에 두고, 하나 고르기는 고르면 다음 장으로
-  const [at, setAt] = useState(0)
+  const [at, setAt] = useKept(scope, 'at', 0)
   const paged = qs.length > 1
   const last = at >= qs.length - 1
   const shown = paged ? qs.slice(at, at + 1) : qs

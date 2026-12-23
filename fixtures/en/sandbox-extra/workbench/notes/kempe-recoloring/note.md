@@ -33,6 +33,10 @@ Seen with the map figure from the shared figure library:
 
 ![[Three-country map|240]]
 
+When each vertex has its own list of colors, the claim extends to this theorem.
+
+![[Extending to list coloring#^x3f9a]]
+
 ## Open problems
 
 - The four-color case (when $K_{13}$ and $K_{24}$ are tangled)

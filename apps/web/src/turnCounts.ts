@@ -11,8 +11,9 @@ export function myTurnCount({ ask, task, review = 0 }: { ask: number; task: numb
   return ask + task + review
 }
 
-export interface TurnParts { records: number; flow: number; edit: number; total: number }
+/** tasks · memo: 「기록」의 하위 줄 「작업」 · 「메모 · 할 일 · 질문」의 배지 (명세 108). 접으면 부모 줄이 합계 records를 보인다. 검토할 문서는 메모 화면 맨 위에 있어 memo에 든다 */
+export interface TurnParts { records: number; tasks: number; memo: number; flow: number; edit: number; total: number }
 export function turnParts({ ask, task, flow, edit, review = 0 }: { ask: number; task: number; flow: number; edit: number; review?: number }): TurnParts {
   const records = myTurnCount({ ask, task, review })
-  return { records, flow, edit, total: records + flow + edit }
+  return { records, tasks: task, memo: myTurnCount({ ask, task: 0, review }), flow, edit, total: records + flow + edit }
 }

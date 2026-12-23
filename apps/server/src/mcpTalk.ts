@@ -1,0 +1,79 @@
+/** 대화끼리 말하는 도구 (명세 111, 서버 agentTalk.ts): 프로젝트 대화의 chat_message, 그 프로젝트 주 대화의 chat_open */
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { z } from 'zod'
+import { KidOpened, RequestClosed, TALK_TURNS, TALK_WAIT_MIN, Talked } from '@rw/core/contract/agentTalk'
+import { ALARM_MAX_MIN, ALARM_MIN_MIN, AlarmSet } from '@rw/core/contract/agentAlarm'
+import type { Text } from './mcp.js'
+
+type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
+const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
+const LIMIT = `Not sent: the conversations used the ${TALK_TURNS} turns they may take on one user message. The app asks the user; if the user allows more, the app does this itself. Do not retry. Continue without it, or end your turn and say what is left.`
+const GONE = { archived: 'it is archived', missing: 'there is no such conversation on this computer', unopened: 'the user has not opened that main conversation yet' } as const
+
+/** chat_message의 답 */
+export function talkedText(b: Talked): string {
+  if (b.result === 'limit') return LIMIT
+  if (b.result === 'gone') return `Not sent: no conversation to receive it ("${b.to}": ${GONE[b.why ?? 'missing']}). It is not woken or restored. Continue without it.`
+  if (b.result === 'late') return `Stored for the user in "${b.to}", but it does not wake that conversation: the request was already closed.`
+  return b.ask ? `Sent to "${b.to}" as request ${b.ask}. Its answer wakes this conversation; without one in ${TALK_WAIT_MIN} minutes the app tells you so. Do not wait or poll: carry on, or end your turn.` : `Sent to "${b.to}".`
+}
+
+/** 중앙이 하위 대화 없이 요청(central_help)을 닫는다 (12/18 피드백): 요청한 대화에 한 줄, 깨우지 않는다 */
+export function registerRequestClose(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>): void {
+  server.registerTool('request_close', {
+    title: 'Close a request',
+    description: 'Close a request another conversation sent you with central_help when no sub-conversation takes it: result done = you settled it yourself, declined = it will not be done. The app leaves one line with your text in that conversation without waking it; its agent reads it in its next turn. Use chat_send instead when that conversation must go on right now with your answer. Not needed for work you handed over with request: chat_close reports that.',
+    inputSchema: { id: z.string().describe('Id of the conversation that asked'), result: z.enum(['done', 'declined']), text: z.string().max(2000).describe('One line the user also reads: the result, or why not') },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async (a) => {
+    const r = await post('/api/agent-central/request-close', a)
+    if (!r.ok) return r.error
+    const b = RequestClosed.parse(r.body)
+    return text(b.left ? `Closed: one line left in "${b.title}"` : `Closed. "${b.title}" is archived or deleted, so no line was left`)
+  })
+}
+
+/** 확인 예약 (12/23 피드백 「백그라운드 작업」, agentAlarm.ts): 중앙이 아닌 앱 안 모든 대화 */
+export function registerWakeTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  server.registerTool('wake_later', {
+    title: 'Wake me later',
+    description: 'Have the app wake this conversation after the time you expect a long calculation (or another outside wait) to need, instead of keeping a command waiting for it. Start the calculation in its own session first (setsid, not nohup), so that it does not end with this conversation\'s process, and write its output to a log file. Then call this and end your turn: waiting costs nothing, and the app sends you the check text at that time, also after an app restart. One per conversation: a new call replaces the one before. The user sees it under 백그라운드 in the work status and can remove it. Not for commands that finish within minutes (run_in_background) or for CI (app_checks).',
+    inputSchema: {
+      minutes: z.number().int().min(ALARM_MIN_MIN).max(ALARM_MAX_MIN).describe('Minutes from now: your estimate of the time it still needs, a little generous'),
+      check: z.string().min(1).max(1000).describe('What to check then, complete in itself: process id, log or result file, and what to do when it is done'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/alarm`, a)
+    if (!r.ok) return r.error
+    const b = AlarmSet.parse(r.body)
+    return text(`Set: the app wakes this conversation at ${new Date(b.at).toString().slice(0, 21)} (local time)${b.replaced ? ', replacing the earlier one' : ''}. Do not wait or poll. Go on with other work, or tell the user the expected time in one line and end your turn.`)
+  })
+}
+
+export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean): void {
+  const base = `/api/agent-chats/${encodeURIComponent(chat)}`
+  const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
+  server.registerTool('chat_message', {
+    title: 'Message another conversation',
+    description: `Message another conversation of this project (ids from chat_list). kind ask = you need an answer (a question, work, "check whether this is right"): it wakes that conversation and its answer wakes this one. kind tell = a result or fact it should know: it does not wake it and takes no answer. To answer a request you received, pass its id as replyTo; only the first answer wakes the asker. Never send greetings, thanks or "received". Link to another conversation's claim instead of copying it. One user message pays for ${TALK_TURNS} turns between conversations (an ask takes two), so ask only what you cannot settle here.`,
+    inputSchema: {
+      kind: z.enum(['ask', 'tell']), to: z.string().describe('Conversation id from chat_list, or the asker\'s id when answering'),
+      text: z.string().max(8000).describe('The message, complete in itself: that conversation does not see this one'),
+      replyTo: z.string().optional().describe('Id of the request you answer (a-…)'),
+    },
+    annotations,
+  }, async (a) => { const r = await post(`${base}/talk`, a); return r.ok ? text(talkedText(Talked.parse(r.body))) : r.error })
+  if (!main) return
+  server.registerTool('chat_open', {
+    title: 'Open sub-conversation',
+    description: 'Open a new conversation in this project and hand it one piece of work. This is the project\'s main conversation: only it can open conversations, and those it opens cannot open more. Use it for work that stands on its own; do short work here. It sends its result here as a notice when done; a notice does not wake this conversation, so when this turn\'s work must go on with the result, send it an ask with chat_message right after opening. Do not rewrite its task: link to it.',
+    inputSchema: { title: z.string().max(60).describe('Short title the user sees in the conversation list'), task: z.string().max(20000).describe('What to do: the user\'s own words, then the context it needs') },
+    annotations,
+  }, async (a) => {
+    const r = await post(`${base}/kids`, a)
+    if (!r.ok) return r.error
+    const b = KidOpened.parse(r.body)
+    return text(b.result === 'limit' ? LIMIT : `Opened ${b.id} "${b.title}".`)
+  })
+}

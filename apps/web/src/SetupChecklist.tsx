@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useState, type ReactNode } from 'react'
-import { accountApi, githubRepos, googleApi, setupApi, type AccountSyncView, type AccountView, type AgentKind, type GitHubRepoItem, type GitHubRepoList, type PersonView, type SetupView } from './api'
+import { accountApi, githubRepos, googleApi, req, setupApi, type AccountSyncView, type AccountView, type AgentKind, type GitHubRepoItem, type GitHubRepoList, type PersonView, type SetupView } from './api'
 import { Card, CardLabel, CardTurn } from './parts/Card'
 import { Dialog } from './parts/Dialog'
 import { ElsewhereHomeCard, ElsewhereSection } from './ElsewhereProjects'
@@ -15,9 +15,10 @@ import { go, href } from './router'
 import type { UiSettings } from '@rw/core'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { TexSettingsLink, texSummary, useTex, useTexPackages } from './texStatus'
-import { AGENT_NAME, useAgentKinds } from './AgentPick'
+import { agentName, useAgentKinds } from './AgentPick'
 import { useAgentAccounts } from './ClaudeAccountsSettings'
 import { AgentLogo } from './agentLogos'
+import { CopyCommandButton } from './CopyCommandButton'
 
 /**
  * 시작 준비 (10/20 15:35 피드백 "공개한 앱을 누가 받아도 바로 쓸 수 있게", 10/21 시안대로):
@@ -128,7 +129,7 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
         <Row ok={ai.length > 0} name={t('AI 연결', 'AI connection')} sub={t('에이전트 대화 · 질문 답변', 'agent conversations, answers to questions')} ui="AI 연결"
           action={ai.length > 0 && <TextButton className="solo nowrap" data-ui="AI 계정 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('에이전트 계정에서 관리 ›', 'Manage in Agent accounts ›')}</TextButton>}>
           {ai.length > 0
-            ? <>{ai.map((a, i) => <Fragment key={a}>{i > 0 && t(' · ', ', ')}<span className="ag-name"><AgentLogo agent={a} />{AGENT_NAME[a]}</span></Fragment>)}{t(' 쓸 수 있음. ', ' ready. ')}{t('하나만 있어도 됩니다.', 'One is enough.')}</>
+            ? <>{ai.map((a, i) => <Fragment key={a}>{i > 0 && t(' · ', ', ')}<span className="ag-name"><AgentLogo agent={a} />{agentName(a)}</span></Fragment>)}{t(' 쓸 수 있음. ', ' ready. ')}{t('하나만 있어도 됩니다.', 'One is enough.')}</>
             : <>{t('AI 계정 하나를 연결하면 에이전트 대화를 시작합니다. Claude 구독이 없어도 됩니다.', 'Connect one AI account to start agent conversations. No Claude subscription needed.')}
               <span className="setup-ai-picks">
                 <TextButton className="in-text" data-ui="ChatGPT로 연결" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}><span className="ag-name"><AgentLogo agent="codex" />{t('ChatGPT로 연결', 'Connect ChatGPT')}</span></TextButton>
@@ -199,7 +200,7 @@ export function SetupAccounts({ onSaved, onUiRestored, last }: { onSaved(message
 
 /** 서버가 꺼졌다가(최대 15초 기다림) 다시 답하면 화면을 새로 읽는다. 2분이 지나면 그만둔다 */
 async function reloadAfterRestart(): Promise<void> {
-  const up = async () => { try { return (await fetch('/api/app/status')).ok } catch { return false } }
+  const up = async () => { try { return (await req('/api/app/status')).ok } catch { return false } }
   const wait = () => new Promise((r) => setTimeout(r, 1000))
   for (let i = 0; i < 15 && await up(); i++) await wait()
   for (let i = 0; i < 120; i++) { if (await up()) { location.reload(); return } await wait() }
@@ -305,16 +306,6 @@ function mostCommon(xs: string[]): string {
   const n = new Map<string, number>()
   for (const x of xs) n.set(x, (n.get(x) ?? 0) + 1)
   return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
-}
-
-/** `tip`: 가리키면 복사할 명령을 보인다 (설정 › 에이전트의 연결 줄은 명령을 화면에 늘어놓지 않는다, 11/29) */
-/** `label`: 같은 「명령 복사」가 여럿인 화면에서 무엇의 명령인지 (화면 읽기 프로그램용 이름). 클립보드가 없는 곳(사설 주소의 http 등)에서도 명령을 알림에 보인다 */
-export function CopyCommandButton({ text, onSaved, tip, label }: { text: string; onSaved(m: string): void; tip?: boolean; label?: string }) {
-  const failed = () => onSaved(t(`복사하지 못했습니다: ${text}`, `Could not copy: ${text}`))
-  const copy = () => {
-    try { void navigator.clipboard.writeText(text).then(() => onSaved(t('복사했습니다. 터미널에 붙여 넣으세요', 'Copied. Paste it in the terminal')), failed) } catch { failed() }
-  }
-  return <Button className={tip ? 'tip-wrap tip-end' : undefined} data-tip={tip ? text : undefined} aria-label={label} onClick={copy}>{t('명령 복사', 'Copy command')}</Button>
 }
 
 function GitDialog({ init, me, onClose, onDone }: { init: SetupView['git']; me?: PersonView; onClose(): void; onDone(v: SetupView): void }) {

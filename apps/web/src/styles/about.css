@@ -52,7 +52,7 @@
 .about-why { margin-top: 2px; color: var(--text-2); }
 .about-why summary { cursor: pointer; color: var(--text-3); }
 /* 10/4 17:56 "볼드 글씨가 붕 뜬다": 이름표가 글 기준선에 얹혀 떠 보였다. 줄 가운데에 맞춘다 */
-.about-unsure { display: inline-block; vertical-align: middle; line-height: 1.5; position: relative; top: -1px; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 7px; margin: 0 6px 0 0; background: var(--bg-sunken); color: var(--text-2); }
+.about-unsure { display: inline-block; vertical-align: middle; line-height: 1.5; position: relative; top: -1px; font-size: var(--fs-xs); font-weight: var(--fw-strong); border-radius: var(--r-pill); padding: 0 var(--sp-2); margin: 0 6px 0 0; background: var(--bg-sunken); color: var(--text-2); }
 
 /* 읽는 법 */
 
@@ -238,7 +238,7 @@
 .about-tags td:first-child, .about-tags td:nth-child(2) { white-space: nowrap; }
 /* 절 제목 옆 "업데이트 #n" (10/15 소개와 업데이트 1대1): 마지막으로 고친 업데이트로 가는 링크 */
 
-/* 절 확인 (11/11 안 C′): 오른쪽 사이드바 정보 칸의 이력 보기. 절 머리 오른쪽에 확인 전 · 반영 대기(둘 다 무채색 처리 상태 태그, 11/29) · 이력 보기에서만 확인함 */
+/* 절 확인 (11/11 안 C′): 오른쪽 사이드바 정보 칸의 버전 기록. 절 머리 오른쪽에 확인 전 · 반영 대기(둘 다 무채색 처리 상태 태그, 11/29) · 버전 기록에서만 확인함 */
 .about-tools .crumb b { font-weight: var(--fw-medium); }
 .about .sec-head .about-unsure { margin: 0 var(--sp-2) 0 0; }
 /* 누르면 이력이 열린다 (11/20 08:54): 단추로 그리되 모양은 표시 그대로, 올리면 진하게 */

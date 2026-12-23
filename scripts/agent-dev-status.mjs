@@ -31,13 +31,25 @@ const run = (cmd, args, opts = {}) => new Promise((resolve) => {
 
 const clip = (s, n = TITLE) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 
-// CI: 하나라도 실패면 실패, 도는 것이 있으면 도는 중, 검사가 없으면 검사 없음, 나머지는 통과(건너뜀 포함)
-const FAIL = new Set(['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'])
-const ciOf = (checks) => {
-  if (!checks?.length) return '검사 없음'
+// CI: 하나라도 실패면 실패, 도는 것이 있으면 도는 중, 취소만 남았으면 취소됨, 검사가 없으면 검사 없음, 나머지는 통과(건너뜀 포함)
+const FAIL = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'])
+// 같은 이름의 검사가 여럿이면 마지막에 시작한 것만 본다 (끝나지 않은 것은 시작한 때가 비어 있어도 가장 새것): 새 실행이 앞 실행을 취소하면(concurrency) 취소된 것이 목록에 남는다
+const latest = (checks) => {
+  const byName = new Map()
+  const at = (c) => (c.status && c.status !== 'COMPLETED' ? '9' : String(c.startedAt ?? ''))
+  for (const c of checks) {
+    const name = c.__typename === 'StatusContext' ? `s:${c.context}` : c.name ? `c:${c.workflowName ?? ''}/${c.name}` : Symbol('이름 없음')
+    const was = byName.get(name)
+    if (!was || at(c) >= at(was)) byName.set(name, c)
+  }
+  return [...byName.values()]
+}
+const ciOf = (all) => {
+  if (!all?.length) return '검사 없음'
+  const checks = latest(all)
   const states = checks.map((c) => (c.__typename === 'StatusContext' ? (c.state === 'PENDING' || c.state === 'EXPECTED' ? 'run' : FAIL.has(c.state) ? 'fail' : 'ok')
-    : c.status !== 'COMPLETED' ? 'run' : FAIL.has(c.conclusion) ? 'fail' : 'ok'))
-  return states.includes('fail') ? '실패' : states.includes('run') ? '도는 중' : '통과'
+    : c.status !== 'COMPLETED' ? 'run' : FAIL.has(c.conclusion) ? 'fail' : c.conclusion === 'CANCELLED' ? 'cancel' : 'ok'))
+  return states.includes('fail') ? '실패' : states.includes('run') ? '도는 중' : states.includes('cancel') ? '취소됨' : '통과'
 }
 
 // REST로 받기: gh가 이 폴더의 원격에서 {owner}/{repo}를 채운다
@@ -48,7 +60,7 @@ const rest = async (url) => {
 }
 const REPO = 'repos/{owner}/{repo}'
 // REST check-runs를 ciOf가 읽는 꼴(GraphQL의 CheckRun)로 바꾼다. 받지 못하면 null
-const restChecks = (r) => (r.ok ? (r.data.check_runs ?? []).map((c) => ({ __typename: 'CheckRun', status: String(c.status).toUpperCase(), conclusion: String(c.conclusion ?? '').toUpperCase() })) : null)
+const restChecks = (r) => (r.ok ? (r.data.check_runs ?? []).map((c) => ({ __typename: 'CheckRun', name: c.name, startedAt: c.started_at, status: String(c.status).toUpperCase(), conclusion: String(c.conclusion ?? '').toUpperCase() })) : null)
 
 const openPrsRest = async () => {
   const r = await rest(`${REPO}/pulls?state=open&per_page=100`)
@@ -96,7 +108,14 @@ const mergedPrs = async () => {
   return [`받지 못함: ${r.why} — 로컬 기록(origin/main)`, ...local.out.trim().split('\n').filter(Boolean).map((l) => { const [h, d, s] = l.split('\t'); return `- ${h} ${clip(s)} · ${d}` })]
 }
 
-// 진행 중인 명세: .agents/specs/에서 README.md와 archive/를 뺀 파일. **승인.** 뒤에 글이 있으면 승인한 것
+// 승인한 명세: 「**승인.**」이나 「## 승인」 뒤 첫 글에 승인한 날짜가 있고 「승인 전」 · 「아직」으로 시작하지 않는다.
+// 날짜가 없으면 승인 전으로 본다: 모르는 말을 승인으로 보이지 않게 (양식은 .agents/specs/README.md)
+const isApproved = (text) => {
+  const after = /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)([\s\S]*)/m.exec(text)?.[1] ?? ''
+  const first = after.split('\n').map((l) => l.trim()).find(Boolean) ?? ''
+  return /\d{4}-\d{2}-\d{2}|\b\d{1,2}\/\d{1,2}\b/.test(first) && !/^(?:#|\*\*(?!\d)|[-*_(\s]*(?:승인 전|미승인|아직))/.test(first)
+}
+// 진행 중인 명세: .agents/specs/에서 README.md와 archive/를 뺀 파일
 const specLines = (dir) => {
   let files
   try { files = fs.readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md').sort() } catch { return ['없음'] }
@@ -104,7 +123,7 @@ const specLines = (dir) => {
   return files.map((f) => {
     const text = fs.readFileSync(path.join(dir, f), 'utf8')
     const title = /^# (.+)$/m.exec(text)?.[1] ?? f
-    const approved = /^\*\*승인\.\*\*[ \t]*\S/m.test(text)
+    const approved = isApproved(text)
     return `- \`${f}\` ${clip(title)} · ${approved ? '승인함' : '승인 전'}`
   })
 }

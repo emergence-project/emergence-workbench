@@ -21,6 +21,26 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 
 describe('노트 이력 (11/16 시안 N7ik 2절 ③′)', () => {
+  it('블록 하나의 이력: 그 블록을 고친 커밋만, 그 블록에서 바뀐 것과 함께 (명세 123)', async () => {
+    const f = 'workbench/notes/a/note.md'
+    const lemma = (x: string) => `> [!lemma] Local\n> ${x}\n`
+    const thm = (title: string, x: string, label = '') => `> [!theorem] ${title}\n> ${x}\n${label}`
+    save(f, `글\n\n${lemma('L.')}`, '보조정리만')
+    save(f, `글\n\n${lemma('L.')}\n${thm('Markov', 'Let A.')}`, '정리를 만듦')
+    save(f, `글 고침\n\n${lemma('L2.')}\n${thm('Markov', 'Let A.')}`, '다른 곳만')
+    save(f, `글 고침\n\n${lemma('L2.')}\n${thm('Markov states', 'Let A.', '<!-- rw-claim: aa111 -->\n')}`, '제목', ['Claude', 'claude@agents.emergence-workbench'])
+    g('홍길동', 'me@example.com', 'mv', f, 'workbench/notes/a/b.md'); g('홍길동', 'me@example.com', 'commit', '-qm', '옮김')
+    save('workbench/notes/a/b.md', `글 고침\n\n더함\n\n${lemma('L2.')}\n${thm('Markov states', 'Let A and B.', '<!-- rw-claim: aa111 -->\n')}`, '조건')
+    const h = await fileHistory(dir, 'workbench/notes/a/b.md', { n: 1, kind: 'theorem', title: 'Markov states', label: 'aa111' })
+    expect(h.commits.map((c) => c.subject)).toEqual(['조건', '제목', '정리를 만듦'])
+    expect(h.commits.map((c) => c.path)).toEqual(['workbench/notes/a/b.md', f, f])
+    expect(h.commits[0]!.change).toEqual({ added: 1, removed: 1, places: [{ where: 'section', section: 'Theorem', kind: 'edit', text: 'Let A and B.' }], more: 0 })
+    expect(h.commits[1]!.change!.places[0]).toMatchObject({ kind: 'edit', text: 'Markov states' })
+    expect(h.commits[2]!.change!.places[0]).toMatchObject({ kind: 'add', text: 'Let A.' })
+    // 커밋하지 않은 새 블록에는 이력이 없다. 다른 블록의 이력을 대신 보이지 않는다
+    expect(await fileHistory(dir, 'workbench/notes/a/b.md', { n: 1, kind: 'lemma', title: 'New' })).toEqual({ commits: [] })
+  })
+
   it('에이전트 이름 · 메일과 Co-Authored-By를 읽는다', () => {
     expect(isAgent('Claude')).toBe(true)
     expect(isAgent('누구', 'x@agents.emergence-workbench')).toBe(true)

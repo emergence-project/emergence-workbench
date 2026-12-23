@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Chat, ChatItem } from './api'
-import { ItemView, MockupCard, PlanCard } from './AgentChatItems'
+import { ItemView } from './AgentChatItems'
+import { MockupCard, PlanCard } from './AgentAskCards'
 
 type Ask = Extract<ChatItem, { kind: 'ask' }>
 const chat = { id: '2026-11-30-aaaa0001', rid: '_app', state: 'waiting', items: [] } as unknown as Chat

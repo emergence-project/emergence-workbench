@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ListArea } from './parts/ListArea'
 import { api, type FeedbackItem } from './api'
 import { REPLY } from './feedbackTags'
@@ -64,13 +64,19 @@ export const threadCount = (e: FeedbackItem) => 1 + feedbackConversation(e).filt
  * 크게 보기가 화면을 덮어 아래 대화를 볼 수 없으니, 원문과 주고받은 글을 시각순으로 짧게 보인다.
  * 사용자 말(원문 포함)은 오른쪽 말풍선 .ac-me (11/30 사용자 결정 안 A).
  * 관리자 글은 하나하나 왼쪽 말풍선 (11/30 피드백 「말풍선이 없어서 뭐가 다음에 보낸 대화인지 알아보기 어렵다」):
- * 에이전트 대화의 「중앙이 전함」과 같은 부품(.ac-relayed 안 머리 줄 + .ac-me.relayed)이고 새 모양은 없다. 글은 MemoText라 주소가 링크가 된다
+ * 에이전트 대화의 「중앙이 전함」과 같은 부품(.ac-relayed 안 머리 줄 + .ac-me.relayed)이고 새 모양은 없다. 글은 MemoText라 주소가 링크가 된다.
+ * 열 때 · 그림을 넘길 때 · 접었다 펼 때 마지막 글에서 시작한다 (12/23 피드백). 마지막 글이 칸보다 길면 그 글의 첫 줄부터 보인다
  */
 export function MockupThread({ e }: { e: FeedbackItem }) {
   const steps = feedbackConversation(e).filter((s) => s.kind !== '대기')
   const when = (at?: string) => (at ? at.replace('T', ' ').slice(5, 16) : '')
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = box.current, last = el?.querySelector('ol > li:last-child')
+    if (el && last) el.scrollTop += last.getBoundingClientRect().top - el.getBoundingClientRect().top
+  }, [])
   return (
-    <div className="fbp-mockup-thread" data-ui="시안 옆 대화">
+    <div ref={box} className="fbp-mockup-thread" data-ui="시안 옆 대화">
       <div className="muted fbp-mockup-thread-cap">{t('주고받은 대화', 'Conversation')}</div>
       <ol>
         <li className="ac-me"><div className="fbp-mockup-thread-head"><b>{t('원문', 'Original')}</b><span className="muted">{`${e.date.slice(5)} ${e.time}`}</span></div><MemoText text={e.text} /></li>
@@ -95,7 +101,7 @@ export function MockupThread({ e }: { e: FeedbackItem }) {
 
 /**
  * 크게 본 시안 옆 대화 아래 (12/18 그림 + 대화 시안 2): 글칸은 늘 열려 있고 ↑로 보내면 「논의」, 아래 「이 시안으로 진행」은 바로 보낸다.
- * 보낸 글 앞에 시안 이름, 끝에 찍은 위치(marks)가 붙는다
+ * 보낸 글 앞에 시안 이름, 끝에 그림에 모은 댓글(marks)이 붙는다
  */
 export function Decide({ e, name, marks }: { e: FeedbackItem; name: string; marks?: MarkKit }) {
   const [text, setText] = useState('')
@@ -121,7 +127,6 @@ export function Decide({ e, name, marks }: { e: FeedbackItem; name: string; mark
             onText={setText} onSend={() => send('논의')} />
         </div>
         <div className="fbp-mockup-decide-row">
-          {marks?.button}
           {error && <span className="error-text">{error}</span>}
           <button type="button" className="ac-send" data-ui="시안 논의" disabled={busy || (!text.trim() && !marked)} data-tip={t('논의 보내기 (⌘↵)', 'Send discussion (⌘↵)')} aria-label={t('논의 보내기', 'Send discussion')} onClick={() => send('논의')}>{Icon.up}</button>
         </div>

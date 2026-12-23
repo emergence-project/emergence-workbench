@@ -70,13 +70,36 @@ describe('pnpm agent:feedback 받기', () => {
     write(r.mine, 'draft.txt', '쓰던 글\n'); g(r.mine, 'add', 'draft.txt')
     const before = g(r.mine, 'rev-parse', 'HEAD')
     const out = claim(r.mine)
-    expect(out).toContain('⚠ 맡지 못했습니다: 받기(rebase)가 부딪혀 그만두었습니다. 저장소는 받기 전 그대로입니다')
+    expect(out).toContain('⚠ 맡지 못했습니다: 받기(rebase)가 부딪히거나 받을 파일을 고치는 중이라 그만두었습니다. 저장소는 받기 전 그대로입니다')
     expect(inProgress(r.mine)).toEqual([])
     expect(g(r.mine, 'rev-parse', 'HEAD')).toBe(before)
     expect(g(r.mine, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main')
     expect(fs.readFileSync(path.join(r.mine, 'draft.txt'), 'utf8')).toBe('쓰던 글\n')
     expect(fs.existsSync(path.join(r.mine, 'feedback', 'handoff.yaml'))).toBe(false)
     expect(tries(r.bare, 'show', 'main:feedback/handoff.yaml')).toBe(false)
+  }, 60_000)
+
+  it('받을 것과 상관없는 고치던 글은 치우지 않고 그 자리에 둔 채 받는다 (12/22)', () => {
+    const r = repos()
+    commit(r.other, 'more.txt', 'x\n'); g(r.other, 'push', '-q')
+    commit(r.mine, 'mine.txt', '올리지 않은 커밋\n')
+    write(r.mine, 'notes.txt', '쓰던 글\n')
+    expect(claim(r.mine)).toContain('tester 이름으로 3개를 맡고 올렸습니다')
+    expect(fs.readFileSync(path.join(r.mine, 'notes.txt'), 'utf8')).toBe('쓰던 글\n')
+    expect(fs.existsSync(path.join(r.mine, 'more.txt'))).toBe(true)
+    expect(g(r.mine, 'status', '--porcelain')).toBe('M notes.txt')
+  }, 60_000)
+
+  it('받을 파일을 고치는 중이면 받지 않고, 고치던 글을 그대로 둔다 (전에는 --autostash가 치웠다가 충돌 표시를 남겼다)', () => {
+    const r = repos()
+    commit(r.other, 'notes.txt', '2\n'); g(r.other, 'push', '-q')
+    write(r.mine, 'notes.txt', '쓰던 글\n')
+    const before = g(r.mine, 'rev-parse', 'HEAD')
+    expect(claim(r.mine)).toContain('⚠ 맡지 못했습니다')
+    expect(fs.readFileSync(path.join(r.mine, 'notes.txt'), 'utf8')).toBe('쓰던 글\n')
+    expect(g(r.mine, 'rev-parse', 'HEAD')).toBe(before)
+    expect(g(r.mine, 'stash', 'list')).toBe('')
+    expect(inProgress(r.mine)).toEqual([])
   }, 60_000)
 
   it('이미 진행 중인 합치기에는 손대지 않고 알린다', () => {

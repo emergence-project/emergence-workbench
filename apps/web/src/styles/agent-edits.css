@@ -91,6 +91,8 @@ img.ae-del, canvas.ae-del { background: none; outline: 3px solid var(--paint-pin
 .ae-notes-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 /* 노트 이름 칸이 남는 폭을 쓰고, 좁으면 한 줄에서 …로 줄인다(한 글자씩 세로로 끊기지 않게) */
 .ae-notes-table td.ae-note-cell { width: 100%; max-width: 0; min-width: 9em; }
+/* 출처 (명세 109): 작업 제목은 길어 이 칸에서 줄인다. 전부는 툴팁에 */
+.ae-notes-table td.ae-col-source { max-width: 18em; overflow: hidden; text-overflow: ellipsis; }
 /* 좁은 칸에서는 주제 · 고친 때를 빼고 이름에 폭을 준다 (고친 때는 아래 머리 줄에도 있다) */
 @container (max-width: 520px) { .ae-notes-table .ae-col-topic, .ae-notes-table .ae-col-when { display: none; } }
 .ae-note-name { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; color: var(--text); font-weight: var(--fw-strong); }

@@ -1,7 +1,7 @@
 /* 팝업 메뉴 (공용 부품, 디자인 문서 3절 「팝업 메뉴」, 12/2 피드백 시안): MoreMenu의 pop 모양.
    둥근 카드(--r-lg) · 옅은 그림자 · 넉넉한 줄 · 오른쪽 회색 수 · 체크는 네모, 하나 고르기는 동그라미. 자리 · 열기는 MoreMenu(.more-menu-pop)가 정한다 */
 .menu.pop-menu { min-width: 210px; padding: 6px; border-color: var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
-.pop-menu button { gap: 10px; padding: 7px 10px; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text); }
+.pop-menu button { gap: 10px; padding: var(--sp-2) 10px; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text); }
 .pop-menu button.on { background: var(--bg-sunken); font-weight: var(--fw-normal); }
 .pop-menu button.on:hover { background: var(--bg-hover); }
 .pop-menu button.divided { margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); padding-top: var(--sp-2); }
@@ -23,3 +23,11 @@
 .pop-chip.small { height: 24px; gap: 2px; padding: 0 6px 0 var(--sp-2); border: 0; background: var(--bg-sunken); font-size: var(--fs-xs); }
 .pop-chip.small:hover, .pop-chip.small.on { background: var(--bg-hover); }
 .pop-chip.small .pop-chip-caret svg { width: 11px; height: 11px; }
+/* 노트 블록의 ⋯ 메뉴 (명세 123, BlockMenu.tsx): 색 고르는 줄 · 앞 화면으로 돌아가는 줄 · 태그 입력란 */
+.nb-menu { width: 260px; max-width: calc(100vw - var(--sp-5)); }
+.nb-paint { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: var(--sp-1) 6px var(--sp-1) 10px; font-size: var(--fs-sm); }
+.nb-menu .nb-back { font-weight: var(--fw-medium); }
+.nb-back .more-menu-lead { display: inline-flex; }
+.nb-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nb-menu .nb-tag-input { width: 100%; box-sizing: border-box; margin: var(--sp-1) 0; }
+.nb-menu .kh-hint { margin: var(--sp-1) 10px; }

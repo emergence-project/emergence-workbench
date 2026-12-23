@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ChatItem } from './api'
 import { plural, t } from './i18n'
+import { TagButton } from './parts/Tag'
 import { TextButton } from './parts/Button'
 
 type Ask = Extract<ChatItem, { kind: 'ask' }>
@@ -37,9 +38,9 @@ export function RestoredLine({ it }: { it: Ask }) {
         {!s ? <span className="ac-since-tag wait">{t('변경사항 세는 중…', 'Checking changes…')}</span>
           : ok ? <span className="ac-since-tag ok" data-ui="이상 없음 태그"><span className="g solved" aria-hidden />{t('이상 없음', 'No changes')}</span>
             : (
-              <button type="button" className={`ac-since-tag warn${open ? ' open' : ''}`} data-ui="바뀐 것 태그" aria-expanded={open} onClick={() => setOpen(!open)}>
+              <TagButton caution type="button" className={`ac-since-warn${open ? ' open' : ''}`} data-ui="바뀐 것 태그" aria-expanded={open} onClick={() => setOpen(!open)}>
                 {s.error ? t('⚠ 변경사항 모름', '⚠ Changes unknown') : s.many ? t('⚠ 변경사항 많음', '⚠ Many changes') : t(`⚠ 변경사항 ${changeCount(s)}`, `⚠ ${changeCount(s)} changed`)} <span aria-hidden>{open ? '▴' : '▾'}</span>
-              </button>
+              </TagButton>
             )}
       </div>
       {s && !ok && open && (

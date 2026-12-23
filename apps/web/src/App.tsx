@@ -3,61 +3,40 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, subscribeEvents, type Chat, type RecordFile, type ResearchListItem, type ResearchSummary, type WorkbenchEvent } from './api'
 import { useFeedbackNotify } from './feedbackNotify'
-import { AGENT_OPEN, AgentPanel, CENTRAL_PAGE, ChatTab, useAgentNotify } from './AgentChats'
+import { AGENT_OPEN, CENTRAL_PAGE, useAgentNotify } from './AgentChats'
 import { AppUpdateRail, appUpdateEvent } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
 import { AskTextHost } from './askText'
 import { TutorialHost } from './tutorialGuide'
-import { ProjectConceptTab } from './ProjectConceptTab'
-import { ConceptSidePanel } from './ConceptNotes'
-import { ConceptRecordsPanel } from './ConceptRecords'
 import { GLOBAL_PAGES, globalPageOf, PhoneTabs } from './globalPages'
 import { RegisterDialog } from './RegisterDialog'
-import { projectColor, setProjectColors } from './format'
+import { setProjectColors } from './format'
 import { HomePage } from './HomePage'
-import { WorkPage } from './LogPage'
 import { taskTitles } from './taskView'
-import { ManuscriptPdfTab, PartTab } from './Manuscript'
-import { AgentEditsPage, Lazy, MapPage, prefetchLazyPages, TaskReport } from './lazyPages'
-import { NotesPage } from './NotesPage'
+import { prefetchLazyPages } from './lazyPages'
 import { NOTE_KIND_LABEL } from './NewNote'
-import { provesOf } from './notes'
-import { StatementTab } from './StatementTab'
-import { DocTab, MaterialsNav } from './Materials'
-import { RepoFileTab } from './RepoFileTab'
-import { commentsChanged, manuscriptTarget, OPEN_CONTEXT, targetOfTab } from './Comments'
+import { MaterialsNav } from './Materials'
+import { commentsChanged, manuscriptTarget, OPEN_CONTEXT } from './Comments'
 import { figuresMaybeChanged } from './figureEmbed'
-import { LibraryNote } from './Library'
 import { QuickMemo } from './memo'
 import { OPEN_RIGHT, rightHiddenNow, setRightMode, useRightMode, type RightMode } from './noteScreen'
 import { RightRail } from './RightRail'
-import { RecordsPanel } from './RecordsPanel'
 import { recordPdfTab, recordRoute } from './recordsPanelHelpers'
-import { NoteInfo, RightSidebar } from './RightSidebar'
-import { TaskInfo } from './TaskInfo'
-import { OutputsPage } from './OutputsPage'
-import { OutputInfo } from './OutputInfo'
-import { CHATS_PAGE, OUTPUTS_PAGE } from './agentChatGroups'
+import { useFormat2Task } from './taskSide'
+import { CHATS_PAGE, OUTPUTS_PAGE, REPO_PAGE } from './agentChatGroups'
 import { TopBar } from './TopBar'
 import { crumbsOf, msKeyOfPdfTab, tabTitle } from './appCrumbs'
-import { useAppKeys } from './appHooks'
+import { useAppKeys, useGuardedRoute } from './appHooks'
 import { SideResize, useSideWidth } from './sideWidth'
 import { PageHeadingToc } from './pageToc'
-import { OverviewPage } from './OverviewPage'
-import { AgentsPage, ProjectInfoPage, StatusPage } from './ProjectInfoPage'
-import { ChangesPage } from './ChangesPage'
-import { FilesPage } from './FilesPage'
 import { useProjectIssues } from './projectIssues'
 import { RailProjects } from './RailProjects'
 import { SearchOverlay } from './Search'
-import { TopicPage } from './Topics'
-import { invalidatePluginChange, PluginPage } from './plugins'
-import { moveId, railProjects } from './projectProfile'
-import { railDragImage, useRailSlide } from './railDrag'
+import { invalidatePluginChange } from './plugins'
 import { setFeedbackNote } from './feedbackNote'
 import type { ProfilePatch } from './ProjectProfileFields'
-import { go, useRoute, type Route } from './router'
+import { go, type Route } from './router'
 import { useProjectData } from './projectData'
 import { batchInvalidation, invalidationKeys, qk, slowInvalidationKeys } from './queries'
 import { recordWrites } from './useRecordActions'
@@ -65,10 +44,16 @@ import { noteOfRoute, ResearchNav } from './Sidebar'
 import { usePhone, usePhoneCloses, useGlobalRight, useLeftSide, useStoredFlag } from './phoneLayout'
 import { applyUi, cachedUi } from './ui'
 import { useScreenLayout } from './useScreenLayout'
-import { FLASH_EVENT, noteError, type FlashAction, type FlashMessage } from './flash'
+import { useFlashToast } from './useFlashToast'
+import { usePageH1 } from './usePageH1'
+import { useRailOrder } from './useRailOrder'
+import { renderAppTab } from './appTabs'
+import { renderRightPane } from './appRightPane'
+import type { AutoDoc } from './ChatChips'
+import { useOutputs } from './outputsView'
 import { useProjectRemove } from './projectRemove'
 import { usePublishFailureFlash } from './RecordsPublish'
-import { hasVisibleManuscriptEditor, homeShown, isSection, manuscriptPdfTab, retargetNoteTabs, showBeside, tabKey, useLayout, useWorkspaceDragging, Workspace, type Tab, type TabRenderContext, type WorkspaceOpenRequest } from './Workspace'
+import { homeShown, isSection, manuscriptPdfTab, retargetNoteTabs, showBeside, tabKey, useLayout, useWorkspaceDragging, Workspace, type Tab, type TabRenderContext, type WorkspaceOpenRequest } from './Workspace'
 import { t } from './i18n'
 import { CrashScreen } from './CrashScreen'
 import { usePickToFeedback } from './elementPicker'
@@ -80,7 +65,7 @@ export type { FlashAction } from './flash'
 
 
 export function App() {
-  const route = useRoute()
+  const route = useGuardedRoute()
   const regDraft = route.page === 'home' ? route.register : undefined // #/register?title=… 링크가 채워 여는 등록 창 (12/14 피드백 14:44)
   // 맥 알림 (창을 보고 있지 않을 때): 에이전트가 답을 마치거나 내 차례가 될 때, 피드백이 새로 확인 필요가 될 때
   useAgentNotify(); useFeedbackNotify()
@@ -98,23 +83,7 @@ export function App() {
   useEffect(() => setSearch(false), [route])
   const [dialog, setDialog] = useState<'register' | null>(null)
   const [ui, setUi] = useState<UiSettings>(cachedUi)
-  /**
-   * 화면에 제목(h1)이 따로 없으면 제목줄의 마지막 위치를 그 화면의 제목으로 알린다 (에이전트·화면 읽기 프로그램용, 보이는 모양은 그대로).
-   * 화면이 자료를 읽어 와 제목을 늦게 그리기도 해서, 그려진 것을 보고 정한다
-   */
-  const [pageH1, setPageH1] = useState(false)
-  // h1이 들어오거나 나갈 때만, 한 그림(frame)에 한 번 본다. 화면을 옮길 때도 본다(탭은 숨기기만 해서 노드가 바뀌지 않는다).
-  // (10/5 리뷰: 노드가 바뀔 때마다 바로 크기를 재서 화면 하나 옮길 때 레이아웃을 네 번쯤 강제로 계산했다)
-  useEffect(() => {
-    let frame = 0
-    const check = () => { frame = 0; setPageH1([...document.querySelectorAll('h1')].some((h) => !h.hasAttribute('role') && h.getClientRects().length > 0)) }
-    const later = () => { if (!frame) frame = requestAnimationFrame(check) }
-    const hasH1 = (n: Node) => n instanceof Element && (n.tagName === 'H1' || n.querySelector('h1') !== null)
-    later()
-    const mo = new MutationObserver((records) => { if (records.some((r) => [...r.addedNodes].some(hasH1) || [...r.removedNodes].some(hasH1))) later() })
-    mo.observe(document.body, { childList: true, subtree: true })
-    return () => { mo.disconnect(); cancelAnimationFrame(frame) }
-  }, [route])
+  const pageH1 = usePageH1(route)
   const [error, setError] = useState<string | null>(null)
   const [layout, setLayout] = useLayout(rid)
   /** 에이전트 패널은 오른쪽 사이드바의 에이전트 칸이다 (10/22 안 A. 「작업 화면 아래」 자리는 11/28에 없앰) */
@@ -138,17 +107,7 @@ export function App() {
   // 대화 입력란의 화면 고르기에서 「피드백으로 남기기」를 고른 부위: 피드백 모드를 그 부위의 창으로 연다 (11/30 시안 2절 안 A)
   const [feedbackAt, clearFeedbackAt] = usePickToFeedback(() => setFeedback(true))
   const closeFeedback = useCallback(() => { setFeedback(false); clearFeedbackAt() }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const [toast, setToast] = useState<FlashMessage | null>(null); const toastTimer = useRef<number | undefined>(undefined)
-  const flash = useCallback((message: string, action?: FlashAction, error?: boolean) => {
-    setToast({ message, action, error }); if (error) noteError(message)
-    window.clearTimeout(toastTimer.current)
-    if (!error) toastTimer.current = window.setTimeout(() => setToast(null), action ? 8000 : 2200)
-  }, []); useEffect(() => () => window.clearTimeout(toastTimer.current), [])
-  useEffect(() => {
-    const show = (event: Event) => { const { message, action, error } = (event as CustomEvent<FlashMessage>).detail; flash(message, action, error) }
-    window.addEventListener(FLASH_EVENT, show)
-    return () => window.removeEventListener(FLASH_EVENT, show)
-  }, [flash])
+  const { toast, flash, closeToast } = useFlashToast()
   const bus = useMemo(() => new EventTarget(), [])
   const rapi = useMemo(() => (rid ? api.research(rid) : null), [rid])
 
@@ -203,6 +162,8 @@ export function App() {
     const to = routeFile ? moved(routeFile) : undefined
     if (to) go({ page: 'part', rid, file: to })
   }, [notes, notesOf, routeFile, rid, setLayout])
+  // 작업물 탭의 이름과 입력란 첨부 (사이드바 작업물 줄과 같은 캐시)
+  const outputs = useOutputs(rid ?? '', !!rid).data?.outputs
   const issues = useProjectIssues(researches)
   // 기록을 저절로 올리다 실패하면 화면 아래 알림 (10/19 안 B)
   usePublishFailureFlash(rid)
@@ -257,17 +218,17 @@ export function App() {
   const globalSide = globalPageOf(route.page)?.side
   const globalRightAble = globalRightHere.current = !!globalPageOf(route.page)?.right?.(route)
   // 오른쪽 사이드바가 없는 전역 화면은 그 자리에서 에이전트와 대화한다 (11/16 "모든 페이지에서 오른쪽 사이드바로", AgentSide.tsx). 에이전트 화면(새 대화 · 중앙)은 터미널만 (이 컴퓨터에서 연 화면, 11/19). 대화를 연 에이전트 화면은 대화 머리의 「>_」가 오른쪽 칸을 터미널로 바꾸고 「터미널에서 실행」도 그 칸이 받는다 (WorkAside.tsx의 useSideColumn, 11/19 B1)
-  const terminalHere = useTerminalAvailable(), agentCol = agentColHere.current = route.page === 'agent' && !!route.id && ![CENTRAL_PAGE, OUTPUTS_PAGE, CHATS_PAGE].includes(route.id), agentSideAble = agentSideHere.current = globalPage && !globalRightAble && (route.page !== 'agent' || (terminalHere && !agentCol)), agentSideShown = agentSideAble && agentSide
+  const terminalHere = useTerminalAvailable(), agentCol = agentColHere.current = route.page === 'agent' && !!route.id && ![CENTRAL_PAGE, OUTPUTS_PAGE, CHATS_PAGE, REPO_PAGE].includes(route.id), agentSideAble = agentSideHere.current = globalPage && !globalRightAble && (route.page !== 'agent' || (terminalHere && !agentCol)), agentSideShown = agentSideAble && agentSide
   const showSide = (!globalPage && !!rid && sideOpen) || (!!globalSide && sideOpen)
   const rightOpenNow = globalPage ? (agentSideAble ? agentSide : globalRight) : layout.ctx, toggleRight = () => { if (agentSideAble) setAgentSide((v) => !v); else if (globalPage) setGlobalRight((v) => !v); else setLayout((l) => ({ ...l, ctx: !l.ctx })) }
   // 오른쪽 레일 (11/28): 버튼 하나가 오른쪽 사이드바의 칸 하나. 사이드바가 닫혀 있을 때 보일 칸은 화면 종류로 정한다(열려 있으면 사이드바가 알린다, noteScreen.ts의 useRightSlotsOwner)
   const rightAble = (!!rid && !globalPage) || globalRightAble || agentSideAble
   // 열린 것에 정보가 없으면(주제 · 프로젝트 첫 화면 · PDF 등) 정보 칸 버튼을 보이지 않는다 (11/28 틀 「빈 칸을 열어 두지 않는다」)
   const focusPane = layout.panes[layout.split ? layout.focus : 0], focusTab = homeShown(layout, route.page) ? undefined : focusPane?.tabs.find((x) => tabKey(x) === focusPane.active)
-  // 맡긴 일 보고서도 정보 칸이 있다 (11/30 8c, TaskInfo.tsx)
-  // 작업물 화면은 고른 작업물의 정보 (12/2 「작업물 · Outputs」)
+  const docTask = useFormat2Task(rid, focusTab?.k === 'task' ? focusTab.task : undefined)
+  // 맡긴 일 보고서도 정보 칸이 있다 (11/30 8c, TaskInfo.tsx). 작업물 화면은 고른 작업물의 정보 (12/2 「작업물 · Outputs」)
   const outputsHere = homeShown(layout, route.page) && route.page === 'outputs'
-  const infoHere = outputsHere || (focusTab?.k === 'part' ? notes.some((n) => n.file === focusTab.file) : focusTab?.k === 'task' || (focusTab?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === focusTab.id)?.format === 'md'))
+  const infoHere = outputsHere || focusTab?.k === 'output' || (focusTab?.k === 'part' ? notes.some((n) => n.file === focusTab.file) : focusTab?.k === 'task' || (focusTab?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === focusTab.id)?.format === 'md'))
   const rightFallback: RightMode[] = agentSideAble ? ['agent'] : globalPage ? ['info', 'agent'] : infoHere ? ['agent', 'info', 'records'] : ['agent', 'records']
   const pickRight = (m: RightMode, on: boolean) => {
     if (on) { toggleRight(); return }
@@ -282,13 +243,7 @@ export function App() {
   rightKey.current = pressRight
   useAppKeys({ dialog, quickMemo, feedback, search, rid, setSideOpen, setSearch, setQuickMemo, rightKey })
 
-  // 레일의 프로젝트 버튼도 끌어서 순서를 바꾼다 (10/7 18:07). 홈 목록·카드와 같은 순서(설정)에 저장한다
-  const [railDrag, setRailDrag] = useState<{ from: string | null; over: string | null }>({ from: null, over: null })
-  // 10/7 18:07 피드백: 끄는 그림은 둥근 네모만, 끄는 동안 다른 버튼이 비켜나 놓일 자리를 보인다
-  const railIds = railProjects(researches ?? [], rid).map((x) => x.id)
-  const railShown = railDrag.from && railDrag.over ? moveId(railIds, railDrag.from, railDrag.over) : railIds
-  const railBox = useRef<HTMLDivElement>(null)
-  useRailSlide(railBox, railShown.join('\n'))
+  const { railBox, railIds, railShown, railDrag, railDragProps, railDropProps } = useRailOrder({ researches, setResearches, rid, flash })
 
   if (error && !researches) return <div className="fatal">{t('서버에 연결하지 못했습니다', 'Could not connect to the server')}: {error}<p className="muted">{t('서버가 다시 켜지면 이 화면은 자동으로 돌아옵니다.', 'This screen comes back by itself when the server is up again.')}</p></div>
 
@@ -297,7 +252,8 @@ export function App() {
   const openNote = noteOfRoute(route, notes)
   setFeedbackNote(openNote && current ? `${current.title} › ${openNote.title} (${openNote.file})` : undefined)
   const crumbs = crumbsOf({ current, rid, route, openNote, topics, library, msOfFile, summary, titles: taskTitles })
-  const place = [...crumbs.map((c) => c.label), ...(openNote ? [openNote.title] : [])]
+  // 창 제목은 수식을 그릴 수 없으니 $ 표시만 뺀다
+  const place = [...crumbs.map((c) => c.label), ...(openNote ? [openNote.title] : [])].map((s) => s.replace(/\$([^$]+)\$/g, '$1'))
 
   // 브라우저 탭·기록에 지금 화면이 보이게 (에이전트가 어느 화면인지 제목으로 안다). 같은 값이면 브라우저가 무시한다
   // 앱으로 설치한 창(standalone)은 브라우저가 창 제목 앞에 앱 이름을 붙이므로 화면 이름만 둔다 (10/8 "Emergence Workbench - 홈 — Emergence Workbench")
@@ -307,31 +263,6 @@ export function App() {
     : `${[...place].reverse().join(' ‹ ')} — Emergence Workbench`
 
   /** 왼쪽 띠의 화면 버튼 (globalPages.tsx) */
-  const railDragProps = (id: string) => ({
-    draggable: true,
-    onDragStart: (e: React.DragEvent<HTMLElement>) => {
-      e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id)
-      railDragImage(e)
-      setRailDrag({ from: id, over: null })
-    },
-    onDragEnd: () => setRailDrag({ from: null, over: null }),
-    // 끄는 버튼 자신 위에서는 놓일 자리를 그대로 둔다 (자리가 바뀌며 앞뒤로 흔들리지 않게)
-    onDragOver: (e: React.DragEvent) => { if (railDrag.from && id !== railDrag.from && railDrag.over !== id) setRailDrag({ ...railDrag, over: id }) },
-  })
-  const railDropProps = {
-    onDragOver: (e: React.DragEvent) => { if (railDrag.from) e.preventDefault() },
-    onDrop: (e: React.DragEvent) => {
-      e.preventDefault()
-      const { from, over } = railDrag
-      setRailDrag({ from: null, over: null })
-      if (!from || !over || from === over || !researches) return
-      // 띠에 없는 프로젝트(멈춤 · 완료)의 자리는 그대로: 전체 순서에서 옮긴다
-      const ids = moveId(researches.map((x) => x.id), from, over)
-      const byId = new Map(researches.map((x) => [x.id, x]))
-      setResearches(ids.map((x) => byId.get(x)!))
-      api.setOrder(ids).then((r) => setResearches(r.researches)).catch((err: Error) => flash(t(`순서를 저장하지 못했습니다 — ${err.message}`, `Could not save the order: ${err.message}`)))
-    },
-  }
   const railOn = (g: (typeof GLOBAL_PAGES)[number]) => route.page === g.page || GLOBAL_PAGES.some((x) => x.page === route.page && x.under === g.page)
   const railPage = (g: (typeof GLOBAL_PAGES)[number]) => (
     <button key={g.page} className={`rail-btn tip-right${railOn(g) ? ' on' : ''}`} aria-current={railOn(g) ? 'page' : undefined} data-ui={g.label} data-tip={g.tip} aria-label={g.aria}
@@ -354,61 +285,18 @@ export function App() {
     go(destination)
     return true
   }
-  /** 작업 화면의 탭 하나를 그린다 */
-  const renderTab = (t: Tab, context?: TabRenderContext) => {
-    if (!rid || !summary || !rapi) return null
-    switch (t.k) {
-      case 'doc': return <DocTab rid={rid} name={t.name} rapi={rapi} />
-      case 'file': return <RepoFileTab key={`${rid}/${t.path}`} rid={rid} path={t.path} />
-      case 'part': return <PartTab key={`${rid}/${t.file}`} rid={rid} file={t.file} info={msOfFile(t.file)} rapi={rapi} summary={summary} bus={bus} onSaved={flash} library={library} onLibraryChanged={libraryChanged}
-        row={notes.find((n) => n.file === t.file) ?? null} tocOwner={context?.focused ? tabKey(t) : null} onChanged={() => { changed(); notesChanged() }}
-        onShowPdf={() => setLayout((l) => showBeside(l, manuscriptPdfTab(msOfFile(t.file)?.key ?? ''), tabKey(t)))} />
-      case 'concept': return <ProjectConceptTab id={t.id} library={library} rid={rid} project={summary.research.title} tocOwner={context?.focused ? tabKey(t) : null} onChanged={libraryChanged} onSaved={flash} />
-      case 'paper': return <LibraryNote key={`${t.k}/${t.id}`} kind={t.k} id={t.id} info={library} rid={rid} project={summary.research.title} onChanged={libraryChanged} onSaved={flash} />
-      case 'mspdf': return <ManuscriptPdfTab key={msKeyOfTab(t)} rid={rid} info={manuscripts.find((m) => m.key === msKeyOfTab(t)) ?? null} rapi={rapi} onSaved={flash} version={version}
-        active={context?.active ?? false} pairedEditor={hasVisibleManuscriptEditor(context?.visibleTabs ?? [], msKeyOfTab(t), (file) => msOfFile(file)?.key)} />
-      // 옛 작업 탭(todo)은 기록 화면으로 합쳤다 (10/21): 남은 탭도 기록을 연다
-      case 'todo': case 'records': return <WorkPage key="records" rid={rid} rapi={rapi} summary={summary} notes={notes} topics={topics} onSaved={flash} firstPartOf={firstPartOfRecord} onOpenPdf={openRecordPdf} version={version} />
-      case 'log': return <WorkPage key="log" rid={rid} rapi={rapi} summary={summary} notes={notes} topics={topics} onSaved={flash} firstPartOf={firstPartOfRecord} onOpenPdf={openRecordPdf} focus="log" />
-      case 'map': return <Lazy><MapPage key={rid} rid={rid} summary={summary} notes={notes} /></Lazy>
-      // 플러그인의 페이지 (흐름, 설정 › 기능에서 제거하면 안내만)
-      case 'problems': return <PluginPage name={t.k} rid={rid} route={route} kind={current?.kind} onSaved={flash} />
-      case 'edits': return <Lazy><AgentEditsPage key={rid} rid={rid} selected={route.page === 'edits' ? route.key : undefined} version={version} onSaved={flash} /></Lazy>
-      case 'chat': {
-        // 대화 탭에는 다른 패널에서 보는 노트가 붙는다
-        const at = layout.panes.findIndex((p) => p.tabs.some((x) => tabKey(x) === tabKey(t)))
-        const n = at === -1 ? undefined : noteOfPane(1 - at)
-        return <ChatTab key={t.chat} id={t.chat} auto={n && { kind: 'note', ref: n.file, label: n.title }} onSaved={flash} />
-      }
-      case 'task': return <Lazy><TaskReport key={`${rid}/${t.task}`} rid={rid} id={t.task} version={version} topics={topics} onSaved={flash} tocOwner={context?.focused ? tabKey(t) : null} /></Lazy>
-      case 'topic': return <TopicPage key={t.tid} rid={rid} rapi={rapi} tid={t.tid} notes={notes} manuscripts={manuscripts} project={current?.title ?? summary.research.title} pc={projectColor(rid)}
-        version={version} onChanged={() => { changed(); notesChanged() }} onSaved={flash} />
-      case 'notes': case 'concepts': case 'papers': return <NotesPage key={t.k} show={t.k} rid={rid} rapi={rapi} summary={summary} notes={notes} manuscripts={manuscripts} library={library} onChanged={changed} onLibraryChanged={libraryChanged} onSaved={flash} />
-      case 'statement': return <StatementTab key={`${rid}/${t.sid}`} rid={rid} sid={t.sid} rapi={rapi} summary={summary} notes={notes} bus={bus} onChanged={changed} />
-      case 'agents': return <AgentsPage key="agents" rid={rid} rapi={rapi} version={version} />
-      case 'status': return <StatusPage key="status" rid={rid} rapi={rapi} />
-      case 'changes': return <ChangesPage key="changes" rid={rid} />
-      // 저장소와 파일은 한 쪽이다(10/28 시안 1-2절). 예전 주소 #/…/files도 같은 쪽
-      case 'outputs': return <OutputsPage key="outputs" rid={rid} />
-      case 'repo': case 'files': return <FilesPage key="repo" rid={rid} rapi={rapi} root={summary.root} version={version} />
-      case 'info': return (
-        <ProjectInfoPage rid={rid} rapi={rapi} summary={summary} notes={notes} manuscripts={manuscripts}
-          project={current} all={researches ?? []} onProfile={setProfile}
-          onChanged={() => { changed(); void loadResearches() }} onSaved={flash} />
-      )
-      case 'overview': return (
-        <OverviewPage rid={rid} rapi={rapi} summary={summary} notes={notes} project={current?.title ?? summary.research.title} pc={projectColor(rid)} anchor={route.page === 'overview' ? route.anchor : undefined}
-          listed={current} all={researches ?? []} onProfile={setProfile} layout={ui.layouts?.project} onLayout={(next) => setScreenLayout('project', next)} wideLayout={ui.layouts?.projectWide} onWideLayout={(next) => setScreenLayout('projectWide', next)} layoutKnown={ui.layoutKnown}
-          onChanged={() => { changed(); notesChanged() }} onSaved={flash} />
-      )
-    }
-  }
+  const renderTab = (t: Tab, context?: TabRenderContext) => renderAppTab(t, context, {
+    rid, summary, rapi, route, version, bus, current, researches, ui, layout, setLayout, setScreenLayout, flash, changed, loadResearches, setProfile,
+    msOfFile, msKeyOfTab, firstPartOfRecord, openRecordPdf, noteOfPane, library, libraryChanged, manuscripts, topics, notes, notesChanged,
+  })
 
-  /** 지금 칸에서 보는 노트 (에이전트 입력란에 저절로 붙는다) */
-  const noteOfPane = (i: number) => {
+  /** 지금 칸에서 보는 노트 · 작업물 (에이전트 입력란에 저절로 붙는다) */
+  const noteOfPane = (i: number): AutoDoc | undefined => {
     const p = layout.panes[i]
     const t = homeShown(layout, route.page) && i === (layout.split ? layout.focus : 0) ? undefined : p?.tabs.find((x) => tabKey(x) === p.active)
     const row = t?.k === 'part' ? notes.find((n) => n.file === t.file) : undefined
+    const out = t?.k === 'output' ? outputs?.find((o) => o.id === t.id && !o.missing) : undefined
+    if (out) return { kind: 'file', file: `${out.folder}${out.name}`, title: out.name }
     return row ? { file: row.file, title: row.title } : t?.k === 'part' ? { file: t.file, title: tabTitle(t, summary, manuscripts, library, topics) } : undefined
   }
   const agentNote = noteOfPane(layout.split ? layout.focus : 0)
@@ -417,7 +305,6 @@ export function App() {
     setLayout((l) => { const p = l.panes[l.split ? l.focus : 0]; return showBeside(l, { k: 'chat', chat: id }, p.active ?? '') })
     if (rightMode === 'agent') setRightMode('info')
   }
-  const agentPanelOf = (key: string, recordTarget?: { target: string; title: string; source?: string }, r = rid) => r ? <AgentPanel key={key} rid={r} note={agentNote} onSaved={flash} onBeside={openChatBeside} terminal recordTarget={recordTarget} /> : null
 
   return (
     <div className={`shell${sandbox ? ' sandbox' : ''}`}>
@@ -485,33 +372,12 @@ export function App() {
             uiTitleOf={(t) => tabTitle(t, summary, manuscripts, library, topics, true)}
             renderTab={(t, c) => <CrashScreen inside>{renderTab(t, c)}</CrashScreen>}
             home={<CrashScreen inside resetKey={route.page}>{renderTab({ k: isSection(route.page) ? route.page : 'overview' })}</CrashScreen>}
-            context={(() => {
-              // 오른쪽 사이드바 (10/5 시안): 지금 칸에서 보고 있는 노트(편집이든 결과 PDF든)에 대해 정보 | 적기
-              const p = layout.panes[layout.split ? layout.focus : 0]
-              const t = homeShown(layout, route.page) ? undefined : p.tabs.find((x) => tabKey(x) === p.active)
-              const tabName = (x: Tab) => tabTitle(x, summary, manuscripts, library, topics)
-              // LaTeX 노트·원고의 코멘트는 그 원고 PDF에 남긴 것
-              const ct = targetOfTab(t, tabName) ?? (t?.k === 'part' && msOfFile(t.file) ? manuscriptTarget(msOfFile(t.file)!.name, msOfFile(t.file)!.key || undefined) : null)
-              const row = t?.k === 'part' ? notes.find((n) => n.file === t.file) : undefined
-              // 개념노트 탭이면 그 노트의 메모·연결 (2026-10-04 15:18 피드백: 오른쪽 사이드바에서)
-              const cmd = t?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === t.id)?.format === 'md' ? t.id : undefined
-              const info = cmd ? <div className="cn-ctx"><ConceptSidePanel key={cmd} id={cmd} info={library} rid={rid} project={summary.research.title} slot onChanged={libraryChanged} onSaved={flash} /></div>
-                : row ? <NoteInfo key={row.file} rid={rid} row={row} topics={topics} proves={provesOf({ statements: summary.statements, notes }, row.id)} projectKind={current?.kind ?? 'research'} version={version}
-                  onChanged={() => { notesChanged(); changed() }} onSaved={flash} />
-                  : outputsHere ? <OutputInfo key={rid} rid={rid} />
-                  : t?.k === 'task' ? <TaskInfo key={t.task} rid={rid} id={t.task} project={current?.title ?? summary.research.title} topics={topics} />
-                  : null
-              // 개념노트의 기록은 라이브러리 기록 파일 (.workbench/comments/concept-<id>.md, 10/18): 프로젝트 기록과 같은 패널
-              const agent = cmd ? agentPanelOf(LIBRARY_RID, undefined, LIBRARY_RID) : agentPanelOf(rid, ct ?? { target: 'project', title: summary.research.title })
-              return <RightSidebar info={info} agent={agent} terminalRid={rid}
-                records={cmd ? <ConceptRecordsPanel key={cmd} id={cmd} title={library?.notes.find((n) => n.kind === 'concept' && n.id === cmd)?.title ?? cmd} /> : <RecordsPanel key={`${rid}|${ct?.target ?? 'project'}`} rid={rid}
-                  target={ct ?? { target: 'project', title: summary.research.title }}
-                  firstPartOf={firstPartOfRecord} onOpenPdf={openRecordPdf} />} />
-            })()} />
+            context={renderRightPane({ rid, summary, route, version, current, layout, docTask, outputsHere, agentNote, flash, changed,
+              msOfFile, firstPartOfRecord, openRecordPdf, openChatBeside, library, libraryChanged, manuscripts, topics, notes, notesChanged })} />
           </div>
         )}</CrashScreen>
         {agentSideShown && <aside className="agent-side" data-ui="에이전트 사이드바"><AgentSideBody onSaved={flash} terminalOnly={route.page === 'agent'} chatId={route.page === 'agent' ? route.id : undefined} /><SideResize edge="right" /></aside>}
-        {rightAble && <RightRail fallback={rightFallback} open={rightOpenNow} onPick={pickRight} />}
+        {rightAble && <RightRail rid={globalPage ? null : rid} fallback={rightFallback} open={rightOpenNow} onPick={pickRight} />}
       </div>
 
       {quickMemo && rapi && summary && (() => {
@@ -534,7 +400,7 @@ export function App() {
       {search && <SearchOverlay rid={rid} onClose={closeSearch} />}
       <AskTextHost />
       <TutorialHost />
-      <Toast toast={toast} onClose={() => { window.clearTimeout(toastTimer.current); setToast(null) }} />
+      <Toast toast={toast} onClose={closeToast} />
       {(dialog === 'register' || regDraft) && (
         <RegisterDialog sandbox={sandbox} all={researches ?? []} draft={regDraft} onClose={() => { setDialog(null); if (regDraft) go({ page: 'home' }) }} onRegistered={(id) => {
           setDialog(null)

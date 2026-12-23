@@ -2,6 +2,7 @@
 //   찍은 그림: shots/<화면>.png (저장소에 넣지 않는다). 하나라도 오류가 나면 실패로 끝난다.
 //   실제 연구 저장소·~/.config는 쓰지 않는다 (RW_SANDBOX=1).
 //   브라우저: CHROMIUM_PATH, 없으면 playwright-core가 아는 chromium (CI는 실행기에 깔린 Chrome).
+//   셸 격리 안에서는 헤드리스 셸로 찍는다 (boxed.mjs).
 //   SHOTS_BROWSER=webkit이면 WebKit(Safari 엔진)으로 찍는다: 데스크톱 앱 엔진 확인용 (npx playwright install webkit 먼저).
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -10,11 +11,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
+import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs'
 import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { sampleDir } from './sample-dir.mjs'
 import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
-import { seedChanges, seedNoteHistory } from './changes.mjs'
+import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
+import { endTaskDocs, seedTaskDocs } from './task-docs.mjs'
+import { seedTaskList } from './task-list.mjs'
+import { seedVerification } from './verification.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -73,13 +78,15 @@ if (await fetch(base).then(() => true, () => false)) {
   console.error(`${base} 에 이미 서버가 떠 있습니다. 끄거나 SHOTS_PORT로 다른 포트를 쓰세요`)
   process.exit(1)
 }
+const boxed = isBoxed()
+if (boxed && process.env.SHOTS_BROWSER !== 'webkit') chromiumLaunch([]) // 헤드리스 셸이 없으면 빌드하기 전에 알린다
 if (!process.env.SHOTS_SKIP_BUILD) await run('pnpm', ['--filter', '@rw/web', 'build'])
 // 예제는 매번 fixtures에서 새로 만든다. 개발용 .sandbox/는 처음 한 번만 복사해서, fixtures가 바뀐 뒤에는 낡은 예제를 찍게 된다
 const sandbox = sampleDir(root, options.lang === 'en' ? 'shots-en' : 'shots')
 fs.rmSync(sandbox, { recursive: true, force: true })
-const server = spawn(path.join(root, 'apps/server/node_modules/.bin/tsx'), ['apps/server/src/server.ts'], {
+const server = spawn(process.execPath, serverArgs(root), {
   cwd: root, stdio: ['ignore', 'inherit', 'inherit'],
-  env: { ...process.env, RW_SANDBOX: '1', RW_SANDBOX_DIR: sandbox, RW_SUBJECTS_FIXTURE: options.sample === 'subjects' ? '1' : '', RW_STATIC: '1', RW_PORT: String(port), RW_SAMPLE_LANG: options.lang === 'en' ? 'en' : '' },
+  env: { ...process.env, ...boxedServerEnv(boxed), RW_SANDBOX: '1', RW_SANDBOX_DIR: sandbox, RW_SUBJECTS_FIXTURE: options.sample === 'subjects' ? '1' : '', RW_STATIC: '1', RW_PORT: String(port), RW_SAMPLE_LANG: options.lang === 'en' ? 'en' : '' },
 })
 const problems = []
 const hangul = []
@@ -94,19 +101,28 @@ try {
   fs.mkdirSync(out, { recursive: true })
   // 지식 지도는 WebGL(sigma.js)로 그린다: GPU가 없는 CI · 클라우드에서도 그리도록 소프트웨어 WebGL을 켠다 (11/28)
   const GL_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-  const browser = process.env.SHOTS_BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: GL_ARGS })
-  const page = await browser.newPage({ viewport: options.viewport, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: screenScheme(options.theme, SCREENS[0]?.[0] ?? '') })
-  // Start in the capture language, so the first screen does not load in the browser language and reload (i18n.ts)
-  await page.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
-  // Sample conversations finished before the page opened: count them as not checked yet, so the agent screens show the unread dot and badge (agentSeen.ts)
-  await page.addInitScript(() => { try { if (!localStorage.getItem('rw-agent-seen')) localStorage.setItem('rw-agent-seen', JSON.stringify({ since: '2000-01-01T00:00:00.000Z', ids: {} })) } catch { /* ignore */ } })
+  const launch = () => (process.env.SHOTS_BROWSER === 'webkit' ? webkit.launch() : chromium.launch(chromiumLaunch(GL_ARGS)))
+  let browser = await launch()
+  /** 큰 화면의 창. 격리 안에서는 폰 뒤에 브라우저를 새로 띄우므로, 앞에서 기억한 것(state)을 이어받아 다시 연다 */
+  const openPage = async (state) => {
+    const page = await browser.newPage({ ...(state && { storageState: state }), viewport: options.viewport, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: screenScheme(options.theme, SCREENS[0]?.[0] ?? '') })
+    // Start in the capture language, so the first screen does not load in the browser language and reload (i18n.ts)
+    await page.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
+    // Sample conversations finished before the page opened: count them as not checked yet, so the agent screens show the unread dot and badge (agentSeen.ts)
+    await page.addInitScript(() => { try { if (!localStorage.getItem('rw-agent-seen')) localStorage.setItem('rw-agent-seen', JSON.stringify({ since: '2000-01-01T00:00:00.000Z', ids: {} })) } catch { /* ignore */ } })
+    return page
+  }
+  let page = await openPage()
   let current = ''
-  page.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
   // 아직 컴파일하지 않은 노트의 PDF는 404가 정상이다 (TeX가 없는 곳에서는 늘 그렇다)
   // 못 그린 tikz는 그림 주소가 422로 답한다 (그림 화면의 TeX 묻는 줄 그림, 12/14)
   const expected = (m) => (/\/pdf(\?|$)/.test(m.location().url ?? '') && m.text().includes('404'))
     || (/\/api\/figures\/file\?id=[^&]*\.tikz/.test(m.location().url ?? '') && m.text().includes('422'))
-  page.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${current}: console ${m.text()} ${m.location().url ?? ''}`) })
+  const watchErrors = (p) => {
+    p.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
+    p.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${current}: console ${m.text()} ${m.location().url ?? ''}`) })
+  }
+  watchErrors(page)
   let chat = ''
   let done = ''
   /** 잠시 보관한 예제 대화 (되돌릴 것) */
@@ -123,12 +139,15 @@ try {
   let shotOutputs = []
   let appchat = ''
   let central = ''
+  /** 작업 문서 화면의 작업 id들 (task-docs.mjs) */
+  let taskDocs = null
   // 중앙이 연 하위 대화 (11/30): 시안 카드를 연 앱 고치기 · 중앙이 전한 말로 계획 카드를 기다리는 프로젝트 작성
   let kidapp = ''
   let kidplan = ''
   let debate = ''
   // 여러 기기로 쓰기 (12/2): 예제는 옛 설치처럼 켜져 있고, 이름이 -solo로 끝나는 화면만 끈 채(새 설치의 혼자 쓰기) 찍는다
   let soloNow = false
+  let wasBlocks = false
   for (const [name, hash, ui, click] of SCREENS) {
     current = name
     // 앞 화면이 되돌리지 못하고 끝났으면 여기서 되돌린다
@@ -163,9 +182,34 @@ try {
       await page.goto('about:blank')
       try { seedChanges(researches[0].path, path.join(sandbox, options.sample === 'subjects' ? 'subjects-config' : 'config'), rid) } catch (e) { problems.push(`${name}: 예제 git을 만들지 못함 (${e.message})`) }
     }
+    // 작업 문서 (명세 107): 형식 2 쓰기를 켜고 상태마다 작업을 만든다. 글 상자 · 메뉴가 같은 주소의 뒤 화면에 남지 않게 늘 새로 연다
+    if (hash.includes('{doc:') && !taskDocs) {
+      try { taskDocs = await seedTaskDocs(base, rid, researches[0].path) } catch (e) { problems.push(`${name}: 예제 작업 문서를 만들지 못함 (${e.message})`); taskDocs = {} }
+    }
+    // 노트 블록 (명세 123): 메뉴 · 고치는 중이 같은 노트의 뒤 화면에 남지 않게, 앞뒤로 새로 연다
+    if (name.startsWith('note-blocks') || wasBlocks) await page.goto('about:blank')
+    wasBlocks = name.startsWith('note-blocks')
+    if (/^task-doc/.test(name)) {
+      if (name === 'task-doc-judge') await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
+      await page.goto('about:blank')
+    }
     // 노트 이력 (12/1): 예제 노트를 세 번 고쳐 커밋한다 (맨 끝 화면)
+    if (name === 'note-blocks-history') {
+      try { seedBlockHistory(researches[0].path, 'workbench/topics/kempe/list-coloring/note.md') } catch (e) { problems.push(`${name}: 예제 블록 이력을 만들지 못함 (${e.message})`) }
+    }
     if (name === 'note-history') {
       try { seedNoteHistory(researches[0].path, 'workbench/topics/kempe/list-coloring/note.md') } catch (e) { problems.push(`${name}: 예제 노트 이력을 만들지 못함 (${e.message})`) }
+    }
+    // 작업 목록의 상태들 (명세 108): 형식 2 작업과 읽지 못하는 작업을 이때부터 넣는다 (맨 끝에 가까운 화면들). 앞 화면의 보기가 남지 않게 새로 연다
+    if (name.startsWith('task-list-')) {
+      // 앞 화면들이 열어 둔 탭을 비운다: 새로 열 때 뒤에 있는 개념노트 탭까지 다시 읽는다
+      await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
+      await page.goto('about:blank')
+      try { seedTaskList(researches[0].path, options.lang) } catch (e) { problems.push(`${name}: 예제 작업을 넣지 못함 (${e.message})`) }
+    }
+    if (name.startsWith('verification-')) {
+      await page.goto('about:blank')
+      try { await seedVerification(base, researches[0].path) } catch (e) { problems.push(`${name}: 예제 블록과 작업을 넣지 못함 (${e.message})`) }
     }
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
@@ -279,7 +323,7 @@ try {
       }
     }
     // 대화 안 작업물 카드 (12/8): 끝난 대화({done})가 그림 · 표 둘을 건넨 것으로 한다. 예제 실행기는 add_output을 부르지 않아 앱 API로 그 대화 이름으로 건네고, 찍은 뒤 지운다(아래)
-    if (name === 'agent-output-card' && done) {
+    if (name.startsWith('agent-output-') && done) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-shot-out-'))
       const en = options.lang === 'en'
       const bars = [3, 7, 11, 6, 2].map((h, i) => `<rect x="${12 + i * 22}" y="${80 - h * 6}" width="14" height="${h * 6}" fill="#555"/>`).join('')
@@ -644,7 +688,7 @@ try {
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
-    await page.goto(base + hash.replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
+    await page.goto(base + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
     await page.waitForLoadState('networkidle')
     if (name === 'paper-open' || name === 'paper-open-paint') {
@@ -666,12 +710,16 @@ try {
     // 앞 화면(agent-attach)이 같은 주소에서 열어 둔 ＋ 메뉴를 닫고 시작한다 (주소만 바뀌어 다시 읽지 않는다)
     // 계정의 달력 이름 수정 창: 앞 화면(settings-google-calendar)이 같은 주소에서 열어 둔 추가 창을 닫고 시작한다
     // 고친 이력: 앞 화면(feedback-gallery)이 같은 주소에서 열어 둔 크게 보기를 닫고 시작한다
-    if (name === 'agent-element-chip' || name === 'agent-pick-send' || name === 'agent-central-changes' || name === 'settings-google-calendar-rename' || name === 'feedback-revised') await page.keyboard.press('Escape')
+    // 맡길 에이전트: 앞 화면(settings-account-add)이 같은 주소에서 열어 둔 계정 추가 창을 닫고 시작한다
+    if (name === 'agent-element-chip' || name === 'agent-answer-steps' || name === 'agent-pick-send' || name === 'agent-central-changes' || name === 'settings-google-calendar-rename' || name === 'feedback-revised' || name === 'settings-acp-agents') await page.keyboard.press('Escape')
     for (const c1 of [click ?? []].flat()) {
       const on = c1.startsWith('+')
       const c0 = on ? c1.slice(1) : c1
       const force = c0.startsWith('!')
       const c = force ? c0.slice(1) : c0
+      // '[고르기 상자]=값'은 누르지 않고 그 값을 고른다 (머릿줄의 「보기 ▾」 · 「묶기 ▾」, 명세 108)
+      const pickOne = /^(\[data-ui="[^"]+"\])=([\w-]+)$/.exec(c)
+      if (pickOne?.[1] && pickOne[2]) { await page.locator(pickOne[1]).filter({ visible: true }).first().selectOption(pickOne[2], { timeout: 10_000 }).catch(() => problems.push(`${name}: ${c}를 고르지 못함`)); continue }
       const sel = c.startsWith('[') ? c : `[data-ui="${c}"]`
       // 숨은 탭(열어 둔 다른 노트)에도 같은 부위가 있으니 보이는 것을 누른다
       const target = page.locator(sel).filter({ visible: true }).first()
@@ -696,6 +744,8 @@ try {
     // 대화는 줄 아래에 열려 첫 화면 밖이라, 그 바뀐 곳부터 보이게 내린다
     // 상태별 모양 (12/5): 밝게 판의 머리부터
     if (name === 'about-parts-states') await page.locator('[data-ui="상태별 모양"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 상태별 모양까지 내리지 못함`))
+    // 맡길 에이전트 (12/14): 위 계정 표 · API 키가 다 그려진 뒤 절 머리부터 (먼저 내리면 위가 늘어나 밀려났다)
+    if (name === 'settings-acp-agents') await page.locator('[data-ui="맡길 에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="맡길 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 맡길 에이전트까지 내리지 못함`))
     if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
@@ -761,6 +811,14 @@ try {
         return [...lines]
       })
       if (left.length) hangul.push(`${name}:\n    ${left.join('\n    ')}`)
+    }
+    if (/^note-blocks(?!-history)/.test(name)) {
+      // 편집기는 보이는 줄만 그리므로 굴리는 칸을 끝까지 내린다
+      await page.locator(name === 'note-blocks-edit' ? '.md-note-editing .cm-content' : '[data-ui="노트 본문"] .nb').filter({ visible: true }).last().evaluate((el) => {
+        for (let box = el.parentElement; box; box = box.parentElement) if (/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box.scrollTop = box.scrollHeight
+      })
+      await page.locator('.nb').filter({ visible: true }).last().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 블록이 보이지 않음`))
+      await page.waitForTimeout(300)
     }
     if (name === 'home-calendar') {
       await page.locator('[data-ui="구글 일정"]').first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 구글 일정이 보이지 않음`))
@@ -947,7 +1005,7 @@ try {
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('latex-tex-') || name === 'settings-account-tex') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 대화 안 작업물 카드를 찍으려고 건넨 작업물을 지운다 (뒤 화면의 작업물 수가 그대로이게)
-    if (name === 'agent-output-card') {
+    if (name.startsWith('agent-output-')) {
       for (const o of shotOutputs) await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(o.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseHash: o.hash }) }).then((r) => { if (!r.ok) problems.push(`${name}: 건넨 작업물 ${o.id}를 지우지 못함 (${r.status})`) })
       shotOutputs = []
     }
@@ -960,17 +1018,19 @@ try {
     if (name === 'knowledge-agent' || name === 'agent-pick-several') await page.goto('about:blank')
     // 소개 정보 칸의 보기(기본정보 · 이력 · 수정)는 기억된다: 수정을 켠 그림 뒤에는 기본정보로 되돌려 폰 그림이 기본정보를 찍게 (11/30)
     if (name === 'about-fix') await page.evaluate(() => localStorage.removeItem('rw-about-side-tab'))
-    // 노트 이력 보기도 기억된다: 뒤 화면이 정보 칸을 찍게 끈다
-    if (name === 'note-history') await page.evaluate(() => localStorage.removeItem('rw-note-history'))
+    // 노트 버전 기록도 기억된다: 뒤 화면이 정보 칸을 찍게 끈다
+    if (name === 'note-history' || name === 'note-blocks-history') await page.evaluate(() => localStorage.removeItem('rw-note-history'))
     if (name === 'agent-side') { await page.evaluate(() => { localStorage.removeItem('rw-agent-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
     console.log(`찍음 ${name}`)
   }
   // 폰 (10/30, styles/phone.css): 폭 390의 따로 연 창에서 찍는다. 폰은 사이드바를 닫아 기억하므로 위 화면들과 저장소를 나누지 않는다
+  const kept = boxed ? await page.context().storageState() : null
   if (options.sample !== 'subjects') {
+    if (boxed) { await browser.close(); browser = await launch() }
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: 'light' })
     await phone.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
-    phone.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
-    phone.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${current}: console ${m.text()} ${m.location().url ?? ''}`) })
+    watchErrors(phone)
+    if (taskDocs) endTaskDocs(researches[0].path)
     for (const [name, hash, ui, click] of PHONES) {
       current = name
       await phone.goto(base + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
@@ -980,6 +1040,7 @@ try {
       // 답 말풍선 (12/2 시안 E): 대화는 맨 아래(검토 카드)에서 열리니 말풍선까지 올린다
       if (name === 'phone-answer') await phone.locator('[data-ui="에이전트 답"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 답 말풍선까지 올리지 못함`))
       if (await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) problems.push(`${name}: 화면이 옆으로 넘친다`)
+      if (await phone.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
       console.log(`찍음 ${name}`)
     }
@@ -996,6 +1057,7 @@ try {
     const draft = await (await fetch(`${base}api/agent-central/fresh`)).json()
     const res = await fetch(`${base}api/agent-central/fresh`, { method: 'POST', headers: json, body: JSON.stringify({ from: draft.id, text: draft.text }) })
     if (!res.ok) problems.push(`${LAST}: 중앙을 새로 시작하지 못함 (${res.status})`)
+    if (boxed) { await browser.close(); browser = await launch(); page = await openPage(kept); watchErrors(page) }
     await page.goto(base)
     await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"'))
     await page.goto(base + '#/agent/chats')

@@ -19,17 +19,17 @@
 .td-lab { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); }
 .td-n { font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .td-n.over { color: var(--danger); }
-.td-in { box-sizing: border-box; width: 100%; height: var(--input-h-lg); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); padding: 0 11px; font: inherit; font-size: var(--fs-md); line-height: 1.5; }
+.td-in { box-sizing: border-box; width: 100%; height: var(--input-h-lg); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); padding: 0 var(--sp-3); font: inherit; font-size: var(--fs-md); line-height: 1.5; }
 /* 수정 창의 입력란은 초점을 한 단계 진하게 (키보드로 칸을 옮겨 다니는 창이라 1px 테두리만으로는 약하다): 진한 테두리 + 옅은 고리 */
 input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-within { border-color: var(--text); box-shadow: 0 0 0 3px var(--bg-hover); }
-.td-ta { height: auto; min-height: 92px; padding-block: 7px; resize: vertical; font-size: var(--fs-md); }
+.td-ta { height: auto; min-height: 92px; padding-block: var(--sp-2); resize: vertical; font-size: var(--fs-md); }
 .td-help { font-size: var(--fs-xs); color: var(--text-3); }
 /* 같은 높이 세 줄: 이름 왼쪽 · 입력 오른쪽 */
 .td-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 10px; min-height: var(--input-h-lg); }
 .td-rl { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); white-space: nowrap; }
 .td-pv-in { display: flex; align-items: center; gap: var(--sp-2); height: var(--input-h-lg); padding: 0 10px; }
 .td-pv-in input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font-family: var(--editor-font); font-size: var(--fs-sm); }
-.td-pick { display: inline-flex; align-items: center; gap: 6px; height: var(--input-h-lg); box-sizing: border-box; padding: 0 11px; border: 1px dashed var(--line); border-radius: var(--r-sm); background: var(--card-bg); color: var(--text-2); font-size: var(--fs-sm); font-weight: var(--fw-strong); white-space: nowrap; min-width: 0; }
+.td-pick { display: inline-flex; align-items: center; gap: 6px; height: var(--input-h-lg); box-sizing: border-box; padding: 0 var(--sp-3); border: 1px dashed var(--line); border-radius: var(--r-sm); background: var(--card-bg); color: var(--text-2); font-size: var(--fs-sm); font-weight: var(--fw-strong); white-space: nowrap; min-width: 0; }
 .td-pick:focus-visible { outline: none; border-color: var(--text); box-shadow: 0 0 0 3px var(--bg-hover); }
 .td-pick.on { border-style: solid; background: var(--bg); font-weight: var(--fw-normal); max-width: 170px; }
 .td-pick img { width: 36px; height: 24px; object-fit: cover; border-radius: 3px; flex: none; }
@@ -44,15 +44,15 @@ input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-wit
 .td-sw.solid { background: var(--sw); border-color: transparent; }
 .td-sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--text); }
 /* 프로젝트 색 "자동": 자동으로 정해질 색 점 + 이름 */
-.td-sw-auto { display: inline-flex; align-items: center; gap: var(--sp-1); height: 18px; box-sizing: border-box; padding: 0 7px 0 3px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--bg); color: var(--text-2); font-size: var(--fs-2xs); cursor: pointer; }
+.td-sw-auto { display: inline-flex; align-items: center; gap: var(--sp-1); height: 18px; box-sizing: border-box; padding: 0 var(--sp-2) 0 3px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--bg); color: var(--text-2); font-size: var(--fs-2xs); cursor: pointer; }
 .td-sw-auto i { width: 12px; height: 12px; border-radius: 50%; background: var(--sw); }
 .td-sw-auto.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--text); color: var(--text); }
-.td-auto { font-size: var(--fs-2xs); font-weight: var(--fw-medium); color: var(--text-3); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 0 7px; }
+.td-auto { font-size: var(--fs-2xs); font-weight: var(--fw-medium); color: var(--text-3); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 0 var(--sp-2); }
 .td-kinds { display: flex; gap: var(--sp-1); flex-wrap: wrap; align-items: center; font-size: var(--fs-xs); }
 .td-err { margin: 0; font-size: var(--fs-sm); color: var(--danger); }
 /* 윗줄 오른쪽: 실제 크기 카드. 아랫줄은 왼쪽 칸과 오른쪽 모양 칸이 같은 줄 높이 · 간격으로 맞는다 */
-.td-top { min-width: 0; }
-.td-top > fieldset { flex: 1; }
+.td-main { min-width: 0; }
+.td-main > fieldset { flex: 1; }
 .td-low { gap: var(--td-row-gap); }
 .td-low .td-row, .td-look .td-row > * { min-height: var(--input-h-lg); }
 .td-card { background: var(--bg-sunken); border-radius: var(--r-md); padding: var(--td-card-pad); display: flex; justify-content: center; align-items: center; min-width: 0; }
@@ -60,12 +60,12 @@ input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-wit
 .td-look { padding-inline: var(--td-card-pad); display: grid; grid-template-columns: max-content minmax(0, 1fr); align-content: start; align-items: center; gap: var(--td-row-gap) var(--sp-2); }
 .td-look .td-row { display: contents; }
 .td-look .td-rl, .td-look .td-sws { display: flex; align-items: center; }
-.td-look .td-sws { gap: var(--sp-1) 5px; }
+.td-look .td-sws { gap: var(--sp-1) var(--sp-1); }
 .td-look .td-pick.on { max-width: 100%; }
 /* 맨 아랫줄 오른쪽 칸: 취소 · 저장이 카드 · 모양 칸과 같은 왼쪽 · 오른쪽 끝을 나눠 쓴다 */
 .td-foot { grid-column: 1; display: flex; align-items: center; min-width: 0; }
-.td-acts { grid-column: -2 / -1; display: flex; gap: 6px; padding-inline: var(--td-card-pad); }
-.td-acts .btn { flex: 1; justify-content: center; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; }
+.td-btns { grid-column: -2 / -1; display: flex; gap: 6px; padding-inline: var(--td-card-pad); }
+.td-btns .btn { flex: 1; justify-content: center; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; }
 
 /* 프로젝트 창도 같은 부품을 쓴다. 분야 메뉴는 창 밖으로 펼치고, 긴 창은 배경 영역에서 스크롤한다. */
 .overlay:has(> .project-dialog) { overflow: auto; padding-bottom: var(--sp-5); }

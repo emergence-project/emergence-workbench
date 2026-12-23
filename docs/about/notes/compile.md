@@ -28,6 +28,7 @@ code:
   - 이 브라우저는 고른 값을 프로젝트마다 기억하고, 원고와 노트의 값을 따로 기억합니다.
   - 머리에 서식이 있는 LaTeX 파일에는 서식 고르기가 없습니다.
   - 저자는 넣기와 넣지 않기를 고르고, 넣으면 순서를 고릅니다. 날짜는 없음, 오늘, 지정입니다.
+- 노트의 블록(`> [!theorem] 제목`)은 PDF에서 theorem 같은 LaTeX 환경이 되고 번호가 붙습니다. 서식이 그 환경을 정의하지 않았을 때만 앱이 정의합니다. 하이라이트, 태그, 이름표는 PDF에 나오지 않습니다.
 - 내보내기는 「내보내기 설정」 상자를 엽니다. 두 상자는 같은 서식, 저자, 날짜를 씁니다. 원고는 저자를 넣는 것이 기본값이고, 노트는 넣지 않는 것이 기본값입니다.
 - 고른 서식에 필요한 TeX 패키지가 이 컴퓨터에 없으면, 두 상자의 서식 칸 아래에서 지금 설치할지 묻습니다. 설치하지 않아도 컴파일과 내보내기는 누를 수 있습니다. 컴파일이 패키지를 찾지 못하면 오류 목록 아래에서 「설치하고 다시 컴파일」을 묻습니다([LaTeX](#/about/settings/latex)의 「TeX」).
 - 사용자는 노트마다 내보내거나, 원고 화면에서 여러 노트를 골라 한 번에 내보냅니다.
@@ -54,6 +55,7 @@ code:
   - This browser remembers the user's choice for each project, separately for manuscripts and notes.
   - A LaTeX file with its own preamble has no template choice.
   - For the authors, select include or do not include, and if the user includes them, select the order. The date is none, today or a set date.
+- A block in a note (`> [!theorem] title`) becomes a LaTeX environment such as theorem in the PDF and gets a number. The app defines the environment only when the template does not. Highlights, tags and labels are not in the PDF.
 - Export opens the "Export settings" box. The two boxes use the same template, authors and date. The default for manuscripts is to include the authors, and the default for notes is not to include them.
 - If the chosen template needs TeX packages this computer lacks, both boxes ask under the template field whether to install them now. Compile and export still work without installing. If a compile cannot find a package, the error list asks "Install and compile again" ("TeX" in [LaTeX](#/about/settings/latex)).
 - Export each note, or select several notes on the manuscript screen and export them together.

@@ -17,6 +17,7 @@ import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type T
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { gitIdentityEnv } from './git.js'
 import { ensureCodexAcp } from './codexAcp.js'
+import { stopChild } from './childStop.js'
 import { codexAppGuideConfig, codexBin } from './codexCli.js'
 import { HERE, t } from './i18n.js'
 import { mcpToolKinds } from './mcpToolKinds.js'
@@ -176,6 +177,7 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
   if (!cmd) {
     if (spec.id === 'codex' && configDir && codexBin(configDir)) throw new Error(t('Codex 연결부를 받지 못했습니다. 인터넷 연결을 확인하고 다시 보내 주세요', 'Could not download the Codex connector. Check the internet connection and send again'))
     if (spec.id === 'codex' && configDir) throw new Error(t(`${HERE.ko}에 Codex가 아직 없습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 연결해 주세요`, `Codex is not on ${HERE.en} yet. Connect ChatGPT in the Codex "This computer" row in Settings › Agents › Accounts`))
+    if (!spec.install) throw new Error(t(`${HERE.ko}에서 ${spec.name}의 실행 명령 ${spec.bin}을 찾지 못했습니다. 설정 › 에이전트 › 계정과 기기관리의 「맡길 에이전트」에서 명령을 확인해 주세요`, `The command ${spec.bin} for ${spec.name} was not found on ${HERE.en}. Check it under Agents to hand work to in Settings › Agents › Accounts`))
     throw new Error(t(`${HERE.ko}에서 ${spec.name}를 찾지 못했습니다. 깔고 한 번 로그인해 주세요: ${spec.install}`, `${spec.name} was not found on ${HERE.en}. Install it and sign in once: ${spec.install}`))
   }
   // 앱 저장소의 Codex는 로컬 AGENTS.md · .agents/skills 대신 프롬프트로 받은 고정 사본만 따른다 (12/9, codexCli.ts codexAppGuideConfig)
@@ -185,7 +187,7 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
 
 /** Codex: codex는 있는데 연결부를 아직 받지 않았으면 받고 띄운다 (codexAcp.ts, 시험의 가짜 에이전트는 건너뜀) */
 async function ready(spec: AcpSpec, configDir?: string): Promise<void> {
-  if (spec.id === 'codex' && configDir && !process.env[spec.envBin]) await ensureCodexAcp(configDir)
+  if (spec.id === 'codex' && configDir && spec.envBin && !process.env[spec.envBin]) await ensureCodexAcp(configDir)
 }
 
 const INIT = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'emergence-workbench', version: '1' } }
@@ -210,17 +212,42 @@ function modelLister(spec: AcpSpec, configDir?: string): () => Promise<ModelChoi
     const p = (async () => {
       await ready(spec, configDir)
       const proc = launch(spec, cwd, undefined, configDir)
-      const timer = setTimeout(() => proc.kill(), 20_000)
+      const timer = setTimeout(() => stopChild(proc), 20_000)
       try {
         const conn = new AcpConnection(proc, () => undefined, async () => { throw new Error('not supported') })
         await conn.request('initialize', INIT)
         return modelsOf(await conn.request('session/new', { cwd, mcpServers: [] }))
-      } finally { clearTimeout(timer); proc.kill() }
+      } finally { clearTimeout(timer); stopChild(proc) }
     })()
     got = { at: Date.now(), list: p }
     p.catch(() => { got = undefined })
     return p
   }
+}
+
+/**
+ * 「연결 확인」 (12/14, 설정 › 에이전트 › 맡길 에이전트): 에이전트를 띄워 initialize와 session/new를 해 보고 닫는다 (지시는 보내지 않는다).
+ * session/new가 인증을 요구하면(ACP auth_required, 코드 -32000) login, 그 밖의 실패는 error. 부르기 전에 「찾지 못함」 · 「로그인 필요」를 미리 보이려고 쓴다
+ */
+export async function acpProbe(spec: AcpSpec, configDir?: string, timeoutMs = 20_000): Promise<{ state: 'ok' | 'login' | 'error'; error?: string }> {
+  const cwd = os.homedir()
+  let proc: ChildProcess | undefined
+  let timer: NodeJS.Timeout | undefined
+  try {
+    await ready(spec, configDir)
+    proc = launch(spec, cwd, undefined, configDir)
+    const p = proc
+    const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(t(`${Math.round(timeoutMs / 1000)}초 안에 답하지 않았습니다`, `No answer within ${Math.round(timeoutMs / 1000)} s`))), timeoutMs) })
+    const conn = new AcpConnection(p, () => undefined, async () => { throw new Error('not supported') })
+    await Promise.race([conn.request('initialize', INIT), late])
+    try { await Promise.race([conn.request('session/new', { cwd, mcpServers: [] }), late]) } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      return /auth|login|sign.?in|credential|-32000/i.test(msg) ? { state: 'login', error: msg.slice(0, 300) } : { state: 'error', error: msg.slice(0, 300) }
+    }
+    return { state: 'ok' }
+  } catch (e) {
+    return { state: 'error', error: (e instanceof Error ? e.message : String(e)).slice(0, 300) }
+  } finally { if (timer) clearTimeout(timer); if (proc) stopChild(proc) }
 }
 
 /** configDir: 설치 파일로 깐 앱의 Codex가 앱이 받은 codex를 찾는 곳 (agentKinds.ts의 acpCommand) */
@@ -229,7 +256,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
     const out = new Inbox<RunEvent>()
     await ready(spec, configDir)
     const proc = launch(spec, input.cwd, input.env, configDir)
-    const kill = () => { if (proc.exitCode === null) proc.kill() }
+    const kill = () => stopChild(proc)
     input.signal.addEventListener('abort', kill, { once: true })
     // 종류 표시가 없는 물음(토론방의 자리 · 검토자)은 글로만 답한다: 앱 도구를 붙이지 않는다 (12/5)
     const server = !input.appChat && !input.central && !input.chat ? undefined : mcp({ ...(input.appChat && { appChat: input.appChat }), ...(input.central && { central: true }), ...(input.chat && { chat: input.chat }), gate: input.canUseTool })

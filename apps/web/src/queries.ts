@@ -22,6 +22,14 @@ export const qk = {
   project: (rid: string) => ['project', rid] as const,
   summary: (rid: string) => ['project', rid, 'summary'] as const,
   notes: (rid: string) => ['project', rid, 'notes'] as const,
+  /** 노트에 있는 블록 (명세 123): 노트가 바뀌면 끼워 넣은 곳도 다시 그린다 */
+  blocks: (rid: string) => ['project', rid, 'blocks'] as const,
+  /** 기계 검증의 목록 (명세 123): 노트와 작업에서 만든다 */
+  verification: (rid: string) => ['project', rid, 'verification'] as const,
+  /** 모든 프로젝트의 블록 (빈 프로젝트 이름: 확장을 끄면 함께 지운다) */
+  verificationAll: ['project', '', 'verification'] as const,
+  verificationCheck: (rid: string) => ['project', rid, 'verification', 'check'] as const,
+  verificationApproved: (rid: string, task: string, claim: string) => ['project', rid, 'verification', 'approved', task, claim] as const,
   topics: (rid: string) => ['project', rid, 'topics'] as const,
   manuscripts: (rid: string) => ['project', rid, 'manuscripts'] as const,
   journal: (rid: string, days: number) => ['project', rid, 'journal', days] as const,
@@ -31,6 +39,9 @@ export const qk = {
   materials: (rid: string) => ['project', rid, 'materials'] as const,
   /** 작업물 (workbench/outputs/, 12/2) */
   outputs: (rid: string) => ['project', rid, 'outputs'] as const,
+  /** 작업물 탭의 글 · 표 (outputs 아래라 함께 다시 받는다). at: 판 */
+  outputDrawing: (rid: string, id: string, at: string) => ['project', rid, 'outputs', id, 'drawing', at] as const,
+  outputText: (rid: string, id: string, at: string) => ['project', rid, 'outputs', id, at] as const,
   /** 에이전트 › 작업물 받은편지함: 모든 프로젝트의 기다림 작업물 (12/8). 어느 프로젝트의 작업물 · 근거가 바뀌어도 다시 받는다 */
   outputsInbox: ['outputs-inbox'] as const,
   /** 라이브러리 › 작업물 › 프로젝트별: 모든 프로젝트의 그림 형식 작업물 (12/9). 작업물이나 공용 그림(figures.yaml의 from)이 바뀌면 다시 받는다 */
@@ -45,6 +56,14 @@ export const qk = {
   repo: (rid: string) => ['project', rid, 'repo'] as const,
   /** 맡긴 일 (workbench/tasks/*.md) */
   tasks: (rid: string) => ['project', rid, 'tasks'] as const,
+  /** 형식 2 작업의 실행 기록 · 지문 비교 (명세 107). tasks 아래라 작업 알림이 오면 함께 다시 받는다 */
+  taskRuns: (rid: string, id: string) => ['project', rid, 'tasks', id, 'runs'] as const,
+  taskMarks: (rid: string, id: string, hash: string) => ['project', rid, 'tasks', id, 'marks', hash] as const,
+  /** 노트의 출처 링크에서 계산하는 것 (명세 109): 작업의 주장이 든 노트 · 노트의 절 · 링크의 상태. 노트나 작업이 바뀌면 모두 다시 받는다 */
+  claimLinks: (rid: string) => ['project', rid, 'claim-links'] as const,
+  claimNotes: (rid: string, task: string) => ['project', rid, 'claim-links', 'task', task] as const,
+  noteSections: (rid: string, file: string) => ['project', rid, 'claim-links', 'sections', file] as const,
+  noteClaims: (rid: string, file: string) => ['project', rid, 'claim-links', 'note', file] as const,
   /** STATUS.md와 같은 현황 글: 프로젝트의 거의 모든 파일에서 뽑으므로 그 프로젝트의 알림마다 다시 받는다 */
   status: (rid: string) => ['project', rid, 'status'] as const,
   /** 변경사항 (프로젝트 정보 › 변경사항 · 홈 카드의 수): 저장소의 거의 모든 파일에서 뽑으므로 현황처럼 그 프로젝트의 알림마다 다시 받는다 */
@@ -202,9 +221,9 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
   // 확인할 것의 수(researchIssues)는 맡긴 일 · 노트(에이전트 고침) · 기록과, 고침을 받거나 되돌릴 때의 research 알림에서 바뀐다
   switch (e.type) {
     // research.yaml(제목 · 주제 · 원고 선언 …)이 바뀌면 그 프로젝트의 모든 자료와 프로젝트 목록
-    case 'research': return [qk.project(rid), qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
+    case 'research': return [qk.project(rid), qk.verificationAll, qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
     // 노트 파일: 노트 목록 · 주제 카드 수 · 원고(노트도 원고일 수 있다) · 라이브러리의 "쓰는 곳" · 고침 검토
-    case 'note': return [qk.notes(rid), qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox]
+    case 'note': return [qk.notes(rid), qk.blocks(rid), qk.verification(rid), qk.verificationAll, qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox, qk.claimLinks(rid)]
     case 'statement': return [qk.summary(rid)]
     // 기록: 요약의 할 일과 기록 모음, 안 올린 기록 (일지도 올리는 기록이다)
     // 사람 페이지의 "나오는 곳"이 기록에서 이름을 찾는다
@@ -214,7 +233,7 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
     // 프로젝트 bib는 네트워킹의 등록 추천과 사람 페이지(참고 문헌의 논문 · 나오는 곳)가 읽는다
     // 검토 문서가 바뀌면 레일 · 홈의 수(검토할 문서, 12/12)도 다시 센다
     case 'sources': return [qk.manuscripts(rid), qk.materials(rid), qk.info(rid), qk.repoFiles(rid), qk.peopleSuggestions, PERSON_PAGES, qk.researchIssues]
-    case 'tasks': return [qk.tasks(rid), qk.researchIssues]
+    case 'tasks': return [qk.tasks(rid), qk.verification(rid), qk.verificationAll, qk.researchIssues, qk.claimLinks(rid)]
     case 'problems': return [qk.problems(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox]
     // 작업물 폴더: 건넨 판 · 폴더에서 고친 것 (쓰임은 노트 · 시도에서 계산하므로 그쪽 알림에도 다시 받는다)
     case 'outputs': return [qk.outputs(rid), qk.outputsInbox, qk.figureOutputs]

@@ -19,7 +19,8 @@ import { FiguresHome, PapersHome } from './LibraryHome'
 import { isListRoute, type Route } from './router'
 import { PapersPage, PapersSide } from './PapersPage'
 import { PaperRead } from './PaperRead'
-import { ReposPage, ReposRailCount } from './ReposPage'
+import { AgentRepoPage } from './ReposPage'
+import { REPO_PAGE } from './agentChatGroups'
 import { FiguresPage, FiguresSide, figureListFilter } from './FiguresPage'
 import { NetworkPage, NetworkRailCount, NetworkSide } from './NetworkPage'
 import { FiguresRailCount, LibraryRailCount } from './LibraryRailCounts'
@@ -127,18 +128,16 @@ export const GLOBAL_PAGES: {
   // 에이전트 대화 (10/21 사용자 결정 "프로젝트 관리 먼저"): 모든 프로젝트의 대화. 프로젝트 안에서는 오른쪽 사이드바의 에이전트 탭이 지금 프로젝트의 대화 (10/22 안 A).
   // 띠에서는 홈 바로 아래 (10/21 피드백 "중요한 거니까 위로" · 사용자 "홈 아래는 어때?")
   { page: 'agent', label: '에이전트', name: t('에이전트', 'Agents'), aria: t('에이전트 대화', 'Agent conversations'), tip: t('에이전트 — 프로젝트마다 맡긴 대화', 'Agents: conversations you handed work to, per project'), icon: Icon.sparkList, rail: 'home',
-    side: (p) => <AgentSide id={p.route.page === 'agent' ? p.route.id : undefined} />,
+    side: (p) => <AgentSide id={p.route.page === 'agent' ? p.route.id : undefined} project={p.route.page === 'agent' ? p.route.project : undefined} />,
     // 작업물 받은편지함 (12/8, #/agent/outputs): 고른 작업물의 정보 칸이 오른쪽 사이드바
     right: (r) => r.page === 'agent' && r.id === OUTPUTS_PAGE,
     // 대화 목록 (12/16, #/agent/chats): 모든 대화를 고르고 보관 · 지우기. 고른 것이 없으니 오른쪽 칸이 없다
     render: (p) => (p.route.page === 'agent' && p.route.id === OUTPUTS_PAGE ? <OutputsInbox rightOpen={p.rightOpen} onSaved={p.onSaved} />
       : p.route.page === 'agent' && p.route.id === CHATS_PAGE ? <AgentChatsPage />
+      // 저장소 (12/23, #/agent/repo/<프로젝트>): 레일의 저장소를 옮긴 곳. 모든 프로젝트의 표는 설정 › 저장소
+      : p.route.page === 'agent' && p.route.id === REPO_PAGE ? <AgentRepoPage project={p.route.project} />
       : <AgentScreen id={p.route.page === 'agent' ? p.route.id : undefined} onSaved={p.onSaved} side={{ open: p.sideOpen, onOpen: p.onSide }} />),
     badge: () => <AgentRailCount /> },
-  // 모든 저장소 (10/29 10:00 제안 진행, 10/30 16:59 "에이전트 아래 저장소도"): 프로젝트 사이드바의 저장소 줄 대신 레일의 폴더 아이콘 한 곳
-  { page: 'repos', label: '저장소', name: t('저장소', 'Repositories'), aria: t('모든 저장소', 'All repositories'), tip: t('저장소 — 프로젝트마다 GitHub와 같은지 · 동기화하기', 'Repositories: whether each project matches GitHub, and sync'), icon: Icon.repo, rail: 'home',
-    render: () => <ReposPage />,
-    badge: () => <ReposRailCount /> },
   // 폰의 첫 화면 내 차례 (10/31 사용자 결정 "안 A · 내 차례 먼저"): 띠 버튼 없이 폰 아래 탭(phone/PhoneTabs.tsx)에서 연다
   { page: 'turns', label: '내 차례', name: t('내 차례', 'Your turn'), aria: t('내 차례', 'Your turn'), tip: t('내 차례 — 모든 프로젝트에서 나를 기다리는 것', 'Your turn: what is waiting for you in every project'), icon: Icon.flag, rail: 'none',
     render: (p) => <PhoneTurns onSaved={p.onSaved} /> },

@@ -33,6 +33,8 @@ export interface StoredJob {
   tool?: string
   /** 이 일이 물은 허락 카드 (답하면 카드가 답을 가진다) */
   ask?: string
+  /** 확인 예약 (agentAlarm.ts): at = 앱이 대화를 깨울 시각, check = 확인할 것, row = 사용자의 말 없이 이어 깨운 수. 에이전트 프로세스와 상관없이 산다 */
+  alarm?: { at: string; check: string; row: number }
 }
 
 /** 사건 하나가 바꿀 것. seen = 살아 있다는 신호만(background_tasks_changed): 모르는 일이면 더하고, 아는 일은 바꾸지 않는다 */
@@ -196,11 +198,15 @@ export function askOnJob(jobs: StoredJob[] | undefined, job: string, ask: string
   return out
 }
 
-/** 에이전트 프로세스가 닫힘 (앱이 닫거나 다시 켜짐): 돌던 일은 멈춘 것으로 */
+/** 에이전트 프로세스가 닫힘 (앱이 닫거나 다시 켜짐): 돌던 일은 멈춘 것으로. 확인 예약은 앱이 지키므로 남는다 */
 export function endJobs(jobs: StoredJob[] | undefined, at: string): StoredJob[] | undefined {
-  if (!jobs?.some((j) => j.state === 'running')) return jobs
-  return jobs.map((j) => (j.state === 'running' ? { ...j, state: 'stopped' as const, ended: at } : j))
+  const ends = (j: StoredJob) => j.state === 'running' && !j.alarm
+  if (!jobs?.some(ends)) return jobs
+  return jobs.map((j) => (ends(j) ? { ...j, state: 'stopped' as const, ended: at } : j))
 }
+
+/** 대화의 확인 예약을 이것으로 (대화마다 하나: 앞의 것은 끝났든 아니든 바꾼다) */
+export const putAlarm = (jobs: StoredJob[] | undefined, alarm: StoredJob): StoredJob[] => trim([...(jobs ?? []).filter((j) => !j.alarm), alarm])
 
 /**
  * 화면에 보낼 모양: 앞에서 도는 명령은 빼고(대화의 보통 단계라서), 답하지 않은 허락 카드를 기다리는 일은 waiting과 그 카드.
@@ -216,7 +222,7 @@ export function jobsWire(jobs: StoredJob[] | undefined, items: ChatItem[], live:
       id: j.id, kind: j.kind, title: j.title, state, started: j.started,
       ...(j.agentType && { agentType: j.agentType }), ...(j.command && { command: j.command }), ...(j.ended && { ended: j.ended }), ...(j.summary && { summary: j.summary }),
       ...(card && { ask: { id: card.id, tool: card.tool, text: lineOf(card.summary, 160) ?? '' } }),
-      ...(live && j.state === 'running' && { stoppable: true }),
+      ...((live || j.alarm) && j.state === 'running' && { stoppable: true }),
     }
   })
 }

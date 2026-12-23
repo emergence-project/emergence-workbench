@@ -6,7 +6,7 @@ import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
 import type { AgentRunner } from './agentChats.js'
-import { RUN_OVERFLOW_DIR } from './taskRuns.js'
+import { RUN_OVERFLOW_DIR } from './taskId.js'
 import { app, R, repo, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -52,6 +52,40 @@ describe('C7 · record_run', () => {
     expect(read).toMatchObject({ duplicates: [], skipped: 0 })
   })
 
+  it('수치 · 기호 결과는 근거의 세기를 함께 적어야 받고, 앞 판의 줄과 모르는 결과도 실행으로 읽는다', async () => {
+    const id = await task()
+    const found = (n: string, finding: unknown, kind?: string) => run({ taskId: id, requestId: n, finding, ...(kind ? { kind } : {}) })
+    const good = [
+      { method: 'numeric', result: 'none-found', coverage: 'sample', range: '600 random states, d = 2..4', tool: 'NumPy' },
+      { method: 'numeric', result: 'counterexample', at: 'x = 0.3: gap 0.1, error 1e-12', tool: 'NumPy' },
+      { method: 'symbolic', result: 'holds', assumes: ['x > 0'], tool: 'SymPy' },
+      { method: 'symbolic', result: 'differs', at: 'x = -1', tool: 'SymPy' },
+      { method: 'symbolic', result: 'undecided', tool: 'SymPy' },
+    ]
+    for (const [i, f] of good.entries()) expect((await found(`g${i}`, f)).statusCode, JSON.stringify(f)).toBe(200)
+    expect((await runsOf(id)).runs.map((r: { finding: unknown }) => r.finding)).toEqual(good)
+    const bad: [unknown, string][] = [
+      [{ method: 'numeric', result: 'none-found', range: 'x in [0,1]', tool: 'NumPy' }, 'coverage'],
+      [{ method: 'numeric', result: 'none-found', coverage: 'whole', tool: 'Arb' }, 'range'],
+      [{ method: 'numeric', result: 'counterexample', tool: 'NumPy' }, 'at'],
+      [{ method: 'symbolic', result: 'holds', tool: 'SymPy' }, 'assumes'],
+      [{ method: 'symbolic', result: 'differs', tool: 'SymPy' }, 'undecided'],
+      [{ method: 'symbolic', result: 'none-found', coverage: 'sample', range: 'x', tool: 'SymPy' }, 'result'],
+      [{ method: 'numeric', result: 'holds', assumes: [], tool: 'NumPy' }, 'result'],
+      [{ method: 'symbolic', result: 'undecided' }, 'tool'],
+    ]
+    for (const [i, [f, says]] of bad.entries()) { const r = await found(`b${i}`, f); expect(r.statusCode, JSON.stringify(f)).toBe(400); expect(r.body).toContain(says) }
+    expect((await found('formal', good[2], 'formal')).statusCode).toBe(400)
+    // 같은 requestId에 결과만 다르면 다른 내용이다
+    expect((await found('g0', { ...good[0], coverage: 'whole' })).statusCode).toBe(409)
+    const line = { ...lines(id)[0]!, id: 'R6', requestId: 'later', finding: { method: 'quantum', result: 'maybe' } }
+    fs.appendFileSync(runsFile(id), `${JSON.stringify(line)}\n`)
+    const read = await runsOf(id)
+    expect(read).toMatchObject({ skipped: 0 })
+    expect(read.runs[5].id).toBe('R6')
+    expect(read.runs[5].finding).toBeUndefined()
+  })
+
   it('out이 작업물 id면 지금 판 번호와 sha를 적는다', async () => {
     const id = await task()
     fs.mkdirSync(path.join(repo, 'data-space'), { recursive: true })
@@ -63,6 +97,23 @@ describe('C7 · record_run', () => {
     const out = (lines(id)[0]!.out as Record<string, unknown>[])[0]!
     expect(out).toMatchObject({ output: output.id, version: output.versions.at(-1).n })
     expect(out.bytes).toBe(8)
+  })
+
+  it('작업 파일만 지워져도 같은 이름의 새 작업은 남은 실행 기록 · 넘친 결과의 이름을 다시 쓰지 않는다', async () => {
+    const id = await task('Reused')
+    await run({ taskId: id, requestId: 'a', result: 'x'.repeat(1001) })
+    fs.rmSync(path.join(dir(), `${id}.md`))
+    const kept = fs.readFileSync(runsFile(id), 'utf8')
+    const again = await task('Reused')
+    expect(again).toBe(`${id}-2`)
+    // 첫 실행 기록이 작업을 만드는 길도 같다
+    const made = (await run({ requestId: 'b', chat: 'c-new', title: 'Reused' })).json()
+    expect(made).toEqual({ taskId: `${id}-3`, runId: 'R1' })
+    expect((await runsOf(again)).runs).toEqual([])
+    expect(fs.readFileSync(runsFile(id), 'utf8')).toBe(kept)
+    // 실행 기록까지 지워지고 넘친 결과만 남아도 그 폴더를 섞어 쓰지 않는다
+    fs.rmSync(runsFile(id))
+    expect(await task('Reused')).toBe(`${id}-4`)
   })
 
   it('작업 스캐너는 runs.jsonl을 작업으로 읽지 않는다', async () => {
@@ -271,7 +322,7 @@ describe('C7 · record_run', () => {
     const id = await task()
     await run({ taskId: id, requestId: 'a' })
     const [r1] = lines(id)
-    fs.appendFileSync(runsFile(id), [JSON.stringify({ ...r1, requestId: 'other-mac' }), JSON.stringify({ format: 2, id: 'R5', cmd: 'new' }), '{ not json', JSON.stringify({ format: 1, kind: 'review', id: 'R6', at: 'x' }), JSON.stringify({ ...r1, kind: 'later-kind', id: 'R6', requestId: 'later' })].join('\n') + '\n')
+    fs.appendFileSync(runsFile(id), [JSON.stringify({ ...r1, requestId: 'other-mac' }), JSON.stringify({ format: 2, id: 'R5', cmd: 'new' }), '{ not json', JSON.stringify({ format: 1, kind: 'review', id: 'R6', at: 'x', agent: 'codex', requestId: 'v', claim: 'C-01', seen: { statement: 'a'.repeat(64), condition: 'a'.repeat(64), proof: 'a'.repeat(64) }, result: 'no-objection', note: 'x' }), JSON.stringify({ ...r1, kind: 'later-kind', id: 'R6', requestId: 'later' })].join('\n') + '\n')
     const read = await runsOf(id)
     expect(read.runs.map((r: { id: string }) => r.id)).toEqual(['R1', 'R1'])
     expect(read.duplicates).toEqual(['R1'])

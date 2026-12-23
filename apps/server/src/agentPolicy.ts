@@ -10,7 +10,7 @@ import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, wr
 import { appTreeGit } from './agentAppTree.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
-import { placer } from './agentPlaces.js'
+import { outsideRead, placer, writePlace } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical } from './critical.js'
 import { boxedBash, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
@@ -37,9 +37,9 @@ export const FREE_TOOLS = new Set(['Skill', 'TodoWrite', 'Task', 'Agent', 'ToolS
 export const PLAN_TOOL = 'ExitPlanMode'
 /** 파일을 바로 쓰는 도구: 1단계에서는 막는다 (노트는 edit_note로) */
 export const FILE_WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'] as const
-/** 앱 고치기 대화만 쓰는 앱 MCP 도구: 커밋해 PR 열기 · CI 결과 */
+/** 앱 고치기 대화만 쓰는 앱 MCP 도구: 커밋해 PR 열기 · CI 결과 · 최신 main과 꾸러미 받기 (appInstall.ts) */
 export const APP_SUBMIT = 'app_submit'
-export const APP_CHECKS = 'app_checks'
+export const APP_CHECKS = 'app_checks', APP_SYNC = 'app_sync'
 /** 앱 고치기 대화가 자기 PR을 CI 통과 뒤 squash로 합친다 (11/19). gh pr merge를 바로 쓰는 것은 APP_OWNED가 계속 막는다 */
 export const APP_MERGE = 'app_merge'
 /** 맡은 피드백의 처리 기록 (앱이 status.yaml에 적는다) */
@@ -163,7 +163,7 @@ export function describeStep(ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'repo'>, too
  */
 // git과 하위 명령 사이의 전역 옵션(-C <폴더> · -c k=v · --no-pager)을 건너뛴다: `git -C . push`가 비켜 가지 않게
 // 옵션 한 낱말은 한 가지로만 읽힌다(-C · -c 뒤 낱말은 값, 그 밖의 -x · --x 는 옵션): 여러 갈래로 읽히면 옵션 수만큼 곱절로 되짚어 서버가 멈춘다 (11/30 검토, critical.ts 의 합치기와 같은 꼴)
-export const APP_OWNED = /\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-9][\w-]*(?:=\S+)?))*\s+(push|worktree)\b|\bgh\s+(pr|release|repo|workflow|api)\b|\bservice:|\blaunchctl\b/
+export const APP_OWNED = /\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-9][\w-]*(?:=\S+)?))*\s+(push|worktree)\b|\bgh\s+(pr|release|repo|workflow|api)\b|\bservice:|\bapp:box\b|\blaunchctl\b/
 
 /**
  * 중앙 대화 (11/16 "중앙 에이전트"): 읽기와 하위 대화 열기 · 보내기 · 닫기만. 고치기 · 명령 · 기록 쓰기는 막고,
@@ -193,7 +193,7 @@ function judgeCentral(ctx: PolicyCtx, tool: string, input: Record<string, unknow
     if (writesFiles(cmd)) return centralWrites
     if (cmd.trim()) return appCallMark(ctx, cmd, bypassAsk(ctx, cmd, str(input.description)))
   }
-  const writes = name ? isResearchWrite(name) || name === APP_SUBMIT || name === APP_CHECKS || name === APP_MERGE || name === FEEDBACK_ANSWER : tool === 'Bash' || (FILE_WRITE_TOOLS as readonly string[]).includes(tool)
+  const writes = name ? isResearchWrite(name) || [APP_SUBMIT, APP_CHECKS, APP_SYNC, APP_MERGE, FEEDBACK_ANSWER].includes(name) : tool === 'Bash' || (FILE_WRITE_TOOLS as readonly string[]).includes(tool)
   if (!writes) return name ? { kind: 'allow' } : undefined
   return {
     kind: 'deny',
@@ -223,15 +223,16 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
   const readOnly: Verdict = { kind: 'deny', reason: t('읽기만 하는 대화라 고치지 않습니다', 'This conversation is read-only'), message: 'This conversation is read-only: do not change files. Tell the user what you would change instead.' }
   const notYet: Verdict = { kind: 'deny', reason: t('계획을 승인하기 전이라 고치지 않습니다', 'Not changed before the plan is approved'), message: `Plan first: do not change anything yet. Call ${PLAN_TOOL} with the plan; the user approves it in the app, then you can make the changes.` }
   if ((FILE_WRITE_TOOLS as readonly string[]).includes(tool)) {
-    const p = pathOf(input)
-    const abs = p ? path.resolve(ctx.repo, p) : ''
-    const rel = abs && isInside(ctx.repo, abs) ? posix(path.relative(ctx.repo, abs)) : ''
     if (ctx.write === 'read') return readOnly
     if (gated) return notYet
-    if (!rel || rel === '.git' || rel.startsWith('.git/')) {
-      return { kind: 'deny', reason: t(`작업 폴더 밖이라 고치지 않습니다: ${p}`, `Outside the work folder: ${p}`), message: `${p} is outside this conversation's work folder (${ctx.repo}). Change files only inside it.` }
+    // 적힌 글자가 아니라 실제로 써질 자리로 본다 (할 일 103): 링크 · 대소문자 · 하위 .git
+    const at = writePlace(ctx.repo, [str(input.file_path), str(input.notebook_path), str(input.path)])
+    if (!at) {
+      const p = pathOf(input)
+      return { kind: 'deny', reason: t(`작업 폴더 밖이거나 git 내부라 고치지 않습니다: ${p}`, `Outside the work folder or inside git's own folder: ${p}`), message: `${p} is outside this conversation's work folder (${ctx.repo}) once links are followed, or inside a .git folder. Change files only inside the work folder, and never git's own files.` }
     }
-    const other = ctx.claimedBy(rel)
+    const rel = at.file
+    const other = at.all.map((f) => ctx.claimedBy(f)).find(Boolean)
     if (other) {
       return {
         kind: 'deny',
@@ -239,7 +240,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
         message: `Another app conversation ("${other}") has changed ${rel} and its pull request is not merged yet. Do not change this file now: finish without it, or tell the user that it has to wait until that pull request merges.`,
       }
     }
-    return protectedAsk(ctx, rel) ?? (ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${rel}`, `Edit file: ${rel}`), key: `edit:${rel}`, label: t(`파일 고치기 · ${rel}`, `Edit file · ${rel}`), claim: rel } : { kind: 'allow', claim: rel })
+    return protectedAsk(ctx, at) ?? (ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${rel}`, `Edit file: ${rel}`), key: `edit:${rel}`, label: t(`파일 고치기 · ${rel}`, `Edit file · ${rel}`), claim: rel } : { kind: 'allow', claim: rel })
   }
   if (tool === 'Bash') {
     const cmd = str(input.command)
@@ -253,7 +254,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
     }
     if (ctx.write === 'read') return readOnly
     if (gated) return notYet
-    if (ctx.mode === 'auto') return judgeAuto(ctx, cmd, clip(cmd))
+    const boxed = boxedBash(ctx, cmd) ?? (ctx.mode === 'auto' ? judgeAuto(ctx, cmd, clip(cmd)) : undefined); if (boxed) return boxed // 격리가 걸렸으면 벽은 격리다 (명세 58)
     if (ctx.mode === 'ask') return appCallAsk(ctx, cmd, clip(cmd), { kind: 'ask', summary: clip(cmd), key: `Bash:${cmd}`, label: t(`명령 · ${clip(cmd, 80)}`, `Command · ${clip(cmd, 80)}`) })
     // 편집 자동 수락 · 승인한 계획 (11/26 "편집 자동 수락도 명령 판정을 거치게"): 전에는 APP_OWNED만 막고 나머지는 읽지 않고 허락했다. 자동과 같은 판정을 거친다.
     // 읽기 명령과 작업 폴더 안의 실행은 이 권한이 맡은 일이라 토글과 상관없이 묻지 않는다 (앱 고치기 대화에는 토글 표가 없다)
@@ -262,10 +263,10 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
   if (tool.startsWith(MCP)) {
     const name = tool.slice(MCP.length)
     if (name === APP_CHECKS) return { kind: 'allow' }
-    if (name === APP_SUBMIT) {
+    if (name === APP_SUBMIT || name === APP_SYNC) {
       if (ctx.write === 'read') return readOnly
       if (gated) return notYet
-      if (ctx.mode === 'ask') return { kind: 'ask', summary: t(`PR 올리기: ${clip(str(input.title), 120)}`, `Open PR: ${clip(str(input.title), 120)}`), key: APP_SUBMIT, label: t('PR 올리기', 'Open PR') }
+      if (ctx.mode === 'ask' && name === APP_SUBMIT) return { kind: 'ask', summary: t(`PR 올리기: ${clip(str(input.title), 120)}`, `Open PR: ${clip(str(input.title), 120)}`), key: APP_SUBMIT, label: t('PR 올리기', 'Open PR') }
       return { kind: 'allow' }
     }
     if (name === APP_MERGE) {
@@ -335,7 +336,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
       if (autoNow(ctx).read) return { kind: 'allow' }
     }
     if (ok(abs)) return { kind: 'allow' }
-    return { kind: 'ask', summary: t(`등록한 폴더 밖 읽기: ${abs}`, `Read outside registered folders: ${abs}`), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`) }
+    return { kind: 'ask', summary: outsideRead(ctx.scope.kind === 'app', abs), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`) }
   }
   if (ctx.scope.kind === 'app') return judgeApp(ctx, tool, input)
   const boxed = tool === 'Bash' ? boxedBash(ctx, str(input.command)) : undefined; if (boxed) return boxed // 격리가 걸린 대화의 명령 (12/2)

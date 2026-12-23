@@ -16,11 +16,24 @@ port: agent-chat
 code:
   - packages/core/src/contract/agentChats.ts
   - apps/server/src/agentChats.ts
+  - apps/server/src/agentChatsView.ts
+  - apps/server/src/agentChatsSide.ts
+  - apps/server/src/agentChatsAppPr.ts
+  - apps/server/src/agentChatsResume.ts
   - apps/server/src/agentChatsBase.ts
+  - apps/server/src/agentChatsStored.ts
   - apps/server/src/agentChatsRun.ts
   - apps/server/src/agentRunner.ts
   - apps/server/src/agentInbox.ts
   - apps/server/src/centralHelp.ts
+  - apps/server/src/agentTalk.ts
+  - apps/server/src/agentNoteTools.ts
+  - packages/core/src/note-switch.ts
+  - apps/web/src/NoteToolsItem.tsx
+  - apps/server/src/talkLedger.ts
+  - apps/server/src/mcpTalk.ts
+  - packages/core/src/contract/agentTalk.ts
+  - apps/web/src/AgentTalk.tsx
   - apps/web/src/AgentChats.tsx
   - apps/web/src/AgentSide.tsx
   - apps/web/src/AgentProjectPick.tsx
@@ -35,11 +48,26 @@ code:
 - 프로젝트 하나에 일 하나씩 대화를 엽니다. 맥의 Claude Code(또는 고른 다른 에이전트)가 그 프로젝트 저장소에서 일합니다. 프로젝트 안에서는 오른쪽 사이드바의 에이전트가 지금 프로젝트의 대화이고, 기록의 질문 · 지시에서도 대화를 엽니다. 기록에 딸린 대화는 그 기록을 완료하면 보관함으로 갑니다.
 - **어느 화면에서나**(11/16): 홈 · 피드백 · 소개 · 설정처럼 프로젝트 밖 화면에서도 오른쪽 사이드바에 에이전트가 열립니다. 중앙과 모든 프로젝트의 최근 대화를 그 자리에서 이어 가고, 거기서 새로 쓴 말은 중앙에게 갑니다.
 - **고칠 프로젝트**(11/8, 11/19): 새 대화에서 고칠 프로젝트를 여럿 고를 수 있고, 하나는 늘 남습니다. 대화는 처음 고른 프로젝트에서 열리고 **고른 프로젝트만 고칩니다**. 다른 프로젝트 · 라이브러리(개념노트)는 필요할 때 읽기만 하고 대화에 「범위 밖」으로 보입니다. 예전의 「전체」 범위는 없앴고, 전에 연 전체 · 주제 · 노트 대화는 그대로입니다. 프로젝트 안에서 연 새 대화는 그 프로젝트만 고칩니다.
-- **중앙에 중재 요청**: 범위 밖을 고칠 일이나 대화 중에 만난 앱 버그는 에이전트가 `central_help`로 중앙 대화에 요청합니다. 중앙 대화는 그 대화가 도는 중에도 깨어나 맞는 하위 대화(그 프로젝트 · 앱 수정)를 엽니다. 중앙 대화가 없으면 에이전트가 사용자에게 말로 알립니다.
+- **중앙에 중재 요청**: 범위 밖을 고칠 일이나 대화 중에 만난 앱 버그는 에이전트가 `central_help`로 중앙 대화에 요청합니다. 중앙 대화는 그 대화가 도는 중에도 깨어나 맞는 하위 대화(그 프로젝트 · 앱 수정)를 엽니다. 같은 요청은 하나로 합치고, 중앙이 답하거나 사용자가 그 대화에 말하기 전에는 다른 요청을 받지 않습니다. 중앙은 자기가 열지 않은 대화에도 답합니다(12/23, 명세 111).
+  - **요청의 결과**(12/23): 중앙이 요청을 맡거나, 맡은 대화의 일을 끝내 닫거나, 맡지 않으면 요청한 대화에 한 줄이 남습니다(「중앙이 요청을 맡음 · 맡은 대화 · 시각」). 맡은 대화의 이름은 링크입니다. 앱 고치기가 자리를 기다리면 맡음을 먼저 알리고, 대화가 열릴 때 링크를 알립니다. 이 줄은 요청한 대화를 깨우지 않고, 에이전트는 다음 차례에 함께 읽습니다. 보관한 대화에는 남기지 않습니다. 앱은 중앙이 `chat_open` · `chat_send`에 요청한 대화를 적었을 때(`request`)와 `request_close`를 불렀을 때만 압니다.
+- **대화끼리 말하기**(12/23 사용자 승인, 명세 111): 프로젝트의 대화는 두 층입니다(주 대화 → 하위 대화). 주 대화의 에이전트만 그 프로젝트에 하위 대화를 엽니다(`chat_open`). 같은 프로젝트의 대화끼리는 `chat_message`로 말합니다.
+  - **부탁**은 받는 대화를 깨우고, 첫 답은 부탁한 대화를 깨웁니다. **알림**은 깨우지 않고 다음 차례에 읽히며 답을 받지 않습니다. 보낸 대화에는 한 줄(「○○에 부탁함 · 답을 기다림」)이, 받은 대화에는 보낸 대화의 이름이 붙은 말풍선이 남습니다. 전한 말은 사용자의 승인이 아닙니다.
+  - 사용자의 말 하나로 대화끼리 10차례까지 주고받습니다. 부탁 하나는 두 차례를 씁니다. 다 쓰면 그 말을 한 대화에 카드가 떠서 사용자가 「10차례 더」나 「여기서 멈춤」을 고릅니다. 그 대화에 새로 말해도 이어집니다.
+  - 30분 안에 답이 없으면 「답 없음」으로 닫고 부탁한 대화에 알립니다. 늦은 답은 보이기만 합니다.
+  - 일하는 중이거나 허락을 기다리거나 사용자가 멈춘 대화는 깨우지 않고 말을 모아 둡니다. 보관한 대화는 되살리지 않고 「받을 대화 없음」으로 알립니다.
+- **중앙 대화와 피드백 가르기**(12/22): 지금 하는 일을 이어 가는 데 필요하면 중앙 대화에 요청하고, 앱에 대해 나중에 처리해도 되는 말은 피드백으로 남깁니다.
+  - 중앙 대화: 다른 프로젝트 · 개념노트를 고칠 일, 지금 일을 막는 앱 버그. 중앙이 맞는 대화에 맡깁니다.
+  - 피드백: 앱의 수정 · 질문 · 제안. 사용자가 카드의 「올리기」를 누르면 항목으로 남고, 사용자는 피드백 화면에서 처리와 답을 봅니다.
+  - 같은 일은 둘 가운데 한 곳에만 남깁니다.
 - 노트는 앱을 거쳐서만 고치고(수정 검토에 오름), 파일을 바로 쓰지 못합니다. 고치는 동안 그 노트를 잡아 다른 대화가 같은 노트를 고치지 못합니다. 도는 대화와 사용 중인 파일은 `GET /api/agent-work`에도 보입니다.
+- **노트 쓰기 허용**(12/23 사용자 승인, 명세 112): 프로젝트의 주 대화와 하위 대화는 노트를 쓰는 도구(`edit_note` · `new_note` · `edit_concept`) 없이 시작합니다. 사용자가 입력란의 권한 메뉴에서 「노트 쓰기 허용」을 켜면 그 대화만 다음 차례부터 이 도구를 받습니다.
+  - 켜지 않은 대화의 결과는 작업의 주장으로 보고되고, 사용자가 승인한 뒤 「노트에 반영」으로 노트에 넣습니다. 노트를 고쳐 달라고 하면 에이전트는 스위치를 켜 달라고 답합니다.
+  - 새 대화와 하위 대화는 꺼진 채 시작합니다. 에이전트는 이 스위치를 켜지 못합니다. 기록의 「고치게 하기」를 누르면 그 대화는 켜집니다.
+  - 켠 대화가 고친 문단도 권한 단계와 수정 검토를 그대로 거칩니다. 읽기 전용에서는 켜지 못합니다.
+  - 중앙 · 토론 · 앱 고치기 · 지식 라이브러리 대화와 앱 밖 에이전트의 도구는 전과 같습니다.
 - **기록으로 남기기**: 직접 연 대화에서 남길 것이 나오면, 에이전트가 대화를 바탕으로 물은 것 한 줄 · 결론 몇 줄 · 고친 곳을 초안으로 씁니다. 사용자가 고친 뒤 「저장」해야 기록이 됩니다.
 - 차례가 끝나도 에이전트는 10분 동안 열려 있어 다음 말을 바로 받습니다. 멈추기는 하던 차례만 끊고 에이전트는 열어 두어, 다음 말이 앞 내용을 처음부터 다시 읽지 않고 이어 갑니다(뒤에서 돌던 명령도 함께 멈춤).
-- **되돌리기**: 사용자의 지시를 되돌리면 그 지시와 그 뒤 대화를 지우고 지시를 입력란에 다시 넣어, 고쳐 보내면 그 앞 컨텍스트에서 이어 갑니다(Claude Code의 rewind). 앱 수정 대화는 작업 폴더의 파일도 그때로 되돌리고(그 뒤에 커밋했으면 하지 않음), 연구 대화의 노트 고침은 수정 검토에 남습니다.
+- **되돌리기**: 사용자의 지시를 되돌리면 그 지시와 그 뒤 대화를 지우고 지시를 입력란에 다시 넣어, 고쳐 보내면 그 앞 컨텍스트에서 이어 갑니다(Claude Code의 rewind). 앱 수정 대화는 작업 폴더의 파일과 커밋도 그때로 되돌리고(되돌리기 전의 모습은 작업 폴더의 git `refs/rewound`에 남김), 연구 대화의 노트 고침은 수정 검토에 남습니다.
 - 오류나 멈춤(앱 재시작 포함)으로 끝난 대화는 「이어 하기」로 같은 대화에서 이어 가고, 도는 동안 보냈지만 읽지 못한 지시는 「다음에 보냄」에 남았다가 함께 읽힙니다.
 - **맥 알림**: 앱 창을 보고 있지 않을 때 에이전트가 답을 마치거나, 허락 · 계획 승인을 기다리거나, 오류로 멈추면 맥 알림이 뜨고 누르면 그 대화가 열립니다. 설정 › 에이전트 › 권한과 자동화 범위의 「대화 알림」에서 끕니다.
 - **앱 수정 대화**: 새 대화에서 프로젝트 대신 「워크벤치 전체: 앱 수정」을 고르면 앱 자체를 고치는 대화가 열립니다(앱 저장소가 있는 맥에서만). 앱 저장소의 따로 둔 폴더에서 파일을 고치고, 그 폴더에서 명령(형식 검사 · 시험 · 화면 그림)을 돌려 스스로 확인합니다. 자세한 길은 [에이전트가 앱을 고치는 길](#/about/agents/app-fix)에 있습니다.
@@ -63,7 +91,7 @@ code:
 - 대화는 고른 프로젝트만 고칩니다. 그 밖은 읽기만 합니다.
 - 노트는 앱 도구로만 고치고, 고치는 동안 그 노트를 잡습니다.
 - 앱 수정 대화의 올리기 · PR · 합치기는 앱의 정해 둔 코드가 합니다. 합치기는 마지막 커밋의 CI가 모두 초록이고 main과 부딪히지 않을 때만 됩니다.
-- 되돌리기는 커밋한 뒤의 작업 폴더 파일을 되돌리지 않습니다.
+- 되돌리기는 되돌리기 전의 커밋과 커밋하지 않은 파일을 먼저 따로 남깁니다.
 ### 결정
 - **에이전트 대화를 프로젝트마다 범위 · 잡은 파일 · 허락 카드와 함께 앱 안에 둔다.** (2026-10-21)
   - 출처: #229
@@ -85,15 +113,34 @@ code:
   - 까닭: 허락 카드는 질문과 선택지를 코드 상자로 보이고 「네 · 아니요」만 있어 고를 수 없었다.
   - 다시 볼 때: Claude Code가 이 도구의 입력 · 답 형식을 바꿀 때.
   - 출처: #1275, 사용자 피드백 12/10 09:52와 12/13 진행 「(가) 방법이 좋을 것 같아」
+- **중앙에 보낸 요청의 결과를 요청한 대화에 한 줄로 남기고, 그 대화를 깨우지 않는다.** (2026-12-23)
+  - 까닭: 요청한 대화는 일을 누가 맡았는지, 끝났는지 알 수 없었다. 깨우면 결과마다 차례를 하나 더 쓴다.
+  - 다시 볼 때: 요청한 대화가 결과를 바로 이어받지 못해 사용자가 손으로 깨우는 일이 잦을 때.
+  - 출처: 사용자 피드백 12/18 23:22와 12/23 진행
 <!-- en -->
 - The user opens one conversation per task in one project. Claude Code on the Mac (or another agent the user picks) works in that project's repository. Inside a project, the Agent pane of the right sidebar holds the current project's conversations, and questions and instructions in Records also open conversations. A conversation attached to a record goes to the archive when they complete that record.
 - **From any page** (11/16): on pages outside a project (home, feedback, about, settings) the right sidebar also opens agents. The user continues Central and recent conversations from every project in place, and what they type there goes to Central.
 - **Projects to edit** (11/8, 11/19): a new conversation can pick several projects to edit, and one always stays. The conversation opens in the first project picked and **edits only the picked projects**. Other projects and the library (concept notes) are read only when needed and show as "out of scope" in the conversation. The old "Everything" scope is gone; earlier Everything, topic and note conversations stay as they were. A new conversation opened inside a project edits only that project.
-- **Asking Central to mediate**: for an edit outside its scope, or an app bug met on the way, the agent asks the central conversation with `central_help`. Central wakes even while that conversation runs and opens the right sub-conversation (that project or an app fix). Without a central conversation, the agent tells the user in words.
+- **Asking Central to mediate**: for an edit outside its scope, or an app bug met on the way, the agent asks the central conversation with `central_help`. Central wakes even while that conversation runs and opens the right sub-conversation (that project or an app fix). The same request is merged into one, and another is not taken until Central answers or the user speaks in that conversation. Central also answers conversations it did not open (12/23, spec 111).
+  - **The result of a request** (12/23): when Central takes a request, closes the conversation that finished it, or declines it, one line stays in the conversation that asked ("Central took the request · the conversation · time"). The name of the conversation that took it is a link. When an app fix waits for room, the line first says it was taken, and the link comes when the conversation opens. The line does not wake the conversation that asked; its agent reads it in the next turn. An archived conversation gets no line. The app knows only what Central names: `request` on `chat_open` and `chat_send`, or a call to `request_close`.
+- **Conversations talking to each other** (12/23 user approval, spec 111): a project's conversations have two layers (main → sub-conversations). Only the main conversation's agent opens sub-conversations in that project (`chat_open`). Conversations of the same project talk with `chat_message`.
+  - A **request** wakes the receiver, and its first answer wakes the asker. A **notice** wakes nobody: it is read in the next turn and takes no answer. The sender keeps one line ("asked · waiting for the answer"), and the receiver shows a bubble with the sender's name. A relayed message is never the user's approval.
+  - One user message pays for 10 turns between conversations, and a request takes two. When they run out, a card appears in the conversation where the user spoke, with "10 more turns" and "Stop here". A new message there also lets them go on.
+  - A request without an answer in 30 minutes closes as "No answer" and the asker is told. A late answer is only shown.
+  - A conversation that is working, waits for a permission, or was stopped by the user is not woken: messages wait. An archived conversation is not restored; the sender sees "No receiver".
+- **Central or feedback** (12/22): ask the central conversation when the current work needs it to go on, and leave feedback for anything about the app that can be handled later.
+  - Central conversation: an edit in another project or a concept note, or an app bug that blocks the current work. Central hands it to the right conversation.
+  - Feedback: a fix, question or suggestion about the app. It becomes an item when the user presses "File it" on the card, and the user sees the handling and the answer on the Feedback screen.
+  - Put the same matter in only one of the two.
 - Notes are edited only through the app (they go to edit review), never written directly. While editing, the conversation claims the note so no other conversation edits it. Running conversations and claimed files also show in `GET /api/agent-work`.
+- **Allow note writing** (approved by the user 12/23, spec 112): a project's main conversation and sub-conversations start without the tools that write notes (`edit_note`, `new_note`, `edit_concept`). When the user turns on "Allow note writing" in the permission menu of the input box, that conversation alone gets them from its next turn.
+  - Without it, results are reported as claims of the task, and the user approves them and puts them into the note with "Put in a note". Asked to change a note, the agent asks the user to turn the switch on.
+  - New conversations and sub-conversations start with it off. An agent cannot turn it on. Pressing "Have it changed" on a record turns it on for that conversation.
+  - Paragraphs changed with the switch on still go through the permission level and edit review. It cannot be turned on in Read only.
+  - Central, debates, app fixes, knowledge library conversations and agents outside the app keep the tools they had.
 - **Leave as a record**: when a conversation the user opened themselves has something worth keeping, the agent drafts one line on what was asked, a few lines of conclusion and the places edited. It becomes a record only after the user edits it and presses Save.
 - After a turn ends the agent stays open for 10 minutes, so it takes the next message at once. Stop ends only the current turn and keeps the agent open, so the next message carries on without rereading everything (background commands stop too).
-- **Rewind**: rewinding one of the user's messages deletes it and everything after it and puts it back in the input box; send it again, edited, and the conversation continues from the context before it (Claude Code's rewind). An app fix also rewinds files in its work folder (not if it committed after that); note edits in a research conversation stay in edit review.
+- **Rewind**: rewinding one of the user's messages deletes it and everything after it and puts it back in the input box; send it again, edited, and the conversation continues from the context before it (Claude Code's rewind). An app fix also rewinds the files and commits in its work folder (what was there before stays in the work folder's git under `refs/rewound`); note edits in a research conversation stay in edit review.
 - A conversation that ended on an error or a stop (an app restart included) continues in the same conversation with Continue, and messages sent while it ran but not read wait under "Sends next" and are read with it.
 - **Mac notifications**: when the app window is not in view and an agent finishes, waits for a permission or plan approval, or stops on an error, a Mac notification shows; clicking it opens that conversation. Turn it off with "Conversation notifications" in Settings › Agents › Permissions and automation.
 - **App fixes**: choosing "Whole workbench: app fix" instead of a project in a new conversation opens a conversation that fixes the app itself (only on a Mac with the app repository). It edits files in a separate folder of the app repository and checks its own work there with commands (type check, tests, screen pictures). The full path is in [How agents fix the app](#/about/agents/app-fix).
@@ -117,7 +164,7 @@ code:
 - A conversation edits only the picked projects. It only reads elsewhere.
 - Notes are edited only through the app tools, and the conversation claims a note while it edits it.
 - For app fixes, the app's fixed code pushes, opens pull requests and merges. A merge happens only when every CI check on the last commit is green and there is no conflict with main.
-- Rewind never rewinds work-folder files after a commit.
+- Rewind first keeps a copy of the commits and uncommitted files it is about to undo.
 ### Decisions
 - **Agent conversations live inside the app, with scope, claimed files and permission cards per project.** (2026-10-21)
   - Source: #229
@@ -139,3 +186,7 @@ code:
   - Why: the permission card showed the questions and options in a code box with only Yes and No, so nothing could be picked.
   - Revisit when: Claude Code changes this tool's input or answer format.
   - Source: #1275, the user's feedback 12/10 09:52 and 12/13 go-ahead "option (a) looks good"
+- **The result of a request to Central stays as one line in the conversation that asked, without waking it.** (2026-12-23)
+  - Why: that conversation could not tell who took the work or whether it was finished. Waking it would spend one more turn per result.
+  - Revisit when: the user often has to wake that conversation by hand so it goes on with the result.
+  - Source: the user's feedback 12/18 23:22 and 12/23 go-ahead

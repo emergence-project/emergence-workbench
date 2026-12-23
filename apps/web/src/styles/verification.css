@@ -1,0 +1,46 @@
+/* 기계 검증 확장의 모아 보는 화면 (plugins/verification, 명세 123). 머리 · 표 · 빈 상태는 목록 페이지 부품 그대로 */
+.vf-page { display: flex; flex-direction: column; min-height: 0; }
+.vf-scroll { flex: 1; min-height: 0; }
+.vf-scroll > .banner { margin: var(--sp-3) var(--sp-4); }
+.vf-tags { display: flex; gap: var(--sp-1); overflow: hidden; }
+.vf-tags > .tag { flex: none; }
+.vf-empty { padding: var(--sp-6) var(--sp-4); text-align: center; }
+.vf-empty p { margin-bottom: var(--sp-2); }
+/* 폭이 좁으면 고르기 상자를 둘째 줄로 내린다 (논문 목록과 같은 꼴) */
+.vf-page { container: vf-page / inline-size; }
+@container vf-page (max-width: 760px) {
+  .pane-head.lib-head { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-2); height: auto; min-height: var(--head-h); padding-block: var(--sp-2); }
+  .lib-head-left:empty { display: none; }
+  .lib-head-right { grid-column: 1; justify-content: flex-start; }
+  .head-pick, .head-pick .mini-select { min-width: 0; }
+}
+
+/* 오른쪽 레일의 「기계 검증」 칸: 목록의 줄과 블록 하나의 세부정보 */
+.vf-pane { font-size: var(--fs-sm); }
+@media (min-width: 761px) { .vf-pane .pb-facts { grid-template-columns: 5em minmax(0, 1fr); column-gap: var(--sp-2); } }
+/* 주장 카드는 작업 문서의 것 그대로이고, 칸이 좁으면 단추를 둘째 줄로 내린다 */
+.vf-detail .kcard[data-claim] > .kcard-top { flex-wrap: wrap; row-gap: var(--sp-1); }
+.vf-detail .kcard + .btn { margin-top: var(--sp-2); }
+.vf-rows { display: flex; flex-direction: column; gap: var(--sp-2); }
+.kcard-top > .vf-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.vf-detail { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-3); }
+.vf-detail > .btn, .vf-detail > .segmented { align-self: flex-start; }
+/* 바뀐 참조: 카드 아래에 견준 글을 붙인다 */
+.vf-rows .kcard + .vf-text { margin-top: var(--sp-1); }
+.vf-title { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.vf-title h3 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-md); font-weight: var(--fw-normal); overflow-wrap: anywhere; }
+.vf-title .tag { flex: none; }
+.vf-text { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); overflow-x: auto; }
+.vf-text .ob-md > :first-child { margin-top: 0; }
+.vf-text .ob-md > :last-child { margin-bottom: 0; }
+
+/* 검사 설정 창과 세부정보의 Lean 증명 */
+.vf-check { display: flex; flex-direction: column; gap: var(--sp-3); }
+.vf-check > p { margin: 0; }
+.vf-check > .btn { align-self: flex-start; }
+.vf-code { overflow-wrap: anywhere; }
+.vf-files { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); overflow-wrap: anywhere; }
+.vf-out { margin: var(--sp-1) 0; padding: var(--sp-2) var(--sp-3); max-height: 16em; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); font-family: "SF Mono", Menlo, Consolas, monospace; font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+.vf-lean > div { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.vf-lean > p { margin: var(--sp-1) 0; overflow-wrap: anywhere; }
+.vf-acts { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }

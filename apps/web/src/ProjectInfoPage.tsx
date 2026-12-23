@@ -15,7 +15,7 @@ import { locale, plural, t } from './i18n'
 import { journalTextLabel } from './recordLabels'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { splitStatus, statusBody } from './statusBody'
-import { useAgentStatus, useJournal, useTopicsOverview } from './projectQueries'
+import { useAgentStatus, useJournal, useRepoInfo, useTopicsOverview } from './projectQueries'
 import { useMyTurn } from './myTurn'
 import { openRecordEntry } from './openRecord'
 import { usePluginTurns } from './plugins'
@@ -28,6 +28,7 @@ import { sendJudgment } from './WorkTasks'
 import { TurnCounts } from './TurnGroup'
 import { reviewStatusLabel } from './reviewStatus'
 import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID } from './noteKinds'
+import { ProjectRepoRows } from './ProjectRepoRows'
 import { ProjectRemoveSection } from './projectRemove'
 import { Tag } from './parts/Tag'
 import { cx } from './parts/cx'
@@ -124,6 +125,7 @@ export function ProjectInfoPage({ rid, rapi, summary, notes, manuscripts, projec
           <dt>{t('노트', 'Notes')}</dt>
           <dd><span>{notes.length} <span className="muted">({(['solved', 'in-progress', 'blocked', 'stopped'] as const).filter((s) => n(s) > 0).map((s) => `${statusLabel(s)} ${n(s)}`).join(' · ') || t('없음', 'None')})</span></span></dd>
           <dt>{t('진술', 'Statements')}</dt><dd>{statements.length || <span className="muted">{t('없음', 'None')}</span>}</dd>
+          <ProjectRepoRows rid={rid} rapi={rapi} />
         </dl>
       </section>
       {listed && <ProjectRemoveSection id={rid} title={research.title || listed.title} />}
@@ -175,8 +177,8 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
     // 누르면 기록 화면 맨 위가 아니라 그 기록으로 (명세 59)
     ...my.asks.map((r) => ({ key: `r:${r.file.target}:${r.entry.id}`, dot: <span className="turn-dot" aria-hidden />, title: recordLine(r.entry), meta: r.entry.by ? t('에이전트의 질문', 'Agent question') : t('에이전트의 답', 'Agent answer'), open: () => openRecordEntry(rid, r.file, r.entry.id) })),
     ...my.reviews.map((d) => ({ key: `d:${d.file}`, dot: <span className="turn-dot" aria-hidden />, title: d.title, meta: t(`검토할 문서 · ${reviewStatusLabel(d.status)}`, `Document to review · ${reviewStatusLabel(d.status)}`), open: () => go({ page: 'file', rid, path: d.file }) })),
-    // 확인만 (11/23 turn-split ③): 종결 조건을 통과한 결과는 옅은 줄 끝에서 바로 승인한다
-    ...my.confirm.map((x) => ({ key: `c:${x.id}`, dot: <span className="turn-dot pale" aria-hidden />, title: x.title, meta: t('확인만 · 종결 조건 통과', 'Confirm only · end condition passed'), open: () => go({ page: 'task', rid, task: x.id }),
+    // 확인만 (11/23 turn-split ③): 끝낼 조건을 통과한 결과는 옅은 줄 끝에서 바로 승인한다
+    ...my.confirm.map((x) => ({ key: `c:${x.id}`, dot: <span className="turn-dot pale" aria-hidden />, title: x.title, meta: t('확인만 · 끝낼 조건 통과', 'Confirm only · end condition passed'), open: () => go({ page: 'task', rid, task: x.id }),
       approve: () => void sendJudgment(rid, x, 'approve', {}, (m) => flash(m), () => scan.refetch()) })),
   ]
   const flowRows: Row[] = flows.map((p) => ({ key: `f:${p.id}`, dot: <span className="turn-dot" aria-hidden />, title: p.title, meta: t('흐름 · 방향 보고 결정 대기', 'Flow · direction report awaits your decision'), open: () => go({ page: 'problems', rid, id: p.id }) }))
@@ -217,7 +219,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
         <h2>{t('지시', 'Instructions')} <span className="muted">{tasks ? tasks.length : '…'}</span>{toWork}</h2>
         {tasks && (tasks.length
           ? <p className="info-line">{TASK_GROUPS.map((g) => ({ g, n: tasks.filter((x) => (g.states as readonly string[]).includes(x.state)).length })).filter((x) => x.n > 0).map((x) => <span key={x.g.title}>{x.g.title} <b>{x.n}</b></span>)}</p>
-          : <p className="muted">{t('종결 조건이 있는 지시가 없습니다', 'No instructions with completion criteria')}</p>)}
+          : <p className="muted">{t('끝낼 조건이 있는 지시가 없습니다', 'No instructions with an end condition')}</p>)}
       </section>
 
       <section className="info-sec" data-ui="주제 진행">
@@ -331,9 +333,6 @@ function DecisionBody({ rid, file }: { rid: string; file: string }) {
  * 저장소 쪽, 레일 「저장소」 화면이 같은 값을 본다. .git 안의 변화는 파일 알림이 없어 1분마다, 그리고 version이 오를 때 다시 읽는다
  */
 export interface RepoState { repo: RepoInfo | null | undefined; checking: boolean; updateError: string | null; sync(): void; merge(): void; toMain(): void }
-export function useRepoInfo(rapi: ResearchApi) {
-  return useQuery({ queryKey: qk.repo(rapi.rid), queryFn: () => rapi.repo().catch(() => null), refetchInterval: 60_000 })
-}
 export function useRepoState(rapi: ResearchApi, version: number): RepoState {
   const client = useQueryClient()
   const repo = useRepoInfo(rapi).data

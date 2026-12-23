@@ -11,7 +11,9 @@ export const EditTarget = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('note'), rid: z.string(), file: z.string() }).strict(),
 ])
 /** 검토를 기다리는 노트 한 줄 (changes = 바뀐 곳 수) */
-export const EditReviewRow = z.object({ key: z.string(), target: EditTarget, title: z.string(), since: z.string(), updated: z.string(), agents: z.array(z.string()), changes: z.number() }).strict()
+export const EditReviewRow = z.object({ key: z.string(), target: EditTarget, title: z.string(), since: z.string(), updated: z.string(), agents: z.array(z.string()), changes: z.number(),
+  /** 이번 검토에 걸린 문단의 출처 링크들 (명세 109): 저장하지 않고 글에서 계산한다. 없으면 칸도 없다 */
+  sources: z.array(z.object({ task: z.string(), claim: z.string(), mark: z.string() }).strict()).optional() }).strict()
 /** 확인된 노트에 대한 에이전트 쓰기 시도 (사용자 차례) */
 export const EditAttempt = z.object({ key: z.string(), target: EditTarget, title: z.string(), at: z.string(), agent: z.string().optional(), summary: z.string().optional() }).strict()
 /**

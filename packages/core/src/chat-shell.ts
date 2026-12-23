@@ -38,6 +38,8 @@ export function segments(cmd: string): string[] {
   const out: string[] = []
   let cur = ''
   let q: string | null = null
+  // 이음표 앞의 꺾쇠가 기호인지는 글자를 가린 글로 본다: \\> · '>' 의 꺾쇠는 글자라 그 뒤의 | · & 는 이음표다 (명세 126)
+  const plain = bare(cmd)
   for (let i = 0; i < cmd.length; i++) {
     const ch = cmd[i]!
     if (q) {
@@ -48,9 +50,11 @@ export function segments(cmd: string): string[] {
     }
     if (ch === '\\' && i + 1 < cmd.length) { cur += ch + cmd[++i]; continue }
     if (ch === '"' || ch === "'") { q = ch; cur += ch; continue }
-    const redirect = ch === '&' && (cmd[i + 1] === '>' || /[<>]$/.test(cur))
-    // >| (덮어쓰기)의 | 는 잇는 것이 아니다
-    if (ch === ';' || ch === '\n' || (ch === '|' && !cur.endsWith('>')) || (ch === '&' && !redirect)) {
+    const angle = plain[i - 1] === '>'
+    const redirect = ch === '&' && (cmd[i + 1] === '>' || angle || plain[i - 1] === '<')
+    // >| (덮어쓰기) · zsh의 >&| 의 | 는 잇는 것이 아니다. 숫자 무늬 뒤의 &| 는 이음표다 (<->&| : bash는 >&| 를 받지 않으니 zsh로만 읽는다)
+    const clobber = ch === '|' && (angle || (plain[i - 1] === '&' && plain[i - 2] === '>' && !/<\d*-\d*>&$/.test(plain.slice(Math.max(0, i - 40), i))))
+    if (ch === ';' || ch === '\n' || (ch === '|' && !clobber) || (ch === '&' && !redirect)) {
       out.push(cur); cur = ''
       if ((ch === '|' || ch === '&') && cmd[i + 1] === ch) i++
       continue
@@ -166,6 +170,44 @@ function heredocQuotes(cmd: string, skip: number): string | null {
   return skip > 0 && seen <= skip ? null : out + cmd.slice(pos)
 }
 
+/**
+ * bash로 읽은 글 (명세 126): bash는 >! · >>! · >&! · &>! 뒤에 빈칸이 오면 「!」라는 파일에 쓰고 그 뒤를 명령으로 읽는다. zsh는 그 뒤 낱말을 파일로 읽는다.
+ * 안쪽 셸이 어느 쪽인지 글로 다 알 수 없으니 받는 쪽은 원래 글과 이 글을 둘 다 판정해 무거운 쪽을 쓴다. 다르게 읽히는 곳이 없으면 null.
+ * 「!」 파일은 /dev/null 로 바꿔 적는다: 그 파일 때문에 zsh에서 흔한 `>! /tmp/a` 까지 밖에 쓰는 것으로 보지 않게
+ */
+export function bashReading(cmd0: string, sign = />&?!(?=[ \t])/g, to = '/dev/null'): string | null {
+  if (!cmd0.includes('!')) return null
+  const cmd = prepare(cmd0)
+  let out = ''
+  let at = 0
+  for (const m of bare(cmd).matchAll(sign)) { out += `${cmd.slice(at, m.index)}>${to}`; at = m.index + m[0].length }
+  return at ? out + cmd.slice(at) : null
+}
+/** zsh의 숫자 무늬 <-> · <1-9> 바로 뒤에 이음표가 오는 글: 무늬를 글자로 바꾼 것 (없으면 null). bash는 이 꺾쇠를 돌려보내기로 읽으니 원래 글과 둘 다 본다 */
+function globReading(cmd0: string): string | null {
+  if (!cmd0.includes('<')) return null
+  const cmd = prepare(cmd0)
+  let hit = false
+  let out = ''
+  let at = 0
+  for (const m of bare(cmd).matchAll(/<\d*-\d*>(?=[|&])/g)) { hit = true; out += cmd.slice(at, m.index) + 'N'.repeat(m[0].length); at = m.index + m[0].length }
+  return hit ? out + cmd.slice(at) : null
+}
+/** 이보다 깊이 겹친 글은 두 가지로 읽지 않는다: 겹칠 때마다 읽는 수가 곱절로 는다. 그 안에서 >&! 는 bash로, >! 는 zsh로만 읽는다 (명세 126 전과 같다) */
+const BOTH_DEPTH = 8
+/**
+ * 셸마다 다르게 읽는 글. cmd = 판정할 글, docs = 히어독으로 읽은 것, shells = cmd · docs 를 다른 셸로 읽은 것(bash의 >! · zsh의 숫자 무늬).
+ * 받는 쪽은 모두 판정해 무거운 쪽을 쓴다
+ */
+export function readings(cmd: string, depth: number): { cmd: string; docs: string[]; shells: string[] } {
+  if (depth >= BOTH_DEPTH) return { cmd: bashReading(cmd, />&!(?=[ \t])/g, '"!"') ?? cmd, docs: [], shells: [] }
+  const docs = depth < 3 ? heredocVariants(cmd).slice(0, depth === 0 ? 4 : 1) : []
+  return { cmd, docs, shells: [cmd, ...docs].flatMap((x) => [bashReading(x) ?? [], globReading(x) ?? []].flat()) }
+}
+
+/** 표에 직접 적은 이름의 값. 그냥 표[이름]으로 찾으면 toString 같은 객체의 기본 속성이 나온다 (명세 126) */
+export const own = <T>(table: Record<string, T>, name: string): T | undefined => (Object.hasOwn(table, name) ? table[name] : undefined)
+
 /** << 앞과 받는 줄에 쓸 수 있는 글자: 따옴표 · 역슬래시 · 주석 · 치환 · 괄호 · 묶음 · 대괄호 · = 와 아스키가 아닌 글자(다른 빈칸 포함)는 없다 */
 export const PLAIN = /^[A-Za-z0-9 \t\n_.\/:,@%+~<>&|;-]*$/
 /** << 앞에 올 수 있는 명령: 뒤의 cat · python 이 무엇을 돌리는지(별칭 · 함수 · 찾는 길)를 바꾸지 못하는 것만 */
@@ -277,7 +319,7 @@ export function prepare(cmd0: string): string {
 }
 
 /**
- * 조각 하나의 돌려보내기. out = 쓰는 곳(> · >> · &> · >| · >! 의 파일), in = 읽어 들이는 곳(< 파일), rest = 돌려보내기를 뺀 글.
+ * 조각 하나의 돌려보내기. out = 쓰는 곳(> · >> · &> · >| · >! · zsh의 >&| · >&! 의 파일), in = 읽어 들이는 곳(< 파일), rest = 돌려보내기를 뺀 글.
  * 따옴표 안의 < > 는 글자다(grep "=>" · awk '$1 < 3'). 받는 곳은 따옴표를 벗겨 준다: 벗기지 않으면 > '/etc/x' 가 폴더 안 상대 경로로 읽혔다.
  * 2>&1 · >&2 (번호로 합치기) · << (히어독) · <<< 는 파일이 아니다
  */
@@ -286,10 +328,14 @@ export function redirects(seg: string): { out: string[]; in: string[]; rest: str
   const inn: string[] = []
   let rest = ''
   let at = 0
-  for (const m of bare(seg).matchAll(/(?:(?<![^\s])\d+|&)?(>>?[|!]?|<<<|<<-?|<)(&?)[ \t]*([^\s;&|<>()]*)/g)) {
+  for (const m of bare(seg).matchAll(/(?:(?<![^\s])\d+|&)?(>>?(?:&?[|!])?|<<<|<<-?|<)(&?)[ \t]*([^\s;&|<>()]*)/g)) {
     const end = m.index + m[0].length
     const word = words(seg.slice(end - m[3]!.length, end))[0] ?? ''
-    if (m[1]![0] === '>') { if (word && !(m[2] && /^(\d+|-)$/.test(word))) out.push(word) }
+    if (m[1]![0] === '>') {
+      if (word && !(m[2] && /^(\d+|-)$/.test(word))) out.push(word)
+      // bash의 >! : 뒤에 낱말이 없으면 「!」라는 파일에 쓴다 (zsh는 문법 오류)
+      else if (!word && m[1]!.endsWith('!')) out.push('!')
+    }
     else if (m[1] === '<' && !m[2] && word) inn.push(word)
     rest += `${seg.slice(at, m.index)} `
     at = end

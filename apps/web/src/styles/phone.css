@@ -28,10 +28,12 @@
   .titlebar { gap: var(--sp-1); }
   /* 가운데 칸이 남는 폭만 쓴다: 양쪽을 같은 폭으로 두면 버튼이 더 많은 오른쪽이 위치 글자 위로 넘친다 (11/21) */
   .titlebar.bar3 { grid-template-columns: auto minmax(0, 1fr) auto; }
-  /* 위치가 길면 앞 단계(프로젝트 이름)를 …로 줄이고 지금 화면 이름은 남긴다 */
+  /* 폰 폭에서는 덜 중요한 「앞으로」와 구분선, 가운데 단계를 숨겨 위치 글자에 자리를 준다: 프로젝트 이름이 한 글자로 잘렸다 (12/15 피드백 21:43) */
+  .topbar [data-ui="앞으로"], .topbar .tb-sep, .tb-where > .tb-c:not(:first-child, :last-child) { display: none; }
+  /* 위치가 길면 앞 단계(프로젝트 이름)를 …로 줄이고 지금 화면 이름은 남긴다. 지금 이름이 길면 반까지만 */
   .tb-where { justify-content: center; margin-left: 0; }
   .tb-where > .tb-c { flex: 0 1 auto; min-width: 0; }
-  .tb-where > .tb-c:last-child { flex: 0 0 auto; max-width: 70%; }
+  .tb-where > .tb-c:last-child:not(:first-child) { flex: 0 0 auto; max-width: 50%; }
   .tb-where .tb-crumb { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .tb-left { padding-left: var(--sp-2); }
   .tb-right { padding-right: var(--sp-2); }
@@ -77,8 +79,7 @@
 
 /* 내 차례 (phone/PhoneTurns.tsx): 한 목록(결정 필요 카드가 종류 차례로, 그 아래 옅은 확인만 줄, 11/30), 카드를 누르면 아래에서 올라오는 시트 */
 /* 아래 여백: 목록 끝까지 내리면 마지막 카드가 ＋ 메모 버튼(탭 바 위 sp-4에 떠 있음) 위로 올라오게. 버튼이 없는 대화 목록은 그대로 */
-.ph-turns { overflow-y: auto; padding: var(--sp-3) var(--sp-3) calc(var(--input-h-lg) + var(--sp-4) + var(--sp-3)); display: flex; flex-direction: column; gap: var(--sp-3); }
-.ph-turns.ph-chats { padding-bottom: var(--sp-5); }
+.ph-turns { overflow-y: auto; padding: var(--sp-3) var(--sp-3) var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3); }
 .ph-head { display: flex; align-items: baseline; gap: var(--sp-2); }
 .ph-head h1 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-title); }
 /* 시트 안 머리 아래 줄 (종류 · 곳 · 시각) */
@@ -163,12 +164,16 @@
   .files-page .fv-side { width: auto; flex: none; max-height: 38%; border-right: 0; border-bottom: 1px solid var(--line); }
   .files-page .fv-side .fv-tree { flex: 0 1 auto; }
   .files-page .fv-main { flex: 1; min-height: 0; }
+  /* 작업 목록의 끝 카드가 떠 있는 ＋ 메모에 가려지지 않게 (12/22) */
+  .task-list-scroll { padding-bottom: calc(var(--input-h-lg) + var(--sp-4) + var(--sp-3)); }
+  /* 주장 카드: 폰 폭에서는 판정 단추가 카드 밖으로 넘치지 않게 다음 줄로 (12/22) */
+  .kcard[data-kind="claim"] > .kcard-top { flex-wrap: wrap; }
   /* 주제 · 노트 카드: 정한 폭(184px)은 폰에서 한 줄에 하나만 들어가 오른쪽 절반이 빈다. 두 단으로 나눠 쓴다 */
   .kc-grid, .landing .kc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
   .kc-grid > .kc, .kc-grid > .doc-card, .kc-grid > .kc-new, .kc-grid > .kc-new-split, .landing .kc-grid > .kc, .landing .kc-grid > .doc-card, .landing .kc-grid > .kc-new { width: 100%; }
 }
 
-/* ＋ 메모 (phone/PhoneMemo.tsx): 아래 탭 바 바로 위 오른쪽에 떠 있는 버튼(탭 바 안에 둔다), 누르면 시트 */
+/* ＋ 메모 (phone/PhoneMemo.tsx): 아래 탭 바 바로 위 오른쪽에 떠 있는 버튼(탭 바 안에 둔다), 누르면 시트. 승인 · 판정 단추가 있는 화면에는 띄우지 않는다(memoFloats) */
 .ph-fab { position: absolute; right: var(--sp-4); bottom: calc(100% + var(--sp-4)); z-index: var(--z-quick); display: inline-flex; align-items: center; gap: var(--sp-1);
   height: var(--input-h-lg); padding: 0 var(--sp-4); border: 0; border-radius: var(--r-pill); background: var(--primary); color: var(--on-primary); font-size: var(--fs-sm); font-weight: var(--fw-strong); box-shadow: var(--shadow); }
 .ph-fab svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }

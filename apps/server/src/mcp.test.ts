@@ -72,7 +72,7 @@ describe('MCP 입구 (읽기)', () => {
 
   it('쓰기 도구는 edit_note · new_note · edit_concept · answer_record · add_record, 맡긴 일 add_task · report_task · checkpoint_task, 일지 add_journal, 작업물 add_output, 흐름의 problem_propose · problem_prepare · claim_add · attempt_* · direction_report · problem_exception, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
     const { tools } = await (await connect()).listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'new_topic', 'note_topics', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_paper_text', 'read_records', 'read_task', 'record_run', 'report_task', 'rules', 'search_library', 'search_text'])
+    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'library_check', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'new_topic', 'note_topics', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_paper_text', 'read_records', 'read_task', 'record_run', 'report_task', 'rules', 'search_library', 'search_text', 'study_chapter'])
     for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['edit_note', 'new_note', 'new_topic', 'note_topics', 'edit_concept', 'answer_record', 'add_record', 'add_output', 'add_task', 'report_task', 'record_run', 'checkpoint_task', 'add_journal', 'changes_since', 'problem_propose', 'problem_prepare', 'claim_add', 'attempt_add', 'attempt_record', 'attempt_start', 'attempt_report', 'attempt_verdict', 'direction_report', 'problem_exception', 'feedback_report'].includes(t.name))
   })
 
@@ -127,6 +127,7 @@ describe('MCP 입구 (읽기)', () => {
     const names = (await c.listTools()).tools.map((t) => t.name)
     expect(names).toContain('app_submit')
     expect(names).toContain('app_checks')
+    expect(names).toEqual(expect.arrayContaining(['app_sync', 'gh_read']))
     expect(textOf(await c.callTool({ name: 'app_submit', arguments: { title: '고침', body: 'b' } }))).toContain('Opened PR #5')
     await c.callTool({ name: 'app_checks', arguments: {} })
     expect(names).toContain('app_merge')
@@ -543,6 +544,14 @@ describe('MCP 입구 (읽기)', () => {
     expect(papers.map((i) => i.id)).toEqual(['exampleDischargingRules2022'])
     // 논문만 찾을 때는 본문 찾기를 부르지 않는다
     expect(urls.some((u) => u.includes('/api/concepts/search'))).toBe(false)
+  })
+
+  it('search_library는 50개에서 자르면 빠진 수와 좁히는 길을 끝줄에 알린다', async () => {
+    const items = Array.from({ length: 53 }, (_, n) => ({ kind: 'paper', id: `p${n}`, title: `Planar graph ${n}` }))
+    const c = await connect((async () => new Response(JSON.stringify({ items }), { status: 200 })) as typeof fetch)
+    const out = textOf(await c.callTool({ name: 'search_library', arguments: { query: 'planar', kind: 'paper' } }))
+    expect(out).toMatch(/\]\n… at least 3 more \(add words to query, or pass kind, to narrow\)$/)
+    expect(JSON.parse(out.slice(0, out.lastIndexOf('\n')))).toHaveLength(50)
   })
 
   it('search_text는 모든 프로젝트의 노트 본문 줄을 파일 · 줄 번호와 앞뒤 줄로 돌려준다 (명세 87 PR 3)', async () => {

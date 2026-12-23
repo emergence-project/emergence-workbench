@@ -9,7 +9,7 @@ import { InfoOrAgent } from './AgentSide'
 import { OutputCard } from './OutputsPage'
 import { OutputInfo } from './OutputInfo'
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
-import { bytes, pickOutput, useOutputs, usePickedAny, whenShort } from './outputsView'
+import { bytes, openOutputTab, pickOutput, useOutputs, usePickedAny, whenShort } from './outputsView'
 import { store } from './store'
 import { openRight } from './noteScreen'
 import { qk } from './queries'
@@ -173,8 +173,8 @@ function ChatGroup({ rid, place, c, folds, picked, onCheckAll }: { rid: string; 
 /** 받은편지함의 카드: 그 프로젝트의 행동(⋯)을 쓰고, 메뉴를 누르면 먼저 그 카드를 고른다(삭제 창이 고른 프로젝트에서 열린다) */
 function InboxCard({ rid, o, place, on }: { rid: string; o: OutputRow; place: string; on: boolean }) {
   const a = useOutputActions(rid)
-  const menu = outputMenu(o, a).map((it) => ({ ...it, onClick: () => { pickOutput(rid, o.id); it.onClick() } }))
-  return <OutputCard rid={rid} o={o} on={on} menu={menu} place={place} onPick={() => { pickOutput(rid, o.id); openRight('info') }} />
+  const menu = outputMenu(o, a, () => openOutputTab(rid, o.id)).map((it) => ({ ...it, onClick: () => { pickOutput(rid, o.id); it.onClick() } }))
+  return <OutputCard rid={rid} o={o} on={on} menu={menu} place={place} onPick={() => { pickOutput(rid, o.id); openRight('info') }} onOpen={() => openOutputTab(rid, o.id)} />
 }
 
 /** 고른 프로젝트의 삭제 확인 창 (프로젝트 작업물 화면과 같은 창) */

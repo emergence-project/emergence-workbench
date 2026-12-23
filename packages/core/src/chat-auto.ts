@@ -3,7 +3,7 @@
  * 명령 한 줄이 무엇을 하는지 판정하고(commandKind), 권한 이름마다의 「자동 허용」 기본값(presetAuto)을 둔다.
  * 서버의 허락 판정(agentChats.ts judge)과 화면의 토글(AgentChats.tsx)이 함께 쓴다.
  */
-import { alternatives, certainHeredoc, evalFlags, expandBraces, expandWords, hasBraces, heredocVariants, longOpt, qualifierRuns, qualifiers, reallyTemp, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
+import { alternatives, certainHeredoc, evalFlags, expandBraces, expandWords, hasBraces, longOpt, qualifierRuns, qualifiers, readings, reallyTemp, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
 import { ghReadRemoved } from './chat-gh.js'
 import { uniqNames } from './chat-readonly.js'
 import { sedWrites } from './chat-sed.js'
@@ -115,14 +115,20 @@ export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
   const watch = depth === 0 ? new VarWatch() : undefined
   const liftBefore = xargsLift.seen
   if (depth === 0) xargsLift.seen = false
-  let kind = kindCore(cmd, o, depth, watch)
+  const more = readings(cmd, depth)
+  let kind = kindCore(more.cmd, o, depth, watch)
   const unknownVar = !!watch?.hit
   if (WEIGHT[code] > WEIGHT[kind]) kind = code
   // 히어독으로도 읽어 보고 무거운 쪽을 쓴다 (본문의 따옴표가 뒤 명령을 가리는 꼴, 본문에서 펼쳐지는 $( … ))
   // (겹친 깊이마다 여러 번 읽으면 일이 곱절로 불어나므로 바깥 몇 겹에서만. 안쪽의 히어독은 바깥에서 읽을 때 함께 읽힌다)
-  for (const alt of depth < 3 ? heredocVariants(cmd).slice(0, depth === 0 ? 4 : 1) : []) {
+  for (const alt of more.docs) {
     const other = kindCore(alt, o, depth)
     if (WEIGHT[other] > WEIGHT[kind]) kind = other
+  }
+  // 다른 셸로도 읽어 본다 (bash의 >! · zsh의 숫자 무늬, 명세 126). 편집 · 삭제는 실행 · 외부로 올리지 않는다: 읽기 전용 대화는 편집 · 삭제를 막고 실행 · 외부는 물어서, 올리면 막던 것이 풀린다
+  for (const alt of more.shells) {
+    const other = kindCore(alt, o, depth)
+    if (WEIGHT[other] > WEIGHT[kind] && ((kind !== 'edit' && kind !== 'delete') || other === 'delete')) kind = other
   }
   // 나머지가 읽기뿐일 때만 「웹 보기」다. 다른 일(실행 · 편집 · 삭제)이 이어진 줄은 전처럼 「외부」로 둔다:
   // 한 줄의 판정은 하나라, 「웹 보기」로 올리면 웹 보기만 켠 대화에서 그 실행 · 편집까지 묻지 않고 지나간다 (gh pr view 1; sh f)

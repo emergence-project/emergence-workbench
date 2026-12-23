@@ -356,7 +356,7 @@ export const RepoFile = z.object({
   asked: z.string(), path: z.string(),
   status: z.enum(['here', 'moved', 'deleted', 'missing']),
   at: z.string().optional(), commit: z.string().optional(),
-  kind: z.enum(['markdown', 'text', 'pdf', 'image', 'other']),
+  kind: z.enum(['markdown', 'text', 'pdf', 'image', 'html', 'other']),
   text: z.string().optional(), truncated: z.boolean().optional(),
 }).strict()
 /** 프로젝트 정보 › 파일 (10/21): 저장소 파일 목록 · 커밋 안 한 변경 · git으로 읽었는지(아니면 폴더를 훑음) · 너무 많아 자른 것 */

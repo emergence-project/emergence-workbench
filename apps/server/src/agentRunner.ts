@@ -19,8 +19,9 @@ import { EXPLORE_AGENT, FILE_WRITE_TOOLS, MCP_NAME, type AgentRunner, type OneSh
 import { CHAT_EFFORTS, CLAUDE_START_MODEL, type ChatEffort, type ModelChoice } from '@rw/core/contract/agentChats'
 import { COMPACT_DEFAULTS, compactAtOf, compactWindowFor } from '@rw/core'
 import { defaultConfigDir } from './appKey.js'
-import { sandboxForRun } from './agentSandbox.js'
-import { claudeEnv, claudeExecutable } from './ask.js'
+import { readRules, sandboxForRun } from './agentSandbox.js'
+import { gitBoxEnv } from './gitBox.js'
+import { claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
 import { skillsPluginDir, userConnectors } from './agentExtras.js'
 import type { HookCallback, McpServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import { aboutNotifier } from './aboutGuide.js'
@@ -30,6 +31,7 @@ import { Unread } from './agentInbox.js'
 import { noteClaudeLimit, usageLimits, type Limits } from './agentLimits.js'
 import { noteClaudeSpend } from './agentSpend.js'
 import { apiLimitNotice } from './agentApiLimit.js'
+import { isLoginExpired, loginNotice, loginWorks } from './claudeLogin.js'
 import { JobTracker } from './agentJobs.js'
 import { breakdownOf, contextUsageOf } from './agentContextUsage.js'
 import type { ContextBreakdown } from '@rw/core/contract/agentChats'
@@ -120,11 +122,11 @@ export function choicesOf(list: { value: string; displayName: string; descriptio
 /** 「기본 모델」은 고르지 않는다 (11/20): 계정마다 다른 모델로 풀려 화면과 실제가 달랐다. 대화는 정한 모델로 시작해 대화 안에서 바꾼다 */
 export const withoutDefault = (list: ModelChoice[]): ModelChoice[] => list.filter((m) => m.value !== 'default')
 
-/** 고를 수 있는 모델: 지시 없이 Claude Code를 띄워 묻고 닫는다(토큰을 쓰지 않음). 30분 동안 기억한다 */
+/** 고를 수 있는 모델: 지시 없이 Claude Code를 띄워 묻고 닫는다(토큰을 쓰지 않음). 30분 동안, Claude Code를 업데이트하기 전까지 기억한다 */
 function modelLister(): () => Promise<ModelChoice[]> {
-  let got: { at: number; list: Promise<ModelChoice[]> } | undefined
+  let got: { at: number; rev: number; list: Promise<ModelChoice[]> } | undefined
   return () => {
-    if (got && Date.now() - got.at < 30 * 60_000) return got.list
+    if (got && got.rev === claudeRevision() && Date.now() - got.at < 30 * 60_000) return got.list
     const list = (async () => {
       const { query } = await import('@anthropic-ai/claude-agent-sdk')
       let done!: () => void
@@ -133,7 +135,7 @@ function modelLister(): () => Promise<ModelChoice[]> {
       const q = query({ prompt: prompt(), options: { settingSources: [], env: claudeEnv(), ...executable() } })
       try { return withoutDefault(choicesOf(await q.supportedModels())) } finally { done(); q.close() }
     })()
-    got = { at: Date.now(), list }
+    got = { at: Date.now(), rev: claudeRevision(), list }
     // 실패하면 다음에 다시 묻는다
     list.catch(() => { got = undefined })
     return list
@@ -147,7 +149,8 @@ export const SIDE_MODEL = 'haiku'
 /** 곁 질문 · 토론 정리: model · effort가 오면(토론 자리) 그 모델로(default면 Claude Code의 기본 모델), 아니면 작은 모델로 */
 async function sideAnswer(o: OneShot): Promise<string> {
   const { query } = await import('@anthropic-ai/claude-agent-sdk')
-  const q = query({ prompt: o.prompt, options: { cwd: o.cwd, settingSources: [], strictMcpConfig: true, tools: [], maxTurns: 1, ...(o.model !== 'default' && { model: o.model ?? SIDE_MODEL }), ...(o.effort && { effort: o.effort }), persistSession: false, env: claudeEnv(), ...executable() } })
+  const q = query({ prompt: o.prompt, options: { cwd: o.cwd, settingSources: [], strictMcpConfig: true, tools: [], maxTurns: 1, ...(o.model !== 'default' && { model: o.model ?? SIDE_MODEL }), ...(o.effort && { effort: o.effort }), persistSession: false, env: { ...claudeEnv(), ...gitBoxEnv(o.cwd, claudeEnv()), CLAUDE_CODE_DISABLE_ATTACHMENTS: '1' }, // 글 속의 @경로를 읽어 넣지 않는다 (agentSandbox.ts readRules)
+    ...executable() } })
   let answer = ''
   try {
     for await (const m of q) {
@@ -156,6 +159,9 @@ async function sideAnswer(o: OneShot): Promise<string> {
       if (r.subtype !== 'success' || r.is_error) throw new Error(r.errors?.join('\n') || r.result || r.subtype || 'failed')
       answer = r.result ?? ''
     }
+  } catch (e) {
+    const expired = loginNotice(e instanceof Error ? e.message : String(e), claudeEnv().CLAUDE_CONFIG_DIR)
+    throw expired ? new Error(expired) : e
   } finally { q.close() }
   return answer
 }
@@ -200,7 +206,7 @@ export const SEARCH_TOOLS_ON = ['Grep(//rw-tool-switch-no-such-dir/**)', 'Glob(/
 /** 탐색을 맡는 하위 에이전트의 모델 (작고 빠른 것) */
 export const EXPLORE_MODEL = 'haiku'
 /** 읽기만 하는 앱 MCP 도구 (하위 에이전트도 같은 허락 규칙을 거친다) */
-const READ_MCP = ['about', 'rules', 'list_projects', 'overview', 'project_status', 'list_notes', 'list_edit_reviews', 'read_note', 'read_records', 'list_records', 'problems', 'problem_read', 'problem_brief', 'list_tasks', 'read_task', 'search_library', 'read_concept', 'read_paper_text', 'search_text']
+const READ_MCP = ['about', 'rules', 'list_projects', 'overview', 'project_status', 'list_notes', 'list_edit_reviews', 'read_note', 'read_records', 'list_records', 'problems', 'problem_read', 'problem_brief', 'list_tasks', 'read_task', 'search_library', 'read_concept', 'read_paper_text', 'search_text', 'library_check', 'study_chapter']
 const exploreAgent = {
   description: 'Fast read-only explorer on a small model. Use it to search across many files or read several large files; it returns only the findings (paths, line numbers, short quotes), so the main conversation stays short.',
   tools: ['Read', 'Glob', 'Grep', ...READ_MCP.map((t) => `mcp__${MCP_NAME}__${t}`)],
@@ -255,7 +261,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         // 맥의 Claude Code 커넥터(사용자 범위 MCP 서버)와 스킬 (10/21 22:40). 사용자 설정 파일은 여전히 읽지 않는다
         mcpServers: { ...Object.fromEntries(Object.entries(userConnectors(MCP_NAME)).filter(([n]) => input.connectors?.(n) ?? true)) as Record<string, McpServerConfig>, [MCP_NAME]: { type: 'sdk', name: MCP_NAME, instance: mcpFor(input.appChat, input.central, input.chat) } },
         ...(() => { const dir = skillsPluginDir(undefined, input.skillsRepo); return dir ? { plugins: [{ type: 'local' as const, path: dir }], skills: 'all' as const } : {} })(),
-        disallowedTools: input.appChat ? [] : [...FILE_WRITE_TOOLS],
+        disallowedTools: [...(input.appChat ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined)],
         allowedTools: SEARCH_TOOLS_ON,
         systemPrompt: { type: 'preset', preset: 'claude_code', append: input.brief },
         // 계획 먼저: SDK의 계획 모드로 시작하고, ExitPlanMode(계획 카드)를 허락하면 SDK가 보통 모드로 돌아온다. 고치기 허락은 늘 앱이 정한다
@@ -281,7 +287,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           return d.allow ? { behavior: 'allow', updatedInput: d.input ?? toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
-        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...input.env },
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }) },
         ...executable(),
       },
     })
@@ -297,16 +303,24 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
       return ok
     }, unread: () => unread.left(), stopTask: (id) => q.stopTask(id) })
     let context = 0
+    // 이어 연 세션: 첫 결과의 비용만 그 세션의 앞 값에서 잇는다. 그 뒤에 줄면 /clear다 (agentSpend.ts)
+    let resumed = input.sessionId
+    // 로그인 만료를 이 에이전트의 결과로 이미 알렸다
+    let told = false
+    const loginDir = input.env?.CLAUDE_CONFIG_DIR ?? claudeEnv().CLAUDE_CONFIG_DIR
     // 사용자가 보낸 /context의 구조 값 (12/2): 차례 끝 물음이 안 되면 이것을 남긴다
     let slashContext: ContextBreakdown | undefined
     try {
       for await (const m of q) {
-        const msg = m as Parameters<typeof eventsOf>[0] & { message?: { usage?: Usage }; context_usage?: unknown }
+        const msg = m as Parameters<typeof eventsOf>[0] & { message?: { usage?: Usage }; context_usage?: unknown; error?: unknown }
         // 계정마다 한도 (11/20 시안 4절): 이 계정 폴더의 값으로 적어 둔다 (설정 › 에이전트 › 에이전트 계정과 기기관리)
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)
         // 콘솔 계정의 이번 달 추정 지출 (11/30): 이 계정 폴더의 값에 이 세션이 늘린 만큼 더한다 (agentSpend.ts)
         // 더한 몫은 차례 끝 기록에 spent로 남는다 (화면의 대화 비용 합 · 차례 툴팁). 이어 연 · 되돌려 가른 세션은 이어 연 세션의 값에서 센다
-        const spent = msg.type === 'result' ? noteClaudeSpend(input.env?.CLAUDE_CONFIG_DIR, msg.session_id, msg.total_cost_usd, new Date(), input.sessionId) : undefined
+        // 비정상 종료 · 시작 오류의 결과는 비용이 0으로 비어 올 수 있다(sdk.d.ts): 누적값으로 적으면 다음 결과가 전체를 다시 더한다
+        const zeroed = msg.type === 'result' && msg.total_cost_usd === 0 && (msg.is_error || msg.subtype !== 'success')
+        const spent = zeroed ? 0 : msg.type === 'result' ? noteClaudeSpend(input.env?.CLAUDE_CONFIG_DIR, msg.session_id, msg.total_cost_usd, new Date(), resumed) : undefined
+        if (spent !== undefined && !zeroed) resumed = undefined
         if (msg.type === 'assistant' && !msg.parent_tool_use_id) unread.read(msg.user_message_uuids ?? (msg.user_message_uuid ? [msg.user_message_uuid] : []))
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.message?.usage) context = inputOf(msg.message.usage) + (msg.message.usage.output_tokens ?? 0)
         // 일 목록 읽기에서 오류가 나도 차례는 이어 간다 (보여 주기만을 위한 것)
@@ -315,7 +329,12 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         for (const j of seen) yield { type: 'job', ...j }
         if (msg.type === 'assistant' && msg.context_usage) slashContext = breakdownOf(msg.context_usage, new Date().toISOString()) ?? slashContext
         for (const e of eventsOf(msg, context, input.compactWindow)) {
+          // 로그인 만료를 Claude Code가 답 글로도 넘긴 것: 바로 뒤의 실패 결과가 안내로 보이므로 원문은 보이지 않는다
+          if (e.type === 'text' && msg.error === 'authentication_failed' && isLoginExpired(e.text)) continue
           if (e.type !== 'result') { yield e; continue }
+          const expired = e.error && loginNotice(e.error, loginDir, true)
+          if (expired) { told = true; e.error = expired }
+          else if (e.ok) loginWorks(loginDir)
           // 항목별 몫 (12/2 「이 대화」 › 모델 · 컨텍스트): 입력이 닫히기 전에 한 번 묻는다. 안 되면 /context 값, 그것도 없으면 없이 (차례는 그대로 끝난다)
           const breakdown = e.ok ? (await contextUsageOf(q, new Date().toISOString())) ?? slashContext : undefined
           slashContext = undefined
@@ -324,6 +343,12 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         }
         if (msg.type === 'assistant' && !msg.parent_tool_use_id && msg.uuid) yield { type: 'mark', uuid: msg.uuid }
       }
+    } catch (e) {
+      // 로그인 만료: 실패 결과 뒤에 SDK가 같은 글을 다시 던진다. 이미 알렸으면 그대로 끝내고(앱의 비정상 종료가 아니다), 결과 없이 끝났으면 안내로 바꾼다
+      const raw = e instanceof Error ? e.message : String(e)
+      if (told && !input.signal.aborted) return
+      const expired = loginNotice(raw, loginDir, true)
+      throw expired ? new Error(expired) : e
     } finally {
       done()
       q.close()

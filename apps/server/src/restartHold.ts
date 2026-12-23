@@ -8,6 +8,13 @@
 export const RESTART_HOLD_MS = 20 * 60_000
 
 /**
+ * 상한이 되었을 때 차례 안에서 명령이 도는 중이면 그 명령이 끝나기를 더 기다리는 한도 (12/22 사용자 「시험 끊김부터 고치고」).
+ * 전에는 상한이 되는 순간 도는 시험 · PR 올리기도 한가운데서 끊겨, 다시 켜진 뒤 처음부터 다시 돌렸다. 명령과 명령 사이에서 끊으면 잃는 것이 없다.
+ * 10분: Claude Code가 차례 안의 명령 하나에 주는 가장 긴 시간과 같다. 넘으면 전처럼 끊는다
+ */
+export const COMMAND_GRACE_MS = 10 * 60_000
+
+/**
  * 에이전트 대화가 일하는 동안 저절로 다시 켜는 최소 간격 (2026-12-02 사용자 결정 A1 「일할 때는 30–60분에 한 번만」).
  * 마지막으로 켜진 때(이 프로세스가 시작한 때)부터 이만큼 지나기 전에는 새 버전이 준비돼도 기다림(위 20분)을 시작하지 않는다.
  * 45분: PR이 30분쯤 간격으로 합쳐지는 날 다시 켜기가 합치기마다 오지 않고 두세 개씩 묶이고, 받기(10분) · 기다림(20분 상한)을
@@ -21,6 +28,8 @@ export interface HoldCounts {
   running: number
   /** 차례는 끝났지만 뒤에서 명령(수치 계산 등)이 도는 대화 */
   background: number
+  /** running 가운데 지금 명령의 결과를 기다리는 대화 (시험 · PR 올리기 등) */
+  command?: number
   /** 허락 · 계획 카드를 띄우고 기다리는 대화. 세지 않는다: 다시 켜도 카드가 남고 답하면 이어 간다 (agentAskRestore.ts). 자리만 둔다 (정책이 바뀌면 여기서 센다) */
   asking?: number
 }
@@ -31,6 +40,8 @@ export class RestartHold {
   private since: number | null = null
   private seen = 0
   private restarting = false
+  /** 상한이 지나 도는 명령만 기다리는 중 (holds가 적는다): 곧 다시 시작하니 새 차례는 계속 줄 세운다 */
+  private lastCommands = false
   /** 준비가 잠깐 풀려 멈춘 기다림: 그때까지 실제로 기다린 시간과 멈춘 때 (pause) */
   private paused: { waited: number; at: number } | null = null
   constructor(private readonly capMs = RESTART_HOLD_MS, private readonly background: BackgroundPolicy = 'wait') {}
@@ -47,7 +58,7 @@ export class RestartHold {
     this.since ??= now
   }
   /** 다시 시작했거나 새 버전이 없어졌다 */
-  end(): void { this.since = null; this.seen = 0; this.restarting = false; this.paused = null }
+  end(): void { this.since = null; this.seen = 0; this.restarting = false; this.paused = null; this.lastCommands = false }
   /** 준비가 풀려(새 커밋이 더 옴 · 빌드 실패 등) 기다림을 멈춘다: 줄은 풀고, 기다린 시간은 곧 다시 준비되면 이어 세도록 기억한다 */
   pause(now = Date.now()): void {
     const since = this.since
@@ -61,25 +72,30 @@ export class RestartHold {
   /** 다시 시작을 걸었다: 프로세스가 끝날 때까지 새 차례를 줄 세운다 (그 틈에 시작한 차례는 끊긴 채 남는다). end가 푼다 */
   closing(): void { this.restarting = true }
   /**
-   * 새 차례를 시작하지 않고 줄을 세울 때인가: 기다리기 시작해 상한이 될 때까지와, 다시 시작을 건 뒤.
+   * 새 차례를 시작하지 않고 줄을 세울 때인가: 기다리기 시작해 상한이 될 때까지, 상한 뒤 도는 명령만 기다리는 동안(길어야 10분), 다시 시작을 건 뒤.
    * 상한이 지나 뒤에서 도는 계산만 기다리는 동안에는 줄 세우지 않는다 (긴 계산 하나 때문에 다른 대화가 몇 시간 멈추지 않게.
-   * 그때 시작한 차례는 다시 시작할 때 끊기고 같은 세션으로 이어 간다). 그래서 줄 세우기는 길어야 상한만큼이다
+   * 그때 시작한 차례는 다시 시작할 때 끊기고 같은 세션으로 이어 간다). 그래서 줄 세우기는 길어야 상한 + 명령 한도(30분)만큼이다
    */
-  queues(now = Date.now()): boolean { return this.restarting || (this.since !== null && !this.due(now)) }
+  queues(now = Date.now()): boolean { return this.restarting || (this.since !== null && (!this.due(now) || this.lastCommands)) }
   /** 상한이 지났나 */
   due(now = Date.now()): boolean { return this.since !== null && now - this.since >= this.capMs }
   /**
    * 다시 시작이 아직 기다릴 대화 수. 0이면 다시 시작해도 된다.
    * 상한 전에는 차례가 도는 대화와 뒤에서 명령이 도는 대화를 모두 기다리고, 상한이 지나면 차례는 더 기다리지 않는다
-   * (「지금 다시 시작」과 같은 길: 돌던 차례는 다시 켜진 뒤 같은 세션으로 이어 간다)
+   * (「지금 다시 시작」과 같은 길: 돌던 차례는 다시 켜진 뒤 같은 세션으로 이어 간다).
+   * 다만 그 차례가 명령의 결과를 기다리는 중이면 COMMAND_GRACE_MS까지 더 기다려, 명령 사이에서 끊는다
    */
   holds(c: HoldCounts, now = Date.now()): number {
-    const n = !this.due(now) ? c.running + c.background : this.background === 'wait' ? c.background : 0
+    const late = this.due(now)
+    const background = late && this.background === 'cut' ? 0 : c.background
+    const command = late && this.since !== null && now - this.since < this.capMs + COMMAND_GRACE_MS ? c.command ?? 0 : 0
+    this.lastCommands = late && command > 0 && background === 0
+    const n = (late ? command : c.running) + background
     if (this.since !== null) this.seen = n
     return n
   }
-  /** 상한이 되는 때 (창의 「늦어도 hh:mm」). 기다리지 않으면 없다 */
-  deadline(): string | undefined { return this.since === null ? undefined : new Date(this.since + this.capMs).toISOString() }
+  /** 상한이 되는 때 (창의 「늦어도 hh:mm」). 상한 뒤 도는 명령만 기다리는 동안에는 그 한도까지. 기다리지 않으면 없다 */
+  deadline(): string | undefined { return this.since === null ? undefined : new Date(this.since + this.capMs + (this.lastCommands ? COMMAND_GRACE_MS : 0)).toISOString() }
   /** 기기 관리의 줄 「대화 M개를 기다리는 중 · 언제부터」 */
   view(): { chats: number; since: string } | undefined {
     return this.since === null ? undefined : { chats: this.seen, since: new Date(this.since).toISOString() }

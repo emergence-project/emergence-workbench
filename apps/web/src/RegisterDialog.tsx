@@ -66,7 +66,7 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'n
   const [libPicked, setLibPicked] = useState<string[]>([])
   const [repoPicked, setRepoPicked] = useState<string[]>([])
   useEffect(() => {
-    fetch('/api/library').then((r) => r.json()).then((l) => { setLibrary(l); setLibPicked(l.preambles.map((p: LibraryPreamble) => p.name)) }).catch(() => undefined)
+    req('/api/library').then((r) => r.json()).then((l) => { setLibrary(l); setLibPicked(l.preambles.map((p: LibraryPreamble) => p.name)) }).catch(() => undefined)
   }, [])
   const toggle = (list: string[], set: (v: string[]) => void, item: string) => set(list.includes(item) ? list.filter((x) => x !== item) : [...list, item])
 

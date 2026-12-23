@@ -33,6 +33,10 @@ code:
 - 앱은 프로젝트 PDF의 기록을 `workbench/comments/<대상>.md`에 저장합니다. 사용자가 카드의 쪽 번호를 누르면 앱이 PDF의 그 자리로 갑니다.
 - 에이전트 대화는 사용자가 보는 화면을 압니다. 앱은 사용자가 말을 보낼 때마다 화면 이름, 프로젝트, 노트나 파일을 대화에 함께 보냅니다. 화면이 앞과 같으면 대화는 그 줄을 읽지 않습니다. 사용자가 여러 기기를 쓰면 앱은 마지막으로 보낸 기기의 화면을 보냅니다.
 - 사용자는 대화 입력란에 지금 화면과 마지막으로 고른 글을 칩으로 붙입니다.
+- PDF 도구 줄 가운데의 알약 막대에는 「댓글」, 확대/축소, 「하이라이트」, 「코멘트」가 있습니다(12/22). 「댓글」을 켜고 글을 고르거나 빈 곳을 끌면 그 옆에 입력 칸이 열립니다.
+  - 「보내기」는 쪽 번호와 고른 곳을 오른쪽 사이드바에 열린 대화로 보냅니다. 열린 대화가 없으면 새 대화를 만듭니다. 「모으기」로 붙여 둔 댓글은 다음 「보내기」에 한 번에 갑니다.
+  - 댓글은 대화에만 가고 기록에 남지 않습니다. 남길 말은 「코멘트」로, 답을 논문에 남길 물음은 「질문」으로 씁니다.
+  - 라이브러리에 넣기 전의 논문에는 「댓글」이 없습니다.
 ### 목적
 - 읽다 생긴 질문을 다른 곳에 옮겨 적으면, 질문이 어느 글에 대한 것인지 잃고 답도 그 자리로 돌아오지 않습니다.
 ### 의도
@@ -62,6 +66,10 @@ code:
   - 출처: #469
 - **메모에서 `@`로 에이전트를 부르면 그 메모는 질문이 된다.** (2026-11-21)
   - 출처: #629
+- **PDF에서도 앱의 다른 보는 곳과 같은 막대로 댓글을 보낸다. 댓글은 대화로만 가고 기록에 남기지 않는다(사용자 승인, 명세 122).** (2026-12-22)
+  - 까닭: 읽다 바로 묻고 싶은 말까지 기록에 남으면 논문의 기록이 흐려집니다. 버린 안: 「질문」을 댓글로 합치기(답이 논문에 남지 않습니다).
+  - 다시 볼 때: 사용자가 「댓글」과 「질문」을 자주 헷갈릴 때.
+  - 출처: 사용자 결정(12/22 「공통적으로 사용할 수 있도록 해줘」)
 
 <!-- en -->
 - If two panes are on and the user opens a reference, a statement or a concept note while they write a note, the app shows it in the side pane.
@@ -75,6 +83,10 @@ code:
 - The app saves the records of a project PDF in `workbench/comments/<target>.md`. Click the page number on a card to go to that place in the PDF.
 - An agent conversation knows the screen that the user sees. When the user sends a message, the app also sends the screen name, the project, and the note or file. If the screen did not change, the conversation does not read that line. If the user uses more than one device, the app sends the screen of the device that sent the last message.
 - The user attaches the current screen and the text that they last selected to the conversation input as chips.
+- The pill bar in the middle of the PDF row holds "Ask", zoom, "Highlight" and "Comment" (12/22). Turn on "Ask", then select text or drag over an empty spot, and an input opens beside it.
+  - "Send" sends the page number and the picked place to the conversation that is open in the right sidebar. If none is open, the app starts a new one. What "Collect" keeps goes together with the next "Send".
+  - What the user asks this way goes only to the conversation and is not kept as a record. Use "Comment" for words to keep, and "Question" for a question whose answer stays with the paper.
+  - A paper that is not in the library yet has no "Ask".
 ### Purpose
 - When the user copies a question from reading to another place, they lose which text it is about, and the answer does not come back to that place.
 ### Intent
@@ -104,3 +116,7 @@ code:
   - Source: #469
 - **A memo that calls an agent with `@` becomes a question.** (2026-11-21)
   - Source: #629
+- **PDFs use the same bar as the other viewers to ask the agent. What is asked goes only to the conversation and is not kept as a record (approved by the user, spec 122).** (2026-12-22)
+  - Why: if every passing question became a record, the records of a paper would get cluttered. Rejected: merging "Question" into it (the answer would not stay with the paper).
+  - Revisit when: the user often mixes up "Ask" and "Question".
+  - Source: the user's decision (12/22)

@@ -23,6 +23,8 @@ const BASE_CHECKS = {
   'attempt-skipped': 'warning',
   'nonstandard-new-file': 'warning',
   'confirmed-edit': 'warning',
+  // 형식 2 작업의 사용자 구역: 사용자가 앱에서 한 판정도 같은 꼴로 걸리므로 경고다 (12/21 사용자 결정)
+  'user-zone': 'warning',
   'outside-workbench': 'warning',
   'move-delete': 'warning',
 } as const satisfies Record<string, CheckLevel>
@@ -173,8 +175,8 @@ export function checkChanges(wb: Workbench, opts: { base?: string; levels?: Chec
       const a = headOf(after); const b = headOf(before)
       // 형식 2 (명세 106): 사용자 구역은 사용자만 앱에서 고친다
       const zones = userZoneChanges(before, after)
-      if (zones.length) add('approval', c.file, `형식 2 작업의 사용자 구역이 MCP 도구 밖에서 바뀌었습니다: ${zones.join(' · ')}. 1절 · 5절 · 판정 · 닫음은 사용자만 앱에서 고칩니다. 사용자가 앱에서 한 것이면 그대로 두고, 파일을 직접 고친 것이면 되돌리세요.`,
-        `The user zone of a format 2 task changed outside the MCP tools: ${zones.join(' · ')}. Only the user changes section 1, section 5, verdicts and closing, in the app. Leave it if the user did it in the app; revert it if the file was edited directly.`)
+      if (zones.length) add('user-zone', c.file, `사용자 확인 필요: 형식 2 작업의 사용자 구역이 MCP 도구 밖에서 바뀌었습니다: ${zones.join(' · ')}. 1절 · 5절 · 판정 · 닫음은 사용자만 앱에서 고칩니다. 사용자가 앱에서 한 것이면 그대로 두고, 파일을 직접 고친 것이면 되돌리세요.`,
+        `Needs the user's check: the user zone of a format 2 task changed outside the MCP tools: ${zones.join(' · ')}. Only the user changes section 1, section 5, verdicts and closing, in the app. Leave it if the user did it in the app; revert it if the file was edited directly.`)
       if (a?.state === 'done' && b?.state !== 'done') add('approval', c.file, '맡긴 일을 done으로 바꿨습니다. 승인은 사용자가 앱에서 합니다. 결과를 냈으면 state: result로 둡니다.', 'The task was set to done. The user approves in the app; leave a finished result as state: result.')
       if (list(a?.judged).length > list(b?.judged).length || list(a?.answers).length > list(b?.answers).length) add('approval', c.file, '판단·답 기록(judged · answers)을 썼습니다. 이 칸은 앱이 사용자의 선택으로만 씁니다.', 'Judgement or answer records (judged · answers) were written. Only the app writes them from the user\'s choices.')
     }

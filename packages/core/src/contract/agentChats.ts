@@ -7,15 +7,19 @@ import { z } from 'zod'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
 export * from './agentChatsItems.js'
-import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
+import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, AgentId, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
 
 /** 붙여 넣은 그림 (base64, 한 장 5MB까지). name은 파일 이름으로 보낸 지시의 칩에 보인다 */
 export const ImageIn = z.object({ type: z.enum(IMAGE_TYPES), data: z.string().max(7_000_000), name: z.string().max(200).optional() }).strict()
+/** 한 번에 보내는 글의 길이 한도. 입력란이 보내기 전에 같은 값으로 알린다 */
+export const CHAT_TEXT_MAX = 20000
+/** 한 번에 붙이는 그림 수 */
+export const CHAT_IMAGES_MAX = 4
 const message = {
-  text: z.string().trim().min(1).max(20000),
+  text: z.string().trim().min(1).max(CHAT_TEXT_MAX),
   attach: z.array(Attach).max(20).optional(),
-  images: z.array(ImageIn).max(4).optional(),
+  images: z.array(ImageIn).max(CHAT_IMAGES_MAX).optional(),
   /** 보낸 기기의 지금 화면 한 줄 (앱 화면 · 프로젝트 · 노트나 파일 · 주소). 서버는 대화마다 마지막 것과 다를 때만 지시에 붙인다 */
   view: z.string().trim().max(400).optional(),
 }
@@ -23,7 +27,7 @@ const message = {
 export const ChatSettings = z.object({ write: z.enum(CHAT_WRITE).optional(), mode: z.enum(CHAT_MODES).optional(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional(), auto: ChatAuto.optional(), account: z.string().min(1).max(40).optional() }).strict()
 export const NewChatBody = z.object({
   rid: z.string().min(1),
-  agent: z.enum(AGENT_KINDS).optional(),
+  agent: AgentId.optional(),
   ...message,
   title: z.string().trim().max(120).optional(),
   scope: ChatScope.optional(),
@@ -100,6 +104,8 @@ export const Unqueued = z.object({ chat: Chat, images: z.array(ImageIn).optional
 export const ArchiveBody = z.object({ archived: z.boolean() }).strict()
 /** POST /agent-chats/:id/main: 프로젝트의 주 대화로 정하거나 푼다 */
 export const MainBody = z.object({ main: z.boolean() }).strict()
+/** POST /agent-chats/:id/note-tools: 「노트 쓰기 허용」을 켜고 끈다 (사용자만, 다음 차례부터, 명세 112) */
+export const NoteToolsBody = z.object({ on: z.boolean() }).strict()
 /** POST /agent-chats/main: 프로젝트를 처음 열 때 주 대화가 없으면 만든다. 만들었으면 chat */
 export const MainEnsureBody = z.object({ rid: z.string().min(1) }).strict()
 export const MainEnsured = z.object({ chat: Chat.optional() }).strict()
@@ -120,6 +126,8 @@ export const Rewound = z.object({ chat: Chat, text: z.string(), attach: z.array(
 export const AppSubmitBody = z.object({ title: z.string().trim().min(1).max(120), body: z.string().max(20000) }).strict()
 /** notes = 올리기 전 검사가 막지 않고 알린 것 (예: 소개 검사가 짚은 소개 절, 11/27) */
 export const AppSubmitted = z.object({ number: z.number(), url: z.string(), created: z.boolean(), notes: z.array(z.string()).optional() }).strict()
+/** app_sync: 브랜치가 갈라져 나온 main의 커밋, 꾸러미를 새로 깔았는지, 꾸러미 목록이 main과 다른 파일 */
+export const AppSynced = z.object({ base: z.string(), installed: z.boolean(), changed: z.array(z.string()) }).strict()
 /** 그 PR의 CI: done = 모두 끝남, ok = 모두 통과, log = 실패한 기록 끝부분 */
 export const AppChecks = z.object({
   pr: z.number().optional(),
@@ -228,7 +236,8 @@ export type ChatMessageBody = z.input<typeof ChatMessageBody>
 export type SideBody = z.infer<typeof SideBody>
 export type ReviewBody = z.infer<typeof ReviewBody>
 export type ChatMode = (typeof CHAT_MODES)[number]
-export type AgentKind = (typeof AGENT_KINDS)[number]
+export type AgentKind = z.infer<typeof AgentId>
+export type BuiltinAgent = (typeof AGENT_KINDS)[number]
 export type Unqueued = z.infer<typeof Unqueued>
 export type Rewound = z.infer<typeof Rewound>
 export type ChatEffort = (typeof CHAT_EFFORTS)[number]
@@ -243,6 +252,7 @@ export type MockupState = z.infer<typeof MockupState>
 export type NewChatBody = z.input<typeof NewChatBody>
 export type AppSubmitBody = z.infer<typeof AppSubmitBody>
 export type AppSubmitted = z.infer<typeof AppSubmitted>
+export type AppSynced = z.infer<typeof AppSynced>
 export type AppChecks = z.infer<typeof AppChecks>
 export type AppMerged = z.infer<typeof AppMerged>
 export type HandOffBody = z.infer<typeof HandOffBody>
@@ -276,7 +286,7 @@ export const CentralKid = z.object({
 
 /** 방의 권한: read 읽기만(부르면 접힌 요약) · talk 발언(부르면 답함) · edit 수정(하위 대화 · 파일 · PR, 한 명 = 방장) */
 export const ROOM_PERMS = ['read', 'talk', 'edit'] as const
-export const RoomMember = z.object({ agent: z.enum(AGENT_KINDS), perm: z.enum(ROOM_PERMS), by: z.enum(['user', 'host']), reason: z.string().optional(), at: z.string() }).strict()
+export const RoomMember = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS), by: z.enum(['user', 'host']), reason: z.string().optional(), at: z.string() }).strict()
 /** 방 규칙: hostInvite = 방장이 초대해도 됨(읽기만 · 발언까지), defaultPerm = 새로 들어올 때 권한, callMax = 방장이 한 번에 부르는 수.
  *  @모두는 늘 서로의 답을 가린 채 동시에 답한다(독립). 서로 비판하는 일은 토론 대화가 맡는다 (11/20 「토론 + 정해진 4단계」가 「독립 | 토론」 고르기를 바꿈) */
 export const RoomRules = z.object({ hostInvite: z.boolean(), defaultPerm: z.enum(['read', 'talk']), callMax: z.number().int().min(1).max(3) }).strict()
@@ -286,28 +296,28 @@ export const ROOM_MODES = ['independent', 'debate'] as const
  * 토론 기록 한 줄 (11/20): @모두 · 여럿을 부른 차례와 끝낸 토론마다. flipped = 나중에 틀린 것으로 드러남 (사용자가 표시).
  * 토론이면 chat = 토론 대화 id, rounds = 비판 차례 수(건너뛰었으면 0), changed = 입장을 바꾼 수, line = 정리의 고른 안
  */
-export const VerdictEntry = z.object({ at: z.string(), q: z.string(), mode: z.enum(ROOM_MODES), votes: z.array(z.object({ agent: z.enum(AGENT_KINDS), v: z.enum(ROOM_VERDICTS) }).strict()), flipped: z.boolean(),
+export const VerdictEntry = z.object({ at: z.string(), q: z.string(), mode: z.enum(ROOM_MODES), votes: z.array(z.object({ agent: AgentId, v: z.enum(ROOM_VERDICTS) }).strict()), flipped: z.boolean(),
   chat: z.string().optional(), rounds: z.number().int().optional(), changed: z.number().int().optional(), line: z.string().optional() }).strict()
 /** 토론을 열 때의 기본값: 에이전트마다 마지막에 고른 모델 · 생각, 정리 모델, 비판 차례, 건너뛰기 (토론에서 바꾸면 여기도 바뀐다) */
 export const DebateDefaults = z.object({ seats: z.array(DebateSeat), judge: DebateSeat, rounds: z.number().int().min(0).max(2), skip: z.boolean() }).strict()
 export const DEBATE_DEFAULT: DebateDefaults = { seats: [], judge: { agent: 'claude-code', model: 'opus', effort: 'medium' }, rounds: 1, skip: true }
 /** 방: host = 방장(수정을 가진 사람), members = 방장 포함 (사용자 말고 4명까지), asking = 지금 답하는 사람, log = 토론 기록(최근 것부터, total · flipped는 전체 수), debate = 토론 기본값 */
-export const RoomState = z.object({ host: z.enum(AGENT_KINDS), members: z.array(RoomMember), rules: RoomRules, asking: z.array(z.enum(AGENT_KINDS)),
+export const RoomState = z.object({ host: AgentId, members: z.array(RoomMember), rules: RoomRules, asking: z.array(AgentId),
   log: z.object({ total: z.number(), flipped: z.number(), recent: z.array(VerdictEntry) }).strict(), debate: DebateDefaults.default(DEBATE_DEFAULT) }).strict()
 export const VerdictFlipBody = z.object({ at: z.string(), flipped: z.boolean() }).strict()
 /** 토론 대화의 rid (중앙 대화와 따로, 11/20 「중앙에 붙이지 않고 따로 연다」) */
 export const DEBATE_RID = '_debate'
 /** POST /agent-debate (사용자) · /agent-debate/host (방장 debate_open): 토론 열기. agents가 없으면 방장 말고 방 사람 모두 */
-export const DebateOpenBody = z.object({ q: z.string().trim().min(1).max(8000), agents: z.array(z.enum(AGENT_KINDS)).max(4).optional() }).strict()
+export const DebateOpenBody = z.object({ q: z.string().trim().min(1).max(8000), agents: z.array(AgentId).max(4).optional() }).strict()
 export const DebateOpened = z.object({ id: z.string() }).strict()
 /** POST /agent-debate/:id/settings: 비판 차례 · 건너뛰기 · 참가자(모델 · 생각) · 정리 모델. 고른 값은 다음 토론의 기본이 된다 */
 export const DebateSettingsBody = z.object({ rounds: z.number().int().min(0).max(2).optional(), skip: z.boolean().optional(), seats: z.array(DebateSeat).min(2).max(4).optional(), judge: DebateSeat.optional() }).strict()
-export const RoomInviteBody = z.object({ agent: z.enum(AGENT_KINDS), perm: z.enum(ROOM_PERMS).optional(), reason: z.string().trim().max(200).optional() }).strict()
-export const RoomPermBody = z.object({ agent: z.enum(AGENT_KINDS), perm: z.enum(ROOM_PERMS) }).strict()
-export const RoomAgentBody = z.object({ agent: z.enum(AGENT_KINDS) }).strict()
+export const RoomInviteBody = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS).optional(), reason: z.string().trim().max(200).optional() }).strict()
+export const RoomPermBody = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS) }).strict()
+export const RoomAgentBody = z.object({ agent: AgentId }).strict()
 export const RoomRulesBody = RoomRules.partial().strict()
 /** POST /agent-room/host/ask: 방장이 방 사람 하나에게 묻는다 (room_ask) */
-export const RoomAskBody = z.object({ agent: z.enum(AGENT_KINDS), question: z.string().trim().min(1).max(8000) }).strict()
+export const RoomAskBody = z.object({ agent: AgentId, question: z.string().trim().min(1).max(8000) }).strict()
 export const RoomAnswer = z.object({ answer: z.string() }).strict()
 export type RoomPerm = (typeof ROOM_PERMS)[number]
 export type RoomMember = z.infer<typeof RoomMember>

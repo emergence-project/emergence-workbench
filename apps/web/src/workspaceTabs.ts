@@ -1,10 +1,10 @@
-import type { Route } from './router'
+import { go, href, type Route } from './router'
 import type { AutosaveGroup } from './autosave'
 
 export type Tab =
-  | { k: 'overview' } | { k: 'log' } | { k: 'map' } | { k: 'todo' } | { k: 'records' } | { k: 'info' } | { k: 'agents' } | { k: 'status' } | { k: 'changes' } | { k: 'repo' } | { k: 'files' } | { k: 'notes' } | { k: 'concepts' } | { k: 'papers' } | { k: 'edits' } | { k: 'problems' } | { k: 'outputs' }
+  | { k: 'overview' } | { k: 'log' } | { k: 'map' } | { k: 'todo' } | { k: 'records' } | { k: 'tasks' } | { k: 'info' } | { k: 'agents' } | { k: 'status' } | { k: 'changes' } | { k: 'repo' } | { k: 'files' } | { k: 'notes' } | { k: 'concepts' } | { k: 'papers' } | { k: 'edits' } | { k: 'problems' } | { k: 'outputs' } | { k: 'verification' }
   | { k: 'doc'; name: string } | { k: 'file'; path: string } | { k: 'statement'; sid: string }
-  | { k: 'part'; file: string } | { k: 'mspdf'; ms?: string } | { k: 'concept'; id: string } | { k: 'paper'; id: string } | { k: 'topic'; tid: string } | { k: 'task'; task: string }
+  | { k: 'part'; file: string } | { k: 'mspdf'; ms?: string } | { k: 'concept'; id: string } | { k: 'paper'; id: string } | { k: 'topic'; tid: string } | { k: 'task'; task: string } | { k: 'output'; id: string }
   /** 에이전트 대화를 노트 옆 칸에 (10/21 "창 분할로 나란히"): 주소는 없고 탭으로만 */
   | { k: 'chat'; chat: string }
 
@@ -14,8 +14,8 @@ export const tabKey = (t: Tab) => ('path' in t ? `file:${t.path}` : 'chat' in t 
  * 갈래 화면(첫 화면 · 프로젝트 정보 · 할 일 · 지도 · 기록)은 탭이 아니다: 사이드바에서 고르면 칸에 고른 탭이 없을 때처럼
  * 그 칸에 보이고, 탭 줄에는 열어 둔 문서(장, 보조 노트, PDF …)만 남는다 (2026-10-03 피드백)
  */
-export type SectionPage = 'overview' | 'info' | 'agents' | 'status' | 'changes' | 'repo' | 'files' | 'todo' | 'records' | 'log' | 'map' | 'notes' | 'concepts' | 'papers' | 'edits' | 'problems' | 'outputs'
-const SECTIONS: readonly string[] = ['overview', 'info', 'agents', 'status', 'changes', 'repo', 'files', 'todo', 'records', 'log', 'map', 'notes', 'concepts', 'papers', 'edits', 'problems', 'outputs'] satisfies SectionPage[]
+export type SectionPage = 'overview' | 'info' | 'agents' | 'status' | 'changes' | 'repo' | 'files' | 'todo' | 'records' | 'tasks' | 'log' | 'map' | 'notes' | 'concepts' | 'papers' | 'edits' | 'problems' | 'outputs' | 'verification'
+const SECTIONS: readonly string[] = ['overview', 'info', 'agents', 'status', 'changes', 'repo', 'files', 'todo', 'records', 'tasks', 'log', 'map', 'notes', 'concepts', 'papers', 'edits', 'problems', 'outputs', 'verification'] satisfies SectionPage[]
 export const isSection = (page: string): page is SectionPage => SECTIONS.includes(page)
 
 export function tabOfRoute(r: Route): Tab | null {
@@ -29,6 +29,7 @@ export function tabOfRoute(r: Route): Tab | null {
     case 'concept': return { k: 'concept', id: r.id }
     case 'paper': return { k: 'paper', id: r.id }
     case 'task': return { k: 'task', task: r.task }
+    case 'output': return { k: 'output', id: r.id }
     default: return null
   }
 }
@@ -41,6 +42,7 @@ export function routeOfTab(rid: string, t: Tab): Route | null {
     case 'map': return { page: 'map', rid }
     case 'todo': return { page: 'todo', rid }
     case 'records': return { page: 'records', rid }
+    case 'tasks': return { page: 'tasks', rid }
     case 'info': return { page: 'info', rid }
     case 'agents': return { page: 'agents', rid }
     case 'status': return { page: 'status', rid }
@@ -53,6 +55,7 @@ export function routeOfTab(rid: string, t: Tab): Route | null {
     case 'edits': return { page: 'edits', rid }
     case 'problems': return { page: 'problems', rid }
     case 'outputs': return { page: 'outputs', rid }
+    case 'verification': return { page: 'verification', rid }
     case 'statement': return { page: 'statement', rid, sid: t.sid }
     case 'doc': return { page: 'doc', rid, name: t.name }
     case 'file': return { page: 'file', rid, path: t.path }
@@ -62,6 +65,7 @@ export function routeOfTab(rid: string, t: Tab): Route | null {
     case 'concept': return { page: 'concept', rid, id: t.id }
     case 'paper': return { page: 'paper', rid, id: t.id }
     case 'task': return { page: 'task', rid, task: t.task }
+    case 'output': return { page: 'output', rid, id: t.id }
     case 'chat': return null
   }
 }
@@ -161,3 +165,37 @@ export const addTab = (p: PaneState, t: Tab): PaneState =>
   p.tabs.some((x) => tabKey(x) === tabKey(t)) ? { ...p, active: tabKey(t) } : { tabs: [...p.tabs, t], active: tabKey(t) }
 export const removeTab = (p: PaneState, key: string): PaneState =>
   ({ tabs: p.tabs.filter((x) => tabKey(x) !== key), active: p.active === key ? null : p.active })
+
+/**
+ * 이름이 같은 파일 탭에 붙일 폴더 이름 (12/23): 경로 → 구별되는 가장 짧은 끝 폴더. 이름이 하나뿐인 탭은 없다.
+ * 끝 폴더도 같으면 갈릴 때까지 위 폴더를 더한다 (VS Code의 탭 이름처럼). 저장소 맨 위의 파일은 "/"
+ */
+export function fileTabDirs(tabs: Tab[]): Map<string, string> {
+  const byName = new Map<string, string[][]>()
+  for (const path of new Set(tabs.flatMap((t) => (t.k === 'file' ? [t.path] : [])))) {
+    const parts = path.split('/')
+    const name = parts[parts.length - 1]!
+    byName.set(name, [...(byName.get(name) ?? []), parts])
+  }
+  const dirs = new Map<string, string>()
+  for (const group of byName.values()) {
+    if (group.length < 2) continue
+    const at = (depth: number) => group.map((parts) => parts.slice(0, -1).slice(-depth).join('/') || '/')
+    let depth = 1
+    // 경로가 서로 달라 가장 깊은 폴더까지 가면 반드시 갈린다
+    while (new Set(at(depth)).size < group.length) depth++
+    at(depth).forEach((dir, i) => dirs.set(group[i]!.join('/'), dir))
+  }
+  return dirs
+}
+
+/** 마지막 클릭이 ⌘/Ctrl+클릭이었는지. 주소 열기가 한 번 읽고 지운다 (뒤로 가기 등은 같은 탭에서) */
+let newTabIntent = false
+export const setNewTabIntent = (v: boolean) => { newTabIntent = v }
+export const takeNewTabIntent = () => { const v = newTabIntent; newTabIntent = false; return v }
+/** 지금 탭을 바꾸지 않고 새 탭으로 연다 (노트 속 작업물 칩). 이미 그 주소면 할 일이 없다 */
+export function goNewTab(r: Route): void {
+  if (href(r) === location.hash) return
+  setNewTabIntent(true)
+  go(r)
+}
