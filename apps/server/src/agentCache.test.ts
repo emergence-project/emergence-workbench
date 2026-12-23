@@ -66,10 +66,10 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
   })
 
   const leanOf = (cwd: string) => leanDirFor(leanRepoOf(cwd), cfg, root, cwd)
+  const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { cwd, stdio: 'pipe' })
 
   it('본 폴더와 worktree(git이 만든 것)는 같은 Lean 폴더, 다른 저장소는 다른 폴더', () => {
     const main = mk('m', 'main'), other = mk('m', 'other'), wt = path.join(tmp, 'm', 'wt')
-    const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { cwd, stdio: 'pipe' })
     for (const d of [main, other]) { git(d, 'init', '-q'); git(d, 'commit', '-q', '--allow-empty', '-m', 'x') }
     git(main, 'worktree', 'add', '-q', '--detach', wt)
     expect(leanOf(main)).toBeDefined()
@@ -118,6 +118,38 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
     expect(forge(inner, mk('n', 'outer', 'worktrees', 'fake'))).toBe(inner)
     const cwd = mk('n', 'cwd')
     expect(forge(cwd, mk('n', 'outer', 'sub', 'fake'))).toBe(cwd)
+  })
+
+  it('폴더만 지운 worktree 의 기록이 남아 있어도, 그 자리나 그 위에 둔 링크로는 열지 못한다', () => {
+    const main = mk('l', 'main')
+    git(main, 'init', '-q'); git(main, 'commit', '-q', '--allow-empty', '-m', 'x')
+    for (const [name, at] of [['gone', 'gone'], ['w', 'up/w']] as const) {
+      const old = path.join(tmp, 'l', at)
+      git(main, 'worktree', 'add', '-q', '--detach', old)
+      fs.rmSync(path.join(tmp, 'l', at.split('/')[0]!), { recursive: true })
+      // 작업 폴더 이름을 같게 해, 위 폴더를 링크로 바꾼 꼴도 이 작업 폴더로 이어지게 한다
+      const mine = mk('l', `mine-${name}`, 'w')
+      fs.writeFileSync(path.join(mine, '.git'), `gitdir: ${path.join(main, '.git', 'worktrees', name)}\n`)
+      fs.symlinkSync(at.includes('/') ? path.dirname(mine) : mine, path.join(tmp, 'l', at.split('/')[0]!))
+      expect(fs.realpathSync(old)).toBe(mine)
+      expect(leanRepoOf(mine)).toBe(mine)
+      expect(leanOf(mine)).not.toBe(leanOf(main))
+    }
+  })
+
+  it('링크를 거친 경로(맥의 /tmp · /var)로 만들거나 옮긴 진짜 worktree 는 알아본다', () => {
+    const main = mk('t', 'main'), alias = path.join(tmp, 't', 'alias')
+    fs.symlinkSync(mk('t', 'deep'), alias)
+    git(main, 'init', '-q'); git(main, 'commit', '-q', '--allow-empty', '-m', 'x')
+    git(main, 'worktree', 'add', '-q', '--detach', path.join(alias, 'w1'))
+    git(main, 'worktree', 'add', '-q', '--detach', path.join(tmp, 't', 'w2'))
+    git(main, 'worktree', 'move', path.join(tmp, 't', 'w2'), path.join(alias, 'moved'))
+    // os.tmpdir() 는 맥에서 /var/… (→ /private/var/…)다
+    const sys = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-lean-sys-'))
+    try {
+      git(main, 'worktree', 'add', '-q', '--detach', path.join(sys, 'w3'))
+      for (const wt of [path.join(alias, 'w1'), path.join(alias, 'moved'), path.join(sys, 'w3')]) expect([wt, leanRepoOf(wt)]).toEqual([wt, main])
+    } finally { fs.rmSync(sys, { recursive: true, force: true }) }
   })
 
   it('상대 경로로 이은 worktree 도 알아보고, 한 폴더에 있는 bare 저장소 둘은 섞지 않는다', () => {

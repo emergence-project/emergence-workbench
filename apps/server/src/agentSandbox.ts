@@ -148,7 +148,7 @@ const ls = (d: string) => { try { return fs.readdirSync(d) } catch { return [] }
 /**
  * Lean 꾸러미 폴더의 열쇠가 되는 저장소의 자리 (12/23 명세 125). worktree 면 본 폴더(bare 저장소면 그 git 폴더), 그 밖에는 모두 작업 폴더 자체다.
  * 작업 폴더의 .git 은 에이전트가 바꿀 수 있다. 그래서 다른 자리를 답하는 길은 하나뿐이다: .git 이 진짜 파일이고, 가리키는 곳이 작업 폴더 밖의 <공통 git 폴더>/worktrees/<이름> 이고,
- * 그 안의 gitdir 가 이 작업 폴더를 되가리킬 때. .git 이 링크이거나 다른 저장소의 .git 을 바로 가리키면 믿지 않는다.
+ * 그 안의 gitdir 에 이 작업 폴더의 실제 경로가 그대로 적혀 있을 때. .git 이 링크이거나 다른 저장소의 .git 을 바로 가리키면 믿지 않는다.
  * 파일만 읽고 git 을 돌리지 않는다: 에이전트가 고친 git 설정의 명령이 격리 밖에서 돌지 않는다
  */
 export function leanRepoOf(cwd: string): string {
@@ -161,7 +161,8 @@ export function leanRepoOf(cwd: string): string {
     const gitDir = fs.realpathSync.native(path.resolve(root, m[1]!.trim()))
     if (isInside(root, gitDir) || path.basename(path.dirname(gitDir)) !== 'worktrees') return root
     const back = path.resolve(gitDir, fs.readFileSync(path.join(gitDir, 'gitdir'), 'utf8').trim())
-    if (real(path.dirname(back)) !== root) return root
+    // 적힌 경로의 링크를 풀지 않는다: 지운 worktree 의 자리에 에이전트가 이 작업 폴더로 가는 링크를 둘 수 있다. git 은 실제 경로를 적으므로 진짜 worktree 는 그대로 맞는다
+    if (back !== path.join(root, '.git')) return root
     const common = path.dirname(path.dirname(gitDir))
     return path.basename(common) === '.git' ? path.dirname(common) : common
   } catch { return root }
