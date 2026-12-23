@@ -14,6 +14,7 @@ export function resultText(s: CheckStatus, blocks: VerificationList['blocks']): 
     s.config === 'broken' ? `workbench/verification.yaml could not be used: ${s.error}` : '',
     s.command ? `Command: ${s.command.join(' ')} · Lean code: ${s.lean}` : '',
     s.config === 'ready' && s.approval !== 'ok' ? `Not approved${s.changed?.length ? ` (changed since: ${s.changed.join(', ')})` : ''}. Ask the user to approve it in the app: Machine verification > Check settings.` : '',
+    s.library && s.library.state !== 'ready' ? `Lean library ${s.library.state === 'getting' ? 'is being downloaded' : 'not downloaded'}: ${s.library.packages.join(', ')}.${s.library.state === 'missing' ? ' Ask the user to download it in the app: Machine verification > Check settings.' : ''}` : '',
     s.blocked ? `Cannot run here: ${s.blocked}` : '',
     s.running ? `Running since ${s.running.at}.` : '',
     s.last?.error ? `The last run (${s.last.at}) failed, so the results below are from before it:\n${s.last.error}` : '',

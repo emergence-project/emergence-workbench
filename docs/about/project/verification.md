@@ -42,7 +42,8 @@ code:
 - **검사 설정:** 표 머리줄의 「검사 설정」에서 검증 코드 폴더를 만들고, 검사 명령을 허락하고, 검사를 시작하고 멈춥니다. 허락은 사용자만 하고, 프로젝트와 컴퓨터마다 한 번입니다.
   - 명령이나 그 도구 파일이 바뀌면 무엇이 바뀌었는지 보이고 다시 묻습니다. 그때까지 돌지 않습니다.
   - 검사는 한 번에 하나만 돕니다. 저장소가 아니라 앱 설정 폴더의 사본에서 돌아, 도는 동안 저장소를 고쳐도 섞이지 않습니다. 인터넷이 없고, 빌드 결과와 임시 파일만 쓸 수 있습니다. 확장을 끄면 돌던 검사도 멈춥니다. 지금은 맥에서만 돕니다.
-  - Lean을 내려받지는 않습니다. 컴퓨터에 깔린 Lean을 씁니다.
+  - Lean 라이브러리(Mathlib 등)는 「검사 설정」에서 크기를 보고 「받기」를 누를 때만 받습니다. 받기 전에는 검사하지 않습니다. 받는 프로그램은 인터넷을 쓰지만 사용자의 파일과 앱 설정은 읽지 못하고, 이 컴퓨터의 다른 프로그램에 붙지 못합니다. 받을 때 프로젝트의 파일은 쓰지 않습니다. 그 판의 Lean이 없으면 함께 받습니다. elan은 미리 깔려 있어야 합니다.
+  - Lean과 라이브러리의 판이 모두 같은 프로젝트는 한 벌을 함께 씁니다. 검사에는 그 복제본을 주어, 한 프로젝트의 검사가 다른 프로젝트의 라이브러리를 바꾸지 못합니다. 복제본은 디스크를 거의 더 쓰지 않지만, 처음 만들 때 1분쯤 걸립니다. 「삭제」는 함께 쓰는 한 벌을 지우고, 다시 받을 수 있습니다.
 - **판정:** 세부정보의 주장 카드에서 승인하거나 의견을 보냅니다. 멈춤과 폐기는 카드의 ⋯에 있습니다. 카드는 작업 문서의 것과 같아서, 어느 쪽에서 판정해도 두 곳에 같이 보입니다. 닫은 작업과 작업 형식 2를 켜지 않은 프로젝트에서는 읽기만 합니다.
 - **견주어 보기:** 「다시 확인」인 블록을 열면 승인한 때의 글과 지금 글을 겹쳐 보입니다. 지운 말에는 줄을 긋고 더한 말에는 밑줄을 칩니다. 「변경사항」 대신 「지금 글」이나 「승인한 글」만 볼 수도 있습니다. 참조한 블록이 바뀌었으면 「참조」의 그 카드 아래에 같은 꼴로 보입니다. 승인한 글은 그 노트의 git 이력에서 찾으므로, 커밋한 적이 없는 글이면 찾지 못했다고 알립니다.
 - **노트의 블록 띠:** 제목 띠의 ⋯ 앞에 상태가 보이고, 누르면 세부정보가 열립니다. 끼워 넣은 블록에는 원래 블록의 상태가 보입니다. 「검증 전」인 블록에는 두지 않습니다.
@@ -51,7 +52,7 @@ code:
   - 판정한 뒤에는 「승인」 · 「고칠 것」 · 「멈춤」이고, 부정 결과를 승인하면 「성립하지 않음」입니다. 승인한 뒤 주장이나 근거가 바뀌면 「다시 확인」입니다.
   - 블록의 글이 바뀌거나, 참조한 블록과 거기서 정의로 이어지는 블록의 글이 바뀌어도 「다시 확인」입니다. 무엇이 바뀌었는지는 주장 카드가 알립니다. 제목 · 태그 · 색 · 빈칸만 바꾸거나 참조 줄만 고친 것은 세지 않고, 글을 되돌리면 승인으로 돌아옵니다.
 - **바뀐 날**은 그 블록의 줄을 마지막으로 고친 커밋과 주장의 판정 · 보고 가운데 나중 날입니다. 커밋하지 않은 줄은 파일을 고친 때입니다.
-- **아직 없는 것:** Lean 문장을 수식으로 옮긴 「검증한 식」, 뜻 점검, Lean 라이브러리 내려받기입니다.
+- **아직 없는 것:** Lean 문장을 수식으로 옮긴 「검증한 식」과 뜻 점검입니다.
 ### 목적
 - 정리와 정의는 여러 노트에 흩어져 있어, 무엇을 확인했고 무엇이 남았는지 한눈에 보기 어렵습니다.
 ### 의도
@@ -131,7 +132,8 @@ code:
 - **Check settings:** "Check settings" in the table's header makes the verification folder, approves the check command, and starts and stops a check. Only the user approves, once per project and computer.
   - When the command or one of its tool files changes, the app shows what changed and asks again. It does not run until then.
   - One check runs at a time. It runs on a copy in the app's settings folder, not in the repository, so edits made meanwhile do not mix in. It runs without internet access, writing only build output and temporary files. Turning the extension off stops a running check. For now it runs on macOS only.
-  - It does not download Lean. It uses the Lean installed on the computer.
+  - A Lean library (such as Mathlib) is downloaded only when you press "Download" in Check settings after seeing its size. No check runs before that. The downloader uses the internet but cannot read your files or the app's settings. If that version of Lean is missing, it is downloaded too. elan must already be installed.
+  - Projects whose Lean and library versions all match share one copy. Each check gets a clone of it, so one project's check cannot change another project's library. A clone takes almost no extra disk, but making it the first time takes about a minute. "Delete" removes the shared copy, which can be downloaded again.
 - **Verdict:** approve or send a comment on the claim card in the details. Pause and drop are in the card's ⋯. It is the same card as in the task document, so a verdict given in either place shows in both. Closed tasks, and projects that have not turned on task format 2, are read-only.
 - **Compare:** opening a "Check again" block lays the approved text over the current one, with removed words struck through and added words underlined. "Now" and "Approved" show one text alone. When a referenced block changed, the same view appears under its card in "References". The approved text comes from the note's git history, so text that was never committed is reported as not found.
 - **The block's bar in a note** shows the status before the ⋯, and clicking it opens the details. An embedded block shows the status of the original. A "Not checked" block shows nothing.
@@ -140,7 +142,7 @@ code:
   - After a verdict it is "Approved", "Needs changes" or "Paused", and an approved negative result is "Does not hold". When the claim or its evidence changes after approval, it is "Check again".
   - It is also "Check again" when the text of the block changes, or the text of a block it references or of a definition reached from there. The claim card says what changed. Changing only the title, tags, color, spacing or the reference line does not count, and restoring the text brings back "Approved".
 - **Changed** is the later of the last commit that touched the block's lines and the claim's verdict or report. For lines not committed yet, it is when the file was edited.
-- **Not there yet:** the checked statement (the Lean sentence turned into math), the meaning check, and downloading the Lean library.
+- **Not there yet:** the checked statement (the Lean sentence turned into math) and the meaning check.
 ### Purpose
 - Theorems and definitions are spread over many notes, so it is hard to see what has been checked and what is left.
 ### Intent
