@@ -8,6 +8,8 @@ import { outputsInboxApi, type OutputInbox, type OutputRow } from './api'
 import { InfoOrAgent } from './AgentSide'
 import { OutputCard } from './OutputsPage'
 import { OutputInfo } from './OutputInfo'
+import { OutputGroupHead } from './OutputGroup'
+import { handedBy } from './outputGroups'
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
 import { bytes, openOutputTab, pickOutput, useOutputs, usePickedAny, whenShort } from './outputsView'
 import { store } from './store'
@@ -53,15 +55,12 @@ export type InboxPlace = OutputInbox['places'][number] & { chats: InboxChat[] }
 export function groupInbox(inbox: OutputInbox): InboxPlace[] {
   const byRid = new Map<string, Map<string, InboxChat>>()
   for (const w of inbox.waiting) {
-    const v = w.output.versions.at(-1)
-    const by = v?.by ?? w.output.chat ?? ''
+    const { by, title, chat } = handedBy(w.output)
     let chats = byRid.get(w.rid)
     if (!chats) byRid.set(w.rid, (chats = new Map()))
     let g = chats.get(by)
     if (!g) {
-      // 대화가 건넨 판에만 대화 이름(title)이 적힌다: 그때 by가 대화 id라 「대화 열기」로 간다
-      const title = v?.title ?? (by === 'me' ? t('나', 'Me') : by || t('이름 없는 대화', 'Untitled conversation'))
-      chats.set(by, (g = { key: `${w.rid}/${by}`, by, title, chat: v?.title && by ? by : null, outputs: [] }))
+      chats.set(by, (g = { key: `${w.rid}/${by}`, by, title, chat, outputs: [] }))
     }
     g.outputs.push(w.output)
   }
@@ -113,7 +112,7 @@ export function OutputsInbox({ rightOpen, onSaved }: { rightOpen: boolean; onSav
       </section>
       {rightOpen && <InfoOrAgent ui="작업물 정보 사이드바" onSaved={onSaved}>
         <div className="rs-scroll">{picked ? <OutputInfo key={`${picked.rid}/${picked.id}`} rid={picked.rid} place={titleOf(picked.rid)} />
-          : <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 근거 사용처가 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></EmptyBox>}</div>
+          : <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 사용처가 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></EmptyBox>}</div>
       </InfoOrAgent>}
       {picked && <InboxDialogs rid={picked.rid} />}
     </main>
@@ -153,15 +152,10 @@ function ChatGroup({ rid, place, c, folds, picked, onCheckAll }: { rid: string; 
   const last = c.outputs[0]?.updated
   return (
     <div className="ob-chat" data-ui="작업물 대화 묶음" data-ui-item={c.title}>
-      <div className="ob-chat-head">
-        <button className="outputs-fold-head ob-chat-toggle" aria-expanded={open} onClick={() => folds.toggle(key)}>
-          <span className="tree-chev" aria-hidden><span>›</span></span><span className="ob-chat-name" title={c.title}>{c.title}</span>
-          <span className="c">{t(`${c.outputs.length}개`, `${c.outputs.length}`)}{last && <> · {whenShort(last)}</>}</span>
-        </button>
-        <span className="ob-sp" />
+      <OutputGroupHead open={open} onToggle={() => folds.toggle(key)} title={c.title} note={<>{t(`${c.outputs.length}개`, `${c.outputs.length}`)}{last && <> · {whenShort(last)}</>}</>}>
         {c.chat && <TextButton sm data-ui="작업물 대화 열기" onClick={() => go({ page: 'agent', id: c.chat! })}>{t('대화 열기 ›', 'Open conversation ›')}</TextButton>}
         <Button sm data-ui="작업물 대화 모두 확인함" onClick={onCheckAll}>{t('모두 확인함', 'Mark all checked')}</Button>
-      </div>
+      </OutputGroupHead>
       {open && <>
         <CardGrid min="150px" className="outputs-grid">{shown.map((o) => <InboxCard key={o.id} rid={rid} o={o} place={place} on={picked?.rid === rid && picked.id === o.id} />)}</CardGrid>
         {c.outputs.length > shown.length && <TextButton sm className="ob-more" data-ui="작업물 더 보기" onClick={() => setAll(true)}>{t(`${c.outputs.length - shown.length}개 더 보기`, `Show ${c.outputs.length - shown.length} more`)}</TextButton>}

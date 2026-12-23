@@ -23,6 +23,7 @@ import { ModelPick } from './ModelPick'
 import { agentOf, isClaude } from './agentKind'
 import { draftMap } from './unsent'
 import { imageType, useFileDrop } from './chatDrop'
+import { CaretMenu, menuAt, useCaretMenu, type MenuPick } from './parts/CaretMenu'
 import { PopButton } from './parts/PopButton'
 import { Tag } from './parts/Tag'
 import { IconButton } from './parts/Button'
@@ -104,19 +105,6 @@ export { ChatQuoteMenu } from './ChatQuote'
 // ---------- 노트에서 「에이전트에게」 (고른 글 메뉴) ----------
 
 // ---------- 입력란 ----------
-
-type Menu = { kind: '/' | '@'; start: number; query: string }
-type MenuPick = { key: string; label: string; meta?: string; run(): void }
-
-/** 커서 앞의 / 명령(맨 앞에서만) · @ 붙이기 낱말 */
-export function menuAt(text: string, caret: number): Menu | null {
-  const before = text.slice(0, caret)
-  const m = /(^|\s)([/@])([^\s/@]*)$/.exec(before)
-  if (!m) return null
-  const start = before.length - m[3]!.length - 1
-  if (m[2] === '/' && before.slice(0, start).trim()) return null
-  return { kind: m[2] as '/' | '@', start, query: m[3]! }
-}
 
 const MAX_IMAGE = 5 * 1024 * 1024
 function readImage(f: File): Promise<ImageIn & { name: string }> {
@@ -205,7 +193,6 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const [autoOff, setAutoOff] = useState(false)
   const [fail, setFail] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [hi, setHi] = useState(0)
   const [closed, setClosed] = useState<number | null>(null)
   const [picking, setPicking] = useState(false)
   // 고른 부위와 보낼 곳 메뉴 (11/30 시안 2절 안 A): 첫 줄은 「열린 대화에 붙이기」
@@ -296,7 +283,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (q.length >= 2) for (const f of tree?.files ?? []) if (has(f.path)) out.push({ key: `f:${f.path}`, label: f.path, meta: ATTACH_NAME.file, run: () => addAttach({ kind: 'file', ref: f.path, label: f.path.split('/').pop() ?? f.path }) })
     return out.slice(0, 8)
   })()
-  useEffect(() => setHi(0), [menu?.kind, menu?.query])
+  const caretMenu = useCaretMenu(menu, picks, () => setClosed(menu?.start ?? null))
 
   const addImages = async (files: File[]) => {
     const ok = files.filter((f) => imageType(f))
@@ -332,12 +319,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const sendKey = useCmdEnter(() => void submit())
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) { if (!menu) sendKey.onKeyDown(e); return }
-    if (menu && picks.length) {
-      if (e.key === 'ArrowDown') { e.preventDefault(); setHi((hi + 1) % picks.length); return }
-      if (e.key === 'ArrowUp') { e.preventDefault(); setHi((hi - 1 + picks.length) % picks.length); return }
-      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); picks[hi]?.run(); return }
-    }
-    if (menu && e.key === 'Escape') { e.preventDefault(); setClosed(menu.start); return }
+    if (caretMenu.onKey(e)) return
     // 목록 줄에서 Enter는 다음 항목, Tab · Shift+Tab은 들여쓰기 · 내어쓰기 (목록 줄이 아니면 Shift+Tab은 허락 단계)
     if (onListKey(e, setText, { bullets: true })) { setCaret(e.currentTarget.selectionStart); return }
     if (e.key === 'Tab' && e.shiftKey && !noTrust && !room?.plain) { e.preventDefault(); onSettings({ trust: nextTrust(settings.trust, isClaude(settings.agent)) }); return }
@@ -389,18 +371,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         <textarea ref={box} rows={2} value={text} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus}
           onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setClosed(null) }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={onKey} onCompositionEnd={sendKey.onCompositionEnd} onPaste={onPaste} />
-        {menu && (
-          <div className={`ac-menu${(box.current?.getBoundingClientRect().top ?? 999) < 320 ? ' down' : ''}`} role="listbox" data-ui={menu.kind === '/' ? '명령 메뉴' : '붙이기 메뉴'}>
-            {picks.length
-              ? picks.map((p, i) => (
-                <button key={p.key} role="option" aria-selected={i === hi} className={`ac-menu-item${i === hi ? ' on' : ''}`} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setHi(i)} onClick={() => p.run()}>
-                  <span className={menu.kind === '/' ? 'mono ac-menu-cmd' : 'ac-menu-label'}>{p.label}</span>
-                  {p.meta && <span className="muted ac-menu-meta">{p.meta}</span>}
-                </button>
-              ))
-              : <div className="muted ac-menu-none">{menu.kind === '@' ? (menu.query ? t('맞는 것이 없습니다', 'Nothing matches') : t('노트 · 주제 · 커넥터 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note, topic or connector name (files from two letters)')) : t('맞는 명령이 없습니다', 'No matching command')}</div>}
-          </div>
-        )}
+        {menu && <CaretMenu box={box} picks={picks} hi={caretMenu.hi} setHi={caretMenu.setHi} command={menu.kind === '/'} ui={menu.kind === '/' ? '명령 메뉴' : '붙이기 메뉴'}
+          none={menu.kind === '@' ? (menu.query ? t('맞는 것이 없습니다', 'Nothing matches') : t('노트 · 주제 · 커넥터 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note, topic or connector name (files from two letters)')) : t('맞는 명령이 없습니다', 'No matching command')} />}
       </div>
       {shownFail && <span className="error-text ac-hint">{shownFail}</span>}{room?.hint(text)}
       {picking && <ElementPicker title={t('화면 고르기', 'Pick on screen')} hint={t('화면 한 곳을 누르면 보낼 곳을 고릅니다 · Esc 취소', 'Click a part of the screen, then choose where it goes · Esc to cancel')}

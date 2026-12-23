@@ -3,12 +3,18 @@
 // 정사각 여는 카드의 격자 · 접힌 보관 칸 · 고르기와 삭제 확인 창. 고른 것의 판 · 근거는 오른쪽 정보 칸(OutputInfo.tsx)
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
+import { archiveLock, deleteLock } from '@rw/core'
+import { OutputGroupHead, OutputName } from './OutputGroup'
+import { groupByTask, type OutputGroupRow } from './outputGroups'
+import { StatusDot } from './parts/StatusDot'
+import { useTasks } from './WorkTasks'
 import { Card, CardActions, CardTurn } from './parts/Card'
 import { CardGrid } from './parts/CardGrid'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Icon } from './icons'
 import { plural, t } from './i18n'
 import { go } from './router'
+import { openChatInSidebar } from './agentPanelOpen'
 import { openRight, wantRepoFile } from './noteScreen'
 import { qk } from './queries'
 import { OutputPreview, VersionWho } from './OutputPreview'
@@ -50,12 +56,12 @@ export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, 
       </>}
       top={<>
         {o.state === 'waiting' && <CardTurn tip={t('기다림: 아직 보지 않음', 'Waiting: not looked at yet')} />}
-        <span className="kcard-title" title={o.description ? `${o.name}\n${o.description}` : o.name}>{o.name}</span>
+        <OutputName name={o.name} tip={o.description ? `${o.name}\n${o.description}` : o.name} />
         {!picking && menu && <CardActions onClick={(e) => e.stopPropagation()}><MoreMenu small items={menu} ui="작업물 메뉴" tip={t('보관 · 삭제 · 폴더에서 보기', 'Archive, delete, show in folder')} /></CardActions>}
       </>}
       bottom={<>
         <span title={GROUP_LABEL[o.group]()}>{formatLabel(o)}</span>
-        {place ? <span className="kcard-fill out-place" title={place}>{place}</span> : <span>{bytes(o.size)}</span>}
+        {place ? <span className="kcard-fill out-place" title={place}>{place}</span> : <span className="out-size">{bytes(o.size)}</span>}
         {!place && who && last && <span className="kcard-fill"><VersionWho v={last} compact /></span>}
         <span className="kcard-when">{whenShort(o.updated)}</span>
       </>} />
@@ -82,15 +88,20 @@ export function OutputsPage({ rid }: { rid: string }) {
   const asking = useAskingDelete()
   const [filter, setFilter] = useState<OutputFilter>(NO_FILTER)
   const [sort, setSort] = useState<OutputSort>('recent')
+  const [grouped, setGrouped] = useState(true)
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
+  const { tasks } = useTasks(rid)
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const all = q.data?.outputs
   const shown = useMemo(() => sortOutputs(filterOutputs(all ?? [], filter), sort), [all, filter, sort])
   const { live, archived } = splitArchived(shown)
+  const groups = grouped ? groupByTask(live, tasks) : null
+  const inOrder = groups ? [...groups.tasks, ...groups.rest].flatMap((g) => g.outputs) : live
   const n = stateCounts(all ?? [])
   // 탭의 ← →가 이 차례로 넘긴다. 상태만 바뀐 때는 다시 적지 않는다 (outputOrder)
-  const ids = live.map((o) => o.id), members = [...ids].sort().join('\n')
-  useEffect(() => { if (members) keepOutputOrder(rid, ids) }, [rid, filter, sort, members]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ids = inOrder.map((o) => o.id), members = [...ids].sort().join('\n')
+  useEffect(() => { if (members) keepOutputOrder(rid, ids) }, [rid, filter, sort, grouped, members]) // eslint-disable-line react-hooks/exhaustive-deps
   // 다른 프로젝트로 가거나 이 화면을 떠나면 고름을 푼다
   useEffect(() => () => { pickOutput(rid, null); askDelete(null) }, [rid])
   if (q.error) return <div className="outputs-page"><Empty>{t('작업물을 읽지 못했습니다.', 'Could not read the outputs.')} {q.error.message}</Empty></div>
@@ -99,7 +110,7 @@ export function OutputsPage({ rid }: { rid: string }) {
   const tidy = q.data?.tidy
   const toggle = (id: string) => setPicked((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next })
   const pickedRows = picked ? all.filter((o) => picked.has(o.id)) : []
-  const usedPicked = pickedRows.filter((o) => o.uses.length).length
+  const lockedPicked = pickedRows.filter((o) => archiveLock(o.uses)).length
   const onPick = (o: OutputRow) => {
     if (picked) { toggle(o.id); return }
     pickOutput(rid, o.id)
@@ -109,6 +120,19 @@ export function OutputsPage({ rid }: { rid: string }) {
   const groupItems: MoreItem[] = OUTPUT_GROUPS_UI.map((g) => ({ label: GROUP_LABEL[g](), checked: filter.groups.includes(g), onClick: () => setFilter((f) => ({ ...f, groups: f.groups.includes(g) ? f.groups.filter((x) => x !== g) : [...f.groups, g] })) }))
   const stateItems: MoreItem[] = OUTPUT_STATES_UI.map((s, i) => ({ label: STATE_LABEL[s](), divider: i === 0, checked: filter.states.includes(s), onClick: () => setFilter((f) => ({ ...f, states: f.states.includes(s) ? f.states.filter((x) => x !== s) : [...f.states, s] })) }))
   const sortItems: MoreItem[] = ([['recent', t('최근 판부터', 'Most recent')], ['name', t('이름', 'Name')], ['size', t('크기', 'Size')]] as const).map(([k, label]) => ({ label, checked: sort === k, radio: { group: 'sort' }, onClick: () => setSort(k) }))
+  sortItems.push(...[true, false].map((on): MoreItem => ({ label: on ? t('작업별로 묶기', 'Group by task') : t('묶지 않음', 'No grouping'), divider: on, checked: grouped === on, radio: { group: 'group' }, onClick: () => setGrouped(on) })))
+  const rest = groups?.rest.reduce((sum, g) => sum + g.outputs.length, 0) ?? 0
+  const fold = (key: string) => setFolded((s) => { const next = new Set(s); if (!next.delete(key)) next.add(key); return next })
+  const section = (g: OutputGroupRow) => {
+    const { task, chat } = g, open = !folded.has(g.key), count = t(`${g.outputs.length}개`, `${g.outputs.length}`)
+    return <section key={g.key} className="outputs-group" data-ui={task ? '작업물 작업 묶음' : '작업물 대화 묶음'} data-ui-item={g.title}>
+      <OutputGroupHead open={open} onToggle={() => fold(g.key)} title={g.title} mark={task?.row && <StatusDot s={task.row.dot} name={task.row.text} />} note={task?.row ? `${count} · ${task.row.text}` : count}>
+        {task ? <TextButton sm data-ui="작업물 작업 열기" onClick={() => go({ page: 'task', rid, task: task.id })}>{t('작업 열기 ›', 'Open task ›')}</TextButton>
+          : chat && <TextButton sm data-ui="작업물 대화 열기" onClick={() => openChatInSidebar(rid, chat)}>{t('대화 열기 ›', 'Open conversation ›')}</TextButton>}
+      </OutputGroupHead>
+      {open && <CardGrid min="150px" className="outputs-grid">{g.outputs.map(card)}</CardGrid>}
+    </section>
+  }
   const filtered = filter.groups.length > 0 || filter.states.length > 0
   return (
     <div className={cx('outputs-page', !all.length && 'blank')} data-ui="작업물 화면">
@@ -119,10 +143,10 @@ export function OutputsPage({ rid }: { rid: string }) {
       </div>
       {!all.length ? null : picked ?<div className="outputs-second picking" data-ui="작업물 여럿 선택" role="toolbar" aria-label={t('고른 작업물에 할 일', 'Actions for the selected outputs')}>
         <span className="outputs-count">{t(`${picked.size}개 선택`, `${picked.size} selected`)}</span>
-        {usedPicked > 0 && <span className="outputs-note">{t(`쓰임 ${usedPicked}개는 보관 · 삭제하지 않습니다`, `${usedPicked} used as evidence will not be archived or deleted`)}</span>}
+        {lockedPicked > 0 && <span className="outputs-note">{t(`근거나 진행 중인 작업이 쓰는 ${lockedPicked}개는 보관 · 삭제하지 않습니다`, `${lockedPicked} used as evidence or by an open task will not be archived or deleted`)}</span>}
         <span className="sp" />
-        <IconButton sm data-ui="선택 보관" data-tip={t('보관', 'Archive')} aria-label={t('보관', 'Archive')} disabled={!pickedRows.some((o) => o.state !== 'archived' && !o.uses.length)} onClick={() => { void a.archive(pickedRows); setPicked(null) }}>{Icon.archive}</IconButton>
-        <IconButton sm data-ui="선택 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={!pickedRows.some((o) => !o.uses.length)} onClick={() => askDelete(pickedRows.map((o) => o.id))}>{Icon.trash}</IconButton>
+        <IconButton sm data-ui="선택 보관" data-tip={t('보관', 'Archive')} aria-label={t('보관', 'Archive')} disabled={!pickedRows.some((o) => o.state !== 'archived' && !archiveLock(o.uses))} onClick={() => { void a.archive(pickedRows); setPicked(null) }}>{Icon.archive}</IconButton>
+        <IconButton sm data-ui="선택 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={!pickedRows.some((o) => !deleteLock(o.uses))} onClick={() => askDelete(pickedRows.map((o) => o.id))}>{Icon.trash}</IconButton>
         <IconButton sm className="tip-end" data-ui="선택 취소" data-tip={t('선택 취소', 'Cancel selection')} aria-label={t('선택 취소', 'Cancel selection')} onClick={() => setPicked(null)}>{Icon.x}</IconButton>
       </div> : <div className="outputs-second" data-ui="작업물 둘째 줄">
         <span className="outputs-count" data-ui="작업물 상태 요약">
@@ -131,14 +155,18 @@ export function OutputsPage({ rid }: { rid: string }) {
         </span>
         <span className="sp" />
         <MoreMenu small icon={Icon.filter} tip={t('필터 — 파일 · 데이터 · 상태', 'Filter: file, data, state')} ui="작업물 필터" on={filtered} items={[...groupItems, ...stateItems]} />
-        <MoreMenu small icon={Icon.sort} tip={t('정렬', 'Sort')} ui="작업물 정렬" items={sortItems} />
+        <MoreMenu small icon={Icon.sort} tip={t('정렬 · 묶기', 'Sort and group')} ui="작업물 정렬" items={sortItems} />
         <IconButton sm className="tip-end" data-ui="작업물 선택" data-tip={t('여럿 고르기', 'Select several')} aria-label={t('여럿 고르기', 'Select several')} onClick={() => setPicked(new Set())}>{Icon.pick}</IconButton>
       </div>}
       {!all.length ? <EmptyBox center>
         <p>{t('아직 작업물이 없습니다.', 'No outputs yet.')}<br />{t('에이전트가 건넨 파일이 여기에 보입니다.', 'Files that agents hand over appear here.')}</p>
         <RepoFiguresButton rid={rid} />
       </EmptyBox> : <>
-        {live.length > 0 ? <CardGrid min="150px" className="outputs-grid">{live.map(card)}</CardGrid> : <p className="muted outputs-none">{filtered ? t('필터에 맞는 작업물이 없습니다.', 'No outputs match the filter.') : t('보관하지 않은 작업물이 없습니다.', 'Every output is archived.')}</p>}
+        {live.length > 0 ? groups ? <>
+          {groups.tasks.map(section)}
+          {groups.rest.length > 0 && <h3 className="outputs-rest" data-ui="작업에 적히지 않은 작업물">{t(`작업에 적히지 않음 · ${rest}개`, `Not listed in a task · ${rest}`)}</h3>}
+          {groups.rest.map(section)}
+        </> : <CardGrid min="150px" className="outputs-grid">{live.map(card)}</CardGrid> : <p className="muted outputs-none">{filtered ? t('필터에 맞는 작업물이 없습니다.', 'No outputs match the filter.') : t('보관하지 않은 작업물이 없습니다.', 'Every output is archived.')}</p>}
         {archived.length > 0 && <div className="outputs-fold" data-ui="작업물 보관 칸">
           <button className="outputs-fold-head" aria-expanded={archiveOpen} onClick={() => setArchiveOpen((v) => !v)}><span className="tree-chev" aria-hidden><span>›</span></span>{t('보관', 'Archived')}<span className="c">{archived.length} · {bytes(archived.reduce((s, o) => s + o.total, 0))}</span></button>
           {archiveOpen && <CardGrid min="150px" className="outputs-grid">{archived.map(card)}</CardGrid>}

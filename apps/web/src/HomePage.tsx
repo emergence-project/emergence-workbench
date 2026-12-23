@@ -7,6 +7,8 @@ import { cardTime, TagLine } from './parts/cardParts'
 import { SetupHomeCard } from './SetupChecklist'
 import { projectColor } from './format'
 import { ProjectMain } from './ProjectRowMain'
+import { ProjectIntroLine } from './ProjectIntro'
+import { oneLineText } from './docPreviewText'
 import { deadlines, doneByDay, type Loaded } from './homeData'
 import { Icon } from './icons'
 import { attentionOf, filterProjects, issueTip, KIND_FILTERS, kindFilterLabel, lastWorkMs, moveId, PROJECT_KIND_LABEL, PROJECT_STATE_LABEL, PROJECT_STATES, stateCounts, type AttentionMark, type KindFilter } from './projectProfile'
@@ -319,7 +321,7 @@ export function ProjectCard(p: ProjectCardProps) {
           : p.last ? <span className="kcard-when">{t(`최근 ${cardTime(p.last)}`, `Last ${cardTime(p.last)}`)}</span> : null}
         {r.state !== 'active' && <span className="kc-state"><ProjectStateDot state={r.state} /></span>}
       </>}>
-      <span className="pcard-desc" data-ui="한 줄 설명" title={p.question}>{p.question || ' '}</span>
+      <span className="pcard-desc" data-ui="한 줄 설명" title={p.question && oneLineText(p.question)}>{p.question ? <ProjectIntroLine text={p.question} /> : ' '}</span>
       {fields.length > 0 && <TagLine tags={fields} />}
       {p.error && <span className="error-text">{p.error}</span>}
     </Card>
