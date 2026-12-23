@@ -121,9 +121,6 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close]
 - **보내지 않은 깨움을 중앙 대화 파일에 남긴다.** (2026-12-05)
   - 까닭: 다시 켜면 사라져, 「다시 보내지 말라」는 답을 받은 중재 요청이 없어질 수 있었다.
   - 출처: #1055
-- **작업 현황을 내 차례와 관리하는 대화로 나누고, 관리하는 대화마다 요청 · 단계 · 지금을 보인다. 맡은 대화가 없는 피드백 질문은 피드백 화면에, 중앙이 맡기지 않은 대화의 비정상 종료는 대화 목록에만 둔다.** (2026-12-23)
-  - 까닭: 피드백 「오른쪽 사이드바의 작업 현황이 제대로 작동하지 않는다 · 관리하는 에이전트의 소개와 진행 단계가 늘 최신이어야 한다」. 작업 현황은 그 대화에서 하는 일만 나타낸다.
-  - 출처: 명세 127
 
 <!-- en -->
 - **Central** (11/16): "Central" at the top of the agent list is one conversation per Mac. Its row shows the handed-off work in Your turn as "n to decide · n stopped" (to decide = waits for the user's answer, such as permission, plan or mockup; stopped = error, stopped, turn ended or stalled; a zero side is hidden, 11/24).
@@ -211,5 +208,3 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close]
 - **Wake-ups not yet sent are kept in the central conversation's file.** (2026-12-05)
   - Why: they were lost on restart, so a mediation request that had been told "do not send this again" could vanish.
   - Source: #1055
-- **Work status splits into Your turn and Managed conversations, and each managed conversation shows its request, stage and what it does now. Feedback questions without a conversation stay on the Feedback screen, and crashes of conversations Central did not hand off stay in the conversation list.** (2026-12-23)
-  - Why: feedback "Work status in the right sidebar does not work properly; the introduction and stage of each managed agent must always be current". Work status shows only the work of that conversation.

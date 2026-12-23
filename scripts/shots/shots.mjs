@@ -590,7 +590,7 @@ try {
       })
     }
     if (name === 'agent-central-ask' && central) {
-      // 작업 현황의 허락 답하기 (12/1): 하위 대화 둘이 허락 카드에서 멈춘 것처럼 중앙 상태(/api/agent-central)와 그 두 대화의 응답만 바꾼다
+      // 작업 현황의 허락 답하기 (12/1): 하위 대화 둘이 허락 카드에서 멈춘 것처럼 중앙의 작업 현황(/api/agent-chats/:id/board)과 그 두 대화의 응답만 바꾼다
       await page.goto('about:blank') // 앞 화면과 같은 주소라 새 문서로 열어야 다시 받는다
       const at = new Date().toISOString()
       const en = options.lang === 'en'

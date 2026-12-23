@@ -56,6 +56,10 @@ code:
   - 출처: #673
 - **모든 대화의 오른쪽 사이드바를 같은 세 패널(이 대화 · 작업 현황 · 변경사항)로 한다.** (2026-11-30)
   - 출처: #854
+- **작업 현황을 내 차례와 관리하는 대화로 나누고, 관리하는 대화마다 요청 · 단계 · 지금을 보인다. 맡은 대화가 없는 피드백 질문은 피드백 화면에, 중앙이 맡기지 않은 대화의 비정상 종료는 대화 목록에만 둔다.** (2026-12-23)
+  - 까닭: 피드백 「오른쪽 사이드바의 작업 현황이 제대로 작동하지 않는다 · 관리하는 에이전트의 소개와 진행 단계가 늘 최신이어야 한다」. 작업 현황은 그 대화에서 하는 일만 나타낸다.
+  - 다시 볼 때: 사용자가 여기서 뺀 것(대화 없는 피드백 질문, 중앙이 맡기지 않은 대화의 비정상 종료)을 놓치면
+  - 출처: 명세 127
 
 <!-- en -->
 - Editing a note leaves one line in the conversation (file · +n −n), and the edits gather in that conversation's Changes panel. In a conversation inside a project, "Review edits ›" on a note-edit line opens the changes in place for review.
@@ -94,3 +98,7 @@ code:
   - Source: #673
 - **Every conversation's right sidebar has the same three panels (This conversation, Work status, Changes).** (2026-11-30)
   - Source: #854
+- **Work status splits into Your turn and Managed conversations, and each managed conversation shows its request, stage and what it does now. Feedback questions without a conversation stay on the Feedback screen, and crashes of conversations Central did not hand off stay in the conversation list.** (2026-12-23)
+  - Why: feedback "Work status in the right sidebar does not work properly; the introduction and stage of each managed agent must always be current". Work status shows only the work of that conversation.
+  - Revisit when: the user misses what was taken out of it (feedback questions with no conversation, crashes of conversations Central did not hand off)
+  - Source: spec 127
