@@ -7,6 +7,8 @@ import { Card } from './parts/Card'
 import { CardGrid } from './parts/CardGrid'
 import { AddRow } from './parts/AddRow'
 import { FindBox } from './parts/FindBox'
+import { ListArea } from './parts/ListArea'
+import { MemoText } from './memo'
 import { ListTable, type ColumnWidths, type ListColumn } from './parts/ListTable'
 import { HeadPick, PageHead, type ListView, PaneHead } from './parts/PageHead'
 import { FigurePreview, redrawTikz } from './FigurePreview'
@@ -526,7 +528,7 @@ function FigureInfo({ fig, data, editing, busy, name, desc, onName, onDesc, onSa
         changed={lastChangeText(last)}
       />
       <InfoFacts label={t('그림', 'Figure')} ui="그림 절" rows={[
-        ['설명', t('설명', 'Description'), editing ? <textarea id="fg-desc" className="fg-rs-input" rows={3} aria-label={t('설명', 'Description')} value={desc} disabled={busy} onChange={(e) => onDesc(e.target.value)} /> : fig.description && <span className="fg-rs-desc">{fig.description}</span>],
+        ['설명', t('설명', 'Description'), editing ? <ListArea id="fg-desc" className="fg-rs-input" rows={3} aria-label={t('설명', 'Description')} value={desc} disabled={busy} onText={onDesc} /> : fig.description && <MemoText text={fig.description} />],
         ['저장 위치', t('저장 위치', 'Stored in'), scopeTitle(data, fig.scope)],
         ['분류', t('분류', 'Subject'), subjects],
       ]} />

@@ -354,6 +354,9 @@ export const DEFAULT_SCREENS = [
   ['start', '#/start', '시작하기 단계'],
   // 계정 (10/21): 시작 준비 (꼭 할 것) · 연결. 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
   ['settings-accounts', '#/account', '시작 준비 요약'],
+  // 알림 종의 「다른 컴퓨터에 새 프로젝트」 소식이 여는 절 (12/23): GitHub에 있는 것은 받기, 없는 것은 어디에 있는지
+  // 종에서 누르지 않고 주소로 연다: 전체를 찍을 때는 앞 화면이 남긴 새 소식에 밀려 이 줄이 「더 보기」 뒤에 있을 수 있다
+  ['settings-account-elsewhere', '#/account/elsewhere', '다른 컴퓨터의 프로젝트'],
   // 계정 › 연결 맨 아래 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크
   ['settings-account-agents', '#/account', '에이전트 계정 줄'],
   // 설정 › 기기 관리 (11/20): 이 앱을 쓰는 컴퓨터 목록 (예제는 지어낸 기기 셋)
@@ -561,6 +564,8 @@ export const DEFAULT_SCREENS = [
   ['task-doc-more', '#/r/{rid}/k/{doc:judge}', '주장 카드', '[data-ui="주장 카드"] .tk-more button'],
   ['task-doc-run', '#/r/{rid}/k/{doc:judge}', '주장 카드', '실행 칩'],
   ['task-doc-end', '#/r/{rid}/k/{doc:end}', '끝낼 조건 확인'],
+  // 맡은 대화가 없는 작업을 맡기기 전에 보고 고치는 카드 (12/23 피드백)
+  ['task-doc-hand-over', '#/r/{rid}/k/{doc:end}', '맡길 내용 카드', '새 대화에 맡기기'],
   ['task-doc-closed', '#/r/{rid}/k/{doc:closed}', '닫은 작업'],
   ['task-doc-plan', '#/r/{rid}/k/{doc:plan}', '1절 미확인'],
   ['task-doc-plan-edit', '#/r/{rid}/k/{doc:plan}', '1절 미확인', '[data-ui="목표 · 끝낼 조건 · 계획"] .sec-head .a'],

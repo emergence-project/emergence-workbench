@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useCmdEnter } from './cmdEnter'
 import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { Button } from './parts/Button'
@@ -18,8 +17,6 @@ export type AskText = {
   hint?: string
   /** 확인 버튼 말 (기본 "확인") */
   ok?: string
-  /** 여러 줄 */
-  multiline?: boolean
   /** 적은 글을 보고 칸 아래에 덧붙일 알림 (예: 같은 이름이 이미 있음). 막지는 않는다 */
   note?: (value: string) => string | undefined
 }
@@ -86,13 +83,10 @@ function ConfirmDialog({ p, done }: { p: AskConfirm; done(v: string | null): voi
 
 function AskTextDialog({ p, done }: { p: AskText; done(v: string | null): void }) {
   const [value, setValue] = useState(p.initial ?? '')
-  const input = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
+  const input = useRef<HTMLInputElement>(null)
   useEffect(() => { input.current?.focus(); input.current?.select() }, [])
-  // 여러 줄은 ⌘↵로 끝낸다 (한글을 친 직후면 조합이 끝난 뒤에), 한 줄은 ↵
-  const sendKey = useCmdEnter(() => done(value))
   const onKey = (e: React.KeyboardEvent) => {
-    if (p.multiline) sendKey.onKeyDown(e)
-    else if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); done(value) }
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); done(value) }
   }
   return (
     <Dialog ui="입력" title={p.title} onClose={() => done(null)} footer={<>
@@ -100,9 +94,7 @@ function AskTextDialog({ p, done }: { p: AskText; done(v: string | null): void }
       <Button primary onClick={() => done(value)}>{p.ok ?? t('확인', 'OK')}</Button>
     </>}>
       <label className="field">{p.label && <span>{p.label}</span>}
-        {p.multiline
-          ? <textarea ref={input} rows={3} value={value} placeholder={p.placeholder} onChange={(e) => setValue(e.target.value)} onKeyDown={onKey} onCompositionEnd={sendKey.onCompositionEnd} />
-          : <input ref={input} value={value} placeholder={p.placeholder} onChange={(e) => setValue(e.target.value)} onKeyDown={onKey} />}
+        <input ref={input} value={value} placeholder={p.placeholder} onChange={(e) => setValue(e.target.value)} onKeyDown={onKey} />
       </label>
       {p.hint && <p className="muted ask-hint">{p.hint}</p>}
       {p.note?.(value) && <p className="muted ask-hint" role="status">{p.note(value)}</p>}
