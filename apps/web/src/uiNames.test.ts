@@ -78,7 +78,7 @@ describe('English names for screen parts (data-ui)', () => {
     const literal = (s: string) => src.includes(`'${s}'`) || src.includes(`"${s}"`) || src.includes(`\`${s}\``)
     const live = (name: string) => src.includes(name) || dynamic.some((re) => { const m = re.exec(name); return !!m && m.slice(1).every(literal) })
     expect(Object.keys(en).filter((name) => !live(name))).toEqual([])
-  })
+  }, 30_000) // 화면 파일을 모두 읽고 이름마다 찾는다: 컴퓨터가 바쁘면 5초를 넘는다 (12/23 전체 시험에서 6초)
   it('an old name is not also a current one', () => {
     expect(Object.keys(oldTable).filter((name) => name in en)).toEqual([])
   })
