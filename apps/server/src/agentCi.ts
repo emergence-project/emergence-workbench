@@ -6,6 +6,10 @@ import type { AppChecks } from './appWorktree.js'
 const PASSED = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL'])
 /** 올린 뒤 이만큼 지나도 열린 PR이 없으면 닫힌 PR로 본다 (막 올린 PR은 목록에 늦게 나올 수 있다) */
 export const NO_PR_MS = 5 * 60_000
+/** 끝난 CI를 다시 묻는 간격: GitHub에서 다시 돌린 검사와 늦게 걸린 검사가 줄에 들어오게 (PR이 열려 있는 동안만) */
+export const RECHECK_MS = 10 * 60_000
+/** 올린 뒤 이만큼 지나도 걸린 검사가 하나도 없으면 검사가 없는 PR로 본다 (기다리는 검사는 QUEUED 줄로 보이므로 여기에 들지 않는다) */
+export const NO_CHECKS_MS = 30 * 60_000
 
 /** 새로 올림: 도는 중부터 다시 센다 */
 export function startCi(c: Stored, at: string): void {
