@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import * as C from '@rw/core/contract/tasks'
+import { runCheckBlock, type RunCheckBlock } from '@rw/core'
 import type { RunRecord, TaskStart } from '@rw/core/contract/tasks'
 import type { Asked } from './agentAsked.js'
 import type { AgentChats } from './agentChats.js'
@@ -33,7 +33,7 @@ export async function lostCommits(repo: string, runs: readonly RunRecord[]): Pro
   } catch { return all }
 }
 
-const WHY: Record<C.RunCheckBlock, () => string> = {
+const WHY: Record<RunCheckBlock, () => string> = {
   kind: () => tl('계산 실행만 검산합니다', 'Only a computation can be checked'),
   check: () => tl('이미 다시 돌린 실행입니다', 'This run is itself a check'),
   same: () => tl('같은 번호의 실행이 둘 이상이라 어느 것인지 모릅니다', 'More than one run has this number'),
@@ -42,9 +42,24 @@ const WHY: Record<C.RunCheckBlock, () => string> = {
   lost: () => tl('그 커밋이 이 컴퓨터에 없습니다', 'Its commit is not on this computer'),
 }
 
+/**
+ * 사본을 두는 자리. 맥 · 리눅스는 /tmp/claude: 격리(agentSandbox.ts)가 작업 폴더 밖에서 쓰기를 여는 곳이고 명령 판정도 임시 폴더로 본다.
+ * 사용자 임시 폴더(os.tmpdir(), 맥의 /var/folders/…)는 격리가 막아 다시 돌린 명령이 결과를 쓰지 못한다 (12/23 시험).
+ */
+function tempBase(): string {
+  if (process.platform === 'win32') return os.tmpdir()
+  const dir = '/tmp/claude'
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+    const st = fs.lstatSync(dir)
+    if (st.isDirectory() && st.uid === process.getuid?.()) return dir
+  } catch { /* 아래로 */ }
+  return os.tmpdir()
+}
+
 /** 커밋의 파일을 임시 폴더에 꺼낸다. 작업 문서와 기록은 빼고: 원래 대화의 결론과 판정이 들어 있다 */
 export async function checkout(wb: Workbench, commit: string): Promise<string> {
-  const base = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-check-'))
+  const base = fs.mkdtempSync(path.join(tempBase(), 'rw-check-'))
   const top = await git(wb.repo, ['rev-parse', '--show-toplevel'], { timeout: GIT_TIMEOUT.read }), prefix = await git(wb.repo, ['rev-parse', '--show-prefix'], { timeout: GIT_TIMEOUT.read })
   const copy = path.join(base, path.basename(wb.repo)), env = { GIT_INDEX_FILE: path.join(base, 'index') }
   await git(top, ['read-tree', commit], { env, timeout: GIT_TIMEOUT.clone })
@@ -108,7 +123,7 @@ export async function startRunCheck(wb: Workbench, rid: string, taskId: string, 
   if (!chats.hasAccount(o.start.agent ?? 'claude-code', o.start.account)) throw new WorkbenchError(404, tl('고른 계정이 이 컴퓨터에 없습니다. 계정을 다시 고르세요.', 'The picked account is not on this computer. Pick one again.'))
   const { runs, duplicates } = readRuns(wb, taskId), r = runs.find((x) => x.id === runId)
   if (!r) throw new WorkbenchError(404, tl(`없는 실행: ${runId}`, `No such run: ${runId}`))
-  const why = C.runCheckBlock(r, duplicates, await lostCommits(wb.repo, [r]))
+  const why = runCheckBlock(r, duplicates, await lostCommits(wb.repo, [r]))
   if (why || !r.commit) throw new WorkbenchError(409, WHY[why ?? 'no-commit']())
   const criterion = o.criterion?.trim() || undefined
   const dir = await checkout(wb, r.commit), m = material(wb, taskId, runId, criterion), inputs = await inputLines(wb, dir, m)

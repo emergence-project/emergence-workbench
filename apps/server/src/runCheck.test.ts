@@ -43,6 +43,8 @@ const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=R', '-c
 const post = (url: string, payload: Record<string, unknown>, headers = {}) => app.inject({ method: 'POST', url: `${R}${url}`, headers, payload })
 const ok = async (p: ReturnType<typeof post>) => { const r = await p; expect(r.statusCode, r.body).toBe(200); return r.json() }
 let n = 0
+/** 앱은 사본을 지우지 않는다: 시험이 만든 것은 시험이 치운다 */
+const copies: string[] = []
 const run = async (payload: Record<string, unknown> = {}) => (await ok(post('/task-runs', { taskId, requestId: `r${++n}`, cmd: 'python run.py --seed 1', result: '0.23', ...payload }, AGENT))).runId as string
 const runs = async () => (await app.inject({ method: 'GET', url: `${R}/tasks/${taskId}/runs` })).json() as TaskRuns
 const runOf = async (id: string) => (await runs()).runs.find((r) => r.id === id) as RunRecord
@@ -52,7 +54,9 @@ const opened = async (id: string, body: Record<string, unknown> = {}) => {
   const chat = (await ok(check(id, body))).chat as string
   await vi.waitFor(() => expect(prompts.get(chat)?.length).toBe(1))
   const prompt = prompts.get(chat)![0]!
-  return { chat, prompt, dir: /in (\/\S*rw-check-\S*)/.exec(prompt)![1]! }
+  const dir = /in (\/\S*rw-check-\S*)/.exec(prompt)![1]!
+  copies.push(path.dirname(dir))
+  return { chat, prompt, dir }
 }
 const endTurn = async (chat: string) => { holds.get(chat)!(); await vi.waitFor(async () => expect((await chatOf(chat)).state).toBe('idle')) }
 const report = (chat: string, checks: Record<string, unknown>, more: Record<string, unknown> = {}) =>
@@ -98,7 +102,7 @@ afterEach(async () => { for (const [chat, done] of holds) { done(); await vi.wai
 afterAll(async () => {
   for (const r of holds.values()) r()
   await app.close()
-  fs.rmSync(tmp, { recursive: true, force: true })
+  for (const d of [tmp, ...copies]) fs.rmSync(d, { recursive: true, force: true })
 })
 
 describe('독립 검산 (명세 110)', () => {
@@ -168,6 +172,7 @@ describe('독립 검산 (명세 110)', () => {
     const before = shot()
     const { chat, dir, prompt } = await opened(first)
     expect(shot()).toEqual(before)
+    if (process.platform !== 'win32') expect(dir).toMatch(/^\/tmp\/claude\/rw-check-/) // 격리가 쓰기를 여는 자리
     expect(fs.readFileSync(path.join(dir, 'run.py'), 'utf8')).toBe('print(0.23)\n')
     expect(fs.readFileSync(path.join(dir, '한글 폴더/입력.csv'), 'utf8')).toBe('1\n')
     expect(fs.existsSync(path.join(dir, 'workbench/tasks'))).toBe(false)
