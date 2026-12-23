@@ -199,7 +199,7 @@ export function taskPath(wb: Workbench, id: string): string {
 
 export interface TaskScan { tasks: Task[]; diagnostics: TaskDiagnostic[] }
 
-/** The parsed task per file for scanTasks: read again only when the file's stamp changes, never kept for a file written in the last 3 s (readCache.ts) */
+/** Parsed task per file for scanTasks: read again only when the file's stamp changes (readCache.ts) */
 const scanned = langFileCache((text, p, stat) => parseTask(path.basename(p, '.md'), path.posix.join(path.basename(path.dirname(path.dirname(p))), TASKS_DIR, path.basename(p)), text, stat.mtimeMs), { settle: true, max: 5000 })
 
 /** 잘못되거나 읽지 못한 파일도 파일·줄·이유로 남긴다. 하나의 읽기 실패가 다른 작업을 숨기지 않는다. */
