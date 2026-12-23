@@ -6,7 +6,7 @@ import { SHOW_SIDE_TOC, sideMounted, useNoteToc, useRepoOpen } from './noteScree
 import { store } from './store'
 import { IconButton } from './parts/Button'
 
-/* 프로젝트 사이드바와 지식 사이드바가 함께 쓰는 맨 위 탭 "이동 | (파일) | 목차" (10/18 결정 "사이드바 탭과 수", 10/29 세 탭) */
+/* 왼쪽 사이드바들이 함께 쓰는 머리줄: 보기 단추 「목록 · 목차」와 ⋯ 안의 「파일」 (10/29 세 탭을 11/30에 바꿈, #845) */
 
 type SideTab = 'nav' | 'files' | 'toc'
 const TAB_KEY = 'rw-side-tab'
@@ -17,7 +17,7 @@ const TAB_KEY = 'rw-side-tab'
  * 목차는 가운데 화면의 제목들: 노트 · 문서는 절(publishToc), 목록 · 설정 화면은 구역의 제목(pageToc.tsx). 그 화면에 목차가 없으면(제목이 tocMin보다 적으면) 목차 단추가 흐리다.
  * 목록이 없는 화면(계정: 한 장, 12/1)은 list={false}: 목록 단추가 흐리고 늘 목차를 보인다(고른 탭 기억은 건드리지 않는다).
  * 고른 탭은 기억해 다른 노트를 열어도 그대로이고, 목차가 없는 화면에서 목차를 골라 두었으면 이동 목록을 보인다.
- * 저장소 쪽을 열면 「파일」 탭을 보인다(그 쪽에 있는 동안 고른 탭은 기억하지 않는다).
+ * 저장소 쪽을 열면 「파일」 보기를 보인다(그 쪽에 있는 동안 고른 탭은 기억하지 않는다).
  * 다른 탭을 보는 동안 가려진 내 차례 수는 이동 탭 이름 옆 주황 알약으로 (turn).
  * 단추는 「주 행동 하나 · 목록 · 목차」까지 늘 보이고, 그 밖의 행동과 「파일」 보기는 맨 끝 ⋯ 메뉴(아이콘 + 이름) 안에 둔다
  * (11/30 피드백 08:51 「버튼이 늘어나면 가운데 점 세 개 버튼으로 줄이기」, 시안 2절 안 B. 그 전에는 에이전트 머리줄에 단추 다섯).
@@ -32,7 +32,7 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, t
   tocMin?: number
   /** false면 이 화면에 목록이 없다: 목록 단추를 흐리게 두고 목차만 보인다 (계정, 12/1) */
   list?: boolean
-  /** 「파일」 탭의 나무 (프로젝트 사이드바만) */
+  /** ⋯ › 「파일」이 보이는 나무 (프로젝트 사이드바만) */
   files?: ReactNode
   /** 머리줄 오른쪽의 주 행동 하나 (보기 단추 앞: 에이전트 사이드바의 새 대화, 소개의 확인 수) */
   actions?: ReactNode
@@ -70,7 +70,8 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, files, home, t
       {swap ? <div className="side-tabbar side-head side-head-swap" data-ui={swap.ui}>{swap.content}</div> :
       <div className="side-tabbar side-head" data-ui="왼쪽 사이드바 갈래">
         {home && <IconButton sm data-ui="사이드바 홈" data-tip={home.tip} aria-label={home.tip} onClick={home.onClick}>{home.icon}</IconButton>}
-        {!home && <span className="side-head-name">{label}</span>}
+        {/* 파일 나무를 보는 동안은 「파일」이라고 적는다: 보기 단추 둘 다 꺼져 있어 지금 무엇을 보는지 ⋯의 불로만 알 수 있었다 (12/15 피드백 21:42) */}
+        {(!home || tab === 'files') && <span className="side-head-name">{tab === 'files' ? t('파일', 'Files') : label}</span>}
         <span className="sp" />
         {actions}
         {/* 가려진 내 차례 수는 보기 단추 앞에 따로 둔다: 아이콘 위에 겹치면 두 자리 수가 아이콘을 덮는다 (11/29) */}
