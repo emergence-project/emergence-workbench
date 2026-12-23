@@ -30,6 +30,8 @@ describe('대화끼리 주고받은 말', () => {
     const line = { kind: 'talk', at, id: 't-1', to, what: 'taken', text: '' } as const
     expect(text(view(line))).toBe('중앙이 요청을 맡음 · 전수 확인 · 21:40')
     expect(view(line)).toContain('b1')
+    expect(text(view({ ...line, what: 'read' }))).toBe('중앙이 요청을 읽음 · 전수 확인 · 21:40 · 아직 맡기지 않음')
+    expect(text(view({ ...line, what: 'archived' }))).toBe('요청을 맡은 대화를 보관함 · 전수 확인 · 21:40')
     expect(text(view({ ...line, what: 'held' }))).toBe('중앙이 요청을 맡음 · 전수 확인 · 21:40 · 자리가 나면 대화를 엶')
     expect(text(view({ ...line, what: 'done', text: '그림 고침' }))).toBe('중앙에 보낸 요청이 완료됨 · 전수 확인 · 21:40 · 그림 고침')
     expect(text(view({ ...line, what: 'declined', text: '이미 됨' }))).toBe('중앙이 요청을 맡지 않음 · 전수 확인 · 21:40 · 이미 됨')

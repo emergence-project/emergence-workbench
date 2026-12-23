@@ -16,10 +16,10 @@ export type TalkFrom = z.infer<typeof TalkFrom>
 /**
  * 보낸 쪽 대화의 한 줄. state는 부탁에만: wait 답을 기다림 · answered 답이 옴 · none 답 없음(기한이 지남), gone은 모든 말에(받을 대화 없음).
  * why = 받을 수 없는 까닭.
- * HELP_RESULTS는 중앙에 보낸 요청(central_help)의 결과 (12/18 피드백 「중앙대화 요청」): held 맡음(앱 고치기 자리를 기다림) · taken 맡음 · done 끝남 · declined 맡지 않음.
+ * HELP_RESULTS는 중앙에 보낸 요청(central_help)의 결과 (12/18 피드백 「중앙대화 요청」): read 읽었지만 아직 맡기지 않음 · held 맡음(앱 고치기 자리를 기다림) · taken 맡음 · done 끝남 · declined 맡지 않음 · archived 맡은 대화를 결과 없이 보관함.
  * 이때 to = 일을 맡은 대화(없으면 중앙), text = 결과나 까닭 한 줄(없으면 빈 글)
  */
-export const HELP_RESULTS = ['held', 'taken', 'done', 'declined'] as const
+export const HELP_RESULTS = ['read', 'held', 'taken', 'done', 'declined', 'archived'] as const
 export type HelpResult = (typeof HELP_RESULTS)[number]
 export const TalkLine = z.object({
   kind: z.literal('talk'), at: z.string(), id: z.string(), to: z.object({ id: z.string(), title: z.string() }).strict(),
