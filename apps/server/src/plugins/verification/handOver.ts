@@ -3,9 +3,9 @@
  * 작업을 만들고 대화를 여는 길은 본체의 「작업 추가」와 같다(taskStart.ts). 여기서는 1절의 글과 주장, 새 대화에 줄 안내만 정한다.
  */
 import type { z } from 'zod'
-import { blockKindName } from '@rw/core'
+import { blockKindName, LIBRARY_RID } from '@rw/core'
 import type { Task } from '@rw/core/contract/tasks'
-import type { HandBlockBody } from '@rw/core/contract/verification'
+import type { HandBlockBody, VerificationBlock } from '@rw/core/contract/verification'
 import { canHandOver } from '@rw/core/plugins/verification'
 import type { AgentChats } from '../../agentChats.js'
 import type { DocPlace } from '../../docs.js'
@@ -28,8 +28,16 @@ const guide = (label: string) => [
   'When a method fails, add it to tried of the claim at once, with the run, counterexample or error that shows it. That does not change the state of the claim.',
 ].join('\n')
 
-export async function handBlock(place: DocPlace, rid: string, { block: seen, note, start, material = true }: z.output<typeof HandBlockBody>, chats: AgentChats | undefined, check?: CheckAt, now = new Date()): Promise<Task> {
-  const wb = place.wbOf(rid)
+/** 라이브러리의 블록을 맡은 대화는 짝 저장소에서 연다: 코드는 그곳에 있고, 작업은 라이브러리에 있다 */
+const sharedGuide = `This block belongs to the knowledge library, and so does its task: pass project "${LIBRARY_RID}" to read_task (with the task id), record_run (with taskId) and report_task. The code belongs to this repository, the one that keeps the code shared by every project: pass this project to verification_check and verification_result, and give files in record_run relative to this repository. Do not rest on anything that is only verified in a single project; bring it here first.`
+
+/** 라이브러리에 올린 블록 (promote.ts): 함께 옮긴 블록과, 원래 프로젝트와, 새 대화에 줄 안내 */
+export interface Moved { from: string; rest: { statement: string; block: string }[]; guide: string }
+
+/** shared = 라이브러리의 블록일 때 코드를 둘 짝 저장소(없으면 거절). known = 시작 자료로 함께 줄 라이브러리의 블록 */
+export async function handBlock(place: DocPlace, rid: string, { block: seen, note, start, material = true }: z.output<typeof HandBlockBody>, chats: AgentChats | undefined, check?: CheckAt, { shared, known = [], moved }: { shared?: string | undefined; known?: VerificationBlock[]; moved?: Moved } = {}, now = new Date()): Promise<Task> {
+  const wb = place.wbOf(rid), library = rid === LIBRARY_RID
+  if (library && !shared) throw new WorkbenchError(409, t('라이브러리의 검증 코드를 둘 저장소를 먼저 고르세요 (기계 검증 › 검사 설정)', 'First choose the repository that keeps the library\'s verification code (Machine verification > Check settings)'))
   // 노트에 이름표를 적기 전에 거절할 것을 먼저 본다
   if (!writesFormat2(wb)) throw new WorkbenchError(409, t('이 프로젝트는 작업 형식 2를 켜지 않아 맡길 수 없습니다', 'This project has not turned on task format 2, so blocks cannot be handed over'))
   const busy = () => new WorkbenchError(409, t('이미 맡긴 블록입니다. 그 작업에서 의견을 보내 이어 가세요', 'This block is already handed over. Send a comment in its task to continue'))
@@ -39,7 +47,7 @@ export async function handBlock(place: DocPlace, rid: string, { block: seen, not
   // 여기부터는 동기다: 다른 요청이 끼어 같은 블록을 두 번 맡기지 않는다 (taskStart.ts와 같다)
   const label = labelBlock(place, rid, seen)
   // 이름표를 막 붙인 블록이면 앞에서 읽은 목록에 아직 없다
-  const more = material ? materialText(wb, list.map((b) => (b === current ? { ...b, label } : b)), label) : ''
+  const more = material ? materialText(wb, [...list.map((b) => (b === current ? { ...b, label } : b)), ...known], label) : ''
   const kind = blockKindName(seen.kind), found = placedBlocks(wb).find((p) => p.block.label === label)?.block
   const first = seen.body.split('\n').find((l) => l.trim())?.trim() ?? label
   const title = [...`${kind}: ${seen.title || first}`].slice(0, TITLE_MAX).join('')
@@ -53,5 +61,5 @@ export async function handBlock(place: DocPlace, rid: string, { block: seen, not
   const end = seen.kind === 'definition'
     ? t('주장 C-01에 답을 아는 예에서 계산한 값과, 알려진 답과 견준 결과가 근거로 있다.', 'Claim C-01 has values computed on examples with known answers, compared with those answers, as evidence.')
     : t('주장 C-01에 근거가 있다: 반례, 또는 범위를 적은 계산이나 증명.', 'Claim C-01 has evidence: a counterexample, or a computation with its range or a proof.')
-  return startTask(wb, rid, { title, task: goal, endCondition: end, references: [seen.doc], slug: `${seen.kind}-${label}`, start }, chats, now, { statement: seen.body.trim(), block: label, more: [guide(label), ...(more ? [more] : [])].join('\n\n') }).task
+  return startTask(wb, library ? { rid: shared!, also: [rid, ...(moved && moved.from !== shared ? [moved.from] : [])] } : rid, { title, task: goal, endCondition: end, references: [seen.doc], slug: `${seen.kind}-${label}`, start }, chats, now, { statement: seen.body.trim(), block: label, ...(moved && { rest: moved.rest }), more: [guide(label), ...(library ? [sharedGuide] : []), ...(moved ? [moved.guide] : []), ...(more ? [more] : [])].join('\n\n') }).task
 }

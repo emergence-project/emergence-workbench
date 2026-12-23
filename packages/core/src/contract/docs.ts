@@ -52,6 +52,10 @@ export const DocBlock = z.object({
   locked: z.boolean().optional(),
 }).strict()
 export const DocBlocks = z.object({ blocks: z.array(DocBlock) }).strict()
+/** GET /researches/:rid/docs/blocks/users?labels=a,b&not=<노트>: 이 이름표를 참조하거나 끼워 넣은 다른 노트. 블록이나 노트를 지울 때 알린다 */
+export const DocBlockUsersQuery = z.object({ labels: z.string().regex(/^[a-z0-9]{5}(,[a-z0-9]{5}){0,499}$/), not: z.string().optional() })
+export const DocBlockUsers = z.object({ users: z.array(z.object({ label: z.string(), rid: z.string(), /** 다른 프로젝트의 노트일 때 그 이름 */ project: z.string().optional(), doc: z.string(), note: z.string() }).strict()) }).strict()
+export type DocBlockUsers = z.infer<typeof DocBlockUsers>
 /** POST /researches/:rid/docs/blocks/label: 화면이 본 블록에 이름표를 붙인다 (이미 있으면 그것). 그 사이 블록이 바뀌었으면 409 */
 export const DocBlockLabelBody = z.object({ doc: z.string().min(1), n: z.number().int().min(0), kind: z.enum(BLOCK_KINDS), title: z.string(), body: z.string() }).strict()
 export const DocBlockLabel = z.object({ label: z.string() }).strict()

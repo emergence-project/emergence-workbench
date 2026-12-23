@@ -82,6 +82,14 @@ const DATE_FILE = /^(\d{4}-\d{2}-\d{2})\.md$/
 
 const readResearchYaml = fileCache((text) => YAML.parse(text) ?? {})
 
+export interface WorkbenchMore {
+  /** 지식 라이브러리다: 노트는 개념노트이고, 작업 등은 기록 폴더(.workbench/)에 둔다 */
+  concepts?: { lib: string; skipDirs(): readonly string[] }
+  /** 이 프로젝트의 노트가 끼워 쓰는 라이브러리. 없으면 undefined */
+  shared?(): Workbench | undefined
+  code?(): string | undefined
+}
+
 /**
  * 연구 저장소 하나의 workbench/ 폴더. 이 폴더 밖의 파일은 읽지도 쓰지도 않는다.
  * 파일 형식은 docs/repo-format.md가 정본이다.
@@ -89,9 +97,13 @@ const readResearchYaml = fileCache((text) => YAML.parse(text) ?? {})
 export class Workbench {
   readonly root: string
 
-  constructor(root: string) {
-    this.root = fs.realpathSync(root)
+  /** more: 라이브러리와의 관계 (명세 123 차례 6). 등록부(registry.ts)가 채운다 */
+  constructor(root: string, readonly more: WorkbenchMore = {}) {
+    // 라이브러리의 기록 폴더는 처음 쓸 때 생긴다
+    this.root = more.concepts && !fs.existsSync(root) ? path.join(fs.realpathSync(path.dirname(root)), path.basename(root)) : fs.realpathSync(root)
   }
+  /** 실행한 코드와 그 파일이 있는 저장소. 라이브러리는 코드를 갖지 않아 짝 저장소에 둔다 */
+  get codeRepo() { return this.more.code?.() ?? this.repo }
 
   /** 연구 저장소 (workbench/의 부모) */
   get repo() { return path.dirname(this.root) }

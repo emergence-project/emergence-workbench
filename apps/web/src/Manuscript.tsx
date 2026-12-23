@@ -5,7 +5,7 @@ import type { BlockStatus } from '@rw/core'
 import type { FlashAction } from './App'
 import { statusLabel } from './format'
 import { NOTE_STATE, NoteStatus } from './NoteStatus'
-import { applyManuscriptPdf, beginManuscriptRefresh, getSession, hasPendingParts, manuscriptPdfLabel, pdfShortNote, partStateWithoutTab, runManuscriptCompile, setPartSaveState, setSession, useSession, type PartSaveState, msKey } from './blockSession'
+import { applyManuscriptPdf, beginManuscriptRefresh, getSession, hasPendingParts, manuscriptPdfLabel, pdfShortNote, partStateWithoutTab, runManuscriptCompile, setPartSaveState, setSession, useSession, type PartSaveState, msKey, freshReveal } from './blockSession'
 import { Editor, type EditorHandle } from './Editor'
 import { CommentablePdf, manuscriptTarget, noteTarget, useSlot } from './Comments'
 import { useSideCommentTo } from './outputComments'
@@ -35,7 +35,6 @@ import { Banner } from './parts/Banner'
 import { PaneHead } from './parts/PageHead'
 
 /** 본문 찾기로 연 줄을 그 노트가 받아 쓰는 동안 (그 뒤에 다시 열면 맨 위부터) */
-const FOUND_FRESH_MS = 10_000
 export { msKey }
 
 function usePartPending(key: string, file: string) {
@@ -232,10 +231,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   const title = row?.title ?? info?.name ?? file
   const conflict = save === 'conflict'
   // 본문 찾기로 연 줄 (명세 87 PR 3): 막 연 것만 (다시 이 노트를 열 때 그 자리로 또 내려가지 않게)
-  const found = useMemo(() => {
-    const r = ms.reveal
-    return r?.word && r.file === file && Date.now() - r.nonce < FOUND_FRESH_MS ? { line: r.line, word: r.word, nonce: r.nonce } : undefined
-  }, [ms.reveal, file])
+  const found = useMemo(() => freshReveal(ms.reveal, file), [ms.reveal, file])
   return (
     <NoteScreen ui="원고 장" className="md-note" notice={notice} onCloseNotice={() => setNotice(null)} tocOwner={tocOwner}
       banner={<DraftOffer saver={saver} hidden={editing} onRestore={restoreDraft} />}

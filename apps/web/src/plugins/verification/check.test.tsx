@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { CheckStatus, VerificationBlock } from '../../api/verification'
-import { CheckSettings } from './CheckSettings'
+import { CheckSettings, pairText } from './CheckSettings'
 import { LeanFacts } from './LeanProof'
 
 const ready: CheckStatus = { config: 'ready', command: ['sh', 'v/check.sh'], lean: 'v/lean', files: ['v/check.sh', 'v/report.lean'], print: 'p', approval: 'none' }
@@ -44,6 +44,13 @@ describe('검사 설정', () => {
     expect(settings({ last: { at: '2026-12-23T00:00:00Z', seconds: 3, error: 'type mismatch' } })).toContain('type mismatch')
     expect(settings({ result: { at: '2026-12-23T00:00:00Z', trusted: false, stale: false, items: 1, problems: [] } })).toContain('다시 검사할 때까지')
   })
+})
+
+it('라이브러리 코드와의 버전: 같음 · Lean이 다름 · mathlib의 커밋만 다름을 나누어 말한다', () => {
+  const p = { project: 'Lean', lean: 'v4.36.0', theirs: 'v4.36.0' }
+  expect(pairText({ ...p, same: true })).toBe('Lean · 같음 (Lean v4.36.0)')
+  expect(pairText({ ...p, same: false, theirs: 'v4.35.0' })).toContain('여기는 Lean v4.36.0, 그쪽은 v4.35.0')
+  expect(pairText({ ...p, same: false, mathlib: true })).toContain('mathlib의 커밋이 다름')
 })
 
 describe('Lean 증명', () => {

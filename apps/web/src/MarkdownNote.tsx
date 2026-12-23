@@ -1,4 +1,4 @@
-import type { EditBlocks, OtherBlocks } from './BlockMenu'
+import { labelOther, type EditBlocks, type OtherBlocks } from './BlockMenu'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { EditView } from './NoteToolbar'
 import { publishToc } from './noteScreen'
@@ -64,7 +64,7 @@ export const AUX_NOTE_COMMANDS: Command[] = [
 ]
 
 /** 끼워 넣은 블록의 띠에 있는 노트 이름을 누르거나 Enter: 원래 블록으로 (명세 123) */
-function followEmbed(e: React.MouseEvent | React.KeyboardEvent, open: (ref: string) => void): boolean {
+export function followEmbed(e: React.MouseEvent | React.KeyboardEvent, open: (ref: string) => void): boolean {
   const ref = e.target instanceof Element ? e.target.closest('.nb-from')?.closest<HTMLElement>('[data-ref]')?.dataset.ref : undefined
   if (!ref || ('key' in e && e.key !== 'Enter')) return false
   e.preventDefault()
@@ -123,9 +123,9 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     const names = new Map(outputs?.filter((o) => !o.missing).map((o) => [o.id, o.name]))
     return { ...base, block, output: (id: string) => names.get(id), claimCaution }
   }, [base, block, outputs, claimCaution])
-  const openRef = (ref: string) => { const b = block?.(ref); if (b) openBlock(rid, b) }
+  const openRef = (ref: string) => { const b = block?.(ref); if (b) openBlock(b.rid, b) }
   const openDetail = usePluginOpenBlock(), Mark = usePluginBlockMark()
-  const others = useMemo((): OtherBlocks | undefined => (file && blocks ? { doc: file, blocks, label: docsApi(rid).labelBlock } : undefined), [file, blocks, rid])
+  const others = useMemo((): OtherBlocks | undefined => (file && blocks ? { doc: file, blocks, label: labelOther } : undefined), [file, blocks])
   // 원고 그림 API는 연구·계산 노트만 받는다. 보조 노트의 로컬 그림은 읽기처럼 파일 위젯으로 둔다.
   const asset = useMemo(() => (file && kind === 'note' ? (name: string) => rapi.noteAssetUrl(file, name) : undefined), [file, kind, rapi])
   const editBlock = onBlock && ((change: (src: string) => string | null) => onBlock((full) => {

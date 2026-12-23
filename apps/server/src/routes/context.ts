@@ -21,6 +21,8 @@ export interface RouteContext {
   /** 지금 열려 있는 화면(실시간 알림 연결) 수 */
   clients: () => number
   wbOf: (rid: string) => Workbench
+  /** 작업과 블록이 있는 곳: 프로젝트이거나, LIBRARY_RID면 지식 라이브러리 (명세 123 차례 6). 다른 기능은 프로젝트만 다루므로 wbOf를 쓴다 */
+  taskWbOf: (rid: string) => Workbench
   /** 연구의 파일 감시를 켠다 (등록할 때) */
   ensureWatch: (rid: string) => void
   watchers: Map<string, FSWatcher>

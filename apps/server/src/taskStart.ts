@@ -42,26 +42,29 @@ const chatsOr = (chats: AgentChats | undefined): AgentChats => {
   return chats
 }
 
+/** 대화를 여는 프로젝트. 라이브러리의 작업은 코드가 있는 짝 저장소에서 열고 라이브러리도 함께 고친다(also) */
+type ChatAt = string | { rid: string; also: string[] }
 /** 사용자가 프로젝트에서 여는 보통 새 대화와 같은 길로 연다. 제목은 작업 제목이다 */
-function openChat(chats: AgentChats | undefined, rid: string, start: TaskStart, t: OpenedTask, more?: string): string {
+function openChat(chats: AgentChats | undefined, at: ChatAt, start: TaskStart, t: OpenedTask, more?: string): string {
   const live = chatsOr(chats)
   if (!live.hasAccount(start.agent ?? 'claude-code', start.account)) throw new WorkbenchError(404, tl('고른 계정이 이 컴퓨터에 없습니다. 계정을 다시 고르세요.', 'The picked account is not on this computer. Pick one again.'))
   const m = firstMessage(t, more)
-  return live.create({ rid, text: m.shown, title: t.title, ...start }, {}, m.prompt).id
+  const { rid, also } = typeof at === 'string' ? { rid: at, also: undefined } : at
+  return live.create({ rid, text: m.shown, title: t.title, ...(also && { scope: { kind: 'project' as const, also } }), ...start }, {}, m.prompt).id
 }
 
 /** 작업 추가 · 4절 「새 작업으로」 · 기록에서 전환이 함께 쓰는 만들기 */
-export function startTask(wb: Workbench, rid: string, input: NewTask, chats: AgentChats | undefined, now = new Date(), claim?: FirstClaim): { task: Task; already?: true } {
+export function startTask(wb: Workbench, at: ChatAt, input: NewTask, chats: AgentChats | undefined, now = new Date(), claim?: FirstClaim): { task: Task; already?: true } {
   const { start, record } = input
   if ((start || record) && !writesFormat2(wb)) throw new WorkbenchError(409, tl('작업 형식 2를 켠 저장소에서만 새 대화에 맡기거나 기록을 전환합니다.', 'Handing over to a new conversation and converting records need task format 2.'))
-  const open = start && ((t: OpenedTask) => openChat(chats, rid, start, t, claim?.more))
+  const open = start && ((t: OpenedTask) => openChat(chats, at, start, t, claim?.more))
   if (!record) return { task: createTask(wb, input, now, false, { open, claim }) }
   const file = readComments(wb.root, record.target)
   const q = file.comments.find((c) => c.id === record.id)
   if (!q || !isAgentKind(q.kind) || q.by) throw new WorkbenchError(404, tl('작업으로 전환할 질문이나 지시가 없습니다', 'No such question or instruction to convert'))
   const before = convertedTask(q)
   if (before) try { return { task: readTask(wb, before), already: true } } catch { /* 그 작업 파일을 지웠으면 새로 만든다 */ }
-  const row = chats?.recordChat(rid, record.target, record.id)
+  const row = chats?.recordChat(typeof at === 'string' ? at : at.rid, record.target, record.id)
   if (row && LIVE.has(row.state)) throw new WorkbenchError(409, tl('에이전트가 이 기록을 처리하는 중입니다. 끝나거나 멈춘 뒤에 전환하세요.', 'The agent is working on this record. Convert it after that ends or you stop it.'))
   const original = q.body.trim() || q.quote?.trim() || ''
   const quote = { text: original, source: `${quoted(original)}\n\n${sourceRecordText({ target: record.target, id: q.id, title: file.title }, { source: tl('출처', 'Source'), record: tl('기록', 'record') })}` }

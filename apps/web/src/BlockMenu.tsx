@@ -1,6 +1,7 @@
 import { BLOCK_KINDS, blockEmbeds, blockKindName, blockRefTo, editNoteBlock, findBlock, isTagName, removeBlockEmbed, toggleBlockRef, type BlockMark, type BlockPatch, type NoteBlock, parseNoteBlocks } from '@rw/core'
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { docsApi } from './api'
 import { flash } from './flash'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -15,7 +16,10 @@ export type EditBlocks = (change: (src: string) => string | null) => void
 export type BlockPage = 'main' | 'kind' | 'tags' | 'refs'
 
 /** 참조로 고를 다른 노트의 블록 (명세 123). label은 그 노트에 이름표를 붙이고 돌려준다 */
-export interface OtherBlocks { doc: string; blocks: (NoteBlock & Pick<FoundBlock, 'doc' | 'note' | 'n' | 'locked'>)[]; label(b: OtherBlocks['blocks'][number]): Promise<string> }
+export interface OtherBlocks { doc: string; blocks: (NoteBlock & Pick<FoundBlock, 'rid' | 'doc' | 'note' | 'n' | 'locked'>)[]; label(b: OtherBlocks['blocks'][number]): Promise<string> }
+
+/** 그 블록이 있는 곳(프로젝트 · 라이브러리)의 노트에 이름표를 붙인다 */
+export const labelOther: OtherBlocks['label'] = (b) => docsApi(b.rid).labelBlock(b)
 
 /** 메뉴를 연 뒤 그 블록이 바깥에서 바뀌었을 때 */
 export const BLOCK_CHANGED = () => t('그 사이 블록이 바뀌어 고치지 않았습니다. 다시 해 주세요.', 'Not changed: the block changed meanwhile. Try again.')
@@ -54,7 +58,7 @@ export function refItems(blocks: NoteBlock[], n: number, edit: EditBlocks, canLa
     }])),
     // 이미 고른 것을 앞에 둔다
     ...far.map((b) => ({ b, used: refs.filter((r) => foundAt.get(r) === b) })).sort((x, y) => Number(!!y.used.length) - Number(!!x.used.length)).map(({ b, used }): MoreItem => ({
-      id: `${b.doc}#${b.from}#${b.n}`, label: blockName(b), note: b.note, checked: !!used.length,
+      id: `${b.rid}#${b.doc}#${b.from}#${b.n}`, label: blockName(b), note: b.note, checked: !!used.length,
       ...(!b.label && b.locked && { disabled: true, tip: cannot }),
       onClick: async () => {
         if (used.length) return patch(blocks, n, edit, { refs: refs.filter((r) => !used.includes(r)) })

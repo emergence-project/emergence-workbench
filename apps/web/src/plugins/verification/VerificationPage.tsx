@@ -1,4 +1,4 @@
-import { BLOCK_KINDS, blockKindName } from '@rw/core'
+import { BLOCK_KINDS, blockKindName, LIBRARY_RID } from '@rw/core'
 import { BLOCK_STATES } from '@rw/core/plugins/verification'
 import { useState, type ReactNode } from 'react'
 import type { VerificationList } from '../../api/verification'
@@ -37,8 +37,8 @@ export function VerificationPage({ rid }: { rid: string }) {
   const [scope, setScope] = useState<Scope>('project')
   const own = useVerification(rid), all = useAllVerification(scope === 'all'), { data, error, refetch } = scope === 'all' ? all : own
   const at = usePicked(rid), here = findPicked(own.data?.blocks ?? [], at), failed = scope === 'all' ? all.data?.failed ?? [] : []
-  // 다른 프로젝트의 블록은 그 프로젝트로 가서 연다: 세부정보의 작업과 노트가 그 프로젝트의 것이다
-  const open = (b: Row) => { const to = b.rid ?? rid; if (to !== rid) go({ page: 'verification', rid: to }); showBlock(to, b) }
+  // 라이브러리의 블록은 그 개념노트로, 다른 프로젝트의 블록은 그 프로젝트로 가서 연다: 세부정보의 작업과 노트가 그 프로젝트의 것이다
+  const open = (b: Row) => { const to = b.rid ?? rid; if (to === LIBRARY_RID) go({ page: 'library', topic: b.doc }); else if (to !== rid) go({ page: 'verification', rid: to }); showBlock(to, b) }
   return <VerificationView key={scope} data={data} scope={scope} onScope={setScope} act={<CheckButton rid={rid} />} picked={here && { ...here, ...(scope === 'all' && { rid }) }} onOpen={open}
     head={<>
       {error && <Banner danger>{t('목록을 읽지 못했습니다: ', 'Could not read the list: ')}{error.message} <TextButton onClick={() => void refetch()}>{t('다시 읽기', 'Reload')}</TextButton></Banner>}

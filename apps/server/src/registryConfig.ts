@@ -13,7 +13,7 @@ import { TutorialSaved } from '@rw/core/contract/tutorial'
  * 연구 저장소 경로는 기기마다 다르므로 git 저장소가 아니라 여기에 둔다.
  */
 /** load()가 읽어 AppConfig로 옮기는 키. latex는 예전 서식 하나(latexTemplates로 옮김). 이 밖의 키는 저장할 때 그대로 둔다 */
-export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun', 'multiDevice', 'tutorial', 'librarySync'])
+export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun', 'multiDevice', 'tutorial', 'librarySync', 'libraryCode'])
 
 export interface AppConfig {
   engine: Engine
@@ -21,6 +21,8 @@ export interface AppConfig {
   library?: string
   /** 라이브러리를 여러 컴퓨터에서 맞추는 방식 (명세 91). 'folder'면 iCloud Drive 같은 동기화 폴더가 맞추고 앱은 라이브러리를 GitHub로 올리거나 받지 않는다. 없으면 github */
   librarySync?: 'folder'
+  /** 라이브러리와 짝인 저장소(등록한 프로젝트의 id): 여러 연구가 함께 쓰는 검증 코드를 둔다 (명세 123) */
+  libraryCode?: string
   /** Obsidian vault 폴더 (읽기만, 지식 화면). 없으면 보이지 않는다 */
   study?: string
   /** Topic Review 폴더 (읽기만, 지식 화면). 없으면 보이지 않는다 */

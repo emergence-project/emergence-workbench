@@ -7,6 +7,7 @@ import { StatusDot } from '../../parts/StatusDot'
 import { Tag } from '../../parts/Tag'
 import { href } from '../../router'
 import { CheckDialog, CheckTrouble, needsUser, RunButton, useCheck, useCheckDo } from './CheckSettings'
+import { useCodeRid } from './pick'
 
 type Lean = NonNullable<VerificationBlock['lean']>
 /** 단계의 이름과, 그 단계가 말해 주는 것 */
@@ -32,6 +33,11 @@ export function LeanFacts({ rid, lean }: { rid: string; lean: Lean }) {
 
 /** 세부정보의 「Lean 증명」: 이 블록의 이름표가 붙은 Lean 선언과 마지막 검사의 결과 */
 export function LeanProof({ rid, b }: { rid: string; b: VerificationBlock }) {
+  const code = useCodeRid(rid)
+  return code ? <LeanAt rid={code} b={b} /> : null
+}
+/** rid = 검증 코드가 있는 프로젝트 */
+function LeanAt({ rid, b }: { rid: string; b: VerificationBlock }) {
   const { data: s, error } = useCheck(rid), act = useCheckDo(rid), [open, setOpen] = useState(false)
   if (error) return <p className="error-text">{error.message}</p>
   // 검사 명령이 없는 프로젝트는 한 줄로 알리기만 한다: 수치 · 기호 계산만 쓸 수도 있다

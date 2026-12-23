@@ -2,6 +2,7 @@
 // - 10초 동안 모아 한 번에 보낸다(중앙의 묶음과 같은 값). 대화가 일하는 중이면 차례가 끝난 뒤에 보낸다.
 // - 대화에 넣는 데 성공했을 때만 sent-at을 적는다. 받을 대화가 없거나(맡은 대화 없음 · 보관 · 끝남) 사용자가 멈춰 두었으면 깨우지 않고, 새 대화를 열지 않는다.
 // - 기다리는 것은 메모리에만 둔다: 앱이 다시 켜지면 sent-at이 없는 의견은 「의견 전달 못 함」으로 남고, 사용자가 다시 보낸다.
+import { LIBRARY_RID } from '@rw/core'
 import type { OpinionDelivery, Task } from '@rw/core/contract/tasks'
 import type { AgentChats } from './agentChats.js'
 import { LIVE } from './agentChatsBase.js'
@@ -32,7 +33,8 @@ export class TaskOpinions {
   /** 의견을 받을 대화: 이 컴퓨터의 이 프로젝트 대화이고 보관하지 않은 것만 */
   private receiver(rid: string, t: Task) {
     const row = t.v2?.chat ? this.chats()?.list().find((c) => c.id === t.v2?.chat) : undefined
-    return row && row.rid === rid && !row.archived ? row : undefined
+    // 라이브러리의 작업은 짝 저장소의 대화가 맡는다 (taskStart.ts ChatAt)
+    return row && (row.rid === rid || (rid === LIBRARY_RID && row.scope.also?.includes(rid))) && !row.archived ? row : undefined
   }
 
   /** 지금 이 작업의 의견이 어디까지 갔나 */

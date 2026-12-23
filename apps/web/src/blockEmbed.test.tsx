@@ -48,9 +48,10 @@ describe('끼워 넣은 블록', () => {
 
 describe('다른 노트의 블록을 참조로 고르기', () => {
   const mine = parseNoteBlocks('> [!corollary] Mine\n> C.\n> Uses: [[Old name#^aa111]]\n')
+  const far = facts.map((b) => ({ ...b, rid: 'p' }))
   let out: string | null = null
   const edit = (f: (s: string) => string | null) => { out = f('> [!corollary] Mine\n> C.\n> Uses: [[Old name#^aa111]]\n') }
-  const others = { doc: 'main/note.md', blocks: facts, label: async () => 'nn222' }
+  const others = { doc: 'main/note.md', blocks: far, label: async () => 'nn222' }
   it('이미 참조한 것은 노트 이름이 바뀌었어도 켜짐으로 보이고, 누르면 뺀다', async () => {
     const items = refItems(mine, 0, edit, true, others)
     expect(items.map((i) => [i.label, i.note, i.checked])).toEqual([['SSA', 'Entropy <facts>', true], ['No label', 'Entropy <facts>', false]])
@@ -61,7 +62,7 @@ describe('다른 노트의 블록을 참조로 고르기', () => {
     expect(tagItems(mine, 0, edit, others).map((i) => [i.label, i.checked])).toEqual([['qi', false]])
   })
   it('블록이 많으면 앞의 12개와 찾기 칸을 보인다', () => {
-    const many = { ...others, blocks: place('b/note.md', 'B', Array.from({ length: 15 }, (_, i) => `> [!lemma] L${i}\n> x.\n`).join('\n')) }
+    const many = { ...others, blocks: place('b/note.md', 'B', Array.from({ length: 15 }, (_, i) => `> [!lemma] L${i}\n> x.\n`).join('\n')).map((b) => ({ ...b, rid: 'p' })) }
     const show = (o: typeof others) => renderToStaticMarkup(<BlockMenuBody blocks={mine} n={0} page="refs" setPage={() => {}} close={() => {}} edit={edit} canLabel others={o} />)
     expect(show(many).match(/>L\d+</g)).toHaveLength(12)
     expect(show(many)).toContain('제목이나 노트 이름으로 찾기')

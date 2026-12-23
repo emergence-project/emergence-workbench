@@ -250,6 +250,26 @@ export function removeBlockEmbed(src: string, n: number, ref: string): string | 
   return before + (/(?:^|\n)[ \t]*\r?\n$/.test(before) ? after.replace(/^[ \t]*\r?\n/, '') : after)
 }
 
+/** 이름표가 있는 블록을 들어낸다: text는 이름표 줄까지의 원문, rest는 그 자리에 put을 둔 나머지 글 */
+export function cutNoteBlock(src: string, label: string, put: string): { text: string; rest: string } | null {
+  const f = find(src).find((x) => x.block.label === label)
+  if (!f) return null
+  const to = f.labelLine === undefined ? f.block.to : linesOf(src)[f.labelLine]!.to
+  return { text: src.slice(f.block.from, to), rest: src.slice(0, f.block.from) + put + src.slice(to) }
+}
+
+/** 이름표를 가리키는 참조와 끼워 넣기를 to가 준 글(`노트#^이름표`)로 바꾼다. null이면 그대로 둔다 */
+export function moveBlockRefs(src: string, to: (label: string) => string | null): string {
+  const next = (ref: string) => { const label = BLOCK_REF.exec(ref)?.[2]; return (label && to(label)) || ref }
+  let out = src
+  for (const b of parseNoteBlocks(out).reverse()) {
+    const refs = b.refs.map(next)
+    if (refs.some((r, i) => r !== b.refs[i])) out = setNoteBlock(out, b, { refs: [...new Set(refs)] })
+  }
+  for (const e of blockEmbeds(out).reverse()) if (next(e.ref) !== e.ref) out = out.slice(0, e.from) + out.slice(e.from, e.to).replace(e.ref, () => next(e.ref)) + out.slice(e.to)
+  return out
+}
+
 /** 참조 · 태그 · 이름표를 뺀 블록 하나의 Markdown */
 export const blockMarkdown = (b: Pick<NoteBlock, 'kind' | 'color' | 'title' | 'body'>) =>
   [`[!${b.kind}${b.color ? `|${b.color}` : ''}] ${b.title}`, ...(b.body ? b.body.split('\n') : [])].map((l) => `> ${l}`.trimEnd()).join('\n')

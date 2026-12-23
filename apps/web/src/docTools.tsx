@@ -1,11 +1,17 @@
+import { LIBRARY_RID, parseNoteBlocks } from '@rw/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ConflictError, docsApi, type DocReviewChoice, type NoteDoc } from './api'
 import { askConfirm } from './askText'
 import type { FlashAction } from './flash'
 import type { ToolbarItem } from './NoteToolbar'
+import { go } from './router'
 import { Tag } from './parts/Tag'
 import { TRASH_DAYS } from './noteTrash'
 import { eulReul, josa, plural, revealLabel, t } from './i18n'
+
+/** 블록을 쓰는 노트: 한 노트가 여러 블록을 써도 한 줄 */
+const userRows = (users: { rid: string; doc: string; note: string; project?: string }[]) => [...new Map(users.map((u) => [`${u.rid}:${u.doc}`, { label: u.note, ...(u.project && { meta: u.project }) }])).values()]
+const labelsOf = (body: string) => parseNoteBlocks(body).flatMap((b) => b.label ?? [])
 
 /**
  * 노트 문서 도구 (명세 70): 개념노트와 프로젝트 마크다운 노트가 같은 코드로 하는 일.
@@ -27,6 +33,8 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
   const [busy, setBusy] = useState(false)
   /** 고치려고 잠시 풀었다: 편집 완료 때 다시 잠근다 */
   const relock = useRef(false)
+  /** 고치기 전에 있던 블록의 이름표: 편집 완료 때 지운 블록을 찾는다 (명세 123) */
+  const had = useRef<string[]>([])
   const api = docsApi(rid)
   const reload = useCallback(async (): Promise<NoteDoc | null> => {
     if (!doc) return null
@@ -68,6 +76,7 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
   /** 고치기를 시작할 때: 잠긴 노트면 고치는 동안만 푼다. 풀지 못하면 false */
   const beginEdit = async (): Promise<boolean> => {
     const n = d ?? await reload()
+    had.current = labelsOf(n?.body ?? '')
     if (!n?.locked) return true
     if (!await head({ locked: false }, n)) return false
     relock.current = true
@@ -76,6 +85,23 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
   }
   /** 편집 완료 뒤: 잠시 푼 노트를 다시 잠근다 (저장 결과가 오기 전일 수 있어 다시 읽고 잠근다) */
   const endEdit = async (): Promise<void> => {
+    await relockNote()
+    const was = had.current
+    had.current = []
+    if (!was.length) return
+    const n = await reload(), now = new Set(labelsOf(n?.body ?? ''))
+    if (!n) return
+    const users = await api.blockUsers(was.filter((l) => !now.has(l)), n.doc).catch(() => []), [first] = users
+    if (!first) return
+    const open = await askConfirm({
+      title: t('다른 노트가 쓰는 블록을 지웠습니다', 'You deleted a block that other notes use'),
+      items: userRows(users),
+      hint: t('이 노트들에는 「블록을 찾을 수 없음」이 보입니다. 지운 글은 버전 기록에 있습니다.', 'These notes now show "Block not found". The deleted text is in the version history.'),
+      ok: t('쓰는 노트 열기', 'Open the note'), no: t('닫기', 'Close'),
+    })
+    if (open) go(first.rid === LIBRARY_RID ? { page: 'library', topic: first.doc } : { page: 'part', rid: first.rid, file: first.doc })
+  }
+  const relockNote = async (): Promise<void> => {
     if (!relock.current) return
     relock.current = false
     const n = await reload()
@@ -93,10 +119,11 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
 
   const remove = async () => {
     if (!d) return
-    const links = await api.backlinks(d.doc).catch(() => 0)
+    const [links, users] = await Promise.all([api.backlinks(d.doc).catch(() => 0), api.blockUsers(labelsOf(d.body), d.doc).catch(() => [])])
     const ok = await askConfirm({
       title: t(`"${d.title}"${eulReul(d.title)} 지울까요?`, `Delete "${d.title}"?`),
-      hint: [links > 0 ? t(`다른 노트 ${links}개가 이 노트를 링크합니다. 그 링크는 노트 없는 링크가 됩니다.`, `${plural(links, 'other note')} link to this note. Those links will point to no note.`) : '',
+      ...(users.length > 0 && { items: userRows(users) }),
+      hint: [users.length > 0 ? t('위의 노트가 이 노트의 블록을 씁니다. 그 자리에는 「블록을 찾을 수 없음」이 보입니다.', 'The notes above use blocks of this note. They will show "Block not found" there.') : '', links > 0 ? t(`다른 노트 ${links}개가 이 노트를 링크합니다. 그 링크는 노트 없는 링크가 됩니다.`, `${plural(links, 'other note')} link to this note. Those links will point to no note.`) : '',
         t(`${TRASH_DAYS}일 보관한 뒤 지웁니다.`, `Kept for ${TRASH_DAYS} days, then deleted.`)].filter(Boolean).join(' '),
       ok: t('삭제', 'Delete'),
     })
