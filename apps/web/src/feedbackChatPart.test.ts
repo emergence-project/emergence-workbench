@@ -70,4 +70,30 @@ describe('sinceReport', () => {
     expect(sinceReport([...items, last], A)).toEqual({ at: '2026-12-23T01:48:00Z', text: '거의 다 만들었습니다' })
     expect(sinceReport([...items, last, answer(A), text('끝')], A)).toBeUndefined()
   })
+
+  // 앱이 이어 맡기며 보낸 지시문은 사용자의 말이 아니다: 그 뒤의 에이전트 글만으로는 줄이 서지 않는다
+  it('does not count the prompt the app sends again as the user speaking', () => {
+    const again = user(`이 대화가 맡은 피드백 항목에 새 글이 왔습니다. 피드백 처리 규칙대로 이어서 처리해 주세요.\n\n- key: ${A}\n- 차례인 이유: 진행`)
+    const items = [user('맡김'), answer(A), text('맺음말'), again, at(text('이어서 보는 중입니다'), '2026-12-23T02:00:00Z')]
+    expect(sinceReport(items, A)).toBeUndefined()
+    // 사용자가 그 뒤에 직접 말하면 다시 선다
+    const last = at(text('고치는 중입니다'), '2026-12-23T02:05:00Z')
+    expect(sinceReport([...items, user('언제 끝나?'), last], A)).toEqual({ at: '2026-12-23T02:05:00Z', text: '고치는 중입니다' })
+  })
+
+  // 앱이 보내는 알림(CI 실패 · main과 부딪힘)의 글은 서버 파일에서 읽는다: 서버가 글을 바꾸거나 알림을 더하면 여기서 걸린다
+  it('does not count the notices the app sends (CI failed, conflict) as the user speaking', () => {
+    const src = fs.readFileSync(new URL('../../server/src/agentFeedbackTick.ts', import.meta.url), 'utf8')
+    const sends = src.split('\n').filter((l) => l.includes('this.send('))
+    const notices = sends.flatMap((l) => {
+      const m = /text: t\((['`])((?:(?!\1).)*)\1(?:\.trim\(\))?, (['`])((?:(?!\3).)*)\3/.exec(l)
+      return m ? [m[2]!, m[4]!] : []
+    }).map((s) => s.replace('${c.ciRetries}', '1').replace("${ck.log ?? ''}", 'log'))
+    // 알림 둘(한국어 · 영어)과 이어 맡기는 지시문 하나: 보내는 곳이 늘면 그 글도 사용자의 말에서 빼야 한다
+    expect(notices).toHaveLength(4)
+    expect(sends.filter((l) => !l.includes('text: t(')).map((l) => /text: (\w+)\(/.exec(l)?.[1])).toEqual(['feedbackAgainPrompt'])
+    for (const notice of notices) {
+      expect(sinceReport([user('맡김'), answer(A), text('맺음말'), user(notice), at(text('고치는 중입니다'), '2026-12-23T02:00:00Z')], A), notice).toBeUndefined()
+    }
+  })
 })
