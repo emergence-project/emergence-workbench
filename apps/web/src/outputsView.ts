@@ -14,6 +14,23 @@ export function useOutputs(rid: string, enabled = true) {
 const names = new Map<string, string>()
 export const outputName = (rid: string, id: string): string => names.get(`${rid}/${id}`) ?? id
 
+const PICTURE = /\.(png|jpe?g|gif|svg|webp|eps)$/i
+const FIGURE_DIR = /^(figs?|figures?|images?|img|plots?|그림)$/i
+/**
+ * 저장소에 이미 있는 그림: 그림 확장자의 파일과, 그림 폴더(figs · figures · images …) 안의 PDF (그 밖의 PDF는 논문 · 원고라 세지 않는다).
+ * 작업물 폴더와 점으로 시작하는 폴더는 뺀다. first = 그림이 가장 많은 폴더의 첫 그림
+ */
+export function repoFigures(files: readonly { path: string }[]): { count: number; first: string | null } {
+  const dirs = new Map<string, string[]>()
+  for (const { path } of files) {
+    const seg = path.split('/').slice(0, -1), dir = seg.join('/')
+    if (seg.some((s) => s.startsWith('.')) || path.startsWith('workbench/outputs/')) continue
+    if (PICTURE.test(path) || (/\.pdf$/i.test(path) && seg.some((s) => FIGURE_DIR.test(s)))) dirs.set(dir, [...(dirs.get(dir) ?? []), path])
+  }
+  const groups = [...dirs.values()].sort((a, b) => b.length - a.length)
+  return { count: groups.reduce((n, g) => n + g.length, 0), first: groups[0]?.[0] ?? null }
+}
+
 /** 작업물을 가운데 탭으로 연다 (카드 두 번 누르기 · ⋯ 「탭으로 열기」 · 대화 안 카드) */
 export const openOutputTab = (rid: string, id: string) => go({ page: 'output', rid, id })
 
