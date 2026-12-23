@@ -1,6 +1,7 @@
 // 작업물 화면 (12/2 사용자 결정 「작업물 · Outputs」, docs/repo-format.md §17): 프로젝트 › 자료 › 작업물.
 // 작업물은 노트와 원고를 뺀 파일(계산 결과 · 데이터 · 그림 · 보고서 · 시안)이고, 대화가 add_output으로 건넨다.
 // 정사각 여는 카드의 격자 · 접힌 보관 칸 · 고르기와 삭제 확인 창. 고른 것의 판 · 근거는 오른쪽 정보 칸(OutputInfo.tsx)
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { Card, CardActions, CardTurn } from './parts/Card'
 import { CardGrid } from './parts/CardGrid'
@@ -8,11 +9,12 @@ import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Icon } from './icons'
 import { plural, t } from './i18n'
 import { go } from './router'
-import { openRight } from './noteScreen'
+import { openRight, wantRepoFile } from './noteScreen'
+import { qk } from './queries'
 import { OutputPreview, VersionWho } from './OutputPreview'
 import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
-import { bytes, filterOutputs, formatLabel, GROUP_LABEL, keepOutputOrder, NO_FILTER, onSecondPress, openOutputTab, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
-import type { OutputRow } from './api'
+import { bytes, filterOutputs, formatLabel, GROUP_LABEL, keepOutputOrder, NO_FILTER, onSecondPress, openOutputTab, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, repoFigures, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort } from './outputsView'
+import { api, type OutputRow } from './api'
 import { Empty, EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
 import { IconButton, TextButton } from './parts/Button'
@@ -57,6 +59,16 @@ export function OutputCard({ rid, o, on, picking = false, chosen = false, menu, 
         <span className="kcard-when">{whenShort(o.updated)}</span>
       </>} />
   )
+}
+
+/** 빈 작업물 화면: 저장소에 이미 있는 그림의 수와 파일 화면으로 가는 링크 (12/18 02:05). 그림이 없거나 목록을 읽지 못하면 보이지 않는다 */
+export function RepoFiguresLine({ rid }: { rid: string }) {
+  const tree = useQuery({ queryKey: qk.repoTree(rid), queryFn: () => api.research(rid).repoTree() }).data
+  const { count, first } = useMemo(() => repoFigures(tree?.files ?? []), [tree])
+  if (!first) return null
+  const more = tree?.truncated ? '+' : ''
+  return <p>{t(`저장소에는 그림 ${count}${more}개가 있습니다.`, `The repository has ${more ? `${count}+ figures` : plural(count, 'figure')}.`)}{' '}
+    <TextButton title={first} onClick={() => { wantRepoFile(rid, first); go({ page: 'repo', rid }) }}>{t('파일에서 보기', 'View in files')}</TextButton></p>
 }
 
 export function OutputsPage({ rid }: { rid: string }) {
@@ -119,8 +131,9 @@ export function OutputsPage({ rid }: { rid: string }) {
         <IconButton sm className="tip-end" data-ui="작업물 선택" data-tip={t('여럿 고르기', 'Select several')} aria-label={t('여럿 고르기', 'Select several')} disabled={!all.length} onClick={() => setPicked(new Set())}>{Icon.pick}</IconButton>
       </div>}
       {!all.length ? <EmptyBox className="outputs-empty">
-        <p>{t('아직 작업물이 없습니다.', 'No outputs yet.')}</p>
+        <p>{t('아직 작업물이 없습니다. 에이전트가 건넨 파일이 여기에 보입니다.', 'No outputs yet. Files that agents hand over appear here.')}</p>
         <p className="muted">{t('대화가 계산 결과 · 데이터 · 그림 · 보고서 같은 파일을 만들면 여기로 건넵니다(add_output). 노트와 원고는 작업물이 아닙니다.', 'When a conversation makes a file such as a computed result, data, a figure or a report, it hands it over here (add_output). Notes and manuscripts are not outputs.')}</p>
+        <RepoFiguresLine rid={rid} />
       </EmptyBox> : <>
         {live.length > 0 ? <CardGrid min="150px" className="outputs-grid">{live.map(card)}</CardGrid> : <p className="muted outputs-none">{filtered ? t('필터에 맞는 작업물이 없습니다.', 'No outputs match the filter.') : t('보관하지 않은 작업물이 없습니다.', 'Every output is archived.')}</p>}
         {archived.length > 0 && <div className="outputs-fold" data-ui="작업물 보관 칸">
