@@ -479,9 +479,10 @@ export const DEFAULT_SCREENS = [
   // 프로젝트의 에이전트 화면과 그 대화 목록 (명세 114)
   ['project-agent', '#/r/{rid}/agent', '최근 작업 줄'],
   ['project-agent-chats', '#/r/{rid}/agent/chats', '[data-ui="프로젝트 대화 목록"] [data-ui="대화 줄"]'],
-  ['outputs', '#/r/{rid}/outputs', '작업물 카드'],
-  ['outputs-info', '#/r/{rid}/outputs', '작업물 판', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)'],
-  ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(4)', '[data-ui="작업물 화면"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(3)']],
+  // 작업물은 작업별 묶음으로 보인다 (명세 114): shots.mjs가 색 바꾸기 그림과 2절 보고를 쓰는 작업 하나를 넣고 outputs-delete 뒤에 뺀다. 둘째 카드가 보고서, 넷째가 그래프 표다
+  ['outputs', '#/r/{rid}/outputs', '작업물 작업 묶음'],
+  ['outputs-info', '#/r/{rid}/outputs', '작업물 판', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=1'],
+  ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=3', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=1']],
   // 삭제 확인 창: 앞 화면(outputs-pick)이 고른 두 개(하나는 쓰임)를 그대로 두고 「삭제」를 누른다 (같은 주소라 고른 것이 남는다)
   ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', '선택 삭제'],
   // 작업물 탭 (12/22): 표 한 장을 가운데 탭으로. 머리줄 · 붙은 머리 행 · 줄 수 (예제 파일은 fixtures/sandbox-extra/workbench/outputs)

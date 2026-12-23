@@ -18,7 +18,7 @@ import { sampleDir } from './sample-dir.mjs'
 import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
 import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
 import { endTaskDocs, seedTaskDocs } from './task-docs.mjs'
-import { seedTaskList } from './task-list.mjs'
+import { seedOutputTask, seedTaskList } from './task-list.mjs'
 import { seedVerification } from './verification.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 
@@ -141,6 +141,7 @@ try {
   let central = ''
   /** 작업 문서 화면의 작업 id들 (task-docs.mjs) */
   let taskDocs = null
+  let dropOutputTask = () => {}
   // 중앙이 연 하위 대화 (11/30): 시안 카드를 연 앱 고치기 · 중앙이 전한 말로 계획 카드를 기다리는 프로젝트 작성
   let kidapp = ''
   let kidplan = ''
@@ -200,6 +201,8 @@ try {
     if (name === 'note-history') {
       try { seedNoteHistory(researches[0].path, 'workbench/topics/kempe/list-coloring/note.md') } catch (e) { problems.push(`${name}: 예제 노트 이력을 만들지 못함 (${e.message})`) }
     }
+    // 작업물의 작업별 묶음 (명세 114): outputs-delete까지만 둔다
+    if (name === 'outputs') dropOutputTask = seedOutputTask(researches[0].path, options.lang)
     // 작업 목록의 상태들 (명세 108): 형식 2 작업과 읽지 못하는 작업을 이때부터 넣는다 (맨 끝에 가까운 화면들). 앞 화면의 보기가 남지 않게 새로 연다
     if (name.startsWith('task-list-')) {
       // 앞 화면들이 열어 둔 탭을 비운다: 새로 열 때 뒤에 있는 개념노트 탭까지 다시 읽는다
@@ -962,7 +965,8 @@ try {
         // 주제 · 노트 위젯은 펴면 칸 안에서 내리지 않고 내용만큼 늘어 아래 위젯을 민다 (12/13, #1274). 늘어난 위젯은 잘리지 않아야 한다
         let grown = 0
         for (const item of document.querySelectorAll('.wg-item.is-grown')) {
-          grown++
+          // 소개 위젯은 접혀 있어도 내용만큼 늘어나 있다(12/23): 펴진 것만 센다
+          if (item.querySelector('.wg-more[aria-expanded="true"]')) grown++
           for (const el of item.querySelectorAll('.wg-body, .ov-widget, .ov-scroll')) {
             if (el instanceof HTMLElement && el.scrollHeight > el.clientHeight + 1) out.push(`${item.getAttribute('data-widget')}: 늘어난 위젯이 잘림 (${el.className})`)
           }
@@ -971,9 +975,12 @@ try {
       })
       const closed = await check()
       const bad = [...closed.out]
-      const toggle = page.locator('.wg-item .wg-more').first()
+      // 「더 보기」마다 하나씩 펴 본다 (12/23: 첫째만 누르면 소개가 첫째일 때 노트 · 주제를 보지 못한다)
+      const toggles = page.locator('.wg-item .wg-more:visible')
+      const count = await toggles.count()
       let tried = '펼칠 것 없음'
-      if (await toggle.count()) {
+      for (let i = 0; i < count; i++) {
+        const toggle = toggles.nth(i)
         await toggle.click()
         const open = await check()
         if (open.opened + open.grown !== 1) bad.push(`펼친 상자가 ${open.opened}개, 늘어난 위젯이 ${open.grown}개`)
@@ -987,8 +994,8 @@ try {
           more: [...document.querySelectorAll('.wg-item .wg-more')].filter((el) => el.getClientRects().length > 0).length,
         }))
         if (after.stuck.length) bad.push(`접은 뒤 내린 자리에 남음: ${after.stuck.join(', ')}`)
-        if (after.more === 0) bad.push('접은 뒤 「더 보기」가 사라짐')
-        tried = '펴고 내리고 접음'
+        if (after.more !== count) bad.push(`접은 뒤 「더 보기」가 ${count}개에서 ${after.more}개로 바뀜`)
+        tried = `${count}개를 하나씩 펴고 내리고 접음`
       }
       console.log(`  위젯 넘침 ${bad.length ? `틀림: ${bad.join(' · ')}` : '맞음'} (${tried})`)
       for (const b of bad) problems.push(`${name}: 위젯 넘침 — ${b}`)
@@ -1044,6 +1051,7 @@ try {
       for (const o of shotOutputs) await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(o.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseHash: o.hash }) }).then((r) => { if (!r.ok) problems.push(`${name}: 건넨 작업물 ${o.id}를 지우지 못함 (${r.status})`) })
       shotOutputs = []
     }
+    if (name === 'outputs-delete') dropOutputTask()
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
     if (name === 'agent-drop') await page.evaluate(() => window.dispatchEvent(new Event('dragend')))
     // 붙인 그림이 새 대화 초안으로 남아 뒤 화면에 찍히지 않게 뺀다

@@ -40,6 +40,8 @@ export interface RenderOptions {
   block?(ref: string): PlacedBlock | null | undefined
   /** 있는 작업물의 이름 (연구노트). 주면 글 속 작업물 경로를 이름 칩으로 그린다 (outputMention.ts) */
   output?(id: string): string | undefined
+  /** `…` 하나 전체가 저장소의 파일 경로나 커밋 번호면 그 링크의 HTML (연구노트 읽기 화면, noteRefs.ts). 없으면 코드 글씨 그대로 */
+  code?(text: string): string | undefined
   /** 출처 링크 (명세 109)를 누르면 갈 주소. 없으면 링크의 글만 보인다 */
   claimHref?(ref: ClaimRef): string
   /** 출처 링크 뒤에 붙일 주의 태그의 글. 없으면 붙이지 않는다 */
@@ -121,6 +123,7 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
   drawImages(tokens, opts, (s) => { for (let i = 0; i < 3; i++) s = s.replace(/\u0001(\d+)\u0001/g, (_, n: string) => plains[Number(n)] ?? ''); return s })
   foldProofs(tokens, (s) => s.replace(/\u0001(\d+)\u0001/g, (_, n: string) => slots[Number(n)] ?? ''))
   drawBlocks(tokens)
+  drawCode(tokens, opts.code)
   drawClaims(tokens, opts)
   let html = md.renderer.render(tokens, md.options, {})
   // 콜아웃: <blockquote><p>[!type] 제목<br> …  또는  <blockquote><p>[!type] 제목</p>
@@ -175,6 +178,21 @@ function drawImages(tokens: Token[], { image, picture }: Pick<RenderOptions, 'im
       continue
     }
     for (const kid of kids) if (kid.type === 'image') Object.assign(kid, { content: draw(kid).html, type: 'html_inline', tag: '', children: null })
+  }
+}
+
+/** 코드 글씨를 링크로 (RenderOptions.code). 이미 링크인 글 속은 그대로 둔다 */
+function drawCode(tokens: Token[], code: RenderOptions['code']): void {
+  if (!code) return
+  for (const { type, children } of tokens) {
+    if (type !== 'inline' || !children) continue
+    let links = 0
+    for (const kid of children) {
+      if (kid.type === 'link_open') links++
+      else if (kid.type === 'link_close') links--
+      const html = kid.type === 'code_inline' && !links ? code(kid.content.trim()) : undefined
+      if (html) Object.assign(kid, { type: 'html_inline', tag: '', content: html })
+    }
   }
 }
 

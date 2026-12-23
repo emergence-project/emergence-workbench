@@ -14,6 +14,7 @@ import { openBlock, useProjectBlocks } from './noteBlocks'
 import { withEmbeds } from './ObsidianMarkdown'
 import { usePluginBlockMark, usePluginOpenBlock } from './plugins'
 import { NoteMarkdown } from './NoteMarkdown'
+import { filePressed, useNoteRefs } from './noteRefs'
 import { outputPressed } from './outputMention'
 import { useOutputs } from './outputsView'
 import { goNewTab } from './workspaceTabs'
@@ -73,13 +74,14 @@ export function followEmbed(e: React.MouseEvent | React.KeyboardEvent, open: (re
   return true
 }
 
-/** 노트 속 작업물 칩을 누르거나 Enter: 그 작업물을 탭으로. 나눈 화면이면 옆 칸에(openRoute), 아니면 노트 탭을 그대로 둔 새 탭으로 */
+/** 노트 속 작업물 · 파일 칩을 누르거나 Enter: 그것을 탭으로. 나눈 화면이면 옆 칸에(openRoute), 아니면 노트 탭을 그대로 둔 새 탭으로 */
 function followOutput(rid: string, e: React.MouseEvent | React.KeyboardEvent): boolean {
-  const id = outputPressed({ target: e.target, ...('key' in e && { key: e.key }) })
-  if (!id) return false
+  const at = { target: e.target, ...('key' in e && { key: e.key }) }
+  const id = outputPressed(at), path = filePressed(at)
+  if (!id && !path) return false
   e.preventDefault()
   e.stopPropagation()
-  goNewTab({ page: 'output', rid, id })
+  goNewTab(id ? { page: 'output', rid, id } : { page: 'file', rid, path: path! })
   return true
 }
 
@@ -123,6 +125,9 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     const names = new Map(outputs?.filter((o) => !o.missing).map((o) => [o.id, o.name]))
     return { ...base, block, output: (id: string) => names.get(id), claimCaution }
   }, [base, block, outputs, claimCaution])
+  // 파일 경로 · 커밋 링크는 읽기 화면에만 (12/23): 고치는 화면은 적은 글 그대로 보인다
+  const code = useNoteRefs(rid, useMemo(() => (editing ? '' : withEmbeds(body, block)), [editing, body, block]))
+  const readOptions = useMemo(() => ({ ...options, code }), [options, code])
   const openRef = (ref: string) => { const b = block?.(ref); if (b) openBlock(b.rid, b) }
   const openDetail = usePluginOpenBlock(), Mark = usePluginBlockMark()
   const others = useMemo((): OtherBlocks | undefined => (file && blocks ? { doc: file, blocks, label: labelOther } : undefined), [file, blocks])
@@ -168,7 +173,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     <div ref={scroller} className="scroll md-note-read" onClick={(e) => { if (!followEmbed(e, openRef) && !followOutput(rid, e)) followLink(rid, e) }} onKeyDown={(e) => { if (!followEmbed(e, openRef)) followOutput(rid, e) }} data-ui="노트 본문">
       {head}
       <div className="page-body cn-body md-note-body">
-        {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={options} asset={asset} onBlock={editBlock} otherBlocks={others} openRef={openRef} onBlockHistory={file ? (b) => openBlockHistory(rid, file, b) : undefined}
+        {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={readOptions} asset={asset} onBlock={editBlock} otherBlocks={others} openRef={openRef} onBlockHistory={file ? (b) => openBlockHistory(rid, file, b) : undefined}
           blockMark={file && Mark ? (at) => <Mark rid={rid} doc={file} at={at} /> : undefined}
           onBlockDetail={file && openDetail ? (n, label) => openDetail(rid, { doc: file, n, ...(label && { label }) }) : undefined} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
         {file && <NoteSuggestions rid={rid} file={file} body={scroller} />}

@@ -4,6 +4,7 @@
  * 대화 기록은 앱 설정 폴더의 agent-chats/<id>.json (연구 저장소에는 넣지 않는다).
  */
 import { z } from 'zod'
+import { PROJECT_DESCRIPTION_MAX } from '../char-count.js'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
 export * from './agentChatsItems.js'
@@ -70,7 +71,7 @@ export type FeedbackCardAsked = z.infer<typeof FeedbackCardAsked>
  * 프로젝트 제안 카드 (12/14 피드백 14:38). POST /agent-central/project/add (중앙의 project_propose): 중앙 대화에 카드를 연다(아무것도 만들지 않음).
  * POST /agent-chats/:id/project-card (화면만): made = 화면이 POST /researches/new로 만든 뒤 그 rid를 알린다(edit = 고쳐서 만든 글), drop = 만들지 않기
  */
-export const ProjectCardAskBody = z.object({ title: z.string().trim().min(1).max(120), parent: z.string().trim().max(500).optional(), goal: z.string().trim().max(300).optional() }).strict()
+export const ProjectCardAskBody = z.object({ title: z.string().trim().min(1).max(120), parent: z.string().trim().max(500).optional(), goal: z.string().trim().max(PROJECT_DESCRIPTION_MAX).optional() }).strict()
 export const ProjectCardAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['made', 'drop']), rid: z.string().optional(), edit: ProjectCardText.optional() }).strict()
 export type ProjectCardAskBody = z.infer<typeof ProjectCardAskBody>
 export type ProjectCardAnswerBody = z.infer<typeof ProjectCardAnswerBody>

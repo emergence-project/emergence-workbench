@@ -45,6 +45,7 @@ code:
 - 누가 쓴 문단인지 모를 때(git 저장소가 아닌 폴더이거나 git 기록을 읽지 못할 때), 있던 문단은 모두 사용자의 문단으로 보고 제안으로 남깁니다. 에이전트가 새로 넣는 문단은 바로 쓰이고, 에이전트가 쓴 뒤 아직 승인을 기다리는 문단은 에이전트가 다시 고쳐도 바로 쓰입니다.
 - 승인하거나 사용자가 다시 고친 문단은 사용자의 문단이 됩니다. 예제 모드만 예전처럼 바로 고칩니다(예제 글은 사용자가 쓴 글이 아니어서).
 - 개념노트도 같습니다. 사용자가 쓴 개념노트 문단을 에이전트가 고치면(MCP `edit_concept`) 본문은 그대로이고, 같은 하이라이트 · 태그 · 「수정 검토」 패널이 있으며, 지식의 수정 검토에 같은 카드가 모입니다. 지식 첫 화면 점검의 「수정 검토」 수와 레일 · 알림 종의 지식 수는 이 제안도 셉니다.
+- 에이전트가 개념노트의 정보(분류 · 다른 이름 · 관련 개념 · 출처)에 이미 있던 값을 지우거나 바꾸려 하면, 칸마다 제안 하나로 남습니다. 카드는 「내가 적은 정보」라고 적고 그 칸의 전 · 후를 보입니다. 승인하면 그 칸만 바뀝니다.
 - 같은 문단에 다시 온 제안은 앞의 것을 갈음합니다. 고칠 문단은 글 앞머리로 찾고, 앞머리에 수식이 낀 문단도 찾습니다. 찾지 못한 제안은 본문 맨 위에 태그만 둡니다.
 ### 목적
 - 에이전트가 사용자가 쓴 문단을 바로 바꾸면, 사용자의 글이 사용자가 모르는 사이에 달라집니다.
@@ -123,6 +124,7 @@ code:
 - When the author of a paragraph is not known (a folder that is not a git repository, or git history that cannot be read), every existing paragraph counts as the user's and the change stays as a suggestion. A paragraph the agent adds is written at once, and a paragraph the agent wrote that still waits for approval is written at once when the agent changes it again.
 - A paragraph the user approved or changed again becomes the user's. Only the sample mode changes paragraphs at once as before (the sample text is not text the user wrote).
 - Concept notes work the same. When an agent changes a concept note paragraph the user wrote (MCP `edit_concept`), the body stays as it is. The concept note has the same highlight, tag and "Edit review" panel, and the same cards collect in the knowledge edit review. The "Edit review" count in the check of the knowledge home and the knowledge counts on the rail and the bell also count these suggestions.
+- When an agent tries to remove or replace values already in the info of a concept note (subjects, other names, related concepts, sources), each field stays as one suggestion. The card says "Your info" and shows the before and after of that field. Approving it changes only that field.
 - A new suggestion for the same paragraph replaces the earlier one. The paragraph to change is found by its first words, also when an equation is in its first words. A suggestion that is not found puts only a tag at the top of the body.
 ### Purpose
 - If an agent changes a paragraph the user wrote at once, the user's text changes without the user's knowing.
