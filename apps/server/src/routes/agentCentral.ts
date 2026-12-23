@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import * as T from '@rw/core/contract/agentTalk'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
+import { OpenForBody, SendForBody } from '../centralHelp.js'
 import { parseBody, replies } from '../contract.js'
 import { defaultCloneDir } from '../clone.js'
 import { t } from '../i18n.js'
@@ -83,11 +84,13 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   app.post('/api/agent-central/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.talk(parseBody(C.CentralMessageBody, req.body)) }))
 
   /** 중앙 에이전트가 하위 대화를 연다 · 이어 보낸다 · 허락에 답한다 · 닫는다 (chat_open · chat_send · chat_answer · chat_close) */
-  app.post('/api/agent-central/open', replies(C.CentralOpened), async (req): Promise<C.CentralOpened> => chats.openOrHold(parseBody(C.CentralOpenBody, req.body)))
+  app.post('/api/agent-central/open', replies(C.CentralOpened), async (req): Promise<C.CentralOpened> => chats.openOrHold(parseBody(OpenForBody, req.body)))
   app.post('/api/agent-central/send', replies(C.CentralKidOne), async (req): Promise<C.CentralKidOne> => {
-    const b = parseBody(C.CentralSendBody, req.body)
-    return { kid: chats.sendKid(b.id, b.text) }
+    const b = parseBody(SendForBody, req.body)
+    return { kid: chats.sendKid(b.id, b.text, b.request) }
   })
+  /** 중앙이 요청(central_help)을 스스로 끝냈거나 맡지 않음 (request_close): 요청한 대화에 한 줄 */
+  app.post('/api/agent-central/request-close', replies(T.RequestClosed), async (req): Promise<T.RequestClosed> => chats.closeRequest(parseBody(T.RequestCloseBody, req.body)))
   app.post('/api/agent-central/answer', replies(C.CentralKidOne), async (req): Promise<C.CentralKidOne> => ({ kid: chats.answerKid(parseBody(C.CentralAnswerBody, req.body)) }))
   app.post('/api/agent-central/close', replies(C.CentralKidOne), async (req): Promise<C.CentralKidOne> => {
     const b = parseBody(C.CentralCloseBody, req.body)

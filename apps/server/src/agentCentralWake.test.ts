@@ -71,6 +71,25 @@ describe('중앙을 저절로 깨우기', () => {
     expect(judge(ctx, 'mcp__workbench__chat_answer', {}).kind).toBe('allow')
   })
 
+  it('청한 앱 고치기가 자리를 기다리면 「맡음」을 먼저, 열리면 그 대화의 링크를 요청한 대화에 남긴다 (12/18 피드백)', async () => {
+    const { chats, c } = await make(5)
+    const asker = chats.create({ rid: 'chiral', text: '혼자 하는 일' })
+    await vi.waitFor(() => expect(chats.get(asker.id).state).toBe('idle'))
+    chats.memory = async () => ({ free: 0.01, total: 32 * 1024 ** 3 })
+    const first = await chats.openKid({ role: 'app', title: '하나', task: '[hold]' })
+    await vi.waitFor(() => expect(release).toBeDefined())
+    chats.help(asker.id, '앱 버그: 그림이 안 보임')
+    const lines = () => chats.get(asker.id).items.flatMap((i) => (i.kind === 'talk' ? [{ what: i.what, to: i.to.id }] : []))
+    expect(await chats.openOrHold({ role: 'app', title: '그림 안 보임', task: '고쳐', request: asker.id })).toEqual({ held: 1 })
+    expect(lines()).toEqual([{ what: 'held', to: c.id }])
+    release!()
+    await vi.waitFor(() => expect(lines()).toHaveLength(2))
+    const kid = chats.centralState().kids.find((k) => k.title === '그림 안 보임')!
+    expect(kid.id).not.toBe(first.id)
+    expect(lines()[1]).toEqual({ what: 'taken', to: kid.id })
+    chats.stopAll()
+  })
+
   it('하위 대화의 차례가 끝나면 중앙을 깨우고, 화면에는 「자동」 표시가 붙은 한 줄만 보인다', async () => {
     const { chats, c } = await make(5)
     const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '다듬어' })
