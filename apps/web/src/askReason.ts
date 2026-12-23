@@ -14,6 +14,18 @@ function unreadReason(cmd: string): string {
   return t(`앱이 읽지 못한 곳이 있어, 무엇을 하는지 다 확인하지 못했습니다 (${ko})`, `The app could not read one part, so it could not fully check what it does (${en})`)
 }
 
+/**
+ * 명령을 접은 카드에 보일 대상 줄 (12/23): 앱이 읽은 되돌릴 수 없는 일의 대상(it.heavy)이고 에이전트의 글이 아니다.
+ * 지우기만이면 「삭제 · notes/a.md」, 다른 일이 섞이면 「대상」에 문장의 글 그대로
+ */
+export function askTarget(it: Ask): { name: string; text: string; mono: true } | undefined {
+  if (!it.heavy) return undefined
+  const one = / 삭제$/.test(it.heavy.ko) && !/ (삭제|실행|호출), /.test(it.heavy.ko)
+  return one
+    ? { name: t('삭제', 'Delete'), text: it.heavy.ko.replace(/ 삭제$/, ''), mono: true }
+    : { name: t('대상', 'Target'), text: t(it.heavy.ko, it.heavy.en), mono: true }
+}
+
 /** 삭제 카드는 묻는 말과 칠 문장이 이미 까닭을 말하므로 없다 */
 export function askReason(it: Ask): string | undefined {
   if (it.tool !== 'Bash' || it.does === 'delete') return undefined

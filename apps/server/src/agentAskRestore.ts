@@ -28,6 +28,8 @@ export interface AskMeta {
   /** 「늘」 허락의 열쇠 · 이름 · 켤 토글 (살아 있는 카드와 같게) */
   key: string; label: string; turnOn?: 'read' | 'web' | 'edit'
   plan?: true
+  /** 요약에서 잘렸고 열쇠에도 없는 명령의 전문 (실행 카드, 12/23 agentAskFull.ts cutCommand): 카드의 「명령 전문 보기」가 쓴다 */
+  cmd?: string
   /** 시안 카드 (mockup_ask, agentMockupAsk.ts): 다시 부를 호출이 없고 바뀐 것도 세지 않는다 */
   mockup?: true
   base?: AskBase

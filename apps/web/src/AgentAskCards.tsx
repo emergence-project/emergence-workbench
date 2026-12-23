@@ -8,9 +8,9 @@ import { Mockups } from './Mockups'
 import { RestoredLine, unchanged } from './AgentAskRestored'
 import { HeavyType, heavyReady } from './AgentAskHeavy'
 import { AutoDefaultLine } from './AgentAskAutoDefault'
-import { AskBox, AskHead, AskWhy } from './AgentAskParts'
+import { AskBox, AskFacts, AskHead } from './AgentAskParts'
 import { unreadAsk } from '@rw/core'
-import { askReason } from './askReason'
+import { askReason, askTarget } from './askReason'
 import { TRUST_NAME } from './ChatComposer'
 import { CopyButton } from './AgentChatParts'
 import { CardActions, CardLabel } from './parts/Card'
@@ -43,6 +43,9 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   const changed = !!it.restored && !unchanged(it.since)
   const done = !!it.answer
   const reason = done ? undefined : askReason(it)
+  const target = askTarget(it)
+  // 지울 대상을 따로 보일 수 없는 삭제 카드는 설명이 있어도 명령을 접지 않는다
+  const fold = !!it.about && (it.does !== 'delete' || !!target)
   // 무거운 허락: 칠 문장 칸의 글. 맞을 때만 단추 줄의 「허락」이 눌린다
   // 치던 글은 다른 카드 · 대화를 보고 와도 남고, 답했거나 닫힌 카드의 것은 지운다 (12/23)
   const scope = askScope(chat.id, it.id)
@@ -59,10 +62,15 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
         <code className="kcard-m ac-ask-sum one" title={it.summary}>{it.summary}</code>
       </> : <AskHead kind="permit" pager={pager} src={it.tool} mono
         q={it.heavy ? t('되돌릴 수 없는 일을 해도 될까요?', 'Allow something that cannot be undone?') : unreadAsk(it) ? t('앱이 다 읽지 못한 명령을 실행해도 될까요?', 'Run a command the app could not fully read?') : it.tool === 'Bash' ? t('명령을 실행해도 될까요?', 'Run this command?') : t('이 일을 해도 될까요?', 'Allow this?')} />}>
-      {/* 이유 줄 (12/23): 명령보다 먼저, 앱이 왜 묻는지 한 문장 */}
-      {reason && <AskWhy>{t('묻는 까닭', 'Why it asks')}: {reason}</AskWhy>}
-      {/* 내용 상자: 하는 일(읽기 · 편집 · 삭제 …)과 명령 */}
-      {!done && <AskBox label={it.does && DOES_NAME[it.does]}><AskSummary text={it.summary} /></AskBox>}
+      {/* 내용 상자 (12/23 시안 permit-one-press): 에이전트의 설명 · 묻는 까닭 · 대상이 명령보다 먼저. 설명이 있으면 명령은 접고, 없으면 하는 일과 명령을 바로 보인다 */}
+      {!done && (
+        <AskBox label={it.about && t('에이전트의 설명', "Agent's description")}>
+          {it.about && <div className="ac-said" data-ui="에이전트의 설명">{it.about}</div>}
+          <AskFacts rows={[...(reason ? [{ name: t('묻는 까닭', 'Why it asks'), text: reason }] : []), ...(fold && target ? [target] : [])]} />
+          {!fold && it.does && <div className="muted ac-well-label">{DOES_NAME[it.does]}</div>}
+          <AskSummary text={it.summary} fold={fold} />
+        </AskBox>
+      )}
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {/* 문장을 쳐서 허락한 카드는 그 문장을 명령 아래에 남긴다 (12/9 할 일 31) */}
       {done && it.typed && <div className="muted ac-hint" data-ui="친 허락 문장">{t('친 문장', 'Typed')}: {it.typed}</div>}
@@ -82,14 +90,18 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   )
 }
 
-/** 답할 카드의 명령: 회색 코드 상자에 세 줄까지, 길면 「전문 보기 · n줄」로 펼침 (11/30 시안 2절: 긴 히어독이 화면을 다 쓰지 않게) */
-function AskSummary({ text }: { text: string }) {
+/**
+ * 답할 카드의 명령: 세 줄까지, 길면 「전문 보기 · n줄」로 펼침 (11/30 시안 2절: 긴 히어독이 화면을 다 쓰지 않게).
+ * fold = 에이전트의 설명이 있는 카드: 명령을 다 접고 「명령 전문 보기 · n줄」로 편다 (12/23)
+ */
+function AskSummary({ text, fold }: { text: string; fold: boolean }) {
   const [open, setOpen] = useState(false)
   const lines = text.split('\n').length
-  const long = lines > 3 || text.length > 240
+  const long = fold || lines > 3 || text.length > 240
+  const all = `${lines} line${lines > 1 ? 's' : ''}`
   return <>
-    <code className={`ac-ask-sum${long && !open ? ' clamp' : ''}`}>{text}</code>
-    {long && <TextButton sm className="ac-ask-more" data-ui="명령 전문 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`전문 보기 · ${lines}줄`, `Show all · ${lines} line${lines > 1 ? 's' : ''}`)}</TextButton>}
+    {(open || !fold) && <code className={`ac-ask-sum${long && !open ? ' clamp' : ''}`}>{text}</code>}
+    {long && <TextButton sm className="ac-ask-more" data-ui="명령 전문 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : fold ? t(`명령 전문 보기 · ${lines}줄`, `Show full command · ${all}`) : t(`전문 보기 · ${lines}줄`, `Show all · ${all}`)}</TextButton>}
   </>
 }
 

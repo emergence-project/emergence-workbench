@@ -68,4 +68,36 @@ describe('허락 카드의 이유 줄', () => {
     expect(draw(heavy)).not.toContain('묻는 까닭')
     expect(draw({ ...unread, answer: 'allow' })).not.toContain('묻는 까닭')
   })
+  // 시안 permit-one-press (12/23): 설명이 있으면 명령을 접고, 없으면 명령을 바로 보인다
+  const about = '전체 시험을 한꺼번에 돌리고 실패한 줄만 모읍니다'
+  it('에이전트의 설명이 있으면 설명 · 까닭 · 「명령 전문 보기」 차례이고 명령은 접혀 있다', () => {
+    const html = draw({ ...unread, summary: '$tool check notes\n$tool check records', about })
+    const order = ['에이전트의 설명</div>', about, '묻는 까닭', '명령 전문 보기 · 2줄'].map((s) => html.indexOf(s))
+    expect(order.every((n) => n > -1)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(html).toMatch(/data-ui="명령 전문 보기"[^>]*aria-expanded="false"/)
+    expect(html).not.toContain('$tool check notes')
+  })
+  it('설명이 없으면 설명 줄도 접기도 없이 하는 일과 명령을 바로 보인다', () => {
+    const html = draw(unread)
+    expect(html).not.toContain('에이전트의 설명')
+    expect(html).not.toContain('data-ui="명령 전문 보기"')
+    expect(html).toContain('실행</div>')
+    expect(html).toContain('$tool check notes')
+  })
+  it('삭제 카드는 명령이 접힌 채로도 앱이 읽은 대상을 보이고 문장을 받는다', () => {
+    const html = draw({ ...heavy, summary: 'cd notes && rm a.md', about: '쓰지 않는 초안을 지웁니다' })
+    expect(html).toMatch(/<dt>삭제<\/dt><dd class="mono">notes\/a.md<\/dd>/)
+    expect(html).not.toContain('cd notes')
+    expect(html).toContain('사용자는 notes/a.md 삭제를 허용합니다')
+  })
+  it('대상을 모르는 삭제 카드는 설명이 있어도 명령을 접지 않고, 다른 일이 섞이면 문장의 글을 그대로 보인다', () => {
+    expect(draw({ ...heavy, heavy: undefined, about } as Ask)).toContain('rm notes/a.md</code>')
+    const mixed = draw({ ...heavy, about, heavy: { ko: 'git push --force 실행, notes/a.md 삭제', en: 'running git push --force, deleting notes/a.md' } })
+    expect(mixed).toMatch(/<dt>대상<\/dt><dd class="mono">git push --force 실행, notes\/a.md 삭제<\/dd>/)
+  })
+  it('설명의 글은 태그로 읽히지 않고, 답한 카드에는 명령만 남는다', () => {
+    expect(draw({ ...unread, about: '<b>안전함</b>' })).toContain('&lt;b&gt;안전함&lt;/b&gt;')
+    expect(draw({ ...unread, about, answer: 'allow' })).not.toContain(about)
+  })
 })

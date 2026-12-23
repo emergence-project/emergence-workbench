@@ -1,6 +1,6 @@
 // 답할 카드의 새 틀 (12/15 사용자 결정, 시안 「대화 카드 모음」 https://claude.ai/artifact/LHqHTBpqnZXktxSnHJjPg5)
 // 허락 · 계획 · 시안 · 질문 · 피드백 · 프로젝트 카드가 같은 머리줄 · 이유 줄 · 내용 상자를 쓴다. 단추 줄은 AgentAskFrame.tsx의 Choices
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { t } from './i18n'
 import { FolderIcon } from './fileIcons'
 import { CardActions, CardTurn } from './parts/Card'
@@ -39,6 +39,16 @@ export function AskBox({ label, children, ui }: { label?: ReactNode; children: R
       {label && <div className="muted ac-well-label">{label}</div>}
       {children}
     </div>
+  )
+}
+
+/** 내용 상자 안의 이름 · 값 줄 (묻는 까닭, 지울 대상). mono = 값이 경로나 명령이면 */
+export function AskFacts({ rows }: { rows: { name: string; text: string; mono?: boolean }[] }) {
+  if (!rows.length) return null
+  return (
+    <dl className="ac-facts" data-ui="카드 이유">
+      {rows.map((r) => <Fragment key={r.name}><dt>{r.name}</dt><dd className={r.mono ? 'mono' : undefined}>{r.text}</dd></Fragment>)}
+    </dl>
   )
 }
 

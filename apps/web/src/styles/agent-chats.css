@@ -125,6 +125,12 @@
 .ac-well { min-width: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
 .ac-well-label { margin-bottom: var(--sp-1); font-size: var(--fs-xs); }
 .ac-well .ac-ask-sum, .ac-well .ac-plan-box { padding: 0; background: none; }
+/* 명령보다 먼저 보이는 것 (12/23): 에이전트의 설명 한 문장, 그 아래 묻는 까닭 · 대상 줄 */
+.ac-said { margin-bottom: var(--sp-2); font-size: var(--fs-md); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.ac-facts { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-2); font-size: var(--fs-sm); }
+.ac-facts dt { color: var(--text-3); }
+.ac-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ac-facts dd.mono { font-size: var(--fs-xs); }
 .ac-answers { margin-top: var(--sp-2); }
 .ac-answers:focus { outline: none; }
 .ac-answers .ac-say-box { padding-left: 0; }
