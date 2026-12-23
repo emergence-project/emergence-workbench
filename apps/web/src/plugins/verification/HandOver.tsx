@@ -12,12 +12,14 @@ import { useTaskScan } from '../../projectQueries'
 import { qk } from '../../queries'
 import { failText, useStart } from '../../TaskStart'
 import { BlockName } from './blockParts'
+import { useCodeRid } from './pick'
 
 /** 블록 하나를 에이전트에게 맡기는 단추 (명세 123): 작업 하나와 새 대화 하나가 생기고, 이 블록이 그 작업의 주장이 된다 */
 export function HandOver({ rid, b }: { rid: string; b: VerificationBlock }) {
   const scan = useTaskScan(rid).data
-  const [open, setOpen] = useState(false)
-  if (!scan) return null
+  const [open, setOpen] = useState(false), code = useCodeRid(rid)
+  if (!scan || code === undefined) return null
+  if (code === null) return <p className="muted">{t('검증 코드를 둘 프로젝트를 고르면 맡길 수 있습니다', 'Choose the project that keeps the code to hand this over')}</p>
   if (!scan.format2) return <p className="muted">{t('이 프로젝트는 작업 형식 2를 켜지 않아 맡길 수 없습니다', 'This project has not turned on task format 2, so blocks cannot be handed over')}</p>
   return <>
     <Button sm data-ui="블록 맡기기" onClick={() => setOpen(true)}>{t('맡기기', 'Hand over')}</Button>

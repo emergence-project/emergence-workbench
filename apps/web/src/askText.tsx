@@ -32,6 +32,8 @@ export type AskConfirm = {
   /** hint 앞의 굵은 첫 문장: 무엇을 하는지 (예: 「대화 기록만 지웁니다.」, 12/16 사용자 결정) */
   lead?: string
   /** 무엇에 하는지 보이는 목록 (여러 개를 지울 때 그 이름들). 길면 창 안에서 굴린다 */
+  /** 하지 않기 단추의 이름. 이미 끝난 일을 알릴 때는 「닫기」 (기본 「취소」) */
+  no?: string
   items?: { label: string; meta?: string }[]
   /** 확인 버튼 말 (예: "지우기") */
   ok: string
@@ -73,7 +75,7 @@ function ConfirmDialog({ p, done }: { p: AskConfirm; done(v: string | null): voi
   useEffect(() => (p.danger ? cancel : ok).current?.focus(), [p.danger])
   return (
     <Dialog ui="확인" title={p.title} onClose={() => done(null)} footer={<>
-      <Button ref={cancel} onClick={() => done(null)}>{t('취소', 'Cancel')}</Button>
+      <Button ref={cancel} onClick={() => done(null)}>{p.no ?? t('취소', 'Cancel')}</Button>
       <Button ref={ok} primary={!p.danger} danger={p.danger} onClick={() => done('')}>{p.ok}</Button>
     </>}>
       {p.items && p.items.length > 0 && <ul className="ask-items" data-ui="확인 목록">{p.items.map((it, i) => <li key={i}><span className="ask-item-label">{it.label}</span>{it.meta && <span className="ask-item-meta">{it.meta}</span>}</li>)}</ul>}

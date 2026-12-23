@@ -55,7 +55,7 @@ function plainFile(file: string): void {
 function insideRepo(wb: Workbench, dir: string): void {
   let at = dir
   while (!fs.existsSync(at)) at = path.dirname(at)
-  const real = fs.realpathSync(at); const repo = fs.realpathSync(wb.repo)
+  const real = fs.realpathSync(at); const repo = fs.realpathSync(wb.codeRepo)
   if (!isInside(repo, real)) throw new WorkbenchError(409, tl('넘친 결과를 둘 폴더가 저장소 밖을 가리킵니다(링크). 쓰지 않았습니다. 사용자에게 알리세요.', 'The folder for overflow results points outside the repository (a link). Nothing was written. Tell the user.'))
 }
 
@@ -94,9 +94,9 @@ const fingerprint = (b: Run) => JSON.stringify([b.cmd, b.result, b.out ?? [], b.
 
 /** 저장소 안의 경로로 고른다. 저장소 밖 · 절대 경로는 거절한다 */
 function repoRel(wb: Workbench, raw: string, what: string): string {
-  const abs = path.resolve(wb.repo, raw)
-  if (path.isAbsolute(raw) || !isInside(wb.repo, abs) || abs === wb.repo) throw new WorkbenchError(400, tl(`${what}: 저장소 기준 경로만 받습니다 (${raw})`, `${what}: only paths relative to the repository are accepted (${raw})`))
-  return path.relative(wb.repo, abs).split(path.sep).join('/')
+  const abs = path.resolve(wb.codeRepo, raw)
+  if (path.isAbsolute(raw) || !isInside(wb.codeRepo, abs) || abs === wb.codeRepo) throw new WorkbenchError(400, tl(`${what}: 저장소 기준 경로만 받습니다 (${raw})`, `${what}: only paths relative to the repository are accepted (${raw})`))
+  return path.relative(wb.codeRepo, abs).split(path.sep).join('/')
 }
 
 /** out의 한 칸: 작업물 id면 지금 판 번호와 sha, 아니면 파일의 sha와 크기. 없으면 missing */
@@ -107,7 +107,7 @@ function outEntry(wb: Workbench, raw: string): NonNullable<RunRecord['out']>[num
     return last ? { output: raw, version: last.n, ...(last.sha ? { sha: last.sha } : {}), bytes: last.size } : { output: raw, missing: true }
   }
   const rel = repoRel(wb, raw, 'out')
-  const h = fileSha(path.join(wb.repo, rel))
+  const h = fileSha(path.join(wb.codeRepo, rel))
   return h ? { path: rel, sha: h.sha, bytes: h.bytes } : { path: rel, missing: true }
 }
 
@@ -115,7 +115,7 @@ function outEntry(wb: Workbench, raw: string): NonNullable<RunRecord['out']>[num
 function inEntry(wb: Workbench, raw: string): string {
   if (raw.includes('#')) return raw
   const rel = repoRel(wb, raw, 'in')
-  const h = fileSha(path.join(wb.repo, rel))
+  const h = fileSha(path.join(wb.codeRepo, rel))
   return h ? `${rel}#${h.sha}` : rel
 }
 
@@ -127,7 +127,7 @@ function environment(dir: string): RunRecord['env'] {
 /** 넘친 원문을 data-space/에 둔다 (같은 실행을 다시 받으면 같은 글이라 덮어도 같다) */
 function overflow(wb: Workbench, taskId: string, runId: string, name: string, text: string): { path: string; sha: string; bytes: number } {
   const rel = `${RUN_OVERFLOW_DIR}/${taskId}/${runId}-${name}.txt`
-  const abs = path.join(wb.repo, rel)
+  const abs = path.join(wb.codeRepo, rel)
   insideRepo(wb, path.dirname(abs))
   fs.mkdirSync(path.dirname(abs), { recursive: true })
   writeAtomic(abs, text)
@@ -168,9 +168,9 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
   const inputs = body.in?.map((i) => inEntry(wb, i))
   const big = [...body.result].length > C.RUN_RESULT_MAX
   const bigLean = body.lean !== undefined && Buffer.byteLength(body.lean) > C.RUN_LEAN_MAX
-  const commit = copy?.commit ?? gitOut(wb.repo, ['rev-parse', 'HEAD'])?.trim()
+  const commit = copy?.commit ?? gitOut(wb.codeRepo, ['rev-parse', 'HEAD'])?.trim()
   // 커밋 안 한 코드로 돌렸는가: 워크벤치 폴더(작업 · 기록 파일)는 빼고 본다. 앱이 쓰는 파일만으로 늘 dirty가 되지 않게
-  const status = copy ? '' : commit ? gitOut(wb.repo, ['status', '--porcelain', '--', '.', `:(exclude)${path.basename(wb.root)}`]) : null
+  const status = copy ? '' : commit ? gitOut(wb.codeRepo, ['status', '--porcelain', '--', '.', `:(exclude)${path.basename(wb.root)}`, ':(exclude)workbench']) : null
   const record = {
     format: 1, id: runId, at: stamp(now), agent: by?.trim() || 'agent', ...(body.chat ? { chat: body.chat } : {}), requestId: body.requestId,
     // kind는 보낸 때만 적는다(없으면 calc로 읽는다). model은 앱이 아는 때만: 에이전트가 보낸 값은 계약이 받지 않는다
@@ -182,7 +182,7 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
     ...(body.lean === undefined ? {} : bigLean ? { leanFile: overflow(wb, taskId, runId, 'lean', body.lean) } : { lean: body.lean }),
     ...(body.finding ? { finding: body.finding } : {}),
     ...(commit ? { commit } : {}), ...(status !== null ? { dirty: status.trim() !== '' } : {}),
-    env: environment(copy?.dir ?? wb.repo),
+    env: environment(copy?.dir ?? wb.codeRepo),
   }
   // 쓰기 전에 읽는 쪽 계약으로 한 번 본다: 읽지 못할 줄을 덧붙이지 않는다
   C.RunRecord.parse(record)

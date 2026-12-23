@@ -138,7 +138,7 @@ export async function judgeClaim(wb: Workbench, library: string | undefined, id:
   if (!print) throw new WorkbenchError(404, tl(`없는 주장: ${cid}`, `No such claim: ${cid}`))
   const moved = () => new ConflictError(tl('읽은 뒤 주장이나 근거가 바뀌었습니다. 다시 읽고 판정해 주세요.', 'The claim or its evidence changed after you read it. Read it again, then judge.'), print.seen)
   if (print.seen !== body.seen) throw moved()
-  const tracked = await trackedPaths(wb.repo, filePaths(print))
+  const tracked = await trackedPaths(wb.codeRepo, filePaths(print))
   // 여기부터 동기: 해시하는 동안 바뀐 것이 없는지 보고 바로 쓴다
   const last = plan()
   if (JSON.stringify(last.plans) !== JSON.stringify(first.plans) || !unmoved(print)) throw moved()

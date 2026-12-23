@@ -178,6 +178,7 @@ export const KNOWN_KEYS2 = new Set(['format', 'title', 'topic', 'priority', 'age
 
 /** 저장소의 스위치 (명세 102 절 11 ②): workbench/research.yaml에 `task-format: 2`가 있으면 새 작업을 형식 2로 만든다. 읽지 못하면 옛 형식 */
 export function writesFormat2(wb: Workbench): boolean {
+  if (wb.more.concepts) return true // 라이브러리에는 research.yaml이 없다
   try { const v: unknown = YAML.parse(researchText(wb)); return isRec(v) && v['task-format'] === 2 } catch { return false }
 }
 
