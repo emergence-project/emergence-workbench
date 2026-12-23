@@ -6,6 +6,7 @@
 //   - notice-banners.mjs: 새 답할 것의 알림 배너가 뜨고 사라지고(가리키면 멈춤) 종 목록에 남는지, 누르면 그곳으로 가는지, 종의 긴 수(99+)가 옆 단추에 덮이지 않는지
 //   - chat-drop.mjs: 에이전트 입력란에 그림 파일을 끌어 놓으면 놓을 곳이 보이고 그림 칩이 붙는지, 대화 칸 밖에 놓으면 아무 일이 없는지 (12/2). 피드백 모드의 「열린 대화에 붙이기」가 프로젝트 밖 화면에서도 열린 입력란에 붙는지 (12/2)
 //   - question-card.mjs: 질문 카드의 긴 묻는 말이 카드 안에서 줄을 바꾸고, 긴 선택지의 번호가 이름과 같은 줄에 남고, 선택지 사이에 선이 있는지 (12/22)
+//   - model-menu.mjs: 모델 메뉴가 갈래마다 최신 하나만 보이고, 계정 팝업이 단추 위에 떠 그것만 닫히는지 (12/23)
 //   - first-run.mjs: 시작하기의 세 단계(로그인 · 폴더 · 첫 질문)를 실제 화면으로 따라가 「준비됐습니다」까지 가는지, 건너뛰기 · 다시 보기 (12/2)
 //   - task-doc-check.mjs: 작업 문서(명세 107)에서 1절 확인 · 판정 · 의견 · 닫기가 저장되고, 부딪히면 적은 글이 남는지. 예제의 형식 2 쓰기를 켜므로 맨 끝에 둔다
 //   - verification-check.mjs: 기계 검증(명세 123)의 세부정보에서 한 판정과 작업에서 한 판정이 서로 보이는지, 노트의 블록 띠에 상태가 보이는지. 확장을 켜므로 맨 끝
@@ -51,7 +52,7 @@ try {
   else {
     // 앞 검사가 실패해도 뒤 검사까지 돌려 한 번에 다 본다. RW_TEST_CASE로 고른 사례가 없는 검사는 건너뛴다
     code = 0
-    for (const name of ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'question-card', 'first-run', 'task-doc-check', 'verification-check']) {
+    for (const name of ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'question-card', 'model-menu', 'first-run', 'task-doc-check', 'verification-check']) {
       const file = path.join(root, `scripts/shots/${name}.mjs`)
       if (process.env.RW_TEST_CASE && !fs.readFileSync(file, 'utf8').includes(process.env.RW_TEST_CASE.replace(/^concept-/, ''))) continue
       console.log(`\n▶ ${name}`)
