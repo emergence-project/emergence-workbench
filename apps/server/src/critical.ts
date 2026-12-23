@@ -418,6 +418,15 @@ function fedTexts(cmd: string, text: string, segs: string[]): string[] {
 // 뒤의 명령을 돌리는 앞말 가운데 bare 가 떼지 못하는 것: 뒤 낱말 어디서든 무거운 일이 시작되면 그 조각 전부
 const PREFIXES = /^(script|flock|arch|watch|busybox|xargs|command|builtin|exec|timeout|gtimeout|stdbuf|caffeinate|ionice|chrt|taskset|unbuffer|setsid|parallel|chronic|ts)$/
 const LATER = /^(trap|su|watch|parallel|alias)$/
+/** 앞말 뒤에서 낱말마다 뒤 전부를 다시 읽는 한도 (명세 131): 뒤 낱말이 이보다 많은 줄은 끝까지 읽지 않는다 */
+const SCAN = 40
+/**
+ * 그 낱말에서 지우기 · 강제 올리기 · 보내기가 시작될 수 있는가 (긴 줄에서 뒤 전부를 읽을 낱말). commandKind 가 지우기로 읽는 프로그램(DELETES · git · find · fd)과
+ * 안의 글을 돌리는 것(셸 · eval · env · 꾸러미 도구), 그리고 sendPiece 가 가리는 프로그램 전부다. sendPiece 에 프로그램을 더하면 여기에도 더한다
+ * (criticalHeavy.test.ts 가 프로그램마다 SCAN 번째 뒤에서도 문장인지 본다). 셸이 펼치거나 따옴표로 싼 낱말(r{m,x} · $X · 'a b')은 무엇이 될지 몰라 모두 읽는다
+ */
+const HEAVY_STARTS = new Set([...DELETES, ...SHELLS, ...PMS, ...MAILERS, 'git', 'find', 'fd', 'fdfind', 'eval', 'env', 'uv', 'uvx', 'conda', 'cargo', 'poetry', 'flit', 'hatch', 'gem', 'docker', 'podman', 'twine', 'vsce', 'ovsx', 'aws', 'rsync', 'glab', 'ssh', 'gh', 'curl', 'wget', 'http', 'https', 'xh', 'xhs'])
+const heavyStart = (x: string) => { const b = base(x.replace(/^=/, '')); return shown(x) !== x || HEAVY_STARTS.has(b) || INTERPRETERS.test(b) }
 const DEPTH = 4
 
 /** 줄의 무거운 조각 전부 (감싼 명령은 안의 글까지, 네 겹까지). del = 지우기도 볼지, send = 보내기 · 강제 올리기도 볼지 */
@@ -455,9 +464,22 @@ function heavyPieces(cmd: string, o0: { del: boolean; send: boolean; outside?: b
     if (/[$`]/.test(w[0]!) || (prog === 'git' && (gitEnv || gitGlobals(w.slice(1)).some((g) => g === '-c' || g.startsWith('--config-env')))) || (proxyEnv && /^(curl|wget|http|https|xh|xhs|git)$/.test(prog))) return unseen(seg)
     // 판정은 앞말 뒤의 지우기를 모를 수 있다: 앞말(· 떼고도 남은 sudo) 뒤에서는 지우기도 본다
     const sudo = /^(sudo|doas)$/.test(prog)
-    const after = PREFIXES.test(prog) || sudo ? w.slice(1).map((x, i) => (/^(sudo|doas)$/.test(base(x)) ? undefined : one(bare(w.slice(i + 1)), true))).filter((p) => p !== undefined) : []
-    if (after.some((p) => !p.unseen)) return run(seg)
-    return piece ?? (after.length || sudo ? unseen(seg) : undefined)
+    if (!PREFIXES.test(prog) && !sudo) return piece
+    // 낱말마다 그 뒤 전부를 다시 읽는다: 인자가 수천인 xargs 줄에서 낱말 수의 제곱만큼 걸렸다 (명세 131). 뒤 낱말이 SCAN 개를 넘는 줄은 끝까지 읽지 않는다:
+    // 첫 낱말과 지우기 · 보내기를 시작할 수 있는 낱말(heavyStart)에서만 뒤 전부를 읽고, 그 밖의 낱말은 처음 SCAN 개를 그 SCAN 개 안에서만 읽는다.
+    // 그런 낱말이 SCAN 개를 넘으면 가리지 않고 문장을 받는다. 보이는 무거운 일이 없어도 끝까지 읽지 못한 줄이라 읽지 못한 조각이다
+    const long = w.length - 1 > SCAN
+    let unreadAfter = false
+    for (let k = 1, starts = 0; k < w.length; k++) {
+      if (/^(sudo|doas)$/.test(base(w[k]))) continue
+      const whole = !long || k === 1 || heavyStart(w[k]!)
+      if (!whole && k > SCAN) continue
+      if (long && whole && ++starts > SCAN) return run(seg)
+      const p = one(bare(whole ? w.slice(k) : w.slice(k, SCAN + 1)), true)
+      if (p && !p.unseen) return run(seg)
+      if (p) unreadAfter = true
+    }
+    return piece ?? (unreadAfter || sudo || long ? unseen(seg) : undefined)
   }
   // 따옴표 속 글을 나중에 돌리는 명령(trap · su -c · watch …): 읽지 못한 · 외부 카드에서만 그 글도 본다
   const later = o.outside ? segs.flatMap((seg) => { const w = bare(shellWords(seg)); return LATER.test(base(w[0])) ? w.slice(1).filter((a) => /\s/.test(a)).map((a) => (base(w[0]) === 'alias' ? a.replace(/^[^\s=]+=/, '') : a)) : [] }) : []

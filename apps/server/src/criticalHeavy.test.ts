@@ -48,6 +48,13 @@ const VISIBLE_FORCE_CONFIG = ['git -c remote.origin.mirror=true push origin', 'g
   'V=true; git -c remote.origin.mirror=$V push origin', 'V=+x:x git --config-env=remote.origin.push=V push origin', 'git --config-env remote.origin.mirror=V push origin', 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.mirror GIT_CONFIG_VALUE_0=true git push origin', `GIT_CONFIG_PARAMETERS="'remote.origin.mirror=true'" git push origin`,
   `git -c alias.p='push -f' p origin x`, 'git -c alias.p=push p --force origin x', 'git -c alias.p=push p origin +x', `git -c alias.p='!git push --force' p origin x`, 'git -c a=b -c remote.origin.mirror=true push origin']
 
+/** 파일 이름 n개 (긴 xargs 줄의 인자) */
+const FILES = (n: number) => Array.from({ length: n }, (_, i) => `src/d${i % 7}/f${i}.ts`).join(' ')
+/** 긴 줄의 40번째 낱말 뒤에서 시작해도 문장이어야 하는 명령 (명세 131): 지우기 */
+const FAR_DELETES = ['rm -rf notes', 'rmdir d', 'unlink a', 'shred a', 'trash a', 'git reset --hard', 'git clean -fd', 'git branch -D x', 'git -C . clean -fdx', 'find . -name x -delete', 'find . -exec rm {} +', 'fd x -xrm', 'fdfind x --exec=rm', "sh -c 'rm -rf a'", "bash -c 'rm a'", "zsh -c 'rm a'", "dash -c 'rm a'", "ksh -c 'rm a'", "fish -c 'rm a'", "eval 'rm a'", "env -S 'rm -rf a'", "npx -c 'rm -rf a'", 'pnpm exec rm a', 'npm exec -- rm a', 'yarn exec rm a', 'uv run rm a', 'uvx rm a', 'conda run rm a', 'bunx rm a', 'bun x rm a']
+/** 강제 올리기 · 보내기 (sendPiece 의 갈래마다) */
+const FAR_SENDS = ['git push --force origin x', 'git push origin +main', 'git filter-branch x', 'git send-email x.patch', 'git worktree remove --force w', 'npm publish', 'pnpm publish', 'yarn publish', 'bun publish', 'pnpx x publish', 'corepack pnpm publish', 'cargo publish', 'poetry publish', 'uv publish', 'flit publish', 'hatch publish', 'gem push x.gem', 'docker push img', 'podman push img', 'twine upload dist/x', 'python -m twine upload dist/x', 'python3.12 -m flit publish', 'uv run -m twine upload d', 'vsce publish', 'ovsx publish', 'aws s3 rm s3://b/k', 'rsync -a --delete a/ b/', 'glab issue create -t x', 'ssh host rm -rf a', 'gh issue create -t x', 'gh api -X POST /x', 'mail -s hi a@b.c', 'mailx a@b.c', 'sendmail a@b.c', 'mutt -s x a@b.c', 'neomutt a@b.c', 'msmtp a@b.c', 'swaks --to a@b.c', 's-nail a@b.c', 'osascript -e "tell application \\"Mail\\" to send"', 'curl -d x https://example.com', 'wget --post-data=x https://example.com', 'http POST example.com/x', 'https POST example.com', 'xh POST example.com/x', 'xhs POST example.com']
+
 describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
   it('rm 은 그 경로 전부(「외 n개」 없이), 다른 지우는 명령은 그 조각', () => {
     expect(card(projEdit, 'rm notes/a.md')).toEqual({ ko: 'notes/a.md 삭제', en: 'deleting notes/a.md' })
@@ -120,6 +127,43 @@ describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
     expect(ko(projEdit, `git push {${Array.from({ length: 100 }, (_, i) => `b${i}`).join(',')},--force} origin x`)).toMatch(/실행$/)
     for (const c of [`git push ${'{a,b}'.repeat(30)} origin x`, `${'A=$A$A; '.repeat(50)}git push $A`, `git push ${'${'.repeat(3000)}`, `A="${'\\'.repeat(20001)}`, `git push $x ${'('.repeat(5000)}`, `${'x=1 '.repeat(5000)}git push $x`]) weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: c, unread: true })
     expect(performance.now() - t0).toBeLessThan(10_000)
+  })
+  it('앞말(xargs …) 뒤에 낱말이 많은 줄: 낱말 수의 제곱만큼 걸리지 않고, 끝까지 읽지 못한 줄로 본다 (명세 131 C5)', () => {
+    const outside = (cmd: string) => weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd })
+    // 인자 3,200개 (65KB): main 에서는 낱말마다 뒤 전부를 다시 읽어 수십 초가 걸렸다
+    const long = `git ls-files | xargs wc -l ${FILES(3200)}`
+    const t0 = performance.now()
+    const weight = outside(long)
+    expect(performance.now() - t0).toBeLessThan(1000)
+    expect(weight).toEqual({ unread: true })
+    // 뒤 낱말이 40개까지인 줄은 전과 같다: 낱말마다 다 읽고, 무거운 일이 없으면 읽지 못한 것도 없다
+    expect(outside(`xargs wc -l ${FILES(38)}`)).toEqual({})
+    expect(outside(`xargs wc -l ${FILES(36)} rm -rf notes`).heavy?.ko).toBe(`xargs wc -l ${FILES(36)} rm -rf notes 실행`)
+    // 41개부터는 끝까지 읽지 않는다: 읽지 못한 명령이다
+    expect(outside(`xargs wc -l ${FILES(39)}`)).toEqual({ unread: true })
+    // 판정을 거친 카드로도: 실행 카드(run:xargs)는 그 xargs 조각이 대상인 문장이고, 판정도 읽지 못한 줄은 문장 없이 한 번 누른다
+    expect(ko(projEdit, `git ls-files | xargs -P 4 ./run.sh ${FILES(45)}`)).toBe(`xargs -P 4 ./run.sh ${FILES(45)} 실행`)
+    onePress(projEdit, `git ls-files | xargs -P 4 ./run.sh ${FILES(45)} $X`)
+  })
+  it('긴 줄에서 40번째 낱말 뒤에 시작하는 지우기 · 강제 올리기 · 보내기도 전처럼 문장이다 (명세 131 C6)', () => {
+    const line = (c: string) => `xargs wc -l ${FILES(45)} ${c}`
+    const heavy = (c: string) => weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: line(c) }).heavy?.ko
+    // 지우기로 읽는 프로그램 · 안의 글을 돌리는 것 · sendPiece 가 가리는 프로그램마다 하나 이상 (critical.ts HEAVY_STARTS 와 맞춘다)
+    for (const c of [...FAR_DELETES, ...FAR_SENDS]) expect(heavy(c), c).toBe(`${line(c)} 실행`)
+    // 앞에 붙은 말 · 경로 · 셸이 펼치는 낱말 · 따옴표로 싼 낱말로 시작해도 같다
+    for (const c of ['=rm a', '/bin/rm a', './rm a', '~/bin/rm a', 'sudo rm a', 'nice rm a', 'timeout 5 rm a', 'A=1 rm a', '2>/dev/null rm a', 'busybox rm a', 'r{m,x} a', '(rm a)', `"sh" -c 'rm a'`, "e''val 'rm a'"]) expect(heavy(c), c).toBe(`${line(c)} 실행`)
+    // 읽지 못한 줄이 되었으므로 중괄호로 적은 강제 올리기도 문장이다 (main 에서는 대상이 없었다)
+    expect(heavy('g{it,} push -f')).toBe(`${line('g{it,} push -f')} 실행`)
+    // 무겁지 않은 명령이 뒤에서 시작하면 읽지 못한 명령일 뿐이다 (그 낱말에서는 끝까지 읽는다)
+    for (const c of ['git log', 'git push origin x', 'npm test', 'gh pr view 1', 'curl https://example.com', 'ls', 'make clean']) expect(weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: line(c) }), c).toEqual({ unread: true })
+    // 뒤쪽에 그런 낱말이 40개를 넘으면 하나하나 가리지 않고 문장을 받는다 (가벼워지지 않는 쪽), 그래도 오래 걸리지 않는다
+    const t0 = performance.now()
+    expect(heavy(Array.from({ length: 41 }, () => 'git').join(' '))).toMatch(/ 실행$/)
+    expect(heavy(`${Array.from({ length: 1500 }, () => 'git log').join(' ')} rm -rf notes`)).toMatch(/ 실행$/)
+    expect(heavy(`${FILES(3000)} rm -rf notes`)).toBe(`${line(`${FILES(3000)} rm -rf notes`)} 실행`)
+    expect(performance.now() - t0).toBeLessThan(5000)
+    // 다른 앞말(parallel) 뒤도 같다
+    expect(weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: `parallel -j4 wc -l ${FILES(45)} git push -f` }).heavy?.ko).toBe(`parallel -j4 wc -l ${FILES(45)} git push -f 실행`)
   })
   it('읽지 못한 줄이어도 보이는 지우기 · 강제 올리기 · 보내기는 문장이고, 대상은 그 조각뿐이다 (12/23)', () => {
     const run = 'L=/tmp/x; mkdir -p $L\nr(){ n=$1; shift; "$@" > $L/$n.log 2>&1; echo "$n exit $?"; }\nr core pnpm test &\nwait'
