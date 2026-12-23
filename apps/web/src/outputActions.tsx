@@ -9,7 +9,8 @@ import { qk } from './queries'
 import { plural, t } from './i18n'
 import { bytes, whenLong } from './outputsView'
 import type { MoreItem } from './parts/MoreMenu'
-import { Button } from './parts/Button'
+import { Icon } from './icons'
+import { Button, IconButton } from './parts/Button'
 
 // ---------- 삭제를 물을 것 (카드 메뉴 · 선택 줄 · 정보 칸이 열고, 작업물 화면이 창을 그린다) ----------
 let asking: string[] | null = null
@@ -43,6 +44,13 @@ export function useOutputActions(rid: string) {
   }
 }
 
+/** 「확인함으로 표시」 단추 (작업물 탭 · 대화 옆 큰 화면). 기다림일 때만 있다. 승인(내용의 판정)이 아니라 「봤음」이라 체크 아이콘이다 (12/23 사용자 「확인함으로라는 말보다 아이콘」) */
+export function OutputCheck({ rid, o }: { rid: string; o: OutputRow | undefined }) {
+  const a = useOutputActions(rid)
+  if (o?.state !== 'waiting') return null
+  return <IconButton type="button" data-ui="작업물 확인함" data-tip={t('확인함으로 표시: 기다림에서 뺍니다', 'Mark checked: takes it out of Waiting')} aria-label={t('확인함으로 표시', 'Mark checked')} onClick={() => void a.check([o])}>{Icon.check}</IconButton>
+}
+
 /** 카드 ⋯ 메뉴 (정보 칸의 단추와 같은 일). openTab: 맨 앞에 「탭으로 열기」 (탭 자신의 메뉴에는 없다) */
 export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, openTab?: () => void): MoreItem[] {
   const items = menuItems(o, a)
@@ -63,7 +71,7 @@ export function outputBarMenu(o: OutputRow, a: ReturnType<typeof useOutputAction
 }
 function menuItems(o: OutputRow, a: ReturnType<typeof useOutputActions>): MoreItem[] {
   return [
-    ...(o.state === 'waiting' ? [{ label: t('확인함으로', 'Mark checked'), ui: '작업물 확인함', onClick: () => void a.check([o]) }] : []),
+    ...(o.state === 'waiting' ? [{ label: t('확인함으로 표시', 'Mark checked'), ui: '작업물 확인함', onClick: () => void a.check([o]) }] : []),
     o.state === 'archived'
       ? { label: t('보관에서 꺼내기', 'Unarchive'), ui: '작업물 꺼내기', onClick: () => void a.unarchive([o]) }
       : { label: t('보관', 'Archive'), ui: '작업물 보관', disabled: o.uses.length > 0, desc: o.uses.length ? t('근거로 쓰이는 동안은 보관하지 않습니다', 'Not while it is used as evidence') : undefined, onClick: () => void a.archive([o]) },

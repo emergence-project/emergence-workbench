@@ -58,7 +58,7 @@ export function OutputDetail({ rid, o, place, inTab }: { rid: string; o: OutputR
       <div className="out-kv">
         {place && <><span className="k">{t('곳', 'Place')}</span><span><TextButton sm data-ui="작업물 정보 곳" data-tip={t('이 프로젝트의 자료 › 작업물', 'Materials › Outputs of this project')} onClick={() => go({ page: 'outputs', rid })}>{place}</TextButton></span></>}
         <span className="k">{t('상태', 'State')}</span><span title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}
-          {o.state === 'waiting' && <TextButton sm className="out-kv-act" onClick={() => void a.check([o])}>{t('확인함으로', 'Mark checked')}</TextButton>}
+          {o.state === 'waiting' && <TextButton sm className="out-kv-act" onClick={() => void a.check([o])}>{t('확인함으로 표시', 'Mark checked')}</TextButton>}
           {o.state === 'archived' && <TextButton sm className="out-kv-act" onClick={() => void a.unarchive([o])}>{t('보관에서 꺼내기', 'Unarchive')}</TextButton>}</span>
         <span className="k">{t('갈래', 'Group')}</span><span>{GROUP_LABEL[o.group]()}{o.ext ? ` · ${o.ext.toUpperCase()}` : ''}</span>
         <span className="k">{t('크기', 'Size')}</span><span>{bytes(o.size)}{o.total > o.size ? t(` (모든 판 ${bytes(o.total)})`, ` (all versions ${bytes(o.total)})`) : ''} · {o.outsideGit ? t('git 밖 · 이 컴퓨터에만', 'outside git, this computer only') : t('git에 올림', 'in git')}</span>
