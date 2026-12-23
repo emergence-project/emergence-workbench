@@ -873,14 +873,14 @@ try {
     // 문서 카드의 미리보기(원문 앞부분 · PDF 첫 쪽)는 카드가 보인 뒤 읽는다: 다 그릴 때까지 조금 기다린다 (못 그려도 찍는다, 11/30)
     await page.waitForFunction(() => ![...document.querySelectorAll('.doc-pv[data-loading]')].some((el) => el.getClientRects().length > 0), undefined, { timeout: 8_000, polling: 200 }).catch(() => {})
     if (name === 'project-layout-drag') await tryLayoutEdit(page, base, problems)
-    // 5칸 기본 배치가 맞는지 본다 (12/6 사용자 결정)
+    // 5칸 기본 배치가 맞는지 본다 (12/6 사용자 결정, 12/23 「결과 판정」이 들어간 배치: 명세 114)
     if (name === 'project-wide') {
       const got = await page.evaluate(() => {
         const grid = document.querySelector('[data-ui="첫 화면 위젯"] .wg-grid')
         const items = [...(grid?.querySelectorAll('.wg-item') ?? [])].filter((el) => el instanceof HTMLElement)
         return { cols: grid?.getAttribute('data-cols'), at: Object.fromEntries(items.map((el) => [el.getAttribute('data-widget'), `${el.style.gridColumn} | ${el.style.gridRow}`])) }
       })
-      const want = { intro: '1 / span 3 | 1 / span 2', todo: '4 / span 2 | 1 / span 2', topics: '1 / span 3 | 3 / span 3', work: '4 / span 2 | 3 / span 3', notes: '1 / span 5 | 6 / span 3' }
+      const want = { intro: '1 / span 3 | 1 / span 2', judge: '4 / span 2 | 1 / span 2', topics: '1 / span 3 | 3 / span 4', todo: '4 / span 2 | 3 / span 2', work: '4 / span 2 | 5 / span 2', notes: '1 / span 5 | 7 / span 3' }
       const ok = got.cols === '5' && Object.entries(want).every(([id, v]) => got.at[id] === v)
       console.log(`  5칸 배치 ${ok ? '맞음' : '틀림'}: ${JSON.stringify(got)}`)
       if (!ok) problems.push(`${name}: 5칸 기본 배치가 아님 — ${JSON.stringify(got)}`)
