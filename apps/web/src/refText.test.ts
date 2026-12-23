@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseInline } from '@rw/core'
-import { addRefs, readRef, refAt, refLink, refsOf, refString, type RefItem } from './refText'
+import { addRefs, readRef, refAt, refLink, refsOf, refString, webRef, type RefItem } from './refText'
 import { linkedPath, looksLikeRepoPath } from './repoPaths'
 
 const at = (s: string) => { const caret = s.indexOf('|'); return refAt(s.replace('|', ''), caret) }
@@ -44,6 +44,13 @@ describe('@ · [[ 참조', () => {
     expect(readRef(refString({ kind: 'paper', key: 'heawood1890', title: 'x' }))).toEqual({ kind: 'paper', key: 'heawood1890' })
     expect(readRef('scripts/five_color.py')).toEqual({ kind: 'file', key: 'scripts/five_color.py' })
     for (const s of ['old-notes/', 'https://a.b/c.pdf', 'notes/a.md (3절만)', '어제 회의']) expect(readRef(s)).toBeNull()
+  })
+  it('http · https 주소 하나만 웹 주소로 읽고, 다른 꼴은 글로 둔다', () => {
+    for (const s of ['https://arxiv.org/abs/2401.01234', 'http://a.b/c.pdf', 'HTTPS://a.b/c?x=1#y', ' https://a.b/c ']) expect(webRef(s)).toBe(s.trim())
+    for (const s of [
+      'javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:alert(1)', 'java\nscript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'vbscript:x', 'file:///etc/passwd', 'ftp://a.b/c', 'blob:https://a.b/1',
+      '//a.b/c', 'a.b/c', 'https://', 'https:///c', 'https://a.b/c 3절만', '읽기 https://a.b/c', 'https://a.b/c\njavascript:alert(1)', 'notes/a.md', '[[planar]]', '',
+    ]) expect(webRef(s)).toBeNull()
   })
   it('적던 글도 참고 자료로 치고, 참조를 부르던 글자만 남았으면 버린다', () => {
     expect(refsOf({ list: ['a'], typed: ' b ' })).toEqual(['a', 'b'])

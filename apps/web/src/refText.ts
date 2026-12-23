@@ -49,6 +49,20 @@ export function readRef(s: string): { kind: RefKind; key: string } | null {
   return looksLikeRepoPath(path) ? { kind: /\/note\.(md|tex)$/.test(path) ? 'note' : 'file', key: path } : null
 }
 
+/**
+ * A reference line that is one web address, or null. Only http and https open: any other scheme (javascript:, data:, file: …), an address with
+ * a blank inside, or text around the address stays plain text. Returns the address as written.
+ */
+export function webRef(s: string): string | null {
+  const text = s.trim()
+  // a host must follow the two slashes: the URL parser would read `https:///c` as the host `c`
+  if (!/^https?:\/\/[^\s/?#]\S*$/i.test(text)) return null
+  try {
+    const u = new URL(text)
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname ? text : null
+  } catch { return null }
+}
+
 /** 참고 자료 칸의 값: 칩이 된 것과 아직 적는 글. 적는 글도 보낼 때 함께 간다 */
 export interface RefsValue { list: string[]; typed: string }
 export const refsOf = ({ list, typed }: RefsValue): string[] => addRefs(list, /^\s*(@|\[\[)?\s*$/.test(typed) ? '' : typed)
