@@ -379,8 +379,20 @@ export function subscribeRoute(onRoute: (route: Route) => void): () => void {
   return () => { window.removeEventListener('popstate', on); window.removeEventListener('hashchange', on) }
 }
 
+/**
+ * 글 속 링크(<a href="#/…">)가 지금 주소를 가리키면 브라우저는 아무 일도 하지 않는다(hashchange가 없다). go()와 같게 다시 고른 것으로 알린다
+ * (12/23 피드백 「앱 안 링크가 작동을 안 해」: 대화 · PDF 탭이 가린 갈래 화면으로 가는 링크). 새 창으로 여는 누름과 화면이 스스로 처리한 누름은 그대로
+ */
+export function linkAgain(e: MouseEvent): void {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  const a = e.target instanceof Element ? e.target.closest('a[href^="#/"]') : null
+  if (!a || a.getAttribute('target') || a.getAttribute('href') !== location.hash) return
+  window.dispatchEvent(new CustomEvent(ROUTE_AGAIN))
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   useEffect(() => subscribeRoute(setRoute), [])
+  useEffect(() => { document.addEventListener('click', linkAgain); return () => document.removeEventListener('click', linkAgain) }, [])
   return route
 }

@@ -14,6 +14,7 @@ summary:
   en: Every conversation uses the same one input box. The open note is attached by itself; / adds common tasks and skills, and @ attaches notes, files and connectors. A message sent while a turn runs reaches that turn at once, and changed settings apply from the next turn.
 code:
   - apps/web/src/ChatComposer.tsx
+  - apps/web/src/chatPaste.ts
   - apps/web/src/ChatChips.tsx
   - apps/web/src/ChatQuote.tsx
   - apps/web/src/ModelPick.tsx
@@ -29,6 +30,7 @@ code:
 - **스킬과 커넥터**: 맥의 Claude Code에 둔 스킬(`~/.claude/skills`)은 `/` 메뉴에, 커넥터(사용자 범위로 등록한 MCP 서버)는 `@` 메뉴에 함께 보입니다. 스킬을 고르면 그 스킬로 하라는 말로 시작하고, 커넥터를 붙이면 에이전트가 그 커넥터의 도구를 씁니다. 커넥터 도구는 쓸 때마다 허락 카드로 묻습니다. Claude Code의 훅과 허락 규칙은 가져오지 않습니다(허락은 앱이 정합니다). claude.ai에서 붙인 커넥터는 맥의 설정 파일에 없어 보이지 않습니다.
   - 그 대화가 받는 저장소 스킬(그 프로젝트 저장소의 `.claude/skills`, 앱 저장소는 고정 사본 `app-guide/skills`)도 `/` 메뉴에 「저장소 스킬」로 보입니다. 이름이 같으면 에이전트가 받는 것과 같이 맥의 스킬만 보입니다. 중앙 · 토론 대화는 저장소 스킬을 받지 않아 보이지 않습니다.
 - **그림**: 그림은 고르거나 붙여넣거나 끌어 놓아 붙입니다(셋 다 같은 그림 카드, 12/2). 노트 · 파일 · 고른 글 · 화면 요소는 이름 칩으로 붙습니다. 끌어 놓을 곳은 입력란만이 아니라 그 대화 패널 전체(연 대화 · 패널 · 새 대화 · 중앙 시작)입니다. 그림이 아닌 파일은 붙지 않고 까닭이 뜨며, 대화 패널 밖에 놓은 파일은 아무 일도 하지 않습니다(창이 그 파일로 넘어가거나 밖에서 열리지 않음, 12/2). 데스크톱 앱에서도 Finder의 파일 · 스크린샷 썸네일을 끌어 놓을 수 있습니다(11/20). 보낸 지시에는 붙인 그림이 파일 이름으로 보입니다.
+- **링크 붙여넣기**(12/23): 대화에서 복사한 앱 안 링크를 붙이면 이름만이 아니라 `[이름](#/…)`로 들어가고, 보낸 말에서 다시 링크가 됩니다. 이 앱 화면의 주소를 붙여도 같습니다.
 - **화면 고르기**(11/18): 앱 화면의 한 곳을 골라 붙이면 부위 이름 · 글자 · 둘레 그림이 칩 하나로 붙습니다. 앱 고치기 · 중앙 대화에는 소스 파일:줄도 붙습니다(11/30). `Esc`로 그만둡니다.
 - **답글**(11/19): 대화 줄에서 앞 답 일부를 끌어 고르면 그 글을 「고른 글」로 붙여(여러 개) 보낼 때 인용으로 함께 보냅니다. 노트에서 고른 글은 「코멘트」로 기록 적기 입력란에 붙고, 질문 · 지시로 남기면 에이전트가 답합니다(10/31). 작업 형식 2를 켠 프로젝트에서는 에이전트의 답을 고르면 「주장으로 남기기」도 뜹니다(12/22).
 - **도는 동안 보낸 말**: Claude Code처럼 그 차례에 바로 넘어가, 에이전트가 하던 일 사이에 읽고 이어 갑니다. 모델 · 노력 · 권한을 바꾼 뒤 보낸 말과 멈춰서 읽지 못한 말만 「다음에 보냄」으로 기다렸다가 다음 차례에 읽힙니다. 기다리는 말은 다시 고치거나 뺄 수 있습니다.
@@ -90,6 +92,7 @@ code:
 - **Skills and connectors**: skills kept in Claude Code on the Mac (`~/.claude/skills`) show in the `/` menu, and connectors (MCP servers registered at user scope) in the `@` menu. Picking a skill starts with a request to use it; attaching a connector lets the agent use its tools. Each use of a connector tool asks with a permission card. Claude Code's hooks and permission rules are not imported (the app decides permissions). Connectors added in claude.ai are not in the Mac's settings file, so they do not show.
   - The repository skills the conversation receives (`.claude/skills` in that project's repository, or the frozen copy `app-guide/skills` in the app repository) also show in the `/` menu as "Repository skill". When names clash, only the Mac's skill shows, as the agent receives it. Central and debate conversations receive no repository skills, so none show.
 - **Images**: pick, paste or drop an image (all three make the same image card, 12/2). Notes, files, quoted text and screen elements attach as name chips. The user can drop anywhere in that conversation panel (an open conversation, a panel, a new conversation, the Central start), not only on the input box. A file that is not an image is not attached and the reason shows; a file dropped outside a conversation panel does nothing (the window does not switch to it or open it elsewhere, 12/2). The desktop app also takes files and screenshot thumbnails dragged from Finder (11/20). A sent message shows attached images by file name.
+- **Pasting links** (12/23): an in-app link copied from a conversation is pasted as `[name](#/…)`, not just its name, and becomes a link again in the sent message. An address of a page of this app is pasted the same way.
 - **Pick on screen** (11/18): pick one place on the app screen and its name, text and a picture of its surroundings attach as one chip. App fixes and Central also get the source file and line (11/30). `Esc` cancels.
 - **Reply** (11/19): select part of an earlier answer and it attaches as quoted text (several allowed) and goes with the user's message as a quote. Text selected in a note goes to the record input box with "Comment", and the agent answers it when the user leaves it as a question or instruction (10/31). In a project with task format 2, selecting an agent's answer also offers "Keep as a claim" (12/22).
 - **Messages sent while it runs** reach that turn at once, as in Claude Code: the agent reads them between its steps and carries on. Only a message sent after changing model, effort or permission, and a message a stop kept from being read, wait under "Sends next" and are read in the next turn. The user can edit or remove a waiting message.
