@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { batchInvalidation, invalidationKeys, qk, slowInvalidationKeys } from './queries'
+import { batchInvalidation, CHAT_BUMP_MS, fileNotice, invalidationKeys, qk, rareCall, slowInvalidationKeys } from './queries'
 
 describe('파일 알림 → 다시 받을 자료', () => {
   it('알림이 바꾸는 자료만 고른다 (일지 한 줄에 프로젝트 자료 전체를 다시 받지 않는다)', () => {
@@ -82,6 +82,46 @@ describe('알림 모으기', () => {
     batch.cancel()
     vi.advanceTimersByTime(800)
     expect(spy).toHaveBeenCalledTimes(4)
+  })
+})
+
+describe('대화 알림은 파일 변경이 아니다', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('대화 · 터미널 세션 · 피드백 · 로그인 알림은 파일 알림이 아니고, 노트 · 작업 · 라이브러리 알림은 파일 알림이다', () => {
+    expect([
+      fileNotice({ type: 'agent-chat', research: 'p', id: 'c1' }), fileNotice({ type: 'agent-hooks', research: null }),
+      fileNotice({ type: 'feedback', research: null }), fileNotice({ type: 'account', research: null }),
+    ]).toEqual([false, false, false, false])
+    expect([
+      fileNotice({ type: 'note', research: 'p', file: 'workbench/notes/a/note.md', hash: null }), fileNotice({ type: 'tasks', research: 'p', id: 't' }),
+      fileNotice({ type: 'library', research: null, part: 'figures', file: 'figures/a.svg' }), fileNotice({ type: 'sources', research: 'p' }),
+    ]).toEqual([true, true, true, true])
+  })
+
+  it('대화 알림 20개가 2초 안에 와도 한 번만 부르고, 그 뒤 알림은 10초가 찰 때 한 번 더 부른다', () => {
+    const run = vi.fn(), call = rareCall(run)
+    for (let i = 0; i < 20; i++) { call(); vi.advanceTimersByTime(100) }
+    expect(run).toHaveBeenCalledTimes(1)
+    // the notices after the first run are not lost: one more run when 10 seconds have passed since it
+    vi.advanceTimersByTime(CHAT_BUMP_MS - 2000)
+    expect(run).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(500)
+    expect(run).toHaveBeenCalledTimes(2)
+    // nothing pending: no further runs
+    vi.advanceTimersByTime(3 * CHAT_BUMP_MS)
+    expect(run).toHaveBeenCalledTimes(2)
+    // after a quiet time one notice runs after the short wait again
+    call()
+    vi.advanceTimersByTime(399)
+    expect(run).toHaveBeenCalledTimes(2)
+    vi.advanceTimersByTime(1)
+    expect(run).toHaveBeenCalledTimes(3)
+    // cancel drops the pending run
+    call(); call.cancel()
+    vi.advanceTimersByTime(3 * CHAT_BUMP_MS)
+    expect(run).toHaveBeenCalledTimes(3)
   })
 })
 

@@ -38,7 +38,7 @@ import { setFeedbackNote } from './feedbackNote'
 import type { ProfilePatch } from './ProjectProfileFields'
 import { go, type Route } from './router'
 import { useProjectData } from './projectData'
-import { batchInvalidation, invalidationKeys, qk, slowInvalidationKeys } from './queries'
+import { batchInvalidation, fileNotice, invalidationKeys, qk, rareCall, slowInvalidationKeys } from './queries'
 import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
 import { usePhone, usePhoneCloses, useGlobalRight, useLeftSide, useStoredFlag } from './phoneLayout'
@@ -145,6 +145,9 @@ export function App() {
     changeTimer.current = window.setTimeout(() => setVersion((v) => v + 1), 400)
   }, [])
   useEffect(() => () => window.clearTimeout(changeTimer.current), [])
+  // 대화 알림은 파일 변경이 아니다: version은 드물게(10초에 한 번, 마지막 알림 뒤 한 번은 꼭) 올린다 (queries.ts rareCall)
+  const chatChanged = useMemo(() => rareCall(() => setVersion((v) => v + 1)), [])
+  useEffect(() => () => chatChanged.cancel(), [chatChanged])
   const homeTimer = useRef<number | undefined>(undefined)
   const bumpHome = useCallback(() => {
     window.clearTimeout(homeTimer.current)
@@ -184,7 +187,7 @@ export function App() {
     if (e.type === 'agent-draft') { client.setQueryData<Chat>(qk.agentChat(e.id), (c) => (c?.state === 'running' ? { ...c, draft: e.text } : c)); return }
     if (appUpdateEvent(e)) return // 앱 업데이트 알림(화면을 바꿔 끼움 · 다시 시작 대기)은 AppUpdate.tsx가 다룬다
     if (e.type === 'plugins') { invalidatePluginChange(client); return } // 설정 › 기능 설치 · 제거 (plugins/index.tsx)
-    figuresMaybeChanged()
+    if (fileNotice(e)) figuresMaybeChanged() // 대화 · 터미널 세션 · 피드백 · 로그인 알림은 그림 파일을 바꾸지 않는다
     // 화면 캐시: 알림이 바꾸는 자료만 (어느 프로젝트의 것이든. 홈의 프로젝트별 자료도 이것으로 새로워진다)
     invalidation.add(invalidationKeys(e)); slowInvalidation.add(slowInvalidationKeys(e))
     // 공용 라이브러리(개념노트·그림·논문)는 어느 프로젝트의 것도 아니다: 지금 화면을 잠깐 모았다가 다시 읽는다
@@ -195,7 +198,8 @@ export function App() {
       bumpHome(); return
     }
     if (e.type === 'comments') commentsChanged(e.research, e.target)
-    if (e.research === rid) changedSoon()
+    // 대화가 도는 동안 항목마다 오는 알림으로 화면 전체를 다시 그리고 저장소 상태(git)를 다시 읽지 않게, 대화 알림은 드문 길로
+    if (e.research === rid) { if (e.type === 'agent-chat') chatChanged(); else changedSoon() }
     if (e.type === 'research') void loadResearches()
   }
   // 다시 붙었을 때(서버 재시작·잠자기 뒤): 끊긴 동안 바뀐 것을 한 번 다시 읽는다
