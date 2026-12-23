@@ -45,7 +45,7 @@ export function GuideSection({ rid }: { rid: string }) {
         </button></li>
       })}
       <li><button className="info-row" data-ui="공통 규칙 줄" title={t('모든 연구 저장소의 에이전트가 먼저 읽는 규칙. 설정에서 고칩니다', 'Rules agents in every research repository read first. Edited in Settings')} onClick={() => go({ page: 'settings', part: 'agents', sub: 'rules' })}>
-        <span className="info-row-title">{t('공통 규칙 ›', 'Common rules ›')}</span><span className="muted info-row-meta">{t('모든 프로젝트 · 설정에서 고침', 'All projects · edited in Settings')}</span>
+        <span className="info-row-title">{t('공통 규칙 ›', 'Common rules ›')}</span><span className="muted info-row-meta">{t('모든 프로젝트 · 설정에서 수정', 'All projects · edited in Settings')}</span>
       </button></li>
     </ul>
   </section>
