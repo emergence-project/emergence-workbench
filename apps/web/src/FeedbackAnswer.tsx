@@ -7,6 +7,7 @@ import { t } from './i18n'
 import { useFeedbackAuto } from './FeedbackAgentLine'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
+import { fillDraft } from './ChatComposer'
 import { draftMap } from './unsent'
 import { MarkChips, type MarkKit } from './MarkChips'
 import { marksSuffix } from './pictureMarks'
@@ -89,7 +90,20 @@ const NEEDS_TEXT: Opinion[] = ['반려', '논의', '코멘트']
 const opinions = (e: FeedbackItem): Opinion[] => !answerable(e) ? ['코멘트'] : isCentralAsk(e.status) && !e.review ? ['진행', '논의', '중단'] : asksUser(e) || centralUnconfirmed(e) ? ['진행', '코멘트', '논의', '중단'] : ['진행', '코멘트', '논의', '반려']
 /** 폰 카드의 「질문」 단추가 고를 종류. 질문을 받지 않는 항목(중앙 대화가 남긴 글)은 논의 (12/22) */
 export const askOpinion = (e: FeedbackItem): Opinion => opinions(e).includes('코멘트') ? '코멘트' : '논의'
-const unsentAnswers = draftMap<string>()
+/** 보내지 않은 답: 항목의 열쇠, 크게 본 그림 옆에서 적은 것은 열쇠 다음 줄에 무엇을 보고 적었는지 */
+export const unsentAnswers = draftMap<string>()
+/**
+ * 답 입력란이 맡은 대화의 입력란으로 바뀔 때 적던 답을 그 대화로 옮긴다 (12/23): 두면 보이는 입력란이 없어 글을 잃은 것처럼 된다.
+ * pictures: 크게 본 그림 옆에서 적던 글을, 무엇을 보고 적었는지(prefix)를 앞에 붙여. 아니면 보고서 아래에서 적던 글
+ */
+export function moveUnsent(key: string, chat: string, pictures = false): void {
+  for (const [k, v] of [...unsentAnswers]) {
+    const prefix = k.startsWith(`${key}\n`) ? k.slice(key.length + 1) : undefined
+    if (pictures ? prefix === undefined : k !== key) continue
+    unsentAnswers.delete(k)
+    fillDraft(chat, prefix ? `${prefix} ${v}` : v)
+  }
+}
 /** 피드백 화면 입력란의 작은 고르기 (12/2 시안 3절): 줄마다 이름 + 한 줄 설명. 저장 값 반려는 「재처리」로 보인다 */
 const PILL_NAME: Record<Opinion, string> = { 진행: t('진행', 'Proceed'), 코멘트: t('질문', 'Ask'), 논의: t('논의', 'Discuss'), 반려: t('재처리', 'Redo'), 중단: t('중단', 'Stop') }
 const PILL_DESC: Record<Opinion, string> = {
@@ -119,10 +133,12 @@ export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: 
   const send = () => {
     if (busy || !canSend) return
     setBusy(true)
+    // 보내는 글은 남겨 두지 않는다: 답을 받기 전에 대화가 열려도 보낸 글이 그 입력란에 다시 들어가지 않게 (moveUnsent). 실패하면 되돌린다
+    unsentAnswers.delete(draft)
     const said = prefix && (text.trim() || marked) ? `${prefix} ${text.trim()}` : text
     const body = `${said}${marksSuffix(marks?.marks ?? [])}`.trim()
     ;(choice === '코멘트' ? api.commentFeedback(e.key, body) : api.reviewFeedback(e.key, choice, body))
-      .then(() => { setText(''); setPicked(null); setError(null); marks?.clear() }, (err: Error) => setError(err.message)).finally(() => setBusy(false))
+      .then(() => { setText(''); setPicked(null); setError(null); marks?.clear() }, (err: Error) => { if (text) unsentAnswers.set(draft, text); setError(err.message) }).finally(() => setBusy(false))
   }
   // 관리자 차례(처리 전 · 코멘트에 답하기 전 · 다시 처리하기 전)에는 입력란을 두지 않는다 (10/10 13:02)
   const hint = talks ? t('이어서 말하기', 'Keep talking') : NEEDS_TEXT.includes(choice) ? `${REPLY_MEANING[choice]}: ${t('적어 주세요', 'write it here')}` : `${REPLY_MEANING[choice]} · ${t('덧붙일 말 (선택)', 'anything to add (optional)')}`
