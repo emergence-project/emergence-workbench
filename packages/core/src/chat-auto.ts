@@ -71,10 +71,10 @@ const INSTALL = /^(install|i|add|remove|uninstall|update|upgrade|publish|link|gl
  */
 /**
  * keepEdit: 편집을 막고 실행 · 외부는 묻는 대화(읽기 전용 · 계획 승인 전)에서만 쓴다. 전의 읽기로 「편집」 · 「삭제」인 줄을 새 읽기로 찾은 실행 · 외부로 바꾸지 않는다: 바꾸면 막던 것이 풀린다 (명세 127)
- * old · foreign 은 이 파일 안에서만 쓴다. old = 명세 126까지의 읽기만, foreign = zsh가 아닌 셸이 읽을 수 있는 글(bash -c 의 안쪽 …)
+ * old · foreign · plain 은 이 파일 안에서만 쓴다. old = 명세 126까지의 읽기만, foreign = zsh가 아닌 셸이 읽을 수 있는 글(bash -c 의 안쪽 …), plain = 따옴표를 끝까지 읽은 것(Quotes) 없이
  */
 /** varLift = false: 값을 모르는 변수가 든 줄을 「외부」로 올리지 않는다 (서버가 「외부」가 그 변수 때문인지 가릴 때만 쓴다, 할 일 82) */
-type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean; varLift?: boolean; keepEdit?: boolean; old?: boolean; foreign?: boolean }
+type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean; varLift?: boolean; keepEdit?: boolean; old?: boolean; foreign?: boolean; plain?: boolean }
 
 /** 치환이 겹친 깊이의 한도: 넘으면 따라가지 않고 가장 무겁게 본다 */
 const DEPTH_MAX = 40
@@ -106,13 +106,13 @@ export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
       // 전의 읽기로 본 답이 바닥이다: 새 읽기는 더 무거운 것을 찾을 때만 쓴다 (한 읽기의 「편집」이 다른 읽기의 「외부」를 막는 차례 때문에 가벼워지지 않게)
       const floor = kindAny(cmd0, { ...o, old: true }, 0)
       // 새 읽기가 다르게 읽을 글자가 하나도 없으면 다시 보지 않는다
-      if ((o.keepEdit && (floor === 'edit' || floor === 'delete')) || !/[<>!(]|\$'/.test(cmd0)) return floor
+      if ((o.keepEdit && (floor === 'edit' || floor === 'delete')) || !/[<>!(`]|\$['{]/.test(cmd0)) return floor
       kinds.clear()
       const kind = kindAny(cmd0, o, 0)
       return WEIGHT[kind] > WEIGHT[floor] ? kind : floor
     } finally { kinds = before }
   }
-  const key = `${depth}:${o.foreign ? 'x' : ''}:${cmd0}`
+  const key = `${depth}:${o.foreign ? 'x' : ''}${o.plain ? 'p' : ''}:${cmd0}`
   let had = kinds.get(key)
   if (!had) {
     const before = xargsLift.seen
@@ -151,31 +151,45 @@ function kindAny(cmd0: string, o: Where, depth: number): ChatKind {
   const liftBefore = xargsLift.seen
   if (depth === 0) xargsLift.seen = false
   const more = readings(cmd, depth)
-  let kind = kindCore(more.cmd, o, depth, watch)
+  // 맨 바깥 줄과 그 안의 치환은 에이전트의 셸(zsh)이 읽는다. 다른 셸이 읽는 글은 그 셸을 부른 글(wordsKind)과 그 셸이 받는 히어독이다
+  const foreign = !!o.foreign || (cmd.includes('<<') && OTHER_SHELL.test(cmd))
+  // 줄의 따옴표를 셸마다 끝까지 읽은 것 (명세 128): 맨 바깥 줄은 zsh가 읽을 수 있는 것만 본다
+  const q = o.old || o.plain ? undefined : more.quotes(!foreign)
+  const plain = q && !q.same ? { ...o, plain: true } : o
+  let kind = kindCore(more.cmd, plain, depth, watch)
   const unknownVar = !!watch?.hit
   if (WEIGHT[code] > WEIGHT[kind]) kind = code
   // 히어독으로도 읽어 보고 무거운 쪽을 쓴다 (본문의 따옴표가 뒤 명령을 가리는 꼴, 본문에서 펼쳐지는 $( … ))
   // (겹친 깊이마다 여러 번 읽으면 일이 곱절로 불어나므로 바깥 몇 겹에서만. 안쪽의 히어독은 바깥에서 읽을 때 함께 읽힌다)
   for (const alt of more.docs) {
-    const other = kindCore(alt, o, depth)
+    const other = kindCore(alt, plain, depth)
     if (WEIGHT[other] > WEIGHT[kind]) kind = other
   }
+  const first = kind
   // 다르게도 읽어 본다 (chat-readings.ts, 명세 126 · 127). lift 가 아니면 「편집」 · 「삭제」를 실행 · 외부로 올리지 않는다. 「삭제」는 늘 그렇다: 늘 묻는 일이고, 삭제 카드의 이름을 지킨다
   const consider = (alts: string[], lift: boolean) => {
     for (const alt of alts) {
-      const other = kindCore(alt, o, depth)
+      const other = kindCore(alt, plain, depth)
       if (WEIGHT[other] > WEIGHT[kind] && (other === 'delete' || (kind !== 'delete' && (kind !== 'edit' || lift)))) kind = other
     }
   }
   if (o.old) consider(more.old, false)
   else {
-    // 맨 바깥 줄과 그 안의 치환은 에이전트의 셸(zsh)이 읽는다: 거기서 bash로 읽은 글은 「편집」을 올리지 않고, dash · ksh로 읽은 글은 보지 않는다
-    // (`>! a.txt ls` · `ls &>/dev/null -la` 가 괜히 묻지 않게). 다른 셸이 읽는 글은 그 셸을 부른 글(wordsKind)과 그 셸이 받는 히어독이다
-    const foreign = !!o.foreign || (cmd.includes('<<') && OTHER_SHELL.test(cmd))
+    // 맨 바깥 줄에서 bash로 읽은 글은 「편집」을 올리지 않고, dash · ksh로 읽은 글은 보지 않는다
+    // (`>! a.txt ls` · `ls &>/dev/null -la` 가 괜히 묻지 않게)
     consider(more.zsh, true)
     consider(more.bash, foreign)
     if (foreign) consider(more.ksh, true)
     if (more.unread && kind !== 'delete') kind = 'outside'
+    if (q) {
+      const found = [...q.texts.map((x) => kindCore(x, o, depth)), ...[...q.inner, ...q.bodies].map((x) => commandKind(x, foreign ? { ...o, foreign } : o, depth + 1))]
+      // 편집을 막는 대화(keepEdit): 읽기로만 보이던 줄에서 편집 · 삭제를 찾았거나 다 읽지 못했으면, 함께 찾은 「실행」 · 「외부」가 그것을 묻는 일로 풀지 않는다
+      if (o.keepEdit && kind !== 'delete' && (kind === 'edit' || (first === 'read' && (q.unread || found.some((k) => k === 'edit' || k === 'delete'))))) kind = found.includes('delete') ? 'delete' : 'edit'
+      else {
+        for (const other of found) if (WEIGHT[other] > WEIGHT[kind] && (kind !== 'delete' || other === 'delete')) kind = other
+        if (q.unread && kind !== 'delete') kind = 'outside'
+      }
+    }
   }
   // 나머지가 읽기뿐일 때만 「웹 보기」다. 다른 일(실행 · 편집 · 삭제)이 이어진 줄은 전처럼 「외부」로 둔다:
   // 한 줄의 판정은 하나라, 「웹 보기」로 올리면 웹 보기만 켠 대화에서 그 실행 · 편집까지 묻지 않고 지나간다 (gh pr view 1; sh f)
