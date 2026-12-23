@@ -99,7 +99,7 @@ export const ProjectIssues = z.object({
   edits: z.record(z.string(), z.number()),
   /** 에이전트가 사용자에게 물은 기록 중 답을 기다리는 것 (10/15) */
   records: z.record(z.string(), z.number()),
-  /** 결정을 기다리는 흐름(workbench/problems/)의 방향 보고 (11/11) */
+  /** 결정을 기다리는 흐름(workbench/problems/)의 방향 보고 (11/11). 흐름이 읽기 전용이 된 뒤(명세 113) 늘 0이다: 옛 화면이 읽으니 한 판 더 두고 지운다 (Parallel Change) */
   problems: z.record(z.string(), z.number()),
   /** 종결 조건을 통과해 승인만 남은 맡긴 일 (11/23). counts에 넣지 않는다: 레일 · 탭 · 알림은 결정할 것만 센다 */
   confirm: z.record(z.string(), z.number()),

@@ -72,6 +72,11 @@ describe('agent overview', () => {
     expect(md).toContain(`| ${row.title} |`)
     expect(md).toContain('답 없는 질문')
     expect(md).toContain('| (읽지 못함) | `/x/broken` | research.yaml / 없음 | | | |')
+    // The table names task files 「작업」 like changes_since and the screens (docs/names.yaml: 「맡긴 일」 is the old name)
+    const named = generateOverview([{ ...row, user: { ...row.user, tasks: 2, confirm: 1 }, agent: { ...row.agent, working: 3 } }])
+    expect(named).toContain('작업 판단 2 · 작업 승인만 1')
+    expect(named).toContain('진행 중 작업 3')
+    expect(named).not.toContain('맡긴 일')
   })
 
   it('검토를 기다리는 문서도 레일 수(research-issues)에 든다: 현황 화면의 「검토할 문서」와 같은 셈 (명세 59 덧붙임)', async () => {
