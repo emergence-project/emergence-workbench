@@ -259,7 +259,7 @@ type Judge = z.output<typeof C.JudgeBody>
 type Answer = z.output<typeof C.AnswerBody>
 type Next = z.output<typeof C.NextBody>
 
-const BODY_HINT = '<!-- 결과는 머리말(result-at · conclusion · end-check · ask · issues · next · outputs · check)과 아래 두 절에 적는다. 규칙: research-workspace/docs/agent-delegated-work.md -->\n\n## 요약과 결론\n\n## 근거\n'
+export const BODY_HINT = '<!-- 결과는 머리말(result-at · conclusion · end-check · ask · issues · next · outputs · check)과 아래 두 절에 적는다. 규칙: research-workspace/docs/agent-delegated-work.md -->\n\n## 요약과 결론\n\n## 근거\n' // taskConvert.ts leaves out exactly this text
 
 /** 맡기기: 파일을 새로 만든다. 종결 조건이 비면 에이전트가 먼저 제안한다(state는 working, end-condition 없음) */
 export function createTask(wb: Workbench, input: NewTask, now = new Date(), byAgent = false, extra: CreateWith = {}): Task {
@@ -322,8 +322,9 @@ function checkUnchanged(t: Task, p: string): string {
  * 작업 파일을 쓰는 한 길 (명세 105). 읽은 작업 t를 바탕으로 build가 새 내용을 만들고,
  * - 만들기 전과 저장 직전에 형식과 해시를 다시 검사한다: 검사한 뒤 저장하기 전에 파일이 바뀌면(다른 앱이 형식 2로 바꿈 · 에이전트가 고침) 쓰지 않는다.
  * - 옛 형식 파일의 모르는 선택 칸이 새 내용에 그대로 남지 않으면 쓰지 않는다.
+ * - w (conversion only): `moved` = fields build moved into the body on purpose; `beforeWrite` runs after every check passed.
  */
-export function saveTask(wb: Workbench, t: Task, build: (content: string) => string): Task {
+export function saveTask(wb: Workbench, t: Task, build: (c: string) => string, w: { moved?: readonly string[]; beforeWrite?: (c: string) => void } = {}): Task {
   if (t.readOnly) throw readOnlyError(t.readOnly.errors)
   const known = t.format === 2 ? KNOWN_KEYS2 : KNOWN_KEYS
   const p = taskPath(wb, t.id)
@@ -332,10 +333,11 @@ export function saveTask(wb: Workbench, t: Task, build: (content: string) => str
   const before = frontData(content)
   const after = frontData(next)
   for (const key of Object.keys(before)) {
-    if (!known.has(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
+    if (!known.has(key) && !w.moved?.includes(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
       throw new WorkbenchError(409, tl(`머리말의 모르는 칸 ${key}을(를) 그대로 둘 수 없어 쓰지 않았습니다.`, `Did not write: the unknown front matter field ${key} could not be kept as it is.`))
     }
   }
+  w.beforeWrite?.(content)
   checkUnchanged(t, p)
   writeAtomic(p, next)
   return readTask(wb, t.id)
