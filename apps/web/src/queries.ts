@@ -26,6 +26,8 @@ export const qk = {
   blocks: (rid: string) => ['project', rid, 'blocks'] as const,
   /** 기계 검증의 목록 (명세 123): 노트와 작업에서 만든다 */
   verification: (rid: string) => ['project', rid, 'verification'] as const,
+  /** 모든 프로젝트의 블록 (빈 프로젝트 이름: 확장을 끄면 함께 지운다) */
+  verificationAll: ['project', '', 'verification'] as const,
   verificationCheck: (rid: string) => ['project', rid, 'verification', 'check'] as const,
   verificationApproved: (rid: string, task: string, claim: string) => ['project', rid, 'verification', 'approved', task, claim] as const,
   topics: (rid: string) => ['project', rid, 'topics'] as const,
@@ -219,9 +221,9 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
   // 확인할 것의 수(researchIssues)는 맡긴 일 · 노트(에이전트 고침) · 기록과, 고침을 받거나 되돌릴 때의 research 알림에서 바뀐다
   switch (e.type) {
     // research.yaml(제목 · 주제 · 원고 선언 …)이 바뀌면 그 프로젝트의 모든 자료와 프로젝트 목록
-    case 'research': return [qk.project(rid), qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
+    case 'research': return [qk.project(rid), qk.verificationAll, qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
     // 노트 파일: 노트 목록 · 주제 카드 수 · 원고(노트도 원고일 수 있다) · 라이브러리의 "쓰는 곳" · 고침 검토
-    case 'note': return [qk.notes(rid), qk.blocks(rid), qk.verification(rid), qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox, qk.claimLinks(rid)]
+    case 'note': return [qk.notes(rid), qk.blocks(rid), qk.verification(rid), qk.verificationAll, qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox, qk.claimLinks(rid)]
     case 'statement': return [qk.summary(rid)]
     // 기록: 요약의 할 일과 기록 모음, 안 올린 기록 (일지도 올리는 기록이다)
     // 사람 페이지의 "나오는 곳"이 기록에서 이름을 찾는다
@@ -231,7 +233,7 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
     // 프로젝트 bib는 네트워킹의 등록 추천과 사람 페이지(참고 문헌의 논문 · 나오는 곳)가 읽는다
     // 검토 문서가 바뀌면 레일 · 홈의 수(검토할 문서, 12/12)도 다시 센다
     case 'sources': return [qk.manuscripts(rid), qk.materials(rid), qk.info(rid), qk.repoFiles(rid), qk.peopleSuggestions, PERSON_PAGES, qk.researchIssues]
-    case 'tasks': return [qk.tasks(rid), qk.verification(rid), qk.researchIssues, qk.claimLinks(rid)]
+    case 'tasks': return [qk.tasks(rid), qk.verification(rid), qk.verificationAll, qk.researchIssues, qk.claimLinks(rid)]
     case 'problems': return [qk.problems(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox]
     // 작업물 폴더: 건넨 판 · 폴더에서 고친 것 (쓰임은 노트 · 시도에서 계산하므로 그쪽 알림에도 다시 받는다)
     case 'outputs': return [qk.outputs(rid), qk.outputsInbox, qk.figureOutputs]

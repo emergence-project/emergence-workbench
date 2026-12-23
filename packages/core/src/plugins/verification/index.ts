@@ -54,3 +54,13 @@ export function claimsByBlock(tasks: readonly { id: string; created: string; v2?
   }
   return out
 }
+
+/** 찾는 글의 낱말이 모두 제목 · 내용 · 태그(개념노트의 다른 이름도) · 조건 · Lean 이름에 있는 블록. 화면과 에이전트가 같은 것을 찾는다 */
+export function findBlocks<T extends { title: string; body: string; tags: string[]; condition?: string | undefined; lean?: { name: string } | undefined }>(blocks: readonly T[], q: string, tagNames: Readonly<Record<string, readonly string[]>> = {}): T[] {
+  const words = q.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return [...blocks]
+  return blocks.filter((b) => {
+    const text = [b.title, b.body, b.condition ?? '', b.lean?.name ?? '', ...b.tags, ...b.tags.flatMap((x) => tagNames[x] ?? [])].join('\n').normalize('NFC').toLowerCase()
+    return words.every((w) => text.includes(w))
+  })
+}

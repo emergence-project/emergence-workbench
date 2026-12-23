@@ -67,7 +67,7 @@ export async function verificationList(wb: Workbench, library: string | undefine
     const differs = claim?.verdict === 'approve' && read?.result === 'different' && !stale.length && Date.parse(read.at) >= msOf(claim.judgedAt) + 60_000
     const state = blockState(claim, { changed: differs || (!!linked && changed.has(`${linked.task}/${linked.claim.id}`)), ...(closed && { closed }) })
     return {
-      ...block, refs, state, uses: uses.get(`${block.doc}:${block.n}`) ?? 0, ...(block.label && archived.has(block.label) && { archived: true as const }), ...(proof && { lean: proof }), ...((proof || claim?.evidence.some((e) => e.kind === 'run')) && linked && { checkable: true as const }),
+      ...block, refs, state, uses: uses.get(`${block.doc}:${block.n}`) ?? 0, ...(block.label && archived.has(block.label) && { archived: true as const }), ...(claim?.condition && { condition: claim.condition }), ...(proof && { lean: proof }), ...((proof || claim?.evidence.some((e) => e.kind === 'run')) && linked && { checkable: true as const }),
       ...(read && { meaning: { at: read.at, agent: read.agent, ...(read.model && { model: read.model }), result: read.result, statement: read.statement, differences: read.differences, ...(stale.length && { stale }) } }), ...(linked && { claim: { task: linked.task, id: linked.claim.id, ...(closed && { closed: true as const }) } }),
       at: Math.max(times.length ? Math.max(...times) : file?.mtime ?? 0, claim ? msOf(claim.judgedAt ?? task?.resultAt ?? task?.created) : 0),
     }

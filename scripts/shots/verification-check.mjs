@@ -204,6 +204,15 @@ try {
   await eventually(async () => /승인|다시 확인/.test(await page.locator('.nb[data-embed="0"] [data-ui="블록 띠 상태"]').innerText()), '끼워 넣은 블록의 띠에 원래 블록의 상태가 없다')
   await page.screenshot({ path: path.join(out, 'inset.png') })
 
+  // 범위 「모두」 (차례 7): 프로젝트 열이 생긴다
+  await page.goto(`${R}/verification`)
+  await page.locator('[data-ui="범위 고르기"]').selectOption('all')
+  await page.locator('[data-ui="상태 고르기"]').selectOption('all')
+  await ui('블록 줄').first().waitFor()
+  await shows(page.locator('[data-ui="블록 표 머리"]').first(), '프로젝트', '범위 「모두」의 표 머리')
+  await page.screenshot({ path: path.join(out, 'all-projects.png') })
+  await page.locator('[data-ui="범위 고르기"]').selectOption('project')
+
   // 묶어 보기와 보관 (차례 7): 태그로 묶으면 태그마다 나오고, 보관한 블록은 「보관함」에서 되돌린다
   await page.goto(`${R}/verification`)
   await page.locator('[data-ui="상태 고르기"]').selectOption('all')

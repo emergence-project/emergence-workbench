@@ -32,6 +32,17 @@ describe('고르기와 찾기', () => {
   })
 })
 
+describe('범위 「모두」', () => {
+  const two = [{ ...block('A', {}), rid: 'p1', project: 'One' }, { ...block('B', {}), rid: 'p2', project: 'Two' }]
+  it('프로젝트 열이 붙고, 노트 경로가 같아도 다른 프로젝트면 따로 묶는다', () => {
+    const html = renderToStaticMarkup(<VerificationView data={{ blocks: two, tagNames: {} }} scope="all" onScope={() => {}} onOpen={() => {}} first={{ state: 'all' }} />)
+    expect(html).toContain('프로젝트')
+    expect(html).toContain('Two')
+    expect(groupBlocks(two, 'note').map((g) => g.name)).toEqual(['One · A', 'Two · A'])
+    expect(groupBlocks(two, 'project').map((g) => g.name)).toEqual(['One', 'Two'])
+  })
+})
+
 describe('묶기와 보관', () => {
   it('태그로 묶으면 태그마다 나오고, 전체 수에는 한 번만 센다', () => {
     const groups = groupBlocks(ALL, 'tag')
