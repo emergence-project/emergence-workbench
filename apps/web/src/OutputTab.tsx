@@ -2,7 +2,7 @@
 // 머리줄 하나(이름 · 상태 · 판 · 할 일)와 본문(OutputBody.tsx). 판 · 근거는 오른쪽 정보 칸(OutputInfo.tsx)
 import { useEffect, useRef, useState } from 'react'
 import { openOutputTab, outputOrder, useOutputs, STATE_LABEL, STATE_TIP, whenLong } from './outputsView'
-import { askDelete, openElsewhereLabel, OutputCheck, OutputDeleteDialog, outputBarMenu,useAskingDelete, useOutputActions } from './outputActions'
+import { askDelete, openElsewhereLabel, OutputCheck, OutputDeleteDialog, outputBarMenu, OutputsReadFailed, useAskingDelete, useOutputActions } from './outputActions'
 import { canLook, OutputBody, viewOf } from './OutputBody'
 import type { OutputRow } from './api'
 import { Icon } from './icons'
@@ -29,7 +29,7 @@ export function OutputTab({ rid, id, focused }: { rid: string; id: string; focus
   const o = q.data?.outputs.find((x) => x.id === id)
   if (o) return <OutputSheet rid={rid} o={o} focused={focused} />
   return <div className="ws-doc output-tab" data-ui="작업물 탭">
-    {q.error ? <Empty center>{t('작업물을 읽지 못했습니다.', 'Could not read the outputs.')} {q.error.message}</Empty>
+    {q.error ? <OutputsReadFailed center error={q.error} onRetry={() => void q.refetch()} />
       : !q.data ? <Empty center>{t('불러오는 중…', 'Loading…')}</Empty>
         : <EmptyBox center data-ui="없는 작업물"><p>{t('이 작업물이 없습니다. 삭제했거나 이 컴퓨터에 아직 오지 않았습니다.', 'This output does not exist. It was deleted or has not reached this computer yet.')}</p>
           <TextButton onClick={() => go({ page: 'outputs', rid })}>{t('작업물 화면으로', 'Go to Outputs')}</TextButton></EmptyBox>}

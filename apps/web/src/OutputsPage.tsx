@@ -19,7 +19,7 @@ import { openChatInSidebar } from './agentPanelOpen'
 import { wantRepoFile } from './noteScreen'
 import { qk } from './queries'
 import { OutputPreview, VersionWho } from './OutputPreview'
-import { askDelete, OutputDeleteDialog, outputMenu, outputPress, useAskingDelete, useOutputActions } from './outputActions'
+import { askDelete, OutputDeleteDialog, outputMenu, outputPress, OutputsReadBanner, OutputsReadFailed, pickedLockNote, useAskingDelete, useOutputActions } from './outputActions'
 import { bytes, changedNotes, filterOutputs, formatLabel, GROUP_LABEL, keepOutputOrder, NO_FILTER, OUTPUT_GROUPS_UI, OUTPUT_STATES_UI, pickOutput, repoFigures, sortOutputs, splitArchived, STATE_LABEL, STATE_TIP, stateCounts, keptState, useKeptScroll, useOutputs, usePickedOutput, whenShort, type OutputFilter, type OutputSort, type Press } from './outputsView'
 import { usePhone } from './phoneLayout'
 import { api, type OutputRow } from './api'
@@ -105,6 +105,8 @@ export function OutputsPage({ rid }: { rid: string }) {
   const [folded, setFolded] = useFolded(rid)
   const { tasks } = useTasks(rid)
   const [picked, setPicked] = useState<Set<string> | null>(null)
+  // 고른 것을 보관하는 동안: 끝나야 무엇이 남았는지 안다
+  const [working, setWorking] = useState(false)
   const [archiveOpen, setArchiveOpen] = useArchiveOpen(rid)
   const phone = usePhone()
   const all = q.data?.outputs
@@ -119,13 +121,14 @@ export function OutputsPage({ rid }: { rid: string }) {
   useEffect(() => { if (members) keepOutputOrder(rid, ids) }, [rid, filter, sort, grouped, members]) // eslint-disable-line react-hooks/exhaustive-deps
   // 다른 프로젝트로 가거나 이 화면을 떠나면 고름을 푼다
   useEffect(() => () => { pickOutput(rid, null); askDelete(null) }, [rid])
-  if (q.error) return <div className="outputs-page"><Empty>{t('작업물을 읽지 못했습니다.', 'Could not read the outputs.')} {q.error.message}</Empty></div>
-  if (!all) return <div className="outputs-page"><Empty>{t('불러오는 중…', 'Loading…')}</Empty></div>
+  // 받아 둔 목록이 있으면 다시 받기가 실패해도 그대로 그린다 (오류는 머리줄 아래의 띠로). 없을 때만 화면 전체가 오류 글이다
+  const retry = () => void q.refetch()
+  if (!all) return <div className="outputs-page">{q.error ? <OutputsReadFailed error={q.error} onRetry={retry} /> : <Empty>{t('불러오는 중…', 'Loading…')}</Empty>}</div>
   const outside = all.filter((o) => o.outsideGit).length
   const tidy = q.data?.tidy
   const toggle = (id: string) => setPicked((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next })
   const pickedRows = picked ? all.filter((o) => picked.has(o.id)) : []
-  const lockedPicked = pickedRows.filter((o) => archiveLock(o.uses)).length
+  const lockNote = pickedLockNote(pickedRows)
   const card = (o: OutputRow, tasks?: string[]) => {
     const { press, other } = outputPress(rid, o.id, phone)
     return <OutputCard key={o.id} rid={rid} o={o} tasks={tasks} on={current === o.id} picking={!!picked} chosen={!!picked?.has(o.id)} menu={outputMenu(o, a, other)} onPress={(_, at) => (picked ? toggle(o.id) : press(at))} />
@@ -146,9 +149,10 @@ export function OutputsPage({ rid }: { rid: string }) {
     })
   }
   const section = (g: OutputGroupRow) => {
-    const { task, chat, common } = g, open = !folded.has(g.key), count = many(g.outputs.length)
+    // 공통만 쓰는 작업의 묶음은 자기 카드가 없다: 「0개」와 펼 것이 없는 접기 단추를 보이지 않고, 「공통 n개」로 간다
+    const { task, chat, common } = g, bare = !g.outputs.length, open = !folded.has(g.key), count = bare ? '' : many(g.outputs.length)
     return <section key={g.key} className="outputs-group" data-ui={task ? '작업물 작업 묶음' : '작업물 대화 묶음'} data-ui-item={g.title}>
-      <OutputGroupHead open={open} onToggle={() => fold(g.key)} title={g.title} mark={task?.row && <StatusDot s={task.row.dot} name={task.row.text} />} note={task?.row ? `${count} · ${task.row.text}` : count}>
+      <OutputGroupHead open={open} onToggle={bare ? undefined : () => fold(g.key)} title={g.title} mark={task?.row && <StatusDot s={task.row.dot} name={task.row.text} />} note={[count, task?.row?.text].filter(Boolean).join(' · ')}>
         {common && <TextButton sm data-ui="작업물 공통으로 가기" title={t('다른 작업과 함께 쓰는 작업물', 'Outputs shared with other tasks')} onClick={() => toShared(common)}>{t(`공통 ${common.length}개 ›`, `${common.length} shared ›`)}</TextButton>}
         {task ? <TextButton sm data-ui="작업물 작업 열기" onClick={() => go({ page: 'task', rid, task: task.id })}>{t('작업 열기 ›', 'Open task ›')}</TextButton>
           : chat && <TextButton sm data-ui="작업물 대화 열기" onClick={() => openChatInSidebar(rid, chat)}>{t('대화 열기 ›', 'Open conversation ›')}</TextButton>}
@@ -168,12 +172,13 @@ export function OutputsPage({ rid }: { rid: string }) {
         {all.length > 0 && <span className="outputs-sum">{t(`${all.length}개`, `${all.length}`)} · {bytes(q.data?.size ?? 0)}
           {outside > 0 && <Tag label line title={t('10MB가 넘어 git에 올리지 않은 것', 'Over 10 MB, kept out of git')}>{t(`git 밖 ${outside}개`, `${outside} outside git`)}</Tag>}</span>}
       </div>
+      {q.error && <OutputsReadBanner error={q.error} onRetry={retry} />}
       {!all.length ? null : picked ?<div className="outputs-second picking" data-ui="작업물 여럿 선택" role="toolbar" aria-label={t('고른 작업물에 할 일', 'Actions for the selected outputs')}>
         <span className="outputs-count">{t(`${picked.size}개 선택`, `${picked.size} selected`)}</span>
-        {lockedPicked > 0 && <span className="outputs-note">{t(`근거나 진행 중인 작업이 쓰는 ${lockedPicked}개는 보관 · 삭제하지 않습니다`, `${lockedPicked} used as evidence or by an open task will not be archived or deleted`)}</span>}
+        {lockNote && <span className="outputs-note" data-ui="선택 잠금 알림">{lockNote}</span>}
         <span className="sp" />
-        <IconButton sm data-ui="선택 보관" data-tip={t('보관', 'Archive')} aria-label={t('보관', 'Archive')} disabled={!pickedRows.some((o) => o.state !== 'archived' && !archiveLock(o.uses))} onClick={() => { void a.archive(pickedRows); setPicked(null) }}>{Icon.archive}</IconButton>
-        <IconButton sm data-ui="선택 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={!pickedRows.some((o) => !deleteLock(o.uses))} onClick={() => askDelete(pickedRows.map((o) => o.id))}>{Icon.trash}</IconButton>
+        <IconButton sm data-ui="선택 보관" data-tip={t('보관', 'Archive')} aria-label={t('보관', 'Archive')} disabled={working || !pickedRows.some((o) => o.state !== 'archived' && !archiveLock(o.uses))} onClick={() => { setWorking(true); void a.archive(pickedRows).then(({ failed }) => setPicked(failed.length ? new Set(failed.map((f) => f.o.id)) : null)).finally(() => setWorking(false)) }}>{Icon.archive}</IconButton>
+        <IconButton sm data-ui="선택 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={working || !pickedRows.some((o) => !deleteLock(o.uses))} onClick={() => askDelete(pickedRows.map((o) => o.id))}>{Icon.trash}</IconButton>
         <IconButton sm className="tip-end" data-ui="선택 취소" data-tip={t('선택 취소', 'Cancel selection')} aria-label={t('선택 취소', 'Cancel selection')} onClick={() => setPicked(null)}>{Icon.x}</IconButton>
       </div> : <div className="outputs-second" data-ui="작업물 둘째 줄">
         <span className="outputs-count" data-ui="작업물 상태 요약">
@@ -204,7 +209,7 @@ export function OutputsPage({ rid }: { rid: string }) {
           <TextButton sm onClick={() => { setPicked(new Set(tidy.ids)); setArchiveOpen(() => true) }}>{t('고르기', 'Select them')}</TextButton>
         </div>}
       </>}
-      {asking && <OutputDeleteDialog list={all.filter((o) => asking.includes(o.id))} onDone={() => askDelete(null)} onDelete={async (ok) => { await a.remove(ok); setPicked(null); if (current && ok.some((o) => o.id === current)) pickOutput(rid, null) }} />}
+      {asking && <OutputDeleteDialog list={all.filter((o) => asking.includes(o.id))} onDone={() => askDelete(null)} onDelete={async (ok) => { const { done, failed } = await a.remove(ok); setPicked((s) => (s && failed.length ? new Set(failed.map((f) => f.o.id)) : null)); if (current && done.some((o) => o.id === current)) pickOutput(rid, null) }} />}
     </div>
   )
 }
