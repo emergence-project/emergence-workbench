@@ -64,7 +64,7 @@ function Row({ it, f }: { it: InfoCardItem; f: InfoField }) {
   return <>
     <dt>{INFO_LABEL[f]}</dt>
     {f === 'question'
-      ? <dd className="ac-info-text"><span className="muted">{t('지금:', 'Now:')}</span><div className="muted">{intro(it.now.question)}</div><span>{t('바꿈:', 'New:')}</span><div>{intro(it.next.question)}</div></dd>
+      ? <dd className="ac-info-text"><span className="muted">{t('지금:', 'Now:')}</span><div className="muted ac-info-now">{intro(it.now.question)}</div><span>{t('바꿈:', 'New:')}</span><div>{intro(it.next.question)}</div></dd>
       : <dd className="ac-info-value"><span className="muted">{value(it.now, f)}</span><span className="muted">→</span>{value(it.next, f)}</dd>}
   </>
 }
@@ -129,7 +129,7 @@ export function InfoCard({ chat, it, onError, dock, pager }: { chat: Chat; it: I
     </>} />
   }
   return (
-    <AskFrame dock={dock} kind="permit" done={false} ui="프로젝트 정보 카드" className="ac-fbcard" top={<AskHead kind="offer" q={ASKS()} pager={pager} />}>
+    <AskFrame dock={dock} kind="permit" done={false} ui="프로젝트 정보 카드" className="ac-fbcard ac-infocard"top={<AskHead kind="offer" q={ASKS()} pager={pager} />}>
       <AskWhy>{it.why}</AskWhy>
       <AskBox label={`${t('홈', 'Home')} › ${it.project}`} ui="바꿀 프로젝트 정보">
         <dl className="pp-fields">{infoFieldsOf(it.next).map((f) => <Row key={f} it={it} f={f} />)}</dl>
