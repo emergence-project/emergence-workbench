@@ -18,6 +18,9 @@ describe('앱 고치기 대화의 파일 경로', () => {
       { text: 'docs/a.md', path: 'docs/a.md' }, { text: '의 설명과 (' }, { text: 'apps/web/src/b.tsx:12', path: 'apps/web/src/b.tsx' }, { text: ')를 봐.' },
     ])
     expect(paths('/work/app/docs/a.md, scripts/b.mjs.')).toEqual(['/work/app/docs/a.md', 'scripts/b.mjs'])
+    // file:line:col from tsc or eslint output is one piece up to the column (the same pattern as splitLine)
+    expect(splitAppPaths('apps/web/src/a.ts:12:5 - error')).toEqual([{ text: 'apps/web/src/a.ts:12:5', path: 'apps/web/src/a.ts' }, { text: ' - error' }])
+    expect(splitAppPaths('apps/web/src/a.ts:12-20, docs/a.md')).toEqual([{ text: 'apps/web/src/a.ts:12-20', path: 'apps/web/src/a.ts' }, { text: ', ' }, { text: 'docs/a.md', path: 'docs/a.md' }])
     // 작업 폴더의 절대 경로: 폴더 이름(대화 id)이 있어도, 점으로 시작하는 폴더가 있어도 한 경로다
     expect(paths('/home/u/.config/agent-worktrees/2026-01-01-1a2b3c4d/docs/a.md 봐 줘')).toEqual(['/home/u/.config/agent-worktrees/2026-01-01-1a2b3c4d/docs/a.md'])
   })

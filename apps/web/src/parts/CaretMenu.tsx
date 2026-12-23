@@ -2,7 +2,7 @@ import { useEffect, useState, type KeyboardEvent, type RefObject } from 'react'
 
 /**
  * 입력란에서 / · @를 치면 열리는 고르기 메뉴 (에이전트 입력란에서 꺼냄, 12/23 피드백 09:12).
- * 에이전트 입력란(ChatComposer.tsx)과 프로젝트 설명 칸(NoteLinkArea.tsx)이 함께 쓴다. 무엇을 보이고 고르면 무엇을 하는지는 부르는 쪽이 정한다.
+ * 에이전트 입력란(ChatComposer.tsx)이 쓴다. ListArea로 만든 글 입력란의 @ · [[ 참조는 RefMenu.tsx다. 무엇을 보이고 고르면 무엇을 하는지는 부르는 쪽이 정한다.
  * 부르는 쪽은 입력란과 이 메뉴를 position: relative인 상자에 함께 둔다.
  */
 export type CaretToken = { kind: '/' | '@'; start: number; query: string }
