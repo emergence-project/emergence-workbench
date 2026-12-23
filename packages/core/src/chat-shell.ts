@@ -170,41 +170,6 @@ function heredocQuotes(cmd: string, skip: number): string | null {
   return skip > 0 && seen <= skip ? null : out + cmd.slice(pos)
 }
 
-/**
- * bash로 읽은 글 (명세 126): bash는 >! · >>! · >&! · &>! 뒤에 빈칸이 오면 「!」라는 파일에 쓰고 그 뒤를 명령으로 읽는다. zsh는 그 뒤 낱말을 파일로 읽는다.
- * 안쪽 셸이 어느 쪽인지 글로 다 알 수 없으니 받는 쪽은 원래 글과 이 글을 둘 다 판정해 무거운 쪽을 쓴다. 다르게 읽히는 곳이 없으면 null.
- * 「!」 파일은 /dev/null 로 바꿔 적는다: 그 파일 때문에 zsh에서 흔한 `>! /tmp/a` 까지 밖에 쓰는 것으로 보지 않게
- */
-export function bashReading(cmd0: string, sign = />&?!(?=[ \t])/g, to = '/dev/null'): string | null {
-  if (!cmd0.includes('!')) return null
-  const cmd = prepare(cmd0)
-  let out = ''
-  let at = 0
-  for (const m of bare(cmd).matchAll(sign)) { out += `${cmd.slice(at, m.index)}>${to}`; at = m.index + m[0].length }
-  return at ? out + cmd.slice(at) : null
-}
-/** zsh의 숫자 무늬 <-> · <1-9> 바로 뒤에 이음표가 오는 글: 무늬를 글자로 바꾼 것 (없으면 null). bash는 이 꺾쇠를 돌려보내기로 읽으니 원래 글과 둘 다 본다 */
-function globReading(cmd0: string): string | null {
-  if (!cmd0.includes('<')) return null
-  const cmd = prepare(cmd0)
-  let hit = false
-  let out = ''
-  let at = 0
-  for (const m of bare(cmd).matchAll(/<\d*-\d*>(?=[|&])/g)) { hit = true; out += cmd.slice(at, m.index) + 'N'.repeat(m[0].length); at = m.index + m[0].length }
-  return hit ? out + cmd.slice(at) : null
-}
-/** 이보다 깊이 겹친 글은 두 가지로 읽지 않는다: 겹칠 때마다 읽는 수가 곱절로 는다. 그 안에서 >&! 는 bash로, >! 는 zsh로만 읽는다 (명세 126 전과 같다) */
-const BOTH_DEPTH = 8
-/**
- * 셸마다 다르게 읽는 글. cmd = 판정할 글, docs = 히어독으로 읽은 것, shells = cmd · docs 를 다른 셸로 읽은 것(bash의 >! · zsh의 숫자 무늬).
- * 받는 쪽은 모두 판정해 무거운 쪽을 쓴다
- */
-export function readings(cmd: string, depth: number): { cmd: string; docs: string[]; shells: string[] } {
-  if (depth >= BOTH_DEPTH) return { cmd: bashReading(cmd, />&!(?=[ \t])/g, '"!"') ?? cmd, docs: [], shells: [] }
-  const docs = depth < 3 ? heredocVariants(cmd).slice(0, depth === 0 ? 4 : 1) : []
-  return { cmd, docs, shells: [cmd, ...docs].flatMap((x) => [bashReading(x) ?? [], globReading(x) ?? []].flat()) }
-}
-
 /** 표에 직접 적은 이름의 값. 그냥 표[이름]으로 찾으면 toString 같은 객체의 기본 속성이 나온다 (명세 126) */
 export const own = <T>(table: Record<string, T>, name: string): T | undefined => (Object.hasOwn(table, name) ? table[name] : undefined)
 
