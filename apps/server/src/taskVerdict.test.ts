@@ -288,6 +288,42 @@ describe('C5 · 열 때의 비교', () => {
     expect((await send('POST', `/tasks/${id}/claims/C-01/verdict`, { verdict: 'approve', seen })).statusCode).toBe(409)
     await ok(judge(id)); expect((await mark1(id)).result).toBe('match')
   })
+  // 명세 110 C7 (규칙은 명세 102 절 10)
+  const check = (id: string, result: string, more: Record<string, unknown> = {}, runId = 'R1') => run(id, { result: '0.31', checks: { taskId: id, runId, result, ...(result === 'no-criterion' ? { diff: '0.08' } : result === 'unable' ? {} : { criterion: 'rtol 0.01', diff: '0.3' }) }, ...more })
+  it('검산이 불일치면 승인한 주장은 재확인이고, 나중의 일치는 지우지 않는다. 다시 판정하면 사라진다', async () => {
+    const id = await approved({})
+    for (const quiet of ['match', 'no-criterion', 'unable']) { await check(id, quiet); expect((await mark1(id)).result, quiet).toBe('match') }
+    const before = (await mark1(id)).seen
+    await check(id, 'mismatch')
+    expect(notes(await mark1(id))).toEqual([['changed', 'mismatch', '검산 불일치 · R5를 R1에 대조']])
+    expect(await top(id)).toEqual([true, []])
+    await check(id, 'match'); expect((await mark1(id)).result).toBe('changed')
+    // 불일치를 보지 못한 화면의 판정은 받지 않는다
+    expect((await send('POST', `/tasks/${id}/claims/C-01/verdict`, { verdict: 'approve', seen: before })).statusCode).toBe(409)
+    await ok(judge(id)); expect((await mark1(id)).result).toBe('match')
+    await check(id, 'mismatch'); expect((await mark1(id)).result).toBe('changed')
+  })
+  it('잘못된 검산을 supersedes로 정정하면 불일치가 사라진다', async () => {
+    const id = await approved({})
+    await check(id, 'mismatch'); expect((await mark1(id)).result).toBe('changed')
+    await check(id, 'match', { supersedes: 'R2' }); expect((await mark1(id)).result).toBe('match')
+  })
+  it('불일치는 그 실행을 근거로 든 승인한 주장 모두에 걸리고, 판정 대기 · 멈춤 · 폐기는 상태가 그대로다', async () => {
+    const id = await withRun({}); const e = { evidence: [{ kind: 'run', ref: 'R1' }] }
+    await ok(send('POST', '/task-reports', { taskId: id, claims: { add: ['나', '다', '라', '마'].map((statement) => ({ statement, ...e })) } }, AGENT))
+    const say = async (cid: string, verdict: string) => ok(send('POST', `/tasks/${id}/claims/${cid}/verdict`, { verdict, seen: (await marks(id)).claims.find((c) => c.id === cid)!.seen }))
+    await say('C-01', 'approve'); await say('C-02', 'approve'); await say('C-03', 'pause'); await say('C-04', 'discard')
+    await check(id, 'mismatch')
+    const m = await marks(id)
+    expect(m.claims.map((c) => c.result)).toEqual(['changed', 'changed', undefined, undefined, undefined])
+    expect(m.status.reasons.flatMap((r) => (r.claims ? [[r.kind, r.claims]] : []))).toEqual([['recheck', ['C-01', 'C-02']], ['judge', ['C-05']]])
+  })
+  it('닫은 작업의 불일치는 주의 태그만 단다', async () => {
+    const id = await approved({})
+    await ok(send('POST', `/tasks/${id}/close`, { kind: 'done' }))
+    await check(id, 'mismatch')
+    expect(await top(id)).toEqual([false, ['closed-changed']])
+  })
   it('알던 정정을 적지 않은 옛 지문은 예전처럼 시각으로 가린다', async () => {
     const id = await withRun({}); await run(id, { supersedes: 'R1' }); await ok(judge(id))
     const fm = front(id); const mark = fm.claims![0]!.mark as Record<string, unknown>; delete mark.more

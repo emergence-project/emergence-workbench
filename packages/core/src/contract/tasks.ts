@@ -412,12 +412,28 @@ export const RunRecord = z.object({
 })
 export const RunReply = z.object({ taskId: z.string(), runId: z.string(), existing: z.boolean().optional() }).strict()
 /** 한 작업의 실행 기록. duplicates = 두 기기가 같은 실행 id를 만든 줄의 id, skipped = 읽지 못했거나 모르는 판의 줄 수 */
-export const TaskRuns = z.object({ runs: z.array(RunRecord), duplicates: z.array(z.string()), skipped: z.number() }).strict()
+export const TaskRuns = z.object({ runs: z.array(RunRecord), duplicates: z.array(z.string()), skipped: z.number(), /** 실행이 적은 커밋 가운데 이 컴퓨터에 없는 것 */ lost: z.array(z.string()).optional() }).strict()
+
+// ---------- 독립 검산 (명세 110) ----------
+
+/** 검산을 열 수 없는 까닭. 화면은 단추를 끄고 까닭을 보이고, 서버는 같은 규칙으로 거절한다 */
+export type RunCheckBlock = 'kind' | 'check' | 'same' | 'no-commit' | 'dirty' | 'lost'
+export function runCheckBlock(r: RunRecord, duplicates: readonly string[], lost: readonly string[]): RunCheckBlock | undefined {
+  if (r.kind !== 'calc') return 'kind'
+  if (r.checks) return 'check'
+  if (duplicates.includes(r.id)) return 'same'
+  if (!r.commit) return 'no-commit'
+  if (r.dirty) return 'dirty'
+  return lost.includes(r.commit) ? 'lost' : undefined
+}
+/** 검산을 연다. criterion을 비우면 차이만 보고한다 */
+export const RunCheckBody = z.object({ criterion: z.string().trim().max(500).optional(), start: TaskStart }).strict()
+export const RunCheckStarted = z.object({ chat: z.string() }).strict()
 
 // ---------- 사용자의 판정 · 확인 · 닫기 (명세 107). 사용자만: 에이전트 이름표가 붙은 요청은 403이다 ----------
 
-/** 지문 항목을 견준 결과의 까닭. 앞의 다섯은 바뀜, 뒤의 다섯은 비교 못 함이다 */
-export const MARK_WHYS = ['edited', 'superseded', 'gone', 'added', 'removed', 'absent', 'no-mark', 'no-access', 'too-many', 'not-found'] as const
+/** 지문 항목을 견준 결과의 까닭. 앞의 여섯은 바뀜, 뒤의 다섯은 비교 못 함이다 */
+export const MARK_WHYS = ['edited', 'superseded', 'mismatch', 'gone', 'added', 'removed', 'absent', 'no-mark', 'no-access', 'too-many', 'not-found'] as const
 export const MarkCompare = z.enum(['match', 'changed', 'unable'])
 /** 항목 하나. 승인한 주장은 판정 때의 지문을 지금과 견준 것, 그 밖의 주장은 now 없이 지금 지문이다. text = 화면에 그대로 보일 재확인 사유 · 주의 글 */
 export const MarkCheck = z.object({
@@ -484,6 +500,8 @@ export type RunBody = z.input<typeof RunBody>
 export type RunRecord = z.infer<typeof RunRecord>
 export type RunReply = z.infer<typeof RunReply>
 export type TaskRuns = z.infer<typeof TaskRuns>
+export type RunCheckBody = z.infer<typeof RunCheckBody>
+export type RunCheckStarted = z.infer<typeof RunCheckStarted>
 export type TaskOfChat = z.infer<typeof TaskOfChat>
 export type MarkItem = z.infer<typeof MarkItem>
 export type MarkCheck = z.infer<typeof MarkCheck>

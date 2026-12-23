@@ -9,10 +9,10 @@ import type { ChatRow } from '@rw/core/contract/agentChats'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
-type Where = Pick<ChatRow, 'rid' | 'noteTools'> & { scope: { kind: string } }
+type Where = Pick<ChatRow, 'rid' | 'noteTools' | 'asked'> & { scope: { kind: string } }
 
 /** 이 대화가 노트 쓰기 도구를 받는가 */
-export const noteToolsOn = (c: Where): boolean => !hasNoteSwitch(c) || !!c.noteTools
+export const noteToolsOn = (c: Where): boolean => !c.asked && (!hasNoteSwitch(c) || !!c.noteTools)
 
 /** 켜고 끈다. 스위치가 없는 대화는 409. 꺼진 것은 칸을 두지 않는다 */
 export function setNoteTools(c: Where, on: boolean): void {

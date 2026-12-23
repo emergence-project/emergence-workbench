@@ -21,7 +21,7 @@ const LOOK_MS = 30_000
 
 type AlarmJob = StoredJob & { alarm: NonNullable<StoredJob['alarm']> }
 const alarmOf = (c: Stored): AlarmJob | undefined => c.jobs?.find((j): j is AlarmJob => !!j.alarm)
-const pending = (c: Stored): AlarmJob | undefined => { const j = alarmOf(c); return j?.state === 'running' ? j : undefined }
+export const pendingAlarm = (c: Stored): AlarmJob | undefined => { const j = alarmOf(c); return j?.state === 'running' ? j : undefined }
 
 const two = (n: number) => String(n).padStart(2, '0')
 /** 이 컴퓨터의 시각. 오늘이 아니면 날짜도 */
@@ -36,7 +36,7 @@ export abstract class AlarmChats extends CentralOpenChats {
   private alarmTimer?: ReturnType<typeof setTimeout>
 
   setAlarm(id: string, b: AlarmBody): AlarmSet {
-    const c = this.must(id), row = alarmOf(c)?.alarm.row ?? 0, replaced = !!pending(c)
+    const c = this.must(id), row = alarmOf(c)?.alarm.row ?? 0, replaced = !!pendingAlarm(c)
     if (c.machine) throw new WorkbenchError(409, t('다른 컴퓨터의 대화는 여기서 예약하지 않습니다', 'This conversation belongs to another computer'))
     if (row >= ALARM_ROW) throw new WorkbenchError(409, t(`사용자의 말 없이 ${ALARM_ROW}번 깨워 더 예약하지 않습니다. 무엇이 아직 도는지 사용자에게 알리고 차례를 끝내세요`, `Not set: the app already woke this conversation ${ALARM_ROW} times without a message from the user. Tell the user what is still running and end your turn`))
     const at = new Date(Date.now() + b.minutes * 60_000)
@@ -53,7 +53,7 @@ export abstract class AlarmChats extends CentralOpenChats {
 
   /** 백그라운드 줄의 ×: 예약 줄이면 예약을 지운다 */
   override async stopJob(id: string, job: string): Promise<Chat> {
-    const c = this.must(id), j = pending(c)
+    const c = this.must(id), j = pendingAlarm(c)
     if (!j || j.id !== job) return super.stopJob(id, job)
     this.closeAlarm(c, j, 'stopped')
     this.touch(c)
@@ -63,7 +63,7 @@ export abstract class AlarmChats extends CentralOpenChats {
   private armAlarm(): void {
     if (this.alarmTimer) clearTimeout(this.alarmTimer)
     this.alarmTimer = undefined
-    const next = Math.min(...[...this.chats.values()].flatMap((c) => { const j = pending(c); return j ? [Date.parse(j.alarm.at)] : [] }))
+    const next = Math.min(...[...this.chats.values()].flatMap((c) => { const j = pendingAlarm(c); return j ? [Date.parse(j.alarm.at)] : [] }))
     if (!Number.isFinite(next) || this.closing) return
     const left = next - Date.now()
     this.alarmTimer = setTimeout(() => this.ringAlarms(), left > 0 ? Math.min(left, LOOK_MS) : LOOK_MS)
@@ -74,7 +74,7 @@ export abstract class AlarmChats extends CentralOpenChats {
   ringAlarms(at = Date.now()): void {
     if (this.closing) return
     for (const c of [...this.chats.values()]) {
-      const j = pending(c)
+      const j = pendingAlarm(c)
       if (!j || Date.parse(j.alarm.at) > at || c.archived || c.machine || LIVE.has(c.state) || waitCard(c) || this.stoppedByUser(c.id)) continue
       const was = c.jobs
       this.closeAlarm(c, j, 'done', j.alarm.row + 1)
@@ -97,7 +97,7 @@ export abstract class AlarmChats extends CentralOpenChats {
   }
 
   override archive(id: string, archived: boolean): Chat {
-    const out = super.archive(id, archived), c = this.must(id), j = archived ? pending(c) : undefined
+    const out = super.archive(id, archived), c = this.must(id), j = archived ? pendingAlarm(c) : undefined
     if (!j) return out
     this.closeAlarm(c, j, 'stopped')
     this.touch(c)
