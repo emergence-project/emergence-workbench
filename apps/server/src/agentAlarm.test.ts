@@ -163,7 +163,8 @@ describe('확인 예약', () => {
       chats.ringAlarms(later(5))
       await vi.waitFor(() => expect(wakes()).toHaveLength(1))
       expect(wakes()[0]!.prompt).toContain('다시 본다')
-      expect(row(chats, id)!.state).toBe('done')
+      // the row that woke the conversation shows the check again, not the failed try
+      expect(row(chats, id)).toMatchObject({ state: 'done', summary: '다시 본다' })
     } finally { once.mockRestore() }
   })
 

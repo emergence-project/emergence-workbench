@@ -49,9 +49,9 @@ export abstract class AlarmChats extends CentralOpenChats {
     return { at: at.toISOString(), replaced }
   }
 
-  /** 아직 울리지 않은 예약을 닫는다 (done 깨움 · stopped 지움) */
+  /** 아직 울리지 않은 예약을 닫는다 (done 깨움 · stopped 지움). 줄의 글은 확인할 것으로 되돌린다: 깨우지 못한 시도가 적은 까닭이 깨운 줄 · 지운 줄에 남지 않게 */
   private closeAlarm(c: Stored, j: AlarmJob, state: 'done' | 'stopped', row = j.alarm.row): void {
-    c.jobs = putAlarm(c.jobs, { ...j, state, ended: now(), alarm: { ...j.alarm, row } })
+    c.jobs = putAlarm(c.jobs, { ...j, state, ended: now(), summary: lineOf(j.alarm.check), alarm: { ...j.alarm, row } })
   }
 
   /** 백그라운드 줄의 ×: 예약 줄이면 예약을 지운다 */
