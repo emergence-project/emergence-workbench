@@ -2,6 +2,7 @@
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
+import { installedPlugins } from '../plugins/index.js'
 import { groupRoomOn, LIBRARY_RID, type KindChat } from '@rw/core'
 import { projectContextBrief } from '../projectContext.js'
 import { useProjectContext } from '../agentPrompts.js'
@@ -25,7 +26,9 @@ import type { RunInput } from '../agentRun.js'
 import { claudeMcpStore, sampleMcpStore } from '../agentMcp.js'
 import { registerAgentMcp } from './agentMcp.js'
 import { acpAgentRunner } from '../agentAcp.js'
-import { ACP_AGENTS, agentsHere, isAcp } from '../agentKinds.js'
+import { ACP_AGENTS, acpSpecOf, agentsHere, isAcp } from '../agentKinds.js'
+import { readCustomAcp } from '../acpCustom.js'
+import { registerAcpAgents } from './acpAgents.js'
 import { ensureCodexAcp } from '../codexAcp.js'
 import { codexAsk } from '../codexCli.js'
 import { gitBoxEnv } from '../gitBox.js'
@@ -114,7 +117,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 받는 지침을 프롬프트에 받은 대화만 rules가 사용자 원칙을 빼고 준다 (12/4 D1). 다른 앱을 고치는 대화 · 모르는 대화는 받지 않았다고 본다
   const guidedChat = (id?: string, central?: boolean) => { try { return id ? !!ctx.agentChats?.guided(id) : !!central } catch { return false } }
   // notesOff (명세 112): 「노트 쓰기 허용」을 켜지 않은 프로젝트 대화에는 노트 쓰기 도구를 주지 않는다
-  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, notesOff: !appChat && !central && !!chat && (ctx.agentChats?.notesOff(chat) ?? true), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central) })
+  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), notesOff: !appChat && !central && !!chat && (ctx.agentChats?.notesOff(chat) ?? true), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central) })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
   // 중앙 대화의 작업 폴더 (11/16): 앱 저장소가 있으면 그것을 읽기로, 없으면 설정 폴더 안 빈 폴더.
@@ -145,15 +148,26 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const withMcp = (r: AgentRunner): AgentRunner => Object.assign((input: RunInput) => r({ ...input, connectors: (n: string) => mcpStore.allowed(n, mcpKind(input)) }), { ...r })
   // 프로젝트 대화가 처음부터 아는 그 프로젝트의 목록 (명세 87 PR 1). 읽지 못하면 넣지 않는다
   useProjectContext((rid) => { try { return projectContextBrief(registry.get(rid)) } catch { return '' } })
+  const customRunners = new Map<string, AgentRunner>()
   const chats = new DebateChats({
     dir: path.join(registry.configDir, 'agent-chats'),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir)), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
+    // 사용자가 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
+    ...(!runner && { customIds: () => readCustomAcp(registry.configDir).map((x) => x.id), otherFor: (agent: string) => {
+      const spec = acpSpecOf(agent, registry.configDir)
+      if (!spec?.custom) return undefined
+      const key = JSON.stringify([spec.id, spec.bin, spec.args])
+      let r = customRunners.get(key)
+      if (!r) { r = headed(acpAgentRunner(spec, chatMcp, registry.configDir)); customRunners.set(key, r) }
+      return r
+    } }),
     // 설정 › 앱이 정하는 값의 동시 실행 수 (12/2): 앱이 정한 상한(cap)보다 낮추기만
     get limit() { return Math.min(cap, registry.agents.limits?.chats ?? cap) },
     ...(gauge && { room: (live: number, fresh: number) => { const m = gauge.current; return m ? chatRoom(live, fresh, m, cap).ok : live < CHAT_LIMIT } }),
     project: (rid) => rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? { repo: centralDir(), title: t('중앙', 'Central'), ...(ctx.opts.appRepo && { appRoot: ctx.opts.appRepo.root }) } : ((r) => ({ repo: repoPath(rid), title: rid === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : r?.title ?? rid, ...(r && { state: r.state }) }))(registry.list().find((r) => r.id === rid)),
     readable: () => [...(registry.libraryPath ? [registry.libraryPath] : []), ...registry.list().map((r) => r.path)],
+    lent: () => { const at = registry.list().map((r) => ({ rid: r.id, repo: r.path })); const all = [...at.map((x) => x.repo), ...(registry.libraryPath ? [registry.libraryPath] : [])]; return installedPlugins().flatMap((p) => p.lends?.(registry.configDir, at) ?? []).map((l) => ({ ...l, others: all.filter((r) => r !== l.repo) })) },
     extraDirs: () => (registry.libraryPath ? [registry.libraryPath] : []),
     notify: (c) => { broadcast({ type: 'agent-chat', research: c.rid, id: c.id }); ctx.chatChanged?.(c) },
     draft: (c, text) => broadcast({ type: 'agent-draft', research: c.rid, id: c.id, text }),
@@ -251,6 +265,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
   app.get<{ Querystring: { agent?: string } }>('/api/agent-chats/models', replies(C.ChatModels), async (req): Promise<C.ChatModels> => ({ models: await chats.models(isAcp(req.query.agent) ? req.query.agent : undefined) }))
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인했는지 · 깔 명령 */
+  registerAcpAgents(app, registry.configDir, !!runner)
   app.get('/api/agent-chats/agents', replies(C.ChatAgents), async (): Promise<C.ChatAgents> => {
     // codex는 있는데 연결부가 없으면 뒤에서 받는다 (다음에 읽을 때 Codex가 깔린 것으로 보인다)
     if (!process.env.VITEST) void ensureCodexAcp(registry.configDir)

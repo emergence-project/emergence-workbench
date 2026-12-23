@@ -16,6 +16,7 @@ import type { Workbench } from '../workbench.js'
 import type { Text } from '../mcp.js'
 import type { WorkbenchDiagnostic } from '../agentCheck.js'
 import type { UserTurn } from '../agentOverview.js'
+import type { LentPlace } from '../agentLent.js'
 import { WorkbenchError } from '../workbench.js'
 import { t } from '../i18n.js'
 import { CENTRAL_REPORTER } from '@rw/core/contract/proposals'
@@ -61,6 +62,8 @@ export interface ServerPlugin {
   /** pnpm agent:check의 파일 형식 진단 */
   repoChecks?: (wb: Workbench) => WorkbenchDiagnostic[]
   changeChecks?: ChangeCheckPart
+  /** 앱 고치기 대화가 고칠 수 있는 연구 프로젝트의 자리 (사용자가 켠 것만, agentLent.ts). 제거하면 없다 */
+  lends?: (configDir: string, projects: { rid: string; repo: string }[]) => LentPlace[]
 }
 
 export type McpConn = NonNullable<McpDeps['conn']>

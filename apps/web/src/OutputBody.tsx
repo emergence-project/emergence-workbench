@@ -1,9 +1,9 @@
 // 작업물 본문을 전부 그린다 (12/22 「작업물 탭」). 가운데 탭(OutputTab.tsx)이 쓰고, 대화에서 크게 볼 때(ChatItemBody.tsx)도 이 부품을 쓴다.
-// 그림 · PDF · 표 · 글 · 웹 쪽. 앱이 그리지 못하는 형식은 그렇다고 적고 「기본 앱으로 열기」를 둔다
+// 그림 · PDF · 표 · 글 · 웹 쪽. 앱이 그리지 못하는 형식은 그렇다고 적고 「다른 앱으로 열기」를 둔다
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { outputsApi, type OutputRow } from './api'
-import { useOutputActions } from './outputActions'
+import { openElsewhereLabel, useOutputActions } from './outputActions'
 import { bytes } from './outputsView'
 import { arrangeRows, numberCols, parseTable, TABLE_COLS, TABLE_ROWS, type RowView } from './outputTable'
 import type { Backdrop, OutputLook } from './outputLook'
@@ -69,7 +69,7 @@ function NoPreview({ rid, o, why }: { rid: string; o: OutputRow; why: string }) 
   const a = useOutputActions(rid)
   return <EmptyBox center className="ob-none" data-ui="작업물 미리보기 없음">
     <p>{why}</p>
-    <Button data-ui="작업물 열기" onClick={() => void a.open(o)}>{t('기본 앱으로 열기', 'Open in the default app')}</Button>
+    <Button data-ui="작업물 열기" onClick={() => void a.open(o)}>{openElsewhereLabel()}</Button>
   </EmptyBox>
 }
 

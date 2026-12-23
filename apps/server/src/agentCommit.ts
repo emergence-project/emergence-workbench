@@ -12,10 +12,10 @@ import path from 'node:path'
 
 const NAMES: Record<string, string> = { claude: 'Claude', 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
 
-/** 에이전트 이름 → git 작성자. 메일 주소는 실제로 받지 않는 표시용 */
+/** 에이전트 이름 → git 작성자 (사용자가 더한 x-이름은 이름만). 메일 주소는 실제로 받지 않는 표시용 */
 export function agentAuthor(agent: string | undefined): { name: string; email: string } {
   const key = (agent ?? '').trim().toLowerCase()
-  const name = NAMES[key] ?? (agent?.trim() || 'Agent')
+  const name = NAMES[key] ?? (agent?.trim().replace(/^x-/, '') || 'Agent')
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent'
   return { name, email: `${slug}@agents.emergence-workbench` }
 }

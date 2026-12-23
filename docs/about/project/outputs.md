@@ -63,14 +63,15 @@ mcp: [list_outputs, add_output]
   - 탭 머리줄의 「2/5」와 ← → 단추, 키보드 ← →로 앞뒤 작업물을 같은 탭에서 엽니다. 차례는 작업물 화면에서 마지막으로 본 필터 · 정렬의 차례이고, 보관한 것은 뺍니다. 편집하거나 글을 쓰는 중에는 키보드로 넘기지 않습니다. 기다림이면 옆의 체크 단추로 확인함으로 표시하고, 표시해도 보던 작업물에 머물고 넘기는 차례도 그대로입니다.
   - 탭 위쪽 가운데의 알약 막대에는 「댓글」과 확대/축소가 있습니다. 「댓글」을 켜고 고칠 곳을 고르면 그 옆에 입력 칸이 열립니다. 그림은 점이나 영역, 표는 칸 · 여러 칸 · 열(머리 행), 글은 고른 글입니다. PDF는 고른 글이나 빈 곳에서 끈 영역이고, 막대가 목차 · 쪽 · 찾기와 같은 줄에 있습니다. 웹 쪽은 한 곳을 고르지 못하고 전체에 대한 말만 보냅니다.
   - 「보내기」는 그 작업물을 건넨 대화로 위치와 말을 보냅니다. 그 대화가 없거나 보관했으면 새 대화를 엽니다. 「모으기」로 붙여 둔 댓글은 번호가 붙어 이 브라우저에만 남고, 다음 「보내기」에 한 번에 갑니다. 폰에서는 확대 단추가 없습니다.
-  - md · txt · tex · tikz · svg · csv · tsv의 막대에는 「보기」와 「편집」이 있습니다. 탭은 늘 「보기」로 열리고, 「보기」에서는 손으로 내용이 바뀌지 않습니다. 「편집」에서 글은 원본을, 표는 칸을 눌러 바로 고칩니다. 표에서 고치지 않은 칸은 글자 하나까지 그대로입니다.
+  - 오른쪽 정보 패널의 단추는 넷입니다. 「수정」은 가운데 탭을 수정 상태로 열고, 앱에서 고칠 수 있는 형식에만 있습니다. 그 작업물의 탭이 앞에 있으면 탭의 막대에 같은 단추가 있으므로 패널에는 「수정」이 없습니다. 「크게 보기」는 작업물을 화면 위에 크게 띄웁니다. 「폴더에서 보기」는 파일이 있는 폴더를 엽니다. 「다른 앱으로 열기」는 이 컴퓨터에서 그 형식에 연결된 앱(VSCode 등)으로 엽니다.
+  - md · txt · tex · tikz · svg · csv · tsv의 막대에는 「보기」와 「수정」이 있습니다. 탭은 「보기」로 열리고(정보 패널의 「수정」으로 열 때만 「수정」), 「보기」에서는 손으로 내용이 바뀌지 않습니다. 「수정」에서 글은 원본을, 표는 칸을 눌러 바로 고칩니다. 표에서 고치지 않은 칸은 글자 하나까지 그대로입니다.
   - 「저장」을 누르면 고친 것이 한 번에 「나」의 새 판이 되고, 앞 판은 남습니다. 저장하지 않고 「보기」로 바꾸거나 탭을 닫으면 묻습니다. 고치는 사이 새 판이 생겼으면 저장하지 않고 알리며, 고친 글은 그대로 둡니다.
-  - tikz는 TeX로 그린 그림으로 봅니다. 「편집」에서는 원본 옆에 그림이 있고, 이름 붙인 자리의 동그라미를 끌면 원본에서 그 자리의 숫자 둘만 바뀌고 그림이 다시 그려집니다. 끌 수 있는 자리는 `\coordinate (이름) at (x,y);`처럼 숫자로 적은 것뿐입니다. 폰에서는 끌지 않고 원본만 고칩니다. 그리지 못하면 까닭과 원본 줄 번호를 알립니다.
-  - svg의 「편집」에서는 원본 옆의 그림에서 레전드와 글을 끌어 옮기고, 글을 두 번 눌러 고칩니다. 화살표가 달린 주석은 글과 화살표가 함께 갑니다. 축의 눈금 글은 옮기면 값이 틀리므로 끌지 못합니다. 글이 도형으로 저장된 그림은 옮길 수만 있고, 앱이 그 까닭을 알립니다. 끈 것의 이름은 새 판에 한 줄로 남아, 에이전트가 그림을 만드는 코드에도 반영합니다. 그림은 가둔 틀 안에 있어 svg 속 스크립트는 돌지 않습니다.
-  - 막대 끝의 ⋯에는 「노트에 넣기」 · 「판」 · 보관 · 폴더에서 보기 · 기본 앱으로 열기 · 삭제가 있습니다. 「노트에 넣기」는 옆 패널에서 편집하는 노트의 커서 자리에 넣고, 그런 노트가 없으면 고른 노트의 끝에 넣습니다. 그림과 PDF는 그림으로, 나머지는 작업물 이름으로 보입니다. 「판」에서 앞 판을 고르면 「앞 판을 보고 있습니다」가 보이고 편집은 막힙니다.
+  - tikz는 TeX로 그린 그림으로 봅니다. 「수정」에서는 원본 옆에 그림이 있고, 이름 붙인 자리의 동그라미를 끌면 원본에서 그 자리의 숫자 둘만 바뀌고 그림이 다시 그려집니다. 끌 수 있는 자리는 `\coordinate (이름) at (x,y);`처럼 숫자로 적은 것뿐입니다. 폰에서는 끌지 않고 원본만 고칩니다. 그리지 못하면 까닭과 원본 줄 번호를 알립니다.
+  - svg의 「수정」에서는 원본 옆의 그림에서 레전드와 글을 끌어 옮기고, 글을 두 번 눌러 고칩니다. 화살표가 달린 주석은 글과 화살표가 함께 갑니다. 축의 눈금 글은 옮기면 값이 틀리므로 끌지 못합니다. 글이 도형으로 저장된 그림은 옮길 수만 있고, 앱이 그 까닭을 알립니다. 끈 것의 이름은 새 판에 한 줄로 남아, 에이전트가 그림을 만드는 코드에도 반영합니다. 그림은 가둔 틀 안에 있어 svg 속 스크립트는 돌지 않습니다.
+  - 막대 끝의 ⋯에는 「노트에 넣기」 · 「판」 · 보관 · 폴더에서 보기 · 다른 앱으로 열기 · 삭제가 있습니다. 「노트에 넣기」는 옆 패널에서 편집하는 노트의 커서 자리에 넣고, 그런 노트가 없으면 고른 노트의 끝에 넣습니다. 그림과 PDF는 그림으로, 나머지는 작업물 이름으로 보입니다. 「판」에서 앞 판을 고르면 「앞 판을 보고 있습니다」가 보이고 수정은 막힙니다.
   - 노트에 적힌 작업물 이름을 눌러도 탭이 열립니다. 무엇을 작업물로 보는지는 쓰임을 세는 규칙과 같습니다([노트 화면](#/about/notes/note-screen)).
   - 「보기」에서 ⋯의 맨 위에는 그 형식의 보기가 있습니다. 표는 「정렬」과 「줄 찾기」, md · tex는 「목차」와 「찾기」, txt와 코드는 「찾기」, 그림은 「배경」, 웹 쪽은 「다시 불러오기」입니다. 모두 보기만 바꾸고 파일은 그대로입니다. 찾기는 ⌘F로도 엽니다. 목차는 노트처럼 왼쪽 사이드바에 보이고, 사이드바를 접었으면 ⋯에서 고릅니다. 정렬한 표에 단 댓글은 파일의 줄 번호로 갑니다.
-  - 표는 머리 행과 첫 열이 붙어 있고, 앞 2,000줄 · 60열까지 그리며 뺀 수를 아래에 적습니다. 앱이 그리지 못하는 형식과 20MB가 넘는 표 · 글 · 웹 쪽은 「기본 앱으로 열기」만 보입니다.
+  - 표는 머리 행과 첫 열이 붙어 있고, 앞 2,000줄 · 60열까지 그리며 뺀 수를 아래에 적습니다. 앱이 그리지 못하는 형식과 20MB가 넘는 표 · 글 · 웹 쪽은 「다른 앱으로 열기」만 보입니다.
   - 웹 쪽은 가둔 틀에서 스크립트까지 돌립니다. 쪽은 앱의 자료와 열쇠를 읽지 못하고, 바깥 주소의 그림 · 글꼴 · 자료를 불러오지 못하고, 다른 주소로 옮겨 가지 못합니다. 머리줄에 「바깥 연결 막음」이 보입니다.
 - 상태는 기다림(건넨 뒤 아직 보지 않음, 사용자 차례) · 확인함 · 쓰임 · 보관입니다. 쓰임은 파일에 적지 않고 근거에서 계산합니다. 노트 본문이나 흐름 시도의 근거 파일이 `workbench/outputs/<폴더>/<파일>`을 가리키면 쓰임이고, 근거에서 빼면 바로 돌아갑니다. 공용 그림으로 가져온 작업물은 그 그림을 넣은 노트도 쓰임으로 셉니다([작업물을 공용 그림으로 가져오기](#/about/project/outputs-to-library)).
 - 같은 대화가 같은 이름을 다시 건네면 새 판이 되고 다시 기다림이 됩니다. 폴더에서 직접 고쳐 저장하면 「나」의 새 판이 되고, 기다림이었으면 확인함으로 셉니다. 정보 패널에서 판마다 건넨 이 · 시각을 보고 예전 판을 엽니다.
@@ -97,9 +98,6 @@ mcp: [list_outputs, add_output]
 - 앱은 아무것도 저절로 지우지 않습니다. 근거로 쓰이는 동안은 보관 · 삭제하지 않습니다.
 - 두 컴퓨터 합치기는 작업물 때문에 바꾸지 않습니다.
 ### 결정
-- **대화가 건넨 결과 · 데이터 · 그림 · 보고서를 자료 › 작업물에서 판 · 근거와 함께 보고 정리한다.** (2026-12-02)
-  - 까닭: 쓰임은 근거가 정본이라, 두 곳이 어긋나지 않게 계산한다.
-  - 출처: #993
 - **에이전트 대화 목록의 「작업물」 줄 · 받은편지함과 대화 안 작업물 카드를 만든다(12/2 시안 F 안 A).** (2026-12-08)
   - 까닭: 관리는 프로젝트마다 하고, 받은편지함은 기다림만 모아 사용자 차례를 한곳에서 본다. 앱 작업물(시안 · 앱 보고서)은 `add_output`이 프로젝트만 받아 빼 둔다.
 - **작업물은 파일(사람이 보는 결과)과 데이터(다시 계산에 쓰는 결과)로 나누고, 갈래와 형식은 앱이 확장자로 정한다(사용자 결정). 카드는 종류 대신 확장자를 보인다.** (2026-12-09)
@@ -129,6 +127,10 @@ mcp: [list_outputs, add_output]
   - 까닭: 옮기면 스크립트가 `data-space/`에 만든 결과가 제자리에서 사라져 재현 경로가 끊긴다. 원본을 가리키기만 하면 건넨 때의 내용이 남지 않는다.
   - 다시 볼 때: 작업물의 크기가 디스크에 부담이 될 때.
   - 출처: 사용자 승인(12/23, 에이전트 제안 「add_output」)
+- **정보 패널의 「수정」은 가운데 탭을 수정 상태로 연다. 바깥 앱은 「다른 앱으로 열기」, 크게 보는 것은 「크게 보기」로 단추를 나누고, 탭의 「편집」도 「수정」이라 부른다(사용자 결정).** (2026-12-23)
+  - 까닭: 앱에서 고치는 단추와 바깥 앱으로 여는 단추가 구별되지 않아, 앱에서 고치는 길을 찾지 못했다.
+  - 다시 볼 때: 작업물만 놓고 일하는 큰 화면을 따로 만들 때. 지금의 「크게 보기」는 보기만 한다.
+  - 출처: 사용자 결정(12/23 피드백 「작업물 › 오른쪽 정보 패널 › 수정」)
 
 <!-- en -->
 - Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `add_output` instead of leaving only a path in the conversation, the app puts it in `workbench/outputs/<date>-<name>/` and writes the info file `output.yaml`. A file in the repository is copied and the original stays in place, even before it is committed. A file in the temporary folder is moved.
@@ -139,14 +141,15 @@ mcp: [list_outputs, add_output]
   - "2/5" and the ← → buttons in the tab header, and the ← → keys, open the previous and next output in the same tab. The order is the one last seen on the Outputs screen, with its filter and sort, without archived outputs. The keys do nothing while the user edits or types. For a waiting output, the check button beside them marks it checked. The tab then stays on that output and the paging order does not change.
   - A pill bar at the top center of the tab holds "Ask" and zoom. Turn on "Ask" and pick a place, and an input opens beside it. In a picture the place is a point or an area, in a table a cell, several cells or a column (from the header row), in text the selected words. In a PDF it is selected text or an area dragged from an empty spot, and the bar shares one row with the contents, page and search. A web page has no places to pick, so what you ask there is about the whole page.
   - "Send" sends the place and the words to the conversation that handed the output over. If that conversation is gone or archived, a new one opens. What you keep with "Collect" gets a number, stays in this browser only, and goes together with the next "Send". The phone has no zoom buttons.
-  - For md, txt, tex, tikz, svg, csv and tsv the bar has "View" and "Edit". The tab always opens in "View", where nothing changes by hand. In "Edit" the user changes the source of a text, or clicks a cell of a table and types. Cells the user did not change stay the same to the last character.
+  - The info panel on the right has four buttons. "Edit" opens the center tab ready to edit, and is there only for formats the app can edit. While that output's tab is in front, the panel has no "Edit", because the tab's bar has the same button. "View larger" shows the output large over the screen. "Show in folder" opens the folder that holds the file. "Open in another app" opens it in the app this computer uses for that format, such as VSCode.
+  - For md, txt, tex, tikz, svg, csv and tsv the bar has "View" and "Edit". The tab opens in "View" (in "Edit" only from the info panel's "Edit"), where nothing changes by hand. In "Edit" the user changes the source of a text, or clicks a cell of a table and types. Cells the user did not change stay the same to the last character.
   - "Save" turns all edits at once into one new version by "Me", and earlier versions stay. Switching to "View" or closing the tab without saving asks first. If a new version arrived meanwhile, the app does not save, says so, and keeps the user's text.
   - A tikz output shows as the figure TeX draws. In "Edit" the figure sits beside the source. Dragging the circle of a named place changes only its two numbers in the source, and the figure is drawn again. Only places written with plain numbers, as in `\coordinate (name) at (x,y);`, can be dragged. On the phone the user edits only the source. When TeX fails, the app shows the reason and the source line.
   - In "Edit", an svg shows beside its source. The user drags the legend and the words, and double-clicks words to change them. A note with an arrow moves together with its arrow. Tick labels cannot be dragged, because a moved label would show a wrong value. Where the words were saved as shapes, they can be moved but not changed, and the app says why. The new version lists what was dragged, so an agent can put it into the plotting code too. The picture sits in a closed frame, so scripts inside the svg never run.
-  - The ⋯ at the end of the bar holds "Add to a note", "Version", Archive, Show in folder, Open in the default app and Delete. "Add to a note" puts the output at the cursor of the note being edited in the other pane, or at the end of a note the user picks. Pictures and PDFs show as a figure, the rest as the output's name. Picking an earlier version shows "You are looking at an earlier version" and turns editing off.
+  - The ⋯ at the end of the bar holds "Add to a note", "Version", Archive, Show in folder, Open in another app and Delete. "Add to a note" puts the output at the cursor of the note being edited in the other pane, or at the end of a note the user picks. Pictures and PDFs show as a figure, the rest as the output's name. Picking an earlier version shows "You are looking at an earlier version" and turns editing off.
   - Clicking an output's name in a note opens the tab too. What counts as an output there is the same rule that counts uses ([Note screen](#/about/notes/note-screen)).
   - In "View", the top of ⋯ holds the views of that format: "Sort" and "Find rows" for a table, "Contents" and "Find" for md and tex, "Find" for txt and code, "Background" for a figure, and "Reload" for a web page. They change only what is shown, never the file. ⌘F also opens find. The contents appear in the left sidebar as for notes, or are picked from ⋯ when the sidebar is closed. A comment on a sorted table carries the row numbers of the file.
-  - A table keeps its header row and first column in place, draws up to the first 2,000 rows and 60 columns, and says below how many it left out. Formats the app cannot draw, and tables, text and web pages over 20 MB, only offer "Open in the default app".
+  - A table keeps its header row and first column in place, draws up to the first 2,000 rows and 60 columns, and says below how many it left out. Formats the app cannot draw, and tables, text and web pages over 20 MB, only offer "Open in another app".
   - A web page runs in a closed frame, scripts included. The page cannot read the app's data or key, cannot load pictures, fonts or data from outside, and cannot move to another address. The header says "Outside blocked".
 - The states are Waiting (handed over, not looked at yet: the user's turn), Checked, Used and Archived. Used is not written in the file; it is computed from the evidence. When a note body or a flow attempt's evidence files point to `workbench/outputs/<folder>/<file>`, it is Used, and when the user removes it from the evidence the state goes back at once. For an output imported as a shared figure, notes that embed that figure count as uses too ([Importing outputs as shared figures](#/about/project/outputs-to-library)).
 - Handing over the same name from the same conversation makes a new version and sets it back to Waiting. Edit and save the file in its folder and it becomes a new version by "Me"; if it was Waiting, it counts as Checked. The info panel lists who handed over each version and when, and opens earlier versions.
@@ -173,9 +176,6 @@ mcp: [list_outputs, add_output]
 - The app never deletes anything on its own. Outputs used as evidence are not archived or deleted.
 - Syncing between two computers does not change because of outputs.
 ### Decisions
-- **See and tidy the results, data, figures and reports conversations hand over in Materials › Outputs, with versions and evidence.** (2026-12-02)
-  - Why: Used comes from the evidence as the source of truth, so it is computed and the two cannot disagree.
-  - Source: #993
 - **Build the "Outputs" row and inbox in the agent conversation list and the output cards inside conversations (12/2 mockup F, option A).** (2026-12-08)
   - Why: management stays per project, and the inbox gathers only waiting outputs so the user sees their turn in one place. App outputs (mockups, app reports) are left out because `add_output` only takes projects.
 - **Outputs are split into files (results a person looks at) and data (results reused in computation), and the app sets the group and the format from the file extension (user decision). Cards show the extension instead of the kind.** (2026-12-09)
@@ -205,3 +205,7 @@ mcp: [list_outputs, add_output]
   - Why: moving took script results out of `data-space/` and broke the path that reproduces them. Only pointing to the original would not keep the content as it was handed over.
   - Revisit when: the size of outputs becomes a burden on the disk.
   - Source: user approval (12/23, agent suggestion "add_output")
+- **"Edit" in the info panel opens the center tab ready to edit. Opening outside is "Open in another app" and looking large is "View larger", each its own button (user decision).** (2026-12-23)
+  - Why: the button that edits in the app and the one that opens another app looked alike, so the user could not find how to edit in the app.
+  - Revisit when: a large screen for working on one output is built. "View larger" is only for looking now.
+  - Source: user decision (12/23 feedback)

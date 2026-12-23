@@ -488,6 +488,28 @@ try {
     await eventually(async () => (await page.locator('[data-ui="그림 대화"] [data-ui="첨부 칩"]').getByText('①').count()) === 1, 'The marked area was not attached to the input')
     assert.equal(await page.locator('[data-ui="그림 대화"] textarea').inputValue(), '버튼을 왼쪽으로\n\n① 여기를 넓게', 'The collected comment did not join the draft')
   })
+  // 크게 본 창 옆 대화는 마지막 글에서 시작한다 (12/23 피드백): 열 때도, 접었다 펼 때도
+  await caseOf('feedback-viewer-starts-at-last-message', async (page) => {
+    await page.setViewportSize({ width: 1200, height: 400 })
+    await page.goto(new URL('#/feedback', base).href)
+    await page.locator('[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]').first().click()
+    await page.locator('[data-ui="피드백 시안"] .ac-mockup-pic').first().click()
+    const thread = page.locator('[data-ui="시안 옆 대화"]')
+    const place = () => thread.evaluate((el) => {
+      const last = el.querySelector('ol > li:last-child').getBoundingClientRect()
+      return { over: el.scrollHeight - el.clientHeight, left: el.scrollHeight - el.clientHeight - el.scrollTop, top: last.top - el.getBoundingClientRect().top }
+    })
+    // 끝까지 내려가 있거나, 마지막 글이 칸보다 길면 그 글의 첫 줄이 칸 맨 위
+    const atLast = ({ left, top }) => Math.abs(left) <= 1 || Math.abs(top) <= 1
+    const opened = await place()
+    assert(opened.over > 20, `The sample conversation does not overflow, so this case checks nothing: ${JSON.stringify(opened)}`)
+    assert(atLast(opened), `The conversation did not open at the last message: ${JSON.stringify(opened)}`)
+    await thread.evaluate((el) => { el.scrollTop = 0 })
+    await page.locator('[data-ui="크게 보기 대화 접기"]').click()
+    await page.locator('[data-ui="접은 대화"]').click()
+    const again = await place()
+    assert(atLast(again), `The conversation did not reopen at the last message: ${JSON.stringify(again)}`)
+  })
   // 피드백 시안도 같은 그림 + 대화 (12/18 PR2): 위치를 찍고 논의를 보내면 글 끝에 그 위치가 붙는다
   await caseOf('feedback-mockup-mark-sends-position', async (page) => {
     const sent = await catchWrites(page)

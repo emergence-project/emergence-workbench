@@ -33,13 +33,15 @@ export function registerRecordsPublish(app: FastifyInstance, ctx: RouteContext):
    * (11/13 점검: 화면에서 만든 흐름이 커밋되지 않은 채 이 컴퓨터에만 남았다). 기록 탭의 "안 올린 기록" 수에는 세지 않는다
    */
   const AUTO_ALSO = ['problems']
+  /** 라이브러리: 개념노트의 블록을 검증한 작업과 그 결과 (명세 123). 라이브러리를 맡은 저장소가 없어 앱이 올린다 */
+  const LIBRARY_ALSO = ['tasks', 'verification']
   const autoOn = () => opts.recordsAutoPublishMs !== undefined && !opts.sandbox && syncDelayMs(ctx.registry, 'publish', opts.recordsAutoPublishMs) !== null
   const researchRecords = async (rid: string, also = false) => {
     // 지식 라이브러리는 기록 폴더가 점 폴더 .workbench다 (명세 86). 옛 자리 workbench/도 넣어 옮기며 지운 파일이 커밋되게 한다
     const lib = rid === LIBRARY_RID
     const dir = lib ? repoPath(rid) : path.join(repoPath(rid), 'workbench')
     const { top, rel } = await locate(dir)
-    const parts = [...RESEARCH_RECORDS, ...(also ? AUTO_ALSO : [])]
+    const parts = [...RESEARCH_RECORDS, ...(also ? [...AUTO_ALSO, ...(lib ? LIBRARY_ALSO : [])] : [])]
     const inDir = lib ? [LIBRARY_RECORDS_DIR, OLD_LIBRARY_RECORDS_DIR].flatMap((d) => parts.map((p) => `${d}/${p}`)) : parts
     // 아직 없는 폴더도 넣는다: publishPaths가 바뀐 것이 있는 경로만 커밋한다
     return { top, paths: inDir.map((p) => (rel ? `${rel}/${p}` : p)) }

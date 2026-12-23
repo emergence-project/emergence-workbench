@@ -65,6 +65,14 @@ export const ChatModel = z.string().regex(/^[a-z][a-z0-9._:/\-[\]]{0,79}$/i)
  * 대화마다 하나로 정하고 바꾸지 않는다 (세션이 에이전트마다 따로라서)
  */
 export const AGENT_KINDS = ['claude-code', 'codex', 'gemini'] as const
+/**
+ * 사용자가 설정 › 에이전트 › 맡길 에이전트에 더한 ACP 에이전트 (12/14 사용자 결정 「에이전트 추가 · 삭제」): x- + 화면 이름 (@부르기에 쓰는 글자 · 숫자).
+ * 기본 제공 셋과 겹치지 않게 앞에 x-를 붙인다. 이 컴퓨터의 설정 폴더(acp-agents.json)에 둔다 (apps/server/src/acpCustom.ts)
+ */
+export const CUSTOM_AGENT_NAME = /^[A-Za-z][A-Za-z0-9]{0,23}$/
+export const CustomAgentId = z.templateLiteral(['x-', z.string().regex(CUSTOM_AGENT_NAME)])
+/** 대화 · 방이 받는 에이전트: 기본 제공 셋 또는 사용자가 더한 것 */
+export const AgentId = z.union([z.enum(AGENT_KINDS), CustomAgentId])
 /** 생각 깊이 (xhigh · max는 그것을 받는 모델만) */
 export const CHAT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 /** 지시에 붙이는 것: 노트 · 주제 · 파일 · 고른 글 · 문헌 · 기록 · 커넥터 · 화면 요소 (ref는 화면 주소, text는 부위 이름과 글자) · 터미널 출력 · 지금 화면 (ref는 화면 주소, text는 화면 한 줄) */
@@ -235,30 +243,31 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * 다른 에이전트의 검토 (11/9 "Claude가 쓰고 Codex가 검토"): 읽기만 하는 Codex가 고친 곳 · 요청 · 마지막 답을 읽고 남긴 글.
    * edits = 본 고친 곳 수, text가 없고 error도 없으면 검토하는 중. auto = 저절로 검토. 넘기기 전에는 대화 에이전트의 맥락에 들지 않는다
    */
-  z.object({ kind: z.literal('review'), at: z.string(), by: z.enum(AGENT_KINDS), edits: z.number(), text: z.string().optional(), error: z.string().optional(), seconds: z.number().optional(), auto: z.boolean().optional() }).strict(),
+  z.object({ kind: z.literal('review'), at: z.string(), by: AgentId, edits: z.number(), text: z.string().optional(), error: z.string().optional(), seconds: z.number().optional(), auto: z.boolean().optional() }).strict(),
   /**
    * 중앙 방 사람의 답 (11/20 사용자 결정 "중앙 = 여럿이 말하는 방"): 사용자가 @이름 · @모두로 부르거나 방장이 room_ask로 물었을 때.
    * q = 방장이 물은 말 (from host), fold = 읽기만 사람의 접힌 요약. text가 없고 error도 없으면 답하는 중
    */
-  z.object({ kind: z.literal('member'), at: z.string(), by: z.enum(AGENT_KINDS), q: z.string().optional(), from: z.literal('host').optional(), fold: z.boolean().optional(), text: z.string().optional(), error: z.string().optional(), seconds: z.number().optional(), verdict: z.enum(ROOM_VERDICTS).optional(), prev: z.enum(ROOM_VERDICTS).optional(),
+  z.object({ kind: z.literal('member'), at: z.string(), by: AgentId, q: z.string().optional(), from: z.literal('host').optional(), fold: z.boolean().optional(), text: z.string().optional(), error: z.string().optional(), seconds: z.number().optional(), verdict: z.enum(ROOM_VERDICTS).optional(), prev: z.enum(ROOM_VERDICTS).optional(),
     /** 토론 대화에서만 (11/20 「토론 · Debate」): stage = 단계, label = 이름을 가린 이름(A · B …), bare = 새 근거 없이 판정을 바꿈, votes · changed = 정리 줄의 마지막 판정들과 입장을 바꾼 수 */
     stage: z.enum(DEBATE_STAGES).optional(), round: z.number().int().optional(), label: z.string().optional(), bare: z.boolean().optional(), votes: z.array(z.enum(ROOM_VERDICTS)).optional(), changed: z.number().int().optional() }).strict(),
   /** 방이 바뀜: 초대 · 내보내기 · 권한 · 방 규칙. by = 사용자 · 방장, reason = 방장이 초대한 까닭 한 줄 */
   /** 중앙에 남는 토론 한 줄 (/토론 · 방장의 debate_open): chat = 토론 대화 id, state = 도는 중 · 정리 끝(끝내기 대기) · 끝남(보관함), line = 정리의 첫 줄 */
   z.object({ kind: z.literal('debate'), at: z.string(), chat: z.string(), q: z.string(), by: z.enum(['user', 'host']), state: z.enum(['running', 'done', 'ended']), votes: z.array(z.enum(ROOM_VERDICTS)).optional(), changed: z.number().int().optional(), line: z.string().optional() }).strict(),
-  z.object({ kind: z.literal('room'), at: z.string(), act: z.enum(['invite', 'remove', 'perm', 'rules']), agent: z.enum(AGENT_KINDS).optional(), perm: z.enum(['read', 'talk', 'edit']).optional(), prev: z.enum(['read', 'talk', 'edit']).optional(), by: z.enum(['user', 'host']), reason: z.string().optional() }).strict(),
+  z.object({ kind: z.literal('room'), at: z.string(), act: z.enum(['invite', 'remove', 'perm', 'rules']), agent: AgentId.optional(), perm: z.enum(['read', 'talk', 'edit']).optional(), prev: z.enum(['read', 'talk', 'edit']).optional(), by: z.enum(['user', 'host']), reason: z.string().optional() }).strict(),
 ])
 
 const Reported = z.enum(['done', 'unable']).optional()
-/** run-check(독립 검산) = 그 작업의 그 실행을 다시 돌린다. meaning(뜻 점검, 기계 검증 확장) = 그 이름표의 블록이 검증한 것과 같은 뜻인지 본다. reported: done = 결과를 적음, unable = 검산 불가 */
+/** run-check(독립 검산) = 그 작업의 그 실행을 다시 돌린다. review(증명 검토) = 그 주장의 증명(3절 전체나 part 제목의 글)에서 반론을 찾는다. meaning(뜻 점검, 기계 검증 확장) = 그 이름표의 블록이 검증한 것과 같은 뜻인지 본다. reported: done = 결과를 적음, unable = 검산 불가 · 판단 불가 */
 export const ChatAsked = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('run-check'), task: z.string(), run: z.string(), reported: Reported }),
+  z.object({ kind: z.literal('review'), task: z.string(), claim: z.string(), part: z.string().optional(), reported: Reported }),
   z.object({ kind: z.literal('meaning'), label: z.string(), reported: Reported }),
 ])
 export type ChatAsked = z.infer<typeof ChatAsked>
 
 /** 토론 자리 하나: 에이전트와 그 모델 · 생각 수준 (없으면 그 에이전트의 기본) */
-export const DebateSeat = z.object({ agent: z.enum(AGENT_KINDS), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional() }).strict()
+export const DebateSeat = z.object({ agent: AgentId, model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional() }).strict()
 /**
  * 토론 대화 (11/20 사용자 결정 「토론 + 정해진 4단계」, 시안 https://claude.ai/artifact/R88teWLKuf7DgokaYQA61n):
  * q = 물음, seats = 참가자, judge = 정리(투표 안 함), rounds = 비판 차례 수(0 · 1 · 2), skip = 모두 일치하면 비판 건너뛰기,
@@ -405,10 +414,20 @@ export const ChatModels = z.object({ models: z.array(ModelChoice) }).strict()
  * install = 깔 때 쓸 명령 (없을 때 화면이 보인다), bundled = 앱에 든 연결부를 쓴다 (설치 파일로 깐 앱의 Codex: 깔 명령 대신 「ChatGPT로 연결」),
  * email · plan = 로그인한 계정과 요금제 (그 에이전트가 적어 둔 로그인 정보에서, 모르면 없음. 11/9)
  * key = 그 에이전트가 앱에 넣은 API 키로 돈다 (Gemini, 12/12)
+ * custom = 사용자가 더한 에이전트 (12/14), command = 띄우는 명령 한 줄(보이기만), checked = 마지막 「연결 확인」(ok 연결됨 · login 로그인 필요 · error 실패)
  */
+export const AcpCheck = z.object({ at: z.string(), state: z.enum(['ok', 'login', 'error']), error: z.string().optional() }).strict()
 export const ChatAgents = z.object({
-  agents: z.array(z.object({ id: z.enum(AGENT_KINDS), name: z.string(), installed: z.boolean(), version: z.string().optional(), login: z.boolean().optional(), install: z.string().optional(), bundled: z.boolean().optional(), key: z.literal(true).optional(), email: z.string().optional(), plan: z.string().optional() }).strict()),
+  agents: z.array(z.object({ id: AgentId, name: z.string(), installed: z.boolean(), version: z.string().optional(), login: z.boolean().optional(), install: z.string().optional(), bundled: z.boolean().optional(), key: z.literal(true).optional(), email: z.string().optional(), plan: z.string().optional(),
+    custom: z.literal(true).optional(), command: z.string().optional(), checked: AcpCheck.optional() }).strict()),
 }).strict()
+/** 설정 › 에이전트 › 맡길 에이전트: 사람이 더하는 ACP 에이전트. 앱이 아는 목록(KNOWN_ACP)의 이름만 받고, 명령 · 인자는 서버가 그 목록에서 정한다 (12/17 사용자: 직접 입력 칸 없이) */
+export const AcpAgentAddBody = z.object({ name: z.string().regex(CUSTOM_AGENT_NAME) }).strict()
+/** 이 컴퓨터에서 찾은, 아직 더하지 않은 알려진 ACP CLI (추가 창의 「이 컴퓨터에서 찾음」) */
+export const AcpAgentFound = z.object({ found: z.array(z.object({ name: z.string(), command: z.string(), args: z.array(z.string()) }).strict()) }).strict()
+export type AcpCheck = z.infer<typeof AcpCheck>
+export type AcpAgentAddBody = z.infer<typeof AcpAgentAddBody>
+export type AcpAgentFound = z.infer<typeof AcpAgentFound>
 /**
  * GET /agent-chats/extras?rid=: 맥의 Claude Code에 있는 스킬(~/.claude/skills)과 커넥터(~/.claude.json의 MCP 서버). / 메뉴 · @ 메뉴에 보인다.
  * rid를 주면 그 대화가 받는 저장소 스킬(작업 폴더의 .claude/skills)도 repo: true로 함께 (12/5 할 일 32). 이름이 같으면 사용자 스킬만

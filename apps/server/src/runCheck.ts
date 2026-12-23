@@ -117,10 +117,16 @@ function firstPrompt(wb: Workbench, dir: string, m: Material, inputs: string[]):
   ].join('\n\n')
 }
 
+/** 일 하나만 시킬 대화를 열 수 있는가 (증명 검토도 쓴다) */
+export function opener<T extends AgentChats>(chats: T | undefined, start: TaskStart): T {
+  if (!chats) throw new WorkbenchError(409, tl('이 앱에서는 대화를 열 수 없습니다', 'Conversations are not available in this app'))
+  if (!chats.hasAccount(start.agent ?? 'claude-code', start.account)) throw new WorkbenchError(404, tl('고른 계정이 이 컴퓨터에 없습니다. 계정을 다시 고르세요.', 'The picked account is not on this computer. Pick one again.'))
+  return chats
+}
+
 /** 사용자가 연다 (라우트가 에이전트의 요청을 거절한다): 자리를 만들고 새 대화를 연다 */
 export async function startRunCheck(wb: Workbench, rid: string, taskId: string, runId: string, o: { criterion?: string | undefined; start: TaskStart }, chats: AgentChats | undefined): Promise<string> {
-  if (!chats) throw new WorkbenchError(409, tl('이 앱에서는 대화를 열 수 없습니다', 'Conversations are not available in this app'))
-  if (!chats.hasAccount(o.start.agent ?? 'claude-code', o.start.account)) throw new WorkbenchError(404, tl('고른 계정이 이 컴퓨터에 없습니다. 계정을 다시 고르세요.', 'The picked account is not on this computer. Pick one again.'))
+  const to = opener(chats, o.start)
   const { runs, duplicates } = readRuns(wb, taskId), r = runs.find((x) => x.id === runId)
   if (!r) throw new WorkbenchError(404, tl(`없는 실행: ${runId}`, `No such run: ${runId}`))
   const why = runCheckBlock(r, duplicates, await lostCommits(wb.repo, [r]))
@@ -130,7 +136,7 @@ export async function startRunCheck(wb: Workbench, rid: string, taskId: string, 
   const title = tl(`독립 검산: ${m.title} ${runId}`, `Independent check: ${m.title} ${runId}`)
   const shown = tl(`작업 「${m.title}」의 실행 ${runId}을 다시 돌려 결과를 견주어 주세요.\n비교 기준: ${criterion ?? '없음 (차이만 보고)'}`, `Re-run ${runId} of the task "${m.title}" and compare the results.\nCriterion: ${criterion ?? 'none (report the difference only)'}`)
   const asked: AskedRun = { kind: 'run-check', task: taskId, run: runId, commit: r.commit, dir, ...(criterion ? { criterion } : {}) }
-  return chats.create({ ...o.start, rid, text: shown, title }, { asked }, firstPrompt(wb, dir, m, inputs)).id
+  return to.create({ ...o.start, rid, text: shown, title }, { asked }, firstPrompt(wb, dir, m, inputs)).id
 }
 
 const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)

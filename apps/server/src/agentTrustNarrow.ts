@@ -8,7 +8,7 @@
 // - 그 대화에서 사용자가 켠 것은 남긴다: 「늘」 허락(alwaysKeys)은 건드리지 않고, 카드의 「늘」 · 대화의 토글로 켠 자동 허용 칸 · 편집(kept)은 그 축을 낮추지 않는다.
 // 판정(agentPolicy.ts)은 바꾸지 않는다: 대화의 write · mode · auto 값만 낮춘다. 낮춘 대화의 열린 세션은 닫는다(옛 write · mode로 도는 차례가 없게, agentChatsRun.ts fitTrust).
 import { autoCustom, autoOf, convKindOf, trustOfPerm, type AgentSettings, type AgentTrust, type KindChat, type StartPerm } from '@rw/core'
-import type { ChatItem, ChatMode } from '@rw/core/contract/agentChats'
+import { AgentId, type ChatItem, type ChatMode } from '@rw/core/contract/agentChats'
 import { startOf } from './agentStartTrust.js'
 import { t } from './i18n.js'
 
@@ -65,7 +65,8 @@ const follows = (c: TrustChat): boolean => c.modeBy === 'kind' && convKindOf(c) 
 export function trustTarget(c: TrustChat, s: AgentSettings): StartPerm | undefined {
   if (!follows(c)) return undefined
   const kind = convKindOf(c)
-  const st = startOf({ rid: c.rid, text: '', ...(c.agent === 'claude-code' || c.agent === 'codex' || c.agent === 'gemini' ? { agent: c.agent } : {}) }, kind, s)
+  const agent = AgentId.safeParse(c.agent)
+  const st = startOf({ rid: c.rid, text: '', ...(agent.success ? { agent: agent.data } : {}) }, kind, s)
   const write = st.write ?? 'notes'
   // 계획은 Claude만 (만들 때와 같게, agentChats.ts create)
   const mode = st.mode === 'plan' && c.agent !== 'claude-code' ? 'ask' : st.mode ?? 'edit'

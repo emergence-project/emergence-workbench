@@ -9,6 +9,7 @@ import { TextButton } from './parts/Button'
 import { usePhone } from './phoneLayout'
 import { PictureChat, PictureChatContext } from './PictureChat'
 import type { GalleryPicture } from './PictureGallery'
+import { isAppFiles } from './appFiles'
 import { qk } from './queries'
 
 /** 대화 하나를 감싼다: 그 안의 카드 · 링크가 연 것을 규칙(chatOpen.tsx)대로 띄운다. 크게 보기 안의 대화에서 누르면 창을 겹치지 않고 그것으로 바꾼다 */
@@ -27,7 +28,8 @@ export function ChatOpenHost({ chat, children }: { chat: string; children: React
   return <OpenFromChatContext.Provider value={open}>
     {children}
     {big && <PictureChat chat={chat} pictures={big.pictures} start={big.start} onClose={() => setBig(null)}
-      tools={(p) => p.rid && <>
+      // 앱 고치기 대화의 파일은 프로젝트가 아니라 옮겨 갈 탭이 없다
+      tools={(p) => p.rid && !isAppFiles(p.rid) && <>
         {p.output && <ItemCheck rid={p.rid} p={p} />}
         <TextButton type="button" data-ui="탭으로 열기" data-tip={t('프로젝트의 가운데 탭으로 옮기고, 이 대화는 오른쪽 사이드바에 둡니다', 'Moves it to a tab in the project, with this conversation in the right sidebar')} onClick={() => { setBig(null); openInTab(chat, p, phone) }}>{t('탭으로 열기', 'Open in a tab')}</TextButton>
       </>} />}

@@ -2,15 +2,14 @@
 // 머리줄 하나(이름 · 상태 · 판 · 할 일)와 본문(OutputBody.tsx). 판 · 근거는 오른쪽 정보 칸(OutputInfo.tsx)
 import { useEffect, useRef, useState } from 'react'
 import { openOutputTab, outputOrder, useOutputs, STATE_LABEL, STATE_TIP, whenLong } from './outputsView'
-import { askDelete, OutputCheck, OutputDeleteDialog, outputBarMenu, useAskingDelete, useOutputActions } from './outputActions'
+import { askDelete, openElsewhereLabel, OutputCheck, OutputDeleteDialog, outputBarMenu,useAskingDelete, useOutputActions } from './outputActions'
 import { canLook, OutputBody, viewOf } from './OutputBody'
 import type { OutputRow } from './api'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { go } from './router'
-import { canEditText } from './OutputTextEdit'
 import { useOutputCommentTo } from './outputComments'
-import { useOutputEdit } from './outputEdit'
+import { canEditText, takeWantedEdit, useOutputEdit, useWantsEdit } from './outputEdit'
 import { OutputEditor } from './OutputEditor'
 import { OutputToNote, putInOpenNote } from './OutputToNote'
 import { CommentBox, useViewComments } from './ViewComments'
@@ -63,7 +62,7 @@ export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; fo
         <IconButton data-tip={t('다음 작업물 (→)', 'Next output (→)')} aria-label={t('다음 작업물', 'Next output')} onClick={() => step(1)}>{Icon.forward}</IconButton>
       </>}
       <OutputCheck rid={rid} o={o} />
-      <IconButton sm className="tip-end" data-ui="작업물 열기" disabled={!!o.missing} data-tip={t('기본 앱으로 열기', 'Open in the default app')} aria-label={t('기본 앱으로 열기', 'Open in the default app')} onClick={() => void a.open(o)}>{Icon.external}</IconButton>
+      <IconButton sm className="tip-end" data-ui="작업물 열기" disabled={!!o.missing} data-tip={openElsewhereLabel()} aria-label={openElsewhereLabel()} onClick={() => void a.open(o)}>{Icon.external}</IconButton>
     </PaneHead>
     <OutputView key={o.id} rid={rid} o={o} focused={focused} step={step} />
     {focused && asking?.includes(o.id) && <OutputDeleteDialog list={[o]} onDone={() => askDelete(null)} onDelete={a.remove} />}
@@ -103,12 +102,18 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
   const l = useOutputLook(rid, o, { v, on: look && !e.on, focused })
   const more = outputBarMenu(o, a, { v, top: l.items, onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) } })
   const bar = view !== 'pdf' || o.missing
+  // 정보 칸의 「수정」: 앞 판을 보고 있었으면 지금 판으로 돌아와 고친다
+  const wants = useWantsEdit(rid, o.id)
+  useEffect(() => {
+    if (!wants || !focused || !takeWantedEdit(rid, o.id) || !canEditText(o)) return
+    c.off(); setSeen(undefined); e.start()
+  }, [wants, focused]) // eslint-disable-line react-hooks/exhaustive-deps -- 부탁이 온 때만
   return <>
     {bar && <PillBar comment={look && !e.on ? c.pill : undefined} more={more} moreTip={t('노트에 넣기 · 판 · 보관 · 삭제', 'Add to a note, versions, archive, delete')}
       zoom={look && (!e.on || view === 'table') ? { label: `${Math.round(zoom * 100)}%`, canOut: zoom > ZOOM_MIN, canIn: zoom < ZOOM_MAX, onStep: (d) => setZoom(stepZoom(zoom, d)), onFit: () => setZoom(1) } : undefined}>
       {canEditText(o) && !v && <>
         <PillButton ui="작업물 보기" on={!e.on} tip={t('보기만 합니다. 손으로 고쳐지지 않습니다', 'Look only: nothing changes by hand')} onClick={() => void e.stop()}>{t('보기', 'View')}</PillButton>
-        <PillButton ui="작업물 편집" on={e.on} tip={t('내용을 고칩니다. 저장하면 「나」의 새 버전이 됩니다', 'Change the content. Saving makes a new version by you')} disabled={e.busy && !e.on} onClick={() => { c.off(); e.start() }}>{t('편집', 'Edit')}</PillButton>
+        <PillButton ui="작업물 편집" on={e.on} tip={t('내용을 고칩니다. 저장하면 「나」의 새 버전이 됩니다', 'Change the content. Saving makes a new version by you')} disabled={e.busy && !e.on} onClick={() => { c.off(); e.start() }}>{t('수정', 'Edit')}</PillButton>
         {e.on && <PillButton ui="작업물 저장" strong tip={t('「나」의 새 버전으로 저장 (⌘S)', 'Save as a new version by you (⌘S)')} disabled={!e.dirty || e.busy || e.stale} onClick={() => void e.save()}>{e.busy ? t('저장 중…', 'Saving…') : t('저장', 'Save')}</PillButton>}
       </>}
     </PillBar>}

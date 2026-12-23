@@ -10,6 +10,7 @@ import { Card, CardAct, CardActions, CardLabel, CardTurn } from './parts/Card'
 import { ComposeBox } from './parts/Conversation'
 import { ClaimPeek, EvidenceList, EvidenceRow } from './parts/Facts'
 import { Tag, TagButton } from './parts/Tag'
+import { ReviewLines } from './ProofReview'
 import { CLAIM_STATE, claimMine, claimState, EVIDENCE_NAME, evidenceGroups, markTexts, type ClaimState, type EvidenceFact } from './taskFacts'
 import { shortStamp } from './taskView'
 import { draftMap } from './unsent'
@@ -116,6 +117,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
         {groups.length ? groups.map((g) => <Row key={g.kind} name={EVIDENCE_NAME[g.kind]}>
           <EvidenceList data-ui="근거 줄">{g.rows.map((r, i) => <Evidence key={i} r={r} onRun={onRun} onProcess={onProcess} act={r.run && runAct?.(r.run)} />)}</EvidenceList>
         </Row>) : <><dt>{t('근거', 'Evidence')}</dt><dd className="muted">{c.from ? t('아직 없음 (대화에서 막 남긴 주장, 에이전트가 채움)', 'None yet (just kept from a conversation; the agent fills this in)') : t('아직 없음 (에이전트가 채울 것)', 'None yet (the agent fills this in)')}</dd></>}
+        {runs?.reviews?.some((v) => v.claim === c.id) && <Row name={t('증명 검토', 'Proof review')} ui="증명 검토 줄"><EvidenceList><ReviewLines claim={c.id} reviews={runs.reviews} onRun={onRun} /></EvidenceList></Row>}
         {!!c.uses?.length && <Row name={t('쓴 정리', 'Theorems used')} ui="쓴 정리">
           <EvidenceList>{c.uses.map((u) => <EvidenceRow key={u.theorem}><span className="mono">{u.theorem}</span>{u.conditions.map((x) => <span key={x.condition} className="muted">{x.condition}: {x.why}</span>)}</EvidenceRow>)}</EvidenceList>
         </Row>}

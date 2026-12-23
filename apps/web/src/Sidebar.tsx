@@ -28,7 +28,7 @@ import { StarIcon } from './marks'
 /**
  * 왼쪽 사이드바 = 지금 프로젝트에서 어디로 갈지 (10/5 시안 S2 "주제 › 노트 나무").
  * 프로젝트 정보 · 작업 · 주제(주제 › 노트, 지금 연 노트의 주제만 펼침, 노트마다 상태 점) · 주제 없는 노트 · 자료(원고 · 참고 자료).
- * 맨 위 탭 "프로젝트 | 파일 | 목차"(10/18, 10/29 세 탭)로 이 목록과 지금 연 노트의 절 목차를 바꿔 본다. 개념노트 · 문헌노트는 레일 "지식", 지도는 원고의 보기로 둔다.
+ * 머리줄의 보기 단추 「목록 · 목차」와 ⋯ › 「파일」(SectionToc.tsx, 11/30)로 이 목록과 지금 연 노트의 절 목차를 바꿔 본다. 개념노트 · 문헌노트는 레일 "지식", 지도는 원고의 보기로 둔다.
  * 수는 사용자 차례만 주황 알약(기록 = 에이전트가 물은 기록, 수정 검토 = 검토할 노트, 10/18)이다.
  */
 type Group = string
@@ -137,7 +137,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   const topicFold = foldCount(starred.length, TOPIC_MAX, topicsOpen)
   const shownTopics = starred.filter((x, i) => i < topicFold.cap || x.id === here)
   const repoOn = route.page === 'repo' || route.page === 'files'
-  // 「파일」 탭에서 고른 줄: 저장소 쪽의 연 파일, 아니면 지금 연 노트 · 파일 탭
+  // 파일 나무에서 고른 줄: 저장소 쪽의 연 파일, 아니면 지금 연 노트 · 파일 탭
   const repoCurrent = useRepoCurrent()
   const currentFile = repoOn ? (repoCurrent?.rid === rid ? repoCurrent.path : null) : route.page === 'part' ? route.file : route.page === 'file' ? route.path : null
   const openFile = (path: string) => { wantRepoFile(rid, path); if (!repoOn) go({ page: 'repo', rid }) }

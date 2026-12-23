@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { menuPlace, type Anchor, type MenuPlace } from '../menuPlace'
 import { useDismiss } from '../useDismiss'
@@ -45,6 +45,9 @@ export function useFollowPlace(anchor: RefObject<Element | null>, el: RefObject<
   return at
 }
 
+/** 이 띄움 층을 품은 띄움 층에 안에서 열림(1) · 닫힘(-1)을 알린다 (React의 부모로 안다: 둘 다 body에 그려 DOM으로는 모른다) */
+const Nested = createContext<((by: 1 | -1) => void) | null>(null)
+
 /**
  * 띄움 층 (12/14, 할 일 94): 버튼 · 입력란 · 누른 자리 옆에 뜨는 메뉴 · 고르기 · 작은 창을 body에 띄우고 창 안에 자리를 잡는다.
  * 자리 안에 그리면(position: absolute) 넘친 것을 자르는 패널 · 목록 · sticky 머리줄(맥 앱 WKWebView, #1291)에 잘린다. 그래서 띄우는 것은 모두 이 부품을 쓴다(parts.test가 맨 `.menu`를 막는다).
@@ -87,7 +90,14 @@ export function Popover({ anchor, onClose, align = 'end', up = false, side = 'be
     ro.observe(m)
     return () => ro.disconnect()
   })
-  useDismiss(true, ref, onClose, el, escape)
+  // 메뉴 안에서 연 메뉴(모델 메뉴의 계정): 안쪽이 열려 있는 동안 바깥 메뉴는 닫히지 않는다. 바깥 메뉴가 먼저 떠서 먼저 듣는다
+  const nested = useRef(0), tellOuter = useContext(Nested)
+  const count = useCallback((by: 1 | -1) => { nested.current += by }, [])
+  useEffect(() => {
+    tellOuter?.(1)
+    return () => tellOuter?.(-1)
+  }, [tellOuter])
+  useDismiss(true, ref, onClose, el, escape, nested)
   useEffect(() => {
     const start = boxOf(anchor)
     const scroll = (e: Event) => {
@@ -105,5 +115,5 @@ export function Popover({ anchor, onClose, align = 'end', up = false, side = 'be
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const base = matchWidth ? boxOf(anchor) : null
-  return createPortal(<div {...rest} ref={el} className={`menu popover${className ? ` ${className}` : ''}`} style={{ ...style, ...(base && { minWidth: base.right - base.left }), ...placeStyle(at) }} />, document.body)
+  return createPortal(<Nested.Provider value={count}><div {...rest} ref={el} className={`menu popover${className ? ` ${className}` : ''}`} style={{ ...style, ...(base && { minWidth: base.right - base.left }), ...placeStyle(at) }} /></Nested.Provider>, document.body)
 }

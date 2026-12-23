@@ -26,16 +26,17 @@ code:
   - apps/web/src/api/problems.ts
   - apps/server/src/problem*.ts
   - apps/web/src/problemLayout.ts
-mcp: [problems, problem_brief, problem_read, problem_propose, problem_prepare, claim_add, attempt_add, attempt_start, attempt_report, attempt_verdict, direction_report]
+mcp: [problems, problem_brief, problem_read]
 ---
 <!-- ko -->
-- **보류 중**(11/27): 흐름은 실제 연구에서 아직 쓰이지 않아 연구 단계 기능으로 멈춰 두었습니다. 아래는 지금 구현입니다. 켜고 끄는 것은 [흐름 확장](#/about/ext/flow)에 있습니다.
-- 흐름은 새 일을 하는 자리입니다(11/11). 흐름 하나는 예 · 아니오로 답할 수 있는 질문 하나에서 시작하고, 그 아래에 판단할 수 있는 주장이 나무로 달리며, 주장마다 해 본 방법인 시도가 근거로 붙어 판정과 방향 결정까지 이어집니다(11/13). 흐름 하나가 폴더 하나(`workbench/problems/<흐름>/`), 주장 하나와 시도 하나가 각각 파일 하나입니다.
+- **읽기만 합니다**(12/23): 새 질문은 「작업」에서 시작합니다. 화면에는 쓰는 단추가 없고, 서버는 흐름을 쓰는 요청을 거절하며, 에이전트 도구는 읽기 넷만 남았습니다. 흐름은 내 차례에 들지 않습니다. `workbench/problems/`의 파일은 그대로 둡니다. 앱 서버 없이 쓰는 명령 `pnpm agent:problem`은 아직 쓸 수 있습니다.
+- **보류 중**(11/27): 흐름은 실제 연구에서 아직 쓰이지 않아 연구 단계 기능으로 멈춰 두었습니다. 아래는 흐름을 쓰던 때의 규칙이고, 남은 흐름을 읽을 때의 뜻입니다. 켜고 끄는 것은 [흐름 확장](#/about/ext/flow)에 있습니다.
+- 흐름 하나는 예 · 아니오로 답할 수 있는 질문 하나에서 시작하고, 그 아래에 판단할 수 있는 주장이 나무로 달리며, 주장마다 해 본 방법인 시도가 근거로 붙어 판정과 방향 결정까지 이어집니다(11/13). 흐름 하나가 폴더 하나(`workbench/problems/<흐름>/`), 주장 하나와 시도 하나가 각각 파일 하나입니다.
   - 긴 이름은 프로젝트 성격을 따라 「연구 흐름」 또는 「업무 흐름」입니다.
   - 점과 선으로 그리던 옛 흐름 차트와 그 판단 화면은 11/11에 없앴고, 차트의 모양만 11/12에 지금의 흐름을 그리는 보기로 되살렸습니다. 옛 점 파일(`workbench/flow/`)은 저장소에 그대로 있고 앱은 읽지 않습니다.
 - 흐름은 차트와 목록 두 보기로 봅니다(11/12). 차트에서 점 하나가 주장 하나이고 선은 근거입니다(오른쪽 주장이 왼쪽 주장을 받칩니다). 색은 상태이고, 성립한 뒤 진술이나 파일이 바뀐 주장은 따로 표시됩니다. 옛 차트의 점 종류 기호와 반박 · 사용 선은 되살리지 않았습니다.
   - 형제 주장은 근거의 날(그 주장을 겨눈 시도 가운데 가장 이른 날) 순으로 놓여, 위에서 아래로 시간이 흐릅니다(11/14). 아직 해 보지 않은 후보도 보여, 앞으로 할 일이 어느 주장을 겨누는지 보입니다.
-- 흐름은 진행 · 쓰는 중 · 제안 · 종료로 나뉩니다. 결정을 기다리는 흐름은 내 차례에 들고, 홈 카드와 레일의 확인할 수에도 듭니다. 질문을 적으면 쓰는 중으로 생기고, 제안은 에이전트가 일하다 올린 질문이며 출처가 함께 보입니다.
+- 흐름은 진행 · 쓰는 중 · 제안 · 종료로 나뉩니다. 질문을 적으면 쓰는 중으로 생기고, 제안은 에이전트가 일하다 올린 질문이며 출처가 함께 보입니다.
 - **흐름 열기**: 흐름은 메시지(답이 예일 때와 아니오일 때 논문에 쓸 한 문장씩)와 독자를 사용자가 써야 시작됩니다. 둘 중 한 문장이라도 쓸 수 없으면 아직 흐름을 열 때가 아닙니다.
   - 에이전트는 메시지와 독자를 쓰지 않고 가치 의견도 적지 않으며, 사용자가 판단할 사실만 더합니다: 문헌 대조(같은 일 · 가까운 일을 한 논문마다 사실 한 줄), 첫 시험(가장 싸게 방향이 틀렸음을 보일 시험), 채점(무엇으로 맞음을 가리나. 비우면 탐색). 칸마다 누가 쓰는지(사용자 · 에이전트)가 적혀 있습니다.
 - **시도**: 주장(없으면 질문)을 겨눈 방법 하나입니다. 일하기 전에 후보를 먼저 늘어놓고(에이전트도 늘어놓음), 에이전트는 「다음」이 붙은 후보부터 시작합니다. 이름은 글자(A · B · C)이고, 상태는 후보 · 진행 · 판정 대기 · 성립 · 폐기입니다. 시도마다 제안 · 작업 · 판정 단계를 누가 언제 했는지와 결과 · 작업 내용 · 파일 · 실행 · 검사가 남습니다.
@@ -75,7 +76,7 @@ mcp: [problems, problem_brief, problem_read, problem_propose, problem_prepare, c
 - 에이전트는 메시지와 독자를 쓰지 않고 가치 의견을 적지 않습니다.
 - 주장의 상태는 적지 않고 근거에서 계산합니다.
 - 주장을 사실로 받아들이는 일은 흐름을 닫을 때 사용자만 합니다.
-- 주황은 사용자 차례에만 씁니다. 판정 대기는 다른 에이전트도 판정하므로 주황이 아닙니다(11/27).
+- 흐름 화면에는 주황을 쓰지 않습니다. 읽기만 해서 사용자가 답할 것이 없습니다(12/23).
 - 앱은 명령을 돌리지 않습니다.
 ### 결정
 - **옛 흐름을 없애고 「문제」를 「흐름」으로 한다: 연구 흐름 · 업무 흐름, 결정 대기는 내 차례에.** (2026-11-11)
@@ -101,13 +102,14 @@ mcp: [problems, problem_brief, problem_read, problem_propose, problem_prepare, c
   - 출처: #779
 
 <!-- en -->
-- **On hold** (11/27): Flow has not been used in real research yet, so it is paused as a research-stage feature. What follows is the current implementation. Turning it on and off is in the [Flow extension](#/about/ext/flow).
-- A flow is where new work happens (11/11). One flow starts from one question with a yes or no answer; claims that can be judged hang under it as a tree, and each claim carries the attempts (methods tried) as its grounds, leading to verdicts and a decision on direction (11/13). One flow is one folder (`workbench/problems/<flow>/`); each claim and each attempt is one file.
+- **Read-only** (12/23): new questions start in "Tasks". The screen has no buttons that write, the server refuses requests that write a flow, and agents keep only the four read tools. Flows are not part of Your turn. The files in `workbench/problems/` stay as they are. The command `pnpm agent:problem`, which works without the app server, can still write.
+- **On hold** (11/27): Flow has not been used in real research yet, so it is paused as a research-stage feature. What follows are the rules from when flows were written; they tell how to read the flows that remain. Turning it on and off is in the [Flow extension](#/about/ext/flow).
+- One flow starts from one question with a yes or no answer; claims that can be judged hang under it as a tree, and each claim carries the attempts (methods tried) as its grounds, leading to verdicts and a decision on direction (11/13). One flow is one folder (`workbench/problems/<flow>/`); each claim and each attempt is one file.
   - The long name follows the kind of project: "Research flow" or "Workflow".
   - The older flow chart of dots and lines and its judgment screen were removed on 11/11; only the look of the chart came back on 11/12 as a view of the present flows. The old dot files (`workbench/flow/`) stay in the repository and the app does not read them.
 - The user sees a flow in two views, chart and list (11/12). On the chart one dot is one claim and a line means grounds (the claim on the right supports the one on the left). Color is the state, and a claim whose statement or files changed after it held is marked. The old chart's symbols for kinds of dots and its refute and use lines did not come back.
   - Sibling claims are placed by the day of their grounds (the earliest day among the attempts aimed at them), so time runs from top to bottom (11/14). Candidates not tried yet show too, so the user sees which claim upcoming work aims at.
-- Flows are Open, Draft, Proposed or Closed. A flow waiting for the user's decision is in Your turn and counts in the number to review on the Home card and the rail. Writing a question creates a draft; a proposal is a question an agent raised while working, shown with its source.
+- Flows are Open, Draft, Proposed or Closed. Writing a question creates a draft; a proposal is a question an agent raised while working, shown with its source.
 - **Opening a flow**: a flow starts only when the user writes its message (one sentence for the paper if the answer is yes, and one if it is no) and its reader. If the user cannot write either sentence, it is too early to open a flow.
   - Agents do not write the message or the reader and give no value opinions; they only add facts for the user to judge with: literature (one factual line per paper that did the same or close), first test (the cheapest check that would show the direction is wrong) and grading (how a result is judged right; empty means exploratory). Each field says who writes it (the user or an agent).
 - **Attempts**: an attempt is one method aimed at a claim (or at the question when there is none). Candidates are listed before any work (agents list them too), and agents start from the one marked "Next". The name is a letter (A · B · C), and the states are Candidate, Working, To judge, Holds and Dropped. Each attempt keeps who did the Proposed, Work and Verdict steps and when, plus the result, work done, files, run and test.
@@ -147,7 +149,7 @@ mcp: [problems, problem_brief, problem_read, problem_propose, problem_prepare, c
 - Agents do not write the message or the reader and give no value opinions.
 - A claim's state is not written down; it is computed from its grounds.
 - Only the user accepts a claim as fact, when the user closes the flow.
-- Orange is only for the user's turn. To judge is not orange, because another agent can judge it too (11/27).
+- The flow screen does not use orange. It is read-only, so there is nothing for the user to answer (12/23).
 - The app does not run commands.
 ### Decisions
 - **Remove the old flow and rename "problem" to "flow": research flow or workflow, with flows waiting for a decision in Your turn.** (2026-11-11)

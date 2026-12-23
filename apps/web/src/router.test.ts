@@ -9,6 +9,8 @@ const ROUTES: Route[] = [
   { page: 'about', part: 'feedback', anchor: 'tags' },
   { page: 'settings' },
   { page: 'settings', part: 'latex' },
+  { page: 'settings', part: 'repos' },
+  { page: 'agent', id: 'repo', project: 'alpha' },
   { page: 'settings', part: 'update', pr: 101 },
   { page: 'settings', part: 'agents', sub: 'accounts' },
   { page: 'settings', part: 'agents', sub: 'conversation' },
@@ -87,6 +89,7 @@ describe('router', () => {
   it('예전 주소는 지금 화면으로 옮긴다', () => {
     expect(parseRoute('#/r/alpha/tree')).toEqual({ page: 'map', rid: 'alpha' })
     expect(parseRoute('#/latex')).toEqual({ page: 'settings', part: 'latex' })
+    expect(parseRoute('#/repos')).toEqual({ page: 'settings', part: 'repos' })
     // 설정 › 에이전트는 하위 쪽 넷 (12/1): 하위가 없는 옛 주소 · 모르는 하위는 계정으로
     expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
     expect(parseRoute('#/settings/rules')).toEqual({ page: 'settings', part: 'agents', sub: 'rules' })
