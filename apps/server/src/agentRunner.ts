@@ -256,7 +256,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     const session = input.sessionId && !input.resumeAt ? input.sessionId : crypto.randomUUID()
     // 쓰는 연구 대화의 Lean 꾸러미 폴더 (12/23 명세 125, agentCache.ts). 같은 저장소의 worktree 들은 한 폴더를 함께 쓴다
     const leanRepo = input.appChat || input.central || input.write === 'read' ? undefined : leanRepoFor(input.cwd, defaultConfigDir())
-    const leanDir = leanRepo && leanDirFor(leanRepo, defaultConfigDir(), undefined, input.cwd)
+    const leanDir = leanRepo && leanDirFor(leanRepo.repo, defaultConfigDir(), undefined, input.cwd, leanRepo.own)
     const sandbox = await sandboxForRun(input, defaultConfigDir(), session, leanDir)
     input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable)
     const q = query({

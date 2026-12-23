@@ -28,9 +28,10 @@ const realNative = (p: string) => fs.realpathSync.native(p)
 
 /**
  * 저장소 하나의 Lean 폴더를 만들고 실제 자리를 돌려준다. 만들지 못하거나, 링크거나, 앱 설정 폴더 · 작업 폴더와 겹치면 없음.
- * repo 는 agentSandbox.leanRepoFor 의 답(실제 경로)이다 (worktree 면 본 폴더). worktree 의 작업 폴더는 cwd 로 따로 받아 겹침을 본다
+ * repo 와 own 은 agentSandbox.leanRepoFor 의 답이다 (repo: 실제 경로, worktree 면 본 폴더. own: 같은 경로에 다른 저장소가 왔을 때 폴더를 가르는 이름).
+ * worktree 의 작업 폴더는 cwd 로 따로 받아 겹침을 본다
  */
-export function leanDirFor(repo: string, configDir: string, root = agentCacheDir(), cwd = repo): string | undefined {
+export function leanDirFor(repo: string, configDir: string, root = agentCacheDir(), cwd = repo, own = ''): string | undefined {
   try {
     const key = realNative(repo), all = path.join(root, 'lean')
     if (key !== repo) return undefined // 저장소를 정한 뒤에 그 자리가 링크로 바뀌었다
@@ -38,7 +39,7 @@ export function leanDirFor(repo: string, configDir: string, root = agentCacheDir
     const base = realNative(all)
     const config = fs.existsSync(configDir) ? realNative(configDir) : path.resolve(configDir)
     if ([config, key, realNative(cwd)].some((d) => isInside(d, base) || isInside(base, d))) return undefined
-    const dir = path.join(base, `${path.basename(key).replace(/[^\w.-]/g, '-')}-${crypto.createHash('sha256').update(key).digest('hex').slice(0, 10)}`)
+    const dir = path.join(base, `${path.basename(key).replace(/[^\w.-]/g, '-')}-${crypto.createHash('sha256').update(key + own).digest('hex').slice(0, 10)}`)
     // 사용자가 폴더를 지운 뒤 남은 링크는 치우고 진짜 폴더로 다시 만든다 (그래야 그 저장소가 영영 막히지 않는다). lean/ 에는 어떤 격리도 쓰지 못해 링크는 사용자만 만들 수 있다
     try { if (fs.lstatSync(dir).isSymbolicLink()) fs.unlinkSync(dir) } catch { /* 없음 */ }
     fs.mkdirSync(dir, { recursive: true })

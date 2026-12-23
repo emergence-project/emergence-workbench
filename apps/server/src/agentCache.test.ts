@@ -178,16 +178,68 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
     }
   })
 
-  it('저장소를 앱 설정 폴더에 한 번 적고 그대로 쓴다. 적은 저장소가 없어지면 다시 정하고, 적을 수 없는 자리면 열지 않는다', () => {
-    const conf = mk('p', 'conf'), main = mk('p', 'main'), wt = path.join(tmp, 'p', 'wt'), file = path.join(conf, 'lean-repos.json')
+  /** 실행기가 받는 폴더: 저장소를 정하고(적고) 그 폴더를 만든다 */
+  const pinned = (cwd: string, conf: string) => { const r = leanRepoFor(cwd, conf); return r && leanDirFor(r.repo, conf, root, cwd, r.own) }
+  const withWorktree = (at: string) => {
+    const conf = mk(at, 'conf'), main = mk(at, 'main'), wt = path.join(tmp, at, 'wt')
     git(main, 'init', '-q'); git(main, 'commit', '-q', '--allow-empty', '-m', 'x'); git(main, 'worktree', 'add', '-q', '--detach', wt)
-    expect(leanRepoFor(wt, conf)).toBe(main)
-    expect(leanRepoFor(main, conf)).toBe(main)
-    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ [wt]: main, [main]: main })
-    fs.rmSync(path.join(wt, '.git'))
-    expect(leanRepoFor(wt, conf)).toBe(main)
-    fs.renameSync(main, path.join(tmp, 'p', 'moved'))
-    expect(leanRepoFor(wt, conf)).toBe(wt)
+    return { conf, main, wt, shared: pinned(wt, conf)!, stale: path.join(main, '.git', 'worktrees', 'wt') }
+  }
+
+  it('정상 worktree 를 다시 열면 같은 폴더를 그대로 쓰고, 적어 둔 것을 고치지 않는다', () => {
+    const { conf, main, wt, shared } = withWorktree('p1'), file = path.join(conf, 'lean-repos.json'), before = fs.readFileSync(file, 'utf8')
+    expect(shared).toBeDefined()
+    fs.writeFileSync(path.join(wt, 'note.md'), 'x')
+    for (const d of [wt, main, wt]) expect(pinned(d, conf)).toBe(shared)
+    expect(fs.readFileSync(file, 'utf8')).toBe(before)
+  })
+
+  it('worktree 를 지운 자리에 다른 저장소를 두면 앞 저장소의 폴더를 주지 않는다. 남은 등록에 맞춰 .git 을 꾸며도 같다', () => {
+    const { conf, main, wt, shared, stale } = withWorktree('p2')
+    fs.rmSync(wt, { recursive: true }); fs.mkdirSync(wt); git(wt, 'init', '-q')
+    const own = pinned(wt, conf)
+    expect(own).toBeDefined()
+    expect(own).not.toBe(shared)
+    // 새 저장소의 에이전트가 앞 저장소에 남은 등록을 가리킨다: leanRepoOf 만으로는 막지 못한다
+    fs.rmSync(path.join(wt, '.git'), { recursive: true }); fs.writeFileSync(path.join(wt, '.git'), `gitdir: ${stale}\n`)
+    expect(leanRepoOf(wt)).toBe(main)
+    expect(pinned(wt, conf)).toBe(own)
+    expect(pinned(main, conf)).toBe(shared)
+  })
+
+  it('앱이 다시 열기 전에 .git 이 이미 꾸며져 있어도, 새로 만든 폴더면 앞 저장소의 폴더를 주지 않는다', () => {
+    const { conf, main, wt, shared, stale } = withWorktree('p3')
+    fs.renameSync(wt, `${wt}-old`); fs.mkdirSync(wt); fs.writeFileSync(path.join(wt, '.git'), `gitdir: ${stale}\n`)
+    expect(leanRepoOf(wt)).toBe(main)
+    expect(pinned(wt, conf)).not.toBe(shared)
+  })
+
+  it('폴더는 그대로 두고 안만 다른 저장소로 바꾼 뒤 .git 을 되돌려도 앞 저장소의 폴더로 돌아가지 않는다', () => {
+    const { conf, main, wt, shared } = withWorktree('p4'), dotGit = path.join(wt, '.git'), was = fs.readFileSync(dotGit)
+    fs.rmSync(dotGit); git(wt, 'init', '-q')
+    const own = pinned(wt, conf)
+    expect(own).not.toBe(shared)
+    fs.rmSync(dotGit, { recursive: true }); fs.writeFileSync(dotGit, was)
+    expect(leanRepoOf(wt)).toBe(main)
+    expect(pinned(wt, conf)).toBe(own)
+  })
+
+  it('본 폴더 자리에 다른 저장소를 두면 새 폴더를 쓰고, 그 저장소의 worktree 와 함께 쓴다', () => {
+    const { conf, main, wt, shared } = withWorktree('p5')
+    fs.renameSync(main, `${main}-old`); fs.mkdirSync(main)
+    git(main, 'init', '-q'); git(main, 'commit', '-q', '--allow-empty', '-m', 'y')
+    const wt2 = path.join(tmp, 'p5', 'wt2'); git(main, 'worktree', 'add', '-q', '--detach', wt2)
+    const next = pinned(wt2, conf)
+    expect(next).toBeDefined()
+    expect(next).not.toBe(shared)
+    expect(pinned(main, conf)).toBe(next)
+    // 앞 저장소의 worktree 는 본체를 잃었다: 둘 가운데 어느 폴더도 받지 않는다
+    expect([shared, next]).not.toContain(pinned(wt, conf))
+  })
+
+  it('적을 수 없는 자리면 열지 않는다', () => {
+    const conf = mk('p', 'conf'), wt = mk('p', 'wt'), file = path.join(conf, 'lean-repos.json')
+    expect(leanRepoFor(wt, conf)).toEqual({ repo: wt })
     // 설정 폴더가 작업 폴더 안이면 에이전트가 그 파일을 쓸 수 있다
     expect(leanRepoFor(path.join(tmp, 'p'), conf)).toBeUndefined()
     // 설정 폴더 자리에 파일이 있어 적지 못함

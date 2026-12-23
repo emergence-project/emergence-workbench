@@ -59,7 +59,7 @@ describe.skipIf(process.platform === 'win32')('실행기의 Lean 꾸러미 폴�
     expect(seen.leanDir).toBe(first)
   })
 
-  it('처음 연 뒤에는 .git 을 다시 읽지 않는다: 나중에 다른 저장소의 worktree 처럼 꾸며도 폴더가 바뀌지 않는다', async () => {
+  it('처음 연 뒤에는 .git 을 보고 다른 저장소로 옮기지 않는다: 나중에 다른 저장소의 worktree 처럼 꾸며도 폴더가 바뀌지 않는다', async () => {
     const mine = path.join(cwd, 'mine'), other = path.join(cwd, 'other'), g = path.join(other, '.git', 'worktrees', 'a')
     fs.mkdirSync(mine); fs.mkdirSync(g, { recursive: true })
     await run({ cwd: mine })
@@ -69,6 +69,21 @@ describe.skipIf(process.platform === 'win32')('실행기의 Lean 꾸러미 폴�
     await run({ cwd: mine })
     expect(first).toBeDefined()
     expect(seen.leanDir).toBe(first)
+  })
+
+  it('worktree 를 지운 자리에 다른 저장소를 두면, 격리와 RW_LEAN_DIR 모두 앞 저장소의 폴더가 아니다', async () => {
+    const main = path.join(cwd, 'a'), wt = path.join(cwd, 'a-wt')
+    fs.mkdirSync(main)
+    const git = (at: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { cwd: at, stdio: 'pipe' })
+    git(main, 'init', '-q'); git(main, 'commit', '-q', '--allow-empty', '-m', 'x'); git(main, 'worktree', 'add', '-q', '--detach', wt)
+    await run({ cwd: wt })
+    const first = seen.leanDir
+    fs.rmSync(wt, { recursive: true }); fs.mkdirSync(wt); git(wt, 'init', '-q')
+    await run({ cwd: wt })
+    expect(first).toBeDefined()
+    expect(seen.leanDir).toBeDefined()
+    expect(seen.leanDir).not.toBe(first)
+    expect(seen.env!.RW_LEAN_DIR).toBe(seen.leanDir)
   })
 
   it.each([['읽기 전용', { write: 'read' }], ['중앙', { central: true }], ['앱 고치기', { appChat: 'c1' }]])('%s 대화에는 주지 않는다', async (_name, over) => {

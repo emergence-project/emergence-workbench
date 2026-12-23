@@ -16,6 +16,7 @@
  * - 이 컴퓨터의 포트를 연다(시험 · 화면 그림). 도는 앱은 열쇠가 없는 요청을 받지 않는다 (appKey.ts)
  * - clone 안에 다른 .git을 만들지 못한다: 서버와 에이전트 라이브러리가 격리 밖에서 부르는 git이, 하위 저장소에 적힌 프로그램(core.fsmonitor 등)을 돌리지 않게
  */
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
@@ -182,21 +183,35 @@ function samePlace(written: string, at: string): boolean {
   return true
 }
 
+/** lean-repos.json 의 한 줄. id: 정할 때 그 폴더의 dirId, own: 자기만의 폴더로 바꿀 때 붙인 새 이름 */
+interface LeanPin { repo: string; id: string; own?: string }
+
+/** 폴더를 지우고 같은 경로에 다시 만들면 달라지는 값. 리눅스는 inode 를 곧 다시 쓰므로 만든 시각도 본다 (맥은 inode 를 다시 쓰지 않고, 만든 시각은 touch 로 바뀐다) */
+const dirId = (d: string) => { const s = fs.statSync(d); return process.platform === 'darwin' ? `${s.ino}` : `${s.ino}:${s.birthtimeMs}` }
+
 /**
- * 이 작업 폴더의 Lean 폴더를 정하는 저장소 (12/23 명세 125). 쓰는 대화를 처음 열 때, 에이전트가 시작하기 전에 한 번만 leanRepoOf 로 정해
- * 에이전트가 읽지도 쓰지도 못하는 앱 설정 폴더의 lean-repos.json 에 적는다. 그 뒤로는 작업 폴더의 .git 을 다시 읽지 않는다.
- * 적어 둔 저장소가 없어졌으면(옮김 · 지움) 다시 정한다. 적지 못하면 없음 (폴더를 열지 않는다)
+ * 이 작업 폴더의 Lean 폴더를 정하는 저장소 (12/23 명세 125). 쓰는 대화를 처음 열 때, 에이전트가 시작하기 전에 leanRepoOf 로 정해
+ * 에이전트가 읽지도 쓰지도 못하는 앱 설정 폴더의 lean-repos.json 에 적는다.
+ * 다시 열 때는 적은 것과 견주기만 한다. 같은 경로의 폴더가 다른 것이 되었거나(dirId), worktree 인데 본체와 더는 이어지지 않으면(leanRepoOf)
+ * 다른 저장소가 온 것으로 보고, 새 이름(own)을 붙인 자기만의 폴더로 바꾼다. .git 을 보고 다른 저장소로 옮겨 가는 길은 없다:
+ * 지운 worktree 의 등록은 본체에 남을 수 있어, 새로 온 저장소의 에이전트가 .git 을 꾸미면 leanRepoOf 를 통과한다.
+ * 본체도 같게 견준다 (본체 자리에 다른 저장소가 왔을 때). 적지 못하면 없음 (폴더를 열지 않는다)
  */
-export function leanRepoFor(cwd: string, configDir: string): string | undefined {
+export function leanRepoFor(cwd: string, configDir: string): { repo: string; own?: string } | undefined {
   const at = real(cwd), file = path.join(configDir, 'lean-repos.json')
   try {
     if (isInside(at, real(configDir))) return undefined // 에이전트가 이 파일을 쓸 수 있는 자리
-    const known = readJsonKeepingCorrupt<Record<string, string>>(file) ?? {}
-    const kept = known[at]
-    if (kept && fs.existsSync(kept)) return kept
-    const repo = leanRepoOf(at)
-    writeAtomic(file, `${JSON.stringify({ ...known, [at]: repo }, null, 2)}\n`)
-    return repo
+    const pins = readJsonKeepingCorrupt<Record<string, LeanPin>>(file) ?? {}
+    let changed = false
+    const pinOf = (d: string): LeanPin => {
+      const id = dirId(d), old = pins[d]
+      if (old && old.id === id && (old.repo === d || leanRepoOf(d) === old.repo)) return old
+      changed = true
+      return pins[d] = old ? { repo: d, id, own: crypto.randomUUID() } : { repo: leanRepoOf(d), id }
+    }
+    const pin = pinOf(at), main = pin.repo === at ? pin : pinOf(pin.repo)
+    if (changed) writeAtomic(file, `${JSON.stringify(pins, null, 2)}\n`)
+    return main.repo === pin.repo ? { repo: main.repo, ...(main.own && { own: main.own }) } : undefined
   } catch { return undefined }
 }
 
