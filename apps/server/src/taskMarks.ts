@@ -78,7 +78,7 @@ function finders(wb: Workbench, taskId: string, library: string | undefined, fre
 
 const isMore = (kind: MarkItem['kind']) => C.MARK_MORE_KINDS.includes(kind)
 /** more에 적는 항목의 이름. 근거가 빠진 뒤에도 같은 이름을 보인다 */
-const moreName = (kind: MarkItem['kind'], ref = '') => (kind === 'block' ? tl('블록의 글', 'Text of the block') : kind === 'block-ref' ? tl(`참조한 블록 ${ref}`, `Referenced block ${ref}`) : kind === 'level' ? tl(`문헌 ${ref}의 확인 수준`, `How far reference ${ref} was read`) : tl(`근거 ${ref}의 글`, `Note of evidence ${ref}`))
+const moreName = (kind: MarkItem['kind'], ref = '') => (ref === 'uses' ? tl('쓴 정리와 조건', 'Theorems used and their conditions') : kind === 'block' ? tl('블록의 글', 'Text of the block') : kind === 'block-ref' ? tl(`참조한 블록 ${ref}`, `Referenced block ${ref}`) : kind === 'level' ? tl(`문헌 ${ref}의 확인 수준`, `How far reference ${ref} was read`) : tl(`근거 ${ref}의 글`, `Note of evidence ${ref}`))
 /** 근거의 글과 확인 수준 (비어 있지 않은 것만). 차례가 아니라 가리키는 id로 묶어, 근거의 차례만 바뀐 것을 바뀜으로 세지 않는다. 문헌과 추론의 글은 items의 note가 본다 */
 function moreParts(claim: Claim): Part[] {
   const found = new Map<string, { kind: 'evidence-note' | 'level'; ref: string; values: string[] }>()
@@ -106,6 +106,14 @@ function blockParts(claim: Claim, find: ReturnType<typeof finders>): Part[] {
   return [{ ...base, hash: blockHash(own.body) }, ...blocksBehind(all, own).map(({ label, block: b }): Part => (b
     ? { kind: 'block-ref', ref: label, name: tl(`참조한 ${blockKindName(b.kind)} (${b.title || label})`, `Referenced ${blockKindName(b.kind)} (${b.title || label})`), hash: blockHash(b.body) }
     : { kind: 'block-ref', ref: label, name: moreName('block-ref', label), why: 'not-found' }))]
+}
+
+/** 쓴 정리와 그 조건. 그 정리가 노트의 블록이면 블록의 글도 본다: 문장이 바뀌면 조건을 다시 확인해야 한다 */
+function useParts(claim: Claim, find: ReturnType<typeof finders>): Part[] {
+  if (!claim.uses?.length) return []
+  const all = find.blocks()
+  return [{ kind: 'evidence-note', ref: 'uses', name: tl('쓴 정리와 조건', 'Theorems used and their conditions'), hash: sha(claim.uses) },
+    ...claim.uses.flatMap((u): Part[] => { const b = all.find((x) => x.label === u.theorem); return b ? [{ kind: 'block-ref', ref: u.theorem, name: tl(`쓴 ${blockKindName(b.kind)} (${b.title || u.theorem})`, `Used ${blockKindName(b.kind)} (${b.title || u.theorem})`), hash: blockHash(b.body) }] : [] })]
 }
 
 const litHash = (e: { key: string; doi?: string | undefined; eprint?: string | undefined } | undefined) => sha(['lit', e?.key ?? null, e?.doi ?? null, e?.eprint ?? null])
@@ -179,7 +187,7 @@ function planOne(wb: Workbench, claim: Claim, find: ReturnType<typeof finders>):
       parts.push(bodies ? { kind: 'record', ref, name, hash: sha(bodies.length === 1 ? bodies[0] : [...bodies].sort()) } : { kind: 'record', ref, name, why: 'not-found' })
     } catch { parts.push({ kind: 'record', ref, name, why: 'no-access' }) }
   })
-  parts.push(...moreParts(claim), ...blockParts(claim, find))
+  parts.push(...moreParts(claim), ...blockParts(claim, find), ...useParts(claim, find))
   const seen = new Set<string>()
   return { id: claim.id, parts: parts.filter((p) => !seen.has(keyOf(p)) && !!seen.add(keyOf(p))), superseded, ran }
 }

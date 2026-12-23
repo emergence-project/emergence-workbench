@@ -1,6 +1,7 @@
 // 에이전트가 검사를 시작하고 결과를 읽는 도구 (명세 123). 허락은 사용자만 하므로 도구로 두지 않는다
+import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { CheckStatus, VerificationList } from '@rw/core/contract/verification'
+import { CheckStatus, Material, VerificationList } from '@rw/core/contract/verification'
 import type { McpDeps } from '../index.js'
 
 const text = (s: string) => ({ content: [{ type: 'text' as const, text: s }] })
@@ -26,7 +27,7 @@ export function resultText(s: CheckStatus, blocks: VerificationList['blocks']): 
   return lines.filter(Boolean).join('\n')
 }
 
-export function registerCheckTools(server: McpServer, { project, read, write, ro, writeOnce }: McpDeps): void {
+export function registerCheckTools(server: McpServer, { project, read, write, ro, writeOnce, conn }: McpDeps): void {
   const url = (rid: string) => `/api/researches/${encodeURIComponent(rid)}/verification`
   const answer = async (rid: string, s: CheckStatus) => {
     const list = await read(url(rid))
@@ -49,5 +50,24 @@ export function registerCheckTools(server: McpServer, { project, read, write, ro
   }, async (a) => {
     const r = await read(`${url(a.project)}/check`)
     return r.ok ? answer(a.project, CheckStatus.parse(r.body)) : r.error
+  })
+  server.registerTool('verification_material', {
+    title: 'Starting material of a block',
+    description: 'For one labelled block: the definitions it uses, verified results that may help and the conditions they were verified under, related statements not verified yet, hypotheses not proved yet, and methods that already failed. Chosen by references and tags only, without proofs.',
+    inputSchema: { project, label: z.string().describe('The five-character label of the block') },
+    annotations: ro,
+  }, async ({ project: rid, label }) => {
+    const r = await read(`${url(rid)}/material?label=${encodeURIComponent(label)}`)
+    return r.ok ? text(Material.parse(r.body).text || 'Nothing related was found by references or tags.') : r.error
+  })
+  server.registerTool('verification_meaning', {
+    title: 'Report a meaning check',
+    description: 'Only for the conversation that the app opened to check one block: whether what was verified (the Lean statement or the computation) means the same as the text of the block. statement = what was actually checked, as one self-contained mathematical statement in Markdown with LaTeX, written from the code. differences = one short question per point where the two differ, which the user can answer without reading Lean. Reporting again replaces the earlier report.',
+    inputSchema: { project, label: z.string().describe('The five-character label of the block'), result: z.enum(['same', 'different']), statement: z.string(), differences: z.array(z.string()).optional() },
+    annotations: writeOnce,
+  }, async ({ project: rid, ...body }) => {
+    if (!conn?.chat) return { ...text('Only a conversation that the app opened for a meaning check can report one.'), isError: true }
+    const r = await write(`${url(rid)}/meaning`, { ...body, chat: conn.chat })
+    return r.ok ? text(`Saved the meaning check of ${body.label}: ${body.result}. The user sees it in Machine verification.`) : r.error
   })
 }

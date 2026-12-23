@@ -114,6 +114,12 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
         {groups.length ? groups.map((g) => <Row key={g.kind} name={EVIDENCE_NAME[g.kind]}>
           <EvidenceList data-ui="근거 줄">{g.rows.map((r, i) => <Evidence key={i} r={r} onRun={onRun} onProcess={onProcess} />)}</EvidenceList>
         </Row>) : <><dt>{t('근거', 'Evidence')}</dt><dd className="muted">{c.from ? t('아직 없음 (대화에서 막 남긴 주장, 에이전트가 채움)', 'None yet (just kept from a conversation; the agent fills this in)') : t('아직 없음 (에이전트가 채울 것)', 'None yet (the agent fills this in)')}</dd></>}
+        {!!c.uses?.length && <Row name={t('쓴 정리', 'Theorems used')} ui="쓴 정리">
+          <EvidenceList>{c.uses.map((u) => <EvidenceRow key={u.theorem}><span className="mono">{u.theorem}</span>{u.conditions.map((x) => <span key={x.condition} className="muted">{x.condition}: {x.why}</span>)}</EvidenceRow>)}</EvidenceList>
+        </Row>}
+        {!!c.tried?.length && <Row name={t('막힌 길', 'Tried')} ui="막힌 길">
+          <EvidenceList>{c.tried.map((x, i) => <EvidenceRow key={i}><span>{x.method}</span><span className="muted">{x.why}</span>{x.evidence ? <Tag line>{t(`근거 ${x.evidence}`, `Evidence ${x.evidence}`)}</Tag> : <Tag line>{t('근거 없이 그만둠', 'Given up without evidence')}</Tag>}</EvidenceRow>)}</EvidenceList>
+        </Row>}
         {c.question && <><dt>{t('판정할 것', 'To judge')}</dt><dd><ClaimText text={c.question} /></dd></>}
         {s === 'recheck' && !closed && <Row name={t('재확인', 'Recheck')} ui="재확인 사유">
           <EvidenceList><EvidenceRow>{changed.map((x) => <Tag key={x}>{x}</Tag>)}</EvidenceRow></EvidenceList>

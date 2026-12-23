@@ -36,6 +36,10 @@ export const VerificationBlock = DocBlock.extend({
   }).strict().optional(),
   /** 이 컴퓨터의 앱이 돌린 Lean 검사의 결과. stale = 그 뒤에 Lean 코드가 바뀜 */
   lean: LeanItem.omit({ label: true }).extend({ at: z.string(), stale: z.literal(true).optional() }).strict().optional(),
+  /** 뜻 점검의 결과: 검증한 것을 수식으로 옮긴 글과, 블록의 글과 갈리는 점. stale = 점검한 뒤 바뀐 것(블록의 글 · Lean 문장 · 계산) */
+  meaning: z.object({ at: z.string(), agent: z.string(), model: z.string().optional(), result: z.enum(['same', 'different']), statement: z.string(), differences: z.array(z.string()), stale: z.array(z.enum(['block', 'lean', 'runs'])).optional() }).strict().optional(),
+  /** 뜻을 점검할 Lean 문장이나 계산이 있다 */
+  checkable: z.literal(true).optional(),
 }).strict()
 /** GET /researches/:rid/verification: 프로젝트의 블록 모두. 목록은 저장하지 않고 노트와 작업에서 만든다 */
 export const VerificationList = z.object({
@@ -44,7 +48,18 @@ export const VerificationList = z.object({
   tagNames: z.record(z.string(), z.array(z.string())),
 }).strict()
 /** POST /researches/:rid/verification/hand-over: 화면이 본 블록 하나를 새 작업의 주장으로 만들어 새 대화에 맡긴다. note = 사용자가 덧붙인 말. 돌려주는 것은 만든 작업(TaskOne) */
-export const HandBlockBody = z.object({ block: DocBlockLabelBody, note: z.string().max(4000).optional(), start: TaskStart }).strict()
+export const HandBlockBody = z.object({ block: DocBlockLabelBody, note: z.string().max(4000).optional(), start: TaskStart, /** false = 시작 자료와 막힌 길을 주지 않는다 (견주는 시험, C15) */ material: z.boolean().optional() }).strict()
+/** GET …/verification/material?label= : 그 블록의 시작 자료 */
+export const MaterialQuery = z.object({ label: z.string().regex(/^[a-z0-9]{5}$/) }).strict()
+export const Material = z.object({ text: z.string() }).strict()
+/** POST …/verification/meaning/start: 사용자만. 검증하지 않은 새 대화를 열어 뜻을 점검한다 */
+export const MeaningStart = z.object({ label: z.string().regex(/^[a-z0-9]{5}$/), start: TaskStart }).strict()
+export const MeaningStarted = z.object({ chat: z.string() }).strict()
+/** POST …/verification/meaning: 앱이 그 블록을 점검하라고 연 대화의 보고 */
+export const MeaningBody = z.object({
+  chat: z.string().min(1), label: z.string().regex(/^[a-z0-9]{5}$/), result: z.enum(['same', 'different']),
+  statement: z.string().trim().min(1).max(20_000), differences: z.array(z.string().trim().min(1).max(1000)).max(20).default([]),
+}).strict()
 /** GET /researches/:rid/verification/approved: 승인한 뒤 바뀐 블록(주장의 블록과 그 뜻이 기대는 블록)마다 승인한 때의 글 */
 export const ApprovedQuery = z.object({ task: z.string().min(1), claim: z.string().min(1) }).strict()
 export const ApprovedTexts = z.object({
@@ -84,3 +99,5 @@ export type ApprovedTexts = z.infer<typeof ApprovedTexts>
 export type HandBlockBody = z.input<typeof HandBlockBody>
 export type VerificationBlock = z.infer<typeof VerificationBlock>
 export type VerificationList = z.infer<typeof VerificationList>
+export type MeaningStart = z.input<typeof MeaningStart>
+export type MeaningStarted = z.infer<typeof MeaningStarted>
