@@ -20,17 +20,20 @@ import { claudeAccount, codexAccount } from './agentAccounts.js'
 import { codexAcpJs } from './codexAcp.js'
 import { codexBin, codexLoggedIn } from './codexCli.js'
 import { readAiKeys } from './aiKey.js'
+import { customAcp, isCustomId, readCustomAcp, type CustomAcp } from './acpCustom.js'
 import { writeAtomic } from './fsutil.js'
 
 export interface AcpSpec {
   id: Exclude<AgentKind, 'claude-code'>
   name: string
-  /** 실행 파일 이름 (PATH에서 찾는다)과 덮어쓰는 환경 변수 */
+  /** 실행 파일 이름 (PATH에서 찾는다, 사용자가 더한 것은 전체 경로도)과 덮어쓰는 환경 변수 (시험, 기본 제공만) */
   bin: string
-  envBin: string
+  envBin?: string
   args: string[]
-  /** 깔 때 쓸 명령 (설정 › 에이전트에 보인다) */
-  install: string
+  /** 깔 때 쓸 명령 (설정 › 에이전트에 보인다, 사용자가 더한 것은 없음) */
+  install?: string
+  /** 사용자가 더한 에이전트 (acpCustom.ts) */
+  custom?: true
   /** 로그인한 흔적 (홈 기준 파일 · 환경 변수) */
   loginFiles: string[]
   loginEnv: string[]
@@ -42,7 +45,7 @@ export interface AcpSpec {
   modeFor(o: { app: boolean; write: 'read' | 'notes' }): string[]
 }
 
-export const ACP_AGENTS: Record<AcpSpec['id'], AcpSpec> = {
+export const ACP_AGENTS: Record<'codex' | 'gemini', AcpSpec> = {
   codex: {
     id: 'codex', name: 'Codex', bin: 'codex-acp', envBin: 'RW_CODEX_ACP_BIN', args: [],
     install: 'npm i -g @agentclientprotocol/codex-acp',
@@ -59,13 +62,23 @@ export const ACP_AGENTS: Record<AcpSpec['id'], AcpSpec> = {
 
 export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
 
-export const isAcp = (a: string | undefined): a is AcpSpec['id'] => a === 'codex' || a === 'gemini'
+export const isAcp = (a: string | undefined): a is AcpSpec['id'] => a === 'codex' || a === 'gemini' || isCustomId(a)
+
+/** 사용자가 더한 에이전트의 띄우는 방법: 로그인 흔적은 모르므로 「연결 확인」(agentAcp.ts acpProbe)으로 본다. 모드는 그 에이전트의 기본 그대로 */
+export const customSpec = (c: CustomAcp): AcpSpec => ({ id: c.id, name: c.name, bin: c.command, args: c.args, custom: true, loginFiles: [], loginEnv: [], modeFor: () => [] })
+
+/** 그 id의 ACP 에이전트 (기본 제공 · 사용자가 더한 것, 없으면 undefined) */
+export function acpSpecOf(id: string | undefined, configDir?: string): AcpSpec | undefined {
+  if (id === 'codex' || id === 'gemini') return ACP_AGENTS[id]
+  const c = customAcp(configDir, id ?? '')
+  return c && customSpec(c)
+}
 
 /** 실행 파일을 찾을 폴더: claudeEnv의 PATH와 흔한 npm 전역 폴더 */
 function binDirs(home = os.homedir()): string[] {
   const extra = process.platform === 'win32'
     ? [...(process.env.APPDATA ? [path.join(process.env.APPDATA, 'npm')] : []), ...(process.env.LOCALAPPDATA ? [path.join(process.env.LOCALAPPDATA, 'pnpm')] : [])]
-    : ['.npm-global/bin', '.local/share/pnpm', 'Library/pnpm', '.volta/bin', '.bun/bin'].map((d) => path.join(home, d))
+    : ['.npm-global/bin', '.local/share/pnpm', 'Library/pnpm', '.volta/bin', '.bun/bin', '.local/bin'].map((d) => path.join(home, d))
   return [...new Set([...pathDirs(claudeEnv()), ...extra])]
 }
 
@@ -73,8 +86,10 @@ const executable = (p: string) => { try { fs.accessSync(p, fs.constants.X_OK); r
 
 /** 그 에이전트의 실행 파일 (없으면 undefined) */
 export function acpBin(spec: AcpSpec): string | undefined {
-  const own = process.env[spec.envBin]
+  const own = spec.envBin && process.env[spec.envBin]
   if (own) return executable(own) ? own : undefined
+  // 사용자가 더한 에이전트는 전체 경로(~/로 시작해도)를 그대로 쓴다
+  if (spec.custom && /[\\/]/.test(spec.bin)) { const p = spec.bin.replace(/^~(?=[\\/])/, os.homedir()); return executable(p) ? p : undefined }
   const names = process.platform === 'win32' ? [`${spec.bin}.exe`, `${spec.bin}.cmd`] : [spec.bin]
   return binDirs().flatMap((d) => names.map((n) => path.join(d, n))).find(executable)
 }
@@ -111,7 +126,7 @@ export interface AcpCommand { file: string; args: string[]; shell: boolean; env?
  * 연결부는 있는데 codex가 아직 없으면 undefined (설정 › 에이전트 › 계정에서 「ChatGPT로 연결」을 누르면 생긴다)
  */
 export function acpCommand(spec: AcpSpec, configDir?: string): AcpCommand | undefined {
-  if (!process.env[spec.envBin] && spec.id === 'codex' && configDir) {
+  if (spec.envBin && !process.env[spec.envBin] && spec.id === 'codex' && configDir) {
     const js = codexAcpJs(configDir)
     const codex = js && codexBin(configDir)
     if (js && codex) return { file: process.execPath, args: [js], shell: false, env: { CODEX_PATH: codex }, bundled: true }
@@ -143,7 +158,7 @@ export function agentsHere(home = os.homedir(), configDir?: string): ChatAgents[
   const out: ChatAgents['agents'] = [{ id: 'claude-code', name: AGENT_NAME['claude-code'], installed: claudeInstalled(), ...(claude && { version: versionOf(spawnTarget(claude)) }), ...claudeAccount(home) }]
   for (const spec of Object.values(ACP_AGENTS)) {
     const cmd = acpCommand(spec, configDir)
-    const own = spec.id === 'codex' && !process.env[spec.envBin] && !!configDir
+    const own = spec.id === 'codex' && !!spec.envBin && !process.env[spec.envBin] && !!configDir
     const key = spec.id === 'gemini' && !!configDir && !!readAiKeys(configDir).keys.gemini
     const login = key || (own
       ? codexLoggedIn(configDir ? codexBin(configDir) : undefined)
@@ -151,6 +166,12 @@ export function agentsHere(home = os.homedir(), configDir?: string): ChatAgents[
     const version = cmd ? versionOf(cmd.bundled ? cmd : { ...cmd, args: [] }) : undefined
     // 앱이 맡는 Codex는 codex만 있으면 깔린 것: 연결부는 대화를 열 때 받는다 (codexAcp.ts의 ensureCodexAcp)
     out.push({ id: spec.id, name: spec.name, installed: !!cmd || (own && !!configDir && !!codexBin(configDir)), ...(version && { version }), login, ...(own ? { bundled: true } : !cmd && { install: spec.install }), ...(key && { key: true }), ...(spec.id === 'codex' && login && codexAccount(home)) })
+  }
+  // 사용자가 더한 에이전트 (12/14): 설치 = 실행 파일을 찾음, 로그인 = 마지막 「연결 확인」이 세션을 열었는가 (확인 전과, 로그인 말고 다른 까닭으로 실패했을 때는 모름)
+  for (const c of readCustomAcp(configDir)) {
+    const cmd = acpCommand(customSpec(c), configDir)
+    const version = cmd ? versionOf({ ...cmd, args: [] }) : undefined
+    out.push({ id: c.id, name: c.name, installed: !!cmd, ...(version && { version }), ...(c.checked && { ...(c.checked.state !== 'error' && { login: c.checked.state === 'ok' }), checked: c.checked }), custom: true, command: [c.command, ...c.args].join(' ') })
   }
   return out
 }

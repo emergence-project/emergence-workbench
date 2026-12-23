@@ -710,7 +710,8 @@ try {
     // 앞 화면(agent-attach)이 같은 주소에서 열어 둔 ＋ 메뉴를 닫고 시작한다 (주소만 바뀌어 다시 읽지 않는다)
     // 계정의 달력 이름 수정 창: 앞 화면(settings-google-calendar)이 같은 주소에서 열어 둔 추가 창을 닫고 시작한다
     // 고친 이력: 앞 화면(feedback-gallery)이 같은 주소에서 열어 둔 크게 보기를 닫고 시작한다
-    if (name === 'agent-element-chip' || name === 'agent-answer-steps' || name === 'agent-pick-send' || name === 'agent-central-changes' || name === 'settings-google-calendar-rename' || name === 'feedback-revised') await page.keyboard.press('Escape')
+    // 맡길 에이전트: 앞 화면(settings-account-add)이 같은 주소에서 열어 둔 계정 추가 창을 닫고 시작한다
+    if (name === 'agent-element-chip' || name === 'agent-answer-steps' || name === 'agent-pick-send' || name === 'agent-central-changes' || name === 'settings-google-calendar-rename' || name === 'feedback-revised' || name === 'settings-acp-agents') await page.keyboard.press('Escape')
     for (const c1 of [click ?? []].flat()) {
       const on = c1.startsWith('+')
       const c0 = on ? c1.slice(1) : c1
@@ -743,6 +744,8 @@ try {
     // 대화는 줄 아래에 열려 첫 화면 밖이라, 그 바뀐 곳부터 보이게 내린다
     // 상태별 모양 (12/5): 밝게 판의 머리부터
     if (name === 'about-parts-states') await page.locator('[data-ui="상태별 모양"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 상태별 모양까지 내리지 못함`))
+    // 맡길 에이전트 (12/14): 위 계정 표 · API 키가 다 그려진 뒤 절 머리부터 (먼저 내리면 위가 늘어나 밀려났다)
+    if (name === 'settings-acp-agents') await page.locator('[data-ui="맡길 에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="맡길 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 맡길 에이전트까지 내리지 못함`))
     if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다

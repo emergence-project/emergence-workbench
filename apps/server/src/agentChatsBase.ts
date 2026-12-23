@@ -9,6 +9,7 @@ import type { AppWork } from './appWorktree.js'
 import { agentAsks, feedbackRests, hasPath, kindVia } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
+import { otherRunnerOf } from './agentOthers.js'
 import { FRESH_MS } from './appMemory.js'
 import { DEFAULT_ACCOUNT, type AccountRole } from '@rw/core/contract/claudeAccounts'
 import { accountOf, roleOf, syncAccount } from './claudeAccounts.js'
@@ -98,16 +99,17 @@ export abstract class AgentChatsBase {
 
   get limit(): number { return this.deps.limit }
 
-  /** 고를 수 있는 모델 (실행기가 모르거나 못 물으면 빈 목록). agent = codex · gemini */
-  async models(agent?: 'codex' | 'gemini'): Promise<ModelChoice[]> {
-    try { const got = (await (agent ? this.deps.others?.[agent] : this.deps.runner)?.models?.()) ?? []; if (!agent && got.length) this.claudeModels = got; return got } catch { return [] }
+  protected otherRunner(agent: string | undefined): AgentRunner | undefined { return otherRunnerOf(this.deps, agent) }
+  /** 고를 수 있는 모델 (실행기가 모르거나 못 물으면 빈 목록). agent = codex · gemini · 사용자가 더한 것 */
+  async models(agent?: string): Promise<ModelChoice[]> {
+    try { const got = (await (agent ? this.otherRunner(agent) : this.deps.runner)?.models?.()) ?? []; if (!agent && got.length) this.claudeModels = got; return got } catch { return [] }
   }
   /** 마지막으로 받은 Claude 모델 목록 (새 대화의 종류 노력을 그 모델에 맞출 때, agentStartTrust.ts fitKindEffort) */
   protected claudeModels?: ModelChoice[]
   protected effortsFor = (model: string) => (this.claudeModels ? this.claudeModels.find((x) => x.value === model)?.efforts ?? (this.claudeModels.some((x) => x.value === model) ? [] : undefined) : undefined)
 
   /** 그 대화의 실행기 */
-  protected runnerFor(c: Stored): AgentRunner { return (c.agent === 'codex' || c.agent === 'gemini' ? this.deps.others?.[c.agent] : undefined) ?? this.deps.runner }
+  protected runnerFor(c: Stored): AgentRunner { return this.otherRunner(c.agent) ?? this.deps.runner }
 
   /** 이 맥에서 앱 고치기 대화를 열 수 있는지 */
   get app(): boolean { return !!this.deps.app }

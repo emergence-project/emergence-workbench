@@ -122,6 +122,16 @@ export function choicesOf(list: { value: string; displayName: string; descriptio
 /** 「기본 모델」은 고르지 않는다 (11/20): 계정마다 다른 모델로 풀려 화면과 실제가 달랐다. 대화는 정한 모델로 시작해 대화 안에서 바꾼다 */
 export const withoutDefault = (list: ModelChoice[]): ModelChoice[] => list.filter((m) => m.value !== 'default')
 
+/**
+ * 가장 새 Fable은 별칭 fable로 (12/23 피드백 「새 버전으로 저절로」): Claude Code는 opus · sonnet · haiku는 최신을 따르는 별칭으로, Fable은 버전 id(claude-fable-5-2)로 알려 준다.
+ * 그대로 두면 Fable을 고른 대화만 새 버전이 나와도 옛 버전에 남는다. 목록은 새 것이 앞이다
+ */
+export function followLatest(list: ModelChoice[]): ModelChoice[] {
+  if (list.some((m) => m.value === 'fable')) return list
+  const i = list.findIndex((m) => /^claude-fable-\d+(-\d+)?$/.test(m.value))
+  return list.map((m, n) => (n === i ? { ...m, value: 'fable', resolved: m.resolved ?? m.value } : m))
+}
+
 /** 고를 수 있는 모델: 지시 없이 Claude Code를 띄워 묻고 닫는다(토큰을 쓰지 않음). 30분 동안, Claude Code를 업데이트하기 전까지 기억한다 */
 function modelLister(): () => Promise<ModelChoice[]> {
   let got: { at: number; rev: number; list: Promise<ModelChoice[]> } | undefined
@@ -133,7 +143,7 @@ function modelLister(): () => Promise<ModelChoice[]> {
       const finished = new Promise<void>((r) => { done = r })
       async function* prompt() { await finished }
       const q = query({ prompt: prompt(), options: { settingSources: [], env: claudeEnv(), ...executable() } })
-      try { return withoutDefault(choicesOf(await q.supportedModels())) } finally { done(); q.close() }
+      try { return followLatest(withoutDefault(choicesOf(await q.supportedModels()))) } finally { done(); q.close() }
     })()
     got = { at: Date.now(), rev: claudeRevision(), list }
     // 실패하면 다음에 다시 묻는다

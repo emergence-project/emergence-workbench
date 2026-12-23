@@ -1,9 +1,10 @@
 // 작업물 정보 칸의 근거 사용처 (명세 51 B): 공용 그림으로 가져와 쓰는 노트는 그 그림 줄 아래에 묶는다
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { OutputRow } from './api'
 import { OutputDetail } from './OutputInfo'
+import { openOutputEdit, takeWantedEdit } from './outputEdit'
 
 const via = { id: 'library/wheel.svg', name: '바퀴' }
 const row: OutputRow = {
@@ -42,5 +43,23 @@ describe('작업물 정보 칸 › 수정 (명세 92)', () => {
     expect(html({ ...row, name: 'w.png', ext: 'png', preview: 'image' })).not.toContain('data-ui="작업물 고치기"')
     expect(html({ ...row, outsideGit: true })).not.toContain('data-ui="작업물 고치기"')
     expect(html({ ...row, missing: true })).not.toContain('data-ui="작업물 고치기"')
+  })
+  it('「크게 보기」와 「다른 앱으로 열기」를 따로 둔다. 앱이 못 그리는 형식이면 「크게 보기」가 없다 (12/23 피드백)', () => {
+    for (const s of ['>수정<', '>크게 보기<', '>폴더에서 보기<', '>다른 앱으로 열기<']) expect(html(row)).toContain(s)
+    expect(html({ ...row, name: 'a.docx', ext: 'docx' })).not.toContain('>크게 보기<')
+  })
+  it('그 작업물의 탭이 앞에 있으면 「수정」을 뺀다: 탭의 막대에 같은 단추가 있다 (12/23 사용자)', () => {
+    const inTab = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><OutputDetail rid="r" o={row} inTab /></QueryClientProvider>)
+    expect(inTab).not.toContain('>수정<')
+    expect(inTab).toContain('>크게 보기<')
+  })
+  it('「수정」의 부탁은 그 작업물의 탭이 한 번만 가져간다: 다음에 열면 다시 「보기」다', () => {
+    vi.stubGlobal('location', { hash: '' })
+    openOutputEdit('r', row.id)
+    expect(location.hash).toBe(`#/r/r/outputs/${row.id}`)
+    expect(takeWantedEdit('r', 'other')).toBe(false)
+    expect(takeWantedEdit('r', row.id)).toBe(true)
+    expect(takeWantedEdit('r', row.id)).toBe(false)
+    vi.unstubAllGlobals()
   })
 })

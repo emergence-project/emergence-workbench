@@ -3,13 +3,14 @@
 // 12/1 사용자 결정 「권한 설정을 복잡하게 커스텀하지 말고 단계 하나를 고르게」: 자동 허용 스위치 셋과 「하는 일」을 없앴다. 값 모양(per[*].auto · role)과 판정은 그대로다.
 // 자동 허용을 바꿔 둔 사람은 그 값을 계속 따르고(권한이 넓어지지 않게) 「직접 정함 · 기본으로」만 보인다. 하는 일은 자동 검토의 「검토자」로 (AgentAutoSettings.tsx)
 // 늘 펼쳐 두지 않고 필요할 때 들어가 본다 (11/9 코멘트)
-import { presetAuto, type AgentPref, type AgentTrust } from '@rw/core'
+import { presetAuto, type AgentPref, type AgentPrefKind, type AgentTrust } from '@rw/core'
 import type { AgentSettings, AgentSettingsBody } from '@rw/core/contract/settings'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { api, type AgentKind } from './api'
 import { AgentLogo } from './agentLogos'
-import { AGENT_NAME, useAgentKinds, useAgentPrefs } from './AgentPick'
+import { agentName, useAgentKinds, useAgentPrefs } from './AgentPick'
+import { isCustomAgent } from './agentKind'
 import { TRUST_NAME } from './ChatComposer'
 import { HERE, plural, t } from './i18n'
 import { Icon } from './icons'
@@ -43,7 +44,8 @@ export function noteNarrowed(v: Pick<AgentSettings, 'narrowed'>, onSaved: (messa
 
 /** 설정 › 에이전트 › 권한과 자동화 범위의 「에이전트」: 에이전트마다 한 줄 (자동 검토는 같은 쪽 「자동으로 하는 일」로) */
 export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
-  const kinds = useAgentKinds()
+  // 사용자가 더한 에이전트(x-이름)는 상한이 「묻기」로 정해져 있어 여기 줄이 없다 (설정은 계정과 기기관리의 맡길 에이전트)
+  const kinds = useAgentKinds()?.filter((k): k is typeof k & { id: AgentPrefKind } => !isCustomAgent(k.id))
   const prefs = useAgentPrefs()
   const client = useQueryClient()
   // 같은 캐시 키로 읽지 못한 것만 알아낸다: 받지 못하면 「읽는 중…」에 머물렀다 (11/21)
@@ -98,7 +100,7 @@ function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref
     <div ref={box} className="set-rows ap-detail" data-ui="에이전트 자세히">
       <div className="ap-head">
         <IconButton sm data-ui="에이전트 목록으로" aria-label={t('에이전트 목록으로', 'Back to agents')} data-tip={t('에이전트 목록', 'Agents')} onClick={onBack}>{Icon.back}</IconButton>
-        <AgentLogo agent={k.id} /><span className="set-name">{AGENT_NAME[k.id]}</span>{k.version && <small className="setup-sub">{k.version}</small>}
+        <AgentLogo agent={k.id} /><span className="set-name">{agentName(k.id)}</span>{k.version && <small className="setup-sub">{k.version}</small>}
       </div>
       {/* 계정은 읽기만: 로그인 · 다른 계정으로는 설정 › 에이전트 › 계정에서 (12/1, 그 전에는 계정 화면) */}
       <SetRow ui="에이전트 계정" name={t('계정', 'Account')}

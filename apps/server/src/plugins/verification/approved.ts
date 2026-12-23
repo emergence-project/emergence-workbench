@@ -31,9 +31,10 @@ export async function approvedTexts(wb: Workbench, library: string | undefined, 
   if (!marks) throw new WorkbenchError(404, t(`없는 주장: ${claim}`, `No such claim: ${claim}`))
   const changed = marks.items.flatMap((i) => ((i.kind === 'block' || i.kind === 'block-ref') && i.now === 'changed' && i.ref && i.hash ? [{ label: i.ref, hash: i.hash }] : []))
   if (!changed.length) return { blocks: [] }
-  const docs = new Map(placedBlocks(wb).flatMap(({ block }) => (block.label ? [[block.label, block.doc] as const] : [])))
-  const wants = new Map<string, Set<string>>()
-  for (const c of changed) { const doc = docs.get(c.label); if (doc) wants.set(doc, (wants.get(doc) ?? new Set()).add(c.hash)) }
-  const texts = new Map((await Promise.all([...wants].map(async ([doc, want]) => [...await findTexts(wb.repo, doc, want)]))).flat())
+  const shared = wb.more.shared?.()
+  const docs = new Map([...(shared ? [shared] : []), wb].flatMap((w) => placedBlocks(w).flatMap(({ block, file }) => (block.label ? [[block.label, { repo: w.repo, file }] as const] : []))))
+  const wants = new Map<string, { repo: string; file: string; hashes: Set<string> }>()
+  for (const c of changed) { const at = docs.get(c.label); if (!at) continue; const key = `${at.repo}\0${at.file}`, w = wants.get(key) ?? { ...at, hashes: new Set<string>() }; w.hashes.add(c.hash); wants.set(key, w) }
+  const texts = new Map((await Promise.all([...wants.values()].map(async (w) => [...await findTexts(w.repo, w.file, w.hashes)]))).flat())
   return { blocks: changed.map(({ label, hash }) => { const body = texts.get(hash); return { label, ...(body !== undefined && { body }) } }) }
 }

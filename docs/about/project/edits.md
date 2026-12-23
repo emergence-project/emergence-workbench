@@ -15,7 +15,9 @@ summary:
 code:
   - apps/web/src/AgentEditsPage.tsx
   - apps/web/src/InlineEdits.tsx
+  - apps/web/src/EditBundles.tsx
   - apps/server/src/agentEdits*.ts
+  - apps/server/src/agentEditBundles.ts
   - apps/server/src/routes/agentEdits.ts
   - packages/core/src/contract/agentEdits.ts
   - apps/web/src/api/agentEdits.ts
@@ -26,10 +28,13 @@ code:
 mcp: [edit_note, edit_concept, list_edit_reviews]
 ---
 <!-- ko -->
-- 「수정 검토」는 에이전트가 이 프로젝트의 노트를 고친 것을 노트마다 모읍니다. 노트를 고르면 그 노트의 변경사항(문단)마다 전 · 후가 보입니다. 바뀐 낱말에는 칠이 되고, 앞뒤 문단을 펼쳐 볼 수 있습니다.
+- 「수정 검토」는 에이전트가 이 프로젝트의 노트를 고친 것을 노트마다 모읍니다. 노트를 고르면 변경사항이 묶음으로 보입니다. 묶음을 펼치면 변경사항(문단)마다 전 · 후가 보입니다. 바뀐 낱말에는 칠이 되고, 앞뒤 문단을 펼쳐 볼 수 있습니다.
+- 한 묶음은 대화의 한 차례가 이 노트에서 고친 곳 모두입니다. 묶음 머리는 대화 제목 · 차례 시각 · 변경사항 수 · 「에이전트가 적은 고친 까닭」을 보입니다. 「승인」은 묶음 전체를 받아들입니다. 묶음을 펼쳤을 때만 「승인」이 보입니다. ⋯ 메뉴의 「되돌리기」는 그 묶음만 수정 전 글로 돌립니다. 사용자가 다시 고친 문단은 되돌리지 않고 남기며, 남은 수를 알립니다.
+- 여러 차례가 고친 문단은 마지막으로 고친 차례의 묶음에만 나옵니다. 앱 안 대화가 아닌 곳에서 온 수정은 「대화 밖의 수정」, 차례를 적기 전의 수정은 「이전 수정」 한 묶음입니다.
+- 오른쪽 사이드바의 「수정 검토」 · 기록 · 에이전트 대화도 같은 묶음을 보입니다. 한 곳에서 승인하면 다른 곳에서도 사라집니다.
 - 노트 이름은 그 노트를 엽니다. 변경사항에서 노트를 열면 그 문단으로 갑니다.
 - 변경사항마다 「승인」(받아들임, 파일은 그대로) · 「묻기」(왜 바꿨는지 묻거나 다시 고쳐 달라고 함, 에이전트의 답이 그 자리에 붙음) · 「수정」 · 「되돌리기」(이 부분만 수정 전 글로)를 합니다.
-- 에이전트가 적은 고친 이유 한 줄은 그 변경사항에 붙습니다. 「에이전트가 적은 고친 까닭」은 이번 고침 묶음 전체를 왜 했는지이고, 변경사항의 이유와 같은 말은 빼고 보입니다.
+- 에이전트가 적은 고친 이유 한 줄은 그 변경사항에 붙습니다. 묶음 머리의 「에이전트가 적은 고친 까닭」은 그 묶음 전체를 왜 했는지이고, 변경사항의 이유와 같은 말은 빼고 보입니다.
 - 개념노트의 고침은 라이브러리 쪽 수정 검토(지식 첫 화면 점검의 「수정 검토」)에 있습니다.
 - 사용자가 작업의 승인한 주장을 「노트에 반영」으로 넣은 문단도 여기서 검토합니다. 표의 「출처」 칸과 변경사항의 절 줄이 그 문단의 출처 링크(작업 · 주장)를 보입니다. 앱은 이 칸을 노트 본문의 링크에서 셉니다.
 - 사용자가 확인한 노트는 에이전트가 쓰지 않고 「확인된 노트 수정 요청」으로 남깁니다. 그 대화에서 허락하면 에이전트가 다시 씁니다.
@@ -37,17 +42,19 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
 ### 목적
 - 에이전트가 노트를 고치면, 무엇을 왜 바꿨는지 사람이 확인해야 그 글을 믿고 쓸 수 있습니다.
 ### 의도
-- 에이전트의 고침을 노트마다 모아 문단 단위로 보고, 사람이 승인해야 검토가 끝납니다.
+- 에이전트의 고침을 노트마다 모아 차례의 묶음과 문단으로 보고, 사람이 승인해야 검토가 끝납니다. 저절로 승인하지 않습니다.
 ### 종결 조건
 - 사용자는 수정 검토를 실제 연구에 쓴다.
-- 사용자는 에이전트가 고친 문단을 하나씩 승인하거나 되돌린다.
+- 사용자는 에이전트가 고친 문단을 차례의 묶음으로 한 번에, 또는 하나씩 승인하거나 되돌린다.
 - 사용자는 고친 까닭을 묻고 그 자리에서 답을 받는다.
 ### 범위 밖
 - 개념노트의 고침은 라이브러리 쪽 수정 검토가 맡습니다.
 ### 중단 조건
 - 사용자가 에이전트의 고침을 git diff로만 보는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 「승인」은 파일을 바꾸지 않습니다. 「되돌리기」는 그 부분만 수정 전 글로 돌립니다.
+- 「승인」은 파일을 바꾸지 않습니다. 「되돌리기」는 그 부분이나 그 묶음만 수정 전 글로 돌립니다.
+- 묶음을 되돌려도 사용자가 다시 고친 문단은 지우지 않습니다.
+- 접힌 묶음에는 「승인」을 두지 않습니다. 네 곳(이 화면 · 오른쪽 사이드바 · 기록 · 에이전트 대화)이 같습니다.
 - 사용자가 확인한 노트는 에이전트가 바로 쓰지 않습니다.
 ### 결정
 - **요약 줄에 「에이전트가 적은 고친 까닭」 이름표를 달고, 변경사항의 이유와 겹치는 줄은 뺀다.** (2026-10-21)
@@ -58,12 +65,19 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
   - 출처: #645
 - **노트 이름 옆 열기 아이콘을 뺀다. 상자 밖 화살표는 앱 밖으로 나갈 때만 쓴다.** (2026-11-30)
   - 출처: #865
+- **변경사항을 대화의 한 차례마다 묶어 한 번에 승인하거나 되돌린다. 저절로 승인하지 않고, 「승인」은 묶음을 펼쳤을 때만 보인다.** (2026-12-23)
+  - 까닭: 에이전트가 하룻밤에 고친 곳이 수백 건이면 문단 하나씩 승인해서는 다 볼 수 없습니다. 묶음은 읽을 글이 아니라 승인하는 횟수를 줄입니다. 접힌 묶음에 「승인」이 있으면 내용을 보지 않고 승인할 수 있습니다.
+  - 다시 볼 때: 펼치기를 한 번 더 누르는 일이 검토를 늦춘다고 사용자가 느낄 때.
+  - 출처: 피드백 2026-12-16 17:44
 
 <!-- en -->
-- "Edit review" collects, note by note, the changes agents made to the notes of this project. Select a note to see the before and after of each change (paragraph) in it. Changed words are painted, and the user can unfold the paragraphs before and after.
+- "Edit review" collects, note by note, the changes agents made to the notes of this project. Select a note to see its changes in groups. Unfold a group to see the before and after of each change (paragraph). Changed words are painted, and the user can unfold the paragraphs before and after.
+- One group is everything that one turn of a conversation changed in this note. The group header shows the conversation title, the time of the turn, the number of changes and "Why the agent changed it". "Approve" accepts the whole group and appears only while the group is unfolded. "Revert" in the ⋯ menu returns only that group to the text before the change. Paragraphs the user edited again are not reverted; the app says how many it left.
+- A paragraph that several turns changed appears only in the group of the last turn that changed it. Changes that did not come from a conversation in the app are one group, "Edits from outside conversations". Changes from before the app recorded turns are one group, "Earlier edits".
+- "Edit review" in the right sidebar, the records and the agent conversations show the same groups. Approving a group in one place removes it from the others.
 - A note name opens that note. Opening the note from a change goes to that paragraph.
 - For each change, the user chooses "Approve" (accept; the file stays as it is), "Ask" (ask why it changed or ask for another change; the agent's answer appears there), "Edit" or "Revert" (only this part goes back to the text before the change).
-- The one-line reason an agent wrote stays with that change. "Why the agent changed it" says why the whole batch was made, without the words already in the reasons of the changes.
+- The one-line reason an agent wrote stays with that change. "Why the agent changed it" in the group header says why the whole group was made, without the words already in the reasons of the changes.
 - Changes to concept notes are in the edit review of the library ("Edit review" in the check of the knowledge home).
 - Paragraphs the user added with "Put in a note" from an approved claim of a task are reviewed here too. The "Source" column of the table and the section row of the change show the source link (task · claim) of that paragraph. The app reads it from the link in the note's text.
 - An agent does not write to a note the user has confirmed. It leaves a "Change request for a confirmed note" instead, and writes again when the user allows it in that conversation.
@@ -71,17 +85,19 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
 ### Purpose
 - When an agent changes a note, a person must check what changed and why before trusting that text.
 ### Intent
-- Collect the agent's changes note by note, show them paragraph by paragraph, and end the review only when a person approves.
+- Collect the agent's changes note by note, show them by turn and by paragraph, and end the review only when a person approves. Nothing is approved on its own.
 ### Done when
 - The user actually uses edit review in the user's research.
-- The user approves or reverts the paragraphs an agent changed, one by one.
+- The user approves or reverts the paragraphs an agent changed, a turn at once or one by one.
 - The user asks why something changed and gets the answer in place.
 ### Out of scope
 - The edit review of the library handles changes to concept notes.
 ### Stop when
 - The user decides it is better to see agents' changes only as a git diff.
 ### Keep
-- "Approve" does not change the file. "Revert" returns only that part to the text before the change.
+- "Approve" does not change the file. "Revert" returns only that part or that group to the text before the change.
+- Reverting a group does not remove a paragraph the user edited again.
+- A folded group has no "Approve". This is the same in all four places (this screen, the right sidebar, the records and the agent conversations).
 - An agent does not write directly to a note the user has confirmed.
 ### Decisions
 - **Label the summary row "Why the agent changed it", and drop rows that repeat the reasons of the changes.** (2026-10-21)
@@ -92,3 +108,7 @@ mcp: [edit_note, edit_concept, list_edit_reviews]
   - Source: #645
 - **Remove the open icon next to the note name. The arrow out of a box is only for leaving the app.** (2026-11-30)
   - Source: #865
+- **Group the changes by turn of a conversation, and approve or revert a group at once. Nothing is approved on its own, and "Approve" appears only while the group is unfolded.** (2026-12-23)
+  - Why: when an agent changes hundreds of places in one night, approving paragraph by paragraph cannot keep up. Groups reduce the number of approvals, not the text to read. With "Approve" on a folded group, the user could approve changes without seeing them.
+  - Revisit when: the user finds that the extra click to unfold slows the review.
+  - Source: feedback 2026-12-16 17:44

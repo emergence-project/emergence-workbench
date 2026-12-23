@@ -8,6 +8,7 @@ import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
 import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadLabel, unreadWhy, varOnlyOutside, type ChatAutoValues, type ChatKind } from '@rw/core'
 import { appTreeGit } from './agentAppTree.js'
+import { judgeLent, lentRead, writePaths, type LentCtx } from './agentLent.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { outsideRead, placer, writePlace } from './agentPlaces.js'
@@ -45,7 +46,7 @@ export const APP_MERGE = 'app_merge'
 /** 맡은 피드백의 처리 기록 (앱이 status.yaml에 적는다) */
 export const FEEDBACK_ANSWER = 'feedback_answer'
 
-export interface PolicyCtx extends ProtectedCtx {
+export interface PolicyCtx extends ProtectedCtx, LentCtx {
   rid: string
   write: ChatWrite
   mode: ChatMode
@@ -226,13 +227,12 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
     if (ctx.write === 'read') return readOnly
     if (gated) return notYet
     // 적힌 글자가 아니라 실제로 써질 자리로 본다 (할 일 103): 링크 · 대소문자 · 하위 .git
-    const at = writePlace(ctx.repo, [str(input.file_path), str(input.notebook_path), str(input.path)])
+    const at = writePlace(ctx.repo, writePaths(input))
     if (!at) {
-      const p = pathOf(input)
+      const p = pathOf(input), lent = judgeLent(ctx, writePaths(input)); if (lent) return lent
       return { kind: 'deny', reason: t(`작업 폴더 밖이거나 git 내부라 고치지 않습니다: ${p}`, `Outside the work folder or inside git's own folder: ${p}`), message: `${p} is outside this conversation's work folder (${ctx.repo}) once links are followed, or inside a .git folder. Change files only inside the work folder, and never git's own files.` }
     }
-    const rel = at.file
-    const other = at.all.map((f) => ctx.claimedBy(f)).find(Boolean)
+    const rel = at.file, other = at.all.map((f) => ctx.claimedBy(f)).find(Boolean)
     if (other) {
       return {
         kind: 'deny',
@@ -322,9 +322,9 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     const p = pathOf(input).replace(/^~(?=\/|$)/, os.homedir())
     const base = p ? path.resolve(ctx.repo, p) : ctx.repo
     // 링크를 따라간 실제 자리로 본다 (11/27 보안 검토: 프로젝트 안의 링크가 ~/.ssh 를 가리키면 묻지 않고 읽혔다)
-    const inRoots = placer([ctx.repo, ...ctx.readable])
+    const inRoots = placer([ctx.repo, ...ctx.readable]), lent = lentRead(ctx)
     const rawBase = p ? (path.isAbsolute(p) ? p : `${ctx.repo}/${p}`) : ctx.repo
-    const ok = (at: string) => inRoots(at, at === base ? rawBase : undefined)
+    const ok = (at: string) => [inRoots, lent].some((f) => f(at, at === base ? rawBase : undefined))
     // Glob의 무늬가 폴더를 벗어나면(/etc/** · ../../**) 그 자리를 본다: 별표 앞까지가 찾는 폴더다
     const pat = tool === 'Glob' ? str(input.pattern).replace(/^~(?=\/|$)/, os.homedir()) : ''
     const wild = pat.split('/').findIndex((seg) => /[*?[{]/.test(seg))

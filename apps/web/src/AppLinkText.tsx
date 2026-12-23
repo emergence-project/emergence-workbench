@@ -10,7 +10,8 @@ import { t } from './i18n'
 import { filePicture, outputPicture, useOpenFromChat } from './chatOpen'
 import { useOutputs } from './outputsView'
 import { qk } from './queries'
-import { CodeText, looksLikeRepoPath } from './repoPaths'
+import { AppFileText, isAppFiles, PlainPaths } from './appFiles'
+import { CodeText, looksLikeRepoPath, RepoPathContext } from './repoPaths'
 import { href, parseRoute, type Route } from './router'
 import { TextButton } from './parts/Button'
 
@@ -55,7 +56,7 @@ const shownAs = (p: Exclude<AppLinkPart, { kind: 'text' }>, tips: Map<string, st
 export function AppLinkText({ text }: { text: string }) {
   const ctx = useContext(AppLinkContext)
   if (!ctx) return <>{text}</>
-  return <>{appLinks(text, ctx.ix).map((p, i) => (p.kind === 'text' ? p.text : <Link key={i} p={p} tips={ctx.tips}>{shownAs(p, ctx.tips) ?? p.text}</Link>))}</>
+  return <PlainPaths text={text} rest={(s) => appLinks(s, ctx.ix).map((p, i) => (p.kind === 'text' ? p.text : <Link key={i} p={p} tips={ctx.tips}>{shownAs(p, ctx.tips) ?? p.text}</Link>))} />
 }
 
 /**
@@ -66,7 +67,8 @@ export function AppLinkCode({ text }: { text: string }) {
   const ctx = useContext(AppLinkContext)
   const parts = ctx ? appLinks(text, ctx.ix) : []
   const only = parts.length === 1 ? parts[0]! : null
-  if (!ctx || !only || only.kind === 'text') return <CodeText text={text} />
+  const files = useContext(RepoPathContext)
+  if (!ctx || !only || only.kind === 'text') return files && isAppFiles(files.rid) ? <AppFileText rid={files.rid} text={text} none={<code className="memo-code">{text}</code>} /> : <CodeText text={text} />
   return <Link p={only} tips={ctx.tips}>{shownAs(only, ctx.tips) ?? text}</Link>
 }
 
@@ -99,6 +101,7 @@ export const routeMark = (route: Route): LinkMarkKind => ROUTE_MARK[route.page] 
  * 웹 주소는 새 창, 저장소 경로는 기록 화면처럼 파일을 여는 링크. 그 밖의 주소는 이름만
  */
 export function MdLink({ to, name, children }: { to: string; name: string; children: ReactNode }) {
+  const files = useContext(RepoPathContext)
   const open = useOpenFromChat(), at = open && to.startsWith('#/') ? parseRoute(to) : undefined
   const outputs = useOutputs(at?.page === 'output' ? at.rid : '', at?.page === 'output').data?.outputs
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches(), enabled: to.startsWith('#/') }).data?.researches
@@ -114,6 +117,8 @@ export function MdLink({ to, name, children }: { to: string; name: string; child
     return <TextButton className={`app-link ${linkChipClass(mark)}`} data-ui="앱 안 링크" href={href(route)} data-tip={appRouteTip(route, name, project)} data-pic={pic?.path} data-pic-rid={pic?.rid}
       onClick={open && pic ? (e: MouseEvent<HTMLElement>) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); open(pic, e.currentTarget) } : undefined}><LinkMark kind={mark} />{children}</TextButton>
   }
-  if (/^https?:\/\//.test(to)) return <ExternalLink to={to}>{children}</ExternalLink>
+  // 링크 이름 속의 경로는 다시 링크가 되지 않는다
+  if (/^https?:\/\//.test(to)) return <ExternalLink to={to}><RepoPathContext.Provider value={null}>{children}</RepoPathContext.Provider></ExternalLink>
+  if (files && isAppFiles(files.rid)) return <AppFileText rid={files.rid} text={to} label={name} none={children} />
   return looksLikeRepoPath(to) ? <CodeText text={to.replace(/^\.\//, '')} label={children} /> : <>{children}</>
 }

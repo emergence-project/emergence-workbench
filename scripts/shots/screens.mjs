@@ -239,7 +239,7 @@ export const DEFAULT_SCREENS = [
   ['agent-panel-review', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="대화 헤더"] [data-ui="검토 버튼"]']],
   ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],
   // 중앙 대화 (11/16 "중앙 에이전트"): 처음 말하는 화면, 그리고 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연 중앙 (shots.mjs, {central})
-  // 에이전트 › 작업물 (12/8, 12/2 시안 F 안 A): 대화 목록 중앙 아래 「작업물 · 기다림 n」 줄과 받은편지함(모든 프로젝트의 기다림 카드 · 곳마다 관리). 둘째는 카드를 골라 오른쪽 정보 칸(곳 · 판)을 연 모습
+  // 에이전트 › 작업물 (12/8, 12/2 시안 F 안 A): 대화 목록 중앙 아래 「작업물 · 기다림 n」 줄과 받은편지함(모든 프로젝트의 기다림 카드를 프로젝트 → 건넨 대화로 묶음, 12/20 시안 A2). 둘째는 카드를 골라 오른쪽 정보 칸(곳 · 판)을 연 모습
   ['agent-outputs', '#/agent/outputs', '[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"]'],
   ['agent-outputs-info', '#/agent/outputs', '작업물 판', '[data-ui="작업물 받은편지함"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(1)'],
   ['agent-central-start', '#/agent/central', '중앙 시작'],
@@ -374,6 +374,9 @@ export const DEFAULT_SCREENS = [
   ['settings-claude-accounts', '#/settings/agents/accounts', '기기별 계정'],
   // 「＋ 계정 추가」 창: 종류 카드 셋 · 이름 · 안내 상자
   ['settings-account-add', '#/settings/agents/accounts', '계정 추가 창', '계정 추가'],
+  // 맡길 에이전트 (12/14 시안 「맡길 에이전트」): 기본 제공 셋과 더한 에이전트의 설치 · 연결, 「＋ 에이전트 추가」 창의 「이 컴퓨터에서 찾음」
+  ['settings-acp-agents', '#/settings/agents/accounts', '맡길 에이전트'],
+  ['settings-acp-add', '#/settings/agents/accounts', '에이전트 추가 창', '에이전트 추가'],
   // 다른 기기의 줄 (12/1 「기기별 계정을 모아 보는 한 쪽」): 기기 고르기에서 다른 기기를 고른 표 (12/8)
   ['settings-device-accounts', '#/settings/agents/accounts', '기기별 계정', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]']],
   // 다른 기기 계정 빼기 (12/2): 맥북의 더한 계정 휴지통 → 확인 창 (언제 빠지는지 · 무엇이 남는지)
@@ -502,14 +505,12 @@ export const DEFAULT_SCREENS = [
   ['info-changes', '#/r/{rid}/changes', '변경사항 표'],
   // 노트 정보의 「고친 때」 (11/30 8e): 앞 화면에서 예제가 git이 되어 마지막 커밋의 날짜 · 고친 이가 보인다
   ['note-info-changed', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 정보"] [data-ui="고친 때"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
-  // 흐름: 질문 › 주장 › 시도 (11/11, 점의 뜻은 11/13): 목록(진행 · 쓰는 중 · 접힌 제안), 흐름 하나(흐름 열기 · 폐기 사유 · 주장과 그 아래 시도, 성립한 시도와 판정 대기 시도를 펼친 모습), 방향 보고와 결정, 흐름 수정 창. 흐름 파일은 fixtures/sandbox-extra/workbench/problems
+  // 흐름: 질문 › 주장 › 시도 (11/11, 점의 뜻은 11/13): 목록(진행 · 쓰는 중 · 접힌 제안), 흐름 하나(흐름 열기 · 폐기 사유 · 주장과 그 아래 시도, 성립한 시도와 판정 대기 시도를 펼친 모습), 방향 보고. 읽기만 한다(명세 113). 흐름 파일은 fixtures/sandbox-extra/workbench/problems
   // 차트 보기 (11/12, 11/13 "점 = 주장, 시도는 근거". 고르지 않았을 때의 보기): 줄마다 흐름 하나, 질문 ◇에서 주장 ○가 왼쪽에서 오른쪽으로 갈라지고 점 위 작은 점이 시도다. 흐름 하나에서는 점 2를 눌러 그 주장과 근거를 차트 아래에 편 모습
   ['problems-chart', '#/r/{rid}/problems', '흐름 차트'],
   ['problem-chart', '#/r/{rid}/problems/kempe-degree-five', '점 미리보기', '[data-ui="점"][data-ui-item^="2 "]'],
   // 주장 화면: 미리보기의 「열기」가 여는 화면. 경로 차트(질문 ─ 1 ─ 2)와 주장의 근거(시도 D · E). 판정 대기 시도 E를 펼친 모습
   ['problem-claim', '#/r/{rid}/problems/kempe-degree-five/e', '시도 단계'],
-  // 「＋ 한 일」 창 (11/14, 근거 칸과 한 날 기본값 11/20)
-  ['problem-record', '#/r/{rid}/problems/kempe-degree-five/2', '한 일 창', '[data-ui="한 일 추가"]'],
   // 아래는 목록 보기 (주소에 view=list)
   ['problems', '#/r/{rid}/problems?view=list', '흐름 줄'],
   // 예외 기록 (11/11 "해 보면서 판단"): 목록 아래 접힌 줄을 펼친 모습. 앱이 거절하며 적은 줄과 에이전트가 적은 줄. 파일은 fixtures/sandbox-extra/workbench/problems/_exceptions
@@ -517,12 +518,7 @@ export const DEFAULT_SCREENS = [
   // 성립한 시도 B를 펼친 모습: 단계 띠(제안 · 작업 · 판정)와 판정 내용(근거 · 교차 검증), 판정 후 변경
   ['problem-judged', '#/r/{rid}/problems/kempe-degree-five?view=list', '주장 목록', '[data-ui="시도"][data-ui-item^="B "] .pb-node-main'],
   ['problem', '#/r/{rid}/problems/kempe-degree-five?view=list', '주장 목록', '[data-ui="시도"][data-ui-item^="E "] .pb-node-main'],
-  // 판정 창 (11/11 실행 · 검사): 검사 명령이 있는 시도의 성립 판정, 다시 돌린 결과 고르기. 앞 화면에서 펼친 E가 그대로 남아 있어 성립만 누른다
-  ['problem-verdict', '#/r/{rid}/problems/kempe-degree-five?view=list', '검사 결과', '성립'],
   ['problem-decision', '#/r/{rid}/problems/greedy-five-colors?view=list', '방향 보고'],
-  // 종료 창 (11/11): 답을 고르면 그 답이 기대는 성립한 주장이 줄마다 나오고, 줄마다 승인 · 수정 · 기각. 결정을 기다리는 흐름이라 방향 보고의 「종료」로 연다
-  ['problem-close', '#/r/{rid}/problems/greedy-five-colors?view=list', '근거 주장', ['종료', '[data-ui="흐름의 답 고르기"] button:text-matches("^(아니오|No)$")']],
-  ['problem-edit', '#/r/{rid}/problems/torus-seven-colors?view=list', '흐름 창', '흐름 수정'],
   // 작업 목록의 상태들 (명세 108 C10): 형식 2 · 옛 형식 · 읽기 전용이 섞인 카드, 「끝남 · 닫음」을 펼친 표, 보기: 내 차례. 작업은 이때만 넣는다 (task-list.mjs)
   ['task-list-states', '#/r/{rid}/tasks', '작업 카드'],
   ['task-list-table', '#/r/{rid}/tasks', '작업 줄', ['[data-ui="작업 목록 머리"] .segmented button:first-child', '[data-ui="끝난 작업"] summary']],

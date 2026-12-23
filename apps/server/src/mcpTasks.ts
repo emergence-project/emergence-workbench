@@ -36,6 +36,8 @@ export function registerTaskTools(server: McpServer, o: {
   taskChat?: string | undefined
   /** 앱이 검산하라고 연 대화 (명세 110): read_task는 첫 말과 같은 자료만 준다 */
   asked?: ChatAsked['kind'] | undefined
+  /** 옛 형식 작업을 옮기라고 연 대화 (명세 113) */
+  converts?: boolean | undefined
   /** GET 하나를 그대로 */
   read: (url: string) => Promise<Reply>
 }): void {
@@ -215,6 +217,19 @@ export function registerTaskTools(server: McpServer, o: {
     if (!r.ok) return r.error
     const done = C.RunReply.parse(r.body)
     return text(`${done.existing ? 'Already recorded' : 'Recorded'} run ${done.runId} on ${done.taskId}. Cite it in a claim as evidence { kind: "run", ref: "${done.runId}" }.`)
+  })
+
+  // 사용자가 화면에서 옮기기를 누른 대화에만 있다 (명세 113): 옮길 작업은 그때 고른 것뿐이다
+  if (o.converts) server.registerTool('convert_task', {
+    title: 'Convert an old-format task to format 2',
+    description: 'Convert one of the old-format tasks the user picked for this conversation. The app moves all of its text into the five sections (task, end condition and avoid to 1; conclusion to 2; body and earlier verdicts to 3; issues to 4) and keeps the original at workbench/tasks/archive/<id>.md. It adds no claims and no verdicts: read_task it next, then report_task with taskId and claims.add. A task that is already format 2 is returned unchanged.',
+    inputSchema: { project, taskId: z.string().describe('Id of a task the user picked (listed in the first message)') },
+    annotations: appends,
+  }, async ({ project: rid, taskId }) => {
+    const r = await write(`/api/researches/${enc(rid)}/tasks/${enc(taskId)}/convert`, { chat: taskChat })
+    if (!r.ok) return r.error
+    const done = C.ConvertReply.parse(r.body)
+    return text(`${done.taskId} is format 2.${done.archived ? ` Original: ${done.archived}.` : ''} It has ${done.task.v2?.claims.length ?? 0} claims. reportHash: ${done.task.v2?.reportHash ?? ''}. Read it with read_task, then add its claims with report_task.`)
   })
 
   // 증명 검토를 시켜 연 대화에만 있다 (명세 110): 무엇을 검토했는지는 앱이 연 때 적어 두었으므로 받지 않는다

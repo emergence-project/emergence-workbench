@@ -4,7 +4,7 @@
  * 파일 형식은 docs/agent-delegated-work.md, 여기는 앱 서버와 화면 사이의 모양이다.
  */
 import { z } from 'zod'
-import { AGENT_KINDS, CHAT_EFFORTS, ChatModel } from './agentChatsItems.js'
+import { AgentId, CHAT_EFFORTS, ChatModel } from './agentChatsItems.js'
 
 // ---------- 응답 ----------
 
@@ -211,7 +211,7 @@ const ordinal = z.union([z.number().int().positive(), z.string().regex(/^\d+$/).
 const baseHash = z.string().min(1, 'baseHash (the hash received when reading) is required')
 
 /** 새 대화에 맡길 때 고른 것 (대화 입력란의 고르기와 같은 값). 고르지 않은 칸은 대화 종류별 설정을 따른다 */
-export const TaskStart = z.object({ agent: z.enum(AGENT_KINDS).optional(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional(), account: z.string().min(1).max(64).optional() }).strict()
+export const TaskStart = z.object({ agent: AgentId.optional(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional(), account: z.string().min(1).max(64).optional() }).strict()
 export const NewTaskBody = z.object({
   title: z.string(),
   task: z.string(),
@@ -442,6 +442,11 @@ export const TaskRuns = z.object({ runs: z.array(RunRecord), duplicates: z.array
 export const RunCheckBody = z.object({ criterion: z.string().trim().max(500).optional(), start: TaskStart }).strict()
 export const RunCheckStarted = z.object({ chat: z.string() }).strict()
 /** 증명 검토를 연다. part를 비우면 3절 전체 */
+/** 옛 형식 작업 옮기기 (명세 113): 화면이 고른 작업과 에이전트를 보내고, 연 대화가 작업마다 convert_task를 부른다 */
+export const ConvertStart = z.object({ tasks: z.array(z.string()).min(1).max(500), start: TaskStart }).strict()
+export const ConvertBody = z.object({ chat: z.string() }).strict()
+/** archived = 원문의 자리 (저장소 뿌리에서) */
+export const ConvertReply = z.object({ taskId: z.string(), archived: z.string().optional(), task: Task }).strict()
 export const ReviewStart = z.object({ claim: z.string(), part: z.string().optional(), start: TaskStart }).strict()
 /** 검토 대화의 보고 (MCP record_review). 주장과 증명은 앱이 연 때 정했으므로 받지 않는다 */
 export const ReviewBody = z.object({ chat: z.string().min(1), requestId: z.string().trim().min(1), result: z.enum(REVIEW_RESULTS), note: z.string().trim().min(1).max(1000), supersedes: z.string().optional() }).strict()
@@ -519,6 +524,8 @@ export type RunReply = z.infer<typeof RunReply>
 export type TaskRuns = z.infer<typeof TaskRuns>
 export type RunCheckBody = z.infer<typeof RunCheckBody>
 export type ReviewStart = z.infer<typeof ReviewStart>
+export type ConvertStart = z.infer<typeof ConvertStart>
+export type ConvertReply = z.infer<typeof ConvertReply>
 export type ReviewSeen = z.infer<typeof ReviewSeen>
 export type ReviewRecord = z.infer<typeof ReviewRecord>
 export type RunCheckStarted = z.infer<typeof RunCheckStarted>

@@ -18,10 +18,10 @@ const MODELS = {
 }
 const set = (x: Partial<Settings> = {}) => ({ agent: 'claude-code', model: 'opus', effort: 'medium', trust: 'auto', ...x }) as Settings
 const accounts = (login = true) => ({ base: 'a', roles: {}, unset: [], accounts: [{ id: 'a', name: '개인 계정', login }, { id: 'b', name: '공용 계정', login: true }] })
-function draw(o: { settings?: Partial<Settings>; kinds?: Kind[]; fixed?: boolean; signedIn?: boolean; whole?: boolean } = {}) {
+function draw(o: { settings?: Partial<Settings>; kinds?: Kind[]; fixed?: boolean; signedIn?: boolean; whole?: boolean; models?: Record<string, unknown[]> } = {}) {
   const q = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   q.setQueryData(qk.agentKinds, o.kinds ?? KINDS)
-  for (const [a, m] of Object.entries(MODELS)) q.setQueryData(qk.agentModels(a as AgentKind), m)
+  for (const [a, m] of Object.entries({ ...MODELS, ...o.models })) q.setQueryData(qk.agentModels(a as AgentKind), m)
   q.setQueryData(qk.claudeAccounts, accounts(o.signedIn))
   const s = set(o.settings)
   const account = { name: '개인 계정', follows: true, id: 'a', kind: '중앙 · 개인 계정', tip: '', accounts: accounts(o.signedIn).accounts } as unknown as Parameters<typeof ModelMenu>[0]['account']
@@ -49,11 +49,38 @@ describe('단은 왼쪽에서 고른 것을 따른다', () => {
     expect(rows(h, '모델')).toEqual(['✓GPT-6 Astra'])
     expect(rows(h, '노력')).toEqual(['낮음', '✓높음'])
   })
+  it('Codex가 깊이를 대괄호로 보내도 모델과 노력이 나뉜다', () => {
+    const list = ['6.3', '6.2'].flatMap((v) => ['medium', 'ultra'].map((d) => ({ value: `gpt-${v}-astra[${d}]`, name: `GPT-${v} Astra (${d})`, desc: '' })))
+    const h = draw({ settings: { agent: 'codex', model: 'gpt-6.3-astra[ultra]' }, models: { codex: list } })
+    expect(rows(h, '모델')).toEqual(['✓GPT-6.3 Astra'])
+    expect(rows(h, '노력')).toEqual(['보통', '✓ultra'])
+    expect(h).toContain('이전 버전 1')
+  })
+  it('갈래마다 최신 하나만 보이고, 이 대화가 쓰는 이전 버전은 접혀 있어도 보인다', () => {
+    const models = { 'claude-code': [...MODELS['claude-code'], { value: 'claude-opus-5-5', name: 'Opus 5.5', desc: '' }, { value: 'claude-opus-5', name: 'Opus 5', desc: '' }] }
+    expect(rows(draw({ models }), '모델')).toEqual(['✓Opus 5.6', 'Haiku 5.5'])
+    expect(draw({ models })).toContain('이전 버전 2')
+    expect(rows(draw({ models, settings: { model: 'claude-opus-5' } }), '모델')).toEqual(['Opus 5.6', 'Haiku 5.5', '✓Opus 5'])
+    expect(draw()).not.toContain('이전 버전')
+  })
+  it('전에 버전으로 고른 모델이 지금 최신이면 최신 줄에 체크가 있다', () => {
+    const models = { 'claude-code': [{ value: 'fable', name: 'Fable 5.2', desc: '', resolved: 'claude-fable-5-2', efforts: ['low', 'max'] }] }
+    const h = draw({ models, settings: { model: 'claude-fable-5-2' } })
+    expect(rows(h, '모델')).toEqual(['✓Fable 5.2'])
+    expect(rows(h, '노력')).toEqual(['낮음', '최대'])
+  })
   it('목록이 기본 하나뿐인 에이전트는 그것을 보인다. 계정이 없으면 계정 고르기도 없다', () => {
     const h = draw({ settings: { agent: 'gemini', model: 'default' } })
     expect(rows(h, '모델')).toEqual(['✓기본 모델'])
     expect(h).not.toContain('계정 직접 고르기')
     expect(h).toContain('에이전트 계정 관리')
+  })
+  it('사용자가 더한 에이전트도 그 이름으로 보인다 (메뉴 · 알약 설명 · 까닭)', () => {
+    const kinds = (login: boolean): Kind[] => [...KINDS, { id: 'x-Antigravity', name: 'Antigravity', installed: true, login }]
+    const settings = { agent: 'x-Antigravity', model: 'default' } as const
+    expect(rows(draw({ kinds: kinds(true) }), '에이전트')).toEqual(['✓Claude', 'Codex', 'Gemini', 'Antigravity'])
+    expect(draw({ kinds: kinds(true), settings, whole: true })).toContain('에이전트 · 모델 · 노력: Antigravity · ')
+    expect(draw({ kinds: kinds(false), settings })).toContain('>Antigravity 로그인 안 됨</a>')
   })
   it('이미 시작한 대화는 다른 에이전트를 고르지 못한다', () => {
     const h = draw({ fixed: true })
@@ -69,6 +96,9 @@ describe('설정이 덜 됐을 때', () => {
     expect(agentTrouble({ id: 'gemini', installed: true, login: false })).toBe('key')
     expect(agentTrouble({ id: 'codex', installed: true })).toBeUndefined()
     expect(agentTrouble(undefined)).toBeUndefined()
+    // 더한 에이전트: 연결 확인이 로그인 말고 다른 까닭으로 실패하면 「로그인 안 됨」이라 하지 않는다
+    expect(agentTrouble({ id: 'x-Antigravity', installed: true, checked: { state: 'error' } })).toBe('connect')
+    expect(agentTrouble({ id: 'x-Antigravity', installed: true, login: false, checked: { state: 'login' } })).toBe('login')
   })
   it('고치는 화면: Gemini 설치만 권한, 나머지는 계정', () => {
     expect(troubleRoute('gemini', 'install')).toMatchObject({ page: 'settings', part: 'agents', sub: 'permissions' })
