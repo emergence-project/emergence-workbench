@@ -177,7 +177,7 @@ export function OutputsPage({ rid }: { rid: string }) {
         <span className="outputs-count">{t(`${picked.size}개 선택`, `${picked.size} selected`)}</span>
         {lockNote && <span className="outputs-note" data-ui="선택 잠금 알림">{lockNote}</span>}
         <span className="sp" />
-        <IconButton sm data-ui="선택 보관" data-tip={t('보관', 'Archive')} aria-label={t('보관', 'Archive')} disabled={working || !pickedRows.some((o) => o.state !== 'archived' && !archiveLock(o.uses))} onClick={() => { setWorking(true); void a.archive(pickedRows).then(({ failed }) => setPicked(failed.length ? new Set(failed.map((f) => f.o.id)) : null)).finally(() => setWorking(false)) }}>{Icon.archive}</IconButton>
+        <IconButton sm data-ui="선택 보관" data-tip={t('보관', 'Archive')} aria-label={t('보관', 'Archive')} disabled={working || !pickedRows.some((o) => o.state !== 'archived' && !archiveLock(o.uses))} onClick={() => { setWorking(true); void a.archive(pickedRows).then(({ failed }) => setPicked((s) => (s && failed.length ? new Set(failed.map((f) => f.o.id)) : null))).finally(() => setWorking(false)) }}>{Icon.archive}</IconButton>
         <IconButton sm data-ui="선택 삭제" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={working || !pickedRows.some((o) => !deleteLock(o.uses))} onClick={() => askDelete(pickedRows.map((o) => o.id))}>{Icon.trash}</IconButton>
         <IconButton sm className="tip-end" data-ui="선택 취소" data-tip={t('선택 취소', 'Cancel selection')} aria-label={t('선택 취소', 'Cancel selection')} onClick={() => setPicked(null)}>{Icon.x}</IconButton>
       </div> : <div className="outputs-second" data-ui="작업물 둘째 줄">
