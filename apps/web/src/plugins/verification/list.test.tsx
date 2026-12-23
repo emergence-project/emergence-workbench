@@ -3,10 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { VerificationBlock } from '../../api/verification'
 import { BlockList } from './BlockPane'
-import { changedDay, filterBlocks, findPicked, FIRST_FILTER, paneBlocks, FIRST_SORT, sortBlocks } from './list'
+import { changedDay, filterBlocks, findPicked, FIRST_FILTER, paneBlocks, FIRST_SORT, groupBlocks, sortBlocks } from './list'
 import { VerificationView } from './VerificationPage'
 
-const block = (title: string, o: Partial<VerificationBlock>): VerificationBlock => ({ doc: 'workbench/notes/a/note.md', note: 'A', n: 0, kind: 'theorem', title, tags: [], refs: [], body: '', line: 1, state: 'none', at: 0, ...o })
+const block = (title: string, o: Partial<VerificationBlock>): VerificationBlock => ({ doc: 'workbench/notes/a/note.md', note: 'A', n: 0, kind: 'theorem', title, tags: [], refs: [], body: '', line: 1, state: 'none', at: 0, uses: 0, ...o })
 const ALL = [
   block('Markov', { n: 0, state: 'judge', tags: ['quantum-markov-state'], at: 5, note: 'B' }),
   block('Local', { n: 1, kind: 'lemma', state: 'recheck', at: 4 }),
@@ -29,6 +29,36 @@ describe('고르기와 찾기', () => {
   it('제목 · 내용 · 태그와, 태그인 개념노트의 다른 이름으로 찾는다', () => {
     const find = (q: string) => names(filterBlocks(ALL, { ...FIRST_FILTER, state: 'all', q }, { 'quantum-markov-state': ['Quantum Markov state', '양자 마르코프 상태'] }))
     expect([find('markov'), find('changes SIGN'), find('commut'), find('마르코프 상태'), find('마르코프 없음')]).toEqual([['Markov'], ['Conjugate'], ['Conjugate'], ['Markov'], []])
+  })
+})
+
+describe('범위 「모두」', () => {
+  const two = [{ ...block('A', {}), rid: 'p1', project: 'One' }, { ...block('B', {}), rid: 'p2', project: 'Two' }]
+  it('프로젝트 열이 붙고, 노트 경로가 같아도 다른 프로젝트면 따로 묶는다', () => {
+    const html = renderToStaticMarkup(<VerificationView data={{ blocks: two, tagNames: {} }} scope="all" onScope={() => {}} onOpen={() => {}} first={{ state: 'all' }} />)
+    expect(html).toContain('프로젝트')
+    expect(html).toContain('Two')
+    expect(groupBlocks(two, 'note').map((g) => g.name)).toEqual(['One · A', 'Two · A'])
+    expect(groupBlocks(two, 'project').map((g) => g.name)).toEqual(['One', 'Two'])
+  })
+})
+
+describe('묶기와 보관', () => {
+  it('태그로 묶으면 태그마다 나오고, 전체 수에는 한 번만 센다', () => {
+    const groups = groupBlocks(ALL, 'tag')
+    expect(groups.map((g) => [g.name, g.rows.length, g.todo])).toEqual([['commutator', 1, 0], ['entropy', 1, 0], ['quantum-markov-state', 1, 1], ['', 3, 2]])
+    const html = renderToStaticMarkup(<VerificationView data={{ blocks: ALL, tagNames: {} }} onOpen={() => {}} first={{ state: 'all', group: 'tag' }} />)
+    expect(html).toContain('블록 5개')
+    expect(html.match(/data-ui="블록 줄"/g)).toHaveLength(6)
+  })
+  it('이름이 같은 다른 노트는 따로 묶는다', () => {
+    expect(groupBlocks([ALL[0]!, block('X', { doc: 'workbench/notes/z/note.md', note: 'B' })], 'note').map((g) => g.rows.length)).toEqual([1, 1])
+  })
+  it('보관한 블록은 「보관함」에서만 나오고, 할 일이 생기면 다시 나온다', () => {
+    const some = [block('Old', { state: 'approved', archived: true }), block('Back', { state: 'recheck', archived: true }), block('Live', { state: 'approved' })]
+    expect(names(filterBlocks(some, { ...FIRST_FILTER, state: 'all' }))).toEqual(['Back', 'Live'])
+    expect(names(filterBlocks(some, FIRST_FILTER))).toEqual(['Back'])
+    expect(names(filterBlocks(some, { ...FIRST_FILTER, state: 'archived' }))).toEqual(['Old', 'Back'])
   })
 })
 

@@ -30,6 +30,15 @@ export function placedBlocks(wb: Workbench, fresh = false): { block: DocBlock; r
   }))
 }
 
+/** 블록(`doc:n`)마다 그것을 참조한 블록과 끼워 넣은 줄의 수 */
+export function blockUses(wb: Workbench): Map<string, number> {
+  const bodies = noteBodies(wb).filter(({ row }) => row.format === 'md'), all = bodies.flatMap(({ row, body }) => blocksOf(row, body)), out = new Map<string, number>()
+  const count = (ref: string, doc: string) => { const b = findBlock(all, ref, doc); if (b) out.set(`${b.doc}:${b.n}`, (out.get(`${b.doc}:${b.n}`) ?? 0) + 1) }
+  for (const b of all) for (const ref of new Set(b.refs)) count(ref, b.doc)
+  for (const { row, body } of bodies) for (const e of blockEmbeds(body)) count(e.ref, row.file)
+  return out
+}
+
 /** 화면이 본 블록에 이름표를 붙인다. 이미 있으면 그것을 준다. 잠긴 노트는 423, 그 사이 블록이 바뀌었으면 409 */
 export function labelBlock(place: DocPlace, rid: string, seen: DocBlockLabelBody): string {
   const doc = readDoc(place, rid, seen.doc)

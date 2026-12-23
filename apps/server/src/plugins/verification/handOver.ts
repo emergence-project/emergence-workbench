@@ -22,6 +22,7 @@ import { materialText } from './material.js'
 /** 새 대화에 주는 안내 (도구 안내처럼 영어) */
 const guide = (label: string) => [
   `Claim C-01 already holds the block (label ${label}). Report on that claim: read_task for baseHash, then report_task claims.update with id C-01 and its evidence, condition and question. Do not add a second claim for the same statement.`,
+  'First search with verification_find whether this is already verified in another project or in Mathlib. If it is, link it and check its conditions here. If not, write what you searched for in the process section.',
   'Look for a counterexample by computation first, and say what range you covered. If you find one, set negative: true with the run as evidence. If not, prove as much as the statement needs. Log every calculation and formal check with record_run, and give each calculation its finding.',
   'Do not edit the block in the note. If the statement has to change, say how in the claim question and let the user decide. If you use another theorem, list it in uses of the claim with each of its conditions checked here; one whose conditions do not hold is refused.',
   'When a method fails, add it to tried of the claim at once, with the run, counterexample or error that shows it. That does not change the state of the claim.',

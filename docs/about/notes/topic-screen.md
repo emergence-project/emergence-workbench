@@ -42,7 +42,7 @@ code:
   - 속성을 가리키면 앱이 노트가 든 주제, 「멈춤」 노트와 「폐기」 노트의 다시 열 조건, 설명을 보입니다.
   - 사용자가 ☆로 즐겨찾기한 노트는 어느 정렬에서도 앞에 옵니다.
 - 정렬은 최근 작업, 상태, 이름입니다. 「해결」 노트와 「폐기」 노트는 접는 패널에 모입니다. 정렬이 「상태」이면 이 노트도 다른 노트와 함께 놓입니다.
-- 「＋ 노트 만들기」는 이 주제에 새 노트를 만듭니다. 「노트 지정하기」는 다른 주제의 노트나 「노트들」의 노트를 이 주제에도 지정합니다. 그 노트의 원래 주제와 주 주제는 그대로입니다. 주제가 없던 노트는 이 주제가 주 주제가 됩니다.
+- 「＋ 노트 만들기」는 이 주제에 새 노트를 만듭니다. 「노트 지정하기」는 다른 주제의 노트나 「주제 없는 노트」의 노트를 이 주제에도 지정합니다. 그 노트의 원래 주제와 주 주제는 그대로입니다. 주제가 없던 노트는 이 주제가 주 주제가 됩니다.
 - 옛날에 원고의 장을 묶은 주제는 「원고의 장 n개」를 보이고, 여기서 장 목록을 엽니다.
 - 왼쪽 사이드바도 주제 아래에 같은 노트를 보입니다. 노트의 원래 자리는 주 주제 아래입니다. 주 주제가 다른 노트는 이 주제 아래에 흐린 글씨로 한 번 더 보이고, 가리키면 주 주제 이름을 보입니다(10/28).
 - 사용자는 「주제 수정」 창에서 이름(80자), 설명(300자), 카드 미리보기 글(30자), 그림, 바탕색을 고칩니다. 바탕색은 프로젝트 색(기본값)이나 정해 둔 다섯 색입니다.
@@ -50,7 +50,7 @@ code:
   - 주제의 노트 성격은 노트들의 성격을 모은 「자동」으로만 보입니다. 노트의 성격은 그 노트의 오른쪽 사이드바에서 고릅니다.
   - Esc는 취소하고 ⌘↵는 저장합니다.
   - 다른 곳에서 `research.yaml`이 바뀌었으면 앱은 저장하지 않고 알립니다.
-- 「노트들」은 주제가 없는 노트의 화면이고, 주제 화면과 같습니다. 노트의 오른쪽 사이드바에서 주제를 고르면 그 노트는 그 주제로 갑니다.
+- 「주제 없는 노트」는 주제를 정하지 않은 노트를 성격과 관계없이 모은 화면이고, 주제 화면과 같습니다. 주제가 하나도 없는 프로젝트에서도, 폰에서도 같은 이름입니다(12/23). 노트의 오른쪽 사이드바에서 주제를 고르면 그 노트는 그 주제로 갑니다.
 ### 목적
 - 한 소주제에 딸린 노트를 한곳에서 보고 묶고 싶습니다.
 ### 의도
@@ -85,7 +85,7 @@ code:
   - When the user points to the properties, the app shows the topics of the note, the reopen condition of a "Blocked" or "Dropped" note, and the description.
   - A note that the user stars with ☆ comes first in every sort.
 - The sorts are recent work, status and name. "Solved" and "Dropped" notes collect in a foldable panel. If the sort is "Status", these notes stay with the other notes.
-- "＋ New note" makes a new note in this topic. "Assign notes" assigns notes from other topics or from "Loose notes" to this topic too. The original topics and the main topic of those notes stay the same. For a note that had no topic, this topic becomes its main topic.
+- "＋ New note" makes a new note in this topic. "Assign notes" assigns notes from other topics or from "Notes without a topic" to this topic too. The original topics and the main topic of those notes stay the same. For a note that had no topic, this topic becomes its main topic.
 - A topic that once grouped manuscript chapters shows "Manuscript chapters: n", and the user opens the chapter list there.
 - The left sidebar also shows the same notes under the topic. The original place of a note is under its main topic. A note with a different main topic shows once more under this topic in faded text, and pointing to it shows the name of its main topic (10/28).
 - In the "Edit topic" dialog the user edits the name (80 characters), the description (300 characters), the card preview text (30 characters), the image and the background color. The background color is the project color (the default) or one of five set colors.
@@ -93,7 +93,7 @@ code:
   - The note kind of the topic shows only as "Auto", which collects the kinds of its notes. Select the kind of a note in the right sidebar of that note.
   - Esc cancels and ⌘↵ saves.
   - If `research.yaml` changed in another place, the app does not save and tells the user.
-- "Loose notes" is the screen of the notes without a topic, and it is the same as a topic screen. When the user selects a topic in the right sidebar of a note, the note moves to that topic.
+- "Notes without a topic" collects the notes that have no topic, whatever their kind, and it is the same as a topic screen. The name is the same in a project with no topics and on a phone (12/23). When the user selects a topic in the right sidebar of a note, the note moves to that topic.
 ### Purpose
 - The user wants to see and group the notes of one subtopic in one place.
 ### Intent

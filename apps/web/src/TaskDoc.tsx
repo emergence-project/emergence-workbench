@@ -24,6 +24,8 @@ import { qk } from './queries'
 import { go, parseRoute, ROUTE_AGAIN } from './router'
 import { useClaimToNote } from './ClaimToNote'
 import { ClaimCard, ClaimStateTag } from './TaskClaim'
+import { ReviewDialog } from './ProofReview'
+import { OngoingChecks, RunCheckButton, RunCheckDialog, RunCheckMenu } from './RunCheck'
 import { HandOverDialog, NextStart } from './TaskStart'
 import { useApplyTask, useTaskMarks, useTaskRuns, useZone, type Zone } from './taskDocData'
 import { CLOSED_NAME, claimState, statusFace, turnReasons } from './taskFacts'
@@ -48,6 +50,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const [run, setRun] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [handing, setHanding] = useState(false)
+  const [checkId, setCheckId] = useState<string | null>(null), [reviewing, setReviewing] = useState(false)
   const client = useQueryClient()
   const api = tasksApi(rid)
   const status = marks?.status ?? v2.status
@@ -117,9 +120,14 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const revive = canWrite && row?.archived && !row.machine && <Button sm disabled={busy} data-ui="대화 복원" onClick={() => void reviveChat()}>{tr('대화 복원', 'Restore conversation')}</Button>
   const handOver = canWrite && <Button sm disabled={busy} data-ui="새 대화에 맡기기" onClick={() => setHanding(true)}>{tr('새 대화에 맡기기', 'Hand to a new conversation')}</Button>
   const gone = !!v2.chat && list.isSuccess && (!row || (!!row.archived && !row.machine))
+  // 독립 검산 (명세 110): 닫은 작업에서는 열지 않는다
+  const onCheck = canWrite && !closed ? setCheckId : undefined
+  const checked = checkId ? runs.data?.runs.find((r) => r.id === checkId) : undefined
   return (
     <div className="ws-doc" data-ui="작업 문서">
       {handing && <HandOverDialog rid={rid} task={t} opinions={waiting.length} onClose={() => setHanding(false)} />}
+      {checked && <RunCheckDialog rid={rid} task={t} claims={v2.claims} r={checked} onClose={() => setCheckId(null)} />}
+      {reviewing && s && <ReviewDialog rid={rid} task={t} claims={v2.claims} sections={s} onClose={() => setReviewing(false)} />}
       <section className="pane">
         {/* 본문 틀은 노트 화면과 같다 (명세 107 H7) */}
         <div className="scroll" ref={scroller} onClick={(e) => followLink(rid, e)}>
@@ -161,7 +169,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
               {runs.error && <p className="error-text">{tr(`실행 기록을 읽지 못해 근거의 사실을 보이지 못합니다: ${runs.error.message}`, `The run log could not be read, so run facts are missing: ${runs.error.message}`)}</p>}
               {v2.claims.map((c) => <ClaimCard key={c.id} taskId={t.id} claim={c} marks={marks?.claims.find((m) => m.id === c.id)} marksFailed={!!marksError} runs={runs.data} delivery={delivery} resultAt={t.resultAt} agent={t.agent}
                 closed={!!closed} canJudge={canWrite && !closed} onVerdict={verdict}
-                onRun={showRun} onClaim={showClaim} onProcess={() => to('[data-ui="과정"]')} noteRow={toNote.row(c)} noteFoot={toNote.foot(c)} onCopyLink={toNote.copy(c)} />)}
+                onRun={showRun} runAct={onCheck && ((id) => <RunCheckButton r={runs.data?.runs.find((r) => r.id === id)} data={runs.data} onCheck={onCheck} />)} onClaim={showClaim} onProcess={() => to('[data-ui="과정"]')} noteRow={toNote.row(c)} noteFoot={toNote.foot(c)} onCopyLink={toNote.copy(c)} />)}
               {toNote.all}
               {!v2.claims.length && (t.resultAt
                 ? <Card data-ui="끝낼 조건 확인"><Line end={canWrite && !closed && (endConfirmed(t, v2) ? <Tag><span className="g solved" aria-hidden />{tr('확인함', 'Confirmed')}</Tag>
@@ -202,10 +210,11 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
             </section>
 
             <section className="td-sec" data-ui="실행 기록">
-              <Head title={tr('부록 · 실행 · 검증 기록', 'Appendix · runs and checks')} who={<>{tr('앱이 적음', 'Written by the app')} · <span className="mono">{t.id}.runs.jsonl</span></>} />
+              <Head title={tr('부록 · 실행 · 검증 기록', 'Appendix · runs and checks')} who={<>{tr('앱이 적음', 'Written by the app')} · <span className="mono">{t.id}.runs.jsonl</span></>}>{onCheck && runs.data && <RunCheckMenu data={runs.data} onCheck={onCheck} onReview={s?.process.trim() && v2.claims.length ? () => setReviewing(true) : undefined} />}</Head>
+              <OngoingChecks rid={rid} taskId={t.id} chats={list.data?.chats ?? []} />
               {runs.error ? <p className="error-text">{runs.error.message} <TextButton type="button" onClick={() => void runs.refetch()}>{tr('다시 읽기', 'Read again')}</TextButton></p>
                 : !runs.data ? <Empty>{tr('읽는 중…', 'Loading…')}</Empty>
-                  : runs.data.runs.length || runs.data.skipped ? <TaskRunTable taskId={t.id} data={runs.data} picked={run} onPick={setRun} /> : <Empty>{tr('실행 기록이 없습니다.', 'No runs recorded.')}</Empty>}
+                  : runs.data.runs.length || runs.data.reviews?.length || runs.data.skipped ? <TaskRunTable taskId={t.id} data={runs.data} picked={run} onPick={setRun} onCheck={onCheck} /> : <Empty>{tr('실행 기록이 없습니다.', 'No runs recorded.')}</Empty>}
             </section>
           </div>
         </div>

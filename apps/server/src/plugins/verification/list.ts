@@ -6,7 +6,8 @@ import { blockState, claimsByBlock } from '@rw/core/plugins/verification'
 import { git, GIT_TIMEOUT } from '../../git.js'
 import { leanByLabel, type CheckAt } from './check.js'
 import { meaningStale, readMeaning, seenNow } from './meaning.js'
-import { placedBlocks } from '../../noteBlocks.js'
+import { archivedLabels } from './archive.js'
+import { blockUses, placedBlocks } from '../../noteBlocks.js'
 import { listTasks } from '../../tasks.js'
 import { readMarks } from '../../taskVerdict.js'
 import type { Workbench } from '../../workbench.js'
@@ -45,6 +46,7 @@ const msOf = (s: string | undefined) => (s && Date.parse(s.replace(' ', 'T'))) |
 type ConceptNames = { resolve(name: string): { title: string; aliases: string[] } | null }
 
 export async function verificationList(wb: Workbench, library: string | undefined, concepts: ConceptNames | null = null, check?: CheckAt): Promise<VerificationList> {
+  const uses = blockUses(wb), archived = archivedLabels(wb.repo)
   const placed = placedBlocks(wb), tasks = listTasks(wb), claims = claimsByBlock(tasks)
   const found = placed.map((p) => ({ ...p, linked: p.block.label ? claims.get(p.block.label) : undefined }))
   // 승인한 뒤 근거가 바뀌었는지는 그런 주장이 있는 작업만 견준다
@@ -65,7 +67,7 @@ export async function verificationList(wb: Workbench, library: string | undefine
     const differs = claim?.verdict === 'approve' && read?.result === 'different' && !stale.length && Date.parse(read.at) >= msOf(claim.judgedAt) + 60_000
     const state = blockState(claim, { changed: differs || (!!linked && changed.has(`${linked.task}/${linked.claim.id}`)), ...(closed && { closed }) })
     return {
-      ...block, refs, state, ...(proof && { lean: proof }), ...((proof || claim?.evidence.some((e) => e.kind === 'run')) && linked && { checkable: true as const }),
+      ...block, refs, state, uses: uses.get(`${block.doc}:${block.n}`) ?? 0, ...(block.label && archived.has(block.label) && { archived: true as const }), ...(claim?.condition && { condition: claim.condition }), ...(proof && { lean: proof }), ...((proof || claim?.evidence.some((e) => e.kind === 'run')) && linked && { checkable: true as const }),
       ...(read && { meaning: { at: read.at, agent: read.agent, ...(read.model && { model: read.model }), result: read.result, statement: read.statement, differences: read.differences, ...(stale.length && { stale }) } }), ...(linked && { claim: { task: linked.task, id: linked.claim.id, ...(closed && { closed: true as const }) } }),
       at: Math.max(times.length ? Math.max(...times) : file?.mtime ?? 0, claim ? msOf(claim.judgedAt ?? task?.resultAt ?? task?.created) : 0),
     }

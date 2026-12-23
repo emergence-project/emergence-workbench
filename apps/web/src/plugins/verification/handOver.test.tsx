@@ -7,7 +7,7 @@ import type { VerificationBlock } from '../../api/verification'
 import { qk } from '../../queries'
 import { HandOver } from './HandOver'
 
-const b: VerificationBlock = { doc: 'a.md', note: 'A', n: 0, kind: 'lemma', title: 'L', tags: [], refs: [], body: 'x', line: 1, state: 'none', at: 0 }
+const b: VerificationBlock = { doc: 'a.md', note: 'A', n: 0, kind: 'lemma', title: 'L', tags: [], refs: [], body: 'x', line: 1, state: 'none', uses: 0, at: 0 }
 const draw = (format2: boolean) => {
   const q = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   q.setQueryData(qk.tasks('r'), { tasks: [], diagnostics: [], rules: '', format2 })
