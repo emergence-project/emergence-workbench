@@ -5,6 +5,7 @@
  *   화면에는 작업 현황 「백그라운드」의 한 줄로 보이고 ×가 예약을 지운다.
  * - 일하는 중 · 카드의 답을 기다리는 중 · 사용자가 멈춘 대화는 깨우지 않고, 풀린 뒤에 깨운다. 보관하면 예약을 지운다.
  * - 사용자의 말 없이 ALARM_ROW번까지만 이어 깨운다 (끝나지 않는 계산을 끝없이 확인하지 않게)
+ * - 깨우는 글을 보내지 못하면 그 줄에 까닭을 적고 다시 해 본다. ALARM_FAILS번 못 보내면 예약을 실패로 닫는다 (끝없이 다시 보내지 않게)
  */
 import type { Chat } from '@rw/core/contract/agentChats'
 import type { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
@@ -16,6 +17,8 @@ import { WorkbenchError } from './workbench.js'
 
 /** 사용자의 말 없이 이어서 깨우는 수 */
 export const ALARM_ROW = 20
+/** 깨우는 글을 보내지 못했을 때 다시 해 보는 수. 다 쓰면 예약을 실패로 닫고 그 줄에 까닭을 남긴다 */
+export const ALARM_FAILS = 5
 /** 시계를 다시 보는 간격: 컴퓨터가 잠들었다 깨도, 일하던 대화가 쉬게 되어도 이 안에 알아챈다 */
 const LOOK_MS = 30_000
 
@@ -70,7 +73,7 @@ export abstract class AlarmChats extends CentralOpenChats {
     this.alarmTimer.unref?.()
   }
 
-  /** 지난 예약의 대화를 깨운다. 지금 깨우지 못하는 대화의 예약은 그대로 두고 다음에 다시 본다 */
+  /** 지난 예약의 대화를 깨운다. 지금 깨우지 못하는 대화(일하는 중 · 카드 · 멈춤)의 예약은 그대로 두고 다음에 다시 본다 */
   ringAlarms(at = Date.now()): void {
     if (this.closing) return
     for (const c of [...this.chats.values()]) {
@@ -84,7 +87,15 @@ export abstract class AlarmChats extends CentralOpenChats {
         const it = [...c.items].reverse().find((x) => x.kind === 'user')
         if (it?.kind === 'user') { it.auto = true; delete it.point } // 되돌리기는 사용자 말에만
         this.touch(c)
-      } catch { c.jobs = was }
+      } catch (e) {
+        // The wake-up could not be sent. It was retried every LOOK_MS for ever and the reason was dropped (the row only kept its past time).
+        // Now the row says why, and after ALARM_FAILS tries the reservation closes as failed with that reason
+        const fails = (j.alarm.fails ?? 0) + 1, why = lineOf(e instanceof Error ? e.message : String(e), 160) ?? ''
+        c.jobs = fails >= ALARM_FAILS
+          ? putAlarm(was, { ...j, state: 'failed', ended: now(), summary: t(`대화를 깨우지 못해 예약을 닫음 (${fails}번 시도): ${why}`, `Could not wake the conversation, so the check was closed (${fails} tries): ${why}`), alarm: { ...j.alarm, fails } })
+          : putAlarm(was, { ...j, summary: t(`대화를 깨우지 못해 다시 시도함 (${fails}/${ALARM_FAILS}): ${why}`, `Could not wake the conversation, trying again (${fails}/${ALARM_FAILS}): ${why}`), alarm: { ...j.alarm, fails } })
+        this.touch(c)
+      }
     }
     this.armAlarm()
   }
