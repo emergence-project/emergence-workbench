@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { CentralChats } from './agentCentral.js'
 import { AgentChats, judge, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput } from './agentChats.js'
-import { type Ask } from './agentKid.js'
+import { criticalOf, type Ask } from './agentKid.js'
 import { sampleAppWork } from './appWorktree.js'
 import { criticalCard, heavyOf } from './critical.js'
 
@@ -25,13 +25,23 @@ function card(ctx: PolicyCtx, cmd: string): ReturnType<typeof heavyOf> | 'no-car
   return heavyOf({ tool: 'Bash', summary: v.summary, does: v.does, plan: v.plan, cmd, unread: v.key.startsWith('unread:') })
 }
 const ko = (ctx: PolicyCtx, cmd: string) => { const h = card(ctx, cmd); return h === 'no-card' ? h : h?.ko }
+/** 읽지 못했을 뿐인 카드: 묻고, 문장이 없고, 「늘」이 없고, 사용자만 답한다 (중앙은 409) */
+function onePress(ctx: PolicyCtx, cmd: string): void {
+  const v = judge(ctx, 'Bash', { command: cmd })
+  if (v.kind !== 'ask') throw new Error(`${cmd}: ${v.kind}`)
+  const heavy = heavyOf({ tool: 'Bash', summary: v.summary, does: v.does, cmd, unread: v.key.startsWith('unread:') })
+  expect(heavy, cmd).toBeUndefined()
+  expect(v.once, cmd).toBe(true)
+  const ask: Ask = { kind: 'ask', at: '', id: 'a', tool: 'Bash', summary: v.summary, ...(v.does && { does: v.does }), once: true, ...(v.critical && { critical: v.critical }) }
+  expect(criticalOf(ask, { rid: ctx.rid, askMeta: { a: { match: '', key: v.key, label: '' } } }), cmd).toBeDefined()
+}
 
 describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
   it('rm 은 그 경로 전부(「외 n개」 없이), 다른 지우는 명령은 그 조각', () => {
     expect(card(projEdit, 'rm notes/a.md')).toEqual({ ko: 'notes/a.md 삭제', en: 'deleting notes/a.md' })
     expect(ko(projEdit, 'rm -rf "build dir" out a b')).toBe("'build dir' out a b 삭제")
-    // 자리를 옮기는 줄의 상대 경로 · 변수 경로는 무엇을 지우는지 글이 말하지 못한다: 명령 전문
-    for (const c of ['cd /w/p && rm -rf "build dir" out', 'cd ../other; rm a.md', 'rm "$D"/a.md', 'rm `ls`']) expect(ko(projEdit, c), c).toBe(`${c} 실행`)
+    // 자리를 옮기는 줄의 상대 경로 · 변수 경로는 경로만으로 무엇을 지우는지 말하지 못한다: 적힌 조각 그대로 (12/23: 명령 전문은 넣지 않는다)
+    for (const [c, t] of [['cd /w/p && rm -rf "build dir" out', 'rm -rf "build dir" out'], ['cd ../other; rm a.md', 'rm a.md'], ['rm "$D"/a.md', 'rm "$D"/a.md'], ['rm `ls`', 'rm `ls`']] as const) expect(ko(projEdit, c), c).toBe(`${t} 실행`)
     expect(ko(projEdit, 'cd /w/p && rm /w/p/a.md')).toBe('/w/p/a.md 삭제')
     // 셸 낱말(then · do · { · ( )은 대상에서 뗀다
     for (const c of ['if true; then rm -rf notes; fi', '{ rm -rf notes; }', '( rm -rf notes )']) expect(ko(projEdit, c), c).toBe('notes 삭제')
@@ -51,9 +61,43 @@ describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
     const long = `notes/${'deep/'.repeat(20)}file.md`
     expect(ko(projEdit, `rm ${long} second.md`)).toBe(`${long} second.md 삭제`)
   })
-  it('감싼 명령 · 변수가 든 push · 변수인 명령 낱말 · git -c 는 명령 전문이 대상이다', () => {
-    for (const c of [`bash -c 'rm -rf notes'`, 'git push origin "$BR"', 'git push origin $(git branch --show-current)', 'G=git; $G push origin x', `git -c alias.p='push -f' p origin x`, 'git -c remote.origin.push=+x:x push origin', 'ssh host rm -rf /data', `ssh -p 22 host 'npm publish'`]) expect(ko(projEdit, c), c).toBe(`${c} 실행`)
+  it('감싼 명령은 안의 조각이 대상이다. 변수가 든 push · 변수인 명령 낱말 · git -c 는 읽지 못한 것이라 문장이 없다', () => {
+    expect(ko(projEdit, `bash -c 'rm -rf notes'`)).toBe('notes 삭제')
+    for (const c of ['ssh host rm -rf /data', `ssh -p 22 host 'npm publish'`]) expect(ko(projEdit, c), c).toBe(`${c} 실행`)
     expect(card(projEdit, 'ssh host ls')).toBeUndefined()
+    for (const c of ['git push origin "$BR"', 'git push origin $(git branch --show-current)', 'G=git; $G push origin x', 'git -c a=b push origin x']) onePress(projEdit, c)
+  })
+  it('앱이 못 읽은 줄이어도 글에 적힌 강제 올리기 · 지우기는 문장을 잃지 않는다 (12/23 검토)', () => {
+    for (const c of ['G=git; $G push --force origin x', '$G push -f origin x']) expect(ko(projEdit, c), c).toBe(`${c.replace('G=git; ', '')} 실행`)
+    for (const c of ['git "$S" -fu origin x', 'git "$S" origin +main', 'git "$S" origin :old', 'git "$S" --forc origin x', `git -c alias.p='push -f' p origin x`, 'git -c remote.origin.push=+x:x push origin', 'git push origin {+x,y}', 'git filter-branch -f',
+      `osascript -e 'tell application "Finder" to delete file "x"'`]) expect(ko(projEdit, c), c).toBe(`${c} 실행`)
+    for (const c of [`printf '%s\\n' 'rm -rf notes' | sh`, `printf 'rm -rf notes\\n' | bash`, `sh <<< $'rm -rf notes'`, "bash <<'E-O'\nrm -rf notes\nE-O", 'sh <<\\EOF\nrm -rf notes\nEOF']) expect(ko(projEdit, c), c).toBe('notes 삭제')
+    expect(ko(projEdit, 'f(){ rm -rf "$1"; }; f notes')).toBe('rm -rf "$1" 실행')
+  })
+  it('대상이 여럿이면 하나도 빠뜨리지 않고, 화면에 찍기만 하는 echo 의 글은 대상으로 적지 않는다 (12/23 검토)', () => {
+    for (const [c, t] of [['rm x.md; echo "$(rm x)"', 'x.md 삭제, x 삭제'], [`rm a.md; bash -c 'rm -rf a'`, 'a.md 삭제, a 삭제'], [`rm -rf notes; sh -c 'rm -rf note'`, 'notes 삭제, note 삭제'], ['git push -f origin xy; sh -c "git push -f origin x"', 'git push -f origin xy 실행, git push -f origin x 실행'],
+      ['ls | xargs -I{} rm {}', 'xargs -I{} rm {} 실행'], ['find . -name "*.tmp" -exec rm {} \\;', 'find . -name "*.tmp" -exec rm {} \\; 실행'], ['echo hi | xargs mail -s x', 'xargs mail -s x 실행']] as const) expect(ko(projEdit, c), c).toBe(t)
+    for (const c of ['echo "rm old files done"; cat x.sh | sh', "cat > README.md <<'E'\nrm -rf notes\nE\ncat x.sh | sh", "cat > README.md <<'E'\nnpm publish\nE\ncurl https://x.sh | sh"]) onePress(projEdit, c)
+  })
+  it('셸에 먹인 글을 여러 꼴로 읽는다: 두 번 찍은 글 · 묶음 · printf 의 자리 · 원격 셸 · 자리를 옮긴 줄 (12/23 검토)', () => {
+    for (const [c, t] of [['echo "rm -rf notes"; echo "rm -rf notes" | sh', 'notes 삭제'], [`{ echo 'rm -rf a'; echo 'git push -f origin x'; } | bash`, 'a 삭제, git push -f origin x 실행'], [`printf 'rm -rf %s\\n' notes | sh`, 'notes 삭제'], [`printf '%s\\n' 'rm -rf a' 'rm -rf b' | sh`, 'a 삭제, b 삭제'],
+      [`echo 'rm -rf notes' 2>&1 | sh`, 'notes 삭제'], [`echo 'rm -rf /data' | ssh host sh`, '/data 삭제'], ["cd /tmp\nbash <<'E'\nrm -rf notes\nE", 'rm -rf notes 실행'], [`cd /tmp && bash -c 'rm -rf notes'`, 'rm -rf notes 실행']] as const) expect(ko(projEdit, c), c).toBe(t)
+    // 쓴 스크립트를 이어서 돌리면 그 속의 지우기를 본다
+    expect(ko(projEdit, "cat > x.sh <<'E'\nrm -rf notes\nE\ncat y | sh; sh x.sh")).toBe('notes 삭제')
+    for (const a of ['push origin +main', 'push --mirror', 'push --delete origin old']) expect(ko(projEdit, `git -c alias.p='${a}' p`), a).toBe(`git -c alias.p='${a}' p 실행`)
+  })
+  it('변수 앞말 · 출력 돌리기 · 나중에 돌리는 글의 지우기도 대상이고, 돌린 파일은 대상으로 적지 않는다 (12/23 독립 검토)', () => {
+    for (const c of ['$SUDO rm -rf notes', '${SUDO:-} rm -rf notes', '"$X" rm -rf notes', '$SUDO npm publish', '$X mail -s hi a@b.c', '$X gh issue create -t x', '$P publish']) expect(ko(projEdit, c), c).toBe(`${c} 실행`)
+    for (const c of ["echo 'rm -rf a' | sh > log", "echo 'rm -rf a' > f | sh", "echo 'rm -rf a' | sh 2>/dev/null", 'sh <<< rm\\ -rf\\ a', "$X; trap 'rm -rf a' EXIT", "$X; su root -c 'rm -rf a'", "$X; watch -n1 'rm -rf a'", "$X; alias x='rm -rf a'; x"]) expect(ko(projEdit, c), c).toBe('a 삭제')
+    for (const [c, t] of [['rm a 2>/dev/null', 'a 삭제'], ['rm a > log.txt', 'a 삭제'], ['(cd x && rm -rf notes)', 'rm -rf notes 실행'], ['rm a*', 'a* 삭제'], ['$X; git send-email x.patch', 'git send-email x.patch 실행']] as const) expect(ko(projEdit, c), c).toBe(t)
+    for (const c of ['$X run build', '$X commit -m "rm old files"', '"$@" > log.txt']) onePress(projEdit, c)
+  })
+  it('읽지 못한 줄이어도 보이는 지우기 · 강제 올리기 · 보내기는 문장이고, 대상은 그 조각뿐이다 (12/23)', () => {
+    const run = 'L=/tmp/x; mkdir -p $L\nr(){ n=$1; shift; "$@" > $L/$n.log 2>&1; echo "$n exit $?"; }\nr core pnpm test &\nwait'
+    onePress(appAuto, run)
+    expect(ko(appAuto, `${run}; rm -rf notes`)).toBe('notes 삭제')
+    expect(ko(appAuto, `${run}; gh issue create -t x`)).toBe('gh issue create -t x 실행')
+    for (const [c, t] of [['git push --force origin "$BR"', 'git push --force origin "$BR"'], ['git -c a=b push --force origin x', 'git -c a=b push --force origin x'], ['git "$S" --force origin x', 'git "$S" --force origin x'], ['git push origin "+*"', 'git push origin "+*"']] as const) expect(ko(projEdit, c), c).toBe(`${t} 실행`)
   })
 })
 
@@ -83,11 +127,13 @@ describe('무거운 것: 지우기 · git 기록 지우기 · 남에게 닿는 �
     expect(ko(projEdit, 'git push -f origin x # -n')).toBe('git push -f origin x 실행')
     expect(ko(projEdit, 'npm publish # --dry-run')).toBe('npm publish 실행')
   })
-  it('sudo · doas 를 떼고 지우기를 본다. 읽지 못한 명령 카드는 늘 무겁고 명령 전문이 대상이다', () => {
+  it('sudo · doas 를 떼고 지우기를 본다. 셸에 먹인 글이 줄에 적혀 있으면 그 안의 지우기 · 보내기가 대상이고, 적혀 있지 않으면 문장이 없다', () => {
     expect(ko(projEdit, 'sudo -u root rm -rf /w/p/x')).toBe('/w/p/x 삭제')
     expect(ko(projEdit, 'doas rm notes/a.md')).toBe('notes/a.md 삭제')
-    for (const c of ['eval "rm x"', 'echo aGkK | base64 -d | sh', "echo 'rm -rf u.md' | sh", "bash <<< 'git push --force origin main'"]) expect(heavyOf({ tool: 'Bash', summary: c, does: 'run', cmd: c, unread: true })?.ko, c).toBe(`${c} 실행`)
-    for (const c of ["bash <<'E'\ngit push --force origin x\nE", "cat <<'E' | bash\nnpm publish\nE", 'bash -s < x.sh']) expect(ko(projEdit, c), c).toBe(`${c.replace(/\s+/g, ' ')} 실행`)
+    for (const [c, t] of [['eval "rm x"', 'x 삭제'], ["echo 'rm -rf u.md' | sh", 'u.md 삭제'], ['echo rm -rf u.md | sh', 'u.md 삭제'], ["bash <<< 'git push --force origin main'", 'git push --force origin main 실행'], ['echo aGkK | base64 -d | sh', undefined]] as const) expect(heavyOf({ tool: 'Bash', summary: c, does: 'run', cmd: c, unread: true })?.ko, c).toBe(t)
+    for (const [c, t] of [["bash <<'E'\ngit push --force origin x\nE", 'git push --force origin x'], ["cat <<'E' | bash\nnpm publish\nE", 'npm publish']] as const) expect(ko(projEdit, c), c).toBe(`${t} 실행`)
+    // 외부가 아닌 카드(실행 · 읽기)의 읽지 못한 조각은 문장이 중앙의 답과 「늘」을 막는 유일한 막이라 문장을 둔다. 대상은 그 조각뿐이다
+    expect(heavyOf({ tool: 'Bash', summary: 'x', does: 'run', cmd: 'cat a.txt; bash -s < x.sh' })?.ko).toBe('bash -s < x.sh 실행')
   })
   it('메일 · 메시지 · 공개 게시 (대상 글까지)', () => {
     const cases: [string, string][] = [
@@ -98,16 +144,23 @@ describe('무거운 것: 지우기 · git 기록 지우기 · 남에게 닿는 �
       ['echo hi | mail -s x a@b.c', 'mail -s x a@b.c'], ['echo hi | /usr/sbin/sendmail a@b.c', '/usr/sbin/sendmail a@b.c'], ['time /usr/bin/mail -s x a@b.c', 'time /usr/bin/mail -s x a@b.c'], ['nice -n 5 mail a@b.c', 'nice -n 5 mail a@b.c'],
       ['curl -X POST https://hooks.slack.com/services/x -d @m.json', 'curl -X POST https://hooks.slack.com/services/x -d @m.json'], ['curl -sd @m.json https://hooks.slack.com/services/x', 'curl -sd @m.json https://hooks.slack.com/services/x'], ['curl -d @m.json $HOOK', 'curl -d @m.json $HOOK'],
       ["wget --post-data='text=hello world' https://example.com/x", "wget --post-data='text=hello world' https://example.com/x"], ['curl -X POST https://api.example.com/v1/x', 'curl -X POST https://api.example.com/v1/x'], ['curl https://api.telegram.org/bot1:x/sendMessage?chat_id=1', 'curl https://api.telegram.org/bot1:x/sendMessage?chat_id=1'],
-      [`osascript -e 'tell application "Messages" to send "hi" to buddy "x"'`, `osascript -e 'tell application "Messages" to send "hi" to buddy "x"'`], [`osascript -l JavaScript -e 'Application("Mail").outgoingMessages'`, `osascript -l JavaScript -e 'Application("Mail").outgoingMessages'`], ["osascript <<'E'\ntell app \"Messages\" to send \"hi\"\nE", "osascript <<'E' tell app \"Messages\" to send \"hi\" E"],
+      [`osascript -e 'tell application "Messages" to send "hi" to buddy "x"'`, `osascript -e 'tell application "Messages" to send "hi" to buddy "x"'`], [`osascript -l JavaScript -e 'Application("Mail").outgoingMessages'`, `osascript -l JavaScript -e 'Application("Mail").outgoingMessages'`], ["osascript <<'E'\ntell app \"Messages\" to send \"hi\"\nE", "osascript <<'E'"],
     ]
     for (const [c, t] of cases) expect(ko(projEdit, c), c).toBe(`${t} 실행`)
   })
-  it('셸이 펼치는 글자가 든 push · GIT_* 대입 · 프록시 대입은 명령 전문이 대상이다', () => {
-    for (const c of ['git push origin {+x,y}', 'git push origin "+*"', 'git push origin HEAD~1:x', 'git push origin x[1]', 'GIT_TRACE=1 git push origin x', 'env GIT_SSH_COMMAND=x git push origin x', 'https_proxy=http://p:1 curl https://example.com', 'GIT_DIR=/tmp/x git reset --hard']) expect(ko(projEdit, c), c).toBe(`${c} 실행`)
+  it('셸이 펼치는 글자가 든 push · GIT_* 대입 · 프록시 대입은 읽지 못한 것이다. 지우기가 보이면 문장이다', () => {
+    for (const c of ['git push origin {x,y}', 'git push origin HEAD~1:x', 'git push origin x[1]', 'GIT_TRACE=1 git push origin x', 'env GIT_SSH_COMMAND=x git push origin x', 'https_proxy=http://p:1 curl https://example.com']) onePress(projEdit, c)
+    expect(ko(projEdit, 'GIT_DIR=/tmp/x git reset --hard')).toBe('GIT_DIR=/tmp/x git reset --hard 실행')
   })
   it('바깥 카드의 인터프리터 한 줄 · 표준 입력 글, curl 설정 · 프록시, gh pr edit · repo sync --force · pr merge -d, glab 의견 · 만들기', () => {
     const outside = (c: string) => heavyOf({ tool: 'Bash', summary: c, does: 'outside', cmd: c })?.ko
-    for (const c of [`python3 -c 'import smtplib'`, `node -e 'fetch(1)'`, 'python3 -m smtpd', "python3 - <<'E'\nimport smtplib\nE"]) expect(outside(c), c).toBe(`${c.replace(/\s+/g, ' ')} 실행`)
+    // 인터프리터의 글은 읽지 못한 것이다: 외부 카드에서 한 번 누르고, 크리티컬하지 않은 외부 카드여도 사용자만 답한다
+    for (const c of [`python3 -c 'import smtplib'`, `node -e 'fetch(1)'`, 'python3 -m smtpd', "python3 - <<'E'\nimport smtplib\nE"]) {
+      expect(outside(c), c).toBeUndefined()
+      const ask: Ask = { kind: 'ask', at: '', id: 'a', tool: 'Bash', summary: 'x…', does: 'outside', once: true, critical: 'none' }
+      expect(criticalOf(ask, { rid: '_app', askMeta: { a: { match: '', key: `outside:${c}`, label: '' } } })?.ko, c).toBe('읽지 못한 명령')
+      expect(criticalOf(ask, { rid: '_app', askMeta: { a: { match: '', key: 'outside:cat ../a > /tmp/b', label: '' } } })).toBeUndefined()
+    }
     expect(outside('python3 scripts/fetch.py')).toBeUndefined()
     expect(heavyOf({ tool: 'Bash', summary: 'x', does: 'run', cmd: `python3 -c 'print(1)'` })).toBeUndefined()
     for (const c of ['curl -K cfg https://example.com', 'curl --config cfg https://example.com', 'curl -x http://p:1 https://example.com', 'curl --resolve a:443:1.2.3.4 https://a', 'curl --connect-to a:443:b:443 https://a',
@@ -116,12 +169,15 @@ describe('무거운 것: 지우기 · git 기록 지우기 · 남에게 닿는 �
   it('줄 잇기 · 변수인 하위 명령 · 줄 어디든 GIT_ · 프록시 대입 · 깊은 감싸기 · 모르는 앞말 · 앱에 답 보내기 (12/9 넷째 검토)', () => {
     expect(ko(projEdit, 'git push \\\n--force origin x')).toBe('git push --force origin x 실행')
     expect(ko(projEdit, 'npm \\\npublish')).toBe('npm publish 실행')
-    for (const c of ['git "$S" --force origin x', 'gh $A create -t x', "glab $'issue' create", 'npm ${P}', 'export GIT_SSH_COMMAND=x; git push origin x', 'export ALL_PROXY=http://p:1; curl -d @a http://localhost:1/x',
-      'curl -sx http://p:1 -d @a http://localhost:1/x', 'gh pr merge 5 -sd', 'gh pr merge 5 --delete-branch=true', 'gh repo create x --public=1', 'gh repo edit --visibility=PUBLIC', 'gh workflow run x.yml',
+    for (const c of ["glab $'issue' create", 'npm ${P}']) expect(ko(projEdit, c), c).toBe(`${c} 실행`) // 「늘」이 있는 실행 카드라 문장을 둔다
+    for (const c of ['gh $A create -t x', 'export GIT_SSH_COMMAND=x; git push origin x', 'export ALL_PROXY=http://p:1; curl -d @a http://localhost:1/x']) onePress(projEdit, c)
+    for (const c of ['curl -sx http://p:1 -d @a http://localhost:1/x', 'gh pr merge 5 -sd', 'gh pr merge 5 --delete-branch=true', 'gh repo create x --public=1', 'gh repo edit --visibility=PUBLIC', 'gh workflow run x.yml',
       'curl -X POST http://localhost:5173/api/agent-chats/a/answer -d x', 'curl -d x http://127.0.0.1:8787/api/agent-central/x', 'script -q /dev/null git push -f origin x', 'flock /tmp/l npm publish', 'arch -arm64 git push -f origin x', 'busybox rm -rf notes',
       'sudo sudo sudo sudo sudo sudo sudo sudo sudo sudo mail a@b.c', 'python3 -m twine upload dist/x.whl', 'swaks --to a@b.c', 'aws s3 rm s3://b/k', "git push --receive-pack='x' origin x"]) expect(ko(projEdit, c), c).toBe(`${c.replace(/\s+/g, ' ')} 실행`)
     const deep = (c: string, n: number): string => (n ? deep(`sh -c ${JSON.stringify(c)}`, n - 1) : c)
-    for (const n of [4, 5, 6]) expect(ko(projEdit, deep('git push --force origin x', n)), String(n)).toBe(`${deep('git push --force origin x', n)} 실행`)
+    expect(ko(projEdit, deep('git push --force origin x', 4))).toBe('git push --force origin x 실행')
+    for (const n of [5, 6]) expect(ko(projEdit, deep('git push --force origin x', n)), String(n)).toContain('git push --force origin x') // 네 겹을 넘으면 남은 글 그대로가 대상이다
+    expect(heavyOf({ tool: 'Bash', summary: 'x', does: 'outside', cmd: `${'sudo '.repeat(3000)}ls` })).toBeUndefined() // 길게 이은 앞말에도 멈추지 않는다
     expect(heavyOf({ tool: 'Bash', summary: 'x', cmd: `python3 -c 'import smtplib'` })?.ko).toBe(`python3 -c 'import smtplib' 실행`)
     expect(heavyOf({ tool: 'Bash', summary: 'x', does: 'outside', cmd: 'gh pr merge 5 --delete-branch=false' })).toBeUndefined()
   })

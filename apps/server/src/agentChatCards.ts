@@ -31,11 +31,13 @@ export function expirePermissionCards(c: { items: ChatItem[]; askMeta?: Record<s
 }
 /**
  * 다시 켠 뒤 남은 카드 가운데 이 판보다 앞서 물어 대상(heavy)이 없는 카드 (12/9 할 일 31): 되돌릴 수 없는 일이면 문장으로 허락하게 대상을 붙인다.
- * 적어 둔 열쇠(meta.key)의 명령 전문으로 다시 본다 (요약은 잘렸을 수 있다)
+ * 적어 둔 열쇠(meta.key)의 명령 전문으로 다시 본다 (요약은 잘렸을 수 있다). 명령 전문이 칠 문장이던 카드(12/23 전)도 새로 잰다. 전문이 없으면 있던 대상을 그대로 둔다
  */
 export function heavyRestored(it: AskItem, meta: { key: string; mockup?: true }): void {
-  if (it.heavy || meta.mockup || it.mockup) return
-  const heavy = heavyOf({ ...it, cmd: keyCommand(meta.key), unread: meta.key.startsWith('unread:') })
+  const cmd = keyCommand(meta.key)
+  if (meta.mockup || it.mockup || (it.heavy && (it.tool !== 'Bash' || !cmd))) return
+  const heavy = heavyOf({ ...it, cmd, unread: meta.key.startsWith('unread:') })
   if (heavy) it.heavy = heavy
+  else delete it.heavy
 }
 

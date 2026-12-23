@@ -4,7 +4,7 @@ import type { Stored } from './agentChats.js'
 import { kidReport, lastReport, nudgedLast } from './agentCentralDigest.js'
 import { waitCard } from './agentChatsBase.js'
 import { crashesOf, lastCrash } from './agentCrash.js'
-import { criticalCard, HEAVY_WHY, type CriticalWhy } from './critical.js'
+import { criticalCard, HEAVY_WHY, keyCommand, UNREAD_WHY, weighCard, type CriticalWhy } from './critical.js'
 
 export type Ask = Extract<ChatItem, { kind: 'ask' }>
 
@@ -14,8 +14,10 @@ export type Ask = Extract<ChatItem, { kind: 'ask' }>
  */
 export const waitingCard = (c: Stored): Ask | undefined => waitCard(c)
 
-/** 그 허락이 크리티컬하면 그 까닭 (critical.ts criticalCard: 판정도 같은 함수로 본다). 무거운 카드(12/9)도 사용자만 답한다 */
-export const criticalOf = (a: Ask, kid: Pick<Stored, 'rid'>): CriticalWhy | undefined => criticalCard(a, kid.rid) ?? (a.heavy ? HEAVY_WHY : undefined)
+/** 그 허락이 크리티컬하면 그 까닭 (critical.ts criticalCard: 판정도 같은 함수로 본다). 무거운 카드(12/9)도 사용자만 답한다.
+ * 크리티컬하지 않은 외부 카드도 앱이 읽지 못한 부분이 있으면 사용자만 답한다 (12/23: 전에는 문장이 막았다). 명령 전문은 물을 때 적어 둔 열쇠에서 본다 */
+export const criticalOf = (a: Ask, kid: Pick<Stored, 'rid' | 'askMeta'>): CriticalWhy | undefined => criticalCard(a, kid.rid) ?? (a.heavy ? HEAVY_WHY
+  : a.does === 'outside' && weighCard({ ...a, cmd: keyCommand(kid.askMeta?.[a.id]?.key ?? '') }).unread ? UNREAD_WHY : undefined)
 
 /** 하위 대화 한 줄 */
 export function kidOf(c: Stored): CentralKid {
