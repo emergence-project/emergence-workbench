@@ -1,7 +1,7 @@
 /**
  * 연구 · 지식 대화의 OS 격리 (2026-11-27, 설계 .agents/notes/designs/2026-11-27-agent-sandbox.md). 명령 판정(agentPolicy)은 명령 글을 읽어 묻고,
  * 판정이 놓친 명령도 폴더 밖을 쓰거나 비밀을 읽지 못하게 하는 벽은 OS가 한다: 에이전트 라이브러리의 sandbox 옵션 (맥 Seatbelt · 리눅스 bwrap · 윈도우 다른 사용자).
- * - 쓰기: 대화의 작업 폴더(cwd)와 임시 폴더, 그 저장소의 Lean 꾸러미 폴더(agentCache.ts, 12/23)만 (읽기 전용 대화 · 중앙 대화는 작업 폴더와 그 git 폴더도 막는다). git 의 훅 · 설정과 git 이 따라가는 자리 파일(commondir · gitdir · .git 파일),
+ * - 쓰기: 대화의 작업 폴더(cwd)와 임시 폴더, 그 작업 폴더의 Lean 꾸러미 폴더(agentCache.ts, 12/23)만 (읽기 전용 대화 · 중앙 대화는 작업 폴더와 그 git 폴더도 막는다). git 의 훅 · 설정과 git 이 따라가는 자리 파일(commondir · gitdir · .git 파일),
  *   함께 읽는 폴더(additionalDirectories로 주면 쓰기가 열린다)는 막는다. 작업 폴더가 git worktree면 커밋이 쓰는 본체의 objects · refs · logs 만 연다
  * - 읽기: 앱 설정 폴더(대화 기록 · 계정 · 열쇠), 열쇠 · 로그인 파일, Claude Code 계정 폴더의 로그인 파일과 대화 기록(projects/, 이 대화의 세션 폴더만 다시 엶, 12/2)은 막는다.
  *   나머지는 열려 있다 (TeX · 파이썬 · 글꼴이 읽는 곳)
@@ -16,7 +16,6 @@
  * - 이 컴퓨터의 포트를 연다(시험 · 화면 그림). 도는 앱은 열쇠가 없는 요청을 받지 않는다 (appKey.ts)
  * - clone 안에 다른 .git을 만들지 못한다: 서버와 에이전트 라이브러리가 격리 밖에서 부르는 git이, 하위 저장소에 적힌 프로그램(core.fsmonitor 등)을 돌리지 않게
  */
-import crypto from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
@@ -32,7 +31,7 @@ import { sandboxReady } from './agentIsolation.js'
 import { KEEP } from './agentCache.js'
 import { appBoxOn } from './appBox.js'
 import { isClone } from './appClone.js'
-import { isInside, readJsonKeepingCorrupt, writeAtomic } from './fsutil.js'
+import { isInside } from './fsutil.js'
 import { t } from './i18n.js'
 import { git } from './git.js'
 
@@ -146,75 +145,6 @@ export function gitDirsOf(cwd: string): { gitDir?: string; commonDir?: string } 
 const real = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
 const ls = (d: string) => { try { return fs.readdirSync(d) } catch { return [] } }
 
-/**
- * Lean 꾸러미 폴더의 열쇠가 되는 저장소의 자리 (12/23 명세 125). worktree 면 본 폴더(bare 저장소면 그 git 폴더), 그 밖에는 모두 작업 폴더 자체다.
- * 작업 폴더의 .git 은 에이전트가 바꿀 수 있다. 그래서 다른 자리를 답하는 길은 하나뿐이다: .git 이 진짜 파일이고, 가리키는 곳이 작업 폴더 밖의 <공통 git 폴더>/worktrees/<이름> 이고,
- * 그 안의 gitdir 에 이 작업 폴더의 실제 경로가 적혀 있을 때(samePlace). .git 이 링크이거나 다른 저장소의 .git 을 바로 가리키면 믿지 않는다.
- * 파일만 읽고 git 을 돌리지 않는다: 에이전트가 고친 git 설정의 명령이 격리 밖에서 돌지 않는다
- */
-export function leanRepoOf(cwd: string): string {
-  const root = real(cwd)
-  try {
-    const dotGit = path.join(root, '.git')
-    if (!fs.lstatSync(dotGit).isFile()) return root
-    const m = /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(dotGit, 'utf8'))
-    if (!m) return root
-    const gitDir = fs.realpathSync.native(path.resolve(root, m[1]!.trim()))
-    if (isInside(root, gitDir) || path.basename(path.dirname(gitDir)) !== 'worktrees') return root
-    const back = path.resolve(gitDir, fs.readFileSync(path.join(gitDir, 'gitdir'), 'utf8').trim())
-    if (!samePlace(back, dotGit)) return root
-    const common = path.dirname(path.dirname(gitDir))
-    return path.basename(common) === '.git' ? path.dirname(common) : common
-  } catch { return root }
-}
-
-/**
- * 적힌 경로가 링크 없이 그 자리인가. 링크를 풀지 않는다: 지운 worktree 의 자리에 에이전트가 이 작업 폴더로 가는 링크를 둘 수 있다.
- * git 은 링크를 푼 경로를 적지만 대소문자는 친 그대로 둔다. 그래서 대소문자만 다르면, 위 폴더까지 하나하나가 같은 폴더(inode)일 때만 같다고 본다 (링크는 제 inode 를 가진다)
- */
-function samePlace(written: string, at: string): boolean {
-  if (written === at) return true
-  const fold = (s: string) => s.normalize('NFC').toLowerCase()
-  if (fold(written) !== fold(at)) return false
-  for (let a = written, b = at; a !== path.dirname(a); a = path.dirname(a), b = path.dirname(b)) {
-    const x = fs.lstatSync(a), y = fs.lstatSync(b)
-    if (x.ino !== y.ino || x.dev !== y.dev) return false
-  }
-  return true
-}
-
-/** lean-repos.json 의 한 줄. id: 정할 때 그 폴더의 dirId, own: 자기만의 폴더로 바꿀 때 붙인 새 이름 */
-interface LeanPin { repo: string; id: string; own?: string }
-
-/** 폴더를 지우고 같은 경로에 다시 만들면 달라지는 값. 리눅스는 inode 를 곧 다시 쓰므로 만든 시각도 본다 (맥은 inode 를 다시 쓰지 않고, 만든 시각은 touch 로 바뀐다) */
-const dirId = (d: string) => { const s = fs.statSync(d); return process.platform === 'darwin' ? `${s.ino}` : `${s.ino}:${s.birthtimeMs}` }
-
-/**
- * 이 작업 폴더의 Lean 폴더를 정하는 저장소 (12/23 명세 125). 쓰는 대화를 처음 열 때, 에이전트가 시작하기 전에 leanRepoOf 로 정해
- * 에이전트가 읽지도 쓰지도 못하는 앱 설정 폴더의 lean-repos.json 에 적는다.
- * 다시 열 때는 적은 것과 견주기만 한다. 같은 경로의 폴더가 다른 것이 되었거나(dirId), worktree 인데 본체와 더는 이어지지 않으면(leanRepoOf)
- * 다른 저장소가 온 것으로 보고, 새 이름(own)을 붙인 자기만의 폴더로 바꾼다. .git 을 보고 다른 저장소로 옮겨 가는 길은 없다:
- * 지운 worktree 의 등록은 본체에 남을 수 있어, 새로 온 저장소의 에이전트가 .git 을 꾸미면 leanRepoOf 를 통과한다.
- * 본체도 같게 견준다 (본체 자리에 다른 저장소가 왔을 때). 적지 못하면 없음 (폴더를 열지 않는다)
- */
-export function leanRepoFor(cwd: string, configDir: string): { repo: string; own?: string } | undefined {
-  const at = real(cwd), file = path.join(configDir, 'lean-repos.json')
-  try {
-    if (isInside(at, real(configDir))) return undefined // 에이전트가 이 파일을 쓸 수 있는 자리
-    const pins = readJsonKeepingCorrupt<Record<string, LeanPin>>(file) ?? {}
-    let changed = false
-    const pinOf = (d: string): LeanPin => {
-      const id = dirId(d), old = pins[d]
-      if (old && old.id === id && (old.repo === d || leanRepoOf(d) === old.repo)) return old
-      changed = true
-      return pins[d] = old ? { repo: d, id, own: crypto.randomUUID() } : { repo: leanRepoOf(d), id }
-    }
-    const pin = pinOf(at), main = pin.repo === at ? pin : pinOf(pin.repo)
-    if (changed) writeAtomic(file, `${JSON.stringify(pins, null, 2)}\n`)
-    return main.repo === pin.repo ? { repo: main.repo, ...(main.own && { own: main.own }) } : undefined
-  } catch { return undefined }
-}
-
 /** git이 프로그램 이름 · 다른 폴더를 읽는 자리: 고치면 격리 밖에서 도는 git이 그것을 돌린다 */
 const GIT_KEPT = ['hooks', 'config', 'config.worktree', 'commondir', 'modules', 'info']
 /** 대소문자를 가리지 않는 무늬 (hooks → [hH][oO][oO][kK][sS]) */
@@ -242,7 +172,7 @@ export interface SandboxInput {
   appHosts?: string[]
   /** 이 컴퓨터의 네트워크 주소. 없으면 지금의 주소 */
   addresses?: string[]
-  /** 이 저장소의 Lean 꾸러미 폴더 (agentCache.ts leanDirFor): 앱 고치기 · 중앙 · 읽기 전용 대화에는 열지 않는다 */
+  /** 이 작업 폴더의 Lean 꾸러미 폴더 (agentCache.ts leanDirFor): 앱 고치기 · 중앙 · 읽기 전용 대화에는 열지 않는다 */
   leanDir?: string
   /** 이 컴퓨터가 격리를 띄울 수 있나 (없으면 sandboxReady). 참이면 못 띄울 때 명령이 실패하고(failIfUnavailable), 앱은 그 명령을 묻지 않는다(boxedBash) */
   ready?: boolean
@@ -383,7 +313,7 @@ export function sandboxBrief(o: { readOnly?: boolean; central?: boolean } = {}):
   const reads = o.central || o.readOnly
   const where = reads ? 'temp folders only' : 'the work folder and temp folders'
   // 중첩 .git은 작업 폴더에서 막힌다: Lake가 꾸러미를 받는 길을 알린다 (12/23 명세 125, 시험한 차례 그대로)
-  const lean = reads ? '' : ' A nested .git cannot be written in the work folder, so before `lake update` link the Lean packages out: if .lake/packages is missing, `mkdir -p .lake "${RW_LEAN_DIR:?}/<name>" && ln -s "$RW_LEAN_DIR/<name>" .lake/packages` (one <name> per Lean project; prebuilt Mathlib comes from cache.mathlib.org). If RW_LEAN_DIR is unset, tell the user. If a Lean version is missing, add ELAN_HOME="$RW_LEAN_DIR/elan" to the lake commands.'
+  const lean = reads ? '' : ' A nested .git cannot be written in the work folder, so before `lake update` link the Lean packages out: if .lake/packages is missing or is a link to a folder outside $RW_LEAN_DIR, `mkdir -p .lake "${RW_LEAN_DIR:?}/<name>" && ln -sfn "$RW_LEAN_DIR/<name>" .lake/packages` (one <name> per Lean project; prebuilt Mathlib comes from cache.mathlib.org). If RW_LEAN_DIR is unset, tell the user. If a Lean version is missing, add ELAN_HOME="$RW_LEAN_DIR/elan" to the lake commands.'
   // 절대 금지는 NEVER 표 가운데 격리 안에서 듣는 넷을 짧게 (임시 폴더 밖 rm -rf 는 격리가 막는다)
   return `Shell commands run without asking in an OS sandbox: writes only to ${where}; no keys, app settings or connections to this computer (app data: workbench MCP tools); a new internet host asks the user when Web is off.${lean} If blocked ("operation not permitted"), tell the user; do not retry another way. Never, even if allowed: force push, git reset --hard, deleting main, writing workbench/.`
 }

@@ -2,7 +2,7 @@
  * 격리된 연구 대화가 Lean 꾸러미(Mathlib 등)를 두는 저장소 밖의 폴더 (12/23, 명세 125 PR 2).
  * Claude Code의 셸 격리는 작업 폴더 아래 모든 .git/hooks · .git/config 쓰기를 막아, Lake가 .lake/packages 안에 저장소를 받지 못한다.
  * 그 보호는 두고, 격리(agentSandbox.ts)의 쓰기를 이 폴더 하나에만 더 연다. 에이전트는 .lake/packages를 여기로 링크한다.
- * - 저장소마다 따로다: 한 저장소의 대화가 다른 저장소의 꾸러미를 바꾸면, 거짓 증명이 맞는 것으로 나올 수 있다. 같은 저장소의 본 폴더와 worktree 는 한 폴더를 함께 쓴다 (agentSandbox.ts leanRepoFor)
+ * - 작업 폴더마다 따로다 (worktree 도): 한 저장소의 대화가 다른 저장소의 꾸러미를 바꾸면, 거짓 증명이 맞는 것으로 나올 수 있다
  * - 폴더 자체를 링크로 바꿔 놓으면 다음 격리가 그 링크의 자리를 열게 된다. 그래서 고치지 못하는 파일(KEEP)을 안에 두고
  *   (격리는 막은 파일의 위 폴더를 옮기거나 지우지 못하게 한다), 링크인 폴더는 열지 않는다
  */
@@ -10,7 +10,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { isInside } from './fsutil.js'
+import { isInside, readJsonKeepingCorrupt, writeAtomic } from './fsutil.js'
 
 /** 폴더 안의, 격리가 쓰기를 막는 파일 */
 export const KEEP = '.keep'
@@ -26,26 +26,48 @@ export function agentCacheDir(o: { env?: NodeJS.ProcessEnv; home?: string; platf
 /** 실제 자리. 맥의 대소문자 접기까지 (격리 규칙과 맞게, fs.realpathSync.native) */
 const realNative = (p: string) => fs.realpathSync.native(p)
 
+/** 지우고 같은 이름으로 다시 만들면 달라지는 값. 리눅스는 inode 를 곧 다시 쓰므로 만든 시각도 본다 (맥은 inode 를 다시 쓰지 않고, 만든 시각은 touch 로 바뀐다) */
+const inode = (s: fs.Stats) => (process.platform === 'darwin' ? `${s.ino}` : `${s.ino}:${s.birthtimeMs}`)
+/** 작업 폴더가 그때 그 저장소인지 견주는 값: 폴더와 .git 의 inode (.git 이 링크면 가리키는 곳도). .git 이 없으면 없다고 적는다 */
+function repoId(at: string): string {
+  const dotGit = path.join(at, '.git'), l = fs.lstatSync(dotGit, { throwIfNoEntry: false })
+  const target = l?.isSymbolicLink() ? fs.statSync(dotGit, { throwIfNoEntry: false }) : undefined
+  return [inode(fs.statSync(at)), l ? inode(l) : 'none', ...(target ? [inode(target)] : [])].join(' ')
+}
+
+/** lean-repos.json 의 한 줄 (열쇠: 작업 폴더의 실제 경로). id: repoId, dir: lean/ 안의 폴더 이름 */
+interface LeanPin { id: string; dir: string }
+
 /**
- * 저장소 하나의 Lean 폴더를 만들고 실제 자리를 돌려준다. 만들지 못하거나, 링크거나, 앱 설정 폴더 · 작업 폴더와 겹치면 없음.
- * repo 와 own 은 agentSandbox.leanRepoFor 의 답이다 (repo: 실제 경로, worktree 면 본 폴더. own: 같은 경로에 다른 저장소가 왔을 때 폴더를 가르는 이름).
- * worktree 의 작업 폴더는 cwd 로 따로 받아 겹침을 본다
+ * 작업 폴더의 Lean 폴더를 만들고 실제 자리를 돌려준다. 만들지 못하거나, 링크거나, 앱 설정 폴더 · 작업 폴더와 겹치면 없음.
+ * 규칙은 하나다: 있던 폴더는 기록이 있고 모두 맞을 때만 준다. 그 밖에는(기록 없음 · 깨짐 · 옛 형식 · 다른 저장소) 모두 새 폴더다.
+ * - 기록은 에이전트가 읽지도 쓰지도 못하는 앱 설정 폴더의 lean-repos.json 에 둔다
+ * - 폴더 이름은 무작위로 짓고 기록에만 있다. 경로에서 계산하지 않으므로, 기록을 잃어도 앞 저장소의 폴더로 돌아가는 길이 없다
+ * - .git 의 내용은 읽지 않는다: 에이전트가 고칠 수 있어, 그것을 보고 다른 저장소의 폴더를 주면 꾸며서 열 수 있다. 그래서 worktree 도 본 폴더와 나누지 않는다
  */
-export function leanDirFor(repo: string, configDir: string, root = agentCacheDir(), cwd = repo, own = ''): string | undefined {
+export function leanDirFor(cwd: string, configDir: string, root = agentCacheDir()): string | undefined {
   try {
-    const key = realNative(repo), all = path.join(root, 'lean')
-    if (key !== repo) return undefined // 저장소를 정한 뒤에 그 자리가 링크로 바뀌었다
+    const at = realNative(cwd), all = path.join(root, 'lean')
     fs.mkdirSync(all, { recursive: true })
     const base = realNative(all)
     const config = fs.existsSync(configDir) ? realNative(configDir) : path.resolve(configDir)
-    if ([config, key, realNative(cwd)].some((d) => isInside(d, base) || isInside(base, d))) return undefined
-    const dir = path.join(base, `${path.basename(key).replace(/[^\w.-]/g, '-')}-${crypto.createHash('sha256').update(key + own).digest('hex').slice(0, 10)}`)
+    if (isInside(at, config)) return undefined // 에이전트가 기록을 고칠 수 있는 자리
+    if ([config, at].some((d) => isInside(d, base) || isInside(base, d))) return undefined
+
+    const file = path.join(config, 'lean-repos.json'), read = readJsonKeepingCorrupt<Record<string, LeanPin>>(file)
+    const pins = read && typeof read === 'object' && !Array.isArray(read) ? read : {}
+    const id = repoId(at), old = pins[at]
+    const kept = old?.id === id && typeof old.dir === 'string' && /^[\w.-]+-[0-9a-f]{16}$/.test(old.dir) ? old.dir : undefined
+    const name = kept ?? `${path.basename(at).replace(/[^\w.-]/g, '-')}-${crypto.randomBytes(8).toString('hex')}`
+    if (!kept) writeAtomic(file, `${JSON.stringify({ ...pins, [at]: { id, dir: name } }, null, 2)}\n`)
+
+    const dir = path.join(base, name)
     // 사용자가 폴더를 지운 뒤 남은 링크는 치우고 진짜 폴더로 다시 만든다 (그래야 그 저장소가 영영 막히지 않는다). lean/ 에는 어떤 격리도 쓰지 못해 링크는 사용자만 만들 수 있다
     try { if (fs.lstatSync(dir).isSymbolicLink()) fs.unlinkSync(dir) } catch { /* 없음 */ }
     fs.mkdirSync(dir, { recursive: true })
     if (!fs.lstatSync(dir).isDirectory()) return undefined
     const keep = path.join(dir, KEEP)
-    if (!fs.existsSync(keep)) fs.writeFileSync(keep, `Lean packages for ${key}. Delete this whole folder while no conversation is running; it is downloaded again.\n`, { flag: 'wx' })
+    if (!fs.existsSync(keep)) fs.writeFileSync(keep, `Lean packages for ${at}. Delete this whole folder while no conversation is running; it is downloaded again.\n`, { flag: 'wx' })
     return fs.lstatSync(keep).isFile() ? dir : undefined
   } catch { return undefined }
 }

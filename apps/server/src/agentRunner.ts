@@ -19,7 +19,7 @@ import { EXPLORE_AGENT, FILE_WRITE_TOOLS, MCP_NAME, type AgentRunner, type OneSh
 import { CHAT_EFFORTS, CLAUDE_START_MODEL, type ChatEffort, type ModelChoice } from '@rw/core/contract/agentChats'
 import { COMPACT_DEFAULTS, compactAtOf, compactWindowFor } from '@rw/core'
 import { defaultConfigDir } from './appKey.js'
-import { leanRepoFor,readRules, sandboxForRun } from './agentSandbox.js'
+import { readRules, sandboxForRun } from './agentSandbox.js'
 import { leanDirFor, leanEnv } from './agentCache.js'
 import { gitBoxEnv } from './gitBox.js'
 import { claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
@@ -254,9 +254,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     input.signal.addEventListener('abort', () => { abortController.abort(); done() }, { once: true })
     // 새 세션 · 되돌려 가른 세션의 id 는 앱이 정해 넘긴다 (12/2): 격리가 이 대화의 기록 폴더만 읽기를 열려면 시작 전에 알아야 한다. 이어 열면 그 세션 그대로
     const session = input.sessionId && !input.resumeAt ? input.sessionId : crypto.randomUUID()
-    // 쓰는 연구 대화의 Lean 꾸러미 폴더 (12/23 명세 125, agentCache.ts). 같은 저장소의 worktree 들은 한 폴더를 함께 쓴다
-    const leanRepo = input.appChat || input.central || input.write === 'read' ? undefined : leanRepoFor(input.cwd, defaultConfigDir())
-    const leanDir = leanRepo && leanDirFor(leanRepo.repo, defaultConfigDir(), undefined, input.cwd, leanRepo.own)
+    // 쓰는 연구 대화의 Lean 꾸러미 폴더 (12/23 명세 125, agentCache.ts)
+    const leanDir = input.appChat || input.central || input.write === 'read' ? undefined : leanDirFor(input.cwd, defaultConfigDir())
     const sandbox = await sandboxForRun(input, defaultConfigDir(), session, leanDir)
     input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable)
     const q = query({
