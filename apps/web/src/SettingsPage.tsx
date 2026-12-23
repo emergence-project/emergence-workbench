@@ -5,6 +5,7 @@ import { AppUpdate, useBundledApp } from './AppUpdate'
 import { AGENT_SUB_NAME, AgentSettings } from './AgentSettings'
 import { FeatureSettings } from './FeatureSettings'
 import { SyncSettings } from './SyncSettings'
+import { RepoSettings } from './ReposPage'
 import { BackupSettings } from './BackupSettings'
 import { PhoneSettings } from './PhoneSettings'
 import { MultiDeviceSettings } from './MultiDeviceSettings'
@@ -59,6 +60,8 @@ export const SETTINGS_PARTS = [
   { key: 'update', label: t('앱 기본정보', 'About this app') },
   { key: 'backup', label: t('백업', 'Backup') },
   { key: 'sync', label: t('동기화', 'Sync') },
+  // 저장소 (12/23): 레일에서 옮긴 모든 프로젝트의 표와 앱 저장소
+  { key: 'repos', label: t('저장소', 'Repositories') },
   { key: 'agents', label: t('에이전트', 'Agents') },
   // 기능 (11/27 사용자 결정 "실험 기능을 플러그인으로 설치 · 제거, 컴퓨터마다"): 내장 플러그인 설치 · 제거
   { key: 'features', label: t('기능', 'Features') },
@@ -231,6 +234,11 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
             {show('sync') && <section data-ui="동기화 묶음">
               <SecHead><h2>{t('동기화', 'Sync')}</h2></SecHead>
               <SyncSettings />
+            </section>}
+
+            {show('repos') && <section data-ui="모든 저장소">
+              <SecHead><h2>{t('저장소', 'Repositories')}</h2></SecHead>
+              <RepoSettings />
             </section>}
 
             {/* 여러 기기로 쓰기 (12/2): 예전 기기 관리 자리. 부위 이름(data-ui)은 옛 피드백과 맞게 그대로 */}

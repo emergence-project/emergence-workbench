@@ -127,7 +127,7 @@ const screenIcons = () => [
   { mark: Icon.feedback, name: t('피드백', 'Feedback'), meaning: t('모든 피드백', 'All feedback'), where: t('레일 아래', 'Bottom of the rail') },
   { mark: Icon.info, name: t('소개', 'About'), meaning: t('이 앱 소개', 'This About page'), where: t('레일 아래', 'Bottom of the rail') },
   { mark: Icon.projectInfo, name: t('프로젝트 정보', 'Project info'), meaning: t('그 프로젝트의 설명 · 시작일 · 현황 · 변경사항 · 규칙', 'That project\'s description, start date, status, changes and rules'), where: t('왼쪽 사이드바 맨 위', 'Top of the left sidebar') },
-  { mark: Icon.repo, name: t('저장소', 'Repository'), meaning: t('프로젝트마다 GitHub와 같은지 보고 동기화하기', 'See whether each project matches GitHub, and sync it'), where: t('레일', 'Rail') },
+  { mark: Icon.repo, name: t('저장소', 'Repository'), meaning: t('프로젝트마다 GitHub와 같은지 보고 동기화하기', 'See whether each project matches GitHub, and sync it'), where: t('에이전트의 왼쪽 사이드바 · 설정', 'Left sidebar of Agents, and Settings') },
   { mark: Icon.settings, name: t('설정', 'Settings'), meaning: t('앱 설정과 업데이트', 'App settings and updates'), where: t('레일 맨 아래', 'Bottom of the rail') },
   { mark: Icon.comment, name: t('기록', 'Records'), meaning: t('프로젝트의 메모 · 할 일 · 질문 · 지시', 'The project\'s memos, to-dos, questions and instructions'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: Icon.review, name: t('수정 검토', 'Edit review'), meaning: t('에이전트가 고친 노트를 변경사항마다 검토', 'Review each change agents made to notes'), where: t('왼쪽 사이드바', 'Left sidebar') },
