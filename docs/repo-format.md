@@ -448,8 +448,9 @@ workbench/notes/
 | `claims` | 주장 목록. 아래 |
 | `task`, `end-condition`, `avoid`, `conclusion`, `issues`, `judged`, `state`, `check`, `end-check`, `ask`, `answers`, `proposal` | 형식 2에서 본문 · 주장으로 옮겼거나 없앤 칸. 파일에 있어도 읽지 않고 그대로 둔다 |
 
-- **주장 하나.** `{id, statement, block?, evidence, condition?, negative?, question?, from?, verdict?, reason?, judged-at?, sent-at?, mark?, history?, replaced-by?}`.
+- **주장 하나.** `{id, statement, block?, evidence, uses?, tried?, condition?, negative?, question?, from?, verdict?, reason?, judged-at?, sent-at?, mark?, history?, replaced-by?}`.
   - `id`는 `C-01` 꼴이고 한 작업 안에서 겹치지 않는다. `statement`는 필수다. `evidence`는 필수인 목록이고 비어도 된다. 근거 하나는 `{kind, ref?, note?, level?}`다. `level`은 문헌 근거의 확인 수준(`full` 원문 확인 · `abstract` 초록만)이고 `kind: lit`에만 적는다. 다른 근거의 `level`과 모르는 값은 오류다(2026-12-18~).
+  - `uses`(2026-12-23~)는 이 주장이 기댄 다른 정리의 목록이다: `{theorem, conditions: [{condition, why}]}`. `theorem`은 블록의 이름표나 정리의 이름이고, 조건마다 여기서 성립하는 까닭을 적는다. `tried`(2026-12-23~)는 막힌 길의 목록이다: `{at, method, why, evidence?}`. `evidence`(실행 id · 반례 · 오류)가 있으면 근거로 확인한 실패, 없으면 근거 없이 그만둔 것이다.
   - 근거 하나는 `{kind, ref?, note?}`이고 `kind`는 `run`(계산, `ref` = 실행 id) · `lit`(문헌) · `reason`(추론) · `user`(사용자 판단) 넷뿐이다. 다른 값은 오류다.
   - `block`은 이 주장이 확인하는 노트 블록의 이름표(소문자와 숫자 다섯 글자, `rw-claim`)다. `replaces`로 바꾼 새 주장에 앱이 그대로 옮긴다(2026-12-22~).
   - `negative`는 `true` · `false`이고 뜻은 「안 됨」(부정 결과) 하나다.
@@ -460,6 +461,7 @@ workbench/notes/
   - 칸: `taskId?` · `chat?`(MCP 입구가 붙이는 앱 안 대화 id) · `baseHash?` · `title?` · `slug?`(둘은 만들 때만 읽음) · `plan?{goal, endCondition[], plan}` · `summary?`(2절) · `process?`(3절) · `issues?`(4절) · `claims?{add[], update[]}` · `next?[]` · `outputs?[]`. 다른 칸은 400이다(판정 · 지문 · `from` · `plan-by` · 상태 · 옛 `kind` · `conclusion` 등).
   - 보낸 절은 그 절 본문을 통째로 바꾸고, 빈 글은 그 절을 비운다. 1절과 5절의 바이트는 바뀌지 않는다. 보낸 글이 절의 틀을 깨면(줄 맨 앞의 `## 1.` … `## 5.`, 닫지 않은 코드 울타리) 400이다. 서버는 쓰기 전에 다섯 절의 글이 있어야 할 글과 바이트로 같은지 견준다(2026-12-22~). 작업을 만들 때 1절에 적는 글도 같다.
   - 주장 id는 서버가 `C-01`부터 매긴다. `claims`는 하나라도 실패하면 아무것도 저장하지 않는다. `update`는 `id`와 보낸 에이전트 칸(`statement` · `evidence` · `condition` · `negative` · `question`)만 고친다.
+  - `uses`는 `{theorem, conditions: [{condition, holds, why}]}`로 보내고, `holds`가 거짓인 조건이 하나라도 있으면 보고 전체를 거절한다. `tried`는 더하기만 한다: 앞의 것은 바뀌거나 빠지지 않고, `tried`만 보낸 `update`는 주장의 판정과 상태를 바꾸지 않는다.
   - 판정한 주장을 고칠 때: `verdict: send-back`인 주장을 고치면 판정 칸(`verdict` · `reason` · `judged-at` · `sent-at` · `mark`)이 `history`로 내려가고(`by: rereport`) 판정 대기가 된다. 다른 판정은 판정과 `mark`를 그대로 둔다. `add`의 `replaces`는 옛 주장에 `replaced-by`를 적고, 옛 판정이 `send-back`이면 `history`로 내린다(`by: replaced`).
   - 아직 전달하지 못한 의견(`send-back`인데 `sent-at` 없음)이 있는 주장을 에이전트가 그 의견을 읽지 않은 채 고치거나 바꾸면 409이고 아무것도 쓰지 않는다. 답의 `error`에 의견의 글과 다시 보낼 `baseHash`가 있다. 그 `baseHash`(또는 `read_task`의 `v2.reportHash`)로 다시 보내면 받고, 그때를 `sent-at`으로 적어 `history`로 내린다. 의견의 글 없이 돌려주는 해시(보고의 응답 · 다른 409의 `currentHash`)는 판정 마디가 지금 값이 아니어서 의견을 읽은 것으로 치지 않는다(2026-12-22~).
   - `plan`은 `plan-by: none`일 때 한 번만 받는다: 1절에 「목표 / 끝낼 조건 / 계획」 소제목으로 적고 `plan-by: agent`로 바꾼다. 그 밖에는 409다.
@@ -478,7 +480,7 @@ workbench/notes/
 - **노트의 출처 링크 (2026-12-23~).** `[작업 제목 · C-05](../tasks/<작업 id>.md#claim=C-05&mark=<sha256>)`. Markdown 노트의 글 뒤에 적는 보통 링크다. `mark`는 넣을 때 그 주장의 지문을 해시한 값이고, `at` · `git`과 항목의 차례는 넣지 않는다. 앱이 넣은 것과 사람 · 에이전트가 손으로 적은 것을 똑같이 읽는다. 머리말과 코드 안의 링크는 세지 않는다. 이 링크를 모르는 도구에서는 작업 파일로 가는 링크로 보인다.
 - **판정 때의 지문 (`mark`).** `{version: 1, at, items[], more[]}`. 네 판정 모두에 적는다. 항목은 `{kind, ref?, path?, hash, git?}`이고 `hash`는 전체 SHA-256이다. 적지 못한 항목은 `hash` 없이 `skip: too-many | no-access`다.
   - `statement` · `condition` · `question` · `negative`(주장의 칸, 늘 넷) · `run`(`ref` = 실행 id, `runs.jsonl`의 그 줄) · `file`(그 실행의 `out` · `in`마다 하나, `path` = 저장소 기준 경로, `git` = 판정 때 git이 추적했나. 작업물은 `ref` = `<작업물 id>@<판>`) · `lit`(`ref` = 문헌 id, 서지의 키 · DOI · arXiv 번호) · `record`(`ref` = 기록 id, 본문) · `note`(`ref` = 근거의 차례, 추론 근거와 문헌 근거의 글). 저장소 안의 원문 PDF(`workbench/materials/` 등)는 `file`로 따로 적는다. 라이브러리의 PDF는 저장소 밖이라 적지 않는다.
-  - `more`(2026-12-22~, 항목의 모양은 `items`와 같고 비어도 적는다): `evidence-note`(`ref` = 실행 id · 기록 id, 그 근거의 글) · `level`(`ref` = 문헌 id, 확인 수준) · `correction`(`ref` = 정정한 실행 id, 판정 때 알던 정정마다 하나). 빈 글은 적지 않는다. `more`가 없는 지문은 그 전의 것이라, 지금 글이나 확인 수준이 있는 근거만 「비교 못 함」이고, 정정은 예전처럼 시각으로 가린다(정정의 `at`이 지문의 `at`과 같거나 뒤면 바뀜). 이 칸을 모르는 옛 판의 앱은 `items`만 견주고, 판정을 새로 적지 않는 한 `more`를 그대로 둔다.
+  - `more`(2026-12-22~, 항목의 모양은 `items`와 같고 비어도 적는다): `evidence-note`(`ref` = 실행 id · 기록 id, 그 근거의 글. `ref`가 `uses`면 쓴 정리와 그 조건) · `level`(`ref` = 문헌 id, 확인 수준) · `correction`(`ref` = 정정한 실행 id, 판정 때 알던 정정마다 하나). 빈 글은 적지 않는다. `more`가 없는 지문은 그 전의 것이라, 지금 글이나 확인 수준이 있는 근거만 「비교 못 함」이고, 정정은 예전처럼 시각으로 가린다(정정의 `at`이 지문의 `at`과 같거나 뒤면 바뀜). 이 칸을 모르는 옛 판의 앱은 `items`만 견주고, 판정을 새로 적지 않는 한 `more`를 그대로 둔다.
   - 바뀜: 해시가 다름 · 실행이 정정됨(`supersedes`, 판정 때 알던 정정은 뺀다) · 근거가 더해지거나 빠짐 · git이 추적하던 파일이 없음. 비교 못 함: git 밖 파일이 없음 · 읽기 권한 없음 · 300개를 넘는 폴더 · `skip` · 서지를 찾지 못함 · 지문이 없거나 모르는 `version`.
 - **실행 기록 (`workbench/tasks/<id>.runs.jsonl`, `POST /api/researches/:rid/task-runs`, MCP `record_run`).** 한 줄이 실행 하나인 JSON이다. 덧붙이기만 한다: 있는 줄을 고치거나 지우지 않는다. 작업 목록은 `.md`만 읽는다.
   - 에이전트가 넘기는 칸: `requestId`(필수) · `cmd` · `result` · `out?[]` · `kind?`(`calc` · `formal` · `build`, 비우면 줄에 적지 않고 `calc`로 읽는다) · `checks?{taskId, runId, result: match|mismatch|unable|no-criterion, criterion?, diff?}`(`match` · `mismatch`는 `criterion`이 필수, 기준 없이 다시 돌린 검산 `no-criterion`은 `diff`가 필수) · `in?[]` · `ext?[]`(`주소@40자 커밋`만) · `compare?`(`{rtol?, atol?}` 또는 글) · `supersedes?` · `lean?` · `finding?`(아래). 작업을 고르는 칸: `taskId?` · `chat?` · `title?` · `slug?`.
@@ -676,6 +678,7 @@ chapters:
 - **명령에 주는 환경:** `RW_CHECK_LEAN`(= `lean`)과 `RW_CHECK_OUT`(결과를 적을 파일). 명령은 저장소가 아니라 앱 설정 폴더의 사본에서 돈다. 사본에는 `verification.yaml` · `tools` · `lean`의 파일만 있고(`.lake` · `.git` · `__pycache__`와 링크는 뺀다, 파일 하나 10MB, 모두 100MB까지), 쓰기는 사본의 `<lean>/.lake`와 `TMPDIR`만 된다.
 - **`RW_CHECK_OUT`의 꼴:** `{version: 1, items: [{label, name, file, line?, statement, stage, assumes, axioms}], problems: []}`. `stage`는 `failed` · `statement` · `conditional` · `proved` · `definition`이다. 앱이 공리와 가정을 보고 `proved`를 낮출 수 있다.
 - **`workbench/verification/lean.json`** (앱만 쓴다): `{format: 1, at, print, code, report}`. `print` = 허락한 것의 지문, `code` = Lean 코드의 지문. 앱은 이 글의 해시를 설정 폴더 `verification/checks.json`에 적고, 다르면 결과를 보이지 않는다.
+- **`workbench/verification/meaning/<이름표>.json`** (앱만 쓴다, 뜻 점검의 결과): `{format: 1, at, agent, model?, result, statement, differences, seen}`. `result`는 `same` · `different`, `statement`는 검증한 것을 옮긴 글(Markdown · LaTeX), `differences`는 갈리는 점의 목록이다. `seen`(`block` · `lean?` · `runs?`)은 점검한 글 · Lean 문장 · 계산의 지문이고, 지금 것과 다르면 화면에 「다시 확인」이 붙는다. 다시 점검하면 파일을 바꾸므로 앞의 것은 git 이력에 있다.
 - Lean 코드에서는 `@[claim "이름표"]`가 노트의 블록(`rw-claim`)을 가리킨다.
 
 ## 11. 앱 설정 (연구 저장소 밖)
@@ -977,7 +980,7 @@ versions:                       # 오래된 것부터
 ### 17.3 판
 
 - **건네기.** 같은 대화(대화 밖이면 같은 에이전트)가 같은 이름을 다시 건네면 그 폴더의 새 판이 되고 상태는 다시 `waiting`, 보관했으면 꺼낸다. 다른 대화면 새 폴더.
-- 건넨 파일은 옮긴다(git에 오르지 않은 파일, 임시 폴더의 파일). git이 추적하는 파일은 그대로 두고 복사한다. 저장소 · 임시 폴더 밖, 링크, 폴더, `.git` 안, 이미 작업물인 파일은 거절한다.
+- 저장소 안의 파일은 커밋 전이어도 원본을 그대로 두고 복사한다(2026-12-23~). 임시 폴더의 파일은 옮긴다. 저장소 · 임시 폴더 밖, 링크, 폴더, `.git` 안, 이미 작업물인 파일은 거절한다.
 - **사용자 고침.** 사용자가 폴더에서 지금 판을 고쳐 저장하면, 앱이 목록을 읽을 때 마지막 판의 `sha`와 견주어 달라졌으면 그 내용을 `.versions/<n+1>/`에 복사하고 `by: me`인 새 판으로 적는다. 기다림이었으면 확인함으로 센다. 예전 판의 사본은 그대로 남아 연다.
 - **앱에서 고치기**(명세 92): 글 형식(`md · txt · tex · tikz · svg · csv · tsv`)인 작업물은 작업물 정보 칸의 「수정」이나 작업물 탭의 「편집」으로 앱 안에서 고친다. 저장하면 지금 판 파일을 바꾸고 위 「사용자 고침」과 같이 `by: me`인 새 판이 된다. 사용자만(에이전트 호출 403), 읽을 때의 `output.yaml` hash가 같고 지금 판이 마지막 판의 `sha`와 같을 때만(폴더에서 고친 것을 아직 판으로 세지 않았으면 409). 10MB가 넘거나 git 밖인 파일은 거절한다. 에이전트는 고치지 않고 `add_output`으로 다음 판을 건넨다.
 - **10MB가 넘는 파일**은 git에서 뺀다: 작업물 폴더의 `.gitignore`에 그 이름 한 줄(`* ? [ ] ! #`와 앞뒤 공백은 `\`로). 이 컴퓨터에만 있고(화면 「이 컴퓨터에만」 · 「git 밖」), 지금 판의 사본을 두지 않으며 사용자 고침도 판으로 세지 않는다. 새 판이 오면 앞 판의 파일을 `.versions/<n>/`로 옮겨 둔다.

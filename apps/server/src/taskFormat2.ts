@@ -94,6 +94,8 @@ const historyOk = (v: unknown) => isRec(v) && oneOf(v.verdict, VERDICTS) && optT
 const markOk = (v: unknown) => isRec(v) && typeof v.version === 'number' && optText(v, 'at') && Array.isArray(v.items) && v.items.every(isRec) && (v.more === undefined || (Array.isArray(v.more) && v.more.every(isRec)))
 const fromOk = (v: unknown) => isRec(v) && isText(v.chat) && (v.turn === undefined || (Number.isInteger(v.turn) && Number(v.turn) >= 0))
 
+const useOk = (v: unknown) => isRec(v) && isText(v.theorem) && Array.isArray(v.conditions) && v.conditions.every((c) => isRec(c) && isText(c.condition) && isText(c.why))
+const triedOk = (v: unknown) => isRec(v) && isText(v.method) && isText(v.why) && optText(v, 'at') && optText(v, 'evidence')
 /** 주장 하나의 모양이 틀린 까닭 (맞으면 null) */
 function claimProblem(v: unknown): string | null {
   if (!isRec(v)) return tl('주장은 { id, statement, evidence } 꼴로 적어야 합니다.', 'A claim must be written as { id, statement, evidence }.')
@@ -106,6 +108,8 @@ function claimProblem(v: unknown): string | null {
   if (v.block !== undefined && (typeof v.block !== 'string' || !/^[a-z0-9]{5}$/.test(v.block))) return tl(`${where}: block은 블록의 이름표(소문자와 숫자 다섯 글자)입니다.`, `${where}: block is a block label (five lowercase letters or digits).`)
   if (v.negative !== undefined && typeof v.negative !== 'boolean') return tl(`${where}: negative는 true · false입니다.`, `${where}: negative is true or false.`)
   if (v.verdict !== undefined && v.verdict !== null && !oneOf(v.verdict, VERDICTS)) return tl(`${where}: verdict는 ${VERDICTS.join(' · ')} 중 하나입니다.`, `${where}: verdict is one of ${VERDICTS.join(' · ')}.`)
+  if (v.uses !== undefined && (!Array.isArray(v.uses) || !v.uses.every(useOk))) return tl(`${where}: uses는 { theorem, conditions: [{ condition, why }] } 목록입니다.`, `${where}: uses is a list of { theorem, conditions: [{ condition, why }] }.`)
+  if (v.tried !== undefined && (!Array.isArray(v.tried) || !v.tried.every(triedOk))) return tl(`${where}: tried는 { method, why, evidence, at } 목록입니다.`, `${where}: tried is a list of { method, why, evidence, at }.`)
   if (v.from !== undefined && !fromOk(v.from)) return tl(`${where}: from은 { chat, turn }입니다.`, `${where}: from is { chat, turn }.`)
   if (v.mark !== undefined && !markOk(v.mark)) return tl(`${where}: mark는 { version, at, items[], more[] }입니다.`, `${where}: mark is { version, at, items[], more[] }.`)
   if (v.history !== undefined && (!Array.isArray(v.history) || !v.history.every(historyOk))) return tl(`${where}: history는 { verdict, reason, at, sent-at, ended-at, by } 목록입니다.`, `${where}: history is a list of { verdict, reason, at, sent-at, ended-at, by }.`)
@@ -152,12 +156,13 @@ export function inspectFormat2(data: Rec, issue: (key: string, message: string) 
 /**
  * 보고의 baseHash (명세 102 절 5): 에이전트 구역과 사용자 구역 셋(1절 · 5절 · 판정)을 따로 해시해 점으로 이은 글.
  * 충돌 검사는 첫 마디(에이전트 구역)만 본다: 사용자가 1 · 5절이나 판정을 고친 직후의 보고가 거절되지 않는다.
+ * 막힌 길(tried)은 더하기만 하고 주장의 상태를 바꾸지 않으므로 넣지 않는다: 막힌 길만 적은 보고는 사용자 차례를 만들지 않는다.
  * 사용자가 누른 다음 일의 시작 · 버림(started · dropped)은 에이전트 구역에 넣지 않는다.
  */
 export function reportHashOf(t: { sections?: TaskSections | undefined; claims: readonly Claim[]; next: Task['next']; outputs: readonly string[]; planBy: string; planConfirmedAt?: string | undefined; closed?: unknown }): string {
   const h = (v: unknown) => hashOf(JSON.stringify(v)).slice(0, 10)
   const agent = h([t.sections?.summary ?? '', t.sections?.process ?? '', t.sections?.issues ?? '',
-    t.claims.map((c) => [c.id, c.statement, c.evidence, c.condition ?? '', c.negative === true, c.question ?? '']),
+    t.claims.map((c) => [c.id, c.statement, c.evidence, c.condition ?? '', c.negative === true, c.question ?? '', ...(c.uses?.length ? [c.uses] : [])]),
     t.next.filter((n) => !n.started && !n.dropped).map((n) => [n.task, n.endCondition ?? '', n.near ?? '', n.gap ?? '', n.rests ?? [], n.first ?? '']), t.outputs])
   const plan = h([t.sections?.plan ?? '', t.planBy, t.planConfirmedAt ?? ''])
   const opinion = h(t.sections?.opinion ?? '')
@@ -193,6 +198,8 @@ const claimOf = (v: Rec): Claim => C.Claim.parse(prune({
   statement: str(v.statement),
   block: v.block,
   evidence: recs(v.evidence).map((e) => prune({ kind: e.kind, ref: str(e.ref), note: str(e.note), level: str(e.level) })),
+  uses: recs(v.uses).length ? recs(v.uses).map((u) => ({ theorem: str(u.theorem), conditions: recs(u.conditions).map((c) => ({ condition: str(c.condition), why: str(c.why) })) })) : undefined,
+  tried: recs(v.tried).length ? recs(v.tried).map((x) => ({ at: str(x.at), method: str(x.method), why: str(x.why), evidence: str(x.evidence) })) : undefined,
   condition: str(v.condition),
   negative: v.negative === true ? true : undefined,
   question: str(v.question),

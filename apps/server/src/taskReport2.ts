@@ -89,6 +89,19 @@ export function lowerVerdict(claim: Rec, by: (typeof C.HISTORY_BY)[number], at: 
 const evidenceOut = (e: z.output<typeof C.ClaimEvidence>): Rec => ({ kind: e.kind, ...(e.ref?.trim() ? { ref: e.ref.trim() } : {}), ...(e.note?.trim() ? { note: e.note.trim() } : {}), ...(e.level ? { level: e.level } : {}) })
 const setText = (claim: Rec, key: string, v: string | undefined) => { if (v === undefined) return; if (v.trim()) claim[key] = v.trim(); else delete claim[key] }
 
+/** 쓴 정리마다 조건이 여기서 성립해야 근거로 받는다 (명세 123 C13) */
+const usesOut = (uses: z.output<typeof C.ReportUse>[]): Rec[] => uses.map((u) => {
+  const no = u.conditions.find((c) => !c.holds)
+  if (no) throw new WorkbenchError(400, tl(`조건이 맞지 않는 정리는 근거로 받지 않습니다: ${u.theorem} — ${no.condition}. 그 정리를 빼고 다시 보고하고, 이 시도는 tried에 적으세요.`, `A theorem whose conditions do not hold here is not accepted as a ground: ${u.theorem} — ${no.condition}. Report again without it, and write the attempt in tried.`))
+  return { theorem: u.theorem, conditions: u.conditions.map((c) => ({ condition: c.condition, why: c.why })) }
+})
+/** 막힌 길을 더한다. 같은 방법과 까닭은 한 번만 */
+const addTried = (claim: Rec, tried: z.output<typeof C.ReportTried>[] | undefined, at: string): void => {
+  const had = Array.isArray(claim.tried) ? claim.tried.filter(isRec) : []
+  const fresh = (tried ?? []).filter((x) => !had.some((h) => h.method === x.method && h.why === x.why && (h.evidence ?? '') === (x.evidence ?? '')))
+  if (fresh.length) claim.tried = [...had, ...fresh.map((x) => ({ at, method: x.method, why: x.why, ...(x.evidence ? { evidence: x.evidence } : {}) }))]
+}
+
 /**
  * 보고를 글에 입힌다 (순수 함수: 파일을 쓰지 않는다). 돌려주는 글은 다시 읽어 형식 2 검사를 통과한 것이다.
  * 거절(예외)이면 아무것도 바뀌지 않는다.
@@ -153,6 +166,10 @@ export function applyReport(t: Task, content: string, body: Report, now: Date): 
     setText(claim, 'condition', u.condition)
     setText(claim, 'question', u.question)
     if (u.negative === true) claim.negative = true; else if (u.negative === false) delete claim.negative
+    if (u.uses) { if (u.uses.length) claim.uses = usesOut(u.uses); else delete claim.uses }
+    addTried(claim, u.tried, at)
+    // 막힌 길만 적은 것은 주장을 고친 것이 아니다: 판정과 상태가 그대로다
+    if (Object.keys(u).every((k) => k === 'id' || k === 'tried')) continue
     // 재보고: 「의견 보내기」를 받은 주장을 고치면 판정이 이력으로 내려가고 판정 대기가 된다. 다른 판정(승인 · 멈춤 · 폐기)과 지문은 그대로 둔다
     // 여기 온 의견은 에이전트가 읽은 것이다(reportTask2의 needOpinionsRead). 대화로 넣은 적이 없으면 읽고 답한 지금이 전달된 때다
     if (claim.verdict === 'send-back') { claim['sent-at'] ??= at; lowerVerdict(claim, 'rereport', at) }
@@ -173,6 +190,8 @@ export function applyReport(t: Task, content: string, body: Report, now: Date): 
     setText(claim, 'condition', a.condition)
     setText(claim, 'question', a.question)
     if (a.negative === true) claim.negative = true
+    if (a.uses?.length) claim.uses = usesOut(a.uses)
+    addTried(claim, a.tried, at)
     // 블록을 확인하던 주장을 새 주장으로 바꾸면 블록도 새 주장을 따라간다 (명세 123)
     if (typeof block === 'string') claim.block = block
     claims.push(claim)

@@ -2016,5 +2016,15 @@
   "Lean 문장": "Lean statement",
   "Lean 코드 열기": "Open the Lean code",
   "작업에서 보기": "Open in the task",
-  "확장 버튼 구분선": "Extension buttons divider"
+  "확장 버튼 구분선": "Extension buttons divider",
+  "뜻 점검 결과": "Meaning check result",
+  "뜻 점검 다시 확인": "Meaning check needs recheck",
+  "갈리는 점": "Differences in meaning",
+  "검증한 식": "What was verified",
+  "블록 뜻 점검": "Meaning check of the block",
+  "뜻 점검 맡기기": "Have the meaning checked",
+  "뜻 점검 창": "Meaning check window",
+  "뜻 점검 보내기": "Send the meaning check",
+  "쓴 정리": "Theorems used",
+  "막힌 길": "Methods tried"
 }

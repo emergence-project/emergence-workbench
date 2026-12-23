@@ -110,6 +110,10 @@ export function registerTaskTools(server: McpServer, o: {
   // 입력을 strict로 받는다: 판정 · 지문 · from · plan-by · 상태 같은 모르는 칸을 조용히 버리지 않고 거절한다
   const evidence = z.object({ kind: z.enum(C.EVIDENCE_KINDS), ref: z.string().optional(), note: z.string().optional(), level: z.enum(C.EVIDENCE_LEVELS).optional().describe('Only with kind lit: full = you read the full text, abstract = the abstract only') }).strict()
   const claimId = z.string().regex(C.CLAIM_ID)
+  const extra = {
+    uses: z.array(C.ReportUse).optional().describe('Every other theorem this claim rests on (theorem = block label or its name), with each of its conditions checked here: holds and why. A theorem with a condition that does not hold is refused'),
+    tried: z.array(C.ReportTried).optional().describe('Methods that failed: method, why, and evidence (run id, counterexample, error) when you confirmed the failure; without evidence it means you gave up. Entries are only added, never removed, and do not change the state of the claim'),
+  }
   server.registerTool('report_task', {
     title: 'Report on a delegated task',
     description: 'Write your report into a task instead of editing its file. Two contracts, by task format. '
@@ -135,8 +139,8 @@ export function registerTaskTools(server: McpServer, o: {
       process: z.string().optional().describe('Format 2: section 3 과정 (Markdown)'),
       issues: z.union([z.string(), z.array(z.object({ text: z.string(), impact: z.string().optional(), next: z.number().int().positive().optional() }))]).optional().describe('Format 2: section 4 남은 문제 (Markdown string). Old format result: list of open issues'),
       claims: z.object({
-        add: z.array(z.object({ statement: z.string(), evidence: z.array(evidence), condition: z.string().optional(), negative: z.boolean().optional(), question: z.string().optional(), replaces: claimId.optional() }).strict()).optional(),
-        update: z.array(z.object({ id: claimId, statement: z.string().optional(), evidence: z.array(evidence).optional(), condition: z.string().optional(), negative: z.boolean().optional(), question: z.string().optional() }).strict()).optional(),
+        add: z.array(z.object({ statement: z.string(), evidence: z.array(evidence), condition: z.string().optional(), negative: z.boolean().optional(), question: z.string().optional(), replaces: claimId.optional(), ...extra }).strict()).optional(),
+        update: z.array(z.object({ id: claimId, statement: z.string().optional(), evidence: z.array(evidence).optional(), condition: z.string().optional(), negative: z.boolean().optional(), question: z.string().optional(), ...extra }).strict()).optional(),
       }).strict().optional().describe('Format 2: claims to add or update'),
       next: z.array(z.object({ task: z.string(), endCondition: z.string().optional(), near: z.string().optional(), gap: z.string().optional(), rests: z.array(claimId).optional(), first: z.string().optional() }).strict()).optional().describe('Proposed next tasks; the user starts them in the app. near, gap, rests, first: format 2 topic candidates'),
       outputs: z.array(z.string()).optional().describe('Files, data folders, commits or output ids the work made'),

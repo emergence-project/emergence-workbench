@@ -180,9 +180,28 @@ try {
   await eventually(async () => /앱이 적은 것과 다릅니다/.test(await ui('블록 Lean 증명').innerText()), '고친 결과 파일을 알리지 않는다')
   assert.equal(await ui('Lean 단계').count(), 0, '손으로 고친 결과를 보였다')
 
+  // 뜻 점검 (차례 4): 새 대화에 맡기고, 그 대화가 보고하면 검증한 식과 갈리는 점이 보인다. 예제의 대화는 가짜라 보고는 여기서 보낸다
+  await fs.writeFile(path.join(repo, 'workbench/verification/lean.json'), result)
+  await page.reload()
+  await band(0).click()
+  await shows(ui('블록 뜻 점검'), '안 함', '점검하기 전')
+  await ui('뜻 점검 맡기기').click()
+  await page.screenshot({ path: path.join(out, 'meaning-start.png') })
+  const opened = page.waitForResponse((r) => r.url().endsWith('/verification/meaning/start'))
+  await ui('뜻 점검 보내기').click()
+  const { chat } = await (await opened).json()
+  const told = await fetch(`${base.href}api/researches/${encodeURIComponent(rid)}/verification/meaning`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-agent': 'claude-code' }, body: JSON.stringify({ chat, label: 'a1b2c', result: 'different', statement: 'If Kempe swaps are valid, every **loopless** finite planar graph $G$ satisfies $\\chi(G) \\le 5$.', differences: ['The Lean statement excludes loops. Should the theorem say so?'] }) })
+  assert(told.ok, await told.text())
+  await shows(ui('뜻 점검 결과'), '다름', '뜻 점검의 결과')
+  await shows(ui('갈리는 점'), 'excludes loops', '갈리는 점')
+  assert.equal(await ui('검증한 식').locator('.katex').count() > 0, true, '검증한 식을 수식으로 그리지 않았다')
+  await ui('검증한 식').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: path.join(out, 'meaning.png') })
+
   // 끼워 넣은 블록
   await page.goto(note('inset'))
-  await shows(page.locator('.nb[data-embed="0"] [data-ui="블록 띠 상태"]'), '승인', '끼워 넣은 블록의 띠')
+  // 판정의 때는 분까지만 적혀, 분이 바뀐 뒤에 온 「다름」이면 「다시 확인」이다
+  await eventually(async () => /승인|다시 확인/.test(await page.locator('.nb[data-embed="0"] [data-ui="블록 띠 상태"]').innerText()), '끼워 넣은 블록의 띠에 원래 블록의 상태가 없다')
   await page.screenshot({ path: path.join(out, 'inset.png') })
 
   // 확장을 끄면 띠가 빈다

@@ -15,24 +15,30 @@ import { writesFormat2 } from '../../taskFormat2.js'
 import { startTask } from '../../taskStart.js'
 import { TITLE_MAX } from '../../tasks.js'
 import { WorkbenchError } from '../../workbench.js'
+import type { CheckAt } from './check.js'
 import { verificationList } from './list.js'
+import { materialText } from './material.js'
 
 /** 새 대화에 주는 안내 (도구 안내처럼 영어) */
 const guide = (label: string) => [
   `Claim C-01 already holds the block (label ${label}). Report on that claim: read_task for baseHash, then report_task claims.update with id C-01 and its evidence, condition and question. Do not add a second claim for the same statement.`,
   'Look for a counterexample by computation first, and say what range you covered. If you find one, set negative: true with the run as evidence. If not, prove as much as the statement needs. Log every calculation and formal check with record_run, and give each calculation its finding.',
-  'Do not edit the block in the note. If the statement has to change, say how in the claim question and let the user decide. If you use another theorem, check that its conditions hold here and write that down.',
+  'Do not edit the block in the note. If the statement has to change, say how in the claim question and let the user decide. If you use another theorem, list it in uses of the claim with each of its conditions checked here; one whose conditions do not hold is refused.',
+  'When a method fails, add it to tried of the claim at once, with the run, counterexample or error that shows it. That does not change the state of the claim.',
 ].join('\n')
 
-export async function handBlock(place: DocPlace, rid: string, { block: seen, note, start }: z.output<typeof HandBlockBody>, chats: AgentChats | undefined, now = new Date()): Promise<Task> {
+export async function handBlock(place: DocPlace, rid: string, { block: seen, note, start, material = true }: z.output<typeof HandBlockBody>, chats: AgentChats | undefined, check?: CheckAt, now = new Date()): Promise<Task> {
   const wb = place.wbOf(rid)
   // 노트에 이름표를 적기 전에 거절할 것을 먼저 본다
   if (!writesFormat2(wb)) throw new WorkbenchError(409, t('이 프로젝트는 작업 형식 2를 켜지 않아 맡길 수 없습니다', 'This project has not turned on task format 2, so blocks cannot be handed over'))
   const busy = () => new WorkbenchError(409, t('이미 맡긴 블록입니다. 그 작업에서 의견을 보내 이어 가세요', 'This block is already handed over. Send a comment in its task to continue'))
-  const current = (await verificationList(wb, place.lib)).blocks.find((b) => b.doc === seen.doc && b.n === seen.n)
+  const list = (await verificationList(wb, place.lib, null, check)).blocks
+  const current = list.find((b) => b.doc === seen.doc && b.n === seen.n)
   if (current && !canHandOver(current.state, !!current.claim?.closed)) throw busy()
   // 여기부터는 동기다: 다른 요청이 끼어 같은 블록을 두 번 맡기지 않는다 (taskStart.ts와 같다)
   const label = labelBlock(place, rid, seen)
+  // 이름표를 막 붙인 블록이면 앞에서 읽은 목록에 아직 없다
+  const more = material ? materialText(wb, list.map((b) => (b === current ? { ...b, label } : b)), label) : ''
   const kind = blockKindName(seen.kind), found = placedBlocks(wb).find((p) => p.block.label === label)?.block
   const first = seen.body.split('\n').find((l) => l.trim())?.trim() ?? label
   const title = [...`${kind}: ${seen.title || first}`].slice(0, TITLE_MAX).join('')
@@ -46,5 +52,5 @@ export async function handBlock(place: DocPlace, rid: string, { block: seen, not
   const end = seen.kind === 'definition'
     ? t('주장 C-01에 답을 아는 예에서 계산한 값과, 알려진 답과 견준 결과가 근거로 있다.', 'Claim C-01 has values computed on examples with known answers, compared with those answers, as evidence.')
     : t('주장 C-01에 근거가 있다: 반례, 또는 범위를 적은 계산이나 증명.', 'Claim C-01 has evidence: a counterexample, or a computation with its range or a proof.')
-  return startTask(wb, rid, { title, task: goal, endCondition: end, references: [seen.doc], slug: `${seen.kind}-${label}`, start }, chats, now, { statement: seen.body.trim(), block: label, more: guide(label) }).task
+  return startTask(wb, rid, { title, task: goal, endCondition: end, references: [seen.doc], slug: `${seen.kind}-${label}`, start }, chats, now, { statement: seen.body.trim(), block: label, more: [guide(label), ...(more ? [more] : [])].join('\n\n') }).task
 }

@@ -2,19 +2,22 @@
  * 기계 검증 확장의 서버 쪽 (명세 123): 프로젝트의 블록과 그 상태를 한 목록으로 주고(list.ts), 블록 하나를 새 대화에 맡기고(handOver.ts),
  * 사용자가 허락한 검사 명령을 돌린다(check.ts). 블록의 정본은 노트의 Markdown, 상태의 정본은 작업의 주장과 판정, Lean 결과의 정본은 앱이 적은 결과 파일이다.
  */
-import { pluginInstalled } from '@rw/core'
+import { blockKindName, pluginInstalled } from '@rw/core'
 import { TaskOne } from '@rw/core/contract/tasks'
-import { ApprovedQuery, ApprovedTexts, CheckApproveBody, CheckStatus, HandBlockBody, VerificationList } from '@rw/core/contract/verification'
-import { VERIFICATION_MANIFEST } from '@rw/core/plugins/verification'
+import { ApprovedQuery, ApprovedTexts, CheckApproveBody, CheckStatus, HandBlockBody, Material, MaterialQuery, MeaningBody, MeaningStart, MeaningStarted, VerificationList } from '@rw/core/contract/verification'
+import { claimsByBlock, VERIFICATION_MANIFEST } from '@rw/core/plugins/verification'
 import type { FastifyRequest } from 'fastify'
 import { parseBody, replies } from '../../contract.js'
 import { t } from '../../i18n.js'
+import { listTasks } from '../../tasks.js'
 import { WorkbenchError } from '../../workbench.js'
 import type { ServerPlugin } from '../index.js'
 import { approvedTexts } from './approved.js'
 import { approveCheck, checkStatus, fetchLibrary, removeLibrary, revokeCheck, runCheck, stopCheck, type CheckAt } from './check.js'
 import { makeCheckFolder } from './checkSetup.js'
 import { verificationList } from './list.js'
+import { materialText } from './material.js'
+import { saveMeaning, startMeaning } from './meaning.js'
 import { CHECK_INSTRUCTIONS, registerCheckTools } from './mcp.js'
 
 export const verificationPlugin: ServerPlugin = {
@@ -41,10 +44,29 @@ export const verificationPlugin: ServerPlugin = {
     app.post<{ Params: { rid: string } }>(`${check}/library-remove`, replies(CheckStatus), async (req) => { userOnly(req); await removeLibrary(at(req.params.rid)); return checkStatus(at(req.params.rid)) })
     app.post<{ Params: { rid: string } }>(`${check}/stop`, replies(CheckStatus), async (req) => { stopCheck(req.params.rid, req.headers['x-rw-agent'] !== undefined); return checkStatus(at(req.params.rid)) })
     app.post<{ Params: { rid: string } }>(`${check}/run`, replies(CheckStatus), async (req) => started(at(req.params.rid), (w, on) => runCheck(w, { on })))
-    app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification', replies(VerificationList), async (req) => {
+    const listOf = async (rid: string) => {
       const concepts = ctx.conceptIndex()
       await concepts?.ready()
-      return verificationList(ctx.wbOf(req.params.rid), ctx.registry.libraryPath, concepts, at(req.params.rid))
+      return verificationList(ctx.wbOf(rid), ctx.registry.libraryPath, concepts, at(rid))
+    }
+    app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification', replies(VerificationList), async (req) => listOf(req.params.rid))
+    app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification/material', replies(Material), async (req) => {
+      const { label } = parseBody(MaterialQuery, req.query)
+      return { text: materialText(ctx.wbOf(req.params.rid), (await listOf(req.params.rid)).blocks, label) }
+    })
+    app.post<{ Params: { rid: string } }>('/api/researches/:rid/verification/meaning/start', replies(MeaningStarted), async (req) => {
+      if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('뜻 점검은 사용자가 시작합니다', 'The user starts a meaning check'))
+      const { rid } = req.params, { label, start } = parseBody(MeaningStart, req.body), wb = ctx.wbOf(rid)
+      const b = (await listOf(rid)).blocks.find((x) => x.label === label)
+      if (!b) throw new WorkbenchError(404, t('블록을 찾을 수 없습니다', 'The block was not found'))
+      const linked = claimsByBlock(listTasks(wb)).get(label)
+      return { chat: await startMeaning(wb, ctx.registry.libraryPath, ctx.registry.configDir, { rid, label, title: b.title || blockKindName(b.kind), linked, lean: b.lean, start }, ctx.agentChats) }
+    })
+    app.post<{ Params: { rid: string } }>('/api/researches/:rid/verification/meaning', replies(VerificationList), async (req) => {
+      const { rid } = req.params, body = parseBody(MeaningBody, req.body), chat = ctx.agentChats?.get(body.chat), wb = ctx.wbOf(rid)
+      saveMeaning(wb, ctx.registry.configDir, rid, body, { agent: chat?.agent ?? 'claude-code', model: chat?.model })
+      ctx.broadcast({ type: 'tasks', research: rid, id: claimsByBlock(listTasks(wb)).get(body.label)?.task ?? '' })
+      return listOf(rid)
     })
     app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification/approved', replies(ApprovedTexts), async (req) => {
       const { task, claim } = parseBody(ApprovedQuery, req.query)
@@ -55,7 +77,7 @@ export const verificationPlugin: ServerPlugin = {
       // 대화를 여는 코드는 플러그인 등록부를 부른다: 등록할 때 부르면 서로 물리므로 맡길 때 불러온다
       const { handBlock } = await import('./handOver.js')
       const place = { lib: ctx.registry.libraryPath, wbOf: ctx.wbOf, recordsRoot: ctx.recordsRoot }
-      return { task: await handBlock(place, req.params.rid, parseBody(HandBlockBody, req.body), ctx.agentChats) }
+      return { task: await handBlock(place, req.params.rid, parseBody(HandBlockBody, req.body), ctx.agentChats, at(req.params.rid)) }
     })
   },
 }
