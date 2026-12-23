@@ -6,19 +6,6 @@
  */
 export type Box = { top: number; bottom: number; left: number; right: number }
 
-/** 보이는 칸: 창과, 넘친 것을 자르는 조상(패널 등)이 겹치는 곳 */
-export function visibleBox(el: Element): Box {
-  // 폰에서는 넘친 메뉴 자체가 innerWidth를 넓힌다(화면이 축소된다). 넘쳐도 그대로인 문서 폭으로 잰다
-  const b: Box = { top: 0, left: 0, bottom: window.innerHeight, right: Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth) }
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    const s = getComputedStyle(p)
-    if (s.overflowX === 'visible' && s.overflowY === 'visible') continue
-    const r = p.getBoundingClientRect()
-    b.top = Math.max(b.top, r.top); b.left = Math.max(b.left, r.left); b.bottom = Math.min(b.bottom, r.bottom); b.right = Math.min(b.right, r.right)
-  }
-  return b
-}
-
 /**
  * 툴팁을 어디에 둘지. up: 아래에 안 들어가고 위에는 들어갈 때만 위로.
  * x: 지금 맞춤(want: 가운데 · start · end)이 칸을 벗어나면 벗어난 쪽 끝에 맞춘다(안 들어가면 반대쪽, 칸보다 넓으면 왼쪽 끝).

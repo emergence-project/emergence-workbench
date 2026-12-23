@@ -12,7 +12,6 @@ import { commonRulesPath, projectRules } from './agentRules.js'
 /** 받는 지침을 보이는 대화 종류: 앱 밖 개발 · 앱 고치기 · 피드백 · 중앙 · 프로젝트 (목록은 API 계약에 하나) */
 export const GUIDE_KINDS = AGENT_GUIDE_KINDS
 export type GuideKind = (typeof GUIDE_KINDS)[number]
-export const isGuideKind = (v: unknown): v is GuideKind => typeof v === 'string' && (GUIDE_KINDS as readonly string[]).includes(v)
 
 /** 대화 종류 → 갈래 (core guide.ts) */
 export const BRANCH_OF: Record<GuideKind, GuideBranch> = { outside: 'outside', app: 'inside', feedback: 'inside', central: 'use', project: 'use' }

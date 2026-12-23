@@ -151,12 +151,6 @@ export function endCheckOf(t: Pick<Task, 'endCheck'>): { text: string; tone: 'ok
     : { text: tr('끝낼 조건 모름', 'End condition unknown'), tone: 'bad' }
 }
 
-/** 답하지 않은 확인 요청 (물음 번호는 1부터) */
-export const openAsks = (t: Pick<Task, 'asks' | 'answers'>): TaskAsk[] => {
-  const answered = new Set(t.answers.map((a) => a.n))
-  return t.asks.filter((_, i) => !answered.has(i + 1))
-}
-
 export function judgeFace(t: Task, now = Date.now()): JudgeFace {
   const since = stampMs(t.resultAt) ?? t.mtime
   const days = Math.max(0, Math.floor((now - since) / DAY))
