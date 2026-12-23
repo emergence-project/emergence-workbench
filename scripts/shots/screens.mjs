@@ -586,6 +586,8 @@ export const DEFAULT_SCREENS = [
   ['verification-detail', '#/r/{rid}/verification', '작업에서 보기', '[data-ui="블록 줄"]'],
   ['verification-pane', '#/r/{rid}/w/workbench%2Fnotes%2Fsmall-planar-colorings%2Fnote.md', '블록 카드', '[data-mode="ext:verification"]'],
   ['verification-empty', '#/r/{rid}/verification', '블록 없음', '[data-ui="종류 고르기"]=definition'],
+  // 기록의 딸린 답을 펼친 모습 (12/23): 「ㄴ」자 선이 첫 답부터 마지막 답까지 이어진다. 펼친 것은 기억되므로 맨 끝
+  ['records-thread', '#/r/{rid}/records', '사용자 글', '[data-ui="기록 대화"] button[aria-expanded="false"]'],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
