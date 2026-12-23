@@ -71,7 +71,7 @@ mcp: [rules]
 - "Lock" writes `locked: true` in the front matter, and the app does not edit the file until it is unlocked. Only the user edits and locks. Requests from agents are refused.
 - The lock does not yet stop writes by shell commands or by agents outside the app beforehand. `agent:check` reports such changes.
 - The common rules are edited in Settings › Agents › Common rules. The "Common rules" row in the guidance file list goes there.
-- The knowledge library (agents call it `_library`) is not a project. But when a conversation on the knowledge screen asks for rules or status (`rules` · `project_status`), the app answers with the library folder's `AGENTS.md` · `CLAUDE.md` and a short status (what it is, which tools to use, questions and instructions to answer) (12/2).
+- The knowledge library (agents call it `_library`) is not a project. But when a conversation on the knowledge screen asks for rules or status (`rules` · `project_status`), the app answers with the library folder's `AGENTS.md` · `CLAUDE.md` and a short status (what it is, which tools to use, questions and instructions to answer, the number of unfinished library tasks) (12/2).
 ### Purpose
 - The user wants to check, in the same text, what agents read before they work, and to edit it right there.
 ### Intent
