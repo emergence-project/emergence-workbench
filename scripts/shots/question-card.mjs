@@ -82,5 +82,61 @@ for (const scheme of ['light', 'dark']) {
   await caseOf(`question-card-desktop-${scheme}`, { width: 1440, height: 900 }, scheme)
   await caseOf(`question-card-phone-${scheme}`, { width: 390, height: 844 }, scheme)
 }
+
+// 질문이 여럿인 카드를 차례로 답한다 (피드백 12/23 17:00): 직접 쓰고 「보내기」면 다음 질문, 「건너뛰기」면 답 없이 다음 질문,
+// 남은 질문이 없으면 답한 것만 간다. 머리줄의 ×는 답하지 않고 닫는다. 보낸 답은 여기서 받아 서버에 닿지 않는다
+async function steps(name, act) {
+  if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
+  const browser = await chromium.launch(chromiumLaunch([]))
+  let page
+  try {
+    page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })).newPage()
+    page.setDefaultTimeout(10000)
+    await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+    const card3 = { ...ask, id: 'three-questions', questions: ['가', '나', '다'].map((q) => ({ question: `${q} 질문`, header: q, options: [{ label: `${q}1` }, { label: `${q}2` }] })) }
+    const sent = []
+    await page.route(`${base.origin}/api/**`, async (route) => {
+      const req = route.request()
+      const ours = new URL(req.url()).pathname.includes(`/agent-chats/${encodeURIComponent(id)}`)
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method())) {
+        if (ours && req.postData()?.includes(card3.id)) sent.push(req.postDataJSON())
+        return route.fulfill({ status: 405, json: { error: 'Unexpected mutation blocked by read-only browser test' } })
+      }
+      if (!ours || !new URL(req.url()).pathname.endsWith(encodeURIComponent(id))) return route.fallback()
+      const res = await route.fetch()
+      const body = await res.json()
+      return route.fulfill({ response: res, json: { ...body, chat: { ...body.chat, state: 'waiting', wait: 'ask', items: [...body.chat.items, card3] } } })
+    })
+    await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+    const card = page.locator('[data-ui="답할 카드"] [data-ui="질문 카드"]')
+    await card.waitFor()
+    const ui = (n) => card.locator(`[data-ui="${n}"]`)
+    const on = (q) => card.locator('.ac-q-title', { hasText: `${q} 질문` }).waitFor()
+    const answered = async () => { for (let i = 0; i < 50 && !sent.length; i++) await page.waitForTimeout(100); assert.equal(sent.length, 1); return sent[0] }
+    await act({ page, card, ui, on, answered, sent })
+    console.log(`PASS ${name}`)
+  } catch (e) { failed = true; await page?.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
+  finally { await browser.close().catch(() => {}) }
+}
+await steps('question-card-own-then-next', async ({ card, ui, on, answered, sent }) => {
+  await ui('질문 직접 쓰기').click()
+  assert(await ui('질문 답 보내기').isDisabled(), 'Send is on before anything is written')
+  await card.locator('textarea').fill('내가 쓴 답')
+  await ui('질문 답 보내기').click()
+  await on('나')
+  await ui('질문 건너뛰기').click()
+  await on('다')
+  assert.equal(sent.length, 0)
+  await ui('질문 선택지').first().click()
+  await ui('질문 답 보내기').click()
+  const got = await answered()
+  assert.equal(got.answer, 'allow')
+  assert.deepEqual(got.answers, { '가 질문': '내가 쓴 답', '다 질문': '다1' })
+})
+await steps('question-card-close', async ({ card, ui, answered }) => {
+  assert.equal(await card.locator('.kcard-top [data-ui="질문 닫기"]').count(), 1)
+  await ui('질문 닫기').click()
+  assert.equal((await answered()).answer, 'deny')
+})
 await api.dispose()
 process.exit(failed ? 1 : 0)

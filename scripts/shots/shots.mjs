@@ -523,6 +523,28 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: withAsks(body.chat) } : body })
       })
     }
+    if (name === 'agent-ask-question' && done) {
+      // 질문 카드 (피드백 12/23 17:00): 끝난 대화에 질문 셋인 카드 하나와, 하나를 건너뛰고 답한 카드 하나가 있는 것처럼 대화 응답만 바꾼다
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const questions = [
+        { question: en ? 'How far should the Kempe check run?' : '켐페 확인을 어디까지 돌릴까요?', header: en ? 'Range' : '범위', options: [{ label: en ? 'Up to degree 5' : '차수 5까지', description: en ? 'Same range as Checks in the note' : '노트의 Checks 절과 같은 범위' }, { label: en ? 'Up to degree 6' : '차수 6까지', description: en ? 'Takes longer but covers the next section' : '더 오래 걸리지만 다음 절까지 덮음' }] },
+        { question: en ? 'Where should the result go?' : '결과를 어디에 남길까요?', header: en ? 'Where' : '남길 곳', options: [{ label: en ? 'Checks in the note' : '노트 Checks 절' }, { label: en ? 'A record memo' : '기록 메모' }] },
+        { question: en ? 'Keep the old result?' : '옛 결과를 남겨 둘까요?', header: en ? 'Old result' : '옛 결과', options: [{ label: en ? 'Keep' : '남김' }, { label: en ? 'Replace' : '바꿈' }] },
+      ]
+      const base = { kind: 'ask', at, tool: 'AskUserQuestion', summary: en ? 'How far should the Kempe check run?' : '켐페 확인을 어디까지 돌릴까요?', questions }
+      const asks = [
+        { ...base, id: 'shot-question-done', answer: 'allow', picked: Object.fromEntries(questions.filter((_, i) => i !== 1).map((q) => [q.question, q.options[0]?.label ?? ''])) },
+        { ...base, id: 'shot-question-1' },
+      ]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, state: 'waiting', wait: 'ask', items: [...body.chat.items, ...asks] } } : body })
+      })
+    }
     if (name === 'agent-ask-heavy' && done) {
       // 무거운 허락 카드 (12/9 할 일 31): 끝난 대화에 답할 지우기 카드 하나와, 문장을 쳐서 허락한 강제 올리기 카드 하나가 있는 것처럼 대화 응답만 바꾼다
       await page.goto('about:blank')
@@ -763,6 +785,8 @@ try {
       if ((on || sel.includes('data-mode=')) && await target.evaluate((el) => el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true', undefined, { timeout: 10_000 }).catch(() => false)) continue
       await target.click({ timeout: 10_000, force }).catch(() => problems.push(`${name}: ${sel}를 누르지 못함`))
     }
+    // 질문 카드: 직접 쓴 답이 있어 「보내기」가 켜진 모습
+    if (name === 'agent-ask-question') await page.locator('[data-ui="질문 카드"] textarea').first().fill(options.lang === 'en' ? 'Leave it in both places' : '두 곳에 모두 남겨 주세요', { timeout: 10_000 }).catch(() => problems.push(`${name}: 직접 쓰기 칸에 적지 못함`))
     // 그림 파일을 입력란 위로 끌고 온 모습 (12/2 chatDrop.ts): 놓지 않고 찍고, 찍은 뒤 끌기를 끝내 표시를 끈다(아래 dragend)
     if (name === 'agent-drop') await page.locator('[data-ui="에이전트 입력란"] textarea').first().evaluate((el) => { const d = new DataTransfer(); d.items.add(new File([''], 'drop.png', { type: 'image/png' })); for (const type of ['dragenter', 'dragover']) el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: d })) }).catch(() => problems.push(`${name}: 끌기를 보내지 못함`))
     // 그림 첨부 카드: 화면 그림처럼 그린 PNG를 입력란에 놓는다 (chatDrop.ts의 drop)
@@ -1038,7 +1062,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name.startsWith('agent-confirm-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

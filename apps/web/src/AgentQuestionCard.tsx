@@ -6,7 +6,9 @@ import { askScope, useAnswer, AskFrame, type Ask } from './AgentAskFrame'
 import { CardLabel, CardPager } from './parts/Card'
 import { AskBox, AskHead } from './AgentAskParts'
 import { Tag } from './parts/Tag'
-import { Button } from './parts/Button'
+import { Button, IconButton } from './parts/Button'
+import { Icon } from './icons'
+import { afterQuestion } from './questionSteps'
 import { ListArea } from './parts/ListArea'
 import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
@@ -28,12 +30,15 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
     const mine = (picked[q] ?? []).includes(OWN) ? (own[q] ?? '').trim() : ''
     return [...names, ...(mine ? [mine] : [])].join(', ')
   }
-  const ready = qs.length > 0 && qs.every((q) => valueOf(q.question))
-  const send = () => { if (ready) void answer('allow', { answers: Object.fromEntries(qs.map((q) => [q.question, valueOf(q.question)])) }) }
-  const toggle = (q: string, name: string, multi?: boolean) => setPicked((p) => {
-    const cur = p[q] ?? []
-    return { ...p, [q]: multi ? (cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]) : [name] }
-  })
+  // 건너뛴 질문의 글. 그 질문으로 돌아와 다시 고르면 풀린다
+  const [skipped, setSkipped] = useKept<string[]>(scope, 'skipped', [])
+  const toggle = (q: string, name: string, multi?: boolean) => {
+    setSkipped((s) => s.filter((x) => x !== q))
+    setPicked((p) => {
+      const cur = p[q] ?? []
+      return { ...p, [q]: multi ? (cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]) : [name] }
+    })
+  }
   // 질문 하나 · 하나 고르기면 누르는 즉시 보낸다
   const quick = qs.length === 1 && !qs[0]!.multi
   // 질문이 여럿이면 한 장씩 넘긴다 (12/13 사용자 「질문은 넘기는 카드 방식이 아니야?」): 답할 카드 묶음과 같은 넘기기(CardPager)를 질문 머리줄에 두고, 하나 고르기는 고르면 다음 장으로
@@ -46,14 +51,30 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
     toggle(q.question, name, q.multi)
     if (paged && !q.multi && name !== OWN && !last) setAt(at + 1)
   }
+  // 보내기 · 건너뛰기는 지금 질문을 마친다: 남은 질문이 있으면 그리로 넘기고, 없으면 답한 것을 보낸다 (피드백 12/23 17:00)
+  const here = shown[0]?.question ?? ''
+  const finish = (skips: string[]) => {
+    const step = afterQuestion(qs.map((q) => q.question), paged ? at : 0, valueOf, skips)
+    if ('go' in step) setAt(step.go)
+    else if ('send' in step) void answer('allow', { answers: step.send })
+    else void answer('deny')
+  }
+  const send = () => { if (valueOf(here)) finish(skipped) }
+  const skip = () => {
+    const skips = [...skipped.filter((q) => q !== here), here]
+    setSkipped(skips)
+    setPicked((p) => ({ ...p, [here]: [] }))
+    finish(skips)
+  }
+  const close = <IconButton sm data-ui="질문 닫기" data-tip={t('답하지 않고 닫기', 'Close without answering')} aria-label={t('답하지 않고 닫기', 'Close without answering')} disabled={busy} onClick={() => void answer('deny')}>{Icon.x}</IconButton>
   return (
     <AskFrame dock={dock} kind="permit" done={done} ui="질문 카드" className="ac-ask ac-question"
       top={done ? <>
         <CardLabel>{it.expired ? t('답하기 전에 멈춤', 'Stopped before an answer') : it.answer === 'deny' ? t('답하지 않고 닫음', 'Closed without answering') : t('답함', 'Answered')}</CardLabel>
         <span className="kcard-m ac-ask-sum one" title={qs.map((q) => q.question).join('\n')}>{qs[0]?.question}</span>
-      </> : <AskHead kind="question" q={shown[0]?.question ?? t('질문', 'Question')} pager={pager} />}>
+      </> : <AskHead kind="question" q={shown[0]?.question ?? t('질문', 'Question')} pager={<>{pager}{close}</>} />}>
       {done
-        ? it.picked && <ul className="ac-q-picked" data-ui="고른 답">{qs.map((q) => <li key={q.question}><span className="muted">{q.header ?? q.question}</span> {it.picked?.[q.question]}</li>)}</ul>
+        ? it.picked && <ul className="ac-q-picked" data-ui="고른 답">{qs.map((q) => <li key={q.question}><span className="muted">{q.header ?? q.question}</span> {it.picked?.[q.question] ?? <span className="muted">{t('건너뜀', 'Skipped')}</span>}</li>)}</ul>
         : <>{shown.map((q) => (
           <div key={q.question} className="ac-q" data-ui="질문">
             {/* 묻는 말은 머리줄에. 여기는 그 질문의 머리표 · 여럿 고르기 · 넘기기만 */}
@@ -82,8 +103,8 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
       {!done && (
         <div className="ac-card-row ac-answers">
           <span className="sp" />
-          <Button data-ui="질문 닫기" disabled={busy} onClick={() => void answer('deny')}>{t('답하지 않고 닫기', 'Close without answering')}</Button>
-          {(!quick || (picked[qs[0]?.question ?? ''] ?? []).includes(OWN)) && <Button primary data-ui="질문 답 보내기" disabled={busy || !ready} onClick={send}>{t('보내기', 'Send')}</Button>}
+          <Button data-ui="질문 건너뛰기" disabled={busy} onClick={skip}>{t('건너뛰기', 'Skip')}</Button>
+          {(!quick || (picked[here] ?? []).includes(OWN)) && <Button primary data-ui="질문 답 보내기" disabled={busy || !valueOf(here)} onClick={send}>{t('보내기', 'Send')}</Button>}
         </div>
       )}
     </AskFrame>

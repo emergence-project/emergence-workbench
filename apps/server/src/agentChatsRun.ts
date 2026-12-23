@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { CENTRAL_RID, DEBATE_RID, type Reviewer } from '@rw/core/contract/agentChats'
 import type { AskQuestion, Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
-import { ASK_TOOL, questionsOf } from './agentQuestions.js'
+import { ASK_TOOL, questionsOf, toolAnswers } from './agentQuestions.js'
 export { answerQuestions } from './agentQuestions.js'
 import { boxedClone } from './appBox.js'
 import { inGitBox } from './gitBox.js'
@@ -303,7 +303,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (c.state === 'waiting') c.state = 'running'
         this.touch(c)
         if (got.answer === 'deny' || !got.answers) return { allow: false, message: got.note ? `The user closed the questions without picking and said: ${got.note}` : 'The user closed the questions without answering. Continue without these answers or ask in words.' }
-        return { allow: true, input: { ...input, answers: got.answers } }
+        return { allow: true, input: { ...input, answers: toolAnswers(questions, got.answers) } }
       }
       const env = { ...(app && appEnv(c.id, (c.agent ?? 'claude-code') === 'claude-code' ? c.worktree : undefined)), ...accountEnv(this.deps.accounts, c) }
       // 받는 지침 (12/4 D1, agentGuide.ts): 다른 앱(profile)을 고치는 대화는 그 앱의 규칙을 따르므로 넣지 않는다. 언어는 설정 › 대화 언어

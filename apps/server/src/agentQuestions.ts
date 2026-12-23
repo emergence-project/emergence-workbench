@@ -30,20 +30,26 @@ export function questionsOf(input: Record<string, unknown>): AskQuestion[] | und
   return out
 }
 
-/** 보낸 답이 카드의 질문마다 하나씩 있는지 (질문 글이 열쇠, 값은 고른 이름들을 「, 」로 잇거나 사용자가 쓴 글) */
+/** 보낸 답이 카드의 질문에 맞는지: 하나 이상, 빈 답 없이, 카드의 질문만 (질문 글이 열쇠, 값은 고른 이름들을 「, 」로 잇거나 사용자가 쓴 글). 빠진 질문은 건너뛴 것 (12/23) */
 export function answersFit(questions: readonly AskQuestion[], answers: Record<string, string>): boolean {
-  return questions.every((q) => (answers[q.question] ?? '').trim().length > 0)
-    && Object.keys(answers).every((k) => questions.some((q) => q.question === k))
+  const given = Object.entries(answers)
+  return given.length > 0 && given.every(([k, v]) => v.trim().length > 0 && questions.some((q) => q.question === k))
+}
+
+/** 도구에 돌려줄 답: 건너뛴 질문도 그렇다고 적어, 에이전트가 답이 빠진 까닭을 안다 */
+const SKIPPED = '(The user skipped this question. Do not take it as a choice: decide it yourself or ask again later.)'
+export function toolAnswers(questions: readonly AskQuestion[], answers: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(questions.map((q) => [q.question, answers[q.question] ?? SKIPPED]))
 }
 
 type More = { note?: string; pressed?: true; answers?: Record<string, string> }
 
-/** 질문 카드의 답 (agentChats.ts answer): 사용자만 화면에서 답한다. 답이면 질문마다 하나씩, 닫기(deny)는 할 말만 */
+/** 질문 카드의 답 (agentChats.ts answer): 사용자만 화면에서 답한다. 답이면 건너뛴 질문을 빼고 하나 이상, 닫기(deny)는 할 말만 */
 export function answerQuestions(it: Extract<ChatItem, { kind: 'ask' }>, a: AskAnswer, more: More, asks: Map<string, (a: Answer) => void>): void {
   if (!more.pressed) throw new WorkbenchError(403, t('질문 카드는 사용자만 화면에서 답합니다', 'Only the user answers a question card, on the screen'))
   const resolve = asks.get(it.id)
   if (it.answer || !resolve) throw new WorkbenchError(409, t('이미 답했거나 닫힌 질문입니다', 'These questions were already answered or closed'))
-  if (a !== 'deny' && !(more.answers && answersFit(it.questions ?? [], more.answers))) throw new WorkbenchError(400, t('질문마다 답을 하나씩 골라 주세요', 'Pick an answer for each question'))
+  if (a !== 'deny' && !(more.answers && answersFit(it.questions ?? [], more.answers))) throw new WorkbenchError(400, t('질문에 답을 하나 이상 골라 주세요', 'Answer at least one question'))
   it.answer = a === 'deny' ? 'deny' : 'allow'
   if (a === 'deny' && more.note) it.note = clip(more.note, 2000)
   if (a !== 'deny') it.picked = more.answers

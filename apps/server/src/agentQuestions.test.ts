@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { AgentChats, type AgentRunner, type RunEvent } from './agentChats.js'
-import { answersFit, questionsOf } from './agentQuestions.js'
+import { answersFit, questionsOf, toolAnswers } from './agentQuestions.js'
 
 const Q = { questions: [{ question: '어느 방식으로 할까요?', header: '방식', multiSelect: false, options: [{ label: '가', description: '질문 카드' }, { label: '나', description: '막기' }] }] }
 
@@ -18,7 +18,15 @@ describe('질문 읽기', () => {
     expect(questionsOf({ questions: [{ question: '', options: [] }] })).toBeUndefined()
     expect(questionsOf({ questions: [{ question: 'x', options: [{ nolabel: 1 }] }] })).toBeUndefined()
   })
-  it('답은 질문마다 하나씩, 모르는 질문 없이', () => {
+  it('건너뛴 질문은 빠져도 되고, 도구에는 건너뛰었다고 적어 돌려준다', () => {
+    const two = questionsOf({ questions: [...Q.questions, { question: '어디에?', options: [{ label: '여기' }] }] })!
+    expect(answersFit(two, { '어디에?': '여기' })).toBe(true)
+    expect(answersFit(two, {})).toBe(false)
+    const back = toolAnswers(two, { '어디에?': '여기' })
+    expect(back['어디에?']).toBe('여기')
+    expect(back['어느 방식으로 할까요?']).toMatch(/skipped/)
+  })
+  it('답은 하나 이상, 빈 답과 모르는 질문 없이', () => {
     const qs = questionsOf(Q)!
     expect(answersFit(qs, { '어느 방식으로 할까요?': '가' })).toBe(true)
     expect(answersFit(qs, { '어느 방식으로 할까요?': ' ' })).toBe(false)
@@ -47,7 +55,7 @@ describe('질문 카드', () => {
     await vi.waitFor(() => expect(card(chats, c.id)).toMatchObject({ kind: 'ask', tool: 'AskUserQuestion', summary: '어느 방식으로 할까요?', questions: [{ header: '방식' }] }))
     const ask = card(chats, c.id) as { id: string }
     expect(() => chats.answer(c.id, ask.id, 'allow', { answers: { '어느 방식으로 할까요?': '가' } })).toThrow(/사용자만/)
-    expect(() => chats.answer(c.id, ask.id, 'allow', { pressed: true, answers: {} })).toThrow(/질문마다/)
+    expect(() => chats.answer(c.id, ask.id, 'allow', { pressed: true, answers: {} })).toThrow(/하나 이상/)
     chats.answer(c.id, ask.id, 'allow', { pressed: true, answers: { '어느 방식으로 할까요?': '가' } })
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     expect(got.at(-1)).toMatchObject({ questions: Q.questions, answers: { '어느 방식으로 할까요?': '가' } })
