@@ -303,12 +303,22 @@ try {
   await page.screenshot({ path: path.join(out, 'delete-block.png') })
   await page.keyboard.press('Escape')
 
-  // 확장을 끄면 띠가 빈다
+  // 확장을 끄면 띠 · 레일의 버튼 · 「확장」의 줄이 사라지고 연구 파일은 그대로다. 다시 켜면 앞의 상태가 보인다 (C16)
   await page.goto(note('small-planar-colorings'))
-  await ui('블록 띠 상태').first().waitFor()
-  const off = await fetch(`${base.href}api/plugins/verification`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ installed: false }) })
-  assert(off.ok)
-  await eventually(async () => (await ui('블록 띠 상태').count()) === 0, '확장을 껐는데 띠에 상태가 남았다')
+  // 방금 지운 블록을 쓰던 자리가 바뀐 뒤에 본다
+  await eventually(async () => (await page.getByText('블록을 찾을 수 없음').count()) === 2, '지운 블록을 쓰던 자리에 「블록을 찾을 수 없음」이 보이지 않는다')
+  const states = () => ui('블록 띠 상태').allInnerTexts()
+  const files = () => execFileSync('git', ['status', '--porcelain', '-uall'], { cwd: repo, encoding: 'utf8' }) + execFileSync('git', ['diff'], { cwd: repo, encoding: 'utf8', maxBuffer: 1e8 })
+  const install = async (installed) => assert((await fetch(`${base.href}api/plugins/verification`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ installed }) })).ok)
+  const places = page.getByRole('button', { name: '기계 검증' }).or(page.getByRole('link', { name: '기계 검증' }))
+  const before = { states: await states(), files: files(), places: await places.count() }
+  assert(before.places >= 2, '켠 확장의 버튼과 줄이 보이지 않는다')
+  await install(false)
+  await eventually(async () => (await ui('블록 띠 상태').count()) === 0 && (await places.count()) === 0, '확장을 껐는데 띠의 상태나 버튼이 남았다')
+  assert.equal(files(), before.files, '확장을 끄자 연구 파일이 바뀌었다')
+  await page.screenshot({ path: path.join(out, 'off.png') })
+  await install(true)
+  await eventually(async () => JSON.stringify(await states()) === JSON.stringify(before.states) && (await places.count()) === before.places, '확장을 다시 켰는데 앞의 상태나 버튼이 보이지 않는다')
   assert.deepEqual(errors, [])
   console.log('verification: ok')
 } catch (e) {
