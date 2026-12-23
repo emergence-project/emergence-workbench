@@ -53,9 +53,9 @@ function kshReading(cmd0: string): string | null {
  * ${ … } 안을 셸마다 다르게 읽는 곳. quote = 큰따옴표 안에서도 ' 가 따옴표다 (bash 3.2), brace = 홑 { 도 짝을 맞춘다 (zsh · ksh),
  * flat = 큰따옴표 안에서 다시 연 "…" 안의 ' 도 글자다 (zsh · dash), {} = 셋 다 아니다. 이 넷이 모든 셸을 다 그리지는 못한다: 넷이 서로 다르면 tailReadings 가 받는다.
  * 명세 128이 더한 것: hash = 치환 안의 # 도 글자다, tick = ` … ` 안의 따옴표도 짝을 맞춘다, ansi = $'…' 를 안다 (dash는 모른다: $ 는 글자고 '…' 만 따옴표다),
- * doc = 치환 안의 히어독 본문은 글자다 (bash 3.2 말고는 그렇게 읽는다)
+ * doc = 치환 안의 히어독 본문은 글자고, case 무늬 뒤의 ) 는 치환을 닫지 않는다 (bash 3.2 말고는 그렇게 읽는다)
  */
-interface Way { quote?: true; brace?: true; flat?: true; hash?: true; tick?: true; ansi?: true; doc?: true }
+interface Way { quote?: true; brace?: true; flat?: true; hash?: true; tick?: true; ansi?: true; doc?: true | undefined }
 /** 짝을 찾으며 겹쳐 들어가는 깊이의 한도 (넘으면 짝이 없는 것으로 본다) */
 const NEST_MAX = 100
 /**
@@ -72,33 +72,64 @@ function skipUnit(cmd: string, i: number, way: Way, dq = false, nest = 0): numbe
   if (ch === '`' && way.tick) return skipTo(cmd, i + 1, '`', way, false, nest)
   if (ch === '`') { let j = i + 1; while (j < cmd.length && cmd[j] !== '`') j += cmd[j] === '\\' ? 2 : 1; return j + 1 }
   if (ch === '"') return skipTo(cmd, i + 1, '"', way, way.flat || !dq, nest)
-  if (ch === '$' && next === '(') return skipTo(cmd, i + 2, ')', way, false, nest)
+  // (셈 안의 << 는 히어독이 아니다)
+  if (ch === '$' && next === '(') return skipTo(cmd, i + 2, ')', way.doc && cmd[i + 2] === '(' ? { ...way, doc: undefined } : way, false, nest)
   if (ch === '$' && next === '{') return skipTo(cmd, i + 2, '}', way, dq && !way.quote, nest)
   if (ch === '$' && next === '[') return skipTo(cmd, i + 2, ']', way, dq, nest)
   return i + 1
 }
-/** at 의 << 가 여는 히어독의 본문: 받는 줄의 끝(from)부터 구분자 줄의 끝(to)까지. 히어독이 아니거나 닫지 않았으면 null */
-function docBody(cmd: string, at: number): { from: number; to: number } | null {
-  const m = /^<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([^\s;&|<>()'"\\]+))/.exec(cmd.slice(at, at + 80))
-  const from = m ? cmd.indexOf('\n', at + m[0].length) : -1
-  if (!m || from < 0) return null
-  const name = m[2] ?? m[3] ?? m[4]!
-  for (let i = from; i >= 0; i = cmd.indexOf('\n', i + 1)) {
-    let k = i + 1
-    if (m[1]) while (cmd[k] === '\t') k++
-    if (cmd.startsWith(name, k) && (k + name.length === cmd.length || cmd[k + name.length] === '\n')) return { from, to: k + name.length }
+interface Doc { name: string; tabs: boolean; to: number }
+/** at 의 << 뒤의 구분자. 따옴표 · \\ 로 나눠 적은 것도 셸처럼 한 낱말로 잇는다. 없으면 null */
+function docName(cmd: string, at: number): Doc | null {
+  const head = /^<<(-?)[ \t]*/.exec(cmd.slice(at, at + 80))!
+  let to = at + head[0].length
+  let name = ''
+  while (to < cmd.length && !/[\s;&|<>()]/.test(cmd[to]!)) {
+    const ch = cmd[to]!
+    if (ch === '\\') { name += cmd[to + 1] ?? ''; to += 2; continue }
+    if (ch !== "'" && ch !== '"') { name += ch; to++; continue }
+    const end = cmd.indexOf(ch, to + 1)
+    if (end < 0) return null
+    name += cmd.slice(to + 1, end)
+    to = end + 1
   }
-  return null
+  return name && !name.includes('\n') ? { name, tabs: !!head[1], to } : null
 }
+/** nl 의 줄바꿈부터 차례로 나오는 히어독 본문들과, 마지막 구분자 줄의 끝. 닫지 않은 것이 있으면 null */
+function docBodies(cmd: string, nl: number, docs: Doc[]): { bodies: string[]; to: number } | null {
+  const bodies: string[] = []
+  let at = nl
+  for (const doc of docs) {
+    let hit = -1
+    let line = at
+    for (; line >= 0; line = cmd.indexOf('\n', line + 1)) {
+      let k = line + 1
+      if (doc.tabs) while (cmd[k] === '\t') k++
+      const end = k + doc.name.length
+      if (cmd.startsWith(doc.name, k) && (end === cmd.length || cmd[end] === '\n')) { hit = end; break }
+    }
+    if (hit < 0) return null
+    bodies.push(cmd.slice(at + 1, line + 1))
+    at = hit
+  }
+  return { bodies, to: at }
+}
+/** 치환의 처음(from)부터 읽어 j 가 명령의 처음인지: case · esac 가 낱말이 아니라 예약어인 자리 */
+const atHead = (cmd: string, from: number, j: number) => /(?:^|[\n;&|({`]|(?:^|[\s;&|(])(?:do|then|else|elif|if|while|until|in|time|!))[ \t]*$/.test(j - from > 40 ? `_${cmd.slice(j - 40, j)}` : cmd.slice(from, j))
 /** 닫는 글자 바로 뒤의 자리. 괄호는 안쪽 괄호와 짝을 맞춘다 */
 function skipTo(cmd: string, from: number, close: string, way: Way, dq: boolean, nest: number): number {
   const open = close === ')' ? '(' : close === ']' ? '[' : close === '}' && way.brace ? '{' : ''
   let depth = 1
-  let body: { from: number; to: number } | null = null
+  let docs: Doc[] = []
+  // 열린 case 마다 그 자리의 괄호 깊이: 거기의 짝 없는 ) 는 무늬의 끝이다
+  const cases: number[] = []
   for (let j = from; j < cmd.length;) {
     if (way.doc && close === ')') {
-      if (body && j >= body.from) { j = Math.max(j, body.to); body = null; continue }
-      if (cmd.startsWith('<<', j)) { if (cmd[j + 2] === '<') { j += 3; continue } body ??= docBody(cmd, j); j += 2; continue }
+      if (cmd[j] === '\n' && docs.length) { const all = docBodies(cmd, j, docs); docs = []; if (all) { j = all.to; continue } }
+      if (cmd.startsWith('<<', j)) { const doc = cmd[j + 2] === '<' ? null : docName(cmd, j); if (doc) docs.push(doc); j = doc?.to ?? j + (cmd[j + 2] === '<' ? 3 : 2); continue }
+      if (cmd[j] === ')' && cases.length && cases[cases.length - 1] === depth) { j++; continue }
+      if (cmd.startsWith('case', j) && /\s/.test(cmd[j + 4] ?? '') && atHead(cmd, from, j)) { cases.push(depth); j += 4; continue }
+      if (cases.length && cmd.startsWith('esac', j) && /^[\s;&|)<>]?$/.test(cmd[j + 4] ?? '') && atHead(cmd, from, j)) { cases.pop(); j += 4; continue }
     }
     if (cmd[j] === close && --depth === 0) return j + 1
     if (open && cmd[j] === open) depth++
@@ -342,6 +373,8 @@ function plainUnit(cmd: string, i: number, end: number, way: Way, dq: boolean, e
   }
   // (dash: $ 는 글자다. 그대로 두면 받는 쪽이 $'…' 로 푼다)
   if (ch === '$' && !open) return !way.ansi && !dq && cmd[i + 1] === "'" ? '_' : text
+  // (펼침의 기본값으로 적은 글은 sh -c 가 받으면 명령이다)
+  if (exp && ch === "'" && text.length > 2 && mixed(text.slice(1, -1))) inner.push(text.slice(1, -1))
   if (!open) return !exp ? text : /["'\\{}]/.test(ch) ? (text.length > 2 ? text.slice(1, -1).replace(/["'\\{}$`]/g, '_') : '_') : !outer && /[\s;|&<>()#]/.test(ch) ? '_' : text
   const expands = ch === '$'
   let out = ''
@@ -372,10 +405,21 @@ function quoteReadings(cmds: string[], ways: Way[], depth: number): { texts: str
       const parts: string[] = []
       let out = ''
       let word = true
+      let docs: Doc[] = []
       for (let i = 0; i < cmd.length && starts.size < UNSURE_MAX;) {
         const ch = cmd[i]!
         // 낱말 처음의 # 부터는 주석이다 (\\ 로 감춘 빈칸이나 묶음 바로 뒤의 # 는 글자다)
         if (ch === '#' && word) { const nl = cmd.indexOf('\n', i); i = nl < 0 ? cmd.length : nl; continue }
+        if (way.doc && ch === '<' && cmd[i + 1] === '<') {
+          const doc = cmd[i + 2] === '<' ? null : docName(cmd, i)
+          if (doc) docs.push(doc)
+          const to = doc?.to ?? i + (cmd[i + 2] === '<' ? 3 : 2)
+          out += doc ? '</dev/null' : cmd.slice(i, to)
+          word = false
+          i = to
+          continue
+        }
+        if (ch === '\n' && docs.length) { const all = docBodies(cmd, i, docs); docs = []; if (all) { parts.push(...all.bodies); i = all.to; continue } }
         if (!/["'$`\\]/.test(ch)) { out += ch; word = /[\s;|&()]/.test(ch); i++; continue }
         word = false
         const ends = endsAt(i)
@@ -409,8 +453,10 @@ function quoteReadings(cmds: string[], ways: Way[], depth: number): { texts: str
 
 /** 글로만 쓰이는 본문을 받는 명령의 처음부터 << 앞까지: 커밋 · PR 글 */
 const TEXT_HEAD = /^[ \t]*(?:(?:do|then|else|\{)[ \t]+)?(?:git(?: -C [\w./~-]+)? commit|gh (?:pr|issue|release) \w+)(?: [^\n;&|]*)?[ \t](?:(?:-[a-z]*m|-b|-t|-n|--(?:message|body|title|notes))(?:[ \t]+|=)?"?\$\(cat|(?:-F|--(?:file|body-file|notes-file))(?:[ \t]+|=)-)[ \t]*$/
-/** 셸 스크립트가 아닌 파일 하나에 쓰는 명령 (구분자를 뺀 것) */
-const FILE_LINE = /^[ \t]*(?:cat[ \t]*>>?|tee(?:[ \t]+-a)?[ \t])[ \t]*(["']?)(?:[\w./~@+-]|\$\w+|\$\{\w+\})+\.(?:[cm]?[tj]sx?|py|md|json|ya?ml|tex|bib|lean|css|html|txt|csv|jl|rs|toml)\1[ \t]*(?:>[ \t]*\/dev\/null[ \t]*)?$/
+/** 셸 스크립트가 아닌 파일 하나에 쓰는 명령 (구분자를 뺀 것). tee 는 화면에도 내보내 그 글이 셸로 갈 수 있으니, 화면을 버릴 때만이다 */
+const FILE_LINE = /^[ \t]*(?:cat[ \t]*>>?|tee(?:[ \t]+-a)?[ \t](?=.*>[ \t]*\/dev\/null))[ \t]*(["']?)(?:[\w./~@+-]|\$\w+|\$\{\w+\})+\.(?:[cm]?[tj]sx?|py|md|json|ya?ml|tex|bib|lean|css|html|txt|csv|jl|rs|toml)\1[ \t]*(?:>[ \t]*\/dev\/null[ \t]*)?$/
+/** 본문을 받는 프로그램의 이름을 다른 명령으로 바꾼 줄 */
+const RENAMED = /\b(?:python3?|node|cat|tee|git|gh)[ \t]*\(\)|\bfunction[ \t]+(?:python3?|node|cat|tee|git|gh)\b|\balias\b[^\n]*\b(?:python3?|node|cat|tee|git|gh)=/
 /** 본문을 셸이 아닌 코드로 받는 줄 (구분자를 뺀 것) */
 const CODE_LINE = /^[ \t]*(?:python3?(?:[ \t]+-[IEsSBuq]+)*|node)(?:[ \t]+-)?[ \t]*$/
 /** 따옴표 없는 구분자의 본문에서 도는 것: 치환뿐이다. 그 밖의 따옴표는 글자다. 치환의 끝이 읽기마다 다르면 거기부터 끝까지를 준다 */
@@ -445,10 +491,10 @@ function apartBodies(cmd0: string): { cmd: string; bodies: string[] } {
     const head = cmd.slice(start, at)
     // 본문을 받는 명령 하나: 뒤의 이음표까지. 뒤가 | 면 본문이 다른 프로그램으로 간다
     const after = /^[^;&|]*(\|(?!\|)|)/.exec(cmd.slice(at, nl))!
-    const line = after[1] ? '|' : (head + after[0]).replace(/<<-?[ \t]*(['"]?)\w+\1/, '')
+    const line = after[1] || RENAMED.test(cmd.slice(0, at)) ? '|' : (head + after[0]).replace(/<<-?[ \t]*(['"]?)\w+\1/, '')
     // (cat 은 자기만 봐서는 출력이 어디로 가는지 모르니, 맨 바깥 줄을 따른다: withoutBodies)
     const quiet = bodiesAreText && /^[ \t]*cat[ \t]*$/.test(line)
-    if (!quiet && !TEXT_HEAD.test(head) && !FILE_LINE.test(line) && !CODE_LINE.test(line)) {
+    if (!quiet && !(TEXT_HEAD.test(head) && !RENAMED.test(cmd.slice(0, at))) && !FILE_LINE.test(line) && !CODE_LINE.test(line)) {
       // (따옴표 없는 구분자의 본문이 셸로 갈 수 있으면 줄에 그대로 둔다)
       if (open) return
       bodies.push(body)
@@ -464,6 +510,9 @@ function apartBodies(cmd0: string): { cmd: string; bodies: string[] } {
     if (cat) drop(i + cat[0].length)
     if (cmd.startsWith('<<', i)) { if (cmd[i + 2] !== '<') drop(i); i += cmd[i + 2] === '<' ? 3 : 2; continue }
     word = /[\s;|&()]/.test(cmd[i]!)
+    // (>| · >& · &> 의 | 와 & 는 명령을 나누지 않는다)
+    const op = /^(?:&>>?|[<>]+[&|!]*)/.exec(cmd.slice(i, i + 8))
+    if (op) { i += op[0].length; continue }
     if (/[\n;|&(]/.test(cmd[i]!)) start = i + 1
     const end = /["'$`\\]/.test(cmd[i]!) ? agreed(cmd, ALL_WAYS.map((way) => skipUnit(cmd, i, way))) : i + 1
     if (!end) break
@@ -474,7 +523,8 @@ function apartBodies(cmd0: string): { cmd: string; bodies: string[] } {
 
 /** 이보다 깊이 겹친 글은 두 가지로 읽지 않는다: 겹칠 때마다 읽는 수가 곱절로 는다. 그 안에서 >&! 는 bash로, >! 는 zsh로만 읽는다 (명세 126 전과 같다) */
 const BOTH_DEPTH = 8
-const DEEP_ODD = /\$\{[^}]*["'\\]|\$'|`[^`]*["'#]/
+/** 짝을 잘못 맞출 수 있는 따옴표가 있는지: 펼침 · 치환 · 괄호 · 다른 따옴표가 없는 보통 따옴표 글은 뺀다 */
+const deepOdd = (cmd: string): boolean => /["'`]/.test(cmd.replace(/"[^"'`\\$#(){}]*"|'[^"'`\\$#(){}]*'/g, ''))
 /**
  * 판정할 글들. cmd = 원래 글, docs = 히어독으로 읽은 것. 나머지는 cmd · docs 를 다르게 읽은 것이다. 받는 쪽은 모두 판정해 무거운 쪽을 쓴다.
  * old = 명세 126까지의 읽기(bash의 느낌표 · zsh의 숫자 무늬). 명세 127의 읽기: zsh = 에이전트의 셸이 읽는 글(숫자 무늬 · &! ), bash = 느낌표를 파일로, ksh = dash · ksh.
@@ -488,8 +538,8 @@ export interface Quotes { texts: string[]; inner: string[]; bodies: string[]; un
 export interface Readings { cmd: string; docs: string[]; old: string[]; zsh: string[]; bash: string[]; ksh: string[]; unread: boolean; bodies: () => string[]; quotes: (zsh?: boolean) => Quotes }
 export function readings(cmd: string, depth: number): Readings {
   if (depth >= BOTH_DEPTH) return { cmd: bashReading(cmd, />&!(?=[ \t])/g, '"!"') ?? cmd, docs: [], old: [], zsh: [], bash: [], ksh: [], unread: false, bodies: () => [],
-    // (다시 읽지 않을 만큼 깊은 글에 펼침 안의 따옴표가 있으면 다 읽지 못한 것이다)
-    quotes: () => ({ texts: [], inner: [], bodies: [], unread: DEEP_ODD.test(cmd), same: true }) }
+    // (다시 읽지 않을 만큼 깊은 글에 펼침 안의 따옴표가 있으면 다 읽지 못한 것이다: 짝을 잘못 맞출 따옴표가 있으면 그렇게 본다)
+    quotes: () => ({ texts: [], inner: [], bodies: [], unread: deepOdd(cmd), same: true }) }
   const docs = depth < 3 ? heredocVariants(cmd).slice(0, depth === 0 ? 4 : 1) : []
   const base = [cmd, ...docs]
   if (depth === 0) { bodiesAreText = false; innerTails = INNER_TAILS_MAX; quoteTails = QUOTE_TAILS_MAX }

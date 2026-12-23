@@ -56,6 +56,26 @@ describe('다른 셸의 따옴표', () => {
   it("dash 는 $'…' 를 모른다", () => { for (const f of [r`: $'\''' && @`, r`: $'\''$'\''a' && @`]) seen(`dash -c ${sq(f)}`) })
   it('bash 3.2 의 백틱', () => { for (const f of [': "\'b `echo b "`"; @', ': "a ${x:=`echo "`} b"; @']) seen(`bash -c ${sq(f)}`) })
 })
+describe('치환의 끝을 가리는 글', () => {
+  const end = "; @; echo \\'"
+  it('case 무늬의 괄호', () => {
+    for (const x of [`case a in a) echo '"';; esac`, `case a in (a) echo '"';; esac`, `case a in b) echo esac;; a) echo '"';; esac`, `if true; then case a in a) echo '"';; esac; fi`]) seen(`echo "$(${x})"; @; echo '\\'`)
+  })
+  it('여러 히어독과 나눠 적은 구분자', () => {
+    for (const x of [`cat <<A <<B\nx\nA\n)"'\nB`, `cat <<A; cat <<B\nx\nA\n)"'\nB`, `cat <<E'F'\nE\n)"'\nEF`, `cat <<"E"F\nE\n)"'\nEF`, `: <<E "\nE\n"\n)"'\nE`, `cat <<E\\F\n)"'\nEF`]) seen(`echo "$(${x}\n)"${end}`)
+    for (const x of [`cat <<E'F'\nit's\nEF`, `cat <<A <<B\nx\nA\nit's\nB`]) seen(`${x}\n@; echo \\' $x`)
+  })
+  it('여덟 겹보다 깊은 치환', () => {
+    for (const n of [8, 12]) { let c = r`: "#$(echo aa"'"a b)'"; git reset --hard`; for (let i = 0; i < n; i++) c = `echo "$(${c})"`; expect(neverBypass(c), `${n}`).toBe('reset-hard') }
+  })
+  it('기본값으로 적은 명령', () => { seen(r`sh -c ${'$'}{x:-'echo "$(echo \`#)"; @'}`) })
+})
+describe('뺀 본문이 그 줄에서 셸로 가면 읽는다', () => {
+  const body = 'x="`echo #\'`" git reset --hard'
+  it('묶음 · 이름 바꾸기 · 돌려보내기', () => {
+    for (const c of [`{\ntee a.md <<'E'\n${body}\nE\n} | sh`, `(tee a.md <<'E'\n${body}\nE\n) | sh`, `sh >| node <<'E'\n${body}\nE`, `sh >& node <<'E'\n${body}\nE`, `sh -s >| git commit -F - <<'E'\n${body}\nE`, `python3() { sh; }\npython3 - <<'E'\n${body}\nE`, `sh < <(tee a.md <<'E'\n${body}\nE\n)`]) expect(neverBypass(c), c).toBe('reset-hard')
+  })
+})
 describe('히어독 본문', () => {
   const bad = r`: "${'$'}{x#"'"}"; git reset --hard`
   it('본문 뒤의 명령을 본다', () => { seen(`cat > a.ts <<'E'\nconst a = "\${x#'}"\nE\n${EXPANSION[0]}`); seen(`git commit -m "$(cat <<'E'\nit's\nE\n)"; ${EXPANSION[1]}`) })
