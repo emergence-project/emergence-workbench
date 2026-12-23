@@ -77,6 +77,21 @@ describe('Lean 라이브러리', () => {
     expect(config).not.toContain('own')
     expect(config).toContain(`rev = "${'a'.repeat(40)}"`)
   })
+  it('꾸러미 안에 든 꾸러미는 받을 목록에 적고, 꾸러미 밖의 폴더는 적지 않는다', async () => {
+    const a = project(), b = project(), put = (at: CheckAt, dirs: string[]) => {
+      const m = JSON.parse(manifest('a'.repeat(40)))
+      m.packages.push(...dirs.map((dir, i) => ({ name: `inner${i}`, type: 'path', dir, inherited: true, configFile: 'lakefile.toml' })))
+      fs.writeFileSync(path.join(at.repo, 'lean/lake-manifest.json'), JSON.stringify(m)); approveCheck(at, checkStatus(at, undefined).print!)
+    }
+    put(a, ['.lake/packages/mathlib/sub/../vendor/In', '.lake/packages/mathlib/../../../secret', '.lake/packages/nowhere/In', '/opt/In', '.lake/packages/mathlib'])
+    await get(a, `${GET}; cat lake-manifest.json > "$HOME/../../config"; cat lakefile.toml > "$HOME/../../toml"`)
+    const paths = JSON.parse(fs.readFileSync(path.join(root(), 'config'), 'utf8')).packages.filter((p: { type: string }) => p.type === 'path')
+    expect(paths).toMatchObject([{ name: 'inner0', dir: '.lake/packages/mathlib/vendor/In', inherited: true, configFile: 'lakefile.toml' }])
+    expect(fs.readFileSync(path.join(root(), 'toml'), 'utf8')).not.toContain('inner')
+    // 안에 든 것이 다르면 한 벌을 함께 쓰지 않는다
+    put(b, ['.lake/packages/mathlib/vendor/Other'])
+    expect(lib(b)).toMatchObject({ state: 'missing' })
+  })
   it('받던 코드가 .lake를 링크로 바꿔도 바깥 폴더를 옮기거나 지우지 않는다', async () => {
     const a = project(), victim = path.join(tmp, `victim-${n}`)
     fs.mkdirSync(path.join(victim, 'packages'), { recursive: true }); fs.writeFileSync(path.join(victim, 'packages/mine'), 'x')

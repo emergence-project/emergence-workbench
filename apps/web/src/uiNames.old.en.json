@@ -157,6 +157,8 @@
   "종결 조건 있음 필터": "Has-completion-criteria filter",
   "한 줄 맡긴 일": "One-line delegated task",
   "기록 곳": "Record place",
+  "곳마다 관리": "Manage per place",
+  "작업물 곳": "Outputs place row",
   "흐름 추가": "Add flow",
   "흐름 수정": "Edit flow",
   "흐름 삭제": "Delete flow",
@@ -179,5 +181,4 @@
   "예외 창": "Exception dialog",
   "주장 입력란": "Claim input",
   "주장 추가": "Add claim",
-  "겨눌 곳": "Target"
-}
+  "겨눌 곳": "Target"}
