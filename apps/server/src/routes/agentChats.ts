@@ -38,6 +38,7 @@ import { createMcpServer } from '../mcp.js'
 import { commitChecker, prChecker } from '../commitsInApp.js'
 import { repeat } from '../scheduler.js'
 import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
+import { threadEnv, withThreadShare } from '../threadShare.js'
 import { machineName } from '../backup.js'
 import { listAllFeedback, publishFeedback } from '../feedback.js'
 import { remoteServer } from '../serverRelay.js'
@@ -135,7 +136,10 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const cap = runner ? CHAT_LIMIT : chatCap()
   // 앱 고치기 · 중앙 대화의 차례 머리에 도는 앱의 버전 한 줄 (11/29 0½단계, agentVersionHead.ts). 앱 저장소가 있는 컴퓨터에서만.
   // 다른 앱을 고치는 대화는 도는 앱이 그 앱이 아니라 붙이지 않는다
-  const headed = (r: AgentRunner): AgentRunner => !ctx.opts.appRepo ? r : withVersionHead(r, async (input) => {
+  // 계산 스레드 수의 처음 값도 모든 실행기에 준다 (12/23, threadShare.ts). 예제 · 시험의 가짜 실행기에는 주지 않는다
+  const liveCap = () => Math.min(cap, registry.agents.limits?.chats ?? cap)
+  const shared = (r: AgentRunner): AgentRunner => runner ? r : withThreadShare(r, () => threadEnv(liveCap()))
+  const headed = (r: AgentRunner): AgentRunner => !ctx.opts.appRepo ? shared(r) : withVersionHead(shared(r), async (input) => {
     if (input.appChat && chats.get(input.appChat).scope.app) return null
     return (await appVersionOf(app, ctx, input.cwd))?.line ?? null
   })
@@ -163,7 +167,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
       return r
     } }),
     // 설정 › 앱이 정하는 값의 동시 실행 수 (12/2): 앱이 정한 상한(cap)보다 낮추기만
-    get limit() { return Math.min(cap, registry.agents.limits?.chats ?? cap) },
+    get limit() { return liveCap() },
     ...(gauge && { room: (live: number, fresh: number) => { const m = gauge.current; return m ? chatRoom(live, fresh, m, cap).ok : live < CHAT_LIMIT } }),
     project: (rid) => rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? { repo: centralDir(), title: t('중앙', 'Central'), ...(ctx.opts.appRepo && { appRoot: ctx.opts.appRepo.root }) } : ((r) => ({ repo: repoPath(rid), title: rid === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : r?.title ?? rid, ...(r && { state: r.state }) }))(registry.list().find((r) => r.id === rid)),
     readable: () => [...(registry.libraryPath ? [registry.libraryPath] : []), ...registry.list().map((r) => r.path)],
