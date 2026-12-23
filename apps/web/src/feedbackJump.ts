@@ -102,7 +102,8 @@ function notice(text: string) {
   window.setTimeout(() => { el.classList.remove('show'); window.setTimeout(() => el.remove(), 300) }, 3000)
 }
 
-function highlight(el: Element) {
+/** 그 자리로 내려가 잠깐 칠한다 (작업물 화면의 「공통 n개」도 쓴다) */
+export function highlight(el: Element) {
   el.scrollIntoView({ block: 'center', behavior: 'smooth' })
   el.classList.remove('ui-jump')
   void (el as HTMLElement).offsetWidth
