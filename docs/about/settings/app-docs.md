@@ -1,0 +1,91 @@
+---
+id: app-docs
+card: feature
+tier: core
+status: active
+definition: layout/settings
+component: 앱 문서
+title: { ko: 앱 문서, en: App docs }
+goal:
+  ko: 사용자는 앱의 목표 · 명세 · 지침 · 기준 · 소개 · 작업 기록을 한 화면에서 찾아 읽고, 어떤 글이 자기 승인을 기다리는지 안다.
+  en: The user finds and reads the app's goals, specs, guides, standards, About and work notes on one screen, and knows which of them wait for approval.
+summary:
+  ko: 앱을 만드는 글을 레일의 「앱 문서」 한 화면에서 봅니다. 글은 GitHub의 main에서 받은 것이고, 아직 합치지 않은 명세 · 목표의 초안도 함께 보입니다. 관리자 앱이 아니면 앱 소개만 보입니다.
+  en: Shows the documents the app is built from on one screen, App docs on the rail. The documents come from main on GitHub, together with drafts of specs and goals that are not merged yet. An app that is not the admin app shows only the About.
+code:
+  - apps/web/src/appdocs/*.ts
+  - apps/web/src/appdocs/*.tsx
+  - apps/web/src/parts/PathMenu.tsx
+  - apps/web/src/styles/app-docs.css
+  - apps/server/src/appDocs.ts
+  - apps/server/src/routes/appDocs.ts
+  - packages/core/src/contract/appDocs.ts
+  - packages/core/src/spec-doc.mjs
+---
+<!-- ko -->
+- 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 설정으로 들어갑니다.
+- **왼쪽 목록**은 문서 홈과 두 묶음입니다: 「잠긴 글」(목표 · 결정 기록 · 에이전트 지침)과 「에이전트가 고치는 글」(명세 · 기준 · 앱 소개 · 작업 기록). 글이 늘어도 줄은 늘지 않습니다. 머리줄의 단추로 「모든 파일」을 고르면 main의 파일 전체가 나무로 보입니다.
+- **문서 홈**은 사용자의 승인을 기다리는 글을 모읍니다.
+- **명세와 목표**는 글마다 상자 하나이고, 상태 · 영역으로 거르고 차례를 바꿉니다. 영역은 글마다 하나에서 셋이고, 하나라도 맞으면 나옵니다. 영역의 이름과 뜻은 `docs/about/index.yaml`에 적습니다.
+  - 상태는 글에 적힌 승인과 완료 조건에서 셉니다. 근거와 확인이 적힌 조건만 끝난 것으로 셉니다. `pnpm agent:dev-status`와 같은 함수(`readSpecDoc`)를 씁니다.
+  - 합치지 않은 초안은 열린 PR과 이 컴퓨터의 작업 폴더에서 찾습니다. 다른 계정이 연 PR은 제목만 보입니다.
+- **글 한 장**은 「내가 읽을 것」과 「에이전트가 읽을 것」으로 나눠 접고 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
+- **자물쇠**는 에이전트가 사용자의 승인을 받아야 고칠 수 있는 글입니다. 잠긴 글 목록(`.agents/rules/development.md`)에서 읽고, 목록을 읽지 못하면 모두 잠긴 것으로 보입니다.
+- GitHub에 닿지 않으면 마지막으로 받은 글을 보이고, 까닭과 받은 때와 「다시 시도」를 함께 보입니다.
+### 목적
+- 앱을 만드는 글이 폴더마다 흩어져 있어, 사용자는 무엇이 승인됐고 무엇이 자기를 기다리는지 파일을 열어야 알았습니다.
+### 의도
+- 사용자와 에이전트가 같은 글을 봅니다. 화면은 파일을 읽어 보일 뿐, 따로 적는 목록을 두지 않습니다.
+### 종결 조건
+- 사용자는 앱 문서를 실제로 쓴다.
+- 사용자는 문서 홈에서 승인을 기다리는 글을 찾아 연다.
+- 사용자는 명세 하나를 열어 남은 완료 조건을 본다.
+### 범위 밖
+- 이 화면에서 글을 고치거나 승인하는 것. 아직 없음.
+- 연구 프로젝트의 글. 그 글은 프로젝트 화면에서 봅니다.
+### 중단 조건
+- 사용자가 GitHub이나 편집기에서 읽는 것이 낫다고 판단할 때.
+### 지킬 것
+- 글의 정본은 GitHub의 main입니다. 작업 폴더의 고치는 중인 글은 초안으로만 보입니다.
+- 왼쪽 목록 · 영역 · 묶음은 `docs/about/index.yaml` 한 곳에서 읽습니다. 화면 코드에 이름을 적지 않습니다.
+- 관리자 앱이 아니면 앱 소개만 보입니다.
+- 다른 계정의 PR에서 온 글은 본문을 보이지 않고 세지 않습니다.
+### 결정
+- **앱의 글을 레일의 「앱 문서」 한 화면에 모으고, 앱 소개를 그 안의 한 자리로 둔다(명세 133).** (2026-12-24)
+  - 까닭: 목표 · 명세 · 지침 · 소개가 따로 있어 사용자가 앱이 어디로 가는지 한눈에 볼 수 없었다.
+  - 다시 볼 때: 사용자가 이 화면 대신 파일을 바로 여는 일이 더 많을 때.
+  - 출처: 명세 133, 사용자 승인
+
+<!-- en -->
+- App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens through Settings.
+- **The left list** holds Docs home and two groups: Locked (Goals, Decisions, Agent guides) and Agents edit (Specs, Standards, About this app, Work notes). More documents do not add rows. The header button All files shows every file of main as a tree.
+- **Docs home** gathers the documents that wait for the user's approval.
+- **Specs and goals** have one box per document. The user filters them by status and area and changes the order. A document has one to three areas and shows when any of them matches. The names and meanings of the areas are written in `docs/about/index.yaml`.
+  - The status is counted from the approval and the done conditions written in the document. Only a condition with evidence and a check counts as done. The same function (`readSpecDoc`) serves `pnpm agent:dev-status`.
+  - Unmerged drafts come from open PRs and the work folders on this computer. A PR opened by another account shows its title only.
+- **One document** splits into "For me to read" and "For agents to read", each of which folds. The info panel shows status, areas, goal, agent, file and last change.
+- **A lock** marks a document an agent may edit only with the user's approval. It is read from the locked list (`.agents/rules/development.md`). If the list cannot be read, everything shows as locked.
+- When GitHub cannot be reached, the screen shows the documents received last, with the reason, the time they were received and Try again.
+### Purpose
+- The documents the app is built from were spread over folders, so the user had to open files to learn what was approved and what was waiting.
+### Intent
+- The user and the agents see the same documents. The screen reads the files and keeps no list of its own.
+### Done when
+- The user actually uses App docs.
+- The user finds and opens a document waiting for approval from Docs home.
+- The user opens a spec and sees which done conditions remain.
+### Out of scope
+- Editing or approving a document on this screen. Not built yet.
+- Documents of research projects. Those are on the project screens.
+### Stop when
+- The user decides it is better to read them on GitHub or in an editor.
+### Keep
+- The source of truth is main on GitHub. Text being edited in a work folder shows only as a draft.
+- The left list, areas and bundles are read from one place, `docs/about/index.yaml`. Screen code holds no names.
+- An app that is not the admin app shows only the About.
+- Text from another account's PR is not shown and not counted.
+### Decisions
+- **Gather the app's documents on one screen, App docs on the rail, with the About as one place in it (spec 133).** (2026-12-24)
+  - Why: goals, specs, guides and the About were apart, so the user could not see at a glance where the app was going.
+  - Revisit when: the user opens the files directly more often than this screen.
+  - Source: spec 133, approved by the user

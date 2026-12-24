@@ -45,9 +45,10 @@ export const DocTab = z.object({
   summary: Pair,
   folder: RepoPath.optional(),
   file: RepoPath.optional(),
-  /** 묶음을 왼쪽 목록의 하위 줄로도 보인다 */
-  rows: z.boolean().optional(),
-  groups: z.array(z.object({ name: Pair.optional(), items: z.array(z.union([RepoPath, DocBundle])).min(1) }).strict()).optional(),
+  /** 이 폴더의 글 가운데 탭의 맨 위에 펼쳐 보일 하나 (목표 탭의 비전) */
+  head: RepoPath.optional(),
+  /** rows: 이 묶음의 글을 왼쪽 목록의 하위 줄로도 보인다 */
+  groups: z.array(z.object({ name: Pair.optional(), rows: z.boolean().optional(), items: z.array(z.union([RepoPath, DocBundle])).min(1) }).strict()).optional(),
 }).strict()
 export type DocTab = z.infer<typeof DocTab>
 

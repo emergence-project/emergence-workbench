@@ -23,7 +23,7 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
 - **화면.**
   - 상단바 · 레일 · 패널은 `App.tsx`, 프로젝트 사이드바는 `Sidebar.tsx`, 둘이 함께 읽는 자료는 `projectData.ts`의 `useProjectData`입니다.
   - 서버 자료는 화면 캐시(`queries.ts`)에 키로 두고, 파일 알림은 `invalidationKeys` 표가 고른 키만 다시 받습니다. 새 화면은 `useQuery`와 그 표에 한 줄을 씁니다. 아직 옮기지 않은 화면만 `version`(`App.tsx`)으로 다시 받습니다.
-  - 프로젝트에 속하지 않는 화면(지식 · 피드백 · 소개 · 설정)은 `globalPages.tsx` 목록에 더합니다. 주소와 화면은 `router.ts`, 프로젝트 안의 탭은 `Workspace.tsx`의 `Tab`과 `appTabs.tsx`의 `renderAppTab`에 더합니다.
+  - 프로젝트에 속하지 않는 화면(지식 · 피드백 · 앱 문서 · 설정)은 `globalPages.tsx` 목록에 더합니다. 주소와 화면은 `router.ts`, 프로젝트 안의 탭은 `Workspace.tsx`의 `Tab`과 `appTabs.tsx`의 `renderAppTab`에 더합니다.
   - 서버 호출은 `api/<갈래>.ts`에 두고 `api.ts`에 `export *` 한 줄을 더합니다. 공통 도우미는 `api/http.ts`입니다. 화면의 순수 함수 테스트는 `src/*.test.ts`(vitest)입니다.
   - 스타일은 `tokens.css`와 `styles/<화면>.css`입니다. `main.tsx`의 import 차례가 우선순위라, 새 화면은 자기 파일을 맨 아래에 더하고 남의 화면 파일은 고치지 않습니다. 여러 화면이 쓰는 부품은 `styles/parts/`에 둡니다.
   - 화면 글은 `t('한국어', 'English')`로 씁니다(서버는 `apps/server/src/i18n.ts`). 저장 값은 한국어 그대로 두고 보여 줄 때만 `shown()`을 씁니다. 영어 예제는 `pnpm dev:en` · `pnpm shots --lang en`과 `fixtures/en/`입니다. 연구 파일에 쓰는 글(일지 머리, STATUS.md, 코멘트 파일)은 읽는 코드가 한국어로 찾으므로 아직 한국어입니다.
@@ -63,7 +63,7 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
 - **Screens.**
   - The top bar, rail and panels are in `App.tsx`, the project sidebar in `Sidebar.tsx`, and the data both read in `useProjectData` of `projectData.ts`.
   - Server data sits in the screen cache (`queries.ts`) under keys, and a file notice refetches only the keys the `invalidationKeys` table picks. A new screen adds `useQuery` and one line to that table. Only screens not yet moved still refetch through `version` (`App.tsx`).
-  - Screens outside a project (Knowledge, Feedback, About, Settings) are added to the list in `globalPages.tsx`. Addresses and screens are in `router.ts`; tabs inside a project are added to `Tab` in `Workspace.tsx` and `renderAppTab` in `appTabs.tsx`.
+  - Screens outside a project (Knowledge, Feedback, App docs, Settings) are added to the list in `globalPages.tsx`. Addresses and screens are in `router.ts`; tabs inside a project are added to `Tab` in `Workspace.tsx` and `renderAppTab` in `appTabs.tsx`.
   - Server calls go in `api/<area>.ts`, with one `export *` line in `api.ts`. Shared helpers are in `api/http.ts`. Pure-function tests for the screens are `src/*.test.ts` (vitest).
   - Styles are `tokens.css` and `styles/<screen>.css`. The import order in `main.tsx` is the priority, so a new screen adds its own file at the bottom and does not edit another screen's file. Parts shared by several screens go in `styles/parts/`.
   - Screen text is written as `t('Korean', 'English')` (the server uses `apps/server/src/i18n.ts`). Stored values stay in Korean and are shown with `shown()`. The English sample is `pnpm dev:en` and `pnpm shots --lang en` with `fixtures/en/`. Text written into research files (journal headers, STATUS.md, comment files) is still Korean, because the code that reads it looks for Korean.

@@ -44,7 +44,7 @@ export interface SpecDoc {
   number: number | null
   title: string
   short: string | null
-  /** 영역 하나나 둘 (첫째가 주된 영역). 이름의 정본은 docs/about/index.yaml */
+  /** 영역 하나에서 셋 (첫째가 주된 영역). 이름의 정본은 docs/about/index.yaml */
   area: string[]
   /** 상위 목표의 파일 이름 (.md 없이). 없으면 null */
   goal: string | null

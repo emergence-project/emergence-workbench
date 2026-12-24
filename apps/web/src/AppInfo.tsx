@@ -6,7 +6,7 @@ import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
-import { href } from './router'
+import { go, href } from './router'
 import { replayTutorial } from './tutorialGuide'
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -40,6 +40,8 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
         <dt>{t('지금 버전', 'Current version')}</dt><dd>{info ? <><span data-tip={t(`커밋 ${info.version.commit}`, `Commit ${info.version.commit}`)}>{info.version.pr ? <b>{t('업데이트', 'Update')} {pr(info.version.pr)}</b> : <code>{info.version.commit}</code>}</span> · {info.version.date}{info.branch && <span className="muted"> · {info.branch}</span>}</> : info === null && bundled ? <BundledVersion b={bundled} /> : info === null ? <span className="muted">{t('개발용 예제 모드에서는 버전을 따로 보이지 않습니다', 'The version is not shown in sample mode')}</span> : '…'}</dd>
         {!bundled && <><dt>{t('버전 관리', 'Version control')}</dt><dd><span>{t('', 'The main branch of ')}{info?.remote ? <TextButton href={info.remote} target="_blank" rel="noreferrer">{info.remote.replace(/^https:\/\//, '')}</TextButton> : 'GitHub emergence-workbench'}{t('의 main이 정본입니다. ', ' is the source of truth. ')}<span className="muted">{t('새 버전이 main에 합쳐지면 이 컴퓨터는 아래 업데이트로 받습니다.', 'When a new version is merged into main, this computer gets it with the update below.')}</span></span></dd></>}
         <dt>{t('시작하기', 'First steps')}</dt><dd className="tut-replay"><span className="muted">{t('처음 켰을 때의 세 단계 안내 (로그인 · 폴더 · 첫 질문)', 'The three-step guide shown at first launch (sign-in, folder, first question)')}</span><Button data-ui="시작하기 다시 보기" onClick={() => void replayTutorial()}>{t('다시 보기', 'See again')}</Button></dd>
+        {/* 폰에는 레일이 없어 앱 문서로 들어가는 길이 여기다 (명세 133) */}
+        <dt>{t('앱 문서', 'App docs')}</dt><dd className="tut-replay"><span className="muted">{t('목표 · 명세 · 지침 · 앱 소개', 'Goals, specs, About and guides')}</span><Button data-ui="앱 문서 열기" onClick={() => go({ page: 'docs' })}>{t('열기', 'Open')}</Button></dd>
         {(folders?.app ?? info?.root) && <><dt>{t('앱 폴더', 'App folder')}</dt><dd data-tip={t('이 앱이 도는 폴더입니다. 자동 업데이트가 이 폴더를 바꾸므로 여기서는 고치지 않습니다', 'The folder this app runs from. Automatic updates land here, so nothing is edited in it')}><code>{folders?.app ?? info?.root}</code></dd></>}
         {folders?.app && <WorkFolderRow folders={folders} onEdit={() => setEditWork(true)} />}
         <dt>{t('앱 설정', 'App settings')}</dt><dd><code>~/.config/research-workspace/config.yaml</code></dd>

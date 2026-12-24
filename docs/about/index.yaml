@@ -196,6 +196,7 @@ groups:
           - settings/google
           - settings/account-sync
           - settings/app-info
+          - settings/app-docs
           - settings/display
           - settings/part-look
           - settings/plugins
@@ -390,7 +391,7 @@ groups:
         files: [ docs/tutorial-material ]
 
 # 「앱 문서」의 탭. 적은 차례대로 보인다. 잠긴 글인지는 여기에 적지 않는다: 잠긴 글 목록(.agents/rules/development.md)에서 읽는다.
-# folder: 그 폴더의 글 모두. file: 글 하나. groups: 적은 글과 묶음(글 여러 장을 상자 하나로). rows: 묶음을 왼쪽의 하위 줄로도 보인다.
+# folder: 그 폴더의 글 모두. file: 글 하나. groups: 적은 글과 묶음(글 여러 장을 상자 하나로). rows: 그 묶음의 글을 왼쪽의 하위 줄로도 보인다. head: 그 폴더의 글 가운데 탭의 맨 위에 펼쳐 보일 하나.
 # about 탭의 묶음은 위의 groups다.
 tabs:
   - id: home
@@ -404,6 +405,7 @@ tabs:
       ko: "이 앱으로 이루려는 것과, 그것을 나눈 목표 글입니다."
       en: "What the user wants to achieve with this app, and the goals it is split into."
     folder: .agents/goals
+    head: .agents/goals/2026-12-24-vision.md
   - id: decisions
     name: { ko: 결정 기록, en: Decisions }
     summary:
@@ -415,9 +417,9 @@ tabs:
     summary:
       ko: 에이전트가 일할 때 받는 글입니다.
       en: The text agents receive when they work.
-    rows: true
     groups:
-      - items: [ AGENTS.md ]
+      - rows: true
+        items: [ AGENTS.md ]
       - name: { ko: 지침, en: Guides }
         items:
           - id: rules
