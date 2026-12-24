@@ -15,7 +15,7 @@ const PROFILE: AppProfile = { name: 'x', checks: [], about: false }
 describe('떼어 낸 작업 폴더 (실제 git)', () => {
   let tmp: string, root: string, origin: string, base: string
   let w: AppWork
-  let prs: { number: number; state: string; headRefOid: string; url?: string }[]
+  let prs: { number: number; state: string; headRefOid: string; url?: string; isCrossRepository?: boolean }[]
   const write = (dir: string, text: string, file = 'README.md') => fs.writeFileSync(path.join(dir, file), text)
   const read = (dir: string, file = 'README.md') => fs.readFileSync(path.join(dir, file), 'utf8')
   const commit = (dir: string, text: string) => { write(dir, text); g(dir, 'commit', '-am', text.trim()); return g(dir, 'rev-parse', 'HEAD') }
@@ -30,7 +30,7 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     g(root, 'branch', 'claude/app-another'); g(root, 'config', 'user.name', 'local name')
     prs = []
     w = appWorktrees(root, base, undefined, PROFILE, async (_d, args) => {
-      if (args[1] === 'create') prs = [{ number: 5, state: 'OPEN', headRefOid: '', url: 'u' }]
+      if (args[1] === 'create') prs = [{ number: 5, state: 'OPEN', headRefOid: '', url: 'u', isCrossRepository: false }]
       return JSON.stringify(args.includes('open') ? prs.filter((p) => p.state === 'OPEN') : prs)
     })
   })

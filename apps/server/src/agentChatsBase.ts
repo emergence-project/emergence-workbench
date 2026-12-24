@@ -23,6 +23,7 @@ import { feedbackCloudTimezone } from './feedbackCloud.js'
 import { waitingOf, feedbackCardWaiting } from './chatWaiting.js'
 import { endJobs, jobsWire } from './agentJobs.js'
 import { checksOf } from './agentCi.js'
+import { specHeld } from './agentWork.js'
 import { interruptedCommands } from './agentInterrupted.js'
 import { relayPrompt } from './agentRelay.js'
 import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
@@ -412,7 +413,7 @@ export const rowOf = (c: Stored): ChatRow => {
     if (it.kind === 'user' && !it.queued) since = it.at
     if (it.kind === 'edit') { added += it.added; removed += it.removed }
   }
-  const card = waitCard(c)
+  const card = waitCard(c), spec = specHeld(c)
   const shownWait: ChatRow['wait'] = card && (card.mockup ? 'mockup' : card.plan !== undefined ? 'plan' : 'ask')
   // 답하지 않은 피드백 카드(12/1, agentFeedbackCard.ts)도 사용자 차례다: 차례가 돌지 않는 대화(끝남 · 멈춤 · 오류)에서, 보관하기 전까지.
   // 새 wait 값을 만들지 않고 「에이전트가 묻고 끝냄」(asks)과 question 한 줄로 알린다: 옛 버전 기기가 모르는 값에 깨지지 않고, 멈춘 대화의 「이어 하기」도 그대로다
@@ -422,7 +423,7 @@ export const rowOf = (c: Stored): ChatRow => {
   return {
     id: c.id, rid: c.rid, title: c.title, agent: c.agent, scope: c.scope, write: c.write, state: c.state,
     mode: c.mode, model: c.model, effort: c.effort, ...(c.account && { account: c.account }), ...(c.accountBy && { accountBy: c.accountBy }), ...(c.modeBy && { modeBy: c.modeBy }), ...(c.modelBy && { modelBy: c.modelBy }), ...(c.auto && { auto: { ...c.auto } }), claims: [...c.claims], changed: [...c.changed], ...(c.noteTools && { noteTools: true }), added, removed,
-    ...(shownWait && { wait: shownWait }), ...(waiting && { waiting }), archived: !!c.archived, ...(c.main && { main: true, unopened: c.unopened }), ...(c.asked && { asked: askedRow(c.asked) }), ...(c.retired && c.rid !== CENTRAL_RID && { oldMain: true }), ...(c.branch && { branch: c.branch }), ...(c.pr && { pr: { ...c.pr } }), ...(c.feedback && { feedback: c.feedback }), ...(c.handed && { handed: c.handed }), ...(c.bundle && { bundle: [...c.bundle] }), ...(c.record && { record: { ...c.record } }), ...(c.screen && { screen: true }), ...(c.needsEdit && { needsEdit: true }), ...(c.parent && { parent: c.parent }), ...(c.summary && { summary: c.summary }), ...(LIVE.has(c.state) && since && { since }), ...(c.merged && { merged: c.merged }), ...(c.shipped && { shipped: true }), ...(c.live && { live: true }), ...(c.tasks && { tasks: c.tasks }), ...(asks && { asks: true }), ...(c.compacting && { compacting: true }), ...(c.draft && { draft: c.draft.slice(-MAX_TEXT) }), ...(c.debate && { debate: structuredClone(c.debate) }), created: c.created, updated: c.updated,
+    ...(shownWait && { wait: shownWait }), ...(waiting && { waiting }), archived: !!c.archived, ...(c.main && { main: true, unopened: c.unopened }), ...(c.asked && { asked: askedRow(c.asked) }), ...(c.retired && c.rid !== CENTRAL_RID && { oldMain: true }), ...(c.branch && { branch: c.branch }), ...(c.pr && { pr: { ...c.pr } }), ...(spec && { spec }), ...(c.feedback && { feedback: c.feedback }), ...(c.handed && { handed: c.handed }), ...(c.bundle && { bundle: [...c.bundle] }), ...(c.record && { record: { ...c.record } }), ...(c.screen && { screen: true }), ...(c.needsEdit && { needsEdit: true }), ...(c.parent && { parent: c.parent }), ...(c.summary && { summary: c.summary }), ...(LIVE.has(c.state) && since && { since }), ...(c.merged && { merged: c.merged }), ...(c.shipped && { shipped: true }), ...(c.live && { live: true }), ...(c.tasks && { tasks: c.tasks }), ...(asks && { asks: true }), ...(c.compacting && { compacting: true }), ...(c.draft && { draft: c.draft.slice(-MAX_TEXT) }), ...(c.debate && { debate: structuredClone(c.debate) }), created: c.created, updated: c.updated,
   }
 }
 export const wireOf = (c: Stored): Chat => {

@@ -9,6 +9,9 @@ export const WORK_TELL_HEAD = '[App note on the work description, not from the u
 /** 대화를 열 때의 안내 (도구가 없는 대화는 따르지 않아도 되게 「when you have it」) */
 export const WORK_BRIEF = 'Keep this conversation\'s work description current with the workbench MCP tool work_note, when you have it. In every turn that starts with a new message, call it once: add or update the work item the message belongs to with from ["new"], or pass skip ["new"] when the message is not work (like "yes"). When you answered or changed files and the list stays the same, call it with unchanged true. The user reads it in the work status to see how you understood the request.'
 
+/** 앱이 출처를 붙여 연 대화의 첫 말 뒤 (명세 133 PR 4, agentTake.ts) */
+export const SOURCE_HEAD = '[App note on where this work started, not from the user]'
+
 /** work_note 도구의 설명과 칸 설명 (mcpWork.ts) */
 export const WORK_TOOL = {
   title: 'Keep the work description',
@@ -24,7 +27,7 @@ export const WORK_TOOL = {
   areas: 'Files or areas you will touch',
   place: 'Where the work is: branch, folder',
   from: 'Messages it came from: "new" = every message not yet in an item, or the m-… marks the app gave you',
-  links: 'Its source, when there is one: spec = file path in this conversation\'s folder, task = task note id of this project, feedback = feedback key, pr = pull request number',
+  links: 'Its source, when there is one: spec = file path in this conversation\'s folder, task = task note id of this project, feedback = feedback key, pr = pull request number, todo = the to-do line it came from',
   skip: 'Messages that are not work: "new" or m-… marks',
   unchanged: 'true = nothing in the list changed in this turn',
 } as const

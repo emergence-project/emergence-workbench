@@ -1,5 +1,7 @@
 /** 앱 고치기 대화의 PR 올리기와 CI 보기 (agentChats.ts에서 나눔). 에이전트의 app_submit · app_checks가 부른다. 합치기(app_merge)는 agentCentralReview.ts에 있다 */
 import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced } from '@rw/core/contract/agentChats'
+import { SPEC_PATH, specLinkOf, withSpecLine } from '@rw/core/contract/agentWork'
+import { specHeld } from './agentWork.js'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -7,11 +9,17 @@ import { CHECK_EVERY_MS, now, rowOf, type Stored } from './agentChatsBase.js'
 import { NO_CHECKS_MS, NO_PR_MS, RECHECK_MS, setCi, startCi } from './agentCi.js'
 import { AgentChatsSide } from './agentChatsSide.js'
 
+/** PR의 명세 줄을 앱이 채운다 (명세 133 PR 4): 에이전트가 적었으면 그대로, 없으면 이 대화가 맡은 명세로. 맡은 명세가 하나로 정해지지 않으면 적지 않는다 */
+function specBody(c: Stored, body: string): string {
+  const spec = specLinkOf(body) ? undefined : specHeld(c)
+  return spec && SPEC_PATH.test(spec) ? withSpecLine(body, { spec }) : body
+}
+
 export abstract class AgentChatsAppPr extends AgentChatsSide {
   /** 앱 고치기 대화: 바뀐 것을 커밋해 올리고 PR을 연다 (에이전트의 app_submit. 허락 판정은 judge가 이미 했다) */
   async appSubmit(id: string, b: AppSubmitBody): Promise<AppSubmitted> {
     const { c, w } = this.appOf(id)
-    const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: b.body, ...((c.agent ?? 'claude-code') !== 'claude-code' && { unboxed: true }) })
+    const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: specBody(c, b.body), ...((c.agent ?? 'claude-code') !== 'claude-code' && { unboxed: true }) })
     c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
     this.touch(c)
     return pr

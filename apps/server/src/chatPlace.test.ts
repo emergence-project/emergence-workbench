@@ -89,6 +89,8 @@ describe('대화를 서버에서', () => {
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/feedback/add')
     // 피드백 카드의 답 (12/1): 화면의 누름은 넘기고, MCP 입구의 표시가 붙은 요청은 넘기지 않고 거절한다 (넘기면 표시가 떨어져 서버가 화면의 요청으로 본다)
     const m = calls.length
+    // 명세 맡기기도 같다 (명세 133 PR 4)
+    expect((await app.inject({ method: 'POST', url: '/api/agent-work/specs/take', payload: { spec: '.agents/specs/1-x.md' }, headers: { 'x-rw-agent': 'claude-code' } })).statusCode).toBe(403)
     const viaAgent = await app.inject({ method: 'POST', url: '/api/agent-chats/s1/feedback-card', payload: { card: 'c1', answer: 'file' }, headers: { 'x-rw-agent': 'claude-code' } })
     expect(viaAgent.statusCode).toBe(403)
     expect(calls).toHaveLength(m)

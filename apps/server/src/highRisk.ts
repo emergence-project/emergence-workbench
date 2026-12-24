@@ -38,10 +38,10 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
       // 보호 목록의 정본 (12/4 D3 독립 검토: 줄을 지운 PR이 저절로 합쳐지면 앱 안 보호가 풀린다). 12/7 .agents/로 옮김
       '.agents/rules/development.md'] },
   // 이 관문과 관문을 거는 곳 (12/1 독립 검토: 빠져 있으면 관문을 떼어 내는 PR이 고위험으로 잡히지 않아 저절로 합쳐진다): 합치기(appWorktree.ts merge) ·
-  // 허락을 적는 곳(agentChatsRun.ts) · app_merge(agentCentralReview.ts) · 자동 길(agentFeedbackTick.ts) · 그것을 못박는 시험
+  // 맡은 PR을 열고 되돌리는 곳(appTake.ts, appWorktree.ts에서 나눔 12/24) · 허락을 적는 곳(agentChatsRun.ts) · app_merge(agentCentralReview.ts) · 자동 길(agentFeedbackTick.ts) · 그것을 못박는 시험
   { key: 'gate', ko: '합치기 관문과 관문을 거는 곳 · 그 시험', en: 'the merge gate, the code that applies it, and its tests', extra: true,
     paths: ['apps/server/src/highRisk.ts', 'apps/server/src/appWorktree.ts', 'apps/server/src/agentChatsRun.ts', 'apps/server/src/agentCentralReview.ts', 'apps/server/src/agentFeedbackTick.ts',
-      'apps/server/src/highRisk.test.ts', 'apps/server/src/agentRiskMerge.test.ts'] },
+      'apps/server/src/highRisk.test.ts', 'apps/server/src/agentRiskMerge.test.ts', 'apps/server/src/appTake.ts', 'apps/server/src/appTake.test.ts'] },
   // 확정 카드 (명세 95): 사용자가 고른 연구 저장소의 브랜치를 앱이 GitHub에 올리고 합친다
   { key: 'confirm', ko: '연구 저장소를 올리고 합치는 코드 · 그 시험', en: 'code that pushes and merges research repositories, and its tests', extra: true,
     paths: ['apps/server/src/repoConfirm.ts', 'apps/server/src/agentConfirmCard.ts', 'apps/server/src/repoConfirm.test.ts', 'apps/server/src/agentConfirmCard.test.ts'] },

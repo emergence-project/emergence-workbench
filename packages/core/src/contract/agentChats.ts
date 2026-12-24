@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { PROJECT_DESCRIPTION_MAX } from '../char-count.js'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
+import { WorkLinks } from './agentWork.js'
 export * from './agentChatsItems.js'
 import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, AgentId, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
@@ -26,6 +27,7 @@ const message = {
 }
 /** auto: 토글 값(권한 이름을 바꾸면 빠지고 그 이름의 기본값으로, 같이 보내면 그대로 둔다) */
 export const ChatSettings = z.object({ write: z.enum(CHAT_WRITE).optional(), mode: z.enum(CHAT_MODES).optional(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional(), auto: ChatAuto.optional(), account: z.string().min(1).max(40).optional() }).strict()
+export const ChatSource = WorkLinks.pick({ spec: true, feedback: true, todo: true }).refine((x) => Object.values(x).some((v) => v !== undefined), 'empty source')
 export const NewChatBody = z.object({
   rid: z.string().min(1),
   agent: AgentId.optional(),
@@ -34,6 +36,8 @@ export const NewChatBody = z.object({
   scope: ChatScope.optional(),
   /** 서버가 있어도 이 컴퓨터에서 돌린다 (새 대화의 「이 맥」, 11/20) */
   here: z.boolean().optional(),
+  /** 시작한 곳 (명세 133 PR 4): 명세 · 할 일 · 피드백 · 답한 물음의 글. 앱이 첫 말에 출처를 붙이고 첫 작업의 링크를 채운다. 명세를 맡는 것(초안 PR)은 POST /api/agent-work/specs/take */
+  source: ChatSource.optional(),
   ...ChatSettings.shape,
 }).strict()
 /** 이어서 지시. 일하는 중이면 다음 차례에 읽는다 */

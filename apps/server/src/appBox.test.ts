@@ -49,7 +49,7 @@ describe('작업 폴더 (실제 git)', () => {
     for (const d of ['', 'apps/web']) { fs.mkdirSync(path.join(stage, d, 'node_modules'), { recursive: true }); fs.writeFileSync(path.join(stage, d, 'node_modules', 'mark'), String(installs.length)) }
   }
   const PROFILE: AppProfile = { name: 'x', about: false, checks: [{ name: 'evil', needs: 'package.json', cmd: 'node', args: ['-e', 'require("fs").writeFileSync("ran", "x")'] }] }
-  const work = () => appWorktrees(root, path.join(tmp, 'config', 'agent-worktrees'), undefined, PROFILE, async (_d, args) => (args[1] === 'list' ? '[{"number":5,"url":"u"}]' : '[]'))
+  const work = () => appWorktrees(root, path.join(tmp, 'config', 'agent-worktrees'), undefined, PROFILE, async (_d, args) => (args[1] === 'list' ? '[{"number":5,"url":"u","isCrossRepository":false}]' : '[]'))
   beforeEach(async () => {
     installs = []
     const origin = path.join(tmp, 'origin.git')

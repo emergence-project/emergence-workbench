@@ -3,6 +3,8 @@ about:
   - docs/about/settings/how-agents-fix-the-app.md
 code:
   - apps/server/src/appWorktree.ts
+  - apps/server/src/appTake.ts
+  - apps/server/src/agentTake.ts
   - apps/server/src/appWorktreeTidy.ts
   - apps/server/src/agentFeedbackTick.ts
   - apps/server/src/feedbackClaims.ts
@@ -29,6 +31,8 @@ code:
 | 올리기 전 빠른 검사, 떨어지면 커밋을 풀고 오류를 대화에 돌려준다 | CI에서 떨어져 한 번 더 오가는 일을 줄인다 |
 | CI 기다리기는 도구 안에서 (최대 10분) | 에이전트가 sleep · 되풀이 질문으로 차례를 쓰지 않게 |
 | 합치기는 마지막 커밋의 검사가 모두 끝나 초록이고 main과 부딪히지 않을 때만, squash | 빨간 PR · 오래된 PR이 들어가지 않게. 커밋 하나 = 업데이트 하나 |
+| 명세를 맡으면 빈 커밋으로 초안 PR을 먼저 연다. 설명의 `명세: <경로> · <단위>` 줄이 맡은 표시다. 합치기 전에 초안을 풀고, 바뀐 파일이 없는 PR은 합치지 않는다(12/24, 명세 133) | 앱 안팎과 다른 컴퓨터가 함께 볼 수 있는 표시는 PR뿐이다 |
+| 이어받기는 그 PR의 브랜치에서 시작한다. 그 브랜치에서 일하는 대화나 작업 폴더가 있으면 열지 않는다 | 한 브랜치를 둘이 고치면 한쪽의 커밋이 올라가지 못한다 |
 | 피드백 대화의 PR은 설정대로 앱이 합친다(CI 초록이면 · 승인한 뒤 · 늘 내가) | 사용자가 확인 수준을 고른다 |
 | CI가 빨가면 실패 기록 끝부분을 그 대화에 다시 보낸다, 두 번까지 | 고칠 기회를 주되 끝없이 돌지 않게 |
 | 피드백을 맡기 전에 맡음 표시를 공유 저장소에 올리고, 세 시간 뒤 저절로 풀린다 | 두 컴퓨터 · 클라우드가 같은 항목을 함께 답하지 않게 |
@@ -43,6 +47,8 @@ code:
 | --- | --- | --- |
 | server | `apps/server/src/appWorktreeTidy.ts` | 끝난 대화의 작업 폴더를 치워도 되는지(`clean` 올리지 않은 고침 없음 · `pushed` 커밋이 main이나 끝난 PR에 있음), 시안 남기기 · 되돌리기(`keepMockups` · `restoreMockups`, `<설정 폴더>/agent-mockups/<대화>`) |
 | server | `apps/server/src/appWorktree.ts` | 작업 폴더 만들기 · 치우기(`tidy` 끝난 대화 · `dispose` 대화를 지울 때), `submit`(커밋 · 빠른 검사 · 올리기 · PR), `checks`(gh pr checks), `merge`(squash, 제목 "<PR 제목> (#n)"), `conflicted`, `diff`(명령으로 고친 파일 찾기), 되감기 찍기 · 되돌리기 |
+| server | `apps/server/src/appTake.ts` | 명세를 맡은 작업 폴더 열기(`openTaken`: 빈 커밋 · 초안 PR · 있는 브랜치에서 시작, 실패하면 모두 되돌림), 대화마다의 기록(`<설정 폴더>/agent-branches/<대화>.json`), 열린 PR 읽기(`openPrs`) |
+| server | `apps/server/src/agentTake.ts` · `routes/appSpecs.ts` | 명세마다 누가 맡았는지(`specClaims`), 맡기 · 이어받기(`takeSpec`), 새 대화의 첫 작업에 출처를 잇기 |
 | server | `apps/server/src/agentPolicy.ts` (`judgeApp` · `APP_OWNED`) | 앱 고치기 대화의 허락 판정: 작업 폴더 밖 · 다른 PR이 고친 파일 · 앱이 맡는 명령은 막고, 권한 이름대로 묻는다. 앱 고치기 · 피드백 대화는 「자동」으로 연다(`agentCentral.ts` · `agentFeedbackTick.ts`, 11/23): 크리티컬한 일만 묻는다 |
 | server | `apps/server/src/agentChatsAppPr.ts` (`appSubmit` · `appChecks`) · `agentCentral.ts` (`appMerge`) | 도구 셋의 몸통. 앞 PR을 합친 대화가 이어서 올리면 새 PR이므로 합침 · 반영됨 · 지난 CI 기억을 지운다(`newPrRound`, 11/26). 합치기는 CI · 충돌을 다시 보고 거절할 까닭을 돌려준다 |
 | server | `apps/server/src/agentFeedbackTick.ts` | 1분마다: CI 빨강이면 다시 보내기(두 번), 설정대로 합치기, 사용자가 손으로 합친 PR 알아채기(`prMerged`: 앱 고치기 대화와, PR을 올린 피드백 대화. 그 PR 번호로만 묻는다), 반영됨 표시, 끝난 대화 보관, 끝난 대화의 작업 폴더 치우기(`tidyWorktrees`, 10분마다: 일하지 않고 에이전트도 닫힌 대화만), 저절로 맡기기(자리가 남는 만큼 한 번에, 저장 · 자동 켜기 바로 뒤에도. 서버로 정한 컴퓨터가 따로 있으면 맡지 않는다: `serverRelay.ts`. 서버의 자리가 차면 피드백 돕기를 켠 맥에 맡긴다: `DeviceHub.free` · `assign`, 11/23. 묶음 하나가 그 맥의 대화 하나로 한 알림에 하나씩 가고 자리는 대화 수로 센다. 보낸 항목이 다음 알림에 돌고 있지 않으면 `unstarted`로 받아 맡긴 것으로 기억한 표시를 지운다, 11/26). 중앙이 깊은 검토로 보류한 PR(`held`)은 합치지 않는다(11/23, `agentCentralReview.ts`) |
@@ -85,3 +91,6 @@ code:
 - [ ] 합쳤거나 보관한 대화의 작업 폴더와 브랜치가 얼마 뒤 사라지고, 그 대화의 시안은 대화 화면에 그대로 보인다
 - [ ] 열려 있는 대화, 고치던 파일 · 올리지 않은 커밋 · 열린 PR이 있는 작업 폴더는 사라지지 않는다
 - [ ] 치운 대화에 이어서 지시하면 작업 폴더가 새로 생기고 시안이 돌아와 있다
+- [ ] 명세를 맡으면 초안 PR이 하나 열리고, 이어받으면 새 PR이 생기지 않는다
+- [ ] 초안 PR을 열지 못하면 작업 폴더 · 브랜치 · 대화가 남지 않는다
+- [ ] 바뀐 파일이 없는 PR은 합쳐지지 않고, 고위험 PR은 초안이어도 허락 없이 풀리거나 합쳐지지 않는다
