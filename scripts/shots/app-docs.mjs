@@ -1,5 +1,6 @@
 // 앱 문서 화면(명세 133)의 예제 글: 모두 지어낸 것이다. 화면이 읽는 규칙(core spec-doc.mjs)으로 상태와 완료 조건을 정하므로 실제 화면과 같은 길로 보인다.
 import fs from 'node:fs'
+import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { buildDevStatus, devStatusText, openTodos, readTodo, TODO_FILE, todoAsks } from '../../packages/core/src/dev-status.mjs'
@@ -19,7 +20,7 @@ function sample(en) {
   const areas = YAML.parse(fs.readFileSync(path.join(root, 'docs/about/index.yaml'), 'utf8')).areas.flatMap((g) => g.areas.map((a) => a.name.ko))
   const pick = (...i) => `[${i.map((n) => areas[n % areas.length]).join(', ')}]`
   const goal = (o) => `---\narea: ${pick(...o.area)}\n${o.ok ? '' : 'status: 승인 기다림\n'}${o.short ? `short: ${o.short}\n` : ''}---\n# ${o.title}\n\n상태: ${o.state}\n\n**목표.** ${o.text}\n\n**끝난 모습.** ${w('사용자가 이 글의 명세를 모두 확인했다.', 'The user has checked every spec of this goal.')}\n${o.ok ? `\n**승인.** ${o.ok}, 사용자\n` : ''}`
-  const spec = (o) => `---\narea: ${pick(...o.area)}\n${o.ok ? '' : 'status: 승인 기다림\n'}goal: ${o.goal ?? '없음'}\nsummary: ${o.text}\n---\n# ${o.n} ${o.title}\n\n상위 목표: ${o.goal ? `[${o.goal}](../goals/${o.goal}.md)` : '없음'}\n\n**내가 읽을 것.**\n- **변경.** ${o.text}\n- **정할 것.** ${o.asks ? w('아래 「정할 것」.', 'See 「정할 것」 below.') : '없음.'}\n- **위험.** ${w('되돌릴 수 있다.', 'It can be undone.')}\n- **확인할 것.** ${w('목록의 그림 한 장.', 'One picture of the list.')}\n\n**목표.** ${o.text}\n\n${o.asks ? `**정할 것.**\n${o.asks}\n\n` : ''}**완료 조건.**\n${(o.conds ?? [[w('목록이 1초 안에 열린다(시험).', 'The list opens within a second (test).')], [w('빈 목록이 까닭을 보인다(그림).', 'An empty list says why (picture).')]]).map(([text, mark, lines = []], i) => `- ${mark ? '[x]' : '[ ]'} C${i + 1}. ${text}${lines.map((l) => `\n  ${l}`).join('')}`).join('\n')}\n\n**방법.** ${w('목록을 나눠 읽고, 화면에 보이는 만큼만 그린다. 자세한 자리는 [작업 규칙](../rules/working.md)을 따른다.', 'Read the list in parts and draw only what is on screen. Follow the [working rules](../rules/working.md).')}\n\n**하지 않을 것.** ${w('저장 형식은 바꾸지 않는다.', 'The storage format stays the same.')}\n\n**승인.** ${o.ok ? `${o.ok}, 사용자${o.checked ?? ''}` : ''}\n`
+  const spec = (o) => `---\narea: ${pick(...o.area)}\n${o.ok ? '' : 'status: 승인 기다림\n'}goal: ${o.goal ?? '없음'}\nsummary: ${o.text}\n---\n# ${o.n} ${o.title}\n\n상위 목표: ${o.goal ? `[${o.goal}](../goals/${o.goal}.md)` : '없음'}\n\n**내가 읽을 것.**\n- **변경.** ${o.text}\n- **정할 것.** ${o.asks ? w('아래 「정할 것」.', 'See 「정할 것」 below.') : '없음.'}\n- **위험.** ${w('되돌릴 수 있다.', 'It can be undone.')}\n- **확인할 것.** ${w('목록의 그림 한 장.', 'One picture of the list.')}\n\n**목표.** ${o.text}\n\n${o.asks ? `**정할 것.**\n${o.asks}\n\n` : ''}**완료 조건.**\n${(o.conds ?? [[w('목록이 1초 안에 열린다(시험).', 'The list opens within a second (test).')], [w('빈 목록이 까닭을 보인다(그림).', 'An empty list says why (picture).')]]).map(([text, mark, lines = []], i) => `- ${mark ? '[x]' : '[ ]'} C${i + 1}. ${text}${lines.map((l) => `\n  ${l}`).join('')}`).join('\n')}\n\n**방법.** ${w('목록을 나눠 읽고, 화면에 보이는 만큼만 그린다. 자세한 자리는 [작업 규칙](../rules/working.md)을 따른다.', 'Read the list in parts and draw only what is on screen. Follow the [working rules](../rules/working.md).')}\n\n**하지 않을 것.** ${w('저장 형식은 바꾸지 않는다.', 'The storage format stays the same.')}\n\n**승인.** ${o.ok ? `${o.ok}, 사용자${o.checked ?? ''}` : '승인 전.'}\n${o.ok ? '' : '\n견줌: 2026-12-24 · abcdef1 · 맞음\n'}`
   const ask = (n, q, why, options) => `- Q${n}. ${q}\n  - 배경: ${why}\n${options.map(([name, text]) => `  - 선택: ${name} — ${text}`).join('\n')}`
   const indent = (s) => s.split('\n').map((l) => `  ${l}`).join('\n')
   const later = w(['목록을 인쇄하기 좋게', '목록의 폭을 끌어서 바꾸기', '여러 줄을 한 번에 고르기', '목록의 열을 고르기', '빈 줄 숨기기', '목록 사이로 끌어 옮기기', '줄 높이를 셋 가운데 고르기'], ['Print lists neatly', 'Drag to change list width', 'Pick several rows at once', 'Choose list columns', 'Hide empty rows', 'Drag rows between lists', 'Pick one of three row heights'])
@@ -69,15 +70,30 @@ export function specClaimsReply({ en = false, chat = '' } = {}) {
   ] } }
 }
 
+const sha = (text) => createHash('sha256').update(text).digest('hex')
+/** 고치고 승인한 것 (PR 5): 화면의 이름에 든 말로 고른다. -words-done = 말로 맡긴 답이 옴, -stuck = 막힌 PR과 브리핑, -merged = 합쳐 되돌릴 수 있음 */
+function writesOf(screen, files, en) {
+  const w = (ko, e) => (en ? e : ko), pr = (number) => ({ number, url: `https://github.com/example/example/pull/${number}` })
+  const write = (id, path, o) => ({ id, path, files: [path], state: 'waiting', did: ['save'], locked: false, pr: pr(46), error: null, chat: null, at: new Date().toISOString(), undo: false, ...o })
+  const goal = '.agents/goals/2026-12-01-fast-lists.md', rules = 'AGENTS.md'
+  return {
+    writes: screen.includes('-stuck') ? [write('w1', goal, { state: 'blocked', error: w('검사 「check」가 떨어졌습니다.', 'The check "check" failed.') }), write('w2', rules, { state: 'briefing', locked: true, pr: pr(47) })]
+      : screen.includes('-merged') ? [write('w1', goal, { state: 'merged', undo: true })] : [],
+    checks: screen.includes('-words-done') ? [{ id: 'k1', kind: 'words', path: rules, state: 'done', chat: null, at: AT, words: w('답은 다섯 줄을 넘기지 않게 해 줘', 'Keep every answer within five lines'), hash: null, error: null,
+      files: [{ path: rules, before: files[rules], after: files[rules].replace(/\n3\. .*/, (l) => `${l}\n4. ${w('답은 다섯 줄 안에 적는다.', 'Keep an answer within five lines.')}`) }], impact: w('함께 고칠 글은 없습니다. 부딪히는 결정도 없습니다.', 'No other doc needs a change. No decision conflicts with it.') }] : [],
+  }
+}
+
 /** /api/app-docs*의 답. admin이 거짓이면 관리자 앱이 아닌 앱처럼 소개만 준다 */
-export function appDocsReply(url, { en = false, admin = true } = {}) {
+export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}) {
   const { files, prs } = sample(en), paths = Object.keys(files)
   const at = url.pathname.replace(/^\/api\/app-docs\/?/, '')
   if (at === 'tree') return admin ? { json: { commit: 'a'.repeat(40), files: [...paths, ...others].sort() } } : { status: 404, json: { error: 'none' } }
+  if (at === 'reach') return { json: { agents: 5, files: 7 } }
   if (at === 'file') {
     const p = url.searchParams.get('path'), text = files[p] ?? (others.includes(p) ? '{\n  "sample": true\n}\n' : null)
     if (text === null) return { status: 404, json: { error: en ? 'No such doc' : '글을 찾지 못했습니다' } }
-    return { json: { path: p, from: url.searchParams.get('from'), text, size: text.length, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), fullPath: `/sample/app/${p}` } }
+    return { json: { path: p, from: url.searchParams.get('from'), text, hash: sha(text), approved: null, size: text.length, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), fullPath: `/sample/app/${p}` } }
   }
   const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? readSpecDoc(files[p], { file: p, prs, updated: updatedOf(p) }) : null)
   const fm = (p, k) => new RegExp(`^${k}: (.+)$`, 'm').exec(files[p])?.[1]
@@ -98,13 +114,14 @@ export function appDocsReply(url, { en = false, admin = true } = {}) {
   const todos = openTodos(readTodo(files[TODO_FILE]), paths.flatMap((p) => specOf(p) ?? []))
   const docs = paths.filter((p) => p.endsWith('.md')).map((p) => {
     const spec = specOf(p), s = spec?.summary ?? fm(p, 'description'), title = spec?.title ?? /^# (.+)$/m.exec(files[p])?.[1] ?? p
-    return { path: p, title: { ko: title, ...(en && { en: title }) }, summary: s ? { ko: s, ...(en && { en: s }) } : null, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), spec }
+    return { path: p, title: { ko: title, ...(en && { en: title }) }, summary: s ? { ko: s, ...(en && { en: s }) } : null, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), spec, risk: spec && p.includes('10-one-counter') ? ['apps/server/src/highRisk.ts'] : [], chars: files[p].length }
   })
-  if (!admin) return { json: { source: 'bundle', admin, commit: null, fetchedAt: null, locks: null, docs: [], drafts: [], todo: { mine: [], asks: [] }, prs: { at: null, error: null } } }
+  if (!admin) return { json: { source: 'bundle', admin, commit: null, fetchedAt: null, locks: null, docs: [], drafts: [], todo: { mine: [], asks: [] }, prs: { at: null, error: null }, editable: false, writes: [], checks: [] } }
   return { json: {
     source: 'main', admin, commit: 'a'.repeat(40), fetchedAt: AT, locks: LOCKS, docs,
-    drafts: [{ path: '.agents/specs/13-outside.md', title: en ? 'A change from another account' : '다른 계정이 연 고침', trusted: false, updated: AT, spec: null, sources: [{ id: 'pr:42', kind: 'pr', name: 'sample/outside', pr: 42, url: 'https://github.com/example/example/pull/42' }] }],
+    drafts: [{ path: '.agents/specs/13-outside.md', title: en ? 'A change from another account' : '다른 계정이 연 고침', trusted: false, updated: AT, spec: null, risk: [], sources: [{ id: 'pr:42', kind: 'pr', name: 'sample/outside', pr: 42, url: 'https://github.com/example/example/pull/42' }] }],
     todo: { mine: todos.mine.map(({ id, title }) => ({ id, title })), asks: todoAsks(todos).map(({ id, title, todo }) => ({ id, title, todo })) },
     prs: { at: AT, error: /** @type {string | null} */ (null) },
+    editable: true, ...writesOf(screen, files, en),
   } }
 }
