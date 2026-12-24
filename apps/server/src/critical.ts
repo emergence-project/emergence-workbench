@@ -422,16 +422,16 @@ function fedTexts(cmd: string, text: string, segs: string[]): string[] {
 // 뒤의 명령을 돌리는 앞말 가운데 bare 가 떼지 못하는 것: 뒤 낱말 어디서든 무거운 일이 시작되면 그 조각 전부
 const PREFIXES = /^(script|flock|arch|watch|busybox|xargs|command|builtin|exec|timeout|gtimeout|stdbuf|caffeinate|ionice|chrt|taskset|unbuffer|setsid|parallel|chronic|ts)$/
 const LATER = /^(trap|su|watch|parallel|alias)$/
-/** 앞말 뒤에서 낱말마다 뒤 전부를 다시 읽는 자리. 이 뒤에서는 무거운 일을 시작할 수 있는 낱말(heavyStart)에서만 읽고, 그런 낱말도 이만큼까지만 읽는다 (명세 132) */
+/** 앞말 뒤에서 낱말마다 뒤 전부를 다시 읽는 자리. 무거운 일을 시작할 수 있는 낱말(heavyStart)에서만 읽고, 이 뒤에서는 그런 낱말도 이만큼까지만 읽는다 (명세 132) */
 const SCAN = 40
 /**
  * 그 낱말에서 지우기 · 강제 올리기 · 보내기가 시작될 수 있는가 (긴 줄에서 뒤 전부를 읽을 낱말). commandKind 가 지우기로 읽는 프로그램(DELETES · git · find · fd)과
  * 안의 글을 돌리는 것(셸 · eval · env · 꾸러미 도구), 그리고 sendPiece 가 가리는 프로그램 전부다. sendPiece 는 첫머리에서 이 목록(SEND_STARTS)에 없는 프로그램을 읽지 않으므로,
  * 갈래를 더하고 목록에 더하지 않으면 짧은 줄에서도 문장이 없어 그 갈래의 시험이 바로 실패한다(긴 줄에서만 조용히 가벼워지지 않는다).
- * 지우기 쪽은 criticalHeavy.test.ts 가 core 의 프로그램 표를 돌며 짧은 줄에서 문장이면 SCAN 번째 뒤에서도 문장인지 본다. 셸이 펼치는 글이 든 낱말(r{m,x} · $X · 괄호 · 돌리기)은 무엇이 될지 몰라 읽는다. 빈칸 · 글롭이 든 파일 이름과 A=값은 프로그램 이름이 아니면 읽지 않는다
+ * 지우기 쪽은 criticalHeavy.test.ts 가 core 의 프로그램 표를 돌며 짧은 줄에서 문장이면 SCAN 번째 뒤에서도 문장인지 본다. 셸이 펼치는 글이 든 낱말(r{m,x} · $X · 괄호 · 돌리기)은 무엇이 될지 몰라 읽는다. 빈칸 · 글롭 · 한글 · 이름 속 괄호가 든 파일 이름과 A=값은 프로그램 이름이 아니면 읽지 않는다
  */
 const HEAVY_STARTS = new Set([...DELETES, ...SEND_STARTS, 'find', 'fd', 'fdfind', 'eval', 'env', 'uvx', 'conda'])
-const PLAIN_WORD = /^[\w@%+:,./~\s*?[\]-]*$/
+const PLAIN_WORD = /^(?!\()[\w@%+:,./~\s*?[\]#()\u0080-\uffff-]*$/
 const PLAIN_VALUE = /^[\w./-]+=[\w@%+:,./~-]*$/
 const heavyStart = (x: string) => { const b = base(x.replace(/^=/, '')); return !(PLAIN_WORD.test(x) || PLAIN_VALUE.test(x)) || HEAVY_STARTS.has(b) || INTERPRETERS.test(b) }
 const DEPTH = 4
@@ -472,12 +472,12 @@ function heavyPieces(cmd: string, o0: { del: boolean; send: boolean; outside?: b
     // 판정은 앞말 뒤의 지우기를 모를 수 있다: 앞말(· 떼고도 남은 sudo) 뒤에서는 지우기도 본다
     const sudo = /^(sudo|doas)$/.test(prog)
     if (!PREFIXES.test(prog) && !sudo) return piece
-    // 낱말마다 그 뒤 전부를 다시 읽으면 인자가 수천인 xargs 줄에서 낱말 수의 제곱만큼 걸린다 (명세 131). SCAN 번째 뒤에서는 지우기 · 보내기를 시작할 수 있는
+    // 낱말마다 그 뒤 전부를 다시 읽으면 인자가 수천인 xargs 줄에서 낱말 수의 제곱만큼 걸린다 (명세 131). 지우기 · 보내기를 시작할 수 있는
     // 낱말(heavyStart)에서만 뒤 전부를 읽는다: 그 밖의 낱말에서는 읽어도 나오는 것이 없어 판정이 같다 (명세 132).
     // 그런 낱말이 SCAN 번째 뒤에 SCAN 개를 넘으면 서버가 멈추지 않게 가리지 않고 문장을 받는다
     let unreadAfter = false
     for (let k = 1, starts = 0; k < w.length; k++) {
-      if (/^(sudo|doas)$/.test(base(w[k])) || (k > SCAN && !heavyStart(w[k]!))) continue
+      if (/^(sudo|doas)$/.test(base(w[k])) || !heavyStart(w[k]!)) continue
       if (k > SCAN && ++starts > SCAN) return run(seg)
       const p = one(bare(w.slice(k)), true)
       if (p && !p.unseen) return run(seg)

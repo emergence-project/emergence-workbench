@@ -166,6 +166,7 @@ describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
     expect(heavy(Array.from({ length: 41 }, (_, i) => `$D/${i}.ts`).join(' '))).toMatch(/ 실행$/)
     expect(heavy(Array.from({ length: 200 }, (_, i) => `'dir ${i}/a.ts'`).join(' '))).toBeUndefined()
     expect(heavy(Array.from({ length: 200 }, (_, i) => `src/d${i}/*.ts`).join(' '))).toBeUndefined()
+    for (const name of [(i: number) => `노트${i}.md`, (i: number) => `'연구 노트 ${i}.md'`, (i: number) => `résumé${i}.pdf`, (i: number) => `'app/(group${i})/page.tsx'`, (i: number) => `C#${i}.cs`]) expect(heavy(Array.from({ length: 200 }, (_, i) => name(i)).join(' ')), name(0)).toBeUndefined()
     // 어느 카드든 무해한 긴 줄에는 문장도 읽지 못한 표시도 없다
     for (const does of ['run', 'read', 'edit', 'web', 'outside', undefined]) expect(weighCard({ tool: 'Bash', summary: 'x', does, cmd: `ls | parallel -j4 wc -l ::: ${FILES(45)}` }), String(does)).toEqual({})
     // 다른 앞말(parallel) 뒤도 같다
