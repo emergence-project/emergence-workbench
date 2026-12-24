@@ -240,6 +240,11 @@ describe('첫 화면의 상자 (C14 · C20)', () => {
     expect(d.agents!.envs).toEqual(['app', 'outside'])
     expect(d.rules.map((r) => [path.basename(r.path), r.envs])).toEqual([['dev-period.md', ['central', 'project', 'app']], ['development.md', ['app', 'outside']], ['management.md', ['app', 'outside']], ['working.md', ['central', 'project', 'app', 'outside']]])
   })
+  it('개발 기간 규칙을 끄면 그 글은 아무도 받지 않는다고 보인다', () => {
+    const of = (on?: boolean) => guideDocs(undefined, on).rules.find((r) => ADMIN_FILES.includes(r.path))!.envs
+    expect(of(false)).toEqual([])
+    expect(of(true)).toEqual(['central', 'project', 'app'])
+  })
   it('글이 없는 앱에서도 멈추지 않는다', async () => {
     const root = path.join(tmp, 'empty'); fs.mkdirSync(root, { recursive: true })
     expect(guideDocs(root)).toEqual({ agents: null, rules: [], skills: [], design: null, manage: [], about: [] })

@@ -160,12 +160,12 @@ const DESIGN = 'apps/web/src/about/principles/design-principles.md'
 
 const mdIn = (root: string, dir: string): string[] => { try { return fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.md')).sort().map((f) => `${dir}/${f}`) } catch { return [] } }
 
-/** 첫 화면의 상자들. 제목 · 설명은 글과 그 짝인 소개 절에서 읽는다 */
-export function guideDocs(root = appFile('')): GuideDocs {
+/** 첫 화면의 상자들. 제목 · 설명은 글과 그 짝인 소개 절에서 읽는다. devReport = 개발 기간 규칙을 지금 받나 (devReportOn): 「누가 받나」가 스위치를 따른다 */
+export function guideDocs(root = appFile(''), devReport = true): GuideDocs {
   const { entries } = readAboutEntries(root)
   const bySkill = new Map(entries.flatMap((e) => (e.md.skill ? [[e.md.skill, e] as const] : [])))
   const bySource = new Map(entries.flatMap((e) => (e.md.source ? [[e.md.source, e] as const] : [])))
-  const receivedBy = AGENT_ENVS.map((id) => [id, new Set(guideParts({ kind: id, root, devReport: true }).app.map((f) => f.file))] as const)
+  const receivedBy = AGENT_ENVS.map((id) => [id, new Set(guideParts({ kind: id, root, devReport }).app.map((f) => f.file))] as const)
   const envsOf = (file: string) => receivedBy.flatMap(([id, files]) => (files.has(file) ? [id] : []))
   const doc = (file: string, about?: (typeof entries)[number]): GuideDoc[] => {
     const raw = readText(root, file)

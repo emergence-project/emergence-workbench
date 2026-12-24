@@ -215,7 +215,6 @@ export function accessibleCodexModel(not?: string): string | undefined {
   } catch { return undefined }
 }
 
-/** `codex exec`로 답 하나: 읽기 전용 샌드박스, 마지막 답만 파일로 받는다. pick = 토론 자리의 모델 · 생각 수준 */
 /** 앱 저장소(또는 그 작업 폴더)인가 */
 const isAppRepo = (cwd: string): boolean => ['AGENTS.md', '.agents/rules', 'packages/core/src/guide.ts'].every((f) => fs.existsSync(path.join(cwd, f)))
 
@@ -250,6 +249,7 @@ export function codexAppGuideArgs(cwd: string): string[] {
   return ['-c', 'project_doc_max_bytes=0', '-c', `skills.config=[${skills}]`]
 }
 
+/** `codex exec`로 답 하나: 읽기 전용 샌드박스, 마지막 답만 파일로 받는다. pick = 토론 자리의 모델 · 생각 수준 */
 export async function codexAsk(configDir: string, cwd: string, prompt: string, file?: string, pick: { model?: string; effort?: string; env?: Record<string, string> } = {}): Promise<string> {
   const bin = codexBin(configDir)
   if (!bin) throw new WorkbenchError(503, t('Codex가 없습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 다시 연결해 주세요', 'Codex is missing. Connect ChatGPT again in the Codex "This computer" row in Settings › Agents › Accounts'))
