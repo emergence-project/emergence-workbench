@@ -2,6 +2,7 @@
  * 한 줄을 여러 가지로 읽기 (명세 126 · 127): 셸마다 다르게 읽는 기호가 있고, 돌려보내기의 받는 이름을 chat-shell.ts 의 redirects 가 끝까지 읽지 못하는 꼴이 있다.
  * 받는 쪽(chat-bypass.ts · chat-auto.ts)은 원래 글과 여기서 고쳐 쓴 글을 모두 판정해 무거운 쪽을 쓴다: 읽기를 더할 뿐이라 이것으로 가벼워지는 줄은 없다
  */
+import { sureEnd } from './chat-sure.js'
 import { bare, heredocVariants, prepare, redirects, segments, substitutions, words } from './chat-shell.js'
 
 /**
@@ -521,6 +522,32 @@ function apartBodies(cmd0: string): { cmd: string; bodies: string[] } {
   return { cmd, bodies }
 }
 
+/** 빈칸마다 따로 볼 자리의 한도와, 한 자리에서 보는 길이 */
+const GAPS_MAX = 1200
+const GAP_LENGTH = 600
+const GAP_PROGRAM_LENGTH = 8000
+/** 프로그램을 부르는 글의 처음. 보통 글의 낱말도 명령으로 읽으면 「실행」이라, 하는 일 판정은 이 꼴일 때만 「실행」을 센다 */
+export const GAP_PROGRAM = /^\W*(?:\S*\/)?["'\\]*(?:git|gh|tee|cp|mv|dd|sed|rm|install|rsync|ln|perl|python3?|node|[bdkz]?a?sh|eval|exec|env|command|builtin|sudo|xargs|find|npm|npx|pnpm|yarn|make|ruby|osascript|open|kill|pkill|launchctl|chmod|chown)\b|^\.{0,2}\/\S/
+function gapsOf(cmds: string[]): { gaps: string[]; gapsLeft: boolean } {
+  const gaps = new Set<string>()
+  let gapsLeft = false
+  for (const cmd of new Set(cmds.flatMap((x) => [x, prepare(x)]))) {
+    const from = sureEnd(cmd)
+    if (from >= cmd.length) continue
+    for (const m of cmd.slice(from).matchAll(PLACE)) {
+      const at = from + m.index + m[0].length
+      if (at >= cmd.length) continue
+      if (gaps.size >= GAPS_MAX) { gapsLeft = true; break }
+      // (프로그램으로 시작하는 글은 인자가 길어도 끝까지 본다)
+      const text = cmd.slice(at, at + GAP_LENGTH)
+      const long = at + GAP_LENGTH < cmd.length && GAP_PROGRAM.test(text)
+      if (long && at + GAP_PROGRAM_LENGTH < cmd.length) gapsLeft = true
+      gaps.add(long ? cmd.slice(at, at + GAP_PROGRAM_LENGTH) : text)
+    }
+  }
+  return { gaps: [...gaps], gapsLeft }
+}
+
 /** 이보다 깊이 겹친 글은 두 가지로 읽지 않는다: 겹칠 때마다 읽는 수가 곱절로 는다. 그 안에서 >&! 는 bash로, >! 는 zsh로만 읽는다 (명세 126 전과 같다) */
 const BOTH_DEPTH = 8
 /** 짝을 잘못 맞출 수 있는 따옴표가 있는지: 펼침 · 치환 · 괄호 · 다른 따옴표가 없는 보통 따옴표 글은 뺀다 */
@@ -532,14 +559,15 @@ const deepOdd = (cmd: string): boolean => /["'`]/.test(cmd.replace(/"[^"'`\\$#()
  * bodies = 히어독 본문을 빼고 읽었으면, 빼지 않고 읽은 글들: 막는 일만 여기서도 찾는다. 하는 일 · 파일 쓰기는 본문의 코드에 든 꺾쇠를 돌려보내기로 잘못 보게 되어 쓰지 않는다.
  * 뒤의 셋에는 받는 이름을 끝까지 읽은 글(targetReading)을 저마다 함께 넣는다.
  * quotes = 줄의 따옴표를 셸마다 끝까지 읽은 것 (명세 128). texts 는 이 깊이의 줄로, inner(치환)와 bodies(떼어 낸 히어독 본문)는 한 겹 안의 글로 판정한다. zsh = 에이전트의 셸이 읽는 것만.
+ * gaps = 셸마다 같게 읽는 것이 확실한 데(chat-sure.ts)를 지난 뒤의 글들: 따옴표를 믿지 않고 빈칸마다 명령으로도 본다. gapsLeft = 너무 많아 다 보지 못했다.
  * same = 원래 글과 다른 것이 없다. 다르면 받는 쪽은 원래 글과 그 안쪽을 quotes 없이 판정한다: 떼어 낸 본문을 다시 새 읽기로 읽지 않게
  */
-export interface Quotes { texts: string[]; inner: string[]; bodies: string[]; unread: boolean; same: boolean }
+export interface Quotes { texts: string[]; inner: string[]; bodies: string[]; gaps: string[]; gapsLeft: boolean; unread: boolean; same: boolean }
 export interface Readings { cmd: string; docs: string[]; old: string[]; zsh: string[]; bash: string[]; ksh: string[]; unread: boolean; bodies: () => string[]; quotes: (zsh?: boolean) => Quotes }
 export function readings(cmd: string, depth: number): Readings {
   if (depth >= BOTH_DEPTH) return { cmd: bashReading(cmd, />&!(?=[ \t])/g, '"!"') ?? cmd, docs: [], old: [], zsh: [], bash: [], ksh: [], unread: false, bodies: () => [],
     // (다시 읽지 않을 만큼 깊은 글에 펼침 안의 따옴표가 있으면 다 읽지 못한 것이다: 짝을 잘못 맞출 따옴표가 있으면 그렇게 본다)
-    quotes: () => ({ texts: [], inner: [], bodies: [], unread: deepOdd(cmd), same: true }) }
+    quotes: () => ({ texts: [], inner: [], bodies: [], ...gapsOf([cmd]), unread: deepOdd(cmd), same: true }) }
   const docs = depth < 3 ? heredocVariants(cmd).slice(0, depth === 0 ? 4 : 1) : []
   const base = [cmd, ...docs]
   if (depth === 0) { bodiesAreText = false; innerTails = INNER_TAILS_MAX; quoteTails = QUOTE_TAILS_MAX }
@@ -559,14 +587,15 @@ export function readings(cmd: string, depth: number): Readings {
     },
     quotes: (zsh = false) => {
       const apart = base.map(apartBodies)
+      const gaps = gapsOf([cmd])
       const q = quoteReadings(apart.map((x) => x.cmd), zsh ? ZSH_WAYS : ALL_WAYS, depth)
       const same = !q.tails.length && !q.unread && q.texts.every((x) => base.includes(x))
       // (달라진 것이 없으면 같은 글을 두 번 판정하지 않는다)
-      if (same) return { texts: [], inner: q.inner, bodies: [...new Set(apart.flatMap((x) => x.bodies))], unread: false, same }
+      if (same) return { texts: [], inner: q.inner, bodies: [...new Set(apart.flatMap((x) => x.bodies))], ...gaps, unread: false, same }
       const again = readTexts(q.texts, depth, false)
       return {
         texts: [...new Set([...q.texts, ...again.zsh, ...(zsh ? [] : [...again.bash, ...again.ksh]), ...q.tails])],
-        inner: q.inner, bodies: [...new Set(apart.flatMap((x) => x.bodies))], unread: q.unread || again.unread, same,
+        inner: q.inner, bodies: [...new Set(apart.flatMap((x) => x.bodies))], ...gaps, unread: q.unread || again.unread, same,
       }
     },
   }

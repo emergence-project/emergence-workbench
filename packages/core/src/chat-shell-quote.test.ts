@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commandKind } from './chat-auto.js'
 import { neverBypass, neverBypassBoxed, writesFiles } from './chat-bypass.js'
+import { sureEnd } from './chat-sure.js'
 import { stateOnlyCommand } from './chat-readonly.js'
 
 // 명세 128: 줄 앞의 따옴표 글이 뒤 명령을 가리지 못한다. 여기의 명령은 글로만 판정하고 돌리지 않는다.
@@ -69,6 +70,23 @@ describe('치환의 끝을 가리는 글', () => {
     for (const n of [8, 12]) { let c = r`: "#$(echo aa"'"a b)'"; git reset --hard`; for (let i = 0; i < n; i++) c = `echo "$(${c})"`; expect(neverBypass(c), `${n}`).toBe('reset-hard') }
   })
   it('기본값으로 적은 명령', () => { seen(r`sh -c ${'$'}{x:-'echo "$(echo \`#)"; @'}`) })
+})
+describe('셸마다 같게 읽는 것이 확실하지 않으면 그 뒤를 빈칸마다 본다', () => {
+  it('치환 안의 다른 분기문 · 묶음', () => {
+    for (const x of [`f() case a in a) echo "it's";; esac; f`, `case a in (esac) echo;; b) echo "it's";; esac`, `(echo a) <<E\n) echo "it's"\nE\n`, `repeat 1 case a in a) echo "it's";; esac`, `for i (a) case a in a) echo "it's";; esac`, `>/dev/null case a in a) echo "it's";; esac`]) seen(`echo "$(${x})"; @; echo \\'`)
+  })
+  it('주석과 히어독 구분자의 따옴표', () => {
+    for (const f of [`echo $x \r#'\n'; @; echo \\'`, `cat <<\\'\n"\n'\n@; echo \\"`, `cat <<\\"\n'\n"\n@; echo \\'`, `cat <<A; cat <<B; cat <<C; cat <<D; cat <<F\n'\nA\n'\nB\n'\nC\n'\nD\n"\nF\n@; echo \\"`]) seen(f)
+  })
+  it('자리나 인자가 아주 많아도 놓치지 않는다', () => {
+    seen(`cat <<\\'\n"\n'\n${'echo a; '.repeat(1500)}@; echo \\"`)
+    expect(neverBypass(`cat <<\\'\n"\n'\ngit -c a.b="${'x; '.repeat(400)}" push --force; echo \\"`)).toBe('force-push')
+  })
+  it('\\ 로 끝나는 주석은 다음 줄과 이어지지 않는다', () => { seen('echo a # \\\n@'); seen('# it\'s \\\n@; echo \\\'') })
+  it('보통 줄은 확실하다', () => {
+    for (const c of [`git commit -m "$(cat <<'EOF'\nDon't "x\n\nit's \`a\` $(b\nEOF\n)"`, `x="$(git log --format='%h (%s)' | grep -c "a)" )"; echo "$x \${#x} $((x + 1))"`, `grep -E "^$" a # it's "$(\nls`, `python3 - <<'E'\nprint("it's")\nE\nls`, `echo $'a\\tb' "\${x%.md}"`]) expect(sureEnd(c), c).toBe(c.length)
+    for (const c of [`echo "$(cat <<E\n)"`, `echo "\${x:-'"'}"`, `echo "$(case a in a) echo;; esac)"`, `ls \r# it's`, `ls \\ # it's`, `ls *(#q'a')`, `cat <<E\nx`]) expect(sureEnd(c), c).toBeLessThan(c.length)
+  })
 })
 describe('뺀 본문이 그 줄에서 셸로 가면 읽는다', () => {
   const body = 'x="`echo #\'`" git reset --hard'

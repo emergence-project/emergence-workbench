@@ -4,6 +4,7 @@
  * 바꿀 수 있는 문법(파일로 돌려보내기 · 히어독 · 백그라운드 · 환경 변수 앞말 · 다른 명령을 돌리는 프로그램)은 막는다.
  * ok = 묻지 않고, sensitive = 비밀이 든 곳(~/.ssh · .env …)을 보니 한 번 묻고, no = 막는다
  */
+import { sureEnd } from './chat-sure.js'
 import { bare, joinLines, longOpt, own, segments, substitutions, unmask, words } from './chat-shell.js'
 import { gitOutside } from './chat-place.js'
 import { printsEnvironment } from './chat-envdump.js'
@@ -476,6 +477,8 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
   // $'…' · $"…" (따옴표 안의 \\' 를 다르게 읽는 문법)은 해석하지 않고 막는다
   // 펼침 안의 따옴표도 그렇다: 짝을 셸마다 다르게 읽어 뒤의 명령이 따옴표 안으로 보인다 (명세 128)
   if (/\$['"]|\$\{[^}]*["'\\]/.test(cmd) || PARAM_ODD.test(cmd)) return 'no'
+  // 셸마다 다르게 읽을 수 있는 자리가 있으면 상태만 보는 명령이라고 하지 않는다 (명세 128)
+  if (sureEnd(cmd) < cmd.length) return 'no'
   const loopVars = new Set<string>()
   // $( … ) · ` … `: 안쪽도 같은 목록으로 보고, 자리표 낱말로 바꾼다 (겹친 것은 안쪽부터, 다 풀지 못하면 막는다)
   const { inner: inners, flat, left } = substitutions(cmd)

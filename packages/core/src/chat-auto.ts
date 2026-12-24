@@ -3,8 +3,9 @@
  * 명령 한 줄이 무엇을 하는지 판정하고(commandKind), 권한 이름마다의 「자동 허용」 기본값(presetAuto)을 둔다.
  * 서버의 허락 판정(agentChats.ts judge)과 화면의 토글(AgentChats.tsx)이 함께 쓴다.
  */
+import { sureEnd } from './chat-sure.js'
 import { alternatives, certainHeredoc, evalFlags, expandBraces, expandWords, hasBraces, longOpt, qualifierRuns, qualifiers, reallyTemp, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
-import { readings, reclosed, variants } from './chat-readings.js'
+import { GAP_PROGRAM, readings, reclosed, variants } from './chat-readings.js'
 import { ghReadRemoved } from './chat-gh.js'
 import { uniqNames } from './chat-readonly.js'
 import { sedWrites } from './chat-sed.js'
@@ -106,7 +107,7 @@ export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
       // 전의 읽기로 본 답이 바닥이다: 새 읽기는 더 무거운 것을 찾을 때만 쓴다 (한 읽기의 「편집」이 다른 읽기의 「외부」를 막는 차례 때문에 가벼워지지 않게)
       const floor = kindAny(cmd0, { ...o, old: true }, 0)
       // 새 읽기가 다르게 읽을 글자가 하나도 없으면 다시 보지 않는다
-      if ((o.keepEdit && (floor === 'edit' || floor === 'delete')) || !/[<>!(`]|\$['{]/.test(cmd0)) return floor
+      if ((o.keepEdit && (floor === 'edit' || floor === 'delete')) || (!/[<>!(`]|\$['{]/.test(cmd0) && sureEnd(cmd0) >= cmd0.length)) return floor
       kinds.clear()
       const kind = kindAny(cmd0, o, 0)
       return WEIGHT[kind] > WEIGHT[floor] ? kind : floor
@@ -183,12 +184,13 @@ function kindAny(cmd0: string, o: Where, depth: number): ChatKind {
     if (more.unread && kind !== 'delete') kind = 'outside'
     if (q) {
       // (다 읽지 못한 줄의 답은 정해져 있다: 하나씩 판정하지 않는다)
-      const found: ChatKind[] = q.unread ? [] : [...q.texts.map((x) => kindCore(x, o, depth)), ...[...q.inner, ...q.bodies].map((x) => commandKind(x, foreign ? { ...o, foreign } : o, depth + 1))]
+      const lost = q.unread || q.gapsLeft
+      const found: ChatKind[] = lost ? [] : [...q.gaps.map((x) => { const k = kindCore(x, { ...o, plain: true }, depth); return k === 'run' && !GAP_PROGRAM.test(x) ? 'read' : k }), ...q.texts.map((x) => kindCore(x, o, depth)), ...[...q.inner, ...q.bodies].map((x) => commandKind(x, foreign ? { ...o, foreign } : o, depth + 1))]
       // 편집을 막는 대화(keepEdit): 읽기로만 보이던 줄에서 편집 · 삭제를 찾았거나 다 읽지 못했으면, 함께 찾은 「실행」 · 「외부」가 그것을 묻는 일로 풀지 않는다
-      if (o.keepEdit && kind !== 'delete' && (kind === 'edit' || (first === 'read' && (q.unread || found.some((k) => k === 'edit' || k === 'delete'))))) kind = found.includes('delete') ? 'delete' : 'edit'
+      if (o.keepEdit && kind !== 'delete' && (kind === 'edit' || (first === 'read' && (lost || found.some((k) => k === 'edit' || k === 'delete'))))) kind = found.includes('delete') ? 'delete' : 'edit'
       else {
         for (const other of found) if (WEIGHT[other] > WEIGHT[kind] && (kind !== 'delete' || other === 'delete')) kind = other
-        if (q.unread && kind !== 'delete') kind = 'outside'
+        if (lost && kind !== 'delete') kind = 'outside'
       }
     }
   }

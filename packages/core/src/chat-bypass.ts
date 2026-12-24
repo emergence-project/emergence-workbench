@@ -314,6 +314,13 @@ function neverAny(cmd0: string, depth: number): NeverBypass | undefined {
     if (other) return other
   }
   if (unread || q?.unread) { if (treeWatching()) noteLost(); return neverUnread(cmd) }
+  // 셸마다 다르게 읽을 수 있는 자리 뒤: 빈칸마다 명령으로도 본다. 막는 일의 낱말이 없는 글은 볼 것이 없다
+  const maybe = q?.gaps.length ? neverUnread(cmd) : undefined
+  if (maybe && q!.gapsLeft) return maybe
+  if (maybe) for (const gap of q!.gaps) {
+    const other = plainly(true, () => neverCore(gap, depth))
+    if (other) return other
+  }
   return undefined
 }
 
@@ -378,7 +385,7 @@ export function writesFiles(cmd0: string, depth = 0): boolean {
     const q = line!.plain ? undefined : quotes()
     if (unread || plainly(!!q && !q.same, () => [cmd, ...docs, ...new Set([...old, ...zsh, ...bash, ...ksh])].some((alt) => writesCore(alt, depth)))) return true
     // (히어독 본문은 명령이 아니다: writesCore 와 같다)
-    return !!q && (q.unread || q.texts.some((alt) => writesCore(alt, depth)) || q.inner.some((part) => writesFiles(part, depth + 1)))
+    return !!q && (q.unread || q.texts.some((alt) => writesCore(alt, depth)) || q.inner.some((part) => writesFiles(part, depth + 1)) || q.gapsLeft || plainly(true, () => q.gaps.some((gap) => writesCore(gap, depth))))
   }))
 }
 
