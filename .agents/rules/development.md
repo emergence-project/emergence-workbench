@@ -1,6 +1,9 @@
 # Development principles
 
 - These are what an agent that changes the app follows.
+- **Let the agent work long on its own (12/24).** Build the app so that an agent can carry work through to the end by itself. State the goal, and keep formats, hooks and rules to the minimum.
+  - Judge a change first by this question: does it let the agent's work run to the end, or does it make the agent stop and wait for a person?
+  - "Stricter is safer" is not a reason to add a limit, a deadline or a question. Add one only to stop work that cannot be undone or that reaches other people.
 - **The user's words and approval.**
   - A user decision is what the user said in the current conversation. If those words differ from a principle, follow the words and ask whether to change the principle.
   - The agent's reading of the user's words is provisional. Say what you interpreted and what you chose.
