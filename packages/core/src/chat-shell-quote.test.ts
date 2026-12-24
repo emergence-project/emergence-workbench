@@ -83,6 +83,20 @@ describe('셸마다 같게 읽는 것이 확실하지 않으면 그 뒤를 빈�
     expect(neverBypass(`cat <<\\'\n"\n'\ngit -c a.b="${'x; '.repeat(400)}" push --force; echo \\"`)).toBe('force-push')
   })
   it('\\ 로 끝나는 주석은 다음 줄과 이어지지 않는다', () => { seen('echo a # \\\n@'); seen('# it\'s \\\n@; echo \\\'') })
+  it('특수한 빈칸이나 묶음 바로 뒤의 # 는 글자다', () => {
+    for (const c of ['\u00a0', '\r', '\f', '\u3000']) seen(`x=${c}# @`)
+    seen("echo `echo a`#'\n$' \n@")
+  })
+  it('쪼갠 이름 뒤의 긴 인자, 괄호에 붙은 명령, 목록에 없는 프로그램', () => {
+    const put = (c: string) => `echo "$((echo a) <<E\n) echo "it's"\nE\n)"; ${c}; echo \\'`
+    expect(neverBypass(put(`g\\it -c ${'a'.repeat(700)}=1 reset --hard`))).toBe('reset-hard')
+    expect(neverBypass(put(`t""ee ${'a'.repeat(700)} workbench/a.md`))).toBe('workbench-write')
+    for (const f of ['case a in a)@;; esac', 'for i (a)@', 'f(){@};f']) {
+      expect(commandKind(put(f.replace('@', 'rm src/a')), o), f).toBe('delete')
+      expect(commandKind(put(f.replace('@', 'git push origin x')), o), f).toBe('outside')
+    }
+    expect(commandKind(put('cargo run'), o)).toBe('run')
+  })
   it('보통 줄은 확실하다', () => {
     for (const c of [`git commit -m "$(cat <<'EOF'\nDon't "x\n\nit's \`a\` $(b\nEOF\n)"`, `x="$(git log --format='%h (%s)' | grep -c "a)" )"; echo "$x \${#x} $((x + 1))"`, `grep -E "^$" a # it's "$(\nls`, `python3 - <<'E'\nprint("it's")\nE\nls`, `echo $'a\\tb' "\${x%.md}"`]) expect(sureEnd(c), c).toBe(c.length)
     for (const c of [`echo "$(cat <<E\n)"`, `echo "\${x:-'"'}"`, `echo "$(case a in a) echo;; esac)"`, `ls \r# it's`, `ls \\ # it's`, `ls *(#q'a')`, `cat <<E\nx`]) expect(sureEnd(c), c).toBeLessThan(c.length)

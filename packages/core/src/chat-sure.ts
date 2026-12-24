@@ -12,7 +12,7 @@ const BACKTICK = /`[\w ./:=@%+,-]*`/y
 /** 커밋 · PR 글을 넘기는 꼴: $(cat <<'EOF' … EOF ) */
 const TEXT_DOC = /\$\(cat <<-?(['"]?)(\w+)\1\n/y
 const DOC = /<<(-?)[ \t]*(?:'(\w+)'|"(\w+)"|(\w+))(?=[ \t\n;&|<>)])/y
-const DEPTH = 12
+const DEPTH = 40
 
 const at = (re: RegExp, cmd: string, i: number): RegExpExecArray | null => { re.lastIndex = i; return re.exec(cmd) }
 /** i 의 묶음이 끝나는 자리. 확실하지 않으면 0 */
@@ -94,15 +94,15 @@ export function sureEnd(cmd: string): number {
     }
     if (ch === '(') { i++; continue }
     if (ch === '#') {
-      // 낱말 안의 글자거나, 줄 끝까지 주석이다. 특수한 빈칸(\r · \f)이나 괄호(무늬 꼬리표) 뒤, 감춘 빈칸 뒤는 셸마다 다를 수 있다
-      if (i && !/[\s;|&()]/.test(cmd[i - 1]!)) { i++; continue }
+      // 낱말 안의 글자거나, 줄 끝까지 주석이다. 특수한 빈칸(\r · \f)이나 괄호(무늬 꼬리표) 뒤, 묶음이나 감춘 빈칸 바로 뒤는 셸이나 앱의 바탕 읽기가 다르게 읽을 수 있다
+      if (i && i !== unitEnd && !/[\s;|&()]/.test(cmd[i - 1]!)) { i++; continue }
       const certain = i !== unitEnd && (i === 0 || /[ \t\n;|&]/.test(cmd[i - 1]!))
       const nl = cmd.indexOf('\n', i)
       const end = nl < 0 ? cmd.length : nl
       if (doc) return doc.at
       // (\\ 로 끝나는 주석을 앱의 바탕 읽기는 다음 줄과 잇는다)
       if (cmd[end - 1] === '\\') return i
-      if (!certain && /["'`\\$<()]/.test(cmd.slice(i, end))) return i
+      if (!certain) return i
       i = end
       continue
     }
