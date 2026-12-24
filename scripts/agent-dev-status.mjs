@@ -1,5 +1,6 @@
-// pnpm agent:dev-status [갈래 이름] — 앱 개발의 지금 상태(하는 중 · 사용자 차례 · 시작할 수 있는 일 · 기다리는 일 · 최근 합친 것)를 찍는다 (명세 7 · 133).
+// pnpm agent:dev-status [갈래 이름 | 명세 번호] — 앱 개발의 지금 상태(하는 중 · 사용자 차례 · 시작할 수 있는 일 · 기다리는 일 · 최근 합친 것)를 찍는다 (명세 7 · 133).
 // 앱이 켜져 있으면 앱에 묻고(앱 문서의 「개발 현황」과 같은 글), 아니면 스스로 모은다(dev-status-gather.mjs). 아무것도 쓰지 않는다.
+// 명세 번호를 주면 그 명세의 「건드릴 영역」이 하는 일과 겹치는지 알린다 (명세 135). 알리기만 하고 막지 않는다: 종료 값은 0이다.
 // 로컬 Claude Code의 대화 시작 훅(.claude/settings.json SessionStart)이 이 출력을 대화에 넣는다. 그래서 바깥 호출을 모두 UNTIL 안에 끝낸다.
 // 연구 저장소의 STATUS를 보이는 agent:status와는 다른 명령이다.
 import fs from 'node:fs'
@@ -8,15 +9,20 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { readSpecDoc } from '../packages/core/src/spec-doc.mjs'
-import { devStatusText, STATUS_ROWS, statusNames } from '../packages/core/src/dev-status.mjs'
+import { devStatusText, specOverlaps, specOverlapText, STATUS_ROWS, statusLine, statusNames } from '../packages/core/src/dev-status.mjs'
 import { gather, MAIN, MAX_TEXT, runner, specLinks } from './dev-status-gather.mjs'
 
 const UNTIL = Date.now() + 13_000
 const APP_MS = 4000
+/** 하는 일을 합쳐 보기는 이때까지: 나머지를 찍을 때를 남긴다 */
+const WORK_UNTIL = UNTIL - 2500
+// 도중에 끝내도 임시 폴더를 지운다 (devWork.mjs가 exit에서 지운다)
+for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(s, () => process.exit(1))
 const name = process.argv.slice(2).filter((a) => a !== '--').join(' ').replace(/[「」]/g, '').trim()
+const specNumber = /^(?:명세\s*)?#?(\d+)$/.exec(name)?.[1]
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
-const gitSync = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trimEnd()
+const gitSync = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } }).trimEnd()
 // 이 폴더: 부른 곳의 git 저장소 맨 위(worktree면 그 worktree), 저장소 밖이면 이 스크립트의 저장소
 const root = (() => { try { return gitSync(process.env.INIT_CWD ?? process.cwd(), 'rev-parse', '--show-toplevel') } catch { return path.resolve(scriptDir, '..') } })()
 const configDir = process.env.RW_CONFIG_DIR ?? path.join(os.homedir(), '.config/research-workspace')
@@ -29,8 +35,8 @@ async function askApp() {
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return undefined
     if (name) url.searchParams.set('name', name)
     const r = await fetch(url, { headers: { ...(info.key && { 'x-rw-key': info.key }) }, signal: AbortSignal.timeout(APP_MS), redirect: 'error' })
-    const text = r.ok ? (await r.json()).text : undefined
-    return typeof text === 'string' ? text : undefined
+    const got = r.ok ? await r.json() : undefined
+    return typeof got?.text === 'string' ? got : undefined
   } catch { return undefined }
 }
 
@@ -44,7 +50,7 @@ async function feedbackTurns() {
 }
 
 /** 이 폴더: 브랜치와, main과 다르게 고친 명세 · 목표. 상태는 main에서 읽으므로 이 폴더의 고침은 여기에만 보인다 */
-async function here(links) {
+async function here(links, status) {
   try {
     const branch = gitSync(root, 'branch', '--show-current') || '(브랜치 없음)'
     const changed = gitSync(root, 'status', '--porcelain').split('\n').filter(Boolean).length
@@ -55,6 +61,9 @@ async function here(links) {
       const from = gitSync(root, 'merge-base', 'HEAD', MAIN), dirs = ['--', '.agents/specs', '.agents/goals']
       drafts = [...new Set([...gitSync(root, '-c', 'core.quotepath=false', 'diff', '--name-only', '--diff-filter=d', from, ...dirs).split('\n'), ...gitSync(root, '-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard', ...dirs).split('\n')])].filter((f) => f.endsWith('.md') && !f.endsWith('/README.md')).sort()
     } catch { /* origin/main이 없는 저장소 */ }
+    // 나중에 시작한 쪽이 맞춘다: PR을 올리기 전에 이 폴더의 일부터 본다
+    const clash = (status?.sections ?? []).flatMap((x) => x.groups).find((g) => g.id === 'clash')?.rows.filter((r) => r.sub.ko.split(/ · |, |: /).includes(`브랜치 ${branch}`)) ?? []
+    if (clash.length) out.push('', `### 이 폴더가 부딪히는 파일 (${clash.length})`, ...clash.slice(0, STATUS_ROWS).map((r) => statusLine(r)), ...(clash.length > STATUS_ROWS ? [`외 ${clash.length - STATUS_ROWS}개`] : []))
     if (!drafts.length) return out
     const { linked, why } = links ?? await specLinks(run)
     out.push('', `### 이 폴더의 초안 (${drafts.length})`, ...(why ? [`열린 PR을 받지 못해 상태가 다를 수 있음: ${why}`] : []), ...drafts.slice(0, STATUS_ROWS).map((f) => {
@@ -68,14 +77,26 @@ async function here(links) {
   } catch (e) { return [`받지 못함: ${String(e.message).split('\n')[0]}`] }
 }
 
-let text = await askApp(), links
+const given = specNumber ? undefined : await askApp()
+let text = given?.text, status = given?.status, links
 const notes = []
 if (text === undefined) {
   try {
-    const fb = await feedbackTurns(), r = await gather({ run, root, chats: path.join(configDir, 'agent-worktrees'), feedback: fb.n })
+    const fb = await feedbackTurns(), r = await gather({ run, root, chats: path.join(configDir, 'agent-worktrees'), feedback: fb.n, until: WORK_UNTIL })
     links = r
+    status = r.status
     if (!r.main) notes.push('- origin/main이 없어 이 폴더의 커밋에서 읽음')
     if (fb.why) notes.push(`- 피드백 수를 받지 못함: ${fb.why}`)
+    if (specNumber) {
+      const found = r.specs.filter((s) => s.spec.kind === 'spec' && s.spec.number === Number(specNumber))
+      if (!found.length) {
+        console.error(`명세 ${specNumber}: 찾지 못했습니다. main과 이 컴퓨터의 작업 폴더, 열린 PR에서 찾습니다.`)
+        process.exit(1)
+      }
+      const live = found.filter((s) => !s.spec.archived), missing = [r.why && `GitHub의 열린 PR을 받지 못함: ${r.why}. 열린 PR과는 견주지 못했습니다.`, !r.work && '작업 폴더와 브랜치를 읽지 못해 PR 없는 일과는 견주지 못했습니다.'].filter(Boolean)
+      console.log([...(live.length ? live : found).map((s) => specOverlapText(s.spec, specOverlaps(s.spec, r))), ...missing].join('\n\n'))
+      process.exit(0)
+    }
     const own = devStatusText(r.status, name || null)
     if (own === null) {
       console.error(`「${name}」 갈래가 없습니다. 있는 갈래: ${statusNames(r.status).join(' · ')}`)
@@ -85,4 +106,4 @@ if (text === undefined) {
   } catch (e) { text = `# 개발 현황\n\n받지 못함: ${String(e.message).split('\n')[0]}` }
 }
 console.log(text)
-if (!name) console.log(['', '## 이 폴더', ...notes, ...await here(links)].join('\n'))
+if (!name) console.log(['', '## 이 폴더', ...notes, ...await here(links, status)].join('\n'))

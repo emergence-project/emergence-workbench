@@ -36,6 +36,7 @@ import type { AppPush } from './appPush.js'
 import { registerAbout } from './routes/about.js'
 import { registerAgentEnvironments } from './routes/agentEnvironments.js'
 import { registerAppDocs } from './routes/appDocs.js'
+import { setWorkPlaces } from './devStatus.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
 import { registerRules } from './routes/rules.js'
 import { registerNames } from './routes/names.js'
@@ -489,6 +490,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerFeedback(app, ctx)
   registerAbout(app, ctx)
   registerAgentEnvironments(app, ctx)
+  setWorkPlaces(() => ({ work: registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees') }))
   registerAppDocs(app, ctx, feedbackDir ? () => listAllFeedback(feedbackDir).filter((e) => agentTurns(e).length).length : undefined)
   registerRules(app, ctx)
   registerNames(app)
