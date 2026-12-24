@@ -1,6 +1,9 @@
+---
+area: 에이전트 대화
+goal: 2026-12-16-flow-reports
+summary: "프로젝트 대화는 기본으로 노트를 쓰지 못하고, 사용자가 대화마다 「노트 쓰기 허용」을 켭니다."
+---
 # 112 프로젝트 대화의 노트 쓰기 도구를 기본으로 빼고, 사용자가 대화마다 켠다 (M1-7)
-
-상위 목표: [작업 기반 흐름](../goals/2026-12-16-flow-reports.md)
 
 설계 정본: [명세 102](102-flow-reports-design.md) 절 9의 「탐색 대화의 노트 쓰기」. 목표의 「지킬 것」 3과 「문서 › 수정 검토」(탐색 대화의 `edit_note` · `new_note` 기본 차단). 이 파일은 그 절을 가리키고 다시 적지 않는다. 맡은 항목은 [대응표](../notes/2026-12-18-m1-split-coverage.md)에 있다.
 
@@ -24,6 +27,8 @@
 - C4. PR이 고위험 목록의 파일을 고치지 않는다(`agentPolicy.ts` · `agentChatsRun.ts`의 diff가 없다). 켠 대화의 `edit_note` · `new_note`는 지금의 권한 판정을 그대로 탄다.
 - C5. 소개 갱신. `pnpm type-check` · `pnpm test` 통과. 화면을 바꿨으니 `pnpm shots`의 전후 그림.
 - C6. 「노트 쓰기 허용」을 켜고 끄는 자리와 켜진 표시는 시안에 없다. 만들기 전에 그림을 사용자에게 보이고 정한다. 앱의 있는 부품만 쓴다.
+
+옮김: 2026-12-24 · 사용자 확인만 남음 · C3
 
 **하지 않을 것.**
 - 권한 판정(`agentPolicy.ts`) · 명령 판정(`packages/core/src/chat-*.ts`) · 크리티컬 목록(`critical.ts`) · 격리(`agentSandbox.ts`)를 고치지 않는다.

@@ -1,6 +1,9 @@
+---
+area: 앱 문서와 지침
+goal: 2026-12-09-agents-boundary
+summary: "에이전트의 지침과 기록을 `.agents/`로 모으고, 하위 폴더마다 보호 수준을 둡니다."
+---
 # `.agents/`와 `docs/`의 경계를 나누고 보호 수준을 하위 폴더별로 둠
-
-상위 목표: [goals/2026-12-09-agents-boundary.md](../../goals/2026-12-09-agents-boundary.md)
 
 **목표.** 로컬 지침과 기록을 맨 위 파일과 `.agents/`로 모으고, `.agents/`의 하위 폴더마다 보호 수준을 둔다. 보호 기준은 「사용자가 정한 것인가」다.
 
