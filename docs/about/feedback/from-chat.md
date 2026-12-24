@@ -27,7 +27,7 @@ code:
   - 이 확인은 사용자의 말이 맞다는 「글 확인」이라, 진행 승인으로 세지 않습니다. 그 항목은 사용자가 직접 남긴 새 항목처럼 보고서부터 시작합니다(12/2).
 - 답한 카드는 한 줄로 접히고, 누르면 피드백 화면의 그 항목으로 갑니다. 카드는 답할 때까지 그 대화에 남고(앱이 다시 켜져도), 알림 종의 「답할 것」에 보입니다.
 - 다른 컴퓨터를 서버로 쓸 때도, 이 컴퓨터에서 도는 대화(「지금 검수」로 연 검수 대화 등)의 카드는 그 대화에 뜹니다(12/2).
-- 카드 전(11/30 방식)에 남아 확인을 기다리는 항목은 피드백 화면에서 답합니다. 「열린 물음」이 사용자가 말한 뜻과 맞는지 묻습니다.
+- 카드 전(11/30 방식)에 남아 확인을 기다리는 항목은 피드백 화면에서 답합니다. 「정할 것」이 사용자가 말한 뜻과 맞는지 묻습니다.
   - 진행하면 사용자가 직접 남긴 것처럼 에이전트가 처리합니다(고칠 말은 진행에 적습니다). 중단하면 처리하지 않고 끝납니다. 확인을 기다리는 동안 글을 고칠 수 있습니다.
   - 논의를 고르면 에이전트는 고치지 않고 시안 · 물음으로만 답하고, 그 뒤에도 진행 · 논의 · 중단으로 답합니다. 논의의 답을 기다리는 동안에는 중단할 수 없습니다(알려진 한계).
 ### 목적
@@ -64,7 +64,7 @@ code:
   - This confirmation only says the text matches what the user meant ("Text confirmed"), so it does not count as approval to build. The item starts at Report like a new item the user left themselves (12/2).
 - An answered card folds to one line that opens the item on the Feedback screen. A card stays in that conversation until the user answers (also across restarts) and shows under To answer in the notification bell.
 - When another computer is the server, the card of a conversation that runs on this computer (such as a screening conversation opened with "Screen now") still shows in that conversation (12/2).
-- Items left the earlier way (11/30, before cards) that still wait are answered on the Feedback screen. "Open question" asks whether it is what the user meant.
+- Items left the earlier way (11/30, before cards) that still wait are answered on the Feedback screen. "To decide" asks whether it is what the user meant.
   - Proceed, and an agent handles it as if the user had left it themselves (write any correction in Proceed). Stop closes it without handling. While it waits, the user can edit the text.
   - If the user chooses Discuss, the agent changes nothing and answers only with mockups and a question, and they still answer with Proceed, Discuss or Stop. While a Discuss waits for the agent's answer, the user cannot stop it (a known limit).
 ### Purpose

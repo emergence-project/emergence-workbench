@@ -4,7 +4,7 @@ import path from 'node:path'
 import { chromium } from 'playwright-core'
 import { seedTaskDocs } from './task-docs.mjs'
 
-// 작업 문서(명세 107)에서 누르고 적는 차례를 진짜 서버(예제 모드)에 대고 본다: 1절 확인 · 고치기 · 부딪힘, 판정 넷과 이유, 끝낼 조건 확인, 닫기 · 다시 열기.
+// 작업 문서(명세 107)에서 누르고 적는 차례를 진짜 서버(예제 모드)에 대고 본다: 1절 확인 · 고치기 · 부딪힘, 판정 넷과 이유, 완료 조건 확인, 닫기 · 다시 열기.
 // pnpm test:browser (browser-check.mjs)의 맨 끝에서 돈다: 예제의 형식 2 쓰기를 켜므로 앞 검사의 옛 형식 화면이 바뀌지 않게.
 // 이미 떠 있는 예제 서버에 대고: node scripts/shots/task-doc-check.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/task-doc-check.mjs <loopback-sandbox-url> [output-directory]')

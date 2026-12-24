@@ -51,7 +51,7 @@ export const inSideKinds = (c: Pick<CommentEntry, 'kind'>, kinds: ReadonlySet<st
 /** 기록 → 필터 종류 */
 export type KindOf = (c: Pick<CommentEntry, 'kind'>) => string | null
 /**
- * 넓은 기록 화면의 종류 (11/30 사용자 결정 「안 A」: 맡긴 일을 기록 종류 지시로 합침): 지시 기록은 끝낼 조건이 있는 지시(작업 파일)와 함께 「지시」.
+ * 넓은 기록 화면의 종류 (11/30 사용자 결정 「안 A」: 맡긴 일을 기록 종류 지시로 합침): 지시 기록은 완료 조건이 있는 지시(작업 파일)와 함께 「지시」.
  * 오른쪽 기록 칸은 지시 종류가 없어 예전처럼 질문에 넣는다(sideKindOf)
  */
 export const wideKindOf: KindOf = (c) => recordKind(c) === '지시' ? '지시' : sideKindOf(c)

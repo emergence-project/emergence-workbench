@@ -251,8 +251,8 @@
     },
     {
       "id": "pr-not-done",
-      "rule": "PR 설명에 'Not done:'과 'High-risk area:'를 쓴다",
-      "where": "소개 › PR과 합치기, .github/pull_request_template.md",
+      "rule": "PR 설명은 양식의 칸을 쓴다: 「미확인」과 「남은 일」은 늘 적고 없으면 「없음」, 나머지는 해당할 때만. 고위험 영역은 「위험」",
+      "where": ".agents/forms.md 「PR 설명」, .github/pull_request_template.md",
       "kind": "format",
       "since": "2026-11-27",
       "why": "하지 않은 일과 독립 검토 · 사용자 승인으로 합칠 PR을 드러내려고",
@@ -264,9 +264,9 @@
       "enforce": "prompt",
       "toCode": "app_submit이 PR 본문에 두 줄이 있는지 보기",
       "en": {
-        "rule": "PR descriptions include \"Not done:\" and \"High-risk area:\"",
+        "rule": "PR descriptions use the fields of the forms: 미확인 and 남은 일 always (없음 when nothing), the others only when they apply. High-risk areas under 위험",
         "why": "To surface work not done, and PRs that need an independent review and user approval to merge",
-        "where": "About › Pull requests and merging, .github/pull_request_template.md",
+        "where": ".agents/forms.md \"PR 설명\", .github/pull_request_template.md",
         "note": "New, no data yet. If the app fills these in when it writes the PR body, agents have less to remember",
         "toCode": "app_submit checks that the PR body has both lines"
       }

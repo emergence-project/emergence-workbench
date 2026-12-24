@@ -67,8 +67,8 @@ function nowOf(c: Stored, row: ReturnType<typeof rowOf>, error: string | undefin
     return c.ci === 'pending' ? t('검사 결과를 기다립니다', 'Waiting for the check results') : c.ci === 'failed' ? t('검사가 실패했습니다', 'The checks failed') : t('검사를 통과했습니다', 'The checks passed')
   }
   const report = c.state === 'idle' ? kidReport(c.items) : undefined
-  // 보고의 첫 줄은 「- 바꾼 것: …」이다: 이름표를 뗀다
-  return (report && firstLine(report, NOW_CHARS)?.replace(/^(바꾼 것|Changed)[:：]\s*/, '')) || lastText(c.items) || c.todos.find((x) => x.state === 'in_progress')?.text || c.summary && firstLine(c.summary, NOW_CHARS) || undefined
+  // 보고의 첫 줄은 「- 결론: …」이다(옛 보고는 바꾼 것): 이름표를 뗀다
+  return (report && firstLine(report, NOW_CHARS)?.replace(/^(결론|변경|바꾼 것|Conclusion|Changed)[:：]\s*/, '')) || lastText(c.items) || c.todos.find((x) => x.state === 'in_progress')?.text || c.summary && firstLine(c.summary, NOW_CHARS) || undefined
 }
 
 /** 화면의 한 줄. central = 중앙이 허락에 답할 수 있는 대화 (중앙의 하위 대화 · 피드백 대화) */

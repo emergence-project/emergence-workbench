@@ -54,7 +54,7 @@ describe('대표 상태 여덟 (절 7의 차례)', () => {
     expect(s.top).toBe('undelivered')
     expect(s.reasons).toEqual([{ kind: 'undelivered', count: 1, claims: ['C-01'] }])
   })
-  it('5 끝낼 조건 확인 대기 · 6 에이전트 차례 · 7 멈춘 주장 있음/모두 폐기됨 · 8 끝남', () => {
+  it('5 완료 조건 확인 대기 · 6 에이전트 차례 · 7 멈춘 주장 있음/모두 폐기됨 · 8 끝남', () => {
     expect(taskStatus(task({ planBy: 'agent' })).top).toBe('confirm')
     expect(taskStatus(task()).top).toBe('agent')
     expect(taskStatus(task({ claims: [c('C-01', 'pause'), c('C-02', 'approve')] }))).toMatchObject({ top: 'held', note: 'paused-claims', mine: false })
@@ -83,7 +83,7 @@ describe('5와 6의 경계', () => {
   it('plan-by none이고 주장도 보고도 없으면 5가 아니라 6 첫 보고 대기', () => {
     expect(taskStatus(task({ planBy: 'none' }))).toMatchObject({ top: 'agent', note: 'first-report', mine: false, reasons: [] })
   })
-  it('「끝낼 조건 확인」: plan-by user · 주장 0개 · result-at 있음 · end-confirmed-at이 없거나 더 이름', () => {
+  it('「완료 조건 확인」: plan-by user · 주장 0개 · result-at 있음 · end-confirmed-at이 없거나 더 이름', () => {
     expect(taskStatus(task({ resultAt: '2026-12-18 10:00' })).reasons).toEqual([{ kind: 'end-confirm', count: 1 }])
     expect(taskStatus(task({ resultAt: '2026-12-18 10:00', endConfirmedAt: '2026-12-18 09:59' })).top).toBe('confirm')
   })
@@ -115,7 +115,7 @@ describe('「끝남」의 조건', () => {
     expect(taskStatus(task({ resultAt: '2026-12-18 10:00', endConfirmedAt: '2026-12-18 10:00' })).top).toBe('done')
     expect(taskStatus(task({ resultAt: '2026-12-18 10:00', endConfirmedAt: '2026-12-19 08:00' })).top).toBe('done')
   })
-  it('주장을 다 판정했어도 1절이 미확인이면 「끝남」이 아니라 「끝낼 조건 확인 대기」다', () => {
+  it('주장을 다 판정했어도 1절이 미확인이면 「끝남」이 아니라 「완료 조건 확인 대기」다', () => {
     expect(taskStatus(task({ planBy: 'agent', claims: [c('C-01', 'approve')] })).top).toBe('confirm')
     expect(taskStatus(task({ planBy: 'none', claims: [c('C-01', 'approve')] })).top).toBe('confirm')
   })

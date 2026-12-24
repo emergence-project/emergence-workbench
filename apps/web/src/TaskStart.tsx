@@ -93,7 +93,7 @@ export function TaskStartDialog({ rid, from, onClose }: { rid: string; from?: St
         <label className="field"><span>{t('주제', 'Topic')} <em>{t('선택', 'Optional')}</em></span>
           <Select value={f.topic} onChange={(e) => set({ topic: e.target.value })}><option value="">{t('없음', 'None')}</option>{topics.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</Select></label>
         <label className="field"><span>{t('목표', 'Goal')}</span><ListArea rows={3} value={f.task} onText={(task) => set({ task })} /></label>
-        <label className="field"><span>{t('끝낼 조건', 'End condition')} <em>{t('선택', 'Optional')}</em></span><ListArea rows={2} value={f.end} placeholder={t('비우면 에이전트가 제안하고 내가 확인합니다', 'Leave empty: the agent proposes one and you confirm it')} onText={(end) => set({ end })} /></label>
+        <label className="field"><span>{t('완료 조건', 'Done condition')} <em>{t('선택', 'Optional')}</em></span><ListArea rows={2} value={f.end} placeholder={t('비우면 에이전트가 제안하고 내가 확인합니다', 'Leave empty: the agent proposes one and you confirm it')} onText={(end) => set({ end })} /></label>
         <div className="field"><span>{t('참고 자료', 'References')} <em>{t('선택 · 에이전트가 먼저 읽을 노트 · 논문 · 폴더', 'Optional · notes, papers, or folders the agent reads first')}</em></span><RefsField rid={rid} label={t('참고 자료', 'References')} value={f.refs} onChange={(refs) => set({ refs })} /></div>
       </SendBox>
     </Dialog>

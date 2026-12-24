@@ -27,7 +27,7 @@ import type { Task, TaskAnswer, TaskAsk, TaskIssue, TaskJudgment, TaskNext, Task
  *   priority: 1                        # 우선순위 (선택, 10/13): 1 먼저 · 2 보통 · 3 나중. 없으면 보통
  *   agent: claude-code                 # claude-code · codex (다른 이름도 그대로 보인다)
  *   created: 2026-10-05 09:10
- *   state: result                      # working 진행 · proposed 종결 조건 제안 · result 판단 대기 · done 해결 · paused 멈춤 · stopped 폐기
+ *   state: result                      # working 진행 · proposed 완료 조건 제안 · result 판단 대기 · done 해결 · paused 멈춤 · stopped 폐기
  *   task: 5색 정리의 반례 후보 지도 검사
  *   end-condition: L=16·24·32에서 η·helicity로 판정, 시작 배치 3개 일치   # 비면 에이전트가 proposal부터
  *   references: [workbench/notes/v-phase/note.md]
@@ -263,7 +263,7 @@ type Next = z.output<typeof C.NextBody>
 
 export const BODY_HINT = '<!-- 결과는 머리말(result-at · conclusion · end-check · ask · issues · next · outputs · check)과 아래 두 절에 적는다. 규칙: research-workspace/docs/agent-delegated-work.md -->\n\n## 요약과 결론\n\n## 근거\n' // taskConvert.ts leaves out exactly this text
 
-/** 맡기기: 파일을 새로 만든다. 종결 조건이 비면 에이전트가 먼저 제안한다(state는 working, end-condition 없음) */
+/** 맡기기: 파일을 새로 만든다. 완료 조건이 비면 에이전트가 먼저 제안한다(state는 working, end-condition 없음) */
 export function createTask(wb: Workbench, input: NewTask, now = new Date(), byAgent = false, extra: CreateWith = {}): Task {
   const title = input.title.replace(/\s+/g, ' ').trim()
   if (!title) throw new WorkbenchError(400, tl('제목이 필요함', 'A title is required'))
@@ -369,7 +369,7 @@ const minutes = (s?: number) => (s === undefined ? '' : s < 60 ? ` · ${s}초` :
 /**
  * 판단 (승인 · 수정 요청 · 멈춤 · 폐기). 판단 결과는 노트 상태 이름을 그대로 쓴다(10/7):
  * - 결과(result)를 승인 → done(해결), check.human에 "승인 · 날짜"
- * - 종결 조건 제안(proposed)을 승인 → 제안을 end-condition으로 옮기고 working(진행): 에이전트가 시작한다
+ * - 완료 조건 제안(proposed)을 승인 → 제안을 end-condition으로 옮기고 working(진행): 에이전트가 시작한다
  * - 수정 요청 → working, 고칠 것 한 줄(note)이 필요하다
  * - 멈춤 → paused, 폐기 → stopped
  * 판단에 쓴 시간(seconds, 화면이 잰다)과 함께 그날 일지에 상태 한 줄을 남긴다.
@@ -380,12 +380,12 @@ export function judgeTask(wb: Workbench, id: string, body: Judge, now = new Date
   const verdict = body.verdict
   const note = body.note?.replace(/\s+/g, ' ').trim() ?? ''
   if (verdict === 'send-back' && !note) throw new WorkbenchError(400, tl('무엇을 고칠지 한 줄이 필요함', 'Write one line on what to change'))
-  if (verdict === 'approve' && t.state !== 'result' && t.state !== 'proposed') throw new WorkbenchError(409, tl('판정 대기나 끝낼 조건 제안만 승인할 수 있음', 'Only tasks awaiting verdict or a proposed end condition can be approved'))
+  if (verdict === 'approve' && t.state !== 'result' && t.state !== 'proposed') throw new WorkbenchError(409, tl('판정 대기나 완료 조건 제안만 승인할 수 있음', 'Only tasks awaiting verdict or a proposed done condition can be approved'))
   const seconds = body.seconds === undefined ? undefined : Math.round(body.seconds)
   const at = stamp(now)
   const after = editFront(wb, t, (doc) => {
     if (verdict === 'approve' && t.state === 'proposed') {
-      // 고쳐서 승인: 사용자가 고친 종결 조건이 오면 제안 대신 그것을 쓴다
+      // 고쳐서 승인: 사용자가 고친 완료 조건이 오면 제안 대신 그것을 쓴다
       const edited = body.endCondition?.trim() ?? ''
       const conds = t.proposal!.endCondition
       doc.set('end-condition', edited || (conds.length === 1 ? conds[0] : conds.map((c, i) => `${i + 1}) ${c}`).join(' ')))
@@ -399,7 +399,7 @@ export function judgeTask(wb: Workbench, id: string, body: Judge, now = new Date
     }
     appendTo(doc, 'judged', { at, verdict, ...(note ? { note } : {}), ...(seconds !== undefined ? { seconds } : {}) })
   })
-  const what = t.state === 'proposed' && verdict === 'approve' ? '종결 조건 승인' : VERDICT_LABEL[verdict]
+  const what = t.state === 'proposed' && verdict === 'approve' ? '완료 조건 승인' : VERDICT_LABEL[verdict]
   wb.appendJournal({ date: localDate(now), time: localTime(now), kind: 'status', target: RESEARCH_TARGET, text: `판단 · ${t.title} · ${what}${minutes(seconds)}${note ? ` · ${note}` : ''}` })
   return after
 }
@@ -433,7 +433,7 @@ export function nextTask(wb: Workbench, id: string, body: Next, now = new Date()
   checkHash(t, body.baseHash)
   const i = body.i
   const item = t.next[i - 1]
-  if (!item) throw new WorkbenchError(400, tl(`없는 다음 지시: ${String(body.i)}`, `No such next instruction: ${String(body.i)}`))
+  if (!item) throw new WorkbenchError(400, tl(`없는 남은 일: ${String(body.i)}`, `No such remaining work: ${String(body.i)}`))
   const setItem = (doc: YAML.Document, key: string, value: unknown) => {
     const seq = doc.get('next')
     const node = YAML.isSeq(seq) ? seq.items[i - 1] : undefined
@@ -480,7 +480,7 @@ export function fillSection(body: string, heading: string, text: string, at: str
 
 /**
  * 에이전트의 보고 (10/21, MCP report_task): 진행(working) 중인 일에만.
- * - proposal: 종결 조건 제안 → proposed (규칙 3.1 · 3.2)
+ * - proposal: 완료 조건 제안 → proposed (규칙 3.1 · 3.2)
  * - result: 결과 칸과 본문 두 절 → result (규칙 3.3). done은 쓰지 않는다(승인은 사용자만)
  * 머리말은 YAML 문서로 고쳐 쉼표 · 콜론에 깨지지 않는다.
  */
@@ -492,7 +492,7 @@ export function reportTask(wb: Workbench, id: string, body: Report, now = new Da
   const one = (s: string) => s.replace(/\s+/g, ' ').trim()
   if (body.kind === 'proposal') {
     const conds = body.endCondition.map(one).filter(Boolean)
-    if (!conds.length) throw new WorkbenchError(400, tl('끝낼 조건 제안이 비었음', 'The proposed end condition is empty'))
+    if (!conds.length) throw new WorkbenchError(400, tl('완료 조건 제안이 비었음', 'The proposed done condition is empty'))
     return editFront(wb, t, (doc) => {
       doc.set('proposal', doc.createNode({ 'end-condition': conds, ...(body.reason?.trim() ? { reason: one(body.reason) } : {}) }))
       doc.set('state', 'proposed')
@@ -561,12 +561,12 @@ export function statusSection(wb: Workbench): string[] {
   out.push(`## 맡긴 일 ${open.length}`, '',
     '> 사용자가 앱 작업 탭에서 맡긴 일. 파일 하나가 일 하나이자 보고서다. 결과는 같은 파일 머리말과 본문에 채운다(형식은 맨 위 규칙 문서).',
     '> state: working = 할 차례(end-condition이 비었으면 proposal부터 적고 state: proposed), result = 사용자 판단 대기, paused = 멈춤. judged의 마지막 note가 수정 요청이면 그것부터 고친다.', '')
-  const label: Record<TaskState, string> = { working: '진행', proposed: '종결 조건 승인 대기', result: '판단 대기', done: '해결', paused: '멈춤', stopped: '폐기' }
+  const label: Record<TaskState, string> = { working: '진행', proposed: '완료 조건 승인 대기', result: '판단 대기', done: '해결', paused: '멈춤', stopped: '폐기' }
   // 우선순위가 앞인 것부터 (없으면 보통 2), 같으면 최근에 맡긴 것부터 (10/13 W1: TASK-QUEUE의 순서를 대신한다)
   const rank = (t: Task) => t.priority ?? 2
   for (const t of [...open].sort((a, b) => rank(a) - rank(b))) {
     const last = t.judged[t.judged.length - 1]
-      const todo = t.format === 2 ? '' : t.state === 'working' && !t.endCondition ? '종결 조건부터 제안' : t.state === 'working' && last?.verdict === 'send-back' ? `수정 요청: ${last.note ?? ''}` : ''
+      const todo = t.format === 2 ? '' : t.state === 'working' && !t.endCondition ? '완료 조건부터 제안' : t.state === 'working' && last?.verdict === 'send-back' ? `수정 요청: ${last.note ?? ''}` : ''
     out.push(`- \`${t.file}\` · ${label[t.state]}${t.priority ? ` · 우선 ${t.priority}` : ''} · ${t.title}${t.agent ? ` · ${t.agent}` : ''}${todo ? ` — ${todo}` : ''}`)
     const answered = t.answers.length ? t.answers.map((a) => `${a.n}번 ${a.answer}${a.note ? ` (${a.note})` : ''}`).join(', ') : ''
     if (answered) out.push(`  - 사용자 답: ${answered}`)

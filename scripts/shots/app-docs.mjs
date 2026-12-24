@@ -8,7 +8,7 @@ import { readSpecDoc } from '../../packages/core/src/spec-doc.mjs'
 const root = path.resolve(import.meta.dirname, '../..')
 const YAML = createRequire(path.join(root, 'apps/server/package.json'))('yaml')
 const AT = '2026-12-24T09:30:00.000Z'
-const LOCKS = ['.agents/rules/', '.agents/skills/', '.agents/goals/', '.agents/decisions.md', '.agents/reference/', 'apps/web/src/about/principles/', 'AGENTS.md']
+const LOCKS = ['.agents/rules/', '.agents/skills/', '.agents/goals/', '.agents/decisions.md', '.agents/forms.md', '.agents/reference/', 'apps/web/src/about/principles/', 'AGENTS.md']
 
 function sample(en) {
   const w = (ko, e) => (en ? e : ko)
@@ -27,6 +27,8 @@ function sample(en) {
     '.agents/rules/working.md': '# Core principles\n\nWork toward a goal that can be checked.', '.agents/rules/development.md': '# Development principles\n\nWhat may be changed, and what needs approval.', '.agents/rules/management.md': '# Management policy\n\nHow requests become work.',
     // 스킬의 이름은 저장소의 것과 같다: 짝인 소개 글이 지침 글 하나로 보이는 것까지 실제 화면과 같게
     ...Object.fromEntries(fs.readdirSync(path.join(root, '.agents/skills')).map((id) => [`.agents/skills/${id}/SKILL.md`, `---\nname: ${id}\ndescription: ${w('이 일을 하기 전에 읽습니다.', 'Read this before this kind of work.')}\n---\n# ${w('일하는 차례', 'Steps')}\n\n${w('고친 줄을 먼저 본다.', 'Look at the changed lines first.')}`])),
+    // 양식은 저장소의 글 그대로 보인다: 화면의 칸과 에이전트가 받는 칸이 같은지 그림으로 본다
+    '.agents/forms.md': fs.readFileSync(path.join(root, '.agents/forms.md'), 'utf8'),
     '.agents/reference/sample-release.md': `# ${w('릴리스 글 쓰는 법', 'Writing release notes')}\n`, '.agents/design/design-system.md': `# ${w('디자인 시스템', 'Design system')}\n`,
     '.agents/specs/README.md': `# ${w('명세를 쓰는 법', 'How to write a spec')}\n`,
     '.agents/decisions.md': w('# 결정 기록\n\n- 결정마다 까닭과 다시 볼 때를 적는다.\n\n## 결정\n\n- **D1.** 목록은 한 가지 모양으로 보인다. (2026-12-18)\n  - 까닭: 화면마다 다른 모양을 익히지 않는다.\n- **D2.** 상태의 색은 셋만 쓴다. (2026-12-20)\n  - 까닭: 내 차례가 먼저 보인다.', '# Decision log\n\n- Write why, and when to look again.\n\n## Decisions\n\n- **D1.** Lists share one shape. (2026-12-18)\n  - Why: nobody learns a new shape per screen.\n- **D2.** Only three status colors. (2026-12-20)\n  - Why: my turn stands out.'),

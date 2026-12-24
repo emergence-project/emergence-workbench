@@ -26,7 +26,7 @@ export type TurnItem =
   /** 위에 카드가 없는 답할 것: 알림 종의 줄 그대로. 누르면 그 화면으로 간다 */
   | { kind: 'notice'; key: string; at: string; notice: Notice }
 
-/** 확인만 (11/23 결정 필요 · 확인만): 반영이 끝난 피드백과 끝낼 조건을 통과한 맡긴 일. 탭 수 · 알림에 넣지 않는다 */
+/** 확인만 (11/23 결정 필요 · 확인만): 반영이 끝난 피드백과 완료 조건을 통과한 맡긴 일. 탭 수 · 알림에 넣지 않는다 */
 export const isConfirm = (x: TurnItem) => (x.kind === 'feedback' && x.turn === 'confirm') || (x.kind === 'task' && taskTurn(x.task) === 'confirm')
 
 export const TURN_GROUPS = ['feedback', 'record', 'task', 'flow', 'edits', 'library', 'notice'] as const satisfies TurnItem['kind'][]

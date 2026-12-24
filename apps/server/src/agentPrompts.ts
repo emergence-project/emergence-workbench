@@ -15,6 +15,7 @@ import { WorkbenchError } from './workbench.js'
 import { kidRules, MOCKUP_WAIT, RISK_MERGE } from './centralRules.js'
 import { RELAY_BRIEF, relayTag, speaker } from './agentRelay.js'
 import { uiFileOf } from './agentUiFiles.js'
+import { formFields } from './agentForms.js'
 import { installedPlugins } from './plugins/index.js'
 import { sandboxBrief } from './agentSandbox.js'
 import { WORK_BRIEF, WORK_TELL_HEAD } from './agentWorkText.js'
@@ -33,20 +34,26 @@ const inLang = (lang?: 'ko' | 'en') => (lang === 'en' ? 'English' : 'Korean')
 /** 줄들 뒤에 받는 지침을 붙인 글 (환경 화면 agentEnvironments.ts도 이것으로 같은 글을 만든다) */
 export const withGuide = (all: readonly BriefLine[], guide?: string) => (guide ? `${briefText(all)}\n\n${guide.trim()}` : briefText(all))
 
+/** 보고의 칸은 양식 「중앙에 보고」가 정한다 (.agents/forms.md, 명세 133 C36). 그 글을 읽지 못하면 짧은 기본 줄 하나 */
+const reportFields = (root?: string) => {
+  const fields = formFields('중앙에 보고', root)
+  return fields.length ? fields : [{ name: '결론', what: '한 일의 결과와, 확인하지 못했거나 남은 것을 적는다.' }]
+}
+
 /**
  * 중앙이 연 하위 대화가 차례 끝에 남기는 보고 (11/19 사용자 "하위대화가 너에게 요약해서 보고하는게 좋지 않겠냐").
  * 앱이 마지막 글의 「## 보고」 절을 읽어 중앙의 깨우기 · chat_list에 그대로 싣는다(agentCentralDigest.ts kidReport, KID_REPORT_MAX자까지).
  * 「불편했던 점」 줄 (12/2 피드백 「에이전트 대화 › 보고」): 일을 마칠 때 되돌아보게. 「마주치면 보고」만으로는 허락 오판정을 여러 번 겪어도 보고가 나오지 않았다
  */
-export const REPORT_BRIEF = 'End every turn with a report for the central conversation: a last section headed exactly "## 보고", in Korean, with these lines: "- 바꾼 것:" what changed, on the screen or in behavior (or what you found); "- 위치:" pull request number, main files, feedback record; "- 판단:" the decision or answer in one line (없음 if none); "- 남은 일:" what is left and what the user must do (없음 if nothing); "- 불편했던 점:" what got in your way in the app while you worked, for example a missing tool, a wrong permission card or a wasted step (없음 if nothing). Keep it under 1500 characters; the app hands it to the central conversation as it is.'
+export const reportBrief = (root?: string): string => `End every turn with a report for the central conversation: a last section headed exactly "## 보고", in Korean, with only the lines that apply: ${reportFields(root).map((f) => `"- ${f.name}:" ${f.what}`).join(' ')} Keep it under 1500 characters; the app hands it to the central conversation as it is.`
 
 /**
  * 보고 없이 쉬며 끝난 하위 대화에 앱이 한 번 보내는 부탁 (11/30 사용자 피드백: 보고가 없으면 중앙은 마지막 줄만 본다).
  * 앱이 알아보는 모양(agentCentralDigest.ts REPORT_HEAD) 그대로 쓰게 틀을 준다. 일을 다시 하지 말고 보고만
  */
-export const REPORT_NUDGE = ['[Automatic message from the app, not from the user or the central conversation.] Your turn ended without the report section, so the central conversation saw only your last line.',
-  'Do not redo or continue the work. Reply now with only the report, in Korean, in exactly this form (the heading line alone, then the four lines):',
-  '## 보고', '- 바꾼 것: …', '- 위치: …', '- 판단: …', '- 남은 일: …', '- 불편했던 점: …'].join('\n')
+export const reportNudge = (root?: string): string => ['[Automatic message from the app, not from the user or the central conversation.] Your turn ended without the report section, so the central conversation saw only your last line.',
+  'Do not redo or continue the work. Reply now with only the report, in Korean, in this form (the heading line alone, then the lines that apply):',
+  '## 보고', ...reportFields(root).map((f) => `- ${f.name}: …`)].join('\n')
 
 /**
  * 하위 대화가 도는 자리 (11/30 피드백 「하위 대화」: 서버 주소 · 작업 폴더 · 계정을 몰라 찾느라 차례를 썼다).
@@ -126,7 +133,7 @@ export function appBriefLines(o: Omit<AppBrief, 'other'>): BriefLine[] {
   ))
   // 중앙이 연 하위 대화 (11/18): 중앙이 끝남 · CI · 합쳐짐에 저절로 깨어 이어 받으므로, 「나중에 하겠다」로 끝내지 않는다
   // 중앙이 연 앱 고치기 · 피드백 대화는 중앙의 표(centralRules.ts)에서 하위 대화 몫도 읽는다 (11/30: 고위험 PR은 사용자가 합침 · 화면은 시안을 보이고 진행을 기다림, 그때는 이 차례에 끝내지 않아도 된다)
-  if (o.parent) lines.push(...linesWhen('parent', 'parent', `The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn, ${MOCKUP_WAIT}. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, RELAY_BRIEF, ...kidRules(), ...(o.place ? [placeBrief(o.place)] : [])))
+  if (o.parent) lines.push(...linesWhen('parent', 'parent', `The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn, ${MOCKUP_WAIT}. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, reportBrief(), RELAY_BRIEF, ...kidRules(), ...(o.place ? [placeBrief(o.place)] : [])))
   if (o.boxed) lines.push(...L('scope', appBoxBrief()))
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(...linesWhen('plan', 'work', `Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`))
   lines.push(...L('work', `${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. ${writeIn(o.lang)}, briefly: result first.`))
@@ -156,7 +163,7 @@ function otherAppBrief(o: { boxed?: boolean; branch: string; write: ChatWrite; m
     `When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main.`,
     'Research projects are read-only here: do not change notes, records, tasks or problems of other repositories.',
   ]
-  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
+  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, reportBrief(), RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
   if (o.boxed) lines.push(appBoxBrief(true))
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. ${writeIn(o.lang)}, briefly: result first.`)
@@ -220,7 +227,7 @@ export function briefLines(o: Brief): BriefLine[] {
   if (claude) lines.push(...L('work', OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`))
   if (o.rid !== CENTRAL_RID && o.rid !== DEBATE_RID) lines.push(...L('work', WAKE_BRIEF))
   if (o.rid !== DEBATE_RID) lines.push(...L('work', WORK_BRIEF)) // 작업 설명 (명세 127 PR 2, agentWork.ts)
-  if (o.parent) lines.push(...linesWhen('parent', 'parent', 'The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', REPORT_BRIEF, RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : [])))
+  if (o.parent) lines.push(...linesWhen('parent', 'parent', 'The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', reportBrief(), RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : [])))
   // 대화끼리 말하기 (명세 111 C7, agentTalk.ts)
   lines.push(...L('answer', claude ? `${TALK_BRIEF} Collect the claims of your own subagents yourself before you report them.` : TALK_BRIEF))
   if (proposalsOn()) lines.push(...L('answer', PROPOSAL_BRIEF))

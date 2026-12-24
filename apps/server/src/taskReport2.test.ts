@@ -351,7 +351,7 @@ describe('C4 · result-at', () => {
 
 describe('C5 · 1절 · 5절은 에이전트가 쓰지 못한다', () => {
   const plan = { goal: '지수를 구한다', endCondition: ['문헌과 같다', '오차 2% 안'], plan: '1. 돌린다\n2. 견준다' }
-  it('plan은 plan-by가 none일 때 한 번만 받는다: 1절에 목표 · 끝낼 조건 · 계획을 적고 plan-by를 agent로', async () => {
+  it('plan은 plan-by가 none일 때 한 번만 받는다: 1절에 목표 · 완료 조건 · 계획을 적고 plan-by를 agent로', async () => {
     const r = await report({ chat: 'c-p', title: 'Plan once', plan })
     const id = r.json().taskId
     const t = await read(id)

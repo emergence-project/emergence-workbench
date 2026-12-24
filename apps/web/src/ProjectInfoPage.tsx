@@ -179,8 +179,8 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
     // 누르면 기록 화면 맨 위가 아니라 그 기록으로 (명세 59)
     ...my.asks.map((r) => ({ key: `r:${r.file.target}:${r.entry.id}`, dot: <span className="turn-dot" aria-hidden />, title: recordLine(r.entry), meta: r.entry.by ? t('에이전트의 질문', 'Agent question') : t('에이전트의 답', 'Agent answer'), open: () => openRecordEntry(rid, r.file, r.entry.id) })),
     ...my.reviews.map((d) => ({ key: `d:${d.file}`, dot: <span className="turn-dot" aria-hidden />, title: d.title, meta: t(`검토할 문서 · ${reviewStatusLabel(d.status)}`, `Document to review · ${reviewStatusLabel(d.status)}`), open: () => go({ page: 'file', rid, path: d.file }) })),
-    // 확인만 (11/23 turn-split ③): 끝낼 조건을 통과한 결과는 옅은 줄 끝에서 바로 승인한다
-    ...my.confirm.map((x) => ({ key: `c:${x.id}`, dot: <span className="turn-dot pale" aria-hidden />, title: x.title, meta: t('확인만 · 끝낼 조건 통과', 'Confirm only · end condition passed'), open: () => go({ page: 'task', rid, task: x.id }),
+    // 확인만 (11/23 turn-split ③): 완료 조건을 통과한 결과는 옅은 줄 끝에서 바로 승인한다
+    ...my.confirm.map((x) => ({ key: `c:${x.id}`, dot: <span className="turn-dot pale" aria-hidden />, title: x.title, meta: t('확인만 · 완료 조건 통과', 'Confirm only · done condition passed'), open: () => go({ page: 'task', rid, task: x.id }),
       approve: () => void sendJudgment(rid, x, 'approve', {}, (m) => flash(m), () => scan.refetch()) })),
   ]
   const flowRows: Row[] = flows.map((p) => ({ key: `f:${p.id}`, dot: <span className="turn-dot" aria-hidden />, title: p.title, meta: t('흐름 · 방향 보고 결정 대기', 'Flow · direction report awaits your decision'), open: () => go({ page: 'problems', rid, id: p.id }) }))

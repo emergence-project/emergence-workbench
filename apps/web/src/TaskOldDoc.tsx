@@ -46,8 +46,8 @@ export function TaskOldDoc({ rid, task: t }: { rid: string; task: Task }) {
           <ConvertButton rid={rid} task={t} />
           <Facts>
             <dt>{tr('작업', 'Task')}</dt><dd>{t.task || none}</dd>
-            <dt>{tr('끝낼 조건', 'End condition')}</dt><dd>{end || none}</dd>
-            {t.avoid && <><dt>{tr('하지 말 것', 'Avoid')}</dt><dd data-ui="옛 작업 하지 말 것">{t.avoid}</dd></>}
+            <dt>{tr('완료 조건', 'Done condition')}</dt><dd>{end || none}</dd>
+            {t.avoid && <><dt>{tr('하지 않을 것', "Won't do")}</dt><dd data-ui="옛 작업 하지 말 것">{t.avoid}</dd></>}
             {t.references.length > 0 && <><dt>{tr('참고 자료', 'References')}</dt><dd data-ui="옛 작업 참고 자료"><RefChips rid={rid} list={t.references} /></dd></>}
             <dt>{tr('결론', 'Conclusion')}</dt><dd>{conclusion || none}</dd>
             {t.asks.length + strays.length > 0 && <><dt>{tr('확인 요청과 답', 'Questions and answers')}</dt><dd data-ui="옛 작업 확인 요청">
@@ -55,11 +55,11 @@ export function TaskOldDoc({ rid, task: t }: { rid: string; task: Task }) {
                 {t.asks.map((a, k) => { const got = answerOf(k + 1); return <EvidenceRow key={k}><span>{k + 1}. {a.q}</span>{a.options.length > 0 && <span className="muted">{a.options.join(' / ')}</span>}{got ? <span>{answerText(got)}</span> : <span className="muted">{tr('답하지 않음', 'Not answered')}</span>}</EvidenceRow> })}
                 {strays.map((a, k) => <EvidenceRow key={`s${k}`}><span>{a.n}. {answerText(a)}</span></EvidenceRow>)}
               </EvidenceList></dd></>}
-            {t.issues.length > 0 && <><dt>{tr('남은 문제', 'Open issues')}</dt><dd data-ui="옛 작업 남은 문제">
-              <EvidenceList>{t.issues.map((x, k) => <EvidenceRow key={k}><span>{x.text}</span>{(x.impact || x.next) && <span className="muted">{[x.impact, x.next ? tr(`다음 지시 ${x.next}`, `Next step ${x.next}`) : ''].filter(Boolean).join(' · ')}</span>}</EvidenceRow>)}</EvidenceList></dd></>}
-            {t.next.length > 0 && <><dt>{tr('다음 지시', 'Next steps')}</dt><dd data-ui="옛 작업 다음 지시">
+            {t.issues.length > 0 && <><dt>{tr('미확인', 'Not checked')}</dt><dd data-ui="옛 작업 남은 문제">
+              <EvidenceList>{t.issues.map((x, k) => <EvidenceRow key={k}><span>{x.text}</span>{(x.impact || x.next) && <span className="muted">{[x.impact, x.next ? tr(`남은 일 ${x.next}`, `Remaining work ${x.next}`) : ''].filter(Boolean).join(' · ')}</span>}</EvidenceRow>)}</EvidenceList></dd></>}
+            {t.next.length > 0 && <><dt>{tr('남은 일', 'Remaining work')}</dt><dd data-ui="옛 작업 다음 지시">
               <EvidenceList>{t.next.map((n, k) => <EvidenceRow key={k}>
-                <span>{k + 1}. {n.task}</span>{n.endCondition && <span className="muted">{tr('끝낼 조건', 'End condition')} · {n.endCondition}</span>}
+                <span>{k + 1}. {n.task}</span>{n.endCondition && <span className="muted">{tr('완료 조건', 'Done condition')} · {n.endCondition}</span>}
                 {n.started ? <TextButton sm type="button" onClick={() => go({ page: 'task', rid, task: n.started! })}>{tr('맡김', 'Delegated')} ›</TextButton> : n.dropped ? <Tag line>{tr('제거함', 'Removed')}</Tag> : null}
               </EvidenceRow>)}</EvidenceList></dd></>}
             {t.outputs.length > 0 && <><dt>{tr('산출물', 'Outputs')}</dt><dd data-ui="옛 작업 산출물"><EvidenceList>{t.outputs.map((o) => <EvidenceRow key={o}><code>{o}</code></EvidenceRow>)}</EvidenceList></dd></>}

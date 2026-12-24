@@ -172,7 +172,7 @@ export function RoomItem({ it }: { it: Extract<ChatItem, { kind: 'room' }> }) {
   const removable = it.by === 'host' && it.act === 'invite' && it.agent && room?.members.some((m) => m.agent === it.agent && m.by === 'host')
   return (
     <li className="ac-note room-note" data-ui="방 소식" title={new Date(it.at).toLocaleString()}>
-      <span>{it.by === 'host' && <Crown />}{t(`${actor}${it.by === 'host' ? '가' : ''} ${what}`, `${actor} ${what}`)}{it.reason && <span className="muted"> · {t('까닭', 'Why')}: {it.reason}</span>}</span>
+      <span>{it.by === 'host' && <Crown />}{t(`${actor}${it.by === 'host' ? '가' : ''} ${what}`, `${actor} ${what}`)}{it.reason && <span className="muted"> · {t('이유', 'Reason')}: {it.reason}</span>}</span>
       {removable && <IconButton sm data-ui="방장 초대 빼기" data-tip={t('방에서 내보내기', 'Remove from the room')} aria-label={t('방에서 내보내기', 'Remove from the room')} onClick={() => void change(() => agentChatsApi.roomRemove(it.agent!))}>{Icon.x}</IconButton>}
     </li>
   )

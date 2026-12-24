@@ -33,16 +33,16 @@ function Said({ said }: { said: WorkSaid[] }) {
   )
 }
 
-/** 펼친 줄: 원본(명세 · 작업 노트 · 피드백 · PR)이 있으면 바꿀 것 · 완료 조건 · 건드릴 영역은 그 원본에 있어 여기 없다 (서버가 뺀다) */
+/** 펼친 줄: 원본(명세 · 작업 노트 · 피드백 · PR)이 있으면 변경 · 완료 조건 · 건드릴 영역은 그 원본에 있어 여기 없다 (서버가 뺀다) */
 export function Detail({ r, pick, onPick, move }: { r: WorkRow; pick(to: () => void): () => void; onPick?(): void; move?: Move }) {
   return (
     <div className="cb-detail" data-ui="작업 설명 자세히">
       <dl className="cb-facts">
         <Said said={r.said} />
-        {r.change && <Fact name={t('바꿀 것', 'To change')}>{r.change}</Fact>}
-        {r.done && <Fact name={t('완료 조건', 'Done when')}>{r.done}</Fact>}
+        {r.change && <Fact name={t('변경', 'Changes')}>{r.change}</Fact>}
+        {r.done && <Fact name={t('완료 조건', 'Done condition')}>{r.done}</Fact>}
         {r.areas && <Fact name={t('건드릴 영역', 'Areas')}>{r.areas}</Fact>}
-        {r.place && <Fact name={t('둔 곳', 'Where')}>{r.place}</Fact>}
+        {r.place && <Fact name={t('위치', 'Location')}>{r.place}</Fact>}
         {r.spec && <Fact name={t('명세', 'Spec')}>{isSpecPath(r.spec) ? <SpecLink path={r.spec} onPick={onPick} /> : r.spec}</Fact>}
       </dl>
       <span className="cb-links" data-ui="작업 설명 링크">

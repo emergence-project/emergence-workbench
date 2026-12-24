@@ -47,7 +47,7 @@ result-at: "2026-10-09 10:20"
 claims:
 ${claim(1, 'a1b2c', 'Five colors suffice for every finite planar graph', ran('R1', 'R2'))}${claim(2, 'b2c3d', 'A planar graph has a vertex of degree at most 5', `${run}, verdict: approve, judged-at: "2026-10-09 11:00", mark: { version: 1, at: "2026-10-09 11:00", items: [{ kind: statement, hash: "${'0'.repeat(64)}" }], more: [] }`)}${claim(3, 'c3d4e', 'Two chains that share a color can be swapped at the same time', `${ran('R3')}, negative: true`)}${claim(4, 'd4e5f', 'Odd wheels need four colors', 'evidence: []')}---
 
-## 1. 목표 · 끝낼 조건 · 계획
+## 1. 목표 · 완료 조건 · 계획
 
 Check the lemmas of the coloring note by computation.
 

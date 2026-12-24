@@ -13,7 +13,7 @@ export const TASK_LIST_ORDER = ['recheck', 'judge', 'undelivered', 'confirm', 'a
 export type TaskListState = (typeof TASK_LIST_ORDER)[number]
 export const TASK_LIST_LABEL: Record<TaskListState, string> = {
   recheck: t('재확인 필요', 'Needs recheck'), judge: t('판정 대기', 'Awaiting verdict'), undelivered: t('의견 전달 못 함', 'Comment not delivered'),
-  confirm: t('끝낼 조건 확인 대기', 'Awaiting end-condition check'), agent: t('에이전트 차례', "Agent's turn"), held: t('멈춘 주장 있음 · 모두 폐기됨', 'Paused claims · all dropped'),
+  confirm: t('완료 조건 확인 대기', 'Awaiting done-condition check'), agent: t('에이전트 차례', "Agent's turn"), held: t('멈춘 주장 있음 · 모두 폐기됨', 'Paused claims · all dropped'),
   done: t('끝남', 'Finished'), closed: t('닫음', 'Closed'), broken: t('모르는 형식 · 손상', 'Unknown format · damaged'),
 }
 /** 접기 줄의 이름 「끝남 · 닫음」 (명세 108) */
@@ -51,7 +51,7 @@ export function taskListRow(task: Task): TaskListRow {
     const state = OLD_STATE[task.state], turn = taskTurn(task)
     return { task, state, text: turn === 'confirm' ? t('확인만', 'Confirm only') : TASK_STATE_LABEL[task.state], dot: DOT[state], turn: turn === 'decide' ? 'mine' : turn, cautions: 0 }
   }
-  const reasons = s.reasons.map((r) => r.kind === 'plan-confirm' ? t('1절 확인', 'Confirm section 1') : r.kind === 'end-confirm' ? t('끝낼 조건 확인', 'Confirm the end condition') : `${TASK_LIST_LABEL[r.kind]} ${r.count}`)
+  const reasons = s.reasons.map((r) => r.kind === 'plan-confirm' ? t('1절 확인', 'Confirm section 1') : r.kind === 'end-confirm' ? t('완료 조건 확인', 'Confirm the done condition') : `${TASK_LIST_LABEL[r.kind]} ${r.count}`)
   const note = s.note && NOTE[s.note]
   const text = reasons.length ? reasons.join(' · ') : s.top === 'held' ? note ?? TASK_LIST_LABEL.held : [TASK_LIST_LABEL[s.top], note].filter(Boolean).join(' · ')
   return { task, state: s.top, text, dot: DOT[s.top], turn: s.mine ? 'mine' : null, cautions: new Set(s.cautions.flatMap((c) => c.claims)).size }

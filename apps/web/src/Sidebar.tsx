@@ -57,7 +57,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   kind?: ProjectKind
   /** 에이전트가 물어 사용자 답을 기다리는 기록 수 (10/15, 사용자 차례 주황 알약) */
   askCount?: number; taskCount?: number
-  /** 끝낼 조건을 통과해 승인만 남은 맡긴 일 (11/23): 결정할 것이 없을 때만 기록 줄에 옅은 수로 */
+  /** 완료 조건을 통과해 승인만 남은 맡긴 일 (11/23): 결정할 것이 없을 때만 기록 줄에 옅은 수로 */
   confirmCount?: number; manuscripts: ManuscriptInfo[]; topics: Topic[]; notes: NoteRow[]
 }) {
   const current = noteOfRoute(route, notes)
@@ -153,7 +153,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   const [lastRecords, setLastRecords] = useState<'tasks' | 'records'>(recordsSub ?? 'tasks')
   useEffect(() => { if (recordsSub) { setRecordsOpen(true); setLastRecords(recordsSub) } }, [recordsSub])
   const memoTip = t(`에이전트가 물은 기록 ${askCount}개${reviewCount ? ` · 검토할 문서 ${reviewCount}개` : ''}`, `${plural(askCount, 'agent question')}${reviewCount ? `, ${plural(reviewCount, 'document to review')}` : ''}`)
-  const confirmBadge = confirmCount > 0 && <span className="rail-count pale" data-ui="확인만 수" title={t(`확인만: 끝낼 조건을 통과한 작업 ${confirmCount}개`, `Confirm only: ${plural(confirmCount, 'task')} passed the end condition`)}>{confirmCount}</span>
+  const confirmBadge = confirmCount > 0 && <span className="rail-count pale" data-ui="확인만 수" title={t(`확인만: 완료 조건을 통과한 작업 ${confirmCount}개`, `Confirm only: ${plural(confirmCount, 'task')} passed the done condition`)}>{confirmCount}</span>
   return (
     <div className="project-toc" data-ui="프로젝트 목차">
       <SideTabs label={t('프로젝트', 'Project')} turn={turns.total} home={{ icon: Icon.layers, tip: t('프로젝트 홈', 'Project home'), onClick: () => go({ page: 'overview', rid }) }}

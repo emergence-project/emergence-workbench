@@ -1,4 +1,4 @@
-// 사용자가 형식 2 작업에 쓰는 것 (명세 107 PR 1, 설계는 명세 102 절 2 · 3 · 6 · 7): 판정 · 1절 · 5절 · 끝낼 조건 확인 · 닫기 · 다시 열기.
+// 사용자가 형식 2 작업에 쓰는 것 (명세 107 PR 1, 설계는 명세 102 절 2 · 3 · 6 · 7): 판정 · 1절 · 5절 · 완료 조건 확인 · 닫기 · 다시 열기.
 // 에이전트의 요청은 라우트가 403으로 거절한다(routes/tasks.ts). 이 파일은 대화를 부르지 않는다: 저장은 대화를 깨우지 않는다.
 // 판정만 비동기다(근거 파일의 해시). 해시를 다 낸 뒤의 확인과 쓰기는 동기로 한 번에 끝난다.
 import YAML from 'yaml'
@@ -73,7 +73,7 @@ export function saveOpinion(wb: Workbench, id: string, body: z.output<typeof C.O
   return edit(wb, t, () => undefined, { n: 5, text: body.text })
 }
 
-/** 끝낼 조건 확인: 주장이 없고 보고가 있는 작업만. 본 보고와 1절이 그대로일 때만 */
+/** 완료 조건 확인: 주장이 없고 보고가 있는 작업만. 본 보고와 1절이 그대로일 때만 */
 export function confirmEnd(wb: Workbench, id: string, body: z.output<typeof C.EndConfirmBody>, now = new Date()): Task {
   const t = mine(wb, id)
   if (t.v2.closed) throw closed()

@@ -247,7 +247,7 @@ describe('첫 화면의 상자 (C14 · C20)', () => {
   })
   it('글이 없는 앱에서도 멈추지 않는다', async () => {
     const root = path.join(tmp, 'empty'); fs.mkdirSync(root, { recursive: true })
-    expect(guideDocs(root)).toEqual({ agents: null, rules: [], skills: [], design: null, manage: [], about: [] })
+    expect(guideDocs(root)).toEqual({ agents: null, forms: null, rules: [], skills: [], design: null, manage: [], about: [] })
     for (const id of AGENT_ENVS) expect((await agentEnvironment(id, { root, work: root, boxed: false, appBoxed: false })).id).toBe(id)
   })
 })

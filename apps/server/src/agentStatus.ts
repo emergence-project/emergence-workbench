@@ -154,7 +154,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
     // MCP를 맨 앞에 (10/21): 이 파일(40KB 남짓)을 통째로 읽고 workbench 파일을 직접 고치던 에이전트가 도구를 쓰게
     '> MCP 입구 `emergence-workbench`가 연결돼 있으면 이 파일 대신 `project_status`(짧은 요약, 절은 하나씩)로 보고, workbench 파일도 도구로 쓴다: 노트 `edit_note` · 개념노트 `edit_concept`(사용자가 바뀐 문단마다 검토한다) · 기록 `add_record`·`answer_record` · 맡긴 일 `add_task`·`report_task` · 일지 `add_journal`.',
     '> 이 저장소의 에이전트는 이 요약을 먼저 보고 지금 어디까지 왔는지 파악한 뒤, 저장소 자체 규칙(AGENTS.md·CLAUDE.md)을 따른다.',
-    `> 사용자가 맡긴 일(\`workbench/tasks/\`)은 공통 규칙 \`${RULES_DOC}\`을 따른다: 종결 조건을 먼저, 결과는 같은 파일에(MCP가 있으면 \`report_task\`로), 승인은 사용자만.`,
+    `> 사용자가 맡긴 일(\`workbench/tasks/\`)은 공통 규칙 \`${RULES_DOC}\`을 따른다: 완료 조건을 먼저, 결과는 같은 파일에(MCP가 있으면 \`report_task\`로), 승인은 사용자만.`,
     `> MCP가 없거나 도구가 다루지 않는 파일을 직접 고칠 때는 형식 문서 \`${appPath('docs/repo-format.md')}\`를 따르고, 고친 뒤 \`pnpm --dir ${appPath()} agent:check ${homeShort(repo)}\`로 검사한다.`,
     '> 사용자가 확인한 것(✓ 해결 노트, `checked` 개념노트)은 고치기 전에 대화에서 허락을 받는다. 원고(`research.yaml` `sources.manuscript`의 `.tex`)는 사용자가 요청할 때만 고치고, `locked: true` 개념노트는 고치지 않는다.', '')
   if (info.question) p(`**목표.** ${info.question}`, '')
@@ -257,7 +257,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
   const told = pendingQuestions(wb.root, '지시')
   if (told.length) {
     p(`## 대기 중인 지시 ${told.length}`, '',
-      '> 사용자가 에이전트에게 해 달라고 남긴 작은 일. 한 일을 마친 뒤 그 지시 아래에 `### 답 · <이름> · YYYY-MM-DD HH:MM`과 무엇을 했는지 적고 끝에 `- 상태: 답함`을 덧붙인다(MCP `answer_record`, 클라우드는 `pnpm agent:answer`가 같은 일을 한다). 노트는 `edit_note`로 고쳐 사용자가 검토하게 한다. 종결 조건과 보고서가 필요한 큰 일이면 하지 말고 맡긴 일로 옮기자고 답한다.', '')
+      '> 사용자가 에이전트에게 해 달라고 남긴 작은 일. 한 일을 마친 뒤 그 지시 아래에 `### 답 · <이름> · YYYY-MM-DD HH:MM`과 무엇을 했는지 적고 끝에 `- 상태: 답함`을 덧붙인다(MCP `answer_record`, 클라우드는 `pnpm agent:answer`가 같은 일을 한다). 노트는 `edit_note`로 고쳐 사용자가 검토하게 한다. 완료 조건과 보고서가 필요한 큰 일이면 하지 말고 맡긴 일로 옮기자고 답한다.', '')
     for (const q of told) {
       p(`- \`${q.file}\` · ${q.id} · ${q.title}${q.where !== '전체' ? ` ${q.where}` : ''}${q.quote ? ` — "${clip(q.quote, 120)}"` : ''}`)
       if (q.body) p(`  - ${clip(q.body.split('\n')[0]!, 200)}`)

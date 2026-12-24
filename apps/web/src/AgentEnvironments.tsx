@@ -60,7 +60,7 @@ function DocBox({ doc, onOpen, who }: { doc: GuideDoc; onOpen: Open; who?: boole
   return <Box ui="지침 글" title={title} sum={words(doc.summary)} meta={who && whoOf(doc)} file={file === title || file === 'SKILL.md' ? undefined : file} onOpen={() => onOpen({ kind: 'doc', path: doc.path })} />
 }
 
-/** 첫 화면: AGENTS.md · 환경 넷 · 지침 · 지침을 다루는 법 */
+/** 첫 화면: AGENTS.md · 양식 · 환경 넷 · 지침 · 지침을 다루는 법 */
 export function AgentGuideHome({ data, onOpen }: { data: AgentEnvironments; onOpen: Open }) {
   const { docs } = data
   const bundle = (id: GuideBundleId) => docs[id].length > 0 && <Box key={id} many ui={`지침 묶음 ${id}`} title={bundleName(id)} sum={bundleSum(id)} meta={t(`글 ${docs[id].length}`, `${docs[id].length} texts`)} onOpen={() => onOpen({ kind: 'bundle', id })} />
@@ -68,7 +68,7 @@ export function AgentGuideHome({ data, onOpen }: { data: AgentEnvironments; onOp
   const guides = [bundle('rules'), bundle('skills'), docs.design && <DocBox key="design" doc={docs.design} onOpen={onOpen} />, bundle('manage')].filter(Boolean)
   return <div className="ag-guide" data-ui="에이전트 지침">
     <Head title={t('에이전트 지침', 'Agent guides')}>{t('에이전트는 일하는 환경에 따라 다른 글을 받습니다. 환경을 누르면 실제로 받는 글이 보입니다.', 'Agents receive different texts depending on where they work. Press an environment to read what it really receives.')}</Head>
-    <Boxes>{subs.filter((s) => s.to.kind === 'doc').map((s) => <Box key={s.key} ui="지침 글" title={s.name} sum={t('앱을 개발하는 에이전트가 맨 먼저 받습니다. 중앙과 프로젝트 대화는 받지 않습니다.', 'Agents that develop the app receive it first. Central and project conversations do not.')} onOpen={() => onOpen(s.to)} />)}</Boxes>
+    <Boxes>{subs.filter((s) => s.to.kind === 'doc').map((s) => <Box key={s.key} ui="지침 글" title={s.name} sum={s.key === docs.forms?.path ? words(docs.forms.summary) : t('앱을 개발하는 에이전트가 맨 먼저 받습니다. 중앙과 프로젝트 대화는 받지 않습니다.', 'Agents that develop the app receive it first. Central and project conversations do not.')} onOpen={() => onOpen(s.to)} />)}</Boxes>
     <Section title={t('환경', 'Environments')} count={data.envs.length}>
       <Boxes tight>{subs.flatMap(({ key, name, to }) => {
         const e = to.kind === 'env' && data.envs.find((x) => x.id === to.id)
@@ -104,6 +104,7 @@ export function LockedListPage() {
 const Fact = ({ name, children }: { name: string; children: ReactNode }) => <li className="info-row"><span className="info-row-title">{name}</span><span className="muted ag-fact">{children}</span></li>
 
 const LAYER: Record<EnvFile['layer'], () => string> = {
+  forms: () => t('답과 물음은 늘 받음', 'Answers and questions, always'),
   app: () => t('늘 받음', 'Always'), admin: () => t('관리자 앱만 받음', 'Admin app only'), user: () => t('공통 규칙 · 늘 받음', 'Common rules, always'),
   repo: () => t('이 저장소의 규칙 · 늘 받음', 'This repository, always'), skill: () => t('필요할 때 읽음', 'Read when needed'),
 }
@@ -116,7 +117,7 @@ function FileRow({ f, project, onOpen }: { f: EnvFile; project?: string; onOpen(
     : f.layer === 'repo' && project && project !== LIBRARY_RID ? { label: t('프로젝트 정보의 규칙 ›', 'Rules in project info ›'), to: { page: 'agents', rid: project } as const } : undefined
   return <li><Card link line data-ui="받는 글 파일" onClick={() => (fold ? setShown(!shown) : onOpen())}
     top={<><span className="ag-doc-ico" aria-hidden>{Icon.manuscript}</span><TextButton inherit className="kcard-title" aria-expanded={fold ? shown : undefined}>{f.title}</TextButton>
-      <span className="ag-doc-meta">{f.changed && <Tag>{t('새 버전에서 바뀜', 'Changed in the new version')}</Tag>}{file !== f.title && file !== 'SKILL.md' && <code className="ag-doc-file" title={f.path}>{file}</code>}{LAYER[f.layer]()}</span></>} />
+      <span className="ag-doc-meta">{f.changed && <Tag>{t('새 버전에서 바뀜', 'Changed in the new version')}</Tag>}{file !== f.title && file !== 'SKILL.md' && <code className="ag-doc-file" title={f.path}>{file}</code>}{f.layer === 'forms' && !fold ? LAYER.skill() : LAYER[f.layer]()}</span></>} />
     {shown && <div className="ag-original" data-ui="받는 글 원문"><pre>{f.text}</pre>{edit && <TextButton sm onClick={() => go(edit.to)}>{edit.label}</TextButton>}</div>}
   </li>
 }
