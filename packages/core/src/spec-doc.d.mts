@@ -86,8 +86,11 @@ export function specFrontMatter(text: string): { fields: Record<string, string>;
 export function specSection(body: string, name: string): string | null
 export function specApproval(text: string, updated?: string | null): { approved: boolean; date: string | null }
 export function approvalCommit(text: string): string | null
-export function fixLines(text: string): string[]
-export function specCompare(text: string): { date: string; commit: string; ok: boolean; text: string } | null
+export function approvalSum(text: string): string | null
+export function approvalMarks(text: string): string
+export function approvedParts(text: string): string[]
+export function specCompare(text: string): { date: string; commit: string; /** 견준 글의 해시 (comparedSum). 옛 줄에는 없다 */ sum: string | null; ok: boolean; text: string } | null
+export function comparedSum(text: string): string
 export function sameCompared(a: string, b: string): boolean
 export function unfenced(body: string): string[]
 export function firstHeading(body: string): string | null

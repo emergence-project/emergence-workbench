@@ -46,7 +46,7 @@ export function withBody(text: string, body: string): string {
 
 export const FRONT_FIELDS = ['title', 'short', 'area', 'goal', 'summary', 'status'] as const
 export type FrontField = (typeof FRONT_FIELDS)[number]
-/** 머리말의 칸을 고친다. 고친 칸의 줄만 바뀌고, 없던 칸은 끝에 더한다. 빈 글이면 그 줄을 지운다 */
+/** 머리말의 칸을 고친다. 고친 칸의 줄만 바뀌고, 없던 칸은 끝에 더한다. 빈 글이면 그 줄을 지운다. 여러 줄에 걸친 값(목록 · 블록 글)은 한 줄로 바꾸면 깨지므로 던진다 */
 export function setFront(text: string, fields: Partial<Record<FrontField, string | undefined>>): string {
   const eol = eolOf(text), { front, body } = splitFront(text)
   const lines = front ? front.replace(/\r?\n$/, '').split(/\r?\n/) : ['---', '---']
@@ -55,6 +55,7 @@ export function setFront(text: string, fields: Partial<Record<FrontField, string
     const v = fields[k]?.replace(/\s+/g, ' ').trim()
     if (v === undefined || v === (has[k] ?? '')) continue
     const at = lines.findIndex((l) => l.startsWith(`${k}:`))
+    if (at >= 0 && (/^(?:\s+\S|- )/.test(lines[at + 1] ?? '') || /^[\w-]+:\s*(?:[|>][-+\d]*\s*(?:#.*)?$|[[{](?!.*[\]}])|"(?!.*"\s*(?:#.*)?$)|'(?!.*'\s*(?:#.*)?$))/.test(lines[at]!))) throw new Error(`multi-line front matter: ${k}`)
     // 영역은 목록([가, 나])으로 적을 수 있어 따옴표로 감싸지 않는다. 나머지는 YAML이 다르게 읽지 않게 감싼다
     const line = `${k}: ${k === 'area' || /^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(v) ? v : JSON.stringify(v)}`
     if (at >= 0) lines.splice(at, 1, ...(v ? [line] : []))
@@ -100,6 +101,15 @@ export function mergeDoc(base: string, mine: string, theirs: string): { text: st
   return { text: out.join('\n'), missed }
 }
 
+/** base → mine으로 바꾼 것이 now에 들어 있는가: 더한 줄이 있고 뺀 줄이 없다. 다른 줄이 함께 바뀌었어도 된다 */
+export function hasChange(base: string, mine: string, now: string): boolean {
+  const count = (t: string) => { const m = new Map<string, number>(); for (const l of t.split('\n')) { const k = l.trim(); if (k) m.set(k, (m.get(k) ?? 0) + 1) } return m }
+  const a = count(base), b = count(mine), c = count(now), of = (m: Map<string, number>, l: string) => m.get(l) ?? 0
+  const lines = [...new Set([...a.keys(), ...b.keys()])].filter((l) => of(a, l) !== of(b, l))
+  // 빈칸이나 차례만 바꾼 것은 줄의 수로 알 수 없다
+  return lines.length ? lines.every((l) => (of(b, l) > of(a, l) ? of(c, l) >= of(b, l) : of(c, l) <= of(b, l))) : now === mine
+}
+
 const SECTION = /^\*\*([^*]+?)(?:\s*\([^)]*\))?\.\*\*|^#{1,6}[ \t]+(?:\d+\.[ \t]*)?(.+?)[ \t]*#*$/
 /** 그 줄이 든 칸의 이름 (바뀐 곳 위에 적는다) */
 export function sectionAt(text: string, line: number): string | null {
@@ -127,8 +137,8 @@ const headAt = (seen: string[]) => seen.findIndex((l) => /^\*\*승인\.\*\*|^## 
 /** 「승인」 칸의 첫 글이 있는 줄 (견줌 줄과 괄호뿐인 설명은 지나친다) */
 const firstIn = (seen: string[], at: number) => seen.findIndex((l, i) => i > at && !!l.trim() && !/^[-*_(\s]*견줌:/.test(l) && !/^\([^()]*\)$/.test(l.trim()))
 
-/** 단추로 한 승인을 적는 말 */
-export const approvalWords = (day: string, commit: string) => `${day} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\`.`
+/** 단추로 한 승인을 적는 말. sum = 그때 다섯 칸의 해시 */
+export const approvalWords = (day: string, commit: string, sum?: string) => `${day} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\`${sum ? ` · 칸 \`${sum.slice(0, 12)}\`` : ''}.`
 /** 「승인」 칸의 첫 줄에 승인을 적는다. 앞의 승인과 사용자의 말은 그 아래에 남긴다. 칸이 없으면 글 끝에 만든다 */
 export function approveDoc(text: string, words: string): string {
   return edit(text, (seen, raw) => {

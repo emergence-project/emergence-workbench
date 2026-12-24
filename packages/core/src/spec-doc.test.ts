@@ -27,7 +27,7 @@ ${o.extra ?? ''}
 **승인.** ${o.approval ?? '2026-12-20 사용자: 「승인」'}
 `
 const pr = (p: Partial<SpecPr> = {}): SpecPr => ({ number: 7, branch: 'claude/app-1a2b3c4d', state: 'open', files: [file, 'apps/server/src/app.ts'], ...p })
-const state = (text: string, prs: SpecPr[] = [], f = file) => readSpecDoc(text, { file: f, prs }).state
+const state = (text: string, prs: SpecPr[] = [], f = file) => readSpecDoc(text, { file: f, prs, comparedText: text }).state
 const built = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n'
 
 describe('상태 여섯', () => {

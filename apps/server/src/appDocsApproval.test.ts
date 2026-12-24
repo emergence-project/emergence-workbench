@@ -1,0 +1,90 @@
+// 승인한 명세가 언제 다시 승인을 기다리는가: 사용자의 저장은 앱이 연 PR이 합쳐진 기록으로만 센다 (명세 133 C26, appDocs.ts seenOf)
+import { specApproval } from '@rw/core'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { sectionsSum } from './appDocs.js'
+import { DAY, fixture, SPEC, type Fixture } from './appDocsWrite.fixture.js'
+
+vi.setConfig({ testTimeout: 30_000 })
+let f: Fixture, a: ReturnType<Fixture['start']>
+beforeEach(() => { f = fixture(); a = f.start() })
+afterEach(async () => { await a.writer.idle(); f.clean() })
+const settle = async () => { await a.writer.pump(); await a.writer.idle() }
+const fetch = () => f.g(f.root, 'fetch', '-q', 'origin')
+const spec = async () => { fetch(); return (await a.docs.now(SPEC))!.doc!.spec! }
+const approve = async () => { await a.writer.do({ op: 'approve', path: SPEC, hash: await f.hash(a.docs, SPEC) }); await settle() }
+const save = async (from: string, to: string) => a.writer.do({ op: 'save', path: SPEC, hash: await f.hash(a.docs, SPEC), body: (await f.text(a.docs, SPEC)).replace(/^---[\s\S]*?\n---\n/, '').replace(from, to) })
+const agent = (change: (t: string) => string, message?: string) => f.mainChanged(SPEC, change(f.onMain(SPEC)), message)
+const end = (line: string) => (t: string) => `${t.trimEnd()}\n${line}\n`
+const harder = (t: string) => t.replace('C1. 하나', 'C1. 쉬운 하나')
+const APP_LINE = `고침: ${DAY} · 완료 조건 · 사용자가 앱에서 직접 고침`
+
+describe('에이전트가 적은 고침 줄은 승인이 아니다', () => {
+  beforeEach(approve)
+  const waits = async () => expect(await spec()).toMatchObject({ approved: true, state: '승인 기다림', changedSections: ['완료 조건'] })
+  it('조건을 바꾸고 고침 줄을 함께 적었다', async () => {
+    agent((t) => end(`고침: ${DAY} · 완료 조건을 쉽게 함 · 시험이 어려움`)(harder(t))); await waits()
+  })
+  it('커밋 둘로 나누어 적었다 (어느 것이 먼저든)', async () => {
+    agent(harder); agent(end(`고침: ${DAY} · 완료 조건을 쉽게 함 · 시험이 어려움`)); await waits()
+    agent((t) => t.replace('C1. 쉬운', 'C1. 더 쉬운')); await waits()
+  })
+  it('앱이 적는 줄을 글자까지 베꼈다. PR의 제목까지 베껴도 같다', async () => {
+    agent((t) => end(APP_LINE)(harder(t))); await waits()
+    agent((t) => end(APP_LINE)(t.replace('C1. 쉬운', 'C1. 더 쉬운')), '앱 문서: 「5 보기 명세」 고침 (#91)'); await waits()
+  })
+})
+
+describe('사용자의 저장', () => {
+  beforeEach(approve)
+  it('합친 뒤에도 승인으로 세고, 에이전트가 방법을 고치며 적은 고침 줄은 그것을 바꾸지 않는다', async () => {
+    await save('C1. 하나', 'C1. 둘')
+    expect(await spec()).toMatchObject({ state: '승인함', changedSections: [] })
+    await settle()
+    expect(f.onMain(SPEC)).toContain(APP_LINE)
+    expect(await spec()).toMatchObject({ state: '승인함', changedSections: [] })
+    agent((t) => end(`고침: ${DAY} · 차례를 바꿈 · 까닭`)(t.replace('차례대로', '거꾸로')))
+    expect((await spec()).state).toBe('승인함')
+    agent((t) => end(APP_LINE)(t.replace('C1. 둘', 'C1. 셋')))
+    expect((await spec()).state).toBe('승인 기다림')
+  })
+  it('저장을 되돌려도 승인함이다', async () => {
+    await save('C1. 하나', 'C1. 둘'); await settle(); f.st.later += 1000; await save('C1. 둘', 'C1. 셋'); await settle()
+    await a.writer.do({ op: 'undo', id: (await a.docs.list()).writes.find((w) => w.undo)!.id }); await settle()
+    expect(f.onMain(SPEC)).toContain('C1. 둘')
+    expect((await spec()).state).toBe('승인함')
+  })
+  it('그 PR을 이어받은 에이전트가 다섯 칸을 바꾸어 합쳤으면 승인을 기다린다', async () => {
+    f.st.checks = 'PENDING'
+    await save('C1. 하나', 'C1. 둘'); await a.writer.idle()
+    const pr = f.st.prs.at(-1)!, text = f.g(f.origin, 'show', `${pr.branch}:${SPEC}`)
+    f.st.prs.splice(0); fetch()
+    f.mainChanged(SPEC, text.replace('C1. 둘', 'C1. 아무거나'), `${pr.title} (#${pr.number})\n\n${pr.body}`)
+    f.st.down = true
+    const other = f.start(); fetch()
+    const now = (await other.docs.file(SPEC))!
+    expect(now.text).toContain('C1. 아무거나')
+    f.put(f.config, 'app-docs-writes.json', '{"jobs":[],"takes":{}}')
+    expect((await f.start().docs.now(SPEC))!.doc!.spec!.state).toBe('승인 기다림')
+  })
+  it('아직 합치지 않은 저장 위에 에이전트의 고침이 합쳐졌으면 승인을 기다린다', async () => {
+    f.st.checks = 'PENDING'
+    await save('C1. 하나', 'C1. 둘'); await a.writer.idle()
+    agent((t) => t.replace('첫 문장', '남의 문장'))
+    expect(await spec()).toMatchObject({ state: '승인 기다림' })
+  })
+})
+
+describe('승인한 때의 글을 읽지 못하면', () => {
+  const line = (sum = '') => `${DAY} 앱에서 「승인」 단추를 누름 · 글 \`${'c'.repeat(12)}\`${sum}.`
+  it('승인을 기다린다', async () => {
+    agent((t) => t.replace('승인 전.', line()))
+    expect(specApproval(f.onMain(SPEC)).approved).toBe(true)
+    expect((await spec()).state).toBe('승인 기다림')
+  })
+  it('초안을 승인한 커밋은 합치며 사라진다: 승인 줄에 적은 다섯 칸의 해시와 같을 때만 승인함이다', async () => {
+    agent((t) => t.replace('승인 전.', line(` · 칸 \`${sectionsSum(t).slice(0, 12)}\``)))
+    expect((await spec()).state).toBe('승인함')
+    agent(harder)
+    expect(await spec()).toMatchObject({ state: '승인 기다림', changedSections: ['완료 조건'] })
+  })
+})

@@ -1,7 +1,7 @@
 // 앱 문서에서 고치고 승인하고 답할 때의 글 (명세 133 PR 5)
 import { describe, expect, it } from 'vitest'
-import { addTodo, answerSpec, answerTodo, applyPatches, approvalWords, approveDoc, approveIdea, cancelDoc, compareDoc, docHunks, docTabOf, docWay, doneTodo, ideaApproved, mergeDoc, newPrivate, privateIn, readPatches, savedByUser, sectionAt, setFront, withBody } from './doc-edit.js'
-import { approvalCommit, changedAfterApproval, readSpecDoc, specApproval, type SpecPr } from './spec-doc.mjs'
+import { addTodo, answerSpec, answerTodo, applyPatches, approvalWords, approveDoc, approveIdea, cancelDoc, compareDoc, docHunks, docTabOf, docWay, doneTodo, hasChange, ideaApproved, mergeDoc, newPrivate, privateIn, readPatches, savedByUser, sectionAt, setFront, withBody } from './doc-edit.js'
+import { approvalCommit, approvalMarks, comparedSum, changedAfterApproval, readSpecDoc, specApproval, type SpecPr } from './spec-doc.mjs'
 import { openTodos, readTodo, todoAsks } from './dev-status.mjs'
 
 const file = '.agents/specs/200-sample.md'
@@ -56,20 +56,23 @@ describe('승인 칸', () => {
     expect(again).toContain('2026-12-20 사용자: 「승인」')
   })
   it('견줌 줄만 있는 명세는 승인함이 아니고, 견준 뒤에만 승인 기다림이다', () => {
-    const none = spec(), line = `견줌: 2026-12-24 · ${SHA} · 맞음`, done = compareDoc(none, line)
-    const state = (t: string, comparedText: string | null = null) => readSpecDoc(t, { file, comparedText }).state
+    const none = spec(), sum = `글 \`${comparedSum(none)}\``, line = `견줌: 2026-12-24 · ${SHA} · ${sum} · 맞음`, done = compareDoc(none, line)
+    const state = (t: string) => readSpecDoc(t, { file }).state
     expect(state(none)).toBe('작성 중')
     expect(state(done)).toBe('승인 기다림')
-    expect(state(compareDoc(none, `견줌: 2026-12-24 · ${SHA} · 빠짐 — 위험`))).toBe('작성 중')
-    expect(state(done.replace('첫 문장', '새 문장'), done), '견준 뒤 바뀐 글').toBe('작성 중')
-    expect(state(answerSpec(done, 'Q1', day, '가')!, done), '답을 적은 것은 바뀐 것이 아니다').toBe('승인 기다림')
+    expect(state(compareDoc(none, `견줌: 2026-12-24 · ${SHA} · ${sum} · 빠짐 — 위험`))).toBe('작성 중')
+    expect(state(done.replace('첫 문장', '새 문장')), '견준 뒤 바뀐 글').toBe('작성 중')
+    expect(state(answerSpec(done, 'Q1', day, '가')!), '답을 적은 것은 바뀐 것이 아니다').toBe('승인 기다림')
     expect(compareDoc(done, line.replace('24', '25')).match(/견줌:/g)).toHaveLength(1)
+    const old = compareDoc(none, `견줌: 2026-12-24 · ${SHA} · 맞음`)
+    expect(state(old), '해시도 견준 글도 없으면 통과가 아니다').toBe('작성 중')
+    expect(readSpecDoc(old, { file, comparedText: none }).state).toBe('승인 기다림')
     expect(state(done.replace('- **위험.** 없음.\n', ''))).toBe('작성 중')
     expect(readSpecDoc(done.replace('- **위험.** 없음.\n', ''), { file }).gaps).toEqual(['위험'])
     expect(state(done.replace('- **위험.** 없음.', `- **위험.** 없음.\n${Array.from({ length: 9 }, (_, i) => `  - ${i}`).join('\n')}`))).toBe('작성 중')
   })
   it('취소하면 승인 전으로 돌아가고 앞의 승인을 남긴다. 다시 승인할 수 있다', () => {
-    const ok = approveDoc(compareDoc(spec(), `견줌: 2026-12-24 · ${SHA} · 맞음`), words), back = cancelDoc(ok, day)!
+    const ok = approveDoc(compareDoc(spec(), `견줌: 2026-12-24 · ${SHA} · 글 \`${comparedSum(spec())}\` · 맞음`), words), back = cancelDoc(ok, day)!
     expect(specApproval(back).approved).toBe(false)
     expect(readSpecDoc(back, { file }).state).toBe('승인 기다림')
     expect(back).toContain('취소한 승인: 2026-12-25 앱에서')
@@ -82,6 +85,18 @@ describe('승인 칸', () => {
     expect(read(ok.replace('C2. 둘', 'C2. 셋'))).toMatchObject({ state: '승인 기다림', changedSections: ['완료 조건'] })
     expect(read(ok.replace('차례대로', '거꾸로')).state).toBe('진행 중')
   })
+})
+
+it('승인 칸과 견줌 · 고침 줄만 표시로 본다', () => {
+  const ok = approveDoc(spec(), approvalWords(day, SHA))
+  expect(approvalMarks(ok.replace('차례대로', '거꾸로'))).toBe(approvalMarks(ok))
+  for (const [a, b] of [['aaaaaaaaaaaa', 'aaaaaaaaaaab'], ['차례대로', '고침: 2026-12-25 · 목표 · x\n차례대로'], ['차례대로', '견줌: x'], ['## 방법', '### 승인\n\n## 방법\n\n**승인.** 2026-01-01\n']] as const) expect(approvalMarks(ok.replace(a, b)), b).not.toBe(approvalMarks(ok))
+})
+it('바꾼 것이 글에 들어 있는지 본다: 다른 줄이 함께 바뀌어도 된다', () => {
+  const [a, b] = ['가\n나\n다\n', '가\n나2\n다\n']
+  expect(hasChange(a, b, '머리\n가\n나2\n다3\n')).toBe(true)
+  for (const now of [a, '가\n다\n', '가\n나\n나2\n다\n']) expect(hasChange(a, b, now), now).toBe(false)
+  expect(hasChange('가', '  가', '가')).toBe(false)
 })
 
 describe('사용자가 직접 고친 승인한 글', () => {
@@ -147,6 +162,9 @@ describe('고치지 않은 줄은 바이트까지 그대로다', () => {
     expect(lines(t, out)).toEqual([[1, 1]])
     expect(setFront('글만', { short: '짧게: 이름' })).toBe('---\nshort: "짧게: 이름"\n---\n글만')
     expect(readSpecDoc(setFront(t, { summary: '한 줄: 설명' }), { file }).summary).toBe('한 줄: 설명')
+    // 여러 줄에 걸친 값은 한 줄로 바꾸면 나머지 줄이 깨진 채 남는다
+    for (const v of ['\n  - 가\n  - 나', '\n- 가\n- 나', ' |\n  가', ' >-\n  가', ' [가,\n  나]', ' "가\n  나"']) expect(() => setFront(`---\narea:${v}\ngoal: 없음\n---\n글`, { area: '다' }), v).toThrow('multi-line')
+    expect(setFront('---\narea:\n  - 가\ngoal: 없음\n---\n글', { goal: '새 목표' })).toBe('---\narea:\n  - 가\ngoal: 새 목표\n---\n글')
   })
   it('새 글 위에 내가 바꾼 곳을 얹고, 겹친 곳은 따로 준다', () => {
     const base = 'a\nb\nc\nd\ne\nf\ng'
