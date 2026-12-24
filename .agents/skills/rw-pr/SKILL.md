@@ -6,6 +6,7 @@ description: "PR을 열고 합칠 때 지킬 것입니다. 묶는 법, PR 설명
 # PR과 합치기
 
 - **PR은 묶어서.** 작은 수정마다 PR을 열지 않고, 같은 화면 · 기능의 수정과 그에 딸린 문서 수정은 한 PR로 묶습니다. 파일 안전 수정(내용 유실 · 덮어쓰기)과 서로 관계없는 수정은 따로 올립니다.
+- **앱 안에서는 앱 도구로.** 앱 안 대화는 `git push` · `gh` 대신 `app_submit`으로 올리고, `app_checks`로 CI를 보고, `app_merge`로 합칩니다. 아래의 `gh` 명령은 앱 밖에서 씁니다.
 - **PR을 올리기 전에.** `pnpm type-check` · `pnpm test`를 돌립니다. 화면을 바꿨으면 `pnpm shots`도 돌리고 전후 그림을 직접 봅니다.
 - **PR 설명.** 제목은 업데이트 이력의 「내용」으로 보이는 한국어 한 줄입니다. 설명에는 이번에 하지 않은 것을 `Not done:` 한 줄 이상으로 적습니다(없으면 "없음"). 고위험 영역을 고쳤으면 PR 양식의 `High-risk area:` 줄에 그 영역을 적습니다. 보호 경로(`.agents/rules/development.md`의 「Never changed without permission」)를 고쳤으면 사용자가 허락한 말을 `허락: <날짜> 「사용자의 말」` 줄로 적습니다. CI `protected`가 이 줄을 보고, 없으면 실패합니다.
 - **PR의 명세 줄.** 명세를 맡은 PR은 설명에 `명세: <경로> · <단위>` 한 줄을 적습니다(예: `명세: .agents/specs/133-dev-docs-screen.md · PR 4`). 앱과 다른 컴퓨터가 이 줄로 누가 맡았는지 압니다. 명세를 맡으면 이 줄이 든 초안 PR을 먼저 엽니다. 앱 안 대화는 앱이 엽니다. 맡고 넘기는 규칙은 `.agents/specs/README.md`에 있습니다.
