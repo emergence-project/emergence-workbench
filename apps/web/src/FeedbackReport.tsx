@@ -54,11 +54,11 @@ function Lead({ e, row }: { e: FeedbackItem; row: RowState }) {
   if (!ask) return null
   const q = ask === 'go' ? t('진행할까요?', 'Go ahead?') : ask === 'check' ? t('확인해 주세요.', 'Please check.') : t('답해 주세요.', 'Please answer.')
   const part = row.state === '일부 반영' ? partlyDone(e) : undefined
-  const say = part ? t(`완료 조건 ${part.total}개 가운데 ${part.total - part.met}개가 남아 아직 닫을 수 없습니다. 진행하면 에이전트가 남은 것을 마저 합니다.`, `${part.total - part.met} of ${part.total} done-when conditions are left, so it cannot be closed yet. Go ahead and the agent finishes the rest.`)
+  const say = part ? t(`완료 조건 ${part.total}개 가운데 ${part.total - part.met}개가 남아 아직 닫을 수 없습니다. 진행하면 에이전트가 남은 것을 마저 합니다.`, `${part.total - part.met} of ${part.total} done conditions are left, so it cannot be closed yet. Go ahead and the agent finishes the rest.`)
     : row.state === '진행 승인' ?t('아직 아무것도 만들지 않았습니다. 이대로 진행하면 만들기 시작합니다.', 'Nothing is built yet. Go ahead and the agent starts building.')
     : row.state === '반영 확인' ? (e.inApp === false ? t('고친 코드가 아직 이 앱에 없습니다. 업데이트한 뒤 앱에서 확인하세요.', 'The fix is not in this app yet. Update, then check it in the app.') : t('고친 것이 앱에 들어갔습니다. 앱에서 보고 맞으면 닫습니다.', 'The fix is in the app. Check it there and close it if it is right.'))
       : row.state === '답 확인' ? t('답을 읽고 맞으면 닫습니다.', 'Read the answer and close it if it is right.')
-        : isCentralAsk(e.status) ? t('중앙 대화가 남긴 글이 말씀하신 뜻과 맞나요? 맞으면 진행, 아니면 중단으로 알려 주세요.', 'Does the text the central conversation left match what you meant? Proceed if so, or Stop.') : t('아래 열린 물음에 답해 주세요.', 'Answer the open question below.')
+        : isCentralAsk(e.status) ? t('중앙 대화가 남긴 글이 말씀하신 뜻과 맞나요? 맞으면 진행, 아니면 중단으로 알려 주세요.', 'Does the text the central conversation left match what you meant? Proceed if so, or Stop.') : t('아래 「정할 것」에 답해 주세요.', 'Answer “To decide” below.')
   return <p className="fbp-lead" data-ui="첫 줄 물음"><b className={confirmOnly(row) ? 'pale' : undefined}>{q}</b> {say}</p>
 }
 
@@ -125,7 +125,7 @@ const RESULT_STATES: readonly RowState['state'][] = ['반영 확인', '답 확�
 
 /**
  * 펼친 항목: 보고서 한 장(머리 · 단계 · 제목 · 첫 줄 · 표 · 그림 · 행동 줄 · 이전 판)과 그 아래 대화 · 입력란.
- * 보고서는 작업 명세다 (12/2 PR1b): 완료 조건 · 범위 · 정한 것 · 작업 정보. 펼쳐 둔 동안 새 판이 오면 알림 한 줄을 띄우고 누를 때 바꾼다.
+ * 보고서는 작업 명세다 (12/2 PR1b): 완료 조건 · 건드릴 영역 · 정한 것 · 작업 정보. 펼쳐 둔 동안 새 판이 오면 알림 한 줄을 띄우고 누를 때 바꾼다.
  * 연필로 같은 표에서 고치고, 저장하면 사용자 답의 코멘트(edit)로 남아 에이전트 차례가 된다
  */
 export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowState; onFold(): void }) {
@@ -165,7 +165,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
       return
     }
     const bad = editProblem(edit)
-    if (bad) { setConflicts(new Set([bad])); setEditError(bad === 'done_when' ? t('완료 조건을 한 줄 이상 적어 주세요', 'Write at least one done condition') : t('건드릴 영역을 한 줄 이상 적어 주세요', 'Write at least one scope line')); return }
+    if (bad) { setConflicts(new Set([bad])); setEditError(bad === 'done_when' ? t('완료 조건을 한 줄 이상 적어 주세요', 'Write at least one done condition') : t('건드릴 영역을 한 줄 이상 적어 주세요', 'Write at least one line under Areas')); return }
     if (!Object.keys(edit).length || !base) { stopEdit(); return }
     setSaving(true)
     api.editFeedbackReport(e.key, base, edit).then(stopEdit, (err: Error) => setEditError(err.message)).finally(() => setSaving(false))

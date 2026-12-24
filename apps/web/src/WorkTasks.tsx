@@ -318,7 +318,7 @@ export function TaskDialog({ rid, topics, draft: given, onClose, onSaved, reload
             {endMode === 'self' && <ListArea rows={2} value={end} aria-label={t('완료 조건', 'Done condition')} placeholder={t('예: legacy 결과와 모든 k에서 1e-8 이내로 같다', 'Example: matches the legacy result within 1e-8 at every k')} onText={setEnd} />}
           </div>
           <div className="field"><span>{t('참고 자료', 'References')} <em>{t('선택 · 에이전트가 먼저 읽을 노트 · 논문 · 폴더', 'Optional · notes, papers, or folders the agent reads first')}</em></span><RefsField rid={rid} label={t('참고 자료', 'References')} value={refs} onChange={setRefs} /></div>
-          <label className="field"><span>{t('하지 않을 것', 'Out of scope')} <em>{t('선택', 'Optional')}</em></span><input value={avoid} placeholder={t('예: 공개 함수 이름은 바꾸지 않는다', 'Example: do not rename public functions')} onChange={(e) => setAvoid(e.target.value)} /></label>
+          <label className="field"><span>{t('하지 않을 것', "Won't do")} <em>{t('선택', 'Optional')}</em></span><input value={avoid} placeholder={t('예: 공개 함수 이름은 바꾸지 않는다', 'Example: do not rename public functions')} onChange={(e) => setAvoid(e.target.value)} /></label>
         </>}
       </SendBox>
     </Dialog>

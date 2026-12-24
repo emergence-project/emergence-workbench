@@ -38,5 +38,5 @@ export function formsForChat(md: string): string {
   const head = md.split(/^## /m)[0]!.trim()
   const rest = forms.filter((f) => !always.includes(f)).map((f) => f.name)
   return [head, ...always.map((f) => `## ${f.name}\n\n${f.text}`),
-    ...(rest.length ? [`나머지 양식(${rest.join(' · ')})은 그 글을 쓸 때 읽는다: 앱 저장소에서 일하면 \`${FORMS_FILE}\`, 아니면 MCP \`rules\`의 part \`forms\`.`] : [])].join('\n\n')
+    ...(rest.length ? [`나머지 양식(${rest.join(' · ')})은 그 글을 쓸 때 읽는다: 이 앱(Emergence Workbench) 저장소에서 일하면 \`${FORMS_FILE}\`, 아니면 MCP \`rules\`의 part \`forms\`.`] : [])].join('\n\n')
 }

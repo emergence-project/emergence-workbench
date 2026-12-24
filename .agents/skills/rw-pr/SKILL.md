@@ -8,7 +8,7 @@ description: "PR을 열고 합칠 때 지킬 것입니다. 묶는 법, PR 설명
 - **PR은 묶어서.** 작은 수정마다 PR을 열지 않고, 같은 화면 · 기능의 수정과 그에 딸린 문서 수정은 한 PR로 묶습니다. 파일 안전 수정(내용 유실 · 덮어쓰기)과 서로 관계없는 수정은 따로 올립니다.
 - **앱 안에서는 앱 도구로.** 앱 안 대화는 `git push` · `gh` 대신 `app_submit`으로 올리고, `app_checks`로 CI를 보고, `app_merge`로 합칩니다. 아래의 `gh` 명령은 앱 밖에서 씁니다.
 - **PR을 올리기 전에.** `pnpm type-check` · `pnpm test`를 돌립니다. 화면을 바꿨으면 `pnpm shots`도 돌리고 전후 그림을 직접 봅니다.
-- **PR 설명.** 제목은 업데이트 이력의 「내용」으로 보이는 한국어 한 줄입니다. 설명의 칸은 양식(`.agents/forms.md`)의 「PR 설명」을 따릅니다. 이번에 하지 않은 것은 「남은 일」에(없으면 "없음"), 고친 고위험 영역은 「위험」에 적습니다. 잠긴 글(`.agents/rules/development.md`의 「Never changed without permission」)를 고쳤으면 사용자가 허락한 말을 `허락: <날짜> 「사용자의 말」` 줄로 적습니다. CI `protected`가 이 줄을 보고, 없으면 실패합니다.
+- **PR 설명.** 제목은 업데이트 이력의 「내용」으로 보이는 한국어 한 줄입니다. 설명의 칸은 양식(`.agents/forms.md`)의 「PR 설명」을 따릅니다. 「미확인」과 이번에 하지 않은 것을 적는 「남은 일」은 늘 적고, 없으면 「없음」이라고 적습니다. 나머지 칸은 해당할 때만 씁니다. 고친 고위험 영역은 「위험」에 적습니다. 잠긴 글(`.agents/rules/development.md`의 「Never changed without permission」)를 고쳤으면 사용자가 허락한 말을 `허락: <날짜> 「사용자의 말」` 줄로 적습니다. CI `protected`가 이 줄을 보고, 없으면 실패합니다.
 - **PR의 명세 줄.** 명세를 맡은 PR은 설명에 `명세: <경로> · <단위>` 한 줄을 적습니다(예: `명세: .agents/specs/133-dev-docs-screen.md · PR 4`). 앱과 다른 컴퓨터가 이 줄로 누가 맡았는지 압니다. 명세를 맡으면 이 줄이 든 초안 PR을 먼저 엽니다. 앱 안 대화는 앱이 엽니다. 맡고 넘기는 규칙은 `.agents/specs/README.md`에 있습니다.
 - **소개 조각.** 고친 소개 절은 PR 번호 조각 `apps/web/src/about/prs/<PR 번호>.json`에 적습니다(예: `["project/flow"]`, 키는 `<쪽>/<파일 이름>`). 여러 PR이 절의 `prs` 줄을 함께 고쳐 부딪히지 않게 조각으로 나눴습니다. 앱 고치기 대화는 `app_submit`이 적습니다.
   - `.md` 절은 머리말에 한 줄 요약 `summary`와 구현 파일 glob `code`가 있어야 합니다. 형식은 `packages/core/src/about-md.ts`입니다.

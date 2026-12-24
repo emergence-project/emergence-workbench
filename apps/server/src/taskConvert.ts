@@ -137,7 +137,7 @@ export function convertedTaskText(t: Pick<Task, 'id' | 'file' | 'state'>, conten
     [
       ...block(tl('목표', 'Goal'), fitText(plain(f.task))),
       ...block(tl('완료 조건', 'Done condition'), [fitText(plain(f['end-condition'])), proposed].filter(Boolean).join('\n\n')),
-      ...block(tl('하지 않을 것', 'Out of scope'), fitText(plain(f.avoid))),
+      ...block(tl('하지 않을 것', "Won't do"), fitText(plain(f.avoid))),
     ].join('\n\n'),
     fitText(plain(f.conclusion)),
     [fitText(withoutHint(m.body)), recordText(f, state)].filter(Boolean).join('\n\n'),

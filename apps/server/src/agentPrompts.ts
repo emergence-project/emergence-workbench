@@ -34,8 +34,11 @@ const inLang = (lang?: 'ko' | 'en') => (lang === 'en' ? 'English' : 'Korean')
 /** 줄들 뒤에 받는 지침을 붙인 글 (환경 화면 agentEnvironments.ts도 이것으로 같은 글을 만든다) */
 export const withGuide = (all: readonly BriefLine[], guide?: string) => (guide ? `${briefText(all)}\n\n${guide.trim()}` : briefText(all))
 
-/** 보고의 칸은 양식 「중앙에 보고」가 정한다 (.agents/forms.md, 명세 133 C36) */
-const reportFields = (root?: string) => formFields('중앙에 보고', root)
+/** 보고의 칸은 양식 「중앙에 보고」가 정한다 (.agents/forms.md, 명세 133 C36). 그 글을 읽지 못하면 짧은 기본 줄 하나 */
+const reportFields = (root?: string) => {
+  const fields = formFields('중앙에 보고', root)
+  return fields.length ? fields : [{ name: '결론', what: '한 일의 결과와, 확인하지 못했거나 남은 것을 적는다.' }]
+}
 
 /**
  * 중앙이 연 하위 대화가 차례 끝에 남기는 보고 (11/19 사용자 "하위대화가 너에게 요약해서 보고하는게 좋지 않겠냐").

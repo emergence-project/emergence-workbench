@@ -120,9 +120,9 @@ mcp: [rules]
   - 까닭: `AGENTS.md`는 만든 파일이라 정본을 고쳐야 바뀐다.
   - 다시 볼 때: C에서 보호 검사를 만들 때.
   - 출처: 사용자 승인(12/4 PR B 설계도).
-- **보고 양식은 사용자 원칙 파일(`rules/report.md`)을 정본으로 두고, 사용자 스킬 `report`로 쓴다.** (2026-12-04)
-  - 까닭: 보고 양식은 이 저장소 밖의 일에도 쓰고, 사용자 원칙은 모든 에이전트에게 간다.
-  - 출처: 사용자 승인(12/4 할 일 25 설계도).
+- **보고 양식은 한 글을 정본으로 둔다. 정본은 사용자 원칙 파일(`rules/report.md`)에서 앱 저장소의 `.agents/forms.md`로 옮겼다(12/24 명세 133).** (2026-12-04)
+  - 까닭: 화면이 보이는 칸과 에이전트가 받는 칸이 한 글에서 나와야 한다.
+  - 출처: 사용자 승인(12/4 할 일 25 설계도), 12/24 사용자가 승인한 명세 133.
 - **보호 영역의 목록은 개발 원칙 「Never changed without permission」(허락 없이 고치지 않는 것) 하나다. `pnpm agent:guide`가 그 목록으로 Claude Code 묻기 규칙(`.claude/settings.json`의 `permissions.ask`)을 만들고, CI `protected`가 보호 경로를 고친 PR에 `허락:` 줄을 요구한다.** (2026-12-04)
   - 까닭: 보호 영역과 그 목록은 같은 개념이라 정본을 하나로 두고, 글보다 도구가 기계적으로 묻게 한다. Codex에는 경로마다 묻는 기능이 없어(12/4 공식 문서) CI 검사만 걸린다.
   - 다시 볼 때: D에서 앱 안 에이전트와 설정 화면이 같은 목록을 쓸 때.
@@ -254,9 +254,9 @@ mcp: [rules]
   - Why: `AGENTS.md` is generated, so it changes only when a source changes.
   - Revisit when: C builds the protection check.
   - Source: the user's approval (12/4, PR B blueprint).
-- **The report format lives in a principle file (`rules/report.md`) as its source and is written as the user skill `report`.** (2026-12-04)
-  - Why: the report format is used for work outside this repository too, and the user's principles go to every agent.
-  - Source: the user's approval (12/4, to-do 25 blueprint).
+- **The report format has one text as its source. The source moved from the principle file `rules/report.md` to `.agents/forms.md` in the app repository (12/24, spec 133).** (2026-12-04)
+  - Why: the fields the screen shows and the fields the agents receive must come from one text.
+  - Source: the user's approval (12/4, to-do 25 blueprint), and spec 133, approved by the user on 12/24.
 - **The list of protected areas is one list, "Never changed without permission" in the development principles. `pnpm agent:guide` builds Claude Code ask rules (`permissions.ask` in `.claude/settings.json`) from it, and CI `protected` requires a `허락:` line on a PR that changes a protected path.** (2026-12-04)
   - Why: the protected areas and that list are the same idea, so there is one source, and a tool asks mechanically instead of relying on text. Codex has no per-path ask feature (official docs, 12/4), so only the CI check applies to it.
   - Revisit when: D makes in-app agents and the settings screen use the same list.

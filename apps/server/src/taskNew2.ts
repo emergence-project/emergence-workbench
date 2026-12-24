@@ -24,7 +24,7 @@ export function createTask2(wb: Workbench, f: Fields, now: Date, byAgent: boolea
     ...(quote && f.task === quote.text ? [] : [`### ${tl('목표', 'Goal')}`, f.task]),
     ...(quote ? [quote.source] : []),
     ...(f.end ? [`### ${tl('완료 조건', 'Done condition')}`, f.end] : []),
-    ...(f.avoid ? [`### ${tl('하지 않을 것', 'Out of scope')}`, f.avoid] : []),
+    ...(f.avoid ? [`### ${tl('하지 않을 것', "Won't do")}`, f.avoid] : []),
   ].join('\n\n')
   const planBy: PlanBy = byAgent ? 'agent' : f.end ? 'user' : 'none'
   const { title, slug, agent, topic, references } = f

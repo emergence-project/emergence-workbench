@@ -175,7 +175,7 @@ export function TaskFlowFigure() {
   return (
     <figure className="about-fig">
       <Flow label={t('작업이 끝나기까지', 'How a task runs')} steps={[
-        { title: <>＋ {t('맡기기', 'Delegate')}</>, sub: t('작업 내용 · 완료 조건 · 참고 자료 · 하지 않을 것. 파일 하나가 생김', 'Task description · done condition · reference materials · out of scope. One file is created') },
+        { title: <>＋ {t('맡기기', 'Delegate')}</>, sub: t('작업 내용 · 완료 조건 · 참고 자료 · 하지 않을 것. 파일 하나가 생김', "Task description · done condition · reference materials · won't do. One file is created") },
         { title: <><StatusDot s="blocked" name={t('완료 조건 승인 대기', 'Awaiting done-condition approval')} /> {t('완료 조건', 'Done condition')}</>, sub: t('비워 두면 에이전트가 먼저 제안하고 내가 승인', 'If left empty, the agent proposes first and you approve'), turn: true },
         { title: <><StatusDot s="in-progress" /> {t('진행', 'In progress')}</>, sub: t('컴퓨터의 Claude Code · Codex가 앱 밖에서 일하고 같은 파일에 결과를 채움', 'Claude Code or Codex on the computer works outside the app and fills the result into the same file') },
         { title: <><StatusDot s="blocked" name={t('판정 대기', 'Awaiting verdict')} /> {t('판정 대기', 'Awaiting verdict')}</>, sub: t('결론 · 확인 요청 · 미확인 · 남은 일 제안', 'Conclusion · review requests · not checked · proposed remaining work'), turn: true },
@@ -196,7 +196,7 @@ export function FeedbackFlowFigure() {
     <figure className="about-fig">
       <Flow label={t('피드백이 반영되는 길', 'How feedback gets in')} steps={[
         { title: <>{Icon.feedback} {t('남기기', 'Leave')}</>, sub: t('피드백 모드에서 부위를 누름. 화면 그림이 함께 남고 30초 뒤 GitHub에', 'Click a part in feedback mode. A screen picture is saved with it and goes to GitHub after 30 seconds') },
-        { title: t('처리', 'Handle'), sub: <>{t('Claude가 고치고', 'Claude fixes it and writes in')} {c('feedback/status.yaml')}{t('에 이해한 요구 · 원인 · 처리를 적음', ' the understood request · cause · handling')}</> },
+        { title: t('처리', 'Handle'), sub: <>{t('Claude가 고치고', 'Claude fixes it and writes in')} {c('feedback/status.yaml')}{t('에 목표 · 이유 · 변경을 적음', ' the goal · reason · changes')}</> },
         { title: t('반영', 'Ship'), sub: t('검사(CI)를 통과하면 합침. 앱이 새 버전을 받아 쉬는 동안 다시 시작함', 'Merged once checks (CI) pass. The app pulls the new version and restarts while idle') },
         { title: <>{turn} {t('확인', 'Review')}</>, sub: t('결과는 승인 · 재처리, 물음은 진행 · 중단', 'Approve or redo results; proceed or stop on questions'), turn: true },
         { title: t('소개로', 'Move into About'), sub: t('오래 지킬 결정은 이 소개의 설명이 됨', 'Decisions to keep become descriptions on this page') },

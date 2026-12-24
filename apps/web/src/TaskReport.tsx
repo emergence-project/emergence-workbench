@@ -156,7 +156,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
             <dl className="tk-kv2">
               <dt>{tr('완료 조건', 'Done condition')}</dt><dd>{t.endCondition ?? tr('에이전트가 먼저 제안', 'The agent proposes first')}</dd>
               {t.references.length > 0 && <><dt>{tr('참고 자료', 'References')}</dt><dd>{t.references.map((r) => <div key={r} className="mono">{fromTask.some((f) => r.endsWith(`${f}.md`)) ? <TextButton onClick={() => go({ page: 'task', rid, task: /tasks\/(.+)\.md$/.exec(r)![1]! })}>{titleOf(/tasks\/(.+)\.md$/.exec(r)![1]!)}</TextButton> : r}</div>)}</dd></>}
-              {t.avoid && <><dt>{tr('하지 않을 것', 'Out of scope')}</dt><dd>{t.avoid}</dd></>}
+              {t.avoid && <><dt>{tr('하지 않을 것', "Won't do")}</dt><dd>{t.avoid}</dd></>}
             </dl>
           </details>
           {t.judged.length > 0 && <details className="tk-fold"><summary>{tr('판단 기록', 'Decisions')} {t.judged.length}</summary>

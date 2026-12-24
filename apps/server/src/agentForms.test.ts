@@ -69,7 +69,7 @@ describe('화면과 대화가 같은 글을 받는다 (명세 133 C36)', () => {
 
   it('글을 고치면 다음 대화의 지침 · 환경 화면 · 중앙에 보고가 함께 바뀐다', async () => {
     const file = path.join(root, FORMS_FILE)
-    const edited = fs.readFileSync(file, 'utf8').replace('물은 것의 답을 첫 줄에 적는다.', '첫 줄에 답부터 적는다.').replace('- **위치.** 파일이나 화면의 주소를 적는다.', '- **위험.** 잘못되면 생기는 일을 적는다.')
+    const edited = fs.readFileSync(file, 'utf8').replace('물은 것의 답을 첫 줄에 적는다.', '첫 줄에 답부터 적는다.').replace('- **위치.** PR 번호, 파일이나 화면의 주소, 피드백 기록을 적는다.', '- **위험.** 잘못되면 생기는 일을 적는다.')
     fs.writeFileSync(file, edited)
     for (const kind of IN_APP) {
       expect(agentGuide({ kind, root })).toContain('첫 줄에 답부터 적는다.')
@@ -84,6 +84,13 @@ describe('화면과 대화가 같은 글을 받는다 (명세 133 C36)', () => {
       expect(text).toContain('위험:')
       expect(text).not.toContain('위치:')
     }
+  })
+
+  it('양식을 읽지 못해도 중앙에 보고는 기본 칸 하나를 준다', () => {
+    const empty = path.join(root, 'empty')
+    expect(formFields('중앙에 보고', empty)).toEqual([])
+    expect(reportBrief(empty)).toContain('"- 결론:" ')
+    expect(reportNudge(empty)).toMatch(/## 보고\n- 결론: …$/)
   })
 })
 

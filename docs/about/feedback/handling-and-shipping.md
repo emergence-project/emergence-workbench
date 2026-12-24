@@ -88,7 +88,7 @@ code:
 - The handling record is kept only in `feedback/status.yaml`.
 - A done-when ✓ is added only after checking that the handling's pull request is in the running app.
 - A pull request that touches a high-risk area merges only the commit the user allowed.
-- Do not start while an open question is left.
+- Do not start while something is left to decide.
 ### Decisions
 - **Settings › Agents › App feedback decides when to hand off and when to merge.** (2026-10-22)
   - Source: #238

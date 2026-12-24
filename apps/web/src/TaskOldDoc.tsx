@@ -47,7 +47,7 @@ export function TaskOldDoc({ rid, task: t }: { rid: string; task: Task }) {
           <Facts>
             <dt>{tr('작업', 'Task')}</dt><dd>{t.task || none}</dd>
             <dt>{tr('완료 조건', 'Done condition')}</dt><dd>{end || none}</dd>
-            {t.avoid && <><dt>{tr('하지 않을 것', 'Out of scope')}</dt><dd data-ui="옛 작업 하지 말 것">{t.avoid}</dd></>}
+            {t.avoid && <><dt>{tr('하지 않을 것', "Won't do")}</dt><dd data-ui="옛 작업 하지 말 것">{t.avoid}</dd></>}
             {t.references.length > 0 && <><dt>{tr('참고 자료', 'References')}</dt><dd data-ui="옛 작업 참고 자료"><RefChips rid={rid} list={t.references} /></dd></>}
             <dt>{tr('결론', 'Conclusion')}</dt><dd>{conclusion || none}</dd>
             {t.asks.length + strays.length > 0 && <><dt>{tr('확인 요청과 답', 'Questions and answers')}</dt><dd data-ui="옛 작업 확인 요청">
