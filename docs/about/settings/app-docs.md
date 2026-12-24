@@ -23,6 +23,9 @@ code:
   - apps/server/src/appDocsJob.ts
   - apps/server/src/appDocsApproval.ts
   - apps/server/src/appDocsCheck.ts
+  - apps/server/src/appDocsMarks.ts
+  - apps/server/src/appDocsDone.ts
+  - packages/core/src/doc-check.ts
   - apps/server/src/routes/appDocs.ts
   - packages/core/src/contract/appDocs.ts
   - packages/core/src/spec-doc.mjs
@@ -77,6 +80,14 @@ code:
   - 맡은 대화에는 승인이 main에 들어간 뒤에 알립니다.
   - 「승인 취소」는 정보의 속성에 있습니다. 취소한 명세의 PR은 앱이 합치지 않습니다.
   - 앱 밖 에이전트가 낸 초안은 단추로 승인하지 않고 그 에이전트에게 말합니다.
+- **완료의 확인**은 명세의 맨 위 「확인 항목」에서 합니다. 「사용자 확인」을 붙인 조건이 여기와 내 차례에 함께 나옵니다.
+  - 줄마다 해 보는 방법과 그 화면을 여는 단추가 있습니다. 명세에는 조건 아래에 `해 보기: 무엇을 하면 어떻게 되는지 · 화면 #/주소`로 적습니다. 방법이 없으면 「초안 받기」로 에이전트가 적고 「초안」이라고 보입니다.
+  - 「확인함」을 누르면 그 줄에 `[x]`와 날짜가 적힙니다. 「아님」에는 무엇이 다른지를 꼭 적습니다. 적은 말은 그 줄에 남고 맡은 대화에 전해집니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 글에만 남습니다. 「다시 고르기」로 고르기 전으로 되돌립니다.
+  - 앱에서 누른 확인만 셉니다. 앱이 연 PR의 커밋에 누른 기록이 있어야 하고, 누른 뒤 조건의 글이 바뀌면 다시 확인합니다. 에이전트가 글에 적은 `확인함:`은 세지 않고, 세지 않는다고 그 줄에 알립니다.
+  - 나머지 조건은 만들지 않은 에이전트가 확인합니다. 모든 조건에 근거가 붙고 열린 PR이 없으면 앱이 확인만 하는 대화를 엽니다. 조건 · 근거 · PR이 같으면 한 번만 엽니다. 어긋난 조건은 `[x]`를 지우고 맡은 대화에 알립니다.
+  - 그 확인이 실패하면 다시 열지 않고 내 차례의 「막힌 PR」 갈래에 한 번 알립니다. 명세에서 「다시 확인」을 누릅니다.
+  - 모든 조건이 확인을 지나고 열린 PR이 없으면 앱이 「완료」로 보입니다. 완료한 명세의 「다시 열기」에서 모자란 조건을 고르면 그 확인을 지우고 「진행 중」으로 돌아옵니다. `archive/`에 있는 글은 꺼냅니다.
+  - 근거 줄의 PR 번호와 파일은 링크입니다.
 - **에이전트 지침**은 환경 넷마다 에이전트가 실제로 받는 글과, 규칙 · 스킬 · 디자인 원칙 · 배포와 관리, 지침을 다루는 법을 보입니다([지침이 전달되는 길](#/about/agents/agent-guides)). 화면마다 주소가 하나입니다(`#/docs/guides/<환경 · 묶음 · locks>`).
   - 소개에 같은 글이 있던 규칙과 스킬(머리말 `source:`)은 지침 글 하나로만 보입니다. 그 소개 글의 결정은 지침 글의 끝에 잇고, 옛 소개 주소는 그 글로 엽니다. 이 글들은 승인해야 바뀌므로 「확인 전」으로 세지 않습니다.
 - **맡은 에이전트**는 열린 PR 설명의 `명세:` 줄에서 읽습니다. 앱 안 대화는 이름으로 보이고 누르면 그 대화가 열립니다. 앱 밖 에이전트는 「앱 밖」으로 보입니다. 바뀐 파일이 없는 초안 PR도 「진행 중」으로 셉니다.
@@ -95,7 +106,6 @@ code:
 - 사용자는 명세 하나를 열어 남은 완료 조건을 본다.
 - 사용자는 이 화면에서 글 하나를 고치거나 승인해 main에 들어간 것을 본다.
 ### 범위 밖
-- 이 화면에서 확인 항목을 확인하는 것. 아직 없음.
 - 연구 프로젝트의 글. 그 글은 프로젝트 화면에서 봅니다.
 ### 중단 조건
 - 사용자가 GitHub이나 편집기에서 읽는 것이 낫다고 판단할 때.
@@ -104,10 +114,14 @@ code:
 - 왼쪽 목록 · 영역 · 묶음은 `docs/about/index.yaml` 한 곳에서 읽습니다. 화면 코드에 이름을 적지 않습니다.
 - 관리자 앱이 아니면 앱 소개만 보입니다.
 - 다른 계정의 PR에서 온 글은 본문을 보이지 않고 세지 않습니다.
-- 저장 · 승인 · 답 · 되돌리기는 화면의 사용자만 합니다. 에이전트의 요청은 거절합니다.
+- 저장 · 승인 · 답 · 확인 · 다시 열기 · 되돌리기는 화면의 사용자만 합니다. 에이전트의 요청은 거절합니다.
 - PR 하나는 고친 글만 바꿉니다. 고치지 않은 줄과 머리말은 그대로 둡니다.
 - 저장소에 대화의 링크와 이 컴퓨터의 경로를 적지 않습니다.
 ### 결정
+- **완료는 앱이 정한다. 사용자 확인은 앱에서 누른 것만 세고, 나머지 조건은 만들지 않은 에이전트가 확인한다(명세 133).** (2026-12-25)
+  - 까닭: 만든 에이전트가 스스로 완료라고 적으면 빠진 것을 사용자가 뒤늦게 찾는다. 글에 적힌 확인은 누가 적었는지 알 수 없다.
+  - 다시 볼 때: 확인하는 대화가 어긋남을 자주 놓치거나, 토큰이 지나치게 들 때.
+  - 출처: 명세 133, 사용자 승인
 - **사용자가 화면에서 고치고 승인하고 답한 것은 앱이 PR로 만들고, 검사를 통과하면 합친다. 고위험 영역의 글은 저절로 합치지 않는다(명세 133).** (2026-12-24)
   - 까닭: 글 하나를 고치거나 승인하려면 대화를 열어 말로 해야 했다. 파일을 바로 바꾸면 검사와 기록을 건너뛴다.
   - 다시 볼 때: 막힌 PR이 자주 생겨 사용자가 손봐야 할 때.
@@ -166,6 +180,14 @@ code:
   - The conversation in charge is told after the approval is on main.
   - Cancel approval is in the properties of the info panel. The app does not merge pull requests of a cancelled spec.
   - A draft from an agent outside the app is not approved by button. The user tells that agent.
+- **Checking completion** is done under To check at the top of a spec. Conditions marked 「사용자 확인」 (user check) appear there and in the user's turn.
+  - Each row shows how to try it and a button that opens that screen. In the spec it is a line under the condition: `해 보기: what to do and what should happen · 화면 #/address`. When it is missing, Get a draft makes an agent write one, marked Draft.
+  - Checked writes `[x]` and the date on that line. Not right needs a line on what is different. The words stay on that line and go to the conversation that holds the work. With none, a new conversation opens. When an agent outside the app holds the work, they stay in the document only. Choose again takes the choice back.
+  - Only checks pressed in the app count. The commit of the pull request the app opened must hold the record. When the condition's text changes later, it is checked again. A `확인함:` line written by an agent does not count, and the row says so.
+  - The other conditions are checked by an agent that did not build them. When every condition has evidence and no pull request is open, the app opens a conversation that only checks. It opens once for the same conditions, evidence and pull requests. A condition that does not hold loses its `[x]`, and the conversation in charge is told.
+  - When that check fails, it is not opened again. It shows once in the user's turn, in the Blocked pull requests group. The user presses Check again in the spec.
+  - When every condition has passed and no pull request is open, the app shows the spec as Done. Open again on a finished spec asks which conditions fall short, removes their checks and returns it to In progress. A document in `archive/` is taken out.
+  - Pull request numbers and files on evidence lines are links.
 - **Agent guides** shows the texts agents really receive in each of four environments, then the rules, skills, design principles, release and administration, and how the guides are handled ([How guidance reaches agents](#/about/agents/agent-guides)). Each screen has one address (`#/docs/guides/<environment, bundle or locks>`).
   - A rule or skill that the About also carried (front matter `source:`) shows once, as the guide. The decisions of that About section follow at the end of the guide, and its old About address opens the guide. These texts change only with approval, so they are not counted as not reviewed.
 - **The agent in charge** is read from the `명세:` line in the description of an open PR. A conversation in the app shows by name, and a click opens it. An agent outside the app shows as "Outside the app". A draft PR with no changed files also counts as In progress.
@@ -184,7 +206,6 @@ code:
 - The user opens a spec and sees which done conditions remain.
 - The user edits or approves a document on this screen and sees it reach main.
 ### Out of scope
-- Checking off the items to check on this screen. Not built yet.
 - Documents of research projects. Those are on the project screens.
 ### Stop when
 - The user decides it is better to read them on GitHub or in an editor.
@@ -193,10 +214,14 @@ code:
 - The left list, areas and bundles are read from one place, `docs/about/index.yaml`. Screen code holds no names.
 - An app that is not the admin app shows only the About.
 - Text from another account's PR is not shown and not counted.
-- Only the user on the screen saves, approves, answers and undoes. Requests from agents are refused.
+- Only the user on the screen saves, approves, answers, checks, opens again and undoes. Requests from agents are refused.
 - One pull request changes only the edited document. Other lines and the front matter stay as they are.
 - Conversation links and paths of this computer are not written to the repository.
 ### Decisions
+- **The app decides when a spec is done. Only user checks pressed in the app count, and an agent that did not build it checks the other conditions (spec 133).** (2026-12-25)
+  - Why: when the agent that built it also writes that it is done, the user finds what is missing later. A check written in the text does not show who wrote it.
+  - Revisit when: the checking conversation often misses problems, or costs too many tokens.
+  - Source: spec 133, approved by the user
 - **The app turns what the user edits, approves and answers on the screen into a pull request and merges it when the checks pass. Documents in high-risk areas are not merged by themselves (spec 133).** (2026-12-24)
   - Why: editing or approving one document meant opening a conversation. Changing the file directly would skip the checks and the record.
   - Revisit when: stuck pull requests come up often and the user has to fix them.

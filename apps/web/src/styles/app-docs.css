@@ -96,6 +96,8 @@
 /* 완료의 확인 (PR 2c): 확인 항목 한 줄과 다시 열 조건 한 줄 */
 .ad-check { padding: var(--sp-3) var(--sp-4); overflow-wrap: anywhere; }
 .ad-check .ad-line-sub { margin: var(--sp-1) 0 0; }
+.ad-check .cr-edit { margin-top: var(--sp-2); }
+.ad-check a.btn { text-decoration: none; }
 .ad-reopen { margin: 0 0 var(--sp-4); }
 .ad-hunk { margin: 0 0 var(--sp-3); }
 .ad-raw { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

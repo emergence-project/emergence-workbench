@@ -139,10 +139,15 @@ export function conditionItem(spec: SpecDoc | null | undefined): RenderOptions['
   }
 }
 
+/** PR 링크를 만들 저장소의 주소: 이 화면이 아는 PR 가운데 하나에서 읽는다. 아는 PR이 없으면 번호만 보인다 */
+const repoFor = (model: DocsModel, held: SpecClaim[], chats: ChatRow[] | undefined) =>
+  [chats?.find((x) => x.pr)?.pr?.url, held[0]?.url, model.sources.find((x) => x.url)?.url, model.writes.find((w) => w.pr)?.pr?.url].map((url) => repoOfPr(url ?? undefined)).find(Boolean)
+
 function Body({ model, path, from, title, body, row, risk, held, chats }: { from: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
   const spec = row?.spec, opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined, item: conditionItem(spec) }), [model, path, spec])
-  const repo = repoOfPr(chats?.find((x) => x.pr)?.pr?.url) ?? repoOfPr(held[0]?.url ?? model.writes.find((w) => w.pr)?.pr?.url)
-  const { own, rest } = useMemo(() => (spec ? splitOwn(withoutRepeats(evidenceLinks(body, model, repo))) : { own: null, rest: body }), [spec, body, model, repo])
+  const repo = repoFor(model, held, chats)
+  const { own, rest } = useMemo(() => (spec ? splitOwn(withoutRepeats(body)) : { own: null, rest: body }), [spec, body])
+  const linked = useMemo(() => (spec ? evidenceLinks(rest, model, repo) : rest), [spec, rest, model, repo])
   const card = model.card(path), about = model.pairedAbout(path)
   return (
     <article className="page-body about ad-doc" data-ui="앱 문서 본문">
@@ -152,19 +157,19 @@ function Body({ model, path, from, title, body, row, risk, held, chats }: { from
       {spec && <CheckList model={model} path={path} spec={spec} from={from} />}
       <DoneCheck model={model} path={path} row={row} from={from} />
       {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}
-      {own !== null && spec ? <OwnFirst key={path} own={own} rest={rest} spec={spec} risk={risk} opts={opts} recheck={<Recheck model={model} path={path} from={from} row={row} />} /> : <ObsidianMarkdown text={rest} options={opts} />}
+      {own !== null && spec ? <OwnFirst key={path} own={own} rest={linked} chars={rest.length} spec={spec} risk={risk} opts={opts} recheck={<Recheck model={model} path={path} from={from} row={row} />} /> : <ObsidianMarkdown text={linked} options={opts} />}
       {about && <GuideDecisions about={about} />}
     </article>
   )
 }
 
 /** 「내가 읽을 것」이 먼저고 「에이전트가 읽을 것」은 접는다. 승인한 뒤에는 「내가 읽을 것」을 접고 나머지를 편다 */
-function OwnFirst({ own, rest, spec, risk, opts, recheck }: { recheck: ReactNode; own: string; rest: string; spec: SpecDoc; risk: string[]; opts: RenderOptions }) {
+function OwnFirst({ own, rest, chars, spec, risk, opts, recheck }: { recheck: ReactNode; own: string; rest: string; /** 링크를 더하기 전의 글자 수 */ chars: number; spec: SpecDoc; risk: string[]; opts: RenderOptions }) {
   const approved = spec.approved
   const [mine, setMine] = useState(!approved), [agents, setAgents] = useState(approved)
   return <>
     <Sec ui="내가 읽을 것" name={t('내가 읽을 것', 'For me to read')} act={approved && <Fold on={mine} set={setMine} />}>{mine && <><ObsidianMarkdown text={own} options={opts} />{spec.kind === 'spec' && !spec.archived && <OwnFacts spec={spec} risk={risk} recheck={recheck} />}</>}</Sec>
-    <Sec ui="에이전트가 읽을 것" name={<>{t('에이전트가 읽을 것', 'For agents to read')} <span className="muted">{charCount(rest.length, lang)}</span></>} act={<Fold on={agents} set={setAgents} />}>{agents && <ObsidianMarkdown text={rest} options={opts} />}</Sec>
+    <Sec ui="에이전트가 읽을 것" name={<>{t('에이전트가 읽을 것', 'For agents to read')} <span className="muted">{charCount(chars, lang)}</span></>} act={<Fold on={agents} set={setAgents} />}>{agents && <ObsidianMarkdown text={rest} options={opts} />}</Sec>
   </>
 }
 
@@ -198,7 +203,7 @@ function GoalLink({ model, row }: { model: DocsModel; row: SpecRow }) {
 
 function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way, onCompare }: { held: SpecClaim[]; model: DocsModel; path: string; from?: string; file: AppDocFile | undefined; row: SpecRow | undefined; chats: ChatRow[] | undefined; kind?: string; locked: boolean; way: ReturnType<DocsModel['way']>; onCompare(c: Compare): void }) {
   const s = row?.spec, c = s?.conditions, none = <span className="muted">{t('없음', 'None')}</span>
-  const repo = repoOfPr(chats?.find((x) => x.pr)?.pr?.url) ?? repoOfPr(held[0]?.url ?? model.sources.find((x) => x.url)?.url ?? undefined)
+  const repo = repoFor(model, held, chats)
   const pr = (n: number) => (repo ? <TextButton key={n} href={`${repo}/pull/${n}`} target="_blank" rel="noreferrer">#{n}</TextButton> : <span key={n}>#{n}</span>)
   const goal = row && model.goalOf(row.goal), prs = [...new Set([...(s?.prs ?? []), ...held.map((x) => x.pr)])]
   const updated = file?.updated ?? row?.updated
