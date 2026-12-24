@@ -26,6 +26,7 @@ function hideNoteWrites(server: McpServer): void {
  * - chat_title: 대화가 제 제목을 한 번 짓는다 (12/2, agentChatTitle.ts). 대화 기록(앱 설정 폴더)만 고친다
  * - chat_message: 같은 프로젝트의 다른 대화에 말을 보낸다 (명세 111, agentTalk.ts). 프로젝트는 서버가 그 대화의 것으로 본다. 연구 파일을 고치지 않는다
  * - wake_later: 앱이 이 대화를 깨울 시각을 적는다 (12/23, agentAlarm.ts). 대화 기록만 고친다
+ * - work_note: 대화가 제 작업 설명을 적는다 (명세 127 PR 2, agentWork.ts). 대화 기록만 고친다
  * - confirm_ask: 확정 카드를 열 뿐이다 (명세 95, agentConfirmCard.ts). 사용자가 답해야 앱이 올린다. 읽기 전용 대화는 서버가 거절한다
  * - project_info_propose: 프로젝트 정보 제안 카드를 열 뿐이다 (12/23, agentInfoCard.ts). 사용자가 카드에서 바꾸기를 눌러야 저장된다
  * - 나머지: 중앙 대화가 대화를 열고 맡기고 정리하는 도구 (judgeCentral), central_help는 중앙에 묻기
@@ -35,7 +36,7 @@ export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
   'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_review',
   'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add', 'project_propose', 'project_send', 'feedback_revise',
   'repos_tidy', 'repos_pull', 'feedback_report', 'feedback_screen', 'chat_title', 'feedback_release', 'chat_message', 'request_close',
-  'wake_later', 'confirm_ask', 'project_info_propose',
+  'wake_later', 'confirm_ask', 'project_info_propose', 'work_note',
 ])
 
 export type ToolKind = 'read' | 'write' | 'unmarked'

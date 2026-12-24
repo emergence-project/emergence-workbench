@@ -14,6 +14,8 @@ import { go } from './router'
 import { useDismiss } from './useDismiss'
 import { Button } from './parts/Button'
 import { BoardError, KidsSection, TurnSection, useBoard } from './WorkBoard'
+import { WorkSection } from './WorkNote'
+import { workShown } from './workNoteRows'
 
 /** 중앙 대화가 아직 없을 때 여는 화면의 주소 id (#/agent/central) */
 export const CENTRAL_PAGE = 'central'
@@ -91,14 +93,15 @@ export function ChatListError({ rid }: { rid?: string }) {
  */
 export function CentralBoard({ onPick, titled = true }: { onPick?(): void; titled?: boolean }) {
   const id = useCentralId(), chat = useChat(id ?? '', !!id).data
-  const { rows, error } = useBoard(id)
+  const { rows, work, error } = useBoard(id)
   if (!chat) return null
   return <div className="cb-board" data-ui="작업 현황">
     {titled && <h3 className="cb-head">{t('작업 현황', 'Work status')}</h3>}
     <TurnSection chat={chat} rows={rows} onPick={onPick} />
+    <WorkSection chat={chat.id} work={work} onPick={onPick} />
     <KidsSection chat={chat.id} rows={rows} onPick={onPick} />
     {error ? <BoardError error={error} />
-      : !rows.length && <span className="muted ac-hint">{t('관리하는 대화가 없습니다. 중앙에게 말하면 하위 대화를 열어 여기에 한 줄씩 보입니다', 'No managed conversations. Ask Central and each sub-conversation shows here as a row')}</span>}
+      : !rows.length && !workShown(work) && <span className="muted ac-hint">{t('관리하는 대화가 없습니다. 중앙에게 말하면 하위 대화를 열어 여기에 한 줄씩 보입니다', 'No managed conversations. Ask Central and each sub-conversation shows here as a row')}</span>}
   </div>
 }
 

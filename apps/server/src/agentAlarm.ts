@@ -10,7 +10,7 @@
 import type { Chat } from '@rw/core/contract/agentChats'
 import type { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { LIVE, now, waitCard, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
-import { CentralOpenChats } from './agentCentralOpen.js'
+import { WorkChats } from './agentWorkChats.js'
 import { lineOf, putAlarm, type StoredJob } from './agentJobs.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -35,7 +35,7 @@ export function clockOf(at: Date, from = new Date()): string {
 
 const alarmPrompt = (j: AlarmJob) => `[Automatic message from the app, not from the user: the time you set with wake_later at ${j.started} has passed.] Check now: ${j.alarm.check}\nIf it is still running, estimate the time left from its progress, call wake_later again and end your turn in one line. If it finished or failed, continue the work with the result.`
 
-export abstract class AlarmChats extends CentralOpenChats {
+export abstract class AlarmChats extends WorkChats {
   private alarmTimer?: ReturnType<typeof setTimeout>
 
   setAlarm(id: string, b: AlarmBody): AlarmSet {

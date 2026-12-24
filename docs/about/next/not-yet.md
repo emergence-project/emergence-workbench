@@ -25,7 +25,6 @@ summary:
 - **다른 컴퓨터도 앱 폴더 분리** — 12/1: 실사용 앱을 작업 폴더와 다른 폴더에서 돌리는 것(#887)을 한 대에서 본 뒤 다른 컴퓨터로 넓히기 (소개 › 실험, 다시 볼 날 12/5)
 - **Zotero 연결** — 나중에
 - **연구자들 간의 프로젝트별 공유** — 장기 계획(12/7): 지금은 연구자 한 명이 여러 에이전트를 씁니다. 프로젝트마다 다른 연구자와 함께 쓰게 하기
-- **대화별 체크리스트** — 12/3 결정: 대화마다 할 일 목록을 두고, 에이전트와 사용자가 함께 지운다
 
 <!-- en -->
 - **Full-text search**: The top bar search finds names, concept note bodies and records. It does not search journal text, manuscript and note bodies, the paper and figure libraries, or tasks yet
@@ -46,4 +45,3 @@ summary:
 - **Split app folder on the other computers too**: 12/1: running the live app from a folder other than the work folder (#887) is tried on one computer first, then extended (About › Experiments, review date 12/5)
 - **Zotero integration**: Later
 - **Sharing a project between researchers**: Long-term plan (12/7): for now one researcher works with several agents. Later, each project can be shared with other researchers
-- **Per-conversation checklist**: 12/3 decision: each conversation keeps a to-do list that the agent and the user check off together

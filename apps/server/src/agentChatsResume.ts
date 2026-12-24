@@ -44,6 +44,6 @@ export abstract class AgentChatsResume extends AgentChatsAppPr {
   resume(id: string, typed = false): Chat { // typed = 화면에서 누름 (holdsBack)
     const c = this.must(id)
     if (LIVE.has(c.state)) throw new WorkbenchError(409, t('이미 일하는 중입니다', 'It is already working'))
-    return this.send(id, { text: t('이어서 해 주세요.', 'Please continue.'), ...(typed && { typed: true as const }) })
+    return this.send(id, { text: t('이어서 해 주세요.', 'Please continue.'), app: true, ...(typed && { typed: true as const }) })
   }
 }

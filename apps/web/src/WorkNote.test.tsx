@@ -1,0 +1,115 @@
+// 작업 현황의 「작업 설명」 절 (명세 127 PR 2): 머리줄의 최신 표시, 정리 전인 말, 끝난 요청 접기, 사용자가 정하는 차례
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import type { WorkBoard, WorkRow } from './api'
+import { Detail, StaleWhy, WorkSection } from './WorkNote'
+import { freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, workAttach, workGroups, workShown } from './workNoteRows'
+
+const at = '2026-12-24T00:00:00.000Z', now = Date.parse(at) + 3 * 60_000
+const row = (id: string, more: Partial<WorkRow> = {}): WorkRow => ({ id, title: `작업 ${id}`, stage: 'todo', said: [], ...more })
+const board = (more: Partial<WorkBoard> = {}): WorkBoard => ({ rows: [], loose: [], turns: 0, stale: 0, ...more })
+const html = (work: WorkBoard | undefined) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><WorkSection chat="c1" work={work} /></QueryClientProvider>)
+
+describe('작업 설명 절', () => {
+  it('보일 것이 없으면 절이 없다 (칸이 없는 옛 대화 · 빈 목록)', () => {
+    expect(html(undefined)).toBe('')
+    expect(html(board())).toBe('')
+    expect(workShown(board({ checked: at }))).toBe(false)
+  })
+
+  it('하나라도 걸리면 「반영 전 n ›」, 없으면 「최신 · n분 전 확인」', () => {
+    expect(freshness(board({ stale: 2 }), now)).toEqual({ stale: true, text: '반영 전 2' })
+    expect(freshness(board({ checked: at }), now)).toEqual({ stale: false, text: '최신 · 3분 전 확인' })
+    expect(freshness(board(), now)).toBeUndefined()
+    const stale = html(board({ rows: [row('w1')], loose: [{ at, text: '이것도 해 줘' }], stale: 1 }))
+    expect(stale).toContain('data-ui="작업 설명 반영 전"')
+    expect(stale).toContain('반영 전 1 ›')
+    expect(html(board({ rows: [row('w1')], checked: at }))).toContain('data-ui="작업 설명 최신"')
+  })
+
+  it('펼친 까닭은 걸린 것마다 한 줄이다', () => {
+    const w = board({ rows: [row('w1', { title: '표', stale: [{ kind: 'source', why: '확인한 뒤에 명세가 바뀌었습니다' }] })], loose: [{ at, text: '응' }], turns: 2, stale: 4 })
+    expect(staleLines(w)).toEqual(['어느 작업에도 들지 않은 내 말 1개 (아래 「정리 전」)', '표: 확인한 뒤에 명세가 바뀌었습니다', '에이전트가 설명을 확인하지 않고 끝낸 차례 2번'])
+  })
+
+  it('줄은 제목 · 단계 · 요청 요약 · 지금을 보이고, 정리 전인 말은 원문 그대로, 끝난 작업은 「끝난 요청 n ›」에 접는다', () => {
+    const w = board({ rows: [row('w1', { title: '표 고치기', stage: 'doing', brief: '열을 맞춘다', now: '시험 중' }), row('w2', { title: '옛 일', stage: 'done' })], loose: [{ at, text: '이것도 <해> 줘' }], stale: 1 })
+    const out = html(w)
+    for (const x of ['작업 설명', '표 고치기', '진행 중', '열을 맞춘다', '시험 중', '이것도 &lt;해&gt; 줘', '정리 전', '끝난 요청 1 ›']) expect(out).toContain(x)
+    expect(out).not.toContain('옛 일')
+    expect(workGroups(w)).toMatchObject({ open: [{ id: 'w1' }], done: [{ id: 'w2' }] })
+    // 줄이 하나뿐이면 끌 것이 없다
+    expect(out).not.toContain('draggable')
+  })
+
+  it('작업이 둘 이상이면 줄을 끌어 차례를 정한다. 다른 컴퓨터의 대화는 읽기만 한다', () => {
+    const rows = [row('w1'), row('w2')]
+    expect(html(board({ rows }))).toContain('draggable="true"')
+    expect(html(board({ rows, readonly: true }))).not.toContain('draggable')
+    // 다른 컴퓨터의 대화에는 입력란이 없다: 물어보기 버튼도 없다
+    expect(html(board({ rows, loose: [{ at, text: '말' }] }))).toContain('data-ui="작업 현황 물어보기"')
+    expect(html(board({ rows, loose: [{ at, text: '말' }], readonly: true }))).not.toContain('작업 현황 물어보기')
+  })
+
+  it('펼친 줄: 내 말(원문) · 바꿀 것 · 완료 조건 · 건드릴 영역 · 둔 곳과 링크. 원본이 있는 줄에는 바꿀 것이 없다', () => {
+    const pick = (to: () => void) => to
+    const own = renderToStaticMarkup(<Detail pick={pick} r={row('w1', { said: [{ at, text: '표를 <고쳐> 줘' }, { at: '2026-12-24T00:01:00.000Z', text: '열도 맞춰 줘' }], change: '표의 열', done: '시험 통과', areas: 'a.ts', place: 'claude/table' })} />)
+    for (const x of ['내 말', '표를 &lt;고쳐&gt; 줘', '열도 맞춰 줘', '바꿀 것', '표의 열', '완료 조건', '시험 통과', '건드릴 영역', 'a.ts', '둔 곳', 'claude/table']) expect(own).toContain(x)
+    expect(own.match(/data-ui="작업 설명 내 말"/g)).toHaveLength(2)
+    const linked = renderToStaticMarkup(<Detail pick={pick} r={row('w2', { sourced: true, spec: '.agents/specs/127.md', pr: { number: 7, url: 'https://github.com/o/r/pull/7' }, feedback: 'f1', task: { rid: 'chiral', id: 't1' } })} />)
+    for (const x of ['.agents/specs/127.md', 'PR #7 ›', 'href="https://github.com/o/r/pull/7"', '피드백 보고서 ›', '작업 노트 ›']) expect(linked).toContain(x)
+    expect(linked).not.toContain('바꿀 것')
+    // 주소를 모르는 PR은 글자만
+    expect(renderToStaticMarkup(<Detail pick={pick} r={row('w3', { pr: { number: 9 } })} />)).not.toContain('href')
+    // 차례를 옮길 수 있는 줄에만 「위로 · 아래로」
+    const moved = renderToStaticMarkup(<Detail pick={pick} r={row('w1')} move={{ from: null, drag: () => {}, drop: () => {}, step: () => {}, can: (_id, by) => by === 1 }} />)
+    expect(moved).toContain('data-ui="작업 설명 아래로"')
+    expect(moved).not.toContain('data-ui="작업 설명 위로"')
+  })
+
+  it('까닭 목록의 끝줄은 실제와 같다: 설명을 쓴 적이 없는 대화에는 앱이 알리지 않는다고 말한다', () => {
+    const stale = board({ loose: [{ at, text: '말' }], stale: 1 })
+    expect(staleFoot(stale)).toContain('아직 작업 설명을 쓰지 않았습니다')
+    expect(staleFoot({ ...stale, checked: at })).toContain('다음 말을 받을 때 함께 읽고 고칩니다')
+    expect(staleFoot({ ...stale, checked: at, readonly: true })).toContain('읽기만')
+    const out = renderToStaticMarkup(<StaleWhy work={stale} />)
+    expect(out).toContain('어느 작업에도 들지 않은 내 말 1개')
+    expect(out).toContain('직접 말해 주세요')
+  })
+
+  it('정리 전인 말은 가장 새 것 셋만 보이고 나머지는 「정리 전 n개 더 ›」에 접는다', () => {
+    const loose = [1, 2, 3, 4, 5].map((i) => ({ at: `2026-12-24T00:0${i}:00.000Z`, text: `말 ${i}` }))
+    const out = html(board({ loose, stale: 5 }))
+    expect(out.match(/data-ui="작업 설명 정리 전"/g)).toHaveLength(LOOSE_SHOWN)
+    for (const x of ['말 3', '말 4', '말 5', '정리 전 2개 더 ›']) expect(out).toContain(x)
+    expect(out).not.toContain('말 2')
+    expect(html(board({ loose: loose.slice(0, 3), stale: 3 }))).not.toContain('개 더')
+  })
+
+  it('지금 도는 차례의 말은 「정리 전」으로 보이되 걸린 것으로 세지 않는다', () => {
+    const w = board({ loose: [{ at, text: '옛 말' }, { at, text: '새 말' }], pending: 1, stale: 1 })
+    expect(staleLines(w)).toEqual(['어느 작업에도 들지 않은 내 말 1개 (아래 「정리 전」)'])
+    const running = board({ loose: [{ at, text: '새 말' }], pending: 1, stale: 0, checked: at })
+    expect(staleLines(running)).toEqual([])
+    expect(freshness(running, now)).toMatchObject({ stale: false })
+    expect(html(running)).toContain('새 말')
+  })
+
+  it('차례: 아직 하는 작업 사이에서만 옮기고 끝난 작업은 뒤에 둔다', () => {
+    const w = board({ rows: [row('w1'), row('w2', { stage: 'doing' }), row('w3'), row('w4', { stage: 'done' })] })
+    expect(movedOrder(w, 'w3', 'w1')).toEqual(['w3', 'w1', 'w2', 'w4'])
+    expect(movedOrder(w, 'w1', 'w3')).toEqual(['w2', 'w3', 'w1', 'w4'])
+    expect(steppedOrder(w, 'w2', -1)).toEqual(['w2', 'w1', 'w3', 'w4'])
+    expect(steppedOrder(w, 'w1', -1)).toBeUndefined()
+    expect(steppedOrder(w, 'w3', 1)).toBeUndefined()
+    expect(steppedOrder(w, 'w4', -1)).toBeUndefined()
+  })
+
+  it('물어보기는 새 칩 종류 없이 「고른 글」 칩으로 그 작업 · 그 말을 붙인다', () => {
+    const a = workAttach(row('w1', { title: '표 고치기', stage: 'doing', brief: '열을 맞춘다', now: '시험 중', pr: { number: 7 }, said: [{ at, text: '표를 고쳐 줘' }] }))
+    expect(a).toMatchObject({ kind: 'selection', ref: '작업 현황', label: '작업 · 표 고치기' })
+    expect(a.text).toBe('표 고치기\n요청: 열을 맞춘다\n단계: 진행 중\n지금: 시험 중\nPR #7\n내 말: 표를 고쳐 줘')
+    expect(looseAttach({ at, text: '이것도 해 줘\n둘째 줄' })).toMatchObject({ kind: 'selection', label: '정리 전 · 이것도 해 줘' })
+  })
+})

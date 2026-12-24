@@ -30,7 +30,7 @@ export function useBoard(id: string | undefined) {
   const now = useMinute()
   const rows = q.data ? boardRows(q.data, now) : []
   // 받지 못했으면 그 까닭 (11/26): 일이 없는 것과 구별한다
-  return { rows, counts: boardCounts(rows), error: q.data ? undefined : q.error?.message }
+  return { rows, counts: boardCounts(rows), work: q.data?.work, error: q.data ? undefined : q.error?.message }
 }
 
 /** Ids of the cards the user answers above the input: the same test as the dock itself (AgentAskDock.tsx dockPending) */

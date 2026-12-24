@@ -7,6 +7,7 @@ import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Ch
 export type { AgentKind, Reviewer, CentralKid, ChatJob, ContextBreakdown, ContextKey, ContextPart, ContextEntry, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
 export type { BoardKid, ChatBoard } from '@rw/core/contract/agentBoard'
+export type { WorkBoard, WorkRow, WorkSaid } from '@rw/core/contract/agentWork'
 
 /** 앱 고치기 대화의 rid (계약의 APP_RID와 같은 값. 값을 가져오면 화면 번들에 zod가 들어가서 여기 다시 적는다) */
 export const APP_RID = '_app'
@@ -44,6 +45,8 @@ export const agentChatsApi = {
   central: () => req('/api/agent-central').then((r) => json<CentralState>(r)),
   /** 그 대화가 관리하는 대화 (작업 현황, 12/23) */
   board: (id: string) => req(`${base}/${enc(id)}/board`).then((r) => json<ChatBoard>(r)),
+  /** 작업 설명의 차례를 사용자가 정한다 (12/24 명세 127): 작업 id를 볼 차례대로. 고친 작업 현황을 돌려준다 */
+  workOrder: (id: string, order: string[]) => req(`${base}/${enc(id)}/work-order`, send('POST', { order })).then((r) => json<ChatBoard>(r)),
   /** 중앙 새로 시작 (11/30): 넘길 요약 초안, 그리고 고친 요약으로 새 중앙을 열고 옛 중앙(from)을 보관 */
   freshDraft: () => req('/api/agent-central/fresh').then((r) => json<CentralFreshDraft>(r)),
   freshStart: (from: string, text: string) => req('/api/agent-central/fresh', send('POST', { from, text })).then(one),
