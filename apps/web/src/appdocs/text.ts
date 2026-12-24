@@ -1,4 +1,4 @@
-import { specFrontMatter, specSection } from '@rw/core'
+import { ideaApproved, specFrontMatter, specSection } from '@rw/core'
 
 /** 앱 문서의 글 한 장을 화면에 맞게 나눈다 (명세 133). 파일의 글은 바꾸지 않고, 보이는 자리만 정한다 */
 
@@ -60,7 +60,7 @@ export function splitDecisions(body: string): { how: string; decisions: string }
 }
 
 const QUOTE = /^\s*[-*]\s+사용자의 말/
-export interface Vision { text: string; quotes: string[]; ideas: { title: string; text: string; quotes: string[] }[]; aims: { title: string; text: string }[] }
+export interface Vision { text: string; quotes: string[]; ideas: { title: string; text: string; quotes: string[]; /** 앱에서 승인한 날 */ approved: string | null }[]; aims: { title: string; text: string }[] }
 /** 비전 글: 비전의 글과 사용자의 말, 승인 전의 새 생각, 공통 목적. 없는 칸은 비운다 */
 export function readVision(body: string): Vision {
   const lines = (name: string) => (specSection(body, name) ?? '').split('\n')
@@ -77,7 +77,7 @@ export function readVision(body: string): Vision {
   const vision = lines('비전')
   return {
     text: vision.filter((l) => !QUOTE.test(l)).join('\n').trim(), quotes: vision.filter((l) => QUOTE.test(l)).map(said),
-    ideas: items('비전에 더할 것'), aims: items('공통 목적').map(({ title, text }) => ({ title, text })),
+    ideas: items('비전에 더할 것').map((x) => ({ ...x, text: x.text.replace(/\s*\(승인: \d{4}-\d{2}-\d{2}\)\s*$/, ''), approved: ideaApproved(x.text) })), aims: items('공통 목적').map(({ title, text }) => ({ title, text })),
   }
 }
 
@@ -99,4 +99,15 @@ export function linkedPath(from: string, href: string): string | null {
     else if (s && s !== '.') seg.push(s)
   }
   return seg.join('/') || null
+}
+
+// ---------- 읽던 자리 ----------
+const plain = (s: string) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*_#>|\s-]/g, '')
+/** 화면에 보이던 글 토막이 든 줄의 자리. 찾지 못하면 0 */
+export function posOf(body: string, shown: string): number {
+  const key = plain(shown).slice(0, 14)
+  if (!key) return 0
+  let at = 0
+  for (const l of body.split('\n')) { if (plain(l).includes(key)) return at; at += l.length + 1 }
+  return 0
 }

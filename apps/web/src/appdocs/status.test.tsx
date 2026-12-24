@@ -9,6 +9,7 @@ import { ABOUT_INDEX } from '../about/pages'
 import { go } from '../router'
 import { qk } from '../queries'
 import { DocsHome } from './DocsHome'
+import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { docsModel } from './model'
 import { AskPage, groupsShown, nextAsk, openTo, pickedFirst, StatusPage, TodoPage } from './StatusPages'
 import { docTurns, turnCount } from './turns'
@@ -17,7 +18,7 @@ vi.mock('react', async (load) => ({ ...await load<typeof import('react')>(), use
 vi.mock('../router', async (load) => ({ ...await load<typeof import('../router')>(), go: vi.fn() }))
 
 const S = (n: number) => `.agents/specs/${n}-x.md`
-const spec = (n: number, o: { status?: string; ok?: boolean; conds?: string; ask?: string } = {}) => `---\narea: [가]\n${o.status ? `status: ${o.status}\n` : ''}---\n# ${n} 명세 ${n}\n\n**목표.** 가.\n\n${o.ask ? `**정할 것.**\n${o.ask}\n\n` : ''}**완료 조건.**\n${o.conds ?? '- C1. 하나 (시험)'}\n\n**승인.** ${o.ok ? '2026-12-20 사용자: 「승인」' : '승인 전.'}\n`
+const spec = (n: number, o: { status?: string; ok?: boolean; conds?: string; ask?: string } = {}) => `---\narea: [가]\n${o.status ? `status: ${o.status}\n` : ''}---\n# ${n} 명세 ${n}\n\n${o.status ? OWN : ''}**목표.** 가.\n\n${o.ask ? `**정할 것.**\n${o.ask}\n\n` : ''}**완료 조건.**\n${o.conds ?? '- C1. 하나 (시험)'}\n\n**승인.** ${o.ok ? '2026-12-20 사용자: 「승인」' : '승인 전.'}\n${o.status ? COMPARED : ''}`
 const CHECK = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n- C2. 둘 (사용자 확인)\n- C3. 셋 (사용자 확인)'
 const ASK = '- Q1. 무엇으로 할까?\n  - 배경: 셋 가운데 하나다.\n  - 선택: 가 — 빠르다\n  - 선택: 나 — 싸다'
 const TEXTS: Record<string, string> = {
@@ -28,8 +29,8 @@ const TODO = `# 할 일\n\n## 내가 할 일\n\n${[1, 2, 3, 4, 5].map((n) => `- 
 const read = (p: string) => readSpecDoc(TEXTS[p]!, { file: p })
 const specs = Object.keys(TEXTS).map(read), todos = openTodos(readTodo(TODO), specs)
 const list: AppDocs = {
-  source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts: [],
-  docs: Object.keys(TEXTS).map((p) => ({ path: p, title: { ko: read(p).title }, summary: null, updated: '2026-12-20', locked: false, spec: read(p) })),
+  source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts: [], ...CALM,
+  docs: Object.keys(TEXTS).map((p) => ({ path: p, title: { ko: read(p).title }, summary: null, updated: '2026-12-20', locked: false, spec: read(p), ...PLAIN })),
   todo: { mine: todos.mine.map(({ id, title }) => ({ id, title })), asks: todoAsks(todos).map(({ id, title, todo }) => ({ id, title, todo })) },
 }
 const pr = (number: number, trusted: boolean) => ({ number, title: trusted ? '우리 PR' : '남의 PR 제목', branch: `b${number}`, files: ['a.ts'], updatedAt: '2026-12-24T00:00:00Z', url: `https://github.com/a/b/pull/${number}`, trusted })
@@ -57,8 +58,9 @@ describe('문서 홈 (C4)', () => {
     expect(rows.filter((x) => x!.startsWith('손일'))).toHaveLength(5)
     expect(home).toContain('명세 6개 모두 보기')
   })
-  it('답하는 버튼을 그리지 않는다 (읽기만 한다)', () => {
-    for (const html of [home, draw(<StatusPage model={model} />), draw(<TodoPage model={model} />), draw(<AskPage model={model} id={`${S(2)}#Q1`} />)]) expect(html).not.toMatch(/>(승인|맞음|다름|답하기|에이전트에게 맡기기)</)
+  it('고칠 수 없는 앱에는 답하고 끝내는 버튼이 없다', () => {
+    const model = docsModel({ list: { ...list, editable: false }, index: ABOUT_INDEX, about: [], lang: 'ko' })
+    for (const html of [draw(<DocsHome model={model} />), draw(<StatusPage model={model} />), draw(<TodoPage model={model} />), draw(<AskPage model={model} id={`${S(2)}#Q1`} />)]) expect(html).not.toMatch(/>(승인|맞음|다름|답하기|했음|할 일 더하기|에이전트에게 맡기기)</)
   })
 })
 

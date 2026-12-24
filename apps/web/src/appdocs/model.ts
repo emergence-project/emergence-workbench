@@ -1,6 +1,6 @@
-import { isProtected, type SpecDoc, type SpecState } from '@rw/core'
+import { docTabOf, docWay, isProtected, type SpecDoc, type SpecState } from '@rw/core'
 import { aboutAreas, type AboutIndex, type DocTab } from '@rw/core/contract/aboutIndex'
-import type { AppDoc, AppDocs, AppDocSource } from '../api'
+import type { AppDoc, AppDocCheck, AppDocs, AppDocSource, AppDocWrite } from '../api'
 import type { AboutPart } from '../about/types'
 import { sectionAnchor } from '../about/places'
 import type { Route } from '../router'
@@ -231,6 +231,11 @@ export function docsModel({ list, index, about, lang, paired, moved }: ModelInpu
     row: (path: string, from?: string) => allRows.find((r) => r.path === path && (from ? r.sources.some((s) => s.id === from) : r.sources.length === 0)),
     /** 이 영역을 적은 목표와 명세 */
     inArea: (area: string) => allRows.filter((r) => r.area.includes(area) && !heads.has(r.path)),
+    /** 사용자가 그 글을 고치는 방식 (서버와 같은 core docWay). 고칠 수 없는 앱이면 undefined */
+    way: (path: string, spec?: SpecDoc | null) => { const d = docs.get(path); return list?.editable ? docWay(path, { tab: docTabOf(index.tabs, path), chars: d?.chars ?? 0, spec: spec ?? d?.spec }) : undefined },
+    editable: !!list?.editable, writes: list?.writes ?? [], checks: list?.checks ?? [],
+    /** 「건드릴 영역」 가운데 고위험 · 잠긴 파일 */
+    risk: (path: string, from?: string) => (from ? list?.drafts.find((d) => d.path === path && d.sources.some((s) => s.id === from)) : docs.get(path))?.risk ?? [],
     /** 내 차례: 레일 · 알림 종 · 폰과 같은 목록 (turns.ts) */
     turns: docTurns(list),
     areaName: (ko: string) => { const a = aboutAreas(index).find((x) => x.name.ko === ko); return a ? a.name[lang] : ko },

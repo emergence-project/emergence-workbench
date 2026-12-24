@@ -5,7 +5,7 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, conceptsApi, figuresApi, papersApi } from './api'
-import { TURN, useDocTurns, type DocTurn } from './appdocs/turns'
+import { TURN, useDocTurns, useLockedMerged, type DocTurn } from './appdocs/turns'
 import { askPart, ruleShown, useRuleAsks } from './ResearchTables'
 import { useElsewhereNews } from './elsewhereNews'
 import { plural, t } from './i18n'
@@ -46,7 +46,7 @@ export function useNoticeCounts(): Omit<Notice, 'key'>[] {
   const suggested = suggestedNames.length
   const repos = useReposDiffCount()
   const asks = useRuleAsks()
-  const docs = useDocTurns()
+  const docs = useDocTurns(), merged = useLockedMerged()
   const knowledge = useKnowledgeCheckCount()
   const broken = useBrokenFigureCount()
   const answered = papers?.check.answered ?? 0
@@ -58,8 +58,10 @@ export function useNoticeCounts(): Omit<Notice, 'key'>[] {
     // 결정을 기다리는 규칙 · 실험 (소개 › 실험, 11/27): 답은 그 표에서 한다
     ...asks.map((r) => ({ kind: 'about' as const, need: true, place: APP_RID, text: t(`결정할 ${r.entry.kind === 'experiment' ? '실험' : '규칙'}: ${r.entry.rule}`, `${r.entry.kind === 'experiment' ? 'Experiment' : 'Rule'} to decide: ${ruleShown(r.entry).rule}`), open: () => go({ page: 'about', part: askPart(r) }) })),
     ...docs.map((x) => ({ kind: 'doc' as const, need: true, place: APP_RID, id: x.key, n: x.n, text: docText(x), open: () => go(x.to) })),
+    // 합친 잠긴 글은 하나에 소식 하나다 (명세 133 C8). 되돌리기는 그 글 위에 있다
+    ...merged.map((x) => ({ kind: 'doc' as const, need: false, place: APP_RID, id: `merged:${x.id}`, n: 1, at: x.at, text: t(`잠긴 글을 합쳤습니다: ${x.title}`, `Locked doc merged: ${x.title}`), open: () => go({ page: 'docs', view: 'doc', id: x.path }) })),
     { kind: 'person', need: false, place: NETWORK, n: suggested, text: t(`새로 추천된 사람 ${suggested}명`, `${suggested} newly suggested people`), open: () => go({ page: 'network' }), read: () => markSuggestionsSeen(suggestedNames) },
     { kind: 'answer', need: false, place: PAPERS, n: answered, text: t(`답이 온 논문 질문 ${answered}개`, `${plural(answered, 'paper question')} answered`), open: () => go({ page: 'shelf' }) },
     ...(elsewhere ? [elsewhere] : []),
-  ], [knowledge, broken, repos, asks, docs, suggested, suggestedNames, answered, elsewhere])
+  ], [knowledge, broken, repos, asks, docs, merged, suggested, suggestedNames, answered, elsewhere])
 }

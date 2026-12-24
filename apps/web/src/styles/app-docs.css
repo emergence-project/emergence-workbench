@@ -84,3 +84,16 @@
 .ad-given { margin: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ad-next { margin: var(--sp-5) 0 0; }
 @media (max-width: 760px) { .ad-home { grid-template-columns: minmax(0, 1fr); } }
+
+/* 고치기와 승인 (명세 133 PR 5) */
+.ad-acts.is-next { margin-left: 0; }
+.ad-edit-head .crumb { flex: 0 1 auto; }
+.ad-kept { font-size: var(--fs-xs); white-space: nowrap; }
+.ad-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); margin: var(--sp-2) 0 0; }
+.ad-public { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }
+.ad-own { margin: var(--sp-3) 0 0; }
+.ad-own .ad-line-title, .ad-own .ad-line-sub { display: block; }
+.ad-hunk { margin: 0 0 var(--sp-3); }
+.ad-hunk-at { font-size: var(--fs-xs); }
+.ad-said, .ad-impact { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ad-said { padding: 0 0 0 var(--sp-3); border-left: 3px solid var(--line-strong); color: var(--text-2); }

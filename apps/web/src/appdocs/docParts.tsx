@@ -10,6 +10,7 @@ import { Card } from '../parts/Card'
 import { Tag, TagButton } from '../parts/Tag'
 import { go, href, type Route } from '../router'
 import { AgentLine, claimsOn, useSpecClaims } from './claims'
+import { useDrafts } from './drafts'
 import type { BundleCard, DocCard, DocsModel, SpecRow } from './model'
 
 /** 앱 문서의 상자와 태그 (명세 133). 상자는 앱의 카드 틀(parts/Card)이고, 글 한 장이나 묶음 하나만 상자로 보인다 */
@@ -73,9 +74,12 @@ const TitleLink = ({ to, children }: { to: Route; children: string }) => <TextBu
 const ico = (icon: ReactNode) => <span className="ad-ico" aria-hidden>{icon}</span>
 const Untranslated = () => <Tag line dim>{t('번역 전', 'Not translated')}</Tag>
 
+/** 고치다 만 글의 표시: 이 컴퓨터에만 있다 */
+function DraftTag({ path }: { path: string }) { return useDrafts().some((d) => d.path === path) ? <Tag line dim data-ui="고치다 만 글 표시">{t('고치다 만 글', 'Unfinished edit')}</Tag> : null }
+
 export function DocBox({ card, line, title, date, end, flag }: { card: DocCard; /** 접힌 한 줄 (기록) */ line?: boolean; title?: string; date?: string | null; /** 제목 줄 끝의 글 */ end?: ReactNode; flag?: ReactNode }) {
   return <li><Card link line={line} data-ui="글 상자" data-ui-item={card.title} onClick={() => go(card.to)}
-    top={<>{ico(Icon.manuscript)}<TitleLink to={card.to}>{title ?? card.title}</TitleLink>{card.untranslated && <Untranslated />}{flag}{end}{when(date ?? null)}</>}
+    top={<>{ico(Icon.manuscript)}<TitleLink to={card.to}>{title ?? card.title}</TitleLink>{card.untranslated && <Untranslated />}<DraftTag path={card.path} />{flag}{end}{when(date ?? null)}</>}
     bottom={!line && card.fileName && <code className="ad-file">{card.fileName}</code>}>
     {!line && card.summary && <div className="ad-sum">{card.summary}</div>}
   </Card></li>
@@ -104,7 +108,7 @@ export function SpecBox({ model, row, tab, chats, areas = true, foot, below }: {
   ].filter(Boolean)
   return <li><Card link data-ui={s?.kind === 'goal' ? '목표 상자' : '명세 상자'} data-ui-item={row.title} onClick={() => open(row)}
     top={<>{ico(Icon.manuscript)}{row.trusted ? <TitleLink to={row.to}>{row.title}</TitleLink> : <span className="kcard-title" title={row.title}>{row.title}</span>}
-      {areas && <AreaTags model={model} area={row.area} tab={tab} />}<StateTags row={row} />{when(row.updated)}</>}
+      {areas && <AreaTags model={model} area={row.area} tab={tab} />}<StateTags row={row} />{!source && <DraftTag path={row.path} />}{when(row.updated)}</>}
     bottom={bottom.length > 0 && bottom}>
     {(row.summary || goal) && <div className="ad-r2"><div className="ad-sum">{row.summary}</div>
       {goal && <TextButton sm className="ad-up" data-ui="상위 목표" title={goal.title} href={href(goal.to)} onClick={inside()}>{t('목표', 'Goal')}: {goal.short} ›</TextButton>}</div>}

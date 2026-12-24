@@ -16,6 +16,7 @@ import { qk, queryClient } from '../queries'
 import { AgentLine, claimsOn, claimsOutside, DocAgentPanel, takeOf } from './claims'
 import { docsRailRoute, DocsRailCount } from './DocsRail'
 import { DocsSide } from './DocsSide'
+import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { docsModel } from './model'
 import { docTurns, turnCount } from './turns'
 
@@ -23,11 +24,11 @@ import { docTurns, turnCount } from './turns'
 vi.mock('react', async (load) => ({ ...await load<typeof import('react')>(), useSyncExternalStore: (_: unknown, now: () => unknown) => now() }))
 
 const S = (n: number) => `.agents/specs/${n}-x.md`
-const text = (n: number, o: { status?: string; ok?: boolean; conds?: string; ask?: string } = {}) => `---\narea: [가]\n${o.status ? `status: ${o.status}\n` : ''}---\n# ${n} 명세 ${n}\n\n**목표.** 가.\n\n${o.ask ? `**정할 것.**\n${o.ask}\n\n` : ''}**완료 조건.**\n${o.conds ?? '- C1. 하나 (시험)'}\n\n**승인.** ${o.ok ? '2026-12-20 사용자: 「승인」' : '승인 전.'}\n`
+const text = (n: number, o: { status?: string; ok?: boolean; conds?: string; ask?: string } = {}) => `---\narea: [가]\n${o.status ? `status: ${o.status}\n` : ''}---\n# ${n} 명세 ${n}\n\n${o.status ? OWN : ''}**목표.** 가.\n\n${o.ask ? `**정할 것.**\n${o.ask}\n\n` : ''}**완료 조건.**\n${o.conds ?? '- C1. 하나 (시험)'}\n\n**승인.** ${o.ok ? '2026-12-20 사용자: 「승인」' : '승인 전.'}\n${o.status ? COMPARED : ''}`
 const CHECK = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n- C2. 둘 (사용자 확인)\n- C3. 셋 (사용자 확인)'
 const docs = (texts: Record<string, string>, drafts: AppDocs['drafts'] = []): AppDocs => ({
-  source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts, todo: { mine: [], asks: [] },
-  docs: Object.entries(texts).map(([p, one]) => ({ path: p, title: { ko: `글 ${p}` }, summary: null, updated: '2026-12-01', locked: false, spec: readSpecDoc(one, { file: p }) })),
+  source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts, todo: { mine: [], asks: [] }, ...CALM,
+  docs: Object.entries(texts).map(([p, one]) => ({ path: p, title: { ko: `글 ${p}` }, summary: null, updated: '2026-12-01', locked: false, spec: readSpecDoc(one, { file: p }), ...PLAIN })),
 })
 const claim = (o: Partial<SpecClaim> = {}): SpecClaim => ({ spec: S(1), by: 'line', pr: 7, url: 'https://github.com/a/b/pull/7', title: '초안', branch: 'codex/fix', draft: true, empty: true, updated: '2026-12-24T00:00:00Z', stalled: false, holder: { kind: 'outside' }, ...o })
 const claims = (...list: SpecClaim[]): SpecClaims => ({ claims: list, at: '2026-12-24T00:00:00Z', error: null })
@@ -43,7 +44,7 @@ describe('앱 문서의 내 차례 (C7)', () => {
   const list = { ...docs({ [S(1)]: text(1, { status: '승인 기다림' }), [S(2)]: text(2, { ok: true, conds: CHECK }), [S(3)]: text(3, { ok: true, ask: '- Q1. 무엇으로 할까?\n- Q2. 언제 할까?\n  - 답: 내일' }), [S(4)]: text(4, { ok: true }) }), todo: { mine: [{ id: '손으로 할 일', title: '손으로 할 일' }], asks: [{ id: '72#Q1', title: '언제 옮길까?', todo: '옮기기' }] } }
   it('승인할 글 · 정할 것 · 확인 항목 · 내가 할 일을 저마다 세고, 다른 계정의 PR과 설치한 앱은 세지 않는다', () => {
     expect(docTurns(list).map((x) => [x.kind, x.path, x.n])).toEqual([['approve', S(1), 1], ['ask', S(3), 1], ['ask', TODO_FILE, 1], ['check', S(2), 2], ['mine', TODO_FILE, 1]])
-    const theirs = { path: S(9), title: 'PR', trusted: false, updated: null, spec: null, sources: [{ id: 'pr:9', kind: 'pr' as const, name: 'x', pr: 9, url: null }] }
+    const theirs = { path: S(9), title: 'PR', trusted: false, updated: null, spec: null, risk: [], sources: [{ id: 'pr:9', kind: 'pr' as const, name: 'x', pr: 9, url: null }] }
     expect(docTurns({ ...list, drafts: [theirs] })).toHaveLength(5)
     expect(docTurns({ ...list, admin: false })).toEqual([])
   })

@@ -5,13 +5,14 @@ import { t } from '../i18n'
 import { appDocsApi, type AppDocs } from '../api'
 import { qk } from '../queries'
 import type { Route } from '../router'
+import { lockedMerged } from './writes'
 
 /**
  * 앱 문서에서 내가 할 것 (명세 133 C7): 레일 · 왼쪽 목록 · 문서 홈 · 알림 종 · 폰의 「차례」가 모두 이 목록 하나를 센다.
- * approve = 승인할 글, ask = 답하지 않은 「정할 것」(명세 · 목표 · 할 일), check = 사용자 확인만 남은 조건, mine = 할 일 파일의 「내가 할 일」. 다른 계정의 PR은 세지 않는다.
+ * approve = 승인할 글(합치기 전 브리핑과 에이전트가 고친 글도), stuck = 막힌 PR, ask = 답하지 않은 「정할 것」(명세 · 목표 · 할 일), check = 사용자 확인만 남은 조건, mine = 할 일 파일의 「내가 할 일」. 다른 계정의 PR은 세지 않는다.
  */
 export interface DocTurn {
-  kind: 'approve' | 'ask' | 'check' | 'mine'
+  kind: 'approve' | 'stuck' | 'ask' | 'check' | 'mine'
   /** 줄마다 다르다 (물음은 한 글에 여럿일 수 있다) */
   key: string
   path: string
@@ -21,6 +22,8 @@ export interface DocTurn {
   doc: SpecDoc['kind'] | 'todo'
   /** 물음이 적힌 글의 이름 */
   of?: string
+  /** 명세 · 목표의 상태가 아니라 고친 글 때문에 온 차례면 그 까닭 */
+  why?: string
   /** 이 줄이 뜻하는 수: 확인은 그 항목의 수, 나머지는 하나 */
   n: number
   updated: string | null
@@ -40,8 +43,15 @@ export function docTurns(list: AppDocs | undefined): DocTurn[] {
   const ask = (id: string, title: string, o: Pick<DocTurn, 'path' | 'doc' | 'of' | 'from' | 'updated'>): DocTurn => ({ kind: 'ask', key: `ask:${id}`, title, n: 1, to: askRoute(id), ...o })
   // 일이 멈춘 물음(진행 중인 명세의 것)이 먼저다
   const asked = docs.flatMap((d) => (d.spec ? [{ ...d, spec: d.spec }] : [])).sort((a, b) => Number(b.spec.state === '진행 중') - Number(a.spec.state === '진행 중'))
+  // 앱이 연 PR 가운데 사용자가 정할 것. 맡긴 대화가 있으면 그 대화가 묻는다
+  const name = (path: string) => list.docs.find((d) => d.path === path)?.title.ko ?? path
+  const pr = (kind: 'approve' | 'stuck', id: string, path: string, why: string, updated: string): DocTurn => ({ kind, key: `${kind}:write:${id}`, path, title: name(path), doc: path === TODO_FILE ? 'todo' : 'spec', why, n: 1, updated, to: { page: 'docs', view: 'doc', id: path } })
+  const writes = (state: string[], kind: 'approve' | 'stuck', why: (s: string) => string) => list.writes.filter((w) => state.includes(w.state) && !(w.state === 'blocked' && w.chat)).map((w) => pr(kind, w.id, w.path, why(w.state), w.at))
   return [
     ...of('approve', (s) => (s.state === '승인 기다림' ? 1 : 0)),
+    ...writes(['briefing'], 'approve', () => t('합치기 전 브리핑', 'Briefing before merging')),
+    ...list.checks.filter((c) => c.kind === 'words' && c.state === 'done').map((c) => pr('approve', c.id, c.path, t('에이전트가 고친 글', 'Drafted by an agent'), c.at)),
+    ...writes(['blocked', 'changed'], 'stuck', (s) => (s === 'changed' ? t('그새 글이 바뀜', 'The doc changed meanwhile') : t('합치지 못함', 'Not merged'))),
     ...asked.flatMap(({ spec, path, title, from, updated }) => specAsks(spec).map(({ id, q }) => ask(id, q.text, { path, doc: spec.kind, of: spec.short ?? title, updated, ...(from && { from }) }))),
     ...list.todo.asks.map((x) => ask(x.id, x.title, { path: TODO_FILE, doc: 'todo', of: x.todo, updated: null })),
     ...of('check', (s) => (s.state === '확인 기다림' ? s.checks.length : 0)),
@@ -54,6 +64,7 @@ export const todoRoute = (id?: string): Route => ({ page: 'docs', view: 'todo', 
 /** 갈래의 이름과 뜻 한 줄 (문서 홈 · 알림) */
 export const TURN: { kind: DocTurn['kind']; ui: string; name: string; note?: string }[] = [
   { kind: 'approve', ui: '승인할 글', name: t('승인할 글', 'To approve') },
+  { kind: 'stuck', ui: '막힌 PR', name: t('막힌 PR', 'Blocked pull requests'), note: t('저장한 글이 합쳐지지 않았습니다', 'Saved text that was not merged') },
   { kind: 'ask', ui: '정할 것', name: t('정할 것', 'To decide'), note: t('답해야 일이 이어집니다', 'Work waits for your answer') },
   { kind: 'check', ui: '확인 항목', name: t('확인 항목', 'To check'), note: t('다 만든 것을 써 봅니다', 'Try what has been built') },
   { kind: 'mine', ui: '내가 할 일', name: t('내가 할 일', 'My to-dos'), note: t('에이전트가 대신할 수 없습니다', 'Agents cannot do these for you') },
@@ -61,7 +72,13 @@ export const TURN: { kind: DocTurn['kind']; ui: string; name: string; note?: str
 export const turnCount = (turns: readonly DocTurn[]) => turns.reduce((sum, x) => sum + x.n, 0)
 
 /** 어느 화면에서나 (레일 · 알림 종 · 폰). 앱 문서 화면과 같은 요청이라 수가 갈리지 않는다 */
+const useList = () => useQuery({ queryKey: qk.appDocs, queryFn: appDocsApi.list, staleTime: 60_000, refetchInterval: 5 * 60_000, retry: false }).data
 export function useDocTurns(): DocTurn[] {
-  const { data } = useQuery({ queryKey: qk.appDocs, queryFn: appDocsApi.list, staleTime: 60_000, refetchInterval: 5 * 60_000, retry: false })
+  const data = useList()
   return useMemo(() => docTurns(data), [data])
+}
+/** 이레 안에 합친 잠긴 글 (알림 종의 소식) */
+export function useLockedMerged(): { id: string; path: string; title: string; at: string }[] {
+  const data = useList()
+  return useMemo(() => lockedMerged(data?.writes ?? []).map((w) => ({ id: w.id, path: w.path, at: w.at, title: data?.docs.find((d) => d.path === w.path)?.title.ko ?? w.path })), [data])
 }
