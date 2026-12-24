@@ -34,7 +34,8 @@ export class FeedbackChats extends SharedChats {
   /** 피드백 그림 창에서 붙인 그림 (12/23): 화면은 피드백 폴더 기준 경로만 알므로, 에이전트가 읽을 수 있게 그 폴더째로 바꾼다 */
   override send(id: string, m: SendBody, prompt?: string): Chat {
     const dir = this.deps.feedback?.dir
-    if (!dir || !m.attach?.some((a) => FEEDBACK_PICTURE.test(a.ref))) return super.send(id, m, prompt)
+    // 피드백을 맡은 대화에서만 (명세 131): 다른 대화의 pictures/는 그 저장소의 폴더다
+    if (!dir || !m.attach?.some((a) => FEEDBACK_PICTURE.test(a.ref)) || !keysOf(this.must(id)).length) return super.send(id, m, prompt)
     return super.send(id, { ...m, attach: m.attach.map((a) => (a.kind === 'file' && FEEDBACK_PICTURE.test(a.ref) ? { ...a, ref: path.join(dir, a.ref) } : a)) }, prompt)
   }
 

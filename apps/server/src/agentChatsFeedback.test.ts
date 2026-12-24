@@ -426,6 +426,19 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(prompts.at(-1)).toContain('file (Read): apps/web/src/pictures/a.png')
   })
 
+  // 전에는 대화가 피드백을 맡았는지 보지 않아, 맨 위에 pictures/ 폴더가 있는 프로젝트의 그림을 붙이면 피드백 폴더의 경로로 바뀌었다 (12/23 검토 FB-3)
+  it('피드백을 맡지 않은 대화에서 붙인 pictures/ 파일의 경로는 바꾸지 않는다 (명세 131)', async () => {
+    const attach = [{ kind: 'file' as const, ref: 'pictures/fig1.png', label: 'fig1' }]
+    for (const rid of ['p1', '_app']) {
+      const id = chats.create({ rid, text: '시작' }).id
+      await idle(id)
+      chats.send(id, { text: '이 그림을 봐 줘', attach })
+      await idle(id)
+      expect(prompts.at(-1)).toContain('file (Read): pictures/fig1.png')
+      expect(prompts.at(-1)).not.toContain(path.join(fb, 'pictures'))
+    }
+  })
+
   // 전에는 피드백 대화의 PR은 앱이 합친 것만 알았다: 설정이 「합치지 않음」 · 「승인 뒤」여서 사용자가 손으로 합치면
   // 그 대화는 끝내 합쳐지지 않은 것으로 남아, 고친 파일을 다른 앱 고치기 대화가 못 고치고 반영됨 · 보관 · 작업 폴더 치우기도 오지 않았다
   it('피드백 대화의 PR을 사용자가 손으로 합쳐도 알아챈다: 합친 것으로 적고, 앱에 들어오면 반영됨', async () => {
