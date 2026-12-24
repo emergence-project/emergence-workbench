@@ -124,7 +124,7 @@ export function fixture(files: Record<string, string> = {}) {
   /** 이 서버가 다시 켜진 것처럼 새로 만든다 */
   const start = () => {
     let writer: AppDocsWriter | undefined, checker: ReturnType<typeof appDocsChecker> | undefined
-    const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, saved: (p, from) => writer?.pending.saved(p, from) ?? null, writes: () => writer?.pending.writes() ?? [], checks: () => checker?.rows() ?? [] }
+    const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, saved: (p, from) => writer?.pending.saved(p, from) ?? null, marks: (p) => writer?.pending.marks(p) ?? { pressed: {}, opened: null }, writes: () => writer?.pending.writes() ?? [], checks: () => checker?.rows() ?? [] }
     const docs = appDocsReader({ root, admin: true, chats: base, pending, now: () => 0 })
     const now = () => new Date(Date.parse(`${DAY}T12:00:00`) + st.later)
     writer = appDocsWriter({ docs, work, configDir: config, chats: () => chats, now, online: async () => !st.down, refresh: async () => { if (st.down || st.stale) throw new Error('offline'); g(root, 'fetch', '-q', 'origin') }, stopPr: async (n) => { stopped.push(n) } })

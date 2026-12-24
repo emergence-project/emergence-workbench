@@ -3,7 +3,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { docHunks, mergeDoc, oneLineWords, setFront } from '@rw/core'
+import { docHunks, mergeDoc, oneLineWords, pressedLine, replayMarks, setFront } from '@rw/core'
 import type { Chat, NewChatBody } from '@rw/core/contract/agentChats'
 import type { AppDocWrite } from '@rw/core/contract/appDocs'
 import type { SpecClaims } from '@rw/core/contract/appSpecs'
@@ -21,7 +21,7 @@ export const Job = z.object({
   id: z.string(), path: z.string(), from: z.string().nullable(), title: z.string(), locked: z.boolean(),
   files: z.record(z.string(), z.object({ before: z.string(), after: z.string() })),
   state: z.enum(['queued', 'opening', 'waiting', 'briefing', 'blocked', 'changed', 'told', 'merged']),
-  did: z.array(z.enum(['save', 'approve', 'cancel', 'answer', 'done', 'add', 'idea', 'front', 'words', 'undo', 'compare'])),
+  did: z.array(z.enum(['save', 'approve', 'cancel', 'answer', 'done', 'add', 'idea', 'front', 'words', 'undo', 'compare', 'confirm', 'reject', 'repick', 'reopen', 'review'])),
   /** PR 설명의 줄들과 허락 줄에 적을 말 */
   lines: z.array(z.string()), permits: z.array(z.string()), notes: z.array(Note),
   dir: z.string(), branch: z.string(),
@@ -32,6 +32,10 @@ export const Job = z.object({
   landed: z.boolean().default(false),
   /** 다섯 칸이 승인한 글에서 사용자의 저장만큼만 달라진 글들: PR에 그 칸의 해시를 적는다 (appDocsApproval.ts savedLine). 다른 것이 섞이면 뺀다 */
   saved: z.array(z.string()).default([]),
+  /** 사용자가 화면에서 누른 「확인함」(조건의 글의 해시와 날짜)과 거둔 것(null): PR에 적어야 확인으로 센다 (core pressedLine) */
+  pressed: z.record(z.string(), z.object({ sum: z.string(), date: z.string() }).nullable()).default({}),
+  /** 「다시 열기」로 `archive/`에서 꺼내 옮길 자리 */
+  opened: z.string().nullable().default(null),
   /** PR을 보는 사이를 벌리는 데 쓴다: 이 상태가 된 때 · 마지막으로 본 때 · 이레가 지나 그만 봄 */
   since: z.string().default(''), looked: z.string().default(''), stopped: z.boolean().default(false),
 })
@@ -48,13 +52,26 @@ export interface DocChats {
   specClaims(): Promise<SpecClaims>
 }
 
-/** 앱이 견준 결과를 적는 일: 사용자가 한 것이 아니라 잃을 말이 없다 */
-export const byApp = (j: Job) => j.did.every((x) => x === 'compare')
+/** 앱이 견준 결과나 확인한 결과를 적는 일: 사용자가 한 것이 아니라 잃을 말이 없다 */
+export const byApp = (j: Job) => j.did.every((x) => x === 'compare' || x === 'review')
 /** PR 없이 맡긴 대화만 적힌 일은 보낼 이도 볼 PR도 없어 멈춘다 (12/25 전에 적힌 것에 있다): 앱이 PR을 연다 */
 export const unstick = (j: Job): Job => (j.chat && !j.pr && !['told', 'changed', 'merged'].includes(j.state) ? { ...j, chat: null, state: 'opening', looked: '', stopped: false } : j)
+/** 완료의 확인에서 적는 일: 앱의 PR로만 가고, 앞의 글로 되돌리는 대신 「다시 고르기」로 고친다 */
+const MARKS: readonly Did[] = ['confirm', 'reject', 'repick', 'reopen', 'review']
+export const onlyMarks = (j: Job) => j.did.length > 0 && j.did.every((x) => MARKS.includes(x))
+/** 이 일을 그새 바뀐 글(now)에 얹은 글. 확인만 적은 일은 그 조건이 그대로일 때만 얹는다. 얹지 못하면 null */
+export const onto = (j: Job, f: { before: string; after: string }, now: string): string | null => {
+  if (now === f.before) return f.after
+  if (onlyMarks(j)) return j.opened ? null : replayMarks(f.before, f.after, now)
+  const m = mergeDoc(f.before, f.after, now)
+  return m.missed.length ? null : m.text
+}
+export const canUndo = (j: Job) => !j.did.some((x) => MARKS.includes(x))
 
 /** 견준 결과를 적는 PR의 제목 끝 */
 export const COMPARED_TITLE = '견준 결과를 적음'
+/** 확인 대화의 결과를 적는 PR의 제목 끝 */
+export const REVIEWED_TITLE = '확인한 결과를 적음'
 const REGULAR = 0o170000
 /** 고칠 수 있는 자리: 저장소 안의 보통 파일. 링크나 폴더 밖이면 던진다 */
 export function safeFile(dir: string, rel: string): string {
@@ -78,14 +95,14 @@ export const overlay = (jobs: Job[], p: string, text: string, from: string | nul
     const f = j.files[p]
     if (!f || j === but || j.landed || j.state === 'changed' || j.from !== from) continue
     if (out === f.before) out = f.after
-    else if (j.state !== 'merged' && j.state !== 'told' && out !== f.after) { const m = mergeDoc(f.before, f.after, out); if (!m.missed.length) out = m.text }
+    else if (j.state !== 'merged' && j.state !== 'told' && out !== f.after) out = onto(j, f, out) ?? out
   }
   return out
 }
 /** 화면에 주는 꼴 */
 export const wireOf = (j: Job, jobs: Job[]): AppDocWrite => ({
   id: j.id, path: j.path, files: Object.keys(j.files), state: j.state, did: j.did, locked: j.locked, highRisk: highRiskFiles(Object.keys(j.files)).length > 0, pr: j.pr, error: j.error, chat: j.chat, at: j.at, ...(j.from && { from: j.from }),
-  undo: j.state === 'merged' && !jobs.some((x) => x !== j && x.at > j.at && x.path in j.files),
+  undo: j.state === 'merged' && canUndo(j) && !jobs.some((x) => x !== j && x.at > j.at && x.path in j.files),
 })
 export const diffOf = (a: string, b: string) => docHunks(a, b).map((h) => [...h.del.map((l) => `- ${l}`), ...h.add.map((l) => `+ ${l}`)].join('\n')).join('\n…\n')
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR
@@ -154,8 +171,9 @@ export const quoted = (s: string) => oneLineWords(s).replace(/[<>`]/g, '').repla
 export const bodyOf = (j: Job): string => {
   const files = Object.keys(j.files), risky = highRiskFiles(files), about = files.some((f) => f.startsWith('docs/about/'))
   return [
-    j.did.every((x) => x === 'compare') ? '승인하기 전에 다른 에이전트가 견준 결과를 앱이 적은 PR입니다.' : '사용자가 앱 문서 화면에서 한 일로 앱이 연 PR입니다.', '',
-    ...j.lines.map((l) => `- ${l}`), ...files.map((f) => `- 바꾼 글: \`${f}\``), '',
+    j.did.every((x) => x === 'compare') ? '승인하기 전에 다른 에이전트가 견준 결과를 앱이 적은 PR입니다.' : j.did.every((x) => x === 'review') ? '앱이 연 확인 대화의 결과를 앱이 적은 PR입니다.' : '사용자가 앱 문서 화면에서 한 일로 앱이 연 PR입니다.', '',
+    ...j.lines.map((l) => `- ${l}`), ...files.map((f) => `- 바꾼 글: \`${f}\``), ...(j.opened ? [`- 옮긴 자리: \`${j.opened}\``] : []), '',
+    ...Object.entries(j.pressed).map(([id, p]) => pressedLine(j.path, id, p)),
     ...j.saved.flatMap((p) => { const f = j.files[p]; return f ? [savedLine(p, f.after)] : [] }),
     ...(j.permits.length ? [`허락: ${j.permits.join(' · ')}`] : []),
     ...(about ? [] : ['소개: 그대로 — 앱 문서의 글만 고쳐 앱의 동작은 바뀌지 않음']),
@@ -164,7 +182,7 @@ export const bodyOf = (j: Job): string => {
   ].join('\n')
 }
 export const titleOf = (j: Job): string => {
-  const last = j.did.at(-1)!, what: Record<Did, string> = { save: '고침', front: '속성을 고침', words: '고침', approve: '승인함', idea: '승인함', cancel: '승인을 취소함', answer: '물음에 답함', done: '끝낸 일을 지움', add: '할 일을 더함', undo: '앞의 글로 되돌림', compare: COMPARED_TITLE }
+  const last = j.did.at(-1)!, what: Record<Did, string> = { save: '고침', front: '속성을 고침', words: '고침', approve: '승인함', idea: '승인함', cancel: '승인을 취소함', answer: '물음에 답함', done: '끝낸 일을 지움', add: '할 일을 더함', undo: '앞의 글로 되돌림', compare: COMPARED_TITLE, confirm: '확인함', reject: '「아님」으로 답함', repick: '확인을 다시 고름', reopen: '다시 엶', review: REVIEWED_TITLE }
   return `${DOC_PR}${quoted(j.title).slice(0, 80)}」 ${what[last]}`
 }
 

@@ -70,12 +70,12 @@ async function here(links, status) {
     const clash = (status?.sections ?? []).flatMap((x) => x.groups).find((g) => g.id === 'clash')?.rows.filter((r) => r.sub.ko.split(/ · |, |: /).includes(`브랜치 ${branch}`)) ?? []
     if (clash.length) out.push('', `### 이 폴더가 부딪히는 파일 (${clash.length})`, ...clash.slice(0, STATUS_ROWS).map((r) => statusLine(r)), ...(clash.length > STATUS_ROWS ? [`외 ${clash.length - STATUS_ROWS}개`] : []))
     if (!drafts.length) return out
-    const { linked, why } = links ?? await specLinks(run)
+    const { linked, pressed, why } = links ?? await specLinks(run)
     out.push('', `### 이 폴더의 초안 (${drafts.length})`, ...(why ? [`열린 PR을 받지 못해 상태가 다를 수 있음: ${why}`] : []), ...drafts.slice(0, STATUS_ROWS).map((f) => {
       const file = path.join(root, f)
       const st = fs.lstatSync(file)
       if (!st.isFile() || st.size > MAX_TEXT) return `- ${f}`
-      const s = readSpecDoc(fs.readFileSync(file, 'utf8'), { file: f, prs: linked })
+      const s = readSpecDoc(fs.readFileSync(file, 'utf8'), { file: f, prs: linked, pressed: pressed(f) })
       return `- ${s.title} (${s.state ?? '설계 참고'} · \`${f}\`)`
     }), ...(drafts.length > STATUS_ROWS ? [`외 ${drafts.length - STATUS_ROWS}개`] : []))
     return out

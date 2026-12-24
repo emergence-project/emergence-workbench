@@ -6,7 +6,8 @@ import { conditionLine, editLines, oneLineWords, sectionRange } from './doc-edit
 import { readSpecDoc, type SpecCondition, type SpecDoc } from './spec-doc.mjs'
 
 /** 화면에서 고른 조건 */
-export interface Pick { id: string; sum: string }
+export interface ConditionPick { id: string; sum: string }
+type Pick = ConditionPick
 type Mark = '확인' | '확인함' | '아님'
 
 /** 그 글에 있는 바로 그 조건. 번호가 겹치거나 글이 다르면 null */
@@ -15,23 +16,43 @@ export function conditionIn(text: string, { id, sum }: Pick): SpecCondition | nu
   return all.length === 1 && all[0]!.sum === sum ? all[0]! : null
 }
 
+/** 조건 줄과 그 아래 딸린 줄의 자리 [처음, 끝) */
+function blockOf(seen: string[], raw: string[], id: string): [number, number] | null {
+  const at = sectionRange(seen, '완료 조건')
+  const i = at ? seen.findIndex((l, n) => n >= at[0] && n < at[1] && conditionLine(l)?.[2] === id) : -1
+  if (!at || i < 0) return null
+  let last = i
+  for (let n = i + 1; n < at[1] && !/^\S/.test(seen[n]!); n++) if (raw[n]!.trim()) last = n
+  return [i, last + 1]
+}
+const blockText = (text: string, id: string): string | null => {
+  let out: string | null = null
+  editLines(text, (seen, raw) => { const b = blockOf(seen, raw, id); if (b) out = raw.slice(b[0], b[1]).join('\n'); return true })
+  return out
+}
+/**
+ * before → after로 조건에 적은 것을, 그새 다른 곳이 바뀐 글(now)에 다시 적는다. 적은 조건이 now에서 글자까지 그대로일 때만이다: 바뀐 조건에 남의 확인이 옮겨 가지 않게.
+ * 조건 말고 다른 곳도 바꾼 일이면 null
+ */
+export function replayMarks(before: string, after: string, now: string): string | null {
+  const ids = readSpecDoc(after, { file: '.agents/specs/0-x.md' }).conditions.list.map((c) => c.id)
+  if (new Set(ids).size !== ids.length) return null
+  const moved = ids.flatMap((id) => { const a = blockText(before, id), b = blockText(after, id); return a !== null && b !== null && a !== b ? [{ id, a, b }] : [] })
+  const put = (text: string): string | null => {
+    let out: string | null = text
+    for (const { id, a, b } of moved) out = out && blockText(out, id) === a ? editLines(out, (seen, raw) => { const at = blockOf(seen, raw, id)!; raw.splice(at[0], at[1] - at[0], ...b.split('\n')); return true }) : null
+    return out
+  }
+  return moved.length && put(before) === after ? put(now) : null
+}
+
 /** 조건 하나의 [x]를 정하고(null이면 그대로), 표시 줄을 빼고, 줄을 더한다 */
 function mark(text: string, pick: Pick, o: { x: boolean | null; drop: Mark[]; add?: string[] }): string | null {
   return conditionIn(text, pick) && editLines(text, (seen, raw) => {
-    const at = sectionRange(seen, '완료 조건')
-    const i = at ? seen.findIndex((l, n) => n >= at[0] && n < at[1] && conditionLine(l)?.[2] === pick.id) : -1
-    if (!at || i < 0) return false
-    let end = i + 1, last = i
-    const gone: number[] = []
-    for (; end < at[1]; end++) {
-      if (/^\S/.test(seen[end]!)) break
-      if (!raw[end]!.trim()) continue
-      const m = /^\s+(?:[-*][ \t]+)?([^:\s]+):/.exec(seen[end]!)?.[1]
-      if (o.drop.some((x) => x === m)) gone.push(end)
-      last = end
-    }
-    raw.splice(last + 1, 0, ...(o.add ?? []).map((l) => `  - ${l}`))
-    for (const n of gone.reverse()) raw.splice(n, 1)
+    const at = blockOf(seen, raw, pick.id)
+    if (!at) return false
+    const i = at[0], gone = (l: string) => { const m = /^\s+(?:[-*][ \t]+)?([^:\s]+):/.exec(l)?.[1]; return o.drop.some((x) => x === m) }
+    raw.splice(i, at[1] - i, ...raw.slice(i, at[1]).filter((_, n) => !gone(seen[i + n]!)), ...(o.add ?? []).map((l) => `  - ${l}`))
     if (o.x !== null) raw[i] = raw[i]!.replace(/^([-*][ \t]+)(?:\[[ xX]\][ \t]*)?/, `$1${o.x ? '[x] ' : /^[-*][ \t]+\[/.test(raw[i]!) ? '[ ] ' : ''}`)
     return true
   })

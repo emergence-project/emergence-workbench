@@ -43,7 +43,9 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
     paths: ['apps/server/src/highRisk.ts', 'apps/server/src/appWorktree.ts', 'apps/server/src/agentChatsRun.ts', 'apps/server/src/agentCentralReview.ts', 'apps/server/src/agentFeedbackTick.ts',
       'apps/server/src/highRisk.test.ts', 'apps/server/src/agentRiskMerge.test.ts', 'apps/server/src/appTake.ts', 'apps/server/src/appTake.test.ts',
       // 앱 문서에서 고치고 승인한 글을 PR로 만들어 저절로 합치고 되돌리는 코드 (명세 133 PR 5): 넣지 않으면 그것을 고친 PR이 저절로 합쳐진다
-      'apps/server/src/appDocsWrite.ts', 'apps/server/src/appDocsJob.ts', 'apps/server/src/appDocsWrite.test.ts', 'apps/server/src/appDocsWrite.stuck.test.ts', 'apps/server/src/appDocsWrite.fixture.ts', 'apps/server/src/appDocsApproval.ts', 'apps/server/src/approvedText.mjs', 'apps/server/src/approvedText.d.mts', 'apps/server/src/appDocsApproval.test.ts', 'apps/server/src/appDocsCheck.ts', 'apps/server/src/appDocsCheck.test.ts', 'apps/server/src/routes/appDocs.ts', 'packages/core/src/doc-edit.ts'] },
+      'apps/server/src/appDocsWrite.ts', 'apps/server/src/appDocsJob.ts', 'apps/server/src/appDocsWrite.test.ts', 'apps/server/src/appDocsWrite.stuck.test.ts', 'apps/server/src/appDocsWrite.fixture.ts', 'apps/server/src/appDocsApproval.ts', 'apps/server/src/approvedText.mjs', 'apps/server/src/approvedText.d.mts', 'apps/server/src/appDocsApproval.test.ts', 'apps/server/src/appDocsCheck.ts', 'apps/server/src/appDocsCheck.test.ts', 'apps/server/src/routes/appDocs.ts', 'packages/core/src/doc-edit.ts',
+      // 사용자의 「확인함」을 적고 명세를 완료로 만드는 코드 (명세 133 PR 2c)
+      'apps/server/src/appDocsMarks.ts', 'apps/server/src/appDocsMarks.test.ts', 'apps/server/src/appDocsDone.ts', 'apps/server/src/appDocsDone.test.ts', 'packages/core/src/doc-check.ts'] },
   // 확정 카드 (명세 95): 사용자가 고른 연구 저장소의 브랜치를 앱이 GitHub에 올리고 합친다
   { key: 'confirm', ko: '연구 저장소를 올리고 합치는 코드 · 그 시험', en: 'code that pushes and merges research repositories, and its tests', extra: true,
     paths: ['apps/server/src/repoConfirm.ts', 'apps/server/src/agentConfirmCard.ts', 'apps/server/src/repoConfirm.test.ts', 'apps/server/src/agentConfirmCard.test.ts'] },

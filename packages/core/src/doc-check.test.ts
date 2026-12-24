@@ -1,6 +1,6 @@
 // 완료의 확인에서 글을 바꾸는 함수와, 앱에서 누른 확인만 세는 규칙 (명세 133 PR 2c)
 import { describe, expect, it } from 'vitest'
-import { confirmCondition, conditionIn, rejectCondition, reopenedPath, reopenSpec, repickCondition, reviewKey, reviewSpec, toReview, withoutTry } from './doc-check.js'
+import { confirmCondition, conditionIn, rejectCondition, reopenedPath, reopenSpec, repickCondition, replayMarks, reviewKey, reviewSpec, toReview, withoutTry } from './doc-check.js'
 import { uncheckChanged } from './doc-edit.js'
 import { changedAfterApproval, DOC_PR, pressedLine, readPressed, readSpecDoc, type PressedOn, type SpecPr } from './spec-doc.mjs'
 
@@ -118,6 +118,20 @@ describe('확인 대화의 결과 (C22 · C23)', () => {
   it('사용자가 고쳐 문구가 바뀐 조건은 다른 에이전트의 확인도 지운다', () => {
     const now = user.replace('C1. 하나', 'C1. 하나 더')
     expect(uncheckChanged(user, now)).toBe(now.replace('[x] C1', '[ ] C1').replace('  - 확인: 2026-12-21 · 맞음\n', ''))
+  })
+})
+
+describe('그새 바뀐 글에 다시 적기', () => {
+  const after = press(user, 'C2').text
+  it('적은 조건이 그대로면 바로 옆의 조건이 바뀌었어도 옮겨 적고, 그 조건이 바뀌었으면 적지 않는다', () => {
+    const now = user.replace('  - 확인: 2026-12-21 · 맞음\n', '  - 확인: 2026-12-24 · 맞음\n').replace('**목표.** 가.', '**목표.** 나.')
+    expect(replayMarks(user, after, now)).toBe(press(now, 'C2').text)
+    expect(replayMarks(user, after, user.replace('둘 (', '둘 더 ('))).toBeNull()
+    expect(replayMarks(user, after, user.replace('- C3.', '  - 근거: #9\n- C3.'))).toBeNull()
+  })
+  it('조건 말고 다른 곳도 고친 일은 다시 적지 않는다', () => {
+    expect(replayMarks(user, after.replace('**목표.** 가.', '**목표.** 나.'), user)).toBeNull()
+    expect(replayMarks(user, user, user)).toBeNull()
   })
 })
 

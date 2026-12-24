@@ -10,12 +10,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   addTodo, answerSpec, answerTodo, approvalMarks, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, compareDoc, comparedSum, docWay, doneTodo, hasChange, mergeDoc, newPrivate, oneLineWords, privateIn,
-  readTodo, sameCompared, sameSpec, savedByUser, TODO_FILE, withBody, type SpecDoc,
+  readTodo, reviewSpec, sameCompared, sameSpec, savedByUser, TODO_FILE, withBody, type ConditionPick, type Reviewed, type SpecDoc,
 } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
-import { alreadyMerged, answerText, approvedText, approveTell, bodyOf, byApp, cancelText, closePr, diffOf, digest, dropText, editedText, front, handText, hasDir, isDue, Job, mainText, messageOf, notFitting, notPublic, notPutYet, nul, otherPr, outsideDraft, overlay, quoted, safeFile, sinceOf, STOP, stoppedWhy, Store, taken, tellText, titleOf, unstick, wasPushed, wireOf, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
+import { alreadyMerged, answerText, approvedText, approveTell, bodyOf, byApp, cancelText, canUndo, closePr, diffOf, digest, dropText, editedText, front, handText, hasDir, isDue, Job, mainText, messageOf, notFitting, notPublic, notPutYet, nul, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, safeFile, sinceOf, STOP, stoppedWhy, Store, taken, tellText, titleOf, unstick, wasPushed, wireOf, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
+import { isMark, markStep } from './appDocsMarks.js'
 import { chatId, LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
 import { sectionsSum, sha256 } from './appDocsApproval.js'
@@ -67,7 +68,11 @@ export function appDocsWriter(d: WriteDeps) {
   /** 버리는 중인 일: GitHub에 묻는 동안 pump가 집어 합치지 않게 건너뛴다 */
   const dropping = new Set<string>()
 
-  const pending: Pick<PendingDocs, 'text' | 'saved' | 'writes'> = {
+  const pending: Pick<PendingDocs, 'text' | 'saved' | 'marks' | 'writes'> = {
+    marks: (p) => {
+      const on = store.jobs.filter((j) => j.path === p && !j.landed && j.state !== 'changed' && j.from === null)
+      return { pressed: Object.assign({}, ...on.map((j) => j.pressed)) as Job['pressed'], opened: on.flatMap((j) => j.opened ?? []).at(-1) ?? null }
+    },
     text: (p, text, from) => overlay(store.jobs, p, text, from ?? null),
     saved: (p, from) => store.jobs.filter((j) => !j.landed && j.state !== 'changed' && j.from === (from ?? null) && j.saved.includes(p)).at(-1)?.files[p]?.after ?? null,
     writes: () => store.jobs.map((j) => wireOf(j, store.jobs)),
@@ -110,7 +115,7 @@ export function appDocsWriter(d: WriteDeps) {
   const alive = (id: string): boolean => { try { return !d.chats?.()?.get(id).merged } catch { return false } }
 
   // ---------- 사용자가 한 일 ----------
-  interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string }
+  interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string; /** 완료의 확인 (appDocsMarks.ts): 맡은 대화의 브랜치에 더하지 않는다. 에이전트가 올린 커밋으로는 사용자가 눌렀는지 알 수 없다 */ pressed?: Job['pressed']; opened?: string | null }
   const stale = (cur: DocNow, before: string | null = null): AppDocWritten => ({ write: null, changed: { text: cur.text, hash: sha256(cur.text), before } })
   const need = async (p: string, from?: string): Promise<DocNow> => {
     const cur = await d.docs.now(p, from)
@@ -134,10 +139,12 @@ export function appDocsWriter(d: WriteDeps) {
     if (cur.source) {
       told = cur.source.kind === 'chat' ? cur.source.name : await chatOnBranch(cur)
       if (!told) throw outsideDraft()
+    } else if (s.pressed) {
+      if (j?.state === 'told') throw notPutYet()
     } else if (!j || j.state === 'told') told = await holdingChat(cur.path, j?.chat ?? null)
     if (!j) {
       const id = chatId(now())
-      j = { id, path: cur.path, from, title: cur.doc ? (typeof cur.doc.title === 'string' ? cur.doc.title : cur.doc.title.ko) : cur.path, locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], dir: path.join(d.configDir, 'agent-worktrees', id), branch: appBranch(id), pushed: null, pr: null, error: null, chat: told, at: now().toISOString(), landed: false, saved: [], since: '', looked: '', stopped: false }
+      j = { id, path: cur.path, from, title: cur.doc ? (typeof cur.doc.title === 'string' ? cur.doc.title : cur.doc.title.ko) : cur.path, locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], dir: path.join(d.configDir, 'agent-worktrees', id), branch: appBranch(id), pushed: null, pr: null, error: null, chat: told, at: now().toISOString(), landed: false, saved: [], pressed: {}, opened: null, since: '', looked: '', stopped: false }
       store.jobs.push(j)
     }
     // 앞에 한 일에 더할 때 그 밑의 글이 바뀌었으면 앞 글도 그 글로 옮긴다: 그대로 두면 남의 고침까지 내 고침으로 보고, 되돌릴 때 함께 지운다.
@@ -151,6 +158,7 @@ export function appDocsWriter(d: WriteDeps) {
     }
     const was = { state: j.state, chat: j.chat }
     j.locked ||= locked
+    j.pressed = { ...j.pressed, ...s.pressed }; j.opened ??= s.opened ?? null
     // 승인을 취소했으면 승인했다는 말은 전하지 않는다
     if (s.did === 'cancel') j.notes = j.notes.filter((n) => !n.merged)
     j.since = now().toISOString(); j.at = j.since; j.stopped = false
@@ -184,9 +192,9 @@ export function appDocsWriter(d: WriteDeps) {
       if (!f) continue
       const raw = overlay(store.jobs, p, p === cur.path ? cur.raw : (await need(p)).raw, j.from, j), has = raw === f.after || hasChange(f.before, f.after, raw)
       put &&= has
-      if (has || raw === f.before || (j.state !== 'told' && !mergeDoc(f.before, f.after, raw).missed.length)) { under.set(p, raw); continue }
+      if (has || raw === f.before || (j.state !== 'told' && onto(j, f, raw) !== null)) { under.set(p, raw); continue }
       if (j.state === 'told') throw notPutYet()
-      if (byApp(j)) { j.state = 'changed'; j.since = now().toISOString(); j.looked = ''; j.stopped = false; return undefined } // 앱이 적던 견줌은 pump가 치운다
+      if (byApp(j)) { j.state = 'changed'; j.since = now().toISOString(); j.looked = ''; j.stopped = false; return undefined } // 앱이 적던 견줌과 확인한 결과는 pump가 치운다
       j.state = 'changed'; j.notes = []; j.error = t('앞에 저장한 것이 그새 바뀐 main의 글과 같은 줄을 고쳐 합칠 수 없습니다', 'The earlier change edits the same lines as the changed doc on main, so it cannot be merged')
       save()
       throw notFitting()
@@ -248,6 +256,10 @@ export function appDocsWriter(d: WriteDeps) {
       const title = b.op === 'done' ? had.find((x) => x.id === b.todo)?.title ?? '' : words(b.words)
       return put(cur, text, { did: b.op, line: `${day} ${b.op === 'done' ? '했음' : '할 일을 더함'}: ${quoted(title)}`, permit: `${day} 사용자가 앱에서 누름` })
     }
+    if (isMark(b)) {
+      const cur = await need(b.path), { text, step } = markStep(b, cur, day, b.op === 'reject' ? words(b.words) : '')
+      return put(cur, text, step)
+    }
     const cur = await need(b.path, b.from), spec = specOf(cur)
     if (b.op === 'answer') {
       const said = words(b.words), text = b.path === TODO_FILE ? b.todo === undefined ? null : answerTodo(cur.text, b.todo, b.id, day, said) : spec && !spec.archived ? answerSpec(cur.text, b.id, day, said) : null
@@ -298,7 +310,7 @@ export function appDocsWriter(d: WriteDeps) {
   }
 
   async function undo(id: string): Promise<AppDocWritten> {
-    const j = store.jobs.find((x) => x.id === id && x.state === 'merged')
+    const j = store.jobs.find((x) => x.id === id && x.state === 'merged' && canUndo(x))
     if (!j) throw new WorkbenchError(404, t('되돌릴 것을 찾지 못했습니다', 'Nothing to undo'))
     const list = await Promise.all(Object.entries(j.files).map(async ([p, f]) => ({ cur: await need(p), ...f })))
     // 그 뒤에 글이 또 바뀌었으면 바로 되돌리지 않고 바뀐 곳을 보인다
@@ -313,21 +325,33 @@ export function appDocsWriter(d: WriteDeps) {
   // ---------- GitHub로 보내기 ----------
   const online = d.online ?? (async () => true)
   async function send(j: Job): Promise<void> {
-    const want = digest(j), { dir, branch } = await d.work.prepare(j.id)
+    const { dir, branch } = await d.work.prepare(j.id), occupied = !j.pushed && !!j.opened && await mainText(dir, j.opened) !== null
     j.dir = dir; j.branch = branch; j.state = 'opening'; save()
-    const files = Object.entries(j.files)
-    if (!j.pushed) for (const [p, f] of files) if (await mainText(dir, p) !== f.before) {
+    if (!j.pushed) for (const p of Object.keys(j.files)) {
+      // main을 읽는 사이 사용자가 또 눌렀을 수 있다: 읽은 뒤의 글로 견준다
+      const main = await mainText(dir, p), f = j.files[p]!
+      if (main === f.before && !occupied) continue
+      // 확인만 적은 일은 그 조건이 그대로면 새 글에 다시 적는다: 다른 곳이 바뀌었다고 사용자가 누른 것을 버리지 않는다
+      const text = main !== null && !occupied && onlyMarks(j) ? onto(j, f, main) : null
+      if (main !== null && text !== null) { j.files[p] = { before: main, after: text }; save(); continue }
       j.state = 'changed'; j.notes = []; j.error = t(`화면을 연 뒤 main의 글이 바뀌어 PR을 열지 않았습니다: ${p}`, `The doc on main changed after you opened it, so no pull request was opened: ${p}`)
       save()
       await d.work.dispose(dir, branch).catch(() => undefined)
       return
     }
-    for (const [p, f] of files) { safeFile(dir, p); await writeIn(dir, p, f.after) }
+    const want = digest(j)
+    for (const [p, f] of Object.entries(j.files)) {
+      if (!j.opened || p !== j.path) { safeFile(dir, p); await writeIn(dir, p, f.after); continue }
+      // 「다시 열기」: `archive/`에서 꺼내 옮긴다. 두 번째로 올릴 때는 이미 옮겨 있다
+      if (fs.existsSync(path.join(dir, p))) fs.rmSync(safeFile(dir, p))
+      await writeIn(dir, j.opened, f.after)
+      safeFile(dir, j.opened)
+    }
     const changed = [...nul(await git(dir, ['status', '--porcelain', '--no-renames', '-uall', '-z'])).map((l) => l.slice(3)), ...nul(await git(dir, ['diff', '--name-only', '--no-renames', '-z', 'refs/remotes/origin/main...HEAD']))]
     // 소개 글을 고치면 앱이 그 PR의 소개 조각을 더한다 (appWorktree.ts submit)
     // 올린 뒤 번호를 적기 전에 앱이 멈췄으면 조각이 있는데 번호를 모른다: 그 브랜치의 PR에 묻는다
     const about = changed.some((f) => f.startsWith('apps/web/src/about/prs/')) ? j.pr?.number ?? (await d.work.checks(dir, branch)).pr : undefined
-    const other = changed.filter((f) => !(f in j.files) && !(about !== undefined && f === `apps/web/src/about/prs/${about}.json`))
+    const other = changed.filter((f) => !(f in j.files) && f !== j.opened && !(about !== undefined && f === `apps/web/src/about/prs/${about}.json`))
     if (other.length) throw new Error(t(`그 글과 관계없는 파일이 바뀌어 올리지 않았습니다: ${other.join(', ')}`, `Unrelated files changed, so nothing was pushed: ${other.join(', ')}`))
     const pr = await d.work.submit(dir, branch, { title: titleOf(j), body: bodyOf(j), unboxed: true })
     j.pr = { number: pr.number, url: pr.url }; j.pushed = want
@@ -503,8 +527,8 @@ export function appDocsWriter(d: WriteDeps) {
       if (j.state === 'told' && j.chat && !j.notes.length) try { d.chats?.()?.send(j.chat, { text: dropText(j) }) } catch (e) { console.warn(`앱 문서: 버린 것을 대화에 알리지 못했습니다: ${messageOf(e)}`) }
       await letGo(j)
     } finally { dropping.delete(j.id) }
-    // 쓴 글을 돌려준다: 지금 글에 내가 바꾼 곳을 얹어 화면이 편집기에서 이어 쓴다
-    const cur = byApp(j) ? null : await d.docs.now(j.path, j.from ?? undefined) ?? await d.docs.now(j.path), f = j.files[j.path]
+    // 쓴 글을 돌려준다: 지금 글에 내가 바꾼 곳을 얹어 화면이 편집기에서 이어 쓴다. 확인은 편집기에서 이어 쓰지 않는다: 새 글에서 다시 누른다
+    const cur = byApp(j) || onlyMarks(j) ? null : await d.docs.now(j.path, j.from ?? undefined) ?? await d.docs.now(j.path), f = j.files[j.path]
     if (!cur || !f) return { write: null, changed: null }
     const back = stale(cur, mergeDoc(f.before, f.after, cur.text).text)
     return { ...back, changed: back.changed && { ...back.changed, mine: { base: f.before, text: f.after } } }
@@ -547,6 +571,17 @@ export function appDocsWriter(d: WriteDeps) {
       const cur = await need(p, from)
       if (!sameCompared(seen, cur.text)) throw missing()
       return put(cur, compareDoc(cur.text, `견줌: ${today()} · ${commit} · 글 \`${comparedSum(seen)}\` · ${oneLineWords(result).slice(0, 300)}`), { did: 'compare', line: `${today()} 견준 결과: ${quoted(result).slice(0, 300)}`, permit: `${today()} 승인하기 전에 견준 결과만 앱이 적음` })
+    }),
+    /** 확인 대화의 결과를 적는다 (appDocsDone.ts). same = 확인할 때 본 글과 지금 글이 같은가 */
+    reviewed: (p: string, same: (cur: DocNow) => boolean, results: readonly Reviewed[], tries: readonly (ConditionPick & { text: string })[]) => queue(async () => {
+      const cur = await need(p), text = same(cur) ? reviewSpec(cur.text, results, tries, today()) : null, bad = results.filter((r) => !r.ok)
+      if (text === null) throw missing()
+      if (text === cur.text) return { write: null, changed: null }
+      return put(cur, text, {
+        did: 'review', pressed: {}, permit: `${today()} 확인 대화의 결과만 앱이 적음`,
+        line: `${today()} ${results.length ? `확인한 결과: ${results.map((r) => `${r.id} ${r.ok ? '맞음' : `어긋남 — ${quoted(r.text).slice(0, 200)}`}`).join(' · ')}` : `해 볼 방법의 초안을 적음: ${tries.map((x) => x.id).join(' · ')}`}`,
+        notes: bad.length ? [{ open: false, text: `${t(`다른 에이전트가 명세를 확인해 어긋난 조건을 찾았습니다: ${cur.path}`, `Another agent checked the spec and found conditions that do not hold: ${cur.path}`)}\n${bad.map((r) => `- ${r.id}: ${r.text}`).join('\n')}\n${t('앱이 그 조건의 [x]를 지웠습니다. 고친 뒤 새 근거와 [x]를 적어 주세요.', 'The app cleared the [x] of those conditions. Fix them, then write new evidence and the [x].')}` }] : [],
+      })
     }),
     choose: (b: AppDocWriteAct) => queue(() => choose(b)),
     takeTodo: (id: string) => queue(() => takeTodo(id)),

@@ -482,9 +482,10 @@ describe('화면의 사용자만', () => {
       const hash = await f.hash(a.docs, GOAL), text = await f.text(a.docs, GOAL)
       const all = [
         ...[{ op: 'save', path: GOAL, hash, body: 'x' }, { op: 'front', path: GOAL, hash, fields: {} }, { op: 'approve', path: SPEC, hash }, { op: 'cancel', path: SPEC, hash }, { op: 'idea', path: GOAL, title: '빠르게', line: '1. **빠르게.** 하나' },
-          { op: 'answer', path: SPEC, id: 'Q1', words: '가' }, { op: 'done', todo: '1' }, { op: 'add', words: '가' }, { op: 'words', id: 'x' }, { op: 'undo', id: 'x' }].map((payload) => ['/api/app-docs/write', payload] as const),
+          { op: 'answer', path: SPEC, id: 'Q1', words: '가' }, { op: 'done', todo: '1' }, { op: 'add', words: '가' }, { op: 'words', id: 'x' }, { op: 'undo', id: 'x' },
+          ...['confirm', 'repick'].map((op) => ({ op, path: SPEC, id: 'C1', sum: 'a'.repeat(14) })), { op: 'reject', path: SPEC, id: 'C1', sum: 'a'.repeat(14), words: '가' }, { op: 'reopen', path: SPEC, picks: [{ id: 'C1', sum: 'a'.repeat(14) }] }].map((payload) => ['/api/app-docs/write', payload] as const),
         ...['hand', 'drop', 'retry'].map((act) => ['/api/app-docs/write/act', { id: 'x', act }] as const),
-        ['/api/app-docs/check', { kind: 'words', path: SPEC, words: '가' }] as const, ['/api/app-docs/todo/take', { todo: '1' }] as const,
+        ['/api/app-docs/check', { kind: 'words', path: SPEC, words: '가' }] as const, ['/api/app-docs/check', { kind: 'done', path: SPEC }] as const, ['/api/app-docs/todo/take', { todo: '1' }] as const,
       ]
       for (const [url, payload] of all) for (const headers of [{}, { 'x-rw-agent': 'claude' }, { 'x-rw-agent': 'claude', 'x-rw-screen': '1' }]) {
         const r = await app.inject({ method: 'POST', url, payload, headers })
@@ -492,6 +493,8 @@ describe('화면의 사용자만', () => {
       }
       expect((await app.inject({ method: 'DELETE', url: '/api/app-docs/check?id=x', headers: { 'x-rw-agent': 'claude' } })).statusCode).toBe(403)
       expect((await app.inject('/api/app-docs')).json()).toMatchObject({ editable: true, writes: [], checks: [] })
+      // 이유가 없는 「아님」은 보내지지 않는다 (명세 133 C25)
+      for (const more of [{}, { words: '' }, { words: '  ' }]) expect((await app.inject({ method: 'POST', url: '/api/app-docs/write', headers: { 'x-rw-screen': '1' }, payload: { op: 'reject', path: SPEC, id: 'C1', sum: 'a'.repeat(14), ...more } })).statusCode).toBe(400)
       const ok = await app.inject({ method: 'POST', url: '/api/app-docs/write', headers: { 'x-rw-screen': '1' }, payload: { op: 'save', path: GOAL, hash, body: text.replace('첫 글', '새 글') } })
       expect(ok.json()).toMatchObject({ write: { path: GOAL, did: ['save'] }, changed: null })
       expect((await app.inject(`/api/app-docs/reach?path=${encodeURIComponent('AGENTS.md')}`)).json()).toMatchObject({ files: 3 })
