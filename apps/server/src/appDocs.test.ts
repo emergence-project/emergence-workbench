@@ -15,7 +15,7 @@ const spec = (title: string, approval = '승인 전.') => `---\narea: 가 영역
 const g = (dir: string, ...a: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
 const write = (dir: string, f: string, text: string | Buffer) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text) }
 
-interface Pr { number: number; title: string; headRefName: string; headRefOid: string; author: { login: string }; isCrossRepository: boolean; files: { path: string }[]; updatedAt: string; url: string }
+interface Pr { number: number; title: string; headRefName: string; headRefOid: string; author: { login: string }; isCrossRepository: boolean; files: { path: string }[]; updatedAt: string; url: string; body?: string }
 const pr = (n: number, o: Partial<Pr>): Pr => ({ number: n, title: `PR ${n}`, headRefName: `claude/p${n}`, headRefOid: String(n).padStart(40, '0'), author: { login: 'me' }, isCrossRepository: false, files: [], updatedAt: '2026-12-24T00:00:00Z', url: `https://example.com/${n}`, ...o })
 /** list는 부를 때마다 읽는다. 글을 달라는 요청에는 그 주소를 적은 명세를 준다 */
 const fakeGh = (list: () => Pr[], calls: string[][] = []): RepoGh => async (_dir, args) => {
@@ -133,6 +133,11 @@ describe('main에 아직 없는 초안', () => {
   it('이 컴퓨터의 계정을 모르면 모두 남의 PR로 본다', async () => {
     const gh: RepoGh = async (d, a) => { if (a[1] === 'user') throw new Error('no login'); return fakeGh(() => [pr(3, { files: [{ path: '.agents/specs/78-a.md' }] })])(d, a) }
     expect((await admin(gh).list()).drafts.find((d) => d.path.includes('78-a'))).toMatchObject({ trusted: false, spec: null })
+  })
+  it('앱 밖에서 `명세:` 줄만 적어 연 빈 초안 PR이면 진행 중이고, fork의 것은 세지 않는다 (명세 133 C38)', async () => {
+    const body = `명세: ${SPEC} · PR 1`, of = async (o: Partial<Pr>) => (await admin(fakeGh(() => [pr(9, { headRefName: 'codex/take', body, ...o })])).list()).docs.find((d) => d.path === SPEC)!.spec!
+    expect(await of({})).toMatchObject({ state: '진행 중', agents: [{ pr: 9, where: 'outside', name: 'Codex' }] })
+    expect((await of({ isCrossRepository: true })).agents).toEqual([])
   })
   it('내 PR은 상태와 맡은 에이전트에 쓴다', async () => {
     const l = await admin(fakeGh(() => [pr(6, { headRefName: 'claude/app-1a2b3c4d', files: [{ path: SPEC }, { path: 'apps/a.ts' }] })])).list()

@@ -11,10 +11,12 @@ import { Icon } from '../icons'
 import { locale, plural, t } from '../i18n'
 import { PathMenu } from '../parts/PathMenu'
 import { qk } from '../queries'
+import { useRuleAsks } from '../ResearchTables'
 import { go, type Route } from '../router'
 import { SideTabs } from '../SectionToc'
 import { LockMark } from './docParts'
 import { ABOUT_TAB, aboutPath, GUIDES_TAB, HOME_TAB, type AboutEntry, type AboutGroup, type DocsModel, type Place } from './model'
+import { turnCount } from './turns'
 import { useDocs } from './useDocs'
 
 /** 탭의 아이콘. 새 탭은 글 아이콘으로 보인다 */
@@ -73,7 +75,9 @@ export function DocsSide({ route }: { route: Route }) {
 
 function TabRow({ id, model, at }: { id: string; model: DocsModel; at: Place | undefined }) {
   const tab = model.tab(id), here = at?.tab === id
-  const waiting = id === HOME_TAB ? model.toApprove.length : 0
+  // 문서 홈은 내 차례 모두, 목표와 명세는 승인할 글, 앱 소개는 결정을 기다리는 규칙 · 실험. 문서 홈과 앱 소개를 더하면 레일의 수다
+  const asks = useRuleAsks().length
+  const waiting = id === ABOUT_TAB ? asks : turnCount(id === HOME_TAB ? model.turns : model.turns.filter((x) => x.kind === 'approve' && model.placeOf(x.path)?.tab === id))
   if (!tab) return null
   const kids = here && (id === ABOUT_TAB ? <AboutRows groups={model.aboutGroups} at={at.row} /> : id === GUIDES_TAB ? <GuideRows model={model} at={at.row} /> : <ItemRows model={model} tab={id} at={at.row} />)
   // 하위 줄이 켜져 있으면 탭은 켜지 않는다: 켜진 줄은 하나다
@@ -82,7 +86,7 @@ function TabRow({ id, model, at }: { id: string; model: DocsModel; at: Place | u
     <button className={`nav side-row${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="앱 문서 탭" data-ui-item={tab.name} title={tab.name}
       onClick={() => go(id === HOME_TAB ? { page: 'docs' } : id === ABOUT_TAB ? { page: 'about' } : { page: 'docs', view: id })}>
       <span className="q-ico" aria-hidden>{TAB_ICON[id] ?? Icon.manuscript}</span><span className="label">{tab.name}</span>
-      {waiting > 0 && <span className="rail-count" title={t(`승인할 글 ${waiting}`, `To approve: ${waiting}`)}>{waiting}</span>}
+      {waiting > 0 && <span className="rail-count" title={id === HOME_TAB ? t(`내 차례 ${waiting}`, `Your turn: ${waiting}`) : id === ABOUT_TAB ? t(`결정을 기다리는 규칙 · 실험 ${waiting}`, `Rules or experiments awaiting a decision: ${waiting}`) : t(`승인할 글 ${waiting}`, `To approve: ${waiting}`)}>{waiting}</span>}
     </button>
     {kids}
   </>

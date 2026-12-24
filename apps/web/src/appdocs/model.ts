@@ -4,6 +4,7 @@ import type { AppDoc, AppDocs, AppDocSource } from '../api'
 import type { AboutPart } from '../about/types'
 import { sectionAnchor } from '../about/places'
 import type { Route } from '../router'
+import { docTurns } from './turns'
 
 /**
  * 앱 문서 화면이 보일 것 (명세 133 PR 2a): 서버가 준 글(AppDocs) + docs/about/index.yaml + 앱에 든 소개 → 탭 · 묶음 · 상자 · 명세 목록.
@@ -226,8 +227,8 @@ export function docsModel({ list, index, about, lang, paired, moved }: ModelInpu
     row: (path: string, from?: string) => allRows.find((r) => r.path === path && (from ? r.sources.some((s) => s.id === from) : r.sources.length === 0)),
     /** 이 영역을 적은 목표와 명세 */
     inArea: (area: string) => allRows.filter((r) => r.area.includes(area) && !heads.has(r.path)),
-    /** 승인할 글: 믿는 글 가운데 승인을 기다리는 것 (다른 계정의 PR은 세지 않는다) */
-    toApprove: sortSpecs(allRows.filter((r) => r.trusted && r.state === '승인 기다림'), 'turn'),
+    /** 내 차례: 레일 · 알림 종 · 폰과 같은 목록 (turns.ts) */
+    turns: docTurns(list),
     areaName: (ko: string) => { const a = aboutAreas(index).find((x) => x.name.ko === ko); return a ? a.name[lang] : ko },
     area: (ko: string) => aboutAreas(index).find((x) => x.name.ko === ko),
     areaGroups: index.areas.map((g) => ({ name: say(g.name), areas: g.areas.map((a) => ({ id: a.name.ko, name: say(a.name) })) })),
@@ -240,12 +241,12 @@ export interface SpecFilter { state: SpecState | ''; area: string; query?: strin
 /** 내 차례인 상태가 먼저, 완료가 끝 */
 const TURN: Record<SpecState, number> = { '승인 기다림': 0, '확인 기다림': 1, '진행 중': 2, 승인함: 3, '작성 중': 4, 완료: 6 }
 const turnOf = (r: SpecRow) => (r.state ? TURN[r.state] : 5)
-const agentOf = (r: SpecRow) => { const a = r.spec?.agents[0]; return a ? (a.where === 'app' ? `0${a.chat}` : `1${a.name ?? a.branch}`) : '2' }
 
 export const matches = (r: SpecRow, f: SpecFilter) => (!f.state || r.state === f.state) && (!f.area || r.area.includes(f.area))
   && (!f.query?.trim() || r.title.toLowerCase().includes(f.query.trim().toLowerCase()))
 
-export function sortSpecs(rows: readonly SpecRow[], sort: SpecSort): SpecRow[] {
+/** agentOf: 맡은 에이전트로 정렬할 때 그 이름 (claims.tsx claimKey) */
+export function sortSpecs(rows: readonly SpecRow[], sort: SpecSort, agentOf: (r: SpecRow) => string = () => ''): SpecRow[] {
   const date = (a: SpecRow, b: SpecRow) => (b.updated ?? '').localeCompare(a.updated ?? '') || (b.number ?? 0) - (a.number ?? 0) || a.key.localeCompare(b.key)
   const by: Record<SpecSort, (a: SpecRow, b: SpecRow) => number> = {
     turn: (a, b) => turnOf(a) - turnOf(b), date: () => 0, number: (a, b) => (b.number ?? 0) - (a.number ?? 0), agent: (a, b) => agentOf(a).localeCompare(agentOf(b)),

@@ -2,7 +2,6 @@ import type { MouseEvent, ReactNode } from 'react'
 import type { SpecDoc, SpecState } from '@rw/core'
 import type { AppDocSource, ChatRow } from '../api'
 import { useChatList } from '../AgentChatParts'
-import { ChatLineDot } from '../AgentChatParts'
 import { Icon } from '../icons'
 import { monthDay } from '../format'
 import { t } from '../i18n'
@@ -10,6 +9,7 @@ import { TextButton } from '../parts/Button'
 import { Card } from '../parts/Card'
 import { Tag, TagButton } from '../parts/Tag'
 import { go, href, type Route } from '../router'
+import { AgentLine, claimsOn, useSpecClaims } from './claims'
 import type { BundleCard, DocCard, DocsModel, SpecRow } from './model'
 
 /** 앱 문서의 상자와 태그 (명세 133). 상자는 앱의 카드 틀(parts/Card)이고, 글 한 장이나 묶음 하나만 상자로 보인다 */
@@ -65,14 +65,6 @@ export function Meter({ done, total }: { done: number; total: number }) {
   return <span className="acct-meter" role="img" aria-label={t(`${total}개 가운데 ${done}개`, `${done} of ${total}`)}><i style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></span>
 }
 
-/** 맡은 에이전트: 앱 안 대화면 그 대화로 간다. 이 컴퓨터에 없는 대화와 앱 밖 세션은 이름만 */
-export function AgentLine({ spec, chats }: { spec: SpecDoc; chats: ChatRow[] | undefined }) {
-  const a = spec.agents[0]
-  if (!a) return null
-  const chat = a.chat ? chats?.find((c) => c.id.endsWith(a.chat!)) : undefined
-  if (chat) return <TextButton sm className="ad-agent" data-ui="맡은 에이전트" title={t('맡은 대화로 가기', 'Go to its conversation')} onClick={inside(() => go({ page: 'agent', id: chat.id }))}><ChatLineDot c={chat} /><span>{chat.title} ›</span></TextButton>
-  return <span data-ui="맡은 에이전트">{a.where === 'app' ? t('앱 수정 대화', 'App repair chat') : `${t('앱 밖', 'Outside the app')}${a.name ? ` · ${a.name}` : ''}`}</span>
-}
 export const useChats = (on: boolean) => { const list = useChatList(); return on ? list.data?.chats : undefined }
 
 const when = (d: string | null) => d && <span className="ad-when">{monthDay(d)}</span>
@@ -101,9 +93,9 @@ export const bundleBox = (b: BundleCard) => <BundleBox key={b.id} name={b.name} 
 /** 명세 · 목표의 상자. children은 하단줄 끝에 더할 것(목표의 딸린 명세) */
 export function SpecBox({ model, row, tab, chats, areas = true, foot, below }: { model: DocsModel; row: SpecRow; tab: string; chats: ChatRow[] | undefined; areas?: boolean; foot?: ReactNode; /** 상자 바로 아래에 펼친 것 */ below?: ReactNode }) {
   const goal = row.spec?.kind === 'spec' ? model.goalOf(row.goal) : undefined, s = row.spec
-  const source = row.sources[0]
+  const source = row.sources[0], held = claimsOn(useSpecClaims(), row.path)
   const bottom = [
-    s && s.agents.length > 0 && <AgentLine key="agent" spec={s} chats={chats} />,
+    s && held.length > 0 && <AgentLine key="agent" claims={held} chats={chats} />,
     source && <SourceLink key="src" source={source} />,
     !row.trusted && <span key="other">{t('다른 계정의 PR이라 제목만 보입니다', 'From another account: title only')}</span>,
     s && row.state === '확인 기다림' && s.checks.length > 0 && <span key="check" className="ad-bar" data-ui="확인 항목"><span className="turn-dot" aria-hidden />{t(`확인 항목 ${s.checks.length}`, `To check: ${s.checks.length}`)}</span>,

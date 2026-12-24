@@ -9,7 +9,7 @@ import path from 'node:path'
 import { execFile, execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 // 앱 문서 화면과 같은 함수로 읽는다 (명세 133). 아무것도 import하지 않는 .mjs라 설치 없이 돈다
-import { specApproval } from '../packages/core/src/spec-doc.mjs'
+import { linkSpecPrs, specApproval, specPrs } from '../packages/core/src/spec-doc.mjs'
 
 const LIMIT_MS = 5000
 const MAX_LINES = 60
@@ -69,22 +69,22 @@ const openPrsRest = async () => {
   if (!r.ok) return r
   const prs = r.data.sort((a, b) => b.number - a.number)
   const shown = await Promise.all(prs.slice(0, MAX_PRS).map(async (p) => ({
-    number: p.number, title: p.title, headRefName: p.head?.ref ?? '?', autoMergeRequest: p.auto_merge,
+    number: p.number, title: p.title, headRefName: p.head?.ref ?? '?', autoMergeRequest: p.auto_merge, body: p.body, isCrossRepository: p.head?.repo?.full_name !== p.base?.repo?.full_name,
     statusCheckRollup: restChecks(await rest(`${REPO}/commits/${p.head?.sha}/check-runs?per_page=100`)),
   })))
-  return { ok: true, prs: [...shown, ...prs.slice(MAX_PRS)] }
+  return { ok: true, prs: [...shown, ...prs.slice(MAX_PRS).map((p) => ({ number: p.number, title: p.title, headRefName: p.head?.ref ?? '?', body: p.body, isCrossRepository: p.head?.repo?.full_name !== p.base?.repo?.full_name }))] }
 }
 
-const openPrs = async () => {
-  const r = await run('gh', ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,headRefName,statusCheckRollup,autoMergeRequest'])
-  let prs
-  if (r.ok) prs = JSON.parse(r.out)
-  else {
-    const alt = r.timedOut ? r : await openPrsRest()
-    if (!alt.ok) return [`받지 못함: ${r.why}`]
-    prs = alt.prs
-  }
-  prs.sort((a, b) => b.number - a.number)
+// 열린 PR 목록 (「열린 PR」과 「진행 중인 명세」가 함께 쓴다). 받지 못하면 까닭
+const readOpen = async () => {
+  const r = await run('gh', ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,headRefName,statusCheckRollup,autoMergeRequest,body,isCrossRepository,files'])
+  if (r.ok) return { ok: true, prs: JSON.parse(r.out) }
+  const alt = r.timedOut ? r : await openPrsRest()
+  return alt.ok ? alt : { ok: false, why: r.why }
+}
+const openLines = (r) => {
+  if (!r.ok) return [`받지 못함: ${r.why}`]
+  const prs = [...r.prs].sort((a, b) => b.number - a.number)
   if (!prs.length) return ['없음']
   const lines = prs.slice(0, MAX_PRS).map((p) => `- #${p.number} ${clip(p.title)} · \`${p.headRefName}\` · CI ${p.statusCheckRollup === null ? '받지 못함' : ciOf(p.statusCheckRollup)}${p.autoMergeRequest ? ' · 자동 합치기' : ''}`)
   if (prs.length > MAX_PRS) lines.push(`- 그 밖에 ${prs.length - MAX_PRS}개`)
@@ -111,15 +111,17 @@ const mergedPrs = async () => {
 }
 
 // 진행 중인 명세: .agents/specs/에서 README.md와 archive/를 뺀 파일
-const specLines = (dir) => {
+// 열린 PR이 맡은 명세는 앱 문서 화면과 같은 함수로 「진행 중」이라 적는다. fork의 PR은 세지 않는다 (저장소가 공개라 누구나 연다)
+const specLines = (dir, open) => {
   let files
   try { files = fs.readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md').sort() } catch { return ['없음'] }
   if (!files.length) return ['없음']
+  const prs = linkSpecPrs((open.ok ? open.prs : []).map((p) => ({ number: p.number, title: p.title, branch: p.headRefName, state: 'open', body: p.body, trusted: !p.isCrossRepository, files: (p.files ?? []).map((x) => x.path) })), files.map((f) => `.agents/specs/${f}`))
   return files.map((f) => {
     const text = fs.readFileSync(path.join(dir, f), 'utf8')
     const title = /^# (.+)$/m.exec(text)?.[1] ?? f
-    const { approved } = specApproval(text)
-    return `- \`${f}\` ${clip(title)} · ${approved ? '승인함' : '승인 전'}`
+    const { approved } = specApproval(text), held = specPrs(`.agents/specs/${f}`, prs).map((p) => `#${p.number}`).join(' ')
+    return `- \`${f}\` ${clip(title)} · ${!approved ? '승인 전' : held ? '진행 중' : '승인함'}${held && ` · ${held}`}`
   })
 }
 
@@ -144,11 +146,11 @@ const here = () => {
   } catch (e) { return [`받지 못함: ${String(e.message).split('\n')[0]}`] }
 }
 
-const [open, merged, fb] = await Promise.all([openPrs().catch((e) => [`받지 못함: ${e.message}`]), mergedPrs().catch((e) => [`받지 못함: ${e.message}`]), feedback().catch((e) => [`받지 못함: ${e.message}`])])
+const [open, merged, fb] = await Promise.all([readOpen().catch((e) => ({ ok: false, why: e.message })), mergedPrs().catch((e) => [`받지 못함: ${e.message}`]), feedback().catch((e) => [`받지 못함: ${e.message}`])])
 const sections = [
-  ['열린 PR', open],
+  ['열린 PR', openLines(open)],
   ['최근 합친 PR', merged],
-  ['진행 중인 명세 (.agents/specs/)', specLines(path.join(root, '.agents/specs'))],
+  ['진행 중인 명세 (.agents/specs/)', specLines(path.join(root, '.agents/specs'), open)],
   ...(fb ? [['피드백', fb]] : []),
   ['이 폴더', here()],
 ]

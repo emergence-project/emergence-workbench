@@ -21,6 +21,7 @@ import { PaneHead } from './parts/PageHead'
 import { GUIDE_OF } from './about/md'
 import { LockMark } from './appdocs/docParts'
 import { ABOUT_TAB, aboutPath } from './appdocs/model'
+import { useDocAgent } from './appdocs/claims'
 import { useDocs } from './appdocs/useDocs'
 
 /**
@@ -94,6 +95,7 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
     window.addEventListener(REVIEW_EVENT, on)
     return () => window.removeEventListener(REVIEW_EVENT, on)
   }, [checks, p.id, at])
+  const agent = useDocAgent(model.admin, sec?.key ? { file: aboutPath(sec.key), title: sec.title, kind: 'file' } : undefined, onSaved)
   useEffect(() => { if (!side) setPicked(null) }, [side])
   // 다른 탭(에이전트 지침 · 기준)이 맡은 소개의 글: 그 탭으로 돌아가는 길
   const other = place && place.tab !== ABOUT_TAB ? model.tab(place.tab) : undefined
@@ -149,7 +151,7 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
           </PartTitle.Provider>
         </div>
       </section>
-      {rightOpen && <InfoOrAgent ui="소개 이력" infoClass="about-rs" onSaved={onSaved}>
+      {rightOpen && <InfoOrAgent ui="소개 이력" infoClass="about-rs" onSaved={onSaved} agent={agent}>
         <AboutSide part={p} tab={tab} onTab={showTab} picked={picked} onPick={pick}
           info={<AboutInfo part={p} at={at} onHistory={historyHere} />}
           fix={<AboutFixTab key={`${p.id}-${at}`} root={article} partName={p.ui ?? p.title} sectionKey={sectionKey} />} />

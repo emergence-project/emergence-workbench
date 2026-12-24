@@ -117,7 +117,7 @@ const INFO_RECORDS_AGENT: RightMode[] = ['info', 'records', 'agent']
  *  records를 주면(연 논문, 11/29 「논문 정리를 기록으로」) 레일에 기록 칸도 생긴다: 머리줄 「기록」과 그 기록 칸.
  *  터미널은 갈래 아이콘에 없다(11/23: 에이전트 대화 창 안). 코드 블록 「터미널에서 실행」만 이 칸을 터미널로 연다.
  *  고른 갈래는 노트 화면의 오른쪽 사이드바 갈래와 같은 기억(noteScreen) */
-export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, children }: { ui: string; onSaved(m: string): void; infoClass?: string; /** false면 칸 목록을 바깥 화면이 알린다 (정보가 있을 때와 없을 때가 갈리는 논문 목록) */ ownSlots?: boolean; /** 기록 칸 (있으면 레일에 기록 버튼) */ records?: ReactNode; children: ReactNode }) {
+export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, agent, children }: { ui: string; onSaved(m: string): void; infoClass?: string; /** false면 칸 목록을 바깥 화면이 알린다 (정보가 있을 때와 없을 때가 갈리는 논문 목록) */ ownSlots?: boolean; /** 기록 칸 (있으면 레일에 기록 버튼) */ records?: ReactNode; /** 에이전트 칸에 보일 것 (앱 문서: 이 글을 맡은 대화). 없으면 모든 곳의 대화 */ agent?: ReactNode; children: ReactNode }) {
   const chosen = useRightMode()
   const term = useSideTerminal(chosen)
   const mode: RightMode = chosen === 'agent' || term.on || (chosen === 'records' && records) ? chosen : 'info'
@@ -128,7 +128,7 @@ export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, 
       {/* 정보 칸의 머리줄은 어느 화면에서나 「정보」 하나 (11/28 틀). 자기 머리줄을 가진 칸(infoClass)은 그대로 */}
       {mode === 'info' && !infoClass && <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>}
       {mode === 'records' && <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('기록', 'Records')}</span></div>}
-      {mode === 'agent' ? <GlobalAgentPanel onSaved={onSaved} /> : mode === 'info' && children}
+      {mode === 'agent' ? agent ?? <GlobalAgentPanel onSaved={onSaved} /> : mode === 'info' && children}
       {/* 기록 칸은 다른 칸으로 가도 내려 두지 않는다 (RightSidebar.tsx와 같게: 고른 기록 · 펼친 것이 남는다) */}
       {records && <div className="rs-col" hidden={mode !== 'records'}>{records}</div>}
       {term.pane}

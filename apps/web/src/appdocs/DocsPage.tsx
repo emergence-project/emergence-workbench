@@ -17,9 +17,11 @@ import { HeadPick, PaneHead } from '../parts/PageHead'
 import { qk } from '../queries'
 import { go, href, type Route } from '../router'
 import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, useChats } from './docParts'
+import { claimKey, useSpecClaims } from './claims'
 import { DocView, docLinks, Reading } from './DocView'
 import { ABOUT_TAB, attachments, GUIDES_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
 import { docText, readVision, splitDecisions } from './text'
+import { turnCount, type DocTurn } from './turns'
 import { useDocs } from './useDocs'
 
 type DocsRoute = Extract<Route, { page: 'docs' }>
@@ -86,14 +88,19 @@ function TabBody({ id, model }: { id: string; model: DocsModel }) {
 }
 
 // ---------- 문서 홈 ----------
+/** 내 차례의 세 갈래. 줄의 수를 더하면 구역의 수이고, 레일 · 왼쪽 목록 · 알림 종의 수와 같다 (turns.ts) */
+const TURN: { kind: DocTurn['kind']; name: string }[] = [
+  { kind: 'approve', name: t('승인할 글', 'To approve') }, { kind: 'check', name: t('확인 항목', 'To check') }, { kind: 'ask', name: t('정할 것', 'To decide') },
+]
 function Home({ model }: { model: DocsModel }) {
-  const rows = model.toApprove
-  return <Sec ui="내 차례" name={t('내 차례', 'Your turn')} n={rows.length}>
-    {!rows.length ? <Empty>{t('승인할 글이 없습니다', 'Nothing to approve')}</Empty> : <ul className="now-list" data-ui="승인할 글">
-      <li className="side-label">{t('승인할 글', 'To approve')} {rows.length}</li>
-      {rows.map((r) => <NowRow key={r.key} ui="승인할 글 줄" item={r.title} full={r.title} onOpen={() => go(r.to)} mark={<span className="g blocked" role="img" aria-label={t('내 차례', 'Your turn')} />}
-        title={r.title} sub={[r.spec?.kind === 'goal' ? t('목표', 'Goal') : t('명세', 'Spec'), ...r.sources.slice(0, 1).map(sourceName)].join(' · ')} />)}
-    </ul>}
+  const source = (x: DocTurn) => model.row(x.path, x.from)?.sources[0]
+  return <Sec ui="내 차례" name={t('내 차례', 'Your turn')} n={turnCount(model.turns)}>
+    {!model.turns.length && <Empty>{t('승인하거나 확인할 글이 없습니다', 'Nothing to approve or check')}</Empty>}
+    {TURN.map(({ kind, name }) => { const rows = model.turns.filter((x) => x.kind === kind); return rows.length > 0 && <ul key={kind} className="now-list" data-ui={kind === 'approve' ? '승인할 글' : kind === 'check' ? '확인 항목' : '정할 것'}>
+      <li className="side-label">{name} {turnCount(rows)}</li>
+      {rows.map((x) => { const at = source(x); return <NowRow key={x.path} ui="내 차례 글 줄" item={x.title} full={x.title} onOpen={() => go(x.to)} mark={<span className="g blocked" role="img" aria-label={t('내 차례', 'Your turn')} />}
+        title={x.title} sub={[x.doc === 'goal' ? t('목표', 'Goal') : t('명세', 'Spec'), ...(at ? [sourceName(at)] : []), ...(x.n > 1 ? [`${name} ${x.n}`] : [])].join(' · ')} /> })}
+    </ul> })}
   </Sec>
 }
 
@@ -130,10 +137,10 @@ const NoMatch = ({ onClear }: { onClear(): void }) => <EmptyBox data-ui="맞는 
 
 function Specs({ model }: { model: DocsModel }) {
   const [pick, set] = usePick(SPECS)
-  const chats = useChats(true)
+  const chats = useChats(true), claims = useSpecClaims()
   const { open, done, design } = splitSpecs(model.rows(SPECS))
   const all = [...open, ...done]
-  const hit = (rows: SpecRow[]) => sortSpecs(rows.filter((r) => matches(r, pick)), pick.sort)
+  const hit = (rows: SpecRow[]) => sortSpecs(rows.filter((r) => matches(r, pick)), pick.sort, claimKey(claims))
   const front = hit(open), end = hit(done), shown = pick.more ? front : front.slice(0, FIRST)
   const [refs, setRefs] = useState(false)
   return <>

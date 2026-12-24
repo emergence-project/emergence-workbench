@@ -43,7 +43,7 @@ interface Draft { path: string; text: string | null; title: string; trusted: boo
 /** gh pr list --json의 답 */
 const GhPrs = z.array(z.object({
   number: z.number().int(), title: z.string(), headRefName: z.string(), headRefOid: z.string(), author: z.object({ login: z.string() }),
-  isCrossRepository: z.boolean(), files: z.array(z.object({ path: z.string() })), updatedAt: z.string(), url: z.string(),
+  isCrossRepository: z.boolean(), files: z.array(z.object({ path: z.string() })), updatedAt: z.string(), url: z.string(), body: z.string().default(''),
 }))
 
 const words = (v: unknown): { ko: string; en?: string } | null => {
@@ -140,8 +140,8 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now }: 
     try {
       // 이 컴퓨터의 계정을 모르면 모든 PR을 남의 것으로 본다
       me ??= await run(root, ['api', 'user', '--jq', '.login']).then((s) => s.trim() || undefined, () => undefined)
-      const raw = GhPrs.parse(JSON.parse(await run(root, ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,headRefName,headRefOid,author,isCrossRepository,files,updatedAt,url'])))
-      const list = raw.map((p): OpenPr => ({ number: p.number, title: p.title, branch: p.headRefName, oid: p.headRefOid, url: p.url, updatedAt: p.updatedAt, state: 'open', files: p.files.map((f) => f.path), trusted: !!me && !p.isCrossRepository && p.author.login === me }))
+      const raw = GhPrs.parse(JSON.parse(await run(root, ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,headRefName,headRefOid,author,isCrossRepository,files,updatedAt,url,body'])))
+      const list = raw.map((p): OpenPr => ({ number: p.number, title: p.title, body: p.body, branch: p.headRefName, oid: p.headRefOid, url: p.url, updatedAt: p.updatedAt, state: 'open', files: p.files.map((f) => f.path), trusted: !!me && !p.isCrossRepository && p.author.login === me }))
       for (const k of missed) prTexts.delete(k)
       missed.clear()
       prs = list; prsAt = iso(now()); prsError = null

@@ -186,7 +186,7 @@ describe('명세와 목표의 목록', () => {
     const draft = (n: number, trusted: boolean): AppDraft => ({ path: S(n), title: trusted ? `${n} 초안` : 'PR 제목', trusted, updated: null, spec: trusted ? readSpecDoc(doc({ n, status: '승인 기다림' }), { file: S(n) }) : null, sources: [{ id: `pr:${n}`, kind: 'pr', name: 'b', pr: n, url: null }] })
     const m = made({ [S(1)]: doc({ n: 1, ok: true }) }, [draft(2, true), draft(3, false)])
     expect(m.rows('specs').map((r) => r.path).sort()).toEqual([S(1), S(2), S(3)])
-    expect(m.toApprove.map((r) => r.path)).toEqual([S(2)])
+    expect(m.turns.map((x) => [x.kind, x.path])).toEqual([['approve', S(2)]])
     expect(m.rows('specs').find((r) => !r.trusted)).toMatchObject({ title: 'PR 제목', spec: null, state: null, area: [] })
     expect(m.rows('specs').find((r) => r.path === S(2))?.to).toEqual({ page: 'docs', view: 'doc', id: S(2), from: 'pr:2' })
   })

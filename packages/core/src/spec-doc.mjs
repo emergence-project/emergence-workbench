@@ -198,29 +198,49 @@ export function branchAgent(branch) {
 
 const isSpecFile = (f) => /^\.agents\/specs\/(?!README\.md$).+\.md$/.test(f)
 /** archive로 옮겨도 같은 명세다 */
-const specKey = (f) => f.replace(/^\.agents\/specs\/(?:archive\/)?/, '')
+export const sameSpec = (a, b) => a.replace('/archive/', '/') === b.replace('/archive/', '/')
+
+/** PR의 명세 줄이 가리킬 수 있는 경로 (저장소 기준). 번호는 겹친 일이 있어 경로로 가리킨다 */
+export const SPEC_PATH = /^\.agents\/specs\/(?:archive\/)?(?!README\.md$)[^\s/\\`]+\.md$/
+export const SPEC_UNIT_MAX = 80
+/** PR 설명의 `명세: <경로> · <단위>` 줄. 첫 줄만 읽는다 (PR 하나는 단위 하나). 주석과 경로가 아닌 글은 지나친다. 없으면 undefined */
+export function specLinkOf(body) {
+  for (const one of body.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) {
+    const m = /^[ \t]*(?:[-*][ \t]+)?명세:[ \t]*(.+?)[ \t]*$/.exec(one)
+    if (!m) continue
+    const [spec = '', ...rest] = m[1].replace(/`/g, '').split(/\s+·\s+/).map((x) => x.trim())
+    const unit = rest.join(' · ').slice(0, SPEC_UNIT_MAX).trim()
+    if (SPEC_PATH.test(spec)) return { spec, ...(unit && { unit }) }
+  }
+  return undefined
+}
 
 /**
- * PR 제목 끝의 「(명세 92 PR 1)」을 명세 파일에 잇는다. files = 있는 명세 파일들: 번호가 같은 명세가 둘이면 어느 것인지 몰라 잇지 않는다
+ * PR을 명세 파일에 잇는다. 설명의 `명세:` 줄이 있으면 그 명세 하나를 맡은 PR이고(claim), 없으면 제목 끝의 「(명세 92 PR 1)」을 본다.
+ * files = 있는 명세 파일들: 번호가 같은 명세가 둘이면 어느 것인지 몰라 잇지 않는다
  */
 export function linkSpecPrs(prs, files) {
   const by = new Map()
   for (const f of files) { const n = /\/(\d+)-[^/]*$/.exec(f)?.[1]; if (n) by.set(n, by.has(n) ? null : f) }
   return prs.map((p) => {
+    const line = specLinkOf(p.body ?? '')
+    if (line) return { ...p, claim: line.spec }
     const f = by.get(/\(명세 (\d+)(?=[ )·])/.exec(p.title ?? '')?.[1])
     return f ? { ...p, specs: [...(p.specs ?? []), f] } : p
   })
 }
 
 /**
- * 이 명세의 일을 한 PR: 그 명세 파일을 고쳤거나 제목이 그 명세를 가리키고(linkSpecPrs), .agents/ · STATUS.md 밖의 파일도 고친 것. 명세를 더하거나 다듬기만 한 PR, 여러 명세를 한 번에 손본 PR은 빼고,
+ * 이 명세의 일을 한 PR. 설명의 `명세:` 줄이 이 명세를 가리키면(claim) 바뀐 파일이 아직 없어도 센다: 맡으면 초안 PR을 먼저 연다. 다른 명세를 가리키면 이 명세의 것이 아니다.
+ * 그 줄이 없으면 그 명세 파일을 고쳤거나 제목이 그 명세를 가리키고(linkSpecPrs), .agents/ · STATUS.md 밖의 파일도 고친 것. 명세를 더하거나 다듬기만 한 PR, 여러 명세를 한 번에 손본 PR은 빼고,
  * 승인한 날보다 먼저 합친 것과 믿지 않는 PR(다른 계정 · fork)도 뺀다
  */
 export function specPrs(file, prs, approvedOn = null) {
   return prs.filter((p) => {
     if (p.trusted === false) return false
+    if (p.claim) return sameSpec(p.claim, file)
     const specs = p.files.filter(isSpecFile)
-    const mine = (f) => specKey(f) === specKey(file)
+    const mine = (f) => sameSpec(f, file)
     return ((specs.length <= MANY_SPECS && specs.some(mine)) || !!p.specs?.some(mine)) && p.files.some((f) => !f.startsWith('.agents/') && f !== 'STATUS.md')
       && !(p.state === 'merged' && approvedOn && p.date && p.date.slice(0, 10) < approvedOn)
   })

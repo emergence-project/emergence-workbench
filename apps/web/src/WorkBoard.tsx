@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
 import { dockPending } from './AgentAskDock'
+import { useChatList } from './AgentChatParts'
 import { ASK_FOCUS } from './AgentAskFrame'
 import { BoardAsk } from './CentralBoardAsk'
 import { boardCounts, boardKey, boardRows, rowAttach, STALL_MIN, type BoardRow } from './centralBoard'
@@ -17,6 +18,7 @@ import { Icon } from './icons'
 import { IconButton, TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
 import { go } from './router'
+import { SpecLink } from './specLink'
 
 /** 시각 · 정체를 1분마다 다시 센다 */
 function useMinute() {
@@ -40,10 +42,12 @@ export const hasTurn = (chat: Chat) => dockCards(chat.items).length > 0
 const toDock = (id: string) => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: id }))
 
 /** 줄의 링크: 옅은 글로 오른쪽에. 대화 열기가 맨 오른쪽 */
-function RowLinks({ r, pick }: { r: BoardRow; pick(to: () => void): () => void }) {
+function RowLinks({ r, pick, onPick }: { r: BoardRow; pick(to: () => void): () => void; onPick?(): void }) {
+  const spec = useChatList().data?.chats.find((c) => c.id === r.id)?.spec
   if (!r.id) return null
   return (
     <span className="cb-links" data-ui="작업 현황 줄 링크">
+      {spec && <SpecLink path={spec} onPick={onPick} />}
       {r.pr && <TextButton sm muted data-ui="대화 PR" href={r.pr.url} target="_blank" rel="noreferrer">PR #{r.pr.number} ›</TextButton>}
       {r.feedback && <TextButton sm muted data-ui="작업 현황 피드백 보고서" onClick={pick(() => go({ page: 'feedback', key: r.feedback! }))}>{t('피드백 보고서 ›', 'Feedback report ›')}</TextButton>}
       {r.task && <TextButton sm muted data-ui="작업 현황 작업 노트" onClick={pick(() => go({ page: 'task', rid: r.task!.rid, task: r.task!.id }))}>{t('작업 노트 ›', 'Task note ›')}</TextButton>}
@@ -75,7 +79,7 @@ function Row({ r, chat, onPick }: { r: BoardRow; chat: string; onPick?(): void }
         {r.brief && <span className="cb-brief">{r.brief}</span>}
         {r.now && !(turn && (r.ask || r.brief)) && <span className="cb-now">{r.now}</span>}
         {r.noReport && <span className="cb-now"><Tag title={t('보고 없이 끝나 앱이 한 번 다시 부탁했지만 이번에도 보고가 없습니다', 'It ended without a report; the app asked once more and still got none')}>{t('보고 없음', 'No report')}</Tag></span>}
-        {open && <RowLinks r={r} pick={pick} />}
+        {open && <RowLinks r={r} pick={pick} onPick={onPick} />}
       </div>
       {/* 허락을 기다리는 줄 (12/1): 줄 아래에 그 대화의 허락 카드를 펼쳐 여기서 바로 답한다 */}
       {r.id && r.ask && <BoardAsk chat={r.id} ask={r.ask} board={chat} />}
