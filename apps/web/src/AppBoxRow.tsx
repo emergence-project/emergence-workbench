@@ -1,0 +1,83 @@
+// 설정 › 에이전트 › 대화 기본 설정 › 대화 종류별 설정 아래의 한 줄: 앱 개발 대화의 격리를 처음 한 번 켠다 (명세 134, 12/25 사용자 결정).
+// 스위치가 아니다: 켠 뒤에는 단추가 사라지고 「격리됨」만 보인다. 끄는 명령은 설명에 적는다
+import type { AgentSettings } from '@rw/core/contract/settings'
+import { useEffect, useState } from 'react'
+import { askConfirm } from './askText'
+import { appBoxApi, type AppBoxView } from './api/appBox'
+import { t } from './i18n'
+import { Button } from './parts/Button'
+import { SetRow } from './parts/SetRow'
+
+const POLL_MS = 2000
+
+/** 누르면 묻는 글 */
+export function boxConfirm(chats: number): { lead: string; hint: string } {
+  return {
+    lead: t('앱이 다시 시작합니다.', 'The app restarts.'),
+    hint: [
+      chats > 0 && t(`대화 ${chats}개가 일하는 중입니다. 끝난 뒤에 켜기를 권합니다.`, `${chats} ${chats === 1 ? 'conversation is' : 'conversations are'} working. Wait until ${chats === 1 ? 'it finishes' : 'they finish'}.`),
+      t('이 컴퓨터의 브라우저는 앱이 다시 열어 잇습니다. 폰과 다른 기기는 설정 › 폰에서 보기의 QR로 한 번씩 다시 이어야 합니다.', 'The app reopens the browser on this computer to link it. Link each phone and other device once more with the QR code in Settings › On your phone.'),
+    ].filter(Boolean).join(' '),
+  }
+}
+
+/** 화면이 켜기를 기다리는 동안 받은 답으로 할 일. reload = 이어졌다, undone = 켜지 못해 전으로 돌아갔다 */
+export function boxNext(got: AppBoxView | 'unlinked' | null): 'wait' | 'unlinked' | 'reload' | 'undone' {
+  if (got === null) return 'wait'
+  if (got === 'unlinked') return 'unlinked'
+  return got.state === 'on' ? 'reload' : got.state === 'restarting' ? 'wait' : 'undone'
+}
+
+/** chrome: 크롬에서 눌렀으면 기본 브라우저가 달라도 크롬을 잇는다 */
+const isChrome = () => /\bChrome\//.test(navigator.userAgent) && !/\b(Edg|OPR)\//.test(navigator.userAgent)
+
+export function AppBoxRow({ s }: { s: AgentSettings }) {
+  const [view, setView] = useState<AppBoxView | null>(null)
+  const [wait, setWait] = useState<'wait' | 'unlinked' | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  // 서버로 정한 컴퓨터가 따로 있으면 대화는 거기서 돈다: 이 컴퓨터의 격리를 켜도 바뀌는 것이 없다
+  const server = s.place?.server
+  useEffect(() => { if (!server) appBoxApi.view().then((v) => { setView(v); if (v.state === 'restarting') setWait('wait') }, (e: Error) => setErr(e.message)) }, [server])
+  const waiting = wait !== null
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setInterval(() => void appBoxApi.again().then((got) => {
+      const next = boxNext(got)
+      if (next === 'reload') return location.reload()
+      if (next !== 'undone') return setWait(next)
+      setWait(null)
+      if (got && got !== 'unlinked') setView(got)
+      setErr(t('격리를 켠 앱이 켜지지 않아 전 상태로 되돌렸습니다. 까닭은 컴퓨터에서 pnpm service:logs로 봅니다.', 'The app did not start with isolation, so it was turned off again. See why with pnpm service:logs on the computer.'))
+    }), POLL_MS)
+    return () => clearInterval(timer)
+  }, [waiting])
+
+  const press = async () => {
+    setErr(null)
+    try {
+      const now = await appBoxApi.view()
+      setView(now)
+      if (now.state !== 'off' || !await askConfirm({ title: t('앱 개발 대화의 격리 켜기', 'Turn on isolation for app development'), ...boxConfirm(now.chats), ok: t('격리 켜기', 'Turn on isolation') })) return
+      setView(await appBoxApi.on({ chrome: isChrome() }))
+      setWait('wait')
+    } catch (e) { setErr((e as Error).message) }
+  }
+
+  const on = server ? s.isolation?.kinds.app === 'on' : view?.state === 'on'
+  const why = on ? undefined
+    : server ? t(`앱 개발 대화는 서버(${server})에서 돕니다. 그 컴퓨터의 앱에서 켜 주세요.`, `App development conversations run on the server (${server}). Turn it on in the app on that computer.`)
+    : view?.state === 'cannot' ? view.why : undefined
+  return (
+    <div className="set-rows">
+      <SetRow ui="앱 개발 격리" name={t('앱 개발 대화의 격리', 'Isolation for app development')}
+        desc={wait === 'unlinked' ? t('앱이 켜졌습니다. 이 창이 자동으로 이어지지 않으면 닫고 앱 아이콘으로 여세요.', 'The app is running. If this window does not link by itself, close it and open the app icon.')
+          : wait ? t('앱을 다시 시작하는 중입니다…', 'Restarting the app…')
+          : why ?? (on ? t('작업 폴더 밖은 운영체제가 막습니다. 문제가 생기면 앱이 도는 컴퓨터에서 pnpm app:box off로 끕니다.', 'The operating system blocks everything outside the work folder. If something goes wrong, turn it off with pnpm app:box off on the computer the app runs on.')
+            : t('켜면 셸 명령을 묻지 않고 돌리고, 작업 폴더 밖은 운영체제가 막습니다.', 'When on, shell commands run without asking and the operating system blocks everything outside the work folder.'))}
+        note={err && <div className="error-text">{err}</div>}>
+        {on ? <span>{t('격리됨', 'Isolated')}</span>
+          : view?.state === 'off' && !wait && !server ? <Button data-ui="격리 켜기" onClick={() => void press()}>{t('격리 켜기', 'Turn on isolation')}</Button> : null}
+      </SetRow>
+    </div>
+  )
+}
