@@ -139,6 +139,8 @@ export const qk = {
   rules: ['feedback', 'rules'] as const,
   /** 앱 문서 (명세 133, 서버 appDocs.ts) */
   appDocs: ['app-docs'] as const,
+  appDocsStatus: ['app-docs', 'status'] as const,
+  appDocsSearch: (q: string) => ['app-docs', 'search', q] as const,
   appDocsTree: ['app-docs', 'tree'] as const,
   /** 명세를 맡은 에이전트 (명세 133, 서버 agentTake.ts) */
   specClaims: ['spec-claims'] as const,

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { readSpecDoc } from '@rw/core'
+import { readSpecDoc, TODO_FILE } from '@rw/core'
 import type { AppDocs, ChatRow, SpecClaim, SpecClaims } from '../api'
 import { APP_RID } from '../api'
 import { ABOUT_INDEX } from '../about/pages'
@@ -26,7 +26,7 @@ const S = (n: number) => `.agents/specs/${n}-x.md`
 const text = (n: number, o: { status?: string; ok?: boolean; conds?: string; ask?: string } = {}) => `---\narea: [가]\n${o.status ? `status: ${o.status}\n` : ''}---\n# ${n} 명세 ${n}\n\n**목표.** 가.\n\n${o.ask ? `**정할 것.**\n${o.ask}\n\n` : ''}**완료 조건.**\n${o.conds ?? '- C1. 하나 (시험)'}\n\n**승인.** ${o.ok ? '2026-12-20 사용자: 「승인」' : '승인 전.'}\n`
 const CHECK = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n- C2. 둘 (사용자 확인)\n- C3. 셋 (사용자 확인)'
 const docs = (texts: Record<string, string>, drafts: AppDocs['drafts'] = []): AppDocs => ({
-  source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts,
+  source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts, todo: { mine: [], asks: [] },
   docs: Object.entries(texts).map(([p, one]) => ({ path: p, title: { ko: `글 ${p}` }, summary: null, updated: '2026-12-01', locked: false, spec: readSpecDoc(one, { file: p }) })),
 })
 const claim = (o: Partial<SpecClaim> = {}): SpecClaim => ({ spec: S(1), by: 'line', pr: 7, url: 'https://github.com/a/b/pull/7', title: '초안', branch: 'codex/fix', draft: true, empty: true, updated: '2026-12-24T00:00:00Z', stalled: false, holder: { kind: 'outside' }, ...o })
@@ -40,17 +40,17 @@ const draw = (node: ReactNode) => renderToStaticMarkup(<QueryClientProvider clie
 const row = (one: string, p = S(1)) => docsModel({ list: docs({ [p]: one }), index: ABOUT_INDEX, about: [], lang: 'ko' }).row(p)
 
 describe('앱 문서의 내 차례 (C7)', () => {
-  const list = docs({ [S(1)]: text(1, { status: '승인 기다림' }), [S(2)]: text(2, { ok: true, conds: CHECK }), [S(3)]: text(3, { ok: true, ask: '- Q1. 무엇으로 할까?\n- Q2. 언제 할까?\n  - 답: 내일' }), [S(4)]: text(4, { ok: true }) })
-  it('승인할 글 · 확인할 것 · 정할 것을 저마다 세고, 다른 계정의 PR과 설치한 앱은 세지 않는다', () => {
-    expect(docTurns(list).map((x) => [x.kind, x.path, x.n])).toEqual([['approve', S(1), 1], ['check', S(2), 2], ['ask', S(3), 1]])
+  const list = { ...docs({ [S(1)]: text(1, { status: '승인 기다림' }), [S(2)]: text(2, { ok: true, conds: CHECK }), [S(3)]: text(3, { ok: true, ask: '- Q1. 무엇으로 할까?\n- Q2. 언제 할까?\n  - 답: 내일' }), [S(4)]: text(4, { ok: true }) }), todo: { mine: [{ id: '손으로 할 일', title: '손으로 할 일' }], asks: [{ id: '72#Q1', title: '언제 옮길까?', todo: '옮기기' }] } }
+  it('승인할 글 · 정할 것 · 확인 항목 · 내가 할 일을 저마다 세고, 다른 계정의 PR과 설치한 앱은 세지 않는다', () => {
+    expect(docTurns(list).map((x) => [x.kind, x.path, x.n])).toEqual([['approve', S(1), 1], ['ask', S(3), 1], ['ask', TODO_FILE, 1], ['check', S(2), 2], ['mine', TODO_FILE, 1]])
     const theirs = { path: S(9), title: 'PR', trusted: false, updated: null, spec: null, sources: [{ id: 'pr:9', kind: 'pr' as const, name: 'x', pr: 9, url: null }] }
-    expect(docTurns({ ...list, drafts: [theirs] })).toHaveLength(3)
+    expect(docTurns({ ...list, drafts: [theirs] })).toHaveLength(5)
     expect(docTurns({ ...list, admin: false })).toEqual([])
   })
   it('레일 · 왼쪽 목록 · 알림 종 · 폰의 「차례」의 수가 같고, 누르면 그 글이 열린다', () => {
     client.setQueryData(qk.appDocs, list); queryClient.setQueryData(qk.appDocs, list)
     const n = turnCount(docTurns(list))
-    expect(n).toBe(4)
+    expect(n).toBe(6)
     expect(draw(<DocsRailCount />)).toMatch(new RegExp(`class="rail-count"[^>]*>${n}<`))
     expect(docsRailRoute()).toEqual({ page: 'docs' })
     expect(draw(<DocsSide route={{ page: 'docs' }} />)).toMatch(new RegExp(`title="내 차례 ${n}">${n}<`))
@@ -59,7 +59,7 @@ describe('앱 문서의 내 차례 (C7)', () => {
     draw(<Read />)
     expect(needCount(notices)).toBe(n)
     expect(turnSum(noticeTurns(notices))).toBe(n)
-    expect(docTurns(list).map((x) => x.to)).toEqual([1, 2, 3].map((i) => ({ page: 'docs', view: 'doc', id: S(i) })))
+    expect(docTurns(list).map((x) => x.to)).toEqual([{ view: 'doc', id: S(1) }, { view: 'ask', id: `${S(3)}#Q1` }, { view: 'ask', id: '72#Q1' }, { view: 'doc', id: S(2) }, { view: 'todo', id: '손으로 할 일' }].map((x) => ({ page: 'docs', ...x })))
     queryClient.removeQueries({ queryKey: qk.appDocs })
   })
 })

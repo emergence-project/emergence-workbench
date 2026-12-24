@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { buildDevStatus, devStatusText, openTodos, readTodo, TODO_FILE, todoAsks } from '../../packages/core/src/dev-status.mjs'
 import { readSpecDoc } from '../../packages/core/src/spec-doc.mjs'
 
 const root = path.resolve(import.meta.dirname, '../..')
@@ -15,7 +16,11 @@ function sample(en) {
   const areas = YAML.parse(fs.readFileSync(path.join(root, 'docs/about/index.yaml'), 'utf8')).areas.flatMap((g) => g.areas.map((a) => a.name.ko))
   const pick = (...i) => `[${i.map((n) => areas[n % areas.length]).join(', ')}]`
   const goal = (o) => `---\narea: ${pick(...o.area)}\n${o.ok ? '' : 'status: 승인 기다림\n'}${o.short ? `short: ${o.short}\n` : ''}---\n# ${o.title}\n\n상태: ${o.state}\n\n**목표.** ${o.text}\n\n**끝난 모습.** ${w('사용자가 이 글의 명세를 모두 확인했다.', 'The user has checked every spec of this goal.')}\n${o.ok ? `\n**승인.** ${o.ok}, 사용자\n` : ''}`
-  const spec = (o) => `---\narea: ${pick(...o.area)}\n${o.ok ? '' : 'status: 승인 기다림\n'}goal: ${o.goal ?? '없음'}\nsummary: ${o.text}\n---\n# ${o.n} ${o.title}\n\n상위 목표: ${o.goal ? `[${o.goal}](../goals/${o.goal}.md)` : '없음'}\n\n**내가 읽을 것.**\n- **변경.** ${o.text}\n- **정할 것.** 없음.\n- **위험.** ${w('되돌릴 수 있다.', 'It can be undone.')}\n- **확인할 것.** ${w('목록의 그림 한 장.', 'One picture of the list.')}\n\n**목표.** ${o.text}\n\n**완료 조건.**\n${(o.conds ?? [[w('목록이 1초 안에 열린다(시험).', 'The list opens within a second (test).')], [w('빈 목록이 까닭을 보인다(그림).', 'An empty list says why (picture).')]]).map(([text, mark, lines = []], i) => `- ${mark ? '[x]' : '[ ]'} C${i + 1}. ${text}${lines.map((l) => `\n  ${l}`).join('')}`).join('\n')}\n\n**방법.** ${w('목록을 나눠 읽고, 화면에 보이는 만큼만 그린다. 자세한 자리는 [작업 규칙](../rules/working.md)을 따른다.', 'Read the list in parts and draw only what is on screen. Follow the [working rules](../rules/working.md).')}\n\n**하지 않을 것.** ${w('저장 형식은 바꾸지 않는다.', 'The storage format stays the same.')}\n\n**승인.** ${o.ok ? `${o.ok}, 사용자${o.checked ?? ''}` : ''}\n`
+  const spec = (o) => `---\narea: ${pick(...o.area)}\n${o.ok ? '' : 'status: 승인 기다림\n'}goal: ${o.goal ?? '없음'}\nsummary: ${o.text}\n---\n# ${o.n} ${o.title}\n\n상위 목표: ${o.goal ? `[${o.goal}](../goals/${o.goal}.md)` : '없음'}\n\n**내가 읽을 것.**\n- **변경.** ${o.text}\n- **정할 것.** ${o.asks ? w('아래 「정할 것」.', 'See 「정할 것」 below.') : '없음.'}\n- **위험.** ${w('되돌릴 수 있다.', 'It can be undone.')}\n- **확인할 것.** ${w('목록의 그림 한 장.', 'One picture of the list.')}\n\n**목표.** ${o.text}\n\n${o.asks ? `**정할 것.**\n${o.asks}\n\n` : ''}**완료 조건.**\n${(o.conds ?? [[w('목록이 1초 안에 열린다(시험).', 'The list opens within a second (test).')], [w('빈 목록이 까닭을 보인다(그림).', 'An empty list says why (picture).')]]).map(([text, mark, lines = []], i) => `- ${mark ? '[x]' : '[ ]'} C${i + 1}. ${text}${lines.map((l) => `\n  ${l}`).join('')}`).join('\n')}\n\n**방법.** ${w('목록을 나눠 읽고, 화면에 보이는 만큼만 그린다. 자세한 자리는 [작업 규칙](../rules/working.md)을 따른다.', 'Read the list in parts and draw only what is on screen. Follow the [working rules](../rules/working.md).')}\n\n**하지 않을 것.** ${w('저장 형식은 바꾸지 않는다.', 'The storage format stays the same.')}\n\n**승인.** ${o.ok ? `${o.ok}, 사용자${o.checked ?? ''}` : ''}\n`
+  const ask = (n, q, why, options) => `- Q${n}. ${q}\n  - 배경: ${why}\n${options.map(([name, text]) => `  - 선택: ${name} — ${text}`).join('\n')}`
+  const indent = (s) => s.split('\n').map((l) => `  ${l}`).join('\n')
+  const later = w(['목록을 인쇄하기 좋게', '목록의 폭을 끌어서 바꾸기', '여러 줄을 한 번에 고르기', '목록의 열을 고르기', '빈 줄 숨기기', '목록 사이로 끌어 옮기기', '줄 높이를 셋 가운데 고르기'], ['Print lists neatly', 'Drag to change list width', 'Pick several rows at once', 'Choose list columns', 'Hide empty rows', 'Drag rows between lists', 'Pick one of three row heights'])
+  const todo = `# ${w('할 일', 'To-dos')}\n\n## 내가 할 일\n\n- **${w('새 노트북에 앱을 한 번 깔아 보기', 'Install the app once on the new laptop')}.** ${w('설치 안내를 처음부터 따라 한다.', 'Follow the install guide from the start.')}\n- **${w('구글 연결을 한 번 켜 보기', 'Turn on the Google connection once')}.** ${w('설정에서 켠다.', 'Turn it on in Settings.')}\n\n## 다음\n\n- **21 ${w('목록의 순서를 손으로 바꾸기', 'Reorder a list by hand')}.** ${w('끌어서 줄을 옮긴다. 자세한 것은 [잰 값](notes/2026-12-20-list-speed.md)에 있다.', 'Drag a row. See [the measurements](notes/2026-12-20-list-speed.md).')}\n- **22 ${w('묶음을 접은 채로 두기', 'Keep groups folded')}.** ${w('다시 열어도 접혀 있다.', 'They stay folded after reopening.')}\n- **23 ${w('찾은 낱말에 색 입히기', 'Highlight the words found')}.** ${w('첫 낱말부터 한다.', 'Start with the first word.')}\n${indent(ask(1, w('색을 하나만 쓸까요?', 'Use only one color?'), w('색이 많으면 상태의 색과 섞인다.', 'Many colors blend with status colors.'), [[w('하나만', 'One'), w('지금 색에 맞는다.', 'Fits the current colors.')], [w('낱말마다', 'One per word'), w('낱말을 나눠 볼 수 있다.', 'Tells the words apart.')]]))}\n- **24 ${w('목록을 두 화면에 나누기', 'Split a list over two panes')}.** ${w('나란히 견준다.', 'Compare side by side.')}\n  - 기다림: ${w('명세 12', 'spec 12')}\n\n## 나중에\n\n${later.map((x) => `- **${x}.** ${w('아직 하지 않는다.', 'Not started.')}`).join('\n')}\n`
   const done = ['- 근거: `sample/list.test.ts`', '- 확인: 2026-12-20 · 맞음']
   const files = {
     'AGENTS.md': w('# 일하는 규칙\n\n에이전트가 일을 시작할 때 읽는 글입니다.\n\n## 차례\n\n1. 목표를 확인한다.\n2. 바꿀 것과 까닭을 말한다.\n3. 부탁받은 것만 바꾼다. 자세한 것은 [작업 규칙](.agents/rules/working.md)에 있다.', '# Working rules\n\nRead this before starting work.\n\n## Order\n\n1. Confirm the goal.\n2. Say what will change and why.\n3. Change only what was asked. See the [working rules](.agents/rules/working.md).'),
@@ -31,13 +36,14 @@ function sample(en) {
     '.agents/specs/12-split-list.md': spec({ n: 12, area: [0, 3, 7], goal: '2026-12-01-fast-lists', ok: '2026-12-12', title: w('긴 목록을 나눠 읽고, 화면에 보이는 만큼만 그린다', 'Read long lists in parts and draw only what is on screen'), text: w('긴 목록을 여는 시간을 줄인다.', 'Long lists open faster.'), conds: [[w('천 줄 목록이 1초 안에 열린다(시험).', 'A thousand rows open within a second (test).'), true, done], [w('스크롤이 끊기지 않는다(시험).', 'Scrolling is smooth (test).'), true, done], [w('빈 목록이 까닭을 보인다(그림).', 'An empty list says why (picture).')], [w('영어 화면에서도 같다(그림).', 'The English screen matches (picture).')]] }),
     '.agents/specs/11-empty-states.md': spec({ n: 11, area: [2, 4], goal: '2026-12-01-fast-lists', ok: '2026-12-10', title: w('빈 화면마다 다음에 할 일을 적는다', 'Every empty screen says what to do next'), text: w('빈 화면에서 멈추지 않는다.', 'Nobody gets stuck on an empty screen.'), conds: [[w('빈 화면 여섯이 모두 다음 일을 적는다(그림).', 'All six empty screens name the next step (picture).'), true, done], [w('글이 읽기 쉽다(사용자 확인).', 'The text reads well (사용자 확인).'), true, [done[0]]]] }),
     // 맡은 이가 없는 승인한 명세와, 앱 밖 에이전트가 멈춘 명세 (PR 4)
-    '.agents/specs/14-list-export.md': spec({ n: 14, area: [3], goal: '2026-12-01-fast-lists', ok: '2026-12-18', title: w('목록을 표로 내보낸다', 'Export a list as a table'), text: w('보이는 목록을 그대로 표로 받는다.', 'Get the list on screen as a table.'), conds: [[w('받은 표의 줄 수가 목록과 같다(시험).', 'The table has as many rows as the list (test).')]] }),
+    '.agents/specs/14-list-export.md': spec({ n: 14, area: [3], asks: ask(1, w('표를 어떤 파일로 받을까요?', 'Which file type should the table use?'), w('받은 표를 다른 앱에서 바로 여는 사람이 많다.', 'Most people open the table in another app.'), [['CSV', w('어느 앱에서나 열린다. 글자 모양은 빠진다.', 'Opens anywhere. Loses text styles.')], ['XLSX', w('글자 모양이 남는다. 만드는 데 더 걸린다.', 'Keeps text styles. Takes longer to make.')]]), goal: '2026-12-01-fast-lists', ok: '2026-12-18', title: w('목록을 표로 내보낸다', 'Export a list as a table'), text: w('보이는 목록을 그대로 표로 받는다.', 'Get the list on screen as a table.'), conds: [[w('받은 표의 줄 수가 목록과 같다(시험).', 'The table has as many rows as the list (test).')]] }),
     '.agents/specs/15-list-keys.md': spec({ n: 15, area: [3, 5], goal: '2026-12-01-fast-lists', ok: '2026-12-15', title: w('자판으로 목록을 오르내린다', 'Move through lists with the keyboard'), text: w('마우스 없이 줄을 고른다.', 'Pick a row without the mouse.'), conds: [[w('화살표로 줄이 옮겨진다(시험).', 'Arrow keys move the row (test).')]] }),
     '.agents/specs/10-one-counter.md': spec({ n: 10, area: [5], goal: '2026-12-10-clear-turns', title: w('기다리는 수를 한 자리에서 센다', 'Count what is waiting in one place'), text: w('같은 수가 화면마다 다르게 보이지 않는다.', 'The same number is shown everywhere.') }),
     '.agents/specs/archive/9-first-list.md': spec({ n: 9, area: [0], goal: '2026-12-01-fast-lists', ok: '2026-12-02', title: w('목록의 첫 모양을 정한다', 'Settle the first shape of lists'), text: w('목록이 한 모양이 된다.', 'Lists share one shape.'), conds: [[w('네 화면이 같은 부품을 쓴다(시험).', 'Four screens share one part (test).'), true, done]] }) + '\n끝: 2026-12-08, 이룸\n',
     '.agents/notes/README.md': `# ${w('작업 기록', 'Working notes')}\n`,
     '.agents/notes/2026-12-20-list-speed.md': `# ${w('목록이 열리는 시간을 잰 값', 'How long lists take to open')} (2026-12-20)\n\n| ${w('줄', 'Rows')} | ${w('시간', 'Time')} |\n|---|---|\n| 100 | 0.1 s |\n| 1000 | 0.8 s |\n`,
     '.agents/notes/2026-12-14-empty-screens.md': `# ${w('빈 화면을 모은 것', 'Every empty screen')} (${w('명세', 'spec')} 11, 2026-12-14)\n`, '.agents/notes/2026-11-28-list-shapes.md': `# ${w('목록 모양을 견준 것', 'List shapes compared')} (2026-11-28)\n`,
+    [TODO_FILE]: todo,
     'docs/names.yaml': 'names: []\n', 'docs/file-format.md': `# ${w('파일 형식', 'File formats')}\n`, 'docs/install-macos.md': `# ${w('맥에 설치하기', 'Install on macOS')}\n`,
   }
   /** @type {import('../../packages/core/src/spec-doc.mjs').SpecPr[]} */
@@ -70,14 +76,30 @@ export function appDocsReply(url, { en = false, admin = true } = {}) {
   }
   const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? readSpecDoc(files[p], { file: p, prs, updated: updatedOf(p) }) : null)
   const fm = (p, k) => new RegExp(`^${k}: (.+)$`, 'm').exec(files[p])?.[1]
+  if (admin && (at === 'status' || at === 'search')) {
+    const recent = paths.filter((p) => p.endsWith('.md')).sort((a, b) => updatedOf(b).localeCompare(updatedOf(a)))
+    if (at === 'search') {
+      const q = (url.searchParams.get('q') ?? '').toLowerCase()
+      return { json: { hits: recent.filter((p) => files[p].toLowerCase().includes(q)).map((p) => ({ path: p, line: files[p].split('\n').find((l) => !l.startsWith('# ') && l.toLowerCase().includes(q)) ?? null })), more: 0 } }
+    }
+    const status = buildDevStatus({
+      specs: paths.flatMap((p) => { const spec = specOf(p); return spec ? [{ spec }] : [] }), todo: readTodo(files[TODO_FILE]), feedback: 6, version: 'v0.4.0', repo: 'https://github.com/example/example', at: AT, mainAt: AT, prsAt: AT,
+      prs: [...prs.map((p) => ({ number: p.number, branch: p.branch, files: p.files, title: p.number === 44 ? (en ? 'Move through lists with the keyboard' : '자판으로 목록을 오르내리게 함') : (en ? 'Read lists in parts' : '목록을 나눠 읽게 함'), trusted: true, url: `https://github.com/example/example/pull/${p.number}`, updatedAt: p.number === 44 ? '2026-12-19T09:30:00.000Z' : AT, draft: true, ci: /** @type {const} */ ('run') })), { number: 45, branch: 'claude/tidy', files: ['apps/web/src/main.tsx'], title: en ? 'Tidy the list code' : '목록 코드를 정돈함', trusted: true, url: 'https://github.com/example/example/pull/45', updatedAt: AT, ci: 'fail' }],
+      merged: (en ? ['Show why a list is empty', 'Open lists faster', 'Use one row shape'] : ['목록이 빈 까닭을 보이게 함', '목록을 더 빨리 열게 함', '줄의 모양을 하나로 맞춤']).map((title, i) => ({ number: 40 - i, title, date: `2026-12-2${3 - i}` })),
+      chats: [{ id: 'sample-chat', title: en ? 'Read long lists in parts' : '긴 목록을 나눠 읽기', branch: 'claude/app-1a2b3c4d', state: 'waiting', live: false, question: en ? 'Keep the old order?' : '예전 차례를 그대로 둘까요?' }],
+    })
+    return { json: { status, text: devStatusText(status), recent: recent.slice(0, 12) } }
+  }
+  const todos = openTodos(readTodo(files[TODO_FILE]), paths.flatMap((p) => specOf(p) ?? []))
   const docs = paths.filter((p) => p.endsWith('.md')).map((p) => {
     const spec = specOf(p), s = spec?.summary ?? fm(p, 'description'), title = spec?.title ?? /^# (.+)$/m.exec(files[p])?.[1] ?? p
     return { path: p, title: { ko: title, ...(en && { en: title }) }, summary: s ? { ko: s, ...(en && { en: s }) } : null, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), spec }
   })
-  if (!admin) return { json: { source: 'bundle', admin, commit: null, fetchedAt: null, locks: null, docs: [], drafts: [], prs: { at: null, error: null } } }
+  if (!admin) return { json: { source: 'bundle', admin, commit: null, fetchedAt: null, locks: null, docs: [], drafts: [], todo: { mine: [], asks: [] }, prs: { at: null, error: null } } }
   return { json: {
     source: 'main', admin, commit: 'a'.repeat(40), fetchedAt: AT, locks: LOCKS, docs,
     drafts: [{ path: '.agents/specs/13-outside.md', title: en ? 'A change from another account' : '다른 계정이 연 고침', trusted: false, updated: AT, spec: null, sources: [{ id: 'pr:42', kind: 'pr', name: 'sample/outside', pr: 42, url: 'https://github.com/example/example/pull/42' }] }],
+    todo: { mine: todos.mine.map(({ id, title }) => ({ id, title })), asks: todoAsks(todos).map(({ id, title, todo }) => ({ id, title, todo })) },
     prs: { at: AT, error: /** @type {string | null} */ (null) },
   } }
 }

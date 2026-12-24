@@ -10,10 +10,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { z } from 'zod'
-import { ABOUT_MD_DIRS, firstHeading, frontMatter, isProtected, linkSpecPrs, PROTECTED_LIST_FILE, protectedPaths, readSpecDoc, touchesSecret, type SpecDoc, type SpecPr } from '@rw/core'
+import { ABOUT_MD_DIRS, ciOf, firstHeading, frontMatter, isProtected, linkSpecPrs, openTodos, PROTECTED_LIST_FILE, protectedPaths, readSpecDoc, readTodo, repoWeb, TODO_FILE, todoAsks, touchesSecret, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
 import type { AppDoc, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDraft } from '@rw/core/contract/appDocs'
 import { isInside } from './fsutil.js'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
+import { t } from './i18n.js'
 import { parseWorktrees, type RepoGh } from './repoStatus.js'
 
 const MAIN = 'refs/remotes/origin/main'
@@ -36,7 +37,7 @@ const iso = (ms: number) => new Date(ms).toISOString()
 
 interface Blob { sha: string; size: number; file: boolean }
 interface Main { commit: string; blobs: Map<string, Blob>; texts: Map<string, string>; updated: Map<string, string>; merged: SpecPr[]; locks: string[] | null }
-interface OpenPr extends SpecPr { state: 'open'; trusted: boolean; title: string; url: string; oid: string; updatedAt: string }
+interface OpenPr extends SpecPr, Pick<StatusPr, 'draft' | 'ci' | 'auto'> { state: 'open'; trusted: boolean; title: string; url: string; oid: string; updatedAt: string }
 /** 작업 폴더에서 찾은 글. text와 source는 초안과 같다 */
 interface Draft { path: string; text: string | null; title: string; trusted: boolean; updated: string | null; source: AppDocSource; file: string | null }
 
@@ -44,6 +45,7 @@ interface Draft { path: string; text: string | null; title: string; trusted: boo
 const GhPrs = z.array(z.object({
   number: z.number().int(), title: z.string(), headRefName: z.string(), headRefOid: z.string(), author: z.object({ login: z.string() }),
   isCrossRepository: z.boolean(), files: z.array(z.object({ path: z.string() })), updatedAt: z.string(), url: z.string(), body: z.string().default(''),
+  isDraft: z.boolean().default(false), statusCheckRollup: z.array(z.record(z.string(), z.unknown())).nullish(), autoMergeRequest: z.unknown().optional(),
 }))
 
 const words = (v: unknown): { ko: string; en?: string } | null => {
@@ -67,7 +69,25 @@ const docOf = (file: string, text: string, o: { updated: string | null; locked: 
   return { path: file, ...(spec ? { title: { ko: spec.title }, summary: spec.summary ? { ko: spec.summary } : null } : headOf(file, text)), updated: o.updated, locked: o.locked, spec }
 }
 
+/** 개발 현황과 검색이 쓰는 것 (devStatus.ts). list와 같은 때에 모은 것이라 명세의 상태와 수가 목록과 같다 */
+export interface AppDocsFacts {
+  list: AppDocs
+  prs: OpenPr[]
+  /** 새것부터 */
+  merged: { number: number; title: string; date: string }[]
+  /** 할 일 파일의 글. 없으면 빈 글 */
+  todo: string
+  /** 가장 새 공개판의 태그 */
+  version: string | null
+  repo: string | null
+  /** 앱 문서에 드는 글의 경로, 최근에 바뀐 것부터 */
+  recent: string[]
+}
 export interface AppDocsReader {
+  /** 관리자 앱이 아니면 null */
+  facts(): Promise<AppDocsFacts | null>
+  /** 화면에 보이는 글의 원문 (검색) */
+  texts(): Promise<ReadonlyMap<string, string>>
   list(): Promise<AppDocs>
   tree(): Promise<AppDocsTree | null>
   file(rel: string, from?: string): Promise<AppDocFile | null>
@@ -140,11 +160,13 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now }: 
     try {
       // 이 컴퓨터의 계정을 모르면 모든 PR을 남의 것으로 본다
       me ??= await run(root, ['api', 'user', '--jq', '.login']).then((s) => s.trim() || undefined, () => undefined)
-      const raw = GhPrs.parse(JSON.parse(await run(root, ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,headRefName,headRefOid,author,isCrossRepository,files,updatedAt,url,body'])))
-      const list = raw.map((p): OpenPr => ({ number: p.number, title: p.title, body: p.body, branch: p.headRefName, oid: p.headRefOid, url: p.url, updatedAt: p.updatedAt, state: 'open', files: p.files.map((f) => f.path), trusted: !!me && !p.isCrossRepository && p.author.login === me }))
+      const raw = GhPrs.parse(JSON.parse(await run(root, ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,headRefName,headRefOid,author,isCrossRepository,files,updatedAt,url,body,isDraft,statusCheckRollup,autoMergeRequest'])))
+      const list = raw.map((p): OpenPr => ({ number: p.number, title: p.title, body: p.body, branch: p.headRefName, oid: p.headRefOid, url: p.url, updatedAt: p.updatedAt, state: 'open', files: p.files.map((f) => f.path), trusted: !!me && !p.isCrossRepository && p.author.login === me, draft: p.isDraft, ci: ciOf(p.statusCheckRollup), auto: !!p.autoMergeRequest }))
       for (const k of missed) prTexts.delete(k)
       missed.clear()
-      prs = list; prsAt = iso(now()); prsError = null
+      prs = list; prsAt = iso(now())
+      // 계정을 모르면 누가 무엇을 맡았는지도 모른다
+      prsError = me ? null : t('이 컴퓨터의 GitHub 계정을 알 수 없습니다', 'The GitHub account of this computer is not known')
     } catch (e) {
       const err: unknown = e && typeof e === 'object' ? Reflect.get(e, 'stderr') : undefined
       prsError = (typeof err === 'string' && err.trim() ? err : e instanceof Error ? e.message : String(e)).trim().split('\n')[0]!.slice(0, 200)
@@ -258,12 +280,26 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now }: 
     return last ? iso(last) : null
   }
 
-  return {
+  const reader: AppDocsReader = {
+    async facts() {
+      const m = admin ? await mainNow() : null
+      if (!m) return null
+      const list = await reader.list()
+      const [tags, remote] = await Promise.all([read(root, ['tag', '--list', 'v*', '--sort=-v:refname']).catch(() => ''), read(root, ['remote', 'get-url', 'origin']).catch(() => null)])
+      return {
+        list, prs, todo: m.texts.get(TODO_FILE) ?? '', version: tags.split('\n')[0] || null, repo: repoWeb(remote),
+        merged: m.merged.map((p) => ({ number: p.number, title: p.title ?? '', date: p.date ?? '' })), recent: [...m.updated.keys()].filter((p) => m.texts.has(p)),
+      }
+    },
+    async texts() {
+      const m = await mainNow()
+      return m ? new Map([...m.texts].filter(([p]) => open(p))) : new Map([...bundled()].map(([p, d]) => [p, d.text]))
+    },
     async list() {
       const m = await mainNow()
       if (!m) {
         const docs = [...bundled()].map(([p, d]) => docOf(p, d.text, { updated: null, locked: false }))
-        return { source: 'bundle', admin: false, commit: null, fetchedAt: null, locks: [], docs, drafts: [], prs: { at: null, error: null } }
+        return { source: 'bundle', admin: false, commit: null, fetchedAt: null, locks: [], docs, drafts: [], todo: { mine: [], asks: [] }, prs: { at: null, error: null } }
       }
       await freshPrs()
       const linked = admin ? linkSpecPrs<SpecPr>([...prs, ...m.merged], [...m.blobs.keys()].filter((p) => p.startsWith('.agents/specs/') && isSpecOrGoal(p))) : []
@@ -276,7 +312,9 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now }: 
         const spec = d.text === null ? null : readSpecDoc(d.text, { file: d.path, prs: linked, updated: d.updated?.slice(0, 10) ?? null })
         rows.set(key, { path: d.path, title: spec?.title ?? d.title, trusted: d.trusted, updated: d.updated, spec, sources: [d.source] })
       }
-      return { source: 'main', admin, commit: m.commit, fetchedAt: await fetchedAt(), locks: admin ? m.locks : [], docs, drafts: [...rows.values()], prs: { at: prsAt, error: prsError } }
+      const todos = openTodos(readTodo((admin && m.texts.get(TODO_FILE)) || ''), [...docs, ...rows.values()].flatMap((d) => (d.spec ? [d.spec] : [])))
+      const todo = { mine: todos.mine.map(({ id, title }) => ({ id, title })), asks: todoAsks(todos).map(({ id, title, todo: of }) => ({ id, title, todo: of })) }
+      return { source: 'main', admin, commit: m.commit, fetchedAt: await fetchedAt(), locks: admin ? m.locks : [], docs, drafts: [...rows.values()], todo, prs: { at: prsAt, error: prsError } }
     },
 
     async tree() {
@@ -305,4 +343,5 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now }: 
       return { path: rel, from: null, text, size: b.size, updated: m.updated.get(rel) ?? null, locked: lockedIn(m, rel), fullPath: fs.existsSync(here) ? here : null }
     },
   }
+  return reader
 }

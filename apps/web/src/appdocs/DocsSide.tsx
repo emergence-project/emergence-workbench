@@ -15,12 +15,12 @@ import { useRuleAsks } from '../ResearchTables'
 import { go, type Route } from '../router'
 import { SideTabs } from '../SectionToc'
 import { LockMark } from './docParts'
-import { ABOUT_TAB, aboutPath, GUIDES_TAB, HOME_TAB, type AboutEntry, type AboutGroup, type DocsModel, type Place } from './model'
+import { ABOUT_TAB, aboutPath, GUIDES_TAB, HOME_TAB, STATUS_TAB, type AboutEntry, type AboutGroup, type DocsModel, type Place } from './model'
 import { turnCount } from './turns'
 import { useDocs } from './useDocs'
 
 /** 탭의 아이콘. 새 탭은 글 아이콘으로 보인다 */
-const TAB_ICON: Record<string, ReactNode> = { home: Icon.card, goals: Icon.flag, decisions: Icon.pin, guides: Icon.bot, specs: Icon.task, standards: Icon.verify, about: Icon.info, notes: Icon.history }
+const TAB_ICON: Record<string, ReactNode> = { home: Icon.card, status: Icon.list, goals: Icon.flag, decisions: Icon.pin, guides: Icon.bot, specs: Icon.task, standards: Icon.verify, about: Icon.info, notes: Icon.history }
 
 /** 지금 연 화면이 왼쪽의 어느 줄인가 */
 export function placeOfRoute(model: DocsModel, route: Route): Place | undefined {
@@ -35,6 +35,8 @@ export function placeOfRoute(model: DocsModel, route: Route): Place | undefined 
   if (route.page !== 'docs') return undefined
   if (!route.view) return { tab: model.admin ? HOME_TAB : ABOUT_TAB }
   if (route.view === 'doc') return route.id ? model.placeOf(route.id) : undefined
+  if (route.view === 'ask') return { tab: HOME_TAB }
+  if (route.view === 'todo') return { tab: STATUS_TAB }
   if (route.view === 'area') return route.tab ? { tab: route.tab } : undefined
   // 지침의 묶음과 잠긴 글 목록은 하위 줄이 없다: 탭이 켜진다
   if (route.view === GUIDES_TAB) return { tab: GUIDES_TAB, ...(route.id && guidePageOf(route.id)?.kind === 'env' && { row: route.id }) }
@@ -52,14 +54,14 @@ export function DocsSide({ route }: { route: Route }) {
   }, [at?.tab, at?.row])
   const part = route.page === 'about' ? partOf(aboutRoute(route.part, route.anchor).part) : undefined
   const file = route.page === 'docs' && route.view === 'doc' ? route.id ?? null : null
-  const tabs = model.tabs.filter((x) => x.id !== HOME_TAB), locked = tabs.filter((x) => x.locked), open = tabs.filter((x) => !x.locked)
+  const tabs = model.tabs.filter((x) => x.id !== HOME_TAB && x.id !== STATUS_TAB), locked = tabs.filter((x) => x.locked), open = tabs.filter((x) => !x.locked)
   const row = (id: string) => <TabRow key={id} id={id} model={model} at={at} />
   return (
     <SideTabs label={t('앱 문서', 'App docs')} tabKey="rw-docs-side-tab" actions={<AboutHeadCount current={part} />}
       {...(model.admin && { filesView: t('모든 파일', 'All files'), files: <AllFiles model={model} current={file} /> })}>
       <nav ref={nav} className="project-nav ad-side" data-ui="앱 문서 목록" aria-label={t('앱 문서 목록', 'App docs list')}>
         {query.isPending ? <p className="muted fv-pad">{t('읽는 중…', 'Reading…')}</p> : <>
-          {model.admin && <div className="side-quick">{row(HOME_TAB)}</div>}
+          {model.admin && <div className="side-quick">{row(HOME_TAB)}{row(STATUS_TAB)}</div>}
           {locked.length > 0 && <>
             <div className="side-label" title={t('내가 승인해야 바뀝니다', 'Changes only when you approve')}>{t('잠긴 글', 'Locked')} <LockMark /></div>
             <div className="side-quick">{locked.map((x) => row(x.id))}</div>

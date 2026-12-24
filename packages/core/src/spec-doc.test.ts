@@ -123,9 +123,9 @@ describe('칸', () => {
     const brief = (decide: string) => `## 내가 읽을 것\n\n- **변경.** 바뀐다.\n- **정할 것.** ${decide}\n- **위험.** 없음\n- **확인할 것.** 화면\n\n## 에이전트가 읽을 것\n\n`
     const r = readSpecDoc(doc({ extra: brief('색을 고른다.') }), { file })
     expect(r.brief).toEqual({ change: '바뀐다.', decide: '색을 고른다.', risk: '없음', check: '화면' })
-    expect(r.questions).toEqual([{ id: null, text: '색을 고른다.', answer: null }])
+    expect(r.questions).toEqual([{ id: null, text: '색을 고른다.', answer: null, background: null, options: [] }])
     expect(readSpecDoc(doc({ extra: brief('없음. 다 정했다.') }), { file }).questions).toEqual([])
-    expect(readSpecDoc(doc({ extra: '**정할 것.** 설명\n- Q1. 하나?\n  - 답: 그렇다\n- Q2. 둘?\n- 정한 것\n' }), { file }).questions).toEqual([{ id: 'Q1', text: '하나?', answer: '그렇다' }, { id: 'Q2', text: '둘?', answer: null }])
+    expect(readSpecDoc(doc({ extra: '**정할 것.** 설명\n- Q1. 하나?\n  - 배경: 까닭\n  - 선택: 가 — 추천하는 까닭\n  - 선택: 나\n  - 답: 그렇다\n- Q2. 둘?\n- 정한 것\n' }), { file }).questions).toEqual([{ id: 'Q1', text: '하나?', answer: '그렇다', background: '까닭', options: [{ name: '가', text: '추천하는 까닭' }, { name: '나', text: null }] }, { id: 'Q2', text: '둘?', answer: null, background: null, options: [] }])
   })
   it('「건드릴 영역」은 저장소 기준 전체 경로만 읽는다', () => expect(readSpecDoc(doc(), { file }).paths).toEqual(['apps/server/src/app.ts', 'apps/web/', 'AGENTS.md']))
   it('맡은 에이전트는 열린 PR의 브랜치에서 읽는다', () => {

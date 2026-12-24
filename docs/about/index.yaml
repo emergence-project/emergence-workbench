@@ -341,19 +341,6 @@ groups:
           - feedback/feedback-rules
           - building/pull-requests
           - building/generated-commands
-  - name: { ko: 앞으로, en: Ahead }
-    pages:
-      - id: next
-        name: { ko: 앞으로, en: What comes next }
-        summary:
-          ko: 이 앱이 가려는 방향, 아직 없는 기능, 사용자의 답을 기다리는 것입니다.
-          en: Where this app is headed, features not there yet, and what is waiting for the user's answer.
-        folders: [ next ]
-        sections:
-          - next/direction
-          - next/not-yet
-          - next/long-term
-          - next/waiting
   - name: { ko: 더 읽기, en: Read more }
     pages:
       - id: usage
@@ -399,6 +386,11 @@ tabs:
     summary:
       ko: 사용자가 답하고 확인하고 승인하는 곳입니다.
       en: Where the user answers, checks and approves.
+  - id: status
+    name: { ko: 개발 현황, en: Development status }
+    summary:
+      ko: "에이전트가 앱 개발을 시작할 때 읽는 글입니다. 앱이 명세 · PR · 대화 · 할 일에서 모아 채웁니다."
+      en: "The text agents read before they start app work. The app gathers it from specs, pull requests, conversations and to-dos."
   - id: goals
     name: { ko: 목표, en: Goals }
     summary:

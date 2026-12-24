@@ -315,6 +315,11 @@ export const DEFAULT_SCREENS = [
   ['feedback-agent', '#/feedback', '에이전트 진행', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 10:15"]']],
   // 앱 문서 (12/24 명세 133 PR 2a): 문서 홈 · 탭마다의 첫 화면 · 글 한 장 · 모든 파일. 글은 지어낸 예제다 (scripts/shots/app-docs.mjs)
   ['docs-home', '#/docs', '승인할 글'],
+  // 개발 현황 · 할 일 · 물음 한 장 (PR 2b)
+  ['docs-status', '#/docs/status', '개발 현황 갈래'],
+  ['docs-status-text', '#/docs/status', '받는 글 원문', '[data-ui="에이전트가 받는 글"] button'],
+  ['docs-todo', '#/docs/todo/21', '할 일 글'],
+  ['docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지'],
   ['docs-specs', '#/docs/specs', '명세 상자'],
   ['docs-goals', '#/docs/goals', '목표 상자', '[data-ui="딸린 명세"]'],
   ['docs-decisions', '#/docs/decisions', '기능마다 정한 것'],
@@ -663,6 +668,9 @@ export const PHONE_SCREENS = [
   // 폰에서 앱 문서로 들어가는 길: 설정 › 앱 기본정보의 줄 (명세 133)
   ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],
   ['phone-docs', '#/settings/update', '승인할 글', '[data-ui="앱 문서 열기"]'],
+  ['phone-docs-status', '#/docs/status', '개발 현황 갈래'],
+  ['phone-docs-todo', '#/docs/todo/21', '할 일 글'],
+  ['phone-docs-ask', '#/docs/ask/23%23Q1', '선택지'],
   ['phone-docs-specs', '#/docs/specs', '명세 상자'],
   ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', '[data-ui="글의 대화"]'],
   ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
