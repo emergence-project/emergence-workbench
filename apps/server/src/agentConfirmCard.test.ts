@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS, heavySentence } from '@rw/core'
 import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
@@ -31,9 +32,10 @@ async function setup(o: { priv?: boolean } = {}) {
   git(repo, 'switch', '-qc', 'work'); fs.writeFileSync(path.join(repo, 'a'), '1'); git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'a')
   const sha = git(repo, 'rev-parse', 'HEAD'), wrote: string[] = []
   let open = false
-  const hub = { state: 'OPEN', checks: [] as object[] }
+  /** hold = 올리기 앞에서 붙잡아 둔다 (올리는 중인 카드) */
+  const hub = { state: 'OPEN', checks: [] as object[], hold: undefined as Promise<void> | undefined }
   const io: ConfirmIO = {
-    pollMs: 5, settleMs: 0, blockedMs: 5, remote: async () => ({ slug: 'sample/tools', url: far }),
+    pollMs: 5, settleMs: 0, blockedMs: 5, remote: async () => { await hub.hold; return { slug: 'sample/tools', url: far } },
     gh: async (a) => {
       if (a[1]?.includes('/commits/')) return JSON.stringify({ parents: [{ sha }] })
       if (a[0] === 'api') return JSON.stringify({ full_name: 'sample/tools', private: o.priv ?? true, default_branch: 'main', allow_merge_commit: true, permissions: { push: true } })
@@ -58,7 +60,9 @@ async function setup(o: { priv?: boolean } = {}) {
   const answer = (card: string, a: ConfirmAnswerBody['answer'], more: Partial<ConfirmAnswerBody> = {}) => chats.confirmAnswer(id, { card, answer: a, ...more })
   const pushed = () => { try { return git(far, 'rev-parse', '--verify', '--quiet', 'refs/heads/work') } catch { return '' } }
   const wakes = () => seen.filter((s) => s.prompt.startsWith('[Automatic message from the app') && s.prompt.includes('onfirm card'))
-  return { root, chats, start, id, ask, cards, answer, pushed, wrote, wakes, hub, sha }
+  /** 메모리의 대화 줄 그대로 (get은 압축을 푼다) */
+  const stored = (on = chats) => (Reflect.get(on, 'chats') as Map<string, { items: { kind: string; state?: string }[]; packed?: number; archived?: boolean; packedConfirm?: boolean }>).get(id)!
+  return { root, dir, chats, start, id, ask, cards, answer, pushed, wrote, wakes, hub, sha, stored }
 }
 
 describe('확정 카드', () => {
@@ -155,6 +159,126 @@ describe('확정 카드', () => {
     next.resumeRestarted()
     await vi.waitFor(() => expect(s.cards(next)[0]!.state).toBe('merged'))
     expect(s.wrote).toEqual(['create', 'merge'])
+  })
+  // 명세 131 (12/23 검토 cards-1): 보관 · 압축과 확정
+  it('131 C1 검사를 기다리는 중에 보관해도 압축하지 않고 합치며, 끝난 뒤에는 매시간 정리가 압축한다', async () => {
+    const s = await setup(), { card } = await s.ask()
+    s.hub.checks = [{ status: 'IN_PROGRESS' }]
+    s.answer(card, 'confirm')
+    await vi.waitFor(() => expect(s.cards()[0]!.state).toBe('checks'))
+    s.chats.archive(s.id, true) // 보관 직후의 압축
+    expect(await s.chats.tidy()).toBe(0) // 매시간 정리
+    expect(s.stored()).toMatchObject({ archived: true, items: expect.arrayContaining([expect.objectContaining({ kind: 'confirm', state: 'checks' })]) })
+    expect(s.stored().packed).toBeUndefined()
+    s.hub.checks = []
+    await vi.waitFor(() => expect(s.stored().items.find((x) => x.kind === 'confirm')).toMatchObject({ state: 'merged' }))
+    expect(s.wrote).toEqual(['create', 'merge'])
+    expect(await s.chats.tidy()).toBe(1)
+    expect(s.stored()).toMatchObject({ packed: expect.any(Number), packedConfirm: false, items: [] })
+    // 꺼내면 결과가 카드에 보인다. 보관한 대화는 결과 알림을 받지 않는다
+    expect(s.chats.archive(s.id, false).items.find((x) => x.kind === 'confirm')).toMatchObject({ state: 'merged', pr: { number: 3 } })
+    expect(s.wakes()).toHaveLength(0)
+  })
+  it('131 C1 올리는 중에 보관해도 압축하지 않고 끝까지 한다', async () => {
+    const s = await setup(), { card } = await s.ask()
+    let go = () => {}
+    s.hub.hold = new Promise<void>((r) => { go = r })
+    s.answer(card, 'confirm')
+    s.chats.archive(s.id, true)
+    expect(await s.chats.tidy()).toBe(0)
+    expect(s.stored().packed).toBeUndefined()
+    expect(s.stored().items.find((x) => x.kind === 'confirm')).toMatchObject({ state: 'pushing' })
+    go()
+    await vi.waitFor(() => expect(s.stored().items.find((x) => x.kind === 'confirm')).toMatchObject({ state: 'merged' }))
+    expect(s.pushed()).toBe(s.sha)
+  })
+  it('131 도는 카드는 id로 찾는다: 대화 줄이 새 객체로 바뀌어도 결과가 지금 줄에 적힌다', async () => {
+    const s = await setup(), { card } = await s.ask()
+    s.hub.checks = [{ status: 'IN_PROGRESS' }]
+    s.answer(card, 'confirm')
+    await vi.waitFor(() => expect(s.cards()[0]!.state).toBe('checks'))
+    const c = s.stored()
+    c.items = JSON.parse(JSON.stringify(c.items)) as typeof c.items // 압축했다 푼 것과 같다
+    s.hub.checks = []
+    await vi.waitFor(() => expect(s.cards()[0]).toMatchObject({ id: card, state: 'merged' }))
+    await vi.waitFor(() => expect(s.wakes()).toHaveLength(1))
+    expect(s.cards()[0]!.told).toBe(true)
+  })
+  /** 이 수정 전의 앱이 남긴 꼴: 도는 카드가 든 채 보관 · 압축된 대화 파일 (표시 칸 없음) */
+  const packOnDisk = (s: Awaited<ReturnType<typeof setup>>, answeredAt?: string) => {
+    const file = path.join(s.dir, `${s.id}.json`), gz = path.join(s.dir, `${s.id}.items.json.gz`)
+    const c = JSON.parse(fs.readFileSync(file, 'utf8')) as { items: { kind: string; answeredAt?: string }[]; packed?: number; archived?: boolean }
+    if (answeredAt) for (const x of c.items) if (x.kind === 'confirm') x.answeredAt = answeredAt
+    fs.writeFileSync(gz, zlib.gzipSync(JSON.stringify(c.items)))
+    fs.writeFileSync(file, JSON.stringify({ ...c, archived: true, packed: c.items.length, items: [] }))
+    return { file, gz, read: () => JSON.parse(fs.readFileSync(file, 'utf8')) as { items: unknown[]; packed?: number; packedConfirm?: boolean } }
+  }
+  it('131 C2 압축된 대화에 도는 카드가 남은 채 앱을 다시 켜면 풀어서 이어 끝낸다', async () => {
+    const s = await setup(), { card } = await s.ask()
+    s.hub.checks = [{ status: 'IN_PROGRESS' }]
+    s.answer(card, 'confirm')
+    await vi.waitFor(() => expect(s.cards()[0]!.state).toBe('checks'))
+    s.chats.stopAll()
+    const disk = packOnDisk(s)
+    s.hub.checks = []
+    const next = s.start()
+    expect(s.stored(next)).toMatchObject({ packed: expect.any(Number), items: [] })
+    next.resumeRestarted()
+    await vi.waitFor(() => expect(s.stored(next).items.find((x) => x.kind === 'confirm')).toMatchObject({ state: 'merged' }))
+    expect(s.wrote).toEqual(['create', 'merge'])
+    expect(disk.read().packed).toBeUndefined() // 푼 채로 적혀 있다: 다음에 켜도 보통 길로 잇는다
+    expect(await next.tidy()).toBe(1) // 끝났으니 다시 압축한다
+    // 꺼내 같은 브랜치로 다시 물어도 「지금 확정하는 중」으로 거절되지 않는다
+    next.archive(s.id, false)
+    expect(await s.ask(next).then(() => 'opened', (e: unknown) => String(e))).not.toContain('확정하는 중')
+  })
+  it('131 C2 도는 카드가 없는 압축된 대화는 풀지 않고, 표시 칸을 적어 다음에 켤 때는 압축 파일을 읽지 않는다', async () => {
+    const s = await setup()
+    await s.ask()
+    s.chats.stopAll()
+    const disk = packOnDisk(s)
+    const next = s.start()
+    next.resumeRestarted()
+    await vi.waitFor(() => expect(disk.read().packedConfirm).toBe(false))
+    expect(s.stored(next)).toMatchObject({ packed: expect.any(Number), items: [] })
+    next.stopAll()
+    const read = vi.spyOn(fs, 'readFileSync')
+    try {
+      const third = s.start()
+      third.resumeRestarted()
+      await new Promise((r) => setTimeout(r, 50))
+      expect(s.stored(third)).toMatchObject({ packed: expect.any(Number), packedConfirm: false })
+      expect(read.mock.calls.some(([p]) => p === disk.gz)).toBe(false)
+    } finally { read.mockRestore() }
+    // 표시 칸이 없는 옛 줄은 읽는다 (위 단언이 읽기를 보는지 확인)
+    fs.writeFileSync(disk.file, JSON.stringify({ ...disk.read(), packedConfirm: undefined }))
+    const again = vi.spyOn(fs, 'readFileSync')
+    try {
+      const fourth = s.start()
+      fourth.resumeRestarted()
+      await vi.waitFor(() => expect(again.mock.calls.some(([p]) => p === disk.gz)).toBe(true))
+    } finally { again.mockRestore() }
+  })
+  it('131 압축되어 멈춘 옛 「PR까지만」 카드가 올리지 못한 채 기한을 넘겼으면 다시 켜도 올리지 않고 멈춘다. 기한 안이면 잇는다', async () => {
+    for (const [answeredAt, state] of [[new Date(Date.now() - 61 * 60_000).toISOString(), 'stopped'], [undefined, 'pr']] as const) {
+      const s = await setup(), { card } = await s.ask()
+      let go = () => {}
+      s.hub.hold = new Promise<void>((r) => { go = r })
+      s.answer(card, 'pr')
+      expect(s.cards()[0]!.state).toBe('pushing')
+      s.chats.stopAll(); go()
+      const disk = packOnDisk(s, answeredAt)
+      s.hub.hold = undefined
+      const next = s.start()
+      next.resumeRestarted()
+      await vi.waitFor(() => expect(s.stored(next).items.find((x) => x.kind === 'confirm')).toMatchObject({ state }))
+      await new Promise((r) => setTimeout(r, 30))
+      expect(s.pushed()).toBe(state === 'pr' ? s.sha : '')
+      expect(s.wrote).toEqual(state === 'pr' ? ['create'] : [])
+      if (state === 'stopped') expect(s.cards(next)[0]!.why).toContain('보관할 때 일이 끊겨')
+      expect(disk.read().packed).toBeUndefined()
+      expect(s.wakes()).toHaveLength(0) // 보관한 대화는 알림을 받지 않는다
+    }
   })
   it('읽기 전용 · 앱 고치기 대화는 카드를 열지 못한다', async () => {
     const s = await setup(), read = s.chats.create({ rid: 'alpha', text: '읽기', title: '읽기', write: 'read' }).id

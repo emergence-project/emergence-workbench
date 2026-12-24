@@ -49,6 +49,10 @@ code:
   - 그 브랜치에 열린 PR이 이미 있으면 그 PR에 올립니다. 카드가 번호를 보이고, 그 PR의 제목과 설명은 고치지 않습니다.
   - 합치기는 커밋과 작성자를 그대로 남깁니다(merge commit). GitHub 검사가 도는 중이면 60분까지 기다리고, 앱을 다시 켜도 이어 기다립니다.
   - 카드를 연 뒤 새 커밋이 생기거나, 검사가 실패하거나, 기본 브랜치와 부딪히거나, 올릴 권한이 없으면 합치지 않습니다. 까닭은 접힌 카드와 대화에 보입니다.
+  - 합치기 요청과 바로 뒤의 확인이 함께 실패하면(잠깐 끊김) 앱이 다음 확인 때 요청을 다시 보냅니다. 다시 보내기 전에 합쳐졌는지와 새 커밋이 없는지를 먼저 봅니다. 다시 보내기는 세 번까지입니다(12/23, 명세 131).
+  - 「확정」을 누르고 60분이 지나도록 올리지 못했으면(앱이 꺼져 있던 때), 다시 켠 앱은 올리지도 PR을 열지도 않고 「앱이 꺼져 있어 하지 못했습니다. 다시 물어 주세요」로 멈춥니다. 「PR까지만」은 늦어도 올리고 PR을 엽니다(12/23, 명세 131).
+  - 올리는 중이거나 검사를 기다리는 대화를 보관해도 앱은 일을 끝까지 합니다. 그동안은 원문을 압축하지 않고, 끝난 뒤에 매시간 정리가 압축합니다. 보관한 대화는 결과 알림을 받지 않습니다. 결과는 카드에 남고 대화를 꺼내면 보입니다. 꺼낸 뒤에는 다음에 앱이 결과를 전합니다(12/23, 명세 131).
+  - 이 수정 전에 보관하면서 압축되어 멈춘 카드는 앱을 다시 켤 때 풀어서 잇습니다. 그 가운데 60분이 지나도록 올리지 못한 카드는 「PR까지만」이어도 올리지 않고 「대화를 보관할 때 일이 끊겨 끝내지 못했습니다. 다시 물어 주세요」로 멈춥니다(12/24, 명세 131).
 - **시작 권한**: 새 대화가 시작할 권한은 대화 종류마다 설정 › 에이전트 › 대화 기본 설정에서 고릅니다(12/1). Codex · Gemini는 에이전트마다 정한 **상한**보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
 - **OS 격리**(11/28 결정, #774): 연구 프로젝트 · 지식 · 중앙 대화의 명령은 운영체제가 가둡니다. 쓰기 · 읽기 · 네트워크의 벽과 이 컴퓨터로 나가지 못하는 것(12/1)은 [명령의 OS 격리](#/about/agents/command-sandbox)에 있습니다.
 ### 목적
@@ -110,6 +114,10 @@ code:
   - When the branch already has an open pull request, the app uses it. The card shows its number, and its title and description stay as they are.
   - The merge keeps the commits and their authors as they are (merge commit). While GitHub checks run, the app waits up to 60 minutes, and goes on waiting after an app restart.
   - The app does not merge when a new commit appeared after the card opened, a check failed, the branch conflicts with the default branch, or there is no permission to push. The folded card and the conversation show the reason.
+  - When the merge request and the check right after it both fail (a short network cut), the app sends the request again at the next check. Before sending again it first looks whether the pull request was merged and whether a new commit appeared. It sends again at most three times (12/23, spec 131).
+  - When 60 minutes passed after the user chose Confirm and the app had not pushed (the app was off), the restarted app neither pushes nor opens a pull request and stops with "The app was not running, so this was not done. Ask again". Pull request only still pushes and opens the pull request, however late (12/23, spec 131).
+  - Archiving a conversation while the app pushes or waits for checks does not stop the work. The app does not compress that conversation meanwhile; the hourly tidy compresses it after the work ends. An archived conversation gets no result message. The result stays on the card and shows when the conversation is taken out. After that, the app tells the conversation the result the next time it delivers results (12/23, spec 131).
+  - A card that stopped because its conversation was archived and compressed before this fix is unpacked and continued when the app starts. Among those, a card that had not pushed within 60 minutes is not pushed, also for Pull request only, and stops with "The work was cut when the conversation was archived and did not finish. Ask again" (12/24, spec 131).
 - **Starting permission**: the permission a new conversation starts with is chosen per conversation kind in Settings › Agents › Conversation defaults (12/1). Codex and Gemini never start wider than the **limit** set for each agent. A permission changed inside a conversation applies to that conversation only.
 - **OS isolation** (11/28 decision, #774): the operating system confines the commands of research project, knowledge and Central conversations. The walls for writing, reading and the network, and why commands cannot reach this computer (12/1), are in [OS isolation for commands](#/about/agents/command-sandbox).
 ### Purpose

@@ -107,7 +107,8 @@ export class CentralChats extends TalkChats {
   private tidying = new Set<string>()
   /** 보관한 대화 하나: 요약이 없으면 쓰고(budget 안에서), 원문을 압축한다. 압축했으면 true */
   private async tidyOne(c: Stored, budget: { summaries: number }): Promise<boolean> {
-    if (!c.archived || c.packed || !c.items.length || LIVE.has(c.state) || this.tidying.has(c.id)) return false
+    // 확정이 도는 카드(올리는 중 · 검사 기다림)가 있으면 압축하지 않는다: 압축하면 그 일이 말없이 끊긴다. 끝난 뒤 매시간 정리가 압축한다 (명세 131)
+    if (!c.archived || c.packed || !c.items.length || LIVE.has(c.state) || this.confirmBusy(c) || this.tidying.has(c.id)) return false
     this.tidying.add(c.id)
     try {
       const ask = this.deps.runner.side
@@ -115,9 +116,10 @@ export class CentralChats extends TalkChats {
         budget.summaries--; const lang = this.deps.lang?.() // 요약도 화면 언어로
         try { const s = (await ask({ prompt: endSummaryPrompt(c, lang), cwd: this.deps.dir })).trim(); if (s) c.summary = s.slice(0, 2000) } catch { /* 압축만 */ }
       }
-      // 요약을 기다리는 동안 꺼냈거나 지웠거나 다시 일하면 두지 않는다
-      if (!c.archived || LIVE.has(c.state) || this.chats.get(c.id) !== c) return false
+      // 요약을 기다리는 동안 꺼냈거나 지웠거나 다시 일하거나 확정을 시작했으면 두지 않는다
+      if (!c.archived || LIVE.has(c.state) || this.confirmBusy(c) || this.chats.get(c.id) !== c) return false
       const packed = pack(this.deps.dir, c)
+      if (packed) c.packedConfirm = false // 도는 카드가 없을 때만 여기에 온다
       this.write(c)
       this.deps.notify(rowOf(c))
       return packed
