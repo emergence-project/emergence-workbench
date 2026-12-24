@@ -32,8 +32,8 @@ function onePress(ctx: PolicyCtx, cmd: string): void {
   if (v.kind !== 'ask') throw new Error(`${cmd}: ${v.kind}`)
   const w = weighCard({ tool: 'Bash', summary: v.summary, does: v.does, cmd, unread: v.key.startsWith('unread:') })
   expect(w, cmd).toEqual({ unread: true })
-  expect(v.once, cmd).toBe(true)
-  const ask: Ask = { kind: 'ask', at: '', id: 'a', tool: 'Bash', summary: v.summary, ...(v.does && { does: v.does }), once: true, ...(v.critical && { critical: v.critical }), ...unreadShape(v, w) }
+  const ask: Ask = { kind: 'ask', at: '', id: 'a', tool: 'Bash', summary: v.summary, ...(v.does && { does: v.does }), ...(v.once && { once: true as const }), ...(v.critical && { critical: v.critical }), ...unreadShape(v, w) }
+  expect(ask.once, cmd).toBe(true)
   expect(criticalOf(ask, { rid: ctx.rid }), cmd).toBeDefined()
   // 카드의 물음 · 까닭이 보는 함수와 같다. 더 또렷한 까닭(합치기 · 비밀 …)이 있는 카드만 그 까닭을 말한다
   if (!unreadAsk(ask)) expect(['merge', 'restart', 'git', 'money'], cmd).toContain(ask.critical)
@@ -128,21 +128,23 @@ describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
     for (const c of [`git push ${'{a,b}'.repeat(30)} origin x`, `${'A=$A$A; '.repeat(50)}git push $A`, `git push ${'${'.repeat(3000)}`, `A="${'\\'.repeat(20001)}`, `git push $x ${'('.repeat(5000)}`, `${'x=1 '.repeat(5000)}git push $x`]) weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: c, unread: true })
     expect(performance.now() - t0).toBeLessThan(10_000)
   })
-  it('앞말(xargs …) 뒤에 낱말이 많은 줄: 낱말 수의 제곱만큼 걸리지 않고, 끝까지 읽지 못한 줄로 본다 (명세 131 C5)', () => {
+  it('앞말(xargs …) 뒤에 낱말이 많은 줄: 낱말 수의 제곱만큼 걸리지 않고, 무해하면 읽지 못한 것도 없다 (명세 132 C5)', () => {
     const outside = (cmd: string) => weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd })
     // 인자 3,200개 (65KB): main 에서는 낱말마다 뒤 전부를 다시 읽어 수십 초가 걸렸다
     const long = `git ls-files | xargs wc -l ${FILES(3200)}`
     const t0 = performance.now()
     const weight = outside(long)
     expect(performance.now() - t0).toBeLessThan(1000)
-    expect(weight).toEqual({ unread: true })
-    // 뒤 낱말이 40개까지인 줄은 전과 같다: 낱말마다 다 읽고, 무거운 일이 없으면 읽지 못한 것도 없다
+    expect(weight).toEqual({})
+    // 빈칸 · 글롭이 든 이름 3,200개도 같다
+    const t1 = performance.now()
+    expect(outside(`xargs wc -l ${Array.from({ length: 3200 }, (_, i) => (i % 2 ? `'dir ${i}/a b.ts'` : `src/d${i}/*.ts`)).join(' ')}`)).toEqual({})
+    expect(performance.now() - t1).toBeLessThan(1000)
     expect(outside(`xargs wc -l ${FILES(38)}`)).toEqual({})
     expect(outside(`xargs wc -l ${FILES(36)} rm -rf notes`).heavy?.ko).toBe(`xargs wc -l ${FILES(36)} rm -rf notes 실행`)
-    // 41개부터는 끝까지 읽지 않는다: 읽지 못한 명령이다
-    expect(outside(`xargs wc -l ${FILES(39)}`)).toEqual({ unread: true })
-    // 판정을 거친 카드로도: 실행 카드(run:xargs)는 그 xargs 조각이 대상인 문장이고, 판정도 읽지 못한 줄은 문장 없이 한 번 누른다
-    expect(ko(projEdit, `git ls-files | xargs -P 4 ./run.sh ${FILES(45)}`)).toBe(`xargs -P 4 ./run.sh ${FILES(45)} 실행`)
+    expect(outside(`xargs wc -l ${FILES(39)}`)).toEqual({})
+    // 판정을 거친 카드로도: 실행 카드(run:xargs)는 문장이 없고, 판정이 읽지 못한 줄도 문장 없이 한 번 누른다
+    expect(ko(projEdit, `git ls-files | xargs -P 4 ./run.sh ${FILES(45)}`)).toBeUndefined()
     onePress(projEdit, `git ls-files | xargs -P 4 ./run.sh ${FILES(45)} $X`)
   })
   it('긴 줄에서 40번째 낱말 뒤에 시작하는 지우기 · 강제 올리기 · 보내기도 전처럼 문장이다 (명세 131 C6)', () => {
@@ -152,22 +154,20 @@ describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
     for (const c of [...FAR_DELETES, ...FAR_SENDS]) expect(heavy(c), c).toBe(`${line(c)} 실행`)
     // 앞에 붙은 말 · 경로 · 셸이 펼치는 낱말 · 따옴표로 싼 낱말로 시작해도 같다
     for (const c of ['=rm a', '/bin/rm a', './rm a', '~/bin/rm a', 'sudo rm a', 'nice rm a', 'timeout 5 rm a', 'A=1 rm a', '2>/dev/null rm a', 'busybox rm a', 'r{m,x} a', '(rm a)', `"sh" -c 'rm a'`, "e''val 'rm a'"]) expect(heavy(c), c).toBe(`${line(c)} 실행`)
-    // 읽지 못한 줄이 되었으므로 중괄호로 적은 강제 올리기도 문장이다 (main 에서는 대상이 없었다)
-    expect(heavy('g{it,} push -f')).toBe(`${line('g{it,} push -f')} 실행`)
-    // 무겁지 않은 명령이 뒤에서 시작하면 읽지 못한 명령일 뿐이다 (그 낱말에서는 끝까지 읽는다)
-    for (const c of ['git log', 'git push origin x', 'npm test', 'gh pr view 1', 'curl https://example.com', 'ls', 'make clean']) expect(weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: line(c) }), c).toEqual({ unread: true })
+    // 무겁지 않은 명령이 뒤에서 시작하면 아무것도 아니다 (그 낱말에서는 끝까지 읽는다)
+    for (const c of ['git log', 'git push origin x', 'npm test', 'gh pr view 1', 'curl https://example.com', 'ls', 'make clean']) expect(weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: line(c) }), c).toEqual({})
     // 뒤쪽에 그런 낱말이 40개를 넘으면 하나하나 가리지 않고 문장을 받는다 (가벼워지지 않는 쪽), 그래도 오래 걸리지 않는다
     const t0 = performance.now()
     expect(heavy(Array.from({ length: 41 }, () => 'git').join(' '))).toMatch(/ 실행$/)
     expect(heavy(`${Array.from({ length: 1500 }, () => 'git log').join(' ')} rm -rf notes`)).toMatch(/ 실행$/)
     expect(heavy(`${FILES(3000)} rm -rf notes`)).toBe(`${line(`${FILES(3000)} rm -rf notes`)} 실행`)
     expect(performance.now() - t0).toBeLessThan(5000)
-    // 셸이 펼치거나 따옴표로 싼 낱말이 40개를 넘으면 무해해 보여도 가리지 않고 문장이다 (소개에 적음)
-    expect(heavy(Array.from({ length: 41 }, (_, i) => `'dir ${i}/a.ts'`).join(' '))).toMatch(/ 실행$/)
-    expect(heavy(Array.from({ length: 41 }, (_, i) => `src/d${i}/*.ts`).join(' '))).toMatch(/ 실행$/)
-    // 외부 카드가 아닌 카드(실행 · 읽기 · 편집 · 웹 보기 · 하는 일 없는 카드)는 무해한 긴 줄도 그 조각 전체가 문장의 대상이다 (weighCard 의 읽지 못한 조각 규칙 그대로, 소개에 적음)
-    for (const does of ['run', 'read', 'edit', 'web', undefined]) expect(weighCard({ tool: 'Bash', summary: 'x', does, cmd: `ls | parallel -j4 wc -l ::: ${FILES(45)}` }), String(does)).toEqual({ heavy: { ko: `parallel -j4 wc -l ::: ${FILES(45)} 실행`, en: `running parallel -j4 wc -l ::: ${FILES(45)}` }, unread: true })
-    expect(weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: `ls | parallel -j4 wc -l ::: ${FILES(45)}` })).toEqual({ unread: true })
+    // 셸이 펼치는 글(변수)이 40개를 넘으면 무해해 보여도 가리지 않고 문장이다 (소개에 적음). 빈칸 · 글롭이 든 파일 이름은 몇 개든 세지 않는다
+    expect(heavy(Array.from({ length: 41 }, (_, i) => `$D/${i}.ts`).join(' '))).toMatch(/ 실행$/)
+    expect(heavy(Array.from({ length: 200 }, (_, i) => `'dir ${i}/a.ts'`).join(' '))).toBeUndefined()
+    expect(heavy(Array.from({ length: 200 }, (_, i) => `src/d${i}/*.ts`).join(' '))).toBeUndefined()
+    // 어느 카드든 무해한 긴 줄에는 문장도 읽지 못한 표시도 없다
+    for (const does of ['run', 'read', 'edit', 'web', 'outside', undefined]) expect(weighCard({ tool: 'Bash', summary: 'x', does, cmd: `ls | parallel -j4 wc -l ::: ${FILES(45)}` }), String(does)).toEqual({})
     // 다른 앞말(parallel) 뒤도 같다
     expect(weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: `parallel -j4 wc -l ${FILES(45)} git push -f` }).heavy?.ko).toBe(`parallel -j4 wc -l ${FILES(45)} git push -f 실행`)
   })
@@ -195,6 +195,28 @@ describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
     expect(ko(appAuto, `${run}; rm -rf notes`)).toBe('notes 삭제')
     expect(ko(appAuto, `${run}; gh issue create -t x`)).toBe('gh issue create -t x 실행')
     for (const [c, t] of [['git push --force origin "$BR"', 'git push --force origin "$BR"'], ['git -c a=b push --force origin x', 'git -c a=b push --force origin x'], ['git "$S" --force origin x', 'git "$S" --force origin x'], ['git push origin "+*"', 'git push origin "+*"']] as const) expect(ko(projEdit, c), c).toBe(`${t} 실행`)
+  })
+})
+
+describe('읽지 못했을 뿐인 실행 카드 (명세 132, perm-02)', () => {
+  const LINES = ['make test | bash', 'watch bash', 'pnpm $T', 'npm "$X"']
+  it('편집 자동 · 자동 대화 모두 문장 없이 한 번 누르고, 사용자만 답하고, 「늘」이 없다', () => {
+    for (const cmd of LINES) onePress(projEdit, cmd)
+    for (const cmd of LINES) if (judge(projAuto, 'Bash', { command: cmd }).kind === 'ask') onePress(projAuto, cmd)
+  })
+  it('그 줄에 지우기 · 강제 올리기 · 보내기가 보이면 실행 카드여도 전처럼 문장이다', () => {
+    const run = (cmd: string) => weighCard({ tool: 'Bash', summary: 'x', does: 'run', cmd }).heavy?.ko
+    for (const l of LINES) for (const [c, t] of [['rm -rf notes', 'notes 삭제'], ['git push --force origin x', 'git push --force origin x 실행'], ['npm publish', 'npm publish 실행']] as const) {
+      expect(run(`${l}; ${c}`), l).toBe(t)
+      expect(run(`${c}; ${l}`), l).toBe(t)
+    }
+  })
+  it('다 읽은 실행 카드는 그대로다: 문장도 읽지 못한 표시도 없고, 카드의 꼴도 바뀌지 않는다', () => {
+    for (const cmd of ['make test', 'pnpm test', 'python3 a.py']) {
+      const w = weighCard({ tool: 'Bash', summary: 'x', does: 'run', cmd })
+      expect(w, cmd).toEqual({})
+      expect(unreadShape({ does: 'run' }, w), cmd).toEqual({})
+    }
   })
 })
 
@@ -229,8 +251,9 @@ describe('무거운 것: 지우기 · git 기록 지우기 · 남에게 닿는 �
     expect(ko(projEdit, 'doas rm notes/a.md')).toBe('notes/a.md 삭제')
     for (const [c, t] of [['eval "rm x"', 'x 삭제'], ["echo 'rm -rf u.md' | sh", 'u.md 삭제'], ['echo rm -rf u.md | sh', 'u.md 삭제'], ["bash <<< 'git push --force origin main'", 'git push --force origin main 실행'], ['echo aGkK | base64 -d | sh', undefined]] as const) expect(heavyOf({ tool: 'Bash', summary: c, does: 'run', cmd: c, unread: true })?.ko, c).toBe(t)
     for (const [c, t] of [["bash <<'E'\ngit push --force origin x\nE", 'git push --force origin x'], ["cat <<'E' | bash\nnpm publish\nE", 'npm publish']] as const) expect(ko(projEdit, c), c).toBe(`${t} 실행`)
-    // 외부가 아닌 카드(실행 · 읽기)의 읽지 못한 조각은 문장이 중앙의 답과 「늘」을 막는 유일한 막이라 문장을 둔다. 대상은 그 조각뿐이다
-    expect(heavyOf({ tool: 'Bash', summary: 'x', does: 'run', cmd: 'cat a.txt; bash -s < x.sh' })?.ko).toBe('bash -s < x.sh 실행')
+    // 실행 카드의 읽지 못한 조각은 문장이 없다 (명세 132). 읽기 · 편집 카드는 문장이 중앙의 답과 「늘」을 막는 유일한 막이라 문장을 둔다. 대상은 그 조각뿐이다
+    expect(weighCard({ tool: 'Bash', summary: 'x', does: 'run', cmd: 'cat a.txt; bash -s < x.sh' })).toEqual({ unread: true })
+    for (const does of ['read', 'edit', 'web', undefined]) expect(heavyOf({ tool: 'Bash', summary: 'x', does, cmd: 'cat a.txt; bash -s < x.sh' })?.ko, String(does)).toBe('bash -s < x.sh 실행')
   })
   it('메일 · 메시지 · 공개 게시 (대상 글까지)', () => {
     const cases: [string, string][] = [
@@ -269,7 +292,7 @@ describe('무거운 것: 지우기 · git 기록 지우기 · 남에게 닿는 �
   it('줄 잇기 · 변수인 하위 명령 · 줄 어디든 GIT_ · 프록시 대입 · 깊은 감싸기 · 모르는 앞말 · 앱에 답 보내기 (12/9 넷째 검토)', () => {
     expect(ko(projEdit, 'git push \\\n--force origin x')).toBe('git push --force origin x 실행')
     expect(ko(projEdit, 'npm \\\npublish')).toBe('npm publish 실행')
-    for (const c of ["glab $'issue' create", 'npm ${P}']) expect(ko(projEdit, c), c).toBe(`${c} 실행`) // 「늘」이 있는 실행 카드라 문장을 둔다
+    for (const c of ["glab $'issue' create", 'npm ${P}']) onePress(projEdit, c)
     for (const c of ['gh $A create -t x', 'export GIT_SSH_COMMAND=x; git push origin x', 'export ALL_PROXY=http://p:1; curl -d @a http://localhost:1/x']) onePress(projEdit, c)
     for (const c of ['curl -sx http://p:1 -d @a http://localhost:1/x', 'gh pr merge 5 -sd', 'gh pr merge 5 --delete-branch=true', 'gh repo create x --public=1', 'gh repo edit --visibility=PUBLIC', 'gh workflow run x.yml',
       'curl -X POST http://localhost:5173/api/agent-chats/a/answer -d x', 'curl -d x http://127.0.0.1:8787/api/agent-central/x', 'script -q /dev/null git push -f origin x', 'flock /tmp/l npm publish', 'arch -arm64 git push -f origin x', 'busybox rm -rf notes',
@@ -482,6 +505,26 @@ describe('다시 켠 뒤 남은 무거운 카드 (answerRestored · keepAsks)', 
     expect(status(() => chats.answer(c.id, a.id, 'allow'))).toBe(400)
     chats.answer(c.id, a.id, 'allow', { typed: `사용자는 ${r}/a.txt 삭제를 허용합니다` })
     await vi.waitFor(() => expect(texts(chats, c.id)).toEqual(['ran']))
+    await shut()
+  })
+
+  it('읽지 못한 실행은 옛 「늘」로 지나가지 않고, 카드에서 「늘」로 답해도 기억하지 않는다 (명세 132)', async () => {
+    const { chats, shut } = await reopen()
+    const c = chats.create({ rid: 'p', text: 'go:make test | bash' })
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('waiting'))
+    const stored = (Reflect.get(chats, 'chats') as Map<string, { askMeta: Record<string, { key: string }>; alwaysKeys?: { key: string; label: string }[] }>).get(c.id)!
+    const first = chats.get(c.id).items.find((i): i is Ask => i.kind === 'ask')!
+    expect(first).toMatchObject({ does: 'run', once: true, critical: 'outside' })
+    expect(first.heavy).toBeUndefined()
+    const key = stored.askMeta[first.id]!.key
+    expect(key).toMatch(/^run:/)
+    chats.answer(c.id, first.id, 'always')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    expect(stored.alwaysKeys).toBeUndefined()
+    // 다 읽은 실행에서 얻은 옛 「늘」이 있어도 묻는다
+    stored.alwaysKeys = [{ key, label: 'old' }]
+    chats.send(c.id, { text: 'go:make test | bash' })
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('waiting'))
     await shut()
   })
 
