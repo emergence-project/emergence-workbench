@@ -1,10 +1,10 @@
 /**
- * 보호 경로 (설정 › 에이전트 › 지침 · 스킬 · 훅, 12/4 D3 · 12/5 할 일 33): 앱 고치기 대화가 고치기 전에 사용자에게 묻는 경로.
+ * 보호 경로 (앱 문서 › 에이전트 지침 › 잠긴 글 목록, 12/4 D3 · 12/5 할 일 33): 앱 고치기 대화가 고치기 전에 사용자에게 묻는 경로.
  * 연필을 누르면 경로(고정 경로 빼고) · 묶음 설명을 그 자리에서 고치고, Finder · 탐색기로 폴더를 고를 수 있다 (12/8).
  * 저장하면 앱이 PR을 열고, 목록은 사용자가 GitHub에서 그 PR을 합친 뒤에 바뀐다 (서버 protectedEdit.ts)
  */
 import { useState } from 'react'
-import { FIXED_PROTECTED } from '@rw/core'
+import { FIXED_PROTECTED, PROTECTED_LIST_FILE } from '@rw/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { protectedEdit, protectedList } from './api/about'
 import { pickFolderLabel, t } from './i18n'
@@ -78,7 +78,7 @@ export function ProtectedPaths({ page }: { page?: boolean }) {
     <Button type="button" data-ui="보호 경로 폴더 고르기" disabled={picking} onClick={() => void pick(then)}>{picking ? t('고르는 중…', 'Choosing…') : label ?? pickFolderLabel()}</Button>
   )
   const same = !!groups && !!draft && JSON.stringify(draft.map((g) => [g.label.trim(), g.paths.map((x) => x.p.trim())])) === JSON.stringify(groups.map((g) => [g.ko, g.paths]))
-  const source = <TextButton data-ui="보호 경로 정본" onClick={() => go({ page: 'about', part: 'principles', anchor: 'development' })}>{t('소개 › 원칙 › 개발 원칙', 'About › Principles › Development principles')}</TextButton>
+  const source = <TextButton data-ui="보호 경로 정본" onClick={() => go({ page: 'docs', view: 'doc', id: PROTECTED_LIST_FILE })}>{PROTECTED_LIST_FILE}</TextButton>
   return (
     <div data-ui="받는 지침 보호 경로">
       <SecHead>

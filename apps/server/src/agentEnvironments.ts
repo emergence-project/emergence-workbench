@@ -182,11 +182,3 @@ export function guideDocs(root = appFile('')): GuideDocs {
     about: GUIDE_ABOUT.flatMap((k) => aboutDoc(k)),
   }
 }
-
-/** 첫 화면의 상자 하나의 글 (머리말을 뺀 본문). 상자에 없는 경로는 읽지 않는다 */
-export function guideDocText(file: string, root = appFile('')): string | null {
-  const d = guideDocs(root)
-  const shown = [d.agents, ...d.rules, ...d.skills, ...d.manage].some((x) => x?.path === file)
-  const raw = shown ? readText(root, file) : undefined
-  return raw === undefined ? null : stripFrontMatter(raw)
-}

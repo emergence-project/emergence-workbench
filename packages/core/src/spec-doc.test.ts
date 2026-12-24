@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { specLinkOf } from './contract/agentWork.js'
 import { branchAgent, changedAfterApproval, linkSpecPrs, readSpecDoc, specApproval, type SpecPr } from './spec-doc.mjs'
 
 const file = '.agents/specs/200-sample.md'
@@ -137,6 +138,17 @@ describe('칸', () => {
     expect(state(doc(), linkSpecPrs([p], [file]))).toBe('진행 중')
     expect(state(doc(), linkSpecPrs([p], [file, '.agents/specs/archive/200-other.md']))).toBe('승인함')
     expect(state(doc(), linkSpecPrs([{ ...p, title: '명세 2001을 고침 (명세 2001)' }], [file]))).toBe('승인함')
+  })
+  it('설명의 `명세:` 줄로 잇는다: 바뀐 파일이 없는 초안 PR도 진행 중이다 (명세 133 PR 4)', () => {
+    const claim = (o: Partial<SpecPr> = {}) => linkSpecPrs([pr({ files: [], branch: 'codex/fix', body: `명세: \`${file}\` · PR 2\n\nNot done: 모두`, ...o })], [file])
+    expect(readSpecDoc(doc(), { file, prs: claim() })).toMatchObject({ state: '진행 중', prs: [7], agents: [{ where: 'outside', name: 'Codex' }] })
+    expect(state(doc(), claim({ files: [file] })), '글만 고친 PR').toBe('진행 중')
+    expect(readSpecDoc(doc(), { file: '.agents/specs/archive/200-sample.md', prs: claim() }).prs, '옮긴 명세').toEqual([7])
+    expect(state(doc(), claim({ trusted: false })), '다른 계정 · fork의 PR').toBe('승인함')
+    expect(state(doc(), claim({ body: `<!-- 명세: ${file} -->` })), '주석').toBe('승인함')
+    // 줄이 다른 명세를 가리키면, 이 명세 파일을 함께 고쳤어도 이 명세를 맡은 PR이 아니다
+    expect(state(doc(), claim({ files: [file, 'apps/a.ts'], body: '명세: .agents/specs/9-other.md' }))).toBe('승인함')
+    expect(specLinkOf(claim()[0]!.body!)).toEqual({ spec: file, unit: 'PR 2' })
   })
 })
 

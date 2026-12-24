@@ -4,6 +4,7 @@ import type { AppDoc, AppDocs, AppDocSource } from '../api'
 import type { AboutPart } from '../about/types'
 import { sectionAnchor } from '../about/places'
 import type { Route } from '../router'
+import { docTurns } from './turns'
 
 /**
  * 앱 문서 화면이 보일 것 (명세 133 PR 2a): 서버가 준 글(AppDocs) + docs/about/index.yaml + 앱에 든 소개 → 탭 · 묶음 · 상자 · 명세 목록.
@@ -15,6 +16,8 @@ type Words = { ko: string; en?: string }
 /** 고정된 자리를 가진 두 탭. 나머지 탭의 id는 index.yaml이 정한다 */
 export const HOME_TAB = 'home'
 export const ABOUT_TAB = 'about'
+/** 에이전트 지침: 첫 화면과 환경은 AgentEnvironments.tsx가 그린다 */
+export const GUIDES_TAB = 'guides'
 
 /** 글 한 장의 상자 */
 export interface DocCard {
@@ -81,10 +84,12 @@ export interface ModelInput {
   lang: Lang
   /** 머리말이 없는 글과 짝인 소개 글의 한 줄 설명 (규칙 셋). 저장소 기준 경로 → 값 */
   paired?: ReadonlyMap<string, Words>
+  /** 규칙 · 스킬과 짝인 소개 절의 키 → 그 지침 글. 관리자 앱에서는 지침 글 하나로만 보이고, 소개 절의 결정은 그 끝에 잇는다 */
+  moved?: ReadonlyMap<string, string>
 }
 export type DocsModel = ReturnType<typeof docsModel>
 
-export function docsModel({ list, index, about, lang, paired }: ModelInput) {
+export function docsModel({ list, index, about, lang, paired, moved }: ModelInput) {
   const admin = !!list?.admin
   const say = (w: Words) => w[lang] ?? w.ko
   const docs = new Map((list?.docs ?? []).map((d) => [d.path, d]))
@@ -96,7 +101,11 @@ export function docsModel({ list, index, about, lang, paired }: ModelInput) {
   // ---------- 앱 소개의 글 ----------
   const places = new Map<string, { part: AboutPart; i: number }>()
   for (const part of about) (part.sections ?? []).forEach((s, i) => { if (s.key) places.set(aboutPath(s.key), { part, i }) })
+  /** 에이전트 지침 탭의 글로 옮겨 보이는 소개 절 → 그 글 */
+  const movedTo = (path: string): string | undefined => { const key = aboutKeyOf(path), to = key ? moved?.get(key) : undefined; return to && admin && docs.has(to) ? to : undefined }
   const routeOf = (path: string, from?: string): Route => {
+    const to = from ? undefined : movedTo(path)
+    if (to) return { page: 'docs', view: 'doc', id: to }
     const at = from ? undefined : places.get(path)
     if (at) return { page: 'about', part: at.part.id, anchor: sectionAnchor(at.part.sections![at.i]!, at.i) }
     return { page: 'docs', view: 'doc', id: path, ...(from && { from }) }
@@ -149,7 +158,7 @@ export function docsModel({ list, index, about, lang, paired }: ModelInput) {
         ...secs.map((s) => ({ path: aboutPath(s.key!), group: s.card?.group })),
         ...(p.files ?? []).flatMap((f) => (f.endsWith('.md') ? (docs.has(f) ? [f] : []) : [...docs.keys()].filter((x) => under(f, x)).sort()).map((path) => ({ path, group: undefined }))),
       ]
-      const mine = present(all.filter((x) => !claimed(x.path)).map((x) => { const c = card(x.path); return c && { card: c, ...(x.group && { group: x.group }) } }))
+      const mine = present(all.filter((x) => !claimed(x.path) && !movedTo(x.path)).map((x) => { const c = card(x.path); return c && { card: c, ...(x.group && { group: x.group }) } }))
       // 글이 모두 다른 탭으로 갔거나(화면 기준), 이 앱에 없는 글만 있는 쪽(내려받은 앱의 안내서)은 보이지 않는다
       if (!mine.length && (all.length > 0 || !part)) return null
       const to: Route = mine.length > 1 ? { page: 'docs', view: ABOUT_TAB, id: p.id } : mine[0]?.card.to ?? { page: 'about', part: p.id }
@@ -180,13 +189,17 @@ export function docsModel({ list, index, about, lang, paired }: ModelInput) {
   const specsOf = (goal: SpecRow) => allRows.filter((r) => r.spec?.kind === 'spec' && !r.design && r.goal === goalIdOf(goal.path))
 
   // ---------- 탭과 자리 ----------
+  // 폴더가 있으면 폴더로 정한다: 낱장으로 더한 글의 자물쇠는 그 글에 보인다
   const isLocked = (tab: DocTab) => {
-    const at = [...(tab.folder ? [`${tab.folder}/`] : []), ...(tab.file ? [tab.file] : []), ...groupsOf(tab).flatMap((g) => g.items.map((it) => (typeof it === 'string' ? it : `${it.folder}/`)))]
+    const dirs = groupsOf(tab).flatMap((g) => g.items.flatMap((it) => (typeof it === 'string' ? [] : [`${it.folder}/`])))
+    const at = dirs.length ? dirs : [...(tab.folder ? [`${tab.folder}/`] : []), ...(tab.file ? [tab.file] : []), ...groupsOf(tab).flatMap((g) => g.items.filter((it) => typeof it === 'string'))]
     return at.length > 0 && at.every(locked)
   }
   const tabs: TabView[] = shownTabs.map((x) => ({ id: x.id, name: say(x.name), summary: say(x.summary), locked: isLocked(x) }))
 
   function placeOf(path: string): Place | undefined {
+    const to = movedTo(path)
+    if (to) return placeOf(to)
     for (const x of shownTabs) {
       if (x.file === path || (x.folder && under(x.folder, path))) return { tab: x.id }
       for (const g of groupsOf(x)) for (const it of g.items) {
@@ -208,12 +221,14 @@ export function docsModel({ list, index, about, lang, paired }: ModelInput) {
     pageTab: (id: string) => { const tab = index.groups.flatMap((g) => g.pages).find((p) => p.id === id)?.tab; return shownTabs.some((x) => x.id === tab) ? tab : undefined },
     /** 탭이 맡은 소개 쪽들 */
     tabPages: (tabId: string) => index.groups.flatMap((g) => g.pages).filter((p) => p.tab === tabId).flatMap((p) => { const part = about.find((x) => x.id === p.id); return part ? [{ part, name: say(p.name) }] : [] }),
-    card, inFolder, rows, head, goalOf, specsOf, placeOf, routeOf, locked,
+    card, inFolder, rows, head, goalOf, specsOf, placeOf, routeOf, movedTo, locked,
+    /** 지침 글과 짝인 소개 절의 키: 결정과 이유를 글 끝에 잇는다 */
+    pairedAbout: (path: string) => [...(moved ?? [])].find(([, to]) => to === path)?.[0],
     row: (path: string, from?: string) => allRows.find((r) => r.path === path && (from ? r.sources.some((s) => s.id === from) : r.sources.length === 0)),
     /** 이 영역을 적은 목표와 명세 */
     inArea: (area: string) => allRows.filter((r) => r.area.includes(area) && !heads.has(r.path)),
-    /** 승인할 글: 믿는 글 가운데 승인을 기다리는 것 (다른 계정의 PR은 세지 않는다) */
-    toApprove: sortSpecs(allRows.filter((r) => r.trusted && r.state === '승인 기다림'), 'turn'),
+    /** 내 차례: 레일 · 알림 종 · 폰과 같은 목록 (turns.ts) */
+    turns: docTurns(list),
     areaName: (ko: string) => { const a = aboutAreas(index).find((x) => x.name.ko === ko); return a ? a.name[lang] : ko },
     area: (ko: string) => aboutAreas(index).find((x) => x.name.ko === ko),
     areaGroups: index.areas.map((g) => ({ name: say(g.name), areas: g.areas.map((a) => ({ id: a.name.ko, name: say(a.name) })) })),
@@ -226,12 +241,12 @@ export interface SpecFilter { state: SpecState | ''; area: string; query?: strin
 /** 내 차례인 상태가 먼저, 완료가 끝 */
 const TURN: Record<SpecState, number> = { '승인 기다림': 0, '확인 기다림': 1, '진행 중': 2, 승인함: 3, '작성 중': 4, 완료: 6 }
 const turnOf = (r: SpecRow) => (r.state ? TURN[r.state] : 5)
-const agentOf = (r: SpecRow) => { const a = r.spec?.agents[0]; return a ? (a.where === 'app' ? `0${a.chat}` : `1${a.name ?? a.branch}`) : '2' }
 
 export const matches = (r: SpecRow, f: SpecFilter) => (!f.state || r.state === f.state) && (!f.area || r.area.includes(f.area))
   && (!f.query?.trim() || r.title.toLowerCase().includes(f.query.trim().toLowerCase()))
 
-export function sortSpecs(rows: readonly SpecRow[], sort: SpecSort): SpecRow[] {
+/** agentOf: 맡은 에이전트로 정렬할 때 그 이름 (claims.tsx claimKey) */
+export function sortSpecs(rows: readonly SpecRow[], sort: SpecSort, agentOf: (r: SpecRow) => string = () => ''): SpecRow[] {
   const date = (a: SpecRow, b: SpecRow) => (b.updated ?? '').localeCompare(a.updated ?? '') || (b.number ?? 0) - (a.number ?? 0) || a.key.localeCompare(b.key)
   const by: Record<SpecSort, (a: SpecRow, b: SpecRow) => number> = {
     turn: (a, b) => turnOf(a) - turnOf(b), date: () => 0, number: (a, b) => (b.number ?? 0) - (a.number ?? 0), agent: (a, b) => agentOf(a).localeCompare(agentOf(b)),

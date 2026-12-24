@@ -3,16 +3,27 @@
  * 글의 제목은 여기에 적지 않는다. 글에서 읽는다 (C20)
  */
 import { AGENT_ENVS, type AgentEnv, type AgentEnvironments, type AgentHook, type BriefGroup, type BriefWhen } from '@rw/core/contract/agentEnvironments'
+import { ABOUT_INDEX } from './about/pages'
 import { lang, t } from './i18n'
+import type { Route } from './router'
 
-/** 탭 안에서 여는 것. 라우터의 주소로 바꾸는 것은 이 탭을 놓는 화면이 한다 */
+/** 탭 안에서 여는 것. 글(doc)의 주소는 앱 문서의 model.routeOf가 정하고, 나머지는 guideRoute */
 export type GuideTarget =
   | { kind: 'env'; id: AgentEnv }
   | { kind: 'bundle'; id: GuideBundleId }
-  /** about = 짝인 소개 절. 소개 폴더에 있는 글(지침을 다루는 법 · 디자인 원칙)은 소개의 화면으로 연다 */
-  | { kind: 'doc'; path: string; about: string | null }
+  | { kind: 'doc'; path: string }
   | { kind: 'locks' }
+/** 탭이 스스로 그리는 화면 */
+export type GuidePage = Exclude<GuideTarget, { kind: 'doc' }>
 export type GuideBundleId = 'rules' | 'skills' | 'manage'
+
+/** 화면마다 주소 하나: #/docs/guides/<환경 · 묶음 · locks> */
+export const guideRoute = (to: GuidePage): Route => ({ page: 'docs', view: 'guides', id: to.kind === 'locks' ? 'locks' : to.id })
+export function guidePageOf(id: string): GuidePage | undefined {
+  const env = AGENT_ENVS.find((x) => x === id), bundle = BUNDLE_IDS.find((x) => x === id)
+  return env ? { kind: 'env', id: env } : bundle ? { kind: 'bundle', id: bundle } : id === 'locks' ? { kind: 'locks' } : undefined
+}
+const BUNDLE_IDS: readonly GuideBundleId[] = ['rules', 'skills', 'manage']
 
 const ENV_NAME: Record<AgentEnv, () => string> = {
   central: () => t('중앙', 'Central'),
@@ -26,18 +37,18 @@ export const envName = (id: AgentEnv): string => ENV_NAME[id]()
 export function guideSubs(d: AgentEnvironments): { key: string; name: string; to: GuideTarget }[] {
   const { agents } = d.docs
   return [
-    ...(agents ? [{ key: agents.path, name: agents.title[lang], to: { kind: 'doc' as const, path: agents.path, about: agents.about } }] : []),
+    ...(agents ? [{ key: agents.path, name: agents.title[lang], to: { kind: 'doc' as const, path: agents.path } }] : []),
     ...AGENT_ENVS.map((id) => ({ key: id, name: envName(id), to: { kind: 'env' as const, id } })),
   ]
 }
 
-const BUNDLES: Record<GuideBundleId, { name: () => string; sum: () => string }> = {
-  rules: { name: () => t('규칙', 'Rules'), sum: () => t('에이전트가 늘 읽는 규칙입니다.', 'The rules agents always read.') },
-  skills: { name: () => t('스킬', 'Skills'), sum: () => t('일의 종류마다 필요할 때 읽는 절차입니다.', 'Procedures agents read when a kind of work needs them.') },
-  manage: { name: () => t('배포와 관리', 'Releases and upkeep'), sum: () => t('릴리스의 계약과 관리자 절차입니다.', 'The release contract and the maintainer procedures.') },
-}
-export const bundleName = (id: GuideBundleId): string => BUNDLES[id].name()
-export const bundleSum = (id: GuideBundleId): string => BUNDLES[id].sum()
+/** 묶음의 이름과 설명은 목차(docs/about/index.yaml)의 것이다 */
+const bundle = (id: GuideBundleId) => ABOUT_INDEX.tabs.flatMap((x) => x.groups ?? []).flatMap((g) => g.items).find((it) => typeof it !== 'string' && it.id === id)
+const words = (id: GuideBundleId, k: 'name' | 'summary'): string => { const b = bundle(id); return b && typeof b !== 'string' ? b[k][lang] : id }
+export const bundleName = (id: GuideBundleId): string => words(id, 'name')
+export const bundleSum = (id: GuideBundleId): string => words(id, 'summary')
+export const locksName = () => t('잠긴 글 목록', 'Locked texts')
+export const guidePageName = (to: GuidePage): string => (to.kind === 'env' ? envName(to.id) : to.kind === 'bundle' ? bundleName(to.id) : locksName())
 
 const GROUPS: Record<BriefGroup, () => string> = {
   duty: () => t('맡은 일', 'Its job'), hand: () => t('일 맡기기', 'Handing out work'), wake: () => t('자동으로 깨어날 때', 'When the app wakes it'),

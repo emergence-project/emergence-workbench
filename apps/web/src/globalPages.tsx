@@ -5,7 +5,8 @@ import { AgentSide } from './AgentChatList'
 import { OUTPUTS_PAGE, OutputsInbox } from './OutputsInbox'
 import { AgentChatsPage, CHATS_PAGE } from './AgentChatsPage'
 import { AccountPage, AccountRailIcon, AccountSide } from './AccountPage'
-import { AboutPage, aboutRailRoute, AboutRailCount } from './AboutPage'
+import { AboutPage } from './AboutPage'
+import { DocsRailCount, docsRailRoute } from './appdocs/DocsRail'
 import { DocsPage } from './appdocs/DocsPage'
 import { DocsSide } from './appdocs/DocsSide'
 import type { LibraryInfo } from './api'
@@ -159,7 +160,7 @@ export const GLOBAL_PAGES: {
     render: (p) => (p.route.page === 'docs' ? <DocsPage route={p.route} rightOpen={p.rightOpen} onSaved={p.onSaved} /> : null),
     right: (r) => r.page === 'docs' && r.view === 'doc',
     side: (p) => <DocsSide route={p.route} />,
-    badge: () => <AboutRailCount />, railTo: aboutRailRoute },
+    badge: () => <DocsRailCount />, railTo: docsRailRoute },
   { page: 'about', label: '소개', name: t('앱 소개', 'About'), aria: t('이 앱 소개', 'About'), tip: t('이 앱 소개', 'About'), icon: Icon.info, rail: 'none', under: 'docs',
     render: (p) => (p.route.page === 'about' && p.route.part ? <AboutPage part={p.route.part} anchor={p.route.anchor} rightOpen={p.rightOpen} onSaved={p.onSaved} /> : <DocsPage route={ABOUT_FIRST} rightOpen={p.rightOpen} onSaved={p.onSaved} />),
     // 이력 · 수정은 앱의 오른쪽 사이드바 한 칸 (11/24 피드백: 에이전트 사이드바와 둘이 함께 열리던 것을 하나로)

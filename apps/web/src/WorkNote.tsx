@@ -15,6 +15,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { IconButton, TextButton } from './parts/Button'
 import { go } from './router'
+import { isSpecPath, SpecLink } from './specLink'
 import { freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, WORK_STAGE, workAttach, workGroups, workShown } from './workNoteRows'
 
 type Move = { drag(id: string | null): void; drop(to: string): void; step(id: string, by: -1 | 1): void; can(id: string, by: -1 | 1): boolean; from: string | null }
@@ -33,7 +34,7 @@ function Said({ said }: { said: WorkSaid[] }) {
 }
 
 /** 펼친 줄: 원본(명세 · 작업 노트 · 피드백 · PR)이 있으면 바꿀 것 · 완료 조건 · 건드릴 영역은 그 원본에 있어 여기 없다 (서버가 뺀다) */
-export function Detail({ r, pick, move }: { r: WorkRow; pick(to: () => void): () => void; move?: Move }) {
+export function Detail({ r, pick, onPick, move }: { r: WorkRow; pick(to: () => void): () => void; onPick?(): void; move?: Move }) {
   return (
     <div className="cb-detail" data-ui="작업 설명 자세히">
       <dl className="cb-facts">
@@ -42,7 +43,7 @@ export function Detail({ r, pick, move }: { r: WorkRow; pick(to: () => void): ()
         {r.done && <Fact name={t('완료 조건', 'Done when')}>{r.done}</Fact>}
         {r.areas && <Fact name={t('건드릴 영역', 'Areas')}>{r.areas}</Fact>}
         {r.place && <Fact name={t('둔 곳', 'Where')}>{r.place}</Fact>}
-        {r.spec && <Fact name={t('명세', 'Spec')}>{r.spec}</Fact>}
+        {r.spec && <Fact name={t('명세', 'Spec')}>{isSpecPath(r.spec) ? <SpecLink path={r.spec} onPick={onPick} /> : r.spec}</Fact>}
       </dl>
       <span className="cb-links" data-ui="작업 설명 링크">
         {move?.can(r.id, -1) && <TextButton sm muted data-ui="작업 설명 위로" onClick={() => move.step(r.id, -1)}>{t('위로', 'Move up')}</TextButton>}
@@ -80,7 +81,7 @@ function WorkLine({ r, chat, onPick, move, readonly }: { r: WorkRow; chat: strin
           onClick={pick(() => { void sendToChat(chat, workAttach(r)) })}>{Icon.spark}</IconButton>}
         {r.brief && <span className="cb-brief">{r.brief}</span>}
         {r.now && r.stage !== 'done' && <span className="cb-now">{r.now}</span>}
-        {open && <Detail r={r} pick={pick} move={move} />}
+        {open && <Detail r={r} pick={pick} onPick={onPick} move={move} />}
       </div>
     </div>
   )

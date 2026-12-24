@@ -5,6 +5,7 @@
  * - 화면에는 작업 현황의 「작업 설명」 절로 (GET /api/agent-chats/:id/board 의 work, contract/agentBoard.ts)
  */
 import { z } from 'zod'
+import { specLinkOf, type SpecLink } from '../spec-doc.mjs'
 
 /** 단계: 시작 전 · 진행 중 · 끝남, 그리고 handed = 다른 대화에 맡김 (이 목록에서 빠지고 「관리하는 대화」에 보인다. 그 작업이 나온 말은 정리된 것으로 남는다) */
 export const WORK_STAGES = ['todo', 'doing', 'done', 'handed'] as const
@@ -34,35 +35,16 @@ export type WorkLinks = z.infer<typeof WorkLinks>
 
 // ---------- PR과 명세를 잇는 줄 (명세 133 PR 4) ----------
 
-/** 명세 파일의 경로 (저장소 기준). 번호는 겹친 일이 있어 경로로 가리킨다 */
-export const SPEC_PATH = /^\.agents\/specs\/(?:archive\/)?(?!README\.md$)[^\s/\\`]+\.md$/
-export const SPEC_UNIT_MAX = 80
-/** PR 하나가 맡은 명세와 단위 (예: 「PR 4」). 단위를 적지 않은 줄도 읽는다 */
-export interface SpecLink { spec: string; unit?: string }
-const SPEC_LINE = /^[ \t]*(?:[-*][ \t]+)?명세:[ \t]*(.+?)[ \t]*$/
-
-const readSpecLine = (one: string): SpecLink | undefined => {
-  const m = SPEC_LINE.exec(one)
-  if (!m) return undefined
-  const [spec = '', ...rest] = m[1]!.replace(/`/g, '').split(/\s+·\s+/).map((x) => x.trim())
-  const unit = rest.join(' · ').slice(0, SPEC_UNIT_MAX).trim()
-  return SPEC_PATH.test(spec) ? { spec, ...(unit && { unit }) } : undefined
-}
-/** PR 설명의 `명세: <경로> · <단위>` 줄. 첫 줄만 읽는다 (PR 하나는 단위 하나). 주석과 경로가 아닌 글은 지나친다 */
-export function specLinkOf(body: string): SpecLink | undefined {
-  for (const one of body.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) { const l = readSpecLine(one); if (l) return l }
-  return undefined
-}
+// 읽는 함수의 정본은 spec-doc.mjs다: 설치 없이 도는 `pnpm agent:dev-status`도 같은 줄을 읽는다
+export { sameSpec, SPEC_PATH, SPEC_UNIT_MAX, specLinkOf, type SpecLink } from '../spec-doc.mjs'
 export const specLine = (l: SpecLink): string => `명세: ${l.spec}${l.unit ? ` · ${l.unit}` : ''}`
 /** 설명의 명세 줄을 이것 하나로 맞춘다. 이미 같은 줄이 있으면 그대로 */
 export function withSpecLine(body: string, l: SpecLink): string {
   const now = specLinkOf(body)
   if (now && now.spec === l.spec && now.unit === l.unit) return body
-  const rest = body.split(/\r?\n/).filter((one) => !readSpecLine(one)).join('\n').trim()
+  const rest = body.split(/\r?\n/).filter((one) => !specLinkOf(one)).join('\n').trim()
   return rest ? `${specLine(l)}\n\n${rest}` : specLine(l)
 }
-/** 같은 명세인가: archive로 옮겨도 같은 글이다 */
-export const sameSpec = (a: string, b: string): boolean => a.replace('/archive/', '/') === b.replace('/archive/', '/')
 
 /** 작업이 나온 말: at = 그 말의 시각(대화 글의 at), text = 원문 */
 export const WorkSaid = z.object({ at: z.string(), text: z.string() }).strict()

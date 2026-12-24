@@ -102,7 +102,3 @@ export type AgentEnvironments = z.infer<typeof AgentEnvironments>
 
 /** GET /api/agent-environments/env?id=&project= : 환경 하나. project가 없으면 첫 프로젝트, 프로젝트가 없으면 라이브러리 */
 export const AgentEnvironmentQuery = z.object({ id: z.enum(AGENT_ENVS), project: z.string().max(200).optional() })
-/** GET /api/agent-environments/doc?path= : 첫 화면의 상자 하나의 글 (머리말을 뺀 본문) */
-export const GuideDocQuery = z.object({ path: z.string().min(1).max(300) })
-export const GuideDocText = z.object({ path: z.string(), text: z.string() }).strict()
-export type GuideDocText = z.infer<typeof GuideDocText>

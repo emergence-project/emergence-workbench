@@ -10,8 +10,12 @@ export interface SpecPr {
   /** 고친 파일 (저장소 기준) */
   files: string[]
   title?: string
+  /** PR 설명 (열린 PR만): `명세:` 줄을 읽는다 */
+  body?: string
   /** 이 PR이 가리키는 명세 파일 (linkSpecPrs가 채운다) */
   specs?: string[]
+  /** 설명의 `명세:` 줄이 가리키는 명세 (linkSpecPrs가 채운다) */
+  claim?: string
   /** 합친 날 (YYYY-MM-DD로 시작) */
   date?: string
   /** false = 다른 계정이나 fork의 PR: 상태와 맡은 에이전트에 쓰지 않는다 */
@@ -76,6 +80,12 @@ export function specApproval(text: string, updated?: string | null): { approved:
 export function firstHeading(body: string): string | null
 export function goalId(v: string | null | undefined): string | null
 export function branchAgent(branch: string): Pick<SpecAgent, 'where' | 'chat' | 'name'>
+/** PR 하나가 맡은 명세와 단위 (예: 「PR 4」). 단위를 적지 않은 줄도 읽는다 */
+export interface SpecLink { spec: string; unit?: string }
+export const SPEC_PATH: RegExp
+export const SPEC_UNIT_MAX: 80
+export function specLinkOf(body: string): SpecLink | undefined
+export function sameSpec(a: string, b: string): boolean
 export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[]): T[]
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]
 export function changedAfterApproval(approvedText: string, text: string): string[]

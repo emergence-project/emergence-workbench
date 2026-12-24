@@ -318,18 +318,36 @@ export const DEFAULT_SCREENS = [
   ['docs-specs', '#/docs/specs', '명세 상자'],
   ['docs-goals', '#/docs/goals', '목표 상자', '[data-ui="딸린 명세"]'],
   ['docs-decisions', '#/docs/decisions', '기능마다 정한 것'],
-  ['docs-guides', '#/docs/guides', '묶음 상자'],
+  // 에이전트 지침 (명세 133 PR 3): 첫 화면 · 환경 · 원문 전체 · 묶음 · 결정을 이은 글 · 잠긴 글 목록 · 옛 설정 주소와 옛 소개 주소
+  ['docs-guides', '#/docs/guides', '환경 app'],
+  ['agent-guide-env', '#/docs/guides/app', '앱 도구', ['[data-ui="받는 글 묶음 rules"]', '[data-ui="앱이 넣는 글 묶음"]']],
+  ['agent-guide-whole', '#/docs/guides/central', '받는 원문 전체', '[data-ui="원문 전체"]'],
+  ['agent-guide-rules', '#/docs/guides/rules', '지침 묶음'],
+  ['agent-guide-rule', '#/docs/doc/.agents%2Frules%2Fworking.md', '지침의 결정'],
+  ['agent-guide-about', '#/about/agents/agent-guides', '결정'],
+  ['agent-guide-locks', '#/docs/guides/locks', '보호 경로 더하기', '[data-ui="보호 경로 고치기"]'],
+  ['agent-guide-old-settings', '#/settings/agents/guides', '환경 app'],
+  ['agent-guide-old-about', '#/about/building/generated-commands', '지침의 결정'],
   ['docs-standards', '#/docs/standards', '글 상자'],
   ['docs-notes', '#/docs/notes', '달'],
   ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
   ['docs-path-menu', '#/docs/doc/AGENTS.md', '파일 줄 메뉴 항목', '[data-ui="파일"] [data-ui="파일 줄 메뉴"]'],
+  // 글 옆의 「에이전트 대화」 (명세 133 PR 4): 맡은 앱 안 대화, 맡은 이가 없으면 이 글을 붙인 새 대화, 앱 밖이 맡은 멈춘 명세
+  ['docs-spec-chat', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  ['docs-spec-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '새 대화', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  ['docs-spec-outside', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '앱 밖이 맡음', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  ['docs-about-chat', '#/about/settings/app-docs', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  // 오른쪽 칸의 보기는 기억된다: 뒤 화면을 위해 「정보」로 되돌리며 끝낸다
+  ['docs-spec-info', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '속성', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['docs-files', '#/docs/doc/.agents%2Fdecisions.md', '파일 나무', '[data-ui="모든 파일 보기"]'],
   ['docs-area', '#/docs/area/%EB%85%B8%ED%8A%B8?tab=specs', '영역의 명세', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
   ['dark-docs-specs', '#/docs/specs', '명세 상자'],
   ['docs-offline', '#/docs/specs', '받지 못함'],
   // 관리자 앱이 아니면 앱 소개만 보인다
   ['docs-reader', '#/docs', '앱 소개 묶음'],
+  // 에이전트 지침 탭이 없으니 같은 내용을 설명하는 소개의 글로 간다
+  ['docs-reader-guides', '#/docs/guides', '확인 전'],
   ['about', '#/about', '앱 소개 묶음'],
   // 소개 쪽 하나의 글들 (옛 소개 목록의 절 자리)
   ['about-page', '#/docs/about/f-project', '글 상자'],
@@ -367,7 +385,7 @@ export const DEFAULT_SCREENS = [
   // 그다음 「수정」 탭에서 개요 절의 첫 문단을 고른 모습. 사이드바와 탭이 기억되므로 소개 화면 맨 끝
   // 11/20: 카드의 「고칠 점」을 눌러 카드 바로 아래에 고칠 점 칸을 펼친 모습 (요약 줄의 💬는 커밋 본문이 있어야 보여, 얕게 받는 CI에는 없다).
   // 카드는 「전후 보기 ›」로 편다 (12/1 이력 카드. 그 전에는 날짜 글자를 눌렀다: CI에는 제목이 없어 카드 가운데가 「맞아요」라 절 전체가 확인함이 되었다)
-  ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '+버전 기록', '[data-ui="이력 표"] [data-ui="전후 보기"]', '[data-ui="이력 표"] [data-ui="고칠 점"]']],
+  ['about-check-history', '#/about/f-agents', '이력 표', ['+맥락 칸 켜고 끄기', '+버전 기록', '[data-ui="이력 표"] [data-ui="전후 보기"]', '[data-ui="이력 표"] [data-ui="고칠 점"]']],
   ['about-fix', '#/about/intro', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
   ['settings', '#/settings', '설정'],
   // 설정 › 화면 › 부품 모양 (12/5): 다섯 줄과 견본
@@ -448,13 +466,7 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-detail-claude', '#/settings/agents/permissions', '새 대화의 시작 권한', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
   // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
-  // 에이전트 지침 (명세 133 PR 3): 첫 화면 · 앱 개발 환경(앱이 넣는 글 한 묶음을 펼침) · 중앙의 원문 전체 · 규칙 묶음 · 잠긴 글 목록. 프로젝트 정보 › 규칙의 접은 줄도
-  ['settings-agent-guides', '#/settings/agents/guides', '에이전트 지침'],
-  ['agent-guide-env', '#/settings/agents/guides', '앱 도구', ['[data-ui="환경 app"]', '[data-ui="받는 글 묶음 rules"]', '[data-ui="앱이 넣는 글 묶음"]']],
-  ['agent-guide-whole', '#/settings/agents/guides', '받는 원문 전체', ['[data-ui="지침 뒤로"]', '[data-ui="환경 central"]', '[data-ui="원문 전체"]']],
-  ['agent-guide-rules', '#/settings/agents/guides', '지침 묶음', ['[data-ui="지침 뒤로"]', '[data-ui="지침 묶음 rules"]']],
-  ['agent-guide-rule', '#/settings/agents/guides', '지침의 결정', ['[data-ui="지침 글"]:has-text("working.md")']],
-  ['settings-protected-edit', '#/settings/agents/guides', '보호 경로 더하기', ['[data-ui="지침 뒤로"]', '[data-ui="지침 뒤로"]', '[data-ui="잠긴 글 목록"]', '[data-ui="보호 경로 고치기"]']],
+  // 이 프로젝트의 대화가 받는 지침: 프로젝트 정보 › 규칙의 접은 줄
   ['info-agents-guide', '#/r/sample-research/agents', '받는 지침 글', ['[data-ui="이 프로젝트의 대화가 받는 지침"] > summary']],
   // 대화가 쓰는 도구 (12/2): MCP 서버 표(앱 도구 고정 줄 + 예제 github) · 추가 창
   ['settings-agent-mcp', '#/settings/agents/tools', '대화가 쓰는 도구'],
@@ -652,6 +664,8 @@ export const PHONE_SCREENS = [
   ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],
   ['phone-docs', '#/settings/update', '승인할 글', '[data-ui="앱 문서 열기"]'],
   ['phone-docs-specs', '#/docs/specs', '명세 상자'],
+  ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', '[data-ui="글의 대화"]'],
+  ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
   ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],

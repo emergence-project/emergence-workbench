@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { AGENT_ENVS, type AgentEnvironments, type GuideDoc } from '@rw/core/contract/agentEnvironments'
 import { AgentGuideHome, GuideBundlePage } from './AgentEnvironments'
-import { guideSubs, shortLength } from './agentGuideNames'
+import { bundleName, guideSubs, shortLength } from './agentGuideNames'
 import { lockGroupName } from './ProtectedPaths'
 
 const doc = (path: string, title: string, about: string | null = null): GuideDoc => ({ path, title: { ko: title, en: title }, summary: { ko: `${title} 요약`, en: `${title} summary` }, envs: ['app'], about })
@@ -26,6 +26,8 @@ describe('에이전트 지침의 첫 화면', () => {
     expect(titles(renderToStaticMarkup(<GuideBundlePage id="rules" data={data} onOpen={() => undefined} />))).toEqual(['RULE-TITLE'])
     const code = ['AgentEnvironments.tsx', 'agentGuideNames.ts'].map((f) => fs.readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')).join('\n')
     for (const name of ['Core principles', 'Development principles', 'Management policy', '디자인 원칙\'', '지침이 전달되는 길', '규칙 목록', '규칙을 다시 보는 법']) expect(code).not.toContain(name)
+    // 묶음의 이름은 목차에서 온다
+    expect(titles(html)).toEqual(expect.arrayContaining((['rules', 'skills', 'manage'] as const).map(bundleName)))
   })
   it('앱 밖 개발은 길이를 적지 않는다', () => {
     expect(html.match(/늘 받는 길이/g)).toHaveLength(3)

@@ -60,3 +60,10 @@
 .ad-r2 { flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
   .ad-up { max-width: 100%; }
 }
+/* 맡은 에이전트 (명세 133): 상자와 속성 줄은 한 줄, 「정보」는 맡은 이마다 한 줄 */
+.ad-holder { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.ad-holder .ad-agent span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-holders { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; }
+.ad-take-error { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--danger); }
+/* 글의 머리 오른쪽 끝: 그 글에 하는 일 */
+.ad-acts { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 60%; margin-left: auto; }

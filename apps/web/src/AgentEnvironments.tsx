@@ -9,12 +9,11 @@ import { LIBRARY_RID } from '@rw/core'
 import { BRIEF_GROUPS, type AgentEnv, type AgentEnvironment, type AgentEnvironments, type EnvFile, type GuideDoc } from '@rw/core/contract/agentEnvironments'
 import { mdSection } from './about/md'
 import { agentMcpApi, api } from './api'
-import { agentEnvironment, agentEnvironments, guideDocText } from './api/agentEnvironments'
+import { agentEnvironment, agentEnvironments } from './api/agentEnvironments'
 import { useProjects } from './AgentChatParts'
-import { bundleName, bundleSum, envName, groupName, guideSubs, hookName, shortLength, whenName, type GuideBundleId, type GuideTarget } from './agentGuideNames'
+import { bundleName, bundleSum, envName, groupName, guideSubs, hookName, shortLength, whenName, locksName, type GuideBundleId, type GuidePage, type GuideTarget } from './agentGuideNames'
 import { lang, t } from './i18n'
 import { Icon } from './icons'
-import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { TextButton } from './parts/Button'
 import { Card } from './parts/Card'
 import { cx } from './parts/cx'
@@ -58,7 +57,7 @@ const whoOf = (d: GuideDoc) => (d.envs.length === 4 ? t('모든 환경이 받음
 
 function DocBox({ doc, onOpen, who }: { doc: GuideDoc; onOpen: Open; who?: boolean }) {
   const title = doc.title[lang], file = baseName(doc.path)
-  return <Box ui="지침 글" title={title} sum={words(doc.summary)} meta={who && whoOf(doc)} file={file === title || file === 'SKILL.md' ? undefined : file} onOpen={() => onOpen({ kind: 'doc', path: doc.path, about: doc.about })} />
+  return <Box ui="지침 글" title={title} sum={words(doc.summary)} meta={who && whoOf(doc)} file={file === title || file === 'SKILL.md' ? undefined : file} onOpen={() => onOpen({ kind: 'doc', path: doc.path })} />
 }
 
 /** 첫 화면: AGENTS.md · 환경 넷 · 지침 · 지침을 다루는 법 */
@@ -68,7 +67,7 @@ export function AgentGuideHome({ data, onOpen }: { data: AgentEnvironments; onOp
   const subs = guideSubs(data)
   const guides = [bundle('rules'), bundle('skills'), docs.design && <DocBox key="design" doc={docs.design} onOpen={onOpen} />, bundle('manage')].filter(Boolean)
   return <div className="ag-guide" data-ui="에이전트 지침">
-    <Head title={t('에이전트 지침', 'Agent guidance')}>{t('에이전트는 일하는 환경에 따라 다른 글을 받습니다. 환경을 누르면 실제로 받는 글이 보입니다.', 'Agents receive different texts depending on where they work. Press an environment to read what it really receives.')}</Head>
+    <Head title={t('에이전트 지침', 'Agent guides')}>{t('에이전트는 일하는 환경에 따라 다른 글을 받습니다. 환경을 누르면 실제로 받는 글이 보입니다.', 'Agents receive different texts depending on where they work. Press an environment to read what it really receives.')}</Head>
     <Boxes>{subs.filter((s) => s.to.kind === 'doc').map((s) => <Box key={s.key} ui="지침 글" title={s.name} sum={t('앱을 개발하는 에이전트가 맨 먼저 받습니다. 중앙과 프로젝트 대화는 받지 않습니다.', 'Agents that develop the app receive it first. Central and project conversations do not.')} onOpen={() => onOpen(s.to)} />)}</Boxes>
     <Section title={t('환경', 'Environments')} count={data.envs.length}>
       <Boxes tight>{subs.flatMap(({ key, name, to }) => {
@@ -77,10 +76,10 @@ export function AgentGuideHome({ data, onOpen }: { data: AgentEnvironments; onOp
           meta={<>{t(`글 파일 ${e.files}`, `${e.files} text files`)}{e.chars !== null && ` · ${t(`늘 받는 길이 ${shortLength(e.chars)}`, `always ${shortLength(e.chars)}`)}`}</>} />] : []
       })}</Boxes>
     </Section>
-    {guides.length > 0 && <Section title={t('지침', 'Guidance')} count={guides.length}><Boxes two>{guides}</Boxes></Section>}
-    <Section title={t('지침을 다루는 법', 'Handling the guidance')} count={docs.about.length + 1}><Boxes two>
+    {guides.length > 0 && <Section title={t('지침', 'Guides')} count={guides.length}><Boxes two>{guides}</Boxes></Section>}
+    <Section title={t('지침을 다루는 법', 'Handling the guides')} count={docs.about.length + 1}><Boxes two>
       {docs.about.map((d) => <DocBox key={d.path} doc={d} onOpen={onOpen} />)}
-      <Box ui="잠긴 글 목록" title={t('잠긴 글 목록', 'Locked texts')} sum={t('에이전트가 내 승인을 받아야 고치는 폴더와 파일입니다.', 'Folders and files agents may change only with your approval.')} onOpen={() => onOpen({ kind: 'locks' })} />
+      <Box ui="잠긴 글 목록" title={locksName()} sum={t('에이전트가 내 승인을 받아야 고치는 폴더와 파일입니다.', 'Folders and files agents may change only with your approval.')} onOpen={() => onOpen({ kind: 'locks' })} />
     </Boxes></Section>
   </div>
 }
@@ -90,17 +89,7 @@ export function GuideBundlePage({ id, data, onOpen }: { id: GuideBundleId; data:
   return <div className="ag-guide" data-ui="지침 묶음"><Head title={bundleName(id)}>{bundleSum(id)}</Head><Boxes>{data.docs[id].map((d) => <DocBox key={d.path} doc={d} who={id === 'rules'} onOpen={onOpen} />)}</Boxes></div>
 }
 
-/** 지침 글 하나. 짝인 소개 절의 결정과 이유를 끝에 잇는다 */
-export function GuideDocPage({ path, about }: { path: string; about: string | null }) {
-  const q = useQuery({ queryKey: [...qk.agentEnvironments, 'doc', path], queryFn: () => guideDocText(path) })
-  return <div className="ag-guide" data-ui="지침 원문">
-    <p className="ag-doc-path"><code>{path}</code></p>
-    {q.data ? <ObsidianMarkdown text={q.data.text} /> : <Loading error={q.error} what={baseName(path)} />}
-    {about && <GuideDecisions about={about} />}
-  </div>
-}
-
-/** 소개 절에 적은 결정과 이유 (약속대로 그 지침 글의 끝에 잇는다) */
+/** 소개 절에 적은 결정과 이유 (그 지침 글의 끝에 잇는다, appdocs/DocView.tsx) */
 export function GuideDecisions({ about }: { about: string }) {
   const { decisions } = mdSection(about)[lang]
   if (!decisions?.length) return null
@@ -108,7 +97,7 @@ export function GuideDecisions({ about }: { about: string }) {
 }
 
 export function LockedListPage() {
-  return <div className="ag-guide"><Head title={t('잠긴 글 목록', 'Locked texts')}>{t('여기에 든 폴더와 글이 「잠긴 글」입니다. 에이전트는 승인을 받고 고칩니다.', 'The folders and texts listed here are locked. Agents change them only with your approval.')}</Head><ProtectedPaths page /></div>
+  return <div className="ag-guide"><Head title={locksName()}>{t('여기에 든 폴더와 글이 「잠긴 글」입니다. 에이전트는 승인을 받고 고칩니다.', 'The folders and texts listed here are locked. Agents change them only with your approval.')}</Head><ProtectedPaths page /></div>
 }
 
 /** 이름과 값 한 줄 */
@@ -205,16 +194,13 @@ function ProjectPick({ value, onPick }: { value?: string; onPick(id: string): vo
 function EnvBody({ e, onOpen }: { e: AgentEnvironment; onOpen: Open }) {
   const inApp = e.id !== 'outside', kind = e.id
   const mcp = useQuery({ queryKey: qk.agentMcp, queryFn: agentMcpApi.list, enabled: inApp })
-  // 필요할 때 읽는 글은 첫 화면의 상자와 같은 글을 연다
-  const docs = useAgentEnvironments().data?.docs
-  const aboutOf = (path: string) => (docs ? [docs.agents, ...docs.rules, ...docs.skills].find((d) => d?.path === path)?.about ?? null : null)
   const servers = inApp ? mcp.data?.servers.filter((s) => s.use === 'all' || s.use === kind).map((s) => s.name) ?? [] : []
   // 스킬은 한 번만 보인다: 앱을 개발하는 두 환경은 글 파일의 자리에 있다
   const dev = e.id === 'app' || e.id === 'outside'
   const names = (xs: { name: string }[]) => xs.map((s) => s.name).join(' · ')
   const none = t('없음', 'None')
   const folded = (f: EnvFile) => dev && bundleOf(f) !== undefined
-  const row = (f: EnvFile) => <FileRow key={f.path} f={f} project={e.project?.id} onOpen={() => onOpen({ kind: 'doc', path: f.path, about: aboutOf(f.path) })} />
+  const row = (f: EnvFile) => <FileRow key={f.path} f={f} project={e.project?.id} onOpen={() => onOpen({ kind: 'doc', path: f.path })} />
   return <>
     <Section title={t('글 파일', 'Text files')} count={e.files.length} more={e.chars !== null && e.tokens !== null && <span className="muted info-more" data-ui="늘 받는 길이">{t(`늘 받는 길이 ${e.chars.toLocaleString()}자 · 약 ${e.tokens.toLocaleString()}토큰`, `Always ${e.chars.toLocaleString()} characters, about ${e.tokens.toLocaleString()} tokens`)}</span>}>
       <Boxes tight>
@@ -240,11 +226,10 @@ function EnvBody({ e, onOpen }: { e: AgentEnvironment; onOpen: Open }) {
   </>
 }
 
-/** 탭 하나: at이 없으면 첫 화면. 앱 문서의 탭에 놓을 때는 주소에서 at을, onOpen에서 주소를 만든다 */
-export function AgentGuideTab({ at, onOpen }: { at?: GuideTarget; onOpen: Open }) {
+/** 탭 하나: at이 없으면 첫 화면. 주소에서 at을, onOpen에서 주소를 만드는 것은 appdocs/DocsPage.tsx */
+export function AgentGuideTab({ at, onOpen }: { at?: GuidePage; onOpen: Open }) {
   const q = useAgentEnvironments()
   if (at?.kind === 'env') return <AgentEnvironmentPage key={at.id} id={at.id} onOpen={onOpen} />
-  if (at?.kind === 'doc') return <GuideDocPage path={at.path} about={at.about} />
   if (at?.kind === 'locks') return <LockedListPage />
   if (!q.data) return <Loading error={q.error} what={t('에이전트 지침', 'Agent guidance')} />
   return at ? <GuideBundlePage id={at.id} data={q.data} onOpen={onOpen} /> : <AgentGuideHome data={q.data} onOpen={onOpen} />

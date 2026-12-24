@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SPEC_STATES, type SpecState } from '@rw/core'
+import { aboutPlaceOf } from '../about/places'
 import { INTRO_SUB } from '../AboutParts'
 import { useUnchecked } from '../AboutPage'
+import { AgentGuideTab } from '../AgentEnvironments'
+import { guidePageName, guidePageOf, guideRoute } from '../agentGuideNames'
 import { appDocsApi, type ChatRow } from '../api'
 import { t } from '../i18n'
 import { NowRow } from '../OverviewWidgets'
@@ -14,40 +17,50 @@ import { HeadPick, PaneHead } from '../parts/PageHead'
 import { qk } from '../queries'
 import { go, href, type Route } from '../router'
 import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, useChats } from './docParts'
+import { claimKey, useSpecClaims } from './claims'
 import { DocView, docLinks, Reading } from './DocView'
-import { ABOUT_TAB, attachments, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
+import { ABOUT_TAB, attachments, GUIDES_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
 import { docText, readVision, splitDecisions } from './text'
+import { turnCount, type DocTurn } from './turns'
 import { useDocs } from './useDocs'
 
 type DocsRoute = Extract<Route, { page: 'docs' }>
 /** 화면이 저마다 다른 탭. 그 밖의 탭은 index.yaml의 모양(묶음 · 글 하나 · 폴더)대로 그린다 */
 const GOALS = 'goals', SPECS = 'specs'
+/** 에이전트가 받는 지침을 설명하는 소개의 글 */
+const GUIDES_ABOUT = 'agents/agent-guides'
 
 /** 앱 문서 (명세 133): 앱 개발의 글을 한자리에서 읽는다. 여기서는 읽기만 한다 */
 export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; rightOpen: boolean; onSaved(m: string): void }) {
   const { query, list, model } = useDocs()
   const view = route.view ?? (model.admin ? HOME_TAB : ABOUT_TAB)
+  // 관리자 앱이 아니면 에이전트 지침 탭이 없다: 같은 내용을 설명하는 소개의 글로 간다
+  const elsewhere = view === GUIDES_TAB && !!query.data && !model.admin
+  useEffect(() => { const at = elsewhere && aboutPlaceOf(GUIDES_ABOUT); if (at) location.replace(href({ page: 'about', part: at.part, anchor: at.anchor })) }, [elsewhere])
   if (view === 'doc' && route.id) return <DocView key={`${route.id}\0${route.from ?? ''}`} model={model} path={route.id} from={route.from} rightOpen={rightOpen} onSaved={onSaved} />
   const tab = model.tab(view), bundle = route.id ? model.bundle(view, route.id) : undefined, page = view === ABOUT_TAB && route.id ? model.aboutPage(route.id) : undefined
   const area = view === 'area' && route.id ? route.id : undefined
+  // 에이전트 지침은 제목까지 스스로 그린다
+  const guide = view === GUIDES_TAB && route.id ? guidePageOf(route.id) : undefined, guides = view === GUIDES_TAB && !!tab && (!route.id || !!guide)
   const up = (id: string) => { const x = model.tab(id); return x && <><TextButton href={href(id === ABOUT_TAB ? { page: 'about' } : { page: 'docs', view: id })}>{x.name}</TextButton> / </> }
   // 관리자 앱인지 알기 전에는 어느 첫 화면인지 모른다: 이름만 보인다
   const waiting = query.isPending && !route.view
-  const title = waiting ? t('앱 문서', 'App docs') : area ? model.areaName(area) : bundle?.name ?? page?.name ?? tab?.name ?? t('앱 문서', 'App docs')
+  const title = waiting ? t('앱 문서', 'App docs') : area ? model.areaName(area) : (guide && guidePageName(guide)) ?? bundle?.name ?? page?.name ?? tab?.name ?? t('앱 문서', 'App docs')
   const sub = area ? model.area(area)?.summary : undefined
   return (
     <main className="stage full" data-ui="앱 문서">
       <section className="pane file-tab">
         <PaneHead className="about-tools" ui="머리줄">
-          <span className="crumb">{area ? route.tab && up(route.tab) : (bundle || page) && up(view)}<b>{title}</b></span>
+          <span className="crumb">{area ? route.tab && up(route.tab) : (guide || bundle || page) && up(view)}<b>{title}</b></span>
           {(bundle?.locked || (!route.id && tab?.locked)) && <LockMark />}
         </PaneHead>
         {list?.prs.error && <div className="file-notice" data-ui="받지 못함"><span>{t('GitHub에 닿지 못해 마지막으로 받은 글을 보입니다', 'GitHub cannot be reached; showing the docs received last')}: {list.prs.error}</span><TextButton onClick={() => void query.refetch()}>{t('다시 시도', 'Try again')}</TextButton></div>}
         <div className="scroll">
           <article key={`${view}/${route.id ?? ''}`} className="page-body about" data-ui="앱 문서 본문">
-            <header><h1 className="h-title">{title}</h1><p className="h-sub">{area ? sub && sub[model.lang] : bundle?.summary ?? page?.summary ?? (waiting ? '' : tab?.summary)}</p></header>
+            {!(guides && query.data) && <header><h1 className="h-title">{title}</h1><p className="h-sub">{area ? sub && sub[model.lang] : bundle?.summary ?? page?.summary ?? (waiting ? '' : tab?.summary)}</p></header>}
             {query.isPending ? <Reading />
               : query.isError && view !== ABOUT_TAB ? <EmptyBox data-ui="읽지 못함"><p>{t('글의 목록을 읽지 못했습니다', 'Could not read the list of docs')}: {query.error.message}</p><TextButton onClick={() => void query.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox>
+              : guides ? <AgentGuideTab at={guide} onOpen={(to) => go(to.kind === 'doc' ? model.routeOf(to.path) : guideRoute(to))} />
               : area ? <AreaView model={model} area={area} tab={route.tab ?? SPECS} />
               : bundle ? <Boxes>{bundle.docs.map((d) => <DocBox key={d.path} card={d} />)}</Boxes>
               : page ? <PageDocs page={page} />
@@ -75,14 +88,19 @@ function TabBody({ id, model }: { id: string; model: DocsModel }) {
 }
 
 // ---------- 문서 홈 ----------
+/** 내 차례의 세 갈래. 줄의 수를 더하면 구역의 수이고, 레일 · 왼쪽 목록 · 알림 종의 수와 같다 (turns.ts) */
+const TURN: { kind: DocTurn['kind']; name: string }[] = [
+  { kind: 'approve', name: t('승인할 글', 'To approve') }, { kind: 'check', name: t('확인 항목', 'To check') }, { kind: 'ask', name: t('정할 것', 'To decide') },
+]
 function Home({ model }: { model: DocsModel }) {
-  const rows = model.toApprove
-  return <Sec ui="내 차례" name={t('내 차례', 'Your turn')} n={rows.length}>
-    {!rows.length ? <Empty>{t('승인할 글이 없습니다', 'Nothing to approve')}</Empty> : <ul className="now-list" data-ui="승인할 글">
-      <li className="side-label">{t('승인할 글', 'To approve')} {rows.length}</li>
-      {rows.map((r) => <NowRow key={r.key} ui="승인할 글 줄" item={r.title} full={r.title} onOpen={() => go(r.to)} mark={<span className="g blocked" role="img" aria-label={t('내 차례', 'Your turn')} />}
-        title={r.title} sub={[r.spec?.kind === 'goal' ? t('목표', 'Goal') : t('명세', 'Spec'), ...r.sources.slice(0, 1).map(sourceName)].join(' · ')} />)}
-    </ul>}
+  const source = (x: DocTurn) => model.row(x.path, x.from)?.sources[0]
+  return <Sec ui="내 차례" name={t('내 차례', 'Your turn')} n={turnCount(model.turns)}>
+    {!model.turns.length && <Empty>{t('승인하거나 확인할 글이 없습니다', 'Nothing to approve or check')}</Empty>}
+    {TURN.map(({ kind, name }) => { const rows = model.turns.filter((x) => x.kind === kind); return rows.length > 0 && <ul key={kind} className="now-list" data-ui={kind === 'approve' ? '승인할 글' : kind === 'check' ? '확인 항목' : '정할 것'}>
+      <li className="side-label">{name} {turnCount(rows)}</li>
+      {rows.map((x) => { const at = source(x); return <NowRow key={x.path} ui="내 차례 글 줄" item={x.title} full={x.title} onOpen={() => go(x.to)} mark={<span className="g blocked" role="img" aria-label={t('내 차례', 'Your turn')} />}
+        title={x.title} sub={[x.doc === 'goal' ? t('목표', 'Goal') : t('명세', 'Spec'), ...(at ? [sourceName(at)] : []), ...(x.n > 1 ? [`${name} ${x.n}`] : [])].join(' · ')} /> })}
+    </ul> })}
   </Sec>
 }
 
@@ -119,10 +137,10 @@ const NoMatch = ({ onClear }: { onClear(): void }) => <EmptyBox data-ui="맞는 
 
 function Specs({ model }: { model: DocsModel }) {
   const [pick, set] = usePick(SPECS)
-  const chats = useChats(true)
+  const chats = useChats(true), claims = useSpecClaims()
   const { open, done, design } = splitSpecs(model.rows(SPECS))
   const all = [...open, ...done]
-  const hit = (rows: SpecRow[]) => sortSpecs(rows.filter((r) => matches(r, pick)), pick.sort)
+  const hit = (rows: SpecRow[]) => sortSpecs(rows.filter((r) => matches(r, pick)), pick.sort, claimKey(claims))
   const front = hit(open), end = hit(done), shown = pick.more ? front : front.slice(0, FIRST)
   const [refs, setRefs] = useState(false)
   return <>

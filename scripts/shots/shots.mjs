@@ -20,7 +20,7 @@ import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
 import { endTaskDocs, seedTaskDocs } from './task-docs.mjs'
 import { seedOutputTask, seedTaskList } from './task-list.mjs'
 import { seedVerification } from './verification.mjs'
-import { appDocsReply } from './app-docs.mjs'
+import { appDocsReply, specClaimsReply } from './app-docs.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -126,7 +126,9 @@ try {
     return page
   }
   /** 앱 문서(명세 133)는 실제 저장소의 글이 아니라 예제 글로 찍는다. 화면마다의 page.unrouteAll에 지워지지 않게 context에 건다. 이름에 -reader가 든 화면은 관리자 앱이 아닌 앱, -offline은 GitHub에 닿지 못한 앱 */
-  const appDocsOn = (page) => page.context().route(/\/api\/app-docs(\/|\?|$)/, (route) => {
+  const appDocsOn = async (page) => { await claimsOn(page); await docsOn(page) }
+  const claimsOn = (page) => page.context().route(/\/api\/agent-work\/specs$/, (route) => route.fulfill(specClaimsReply({ en: options.lang === 'en', chat: appchat })))
+  const docsOn = (page) => page.context().route(/\/api\/app-docs(\/|\?|$)/, (route) => {
     const reply = appDocsReply(new URL(route.request().url()), { en: options.lang === 'en', admin: !current.includes('-reader') })
     if (current.includes('-offline') && reply.json.prs) reply.json.prs.error = options.lang === 'en' ? 'no network' : '네트워크 없음'
     return route.fulfill(reply)
@@ -373,7 +375,7 @@ try {
     }
     // 직접 고른 계정으로 도는 대화 하나 (12/1): 끝난 프로젝트 대화를 예제의 Pro 계정으로 고르면 설정 › 대화 종류별 설정의 프로젝트 줄에 「1개 ›」가 붙는다
     if (name === 'settings-agent-account-roles' && done) await fetch(`${base}api/agent-chats/${done}/settings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: 'a5a3b1e' }) })
-    if (hash.includes('{appchat}') && !appchat) {
+    if ((hash.includes('{appchat}') || name.startsWith('docs-spec-chat')) && !appchat) {
       // 앱 고치기 대화 하나 (2단계): 예제 실행기가 파일 하나를 고치고, 앱 MCP가 하듯 PR 올리기를 부른다 (예제 작업 폴더는 정해 둔 PR #234)
       const res = await fetch(`${base}api/agent-chats`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ rid: '_app', text: options.lang === 'en' ? 'The export menu in the note header row is cut off at the right edge' : '노트 머리줄의 내보내기 메뉴가 화면 오른쪽에서 잘린다', mode: 'edit' }) })
       appchat = res.ok ? (await res.json()).chat.id : ''
@@ -384,6 +386,9 @@ try {
         await new Promise((r) => setTimeout(r, 100))
       }
       if (appchat) await fetch(`${base}api/agent-chats/${appchat}/app/submit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: options.lang === 'en' ? 'Keep the note export menu inside the screen' : '노트 머리줄 내보내기 메뉴가 화면 오른쪽에서 잘리지 않게', body: '## Before' }) })
+      // 맡은 명세 (명세 133 PR 4): 이 대화의 작업 설명이 앱 문서 예제의 명세 12를 가리킨다
+      const word = options.lang === 'en'
+      if (appchat) await fetch(`${base}api/agent-chats/${appchat}/work`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ items: [{ title: word ? 'Read long lists in parts' : '긴 목록을 나눠 읽기', stage: 'doing', brief: word ? 'Unit PR 2 of the spec' : '명세의 PR 2 단위', from: ['new'], links: { spec: '.agents/specs/12-split-list.md' } }] }) }).then(async (r) => { if (!r.ok) problems.push(`${name}: 맡은 명세를 적지 못함 (${r.status} ${await r.text()})`) })
     }
     if ((hash.includes('{central}') || hash.includes('{debate}') || hash.includes('{kidapp}') || hash.includes('{kidplan}')) && !central) {
       // 중앙 대화 (11/16): 중앙에게 말하고, 중앙 에이전트가 앱 MCP로 하듯 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연다
@@ -1128,6 +1133,8 @@ try {
     if (taskDocs) endTaskDocs(researches[0].path)
     for (const [name, hash, ui, click] of PHONES) {
       current = name
+      // 처음 여는 화면은 앱을 새로 읽을 때만 정해진다: 앞 화면에서 주소만 바꾸면 홈이 열린다
+      if (hash === '#/') await phone.goto('about:blank')
       await phone.goto(base + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
       await phone.waitForLoadState('networkidle')
       if (click) await phone.locator(click).filter({ visible: true }).first().click({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${click} 없음`))

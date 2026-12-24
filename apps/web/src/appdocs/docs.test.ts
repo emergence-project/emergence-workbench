@@ -8,6 +8,10 @@ import { aboutAreas } from '@rw/core/contract/aboutIndex'
 import type { AppDocs, AppDraft } from '../api'
 import { ABOUT_INDEX } from '../about/pages'
 import { ABOUT_PARTS } from '../aboutContent'
+import { ABOUT_MD, GUIDE_OF } from '../about/md'
+import { aboutPlaceOf } from '../about/places'
+import { guidePageOf, guideRoute, guideSubs } from '../agentGuideNames'
+import { href, parseRoute } from '../router'
 import { renderObsidian } from '../ObsidianMarkdown'
 import { conditionItem } from './DocView'
 import { placeOfRoute } from './DocsSide'
@@ -27,7 +31,7 @@ const list: AppDocs = {
     return { path: p, title: { ko: spec?.title ?? fields.title ?? firstHeading(body) ?? p }, summary: null, updated: null, locked: isProtected(p, locks), spec }
   }),
 }
-const model = docsModel({ list, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko' })
+const model = docsModel({ list, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })
 const withDocs = (o: Partial<AppDocs>) => docsModel({ list: { ...list, ...o }, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko' })
 const under = (dir: string) => files.filter((f) => f.startsWith(`${dir}/`) && f.endsWith('.md'))
 const name = (it: ItemCard) => (it.kind === 'doc' ? it.title : it.name)
@@ -55,8 +59,39 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
     // 명세 · 목표 · 작업 기록 · 지침의 글은 하나도 빠지지 않는다
     for (const p of [...under('.agents/specs'), ...under('.agents/goals'), ...under('.agents/notes'), ...under('.agents/rules'), ...under('.agents/skills')].filter((p) => !p.endsWith('README.md'))) expect(all, p).toContain(p)
   })
+  it('C14 규칙 · 스킬과 짝인 소개 절은 지침 글 하나로만 보이고, 옛 소개 주소와 설정 주소는 그 자리로 간다', () => {
+    const all = opens(model), guides = [...under('.agents/rules'), ...under('.agents/skills')].filter((p) => !p.endsWith('README.md'))
+    // 머리말 source: · skill:이 기준이다. 규칙과 스킬마다 짝이 하나 있다
+    expect([...ABOUT_MD].filter(([, m]) => m.source || m.skill).map(([key]) => key).sort()).toEqual([...GUIDE_OF.keys()].sort())
+    expect([...GUIDE_OF.values()].sort()).toEqual(guides.sort())
+    for (const [key, to] of GUIDE_OF) {
+      const old = aboutPath(key), at = aboutPlaceOf(key)!
+      expect(all, key).not.toContain(old)
+      expect(all.filter((p) => p === to), key).toHaveLength(1)
+      expect(model.routeOf(old), key).toEqual({ page: 'docs', view: 'doc', id: to })
+      expect(placeOfRoute(model, { page: 'about', part: at.part, anchor: at.anchor }), key).toMatchObject({ tab: 'guides' })
+      expect(model.pairedAbout(to)).toBe(key)
+    }
+    expect(parseRoute('#/settings/agents/guides')).toEqual({ page: 'docs', view: 'guides' })
+    // 지침을 다루는 법은 이 탭에만 있다
+    const about = model.groups('guides').flatMap((g) => g.items).flatMap((it) => (it.kind === 'doc' && it.path.startsWith('docs/about/') ? [it.path] : []))
+    expect(about).toHaveLength(4)
+    for (const p of about) expect(all.filter((x) => x === p), p).toHaveLength(1)
+  })
+  it('에이전트 지침의 화면마다 주소가 하나다', () => {
+    for (const id of ['central', 'project', 'app', 'outside', 'rules', 'skills', 'manage', 'locks']) {
+      const to = guidePageOf(id)!, route = guideRoute(to)
+      expect(parseRoute(href(route)), id).toEqual({ page: 'docs', view: 'guides', id })
+      expect(placeOfRoute(model, route), id).toEqual({ tab: 'guides', ...(to.kind === 'env' && { row: id }) })
+      if (to.kind === 'bundle') expect(model.bundle('guides', id)?.docs.length, id).toBeGreaterThan(0)
+    }
+    expect(guidePageOf('nowhere')).toBeUndefined()
+    // 왼쪽 하위 줄을 누르면 그 줄이 켜진다
+    const agents = { path: 'AGENTS.md', title: { ko: 'a', en: 'a' }, summary: null, envs: [], about: null }
+    for (const s of guideSubs({ envs: [], docs: { agents, rules: [], skills: [], design: null, manage: [], about: [] } })) expect(placeOfRoute(model, s.to.kind === 'doc' ? model.routeOf(s.to.path) : guideRoute(s.to))?.row).toBe(s.key)
+  })
   it('C3 관리자 앱이 아니면 앱 소개만 보인다', () => {
-    const m = docsModel({ list: { ...list, source: 'bundle', admin: false, locks: null, docs: [] }, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko' })
+    const m = docsModel({ list: { ...list, source: 'bundle', admin: false, locks: null, docs: [] }, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })
     expect(m.tabs.map((x) => x.id)).toEqual(['about'])
     // 그때는 다른 탭이 맡던 소개의 글도 앱 소개에 남는다
     const shown = m.aboutGroups.flatMap((g) => g.pages).flatMap((p) => p.docs.map((d) => d.card.path))
@@ -151,7 +186,7 @@ describe('명세와 목표의 목록', () => {
     const draft = (n: number, trusted: boolean): AppDraft => ({ path: S(n), title: trusted ? `${n} 초안` : 'PR 제목', trusted, updated: null, spec: trusted ? readSpecDoc(doc({ n, status: '승인 기다림' }), { file: S(n) }) : null, sources: [{ id: `pr:${n}`, kind: 'pr', name: 'b', pr: n, url: null }] })
     const m = made({ [S(1)]: doc({ n: 1, ok: true }) }, [draft(2, true), draft(3, false)])
     expect(m.rows('specs').map((r) => r.path).sort()).toEqual([S(1), S(2), S(3)])
-    expect(m.toApprove.map((r) => r.path)).toEqual([S(2)])
+    expect(m.turns.map((x) => [x.kind, x.path])).toEqual([['approve', S(2)]])
     expect(m.rows('specs').find((r) => !r.trusted)).toMatchObject({ title: 'PR 제목', spec: null, state: null, area: [] })
     expect(m.rows('specs').find((r) => r.path === S(2))?.to).toEqual({ page: 'docs', view: 'doc', id: S(2), from: 'pr:2' })
   })

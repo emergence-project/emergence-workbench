@@ -4,12 +4,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { stripFrontMatter } from '@rw/core'
+import YAML from 'yaml'
+import { parseAboutIndex } from '@rw/core/contract/aboutIndex'
 import { AGENT_ENVS, BRIEF_GROUPS, type AgentEnv, type AgentEnvironment, type AgentEnvironments } from '@rw/core/contract/agentEnvironments'
 import { acpAgentRunner } from './agentAcp.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { TITLE_BRIEF } from './agentChatTitle.js'
-import { agentEnvironment, changedOnMain, docTitle, guideDocs, guideDocText, received, type EnvOpts } from './agentEnvironments.js'
+import { agentEnvironment, changedOnMain, docTitle, guideDocs, received, type EnvOpts } from './agentEnvironments.js'
 import { skillsPluginDir } from './agentExtras.js'
 import { agentGuide } from './agentGuide.js'
 import { sandboxReady } from './agentIsolation.js'
@@ -216,6 +217,10 @@ describe('첫 화면의 상자 (C14 · C20)', () => {
     expect([...d.rules, ...d.skills].map((x) => x.about).sort()).toEqual(moved)
     expect(moved).toHaveLength(12)
   })
+  it('지침을 다루는 법은 목차(docs/about/index.yaml)의 에이전트 지침 탭에 적은 글과 차례다', () => {
+    const tab = parseAboutIndex(YAML.parse(fs.readFileSync(appFile('docs/about/index.yaml'), 'utf8'))).tabs.find((x) => x.id === 'guides')!
+    expect(guideDocs().about.map((d) => d.path)).toEqual(tab.groups!.flatMap((g) => g.items).filter((it) => typeof it === 'string' && it.startsWith('docs/about/')))
+  })
   it('제목은 글에서 읽는다', () => {
     for (const d of guideDocs().rules) expect(d.title.ko).toBe(/^# (.+)$/m.exec(fs.readFileSync(appFile(d.path), 'utf8'))![1])
     expect(guideDocs().rules.every((d) => d.summary && /[가-힣]/.test(d.summary.ko))).toBe(true)
@@ -229,11 +234,6 @@ describe('첫 화면의 상자 (C14 · C20)', () => {
     const d = guideDocs()
     expect(d.agents!.envs).toEqual(['app', 'outside'])
     expect(d.rules.map((r) => [path.basename(r.path), r.envs])).toEqual([['development.md', ['app', 'outside']], ['management.md', ['app', 'outside']], ['working.md', ['central', 'project', 'app', 'outside']]])
-  })
-  it('글은 상자에 있는 것만 읽어 준다', async () => {
-    expect(guideDocText('AGENTS.md')).toBe(stripFrontMatter(fs.readFileSync(appFile('AGENTS.md'), 'utf8')))
-    expect(guideDocText('package.json')).toBeNull()
-    expect((await app.inject({ method: 'GET', url: '/api/agent-environments/doc?path=../x' })).statusCode).toBe(404)
   })
   it('글이 없는 앱에서도 멈추지 않는다', async () => {
     const root = path.join(tmp, 'empty'); fs.mkdirSync(root, { recursive: true })

@@ -18,7 +18,10 @@ import { go, href, type Route } from './router'
 import { Intro, SymbolTable, Reference, PartTitle, type SectionCheckView, Section } from './AboutParts'
 import { TextButton } from './parts/Button'
 import { PaneHead } from './parts/PageHead'
-import { aboutPath } from './appdocs/model'
+import { GUIDE_OF } from './about/md'
+import { LockMark } from './appdocs/docParts'
+import { ABOUT_TAB, aboutPath } from './appdocs/model'
+import { useDocAgent } from './appdocs/claims'
 import { useDocs } from './appdocs/useDocs'
 
 /**
@@ -52,7 +55,12 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
   useEffect(() => { scroll.current?.scrollTo({ top: 0 }) }, [p.id, at])
   // 절은 왼쪽 쪽 목록에 펼치고, 목차 보기는 연 절 문서의 항목 이름 · 지킬 것 · 결정 (12/2 사용자 결정). 절이 없는 쪽은 본문 제목.
   // 둘 다 본문을 pageToc.tsx가 읽는다: 절 제목(h2)은 빼고(data-toc-off), 요약 · 항목 이름(data-toc-lead) · 지킬 것 · 결정에 표시를 단다
-  const pages = aboutPages()
+  const { model } = useDocs(), pathOf = (x: AboutSection | undefined) => (x?.key ? aboutPath(x.key) : '')
+  const sec = at >= 0 ? p.sections![at] : undefined
+  // 에이전트 지침 탭의 글로 옮긴 절은 그 글을 연다 (명세 133). 앞뒤 넘기기에서도 뺀다
+  const gone = model.movedTo(pathOf(sec)), place = sec?.key ? model.placeOf(pathOf(sec)) : undefined
+  useEffect(() => { if (gone) location.replace(href(model.routeOf(gone))) }, [gone, model])
+  const pages = aboutPages().filter((x) => !model.movedTo(pathOf(x.part.sections?.[x.at])))
   const i = pages.findIndex((x) => x.part === p && x.at === at)
   const prev = pages[i - 1]
   const next = pages[i + 1]
@@ -87,10 +95,10 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
     window.addEventListener(REVIEW_EVENT, on)
     return () => window.removeEventListener(REVIEW_EVENT, on)
   }, [checks, p.id, at])
-  const sec = at >= 0 ? p.sections![at] : undefined
-  const { model } = useDocs()
-  const place = sec?.key ? model.placeOf(aboutPath(sec.key)) : undefined
+  const agent = useDocAgent(model.admin, sec?.key ? { file: aboutPath(sec.key), title: sec.title, kind: 'file' } : undefined, onSaved)
   useEffect(() => { if (!side) setPicked(null) }, [side])
+  // 다른 탭(에이전트 지침 · 기준)이 맡은 소개의 글: 그 탭으로 돌아가는 길
+  const other = place && place.tab !== ABOUT_TAB ? model.tab(place.tab) : undefined
   const showTab = (v: SideTab) => { setTab(v); keepTab(v); if (v !== 'history') setPicked(null) }
   // 기본정보의 「버전 기록 ›」: 확인 전인 절이면 「확인 전 ›」처럼 그 절의 최근 확인 전 줄을 고르고, 아니면 버전 기록만 켠다
   const historyHere = () => {
@@ -122,14 +130,15 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
       <section className="pane">
         <PaneHead className="about-tools" ui="머리줄">
           {/* 쪽 이름은 그 쪽의 글 목록(앱 문서 › 앱 소개)으로 돌아가는 길 (명세 133) */}
-          <span className="crumb">{sec && place?.name && place.to && <><TextButton href={href(place.to)}>{place.name}</TextButton> / </>}<b>{sec ? sec.title : p.title}</b></span>
+          <span className="crumb">{sec && other && <><TextButton href={href({ page: 'docs', view: other.id })}>{other.name}</TextButton> / </>}{sec && place?.name && place.to && <><TextButton href={href(place.to)}>{place.name}</TextButton> / </>}<b>{sec ? sec.title : p.title}</b></span>
+          {sec?.key && model.locked(pathOf(sec)) && <LockMark />}
         </PaneHead>
         <div className="scroll" ref={scroll}>
           <PartTitle.Provider value={p.ui ?? p.title}>
             <article ref={article} className="page-body about" data-ui={`소개 › ${p.ui ?? p.title}`}>
               <header>
-                {p.id === 'intro' ? <h1 className="h-title" data-ui="제목">Emergence Workbench</h1> : <h1 className="h-title">{p.title}</h1>}
-                {at <= 0 && <p className="h-sub" data-ui="부제">{p.sub}</p>}
+                {p.id === 'intro' ? <h1 className="h-title" data-ui="제목">Emergence Workbench</h1> : <h1 className="h-title">{other?.name ?? p.title}</h1>}
+                {at <= 0 && !other && <p className="h-sub" data-ui="부제">{p.sub}</p>}
                 {at <= 0 && p.open && <p className="about-open">{p.open.map((o) => <TextButton key={o.label} onClick={() => go(o.to)}>{o.label} ›</TextButton>)}</p>}
               </header>
               {p.id === 'intro' ? <Intro /> : p.id === 'reference' ? <Reference /> : <Sections part={p} at={at} history={side && tab === 'history'} />}
@@ -142,7 +151,7 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
           </PartTitle.Provider>
         </div>
       </section>
-      {rightOpen && <InfoOrAgent ui="소개 이력" infoClass="about-rs" onSaved={onSaved}>
+      {rightOpen && <InfoOrAgent ui="소개 이력" infoClass="about-rs" onSaved={onSaved} agent={agent}>
         <AboutSide part={p} tab={tab} onTab={showTab} picked={picked} onPick={pick}
           info={<AboutInfo part={p} at={at} onHistory={historyHere} />}
           fix={<AboutFixTab key={`${p.id}-${at}`} root={article} partName={p.ui ?? p.title} sectionKey={sectionKey} />} />
@@ -190,10 +199,12 @@ export function useUnchecked(): (part: string, key?: string) => number {
 
 /** 이 쪽 각 절의 확인 상태 */
 interface SectionCheck { sec: AboutSection; i: number; key: string; state: AboutCheckState; rec?: AboutCheck }
-const sectionChecks = (x: AboutPart, c: AboutChecks): SectionCheck[] => c.enabled ? (x.sections ?? []).map((sec, i) => {
+/** 규칙 · 스킬과 짝인 절은 뺀다: 에이전트 지침 탭의 글로 열리고, 그 글은 사용자가 승인해야 바뀐다 (명세 133) */
+const sectionChecks = (x: AboutPart, c: AboutChecks): SectionCheck[] => c.enabled ? (x.sections ?? []).flatMap((sec, i) => {
+  if (sec.key && GUIDE_OF.has(sec.key)) return []
   const key = checkKey(x, sectionAnchor(sec, i))
   const rec = checkRecord(c.sections, x, sec, sectionAnchor(sec, i))
-  return { sec, i, key, rec, state: checkState(sec, rec, c.exists) }
+  return [{ sec, i, key, rec, state: checkState(sec, rec, c.exists) }]
 }) : []
 
 /** 쪽에서 확인 전인 절 수 (왼쪽 목록의 점과 머리줄의 합, 레일 소개 버튼의 수) */

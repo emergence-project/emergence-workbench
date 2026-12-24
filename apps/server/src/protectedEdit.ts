@@ -42,7 +42,7 @@ export function runningGroups(root = appFile('')): ProtectedGroup[] | null {
 export function editBody(added: string[], removed: string[], today: string, relabeled: { from: string; to: string }[] = []): string {
   const what = [...added.map((p) => `+ \`${p}\``), ...removed.map((p) => `- \`${p}\``), ...relabeled.map((r) => `설명 「${r.from}」 → 「${r.to}」`)].join(', ')
   return [
-    '설정 › 에이전트 › 지침 · 스킬 · 훅의 저장 요청으로 앱이 연 PR입니다.', '',
+    '앱 문서 › 에이전트 지침 › 잠긴 글 목록의 저장 요청으로 앱이 연 PR입니다.', '',
     ...added.map((p) => `- 더함: \`${p}\``), ...removed.map((p) => `- 뺌: \`${p}\``), ...relabeled.map((r) => `- 묶음 설명: 「${r.from}」 → 「${r.to}」`), '',
     `허락: ${today} 설정 화면의 저장 요청으로 앱이 엶 (${what}). 사용자가 합치면 승인한 것`,
     'High-risk area: 보호 목록',

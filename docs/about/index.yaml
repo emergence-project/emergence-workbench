@@ -431,10 +431,16 @@ tabs:
             summary: { ko: 일의 종류마다 필요할 때 읽는 절차입니다., en: Procedures read when a kind of work needs them. }
             folder: .agents/skills
           - apps/web/src/about/principles/design-principles.md
-          - id: release
+          - id: manage
             name: { ko: 배포와 관리, en: Release and administration }
             summary: { ko: 릴리스의 계약과 관리자 절차입니다., en: The release contract and the administrator procedures. }
             folder: .agents/reference
+      - name: { ko: 지침을 다루는 법, en: Handling the guides }
+        items:
+          - docs/about/agents/agent-guides.md
+          - docs/about/agents/central-rules.md
+          - docs/about/rules/registry.md
+          - docs/about/rules/review.md
   - id: specs
     name: { ko: 명세, en: Specs }
     summary:
