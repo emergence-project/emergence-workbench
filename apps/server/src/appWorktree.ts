@@ -553,13 +553,18 @@ export function notStarted(r: AppChecks, selfHosted?: boolean): AppChecks {
   return { ...r, log: 'No check has started yet: the self-hosted runner (Mac mini) is off or busy with other runs. Tell the user instead of waiting again.' }
 }
 
-/** 격리 안에서 다르게 돌아야 하는 것: 파일 감시는 폴링으로, pnpm은 명령 앞의 꾸러미 확인을 건너뛴다 (격리 안에서는 깔지 못한다) */
-const BOXED_ENV = { CHOKIDAR_USEPOLLING: '1', pnpm_config_verify_deps_before_run: 'false', npm_config_verify_deps_before_run: 'false' }
+/**
+ * 격리 안에서 다르게 돌아야 하는 것: 파일 감시는 폴링으로, pnpm은 명령 앞의 꾸러미 확인을 건너뛴다 (격리 안에서는 깔지 못한다).
+ * 12/25 시험용 앱에서 막힌 둘 (명세 134):
+ * - 깔린 pnpm과 package.json의 packageManager가 다르면 pnpm이 그 버전을 받으려고 저장소를 열다가 모든 명령이 실패한다: 깔린 pnpm으로 돌린다. 꾸러미는 앱이 깐다 (appInstall.ts)
+ * - 저장소의 스크립트(와 그 시험)는 앱 설정 폴더를 읽는데 격리가 막는다: 작업 폴더 안의 빈 설정 폴더를 보게 한다 (.sandbox/는 git이 무시한다)
+ */
+const BOXED_ENV = { CHOKIDAR_USEPOLLING: '1', pnpm_config_verify_deps_before_run: 'false', npm_config_verify_deps_before_run: 'false', pnpm_config_pm_on_fail: 'ignore' }
 
 /** 앱 고치기 대화의 환경: 대화마다 다른 화면 그림 포트, 맥의 Chrome (playwright 브라우저를 받지 않아도 되게),
  * 반 크기 그림(SHOTS_SCALE=1: 에이전트가 읽는 그림 한 장이 약 3천 → 1.2천 토큰, 11/23. 전후 그림은 CI 산출물이라 그대로 2배) */
 export function appEnv(id: string, dir?: string): Record<string, string> {
   const n = parseInt(crypto.createHash('sha1').update(id).digest('hex').slice(0, 6), 16)
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  return { SHOTS_PORT: String(8200 + (n % 600)), SHOTS_SCALE: '1', ...(!process.env.CHROMIUM_PATH && fs.existsSync(chrome) && { CHROMIUM_PATH: chrome }), ...(dir && boxedClone(dir) && BOXED_ENV) }
+  return { SHOTS_PORT: String(8200 + (n % 600)), SHOTS_SCALE: '1', ...(!process.env.CHROMIUM_PATH && fs.existsSync(chrome) && { CHROMIUM_PATH: chrome }), ...(dir && boxedClone(dir) && { ...BOXED_ENV, RW_CONFIG_DIR: path.join(dir, '.sandbox', 'agent-config') }) }
 }

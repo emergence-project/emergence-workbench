@@ -169,9 +169,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
   /**
    * 에이전트가 쓴 도구 한 번. outside = 범위 밖을 읽음, sub = 서브에이전트가 씀.
    * done = 결과가 돌아왔나 (실행기가 호출 id를 줄 때만 적는다: false로 시작해 결과가 오면 true. 없으면 모름, 옛 대화 · 11/30 agentInterrupted.ts),
-   * call = 그 호출의 id (카드 · 막은 일의 call과 짝)
+   * call = 그 호출의 id (카드 · 막은 일의 call과 짝),
+   * command · output · failed = 격리 안에서 묻지 않고 돈 셸 명령의 전체 글(요약이 줄였을 때)과 결과 끝부분 · 실패 (명세 134, agentBoxedLog.ts)
    */
-  z.object({ kind: z.literal('step'), at: z.string(), tool: z.string(), summary: z.string(), outside: z.boolean().optional(), sub: z.boolean().optional(), done: z.boolean().optional(), call: z.string().optional() }).strict(),
+  z.object({ kind: z.literal('step'), at: z.string(), tool: z.string(), summary: z.string(), outside: z.boolean().optional(), sub: z.boolean().optional(), done: z.boolean().optional(), call: z.string().optional(), command: z.string().optional(), output: z.string().optional(), failed: z.boolean().optional() }).strict(),
   /**
    * 허락 카드. answer가 없으면 기다리는 중. plan이 있으면 계획 승인 카드(허락 = 이대로 하기).
    * note = 거절하며 에이전트에게 한 말(아니요, 이렇게 바꿔서…), mode = 계획을 승인하며 고른 맡기는 정도,

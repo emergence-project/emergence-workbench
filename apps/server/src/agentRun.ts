@@ -64,7 +64,8 @@ export type RunEvent =
   /** id = 그 도구 호출의 id (실행기가 주면): 결과가 오면 toolDone이 같은 id로 온다 */
   | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string }
   /** 도구 호출 하나의 결과가 돌아옴 (성공 · 실패 · 거절 모두). 앱이 다시 켜질 때 결과 없이 끊긴 명령을 가린다 (agentInterrupted.ts) */
-  | { type: 'toolDone'; id: string }
+  /** text = 결과의 글, failed = 실패나 거절 (실행기가 주면, agentBoxedLog.ts) */
+  | { type: 'toolDone'; id: string; text?: string; failed?: boolean }
   | { type: 'result'; ok: boolean; cost?: number; spent?: number; seconds?: number; error?: string; tokens?: { in: number; out: number }; context?: { used: number; window: number; compactAt?: number }; breakdown?: ContextBreakdown }
   /** 앞 내용을 요약함 (자동 · /compact) */
   | { type: 'compact'; auto: boolean; before: number; after?: number }

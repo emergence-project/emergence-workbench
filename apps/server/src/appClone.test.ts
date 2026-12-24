@@ -182,6 +182,24 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     expect(g(root, 'rev-parse', branch)).toBe(mine)
   })
 
+  it('git이 무시하는 시안도 찍어 두고 되돌린다: 지운 것 · 바뀐 것은 돌아오고, 그 뒤에 그린 것은 남는다. 다시 만들 수 있는 무시 파일은 찍지 않는다', async () => {
+    write(root, '/mockups/\ndist/\n', '.gitignore'); g(root, 'add', '.'); g(root, 'commit', '-m', 'ignore'); g(root, 'push', 'origin', 'HEAD:main')
+    const a = await w.prepare('2026-12-25-77777777')
+    const before = await w.snapshot!(a.dir) // 시안을 그리기 전의 자리
+    for (const d of ['mockups', 'dist']) fs.mkdirSync(path.join(a.dir, d))
+    write(a.dir, 'one', 'mockups/1.html'); write(a.dir, 'two', 'mockups/2.html'); write(a.dir, 'built', 'dist/x.js'); write(a.dir, 'kept', 'plain.txt')
+    const snap = await w.snapshot!(a.dir)
+    expect(g(a.dir, 'ls-tree', '-r', '--name-only', snap.tree).split('\n')).toEqual(['.gitignore', 'README.md', 'mockups/1.html', 'mockups/2.html', 'plain.txt'])
+    for (const f of ['mockups/1.html', 'plain.txt', 'README.md']) fs.rmSync(path.join(a.dir, f))
+    write(a.dir, 'changed', 'mockups/2.html'); write(a.dir, 'three', 'mockups/3.html')
+    expect(await w.restore!(a.dir, snap)).toBe(4)
+    expect(['mockups/1.html', 'mockups/2.html', 'mockups/3.html', 'plain.txt', 'README.md'].map((f) => read(a.dir, f))).toEqual(['one', 'two', 'three', 'kept', 'app\n'])
+    // 시안을 찍지 않은 자리로 되돌려도 시안을 지우지 않는다. 시안은 올릴 것에 들지 않는다
+    expect(await w.restore!(a.dir, before)).toBe(1)
+    expect(read(a.dir, 'mockups/1.html')).toBe('one')
+    expect(g(a.dir, 'status', '--porcelain')).toBe('')
+  })
+
   it('커밋한 뒤에도 되돌리고, 되돌리기 전의 커밋과 커밋하지 않은 파일을 따로 남긴다', async () => {
     const a = await w.prepare('2026-12-22-11111111')
     write(a.dir, 'draft\n')

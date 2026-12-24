@@ -32,6 +32,9 @@ was: [agents/command-sandbox]
   - 이 컴퓨터의 포트에 접속할 수 있습니다. 시험과 화면 그림에 필요합니다. 대신 앱은 [앱 열쇠](#/about/settings/desktop-app)가 있는 요청만 받습니다. 그래서 둘을 한 스위치로 켜고, 켠 뒤 브라우저와 폰을 한 번씩 다시 잇습니다(`pnpm app:open` · 폰은 QR).
   - 떼어 낸 작업 폴더(clone)의 대화에만 듭니다. 전에 만든 worktree 대화는 끝날 때까지 격리 밖의 판정을 씁니다.
   - 앱이 대신하는 일이 있습니다. main과 꾸러미 받기는 `app_sync`, GitHub 읽기는 `gh_read`가 합니다. 앱은 main에 있는 잠금 파일의 꾸러미만 깔고, 에이전트가 더한 꾸러미는 깔지 않습니다. 올리기 전 검사는 에이전트가 격리 안에서 돌립니다.
+  - 격리 안의 `pnpm`은 깔린 버전으로 돕니다(12/25). `package.json`에 적힌 버전을 받으려고 하면 저장소가 막혀 모든 명령이 실패했습니다. 스크립트가 읽는 앱 설정 폴더도 작업 폴더 안의 빈 폴더로 바꿔 줍니다.
+  - 격리에 든 앱 고치기 대화의 셸 명령은 「과정」에 남습니다(12/25). 줄 끝의 「결과」(실패했으면 「실패」)를 누르면 명령 전체와 결과의 끝부분이 보입니다. 긴 명령은 4,000자, 결과는 1,500자까지 남깁니다. 한 대화에 30만 자를 넘으면 오래된 것부터 버립니다. 뒤에서 돌린 명령은 시작했다는 답만 남습니다.
+  - 다른 대화가 고친 파일은 막지 않고 알립니다(12/25, [에이전트가 앱을 고치는 차례](#/about/agents/app-fix)).
 ### 지킬 것
 - 이 컴퓨터로 가는 네트워크 물음에 사용자의 「허락」을 내주지 않습니다. 허락은 호스트 단위이고 대화 내내 남습니다.
 - 거절 목록에는 에이전트 라이브러리가 받는 꼴(주소 · 점이 든 맨 이름)만 넣습니다. 받지 않는 꼴(무늬 `*.localhost` · 범위 `127.0.0.0/8`)은 물음의 판정이 맡습니다.
@@ -57,6 +60,10 @@ was: [agents/command-sandbox]
   - 까닭: 에이전트가 작업 파일의 사본으로 형식 검사를 돌리지 못했고, 카드가 등록한 프로젝트를 읽을 때도 「등록한 폴더 밖」이라고 말했습니다. `$TMPDIR`로 적은 경로는 판정이 그 값을 몰라 그대로 막고, 막힘 안내가 임시 폴더의 사본이면 실제 경로로 적으라고 에이전트에게 알립니다.
   - 다시 볼 때: 임시 폴더의 사본을 거쳐 연구 저장소가 바뀐 일이 생기면.
   - 출처: 사용자 「명세 125 승인」, 명세 125
+- **격리가 걸린 앱 고치기 대화는 다른 대화가 고친 파일도 고치고, 누가 고치는 중인지 알림만 받는다(사용자 결정 「알리기만 합니다」).** (2026-12-25)
+  - 까닭: 12월에 고치기가 420번쯤 막혔다. 격리한 대화는 저마다 사본에서 일해 서로 덮어쓰지 않고, 부딪힘은 합칠 때 git이 잡는다. 지금처럼 막는 안은 버렸다.
+  - 다시 볼 때: 합칠 때 부딪힘을 푸는 일이 기다리던 일보다 잦아질 때.
+  - 출처: `.agents/specs/134-app-dev-isolation-on.md`.
 
 <!-- en -->
 - **Commands run inside OS isolation** (11/27): the operating system confines the commands that agents run in research project and knowledge conversations. Even a command the verdict missed cannot write outside this conversation's work folder and temporary folders (folders it only reads stay read-only, and a Read only conversation cannot write its work folder either), cannot change git's hooks, settings or the files git follows to other places, cannot read the app's settings folder (conversations, accounts, keys) or sign-in and key files such as `~/.ssh`, and does not see environment variables such as the app or GitHub tokens.
@@ -77,6 +84,9 @@ was: [agents/command-sandbox]
   - They can connect to this computer's ports, which tests and screenshots need. In return the app accepts only requests that carry the [app key](#/about/settings/desktop-app). So one switch turns on both, and afterwards each browser and phone is linked once more (`pnpm app:open`, the QR code for phones).
   - Only conversations whose work folder is a separate copy (clone) get it. Older worktree conversations keep the verdicts used outside the isolation until they end.
   - The app does some things for them. `app_sync` brings main and the packages, and `gh_read` reads GitHub. The app installs only the packages in main's lockfile, never ones the agent added. The agent runs the checks before pushing, inside the isolation.
+  - `pnpm` inside the isolation runs at the installed version (12/25). Trying to fetch the version written in `package.json` hit the blocked store, and every command failed. The app settings folder that scripts read is also replaced with an empty folder inside the work folder.
+  - Shell commands of an app-fix conversation inside the isolation stay in its steps (12/25). Press "Result" ("Failed" if it failed) at the end of the line to see the whole command and the end of its output. Up to 4,000 characters of a long command and 1,500 of the output are kept. Past 300,000 characters in one conversation, the oldest are dropped. A command run in the background keeps only its start message.
+  - A file that another conversation changed is not blocked; the agent is told instead (12/25, [How agents fix the app](#/about/agents/app-fix)).
 ### Keep
 - Never offer the user an Allow for a network question about this computer. An Allow is per host and lasts for the whole conversation.
 - Put only forms the agent library accepts into the deny list (addresses, plain names with a dot). Forms it does not accept (the pattern `*.localhost`, the range `127.0.0.0/8`) are left to the verdict on the question.
@@ -102,3 +112,7 @@ was: [agents/command-sandbox]
   - Why: agents could not run the format check on a copy of a task file, and the card said "outside registered folders" even when reading a registered project. A path written with `$TMPDIR` is still refused because the verdict does not know its value; the refusal tells the agent to write the literal path when the target is a copy in the temp folder.
   - Revisit when: a research repository is changed through a copy in a temp folder.
   - Source: user "approve spec 125", spec 125
+- **An app-fix conversation inside the isolation may edit files another conversation changed, and is only told who is changing them (user decision "only notify").** (2026-12-25)
+  - Why: edits were blocked about 420 times in December. Isolated conversations each work in their own copy, so they do not overwrite each other, and git catches collisions at merge time. Keeping the block was dropped.
+  - Revisit when: resolving collisions at merge time becomes more frequent than the waiting was.
+  - Source: `.agents/specs/134-app-dev-isolation-on.md`.

@@ -54,6 +54,8 @@
 .ac-tool { flex: none; font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; }
 .ac-sum { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-step .tag { flex: none; white-space: nowrap; }
+.ac-step-more { flex: none; }
+.ac-step-log { margin: 0; padding: var(--sp-2); max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-2xs); color: var(--text-2); background: var(--bg-sunken); border-radius: var(--r-sm); }
 /* 작업 로그 (WorkLog.tsx): 대화에는 「과정 n」 한 줄, 생각 · 도구는 세부 패널의 로그에 시간순으로 */
 .ac-proc { display: flex; flex-direction: column; gap: 2px; min-width: 0; border-radius: var(--r-sm); }
 .ac-proc-toggle { align-self: flex-start; }
