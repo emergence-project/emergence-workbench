@@ -72,13 +72,19 @@ const TMPDIR_CHANGERS = /(^|[\s;&|(/])(eval|source|\.|trap|autoload|env|export|d
 /** 맨 바깥 판정 한 번이 끝까지 쓰는 것: 그 줄에서 $TMPDIR 를 믿는지. 안쪽 되부름(조각 · 감싼 글 · 값을 넣은 글)은 바깥 것을 그대로 쓴다 */
 /** rmOk: 임시 폴더 밖 rm -rf · find -delete 를 보지 않는다 (OS 격리가 걸린 대화, neverBypassBoxed) */
 /**
- * never · writes: 이 줄에서 이미 판정한 안쪽 글의 답 (명세 127). 한 줄을 여러 가지로 읽으면 같은 안쪽 글이 되풀이되고, 겹칠 때마다 그 수가 곱해진다.
+ * never · writes: 이 줄에서 이미 판정한 안쪽 글의 답 (명세 127(.agents/specs/archive/127-shell-reading-rest.md)). 한 줄을 여러 가지로 읽으면 같은 안쪽 글이 되풀이되고, 겹칠 때마다 그 수가 곱해진다.
  * 작업 트리를 바꾸는 git 을 찾는 중에도 쓴다: 찾은 것은 더하기만 하므로(chat-tree.ts) 같은 글을 다시 읽어도 더 나오는 것이 없다
  */
-let line: { tmpdir: boolean; rmOk?: boolean; cmd: string; copies?: boolean; never: Map<string, NeverBypass | undefined>; writes: Map<string, boolean> } | undefined
+let line: { tmpdir: boolean; rmOk?: boolean; cmd: string; copies?: boolean; never: Map<string, NeverBypass | undefined>; writes: Map<string, boolean>; plain?: boolean } | undefined
+/** 원래 글과 그 안쪽을, 따옴표를 끝까지 읽은 것(Quotes) 없이 판정한다: 그것은 따로 판정한다 (명세 128) */
+function plainly<T>(on: boolean, run: () => T): T {
+  const before = line!.plain
+  line!.plain = before || on
+  try { return run() } finally { line!.plain = before }
+}
 /** 적어 둔 답이 있으면 그것을, 없으면 판정해 적는다. 한도(readings 의 깊이 등)가 깊이를 따르므로 깊이도 함께 적는다 */
 function once<T>(memo: Map<string, T>, cmd: string, depth: number, run: () => T): T {
-  const key = `${depth}:${cmd}`
+  const key = `${line!.plain ? 'p' : ''}${depth}:${cmd}`
   if (memo.has(key)) return memo.get(key)!
   const v = run()
   memo.set(key, v)
@@ -285,14 +291,36 @@ function neverUnread(cmd0: string): NeverBypass | undefined {
 }
 function neverAny(cmd0: string, depth: number): NeverBypass | undefined {
   // 히어독으로도, 다른 셸로도 읽어 본다 (본문의 따옴표가 뒤 명령을 가리는 꼴, chat-readings.ts). 원래 글에서 걸리면 그것으로
-  const { cmd, docs, old, zsh, bash, ksh, unread, bodies } = readings(cmd0, depth)
-  const hit = neverCore(cmd, depth)
+  const { cmd, docs, old, zsh, bash, ksh, unread, bodies, quotes } = readings(cmd0, depth)
+  // 줄의 따옴표를 셸마다 끝까지 읽은 것 (명세 128)
+  const q = line!.plain ? undefined : quotes()
+  const hit = plainly(!!q && !q.same, () => {
+    for (const alt of [cmd, ...docs, ...new Set([...old, ...zsh, ...bash, ...ksh, ...bodies()])]) {
+      const other = neverCore(alt, depth)
+      if (other) return other
+    }
+    return undefined
+  })
   if (hit) return hit
-  for (const alt of [...docs, ...new Set([...old, ...zsh, ...bash, ...ksh, ...bodies()])]) {
+  // (다 읽지 못한 줄은 막는 일의 낱말만으로 막는다: 남은 글을 하나씩 판정하기 전에 본다)
+  const lost = q?.unread && !treeWatching() ? neverUnread(cmd) : undefined
+  if (lost) return lost
+  if (q) for (const alt of q.texts) {
     const other = neverCore(alt, depth)
     if (other) return other
   }
-  if (unread) { if (treeWatching()) noteLost(); return neverUnread(cmd) }
+  if (q) for (const part of [...q.inner, ...q.bodies]) {
+    const other = neverBypass(part, depth + 1)
+    if (other) return other
+  }
+  if (unread || q?.unread) { if (treeWatching()) noteLost(); return neverUnread(cmd) }
+  // 셸마다 다르게 읽을 수 있는 자리 뒤: 빈칸마다 명령으로도 본다. 막는 일의 낱말이 없는 글은 볼 것이 없다
+  const maybe = q?.gaps.length ? neverUnread(cmd) : undefined
+  if (maybe && q!.gapsLeft) return maybe
+  if (maybe) for (const gap of q!.gaps) {
+    const other = plainly(true, () => neverCore(gap, depth))
+    if (other) return other
+  }
   return undefined
 }
 
@@ -353,8 +381,11 @@ const keep = (p: string) => SINK.test(p) || inTemp(p)
  */
 export function writesFiles(cmd0: string, depth = 0): boolean {
   return outermost(cmd0, () => once(line!.writes, cmd0, depth, () => {
-    const { cmd, docs, old, zsh, bash, ksh, unread } = readings(cmd0, depth)
-    return unread || [cmd, ...docs, ...new Set([...old, ...zsh, ...bash, ...ksh])].some((alt) => writesCore(alt, depth))
+    const { cmd, docs, old, zsh, bash, ksh, unread, quotes } = readings(cmd0, depth)
+    const q = line!.plain ? undefined : quotes()
+    if (unread || plainly(!!q && !q.same, () => [cmd, ...docs, ...new Set([...old, ...zsh, ...bash, ...ksh])].some((alt) => writesCore(alt, depth)))) return true
+    // (히어독 본문은 명령이 아니다: writesCore 와 같다)
+    return !!q && (q.unread || q.texts.some((alt) => writesCore(alt, depth)) || q.inner.some((part) => writesFiles(part, depth + 1)) || q.gapsLeft || plainly(true, () => q.gaps.some((gap) => writesCore(gap, depth))))
   }))
 }
 

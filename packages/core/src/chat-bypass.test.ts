@@ -165,7 +165,8 @@ describe('writesFiles', () => {
   it('does not throw on thousands of nested quotes', () => {
     const deep = `${'echo "$('.repeat(5000)}ls${')"'.repeat(5000)}`
     expect(neverBypass(deep)).toBeUndefined()
-    expect(writesFiles(deep)).toBe(false)
+    // (따옴표의 짝을 따라가는 깊이를 넘어 다 읽지 못한 글이다: 쓰는 것으로 본다, 명세 128)
+    expect(writesFiles(deep)).toBe(true)
   })
   it('sees writes inside awk and perl code', () => {
     for (const c of [`awk 'BEGIN{print "x" > "app.ts"}'`, `awk '{print >> "out.txt"}' a`, `perl -e 'open(F, ">app.ts")'`]) expect(writesFiles(c), c).toBe(true)

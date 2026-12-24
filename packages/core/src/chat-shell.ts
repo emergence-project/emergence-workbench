@@ -38,7 +38,7 @@ export function segments(cmd: string): string[] {
   const out: string[] = []
   let cur = ''
   let q: string | null = null
-  // 이음표 앞의 꺾쇠가 기호인지는 글자를 가린 글로 본다: \\> · '>' 의 꺾쇠는 글자라 그 뒤의 | · & 는 이음표다 (명세 126)
+  // 이음표 앞의 꺾쇠가 기호인지는 글자를 가린 글로 본다: \\> · '>' 의 꺾쇠는 글자라 그 뒤의 | · & 는 이음표다 (명세 126(.agents/specs/archive/126-shell-reading.md))
   const plain = bare(cmd)
   for (let i = 0; i < cmd.length; i++) {
     const ch = cmd[i]!
