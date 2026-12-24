@@ -15,7 +15,7 @@ import { z } from 'zod'
 import { boxedClone } from './appBox.js'
 import { readIn, writeIn } from './gitBox.js'
 import { writePlace } from './agentPlaces.js'
-import { describePr, dropTaken, openPrs, openTaken, takenRecord, writeTaken, type OpenAsk, type Opened, type OpenPr } from './appTake.js'
+import { describePr, dropTaken, openPrs, openTaken, readyToMerge, takenRecord, writeTaken, type OpenAsk, type Opened, type OpenPr } from './appTake.js'
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
 import { syncClone, type Synced } from './appInstall.js'
 import { markPushed, markTheirs, rewoundLease, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
@@ -286,8 +286,7 @@ export function personalReadable(dir?: string): string[] {
   return names.filter((n) => !/^[._]/.test(n)).map((n) => path.join(dir, n))
 }
 
-/** 합치기 바로 앞에 읽는 PR의 모습 */
-const Ready = z.object({ headRefOid: z.string(), isDraft: z.boolean().optional(), changedFiles: z.number().optional(), isCrossRepository: z.boolean().optional() })
+const HeadPrs = z.array(z.object({ number: z.number().int(), url: z.string(), isCrossRepository: z.boolean() }))
 
 /** 실제: 앱 저장소(root)에서 떼어 낸 clone을 base/<대화 id>에(appClone.ts), PR은 gh로. 12/22 전에 만든 worktree 대화는 끝날 때까지 그대로 쓴다 */
 export function appWorktrees(root: string, base: string, personal?: string, profile: AppProfile = THIS_APP, ghRun: Gh = gh): AppWork {
@@ -295,8 +294,9 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
   // 격리에 든 대화의 폴더에서도 부르지 않는다: gh는 그 폴더에서 git을 격리 밖에서 부른다 (명세 58). 번호 · 브랜치를 늘 적으므로 답은 같다
   const at = (dir: string) => (fs.existsSync(dir) && !boxedClone(dir) ? dir : root)
   const prOf = async (dir: string, branch: string): Promise<{ number: number; url: string } | undefined> => {
-    const list = JSON.parse(await ghRun(at(dir), ['pr', 'list', '--state', 'open', '--head', branch, '--json', 'number,url'])) as { number: number; url: string }[]
-    return list[0]
+    // gh의 --head는 이름만 본다: fork의 같은 이름 브랜치에서 연 PR은 이 대화의 것이 아니다
+    const one = HeadPrs.parse(JSON.parse(await ghRun(at(dir), ['pr', 'list', '--state', 'open', '--head', branch, '--json', 'number,url,isCrossRepository']))).find((p) => !p.isCrossRepository)
+    return one && { number: one.number, url: one.url }
   }
   // 앱 저장소(root)를 바꾸는 git은 저장소 잠금 안에서: 앱 업데이트(appupdate.ts)와 겹치면 index.lock · 브랜치가 엉킨다 (안정성 검토 #1)
   const atRoot = <T>(f: () => Promise<T>): Promise<T> => withRepoLock(root, f)
@@ -311,19 +311,6 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
   const headOf = async (dir: string, number: number): Promise<{ title: string; head: string; risk?: MergeRisk }> => {
     const v = JSON.parse(await ghRun(at(dir), ['pr', 'view', String(number), '--json', 'title,headRefOid'])) as { title: string; headRefOid: string }
     return { title: v.title, head: v.headRefOid }
-  }
-  /**
-   * 고위험 관문을 지난 뒤, 합치기 바로 앞 (명세 133 PR 4): 끝 커밋이 관문이 본 그 커밋이고 바뀐 파일이 있어야 한다. 초안이면 앱이 열었거나 이어받은 PR만 푼다
-   * (그 밖의 초안은 전에도 GitHub이 합치기를 거절했다: 누가 아직 합치지 말라고 둔 것일 수 있다). 여기서는 막기만 더하고, 관문이 막은 것을 지나가게 하지 않는다
-   */
-  const readyToMerge = async (dir: string, number: number, head: string): Promise<void> => {
-    const v = Ready.parse(JSON.parse(await ghRun(at(dir), ['pr', 'view', String(number), '--json', 'headRefOid,isDraft,isCrossRepository,changedFiles'])))
-    if (v.headRefOid !== head) throw new WorkbenchError(409, t(`확인하는 사이에 PR이 바뀌어 합치지 않았습니다 (#${number}). 다시 부르세요`, `The pull request changed while it was being checked, so it was not merged (#${number}). Call again`))
-    if (v.isCrossRepository) throw new WorkbenchError(409, t(`다른 저장소(fork)에서 연 PR이라 합치지 않았습니다 (#${number})`, `This pull request comes from another repository (a fork), so it was not merged (#${number})`))
-    if (!v.changedFiles) throw new WorkbenchError(409, t(`바뀐 파일이 없는 PR은 합치지 않습니다 (#${number})`, `A pull request with no changed files is not merged (#${number})`))
-    if (!v.isDraft) return
-    if (takenRecord(dir)?.pr !== number) throw new WorkbenchError(409, t(`초안 PR이라 합치지 않았습니다 (#${number}). GitHub에서 초안을 푼 뒤 다시 부르세요`, `This pull request is a draft, so it was not merged (#${number}). Mark it ready on GitHub and call again`))
-    await ghRun(at(dir), ['pr', 'ready', String(number)])
   }
   /** 이어받은 브랜치의 커밋도 앱 저장소에는 이 대화의 이름으로 남긴다: 사용자가 가진 같은 이름의 브랜치를 옮기지 않게 */
   const nameLeft = (dir: string, branch?: string) => (takenRecord(dir)?.taken || !branch ? appBranch(path.basename(dir)) : branch)
@@ -466,10 +453,15 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       // 합치는 순간의 PR이 바꾼 파일을 읽는다: 고위험 영역이면 사용자가 허락한 그 커밋만 (highRisk.ts, 12/1). 관문이 없는 앱은 전처럼 제목과 끝 커밋만 읽는다
       const v = profile.highRisk ? await prRisk(ghRun, at(dir), pr.number, profile.highRisk) : await headOf(dir, pr.number)
       mergeGuard(v.risk, o?.riskOk)
-      if (profile.highRisk || takenRecord(dir)) await readyToMerge(dir, pr.number, v.head)
+      const lifted = (profile.highRisk || takenRecord(dir)) && await readyToMerge(ghRun, at(dir), dir, pr.number, v.head)
       // 확인한 뒤 누가 더 올렸으면 합치지 않는다 (--match-head-commit). 업데이트 이력은 커밋 제목을 읽으므로 한국어 제목 그대로
-      await ghRun(at(dir), ['pr', 'merge', String(pr.number), '--squash', '--subject', `${v.title} (#${pr.number})`, '--match-head-commit', v.head])
-      await git(dir, ['push', 'origin', '--delete', branch]).catch(() => undefined)
+      try { await ghRun(at(dir), ['pr', 'merge', String(pr.number), '--squash', '--subject', `${v.title} (#${pr.number})`, '--match-head-commit', v.head]) } catch (e) {
+        // 합치지 못했으면 푼 초안을 되돌린다: 다른 이가 다 된 것으로 보지 않게
+        if (lifted) await ghRun(at(dir), ['pr', 'ready', String(pr.number), '--undo']).catch(() => undefined)
+        throw e
+      }
+      // 합친 커밋에 그대로 있을 때만 지운다: 그 뒤에 누가 더 올린 커밋을 잃지 않게
+      await git(dir, ['push', `--force-with-lease=refs/heads/${branch}:${v.head}`, 'origin', `:refs/heads/${branch}`]).catch(() => undefined)
       // 같은 브랜치에서 다음 PR을 열 수 있다: 합친 PR의 표시만 지운다
       const kept = takenRecord(dir)
       if (kept) writeTaken(dir, { branch: kept.branch, taken: kept.taken })

@@ -24,7 +24,7 @@ was: [agents/how-agents-fix-the-app]
 - **명세를 맡고 잇기**(12/24, 명세 133): 명세를 맡기면 앱이 빈 커밋으로 초안 PR을 먼저 열고 대화를 엽니다. PR 설명의 `명세: <경로> · <단위>` 줄이 누가 맡았는지를 알리는 표시입니다. 앱 밖 에이전트와 다른 컴퓨터도 이 줄을 봅니다.
   - GitHub이 초안 PR을 받지 않으면 맡지 않습니다. 작업 폴더와 올린 브랜치를 되돌리고 까닭을 알립니다.
   - 같은 단위에 열린 PR이 있으면 새로 맡기지 않고 그 대화를 엽니다. 단위가 다르면 여러 대화가 한 명세를 함께 맡습니다.
-  - 이어받으면 그 PR의 브랜치에서 시작하고 새 PR을 열지 않습니다. 이 컴퓨터의 다른 대화나 작업 폴더가 그 브랜치에서 일하는 중이면 열지 않습니다.
+  - 이어받으면 그 PR의 브랜치에서 시작하고 새 PR을 열지 않습니다. 이 컴퓨터의 다른 대화나 작업 폴더가 그 브랜치에서 일하는 중이면 열지 않습니다. 앱 밖이나 다른 컴퓨터에서 맡은 PR은 사흘 멈춘 뒤에만 이어받습니다.
   - 맡은 대화가 `app_submit`을 부를 때마다 앱이 PR의 제목과 설명을 새 글로 바꾸고 명세 줄은 지킵니다. 그래서 `남은 일:`을 적어 넘길 수 있습니다.
   - 대화를 지워도 열어 둔 초안 PR은 닫지 않습니다. 다른 대화가 이어받거나 사용자가 닫습니다.
 - **4. 스스로 확인**: 작업 폴더 안에서는 명령을 돌립니다: 형식 검사 · 시험 · 화면 그림(`pnpm type-check` · `pnpm test` · `pnpm shots`). 저장소 규칙도 그대로 따릅니다: 화면을 바꾸면 이 소개의 절도 같은 PR에서 고칩니다(CI가 검사). 수정 도구가 아니라 명령으로 바꾼 파일도 차례가 끝날 때 git diff에서 찾아 대화에 보입니다. 화면 시안은 작업 폴더의 mockups/에 그림으로 남겨 대화 안에서 봅니다. 에이전트가 찍는 화면 그림은 반 크기입니다(11/23): 읽은 그림은 대화 맥락에 남아 금방 차므로, 바꾼 화면만 한 번씩 보고 여러 장 비교는 하위 에이전트에 맡깁니다. 전후 그림은 CI가 찍은 2배 그림 그대로입니다.
@@ -110,7 +110,7 @@ was: [agents/how-agents-fix-the-app]
 - **Taking and handing over a spec** (12/24, spec 133): when the user hands over a spec, the app first opens a draft pull request with an empty commit, then the conversation. The `명세: <path> · <unit>` line in the description shows who took it. Agents outside the app and other computers read the same line.
   - If GitHub does not accept the draft, the spec is not taken: the app removes the work folder and the pushed branch and says why.
   - When a pull request is open for the same unit, the app opens that conversation instead of a new one. Different units of one spec can be taken by several conversations.
-  - Continuing someone's work starts on the branch of that pull request and opens no new one. The app refuses while another conversation or work folder on this computer works on that branch.
+  - Continuing someone's work starts on the branch of that pull request and opens no new one. The app refuses while another conversation or work folder on this computer works on that branch. A pull request held outside the app or on another computer can be continued only after three days without a change.
   - Each `app_submit` of such a conversation replaces the title and description and keeps the spec line, so the agent can write what is left (`남은 일:`) before handing over.
   - Deleting the conversation does not close its draft pull request. Another conversation continues it or the user closes it.
 - **4. Self-check**: inside the work folder it runs commands: type check, tests and screenshots (`pnpm type-check` · `pnpm test` · `pnpm shots`). It follows the repository rules too: a screen change also updates this about page in the same pull request (CI checks it). Files changed by commands instead of edit tools are found in git diff at the end of the turn and shown in the conversation. Screen mockups go to mockups/ in the work folder as pictures, shown in the conversation. Screenshots the agent takes are half size (11/23): every picture it reads stays in the context and fills it fast, so it opens only the screens it changed, once each, and hands wider comparisons to a subagent. Before/after pictures stay the 2x ones CI takes.

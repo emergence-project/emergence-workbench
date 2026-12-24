@@ -18,9 +18,10 @@ import { withRepoLock } from './repoLock.js'
 import { parseWorktrees } from './repoStatus.js'
 import { WorkbenchError } from './workbench.js'
 
-/** branch = 이 대화의 브랜치, taken = 전부터 있던 브랜치를 이어받음, pr = 앱이 열었거나 이어받은 PR, claim = 그 PR의 제목과 설명이 아직 앱이 쓴 자리 표시, install = 첫 차례에 꾸러미를 깐다 */
+/** branch = 이 대화의 브랜치, taken = 전부터 있던 브랜치를 이어받음, pr = 앱이 열었거나 이어받은 PR, claim = 그 PR의 제목과 설명이 아직 앱이 쓴 자리 표시, install = 첫 차례에 꾸러미를 깐다, theirs = 초안을 여는 사이에 다른 이가 연 PR: 제목과 설명을 바꾸지 않는다 */
 const TakenRecord = z.object({
-  branch: z.string(), taken: z.boolean(), pr: z.number().int().optional(), claim: z.boolean().optional(), install: z.boolean().optional(),
+  // git 인자와 올릴 자리로 쓰인다: 적을 때 본 것을 읽을 때도 다시 본다
+  branch: z.string().refine((b) => takeable(b)), taken: z.boolean(), pr: z.number().int().optional(), claim: z.boolean().optional(), install: z.boolean().optional(), theirs: z.boolean().optional(),
   link: z.object({ spec: z.string(), unit: z.string().optional() }).optional(),
 })
 export type TakenRecord = z.infer<typeof TakenRecord>
@@ -44,11 +45,11 @@ export const dropTaken = (dir: string): void => fs.rmSync(recordFile(dir), { for
 const BRANCH = /^(?:claude|codex|gemini|agy)\/[\w][\w./-]*$/
 export const takeable = (branch: string): boolean => BRANCH.test(branch) && !/\.\.|\/\/|\/\.|\.lock(?:\/|$)|[./]$/.test(branch)
 
-const OpenPrs = z.array(z.object({ number: z.number().int(), url: z.string(), isCrossRepository: z.boolean() }))
+const OpenPrs = z.array(z.object({ number: z.number().int(), url: z.string(), title: z.string(), isCrossRepository: z.boolean() }))
 /** 이 저장소의 그 브랜치에서 연 열린 PR. fork의 같은 이름 브랜치는 뺀다 (gh의 --head는 이름만 본다) */
-const openPr = async (gh: Gh, root: string, branch: string): Promise<{ number: number; url: string } | undefined> => {
-  const one = OpenPrs.parse(JSON.parse(await gh(root, ['pr', 'list', '--state', 'open', '--head', branch, '--json', 'number,url,isCrossRepository']))).find((p) => !p.isCrossRepository)
-  return one && { number: one.number, url: one.url }
+const openPr = async (gh: Gh, root: string, branch: string): Promise<{ number: number; url: string; title: string } | undefined> => {
+  const one = OpenPrs.parse(JSON.parse(await gh(root, ['pr', 'list', '--state', 'open', '--head', branch, '--json', 'number,url,title,isCrossRepository']))).find((p) => !p.isCrossRepository)
+  return one && { number: one.number, url: one.url, title: one.title }
 }
 
 const stderrLine = (e: unknown): string => {
@@ -100,7 +101,7 @@ export async function openTaken<T>(x: { root: string; base: string; gh: Gh; own:
   /** made = 새 브랜치를 올렸다, opened = 이어받은 브랜치에서 초안 PR을 열었다 (되돌릴 것) */
   let made = false, opened: number | undefined
   try {
-    let pr = taken ? await openPr(gh, root, branch) : undefined
+    let pr: { number: number; url: string } | undefined = taken ? await openPr(gh, root, branch) : undefined
     if (o.claim) {
       const { link } = o.claim, text = await git(dir, ['show', `HEAD:${link.spec}`]).catch(() => undefined)
       if (text === undefined) throw new WorkbenchError(404, t(`그 명세가 없습니다: ${link.spec}`, `No such spec: ${link.spec}`))
@@ -114,15 +115,18 @@ export async function openTaken<T>(x: { root: string; base: string; gh: Gh; own:
           await git(dir, ['push', 'origin', `HEAD:refs/heads/${branch}`])
           made = true
         }
-        pr = await draftPr(gh, root, branch, title, withSpecLine(o.claim.body, link))
-        if (taken) opened = pr.number
-        writeTaken(dir, { branch, taken, install: true, link, pr: pr.number, claim: true })
+        const d = await draftPr(gh, root, branch, title, withSpecLine(o.claim.body, link))
+        pr = d.pr
+        // 다른 이가 연 PR이면 이어받은 것으로 본다: 되돌릴 때 닫지 않고(브랜치를 지우면 함께 닫힌다) 제목과 설명도 바꾸지 않는다
+        if (!d.own) made = false
+        else if (taken) opened = pr.number
+        writeTaken(dir, { branch, taken, install: true, link, pr: pr.number, ...(d.own ? { claim: true } : { theirs: true }) })
       }
     }
     // 이어받은 PR의 제목과 설명은 앞 에이전트가 쓴 것이라 claim이 아니다
     if (pr && !takenRecord(dir)?.pr) writeTaken(dir, { branch, taken, install: true, pr: pr.number, ...(o.claim && { link: o.claim.link }) })
     if (made) await markPushed(dir, branch)
-    return await use({ dir, branch, ...(pr && { pr }) })
+    return await use({ dir, branch, ...(pr && { pr: { number: pr.number, url: pr.url } }) })
   } catch (e) {
     // 새로 올린 브랜치를 지우면 거기서 연 초안 PR도 GitHub이 닫는다. 이어받은 브랜치는 건드리지 않는다
     const left = made ? await git(dir, ['push', 'origin', '--delete', branch]).then(() => '', () => t(`GitHub에 만든 브랜치를 지우지 못했습니다. 직접 지워 주세요: ${branch}`, `The branch made on GitHub could not be deleted. Delete it yourself: ${branch}`))
@@ -133,12 +137,13 @@ export async function openTaken<T>(x: { root: string; base: string; gh: Gh; own:
   }
 }
 
-async function draftPr(gh: Gh, root: string, branch: string, title: string, body: string): Promise<{ number: number; url: string }> {
+/** own = 앱이 연 PR. 만들기가 실패했는데 열린 PR이 있으면, 앱이 보낸 제목일 때만 앱의 것이다 */
+async function draftPr(gh: Gh, root: string, branch: string, title: string, body: string): Promise<{ pr: { number: number; url: string }; own: boolean }> {
   let refused: unknown
   try { await gh(root, ['pr', 'create', '--draft', '--base', 'main', '--head', branch, '--title', title, '--body', body]) } catch (e) { refused = e }
   // 만든 뒤 응답만 잃었을 수 있다: 거절로 보기 전에 한 번 찾아본다
   const pr = await openPr(gh, root, branch).catch(() => undefined)
-  if (pr) return pr
+  if (pr) return { pr, own: refused === undefined || pr.title === title }
   throw new WorkbenchError(502, refused
     ? t(`GitHub이 초안 PR을 열지 않아 명세를 맡지 않았습니다: ${stderrLine(refused)}`, `GitHub did not open the draft pull request, so the spec was not taken: ${stderrLine(refused)}`)
     : t('초안 PR을 열었는지 확인하지 못해 명세를 맡지 않았습니다', 'Could not confirm the draft pull request, so the spec was not taken'))
@@ -150,11 +155,29 @@ async function draftPr(gh: Gh, root: string, branch: string, title: string, body
  */
 export async function describePr(gh: Gh, root: string, dir: string, pr: number, o: { title: string; body: string }): Promise<void> {
   const r = takenRecord(dir)
-  if (!r || r.pr !== pr) return
+  if (!r || r.pr !== pr || r.theirs) return
   try {
     await gh(root, ['api', '-X', 'PATCH', `repos/{owner}/{repo}/pulls/${pr}`, '-f', `title=${o.title}`, '-f', `body=${r.link ? withSpecLine(o.body, r.link) : o.body}`])
   } catch (e) { throw new WorkbenchError(502, t(`올렸지만 PR #${pr}의 제목과 설명을 바꾸지 못했습니다. app_submit을 다시 부르세요: ${stderrLine(e)}`, `Pushed, but the title and body of PR #${pr} could not be updated. Call app_submit again: ${stderrLine(e)}`)) }
   if (r.claim) { const { claim: _c, ...rest } = r; writeTaken(dir, rest) }
+}
+
+/** 합치기 바로 앞에 읽는 PR의 모습 */
+const Ready = z.object({ headRefOid: z.string(), isDraft: z.boolean(), changedFiles: z.number().optional(), isCrossRepository: z.boolean() })
+/**
+ * 고위험 관문을 지난 뒤, 합치기 바로 앞 (appWorktree.ts merge가 부른다, 명세 133 PR 4): 끝 커밋이 관문이 본 그 커밋이고 바뀐 파일이 있어야 한다. 초안이면 앱이 열었거나 이어받은 PR만 푼다
+ * (그 밖의 초안은 전에도 GitHub이 합치기를 거절했다: 누가 아직 합치지 말라고 둔 것일 수 있다). 여기서는 막기만 더하고, 관문이 막은 것을 지나가게 하지 않는다.
+ * 돌려주는 것 = 여기서 초안을 풀었나
+ */
+export async function readyToMerge(gh: Gh, root: string, dir: string, number: number, head: string): Promise<boolean> {
+  const v = Ready.parse(JSON.parse(await gh(root, ['pr', 'view', String(number), '--json', 'headRefOid,isDraft,isCrossRepository,changedFiles'])))
+  if (v.headRefOid !== head) throw new WorkbenchError(409, t(`확인하는 사이에 PR이 바뀌어 합치지 않았습니다 (#${number}). 다시 부르세요`, `The pull request changed while it was being checked, so it was not merged (#${number}). Call again`))
+  if (v.isCrossRepository) throw new WorkbenchError(409, t(`다른 저장소(fork)에서 연 PR이라 합치지 않았습니다 (#${number})`, `This pull request comes from another repository (a fork), so it was not merged (#${number})`))
+  if (!v.changedFiles) throw new WorkbenchError(409, t(`바뀐 파일이 없는 PR은 합치지 않습니다 (#${number})`, `A pull request with no changed files is not merged (#${number})`))
+  if (!v.isDraft) return false
+  if (takenRecord(dir)?.pr !== number) throw new WorkbenchError(409, t(`초안 PR이라 합치지 않았습니다 (#${number}). GitHub에서 초안을 푼 뒤 다시 부르세요`, `This pull request is a draft, so it was not merged (#${number}). Mark it ready on GitHub and call again`))
+  await gh(root, ['pr', 'ready', String(number)])
+  return true
 }
 
 /** 열린 PR 하나 (이 저장소의 브랜치에서 연 것만) */

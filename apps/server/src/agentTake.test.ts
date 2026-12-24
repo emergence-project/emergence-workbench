@@ -3,13 +3,15 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
+import Fastify from 'fastify'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { SHARE_ROOT } from './agentShare.js'
-import { claimTitle } from './agentTake.js'
+import { claimTitle, type TakeChats } from './agentTake.js'
 import type { OpenAsk, OpenPr } from './appTake.js'
+import { registerAppSpecs } from './routes/appSpecs.js'
 import { appBranch, sampleAppWork, type AppWork } from './appWorktree.js'
 
 const SPEC = '.agents/specs/133-dev-docs-screen.md', TEXT = '# 133 앱 문서 화면\n'
@@ -77,6 +79,8 @@ describe('명세 맡기', () => {
   it('앱 밖이 맡은 것은 「앱 밖」으로 보이고 사흘 멈추면 stalled다. 새로 맡기지 않고, 이어받으면 새 PR 없이 그 브랜치에서 연다', async () => {
     prs = [pr({ number: 7, branch: 'codex/docs', title: '앱 문서', link: { spec: SPEC, unit: 'PR 4' }, files: ['a.ts'] })]
     expect((await claims()).claims).toEqual([expect.objectContaining({ holder: { kind: 'outside' }, stalled: false, empty: false })])
+    await expect(chats.takeSpec({ spec: SPEC, branch: 'codex/docs' })).rejects.toThrow(/앱 밖의 에이전트가 일하고 있어/)
+    expect(opened).toEqual([])
     prs[0]!.updated = new Date(Date.now() - 3 * DAY - 1000).toISOString()
     expect((await claims()).claims[0]).toMatchObject({ stalled: true })
     await expect(chats.takeSpec({ spec: SPEC, unit: 'PR 4' })).rejects.toThrow(/이미 PR #7이 맡고 있습니다/)
@@ -162,6 +166,16 @@ describe('명세 맡기', () => {
 })
 
 describe('길', () => {
+  it('다른 컴퓨터로 넘기는 문(chatPlace)이 없어도 이 길이 스스로 에이전트를 거절한다', async () => {
+    const takeSpec = vi.fn(), app = Fastify()
+    registerAppSpecs(app, { takeSpec, specClaims: vi.fn() } as unknown as TakeChats)
+    try {
+      const r = await app.inject({ method: 'POST', url: '/api/agent-work/specs/take', payload: { spec: SPEC }, headers: { 'x-rw-agent': 'claude-code' } })
+      expect(r.json()).toMatchObject({ message: expect.stringContaining('명세를 맡기는 것은 사용자만') })
+      expect(takeSpec).not.toHaveBeenCalled()
+    } finally { await app.close() }
+  })
+
   it('맡기는 것은 화면의 사용자만 한다. 모르는 경로는 받지 않는다', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-take-route-'))
     const runner: AgentRunner = async function* (): AsyncIterable<RunEvent> { yield { type: 'result', ok: true } }

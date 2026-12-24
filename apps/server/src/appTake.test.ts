@@ -18,7 +18,7 @@ interface Pr { number: number; head: string; title: string; body: string; draft:
 describe('맡기 · 이어받기 (실제 git)', () => {
   let tmp: string, root: string, origin: string, base: string, w: AppWork, prs: Pr[], calls: string[][]
   /** 가짜 gh가 다르게 굴 것 */
-  let odd: { refuse?: boolean; lost?: boolean; readyFails?: boolean; patchFails?: boolean; moveHead?: () => void }
+  let odd: { refuse?: boolean; lost?: boolean; raced?: boolean; mergeFails?: boolean; viewFork?: boolean; noField?: string; afterMerge?: () => void; readyFails?: boolean; patchFails?: boolean; moveHead?: () => void }
   const at = <T>(x: T) => Promise.resolve(x)
   const put = (dir: string, file: string, text: string) => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), text) }
   const tip = (b: string) => g(root, 'ls-remote', 'origin', `refs/heads/${b}`).split('\t')[0]!
@@ -31,15 +31,16 @@ describe('맡기 · 이어받기 (실제 git)', () => {
     if (a[0] === 'pr' && a[1] === 'list') return JSON.stringify(prs.filter((p) => (a.includes('--head') ? p.head === arg(a, '--head') : true) && (arg(a, '--state') !== 'open' || p.open)).map((p) => ({ number: p.number, url: `https://x/pull/${p.number}`, title: p.title, body: p.body, headRefName: p.head, isDraft: p.draft, isCrossRepository: !!p.fork, updatedAt: '2026-12-24T00:00:00Z', state: p.open ? 'OPEN' : 'MERGED', headRefOid: '', files: p.fork ? [] : filesOf(p).map((f) => ({ path: f })) })))
     if (a[0] === 'pr' && a[1] === 'create') {
       if (odd.refuse) throw Object.assign(new Error('Command failed'), { stderr: 'GraphQL: No commits between main and x\nmore' })
+      if (odd.raced) { prs.push({ number: 12, head: arg(a, '--head'), title: '다른 이의 제목', body: '다른 이의 글', draft: true, open: true }); throw new Error('already exists') }
       prs.push({ number: 11, head: arg(a, '--head'), title: arg(a, '--title'), body: arg(a, '--body'), draft: a.includes('--draft'), open: true })
       if (odd.lost) throw new Error('timeout')
       return ''
     }
     if (a[0] === 'pr' && a[1] === 'view' && a.includes('mergeCommit')) return JSON.stringify({ mergeCommit: { oid: 'f'.repeat(40) } })
-    if (a[0] === 'pr' && a[1] === 'view') { if (a.at(-1)!.includes('isDraft')) odd.moveHead?.(); const p = one(); return JSON.stringify({ title: p.title, headRefOid: tip(p.head), isDraft: p.draft, isCrossRepository: !!p.fork, changedFiles: filesOf(p).length }) }
-    if (a[0] === 'pr' && a[1] === 'ready') { if (odd.readyFails) throw new Error('ready failed'); one().draft = false; return '' }
+    if (a[0] === 'pr' && a[1] === 'view') { if (a.at(-1)!.includes('isDraft')) odd.moveHead?.(); const p = one(); return JSON.stringify({ title: p.title, headRefOid: tip(p.head), isDraft: p.draft, isCrossRepository: !!p.fork || !!odd.viewFork, changedFiles: filesOf(p).length }, (k, v: unknown) => (k && k === odd.noField ? undefined : v)) }
+    if (a[0] === 'pr' && a[1] === 'ready') { if (odd.readyFails) throw new Error('ready failed'); one().draft = a.includes('--undo'); return '' }
     if (a[0] === 'pr' && a[1] === 'close') { one().open = false; return '' }
-    if (a[0] === 'pr' && a[1] === 'merge') { const p = one(); if (p.draft) throw new Error('still a draft'); p.open = false; return '' }
+    if (a[0] === 'pr' && a[1] === 'merge') { const p = one(); if (p.draft) throw new Error('still a draft'); if (odd.mergeFails) throw new Error('merge failed'); p.open = false; odd.afterMerge?.(); return '' }
     if (a[0] === 'api' && a.includes('PATCH')) {
       if (odd.patchFails) throw new Error('HTTP 502')
       const p = prs.find((x) => a[3]!.endsWith(`/${x.number}`))!
@@ -208,9 +209,15 @@ describe('맡기 · 이어받기 (실제 git)', () => {
     await expect(w.merge(r.dir, r.branch)).rejects.toThrow(/확인하는 사이에 PR이 바뀌어/)
     odd = { readyFails: true }
     await expect(w.merge(r.dir, r.branch)).rejects.toThrow('ready failed')
-    odd = {}
-    prs[0]!.fork = true
+    // 목록에서는 이 저장소의 것이었는데 합치기 앞에 다시 읽으니 fork거나, 답에 칸이 빠졌다
+    odd = { viewFork: true }
     await expect(w.merge(r.dir, r.branch)).rejects.toThrow(/fork/)
+    for (const noField of ['isCrossRepository', 'isDraft']) {
+      odd = { noField }
+      await expect(w.merge(r.dir, r.branch), noField).rejects.toThrow(noField)
+    }
+    expect(prs[0]!.draft).toBe(true)
+    odd = {}
     expect(used('pr', 'merge')).toEqual([])
     // 평소 대화의 초안: 누가 합치지 말라고 둔 것일 수 있다
     const b = await w.prepare(B)
@@ -234,6 +241,85 @@ describe('맡기 · 이어받기 (실제 git)', () => {
     expect(g(root, 'rev-parse', 'claude/app-aaaaaaaa--codex-table')).toBe(mine)
     expect(tip(OUT)).toBe(head)
     expect(takenRecord(r.dir)).toBeUndefined()
+  })
+
+  it('초안을 여는 사이에 다른 이가 PR을 열었으면 그 PR을 닫거나 고치지 않는다', async () => {
+    const others = { number: 12, title: '다른 이의 제목', body: '다른 이의 글', open: true }
+    odd.raced = true
+    // 새 브랜치: 되돌릴 때 브랜치를 지우면 그 PR도 닫히므로 남긴다
+    await expect(w.open!(A, { claim }, async () => { throw new Error('no chat') })).rejects.toThrow('no chat')
+    expect(tip('claude/app-aaaaaaaa')).not.toBe('')
+    nothingLeft()
+    // 이어받은 브랜치
+    prs = []; outside()
+    await expect(w.open!(A, { branch: OUT, claim }, async () => { throw new Error('no chat') })).rejects.toThrow('no chat')
+    expect(prs).toEqual([expect.objectContaining(others)])
+    expect(used('pr', 'close')).toEqual([])
+    // 이어받아 올려도 제목과 설명은 그대로
+    prs = []
+    const r = await w.open!(B, { branch: OUT, claim }, at)
+    expect(r.pr?.number).toBe(12)
+    put(r.dir, 'table.md', 'whole\n')
+    await w.submit(r.dir, OUT, { title: '새 제목', body: '새 글' })
+    expect(prs).toEqual([expect.objectContaining(others)])
+  })
+
+  it('fork의 같은 이름 브랜치에서 연 PR은 이어받거나 올리거나 합치는 PR로 보지 않는다', async () => {
+    outside()
+    prs = [{ number: 9, head: OUT, title: 'x', body: '', draft: false, open: true, fork: true }]
+    const r = await w.open!(A, { branch: OUT, claim }, at)
+    expect(r.pr?.number).toBe(11)
+    prs = prs.filter((p) => p.fork)
+    await expect(w.merge(r.dir, OUT)).rejects.toThrow(/합칠 PR이 없습니다/)
+    expect((await w.checks(r.dir, OUT)).pr).toBeUndefined()
+  })
+
+  it('이미 작업 폴더가 있는 대화는 다시 열지 않고, 있던 폴더와 기록은 그대로다', async () => {
+    const r = await w.open!(A, { claim }, at), had = takenRecord(r.dir)
+    await expect(w.open!(A, { claim }, at)).rejects.toThrow(/작업 폴더가 이미 있습니다/)
+    expect(fs.existsSync(path.join(r.dir, '.git'))).toBe(true)
+    expect(takenRecord(r.dir)).toEqual(had)
+    // 폴더만 없어졌어도 기록이 있으면
+    fs.rmSync(r.dir, { recursive: true, force: true })
+    await expect(w.open!(A, { claim }, at)).rejects.toThrow(/작업 폴더가 이미 있습니다/)
+  })
+
+  it('기록의 브랜치 이름은 읽을 때도 본다', async () => {
+    const r = await w.open!(A, { claim }, at), file = path.join(tmp, 'config', 'agent-branches', `${A}.json`)
+    for (const branch of ['main', '--mirror', 'claude/../main']) {
+      fs.writeFileSync(file, JSON.stringify({ branch, taken: false }))
+      expect(() => takenRecord(r.dir), branch).toThrow()
+      await expect(w.prepare(A), branch).rejects.toThrow()
+    }
+  })
+
+  it('초안을 푼 뒤 합치지 못하면 다시 초안으로 돌린다. 앱이 풀지 않았으면 그대로 둔다', async () => {
+    const r = await w.open!(A, { claim }, at)
+    put(r.dir, 'a.md', 'a\n')
+    await w.submit(r.dir, r.branch, { title: '표', body: '' })
+    odd.mergeFails = true
+    await expect(w.merge(r.dir, r.branch)).rejects.toThrow('merge failed')
+    expect(prs[0]).toMatchObject({ draft: true, open: true })
+    prs[0]!.draft = false
+    await expect(w.merge(r.dir, r.branch)).rejects.toThrow('merge failed')
+    expect(prs[0]!.draft).toBe(false)
+  })
+
+  it('합친 뒤 원격 브랜치는 합친 커밋에 있을 때만 지운다', async () => {
+    const r = await w.open!(A, { claim }, at)
+    put(r.dir, 'a.md', 'a\n')
+    await w.submit(r.dir, r.branch, { title: '표', body: '' })
+    let late = ''
+    odd.afterMerge = () => { const d = fs.mkdtempSync(path.join(tmp, 'late-')); g(tmp, 'clone', '-q', '-b', r.branch, origin, d); g(d, 'commit', '-q', '--allow-empty', '-m', 'late'); g(d, 'push', '-q', 'origin', r.branch); late = g(d, 'rev-parse', 'HEAD') }
+    await w.merge(r.dir, r.branch)
+    expect(tip(r.branch)).toBe(late)
+    odd = {}
+    const b = await w.open!(B, { claim }, at)
+    put(b.dir, 'b.md', 'b\n')
+    prs = prs.filter((p) => p.open)
+    await w.submit(b.dir, b.branch, { title: '표', body: '' })
+    await w.merge(b.dir, b.branch)
+    expect(tip(b.branch)).toBe('')
   })
 
   it('fork의 PR은 맡은 것으로 세지 않는다', async () => {

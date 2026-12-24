@@ -124,6 +124,7 @@ export abstract class TakeChats extends WorkChats {
     if (branch) {
       const who = this.holderOf(branch)
       if (who.kind === 'chat' && here && !this.stalled(here, who)) throw new WorkbenchError(409, t(`다른 컴퓨터(${who.machine})의 대화 「${who.title}」가 이 브랜치에서 일하고 있어 이어받지 않았습니다`, `The conversation "${who.title}" on another computer (${who.machine}) is working on this branch, so it was not taken over`))
+      if (who.kind === 'outside' && here && !this.stalled(here, who)) throw new WorkbenchError(409, t(`PR #${here.number}에서 앱 밖의 에이전트가 일하고 있어 이어받지 않았습니다. ${STALLED_DAYS}일 멈춘 뒤에 이어받을 수 있습니다`, `An agent outside the app is working on PR #${here.number}, so it was not taken over. It can be taken over after ${STALLED_DAYS} days without a change`))
       if (here?.link && (!sameSpec(here.link.spec, spec) || (unit && here.link.unit && here.link.unit !== unit))) throw new WorkbenchError(409, t(`PR #${here.number}은 다른 단위를 맡았습니다: ${nameOf(here.link)}`, `PR #${here.number} is for another unit: ${nameOf(here.link)}`))
       link = here?.link ?? link
     }
@@ -154,5 +155,5 @@ export abstract class TakeChats extends WorkChats {
   }
 
   /** app_submit · app_merge가 맡은 PR에서 하는 일 (에이전트가 읽는다) */
-  private readonly submitNote = 'app_submit replaces the title and body of this pull request with the ones you pass (pass the whole body each time; the app keeps the 명세: line), and app_merge takes it out of draft. For the next unit, write the line `명세: <path> · <unit>` in the new pull request body.'
+  private readonly submitNote = 'app_submit replaces the title and body of this pull request with the ones you pass (pass the whole body each time; the app keeps the 명세: line), and app_merge takes it out of draft. For the next unit, write the line `명세: <path> · <unit>` in the new pull request body, with the unit named as in the spec (`PR 4`, not `조각 4`).'
 }
