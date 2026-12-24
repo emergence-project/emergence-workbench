@@ -66,7 +66,7 @@ describe('개발 현황 (C31)', () => {
   const html = draw(<StatusPage model={model} />)
   it('화면의 갈래와 줄이 에이전트가 받는 글과 같은 차례로 같다', () => {
     const groups = status.sections.flatMap(groupsShown), shown = groups.flatMap((g) => g.rows.slice(0, STATUS_ROWS).map((r) => r.title))
-    expect([...html.matchAll(/data-ui="(?:개발 현황 줄|겹치는 파일)" data-ui-item="([^"]*)"/g)].map((m) => m[1])).toEqual(shown)
+    expect([...html.matchAll(/data-ui="([^"]*)" data-ui-item="([^"]*)"/g)].filter((m) => ['개발 현황 줄', '겹치는 파일'].includes(m[1]!)).map((m) => m[2])).toEqual(shown)
     let at = 0
     for (const title of shown) { const i = reply.text.indexOf(title, at); expect(i, title).toBeGreaterThanOrEqual(at); at = i }
     for (const s of status.sections) { expect(html).toContain(`${s.name.ko}<span class="muted">${s.count}</span>`); expect(reply.text).toContain(`${s.name.ko} (${s.count})`) }
