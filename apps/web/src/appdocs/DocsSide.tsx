@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useAgentEnvironments } from '../AgentEnvironments'
+import { guidePageOf, guideRoute, guideSubs } from '../agentGuideNames'
 import { AboutHeadCount, ReviewFlag, useUnchecked } from '../AboutPage'
 import { aboutRoute, partOf } from '../aboutContent'
 import { sectionAnchor } from '../about/places'
@@ -12,7 +14,7 @@ import { qk } from '../queries'
 import { go, type Route } from '../router'
 import { SideTabs } from '../SectionToc'
 import { LockMark } from './docParts'
-import { ABOUT_TAB, aboutPath, HOME_TAB, type AboutEntry, type AboutGroup, type DocsModel, type Place } from './model'
+import { ABOUT_TAB, aboutPath, GUIDES_TAB, HOME_TAB, type AboutEntry, type AboutGroup, type DocsModel, type Place } from './model'
 import { useDocs } from './useDocs'
 
 /** 탭의 아이콘. 새 탭은 글 아이콘으로 보인다 */
@@ -32,6 +34,8 @@ export function placeOfRoute(model: DocsModel, route: Route): Place | undefined 
   if (!route.view) return { tab: model.admin ? HOME_TAB : ABOUT_TAB }
   if (route.view === 'doc') return route.id ? model.placeOf(route.id) : undefined
   if (route.view === 'area') return route.tab ? { tab: route.tab } : undefined
+  // 지침의 묶음과 잠긴 글 목록은 하위 줄이 없다: 탭이 켜진다
+  if (route.view === GUIDES_TAB) return { tab: GUIDES_TAB, ...(route.id && guidePageOf(route.id)?.kind === 'env' && { row: route.id }) }
   return { tab: route.view, ...(route.id && { row: route.id }) }
 }
 
@@ -71,7 +75,7 @@ function TabRow({ id, model, at }: { id: string; model: DocsModel; at: Place | u
   const tab = model.tab(id), here = at?.tab === id
   const waiting = id === HOME_TAB ? model.toApprove.length : 0
   if (!tab) return null
-  const kids = here && (id === ABOUT_TAB ? <AboutRows groups={model.aboutGroups} at={at.row} /> : <ItemRows model={model} tab={id} at={at.row} />)
+  const kids = here && (id === ABOUT_TAB ? <AboutRows groups={model.aboutGroups} at={at.row} /> : id === GUIDES_TAB ? <GuideRows model={model} at={at.row} /> : <ItemRows model={model} tab={id} at={at.row} />)
   // 하위 줄이 켜져 있으면 탭은 켜지 않는다: 켜진 줄은 하나다
   const on = here && !at.row
   return <>
@@ -97,6 +101,17 @@ function ItemRows({ model, tab, at }: { model: DocsModel; tab: string; at?: stri
     ? <Row key={it.path} on={at === it.path} name={it.title} to={it.to} /> : <Row key={it.id} on={at === it.id} name={it.name} n={it.docs.length} to={it.to} />)}</div>
 }
 
+/** 에이전트 지침의 하위 줄: 첫 화면의 상자와 같은 목록(guideSubs) */
+function GuideRows({ model, at }: { model: DocsModel; at?: string }) {
+  const { data } = useAgentEnvironments()
+  if (!data) return null
+  const subs = guideSubs(data), first = subs.findIndex((s) => s.to.kind === 'env')
+  return <div className="tree-notes side-sub">{subs.map((s, i) => <Fragment key={s.key}>
+    {i === first && <div className="side-label">{t('환경', 'Environments')}</div>}
+    <Row on={at === s.key} name={s.name} to={s.to.kind === 'doc' ? model.routeOf(s.to.path) : guideRoute(s.to)} />
+  </Fragment>)}</div>
+}
+
 function AboutRows({ groups, at }: { groups: AboutGroup[]; at?: string }) {
   // 갈래는 지금 연 쪽이 든 것만 펼친다. 누르면 그 갈래만 여닫는다
   const [folds, setFolds] = useState<Record<string, boolean>>({})
@@ -120,7 +135,8 @@ function AboutRows({ groups, at }: { groups: AboutGroup[]; at?: string }) {
 function AllFiles({ model, current }: { model: DocsModel; current: string | null }) {
   const tree = useQuery({ queryKey: qk.appDocsTree, queryFn: appDocsApi.tree, staleTime: 30_000 })
   const files = useMemo(() => tree.data?.files.map((path) => ({ path, size: 0 })), [tree.data])
-  return <FileTreeView openKey="rw-docs-open" openAtFirst={FIRST_OPEN} files={files} error={tree.error} current={current} onOpen={(path) => go(model.routeOf(path))}
+  return <FileTreeView openKey="rw-docs-open" openAtFirst={FIRST_OPEN} files={files} error={tree.error} current={current} // 지침 글로 옮겨 보이는 소개 파일은 여기서만 그 파일 그대로 열린다
+    onOpen={(path) => go(model.movedTo(path) ? { page: 'docs', view: 'doc', id: path } : model.routeOf(path))}
     // 자물쇠는 목록에 적힌 폴더와 글에 단다. 잠긴 폴더 안의 줄마다 되풀이하지 않는다
     mark={(path, dir) => { const p = dir ? `${path}/` : path; const up = path.slice(0, path.lastIndexOf('/') + 1); return model.locked(p) && !(up && model.locked(up)) && <LockMark /> }}
     menu={(path, p) => <FileMenu {...p} path={path} />}

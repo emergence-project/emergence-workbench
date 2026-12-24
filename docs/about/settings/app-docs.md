@@ -30,6 +30,8 @@ code:
   - 상태는 글에 적힌 승인과 완료 조건에서 셉니다. 근거와 확인이 적힌 조건만 끝난 것으로 셉니다. `pnpm agent:dev-status`와 같은 함수(`readSpecDoc`)를 씁니다.
   - 합치지 않은 초안은 열린 PR과 이 컴퓨터의 작업 폴더에서 찾습니다. 다른 계정이 연 PR은 제목만 보입니다.
 - **글 한 장**은 「내가 읽을 것」과 「에이전트가 읽을 것」으로 나눠 접고 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
+- **에이전트 지침**은 환경 넷마다 에이전트가 실제로 받는 글과, 규칙 · 스킬 · 디자인 원칙 · 배포와 관리, 지침을 다루는 법을 보입니다([지침이 전달되는 길](#/about/agents/agent-guides)). 화면마다 주소가 하나입니다(`#/docs/guides/<환경 · 묶음 · locks>`).
+  - 소개에 같은 글이 있던 규칙과 스킬(머리말 `source:`)은 지침 글 하나로만 보입니다. 그 소개 글의 결정은 지침 글의 끝에 잇고, 옛 소개 주소는 그 글로 엽니다. 이 글들은 승인해야 바뀌므로 「확인 전」으로 세지 않습니다.
 - **자물쇠**는 에이전트가 사용자의 승인을 받아야 고칠 수 있는 글입니다. 잠긴 글 목록(`.agents/rules/development.md`)에서 읽고, 목록을 읽지 못하면 모두 잠긴 것으로 보입니다.
 - GitHub에 닿지 않으면 마지막으로 받은 글을 보이고, 까닭과 받은 때와 「다시 시도」를 함께 보입니다.
 ### 목적
@@ -64,6 +66,8 @@ code:
   - The status is counted from the approval and the done conditions written in the document. Only a condition with evidence and a check counts as done. The same function (`readSpecDoc`) serves `pnpm agent:dev-status`.
   - Unmerged drafts come from open PRs and the work folders on this computer. A PR opened by another account shows its title only.
 - **One document** splits into "For me to read" and "For agents to read", each of which folds. The info panel shows status, areas, goal, agent, file and last change.
+- **Agent guides** shows the texts agents really receive in each of four environments, then the rules, skills, design principles, release and administration, and how the guides are handled ([How guidance reaches agents](#/about/agents/agent-guides)). Each screen has one address (`#/docs/guides/<environment, bundle or locks>`).
+  - A rule or skill that the About also carried (front matter `source:`) shows once, as the guide. The decisions of that About section follow at the end of the guide, and its old About address opens the guide. These texts change only with approval, so they are not counted as not reviewed.
 - **A lock** marks a document an agent may edit only with the user's approval. It is read from the locked list (`.agents/rules/development.md`). If the list cannot be read, everything shows as locked.
 - When GitHub cannot be reached, the screen shows the documents received last, with the reason, the time they were received and Try again.
 ### Purpose

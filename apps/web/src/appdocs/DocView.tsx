@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { SpecCondition, SpecDoc } from '@rw/core'
+import { GuideDecisions } from '../AgentEnvironments'
 import { InfoOrAgent } from '../AgentSide'
 import { appDocsApi, type AppDocFile, type ChatRow } from '../api'
 import { repoOfPr } from '../appLinks'
@@ -21,7 +22,7 @@ import { qk } from '../queries'
 import { href } from '../router'
 import { AgentLine, AreaTags, ConditionBar, Fold, LockMark, Sec, SourceLink, StateTags, useChats } from './docParts'
 import { FileMenu } from './DocsSide'
-import type { DocsModel, SpecRow } from './model'
+import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
 import { charCount, docText, linkedPath, splitOwn, withoutRepeats } from './text'
 
 /** 글 속의 상대 링크를 앱 문서의 주소로 바꾼다. 바깥 주소와 쪽 안 자리는 그대로 둔다 */
@@ -88,7 +89,7 @@ export function conditionItem(spec: SpecDoc | null | undefined): RenderOptions['
 function Body({ model, path, title, body, row, chats }: { model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
   const spec = row?.spec, opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined, item: conditionItem(spec) }), [model, path, spec])
   const { own, rest } = useMemo(() => (spec ? splitOwn(withoutRepeats(body)) : { own: null, rest: body }), [spec, body])
-  const card = model.card(path)
+  const card = model.card(path), about = model.pairedAbout(path)
   return (
     <article className="page-body about ad-doc" data-ui="앱 문서 본문">
       <header><h1 className="h-title">{title}{card?.untranslated && <> <Tag line dim>{t('번역 전', 'Not translated')}</Tag></>}</h1></header>
@@ -96,6 +97,7 @@ function Body({ model, path, title, body, row, chats }: { model: DocsModel; path
         {spec && row.state === '진행 중' && <ConditionBar spec={spec} />}{spec && <AgentLine spec={spec} chats={chats} />}</div>}
       {spec && row?.state === '확인 기다림' && spec.checks.length > 0 && <Checks spec={spec} />}
       {own !== null && spec ? <OwnFirst key={path} own={own} rest={rest} approved={spec.approved} opts={opts} /> : <ObsidianMarkdown text={rest} options={opts} />}
+      {about && <GuideDecisions about={about} />}
     </article>
   )
 }
@@ -144,14 +146,12 @@ function DocFacts({ model, path, from, file, row, chats, kind, locked }: { model
       ['고친 때', t('고친 때', 'Last changed'), updated && <span title={updated}>{monthDay(updated)}</span>],
       ['읽기', t('읽기', 'Read by'), model.admin && t('사용자 · 앱 수정 대화 · 앱 밖 에이전트', 'You, app repair chats, and agents outside the app')],
       ['에이전트가 고칠 때', t('에이전트가 고칠 때', 'When an agent edits'), model.admin && (locked
-        ? <span>{t('승인을 받고 고칩니다', 'Needs your approval')} · <TextButton href={href(model.routeOf(LOCK_LIST))}>{t('잠긴 글 목록에 있음 ›', 'On the locked list ›')}</TextButton></span>
+        ? <span>{t('승인을 받고 고칩니다', 'Needs your approval')} · <TextButton href={href({ page: 'docs', view: GUIDES_TAB, id: 'locks' })}>{t('잠긴 글 목록에 있음 ›', 'On the locked list ›')}</TextButton></span>
         : s?.approved && s.kind === 'spec' ? t('방법과 차례는 바로 고칩니다. 목표 · 완료 조건 · 하지 않을 것을 바꾸면 다시 승인받습니다', 'May change the method and order. Changing the goal, conditions or exclusions needs approval again')
         : t('묻지 않고 고칩니다', 'Edits without asking'))],
     ]} />
   </div>
 }
-/** 잠긴 글의 목록을 적은 글 */
-const LOCK_LIST = '.agents/rules/development.md'
 
 function PathValue({ path, from }: { path: string; from?: string }) {
   const [at, setAt] = useState<{ left: number; right: number; top: number; bottom: number } | null>(null)

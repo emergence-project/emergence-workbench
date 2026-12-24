@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SPEC_STATES, type SpecState } from '@rw/core'
+import { aboutPlaceOf } from '../about/places'
 import { INTRO_SUB } from '../AboutParts'
 import { useUnchecked } from '../AboutPage'
+import { AgentGuideTab } from '../AgentEnvironments'
+import { guidePageName, guidePageOf, guideRoute } from '../agentGuideNames'
 import { appDocsApi, type ChatRow } from '../api'
 import { t } from '../i18n'
 import { NowRow } from '../OverviewWidgets'
@@ -15,39 +18,47 @@ import { qk } from '../queries'
 import { go, href, type Route } from '../router'
 import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, useChats } from './docParts'
 import { DocView, docLinks, Reading } from './DocView'
-import { ABOUT_TAB, attachments, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
+import { ABOUT_TAB, attachments, GUIDES_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
 import { docText, readVision, splitDecisions } from './text'
 import { useDocs } from './useDocs'
 
 type DocsRoute = Extract<Route, { page: 'docs' }>
 /** 화면이 저마다 다른 탭. 그 밖의 탭은 index.yaml의 모양(묶음 · 글 하나 · 폴더)대로 그린다 */
 const GOALS = 'goals', SPECS = 'specs'
+/** 에이전트가 받는 지침을 설명하는 소개의 글 */
+const GUIDES_ABOUT = 'agents/agent-guides'
 
 /** 앱 문서 (명세 133): 앱 개발의 글을 한자리에서 읽는다. 여기서는 읽기만 한다 */
 export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; rightOpen: boolean; onSaved(m: string): void }) {
   const { query, list, model } = useDocs()
   const view = route.view ?? (model.admin ? HOME_TAB : ABOUT_TAB)
+  // 관리자 앱이 아니면 에이전트 지침 탭이 없다: 같은 내용을 설명하는 소개의 글로 간다
+  const elsewhere = view === GUIDES_TAB && !!query.data && !model.admin
+  useEffect(() => { const at = elsewhere && aboutPlaceOf(GUIDES_ABOUT); if (at) location.replace(href({ page: 'about', part: at.part, anchor: at.anchor })) }, [elsewhere])
   if (view === 'doc' && route.id) return <DocView key={`${route.id}\0${route.from ?? ''}`} model={model} path={route.id} from={route.from} rightOpen={rightOpen} onSaved={onSaved} />
   const tab = model.tab(view), bundle = route.id ? model.bundle(view, route.id) : undefined, page = view === ABOUT_TAB && route.id ? model.aboutPage(route.id) : undefined
   const area = view === 'area' && route.id ? route.id : undefined
+  // 에이전트 지침은 제목까지 스스로 그린다
+  const guide = view === GUIDES_TAB && route.id ? guidePageOf(route.id) : undefined, guides = view === GUIDES_TAB && !!tab && (!route.id || !!guide)
   const up = (id: string) => { const x = model.tab(id); return x && <><TextButton href={href(id === ABOUT_TAB ? { page: 'about' } : { page: 'docs', view: id })}>{x.name}</TextButton> / </> }
   // 관리자 앱인지 알기 전에는 어느 첫 화면인지 모른다: 이름만 보인다
   const waiting = query.isPending && !route.view
-  const title = waiting ? t('앱 문서', 'App docs') : area ? model.areaName(area) : bundle?.name ?? page?.name ?? tab?.name ?? t('앱 문서', 'App docs')
+  const title = waiting ? t('앱 문서', 'App docs') : area ? model.areaName(area) : (guide && guidePageName(guide)) ?? bundle?.name ?? page?.name ?? tab?.name ?? t('앱 문서', 'App docs')
   const sub = area ? model.area(area)?.summary : undefined
   return (
     <main className="stage full" data-ui="앱 문서">
       <section className="pane file-tab">
         <PaneHead className="about-tools" ui="머리줄">
-          <span className="crumb">{area ? route.tab && up(route.tab) : (bundle || page) && up(view)}<b>{title}</b></span>
+          <span className="crumb">{area ? route.tab && up(route.tab) : (guide || bundle || page) && up(view)}<b>{title}</b></span>
           {(bundle?.locked || (!route.id && tab?.locked)) && <LockMark />}
         </PaneHead>
         {list?.prs.error && <div className="file-notice" data-ui="받지 못함"><span>{t('GitHub에 닿지 못해 마지막으로 받은 글을 보입니다', 'GitHub cannot be reached; showing the docs received last')}: {list.prs.error}</span><TextButton onClick={() => void query.refetch()}>{t('다시 시도', 'Try again')}</TextButton></div>}
         <div className="scroll">
           <article key={`${view}/${route.id ?? ''}`} className="page-body about" data-ui="앱 문서 본문">
-            <header><h1 className="h-title">{title}</h1><p className="h-sub">{area ? sub && sub[model.lang] : bundle?.summary ?? page?.summary ?? (waiting ? '' : tab?.summary)}</p></header>
+            {!(guides && query.data) && <header><h1 className="h-title">{title}</h1><p className="h-sub">{area ? sub && sub[model.lang] : bundle?.summary ?? page?.summary ?? (waiting ? '' : tab?.summary)}</p></header>}
             {query.isPending ? <Reading />
               : query.isError && view !== ABOUT_TAB ? <EmptyBox data-ui="읽지 못함"><p>{t('글의 목록을 읽지 못했습니다', 'Could not read the list of docs')}: {query.error.message}</p><TextButton onClick={() => void query.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox>
+              : guides ? <AgentGuideTab at={guide} onOpen={(to) => go(to.kind === 'doc' ? model.routeOf(to.path) : guideRoute(to))} />
               : area ? <AreaView model={model} area={area} tab={route.tab ?? SPECS} />
               : bundle ? <Boxes>{bundle.docs.map((d) => <DocBox key={d.path} card={d} />)}</Boxes>
               : page ? <PageDocs page={page} />

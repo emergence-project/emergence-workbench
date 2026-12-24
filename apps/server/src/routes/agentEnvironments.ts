@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentEnvironments'
 import { groupRoomOn, LIBRARY_RID } from '@rw/core'
 import { outsideApp } from '../adminApp.js'
-import { agentEnvironment, guideDocs, guideDocText, type EnvOpts } from '../agentEnvironments.js'
+import { agentEnvironment, guideDocs, type EnvOpts } from '../agentEnvironments.js'
 import { devReportOn } from '../agentGuide.js'
 import { sandboxReady } from '../agentIsolation.js'
 import { appBoxOn } from '../appBox.js'
@@ -34,11 +34,5 @@ export function registerAgentEnvironments(app: FastifyInstance, { opts, registry
   app.get('/api/agent-environments/env', replies(C.AgentEnvironment), async (req): Promise<C.AgentEnvironment> => {
     const q = parseBody(C.AgentEnvironmentQuery, req.query)
     return agentEnvironment(q.id, envOpts(q.project))
-  })
-  app.get('/api/agent-environments/doc', replies(C.GuideDocText), async (req): Promise<C.GuideDocText> => {
-    const { path } = parseBody(C.GuideDocQuery, req.query)
-    const text = guideDocText(path)
-    if (text === null) throw new WorkbenchError(404, t('에이전트 지침에 없는 글입니다', 'Not in the agent guidance'))
-    return { path, text }
   })
 }

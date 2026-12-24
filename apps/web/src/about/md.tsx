@@ -24,6 +24,9 @@ export const ABOUT_MD: ReadonlyMap<string, AboutMd> = new Map(FILES.map(([f, raw
   try { return [key, parseAboutMd(aboutWithSource(raw, readSource))] } catch (e) { throw new Error(`소개 절 ${key}.md: ${e instanceof Error ? e.message : String(e)}`) }
 }))
 
+/** 규칙 · 스킬과 짝인 소개 절 → 그 지침 글. source는 고정 사본 app-guide/를 가리키고, 앱 문서가 보이는 글은 .agents/의 정본이다 (명세 133) */
+export const GUIDE_OF: ReadonlyMap<string, string> = new Map([...ABOUT_MD].flatMap(([key, m]) => (m.source?.startsWith('app-guide/') ? [[key, m.source.replace('app-guide/', '.agents/')] as const] : [])))
+
 const FIGS: Record<string, unknown> = figures
 const isComponent = (f: unknown): f is ComponentType => typeof f === 'function'
 
