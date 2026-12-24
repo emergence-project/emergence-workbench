@@ -22,7 +22,7 @@ source: app-guide/rules/development.md
   - This Mac's settings (personal repository, the user's principles) and app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
   - The body of manuscripts and notes in a real research repository, and the shared library's formats. Even with permission, the agent sends the hash it read as `baseHash` so it never overwrites a change made elsewhere.
 - **How the work is done.**
-  - Before starting, the agent reads `STATUS.md` (the current state and to-dos) at the top of the repository.
+  - Before starting, the agent reads the development status (the app tool `dev_status`, or `pnpm agent:dev-status` outside the app).
   - Conversations, documents and PR titles are in Korean; commit bodies and code are in English.
   - The agent first reads the About section of the file it changes with `pnpm agent:about <file>`. When it changes the implementation, it updates that section in the same PR; when it finds an implementation that differs from About, it asks which one is right. The About is the source of truth; `docs/` holds the details. It never says something is implemented from About alone.
   - When the About section it changes is still "not moved yet", the agent moves it to the new format in the same PR. The agent drafts the purpose and intent, and asks the user in that conversation when they are not clear.

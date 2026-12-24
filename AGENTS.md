@@ -29,7 +29,7 @@ This app (Emergence Workbench) is a workbench where researchers and AI agents do
 
 ## Always
 
-- Before starting work, read `STATUS.md` at the top of the repository (「지금 상황」 and 「할 일」).
+- Before starting work, read the dev status: `pnpm agent:dev-status`, or the tool `dev_status` in a conversation inside the app.
 
 ## When developing the app
 

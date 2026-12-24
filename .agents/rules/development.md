@@ -16,7 +16,7 @@
   - This Mac's settings (personal repository, user principles) and the app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
   - The manuscript and note text of a real research repository, and the shared library's format. Even when changing them with permission, send the hash you got when reading as `baseHash`, so changes made elsewhere are not overwritten.
 - **How to work.**
-  - Before starting work, read `STATUS.md` at the top of the repository (「지금 상황」 and 「할 일」).
+  - Before starting work, read the dev status: `pnpm agent:dev-status`, or the tool `dev_status` in a conversation inside the app.
   - Write conversations, documents and PR titles in Korean, and commit bodies and code in English. AGENTS.md and these rule files are in English (12/12).
   - First read the About section of the file you will change with `pnpm agent:about <file>`. If you change the implementation, update that section in the same PR. If you find an implementation that differs from the About, ask which one is right. Do not say something is implemented only because the About says so.
   - If the About section you will change is still 「옮기기 전」 (not yet moved), move it to the new format this time. The agent drafts the purpose and intent, and asks the user in that conversation when unclear.
