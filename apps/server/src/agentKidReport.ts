@@ -8,7 +8,7 @@
 import type { ChatMessageBody } from '@rw/core/contract/agentChats'
 import { LIVE, type Stored } from './agentChatsBase.js'
 import { kidReport, nudgedLast } from './agentCentralDigest.js'
-import { REPORT_NUDGE } from './agentPrompts.js'
+import { reportNudge } from './agentPrompts.js'
 import { t } from './i18n.js'
 
 /**
@@ -42,7 +42,7 @@ export function kidTurnEnded(c: Stored, o: KidTurnEnd): void {
 /** 보고를 한 번 부탁한다. 그사이 바뀌었거나 보내지 못하면 false */
 function askReport(c: Stored, o: KidTurnEnd): boolean {
   if (!o.open() || c.state !== 'idle' || c.pending?.length || o.unread() || !wantsReport(c)) return false
-  try { o.send({ text: t('보고가 없어 앱이 한 번 다시 부탁했어요', 'No report, so the app asked once more') }, REPORT_NUDGE) } catch { return false }
+  try { o.send({ text: t('보고가 없어 앱이 한 번 다시 부탁했어요', 'No report, so the app asked once more') }, reportNudge()) } catch { return false }
   const u = [...c.items].reverse().find((it) => it.kind === 'user')
   if (u?.kind === 'user') { u.auto = true; u.nudge = true; o.save() }
   return true

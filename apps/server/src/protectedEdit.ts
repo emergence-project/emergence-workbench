@@ -45,8 +45,8 @@ export function editBody(added: string[], removed: string[], today: string, rela
     '앱 문서 › 에이전트 지침 › 잠긴 글 목록의 저장 요청으로 앱이 연 PR입니다.', '',
     ...added.map((p) => `- 더함: \`${p}\``), ...removed.map((p) => `- 뺌: \`${p}\``), ...relabeled.map((r) => `- 묶음 설명: 「${r.from}」 → 「${r.to}」`), '',
     `허락: ${today} 설정 화면의 저장 요청으로 앱이 엶 (${what}). 사용자가 합치면 승인한 것`,
-    'High-risk area: 보호 목록',
-    'Not done: 독립 검토를 받지 않음',
+    '위험: 잠긴 글 목록',
+    '미확인: 독립 검토를 받지 않음',
   ].join('\n')
 }
 

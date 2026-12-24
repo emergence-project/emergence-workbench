@@ -28,8 +28,8 @@ export const EnvFile = z.object({
   path: z.string(),
   /** 글에서 읽은 제목. 스킬은 폴더 이름 */
   title: z.string(),
-  /** app 앱의 지침, admin 관리자 앱만 받는 지침, user 사용자의 공통 규칙, repo 그 저장소의 규칙, skill 필요할 때 읽는 스킬 */
-  layer: z.enum(['app', 'admin', 'user', 'repo', 'skill']),
+  /** app 앱의 지침, admin 관리자 앱만 받는 지침, user 사용자의 공통 규칙, repo 그 저장소의 규칙, forms 양식(답 · 물음만 늘 받음), skill 필요할 때 읽는 스킬 */
+  layer: z.enum(['app', 'admin', 'user', 'repo', 'forms', 'skill']),
   /** 대화가 받는 글 (머리말을 뺀 본문). 스킬과 앱 밖 개발은 null: 앱이 넣지 않고 에이전트가 읽는다 */
   text: z.string().nullable(),
   /** 설치된 앱 판의 글이 main의 글과 다른가. 모르면(git이 없는 앱 등) false */
@@ -84,6 +84,8 @@ export type GuideDoc = z.infer<typeof GuideDoc>
 
 export const GuideDocs = z.object({
   agents: GuideDoc.nullable(),
+  /** 양식 (.agents/forms.md) */
+  forms: GuideDoc.nullable(),
   rules: z.array(GuideDoc),
   skills: z.array(GuideDoc),
   design: GuideDoc.nullable(),

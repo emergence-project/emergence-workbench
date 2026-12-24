@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { convKindOf, estimateTokens, frontMatter, inAppGuide, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
+import { convKindOf, estimateTokens, FORMS_FILE, frontMatter, inAppGuide, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type NewChatBody } from '@rw/core/contract/agentChats'
 import { AGENT_ENVS, type AgentEnv, type AgentEnvironment, type AgentHook, type BriefWhen, type EnvFile, type GuideDoc, type GuideDocs } from '@rw/core/contract/agentEnvironments'
 import { readAboutEntries } from './aboutFiles.js'
@@ -53,7 +53,7 @@ const SOME_BRANCH = 'claude/app-…'
 const NONE = '…'
 
 type InApp = Exclude<AgentEnv, 'outside'>
-export interface Received { system: string; first?: string; lines: BriefLine[]; files: { layer: 'app' | 'user' | 'repo'; file: GuideFile }[]; situations: BriefWhen[] }
+export interface Received { system: string; first?: string; lines: BriefLine[]; files: { layer: 'app' | 'user' | 'repo' | 'forms'; file: GuideFile }[]; situations: BriefWhen[] }
 
 const whens = (all: readonly BriefLine[]): BriefWhen[] => [...new Set(all.flatMap((l) => l.when ?? []))]
 
@@ -65,7 +65,7 @@ export function received(env: InApp, o: EnvOpts): Received {
   const guided = { guide: inAppGuide(parts), lang: o.lang }
   const start = startOf({ rid, text: '', ...(o.agent && { agent: o.agent }) }, convKindOf({ rid }), o.settings)
   const mode = start.mode === 'plan' && o.agent && o.agent !== 'claude-code' ? 'ask' : start.mode ?? 'edit'
-  const files = [...parts.app.map((file) => ({ layer: 'app' as const, file })), ...parts.user.map((file) => ({ layer: 'user' as const, file })), ...(parts.repo ?? []).map((file) => ({ layer: 'repo' as const, file }))]
+  const files = [...parts.app.map((file) => ({ layer: 'app' as const, file })), ...parts.user.map((file) => ({ layer: 'user' as const, file })), ...(parts.repo ?? []).map((file) => ({ layer: 'repo' as const, file })), ...(parts.forms ? [{ layer: 'forms' as const, file: parts.forms }] : [])]
   if (env === 'app') {
     const base = { branch: o.branch ?? SOME_BRANCH, boxed: o.appBoxed && (!o.agent || o.agent === 'claude-code'), write: start.write ?? 'notes', mode, agent: o.agent, ...guided }
     const all = appBriefLines(base)
@@ -132,16 +132,17 @@ export async function agentEnvironment(id: AgentEnv, o: EnvOpts): Promise<AgentE
   if (id === 'outside') {
     const at = workRoot(o)
     const skills = appRepoSkills(at)
+    const forms = readText(at, FORMS_FILE)
     const files = guideParts({ kind: 'outside', root: at }).app.map(({ file }): EnvFile => ({ path: file, title: docTitle(readText(at, file) ?? '', file).ko, layer: 'app', text: null, changed: false }))
-    return { id, project: null, files: [...files, ...skills.map((s): EnvFile => ({ path: skillFile(s.id), title: s.id, layer: 'skill', text: null, changed: false }))], lines: [], texts: [], chars: null, tokens: null, situations: [], skills: { user: [], repo: skills.map(skillView) }, hooks: null, tools: toolsOf(id, o.room), boxed: null }
+    return { id, project: null, files: [...files, ...(forms === undefined ? [] : [{ path: FORMS_FILE, title: docTitle(forms, FORMS_FILE).ko, layer: 'forms' as const, text: null, changed: false }]), ...skills.map((s): EnvFile => ({ path: skillFile(s.id), title: s.id, layer: 'skill', text: null, changed: false }))], lines: [], texts: [], chars: null, tokens: null, situations: [], skills: { user: [], repo: skills.map(skillView) }, hooks: null, tools: toolsOf(id, o.room), boxed: null }
   }
   const got = received(id, o)
   const user = userSkills()
   const mine = new Set(user.map((s) => s.id.toLowerCase()))
   const repo = (id === 'app' ? appRepoSkills(root) : id === 'project' && o.project ? repoSkills(o.project.repo) : []).filter((s) => !mine.has(s.id.toLowerCase()))
-  const changed = await changedOnMain(root, got.files.flatMap((f) => (f.layer === 'app' ? [f.file.file] : [])))
+  const changed = await changedOnMain(root, got.files.flatMap((f) => (f.layer === 'app' || f.layer === 'forms' ? [f.file.file] : [])))
   const files = got.files.map(({ layer, file }): EnvFile => ({
-    path: file.file, title: docTitle((layer === 'app' ? readText(root, file.file) : undefined) ?? file.text, file.file).ko,
+    path: file.file, title: docTitle((layer === 'app' || layer === 'forms' ? readText(root, file.file) : undefined) ?? file.text, file.file).ko,
     layer: ADMIN_FILES.includes(file.file) ? 'admin' : layer, text: file.text, changed: changed.has(file.file),
   }))
   const texts = [{ at: 'system' as const, text: got.system }, ...(got.first === undefined ? [] : [{ at: 'first' as const, text: got.first }])]
@@ -160,12 +161,14 @@ const DESIGN = 'apps/web/src/about/principles/design-principles.md'
 
 const mdIn = (root: string, dir: string): string[] => { try { return fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.md')).sort().map((f) => `${dir}/${f}`) } catch { return [] } }
 
+const receivedFiles = (p: ReturnType<typeof guideParts>): string[] => [...p.app, ...(p.forms ? [p.forms] : [])].map((f) => f.file)
+
 /** 첫 화면의 상자들. 제목 · 설명은 글과 그 짝인 소개 절에서 읽는다. devReport = 개발 기간 규칙을 지금 받나 (devReportOn): 「누가 받나」가 스위치를 따른다 */
 export function guideDocs(root = appFile(''), devReport = true): GuideDocs {
   const { entries } = readAboutEntries(root)
   const bySkill = new Map(entries.flatMap((e) => (e.md.skill ? [[e.md.skill, e] as const] : [])))
   const bySource = new Map(entries.flatMap((e) => (e.md.source ? [[e.md.source, e] as const] : [])))
-  const receivedBy = AGENT_ENVS.map((id) => [id, new Set(guideParts({ kind: id, root, devReport }).app.map((f) => f.file))] as const)
+  const receivedBy = AGENT_ENVS.map((id) => [id, new Set(receivedFiles(guideParts({ kind: id, root, devReport })))] as const)
   const envsOf = (file: string) => receivedBy.flatMap(([id, files]) => (files.has(file) ? [id] : []))
   const doc = (file: string, about?: (typeof entries)[number]): GuideDoc[] => {
     const raw = readText(root, file)
@@ -176,6 +179,7 @@ export function guideDocs(root = appFile(''), devReport = true): GuideDocs {
   const aboutDoc = (key: string, file = `docs/about/${key}.md`): GuideDoc[] => { const e = byKey.get(key); return e ? doc(file, e) : [] }
   return {
     agents: doc('AGENTS.md')[0] ?? null,
+    forms: doc(FORMS_FILE)[0] ?? null,
     rules: mdIn(root, '.agents/rules').flatMap((f) => doc(f, bySource.get(f))),
     skills: appRepoSkills(root).map((s) => {
       const about = bySkill.get(s.id)

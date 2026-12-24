@@ -10,7 +10,7 @@ import { lockGroupName } from './ProtectedPaths'
 const doc = (path: string, title: string, about: string | null = null): GuideDoc => ({ path, title: { ko: title, en: title }, summary: { ko: `${title} 요약`, en: `${title} summary` }, envs: ['app'], about })
 const data: AgentEnvironments = {
   envs: AGENT_ENVS.map((id) => ({ id, files: 3, chars: id === 'outside' ? null : 23_100, tokens: id === 'outside' ? null : 7000 })),
-  docs: { agents: doc('AGENTS.md', 'AGENTS-TITLE'), rules: [doc('.agents/rules/a.md', 'RULE-TITLE')], skills: [doc('.agents/skills/s/SKILL.md', 's')], design: doc('x/design.md', 'DESIGN-TITLE'), manage: [doc('.agents/reference/r.md', 'REF-TITLE')], about: [doc('docs/about/a/b.md', 'ABOUT-TITLE', 'a/b')] },
+  docs: { agents: doc('AGENTS.md', 'AGENTS-TITLE'), forms: doc('.agents/forms.md', 'FORMS-TITLE'), rules: [doc('.agents/rules/a.md', 'RULE-TITLE')], skills: [doc('.agents/skills/s/SKILL.md', 's')], design: doc('x/design.md', 'DESIGN-TITLE'), manage: [doc('.agents/reference/r.md', 'REF-TITLE')], about: [doc('docs/about/a/b.md', 'ABOUT-TITLE', 'a/b')] },
 }
 const titles = (html: string) => [...html.matchAll(/kcard-title"[^>]*>([^<]+)</g)].map((m) => m[1])
 
@@ -18,7 +18,9 @@ describe('에이전트 지침의 첫 화면', () => {
   const html = renderToStaticMarkup(<AgentGuideHome data={data} onOpen={() => undefined} />)
   it('왼쪽 하위 줄은 첫 화면의 처음 상자들과 이름 · 차례가 같다 (C28)', () => {
     const subs = guideSubs(data).map((s) => s.name)
-    expect(subs).toHaveLength(5)
+    expect(subs).toHaveLength(6)
+    expect(subs.slice(0, 2)).toEqual(['AGENTS-TITLE', 'FORMS-TITLE'])
+    expect(html).toContain('FORMS-TITLE 요약')
     expect(titles(html).slice(0, subs.length)).toEqual(subs)
   })
   it('글의 상자는 글에서 읽은 제목을 보이고, 화면 코드에 글의 이름이 없다 (C20)', () => {

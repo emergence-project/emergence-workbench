@@ -329,6 +329,7 @@ export const DEFAULT_SCREENS = [
   ['agent-guide-whole', '#/docs/guides/central', '받는 원문 전체', '[data-ui="원문 전체"]'],
   ['agent-guide-rules', '#/docs/guides/rules', '지침 묶음'],
   ['agent-guide-rule', '#/docs/doc/.agents%2Frules%2Fworking.md', '지침의 결정'],
+  ['agent-guide-forms', '#/docs/doc/.agents%2Fforms.md', '파일'],
   ['agent-guide-about', '#/about/agents/agent-guides', '결정'],
   ['agent-guide-locks', '#/docs/guides/locks', '보호 경로 더하기', '[data-ui="보호 경로 고치기"]'],
   ['agent-guide-old-settings', '#/settings/agents/guides', '환경 app'],
@@ -659,7 +660,7 @@ export const PHONE_SCREENS = [
   ['phone-papers-picked', '#/papers/list', '논문 정보', '[data-ui="논문 카드"][data-ui-item="readerGraph2010"], [data-ui="논문 줄"][data-ui-item="readerGraph2010"]'],
   // 소개 절과 상단바 단추로 연 정보 칸의 기본정보 (11/30): 폰은 오른쪽 칸이 본문 아래에 온다
   ['phone-about', '#/about/common/edits', '소개 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
-  // 맡긴 일 보고서 (11/30 8c): 본문 맨 위 상자는 판단에 쓰는 세 줄(맡긴 일 · 종결 조건 · 검증)만. 폰에는 오른쪽 레일이 없다
+  // 맡긴 일 보고서 (11/30 8c): 본문 맨 위 상자는 판단에 쓰는 세 줄(맡긴 일 · 완료 조건 · 검증)만. 폰에는 오른쪽 레일이 없다
   ['phone-task-report', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '다음 지시'],
   // 노트의 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 노트만의 절이 폰 폭에서도 한 줄씩
   ['phone-note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="맥락 칸 켜고 끄기"]'],

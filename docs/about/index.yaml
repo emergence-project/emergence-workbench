@@ -411,7 +411,7 @@ tabs:
       en: The text agents receive when they work.
     groups:
       - rows: true
-        items: [ AGENTS.md ]
+        items: [ AGENTS.md, .agents/forms.md ]
       - name: { ko: 지침, en: Guides }
         items:
           - id: rules
@@ -499,6 +499,7 @@ fileNames:
   - .agents/design
   - docs/about/design
   - AGENTS.md
+  - .agents/forms.md
   - apps/web/src/about/principles/design-principles.md
   - docs/about/building/about-standard.md
   - docs/repo-format.md

@@ -33,11 +33,10 @@ const ENV_NAME: Record<AgentEnv, () => string> = {
 }
 export const envName = (id: AgentEnv): string => ENV_NAME[id]()
 
-/** 왼쪽 목록의 하위 줄 = 첫 화면의 상자, 같은 이름과 차례 (C28). 첫 화면(AgentGuideHome)도 이 목록으로 그린다. 「양식」은 그 글이 생기면(PR 6c) 둘째에 더한다 */
+/** 왼쪽 목록의 하위 줄 = 첫 화면의 상자, 같은 이름과 차례 (C28). 첫 화면(AgentGuideHome)도 이 목록으로 그린다. */
 export function guideSubs(d: AgentEnvironments): { key: string; name: string; to: GuideTarget }[] {
-  const { agents } = d.docs
   return [
-    ...(agents ? [{ key: agents.path, name: agents.title[lang], to: { kind: 'doc' as const, path: agents.path } }] : []),
+    ...[d.docs.agents, d.docs.forms].flatMap((x) => (x ? [{ key: x.path, name: x.title[lang], to: { kind: 'doc' as const, path: x.path } }] : [])),
     ...AGENT_ENVS.map((id) => ({ key: id, name: envName(id), to: { kind: 'env' as const, id } })),
   ]
 }

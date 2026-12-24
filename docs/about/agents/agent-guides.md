@@ -18,6 +18,8 @@ code:
   - apps/server/src/mcpInstructions.ts
   - apps/server/src/agentPrompts.ts
   - apps/server/src/agentGuide.ts
+  - apps/server/src/agentForms.ts
+  - packages/core/src/forms.ts
   - apps/server/src/agentExtras.ts
   - apps/server/src/briefLines.ts
   - apps/server/src/centralBrief.ts
@@ -44,6 +46,7 @@ mcp: [rules]
   - 사용자 원칙: 사용자가 에이전트에게 바라는 일하는 방식입니다. 개인 저장소의 `rules/`에 저장됩니다. 설정 › 에이전트 › 공통 규칙에서는 「연구」 부분을 고칩니다. 「모든 에이전트」 · 「연구」 두 부분이고, 앱을 개발하는 에이전트는 모든 에이전트를, 앱을 쓰는 에이전트는 모든 에이전트 · 연구를 받습니다. 앱 개발 지침은 사용자 원칙이 아니라 앱 지침(`.agents/`)에 둡니다(12/7).
   - 저장소 규칙: 그 프로젝트의 규칙입니다. 프로젝트마다 저장소 맨 위의 `AGENTS.md`에 둡니다. 앱은 `AGENTS.md`만 가리키지 않는 `CLAUDE.md`도 읽습니다.
   - 저장소 규칙은 사용자 원칙에 더하거나 더 엄하게만 정합니다. 그 일에 대해 대화에서 사용자가 직접 정한 것이 둘보다 앞섭니다.
+- **답과 글의 칸은 양식 하나가 정합니다 (명세 133).** 정본은 `.agents/forms.md`이고 앱 문서의 「에이전트 지침 › 양식」이 그 글을 보입니다. 앱 안의 모든 대화는 답과 물음의 칸을 늘 받고, 나머지 양식은 그 글을 쓸 때 읽습니다. 중앙이 연 대화의 보고 칸도 이 글에서 읽습니다. 글을 고치면 다음 대화가 고친 칸을 받습니다. 앱 밖 에이전트는 저장소에서 읽습니다.
 - **지침은 한 벌입니다 (명세 133).** 정본은 `AGENTS.md`와 `.agents/`이고, Claude Code가 읽는 `.claude/skills`는 `.agents/skills`를 가리키는 링크입니다. 앱 안 대화는 도는 앱의 폴더에 든 같은 글을 받으므로, 고친 지침은 앱이 새 버전을 받은 뒤 새 대화부터 닿습니다. 소개 절은 머리말 `source:`로 `.agents/`의 파일을 가리켜 본문을 보입니다(`aboutWithSource`). 규칙의 정본은 영어이고, 소개의 한국어 쪽은 번역입니다. 에이전트는 번역을 받지 않습니다.
 - **지금 닿는 길.**
   - 갈래(앱 밖 개발 · 앱 안 개발 · 앱 사용)마다 받는 파일은 `packages/core/src/guide.ts`의 `GUIDE_FILES`에 있습니다. 앱을 개발하는 갈래는 `AGENTS.md`와 기본 원칙 · 개발 원칙 · 관리 방침을, 앱을 쓰는 갈래는 기본 원칙만 받습니다.
@@ -177,6 +180,7 @@ mcp: [rules]
   - The user's principles: how the user wants agents to work. They are saved in `rules/` in their personal repository. Settings › Agents › Common rules edits the "Research" part. They have two parts, "All agents" and "Research": agents that develop the app receive all agents, and the agent that uses the app receives all agents and research. App development guidance is app guidance (`.agents/`), not the user's principles (12/7).
   - Repository rules: that project's rules, in the `AGENTS.md` at the top of each project's repository. The app also reads a `CLAUDE.md` that does more than point to `AGENTS.md`.
   - Repository rules only add to the user's principles or make them stricter. What the user decides directly in a conversation about that work comes before both.
+- **One document sets the fields of replies and texts (spec 133).** The source is `.agents/forms.md`, and App docs shows it at Agent guidance › Forms. Every conversation inside the app always receives the fields of a reply and a question; the agent reads the other forms when it writes that text. The report fields of a conversation Central opened also come from it. After an edit, the next conversation receives the new fields. Agents outside the app read it in the repository.
 - **There is one set of guidance (spec 133).** The source is `AGENTS.md` and `.agents/`, and `.claude/skills`, read by Claude Code, is a link to `.agents/skills`. In-app conversations get the same texts from the running app's folder, so a changed guide reaches new conversations once the app has the new version. An About section points to its file in `.agents/` with front matter `source:` and shows its text (`aboutWithSource`). The rules are written in English and the Korean side of their About sections is a translation, which agents do not receive.
 - **How they arrive today.**
   - The files each branch (developing outside, developing inside, using the app) receives are listed in `GUIDE_FILES` in `packages/core/src/guide.ts`. Branches that develop the app receive `AGENTS.md` and the core principles, development principles and how changes land; the branch that uses the app receives only the core principles.

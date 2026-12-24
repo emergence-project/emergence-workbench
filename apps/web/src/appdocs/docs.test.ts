@@ -89,7 +89,7 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
     expect(guidePageOf('nowhere')).toBeUndefined()
     // 왼쪽 하위 줄을 누르면 그 줄이 켜진다
     const agents = { path: 'AGENTS.md', title: { ko: 'a', en: 'a' }, summary: null, envs: [], about: null }
-    for (const s of guideSubs({ envs: [], docs: { agents, rules: [], skills: [], design: null, manage: [], about: [] } })) expect(placeOfRoute(model, s.to.kind === 'doc' ? model.routeOf(s.to.path) : guideRoute(s.to))?.row).toBe(s.key)
+    for (const s of guideSubs({ envs: [], docs: { agents, forms: { ...agents, path: '.agents/forms.md' }, rules: [], skills: [], design: null, manage: [], about: [] } })) expect(placeOfRoute(model, s.to.kind === 'doc' ? model.routeOf(s.to.path) : guideRoute(s.to))?.row).toBe(s.key)
   })
   it('C3 관리자 앱이 아니면 앱 소개만 보인다', () => {
     const m = docsModel({ list: { ...list, source: 'bundle', admin: false, locks: null, docs: [] }, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })

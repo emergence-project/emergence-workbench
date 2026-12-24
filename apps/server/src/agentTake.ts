@@ -138,7 +138,7 @@ export abstract class TakeChats extends WorkChats {
     }
     const id = this.newChatId(), first = text ?? (branch ? t(`이 명세를 이어받아 주세요: ${nameOf(link)}`, `Please take over this spec: ${nameOf(link)}`) : t(`이 명세를 맡아 주세요: ${nameOf(link)}`, `Please take this spec: ${nameOf(link)}`))
     let title = ''
-    const chat = await app.open(id, { ...(branch && { branch }), claim: { link, title: (s) => (title = claimTitle(link, s)), body: '작업을 시작하며 앱이 연 초안입니다.\n\nNot done: 모두' } }, async (at) => {
+    const chat = await app.open(id, { ...(branch && { branch }), claim: { link, title: (s) => (title = claimTitle(link, s)), body: '작업을 시작하며 앱이 연 초안입니다.\n\n남은 일: 모두' } }, async (at) => {
       title ||= here?.title ?? nameOf(link)
       const diffSeen = Object.fromEntries((branch && app.diff ? await app.diff(at.dir) : []).map((f) => [f.file, `${f.added}/${f.removed}`]))
       const notes = [

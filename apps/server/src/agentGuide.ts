@@ -6,6 +6,7 @@ import path from 'node:path'
 import { frontMatter, GUIDE_FILES, inAppGuide, skillPath, stripFrontMatter, type GuideBranch, type GuideFile, type GuideSkill } from '@rw/core'
 import { AGENT_GUIDE_KINDS } from '@rw/core/contract/about'
 import type { ChatRow } from '@rw/core/contract/agentChats'
+import { chatForms } from './agentForms.js'
 import { appFile } from './agentPaths.js'
 import { commonRulesPath, projectRules } from './agentRules.js'
 import { codexReadsRules } from './codexCli.js'
@@ -102,5 +103,7 @@ export function guideParts(o: GuideOpts): Parameters<typeof inAppGuide>[0] {
   const ownRules = o.agent === 'codex' && o.kind === 'project' && !!o.repo && codexReadsRules(o.repo)
   const repo = o.kind === 'project' ? (o.repo ? projectRules(o.repo).filter((r) => !ownRules || r.file !== 'AGENTS.md').map((r) => ({ file: r.file, text: r.truncated ? `${r.text}\n\n(잘림)` : r.text })) : []) : undefined
   const own = { ...(reads && { app: GUIDE_FILES[branch] }), ...(ownRules && { repo: ['AGENTS.md'] }) }
-  return { branch, app, user, ...(repo && { repo }), ...(branch !== 'use' && !reads && { skills: appSkills(root) }), ...((reads || ownRules) && { own }) }
+  // 앱 밖 에이전트는 앱이 글을 넣지 못한다: 양식을 저장소에서 읽는다
+  const forms = branch === 'outside' ? undefined : chatForms(root)
+  return { branch, app, user, ...(repo && { repo }), ...(forms && { forms }), ...(branch !== 'use' && !reads && { skills: appSkills(root) }), ...((reads || ownRules) && { own }) }
 }

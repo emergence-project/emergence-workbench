@@ -55,9 +55,10 @@ const layer = (files: readonly GuideFile[]) => files.map(layerFile)
 /**
  * 앱 안 대화가 받는 지침 (12/4 D1): 앱이 대화를 열 때 프롬프트에 넣는 글이고, 설정 › 에이전트 › 받는 지침이 같은 글을 보인다.
  * 세 층: 앱 지침(app, 정본 파일) · 사용자 원칙(user) · 저장소 규칙(repo, 프로젝트 대화만. 중앙은 undefined). 끝에 받는 스킬을 적는다.
+ * forms = 답과 물음의 양식(.agents/forms.md, 모든 앱 안 대화): 층과 따로, 저장소 규칙 뒤에 둔다 (명세 133 C36)
  * own = 에이전트가 작업 폴더에서 스스로 읽는 글(Codex): 글을 두 번 주지 않고 이름만 적는다 (명세 133 C6)
  */
-export function inAppGuide(o: { branch: GuideBranch; app: readonly GuideFile[]; user: readonly GuideFile[]; repo?: readonly GuideFile[]; skills?: readonly GuideSkill[]; own?: { app?: readonly string[]; repo?: readonly string[] } }): string {
+export function inAppGuide(o: { branch: GuideBranch; app: readonly GuideFile[]; user: readonly GuideFile[]; repo?: readonly GuideFile[]; forms?: GuideFile; skills?: readonly GuideSkill[]; own?: { app?: readonly string[]; repo?: readonly string[] } }): string {
   const self = (files: readonly string[] | undefined) => (files?.length ? [`작업 폴더에서 스스로 읽는 글이라 여기에 넣지 않았다: ${files.map((f) => `\`${f}\``).join(' · ')}. 아직 읽지 않은 것은 일을 시작하기 전에 읽고 따른다.`] : [])
   const ownApp = self(o.own?.app), ownRepo = self(o.own?.repo)
   const parts = [
@@ -69,6 +70,7 @@ export function inAppGuide(o: { branch: GuideBranch; app: readonly GuideFile[]; 
     ...(o.user.length ? o.user.map((u) => `### ${u.file}\n\n${demoteHeadings(u.text.trim(), 3)}`) : ['(아직 없다: 설정 › 공통 규칙)']),
   ]
   if (o.repo) parts.push('## 저장소 규칙', ...ownRepo, ...(o.repo.length || ownRepo.length ? layer(o.repo) : ['(이 저장소에는 AGENTS.md가 없다)']))
+  if (o.forms) parts.push(`## 양식\n\n${layerFile(o.forms)}`)
   const more = [
     o.branch === 'use' ? '- 앱 소개의 다른 절: MCP `about`' : '- 고칠 파일의 소개 절: `pnpm agent:about <파일>`',
     ...(o.skills ?? []).map((s) => `- 스킬 \`${s.name}\`: ${s.description}`),
