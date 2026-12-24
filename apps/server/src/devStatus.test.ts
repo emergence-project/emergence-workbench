@@ -11,6 +11,7 @@ import { APP_RID } from '@rw/core/contract/agentChats'
 import { comparedSum, SPEC_STATES, type DevStatus } from '@rw/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { appDocsReader } from './appDocs.js'
+import { sectionsSum } from './appDocsApproval.js'
 import { devStatus, searchDocs, statusChats } from './devStatus.js'
 import { createMcpServer } from './mcp.js'
 import type { RepoGh } from './repoStatus.js'
@@ -127,6 +128,21 @@ describe('개발 현황', () => {
       expect(group(r.status, 'approved')).toMatchObject({ rows: [], unknown: true })
       expect(r.text.split('## 시작할 수 있는 일')[1]!.split('\n## ')[0]).not.toContain('- 1 명세 1')
     }
+  })
+  it('승인한 뒤 다섯 칸이 바뀐 명세는 앱을 끈 때도 승인을 기다린다. 승인 줄에 적을 커밋과 해시도 준다', async () => {
+    const was = g(root, 'rev-parse', 'HEAD').trim(), on = '2026-12-25, 사용자: 「승인」'
+    try {
+      write(root, S(9), spec(9, { approval: on })); write(root, S(10), spec(10, { approval: on }))
+      g(root, 'add', '-A'); g(root, 'commit', '-qm', '승인 둘 (#2)')
+      write(root, S(9), spec(9, { approval: on, conds: '- C1. 쉬운 하나 (시험)' }))
+      g(root, 'add', '-A'); g(root, 'commit', '-qm', '조건을 바꿈 (#3)'); g(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+      const status = (await ask())!, app = body(status.text), rows = (id: string) => group(status.status, id).rows.map((r) => r.title).join('\n')
+      expect(rows('approved')).toContain('명세 10'); expect(rows('approved')).not.toContain('명세 9')
+      expect(body(await outside(root))).toBe(app)
+      const one = await outside(root, '9'), text = fs.readFileSync(path.join(root, S(9)), 'utf8')
+      expect(one).toContain(`글 \`${g(root, 'rev-parse', 'HEAD').trim().slice(0, 12)}\` · 칸 \`${sectionsSum(text).slice(0, 12)}\``)
+      expect(one).toContain('승인한 뒤 바뀐 칸: 완료 조건')
+    } finally { g(root, 'update-ref', 'refs/remotes/origin/main', was) }
   })
   it('관리자 앱이 아니면 없고, 없는 갈래는 null이다', async () => {
     expect(await devStatus(appDocsReader({ root, admin: false }), { chats: null, feedback: null, at: now })).toBeUndefined()

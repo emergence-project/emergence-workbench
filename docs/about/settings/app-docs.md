@@ -47,7 +47,7 @@ code:
   - 「PR 없는 일」은 이 컴퓨터의 작업 폴더와 GitHub에 올린 브랜치에서 저절로 찾습니다. 커밋하지 않은 파일도 셉니다. main에 이미 들어간 일은 브랜치 이름이 아니라 내용으로 가려 뺍니다. 사흘 고치지 않은 일은 「멈춘 일」에 모읍니다. 다른 컴퓨터의 일은 브랜치를 올렸을 때부터 보입니다.
   - 「겹치는 파일」은 하는 일끼리, 그리고 main과 합쳐 보아 정말 부딪히는 것입니다. 같은 파일을 고쳐도 합쳐지면 보이지 않습니다. 나중에 시작한 쪽이 맞춥니다. 받지 못한 커밋이나 아직 만들지 않은 명세처럼 합쳐 볼 수 없는 것은 고칠 파일이 같으면 그렇다고 적습니다.
   - main과 부딪히는데 맡은 대화가 없는 PR은 「멈춘 PR」에 까닭과 함께 보입니다.
-  - `pnpm agent:dev-status <명세 번호>`는 그 명세의 「건드릴 영역」이 하는 일과 겹치는지 알립니다. 시작을 막지는 않습니다.
+  - `pnpm agent:dev-status <명세 번호>`는 그 명세의 「건드릴 영역」이 하는 일과 겹치는지 알립니다. 시작을 막지는 않습니다. 승인한 뒤 바뀐 칸과, 대화에서 승인받은 때 승인 줄에 적을 커밋과 해시도 알립니다.
   - 열린 PR을 받지 못하면 승인한 명세와 이어받을 명세를 시작할 수 있는 일로 보이지 않고 「모름」과 까닭을 적습니다. 누가 맡았는지 모르기 때문입니다.
   - 앱이 꺼져 있으면 에이전트가 받는 글에서 대화에 관한 줄만 빠지고, 맨 위에 그렇게 적힙니다.
 - **할 일**은 개발 현황에서 엽니다. 명세가 없는 일만 `.agents/todo.md`에 손으로 적습니다. 앞의 일이나 답을 기다리는 할 일은 시작할 수 있는 일에 나오지 않습니다. 같은 번호의 명세가 생기면 그 할 일은 보이지 않습니다. 화면에서 할 일을 더하고, 에이전트에게 맡길 수 있습니다. 정한 갈래 밖에 적어 읽지 못한 줄은 개발 현황과 할 일 화면의 맨 위에 알립니다.
@@ -136,7 +136,7 @@ code:
   - Work without a PR is found by itself in the work folders of this computer and the branches on GitHub. Files not yet committed count too. Work already in main is left out by its content, not by its branch name. Work unchanged for three days goes to Stalled work. Work on another computer shows once its branch is pushed.
   - Overlapping files are real conflicts, found by test-merging the pieces of work with each other and with main. Two edits of one file that merge do not show. The work that started later adapts. What cannot be test-merged, such as a commit not received or a spec not built yet, is listed as the same file.
   - A PR that conflicts with main and has no conversation shows under Stalled PRs with the reason.
-  - `pnpm agent:dev-status <spec number>` tells whether the areas a spec will touch overlap with work in progress. It does not stop the start.
+  - `pnpm agent:dev-status <spec number>` tells whether the areas a spec will touch overlap with work in progress. It does not stop the start. It also tells which sections changed after the approval, and the commit and hash to write in the approval line when the approval was given in a conversation.
   - When open pull requests could not be received, approved specs and specs to take over are not listed as ready to start. The group says "not known" and why, because the app does not know who holds them.
   - When the app is off, only the lines about conversations are missing from the text agents receive, and the top of the text says so.
 - **To-dos** opens from Development status. Only work without a spec is written by hand, in `.agents/todo.md`. A to-do that waits for other work or for an answer is not listed as ready to start. When a spec with the same number appears, the to-do no longer shows. The user adds a to-do on the screen and can give one to an agent. Lines outside the known sections could not be read, and the top of Development status and To-dos says so.

@@ -11,9 +11,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { z } from 'zod'
-import { ABOUT_MD_DIRS, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, isProtected, linkSpecPrs, openTodos, PROTECTED_LIST_FILE, protectedPaths, readSpecDoc, readTodo, repoWeb, specCompare, TODO_FILE, todoAsks, touchesSecret, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
+import { ABOUT_MD_DIRS, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, isProtected, linkSpecPrs, openTodos, PROTECTED_LIST_FILE, protectedPaths, readSpecDoc, readTodo, repoWeb, TODO_FILE, todoAsks, touchesSecret, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
 import type { AppDoc, AppDocCheck, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDocWrite, AppDraft } from '@rw/core/contract/appDocs'
-import { approvedTexts, sha256 } from './appDocsApproval.js'
+import { seenTexts, sha256 } from './appDocsApproval.js'
 import { isInside } from './fsutil.js'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { highRiskFiles } from './highRisk.js'
@@ -162,11 +162,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
   }
 
   const blobAt = (commit: string, file: string): Promise<string | null> => gitBuffer(root, ['cat-file', 'blob', `${commit}:${file}`], { timeout: GIT_TIMEOUT.read }).then((b) => b.toString('utf8'), () => null)
-  const approvedTextOf = approvedTexts({ main: MAIN, read: (args) => read(root, args), blobAt })
-  async function seenOf(file: string, text: string, updated: string | null): Promise<Seen> {
-    const compared = specCompare(text)
-    return { approvedText: await approvedTextOf(file, text, updated), comparedText: compared && !compared.sum ? await blobAt(compared.commit, file) : null }
-  }
+  const seenOf: (file: string, text: string, updated: string | null) => Promise<Seen> = seenTexts({ main: MAIN, read: (args) => read(root, args), blobAt })
 
   /** 글 여럿을 git 한 번으로 읽는다: git show가 이어 붙여 낸 바이트를 알고 있는 크기로 자른다 */
   async function readBlobs(list: [string, Blob][]): Promise<Map<string, string>> {
