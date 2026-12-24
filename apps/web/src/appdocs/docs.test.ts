@@ -29,7 +29,7 @@ const list: AppDocs = {
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks, drafts: [], prs: { at: null, error: null }, todo: { mine: [], asks: [] }, ...CALM,
   docs: files.filter((f) => f.endsWith('.md') && (f === 'AGENTS.md' || /^(\.agents|docs|apps\/web\/src\/about)\//.test(f))).map((p) => {
     const text = read(p), spec = isSpec(p) ? readSpecDoc(text, { file: p, comparedText: text }) : null, { fields, body } = specFrontMatter(text)
-    return { path: p, title: { ko: spec?.title ?? fields.title ?? firstHeading(body) ?? p }, summary: null, updated: null, locked: isProtected(p, locks), spec, highRisk: false, risk: [], chars: text.length }
+    return { path: p, title: { ko: spec?.title ?? fields.title ?? firstHeading(body) ?? p }, summary: null, updated: null, locked: isProtected(p, locks), spec, course: null, highRisk: false, risk: [], chars: text.length }
   }),
 }
 const model = docsModel({ list, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })

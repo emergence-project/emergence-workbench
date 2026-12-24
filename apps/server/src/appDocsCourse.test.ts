@@ -1,0 +1,128 @@
+// 승인한 명세의 진행과 판단 (명세 133 PR 7, C16 · C50): 임시 저장소와 가짜 GitHub로 본다. 글을 읽는 규칙은 core spec-progress.test.ts
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { changeJudgment, splitFront } from '@rw/core'
+import type { SpecClaim } from '@rw/core/contract/appSpecs'
+import { appDocsReader, type AppDocsReader, type PendingDocs } from './appDocs.js'
+import { DAY, fixture, SPEC, TODO, type Fixture } from './appDocsWrite.fixture.js'
+import { appDocsWriter, type AppDocsWriter } from './appDocsWrite.js'
+import { devStatus } from './devStatus.js'
+import type { RepoGh } from './repoStatus.js'
+
+const JUDGE = '- J1. 결정 D1과 부딪힘\n  - 판단: 옛 모양을 쓴다.\n  - 근거: [결정 기록](../decisions.md)'
+const text = (o: { ask?: string; judge?: string } = {}) => `---\narea: [가 영역]\ngoal: 없음\n---\n# 5 보기 명세\n\n**목표.** 첫 문장이다.\n\n**완료 조건.**\n- C1. 하나 (시험)\n\n**방법.**\n- PR 1: 첫 조각\n- PR 2: 둘째 조각\n- PR 3: 셋째 조각\n\n**정할 것.**\n${o.ask ?? '없음.'}\n\n**판단.**\n${o.judge ?? '없음.'}\n\n**승인.** 2026-12-20 사용자: 「승인」\n`
+const Q1 = '- Q1. 옛 물음', Q2 = '- Q2. 어느 모양으로 할까요?\n  - 선택: 가 — 하나'
+
+let f: Fixture
+afterEach(() => f.clean())
+const other = () => path.join(f.tmp, 'other')
+const settle = async (w: AppDocsWriter) => { await w.pump(); await w.idle() }
+
+/** 열린 PR을 주는 가짜 gh */
+interface Pr { n: number; branch: string; oid?: string; files?: string[]; body?: string; login?: string }
+const ghOf = (list: () => Pr[], calls: string[][]): RepoGh => async (_d, args) => {
+  calls.push(args)
+  if (args[1] === 'user') return 'me\n'
+  if (args[0] === 'pr') return JSON.stringify(list().map((p) => ({ number: p.n, title: `PR ${p.n}`, headRefName: p.branch, headRefOid: p.oid ?? String(p.n).padStart(40, '0'), author: { login: p.login ?? 'me' }, isCrossRepository: false, files: (p.files ?? []).map((x) => ({ path: x })), updatedAt: '2026-12-25T00:00:00Z', url: `https://example.com/${p.n}`, body: p.body ?? '' })))
+  throw new Error('unexpected gh call')
+}
+const course = async (docs: AppDocsReader) => (await docs.list()).docs.find((d) => d.path === SPEC)!.course!
+const questions = async (docs: AppDocsReader) => (await devStatus(docs, { chats: [], feedback: null, at: '2026-12-25T00:00:00Z' }))!
+
+describe('진행 (C16)', () => {
+  it('합친 수는 그 명세의 합친 PR 수와 같고, 단위는 합친 커밋의 글과 열린 PR의 `명세:` 줄에서 안다', async () => {
+    f = fixture({ [SPEC]: text() })
+    f.mainChanged('src/a.ts', '2\n', '첫 조각을 만듦 (#11)\n\n* A (spec 5, PR 1)')
+    f.mainChanged('src/b.ts', '3\n', '상관없는 일 (#12)\n\n* B (spec 6, PR 1)')
+    f.g(f.root, 'fetch', '-q', 'origin')
+    const calls: string[][] = [], docs = appDocsReader({ root: f.root, admin: true, chats: f.base, now: () => 0, gh: ghOf(() => [{ n: 13, branch: 'codex/two', body: `명세: ${SPEC} · PR 2` }, { n: 14, branch: 'x', body: `명세: ${SPEC} · PR 3`, login: 'them' }], calls) })
+    const { units } = await course(docs), spec = (await docs.list()).docs.find((d) => d.path === SPEC)!.spec!
+    expect(units.map((u) => [u.units[0], u.pr, u.state])).toEqual([['1', 11, 'merged'], ['2', 13, 'open'], ['3', null, 'wait']])
+    expect(units.filter((u) => u.state === 'merged').map((u) => u.pr)).toEqual(spec.prs.filter((n) => n !== 13))
+    expect(calls.filter((a) => a[0] === 'pr')).toHaveLength(1)
+  })
+})
+
+describe('맡은 브랜치에만 있는 물음과 판단', () => {
+  /** 앱 대화 하나가 명세를 맡고 있다. 사용자가 그 대화의 작업 폴더에 적힌 물음에 답한다 */
+  function held(branchText: string) {
+    f = fixture({ [SPEC]: text({ ask: Q1 }), [TODO]: '# 할 일\n' })
+    const id = '20261225-1a2b3c4d', dir = path.join(f.base, id), calls: string[][] = [], sent: string[] = [], clock = { at: 0 }
+    f.g(f.tmp, 'clone', '-q', f.origin, dir)
+    f.put(dir, SPEC, branchText)
+    let writer: AppDocsWriter | undefined
+    const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, saved: (p, from) => writer?.pending.saved(p, from) ?? null, writes: () => writer?.pending.writes() ?? [], checks: () => [] }
+    const docs = appDocsReader({ root: f.root, admin: true, chats: f.base, pending, now: () => clock.at, gh: ghOf(() => [{ n: 21, branch: 'claude/app-1a2b3c4d', body: `명세: ${SPEC} · PR 1` }], calls) })
+    const claim: SpecClaim = { ...f.claim({ id, pr: 21 }) }
+    writer = appDocsWriter({
+      docs, work: f.work, configDir: f.config, now: () => new Date(`${DAY}T12:00:00`), online: async () => true, refresh: async () => undefined,
+      chats: () => ({ get: () => ({ id, state: 'idle', items: [] }), send: (to, m) => { sent.push(`${to}\n${m.text}`) }, create: () => { throw new Error('새 대화를 열지 않는다') }, specClaims: async () => ({ claims: [claim], at: null, error: null }) }),
+    })
+    return { docs, writer, id, dir, calls, sent, clock }
+  }
+
+  it('올리기 전에도 한 번 세고, main에서 지운 옛 물음은 세지 않고, 답하면 빠지고 맡은 대화가 한 번 받는다', async () => {
+    const h = held(text({ ask: `${Q1}\n${Q2}`, judge: JUDGE }))
+    // main에서 Q1을 지웠다. 대화의 폴더에는 남아 있다
+    f.mainChanged(SPEC, text()); f.g(f.root, 'fetch', '-q', 'origin')
+    const [branch, ...rest] = (await course(h.docs)).branches
+    expect(rest).toEqual([])
+    expect(branch).toMatchObject({ pr: 21, source: { id: `chat:${h.id}`, kind: 'chat' }, questions: [{ id: 'Q2' }], judgments: [{ id: 'J1', decided: '옛 모양을 쓴다.' }] })
+    const s = await questions(h.docs)
+    expect(s.status.questions).toMatchObject([{ id: `${SPEC}@chat:${h.id}#Q2`, title: '어느 모양으로 할까요?', from: `chat:${h.id}`, to: { kind: 'doc', path: SPEC } }])
+    expect(s.text.match(/어느 모양으로 할까요/g)).toHaveLength(1)
+
+    await h.writer.do({ op: 'answer', path: SPEC, from: `chat:${h.id}`, id: 'Q2', words: '가' })
+    await settle(h.writer); await settle(h.writer)
+    expect((await questions(h.docs)).status.questions).toEqual([])
+    expect(h.sent).toHaveLength(1)
+    expect(h.sent[0]).toContain(`${h.id}\n`)
+    expect(h.sent[0]).toContain(`+   - 답: ${DAY} · 가`)
+    // 대화가 그 줄을 넣은 뒤에도 한 번이다
+    f.put(h.dir, SPEC, text({ ask: `${Q1}\n${Q2}\n  - 답: ${DAY} · 가`, judge: JUDGE })); h.clock.at += 20_000
+    await settle(h.writer)
+    expect((await questions(h.docs)).status.questions).toEqual([])
+    expect(h.sent).toHaveLength(1)
+  })
+  it('할 일이 없을 때 GitHub를 되풀이해 읽지 않는다', async () => {
+    const h = held(text({ ask: `${Q1}\n${Q2}` }))
+    for (let i = 0; i < 5; i++) await course(h.docs)
+    expect(h.calls).toHaveLength(2)
+  })
+  it('앱 밖 에이전트의 것은 올린 PR의 글에서 읽고, 다른 계정의 PR은 읽지 않는다', async () => {
+    f = fixture({ [SPEC]: text() })
+    const at = (branch: string, ask: string) => { f.g(other(), 'checkout', '-q', '-B', branch, 'origin/main'); f.put(other(), SPEC, text({ ask })); f.g(other(), 'commit', '-qam', branch); f.g(other(), 'push', '-q', 'origin', branch); f.g(f.root, 'fetch', '-q', 'origin'); return f.g(other(), 'rev-parse', 'HEAD').trim() }
+    const mine = at('codex/a', Q2), theirs = at('codex/b', '- Q3. 남의 물음')
+    const calls: string[][] = [], docs = appDocsReader({ root: f.root, admin: true, chats: f.base, now: () => 0, gh: ghOf(() => [{ n: 31, branch: 'codex/a', oid: mine, files: [SPEC], body: `명세: ${SPEC} · PR 1` }, { n: 32, branch: 'codex/b', oid: theirs, files: [SPEC], body: `명세: ${SPEC} · PR 2`, login: 'them' }], calls) })
+    expect((await course(docs)).branches).toMatchObject([{ pr: 31, source: { id: 'pr:31', kind: 'pr' }, questions: [{ id: 'Q2' }] }])
+    expect((await questions(docs)).text).not.toContain('남의 물음')
+  })
+})
+
+describe('「다르게 정하기」 (C50)', () => {
+  const press = async (docs: AppDocsReader, writer: AppDocsWriter, words: string) => {
+    const now = (await docs.file(SPEC))!, next = changeJudgment(now.text!, 'J1', DAY, words)!
+    return writer.do({ op: 'save', path: SPEC, hash: now.hash!, body: splitFront(next).body })
+  }
+  it('사용자의 말이 「판단」 칸에 한 줄 적히고, 승인은 그대로이고, 맡은 대화가 한 번 받는다. 앱을 다시 켜도 같다', async () => {
+    f = fixture({ [SPEC]: text({ judge: JUDGE }) })
+    f.claims.push(f.claim({ id: 'holder', pr: 41 }))
+    const a = f.start()
+    await press(a.docs, a.writer, '새 모양을 쓴다')
+    expect((await course(a.docs)).judgments[0]!.changed).toEqual([{ on: DAY, words: '새 모양을 쓴다' }])
+    for (let i = 0; i < 4; i++) await settle(a.writer)
+    expect(f.onMain(SPEC)).toBe(text({ judge: `${JUDGE}\n  - 바꿈: ${DAY} · 새 모양을 쓴다` }))
+    const b = f.start()
+    await settle(b.writer)
+    expect(f.sent.map((x) => x.id)).toEqual(['holder'])
+    expect(f.sent[0]!.text).toContain(`+   - 바꿈: ${DAY} · 새 모양을 쓴다`)
+    expect((await b.docs.list()).docs.find((d) => d.path === SPEC)!.spec).toMatchObject({ approved: true, changedSections: [] })
+  })
+  it('화면을 연 뒤 글이 바뀌었으면 적지 않는다: 같은 단추를 두 번 눌러도 한 줄이다', async () => {
+    f = fixture({ [SPEC]: text({ judge: JUDGE }) })
+    const a = f.start(), now = (await a.docs.file(SPEC))!, body = splitFront(changeJudgment(now.text!, 'J1', DAY, '새 모양')!).body
+    await a.writer.do({ op: 'save', path: SPEC, hash: now.hash!, body })
+    expect((await a.writer.do({ op: 'save', path: SPEC, hash: now.hash!, body })).changed).not.toBeNull()
+    expect((await course(a.docs)).judgments[0]!.changed).toHaveLength(1)
+  })
+})
