@@ -33,7 +33,10 @@ const built = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21
 describe('상태 여섯', () => {
   it('작성 중 · 승인 기다림은 머리말에서, 승인함은 「승인」 칸에서 읽는다', () => {
     expect(state(doc({ approval: '승인 전.' }))).toBe('작성 중')
-    expect(state(doc({ approval: '승인 전.', front: 'status: 승인 기다림' }))).toBe('승인 기다림')
+    // 네 칸과 다른 에이전트가 견준 결과가 있어야 승인 기다림이다 (자세한 것은 doc-edit.test.ts)
+    const own = '**내가 읽을 것.**\n- **변경.** 가.\n- **정할 것.** 없음.\n- **위험.** 없음.\n- **확인할 것.** 없음.\n\n'
+    expect(state(doc({ approval: '승인 전.', front: 'status: 승인 기다림' }))).toBe('작성 중')
+    expect(state(doc({ approval: '승인 전.\n\n견줌: 2026-12-19 · abcdef1 · 맞음', front: 'status: 승인 기다림', extra: own }))).toBe('승인 기다림')
     expect(state(doc())).toBe('승인함')
     // 승인하기 전에는 PR이 열려도 진행 중이 아니다
     expect(state(doc({ approval: '승인 전.' }), [pr()])).toBe('작성 중')

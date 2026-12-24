@@ -1,0 +1,307 @@
+/**
+ * 앱 문서에서 사용자가 고치고 승인하고 답할 때 글을 바꾸는 함수 (명세 133 PR 5). 글을 받아 글을 돌려준다: 파일 · git · 네트워크를 쓰지 않는다.
+ * 건드리지 않은 줄은 바이트까지 그대로다. 줄 끝(CRLF)도 그 글의 것을 따른다. 서버(appDocsWrite.ts)와 화면이 함께 쓴다.
+ */
+import { APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, unfenced, type SpecDoc } from './spec-doc.mjs'
+import { readTodo, TODO_FILE } from './dev-status.mjs'
+
+// ---------- 고치는 방식 ----------
+/** 직접 고치는 글의 길이 한도. 넘으면 말로 먼저 고친다 */
+export const LONG_DOC = 10_000
+export type DocWay = 'direct' | 'words' | 'read'
+export type DocWayWhy = 'about' | 'note' | 'done' | 'gathered' | 'long' | 'file'
+interface TabLike { id: string; folder?: string | undefined; file?: string | undefined; groups?: { items: (string | { folder: string })[] }[] | undefined }
+
+/** 글이 든 탭 (docs/about/index.yaml의 tabs). 어느 탭도 아니면 undefined이고 앱 소개로 본다 */
+export const docTabOf = (tabs: readonly TabLike[], path: string): string | undefined => tabs.find((x) => x.file === path || (x.folder && path.startsWith(`${x.folder}/`))
+  || x.groups?.some((g) => g.items.some((it) => (typeof it === 'string' ? it === path : path.startsWith(`${it.folder}/`)))))?.id
+
+/** 사용자가 그 글을 고치는 방식: 직접 · 말로 먼저 · 읽기만 (까닭과 함께) */
+export function docWay(path: string, o: { tab: string | undefined; chars: number; spec?: Pick<SpecDoc, 'archived' | 'state'> | null | undefined }): { way: DocWay; why?: DocWayWhy } {
+  if (!path.endsWith('.md')) return { way: 'read', why: 'file' }
+  if (path === TODO_FILE) return { way: 'read', why: 'gathered' }
+  if (path.includes('/archive/') || o.spec?.archived || (o.spec?.state === '완료' && path.startsWith('.agents/specs/'))) return { way: 'read', why: 'done' }
+  if (o.tab === 'goals' || o.tab === 'decisions') return o.chars > LONG_DOC ? { way: 'words', why: 'long' } : { way: 'direct' }
+  if (o.tab === 'specs' || o.tab === 'guides' || o.tab === 'standards') return { way: 'words' }
+  return { way: 'read', why: o.tab === 'notes' ? 'note' : o.tab === 'status' ? 'gathered' : 'about' }
+}
+
+// ---------- 머리말과 본문 ----------
+/** 머리말(그 뒤 줄 끝까지)과 본문. 이어 붙이면 원래 글이다 */
+export function splitFront(text: string): { front: string; body: string } {
+  const { body } = specFrontMatter(text)
+  return { front: text.slice(0, text.length - body.length), body }
+}
+const eolOf = (text: string) => (/\r\n/.test(text) ? '\r\n' : '\n')
+/** 고친 본문을 그 글의 머리말에 붙인 온 글. 편집기는 줄 끝을 \n으로 줄 수 있어, 바뀐 줄만 넣고 나머지 줄은 원래의 바이트를 둔다 */
+export function withBody(text: string, body: string): string {
+  const { front, body: old } = splitFront(text), raw = old.split('\n'), cr = eolOf(old) === '\r\n' ? '\r' : ''
+  const plain = (x: string) => x.replace(/\r$/gm, '')
+  for (const h of docHunks(plain(old), plain(body)).reverse()) {
+    const last = h.at + h.del.length === raw.length
+    raw.splice(h.at, h.del.length, ...h.add.map((l, i) => (last && i === h.add.length - 1 ? l : l + cr)))
+  }
+  return front + raw.join('\n')
+}
+
+export const FRONT_FIELDS = ['title', 'short', 'area', 'goal', 'summary', 'status'] as const
+export type FrontField = (typeof FRONT_FIELDS)[number]
+/** 머리말의 칸을 고친다. 고친 칸의 줄만 바뀌고, 없던 칸은 끝에 더한다. 빈 글이면 그 줄을 지운다 */
+export function setFront(text: string, fields: Partial<Record<FrontField, string>>): string {
+  const eol = eolOf(text), { front, body } = splitFront(text)
+  const lines = front ? front.replace(/\r?\n$/, '').split(/\r?\n/) : ['---', '---']
+  const has = specFrontMatter(text).fields
+  for (const k of FRONT_FIELDS) {
+    const v = fields[k]?.replace(/\s+/g, ' ').trim()
+    if (v === undefined || v === (has[k] ?? '')) continue
+    const at = lines.findIndex((l) => l.startsWith(`${k}:`))
+    // 영역은 목록([가, 나])으로 적을 수 있어 따옴표로 감싸지 않는다. 나머지는 YAML이 다르게 읽지 않게 감싼다
+    const line = `${k}: ${k === 'area' || /^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(v) ? v : JSON.stringify(v)}`
+    if (at >= 0) lines.splice(at, 1, ...(v ? [line] : []))
+    else if (v) lines.splice(lines.length - 1, 0, line)
+  }
+  return lines.join(eol) + eol + body
+}
+
+// ---------- 바뀐 곳 ----------
+/** 바뀐 곳 하나: a의 at째 줄부터 del을 빼고 add를 넣는다. to = b에서의 자리 */
+export interface DocHunk { at: number; to: number; del: string[]; add: string[] }
+export function docHunks(a: string, b: string): DocHunk[] {
+  const A = a.split('\n'), B = b.split('\n')
+  let s = 0, x = A.length, y = B.length
+  while (s < x && s < y && A[s] === B[s]) s++
+  while (x > s && y > s && A[x - 1] === B[y - 1]) { x--; y-- }
+  const n = x - s, m = y - s, out: DocHunk[] = []
+  if (!n && !m) return out
+  // 아주 큰 바꿈은 한 덩어리로 본다 (칸이 n×m이다)
+  if (n * m > 16_000_000) return [{ at: s, to: s, del: A.slice(s, x), add: B.slice(s, y) }]
+  const w = m + 1, T = new Uint32Array((n + 1) * w)
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) T[i * w + j] = A[s + i] === B[s + j] ? T[(i + 1) * w + j + 1]! + 1 : Math.max(T[(i + 1) * w + j]!, T[i * w + j + 1]!)
+  let i = 0, j = 0, h: DocHunk | null = null
+  while (i < n || j < m) {
+    if (i < n && j < m && A[s + i] === B[s + j]) { h = null; i++; j++; continue }
+    if (!h) out.push(h = { at: s + i, to: s + j, del: [], add: [] })
+    if (j >= m || (i < n && T[(i + 1) * w + j]! >= T[i * w + j + 1]!)) h.del.push(A[s + i++]!)
+    else h.add.push(B[s + j++]!)
+  }
+  return out
+}
+
+/** 그새 바뀐 글(theirs) 위에 내가 바꾼 곳(base → mine)을 얹는다. 같은 줄을 둘 다 고친 곳은 얹지 않고 missed로 준다 */
+export function mergeDoc(base: string, mine: string, theirs: string): { text: string; missed: DocHunk[] } {
+  const my = docHunks(base, mine), their = docHunks(base, theirs), missed: DocHunk[] = [], out = theirs.split('\n')
+  for (const h of [...my].reverse()) {
+    const end = h.at + h.del.length
+    // 맞닿은 자리도 겹친 것으로 본다: 어느 것이 먼저인지 모른다
+    if (their.some((t) => t.at <= end && t.at + t.del.length >= h.at)) { missed.unshift(h); continue }
+    const shift = their.filter((t) => t.at < h.at).reduce((k, t) => k + t.add.length - t.del.length, 0)
+    out.splice(h.at + shift, h.del.length, ...h.add)
+  }
+  return { text: out.join('\n'), missed }
+}
+
+const SECTION = /^\*\*([^*]+?)(?:\s*\([^)]*\))?\.\*\*|^#{1,6}[ \t]+(?:\d+\.[ \t]*)?(.+?)[ \t]*#*$/
+/** 그 줄이 든 칸의 이름 (바뀐 곳 위에 적는다) */
+export function sectionAt(text: string, line: number): string | null {
+  const lines = unfenced(text)
+  for (let i = Math.min(line, lines.length - 1); i >= 0; i--) { const m = SECTION.exec(lines[i]!); if (m) return m[1] ?? m[2] ?? null }
+  return null
+}
+
+// ---------- 앱이 적는 줄 ----------
+/** 사용자의 말을 한 줄로 */
+export const oneLineWords = (s: string) => s.replace(/\s+/g, ' ').trim()
+/** 공개 저장소에 적으면 안 되는 것: 이 컴퓨터의 경로와 대화의 링크 */
+const PRIVATE = /(?:\/Users\/|\/home\/)[^\s/]+|[A-Za-z]:\\Users\\|#\/agent\/|\bagent-chats\/|https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|[\w.-]+\.ts\.net)|https?:\/\/(?:www\.)?claude\.ai\/|https?:\/\/chatgpt\.com\/|https?:\/\/(?:chat\.openai|gemini\.google)\.com\//i
+export const privateIn = (s: string): string | null => PRIVATE.exec(s)?.[0] ?? null
+/** 앞의 글에 없던 비공개 글 (이미 있던 것은 그 글을 고친 사람의 것이다) */
+export const newPrivate = (before: string, after: string): string | null => docHunks(before, after).flatMap((h) => h.add).map(privateIn).find((x) => x !== null) ?? null
+
+/** 줄을 고르는 일은 울타리 밖만 보고, 바꾸는 일은 원문의 줄에 한다 */
+function edit(text: string, f: (seen: string[], raw: string[]) => boolean): string | null {
+  const { front, body } = splitFront(text), eol = eolOf(text), raw = body.split(/\r?\n/)
+  return f(unfenced(body), raw) ? front + raw.join(eol) : null
+}
+const PENDING = /^(\s*)(?:승인 전|미승인|아직[^.]*)\.?(?:\s*\d{4}-\d{2}-\d{2} 앱에서 승인을 취소함\.?)?\s*/
+const headAt = (seen: string[]) => seen.findIndex((l) => /^\*\*승인\.\*\*|^## 승인[ \t]*$/.test(l))
+/** 「승인」 칸의 첫 글이 있는 줄 (견줌 줄과 괄호뿐인 설명은 지나친다) */
+const firstIn = (seen: string[], at: number) => seen.findIndex((l, i) => i > at && !!l.trim() && !/^[-*_(\s]*견줌:/.test(l) && !/^\([^()]*\)$/.test(l.trim()))
+
+/** 단추로 한 승인을 적는 말 */
+export const approvalWords = (day: string, commit: string) => `${day} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\`.`
+/** 「승인」 칸의 첫 줄에 승인을 적는다. 앞의 승인과 사용자의 말은 그 아래에 남긴다. 칸이 없으면 글 끝에 만든다 */
+export function approveDoc(text: string, words: string): string {
+  return edit(text, (seen, raw) => {
+    const at = headAt(seen)
+    if (at < 0) { while (raw.length && !raw.at(-1)!.trim()) raw.pop(); raw.push('', `**승인.** ${words}`, ''); return true }
+    const inline = raw[at]!.startsWith('## ') ? null : raw[at]!.slice('**승인.**'.length)
+    if (inline?.trim()) {
+      const rest = PENDING.test(inline) ? inline.replace(PENDING, '').trim() : null
+      raw.splice(at, 1, `**승인.** ${words}${rest ? ` ${rest}` : ''}`, ...(rest === null ? ['', inline.trim()] : []))
+      return true
+    }
+    const first = firstIn(seen, at)
+    if (first >= 0 && PENDING.test(raw[first]!)) { const rest = raw[first]!.replace(PENDING, '').trim(); raw[first] = `${words}${rest ? ` ${rest}` : ''}` }
+    else if (inline === null) raw.splice(at + 1, 0, '', words)
+    else raw[at] = `**승인.** ${words}`
+    return true
+  })!
+}
+/** 승인을 취소한다: 첫 줄을 「승인 전」으로 하고 앞의 승인은 그 아래에 남긴다. 승인한 글이 아니면 null */
+export function cancelDoc(text: string, day: string): string | null {
+  if (!specApproval(text).approved) return null
+  const words = `승인 전. ${day} 앱에서 승인을 취소함.`
+  const out = edit(text, (seen, raw) => {
+    const at = headAt(seen), inline = raw[at]!.startsWith('## ') ? '' : raw[at]!.slice('**승인.**'.length).trim()
+    if (inline) raw.splice(at, 1, `**승인.** ${words}`, '', `취소한 승인: ${inline}`)
+    else { const first = firstIn(seen, at); raw[first] = `취소한 승인: ${raw[first]!.trim()}`; raw.splice(first, 0, words, '') }
+    return true
+  })!
+  return setFront(out, { status: '승인 기다림' })
+}
+/** 견준 결과를 「승인」 칸의 「승인 전」 줄 아래에 적는다. 앞의 견줌 줄은 바꾼다 */
+export function compareDoc(text: string, line: string): string {
+  return edit(text, (seen, raw) => {
+    const old = seen.findIndex((l) => /^[-*\s]*견줌:/.test(l))
+    if (old >= 0) { raw[old] = line; return true }
+    const at = headAt(seen)
+    if (at < 0) { while (raw.length && !raw.at(-1)!.trim()) raw.pop(); raw.push('', '**승인.** 승인 전.', '', line, ''); return true }
+    const inline = /^\*\*승인\.\*\*\s*\S/.test(raw[at]!), first = inline ? at : firstIn(seen, at)
+    raw.splice((first >= 0 ? first : at) + 1, 0, '', line)
+    return true
+  })!
+}
+
+/** 물음 하나 아래에 답을 적는다. 이미 답했거나 물음이 없으면 null. id = Q1, 번호 없는 물음(「내가 읽을 것」의 그 칸)은 Q */
+function answerIn(seen: string[], raw: string[], from: number, to: number, id: string, words: string): boolean {
+  const q = id === 'Q' ? /^(\s*)[-*][ \t]+\*\*정할 것\.\*\*/ : new RegExp(`^(\\s*)[-*][ \\t]+(?:\\*\\*)?${id}\\.`)
+  const at = seen.findIndex((l, i) => i >= from && i < to && q.test(l))
+  if (at < 0) return false
+  const pad = q.exec(seen[at]!)![1]!
+  let end = at + 1, last = at
+  for (; end < to; end++) {
+    const l = seen[end]!
+    if (!l.trim()) continue
+    if (/^\s*/.exec(l)![0].length <= pad.length) break
+    if (/^\s+[-*][ \t]+답:[ \t]*\S/.test(l)) return false
+    last = end
+  }
+  raw.splice(last + 1, 0, `${pad}  - 답: ${words}`)
+  return true
+}
+const rangeOf = (seen: string[], name: string): [number, number] | null => {
+  const at = seen.findIndex((l) => new RegExp(`^(?:\\*\\*${name}(?:\\s*\\([^)]*\\))?\\.?\\*\\*|#{2,6}[ \\t]+(?:\\d+\\.[ \\t]*)?${name}[ \\t]*$)`).test(l))
+  if (at < 0) return null
+  const end = seen.findIndex((l, i) => i > at && /^(?:\*\*[^*]+\.\*\*|#{1,6}[ \t])/.test(l))
+  return [at, end < 0 ? seen.length : end]
+}
+/** 명세 · 목표의 물음에 답을 적는다 */
+export const answerSpec = (text: string, id: string, day: string, words: string): string | null => edit(text, (seen, raw) => {
+  if (!/^Q\d*$/.test(id)) return false
+  const at = rangeOf(seen, id === 'Q' ? '내가 읽을 것' : '정할 것')
+  return !!at && answerIn(seen, raw, at[0], at[1], id, `${day} · ${oneLineWords(words)}`)
+})
+
+// ---------- 할 일 파일 ----------
+/** 할 일 하나의 줄들 [처음, 끝) */
+function todoAt(text: string, id: string): [number, number] | null {
+  const { body } = splitFront(text), lines = body.split(/\r?\n/)
+  let part = false
+  const order = (() => { const t = readTodo(text); return [...t.mine, ...t.next, ...t.later].map((x) => x.id) })()
+  if (order.filter((x) => x === id).length !== 1) return null
+  for (let i = 0; i < lines.length; i++) {
+    const h = /^##[ \t]+(.+?)[ \t]*$/.exec(lines[i]!)?.[1]
+    if (h !== undefined) { part = h === '내가 할 일' || h === '다음' || h === '나중에'; continue }
+    if (!part || !/^[-*][ \t]+\S/.test(lines[i]!)) continue
+    // 같은 줄 하나만 넣은 할 일 파일로 읽어 id를 견준다: id를 정하는 규칙은 readTodo 하나다
+    if (readTodo(`## 다음\n${lines[i]!}`).next[0]?.id !== id) continue
+    let end = i + 1
+    while (end < lines.length && !/^(?:[-*][ \t]+\S|#)/.test(lines[end]!)) end++
+    while (end > i + 1 && !lines[end - 1]!.trim()) end--
+    return [i, end]
+  }
+  return null
+}
+export const answerTodo = (text: string, todo: string, id: string, day: string, words: string): string | null => {
+  const at = todoAt(text, todo)
+  return at && edit(text, (seen, raw) => /^Q\d+$/.test(id) && answerIn(seen, raw, at[0], at[1], id, `${day} · ${oneLineWords(words)}`))
+}
+/** 「했음」: 그 할 일의 줄을 지운다 (명세 규칙 「끝낸 일은 줄을 지운다」) */
+export const doneTodo = (text: string, id: string): string | null => {
+  const at = todoAt(text, id)
+  return at && edit(text, (_, raw) => { raw.splice(at[0], at[1] - at[0]); return true })
+}
+/** 「할 일 더하기」: 「다음」의 끝에 한 줄. 갈래가 없으면 null */
+export const addTodo = (text: string, words: string): string | null => edit(text, (seen, raw) => {
+  const at = seen.findIndex((l) => /^##[ \t]+다음[ \t]*$/.test(l))
+  if (at < 0) return false
+  let end = seen.findIndex((l, i) => i > at && /^##?[ \t]/.test(l))
+  if (end < 0) end = raw.length
+  while (end > at + 1 && !raw[end - 1]!.trim()) end--
+  const line = `- **${oneLineWords(words).replace(/\*\*/g, '').replace(/\.$/, '')}.**`
+  raw.splice(end, 0, ...(end === at + 1 ? ['', line] : [line]))
+  return true
+})
+
+// ---------- 비전에 더할 생각 ----------
+const IDEA = /^\d+\.\s+\*\*(.+?)\.?\*\*/
+/** 그 줄에 승인한 날짜를 적는다. 이미 승인했거나 없으면 null */
+export const approveIdea = (text: string, title: string, day: string): string | null => edit(text, (seen, raw) => {
+  const r = rangeOf(seen, '비전에 더할 것')
+  const at = r ? seen.findIndex((l, i) => i > r[0] && i < r[1] && IDEA.exec(l)?.[1] === title) : -1
+  if (at < 0 || ideaApproved(raw[at]!)) return false
+  raw[at] = `${raw[at]!.trimEnd()} (승인: ${day})`
+  return true
+})
+export const ideaApproved = (line: string): string | null => /\(승인: (\d{4}-\d{2}-\d{2})\)\s*$/.exec(line)?.[1] ?? null
+
+// ---------- 사용자가 직접 고친 승인한 글 ----------
+const condition = (l: string) => /^[-*][ \t]+(?:\[([ xX])\][ \t]*)?(?:\*\*)?(C\d+[a-z]?)\.(.*)$/.exec(l)
+/** 문구가 바뀐 완료 조건의 [x]를 지운다 */
+export function uncheckChanged(before: string, after: string): string {
+  const words = (t: string) => new Map(unfenced(splitFront(t).body).flatMap((l) => { const m = condition(l); return m ? [[m[2]!, m[3]!.trim()] as const] : [] }))
+  const old = words(before)
+  return edit(after, (seen, raw) => {
+    seen.forEach((l, i) => { const m = condition(l); if (m && /x/i.test(m[1] ?? '') && old.has(m[2]!) && old.get(m[2]!) !== m[3]!.trim()) raw[i] = raw[i]!.replace(/\[[xX]\]/, '[ ]') })
+    return true
+  })!
+}
+/**
+ * 사용자가 승인한 명세 · 목표를 직접 고쳐 저장한 글: 다섯 칸이 바뀌었으면 끝에 `고침:` 줄을 적고(그 저장이 승인이다) 문구가 바뀐 조건의 [x]를 지운다.
+ * 방법만 고쳤거나 승인하지 않은 글이면 그대로 둔다
+ */
+export function savedByUser(before: string, after: string, day: string, how = '사용자가 앱에서 직접 고침'): { text: string; sections: string[] } {
+  const sections = specApproval(before).approved ? changedAfterApproval(before, after).filter((s) => APPROVED_SECTIONS.includes(s)) : []
+  if (!sections.length) return { text: after, sections }
+  const eol = eolOf(after), out = uncheckChanged(before, after)
+  return { text: `${out.replace(/(?:\r?\n)*$/, '')}${eol}고침: ${day} · ${sections.join(' · ')} · ${how}${eol}`, sections }
+}
+
+// ---------- 말로 맡긴 글 ----------
+export interface DocPatch { path: string; before: string; after: string }
+/** 에이전트가 글로 낸 바뀌는 곳: 파일마다 `FILE: 경로` 뒤에 SEARCH/REPLACE 덩어리 (Aider의 꼴). 바뀌지 않은 줄은 옮겨 적지 않는다 */
+export function readPatches(answer: string): { path: string; find: string; put: string }[] {
+  const out: { path: string; find: string; put: string }[] = []
+  let path = '', at: 'find' | 'put' | null = null, find: string[] = [], put: string[] = []
+  for (const l of answer.split(/\r?\n/)) {
+    if (!at) {
+      const f = /^[ \t#*]*FILE:[ \t]*`?([^`\s]+)`?/.exec(l)
+      if (f) path = f[1]!
+      else if (/^<{5,} ?SEARCH\s*$/.test(l)) { at = 'find'; find = []; put = [] }
+    } else if (at === 'find' && /^={5,}\s*$/.test(l)) at = 'put'
+    else if (at === 'put' && /^>{5,} ?REPLACE\s*$/.test(l)) { out.push({ path, find: find.join('\n'), put: put.join('\n') }); at = null } else (at === 'find' ? find : put).push(l)
+  }
+  return out
+}
+/** 덩어리를 글에 넣는다. 찾는 글이 정확히 한 번 있어야 한다: 아니면 그 까닭을 던진다 */
+export function applyPatches(text: string, patches: readonly { find: string; put: string }[]): string {
+  const crlf = eolOf(text) === '\r\n'
+  let out = crlf ? text.replace(/\r\n/g, '\n') : text
+  for (const { find, put } of patches) {
+    if (!find.trim()) throw new Error('empty search text')
+    const at = out.indexOf(find)
+    if (at < 0 || out.indexOf(find, at + 1) >= 0) throw new Error(`${at < 0 ? 'not found' : 'found more than once'}: ${find.split('\n')[0]!.slice(0, 80)}`)
+    out = out.slice(0, at) + put + out.slice(at + find.length)
+  }
+  return crlf ? out.replace(/\n/g, '\r\n') : out
+}
