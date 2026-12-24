@@ -454,6 +454,11 @@ export const DEFAULT_SCREENS = [
   // 대화 기본 설정: 정하는 차례 · 대화 종류별 설정 표 하나 (12/1: 줄 = 기본 · 중앙 · 프로젝트 · 하위 · 피드백 · 앱 고치기 · 기록, 칸 = 계정 · 시작 권한 · 모델 · 노력 · 격리 · 직접 고른 대화.
   // 프로젝트 줄에 「1개 ›」, shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다) · 중앙
   ['settings-agent-account-roles', '#/settings/agents/conversation', '대화 종류별 설정'],
+  // 앱 개발 대화의 격리 (명세 134): 표 아래 한 줄의 「격리 켜기」 · 일하는 대화가 있어 누를 수 없음 · 누르면 묻는 창 · 켠 뒤 「격리됨」. 상태는 shots.mjs가 지어낸 답으로 바꾼다
+  ['settings-app-box', '#/settings/agents/conversation', '격리 켜기'],
+  ['settings-app-box-busy', '#/settings/agents/conversation', '격리 켜기'],
+  ['settings-app-box-confirm', '#/settings/agents/conversation', '확인 창', ['격리 켜기']],
+  ['settings-app-box-on', '#/settings/agents/conversation', '앱 개발 격리'],
   // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
   // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모). 아래 줄은 소개 「중앙이 하는 것과 남기는 것」 링크
@@ -666,6 +671,8 @@ export const PHONE_SCREENS = [
   ['phone-note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
   // 권한과 자동화 범위의 권한 단계 표 (12/1): 폰 폭에서는 줄마다 카드로 접히고 칸 이름을 앞에 붙인다
   ['phone-agent-permissions', '#/settings/agents/permissions', '권한 단계'],
+  // 폰에서는 격리를 켜지 못하고 이유를 본다 (명세 134)
+  ['phone-app-box', '#/settings/agents/conversation', '앱 개발 격리'],
   // 폰에서 앱 문서로 들어가는 길: 설정 › 앱 기본정보의 줄 (명세 133)
   ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],
   ['phone-docs', '#/settings/update', '승인할 글', '[data-ui="앱 문서 열기"]'],

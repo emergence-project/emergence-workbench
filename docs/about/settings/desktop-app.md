@@ -19,7 +19,7 @@ code: [apps/server/src/appKey.ts]
 - 맥에 Rust가 있으면 설치가 이 앱을 크롬 대신 자기 창(Tauri)으로 만듭니다. 창만 닫히고 서버는 계속 돌며, 논문 · GitHub 같은 바깥 링크는 기본 브라우저로 엽니다.
 - 창 크기 · 자리와 마지막에 보던 화면을 기억하고, 메뉴에서 설정(⌘,) · 업데이트 확인 · 새로 고침(⌘R)을 고릅니다.
 - Rust가 없으면 크롬의 전용 창으로 엽니다.
-- **앱 열쇠**: 서버는 설정 폴더에 열쇠 하나를 만들어 두고, 화면을 연 브라우저 · 창 · 폰에 줍니다. 보통은 나눠 주기만 하고, 열쇠가 없는 요청도 받습니다. 앱 고치기 대화의 OS 격리를 켜면(`pnpm app:box on`) 열쇠를 새로 만들고, 그때부터 열쇠가 있는 요청만 받습니다.
+- **앱 열쇠**: 서버는 설정 폴더에 열쇠 하나를 만들어 두고, 화면을 연 브라우저 · 창 · 폰에 줍니다. 보통은 나눠 주기만 하고, 열쇠가 없는 요청도 받습니다. 앱 고치기 대화의 OS 격리를 켜면([대화 기본 설정](#/about/settings/conversation-defaults)의 「격리 켜기」) 열쇠를 새로 만들고, 그때부터 열쇠가 있는 요청만 받습니다.
   - 이어지지 않은 브라우저는 앱 아이콘이나 `pnpm app:open`으로, 폰은 [폰에서 보기](#/about/settings/phone)의 QR로 잇습니다. QR과 `pnpm app:open`의 주소에는 열쇠 대신 한 번만 쓰는 번호가 들어갑니다. 크롬에 앱으로 설치한 창이 끊기면 `pnpm app:open:chrome`으로 잇습니다.
   - 이 컴퓨터의 브라우저는 열쇠를 이 앱의 포트에만 묶인 저장소에 둡니다. 쿠키에는 화면과 그림 · PDF · 받기만 읽는 값을 둡니다. 받기에는 연결된 저장소의 파일과 원고 묶음도 듭니다. 쿠키는 같은 컴퓨터의 다른 포트에도 가기 때문입니다. 폰의 쿠키는 인증서가 있는 폰 주소에만 갑니다.
 ### 목적
@@ -55,7 +55,7 @@ code: [apps/server/src/appKey.ts]
 - If the Mac has Rust, the install makes this app its own window (Tauri) instead of Chrome. Closing the window leaves the server running, and outside links such as papers and GitHub open in the default browser.
 - It remembers the window size and place and the last screen the user saw, and its menu has Settings (⌘,), Check for updates and Refresh (⌘R).
 - Without Rust it opens in a dedicated Chrome window.
-- **App key**: the server makes one key in its settings folder and gives it to each browser, window and phone that opens a screen. Normally it only hands the key out and still accepts requests without it. When the isolation of app-fixing conversations is turned on (`pnpm app:box on`), it makes a new key and from then on accepts only requests that carry it.
+- **App key**: the server makes one key in its settings folder and gives it to each browser, window and phone that opens a screen. Normally it only hands the key out and still accepts requests without it. When the isolation of app-fixing conversations is turned on (Turn on isolation in [Conversation defaults](#/about/settings/conversation-defaults)), it makes a new key and from then on accepts only requests that carry it.
   - A browser that is not linked yet is linked with the app icon or `pnpm app:open`, and a phone with the QR code in [On your phone](#/about/settings/phone). The QR code and the `pnpm app:open` address carry a one-time code instead of the key. If a window installed from Chrome loses the link, `pnpm app:open:chrome` restores it.
   - A browser on this computer keeps the key in storage tied to this app's port. The cookie holds only a value that reads the screen, pictures, PDFs and downloads (downloads include files and manuscript bundles of connected repositories), because a cookie also goes to other ports on the same computer. The phone's cookie goes only to the phone address, which has a certificate.
 ### Purpose
