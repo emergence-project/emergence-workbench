@@ -127,13 +127,18 @@ export const procName = (from: number, to: number) => t(`과정 ${from}${to > fr
 
 function StepLine({ s }: { s: Step }) {
   const agent = isAgentStep(s)
-  return (
+  const [open, setOpen] = useState(false)
+  // 격리 안에서 묻지 않고 돈 명령: 전체 글과 결과 (명세 134)
+  const log = [s.command, s.output].filter(Boolean).join('\n\n')
+  const line = (
     <div className={`ac-step${s.sub ? ' sub' : ''}`} data-ui="도구 줄">
       <span className="ac-tool mono">{agent ? t('하위 에이전트', 'Subagent') : s.tool}</span>
       <span className="ac-sum" title={s.summary}>{s.summary}</span>
       {s.outside && <Tag data-ui="범위 밖 태그" title={t('이 대화의 범위 밖을 읽었습니다', 'Read outside this conversation\'s scope')}>{t('범위 밖', 'Outside scope')}</Tag>}
+      {log && <TextButton sm className="ac-step-more" data-ui="명령 기록 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{s.failed ? t('실패', 'Failed') : t('결과', 'Result')} {open ? '▾' : '›'}</TextButton>}
     </div>
   )
+  return open ? <>{line}<pre className="ac-step-log mono">{log}</pre></> : line
 }
 
 const clock = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}` }

@@ -26,6 +26,7 @@ import { unreadShape, weighCard } from './critical.js'
 import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt } from './agentPrompts.js'
 import { nameByAgent, needsTitle, TITLE_BRIEF } from './agentChatTitle.js'
 import { applyNarrow, keepOn, lowerMode, narrowNote, noteChange } from './agentTrustNarrow.js'
+import { boxedCommand, boxedResult } from './agentBoxedLog.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
@@ -148,6 +149,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     let touched = new Set<string>()
     /** 결과를 기다리는 도구 호출의 단계 줄 (호출 id → 줄): 결과가 오면 done을 적는다. 다시 켜질 때 끊긴 명령을 가린다 (agentInterrupted.ts) */
     const running = new Map<string, Extract<ChatItem, { kind: 'step' }>>()
+    /** 그 가운데 명령과 결과를 남길 호출 (agentBoxedLog.ts) */
+    const logged = new Set<string>()
     try {
       const app = this.workOf(c)
       let p: { repo: string; title: string; appRoot?: string }
@@ -344,7 +347,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (e.type === 'session') { c.sessionId = e.id; delete c.resumeAt; this.write(c); continue }
         if (e.type === 'mark') { c.lastMark = e.uuid; continue }
         // 도구 결과: 차례를 새로 열지 않는다 (차례가 끝난 뒤 오는 뒤의 결과도). 끊긴 뒤 다시 켜지면 done이 없는 명령만 「결과 모름」이다
-        if (e.type === 'toolDone') { const s = running.get(e.id); if (s) { running.delete(e.id); s.done = true; this.write(c) } continue }
+        if (e.type === 'toolDone') { const s = running.get(e.id); if (s) { running.delete(e.id); s.done = true; if (logged.delete(e.id)) Object.assign(s, boxedResult(e)); this.write(c) } continue }
         if (e.type === 'delta') { this.drafting(c, e.text); continue }
         if (e.type === 'tasks') { if ((c.tasks ?? 0) !== e.count) { c.tasks = e.count || undefined; this.touch(c) } continue }
         if (e.type === 'job') { const jobs = applyJob(c.jobs, e.id, e.patch, now()); if (jobs !== c.jobs) { c.jobs = jobs; this.touch(c) } continue }
@@ -373,6 +376,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
           const s = describeStep(ctx, e.tool, e.input)
           const step: Extract<ChatItem, { kind: 'step' }> = { kind: 'step', at: now(), ...s, tool: s.tool.replace(MCP, ''), ...(e.sub && { sub: true }), ...(e.id && { done: false, call: e.id }) }
           if (e.id) running.set(e.id, step)
+          // 격리 안에서 묻지 않고 돈 명령은 전체 글과 결과를 남긴다 (명세 134)
+          if (app && e.id && e.tool === 'Bash' && sandboxed && sandboxUp) { logged.add(e.id); Object.assign(step, boxedCommand(step.summary, str(e.input.command))) }
           this.push(c, step)
           continue
         }
