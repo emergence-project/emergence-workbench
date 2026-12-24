@@ -4,11 +4,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { TODO_FILE } from '@rw/core'
-import type { Chat, NewChatBody } from '@rw/core/contract/agentChats'
+import type { NewChatBody } from '@rw/core/contract/agentChats'
 import type { SpecClaim } from '@rw/core/contract/appSpecs'
 import { appDocsReader, sha256, type PendingDocs } from './appDocs.js'
 import { appDocsChecker } from './appDocsCheck.js'
-import { appDocsWriter, type AppDocsWriter, type DocChats } from './appDocsWrite.js'
+import { appDocsWriter, type AppDocsWriter, type DocChat, type DocChats } from './appDocsWrite.js'
 import { appWorktrees, THIS_APP } from './appWorktree.js'
 
 export const DAY = '2026-12-25', SPEC = '.agents/specs/5-main.md', GOAL = '.agents/goals/2026-12-24-vision.md', RULES = '.agents/rules/development.md', TODO = TODO_FILE
@@ -80,7 +80,7 @@ export function fixture(files: Record<string, string> = {}) {
     g(other, 'add', '-A'); g(other, 'commit', '-qm', message); g(other, 'push', '-q', 'origin', 'main')
   }
   const onMain = (f: string) => g(origin, 'show', `main:${f}`)
-  const st = { prs: [] as FakePr[], checks: 'SUCCESS', conflict: false, down: false, calls: [] as string[][], failMerge: '' }
+  const st: { prs: FakePr[]; checks: string; conflict: boolean; down: boolean; calls: string[][]; failMerge: string } = { prs: [], checks: 'SUCCESS', conflict: false, down: false, calls: [], failMerge: '' }
   const head = (p: FakePr) => g(origin, 'rev-parse', p.branch).trim()
   const changed = (p: FakePr) => g(origin, 'diff', '--name-only', `main...${p.branch}`).split('\n').filter(Boolean)
   const gh = async (_dir: string, args: string[]): Promise<string> => {
@@ -106,16 +106,16 @@ export function fixture(files: Record<string, string> = {}) {
   }
   const work = appWorktrees(root, base, undefined, { ...THIS_APP, checks: [] }, gh)
   // 대화
-  const claims: SpecClaim[] = [], sent: { id: string; text: string }[] = [], made: NewChatBody[] = [], rows = new Map<string, Chat>()
-  const say = { error: null as string | null }
+  const claims: SpecClaim[] = [], sent: { id: string; text: string }[] = [], made: NewChatBody[] = [], rows = new Map<string, DocChat>()
+  const say: { error: string | null } = { error: null }
   const chats: DocChats = {
     get: (id) => { const c = rows.get(id); if (!c) throw new Error('no chat'); return c },
     send: (id, m) => { sent.push({ id, text: m.text }) },
-    create: (b, link) => { made.push(b); const c = { id: link?.opened?.id ?? `made-${made.length}`, state: 'running', items: [] } as unknown as Chat; rows.set(c.id, c); return c },
+    create: (b, link) => { made.push(b); const c: DocChat = { id: link?.opened?.id ?? `made-${made.length}`, state: 'running', items: [] }; rows.set(c.id, c); return c },
     specClaims: async () => ({ claims, at: null, error: say.error }),
   }
   /** 대화가 글로 답하고 끝났다 */
-  const answer = (id: string, text: string) => rows.set(id, { id, state: 'idle', items: [{ kind: 'text', at: DAY, text }] } as unknown as Chat)
+  const answer = (id: string, text: string) => rows.set(id, { id, state: 'idle', items: [{ kind: 'text', at: DAY, text }] })
   const claim = (o: { id?: string; pr: number; spec?: string }): SpecClaim => ({ spec: o.spec ?? SPEC, by: 'line', pr: o.pr, url: '', title: '', branch: 'x', draft: true, empty: false, updated: DAY, stalled: false, holder: o.id ? { kind: 'chat', id: o.id, title: '', state: 'idle', live: false } : { kind: 'outside' } })
   /** 이 서버가 다시 켜진 것처럼 새로 만든다 */
   const start = () => {

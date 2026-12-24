@@ -47,7 +47,7 @@ export function withBody(text: string, body: string): string {
 export const FRONT_FIELDS = ['title', 'short', 'area', 'goal', 'summary', 'status'] as const
 export type FrontField = (typeof FRONT_FIELDS)[number]
 /** 머리말의 칸을 고친다. 고친 칸의 줄만 바뀌고, 없던 칸은 끝에 더한다. 빈 글이면 그 줄을 지운다 */
-export function setFront(text: string, fields: Partial<Record<FrontField, string>>): string {
+export function setFront(text: string, fields: Partial<Record<FrontField, string | undefined>>): string {
   const eol = eolOf(text), { front, body } = splitFront(text)
   const lines = front ? front.replace(/\r?\n$/, '').split(/\r?\n/) : ['---', '---']
   const has = specFrontMatter(text).fields

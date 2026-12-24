@@ -163,6 +163,8 @@ function readConditions(section, left) {
   return { list, unnumbered: list.length ? 0 : unnumbered }
 }
 
+/** 「내가 읽을 것」의 네 칸 이름 */
+export const BRIEF_PARTS = ['변경', '정할 것', '위험', '확인할 것']
 /** 「내가 읽을 것」의 네 칸 */
 function readBrief(section) {
   if (section === null) return null

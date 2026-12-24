@@ -104,3 +104,5 @@ export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]
 export function changedAfterApproval(approvedText: string, text: string): string[]
 export function readSpecDoc(text: string, o: { file: string; prs?: readonly SpecPr[]; approvedText?: string | null; comparedText?: string | null; updated?: string | null }): SpecDoc
+/** 「내가 읽을 것」의 네 칸 이름 */
+export declare const BRIEF_PARTS: readonly string[]

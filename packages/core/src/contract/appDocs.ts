@@ -113,6 +113,7 @@ export type AppDocReach = z.infer<typeof AppDocReach>
 /** 할 일을 맡은 대화 */
 export const AppDocTodoTake = z.object({ todo: z.string().min(1).max(500) }).strict()
 export const AppDocChat = z.object({ chat: z.string() }).strict()
+export type AppDocChat = z.infer<typeof AppDocChat>
 
 export const AppDoc = z.object({
   /** 저장소 기준 경로 */
@@ -204,6 +205,8 @@ export const AppDocFile = z.object({
   text: nullable,
   /** 온 글의 sha256. 고치거나 승인할 때 화면에 보인 글로 돌려준다 */
   hash: nullable,
+  /** 승인한 뒤 다섯 칸이 바뀐 글이면 승인한 때의 글 (「바뀐 곳」) */
+  approved: nullable,
   size: z.number().int(),
   updated: nullable,
   locked: z.boolean(),

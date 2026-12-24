@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   addTodo, answerSpec, answerTodo, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, compareDoc, docHunks, docWay, doneTodo, mergeDoc, newPrivate, oneLineWords, privateIn,
-  readTodo, sameSpec, savedByUser, setFront, specApproval, TODO_FILE, withBody, type FrontField, type SpecDoc,
+  readTodo, sameSpec, savedByUser, setFront, specApproval, TODO_FILE, withBody, type SpecDoc,
 } from '@rw/core'
 import { APP_RID, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
 import type { SpecClaims } from '@rw/core/contract/appSpecs'
@@ -26,11 +26,13 @@ import { highRiskFiles } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
+/** 앱 문서가 보는 대화의 칸 */
+export type DocChat = Pick<Chat, 'id' | 'state' | 'items' | 'merged'>
 /** 앱 문서가 쓰는 대화의 일 */
 export interface DocChats {
-  get(id: string): Chat
+  get(id: string): DocChat
   send(id: string, m: { text: string }): unknown
-  create(b: NewChatBody, link?: { typed?: boolean; opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } }): Chat
+  create(b: NewChatBody, link?: { typed?: boolean; opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } }): DocChat
   specClaims(): Promise<SpecClaims>
 }
 
@@ -268,7 +270,7 @@ export function appDocsWriter(d: WriteDeps) {
     if (sha256(cur.text) !== b.hash) return stale(cur)
     if (b.op === 'save' || b.op === 'front') {
       editable(cur)
-      return direct(cur, b.op === 'save' ? withBody(cur.text, b.body) : setFront(cur.text, b.fields as Partial<Record<FrontField, string>>), b.op)
+      return direct(cur, b.op === 'save' ? withBody(cur.text, b.body) : setFront(cur.text, b.fields), b.op)
     }
     if (!spec) throw new WorkbenchError(400, t('승인하는 글이 아닙니다', 'This doc is not one to approve'))
     if (b.op === 'approve') {

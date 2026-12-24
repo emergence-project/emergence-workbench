@@ -390,11 +390,11 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
       if (from) {
         const d = m && (await freshPrs(), await drafts(m)).find((x) => x.source.id === from && x.path === rel)
         const text = d && d.text !== null ? shown(rel, d.text, from) : null
-        return d && text !== null ? { path: rel, from, text, hash: sha256(text), size: Buffer.byteLength(text), updated: d.updated, locked: lockedIn(m, rel), fullPath: d.file } : null
+        return d && text !== null ? { path: rel, from, text, hash: sha256(text), approved: null, size: Buffer.byteLength(text), updated: d.updated, locked: lockedIn(m, rel), fullPath: d.file } : null
       }
       if (!m) {
         const d = bundled().get(rel)
-        return d ? { path: rel, from: null, text: d.text, hash: sha256(d.text), size: Buffer.byteLength(d.text), updated: null, locked: false, fullPath: d.file } : null
+        return d ? { path: rel, from: null, text: d.text, hash: sha256(d.text), approved: null, size: Buffer.byteLength(d.text), updated: null, locked: false, fullPath: d.file } : null
       }
       const b = m.blobs.get(rel)
       if (!b || !open(rel) || touchesSecret(rel)) return null
@@ -404,8 +404,8 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
         if (!buf.includes(0)) text = buf.toString('utf8')
       }
       if (text !== null) text = shown(rel, text)
-      const here = path.join(root, rel)
-      return { path: rel, from: null, text, hash: text === null ? null : sha256(text), size: b.size, updated: m.updated.get(rel) ?? null, locked: lockedIn(m, rel), fullPath: fs.existsSync(here) ? here : null }
+      const here = path.join(root, rel), was = m.seen.get(rel)?.approvedText ?? null
+      return { path: rel, from: null, text, hash: text === null ? null : sha256(text), approved: was !== null && text !== null && text === m.texts.get(rel) && changedAfterApproval(was, text).length ? was : null, size: b.size, updated: m.updated.get(rel) ?? null, locked: lockedIn(m, rel), fullPath: fs.existsSync(here) ? here : null }
     },
 
     async now(rel, from) {
