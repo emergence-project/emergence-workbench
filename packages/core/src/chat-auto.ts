@@ -8,11 +8,11 @@ import { alternatives, certainHeredoc, evalFlags, expandBraces, expandWords, has
 import { GAP_PROGRAM, readings, reclosed, variants } from './chat-readings.js'
 import { ghReadRemoved } from './chat-gh.js'
 import { uniqNames } from './chat-readonly.js'
-import { sedWrites } from './chat-sed.js'
+import { sedScripts, sedWrites } from './chat-sed.js'
 import { GIT_VALUE, hashesOnly, markQuotedSubst, VAR_PROGS, VarWatch, XARGS_WORD } from './chat-vars.js'
 import { codeSpawns, codeTouchesOutside } from './chat-pycode.js'
 import { heredocBodiesRemoved, ownCleanupRemoved } from './chat-cleanup.js'
-import { gitOutside, looksLikePath, pathPart, pathWord, pathWords } from './chat-place.js'
+import { gitOutside, looksLikePath, normalize, pathPart, pathWord, pathWords } from './chat-place.js'
 import { leading } from './chat-lead.js'
 import { xargsCommands, xargsInner } from './chat-xargs.js'
 
@@ -515,23 +515,6 @@ function kindOf(prog: string, args: string[]): ChatKind {
   return 'run'
 }
 
-/**
- * sed의 스크립트일 수 있는 낱말들: -e 값(-ne'…' 처럼 붙여 쓴 것도) · --expression=값, 없으면 첫 낱말.
- * 첫 낱말이 빈 것일 수 있으면($u · 치환) 그다음도, 빈칸이 든 낱말(파일 이름일 리가 적다)도 스크립트로 읽어 본다
- */
-function sedScripts(args: string[], strict = false): string[] {
-  const out: string[] = []
-  for (let n = 0; n < args.length; n++) {
-    const m = /^(?:-[a-zA-Z]*?e|--expression=?)(.*)$/s.exec(args[n]!)
-    if (m) out.push(m[1] || (args[++n] ?? ''))
-  }
-  const named = args.filter((a) => !a.startsWith('-'))
-  const first = named.findIndex((a) => !/^(\$\{?\w+\}?|SUBST|\$\(\)|``)+$/.test(a))
-  // strict: 스크립트 자리의 낱말만 (빈칸이 든 파일 이름 "new file.txt" 를 스크립트로 읽지 않는다)
-  return [...out, ...(out.length ? [] : named.slice(0, first + 1)), ...(strict ? [] : named.filter((a) => /\s/.test(a)))]
-}
-
-
 function touchesOutside(p: string, o: Where): boolean {
   // 중괄호로 여럿이 되는 경로는 하나라도 밖이면 밖이다 ({a,~/x}). 다 펼치지 못할 만큼 많으면 어디인지 모르니 밖으로
   const alts = expandBraces([p])
@@ -548,16 +531,6 @@ function outsideOne(p: string, o: Where): boolean {
   const raw = expanded.startsWith('/') ? expanded : `${cwd}/${expanded}`, abs = normalize(raw)
   // 임시 폴더는 .. 를 푼 뒤에 본다(/tmp/../etc/passwd 는 아니다). 프로젝트가 /tmp 안이면 그 안은 inside 로 본다(git 내부 판정). inside 에는 .. 를 풀기 전의 글(raw)도 준다
   return !((abs === '/tmp' || abs.startsWith('/tmp/')) && abs !== cwd && !abs.startsWith(`${cwd}/`) && reallyTemp(raw)) && !o.inside(abs, raw)
-}
-
-/** /a/b/../c → /a/c (따로 path 모듈 없이, core는 브라우저에서도 돈다) */
-function normalize(abs: string): string {
-  const out: string[] = []
-  for (const part of abs.split('/')) {
-    if (!part || part === '.') continue
-    if (part === '..') out.pop(); else out.push(part)
-  }
-  return `/${out.join('/')}`
 }
 
 /** 실행 프로그램의 이름: 꾸러미 관리자 · 스크립트 도구는 하위 명령까지 (pnpm test · npm run build), git은 하위 명령까지 */
