@@ -51,7 +51,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 평소 7~8분 걸려 10분에서는 느린 날에 취소됐다 (12/24, 사용자 결정)
+    timeout-minutes: 15
     steps:
       # 브랜치 이름은 claude/… · codex/… (소개 › 관리 방침 「반영 흐름」, 11/27 점검 6-4). 바깥 fork PR은 이름을 묻지 않는다
       # Dependabot의 보안 · 의존성 PR(dependabot/…)도 받는다 (12/12): 막으면 보안 패치가 모두 이 단계에서 멈춘다
