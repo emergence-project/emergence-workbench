@@ -7,7 +7,7 @@
 #   화면 문구 용어집(scripts/ci/wording.json terms)을 아래 wording으로 옮겼다. 남은 수(max)는 그대로 wording.json에 있다.
 #   화면 부위의 영어 이름(apps/web/src/uiNames.en.json)은 화면 부위마다의 번역표라 따로 둔다.
 #   kind: screen 줄은 소개 › 화면 요소 이름의 본문이 된다: 고친 뒤 pnpm names:about을 돌린다.
-# 칸 kind: 없으면 낱말, screen이면 화면 요소 이름(소개 › 화면 요소 이름이 이 줄만 보인다), field면 양식의 칸 이름(.agents/forms.md 「칸 이름」과 같다).
+# 칸 kind: 없으면 낱말, screen이면 화면 요소 이름(소개 › 화면 요소 이름이 이 줄만 보인다), field면 양식의 칸 이름(.agents/forms/field-names.md와 같다).
 names:
   # 승인한 이름 (12/5 사용자 승인)
   - name: 허락
@@ -254,7 +254,7 @@ names:
       en: []
     source: 12/9 사용자 결정 「브랜치는 브랜치로 불러」
 
-  # 양식의 칸 이름 (명세 133 PR 6c, 12/24 사용자 결정): 뜻이 같은 칸은 이 이름만 쓴다. 칸은 .agents/forms.md에 있다.
+  # 양식의 칸 이름 (명세 133 PR 6c, 12/24 사용자 결정): 뜻이 같은 칸은 이 이름만 쓴다. 칸은 .agents/forms/에 있다.
   # 쓰지 않을 말은 칸의 이름으로 쓸 때만 피한다. 「(칸 이름으로)」를 붙여 화면 문구 검사가 문장 속의 같은 말을 세지 않게 한다. 시험은 apps/server/src/agentForms.test.ts.
   # 예외: 저장된 꼴(파일의 칸 키 · 이미 적힌 제목 「종결 조건」 등 · data-ui 이름)은 옛 말을 그대로 두고 읽는다.
   - name: 결론

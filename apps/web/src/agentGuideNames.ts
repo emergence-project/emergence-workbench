@@ -15,7 +15,7 @@ export type GuideTarget =
   | { kind: 'locks' }
 /** 탭이 스스로 그리는 화면 */
 export type GuidePage = Exclude<GuideTarget, { kind: 'doc' }>
-export type GuideBundleId = 'rules' | 'skills' | 'manage'
+export type GuideBundleId = 'forms' | 'rules' | 'skills' | 'manage'
 
 /** 화면마다 주소 하나: #/docs/guides/<환경 · 묶음 · locks> */
 export const guideRoute = (to: GuidePage): Route => ({ page: 'docs', view: 'guides', id: to.kind === 'locks' ? 'locks' : to.id })
@@ -23,7 +23,7 @@ export function guidePageOf(id: string): GuidePage | undefined {
   const env = AGENT_ENVS.find((x) => x === id), bundle = BUNDLE_IDS.find((x) => x === id)
   return env ? { kind: 'env', id: env } : bundle ? { kind: 'bundle', id: bundle } : id === 'locks' ? { kind: 'locks' } : undefined
 }
-const BUNDLE_IDS: readonly GuideBundleId[] = ['rules', 'skills', 'manage']
+const BUNDLE_IDS: readonly GuideBundleId[] = ['forms', 'rules', 'skills', 'manage']
 
 const ENV_NAME: Record<AgentEnv, () => string> = {
   central: () => t('중앙', 'Central'),
@@ -36,7 +36,8 @@ export const envName = (id: AgentEnv): string => ENV_NAME[id]()
 /** 왼쪽 목록의 하위 줄 = 첫 화면의 상자, 같은 이름과 차례 (C28). 첫 화면(AgentGuideHome)도 이 목록으로 그린다. */
 export function guideSubs(d: AgentEnvironments): { key: string; name: string; to: GuideTarget }[] {
   return [
-    ...[d.docs.agents, d.docs.forms].flatMap((x) => (x ? [{ key: x.path, name: x.title[lang], to: { kind: 'doc' as const, path: x.path } }] : [])),
+    ...(d.docs.agents ? [{ key: d.docs.agents.path, name: d.docs.agents.title[lang], to: { kind: 'doc' as const, path: d.docs.agents.path } }] : []),
+    ...(d.docs.forms.length ? [{ key: 'forms', name: bundleName('forms'), to: { kind: 'bundle' as const, id: 'forms' as const } }] : []),
     ...AGENT_ENVS.map((id) => ({ key: id, name: envName(id), to: { kind: 'env' as const, id } })),
   ]
 }

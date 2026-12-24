@@ -191,9 +191,10 @@ export function docsModel({ list, index, about, lang, paired, moved }: ModelInpu
   const specsOf = (goal: SpecRow) => allRows.filter((r) => r.spec?.kind === 'spec' && !r.design && r.goal === goalIdOf(goal.path))
 
   // ---------- 탭과 자리 ----------
-  // 폴더가 있으면 폴더로 정한다: 낱장으로 더한 글의 자물쇠는 그 글에 보인다
+  // 폴더가 있으면 폴더로 정한다: 낱장으로 더한 글의 자물쇠는 그 글에 보인다.
+  // 왼쪽에 제 줄이 있는 묶음(양식)은 빼고 본다: 글마다 켜고 끄는 자물쇠가 탭의 자리를 바꾸지 않는다
   const isLocked = (tab: DocTab) => {
-    const dirs = groupsOf(tab).flatMap((g) => g.items.flatMap((it) => (typeof it === 'string' ? [] : [`${it.folder}/`])))
+    const dirs = groupsOf(tab).filter((g) => !g.rows).flatMap((g) => g.items.flatMap((it) => (typeof it === 'string' ? [] : [`${it.folder}/`])))
     const at = dirs.length ? dirs : [...(tab.folder ? [`${tab.folder}/`] : []), ...(tab.file ? [tab.file] : []), ...groupsOf(tab).flatMap((g) => g.items.filter((it) => typeof it === 'string'))]
     return at.length > 0 && at.every(locked)
   }
@@ -215,7 +216,8 @@ export function docsModel({ list, index, about, lang, paired, moved }: ModelInpu
 
   return {
     admin, lang, tabs, tab: (id: string) => tabs.find((x) => x.id === id), raw: (id: string) => shownTabs.find((x) => x.id === id),
-    groups, bundle: (tabId: string, id: string) => groups(tabId).flatMap((g) => g.items).find((it): it is BundleCard => it.kind === 'bundle' && it.id === id),
+    /** rows: 왼쪽에 하위 줄이 있는 묶음만 */
+    groups, bundle: (tabId: string, id: string, rows?: boolean) => groups(tabId).filter((g) => !rows || g.rows).flatMap((g) => g.items).find((it): it is BundleCard => it.kind === 'bundle' && it.id === id),
     aboutGroups, aboutPage: (id: string) => aboutGroups.flatMap((g) => g.pages).find((p) => p.id === id),
     /** 초안들이 있는 곳 전부 */
     sources: (list?.drafts ?? []).flatMap((d) => d.sources),

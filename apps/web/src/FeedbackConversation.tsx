@@ -36,7 +36,7 @@ export const whenOf = (at: string) => {
   const p = (n: number) => String(n).padStart(2, '0')
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
-/** 처리 기록의 칸 이름 (이름의 정본은 .agents/forms.md 「피드백의 답」). 저장 칸은 그대로다 */
+/** 처리 기록의 칸 이름 (이름의 정본은 .agents/forms/feedback-answer.md). 저장 칸은 그대로다 */
 export const FIELD_NAME = { understood: t('목표', 'Goal'), cause: t('이유', 'Reason'), note: t('변경', 'Changes') }
 /** 질문에 답한 처리는 바꾼 것이 없으니 「결론」 */
 export const handlingName = (state: string | undefined): string => (state === '답변' ? t('결론', 'Conclusion') : FIELD_NAME.note)

@@ -79,13 +79,15 @@ export const GuideDoc = z.object({
   envs: z.array(z.enum(AGENT_ENVS)),
   /** 이 글과 짝인 소개 절 (<쪽>/<절>): 결정과 이유를 글 끝에 잇고, 옛 소개 주소를 이 글로 보낸다 */
   about: z.string().nullable(),
+  /** 묶음 화면에서 이 글이 든 갈래의 이름 (양식) */
+  group: Words.optional(),
 }).strict()
-export type GuideDoc = z.infer<typeof GuideDoc>
+export type GuideDoc =z.infer<typeof GuideDoc>
 
 export const GuideDocs = z.object({
   agents: GuideDoc.nullable(),
-  /** 양식 (.agents/forms.md) */
-  forms: GuideDoc.nullable(),
+  /** 양식 (.agents/forms/), 그 폴더의 README.md에 적은 차례대로 */
+  forms: z.array(GuideDoc),
   rules: z.array(GuideDoc),
   skills: z.array(GuideDoc),
   design: GuideDoc.nullable(),

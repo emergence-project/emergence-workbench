@@ -69,7 +69,7 @@ describe('소개 절 확인 기록 (about.yaml, 11/11 안 C′)', () => {
   it('PR 서식의 Before · After 머리는 전 · 후로, How부터는 읽지 않는다', () => {
     const body = '* 정의 고치기\n\nBefore:\n흐름이 없었다.\n\nAfter:\n- 흐름을 더했다.\n\nHow:\napps/web/src/a.tsx\n\n## Checks\n- [x] pnpm test'
     expect(summaryLines(body)).toEqual(['정의 고치기', '전', '흐름이 없었다.', '후', '흐름을 더했다.'])
-    // 지금 서식(.agents/forms.md 「PR 설명」): 이유 · 변경만 읽고 검증부터는 읽지 않는다. 글은 머리 옆에도 온다
+    // 지금 서식(.agents/forms/pull-request.md): 이유 · 변경만 읽고 검증부터는 읽지 않는다. 글은 머리 옆에도 온다
     const now = '* 정의 고치기\n\n이유: 흐름이 없었다.\n\n변경:\n- 흐름을 더했다.\n\n검증: pnpm test\n\n남은 일: 없음'
     expect(summaryLines(now)).toEqual(['정의 고치기', '전', '흐름이 없었다.', '후', '흐름을 더했다.'])
   })

@@ -16,7 +16,7 @@ const read = (file: string, missing: string): string => {
 export const RULE_PARTS = ['tasks', 'concepts', 'proofread', 'forms'] as const
 export const PART_HELP = 'Only this rule document: tasks = delegated-task rules (docs/agent-delegated-work.md), concepts = concept-note rules of the shared library, '
   + 'proofread = how to proofread a note or concept note when the user asks (docs/note-proofread.md), '
-  + 'forms = the fields of every report and text you write (.agents/forms.md)'
+  + 'forms = the fields of every report and text you write (.agents/forms/)'
 
 /** 맡긴 일의 규칙 */
 export const tasksDoc = (): string => read('agent-delegated-work.md', '(delegated-task rules document not found)')
@@ -28,7 +28,7 @@ export const tasksDoc = (): string => read('agent-delegated-work.md', '(delegate
  */
 export const proofreadDoc = (): string => read(currentLang() === 'ko' ? 'note-proofread.ko.md' : 'note-proofread.md', '(note proofreading guide not found)')
 
-/** 양식 (.agents/forms.md): 답 · 물음은 대화가 늘 받고, 나머지는 그 글을 쓸 때 이 part로 읽는다 (명세 133 C36) */
+/** 양식 (.agents/forms/): 답 · 물음은 대화가 늘 받고, 나머지는 그 글을 쓸 때 이 part로 읽는다 (명세 133 C36) */
 export const formsDoc = (): string => formsText() || '(forms document not found)'
 
 /** 연결할 때의 안내(INSTRUCTIONS)에 드는 한 줄 */

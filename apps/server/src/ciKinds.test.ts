@@ -24,7 +24,7 @@ function kinds(files: string[], o: { event?: string; count?: number } = {}) {
 
 describe('CI가 도는 PR (ci.yml changes)', () => {
   it('명세 · 목표 · 할 일 · 양식만 고친 PR은 check만 돌고 shots는 건너뛴다', () => {
-    for (const f of ['.agents/specs/133-dev-docs-screen.md', '.agents/specs/archive/1-a.md', '.agents/goals/a.md', '.agents/todo.md', '.agents/forms.md']) {
+    for (const f of ['.agents/specs/133-dev-docs-screen.md', '.agents/specs/archive/1-a.md', '.agents/goals/a.md', '.agents/todo.md', '.agents/forms/answer.md']) {
       expect(kinds([f, 'README.md']), f).toEqual({ code: 'false', check: 'true' })
       expect(ciCovers(f, THIS_APP.ciPaths!), f).toBe(true)
     }

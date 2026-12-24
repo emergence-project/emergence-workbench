@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { PROTECTED_LIST_FILE, protectedPaths } from './chat-protected.js'
-import { editProtected, okProtectedLabel, okProtectedPath, protectedGroups } from './protected-edit.js'
+import { denyWritePaths, editProtected, FIXED_PROTECTED, okProtectedLabel, okProtectedPath, protectedGroups } from './protected-edit.js'
 
 const md = fs.readFileSync(new URL(`../../../${PROTECTED_LIST_FILE}`, import.meta.url), 'utf8')
 const paths = () => protectedGroups(md).map((g) => [...g.paths])
@@ -41,6 +41,14 @@ describe('보호 목록 고치기 (할 일 33)', () => {
     for (const l of ['', ' 앞 공백', 'a: b', 'a`b', '한\n줄', 'x'.repeat(121)]) expect(okProtectedLabel(l), l).toBe(false)
     expect(() => editProtected(md, paths(), labels.map((l, i) => (i ? l : 'a: b')))).toThrow(/설명/)
     expect(() => editProtected(md, paths(), labels.slice(1))).toThrow(/설명/)
+  })
+  it('양식의 자물쇠는 글마다 끌 수 있다: 빼지 못하는 목록에 없다 (12/25 사용자 결정)', () => {
+    expect(FIXED_PROTECTED.filter((p) => p.startsWith('.agents/forms'))).toEqual([])
+    const out = editProtected(md, paths().map((g) => g.filter((p) => p !== '.agents/forms/answer.md')))
+    expect(protectedPaths(out)).toEqual(protectedPaths(md).filter((p) => p !== '.agents/forms/answer.md'))
+  })
+  it('셸 쓰기 막기는 고친 목록을 따르고, 목록에서 만들지 않은 줄은 둔다', () => {
+    expect(denyWritePaths(['a/', 'c.md'], ['a/', 'b.md'], ['a', 'b.md', 'mine'])).toEqual(['a', 'c.md', 'mine'])
   })
   it('비운 묶음 · 같은 경로 · 틀린 꼴은 거절한다', () => {
     const g = paths()

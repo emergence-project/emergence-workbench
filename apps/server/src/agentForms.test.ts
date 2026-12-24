@@ -1,12 +1,12 @@
-// 양식의 정본 .agents/forms.md (명세 133 C36 · C37): 화면이 보이는 글과 대화가 받는 글이 같은 파일이고, 고치면 함께 바뀐다
+// 양식의 정본 .agents/forms/ (명세 133 C36 · C37): 화면이 보이는 글과 대화가 받는 글이 같은 파일이고, 고치면 함께 바뀐다
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AGENT_ENVS } from '@rw/core/contract/agentEnvironments'
-import { ALWAYS_FORMS, fieldNames, FORMS_FILE, readForms, stripFrontMatter } from '@rw/core'
-import { agentEnvironment, guideDocs } from './agentEnvironments.js'
-import { chatForms, formFields, formsText } from './agentForms.js'
+import { ALWAYS_FORMS, fieldNames, formEntries, FORMS_DIR, FORMS_INDEX, protectedPaths, PROTECTED_LIST_FILE, readForms } from '@rw/core'
+import { agentEnvironment, docTitle, guideDocs } from './agentEnvironments.js'
+import { chatForms, formDocs, formFields, formsText } from './agentForms.js'
 import { agentGuide, GUIDE_KINDS } from './agentGuide.js'
 import { appFile } from './agentPaths.js'
 import { reportBrief, reportNudge } from './agentPrompts.js'
@@ -18,7 +18,8 @@ let root: string
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-forms-'))
   fs.cpSync(appFile('.agents/rules'), path.join(root, '.agents/rules'), { recursive: true })
-  for (const f of ['AGENTS.md', FORMS_FILE]) fs.copyFileSync(appFile(f), path.join(root, f))
+  fs.cpSync(appFile(FORMS_DIR), path.join(root, FORMS_DIR), { recursive: true })
+  fs.copyFileSync(appFile('AGENTS.md'), path.join(root, 'AGENTS.md'))
 })
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
@@ -31,6 +32,24 @@ const EXTRA = ['과정', '사용자 의견', '불편했던 점']
 describe('양식의 정본', () => {
   it('말할 때 다섯, 글로 남길 때 여섯 (명세 133 PR 6c)', () => {
     expect(heads(formsText())).toEqual(['답', '물음', '결과 보고', '알림', '중앙에 보고', '명세', '목표', '결정', 'PR 설명', '피드백의 답', '연구 보고서'])
+  })
+
+  it('폴더의 글은 모두 차례에 있고, 차례의 이름은 그 글의 제목과 같다', () => {
+    const entries = formEntries(read(FORMS_INDEX))
+    expect([FORMS_INDEX, ...entries.map((e) => e.path)].sort()).toEqual(fs.readdirSync(appFile(FORMS_DIR)).map((f) => FORMS_DIR + f).sort())
+    for (const e of entries) {
+      expect(docTitle(read(e.path), e.path).ko, e.path).toBe(e.name)
+      expect(/^# (.+)$/m.exec(read(e.path))?.[1], e.path).toBe(e.name)
+    }
+    // 이은 글에 링크가 남지 않고, 갈래와 홀로 선 글이 적힌 차례로 있다
+    expect(formsText()).not.toMatch(/\]\([\w-]+\.md\)/)
+    expect([...formsText().matchAll(/^##? (.+)$/gm)].map((m) => m[1])).toEqual(['양식', '나에게 말할 때', '글로 남길 때', '칸 이름', '그림과 말투'])
+  })
+
+  it('답 · 물음 · 결과 보고 · 명세 · 칸 이름만 잠근다 (12/25 사용자 결정)', () => {
+    const locks = protectedPaths(read(PROTECTED_LIST_FILE)).filter((p) => p.startsWith(FORMS_DIR))
+    expect(formEntries(read(FORMS_INDEX)).filter((e) => locks.includes(e.path)).map((e) => e.name)).toEqual(['답', '물음', '결과 보고', '명세', '칸 이름'])
+    expect(locks).toHaveLength(5)
   })
 
   it('칸은 모아 둔 이름 열여섯만 쓰고, 이름 사전의 칸 이름과 같다', () => {
@@ -56,28 +75,37 @@ describe('화면과 대화가 같은 글을 받는다 (명세 133 C36)', () => {
       const text = agentGuide({ kind, agent })
       for (const f of forms.filter((x) => (ALWAYS_FORMS as readonly string[]).includes(x.name))) expect(text, `${kind} ${agent} ${f.name}`).toContain(f.text)
       expect(text).not.toContain(forms.find((f) => f.name === '연구 보고서')!.text)
-      expect(text).toContain(FORMS_FILE)
+      expect(text).toContain(FORMS_DIR)
     }
     expect(chatForms()!.text).toContain('연구 보고서')
   })
 
   it('「양식」 화면의 글은 정본 그대로이고, MCP rules도 같은 글을 준다', () => {
-    expect(JSON.stringify(guideDocs())).toContain(FORMS_FILE)
-    expect(guideDocs().forms).toMatchObject({ path: FORMS_FILE })
-    expect(formsDoc()).toBe(stripFrontMatter(read(FORMS_FILE)))
+    const docs = guideDocs().forms
+    expect(docs.map((d) => d.path)).toEqual(formDocs().map((d) => d.path))
+    expect(docs[0]!.path).toBe(FORMS_INDEX)
+    // 갈래의 이름은 두 언어로, 받는 환경은 늘 받는 양식에만
+    const group = (file: string) => docs.find((d) => d.path === FORMS_DIR + file)!.group
+    expect([group('answer.md'), group('spec.md'), group('field-names.md')]).toEqual([{ ko: '나에게 말할 때', en: 'When talking to me' }, { ko: '글로 남길 때', en: 'When writing a text' }, undefined])
+    expect(docs.filter((d) => d.envs.length).map((d) => d.title.ko)).toEqual(['모든 양식의 규칙', '답', '물음'])
+    expect(formsDoc()).toBe(formsText())
   })
 
   it('글을 고치면 다음 대화의 지침 · 환경 화면 · 중앙에 보고가 함께 바뀐다', async () => {
-    const file = path.join(root, FORMS_FILE)
-    const edited = fs.readFileSync(file, 'utf8').replace('물은 것의 답을 첫 줄에 적는다.', '첫 줄에 답부터 적는다.').replace('- **위치.** PR 번호, 파일이나 화면의 주소, 피드백 기록을 적는다.', '- **위험.** 잘못되면 생기는 일을 적는다.')
-    fs.writeFileSync(file, edited)
+    const edit = (name: string, from: string, to: string) => {
+      const file = path.join(root, FORMS_DIR, name), text = fs.readFileSync(file, 'utf8')
+      expect(text).toContain(from)
+      fs.writeFileSync(file, text.replace(from, to))
+    }
+    edit('answer.md', '물은 것의 답을 첫 줄에 적는다.', '첫 줄에 답부터 적는다.')
+    edit('central-report.md', '- **위치.** PR 번호, 파일이나 화면의 주소, 피드백 기록을 적는다.', '- **위험.** 잘못되면 생기는 일을 적는다.')
     for (const kind of IN_APP) {
       expect(agentGuide({ kind, root })).toContain('첫 줄에 답부터 적는다.')
       expect(agentGuide({ kind, root })).not.toContain('물은 것의 답을 첫 줄에 적는다.')
     }
     for (const id of AGENT_ENVS.filter((e) => e !== 'outside')) {
       const env = await agentEnvironment(id, { root, boxed: false, appBoxed: false })
-      expect(env.files.find((f) => f.path === FORMS_FILE)?.text, id).toContain('첫 줄에 답부터 적는다.')
+      expect(env.files.find((f) => f.path === FORMS_DIR)?.text, id).toContain('첫 줄에 답부터 적는다.')
       expect(env.texts.map((x) => x.text).join('\n'), id).toContain('첫 줄에 답부터 적는다.')
     }
     for (const text of [reportBrief(root), reportNudge(root)]) {
@@ -112,7 +140,7 @@ describe('피할 칸 이름을 쓰지 않는다 (명세 133 C37)', () => {
 
   it('양식 · 명세 규칙 · 스킬 · PR 양식 · 지시문', () => {
     expect(avoided).toContain('끝낼 조건')
-    for (const f of [FORMS_FILE, '.agents/specs/README.md', '.github/pull_request_template.md', ...files('.agents/skills', /\.md$/), 'apps/server/src/centralBrief.ts', 'apps/server/src/agentPrompts.ts']) {
+    for (const f of [...files('.agents/forms', /\.md$/), '.agents/specs/README.md', '.github/pull_request_template.md', ...files('.agents/skills', /\.md$/), 'apps/server/src/centralBrief.ts', 'apps/server/src/agentPrompts.ts']) {
       const text = read(f)
       expect(avoided.filter((a) => text.includes(`**${a}.**`) || text.includes(`"- ${a}:"`) || new RegExp(`^(#+ ${a}|(- )?${a}:.*)$`, 'm').test(text)), f).toEqual([])
     }
