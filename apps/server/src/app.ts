@@ -35,6 +35,7 @@ import { outsideApp } from './adminApp.js'
 import type { AppPush } from './appPush.js'
 import { registerAbout } from './routes/about.js'
 import { registerAgentEnvironments } from './routes/agentEnvironments.js'
+import { registerAppDocs } from './routes/appDocs.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
 import { registerRules } from './routes/rules.js'
 import { registerNames } from './routes/names.js'
@@ -487,6 +488,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerFeedback(app, ctx)
   registerAbout(app, ctx)
   registerAgentEnvironments(app, ctx)
+  registerAppDocs(app, ctx)
   registerRules(app, ctx)
   registerNames(app)
   registerPlugins(app, ctx)

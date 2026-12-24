@@ -8,6 +8,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFile, execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+// 앱 문서 화면과 같은 함수로 읽는다 (명세 133). 아무것도 import하지 않는 .mjs라 설치 없이 돈다
+import { specApproval } from '../packages/core/src/spec-doc.mjs'
 
 const LIMIT_MS = 5000
 const MAX_LINES = 60
@@ -108,13 +110,6 @@ const mergedPrs = async () => {
   return [`받지 못함: ${r.why} — 로컬 기록(origin/main)`, ...local.out.trim().split('\n').filter(Boolean).map((l) => { const [h, d, s] = l.split('\t'); return `- ${h} ${clip(s)} · ${d}` })]
 }
 
-// 승인한 명세: 「**승인.**」이나 「## 승인」 뒤 첫 글에 승인한 날짜가 있고 「승인 전」 · 「아직」으로 시작하지 않는다.
-// 날짜가 없으면 승인 전으로 본다: 모르는 말을 승인으로 보이지 않게 (양식은 .agents/specs/README.md)
-const isApproved = (text) => {
-  const after = /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)([\s\S]*)/m.exec(text)?.[1] ?? ''
-  const first = after.split('\n').map((l) => l.trim()).find(Boolean) ?? ''
-  return /\d{4}-\d{2}-\d{2}|\b\d{1,2}\/\d{1,2}\b/.test(first) && !/^(?:#|\*\*(?!\d)|[-*_(\s]*(?:승인 전|미승인|아직))/.test(first)
-}
 // 진행 중인 명세: .agents/specs/에서 README.md와 archive/를 뺀 파일
 const specLines = (dir) => {
   let files
@@ -123,7 +118,7 @@ const specLines = (dir) => {
   return files.map((f) => {
     const text = fs.readFileSync(path.join(dir, f), 'utf8')
     const title = /^# (.+)$/m.exec(text)?.[1] ?? f
-    const approved = isApproved(text)
+    const { approved } = specApproval(text)
     return `- \`${f}\` ${clip(title)} · ${approved ? '승인함' : '승인 전'}`
   })
 }
