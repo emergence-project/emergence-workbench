@@ -59,6 +59,12 @@ export function commandCritical(cmd: string, depth = 0): Critical | undefined {
   return undefined
 }
 
+/**
+ * 자동 모드가 보는 줄의 크리티컬. readOnly = 판정이 줄 전체를 읽기나 gh 읽기로 보았다: 줄에 든 낱말(cat docs/curl.md · gh issue view)로는 묻지 않는다 (명세 132).
+ * 셸이 네트워크를 여는 파일 이름(/dev/tcp · /dev/udp)이 든 줄은 읽기여도 전처럼 본다
+ */
+export const lineCritical = (cmd: string, readOnly: boolean): Critical | undefined => (readOnly && !/\/dev\/(tcp|udp)\//.test(cmd) ? undefined : commandCritical(cmd))
+
 /** 허락 카드에서 크리티컬 판정이 보는 칸 (저장된 카드 · 판정이 막 만든 물음 둘 다) */
 export interface CardLike { tool: string; summary: string; does?: string | undefined; once?: boolean | undefined; critical?: string | undefined }
 /**
