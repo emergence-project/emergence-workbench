@@ -199,7 +199,7 @@ function braces(word: string): string[] {
 }
 /**
  * git 설정으로 적은 강제 올리기 (git -c · --config-env · GIT_CONFIG_KEY_n). rest = 하위 명령 자리부터의 낱말.
- * remote.x.mirror(= --mirror) · remote.x.push=+… (= +ref) · remote.x.receivepack(= --receive-pack) · 별칭(alias.p='push -f', alias.p=push 뒤의 -f). 값을 모르면(undefined) 켠 것으로 본다
+ * remote.x.mirror(= --mirror) · remote.x.push=+… (= +ref) · remote.x.receivepack(= --receive-pack) · 별칭(alias.p='push -f', alias.p=push 뒤의 -f). 모르는 값은 켠 것으로 본다
  */
 function forcedConfig(key: string, value: string | undefined, rest: string[]): boolean {
   if (/^alias\./i.test(key)) { const words = unquoted(value ?? '').split(/\s+/), at = words.indexOf('push'); return at >= 0 && pushForced([...words.slice(at + 1), ...rest]) }
