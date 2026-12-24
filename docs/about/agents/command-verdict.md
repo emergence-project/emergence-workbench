@@ -104,10 +104,6 @@ code:
   - 까닭: 되돌릴 수 있는 일로 자동 대화가 멈추지 않게(사용자 요청 12/14). 12/9에 걱정한 둘은 이렇게 막는다: 저장소 설정의 프로그램을 돌리지 않는 git 읽기만 쓰고, 셸의 자리는 절대 경로나 앞의 `cd <절대 경로>`로만 안다.
   - 다시 볼 때: 자동 대화의 명령이 모두 OS 격리 안에서 돌게 될 때.
   - 출처: #1310, 사용자 요청 12/14
-- **자동에서 읽기 줄은 줄에 든 낱말로 묻지 않는다.** (2026-12-24)
-  - 까닭: 파일 이름에 든 `curl` · `ssh` 같은 낱말 때문에 읽기만 하는 일이 멈췄다. 「편집 자동」의 읽기는 전부터 묻지 않았다. 앱이 줄을 읽기로 잘못 보면 묻지 않고 지나갈 수 있음은 감수한다.
-  - 다시 볼 때: 읽기로 잘못 본 명령이 지나간 때.
-  - 출처: 명세 132, 사용자 승인 12/24
 
 <!-- en -->
 - **Sorted by what they do** (10/28): the app sorts commands into **read** (ls, cat, grep, git log, inside the project and registered folders), **edit** (sed -i, mv), **delete** (rm, discarding changes), **run** (python, julia, pnpm test, unknown commands too), **web view** (web search, reading pages, and read-only `gh` commands) and **outside** (outside the folders, git push, writing with `gh`, installing, downloading).
@@ -176,7 +172,3 @@ code:
   - Why: an Auto conversation should not stop for a step that can be undone (user request 12/14). The two concerns of 12/9 are handled so: the app uses only git reads that run no program from repository config, and it knows the shell's folder only from absolute paths or a leading `cd <absolute path>`.
   - Revisit when: every Auto conversation runs its commands inside OS isolation.
   - Source: #1310, user request 12/14
-- **In Auto, a read-only line does not ask because of a word in it.** (2026-12-24)
-  - Why: words such as `curl` or `ssh` in a file name stopped work that only read. Reads in "Auto edit" did not ask before either. We accept that a line the app wrongly takes for a read can pass without a question.
-  - Revisit when: a command wrongly taken for a read has passed.
-  - Source: spec 132, user approval 12/24

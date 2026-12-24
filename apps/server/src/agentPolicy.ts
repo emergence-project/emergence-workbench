@@ -494,8 +494,7 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
   if (secret && touchesSecret(summary)) return secretAsk
   const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true, ...fresh(ctx) })
   if (anywhere === 'delete') return !secret && ctx.mode === 'auto' && ctx.restorable?.(cmd) === true ? { kind: 'allow' } : once('delete', t('삭제', 'Delete'))
-  // 줄 전체가 읽기이거나 gh 읽기면 줄에 든 낱말(cat docs/curl.md · gh issue view)로는 묻지 않는다: 편집 자동 수락과 같다 (명세 132). 비밀이 든 줄과
-  // 셸이 네트워크를 여는 파일 이름(/dev/tcp · /dev/udp)이 든 줄은 전처럼 본다
+  // 읽기 · gh 읽기뿐인 줄은 낱말(cat docs/curl.md)로 묻지 않는다 (명세 132). 비밀이 든 줄과 네트워크를 여는 파일 이름이 든 줄은 전처럼 본다
   const crit = !secret && (anywhere === 'read' || anywhere === 'web') && !/\/dev\/(tcp|udp)\//.test(bare) ? undefined : commandCritical(bare)
   if (crit) return once('outside', t(crit.ko, crit.en), crit.key)
   if (!secret && ctx.scope.kind === 'app' && FROZEN_INSTALL.test(cmd) && cmd.includes('--frozen-lockfile')) return { kind: 'allow' }
