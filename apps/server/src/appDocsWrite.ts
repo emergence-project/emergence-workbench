@@ -15,7 +15,7 @@ import {
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
-import { approveTell, bodyOf, byApp, closePr, diffOf, digest, dropText, front, handText, hasDir, isDue, Job, mainText, messageOf, nul, overlay, quoted, safeFile, sinceOf, STOP, Store, tellText, titleOf, unstick, wasPushed, wireOf, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
+import { alreadyMerged, answerText, approvedText, approveTell, bodyOf, byApp, cancelText, closePr, diffOf, digest, dropText, editedText, front, handText, hasDir, isDue, Job, mainText, messageOf, notFitting, notPublic, notPutYet, nul, otherPr, outsideDraft, overlay, quoted, safeFile, sinceOf, STOP, stoppedWhy, Store, taken, tellText, titleOf, unstick, wasPushed, wireOf, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
 import { chatId, LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
 import { sectionsSum, sha256 } from './appDocsApproval.js'
@@ -122,18 +122,18 @@ export function appDocsWriter(d: WriteDeps) {
     if (next === cur.text && !s.also?.length) throw new WorkbenchError(400, t('바뀐 것이 없습니다', 'Nothing changed'))
     const all = [{ path: cur.path, before: cur.text, after: next, locked: cur.locked }, ...(s.also ?? [])], locked = all.some((f) => f.locked)
     const secret = all.map((f) => newPrivate(f.before, f.after)).find(Boolean)
-    if (secret) throw new WorkbenchError(400, t(`공개 저장소에 올리지 않는 글이 있습니다: ${secret}. 이 컴퓨터의 경로와 대화의 링크를 빼세요`, `Some text must not go to the public repository: ${secret}. Remove paths of this computer and links to conversations`))
+    if (secret) throw notPublic(secret)
     const from = cur.source?.id ?? null
     let j = jobOn(cur.path, from)
-    if (j && (merging.has(j.id) || j.chat && j.state !== 'told')) throw new WorkbenchError(409, merging.has(j.id) ? t('앞의 고침을 합치는 중입니다. 잠시 뒤 다시 누르세요', 'The earlier change is being merged. Try again in a moment') : t('이 글의 PR을 에이전트에게 맡겼습니다. 끝난 뒤 다시 고치거나, 글 위의 알림에서 버리세요', 'An agent has the pull request of this doc. Edit again when it is done, or discard it from the notice above the doc'))
+    if (j && (merging.has(j.id) || j.chat && j.state !== 'told')) throw taken(merging.has(j.id))
     const under = new Map<string, string>()
     if (j) j = await fits(j, all, cur, under)
     const busy = all.find((f) => { const o = jobOn(f.path, from); return o && o !== j })
-    if (busy || (j && j.path !== cur.path)) throw new WorkbenchError(409, t(`함께 고친 다른 PR이 아직 끝나지 않았습니다: ${busy?.path ?? cur.path}`, `Another pull request that changes it is not finished yet: ${busy?.path ?? cur.path}`))
+    if (busy || (j && j.path !== cur.path)) throw otherPr(busy?.path ?? cur.path)
     let told: string | null = null
     if (cur.source) {
       told = cur.source.kind === 'chat' ? cur.source.name : await chatOnBranch(cur)
-      if (!told) throw new WorkbenchError(409, t('앱 밖의 에이전트가 쓰고 있는 초안입니다. 그 에이전트에게 말하거나, 합친 뒤에 누르세요', 'An agent outside the app is writing this draft. Tell that agent, or press after it is merged'))
+      if (!told) throw outsideDraft()
     } else if (!j || j.state === 'told') told = await holdingChat(cur.path, j?.chat ?? null)
     if (!j) {
       const id = chatId(now())
@@ -185,11 +185,11 @@ export function appDocsWriter(d: WriteDeps) {
       const raw = overlay(store.jobs, p, p === cur.path ? cur.raw : (await need(p)).raw, j.from, j), has = raw === f.after || hasChange(f.before, f.after, raw)
       put &&= has
       if (has || raw === f.before || (j.state !== 'told' && !mergeDoc(f.before, f.after, raw).missed.length)) { under.set(p, raw); continue }
-      if (j.state === 'told') throw new WorkbenchError(409, t('대화에 전한 앞의 고침이 아직 이 글에 없습니다. 그 대화가 넣은 뒤 다시 누르거나, 글 위의 알림에서 버리세요', 'The earlier change you sent to the conversation is not in this doc yet. Press again after the conversation puts it in, or discard it from the notice above the doc'))
+      if (j.state === 'told') throw notPutYet()
       if (byApp(j)) { j.state = 'changed'; j.since = now().toISOString(); j.looked = ''; j.stopped = false; return undefined } // 앱이 적던 견줌은 pump가 치운다
       j.state = 'changed'; j.notes = []; j.error = t('앞에 저장한 것이 그새 바뀐 main의 글과 같은 줄을 고쳐 합칠 수 없습니다', 'The earlier change edits the same lines as the changed doc on main, so it cannot be merged')
       save()
-      throw new WorkbenchError(409, t('앞에 저장한 것이 바뀐 글에 맞지 않아 이번 것은 아직 적지 않았습니다. 앞의 글은 글 위의 알림에 남겼습니다. 이 저장은 다시 누르면 됩니다', 'This was not written yet, because your earlier change does not fit the changed doc. The earlier text is kept in the notice above the doc. Press again to save this one'))
+      throw notFitting()
     }
     if (j.state !== 'told' || !put || !all.every((x) => x.path in j.files)) return j
     store.jobs = store.jobs.filter((x) => x !== j)
@@ -230,7 +230,7 @@ export function appDocsWriter(d: WriteDeps) {
     const diff = diffOf(cur.text, r.text).slice(0, 6000), own = r.sections.length > 0 && approvedAsIs(spec)
     return put(cur, r.text, {
       did, line: `${today()} ${did === 'front' ? '속성을 고침' : '글을 직접 고침'}${r.sections.length ? ` (${own ? '승인한 칸' : '바뀐 칸, 승인은 따로 받음'}: ${r.sections.join(' · ')})` : ''}`, permit: `${today()} 사용자가 앱에서 직접 고쳐 저장함`, ...(own && { saved: [cur.path] }),
-      ...(spec?.kind === 'spec' && { notes: [{ open: false, text: `${t(`사용자가 맡고 있는 명세를 직접 고쳤습니다: ${cur.path}. 합친 뒤 새 글을 읽고 이어 가세요.`, `The user edited the spec you have: ${cur.path}. Read the new text after it is merged, then go on.`)}\n\n\`\`\`diff\n${diff}\n\`\`\`` }] }),
+      ...(spec?.kind === 'spec' && { notes: [{ open: false, text: editedText(cur.path, diff) }] }),
     })
   }
 
@@ -256,7 +256,7 @@ export function appDocsWriter(d: WriteDeps) {
       const q = (b.path === TODO_FILE ? todo?.questions.find((x) => x.id === b.id) : spec?.questions.find((x) => (x.id ?? 'Q') === b.id))?.text ?? b.id
       return put(cur, text, {
         did: 'answer', line: `${day} 물음에 답함: ${quoted(q)}`, permit: `${day} 사용자가 앱에서 답함`,
-        notes: [{ open: true, ...(todo && { todo: { id: todo.id, title: todo.title } }), text: `${t('사용자가 물음에 답했습니다.', 'The user answered a question.')}\n${t('글', 'Doc')}: ${b.path}${todo ? ` · ${todo.title}` : ''}\n${t('물음', 'Question')}: ${q}\n${t('답', 'Answer')}: ${said}\n${t('답은 앱이 그 글에 적었습니다. 이 답으로 이어서 해 주세요.', 'The app wrote the answer in that doc. Please go on with it.')}` }],
+        notes: [{ open: true, ...(todo && { todo: { id: todo.id, title: todo.title } }), text: answerText(b.path, todo?.title, q, said) }],
       })
     }
     if (b.op === 'idea') {
@@ -279,14 +279,14 @@ export function appDocsWriter(d: WriteDeps) {
       return put(cur, approveDoc(cur.text, approvalWords(day, cur.commit, sectionsSum(cur.text))), {
         tell: approveTell(cur.commit),
         did: 'approve', line: `${day} 앱에서 「승인」 단추를 누름`, permit: `${day} 사용자가 앱에서 「승인」 단추를 누름`,
-        notes: [{ open: false, merged: true, text: t(`사용자가 앱에서 「승인」을 눌렀습니다: ${cur.path}. 승인은 앱이 그 글에 적었습니다. 이어서 해 주세요.`, `The user pressed "Approve" in the app: ${cur.path}. The app wrote the approval in that doc. Please go on.`) }],
+        notes: [{ open: false, merged: true, text: approvedText(cur.path) }],
       })
     }
     const text = cancelDoc(cur.text, day)
     if (text === null) throw new WorkbenchError(409, t('승인한 글이 아닙니다', 'This doc is not approved'))
     const out = await put(cur, text, {
       did: 'cancel', line: `${day} 앱에서 승인을 취소함`, permit: `${day} 사용자가 앱에서 승인을 취소함`,
-      notes: [{ open: false, text: t(`사용자가 승인을 취소했습니다: ${cur.path}. 다시 승인할 때까지 이 명세의 일을 멈추세요. 이 명세의 PR은 합쳐지지 않습니다.`, `The user withdrew the approval: ${cur.path}. Stop work on this spec until it is approved again. Its pull requests will not be merged.`) }],
+      notes: [{ open: false, text: cancelText(cur.path) }],
     })
     void stopPrs(cur.path)
     return out
@@ -402,7 +402,7 @@ export function appDocsWriter(d: WriteDeps) {
     if (!isDue(j, now().getTime())) return
     const at = now().getTime(), was = j.state
     if (at - sinceOf(j) >= STOP) {
-      const why = t('이레 동안 끝나지 않아 더 보지 않습니다. 「다시 시도」를 누르면 다시 봅니다', 'It did not finish in seven days, so the app stopped looking. Press "Try again" to look again')
+      const why = stoppedWhy()
       j.stopped = true
       return block(j, j.error ? `${j.error} · ${why}` : why)
     }
@@ -471,7 +471,7 @@ export function appDocsWriter(d: WriteDeps) {
   async function letGo(j: Job): Promise<void> {
     if (!j.chat && await wasPushed(j)) {
       if ((await d.work.checks(j.dir, j.branch)).pr !== undefined) await closePr(j)
-      else if (await d.work.prMerged?.(j.dir, j.branch, j.pr?.number)) { await finish(j); throw new WorkbenchError(409, t('그 PR은 이미 합쳤습니다. 되돌리려면 「되돌리기」를 누르세요', 'That pull request is already merged. Press Undo to go back')) }
+      else if (await d.work.prMerged?.(j.dir, j.branch, j.pr?.number)) { await finish(j); throw alreadyMerged() }
     }
     store.jobs = store.jobs.filter((x) => x !== j)
     save()

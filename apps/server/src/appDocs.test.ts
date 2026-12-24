@@ -5,7 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
-import { appDocsReader } from './appDocs.js'
+import YAML from 'yaml'
+import { appDocsReader, Tabs } from './appDocs.js'
 import type { RepoGh } from './repoStatus.js'
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'app-docs-')))
@@ -55,6 +56,10 @@ const admin = (gh?: RepoGh, now?: () => number) => appDocsReader({ root, admin: 
 const paths = (l: { path: string }[]) => l.map((d) => d.path).sort()
 
 describe('main의 글', () => {
+  it('이 저장소의 탭 목록을 읽는다: 꼴이 어긋나면 모든 글이 읽기만이 된다', () => {
+    const { tabs } = Tabs.parse(YAML.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../../docs/about/index.yaml'), 'utf8')))
+    expect(tabs.map((x) => x.id)).toEqual(expect.arrayContaining(['goals', 'decisions', 'guides', 'specs']))
+  })
   it('앱 폴더가 아니라 받아 둔 origin/main에서 읽는다', async () => {
     const r = await admin().list()
     expect(r).toMatchObject({ source: 'main', admin: true, commit: g(root, 'rev-parse', 'origin/main'), locks: ['.agents/goals/', 'AGENTS.md'], prs: { at: null, error: null } })

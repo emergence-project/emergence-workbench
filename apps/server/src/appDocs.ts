@@ -40,6 +40,8 @@ const iso = (ms: number) => new Date(ms).toISOString()
 
 interface Blob { sha: string; size: number; file: boolean }
 interface Main { commit: string; blobs: Map<string, Blob>; texts: Map<string, string>; updated: Map<string, string>; merged: SpecPr[]; locks: string[] | null; tabs: Tabs; seen: Map<string, Seen> }
+/** docs/about/index.yaml의 tabs에서 글의 자리를 정하는 칸만 (core docTabOf) */
+export const Tabs = z.object({ tabs: z.array(z.object({ id: z.string(), folder: z.string().optional(), file: z.string().optional(), groups: z.array(z.object({ items: z.array(z.union([z.string(), z.object({ folder: z.string() })])) })).optional() })) })
 type Tabs = Parameters<typeof docTabOf>[0]
 /** 명세 · 목표 한 장을 승인한 때의 글과 견준 때의 글 (없거나 모르면 null) */
 interface Seen { approvedText: string | null; comparedText: string | null }
@@ -153,10 +155,8 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     try { locks = protectedPaths(texts.get(PROTECTED_LIST_FILE) ?? '') } catch (e) { console.warn(`앱 문서: 잠긴 글 목록을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`) }
     let tabs: Tabs = []
     try {
-      const raw: unknown = YAML.parse(await read(root, ['cat-file', 'blob', `${commit}:docs/about/index.yaml`]))
-      const list: unknown = raw && typeof raw === 'object' ? Reflect.get(raw, 'tabs') : undefined
-      tabs = Array.isArray(list) ? list as Tabs : []
-    } catch { /* 이름 목록이 없는 저장소: 모두 읽기만 한다 */ }
+      tabs = Tabs.parse(YAML.parse(await read(root, ['cat-file', 'blob', `${commit}:docs/about/index.yaml`]))).tabs
+    } catch { /* 이름 목록이 없거나 읽지 못하는 저장소: 모두 읽기만 한다 */ }
     const seen = new Map((await Promise.all([...texts].filter(([p]) => isSpecOrGoal(p) && !p.includes('/archive/')).map(async ([p, text]) => [p, await seenOf(p, text, updated.get(p) ?? null)] as const))).filter(([, v]) => v.approvedText !== null || v.comparedText !== null))
     return { commit, blobs, texts, updated, merged, locks, tabs, seen }
   }

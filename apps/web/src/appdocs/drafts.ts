@@ -51,7 +51,7 @@ export function takeBack(path: string, title: string, back: { base: string; text
   joinDraft(path, title, back)
   const front = splitFront(back.base).front !== splitFront(back.text).front
   if (!phone && !front) return null
-  return { from: back.base, to: back.text, note: front ? t('적지 못한 내용입니다. 이 기기에 남겨 두었습니다. 속성은 편집기에 얹지 못하니 아래를 보고 다시 고칩니다.', 'This was not written. It is kept on this device. The editor does not carry properties, so change them again from the lines below.') : t('적지 못한 내용입니다. 이 기기에 남겨 두었습니다.', 'This was not written. It is kept on this device.') }
+  return { from: back.base, to: back.text, note: front ? t('적지 못한 내용입니다. 이 기기에 남겨 두었습니다. 속성은 초안에 얹지 못하니 아래를 보고 다시 고칩니다.', 'This was not written. It is kept on this device. The editor does not carry properties, so change them again from the lines below.') : t('적지 못한 내용입니다. 이 기기에 남겨 두었습니다.', 'This was not written. It is kept on this device.') }
 }
 /** 사용자가 버린 글: 바로 지우고, 잘못 눌렀으면 되살린다 */
 export function discardDraft(path: string): void {

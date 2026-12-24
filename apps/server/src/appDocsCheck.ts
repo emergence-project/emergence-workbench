@@ -14,7 +14,7 @@ import { z } from 'zod'
 import { LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow } from './appDocs.js'
 import { sha256 } from './appDocsApproval.js'
-import { COMPARED_TITLE } from './appDocsJob.js'
+import { COMPARED_TITLE, messageOf } from './appDocsJob.js'
 import type { AppDocsWriter, DocChats } from './appDocsWrite.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -178,7 +178,7 @@ export function appDocsChecker(d: CheckDeps) {
         const cur = await need(p).catch((e: Error) => e)
         if (cur instanceof Error) return fail(r, `${p}: ${cur.message}`)
         if (p === r.path && cur.text !== r.text) return fail(r, t('만드는 사이 글이 바뀌었습니다. 다시 맡기세요', 'The doc changed meanwhile. Ask again'))
-        try { files.push({ path: p, before: cur.text, after: applyPatches(cur.text, list) }) } catch (e) { return fail(r, t(`바꿀 곳을 글에서 찾지 못했습니다 (${p}): ${(e as Error).message}`, `The place to change was not found (${p}): ${(e as Error).message}`)) }
+        try { files.push({ path: p, before: cur.text, after: applyPatches(cur.text, list) }) } catch (e) { return fail(r, t(`바꿀 곳을 글에서 찾지 못했습니다 (${p}): ${messageOf(e)}`, `The place to change was not found (${p}): ${messageOf(e)}`)) }
       }
       r.files = files
     }
