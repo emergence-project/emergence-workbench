@@ -1,7 +1,6 @@
 // 앱 문서 화면의 읽기 (명세 133 PR 2a, appDocs.ts). 글을 쓰는 길은 없다
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
-import { agentTurns } from '@rw/core'
 import * as C from '@rw/core/contract/appDocs'
 import { DevStatusQuery, DevStatusReply, DocSearch, DocSearchQuery } from '@rw/core/contract/devStatus'
 import { outsideApp } from '../adminApp.js'
@@ -9,15 +8,14 @@ import { appDocsReader } from '../appDocs.js'
 import { appFile } from '../agentPaths.js'
 import { parseBody, replies } from '../contract.js'
 import { devStatus, searchDocs, statusChats } from '../devStatus.js'
-import { listAllFeedback } from '../feedback.js'
 import { t } from '../i18n.js'
 import { openWithSystem } from '../materials.js'
 import { realGh, type RepoGh } from '../repoStatus.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 
-/** gh는 실사용 앱(appRepo)만 부른다: 예제 모드와 시험은 GitHub에 묻지 않는다 */
-export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, gh: RepoGh | undefined = ctx.opts.appRepo && realGh): void {
+/** gh는 실사용 앱(appRepo)만 부른다: 예제 모드와 시험은 GitHub에 묻지 않는다. turns = 에이전트 차례인 피드백 수 (app.ts가 준다. 피드백 기능이 없으면 없다) */
+export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?: () => number, gh: RepoGh | undefined = ctx.opts.appRepo && realGh): void {
   const { opts, registry } = ctx
   const repo = opts.appRepo ?? opts.aboutRepo
   const docs = appDocsReader({ root: repo?.root ?? appFile(''), admin: !!repo && !outsideApp(opts), work: () => registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees'), gh })
@@ -37,8 +35,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, gh: Rep
   })
   // 개발 현황: 화면과 에이전트(pnpm agent:dev-status · 앱 도구 dev_status)가 이 답 하나를 읽는다
   const feedback = (): number | null => {
-    if (!opts.feedbackDir) return null
-    try { return listAllFeedback(opts.feedbackDir).filter((e) => agentTurns(e).length).length } catch { return null }
+    try { return turns?.() ?? null } catch { return null }
   }
   app.get('/api/app-docs/status', replies(DevStatusReply), async (req): Promise<DevStatusReply> => {
     const q = parseBody(DevStatusQuery, req.query)

@@ -1,4 +1,4 @@
-import { LIBRARY_RID, setCoreLang } from '@rw/core'
+import { agentTurns, LIBRARY_RID, setCoreLang } from '@rw/core'
 import path from 'node:path'
 import chokidar, { type FSWatcher } from 'chokidar'
 import websocket from '@fastify/websocket'
@@ -489,7 +489,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerFeedback(app, ctx)
   registerAbout(app, ctx)
   registerAgentEnvironments(app, ctx)
-  registerAppDocs(app, ctx)
+  registerAppDocs(app, ctx, feedbackDir ? () => listAllFeedback(feedbackDir).filter((e) => agentTurns(e).length).length : undefined)
   registerRules(app, ctx)
   registerNames(app)
   registerPlugins(app, ctx)

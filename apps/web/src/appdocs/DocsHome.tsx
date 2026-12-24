@@ -35,7 +35,7 @@ export function DocsHome({ model }: { model: DocsModel }) {
 
 function Turns({ model }: { model: DocsModel }) {
   return <Sec ui="내 차례" name={t('내 차례', 'Your turn')} n={turnCount(model.turns)}>
-    {!model.turns.length && <Empty>{t('답하거나 확인할 것이 없습니다', 'Nothing to answer or check')}</Empty>}
+    {!model.turns.length && <Empty>{t('기다리는 것이 없습니다', 'Nothing is waiting for you')}</Empty>}
     {TURN.map((x) => <TurnGroup key={x.kind} model={model} kind={x} rows={model.turns.filter((r) => r.kind === x.kind)} />)}
   </Sec>
 }

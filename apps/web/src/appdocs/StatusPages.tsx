@@ -144,7 +144,7 @@ export function AskPage({ model, id }: { model: DocsModel; id: string }) {
         <TextButton sm data-ui="물음이 있는 글" onClick={() => openTo(model, q.to)}>{t('글 열기 ›', 'Open the doc ›')}</TextButton>
       </Sec>
       {q.options.length > 0 && <Sec ui="선택지" name={t('선택지', 'Options')} n={q.options.length}><Lines>{q.options.map((o, i) => <li key={o.name} className="info-row"><span className="now-text"><span className="ad-line-title">{o.name}{i === 0 && <> <Tag line>{t('추천', 'Recommended')}</Tag></>}</span>{o.text && <span className="ad-line-sub">{o.text}</span>}</span></li>)}</Lines></Sec>}
-      <p className="h-sub">{t('답은 앱 고치기 대화나 앱 밖 에이전트에게 말로 합니다.', 'Answer in an app repair chat, or tell an agent outside the app.')}</p>
+      <p className="h-sub">{t('답은 에이전트와의 대화에서 합니다.', 'Give your answer in a conversation with an agent.')}</p>
       {next && <p className="ad-next"><TextButton data-ui="다음 물음" href={href(askRoute(next.id))}>{t('다음 물음', 'Next question')}: {next.title} ›</TextButton></p>}
     </>}
   </Page>
