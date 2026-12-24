@@ -9,7 +9,7 @@
  * - 대화 종류(중앙 · 피드백 · 앱 고치기 · 프로젝트)마다 계정을 고른다(claude-accounts.json). 대화마다 바꿀 수도 있다(agentChats settings).
  *   대화가 돌 계정은 한 규칙(accountOf, 12/1): 그 대화에서 직접 고른 계정 → 대화 종류의 계정 → 이 컴퓨터. 고르지 않은 열린 대화는 종류의 계정을 바꾸면
  *   다음 차례부터 따라간다(만들 때 복사해 굳히지 않는다). 계정이 바뀌면 그 대화의 세션 파일을 새 계정 폴더로 옮겨 적어 앞 내용을 이어 간다(moveSession).
- * - 한도가 차도 다른 계정으로 저절로 넘어가지 않는다: 그 차례가 오류로 멈추고 이유가 보인다.
+ * - 한도가 차면 「이어서 할 계정」(nextAccounts.ts, 사용자가 정한 차례)의 다음 계정이 잇고, 없으면 풀릴 때 이어 간다 (명세 137, agentNextChats.ts).
  * - Codex도 같은 방식 (11/20 시안 4절): codex-accounts/<id>/를 CODEX_HOME으로, 로그인은 `codex login`(브라우저에서 끝남, 코드 없음).
  *   대화를 다른 계정으로 옮기면 그 세션의 rollout 파일을 새 폴더로 복사한다. 처음 더할 때 이 컴퓨터의 config.toml(모델 등 설정)을 복사해 둔다.
  * - 계정 줄마다 5시간 · 이번 주 한도 (agentLimits.ts): 그 에이전트가 남긴 마지막 사용 정보. 못 읽으면 없음.
@@ -25,9 +25,9 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { accountKindOf, convKindOf, kindVia, type KindChat } from '@rw/core'
 import { ACCOUNT_ROLES, DEFAULT_ACCOUNT, KIND_ACCOUNT, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts as State } from '@rw/core/contract/claudeAccounts'
-import { claudeAccount, codexAccount, type Account } from './agentAccounts.js'
+import { claudeAccount, claudePaid, codexAccount, codexPaid, type Account } from './agentAccounts.js'
 import type { UsageRow } from '@rw/core/contract/agentChats'
-import { claudeLimits, codexLimits, saveClaudeLimits, type Limits } from './agentLimits.js'
+import { claudeLimits, codexCredits, codexLimits, saveClaudeLimits, type Limits } from './agentLimits.js'
 import { claudeSpend } from './agentSpend.js'
 import { claudeEnv, claudeExecutable, setClaudeBaseDir } from './ask.js'
 import { stopChild } from './childStop.js'
@@ -164,6 +164,15 @@ export class ClaudeAccounts {
   dirOf(id: string | undefined): string | undefined {
     if (!id || id === DEFAULT_ACCOUNT || !this.read().accounts.some((a) => a.id === id)) return undefined
     return path.join(this.configDir, this.spec.folder, id)
+  }
+
+  /** 쓴 만큼 돈을 낼 수 있어 일을 저절로 넘기지 않는 계정이면 그 이유 (명세 137). 모르는 계정이면 확인하지 못한 것으로 */
+  paid(id: string): string | undefined {
+    const dir = this.dirOf(id)
+    if (id !== DEFAULT_ACCOUNT && !dir) return t('없는 계정입니다', 'No such account')
+    if (this.kind === 'claude') return this.read().accounts.find((a) => a.id === id)?.type === 'console' ? t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage') : claudePaid({ home: this.home, ...(dir && { dir }) })
+    const home = dir ?? this.spec.defaultDir(this.opts.home)
+    return codexPaid(home, { credits: codexCredits(home) })
   }
 
   /** 더한 계정의 만료 표시를 적거나 지운다. 바뀔 때만 파일을 쓴다. 기기 기본 로그인 · 모르는 폴더면 undefined */

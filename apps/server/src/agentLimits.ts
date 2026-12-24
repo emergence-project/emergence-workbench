@@ -90,6 +90,27 @@ export function saveClaudeLimits(dir: string | undefined, l: Limits): void {
 
 /** 가장 최근 rollout 파일 몇 개의 끝에서 rate_limits를 찾는다 */
 export function codexLimits(dir: string): Limits | undefined {
+  for (const f of recentRollouts(dir)) {
+    const got = lastRateLimits(tail(f))
+    if (got) return fresh(got)
+  }
+  return undefined
+}
+
+/** 한도를 넘으면 쓸 크레딧이 있는 Codex 계정인가 (rate_limits의 credits). 적힌 것이 없으면 false */
+export function codexCredits(dir: string): boolean {
+  for (const f of recentRollouts(dir)) {
+    const line = tail(f).split('\n').reverse().find((l) => l.includes('"rate_limits"') && l.includes('"credits"'))
+    if (!line) continue
+    try {
+      const o = obj(JSON.parse(line)), p = obj(o.payload), c = obj(obj(p.rate_limits ?? obj(p.info).rate_limits ?? o.rate_limits).credits)
+      return c.has_credits === true || c.unlimited === true
+    } catch { /* 잘린 줄 */ }
+  }
+  return false
+}
+
+function recentRollouts(dir: string): string[] {
   const root = path.join(dir, 'sessions')
   const desc = (d: string) => { try { return fs.readdirSync(d).sort().reverse() } catch { return [] } }
   const files: string[] = []
@@ -97,12 +118,7 @@ export function codexLimits(dir: string): Limits | undefined {
     for (const f of desc(path.join(root, y, m, d))) if (ROLLOUT.test(f)) files.push(path.join(root, y, m, d, f))
     if (files.length >= 5) break
   }
-  const recent = files.map((f) => { try { return { f, t: fs.statSync(f).mtimeMs } } catch { return { f, t: 0 } } }).sort((a, b) => b.t - a.t).slice(0, 5)
-  for (const { f } of recent) {
-    const got = lastRateLimits(tail(f))
-    if (got) return fresh(got)
-  }
-  return undefined
+  return files.map((f) => { try { return { f, t: fs.statSync(f).mtimeMs } } catch { return { f, t: 0 } } }).sort((a, b) => b.t - a.t).slice(0, 5).map((x) => x.f)
 }
 
 /** rollout 파일: 그대로(.jsonl) 또는 zstd로 줄인 것(.jsonl.zst) */

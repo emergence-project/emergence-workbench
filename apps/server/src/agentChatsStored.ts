@@ -18,6 +18,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   jobs?: StoredJob[]
   /** 작업 설명 (명세 127 PR 2, contract/agentWork.ts WorkNote · agentWork.ts): 대화 글 목록 밖이라 글이 잘려도 남는다. 읽을 때 모양을 확인한다 (noteOf) */ work?: unknown
   /** 다음에 보내는 말 뒤에 한 번 붙일 작업 설명 알림 (agentWorkChats.ts tellWork → promptFor) */ workTell?: string
+  /** 앱이 명세를 맡긴 대화 (agentTake.ts). 피드백 대화와 함께 「맡긴 일」이다 */ taken?: true
+  /** 정한 만큼 써서 정리를 부탁한 때 (agentNextChats.ts): 그 차례가 끝나면 다음 계정이 잇는다 */ wrap?: string
   sessionId?: string; /** 앱이 시킨 일 (명세 110) */ asked?: import('./agentAsked.js').Asked
   /** 옮기라고 고른 옛 형식 작업 (명세 113): 이 대화만, 이 작업만 convert_task로 옮긴다 */ converts?: string[]
   /** 늘 허락한 것: 판정 열쇠와 보일 이름 */
@@ -169,6 +171,7 @@ export interface AgentChatsDeps extends OtherRunners {
   recordAnswer?: (rid: string, record: { target: string; id: string }, text: string, edits: { file: string; added: number; removed: number }[]) => void
   /** 다른 에이전트의 검토 (11/9): 읽기만 하는 Codex에게 묻는다 (codexCli.ts의 codexAsk). 없으면 검토를 쓸 수 없다 */
   review?: (o: OneShot) => Promise<string>
+  /** 이어서 할 계정 (명세 137, nextAccounts.ts). 없으면 한도가 풀릴 때 같은 계정으로만 잇는다 */ next?: import('./nextAccounts.js').NextAccounts
   /** Claude · Codex 계정 여럿 (claudeAccounts.ts): 대화 종류마다 · 대화마다 계정 폴더 */ accounts?: AccountBook
   /** 이 대화들을 돌리는 앱 서버 (하위 대화의 첫 안내에 싣는다, agentPrompts.ts placeBrief). 아직 듣기 전이면 undefined */
   server?: () => { url: string; sample: boolean; locked: boolean } | undefined

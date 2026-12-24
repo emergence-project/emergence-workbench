@@ -17,6 +17,8 @@ import { registerAgentBoard } from './agentBoard.js'
 import { registerAppSpecs } from './appSpecs.js'
 import { registerChatOutside } from './agentChatOutside.js'
 import { registerClaudeAccounts } from './claudeAccounts.js'
+import { registerNextAccounts } from './nextAccounts.js'
+import { NextAccounts } from '../nextAccounts.js'
 import { ClaudeAccounts, claudeCli } from '../claudeAccounts.js'
 import { claudeLogin } from '../agentAccounts.js'
 import { setLimitsFile } from '../agentLimits.js'
@@ -131,6 +133,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const accounts = new ClaudeAccounts(registry.configDir, runner ? fake : { global: true })
   // Codex 계정 여럿 (11/20 시안 4절) · 계정마다 한도 (agentLimits.ts: Claude는 대화가 보낸 값을 설정 폴더에 적어 둔다)
   const codexAccounts = new ClaudeAccounts(registry.configDir, { ...fake, kind: 'codex' })
+  const next = new NextAccounts(path.join(registry.configDir, 'next-accounts.json'), { claude: accounts, codex: codexAccounts }, { sample: !!runner })
   if (!runner) setLimitsFile(path.join(registry.configDir, 'agent-limits.json'))
   if (!runner) setSpendFile(path.join(registry.configDir, 'agent-spend.json'))
   // 실제 맥: 상한은 이 컴퓨터 크기로, 그 안에서는 남은 메모리로 연다 (예제 · 시험은 고정 CHAT_LIMIT)
@@ -187,7 +190,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     lang: () => agentLang(registry.ui?.language),
     // 단체방 · 토론 (12/2): 이 컴퓨터의 config.yaml plugins: group-room. 새 설치는 꺼짐, 옛 설치는 켜짐
     groupRoom: () => groupRoomOn(registry.plugins),
-    accounts: { claude: accounts, codex: codexAccounts },
+    accounts: { claude: accounts, codex: codexAccounts }, next,
     // 하위 대화의 첫 안내에 싣는 서버 주소 (듣는 포트 그대로, 11/30 피드백 「하위 대화」)
     server: () => { const a = app.server.address(); return a && typeof a === 'object' ? { url: `http://127.0.0.1:${a.port}`, sample: !!ctx.opts.sandbox, locked: !!ctx.opts.key && (ctx.opts.keyMode?.required ?? true) } : undefined },
     // Codex 검토 (11/9): 묻기와 같은 codex exec, 읽기 전용. 예제 · 시험은 실행기의 것
@@ -252,6 +255,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 중앙 대화 깨우기 (11/18): 하위 대화의 PR이 합쳐졌는지 · CI가 실패했는지 1분마다
   if (appWork) repeat(app, { first: 60_000, every: 60_000, run: () => chats.tickCentral() })
   app.addHook('onClose', async () => chats.stopAll())
+  // 한도 뒤에 이어 가기 (명세 137, agentNextChats.ts): 때가 된 대화를 잇고, 정한 만큼 쓴 맡긴 일을 다음 계정으로
+  repeat(app, { first: 10_000, every: 30_000, run: async () => chats.tickLimits(Date.now(), () => broadcast({ type: 'agent-accounts', research: null })) })
   // 앱이 다시 켜질 때 돌던 대화를 이어 간다 (서버가 다 뜬 뒤 잠깐 기다렸다가)
   const resumeTimer = setTimeout(() => chats.resumeRestarted(), 5_000)
   resumeTimer.unref()
@@ -443,6 +448,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const relay = { remote: () => remoteServer(ctx.opts), fetch: ctx.opts.chatPlace?.fetch ?? fetch }
   registerClaudeAccounts(app, accounts, !!runner, runner ? undefined : chats.usageReader(), () => broadcast({ type: 'agent-accounts', research: null }), fitted('claude'), relay)
   registerClaudeAccounts(app, codexAccounts, !!runner, undefined, undefined, fitted('codex'), relay)
+  registerNextAccounts(app, next, relay)
   registerAgentMcp(app, mcpStore, relay)
   // 켤 때 한 번: 12/1 전에 만든 대화와 꺼진 사이 바뀐 설정을 계정 규칙에 맞춘다 (시작 권한은 설정을 저장할 때만 좁힌다, agentTrustNarrow.ts)
   chats.syncAccounts()

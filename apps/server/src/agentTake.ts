@@ -149,6 +149,8 @@ export abstract class TakeChats extends WorkChats {
       ]
       return this.createFrom({ rid: APP_RID, text: first, title: title.slice(0, 120), ...settings }, { typed: true, opened: { id, dir: at.dir, branch: at.branch, ...(at.pr && { pr: at.pr }), diffSeen } }, { spec: link.spec, ...(at.pr && { pr: at.pr.number }) }, title, notes)
     })
+    const c = this.chats.get(id)
+    if (c) { c.taken = true; this.write(c) }
     this.took.set(key, { id, at: Date.now() })
     this.prsTried = -Infinity // 다음 화면은 새 PR을 본다
     return { chat, opened: true }

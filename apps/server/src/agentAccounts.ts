@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { t } from './i18n.js'
 
 export interface Account { email?: string; plan?: string; billing?: 'console' | 'subscription' }
 
@@ -69,4 +70,34 @@ export function codexAccount(home = os.homedir(), dir = process.env.CODEX_HOME |
   const email = str(claims.email)
   const plan = planName(str(obj(claims['https://api.openai.com/auth']).chatgpt_plan_type))
   return { ...(email && { email }), ...(plan && { plan }) }
+}
+
+/**
+ * 쓴 만큼 돈을 낼 수 있는 계정인가 (명세 137, 이어서 할 계정에 넣기 앞과 넘기기 앞에 본다). 돌려주는 글 = 넣지 못하는 이유, undefined = 구독으로만 돈다.
+ * 확인하지 못하면 이유를 준다. 토큰 · 키의 값은 읽지 않고 있는지만 본다. dir = 그 계정의 폴더 (기기 기본 로그인이면 없음)
+ */
+export function claudePaid(o: { home?: string; dir?: string; env?: NodeJS.ProcessEnv } = {}): string | undefined {
+  const env = o.env ?? process.env, home = o.home ?? os.homedir(), dir = o.dir ?? env.CLAUDE_CONFIG_DIR
+  const settings = readJson(path.join(dir || path.join(home, '.claude'), 'settings.json')), inSettings = obj(settings.env)
+  if (settings.apiKeyHelper || CLAUDE_ENV_LOGIN.some((k) => !!env[k] || !!inSettings[k])) return t('API 키나 다른 로그인이 설정되어 있어 구독으로 도는지 확인할 수 없습니다', 'An API key or another sign-in is configured, so it is not certain that the subscription is used')
+  const acct = obj(readJson(dir ? path.join(dir, '.claude.json') : path.join(home, '.claude.json')).oauthAccount), billing = claudeBilling(acct)
+  if (billing === 'console') return t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage')
+  if (billing !== 'subscription') return t('구독 계정인지 확인하지 못했습니다', 'Could not confirm that this is a subscription')
+  if (acct.hasExtraUsageEnabled === true) return t('추가 사용량이 켜져 있어 한도를 넘으면 돈이 듭니다', 'Extra usage is on, so going over the limit costs money')
+  return undefined
+}
+
+/** ChatGPT 요금제 가운데 한도에 닿으면 멈추는 것. 회사 요금제는 크레딧으로 이어질 수 있어 넣지 않는다 */
+const CODEX_PLANS = new Set(['free', 'go', 'plus', 'pro', 'team'])
+export function codexPaid(dir: string, o: { env?: NodeJS.ProcessEnv; credits?: boolean } = {}): string | undefined {
+  const env = o.env ?? process.env, auth = readJson(path.join(dir, 'auth.json')), key = t('OpenAI API 키로 돌 수 있어 넣지 않습니다', 'It may run on an OpenAI API key')
+  if (env.OPENAI_API_KEY || env.CODEX_API_KEY) return key
+  if (auth.auth_mode === undefined ? !!auth.OPENAI_API_KEY : auth.auth_mode !== 'chatgpt') return key
+  let toml = ''
+  try { toml = fs.readFileSync(path.join(dir, 'config.toml'), 'utf8') } catch { /* 설정 파일이 없으면 기본값 */ }
+  if (/^\s*(?:model_provider|preferred_auth_method|forced_login_method|openai_base_url)\s*=\s*(?!["'](?:openai|chatgpt)["'])/m.test(toml)) return t('Codex 설정이 다른 제공자나 API 키를 가리킵니다', 'The Codex settings point to another provider or an API key')
+  const plan = str(obj(jwtClaims(obj(auth.tokens).id_token)['https://api.openai.com/auth']).chatgpt_plan_type)
+  if (!plan || !CODEX_PLANS.has(plan.toLowerCase())) return t('한도에 닿으면 멈추는 요금제인지 확인하지 못했습니다', 'Could not confirm that this plan stops at its limit')
+  if (o.credits) return t('크레딧이 남아 있어 한도를 넘으면 크레딧을 씁니다', 'It has credits, which are spent after the limit')
+  return undefined
 }

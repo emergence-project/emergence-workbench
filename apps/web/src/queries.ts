@@ -123,6 +123,8 @@ export const qk = {
   agentSettings: ['agent-settings'] as const,
   claudeAccounts: ['claude-accounts'] as const,
   codexAccounts: ['codex-accounts'] as const,
+  /** 이어서 할 계정 (NextAccounts.tsx) */
+  nextAccounts: ['next-accounts'] as const,
   centralMemo: ['agent-central-memo'] as const,
   account: ['account'] as const,
   devices: ['devices'] as const,
@@ -210,7 +212,7 @@ export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   if (e.type === 'feedback') return [qk.feedback, qk.days]
   if (e.type === 'account') return [qk.account, qk.setup, qk.githubRepos]
   // 계정 목록의 한도를 뒤에서 채움 (11/30): 설정 › 에이전트 › 에이전트 계정과 기기관리 · 대화 종류별 계정이 다시 받는다
-  if (e.type === 'agent-accounts') return [qk.claudeAccounts, qk.codexAccounts]
+  if (e.type === 'agent-accounts') return [qk.claudeAccounts, qk.codexAccounts, qk.nextAccounts]
   // 앱 업데이트 상태는 AppUpdate.tsx가 따로 다시 확인한다 (App.tsx)
   if (e.type === 'app') return []
   // 플러그인을 설치 · 제거하면 그 기능의 자리(사이드바 줄 · 내 차례 · 홈의 수)가 바뀐다. App.tsx가 invalidatePluginChange로 따로 다시 받는다
