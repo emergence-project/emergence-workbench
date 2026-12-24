@@ -8,7 +8,6 @@ import { AgentGuideTab } from '../AgentEnvironments'
 import { guidePageName, guidePageOf, guideRoute } from '../agentGuideNames'
 import { appDocsApi, type ChatRow } from '../api'
 import { t } from '../i18n'
-import { NowRow } from '../OverviewWidgets'
 import { ObsidianMarkdown } from '../ObsidianMarkdown'
 import { TextButton } from '../parts/Button'
 import { Empty, EmptyBox } from '../parts/Empty'
@@ -19,9 +18,10 @@ import { go, href, type Route } from '../router'
 import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, useChats } from './docParts'
 import { claimKey, useSpecClaims } from './claims'
 import { DocView, docLinks, Reading } from './DocView'
-import { ABOUT_TAB, attachments, GUIDES_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
+import { DocsHome } from './DocsHome'
+import { AskPage, StatusPage, TodoPage } from './StatusPages'
+import { ABOUT_TAB, attachments, GUIDES_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, STATUS_TAB, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
 import { docText, readVision, splitDecisions } from './text'
-import { turnCount, type DocTurn } from './turns'
 import { useDocs } from './useDocs'
 
 type DocsRoute = Extract<Route, { page: 'docs' }>
@@ -37,6 +37,8 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
   // 관리자 앱이 아니면 에이전트 지침 탭이 없다: 같은 내용을 설명하는 소개의 글로 간다
   const elsewhere = view === GUIDES_TAB && !!query.data && !model.admin
   useEffect(() => { const at = elsewhere && aboutPlaceOf(GUIDES_ABOUT); if (at) location.replace(href({ page: 'about', part: at.part, anchor: at.anchor })) }, [elsewhere])
+  if (view === 'ask' && route.id) return <AskPage model={model} id={route.id} />
+  if (view === 'todo') return <TodoPage model={model} id={route.id} />
   if (view === 'doc' && route.id) return <DocView key={`${route.id}\0${route.from ?? ''}`} model={model} path={route.id} from={route.from} rightOpen={rightOpen} onSaved={onSaved} />
   const tab = model.tab(view), bundle = route.id ? model.bundle(view, route.id) : undefined, page = view === ABOUT_TAB && route.id ? model.aboutPage(route.id) : undefined
   const area = view === 'area' && route.id ? route.id : undefined
@@ -75,7 +77,8 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
 
 function TabBody({ id, model }: { id: string; model: DocsModel }) {
   const raw = model.raw(id)!
-  if (id === HOME_TAB) return <Home model={model} />
+  if (id === HOME_TAB) return <DocsHome model={model} />
+  if (id === STATUS_TAB) return <StatusPage model={model} />
   if (id === ABOUT_TAB) return <About model={model} />
   if (id === GOALS) return <Goals model={model} />
   if (id === SPECS) return <Specs model={model} />
@@ -85,23 +88,6 @@ function TabBody({ id, model }: { id: string; model: DocsModel }) {
   })}</>
   if (raw.file) return <OneFile model={model} tab={id} path={raw.file} />
   return <Notes model={model} folder={raw.folder!} />
-}
-
-// ---------- 문서 홈 ----------
-/** 내 차례의 세 갈래. 줄의 수를 더하면 구역의 수이고, 레일 · 왼쪽 목록 · 알림 종의 수와 같다 (turns.ts) */
-const TURN: { kind: DocTurn['kind']; name: string }[] = [
-  { kind: 'approve', name: t('승인할 글', 'To approve') }, { kind: 'check', name: t('확인 항목', 'To check') }, { kind: 'ask', name: t('정할 것', 'To decide') },
-]
-function Home({ model }: { model: DocsModel }) {
-  const source = (x: DocTurn) => model.row(x.path, x.from)?.sources[0]
-  return <Sec ui="내 차례" name={t('내 차례', 'Your turn')} n={turnCount(model.turns)}>
-    {!model.turns.length && <Empty>{t('승인하거나 확인할 글이 없습니다', 'Nothing to approve or check')}</Empty>}
-    {TURN.map(({ kind, name }) => { const rows = model.turns.filter((x) => x.kind === kind); return rows.length > 0 && <ul key={kind} className="now-list" data-ui={kind === 'approve' ? '승인할 글' : kind === 'check' ? '확인 항목' : '정할 것'}>
-      <li className="side-label">{name} {turnCount(rows)}</li>
-      {rows.map((x) => { const at = source(x); return <NowRow key={x.path} ui="내 차례 글 줄" item={x.title} full={x.title} onOpen={() => go(x.to)} mark={<span className="g blocked" role="img" aria-label={t('내 차례', 'Your turn')} />}
-        title={x.title} sub={[x.doc === 'goal' ? t('목표', 'Goal') : t('명세', 'Spec'), ...(at ? [sourceName(at)] : []), ...(x.n > 1 ? [`${name} ${x.n}`] : [])].join(' · ')} /> })}
-    </ul> })}
-  </Sec>
 }
 
 // ---------- 명세 · 목표 ----------

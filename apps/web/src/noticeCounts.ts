@@ -5,7 +5,7 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, conceptsApi, figuresApi, papersApi } from './api'
-import { useDocTurns, type DocTurn } from './appdocs/turns'
+import { TURN, useDocTurns, type DocTurn } from './appdocs/turns'
 import { askPart, ruleShown, useRuleAsks } from './ResearchTables'
 import { useElsewhereNews } from './elsewhereNews'
 import { plural, t } from './i18n'
@@ -38,7 +38,7 @@ export function useBrokenFigureCount() {
 }
 
 /** 앱 문서의 내 차례 한 줄 (명세 133 C7): 무엇을 할지 먼저, 그 뒤에 글의 이름 */
-const docText = (x: DocTurn) => `${x.kind === 'approve' ? t('승인할 글', 'To approve') : x.kind === 'check' ? t(`확인 항목 ${x.n}`, `To check: ${x.n}`) : t(`정할 것 ${x.n}`, `To decide: ${x.n}`)}: ${x.title}`
+const docText = (x: DocTurn) => `${TURN.find((k) => k.kind === x.kind)!.name}${x.n > 1 ? ` ${x.n}` : ''}: ${x.title}`
 
 export function useNoticeCounts(): Omit<Notice, 'key'>[] {
   const papers = useQuery({ queryKey: ['notice-counts', 'papers'], queryFn: () => papersApi.brief(1), ...SLOW }).data
@@ -57,7 +57,7 @@ export function useNoticeCounts(): Omit<Notice, 'key'>[] {
     { kind: 'repo', need: true, n: repos, text: t(`GitHub와 다른 프로젝트 ${repos}개`, `${plural(repos, 'project')} out of sync with GitHub`), open: () => go({ page: 'settings', part: 'repos' }) },
     // 결정을 기다리는 규칙 · 실험 (소개 › 실험, 11/27): 답은 그 표에서 한다
     ...asks.map((r) => ({ kind: 'about' as const, need: true, place: APP_RID, text: t(`결정할 ${r.entry.kind === 'experiment' ? '실험' : '규칙'}: ${r.entry.rule}`, `${r.entry.kind === 'experiment' ? 'Experiment' : 'Rule'} to decide: ${ruleShown(r.entry).rule}`), open: () => go({ page: 'about', part: askPart(r) }) })),
-    ...docs.map((x) => ({ kind: 'doc' as const, need: true, place: APP_RID, id: `${x.kind}:${x.path}`, n: x.n, text: docText(x), open: () => go(x.to) })),
+    ...docs.map((x) => ({ kind: 'doc' as const, need: true, place: APP_RID, id: x.key, n: x.n, text: docText(x), open: () => go(x.to) })),
     { kind: 'person', need: false, place: NETWORK, n: suggested, text: t(`새로 추천된 사람 ${suggested}명`, `${suggested} newly suggested people`), open: () => go({ page: 'network' }), read: () => markSuggestionsSeen(suggestedNames) },
     { kind: 'answer', need: false, place: PAPERS, n: answered, text: t(`답이 온 논문 질문 ${answered}개`, `${plural(answered, 'paper question')} answered`), open: () => go({ page: 'shelf' }) },
     ...(elsewhere ? [elsewhere] : []),

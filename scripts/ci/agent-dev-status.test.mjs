@@ -118,9 +118,9 @@ test('앱 없이 갈래마다 모으고, 상태는 이 폴더가 아니라 origi
 
 test('갈래마다 다섯 줄을 넘지 않고, 갈래 이름을 주면 모두 준다', () => {
   const todo = group(run(), '할 일')
-  assert.equal(todo.match(/^- /gm).length, 5)
+  assert.equal(todo.match(/^- /gm)?.length, 5)
   assert.match(todo, /외 2개: `pnpm agent:dev-status "할 일"`/)
-  assert.equal(run({}, ['할', '일']).match(/^- /gm).length, 7)
+  assert.equal(run({}, ['할', '일']).match(/^- /gm)?.length, 7)
   const bad = spawnSync(process.execPath, [script, '없는 갈래'], { cwd: repo, encoding: 'utf8', env: env() })
   assert.equal(bad.status, 1)
   assert.match(bad.stderr, /있는 갈래: .*정할 것/)

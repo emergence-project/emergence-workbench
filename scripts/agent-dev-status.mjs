@@ -72,11 +72,12 @@ if (text === undefined) {
     linked = r.linked
     if (!r.main) notes.push('- origin/main이 없어 이 폴더의 커밋에서 읽음')
     if (fb.why) notes.push(`- 피드백 수를 받지 못함: ${fb.why}`)
-    text = devStatusText(r.status, name || null)
-    if (text === null) {
+    const own = devStatusText(r.status, name || null)
+    if (own === null) {
       console.error(`「${name}」 갈래가 없습니다. 있는 갈래: ${statusNames(r.status).join(' · ')}`)
       process.exit(1)
     }
+    text = own
   } catch (e) { text = `# 개발 현황\n\n받지 못함: ${String(e.message).split('\n')[0]}` }
 }
 console.log(text)

@@ -67,3 +67,20 @@
 .ad-take-error { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--danger); }
 /* 글의 머리 오른쪽 끝: 그 글에 하는 일 */
 .ad-acts { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 60%; margin-left: auto; }
+
+/* 문서 홈과 개발 현황 (명세 133 PR 2b) */
+.ad-home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6); align-items: start; }
+.ad-home > .info-sec { margin-top: 0; }
+.ad-home .now-list + .now-list { margin-top: var(--sp-4); }
+.ad-note { font-weight: var(--fw-normal); color: var(--text-3); }
+.ad-more { margin: var(--sp-2) 0 0; }
+.ad-group { margin: 0 0 var(--sp-4); }
+.ad-group > .side-label { padding-inline: 0; }
+.ad-lines .now-text { flex: 1 1 auto; }
+.ad-group > .h-sub { margin: 0 0 var(--sp-2); }
+.ad-line-title { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.ad-line-sub { font-size: var(--fs-xs); color: var(--text-3); overflow-wrap: anywhere; }
+.ad-todo { padding: 0 var(--sp-4) var(--sp-3); }
+.ad-given { margin: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ad-next { margin: var(--sp-5) 0 0; }
+@media (max-width: 760px) { .ad-home { grid-template-columns: minmax(0, 1fr); } }

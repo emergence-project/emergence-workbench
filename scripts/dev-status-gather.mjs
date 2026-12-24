@@ -31,19 +31,22 @@ export const runner = (cwd, until) => (cmd, args, opts = {}) => new Promise((res
 async function readMain(run, commit) {
   const tree = await run('git', ['ls-tree', '-r', '-l', '-z', commit])
   if (!tree.ok) throw new Error(tree.why)
-  const files = new Set(), wanted = []
+  /** @type {{ path: string, id: string, size: number }[]} */
+  const wanted = []
+  const files = new Set()
   for (const l of tree.out.split('\0')) {
     const m = /^(\d+) blob ([0-9a-f]+) +(\d+)\t([\s\S]+)$/.exec(l)
     if (!m) continue
-    files.add(m[4])
-    if (m[1] !== '120000' && Number(m[3]) <= MAX_TEXT && (DOC.test(m[4]) || m[4] === TODO_FILE)) wanted.push([m[4], m[2], Number(m[3])])
+    const [, mode, id = '', size, file = ''] = m
+    files.add(file)
+    if (mode !== '120000' && Number(size) <= MAX_TEXT && (DOC.test(file) || file === TODO_FILE)) wanted.push({ path: file, id, size: Number(size) })
   }
   const texts = new Map(), updated = new Map(), merged = []
   if (wanted.length) {
-    const r = await run('git', ['show', '--no-textconv', ...wanted.map((x) => x[1])], { encoding: 'buffer' })
+    const r = await run('git', ['show', '--no-textconv', ...wanted.map((x) => x.id)], { encoding: 'buffer' })
     if (!r.ok) throw new Error(r.why)
     let at = 0
-    for (const [p, , size] of wanted) { texts.set(p, r.out.subarray(at, at + size).toString('utf8')); at += size }
+    for (const { path: p, size } of wanted) { texts.set(p, r.out.subarray(at, at + size).toString('utf8')); at += size }
   }
   const log = await run('git', ['-c', 'core.quotepath=false', 'log', '--first-parent', '--name-only', '--format=%x01%cs%x09%s', commit])
   if (!log.ok) throw new Error(log.why)

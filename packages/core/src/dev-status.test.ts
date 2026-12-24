@@ -97,10 +97,10 @@ describe('갈래', () => {
     expect(titles(s, 'clash')).toEqual([])
     expect(group(s, 'loose')).toMatchObject({ count: 2 })
   })
-  it('확인할 것은 명세마다 한 줄이고 항목을 센다', () => {
+  it('확인 항목은 명세마다 한 줄이고 항목을 센다', () => {
     const done = '- [ ] C1. 가를 본다(사용자 확인).\n- [ ] C2. 나를 본다(사용자 확인).'
     const s = status([{ file: f(1), text: specText('1 다 만든 것', { conds: done }) }], [pr(1, { files: [f(1), 'apps/a.ts'] })])
-    expect(group(s, 'check')).toMatchObject({ count: 2, rows: [{ title: '1 다 만든 것', sub: { ko: '확인할 것 2' } }] })
+    expect(group(s, 'check')).toMatchObject({ count: 2, rows: [{ title: '1 다 만든 것', sub: { ko: '확인 항목 2' } }] })
   })
 })
 

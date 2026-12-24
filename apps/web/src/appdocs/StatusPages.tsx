@@ -1,0 +1,151 @@
+import { useMemo, useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { STATUS_ROWS, TODO_FILE, type DevStatus, type StatusAsk, type StatusGroup, type StatusRow, type StatusSection, type StatusTo, type StatusTodo, type Words } from '@rw/core'
+import { appDocsApi } from '../api'
+import { lang, locale, t } from '../i18n'
+import { ObsidianMarkdown } from '../ObsidianMarkdown'
+import { TextButton } from '../parts/Button'
+import { Empty, EmptyBox } from '../parts/Empty'
+import { PaneHead } from '../parts/PageHead'
+import { Tag } from '../parts/Tag'
+import { qk } from '../queries'
+import { go, href } from '../router'
+import { Fold, Sec } from './docParts'
+import { docLinks, Reading } from './DocView'
+import { STATUS_TAB, type DocsModel } from './model'
+import { askRoute, todoRoute } from './turns'
+
+/** 개발 현황 · 할 일 · 물음 한 장 (명세 133 PR 2b). 줄은 모두 서버가 준 개발 현황(core dev-status.mjs)에서 온다: 에이전트가 받는 글과 같은 줄이다. 여기서는 읽기만 한다 */
+export const useDevStatus = () => useQuery({ queryKey: qk.appDocsStatus, queryFn: appDocsApi.status, staleTime: 30_000 })
+
+const say = (x: Words) => x[lang]
+/** 할 일과 물음은 한국어로만 적는다: 영어 화면에는 그 글과 「번역 전」을 보인다 */
+const Untranslated = ({ text }: { text: string }) => (lang === 'en' && /[가-힣]/.test(text) ? <> <Tag line dim>{t('번역 전', 'Not translated')}</Tag></> : null)
+const at = (iso: string) => new Date(iso).toLocaleString(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+export function openTo(model: DocsModel, to: StatusTo): void {
+  if (to.kind === 'doc') go(model.routeOf(to.path, to.from))
+  else if (to.kind === 'pr') window.open(to.url, '_blank', 'noreferrer')
+  else if (to.kind === 'todo') go(todoRoute(to.id))
+  else if (to.kind === 'ask') go(askRoute(to.id))
+  else if (to.kind === 'chat') go({ page: 'agent', id: to.id })
+  else go({ page: 'feedback' })
+}
+
+const Lines = ({ children }: { children: ReactNode }) => <ul className="info-list ad-lines">{children}</ul>
+
+/** 다섯 줄까지 보이고 나머지는 펼친다. 에이전트가 받는 글과 같은 줄 수다 */
+function Rows<T>({ rows, unit, draw }: { rows: T[]; unit?: Words | null; draw(x: T): ReactNode }) {
+  const [all, setAll] = useState(false), more = rows.length > STATUS_ROWS
+  return <>
+    <Lines>{(all ? rows : rows.slice(0, STATUS_ROWS)).map(draw)}</Lines>
+    {more && <TextButton sm className="muted ad-more" data-ui="모두 보기" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('접기 ▴', 'Collapse ▴') : t(`${unit ? `${unit.ko} ` : ''}${rows.length}개 모두 보기 ▾`, `Show all ${rows.length}${unit ? ` ${unit.en}` : ''} ▾`)}</TextButton>}
+  </>
+}
+const Text = ({ title, sub, code }: { title: string; sub?: string | undefined; code?: boolean }) => <span className="now-text"><span className="ad-line-title">{code ? <code>{title}</code> : title}</span>{sub && <span className="ad-line-sub">{sub}</span>}</span>
+
+function StatusLine({ model, row }: { model: DocsModel; row: StatusRow }) {
+  const sub = [...row.area.map((a) => model.areaName(a)), say(row.sub)].filter(Boolean).join(' · '), to = row.to
+  return <li>{to
+    ? <button className="info-row" data-ui="개발 현황 줄" data-ui-item={row.title} onClick={() => openTo(model, to)}><Text title={row.title} sub={sub} /><span className="muted info-row-meta" aria-hidden>{to.kind === 'pr' ? '↗' : '›'}</span></button>
+    : <div className="info-row" data-ui="겹치는 파일" data-ui-item={row.title}><Text title={row.title} sub={sub} code /></div>}</li>
+}
+
+function Group({ model, group }: { model: DocsModel; group: StatusGroup }) {
+  const name = say(group.name)
+  return <div className="ad-group">
+    {name && <h3 className="side-label">{name} {group.count}</h3>}
+    {group.note && <p className="h-sub">{say(group.note)}</p>}
+    <Rows rows={group.rows} unit={group.unit} draw={(r) => <StatusLine key={`${r.title}\0${r.sub.ko}`} model={model} row={r} />} />
+  </div>
+}
+
+export const groupsShown = (s: StatusSection) => s.groups.filter((g) => g.rows.length > 0)
+
+export function StatusPage({ model }: { model: DocsModel }) {
+  const query = useDevStatus(), [text, setText] = useState(false)
+  if (query.isPending) return <Reading />
+  if (query.isError) return <Failed query={query} />
+  const { status: s, text: given } = query.data
+  return <>
+    <p className="h-sub" data-ui="모은 때">{[s.version && t(`공개판 ${s.version}`, `Release ${s.version}`), t(`모은 때 ${at(s.at)}`, `Gathered ${at(s.at)}`), s.mainAt && t(`main을 받은 때 ${at(s.mainAt)}`, `main received ${at(s.mainAt)}`), s.prs.error && s.prs.at && t(`열린 PR은 ${at(s.prs.at)}에 받은 값`, `Open PRs as of ${at(s.prs.at)}`)].filter(Boolean).join(' · ')}
+      {' · '}{t('사용자가 답하고 확인하는 곳은', 'The user answers and checks on')} <TextButton href={href({ page: 'docs' })}>{model.tab('home')?.name} ›</TextButton></p>
+    {s.sections.map((x) => <Sec key={x.id} ui="개발 현황 갈래" name={say(x.name)} n={x.count}>
+      {x.note && <p className="h-sub">{say(x.note)}</p>}
+      {groupsShown(x).map((g) => <Group key={g.id} model={model} group={g} />)}
+      {!groupsShown(x).length && <Empty>{t('없습니다', 'None')}</Empty>}
+    </Sec>)}
+    <Sec ui="나중에 할 것" name={t('나중에 할 것', 'For later')} n={s.later}>
+      <Lines><li><button className="info-row" data-ui="할 일 열기" onClick={() => go(todoRoute())}><Text title={t('할 일 화면에서 봅니다', 'See the to-do screen')} /><span className="muted info-row-meta" aria-hidden>›</span></button></li></Lines></Sec>
+    <Sec ui="에이전트가 받는 글" name={t('에이전트가 받는 글', 'The text agents receive')} act={<Fold on={text} set={setText} />}>
+      {text ? <pre className="ad-given" data-ui="받는 글 원문">{given}</pre>
+        : <p className="h-sub">{t('위와 같은 차례와 같은 줄입니다. 갈래마다 다섯 줄과 전체 수를 줍니다. 나머지는 에이전트가 갈래 이름을 붙여 받습니다. 앱이 꺼져 있으면 대화에 관한 줄만 빠지고, 맨 위에 그렇게 적습니다.', 'The same lines in the same order: five lines and the total for each group. Agents ask for the rest by group name. When the app is off, only the lines about conversations are missing, and the text says so at the top.')}</p>}</Sec>
+  </>
+}
+
+const Failed = ({ query }: { query: { error: Error; refetch(): unknown } }) => <EmptyBox data-ui="읽지 못함"><p>{t('개발 현황을 읽지 못했습니다', 'Could not read the development status')}: {query.error.message}</p><TextButton onClick={() => void query.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox>
+
+/** 탭 아래의 화면 하나: 위에 돌아가는 길을 둔다 */
+function Page({ model, up, name, title, sub, children }: { model: DocsModel; up: string; name: string; title: ReactNode; sub: ReactNode; children: ReactNode }) {
+  return <main className="stage full" data-ui="앱 문서">
+    <section className="pane file-tab">
+      <PaneHead className="about-tools" ui="머리줄"><span className="crumb"><TextButton href={href(up === STATUS_TAB ? { page: 'docs', view: up } : { page: 'docs' })}>{model.tab(up)?.name}</TextButton> / <b>{name}</b></span></PaneHead>
+      <div className="scroll"><article className="page-body about" data-ui="앱 문서 본문"><header><h1 className="h-title">{title}</h1><p className="h-sub">{sub}</p></header>{children}</article></div>
+    </section>
+  </main>
+}
+
+// ---------- 할 일 ----------
+function TodoLine({ model, x, open: first }: { model: DocsModel; x: StatusTodo; open: boolean }) {
+  const [open, setOpen] = useState(first), opts = useMemo(() => ({ href: docLinks(model, TODO_FILE) }), [model])
+  const waits = x.waits.map(say).join(' · ')
+  return <li>
+    <button className="info-row" data-ui="할 일 줄" data-ui-item={x.title} aria-expanded={open} onClick={() => setOpen(!open)}><Text title={x.title} sub={waits && `${t('기다림', 'Waiting for')}: ${waits}`} /><span className="muted info-row-meta" aria-hidden>{open ? '▴' : '▾'}</span></button>
+    {open && <div className="ad-todo" data-ui="할 일 글">{x.body ? <ObsidianMarkdown text={x.body} options={opts} /> : <p className="muted">{t('더 적힌 것이 없습니다', 'Nothing more is written')}</p>}</div>}
+  </li>
+}
+/** 연 할 일이 접힌 줄에 가려지지 않게 맨 위로 올린다 */
+export const pickedFirst = (rows: StatusTodo[], id?: string) => { const x = rows.find((r) => r.id === id); return x ? [x, ...rows.filter((r) => r !== x)] : rows }
+
+export function TodoPage({ model, id }: { model: DocsModel; id?: string | undefined }) {
+  const query = useDevStatus(), name = t('할 일', 'To-dos')
+  const list = (key: string, title: string, rows: StatusTodo[]) => rows.length > 0 && <div key={key} className="ad-group"><h3 className="side-label">{title} {rows.length}</h3><Rows key={id ?? ''} rows={pickedFirst(rows, id)} draw={(x) => <TodoLine key={x.id} model={model} x={x} open={x.id === id} />} /></div>
+  const body = (s: DevStatus) => {
+    const approved = s.sections.flatMap((x) => x.groups).find((g) => g.id === 'approved'), next = s.todos.next
+    return <>
+      {s.todos.mine.length > 0 && <Sec ui="내가 할 일" name={t('내가 할 일', 'My to-dos')} n={s.todos.mine.length}><Rows key={id ?? ''} rows={pickedFirst(s.todos.mine, id)} draw={(x) => <TodoLine key={x.id} model={model} x={x} open={x.id === id} />} /></Sec>}
+      <Sec ui="다음" name={t('다음', 'Next')} n={next.length + (approved?.count ?? 0)}>
+        {!!approved?.rows.length && <Group model={model} group={approved} />}
+        {list('ready', t('명세가 없는 할 일', 'To-dos without a spec'), next.filter((x) => !x.waits.length))}
+        {list('waits', t('기다리는 할 일', 'Waiting to-dos'), next.filter((x) => x.waits.length))}
+      </Sec>
+      <Sec ui="나중에" name={t('나중에', 'Later')} n={s.todos.later.length}>{s.todos.later.length ? <Rows key={id ?? ''} rows={pickedFirst(s.todos.later, id)} draw={(x) => <TodoLine key={x.id} model={model} x={x} open={x.id === id} />} /> : <Empty>{t('없습니다', 'None')}</Empty>}</Sec>
+    </>
+  }
+  const all = query.data ? [...query.data.status.todos.mine, ...query.data.status.todos.next, ...query.data.status.todos.later].map((x) => x.title).join('') : ''
+  return <Page model={model} up={STATUS_TAB} name={name} title={<>{name}<Untranslated text={all} /></>} sub={<>{t('아직 시작하지 않은 일입니다. 명세가 없는 일은 한 줄씩 적고, 개발 현황이 읽어 갑니다. 파일은', 'Work that has not started. Work without a spec is one line each, and the development status reads it. The file is')} <TextButton href={href({ page: 'docs', view: 'doc', id: TODO_FILE })}>{TODO_FILE}</TextButton></>}>
+    {query.isPending ? <Reading /> : query.isError ? <Failed query={query} /> : body(query.data.status)}
+  </Page>
+}
+
+// ---------- 물음 한 장 ----------
+/** 이 물음 다음에 볼 것. 마지막이면 처음으로 돌아가고, 하나뿐이면 없다 */
+export function nextAsk(all: StatusAsk[], id: string): StatusAsk | undefined {
+  const i = all.findIndex((q) => q.id === id)
+  return all.length > 1 ? all[(i + 1) % all.length] : undefined
+}
+export function AskPage({ model, id }: { model: DocsModel; id: string }) {
+  const query = useDevStatus(), all = query.data?.status.questions ?? [], q = all.find((x) => x.id === id), next = q && nextAsk(all, id)
+  const opts = useMemo(() => ({ href: docLinks(model, q?.to.kind === 'doc' ? q.to.path : TODO_FILE) }), [model, q])
+  return <Page model={model} up="home" name={t('정할 것', 'To decide')} title={q ? <>{q.title}<Untranslated text={q.title} /></> : t('정할 것', 'To decide')} sub={q && say(q.source)}>
+    {query.isPending ? <Reading /> : query.isError ? <Failed query={query} /> : !q ? <EmptyBox data-ui="물음 없음"><p>{t('이미 답했거나 없어진 물음입니다', 'This question was answered or removed')}</p><TextButton href={href({ page: 'docs' })}>{model.tab('home')?.name} ›</TextButton></EmptyBox> : <>
+      <Sec ui="배경" name={t('배경', 'Background')}>
+        {q.background ? <ObsidianMarkdown text={q.background} options={opts} /> : <p className="muted">{t('적힌 배경이 없습니다. 물음이 있는 글을 봅니다.', 'No background is written. See the document with the question.')}</p>}
+        <TextButton sm data-ui="물음이 있는 글" onClick={() => openTo(model, q.to)}>{t('글 열기 ›', 'Open the doc ›')}</TextButton>
+      </Sec>
+      {q.options.length > 0 && <Sec ui="선택지" name={t('선택지', 'Options')} n={q.options.length}><Lines>{q.options.map((o, i) => <li key={o.name} className="info-row"><span className="now-text"><span className="ad-line-title">{o.name}{i === 0 && <> <Tag line>{t('추천', 'Recommended')}</Tag></>}</span>{o.text && <span className="ad-line-sub">{o.text}</span>}</span></li>)}</Lines></Sec>}
+      <p className="h-sub">{t('답은 앱 고치기 대화나 앱 밖 에이전트에게 말로 합니다.', 'Answer in an app repair chat, or tell an agent outside the app.')}</p>
+      {next && <p className="ad-next"><TextButton data-ui="다음 물음" href={href(askRoute(next.id))}>{t('다음 물음', 'Next question')}: {next.title} ›</TextButton></p>}
+    </>}
+  </Page>
+}

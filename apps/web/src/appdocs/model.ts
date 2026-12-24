@@ -16,6 +16,8 @@ type Words = { ko: string; en?: string }
 /** 고정된 자리를 가진 두 탭. 나머지 탭의 id는 index.yaml이 정한다 */
 export const HOME_TAB = 'home'
 export const ABOUT_TAB = 'about'
+/** 개발 현황. 할 일(#/docs/todo)도 이 탭의 화면이다 */
+export const STATUS_TAB = 'status'
 /** 에이전트 지침: 첫 화면과 환경은 AgentEnvironments.tsx가 그린다 */
 export const GUIDES_TAB = 'guides'
 
