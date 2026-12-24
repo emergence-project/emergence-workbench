@@ -29,6 +29,7 @@ code:
   - apps/server/src/routes/appDocs.ts
   - packages/core/src/contract/appDocs.ts
   - packages/core/src/spec-doc.mjs
+  - packages/core/src/spec-progress.mjs
   - packages/core/src/doc-edit.ts
   - packages/core/src/dev-status.mjs
   - packages/core/src/contract/devStatus.ts
@@ -58,6 +59,12 @@ code:
   - 상태는 글에 적힌 승인과 완료 조건에서 셉니다. 근거와 확인이 적힌 조건만 끝난 것으로 셉니다. `pnpm agent:dev-status`와 같은 함수(`readSpecDoc`)를 씁니다.
   - 합치지 않은 초안은 열린 PR과 이 컴퓨터의 작업 폴더에서 찾습니다. 다른 계정이 연 PR은 제목만 보입니다.
 - **글 한 장**은 「내가 읽을 것」과 「에이전트가 읽을 것」으로 나눠 접고 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
+- **승인한 명세**는 제목 아래, 「내가 읽을 것」 위에 구현의 진행을 보입니다.
+  - 「진행」은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 옆에 `1/6`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
+  - 합친 PR이 단위를 적지 않았으면 어느 단위인지 짐작하지 않고 그렇다고 알립니다.
+  - 명세가 다른 글과 부딪히면 에이전트가 앱 문서를 근거로 정하고 그 명세의 「판단」 칸에 적습니다. 화면은 「에이전트가 정한 것」으로 부딪힌 것 · 판단 · 근거 글의 링크를 보입니다. 링크가 없으면 없다고 적습니다.
+  - 「다르게 정하기」로 바꾸면 사용자의 말이 그 판단 아래에 적히고, 맡은 대화가 한 번 받습니다. 맡은 앱 안 대화가 없으면 알림은 가지 않습니다. 아직 합치지 않은 판단은 그 대화에서 말합니다.
+  - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보입니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
 - **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 정보의 「내가 고칠 때」에 보입니다.
   - 직접: 목표와 결정 기록입니다. 노트와 같은 편집기가 읽던 자리에서 열립니다.
   - 말로 먼저: 명세 · 기준 · 에이전트 지침과 만 자가 넘는 글입니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보이고, 사용자가 「승인」을 눌러야 들어갑니다. 직접 고칠 수도 있습니다.
@@ -159,6 +166,12 @@ code:
   - The status is counted from the approval and the done conditions written in the document. Only a condition with evidence and a check counts as done. The same function (`readSpecDoc`) serves `pnpm agent:dev-status`.
   - Unmerged drafts come from open PRs and the work folders on this computer. A PR opened by another account shows its title only.
 - **One document** splits into "For me to read" and "For agents to read", each of which folds. The info panel shows status, areas, goal, agent, file and last change.
+- **An approved spec** shows how its work is going under the title, above "For me to read".
+  - Progress shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count beside the heading, such as `1/6`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.
+  - When a merged pull request does not name its unit, the app does not guess and says so.
+  - When a spec conflicts with another document, an agent decides from the app documents and writes it in the 판단 section of that spec. The screen shows what conflicted, the decision and links to the documents it rests on under Decided by agents. A missing link is shown as missing.
+  - Decide differently writes the user's words under that decision, and the conversation in charge gets them once. With no conversation in the app in charge, no one is told. A decision that is not merged yet is changed in its conversation.
+  - What agents could not decide shows as To decide right under the title. A question a conversation has not merged yet also shows once on Docs home and in Development status.
 - **Editing** starts from the pencil in the document header. Each document has one of three ways, shown in the info panel.
   - Direct: goals and decisions. The same editor as notes opens where the user was reading.
   - Words first: specs, standards, agent guides and documents over ten thousand characters. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. It goes in only when the user presses Approve. Direct editing is also possible.

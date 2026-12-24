@@ -1,10 +1,11 @@
 // 저장소의 모든 명세 · 목표의 머리말이 맞는지 본다 (명세 133). 규칙은 .agents/specs/README.md
 import fs from 'node:fs'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import YAML from 'yaml'
 import { aboutAreas, parseAboutIndex } from '@rw/core/contract/aboutIndex'
-import { frontMatter, NO_GOAL, readSpecDoc, specFrontMatter, WRITTEN_STATES, type SpecDoc } from '@rw/core'
+import { frontMatter, NO_GOAL, readSpecDoc, specFrontMatter, specJudgments, WRITTEN_STATES, type SpecDoc } from '@rw/core'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const docs = ['specs', 'specs/archive', 'goals', 'goals/archive'].flatMap((d) => fs.readdirSync(`${root}.agents/${d}`).filter((f) => f.endsWith('.md') && f !== 'README.md').map((f) => `.agents/${d}/${f}`))
@@ -41,6 +42,21 @@ describe('명세와 목표의 머리말', () => {
     }
   })
   it('합쳐지기를 기다리는 목표가 이미 있으면 목록에서 지운다', () => expect(COMING.filter((g) => goals.has(g))).toEqual([]))
+})
+
+describe('판단 (C16)', () => {
+  it('에이전트의 판단마다 번호가 하나이고, 정한 것과 있는 글의 링크가 있다', () => {
+    for (const f of docs) {
+      const all = specJudgments(read(f))
+      expect(new Set(all.map((j) => j.id)).size, `${f}: 같은 번호`).toBe(all.length)
+      for (const j of all) {
+        expect(j.decided, `${f} ${j.id}: 「판단:」`).not.toBeNull()
+        const files = j.grounds.filter((g) => !/^https?:/.test(g.to)).map((g) => path.join(root, path.dirname(f), g.to.replace(/#.*$/, '')))
+        expect(j.grounds.length, `${f} ${j.id}: 「근거:」의 링크`).toBeGreaterThan(0)
+        expect(files.filter((x) => !fs.existsSync(x)), `${f} ${j.id}: 없는 글`).toEqual([])
+      }
+    }
+  })
 })
 
 describe('옛 명세를 옮긴 것', () => {
