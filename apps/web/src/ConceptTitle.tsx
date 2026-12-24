@@ -43,7 +43,7 @@ export async function afterConceptRename(id: string, title: string, undo?: Renam
   const m = byFile ? null : await conceptsApi.missing(title).catch(() => null)
   const linkers = m?.concepts.filter((c) => c.id !== id) ?? []
   const writable = linkers.filter((c) => !c.locked)
-  const kept = t(`제목을 바꿨습니다. 옛 이름 「${title}」은 별칭으로 남겼습니다`, `Renamed. The old title "${title}" stays as an alias`)
+  const kept = t(`제목을 바꿨습니다. 옛 이름 「${title}」${josa(title, '은')} 별칭으로 남겼습니다`, `Renamed. The old title "${title}" stays as an alias`)
   // 고칠 링크가 없으면 알림의 단추는 「되돌리기」: 제목과 별칭을 바꾸기 전 그대로 돌려놓는다 (명세 83 시안)
   if (!writable.length) { flash(kept, undo ? { label: t('되돌리기', 'Undo'), run: () => void undoRename(id, title, undo) } : undefined); return }
   flash(t(`${kept}. 옛 이름을 쓴 링크가 노트 ${linkers.length}개에 있습니다`, `${kept}. ${plural(linkers.length, 'note')} link to the old title`), {
