@@ -6,7 +6,8 @@
  * - 이 컴퓨터의 git이 낸 오류 글은 카드 · 대화에 옮기지 않는다: .git 안의 바로가기가 가리킨 파일의 글이 섞일 수 있다 (12/23 독립 검토).
  * - 강제로 올리지 않는다. 브랜치를 만들거나(원격의 같은 이름 빼고) 지우지 않는다. 기본 브랜치에 바로 올리지 않는다.
  * - 합치기는 merge commit 하나뿐이고 --match-head-commit으로 그 커밋일 때만. 알 수 없으면 합치지 않는다.
- * - 합치기 요청과 바로 뒤의 확인이 함께 실패하면 다음 바퀴에 다시 보낸다. 「확정」의 기한이 올리기 전에 지났으면 올리지 않는다 (명세 131).
+ * - 합치기 요청과 바로 뒤의 확인이 함께 실패하면 다음 바퀴에 다시 보낸다 (명세 131).
+ * - 답한 일은 앱이 늦게 켜져도 끝까지 한다. 검사를 기다리는 한도(waitMs)는 답한 때가 아니라 기다리기 시작한 때부터 센다 (명세 132).
  */
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
@@ -35,6 +36,8 @@ export interface ConfirmIO {
   settleMs: number
   /** 검사가 모두 초록인데도 저장소 규칙이 막고 있으면 이만큼 기다린 뒤 멈춘다 */
   blockedMs: number
+  /** 기다리기 시작한 뒤 이만큼 지나도 검사가 끝나지 않으면 멈춘다. 앱을 다시 켜면 새로 센다 */
+  waitMs: number
 }
 
 export const realIO: ConfirmIO = {
@@ -53,7 +56,7 @@ export const realIO: ConfirmIO = {
     const slug = githubSlug(url)
     return slug ? { slug, url } : null
   },
-  pollMs: 20_000, settleMs: 60_000, blockedMs: 5 * 60_000,
+  pollMs: 20_000, settleMs: 60_000, blockedMs: 5 * 60_000, waitMs: CONFIRM_WAIT_MIN * 60_000,
 }
 
 /** 멈춘 까닭: 카드와 대화에 그대로 보인다 */
@@ -210,13 +213,7 @@ async function pullRequest(io: ConfirmIO, it: ConfirmCard): Promise<{ number: nu
  * 사용자가 고른 일을 끝까지 한다. it을 그 자리에서 고치고 바뀔 때마다 save를 부른다. 앱이 다시 켜지면 같은 카드로 다시 부른다(이미 한 것은 다시 해도 같다).
  * alive가 false면(앱을 닫음 · 대화를 지움) 아무것도 더 하지 않고 돌아온다
  */
-/** 「확정」의 기한: 답한 때 + 60분 */
-export const confirmUntil = (it: ConfirmCard): number => Date.parse(it.answeredAt ?? it.at) + CONFIRM_WAIT_MIN * 60_000
-/** 끊긴 합치기 요청을 다시 보내는 횟수의 한도. 넘으면 기한에 「보냈지만 끝나지 않음」으로 멈춘다 */
-const RESEND_MAX = 3
-
 export async function runConfirm(io: ConfirmIO, repo: string, tmp: string, it: ConfirmCard, o: { save(): void; alive(): boolean }): Promise<void> {
-  const until = confirmUntil(it)
   const settle = (state: 'merged' | 'pr' | 'stopped', why?: string) => { it.state = state; if (why) it.why = why; o.save() }
   const sameTip = async () => {
     const tip = await tipOf(repo, it.branch)
@@ -224,9 +221,6 @@ export async function runConfirm(io: ConfirmIO, repo: string, tmp: string, it: C
   }
   try {
     if (!it.pr) {
-      // 「확정」의 기한이 올리기 전에 이미 지났다(앱이 꺼져 있었다): 그때 허락한 일을 뒤늦게 올리지 않는다. 합치지도 못할 PR만 남는다 (명세 131).
-      // 「PR까지만」은 기한이 없다: 늦어도 올리고 PR을 연다
-      if (it.answer === 'confirm' && Date.now() >= until) throw new Stop(t('앱이 꺼져 있어 하지 못했습니다. 다시 물어 주세요', 'The app was not running, so this was not done. Ask again'))
       await sameTip()
       const remote = await io.remote(repo)
       if (!remote) throw new Stop(t('origin이 GitHub 저장소가 아님', 'origin is not one GitHub repository'))
@@ -244,17 +238,17 @@ export async function runConfirm(io: ConfirmIO, repo: string, tmp: string, it: C
       if (it.answer === 'confirm') { it.state = 'checks'; o.save() }
     }
     if (it.answer !== 'confirm') return settle('pr') // 합치기는 「확정」에만
-    await mergeWhenGreen(io, it, until, sameTip, o.alive, settle)
+    await mergeWhenGreen(io, it, sameTip, o.alive, settle)
   } catch (e) {
     if (!o.alive()) return
     settle('stopped', e instanceof Stop ? e.message : t(`앱 오류: ${lineOf(e)}`, `App error: ${lineOf(e)}`))
   }
 }
 
-async function mergeWhenGreen(io: ConfirmIO, it: ConfirmCard, until: number, sameTip: () => Promise<void>, alive: () => boolean, settle: (state: 'merged') => void): Promise<void> {
-  const pr = it.pr!, args = ['--repo', it.repo.slug], since = Date.parse(pr.at)
+async function mergeWhenGreen(io: ConfirmIO, it: ConfirmCard, sameTip: () => Promise<void>, alive: () => boolean, settle: (state: 'merged') => void): Promise<void> {
+  const pr = it.pr!, args = ['--repo', it.repo.slug], since = Date.parse(pr.at), until = Date.now() + io.waitMs
   // sent = 합치기를 보냈고 다시 보내지 않는다. asked = 한 번이라도 보냈다 (기한에 적는 까닭)
-  let blocked = 0, sent = false, asked = false, resent = 0, failed: unknown
+  let blocked = 0, sent = false, asked = false, failed: unknown
   const view = async () => PrView.parse(JSON.parse(await io.gh(['pr', 'view', String(pr.number), ...args, '--json', 'state,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,mergeCommit'])))
   // 합쳐짐: 카드의 기본 브랜치에, 카드의 커밋을 그대로 남기는 방식으로 합쳐졌을 때만 「확정함」이다. 아직 알 수 없으면 false
   const keptAsIs = async (v: z.infer<typeof PrView>): Promise<boolean> => {
@@ -292,14 +286,14 @@ async function mergeWhenGreen(io: ConfirmIO, it: ConfirmCard, until: number, sam
         blocked ||= Date.now()
         if (Date.now() - blocked >= io.blockedMs) throw new Stop(t('저장소 규칙이 합치기를 막음 (승인 검토나 필요한 검사)', 'Not merged: a repository rule blocks it (a required review or check)'))
       } else blocked = 0
-      if (green && v.mergeStateStatus !== 'BLOCKED' && !sent && Date.now() < until) {
+      if (green && v.mergeStateStatus !== 'BLOCKED' && !sent) {
         sent = asked = true
         const err = await io.gh(['pr', 'merge', String(pr.number), ...args, '--merge', '--match-head-commit', it.head]).then(() => undefined, (e: unknown) => ({ e }))
         // 합쳐졌는지는 GitHub에 다시 물어 정한다 (응답만 끊겼을 수 있다)
         const after = await view().catch(() => undefined)
         // 요청도 실패했고 확인도 하지 못했다(잠깐 끊김): 갔는지 알 수 없으니 다음 바퀴에 다시 보낸다 (명세 131).
-        // 다음 바퀴는 먼저 합쳐졌는지 · 새 커밋이 없는지를 다시 보고, 요청은 그 커밋일 때만 합친다(--match-head-commit). 다시 보내기는 RESEND_MAX번까지다
-        if (err && !after && resent < RESEND_MAX) { resent++; sent = false }
+        // 다음 바퀴는 먼저 합쳐졌는지 · 새 커밋이 없는지를 다시 보고, 요청은 그 커밋일 때만 합친다(--match-head-commit)
+        if (err && !after) sent = false
         if (err && after && after.state !== 'MERGED') throw new Stop(noLogin(err.e) ? LOGIN() : t(`GitHub이 합치기를 거절함: ${lineOf(err.e)}`, `GitHub refused to merge: ${lineOf(err.e)}`))
         if (after?.state === 'MERGED' && await keptAsIs(after).catch((e: unknown) => { if (e instanceof Stop) throw e; return false })) return settle('merged')
       }

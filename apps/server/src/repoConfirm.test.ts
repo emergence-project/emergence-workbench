@@ -32,7 +32,7 @@ function hub(over: Partial<Fake> = {}) {
   let open = false, merged = '', body = ''
   const tip = () => g(far, 'rev-parse', 'refs/heads/feature/x')
   const io: ConfirmIO = {
-    pollMs: 1, settleMs: 0, blockedMs: 5,
+    pollMs: 1, settleMs: 0, blockedMs: 5, waitMs: 60_000,
     remote: async () => ({ slug: SLUG, url: far }),
     gh: async (args) => {
       calls.push(args)
@@ -189,26 +189,33 @@ describe('올리기 · PR · 합치기', () => {
     expect(farHas('feature/x')).toBe(pushed ? one : '')
   })
   const LATE = () => new Date(Date.now() - 61 * 60_000).toISOString()
-  it('C4 60분 넘김: PR을 연 뒤 기한이 지나면 합치지 않는다', async () => {
+  it('132 C3 60분 넘김: 기다리기 시작한 뒤 한도가 지나도 검사가 끝나지 않으면 합치지 않는다', async () => {
     const h = hub({ checks: [{ status: 'QUEUED' }] }), one = commit('b.md', 'b'), first = await run(h.io, await card(h.io, [one], { answer: 'pr' }))
-    const got = await run(h.io, { ...first, answer: 'confirm', state: 'checks', answeredAt: LATE() })
+    const got = await run({ ...h.io, waitMs: 30 }, { ...first, answer: 'confirm', state: 'checks' })
     expect(got).toMatchObject({ state: 'stopped' })
     expect(got.why).toContain('60분 안에 검사가')
     expect(h.writes()).toEqual(['create'])
   })
-  // 명세 131 (12/23 검토 cards-5 · cards-2)
-  it('131 C4 「확정」 뒤 기한이 지난 채 다시 이으면 올리지도 PR을 열지도 않고 그 까닭으로 멈춘다. 「PR까지만」은 늦어도 올리고 PR을 연다', async () => {
-    const h = hub(), one = commit('b.md', 'b'), late = await card(h.io, [one], { answeredAt: LATE() }), asked = h.calls.length
-    const got = await run(h.io, late)
-    expect(got).toMatchObject({ state: 'stopped', why: '앱이 꺼져 있어 하지 못했습니다. 다시 물어 주세요' })
-    expect(got.pr).toBeUndefined()
-    expect(farHas('feature/x')).toBe('')
-    expect(h.calls.slice(asked)).toEqual([]) // GitHub에 아무것도 묻지 않는다
+  it('132 C1 답한 지 60분이 넘어 앱을 켜도 「확정」은 합치고 「PR까지만」은 PR을 연다', async () => {
+    const h = hub(), one = commit('b.md', 'b')
     const only = await run(h.io, await card(h.io, [one], { answer: 'pr', answeredAt: LATE() }))
     expect(only).toMatchObject({ state: 'pr', pr: { number: 12 } })
     expect(farHas('feature/x')).toBe(one)
     expect(h.writes()).toEqual(['create'])
+    const got = await run(h.io, await card(h.io, [one], { answeredAt: LATE() }))
+    expect(got).toMatchObject({ state: 'merged' })
+    expect(g(far, 'merge-base', '--is-ancestor', one, 'main')).toBe('')
   })
+  it('132 C1 검사를 기다리다 꺼진 카드도 늦게 켜면 그때부터 다시 기다려 합친다', async () => {
+    const h = hub({ checks: [{ status: 'QUEUED' }] }), one = commit('b.md', 'b'), first = await run(h.io, await card(h.io, [one], { answer: 'pr' }))
+    setTimeout(() => { h.o.checks = [] }, 40)
+    expect(await run(h.io, { ...first, answer: 'confirm', state: 'checks', answeredAt: LATE() })).toMatchObject({ state: 'merged' })
+  })
+  it('132 C1 한도가 지났어도 그때 검사가 초록이면 합친다', async () => {
+    const h = hub(), one = commit('b.md', 'b'), first = await run(h.io, await card(h.io, [one], { answer: 'pr' }))
+    expect(await run({ ...h.io, waitMs: 0 }, { ...first, answer: 'confirm', state: 'checks' })).toMatchObject({ state: 'merged' })
+  })
+  // 명세 131 (12/23 검토 cards-2)
   /** 합치기 요청 한 번과 바로 뒤의 확인 한 번이 끊기는 GitHub. merges = 보낸 합치기 요청, afterCut = 끊긴 사이에 일어나는 일 */
   const flaky = (h: ReturnType<typeof hub>, afterCut?: () => void) => {
     const merges: string[][] = []
@@ -220,9 +227,9 @@ describe('올리기 · PR · 합치기', () => {
     } }
     return { io, merges }
   }
-  // PR까지 연 카드를 「확정」으로 잇는다. 기한을 몇 초 뒤로 둔다: 다시 보내지 않으면 60분을 기다리지 않고 곧 「보냈지만 끝나지 않음」으로 멈춘다
+  // PR까지 연 카드를 「확정」으로 잇는다
   const opened = async (h: ReturnType<typeof hub>, one: string): Promise<ConfirmCard> =>
-    ({ ...await run(h.io, await card(h.io, [one], { answer: 'pr' })), answer: 'confirm', state: 'checks', answeredAt: new Date(Date.now() - 60 * 60_000 + 8000).toISOString() })
+    ({ ...await run(h.io, await card(h.io, [one], { answer: 'pr' })), answer: 'confirm', state: 'checks' })
   it('131 C3 합치기 요청과 바로 뒤의 확인이 함께 실패하면 다음 바퀴에 다시 보내 합친다', async () => {
     const h = hub(), one = commit('b.md', 'b'), f = flaky(h)
     const got = await run(f.io, await opened(h, one))
@@ -251,18 +258,29 @@ describe('올리기 · PR · 합치기', () => {
     expect(got.why).toContain('거절')
     expect(f.merges).toHaveLength(2)
   }, 30_000)
-  it('131 C3 다시 보내기는 세 번까지다: 요청과 확인이 거듭 끊기면 네 번 보낸 뒤 기한에 멈춘다', async () => {
-    const h = hub(), one = commit('b.md', 'b'), merges: string[][] = [], before = g(far, 'rev-parse', 'main')
+  /** 합치기 요청과 바로 뒤의 확인이 up번째 요청 전까지 함께 끊기는 GitHub */
+  const down = (h: ReturnType<typeof hub>, up: number) => {
+    const merges: string[][] = []
     let cut = false
     const io: ConfirmIO = { ...h.io, gh: async (a) => {
-      if (a[1] === 'merge') { merges.push(a); cut = true; throw new Error('network is down') }
+      if (a[1] === 'merge') { merges.push(a); if (merges.length < up) { cut = true; throw new Error('network is down') } }
       if (a[1] === 'view' && cut) { cut = false; throw new Error('network is down') }
       return h.io.gh(a)
     } }
-    const got = await run(io, { ...await opened(h, one), answeredAt: new Date(Date.now() - 60 * 60_000 + 1500).toISOString() })
+    return { io, merges }
+  }
+  it('132 C2 요청과 확인이 여섯 번 이어서 끊겨도 연결이 돌아오면 카드의 커밋으로 합친다', async () => {
+    const h = hub(), one = commit('b.md', 'b'), d = down(h, 7)
+    expect(await run(d.io, await opened(h, one))).toMatchObject({ state: 'merged' })
+    expect(d.merges).toHaveLength(7)
+    for (const m of d.merges) expect(m.slice(m.indexOf('--match-head-commit'))).toEqual(['--match-head-commit', one])
+    expect(g(far, 'merge-base', '--is-ancestor', one, 'main')).toBe('')
+  }, 30_000)
+  it('132 C2 끝내 연결이 돌아오지 않으면 한도에 멈춘다', async () => {
+    const h = hub(), one = commit('b.md', 'b'), d = down(h, Infinity), before = g(far, 'rev-parse', 'main')
+    const got = await run({ ...d.io, waitMs: 300 }, await opened(h, one))
     expect(got).toMatchObject({ state: 'stopped' })
     expect(got.why).toContain('합치기를 보냈지만')
-    expect(merges).toHaveLength(4)
     expect(g(far, 'rev-parse', 'main')).toBe(before)
   }, 30_000)
   it('C4 GitHub 로그인 없음', async () => {

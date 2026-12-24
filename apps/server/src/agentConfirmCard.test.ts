@@ -35,7 +35,7 @@ async function setup(o: { priv?: boolean } = {}) {
   /** hold = 올리기 앞에서 붙잡아 둔다 (올리는 중인 카드) */
   const hub = { state: 'OPEN', checks: [] as object[], hold: undefined as Promise<void> | undefined }
   const io: ConfirmIO = {
-    pollMs: 5, settleMs: 0, blockedMs: 5, remote: async () => { await hub.hold; return { slug: 'sample/tools', url: far } },
+    pollMs: 5, settleMs: 0, blockedMs: 5, waitMs: 60_000, remote: async () => { await hub.hold; return { slug: 'sample/tools', url: far } },
     gh: async (a) => {
       if (a[1]?.includes('/commits/')) return JSON.stringify({ parents: [{ sha }] })
       if (a[0] === 'api') return JSON.stringify({ full_name: 'sample/tools', private: o.priv ?? true, default_branch: 'main', allow_merge_commit: true, permissions: { push: true } })
@@ -259,23 +259,23 @@ describe('확정 카드', () => {
       await vi.waitFor(() => expect(again.mock.calls.some(([p]) => p === disk.gz)).toBe(true))
     } finally { again.mockRestore() }
   })
-  it('131 압축되어 멈춘 옛 「PR까지만」 카드가 올리지 못한 채 기한을 넘겼으면 다시 켜도 올리지 않고 멈춘다. 기한 안이면 잇는다', async () => {
-    for (const [answeredAt, state] of [[new Date(Date.now() - 61 * 60_000).toISOString(), 'stopped'], [undefined, 'pr']] as const) {
+  it('132 C1 압축되어 멈춘 옛 카드는 답한 지 60분이 넘었어도 다시 켜면 끝까지 한다: 「PR까지만」은 PR을 열고 「확정」은 합친다', async () => {
+    const late = new Date(Date.now() - 61 * 60_000).toISOString()
+    for (const [answer, state, wrote] of [['pr', 'pr', ['create']], ['confirm', 'merged', ['create', 'merge']]] as const) {
       const s = await setup(), { card } = await s.ask()
       let go = () => {}
       s.hub.hold = new Promise<void>((r) => { go = r })
-      s.answer(card, 'pr')
+      s.answer(card, answer)
       expect(s.cards()[0]!.state).toBe('pushing')
       s.chats.stopAll(); go()
-      const disk = packOnDisk(s, answeredAt)
+      const disk = packOnDisk(s, late)
       s.hub.hold = undefined
       const next = s.start()
       next.resumeRestarted()
       await vi.waitFor(() => expect(s.stored(next).items.find((x) => x.kind === 'confirm')).toMatchObject({ state }))
       await new Promise((r) => setTimeout(r, 30))
-      expect(s.pushed()).toBe(state === 'pr' ? s.sha : '')
-      expect(s.wrote).toEqual(state === 'pr' ? ['create'] : [])
-      if (state === 'stopped') expect(s.cards(next)[0]!.why).toContain('보관할 때 일이 끊겨')
+      expect(s.pushed()).toBe(s.sha)
+      expect(s.wrote).toEqual(wrote)
       expect(disk.read().packed).toBeUndefined()
       expect(s.wakes()).toHaveLength(0) // 보관한 대화는 알림을 받지 않는다
     }
