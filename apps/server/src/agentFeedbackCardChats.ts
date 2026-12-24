@@ -5,7 +5,7 @@
 import type { CentralFreshDraft, Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
 import { ensureMain, freshMain, freshMainDraft, followState, MAIN_TASK, isOldMain, openMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
-import { rowOf, wireOf } from './agentChatsBase.js'
+import { rowOf, wireOf, type SendBody } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
 import { answerSendCard, openSendCard, openSendCards, sendCardNote, sendTask, sendText, sendTitle, tidySend } from './agentSendCard.js'
@@ -146,7 +146,7 @@ export class FeedbackCardChats extends CentralChats {
   followState(rid?: string): number { return followState(this.mainHost, rid) }
   private readonly mainMaking = new Set<string>()
   private get mainHost(): MainHost {
-    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', hold: (b) => this.create(b, { hold: true }), make: (b, prompt) => this.create(b, {}, prompt), send: (id, text, prompt) => this.send(id, { text }, prompt), remove: (id) => this.remove(id), archive: (id, archived) => this.archive(id, archived), save: (c) => { this.write(c); this.deps.notify(rowOf(c)) } }
+    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', hold: (b) => this.create(b, { hold: true }), make: (b, prompt) => this.create(b, {}, prompt), send: (id, text, prompt) => { const m: SendBody = { text, app: true }; return this.send(id, m, prompt) }, remove: (id) => this.remove(id), archive: (id, archived) => this.archive(id, archived), save: (c) => { this.write(c); this.deps.notify(rowOf(c)) } }
   }
 
   /**

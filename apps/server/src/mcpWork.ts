@@ -32,7 +32,8 @@ export function registerWorkTool(server: McpServer, post: (url: string, payload:
     title: T.title,
     description: T.description,
     inputSchema: WORK_INPUT,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    // 되풀이해 부르면 안 된다: id 없는 items는 부를 때마다 새 작업을 만든다
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, async (a) => {
     const r = await post(url, a)
     return r.ok ? { content: [{ type: 'text', text: WorkNoted.parse(r.body).text }] } : r.error

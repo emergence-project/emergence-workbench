@@ -17,19 +17,25 @@ export const WORK_ITEMS_MAX = 60
 export const WORK_SKIPPED_MAX = 400
 /** 작업에 옮겨 두는 「내 말」 원문의 길이 (대화 글이 잘린 뒤에도 보이게 옮겨 둔다) */
 export const WORK_SAID_MAX = 1000
+/** 작업 하나에 이어 두는 「내 말」의 수: 넘으면 오래된 말부터 빼고 정리된 말로 남긴다 (오래 가는 대화의 work 칸이 끝없이 커지지 않게) */
+export const WORK_FROM_MAX = 30
 
 /** 그 작업의 원본 (있으면 화면은 요약과 링크만 둔다): spec = 대화의 작업 폴더 기준 파일 경로, task = 프로젝트의 작업 노트 id, feedback = 피드백 키, pr = PR 번호 */
-export const WorkLinks = z.object({
+const WorkLinksKept = z.object({
   spec: z.string().trim().min(1).max(300).optional(),
   task: z.string().trim().min(1).max(200).optional(),
   feedback: z.string().trim().min(1).max(200).optional(),
   pr: z.number().int().positive().optional(),
-}).strict()
+})
+/** 도구가 받는 모양 (모르는 칸은 거절한다) */
+export const WorkLinks = WorkLinksKept.strict()
 export type WorkLinks = z.infer<typeof WorkLinks>
 
 /** 작업이 나온 말: at = 그 말의 시각(대화 글의 at), text = 원문 */
 export const WorkSaid = z.object({ at: z.string(), text: z.string() }).strict()
 export type WorkSaid = z.infer<typeof WorkSaid>
+/** 저장된 모양 (WorkItem · WorkNote와 그 안)은 strict가 아니다: 뒤 버전이 칸을 더한 기록을 옛 버전이 열어도 목록이 읽힌다 (모르는 칸은 읽을 때 버린다) */
+const WorkSaidKept = z.object({ at: z.string(), text: z.string() })
 
 /**
  * 작업 하나. brief = 요청 요약, now = 지금 하는 일, change = 바꿀 것, done = 완료 조건, areas = 건드릴 영역, place = 둔 곳(브랜치 · 폴더).
@@ -45,17 +51,18 @@ export const WorkItem = z.object({
   done: z.string().optional(),
   areas: z.string().optional(),
   place: z.string().optional(),
-  from: z.array(WorkSaid),
-  links: WorkLinks.optional(),
+  from: z.array(WorkSaidKept),
+  links: WorkLinksKept.optional(),
   checked: z.string(),
-  seen: z.object({ spec: z.string().optional(), task: z.string().optional() }).strict().optional(),
-}).strict()
+  seen: z.object({ spec: z.string().optional(), task: z.string().optional() }).optional(),
+})
 export type WorkItem = z.infer<typeof WorkItem>
 
 /**
  * 대화 기록의 work 칸. since = 이 대화에서 작업 설명을 쓰기 시작한 때 (그 전의 말은 세지 않는다),
  * order = 사용자가 정한 차례(작업 id), orderTold = 그 차례를 에이전트에게 알렸는지,
- * skipped = 「작업 아님」으로 적은 말의 시각, checked = 에이전트가 마지막으로 확인한 때 (「바뀐 것 없음」 포함), next = 다음 작업 id의 번호
+ * skipped = 「작업 아님」으로 적은 말의 시각, checked = 에이전트가 마지막으로 확인한 때 (「바뀐 것 없음」 포함), next = 다음 작업 id의 번호,
+ * app = 앱이 쓴 글의 시각 (이어 하기 · 다시 켠 뒤의 카드 답 · 주 대화의 첫 점검: 내 말로 세지 않는다)
  */
 export const WorkNote = z.object({
   since: z.string(),
@@ -65,7 +72,8 @@ export const WorkNote = z.object({
   skipped: z.array(z.string()),
   checked: z.string().optional(),
   next: z.number().int().optional(),
-}).strict()
+  app: z.array(z.string()).optional(),
+})
 export type WorkNote = z.infer<typeof WorkNote>
 
 const line = (max: number) => z.string().trim().max(max)
@@ -128,13 +136,15 @@ export type WorkRow = z.infer<typeof WorkRow>
 /**
  * 작업 현황의 「작업 설명」 절 (화면을 읽을 때 서버가 계산한다).
  * rows = 차례대로(사용자가 정한 차례가 먼저, 맡긴 작업은 빼고), loose = 어느 작업에도 들지 않은 내 말(「정리 전」), turns = 설명을 확인하지 않고 끝난 차례 수,
- * stale = 「반영 전 n」의 n (0이면 최신), checked = 마지막으로 확인한 때, ordered = 사용자가 차례를 정함, readonly = 다른 컴퓨터의 대화
+ * stale = 「반영 전 n」의 n (0이면 최신), checked = 마지막으로 확인한 때, ordered = 사용자가 차례를 정함, readonly = 다른 컴퓨터의 대화,
+ * pending = loose의 끝에서 이 수만큼은 지금 도는 차례의 말이다 (그 차례가 아직 끝나지 않아 stale에 넣지 않는다)
  */
 export const WorkBoard = z.object({
   rows: z.array(WorkRow),
   loose: z.array(WorkSaid),
   turns: z.number(),
   stale: z.number(),
+  pending: z.number().optional(),
   checked: z.string().optional(),
   ordered: z.literal(true).optional(),
   readonly: z.literal(true).optional(),

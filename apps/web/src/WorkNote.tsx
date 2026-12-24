@@ -1,7 +1,8 @@
 /**
  * 작업 현황의 「작업 설명」 절 (12/24 명세 127 PR 2): 그 대화가 직접 하는 일. 에이전트가 work_note로 적고, 걸린 것(「반영 전 n」)은 서버가 화면을 읽을 때 계산한다.
  * 줄은 관리하는 대화의 줄(WorkBoard.tsx)과 같은 틀(.cb-row)이다. 줄을 누르면 내 말(원문) · 바꿀 것 · 완료 조건 · 건드릴 영역 · 둔 곳 · 링크가 펼쳐진다.
- * 차례는 사용자가 줄을 끌거나 「위로 · 아래로」로 정하고, 에이전트는 그 차례를 바꾸지 못한다. 다른 컴퓨터의 대화는 읽기만 한다.
+ * 차례는 사용자가 줄을 끌거나 「위로 · 아래로」로 정하고, 에이전트는 그 차례를 바꾸지 못한다.
+ * 다른 컴퓨터의 대화는 읽기만 한다: 끌지 못하고 물어보기도 없다 (그 대화에는 입력란이 없다).
  */
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -14,7 +15,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { IconButton, TextButton } from './parts/Button'
 import { go } from './router'
-import { freshness, looseAttach, movedOrder, staleLines, steppedOrder, WORK_STAGE, workAttach, workGroups, workShown } from './workNoteRows'
+import { freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, WORK_STAGE, workAttach, workGroups, workShown } from './workNoteRows'
 
 type Move = { drag(id: string | null): void; drop(to: string): void; step(id: string, by: -1 | 1): void; can(id: string, by: -1 | 1): boolean; from: string | null }
 
@@ -32,7 +33,7 @@ function Said({ said }: { said: WorkSaid[] }) {
 }
 
 /** 펼친 줄: 원본(명세 · 작업 노트 · 피드백 · PR)이 있으면 바꿀 것 · 완료 조건 · 건드릴 영역은 그 원본에 있어 여기 없다 (서버가 뺀다) */
-function Detail({ r, pick, move }: { r: WorkRow; pick(to: () => void): () => void; move?: Move }) {
+export function Detail({ r, pick, move }: { r: WorkRow; pick(to: () => void): () => void; move?: Move }) {
   return (
     <div className="cb-detail" data-ui="작업 설명 자세히">
       <dl className="cb-facts">
@@ -57,7 +58,7 @@ function Detail({ r, pick, move }: { r: WorkRow; pick(to: () => void): () => voi
 }
 
 /** 작업 한 줄: 점 · 제목 · 단계 · 물어보기, 아래에 요청 요약과 지금 */
-function WorkLine({ r, chat, onPick, move }: { r: WorkRow; chat: string; onPick?(): void; move?: Move }) {
+function WorkLine({ r, chat, onPick, move, readonly }: { r: WorkRow; chat: string; onPick?(): void; move?: Move; readonly?: boolean }) {
   const [open, setOpen] = useState(false)
   const pick = (to: () => void) => () => { to(); onPick?.() }
   const stage = WORK_STAGE[r.stage], stale = r.stale?.map((s) => s.why).join(' · ')
@@ -75,8 +76,8 @@ function WorkLine({ r, chat, onPick, move }: { r: WorkRow; chat: string; onPick?
         <span className={`cb-mark ${stage.mark}`} role="img" aria-label={stage.name()} />
         <button className="cb-title" data-ui="작업 설명 줄 펼치기" title={r.title} aria-expanded={open} onClick={() => setOpen(!open)}>{r.title}</button>
         <span className={stale ? 'cb-stage stale' : 'cb-stage'} title={stale}>{stage.name()}{stale ? t(' · 반영 전', ' · not reflected') : ''}</span>
-        <IconButton sm muted className="cb-ask-btn tip-end" data-ui="작업 현황 물어보기" data-tip={t('이 작업에 대해 물어보기', 'Ask about this task')} aria-label={t(`물어보기: ${r.title}`, `Ask about ${r.title}`)}
-          onClick={pick(() => { void sendToChat(chat, workAttach(r)) })}>{Icon.spark}</IconButton>
+        {!readonly && <IconButton sm muted className="cb-ask-btn tip-end" data-ui="작업 현황 물어보기" data-tip={t('이 작업에 대해 물어보기', 'Ask about this work item')} aria-label={t(`물어보기: ${r.title}`, `Ask about ${r.title}`)}
+          onClick={pick(() => { void sendToChat(chat, workAttach(r)) })}>{Icon.spark}</IconButton>}
         {r.brief && <span className="cb-brief">{r.brief}</span>}
         {r.now && r.stage !== 'done' && <span className="cb-now">{r.now}</span>}
         {open && <Detail r={r} pick={pick} move={move} />}
@@ -85,18 +86,29 @@ function WorkLine({ r, chat, onPick, move }: { r: WorkRow; chat: string; onPick?
   )
 }
 
-/** 정리 전: 어느 작업에도 들지 않은 내 말을 원문 그대로 */
-function LooseLine({ s, chat, onPick }: { s: WorkSaid; chat: string; onPick?(): void }) {
+/** 정리 전: 어느 작업에도 들지 않은 내 말을 원문 그대로. 긴 말은 세 줄까지 보이고 누르면 다 펼친다 */
+function LooseLine({ s, chat, onPick, readonly }: { s: WorkSaid; chat: string; onPick?(): void; readonly?: boolean }) {
+  const [open, setOpen] = useState(false)
   return (
     <div className="cb-item" data-ui="작업 설명 정리 전" data-ui-item={s.text.slice(0, 40)}>
       <div className="cb-row">
         <span className="cb-mark held" role="img" aria-label={t('정리 전', 'Not sorted')} />
-        <span className="cb-title cb-loose" title={s.text}>{s.text}</span>
+        <button className={open ? 'cb-title cb-loose open' : 'cb-title cb-loose'} data-ui="작업 설명 정리 전 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{s.text}</button>
         <span className="cb-stage">{t('정리 전', 'Not sorted')} · {relativeTime(Date.parse(s.at))}</span>
-        <IconButton sm muted className="cb-ask-btn tip-end" data-ui="작업 현황 물어보기" data-tip={t('이 말에 대해 물어보기', 'Ask about this message')} aria-label={t('이 말에 대해 물어보기', 'Ask about this message')}
-          onClick={() => { void sendToChat(chat, looseAttach(s)); onPick?.() }}>{Icon.spark}</IconButton>
+        {!readonly && <IconButton sm muted className="cb-ask-btn tip-end" data-ui="작업 현황 물어보기" data-tip={t('이 말에 대해 물어보기', 'Ask about this message')} aria-label={t('이 말에 대해 물어보기', 'Ask about this message')}
+          onClick={() => { void sendToChat(chat, looseAttach(s)); onPick?.() }}>{Icon.spark}</IconButton>}
       </div>
     </div>
+  )
+}
+
+/** 「반영 전 n ›」을 펼친 까닭: 걸린 것마다 한 줄, 끝에 그것이 어떻게 풀리는지 한 줄 */
+export function StaleWhy({ work }: { work: WorkBoard }) {
+  return (
+    <ul className="cb-why" data-ui="작업 설명 반영 전 까닭">
+      {staleLines(work).map((x) => <li key={x}>{x}</li>)}
+      <li className="muted">{staleFoot(work)}</li>
+    </ul>
   )
 }
 
@@ -106,9 +118,11 @@ function LooseLine({ s, chat, onPick }: { s: WorkSaid; chat: string; onPick?(): 
  */
 export function WorkSection({ chat, work, onPick }: { chat: string; work: WorkBoard | undefined; onPick?(): void }) {
   const client = useQueryClient()
-  const [why, setWhy] = useState(false), [more, setMore] = useState(false), [from, setFrom] = useState<string | null>(null)
+  const [why, setWhy] = useState(false), [more, setMore] = useState(false), [older, setOlder] = useState(false), [from, setFrom] = useState<string | null>(null)
   if (!workShown(work)) return null
   const { open, done } = workGroups(work), fresh = freshness(work)
+  // 정리 전인 말은 가장 새 것 몇 줄만 보이고 나머지는 접는다 (에이전트가 설명을 쓰지 않는 대화에서 이 절이 아래 절을 밀어내지 않게)
+  const hidden = older ? 0 : Math.max(0, work.loose.length - LOOSE_SHOWN), ro = work.readonly
   const save = (order: string[] | undefined) => {
     if (!order) return
     agentChatsApi.workOrder(chat, order).then((b) => client.setQueryData(boardKey(chat), b), (e: Error) => flash(t(`차례를 바꾸지 못했습니다: ${e.message}`, `Could not change the order: ${e.message}`), undefined, { error: true }))
@@ -127,18 +141,12 @@ export function WorkSection({ chat, work, onPick }: { chat: string; work: WorkBo
           ? <span className="cb-fresh stale"><TextButton inherit data-ui="작업 설명 반영 전" aria-expanded={why} onClick={() => setWhy(!why)}>{fresh.text} {why ? '⌄' : '›'}</TextButton></span>
           : <span className="cb-fresh" data-ui="작업 설명 최신">{fresh.text}</span>)}
       </h3>
-      {why && work.stale > 0 && (
-        <ul className="cb-why" data-ui="작업 설명 반영 전 까닭">
-          {staleLines(work).map((x) => <li key={x}>{x}</li>)}
-          <li className="muted">{work.readonly
-            ? t('다른 컴퓨터의 대화라 여기서는 읽기만 합니다.', 'This conversation runs on another computer, so it is read-only here.')
-            : t('에이전트가 다음 말을 받을 때 함께 읽고 고칩니다. 이것 때문에 대화를 깨우지는 않습니다.', 'The agent reads this with your next message and fixes it. The app does not wake the conversation for it.')}</li>
-        </ul>
-      )}
-      {open.map((r) => <WorkLine key={r.id} r={r} chat={chat} onPick={onPick} move={move} />)}
-      {work.loose.map((s) => <LooseLine key={s.at} s={s} chat={chat} onPick={onPick} />)}
+      {why && work.stale > 0 && <StaleWhy work={work} />}
+      {open.map((r) => <WorkLine key={r.id} r={r} chat={chat} onPick={onPick} move={move} readonly={ro} />)}
+      {work.loose.slice(hidden).map((s) => <LooseLine key={s.at} s={s} chat={chat} onPick={onPick} readonly={ro} />)}
+      {work.loose.length > LOOSE_SHOWN && <TextButton sm muted className="cb-more" data-ui="작업 설명 정리 전 더 보기" aria-expanded={older} onClick={() => setOlder(!older)}>{t(`정리 전 ${work.loose.length - LOOSE_SHOWN}개 더`, `${work.loose.length - LOOSE_SHOWN} more not sorted`)} {older ? '⌄' : '›'}</TextButton>}
       {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 설명 끝난 요청" aria-expanded={more} onClick={() => setMore(!more)}>{t(`끝난 요청 ${done.length}`, `Finished requests ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
-      {more && done.map((r) => <WorkLine key={r.id} r={r} chat={chat} onPick={onPick} />)}
+      {more && done.map((r) => <WorkLine key={r.id} r={r} chat={chat} onPick={onPick} readonly={ro} />)}
     </section>
   )
 }

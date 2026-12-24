@@ -1462,6 +1462,8 @@
   "작업 설명 위로": "Work description: move up",
   "작업 설명 아래로": "Work description: move down",
   "작업 설명 정리 전": "Work description: message not sorted yet",
+  "작업 설명 정리 전 펼치기": "Work description: show the whole message",
+  "작업 설명 정리 전 더 보기": "Work description: more messages not sorted yet",
   "작업 설명 반영 전": "Work description: not reflected",
   "작업 설명 반영 전 까닭": "Work description: why it is not reflected",
   "작업 설명 최신": "Work description: up to date",

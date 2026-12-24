@@ -12,7 +12,7 @@ import type { SendBody } from './agentChatsBase.js'
 import { MAX_ITEMS } from './agentChatsStored.js'
 import { SHARE_ROOT } from './agentShare.js'
 import { refOf } from './agentWork.js'
-import { WORK_TELL_HEAD } from './agentWorkText.js'
+import { WORK_BRIEF, WORK_TELL_HEAD } from './agentWorkText.js'
 import { createMcpServer } from './mcp.js'
 import { registeredTools } from './mcpResearchWrites.js'
 import { isResearchWrite } from './mcpToolKinds.js'
@@ -139,17 +139,74 @@ describe('대화 기록의 작업 설명', () => {
   it('다른 컴퓨터에서 읽힌다: 올린 사본의 작업 목록이 그 컴퓨터의 작업 현황에 읽기 전용으로 보인다 (C7)', async () => {
     const { chats } = make(), id = await open(chats)
     chats.workNote(id, { items: [{ title: '표 고치기', stage: 'doing', brief: '열을 맞춘다', from: ['new'] }] })
+    // 원래 컴퓨터에서 앱이 쓴 글(이어 하기)과 아직 정리하지 않은 말이 있다: 올린 글에는 그 표시가 없어 받는 쪽이 다시 세면 달라진다
+    chats.resume(id)
+    await idle(chats, id)
+    await say(chats, id, '열도 맞춰 줘')
+    const here = work(chats, id)
+    expect(here).toMatchObject({ stale: 1, loose: [{ text: '열도 맞춰 줘' }] })
     const file = chats.sharedFiles()[id]!
-    // 옛 버전이 읽는 칸(row · items)은 그대로이고 work는 그 곁에 있다
-    expect(Object.keys(JSON.parse(file))).toEqual(['row', 'items', 'work'])
+    // 옛 버전이 읽는 칸(row · items)은 그대로이고 작업 설명은 그 곁에 있다
+    expect(Object.keys(JSON.parse(file))).toEqual(['row', 'items', 'workBoard'])
     const personal = tmp()
     fs.mkdirSync(path.join(personal, SHARE_ROOT, 'Macmini'), { recursive: true })
     fs.writeFileSync(path.join(personal, SHARE_ROOT, 'Macmini', `${id}.json`), file)
     const book = make().chats
     book.shareDir = personal
-    expect(book.board(id).work).toMatchObject({ readonly: true, stale: 0, rows: [{ id: 'w1', title: '표 고치기', brief: '열을 맞춘다', said: [{ text: '표를 고쳐 줘' }] }] })
+    expect(book.board(id).work).toMatchObject({ readonly: true, rows: [{ id: 'w1', title: '표 고치기', brief: '열을 맞춘다', said: [{ text: '표를 고쳐 줘' }] }] })
+    // 걸린 수와 정리 전인 말은 원래 컴퓨터가 센 그대로다 (여기서 다시 세지 않는다)
+    expect(book.board(id).work).toEqual({ ...here, readonly: true })
+    // 모양이 다른 사본(다른 버전)은 절을 보이지 않는다
+    fs.writeFileSync(path.join(personal, SHARE_ROOT, 'Macmini', `${id}.json`), JSON.stringify({ ...JSON.parse(file), workBoard: { rows: 'x' } }))
+    const other = make().chats
+    other.shareDir = personal
+    expect(other.board(id).work).toBeUndefined()
     // 다른 컴퓨터의 대화는 여기서 고치지 않는다
     expect(() => book.workNote(id, { unchanged: true })).toThrow()
+  })
+
+  it('앱이 쓴 글(이어 하기)은 「정리 전」 내 말로 세지 않는다', async () => {
+    const { chats } = make(), id = await open(chats)
+    chats.workNote(id, { items: [{ title: '표 고치기', stage: 'doing', from: ['new'] }] })
+    chats.resume(id, true)
+    await idle(chats, id)
+    expect(chats.get(id).items.filter((x) => x.kind === 'user').at(-1)).toMatchObject({ text: '이어서 해 주세요.' })
+    expect(work(chats, id).loose).toEqual([])
+  })
+
+  it('읽지 못하는 work 칸(다른 버전이 쓴 모양)은 말을 보내도 덮어쓰지 않고, work_note와 차례 바꾸기는 거절한다', async () => {
+    const { chats, dir } = make(), id = await open(chats)
+    chats.workNote(id, { items: [{ title: '표 고치기', stage: 'doing', from: ['new'] }] })
+    chats.stopAll()
+    const file = path.join(dir, `${id}.json`), c = JSON.parse(fs.readFileSync(file, 'utf8'))
+    // 뒤 버전이 칸을 더한 기록: 읽히고, 말을 보낸 뒤에도 작업이 남는다
+    c.work.future = { a: 1 }; c.work.items[0].owner = 'me'
+    fs.writeFileSync(file, JSON.stringify(c))
+    const later = make(dir).chats
+    await say(later, id, '응')
+    expect(work(later, id).rows).toMatchObject([{ id: 'w1', title: '표 고치기' }])
+    later.stopAll()
+    // 모양이 틀린 기록: 절은 없지만 칸은 그대로 둔다
+    const broken = { since: c.work.since, items: [{ id: 'w1', title: '표 고치기' }], order: ['w1'], skipped: [] }
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), work: broken }))
+    const again = make(dir).chats
+    expect(again.board(id).work).toBeUndefined()
+    await say(again, id, '또')
+    expect(() => again.workNote(id, { unchanged: true })).toThrow(/읽지 못했습니다|could not be read/)
+    expect(() => again.workOrder(id, { order: [] })).toThrow(/읽지 못했습니다|could not be read/)
+    again.stopAll()
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).work).toEqual(broken)
+  })
+
+  it('이 기능 전에 세션을 연 대화는 여는 안내를 받지 못했다: 다음 말 뒤에 그 안내를 한 번 붙인다', async () => {
+    const dir = tmp(), at = '2026-12-01T00:00:00.000Z'
+    fs.writeFileSync(path.join(dir, 'old.json'), JSON.stringify({ id: 'old', rid: 'chiral', title: '옛 대화', agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'idle', mode: 'edit', model: 'default', effort: 'medium', sessionId: 's-old',
+      claims: [], changed: [], todos: [], created: at, updated: at, items: [{ kind: 'user', at, text: '옛 말' }, { kind: 'text', at, text: '옛 답' }] }))
+    const { chats } = make(dir)
+    await say(chats, 'old', '새 말')
+    expect(seen.at(-1)!.prompt).toContain(`새 말\n\n${WORK_TELL_HEAD}\n${WORK_BRIEF}`)
+    await say(chats, 'old', '또')
+    expect(seen.at(-1)!.prompt).not.toContain(WORK_TELL_HEAD)
   })
 
   it('차례는 사용자만 바꾼다: MCP 입구의 표시가 붙은 요청은 거절하고, 중앙의 work_note는 중앙 대화에 적는다', async () => {

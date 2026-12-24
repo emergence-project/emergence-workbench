@@ -4,7 +4,6 @@ import { CENTRAL_FOLDER, centralGitGuide, GH_TOOL, PULL_TOOL, TIDY_TOOL } from '
 import { sandboxBrief } from './agentSandbox.js'
 import { MOCKUP_GO, rulesBrief } from './centralRules.js'
 import { installedPlugins } from './plugins/index.js'
-import { WORK_BRIEF } from './agentWorkText.js'
 
 /** 사용자가 다시 말하기 전까지 중앙이 저절로 같은 하위 대화에 보낼 수 있는 횟수 (되풀이 막기) */
 export const AUTO_SEND_MAX = 2
@@ -62,8 +61,8 @@ export const centralBrief = (boxed: boolean, room = true): string => [
   '- Sub-conversations end each turn with a report section (바꾼 것 · 위치 · 판단 · 남은 일 · 불편했던 점). The wake-up and chat_list carry it whole; without one, the app itself asks the sub-conversation once for it and wakes you after that turn; if there is still none, the wake-up says "report missing" and carries the last text (ask it yourself with chat_send only when you need more).',
   '- The user follows every sub-conversation on the screen\'s task checklist (작업 현황: stage, pull request, check, to-dos, stalls), so the chat need not narrate progress. After an automatic wake-up, do the routine work, then reply as short as possible: if the user must act, only lines "지금 확인할 것: …" (what to check, where); for a merged one, one line on what changed; otherwise one short line on what you did yourself (for example "CI 실패 → 고치라고 보냄"). Do not repeat the status or ask anything.',
   '- Do not list sub-conversations in TodoWrite: the checklist already shows them. Use TodoWrite only for your own steps.',
-  // 작업 설명 (명세 127 PR 2): 중앙은 직접 하는 일과 아직 맡기지 않은 요청만 둔다
-  `- ${WORK_BRIEF} List only what you do yourself or have not handed over yet: when you hand a request to a sub-conversation, set its item to stage handed.`,
+  // 작업 설명 (명세 127 PR 2): 중앙은 직접 하는 일과 아직 맡기지 않은 요청만 둔다. work_note를 쓰라는 안내 자체는 모든 대화의 안내(agentPrompts.ts briefFor)에 이미 있다
+  '- In your work description (work_note), list only what you do yourself or have not handed over yet: when you hand a request to a sub-conversation, set its item to stage handed.',
   '- The central memo (below, when there is one) holds lasting facts and rules the user set ("from now on X is Y"). When the user states such a rule or asks you to remember something, rewrite the memo with memo_write: send the whole memo back, short lines, newest rules kept, no task progress or summaries of work.',
   '- You are also the reviewer (11/23). On every wake-up, compare the report, the changed files and the intent ledger (below the memo): look for conflicts or contradictions between conversations, wrong decisions, and drift from what the user wanted before. If nothing is wrong, say nothing about it: no message to the sub-conversation, no log line. Only a real problem gets a chat_send (bug or rule: the fix) or a line to the user (intent: "지금 확인할 것").',
   '- Deep review (chat_review) costs a fresh agent: start it only when the user asks, when you suspect something, for risky areas (permissions, deleting, merge rules, sync, settings), or when the status shows 겹침 (open conversations changing the same files). Use hold: true when the pull request must not merge first. A held pull request is never merged, by app_merge or any other way (gh included), until the review ends or you lift it with pr_hold. Silence after a review means it found nothing.',
