@@ -12,7 +12,8 @@ import { APP_RID } from '@rw/core/contract/agentChats'
 import { AppDocCheck, type AppDocCheckBody } from '@rw/core/contract/appDocs'
 import { z } from 'zod'
 import { LIVE } from './agentChatsStored.js'
-import { sha256, type AppDocsReader, type DocNow } from './appDocs.js'
+import type { AppDocsReader, DocNow } from './appDocs.js'
+import { sha256 } from './appDocsApproval.js'
 import { COMPARED_TITLE } from './appDocsJob.js'
 import type { AppDocsWriter, DocChats } from './appDocsWrite.js'
 import { t } from './i18n.js'
@@ -28,6 +29,8 @@ const KEEP = 40
 const AUTO_AT_ONCE = 1
 /** 실패한 견줌을 앱이 다시 하는 수와 그 사이의 쉼. 그 뒤에는 사용자가 누를 때만 한다 */
 const RETRIES = 2, PAUSE = 10 * 60_000
+/** 다른 컴퓨터가 올린 견줌의 PR이 있으면 이만큼 뒤에 다시 본다: 합치면 main이 바뀌어 바로 안다 */
+const OTHERS = 60 * 60_000
 
 const RULES = (last: string) => `Work read-only: do not change any file, do not open a pull request, and do not ask the user anything. Answer in one final message in the user's language, at most 6000 characters, and end it with the line "${END}"${last}.`
 const wordsPrompt = (p: string, said: string) => `The user wants to change the document ${p} of this repository. What the user said, between the lines:
@@ -54,7 +57,7 @@ ${RULES(' after the result line')}
 The result line is exactly one of these: "RESULT: 맞음" when nothing is missing or different, or "RESULT: 빠짐 — <what is missing or different, one short sentence>".`
 
 export interface CheckDeps {
-  docs: Pick<AppDocsReader, 'now' | 'list' | 'prsOn'>
+  docs: Pick<AppDocsReader, 'now' | 'list' | 'prsOn' | 'stamp'>
   writer: Pick<AppDocsWriter, 'compared' | 'approveWords'>
   configDir: string
   chats: () => DocChats | undefined
@@ -183,9 +186,10 @@ export function appDocsChecker(d: CheckDeps) {
     save()
   }
 
-  /** 승인을 청한 명세 가운데 견주지 않았거나 견준 뒤 바뀐 것. 같은 글을 두 번 견주지 않는다 */
-  async function compareNext(): Promise<void> {
-    if (store.rows.filter((r) => r.kind === 'compare' && r.state === 'running').length >= AUTO_AT_ONCE) return
+  /** 승인을 청한 명세 가운데 견주지 않았거나 견준 뒤 바뀐 것. 같은 글을 두 번 견주지 않는다. 바뀐 것이 없어도 다시 볼 때를 준다 (없으면 Infinity) */
+  async function compareNext(): Promise<number> {
+    let wake = Infinity
+    if (store.rows.filter((r) => r.kind === 'compare' && r.state === 'running').length >= AUTO_AT_ONCE) return wake
     const list = await d.docs.list()
     // 초안은 앱 안 대화의 것만: 결과를 적을 곳이 그 대화의 글이다
     const rows = [...list.docs.map((x) => ({ path: x.path, spec: x.spec, from: undefined })), ...list.drafts.flatMap((x) => { const s = x.sources.find((y) => y.kind === 'chat'); return s && x.trusted ? [{ path: x.path, spec: x.spec, from: s.id }] : [] })]
@@ -195,21 +199,31 @@ export function appDocsChecker(d: CheckDeps) {
       if (!cur?.commit) continue
       const had = compareRow(x.path, cur.text)
       if (had) {
-        if (had.state !== 'failed' || had.tries >= RETRIES || now().getTime() - Date.parse(had.at) < PAUSE) continue
+        if (had.state !== 'failed' || had.tries >= RETRIES) continue
+        const at = Date.parse(had.at) + PAUSE
+        if (now().getTime() < at) { wake = Math.min(wake, at); continue }
         await again(had, had.tries + 1)
-        return
+        return wake
       }
       // 다른 컴퓨터의 앱이 견준 결과를 이미 올렸다
-      if ((await d.docs.prsOn(x.path)).some((p) => p.title.endsWith(COMPARED_TITLE))) continue
+      if ((await d.docs.prsOn(x.path)).some((p) => p.title.endsWith(COMPARED_TITLE))) { wake = Math.min(wake, now().getTime() + OTHERS); continue }
       compareAsk({ path: x.path, from: x.from ?? null, commit: cur.commit, text: cur.text, tries: 0 })
-      return
+      return wake
     }
+    return wake
+  }
+  let looked = '', wakeAt = Infinity
+  /** 글이나 견줌이 바뀌었거나 다시 볼 때가 됐을 때만 목록을 만든다: 할 일이 없는 앱은 GitHub를 부르지 않는다 */
+  async function compareIfChanged(): Promise<void> {
+    const key = JSON.stringify([await d.docs.stamp(), ...store.rows.filter((r) => r.kind === 'compare').map((r) => [r.id, r.state, r.tries])])
+    if (key === looked && now().getTime() < wakeAt) return
+    wakeAt = await compareNext(); looked = key
   }
   let running: Promise<void> | undefined
   const collect = () => (running ??= (async () => { for (const r of store.rows.filter((x) => x.state === 'running')) await read(r).catch((e: unknown) => console.warn(`앱 문서: 에이전트의 답을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`)) })().finally(() => { running = undefined }))
   return {
     start, collect,
-    tick: async () => { await collect(); await compareNext() },
+    tick: async () => { await collect(); await compareIfChanged() },
     rows: () => store.rows.map(wire),
     /** 사용자가 결과를 승인했다 */
     async approve(id: string) {

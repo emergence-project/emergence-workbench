@@ -2,7 +2,7 @@
 import path from 'node:path'
 import { comparedSum, specCompare } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { sha256 } from './appDocs.js'
+import { sha256 } from './appDocsApproval.js'
 import { DAY, COMPARED, fixture, GOAL, SPEC, specText, type Fixture } from './appDocsWrite.fixture.js'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -127,6 +127,19 @@ describe('승인하기 전의 견줌', () => {
   const SECOND = '.agents/specs/6-second.md', DONE = 'RESULT: 맞음\nEND OF ANSWER'
   const rows = () => a.checker.rows().filter((r) => r.kind === 'compare')
   const wait = (min: number) => { f.st.later += min * 60_000 }
+  it('바뀐 것이 없으면 목록을 다시 만들지 않고, main이나 대화의 초안이 바뀌면 본다', async () => {
+    f.mainChanged(SPEC, specText('승인 전.', { compare: COMPARED })); f.g(f.root, 'fetch', '-q', 'origin')
+    const dir = path.join(f.base, 'c1'), DRAFT = '.agents/specs/7-draft.md', prs = vi.spyOn(a.docs, 'prsOn')
+    f.g(f.tmp, 'clone', '-q', f.origin, dir)
+    const list = vi.spyOn(a.docs, 'list')
+    const lists = async () => { list.mockClear(); for (let i = 0; i < 3; i++) { wait(1); await a.writer.pump(); await a.checker.tick() } return list.mock.calls.length }
+    await a.checker.tick(); expect(await lists()).toBe(0); expect(prs).not.toHaveBeenCalled()
+    f.mainChanged('src/a.ts', '2\n'); f.g(f.root, 'fetch', '-q', 'origin')
+    expect(await lists()).toBe(1)
+    // 커밋하지 않은 초안은 견주지 않는다. 커밋하면 글이 그대로여도 본다
+    f.put(dir, DRAFT, specText()); f.g(dir, 'add', '-A'); a = f.start(); await a.checker.tick(); expect(f.made).toHaveLength(0)
+    f.g(dir, 'commit', '-qm', '초안'); await a.checker.tick(); expect(f.made).toHaveLength(1)
+  })
   it('결과를 적지 못하면 실패로 남기고 다른 명세를 이어서 견준다. 답은 두고 적기만 다시 한다', async () => {
     f.mainChanged(SECOND, specText()); f.g(f.root, 'fetch', '-q', 'origin')
     await a.checker.tick()
