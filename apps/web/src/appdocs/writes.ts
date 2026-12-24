@@ -3,10 +3,10 @@ import type { AppDocCheck, AppDocs, AppDocWrite } from '../api'
 /** 고친 글이 가는 길에서 화면이 고르는 것 (명세 133 PR 5) */
 const WEEK = 7 * 24 * 3600_000
 const machine = (w: AppDocWrite) => w.did.every((d) => d === 'compare')
-/** 그 글 위에 보일 고침 하나: 아직 끝나지 않은 것이 먼저, 없으면 이레 안에 합친 것. 앱이 견준 결과를 적는 것은 막혔을 때만 보인다 */
+/** 그 글 위에 보일 고침 하나: 사용자에게 돌아온 글(그새 바뀜)이 먼저, 그다음 아직 끝나지 않은 것, 없으면 이레 안에 합친 것. 앱이 견준 결과를 적는 것은 막혔을 때만 보인다 */
 export function writeOn(writes: readonly AppDocWrite[], path: string, now = Date.now()): AppDocWrite | undefined {
   const mine = writes.filter((w) => w.files.includes(path) && (!machine(w) || w.state === 'blocked')).sort((a, b) => b.at.localeCompare(a.at))
-  return mine.find((w) => w.state !== 'merged') ?? mine.find((w) => w.undo && now - Date.parse(w.at) < WEEK)
+  return mine.find((w) => w.state === 'changed') ?? mine.find((w) => w.state !== 'merged') ?? mine.find((w) => w.undo && now - Date.parse(w.at) < WEEK)
 }
 /** 합친 잠긴 글: 알림 종의 소식 */
 export const lockedMerged = (writes: readonly AppDocWrite[], now = Date.now()) => writes.filter((w) => w.state === 'merged' && w.locked && !machine(w) && now - Date.parse(w.at) < WEEK)

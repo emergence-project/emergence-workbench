@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { splitFront, type DocHunk } from '@rw/core'
+import { hasChange, mergeDoc, splitFront, withBody, type DocHunk } from '@rw/core'
+import { flash } from '../flash'
+import { t } from '../i18n'
 import { obj, store } from '../store'
 
 /**
@@ -31,6 +33,22 @@ export function keepDraft(d: DocDraft): boolean {
   const ok = store.trySet(KEY + d.path, d)
   said()
   return ok
+}
+/** 보내지 못하고 돌아온 글을 남긴다. 이미 쓰던 글이 있으면 덮지 않고 그 위에 얹는다. 같은 줄을 고쳐 얹지 못한 줄은 missed에 남는다 */
+export function joinDraft(path: string, title: string, back: { base: string; text: string; missed?: DocHunk[] }): boolean {
+  const had = docDraft(path), at = Date.now(), left = [...(had?.missed ?? []), ...(back.missed ?? [])]
+  if (!had) return keepDraft({ path, title, base: back.base, body: splitFront(back.text).body, at, ...(left.length && { missed: left }) })
+  const mine = withBody(had.base, had.body)
+  // 돌아온 고침 위에서 쓰던 글이면 이미 그 고침이 들어 있다. 처음 글에서는 빼야 새 글 위에 얹을 때 함께 옮겨진다
+  if (hasChange(back.base, back.text, had.base)) return keepDraft({ ...had, base: mergeDoc(back.text, back.base, had.base).text, at, ...(left.length && { missed: left }) })
+  const m = mergeDoc(back.base, back.text, mine), missed = [...left, ...m.missed]
+  return keepDraft({ ...had, body: splitFront(m.text).body, at, ...(missed.length && { missed }) })
+}
+/** 사용자가 버린 글: 바로 지우고, 잘못 눌렀으면 되살린다 */
+export function discardDraft(path: string): void {
+  const d = docDraft(path)
+  dropDraft(path)
+  if (d) flash(t('고치던 글을 버렸습니다', 'Edit discarded'), { label: t('복원', 'Restore'), run: () => { joinDraft(path, d.title, { base: d.base, text: withBody(d.base, d.body), ...(d.missed && { missed: d.missed }) }) } })
 }
 const listen = (f: () => void) => { window.addEventListener(CHANGED, f); window.addEventListener('storage', f); return () => { window.removeEventListener(CHANGED, f); window.removeEventListener('storage', f) } }
 /** 남긴 글이 바뀔 때마다 다시 그린다 */

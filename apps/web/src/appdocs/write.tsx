@@ -10,7 +10,7 @@ import { Empty } from '../parts/Empty'
 import { qk } from '../queries'
 import { go } from '../router'
 import { Sec } from './docParts'
-import { dropDraft, type DocDraft } from './drafts'
+import { discardDraft, type DocDraft } from './drafts'
 
 /** 앱 문서에서 고치고 승인할 때 함께 쓰는 것 (명세 133 PR 5): 보내기 · 바뀐 곳 · 글 위의 띠 */
 
@@ -76,24 +76,26 @@ export function WriteBar({ w, onCompare, onResume }: { w: AppDocWrite; onCompare
     if (r?.changed) onCompare({ from: r.changed.text, to: r.changed.before ?? r.changed.text, note: t('합친 뒤에 글이 또 바뀌어 바로 되돌리지 않았습니다. 되돌리면 아래처럼 바뀝니다. 필요한 곳만 직접 고칩니다.', 'The doc changed again after the merge, so it was not undone. Undoing would change it as below. Edit only what you need.') })
   }
   const approved = w.did.at(-1) === 'approve' || w.did.at(-1) === 'idea', did = approved ? t('승인했습니다', 'Approved') : t('저장했습니다', 'Saved')
+  // 어느 상태에서나 나가는 길이 있다 (시험: edit.test.tsx). 맡긴 대화의 PR은 버려도 닫지 않는다
+  const discard = <TextButton data-ui="버리기" disabled={busy} title={w.chat && w.pr ? t('PR은 맡은 대화에 남습니다', 'The pull request stays with the conversation') : undefined} onClick={() => void drop()}>{t('버리기', 'Discard')}</TextButton>
   switch (w.state) {
-    case 'queued': return <Bar ui="두었다가 보냄"><span>{did}. {t('GitHub에 닿지 못해 이 컴퓨터에 두었습니다. 연결되면 보냅니다.', 'GitHub cannot be reached, so it is kept on this computer and sent when the connection is back.')}</span></Bar>
+    case 'queued': return <Bar ui="두었다가 보냄"><span>{did}. {t('GitHub에 닿지 못해 이 컴퓨터에 두었습니다. 연결되면 보냅니다.', 'GitHub cannot be reached, so it is kept on this computer and sent when the connection is back.')}</span>{discard}</Bar>
     case 'opening': case 'waiting': return <Bar ui="합치는 중"><span>{w.chat ? t('에이전트가 이 글의 PR을 이어서 합니다.', 'An agent is carrying on with the pull request of this doc.')
       : approved ? t('승인했습니다. PR로 올려 합치는 중입니다. 합쳐질 때까지 다른 컴퓨터에는 앞의 상태가 보입니다.', 'Approved and being merged. Other computers show the earlier state until then.')
       : w.pr ? `${t('고친 글을 PR로 올렸습니다', 'The change is in a pull request')}${mergeWords(w.highRisk)} ${t('그 전까지 다른 곳에는 앞의 글이 보입니다.', 'Until then other places show the earlier text.')}`
-      : t('저장했습니다. PR을 여는 중입니다.', 'Saved. Opening a pull request.')}</span>{w.chat && <ChatLink id={w.chat} />}<PrLink w={w} /></Bar>
+      : t('저장했습니다. PR을 여는 중입니다.', 'Saved. Opening a pull request.')}</span>{w.chat && <ChatLink id={w.chat} />}<PrLink w={w} />{discard}</Bar>
     case 'briefing': return <Bar ui="합치기 전 브리핑"><span>{t('고위험 글이라 자동으로 합치지 않습니다. 바꾼 것 · 검토가 찾은 것 · 남은 위험을 읽고 정합니다.', 'This is a high-risk doc, so it is not merged by itself. Read what changed, what the review found and the remaining risk, then decide.')}</span>
       {w.chat ? <TextButton data-ui="브리핑 읽기" onClick={() => go({ page: 'agent', id: w.chat! })}>{t('브리핑 읽기 ›', 'Read the briefing ›')}</TextButton> : <TextButton data-ui="브리핑 받기" disabled={busy} onClick={() => void hand()}>{t('브리핑 받기 ›', 'Get a briefing ›')}</TextButton>}<PrLink w={w} />
-      {!w.chat && <TextButton data-ui="버리기" disabled={busy} onClick={() => void drop()}>{t('버리기', 'Discard')}</TextButton>}</Bar>
+      {discard}</Bar>
     case 'blocked': return <Bar ui="막힌 PR"><span>{t('저장한 글을 합치지 못했습니다', 'The saved text could not be merged')}: {w.error} {t('쓴 글은 그대로 있습니다.', 'Your text is kept.')}</span>
       {w.chat && <ChatLink id={w.chat} />}
         {w.pr && !w.chat && <TextButton data-ui="막힌 PR 맡기기" disabled={busy} onClick={() => void hand()}>{t('에이전트에게 맡기기', 'Give to an agent')}</TextButton>}
         <TextButton data-ui="다시 보내기" disabled={busy} onClick={() => void run(() => appDocsApi.act(w.id, 'retry'))}>{t('다시 시도', 'Try again')}</TextButton>
-        {!w.chat && <TextButton data-ui="버리기" disabled={busy} onClick={() => void drop()}>{t('버리기', 'Discard')}</TextButton>}<PrLink w={w} /></Bar>
+        {discard}<PrLink w={w} /></Bar>
     case 'changed': return w.did.includes('save')
-      ? <Bar ui="그새 바뀜"><span>{w.error}. {t('쓴 글은 그대로 있습니다. 새 글 위에 내가 바꾼 곳을 얹어 이어서 고칩니다.', 'Your text is kept. Go on with your changes placed on the new text.')}</span><TextButton data-ui="이어서 고치기" disabled={busy} onClick={() => void drop()}>{t('이어서 수정 ›', 'Go on editing ›')}</TextButton></Bar>
-      : <Bar ui="그새 바뀜"><span>{w.error}. {t('새 글을 읽고 다시 누릅니다.', 'Read the new text and press again.')}</span><TextButton data-ui="새 글 보기" disabled={busy} onClick={() => void drop()}>{t('새 글 보기', 'Show the new text')}</TextButton></Bar>
-    case 'told': return <Bar ui="대화에 전함"><span>{t('이 글을 고치고 있는 대화에 적어 달라고 전했습니다.', 'The conversation that is editing this doc was asked to write it in.')}</span>{w.chat && <ChatLink id={w.chat} />}</Bar>
+      ? <Bar ui="그새 바뀜"><span>{w.error}. {t('쓴 글은 그대로 있습니다. 새 글 위에 내가 바꾼 곳을 얹어 이어서 고칩니다.', 'Your text is kept. Go on with your changes placed on the new text.')}</span><TextButton data-ui="이어서 고치기" disabled={busy} onClick={() => void drop()}>{t('이어서 수정 ›', 'Go on editing ›')}</TextButton><PrLink w={w} /></Bar>
+      : <Bar ui="그새 바뀜"><span>{w.error}. {t('새 글을 읽고 다시 누릅니다.', 'Read the new text and press again.')}</span><TextButton data-ui="새 글 보기" disabled={busy} onClick={() => void drop()}>{t('새 글 보기', 'Show the new text')}</TextButton><PrLink w={w} /></Bar>
+    case 'told': return <Bar ui="대화에 전함"><span>{t('이 글을 고치고 있는 대화에 적어 달라고 전했습니다.', 'The conversation that is editing this doc was asked to write it in.')}</span>{w.chat && <ChatLink id={w.chat} />}{discard}</Bar>
     case 'merged': return <Bar ui="합침"><span>{approved ? t('승인한 글을 합쳤습니다', 'The approved text is merged') : t('고친 글을 합쳤습니다', 'The change is merged')}. {t('이제 모든 곳에 이 글이 보입니다.', 'Every place now shows this text.')}</span><PrLink w={w} />{w.undo && <TextButton data-ui="되돌리기" disabled={busy} onClick={() => void undo()}>{t('되돌리기', 'Undo')}</TextButton>}</Bar>
   }
 }
@@ -109,7 +111,7 @@ export function WordsBar({ c, onOpen }: { c: AppDocCheck; onOpen(): void }) {
 }
 
 export const DraftBar = ({ d, onResume }: { d: DocDraft; onResume(): void }) => <Bar ui="고치다 만 글"><span>{t('고치다 만 글이 이 컴퓨터에 있습니다. 아직 저장하지 않았습니다.', 'An unfinished edit is on this computer. It is not saved yet.')}</span>
-  <TextButton data-ui="이어서 고치기" onClick={onResume}>{t('이어서 수정 ›', 'Go on editing ›')}</TextButton><TextButton data-ui="버리기" onClick={() => dropDraft(d.path)}>{t('버리기', 'Discard')}</TextButton></Bar>
+  <TextButton data-ui="이어서 고치기" onClick={onResume}>{t('이어서 수정 ›', 'Go on editing ›')}</TextButton><TextButton data-ui="버리기" onClick={() => discardDraft(d.path)}>{t('버리기', 'Discard')}</TextButton></Bar>
 
 export function ChangedBar({ sections, before, now, onCompare }: { sections: string[]; before: string | null; now: string; onCompare(c: Compare): void }) {
   const names = sections.join(' · ')

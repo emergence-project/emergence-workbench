@@ -26,7 +26,7 @@ import { AgentLine, AgentLines, claimsOn, DocTalkButton, TakeButton, useAppChats
 import { DocEdit } from './DocEdit'
 import { FileMenu } from './DocsSide'
 import { DocWords } from './DocWords'
-import { doneAsking, editAsked, keepDraft, useDrafts } from './drafts'
+import { doneAsking, editAsked, joinDraft, useDrafts } from './drafts'
 import { FrontForm } from './FrontForm'
 import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
 import { charCount, docText, linkedPath, splitOwn, withoutRepeats } from './text'
@@ -68,7 +68,7 @@ export function DocView({ model, path, from, rightOpen, onSaved }: { model: Docs
   useEffect(doneAsking, [])
   const [mode, setMode] = useState<'read' | 'edit' | 'words'>(asking ? (phone ? 'words' : asking.how) : 'read'), [line, setLine] = useState(asking?.line), [compare, setCompare] = useState<Compare | null>(null)
   const draft = useDrafts().find((d) => d.path === path), source = row?.sources[0]
-  const way = model.way(path, row?.spec), canEdit = !!way && way.way !== 'read', saved = from ? undefined : writeOn(model.writes, path), said = from ? undefined : checkOn(model.checks, path, 'words')
+  const way = model.way(path, row?.spec), canEdit = !!way && way.way !== 'read', saved = writeOn(from ? model.writes.filter((w) => w.from === from) : model.writes, path), said = from ? undefined : checkOn(model.checks, path, 'words')
   const opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined }), [model, path])
   const text0 = file.data?.text ?? null, hash = file.data?.hash ?? null
   const show = (c: Compare) => { setMode('read'); setCompare(c) }
@@ -96,7 +96,7 @@ export function DocView({ model, path, from, rightOpen, onSaved }: { model: Docs
             {approvable && <ApproveButton path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} />}</span>}
         </PaneHead>
         {from && row && <div className="file-notice" data-ui="초안 알림"><span>{t('아직 합치지 않은 초안입니다', 'This is a draft that is not merged yet')}</span>{row.sources.map((s) => <SourceLink key={s.id} source={s} />)}{model.editable && row.state === '승인 기다림' && !approvable && <span>{t('승인은 그 에이전트에게 말합니다', 'Tell that agent that you approve')}</span>}</div>}
-        {saved && <WriteBar w={saved} onCompare={show} onResume={(text, base) => { keepDraft({ path, title, base, body: splitFront(text).body, at: Date.now() }); setMode('edit') }} />}
+        {saved && <WriteBar w={saved} onCompare={show} onResume={(text, base) => { joinDraft(path, title, { base, text }); if (phone) show({ from: base, to: text, note: t('적지 못한 내용입니다. 이 기기에 남겨 두었습니다.', 'This was not written. It is kept on this device.') }); else setMode('edit') }} />}
         {said && <WordsBar c={said} onOpen={() => setMode('words')} />}
         {draft && !phone && canEdit && !from && <DraftBar d={draft} onResume={() => setMode('edit')} />}
         {!from && changed.length > 0 && text0 !== null && <ChangedBar sections={changed} before={file.data?.approved ?? null} now={text0} onCompare={show} />}

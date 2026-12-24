@@ -12,7 +12,7 @@ import { PaneHead } from '../parts/PageHead'
 import { qk } from '../queries'
 import { go } from '../router'
 import { Sec } from './docParts'
-import { docDraft, dropDraft, keepDraft, type DocDraft } from './drafts'
+import { discardDraft, docDraft, dropDraft, keepDraft, type DocDraft } from './drafts'
 import type { DocsModel, SpecRow } from './model'
 import { posOf } from './text'
 import { Changes, mergeWords, noApproval, RawLine, useSend } from './write'
@@ -73,7 +73,7 @@ export function DocEdit({ model, path, title, file, row, line, opts, onClose }: 
         {!diff && <EditViewPick view={view} onView={setView} />}
         <span className="ad-acts" data-ui="글에 하는 일">
           {changed && <span className="muted ad-kept" data-ui="남겨 둠" role="status">{kept ? t('고치는 중 · 이 컴퓨터에 남겨 둠', 'Editing · kept on this computer') : t('이 컴퓨터에 남기지 못함', 'Could not be kept on this computer')}</span>}
-          <Button sm data-ui="고치기 취소" disabled={busy} onClick={() => { dropDraft(path); onClose() }}>{t('취소', 'Cancel')}</Button>
+          <Button sm data-ui="고치기 취소" disabled={busy} onClick={() => { discardDraft(path); onClose() }}>{t('취소', 'Cancel')}</Button>
           <Button sm data-ui="바뀐 곳 보기" disabled={!changed} onClick={() => setDiff(!diff)}>{diff ? t('수정으로', 'Back to editing') : t('변경사항', 'Changes')}</Button>
           <Button sm primary={!ask || answered} data-ui="글 저장" disabled={!changed || busy} onClick={() => void save()}>{ask && !answered ? t('묻지 않고 저장', 'Save without asking') : t('저장', 'Save')}</Button>
           {ask && !answered && <Button sm primary data-ui="여파 물어보기" disabled={!changed || busy || waiting} onClick={() => void impact()}>{waiting ? t('묻는 중…', 'Asking…') : t('여파 물어보기', 'Ask about the impact')}</Button>}

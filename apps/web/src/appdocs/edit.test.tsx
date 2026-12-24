@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { docHunks, readSpecDoc, TODO_FILE, withBody } from '@rw/core'
+import { AppDocWrite as AppDocWriteShape } from '@rw/core/contract/appDocs'
 import type { AppDocCheck, AppDocFile, AppDocs, AppDocWrite, DevStatusReply } from '../api'
 import { ABOUT_INDEX } from '../about/pages'
 import { needCount, noticesOf } from '../NoticeBell'
@@ -14,7 +15,7 @@ import { askedNow, placeDraft } from './DocEdit'
 import { DocsHome } from './DocsHome'
 import { DocsPage } from './DocsPage'
 import { DocView, pencilOpens, wayWords } from './DocView'
-import { askEdit, docDraft, docDrafts, doneAsking, dropDraft, editAsked, keepDraft } from './drafts'
+import { askEdit, discardDraft, docDraft, docDrafts, doneAsking, dropDraft, editAsked, joinDraft, keepDraft } from './drafts'
 import { docsModel } from './model'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { answerPlace, AskPage, TodoPage } from './StatusPages'
@@ -160,6 +161,28 @@ describe('고치다 만 글 (C24 · C27)', () => {
     expect(same.missed.flatMap((h) => h.add)).toContain('고친 줄.')
     expect(same.body).toContain('남의 줄.')
   })
+  it('돌아온 글은 쓰던 글을 덮지 않는다: 다른 줄이면 함께, 같은 줄이면 얹지 못한 줄로 남는다', () => {
+    const base = TEXT[GOAL]!, back = (text: string) => ({ base, text })
+    keepDraft(draft); joinDraft(GOAL, '목표 글', back(base.replace('첫 줄', '앞서 저장한 줄')))
+    expect(docDraft(GOAL)).toMatchObject({ body: '# 목표 글\n\n앞서 저장한 줄.\n\n고친 줄.\n' })
+    keepDraft(draft); joinDraft(GOAL, '목표 글', back(base.replace('둘째', '앞서 저장한')))
+    expect(docDraft(GOAL)!.body).toContain('고친 줄.'); expect(docDraft(GOAL)!.missed!.flatMap((h) => h.add)).toContain('앞서 저장한 줄.')
+    // 앞의 저장이 얹힌 글에서 쓰던 것: 앞의 저장이 빠진 새 글 위에서도 둘 다 남는다
+    const over = base.replace('첫 줄', '앞서 저장한 줄')
+    keepDraft({ ...draft, base: over, body: '# 목표 글\n\n앞서 저장한 줄.\n\n고친 줄.\n' }); joinDraft(GOAL, '목표 글', back(over))
+    expect(placeDraft(base, docDraft(GOAL)).body).toBe('# 목표 글\n\n앞서 저장한 줄.\n\n고친 줄.\n')
+    dropDraft(GOAL); joinDraft(GOAL, '목표 글', back(over)); expect(docDraft(GOAL)!.body).toContain('앞서 저장한 줄.')
+  })
+  it('버린 글은 알림에서 되살린다', () => {
+    const sent: { action?: { run(): void } }[] = [], g = globalThis as { window?: unknown }, had = g.window
+    vi.stubGlobal('window', { dispatchEvent: (e: CustomEvent<{ action?: { run(): void } }>) => { if (e.type === 'rw:flash') sent.push(e.detail) } })
+    const missed = [{ at: 1, to: 1, del: [], add: ['남은 줄'] }]
+    keepDraft({ ...draft, missed }); discardDraft(GOAL)
+    expect(docDraft(GOAL)).toBeNull(); expect(sent).toHaveLength(1)
+    sent[0]!.action!.run(); expect(docDraft(GOAL)).toMatchObject({ body: draft.body, missed })
+    discardDraft('없는 글'); expect(sent).toHaveLength(1)
+    vi.stubGlobal('window', had)
+  })
   it('「바뀐 곳」은 저장할 글의 바뀐 줄과 같다', () => {
     const next = withBody(draft.base, draft.body), html = draw(<Changes from={draft.base} to={next} />)
     const lines = (cls: string) => [...html.matchAll(new RegExp(`<div class="kcard-diff-${cls}">.*?</span>(.*?)</div>`, 'gs'))].map((m) => m[1]!.replace(/<[^>]+>/g, '').trim())
@@ -237,6 +260,22 @@ describe('고친 글이 가는 길 (C8 · C42 · C49)', () => {
     expect(button(bar({ state: 'merged', undo: true }), '되돌리기')).toBeDefined()
     expect(bar({ state: 'merged', undo: false })).not.toContain('data-ui="합침"')
     expect(writeOn([write({ did: ['compare'] })], GOAL)).toBeUndefined()
+  })
+  it('어느 상태에서나 나가는 길이 있다: 맡긴 대화가 있어도, PR이 없어도', () => {
+    const out: Record<AppDocWrite['state'], string> = { queued: '버리기', opening: '버리기', waiting: '버리기', briefing: '버리기', blocked: '버리기', told: '버리기', changed: '이어서 고치기', merged: '되돌리기' }
+    for (const s of AppDocWriteShape.shape.state.options) for (const chat of [null, 'c1']) for (const pr of [null, write().pr]) {
+      const html = bar({ state: s, chat, pr, error: '이유', undo: s === 'merged' })
+      expect(button(html, out[s]), `${s} · ${chat} · ${!!pr}`).toBeDefined()
+      if (pr && s !== 'told' && s !== 'queued') expect(html).toContain(pr.url)
+    }
+    expect(button(bar({ state: 'changed', did: ['approve'] }), '새 글 보기')).toBeDefined()
+  })
+  it('돌아온 글은 그 뒤에 또 저장해도 글 위에 남는다. 초안에 한 일은 그 초안에도 보인다', () => {
+    const back = write({ id: 'old', state: 'changed', at: '2026-12-01T00:00:00Z' })
+    expect(writeOn([write(), back], GOAL)?.id).toBe('old')
+    const src = { kind: 'chat' as const, id: 'chat:c1', name: 'c1', pr: null, branch: null, url: null }, list = listOf({ writes: [write({ path: SPEC, state: 'told', chat: 'c1', did: ['answer'], from: 'chat:c1' })] })
+    client.setQueryData(qk.appDocs, list); client.setQueryData(qk.appDocFile(SPEC, src.id), { path: SPEC, from: src.id, text: TEXT[SPEC]!, hash: 'a'.repeat(64), approved: null, size: 1, updated: null, locked: true, fullPath: null })
+    expect(button(draw(<DocView model={model(list)} path={SPEC} from={src.id} rightOpen={false} onSaved={() => {}} />), '버리기')).toBeDefined()
   })
   it('막힌 PR과 합치기 전 브리핑은 내 차례에 한 번씩 세고, 맡긴 PR은 세지 않는다', () => {
     const turns = (...writes: AppDocWrite[]) => docTurns(listOf({ writes, docs: [] })).map((x) => [x.kind, x.why])
