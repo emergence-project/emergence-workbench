@@ -13,7 +13,7 @@ export const WORK_STAGE: Record<WorkRow['stage'], { name: () => string; mark: Bo
   done: { name: () => t('완료', 'Done'), mark: 'merged' },
 }
 
-/** 아직 하는 작업과 끝난 작업 (끝난 것은 「끝난 요청 n ›」에 접는다) */
+/** 아직 하는 작업과 끝난 작업 (끝난 것은 「완료한 요청 n ›」에 접는다) */
 export function workGroups(w: WorkBoard): { open: WorkRow[]; done: WorkRow[] } {
   return { open: w.rows.filter((r) => r.stage !== 'done'), done: w.rows.filter((r) => r.stage === 'done') }
 }

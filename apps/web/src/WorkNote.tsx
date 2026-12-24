@@ -145,7 +145,7 @@ export function WorkSection({ chat, work, onPick }: { chat: string; work: WorkBo
       {open.map((r) => <WorkLine key={r.id} r={r} chat={chat} onPick={onPick} move={move} readonly={ro} />)}
       {work.loose.slice(hidden).map((s) => <LooseLine key={s.at} s={s} chat={chat} onPick={onPick} readonly={ro} />)}
       {work.loose.length > LOOSE_SHOWN && <TextButton sm muted className="cb-more" data-ui="작업 설명 정리 전 더 보기" aria-expanded={older} onClick={() => setOlder(!older)}>{t(`정리 전 ${work.loose.length - LOOSE_SHOWN}개 더`, `${work.loose.length - LOOSE_SHOWN} more not sorted`)} {older ? '⌄' : '›'}</TextButton>}
-      {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 설명 끝난 요청" aria-expanded={more} onClick={() => setMore(!more)}>{t(`끝난 요청 ${done.length}`, `Finished requests ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
+      {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 설명 완료한 요청" aria-expanded={more} onClick={() => setMore(!more)}>{t(`완료한 요청 ${done.length}`, `Finished requests ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
       {more && done.map((r) => <WorkLine key={r.id} r={r} chat={chat} onPick={onPick} readonly={ro} />)}
     </section>
   )

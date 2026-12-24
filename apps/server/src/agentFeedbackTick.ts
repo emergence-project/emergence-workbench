@@ -125,7 +125,7 @@ export class FeedbackChats extends SharedChats {
           if (sig === c.ciSeen || (c.ciRetries ?? 0) >= 2) continue
           c.ciSeen = sig
           c.ciRetries = (c.ciRetries ?? 0) + 1
-          this.send(c.id, { text: t(`CI가 실패했습니다 (${c.ciRetries}/2). 아래 기록을 읽고 고친 뒤 다시 올려 주세요.\n\n${ck.log ?? ''}`.trim(), `CI failed (${c.ciRetries}/2). Read the log below, fix it and submit again.\n\n${ck.log ?? ''}`.trim()) })
+          this.send(c.id, { text: t(`CI가 실패했습니다 (${c.ciRetries}/2). 아래 기록을 읽고 고친 뒤 다시 올려 주세요.\n\n${ck.log ?? ''}`.trim(), `CI failed (${c.ciRetries}/2). Read the log below, fix it and submit again.\n\n${ck.log ?? ''}`.trim()), app: true })
           continue
         }
         if (s.merge === 'never' || (s.merge === 'approved' && !approved) || this.held(c.id)) continue
@@ -138,7 +138,7 @@ export class FeedbackChats extends SharedChats {
           const sig = `conflict:${ck.checks.map((x) => x.link ?? x.name).join('|')}`
           if (sig !== c.ciSeen) {
             c.ciSeen = sig
-            this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.') })
+            this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.'), app: true })
           }
           continue
         }
@@ -269,7 +269,7 @@ export class FeedbackChats extends SharedChats {
       delete earlier.closed
       earlier.handed = now()
       if (parent) earlier.parent = parent
-      return this.send(earlier.id, { text: feedbackAgainPrompt(e, reasons, merged) })
+      return this.send(earlier.id, { text: feedbackAgainPrompt(e, reasons, merged), app: true })
     }
     const p = handOffPlan(listAllFeedback(fb.dir), fb.dir, key, busyOf, talks)
     // 모델 · 노력 · 시작 권한은 설정 › 대화 종류별 설정의 「피드백 처리」 줄 (12/1, 처음 값 Opus. 그 전에는 여기에 Opus로 박혀 있었다)

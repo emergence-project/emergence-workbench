@@ -1,4 +1,4 @@
-// 작업 현황의 「작업 설명」 절 (명세 127 PR 2): 머리줄의 최신 표시, 정리 전인 말, 끝난 요청 접기, 사용자가 정하는 차례
+// 작업 현황의 「작업 설명」 절 (명세 127 PR 2): 머리줄의 최신 표시, 정리 전인 말, 완료한 요청 접기, 사용자가 정하는 차례
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -33,10 +33,10 @@ describe('작업 설명 절', () => {
     expect(staleLines(w)).toEqual(['어느 작업에도 들지 않은 내 말 1개 (아래 「정리 전」)', '표: 확인한 뒤에 명세가 바뀌었습니다', '에이전트가 설명을 확인하지 않고 끝낸 차례 2번'])
   })
 
-  it('줄은 제목 · 단계 · 요청 요약 · 지금을 보이고, 정리 전인 말은 원문 그대로, 끝난 작업은 「끝난 요청 n ›」에 접는다', () => {
+  it('줄은 제목 · 단계 · 요청 요약 · 지금을 보이고, 정리 전인 말은 원문 그대로, 끝난 작업은 「완료한 요청 n ›」에 접는다', () => {
     const w = board({ rows: [row('w1', { title: '표 고치기', stage: 'doing', brief: '열을 맞춘다', now: '시험 중' }), row('w2', { title: '옛 일', stage: 'done' })], loose: [{ at, text: '이것도 <해> 줘' }], stale: 1 })
     const out = html(w)
-    for (const x of ['작업 설명', '표 고치기', '진행 중', '열을 맞춘다', '시험 중', '이것도 &lt;해&gt; 줘', '정리 전', '끝난 요청 1 ›']) expect(out).toContain(x)
+    for (const x of ['작업 설명', '표 고치기', '진행 중', '열을 맞춘다', '시험 중', '이것도 &lt;해&gt; 줘', '정리 전', '완료한 요청 1 ›']) expect(out).toContain(x)
     expect(out).not.toContain('옛 일')
     expect(workGroups(w)).toMatchObject({ open: [{ id: 'w1' }], done: [{ id: 'w2' }] })
     // 줄이 하나뿐이면 끌 것이 없다
