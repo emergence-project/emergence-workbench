@@ -4,9 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { APP_GUIDE_DIR, frontMatter, GUIDE_FILES, inAppGuide, skillPath, stripFrontMatter, type GuideBranch, type GuideFile, type GuideSkill } from '@rw/core'
-import { AGENT_GUIDE_KINDS, type AgentGuideSkills } from '@rw/core/contract/about'
-import { readAboutEntries } from './aboutFiles.js'
-import { repoSkills, userSkills } from './agentExtras.js'
+import { AGENT_GUIDE_KINDS } from '@rw/core/contract/about'
 import { appFile } from './agentPaths.js'
 import { commonRulesPath, projectRules } from './agentRules.js'
 /** 받는 지침을 보이는 대화 종류: 앱 밖 개발 · 앱 고치기 · 피드백 · 중앙 · 프로젝트 (목록은 API 계약에 하나) */
@@ -86,22 +84,15 @@ function appSkills(root: string, dir0: string): GuideSkill[] {
 export const devReportOn = (outside: boolean, s: { devReport?: 'off' }): boolean => !outside && s.devReport !== 'off'
 
 export function agentGuide(o: GuideOpts): string {
+  return inAppGuide(guideParts(o))
+}
+
+/** 위 글의 재료: 층마다의 파일 (앱 문서 › 에이전트 지침의 환경 화면이 같은 재료로 받는 파일을 보인다, agentEnvironments.ts) */
+export function guideParts(o: GuideOpts): Parameters<typeof inAppGuide>[0] {
   const root = o.root ?? appFile('')
   const branch = BRANCH_OF[o.kind]
   const user = userRules(o.configDir, branch)
   const app = appFiles(root, [...GUIDE_FILES[branch], ...(KIND_FILES[o.kind] ?? []), ...(o.devReport && branch !== 'outside' ? ADMIN_FILES : [])])
   const repo = o.kind === 'project' ? (o.repo ? projectRules(o.repo).map((r) => ({ file: r.file, text: r.truncated ? `${r.text}\n\n(잘림)` : r.text })) : []) : undefined
-  return inAppGuide({ branch, app, user, ...(repo && { repo }), ...(branch !== 'use' && { skills: appSkills(root, branch === 'outside' ? '.agents' : APP_GUIDE_DIR) }) })
-}
-
-/**
- * 그 종류가 받는 스킬 이름 (12/5 할 일 34, 설정 › 에이전트 › 지침 · 스킬 · 훅). 대화에 넣는 목록(agentExtras.ts skillsPluginDir)과 같은 순서:
- * 사용자 스킬이 앞서고, 중앙은 저장소 스킬을 받지 않는다. 앱 저장소의 스킬에는 그것을 보이는 소개 절을 붙인다
- */
-export function guideSkills(kind: GuideKind, repo?: string, root = appFile('')): AgentGuideSkills {
-  const user = userSkills().map((s) => s.id)
-  const dir = kind === 'central' ? undefined : kind === 'project' ? repo : root
-  const sections = new Map(kind === 'project' ? [] : readAboutEntries(root).entries.flatMap((e) => (e.md.skill ? [[e.md.skill, e.key] as const] : [])))
-  const list = dir ? repoSkills(dir, kind !== 'outside' && dir === root).filter((s) => !user.includes(s.id)) : []
-  return { user, repo: list.map((s) => { const section = sections.get(s.id); return { name: s.id, ...(section && { section }) } }) }
+  return { branch, app, user, ...(repo && { repo }), ...(branch !== 'use' && { skills: appSkills(root, branch === 'outside' ? '.agents' : APP_GUIDE_DIR) }) }
 }

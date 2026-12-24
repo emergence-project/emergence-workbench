@@ -16,7 +16,7 @@ code:
   - packages/core/src/contract/aboutIndex.ts
   - apps/web/src/aboutFigures.tsx
 mcp: [about]
-title: { ko: 소개 기준, en: How this About is written }
+title: { ko: 소개 쓰는 기준, en: How this About is written }
 summary:
   ko: 소개는 목적 · 동작 · 지킬 것 · 결정의 정본이고, 화면 배치와 구현은 코드가 정본입니다. 모든 절은 앱 구성 · 기능 · 원칙 · 절차 · 참조 · 앞으로 여섯 종류 중 하나이고, 앱 구성과 기능은 정해진 란을 가진 양식으로 씁니다. 옛 절은 새 양식으로 바꿉니다.
   en: The About is the source of truth for purpose, behavior, what to keep and decisions; screen layout and implementation belong to the code. Every section falls in one of six kinds (app structure, features, principles, procedures, reference, ahead), and app structure and features are written in a format with fixed fields. Old sections are converted to the new format.

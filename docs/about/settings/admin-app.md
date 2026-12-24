@@ -18,7 +18,7 @@ code: [apps/server/src/adminApp.ts, apps/server/src/appPush.ts, apps/web/src/Syn
 - 피드백을 직접 받아 처리하는 앱(개인 저장소가 있는 관리자의 맥)만 관리자 앱입니다.
 - 저장소를 받아 설치한 앱은 켤 때 이 컴퓨터의 GitHub 계정이 앱 저장소(origin)에 올릴 수 있는지 한 번 묻고, 올릴 수 없으면 관리자 앱이 아닙니다. 설정 › 에이전트의 앱 피드백 자리에 까닭과 포크해 설치하는 길을 한 줄로 보입니다. 묻지 못하면 같은 저장소의 지난 답을 씁니다(12/12).
 - 관리자 앱이 아닌 앱(내려받은 앱 등)에서는 관리자만 쓰는 항목이 보이지 않습니다: 에이전트의 「앱 수정」 대화, 피드백의 「에이전트에게 맡기기」, 설정 › 에이전트의 앱 피드백 · 피드백 알림, 설정 › 동기화의 앱 업데이트 확인(앱 사본이 아닐 때).
-- 개발 기간에는 관리자 앱의 앱 안 에이전트만 개발 기간 규칙(앱의 오류 · 고칠 곳 · 더 좋은 방법을 늘 알림)을 받습니다(12/12, [에이전트가 받는 지침](#/about/agents/agent-guides)). 관리자 앱에만 있는 설정 › 관리자 · 개발자의 「개발 기간 보고 규칙」 스위치로 끄고 켭니다. 처음은 켜져 있고, 끄면 다음 답부터 받지 않습니다(이 컴퓨터의 값, 에이전트 도구로는 바꾸지 못함).
+- 개발 기간에는 관리자 앱의 앱 안 에이전트만 개발 기간 규칙(앱의 오류 · 고칠 곳 · 더 좋은 방법을 늘 알림)을 받습니다(12/12, [지침이 전달되는 길](#/about/agents/agent-guides)). 관리자 앱에만 있는 설정 › 관리자 · 개발자의 「개발 기간 보고 규칙」 스위치로 끄고 켭니다. 처음은 켜져 있고, 끄면 다음 답부터 받지 않습니다(이 컴퓨터의 값, 에이전트 도구로는 바꾸지 못함).
 - 그 밖의 앱에서 동기화의 첫 줄은 「기록 올리기」입니다. 내려받은 앱의 피드백은 「GitHub 이슈로 보내기」나 파일로 관리자에게 갑니다([관리자에게 보내기](#/about/feedback/send-to-maintainer)).
 ### 목적
 - 앱을 내려받아 쓰는 사람에게 앱을 고치고 합치는 항목은 쓸 수 없는데도 보여 헷갈리게 합니다.
@@ -52,7 +52,7 @@ code: [apps/server/src/adminApp.ts, apps/server/src/appPush.ts, apps/web/src/Syn
 - Only the app that receives and handles feedback itself (the administrator's Mac with the personal repository) is the admin app.
 - An app installed from a clone of the repository asks once at start whether this computer's GitHub account can push to the app repository (origin); if it cannot, it is not the admin app. Settings › Agents shows the reason and the fork route in one line where App feedback would be. When it cannot ask, it uses the last answer for the same repository (12/12).
 - In an app that is not the admin app (the downloaded app, for example), the items only the administrator uses are hidden: the agents' "Fix the app" conversation, "Delegate to an agent" in feedback, App feedback and feedback notices in Settings › Agents, and the app update check in Settings › Sync (when it is not a copy of the app).
-- During development, only the admin app's in-app agents receive the development-period rule (always report errors, things to improve and better ways in the app) (12/12, [The guidance agents receive](#/about/agents/agent-guides)). The "Development-period reports" switch in Settings › Admin and developer, which only the admin app has, turns it off and on. It starts on, and once off the rule is gone from the next reply (a value for this computer; an agent tool cannot change it).
+- During development, only the admin app's in-app agents receive the development-period rule (always report errors, things to improve and better ways in the app) (12/12, [How guidance reaches agents](#/about/agents/agent-guides)). The "Development-period reports" switch in Settings › Admin and developer, which only the admin app has, turns it off and on. It starts on, and once off the rule is gone from the next reply (a value for this computer; an agent tool cannot change it).
 - In those other apps the first Sync row is "Push records". Feedback from the downloaded app reaches the administrator through "Send as GitHub issue" or a file ([Sending to the maintainer](#/about/feedback/send-to-maintainer)).
 ### Purpose
 - For people who download and use the app, the items that fix and merge the app cannot be used, yet they show and confuse.

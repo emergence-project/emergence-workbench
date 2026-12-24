@@ -41,7 +41,17 @@ function Pending() {
 /** 고칠 묶음: fixed는 처음부터 고정 경로였던 줄 (고쳐 쓴 글이 고정 경로와 같아져도 칸이 사라지지 않게) */
 interface Draft { label: string; paths: { p: string; fixed: boolean }[] }
 
-export function ProtectedPaths() {
+/** 갈래의 짧은 이름 (명세 133 PR 3): 목록의 설명은 에이전트가 읽는 영어 글이라, 화면은 그 갈래에 늘 있는 고정 경로로 알아보고 짧게 보인다. 모르는 갈래는 적힌 글 그대로 */
+const GROUP_NAMES: [string, () => string][] = [
+  ['.agents/rules/', () => t('지침과 원칙', 'Guidance and principles')],
+  ['.agents/goals/', () => t('목표 · 결정 · 관리 글', 'Goals, decisions, upkeep')],
+  ['scripts/ci/', () => t('CI와 검사', 'CI and checks')],
+  ['~/.config/research-workspace/', () => t('이 컴퓨터의 설정과 앱 폴더', 'Settings and app folder on this computer')],
+]
+export const lockGroupName = (g: { ko: string; en: string; paths: readonly string[] }): string => GROUP_NAMES.find(([p]) => g.paths.includes(p))?.[1]() ?? t(g.ko, g.en)
+
+/** page = 「잠긴 글 목록」 화면에 놓을 때: 제목과 설명은 그 화면이 보인다 */
+export function ProtectedPaths({ page }: { page?: boolean }) {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: LIST, queryFn: protectedList })
   const pending = useQuery({ queryKey: EDIT, queryFn: protectedEdit.get })
@@ -72,7 +82,7 @@ export function ProtectedPaths() {
   return (
     <div data-ui="받는 지침 보호 경로">
       <SecHead>
-        <h3 className="set-h3">{t('보호 경로', 'Protected paths')}</h3><span className="sp" />
+        {!page && <h3 className="set-h3">{t('보호 경로', 'Protected paths')}</h3>}<span className="sp" />
         {groups && q.data?.editable && !draft && pending.data?.edit === null && <IconButton data-ui="보호 경로 고치기" title={t('수정', 'Edit')} aria-label={t('보호 경로 수정', 'Edit protected paths')} onClick={() => setDraft(groups.map((g) => ({ label: g.ko, paths: g.paths.map((p) => ({ p, fixed: FIXED.has(p) })) })))}>{Icon.pencil}</IconButton>}
         {draft && <>
           <Button onClick={() => { setDraft(null); save.reset(); setPickError(null) }}>{t('취소', 'Cancel')}</Button>
@@ -92,7 +102,7 @@ export function ProtectedPaths() {
           const d = draft?.[i]
           return <div className="pp-row" key={g.ko}>
             {d ? <input className="input pp-name" data-ui="보호 경로 묶음 설명" aria-label={t('묶음 설명', 'Group description')} value={d.label} maxLength={120} onChange={(e) => setGroup(i, (x) => ({ ...x, label: e.target.value.replace(/[`:\n]/g, '') }))} />
-              : g.ko && <span className="pp-name">{t(g.ko, g.en)}</span>}
+              : g.ko && <span className="pp-name" title={t(g.ko, g.en)}>{lockGroupName(g)}</span>}
             <span className="pp-paths">{(d?.paths ?? g.paths.map((p) => ({ p, fixed: true }))).map(({ p, fixed }, n) => <span className="pp-path" key={d ? n : p}>
               {d && !fixed
                 ? <>

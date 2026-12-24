@@ -71,7 +71,7 @@ export function repoSkills(cwd: string, frozen = path.resolve(cwd) === path.reso
   return skillsIn(path.join(cwd, '.claude', 'skills'), cwd)
 }
 
-function skillsIn(root: string, cwd?: string): { id: string; dir: string; name: string; description: string }[] {
+export function skillsIn(root: string, cwd?: string): { id: string; dir: string; name: string; description: string }[] {
   let names: string[]
   try { names = fs.readdirSync(root) } catch { return [] }
   return names.filter((n) => !n.startsWith('.')).sort().flatMap((id) => {

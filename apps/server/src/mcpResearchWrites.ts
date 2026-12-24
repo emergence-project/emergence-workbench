@@ -42,7 +42,7 @@ export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
 export type ToolKind = 'read' | 'write' | 'unmarked'
 
 /** 서버에 등록된 도구의 이름 · 성격과 끄는 법 (꺼진 도구도 든다). SDK가 이름으로 쥐는 칸을 읽는다: 공개 목록 API(tools/list)는 연결한 뒤에만 쓸 수 있다 */
-export function registeredTools(server: McpServer): { name: string; kind: ToolKind; disable: () => void }[] {
+export function registeredTools(server: McpServer): { name: string; kind: ToolKind; /** 끄지 않았나 (목록에 나오나) */ on: boolean; disable: () => void }[] {
   const registered: unknown = Reflect.get(server, '_registeredTools')
   if (!registered || typeof registered !== 'object') throw new Error('MCP SDK: registered tools are not readable')
   return Object.entries(registered).map(([name, tool]: [string, unknown]) => {
@@ -50,7 +50,7 @@ export function registeredTools(server: McpServer): { name: string; kind: ToolKi
     const hint = of(of(tool, 'annotations'), 'readOnlyHint')
     const off = of(tool, 'disable')
     return {
-      name, kind: hint === true ? 'read' : hint === false ? 'write' : 'unmarked',
+      name, kind: hint === true ? 'read' : hint === false ? 'write' : 'unmarked', on: of(tool, 'enabled') !== false,
       disable: () => { if (typeof off !== 'function') throw new Error('MCP SDK: a tool cannot be disabled'); off.call(tool) },
     }
   })
