@@ -93,7 +93,7 @@ export function TutorialPage() {
                 <h2 className="set-h3">{t('다음에 해 볼 것', 'Try next')}</h2>
                 <ul>
                   <li>{t('노트 맡기기: 오른쪽 레일의 ✦ 에이전트 대화에 할 일을 적습니다', 'Hand off a note: write the task in the ✦ agent conversation on the right rail')}</li>
-                  <li>{t('앱 알아보기: 레일 › ', 'Learn the app: Rail › ')}<TextButton className="in-text" onClick={() => go({ page: 'about' })}>{t('소개', 'About')}</TextButton></li>
+                  <li>{t('앱 알아보기: 레일 › 앱 문서 › ', 'Learn the app: Rail › App docs › ')}<TextButton className="in-text" onClick={() => go({ page: 'about' })}>{t('앱 소개', 'About this app')}</TextButton></li>
                 </ul>
               </div>
             </>}

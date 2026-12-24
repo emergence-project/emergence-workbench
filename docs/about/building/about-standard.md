@@ -40,6 +40,7 @@ summary:
   - 확장 절은 그 확장의 정의(역할 · 붙는 자리 · 단계 · 끄면 달라지는 것)이고, 그 안의 일 하나하나는 단계가 확장인 기능 절입니다. 나누는 기준은 [본체와 확장](#/about/ext/core-and-extensions)에 있습니다.
   - 기능 절 하나는 「이 기능을 왜 만들었더라?」를 따로 물을 만한 일 하나입니다. 다른 절 없이 설명되지 않으면 합칩니다. 수의 상한은 두지 않습니다.
   - 의도는 사용자의 말입니다. 에이전트는 지난 결정과 피드백에서 초안을 만들고, 사용자가 확정합니다. 확정하면 머리말에 `intent: confirmed`를 적습니다. 그 전에는 앱이 정보 패널과 의도란 제목 옆에 「초안」을 보이고, `about` 도구도 초안이라고 밝힙니다.
+- **보는 곳 (12/24).** 소개는 [앱 문서](#/about/settings/app-docs) 안의 「앱 소개」입니다. 원칙과 결정 목록처럼 앱 문서의 다른 자리가 맡은 쪽은 그 자리에서 열립니다. 옛 주소 `#/about/…`는 그대로 열립니다.
 - **쪽 목록과 새 글 (12/24).** 쪽의 이름 · 차례 · 한 줄 설명과 절의 차례는 `docs/about/index.yaml` 한 곳에 적습니다. 글 하나의 값(제목 · 요약 · 구현 파일)은 그 글의 머리말에만 적습니다.
   - 새 글은 `docs/about/<폴더>/`에 `.md` 파일 하나로 넣습니다. 그러면 그 폴더의 쪽 끝에 나타납니다. 자리를 정할 때만 `index.yaml`의 `sections`에 적습니다.
   - 꼭 적는 것은 제목과 요약이고, 기능 절은 구현 파일(`code`)도 적습니다. 영어는 나중에 넣어도 됩니다. 영어가 없으면 영어 화면은 한국어 글과 「번역 전」을 보입니다.
@@ -105,6 +106,7 @@ summary:
   - An extension section is that extension's definition (role, where it attaches, tier, what changes when it is off); each piece of work inside it is a feature section whose tier is an extension. The rule for splitting is in [Core and extensions](#/about/ext/core-and-extensions).
   - One feature section is one piece of work one could ask "why did we build this?" about on its own. If it cannot be explained without another section, merge them. There is no upper limit on the count.
   - Intent is the user's own words. Agents draft it from past decisions and feedback, and the user confirms it. Once confirmed, the front matter gets `intent: confirmed`. Until then the app shows "Draft" in the info panel and next to the Intent field heading, and the `about` tool says it is a draft.
+- **Where it is read (12/24).** The About is About this app in [App docs](#/about/settings/app-docs). A page that another place in App docs holds, such as the decision list, opens there. Old `#/about/…` addresses still open.
 - **Page list and new text (12/24).** Page names, order and one-line descriptions, and the order of sections, are written in one place, `docs/about/index.yaml`. The values of a single text (title, summary, implementation files) are written only in its own front matter.
   - A new text is one `.md` file in `docs/about/<folder>/`. It then appears at the end of that folder's page. List it under `sections` in `index.yaml` only to give it a set position.
   - The title and summary are required, and a feature section also needs its implementation files (`code`). English can be added later. Without it, the English screen shows the Korean text and "Not translated yet".

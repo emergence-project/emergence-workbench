@@ -313,7 +313,26 @@ export const DEFAULT_SCREENS = [
   ['knowledge-agent', '#/library', '에이전트 사이드바', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 피드백 맡기기 (2단계 나): 수정 요청이 온 항목을 앱 고치기 대화에 맡겨 처리한 뒤, 그 항목의 진행 줄 (shots.mjs가 맡기고 처리 기록을 적는다)
   ['feedback-agent', '#/feedback', '에이전트 진행', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 10:15"]']],
-  ['about', '#/about', '소개'],
+  // 앱 문서 (12/24 명세 133 PR 2a): 문서 홈 · 탭마다의 첫 화면 · 글 한 장 · 모든 파일. 글은 지어낸 예제다 (scripts/shots/app-docs.mjs)
+  ['docs-home', '#/docs', '승인할 글'],
+  ['docs-specs', '#/docs/specs', '명세 상자'],
+  ['docs-goals', '#/docs/goals', '목표 상자', '[data-ui="딸린 명세"]'],
+  ['docs-decisions', '#/docs/decisions', '기능마다 정한 것'],
+  ['docs-guides', '#/docs/guides', '묶음 상자'],
+  ['docs-standards', '#/docs/standards', '글 상자'],
+  ['docs-notes', '#/docs/notes', '달'],
+  ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
+  ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
+  ['docs-path-menu', '#/docs/doc/AGENTS.md', '파일 줄 메뉴 항목', '[data-ui="파일"] [data-ui="파일 줄 메뉴"]'],
+  ['docs-files', '#/docs/doc/.agents%2Fdecisions.md', '파일 나무', '[data-ui="모든 파일 보기"]'],
+  ['docs-area', '#/docs/area/%EB%85%B8%ED%8A%B8?tab=specs', '영역의 명세', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
+  ['dark-docs-specs', '#/docs/specs', '명세 상자'],
+  ['docs-offline', '#/docs/specs', '받지 못함'],
+  // 관리자 앱이 아니면 앱 소개만 보인다
+  ['docs-reader', '#/docs', '앱 소개 묶음'],
+  ['about', '#/about', '앱 소개 묶음'],
+  // 소개 쪽 하나의 글들 (옛 소개 목록의 절 자리)
+  ['about-page', '#/docs/about/f-project', '글 상자'],
   // 피드백 대화의 태그 표 (10/14): 태그 설명 줄 끝 ?가 여는 절 (10/15부터 기호와 의미 쪽)
   ['about-tags', '#/about/symbols/tags', '대화 태그'],
   // 소개 › 프로젝트 화면 쪽의 흐름 절 (절 제목 옆 "업데이트 #n")
@@ -326,11 +345,9 @@ export const DEFAULT_SCREENS = [
   ['about-layout', '#/about/f-common/panes', '탭과 패널'],
   // 소개 › 구성과 용어 쪽의 용어 절: 글의 짜임 그림에 흐름 · 맡긴 일, 용어에 흐름 · 주장 · 시도 (11/19, 11/27 정의와 원칙에서 옮김)
   ['about-principles', '#/about/layout/project', '정의'],
-  // 소개 목록은 탭처럼 연 쪽의 절만 펼치고, 목차는 연 절 문서의 이름표 줄 · 지킬 것 · 결정 (12/2 사용자 결정 「소개 목록」). 목차 보기는 기억되므로 다른 절을 연 목록으로 돌린다
-  ['about-toc', '#/about/layout/project', '목차', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(2)'],
-  ['about-list', '#/about/layout/structure', '소개 목록', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
-  // 기능 쪽 목록의 구성요소 소제목 (12/7 「소제목 방식」): 연 절의 소제목만 펼친다
-  ['about-list-groups', '#/about/f-project/note-edit-review', '소개 소제목', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
+  // 소개의 글을 열면 앱 문서 목록에서 그 쪽의 줄이 켜지고(명세 133), 목차는 연 절 문서의 이름표 줄 · 지킬 것 · 결정 (12/2 사용자 결정 「소개 목록」). 목차 보기는 기억되므로 다른 절을 연 목록으로 돌린다
+  ['about-toc', '#/about/layout/project', '목차', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:last-child'],
+  ['about-list', '#/about/layout/structure', '앱 문서 목록', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
   // 피드백 유형과 답 (10/21): 답의 첫 줄에 쓰는 말 표
   ['about-answers', '#/about/feedback/answers', '유형과 답'],
   // 소개 › 단축키와 파일 위치의 「다른 앱에 옮기기」 (11/19): 이식 안내서 docs/ports 목록과 소개 동기화
@@ -351,7 +368,7 @@ export const DEFAULT_SCREENS = [
   // 11/20: 카드의 「고칠 점」을 눌러 카드 바로 아래에 고칠 점 칸을 펼친 모습 (요약 줄의 💬는 커밋 본문이 있어야 보여, 얕게 받는 CI에는 없다).
   // 카드는 「전후 보기 ›」로 편다 (12/1 이력 카드. 그 전에는 날짜 글자를 눌렀다: CI에는 제목이 없어 카드 가운데가 「맞아요」라 절 전체가 확인함이 되었다)
   ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '+버전 기록', '[data-ui="이력 표"] [data-ui="전후 보기"]', '[data-ui="이력 표"] [data-ui="고칠 점"]']],
-  ['about-fix', '#/about', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
+  ['about-fix', '#/about/intro', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
   ['settings', '#/settings', '설정'],
   // 설정 › 화면 › 부품 모양 (12/5): 다섯 줄과 견본
   ['settings-parts-look', '#/settings/screen', '부품 모양'],
@@ -603,7 +620,7 @@ export const DEFAULT_SCREENS = [
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
 /** @type {[string, string, string, string?][]} */
 export const PHONE_SCREENS = [
-  // 폰으로 #/를 열면 내 차례로 간다 (10/31). 넷째 칸이 있으면 그것을 눌러 연 뒤 찍는다
+  // 폰으로 #/를 처음 열면 내 차례로 간다 (10/31). 그래서 폰 화면의 맨 앞에 둔다. 넷째 칸이 있으면 그것을 눌러 연 뒤 찍는다
   ['phone-turns', '#/', '내 차례'],
   ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"] .kcard-body'],
   ['phone-projects', '#/projects', '폰 프로젝트 카드'],
@@ -631,6 +648,11 @@ export const PHONE_SCREENS = [
   ['phone-note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
   // 권한과 자동화 범위의 권한 단계 표 (12/1): 폰 폭에서는 줄마다 카드로 접히고 칸 이름을 앞에 붙인다
   ['phone-agent-permissions', '#/settings/agents/permissions', '권한 단계'],
+  // 폰에서 앱 문서로 들어가는 길: 설정 › 앱 기본정보의 줄 (명세 133)
+  ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],
+  ['phone-docs', '#/settings/update', '승인할 글', '[data-ui="앱 문서 열기"]'],
+  ['phone-docs-specs', '#/docs/specs', '명세 상자'],
+  ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]

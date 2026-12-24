@@ -3,9 +3,8 @@ import { AboutFixTab } from './AboutFix'
 import { AboutInfo } from './AboutInfo'
 import { AboutSide, markChanges, useAboutChanges, type Picked, type SideTab } from './AboutHistorySide'
 import { InfoOrAgent } from './AgentSide'
-import { SideTabs } from './SectionToc'
 import { openRight, rightModeNow, useRightMode } from './noteScreen'
-import { ABOUT_GROUPS, ABOUT_PARTS, aboutRoute, CARD_PARTS, type AboutPart, type AboutSection, partOf } from './aboutContent'
+import { ABOUT_PARTS, aboutRoute, CARD_PARTS, type AboutPart, type AboutSection, partOf } from './aboutContent'
 import { aboutPlaceOf, sectionAnchor } from './about/places'
 import { checkKey, checkRecord, checkState, lastPr, prsSince, useAboutChecks, type AboutCheckState } from './aboutChecks'
 import type { AboutCheck, AboutChecks, RulesView } from './api'
@@ -19,9 +18,11 @@ import { go, href, type Route } from './router'
 import { Intro, SymbolTable, Reference, PartTitle, type SectionCheckView, Section } from './AboutParts'
 import { TextButton } from './parts/Button'
 import { PaneHead } from './parts/PageHead'
+import { aboutPath } from './appdocs/model'
+import { useDocs } from './appdocs/useDocs'
 
 /**
- * 이 앱 소개: 앱의 왼쪽 사이드바에서 한 쪽을 고른다 (#/about/<쪽>).
+ * 앱 소개의 글 한 장 (#/about/<쪽>/<절>). 쪽을 고르는 왼쪽 목록과 첫 화면은 앱 문서의 것이다 (명세 133, appdocs/DocsSide.tsx · DocsPage.tsx).
  * 쪽마다 지금 앱이 어떤지를 화면의 짜임대로 절로 나눠 보여 준다 (내용은 aboutContent.tsx).
  * 오른쪽 레일의 정보 단추나 상단바의 사이드바 단추로 앱의 오른쪽 사이드바를 연다 (11/20 시안 2 · 3절, AboutHistorySide.tsx. 11/24부터 따로 띄운 칸이 아니라
  * 앱 사이드바 한 칸이라 에이전트 사이드바와 둘이 함께 열리지 않는다): 기본은 지금 절의 기본정보(AboutInfo.tsx, 11/30 「화면 결정 모음」 8a).
@@ -33,7 +34,12 @@ import { PaneHead } from './parts/PageHead'
  */
 const REVIEW_EVENT = 'rw-about-review'
 /** 「확인 전」 · 목록의 점 · 머리줄의 수를 눌렀을 때: 그 쪽의 그 절(없으면 첫 확인 전 절)을 이력에서 연다 */
-export function openReview(part: string, sec?: number) { window.dispatchEvent(new CustomEvent(REVIEW_EVENT, { detail: { part, sec } })) }
+export function openReview(part: string, sec?: number) {
+  const detail = { part, sec }
+  // 소개의 글을 연 화면이 받으면 preventDefault로 알린다. 아무도 받지 않으면(앱 문서의 다른 화면) 그 쪽을 열고, 뜬 화면이 이어서 받는다
+  if (window.dispatchEvent(new CustomEvent(REVIEW_EVENT, { detail, cancelable: true }))) { asked = detail; go({ page: 'about', part }) }
+}
+let asked: { part: string; sec?: number } | null = null
 
 export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }: { part?: string; anchor?: string; rightOpen: boolean; onSaved(m: string): void }) {
   // V1 주소(12/7 V2 전의 쪽)는 새 자리로 바꿔 연다
@@ -62,12 +68,11 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
   useEffect(() => { setPicked(pending.current); pending.current = null }, [p.id])
   const checks = useAboutChecks()
   useEffect(() => {
-    const on = (e: Event) => {
-      const d = e instanceof CustomEvent ? e.detail : undefined
+    const show = (d: { part: string; sec?: number } | undefined) => {
       const x = ABOUT_PARTS.find((y) => y.id === d?.part)
       if (!x?.sections) return
       const todo = (i: number) => prsSince(x.sections![i]!, checkRecord(checks.sections, x, x.sections![i]!, sectionAnchor(x.sections![i]!, i)))
-      const i = typeof d.sec === 'number' ? d.sec : x.sections.findIndex((_, j) => todo(j).length > 0)
+      const i = typeof d?.sec === 'number' ? d.sec : x.sections.findIndex((_, j) => todo(j).length > 0)
       const ns = i >= 0 ? todo(i) : []
       if (!ns.length) return
       const v = { n: Math.max(...ns), sec: i }
@@ -76,10 +81,15 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
       else setPicked(v)
       if (x.id !== p.id || i !== at) go({ page: 'about', part: x.id, ...(i > 0 && { anchor: sectionAnchor(x.sections[i]!, i) }) })
     }
+    const on = (e: Event) => { e.preventDefault(); show(e instanceof CustomEvent ? e.detail : undefined) }
+    // 확인 기록을 읽은 뒤에 연다
+    if (asked && checks.enabled) { const d = asked; asked = null; show(d) }
     window.addEventListener(REVIEW_EVENT, on)
     return () => window.removeEventListener(REVIEW_EVENT, on)
   }, [checks, p.id, at])
   const sec = at >= 0 ? p.sections![at] : undefined
+  const { model } = useDocs()
+  const place = sec?.key ? model.placeOf(aboutPath(sec.key)) : undefined
   useEffect(() => { if (!side) setPicked(null) }, [side])
   const showTab = (v: SideTab) => { setTab(v); keepTab(v); if (v !== 'history') setPicked(null) }
   // 기본정보의 「버전 기록 ›」: 확인 전인 절이면 「확인 전 ›」처럼 그 절의 최근 확인 전 줄을 고르고, 아니면 버전 기록만 켠다
@@ -111,7 +121,8 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
     <main className={`stage full${rightOpen ? ' about-with-side' : ''}`} data-ui="소개">
       <section className="pane">
         <PaneHead className="about-tools" ui="머리줄">
-          <span className="crumb"><b>{sec ? sec.title : p.title}</b></span>
+          {/* 쪽 이름은 그 쪽의 글 목록(앱 문서 › 앱 소개)으로 돌아가는 길 (명세 133) */}
+          <span className="crumb">{sec && place?.name && place.to && <><TextButton href={href(place.to)}>{place.name}</TextButton> / </>}<b>{sec ? sec.title : p.title}</b></span>
         </PaneHead>
         <div className="scroll" ref={scroll}>
           <PartTitle.Provider value={p.ui ?? p.title}>
@@ -154,114 +165,8 @@ const aboutPages = (): AboutPageRef[] => ABOUT_PARTS.flatMap((part) => part.sect
 const pageHref = (x: AboutPageRef) => href({ page: 'about', part: x.part.id, ...(x.at > 0 && { anchor: sectionAnchor(x.part.sections![x.at]!, x.at) }) })
 const pageLabel = (x: AboutPageRef, here: AboutPart) => x.at < 0 ? x.part.title : x.part === here ? x.part.sections![x.at]!.title : `${x.part.title} › ${x.part.sections![x.at]!.title}`
 
-/** 소개 쪽 목록은 탭처럼 (12/2 사용자 결정 「소개 목록」, 11/30 「쪽 목록 안에 절을 펼치지 않고 목차로」를 바꿈): 지금 연 쪽만 그 아래에 절을 펼치고,
- *  절이 있는 다른 쪽은 › 로 접는다(절이 없는 쪽은 꺾쇠 없음). 쪽 줄을 누르면 그 쪽의 첫 절을 열어 펼치고, 전에 펼친 쪽은 접힌다.
- *  고른 표시는 절 줄에만(설정 › 에이전트와 같은 .tree-notes · .nav.tree-note), 펼친 쪽의 확인 전 점은 쪽 줄에서 절 줄로 옮긴다.
- *  목차 보기는 연 절 문서의 항목 이름 · 지킬 것 · 결정이다(pageToc.tsx가 본문에서 읽음) */
-export function AboutSidebar({ part: partIn, anchor: anchorIn }: { part?: string; anchor?: string }) {
-  const { part, anchor } = aboutRoute(partIn, anchorIn)
-  const current = partOf(part)
-  const at = sectionIndex(current, anchor)
-  const checks = useAboutChecks()
-  // 사용자가 여닫은 소제목 (쪽 id/소제목). 누르지 않은 소제목은 지금 연 절이 들어 있을 때만 펼친다
-  const [folds, setFolds] = useState<Record<string, boolean>>({})
-  // 고른 쪽 · 절이 목록 밖에 있으면 보이게 옮긴다: 펼친 쪽 줄을 먼저, 그다음 고른 절 줄 (위 머리줄에 가리지 않게 줄의 scroll-margin, about.css)
-  const nav = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      nav.current?.querySelector('.about-nav-row.open')?.scrollIntoView({ block: 'nearest' })
-      nav.current?.querySelector('.nav.on')?.scrollIntoView({ block: 'nearest' })
-    })
-    return () => cancelAnimationFrame(id)
-  }, [part, anchor, checks])
-  return (
-    <SideTabs label={t('소개', 'About')} actions={<AboutHeadCount checks={checks} current={current} />}>
-    <nav ref={nav} className="set-side about-nav" data-ui="소개 목록" aria-label={t('소개 쪽', 'About pages')}>
-      {ABOUT_GROUPS.map((g) => {
-        const parts = g.parts.map((id) => ABOUT_PARTS.find((p) => p.id === id)).filter((p): p is AboutPart => !!p)
-        if (parts.length === 0) return null
-        return (
-          <div key={g.title} className="about-nav-group">
-            <div className="side-label">{g.title}</div>
-            {parts.map((p) => {
-              const secs = p.sections ?? []
-              const here = p === current
-              const open = here && secs.length > 0
-              const count = open ? 0 : uncheckedCount(p, checks)
-              const states = open ? sectionChecks(p, checks) : []
-              return (
-                <div key={p.id}>
-                  <a href={href({ page: 'about', part: p.id })} className={`nav about-nav-row${here && !open ? ' on' : ''}${open ? ' open' : ''}`}
-                    aria-current={here && !open ? 'page' : undefined} {...(secs.length > 0 && { 'aria-expanded': open })} title={p.title}>
-                    <span className="tree-chev" aria-hidden>{secs.length > 0 && <span>›</span>}</span>
-                    <span className="n">{ABOUT_PARTS.indexOf(p) + 1}</span><span className="label">{p.title}</span>
-                    {/* 줄마다는 수 없이 옅은 점 하나, 수는 머리줄에 합만 (11/29 사용자 결정 안 B). 점은 확인만 남은 것의 모양(.turn-dot.pale) */}
-                    {count > 0 && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} tip={t(`확인 전인 절 ${count}: 눌러 버전 기록에서 보기`, `Sections not reviewed: ${count}. Click to see them in version history`)}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
-                  </a>
-                  {open && <div className="tree-notes about-nav-secs" data-ui="소개 절 목록">
-                    {navRuns(secs).map((run, _, runs) => {
-                      // 소제목이 있는 쪽에서는 혼자인 절 줄도 꺾쇠 자리를 비워 소제목 글자와 맞춘다
-                      const pad = runs.some((r) => r.group && r.items.length > 1)
-                      // 혼자인 절 줄도 구성요소 이름을 보인다. 절 제목은 마우스를 올리면 보인다 (12/9 사용자 결정)
-                      const row = ({ sec, i }: { sec: AboutSection; i: number }, inGroup = false) => {
-                        const label = (!inGroup && sec.card?.group) || sec.title
-                        const on = i === at
-                        const unchecked = states[i]?.state === 'unchecked'
-                        return (
-                          <a key={sectionAnchor(sec, i)} href={href({ page: 'about', part: p.id, ...(i > 0 && { anchor: sectionAnchor(sec, i) }) })}
-                            className={`nav tree-note about-nav-row${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="소개 절 줄" data-ui-item={sec.ui ?? sec.title} title={sec.title}>
-                            {pad && !inGroup && <span className="tree-chev" aria-hidden />}
-                            <span className="label">{label}</span>
-                            {unchecked && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} sec={i} tip={t('확인 전인 절: 눌러 버전 기록에서 보기', 'Section not reviewed. Click to see it in version history')}><span className="turn-dot pale" aria-hidden /></ReviewFlag>}
-                          </a>
-                        )
-                      }
-                      // 같은 구성요소의 절이 둘 이상이면 접는 소제목 아래로 (12/7 사용자 결정 「소제목 방식」). 하나뿐이면 구성요소 이름의 절 줄
-                      if (!run.group || run.items.length < 2) return run.items.map((x) => row(x))
-                      const key = `${p.id}/${run.group}`
-                      const has = run.items.some((x) => x.i === at)
-                      const expanded = folds[key] ?? has
-                      const pending = !expanded && run.items.some((x) => states[x.i]?.state === 'unchecked')
-                      return (
-                        <div key={key} className="about-nav-sub" data-ui="소개 소제목">
-                          <button type="button" className={`nav tree-note about-nav-row about-nav-sub-head${expanded ? ' open' : ''}${!expanded && has ? ' on' : ''}`}
-                            aria-expanded={expanded} data-ui="소개 소제목 줄" data-ui-item={run.group} title={run.group}
-                            onClick={() => setFolds((f) => ({ ...f, [key]: !expanded }))}>
-                            <span className="tree-chev" aria-hidden><span>›</span></span>
-                            <span className="label">{run.group}</span>
-                            <span className="n">{run.items.length}</span>
-                            {pending && <span className="about-nav-flag" title={t('확인 전인 절이 있습니다', 'Has sections not reviewed')}><span className="turn-dot pale" aria-hidden /></span>}
-                          </button>
-                          {expanded && <div className="tree-notes about-nav-subsecs">{run.items.map((x) => row(x, true))}</div>}
-                        </div>
-                      )
-                    })}
-                  </div>}
-                </div>
-              )
-            })}
-          </div>
-        )
-      })}
-    </nav>
-    </SideTabs>
-  )
-}
-
-/** 연 쪽의 절을 소제목(기능 절의 구성요소)마다 이어진 묶음으로. 소제목이 없는 절은 혼자 한 묶음 */
-function navRuns(secs: AboutSection[]): { group?: string; items: { sec: AboutSection; i: number }[] }[] {
-  const out: { group?: string; items: { sec: AboutSection; i: number }[] }[] = []
-  secs.forEach((sec, i) => {
-    const group = sec.card?.group
-    const last = out[out.length - 1]
-    if (group && last?.group === group) last.items.push({ sec, i })
-    else out.push({ group, items: [{ sec, i }] })
-  })
-  return out
-}
-
 /** 누르면 그 쪽의 확인 전 절을 이력에서 여는 표시 (줄 안의 링크라 단추 대신 role=button, 누름이 줄의 이동으로 넘어가지 않게) */
-function ReviewFlag({ className, part, sec, tip, ui, children }: { className: string; part: string; sec?: number; tip: string; ui: string; children: ReactNode }) {
+export function ReviewFlag({ className, part, sec, tip, ui, children }: { className: string; part: string; sec?: number; tip: string; ui: string; children: ReactNode }) {
   const open = (e: { preventDefault(): void; stopPropagation(): void }) => { e.preventDefault(); e.stopPropagation(); openReview(part, sec) }
   return <span role="button" tabIndex={0} className={className} title={tip} aria-label={tip} data-ui={ui}
     onClick={open} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') open(e) }}>{children}</span>
@@ -269,12 +174,18 @@ function ReviewFlag({ className, part, sec, tip, ui, children }: { className: st
 
 /** 머리줄 「소개」 옆의 수: 모든 쪽의 확인 전 절 합. 확인만 남은 것이라 옅은 알약(.rail-count.pale).
  *  누르면 지금 쪽에 확인 전 절이 있으면 그 쪽, 없으면 첫 확인 전 쪽의 이력 (줄 밖이라 진짜 단추) */
-function AboutHeadCount({ checks, current }: { checks: AboutChecks; current: AboutPart }) {
+export function AboutHeadCount({ current }: { current: AboutPart | undefined }) {
+  const checks = useAboutChecks()
   const n = ABOUT_PARTS.reduce((sum, x) => sum + uncheckedCount(x, checks), 0)
-  const to = uncheckedCount(current, checks) > 0 ? current : ABOUT_PARTS.find((x) => uncheckedCount(x, checks) > 0)
+  const to = current && uncheckedCount(current, checks) > 0 ? current : ABOUT_PARTS.find((x) => uncheckedCount(x, checks) > 0)
   if (!n || !to) return null
-  const tip = t(`확인 전인 절 ${n}: 눌러 버전 기록에서 보기`, `Sections not reviewed: ${n}. Click to see them in version history`)
+  const tip = t(`앱 소개에서 확인 전인 절 ${n}: 눌러 버전 기록에서 보기`, `About sections not reviewed: ${n}. Click to see them in version history`)
   return <button type="button" className="rail-count pale about-head-n" data-ui="확인 전 절 수" data-tip={tip} aria-label={tip} onClick={() => openReview(to.id)}>{n}</button>
+}
+/** 쪽(또는 그 쪽의 절 하나)에서 확인 전인 절의 수를 읽는 함수 (앱 문서의 줄과 상자의 옅은 점) */
+export function useUnchecked(): (part: string, key?: string) => number {
+  const checks = useAboutChecks()
+  return (id, key) => { const p = ABOUT_PARTS.find((x) => x.id === id); return p ? sectionChecks(p, checks).filter((s) => s.state === 'unchecked' && (!key || s.sec.key === key)).length : 0 }
 }
 
 /** 이 쪽 각 절의 확인 상태 */
@@ -295,7 +206,7 @@ export function aboutRailRoute(): Route {
   const ask = queryClient.getQueryData<RulesView>(qk.rules)?.rows.find(needsUser)
   if (ask) return { page: 'about', part: askPart(ask) }
   const part = c && ABOUT_PARTS.find((x) => uncheckedCount(x, c) > 0)
-  return part ? { page: 'about', part: part.id } : { page: 'about' }
+  return part ? { page: 'about', part: part.id } : { page: 'docs' }
 }
 
 /** 소개에서 확인 전인 절 수 (레일의 옅은 수. 알림 종의 답할 것에는 넣지 않는다, 12/22) */
