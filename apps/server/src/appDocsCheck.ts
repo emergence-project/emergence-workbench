@@ -199,7 +199,10 @@ export function appDocsChecker(d: CheckDeps) {
       if (!cur?.commit) continue
       const had = compareRow(x.path, cur.text)
       if (had) {
-        if (had.state !== 'failed' || had.tries >= RETRIES) continue
+        // 답이 있는데 맞는 견줌 줄이 글에 없다: 적는 중이 아니면 그 일이 치워진 것이라 적기만 다시 한다
+        const lost = had.state === 'done' && had.impact !== null
+        if (lost && list.writes.some((w) => w.path === x.path && w.from === x.from && w.did.includes('compare') && w.state !== 'merged' && w.state !== 'changed')) { wake = Math.min(wake, now().getTime() + PAUSE); continue }
+        if ((had.state !== 'failed' && !lost) || had.tries >= RETRIES) continue
         const at = Date.parse(had.at) + PAUSE
         if (now().getTime() < at) { wake = Math.min(wake, at); continue }
         await again(had, had.tries + 1)

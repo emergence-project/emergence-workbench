@@ -126,6 +126,42 @@ describe('앱이 견준 결과를 적는 일은 사용자의 차례로 남지 �
     expect(f.onMain(SPEC)).toContain('내 방법이다'); expect((await writes()).map((w) => w.state)).toEqual(['merged'])
     expect(f.g(f.origin, 'branch', '--list', first.branch).trim()).toBe('')
   })
+  it('닫지 못한 PR은 사이를 벌려 다시 닫으려 하고, GitHub에서 닫으면 치운다', async () => {
+    f.st.checks = 'PENDING'
+    await a.writer.compared(SPEC, undefined, 'c'.repeat(40), await f.text(a.docs, SPEC), '맞음'); await settle()
+    const { branch } = f.st.prs[0]!, dir = path.join(f.tmp, 'c2')
+    f.g(f.tmp, 'clone', '-q', '-b', branch, f.origin, dir); f.put(dir, 'src/a.ts', '2\n'); f.g(dir, 'commit', '-qam', 'x'); f.g(dir, 'push', '-q', 'origin', branch)
+    f.mainChanged(SPEC, f.onMain(SPEC).replace(/견줌:.*/, '견줌: 다른 줄')); fetch()
+    await save(SPEC, '차례대로 한다', '내 방법이다'); f.st.checks = 'SUCCESS'; await settle(); await settle()
+    expect((await writes()).map((w) => w.state).sort()).toEqual(['changed', 'merged'])
+    f.st.later += 40 * 60_000; await settle()
+    const asked = vi.spyOn(f.work, 'checks')
+    for (let i = 0; i < 5; i++) { f.st.later += 60_000; await settle() }
+    expect(asked).not.toHaveBeenCalled()
+    f.st.prs[0]!.state = 'closed'; f.st.later += 10 * 60_000; await settle()
+    expect((await writes()).map((w) => w.state)).toEqual(['merged'])
+  })
+})
+
+describe('버리는 사이', () => {
+  it('1분마다 도는 일이 그 PR을 합치지 않는다', async () => {
+    f.st.checks = 'PENDING'; await save(GOAL, '첫 글', '내 글'); await settle()
+    const [w] = await writes(), real = f.work.checks, seen = await real(path.join(f.base, w!.id), f.st.prs[0]!.branch)
+    let go = () => {}, started = () => {}
+    const asking = new Promise<void>((r) => { started = r }), held = new Promise<void>((r) => { go = r })
+    vi.spyOn(f.work, 'checks').mockImplementationOnce(async () => { started(); await held; return seen })
+    const dropped = a.writer.choose({ id: w!.id, act: 'drop' })
+    await asking; f.st.checks = 'SUCCESS'; await a.writer.pump()
+    expect(f.st.prs[0]!.state).toBe('open'); go()
+    expect((await dropped).changed!.mine!.text).toContain('내 글')
+    expect(await writes()).toEqual([]); expect(f.onMain(GOAL)).toContain('첫 글')
+  })
+  it('닫지 못해 버리지 못한 일은 다시 이어서 본다', async () => {
+    f.st.checks = 'PENDING'; await save(GOAL, '첫 글', '내 글'); await settle()
+    vi.spyOn(f.work, 'checks').mockRejectedValueOnce(new Error('GitHub 502'))
+    await expect(a.writer.choose({ id: (await writes())[0]!.id, act: 'drop' })).rejects.toThrow('502')
+    f.st.checks = 'SUCCESS'; await settle(); expect(f.onMain(GOAL)).toContain('내 글')
+  })
 })
 
 /** 상태마다 나가는 길. 앱이 새 상태를 더하면 이 표에 없어 떨어진다. pr = GitHub에 PR이 있는 일 */

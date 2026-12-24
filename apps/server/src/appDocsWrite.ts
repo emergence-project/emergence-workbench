@@ -64,6 +64,8 @@ export function appDocsWriter(d: WriteDeps) {
   const jobOn = (p: string, from: string | null = null) => store.jobs.find((j) => live(j) && p in j.files && j.from === from)
   /** 지금 합치는 중인 일: 그동안은 더 고치지 않는다 (합쳐진 글과 어긋난다) */
   const merging = new Set<string>()
+  /** 버리는 중인 일: GitHub에 묻는 동안 pump가 집어 합치지 않게 건너뛴다 */
+  const dropping = new Set<string>()
 
   const pending: Pick<PendingDocs, 'text' | 'saved' | 'writes'> = {
     text: (p, text, from) => overlay(store.jobs, p, text, from ?? null),
@@ -184,7 +186,7 @@ export function appDocsWriter(d: WriteDeps) {
       put &&= has
       if (has || raw === f.before || (j.state !== 'told' && !mergeDoc(f.before, f.after, raw).missed.length)) { under.set(p, raw); continue }
       if (j.state === 'told') throw new WorkbenchError(409, t('대화에 전한 앞의 고침이 아직 이 글에 없습니다. 그 대화가 넣은 뒤 다시 누르거나, 글 위의 알림에서 버리세요', 'The earlier change you sent to the conversation is not in this doc yet. Press again after the conversation puts it in, or discard it from the notice above the doc'))
-      if (byApp(j)) { j.state = 'changed'; return undefined } // 앱이 적던 견줌은 pump가 치운다
+      if (byApp(j)) { j.state = 'changed'; j.since = now().toISOString(); j.looked = ''; j.stopped = false; return undefined } // 앱이 적던 견줌은 pump가 치운다
       j.state = 'changed'; j.notes = []; j.error = t('앞에 저장한 것이 그새 바뀐 main의 글과 같은 줄을 고쳐 합칠 수 없습니다', 'The earlier change edits the same lines as the changed doc on main, so it cannot be merged')
       save()
       throw new WorkbenchError(409, t('앞에 저장한 것이 바뀐 글에 맞지 않아 이번 것은 아직 적지 않았습니다. 앞의 글은 글 위의 알림에 남겼습니다. 이 저장은 다시 누르면 됩니다', 'This was not written yet, because your earlier change does not fit the changed doc. The earlier text is kept in the notice above the doc. Press again to save this one'))
@@ -411,7 +413,8 @@ export function appDocsWriter(d: WriteDeps) {
   }
   /** 할 것이 있는 일. 보낼 것이 없고 볼 때가 아닌 일은 GitHub를 부르지 않는다 */
   const busy = (j: Job): boolean => {
-    if (j.state === 'changed') return byApp(j)
+    if (dropping.has(j.id)) return false
+    if (j.state === 'changed') return byApp(j) && isDue(j, now().getTime())
     if (ready(j)) return true
     if (j.state === 'told') return isDue(j, now().getTime())
     if (j.state === 'merged') return !j.landed
@@ -419,7 +422,13 @@ export function appDocsWriter(d: WriteDeps) {
   }
 
   async function step(j: Job, up: boolean): Promise<void> {
-    if (j.state === 'changed') return byApp(j) && up ? letGo(j) : undefined
+    // 차례를 기다리는 사이 버리기 시작했을 수 있다
+    if (!busy(j)) return
+    if (j.state === 'changed') {
+      if (!up) return
+      j.looked = now().toISOString(); save()
+      return letGo(j)
+    }
     if (j.notes.length) await deliver(j).catch((e: unknown) => { console.warn(`앱 문서: 대화에 전하지 못했습니다: ${messageOf(e)}`) })
     if (j.state === 'merged') return j.landed || !up ? undefined : land(j)
     if (j.state === 'told') {
@@ -486,11 +495,14 @@ export function appDocsWriter(d: WriteDeps) {
       save()
       return { write: wireOf(j, store.jobs), changed: null, chat: j.chat }
     }
-    if (running) await running
-    if (!store.jobs.includes(j) || j.state === 'merged') throw new WorkbenchError(409, t('그사이 끝났습니다. 새로 읽은 글을 보세요', 'It finished meanwhile. Read the new text'))
-    // 이미 전한 줄은 그 대화가 나중에 넣을 수 있다: 버린 것을 알린다
-    if (j.state === 'told' && j.chat && !j.notes.length) try { d.chats?.()?.send(j.chat, { text: dropText(j) }) } catch (e) { console.warn(`앱 문서: 버린 것을 대화에 알리지 못했습니다: ${messageOf(e)}`) }
-    await letGo(j)
+    dropping.add(j.id)
+    try {
+      if (running) await running
+      if (!store.jobs.includes(j) || j.state === 'merged') throw new WorkbenchError(409, t('그사이 끝났습니다. 새로 읽은 글을 보세요', 'It finished meanwhile. Read the new text'))
+      // 이미 전한 줄은 그 대화가 나중에 넣을 수 있다: 버린 것을 알린다
+      if (j.state === 'told' && j.chat && !j.notes.length) try { d.chats?.()?.send(j.chat, { text: dropText(j) }) } catch (e) { console.warn(`앱 문서: 버린 것을 대화에 알리지 못했습니다: ${messageOf(e)}`) }
+      await letGo(j)
+    } finally { dropping.delete(j.id) }
     // 쓴 글을 돌려준다: 지금 글에 내가 바꾼 곳을 얹어 화면이 편집기에서 이어 쓴다
     const cur = byApp(j) ? null : await d.docs.now(j.path, j.from ?? undefined) ?? await d.docs.now(j.path), f = j.files[j.path]
     if (!cur || !f) return { write: null, changed: null }

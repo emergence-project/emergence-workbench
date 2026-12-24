@@ -15,7 +15,7 @@ import { askedNow, placeDraft } from './DocEdit'
 import { DocsHome } from './DocsHome'
 import { DocsPage } from './DocsPage'
 import { DocView, pencilOpens, wayWords } from './DocView'
-import { askEdit, discardDraft, docDraft, docDrafts, doneAsking, dropDraft, editAsked, joinDraft, keepDraft } from './drafts'
+import { askEdit, discardDraft, docDraft, docDrafts, doneAsking, dropDraft, editAsked, joinDraft, keepDraft, takeBack } from './drafts'
 import { docsModel } from './model'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { answerPlace, AskPage, TodoPage } from './StatusPages'
@@ -172,6 +172,31 @@ describe('고치다 만 글 (C24 · C27)', () => {
     keepDraft({ ...draft, base: over, body: '# 목표 글\n\n앞서 저장한 줄.\n\n고친 줄.\n' }); joinDraft(GOAL, '목표 글', back(over))
     expect(placeDraft(base, docDraft(GOAL)).body).toBe('# 목표 글\n\n앞서 저장한 줄.\n\n고친 줄.\n')
     dropDraft(GOAL); joinDraft(GOAL, '목표 글', back(over)); expect(docDraft(GOAL)!.body).toContain('앞서 저장한 줄.')
+  })
+  it('속성까지 고친 글이 돌아오면 「변경사항」으로 보이고, 편집기에 싣지 못하는 속성의 줄도 초안에 남는다', () => {
+    const base = TEXT[GOAL]!, text = base.replace('[가]', '[나]').replace('첫 줄', '앞서 저장한 줄'), added = () => docDraft(GOAL)!.missed!.flatMap((h) => h.add)
+    const over = { ...draft, base: text, body: '# 목표 글\n\n앞서 저장한 줄.\n\n고친 줄.\n' }
+    for (const had of [null, draft, over]) {
+      dropDraft(GOAL); if (had) keepDraft(had)
+      expect(takeBack(GOAL, '목표 글', { base, text }, false)).toMatchObject({ from: base, to: text, note: expect.stringContaining('속성') })
+      expect(docDraft(GOAL)!.body).toContain('앞서 저장한 줄.'); expect(added()).toEqual(['area: [나]'])
+      if (had) expect(docDraft(GOAL)!.body).toContain('고친 줄.')
+    }
+    // 속성만 고쳤어도 남는다
+    dropDraft(GOAL); takeBack(GOAL, '목표 글', { base, text: base.replace('[가]', '[나]') }, false); expect(added()).toEqual(['area: [나]'])
+  })
+  it('앞의 저장 위에서 같은 줄을 더 고쳤으면, 빼지 못한 앞의 줄도 남는다', () => {
+    const base = TEXT[GOAL]!, back = base.replace('첫 줄', '앞서 저장한 줄')
+    // 초안의 처음 글: 앞의 저장이 얹혔고, 맞닿은 줄을 main이 또 바꿨다
+    keepDraft({ ...draft, base: back.replace('앞서 저장한 줄.\n', '앞서 저장한 줄.\n남의 줄.\n'), body: '# 목표 글\n\n앞서 저장한 줄.\n남의 줄.\n\n고친 줄.\n' })
+    joinDraft(GOAL, '목표 글', { base, text: back })
+    expect(docDraft(GOAL)!.missed!.flatMap((h) => h.add)).toContain('앞서 저장한 줄.')
+  })
+  it('폰에서는 편집기를 열지 않고 「변경사항」으로 보이고, 글은 이 기기에 남긴다', () => {
+    const base = TEXT[GOAL]!, text = base.replace('첫 줄', '앞서 저장한 줄')
+    expect(takeBack(GOAL, '목표 글', { base, text }, true)).toMatchObject({ from: base, to: text, note: expect.stringContaining('이 기기에') })
+    expect(docDraft(GOAL)!.body).toContain('앞서 저장한 줄.')
+    dropDraft(GOAL); expect(takeBack(GOAL, '목표 글', { base, text }, false)).toBeNull()
   })
   it('버린 글은 알림에서 되살린다', () => {
     const sent: { action?: { run(): void } }[] = [], g = globalThis as { window?: unknown }, had = g.window

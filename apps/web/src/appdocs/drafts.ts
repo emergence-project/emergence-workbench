@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { hasChange, mergeDoc, splitFront, withBody, type DocHunk } from '@rw/core'
+import { docHunks, hasChange, mergeDoc, splitFront, withBody, type DocHunk } from '@rw/core'
 import { flash } from '../flash'
 import { t } from '../i18n'
 import { obj, store } from '../store'
@@ -36,13 +36,22 @@ export function keepDraft(d: DocDraft): boolean {
 }
 /** 보내지 못하고 돌아온 글을 남긴다. 이미 쓰던 글이 있으면 덮지 않고 그 위에 얹는다. 같은 줄을 고쳐 얹지 못한 줄은 missed에 남는다 */
 export function joinDraft(path: string, title: string, back: { base: string; text: string; missed?: DocHunk[] }): boolean {
-  const had = docDraft(path), at = Date.now(), left = [...(had?.missed ?? []), ...(back.missed ?? [])]
-  if (!had) return keepDraft({ path, title, base: back.base, body: splitFront(back.text).body, at, ...(left.length && { missed: left }) })
-  const mine = withBody(had.base, had.body)
-  // 돌아온 고침 위에서 쓰던 글이면 이미 그 고침이 들어 있다. 처음 글에서는 빼야 새 글 위에 얹을 때 함께 옮겨진다
-  if (hasChange(back.base, back.text, had.base)) return keepDraft({ ...had, base: mergeDoc(back.text, back.base, had.base).text, at, ...(left.length && { missed: left }) })
-  const m = mergeDoc(back.base, back.text, mine), missed = [...left, ...m.missed]
-  return keepDraft({ ...had, body: splitFront(m.text).body, at, ...(missed.length && { missed }) })
+  const had = docDraft(path), at = Date.now(), was = splitFront(back.base), is = splitFront(back.text)
+  // 편집기는 본문만 고친다: 속성에서 바꾼 줄은 얹지 못한 줄로 남긴다
+  const left = [...(had?.missed ?? []), ...(back.missed ?? []), ...docHunks(was.front, is.front)], keep = (d: DocDraft, more: DocHunk[] = []) => { const missed = [...left, ...more]; return keepDraft({ ...d, at, ...(missed.length && { missed }) }) }
+  if (!had) return keep({ path, title, base: back.base, body: is.body, at })
+  const mine = withBody(had.base, had.body), text = was.front + is.body
+  // 돌아온 고침 위에서 쓰던 글이면 이미 그 고침이 들어 있다. 처음 글에서는 빼야 새 글 위에 얹을 때 함께 옮겨진다. 빼지 못한 줄은 옮겨지지 않으니 따로 남긴다
+  if (hasChange(back.base, text, had.base)) { const m = mergeDoc(text, back.base, had.base); return keep({ ...had, base: m.text }, m.missed.map((h) => ({ at: h.to, to: h.at, del: h.add, add: h.del }))) }
+  const m = mergeDoc(back.base, text, mine)
+  return keep({ ...had, body: splitFront(m.text).body }, m.missed)
+}
+/** 버리거나 막혀 돌아온 글을 초안에 남긴다. 편집기에서 바로 잇지 못하면(폰 · 속성까지 고친 글) 「변경사항」으로 보일 것을 준다 */
+export function takeBack(path: string, title: string, back: { base: string; text: string }, phone: boolean): { from: string; to: string; note: string } | null {
+  joinDraft(path, title, back)
+  const front = splitFront(back.base).front !== splitFront(back.text).front
+  if (!phone && !front) return null
+  return { from: back.base, to: back.text, note: front ? t('적지 못한 내용입니다. 이 기기에 남겨 두었습니다. 속성은 편집기에 얹지 못하니 아래를 보고 다시 고칩니다.', 'This was not written. It is kept on this device. The editor does not carry properties, so change them again from the lines below.') : t('적지 못한 내용입니다. 이 기기에 남겨 두었습니다.', 'This was not written. It is kept on this device.') }
 }
 /** 사용자가 버린 글: 바로 지우고, 잘못 눌렀으면 되살린다 */
 export function discardDraft(path: string): void {

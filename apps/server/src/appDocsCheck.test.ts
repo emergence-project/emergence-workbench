@@ -152,6 +152,24 @@ describe('승인하기 전의 견줌', () => {
     expect(put).toHaveBeenCalledTimes(3); expect(f.made).toHaveLength(2)
     expect((await spec()).state).toBe('승인 기다림')
   })
+  it('적은 줄이 글에 들어가지 못하고 치워졌으면 묻지 않고 적기만 다시 한다. 두 번까지만 한다', async () => {
+    // 답을 전할 대화도 열린다: 견주는 대화만 센다
+    const asks = () => f.made.filter((m) => m.write === 'read').length
+    f.st.checks = 'PENDING'
+    await a.checker.tick(); f.answer('made-1', DONE); await a.checker.tick(); await settle()
+    // 견줌 줄이 들어갈 자리를 다른 사람이 고쳤고, 그 위에 사용자가 답했다: 앞의 견줌은 치워진다
+    f.mainChanged(SPEC, f.onMain(SPEC).replace('승인 전.\n', '승인 전.\n\n조각마다 받는다.\n')); f.g(f.root, 'fetch', '-q', 'origin')
+    await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); f.st.checks = 'SUCCESS'; await settle(); await settle()
+    expect(f.onMain(SPEC)).not.toContain('견줌:'); expect((await spec()).state).toBe('작성 중')
+    wait(11); await a.checker.tick(); await settle(); await settle()
+    expect(asks()).toBe(1); expect(f.onMain(SPEC)).toContain('견줌:'); expect((await spec()).state).toBe('승인 기다림')
+    const put = vi.spyOn(a.writer, 'compared')
+    for (let i = 0; i < 4; i++) {
+      f.mainChanged(SPEC, `${f.onMain(SPEC).replace(/\n견줌:.*/, '')}\n`); f.g(f.root, 'fetch', '-q', 'origin')
+      wait(11); await a.checker.tick(); await settle(); await settle()
+    }
+    expect(put).toHaveBeenCalledTimes(1); expect(asks()).toBe(1)
+  })
   it('답을 받지 못한 견줌은 쉬었다가 두 번까지만 다시 하고, 그 뒤에는 사용자가 누를 때 한다', async () => {
     const bad = async () => { f.answer(`made-${f.made.length}`, '끝나지 않은 답'); await a.checker.collect() }
     await a.checker.tick(); await bad(); await a.checker.tick(); expect(f.made).toHaveLength(1)
