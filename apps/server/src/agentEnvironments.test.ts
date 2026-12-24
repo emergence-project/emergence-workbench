@@ -12,7 +12,7 @@ import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { TITLE_BRIEF } from './agentChatTitle.js'
 import { agentEnvironment, changedOnMain, docTitle, guideDocs, received, type EnvOpts } from './agentEnvironments.js'
 import { skillsPluginDir } from './agentExtras.js'
-import { agentGuide } from './agentGuide.js'
+import { ADMIN_FILES, agentGuide } from './agentGuide.js'
 import { sandboxReady } from './agentIsolation.js'
 import { ACP_AGENTS } from './agentKinds.js'
 import { appFile } from './agentPaths.js'
@@ -125,8 +125,11 @@ describe('화면의 글 = 대화가 받은 글 (C6)', () => {
     const o: EnvOpts = { configDir, boxed: sandboxReady().ready, appBoxed: false, room: false, lang: 'ko', devReport: true, project: { id: 'sample-research', title: '', repo } }
     const { input } = await open('/api/agent-chats', { rid: 'sample-research', title: 'T', text: 'HELLO', agent: 'codex' })
     const e = await shown('project', 'sample-research')
-    const guide = agentGuide({ kind: 'project', configDir, repo, devReport: true }).trim()
-    expect(system(e).endsWith(guide)).toBe(true)
+    const guide = agentGuide({ kind: 'project', configDir, repo, devReport: true, agent: 'codex' }).trim()
+    // 저장소의 AGENTS.md는 Codex가 스스로 읽는다. 그 밖의 줄은 Claude 대화와 같다
+    expect(system(e)).toContain('REPO-RULE')
+    expect(input.brief).not.toContain('REPO-RULE')
+    expect(guide.replace(/^작업 폴더에서 스스로 읽는 글이라.*$/m, '')).toBe(agentGuide({ kind: 'project', configDir, repo, devReport: true }).trim().replace(/^### .*\(AGENTS\.md\)\n\n- REPO-RULE$/m, ''))
     expect(input.brief.endsWith(guide)).toBe(true)
     expect(received('project', { ...o, agent: 'codex', project: { ...o.project!, title: e.project!.title } }).system).toBe(input.brief)
     // 연결부(ACP)가 첫 말에 실제로 넣는 글: 안내 하나와 사용자의 말
@@ -184,25 +187,25 @@ describe('환경마다 다른 것', () => {
   it('설치된 판의 글이 main과 다르면 그 파일만 표시한다', async () => {
     const root = path.join(tmp, 'app')
     const git = (...a: string[]) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...a], { stdio: 'pipe' })
-    put(path.join(root, 'app-guide/AGENTS.md'), 'A'); put(path.join(root, 'app-guide/rules/working.md'), 'W')
+    put(path.join(root, 'AGENTS.md'), 'A'); put(path.join(root, '.agents/rules/working.md'), 'W')
     git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'x')
-    const files = ['app-guide/AGENTS.md', 'app-guide/rules/working.md']
+    const files = ['AGENTS.md', '.agents/rules/working.md']
     expect([...await changedOnMain(root, files)]).toEqual([]) // main을 받은 적이 없다
     git('update-ref', 'refs/remotes/origin/main', 'HEAD')
     expect([...await changedOnMain(root, files)]).toEqual([])
-    put(path.join(root, 'app-guide/rules/working.md'), 'NEW')
-    expect([...await changedOnMain(root, files)]).toEqual(['app-guide/rules/working.md'])
-    expect((await agentEnvironment('central', { root, boxed: false, appBoxed: false })).files[0]).toMatchObject({ path: 'app-guide/rules/working.md', changed: true })
+    put(path.join(root, '.agents/rules/working.md'), 'NEW')
+    expect([...await changedOnMain(root, files)]).toEqual(['.agents/rules/working.md'])
+    expect((await agentEnvironment('central', { root, boxed: false, appBoxed: false })).files[0]).toMatchObject({ path: '.agents/rules/working.md', changed: true })
   })
 })
 
 describe('첫 화면의 상자 (C14 · C20)', () => {
   const all = () => { const d = guideDocs(); return [d.agents!, ...d.rules, ...d.skills, d.design!, ...d.manage, ...d.about] }
-  it('글마다 한 번씩만 있다: 규칙 셋 · 스킬 아홉 · 다루는 법 넷', async () => {
+  it('글마다 한 번씩만 있다: 규칙 넷 · 스킬 아홉 · 다루는 법 넷', async () => {
     const paths = all().map((d) => d.path)
     expect(new Set(paths).size).toBe(paths.length)
     const d = guideDocs()
-    expect([d.rules.length, d.skills.length, d.about.length]).toEqual([3, 9, 4])
+    expect([d.rules.length, d.skills.length, d.about.length]).toEqual([4, 9, 4])
     const about = all().flatMap((x) => x.about ?? [])
     expect(new Set(about).size).toBe(about.length)
     const res = await app.inject({ method: 'GET', url: '/api/agent-environments' })
@@ -214,7 +217,9 @@ describe('첫 화면의 상자 (C14 · C20)', () => {
     const { readAboutEntries } = await import('./aboutFiles.js')
     const moved = readAboutEntries().entries.filter((e) => e.md.source || e.md.skill).map((e) => e.key).sort()
     const d = guideDocs()
-    expect([...d.rules, ...d.skills].map((x) => x.about).sort()).toEqual(moved)
+    // 개발 기간 규칙은 관리자 앱만 받는 임시 규칙이라 소개에 짝이 없고, 한 줄 설명을 머리말에 가진다
+    expect([...d.rules, ...d.skills].filter((x) => !ADMIN_FILES.includes(x.path)).map((x) => x.about).sort()).toEqual(moved)
+    expect(d.rules.filter((x) => ADMIN_FILES.includes(x.path)).map((x) => x.about)).toEqual([null])
     expect(moved).toHaveLength(12)
   })
   it('지침을 다루는 법은 목차(docs/about/index.yaml)의 에이전트 지침 탭에 적은 글과 차례다', () => {
@@ -233,7 +238,12 @@ describe('첫 화면의 상자 (C14 · C20)', () => {
   it('누가 받는지는 받는 파일에서 센다', () => {
     const d = guideDocs()
     expect(d.agents!.envs).toEqual(['app', 'outside'])
-    expect(d.rules.map((r) => [path.basename(r.path), r.envs])).toEqual([['development.md', ['app', 'outside']], ['management.md', ['app', 'outside']], ['working.md', ['central', 'project', 'app', 'outside']]])
+    expect(d.rules.map((r) => [path.basename(r.path), r.envs])).toEqual([['dev-period.md', ['central', 'project', 'app']], ['development.md', ['app', 'outside']], ['management.md', ['app', 'outside']], ['working.md', ['central', 'project', 'app', 'outside']]])
+  })
+  it('개발 기간 규칙을 끄면 그 글은 아무도 받지 않는다고 보인다', () => {
+    const of = (on?: boolean) => guideDocs(undefined, on).rules.find((r) => ADMIN_FILES.includes(r.path))!.envs
+    expect(of(false)).toEqual([])
+    expect(of(true)).toEqual(['central', 'project', 'app'])
   })
   it('글이 없는 앱에서도 멈추지 않는다', async () => {
     const root = path.join(tmp, 'empty'); fs.mkdirSync(root, { recursive: true })

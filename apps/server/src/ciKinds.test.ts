@@ -35,6 +35,12 @@ describe('CI가 도는 PR (ci.yml changes)', () => {
       expect(ciCovers(f, THIS_APP.ciPaths!), f).toBe(false)
     }
   })
+  it('에이전트가 받는 지침만 고친 PR은 둘 다 돌고, app_checks도 CI가 도는 PR로 본다 (명세 133 PR 6a)', () => {
+    for (const f of ['AGENTS.md', 'CLAUDE.md', '.agents/README.md', '.agents/rules/working.md', '.agents/skills/rw-pr/SKILL.md', '.claude/skills/a/SKILL.md', 'docs/rules/registry.json', 'docs/ports/app-fix.md', 'docs/names.yaml', 'docs/agent-mcp.md', 'docs/agent-mcp.ko.md', 'docs/repo-format.md']) {
+      expect(kinds([f]), f).toEqual({ code: 'true', check: 'true' })
+      expect(ciCovers(f, THIS_APP.ciPaths!), f).toBe(true)
+    }
+  })
   it('코드나 화면의 글을 고친 PR, 파일이 3000개를 넘는 PR, 손으로 띄운 검사는 둘 다 돈다', () => {
     const both = { code: 'true', check: 'true' }
     expect(kinds(['apps/web/src/App.tsx', '.agents/specs/a.md'])).toEqual(both)

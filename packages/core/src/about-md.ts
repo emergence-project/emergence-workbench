@@ -303,8 +303,12 @@ const koFirst = (v: Val | undefined): { ko: string; en: string; noEn: boolean } 
 }
 const list = (v: Val | undefined): Val[] => (Array.isArray(v) ? v : v === undefined || v === '' ? [] : [v])
 
+/** 정본이 영어인 글인가: 에이전트에게는 번역이 아니라 정본을 준다 (about-guide.ts aboutText) */
+export const isEnglishSource = (file: string | undefined): boolean => !!file?.startsWith('.agents/rules/')
+
 /**
  * 머리말 source:가 가리키는 정본 파일(.agents/…)의 본문을 한국어 본문 맨 앞에 넣은 절 글 (12/7 지침 정본 .agents/).
+ * 규칙(.agents/rules/)의 정본은 영어라 영어 본문에 넣고, 한국어 쪽은 절 파일에 적은 번역이다 (결정 D2, 명세 133).
  * 정본 파일의 첫 제목(# …)은 빼고, 머리말의 description은 summary.ko로 넣는다. read는 저장소 기준 경로 → 글(없으면 undefined).
  * 절 파일을 읽는 쪽(화면 md.tsx · 서버 aboutFiles.ts · 검사 스크립트)이 parseAboutMd 앞에 부른다. source가 없으면 그대로
  */
@@ -317,11 +321,16 @@ export function aboutWithSource(text: string, read: (file: string) => string | u
   const sfm = frontMatter(src)
   const raw = sfm?.yaml.match(/^description:[ \t]*(.+)$/m)?.[1]?.trim()
   const desc = raw?.startsWith('"') ? String(JSON.parse(raw)) : raw
-  const body = (sfm ? sfm.body : src).replace(/^\s*# [^\n]*\n/, '').trim()
+  // 절 본문은 「- 」 항목뿐이다: 정본의 작은 제목(## …)은 굵은 항목으로 바꾼다
+  const body = (sfm ? sfm.body : src).replace(/^\s*# [^\n]*\n/, '').replace(/^## +(.+?)[ \t]*$/gm, '- **$1**').trim()
   let yaml = fm.yaml
   if (desc !== undefined) {
     if (/^summary:\n {2}ko:/m.test(yaml)) throw new Error(`source 파일에 description이 있으면 summary.ko를 쓰지 않습니다: ${file}`)
     yaml = yaml.replace(/^summary:[ \t]*$/m, `summary:\n  ko: ${desc}`)
+  }
+  if (isEnglishSource(file)) {
+    if (!/^<!--\s*en\s*-->[ \t]*$/m.test(fm.body)) throw new Error(`영어 정본을 보이는 절에는 <!-- en --> 줄이 있어야 합니다: ${file}`)
+    return `---${fm.eol}${yaml}${fm.eol}---${fm.eol}${fm.body.replace(/^<!--\s*en\s*-->[ \t]*$/m, () => `<!-- en -->\n${body}\n`)}`
   }
   const rest = fm.body.replace(/^\s*<!--\s*ko\s*-->[ \t]*\n/, '')
   return `---${fm.eol}${yaml}${fm.eol}---${fm.eol}<!-- ko -->\n${body}\n\n${rest}`

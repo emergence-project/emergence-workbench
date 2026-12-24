@@ -112,9 +112,20 @@ describe('소개 절 파일: 스킬과 정본 파일 (skill · source, 12/7)', (
     expect(m.summary).toEqual({ ko: 'PR을 열 때: 검사', en: 'Opening a PR' })
     expect(m.ko.items).toEqual([[{ code: 'pnpm test' }, '를 돌린다']])
     expect(m.ko.decisions).toHaveLength(1)
+    // 정본의 작은 제목은 굵은 항목이 된다
+    const sub = parseAboutMd(aboutWithSource(md, () => '---\ndescription: "d"\n---\n# PR\n- a\n\n## 부품\n\n- b\n'))
+    expect(sub.ko.items).toEqual([['a'], [{ b: ['부품'] }], ['b']])
     expect(aboutWithSource(head('id: x'), () => undefined)).toBe(head('id: x'))
     expect(() => aboutWithSource(md, () => undefined)).toThrow(/source/)
     expect(() => aboutWithSource(md.replace('summary:\n', 'summary:\n  ko: 둘\n'), (f) => files[f])).toThrow(/summary\.ko/)
+  })
+  it('규칙(.agents/rules/)의 정본은 영어다: 영어 본문에 넣고 한국어 번역은 그대로 둔다 (명세 133)', () => {
+    const md = '---\ntitle: { ko: 원칙, en: Rules }\nsource: .agents/rules/working.md\n---\n<!-- ko -->\n- 번역\n### 결정\n- 정함\n<!-- en -->\n### Decisions\n- Decided\n'
+    const m = parseAboutMd(aboutWithSource(md, () => '---\nsummary: { ko: a, en: b }\n---\n# Rules\n\n- Canon $& text\n'))
+    expect(m.ko.items).toEqual([['번역']])
+    expect(m.en.items).toEqual([['Canon $& text']])
+    expect([m.ko.decisions.length, m.en.decisions.length]).toEqual([1, 1])
+    expect(() => aboutWithSource(md.replace('<!-- en -->', ''), () => 'x')).toThrow(/<!-- en -->/)
   })
 })
 

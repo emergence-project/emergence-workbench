@@ -1,12 +1,14 @@
 // 에이전트가 받는 지침 (12/4 D1, 소개 › 에이전트가 받는 지침): 앱 서버가 대화 종류마다 받을 글을 만든다.
 // 앱 안 대화는 대화를 열 때 이 글을 프롬프트에 넣고(agentPrompts.ts), 설정 › 에이전트 › 받는 지침과 프로젝트 정보 › 규칙은 같은 글을 보인다(routes/agentGuide.ts).
-// 계산은 core guide.ts(inAppGuide · GUIDE_FILES). 여기서는 파일 읽기만: 앱 지침(앱 안: 고정 사본 app-guide/, 앱 밖 개발: 로컬 AGENTS.md · .agents/, 12/9), 사용자 원칙(개인 저장소 rules/), 그 저장소의 AGENTS.md
+// 계산은 core guide.ts(inAppGuide · GUIDE_FILES). 여기서는 파일 읽기만: 앱 지침(AGENTS.md · .agents/), 사용자 원칙(개인 저장소 rules/), 그 저장소의 AGENTS.md
 import fs from 'node:fs'
 import path from 'node:path'
-import { APP_GUIDE_DIR, frontMatter, GUIDE_FILES, inAppGuide, skillPath, stripFrontMatter, type GuideBranch, type GuideFile, type GuideSkill } from '@rw/core'
+import { frontMatter, GUIDE_FILES, inAppGuide, skillPath, stripFrontMatter, type GuideBranch, type GuideFile, type GuideSkill } from '@rw/core'
 import { AGENT_GUIDE_KINDS } from '@rw/core/contract/about'
+import type { ChatRow } from '@rw/core/contract/agentChats'
 import { appFile } from './agentPaths.js'
 import { commonRulesPath, projectRules } from './agentRules.js'
+import { codexReadsRules } from './codexCli.js'
 /** 받는 지침을 보이는 대화 종류: 앱 밖 개발 · 앱 고치기 · 피드백 · 중앙 · 프로젝트 (목록은 API 계약에 하나) */
 export const GUIDE_KINDS = AGENT_GUIDE_KINDS
 export type GuideKind = (typeof GUIDE_KINDS)[number]
@@ -21,7 +23,7 @@ export const KIND_FILES: Partial<Record<GuideKind, string[]>> = { feedback: [ski
  * 관리자 앱(adminApp.ts outsideApp가 아닌 앱)의 앱 안 대화만 더 받는 파일 (12/12 사용자 「관리자 에이전트만 따라야」, decisions D1). 설정 › 관리자 · 개발자에서 끌 수 있다 (devReportOn).
  * 개발 기간 규칙: 앱 문제와 더 나은 방법을 늘 알린다. 개발 기간이 끝나면 그 파일과 이 줄을 지운다
  */
-export const ADMIN_FILES: readonly string[] = [`${APP_GUIDE_DIR}/rules/dev-period.md`]
+export const ADMIN_FILES: readonly string[] = ['.agents/rules/dev-period.md']
 
 /** 갈래마다 받는 사용자 원칙 (소개 › 에이전트가 받는 지침): 앱을 개발하는 에이전트는 모든 에이전트, 앱을 쓰는 에이전트는 모든 에이전트 · 연구.
  * 「앱 개발」(app-dev.md)은 12/7에 지웠다: 앱 개발 지침의 정본은 앱 저장소의 .agents/다 */
@@ -48,6 +50,8 @@ export interface GuideOpts {
   repo?: string
   /** 개발 기간 보고 규칙을 받나 (devReportOn): 앱 안 대화가 ADMIN_FILES도 받는다. 앱 밖 개발(outside)은 받지 않는다 */
   devReport?: boolean
+  /** 그 대화의 에이전트 (없으면 Claude). Codex는 작업 폴더의 AGENTS.md와 .agents/skills를 스스로 읽어, 그 글을 넣지 않는다 (명세 133 C6) */
+  agent?: ChatRow['agent']
 }
 
 /** 앱 저장소의 정본 파일들 (머리말을 뺀 본문). 없는 파일은 뺀다 */
@@ -57,9 +61,9 @@ function appFiles(root: string, files: readonly string[]): GuideFile[] {
   })
 }
 
-/** 앱 저장소의 스킬 (<폴더>/skills/<이름>/SKILL.md의 이름 · 설명). 앱 밖 개발은 로컬 .agents/, 앱 안 개발은 고정 사본 app-guide/ (12/9) */
-function appSkills(root: string, dir0: string): GuideSkill[] {
-  const dir = path.join(root, dir0, 'skills')
+/** 앱 저장소의 스킬 (.agents/skills/<이름>/SKILL.md의 이름 · 설명) */
+function appSkills(root: string): GuideSkill[] {
+  const dir = path.join(root, '.agents', 'skills')
   let names: string[]
   try { names = fs.readdirSync(dir).sort() } catch { return [] }
   return names.flatMap((name) => {
@@ -92,7 +96,11 @@ export function guideParts(o: GuideOpts): Parameters<typeof inAppGuide>[0] {
   const root = o.root ?? appFile('')
   const branch = BRANCH_OF[o.kind]
   const user = userRules(o.configDir, branch)
-  const app = appFiles(root, [...GUIDE_FILES[branch], ...(KIND_FILES[o.kind] ?? []), ...(o.devReport && branch !== 'outside' ? ADMIN_FILES : [])])
-  const repo = o.kind === 'project' ? (o.repo ? projectRules(o.repo).map((r) => ({ file: r.file, text: r.truncated ? `${r.text}\n\n(잘림)` : r.text })) : []) : undefined
-  return { branch, app, user, ...(repo && { repo }), ...(branch !== 'use' && { skills: appSkills(root, branch === 'outside' ? '.agents' : APP_GUIDE_DIR) }) }
+  // 앱을 고치는 Codex: 앱 밖과 같이 작업 폴더의 AGENTS.md와 그것이 가리키는 규칙 · 스킬을 스스로 읽는다. 앱이 넣는 글(사용자 원칙 · 피드백 규칙 · 개발 기간 규칙)만 준다
+  const reads = o.agent === 'codex' && branch === 'inside'
+  const app = appFiles(root, [...(reads ? [] : GUIDE_FILES[branch]), ...(KIND_FILES[o.kind] ?? []), ...(o.devReport && branch !== 'outside' ? ADMIN_FILES : [])])
+  const ownRules = o.agent === 'codex' && o.kind === 'project' && !!o.repo && codexReadsRules(o.repo)
+  const repo = o.kind === 'project' ? (o.repo ? projectRules(o.repo).filter((r) => !ownRules || r.file !== 'AGENTS.md').map((r) => ({ file: r.file, text: r.truncated ? `${r.text}\n\n(잘림)` : r.text })) : []) : undefined
+  const own = { ...(reads && { app: GUIDE_FILES[branch] }), ...(ownRules && { repo: ['AGENTS.md'] }) }
+  return { branch, app, user, ...(repo && { repo }), ...(branch !== 'use' && !reads && { skills: appSkills(root) }), ...((reads || ownRules) && { own }) }
 }

@@ -1,4 +1,4 @@
-// 보호 목록: 개발 원칙(.agents/rules/development.md) 「Never changed without permission」(고정 사본은 「허락 없이 고치지 않는 것」) 아래 항목의 백틱 경로다(12/4 사용자 결정 「보호 영역」).
+// 보호 목록: 개발 원칙(.agents/rules/development.md) 「Never changed without permission」 아래 항목의 백틱 경로다(12/4 사용자 결정 「보호 영역」).
 // 이 목록 하나에서 두 장치가 나온다:
 // - Claude Code 묻기 규칙(.claude/settings.json의 permissions.ask)은 손으로 고치고, protected.test.mjs가 이 목록과 같은지 본다 (askRules).
 // - CI(.github/workflows/protected.yml)가 보호 경로를 고친 PR의 설명에 `허락:` 줄이 있는지 본다 (아래 check).
@@ -11,7 +11,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const LIST_FILE = '.agents/rules/development.md'
-/** 목록 항목의 머리줄: 정본은 영어다(12/12 「내부 기록은 중요하고 공통적인 것들만 일부 바꿔두자」). 한국어 머리줄은 고정 사본 app-guide/가 쓴다 */
+/** 목록 항목의 머리줄: 정본은 영어다(12/12 「내부 기록은 중요하고 공통적인 것들만 일부 바꿔두자」). 한국어 머리줄은 12/12 전의 글이 쓴다 */
 const HEADS = ['- **Never changed without permission.**', '- **허락 없이 고치지 않는 것.**']
 /** PR 설명에서 허락을 적는 줄: 줄 처음의 `허락:` 뒤에 글이 있어야 한다 */
 export const PERMISSION_LINE = /^허락:[ \t]*\S/m

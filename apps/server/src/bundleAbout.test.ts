@@ -14,8 +14,7 @@ it('묶은 앱에 소개 절과 쪽 목록이 저장소와 똑같이 들어가�
   onTestFinished(() => fs.rmSync(app, { recursive: true, force: true }))
   const { copyAbout } = await import(pathToFileURL(appFile('scripts/bundle-about.mjs')).href)
   copyAbout(appFile(''), app)
-  // 지침 정본의 고정 사본은 bundle-app.mjs가 폴더째 넣는다: 원칙 절의 source:가 이것을 읽는다
-  fs.cpSync(appFile('app-guide'), path.join(app, 'app-guide'), { recursive: true })
+  // 지침 정본은 bundle-app.mjs가 폴더째 넣는다: 원칙 절의 source:와 대화가 받는 지침이 이것을 읽는다
   fs.copyFileSync(appFile('AGENTS.md'), path.join(app, 'AGENTS.md'))
   fs.cpSync(appFile('.agents'), path.join(app, '.agents'), { recursive: true, filter: (f) => !fs.lstatSync(f).isSymbolicLink() })
   const here = readAboutEntries()

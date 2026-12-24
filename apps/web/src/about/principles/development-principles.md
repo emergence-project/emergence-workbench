@@ -5,27 +5,39 @@ title: { ko: 개발 원칙, en: Development principles }
 summary:
   ko: 앱을 고치는 에이전트가 지키는 원칙입니다. 사용자의 말과 승인, 허락 없이 고치지 않는 것, 일하는 법을 정합니다.
   en: The principles an agent keeps when it changes the app. They cover the user's words and approval, what is never changed without permission, and how the work is done.
-source: app-guide/rules/development.md
+source: .agents/rules/development.md
 ---
 <!-- ko -->
+- 앱을 고치는 에이전트가 지키는 것이다.
+- **에이전트가 스스로 오래 일하게 한다 (12/24).** 에이전트가 일을 끝까지 스스로 해낼 수 있게 앱을 만든다. 목표를 적고, 양식 · 훅 · 규칙은 가장 적게 둔다.
+  - 변경은 먼저 이것으로 판단한다: 에이전트의 일이 끝까지 가게 하는가, 멈추고 사람을 기다리게 하는가.
+  - 「엄격할수록 안전하다」는 제한 · 기한 · 물음을 더할 까닭이 아니다. 되돌릴 수 없거나 남에게 닿는 일을 막을 때만 더한다.
+- **사용자의 말과 승인.**
+  - 사용자의 결정은 지금 대화에서 사용자가 한 말이다. 그 말이 원칙과 다르면 그 말을 따르고, 원칙을 고칠지 묻는다.
+  - 에이전트가 사용자의 말을 해석한 것은 잠정이다. 해석한 것과 고른 것은 알린다.
+  - 방향 안에서는 에이전트가 스스로 정해 진행한다. 방향이 없거나 원칙끼리 부딪히면 묻는다.
+  - 묻는 때와 git으로 되돌릴 수 없는 일은 기본 원칙(`.agents/rules/working.md`)을 따른다.
+- **계획은 작업 명세다.** 기본 원칙의 설계도가 이 저장소에서는 이렇게 된다.
+  - 정한 것을 작업 명세로 보인다(`.agents/specs/`의 파일, 작은 일은 대화의 세 줄. 꼴과 승인이 필요 없는 작은 버그는 `.agents/specs/README.md`에 있다). 사용자가 명세를 승인하면 그 안의 고치기와 CI가 초록인 PR의 합치기도 승인한 것이다. 고위험 PR이라도 끝에 합치기를 다시 묻지 않는다(12/9 사용자 결정).
+  - 묻는 넷 가운데 명세에 없는 일이나 영역에는 고위험 · 보호 영역이 들고, 명세대로 끝나지 않은 결과는 검토에 남은 「높음」이나 가벼워진 판정이다(스킬 `rw-pr`).
+  - 이 앱 저장소의 `claude/*` 브랜치 push는 공개 저장소지만 되돌릴 수 없는 일에 들지 않는다(PR 검토를 거쳐야 main에 들어간다, 12/9 사용자 결정).
+  - 근거는 결정 기록(`.agents/decisions.md`)에서도 찾는다. 정한 것은 작업 기록 `.agents/notes/`에, 사용자가 골라야 할 것은 그 명세의 「정할 것」에 적는다.
+  - 사용자가 고친 것 가운데 앞으로도 지킬 지시는 결정 기록에 넣는다. 넣을 글을 먼저 사용자에게 보이고, 승인한 글만 넣는다(규칙과 꼴은 그 파일의 머리에 있다). 있던 결정이 바뀌면 그 자리를 고친다. 앱 기능에 관한 결정은 그 소개 절의 「결정」에 더한다.
+- **허락 없이 고치지 않는 것.** 허락은 사용자가 그 변경을 하라고 한 말이다. 지금 대화에서 한 말이거나 사용자가 승인한 작업 명세(`.agents/specs/`)다. 명세의 허락은 승인할 때의 글까지다. 이 경로를 고친 PR은 설명에 `허락:` 줄로 그 말을 적는다.
+  - 묶음은 넷이다. 지침 정본과 앱 소개 › 원칙, 작업의 상위 목표 · 개발 기준 · 결정 기록과 지침 파일, CI와 검사 스크립트 · 묻기 규칙, 이 맥의 설정과 앱 폴더다. 경로는 앱 문서 › 에이전트 지침 › 잠긴 글 목록에 있다.
+  - 실제 연구 저장소의 원고 · 노트 본문과 공유 라이브러리의 서식도 그렇다. 허락받아 고칠 때도 읽을 때 받은 hash를 `baseHash`로 보내, 바깥에서 고친 것을 덮어쓰지 않는다.
+- **일하는 법.**
+  - 일을 시작하기 전에 개발 현황을 읽는다(앱 도구 `dev_status`, 앱 밖에서는 `pnpm agent:dev-status`).
+  - 대화 · 문서 · PR 제목은 한국어로, 커밋 본문과 코드는 영어로 쓴다. AGENTS.md와 규칙 파일은 영어다(12/12).
+  - 고칠 파일의 소개 절을 `pnpm agent:about <파일>`로 먼저 읽는다. 구현을 바꾸면 같은 PR에서 그 절을 고치고, 소개와 다른 구현을 찾으면 어느 쪽이 맞는지 묻는다. 소개만 보고 구현이 있다고 말하지 않는다.
+  - 고칠 소개 절이 아직 「옮기기 전」이면 이번에 새 형식으로 옮긴다. 에이전트가 목적 · 의도 초안을 쓰고, 분명하지 않으면 그 대화에서 사용자에게 묻는다.
+  - 올리기 전에 `pnpm type-check` · `pnpm test`를 돌리고, 화면을 바꿨으면 `pnpm shots`도 돌린다. 올리고 합치는 차례는 스킬 `rw-pr`(`.agents/skills/rw-pr/SKILL.md`)에 있다.
+  - 셸 명령을 만들어 내거나 무작위로 조합해 실제로 돌려 보는 검증(퍼저, 명령 판정 검토)은 `pnpm agent:contained`로만 돌린다(스킬 `rw-contained`). 일하며 치는 보통 명령(`git` · `cat` 등)은 그대로 돌린다.
+  - 화면의 「흐름」은 코드 · 파일 · API에서 `problem`이다.
+- **버그 고치기.** 사용자가 가리킨 자리만 때우고 끝내지 않는다(12/14).
+  - 근본 원인: 고치기 전에 왜 생겼는지 찾는다. 깨진 줄만이 아니라 그것을 내버려 둔 설계나 습관까지 본다.
+  - 같은 원인의 다른 곳: 같은 식으로 만든 곳을 코드에서 찾아 적는다.
+  - 막기: 싸게 고칠 수 있으면 원인을 고치고, 다음에 같은 버그를 잡을 검사나 시험을 제안한다(`parts.test.ts` 규칙, 그림, CI 스크립트).
+  - 고친 커밋의 메시지에 `근본 원인:` 한 줄을 적는다. 다른 곳과 검사는 있을 때만 더한다(12/22). 여기서 확인할 수 없는 것(예: 맥 앱에서만 되는 동작)은 그렇다고 밝힌다.
+
 <!-- en -->
-- This is what an agent keeps when it changes the app.
-- **The user's words and approval.**
-  - The user's decision is what the user said in the current conversation. When it differs from a principle, the agent follows those words and asks whether to change the principle.
-  - The agent's reading of the user's words is provisional. It tells the user how it read them and what it chose.
-  - Within the direction the user set, the agent decides and goes ahead. When there is no direction or principles conflict, it asks.
-  - When to ask, and what git cannot undo, follow the core principles (`.agents/rules/working.md`).
-- **Never changed without permission.** Permission is the user's words in the current conversation asking for that change. A PR that changes these paths quotes them on a `허락:` line in its description.
-  - The guidance source (principles, skills, this list), About › Principles and the frozen copy of in-app guidance: `.agents/`, `apps/web/src/about/principles/`, `app-guide/`
-  - The top goals of the work and the guide files: `.agents/goals/`, `AGENTS.md`, `CLAUDE.md`
-  - CI and check scripts, the ask rules and the skills link: `.github/`, `scripts/ci/`, `.claude/`
-  - This Mac's settings (personal repository, the user's principles) and app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
-  - The body of manuscripts and notes in a real research repository, and the shared library's formats. Even with permission, the agent sends the hash it read as `baseHash` so it never overwrites a change made elsewhere.
-- **How the work is done.**
-  - Before starting, the agent reads the development status (the app tool `dev_status`, or `pnpm agent:dev-status` outside the app).
-  - Conversations, documents and PR titles are in Korean; commit bodies and code are in English.
-  - The agent first reads the About section of the file it changes with `pnpm agent:about <file>`. When it changes the implementation, it updates that section in the same PR; when it finds an implementation that differs from About, it asks which one is right. The About is the source of truth; `docs/` holds the details. It never says something is implemented from About alone.
-  - When the About section it changes is still "not moved yet", the agent moves it to the new format in the same PR. The agent drafts the purpose and intent, and asks the user in that conversation when they are not clear.
-  - Before pushing, it runs `pnpm type-check` and `pnpm test`, and `pnpm shots` when a screen changed. The steps to push and merge are in the skill `rw-pr` (`.agents/skills/rw-pr/SKILL.md`).
-  - Checks that really run shell commands generated or combined at random (fuzzers, reviews of command checks) go only through `pnpm agent:contained` (the skill `rw-contained`). Ordinary commands the agent types while working (`git`, `cat`, and so on) run as usual.
-  - "Flow" on screen is `problem` in code, files and APIs.

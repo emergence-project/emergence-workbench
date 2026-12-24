@@ -29,7 +29,7 @@ export function registerAgentEnvironments(app: FastifyInstance, { opts, registry
   app.get('/api/agent-environments', replies(C.AgentEnvironments), async (): Promise<C.AgentEnvironments> => {
     const o = envOpts()
     const envs = await Promise.all(C.AGENT_ENVS.map((id) => agentEnvironment(id, o)))
-    return { envs: envs.map((e) => ({ id: e.id, files: e.files.length, chars: e.chars, tokens: e.tokens })), docs: guideDocs() }
+    return { envs: envs.map((e) => ({ id: e.id, files: e.files.length, chars: e.chars, tokens: e.tokens })), docs: guideDocs(undefined, o.devReport) }
   })
   app.get('/api/agent-environments/env', replies(C.AgentEnvironment), async (req): Promise<C.AgentEnvironment> => {
     const q = parseBody(C.AgentEnvironmentQuery, req.query)

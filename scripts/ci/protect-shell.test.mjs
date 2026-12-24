@@ -65,7 +65,7 @@ test('셸로 보호 경로를 고치면 묻는다', () => {
     'cd .agents/rules && sed -i s/a/b/ working.md',
     'ls .agents/rules/*.md | xargs sed -i s/a/b/',
     "node -e \"require('fs').writeFileSync('.agents/README.md','x')\"",
-    "python3 -c \"open('app-guide/AGENTS.md','w')\"",
+    "python3 -c \"open('.agents/rules/working.md','w')\"",
     "python3 - <<'EOF'\nopen('.agents/rules/working.md', 'w').write('x')\nEOF",
     'cat <<EOF > .agents/decisions.md\nx\nEOF',
     'touch ~/.config/research-workspace/principles.md',

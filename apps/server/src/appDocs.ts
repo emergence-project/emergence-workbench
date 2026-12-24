@@ -30,7 +30,7 @@ const DRAFT = /^\.agents\/(?:specs|goals)\/(?!README\.md$)[^/\\]+\.md$/
 const isSpecOrGoal = (p: string) => /^\.agents\/(?:specs|goals)\/(?:archive\/)?(?!README\.md$)[^/]+\.md$/.test(p)
 const isAbout = (p: string) => p.endsWith('.md') && ABOUT_MD_DIRS.some((d) => p.startsWith(`${d}/`))
 /** 앱 문서에 드는 글: 소개 · 에이전트 지침과 기록 · 안내서. 시험 자료(fixtures/)와 틀(templates/)은 모든 파일 보기에서만 본다 */
-const isDoc = (p: string) => p.endsWith('.md') && (isAbout(p) || /^(?:\.agents|docs|app-guide)\//.test(p) || !p.includes('/'))
+const isDoc = (p: string) => p.endsWith('.md') && (isAbout(p) || /^(?:\.agents|docs)\//.test(p) || !p.includes('/'))
 
 const read = (root: string, args: string[]) => git(root, args, { timeout: GIT_TIMEOUT.read, env: { GIT_OPTIONAL_LOCKS: '0' } })
 const iso = (ms: number) => new Date(ms).toISOString()

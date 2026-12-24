@@ -13,7 +13,7 @@ const md = fs.readFileSync(path.join(root, LIST_FILE), 'utf8')
 
 test('보호 목록에서 경로만 읽는다 (영어 부분과 경로가 아닌 백틱은 빼고)', () => {
   const paths = protectedPaths(md)
-  for (const p of ['.agents/rules/', '.agents/skills/', 'app-guide/', 'apps/web/src/about/principles/', '.agents/goals/', '.agents/reference/', '.agents/README.md', '.agents/specs/README.md', '.agents/decisions.md', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/']) assert.ok(paths.includes(p), p)
+  for (const p of ['.agents/rules/', '.agents/skills/', 'apps/web/src/about/principles/', '.agents/goals/', '.agents/reference/', '.agents/README.md', '.agents/specs/README.md', '.agents/decisions.md', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/']) assert.ok(paths.includes(p), p)
   assert.ok(!paths.includes('baseHash'))
   assert.equal(new Set(paths).size, paths.length)
   assert.throws(() => protectedPaths('- **다른 항목.** 글\n'))
@@ -44,16 +44,16 @@ test('손으로 고치는 묻기 규칙(.claude/settings.json)이 보호 목록�
   assert.deepEqual(settings.permissions?.ask, askRules(protectedPaths(md)), '.claude/settings.json의 permissions.ask를 보호 목록 차례대로 고치세요')
 })
 
-// 소개 › 개발 원칙은 한국어를 고정 사본 app-guide/에서 읽는다(source:). 영어 보호 줄은 그 한국어와 같은 경로여야 한다 (12/7 독립 검토, 12/10 할 일 47로 되살림).
-// 로컬 정본(.agents/rules/development.md)과는 견주지 않는다: 앱 안 지침은 사용자가 고른 것만 옮기기 때문이다 (목표 2026-12-10-guide-harness).
-test('소개 › 개발 원칙의 영어 보호 목록이 그 한국어(app-guide/rules/development.md)와 같은 경로다', () => {
+// 소개 › 개발 원칙은 영어를 정본에서 읽고(source:) 한국어 번역만 가진다. 번역은 경로를 옮겨 적지 않는다: 앱의 「잠긴 글 목록」이 정본만 고치므로, 옮겨 적으면 어긋난다 (명세 133)
+test('소개 › 개발 원칙은 보호 목록을 정본에서 보이고, 번역에 경로 목록을 따로 두지 않는다', () => {
   const about = fs.readFileSync(path.join(root, 'apps/web/src/about/principles/development-principles.md'), 'utf8')
-  assert.match(about, /^source: app-guide\/rules\/development\.md$/m)
-  // 영어 항목을 한국어 머리줄로 바꿔 정본 파서(protectedPaths)로 읽는다: 항목이 없거나 경로 꼴이 틀리면 거기서 멈춘다
-  const en = about.split('<!-- en -->')[1] ?? ''
-  assert.ok(en.includes('- **Never changed without permission.**'), '영어 「Never changed without permission」 항목이 없습니다')
-  const paths = protectedPaths(en.replace('- **Never changed without permission.**', '- **허락 없이 고치지 않는 것.**'))
-  assert.deepEqual(paths, protectedPaths(fs.readFileSync(path.join(root, 'app-guide/rules/development.md'), 'utf8')))
+  assert.ok(about.includes(`\nsource: ${LIST_FILE}\n`))
+  assert.ok(about.includes('- **허락 없이 고치지 않는 것.**'), '번역에 「허락 없이 고치지 않는 것」 항목이 없습니다')
+  assert.throws(() => protectedPaths(about), /경로가 하나도 없습니다/)
+})
+
+test('앱 안 지침의 고정 사본이 없다: 모든 대화가 AGENTS.md와 .agents/를 받는다 (명세 133 C11)', () => {
+  assert.ok(!fs.existsSync(path.join(root, 'app-guide')))
 })
 
 test('.agents/ 바로 아래의 파일 · 폴더는 모두 폴더 표(.agents/README.md)에 있다 (표에 없으면 수준이 정해지지 않는다, 명세 49)', () => {

@@ -63,7 +63,8 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
     const all = opens(model), guides = [...under('.agents/rules'), ...under('.agents/skills')].filter((p) => !p.endsWith('README.md'))
     // 머리말 source: · skill:이 기준이다. 규칙과 스킬마다 짝이 하나 있다
     expect([...ABOUT_MD].filter(([, m]) => m.source || m.skill).map(([key]) => key).sort()).toEqual([...GUIDE_OF.keys()].sort())
-    expect([...GUIDE_OF.values()].sort()).toEqual(guides.sort())
+    // 개발 기간 규칙은 짝이 없다: 앱 소개에 보이지 않고, 한 줄 설명을 제 머리말에 가진다
+    expect([...GUIDE_OF.values()].sort()).toEqual(guides.filter((p) => !p.endsWith('/dev-period.md')).sort())
     for (const [key, to] of GUIDE_OF) {
       const old = aboutPath(key), at = aboutPlaceOf(key)!
       expect(all, key).not.toContain(old)

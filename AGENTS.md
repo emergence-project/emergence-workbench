@@ -20,7 +20,7 @@ This app (Emergence Workbench) is a workbench where researchers and AI agents do
 4. Single Source of Truth
    - Keep the canonical copy of every piece of information and every principle in one place; other places point to it.
    - The canonical source of information about this app is the app's About (the 소개 screen in the rail, `docs/about/`).
-   - The canonical source of the local development guide (principles and skills) is `.agents/`. Why the in-app guide is split off into the frozen copy `app-guide/` is in `app-guide/README.md`.
+   - The canonical source of the guides (principles and skills) is `.agents/`, for agents inside and outside the app.
 5. Write Concisely
    - Put the bottom line first (Bottom Line Up Front).
    - Write one idea per sentence (One Idea per Sentence).

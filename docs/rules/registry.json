@@ -1283,7 +1283,6 @@
         "touch": [
           ".agents/",
           "apps/web/src/about/principles/",
-          "app-guide/",
           "AGENTS.md",
           "CLAUDE.md",
           ".github/",

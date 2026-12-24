@@ -170,6 +170,12 @@ const PRS: Record<AgentEnv, () => string> = {
   central: () => t('하지 않음', 'Does not'), project: () => t('앱 문서의 글은 고치지 않음', 'Does not change app documents'),
   app: () => t('앱 도구', 'App tools'), outside: () => t('gh와 스킬 rw-pr', 'gh and the skill rw-pr'),
 }
+/** Codex는 작업 폴더의 AGENTS.md와 .agents/skills를 스스로 읽는다: 앱은 그 글을 두 번 주지 않는다 (서버 agentGuide.ts guideParts) */
+const CODEX: Record<Exclude<AgentEnv, 'outside'>, () => string> = {
+  central: () => t('같은 지침을 첫 말 앞에 한 번 받고, 스킬과 훅은 받지 않음', 'Receives the same guidance once before the first message, without skills or hooks'),
+  project: () => t('저장소의 AGENTS.md와 스킬은 자동으로 읽고, 나머지 지침은 첫 말 앞에 한 번 받음. 훅은 받지 않음', 'Reads the repository’s AGENTS.md and skills itself, and receives the rest once before the first message, without hooks'),
+  app: () => t('AGENTS.md · 규칙 · 스킬은 작업 폴더에서 자동으로 읽고, 앱이 넣는 글만 첫 말 앞에 한 번 받음. 훅은 받지 않음', 'Reads AGENTS.md, the rules and the skills from its work folder itself, and receives only the texts the app adds, once before the first message, without hooks'),
+}
 
 /** 환경 하나: 글 파일 · 앱이 넣는 글 · 함께 받는 것 · 이 환경에서 다른 것 */
 export function AgentEnvironmentPage({ id, onOpen }: { id: AgentEnv; onOpen: Open }) {
@@ -220,8 +226,9 @@ function EnvBody({ e, onOpen }: { e: AgentEnvironment; onOpen: Open }) {
       <Fact name={t('잠긴 글을 지키는 곳', 'Where locked texts are guarded')}>{GUARD[e.id]()}</Fact>
       <Fact name={t('명령의 격리', 'Command sandbox')}>{e.boxed === null ? t('그 도구의 설정을 따름', 'Follows the settings of that tool') : e.boxed ? t('이 컴퓨터에서 켜짐', 'On, on this computer') : t('이 컴퓨터에서 꺼짐', 'Off, on this computer')}</Fact>
       <Fact name={t('PR 올리기', 'Opening PRs')}>{PRS[e.id]()}</Fact>
-      <Fact name={t('지침의 판', 'Version of the guidance')}>{inApp ? t('설치된 앱에 고정한 글(app-guide/). main과 다르면 그 줄에 「새 버전에서 바뀜」', 'The texts frozen in the installed app (app-guide/). A line that differs from main says so') : t('그 작업 폴더의 글', 'The texts of that work folder')}</Fact>
-      {inApp && <Fact name="Codex · Gemini">{t('같은 지침을 첫 말 앞에 한 번 받고, 스킬과 훅은 받지 않음', 'Receive the same guidance once before the first message, without skills or hooks')}</Fact>}
+      <Fact name={t('지침의 판', 'Version of the guidance')}>{inApp ? t('설치된 앱에 든 글(AGENTS.md · .agents/). main과 다르면 그 줄에 「새 버전에서 바뀜」', 'The texts in the installed app (AGENTS.md, .agents/). A line that differs from main says so') : t('그 작업 폴더의 글', 'The texts of that work folder')}</Fact>
+      {e.id !== 'outside' && <Fact name="Codex">{CODEX[e.id]()}</Fact>}
+      {inApp && <Fact name="Gemini">{t('같은 지침을 첫 말 앞에 한 번 받고, 스킬과 훅은 받지 않음', 'Receives the same guidance once before the first message, without skills or hooks')}</Fact>}
     </ul></Section>
   </>
 }
