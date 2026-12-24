@@ -29,6 +29,7 @@ code:
   - packages/core/src/chat-place.ts
   - packages/core/src/chat-pycode.ts
   - packages/core/src/chat-readings.ts
+  - packages/core/src/chat-sure.ts
   - packages/core/src/chat-readonly.ts
   - packages/core/src/chat-sed.ts
   - packages/core/src/chat-shell.ts
