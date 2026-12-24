@@ -137,6 +137,10 @@ export const qk = {
   aboutChecks: ['feedback', 'about'] as const,
   /** 규칙 · 실험 목록과 사용자 답 (소개 › 실험, rules.yaml): 피드백 알림에 같이 다시 받는다 */
   rules: ['feedback', 'rules'] as const,
+  /** 앱 문서 (명세 133, 서버 appDocs.ts) */
+  appDocs: ['app-docs'] as const,
+  appDocsTree: ['app-docs', 'tree'] as const,
+  appDocFile: (path: string, from?: string) => ['app-docs', 'file', path, from ?? ''] as const,
   /** 이름 사전 (docs/names.yaml, 소개 › 참조 › 이름 사전) */
   names: ['names'] as const,
   /** 피드백 전부: 피드백 화면 · 레일의 수 · 맥 알림 · 폰 내 차례가 요청 하나를 나눠 쓴다 */

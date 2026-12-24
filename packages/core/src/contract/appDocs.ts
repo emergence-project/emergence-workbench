@@ -3,7 +3,7 @@
  * 글은 받아 둔 origin/main에서 읽고, git이 없는 앱(내려받은 앱)은 앱에 든 소개만 준다.
  */
 import { z } from 'zod'
-import { SPEC_AREAS, SPEC_STATES, type SpecDoc } from '../spec-doc.mjs'
+import { SPEC_STATES, type SpecDoc } from '../spec-doc.mjs'
 
 const nullable = z.string().nullable()
 const Words = z.object({ ko: z.string(), en: z.string().optional() }).strict()
@@ -11,7 +11,7 @@ const Words = z.object({ ko: z.string(), en: z.string().optional() }).strict()
 /** 명세 · 목표 한 장에서 읽은 것 (core spec-doc.mjs의 SpecDoc) */
 export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
   file: z.string(), kind: z.enum(['spec', 'goal']), archived: z.boolean(), number: z.number().int().nullable(),
-  title: z.string(), short: nullable, area: z.enum(SPEC_AREAS).nullable(), goal: nullable, summary: nullable,
+  title: z.string(), short: nullable, area: z.array(z.string()), goal: nullable, summary: nullable,
   state: z.enum(SPEC_STATES).nullable(), design: z.boolean(),
   approved: z.boolean(), approvedOn: nullable, changedSections: z.array(z.string()),
   end: z.object({ date: nullable, word: nullable, text: z.string() }).strict().nullable(),
@@ -98,6 +98,11 @@ export const AppDocFileQuery = z.object({
   /** 초안이면 AppDocSource.id. 없으면 main(내려받은 앱은 앱에 든 글) */
   from: z.string().min(1).max(200).optional(),
 }).strict()
+/** 이 컴퓨터에 있는 그 파일을 맥 앱으로 연다 (「맥 앱으로 열기」) */
+export const AppDocOpen = AppDocFileQuery
+export type AppDocOpen = z.infer<typeof AppDocOpen>
+export const AppDocOk = z.object({ ok: z.literal(true) }).strict()
+export type AppDocOk = z.infer<typeof AppDocOk>
 export const AppDocFile = z.object({
   path: z.string(),
   from: nullable,

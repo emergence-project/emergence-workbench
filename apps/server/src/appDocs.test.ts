@@ -11,7 +11,7 @@ import type { RepoGh } from './repoStatus.js'
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'app-docs-')))
 const root = path.join(tmp, 'app'), outside = path.join(tmp, 'outside'), chats = path.join(tmp, 'agent-worktrees')
 const SPEC = '.agents/specs/5-main.md'
-const spec = (title: string, approval = '승인 전.') => `---\narea: 앱 바탕\ngoal: 없음\nsummary: 한 줄\n---\n# ${title}\n\n**완료 조건.**\n- C1. 하나 (시험)\n\n**승인.** ${approval}\n`
+const spec = (title: string, approval = '승인 전.') => `---\narea: 가 영역\ngoal: 없음\nsummary: 한 줄\n---\n# ${title}\n\n**완료 조건.**\n- C1. 하나 (시험)\n\n**승인.** ${approval}\n`
 const g = (dir: string, ...a: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
 const write = (dir: string, f: string, text: string | Buffer) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text) }
 
@@ -32,7 +32,7 @@ beforeAll(() => {
   g(root, 'remote', 'add', 'origin', 'https://github.com/a/b.git')
   write(root, '.agents/rules/development.md', '# Rules\n\n- **Never changed without permission.** x\n  - `.agents/goals/`, `AGENTS.md`\n')
   write(root, 'AGENTS.md', '# 지침\n')
-  write(root, '.agents/goals/2026-12-01-g.md', '---\narea: 앱 바탕\ngoal: 없음\nshort: 짧게\nsummary: 목표 한 줄\n---\n# 목표\n\n**승인.** 2026-12-01\n')
+  write(root, '.agents/goals/2026-12-01-g.md', '---\narea: 가 영역\ngoal: 없음\nshort: 짧게\nsummary: 목표 한 줄\n---\n# 목표\n\n**승인.** 2026-12-01\n')
   write(root, '.agents/skills/rw-x/SKILL.md', '---\nname: rw-x\ndescription: 스킬 설명\n---\n# 스킬\n')
   write(root, '.agents/specs/8-gone.md', spec('지운 명세'))
   write(root, 'docs/about/home/a.md', '---\nid: a\ntitle: { ko: 첫 글, en: First }\nsummary:\n  ko: 설명\n  en: Words\n---\n본문\n')
@@ -59,7 +59,7 @@ describe('main의 글', () => {
     const r = await admin().list()
     expect(r).toMatchObject({ source: 'main', admin: true, commit: g(root, 'rev-parse', 'origin/main'), locks: ['.agents/goals/', 'AGENTS.md'], prs: { at: null, error: null } })
     const at = (p: string) => r.docs.find((d) => d.path === p)
-    expect(at(SPEC)).toMatchObject({ title: { ko: '5 main의 명세' }, summary: { ko: '한 줄' }, locked: false, spec: { state: '진행 중', prs: [2], area: '앱 바탕' } })
+    expect(at(SPEC)).toMatchObject({ title: { ko: '5 main의 명세' }, summary: { ko: '한 줄' }, locked: false, spec: { state: '진행 중', prs: [2], area: ['가 영역'] } })
     expect(at('.agents/goals/2026-12-01-g.md')).toMatchObject({ locked: true, spec: { kind: 'goal', short: '짧게', state: '승인함' } })
     expect(at('docs/about/home/a.md')).toMatchObject({ title: { ko: '첫 글', en: 'First' }, summary: { ko: '설명', en: 'Words' }, spec: null })
     expect(at('.agents/skills/rw-x/SKILL.md')).toMatchObject({ title: { ko: '스킬' }, summary: { ko: '스킬 설명' } })
@@ -194,6 +194,8 @@ describe('서버 길', () => {
       for (const p of ['..%2Foutside%2FAGENTS.md', '%2Fetc%2Fhosts', 'secret.txt']) expect((await get(`/api/app-docs/file?path=${p}`)).statusCode, p).toBe(404)
       expect((await get('/api/app-docs/file')).statusCode).toBe(400)
       for (const method of ['POST', 'PUT', 'DELETE'] as const) expect((await app.inject({ method, url: '/api/app-docs/file' })).statusCode).toBe(404)
+      // 열기: 읽기가 주지 않는 파일은 열지 않는다
+      for (const p of ['../outside/AGENTS.md', '/etc/hosts', 'secret.txt']) expect((await app.inject({ method: 'POST', url: '/api/app-docs/open', payload: { path: p } })).statusCode, p).toBe(404)
     } finally { await app.close() }
   })
   it('관리자가 아닌 앱의 나무는 404다', async () => {

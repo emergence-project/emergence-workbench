@@ -209,6 +209,7 @@ export interface AppOptions {
 export const READ_ONLY_REQUESTS = new Set([
   'POST /api/researches/inspect',
   'POST /api/figures/open',
+  'POST /api/app-docs/open',
   'POST /api/researches/:rid/materials/:name/open',
   'POST /api/researches/:rid/notes/reveal',
   'POST /api/researches/:rid/agent-status',

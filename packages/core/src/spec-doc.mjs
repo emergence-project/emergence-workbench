@@ -8,7 +8,6 @@
 export const SPEC_STATES = ['작성 중', '승인 기다림', '승인함', '진행 중', '확인 기다림', '완료']
 /** 머리말 status에 적는 말. 나머지 넷은 본문과 PR에서 읽는다 */
 export const WRITTEN_STATES = ['작성 중', '승인 기다림']
-export const SPEC_AREAS = ['노트와 자료', '작업과 기록', '에이전트 대화', '허락과 격리', '앱 문서와 지침', '앱 바탕']
 /** 승인한 뒤 바뀌면 다시 승인받는 칸 */
 export const APPROVED_SECTIONS = ['내가 읽을 것', '목표', '완료 조건', '하지 않을 것', '건드릴 영역']
 export const NO_GOAL = '없음'
@@ -32,6 +31,12 @@ export function specFrontMatter(text) {
     fields[kv[1]] = v
   }
   return { fields, body: text.slice(m[0].length) }
+}
+
+/** 머리말 area: 이름 하나나 `[이름, 이름]`(셋까지). 첫째가 주된 영역이다. 있는 이름인지와 수는 여기서 보지 않는다: 이름의 정본은 docs/about/index.yaml이고 시험(specFiles.test.ts)이 맞춘다 */
+function areaNames(v) {
+  const list = /^\[(.*)\]$/.exec(v ?? '')?.[1].split(',') ?? [v ?? '']
+  return [...new Set(list.map((x) => x.trim().replace(/^(["'])(.*)\1$/, '$2').trim()).filter(Boolean))]
 }
 
 /** 코드 울타리 안의 줄은 빈 줄로: 예시로 적은 「승인」 · 조건이 진짜로 읽히지 않게 */
@@ -274,7 +279,7 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, updated
     number: /^(\d+)-/.exec(name)?.[1] && kind === 'spec' ? Number(/^(\d+)-/.exec(name)[1]) : null,
     title: fields.title || firstHeading(body) || name,
     short: fields.short || null,
-    area: SPEC_AREAS.includes(fields.area) ? fields.area : null,
+    area: areaNames(fields.area),
     goal: 'goal' in fields ? goalId(fields.goal) : goalId(linked ? linked[1] ?? linked[2] : null),
     summary: fields.summary || firstSentence(specSection(body, '목표')),
     state, design,

@@ -9,16 +9,18 @@ groups:
     pages:
       - id: intro
         name: { ko: 한눈에, en: At a glance }
+        tab: about
         summary:
           ko: 이 앱이 무엇인지와 이 소개를 읽는 법입니다.
-          en: What this app is, and how to read this About page.
+          en: "What this app is, and how to read this About page."
   - name: { ko: 앱 구성, en: App structure }
     pages:
       - id: definitions
         name: { ko: 앱 구성, en: App structure }
+        short: { ko: 앱의 부분, en: Parts of the app }
         summary:
-          ko: "앱을 이루는 본체 구성요소마다 그 정의입니다: 무엇이고 왜 있는지, 무엇으로 이루어지는지. 기능은 「기능」 묶음에 구성요소 차례로 있습니다."
-          en: "The definition of each core component of the app: what it is, why it exists, and what it is made of. Features are in the Features group, in component order."
+          ko: 앱을 이루는 부분마다 무엇이고 왜 있는지 적었습니다.
+          en: "What each part of the app is, and why it exists."
         folders: [ layout ]
         sections:
           - layout/structure
@@ -32,8 +34,8 @@ groups:
       - id: extensions
         name: { ko: 확장, en: Extensions }
         summary:
-          ko: 꺼도 앱이 도는 것입니다. 단계(본체 · 기본 확장 · 선택 확장)와, 확장마다 붙는 자리와 끄면 달라지는 것입니다.
-          en: What the app runs without. The tiers (core, default extension, optional extension), and for each extension where it attaches and what changes when it is off.
+          ko: "꺼도 앱이 도는 것과, 끄면 달라지는 것입니다."
+          en: "What the app runs without, and what changes when it is off."
         folders: [ ext ]
         sections:
           - ext/core-and-extensions
@@ -47,9 +49,10 @@ groups:
     pages:
       - id: f-library
         name: { ko: 라이브러리 기능, en: Library features }
+        short: { ko: 라이브러리, en: Library }
         summary:
-          ko: "「라이브러리」에 속한 기능입니다. 구성요소: 지식 · 논문 · 작업물 · 분류."
-          en: "Features that belong to Library. Components: Knowledge · Papers · Outputs · Subjects."
+          ko: 여러 연구가 함께 쓰는 지식 · 논문 · 그림을 한곳에 쌓습니다.
+          en: "Knowledge, papers and figures shared by several projects, kept in one place."
         folders: [ knowledge, reading ]
         sections:
           - knowledge/where-they-live
@@ -75,9 +78,10 @@ groups:
           - knowledge/subjects
       - id: f-project
         name: { ko: 프로젝트 기능, en: Project features }
+        short: { ko: 프로젝트, en: Projects }
         summary:
-          ko: "「프로젝트」에 속한 기능입니다. 구성요소: 저장소 · 현황판 · 프로젝트 정보 · 주제 · 노트 · 진술 · 원고 · 참고 자료 · 작업물 · 파일."
-          en: "Features that belong to Projects. Components: Repository · Dashboard · Project info · Topic · Note · Statement · Manuscript · Reference materials · Outputs · Files."
+          ko: "연구 하나를 GitHub 저장소와 짝지어, 질문부터 원고까지 한 자리에서 합니다."
+          en: "One piece of research paired with a GitHub repository, from question to manuscript in one place."
         folders: [ project, notes ]
         sections:
           - project/sync
@@ -103,9 +107,10 @@ groups:
           - project/files
       - id: f-common
         name: { ko: 공통 요소 기능, en: Shared-part features }
+        short: { ko: 공통 요소, en: Shared elements }
         summary:
-          ko: "「공통 요소」에 속한 기능입니다. 구성요소: 글 · 기록 · 수정 검토 · 오른쪽 면 · 탭과 패널 · 검색 · 알림."
-          en: "Features that belong to Shared elements. Components: Writing · Records · Edit review · Right panels · Tabs and panes · Search · Notices."
+          ko: 글 · 기록 · 검색 · 알림을 어느 화면에서나 같은 방식으로 씁니다.
+          en: "Writing, records, search and notices that work the same on every screen."
         folders: [ common ]
         sections:
           - common/writing-kinds
@@ -129,9 +134,10 @@ groups:
           - common/notices
       - id: f-network
         name: { ko: 네트워크 기능, en: Network features }
+        short: { ko: 네트워크, en: Network }
         summary:
-          ko: "「네트워크」에 속한 기능입니다. 구성요소: 사람 · 사람 페이지 · 내 저자 정보."
-          en: "Features that belong to Network. Components: People · Person page · Your author details."
+          ko: 연구에서 만나는 사람과 그들의 논문을 모읍니다.
+          en: The people you meet in research and their papers.
         folders: [ network ]
         sections:
           - network/people
@@ -140,9 +146,10 @@ groups:
           - network/author-details
       - id: f-agents
         name: { ko: 에이전트 기능, en: Agent features }
+        short: { ko: 에이전트, en: Agents }
         summary:
-          ko: "「에이전트와 함께 일하기」에 속한 기능입니다. 구성요소: 맡기는 대화 · 중앙 대화 · 권한 · 터미널 · 백그라운드 일 · 대화가 도는 계정 · 앱 밖의 연결."
-          en: "Features that belong to Working with agents. Components: Delegated conversations · Central conversation · Permissions · Terminal · Background work · Conversation accounts · Outside connections."
+          ko: 연구 일과 앱 고치기를 맡깁니다. 결과는 사람이 승인해야 쌓입니다.
+          en: Hand over research work and app fixes. Results are kept only after a person approves them.
         folders: [ agents ]
         sections:
           - agents/agent-conversations
@@ -172,9 +179,10 @@ groups:
           - agents/terminal-session-status
       - id: f-app
         name: { ko: 앱 전체 기능, en: Whole-app features }
+        short: { ko: 앱 전체, en: The whole app }
         summary:
-          ko: "「앱 전체」에 속한 기능입니다. 구성요소: 홈과 프로젝트 목록 · 한 일 달력 · 계정 · 설정 · 동기화와 백업 · 앱 업데이트 · 여러 기기와 폰 · 앱 창 · 앱이 고쳐지는 길."
-          en: "Features that belong to The whole app. Components: Home and project list · Activity calendar · Account · Settings · Sync and backup · App updates · Several devices and phone · App window · How the app gets fixed."
+          ko: 홈 · 계정 · 설정 · 백업 · 업데이트처럼 앱을 운영하는 부분입니다.
+          en: "What runs the app itself: home, account, settings, backup and updates."
         folders: [ home, settings ]
         sections:
           - home/project-list
@@ -211,8 +219,8 @@ groups:
       - id: f-ext
         name: { ko: 확장 기능, en: Extension features }
         summary:
-          ko: "확장에 속한 기능입니다. 확장: 피드백 · 흐름 · 에이전트 제안 · 기계 검증 · 공부 · 단체방 · 토론."
-          en: "Features that belong to extensions. Extensions: Feedback · Flow · Agent proposals · Machine verification · Study · Group room and debate."
+          ko: 피드백 · 공부 · 기계 검증 · 단체방처럼 골라 쓰는 기능입니다.
+          en: "Features you choose to use: feedback, study, machine verification and group rooms."
         folders: [ ext-features, feedback, research ]
         sections:
           - feedback/leaving-feedback
@@ -234,6 +242,75 @@ groups:
           - ext-features/group-room
           - ext-features/debate
           - research/experiments
+  - name: { ko: 안전과 운영, en: Safety and operations }
+    pages:
+      - id: promises
+        name: { ko: 안전과 운영, en: Safety and operations }
+        summary:
+          ko: 앱 전체가 지키는 안전과 운영의 원칙입니다.
+          en: Safety and operation principles the whole app keeps.
+        folders: [ promises, rules ]
+        sections:
+          - promises/the-repository-is-in-charge
+          - promises/keeping-real-research-safe
+          - promises/command-sandbox
+          - promises/trust-narrowing
+          - agents/central-rules
+          - promises/tech-stack
+          - building/management
+          - rules/registry
+          - rules/review
+  - name: { ko: 참조, en: Reference }
+    pages:
+      - id: refs
+        name: { ko: 코드 지도와 저장소, en: Code map and repositories }
+        summary:
+          ko: 코드 지도 · 저장소 · 이름 사전처럼 찾아보는 것입니다.
+          en: "Things to look up: the code map, repositories and the name dictionary."
+        folders: [ building, reference ]
+        sections:
+          - building/about-standard
+          - building/code-map
+          - building/repositories
+          - agents/agent-guides
+          - reference/mcp-servers
+          - reference/names
+      - id: decisions
+        name: { ko: 결정 목록, en: Decision list }
+        tab: decisions
+        summary:
+          ko: 소개의 모든 절에 적힌 결정을 날짜 차례로 번호를 붙여 모았습니다. 절의 결정란에 있는 번호가 여기를 가리키고, 줄 끝은 그 절로 갑니다. 최근 달이 위에 있습니다.
+          en: Every decision written in an About section, numbered in date order. The number in a section's Decisions field points here, and the end of each line goes back to that section. The latest month is on top.
+      - id: symbols
+        name: { ko: 기호와 의미, en: Symbols and meanings }
+        summary:
+          ko: 앱이 쓰는 색 · 기호 · 화면 요소의 이름과 뜻입니다.
+          en: "The colors, symbols and screen part names the app uses, and what they mean."
+        folders: [ symbols ]
+        sections:
+          - symbols/colors
+          - symbols/actions
+          - symbols/screens
+          - symbols/marks
+          - symbols/tags
+          - symbols/screen-names
+      - id: reference
+        name: { ko: 단축키와 파일 위치, en: Shortcuts and file locations }
+        summary:
+          ko: "자주 쓰는 조작과, 앱이 읽고 쓰는 파일의 위치입니다."
+          en: "Common actions, and where the files the app reads and writes are."
+        drawn:
+          - reference/porting-guides
+      - id: design
+        name: { ko: 화면 기준, en: Screen standards }
+        summary:
+          ko: 모든 화면이 따르는 디자인 규칙입니다. 기준 문서는 `.agents/design/design-system.md`입니다.
+          en: The design rules every screen follows. The reference document is `.agents/design/design-system.md`.
+        folders: [ design ]
+        sections:
+          - design/values-and-components
+          - design/parts
+          - design/screen-rules
   - name: { ko: 원칙, en: Principles }
     pages:
       - id: principles
@@ -252,87 +329,17 @@ groups:
           - principles/guide-agents
           - principles/guide-requests
           - principles/guide-data
-      - id: promises
-        name: { ko: 안전과 운영, en: Safety and operations }
-        summary:
-          ko: 기능을 넘어 앱 전체가 지키는 안전과 운영의 원칙입니다.
-          en: Safety and operation principles the whole app keeps, beyond any one feature.
-        folders: [ promises, rules ]
-        sections:
-          - promises/the-repository-is-in-charge
-          - promises/keeping-real-research-safe
-          - promises/command-sandbox
-          - promises/trust-narrowing
-          - agents/central-rules
-          - promises/tech-stack
-          - building/management
-          - rules/registry
-          - rules/review
   - name: { ko: 절차, en: Procedures }
     pages:
       - id: procedures
         name: { ko: 절차, en: Procedures }
         summary:
-          ko: "정해진 차례로 하는 일입니다: 시작하기, 기기, PR, 피드백 처리."
-          en: "Things done in a set order: getting started, devices, PRs, handling feedback."
-        folders: [ procedures ]
+          ko: "앱을 고칠 때 정해진 차례로 하는 일입니다: PR, 피드백 처리."
+          en: "Things done in a set order when fixing the app: PRs and handling feedback."
         sections:
-          - procedures/first-run
-          - procedures/register-and-remove
-          - procedures/several-devices
           - feedback/feedback-rules
           - building/pull-requests
           - building/generated-commands
-  - name: { ko: 참조, en: Reference }
-    pages:
-      - id: refs
-        name: { ko: 참조, en: Reference }
-        summary:
-          ko: "찾아보는 것입니다: 이 소개를 쓰는 법, 코드 지도, 저장소, 에이전트가 받는 지침과 MCP 서버, 이름 사전."
-          en: "Things to look up: how this About is written, the code map, repositories, the guides agents receive, MCP servers and the name dictionary."
-        folders: [ building, reference ]
-        sections:
-          - building/about-standard
-          - building/code-map
-          - building/repositories
-          - agents/agent-guides
-          - reference/mcp-servers
-          - reference/names
-      - id: decisions
-        name: { ko: 결정 목록, en: Decision list }
-        summary:
-          ko: 소개의 모든 절에 적힌 결정을 날짜 차례로 번호를 붙여 모았습니다. 절의 결정란에 있는 번호가 여기를 가리키고, 줄 끝은 그 절로 갑니다. 최근 달이 위에 있습니다.
-          en: Every decision written in an About section, numbered in date order. The number in a section's Decisions field points here, and the end of each line goes back to that section. The latest month is on top.
-      - id: symbols
-        name: { ko: 기호와 의미, en: Symbols and meanings }
-        summary:
-          ko: 앱이 쓰는 색 · 기호 · 화면 요소 이름을 한곳에 모았습니다. 같은 기호는 어느 화면에서나 같은 뜻입니다.
-          en: The colors, symbols and screen part names the app uses, in one place. A symbol means the same on every screen.
-        folders: [ symbols ]
-        sections:
-          - symbols/colors
-          - symbols/actions
-          - symbols/screens
-          - symbols/marks
-          - symbols/tags
-          - symbols/screen-names
-      - id: reference
-        name: { ko: 단축키와 파일 위치, en: Shortcuts and file locations }
-        summary:
-          ko: 자주 쓰는 조작과, 앱이 읽고 쓰는 파일 위치입니다.
-          en: Common actions, and where the files the app reads and writes are.
-        drawn:
-          - reference/porting-guides
-      - id: design
-        name: { ko: 화면 기준, en: Screen standards }
-        summary:
-          ko: 모든 화면이 따르는 디자인 규칙입니다. 기준 문서는 `.agents/design/design-system.md`입니다.
-          en: The design rules every screen follows. The reference document is `.agents/design/design-system.md`.
-        folders: [ design ]
-        sections:
-          - design/values-and-components
-          - design/parts
-          - design/screen-rules
   - name: { ko: 앞으로, en: Ahead }
     pages:
       - id: next
@@ -346,59 +353,193 @@ groups:
           - next/not-yet
           - next/long-term
           - next/waiting
+  - name: { ko: 더 읽기, en: Read more }
+    pages:
+      - id: usage
+        name: { ko: 사용 안내, en: User guide }
+        summary:
+          ko: 설치하고 쓰는 방법입니다.
+          en: How to install and use the app.
+        folders: [ procedures ]
+        sections:
+          - procedures/first-run
+          - procedures/register-and-remove
+          - procedures/several-devices
+        files:
+          - docs/install-mac.ko.md
+          - docs/install-mac.md
+          - docs/install-windows.ko.md
+          - docs/install-windows.md
+          - docs/mac-setup.ko.md
+          - docs/mac-setup.md
+          - docs/agent-mcp.ko.md
+          - docs/agent-mcp.md
+          - docs/note-proofread.ko.md
+          - docs/note-proofread.md
+      - id: ports
+        name: { ko: 이식 안내서, en: Porting guides }
+        summary:
+          ko: 이 앱의 기능을 다른 앱으로 옮기는 방법입니다.
+          en: How to move features of this app to another app.
+        files: [ docs/ports ]
+      - id: tutorial
+        name: { ko: 사용법 재료, en: Tutorial material }
+        summary:
+          ko: 사용법을 만들 때 쓰는 글입니다.
+          en: Text used to make the tutorial.
+        files: [ docs/tutorial-material ]
 
-# 탭마다의 한 줄 설명. 「앱 문서」 화면이 읽는다 (명세 133, 아직 없음)
+# 「앱 문서」의 탭. 적은 차례대로 보인다. 잠긴 글인지는 여기에 적지 않는다: 잠긴 글 목록(.agents/rules/development.md)에서 읽는다.
+# folder: 그 폴더의 글 모두. file: 글 하나. groups: 적은 글과 묶음(글 여러 장을 상자 하나로). rows: 묶음을 왼쪽의 하위 줄로도 보인다.
+# about 탭의 묶음은 위의 groups다.
 tabs:
   - id: home
+    name: { ko: 문서 홈, en: Docs home }
     summary:
       ko: 사용자가 답하고 확인하고 승인하는 곳입니다.
       en: Where the user answers, checks and approves.
-  - id: status
-    summary:
-      ko: 앱 개발에서 지금 하는 일과 다음에 할 수 있는 일입니다.
-      en: What is being worked on in app development, and what can start next.
   - id: goals
+    name: { ko: 목표, en: Goals }
     summary:
-      ko: 사용자가 이 앱으로 이루려는 것입니다.
-      en: What the user wants to achieve with this app.
+      ko: "이 앱으로 이루려는 것과, 그것을 나눈 목표 글입니다."
+      en: "What the user wants to achieve with this app, and the goals it is split into."
+    folder: .agents/goals
   - id: decisions
+    name: { ko: 결정 기록, en: Decisions }
     summary:
       ko: 사용자가 정한 것과 그 이유입니다.
       en: What the user decided, and why.
+    file: .agents/decisions.md
   - id: guides
+    name: { ko: 에이전트 지침, en: Agent guides }
     summary:
       ko: 에이전트가 일할 때 받는 글입니다.
       en: The text agents receive when they work.
+    rows: true
+    groups:
+      - items: [ AGENTS.md ]
+      - name: { ko: 지침, en: Guides }
+        items:
+          - id: rules
+            name: { ko: 규칙, en: Rules }
+            summary: { ko: 에이전트가 늘 읽는 규칙입니다., en: Rules agents always read. }
+            folder: .agents/rules
+          - id: skills
+            name: { ko: 스킬, en: Skills }
+            summary: { ko: 일의 종류마다 필요할 때 읽는 절차입니다., en: Procedures read when a kind of work needs them. }
+            folder: .agents/skills
+          - apps/web/src/about/principles/design-principles.md
+          - id: release
+            name: { ko: 배포와 관리, en: Release and administration }
+            summary: { ko: 릴리스의 계약과 관리자 절차입니다., en: The release contract and the administrator procedures. }
+            folder: .agents/reference
   - id: specs
+    name: { ko: 명세, en: Specs }
     summary:
       ko: 무엇을 어떻게 만들지 정하고 승인받는 글입니다.
       en: What to build and how, written for approval.
+    folder: .agents/specs
   - id: standards
+    name: { ko: 기준, en: Standards }
     summary:
-      ko: 화면을 만들거나 글을 쓸 때 맞추는 글입니다.
+      ko: 만들거나 글을 쓸 때 맞추는 기준입니다.
       en: What screens and documents are made to match.
+    groups:
+      - name: { ko: 화면, en: Screens }
+        items:
+          - docs/about/design/screen-rules.md
+          - docs/about/design/values-and-components.md
+          - docs/about/design/parts.md
+          - .agents/design/design-system.md
+      - name: { ko: 글과 파일, en: Documents and files }
+        items:
+          - docs/about/building/about-standard.md
+          - docs/repo-format.md
+          - docs/names.yaml
+          - docs/agent-delegated-work.md
+          - id: feedback
+            name: { ko: 피드백 처리, en: Feedback handling }
+            summary: { ko: 피드백을 맡고 답하고 다시 처리하는 규약입니다., en: "The rules for taking, answering and reworking feedback." }
+            folder: docs/feedback
   - id: about
+    name: { ko: 앱 소개, en: About this app }
     summary:
-      ko: 앱이 무엇을 하고 왜 그렇게 만들었는지 적은 글입니다.
-      en: What the app does and why it was built that way.
+      ko: "이 앱이 무엇인지와, 어디에서 무엇을 읽는지 적었습니다."
+      en: "What this app is, and where to read what."
   - id: notes
+    name: { ko: 작업 기록, en: Work notes }
     summary:
       ko: 지난 일의 조사 · 검토 · 경과를 적은 글입니다.
-      en: Investigations, reviews and progress of past work.
+      en: "Investigations, reviews and progress of past work."
+    folder: .agents/notes
 
-# 상자에 파일 이름을 함께 보일 폴더: 에이전트와 파일 이름으로 말하는 글 (아직 없음)
+# 머리말이 없는 글의 제목과 한 줄 설명. 제목은 글의 첫 # 제목을 쓰므로, 그런 제목이 없는 글에만 적는다.
+docs:
+  AGENTS.md:
+    summary: { ko: 모든 에이전트가 일을 시작할 때 맨 먼저 읽는 글, en: What every agent reads first when it starts work }
+  .agents/reference/maintaining.md:
+    summary: { ko: 공개 저장소에서 다른 사람의 피드백과 코드를 받는 방법, en: How feedback and code from other people are received in the public repository }
+  .agents/reference/release-contract.md:
+    summary: { ko: 내려받는 앱의 릴리스가 지키는 약속, en: What every release of the downloadable app must keep }
+  .agents/design/design-system.md:
+    summary: { ko: 화면을 만들거나 고칠 때 맨 먼저 따르는 글, en: What every new or changed screen follows first }
+  docs/repo-format.md:
+    summary: { ko: 앱이 연구 저장소에 읽고 쓰는 파일의 꼴, en: The shape of the files the app reads and writes in a research repository }
+  docs/names.yaml:
+    title: { ko: 이름 사전, en: Name dictionary }
+    summary: { ko: 앱에서 쓰는 이름과 쓰지 않을 말, en: "Names the app uses, and words it does not" }
+  docs/agent-delegated-work.md:
+    summary: { ko: 맡긴 연구 일을 어떻게 하고 보고하는지, en: How delegated research work is done and reported }
+
+# 상자에 파일 이름을 함께 보일 폴더와 파일: 에이전트와 파일 이름으로 말하는 글 (에이전트 지침과 기준)
 fileNames:
   - .agents/rules
   - .agents/skills
   - .agents/reference
   - .agents/design
   - docs/about/design
+  - AGENTS.md
+  - apps/web/src/about/principles/design-principles.md
+  - docs/about/building/about-standard.md
+  - docs/repo-format.md
+  - docs/names.yaml
+  - docs/agent-delegated-work.md
+  - docs/feedback
 
-# 영역: 앱의 어디를 고치는 글인가. 이름과 수는 사용자가 정한다 (아직 없음)
+# 영역: 앱의 어디를 고치는 글인가. 이름과 수는 사용자가 정한다. 화면은 여기서만 읽는다.
+# 글의 머리말 area에 영역의 한국어 이름을 하나에서 셋까지 적는다(첫째가 주된 영역). 묶음의 이름은 거르기 상자의 제목일 뿐 태그가 아니다
 areas:
-  - { ko: 노트와 자료, en: Notes and sources }
-  - { ko: 작업과 기록, en: Tasks and records }
-  - { ko: 에이전트 대화, en: Agent conversations }
-  - { ko: 허락과 격리, en: Permission and isolation }
-  - { ko: 앱 문서와 지침, en: App docs and guides }
-  - { ko: 앱 바탕, en: App foundation }
+  - name: { ko: 지식, en: Knowledge }
+    areas:
+      - name: { ko: 노트, en: Notes }
+        summary: { ko: 개념노트와 프로젝트 노트의 글 · 링크 · 지도, en: 'The text, links and map of concept notes and project notes' }
+      - name: { ko: 자료, en: Sources }
+        summary: { ko: 논문 · 작업물 · 그림 파일, en: 'Paper, output and figure files' }
+  - name: { ko: 연구 일, en: Research work }
+    areas:
+      - name: { ko: 작업, en: Tasks }
+        summary: { ko: 맡긴 일 하나와 그 보고 · 주장 · 판정, en: 'One delegated task with its report, claims and verdicts' }
+      - name: { ko: 기록, en: Records }
+        summary: { ko: 질문 · 댓글 · 메모 카드, en: 'Question, comment and memo cards' }
+      - name: { ko: 검증, en: Verification }
+        summary: { ko: 계산 다시 돌리기 · 증명 검토 · Lean, en: 'Re-running calculations, reviewing proofs, Lean' }
+  - name: { ko: 에이전트, en: Agents }
+    areas:
+      - name: { ko: 대화, en: Conversations }
+        summary: { ko: 대화를 열고 · 맡기고 · 이어 가는 것, en: 'Opening, delegating to and continuing conversations' }
+      - name: { ko: 허락, en: Permission }
+        summary: { ko: 묻고 막는 판정, en: 'Deciding when to ask and when to block' }
+      - name: { ko: 격리, en: Isolation }
+        summary: { ko: OS가 막는 벽 안에서 돌리기, en: 'Running inside walls that the operating system enforces' }
+      - name: { ko: 지침, en: Guides }
+        summary: { ko: 에이전트가 받는 글, en: 'The texts that agents receive' }
+  - name: { ko: 앱, en: App }
+    areas:
+      - name: { ko: 화면, en: Screens }
+        summary: { ko: 여러 화면이 함께 쓰는 부품과 틀, en: 'Parts and frames shared by several screens' }
+      - name: { ko: 저장, en: Storage }
+        summary: { ko: 파일을 두고 · 맞추고 · 올리고 · 치우는 것, en: 'Keeping, syncing, uploading and tidying files' }
+      - name: { ko: 설치, en: Setup }
+        summary: { ko: 처음 준비 · 바깥 프로그램 · AI 계정 연결, en: 'First-time setup, outside programs, connecting AI accounts' }
+      - name: { ko: 앱 문서, en: App docs }
+        summary: { ko: 소개 · 목표 · 명세 · 결정 · 개발 현황, en: 'About, goals, specs, decisions and development status' }

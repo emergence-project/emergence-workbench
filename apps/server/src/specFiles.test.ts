@@ -3,12 +3,15 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import YAML from 'yaml'
-import { frontMatter, NO_GOAL, readSpecDoc, SPEC_AREAS, specFrontMatter, WRITTEN_STATES, type SpecDoc } from '@rw/core'
+import { aboutAreas, parseAboutIndex } from '@rw/core/contract/aboutIndex'
+import { frontMatter, NO_GOAL, readSpecDoc, specFrontMatter, WRITTEN_STATES, type SpecDoc } from '@rw/core'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const docs = ['specs', 'specs/archive', 'goals', 'goals/archive'].flatMap((d) => fs.readdirSync(`${root}.agents/${d}`).filter((f) => f.endsWith('.md') && f !== 'README.md').map((f) => `.agents/${d}/${f}`))
 const read = (f: string) => fs.readFileSync(root + f, 'utf8')
 const goals = new Set(docs.filter((f) => f.startsWith('.agents/goals/')).map((f) => f.replace(/^.*\//, '').replace(/\.md$/, '')))
+/** 영역 이름의 정본 (docs/about/index.yaml) */
+const AREAS = aboutAreas(parseAboutIndex(YAML.parse(read('docs/about/index.yaml')))).map((a) => a.name.ko)
 /** 명세가 먼저 합쳐진 상위 목표. 목표 글이 합쳐지면 여기서 지운다 (아래 시험이 알린다) */
 const COMING = ['2026-12-24-agent-environments']
 
@@ -20,10 +23,14 @@ describe('명세와 목표의 머리말', () => {
     const y = YAML.parse(front!.yaml) as Record<string, unknown>
     const { fields } = specFrontMatter(text)
     // 앱의 작은 읽기와 YAML이 같은 값을 읽는다
-    expect(fields).toEqual(Object.fromEntries(Object.entries(y).map(([k, v]) => [k, v ?? ''])))
+    expect(fields).toEqual(Object.fromEntries(Object.entries(y).map(([k, v]) => [k, k === 'area' ? fields[k] : v ?? ''])))
+    const area = readSpecDoc(text, { file }).area
+    expect(area, 'area').toEqual([y.area ?? []].flat())
     const allowed = ['status', 'title', 'area', 'goal', 'summary', ...(goal ? ['short'] : [])]
     expect(Object.keys(y).filter((k) => !allowed.includes(k)), '모르는 칸').toEqual([])
-    if (!(goal && !y.area)) expect(SPEC_AREAS).toContain(y.area)
+    expect(area.filter((a) => !AREAS.includes(a)), 'docs/about/index.yaml에 없는 영역').toEqual([])
+    expect(area.length, '영역은 셋까지').toBeLessThanOrEqual(3)
+    if (!goal) expect(area.length, 'area').toBeGreaterThan(0)
     expect('area' in y).toBe(true)
     expect([...goals, ...COMING, NO_GOAL]).toContain(y.goal)
     expect(String(y.summary ?? '').length, 'summary').toBeGreaterThan(0)

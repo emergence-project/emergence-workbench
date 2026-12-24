@@ -9,7 +9,7 @@ import { branchAgent, changedAfterApproval, linkSpecPrs, readSpecDoc, specApprov
 
 const file = '.agents/specs/200-sample.md'
 const doc = (o: { front?: string; conditions?: string; approval?: string; extra?: string } = {}) => `---
-area: 앱 바탕
+area: 가 영역
 goal: 없음
 ${o.front ?? ''}
 ---
@@ -94,9 +94,10 @@ describe('승인', () => {
 
 describe('칸', () => {
   it('제목 · 한 줄 설명 · 상위 목표 · 영역', () => {
-    expect(readSpecDoc(doc(), { file })).toMatchObject({ number: 200, title: '200 보기', summary: '첫 문장이다.', area: '앱 바탕', goal: null })
+    expect(readSpecDoc(doc(), { file })).toMatchObject({ number: 200, title: '200 보기', summary: '첫 문장이다.', area: ['가 영역'], goal: null })
     expect(readSpecDoc(doc({ front: 'title: "다른: 제목"\nsummary: 한 줄' }), { file })).toMatchObject({ title: '다른: 제목', summary: '한 줄' })
-    expect(readSpecDoc('본문뿐', { file })).toMatchObject({ title: '200-sample', area: null, state: '작성 중' })
+    expect(readSpecDoc(doc().replace('area: 가 영역', 'area: [나, "다 라", 나, 가 영역]'), { file }).area).toEqual(['나', '다 라', '가 영역'])
+    expect(readSpecDoc('본문뿐', { file })).toMatchObject({ title: '200-sample', area: [], state: '작성 중' })
     // 머리말이 없는 옛 글은 본문의 줄에서 읽는다
     expect(readSpecDoc('# a\n\n상위 목표: [이름](../goals/2026-12-16-x.md)\n', { file }).goal).toBe('2026-12-16-x')
   })

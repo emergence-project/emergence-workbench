@@ -1,6 +1,5 @@
 /** spec-doc.mjs의 타입. 설명은 그 파일에 있다 */
 export type SpecState = (typeof SPEC_STATES)[number]
-export type SpecArea = (typeof SPEC_AREAS)[number]
 export type SpecMethod = '시험' | '그림' | '사용자 확인'
 
 /** 상태를 정하는 데 쓰는 PR 하나 */
@@ -45,7 +44,8 @@ export interface SpecDoc {
   number: number | null
   title: string
   short: string | null
-  area: SpecArea | null
+  /** 영역 하나나 둘 (첫째가 주된 영역). 이름의 정본은 docs/about/index.yaml */
+  area: string[]
   /** 상위 목표의 파일 이름 (.md 없이). 없으면 null */
   goal: string | null
   summary: string | null
@@ -68,7 +68,6 @@ export interface SpecDoc {
 
 export const SPEC_STATES: readonly ['작성 중', '승인 기다림', '승인함', '진행 중', '확인 기다림', '완료']
 export const WRITTEN_STATES: readonly SpecState[]
-export const SPEC_AREAS: readonly ['노트와 자료', '작업과 기록', '에이전트 대화', '허락과 격리', '앱 문서와 지침', '앱 바탕']
 export const APPROVED_SECTIONS: readonly string[]
 export const NO_GOAL: '없음'
 export function specFrontMatter(text: string): { fields: Record<string, string>; body: string }
