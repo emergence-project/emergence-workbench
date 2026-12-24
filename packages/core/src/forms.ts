@@ -22,19 +22,26 @@ const FIELD = /^- \*\*(.+?)\.\*\*[ \t]*(.*)$/
 /** README.md의 한 줄: `- [답](answer.md)`는 묶음 안의 양식, `## [칸 이름](field-names.md)`는 묶음 없이 홀로 선 글 */
 const ENTRY = /^(- |## )\[([^\]\n]+)\]\(([\w-]+\.md)\)[ \t]*$/gm
 
-/** 차례에 적은 글들. name = 링크의 이름, group = 그 글이 든 묶음의 제목 */
+/** 차례에 적은 글들. name = 링크의 이름, group = 그 글이 든 묶음의 제목. 같은 이름이 또 나오면 먼저 적은 것만 쓴다 */
 export function formEntries(index: string): { path: string; name: string; group: string | null }[] {
+  const seen = new Set<string>()
   return index.split(/^(?=## )/m).flatMap((part) => {
     const group = /^## +([^\n[]+?)[ \t]*$/.exec(part.split('\n')[0]!)?.[1] ?? null
-    return [...part.matchAll(ENTRY)].map((m) => ({ path: FORMS_DIR + m[3]!, name: m[2]!, group: m[1] === '- ' ? group : null }))
+    return [...part.matchAll(ENTRY)].map((m) => ({ path: FORMS_DIR + m[3]!, name: m[2]!, group: m[1] === '- ' ? group : null })).filter((e) => !seen.has(e.name) && seen.add(e.name))
   })
 }
 
-/** 차례대로 이은 한 글: 링크의 자리에 그 양식이 든다. read = 저장소 기준 경로의 글 (없으면 undefined이고, 그 양식은 빠진다) */
+/**
+ * 차례대로 이은 한 글: 링크의 자리에 그 양식이 든다. 양식의 이름은 차례(README.md)만 정한다:
+ * 글 하나가 제 이름의 「###」 하나만 차지하게 본문의 제목 줄은 「####」로 낮추고, 같은 이름이 또 나오면 먼저 적은 것만 쓴다.
+ * 그러지 않으면 에이전트가 고칠 수 있는 양식에 「### 답」을 적어 잠긴 답을 바꿀 수 있다. read = 저장소 기준 경로의 글 (없으면 undefined이고, 그 양식은 빠진다)
+ */
 export function joinForms(index: string, read: (path: string) => string | undefined): string {
+  const seen = new Set<string>()
   return stripFrontMatter(index).replace(/^(- \[.*)\n(?=- \[)/gm, '$1\n\n').replace(ENTRY, (_, mark: string, name: string, file: string) => {
-    const raw = read(FORMS_DIR + file)
-    return raw === undefined ? '' : `${mark === '- ' ? '###' : '##'} ${name}\n\n${stripFrontMatter(raw).trim().replace(/^# .*\n+/, '')}`
+    const raw = seen.has(name) ? undefined : read(FORMS_DIR + file)
+    seen.add(name)
+    return raw === undefined ? '' : `${mark === '- ' ? '###' : '##'} ${name}\n\n${stripFrontMatter(raw).trim().replace(/^# .*\n+/, '').replace(/^#{1,3}(?= )/gm, '####')}`
   })
 }
 

@@ -82,7 +82,7 @@ export const GuideDoc = z.object({
   /** 묶음 화면에서 이 글이 든 갈래의 이름 (양식) */
   group: Words.optional(),
 }).strict()
-export type GuideDoc =z.infer<typeof GuideDoc>
+export type GuideDoc = z.infer<typeof GuideDoc>
 
 export const GuideDocs = z.object({
   agents: GuideDoc.nullable(),

@@ -185,7 +185,7 @@ export function parseRoute(hash: string): Route {
     // 양식은 글 하나였다가 폴더로 나눴다 (명세 133): 옛 글과 폴더의 주소는 「양식」 화면으로
     if (parts[1] === 'doc' && /^\.agents\/forms(\.md|\/)?$/.test(parts.slice(2).join('/'))) return { page: 'docs', view: 'guides', id: 'forms' }
     // 경로의 빗금은 %2F로 적지만, 손으로 적은 주소의 빗금도 받는다
-    return{ page: 'docs', ...(parts[1] && { view: parts[1] }), ...(parts[2] && { id: parts.slice(2).join('/') }), ...(from && { from }), ...(tab && { tab }) }
+    return { page: 'docs', ...(parts[1] && { view: parts[1] }), ...(parts[2] && { id: parts.slice(2).join('/') }), ...(from && { from }), ...(tab && { tab }) }
   }
   if (parts[0] === 'about') return parts[1] ? { page: 'about', part: parts[1], ...(parts[2] && { anchor: parts[2] }) } : { page: 'about' }
   // 계정은 설정 밖 한 페이지 (11/19). 옛 주소 설정 › 계정도 여기로

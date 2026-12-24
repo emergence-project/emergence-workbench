@@ -48,7 +48,7 @@ describe('보호 목록 고치기 (할 일 33)', () => {
     expect(protectedPaths(out)).toEqual(protectedPaths(md).filter((p) => p !== '.agents/forms/answer.md'))
   })
   it('셸 쓰기 막기는 고친 목록을 따르고, 목록에서 만들지 않은 줄은 둔다', () => {
-    expect(denyWritePaths(['a/', 'c.md'], ['a/', 'b.md'], ['a', 'b.md', 'mine'])).toEqual(['a', 'c.md', 'mine'])
+    expect(denyWritePaths(['a/', 'c.md'], ['a/', 'b.md'], ['a/', 'b.md', 'mine/'])).toEqual(['a', 'c.md', 'mine/'])
   })
   it('비운 묶음 · 같은 경로 · 틀린 꼴은 거절한다', () => {
     const g = paths()

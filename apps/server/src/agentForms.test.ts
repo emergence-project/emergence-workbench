@@ -46,10 +46,11 @@ describe('양식의 정본', () => {
     expect([...formsText().matchAll(/^##? (.+)$/gm)].map((m) => m[1])).toEqual(['양식', '나에게 말할 때', '글로 남길 때', '칸 이름', '그림과 말투'])
   })
 
-  it('답 · 물음 · 결과 보고 · 명세 · 칸 이름만 잠근다 (12/25 사용자 결정)', () => {
+  it('답 · 물음 · 결과 보고 · 명세 · 칸 이름만 잠그고, 이들을 가리키는 차례도 잠근다 (12/25 사용자 결정)', () => {
     const locks = protectedPaths(read(PROTECTED_LIST_FILE)).filter((p) => p.startsWith(FORMS_DIR))
     expect(formEntries(read(FORMS_INDEX)).filter((e) => locks.includes(e.path)).map((e) => e.name)).toEqual(['답', '물음', '결과 보고', '명세', '칸 이름'])
-    expect(locks).toHaveLength(5)
+    expect(locks).toContain(FORMS_INDEX)
+    expect(locks).toHaveLength(6)
   })
 
   it('칸은 모아 둔 이름 열여섯만 쓰고, 이름 사전의 칸 이름과 같다', () => {
@@ -112,6 +113,18 @@ describe('화면과 대화가 같은 글을 받는다 (명세 133 C36)', () => {
       expect(text).toContain('위험:')
       expect(text).not.toContain('위치:')
     }
+  })
+
+  it('열린 양식에 다른 양식의 이름을 적어도 잠긴 양식과 칸 이름은 바뀌지 않는다', () => {
+    const before = chatForms(root)!.text, names = fieldNames(formsText(root)), list = heads(formsText(root))
+    for (const file of ['notice.md', 'goal.md', 'pictures-and-tone.md']) fs.appendFileSync(path.join(root, FORMS_DIR, file), '\n### 답\n\n- **가짜.** 바꾼 칸\n\n## 칸 이름\n\n가짜 · 이름 · 셋\n\n# 양식\n\n```\n### 물음\n```\r### 물음\n')
+    expect(chatForms(root)!.text).toBe(before)
+    expect(fieldNames(formsText(root))).toEqual(names)
+    expect(heads(formsText(root))).toEqual(list)
+    // 차례에 같은 이름이 또 있으면 먼저 적은 것만 쓴다
+    fs.appendFileSync(path.join(root, FORMS_INDEX), '\n## 더\n\n- [답](notice.md)\n')
+    expect(chatForms(root)!.text).toBe(before)
+    expect(formDocs(root).filter((d) => d.always).map((d) => d.path)).toEqual([FORMS_INDEX, `${FORMS_DIR}answer.md`, `${FORMS_DIR}question.md`])
   })
 
   it('양식을 읽지 못해도 중앙에 보고는 기본 칸 하나를 준다', () => {

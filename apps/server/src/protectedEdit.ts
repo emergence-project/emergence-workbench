@@ -6,7 +6,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { askRules, denyWritePaths, editProtected, PROTECTED_LIST_FILE, protectedGroups, protectedPaths, type ProtectedGroup } from '@rw/core'
+import { askRulesFor, denyWritePaths, editProtected, PROTECTED_LIST_FILE, protectedGroups, protectedPaths, type ProtectedGroup } from '@rw/core'
 import type { ProtectedEdit } from '@rw/core/contract/about'
 import { z } from 'zod'
 import { appFile } from './agentPaths.js'
@@ -24,20 +24,24 @@ const Saved = z.object({
 })
 type Saved = z.infer<typeof Saved>
 
-const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? { ...v } : {})
+const badSettings = (key: string): Error => new Error(t(`.claude/settings.json의 ${key} 값을 읽지 못해 올리지 않았습니다`, `Nothing was pushed: ${key} in .claude/settings.json could not be read`))
+/** 없으면 빈 것으로 본다. 있는데 꼴이 다르면 던진다: 읽지 못한 설정을 덮어쓰면 잠금이 조용히 풀린다 */
+const obj = (v: unknown, key: string): Record<string, unknown> => { if (v === undefined) return {}; if (!v || typeof v !== 'object' || Array.isArray(v)) throw badSettings(key); return { ...v } }
+const texts = (v: unknown, key: string): string[] => { if (v === undefined) return []; if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) throw badSettings(key); return v }
 
 /**
  * 작업 폴더의 .claude/settings.json을 고친 목록에 맞춘다: 묻기 규칙(permissions.ask)과 셸 쓰기 막기(sandbox.filesystem.denyWrite).
- * 한쪽만 맞추면 셸로만 고칠 수 있는 잠긴 글이 생긴다. 다른 키는 그대로 두고, 샌드박스를 쓰지 않는 설정에는 만들지 않는다. was = 고치기 전 목록
+ * 한쪽만 맞추면 셸로만 고칠 수 있는 잠긴 글이 생긴다. 다른 키와 목록에서 만들지 않은 줄은 그대로 두고, 샌드박스를 쓰지 않는 설정에는 만들지 않는다. was = 고치기 전 목록
  */
 const regenerate = async (dir: string, was: readonly string[]): Promise<void> => {
   const file = path.join(dir, '.claude/settings.json')
   const settings: Record<string, unknown> = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
   const now = protectedPaths(fs.readFileSync(path.join(dir, PROTECTED_LIST_FILE), 'utf8'))
-  settings.permissions = { ...obj(settings.permissions), ask: askRules(now) }
-  if (settings.sandbox) {
-    const sandbox = obj(settings.sandbox), filesystem = obj(sandbox.filesystem), deny = filesystem.denyWrite
-    settings.sandbox = { ...sandbox, filesystem: { ...filesystem, denyWrite: denyWritePaths(now, was, Array.isArray(deny) ? deny.filter((p) => typeof p === 'string') : []) } }
+  const permissions = obj(settings.permissions, 'permissions')
+  settings.permissions = { ...permissions, ask: askRulesFor(now, was, texts(permissions.ask, 'permissions.ask')) }
+  if (settings.sandbox !== undefined) {
+    const sandbox = obj(settings.sandbox, 'sandbox'), filesystem = obj(sandbox.filesystem, 'sandbox.filesystem')
+    settings.sandbox = { ...sandbox, filesystem: { ...filesystem, denyWrite: denyWritePaths(now, was, texts(filesystem.denyWrite, 'sandbox.filesystem.denyWrite')) } }
   }
   fs.writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`)
 }
