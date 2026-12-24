@@ -702,7 +702,7 @@
 
 ## 제안
 
-견준 기준: 12/2 사용자 결정 「권한은 단순하게」(소개 › 명령 격리 `apps/web/src/about/agents/command-sandbox.md:34`: 판정에 예외를 덧붙이지 않는다)와 「절대 안 되는 것은 OS 격리로, 판정은 단순하게」(`agentSandbox.ts:12`), 목표 「지침 하네스」의 「하지 않을 것」(`.agents/goals/2026-12-10-guide-harness.md:10`). 명세의 기본값은 「일부러 감춰야만 나오고 다른 방어가 있으면 그대로 둔다」다.
+견준 기준: 12/2 사용자 결정 「권한은 단순하게」(소개 › 명령 격리 `docs/about/promises/command-sandbox.md`: 판정에 예외를 덧붙이지 않는다)와 「절대 안 되는 것은 OS 격리로, 판정은 단순하게」(`agentSandbox.ts:12`), 목표 「지침 하네스」의 「하지 않을 것」(`.agents/goals/2026-12-10-guide-harness.md:10`). 명세의 기본값은 「일부러 감춰야만 나오고 다른 방어가 있으면 그대로 둔다」다.
 
 무거워질 칸은 `--estimate`가 센 어림이다. 기존 테스트 파일(`apps/server/src/agentPolicy*.test.ts` · `packages/core/src/chat-*.test.ts`, 23개)의 따옴표 글 4,026개 가운데 그 꼴에 맞는 글을 ① 문맥 다섯(앱 묻기 · 편집 · 자동, 프로젝트 편집 · 자동)에 넣는다. 테스트 이름 같은 글도 섞인다.
 

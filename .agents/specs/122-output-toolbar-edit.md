@@ -57,7 +57,7 @@ PR 일곱으로 나눈다. 앞의 셋이 공통 막대다. 고침(12/22): 4~7은
 
 1. **막대 · 댓글 · 확대/축소.**
    - 웹: 새 부품 `parts/PillBar.tsx`. `OutputTab.tsx`가 형식에 맞는 막대를 그린다. 위치는 이미 있는 `pictureMarks.ts`를 쓰고, 표 칸과 고른 글의 위치 글을 더한다.
-   - 이름: 「댓글」은 에이전트에게 보내는 말, 「코멘트」는 내 기록이다. `docs/about/design/screen-names.md`에 적는다.
+   - 이름: 「댓글」은 에이전트에게 보내는 말, 「코멘트」는 내 기록이다. `docs/about/symbols/screen-names.md`에 적는다.
 2. **크게 본 창의 막대: 대화 · 피드백 · 노트 그림.**
    - 웹: `PictureGallery.tsx`에 막대와 확대/축소를 둔다. `PictureChat.tsx`의 「위치 찍기」를 1의 댓글로 바꾼다. 대화(`Mockups.tsx` · `repoPaths.tsx`)와 피드백(`FeedbackViewer.tsx`)은 받는 곳만 준다.
 3. **PDF의 막대: 문헌 · 참고 자료 · 노트의 PDF · 작업물 PDF.**

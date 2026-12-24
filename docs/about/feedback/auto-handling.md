@@ -3,7 +3,7 @@ id: auto-handling
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 title: { ko: 에이전트에게 맡기기와 자동 처리, en: Handing to agents and auto handling }
 goal:

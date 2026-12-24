@@ -179,12 +179,14 @@ export interface SectionCheckView { key: string; rec?: AboutCheck; prs: number[]
 const shortDate = (d?: string) => { const m = d && /^\d{4}-(\d{2})-(\d{2})/.exec(d); return m ? `${Number(m[1])}/${Number(m[2])}` : '' }
 
 /** noToc: 절 하나씩 여는 쪽의 절 제목은 왼쪽 목록에 있으니 목차(pageToc.tsx)에서 뺀다 (12/2) */
-export function Section({ name, ui, id, check, onReview, noToc, children }: { name: string; ui: string; id?: string; check?: SectionCheckView; onReview?: () => void; noToc?: boolean; children: ReactNode }) {
+export function Section({ name, ui, id, check, onReview, noToc, untranslated, children }: { name: string; ui: string; id?: string; check?: SectionCheckView; onReview?: () => void; noToc?: boolean; untranslated?: boolean; children: ReactNode }) {
   const checked = check?.rec?.checked !== undefined && check.state === 'checked'
   return (
     <section data-ui={ui} id={id && `about-${id}`}>
       <SecHead {...(noToc && { 'data-toc-off': '' })}>
-        <h2>{name}</h2><span className="sp" />
+        <h2>{name}</h2>
+        {untranslated && <Tag line data-ui="번역 전" title={t('영어 글이 아직 없어 한국어 글을 보입니다', 'No English text yet, so the Korean text is shown')}>{t('번역 전', 'Not translated yet')}</Tag>}
+        <span className="sp" />
         {check?.state === 'unchecked' && <button type="button" className="about-unsure" data-ui="확인 전" data-tip={t('버전 기록에서 확인하기', 'Review in version history')} onClick={onReview}>{t('확인 전 ›', 'Not reviewed ›')}</button>}
         {check?.state === 'pending' && <Tag className="about-pending" data-ui="반영 대기" title={t('고쳐 보낸 글을 아직 반영하지 않았습니다', 'The text you sent has not been applied yet')}>{t('반영 대기', 'Waiting to apply')}</Tag>}
         {check?.history && checked && <span className="about-checked" data-ui="확인함"><i className="mark-ico" aria-hidden>{Icon.check}</i>{t(`확인함 ${shortDate(check.rec!.at)}`, `Reviewed ${shortDate(check.rec!.at)}`)}</span>}

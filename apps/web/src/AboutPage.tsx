@@ -5,7 +5,7 @@ import { AboutSide, markChanges, useAboutChanges, type Picked, type SideTab } fr
 import { InfoOrAgent } from './AgentSide'
 import { SideTabs } from './SectionToc'
 import { openRight, rightModeNow, useRightMode } from './noteScreen'
-import { ABOUT_PARTS, aboutRoute, CARD_PARTS, type AboutPart, type AboutSection, partOf } from './aboutContent'
+import { ABOUT_GROUPS, ABOUT_PARTS, aboutRoute, CARD_PARTS, type AboutPart, type AboutSection, partOf } from './aboutContent'
 import { aboutPlaceOf, sectionAnchor } from './about/places'
 import { checkKey, checkRecord, checkState, lastPr, prsSince, useAboutChecks, type AboutCheckState } from './aboutChecks'
 import type { AboutCheck, AboutChecks, RulesView } from './api'
@@ -154,19 +154,6 @@ const aboutPages = (): AboutPageRef[] => ABOUT_PARTS.flatMap((part) => part.sect
 const pageHref = (x: AboutPageRef) => href({ page: 'about', part: x.part.id, ...(x.at > 0 && { anchor: sectionAnchor(x.part.sections![x.at]!, x.at) }) })
 const pageLabel = (x: AboutPageRef, here: AboutPart) => x.at < 0 ? x.part.title : x.part === here ? x.part.sections![x.at]!.title : `${x.part.title} › ${x.part.sections![x.at]!.title}`
 
-/** 설정과 같은 앱 사이드바의 쪽 목록. 쪽 주소와 피드백 부위 이름은 그대로 둔다. */
-/** 왼쪽 목록의 묶음. 쪽 번호는 묶음을 넘어 이어진다. */
-const NAV_GROUPS: { title: string; parts: string[] }[] = [
-  // 12/7 사용자 확정 목차 (V2): 한눈에 › 앱 구성 · 확장 › 기능 › 원칙 › 절차 › 참조 › 앞으로 (12/7 이름: 정의 → 앱 구성, 약속 → 원칙). 원칙 쪽은 합치기 전까지 원칙 묶음의 첫 쪽
-  { title: t('한눈에', 'At a glance'), parts: ['intro'] },
-  { title: t('앱 구성', 'App structure'), parts: ['definitions', 'extensions'] },
-  { title: t('기능', 'Features'), parts: ['f-library', 'f-project', 'f-common', 'f-network', 'f-agents', 'f-app', 'f-ext'] },
-  { title: t('원칙', 'Principles'), parts: ['principles', 'promises'] },
-  { title: t('절차', 'Procedures'), parts: ['procedures'] },
-  { title: t('참조', 'Reference'), parts: ['refs', 'decisions', 'symbols', 'reference', 'design'] },
-  { title: t('앞으로', 'Ahead'), parts: ['next'] },
-]
-
 /** 소개 쪽 목록은 탭처럼 (12/2 사용자 결정 「소개 목록」, 11/30 「쪽 목록 안에 절을 펼치지 않고 목차로」를 바꿈): 지금 연 쪽만 그 아래에 절을 펼치고,
  *  절이 있는 다른 쪽은 › 로 접는다(절이 없는 쪽은 꺾쇠 없음). 쪽 줄을 누르면 그 쪽의 첫 절을 열어 펼치고, 전에 펼친 쪽은 접힌다.
  *  고른 표시는 절 줄에만(설정 › 에이전트와 같은 .tree-notes · .nav.tree-note), 펼친 쪽의 확인 전 점은 쪽 줄에서 절 줄로 옮긴다.
@@ -178,8 +165,6 @@ export function AboutSidebar({ part: partIn, anchor: anchorIn }: { part?: string
   const checks = useAboutChecks()
   // 사용자가 여닫은 소제목 (쪽 id/소제목). 누르지 않은 소제목은 지금 연 절이 들어 있을 때만 펼친다
   const [folds, setFolds] = useState<Record<string, boolean>>({})
-  const grouped = new Set(NAV_GROUPS.flatMap((g) => g.parts))
-  const groups = [...NAV_GROUPS, { title: '', parts: ABOUT_PARTS.filter((p) => !grouped.has(p.id)).map((p) => p.id) }]
   // 고른 쪽 · 절이 목록 밖에 있으면 보이게 옮긴다: 펼친 쪽 줄을 먼저, 그다음 고른 절 줄 (위 머리줄에 가리지 않게 줄의 scroll-margin, about.css)
   const nav = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -192,12 +177,12 @@ export function AboutSidebar({ part: partIn, anchor: anchorIn }: { part?: string
   return (
     <SideTabs label={t('소개', 'About')} actions={<AboutHeadCount checks={checks} current={current} />}>
     <nav ref={nav} className="set-side about-nav" data-ui="소개 목록" aria-label={t('소개 쪽', 'About pages')}>
-      {groups.map((g) => {
+      {ABOUT_GROUPS.map((g) => {
         const parts = g.parts.map((id) => ABOUT_PARTS.find((p) => p.id === id)).filter((p): p is AboutPart => !!p)
         if (parts.length === 0) return null
         return (
-          <div key={g.title || 'rest'} className="about-nav-group">
-            {g.title && <div className="side-label">{g.title}</div>}
+          <div key={g.title} className="about-nav-group">
+            <div className="side-label">{g.title}</div>
             {parts.map((p) => {
               const secs = p.sections ?? []
               const here = p === current
@@ -383,7 +368,7 @@ function Sections({ part, at, history }: { part: AboutPart; at: number; history:
         const rec = checkRecord(checks.sections, part, sec, sectionAnchor(sec, i))
         const check: SectionCheckView = { key, rec, prs: sec.prs ?? [], dates: checks.prDates, enabled: checks.enabled, history, state: checks.enabled ? checkState(sec, rec, checks.exists) : 'checked' }
         return (
-        <Section key={sec.title} name={sec.title} ui={sec.ui ?? sec.title} id={sectionAnchor(sec, i)} check={check} onReview={() => openReview(part.id, i)} noToc>
+        <Section key={sec.title} name={sec.title} ui={sec.ui ?? sec.title} id={sectionAnchor(sec, i)} check={check} onReview={() => openReview(part.id, i)} untranslated={sec.untranslated} noToc>
           {/* 목차 (12/2): 요약 · 글 맨 앞이 굵은 항목의 이름(정의 · 하위 요소와 그 안 항목 · 저장 위치 · 자세히) · 지킬 것 · 결정. 절 제목은 목록에 있어 뺀다 */}
           {sec.summary && <p className="about-summary" data-ui="요약" data-toc="2" data-toc-title={t('요약', 'Summary')}>{sec.summary}</p>}
           {part.id !== 'symbols' && sec.figure && <div className="about-figs">{sec.figure}</div>}

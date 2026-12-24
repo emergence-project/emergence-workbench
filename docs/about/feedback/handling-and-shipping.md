@@ -3,7 +3,7 @@ id: handling-and-shipping
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 title: { ko: 처리와 반영, en: Handling and shipping }
 goal:

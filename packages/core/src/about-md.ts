@@ -5,8 +5,8 @@
  *
  * ---
  * id: edits                        # 주소 #/about/<쪽>/<id> (없으면 쪽 안 순서)
- * title: { ko: 수정 검토, en: Edit review }
- * summary:                         # 한 줄 요약 (필수): 에이전트가 먼저 받는 글
+ * title: { ko: 수정 검토, en: Edit review }   # 영어가 없으면 title: 수정 검토
+ * summary:                         # 한 줄 요약 (필수): 에이전트가 먼저 받는 글. 영어가 없으면 summary: … 한 줄
  *   ko: …
  *   en: …
  * code: [apps/web/src/AgentEditsPage.tsx, apps/server/src/agentEdits*.ts]   # 구현 파일 glob (기능 절은 필수)
@@ -44,6 +44,7 @@
  *   결정 줄의 꼴은 아래 ABOUT_DECISION_STRICT_FROM 설명을 본다 (12/12 할 일 17)
  * (카드만) ### 목적 · ### 의도 · ### 종결 조건 · ### 범위 밖 · ### 중단 조건 · ### 구성요소 · ### 끄면 달라지는 것
  * <!-- en -->
+ * (<!-- en -->부터는 없어도 된다. 없으면 영어 자리에 한국어 글이 들어가고 untranslated가 된다, 명세 133)
  * - 같은 모양의 영어 (결정 아래 줄은 Why · Revisit when · Source · Replaces; ### Keep, ### Decisions, ### Purpose, ### Intent, ### Done when, ### Out of scope, ### Stop when, ### Components, ### When off)
  */
 import { frontMatter } from './front-matter.js'
@@ -98,7 +99,7 @@ export interface AboutMdBody {
 /** 카드 (12/7 소개 기준): 정의 · 기능 · 확장 */
 export type AboutCard = 'definition' | 'feature' | 'extension'
 export const ABOUT_CARDS: readonly AboutCard[] = ['definition', 'feature', 'extension']
-/** 단계: 본체 · 기본 확장 · 선택 확장 (building/core-and-extensions) */
+/** 단계: 본체 · 기본 확장 · 선택 확장 (ext/core-and-extensions) */
 export type AboutTier = 'core' | 'default' | 'optional'
 export const ABOUT_TIERS: readonly AboutTier[] = ['core', 'default', 'optional']
 /** 기능 카드의 상태: 진행 · 완료 · 중단 */
@@ -135,6 +136,8 @@ const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 export interface AboutMd {
   id?: string
   kind: AboutKind
+  /** 영어 글이 다 있지 않다: 없는 자리(제목 · 요약 · 본문)에는 한국어 글이 들어 있다. 영어 화면이 「번역 전」을 보인다 (명세 133) */
+  untranslated?: boolean
   /** 이 절이 보이는 에이전트 스킬 이름 */
   skill?: string
   /** 한국어 본문의 정본 파일 (저장소 기준 경로, 예: .agents/rules/working.md) */
@@ -293,6 +296,11 @@ function body(text: string): AboutMdBody {
 
 const pair = (v: Val | undefined): { ko: string; en: string } | undefined =>
   v && typeof v === 'object' && !Array.isArray(v) ? { ko: String(v.ko ?? ''), en: String(v.en ?? '') } : undefined
+/** 제목 · 요약: 한국어만 적은 한 줄도 받고, 영어가 비면 한국어를 넣는다 */
+const koFirst = (v: Val | undefined): { ko: string; en: string; noEn: boolean } | undefined => {
+  const p = typeof v === 'string' && v ? { ko: v, en: '' } : pair(v)
+  return p && { ko: p.ko, en: p.en || p.ko, noEn: !p.en }
+}
 const list = (v: Val | undefined): Val[] => (Array.isArray(v) ? v : v === undefined || v === '' ? [] : [v])
 
 /**
@@ -323,28 +331,31 @@ export function parseAboutMd(text: string): AboutMd {
   const fm = frontMatter(text)
   if (!fm) throw new Error('소개 절 파일에 머리말(---)이 없습니다')
   const y = aboutYaml(fm.yaml)
-  const title = pair(y.title)
-  if (!title?.ko || !title.en) throw new Error('소개 절 머리말에 title: { ko, en }이 없습니다')
+  const title = koFirst(y.title)
+  if (!title?.ko) throw new Error('소개 절 머리말에 title(한국어 제목)이 없습니다')
+  const summary = koFirst(y.summary)
   const halves = fm.body.split(/^<!--\s*en\s*-->\s*$/m)
-  if (halves.length !== 2) throw new Error('소개 절 본문에 <!-- en --> 줄이 꼭 하나 있어야 합니다')
-  const [ko = '', en = ''] = halves
+  if (halves.length > 2) throw new Error('소개 절 본문의 <!-- en --> 줄은 하나만 둡니다')
+  const [ko = '', en] = halves
   const str = (v: Val | undefined) => (v === undefined ? undefined : String(v))
   const kind = str(y.kind) ?? 'feature'
   if (!isKind(kind)) throw new Error(`소개 절 머리말의 kind는 ${ABOUT_KINDS.join(' · ')} 중 하나입니다: ${kind}`)
   const skill = str(y.skill)
   if (skill !== undefined && !SKILL_NAME.test(skill)) throw new Error(`소개 절 머리말의 skill은 kebab-case 이름입니다: ${skill}`)
-  if (skill !== undefined && !pair(y.summary)?.ko) throw new Error(`skill을 적은 절에는 summary가 있어야 합니다 (스킬 설명): ${skill}`)
-  const bodies = { ko: body(ko), en: body(en) }
+  if (skill !== undefined && !summary?.ko) throw new Error(`skill을 적은 절에는 summary가 있어야 합니다 (스킬 설명): ${skill}`)
+  const bodies = { ko: body(ko), en: body(en ?? ko) }
   checkDecisions(bodies)
-  const card = cardOf(y, bodies)
+  const card = cardOf(y, bodies, en !== undefined)
+  const ask = koFirst(y.ask)
   return {
     ...(str(y.id) && { id: str(y.id) }),
     kind,
     ...(skill !== undefined && { skill }),
     ...(str(y.source) && { source: str(y.source) }),
-    title,
-    ...(pair(y.summary) && { summary: pair(y.summary) }),
-    ...(pair(y.ask) && { ask: pair(y.ask) }),
+    ...((title.noEn || summary?.noEn || koFirst(y.goal)?.noEn || en === undefined) && { untranslated: true }),
+    title: { ko: title.ko, en: title.en },
+    ...(summary && { summary: { ko: summary.ko, en: summary.en } }),
+    ...(ask && { ask: { ko: ask.ko, en: ask.en } }),
     ...(str(y.ui) && { ui: str(y.ui) }),
     ...(str(y.port) && { port: str(y.port) }),
     figure: list(y.figure).map(String),
@@ -397,7 +408,7 @@ function checkDecisions(bodies: { ko: AboutMdBody; en: AboutMdBody }) {
 }
 
 /** 카드 머리말과 본문 칸 (12/7 소개 기준). 카드가 아닌 절은 카드 칸을 쓰지 못한다 */
-function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBody }) {
+function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBody }, hasEn: boolean) {
   const str = (v: Val | undefined) => (v === undefined || v === '' ? undefined : String(v))
   const card = str(y.card)
   const unmovedRaw = str(y.unmoved)
@@ -427,9 +438,10 @@ function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBo
   const status = str(y.status)
   if (card === 'feature' && (status === undefined || !oneOf(ABOUT_STATUSES, status))) throw new Error(`기능 카드에는 status(${ABOUT_STATUSES.join(' · ')})가 있어야 합니다: ${status ?? '없음'}`)
   if (card !== 'feature' && status !== undefined) throw new Error('status는 기능 카드에만 씁니다 (정의는 끝나지 않고 다듬어진다)')
-  const goal = pair(y.goal)
+  const g = koFirst(y.goal)
+  const goal = g && { ko: g.ko, en: g.en }
   // 옮기기 전 카드는 목표를 비워 둔다: 에이전트가 짐작으로 쓰지 않고, 옮길 때 사용자와 정한다 (12/7 검토)
-  if (card === 'feature' && !unmoved && (!goal?.ko || !goal.en)) throw new Error('기능 카드에는 goal: 목표 한 문장(ko · en)이 있어야 합니다')
+  if (card === 'feature' && !unmoved && !goal?.ko) throw new Error('기능 카드에는 goal: 목표 한 문장이 있어야 합니다')
   if (card !== 'feature' && y.goal !== undefined) throw new Error('goal은 기능 카드에만 씁니다')
   const definition = str(y.definition)
   if (card === 'feature' && !definition) throw new Error('기능 카드에는 definition: 속한 정의 · 확장 카드("<쪽>/<절>")가 있어야 합니다')
@@ -455,7 +467,7 @@ function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBo
     if (card === 'feature') {
       const ko = aboutLineText(bodies.ko.done[0]!)
       if (!ko.includes('실제') || !ko.includes('쓴다')) throw new Error('종결 조건의 첫 줄은 「사용자가 … 실제로(실제 …에) 쓴다」입니다')
-      if (!/\b(actually|real)\b/i.test(aboutLineText(bodies.en.done[0]!))) throw new Error('Done when의 첫 줄은 "You actually use …"입니다')
+      if (hasEn && !/\b(actually|real)\b/i.test(aboutLineText(bodies.en.done[0]!))) throw new Error('Done when의 첫 줄은 "You actually use …"입니다')
     }
   }
   return {
@@ -514,23 +526,6 @@ export function aboutExtensionsOf(sections: ReadonlyMap<string, AboutMd>, key: s
   return [...sections].filter(([, m]) => m.card === 'extension' && m.attaches.includes(key)).map(([k, md]) => ({ key: k, md }))
 }
 
-/** 번호를 붙인 결정 한 줄 (aboutDecisions) */
-export interface AboutDecision {
-  /** 1부터 */
-  n: number
-  /** 결정이 적힌 절 "<쪽>/<절>" */
-  key: string
-  /** 그 절의 결정 칸 안 차례 (0부터) */
-  index: number
-  /** 결정한 날 YYYY-MM-DD */
-  date: string
-  /** 첫 줄 그대로 (aboutDecisionParts로 문장과 날짜를 나눈다) */
-  ko: AboutLine
-  en: AboutLine
-  /** 아래 줄 (까닭 · 다시 볼 때 · 출처 · 바꾼 것) */
-  notes: { ko: AboutDecisionNote[]; en: AboutDecisionNote[] }
-}
-
 /**
  * 결정 첫 줄을 문장과 날짜로 (12/12). 새 꼴 `**문장** (YYYY-MM-DD)`, 옛 꼴 `YYYY-MM-DD 문장`(아직 새 꼴로 바꾸지 않은 줄), 그 밖(「정한 것이 아직 없습니다」 같은 자리 채움)
  */
@@ -545,23 +540,6 @@ export function aboutDecisionParts(line: AboutLine): { form: 'new' | 'old' | 'ot
     if (m) return { form: 'old', date: m[1]!, text: [first.slice(m[0].length), ...line.slice(1)].filter((x) => x !== '') }
   }
   return { form: 'other', text: line }
-}
-
-/**
- * 모든 .md 절의 결정을 번호를 붙인 한 목록으로 (12/7 앱 소개 개편 8단계). 날짜 · 절 키 · 절 안 차례로 세워 1부터 센다.
- * 날짜가 없는 줄(「정한 것이 아직 없습니다」 같은 자리 채움)은 세지 않는다. 새 결정은 대개 오늘 날짜라 끝에 붙어 번호가 거의 바뀌지 않는다
- */
-export function aboutDecisions(sections: ReadonlyMap<string, AboutMd>): AboutDecision[] {
-  const out: Omit<AboutDecision, 'n'>[] = []
-  for (const [key, m] of sections) {
-    m.ko.decisions.forEach((ko, index) => {
-      const date = aboutDecisionParts(ko).date
-      if (date) out.push({ key, index, date, ko, en: m.en.decisions[index] ?? ko, notes: { ko: m.ko.decisionNotes[index] ?? [], en: m.en.decisionNotes[index] ?? m.ko.decisionNotes[index] ?? [] } })
-    })
-  }
-  return out
-    .sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key) || a.index - b.index)
-    .map((d, i) => ({ n: i + 1, ...d }))
 }
 
 /** 한 줄의 글자만 (검색 · 에이전트에게 건네는 글) */

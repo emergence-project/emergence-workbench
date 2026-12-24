@@ -3,7 +3,7 @@ id: work-spec
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 title: { ko: 보고서와 작업 명세, en: Report and work spec }
 goal:

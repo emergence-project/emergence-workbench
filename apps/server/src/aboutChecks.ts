@@ -4,7 +4,7 @@
  * 「의견 보내기」나 수정 보기로 고쳐 보내면 그때의 마지막 PR 번호(sentPr)와 시각(sent)을 적는다. 상태(확인함 · 확인 전 · 반영 대기)는 화면이
  * 절의 prs와 이 기록을 견주어 계산한다(apps/web/src/aboutChecks.ts). 피드백처럼 개인 저장소에 두고 올린다(공개 앱 코드에 섞이지 않게).
  *
- *   agents/the-repository-is-in-charge:
+ *   promises/the-repository-is-in-charge:
  *     checked: 81        # 확인한 때 그 절의 마지막 PR (PR이 없던 절은 0)
  *     at: 2026-11-03
  *     sentPr: 402        # 고쳐 보낸 때 그 절의 마지막 PR. 이 뒤 그 절을 고친 PR이 들어오면 반영된 것

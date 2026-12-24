@@ -3,7 +3,7 @@ id: answers
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 figure: FeedbackAnswersTable
 title: { ko: 유형과 답, en: Kinds and answers }

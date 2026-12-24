@@ -339,7 +339,7 @@
 
 ### 용어표 (디자인 요소 이름, 10/7)
 
-화면 글 · 툴팁 · `aria-label` · 소개 · 이 문서가 같은 이름을 쓴다. 표는 이름 사전 `docs/names.yaml`로 옮겼다(12/12 할 일 9, 사용자 결정 「셋만 합치기」). 화면 요소 이름은 그 파일의 `kind: screen` 줄이다: 이름 · English · 뜻 · 쓰지 않을 말(`avoid.ko`, 예전 이름)을 거기서 본다. 소개 › 화면 기준 › 화면 요소 이름(`docs/about/design/screen-names.md`)의 본문은 `pnpm names:about`이 그 줄로 쓰고, 다르면 서버 시험(`apps/server/src/names.test.ts`)이 실패한다. 예전 표의 「승인 · 반려」 줄은 이름 사전의 승인 · 재처리(12/5)와 겹쳐 옮기지 않았다. `data-ui` 값(피드백 부위 이름)은 예전 기록과 맞추려고 바꾸지 않으므로 예전 이름이 남아 있다. 화면 부위의 영어 이름(`apps/web/src/uiNames.en.json`)은 번역표라 따로 둔다.
+화면 글 · 툴팁 · `aria-label` · 소개 · 이 문서가 같은 이름을 쓴다. 표는 이름 사전 `docs/names.yaml`로 옮겼다(12/12 할 일 9, 사용자 결정 「셋만 합치기」). 화면 요소 이름은 그 파일의 `kind: screen` 줄이다: 이름 · English · 뜻 · 쓰지 않을 말(`avoid.ko`, 예전 이름)을 거기서 본다. 소개 › 화면 기준 › 화면 요소 이름(`docs/about/symbols/screen-names.md`)의 본문은 `pnpm names:about`이 그 줄로 쓰고, 다르면 서버 시험(`apps/server/src/names.test.ts`)이 실패한다. 예전 표의 「승인 · 반려」 줄은 이름 사전의 승인 · 재처리(12/5)와 겹쳐 옮기지 않았다. `data-ui` 값(피드백 부위 이름)은 예전 기록과 맞추려고 바꾸지 않으므로 예전 이름이 남아 있다. 화면 부위의 영어 이름(`apps/web/src/uiNames.en.json`)은 번역표라 따로 둔다.
 
 ### 풀어 쓴 말 (10/30)
 
