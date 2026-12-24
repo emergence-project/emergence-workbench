@@ -13,6 +13,8 @@ import { relativeTime } from './format'
 import { StatusDot } from './parts/StatusDot'
 import { TodoList } from './AgentChatItems'
 import { BoardError, hasTurn, KidsSection, TurnSection, useBoard } from './WorkBoard'
+import { WorkSection } from './WorkNote'
+import { workShown } from './workNoteRows'
 import { Delta, stateName, useChatList } from './AgentChatParts'
 import { STAGE_NAME } from './Debate'
 import { V_NAME, Who } from './CentralRoom'
@@ -24,11 +26,13 @@ type Plan = Extract<ChatItem, { kind: 'ask' }>
 /** 보통 대화의 작업 현황 (12/23 차례, 명세 127): 내 차례 → 할 일 단계(에이전트가 세운 목록) → 승인한 계획 → 관리하는 대화 → 백그라운드(하위 에이전트 · 뒤에서 도는 명령, AgentJobs.tsx) */
 export function ChatWorkPane({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const plan = [...chat.items].reverse().find((i): i is Plan => i.kind === 'ask' && i.plan !== undefined && i.answer === 'allow')
-  const { rows, error } = useBoard(chat.machine ? undefined : chat.id)
+  // 다른 컴퓨터의 대화도 받는다: 그 대화의 작업 설명을 읽기만 한다 (관리하는 대화는 서버가 비워 준다)
+  const { rows, work, error } = useBoard(chat.id)
   const done = chat.todos.filter((x) => x.state === 'completed').length
-  const empty = !plan && !chat.todos.length && !chat.tasks && !rows.length && !chat.jobs?.length && !hasTurn(chat)
+  const empty = !plan && !chat.todos.length && !chat.tasks && !rows.length && !chat.jobs?.length && !hasTurn(chat) && !workShown(work)
   return <>
     <TurnSection chat={chat} rows={rows} />
+    <WorkSection chat={chat.id} work={work} />
     {chat.todos.length > 0 && (
       <section data-ui="작업 현황 할 일">
         <h3 className="cb-h">{t('할 일', 'To-do')} <span className="muted">{done} / {chat.todos.length}</span></h3>

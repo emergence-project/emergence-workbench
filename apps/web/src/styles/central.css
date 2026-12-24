@@ -47,6 +47,21 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-mark.held { border: 2px solid var(--s-stopped); }
 .cb-mark.idle { background: var(--s-stopped); }
 .cb-more { align-self: flex-start; margin-left: calc(10px + var(--sp-2)); }
+/* 「작업 설명」 절 (12/24 명세 127 PR 2, WorkNote.tsx): 줄은 위와 같은 틀. 머리줄 오른쪽에 「반영 전 n ›」 또는 「최신 · n분 전 확인」, 펼친 줄은 이름 · 글 두 열 */
+.cb-fresh { margin-left: auto; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); white-space: nowrap; }
+.cb-fresh.stale, .cb-stage.stale { color: var(--text); }
+.cb-fresh.stale::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: var(--sp-1); border-radius: 50%; background: var(--s-caution-dot); vertical-align: middle; }
+.cb-why { margin: 0; padding: 0 0 0 calc(10px + var(--sp-2)); list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); line-height: 1.55; overflow-wrap: anywhere; }
+.cb-detail { grid-column: 2 / 5; position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-1); min-width: 0; }
+.cb-detail > .cb-links { grid-column: auto; margin-top: 0; }
+.cb-facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--sp-2); line-height: 1.55; }
+.cb-facts > dt { color: var(--text-3); white-space: nowrap; }
+.cb-facts > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.cb-said { display: block; }
+.cb-said + .cb-said { margin-top: var(--sp-1); }
+.cb-title.cb-loose { font-weight: var(--fw-normal); }
+.cb-item[draggable='true'] { cursor: grab; }
+.cb-item.lifted { opacity: .25; }
 /* 대화 머리의 「작업 현황」 팝오버: 오른쪽 칸이 열려 있으면 칸이 숨는 좁은 화면에서만 */
 .cb-pop-wrap { position: relative; flex: none; }
 .cb-pop { position: absolute; right: 0; top: calc(100% + var(--sp-1)); z-index: var(--z-menu); width: min(360px, 90vw); max-height: 70vh; overflow: auto; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow); display: flex; flex-direction: column; font-size: var(--fs-sm); }

@@ -57,6 +57,17 @@ const sampleBreakdown = (at) => ({
   agents: [{ name: 'Explore', tokens: 300 }],
 })
 
+/** 작업 현황의 「작업 설명」 예제 (명세 127 PR 2): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 하나. central = 중앙이 직접 하는 일 */
+const sampleWork = (en, central) => ({ items: central ? [
+  { title: en ? 'Split the request and hand it over' : '요청을 나눠 맡기기', stage: 'doing', brief: en ? 'Hand the picture fix and the note tidy-up to two conversations' : '그림 고치기와 노트 다듬기를 두 대화에 맡긴다',
+    now: en ? 'Both conversations wait for your answer' : '두 대화가 사용자의 답을 기다리는 중', from: ['new'] },
+  { title: en ? 'Report when both finish' : '둘 다 끝나면 알리기', stage: 'todo', brief: en ? 'Three lines on what changed and where' : '무엇을 어디에 바꿨는지 세 줄로 알린다' },
+] : [
+  { title: en ? 'Rerun the check computation' : '확인 계산 다시 돌리기', stage: 'doing', brief: en ? 'Rerun the Kempe note check and compare it with the note' : '켐페 노트의 확인 계산을 다시 돌려 노트와 맞춰 본다',
+    now: en ? 'Waiting for permission to run the command' : '명령을 돌릴 허락을 기다리는 중', done: en ? 'The numbers in section 2 match the rerun' : '2절의 수가 다시 돌린 값과 같다', areas: 'notes/kempe', from: ['new'] },
+  { title: en ? 'Tidy the wording of section 2' : '2절 문장 다듬기', stage: 'todo', brief: en ? 'Shorten the derivation after the numbers are confirmed' : '수를 확인한 뒤 유도 설명을 줄인다' },
+] })
+
 function run(cmd, args, env = {}) {
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args, { cwd: root, stdio: 'inherit', env: { ...process.env, ...env } })
@@ -123,6 +134,10 @@ try {
     p.on('console', (m) => { if (m.type() === 'error' && !expected(m)) problems.push(`${current}: console ${m.text()} ${m.location().url ?? ''}`) })
   }
   watchErrors(page)
+  const seedWork = async (url, name) => {
+    const r = await fetch(`${base}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify(sampleWork(options.lang === 'en', url.includes('agent-central'))) })
+    if (!r.ok) problems.push(`${name}: 작업 설명을 적지 못함 (${r.status})`)
+  }
   let chat = ''
   let done = ''
   /** 잠시 보관한 예제 대화 (되돌릴 것) */
@@ -288,6 +303,8 @@ try {
         if (c.chat.state === 'waiting') break
         await new Promise((r) => setTimeout(r, 100))
       }
+      // 작업 설명 (12/24 명세 127 PR 2): 에이전트가 work_note로 하듯 작업 둘을 적는다. 첫 말은 첫 작업에 잇는다
+      if (chat) await seedWork(`api/agent-chats/${chat}/work`, name)
     }
     if (hash.includes('{done}') && !done) {
       // 노트를 고치고 끝난 대화 하나 (편집 자동 수락: 명령 허락에 "네"로 답한다). 바뀐 곳 패널을 보이려고
@@ -391,6 +408,8 @@ try {
       const line = (await (await fetch(`${base}api/agent-chats/${central}`)).json()).chat.items.find((x) => x.kind === 'debate')
       debate = line?.chat ?? ''
       if (!debate) problems.push(`${name}: 토론을 열지 못함`)
+      // 작업 설명 (12/24 명세 127 PR 2): 중앙이 직접 하는 일. 위에서 한 말은 모두 첫 작업에 잇는다
+      if (central) await seedWork('api/agent-central/work', name)
       for (let i = 0; debate && i < 80; i++) { const c = (await (await fetch(`${base}api/agent-chats/${debate}`)).json()).chat; if (c.state === 'idle') break; await new Promise((r) => setTimeout(r, 100)) }
     }
     if (name === 'feedback-agent') {

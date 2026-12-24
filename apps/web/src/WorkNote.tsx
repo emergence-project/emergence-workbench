@@ -1,0 +1,144 @@
+/**
+ * 작업 현황의 「작업 설명」 절 (12/24 명세 127 PR 2): 그 대화가 직접 하는 일. 에이전트가 work_note로 적고, 걸린 것(「반영 전 n」)은 서버가 화면을 읽을 때 계산한다.
+ * 줄은 관리하는 대화의 줄(WorkBoard.tsx)과 같은 틀(.cb-row)이다. 줄을 누르면 내 말(원문) · 바꿀 것 · 완료 조건 · 건드릴 영역 · 둔 곳 · 링크가 펼쳐진다.
+ * 차례는 사용자가 줄을 끌거나 「위로 · 아래로」로 정하고, 에이전트는 그 차례를 바꾸지 못한다. 다른 컴퓨터의 대화는 읽기만 한다.
+ */
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { agentChatsApi, type WorkBoard, type WorkRow, type WorkSaid } from './api'
+import { boardKey } from './centralBoard'
+import { sendToChat } from './ChatChips'
+import { flash } from './flash'
+import { relativeTime } from './format'
+import { t } from './i18n'
+import { Icon } from './icons'
+import { IconButton, TextButton } from './parts/Button'
+import { go } from './router'
+import { freshness, looseAttach, movedOrder, staleLines, steppedOrder, WORK_STAGE, workAttach, workGroups, workShown } from './workNoteRows'
+
+type Move = { drag(id: string | null): void; drop(to: string): void; step(id: string, by: -1 | 1): void; can(id: string, by: -1 | 1): boolean; from: string | null }
+
+/** 펼친 줄의 칸 하나: 이름과 글 */
+const Fact = ({ name, children }: { name: string; children: React.ReactNode }) => <><dt>{name}</dt><dd>{children}</dd></>
+
+/** 내 말: 원문 그대로와 한 때. 요약이 맞는지는 사용자가 이것과 견주어 본다 */
+function Said({ said }: { said: WorkSaid[] }) {
+  if (!said.length) return null
+  return (
+    <Fact name={t('내 말', 'My words')}>
+      {said.map((s) => <span key={s.at} className="cb-said" data-ui="작업 설명 내 말"><q>{s.text}</q> <span className="muted">{relativeTime(Date.parse(s.at))}</span></span>)}
+    </Fact>
+  )
+}
+
+/** 펼친 줄: 원본(명세 · 작업 노트 · 피드백 · PR)이 있으면 바꿀 것 · 완료 조건 · 건드릴 영역은 그 원본에 있어 여기 없다 (서버가 뺀다) */
+function Detail({ r, pick, move }: { r: WorkRow; pick(to: () => void): () => void; move?: Move }) {
+  return (
+    <div className="cb-detail" data-ui="작업 설명 자세히">
+      <dl className="cb-facts">
+        <Said said={r.said} />
+        {r.change && <Fact name={t('바꿀 것', 'To change')}>{r.change}</Fact>}
+        {r.done && <Fact name={t('완료 조건', 'Done when')}>{r.done}</Fact>}
+        {r.areas && <Fact name={t('건드릴 영역', 'Areas')}>{r.areas}</Fact>}
+        {r.place && <Fact name={t('둔 곳', 'Where')}>{r.place}</Fact>}
+        {r.spec && <Fact name={t('명세', 'Spec')}>{r.spec}</Fact>}
+      </dl>
+      <span className="cb-links" data-ui="작업 설명 링크">
+        {move?.can(r.id, -1) && <TextButton sm muted data-ui="작업 설명 위로" onClick={() => move.step(r.id, -1)}>{t('위로', 'Move up')}</TextButton>}
+        {move?.can(r.id, 1) && <TextButton sm muted data-ui="작업 설명 아래로" onClick={() => move.step(r.id, 1)}>{t('아래로', 'Move down')}</TextButton>}
+        {r.pr && (r.pr.url
+          ? <TextButton sm muted data-ui="대화 PR" href={r.pr.url} target="_blank" rel="noreferrer">PR #{r.pr.number} ›</TextButton>
+          : <span className="muted">PR #{r.pr.number}</span>)}
+        {r.feedback && <TextButton sm muted data-ui="작업 현황 피드백 보고서" onClick={pick(() => go({ page: 'feedback', key: r.feedback! }))}>{t('피드백 보고서 ›', 'Feedback report ›')}</TextButton>}
+        {r.task && <TextButton sm muted data-ui="작업 현황 작업 노트" onClick={pick(() => go({ page: 'task', rid: r.task!.rid, task: r.task!.id }))}>{t('작업 노트 ›', 'Task note ›')}</TextButton>}
+      </span>
+    </div>
+  )
+}
+
+/** 작업 한 줄: 점 · 제목 · 단계 · 물어보기, 아래에 요청 요약과 지금 */
+function WorkLine({ r, chat, onPick, move }: { r: WorkRow; chat: string; onPick?(): void; move?: Move }) {
+  const [open, setOpen] = useState(false)
+  const pick = (to: () => void) => () => { to(); onPick?.() }
+  const stage = WORK_STAGE[r.stage], stale = r.stale?.map((s) => s.why).join(' · ')
+  // 접힌 줄만 끈다: 펼친 줄의 글은 골라 복사할 수 있어야 한다
+  const drag = move && !open
+  return (
+    <div className={move?.from === r.id ? 'cb-item lifted' : 'cb-item'} data-ui="작업 설명 줄" data-ui-item={r.title}
+      {...(drag && {
+        draggable: true,
+        onDragStart: (e: React.DragEvent) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.id); move.drag(r.id) },
+        onDragEnd: () => move.drag(null),
+      })}
+      {...(move && { onDragOver: (e: React.DragEvent) => { if (move.from && move.from !== r.id) e.preventDefault() }, onDrop: (e: React.DragEvent) => { e.preventDefault(); move.drop(r.id) } })}>
+      <div className="cb-row">
+        <span className={`cb-mark ${stage.mark}`} role="img" aria-label={stage.name()} />
+        <button className="cb-title" data-ui="작업 설명 줄 펼치기" title={r.title} aria-expanded={open} onClick={() => setOpen(!open)}>{r.title}</button>
+        <span className={stale ? 'cb-stage stale' : 'cb-stage'} title={stale}>{stage.name()}{stale ? t(' · 반영 전', ' · not reflected') : ''}</span>
+        <IconButton sm muted className="cb-ask-btn tip-end" data-ui="작업 현황 물어보기" data-tip={t('이 작업에 대해 물어보기', 'Ask about this task')} aria-label={t(`물어보기: ${r.title}`, `Ask about ${r.title}`)}
+          onClick={pick(() => { void sendToChat(chat, workAttach(r)) })}>{Icon.spark}</IconButton>
+        {r.brief && <span className="cb-brief">{r.brief}</span>}
+        {r.now && r.stage !== 'done' && <span className="cb-now">{r.now}</span>}
+        {open && <Detail r={r} pick={pick} move={move} />}
+      </div>
+    </div>
+  )
+}
+
+/** 정리 전: 어느 작업에도 들지 않은 내 말을 원문 그대로 */
+function LooseLine({ s, chat, onPick }: { s: WorkSaid; chat: string; onPick?(): void }) {
+  return (
+    <div className="cb-item" data-ui="작업 설명 정리 전" data-ui-item={s.text.slice(0, 40)}>
+      <div className="cb-row">
+        <span className="cb-mark held" role="img" aria-label={t('정리 전', 'Not sorted')} />
+        <span className="cb-title cb-loose" title={s.text}>{s.text}</span>
+        <span className="cb-stage">{t('정리 전', 'Not sorted')} · {relativeTime(Date.parse(s.at))}</span>
+        <IconButton sm muted className="cb-ask-btn tip-end" data-ui="작업 현황 물어보기" data-tip={t('이 말에 대해 물어보기', 'Ask about this message')} aria-label={t('이 말에 대해 물어보기', 'Ask about this message')}
+          onClick={() => { void sendToChat(chat, looseAttach(s)); onPick?.() }}>{Icon.spark}</IconButton>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * 「작업 설명」 절. 보일 것이 없으면(작업도, 정리 전인 말도, 걸린 것도 없음) 숨긴다.
+ * chat = 이 작업 현황의 대화 (물어보기가 그 입력란에 붙이고, 차례를 그 대화에 적는다)
+ */
+export function WorkSection({ chat, work, onPick }: { chat: string; work: WorkBoard | undefined; onPick?(): void }) {
+  const client = useQueryClient()
+  const [why, setWhy] = useState(false), [more, setMore] = useState(false), [from, setFrom] = useState<string | null>(null)
+  if (!workShown(work)) return null
+  const { open, done } = workGroups(work), fresh = freshness(work)
+  const save = (order: string[] | undefined) => {
+    if (!order) return
+    agentChatsApi.workOrder(chat, order).then((b) => client.setQueryData(boardKey(chat), b), (e: Error) => flash(t(`차례를 바꾸지 못했습니다: ${e.message}`, `Could not change the order: ${e.message}`), undefined, { error: true }))
+  }
+  const move: Move | undefined = work.readonly || open.length < 2 ? undefined : {
+    from, drag: setFrom,
+    drop: (to) => { if (from && from !== to) save(movedOrder(work, from, to)); setFrom(null) },
+    step: (id, by) => save(steppedOrder(work, id, by)),
+    can: (id, by) => !!steppedOrder(work, id, by),
+  }
+  return (
+    <section className="cb-sec" data-ui="작업 설명">
+      <h3>
+        {t('작업 설명', 'Work description')} <span className="muted">{open.length}</span>
+        {fresh && (fresh.stale
+          ? <span className="cb-fresh stale"><TextButton inherit data-ui="작업 설명 반영 전" aria-expanded={why} onClick={() => setWhy(!why)}>{fresh.text} {why ? '⌄' : '›'}</TextButton></span>
+          : <span className="cb-fresh" data-ui="작업 설명 최신">{fresh.text}</span>)}
+      </h3>
+      {why && work.stale > 0 && (
+        <ul className="cb-why" data-ui="작업 설명 반영 전 까닭">
+          {staleLines(work).map((x) => <li key={x}>{x}</li>)}
+          <li className="muted">{work.readonly
+            ? t('다른 컴퓨터의 대화라 여기서는 읽기만 합니다.', 'This conversation runs on another computer, so it is read-only here.')
+            : t('에이전트가 다음 말을 받을 때 함께 읽고 고칩니다. 이것 때문에 대화를 깨우지는 않습니다.', 'The agent reads this with your next message and fixes it. The app does not wake the conversation for it.')}</li>
+        </ul>
+      )}
+      {open.map((r) => <WorkLine key={r.id} r={r} chat={chat} onPick={onPick} move={move} />)}
+      {work.loose.map((s) => <LooseLine key={s.at} s={s} chat={chat} onPick={onPick} />)}
+      {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 설명 끝난 요청" aria-expanded={more} onClick={() => setMore(!more)}>{t(`끝난 요청 ${done.length}`, `Finished requests ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
+      {more && done.map((r) => <WorkLine key={r.id} r={r} chat={chat} onPick={onPick} />)}
+    </section>
+  )
+}

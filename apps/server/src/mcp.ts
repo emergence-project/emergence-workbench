@@ -13,6 +13,7 @@ import { recordRows } from './recordRows.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { registerChatTools } from './mcpChats.js'
+import { registerWorkFor } from './mcpWork.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
 import { registerConceptEdit, type EditArgs } from './mcpConceptEdit.js'
 import { UnsummarizedCites } from '@rw/core/contract/papers'
@@ -479,6 +480,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   registerConceptEdit(server, { post: (url, payload) => post(base, f, url, payload), write, edits, approved, summary, w })
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
+  // 작업 설명 work_note (12/24 명세 127 PR 2): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
+  registerWorkFor(server, (url, payload) => post(base, f, url, payload), opts)
   // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다
   hideWrites(server, { research: !!(opts.appChat || opts.central), notes: !!opts.notesOff })
   if (opts.asked) hideForAsked(server, opts.asked)
