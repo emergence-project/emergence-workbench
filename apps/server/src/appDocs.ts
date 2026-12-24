@@ -14,6 +14,7 @@ import { ABOUT_MD_DIRS, ciOf, firstHeading, frontMatter, isProtected, linkSpecPr
 import type { AppDoc, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDraft } from '@rw/core/contract/appDocs'
 import { isInside } from './fsutil.js'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
+import { t } from './i18n.js'
 import { parseWorktrees, type RepoGh } from './repoStatus.js'
 
 const MAIN = 'refs/remotes/origin/main'
@@ -163,7 +164,9 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now }: 
       const list = raw.map((p): OpenPr => ({ number: p.number, title: p.title, body: p.body, branch: p.headRefName, oid: p.headRefOid, url: p.url, updatedAt: p.updatedAt, state: 'open', files: p.files.map((f) => f.path), trusted: !!me && !p.isCrossRepository && p.author.login === me, draft: p.isDraft, ci: ciOf(p.statusCheckRollup), auto: !!p.autoMergeRequest }))
       for (const k of missed) prTexts.delete(k)
       missed.clear()
-      prs = list; prsAt = iso(now()); prsError = null
+      prs = list; prsAt = iso(now())
+      // 계정을 모르면 누가 무엇을 맡았는지도 모른다
+      prsError = me ? null : t('이 컴퓨터의 GitHub 계정을 알 수 없습니다', 'The GitHub account of this computer is not known')
     } catch (e) {
       const err: unknown = e && typeof e === 'object' ? Reflect.get(e, 'stderr') : undefined
       prsError = (typeof err === 'string' && err.trim() ? err : e instanceof Error ? e.message : String(e)).trim().split('\n')[0]!.slice(0, 200)

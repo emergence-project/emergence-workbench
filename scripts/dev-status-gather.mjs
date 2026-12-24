@@ -8,7 +8,7 @@ import { linkSpecPrs, readSpecDoc } from '../packages/core/src/spec-doc.mjs'
 import { buildDevStatus, ciOf, readTodo, repoWeb, TODO_FILE } from '../packages/core/src/dev-status.mjs'
 
 const LIMIT_MS = 5000
-const MAX_TEXT = 1024 * 1024
+export const MAX_TEXT = 1024 * 1024
 const MAX_FOLDERS = 60
 const MAX_PRS = 20
 export const MAIN = 'refs/remotes/origin/main'
@@ -61,6 +61,7 @@ async function readMain(run, commit) {
 
 // ---------- 열린 PR ----------
 const REPO = 'repos/{owner}/{repo}'
+const NO_ACCOUNT = '이 컴퓨터의 GitHub 계정을 알 수 없음'
 /** gh pr list는 GraphQL을 쓴다. GraphQL을 막은 곳(클라우드 Claude Code 세션)에서는 같은 것을 REST(gh api)로 다시 받는다 */
 async function openPrs(run) {
   const rest = async (url) => {
@@ -69,25 +70,26 @@ async function openPrs(run) {
     try { return { ok: true, data: JSON.parse(r.out) } } catch { return { ok: false, why: 'gh api 출력을 읽지 못함' } }
   }
   const [r, who] = await Promise.all([run('gh', ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,headRefName,headRefOid,author,isCrossRepository,files,updatedAt,url,body,isDraft,statusCheckRollup,autoMergeRequest']), run('gh', ['api', 'user', '--jq', '.login'])])
-  // 이 컴퓨터의 계정을 모르면 모든 PR을 남의 것으로 본다
-  const me = who.ok ? who.out.trim() : ''
+  // 이 컴퓨터의 계정을 모르면 모든 PR을 남의 것으로 본다. 그러면 누가 무엇을 맡았는지도 모른다
+  const me = who.ok ? who.out.trim() : '', done = (prs) => ({ ok: true, prs, why: me ? null : NO_ACCOUNT })
   const shape = (p, checks) => ({
+    ...(p.filesMissing && { filesMissing: true }),
     number: p.number, title: p.title, body: p.body ?? '', branch: p.headRefName, oid: p.headRefOid, url: p.url, updatedAt: p.updatedAt, state: 'open', files: (p.files ?? []).map((f) => f.path),
     trusted: !!me && !p.isCrossRepository && p.author?.login === me, draft: !!p.isDraft, ci: ciOf(checks), auto: !!p.autoMergeRequest,
   })
-  if (r.ok) { try { return { ok: true, prs: JSON.parse(r.out).map((p) => shape(p, p.statusCheckRollup)) } } catch { return { ok: false, why: 'gh 출력을 읽지 못함' } } }
+  if (r.ok) { try { return done(JSON.parse(r.out).map((p) => shape(p, p.statusCheckRollup))) } catch { return { ok: false, why: 'gh 출력을 읽지 못함' } } }
   if (r.timedOut) return r
   const alt = await rest(`${REPO}/pulls?state=open&per_page=100`)
   if (!alt.ok) return r
   const prs = await Promise.all(alt.data.map(async (p, i) => {
-    const mine = !!me && p.user?.login === me && i < MAX_PRS
+    const own = !!me && p.user?.login === me, mine = own && i < MAX_PRS
     // 남의 PR은 수만 센다: 파일과 검사를 묻지 않는다
     const [files, checks] = mine ? await Promise.all([rest(`${REPO}/pulls/${p.number}/files?per_page=100`), rest(`${REPO}/commits/${p.head?.sha}/check-runs?per_page=100`)]) : [null, null]
-    return shape({ number: p.number, title: p.title, body: p.body, headRefName: p.head?.ref ?? '?', headRefOid: p.head?.sha ?? '', url: p.html_url ?? '', updatedAt: p.updated_at ?? new Date().toISOString(), files: files?.ok ? files.data.map((f) => ({ path: f.filename })) : [],
+    return shape({ number: p.number, title: p.title, body: p.body, headRefName: p.head?.ref ?? '?', headRefOid: p.head?.sha ?? '', url: p.html_url ?? '', updatedAt: p.updated_at ?? new Date().toISOString(), files: files?.ok ? files.data.map((f) => ({ path: f.filename })) : [], filesMissing: own && !files?.ok,
       isCrossRepository: !p.head?.repo || p.head.repo.full_name !== p.base?.repo?.full_name, author: p.user, isDraft: p.draft, autoMergeRequest: p.auto_merge },
     checks?.ok ? (checks.data.check_runs ?? []).map((c) => ({ __typename: 'CheckRun', name: c.name, startedAt: c.started_at, status: String(c.status).toUpperCase(), conclusion: String(c.conclusion ?? '').toUpperCase() })) : null)
   }))
-  return { ok: true, prs: prs.sort((a, b) => b.number - a.number) }
+  return done(prs.sort((a, b) => b.number - a.number))
 }
 
 // ---------- 초안 ----------
@@ -126,6 +128,13 @@ async function folderDrafts(run, root, chats) {
   return out
 }
 
+const link = (prs, m) => linkSpecPrs([...prs, ...m.merged], [...m.files].filter((p) => p.startsWith('.agents/specs/') && DOC.test(p)))
+/** 명세에 이은 PR만 모은다: 앱이 글을 줬을 때 이 폴더의 초안도 같은 PR로 상태를 읽는다 */
+export async function specLinks(run) {
+  const [m, open] = await Promise.all([readMain(run, MAIN), openPrs(run)])
+  return { linked: link(open.ok ? open.prs : [], m), why: open.why ?? null }
+}
+
 /** 앱 없이 모은 개발 현황 */
 export async function gather({ run, root, chats, feedback, at = new Date().toISOString() }) {
   const text = async (...a) => { const r = await run('git', a); return r.ok ? r.out.trim() : '' }
@@ -135,13 +144,13 @@ export async function gather({ run, root, chats, feedback, at = new Date().toISO
     Promise.all(['FETCH_HEAD', MAIN].map(async (n) => { try { return fs.statSync(path.resolve(root, await text('rev-parse', '--git-path', n))).mtimeMs } catch { return 0 } })),
   ])
   const prs = open.ok ? open.prs : []
-  const linked = linkSpecPrs([...prs, ...m.merged], [...m.files].filter((p) => p.startsWith('.agents/specs/') && DOC.test(p)))
+  const linked = link(prs, m)
   // main에 한 번이라도 있던 글은 초안이 아니다
   const fresh = (f) => DRAFT.test(f) && !m.files.has(f) && !m.updated.has(f)
   const fromPrs = await Promise.all(prs.filter((p) => p.trusted && /^[0-9a-f]{40,64}$/.test(p.oid)).flatMap((p) => p.files.filter(fresh).map((f) => ({ p, f }))).map(async ({ p, f }) => {
     const here = await run('git', ['cat-file', 'blob', `${p.oid}:${f}`])
     const r = here.ok ? here : await run('gh', ['api', '-H', 'Accept: application/vnd.github.raw+json', `${REPO}/contents/${f.split('/').map(encodeURIComponent).join('/')}?ref=${p.oid}`])
-    return { path: f, text: r.ok ? r.out : null, updated: p.updatedAt, id: `pr:${p.number}`, pr: p.number, where: { ko: `PR #${p.number}`, en: `PR #${p.number}` } }
+    return { path: f, text: r.ok && r.out.length <= MAX_TEXT ? r.out : null, updated: p.updatedAt, id: `pr:${p.number}`, pr: p.number, where: { ko: `PR #${p.number}`, en: `PR #${p.number}` } }
   }))
   const drafts = new Map()
   for (const d of [...fromPrs, ...folders.filter((x) => fresh(x.path))].filter((x) => x.text !== null)) {
@@ -153,7 +162,7 @@ export async function gather({ run, root, chats, feedback, at = new Date().toISO
   const status = buildDevStatus({
     specs: [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null }) })), ...drafts.values()],
     prs, merged: m.merged, todo: readTodo(m.texts.get(TODO_FILE) ?? ''), feedback, chats: null, version: tags.split('\n')[0] || null, repo: repoWeb(remote), at,
-    mainAt: main && last ? new Date(last).toISOString() : null, prsAt: open.ok ? at : null, prsError: open.ok ? null : open.why,
+    mainAt: main && last ? new Date(last).toISOString() : null, prsAt: open.ok ? at : null, prsError: open.why ?? null,
   })
-  return { status, linked, main: !!main }
+  return { status, linked, why: open.why ?? null, main: !!main }
 }

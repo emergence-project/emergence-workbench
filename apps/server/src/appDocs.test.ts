@@ -205,6 +205,11 @@ describe('서버 길', () => {
   })
   it('관리자가 아닌 앱의 나무는 404다', async () => {
     const app = buildApp({ configDir: path.join(tmp, 'config2'), outside: true, aboutRepo: { root, running: 'x' } })
-    try { expect((await app.inject('/api/app-docs/tree')).statusCode).toBe(404) } finally { await app.close() }
+    try {
+      expect((await app.inject('/api/app-docs/tree')).statusCode).toBe(404)
+      // 도구 dev_status가 그대로 전한다: 글이 없다가 아니라 이 앱에는 없는 화면이라고 말한다
+      const status = await app.inject('/api/app-docs/status')
+      expect([status.statusCode, status.json<{ error: string }>().error]).toEqual([404, expect.stringContaining('앱을 개발하는 사람이 설치한 앱에서만')])
+    } finally { await app.close() }
   })
 })

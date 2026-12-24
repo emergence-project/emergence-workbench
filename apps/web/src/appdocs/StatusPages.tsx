@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { STATUS_ROWS, TODO_FILE, type DevStatus, type StatusAsk, type StatusGroup, type StatusRow, type StatusSection, type StatusTo, type StatusTodo, type Words } from '@rw/core'
+import { STATUS_ROWS, TODO_FILE, type DevStatus, type StatusAsk, type StatusGroup, type StatusRow, type StatusSection, type StatusTo, type StatusTodo, type Words, unreadNote } from '@rw/core'
 import { appDocsApi } from '../api'
 import { lang, locale, t } from '../i18n'
 import { ObsidianMarkdown } from '../ObsidianMarkdown'
@@ -54,13 +54,16 @@ function StatusLine({ model, row }: { model: DocsModel; row: StatusRow }) {
 function Group({ model, group }: { model: DocsModel; group: StatusGroup }) {
   const name = say(group.name)
   return <div className="ad-group">
-    {name && <h3 className="side-label">{name} {group.count}</h3>}
+    {name && <h3 className="side-label">{name} {group.unknown ? t('모름', 'not known') : group.count}</h3>}
     {group.note && <p className="h-sub">{say(group.note)}</p>}
     <Rows rows={group.rows} unit={group.unit} draw={(r) => <StatusLine key={`${r.title}\0${r.sub.ko}`} model={model} row={r} />} />
   </div>
 }
 
-export const groupsShown = (s: StatusSection) => s.groups.filter((g) => g.rows.length > 0)
+/** 할 일 파일의 줄이 말없이 빠지지 않게 알린다 */
+const Unread = ({ s }: { s: DevStatus }) => { const note = unreadNote(s); return note && <p className="h-sub" role="status" data-ui="읽지 못한 할 일">{say(note)}</p> }
+
+export const groupsShown = (s: StatusSection) => s.groups.filter((g) => g.rows.length > 0 || g.unknown)
 
 export function StatusPage({ model }: { model: DocsModel }) {
   const query = useDevStatus(), [text, setText] = useState(false)
@@ -70,6 +73,7 @@ export function StatusPage({ model }: { model: DocsModel }) {
   return <>
     <p className="h-sub" data-ui="모은 때">{[s.version && t(`공개판 ${s.version}`, `Release ${s.version}`), t(`모은 때 ${at(s.at)}`, `Gathered ${at(s.at)}`), s.mainAt && t(`main을 받은 때 ${at(s.mainAt)}`, `main received ${at(s.mainAt)}`), s.prs.error && s.prs.at && t(`열린 PR은 ${at(s.prs.at)}에 받은 값`, `Open PRs as of ${at(s.prs.at)}`)].filter(Boolean).join(' · ')}
       {' · '}{t('사용자가 답하고 확인하는 곳은', 'The user answers and checks on')} <TextButton href={href({ page: 'docs' })}>{model.tab('home')?.name} ›</TextButton></p>
+    <Unread s={s} />
     {s.sections.map((x) => <Sec key={x.id} ui="개발 현황 갈래" name={say(x.name)} n={x.count}>
       {x.note && <p className="h-sub">{say(x.note)}</p>}
       {groupsShown(x).map((g) => <Group key={g.id} model={model} group={g} />)}
@@ -113,9 +117,10 @@ export function TodoPage({ model, id }: { model: DocsModel; id?: string | undefi
   const body = (s: DevStatus) => {
     const approved = s.sections.flatMap((x) => x.groups).find((g) => g.id === 'approved'), next = s.todos.next
     return <>
+      <Unread s={s} />
       {s.todos.mine.length > 0 && <Sec ui="내가 할 일" name={t('내가 할 일', 'My to-dos')} n={s.todos.mine.length}><Rows key={id ?? ''} rows={pickedFirst(s.todos.mine, id)} draw={(x) => <TodoLine key={x.id} model={model} x={x} open={x.id === id} />} /></Sec>}
       <Sec ui="다음" name={t('다음', 'Next')} n={next.length + (approved?.count ?? 0)}>
-        {!!approved?.rows.length && <Group model={model} group={approved} />}
+        {approved && (approved.rows.length > 0 || approved.unknown) && <Group model={model} group={approved} />}
         {list('ready', t('명세가 없는 할 일', 'To-dos without a spec'), next.filter((x) => !x.waits.length))}
         {list('waits', t('기다리는 할 일', 'Waiting to-dos'), next.filter((x) => x.waits.length))}
       </Sec>

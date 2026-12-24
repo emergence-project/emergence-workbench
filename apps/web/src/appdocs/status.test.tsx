@@ -33,7 +33,7 @@ const list: AppDocs = {
   todo: { mine: todos.mine.map(({ id, title }) => ({ id, title })), asks: todoAsks(todos).map(({ id, title, todo }) => ({ id, title, todo })) },
 }
 const pr = (number: number, trusted: boolean) => ({ number, title: trusted ? '우리 PR' : '남의 PR 제목', branch: `b${number}`, files: ['a.ts'], updatedAt: '2026-12-24T00:00:00Z', url: `https://github.com/a/b/pull/${number}`, trusted })
-const status = buildDevStatus({ specs: specs.map((x) => ({ spec: x })), prs: [pr(5, true), pr(6, false)], merged: [], todo: readTodo(TODO), chats: null, at: '2026-12-24T00:00:00Z' })
+const status = buildDevStatus({ specs: specs.map((x) => ({ spec: x })), prs: [pr(5, true), pr(6, false)], merged: [], todo: readTodo(TODO), chats: null, at: '2026-12-24T00:00:00Z', prsAt: '2026-12-24T00:00:00Z' })
 const reply: DevStatusReply = { status, text: devStatusText(status)!, recent: [S(2), S(1)] }
 const model = docsModel({ list, index: ABOUT_INDEX, about: [], lang: 'ko' })
 
@@ -70,6 +70,15 @@ describe('개발 현황 (C31)', () => {
     let at = 0
     for (const title of shown) { const i = reply.text.indexOf(title, at); expect(i, title).toBeGreaterThanOrEqual(at); at = i }
     for (const s of status.sections) { expect(html).toContain(`${s.name.ko}<span class="muted">${s.count}</span>`); expect(reply.text).toContain(`${s.name.ko} (${s.count})`) }
+  })
+  it('열린 PR을 받지 못했거나 읽지 못한 할 일이 있으면 화면도 그렇다고 말한다', () => {
+    const s = buildDevStatus({ specs: specs.map((x) => ({ spec: x })), prs: [], merged: [], todo: readTodo('## 잘못 적은 갈래\n- 잃을 뻔한 일\n'), at: '2026-12-24T00:00:00Z', prsError: 'gh 없음' }), other = new QueryClient()
+    other.setQueryData(qk.appDocsStatus, { ...reply, status: s, text: devStatusText(s)! })
+    for (const page of [<StatusPage model={model} />, <TodoPage model={model} />]) {
+      const out = renderToStaticMarkup(<QueryClientProvider client={other}>{page}</QueryClientProvider>)
+      expect(out).toMatch(/승인한 명세 모름.*누가 맡았는지 모릅니다/)
+      expect(out).toContain('읽지 못한 줄 1개: 「잃을 뻔한 일」')
+    }
   })
   it('다른 계정의 PR 제목은 나오지 않는다 (C41)', () => {
     expect(html).toContain('우리 PR')

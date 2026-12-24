@@ -11,21 +11,27 @@ export const TODO_FILE = '.agents/todo.md'
 export const STATUS_ROWS = 5
 /** PR이 이만큼 바뀌지 않으면 「멈춘 PR」이다 */
 export const STALLED_DAYS = 3
+/** 다섯 줄만 줄 때 제목과 한 줄의 길이. 갈래 이름을 주면 자르지 않는다 */
+const TITLE_MAX = 70
+const LINE_MAX = 220
 const FILES_SHOWN = 3
 const WORKS_SHOWN = 4
 const TODO_PARTS = { '내가 할 일': 'mine', 다음: 'next', 나중에: 'later' }
 const w = (ko, en) => ({ ko, en })
 
 // ---------- 할 일 파일 ----------
+/** 탭으로 들여 쓴 줄도 같게 읽는다 */
+const spaces = (l) => l.replace(/^[ \t]+/, (m) => m.replaceAll('\t', '    '))
 const dedent = (lines) => { const n = Math.min(...lines.filter((l) => l.trim()).map((l) => /^ */.exec(l)[0].length)); return Number.isFinite(n) ? lines.map((l) => l.slice(n)) : lines }
 const bare = (s) => s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/`([^`]*)`/g, '$1').replace(/\s+/g, ' ').trim()
 
 /**
  * 할 일 파일을 읽는다: 갈래(`## 내가 할 일` · `## 다음` · `## 나중에`)마다 `- **번호 제목.** 글` 한 줄씩.
+ * 세 갈래 밖에 적힌 줄은 unread에 모은다: 갈래 이름을 잘못 적은 할 일이 말없이 사라지지 않게.
  * 그 아래에 `- 기다림: 무엇`(앞의 일)이나 물음(`- Q1. …`, 명세의 「정할 것」과 같은 꼴)을 적으면 그 할 일은 기다린다. 물음에 `답:`이 있으면 기다리지 않는다
  */
 export function readTodo(text) {
-  const out = { mine: [], next: [], later: [] }
+  const out = { mine: [], next: [], later: [], unread: [] }
   let part = null, item = null
   const flush = () => {
     if (!item) return
@@ -38,7 +44,7 @@ export function readTodo(text) {
       if (wait) waits.push(bare(wait[1]))
       else (inQ ? asked : rest).push(l)
     }
-    const head = /^\*\*(.+?)\*\*[ \t]*([\s\S]*)$/.exec(item.first), title = bare(head ? head[1] : item.first).replace(/\.$/, '')
+    const head = /^\*\*(.+?)\*\*[ \t]*([\s\S]*)$/.exec(item.first), title = bare(head ? head[1] : item.first).replace(/\.$/, '').replace(/^(\d+)\.(?=\s)/, '$1')
     const number = /^(\d+)\s/.exec(title)?.[1]
     out[item.part].push({ id: number ?? title, number: number ? Number(number) : null, title, body: [head?.[2] ?? '', ...rest].join('\n').trim(), waits, questions: questionLines(asked.join('\n')) })
     item = null
@@ -47,7 +53,8 @@ export function readTodo(text) {
     const h = /^##[ \t]+(.+?)[ \t]*$/.exec(l), li = /^[-*][ \t]+(.+)$/.exec(l)
     if (h) { flush(); part = TODO_PARTS[h[1]] ?? null } else if (/^#/.test(l)) { flush(); part = null }
     else if (li && part) { flush(); item = { part, first: li[1], lines: [] } }
-    else if (item) item.lines.push(l)
+    else if (li) out.unread.push(bare(li[1].replaceAll('**', '')))
+    else if (item) item.lines.push(spaces(l))
   }
   flush()
   return out
@@ -57,7 +64,7 @@ export function readTodo(text) {
 export function openTodos(todo, specs) {
   const taken = new Set(specs.filter((s) => s.kind === 'spec' && !s.archived && !s.design && s.number !== null).map((s) => s.number))
   const list = (rows) => rows.filter((x) => x.number === null || !taken.has(x.number))
-  return { mine: list(todo.mine), next: list(todo.next), later: list(todo.later) }
+  return { mine: list(todo.mine), next: list(todo.next), later: list(todo.later), unread: todo.unread }
 }
 /** 할 일에 딸린, 아직 답하지 않은 물음. id로 물음 한 장을 연다 */
 export const todoAsks = (todos) => [...todos.next, ...todos.later].flatMap((x) => x.questions.filter((q) => !q.answer).map((q) => ({ id: `${x.id}#${q.id}`, title: q.text, todo: x.title, item: x, q })))
@@ -96,7 +103,8 @@ const join = (parts) => { const p = parts.filter(Boolean); return w(p.map((x) =>
 const same = (s) => w(s, s)
 const base = (p) => (p.endsWith('/') ? p : p.slice(p.lastIndexOf('/') + 1))
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
-const files = (list) => {
+const files = (list, missing = false) => {
+  if (!list.length && missing) return w('고치는 파일: 받지 못함', 'files: not received')
   if (!list.length) return w('고치는 파일: 적혀 있지 않음', 'files: not written')
   const names = list.slice(0, FILES_SHOWN).map(base).join(', '), more = list.length - FILES_SHOWN
   return w(`고치는 파일: ${names}${more > 0 ? ` 외 ${more}개` : ''}`, `files: ${names}${more > 0 ? ` and ${more} more` : ''}`)
@@ -133,7 +141,11 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   // 하는 중
   const doing = state('진행 중'), held = doing.filter((s) => s.spec.agents.length > 0), free = doing.filter((s) => !s.spec.agents.length), writing = state('작성 중')
   const shown = new Set([...live.flatMap((s) => s.spec.agents.map((a) => a.pr)), ...specs.flatMap((s) => s.prs ?? [])])
-  const loose = trusted.filter((p) => !shown.has(p.number)), stopped = trusted.filter(stalled)
+  const loose = trusted.filter((p) => !shown.has(p.number)), stopped = trusted.filter((p) => stalled(p) && !held.some((s) => s.spec.agents.some((a) => a.pr === p.number)))
+  // 맡은 일은 열린 PR에서 읽는다. PR을 다 읽지 못했으면 「맡은 이 없음」도 모르는 것이다
+  const lost = trusted.filter((p) => p.filesMissing && !shown.has(p.number)).length
+  const unsure = prsAt === null || prsError !== null ? w('열린 PR을 받지 못해', 'Open PRs were not received')
+    : lost ? w(`열린 PR ${lost}개의 바뀐 파일을 받지 못해`, `The changed files of ${lost} open PRs were not received`) : null
   const bar = (s) => { const c = s.spec.conditions; return c.total > 0 && w(`완료 조건 ${c.done}/${c.total}`, `conditions ${c.done}/${c.total}`) }
   const who = (s) => [...new Map(s.spec.agents.map((a) => {
     const c = chatOf(a.branch), name = a.name ? w(`${WHERE[a.where].ko} ${a.name}`, `${a.name} ${WHERE[a.where].en}`) : WHERE[a.where]
@@ -141,8 +153,8 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   })).values()]
   const still = (p) => stalled(p) && w(`${dayOf(p.updatedAt)} 뒤로 바뀌지 않음`, `unchanged since ${dayOf(p.updatedAt)}`)
   const specFiles = (s) => { const f = [...new Set(open(s).flatMap(own))]; return f.length ? f : s.spec.paths }
-  const specRow = (s, facts) => ({ title: s.spec.title, area: area(s), sub: join([...facts, files(specFiles(s))]), to: doc(s) })
-  const prRow = (p) => ({ title: p.title, area: [], sub: join([same(`PR #${p.number}`), still(p), p.draft && w('초안', 'draft'), p.ci ? CI[p.ci] : w('CI 받지 못함', 'CI not received'), p.auto && w('자동 합치기', 'auto-merge'), files(p.files)]), to: { kind: 'pr', url: p.url } })
+  const specRow = (s, facts) => ({ title: s.spec.title, area: area(s), sub: join([...facts, files(specFiles(s), open(s).some((p) => p.filesMissing))]), to: doc(s) })
+  const prRow = (p) => ({ title: p.title, area: [], sub: join([same(`PR #${p.number}`), still(p), p.draft && w('초안', 'draft'), p.ci ? CI[p.ci] : w('CI 받지 못함', 'CI not received'), p.auto && w('자동 합치기', 'auto-merge'), files(p.files, p.filesMissing)]), to: { kind: 'pr', url: p.url } })
   const works = [
     ...trusted.map((p) => { const s = live.find((x) => x.spec.agents.some((a) => a.pr === p.number)); return { name: `PR #${p.number}${s ? ` ${called(s.spec)}` : ''}`, files: own(p) } }),
     ...[...held, ...writing].filter((s) => !open(s).some((p) => own(p).length)).map((s) => ({ name: called(s.spec), files: s.spec.paths })),
@@ -171,6 +183,8 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   const ready = todos.next.filter((x) => !waitsFor(x).length), waiting = todos.next.filter((x) => waitsFor(x).length), approved = state('승인함')
   const todoRow = (x, sub = same('')) => ({ title: x.title, area: [], sub, to: { kind: 'todo', id: x.id } })
   const group = (id, name, rows, { note = null, count = rows.length, unit = null } = {}) => ({ id, name, note, count, unit, rows })
+  /** 맡은 이가 없다고 말하는 갈래: 모르면 줄 대신 까닭을 보인다 */
+  const unclaimed = (id, name, list, row, o) => (unsure && list.length ? { ...group(id, name, [], { note: w(`${unsure.ko} 이 명세 ${list.length}개를 누가 맡았는지 모릅니다. 새로 맡기 전에 GitHub에서 열린 PR을 봅니다.`, `${unsure.en}, so it is not known who holds these ${list.length} specs. Check the open PRs on GitHub before you take one.`) }), unknown: true } : group(id, name, list.map(row), o))
   const section = (id, name, note, groups) => ({ id, name, note, count: groups.filter((g) => g.id !== 'clash').reduce((n, g) => n + g.count, 0), groups })
   return {
     at, mainAt, version, prs: { at: prsAt, error: prsError }, chats: chats !== null,
@@ -192,8 +206,8 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
         group('mine', w('사용자가 할 일', "User's to-dos"), todos.mine.map((x) => todoRow(x, w('에이전트가 대신할 수 없음', 'agents cannot do it')))),
       ]),
       section('ready', w('시작할 수 있는 일', 'Ready to start'), w('맡으면 명세 줄이 든 초안 PR을 먼저 엽니다.', 'Open a draft PR with the spec line first.'), [
-        group('resume', w('이어받을 명세', 'Specs to take over'), free.map((s) => specRow(s, [bar(s)])), { note: w('시작했지만 지금 맡은 에이전트도 열린 PR도 없습니다.', 'Started, but no agent or open PR has it now.') }),
-        group('approved', w('승인한 명세', 'Approved specs'), approved.map((s) => ({ title: s.spec.title, area: area(s), sub: same(''), to: doc(s) }))),
+        unclaimed('resume', w('이어받을 명세', 'Specs to take over'), free, (s) => specRow(s, [bar(s)]), { note: w('시작했지만 지금 맡은 에이전트도 열린 PR도 없습니다.', 'Started, but no agent or open PR has it now.') }),
+        unclaimed('approved', w('승인한 명세', 'Approved specs'), approved, (s) => ({ title: s.spec.title, area: area(s), sub: same(''), to: doc(s) })),
         ...(feedback === null ? [] : [group('feedback', w('피드백', 'Feedback'), feedback > 0 ? [{ title: `에이전트 차례인 피드백 ${feedback}개`, area: [], sub: w('피드백 화면에서 하나씩 맡음', 'taken one at a time on the feedback screen'), to: { kind: 'feedback' } }] : [], { count: feedback })]),
         group('todo', w('할 일', 'To-dos'), ready.map((x) => todoRow(x))),
       ]),
@@ -206,13 +220,20 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
     later: todos.later.length,
     todos: { mine: todos.mine.map(shape), next: todos.next.map(shape), later: todos.later.map(shape) },
     questions,
+    unread: todo.unread,
   }
   function shape(x) { return { id: x.id, number: x.number, title: x.title, body: x.body, waits: waitsFor(x) } }
 }
 
 // ---------- 에이전트가 받는 글 ----------
-/** 화면의 한 줄과 같은 글: 제목 (영역 · 설명) */
-export const statusLine = (r) => { const sub = [...r.area, r.sub.ko].filter(Boolean).join(' · '); return `- ${r.title}${sub ? ` (${sub})` : ''}` }
+/** 화면의 한 줄과 같은 글: 제목 (영역 · 설명). short면 길이를 줄인다. 겹치는 파일의 경로는 자르지 않는다 */
+export const statusLine = (r, short = false) => {
+  const title = short && r.to ? cut(r.title, TITLE_MAX) : r.title, sub = [...r.area, r.sub.ko].filter(Boolean).join(' · ')
+  return `- ${title}${sub ? ` (${short ? cut(sub, Math.max(40, LINE_MAX - title.length)) : sub})` : ''}`
+}
+/** 할 일 파일에서 읽지 못한 줄을 알리는 글 */
+export const unreadNote = (s) => (s.unread.length ? w(`${TODO_FILE}에서 읽지 못한 줄 ${s.unread.length}개: 「${cut(s.unread[0], 40)}」${s.unread.length > 1 ? ' 등' : ''}. 갈래 이름은 ${Object.keys(TODO_PARTS).join(' · ')}만 쓴다.`,
+  `${s.unread.length} lines of ${TODO_FILE} were not read, such as "${cut(s.unread[0], 40)}". Use only these section names: ${Object.keys(TODO_PARTS).join(', ')}.`) : null)
 const stamp = (iso) => new Date(iso).toLocaleString('sv-SE', { hour12: false }).slice(0, 16)
 const COMMAND = 'pnpm agent:dev-status'
 
@@ -227,16 +248,17 @@ export function devStatusText(s, only = null) {
     [s.version && `공개판 ${s.version}`, `모은 때 ${stamp(s.at)}`, s.mainAt && `main을 받은 때 ${stamp(s.mainAt)}`].filter(Boolean).join(' · '),
     ...(s.chats ? [] : ['앱 없이 모음: 대화와 그 물음은 빠짐']),
     ...(s.prs.error ? [`GitHub의 열린 PR을 받지 못함: ${s.prs.error}${s.prs.at ? ` — 아래는 ${stamp(s.prs.at)}에 받은 값` : ' — 열린 PR은 빠짐'}`] : []),
+    ...(unreadNote(s) ? [unreadNote(s).ko] : []),
   ]
   const groupText = (g) => [
-    ...(g.name.ko ? ['', `### ${g.name.ko} (${g.count})`] : []), ...(g.note ? [g.note.ko] : []), ...g.rows.slice(0, limit).map(statusLine),
+    ...(g.name.ko ? ['', `### ${g.name.ko} (${g.unknown ? '모름' : g.count})`] : []), ...(g.note ? [g.note.ko] : []), ...g.rows.slice(0, limit).map((r) => statusLine(r, !only)),
     ...(g.rows.length > limit ? [`외 ${g.unit ? `${g.unit.ko} ` : ''}${g.rows.length - limit}개: \`${COMMAND} ${g.name.ko.includes(' ') ? `"${g.name.ko}"` : g.name.ko}\``] : []),
   ]
   const out = [...head]
   if (name === '나중에' || name === '나중에 할 것') return [...out, '', `## 나중에 (${s.later})`, ...s.todos.later.map((x) => `- ${x.title}`)].join('\n')
   let found = !name
   for (const x of s.sections) {
-    const groups = x.groups.filter((g) => g.rows.length && (!name || x.name.ko === name || g.name.ko === name))
+    const groups = x.groups.filter((g) => (g.rows.length || g.unknown) && (!name || x.name.ko === name || g.name.ko === name))
     if (name && x.name.ko !== name && !x.groups.some((g) => g.name.ko === name)) continue
     found = true
     out.push('', `## ${x.name.ko} (${x.count})`, ...(x.note ? [x.note.ko] : []), ...(groups.length ? groups.flatMap(groupText) : ['없음']))

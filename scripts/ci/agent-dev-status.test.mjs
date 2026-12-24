@@ -22,6 +22,7 @@ const OPEN = [
   pr(12, { title: '도는 PR', autoMergeRequest: { mergeMethod: 'SQUASH' }, statusCheckRollup: [check('SUCCESS'), check('run')] }),
   pr(13, { title: '남이 연 PR', author: { login: 'other' } }),
   pr(14, { title: '맡은 PR', body: '명세: .agents/specs/2-yes.md · PR 1' }),
+  pr(15, { title: '이 폴더에서 고친 명세의 PR', body: '명세: .agents/specs/3-no.md · PR 1' }),
 ]
 
 before(() => {
@@ -49,12 +50,13 @@ before(() => {
   fs.writeFileSync(path.join(repo, 'changed.txt'), 'x')
   // 이 폴더에서만 고친 글: 상태는 main에서 읽고, 고침은 「이 폴더의 초안」에 보인다
   spec('3-no.md', '# 3 여기서 승인으로 고친 명세\n\n**승인.** 2026-12-11 「좋아」\n')
-  // 가짜 gh: FAKE_GH=fail이면 실패, graphql이면 pr list만 실패
+  // 가짜 gh: FAKE_GH=fail이면 실패, graphql이면 pr list만 실패, nouser면 계정만 실패
   fs.writeFileSync(path.join(tmp, 'open.json'), JSON.stringify(OPEN))
   const mine = { full_name: 'o/r' }
   fs.writeFileSync(path.join(tmp, 'rest-open.json'), JSON.stringify([
     { number: 21, title: 'REST 실패한 PR', user: { login: 'me' }, head: { ref: 'e', sha: 'bad1', repo: mine }, base: { repo: mine }, html_url: 'https://github.com/o/r/pull/21', updated_at: now, auto_merge: { merge_method: 'squash' } },
     { number: 22, title: 'REST 검사 못 받은 PR', user: { login: 'me' }, head: { ref: 'f', sha: 'gone', repo: mine }, base: { repo: mine }, html_url: 'https://github.com/o/r/pull/22', updated_at: now, auto_merge: null },
+    { number: 24, title: 'REST 파일 못 받은 PR', user: { login: 'me' }, head: { ref: 'g', sha: 'bad1', repo: mine }, base: { repo: mine }, html_url: 'https://github.com/o/r/pull/24', updated_at: now, auto_merge: null },
     { number: 23, title: 'REST fork의 PR', user: { login: 'me' }, head: { ref: 'f', sha: 'x', repo: { full_name: 'z/r' } }, base: { repo: mine }, html_url: 'https://github.com/o/r/pull/23', updated_at: now, auto_merge: null },
   ]))
   fs.writeFileSync(path.join(tmp, 'checks.json'), JSON.stringify({ check_runs: [{ status: 'completed', conclusion: 'success' }, { status: 'completed', conclusion: 'failure' }] }))
@@ -62,7 +64,8 @@ before(() => {
 if [ "$FAKE_GH" = fail ]; then echo "error connecting to api.github.com" >&2; exit 1; fi
 case "$*" in
   "pr "*) if [ "$FAKE_GH" = graphql ]; then echo "HTTP 403: GitHub GraphQL is not available" >&2; exit 1; fi; cat "${tmp}/open.json";;
-  "api user"*) echo me;;
+  "api user"*) if [ "$FAKE_GH" = nouser ]; then exit 1; fi; echo me;;
+  *"/pulls/24/files"*) echo "HTTP 502" >&2; exit 1;;
   *"/commits/gone/"*) echo "HTTP 404: Not Found" >&2; exit 1;;
   *"/check-runs"*) cat "${tmp}/checks.json";;
   *"/files"*) echo '[{"filename":"apps/x.ts"}]';;
@@ -113,7 +116,7 @@ test('앱 없이 갈래마다 모으고, 상태는 이 폴더가 아니라 origi
   assert.match(section(out, '최근 합친 것'), /- 합친 것 \(PR #1 · /)
   assert.equal(group(out, '피드백'), '', '피드백 폴더가 없으면 뺀다')
   assert.match(section(out, '이 폴더'), /브랜치 `work` · 고친 파일 2개/)
-  assert.match(group(out, '이 폴더의 초안'), /- 3 여기서 승인으로 고친 명세 \(승인함/)
+  assert.match(group(out, '이 폴더의 초안'), /- 3 여기서 승인으로 고친 명세 \(진행 중/)
 })
 
 test('갈래마다 다섯 줄을 넘지 않고, 갈래 이름을 주면 모두 준다', () => {
@@ -129,12 +132,24 @@ test('갈래마다 다섯 줄을 넘지 않고, 갈래 이름을 주면 모두 �
 test('gh가 안 되면 까닭을 적고 저장소의 글로 나머지를 찍는다', () => {
   const out = run({ gh: 'fail' })
   assert.match(out, /열린 PR을 받지 못함: error connecting.* — 열린 PR은 빠짐/)
-  assert.match(group(out, '승인한 명세'), /2 승인한 명세/)
   assert.match(section(out, '최근 합친 것'), /합친 것/)
+  assert.match(group(out, '이 폴더의 초안'), /상태가 다를 수 있음: error connecting/)
+})
+
+test('열린 PR이나 계정을 모르면 맡은 명세를 시작할 수 있는 일로 보이지 않고 까닭을 적는다', () => {
+  for (const gh of ['fail', 'nouser']) {
+    const out = run({ gh }), approved = group(out, '승인한 명세')
+    assert.match(approved, /^### 승인한 명세 \(모름\)\n열린 PR을 받지 못해 이 명세 2개를 누가 맡았는지 모릅니다/, gh)
+    assert.doesNotMatch(section(out, '시작할 수 있는 일'), /2 승인한 명세/, gh)
+  }
+  assert.match(run({ gh: 'nouser' }), /이 컴퓨터의 GitHub 계정을 알 수 없음/)
+  assert.doesNotMatch(run(), /모름/)
 })
 
 test('GraphQL을 막은 곳에서는 REST로 열린 PR과 CI를 받는다', () => {
-  const loose = group(run({ gh: 'graphql' }), '명세 없이 열린 PR')
+  const out = run({ gh: 'graphql' }), loose = group(out, '명세 없이 열린 PR')
+  assert.match(loose, /- REST 파일 못 받은 PR \(PR #24 · .*고치는 파일: 받지 못함\)/)
+  assert.match(group(out, '승인한 명세'), /열린 PR 1개의 바뀐 파일을 받지 못해/)
   assert.match(loose, /- REST 실패한 PR \(PR #21 · CI 실패 · 자동 합치기 · 고치는 파일: x\.ts\)/)
   assert.match(loose, /- REST 검사 못 받은 PR \(PR #22 · CI 받지 못함/)
   assert.match(loose, /다른 계정이 연 PR 1개/)
@@ -163,7 +178,10 @@ test('앱이 켜져 있으면 열쇠를 들고 앱에 물어 그 글을 그대�
   const ask = (args = []) => new Promise((resolve) => { let out = ''; const p = spawn(process.execPath, [script, ...args], { cwd: repo, env: env({ config }) }); p.stdout.on('data', (d) => { out += d }); p.on('close', () => resolve(out)) })
   try {
     info(`http://127.0.0.1:${port}`)
-    assert.match(await ask(), /^# 개발 현황\n\n앱이 준 글\n\n## 이 폴더/)
+    const given = await ask()
+    assert.match(given, /^# 개발 현황\n\n앱이 준 글\n\n## 이 폴더/)
+    // 앱이 글을 줘도 이 폴더의 초안은 같은 PR로 상태를 읽는다
+    assert.match(group(given, '이 폴더의 초안'), /- 3 여기서 승인으로 고친 명세 \(진행 중/)
     assert.equal(await ask(['정할 것']), '# 개발 현황\n\n앱이 준 글\n')
     assert.deepEqual(seen, [['/api/app-docs/status', 'k'], [`/api/app-docs/status?name=${encodeURIComponent('정할 것').replace('%20', '+')}`, 'k']])
     status = 404

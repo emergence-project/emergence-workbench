@@ -40,7 +40,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   app.get('/api/app-docs/status', replies(DevStatusReply), async (req): Promise<DevStatusReply> => {
     const q = parseBody(DevStatusQuery, req.query)
     const r = await devStatus(docs, { chats: statusChats(ctx.agentChats?.list() ?? []), feedback: feedback(), at: new Date().toISOString() }, q.name)
-    if (r === undefined) throw missing()
+    if (r === undefined) throw new WorkbenchError(404, t('개발 현황은 앱을 개발하는 사람이 설치한 앱에서만 볼 수 있습니다. 이 앱에는 없습니다', 'The development status is only available in the app developer’s installation. This app does not have it'))
     if (!r) throw new WorkbenchError(404, t('개발 현황에 없는 갈래 이름입니다', 'No such section in the dev status'))
     return r
   })

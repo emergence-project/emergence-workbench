@@ -20,11 +20,13 @@ const Status: z.ZodType<DevStatus> = z.object({
     groups: z.array(z.object({
       id: z.string(), name: Words, note: Words.nullable(), count: z.number().int(), unit: Words.nullable(),
       rows: z.array(z.object({ title: z.string(), area: z.array(z.string()), sub: Words, to: To.nullable() }).strict()),
+      unknown: z.boolean().optional(),
     }).strict()),
   }).strict()),
   later: z.number().int(),
   todos: z.object({ mine: z.array(Todo), next: z.array(Todo), later: z.array(Todo) }).strict(),
   questions: z.array(z.object({ id: z.string(), title: z.string(), background: nullable, options: z.array(z.object({ name: z.string(), text: nullable }).strict()), source: Words, to: To }).strict()),
+  unread: z.array(z.string()),
 }).strict()
 
 /** name = 갈래 이름 (「정할 것」): 그 갈래의 줄을 모두 준다 */

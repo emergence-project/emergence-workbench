@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildDevStatus, devStatusText, readTodo, statusLine, statusNames, type DevStatusInput, type StatusPr } from './dev-status.mjs'
 import { linkSpecPrs, readSpecDoc } from './spec-doc.mjs'
@@ -25,7 +27,7 @@ function status(specs: S[] = [], prs: StatusPr[] = [], todo = '', o: Partial<Dev
   const linked = linkSpecPrs(prs.map((p) => ({ ...p, state: 'open' as const })), specs.map((s) => s.file))
   return buildDevStatus({
     specs: specs.map((s) => ({ spec: readSpecDoc(s.text, { file: s.file, prs: linked }), ...(s.from && { from: s.from, where: { ko: '어느 폴더', en: 'a folder' } }) })),
-    prs, merged: [], todo: readTodo(todo), at, ...o,
+    prs, merged: [], todo: readTodo(todo), at, prsAt: at, ...o,
   })
 }
 const group = (s: ReturnType<typeof status>, id: string) => s.sections.flatMap((x) => x.groups).find((g) => g.id === id)!
@@ -41,6 +43,25 @@ describe('할 일 파일', () => {
     expect(t.next[0]!.body).not.toContain('기다림')
     expect(t.next[1]).toMatchObject({ id: '번호 없는 일', number: null, questions: [{ id: 'Q1', text: '어느 쪽?', background: '까닭', options: [{ name: '가', text: '추천' }, { name: '나', text: null }], answer: null }] })
     expect(t.later).toMatchObject([{ title: '그냥 한 줄' }])
+  })
+  it('세 갈래 밖의 줄은 말없이 빠지지 않는다: 개발 현황이 맨 위에 알린다', () => {
+    const s = status([], [], '## 다음 할 일\n\n- **7 잃을 뻔한 일.** 글\n  - 기다림: 무엇\n- 또\n\n## 다음\n\n- **8 읽는 일.**\n')
+    expect(s.unread).toEqual(['7 잃을 뻔한 일. 글', '또'])
+    expect(devStatusText(s)).toContain('.agents/todo.md에서 읽지 못한 줄 2개: 「7 잃을 뻔한 일. 글」 등')
+    expect(devStatusText(status([], [], '## 다음\n- 가\n'))).not.toContain('읽지 못한')
+  })
+  it('이 저장소의 할 일 파일에서 모든 줄을 읽고, 물음과 기다림을 놓치지 않는다', () => {
+    const text = fs.readFileSync(path.resolve(import.meta.dirname, '../../../.agents/todo.md'), 'utf8'), t = readTodo(text), all = [...t.mine, ...t.next, ...t.later]
+    const n = (re: RegExp) => text.match(re)?.length ?? 0
+    expect(t.unread).toEqual([])
+    expect(all).toHaveLength(n(/^[-*][ \t]/gm))
+    expect(all.flatMap((x) => x.questions)).toHaveLength(n(/^\s+[-*][ \t]+(?:\*\*)?Q\d+\./gm))
+    expect(all.flatMap((x) => x.waits)).toHaveLength(n(/^\s+[-*][ \t]+기다림:/gm))
+    expect(new Set(all.map((x) => x.id)).size).toBe(all.length)
+  })
+  it('탭으로 들여 쓴 기다림 · 물음과, 점이 붙은 번호도 읽는다', () => {
+    const t = readTodo('## 다음\n\n- **5. 점이 있는 번호.**\n\t- Q1. 어느 쪽?\n\t\t- 배경: 까닭\n\t\t- 선택: 가 — 추천\n- **6 나.**\n\t- 기다림: 앞의 일\n- **3.5 배율.**\n')
+    expect(t.next).toMatchObject([{ id: '5', number: 5, title: '5 점이 있는 번호', questions: [{ id: 'Q1', background: '까닭', options: [{ name: '가' }] }] }, { id: '6', waits: ['앞의 일'] }, { number: null, title: '3.5 배율' }])
   })
   it('기다리는 할 일은 「시작할 수 있는 일」에 없고, 답하면 옮겨 간다', () => {
     const text = (answer: string) => `## 다음\n\n- **1 가.**\n  - Q1. 어느 쪽?${answer}\n- **2 나.**\n  - 기다림: 앞의 일\n- **3 다.**\n`
@@ -72,6 +93,25 @@ describe('갈래', () => {
     expect(titles(s, 'approved')).toEqual(['3 승인한'])
     expect(titles(s, 'resume')).toEqual(['4 이어받을'])
     expect(titles(s, 'loose')).toEqual(['PR 10'])
+  })
+  it('열린 PR을 받지 못했으면 맡은 이가 없다고 말하지 않고, 까닭을 적는다', () => {
+    const specs = [{ file: f(3), text: specText('3 승인한') }, { file: f(4), text: specText('4 이어받을', { conds: '- [x] C1. 된다(시험).\n  - 근거: #8\n- [ ] C2. 또(시험).' }) }]
+    const known = status(specs)
+    expect([titles(known, 'approved'), titles(known, 'resume')]).toEqual([['3 승인한'], ['4 이어받을']])
+    // 받지 못함 · 앞서 받은 값만 있음 · 묻지 않음 · 한 PR의 파일을 받지 못함
+    for (const s of [status(specs, [], '', { prsAt: null, prsError: 'gh 없음' }), status(specs, [], '', { prsError: '늦음' }), status(specs, [], '', { prsAt: null }), status(specs, [pr(1, { files: [], filesMissing: true })])]) {
+      const text = devStatusText(s)!
+      for (const id of ['approved', 'resume']) expect(group(s, id)).toMatchObject({ rows: [], count: 0, unknown: true })
+      expect(text).toMatch(/### 이어받을 명세 \(모름\)\n.*받지 못해 이 명세 1개를 누가 맡았는지 모릅니다/)
+      expect(text).not.toContain('- 4 이어받을')
+      expect(devStatusText(s, '승인한 명세')).toContain('누가 맡았는지 모릅니다')
+    }
+    expect(group(status([], [pr(1, { files: [], filesMissing: true })]), 'loose').rows[0]!.sub.ko).toContain('고치는 파일: 받지 못함')
+  })
+  it('맡은 명세의 멈춘 PR은 하는 중에만 나온다', () => {
+    const s = status([{ file: f(1), text: specText('1 만드는') }], [pr(9, { files: [f(1), 'apps/a.ts'], updatedAt: long }), pr(2, { updatedAt: long })])
+    expect(group(s, 'building').rows[0]!.sub.ko).toMatch(/12\/20 뒤로 바뀌지 않음/)
+    expect(titles(s, 'stalled')).toEqual(['PR 2'])
   })
   it('사흘 넘게 바뀌지 않은 PR은 멈춘 PR이다. 대화가 일하는 중이면 아니다', () => {
     const s = status([], [pr(1, { updatedAt: long }), pr(2)])
@@ -109,12 +149,20 @@ describe('에이전트가 받는 글', () => {
   it('갈래마다 다섯 줄을 넘지 않고, 이름을 주면 모두 온다', () => {
     const s = status([], [], todo), text = devStatusText(s)!
     expect(text).toContain('### 할 일 (7)')
-    expect(text.split('\n').filter((l) => l.startsWith('- '))).toEqual(group(s, 'todo').rows.slice(0, 5).map(statusLine))
+    expect(text.split('\n').filter((l) => l.startsWith('- '))).toEqual(group(s, 'todo').rows.slice(0, 5).map((r) => statusLine(r)))
     expect(text).toContain('외 2개: `pnpm agent:dev-status "할 일"`')
     expect(devStatusText(s, '할 일')!.split('\n').filter((l) => l.startsWith('- '))).toHaveLength(7)
     expect(devStatusText(s, '나중에')).toContain('- 훗날')
     expect(devStatusText(s, '없는 이름')).toBeNull()
     for (const n of statusNames(s)) expect(devStatusText(s, n), n).not.toBeNull()
+  })
+  it('한 줄의 길이를 줄이고, 갈래 이름을 주면 모두 준다', () => {
+    const wait = '기다리는 까닭 '.repeat(60).trim(), title = '긴 제목 '.repeat(40).trim(), s = status([], [], `## 다음\n\n- **${title}.**\n  - 기다림: ${wait}\n`)
+    const line = devStatusText(s)!.split('\n').find((l) => l.startsWith('- 긴 제목'))!
+    expect(line.length).toBeLessThanOrEqual(230)
+    expect(line).toMatch(/… \(기다리는.*…\)$/)
+    expect(devStatusText(s, '기다리는 일')).toContain(`- ${title} (${wait})`)
+    expect(group(s, 'blocked').rows[0]).toMatchObject({ title, sub: { ko: wait } })
   })
   it('앱이 꺼져 있으면 대화에 관한 줄만 빠지고 맨 위에 적는다', () => {
     const chats = [{ id: 'c', title: '고치는 대화', branch: pr(1).branch, state: 'running', live: true }, { id: 'd', title: '묻는 대화', state: 'idle', live: false, question: '어느 쪽으로 할까요?' }]

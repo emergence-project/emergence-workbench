@@ -61,7 +61,7 @@ beforeAll(() => {
 })
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
-const reader = () => appDocsReader({ root, admin: true, chats, gh })
+const reader = (run = gh) => appDocsReader({ root, admin: true, chats, gh: run })
 const ask = (o: Partial<Parameters<typeof devStatus>[1]> = {}, name?: string) => devStatus(reader(), { chats: null, feedback: null, at: now, ...o }, name)
 const outside = (cwd: string, ...args: string[]) => new Promise<string>((resolve, reject) => {
   execFile(process.execPath, [script, ...args], { cwd, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, RW_CONFIG_DIR: config, INIT_CWD: cwd } }, (e, out) => (e ? reject(e) : resolve(out)))
@@ -116,6 +116,14 @@ describe('개발 현황', () => {
     expect(t).toMatch(/1 명세 1 \(.*대화 「고치는 대화」\(일하는 중\)/)
     expect(t).toContain('- 색을 고를까요? (대화 「묻는 대화」')
     expect(t).not.toMatch(/연구 비밀|연구 물음|앱 없이 모음/)
+  })
+  it('열린 PR이나 계정을 받지 못하면 맡은 명세를 시작할 수 있는 일로 보이지 않는다', async () => {
+    const fail: RepoGh = async () => { throw new Error('gh 없음') }, nobody: RepoGh = async (d, a) => (a[1] === 'user' ? fail(d, a) : gh(d, a))
+    for (const run of [fail, nobody]) {
+      const r = (await devStatus(reader(run), { chats: null, feedback: null, at: now }))!
+      expect(group(r.status, 'approved')).toMatchObject({ rows: [], unknown: true })
+      expect(r.text.split('## 시작할 수 있는 일')[1]!.split('\n## ')[0]).not.toContain('- 1 명세 1')
+    }
   })
   it('관리자 앱이 아니면 없고, 없는 갈래는 null이다', async () => {
     expect(await devStatus(appDocsReader({ root, admin: false }), { chats: null, feedback: null, at: now })).toBeUndefined()

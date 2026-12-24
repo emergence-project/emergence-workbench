@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { readSpecDoc } from '../packages/core/src/spec-doc.mjs'
 import { devStatusText, STATUS_ROWS, statusNames } from '../packages/core/src/dev-status.mjs'
-import { gather, MAIN, runner } from './dev-status-gather.mjs'
+import { gather, MAIN, MAX_TEXT, runner, specLinks } from './dev-status-gather.mjs'
 
 const UNTIL = Date.now() + 13_000
 const APP_MS = 4000
@@ -44,7 +44,7 @@ async function feedbackTurns() {
 }
 
 /** 이 폴더: 브랜치와, main과 다르게 고친 명세 · 목표. 상태는 main에서 읽으므로 이 폴더의 고침은 여기에만 보인다 */
-function here(linked) {
+async function here(links) {
   try {
     const branch = gitSync(root, 'branch', '--show-current') || '(브랜치 없음)'
     const changed = gitSync(root, 'status', '--porcelain').split('\n').filter(Boolean).length
@@ -55,9 +55,12 @@ function here(linked) {
       const from = gitSync(root, 'merge-base', 'HEAD', MAIN), dirs = ['--', '.agents/specs', '.agents/goals']
       drafts = [...new Set([...gitSync(root, '-c', 'core.quotepath=false', 'diff', '--name-only', '--diff-filter=d', from, ...dirs).split('\n'), ...gitSync(root, '-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard', ...dirs).split('\n')])].filter((f) => f.endsWith('.md') && !f.endsWith('/README.md')).sort()
     } catch { /* origin/main이 없는 저장소 */ }
-    if (drafts.length) out.push('', `### 이 폴더의 초안 (${drafts.length})`, ...drafts.slice(0, STATUS_ROWS).map((f) => {
+    if (!drafts.length) return out
+    const { linked, why } = links ?? await specLinks(run)
+    out.push('', `### 이 폴더의 초안 (${drafts.length})`, ...(why ? [`열린 PR을 받지 못해 상태가 다를 수 있음: ${why}`] : []), ...drafts.slice(0, STATUS_ROWS).map((f) => {
       const file = path.join(root, f)
-      if (!fs.lstatSync(file).isFile()) return `- ${f}`
+      const st = fs.lstatSync(file)
+      if (!st.isFile() || st.size > MAX_TEXT) return `- ${f}`
       const s = readSpecDoc(fs.readFileSync(file, 'utf8'), { file: f, prs: linked })
       return `- ${s.title} (${s.state ?? '설계 참고'} · \`${f}\`)`
     }), ...(drafts.length > STATUS_ROWS ? [`외 ${drafts.length - STATUS_ROWS}개`] : []))
@@ -65,11 +68,12 @@ function here(linked) {
   } catch (e) { return [`받지 못함: ${String(e.message).split('\n')[0]}`] }
 }
 
-let text = await askApp(), linked = [], notes = []
+let text = await askApp(), links
+const notes = []
 if (text === undefined) {
   try {
     const fb = await feedbackTurns(), r = await gather({ run, root, chats: path.join(configDir, 'agent-worktrees'), feedback: fb.n })
-    linked = r.linked
+    links = r
     if (!r.main) notes.push('- origin/main이 없어 이 폴더의 커밋에서 읽음')
     if (fb.why) notes.push(`- 피드백 수를 받지 못함: ${fb.why}`)
     const own = devStatusText(r.status, name || null)
@@ -81,4 +85,4 @@ if (text === undefined) {
   } catch (e) { text = `# 개발 현황\n\n받지 못함: ${String(e.message).split('\n')[0]}` }
 }
 console.log(text)
-if (!name) console.log(['', '## 이 폴더', ...notes, ...here(linked)].join('\n'))
+if (!name) console.log(['', '## 이 폴더', ...notes, ...await here(links)].join('\n'))
