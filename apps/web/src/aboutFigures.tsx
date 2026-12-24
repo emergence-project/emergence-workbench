@@ -36,7 +36,7 @@ export function DocMapFigure() {
           </div>
           <div className="dm-col">
             <div className="dm-box dm-small"><b>{t('작업', 'Tasks')}</b><span className="muted">{t('에이전트가 할 일. 작업 하나 = 보고서 파일 하나', 'work given to an agent, one task = one report file')}</span>
-              <span className="dm-notes"><span className="dm-note">{t('목표 · 끝낼 조건', 'Goal · end condition')}</span><span aria-hidden>→</span><span className="dm-note">{t('주장과 근거', 'Claims and evidence')}</span><span aria-hidden>→</span><span className="dm-note">{turnDot}{t('내 판정', 'Your verdict')}</span></span></div>
+              <span className="dm-notes"><span className="dm-note">{t('목표 · 완료 조건', 'Goal · done condition')}</span><span aria-hidden>→</span><span className="dm-note">{t('주장과 근거', 'Claims and evidence')}</span><span aria-hidden>→</span><span className="dm-note">{turnDot}{t('내 판정', 'Your verdict')}</span></span></div>
             <div className="dm-box dm-small"><b>{t('원고', 'Manuscript')}</b><span className="muted">{t('결과를 모은 개인 초고 (LaTeX)', 'personal draft gathering results (LaTeX)')}</span></div>
             <div className="dm-box dm-small"><b>{t('참고 자료 · 작업물', 'Reference materials · Outputs')}</b><span className="muted">{t('가진 PDF·파일 · 에이전트가 건넨 파일', 'PDFs and files you have · files agents handed over')}</span></div>
           </div>
@@ -98,7 +98,7 @@ export const DOC_KINDS: { name: string; what: string; format: string; where: Rea
   { name: t('개념노트', 'Concept note'), what: t('여러 연구가 다시 쓰는 정의·성질. 개념 하나에 노트 하나', 'Definitions and properties reused across projects. One note per concept'), format: 'Markdown + KaTeX', where: <>shared-library {c('concepts/')}</> },
   { name: t('문헌노트', 'Literature note'), what: t('논문 한 편의 정리', 'Summary of one paper'), format: 'LaTeX', where: <>shared-library {c('papers/')}</> },
   { name: t('흐름 (확장)', 'Flow (extension)'), what: t('예 · 아니오 질문 하나와 그 아래 주장, 주장마다 근거인 시도', 'One yes-or-no question, the claims under it, and the attempts that ground each claim'), format: 'YAML + Markdown', where: c(t('workbench/problems/<흐름>/', 'workbench/problems/<flow>/')) },
-  { name: t('작업', 'Task'), what: t('에이전트에게 맡기는 일 하나(끝낼 조건이 있음). 그 파일이 보고서이고 사용자가 판정', 'One piece of work given to an agent (with an end condition). The file is the report, and you give the verdict'), format: t('Markdown + YAML 머리말', 'Markdown + YAML front matter'), where: c('workbench/tasks/') },
+  { name: t('작업', 'Task'), what: t('에이전트에게 맡기는 일 하나(완료 조건이 있음). 그 파일이 보고서이고 사용자가 판정', 'One piece of work given to an agent (with a done condition). The file is the report, and you give the verdict'), format: t('Markdown + YAML 머리말', 'Markdown + YAML front matter'), where: c('workbench/tasks/') },
 ]
 
 export function DocKindsTable() {
@@ -170,15 +170,15 @@ function Flow({ steps, label }: { steps: { title: ReactNode; sub: ReactNode; tur
   )
 }
 
-/** 작업: 맡기기 → 끝낼 조건 → 진행 → 판단 */
+/** 작업: 맡기기 → 완료 조건 → 진행 → 판단 */
 export function TaskFlowFigure() {
   return (
     <figure className="about-fig">
       <Flow label={t('작업이 끝나기까지', 'How a task runs')} steps={[
-        { title: <>＋ {t('맡기기', 'Delegate')}</>, sub: t('작업 내용 · 끝낼 조건 · 참고 자료 · 하지 말 것. 파일 하나가 생김', 'Task description · end condition · reference materials · what not to do. One file is created') },
-        { title: <><StatusDot s="blocked" name={t('끝낼 조건 승인 대기', 'Awaiting end-condition approval')} /> {t('끝낼 조건', 'End condition')}</>, sub: t('비워 두면 에이전트가 먼저 제안하고 내가 승인', 'If left empty, the agent proposes first and you approve'), turn: true },
+        { title: <>＋ {t('맡기기', 'Delegate')}</>, sub: t('작업 내용 · 완료 조건 · 참고 자료 · 하지 않을 것. 파일 하나가 생김', 'Task description · done condition · reference materials · out of scope. One file is created') },
+        { title: <><StatusDot s="blocked" name={t('완료 조건 승인 대기', 'Awaiting done-condition approval')} /> {t('완료 조건', 'Done condition')}</>, sub: t('비워 두면 에이전트가 먼저 제안하고 내가 승인', 'If left empty, the agent proposes first and you approve'), turn: true },
         { title: <><StatusDot s="in-progress" /> {t('진행', 'In progress')}</>, sub: t('컴퓨터의 Claude Code · Codex가 앱 밖에서 일하고 같은 파일에 결과를 채움', 'Claude Code or Codex on the computer works outside the app and fills the result into the same file') },
-        { title: <><StatusDot s="blocked" name={t('판정 대기', 'Awaiting verdict')} /> {t('판정 대기', 'Awaiting verdict')}</>, sub: t('결론 · 확인 요청 · 남은 문제 · 다음 지시 제안', 'Conclusion · review requests · open problems · proposed next instructions'), turn: true },
+        { title: <><StatusDot s="blocked" name={t('판정 대기', 'Awaiting verdict')} /> {t('판정 대기', 'Awaiting verdict')}</>, sub: t('결론 · 확인 요청 · 미확인 · 남은 일 제안', 'Conclusion · review requests · not checked · proposed remaining work'), turn: true },
       ]} />
       <div className="about-verdicts">
         <span>{Icon.approve}<b>{t('승인', 'Approve')}</b><span className="muted">→ <StatusDot s="solved" label /></span></span>

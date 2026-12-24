@@ -13,10 +13,10 @@
 //       evidence: [{ kind: run, ref: R1 }]
 //   next: [{ task: L=48 한 점 더 }]
 //   ---
-//   ## 1. 목표 · 끝낼 조건 · 계획      (사용자 구역)
+//   ## 1. 목표 · 완료 조건 · 계획      (사용자 구역)
 //   ## 2. 결론                        (요약. 주장은 머리말 claims)
 //   ## 3. 과정
-//   ## 4. 남은 문제 · 다음 일          (다음 일은 머리말 next)
+//   ## 4. 미확인 · 남은 일             (남은 일은 머리말 next)
 //   ## 5. 사용자 의견                  (사용자 구역)
 import { legacyStateOf, taskStatus } from '@rw/core'
 import * as C from '@rw/core/contract/tasks'
@@ -42,7 +42,7 @@ const oneOf = (v: unknown, values: readonly string[]): v is string => typeof v =
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v.trim() || undefined : typeof v === 'number' || typeof v === 'boolean' ? String(v) : undefined)
 
 /** 서버가 새 작업에 적는 절 머리. 읽을 때는 번호(`## 1.`)만 보고 뒤의 글은 보지 않는다 */
-export const SECTION_HEADS = ['## 1. 목표 · 끝낼 조건 · 계획', '## 2. 결론', '## 3. 과정', '## 4. 남은 문제 · 다음 일', '## 5. 사용자 의견'] as const
+export const SECTION_HEADS = ['## 1. 목표 · 완료 조건 · 계획', '## 2. 결론', '## 3. 과정', '## 4. 미확인 · 남은 일', '## 5. 사용자 의견'] as const
 
 export interface SectionSpan { n: number; /** 머리 줄의 시작 */ start: number; /** 머리 줄 다음(절 글의 시작) */ textStart: number; /** 절의 끝(다음 절 머리 줄의 시작이나 본문 끝) */ end: number }
 export type SectionScan = { ok: true; spans: SectionSpan[] } | { ok: false; error: string }

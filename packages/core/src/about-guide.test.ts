@@ -51,8 +51,8 @@ describe('에이전트에게 건네는 소개 (about-guide)', () => {
     const def = (extra: string) => ['---', 'id: d', 'title: { ko: 정의, en: Def }', 'summary: { ko: 요약, en: Summary }', 'code: [apps/web/src/x.tsx]', 'card: definition', 'tier: core', ...(extra ? [extra] : []), '---',
       '### 목적', '- p', '### 의도', '- i', '### 구성요소', '- **노트** n', '### 지킬 것', '- k', '### 결정', '- d', '<!-- en -->', '### Purpose', '- p', '### Intent', '- i', '### Components', '- **Note** n', '### Keep', '- k', '### Decisions', '- d'].join('\n')
     const [draft, done] = aboutEntries([{ key: 'library/a', text: def('') }, { key: 'library/b', text: def('intent: confirmed') }]).entries
-    expect(aboutText(draft!, { full: true })).toContain('### 의도 (초안: 사용자가 아직 확정하지 않음)\n- i')
-    expect(aboutText(draft!, { lang: 'en', full: true })).toContain('### Intent (draft: not yet confirmed by the user)')
+    expect(aboutText(draft!, { full: true })).toContain('### 의도 (초안: 사용자가 아직 승인하지 않음)\n- i')
+    expect(aboutText(draft!, { lang: 'en', full: true })).toContain('### Intent (draft: not yet approved by the user)')
     expect(aboutText(done!, { full: true })).toContain('### 의도\n- i')
   })
 

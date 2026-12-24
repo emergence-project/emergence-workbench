@@ -7,7 +7,7 @@ import { isLive } from './AgentChats'
 import { AgentLine, useFeedbackAuto } from './FeedbackAgentLine'
 import { ClaimLine, Compose, JudgeButton } from './FeedbackAnswer'
 import { OwnTalk, TalkChatHead, useFeedbackTalkChat } from './FeedbackChat'
-import { FeedbackTalk, FIELD_NAME, InApp, whenOf } from './FeedbackConversation'
+import { FeedbackTalk, FIELD_NAME, handlingName, InApp, whenOf } from './FeedbackConversation'
 import { BeforeAfter, HandlingPictures } from './FeedbackViewer'
 import { feedbackWhen } from './feedbackFormat'
 import { ChatNow, Clash, EdField, editFieldName, LegacyNote, MineMark, NewVersion, Row, SpecRows, WorkInfo } from './FeedbackSpecRows'
@@ -165,7 +165,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
       return
     }
     const bad = editProblem(edit)
-    if (bad) { setConflicts(new Set([bad])); setEditError(bad === 'done_when' ? t('완료 조건을 한 줄 이상 적어 주세요', 'Write at least one done-when line') : t('범위를 한 줄 이상 적어 주세요', 'Write at least one scope line')); return }
+    if (bad) { setConflicts(new Set([bad])); setEditError(bad === 'done_when' ? t('완료 조건을 한 줄 이상 적어 주세요', 'Write at least one done condition') : t('건드릴 영역을 한 줄 이상 적어 주세요', 'Write at least one scope line')); return }
     if (!Object.keys(edit).length || !base) { stopEdit(); return }
     setSaving(true)
     api.editFeedbackReport(e.key, base, edit).then(stopEdit, (err: Error) => setEditError(err.message)).finally(() => setSaving(false))
@@ -202,11 +202,11 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
           : <Lead e={e} row={row} />}
         <dl className="fbp-rep-table" data-ui="처리 요약">
           <Row name={t('원문', 'Original')} ui="피드백 원문" locked={editing}><Original e={e} /></Row>
-          {st?.cause && <Row name={t('원인', 'Cause')} locked={editing}><MemoText text={st.cause} /></Row>}
+          {st?.cause && <Row name={FIELD_NAME.cause} locked={editing}><MemoText text={st.cause} /></Row>}
           <SpecRows e={vis} view={view} draft={draft} setDraft={setDraft} conflicts={conflicts} />
-          {st?.note && <Row name={t('처리', 'Handling')} locked={editing}><MemoText text={st.note} /></Row>}
-          {ask && <Row name={t('열린 물음', 'Open question')} ui="물음" locked={editing}><MemoText text={ask} /></Row>}
-          {isCentralAsk(st) && <Row name={t('열린 물음', 'Open question')} ui="물음">{t(st!.ask!, CENTRAL_ASK_EN)}</Row>}
+          {st?.note && <Row name={handlingName(st.state)} locked={editing}><MemoText text={st.note} /></Row>}
+          {ask && <Row name={t('정할 것', 'To decide')} ui="물음" locked={editing}><MemoText text={ask} /></Row>}
+          {isCentralAsk(st) && <Row name={t('정할 것', 'To decide')} ui="물음">{t(st!.ask!, CENTRAL_ASK_EN)}</Row>}
           {st?.commit && <Row name={t('결과', 'Result')} locked={editing}><span className="mono">{st.version ?? st.commit}</span><InApp e={e} /></Row>}
           {st && <WorkInfo st={st} locked={editing} />}
         </dl>

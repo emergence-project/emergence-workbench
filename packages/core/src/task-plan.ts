@@ -1,10 +1,11 @@
-// 형식 2 작업의 1절(목표 · 끝낼 조건 · 계획)을 소제목(###)마다 나누고 다시 잇는다. 「새 대화에 맡기기」 카드가 칸마다 고치고, 서버가 끝낼 조건이 있는지 본다.
+// 형식 2 작업의 1절(목표 · 완료 조건 · 계획)을 소제목(###)마다 나누고 다시 잇는다. 「새 대화에 맡기기」 카드가 칸마다 고치고, 서버가 완료 조건이 있는지 본다.
 
 export type PlanKind = 'goal' | 'end' | 'plan'
 /** 1절의 한 토막. head = 파일에 적힌 소제목 그대로(소제목 앞의 글은 빈 글), kind = 앱이 아는 소제목 */
 export interface PlanPart { head: string; text: string; kind?: PlanKind }
 
-const HEADS: Record<PlanKind, readonly string[]> = { goal: ['목표', 'Goal'], end: ['끝낼 조건', 'End condition'], plan: ['계획', 'Plan'] }
+/** 앞이 지금 이름이고, 뒤는 전에 쓴 이름이다: 옛 작업 문서도 전처럼 읽는다 (명세 133 C37) */
+const HEADS: Record<PlanKind, readonly string[]> = { goal: ['목표', 'Goal'], end: ['완료 조건', 'Done condition', '끝낼 조건', 'End condition'], plan: ['계획', 'Plan'] }
 const KINDS = ['goal', 'end', 'plan'] as const
 const kindOf = (head: string): PlanKind | undefined => KINDS.find((k) => HEADS[k].includes(head))
 
@@ -28,7 +29,7 @@ export function planParts(plan: string): PlanPart[] {
   }).filter((p) => p.head || p.text)
 }
 
-/** 고칠 칸: 있는 토막은 차례 그대로 두고, 없는 목표 · 끝낼 조건 · 계획은 빈 칸으로 더한다. 소제목 없는 글이 있으면 그것이 목표라 빈 목표 칸은 더하지 않는다 */
+/** 고칠 칸: 있는 토막은 차례 그대로 두고, 없는 목표 · 완료 조건 · 계획은 빈 칸으로 더한다. 소제목 없는 글이 있으면 그것이 목표라 빈 목표 칸은 더하지 않는다 */
 export function planFields(plan: string, nameOf: (k: PlanKind) => string): PlanPart[] {
   const out = planParts(plan)
   let at = out[0] && !out[0].head ? 1 : 0
@@ -45,5 +46,5 @@ export function planFields(plan: string, nameOf: (k: PlanKind) => string): PlanP
 export const joinPlan = (parts: readonly PlanPart[]): string =>
   parts.filter((p) => p.text.trim()).map((p) => (p.head ? `### ${p.head}\n\n${p.text.trim()}` : p.text.trim())).join('\n\n')
 
-/** 끝낼 조건을 적었나 */
+/** 완료 조건을 적었나 */
 export const planHasEnd = (plan: string): boolean => planParts(plan).some((p) => p.kind === 'end' && !!p.text)

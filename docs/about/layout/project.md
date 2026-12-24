@@ -15,7 +15,7 @@ was: [layout/terms, principles/definitions]
 - 앱이 남기는 것은 연구 저장소의 `workbench/`(작업대 정보)에 있습니다. 프로젝트 정보와 주제 순서는 `research.yaml`, 주제와 그 노트는 `topics/<주제>/`(주제 없는 노트는 `notes/`), 기록은 `comments/`, 작업은 `tasks/`, 일지는 `log/`, 흐름은 `problems/`, 그림은 `figures/`에 있습니다. 원고는 저장소 안 어디든 두고 `research.yaml` `sources`에 적습니다. 형식은 `docs/repo-format.md` §1–8 · §16입니다.
 - 프로젝트는 「공통 요소」의 기록과 흐름 확장도 담습니다.
   - 기록은 메모 · 할 일 · 질문입니다. 예전의 지시도 보이고, 맡길 일은 에이전트 입력란에 씁니다. 오른쪽 기록 패널은 지금 연 것의 기록이고, 왼쪽 목차 「기록」의 하위 줄은 「작업」(맡긴 작업의 목록)과 「메모 · 할 일 · 질문」(이 프로젝트의 기록, 문서별 묶음)입니다(12/18). 수정 검토는 따로 봅니다.
-  - 작업은 에이전트에게 맡긴 계산 · 유도 · 대조 하나입니다. 사용자가 끝낼 조건을 적고 맡기면 에이전트가 그 파일을 보고서로 채우고, 사용자가 승인하거나 의견을 보냅니다(멈춤 · 폐기도 고릅니다). 흐름에 매이지 않은 일 하나로 끝나고 사용자가 결과를 직접 판단한다는 점이 흐름의 시도와 다릅니다.
+  - 작업은 에이전트에게 맡긴 계산 · 유도 · 대조 하나입니다. 사용자가 완료 조건을 적고 맡기면 에이전트가 그 파일을 보고서로 채우고, 사용자가 승인하거나 의견을 보냅니다(멈춤 · 폐기도 고릅니다). 흐름에 매이지 않은 일 하나로 끝나고 사용자가 결과를 직접 판단한다는 점이 흐름의 시도와 다릅니다.
   - 흐름은 예 · 아니오로 답할 수 있는 질문 하나와 그 아래의 주장 · 시도입니다. 읽기만 하고, 새 질문은 작업에서 시작합니다(12/23). 설정 › 기능에서 설치합니다.
   - 주장은 흐름 안에서 판단할 수 있는 한 문장(진술)과 그 문장이 성립하는 범위(조건)입니다. 상태는 적지 않고 근거인 시도의 판정에서 계산합니다.
   - 시도는 주장(없으면 질문)을 겨눈 방법 하나이고 주장의 근거입니다. 작업한 쪽이 아닌 쪽이 성립 · 폐기를 판정했습니다.
@@ -45,7 +45,7 @@ was: [layout/terms, principles/definitions]
 - **첫 주제를 바꾸면 앱이 노트 폴더를 그 주제로 옮긴다.** (2026-10-13)
 - **모든 프로젝트의 저장소를 레일의 「저장소」 한 곳에서 본다.** (2026-10-31)
   - 출처: #348. 표는 12/23에 레일에서 설정 › 저장소로 옮겼다.
-- **옛 「맡긴 일」을 종결 조건이 있는 지시로 합친다.** (2026-11-30)
+- **옛 「맡긴 일」을 완료 조건이 있는 지시로 합친다.** (2026-11-30)
   - 출처: #868, 사용자 결정 「안 A」
 - **왼쪽 목차를 프로젝트 정보 · 에이전트 · 기록 | 문서 | 자료 | 확장으로 나눈다(시안 「프로젝트 목차」 안 3). 원고는 내가 쓰는 글이라 문서로, 자료는 읽는 파일과 만든 파일만. 프로젝트 정보의 하위 줄은 늘 접고, 주제는 다섯까지 보인다.** (2026-12-08)
   - 까닭: 목차가 길고 갈래 이름이 하는 일을 말하지 않았다.
@@ -59,7 +59,7 @@ was: [layout/terms, principles/definitions]
 - What the app keeps is in the research repository's `workbench/` (workbench data). Project info and topic order are in `research.yaml`, topics and their notes in `topics/<topic>/` (notes without a topic in `notes/`), records in `comments/`, tasks in `tasks/`, the journal in `log/`, flows in `problems/`, figures in `figures/`. A manuscript can sit anywhere in the repository and is listed in `research.yaml` `sources`. Format: `docs/repo-format.md` §1–8, §16.
 - A project also holds the records of Shared elements and the Flow extension.
   - Records are memos, to-dos and questions. Old instructions still show; work to hand over goes in the agent input. The right Records panel holds the records of what is open. "Records" in the left sidebar has two sub-lines: "Tasks" (the list of delegated work) and "Memos · to-dos · questions" (this project's records, grouped by document) (12/18). Flow decisions and edit reviews are seen separately.
-  - A task is one calculation, derivation or comparison handed to an agent. The user writes the end condition and hands it over, the agent fills the file as its report, and the user approves it or sends it back (or mark it Blocked or Dropped). Unlike an attempt, it is one piece of work not tied to a flow, and the user judges its result directly.
+  - A task is one calculation, derivation or comparison handed to an agent. The user writes the done condition and hands it over, the agent fills the file as its report, and the user approves it or sends it back (or mark it Blocked or Dropped). Unlike an attempt, it is one piece of work not tied to a flow, and the user judges its result directly.
   - A flow is one yes-or-no question and the claims and attempts under it. It is read-only, and new questions start in tasks (12/23). Install it in Settings › Features.
   - A claim is one sentence inside a flow that can be judged (the statement) and where it holds (the condition). Its status is not written but computed from the verdicts on the attempts that ground it.
   - An attempt is one method aimed at a claim (or at the question), and it is a ground of the claim. Candidates are listed first and tried in turn, and the side that did not do the work judges holds or drop. At the limit, or after three drops in a row, the agent files a direction report and the user decides whether to continue.

@@ -33,7 +33,7 @@ mcp: [list_records]
 was: [project/work-and-records]
 ---
 <!-- ko -->
-- 왼쪽 목차의 「기록」 아래에는 하위 줄 「작업」과 「메모 · 할 일 · 질문」이 있습니다. 「기록」에 들어가면 펼치고, 안에서 다시 누르면 접습니다. 작업 목록은 「끝낼 조건이 있는 지시」 절에 있습니다.
+- 왼쪽 목차의 「기록」 아래에는 하위 줄 「작업」과 「메모 · 할 일 · 질문」이 있습니다. 「기록」에 들어가면 펼치고, 안에서 다시 누르면 접습니다. 작업 목록은 「완료 조건이 있는 지시」 절에 있습니다.
 - 「메모 · 할 일 · 질문」 화면은 이 프로젝트의 기록을 보이고, 오른쪽 기록 패널은 지금 연 것의 기록을 보입니다. 둘은 같은 기록 카드를 씁니다.
 - 메모 화면의 「묶기」는 「문서별」(처음)과 「최근 것 먼저」입니다. 문서별은 기록이 달린 곳(프로젝트 · 주제 · 노트 · 원고 · 그 밖)마다 접을 수 있는 머리를 두고, 머리에 기록 수와 내 차례 수를 보입니다. 최근 것 먼저와 오른쪽 패널은 묶음 없는 한 목록입니다.
 - 기록의 차례는 어디서나 사용자가 답할 것 → 위에 고정한 것 → 나머지(최근 것이 위) → 접힌 「완료 n」입니다. 문서별 묶음 안도 같습니다.
@@ -89,7 +89,7 @@ was: [project/work-and-records]
   - 출처: 명세 108
 
 <!-- en -->
-- "Records" in the left sidebar has two sub-lines, "Tasks" and "Memos · to-dos · questions". Entering Records unfolds them, and clicking "Records" again inside folds them. The list of tasks is described in the section "Instructions with an end condition".
+- "Records" in the left sidebar has two sub-lines, "Tasks" and "Memos · to-dos · questions". Entering Records unfolds them, and clicking "Records" again inside folds them. The list of tasks is described in the section "Instructions with a done condition".
 - The "Memos · to-dos · questions" screen shows the records of this project. The right Records panel shows the records of what is open now. Both use the same record cards.
 - "Group" on the memos screen is "By document" (the default) or "Newest first". By document puts a foldable heading on each place that has records (project · topics · notes · manuscript · other), with the number of records and the number on the user's turn. "Newest first" and the right panel are one list with no groups.
 - The order of records is the same everywhere: what the user must answer → pinned → the rest (newest first) → the folded "Done n". It is the same inside each document group.

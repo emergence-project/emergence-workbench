@@ -122,7 +122,7 @@ export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, f
     const chat = r.task.v2?.chat ? chats?.find((c) => c.id === r.task.v2?.chat) : undefined
     return liveChat(chat) ? 'working' : chat?.state === 'error' ? 'error' : null
   }
-  const add = (card: boolean) => <AddRow card={card} ui="작업 추가" label={t('작업 추가', 'Add task')} title={t('제목 · 작업 내용 · 끝낼 조건을 적어 작업 파일을 만듭니다', 'Write a title, the work and its end condition to create a task file')} onClick={onAdd} />
+  const add = (card: boolean) => <AddRow card={card} ui="작업 추가" label={t('작업 추가', 'Add task')} title={t('제목 · 작업 내용 · 완료 조건을 적어 작업 파일을 만듭니다', 'Write a title, the work and its done condition to create a task file')} onClick={onAdd} />
   const cards = (list: TaskListRow[], withAdd = false) => (withAdd || list.length > 0) && <CardGrid min="var(--doc-card-min)" className="task-list-cards">
     {withAdd && add(true)}
     {list.map((r) => <TaskDocCard key={r.task.id} rid={rid} row={r} mark={markOf(r)} onOpen={() => openTask(r)} />)}

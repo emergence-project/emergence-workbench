@@ -39,7 +39,7 @@ function firstMessage(t: OpenedTask, more = '', say?: string): { shown: string; 
     t.plan || '(empty)',
     ...(t.references.length ? [`References to read first:\n${t.references.map((r) => `- ${r}`).join('\n')}${refHelp(t.references)}`] : []),
     'Start with read_task (no id needed). Log each calculation, formal check or build with record_run, and report with report_task.',
-    ...(t.planBy === 'none' ? ['The user left the end condition open. Before the main work, propose it once with report_task plan (goal, endCondition, plan), then wait for the user to confirm. The app keeps what the user wrote and adds your end condition and plan under it.'] : []),
+    ...(t.planBy === 'none' ? ['The user left the done condition open. Before the main work, propose it once with report_task plan (goal, endCondition, plan), then wait for the user to confirm. The app keeps what the user wrote and adds your done condition and plan under it.'] : []),
     ...(t.planBy === 'user' ? ['Section 1 is locked: the user wrote it. Put your own working plan in section 3 (process).'] : []),
     ...(more ? [more] : []),
   ].join('\n\n')
@@ -85,7 +85,7 @@ export function startTask(wb: Workbench, at: ChatAt, input: NewTask, chats: Agen
 /**
  * 「새 대화에 맡기기」: 맡은 대화가 없거나 보관 · 삭제된 작업에 새 대화를 붙이고, 전달하지 못한 의견을 함께 보낸다.
  * 카드에서 고친 1절 · 참고 자료는 새 대화의 첫 말과 작업 문서에 같은 글로 들어간다. 글은 대화를 열기 전에 검사한다.
- * 고친 1절은 사용자가 쓴 것으로 잠근다(savePlan과 같다). 다만 비어 있던 끝낼 조건을 그대로 비우면 잠그지 않는다: 에이전트가 한 번 제안한다(작업 추가와 같다)
+ * 고친 1절은 사용자가 쓴 것으로 잠근다(savePlan과 같다). 다만 비어 있던 완료 조건을 그대로 비우면 잠그지 않는다: 에이전트가 한 번 제안한다(작업 추가와 같다)
  */
 export function handOver(wb: Workbench, rid: string, id: string, body: z.output<typeof HandOverBody>, chats: AgentChats | undefined, now = new Date()): Task {
   const { start, say, references } = body

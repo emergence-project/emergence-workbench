@@ -557,7 +557,7 @@ describe('C7 · 의견 전달', () => {
 })
 
 describe('C8 · 확인과 닫기', () => {
-  it('주장이 없는 작업의 끝낼 조건을 확인하면 끝남이 되고, 주장이 있거나 보고가 바뀌었으면 거절한다', async () => {
+  it('주장이 없는 작업의 완료 조건을 확인하면 끝남이 되고, 주장이 있거나 보고가 바뀌었으면 거절한다', async () => {
     const id = await report({ title: 'No claims', summary: 's' })
     await send('PUT', `/tasks/${id}/plan`, { text: '목표', baseHash: (await read(id)).v2!.reportHash })
     const base = (await read(id)).v2!.reportHash

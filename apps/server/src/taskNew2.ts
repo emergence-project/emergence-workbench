@@ -16,15 +16,15 @@ export interface FirstClaim { statement: string; block: string; more: string; /*
 interface Fields { title: string; task: string; agent: string; topic: string | undefined; references: string[]; slug: string | undefined; end: string | undefined; avoid: string | undefined }
 
 /**
- * 적은 글은 1절에 들어간다. 사용자가 끝낼 조건까지 적었으면 plan-by: user이고, 비웠으면 none이라 에이전트가 한 번 제안한다 (명세 102의 25).
+ * 적은 글은 1절에 들어간다. 사용자가 완료 조건까지 적었으면 plan-by: user이고, 비웠으면 none이라 에이전트가 한 번 제안한다 (명세 102의 25).
  * 기록에서 전환하면서 원문을 고치지 않았으면 인용만 적는다
  */
 export function createTask2(wb: Workbench, f: Fields, now: Date, byAgent: boolean, { open, quote, claim }: CreateWith): Task {
   const plan = [
     ...(quote && f.task === quote.text ? [] : [`### ${tl('목표', 'Goal')}`, f.task]),
     ...(quote ? [quote.source] : []),
-    ...(f.end ? [`### ${tl('끝낼 조건', 'End condition')}`, f.end] : []),
-    ...(f.avoid ? [`### ${tl('하지 말 것', 'Avoid')}`, f.avoid] : []),
+    ...(f.end ? [`### ${tl('완료 조건', 'Done condition')}`, f.end] : []),
+    ...(f.avoid ? [`### ${tl('하지 않을 것', 'Out of scope')}`, f.avoid] : []),
   ].join('\n\n')
   const planBy: PlanBy = byAgent ? 'agent' : f.end ? 'user' : 'none'
   const { title, slug, agent, topic, references } = f

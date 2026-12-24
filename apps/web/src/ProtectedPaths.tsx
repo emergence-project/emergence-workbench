@@ -82,8 +82,8 @@ export function ProtectedPaths({ page }: { page?: boolean }) {
   return (
     <div data-ui="받는 지침 보호 경로">
       <SecHead>
-        {!page && <h3 className="set-h3">{t('보호 경로', 'Protected paths')}</h3>}<span className="sp" />
-        {groups && q.data?.editable && !draft && pending.data?.edit === null && <IconButton data-ui="보호 경로 고치기" title={t('수정', 'Edit')} aria-label={t('보호 경로 수정', 'Edit protected paths')} onClick={() => setDraft(groups.map((g) => ({ label: g.ko, paths: g.paths.map((p) => ({ p, fixed: FIXED.has(p) })) })))}>{Icon.pencil}</IconButton>}
+        {!page && <h3 className="set-h3">{t('잠긴 글 목록', 'Locked texts')}</h3>}<span className="sp" />
+        {groups && q.data?.editable && !draft && pending.data?.edit === null && <IconButton data-ui="보호 경로 고치기" title={t('수정', 'Edit')} aria-label={t('잠긴 글 목록 수정', 'Edit locked texts')} onClick={() => setDraft(groups.map((g) => ({ label: g.ko, paths: g.paths.map((p) => ({ p, fixed: FIXED.has(p) })) })))}>{Icon.pencil}</IconButton>}
         {draft && <>
           <Button onClick={() => { setDraft(null); save.reset(); setPickError(null) }}>{t('취소', 'Cancel')}</Button>
           <Button primary disabled={same || save.isPending || draft.some((g) => !g.label.trim() || g.paths.some((x) => !x.p.trim()))} onClick={() => save.mutate(draft)}>{t('저장', 'Save')}</Button>
@@ -94,9 +94,9 @@ export function ProtectedPaths({ page }: { page?: boolean }) {
         : t('앱 고치기 대화는 이 경로를 고치기 전에 사용자에게 묻습니다.', 'App fixes conversations ask the user before changing these paths.')} {t('정본:', 'Source:')} {source}</p>
       <Pending />
       {(save.error ?? pickError) && <p className="error-text">{save.error?.message ?? pickError}</p>}
-      {q.error && <p className="error-text">{t(`보호 경로를 읽지 못했습니다: ${q.error.message}`, `Could not read the protected paths: ${q.error.message}`)}</p>}
+      {q.error && <p className="error-text">{t(`잠긴 글 목록을 읽지 못했습니다: ${q.error.message}`, `Could not read the list of locked texts: ${q.error.message}`)}</p>}
       {q.isLoading && <p className="muted">{t('읽는 중…', 'Loading…')}</p>}
-      {q.data && !q.data.paths && <p className="error-text">{t('보호 목록을 읽지 못해, 앱 고치기 대화가 모든 파일을 고치기 전에 묻습니다', 'The protected list could not be read, so App fixes conversations ask before changing any file')}</p>}
+      {q.data && !q.data.paths && <p className="error-text">{t('잠긴 글 목록을 읽지 못해, 앱 고치기 대화가 모든 파일을 고치기 전에 묻습니다', 'The list of locked texts could not be read, so App fixes conversations ask before changing any file')}</p>}
       {q.data?.paths && <div className="pp-box">
         {(groups ?? [{ ko: '', en: '', paths: q.data.paths }]).map((g, i) => {
           const d = draft?.[i]

@@ -255,7 +255,7 @@ function CardBody({ card }: { card: NonNullable<AboutSection['card']> }) {
       <p className="about-card-line">{card.line}{card.unmoved && <span className="about-card-unmoved"> · {t('바꾸기 전', 'Not converted yet')}</span>}</p>
       {card.goal && <p className="about-card-goal"><b>{t('목표', 'Goal')}</b> {card.goal}</p>}
       {card.fields.map((f) => (
-        <div key={f.head} className="about-card-field"><h3 data-toc="2">{f.head}{f.draft && <> <Tag line data-ui="의도 초안" title={t('에이전트가 쓴 초안입니다. 사용자가 확정하면 머리말에 intent: confirmed를 적습니다', 'Drafted by an agent. Once the user confirms it, the front matter gets intent: confirmed')}>{t('초안', 'Draft')}</Tag></>}</h3><ul className="about-list">{f.items.map((it, n) => <li key={n}>{it.text}</li>)}</ul></div>
+        <div key={f.head} className="about-card-field"><h3 data-toc="2">{f.head}{f.draft && <> <Tag line data-ui="의도 초안" title={t('에이전트가 쓴 초안입니다. 사용자가 승인하면 머리말에 intent: confirmed를 적습니다', 'Drafted by an agent. Once the user approves it, the front matter gets intent: confirmed')}>{t('초안', 'Draft')}</Tag></>}</h3><ul className="about-list">{f.items.map((it, n) => <li key={n}>{it.text}</li>)}</ul></div>
       ))}
       {card.features && card.features.length > 0 && (
         <div className="about-card-field" data-ui="기능 표"><h3 data-toc="2">{t('기능', 'Features')}</h3>

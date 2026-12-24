@@ -184,11 +184,11 @@ describe('C7 · C8 의견과 닫기', () => {
     expect(h).toContain('의견 전달 못 함')
     expect(h).not.toContain('의견 다시 보내기')
   })
-  it('주장이 없는 작업은 2절에 「끝낼 조건 확인」이 있고, 보고 전에는 없다', () => {
-    expect(html(task({ claims: [] }))).toMatch(/<button[^>]*>끝낼 조건 확인/)
+  it('주장이 없는 작업은 2절에 「완료 조건 확인」이 있고, 보고 전에는 없다', () => {
+    expect(html(task({ claims: [] }))).toMatch(/<button[^>]*>완료 조건 확인/)
     const h = html(task({ claims: [] }, { resultAt: undefined }))
     expect(h).toContain('첫 보고를 기다립니다')
-    expect(h).not.toMatch(/<button[^>]*>끝낼 조건 확인/)
+    expect(h).not.toMatch(/<button[^>]*>완료 조건 확인/)
   })
   it('닫은 작업에는 다시 열기만 있고 판정 · 수정 · 닫기 단추가 없다. 끝난 작업에는 「이대로 끝냄」이 없다', () => {
     const c = html(task({ closed: { kind: 'drop', at: '2026-12-20 11:00', note: '까닭' }, status: { top: 'closed', note: 'drop', reasons: [] } as never }))
@@ -263,7 +263,7 @@ describe('C11 맡은 대화', () => {
     expect(panel(task({ chat: undefined }), false)).not.toContain('data-ui="새 대화에 맡기기"')
   })
   it('맡길 내용 카드는 칸마다 채워져 있고, 고치지 않는 칸은 그려 보인다', () => {
-    const plan = '### 목표\n\n- `n = 12`까지 확인\n\n### 끝낼 조건\n\n표를 채운다'
+    const plan = '### 목표\n\n- `n = 12`까지 확인\n\n### 완료 조건\n\n표를 채운다'
     const t = { ...task({ chat: undefined, sections: { plan, summary: '', process: '', issues: '', opinion: '' }, claims: [claim({ id: 'C-02', verdict: 'send-back', reason: '표도 붙여 주세요' }), claim()] }), references: ['scripts/five_color.py', '어제 회의'] }
     const h = wrap(<HandOverCard rid="r" task={t} />)
     expect(h).toContain('C-02에 남긴 의견부터 고쳐 줘.')
@@ -273,9 +273,9 @@ describe('C11 맡은 대화', () => {
   })
   it('할 말 초안은 작업의 상태를 따른다', () => {
     const say = (plan: string, x: Partial<TaskV2> = {}) => sayDraft({ claims: [], sections: undefined, ...x } as Pick<TaskV2, 'claims' | 'sections'>, plan)
-    expect(say('### 목표\n\n목표')).toBe('끝낼 조건과 계획을 먼저 제안해 줘.')
-    expect(say('### 끝낼 조건\n\n조건')).toContain('1절의 목표와 끝낼 조건대로 시작해 줘.')
-    expect(say('', { claims: [claim({ verdict: 'approve' })] })).toBe('지금까지의 결론과 남은 문제를 읽고 이어서 해 줘.')
+    expect(say('### 목표\n\n목표')).toBe('완료 조건과 계획을 먼저 제안해 줘.')
+    expect(say('### 완료 조건\n\n조건')).toContain('1절의 목표와 완료 조건대로 시작해 줘.')
+    expect(say('', { claims: [claim({ verdict: 'approve' })] })).toBe('지금까지의 결론과 미확인 · 남은 일을 읽고 이어서 해 줘.')
   })
 })
 
@@ -311,7 +311,7 @@ describe('C17 스위치', () => {
       outputs: ['workbench/out/table.csv'], check: { machine: 'pytest 통과', human: '12/02 확인' },
     })
     for (const r of rows) expect(count(full, r)).toBe(1)
-    for (const x of ['원문을 고치지 말 것', '1. 어느 쪽으로 할까요', '가 / 나', '답: 가 · 빠른 쪽', '2. 둘째 물음', '답하지 않음', '5. 답: 물음이 없는 답', '경계 사례가 남음', '결론에 영향 없음 · 다음 지시 1', '1. 경계 사례 확인', '끝낼 조건 · 표를 채움', '맡김', '제거함', 'workbench/out/table.csv', 'pytest 통과', '12/02 확인']) expect(full).toContain(x)
+    for (const x of ['원문을 고치지 말 것', '1. 어느 쪽으로 할까요', '가 / 나', '답: 가 · 빠른 쪽', '2. 둘째 물음', '답하지 않음', '5. 답: 물음이 없는 답', '경계 사례가 남음', '결론에 영향 없음 · 남은 일 1', '1. 경계 사례 확인', '완료 조건 · 표를 채움', '맡김', '제거함', 'workbench/out/table.csv', 'pytest 통과', '12/02 확인']) expect(full).toContain(x)
     expect(count(full, 'data-ui="첨부 칩"')).toBe(2)
     expect(full).not.toContain('재현')
     // read-only: nothing to type in, no answer or delegate control

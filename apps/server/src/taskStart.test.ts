@@ -70,7 +70,7 @@ describe('C5 · 작업을 만들고 새 대화에 맡긴다', () => {
     expect(prompts[0]).toContain('문헌과 같다')
     expect(prompts[0]).toContain('notes/a.md')
   })
-  it('끝낼 조건을 비우면 plan-by는 none이고, 에이전트의 제안은 사용자가 적은 목표를 덮거나 되풀이하지 않는다', async () => {
+  it('완료 조건을 비우면 plan-by는 none이고, 에이전트의 제안은 사용자가 적은 목표를 덮거나 되풀이하지 않는다', async () => {
     const { task } = await good(post('/tasks', { title: 'Open end', task: 'L=48을 잰다', start: START }))
     expect(task.v2.planBy).toBe('none')
     await good(post('/task-reports', { chat: task.v2.chat, plan: { goal: '에이전트의 목표', endCondition: ['문헌과 같다'], plan: '1. 돌린다' } }, AGENT))
@@ -119,7 +119,7 @@ describe('C6 · 담당 대화', () => {
   it('카드에서 고친 할 말 · 1절 · 참고 자료가 새 대화의 첫 말과 작업 문서에 같이 들어간다', async () => {
     const { taskId } = await good(post('/task-reports', { title: 'Card', summary: 's', plan: { goal: '옛 목표', endCondition: ['옛 조건'], plan: '옛 계획' } }, AGENT))
     const was = await read(taskId), old = was.v2!.reportHash
-    const plan = '### 목표\n\n새 목표\n\n### 끝낼 조건\n\n- 표를 낸다'
+    const plan = '### 목표\n\n새 목표\n\n### 완료 조건\n\n- 표를 낸다'
     const refs = ['workbench/notes/a/note.md', '[[평면 그래프]]', '[@heawood1890]']
     // 절을 깨는 글 · 낡은 baseHash는 대화를 열기 전에 거절한다
     const n = await chatCount()
@@ -135,7 +135,7 @@ describe('C6 · 담당 대화', () => {
     const [first] = (await chatOf(task.v2.chat)).items
     expect(first).toMatchObject({ kind: 'user', text: '- 표부터 해 줘', task: { id: taskId, title: 'Card', plan, references: refs } })
   })
-  it('고치지 않고 맡기면 1절의 확인 상태가 그대로이고, 끝낼 조건을 비운 채 목표만 고치면 에이전트가 제안할 수 있다', async () => {
+  it('고치지 않고 맡기면 1절의 확인 상태가 그대로이고, 완료 조건을 비운 채 목표만 고치면 에이전트가 제안할 수 있다', async () => {
     const a = (await good(post('/task-reports', { title: 'Keep', summary: 's', plan: { goal: 'g', endCondition: ['e'], plan: 'p' } }, AGENT))).taskId
     const kept = await good(post(`/tasks/${a}/hand-over`, { start: START, say: '시작해 줘' }))
     expect(kept.task.v2).toMatchObject({ planBy: 'agent' })
@@ -143,7 +143,7 @@ describe('C6 · 담당 대화', () => {
     const open = await good(post(`/tasks/${b.id}/hand-over`, { start: START, plan: '### 목표\n\n다시 재기', baseHash: b.v2.reportHash }))
     expect(open.task.v2).toMatchObject({ planBy: 'none', sections: { plan: '### 목표\n\n다시 재기' } })
     await idle(open.task.v2.chat)
-    expect(prompts.at(-1)).toContain('left the end condition open')
+    expect(prompts.at(-1)).toContain('left the done condition open')
   })
   it('담당이 아닌 대화의 보고는 거절하고 실행 기록은 받는다', async () => {
     const { taskId } = await good(post('/task-reports', { chat: 'c-owner', title: 'Owned', summary: 's' }, AGENT))

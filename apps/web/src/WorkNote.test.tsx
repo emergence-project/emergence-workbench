@@ -52,14 +52,14 @@ describe('작업 설명 절', () => {
     expect(html(board({ rows, loose: [{ at, text: '말' }], readonly: true }))).not.toContain('작업 현황 물어보기')
   })
 
-  it('펼친 줄: 내 말(원문) · 바꿀 것 · 완료 조건 · 건드릴 영역 · 둔 곳과 링크. 원본이 있는 줄에는 바꿀 것이 없다', () => {
+  it('펼친 줄: 내 말(원문) · 변경 · 완료 조건 · 건드릴 영역 · 위치와 링크. 원본이 있는 줄에는 변경이 없다', () => {
     const pick = (to: () => void) => to
     const own = renderToStaticMarkup(<Detail pick={pick} r={row('w1', { said: [{ at, text: '표를 <고쳐> 줘' }, { at: '2026-12-24T00:01:00.000Z', text: '열도 맞춰 줘' }], change: '표의 열', done: '시험 통과', areas: 'a.ts', place: 'claude/table' })} />)
-    for (const x of ['내 말', '표를 &lt;고쳐&gt; 줘', '열도 맞춰 줘', '바꿀 것', '표의 열', '완료 조건', '시험 통과', '건드릴 영역', 'a.ts', '둔 곳', 'claude/table']) expect(own).toContain(x)
+    for (const x of ['내 말', '표를 &lt;고쳐&gt; 줘', '열도 맞춰 줘', '변경', '표의 열', '완료 조건', '시험 통과', '건드릴 영역', 'a.ts', '위치', 'claude/table']) expect(own).toContain(x)
     expect(own.match(/data-ui="작업 설명 내 말"/g)).toHaveLength(2)
     const linked = renderToStaticMarkup(<Detail pick={pick} r={row('w2', { sourced: true, spec: '.agents/specs/127.md', pr: { number: 7, url: 'https://github.com/o/r/pull/7' }, feedback: 'f1', task: { rid: 'chiral', id: 't1' } })} />)
     for (const x of ['.agents/specs/127.md', 'PR #7 ›', 'href="https://github.com/o/r/pull/7"', '피드백 보고서 ›', '작업 노트 ›']) expect(linked).toContain(x)
-    expect(linked).not.toContain('바꿀 것')
+    expect(linked).not.toContain('변경')
     // 주소를 모르는 PR은 글자만
     expect(renderToStaticMarkup(<Detail pick={pick} r={row('w3', { pr: { number: 9 } })} />)).not.toContain('href')
     // 차례를 옮길 수 있는 줄에만 「위로 · 아래로」

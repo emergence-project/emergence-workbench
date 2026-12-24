@@ -14,8 +14,8 @@ import { openTodos } from './todos.js'
 import type { Workbench } from './workbench.js'
 import { installedPlugins } from './plugins/index.js'
 
-/** 사용자가 판단할 것: 판단할 맡긴 일(결과 · 종결 조건 제안) · 에이전트 고침 검토 · 에이전트가 물은 기록(10/15) · 결정을 기다리는 흐름의 방향 보고(11/11) */
-/** tasks: 결정할 맡긴 일, confirm: 종결 조건을 통과해 승인만 남은 맡긴 일 (11/23, 수에 넣지 않는다) */
+/** 사용자가 판단할 것: 판단할 맡긴 일(결과 · 완료 조건 제안) · 에이전트 고침 검토 · 에이전트가 물은 기록(10/15) · 결정을 기다리는 흐름의 방향 보고(11/11) */
+/** tasks: 결정할 맡긴 일, confirm: 완료 조건을 통과해 승인만 남은 맡긴 일 (11/23, 수에 넣지 않는다) */
 /** reviews: 사용자 검토를 기다리는 문서 (명세 59 덧붙임, 현황 화면의 「검토할 문서」와 같은 셈) */
 export interface UserTurn { tasks: number; confirm: number; edits: number; records: number; problems: number; reviews: number }
 

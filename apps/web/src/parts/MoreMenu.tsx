@@ -28,7 +28,7 @@ export interface MoreItem {
   divider?: boolean
   /** 이 항목 위의 옅은 머리말 (한 메뉴에 묶음이 둘일 때 둘째 묶음의 이름: 대화 목록의 「묶기」 · 「정렬」, 12/16). 첫 묶음의 이름은 메뉴의 title */
   heading?: string
-  /** 바로 앞 체크 항목에 딸린 항목 (넓은 기록 화면 필터의 지시 › 끝낼 조건 있음, 11/30): 들여 쓴다 */
+  /** 바로 앞 체크 항목에 딸린 항목 (넓은 기록 화면 필터의 지시 › 완료 조건 있음, 11/30): 들여 쓴다 */
   sub?: boolean
   danger?: boolean
   disabled?: boolean

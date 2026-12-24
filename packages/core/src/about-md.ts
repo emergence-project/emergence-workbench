@@ -42,10 +42,10 @@
  *   - 다시 볼 때: …
  *   - 출처: …
  *   결정 줄의 꼴은 아래 ABOUT_DECISION_STRICT_FROM 설명을 본다 (12/12 할 일 17)
- * (카드만) ### 목적 · ### 의도 · ### 종결 조건 · ### 범위 밖 · ### 중단 조건 · ### 구성요소 · ### 끄면 달라지는 것
+ * (카드만) ### 목적 · ### 의도 · ### 완료 조건(옛 이름 종결 조건) · ### 범위 밖 · ### 중단 조건 · ### 구성요소 · ### 끄면 달라지는 것
  * <!-- en -->
  * (<!-- en -->부터는 없어도 된다. 없으면 영어 자리에 한국어 글이 들어가고 untranslated가 된다, 명세 133)
- * - 같은 모양의 영어 (결정 아래 줄은 Why · Revisit when · Source · Replaces; ### Keep, ### Decisions, ### Purpose, ### Intent, ### Done when, ### Out of scope, ### Stop when, ### Components, ### When off)
+ * - 같은 모양의 영어 (결정 아래 줄은 Why · Revisit when · Source · Replaces; ### Keep, ### Decisions, ### Purpose, ### Intent, ### Done condition (formerly Done when), ### Out of scope, ### Stop when, ### Components, ### When off)
  */
 import { frontMatter } from './front-matter.js'
 
@@ -86,7 +86,7 @@ export interface AboutMdBody {
   decisions: AboutLine[]
   /** decisions[i] 아래 줄 (까닭 · 다시 볼 때 · 출처 · 바꾼 것). decisions와 길이가 같다 */
   decisionNotes: AboutDecisionNote[][]
-  /** 카드의 칸 (12/7 소개 기준, 카드만): 목적 · 의도 · 종결 조건 · 범위 밖 · 중단 조건 · 구성요소(정의) · 끄면 달라지는 것(확장) */
+  /** 카드의 칸 (12/7 소개 기준, 카드만): 목적 · 의도 · 완료 조건 · 범위 밖 · 중단 조건 · 구성요소(정의) · 끄면 달라지는 것(확장) */
   purpose: AboutLine[]
   intent: AboutLine[]
   done: AboutLine[]
@@ -119,10 +119,13 @@ const REQUIRED: Record<AboutCard, readonly CardGroup[]> = {
 const OPTIONAL: Record<AboutCard, readonly CardGroup[]> = { definition: [], feature: [], extension: ['keep', 'decisions'] }
 /** 칸의 한국어 이름 (오류 글) */
 export const ABOUT_GROUP_NAMES: Record<CardGroup, { ko: string; en: string }> = {
-  purpose: { ko: '목적', en: 'Purpose' }, intent: { ko: '의도', en: 'Intent' }, done: { ko: '종결 조건', en: 'Done when' },
+  purpose: { ko: '목적', en: 'Purpose' }, intent: { ko: '의도', en: 'Intent' }, done: { ko: '완료 조건', en: 'Done condition' },
   outOfScope: { ko: '범위 밖', en: 'Out of scope' }, stop: { ko: '중단 조건', en: 'Stop when' }, components: { ko: '구성요소', en: 'Components' },
   whenOff: { ko: '끄면 달라지는 것', en: 'When off' }, keep: { ko: '지킬 것', en: 'Keep' }, decisions: { ko: '결정', en: 'Decisions' },
 }
+
+/** 전에 쓴 칸 이름: 지금 글의 제목을 그대로 두고 화면은 지금 이름으로 보인다 (명세 133 PR 6c) */
+const OLD_GROUP_NAMES: Record<string, CardGroup> = { '종결 조건': 'done', 'Done when': 'done' }
 
 /** 절 종류: 기능(파일 · 도구로 찾음) · 규범(어느 파일에나 걸림) · 참조(용어 · 기호) */
 export type AboutKind = 'feature' | 'norm' | 'reference'
@@ -234,7 +237,7 @@ export function aboutInline(s: string): AboutLine {
 }
 
 const GROUPS: Record<string, CardGroup> = Object.fromEntries(
-  Object.entries(ABOUT_GROUP_NAMES).flatMap(([g, n]) => [[n.ko, g], [n.en, g]]),
+  [...Object.entries(ABOUT_GROUP_NAMES).flatMap(([g, n]) => [[n.ko, g], [n.en, g]]), ...Object.entries(OLD_GROUP_NAMES)],
 ) as Record<string, CardGroup>
 
 /** 결정 아래 줄 "까닭: …" (ko · en 이름 모두 읽는다) */
@@ -472,11 +475,11 @@ function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBo
     }
     // 두 언어의 칸은 줄 수가 같다 (항목 · 지킬 것 · 결정과 같은 규칙)
     for (const g of CARD_GROUPS) if (bodies.ko[g].length !== bodies.en[g].length) throw new Error(`「${ABOUT_GROUP_NAMES[g].ko}」 칸의 줄 수가 ko ${bodies.ko[g].length} · en ${bodies.en[g].length}로 다릅니다`)
-    // 종결 조건의 첫 줄은 늘 「사용자가 실제로 쓴다」 (소개 기준). 「실제 연구에 쓴다」처럼 말을 바꿔도 된다
+    // 완료 조건의 첫 줄은 늘 「사용자가 실제로 쓴다」 (소개 기준). 「실제 연구에 쓴다」처럼 말을 바꿔도 된다
     if (card === 'feature') {
       const ko = aboutLineText(bodies.ko.done[0]!)
-      if (!ko.includes('실제') || !ko.includes('쓴다')) throw new Error('종결 조건의 첫 줄은 「사용자가 … 실제로(실제 …에) 쓴다」입니다')
-      if (hasEn && !/\b(actually|real)\b/i.test(aboutLineText(bodies.en.done[0]!))) throw new Error('Done when의 첫 줄은 "You actually use …"입니다')
+      if (!ko.includes('실제') || !ko.includes('쓴다')) throw new Error('완료 조건의 첫 줄은 「사용자가 … 실제로(실제 …에) 쓴다」입니다')
+      if (hasEn && !/\b(actually|real)\b/i.test(aboutLineText(bodies.en.done[0]!))) throw new Error('Done condition의 첫 줄은 "You actually use …"입니다')
     }
   }
   return {
