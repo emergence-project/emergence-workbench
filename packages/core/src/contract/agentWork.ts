@@ -62,7 +62,7 @@ export type WorkItem = z.infer<typeof WorkItem>
  * 대화 기록의 work 칸. since = 이 대화에서 작업 설명을 쓰기 시작한 때 (그 전의 말은 세지 않는다),
  * order = 사용자가 정한 차례(작업 id), orderTold = 그 차례를 에이전트에게 알렸는지,
  * skipped = 「작업 아님」으로 적은 말의 시각, checked = 에이전트가 마지막으로 확인한 때 (「바뀐 것 없음」 포함), next = 다음 작업 id의 번호,
- * app = 앱이 쓴 글의 시각 (이어 하기 · 다시 켠 뒤의 카드 답 · 주 대화의 첫 점검: 내 말로 세지 않는다)
+ * app = 앱이 쓴 글의 시각 (이어 하기 · 다시 켠 뒤의 카드 답 · 주 대화의 첫 점검 · CI 실패 · 충돌 · 피드백 다시 처리: 내 말로 세지 않는다)
  */
 export const WorkNote = z.object({
   since: z.string(),

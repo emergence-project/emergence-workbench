@@ -51,7 +51,7 @@ export const NEW_REF = 'new'
 const COMMAND = /^\/(compact|context|usage)(\s|$)/
 /**
  * 세는 말: 사용자나 다른 대화가 이 대화에 한 말. 앱이 보낸 알림 · 보고 부탁 · 이어 가기 · 입력란 명령은 아니다.
- * 표시 없이 앱이 쓴 글(이어 하기 버튼 · 다시 켠 뒤의 카드 답 · 주 대화의 첫 점검)은 보낼 때 그 시각을 w.app에 적어 뺀다 (agentWorkChats.ts send)
+ * 표시 없이 앱이 쓴 글(이어 하기 버튼 · 다시 켠 뒤의 카드 답 · 주 대화의 첫 점검 · CI 실패 · 충돌 · 피드백 다시 처리)은 보낼 때 그 시각을 w.app에 적어 뺀다 (agentWorkChats.ts send)
  */
 const counted = (it: ChatItem, w?: WorkNote): it is UserItem => it.kind === 'user' && !it.auto && !it.nudge && !it.resumed && !COMMAND.test(it.text.trim()) && !w?.app?.includes(it.at)
 const saidOf = (it: UserItem): WorkSaid => ({ at: it.at, text: it.text.slice(0, WORK_SAID_MAX) })
