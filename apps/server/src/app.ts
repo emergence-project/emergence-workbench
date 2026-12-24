@@ -39,6 +39,7 @@ import { registerAppDocs } from './routes/appDocs.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
 import { registerRules } from './routes/rules.js'
 import { registerNames } from './routes/names.js'
+import { registerAppDocs } from './routes/appDocs.js'
 import { registerPlugins } from './routes/plugins.js'
 import { registerTutorial } from './routes/tutorial.js'
 import { registerPluginRoutes, setPluginStates, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
@@ -492,6 +493,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAppDocs(app, ctx)
   registerRules(app, ctx)
   registerNames(app)
+  registerAppDocs(app, ctx)
   registerPlugins(app, ctx)
   registerTutorial(app, ctx)
   registerRecordsPublish(app, ctx)
