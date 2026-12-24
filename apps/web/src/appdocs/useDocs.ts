@@ -8,7 +8,7 @@ import { lang } from '../i18n'
 import { qk } from '../queries'
 import { docsModel } from './model'
 
-/** 규칙 셋은 머리말이 없고, 짝인 소개 글(source가 고정 사본 app-guide/를 가리킨다)이 한 줄 설명을 가진다 */
+/** 규칙 셋은 머리말이 없고, 짝인 소개 글(source가 그 규칙을 가리킨다)이 한 줄 설명을 가진다 */
 const PAIRED = new Map([...GUIDE_OF].flatMap(([key, path]) => { const s = ABOUT_MD.get(key)?.summary; return s ? [[path, s] as const] : [] }))
 
 /** 앱 문서의 글 목록. 왼쪽 목록과 가운데 화면이 같은 것을 읽는다 */

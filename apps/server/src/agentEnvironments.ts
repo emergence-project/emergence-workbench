@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { APP_GUIDE_DIR, convKindOf, estimateTokens, frontMatter, inAppGuide, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
+import { convKindOf, estimateTokens, frontMatter, inAppGuide, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type NewChatBody } from '@rw/core/contract/agentChats'
 import { AGENT_ENVS, type AgentEnv, type AgentEnvironment, type AgentHook, type BriefWhen, type EnvFile, type GuideDoc, type GuideDocs } from '@rw/core/contract/agentEnvironments'
 import { readAboutEntries } from './aboutFiles.js'
@@ -61,7 +61,7 @@ const whens = (all: readonly BriefLine[]): BriefWhen[] => [...new Set(all.flatMa
 export function received(env: InApp, o: EnvOpts): Received {
   const kind = env === 'app' ? 'app' : env === 'central' ? 'central' : 'project'
   const rid = env === 'app' ? APP_RID : env === 'central' ? CENTRAL_RID : o.project?.id ?? NONE
-  const parts = guideParts({ kind, configDir: o.configDir, devReport: o.devReport, ...(o.root && { root: o.root }), ...(env === 'project' && o.project && { repo: o.project.repo }) })
+  const parts = guideParts({ kind, configDir: o.configDir, devReport: o.devReport, agent: o.agent, ...(o.root && { root: o.root }), ...(env === 'project' && o.project && { repo: o.project.repo }) })
   const guided = { guide: inAppGuide(parts), lang: o.lang }
   const start = startOf({ rid, text: '', ...(o.agent && { agent: o.agent }) }, convKindOf({ rid }), o.settings)
   const mode = start.mode === 'plan' && o.agent && o.agent !== 'claude-code' ? 'ask' : start.mode ?? 'edit'
@@ -87,6 +87,12 @@ export function docTitle(raw: string, file: string): { ko: string; en: string } 
   if (both) return { ko: plain(both[1]!), en: plain(both[2]!) }
   const one = /^title:[ \t]*([^\s{].*)$/m.exec(yaml)?.[1] ?? /^#[ \t]+(.+?)[ \t]*$/m.exec(stripFrontMatter(raw))?.[1] ?? path.posix.basename(file)
   return { ko: plain(one), en: plain(one) }
+}
+
+/** 짝인 소개 절이 없는 글의 한 줄 설명: 그 글의 머리말 summary: { ko, en } */
+function docSummary(raw: string): { ko: string; en: string } | null {
+  const m = /^summary:[ \t]*\{[ \t]*ko:[ \t]*(.+?),[ \t]*en:[ \t]*(.+?)[ \t]*\}[ \t]*$/m.exec(frontMatter(raw)?.yaml ?? '')
+  return m && { ko: m[1]!, en: m[2]! }
 }
 
 const readText = (root: string, file: string): string | undefined => { try { return fs.readFileSync(path.join(root, file), 'utf8') } catch { return undefined } }
@@ -116,8 +122,8 @@ const toolsOf = (env: AgentEnv, room?: boolean): string[] =>
 /** 앱 밖 에이전트의 글이 있는 폴더 */
 const workRoot = (o: EnvOpts): string => (o.work && fs.existsSync(path.join(o.work, '.agents', 'rules')) ? o.work : o.root ?? appFile(''))
 const skillFile = (id: string) => `.agents/skills/${id}/SKILL.md`
-/** 앱 저장소에서 일하는 에이전트가 받는 저장소 스킬. 앱 고치기 대화의 작업 폴더는 도는 앱이 아니라 그 복제본이라 고정 사본이 아닌 .claude/skills를 받는다 (agentExtras.ts repoSkills) */
-const appRepoSkills = (root: string) => { const s = repoSkills(root, false); return s.length ? s : skillsIn(path.join(root, '.agents', 'skills')) } // 묶은 앱에는 .claude 링크가 없다
+/** 앱 저장소에서 일하는 에이전트가 받는 저장소 스킬 (agentExtras.ts repoSkills) */
+const appRepoSkills = (root: string) => { const s = repoSkills(root); return s.length ? s : skillsIn(path.join(root, '.agents', 'skills')) } // 묶은 앱에는 .claude 링크가 없다
 const skillView = ({ name, description }: { name: string; description: string }) => ({ name, description })
 
 /** 환경 하나 */
@@ -158,15 +164,13 @@ const mdIn = (root: string, dir: string): string[] => { try { return fs.readdirS
 export function guideDocs(root = appFile('')): GuideDocs {
   const { entries } = readAboutEntries(root)
   const bySkill = new Map(entries.flatMap((e) => (e.md.skill ? [[e.md.skill, e] as const] : [])))
-  const bySource = new Map(entries.flatMap((e) => (e.md.source ? [[e.md.source.replace(`${APP_GUIDE_DIR}/`, '.agents/'), e] as const] : [])))
-  // 앱 안 대화는 같은 이름의 고정 사본을 받는다 (core guide.ts APP_GUIDE_DIR)
-  const local = (f: string) => (f === `${APP_GUIDE_DIR}/AGENTS.md` ? 'AGENTS.md' : f.replace(`${APP_GUIDE_DIR}/`, '.agents/'))
-  const receivedBy = AGENT_ENVS.map((id) => [id, new Set(guideParts({ kind: id, root }).app.map((f) => local(f.file)))] as const)
+  const bySource = new Map(entries.flatMap((e) => (e.md.source ? [[e.md.source, e] as const] : [])))
+  const receivedBy = AGENT_ENVS.map((id) => [id, new Set(guideParts({ kind: id, root, devReport: true }).app.map((f) => f.file))] as const)
   const envsOf = (file: string) => receivedBy.flatMap(([id, files]) => (files.has(file) ? [id] : []))
   const doc = (file: string, about?: (typeof entries)[number]): GuideDoc[] => {
     const raw = readText(root, file)
     if (raw === undefined) return []
-    return [{ path: file, title: docTitle(raw, file), summary: about?.md.summary ?? null, envs: envsOf(file), about: about?.key ?? null }]
+    return [{ path: file, title: docTitle(raw, file), summary: about?.md.summary ?? docSummary(raw), envs: envsOf(file), about: about?.key ?? null }]
   }
   const byKey = new Map(entries.map((e) => [e.key, e]))
   const aboutDoc = (key: string, file = `docs/about/${key}.md`): GuideDoc[] => { const e = byKey.get(key); return e ? doc(file, e) : [] }

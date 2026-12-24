@@ -172,7 +172,7 @@ function blocksOf(text: string, x: Turn, images: boolean): Json[] {
 /** 대화마다 여는 앱 MCP 입구 (HTTP). 앱 서버가 듣는 중이 아니면(시험) 없음 */
 export type ChatMcp = (o: { appChat?: string; central?: boolean; chat?: string; gate: RunInput['canUseTool'] }) => { url: string; close(): void } | undefined
 
-function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, configDir?: string): ChildProcess {
+function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, configDir?: string, appChat = false): ChildProcess {
   const cmd = acpCommand(spec, configDir)
   if (!cmd) {
     if (spec.id === 'codex' && configDir && codexBin(configDir)) throw new Error(t('Codex 연결부를 받지 못했습니다. 인터넷 연결을 확인하고 다시 보내 주세요', 'Could not download the Codex connector. Check the internet connection and send again'))
@@ -180,8 +180,8 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
     if (!spec.install) throw new Error(t(`${HERE.ko}에서 ${spec.name}의 실행 명령 ${spec.bin}을 찾지 못했습니다. 설정 › 에이전트 › 계정과 기기관리의 「맡길 에이전트」에서 명령을 확인해 주세요`, `The command ${spec.bin} for ${spec.name} was not found on ${HERE.en}. Check it under Agents to hand work to in Settings › Agents › Accounts`))
     throw new Error(t(`${HERE.ko}에서 ${spec.name}를 찾지 못했습니다. 깔고 한 번 로그인해 주세요: ${spec.install}`, `${spec.name} was not found on ${HERE.en}. Install it and sign in once: ${spec.install}`))
   }
-  // 앱 저장소의 Codex는 로컬 AGENTS.md · .agents/skills 대신 프롬프트로 받은 고정 사본만 따른다 (12/9, codexCli.ts codexAppGuideConfig)
-  const guide = spec.id === 'codex' ? codexAppGuideConfig(cwd) : undefined
+  // 앱을 고치는 Codex는 앱 밖과 같이 작업 폴더의 AGENTS.md · .agents/를 스스로 읽는다. 앱 저장소에서 도는 다른 대화(중앙 등)는 개발 지침을 읽지 않는다 (명세 133, codexCli.ts)
+  const guide = spec.id === 'codex' && !appChat ? codexAppGuideConfig(cwd) : undefined
   return spawn(cmd.file, cmd.args, { cwd, env: acpEnv({ ...gitIdentityEnv(), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }) }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true })
 }
 
@@ -255,7 +255,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
   return Object.assign(async function* run(input: RunInput): AsyncIterable<RunEvent> {
     const out = new Inbox<RunEvent>()
     await ready(spec, configDir)
-    const proc = launch(spec, input.cwd, input.env, configDir)
+    const proc = launch(spec, input.cwd, input.env, configDir, !!input.appChat)
     const kill = () => stopChild(proc)
     input.signal.addEventListener('abort', kill, { once: true })
     // 종류 표시가 없는 물음(토론방의 자리 · 검토자)은 글로만 답한다: 앱 도구를 붙이지 않는다 (12/5)

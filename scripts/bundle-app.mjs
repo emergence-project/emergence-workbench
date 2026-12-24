@@ -108,8 +108,6 @@ for (const f of fs.readdirSync(path.join(root, 'docs'))) if (f.endsWith('.md') |
 {
   fs.copyFileSync(path.join(root, 'AGENTS.md'), path.join(app, 'AGENTS.md'))
   fs.cpSync(path.join(root, '.agents'), path.join(app, '.agents'), { recursive: true, filter: (f) => !fs.lstatSync(f).isSymbolicLink() })
-  // 앱 안 대화가 받는 지침의 고정 사본 (12/9, core guide.ts APP_GUIDE_DIR)
-  fs.cpSync(path.join(root, 'app-guide'), path.join(app, 'app-guide'), { recursive: true, filter: (f) => !fs.lstatSync(f).isSymbolicLink() })
   copyAbout(root, app)
 }
 // 어느 커밋으로 만들었는지 (설정 › 업데이트에 보인다: 서버가 git 대신 이 파일을 읽는다)

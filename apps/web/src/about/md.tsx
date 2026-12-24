@@ -12,8 +12,8 @@ const RAW: Record<string, string> = {
   ...import.meta.glob<string>('../../../../docs/about/*/*.md', { query: '?raw', import: 'default', eager: true }),
   ...import.meta.glob<string>('./*/*.md', { query: '?raw', import: 'default', eager: true }),
 }
-// 머리말 source:가 가리키는 앱 지침 파일: 12/9부터 고정 사본 app-guide/. 키는 저장소 기준 경로로 바꾼다
-const SOURCES = import.meta.glob<string>('../../../../app-guide/**/*.md', { query: '?raw', import: 'default', eager: true })
+// 머리말 source:가 가리키는 앱 지침 파일(.agents/rules · skills). 키는 저장소 기준 경로로 바꾼다
+const SOURCES = import.meta.glob<string>('../../../../.agents/{rules,skills}/**/*.md', { query: '?raw', import: 'default', eager: true })
 const readSource = (file: string): string | undefined => SOURCES[`../../../../${file}`]
 
 // 차례는 옮기기 전 한 폴더의 glob과 같게 "<쪽>/<절>.md"의 글자 차례로 둔다
@@ -24,8 +24,8 @@ export const ABOUT_MD: ReadonlyMap<string, AboutMd> = new Map(FILES.map(([f, raw
   try { return [key, parseAboutMd(aboutWithSource(raw, readSource))] } catch (e) { throw new Error(`소개 절 ${key}.md: ${e instanceof Error ? e.message : String(e)}`) }
 }))
 
-/** 규칙 · 스킬과 짝인 소개 절 → 그 지침 글. source는 고정 사본 app-guide/를 가리키고, 앱 문서가 보이는 글은 .agents/의 정본이다 (명세 133) */
-export const GUIDE_OF: ReadonlyMap<string, string> = new Map([...ABOUT_MD].flatMap(([key, m]) => (m.source?.startsWith('app-guide/') ? [[key, m.source.replace('app-guide/', '.agents/')] as const] : [])))
+/** 규칙 · 스킬과 짝인 소개 절 → 그 지침 글 (명세 133) */
+export const GUIDE_OF: ReadonlyMap<string, string> = new Map([...ABOUT_MD].flatMap(([key, m]) => (m.source ? [[key, m.source] as const] : [])))
 
 const FIGS: Record<string, unknown> = figures
 const isComponent = (f: unknown): f is ComponentType => typeof f === 'function'
