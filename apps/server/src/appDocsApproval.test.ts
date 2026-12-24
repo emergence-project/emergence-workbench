@@ -1,5 +1,5 @@
 // 승인한 명세가 언제 다시 승인을 기다리는가: 사용자의 저장은 앱이 연 PR이 합쳐진 기록으로만 센다 (명세 133 C26, appDocsApproval.ts)
-import { specApproval } from '@rw/core'
+import { APPROVED_SECTIONS, specApproval } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sectionsSum } from './appDocsApproval.js'
 import { DAY, fixture, SPEC, type Fixture } from './appDocsWrite.fixture.js'
@@ -130,9 +130,31 @@ describe('대화의 말로 한 승인 (커밋을 적지 않는다)', () => {
     await save('C1. 쉬운 하나', 'C1. 둘'); await settle(); await settle()
     expect((await spec()).state).toBe('승인함')
   })
+  it('커밋과 해시를 함께 적으면 앱에서 한 승인과 같이 견준다', async () => {
+    agent((t) => t.replace('승인 전.', `2026-12-24, 사용자: 「승인」 · 글 \`${'c'.repeat(12)}\` · 칸 \`${sectionsSum(t).slice(0, 12)}\``))
+    expect((await spec()).state).toBe('승인함')
+    agent(harder); expect(await spec()).toMatchObject({ state: '승인 기다림', changedSections: ['완료 조건'] })
+  })
   it('그 앞의 승인은 견주지 않는다', async () => {
     agent(said('2026-12-24')); agent(harder)
     expect((await spec()).state).toBe('승인함')
+  })
+})
+
+describe('다섯 칸', () => {
+  beforeEach(approve)
+  const add = (line: string) => (t: string) => t.replace('C1. 하나 (시험)', `C1. 하나 (시험)\n${line}`)
+  it('칸 하나하나가 바뀌면 그 칸의 이름으로 승인을 기다린다', async () => {
+    const was = f.onMain(SPEC), cases: [string, (t: string) => string][] = [['내가 읽을 것', (t) => t.replace('**위험.** 없음.', '**위험.** 있음.')], ['목표', (t) => t.replace('첫 문장', '다른 문장')], ['완료 조건', harder],
+      ['하지 않을 것', (t) => t.replace('**방법.**', '**하지 않을 것.** 새 것.\n\n**방법.**')], ['건드릴 영역', (t) => t.replace('`AGENTS.md`, ', '')]]
+    expect(cases.map(([n]) => n)).toEqual(APPROVED_SECTIONS)
+    for (const [name, change] of cases) { agent(change); expect(await spec(), name).toMatchObject({ state: '승인 기다림', changedSections: [name] }); f.mainChanged(SPEC, was); expect((await spec()).changedSections).toEqual([]) }
+  })
+  it('근거 · 확인 · 답과 [x]는 세지 않는다. 비슷하게 적은 다른 줄은 센다', async () => {
+    agent(add('  - 근거: #1 · `a.test.ts`\n  - 확인: 2026-12-25 · 맞음')); agent((t) => t.replace('- C1.', '- [x] C1.').replace('  - 선택: 가 — 하나', '  - 선택: 가 — 하나\n  - 답: 2026-12-25 · 가'))
+    expect((await spec()).changedSections).toEqual([])
+    const was = f.onMain(SPEC)
+    for (const line of ['- 근거: 맨 앞의 줄', '  - 근거 없이 끝낸다', '  - 예외: 쉬운 것']) { agent(add(line)); expect((await spec()).changedSections, line).toEqual(['완료 조건']); f.mainChanged(SPEC, was) }
   })
 })
 

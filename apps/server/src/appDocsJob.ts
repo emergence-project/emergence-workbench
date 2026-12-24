@@ -3,8 +3,10 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { docHunks, mergeDoc, oneLineWords } from '@rw/core'
+import { docHunks, mergeDoc, oneLineWords, setFront } from '@rw/core'
+import type { Chat, NewChatBody } from '@rw/core/contract/agentChats'
 import type { AppDocWrite } from '@rw/core/contract/appDocs'
+import type { SpecClaims } from '@rw/core/contract/appSpecs'
 import { z } from 'zod'
 import { writePlace } from './agentPlaces.js'
 import { DOC_PR, savedLine, sha256 } from './appDocsApproval.js'
@@ -36,6 +38,20 @@ export const Job = z.object({
 export type Job = z.infer<typeof Job>
 export const Store = z.object({ jobs: z.array(Job), /** 할 일 · 답을 맡은 대화: 할 일 id나 글의 경로 → 대화 id */ takes: z.record(z.string(), z.string()) })
 export type Did = Job['did'][number]
+/** 앱 문서가 보는 대화의 칸 */
+export type DocChat = Pick<Chat, 'id' | 'state' | 'items' | 'merged'>
+/** 앱 문서가 쓰는 대화의 일 */
+export interface DocChats {
+  get(id: string): DocChat
+  send(id: string, m: { text: string }): unknown
+  create(b: NewChatBody, link?: { typed?: boolean; opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } }): DocChat
+  specClaims(): Promise<SpecClaims>
+}
+
+/** 앱이 견준 결과를 적는 일: 사용자가 한 것이 아니라 잃을 말이 없다 */
+export const byApp = (j: Job) => j.did.every((x) => x === 'compare')
+/** PR 없이 맡긴 대화만 적힌 일은 보낼 이도 볼 PR도 없어 멈춘다 (12/25 전에 적힌 것에 있다): 앱이 PR을 연다 */
+export const unstick = (j: Job): Job => (j.chat && !j.pr && !['told', 'changed', 'merged'].includes(j.state) ? { ...j, chat: null, state: 'opening', looked: '', stopped: false } : j)
 
 /** 견준 결과를 적는 PR의 제목 끝 */
 export const COMPARED_TITLE = '견준 결과를 적음'
@@ -68,7 +84,7 @@ export const overlay = (jobs: Job[], p: string, text: string, from: string | nul
 }
 /** 화면에 주는 꼴 */
 export const wireOf = (j: Job, jobs: Job[]): AppDocWrite => ({
-  id: j.id, path: j.path, files: Object.keys(j.files), state: j.state, did: j.did, locked: j.locked, highRisk: highRiskFiles(Object.keys(j.files)).length > 0, pr: j.pr, error: j.error, chat: j.chat, at: j.at,
+  id: j.id, path: j.path, files: Object.keys(j.files), state: j.state, did: j.did, locked: j.locked, highRisk: highRiskFiles(Object.keys(j.files)).length > 0, pr: j.pr, error: j.error, chat: j.chat, at: j.at, ...(j.from && { from: j.from }),
   undo: j.state === 'merged' && !jobs.some((x) => x !== j && x.at > j.at && x.path in j.files),
 })
 export const diffOf = (a: string, b: string) => docHunks(a, b).map((h) => [...h.del.map((l) => `- ${l}`), ...h.add.map((l) => `+ ${l}`)].join('\n')).join('\n…\n')
@@ -87,6 +103,35 @@ export const mainText = async (dir: string, p: string): Promise<string | null> =
 }
 const blob = (dir: string, sha: string) => gitBuffer(dir, ['cat-file', 'blob', sha], { timeout: GIT_TIMEOUT.read }).then((b) => b.toString('utf8'))
 export const nul = (s: string) => s.split('\0').filter(Boolean)
+
+/** 브랜치를 지우면 GitHub가 그 PR을 닫는다. 앱이 올린 커밋일 때만 지운다. 아니면 사용자가 GitHub에서 닫는 길을 알린다 */
+export async function closePr(j: Job): Promise<void> {
+  const mine = () => new WorkbenchError(409, t(`앱이 PR${j.pr ? ` #${j.pr.number}` : ''}을 닫지 못했습니다. 앱이 올리지 않은 커밋이 있거나 작업 폴더가 없습니다. GitHub에서 PR을 닫은 뒤 다시 누르세요`, `The app could not close pull request${j.pr ? ` #${j.pr.number}` : ''}: it has a commit the app did not push, or its work folder is gone. Close the pull request on GitHub, then press again`))
+  if (!hasDir(j)) throw mine()
+  const head = await git(j.dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read })
+  try { await git(j.dir, ['push', `--force-with-lease=refs/heads/${j.branch}:${head}`, 'origin', `:refs/heads/${j.branch}`]) } catch (e) { throw /stale info|rejected/.test(messageOf(e)) ? mine() : e }
+}
+export const hasDir = (j: Job) => fs.existsSync(path.join(j.dir, '.git'))
+/** 올린 적이 있는가: 올린 뒤 PR의 번호를 적기 전에 앱이 멈췄을 수 있다 */
+export const wasPushed = async (j: Job) => !!j.pr || (hasDir(j) && !!await git(j.dir, ['rev-parse', '--verify', '-q', `refs/remotes/origin/${j.branch}`], { timeout: GIT_TIMEOUT.read }).catch(() => ''))
+
+/** 맡은 대화에 줄을 전하는 말. more = 그 줄에 붙는 조건 */
+export const tellText = (line: string, files: { path: string; before: string; after: string }[], more?: string) => {
+  const names = files.map((f) => f.path).join(', '), diff = files.map((f) => `${files.length > 1 ? `${f.path}\n` : ''}${diffOf(f.before, f.after)}`).join('\n\n')
+  return `${t(`사용자가 앱 문서에서 이 글에 한 일입니다: ${line}`, `The user did this to the doc in App docs: ${line}`)}\n${t(`이 대화가 고치고 있는 ${names}에 아래 줄을 그대로 넣어 주세요. 다른 줄은 바꾸지 않습니다.`, `Please put the lines below into ${names}, which this conversation is editing. Change no other line.`)}${more ? `\n${more}` : ''}\n\n\`\`\`diff\n${diff}\n\`\`\``
+}
+/** 승인 줄에 붙는 조건: 그 대화의 PR이 합쳐져야 승인이고, 다섯 칸은 승인한 글과 같아야 한다 */
+export const approveTell = (commit: string) => t(`이 줄은 이 대화의 PR이 합쳐지기 전에는 승인이 아닙니다. 「내가 읽을 것」 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역이 커밋 \`${commit.slice(0, 12)}\`의 글과 다르면 이 줄을 넣지 말고 사용자에게 알려 주세요.`, `This line is not an approval until your pull request is merged. If "For me to read", the goal, conditions, exclusions or areas differ from the text at commit \`${commit.slice(0, 12)}\`, do not put it in; tell the user.`)
+/** 전한 줄을 사용자가 버렸다 */
+export const dropText = (j: Job) => t(`사용자가 앞서 앱 문서에서 전한 줄을 버렸습니다: ${j.lines.at(-1)}. 아직 ${Object.keys(j.files).join(', ')}에 넣지 않았으면 넣지 마세요.`, `The user discarded the lines sent from App docs: ${j.lines.at(-1)}. If you have not put them into ${Object.keys(j.files).join(', ')} yet, do not.`)
+/** 속성을 바꾼 글 */
+export const front = (text: string, fields: Parameters<typeof setFront>[1]): string => {
+  try { return setFront(text, fields) } catch { throw new WorkbenchError(409, t('속성의 값이 여러 줄이라 여기서 고칠 수 없습니다. 에이전트에게 말해 고칩니다', 'A property has a value of several lines, so it cannot be edited here. Ask an agent to change it')) }
+}
+/** 막힌 PR이나 브리핑할 PR을 맡기는 말 */
+export const handText = (j: Job, n: number) => (j.state === 'briefing'
+  ? t(`앱 문서에서 고친 고위험 글의 PR #${n}입니다. 독립 검토를 받고, 바꾼 것 · 검토가 찾은 것 · 남은 위험을 브리핑해 주세요. 합치기는 제가 허락한 뒤에 합니다.`, `This is pull request #${n}, a high-risk doc changed in App docs. Get an independent review and brief me on what changed, what the review found and the remaining risk. Merge only after I allow it.`)
+  : t(`앱 문서에서 고친 글의 PR #${n}이 막혔습니다: ${j.error ?? ''}\n쓴 글의 뜻은 바꾸지 말고 막힌 것만 고쳐 다시 올려 주세요. 글: ${Object.keys(j.files).join(', ')}`, `Pull request #${n} of a doc changed in App docs is blocked: ${j.error ?? ''}\nFix only what blocks it, without changing what the text says, and submit again. Doc: ${Object.keys(j.files).join(', ')}`))
 
 /** PR 설명의 한 줄에 넣을 사용자의 말: 주석이나 사람을 부르는 말이 되지 않게 */
 export const quoted = (s: string) => oneLineWords(s).replace(/[<>`]/g, '').replace(/@/g, '(at)').slice(0, 1000)

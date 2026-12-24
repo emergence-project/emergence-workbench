@@ -53,6 +53,8 @@ export const AppDocWrite = z.object({
   /** 맡긴 대화 (막힌 PR · 브리핑) */
   chat: nullable,
   at: z.string(),
+  /** 초안에 한 일이면 그 초안의 자리 (AppDocSource.id) */
+  from: z.string().optional(),
   /** 합친 뒤 되돌릴 수 있는가 */
   undo: z.boolean(),
 }).strict()
