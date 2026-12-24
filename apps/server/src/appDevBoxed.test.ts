@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { Chat } from '@rw/core/contract/agentChats'
-import { boxedCommand, boxedResult, COMMAND_MAX, OUTPUT_MAX } from './agentBoxedLog.js'
+import { boxedCommand, boxedResult, COMMAND_MAX, LOG_MAX, OUTPUT_MAX, trimBoxed } from './agentBoxedLog.js'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 import type { AgentRunner, ToolDecision } from './agentRun.js'
 import { eventsOf } from './agentRunner.js'
@@ -20,6 +20,9 @@ describe('다른 대화가 고친 파일', () => {
   it('격리가 걸리고 못 띄우면 실패하게 넘긴 대화만 고치고, 누가 고치는지 듣는다', () => {
     expect(edit(up)).toEqual({ kind: 'allow', claim: 'src/a.ts', note: expect.stringMatching(/"앞 대화".*src\/a\.ts/) })
     for (const o of [{}, { sandboxed: () => true }, { sandboxUp: () => true }, { sandboxed: () => true, sandboxUp: () => false }, { sandboxed: () => false, sandboxUp: () => true }]) expect(edit(o).kind).toBe('deny')
+    const odd = { claimedBy: () => `가"\n${'나'.repeat(200)}` }
+    expect(edit({ ...up, ...odd })).toMatchObject({ note: expect.stringMatching(/^Another app conversation \("가 나{58}…"\) has/) })
+    expect(edit(odd)).toMatchObject({ kind: 'deny', message: expect.stringMatching(/^Another app conversation \("가 나{58}…"\) has/) })
     expect(edit(up, 'src/b.ts')).toEqual({ kind: 'allow', claim: 'src/b.ts' })
   })
   it('다른 막힘과 물음은 그대로다: 읽기 전용 · 계획 승인 전 · 작업 폴더 밖 · git 내부 · 보호 경로 · 수동', () => {
@@ -40,10 +43,17 @@ describe('묻지 않고 돈 명령의 기록', () => {
     expect(boxedResult({})).toEqual({})
     expect(boxedResult({ text: `${'a'.repeat(OUTPUT_MAX)}끝`, failed: true })).toEqual({ output: `…${'a'.repeat(OUTPUT_MAX - 1)}끝`, failed: true })
   })
+  it('한 대화의 한도를 넘으면 오래된 줄의 명령과 결과부터 버리고 줄은 남긴다', () => {
+    const items = [1, 2, 3].map((n) => ({ kind: 'step' as const, at: '', tool: 'Bash', summary: `${n}`, output: 'x'.repeat(LOG_MAX / 2) }))
+    trimBoxed(items)
+    expect(items.map((i) => [i.summary, i.output?.length])).toEqual([['1', undefined], ['2', LOG_MAX / 2], ['3', LOG_MAX / 2]])
+  })
   it('열쇠 꼴은 가려서 적는다', () => {
     const key = `ghp_${'a1'.repeat(12)}`
     expect(boxedCommand('echo…', `echo ${key}`)).toEqual({ command: 'echo <secret>' })
     expect(boxedResult({ text: key })).toEqual({ output: '<secret>' })
+    const jwt = ['eyJhbGciOiJI', 'eyJzdWIiOiIx', 'c2ln'].join('.'), pem = ['BEGIN', 'END'].map((w) => `-----${w} PRIVATE KEY-----`).join('\nabc\n')
+    expect(boxedResult({ text: `${jwt} ${'AKIA'}${'A1'.repeat(8)}\n${pem}` })).toEqual({ output: '<secret> <secret>\n<secret>' })
   })
   it('도구 결과의 글과 실패를 읽는다', () => {
     const of = (content: unknown, is_error?: boolean) => eventsOf({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't', content, ...(is_error && { is_error }) }] } })

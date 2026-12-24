@@ -237,7 +237,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
     }
     const rel = at.file, other = at.all.map((f) => ctx.claimedBy(f)).find(Boolean)
     // 격리가 실제로 걸린 대화는 막지 않고 알린다 (12/25 명세 134)
-    if (other && !(ctx.sandboxed?.() && ctx.sandboxUp?.())) return sharedDeny(other, rel)
+    if (other && !(ctx.sandboxed?.() && ctx.sandboxUp?.())) return { kind: 'deny', ...sharedDeny(other, rel) }
     const v: Verdict = protectedAsk(ctx, at) ?? (ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${rel}`, `Edit file: ${rel}`), key: `edit:${rel}`, label: t(`파일 고치기 · ${rel}`, `Edit file · ${rel}`), claim: rel } : { kind: 'allow', claim: rel })
     return other ? withSharedNote(v, other, rel) : v
   }

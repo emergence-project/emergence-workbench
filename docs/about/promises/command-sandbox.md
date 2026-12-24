@@ -33,7 +33,7 @@ was: [agents/command-sandbox]
   - 떼어 낸 작업 폴더(clone)의 대화에만 듭니다. 전에 만든 worktree 대화는 끝날 때까지 격리 밖의 판정을 씁니다.
   - 앱이 대신하는 일이 있습니다. main과 꾸러미 받기는 `app_sync`, GitHub 읽기는 `gh_read`가 합니다. 앱은 main에 있는 잠금 파일의 꾸러미만 깔고, 에이전트가 더한 꾸러미는 깔지 않습니다. 올리기 전 검사는 에이전트가 격리 안에서 돌립니다.
   - 격리 안의 `pnpm`은 깔린 버전으로 돕니다(12/25). `package.json`에 적힌 버전을 받으려고 하면 저장소가 막혀 모든 명령이 실패했습니다. 스크립트가 읽는 앱 설정 폴더도 작업 폴더 안의 빈 폴더로 바꿔 줍니다.
-  - 묻지 않고 돈 명령은 대화의 「과정」에 남습니다(12/25). 줄 끝의 「결과」(실패했으면 「실패」)를 누르면 명령 전체와 결과의 끝부분이 보입니다. 긴 명령은 4,000자, 결과는 1,500자까지 남깁니다.
+  - 격리에 든 앱 고치기 대화의 셸 명령은 「과정」에 남습니다(12/25). 줄 끝의 「결과」(실패했으면 「실패」)를 누르면 명령 전체와 결과의 끝부분이 보입니다. 긴 명령은 4,000자, 결과는 1,500자까지 남깁니다. 한 대화에 30만 자를 넘으면 오래된 것부터 버립니다. 뒤에서 돌린 명령은 시작했다는 답만 남습니다.
   - 다른 대화가 고친 파일은 막지 않고 알립니다(12/25, [에이전트가 앱을 고치는 차례](#/about/agents/app-fix)).
 ### 지킬 것
 - 이 컴퓨터로 가는 네트워크 물음에 사용자의 「허락」을 내주지 않습니다. 허락은 호스트 단위이고 대화 내내 남습니다.
@@ -85,7 +85,7 @@ was: [agents/command-sandbox]
   - Only conversations whose work folder is a separate copy (clone) get it. Older worktree conversations keep the verdicts used outside the isolation until they end.
   - The app does some things for them. `app_sync` brings main and the packages, and `gh_read` reads GitHub. The app installs only the packages in main's lockfile, never ones the agent added. The agent runs the checks before pushing, inside the isolation.
   - `pnpm` inside the isolation runs at the installed version (12/25). Trying to fetch the version written in `package.json` hit the blocked store, and every command failed. The app settings folder that scripts read is also replaced with an empty folder inside the work folder.
-  - Commands that ran without asking stay in the conversation's steps (12/25). Press "Result" ("Failed" if it failed) at the end of the line to see the whole command and the end of its output. Up to 4,000 characters of a long command and 1,500 of the output are kept.
+  - Shell commands of an app-fix conversation inside the isolation stay in its steps (12/25). Press "Result" ("Failed" if it failed) at the end of the line to see the whole command and the end of its output. Up to 4,000 characters of a long command and 1,500 of the output are kept. Past 300,000 characters in one conversation, the oldest are dropped. A command run in the background keeps only its start message.
   - A file that another conversation changed is not blocked; the agent is told instead (12/25, [How agents fix the app](#/about/agents/app-fix)).
 ### Keep
 - Never offer the user an Allow for a network question about this computer. An Allow is per host and lasts for the whole conversation.
