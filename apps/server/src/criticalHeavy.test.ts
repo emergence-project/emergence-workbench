@@ -1,6 +1,6 @@
 // 무거운 허락 (12/9 할 일 31, 사용자 결정 12/5 · 12/8): 되돌릴 수 없는 일의 카드에는 대상이 붙고, 사용자가 「사용자는 <대상>을 허용합니다」를 쳐야 허락된다.
 // 판정(묻는지)은 그대로이고 카드에 대상만 붙는다. 내 저장소 push · PR 열기는 가볍다. 명령은 돌리지 않는다 (가짜 실행기는 허락 여부만 글로 적는다)
-import { DEFAULT_AGENT_SETTINGS, heavySentence, unreadAsk } from '@rw/core'
+import { DEFAULT_AGENT_SETTINGS, DELETES, EDITS, GIT_DELETE, GIT_EDIT, GIT_OUTSIDE, GIT_READ, heavySentence, OUTSIDE, READS, unreadAsk } from '@rw/core'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -162,9 +162,33 @@ describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
     expect(heavy(`${Array.from({ length: 1500 }, () => 'git log').join(' ')} rm -rf notes`)).toMatch(/ 실행$/)
     expect(heavy(`${FILES(3000)} rm -rf notes`)).toBe(`${line(`${FILES(3000)} rm -rf notes`)} 실행`)
     expect(performance.now() - t0).toBeLessThan(5000)
+    // 셸이 펼치거나 따옴표로 싼 낱말이 40개를 넘으면 무해해 보여도 가리지 않고 문장이다 (소개에 적음)
+    expect(heavy(Array.from({ length: 41 }, (_, i) => `'dir ${i}/a.ts'`).join(' '))).toMatch(/ 실행$/)
+    expect(heavy(Array.from({ length: 41 }, (_, i) => `src/d${i}/*.ts`).join(' '))).toMatch(/ 실행$/)
+    // 외부 카드가 아닌 카드(실행 · 읽기 · 편집 · 웹 보기 · 하는 일 없는 카드)는 무해한 긴 줄도 그 조각 전체가 문장의 대상이다 (weighCard 의 읽지 못한 조각 규칙 그대로, 소개에 적음)
+    for (const does of ['run', 'read', 'edit', 'web', undefined]) expect(weighCard({ tool: 'Bash', summary: 'x', does, cmd: `ls | parallel -j4 wc -l ::: ${FILES(45)}` }), String(does)).toEqual({ heavy: { ko: `parallel -j4 wc -l ::: ${FILES(45)} 실행`, en: `running parallel -j4 wc -l ::: ${FILES(45)}` }, unread: true })
+    expect(weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: `ls | parallel -j4 wc -l ::: ${FILES(45)}` })).toEqual({ unread: true })
     // 다른 앞말(parallel) 뒤도 같다
     expect(weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: `parallel -j4 wc -l ${FILES(45)} git push -f` }).heavy?.ko).toBe(`parallel -j4 wc -l ${FILES(45)} git push -f 실행`)
   })
+  it('core 의 프로그램 표를 돌며: 짧은 줄에서 문장인 명령은 40번째 낱말 뒤에서 시작해도 문장이다 (명세 131 C6, 독립 검토)', () => {
+    // 표에 프로그램 · git 하위 명령이 더해지거나 commandKind 가 새 프로그램을 지우기로 읽게 되면, critical.ts 의 HEAVY_STARTS 에 없어도 이 시험이 잡는다
+    const ARGS = ['a', '-rf a', '-f a b', '--force a', '--delete a b', '-delete', '-d x', '-D x', '--hard', "-c 'rm -rf a'", 'exec rm a', 'run rm a', '-exec rm {} +', '-x rm', 'rm a', 'publish', 'push --force origin x', 'push x.gem', 's3 rm s3://b/k', 'host rm -rf a', 'issue create -t x', '-d x https://example.com', 'POST example.com/x', '-s hi a@b.c']
+    const cmds = [...[...new Set([...READS, ...EDITS, ...DELETES, ...OUTSIDE, 'git', 'find', 'fd', 'fdfind', 'eval', 'env', 'npx', 'pnpm', 'npm', 'yarn', 'bun', 'bunx', 'uv', 'uvx', 'conda'])].flatMap((prog) => ARGS.map((args) => `${prog} ${args}`)),
+      ...[...GIT_READ, ...GIT_EDIT, ...GIT_DELETE, ...GIT_OUTSIDE].flatMap((sub) => ['', ' -f', ' --force', ' -fd', ' --hard', ' -D x', ' -d x', ' --delete x', ' -- a', ' . ', ' drop', ' clear', ' remove --force w', ' expire', ' origin +main'].map((args) => `git ${sub}${args}`))]
+    const heavy = (line: string) => { const w = weighCard({ tool: 'Bash', summary: 'x', does: 'outside', cmd: line }); return !!w.heavy }
+    let short = 0
+    const lighter: string[] = []
+    for (const c of cmds) {
+      if (!heavy(`xargs wc -l a.ts ${c}`)) continue
+      short++
+      if (!heavy(`xargs wc -l ${FILES(45)} ${c}`)) lighter.push(c)
+    }
+    expect(lighter).toEqual([])
+    // 빈 시험이 아니다: 지우는 프로그램은 모두, 그 밖에도 여럿이 짧은 줄에서 문장이다
+    for (const prog of DELETES) expect(heavy(`xargs wc -l a.ts ${prog} a`), prog).toBe(true)
+    expect(short).toBeGreaterThan(200)
+  }, 60_000) // 판정 수천 번: 전체 시험이 함께 돌 때도 넉넉하게
   it('읽지 못한 줄이어도 보이는 지우기 · 강제 올리기 · 보내기는 문장이고, 대상은 그 조각뿐이다 (12/23)', () => {
     const run = 'L=/tmp/x; mkdir -p $L\nr(){ n=$1; shift; "$@" > $L/$n.log 2>&1; echo "$n exit $?"; }\nr core pnpm test &\nwait'
     onePress(appAuto, run)

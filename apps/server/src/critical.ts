@@ -243,9 +243,13 @@ function sends(prog: string, args: string[]): boolean {
   return args.some((a) => /^(POST|PUT|PATCH|DELETE)$/i.test(a) || /^[\w.-]+(:=|==?|@)/.test(a) || /^--(form|multipart|raw)/.test(a))
 }
 
+/** sendPiece 가 가리는 프로그램 전부 (인터프리터 INTERPRETERS 는 따로 본다). 긴 줄에서 뒤 전부를 읽을 낱말(HEAVY_STARTS)이 이 목록을 그대로 쓴다 */
+const SEND_STARTS = new Set([...SHELLS, ...PMS, ...MAILERS, 'git', 'cargo', 'poetry', 'uv', 'flit', 'hatch', 'gem', 'docker', 'podman', 'twine', 'vsce', 'ovsx', 'aws', 'rsync', 'glab', 'ssh', 'gh', 'curl', 'wget', 'http', 'https', 'xh', 'xhs'])
 /** 남에게 닿는 보내기 · git 기록 지우기 한 조각 (앞말을 뗀 낱말). raw = 따옴표가 남은 조각 글 (변수 · 치환을 본다). 해 보기(--dry-run)도 무겁다(가장 단순하게, 12/9 재검토). cmd = 히어독 본문까지 든 줄 전부 */
 function sendPiece(w: string[], raw: string, depth: number, outside: boolean, cmd: string): Piece | undefined {
   const prog = base(w[0]), args = w.slice(1)
+  // 목록에 없는 프로그램은 읽지 않는다: 아래에 갈래를 더하면 SEND_STARTS 에도 더해야 그 갈래가 돈다 (명세 131 독립 검토)
+  if (!SEND_STARTS.has(prog) && !INTERPRETERS.test(prog)) return undefined
   const VAR = /[$`]/
   if (prog === 'git') {
     const p = positional(args, /^-[Cc]$|^--(git-dir|work-tree|namespace|exec-path|config-env)$/)
@@ -422,10 +426,11 @@ const LATER = /^(trap|su|watch|parallel|alias)$/
 const SCAN = 40
 /**
  * 그 낱말에서 지우기 · 강제 올리기 · 보내기가 시작될 수 있는가 (긴 줄에서 뒤 전부를 읽을 낱말). commandKind 가 지우기로 읽는 프로그램(DELETES · git · find · fd)과
- * 안의 글을 돌리는 것(셸 · eval · env · 꾸러미 도구), 그리고 sendPiece 가 가리는 프로그램 전부다. sendPiece 에 프로그램을 더하면 여기에도 더한다
- * (criticalHeavy.test.ts 가 프로그램마다 SCAN 번째 뒤에서도 문장인지 본다). 셸이 펼치거나 따옴표로 싼 낱말(r{m,x} · $X · 'a b')은 무엇이 될지 몰라 모두 읽는다
+ * 안의 글을 돌리는 것(셸 · eval · env · 꾸러미 도구), 그리고 sendPiece 가 가리는 프로그램 전부다. sendPiece 는 첫머리에서 이 목록(SEND_STARTS)에 없는 프로그램을 읽지 않으므로,
+ * 갈래를 더하고 목록에 더하지 않으면 짧은 줄에서도 문장이 없어 그 갈래의 시험이 바로 실패한다(긴 줄에서만 조용히 가벼워지지 않는다).
+ * 지우기 쪽은 criticalHeavy.test.ts 가 core 의 프로그램 표를 돌며 짧은 줄에서 문장이면 SCAN 번째 뒤에서도 문장인지 본다. 셸이 펼치거나 따옴표로 싼 낱말(r{m,x} · $X · 'a b')은 무엇이 될지 몰라 모두 읽는다
  */
-const HEAVY_STARTS = new Set([...DELETES, ...SHELLS, ...PMS, ...MAILERS, 'git', 'find', 'fd', 'fdfind', 'eval', 'env', 'uv', 'uvx', 'conda', 'cargo', 'poetry', 'flit', 'hatch', 'gem', 'docker', 'podman', 'twine', 'vsce', 'ovsx', 'aws', 'rsync', 'glab', 'ssh', 'gh', 'curl', 'wget', 'http', 'https', 'xh', 'xhs'])
+const HEAVY_STARTS = new Set([...DELETES, ...SEND_STARTS, 'find', 'fd', 'fdfind', 'eval', 'env', 'uvx', 'conda'])
 const heavyStart = (x: string) => { const b = base(x.replace(/^=/, '')); return shown(x) !== x || HEAVY_STARTS.has(b) || INTERPRETERS.test(b) }
 const DEPTH = 4
 
