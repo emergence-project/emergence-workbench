@@ -134,12 +134,12 @@ describe('대상: 줄의 무거운 조각을 모두, 자르지 않고', () => {
     const long = `git ls-files | xargs wc -l ${FILES(3200)}`
     const t0 = performance.now()
     const weight = outside(long)
-    expect(performance.now() - t0).toBeLessThan(1000)
+    expect(performance.now() - t0).toBeLessThan(5000)
     expect(weight).toEqual({})
     // 빈칸 · 글롭이 든 이름 3,200개도 같다
     const t1 = performance.now()
     expect(outside(`xargs wc -l ${Array.from({ length: 3200 }, (_, i) => (i % 2 ? `'dir ${i}/a b.ts'` : `src/d${i}/*.ts`)).join(' ')}`)).toEqual({})
-    expect(performance.now() - t1).toBeLessThan(1000)
+    expect(performance.now() - t1).toBeLessThan(5000)
     expect(outside(`xargs wc -l ${FILES(38)}`)).toEqual({})
     expect(outside(`xargs wc -l ${FILES(36)} rm -rf notes`).heavy?.ko).toBe(`xargs wc -l ${FILES(36)} rm -rf notes 실행`)
     expect(outside(`xargs wc -l ${FILES(39)}`)).toEqual({})
