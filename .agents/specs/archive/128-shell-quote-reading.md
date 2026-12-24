@@ -1,5 +1,5 @@
 ---
-area: 허락과 격리
+area: 허락
 goal: 2026-12-16-research-harness
 summary: "줄 앞의 따옴표 글이 뒤 명령을 가리지 못하게 합니다."
 ---

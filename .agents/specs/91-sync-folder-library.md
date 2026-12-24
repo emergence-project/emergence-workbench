@@ -1,5 +1,5 @@
 ---
-area: 노트와 자료
+area: [저장, 노트]
 goal: 없음
 summary: "GitHub 계정 없이 iCloud Drive 같은 동기화 폴더에 라이브러리를 두고 여러 컴퓨터에서 씁니다."
 ---

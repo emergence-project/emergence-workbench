@@ -1,5 +1,5 @@
 ---
-area: 에이전트 대화
+area: [대화, 작업]
 goal: 2026-12-16-conversation-structure
 summary: "작업 현황에서 내가 할 일, 에이전트가 이해한 내 요청, 맡긴 일이 어디까지 갔는지 봅니다."
 ---

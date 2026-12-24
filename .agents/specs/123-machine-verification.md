@@ -1,5 +1,5 @@
 ---
-area: 노트와 자료
+area: [검증, 노트]
 goal: 2026-12-13-verification-and-grounds
 summary: "노트의 정리와 정의를 블록으로 적고, 계산과 Lean으로 확인한 뒤 사용자가 판정합니다."
 ---

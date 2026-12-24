@@ -1,5 +1,5 @@
 ---
-area: 앱 바탕
+area: [설치, 대화]
 goal: 없음
 summary: "Claude 구독 없이 ChatGPT 계정, Gemini 키, Claude 키 가운데 하나로 시작합니다."
 ---

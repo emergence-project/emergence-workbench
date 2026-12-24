@@ -1,5 +1,5 @@
 ---
-area: 노트와 자료
+area: [노트, 자료]
 goal: 없음
 summary: "노트에 넣은 svg와 tikz 그림이 PDF와 미리 보기에 실제 모양으로 나옵니다."
 ---

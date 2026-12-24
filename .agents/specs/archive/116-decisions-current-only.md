@@ -1,5 +1,5 @@
 ---
-area: 앱 문서와 지침
+area: 앱 문서
 goal: 2026-12-09-agents-boundary
 summary: "결정 기록에 지금 따를 결정만 두고, 옛 결정은 git에 남깁니다."
 ---

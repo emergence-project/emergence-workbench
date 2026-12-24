@@ -1,5 +1,5 @@
 ---
-area: 앱 문서와 지침
+area: [앱 문서, 지침]
 goal: 2026-12-09-agents-boundary
 summary: "에이전트의 지침과 기록을 `.agents/`로 모으고, 하위 폴더마다 보호 수준을 둡니다."
 ---
