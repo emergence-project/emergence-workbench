@@ -13,7 +13,7 @@ const goals = new Set(docs.filter((f) => f.startsWith('.agents/goals/')).map((f)
 /** 영역 이름의 정본 (docs/about/index.yaml) */
 const AREAS = aboutAreas(parseAboutIndex(YAML.parse(read('docs/about/index.yaml')))).map((a) => a.name.ko)
 /** 명세가 먼저 합쳐진 상위 목표. 목표 글이 합쳐지면 여기서 지운다 (아래 시험이 알린다) */
-const COMING = ['2026-12-24-agent-environments']
+const COMING: string[] = []
 
 describe('명세와 목표의 머리말', () => {
   it.each(docs)('%s', (file) => {
