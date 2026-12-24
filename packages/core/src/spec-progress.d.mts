@@ -1,0 +1,36 @@
+/** spec-progress.mjs의 타입. 설명은 그 파일에 있다 */
+import type { SpecDoc, SpecPr, SpecQuestion } from './spec-doc.mjs'
+
+export interface ProgressRow {
+  /** 단위 (「2b」). PR에 적지 않았으면 비어 있다 */
+  units: string[]
+  /** 명세에 적힌 단위의 짧은 이름 */
+  name: string | null
+  /** PR의 제목 */
+  title: string | null
+  pr: number | null
+  /** wait = 아직 PR이 없음, open = 구현 중, merged = 합침 */
+  state: 'wait' | 'open' | 'merged'
+}
+/** turn = 구현하다 사용자의 답을 기다림 */
+export type ProgressNow = Omit<ProgressRow, 'state'> & { state: ProgressRow['state'] | 'turn' }
+export interface SpecJudgment {
+  id: string
+  /** 무엇이 부딪혔나 */
+  text: string
+  decided: string | null
+  /** 근거 글의 링크 (명세 파일에서 본 상대 경로나 주소) */
+  grounds: { name: string; to: string }[]
+  /** 사용자가 다르게 정한 말. 마지막 것이 지금의 판단이다 */
+  changed: { on: string; words: string }[]
+}
+export function writtenUnits(text: string): { id: string; name: string | null; /** 그 줄에 적힌 PR */ prs: number[] }[]
+export function specProgress(text: string, o: { file: string; prs: readonly SpecPr[]; approvedOn?: string | null; left?: boolean }): ProgressRow[]
+export function progressNow(rows: readonly ProgressRow[], o: { waiting: ReadonlySet<number | null>; asks: readonly { text: string; pr: number | null }[] }): ProgressNow[]
+export function specJudgments(text: string): SpecJudgment[]
+export function changeJudgment(text: string, id: string, day: string, words: string): string | null
+export function branchOnly(branchText: string, baseText: string, mainText: string): { questions: SpecQuestion[]; judgments: SpecJudgment[] }
+export function branchAskId(file: string, from: string, id: string | null): string
+/** 맡은 브랜치 하나: source.id를 from에 넣어 그 글을 연다 */
+export interface SpecBranch { source: { id: string }; pr: number; questions: SpecQuestion[] }
+export function branchAsks(spec: Pick<SpecDoc, 'file' | 'state' | 'archived' | 'design' | 'questions'>, branches: readonly SpecBranch[]): { id: string; q: SpecQuestion; from: string; pr: number }[]

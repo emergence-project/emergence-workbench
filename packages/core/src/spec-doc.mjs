@@ -143,11 +143,11 @@ function sumOf(words) {
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(16).padStart(14, '0')
 }
-/** 사용자와 앱만 적는 글: 「승인」 칸 전체와 `견줌:` · `고침:` 줄. 에이전트가 낸 글이 이것을 바꾸었는지 본다 */
+/** 사용자와 앱만 적는 글: 「승인」 칸 전체와 `견줌:` · `고침:` 줄, 「판단」의 `바꿈:` 줄. 에이전트가 낸 글이 이것을 바꾸었는지 본다 */
 export function approvalMarks(text) {
   const { body } = specFrontMatter(text)
   const part = /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)([\s\S]*)/m.exec(unfenced(body).join('\n'))?.[1].split(/^(?:\*\*[^*\n]+\.\*\*|#{1,6}[ \t])/m)[0].trim() ?? null
-  return JSON.stringify([approvalLine(text), part, compareLines(text), unfenced(body).filter((l) => /^[-*\s]*고침:/.test(l))])
+  return JSON.stringify([approvalLine(text), part, compareLines(text), unfenced(body).filter((l) => /^[-*\s]*(?:고침|바꿈):/.test(l))])
 }
 
 /** 사용자가 확인하는 조건인가: 괄호 안의 한 칸이 「사용자」나 「사용자 (…) 확인」이다. 「(12/24 사용자)」는 누가 정했는지라 아니다 */
@@ -319,18 +319,36 @@ export function specLinkOf(body) {
   return undefined
 }
 
+/** 합친 커밋의 글에서 명세를 말하는 줄만: 기록 전체를 들고 있지 않는다 */
+export const specLines = (body) => body.split(/\r?\n/).filter((l) => /명세|\bspecs?\b/i.test(l)).join('\n')
+/** 합친 커밋의 글이 말하는 명세와 단위: 「(spec 133, PR 2b)」 · 「명세 127 PR 2」 · 「Spec: <경로>, PR 4」. 합친 커밋에는 PR 설명의 `명세:` 줄이 남지 않는다 */
+function saidUnits(text) {
+  return [
+    ...[...text.matchAll(/(?:명세|\bspec)\s+(\d+)\s*[,·]?\s+PR\s+(\d+[a-z]?)(?![A-Za-z\d])/gi)].map((m) => ({ number: m[1], file: null, unit: m[2] })),
+    ...[...text.matchAll(/\bSpec:\s*`?(\.agents\/specs\/[^\s`,]+\.md)`?\s*,\s*PR\s+(\d+[a-z]?)(?![A-Za-z\d])/g)].map((m) => ({ number: null, file: m[1], unit: m[2] })),
+  ]
+}
+const numberOf = (f) => /\/(\d+)-[^/]*$/.exec(f)?.[1]
+/** 이 PR이 맡은 이 명세의 단위들 (「2b」). 적지 않았으면 빈 목록이다. 열린 PR은 설명의 `명세:` 줄과 제목만 본다: 설명은 다른 명세도 말한다 */
+export function prUnits(p, file) {
+  const line = specLinkOf(p.body ?? ''), said = saidUnits(`${p.title ?? ''}\n${p.state === 'merged' ? p.body ?? '' : ''}`)
+  const own = line && sameSpec(line.spec, file) ? [...(line.unit ?? '').matchAll(/\bPR\s+(\d+[a-z]?)(?![A-Za-z\d])/g)].map((m) => m[1]) : []
+  return [...new Set(own.length ? own : said.filter((x) => (x.file ? sameSpec(x.file, file) : x.number === numberOf(file))).map((x) => x.unit))]
+}
+
 /**
- * PR을 명세 파일에 잇는다. 설명의 `명세:` 줄이 있으면 그 명세 하나를 맡은 PR이고(claim), 없으면 제목 끝의 「(명세 92 PR 1)」을 본다.
+ * PR을 명세 파일에 잇는다. 설명의 `명세:` 줄이 있으면 그 명세 하나를 맡은 PR이고(claim), 없으면 제목 끝의 「(명세 92 PR 1)」과, 합친 PR은 커밋의 글이 말하는 명세와 단위를 본다.
  * files = 있는 명세 파일들: 번호가 같은 명세가 둘이면 어느 것인지 몰라 잇지 않는다
  */
 export function linkSpecPrs(prs, files) {
   const by = new Map()
-  for (const f of files) { const n = /\/(\d+)-[^/]*$/.exec(f)?.[1]; if (n) by.set(n, by.has(n) ? null : f) }
+  for (const f of files) { const n = numberOf(f); if (n) by.set(n, by.has(n) ? null : f) }
   return prs.map((p) => {
     const line = specLinkOf(p.body ?? '')
     if (line) return { ...p, claim: line.spec }
-    const f = by.get(/\(명세 (\d+)(?=[ )·])/.exec(p.title ?? '')?.[1])
-    return f ? { ...p, specs: [...(p.specs ?? []), f] } : p
+    const said = p.state === 'merged' ? saidUnits(p.body ?? '').map((x) => x.file ?? by.get(x.number)) : []
+    const found = [...new Set([by.get(/\(명세 (\d+)(?=[ )·])/.exec(p.title ?? '')?.[1]), ...said])].filter(Boolean)
+    return found.length ? { ...p, specs: [...(p.specs ?? []), ...found] } : p
   })
 }
 

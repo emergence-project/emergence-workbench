@@ -1,0 +1,117 @@
+// 승인한 명세의 진행과 판단 (명세 133 C16 · C50)
+import { describe, expect, it } from 'vitest'
+import { approvalMarks, linkSpecPrs, prUnits, specLines, specPrs, type SpecPr } from './spec-doc.mjs'
+import { branchAsks, branchOnly, changeJudgment, progressNow, specJudgments, specProgress, writtenUnits } from './spec-progress.mjs'
+
+const file = '.agents/specs/200-sample.md', other = '.agents/specs/12-x.md'
+const doc = (o: { ask?: string; judge?: string } = {}) => `---
+area: 가
+---
+# 200 보기
+
+**방법.**
+- PR 1: 첫 조각. 자세한 글.
+- **PR 2a: 둘째 조각.** 글
+- PR 2b (셋째 조각): 글
+
+**정할 것.**
+${o.ask ?? '없음.'}
+
+**판단.**
+${o.judge ?? '없음.'}
+
+**하지 않을 것.**
+- PR 9는 하지 않는다.
+
+**건드릴 영역.**
+- PR 1: 고위험 \`apps/a.ts\`
+- PR 3: \`apps/b.ts\`
+- PR 2 · 3에 적은 글은 옮기지 않는다.
+
+**승인.** 2026-12-20 사용자: 「승인」
+`
+const pr = (p: Partial<SpecPr>): SpecPr => ({ number: 7, branch: 'x', state: 'open', files: ['apps/a.ts'], ...p })
+const JUDGE = '- J1. 결정 D1과 부딪힘\n  - 판단: 옛 모양을 쓴다.\n  - 근거: [결정 기록](../decisions.md)\n- J2. 둘째'
+
+describe('진행 (C16)', () => {
+  it('글에 적힌 단위: 「하지 않을 것」과 여럿을 묶은 줄은 빼고, 파일 목록은 이름으로 쓰지 않는다', () => {
+    expect(writtenUnits(doc())).toEqual([{ id: '1', name: '첫 조각', prs: [] }, { id: '2a', name: '둘째 조각', prs: [] }, { id: '2b', name: '셋째 조각', prs: [] }, { id: '3', name: null, prs: [] }])
+  })
+  it('PR이 단위를 적지 않았으면 명세의 줄에 적힌 PR 번호로 안다', () => {
+    const prs = [pr({ number: 5, state: 'merged', title: '하나 (#5)', files: [file, 'apps/a.ts'] })]
+    expect(specProgress('- PR 1 (첫째): 글\n- PR 2 (둘째): 글\n\n**결과.**\n- PR 2(둘째): #5. 끝', { file, prs }).map((r) => [r.units[0], r.state])).toEqual([['1', 'wait'], ['2', 'merged']])
+  })
+  it('합침의 수는 그 명세의 합친 PR 수와 같고, PR이 없는 단위는 기다림이다', () => {
+    const prs = linkSpecPrs([
+      pr({ number: 5, state: 'merged', title: '하나 (명세 200 PR 1) (#5)', date: '2026-12-21' }),
+      pr({ number: 6, state: 'merged', title: '둘과 셋 (#6)', date: '2026-12-22', body: '* a (spec 200, PR 2a)\n* b (spec 200, PR 2b)\n* c (spec 12, PR 1)' }),
+      pr({ number: 8, state: 'merged', title: '단위 없음 (#8)', date: '2026-12-22', files: [file, 'apps/a.ts'] }),
+      pr({ number: 9, body: `명세: ${file} · PR 3` }),
+      pr({ number: 10, state: 'merged', title: '남의 것 (#10)', body: 'Spec: .agents/specs/12-x.md, PR 1' }),
+      pr({ number: 11, trusted: false, body: `명세: ${file} · PR 1` }),
+    ], [file, other])
+    const rows = specProgress(doc(), { file, prs, approvedOn: '2026-12-20' })
+    expect(rows.map((r) => [r.pr, r.state, r.units])).toEqual([[5, 'merged', ['1']], [6, 'merged', ['2a', '2b']], [9, 'open', ['3']], [8, 'merged', []]])
+    expect(rows.filter((r) => r.state === 'merged')).toHaveLength(specPrs(file, prs, '2026-12-20').filter((p) => p.state === 'merged').length)
+    expect(rows[0]).toMatchObject({ name: '첫 조각', title: '하나' })
+    const none = specProgress(doc(), { file, prs: [] })
+    expect(none.map((r) => r.state)).toEqual(['wait', 'wait', 'wait', 'wait'])
+    expect(specProgress(doc(), { file, prs: [], left: false })).toEqual([])
+  })
+  it('열린 PR의 설명이 말하는 다른 명세의 단위는 이 PR의 것이 아니다', () => {
+    expect(prUnits(pr({ body: '명세 200 PR 2a 위에 쌓음' }), file)).toEqual([])
+    expect(linkSpecPrs([pr({ body: 'spec 200, PR 2a 위에 쌓음' })], [file])[0]!.specs).toBeUndefined()
+    expect(specLines('하나\n(spec 200, PR 1)\n둘')).toBe('(spec 200, PR 1)')
+  })
+  it('내 답을 기다림: 맡은 대화가 묻거나 답하지 않은 물음이 있을 때. 단위를 적은 물음은 그 단위만', () => {
+    const rows = specProgress(doc(), { file, prs: linkSpecPrs([pr({ number: 1, body: `명세: ${file} · PR 1` }), pr({ number: 2, body: `명세: ${file} · PR 2a` })], [file]) })
+    const now = (o: Parameters<typeof progressNow>[1]) => progressNow(rows, o).map((r) => r.state)
+    expect(now({ waiting: new Set(), asks: [] })).toEqual(['open', 'open', 'wait', 'wait'])
+    expect(now({ waiting: new Set([2]), asks: [] })).toEqual(['open', 'turn', 'wait', 'wait'])
+    expect(now({ waiting: new Set(), asks: [{ text: 'PR 1에서 무엇으로 할까?', pr: null }] })).toEqual(['turn', 'open', 'wait', 'wait'])
+    expect(now({ waiting: new Set(), asks: [{ text: '무엇으로 할까?', pr: 2 }] })).toEqual(['open', 'turn', 'wait', 'wait'])
+    expect(now({ waiting: new Set(), asks: [{ text: '무엇으로 할까?', pr: null }] })).toEqual(['turn', 'turn', 'wait', 'wait'])
+  })
+})
+
+describe('판단 (C50)', () => {
+  it('무엇이 부딪혔는지 · 판단 · 근거의 링크 · 사용자가 바꾼 말을 읽는다', () => {
+    expect(specJudgments(doc({ judge: JUDGE }))).toEqual([
+      { id: 'J1', text: '결정 D1과 부딪힘', decided: '옛 모양을 쓴다.', grounds: [{ name: '결정 기록', to: '../decisions.md' }], changed: [] },
+      { id: 'J2', text: '둘째', decided: null, grounds: [], changed: [] },
+    ])
+    expect(specJudgments(doc())).toEqual([])
+  })
+  it('바꾸면 그 판단 아래에 한 줄만 늘고, 다시 바꾸면 앞의 말이 남는다', () => {
+    const before = doc({ judge: JUDGE }), one = changeJudgment(before, 'J1', '2026-12-25', '새 모양을\n쓴다')!
+    expect(one).toBe(before.replace('decisions.md)\n', 'decisions.md)\n  - 바꿈: 2026-12-25 · 새 모양을 쓴다\n'))
+    const two = changeJudgment(one, 'J1', '2026-12-26', '둘 다 쓴다')!
+    expect(specJudgments(two)[0]!.changed).toEqual([{ on: '2026-12-25', words: '새 모양을 쓴다' }, { on: '2026-12-26', words: '둘 다 쓴다' }])
+    expect(changeJudgment(two, 'J1', '2026-12-26', '둘 다 쓴다')).toBe(two)
+    expect(changeJudgment(before, 'J9', '2026-12-26', 'x')).toBeNull()
+    expect(changeJudgment(before, 'J1', '2026-12-26', '  ')).toBeNull()
+    expect(changeJudgment(before.replace(/\n/g, '\r\n'), 'J1', '2026-12-25', '새 모양을 쓴다')).toBe(one.replace(/\n/g, '\r\n'))
+  })
+  it('에이전트가 낸 글이 「바꿈」을 더하거나 고치면 사용자만 적는 글이 바뀐 것이다', () => {
+    const before = doc({ judge: JUDGE })
+    expect(approvalMarks(changeJudgment(before, 'J1', '2026-12-25', '새 모양')!)).not.toBe(approvalMarks(before))
+    expect(approvalMarks(before.replace('옛 모양을', '큰 모양을'))).toBe(approvalMarks(before))
+  })
+})
+
+describe('맡은 브랜치에만 있는 것', () => {
+  const spec = (questions: { text: string }[]) => ({ file, state: '진행 중' as const, archived: false, design: false, questions: questions.map((q) => ({ id: 'Q1', answer: null, background: null, options: [], ...q })) })
+  it('새로 적힌 것만 읽고, main에서 지운 옛 물음은 다시 나오지 않는다', () => {
+    const base = doc({ ask: '- Q1. 옛 물음' }), main = doc(), branch = doc({ ask: '- Q1. 옛 물음\n- Q2. 새 물음', judge: JUDGE })
+    const r = branchOnly(branch, base, main)
+    expect(r.questions.map((q) => q.id)).toEqual(['Q2'])
+    expect(r.judgments.map((j) => j.id)).toEqual(['J1', 'J2'])
+    expect(branchOnly(branch, base, branch)).toEqual({ questions: [], judgments: [] })
+  })
+  it('두 브랜치에 같은 물음이 있어도, 이미 main에 있어도 한 번만 센다. 같은 번호의 다른 물음은 따로다', () => {
+    const q = (text: string, answer: string | null = null) => ({ id: 'Q2', text, answer, background: null, options: [] })
+    const branches = [{ source: { id: 'chat:a' }, pr: 1, questions: [q('가'), q('답한 것', '예')] }, { source: { id: 'chat:b' }, pr: 2, questions: [q('가'), q('나'), q('main의 물음')] }]
+    expect(branchAsks(spec([{ text: 'main의 물음' }]), branches).map((x) => [x.id, x.q.text, x.pr])).toEqual([[`${file}@chat:a#Q2`, '가', 1], [`${file}@chat:b#Q2`, '나', 2]])
+    expect(branchAsks({ ...spec([]), state: '완료' }, branches)).toEqual([])
+  })
+})

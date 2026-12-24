@@ -1,0 +1,112 @@
+/**
+ * 승인한 명세가 구현까지 가는 동안의 것을 읽는 함수 (명세 133 PR 7): 「진행」의 줄, 「판단」 칸, 맡은 브랜치에만 있는 물음과 판단.
+ * spec-doc.mjs와 같이 글과 PR 목록만 받는다. 수는 여기서 세고 글에 적지 않는다. 글의 꼴은 .agents/specs/README.md에 있다. 타입은 spec-progress.d.mts.
+ */
+import { prUnits, questionLines, specFrontMatter, specPrs, specSection, unfenced } from './spec-doc.mjs'
+
+const NAME_MAX = 80
+const plain = (s) => s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').replace(/`([^`]*)`/g, '$1').replace(/\s+/g, ' ').trim()
+const cut = (s) => (s.length > NAME_MAX ? `${s.slice(0, NAME_MAX - 1)}…` : s)
+
+/** 단위 뒤의 글에서 짧은 이름: 「(이름)」이 있으면 그것, 없으면 첫 문장 */
+function unitName(rest) {
+  const s = plain(rest), named = /^\(([^()]+)\)/.exec(s)?.[1]
+  const first = named ?? s.replace(/^[.:,\s]+/, '').split(/[.:](?=\s|$)/)[0]
+  return first.trim() ? cut(first.trim()) : null
+}
+
+/** 글에 적힌 단위: 맨 앞 수준의 「- PR 2a: …」 줄. 같은 단위를 여러 번 적었으면 첫 줄이고, 「건드릴 영역」의 줄은 파일 목록이라 이름으로 쓰지 않는다. 「하지 않을 것」은 읽지 않는다 */
+export function writtenUnits(text) {
+  const out = new Map()
+  let part = ''
+  for (const l of unfenced(specFrontMatter(text).body)) {
+    part = (/^\*\*([^*]+?)(?:\s*\([^)]*\))?\.\*\*/.exec(l) ?? /^#{2,6}[ \t]+(?:\d+\.[ \t]*)?(.+?)\.?[ \t]*$/.exec(l))?.[1] ?? part
+    // 「PR 2 · 3에 적은 글」처럼 여럿을 묶어 말하는 줄은 단위가 아니다
+    const m = /^(?:[-*]|\d+\.)[ \t]+(?:\*\*)?PR[ \t]+(\d+[a-z]?)(?![\p{L}\d])(?![ \t]*[·,~–-][ \t]*\d)(.*)$/u.exec(l)
+    if (!m || part === '하지 않을 것') continue
+    const had = out.get(m[1]) ?? { id: m[1], name: null, prs: [] }
+    had.name ??= part === '건드릴 영역' ? null : unitName(m[2])
+    // 「- PR 3(이름): #1509」: 끝낸 단위의 PR을 적어 둔 옛 명세
+    const done = /^(?:\s*\([^()]*\))?:\s*#(\d+)/.exec(m[2])?.[1]
+    if (done) had.prs.push(Number(done))
+    out.set(m[1], had)
+  }
+  return [...out.values()]
+}
+
+/**
+ * 「진행」의 줄: 이 명세의 PR마다 하나, 아직 PR이 없는 단위마다 하나(기다림). 합친 수는 merged 줄의 수이고 이 명세의 합친 PR 수와 같다.
+ * 단위를 적지 않은 PR은 units가 비어 있다: 어느 단위인지 짐작하지 않는다. left = 아직 할 것이 남았는가 (다 만든 명세에는 기다림을 보이지 않는다)
+ */
+export function specProgress(text, { file, prs, approvedOn = null, left = true }) {
+  const written = writtenUnits(text), order = new Map(written.map((u, i) => [u.id, i])), names = new Map(written.map((u) => [u.id, u.name]))
+  const nameOf = (ids) => ids.map((id) => names.get(id)).filter(Boolean).join(' · ') || null
+  const rows = specPrs(file, prs, approvedOn).map((p) => {
+    const own = prUnits(p, file), units = own.length ? own : written.filter((u) => u.prs.includes(p.number)).map((u) => u.id)
+    return { units, name: nameOf(units), title: plain((p.title ?? '').replace(/\s*\(#\d+\)$/, '').replace(/\s*\(명세 \d+[^()]*\)$/, '')) || null, pr: p.number, state: p.state }
+  })
+  const taken = new Set(rows.flatMap((r) => r.units))
+  const waits = left ? written.filter((u) => !taken.has(u.id)).map((u) => ({ units: [u.id], name: u.name, title: null, pr: null, state: 'wait' })) : []
+  const at = (r) => Math.min(...r.units.map((u) => order.get(u) ?? order.size), r.units.length ? Infinity : order.size + 1)
+  return [...rows, ...waits].sort((a, b) => at(a) - at(b) || (a.pr ?? Infinity) - (b.pr ?? Infinity))
+}
+
+/** 물음이 가리키는 단위 (「PR 7에서 …」). 없으면 모든 단위의 물음이다 */
+const asksUnit = (q) => [...q.matchAll(/\bPR\s+(\d+[a-z]?)(?![A-Za-z\d])/g)].map((m) => m[1])
+/**
+ * 하는 중인 줄 가운데 사용자의 답을 기다리는 것을 turn으로. waiting = 맡은 대화가 사용자를 기다리는 PR들,
+ * asks = 답하지 않은 물음 (pr = 그 물음이 적힌 브랜치의 PR. main의 물음은 null)
+ */
+export function progressNow(rows, { waiting, asks }) {
+  const blocks = (r) => asks.some((q) => { const u = asksUnit(q.text); return u.length ? u.some((x) => r.units.includes(x)) : q.pr === null || q.pr === r.pr })
+  return rows.map((r) => (r.state === 'open' && (waiting.has(r.pr) || blocks(r)) ? { ...r, state: 'turn' } : r))
+}
+
+// ---------- 판단 ----------
+const JUDGE = /^[-*][ \t]+(?:\*\*)?(J\d+)\.(?:\*\*)?[ \t]*(.*)$/
+/** 「판단」 칸: 번호 줄(`- J1. 무엇이 부딪혔나`)과 그 아래의 `판단:` · `근거:` · `바꿈:`. 바꿈은 사용자가 다르게 정한 말이고 마지막 것이 지금의 판단이다 */
+export function specJudgments(text) {
+  const out = []
+  for (const l of (specSection(specFrontMatter(text).body, '판단') ?? '').split('\n')) {
+    const item = JUDGE.exec(l)
+    if (item) { out.push({ id: item[1], text: plain(item[2]), decided: null, grounds: [], changed: [] }); continue }
+    const sub = /^\s+(?:[-*][ \t]+)?(판단|근거|바꿈):[ \t]*(.*)$/.exec(l), j = out.at(-1), v = sub?.[2].trim()
+    if (!j || !v) continue
+    if (sub[1] === '판단') j.decided = plain(v)
+    else if (sub[1] === '근거') j.grounds.push(...[...v.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)].map((m) => ({ name: plain(m[1]), to: m[2] })))
+    else { const c = /^(\d{4}-\d{2}-\d{2})[ \t]*·[ \t]*(.+)$/.exec(v); if (c) j.changed.push({ on: c[1], words: c[2] }) }
+  }
+  return out
+}
+
+/** 「다르게 정하기」: 그 판단 아래에 사용자의 말을 한 줄 적은 글. 앞의 판단과 앞의 말은 남긴다. 그 번호가 없거나 둘이면 null, 마지막 말과 같으면 받은 글 그대로 */
+export function changeJudgment(text, id, day, words) {
+  const said = words.replace(/\s+/g, ' ').trim(), all = specJudgments(text), found = all.filter((j) => j.id === id)
+  if (!said || found.length !== 1) return null
+  if (found[0].changed.at(-1)?.words === said) return text
+  const { body } = specFrontMatter(text), front = text.slice(0, text.length - body.length), eol = /\r\n/.test(body) ? '\r\n' : '\n'
+  const raw = body.split(/\r?\n/), seen = unfenced(body)
+  const start = seen.findIndex((l) => /^\*\*판단(?:\s*\([^)]*\))?\.?\*\*|^#{2,6}[ \t]+(?:\d+\.[ \t]*)?판단\.?[ \t]*$/.test(l))
+  const at = seen.findIndex((l, i) => i > start && JUDGE.exec(l)?.[1] === id)
+  if (start < 0 || at < 0) return null
+  let end = at + 1
+  while (end < seen.length && /^\s+\S/.test(seen[end])) end++
+  raw.splice(end, 0, `  - 바꿈: ${day} · ${said}`)
+  return front + raw.join(eol)
+}
+
+// ---------- 맡은 브랜치에만 있는 것 ----------
+/** 맡은 브랜치의 글에 새로 적힌 물음과 판단. base = 그 브랜치가 갈라진 때의 글, main = 지금 main의 글: 이미 main에 있는 것은 빼서 한 번만 센다 */
+export function branchOnly(branchText, baseText, mainText) {
+  const asks = (t) => questionLines(specSection(specFrontMatter(t).body, '정할 것') ?? '')
+  const fresh = (read) => { const old = read(baseText), now = read(mainText); return read(branchText).filter((x) => !old.some((o) => o.id === x.id) && !now.some((o) => o.id === x.id && o.text === x.text)) }
+  return { questions: fresh(asks), judgments: fresh(specJudgments) }
+}
+/** 브랜치에만 있는 물음의 id: 두 브랜치가 같은 번호를 써도 갈린다. 번호는 마지막 # 뒤다 */
+export const branchAskId = (file, from, id) => `${file}@${from}#${id}`
+/** 맡은 브랜치들의 답하지 않은 물음. 끝난 명세와 같은 글의 물음은 세지 않는다 */
+export function branchAsks(spec, branches) {
+  if (spec.state === '완료' || spec.archived || spec.design) return []
+  const said = new Set(spec.questions.map((q) => q.text))
+  return branches.flatMap((b) => b.questions.filter((q) => !q.answer && !said.has(q.text) && said.add(q.text)).map((q) => ({ id: branchAskId(spec.file, b.source.id, q.id), q, from: b.source.id, pr: b.pr })))
+}

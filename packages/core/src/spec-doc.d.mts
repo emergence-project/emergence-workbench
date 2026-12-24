@@ -10,7 +10,7 @@ export interface SpecPr {
   /** 고친 파일 (저장소 기준) */
   files: string[]
   title?: string
-  /** PR 설명 (열린 PR만): `명세:` 줄을 읽는다 */
+  /** 열린 PR은 설명(`명세:` 줄을 읽는다), 합친 PR은 커밋의 글에서 명세를 말하는 줄 (specLines) */
   body?: string
   /** 이 PR이 가리키는 명세 파일 (linkSpecPrs가 채운다) */
   specs?: string[]
@@ -111,6 +111,8 @@ export const SPEC_PATH: RegExp
 export const SPEC_UNIT_MAX: 80
 export function specLinkOf(body: string): SpecLink | undefined
 export function sameSpec(a: string, b: string): boolean
+export function specLines(body: string): string
+export function prUnits(p: Pick<SpecPr, 'title' | 'body' | 'state'>, file: string): string[]
 export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[]): T[]
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]
 /** 사용자가 앱에서 누른 확인 하나. null = 거둠 */

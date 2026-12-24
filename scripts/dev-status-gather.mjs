@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
-import { linkSpecPrs, PRESSED_GREP, readPressed, readSpecDoc } from '../packages/core/src/spec-doc.mjs'
+import { linkSpecPrs, PRESSED_GREP, readPressed, readSpecDoc, specLines } from '../packages/core/src/spec-doc.mjs'
 import { buildDevStatus, ciOf, readTodo, repoWeb, STALLED_DAYS, TODO_FILE } from '../packages/core/src/dev-status.mjs'
 import { gatherWork } from '../apps/server/src/devWork.mjs'
 import { seenTexts } from '../apps/server/src/approvedText.mjs'
@@ -50,13 +50,13 @@ async function readMain(run, commit) {
     let at = 0
     for (const { path: p, size } of wanted) { texts.set(p, r.out.subarray(at, at + size).toString('utf8')); at += size }
   }
-  const log = await run('git', ['-c', 'core.quotepath=false', 'log', '--first-parent', '--name-only', '--format=%x01%cs%x09%s', commit])
+  const log = await run('git', ['-c', 'core.quotepath=false', 'log', '--first-parent', '--name-only', '--format=%x01%cs%x09%s%x02%b%x02', commit])
   if (!log.ok) throw new Error(log.why)
   for (const block of log.out.split('\x01').slice(1)) {
-    const [head = '', ...names] = block.trimEnd().split('\n'), [date = '', title = ''] = head.split('\t')
+    const [head = '', body = '', rest = ''] = block.trimEnd().split('\x02'), names = rest.split('\n'), [date = '', title = ''] = head.split('\t')
     const changed = names.filter(Boolean), n = /\(#(\d+)\)$/.exec(title)?.[1]
     for (const f of changed) if (!updated.has(f)) updated.set(f, date)
-    if (n) merged.push({ number: Number(n), title, branch: '', state: 'merged', date, files: changed })
+    if (n) merged.push({ number: Number(n), title, body: specLines(body), branch: '', state: 'merged', date, files: changed })
   }
   // 사용자가 앱에서 누른 「확인함」. 읽지 못하면 하나도 세지 않는다
   const said = await run('git', ['log', '--first-parent', '--reverse', ...PRESSED_GREP, '--format=%x01%B', commit])
