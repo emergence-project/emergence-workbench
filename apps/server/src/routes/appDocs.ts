@@ -1,27 +1,57 @@
-// 앱 문서 화면의 읽기 (명세 133 PR 2a, appDocs.ts). 글을 쓰는 길은 없다
+// 앱 문서 화면의 읽기 (명세 133 PR 2a, appDocs.ts)와, 화면의 사용자가 고치고 승인하는 길 (PR 5, appDocsWrite.ts · appDocsCheck.ts)
 import path from 'node:path'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import * as C from '@rw/core/contract/appDocs'
 import { DevStatusQuery, DevStatusReply, DocSearch, DocSearchQuery } from '@rw/core/contract/devStatus'
 import { outsideApp } from '../adminApp.js'
-import { appDocsReader } from '../appDocs.js'
+import { appDocsReader, type PendingDocs } from '../appDocs.js'
+import { appDocsChecker } from '../appDocsCheck.js'
+import { appDocsWriter, holdCancelled } from '../appDocsWrite.js'
+import type { AppWork } from '../appWorktree.js'
 import { appFile } from '../agentPaths.js'
 import { parseBody, replies } from '../contract.js'
 import { devStatus, searchDocs, statusChats } from '../devStatus.js'
+import { git } from '../git.js'
+import { guideDocs } from '../agentEnvironments.js'
 import { t } from '../i18n.js'
+import { withRepoLock } from '../repoLock.js'
 import { openWithSystem } from '../materials.js'
 import { realGh, type RepoGh } from '../repoStatus.js'
+import { repeat } from '../scheduler.js'
 import { WorkbenchError } from '../workbench.js'
+import { fromScreen } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 
-/** gh는 실사용 앱(appRepo)만 부른다: 예제 모드와 시험은 GitHub에 묻지 않는다. turns = 에이전트 차례인 피드백 수 (app.ts가 준다. 피드백 기능이 없으면 없다) */
-export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?: () => number, gh: RepoGh | undefined = ctx.opts.appRepo && realGh): void {
+/**
+ * work = 이 앱의 작업 폴더와 PR (없으면 읽기만 한다). 승인을 취소한 명세의 PR을 막은 work를 돌려준다: 합치는 다른 길도 그것을 써야 한다.
+ * gh는 실사용 앱(appRepo)만 부른다: 예제 모드와 시험은 GitHub에 묻지 않는다. turns = 에이전트 차례인 피드백 수 (app.ts가 준다. 피드백 기능이 없으면 없다)
+ */
+export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?: () => number, work?: AppWork, gh: RepoGh | undefined = ctx.opts.appRepo && realGh): AppWork | undefined {
   const { opts, registry } = ctx
   const repo = opts.appRepo ?? opts.aboutRepo
-  const docs = appDocsReader({ root: repo?.root ?? appFile(''), admin: !!repo && !outsideApp(opts), work: () => registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees'), gh })
+  const root = repo?.root ?? appFile(''), admin = !!repo && !outsideApp(opts), writes = admin && !opts.sandbox && !!work
+  const pending: PendingDocs = { text: (p, text, from) => writer?.pending.text(p, text, from) ?? text, writes: () => writer?.pending.writes() ?? [], checks: () => checker?.rows() ?? [] }
+  const docs = appDocsReader({ root, admin, ...(writes && { pending }), work: () => registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees'), gh })
+  const writer = writes && work ? appDocsWriter({
+    docs, work, configDir: opts.configDir, chats: () => ctx.agentChats,
+    online: () => git(root, ['ls-remote', '--exit-code', 'origin', 'refs/heads/main'], { timeout: 20_000 }).then(() => true, () => false),
+    refresh: () => withRepoLock(root, () => git(root, ['fetch', 'origin', 'main'])),
+    ...(gh && { stopPr: async (n: number) => { await gh(root, ['pr', 'merge', String(n), '--disable-auto']).catch(() => undefined); await gh(root, ['pr', 'ready', String(n), '--undo']) } }),
+  }) : undefined
+  const checker = writer && appDocsChecker({ docs, writer, configDir: opts.configDir, chats: () => ctx.agentChats })
+  if (writer && checker) repeat(app, { first: 20_000, every: 60_000, run: async () => { await writer.pump(); await checker.tick() }, onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
+  /** 쓰는 길은 화면의 사용자만: 에이전트의 요청은 거절한다 */
+  const user = (req: FastifyRequest) => {
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('앱 문서는 사용자가 화면에서만 고치고 승인합니다', 'Only you can edit and approve the app documents, on the screen'))
+    if (!writer || !checker) throw new WorkbenchError(404, t('이 앱은 앱 저장소에 PR을 열지 않습니다', 'This app does not open PRs in the app repository'))
+    return { writer, checker }
+  }
   const missing = () => new WorkbenchError(404, t('앱 문서에 없는 글입니다', 'Not in the app documents'))
 
-  app.get('/api/app-docs', replies(C.AppDocs), async (): Promise<C.AppDocs> => docs.list())
+  app.get('/api/app-docs', replies(C.AppDocs), async (): Promise<C.AppDocs> => {
+    await checker?.collect()
+    return docs.list()
+  })
   app.get('/api/app-docs/tree', replies(C.AppDocsTree), async (): Promise<C.AppDocsTree> => {
     const tree = await docs.tree()
     if (!tree) throw missing()
@@ -54,4 +84,33 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
     await openWithSystem(file.fullPath)
     return { ok: true }
   })
+
+  app.post('/api/app-docs/write', replies(C.AppDocWritten), async (req): Promise<C.AppDocWritten> => {
+    const on = user(req), b = parseBody(C.AppDocWriteBody, req.body)
+    return b.op === 'words' ? on.checker.approve(b.id) : on.writer.do(b)
+  })
+  app.post('/api/app-docs/write/act', replies(C.AppDocActed), async (req): Promise<C.AppDocActed> => {
+    const on = user(req), { chat = null, ...r } = await on.writer.choose(parseBody(C.AppDocWriteAct, req.body))
+    return { ...r, chat }
+  })
+  app.post('/api/app-docs/check', replies(C.AppDocCheck), async (req): Promise<C.AppDocCheck> => {
+    const on = user(req)
+    return on.checker.start(parseBody(C.AppDocCheckBody, req.body))
+  })
+  app.delete('/api/app-docs/check', replies(C.AppDocOk), async (req): Promise<C.AppDocOk> => {
+    user(req).checker.drop(parseBody(C.AppDocCheckId, req.query).id)
+    return { ok: true }
+  })
+  app.post('/api/app-docs/todo/take', replies(C.AppDocChat), async (req) => {
+    const on = user(req)
+    return on.writer.takeTodo(parseBody(C.AppDocTodoTake, req.body).todo)
+  })
+  /** 잠긴 글을 고치기 전에: 그 글을 받는 에이전트의 환경과 그 글을 적은 파일의 수 */
+  app.get('/api/app-docs/reach', replies(C.AppDocReach), async (req): Promise<C.AppDocReach> => {
+    const { path: p } = parseBody(C.AppDocFileQuery, req.query)
+    if (!admin) throw missing()
+    const g = guideDocs(root), all = [g.agents, ...g.rules, ...g.skills, g.design, ...g.manage, ...g.about].filter((x) => x !== null)
+    return { agents: all.find((x) => x.path === p)?.envs.length ?? 0, files: await docs.mentions(p) }
+  })
+  return writer && work ? holdCancelled(work, writer.held) : work
 }

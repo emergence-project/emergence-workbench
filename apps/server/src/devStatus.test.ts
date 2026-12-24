@@ -22,7 +22,9 @@ const g = (dir: string, ...a: string[]) => execFileSync('git', ['-C', dir, '-c',
 const write = (dir: string, f: string, text: string) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text) }
 const S = (n: number) => `.agents/specs/${n}-s.md`
 const OK = '2026-01-01 「승인」', BUILT = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n'
-const spec = (n: number, o: { approval?: string; conds?: string; ask?: string; front?: string; paths?: string } = {}) => `---\narea: 가 영역\ngoal: 없음\n${o.front ?? ''}---\n# ${n} 명세 ${n}\n\n**목표.** 가.\n\n${o.ask ? `**정할 것.**\n${o.ask}\n\n` : ''}**완료 조건.**\n${o.conds ?? '- C1. 하나 (시험)'}\n\n**건드릴 영역.** ${o.paths ?? '`apps/z.ts`'}\n\n**승인.** ${o.approval ?? OK}\n`
+/** 승인을 청한 명세(front)에 있어야 하는 것: 네 칸과 견준 결과 */
+const OWN = '**내가 읽을 것.**\n- **변경.** 가.\n- **정할 것.** 없음.\n- **위험.** 없음.\n- **확인할 것.** 없음.\n\n'
+const spec = (n: number, o: { approval?: string; conds?: string; ask?: string; front?: string; paths?: string } = {}) => `---\narea: 가 영역\ngoal: 없음\n${o.front ?? ''}---\n# ${n} 명세 ${n}\n\n${o.front ? OWN : ''}**목표.** 가.\n\n${o.ask ? `**정할 것.**\n${o.ask}\n\n` : ''}**완료 조건.**\n${o.conds ?? '- C1. 하나 (시험)'}\n\n**건드릴 영역.** ${o.paths ?? '`apps/z.ts`'}\n\n**승인.** ${o.approval ?? OK}\n${o.front ? '\n견줌: 2026-01-01 · aaaaaaa · 맞음\n' : ''}`
 const now = new Date().toISOString()
 const pr = (n: number, o: Record<string, unknown>) => ({ number: n, title: `PR ${n}`, headRefName: `claude/p${n}`, headRefOid: String(n).padStart(40, '0'), author: { login: 'me' }, isCrossRepository: false, files: [], updatedAt: now, url: `https://github.com/a/b/pull/${n}`, body: '', isDraft: false, statusCheckRollup: [], autoMergeRequest: null, ...o })
 const PRS = [
