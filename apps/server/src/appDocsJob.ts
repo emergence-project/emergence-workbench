@@ -3,11 +3,13 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { oneLineWords } from '@rw/core'
+import { docHunks, mergeDoc, oneLineWords } from '@rw/core'
+import type { AppDocWrite } from '@rw/core/contract/appDocs'
 import { z } from 'zod'
 import { writePlace } from './agentPlaces.js'
 import { DOC_PR, savedLine, sha256 } from './appDocsApproval.js'
 import type { AppWork } from './appWorktree.js'
+import { gitBuffer, git, GIT_TIMEOUT } from './git.js'
 import { highRiskFiles } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -52,6 +54,40 @@ export const messageOf = (e: unknown) => {
   const err: unknown = e && typeof e === 'object' ? Reflect.get(e, 'stderr') : undefined
   return (typeof err === 'string' && err.trim() ? err.trim() : e instanceof Error ? e.message : String(e)).slice(0, 1000)
 }
+/** 받은 글 위에 고침을 얹는다. but = 얹지 않을 일 (그 일이 얹힐 글을 볼 때) */
+export const overlay = (jobs: Job[], p: string, text: string, from: string | null, but?: Job): string => {
+  let out = text
+  // 합친 글은 이 컴퓨터가 새 main을 받을 때까지 얹어 둔다
+  for (const j of jobs) {
+    const f = j.files[p]
+    if (!f || j === but || j.landed || j.state === 'changed' || j.from !== from) continue
+    if (out === f.before) out = f.after
+    else if (j.state !== 'merged' && j.state !== 'told' && out !== f.after) { const m = mergeDoc(f.before, f.after, out); if (!m.missed.length) out = m.text }
+  }
+  return out
+}
+/** 화면에 주는 꼴 */
+export const wireOf = (j: Job, jobs: Job[]): AppDocWrite => ({
+  id: j.id, path: j.path, files: Object.keys(j.files), state: j.state, did: j.did, locked: j.locked, highRisk: highRiskFiles(Object.keys(j.files)).length > 0, pr: j.pr, error: j.error, chat: j.chat, at: j.at,
+  undo: j.state === 'merged' && !jobs.some((x) => x !== j && x.at > j.at && x.path in j.files),
+})
+export const diffOf = (a: string, b: string) => docHunks(a, b).map((h) => [...h.del.map((l) => `- ${l}`), ...h.add.map((l) => `+ ${l}`)].join('\n')).join('\n…\n')
+const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR
+/** PR을 다시 보기까지: 처음 30분은 부를 때마다, 하루까지는 10분, 그 뒤는 한 시간에 한 번. 이레가 지나면 그만 본다 */
+const gapOf = (age: number) => (age < 30 * MIN ? 0 : age < DAY ? 10 * MIN : HOUR)
+export const STOP = 7 * DAY
+export const sinceOf = (j: Job) => Date.parse(j.since || j.at)
+/** 지금 PR을 볼 때인가 */
+export const isDue = (j: Job, now: number) => !j.stopped && (!j.looked || now - Date.parse(j.looked) >= gapOf(now - sinceOf(j)))
+
+/** 그 폴더가 받은 main의 글. 바로 가기는 글이 아니다 */
+export const mainText = async (dir: string, p: string): Promise<string | null> => {
+  const m = /^(\d+) blob ([0-9a-f]+)\t/.exec(await git(dir, ['ls-tree', 'refs/remotes/origin/main', '--', p], { timeout: GIT_TIMEOUT.read }))
+  return m && m[1] !== '120000' ? (await blob(dir, m[2]!)) : null
+}
+const blob = (dir: string, sha: string) => gitBuffer(dir, ['cat-file', 'blob', sha], { timeout: GIT_TIMEOUT.read }).then((b) => b.toString('utf8'))
+export const nul = (s: string) => s.split('\0').filter(Boolean)
+
 /** PR 설명의 한 줄에 넣을 사용자의 말: 주석이나 사람을 부르는 말이 되지 않게 */
 export const quoted = (s: string) => oneLineWords(s).replace(/[<>`]/g, '').replace(/@/g, '(at)').slice(0, 1000)
 
