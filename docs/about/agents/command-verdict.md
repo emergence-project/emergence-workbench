@@ -44,6 +44,7 @@ code:
 - **이음표와 돌려보내기**(12/23, 보관된 명세 `.agents/specs/archive/126-shell-reading.md`): 앱은 이음표(`|` · `&`)와 돌려보내기 기호를 zsh가 읽는 대로 나눕니다. bash가 다르게 읽는 기호가 있으면 bash로도 읽고 무거운 쪽을 씁니다. 표에 없는 이름의 명령은 언제나 모르는 프로그램입니다.
   - 받는 파일의 이름은 치환이나 펼침으로 적어도 끝까지 읽고, 프로세스 치환 안의 명령도 봅니다(12/23, 보관된 명세 `.agents/specs/archive/127-shell-reading-rest.md`). 감싼 셸이 dash · ksh일 수 있으면 그 셸로도 읽습니다. 이름의 끝을 셸마다 다르게 읽으면 앱이 끝을 정하지 않고, 빈칸마다 그 뒤를 명령으로도 봅니다. 다르게 읽어 찾은 「외부」는 한 번 묻고, 편집을 막는 대화(읽기 전용 · 계획 승인 전)에서는 전처럼 막습니다.
 - **되살릴 수 있는 지우기**(12/23): 「자동」에서는 git으로 그대로 되살릴 수 있는 지우기를 묻지 않습니다. 줄이 `rm` · `git rm`만으로 되어 있고, 지우는 것이 모두 저장소 안의 커밋한 그대로인 파일일 때입니다. 고친 파일, git이 모르거나 무시하는 파일, 보호 경로, 무늬 · 변수 · 따옴표가 든 줄, 자리를 모르는 상대 경로는 전처럼 묻습니다.
+- **읽기 줄의 낱말**(12/24): 「자동」과 앱 고치기 대화에서, 줄 전체가 읽기이거나 `gh` 읽기면 줄에 든 낱말 때문에 묻지 않습니다. 전에는 `cat docs/curl.md`나 `gh issue view 3`을 「외부로 보내기」로 물었습니다. 비밀이 든 곳을 읽는 줄과 끝까지 읽지 못한 줄은 전처럼 묻습니다(명세 132).
 - **heredoc 본문**(11/26): `cat`이나 `python`이 받는 heredoc(`<<`)의 본문은 명령으로 읽지 않습니다. 본문에 든 소스 글의 경로 모양 · 명령 모양 낱말로 묻지 않습니다.
   - python 코드는 폴더 밖을 가리키는 글(홈 · 시스템 폴더의 경로, `..`으로 벗어나는 경로, 홈을 얻는 코드)만 외부로 봅니다. 다른 프로그램을 돌리는 코드(`os.system` · `subprocess`)가 있거나 python의 출력을 `| sh`처럼 다른 프로그램이 받으면 전처럼 본문 전체를 읽습니다(`tail` · `grep`처럼 출력을 읽기만 하는 것이 받을 때는 뺍니다).
   - 비밀이 든 곳 · 밖으로 보내기 · 앱 다시 시작을 한 번 묻는 판정과, 앱 수정 대화에서 앱이 맡는 명령(`git push` · `gh pr`)을 막는 판정은 `cat`이 받는 본문만 빼고 봅니다. 메모에 그런 낱말이 들어 있다고 막거나 묻지 않습니다. python이 받는 본문은 이 판정들에서 빼지 않습니다(코드는 파일을 스스로 읽고 프로그램을 스스로 돌립니다).
@@ -103,6 +104,10 @@ code:
   - 까닭: 되돌릴 수 있는 일로 자동 대화가 멈추지 않게(사용자 요청 12/14). 12/9에 걱정한 둘은 이렇게 막는다: 저장소 설정의 프로그램을 돌리지 않는 git 읽기만 쓰고, 셸의 자리는 절대 경로나 앞의 `cd <절대 경로>`로만 안다.
   - 다시 볼 때: 자동 대화의 명령이 모두 OS 격리 안에서 돌게 될 때.
   - 출처: #1310, 사용자 요청 12/14
+- **자동에서 읽기 줄은 줄에 든 낱말로 묻지 않는다.** (2026-12-24)
+  - 까닭: 파일 이름에 든 `curl` · `ssh` 같은 낱말 때문에 읽기만 하는 일이 멈췄다. 「편집 자동」의 읽기는 전부터 묻지 않았다. 앱이 줄을 읽기로 잘못 보면 묻지 않고 지나갈 수 있음은 감수한다.
+  - 다시 볼 때: 읽기로 잘못 본 명령이 지나간 때.
+  - 출처: 명세 132, 사용자 승인 12/24
 
 <!-- en -->
 - **Sorted by what they do** (10/28): the app sorts commands into **read** (ls, cat, grep, git log, inside the project and registered folders), **edit** (sed -i, mv), **delete** (rm, discarding changes), **run** (python, julia, pnpm test, unknown commands too), **web view** (web search, reading pages, and read-only `gh` commands) and **outside** (outside the folders, git push, writing with `gh`, installing, downloading).
@@ -111,6 +116,7 @@ code:
 - **Joins and redirections** (12/23, archived spec `.agents/specs/archive/126-shell-reading.md`): the app splits joins (`|`, `&`) and redirections the way zsh reads them. Where bash reads a sign differently, the app reads the line as bash too and keeps the heavier result. A command whose name is not in a table is always an unknown program.
   - The app reads a redirection's file name to its end even when it is written with a substitution or an expansion, and it checks the commands inside process substitutions (12/23, archived spec `.agents/specs/archive/127-shell-reading-rest.md`). Where an inner shell may be dash or ksh, the app reads the text as those shells too. Where shells disagree on where the name ends, the app does not pick one end: it also reads the text after every space as a command. An outside action found by such a reading asks once; conversations that block edits (read-only, plan not yet approved) still block it as before.
 - **Deletes that can be restored** (12/23): in Auto, a delete that git can restore exactly does not ask. The line must hold only `rm` and `git rm`, and everything it deletes must be files in the repository that are unchanged since the commit. Changed files, files git does not know or ignores, protected paths, lines with patterns, variables or quotes, and relative paths from an unknown folder ask as before.
+- **Words in a read-only line** (12/24): in Auto and in app-fixing conversations, a line that only reads, or only reads with `gh`, does not ask because of a word in it. `cat docs/curl.md` and `gh issue view 3` used to ask as "sending something outside". A line that reads a place with secrets and a line the app could not read to the end still ask (spec 132).
 - **Heredoc bodies** (11/26): the body of a heredoc (`<<`) that `cat` or `python` takes is not read as commands. Path-like or command-like words in source text inside it do not make it ask.
   - In python code only text that points outside the folders (paths under home or system folders, paths that escape with `..`, code that gets the home folder) counts as outside. When the code runs other programs (`os.system`, `subprocess`), or another program takes python's output like `| sh`, the whole body is read as before (except when a read-only program such as `tail` or `grep` takes it).
   - The checks that ask once for secret places, sending outside and restarting the app, and the check that blocks commands the app handles in an app fix (`git push`, `gh pr`), leave out only a body `cat` takes. A word in a memo does not block or ask. A body python takes is not left out of these checks (code reads files and runs programs by itself).
@@ -170,3 +176,7 @@ code:
   - Why: an Auto conversation should not stop for a step that can be undone (user request 12/14). The two concerns of 12/9 are handled so: the app uses only git reads that run no program from repository config, and it knows the shell's folder only from absolute paths or a leading `cd <absolute path>`.
   - Revisit when: every Auto conversation runs its commands inside OS isolation.
   - Source: #1310, user request 12/14
+- **In Auto, a read-only line does not ask because of a word in it.** (2026-12-24)
+  - Why: words such as `curl` or `ssh` in a file name stopped work that only read. Reads in "Auto edit" did not ask before either. We accept that a line the app wrongly takes for a read can pass without a question.
+  - Revisit when: a command wrongly taken for a read has passed.
+  - Source: spec 132, user approval 12/24
