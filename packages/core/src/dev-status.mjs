@@ -52,6 +52,17 @@ export function readTodo(text) {
   return out
 }
 
+/** 화면과 글에 드는 할 일: 같은 번호의 명세가 archive/ 밖에 있으면 그 줄은 뺀다 */
+export function openTodos(todo, specs) {
+  const taken = new Set(specs.filter((s) => s.kind === 'spec' && !s.archived && !s.design && s.number !== null).map((s) => s.number))
+  const list = (rows) => rows.filter((x) => x.number === null || !taken.has(x.number))
+  return { mine: list(todo.mine), next: list(todo.next), later: list(todo.later) }
+}
+/** 할 일에 딸린, 아직 답하지 않은 물음. id로 물음 한 장을 연다 */
+export const todoAsks = (todos) => [...todos.next, ...todos.later].flatMap((x) => x.questions.filter((q) => !q.answer).map((q) => ({ id: `${x.id}#${q.id}`, title: q.text, todo: x.title, item: x, q })))
+/** 명세 · 목표의 답하지 않은 물음. 번호 없는 물음(「내가 읽을 것」의 그 칸)은 승인하면 정한 것으로 본다 */
+export const specAsks = (s) => (s.state === '완료' || s.archived || s.design ? [] : s.questions.filter((q) => !q.answer && (q.id !== null || !s.approved)).map((q) => ({ id: `${s.file}#${q.id ?? 'Q'}`, q })))
+
 // ---------- PR ----------
 const FAIL = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'])
 /** 같은 이름의 검사가 여럿이면 마지막에 시작한 것만 본다 (끝나지 않은 것은 시작한 때가 비어 있어도 가장 새것): 새 실행이 앞 실행을 취소하면 취소된 것이 목록에 남는다 */
@@ -139,17 +150,14 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
 
   // 사용자 차례
   const approve = specs.filter((s) => s.spec.state === '승인 기다림')
-  const taken = new Set(specs.filter((s) => s.spec.kind === 'spec' && !s.spec.archived && !s.spec.design && s.spec.number !== null).map((s) => s.spec.number))
-  const list = (rows) => rows.filter((x) => x.number === null || !taken.has(x.number))
-  const todos = { mine: list(todo.mine), next: list(todo.next), later: list(todo.later) }
+  const todos = openTodos(todo, specs.map((s) => s.spec))
   const waitsFor = (x) => [...x.waits.map((v) => w(v, v)), ...x.questions.filter((q) => !q.answer).map((q) => w(`「정할 것」의 답: ${q.text}`, `the answer to: ${q.text}`))]
   const source = (s) => w(`${s.spec.kind === 'goal' ? '목표' : '명세'} · ${s.spec.short ?? cut(s.spec.title, 40)}`, `${s.spec.kind === 'goal' ? 'goal' : 'spec'} · ${s.spec.short ?? cut(s.spec.title, 40)}`)
   const ask = (id, q, from, to) => ({ id, title: q.text, background: q.background, options: q.options, source: from, to })
   const questions = [
     // 일이 멈춘 물음이 먼저: 대화가 남긴 것, 진행 중인 명세의 것, 할 일의 것, 나머지. 승인한 명세의 「내가 읽을 것」 물음(번호 없음)은 승인할 때 답한 것이다
-    ...specs.filter((s) => s.spec.state !== '완료').sort((a, b) => Number(b.spec.state === '진행 중') - Number(a.spec.state === '진행 중'))
-      .flatMap((s) => s.spec.questions.filter((q) => !q.answer && (q.id !== null || !s.spec.approved)).map((q) => ({ first: s.spec.state === '진행 중', q: ask(`${s.spec.file}#${q.id ?? 'Q'}`, q, source(s), doc(s)) }))),
-    ...[...todos.next, ...todos.later].flatMap((x) => x.questions.filter((q) => !q.answer).map((q) => ({ first: todos.next.includes(x), q: ask(`${x.id}#${q.id}`, q, w(`할 일 · ${x.title}`, `to-do · ${x.title}`), { kind: 'todo', id: x.id }) }))),
+    ...specs.flatMap((s) => specAsks(s.spec).map(({ id, q }) => ({ first: s.spec.state === '진행 중', q: ask(id, q, source(s), doc(s)) }))),
+    ...todoAsks(todos).map(({ id, item, q }) => ({ first: todos.next.includes(item), q: ask(id, q, w(`할 일 · ${item.title}`, `to-do · ${item.title}`), { kind: 'todo', id: item.id }) })),
   ].sort((a, b) => Number(b.first) - Number(a.first)).map((x) => x.q)
   const chatAsks = (chats ?? []).filter((c) => c.question).map((c) => ({ title: cut(c.question.replace(/\s+/g, ' ').trim(), 160), area: [], sub: w(`대화 「${cut(c.title, 40)}」 · 일이 멈춰 있음`, `chat "${cut(c.title, 40)}" · stopped until you answer`), to: { kind: 'chat', id: c.id } }))
   const check = specs.filter((s) => s.spec.state === '확인 기다림' && s.spec.checks.length > 0), checks = check.reduce((n, s) => n + s.spec.checks.length, 0)

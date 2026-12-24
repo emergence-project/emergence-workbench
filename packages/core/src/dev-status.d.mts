@@ -77,6 +77,9 @@ export const TODO_FILE: string
 export const STATUS_ROWS: number
 export const STALLED_DAYS: number
 export function readTodo(text: string): TodoFile
+export function openTodos(todo: TodoFile, specs: readonly SpecDoc[]): TodoFile
+export function todoAsks(todos: TodoFile): { id: string; title: string; todo: string; item: TodoItem; q: SpecQuestion }[]
+export function specAsks(s: SpecDoc): { id: string; q: SpecQuestion }[]
 export function ciOf(checks: readonly Record<string, unknown>[] | null | undefined): PrCi | null
 export function repoWeb(remote: string | null | undefined): string | null
 export function buildDevStatus(input: DevStatusInput): DevStatus

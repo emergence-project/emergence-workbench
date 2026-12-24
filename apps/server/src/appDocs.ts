@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { z } from 'zod'
-import { ABOUT_MD_DIRS, ciOf, firstHeading, frontMatter, isProtected, linkSpecPrs, PROTECTED_LIST_FILE, protectedPaths, readSpecDoc, repoWeb, TODO_FILE, touchesSecret, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
+import { ABOUT_MD_DIRS, ciOf, firstHeading, frontMatter, isProtected, linkSpecPrs, openTodos, PROTECTED_LIST_FILE, protectedPaths, readSpecDoc, readTodo, repoWeb, TODO_FILE, todoAsks, touchesSecret, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
 import type { AppDoc, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDraft } from '@rw/core/contract/appDocs'
 import { isInside } from './fsutil.js'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
@@ -296,7 +296,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now }: 
       const m = await mainNow()
       if (!m) {
         const docs = [...bundled()].map(([p, d]) => docOf(p, d.text, { updated: null, locked: false }))
-        return { source: 'bundle', admin: false, commit: null, fetchedAt: null, locks: [], docs, drafts: [], prs: { at: null, error: null } }
+        return { source: 'bundle', admin: false, commit: null, fetchedAt: null, locks: [], docs, drafts: [], todo: { mine: [], asks: [] }, prs: { at: null, error: null } }
       }
       await freshPrs()
       const linked = admin ? linkSpecPrs<SpecPr>([...prs, ...m.merged], [...m.blobs.keys()].filter((p) => p.startsWith('.agents/specs/') && isSpecOrGoal(p))) : []
@@ -309,7 +309,9 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now }: 
         const spec = d.text === null ? null : readSpecDoc(d.text, { file: d.path, prs: linked, updated: d.updated?.slice(0, 10) ?? null })
         rows.set(key, { path: d.path, title: spec?.title ?? d.title, trusted: d.trusted, updated: d.updated, spec, sources: [d.source] })
       }
-      return { source: 'main', admin, commit: m.commit, fetchedAt: await fetchedAt(), locks: admin ? m.locks : [], docs, drafts: [...rows.values()], prs: { at: prsAt, error: prsError } }
+      const todos = openTodos(readTodo((admin && m.texts.get(TODO_FILE)) || ''), [...docs, ...rows.values()].flatMap((d) => (d.spec ? [d.spec] : [])))
+      const todo = { mine: todos.mine.map(({ id, title }) => ({ id, title })), asks: todoAsks(todos).map(({ id, title, todo: of }) => ({ id, title, todo: of })) }
+      return { source: 'main', admin, commit: m.commit, fetchedAt: await fetchedAt(), locks: admin ? m.locks : [], docs, drafts: [...rows.values()], todo, prs: { at: prsAt, error: prsError } }
     },
 
     async tree() {

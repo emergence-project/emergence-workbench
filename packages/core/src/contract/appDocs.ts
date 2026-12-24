@@ -84,6 +84,8 @@ export const AppDocs = z.object({
   locks: z.array(z.string()).nullable(),
   docs: z.array(AppDoc),
   drafts: z.array(AppDraft),
+  /** 할 일 파일에서 사용자 차례인 것: 내가 할 일과, 답하지 않은 물음 (내 차례의 수를 세는 데 쓴다. 온 글은 /api/app-docs/status) */
+  todo: z.object({ mine: z.array(z.object({ id: z.string(), title: z.string() }).strict()), asks: z.array(z.object({ id: z.string(), title: z.string(), todo: z.string() }).strict()) }).strict(),
   /** 열린 PR을 마지막으로 읽은 때와, 지금 읽지 못한 까닭. PR을 읽지 않는 앱은 둘 다 null */
   prs: z.object({ at: nullable, error: nullable }).strict(),
 }).strict()
