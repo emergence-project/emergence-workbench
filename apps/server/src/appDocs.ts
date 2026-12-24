@@ -44,7 +44,7 @@ interface Draft { path: string; text: string | null; title: string; trusted: boo
 const GhPrs = z.array(z.object({
   number: z.number().int(), title: z.string(), headRefName: z.string(), headRefOid: z.string(), author: z.object({ login: z.string() }),
   isCrossRepository: z.boolean(), files: z.array(z.object({ path: z.string() })), updatedAt: z.string(), url: z.string(), body: z.string().default(''),
-  isDraft: z.boolean().default(false), statusCheckRollup: z.array(z.record(z.string(), z.unknown())).nullish(), autoMergeRequest: z.unknown(),
+  isDraft: z.boolean().default(false), statusCheckRollup: z.array(z.record(z.string(), z.unknown())).nullish(), autoMergeRequest: z.unknown().optional(),
 }))
 
 const words = (v: unknown): { ko: string; en?: string } | null => {
