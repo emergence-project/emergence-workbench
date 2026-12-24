@@ -13,7 +13,7 @@ import { protectedAsk, type ProtectedCtx } from './protectedList.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { outsideRead, placer, writePlace } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
-import { commandCritical } from './critical.js'
+import { commandCritical, lineCritical } from './critical.js'
 import { boxedBash, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
 import { withRealPlaces } from './agentTemp.js'
 import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js'
@@ -494,7 +494,7 @@ function autoCore(ctx: PolicyCtx, cmd: string, summary: string, on: Pick<ChatAut
   if (secret && touchesSecret(summary)) return secretAsk
   const anywhere = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true, ...fresh(ctx) })
   if (anywhere === 'delete') return !secret && ctx.mode === 'auto' && ctx.restorable?.(cmd) === true ? { kind: 'allow' } : once('delete', t('삭제', 'Delete'))
-  const crit = commandCritical(bare)
+  const crit = lineCritical(bare, !secret && (anywhere === 'read' || anywhere === 'web'))
   if (crit) return once('outside', t(crit.ko, crit.en), crit.key)
   if (!secret && ctx.scope.kind === 'app' && FROZEN_INSTALL.test(cmd) && cmd.includes('--frozen-lockfile')) return { kind: 'allow' }
   if (anywhere === 'outside') return once('outside', t('외부', 'Outside'), outsideCritical(ctx, cmd))

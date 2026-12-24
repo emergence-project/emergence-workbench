@@ -59,6 +59,13 @@ export function commandCritical(cmd: string, depth = 0): Critical | undefined {
   return undefined
 }
 
+/** 읽기로 보았어도 낱말 목록을 거르지 않고 보는 줄: 여러 줄 · 백틱 · 빈칸으로 여는 ${ (겹쳐 쓴 글) · 환경 변수(env) · 셸이 네트워크를 여는 파일 이름(/dev/tcp · /dev/udp) */
+const NOT_PLAIN_READ = /[\n\r`]|\$\{\s|\benv\b|\/dev\/(tcp|udp)\//i
+/**
+ * 자동 모드가 보는 줄의 크리티컬. readOnly = 판정이 줄 전체를 읽기나 gh 읽기로 보았다: 단순한 한 줄이면 줄에 든 낱말(cat docs/curl.md · gh issue view)로는 묻지 않는다 (명세 132).
+ */
+export const lineCritical = (cmd: string, readOnly: boolean): Critical | undefined => (readOnly && !NOT_PLAIN_READ.test(cmd) ? undefined : commandCritical(cmd))
+
 /** 허락 카드에서 크리티컬 판정이 보는 칸 (저장된 카드 · 판정이 막 만든 물음 둘 다) */
 export interface CardLike { tool: string; summary: string; does?: string | undefined; once?: boolean | undefined; critical?: string | undefined }
 /**
