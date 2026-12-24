@@ -1,7 +1,7 @@
-// 승인한 명세가 언제 다시 승인을 기다리는가: 사용자의 저장은 앱이 연 PR이 합쳐진 기록으로만 센다 (명세 133 C26, appDocs.ts seenOf)
+// 승인한 명세가 언제 다시 승인을 기다리는가: 사용자의 저장은 앱이 연 PR이 합쳐진 기록으로만 센다 (명세 133 C26, appDocsApproval.ts)
 import { specApproval } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { sectionsSum } from './appDocs.js'
+import { sectionsSum } from './appDocsApproval.js'
 import { DAY, fixture, SPEC, type Fixture } from './appDocsWrite.fixture.js'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -71,6 +71,68 @@ describe('사용자의 저장', () => {
     await save('C1. 하나', 'C1. 둘'); await a.writer.idle()
     agent((t) => t.replace('첫 문장', '남의 문장'))
     expect(await spec()).toMatchObject({ state: '승인 기다림' })
+  })
+})
+
+describe('사용자의 저장에 다른 것이 섞이면 승인으로 세지 않는다', () => {
+  beforeEach(approve)
+  const others = (t: string) => t.replace('첫 문장', '남의 문장')
+  const fresh = async () => { fetch(); f.put(f.config, 'app-docs-writes.json', '{"jobs":[],"takes":{}}'); return (await f.start().docs.now(SPEC))!.doc!.spec! }
+  it('저장한 PR이 열린 사이 에이전트가 다른 칸을 바꾸고, 사용자가 같은 글에 답해도 승인을 기다린다', async () => {
+    f.st.checks = 'PENDING'
+    await save('C1. 하나', 'C1. 둘'); await a.writer.idle()
+    agent(others); expect((await spec()).state).toBe('승인 기다림')
+    await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await a.writer.idle()
+    expect(await spec()).toMatchObject({ state: '승인 기다림', changedSections: ['목표', '완료 조건'] })
+    f.st.checks = 'SUCCESS'; await settle(); await settle()
+    expect(f.onMain(SPEC)).toContain('남의 문장'); expect(f.onMain(SPEC)).toContain('C1. 둘'); expect(f.onMain(SPEC)).toContain('답: ')
+    expect(await spec()).toMatchObject({ state: '승인 기다림', changedSections: ['목표', '완료 조건'] })
+    expect((await fresh()).state).toBe('승인 기다림')
+  })
+  it('같은 글에 이어서 한 일이 사용자의 것뿐이면 그대로 승인함이다', async () => {
+    f.st.checks = 'PENDING'
+    await save('C1. 하나', 'C1. 둘'); await a.writer.idle()
+    await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await save('첫 문장', '새 문장'); await a.writer.idle()
+    f.st.checks = 'SUCCESS'; await settle(); await settle()
+    expect((await fresh()).state).toBe('승인함')
+  })
+  it('승인한 뒤 바뀐 칸이 있을 때의 저장은 들어가지만 승인이 아니다. 「승인」을 누르면 승인함이다', async () => {
+    agent(others); fetch()
+    await save('C1. 하나', 'C1. 둘')
+    expect((await spec()).state).toBe('승인 기다림')
+    await settle(); await settle()
+    expect(f.onMain(SPEC)).toContain('C1. 둘'); expect(f.st.prs.at(-1)!.body).not.toContain('사용자가 저장한 칸')
+    expect(await spec()).toMatchObject({ state: '승인 기다림', changedSections: ['목표', '완료 조건'] })
+    await approve(); expect((await spec()).state).toBe('승인함')
+  })
+  it('다시 승인하며 함께 저장한 것을 되돌리면, 승인하지 않은 에이전트의 고침은 승인되지 않는다', async () => {
+    f.st.later += 1000; agent(others); f.st.checks = 'PENDING'; await spec()
+    await a.writer.do({ op: 'approve', path: SPEC, hash: await f.hash(a.docs, SPEC) }); await save('C1. 하나', 'C1. 둘'); await a.writer.idle()
+    f.st.checks = 'SUCCESS'; await settle(); await settle()
+    expect((await spec()).state).toBe('승인함')
+    f.st.later += 1000
+    await a.writer.do({ op: 'undo', id: (await a.docs.list()).writes.find((w) => w.undo)!.id }); await settle(); await settle()
+    expect(f.onMain(SPEC)).toContain('남의 문장'); expect(f.onMain(SPEC)).toContain('C1. 하나'); expect((await fresh()).state).toBe('승인 기다림')
+  })
+})
+
+describe('대화의 말로 한 승인 (커밋을 적지 않는다)', () => {
+  const said = (day: string) => (t: string) => t.replace('승인 전.', `${day}, 사용자: 「승인」`)
+  it('2026-12-25부터는 승인 줄이 main에 들어온 커밋의 글과 견준다', async () => {
+    agent(said(DAY)); expect((await spec()).state).toBe('승인함')
+    agent((t) => t.replace('차례대로', '거꾸로')); expect((await spec()).state).toBe('승인함')
+    agent(harder); expect(await spec()).toMatchObject({ state: '승인 기다림', changedSections: ['완료 조건'] })
+    // 바뀐 글을 보고 다시 한 승인
+    agent((t) => t.replace(`${DAY}, 사용자: 「승인」`, `${DAY}, 사용자: 「바뀐 것도 승인」`)); expect((await spec()).state).toBe('승인함')
+  })
+  it('승인을 청하며 조건도 함께 바꾼 커밋이면 그 글이 승인한 글이다. 앱에서 저장한 것도 센다', async () => {
+    agent((t) => said(DAY)(harder(t))); expect((await spec()).state).toBe('승인함')
+    await save('C1. 쉬운 하나', 'C1. 둘'); await settle(); await settle()
+    expect((await spec()).state).toBe('승인함')
+  })
+  it('그 앞의 승인은 견주지 않는다', async () => {
+    agent(said('2026-12-24')); agent(harder)
+    expect((await spec()).state).toBe('승인함')
   })
 })
 

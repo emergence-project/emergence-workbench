@@ -85,6 +85,7 @@ export const NO_GOAL: '없음'
 export function specFrontMatter(text: string): { fields: Record<string, string>; body: string }
 export function specSection(body: string, name: string): string | null
 export function specApproval(text: string, updated?: string | null): { approved: boolean; date: string | null }
+export function approvalLine(text: string): string
 export function approvalCommit(text: string): string | null
 export function approvalSum(text: string): string | null
 export function approvalMarks(text: string): string

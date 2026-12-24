@@ -103,7 +103,7 @@ export function specApproval(text, updated = null) {
 }
 
 /** 「승인」 칸의 첫 승인 줄. 승인 전이면 빈 글 */
-function approvalLine(text) {
+export function approvalLine(text) {
   if (!specApproval(text).approved) return ''
   const after = /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)([\s\S]*)/m.exec(unfenced(specFrontMatter(text).body).join('\n'))?.[1] ?? ''
   return after.split('\n').find((l) => /\d/.test(l) && !/^[-*_(\s]*견줌:/.test(l)) ?? ''

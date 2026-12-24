@@ -7,13 +7,13 @@
  * - 저장소가 공개라 누구나 PR을 열 수 있다: 이 저장소의 브랜치에서 이 컴퓨터의 gh 계정이 연 PR만 글을 읽는다. 다른 PR은 제목만 준다
  * - 주는 파일은 여기서 찾아 둔 것뿐이다: 받은 경로로 디스크를 열지 않고, 목록에 있는 이름인지만 본다
  */
-import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { z } from 'zod'
-import { ABOUT_MD_DIRS, approvalCommit, approvalSum, approvedParts, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, isProtected, linkSpecPrs, openTodos, PROTECTED_LIST_FILE, protectedPaths, readSpecDoc, readTodo, repoWeb, specCompare, TODO_FILE, todoAsks, touchesSecret, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
+import { ABOUT_MD_DIRS, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, isProtected, linkSpecPrs, openTodos, PROTECTED_LIST_FILE, protectedPaths, readSpecDoc, readTodo, repoWeb, specCompare, TODO_FILE, todoAsks, touchesSecret, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
 import type { AppDoc, AppDocCheck, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDocWrite, AppDraft } from '@rw/core/contract/appDocs'
+import { approvedTexts, sha256 } from './appDocsApproval.js'
 import { isInside } from './fsutil.js'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { highRiskFiles } from './highRisk.js'
@@ -54,13 +54,6 @@ export interface PendingDocs {
 }
 /** 글 한 장의 지금: raw = 읽은 그대로, text = 고침을 얹은 글 */
 export interface DocNow { path: string; raw: string; text: string; commit: string; locked: boolean; tab: string | undefined; doc: AppDoc | AppDraft | undefined; source: AppDocSource | undefined }
-export const sha256 = (s: string): string => crypto.createHash('sha256').update(s).digest('hex')
-/** 다섯 칸의 해시: 승인 줄(「칸 `해시`」)과 앱이 연 PR의 설명에 적어, 합친 뒤에 그 글 그대로인지 본다 */
-export const sectionsSum = (text: string): string => sha256(approvedParts(text).join('\0'))
-/** 앱이 연 PR의 제목 앞 */
-export const DOC_PR = '앱 문서: 「'
-/** 사용자의 저장을 적은 줄: PR의 설명에 적고, 합친 커밋의 글에 남는다 (appDocsWrite.ts body). 저장소의 글에 있는 `고침:` 줄은 에이전트도 적을 수 있어 근거로 쓰지 않는다 */
-export const savedLine = (p: string, text: string) => `사용자가 저장한 칸: \`${p}\` · \`${sectionsSum(text)}\``
 interface OpenPr extends SpecPr, Pick<StatusPr, 'draft' | 'ci' | 'auto'> { state: 'open'; trusted: boolean; title: string; url: string; oid: string; updatedAt: string }
 /** 작업 폴더에서 찾은 글. text와 source는 초안과 같다 */
 interface Draft { path: string; text: string | null; title: string; trusted: boolean; updated: string | null; source: AppDocSource; file: string | null }
@@ -119,6 +112,8 @@ export interface AppDocsReader {
   file(rel: string, from?: string): Promise<AppDocFile | null>
   /** 고칠 글 한 장의 지금 (관리자 앱의 앱 문서에 있는 글만) */
   now(rel: string, from?: string): Promise<DocNow | null>
+  /** 견줄 글이 바뀌었는지 보는 값: main의 커밋 · 합치지 않은 고침 · 대화의 작업 폴더에 있는 명세. GitHub를 부르지 않고 목록도 만들지 않는다 */
+  stamp(): Promise<string>
   /** 그 글을 고치는 열린 PR (이 컴퓨터의 계정이 연 것만) */
   prsOn(rel: string): Promise<{ number: number; branch: string; title: string }[]>
   /** 그 경로를 적은 파일의 수 (그 글 자신은 빼고) */
@@ -162,41 +157,15 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
       const list: unknown = raw && typeof raw === 'object' ? Reflect.get(raw, 'tabs') : undefined
       tabs = Array.isArray(list) ? list as Tabs : []
     } catch { /* 이름 목록이 없는 저장소: 모두 읽기만 한다 */ }
-    const seen = new Map((await Promise.all([...texts].filter(([p]) => isSpecOrGoal(p) && !p.includes('/archive/')).map(async ([p, text]) => [p, await seenOf(p, text)] as const))).filter(([, v]) => v.approvedText !== null || v.comparedText !== null))
+    const seen = new Map((await Promise.all([...texts].filter(([p]) => isSpecOrGoal(p) && !p.includes('/archive/')).map(async ([p, text]) => [p, await seenOf(p, text, updated.get(p) ?? null)] as const))).filter(([, v]) => v.approvedText !== null || v.comparedText !== null))
     return { commit, blobs, texts, updated, merged, locks, tabs, seen }
   }
 
   const blobAt = (commit: string, file: string): Promise<string | null> => gitBuffer(root, ['cat-file', 'blob', `${commit}:${file}`], { timeout: GIT_TIMEOUT.read }).then((b) => b.toString('utf8'), () => null)
-  /** 그 말을 main에 처음 적은 커밋 */
-  const wroteAt = (words: string, file: string): Promise<string | null> => read(root, ['log', '--first-parent', '--format=%H', `-S${words}`, MAIN, '--', file]).then((o) => o.split('\n').filter(Boolean).at(-1) ?? null, () => null)
-  /**
-   * 승인한 때의 글: 「승인」 칸에 적은 커밋의 글. 그 뒤에 사용자가 앱에서 고쳐 저장했으면 그 PR을 합친 커밋의 글이다.
-   * 합치며 사라진 브랜치의 커밋이면 승인 줄이 main에 들어온 커밋의 글로 보되, 승인 줄에 적은 다섯 칸의 해시와 같아야 한다.
-   * 읽지 못하면 빈 글을 준다: 다섯 칸이 모두 달라 승인을 기다린다. 커밋을 적지 않은 옛 승인은 견주지 않는다(null)
-   */
-  async function seenOf(file: string, text: string): Promise<Seen> {
-    const commit = approvalCommit(text), compared = specCompare(text)
-    let approvedText: string | null = null
-    if (commit) {
-      const wrote = await wroteAt(`글 \`${commit}\``, file)
-      approvedText = await blobAt(commit, file)
-      if (approvedText === null) {
-        const sum = approvalSum(text), then = wrote && sum ? await blobAt(wrote, file) : null
-        approvedText = sum && then !== null && sectionsSum(then).startsWith(sum) ? then : ''
-      }
-      if (wrote && changedAfterApproval(approvedText, text).length) approvedText = await savedAfter(wrote, file) ?? approvedText
-    }
-    return { approvedText, comparedText: compared && !compared.sum ? await blobAt(compared.commit, file) : null }
-  }
-  /** 승인한 뒤 사용자가 앱에서 마지막으로 저장해 합친 글. 앱이 연 PR의 제목이고, 그 커밋의 다섯 칸이 PR에 적은 해시와 같은 것만 센다 */
-  async function savedAfter(wrote: string, file: string): Promise<string | null> {
-    const out = await read(root, ['log', '--first-parent', '--fixed-strings', `--grep=사용자가 저장한 칸: \`${file}\``, '--format=%x01%H%x00%B', `${wrote}..${MAIN}`, '--', file]).catch(() => '')
-    for (const one of out.split('\x01').slice(1)) {
-      const [sha = '', message = ''] = one.split('\0')
-      const text = message.startsWith(DOC_PR) ? await blobAt(sha, file) : null
-      if (text !== null && message.split(/\r?\n/).includes(savedLine(file, text))) return text
-    }
-    return null
+  const approvedTextOf = approvedTexts({ main: MAIN, read: (args) => read(root, args), blobAt })
+  async function seenOf(file: string, text: string, updated: string | null): Promise<Seen> {
+    const compared = specCompare(text)
+    return { approvedText: await approvedTextOf(file, text, updated), comparedText: compared && !compared.sum ? await blobAt(compared.commit, file) : null }
   }
 
   /** 글 여럿을 git 한 번으로 읽는다: git show가 이어 붙여 낸 바이트를 알고 있는 크기로 자른다 */
@@ -343,8 +312,8 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
   /** main의 글에 아직 합치지 않은 고침을 얹은 글 */
   const shown = (p: string, text: string, from?: string) => (admin && pending ? pending.text(p, text, from) : text)
   /** 고침을 얹은 글의 승인한 때 · 견준 때. 아직 합치지 않은 사용자의 저장은 저장한 그 글이 승인이다: 그 밑의 글이 그새 바뀌었으면 다르다 */
-  const seenNow = async (p: string, text: string): Promise<Seen> => {
-    const seen = await seenOf(p, text), saved = pending?.saved(p) ?? null
+  const seenNow = async (p: string, text: string, updated: string | null): Promise<Seen> => {
+    const seen = await seenOf(p, text, updated), saved = pending?.saved(p) ?? null
     return saved === null || seen.approvedText === null ? seen : { ...seen, approvedText: saved }
   }
   const lockedIn = (m: Main, p: string) => (m.locks ? isProtected(p, m.locks) : true)
@@ -383,7 +352,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
       await freshPrs()
       const linked = admin ? linkSpecPrs<SpecPr>([...prs, ...m.merged], [...m.blobs.keys()].filter((p) => p.startsWith('.agents/specs/') && isSpecOrGoal(p))) : []
       const docs = await Promise.all([...m.texts].filter(([p]) => open(p)).map(async ([p, main]) => {
-        const text = shown(p, main), seen = text === main || !isSpecOrGoal(p) ? m.seen.get(p) : await seenNow(p, text)
+        const text = shown(p, main), seen = text === main || !isSpecOrGoal(p) ? m.seen.get(p) : await seenNow(p, text, m.updated.get(p) ?? null)
         return docOf(p, text, { updated: m.updated.get(p) ?? null, locked: lockedIn(m, p), prs: linked, locks: m.locks, ...(seen && { seen }) })
       }))
       // 같은 초안이 여러 곳에 있으면 한 줄로 모은다: 믿는 PR의 글(다른 컴퓨터에서도 같다)이 먼저다. 남의 PR은 모으지 않는다
@@ -437,6 +406,22 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
       }
       const raw = m.texts.get(rel), doc = list.docs.find((x) => x.path === rel)
       return raw === undefined || !doc ? null : { path: rel, raw, text: shown(rel, raw), commit: m.commit, locked: lockedIn(m, rel), tab: docTabOf(m.tabs, rel), doc, source: undefined }
+    },
+    async stamp() {
+      const out: unknown[] = [admin ? await commitOf() : null, pending?.writes() ?? []]
+      let ids: string[] = []
+      try { if (admin && chats) ids = fs.readdirSync(chats).sort() } catch { /* 앱 고치기 대화가 없다 */ }
+      const seen = (p: string) => { try { const st = fs.lstatSync(p); return `${st.mtimeMs}:${st.size}` } catch { return '' } }
+      for (const id of ids) {
+        const dir = path.join(chats!, id), sub = path.join(dir, '.agents/specs')
+        let names: string[] = []
+        try { names = fs.readdirSync(sub).sort() } catch { continue }
+        // 초안은 커밋해야 견준다: 그 폴더의 HEAD가 옮겨 간 것도 바뀐 것이다
+        let head = path.join(dir, '.git')
+        try { if (fs.lstatSync(head).isFile()) head = path.resolve(dir, fs.readFileSync(head, 'utf8').replace(/^gitdir:\s*/, '').trim()) } catch { /* git 폴더가 아니다 */ }
+        out.push([id, seen(path.join(head, 'logs/HEAD')), names.map((n) => `${n}:${seen(path.join(sub, n))}`)])
+      }
+      return sha256(JSON.stringify(out))
     },
     async prsOn(rel) {
       await freshPrs()
