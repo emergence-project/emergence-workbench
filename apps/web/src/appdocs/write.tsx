@@ -27,6 +27,10 @@ export function useSend() {
 /** PR을 연 뒤의 길. 고위험 글만 브리핑을 기다린다: 서버가 글마다 알려 준다 (highRisk.ts). 잠긴 글이 모두 고위험은 아니다 */
 export const mergeWords = (highRisk: boolean) => (highRisk ? t(', 검사가 통과하면 합치기 전 브리핑을 보고 합칩니다.', '. After the checks pass you read a briefing before it is merged.') : t(', 검사가 통과하면 자동으로 합쳐집니다.', '. It is merged when the checks pass.'))
 
+/** 승인한 뒤 바뀐 칸이 있는 글: 저장이 그 칸까지 승인한 것이 되지 않게, 승인은 따로 받는다 (서버 appDocsWrite.ts) */
+export const noApproval = (words = false) => words ? t('승인한 뒤 바뀐 칸이 있어, 여기서는 이 수정만 승인합니다. 명세의 「승인」은 따로 누릅니다.', 'Some sections changed after approval, so this approves only this edit. Approve the spec separately.')
+  : t('승인한 뒤 바뀐 칸이 있어, 저장해도 승인되지 않습니다. 「승인」은 따로 누릅니다.', 'Some sections changed after approval, so saving does not approve them. Press Approve separately.')
+
 /** 저장소에 적히는 말을 쓰는 칸마다 */
 export const PublicNote = ({ children }: { children?: ReactNode }) => <p className="muted ad-public" data-ui="공개되는 글">{children ?? t('공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'This goes to a public repository. Do not write anything private.')}</p>
 

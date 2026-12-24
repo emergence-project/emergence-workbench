@@ -249,6 +249,7 @@ describe('글 한 장', () => {
     expect(v).toMatchObject({ text: '한 줄.', ideas: [{ title: '나', text: '다' }], aims: [{ title: '마', text: '바' }] })
     expect(v.quotes).toHaveLength(1)
     expect(v.ideas[0]?.quotes).toHaveLength(1)
+    expect(v.ideas[0]?.line).toMatch(/^1\. \*\*나\.?\*\* 다/)
   })
   it('글 사이의 링크는 저장소 경로로, 바깥 주소는 그대로', () => {
     expect(linkedPath('.agents/specs/1-x.md', '../goals/a.md#b')).toBe('.agents/goals/a.md')

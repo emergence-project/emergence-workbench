@@ -21,6 +21,7 @@ code:
   - apps/server/src/appDocs.ts
   - apps/server/src/appDocsWrite.ts
   - apps/server/src/appDocsJob.ts
+  - apps/server/src/appDocsApproval.ts
   - apps/server/src/appDocsCheck.ts
   - apps/server/src/routes/appDocs.ts
   - packages/core/src/contract/appDocs.ts
@@ -64,12 +65,16 @@ code:
   - 그새 main의 글이 바뀌었으면 PR을 열지 않습니다. 새 글 위에 내가 바꾼 곳을 얹어 보입니다.
   - 검사가 떨어지거나 다른 PR과 부딪히면 「막힌 PR」로 보이고, 에이전트에게 맡기거나 다시 시도하거나 버립니다. 앱은 이레까지 PR을 살피고, 그래도 끝나지 않으면 그만 보고 알립니다.
   - 그 글을 고치고 있는 대화가 있으면 PR을 따로 열지 않고 그 대화에 전합니다. 대화가 글에 넣지 않으면 쓴 글을 돌려줍니다.
+  - 앞에 저장한 것이 바뀐 main에 맞지 않으면 새로 누른 것을 적지 않고, 앞의 글을 돌려줍니다. 얹지 못한 줄은 고치다 만 글에 남습니다.
   - 합친 뒤 7일 동안 「되돌리기」가 있습니다. 되돌리면 앞의 글과 같아집니다. 잠긴 글을 합치면 알림 종에 소식이 하나 옵니다.
   - GitHub에 닿지 못하면 이 컴퓨터에 두었다가 연결된 뒤 한 번만 보냅니다.
 - **승인**은 「내가 읽을 것」의 네 칸이 모두 있는 글에서 단추로 합니다. 명세는 쓰지 않은 에이전트가 자세한 글과 견준 뒤에만 단추가 나옵니다. 앱은 건드리는 고위험 · 잠긴 파일을 그 자리에 적습니다.
   - 견줌이 실패하면 앱이 쉬었다가 두 번까지 다시 하고, 그 뒤에는 「다시 시도」로 합니다. 견준 뒤 글이 바뀌었거나 견준 글을 알 수 없으면 다시 견줍니다.
   - 바뀌는 곳은 원문 그대로 보입니다. 링크의 주소 · 들여쓰기 · 빈 줄이 바뀐 것도 보입니다.
-  - 승인한 뒤 목표 · 범위 · 완료 조건 · 하지 않을 것 · 「내가 읽을 것」이 바뀌면 다시 「승인 기다림」이 되고 바뀐 곳을 보입니다. 사용자가 화면에서 고친 것은 승인으로 적습니다. 앱이 연 PR을 합친 기록이 있을 때만 그렇게 세고, 에이전트가 적은 `고침:` 줄은 세지 않습니다.
+  - 승인한 뒤 다섯 칸(내가 읽을 것 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역)이 바뀌면 다시 「승인 기다림」이 되고 바뀐 곳을 보입니다. 사용자가 화면에서 고친 것은 승인으로 적습니다. 앱이 연 PR을 합친 기록이 있을 때만 그렇게 세고, 에이전트가 적은 `고침:` 줄은 세지 않습니다.
+  - 이미 바뀐 칸이 있거나 저장한 글에 다른 사람의 고침이 섞이면, 저장은 들어가지만 승인이 아닙니다. 「승인」을 따로 누릅니다.
+  - 대화에서 말로 한 승인은 2026-12-25부터 그 승인 줄이 main에 들어온 글과 견줍니다. 그 앞의 승인은 견주지 않습니다.
+  - 맡은 대화에는 승인이 main에 들어간 뒤에 알립니다.
   - 「승인 취소」는 정보의 속성에 있습니다. 취소한 명세의 PR은 앱이 합치지 않습니다.
   - 앱 밖 에이전트가 낸 초안은 단추로 승인하지 않고 그 에이전트에게 말합니다.
 - **에이전트 지침**은 환경 넷마다 에이전트가 실제로 받는 글과, 규칙 · 스킬 · 디자인 원칙 · 배포와 관리, 지침을 다루는 법을 보입니다([지침이 전달되는 길](#/about/agents/agent-guides)). 화면마다 주소가 하나입니다(`#/docs/guides/<환경 · 묶음 · locks>`).
@@ -149,12 +154,16 @@ code:
   - When the text on main changed meanwhile, no pull request opens. The user's changes are shown on top of the new text.
   - When a check fails or another pull request conflicts, it shows as a stuck pull request. The user gives it to an agent, tries again or discards it. The app watches a pull request for up to seven days, then stops and says so.
   - When a conversation is already editing the document, the app opens no other pull request and passes the change to that conversation. If the conversation does not put it in, the user gets the text back.
+  - When an earlier save no longer fits the changed main, the app does not write the new action and gives the earlier text back. Lines that could not be placed stay in the unfinished edit.
   - Undo is there for 7 days after merging and makes the text the same as before. Merging a locked document leaves one news item on the notice bell.
   - When GitHub cannot be reached, the change stays on this computer and is sent once after the connection returns.
 - **Approving** is a button on a document that has all four parts of "For me to read". For a spec, the button appears only after an agent that did not write it has compared it with the detailed text. The app lists the high-risk and locked files it touches there.
   - When a comparison fails, the app waits and tries again up to twice. After that the user presses Try again. A document that changed after the comparison, or whose compared text is unknown, is compared again.
   - Changes are shown as raw text, so a changed link address, indentation or empty line is visible.
-  - When the goal, scope, done conditions, exclusions or "For me to read" change after approval, the document waits for approval again and shows what changed. A change the user made on the screen is recorded as approved. It counts only when the merge of the pull request the app opened shows it. A `고침:` line written by an agent does not count.
+  - When one of the five sections ("For me to read", goal, done conditions, exclusions, areas touched) changes after approval, the document waits for approval again and shows what changed. A change the user made on the screen is recorded as approved. It counts only when the merge of the pull request the app opened shows it. A `고침:` line written by an agent does not count.
+  - When a section had already changed, or someone else's change is mixed into the saved text, the save goes in but is not an approval. The user presses Approve separately.
+  - From 2026-12-25 an approval given in a conversation is compared with the text at the main commit that brought in the approval line. Earlier approvals are not compared.
+  - The conversation in charge is told after the approval is on main.
   - Cancel approval is in the properties of the info panel. The app does not merge pull requests of a cancelled spec.
   - A draft from an agent outside the app is not approved by button. The user tells that agent.
 - **Agent guides** shows the texts agents really receive in each of four environments, then the rules, skills, design principles, release and administration, and how the guides are handled ([How guidance reaches agents](#/about/agents/agent-guides)). Each screen has one address (`#/docs/guides/<environment, bundle or locks>`).

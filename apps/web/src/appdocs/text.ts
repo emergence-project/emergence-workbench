@@ -60,16 +60,16 @@ export function splitDecisions(body: string): { how: string; decisions: string }
 }
 
 const QUOTE = /^\s*[-*]\s+사용자의 말/
-export interface Vision { text: string; quotes: string[]; ideas: { title: string; text: string; quotes: string[]; /** 앱에서 승인한 날 */ approved: string | null }[]; aims: { title: string; text: string }[] }
+export interface Vision { text: string; quotes: string[]; ideas: { title: string; text: string; quotes: string[]; /** 그 줄의 원문: 승인할 때 화면에 보인 줄로 보낸다 */ line: string; /** 앱에서 승인한 날 */ approved: string | null }[]; aims: { title: string; text: string }[] }
 /** 비전 글: 비전의 글과 사용자의 말, 승인 전의 새 생각, 공통 목적. 없는 칸은 비운다 */
 export function readVision(body: string): Vision {
   const lines = (name: string) => (specSection(body, name) ?? '').split('\n')
   const said = (l: string) => l.replace(/^\s*[-*]\s+/, '')
   const items = (name: string) => {
-    const out: { title: string; text: string; quotes: string[] }[] = []
+    const out: { title: string; text: string; quotes: string[]; line: string }[] = []
     for (const l of lines(name)) {
       const m = /^\d+\.\s+\*\*(.+?)\.?\*\*\s*(.*)$/.exec(l)
-      if (m) out.push({ title: m[1]!, text: m[2]!, quotes: [] })
+      if (m) out.push({ title: m[1]!, text: m[2]!, quotes: [], line: l })
       else if (QUOTE.test(l)) out.at(-1)?.quotes.push(said(l))
     }
     return out

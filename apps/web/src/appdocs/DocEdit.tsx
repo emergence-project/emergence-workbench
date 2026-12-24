@@ -15,7 +15,7 @@ import { Sec } from './docParts'
 import { docDraft, dropDraft, keepDraft, type DocDraft } from './drafts'
 import type { DocsModel, SpecRow } from './model'
 import { posOf } from './text'
-import { Changes, mergeWords, RawLine, useSend } from './write'
+import { Changes, mergeWords, noApproval, RawLine, useSend } from './write'
 
 /**
  * 글을 직접 고치는 화면 (명세 133 PR 5). 노트와 같은 편집기이고, 저장이 PR을 열기 때문에 저절로 저장하지 않는다.
@@ -23,11 +23,13 @@ import { Changes, mergeWords, RawLine, useSend } from './write'
  */
 interface Placed { base: string; body: string; missed: DocHunk[]; moved: boolean }
 /** 남긴 글을 지금의 글 위에 놓는다 */
-export function placeDraft(now: string, d: Pick<DocDraft, 'base' | 'body'> | null): Placed {
+export function placeDraft(now: string, d: Pick<DocDraft, 'base' | 'body' | 'missed'> | null): Placed {
   if (!d) return { base: now, body: splitFront(now).body, missed: [], moved: false }
-  if (d.base === now) return { base: now, body: d.body, missed: [], moved: false }
+  // 앞서 얹지 못한 줄도 잃지 않는다
+  const had = d.missed ?? []
+  if (d.base === now) return { base: now, body: d.body, missed: had, moved: had.length > 0 }
   const m = mergeDoc(d.base, withBody(d.base, d.body), now)
-  return { base: now, body: splitFront(m.text).body, missed: m.missed, moved: true }
+  return { base: now, body: splitFront(m.text).body, missed: [...had, ...m.missed], moved: true }
 }
 /** 여파의 답이 지금 쓰는 글의 것인가 */
 export const askedNow = (d: Pick<DocDraft, 'asked'> | null, body: string) => d?.asked?.body === body
@@ -47,15 +49,15 @@ export function DocEdit({ model, path, title, file, row, line, opts, onClose }: 
   const same = askedNow({ ...(asked.current && { asked: asked.current }) }, body), answer = asked.current ? model.checks.find((c) => c.id === asked.current!.id) : undefined
   const answered = same && answer?.state === 'done', waiting = same && answer?.state === 'running'
   const reach = useQuery({ queryKey: qk.appDocReach(path), queryFn: () => appDocsApi.reach(path), staleTime: 5 * 60_000, enabled: ask })
-  const keep = (b: string) => keepDraft({ path, title, base: placed.base, body: b, at: Date.now(), ...(asked.current && { asked: asked.current }) })
+  const keep = (b: string) => keepDraft({ path, title, base: placed.base, body: b, at: Date.now(), ...(asked.current && { asked: asked.current }), ...(placed.missed.length && { missed: placed.missed }) })
   const edit = (b: string) => { setBody(b); setKept(keep(b)) }
   const save = async () => {
     if (!changed || busy) return
     const r = await write({ op: 'save', path, hash: placed.hash, body })
     if (r?.changed) {
-      const p = placeDraft(r.changed.text, { base: placed.base, body })
+      const p = placeDraft(r.changed.text, { base: placed.base, body, missed: placed.missed })
       setPlaced({ ...p, n: placed.n + 1, hash: r.changed.hash, at: 0 }); setBody(p.body); setDiff(false)
-      keepDraft({ path, title, base: p.base, body: p.body, at: Date.now() })
+      keepDraft({ path, title, base: p.base, body: p.body, at: Date.now(), ...(p.missed.length && { missed: p.missed }) })
     } else if (r) { dropDraft(path); flash(t('저장했습니다', 'Saved')); onClose() }
   }
   const impact = async () => {
@@ -84,13 +86,13 @@ export function DocEdit({ model, path, title, file, row, line, opts, onClose }: 
           : same && answer?.state === 'failed' ? <>{t('여파의 답을 받지 못했습니다', 'No answer about the impact')}: {answer.error}</>
           : waiting ? t('에이전트가 이 수정의 여파를 살펴보는 중입니다. 답은 여기에 보입니다.', 'An agent is looking at the impact of this change. The answer appears here.')
           : <>{ask && <>{t('잠긴 글입니다. 저장하기 전에 에이전트에게 여파를 물어보는 것을 권합니다.', 'This doc is locked. Before you save, ask an agent about the impact.')} {reach.data && `${t(`이 글을 받는 에이전트의 환경 ${reach.data.agents}곳 · 이 글을 가리키는 파일 ${reach.data.files}개.`, `Received in ${reach.data.agents} agent environments, mentioned in ${reach.data.files} files.`)} `}</>}
-            {spec && `${t('승인한 명세입니다. 목표 · 정할 것 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 직접 고쳐 저장하면 승인한 것으로 적습니다.', 'This spec is approved. If you change the goal, decisions, conditions, exclusions or areas yourself and save, that is recorded as your approval.')} `}
-            {!ask && file.locked && `${t('내가 고쳐 저장하면 승인한 것으로 봅니다.', 'Saving your own edit counts as approval.')} `}
+            {row?.spec?.changedSections.length ? `${noApproval()} ` : spec && `${t('승인한 명세입니다. 내가 읽을 것 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 직접 고쳐 저장하면 승인한 것으로 적습니다.', 'This spec is approved. If you change "For me to read", the goal, conditions, exclusions or areas yourself and save, that is recorded as your approval.')} `}
+            {!ask && file.locked && !row?.spec?.changedSections.length && `${t('내가 고쳐 저장하면 승인한 것으로 봅니다.', 'Saving your own edit counts as approval.')} `}
             {how}</>}
       </span>{waiting && answer?.chat && <TextButton onClick={() => go({ page: 'agent', id: answer.chat! })}>{t('대화 보기 ›', 'Open the conversation ›')}</TextButton>}</div>
       {diff ? <div className="scroll"><article className="page-body about">
         <Changes from={placed.base} to={next} />
-        {placed.missed.length > 0 && <Sec ui="얹지 못한 곳" name={t('얹지 못한 내 글', 'My text that could not be placed')} n={placed.missed.length}>{placed.missed.map((h) => <div key={h.at} className="kcard-diff ad-hunk">{h.add.map((l, i) => <RawLine key={i} text={l} />)}</div>)}</Sec>}
+        {placed.missed.length > 0 && <Sec ui="얹지 못한 곳" name={t('얹지 못한 내 글', 'My text that could not be placed')} n={placed.missed.length}>{placed.missed.map((h, n) => <div key={n} className="kcard-diff ad-hunk">{h.add.map((l, i) => <RawLine key={i} text={l} />)}</div>)}</Sec>}
       </article></div>
         : <ConceptEditor key={placed.n} initial={body} options={opts} editView={view} at={placed.at} label={t('글의 본문', 'Doc text')} hint={t('본문을 적습니다.', 'Write the text.')} onChange={edit} onSave={() => void save()} onCancel={(dirty) => { if (!dirty && !changed) onClose() }} />}
     </section>

@@ -11,7 +11,7 @@ import { go } from '../router'
 import { Sec } from './docParts'
 import { kindOf } from './kinds'
 import type { DocsModel } from './model'
-import { Changes, mergeWords, PublicNote, useSend, type Compare } from './write'
+import { Changes, mergeWords, noApproval, PublicNote, useSend, type Compare } from './write'
 
 /** 말로 고치기 (명세 133 PR 5): 바꿀 것을 적으면 에이전트가 고친 글을 글로만 내고, 사용자가 「승인」을 눌러야 PR이 열린다 */
 export function DocWords({ model, path, title, locked, check, phone, onDirect, onClose, onCompare }: {
@@ -38,7 +38,7 @@ export function DocWords({ model, path, title, locked, check, phone, onDirect, o
       <PaneHead className="about-tools" ui="편집 머리줄"><span className="crumb"><b title={path}>{title}</b></span>
         <span className="ad-acts" data-ui="글에 하는 일">{done ? <><Button sm data-ui="닫기" onClick={onClose}>{t('닫기', 'Close')}</Button><Button sm data-ui="다시 말하기" disabled={busy} onClick={() => setAgain(true)}>{t('다시 말하기', 'Say it again')}</Button><Button sm primary data-ui="고친 글 승인" disabled={busy} onClick={() => void approve()}>{t('승인', 'Approve')}</Button></>
           : <Button sm data-ui="고치기 취소" onClick={onClose}>{t('취소', 'Cancel')}</Button>}</span></PaneHead>
-      <div className="file-notice" data-ui="저장 안내"><span>{done ? `${t('에이전트가 고친 글입니다. 승인하면 PR이 열리고', 'This is the text the agent drafted. Approving opens a pull request')}${mergeWords(done.files.some((f) => model.highRisk(f.path)))}`
+      <div className="file-notice" data-ui="저장 안내"><span>{done ? `${t('에이전트가 고친 글입니다. 승인하면 PR이 열리고', 'This is the text the agent drafted. Approving opens a pull request')}${mergeWords(done.files.some((f) => model.highRisk(f.path)))}${done.files.some((f) => model.row(f.path)?.spec?.changedSections.length) ? ` ${noApproval(true)}` : ''}`
         : <>{locked && `${t('잠긴 글입니다.', 'This doc is locked.')} `}{t('바꿀 것을 말로 적으면 에이전트가 고친 글을 만들어 보이고, 승인해야 들어갑니다.', 'Say what to change. An agent drafts the new text, and it goes in only after you approve it.')}</>}</span></div>
       <div className="scroll"><article className="page-body about">
         {done ? <>

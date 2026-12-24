@@ -111,6 +111,18 @@ describe('연필 (C32 · C18 · C24)', () => {
     expect(button(html, '글 저장')).toMatch(/disabled/)
     expect(html).toContain('편집 보기')
   })
+  it('승인한 뒤 바뀐 칸이 있는 명세는 저장이 승인이 아니라고 알린다. 바뀐 칸이 없으면 승인으로 적는다고 알린다', () => {
+    const now = spec({ approval: '2026-12-01, 사용자' }), NO = '저장해도 승인되지 않습니다', YES = '내가 읽을 것 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 직접 고쳐 저장하면 승인한 것으로'
+    const at = (approvedText: string, how: 'edit' | 'words', checks: AppDocCheck[] = []) => {
+      const list = listOf({ checks }, { ...TEXT, [SPEC]: now }); askEdit({ path: SPEC, how })
+      return view(SPEC, { ...list, docs: list.docs.map((d) => (d.path === SPEC ? { ...d, spec: readSpecDoc(now, { file: SPEC, approvedText }) } : d)) }, { text: now })
+    }
+    const other = now.replace('**목표.** 가.', '**목표.** 나.')
+    expect(at(now, 'edit')).toContain(YES); expect(at(now, 'edit')).not.toContain(NO)
+    expect(at(other, 'edit')).toContain(NO); expect(at(other, 'edit')).not.toContain(YES)
+    const drafted = [check({ path: SPEC, files: [{ path: SPEC, before: now, after: now.replace('C1. 하나', 'C1. 둘') }] })]
+    expect(at(other, 'words', drafted)).toContain('여기서는 이 수정만 승인합니다'); expect(at(now, 'words', drafted)).not.toContain('이 수정만')
+  })
   it('읽던 자리의 글을 원문에서 찾는다', () => {
     const body = '# 제목\n\n- **첫** [줄](a.md)\n- 둘째 줄\n'
     expect(body.slice(posOf(body, '둘째 줄'))).toBe('- 둘째 줄\n')
@@ -140,6 +152,11 @@ describe('고치다 만 글 (C24 · C27)', () => {
     const p = placeDraft(TEXT[GOAL]!.replace('첫 줄', '새 첫 줄'), draft)
     expect(p).toMatchObject({ body: '# 목표 글\n\n새 첫 줄.\n\n고친 줄.\n', missed: [], moved: true })
     const same = placeDraft(TEXT[GOAL]!.replace('둘째', '남의'), draft)
+    // 얹지 못한 줄은 남긴 글에 함께 남아, 화면을 다시 열어도 보인다
+    keepDraft({ ...draft, base: same.base, body: same.body, missed: same.missed })
+    expect(placeDraft(same.base, docDraft(GOAL))).toMatchObject({ missed: same.missed, moved: true })
+    expect(placeDraft(same.base.replace('첫 줄', '또 바뀐 줄'), docDraft(GOAL)).missed).toEqual(same.missed)
+    askEdit({ path: GOAL, how: 'edit' }); expect(view(GOAL, listOf(), { text: same.base })).toContain('1곳은 같은 줄이 함께 바뀌어')
     expect(same.missed.flatMap((h) => h.add)).toContain('고친 줄.')
     expect(same.body).toContain('남의 줄.')
   })

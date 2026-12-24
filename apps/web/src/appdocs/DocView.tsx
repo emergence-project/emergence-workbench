@@ -231,7 +231,7 @@ function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way
       ['읽기', t('읽기', 'Read by'), model.admin && t('사용자 · 앱 수정 대화 · 앱 밖 에이전트', 'You, app repair chats, and agents outside the app')],
       ['에이전트가 고칠 때', t('에이전트가 고칠 때', 'When an agent edits'), model.admin && (locked
         ? <span>{t('승인을 받고 고칩니다', 'Needs your approval')} · <TextButton href={href({ page: 'docs', view: GUIDES_TAB, id: 'locks' })}>{t('잠긴 글 목록에 있음 ›', 'On the locked list ›')}</TextButton></span>
-        : s?.approved && s.kind === 'spec' ? t('방법과 차례는 바로 고칩니다. 목표 · 완료 조건 · 하지 않을 것을 바꾸면 다시 승인받습니다', 'May change the method and order. Changing the goal, conditions or exclusions needs approval again')
+        : s?.approved && s.kind === 'spec' ? t('방법과 차례는 바로 고칩니다. 내가 읽을 것 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 바꾸면 다시 승인받습니다', 'May change the method and order. Changing "For me to read", the goal, conditions, exclusions or areas needs approval again')
         : t('묻지 않고 고칩니다', 'Edits without asking'))],
       ['내가 고칠 때', t('내가 고칠 때', 'When I edit'), way && (from ? t('쓰고 있는 대화에서 말합니다', 'Say it in the conversation that writes it') : wayWords(way))],
     ]} />

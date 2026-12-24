@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { splitFront } from '@rw/core'
+import { splitFront, type DocHunk } from '@rw/core'
 import { obj, store } from '../store'
 
 /**
@@ -10,21 +10,24 @@ export interface DocDraft {
   path: string; title: string; base: string; body: string; at: number
   /** 여파를 물은 때의 본문과 그 물음의 id: 그 뒤 또 고치면 답은 지난 글의 것이다 */
   asked?: { id: string; body: string }
+  /** 바뀐 main의 글에 얹지 못한 내 줄: 저장하거나 버릴 때까지 남긴다 */
+  missed?: DocHunk[]
 }
 const KEY = 'rw-doc-draft:', CHANGED = 'rw:doc-drafts'
 const read = (v: unknown): DocDraft | undefined => {
   const o = obj(v)
   if (typeof o?.path !== 'string' || typeof o.title !== 'string' || typeof o.base !== 'string' || typeof o.body !== 'string' || typeof o.at !== 'number') return undefined
-  const a = obj(o.asked)
-  return { path: o.path, title: o.title, base: o.base, body: o.body, at: o.at, ...(typeof a?.id === 'string' && typeof a.body === 'string' && { asked: { id: a.id, body: a.body } }) }
+  const a = obj(o.asked), lines = (x: unknown) => (Array.isArray(x) ? x.filter((l) => typeof l === 'string') : [])
+  const missed = (Array.isArray(o.missed) ? o.missed : []).flatMap((x) => { const h = obj(x); return typeof h?.at === 'number' && typeof h.to === 'number' ? [{ at: h.at, to: h.to, del: lines(h.del), add: lines(h.add) }] : [] })
+  return { path: o.path, title: o.title, base: o.base, body: o.body, at: o.at, ...(typeof a?.id === 'string' && typeof a.body === 'string' && { asked: { id: a.id, body: a.body } }), ...(missed.length && { missed }) }
 }
 export const docDraft = (path: string): DocDraft | null => store.get<DocDraft | null>(KEY + path, null, read)
 export const docDrafts = (): DocDraft[] => store.keys(KEY).flatMap((k) => docDraft(k.slice(KEY.length)) ?? []).sort((a, b) => b.at - a.at)
 const said = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHANGED)) }
 export function dropDraft(path: string): void { store.remove(KEY + path); said() }
-/** 남겼으면 true. 처음 글과 같으면 남길 것이 없다 */
+/** 남겼으면 true. 처음 글과 같고 얹지 못한 줄도 없으면 남길 것이 없다 */
 export function keepDraft(d: DocDraft): boolean {
-  if (splitFront(d.base).body === d.body) { dropDraft(d.path); return true }
+  if (splitFront(d.base).body === d.body && !d.missed?.length) { dropDraft(d.path); return true }
   const ok = store.trySet(KEY + d.path, d)
   said()
   return ok

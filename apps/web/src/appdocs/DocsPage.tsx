@@ -197,7 +197,7 @@ function IdeaLine({ x, path, can, opts }: { x: Vision['ideas'][number]; path: st
   const edit = () => { askEdit({ path, how: phone ? 'words' : 'edit', line: x.title }); go({ page: 'docs', view: 'doc', id: path }) }
   return <li><div className="info-row" data-ui="비전에 더할 것" data-ui-item={x.title}><span className="now-text"><span>{x.title}</span><span className="ad-sum"><ObsidianMarkdown text={x.text} options={opts} /></span></span>
     {x.approved ? <span className="muted info-row-meta">{t('승인함', 'Approved')} · {monthDay(x.approved)}</span>
-      : can && <span className="ad-acts"><Button sm data-ui="줄 고치기" onClick={edit}>{t('수정', 'Edit')}</Button><Button sm data-ui="줄 승인" disabled={busy} onClick={() => void write({ op: 'idea', path, title: x.title })}>{t('승인', 'Approve')}</Button></span>}</div></li>
+      : can && <span className="ad-acts"><Button sm data-ui="줄 고치기" onClick={edit}>{t('수정', 'Edit')}</Button><Button sm data-ui="줄 승인" disabled={busy} onClick={() => void write({ op: 'idea', path, title: x.title, line: x.line })}>{t('승인', 'Approve')}</Button></span>}</div></li>
 }
 
 /** 영역 하나: 그 영역을 적은 목표와 명세. 어느 탭에서 와도 같은 수다 */
