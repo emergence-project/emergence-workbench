@@ -23,6 +23,8 @@ import { qk } from '../queries'
 import { go, href } from '../router'
 import { AreaTags, ConditionBar, Fold, LockMark, Sec, sourceName, SourceLink, StateTags, useChats } from './docParts'
 import { AgentLine, AgentLines, claimsOn, DocTalkButton, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
+import { CheckList, DoneCheck, evidenceLinks } from './CheckList'
+import { canReopen, Reopen } from './Reopen'
 import { DocEdit } from './DocEdit'
 import { FileMenu } from './DocsSide'
 import { DocWords } from './DocWords'
@@ -139,26 +141,21 @@ export function conditionItem(spec: SpecDoc | null | undefined): RenderOptions['
 
 function Body({ model, path, from, title, body, row, risk, held, chats }: { from: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
   const spec = row?.spec, opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined, item: conditionItem(spec) }), [model, path, spec])
-  const { own, rest } = useMemo(() => (spec ? splitOwn(withoutRepeats(body)) : { own: null, rest: body }), [spec, body])
+  const repo = repoOfPr(chats?.find((x) => x.pr)?.pr?.url) ?? repoOfPr(held[0]?.url ?? model.writes.find((w) => w.pr)?.pr?.url)
+  const { own, rest } = useMemo(() => (spec ? splitOwn(withoutRepeats(evidenceLinks(body, model, repo))) : { own: null, rest: body }), [spec, body, model, repo])
   const card = model.card(path), about = model.pairedAbout(path)
   return (
     <article className="page-body about ad-doc" data-ui="앱 문서 본문">
       <header><h1 className="h-title">{title}{card?.untranslated && <> <Tag line dim>{t('번역 전', 'Not translated')}</Tag></>}</h1></header>
       {row && <div className="ad-prop" data-ui="속성 줄"><StateTags row={row} /><AreaTags model={model} area={row.area} tab={row.spec?.kind === 'goal' ? 'goals' : 'specs'} /><GoalLink model={model} row={row} />
         {spec && row.state === '진행 중' && <ConditionBar spec={spec} />}{spec && <AgentLine claims={held} chats={chats} />}</div>}
-      {spec && row?.state === '확인 기다림' && spec.checks.length > 0 && <Checks spec={spec} />}
+      {spec && <CheckList model={model} path={path} spec={spec} from={from} />}
+      <DoneCheck model={model} path={path} row={row} from={from} />
+      {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}
       {own !== null && spec ? <OwnFirst key={path} own={own} rest={rest} spec={spec} risk={risk} opts={opts} recheck={<Recheck model={model} path={path} from={from} row={row} />} /> : <ObsidianMarkdown text={rest} options={opts} />}
       {about && <GuideDecisions about={about} />}
     </article>
   )
-}
-
-/** 내가 확인할 것: 제목 바로 아래. 하나면 펴 두고, 여럿이면 접는다 */
-function Checks({ spec }: { spec: SpecDoc }) {
-  const [on, set] = useState(spec.checks.length === 1)
-  return <Sec ui="확인 항목" name={<><span className="turn-dot" aria-hidden /> {t('확인 항목', 'To check')}</>} n={spec.checks.length} act={spec.checks.length > 1 && <Fold on={on} set={set} />}>
-    {on && <ul className="info-list">{spec.checks.map((c) => <li key={c.id}><div className="info-row"><span><b>{c.id}</b> {c.text}</span></div></li>)}</ul>}
-  </Sec>
 }
 
 /** 「내가 읽을 것」이 먼저고 「에이전트가 읽을 것」은 접는다. 승인한 뒤에는 「내가 읽을 것」을 접고 나머지를 편다 */

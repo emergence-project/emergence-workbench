@@ -102,7 +102,7 @@ export function SpecBox({ model, row, tab, chats, areas = true, foot, below }: {
     s && held.length > 0 && <AgentLine key="agent" claims={held} chats={chats} />,
     source && <SourceLink key="src" source={source} />,
     !row.trusted && <span key="other">{t('다른 계정의 PR이라 제목만 보입니다', 'From another account: title only')}</span>,
-    s && row.state === '확인 기다림' && s.checks.length > 0 && <span key="check" className="ad-bar" data-ui="확인 항목"><span className="turn-dot" aria-hidden />{t(`확인 항목 ${s.checks.length}`, `To check: ${s.checks.length}`)}</span>,
+    s && s.checks.length > 0 && <span key="check" className="ad-bar" data-ui="확인 항목"><span className="turn-dot" aria-hidden />{t(`확인 항목 ${s.checks.length}`, `To check: ${s.checks.length}`)}</span>,
     s?.kind === 'spec' && (row.state === '진행 중' || (row.state === '승인함' && !s.conditions.countable)) && <ConditionBar key="bar" spec={s} />,
     foot,
   ].filter(Boolean)

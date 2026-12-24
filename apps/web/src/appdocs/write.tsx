@@ -61,6 +61,10 @@ const Bar = ({ ui, children }: { ui: string; children: ReactNode }) => <div clas
 const PrLink = ({ w }: { w: AppDocWrite }) => w.pr && <TextButton href={w.pr.url} target="_blank" rel="noreferrer">{t('PR 보기 ›', 'View the PR ›')}</TextButton>
 const ChatLink = ({ id }: { id: string }) => <TextButton data-ui="맡긴 대화" onClick={() => go({ page: 'agent', id })}>{t('대화 보기 ›', 'Open the conversation ›')}</TextButton>
 
+/** 완료의 확인에서 고른 것 (PR 2c) */
+const MARKED: Record<string, string | undefined> = {
+  confirm: t('확인함으로 적었습니다', 'Written as checked'), reject: t('「아님」으로 적었습니다', 'Written as not right'), repick: t('고르기 전으로 되돌렸습니다', 'Your choice was taken back'), reopen: t('다시 열었습니다', 'Opened again'),
+}
 /** 글 위의 띠: 고친 글이 어디까지 갔는지와 할 수 있는 것 */
 export function WriteBar({ w, onCompare, onResume }: { w: AppDocWrite; onCompare(c: Compare): void; /** 보내지 못한 내 글을 편집기에서 잇는다 (새 글 위에 얹는 것은 편집기가 한다) */ onResume(text: string, base: string): void }) {
   const { busy, run, write } = useSend()
@@ -75,13 +79,13 @@ export function WriteBar({ w, onCompare, onResume }: { w: AppDocWrite; onCompare
     const r = await write({ op: 'undo', id: w.id })
     if (r?.changed) onCompare({ from: r.changed.text, to: r.changed.before ?? r.changed.text, note: t('합친 뒤에 글이 또 바뀌어 바로 되돌리지 않았습니다. 되돌리면 아래처럼 바뀝니다. 필요한 곳만 직접 고칩니다.', 'The doc changed again after the merge, so it was not undone. Undoing would change it as below. Edit only what you need.') })
   }
-  const approved = w.did.at(-1) === 'approve' || w.did.at(-1) === 'idea', did = approved ? t('승인했습니다', 'Approved') : t('저장했습니다', 'Saved')
+  const last = w.did.at(-1), approved = last === 'approve' || last === 'idea', marked = MARKED[last ?? ''], did = approved ? t('승인했습니다', 'Approved') : marked ?? t('저장했습니다', 'Saved')
   // 어느 상태에서나 나가는 길이 있다 (시험: edit.test.tsx). 맡긴 대화의 PR은 버려도 닫지 않는다
   const discard = <TextButton data-ui="버리기" disabled={busy} title={w.chat && w.pr ? t('PR은 맡은 대화에 남습니다', 'The pull request stays with the conversation') : undefined} onClick={() => void drop()}>{t('버리기', 'Discard')}</TextButton>
   switch (w.state) {
     case 'queued': return <Bar ui="두었다가 보냄"><span>{did}. {t('GitHub에 닿지 못해 이 컴퓨터에 두었습니다. 연결되면 보냅니다.', 'GitHub cannot be reached, so it is kept on this computer and sent when the connection is back.')}</span>{discard}</Bar>
     case 'opening': case 'waiting': return <Bar ui="합치는 중"><span>{w.chat ? t('에이전트가 이 글의 PR을 이어서 합니다.', 'An agent is carrying on with the pull request of this doc.')
-      : approved ? t('승인했습니다. PR로 올려 합치는 중입니다. 합쳐질 때까지 다른 컴퓨터에는 앞의 상태가 보입니다.', 'Approved and being merged. Other computers show the earlier state until then.')
+      : approved || marked ? `${did}. ${t('PR로 올려 합치는 중입니다. 합쳐질 때까지 다른 컴퓨터에는 앞의 상태가 보입니다.', 'It is being merged. Other computers show the earlier state until then.')}`
       : w.pr ? `${t('고친 글을 PR로 올렸습니다', 'The change is in a pull request')}${mergeWords(w.highRisk)} ${t('그 전까지 다른 곳에는 앞의 글이 보입니다.', 'Until then other places show the earlier text.')}`
       : t('저장했습니다. PR을 여는 중입니다.', 'Saved. Opening a pull request.')}</span>{w.chat && <ChatLink id={w.chat} />}<PrLink w={w} />{discard}</Bar>
     case 'briefing': return <Bar ui="합치기 전 브리핑"><span>{t('고위험 글이라 자동으로 합치지 않습니다. 바꾼 것 · 검토가 찾은 것 · 남은 위험을 읽고 정합니다.', 'This is a high-risk doc, so it is not merged by itself. Read what changed, what the review found and the remaining risk, then decide.')}</span>
