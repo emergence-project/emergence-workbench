@@ -431,9 +431,13 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-detail-claude', '#/settings/agents/permissions', '새 대화의 시작 권한', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
   // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
-  // 지침 · 스킬 · 훅 (12/5 할 일 34): 대화 종류 다섯의 표에서 앱 고치기를 펼친 모양. 프로젝트 정보 › 규칙의 접은 줄도
-  ['settings-agent-guides', '#/settings/agents/guides', '받는 글 전체 보기', ['[data-ui="받는 지침 app"] button']],
-  ['settings-protected-edit', '#/settings/agents/guides', '보호 경로 더하기', ['[data-ui="보호 경로 고치기"]']],
+  // 에이전트 지침 (명세 133 PR 3): 첫 화면 · 앱 개발 환경(앱이 넣는 글 한 묶음을 펼침) · 중앙의 원문 전체 · 규칙 묶음 · 잠긴 글 목록. 프로젝트 정보 › 규칙의 접은 줄도
+  ['settings-agent-guides', '#/settings/agents/guides', '에이전트 지침'],
+  ['agent-guide-env', '#/settings/agents/guides', '앱 도구', ['[data-ui="환경 app"]', '[data-ui="받는 글 묶음 rules"]', '[data-ui="앱이 넣는 글 묶음"]']],
+  ['agent-guide-whole', '#/settings/agents/guides', '받는 원문 전체', ['[data-ui="지침 뒤로"]', '[data-ui="환경 central"]', '[data-ui="원문 전체"]']],
+  ['agent-guide-rules', '#/settings/agents/guides', '지침 묶음', ['[data-ui="지침 뒤로"]', '[data-ui="지침 묶음 rules"]']],
+  ['agent-guide-rule', '#/settings/agents/guides', '지침의 결정', ['[data-ui="지침 글"]:has-text("working.md")']],
+  ['settings-protected-edit', '#/settings/agents/guides', '보호 경로 더하기', ['[data-ui="지침 뒤로"]', '[data-ui="지침 뒤로"]', '[data-ui="잠긴 글 목록"]', '[data-ui="보호 경로 고치기"]']],
   ['info-agents-guide', '#/r/sample-research/agents', '받는 지침 글', ['[data-ui="이 프로젝트의 대화가 받는 지침"] > summary']],
   // 대화가 쓰는 도구 (12/2): MCP 서버 표(앱 도구 고정 줄 + 예제 github) · 추가 창
   ['settings-agent-mcp', '#/settings/agents/tools', '대화가 쓰는 도구'],
