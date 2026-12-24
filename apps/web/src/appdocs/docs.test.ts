@@ -28,8 +28,8 @@ const isSpec = (p: string) => /^\.agents\/(goals|specs)\//.test(p) && !p.endsWit
 const list: AppDocs = {
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks, drafts: [], prs: { at: null, error: null }, todo: { mine: [], asks: [] }, ...CALM,
   docs: files.filter((f) => f.endsWith('.md') && (f === 'AGENTS.md' || /^(\.agents|docs|apps\/web\/src\/about)\//.test(f))).map((p) => {
-    const text = read(p), spec = isSpec(p) ? readSpecDoc(text, { file: p }) : null, { fields, body } = specFrontMatter(text)
-    return { path: p, title: { ko: spec?.title ?? fields.title ?? firstHeading(body) ?? p }, summary: null, updated: null, locked: isProtected(p, locks), spec, risk: [], chars: text.length }
+    const text = read(p), spec = isSpec(p) ? readSpecDoc(text, { file: p, comparedText: text }) : null, { fields, body } = specFrontMatter(text)
+    return { path: p, title: { ko: spec?.title ?? fields.title ?? firstHeading(body) ?? p }, summary: null, updated: null, locked: isProtected(p, locks), spec, highRisk: false, risk: [], chars: text.length }
   }),
 }
 const model = docsModel({ list, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })
@@ -176,7 +176,7 @@ const doc = (o: { n: number; area?: string; status?: string; ok?: boolean; conds
 const INDEX: AboutIndex = { ...ABOUT_INDEX, areas: [{ name: { ko: '갈래', en: 'G' }, areas: ['가', '나', '다'].map((ko) => ({ name: { ko, en: `${ko}-en` }, summary: { ko, en: ko } })) }] }
 const made = (texts: Record<string, string>, drafts: AppDraft[] = []) => docsModel({
   index: INDEX, about: ABOUT_PARTS, lang: 'ko',
-  list: { ...list, drafts, docs: Object.entries(texts).map(([p, t]) => ({ path: p, title: { ko: firstHeading(specFrontMatter(t).body) ?? p }, summary: null, updated: '2026-12-01', locked: false, spec: isSpec(p) ? readSpecDoc(t, { file: p }) : null, ...PLAIN })) },
+  list: { ...list, drafts, docs: Object.entries(texts).map(([p, t]) => ({ path: p, title: { ko: firstHeading(specFrontMatter(t).body) ?? p }, summary: null, updated: '2026-12-01', locked: false, spec: isSpec(p) ? readSpecDoc(t, { file: p, comparedText: t }) : null, ...PLAIN })) },
 })
 const S = (n: number) => `.agents/specs/${n}-x.md`
 
@@ -195,7 +195,7 @@ describe('명세와 목표의 목록', () => {
     expect(matches(many.rows('specs').find((r) => r.area.length === 2)!, { state: '', area: '나' })).toBe(true)
   })
   it('C4 초안도 목록과 「승인할 글」에 나오고, C41 다른 계정의 PR은 제목만 보이고 세지 않는다', () => {
-    const draft = (n: number, trusted: boolean): AppDraft => ({ path: S(n), title: trusted ? `${n} 초안` : 'PR 제목', trusted, updated: null, spec: trusted ? readSpecDoc(doc({ n, status: '승인 기다림' }), { file: S(n) }) : null, risk: [], sources: [{ id: `pr:${n}`, kind: 'pr', name: 'b', pr: n, url: null }] })
+    const draft = (n: number, trusted: boolean): AppDraft => ({ path: S(n), title: trusted ? `${n} 초안` : 'PR 제목', trusted, updated: null, spec: trusted ? readSpecDoc(doc({ n, status: '승인 기다림' }), { file: S(n), comparedText: doc({ n, status: '승인 기다림' }) }) : null, risk: [], sources: [{ id: `pr:${n}`, kind: 'pr', name: 'b', pr: n, url: null }] })
     const m = made({ [S(1)]: doc({ n: 1, ok: true }) }, [draft(2, true), draft(3, false)])
     expect(m.rows('specs').map((r) => r.path).sort()).toEqual([S(1), S(2), S(3)])
     expect(m.turns.map((x) => [x.kind, x.path])).toEqual([['approve', S(2)]])

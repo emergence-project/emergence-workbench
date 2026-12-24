@@ -6,7 +6,7 @@ import { ConceptEditor } from '../ConceptEditor'
 import { flash } from '../flash'
 import { t } from '../i18n'
 import { EditViewPick, type EditView } from '../NoteToolbar'
-import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
+import type { RenderOptions } from '../ObsidianMarkdown'
 import { Button, TextButton } from '../parts/Button'
 import { PaneHead } from '../parts/PageHead'
 import { qk } from '../queries'
@@ -15,7 +15,7 @@ import { Sec } from './docParts'
 import { docDraft, dropDraft, keepDraft, type DocDraft } from './drafts'
 import type { DocsModel, SpecRow } from './model'
 import { posOf } from './text'
-import { Changes, mergeWords, useSend } from './write'
+import { Changes, mergeWords, RawLine, useSend } from './write'
 
 /**
  * 글을 직접 고치는 화면 (명세 133 PR 5). 노트와 같은 편집기이고, 저장이 PR을 열기 때문에 저절로 저장하지 않는다.
@@ -63,7 +63,7 @@ export function DocEdit({ model, path, title, file, row, line, opts, onClose }: 
     if (c) { asked.current = { id: c.id, body }; setKept(keep(body)); await client.invalidateQueries({ queryKey: qk.appDocs }); redraw((x) => x + 1) }
   }
   const spec = row?.spec?.approved && row.spec.kind === 'spec'
-  const how = `${t('저장하면 이 글만 바꾼 PR이 열리고', 'Saving opens a pull request with this doc only')}${mergeWords(file.locked)}`
+  const how = `${t('저장하면 이 글만 바꾼 PR이 열리고', 'Saving opens a pull request with this doc only')}${mergeWords(model.highRisk(path))}`
   return <main className="stage full" data-ui="앱 문서 글">
     <section className="pane file-tab">
       <PaneHead className="about-tools ad-edit-head" ui="편집 머리줄">
@@ -89,8 +89,8 @@ export function DocEdit({ model, path, title, file, row, line, opts, onClose }: 
             {how}</>}
       </span>{waiting && answer?.chat && <TextButton onClick={() => go({ page: 'agent', id: answer.chat! })}>{t('대화 보기 ›', 'Open the conversation ›')}</TextButton>}</div>
       {diff ? <div className="scroll"><article className="page-body about">
-        <Changes from={placed.base} to={next} opts={opts} />
-        {placed.missed.length > 0 && <Sec ui="얹지 못한 곳" name={t('얹지 못한 내 글', 'My text that could not be placed')} n={placed.missed.length}>{placed.missed.map((h) => <div key={h.at} className="kcard-diff ad-hunk">{h.add.filter((l) => l.trim()).map((l, i) => <div key={i} className="kcard-diff-add"><span className="kcard-diff-sign" aria-hidden>+</span><ObsidianMarkdown text={l.trim()} options={opts} /></div>)}</div>)}</Sec>}
+        <Changes from={placed.base} to={next} />
+        {placed.missed.length > 0 && <Sec ui="얹지 못한 곳" name={t('얹지 못한 내 글', 'My text that could not be placed')} n={placed.missed.length}>{placed.missed.map((h) => <div key={h.at} className="kcard-diff ad-hunk">{h.add.map((l, i) => <RawLine key={i} text={l} />)}</div>)}</Sec>}
       </article></div>
         : <ConceptEditor key={placed.n} initial={body} options={opts} editView={view} at={placed.at} label={t('글의 본문', 'Doc text')} hint={t('본문을 적습니다.', 'Write the text.')} onChange={edit} onSave={() => void save()} onCancel={(dirty) => { if (!dirty && !changed) onClose() }} />}
     </section>

@@ -94,6 +94,7 @@
 .ad-own { margin: var(--sp-3) 0 0; }
 .ad-own .ad-line-title, .ad-own .ad-line-sub { display: block; }
 .ad-hunk { margin: 0 0 var(--sp-3); }
+.ad-raw { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ad-hunk-at { font-size: var(--fs-xs); }
 .ad-said, .ad-impact { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ad-said { padding: 0 0 0 var(--sp-3); border-left: 3px solid var(--line-strong); color: var(--text-2); }

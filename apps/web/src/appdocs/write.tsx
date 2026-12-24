@@ -5,7 +5,6 @@ import { appDocsApi, type AppDocCheck, type AppDocWrite, type AppDocWriteBody, t
 import { flash } from '../flash'
 import { monthDay } from '../format'
 import { t } from '../i18n'
-import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
 import { Button, TextButton } from '../parts/Button'
 import { Empty } from '../parts/Empty'
 import { qk } from '../queries'
@@ -25,19 +24,29 @@ export function useSend() {
   return { busy, run, write: (b: AppDocWriteBody): Promise<AppDocWritten | undefined> => run(() => appDocsApi.write(b)) }
 }
 
-/** PR을 연 뒤의 길. 잠긴 글은 모두 고위험 목록에 있어 저절로 합쳐지지 않는다 (서버 highRisk.ts) */
-export const mergeWords = (locked: boolean) => (locked ? t(', 검사가 통과하면 합치기 전 브리핑을 보고 합칩니다.', '. After the checks pass you read a briefing before it is merged.') : t(', 검사가 통과하면 자동으로 합쳐집니다.', '. It is merged when the checks pass.'))
+/** PR을 연 뒤의 길. 고위험 글만 브리핑을 기다린다: 서버가 글마다 알려 준다 (highRisk.ts). 잠긴 글이 모두 고위험은 아니다 */
+export const mergeWords = (highRisk: boolean) => (highRisk ? t(', 검사가 통과하면 합치기 전 브리핑을 보고 합칩니다.', '. After the checks pass you read a briefing before it is merged.') : t(', 검사가 통과하면 자동으로 합쳐집니다.', '. It is merged when the checks pass.'))
 
 /** 저장소에 적히는 말을 쓰는 칸마다 */
 export const PublicNote = ({ children }: { children?: ReactNode }) => <p className="muted ad-public" data-ui="공개되는 글">{children ?? t('공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'This goes to a public repository. Do not write anything private.')}</p>
 
+/** 눈에 보이지 않는 글자의 표시 */
+const mark = (c: string) => (c === ' ' ? '·' : c === '\t' ? '→' : `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`)
+/** 원문 한 줄을 그대로: 서식으로 그리면 링크의 주소나 들여쓰기가 바뀐 것이 보이지 않는다. 앞뒤의 빈칸과 보이지 않는 글자는 표시를 붙인다 */
+export function RawLine({ text, del = false }: { text: string; del?: boolean }) {
+  const parts = text.split(/(^[ \t]+|[ \t]+$|[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|(?! )\p{Zs})/u)
+  return <div className={del ? 'kcard-diff-del' : 'kcard-diff-add'}><span className="kcard-diff-sign" role="img" aria-label={del ? t('뺀 줄', 'Removed line') : t('더한 줄', 'Added line')}>{del ? '−' : '+'}</span>
+    <span className="mono ad-raw">{text === '' ? <span className="muted">{t('빈 줄', 'Empty line')}</span> : parts.map((p, i) => (i % 2 ? <span key={i} className="muted">{[...p].map(mark).join('')}</span> : p))}</span></div>
+}
 /** 뺀 줄과 더한 줄. 바뀐 곳마다 그 칸의 이름을 위에 적는다 */
-export function Changes({ from, to, opts, name = t('변경사항', 'Changes'), ui = '변경사항' }: { from: string; to: string; opts: RenderOptions; name?: ReactNode; ui?: string }) {
+export function Changes({ from, to, name = t('변경사항', 'Changes'), ui = '변경사항' }: { from: string; to: string; name?: ReactNode; ui?: string }) {
   const hunks = useMemo(() => docHunks(from.replace(/\r$/gm, ''), to.replace(/\r$/gm, '')), [from, to])
-  const line = (l: string, i: number, del: boolean) => l.trim() !== '' && <div key={i} className={del ? 'kcard-diff-del' : 'kcard-diff-add'}><span className="kcard-diff-sign" role="img" aria-label={del ? t('뺀 줄', 'Removed line') : t('더한 줄', 'Added line')}>{del ? '−' : '+'}</span><ObsidianMarkdown text={l.trim()} options={opts} /></div>
+  // 줄 끝의 글자(CRLF)만 바뀐 줄은 위에서 같은 줄로 본다: 수로 알린다
+  const ends = useMemo(() => { const n = (hs: typeof hunks) => hs.reduce((k, h) => k + h.add.length, 0); return n(docHunks(from, to)) - n(hunks) }, [from, to, hunks])
   return <Sec ui={ui} name={name} n={hunks.length}>
-    {!hunks.length && <Empty>{t('변경사항이 없습니다', 'No changes')}</Empty>}
-    {hunks.map((h) => { const where = h.add.length ? sectionAt(to, h.to) : sectionAt(from, h.at); return <div key={`${h.at}-${h.to}`} className="kcard-diff ad-hunk">{where && <div className="muted ad-hunk-at">{where}</div>}{h.del.map((l, i) => line(l, i, true))}{h.add.map((l, i) => line(l, i, false))}</div> })}
+    {ends > 0 && <p className="muted">{t(`줄 끝의 글자만 바뀐 줄 ${ends}`, `Lines where only the line ending changed: ${ends}`)}</p>}
+    {!hunks.length && !ends && <Empty>{t('변경사항이 없습니다', 'No changes')}</Empty>}
+    {hunks.map((h) => { const where = h.add.length ? sectionAt(to, h.to) : sectionAt(from, h.at); return <div key={`${h.at}-${h.to}`} className="kcard-diff ad-hunk">{where && <div className="muted ad-hunk-at">{where}</div>}{h.del.map((l, i) => <RawLine key={i} text={l} del />)}{h.add.map((l, i) => <RawLine key={i} text={l} />)}</div> })}
   </Sec>
 }
 
@@ -49,11 +58,13 @@ const PrLink = ({ w }: { w: AppDocWrite }) => w.pr && <TextButton href={w.pr.url
 const ChatLink = ({ id }: { id: string }) => <TextButton data-ui="맡긴 대화" onClick={() => go({ page: 'agent', id })}>{t('대화 보기 ›', 'Open the conversation ›')}</TextButton>
 
 /** 글 위의 띠: 고친 글이 어디까지 갔는지와 할 수 있는 것 */
-export function WriteBar({ w, onCompare, onResume }: { w: AppDocWrite; onCompare(c: Compare): void; /** 그새 바뀐 글 위에 얹은 글을 편집기에서 잇는다 */ onResume(text: string, base: string): void }) {
+export function WriteBar({ w, onCompare, onResume }: { w: AppDocWrite; onCompare(c: Compare): void; /** 보내지 못한 내 글을 편집기에서 잇는다 (새 글 위에 얹는 것은 편집기가 한다) */ onResume(text: string, base: string): void }) {
   const { busy, run, write } = useSend()
   const drop = async () => {
     const r = await run(() => appDocsApi.act(w.id, 'drop'))
-    if (r?.changed?.before != null && w.did.includes('save')) onResume(r.changed.before, r.changed.text)
+    const mine = r?.changed?.mine
+    if (mine && w.did.includes('save')) onResume(mine.text, mine.base)
+    else if (mine) onCompare({ from: mine.base, to: mine.text, note: t('적지 못한 내용입니다. 새 글을 읽고 다시 누릅니다.', 'This was not written. Read the new text and press again.') })
   }
   const hand = async () => { const r = await run(() => appDocsApi.act(w.id, 'hand')); if (r?.chat) go({ page: 'agent', id: r.chat }) }
   const undo = async () => {
@@ -65,19 +76,19 @@ export function WriteBar({ w, onCompare, onResume }: { w: AppDocWrite; onCompare
     case 'queued': return <Bar ui="두었다가 보냄"><span>{did}. {t('GitHub에 닿지 못해 이 컴퓨터에 두었습니다. 연결되면 보냅니다.', 'GitHub cannot be reached, so it is kept on this computer and sent when the connection is back.')}</span></Bar>
     case 'opening': case 'waiting': return <Bar ui="합치는 중"><span>{w.chat ? t('에이전트가 이 글의 PR을 이어서 합니다.', 'An agent is carrying on with the pull request of this doc.')
       : approved ? t('승인했습니다. PR로 올려 합치는 중입니다. 합쳐질 때까지 다른 컴퓨터에는 앞의 상태가 보입니다.', 'Approved and being merged. Other computers show the earlier state until then.')
-      : w.pr ? `${t('고친 글을 PR로 올렸습니다', 'The change is in a pull request')}${mergeWords(w.locked)} ${t('그 전까지 다른 곳에는 앞의 글이 보입니다.', 'Until then other places show the earlier text.')}`
+      : w.pr ? `${t('고친 글을 PR로 올렸습니다', 'The change is in a pull request')}${mergeWords(w.highRisk)} ${t('그 전까지 다른 곳에는 앞의 글이 보입니다.', 'Until then other places show the earlier text.')}`
       : t('저장했습니다. PR을 여는 중입니다.', 'Saved. Opening a pull request.')}</span>{w.chat && <ChatLink id={w.chat} />}<PrLink w={w} /></Bar>
     case 'briefing': return <Bar ui="합치기 전 브리핑"><span>{t('고위험 글이라 자동으로 합치지 않습니다. 바꾼 것 · 검토가 찾은 것 · 남은 위험을 읽고 정합니다.', 'This is a high-risk doc, so it is not merged by itself. Read what changed, what the review found and the remaining risk, then decide.')}</span>
       {w.chat ? <TextButton data-ui="브리핑 읽기" onClick={() => go({ page: 'agent', id: w.chat! })}>{t('브리핑 읽기 ›', 'Read the briefing ›')}</TextButton> : <TextButton data-ui="브리핑 받기" disabled={busy} onClick={() => void hand()}>{t('브리핑 받기 ›', 'Get a briefing ›')}</TextButton>}<PrLink w={w} />
       {!w.chat && <TextButton data-ui="버리기" disabled={busy} onClick={() => void drop()}>{t('버리기', 'Discard')}</TextButton>}</Bar>
     case 'blocked': return <Bar ui="막힌 PR"><span>{t('저장한 글을 합치지 못했습니다', 'The saved text could not be merged')}: {w.error} {t('쓴 글은 그대로 있습니다.', 'Your text is kept.')}</span>
-      {w.chat ? <ChatLink id={w.chat} /> : <>
-        {w.pr && <TextButton data-ui="막힌 PR 맡기기" disabled={busy} onClick={() => void hand()}>{t('에이전트에게 맡기기', 'Give to an agent')}</TextButton>}
+      {w.chat && <ChatLink id={w.chat} />}
+        {w.pr && !w.chat && <TextButton data-ui="막힌 PR 맡기기" disabled={busy} onClick={() => void hand()}>{t('에이전트에게 맡기기', 'Give to an agent')}</TextButton>}
         <TextButton data-ui="다시 보내기" disabled={busy} onClick={() => void run(() => appDocsApi.act(w.id, 'retry'))}>{t('다시 시도', 'Try again')}</TextButton>
-        <TextButton data-ui="버리기" disabled={busy} onClick={() => void drop()}>{t('버리기', 'Discard')}</TextButton></>}<PrLink w={w} /></Bar>
+        {!w.chat && <TextButton data-ui="버리기" disabled={busy} onClick={() => void drop()}>{t('버리기', 'Discard')}</TextButton>}<PrLink w={w} /></Bar>
     case 'changed': return w.did.includes('save')
-      ? <Bar ui="그새 바뀜"><span>{t('글을 고치는 동안 main의 글이 바뀌어 보내지 않았습니다. 새 글 위에 내가 바꾼 곳을 얹어 이어서 고칩니다.', 'The doc on main changed while you were editing, so nothing was sent. Go on with your changes placed on the new text.')}</span><TextButton data-ui="이어서 고치기" disabled={busy} onClick={() => void drop()}>{t('이어서 수정 ›', 'Go on editing ›')}</TextButton></Bar>
-      : <Bar ui="그새 바뀜"><span>{t('그새 main의 글이 바뀌어 보내지 않았습니다. 새 글을 읽고 다시 누릅니다.', 'The doc on main changed, so nothing was sent. Read the new text and press again.')}</span><TextButton data-ui="새 글 보기" disabled={busy} onClick={() => void drop()}>{t('새 글 보기', 'Show the new text')}</TextButton></Bar>
+      ? <Bar ui="그새 바뀜"><span>{w.error}. {t('쓴 글은 그대로 있습니다. 새 글 위에 내가 바꾼 곳을 얹어 이어서 고칩니다.', 'Your text is kept. Go on with your changes placed on the new text.')}</span><TextButton data-ui="이어서 고치기" disabled={busy} onClick={() => void drop()}>{t('이어서 수정 ›', 'Go on editing ›')}</TextButton></Bar>
+      : <Bar ui="그새 바뀜"><span>{w.error}. {t('새 글을 읽고 다시 누릅니다.', 'Read the new text and press again.')}</span><TextButton data-ui="새 글 보기" disabled={busy} onClick={() => void drop()}>{t('새 글 보기', 'Show the new text')}</TextButton></Bar>
     case 'told': return <Bar ui="대화에 전함"><span>{t('이 글을 고치고 있는 대화에 적어 달라고 전했습니다.', 'The conversation that is editing this doc was asked to write it in.')}</span>{w.chat && <ChatLink id={w.chat} />}</Bar>
     case 'merged': return <Bar ui="합침"><span>{approved ? t('승인한 글을 합쳤습니다', 'The approved text is merged') : t('고친 글을 합쳤습니다', 'The change is merged')}. {t('이제 모든 곳에 이 글이 보입니다.', 'Every place now shows this text.')}</span><PrLink w={w} />{w.undo && <TextButton data-ui="되돌리기" disabled={busy} onClick={() => void undo()}>{t('되돌리기', 'Undo')}</TextButton>}</Bar>
   }
@@ -99,6 +110,7 @@ export const DraftBar = ({ d, onResume }: { d: DocDraft; onResume(): void }) => 
 export function ChangedBar({ sections, before, now, onCompare }: { sections: string[]; before: string | null; now: string; onCompare(c: Compare): void }) {
   const names = sections.join(' · ')
   return <Bar ui="승인한 뒤 바뀜"><span>{t(`승인한 뒤 바뀐 칸: ${names}. 다시 승인하기 전에는 이 부분을 만들지 않습니다.`, `Changed after approval: ${names}. This part is not built until you approve it again.`)}</span>
+    {before === null && <span>{t('승인한 때의 글을 읽지 못해 무엇이 바뀌었는지 보일 수 없습니다.', 'The approved text could not be read, so the changes cannot be shown.')}</span>}
     {before !== null && <TextButton data-ui="바뀐 곳 보기" onClick={() => onCompare({ from: before, to: now, note: t('− 줄은 승인한 때의 글이고 + 줄은 지금 글입니다.', 'Lines with − are from the approved text. Lines with + are the text now.') })}>{t('변경사항', 'Changes')}</TextButton>}</Bar>
 }
 

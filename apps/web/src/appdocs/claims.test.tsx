@@ -28,7 +28,7 @@ const text = (n: number, o: { status?: string; ok?: boolean; conds?: string; ask
 const CHECK = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n- C2. 둘 (사용자 확인)\n- C3. 셋 (사용자 확인)'
 const docs = (texts: Record<string, string>, drafts: AppDocs['drafts'] = []): AppDocs => ({
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts, todo: { mine: [], asks: [] }, ...CALM,
-  docs: Object.entries(texts).map(([p, one]) => ({ path: p, title: { ko: `글 ${p}` }, summary: null, updated: '2026-12-01', locked: false, spec: readSpecDoc(one, { file: p }), ...PLAIN })),
+  docs: Object.entries(texts).map(([p, one]) => ({ path: p, title: { ko: `글 ${p}` }, summary: null, updated: '2026-12-01', locked: false, spec: readSpecDoc(one, { file: p, comparedText: one }), ...PLAIN })),
 })
 const claim = (o: Partial<SpecClaim> = {}): SpecClaim => ({ spec: S(1), by: 'line', pr: 7, url: 'https://github.com/a/b/pull/7', title: '초안', branch: 'codex/fix', draft: true, empty: true, updated: '2026-12-24T00:00:00Z', stalled: false, holder: { kind: 'outside' }, ...o })
 const claims = (...list: SpecClaim[]): SpecClaims => ({ claims: list, at: '2026-12-24T00:00:00Z', error: null })

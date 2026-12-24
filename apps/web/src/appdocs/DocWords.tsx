@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { appDocsApi, type AppDocCheck } from '../api'
 import { flash } from '../flash'
 import { t } from '../i18n'
-import type { RenderOptions } from '../ObsidianMarkdown'
 import { Button, TextButton } from '../parts/Button'
 import { ListArea } from '../parts/ListArea'
 import { PaneHead } from '../parts/PageHead'
@@ -15,8 +14,8 @@ import type { DocsModel } from './model'
 import { Changes, mergeWords, PublicNote, useSend, type Compare } from './write'
 
 /** 말로 고치기 (명세 133 PR 5): 바꿀 것을 적으면 에이전트가 고친 글을 글로만 내고, 사용자가 「승인」을 눌러야 PR이 열린다 */
-export function DocWords({ model, path, title, locked, check, opts, phone, onDirect, onClose, onCompare }: {
-  model: DocsModel; path: string; title: string; locked: boolean; /** 끝난 답이나 실패 */ check: AppDocCheck | undefined; opts: RenderOptions; phone: boolean
+export function DocWords({ model, path, title, locked, check, phone, onDirect, onClose, onCompare }: {
+  model: DocsModel; path: string; title: string; locked: boolean; /** 끝난 답이나 실패 */ check: AppDocCheck | undefined; phone: boolean
   onDirect(): void; onClose(): void; onCompare(c: Compare): void
 }) {
   const [again, setAgain] = useState(false), done = !again && check?.state === 'done' ? check : undefined
@@ -39,12 +38,12 @@ export function DocWords({ model, path, title, locked, check, opts, phone, onDir
       <PaneHead className="about-tools" ui="편집 머리줄"><span className="crumb"><b title={path}>{title}</b></span>
         <span className="ad-acts" data-ui="글에 하는 일">{done ? <><Button sm data-ui="닫기" onClick={onClose}>{t('닫기', 'Close')}</Button><Button sm data-ui="다시 말하기" disabled={busy} onClick={() => setAgain(true)}>{t('다시 말하기', 'Say it again')}</Button><Button sm primary data-ui="고친 글 승인" disabled={busy} onClick={() => void approve()}>{t('승인', 'Approve')}</Button></>
           : <Button sm data-ui="고치기 취소" onClick={onClose}>{t('취소', 'Cancel')}</Button>}</span></PaneHead>
-      <div className="file-notice" data-ui="저장 안내"><span>{done ? `${t('에이전트가 고친 글입니다. 승인하면 PR이 열리고', 'This is the text the agent drafted. Approving opens a pull request')}${mergeWords(locked || done.files.some((f) => model.locked(f.path)))}`
+      <div className="file-notice" data-ui="저장 안내"><span>{done ? `${t('에이전트가 고친 글입니다. 승인하면 PR이 열리고', 'This is the text the agent drafted. Approving opens a pull request')}${mergeWords(done.files.some((f) => model.highRisk(f.path)))}`
         : <>{locked && `${t('잠긴 글입니다.', 'This doc is locked.')} `}{t('바꿀 것을 말로 적으면 에이전트가 고친 글을 만들어 보이고, 승인해야 들어갑니다.', 'Say what to change. An agent drafts the new text, and it goes in only after you approve it.')}</>}</span></div>
       <div className="scroll"><article className="page-body about">
         {done ? <>
           <Sec ui="내 말" name={t('내 말', 'My words')}><blockquote className="ad-said">{done.words}</blockquote></Sec>
-          {done.files.map((f, i) => <Changes key={f.path} from={f.before} to={f.after} opts={opts} ui={i ? '함께 고친 글' : '바뀌는 곳'} name={i ? <>{t('함께 고친 글', 'Also changed')}: {model.card(f.path)?.title ?? f.path}</> : t('바뀌는 곳', 'Changes')} />)}
+          {done.files.map((f, i) => <Changes key={f.path} from={f.before} to={f.after} ui={i ? '함께 고친 글' : '바뀌는 곳'} name={i ? <>{t('함께 고친 글', 'Also changed')}: {model.card(f.path)?.title ?? f.path}</> : t('바뀌는 곳', 'Changes')} />)}
           <Sec ui="여파" name={t('여파', 'Impact')}><p className="ad-impact">{done.impact}</p>{done.chat && <TextButton sm onClick={() => go({ page: 'agent', id: done.chat! })}>{t('대화 보기 ›', 'Open the conversation ›')}</TextButton>}</Sec>
         </> : <>
           <Sec ui="무엇을 바꿀까요" name={t('무엇을 바꿀까요?', 'What should change?')}>

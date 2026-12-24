@@ -74,10 +74,10 @@ const sha = (text) => createHash('sha256').update(text).digest('hex')
 /** 고치고 승인한 것 (PR 5): 화면의 이름에 든 말로 고른다. -words-done = 말로 맡긴 답이 옴, -stuck = 막힌 PR과 브리핑, -merged = 합쳐 되돌릴 수 있음 */
 function writesOf(screen, files, en) {
   const w = (ko, e) => (en ? e : ko), pr = (number) => ({ number, url: `https://github.com/example/example/pull/${number}` })
-  const write = (id, path, o) => ({ id, path, files: [path], state: 'waiting', did: ['save'], locked: false, pr: pr(46), error: null, chat: null, at: new Date().toISOString(), undo: false, ...o })
+  const write = (id, path, o) => ({ id, path, files: [path], state: 'waiting', did: ['save'], locked: false, highRisk: false, pr: pr(46), error: null, chat: null, at: new Date().toISOString(), undo: false, ...o })
   const goal = '.agents/goals/2026-12-01-fast-lists.md', rules = 'AGENTS.md'
   return {
-    writes: screen.includes('-stuck') ? [write('w1', goal, { state: 'blocked', error: w('검사 「check」가 떨어졌습니다.', 'The check "check" failed.') }), write('w2', rules, { state: 'briefing', locked: true, pr: pr(47) })]
+    writes: screen.includes('-stuck') ? [write('w1', goal, { state: 'blocked', error: w('검사 「check」가 떨어졌습니다.', 'The check "check" failed.') }), write('w2', '.agents/rules/development.md', { state: 'briefing', locked: true, highRisk: true, pr: pr(47) })]
       : screen.includes('-merged') ? [write('w1', goal, { state: 'merged', undo: true })] : [],
     checks: screen.includes('-words-done') ? [{ id: 'k1', kind: 'words', path: rules, state: 'done', chat: null, at: AT, words: w('답은 다섯 줄을 넘기지 않게 해 줘', 'Keep every answer within five lines'), hash: null, error: null,
       files: [{ path: rules, before: files[rules], after: files[rules].replace(/\n3\. .*/, (l) => `${l}\n4. ${w('답은 다섯 줄 안에 적는다.', 'Keep an answer within five lines.')}`) }], impact: w('함께 고칠 글은 없습니다. 부딪히는 결정도 없습니다.', 'No other doc needs a change. No decision conflicts with it.') }] : [],
@@ -95,7 +95,7 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
     if (text === null) return { status: 404, json: { error: en ? 'No such doc' : '글을 찾지 못했습니다' } }
     return { json: { path: p, from: url.searchParams.get('from'), text, hash: sha(text), approved: null, size: text.length, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), fullPath: `/sample/app/${p}` } }
   }
-  const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? readSpecDoc(files[p], { file: p, prs, updated: updatedOf(p) }) : null)
+  const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? readSpecDoc(files[p], { file: p, comparedText: files[p], prs, updated: updatedOf(p) }) : null)
   const fm = (p, k) => new RegExp(`^${k}: (.+)$`, 'm').exec(files[p])?.[1]
   if (admin && (at === 'status' || at === 'search')) {
     const recent = paths.filter((p) => p.endsWith('.md')).sort((a, b) => updatedOf(b).localeCompare(updatedOf(a)))
@@ -114,7 +114,7 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
   const todos = openTodos(readTodo(files[TODO_FILE]), paths.flatMap((p) => specOf(p) ?? []))
   const docs = paths.filter((p) => p.endsWith('.md')).map((p) => {
     const spec = specOf(p), s = spec?.summary ?? fm(p, 'description'), title = spec?.title ?? /^# (.+)$/m.exec(files[p])?.[1] ?? p
-    return { path: p, title: { ko: title, ...(en && { en: title }) }, summary: s ? { ko: s, ...(en && { en: s }) } : null, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), spec, risk: spec && p.includes('10-one-counter') ? ['apps/server/src/highRisk.ts'] : [], chars: files[p].length }
+    return { path: p, title: { ko: title, ...(en && { en: title }) }, summary: s ? { ko: s, ...(en && { en: s }) } : null, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), highRisk: p === '.agents/rules/development.md', spec, risk: spec && p.includes('10-one-counter') ? ['apps/server/src/highRisk.ts'] : [], chars: files[p].length }
   })
   if (!admin) return { json: { source: 'bundle', admin, commit: null, fetchedAt: null, locks: null, docs: [], drafts: [], todo: { mine: [], asks: [] }, prs: { at: null, error: null }, editable: false, writes: [], checks: [] } }
   return { json: {
