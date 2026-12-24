@@ -215,6 +215,23 @@ describe('올리기 · PR · 합치기', () => {
     const h = hub(), one = commit('b.md', 'b'), first = await run(h.io, await card(h.io, [one], { answer: 'pr' }))
     expect(await run({ ...h.io, waitMs: 0 }, { ...first, answer: 'confirm', state: 'checks' })).toMatchObject({ state: 'merged' })
   })
+  it('132 C1 한도가 지난 뒤 첫 확인이 끊겨도(잠자다 깬 컴퓨터) 더 확인해 합친다', async () => {
+    const h = hub(), one = commit('b.md', 'b'), first = await run(h.io, await card(h.io, [one], { answer: 'pr' }))
+    let cut = 1
+    const io: ConfirmIO = { ...h.io, waitMs: 0, gh: async (a) => { if (a[1] === 'view' && cut-- > 0) throw new Error('offline'); return h.io.gh(a) } }
+    expect(await run(io, { ...first, answer: 'confirm', state: 'checks' })).toMatchObject({ state: 'merged' })
+  })
+  it('132 C1 한도가 지난 뒤 보낸 합치기가 GitHub에 늦게 보여도 「멈춤」으로 적지 않는다', async () => {
+    const h = hub(), one = commit('b.md', 'b'), first = await run(h.io, await card(h.io, [one], { answer: 'pr' }))
+    let stale = 0
+    const io: ConfirmIO = { ...h.io, waitMs: 0, gh: async (a) => {
+      const got = await h.io.gh(a)
+      if (a[1] === 'merge') stale = 3
+      return a[1] === 'view' && stale-- > 0 ? JSON.stringify({ ...JSON.parse(got), state: 'OPEN', mergeCommit: null }) : got
+    } }
+    expect(await run(io, { ...first, answer: 'confirm', state: 'checks' })).toMatchObject({ state: 'merged' })
+    expect(h.writes()).toEqual(['create', 'merge'])
+  })
   // 명세 131 (12/23 검토 cards-2)
   /** 합치기 요청 한 번과 바로 뒤의 확인 한 번이 끊기는 GitHub. merges = 보낸 합치기 요청, afterCut = 끊긴 사이에 일어나는 일 */
   const flaky = (h: ReturnType<typeof hub>, afterCut?: () => void) => {

@@ -245,10 +245,14 @@ export async function runConfirm(io: ConfirmIO, repo: string, tmp: string, it: C
   }
 }
 
+/** 기다리는 한도가 지난 뒤 멈추기 전에 더 확인하는 바퀴 수 (20초마다면 1분) */
+const LAST_LOOKS = 3
+
 async function mergeWhenGreen(io: ConfirmIO, it: ConfirmCard, sameTip: () => Promise<void>, alive: () => boolean, settle: (state: 'merged') => void): Promise<void> {
   const pr = it.pr!, args = ['--repo', it.repo.slug], since = Date.parse(pr.at), until = Date.now() + io.waitMs
   // sent = 합치기를 보냈고 다시 보내지 않는다. asked = 한 번이라도 보냈다 (기한에 적는 까닭)
-  let blocked = 0, sent = false, asked = false, failed: unknown
+  // over = 한도가 지난 뒤에 더 돈 바퀴: 컴퓨터가 자다 깨 첫 확인이 끊기거나, 막 보낸 합치기가 GitHub에 아직 안 보일 수 있어 LAST_LOOKS 바퀴를 더 본다
+  let blocked = 0, over = 0, sent = false, asked = false, failed: unknown
   const view = async () => PrView.parse(JSON.parse(await io.gh(['pr', 'view', String(pr.number), ...args, '--json', 'state,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,mergeCommit'])))
   // 합쳐짐: 카드의 기본 브랜치에, 카드의 커밋을 그대로 남기는 방식으로 합쳐졌을 때만 「확정함」이다. 아직 알 수 없으면 false
   const keptAsIs = async (v: z.infer<typeof PrView>): Promise<boolean> => {
@@ -294,11 +298,12 @@ async function mergeWhenGreen(io: ConfirmIO, it: ConfirmCard, sameTip: () => Pro
         // 요청도 실패했고 확인도 하지 못했다(잠깐 끊김): 갔는지 알 수 없으니 다음 바퀴에 다시 보낸다 (명세 131).
         // 다음 바퀴는 먼저 합쳐졌는지 · 새 커밋이 없는지를 다시 보고, 요청은 그 커밋일 때만 합친다(--match-head-commit)
         if (err && !after) sent = false
+        else over = 0 // 보냈다: 보낸 뒤부터 다시 센다 (한 번뿐이다)
         if (err && after && after.state !== 'MERGED') throw new Stop(noLogin(err.e) ? LOGIN() : t(`GitHub이 합치기를 거절함: ${lineOf(err.e)}`, `GitHub refused to merge: ${lineOf(err.e)}`))
         if (after?.state === 'MERGED' && await keptAsIs(after).catch((e: unknown) => { if (e instanceof Stop) throw e; return false })) return settle('merged')
       }
     }
-    if (Date.now() >= until) throw new Stop(failed ? t(`${CONFIRM_WAIT_MIN}분 동안 GitHub에 묻지 못해 합치지 않음`, `Not merged: GitHub did not answer within ${CONFIRM_WAIT_MIN} minutes`)
+    if (Date.now() >= until && ++over > LAST_LOOKS) throw new Stop(failed ? t(`${CONFIRM_WAIT_MIN}분 동안 GitHub에 묻지 못해 합치지 않음`, `Not merged: GitHub did not answer within ${CONFIRM_WAIT_MIN} minutes`)
       : asked ? t(`합치기를 보냈지만 ${CONFIRM_WAIT_MIN}분 안에 끝나지 않음. PR에서 확인하세요`, `The merge was requested but not finished within ${CONFIRM_WAIT_MIN} minutes. Look at the pull request`)
         : t(`${CONFIRM_WAIT_MIN}분 안에 검사가 끝나지 않아 합치지 않음`, `Not merged: the checks did not finish within ${CONFIRM_WAIT_MIN} minutes`))
   }
