@@ -7,8 +7,9 @@
  * - 앱이 켜질 때 한 번 읽는다: 바꾸면 앱을 다시 켜야 듣는다.
  * - 켠 뒤 처음 켜질 때 앱 열쇠를 새로 만든다: 나눠 주기만 하던 동안에는 이 컴퓨터의 어느 프로그램이나 열쇠를 받아 둘 수 있었다.
  */
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { isClone } from './appClone.js'
 
@@ -27,14 +28,43 @@ export function freshKeyForBox(configDir: string): boolean {
   return true
 }
 
-/** 화면에서 켜기: `pnpm app:box on`과 같은 파일을 적는다. 도는 서버는 꺼진 채 돌고, 격리와 열쇠 요구는 다시 켜질 때 함께 든다. 이미 있으면 던진다 */
-export function askAppBox(configDir: string): void { fs.writeFileSync(path.join(configDir, FILE), 'new\n', { mode: 0o600, flag: 'wx' }) }
-/** 켜지 못했을 때: 스위치를 지운다. 다시 켜기 전이라 열쇠는 그대로다 */
-export function undoAppBox(configDir: string): void { fs.rmSync(path.join(configDir, FILE), { force: true }) }
+/** 화면에서 켜기: `pnpm app:box on`과 같은 파일을 적는다. 도는 서버는 꺼진 채 돌고, 격리와 열쇠 요구는 다시 켜질 때 함께 든다.
+ * 이미 있으면 만들지 않고 null. 돌려준 함수는 켜지 못했을 때 부른다: 여기서 만든 그 파일일 때만 지운다 */
+export function askAppBox(configDir: string): (() => void) | null {
+  const file = path.join(configDir, FILE)
+  try { fs.writeFileSync(file, 'new\n', { mode: 0o600, flag: 'wx' }) } catch (e) {
+    if (e instanceof Error && 'code' in e && e.code === 'EEXIST') return null
+    throw e
+  }
+  const { ino } = fs.lstatSync(file)
+  return () => { if (fs.lstatSync(file, { throwIfNoEntry: false })?.ino === ino) fs.rmSync(file, { force: true }) }
+}
+
+const LATE_MS = 2 * 60_000
+/** 스위치를 켠 지 2분이 넘었는가: 다시 시작이 되지 않은 것으로 보고 화면이 풀 길을 알린다 */
+export const appBoxLate = (configDir: string): boolean => {
+  const at = fs.lstatSync(path.join(configDir, FILE), { throwIfNoEntry: false })?.mtimeMs
+  return at !== undefined && Date.now() - at > LATE_MS
+}
+
+/** 등록된 서비스(scripts/service.sh의 LABEL)의 프로세스 번호. 돌지 않으면 undefined */
+function launchdPid(): number | undefined {
+  const out = execFileSync('/bin/launchctl', ['print', `gui/${process.getuid!()}/com.research-workspace.app`], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] })
+  const pid = /^\tpid = (\d+)$/m.exec(out)?.[1]
+  return pid ? Number(pid) : undefined
+}
+/**
+ * 이 서버가 등록된 서비스인가. 다시 시작은 늘 그 서비스에 하므로, 다른 포트나 다른 설정 폴더로 띄운 시험용 앱에서는 켜지 못하게 한다.
+ * 환경 변수는 물려받을 수 있어 근거로 삼지 않는다. launchd가 아는 프로세스가 이 서버의 부모(tsx)여야 한다. 알 수 없으면 아니라고 본다
+ */
+export function serviceServer(o: { port: number | undefined; configDir: string; home?: string; ppid?: number; servicePid?: () => number | undefined }): boolean {
+  if (o.port !== 5174 || path.resolve(o.configDir) !== path.join(o.home ?? os.homedir(), '.config/research-workspace')) return false
+  try { return (o.servicePid ?? launchdPid)() === (o.ppid ?? process.ppid) } catch { return false }
+}
 
 /**
  * 앱을 다시 시작한다 (scripts/service.sh box apply): 응답이 나간 뒤 서비스를 다시 켜고, 열쇠를 요구하며 켜지면 이 컴퓨터의 브라우저를 앱과 잇는다.
- * 켜지지 않으면 그 스크립트가 스위치를 지우고 전처럼 켠다. failed는 이 서버가 아직 살아 있는데 그 일이 실패했을 때 부른다
+ * 켜지지 않으면 그 스크립트가 스위치를 지우고 격리 없이 켠다. failed는 이 서버가 아직 살아 있는데 그 일이 실패했을 때 부른다
  */
 export function startAppBox(root: string, configDir: string, chrome: boolean, failed: () => void): void {
   const child = spawn('/bin/zsh', [path.join(root, 'scripts/service.sh'), 'box', 'apply', chrome ? '--chrome' : '--browser'], { detached: true, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, RW_CONFIG_DIR: configDir } })

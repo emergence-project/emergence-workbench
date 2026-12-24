@@ -4,7 +4,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import * as C from '@rw/core/contract/appBox'
 import { sandboxReady } from '../agentIsolation.js'
-import { appBoxAsked, appBoxOn, askAppBox, startAppBox, undoAppBox } from '../appBox.js'
+import { appBoxAsked, appBoxLate, appBoxOn, askAppBox, serviceServer, startAppBox } from '../appBox.js'
 import { hasKey, viaTailnet } from '../appKey.js'
 import { parseBody, replies } from '../contract.js'
 import { DEVICE_KEY_HEADER } from '../deviceServer.js'
@@ -17,12 +17,15 @@ export function registerAppBox(app: FastifyInstance, ctx: RouteContext): void {
   const platform = opts.appBox?.platform ?? process.platform
   const ready = opts.appBox?.ready ?? sandboxReady
   const start = opts.appBox?.start ?? startAppBox
+  // 맞다는 답은 이 프로세스가 도는 동안 바뀌지 않는다: 한 번만 묻는다
+  let service = false
+  const isService = () => (service ||= (opts.appBox?.service ?? (() => serviceServer({ port: opts.port, configDir: opts.configDir })))())
 
-  /** 켜지 못하는 까닭. 없으면 켤 수 있다 */
+  /** 켜지 못하는 이유. 없으면 켤 수 있다 */
   function blocked(req: FastifyRequest): string | undefined {
     if (platform !== 'darwin') return t('맥에서만 켤 수 있습니다', 'Available only on a Mac')
     if (opts.bundled) return t('설치 파일로 깐 앱에서는 켤 수 없습니다', 'Not available in the downloaded app')
-    if (!opts.key || !opts.keyMode?.keep || !opts.appRepo?.steps.canRestart()) return t('앱이 등록된 서비스로 돌 때만 켤 수 있습니다', 'Available only when the app runs as the registered service')
+    if (!opts.key || !opts.keyMode?.keep || !opts.appRepo?.steps.canRestart() || !isService()) return t('앱이 등록된 서비스로 돌 때만 켤 수 있습니다', 'Available only when the app runs as the registered service')
     const box = ready()
     if (!box.ready) return t(`이 컴퓨터가 격리를 띄우지 못합니다: ${box.why ?? ''}`, `This computer cannot start the isolation: ${box.why ?? ''}`)
     if (viaTailnet(req.headers.host) || req.headers['tailscale-user-login'] !== undefined) return t('앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 그 컴퓨터의 QR로만 다시 이을 수 있습니다', 'Turn it on at the computer the app runs on. This device then disconnects, and only the QR code on that computer links it again')
@@ -34,7 +37,8 @@ export function registerAppBox(app: FastifyInstance, ctx: RouteContext): void {
     if (appBoxOn(platform)) return { state: 'on', chats }
     const why = blocked(req)
     if (why) return { state: 'cannot', why, chats }
-    return { state: appBoxAsked(opts.configDir) ? 'restarting' : 'off', chats }
+    if (!appBoxAsked(opts.configDir)) return { state: 'off', chats }
+    return { state: 'restarting', chats, ...(appBoxLate(opts.configDir) && { late: true }) }
   }
 
   app.get('/api/app-box', replies(C.AppBoxView), async (req): Promise<C.AppBoxView> => view(req))
@@ -47,9 +51,11 @@ export function registerAppBox(app: FastifyInstance, ctx: RouteContext): void {
     const repo = opts.appRepo
     if (now.state === 'cannot' || !opts.key || !repo) throw new WorkbenchError(409, now.why ?? t('켤 수 없습니다', 'Not available'))
     if (!hasKey(req.headers, opts.key, opts.port ?? 0)) throw new WorkbenchError(401, t('화면을 새로 고친 뒤 다시 해 보세요', 'Reload the screen and try again'))
-    const undo = () => undoAppBox(opts.configDir)
+    // 다시 시작이 일을 끊지 않게 서버가 거절한다. 화면이 아닌 쪽이 켜기를 불러도 일하는 동안에는 듣지 않는다
+    if (now.chats > 0) throw new WorkbenchError(409, t(`대화 ${now.chats}개가 일하는 중입니다. 끝난 뒤에 켜 주세요`, `${now.chats} ${now.chats === 1 ? 'conversation is' : 'conversations are'} working. Turn it on after that`))
+    const undo = askAppBox(opts.configDir)
+    if (!undo) throw new WorkbenchError(409, t('격리가 이미 켜져 있습니다', 'The isolation is already on'))
     try {
-      askAppBox(opts.configDir)
       start(repo.root, opts.configDir, chrome, undo)
     } catch (e) {
       undo()

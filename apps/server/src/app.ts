@@ -200,8 +200,8 @@ export interface AppOptions {
   key?: string
   /** 열쇠를 요구하는가, 오래 두는가 (기본: 설치판처럼 요구하고, 켤 때마다 바뀐다) */
   keyMode?: KeyMode
-  /** 앱 개발 대화의 격리 켜기 (routes/appBox.ts): 운영체제 · 격리를 띄울 수 있나 · 앱을 다시 시작하는 일 (시험에서 바꾼다) */
-  appBox?: { platform?: NodeJS.Platform; ready?: () => { ready: boolean; why?: string }; start?: (root: string, configDir: string, chrome: boolean, failed: () => void) => void }
+  /** 앱 개발 대화의 격리 켜기 (routes/appBox.ts): 운영체제 · 이 서버가 등록된 서비스인가 · 격리를 띄울 수 있나 · 앱을 다시 시작하는 일 (시험에서 바꾼다) */
+  appBox?: { platform?: NodeJS.Platform; service?: () => boolean; ready?: () => { ready: boolean; why?: string }; start?: (root: string, configDir: string, chrome: boolean, failed: () => void) => void }
   /** 앱 안의 GitHub 로그인 (기본: 이 OS의 보안 저장소와 진짜 GitHub. 예제 모드는 가짜 GitHub, 테스트에서 바꿈) */
   account?: GithubAccount
 }

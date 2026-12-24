@@ -68,7 +68,14 @@ wait_up() {
 
 # 격리 스위치(box)의 파일. 앱이 켜질 때 읽는다
 BOX="${RW_CONFIG_DIR:-$HOME/.config/research-workspace}/app-box"
-# 스위치를 켠 뒤 앱을 다시 켠다. 앱이 열쇠를 요구하며(401) 켜져야 된 것이다. 안 되면 스위치를 지우고 전처럼 켠다 (명세 134)
+# 서비스는 늘 기본 설정 폴더를 쓴다(plist에 RW_CONFIG_DIR이 없다). 다른 폴더의 스위치를 바꾸고 서비스를 다시 켜는 일이 없게 멈춘다
+box_here() {
+  local dir="$HOME/.config/research-workspace"
+  [ "${BOX:h:A}" = "${dir:A}" ] && return 0
+  say "설정 폴더가 등록된 서비스의 것과 다릅니다. RW_CONFIG_DIR 없이 다시 하세요" "The settings folder is not the one the registered service uses. Try again without RW_CONFIG_DIR"
+  return 1
+}
+# 스위치를 켠 뒤 앱을 다시 켠다. 앱이 열쇠를 요구하며(401) 켜져야 된 것이다. 안 되면 스위치를 지우고 격리 없이 켠다 (명세 134)
 box_restart() {
   local i
   if ! launchctl kickstart -k "$DOMAIN/$LABEL"; then
@@ -81,7 +88,7 @@ box_restart() {
     sleep 0.5
   done
   rm -f "$BOX"
-  say "격리를 켠 앱이 제때 켜지지 않아 전 상태로 되돌립니다. 로그: $LOG" "The app did not start with isolation in time. Turning isolation off again. Log: $LOG"
+  say "격리를 켠 앱이 제때 켜지지 않아 격리를 끄고 다시 켭니다. 앱 열쇠가 바뀌었으면 브라우저와 폰을 다시 이어야 할 수 있습니다. 로그: $LOG" "The app did not start with isolation in time. Turning isolation off and restarting. If the app key changed, browsers and phones may need to be linked again. Log: $LOG"
   launchctl kickstart -k "$DOMAIN/$LABEL" || true
   wait_up || true
   return 1
@@ -135,6 +142,7 @@ PLIST
     wait_up ;;
   box)
     # 스위치는 설정 폴더의 파일 하나다. 앱이 켜질 때 읽으므로 바꾸면 다시 켠다 (빌드는 하지 않는다: 도는 앱이 다른 폴더일 수 있다)
+    case "${2:-status}" in on|apply|off) box_here || exit 1 ;; esac
     case "${2:-status}" in
       on)
         [ -e "$BOX" ] && { say "이미 켜져 있습니다" "Already on"; exit 0; }
@@ -147,7 +155,8 @@ PLIST
         [ -e "$BOX" ] || { say "꺼져 있습니다" "It is off"; exit 1; }
         sleep 1
         box_restart
-        zsh "$REPO/scripts/open-app.sh" "${3:---browser}" || say "브라우저를 열지 못했습니다. 앱 아이콘이나 pnpm app:open으로 여세요" "Could not open the browser. Use the app icon or pnpm app:open" ;;
+        # 크롬이 없거나 열리지 않으면 기본 브라우저로 연다. 번호는 부를 때마다 새로 받는다
+        { [ "${3:-}" = --chrome ] && zsh "$REPO/scripts/open-app.sh" --chrome; } || zsh "$REPO/scripts/open-app.sh" --browser || say "브라우저를 열지 못했습니다. 앱 아이콘이나 pnpm app:open으로 여세요" "Could not open the browser. Use the app icon or pnpm app:open" ;;
       off)
         [ -e "$BOX" ] || { say "꺼져 있습니다" "It is off"; exit 0; }
         rm -f "$BOX"
