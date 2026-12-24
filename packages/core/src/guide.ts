@@ -55,7 +55,7 @@ const layer = (files: readonly GuideFile[]) => files.map(layerFile)
 /**
  * 앱 안 대화가 받는 지침 (12/4 D1): 앱이 대화를 열 때 프롬프트에 넣는 글이고, 설정 › 에이전트 › 받는 지침이 같은 글을 보인다.
  * 세 층: 앱 지침(app, 정본 파일) · 사용자 원칙(user) · 저장소 규칙(repo, 프로젝트 대화만. 중앙은 undefined). 끝에 받는 스킬을 적는다.
- * forms = 답과 물음의 양식(.agents/forms.md, 모든 앱 안 대화): 층과 따로, 저장소 규칙 뒤에 둔다 (명세 133 C36)
+ * forms = 답과 물음의 양식(.agents/forms/, 모든 앱 안 대화): 층과 따로, 저장소 규칙 뒤에 둔다 (명세 133 C36)
  * own = 에이전트가 작업 폴더에서 스스로 읽는 글(Codex): 글을 두 번 주지 않고 이름만 적는다 (명세 133 C6)
  */
 export function inAppGuide(o: { branch: GuideBranch; app: readonly GuideFile[]; user: readonly GuideFile[]; repo?: readonly GuideFile[]; forms?: GuideFile; skills?: readonly GuideSkill[]; own?: { app?: readonly string[]; repo?: readonly string[] } }): string {

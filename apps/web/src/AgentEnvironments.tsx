@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { BRIEF_GROUPS, type AgentEnv, type AgentEnvironment, type AgentEnvironments, type EnvFile, type GuideDoc } from '@rw/core/contract/agentEnvironments'
 import { mdSection } from './about/md'
+import { LockMark } from './appdocs/docParts'
 import { agentMcpApi, api } from './api'
 import { agentEnvironment, agentEnvironments } from './api/agentEnvironments'
 import { useProjects } from './AgentChatParts'
@@ -25,7 +26,8 @@ import { go } from './router'
 import { FoldRow } from './RuleRows'
 
 type Open = (to: GuideTarget) => void
-const baseName = (p: string) => p.split('/').at(-1)!
+/** 폴더(양식)는 폴더 이름 */
+const baseName = (p: string) => p.replace(/\/$/, '').split('/').at(-1)!
 /** 소개 절의 한 줄 요약. 상자에는 코드 표시 없이 글자만 */
 const words = (w: { ko: string; en: string } | null) => (w ? w[lang].replaceAll('`', '') : '')
 
@@ -45,19 +47,19 @@ function Section({ title, count, more, children }: { title: string; count?: numb
 }
 
 /** 상자 하나: 제목 · 한 줄 · 파일 이름 (12/24 사용자 결정). many = 여러 장인 묶음, line = 환경의 한 줄 */
-function Box({ title, sum, meta, file, many, line, ui, onOpen }: { title: string; sum?: string; meta?: ReactNode; file?: string; many?: boolean; line?: boolean; ui: string; onOpen(): void }) {
+function Box({ title, sum, meta, file, many, line, locked, ui, onOpen }: { title: string; sum?: string; meta?: ReactNode; file?: string; many?: boolean; line?: boolean; locked?: boolean; ui: string; onOpen(): void }) {
   // 카드 어디를 눌러도 열린다. 키보드는 제목 단추로
   return <li><Card link line={line} data-ui={ui} onClick={onOpen}
-    top={<><span className="ag-doc-ico" aria-hidden>{many ? Icon.papers : Icon.manuscript}</span><TextButton inherit className="kcard-title">{title}</TextButton>{meta && <span className="ag-doc-meta">{meta}</span>}</>}
+    top={<><span className="ag-doc-ico" aria-hidden>{many ? Icon.papers : Icon.manuscript}</span><TextButton inherit className="kcard-title">{title}</TextButton>{locked && <LockMark />}{meta && <span className="ag-doc-meta">{meta}</span>}</>}
     bottom={file && <code className="ag-doc-file">{file}</code>}>{sum && <p className="ag-doc-sum">{sum}</p>}</Card></li>
 }
 const Boxes = ({ two, tight, children }: { two?: boolean; tight?: boolean; children: ReactNode }) => <ul className={cx('ag-docs', two && 'is-two', tight && 'is-tight')}>{children}</ul>
 
 const whoOf = (d: GuideDoc) => (d.envs.length === 4 ? t('모든 환경이 받음', 'Received everywhere') : d.envs.map(envName).join(' · '))
 
-function DocBox({ doc, onOpen, who }: { doc: GuideDoc; onOpen: Open; who?: boolean }) {
+function DocBox({ doc, onOpen, who, locked }: { doc: GuideDoc; onOpen: Open; who?: boolean; locked?: boolean }) {
   const title = doc.title[lang], file = baseName(doc.path)
-  return <Box ui="지침 글" title={title} sum={words(doc.summary)} meta={who && whoOf(doc)} file={file === title || file === 'SKILL.md' ? undefined : file} onOpen={() => onOpen({ kind: 'doc', path: doc.path })} />
+  return <Box ui="지침 글" title={title} locked={locked} sum={words(doc.summary)} meta={who && whoOf(doc)} file={file === title || file === 'SKILL.md' ? undefined : file} onOpen={() => onOpen({ kind: 'doc', path: doc.path })} />
 }
 
 /** 첫 화면: AGENTS.md · 양식 · 환경 넷 · 지침 · 지침을 다루는 법 */
@@ -68,7 +70,7 @@ export function AgentGuideHome({ data, onOpen }: { data: AgentEnvironments; onOp
   const guides = [bundle('rules'), bundle('skills'), docs.design && <DocBox key="design" doc={docs.design} onOpen={onOpen} />, bundle('manage')].filter(Boolean)
   return <div className="ag-guide" data-ui="에이전트 지침">
     <Head title={t('에이전트 지침', 'Agent guides')}>{t('에이전트는 일하는 환경에 따라 다른 글을 받습니다. 환경을 누르면 실제로 받는 글이 보입니다.', 'Agents receive different texts depending on where they work. Press an environment to read what it really receives.')}</Head>
-    <Boxes>{subs.filter((s) => s.to.kind === 'doc').map((s) => <Box key={s.key} ui="지침 글" title={s.name} sum={s.key === docs.forms?.path ? words(docs.forms.summary) : t('앱을 개발하는 에이전트가 맨 먼저 받습니다. 중앙과 프로젝트 대화는 받지 않습니다.', 'Agents that develop the app receive it first. Central and project conversations do not.')} onOpen={() => onOpen(s.to)} />)}</Boxes>
+    <Boxes>{subs.map((s) => (s.to.kind === 'bundle' ? bundle(s.to.id) : s.to.kind === 'doc' && <Box key={s.key} ui="지침 글" title={s.name} sum={t('앱을 개발하는 에이전트가 맨 먼저 받습니다. 중앙과 프로젝트 대화는 받지 않습니다.', 'Agents that develop the app receive it first. Central and project conversations do not.')} onOpen={() => onOpen(s.to)} />))}</Boxes>
     <Section title={t('환경', 'Environments')} count={data.envs.length}>
       <Boxes tight>{subs.flatMap(({ key, name, to }) => {
         const e = to.kind === 'env' && data.envs.find((x) => x.id === to.id)
@@ -84,9 +86,14 @@ export function AgentGuideHome({ data, onOpen }: { data: AgentEnvironments; onOp
   </div>
 }
 
-/** 묶음 상자를 연 화면: 글마다 상자 */
-export function GuideBundlePage({ id, data, onOpen }: { id: GuideBundleId; data: AgentEnvironments; onOpen: Open }) {
-  return <div className="ag-guide" data-ui="지침 묶음"><Head title={bundleName(id)}>{bundleSum(id)}</Head><Boxes>{data.docs[id].map((d) => <DocBox key={d.path} doc={d} who={id === 'rules'} onOpen={onOpen} />)}</Boxes></div>
+/** 묶음 상자를 연 화면: 글마다 상자. 갈래가 있는 글(양식)은 갈래마다 나누고, 글마다 잠그는 묶음이라 자물쇠를 상자에 보인다 */
+export function GuideBundlePage({ id, data, onOpen, locked }: { id: GuideBundleId; data: AgentEnvironments; onOpen: Open; locked?(path: string): boolean }) {
+  const runs: GuideDoc[][] = []
+  for (const d of data.docs[id]) { const last = runs.at(-1); if (last && last[0]?.group?.ko === d.group?.ko) last.push(d); else runs.push([d]) }
+  return <div className="ag-guide" data-ui="지침 묶음"><Head title={bundleName(id)}>{bundleSum(id)}</Head>{runs.map((docs) => {
+    const group = docs[0]?.group, boxes = <Boxes>{docs.map((d) => <DocBox key={d.path} doc={d} who={id === 'rules'} locked={id === 'forms' && locked?.(d.path)} onOpen={onOpen} />)}</Boxes>
+    return group ? <Section key={docs[0]!.path} title={group[lang]} count={docs.length}>{boxes}</Section> : <section key={docs[0]!.path} className="info-sec">{boxes}</section>
+  })}</div>
 }
 
 /** 소개 절에 적은 결정과 이유 (그 지침 글의 끝에 잇는다, appdocs/DocView.tsx) */
@@ -235,10 +242,10 @@ function EnvBody({ e, onOpen }: { e: AgentEnvironment; onOpen: Open }) {
 }
 
 /** 탭 하나: at이 없으면 첫 화면. 주소에서 at을, onOpen에서 주소를 만드는 것은 appdocs/DocsPage.tsx */
-export function AgentGuideTab({ at, onOpen }: { at?: GuidePage; onOpen: Open }) {
+export function AgentGuideTab({ at, onOpen, locked }: { at?: GuidePage; onOpen: Open; locked?(path: string): boolean }) {
   const q = useAgentEnvironments()
   if (at?.kind === 'env') return <AgentEnvironmentPage key={at.id} id={at.id} onOpen={onOpen} />
   if (at?.kind === 'locks') return <LockedListPage />
   if (!q.data) return <Loading error={q.error} what={t('에이전트 지침', 'Agent guidance')} />
-  return at ? <GuideBundlePage id={at.id} data={q.data} onOpen={onOpen} /> : <AgentGuideHome data={q.data} onOpen={onOpen} />
+  return at ? <GuideBundlePage id={at.id} data={q.data} onOpen={onOpen} locked={locked} /> : <AgentGuideHome data={q.data} onOpen={onOpen} />
 }

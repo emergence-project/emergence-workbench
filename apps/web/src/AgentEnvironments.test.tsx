@@ -10,7 +10,7 @@ import { lockGroupName } from './ProtectedPaths'
 const doc = (path: string, title: string, about: string | null = null): GuideDoc => ({ path, title: { ko: title, en: title }, summary: { ko: `${title} 요약`, en: `${title} summary` }, envs: ['app'], about })
 const data: AgentEnvironments = {
   envs: AGENT_ENVS.map((id) => ({ id, files: 3, chars: id === 'outside' ? null : 23_100, tokens: id === 'outside' ? null : 7000 })),
-  docs: { agents: doc('AGENTS.md', 'AGENTS-TITLE'), forms: doc('.agents/forms.md', 'FORMS-TITLE'), rules: [doc('.agents/rules/a.md', 'RULE-TITLE')], skills: [doc('.agents/skills/s/SKILL.md', 's')], design: doc('x/design.md', 'DESIGN-TITLE'), manage: [doc('.agents/reference/r.md', 'REF-TITLE')], about: [doc('docs/about/a/b.md', 'ABOUT-TITLE', 'a/b')] },
+  docs: { agents: doc('AGENTS.md', 'AGENTS-TITLE'), forms: [doc('.agents/forms/README.md', 'FORM-ALL'), { ...doc('.agents/forms/a.md', 'FORM-A'), group: { ko: '갈래 하나', en: 'Group one' } }, { ...doc('.agents/forms/b.md', 'FORM-B'), group: { ko: '갈래 하나', en: 'Group one' } }, doc('.agents/forms/names.md', 'FORM-NAMES')], rules: [doc('.agents/rules/a.md', 'RULE-TITLE')], skills: [doc('.agents/skills/s/SKILL.md', 's')], design: doc('x/design.md', 'DESIGN-TITLE'), manage: [doc('.agents/reference/r.md', 'REF-TITLE')], about: [doc('docs/about/a/b.md', 'ABOUT-TITLE', 'a/b')] },
 }
 const titles = (html: string) => [...html.matchAll(/kcard-title"[^>]*>([^<]+)</g)].map((m) => m[1])
 
@@ -19,8 +19,7 @@ describe('에이전트 지침의 첫 화면', () => {
   it('왼쪽 하위 줄은 첫 화면의 처음 상자들과 이름 · 차례가 같다 (C28)', () => {
     const subs = guideSubs(data).map((s) => s.name)
     expect(subs).toHaveLength(6)
-    expect(subs.slice(0, 2)).toEqual(['AGENTS-TITLE', 'FORMS-TITLE'])
-    expect(html).toContain('FORMS-TITLE 요약')
+    expect(subs.slice(0, 2)).toEqual(['AGENTS-TITLE', bundleName('forms')])
     expect(titles(html).slice(0, subs.length)).toEqual(subs)
   })
   it('글의 상자는 글에서 읽은 제목을 보이고, 화면 코드에 글의 이름이 없다 (C20)', () => {
@@ -30,6 +29,13 @@ describe('에이전트 지침의 첫 화면', () => {
     for (const name of ['Core principles', 'Development principles', 'Management policy', '디자인 원칙\'', '지침이 전달되는 길', '규칙 목록', '규칙을 다시 보는 법']) expect(code).not.toContain(name)
     // 묶음의 이름은 목차에서 온다
     expect(titles(html)).toEqual(expect.arrayContaining((['rules', 'skills', 'manage'] as const).map(bundleName)))
+  })
+  it('양식 묶음은 갈래마다 나누고, 잠긴 양식에만 자물쇠를 보인다 (12/25 사용자 결정)', () => {
+    const page = renderToStaticMarkup(<GuideBundlePage id="forms" data={data} locked={(p) => p === '.agents/forms/b.md'} onOpen={() => undefined} />)
+    expect(titles(page)).toEqual(['FORM-ALL', 'FORM-A', 'FORM-B', 'FORM-NAMES'])
+    expect(page.split('갈래 하나')).toHaveLength(2)
+    const cards = page.split('<li').slice(1)
+    expect(cards.map((c) => c.includes('data-ui="잠김"'))).toEqual([false, false, true, false])
   })
   it('앱 밖 개발은 길이를 적지 않는다', () => {
     expect(html.match(/늘 받는 길이/g)).toHaveLength(3)

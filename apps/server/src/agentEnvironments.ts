@@ -8,11 +8,13 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { convKindOf, estimateTokens, FORMS_FILE, frontMatter, inAppGuide, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
+import YAML from 'yaml'
+import { convKindOf, estimateTokens, FORMS_DIR, FORMS_INDEX, frontMatter, inAppGuide, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type NewChatBody } from '@rw/core/contract/agentChats'
 import { AGENT_ENVS, type AgentEnv, type AgentEnvironment, type AgentHook, type BriefWhen, type EnvFile, type GuideDoc, type GuideDocs } from '@rw/core/contract/agentEnvironments'
 import { readAboutEntries } from './aboutFiles.js'
 import { repoSkills, skillsIn, userSkills } from './agentExtras.js'
+import { formDocs, formsText } from './agentForms.js'
 import { ADMIN_FILES, guideParts } from './agentGuide.js'
 import { appFile } from './agentPaths.js'
 import { appBriefLines, briefLines, withGuide } from './agentPrompts.js'
@@ -132,18 +134,20 @@ export async function agentEnvironment(id: AgentEnv, o: EnvOpts): Promise<AgentE
   if (id === 'outside') {
     const at = workRoot(o)
     const skills = appRepoSkills(at)
-    const forms = readText(at, FORMS_FILE)
+    const forms = formsText(at)
     const files = guideParts({ kind: 'outside', root: at }).app.map(({ file }): EnvFile => ({ path: file, title: docTitle(readText(at, file) ?? '', file).ko, layer: 'app', text: null, changed: false }))
-    return { id, project: null, files: [...files, ...(forms === undefined ? [] : [{ path: FORMS_FILE, title: docTitle(forms, FORMS_FILE).ko, layer: 'forms' as const, text: null, changed: false }]), ...skills.map((s): EnvFile => ({ path: skillFile(s.id), title: s.id, layer: 'skill', text: null, changed: false }))], lines: [], texts: [], chars: null, tokens: null, situations: [], skills: { user: [], repo: skills.map(skillView) }, hooks: null, tools: toolsOf(id, o.room), boxed: null }
+    return { id, project: null, files: [...files, ...(!forms ? [] : [{ path: FORMS_DIR, title: docTitle(forms, FORMS_DIR).ko, layer: 'forms' as const, text: null, changed: false }]), ...skills.map((s): EnvFile => ({ path: skillFile(s.id), title: s.id, layer: 'skill', text: null, changed: false }))], lines: [], texts: [], chars: null, tokens: null, situations: [], skills: { user: [], repo: skills.map(skillView) }, hooks: null, tools: toolsOf(id, o.room), boxed: null }
   }
   const got = received(id, o)
   const user = userSkills()
   const mine = new Set(user.map((s) => s.id.toLowerCase()))
   const repo = (id === 'app' ? appRepoSkills(root) : id === 'project' && o.project ? repoSkills(o.project.repo) : []).filter((s) => !mine.has(s.id.toLowerCase()))
-  const changed = await changedOnMain(root, got.files.flatMap((f) => (f.layer === 'app' || f.layer === 'forms' ? [f.file.file] : [])))
-  const files = got.files.map(({ layer, file }): EnvFile => ({
-    path: file.file, title: docTitle((layer === 'app' || layer === 'forms' ? readText(root, file.file) : undefined) ?? file.text, file.file).ko,
-    layer: ADMIN_FILES.includes(file.file) ? 'admin' : layer, text: file.text, changed: changed.has(file.file),
+  // 양식은 글 여러 장을 이은 것이다: 늘 받는 장 가운데 하나라도 바뀌면 바뀐 것이다
+  const sources = (f: Received['files'][number]) => (f.layer === 'forms' ? alwaysForms(root) : f.layer === 'app' ? [f.file.file] : [])
+  const changed = await changedOnMain(root, got.files.flatMap(sources))
+  const files = got.files.map((f): EnvFile => ({
+    path: f.file.file, title: docTitle((f.layer === 'app' ? readText(root, f.file.file) : undefined) ?? f.file.text, f.file.file).ko,
+    layer: ADMIN_FILES.includes(f.file.file) ? 'admin' : f.layer, text: f.file.text, changed: sources(f).some((x) => changed.has(x)),
   }))
   const texts = [{ at: 'system' as const, text: got.system }, ...(got.first === undefined ? [] : [{ at: 'first' as const, text: got.first }])]
   const whole = texts.map((x) => x.text).join('')
@@ -161,25 +165,35 @@ const DESIGN = 'apps/web/src/about/principles/design-principles.md'
 
 const mdIn = (root: string, dir: string): string[] => { try { return fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.md')).sort().map((f) => `${dir}/${f}`) } catch { return [] } }
 
-const receivedFiles = (p: ReturnType<typeof guideParts>): string[] => [...p.app, ...(p.forms ? [p.forms] : [])].map((f) => f.file)
+const alwaysForms = (root: string): string[] => formDocs(root).filter((f) => f.always).map((f) => f.path)
+const receivedFiles = (p: ReturnType<typeof guideParts>, root: string): string[] => [...p.app.map((f) => f.file), ...(p.forms ? alwaysForms(root) : [])]
+
+/** 양식 묶음의 영어 이름: 차례를 적은 글의 머리말 groups: { 한국어 이름: English } */
+function formGroups(root: string): (ko: string) => { ko: string; en: string } {
+  let y: unknown
+  try { y = YAML.parse(frontMatter(readText(root, FORMS_INDEX) ?? '')?.yaml ?? '') } catch { y = null }
+  const groups: unknown = y && typeof y === 'object' ? Reflect.get(y, 'groups') : undefined
+  return (ko) => { const en: unknown = groups && typeof groups === 'object' ? Reflect.get(groups, ko) : undefined; return { ko, en: typeof en === 'string' ? en : ko } }
+}
 
 /** 첫 화면의 상자들. 제목 · 설명은 글과 그 짝인 소개 절에서 읽는다. devReport = 개발 기간 규칙을 지금 받나 (devReportOn): 「누가 받나」가 스위치를 따른다 */
 export function guideDocs(root = appFile(''), devReport = true): GuideDocs {
   const { entries } = readAboutEntries(root)
   const bySkill = new Map(entries.flatMap((e) => (e.md.skill ? [[e.md.skill, e] as const] : [])))
   const bySource = new Map(entries.flatMap((e) => (e.md.source ? [[e.md.source, e] as const] : [])))
-  const receivedBy = AGENT_ENVS.map((id) => [id, new Set(receivedFiles(guideParts({ kind: id, root, devReport })))] as const)
+  const receivedBy = AGENT_ENVS.map((id) => [id, new Set(receivedFiles(guideParts({ kind: id, root, devReport }), root))] as const)
   const envsOf = (file: string) => receivedBy.flatMap(([id, files]) => (files.has(file) ? [id] : []))
   const doc = (file: string, about?: (typeof entries)[number]): GuideDoc[] => {
     const raw = readText(root, file)
     if (raw === undefined) return []
     return [{ path: file, title: docTitle(raw, file), summary: about?.md.summary ?? docSummary(raw), envs: envsOf(file), about: about?.key ?? null }]
   }
+  const groupOf = formGroups(root)
   const byKey = new Map(entries.map((e) => [e.key, e]))
   const aboutDoc = (key: string, file = `docs/about/${key}.md`): GuideDoc[] => { const e = byKey.get(key); return e ? doc(file, e) : [] }
   return {
     agents: doc('AGENTS.md')[0] ?? null,
-    forms: doc(FORMS_FILE)[0] ?? null,
+    forms: formDocs(root).flatMap((f) => doc(f.path).map((d) => ({ ...d, ...(f.group && { group: groupOf(f.group) }) }))),
     rules: mdIn(root, '.agents/rules').flatMap((f) => doc(f, bySource.get(f))),
     skills: appRepoSkills(root).map((s) => {
       const about = bySkill.get(s.id)

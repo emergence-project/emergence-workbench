@@ -27,7 +27,7 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     g(tmp, 'clone', origin, root)
     write(root, 'app\n')
     g(root, 'add', '.'); g(root, 'commit', '-m', 'first'); g(root, 'push', 'origin', 'HEAD:main')
-    g(root, 'branch', 'claude/app-another'); g(root, 'config', 'user.name', 'local name')
+    g(root, 'branch', 'claude/app-another'); g(root, 'config', 'user.name', 'local name'); g(root, 'config', 'user.email', 't@t')
     prs = []
     w = appWorktrees(root, base, undefined, PROFILE, async (_d, args) => {
       if (args[1] === 'create') prs = [{ number: 5, state: 'OPEN', headRefOid: '', url: 'u', isCrossRepository: false }]

@@ -1,12 +1,12 @@
 /**
- * 보호 목록을 설정에서 고치기 (12/5 할 일 33): 저장하면 앱이 새 작업 폴더에서 목록(.agents/rules/development.md)과 묻기 규칙(.claude/settings.json)을 고쳐 PR을 연다.
+ * 보호 목록을 설정에서 고치기 (12/5 할 일 33): 저장하면 앱이 새 작업 폴더에서 목록(.agents/rules/development.md)과 묻기 규칙 · 셸 쓰기 막기(.claude/settings.json)를 고쳐 PR을 연다.
  * 도는 앱의 목록은 PR을 합치고 새 버전을 받은 뒤에 바뀐다. 앱은 합치지 않는다: 합치기는 사용자가 GitHub에서 한다
  * (12/5 독립 검토: 화면의 합치기는 이 컴퓨터의 스크립트가 흉내 낼 수 있다). 한 번에 PR 하나이고, 앱을 다시 시작해도 이어 보게 설정 폴더에 적어 둔다
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { askRules, editProtected, PROTECTED_LIST_FILE, protectedGroups, protectedPaths, type ProtectedGroup } from '@rw/core'
+import { askRulesFor, denyWritePaths, editProtected, PROTECTED_LIST_FILE, protectedGroups, protectedPaths, type ProtectedGroup } from '@rw/core'
 import type { ProtectedEdit } from '@rw/core/contract/about'
 import { z } from 'zod'
 import { appFile } from './agentPaths.js'
@@ -24,12 +24,25 @@ const Saved = z.object({
 })
 type Saved = z.infer<typeof Saved>
 
-/** 작업 폴더의 Claude Code 묻기 규칙(.claude/settings.json의 permissions.ask)을 고친 목록에 맞춘다. 다른 키는 그대로 둔다 */
-const regenerate = async (dir: string): Promise<void> => {
+const badSettings = (key: string): Error => new Error(t(`.claude/settings.json의 ${key} 값을 읽지 못해 올리지 않았습니다`, `Nothing was pushed: ${key} in .claude/settings.json could not be read`))
+/** 없으면 빈 것으로 본다. 있는데 꼴이 다르면 던진다: 읽지 못한 설정을 덮어쓰면 잠금이 조용히 풀린다 */
+const obj = (v: unknown, key: string): Record<string, unknown> => { if (v === undefined) return {}; if (!v || typeof v !== 'object' || Array.isArray(v)) throw badSettings(key); return { ...v } }
+const texts = (v: unknown, key: string): string[] => { if (v === undefined) return []; if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) throw badSettings(key); return v }
+
+/**
+ * 작업 폴더의 .claude/settings.json을 고친 목록에 맞춘다: 묻기 규칙(permissions.ask)과 셸 쓰기 막기(sandbox.filesystem.denyWrite).
+ * 한쪽만 맞추면 셸로만 고칠 수 있는 잠긴 글이 생긴다. 다른 키와 목록에서 만들지 않은 줄은 그대로 두고, 샌드박스를 쓰지 않는 설정에는 만들지 않는다. was = 고치기 전 목록
+ */
+const regenerate = async (dir: string, was: readonly string[]): Promise<void> => {
   const file = path.join(dir, '.claude/settings.json')
   const settings: Record<string, unknown> = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
-  const permissions = settings.permissions && typeof settings.permissions === 'object' ? settings.permissions : {}
-  settings.permissions = { ...permissions, ask: askRules(protectedPaths(fs.readFileSync(path.join(dir, PROTECTED_LIST_FILE), 'utf8'))) }
+  const now = protectedPaths(fs.readFileSync(path.join(dir, PROTECTED_LIST_FILE), 'utf8'))
+  const permissions = obj(settings.permissions, 'permissions')
+  settings.permissions = { ...permissions, ask: askRulesFor(now, was, texts(permissions.ask, 'permissions.ask')) }
+  if (settings.sandbox !== undefined) {
+    const sandbox = obj(settings.sandbox, 'sandbox'), filesystem = obj(sandbox.filesystem, 'sandbox.filesystem')
+    settings.sandbox = { ...sandbox, filesystem: { ...filesystem, denyWrite: denyWritePaths(now, was, texts(filesystem.denyWrite, 'sandbox.filesystem.denyWrite')) } }
+  }
   fs.writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`)
 }
 
@@ -77,7 +90,7 @@ export function existsExactly(root: string, rel: string): boolean {
   return fs.statSync(at).isDirectory() === rel.endsWith('/')
 }
 
-export interface EditDeps { root?: string; regen?: (dir: string) => Promise<void>; changed?: (dir: string) => Promise<string[]> }
+export interface EditDeps { root?: string; regen?: (dir: string, was: readonly string[]) => Promise<void>; changed?: (dir: string) => Promise<string[]> }
 
 export function protectedEditor(configDir: string, work: AppWork, deps: EditDeps = {}) {
   const file = path.join(configDir, 'protected-edit.json')
@@ -108,7 +121,7 @@ export function protectedEditor(configDir: string, work: AppWork, deps: EditDeps
       // 화면이 보인 목록(도는 앱)과 main의 목록이 다르면, 그새 합친 줄을 지우게 되므로 멈춘다
       if (protectedPaths(old).join('\n') !== before.join('\n') || (beforeLabels && protectedGroups(old).map((g) => g.ko).join('\n') !== beforeLabels.join('\n'))) throw new Error(t('main의 목록이 이 앱의 목록과 다릅니다. 앱을 새 버전으로 올린 뒤 다시 고치세요', 'The list on main differs from this app. Update the app, then edit again'))
       fs.writeFileSync(md, editProtected(old, groups, labels))
-      await regen(dir)
+      await regen(dir, before)
       const other = (await changed(dir)).filter((f) => !mine(f))
       if (other.length) throw new Error(t(`목록과 관계없는 파일이 바뀌어 올리지 않았습니다: ${other.join(', ')}`, `Unrelated files changed, so nothing was pushed: ${other.join(', ')}`))
       s = { ...s, dir, branch, pushing: true }

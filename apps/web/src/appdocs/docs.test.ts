@@ -80,16 +80,23 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
     for (const p of about) expect(all.filter((x) => x === p), p).toHaveLength(1)
   })
   it('에이전트 지침의 화면마다 주소가 하나다', () => {
-    for (const id of ['central', 'project', 'app', 'outside', 'rules', 'skills', 'manage', 'locks']) {
+    for (const id of ['central', 'project', 'app', 'outside', 'forms', 'rules', 'skills', 'manage', 'locks']) {
       const to = guidePageOf(id)!, route = guideRoute(to)
       expect(parseRoute(href(route)), id).toEqual({ page: 'docs', view: 'guides', id })
-      expect(placeOfRoute(model, route), id).toEqual({ tab: 'guides', ...(to.kind === 'env' && { row: id }) })
+      expect(placeOfRoute(model, route), id).toEqual({ tab: 'guides', ...((to.kind === 'env' || id === 'forms') && { row: id }) })
       if (to.kind === 'bundle') expect(model.bundle('guides', id)?.docs.length, id).toBeGreaterThan(0)
     }
     expect(guidePageOf('nowhere')).toBeUndefined()
     // 왼쪽 하위 줄을 누르면 그 줄이 켜진다
     const agents = { path: 'AGENTS.md', title: { ko: 'a', en: 'a' }, summary: null, envs: [], about: null }
-    for (const s of guideSubs({ envs: [], docs: { agents, forms: { ...agents, path: '.agents/forms.md' }, rules: [], skills: [], design: null, manage: [], about: [] } })) expect(placeOfRoute(model, s.to.kind === 'doc' ? model.routeOf(s.to.path) : guideRoute(s.to))?.row).toBe(s.key)
+    for (const s of guideSubs({ envs: [], docs: { agents, forms: [{ ...agents, path: '.agents/forms/README.md' }], rules: [], skills: [], design: null, manage: [], about: [] } })) expect(placeOfRoute(model, s.to.kind === 'doc' ? model.routeOf(s.to.path) : guideRoute(s.to))?.row).toBe(s.key)
+  })
+  it('양식 하나였던 옛 글과 폴더의 주소는 「양식」 화면을 열고, 양식 하나는 그 글을 연다', () => {
+    for (const old of ['.agents%2Fforms.md', '.agents/forms.md', '.agents%2Fforms', '.agents%2Fforms%2F']) expect(parseRoute(`#/docs/doc/${old}`), old).toEqual({ page: 'docs', view: 'guides', id: 'forms' })
+    for (const p of under('.agents/forms')) {
+      expect(parseRoute(href(model.routeOf(p)!)), p).toEqual({ page: 'docs', view: 'doc', id: p })
+      expect(placeOfRoute(model, model.routeOf(p)!), p).toMatchObject({ tab: 'guides', row: 'forms' })
+    }
   })
   it('C3 관리자 앱이 아니면 앱 소개만 보인다', () => {
     const m = docsModel({ list: { ...list, source: 'bundle', admin: false, locks: null, docs: [] }, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })

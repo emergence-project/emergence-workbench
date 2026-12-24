@@ -38,8 +38,8 @@ export function placeOfRoute(model: DocsModel, route: Route): Place | undefined 
   if (route.view === 'ask') return { tab: HOME_TAB }
   if (route.view === 'todo') return { tab: STATUS_TAB }
   if (route.view === 'area') return route.tab ? { tab: route.tab } : undefined
-  // 지침의 묶음과 잠긴 글 목록은 하위 줄이 없다: 탭이 켜진다
-  if (route.view === GUIDES_TAB) return { tab: GUIDES_TAB, ...(route.id && guidePageOf(route.id)?.kind === 'env' && { row: route.id }) }
+  // 하위 줄은 환경과 양식뿐이다. 나머지 묶음과 잠긴 글 목록에서는 탭이 켜진다
+  if (route.view === GUIDES_TAB) return { tab: GUIDES_TAB, ...(route.id && (guidePageOf(route.id)?.kind === 'env' || model.bundle(GUIDES_TAB, route.id, true)) && { row: route.id }) }
   return { tab: route.view, ...(route.id && { row: route.id }) }
 }
 

@@ -19,7 +19,7 @@ export const NameEntry = z.object({
   code: Text.optional(),
   /** 근거: 사용자 결정의 날짜나, 뜻을 옮겨 온 파일 */
   source: Text.optional(),
-  /** screen이면 화면 요소 이름(소개 › 화면 요소 이름이 보인다), field면 양식의 칸 이름(.agents/forms.md). 없으면 낱말 */
+  /** screen이면 화면 요소 이름(소개 › 화면 요소 이름이 보인다), field면 양식의 칸 이름(.agents/forms/field-names.md). 없으면 낱말 */
   kind: z.enum(['screen', 'field']).optional(),
 }).strict()
 export type NameEntry = z.infer<typeof NameEntry>

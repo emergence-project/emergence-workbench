@@ -182,6 +182,8 @@ export function parseRoute(hash: string): Route {
   }
   if (parts[0] === 'docs') {
     const params = new URLSearchParams(query), from = params.get('from'), tab = params.get('tab')
+    // 양식은 글 하나였다가 폴더로 나눴다 (명세 133): 옛 글과 폴더의 주소는 「양식」 화면으로
+    if (parts[1] === 'doc' && /^\.agents\/forms(\.md|\/)?$/.test(parts.slice(2).join('/'))) return { page: 'docs', view: 'guides', id: 'forms' }
     // 경로의 빗금은 %2F로 적지만, 손으로 적은 주소의 빗금도 받는다
     return { page: 'docs', ...(parts[1] && { view: parts[1] }), ...(parts[2] && { id: parts.slice(2).join('/') }), ...(from && { from }), ...(tab && { tab }) }
   }
