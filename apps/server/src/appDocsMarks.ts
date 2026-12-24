@@ -4,17 +4,32 @@
  * - 「확인함」은 앱이 연 PR의 설명에 조건의 글의 해시와 함께 적어야 센다. 그래서 맡은 대화의 브랜치에 더하지 않고 늘 앱의 PR로 보낸다
  * - 조건은 번호와 해시로 고른다: 화면을 본 뒤 조건의 글이 바뀌었으면 적지 않는다
  */
-import { conditionIn, confirmCondition, reopenedPath, rejectCondition, reopenSpec, repickCondition, type Pressed } from '@rw/core'
+import { conditionIn, confirmCondition, reopenedPath, rejectCondition, reopenSpec, repickCondition, type ConditionPick, type Pressed, type Reviewed } from '@rw/core'
 import type { AppDocWriteBody } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
 import type { DocNow } from './appDocs.js'
-import { quoted, type Did, type Note } from './appDocsJob.js'
+import { quoted, type Did, type Job, type Note } from './appDocsJob.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
 export type MarkBody = Extract<AppDocWriteBody, { op: 'confirm' | 'reject' | 'repick' | 'reopen' }>
 export const isMark = (b: { op: string }): b is MarkBody => ['confirm', 'reject', 'repick', 'reopen'].includes(b.op)
 export interface MarkStep { did: Did; line: string; permit: string; notes: z.infer<typeof Note>[]; pressed: Record<string, Pressed | null>; opened: string | null }
+
+/** 아직 받지 못한 글에서 누른 것과 옮길 자리: 합쳐지기 전에도 화면의 수가 바로 맞게 */
+export function marksOn(jobs: readonly Job[], p: string): { pressed: Job['pressed']; opened: string | null } {
+  const on = jobs.filter((j) => j.path === p && !j.landed && j.state !== 'changed' && j.from === null)
+  return { pressed: Object.fromEntries(on.flatMap((j) => Object.entries(j.pressed))), opened: on.flatMap((j) => j.opened ?? []).at(-1) ?? null }
+}
+/** 확인 대화의 결과를 적는 일: 어긋난 것이 있으면 맡은 대화에 알린다 */
+export function reviewStep(p: string, results: readonly Reviewed[], tries: readonly ConditionPick[], day: string): MarkStep {
+  const bad = results.filter((r) => !r.ok)
+  return {
+    did: 'review', pressed: {}, opened: null, permit: `${day} 확인 대화의 결과만 앱이 적음`,
+    line: `${day} ${results.length ? `확인한 결과: ${results.map((r) => `${r.id} ${r.ok ? '맞음' : `어긋남 — ${quoted(r.text).slice(0, 200)}`}`).join(' · ')}` : `해 볼 방법의 초안을 적음: ${tries.map((x) => x.id).join(' · ')}`}`,
+    notes: bad.length ? [{ open: false, text: `${t(`다른 에이전트가 명세를 확인해 어긋난 조건을 찾았습니다: ${p}`, `Another agent checked the spec and found conditions that do not hold: ${p}`)}\n${bad.map((r) => `- ${r.id}: ${r.text}`).join('\n')}\n${t('앱이 그 조건의 [x]를 지웠습니다. 고친 뒤 새 근거와 [x]를 적어 주세요.', 'The app cleared the [x] of those conditions. Fix them, then write new evidence and the [x].')}` }] : [],
+  }
+}
 
 const no = (ko: string, en: string) => new WorkbenchError(409, t(ko, en))
 /** 그만두거나 다른 명세로 바뀐 것은 조건으로 끝난 것이 아니다 */

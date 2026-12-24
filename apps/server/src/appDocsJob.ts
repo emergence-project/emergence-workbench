@@ -12,6 +12,7 @@ import { writePlace } from './agentPlaces.js'
 import { DOC_PR, savedLine, sha256 } from './appDocsApproval.js'
 import type { AppWork } from './appWorktree.js'
 import { gitBuffer, git, GIT_TIMEOUT } from './git.js'
+import { writeIn } from './gitBox.js'
 import { highRiskFiles } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -81,6 +82,16 @@ export function safeFile(dir: string, rel: string): string {
   try { st = fs.lstatSync(file) } catch { throw bad() }
   if (!st.isFile() || (st.mode & REGULAR) !== 0o100000 || fs.realpathSync(file) !== path.join(fs.realpathSync(dir), rel)) throw bad()
   return file
+}
+/** 고친 글들을 작업 폴더에 적는다 */
+export async function writeOut(dir: string, j: Job): Promise<void> {
+  for (const [p, f] of Object.entries(j.files)) {
+    if (!j.opened || p !== j.path) { safeFile(dir, p); await writeIn(dir, p, f.after); continue }
+    // 「다시 열기」: `archive/`에서 꺼내 옮긴다. 두 번째로 올릴 때는 이미 옮겨 있다
+    if (fs.existsSync(path.join(dir, p))) fs.rmSync(safeFile(dir, p))
+    await writeIn(dir, j.opened, f.after)
+    safeFile(dir, j.opened)
+  }
 }
 export const digest = (j: Job) => sha256(Object.entries(j.files).sort(([a], [b]) => (a < b ? -1 : 1)).map(([p, f]) => `${p}\0${f.after}`).join('\0'))
 export const messageOf = (e: unknown) => {
