@@ -52,11 +52,11 @@ export function docTurns(list: AppDocs | undefined): DocTurn[] {
 export const askRoute = (id: string): Route => ({ page: 'docs', view: 'ask', id })
 export const todoRoute = (id?: string): Route => ({ page: 'docs', view: 'todo', ...(id && { id }) })
 /** 갈래의 이름과 뜻 한 줄 (문서 홈 · 알림) */
-export const TURN: { kind: DocTurn['kind']; name: string; note?: string }[] = [
-  { kind: 'approve', name: t('승인할 글', 'To approve') },
-  { kind: 'ask', name: t('정할 것', 'To decide'), note: t('답해야 일이 이어집니다', 'Work waits for your answer') },
-  { kind: 'check', name: t('확인 항목', 'To check'), note: t('다 만든 것을 써 봅니다', 'Try what has been built') },
-  { kind: 'mine', name: t('내가 할 일', 'My to-dos'), note: t('에이전트가 대신할 수 없습니다', 'Agents cannot do these for you') },
+export const TURN: { kind: DocTurn['kind']; ui: string; name: string; note?: string }[] = [
+  { kind: 'approve', ui: '승인할 글', name: t('승인할 글', 'To approve') },
+  { kind: 'ask', ui: '정할 것', name: t('정할 것', 'To decide'), note: t('답해야 일이 이어집니다', 'Work waits for your answer') },
+  { kind: 'check', ui: '확인 항목', name: t('확인 항목', 'To check'), note: t('다 만든 것을 써 봅니다', 'Try what has been built') },
+  { kind: 'mine', ui: '내가 할 일', name: t('내가 할 일', 'My to-dos'), note: t('에이전트가 대신할 수 없습니다', 'Agents cannot do these for you') },
 ]
 export const turnCount = (turns: readonly DocTurn[]) => turns.reduce((sum, x) => sum + x.n, 0)
 

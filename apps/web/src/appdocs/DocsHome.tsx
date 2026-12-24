@@ -40,7 +40,7 @@ function Turns({ model }: { model: DocsModel }) {
   </Sec>
 }
 /** 승인할 글과 내가 할 일은 모두, 나머지는 세 줄까지 보이고 펼친다 */
-function TurnGroup({ model, kind: { kind, name, note }, rows }: { model: DocsModel; kind: (typeof TURN)[number]; rows: DocTurn[] }) {
+function TurnGroup({ model, kind: { kind, ui, name, note }, rows }: { model: DocsModel; kind: (typeof TURN)[number]; rows: DocTurn[] }) {
   const [all, setAll] = useState(false)
   if (!rows.length) return null
   const long = (kind === 'ask' || kind === 'check') && rows.length > SHORT + 1, shown = long && !all ? rows.slice(0, SHORT) : rows
@@ -48,7 +48,7 @@ function TurnGroup({ model, kind: { kind, name, note }, rows }: { model: DocsMod
     const at = x.kind === 'approve' ? model.row(x.path, x.from)?.sources[0] : undefined, doc = x.doc === 'goal' ? t('목표', 'Goal') : x.doc === 'spec' ? t('명세', 'Spec') : t('할 일', 'To-do')
     return x.kind === 'mine' ? undefined : [doc, x.of, at && sourceName(at), x.n > 1 && `${name} ${x.n}`].filter(Boolean).join(' · ')
   }
-  return <ul className="now-list" data-ui={name}>
+  return <ul className="now-list" data-ui={ui}>
     <li className="side-label">{name} {turnCount(rows)}{note && <span className="ad-note"> · {note}</span>}</li>
     {shown.map((x) => <NowRow key={x.key} ui="내 차례 글 줄" item={x.title} full={x.title} onOpen={() => go(x.to)} mark={<span className="g blocked" role="img" aria-label={t('내 차례', 'Your turn')} />} title={x.title} sub={sub(x)} />)}
     {long && <li><TextButton sm className="muted ad-more" data-ui="모두 보기" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('세 줄만 보기 ▴', 'Show three ▴') : kind === 'check' ? t(`명세 ${rows.length}개 모두 보기 ▾`, `Show all ${rows.length} specs ▾`) : t(`${rows.length}개 모두 보기 ▾`, `Show all ${rows.length} ▾`)}</TextButton></li>}
