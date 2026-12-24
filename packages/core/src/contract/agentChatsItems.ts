@@ -343,6 +343,8 @@ export const ChatRow = z.object({
   /** 앱 고치기 대화: 작업 폴더의 브랜치와 연 PR */
   branch: z.string().optional(),
   pr: z.object({ number: z.number(), url: z.string() }).strict().optional(),
+  /** 지금 맡은 명세의 경로 (작업 설명의 끝나지 않은 작업이 가리키는 명세가 하나일 때, 명세 133 PR 4): 목록의 줄 · 제목 옆 */
+  spec: z.string().optional(),
   /** 앱 고치기 대화가 맡은 피드백 (status.yaml · reviews.yaml의 키). 피드백 하나에 대화 하나 (12/2). bundle은 옛 묶음 대화(11/19 ~ 12/2)의 모든 키 */
   feedback: z.string().optional(),
   bundle: z.array(z.string()).optional(),

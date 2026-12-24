@@ -20,16 +20,49 @@ export const WORK_SAID_MAX = 1000
 /** 작업 하나에 이어 두는 「내 말」의 수: 넘으면 오래된 말부터 빼고 정리된 말로 남긴다 (오래 가는 대화의 work 칸이 끝없이 커지지 않게) */
 export const WORK_FROM_MAX = 30
 
-/** 그 작업의 원본 (있으면 화면은 요약과 링크만 둔다): spec = 대화의 작업 폴더 기준 파일 경로, task = 프로젝트의 작업 노트 id, feedback = 피드백 키, pr = PR 번호 */
+/** 그 작업의 원본 (있으면 화면은 요약과 링크만 둔다): spec = 대화의 작업 폴더 기준 파일 경로, task = 프로젝트의 작업 노트 id, feedback = 피드백 키, pr = PR 번호, todo = 할 일 한 줄 (명세 133 PR 4) */
 const WorkLinksKept = z.object({
   spec: z.string().trim().min(1).max(300).optional(),
   task: z.string().trim().min(1).max(200).optional(),
   feedback: z.string().trim().min(1).max(200).optional(),
   pr: z.number().int().positive().optional(),
+  todo: z.string().trim().min(1).max(200).optional(),
 })
 /** 도구가 받는 모양 (모르는 칸은 거절한다) */
 export const WorkLinks = WorkLinksKept.strict()
 export type WorkLinks = z.infer<typeof WorkLinks>
+
+// ---------- PR과 명세를 잇는 줄 (명세 133 PR 4) ----------
+
+/** 명세 파일의 경로 (저장소 기준). 번호는 겹친 일이 있어 경로로 가리킨다 */
+export const SPEC_PATH = /^\.agents\/specs\/(?:archive\/)?(?!README\.md$)[^\s/\\`]+\.md$/
+export const SPEC_UNIT_MAX = 80
+/** PR 하나가 맡은 명세와 단위 (예: 「PR 4」). 단위를 적지 않은 줄도 읽는다 */
+export interface SpecLink { spec: string; unit?: string }
+const SPEC_LINE = /^[ \t]*(?:[-*][ \t]+)?명세:[ \t]*(.+?)[ \t]*$/
+
+const readSpecLine = (one: string): SpecLink | undefined => {
+  const m = SPEC_LINE.exec(one)
+  if (!m) return undefined
+  const [spec = '', ...rest] = m[1]!.replace(/`/g, '').split(/\s+·\s+/).map((x) => x.trim())
+  const unit = rest.join(' · ').slice(0, SPEC_UNIT_MAX).trim()
+  return SPEC_PATH.test(spec) ? { spec, ...(unit && { unit }) } : undefined
+}
+/** PR 설명의 `명세: <경로> · <단위>` 줄. 첫 줄만 읽는다 (PR 하나는 단위 하나). 주석과 경로가 아닌 글은 지나친다 */
+export function specLinkOf(body: string): SpecLink | undefined {
+  for (const one of body.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) { const l = readSpecLine(one); if (l) return l }
+  return undefined
+}
+export const specLine = (l: SpecLink): string => `명세: ${l.spec}${l.unit ? ` · ${l.unit}` : ''}`
+/** 설명의 명세 줄을 이것 하나로 맞춘다. 이미 같은 줄이 있으면 그대로 */
+export function withSpecLine(body: string, l: SpecLink): string {
+  const now = specLinkOf(body)
+  if (now && now.spec === l.spec && now.unit === l.unit) return body
+  const rest = body.split(/\r?\n/).filter((one) => !readSpecLine(one)).join('\n').trim()
+  return rest ? `${specLine(l)}\n\n${rest}` : specLine(l)
+}
+/** 같은 명세인가: archive로 옮겨도 같은 글이다 */
+export const sameSpec = (a: string, b: string): boolean => a.replace('/archive/', '/') === b.replace('/archive/', '/')
 
 /** 작업이 나온 말: at = 그 말의 시각(대화 글의 at), text = 원문 */
 export const WorkSaid = z.object({ at: z.string(), text: z.string() }).strict()
@@ -112,7 +145,7 @@ export type WorkOrderBody = z.infer<typeof WorkOrderBody>
 /** 걸린 최신 검사: source = 확인한 뒤에 명세 · 작업 노트가 바뀜, stage = 적힌 단계와 PR 상태가 다름 */
 export const WORK_STALE = ['source', 'stage'] as const
 
-/** 화면의 작업 한 줄. sourced = 원본(명세 · 작업 노트 · 피드백 · PR)이 따로 있어 요약과 링크만 둔다, stale = 걸린 검사와 그 까닭 한 줄 */
+/** 화면의 작업 한 줄. sourced = 원본(명세 · 작업 노트 · 피드백 · 할 일 · PR)이 따로 있어 요약과 링크만 둔다, stale = 걸린 검사와 그 까닭 한 줄 */
 export const WorkRow = z.object({
   id: z.string(),
   title: z.string(),
@@ -127,6 +160,7 @@ export const WorkRow = z.object({
   spec: z.string().optional(),
   task: z.object({ rid: z.string(), id: z.string() }).strict().optional(),
   feedback: z.string().optional(),
+  todo: z.string().optional(),
   pr: z.object({ number: z.number(), url: z.string().optional() }).strict().optional(),
   sourced: z.literal(true).optional(),
   stale: z.array(z.object({ kind: z.enum(WORK_STALE), why: z.string() }).strict()).optional(),

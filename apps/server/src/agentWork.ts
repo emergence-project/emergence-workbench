@@ -11,7 +11,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { DEBATE_RID, type ChatItem } from '@rw/core/contract/agentChats'
-import { WORK_FROM_MAX, WORK_ITEMS_MAX, WORK_SAID_MAX, WORK_SKIPPED_MAX, WorkNote, type WorkBoard, type WorkItem, type WorkNoteBody, type WorkRow, type WorkSaid } from '@rw/core/contract/agentWork'
+import { WORK_FROM_MAX, WORK_ITEMS_MAX, WORK_SAID_MAX, WORK_SKIPPED_MAX, WorkNote, type WorkBoard, type WorkItem, type WorkLinks, type WorkNoteBody, type WorkRow, type WorkSaid } from '@rw/core/contract/agentWork'
 import { WORK_TELL_HEAD } from './agentWorkText.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -149,8 +149,29 @@ export function orderedItems(w: WorkNote): WorkItem[] {
   return [...first, ...w.items.filter((x) => by.has(x.id))]
 }
 
-/** 원본이 따로 있는 작업인가 (명세 · 작업 노트 · 피드백 · PR): 화면은 요약과 링크만 두고, 바꿀 것 · 완료 조건 · 건드릴 영역은 그 원본에 있다 */
+/** 원본이 따로 있는 작업인가 (명세 · 작업 노트 · 피드백 · 할 일 · PR): 화면은 요약과 링크만 두고, 바꿀 것 · 완료 조건 · 건드릴 영역은 그 원본에 있다 */
 export const sourced = (x: Pick<WorkItem, 'links'>): boolean => !!x.links && Object.values(x.links).some((v) => v !== undefined)
+
+const links = new WeakMap<object, string | undefined>()
+/** 이 대화가 지금 맡은 명세 (목록의 줄 · 제목 옆 · PR의 명세 줄): 끝나지 않은 작업이 가리키는 명세가 하나일 때만. 목록을 그릴 때마다 부르므로 읽은 것을 기억한다 (work 칸은 고칠 때마다 새 객체다) */
+export function specHeld(c: Pick<WorkHost, 'work'>): string | undefined {
+  if (!c.work || typeof c.work !== 'object') return undefined
+  if (links.has(c.work)) return links.get(c.work)
+  const specs = new Set(noteOf(c)?.items.filter(open).flatMap((x) => x.links?.spec ?? []))
+  const one = specs.size === 1 ? [...specs][0] : undefined
+  links.set(c.work, one)
+  return one
+}
+
+/** 앱이 대화를 열며 넣는 첫 작업 (명세 133 PR 4): 출처의 링크를 채우고 첫 말을 그 작업에 잇는다. 고친 새 목록을 돌려준다 */
+export function seededNote(c: Pick<WorkHost, 'items' | 'work'>, title: string, from: WorkLinks, env: WorkEnv, at: string): WorkNote | undefined {
+  const w = noteOf(c)
+  if (!w) return undefined
+  w.next = (w.next ?? w.items.length) + 1
+  const seen = seenOf({ links: from }, env)
+  w.items.push({ id: `w${w.next}`, title: clip(title, 80), stage: 'doing', from: saidSince(c, w).map(saidOf), links: from, checked: at, ...(seen && { seen }) })
+  return w
+}
 
 /** 다른 PR 번호의 주소: 이 대화의 PR 주소에서 번호만 바꾼다 */
 const prUrl = (c: Pick<WorkHost, 'pr'>, n: number): string | undefined => (c.pr ? (c.pr.number === n ? c.pr.url : c.pr.url.replace(/\/\d+\/?$/, `/${n}`)) : undefined)
@@ -167,7 +188,7 @@ function rowOf(x: Shown, c: WorkHost, env: WorkEnv): WorkRow {
     id: x.id, title: x.title, stage: x.stage, ...(x.brief && { brief: x.brief }), ...(x.now && { now: x.now }),
     ...(!has && x.change && { change: x.change }), ...(!has && x.done && { done: x.done }), ...(!has && x.areas && { areas: x.areas }), ...(x.place && { place: x.place }),
     said: x.from.map((f) => ({ ...f })),
-    ...(l?.spec && { spec: l.spec }), ...(l?.task && !c.rid.startsWith('_') && { task: { rid: c.rid, id: l.task } }), ...(l?.feedback && { feedback: l.feedback }),
+    ...(l?.spec && { spec: l.spec }), ...(l?.task && !c.rid.startsWith('_') && { task: { rid: c.rid, id: l.task } }), ...(l?.feedback && { feedback: l.feedback }), ...(l?.todo && { todo: l.todo }),
     ...(l?.pr !== undefined && { pr: { number: l.pr, ...(url && { url }) } }),
     ...(has && { sourced: true as const }), ...(stale.length && { stale }),
   }
