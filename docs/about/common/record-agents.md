@@ -21,6 +21,7 @@ code:
   - apps/server/src/instructions.ts
   - packages/core/src/note-fix.ts
 mcp: [list_records, add_record, answer_record]
+was: [project/record-agents]
 ---
 <!-- ko -->
 - 글에 @claude(또는 @codex · @gemini)를 적은 메모는 그 에이전트에게 넘어가고, 에이전트는 읽기만 하고 메모 아래에 답합니다. 부른 메모는 설정 › 에이전트의 「질문 처리」와 상관없이 바로 넘어갑니다.

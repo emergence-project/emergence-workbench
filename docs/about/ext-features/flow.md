@@ -27,6 +27,7 @@ code:
   - apps/server/src/problem*.ts
   - apps/web/src/problemLayout.ts
 mcp: [problems, problem_brief, problem_read]
+was: [project/flow]
 ---
 <!-- ko -->
 - **읽기만 합니다**(12/23): 새 질문은 「작업」에서 시작합니다. 화면에는 쓰는 단추가 없고, 서버는 흐름을 쓰는 요청을 거절하며, 에이전트 도구는 읽기 넷만 남았습니다. 흐름은 내 차례에 들지 않습니다. `workbench/problems/`의 파일은 그대로 둡니다. 앱 서버 없이 쓰는 명령 `pnpm agent:problem`은 아직 쓸 수 있습니다.

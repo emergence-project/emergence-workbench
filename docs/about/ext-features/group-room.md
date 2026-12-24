@@ -17,11 +17,12 @@ code:
   - apps/server/src/routes/agentRoom.ts
   - apps/web/src/CentralRoom.tsx
   - packages/core/src/chat-room.ts
+was: [agents/group-room]
 ---
 <!-- ko -->
 - **중앙 = 여럿이 말하는 방**(11/20): 방에 있는 에이전트와 권한이 중앙 머리 아래에 보입니다. **방장**은 **수정**(하위 대화 · 파일 · PR)을 가진 사람이고 지금은 Claude입니다. 다른 사람은 **답변**(부르면 방에서 답함) 또는 **읽기**(부르면 접힌 요약)이고, 파일은 고치지 않습니다. 처음 방은 Claude(수정)와 Codex(답변)입니다.
 - **받는 이**: 그냥 말하면 방장만, `@Codex`처럼 부르면 그 사람만(방장은 답하지 않음), `@모두`(`@all`도 같음)면 모두가 받고 방장이 마지막에 정리합니다. 입력란에서 @를 누르면 방 사람과 「모두」가 먼저 나오고, 지금 누가 받는지가 입력란 아래에 보입니다.
-- **각자 답**: 여럿을 부르면 각자 그 말까지의 같은 대화만 보고 서로의 답을 보지 않은 채 동시에 답하고, 방장만 다 나온 뒤 모두의 답을 봅니다. 다음 차례부터는 앞 답들도 방 대화로 함께 봅니다. 서로 비판하게 하려면 [토론](#/about/agents/debate)을 엽니다. 방장이 아직 못 본 다른 사람의 답은 다음에 방장에게 말할 때 함께 갑니다.
+- **각자 답**: 여럿을 부르면 각자 그 말까지의 같은 대화만 보고 서로의 답을 보지 않은 채 동시에 답하고, 방장만 다 나온 뒤 모두의 답을 봅니다. 다음 차례부터는 앞 답들도 방 대화로 함께 봅니다. 서로 비판하게 하려면 [토론](#/about/ext-features/debate)을 엽니다. 방장이 아직 못 본 다른 사람의 답은 다음에 방장에게 말할 때 함께 갑니다.
 - **방장이 묻고 초대하기**: 방장도 다른 사람에게 물을 수 있고(한 번에 방 규칙의 수까지, 처음 2), 방 규칙이 허락하면 읽기 · 답변으로 초대합니다. 그때 방에 「Claude가 Gemini를 읽기로 초대 · 까닭: …」 한 줄이 남고, 사용자는 바로 내보낼 수 있습니다.
 - **참가와 권한**: 중앙의 「이 대화」 패널에서 에이전트마다 권한을 바꾸거나 내보내고, 방 규칙(방장이 초대 · 새로 들어올 때 권한 · 방장이 한 번에 부르는 수)을 정합니다. 방에는 사용자 빼고 넷까지 둡니다. 수정(방장)을 다른 에이전트에게 넘기는 것은 다음 단계입니다.
 - **실험**(12/2): 새 설치(이 컴퓨터에서 처음 켠 앱)에서는 꺼져 있어 중앙은 방장 혼자입니다. 방 사람 줄 · 참가와 권한 · 입력란 @ 메뉴의 방 사람 · `/토론` · 토론 기록이 없고, `@Codex`나 `/토론`도 보통 말로 중앙에게 갑니다. 중앙의 첫 안내에도 방 · 토론 줄이 없고 방 도구(`room_ask` · `room_invite` · `room_remove` · `debate_open`)와 방 · 토론 API도 없습니다. 그 전부터 쓰던 맥은 켜져 있습니다. 아직 플러그인이 아니라 설정 › 기능에 줄이 없고, 켜짐은 설정 파일 `plugins:`의 `group-room` 한 줄입니다([단체방 · 토론 확장](#/about/ext/group-room)).
@@ -55,7 +56,7 @@ code:
 <!-- en -->
 - **Central is a room** (11/20): the agents in the room and their permissions show under Central's head. The **host** is the one with **edit** (sub-conversations, files, pull requests), now Claude. Others have **answer** (answer in the room when called) or **read** (a folded summary when called), and do not change files. A new room has Claude (edit) and Codex (answer).
 - **Recipients**: a plain message goes to the host only, `@Codex` goes only to Codex (the host does not answer), and `@모두` (or `@all`) goes to everyone, with the host answering last to sum up. Typing @ in the input lists room members and "all" first, and who will receive the message shows under the input box.
-- **Answer alone**: when several are called, each sees the same conversation up to the user's message and answers at the same time without seeing the others; only the host sees them all, once they are in. From the next turn on those answers are part of the room conversation. For critique, open a [debate](#/about/agents/debate). Answers the host has not seen go along the next time the user talks to the host.
+- **Answer alone**: when several are called, each sees the same conversation up to the user's message and answers at the same time without seeing the others; only the host sees them all, once they are in. From the next turn on those answers are part of the room conversation. For critique, open a [debate](#/about/ext-features/debate). Answers the host has not seen go along the next time the user talks to the host.
 - **The host asks and invites**: the host can also ask members (as many at once as the room rule allows, 2 at first) and, if the rules let it, invite with read or answer. The room then shows "Claude invited Gemini (read) · Why: …", and the user can remove it at once.
 - **Members and permissions**: in Central's This conversation panel, change each agent's permission or remove it, and set the room rules (host may invite, permission for newcomers, how many the host calls at once). The room holds up to four besides the user. Handing edit (the host role) to another agent comes next.
 - **Experiment** (12/2): on a new install (the first time the app runs on a computer) it is off and Central is the host alone. There is no room members row, no Members and permissions, no room members in the @ menu, no `/debate` and no debate log, and `@Codex` or `/debate` go to Central as ordinary words. Central's first brief has no room or debate lines, and there are no room tools (`room_ask`, `room_invite`, `room_remove`, `debate_open`) or room and debate API. A Mac already in use keeps them on. It is not a plugin yet, so there is no row in Settings › Features; whether it is on is one `group-room` line in the settings file's `plugins:` ([Group room and debate extension](#/about/ext/group-room)).

@@ -9,12 +9,11 @@ export const setAboutParts = (list: AboutPart[]) => { parts = list }
 /** 절의 주소 이름 (#/about/<쪽>/<이것>): id가 없으면 쪽 안의 순서(1부터) */
 export const sectionAnchor = (sec: AboutSection, i: number) => sec.id ?? String(i + 1)
 
-/** 절 키 "<폴더>/<파일>" → 목차에서 그 절이 있는 쪽 · 자리 · 차례 (12/7: 목차를 바꿔도 파일은 옮기지 않으니 폴더가 쪽 id라고 가정하지 않는다) */
+/** 절 키 "<폴더>/<파일>" → 목차에서 그 절이 있는 쪽 · 자리 · 차례. 폴더는 쪽 id가 아니다. 파일을 옮기기 전의 키(was)로도 찾는다 (명세 133) */
 export function aboutPlaceOf(key: string): { part: string; anchor: string; order: number } | undefined {
-  let order = 0
-  for (const p of parts) for (const [i, sec] of (p.sections ?? []).entries()) {
-    if (sec.key === key) return { part: p.id, anchor: sectionAnchor(sec, i), order }
-    order++
-  }
-  return undefined
+  const all = parts.flatMap((p) => (p.sections ?? []).map((sec, i) => ({ sec, part: p.id, anchor: sectionAnchor(sec, i) })))
+  const now = all.findIndex((x) => x.sec.key === key)
+  const order = now >= 0 ? now : all.findIndex((x) => x.sec.was?.includes(key))
+  const at = all[order]
+  return at && { part: at.part, anchor: at.anchor, order }
 }

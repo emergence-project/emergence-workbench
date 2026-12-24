@@ -20,6 +20,7 @@ code:
   - apps/web/src/ObsidianMarkdown.tsx
   - apps/web/src/api/study.ts
   - apps/server/src/mcpLibraryReads.ts
+was: [knowledge/study]
 ---
 <!-- ko -->
 - 책 · 강의마다 끝낸 장 수 / 전체 장 수를 보입니다.

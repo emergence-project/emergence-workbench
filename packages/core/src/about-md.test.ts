@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ABOUT_DECISION_MAX, aboutCardProblems, aboutDecisionParts, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, aboutGlobMatch, aboutInline, aboutLineText, aboutWithSource, aboutYaml, parseAboutMd, type AboutMd } from './about-md.js'
+import { ABOUT_DECISION_MAX, aboutCardProblems, aboutDecisionParts, aboutExtensionsOf, aboutFeaturesOf, aboutGlobMatch, aboutInline, aboutLineText, aboutWithSource, aboutYaml, parseAboutMd, type AboutMd } from './about-md.js'
+import { aboutDecisions } from './about-decisions.js'
 
 const SAMPLE = `---
 id: edits
@@ -88,7 +89,6 @@ describe('소개 절 파일: 말없이 글이 바뀌지 않는다 (검토 11/27)
     expect(t('- x\n\n  떨어진 줄\n<!-- en -->\n- y')).toThrow(/항목/)
     expect(t('- x\n---\n<!-- en -->\n- y')).toThrow(/항목/)
     expect(t('- x\n<!-- en -->\n- y\n<!-- en -->\n- z')).toThrow(/하나/)
-    expect(t('- x')).toThrow(/하나/)
   })
 })
 
@@ -115,6 +115,23 @@ describe('소개 절 파일: 스킬과 정본 파일 (skill · source, 12/7)', (
     expect(aboutWithSource(head('id: x'), () => undefined)).toBe(head('id: x'))
     expect(() => aboutWithSource(md, () => undefined)).toThrow(/source/)
     expect(() => aboutWithSource(md.replace('summary:\n', 'summary:\n  ko: 둘\n'), (f) => files[f])).toThrow(/summary\.ko/)
+  })
+})
+
+describe('영어가 없는 절 (명세 133)', () => {
+  it('제목 · 요약 · 본문의 영어 자리에 한국어를 넣고 untranslated를 단다', () => {
+    const m = parseAboutMd('---\ntitle: 새 글\nsummary: 한 줄, 요약입니다.\ncode: [a.ts]\n---\n- 본문\n### 결정\n- 정함\n')
+    expect(m).toMatchObject({ title: { ko: '새 글', en: '새 글' }, summary: { ko: '한 줄, 요약입니다.', en: '한 줄, 요약입니다.' }, untranslated: true })
+    expect(m.en).toEqual(m.ko)
+    expect(m.ko.items.map(aboutLineText)).toEqual(['본문'])
+  })
+  it('일부만 영어여도 untranslated, 다 있으면 달지 않는다', () => {
+    expect(parseAboutMd('---\ntitle: { ko: 가, en: A }\nsummary: 요약\n---\n- 본문\n<!-- en -->\n- Body\n')).toMatchObject({ title: { en: 'A' }, summary: { en: '요약' }, untranslated: true })
+    expect(parseAboutMd(SAMPLE).untranslated).toBeUndefined()
+  })
+  it('한국어 제목이 없거나 <!-- en -->이 둘이면 던진다', () => {
+    expect(() => parseAboutMd('---\ntitle: { en: A }\n---\n- 본문\n')).toThrow('title')
+    expect(() => parseAboutMd('---\ntitle: 가\n---\n- 본문\n<!-- en -->\n- a\n<!-- en -->\n- b\n')).toThrow('하나만')
   })
 })
 
@@ -189,6 +206,9 @@ describe('소개 카드 (12/7 소개 기준)', () => {
       [2, 'a/one', 1, '2026-12-01', '2026-12-01 same day'],
       [3, 'b/two', 0, '2026-12-01', '2026-12-01 later'],
     ])
+    // 옮긴 절은 처음 키로 세워 번호가 그대로다 (명세 133)
+    const moved = new Map([['z/one', { ...all.get('a/one')!, was: ['a/one'] }], ['b/two', all.get('b/two')!]])
+    expect(aboutDecisions(moved).map((d) => d.key)).toEqual(['b/two', 'z/one', 'b/two'])
   })
 
   it('카드끼리: 기능 표 · 붙는 확장을 모으고, 없는 곳을 가리키면 알린다', () => {

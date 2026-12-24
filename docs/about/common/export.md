@@ -25,6 +25,7 @@ code:
   - apps/server/src/routes/latexSetup.ts
   - apps/web/src/api/latex.ts
   - packages/core/src/latex-setup.ts
+was: [notes/export]
 ---
 <!-- ko -->
 - 앱은 컴파일과 내보내기 때 프로젝트의 LaTeX 서식으로 PDF를 만듭니다. 노트 파일은 바뀌지 않습니다.

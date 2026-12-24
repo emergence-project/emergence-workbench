@@ -21,6 +21,7 @@ code:
   - apps/web/src/api/verification.ts
   - apps/web/src/styles/verification.css
   - apps/server/src/templates.ts
+was: [project/verification]
 ---
 <!-- ko -->
 - **열면 할 일만 보입니다.** 할 일은 「판정 대기」 · 「다시 확인」 · 「반례 있음」입니다. 왼쪽 목차의 주황 수도 이 셋의 수입니다. 상태를 「모두」로 바꾸면 프로젝트의 블록이 빠짐없이 나옵니다.

@@ -24,6 +24,7 @@ code:
   - apps/web/src/noteBlocks.ts
   - apps/server/src/noteBlocks.ts
 figure: NoteSyntaxTable
+was: [notes/writing-kinds]
 ---
 <!-- ko -->
 - 원고는 `research.yaml`의 `sources.manuscript`에 적은 LaTeX 파일입니다. 원고는 개인 연구와 초고를 담습니다. 원고가 파일 하나이면 앱은 `\section` 하나를 장 하나로 보입니다.

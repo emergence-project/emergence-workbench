@@ -317,7 +317,7 @@ export const DEFAULT_SCREENS = [
   // 피드백 대화의 태그 표 (10/14): 태그 설명 줄 끝 ?가 여는 절 (10/15부터 기호와 의미 쪽)
   ['about-tags', '#/about/symbols/tags', '대화 태그'],
   // 소개 › 프로젝트 화면 쪽의 흐름 절 (절 제목 옆 "업데이트 #n")
-  ['about-flow', '#/about/project/flow', '흐름'],
+  ['about-flow', '#/about/ext-features/flow', '흐름'],
   // 부품 견본 (12/5): 공용 컴포넌트의 실제 모양
   ['about-parts', '#/about/design/parts', '부품 견본'],
   // 상태별 모양 (12/5): 가리킬 때 · 누를 때 · 초점 · 못 누름을 밝게 · 어둡게 판에 멈춰 보인다
@@ -343,9 +343,9 @@ export const DEFAULT_SCREENS = [
   // 기능 소개 절의 이식 안내서 줄 (11/19, 11/30부터 정보 칸의 「구현」 절. 오른쪽 칸을 열므로 칸 없이 찍는 소개 그림들 뒤에): 에이전트 대화 절 → docs/ports/agent-chat.md
   ['about-port-link', '#/about/agents/conversations', '이식 안내서', '+맥락 칸 켜고 끄기'],
   // 11/30 정보 칸의 기본정보(「화면 결정 모음」 8a): 기능 절(구현 파일 · MCP)과 참조 절(종류 · 확인만), 다크. 이력은 머리줄 시계를 켜야 보인다
-  ['about-info', '#/about/project/edits', '소개 정보', '+맥락 칸 켜고 끄기'],
+  ['about-info', '#/about/common/edits', '소개 정보', '+맥락 칸 켜고 끄기'],
   ['about-info-ref', '#/about/layout/structure', '소개 정보', '+맥락 칸 켜고 끄기'],
-  ['dark-about-info', '#/about/project/edits', '소개 정보', '+맥락 칸 켜고 끄기'],
+  ['dark-about-info', '#/about/common/edits', '소개 정보', '+맥락 칸 켜고 끄기'],
   // 소개 오른쪽 사이드바 (11/20 시안 2 · 3절, 11/24부터 앱 오른쪽 사이드바의 정보 갈래, 11/29부터 머리줄 「정보」와 보기 단추 이력 · 수정): 상단바 단추로 열고 이력 표의 첫 줄을 누르면 그 절로 가서 바꾼 문장에 하이라이트, 줄 아래 요약.
   // 그다음 「수정」 탭에서 개요 절의 첫 문단을 고른 모습. 사이드바와 탭이 기억되므로 소개 화면 맨 끝
   // 11/20: 카드의 「고칠 점」을 눌러 카드 바로 아래에 고칠 점 칸을 펼친 모습 (요약 줄의 💬는 커밋 본문이 있어야 보여, 얕게 받는 CI에는 없다).
@@ -620,7 +620,7 @@ export const PHONE_SCREENS = [
   // 논문을 고른 정보 칸 (11/30 정보 칸 한 양식): 폰은 오른쪽 칸이 본문 아래에 온다
   ['phone-papers-picked', '#/papers/list', '논문 정보', '[data-ui="논문 카드"][data-ui-item="readerGraph2010"], [data-ui="논문 줄"][data-ui-item="readerGraph2010"]'],
   // 소개 절과 상단바 단추로 연 정보 칸의 기본정보 (11/30): 폰은 오른쪽 칸이 본문 아래에 온다
-  ['phone-about', '#/about/project/edits', '소개 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
+  ['phone-about', '#/about/common/edits', '소개 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
   // 맡긴 일 보고서 (11/30 8c): 본문 맨 위 상자는 판단에 쓰는 세 줄(맡긴 일 · 종결 조건 · 검증)만. 폰에는 오른쪽 레일이 없다
   ['phone-task-report', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '다음 지시'],
   // 노트의 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 노트만의 절이 폰 폭에서도 한 줄씩

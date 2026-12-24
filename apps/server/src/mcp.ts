@@ -178,9 +178,9 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   // 앱 소개 (11/27 사용자 결정 "소개를 읽고 일을 시작하게"): 앱의 기능이 어떻게 되어 있는지의 정본
   server.registerTool('about', {
     title: 'About the app',
-    description: 'The app\'s About pages: the source of truth for what each feature of Emergence Workbench does, the decisions behind it and which files implement it. Without arguments: one line per section (key · title — summary). With section (a key like project/edits, or a part like project), file (a repository path such as apps/web/src/AgentEditsPage.tsx) or tool (an MCP tool name such as edit_note): the full text of the matching sections. Read the section before changing or relying on a feature. Only sections already moved to the new format are listed.',
+    description: 'The app\'s About pages: the source of truth for what each feature of Emergence Workbench does, the decisions behind it and which files implement it. Without arguments: one line per section (key · title — summary). With section (a key like common/edits, or a part like project), file (a repository path such as apps/web/src/AgentEditsPage.tsx) or tool (an MCP tool name such as edit_note): the full text of the matching sections. Read the section before changing or relying on a feature. Only sections already moved to the new format are listed.',
     inputSchema: {
-      section: z.string().optional().describe('Section key (project/edits), section id or part (project)'),
+      section: z.string().optional().describe('Section key (common/edits), section id or part (project)'),
       file: z.string().optional().describe('App repository path; returns the sections whose implementation covers it'),
       tool: z.string().optional().describe('MCP tool name; returns the sections about the feature it serves'),
     },

@@ -30,6 +30,7 @@ code:
   - apps/server/src/routes/journal.ts
   - packages/core/src/journal.ts
 mcp: [list_records]
+was: [project/work-and-records]
 ---
 <!-- ko -->
 - 왼쪽 목차의 「기록」 아래에는 하위 줄 「작업」과 「메모 · 할 일 · 질문」이 있습니다. 「기록」에 들어가면 펼치고, 안에서 다시 누르면 접습니다. 작업 목록은 「끝낼 조건이 있는 지시」 절에 있습니다.

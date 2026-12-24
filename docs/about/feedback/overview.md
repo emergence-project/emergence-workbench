@@ -3,7 +3,7 @@ id: overview
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 title: { ko: 모아 보기, en: Overview }
 goal:

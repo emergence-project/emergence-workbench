@@ -15,6 +15,7 @@ summary:
 code:
   - apps/web/src/auxNoteCommands.ts
   - apps/server/src/noteMeta.ts
+was: [notes/claim-notes]
 ---
 <!-- ko -->
 - 사용자는 주장 하나도 노트 하나로 씁니다. 주장은 보조정리 · 유도 · 계산 · 열린 문제입니다. 노트는 주제 폴더 안의 폴더 하나이고, 폴더에는 `note.md`나 `main.tex`와 `note.yaml`이 있습니다.

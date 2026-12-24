@@ -11,6 +11,7 @@ code:
   - apps/server/src/appBox.ts
   - apps/server/src/appInstall.ts
   - apps/server/src/gitBox.ts
+was: [agents/command-sandbox]
 ---
 <!-- ko -->
 - **명령은 OS 격리 안에서 돕니다**(11/27): 연구 프로젝트 · 지식 대화의 에이전트가 돌리는 명령은 운영체제가 가둡니다. 묻는 판정이 놓친 명령이라도 이 대화의 작업 폴더와 임시 폴더 밖에는 쓰지 못하고(함께 읽는 폴더는 읽기만, 읽기 전용 대화는 작업 폴더도 읽기만), git의 훅 · 설정과 git이 따라가는 자리 파일을 고치지 못하며, 앱 설정 폴더(대화 기록 · 계정 · 열쇠)와 `~/.ssh` 같은 로그인 · 열쇠 파일을 읽지 못하고, 앱 · GitHub 토큰 같은 환경 변수를 보지 못합니다.

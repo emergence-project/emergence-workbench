@@ -5,6 +5,7 @@ title: { ko: 본체와 확장, en: Core and extensions }
 summary:
   ko: 정본과 안전은 본체에, 그 위에 일하는 방법 하나를 더하는 것은 확장에 둡니다. 확장은 정해진 자리만 채우고 본체의 저장소에 쌓으며, 새 기능은 처음부터 확장으로 만듭니다.
   en: The source of truth and safety stay in the core; one more way of working on top goes in an extension. Extensions fill fixed slots and store into the core's repositories, and new features start as extensions.
+was: [building/core-and-extensions]
 ---
 <!-- ko -->
 - **나누는 까닭 (11/28).** 실험과 무거운 기능을 본체에서 떼어 본체를 가볍고 안정되게 하고, 확장이 늘어도 기본 디자인이 크게 바뀌지 않게 합니다.

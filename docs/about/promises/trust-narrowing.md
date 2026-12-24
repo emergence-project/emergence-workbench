@@ -7,6 +7,7 @@ summary:
 code:
   - apps/server/src/agentTrustNarrow.ts
   - apps/server/src/agentChatsRun.ts
+was: [agents/trust-narrowing]
 ---
 <!-- ko -->
 - 12/1 사용자 결정 「설정을 바꾸면 열린 대화는 계정은 따라가고, 시작 권한은 좁아질 때만 따라감」. 계정은 대화 종류별 계정이 바뀌면 열린 대화도 다음 차례부터 따라가고, 시작 권한은 좁힐 때만 따라갑니다.

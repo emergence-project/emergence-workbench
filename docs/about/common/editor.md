@@ -18,6 +18,7 @@ code:
   - apps/web/src/figureZoom.tsx
   - apps/web/src/lineBreaks.ts
   - apps/web/src/mathZones.ts
+was: [notes/editor]
 ---
 <!-- ko -->
 - 앱은 노트를 읽기 화면으로 엽니다. 사용자가 연필을 누르면 앱이 개념노트와 같은 편집기를 엽니다.

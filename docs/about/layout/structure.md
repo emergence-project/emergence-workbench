@@ -11,7 +11,7 @@ was: [layout/areas]
 <!-- ko -->
 - **구성요소** — 아래 절마다 하나씩, 정의 · 하위 요소 · 저장 위치 · 자세한 설명이 있는 쪽을 적습니다.
   - 프로젝트에 속하는 것: [프로젝트](#/about/layout/project)
-  - 모든 프로젝트가 함께 쓰는 것: [라이브러리](#/about/layout/library) · [에이전트](#/about/layout/agents) · [네트워킹](#/about/layout/networking) · [피드백](#/about/layout/feedback)
+  - 모든 프로젝트가 함께 쓰는 것: [라이브러리](#/about/layout/library) · [에이전트](#/about/layout/agents) · [네트워킹](#/about/layout/networking) · [피드백](#/about/ext/feedback)
   - 사용자의 것: [설정과 계정](#/about/layout/settings)
   - 어디서나 쓰는 표시: [상태와 차례](#/about/layout/status)
 - **창의 영역** — 둘째 그림은 프로젝트 화면의 구조입니다. 영역을 누르면 그 화면의 설명으로 갑니다. 왼쪽은 **어디**를, 오른쪽은 그것의 **어느 면**을 고릅니다(11/28).
@@ -26,7 +26,7 @@ was: [layout/areas]
 <!-- en -->
 - **Components**: each section below takes one, with its definition, parts, where it is stored, and the part of this About that explains it in detail.
   - Inside a project: [Projects](#/about/layout/project)
-  - Shared by all projects: [Library](#/about/layout/library) · [Agents](#/about/layout/agents) · [Networking](#/about/layout/networking) · [Feedback](#/about/layout/feedback)
+  - Shared by all projects: [Library](#/about/layout/library) · [Agents](#/about/layout/agents) · [Networking](#/about/layout/networking) · [Feedback](#/about/ext/feedback)
   - The user's own: [Settings and account](#/about/layout/settings)
   - Marks used everywhere: [Status and turns](#/about/layout/status)
 - **Window areas**: the second picture is the layout of the project screen; click an area to go to that screen's description. The left picks **where**, the right picks **which side** of it (11/28).

@@ -15,6 +15,7 @@ summary:
 code:
   - apps/web/src/citedBib.ts
   - apps/web/src/PaperNoteMd.tsx
+was: [notes/cited-papers]
 ---
 <!-- ko -->
 - 「인용한 논문」은 그 노트가 인용한 논문을 보입니다. 앱은 이 패널을 펼쳤는지 노트마다 기억합니다.

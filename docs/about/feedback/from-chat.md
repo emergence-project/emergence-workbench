@@ -3,7 +3,7 @@ id: from-chat
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 title: { ko: 대화가 남긴 피드백, en: Feedback left by a conversation }
 goal:

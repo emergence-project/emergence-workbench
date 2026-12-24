@@ -19,6 +19,7 @@ code:
   - apps/web/src/recordPaint.ts
   - apps/web/src/parts/Card.tsx
   - apps/web/src/parts/NameTag.tsx
+was: [project/record-cards]
 ---
 <!-- ko -->
 - 기록 카드는 줄마다 뜻이 하나입니다. 상단줄은 무엇이고 지금 무엇을 할 수 있는지, 본문줄은 무슨 내용인지, 하단줄은 쓴 이 · 시각 · 딸린 것입니다. 오른쪽 기록 패널과 왼쪽 기록 화면이 같은 카드를 씁니다.

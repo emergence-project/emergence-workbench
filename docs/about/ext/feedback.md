@@ -11,6 +11,7 @@ code:
   - packages/core/src/feedback-buckets.ts
   - apps/server/src/feedback.ts
   - apps/web/src/FeedbackPage.tsx
+was: [layout/feedback]
 ---
 <!-- ko -->
 - 피드백 한 항목은 유형(수정 · 질문 · 제안) · 짚은 부위 · 그 순간의 그림을 갖고, 에이전트의 답(첫 줄에 결과)과 사용자의 다시 답하기(승인 · 진행 · 질문 · 논의 · 재처리 · 중단)가 이어집니다. 차례는 사용자가 답할 항목과 에이전트가 처리할 항목으로 나뉩니다.

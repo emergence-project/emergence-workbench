@@ -28,6 +28,7 @@ code:
   - apps/web/src/editTalk.ts
   - apps/web/src/parts/Conversation.tsx
 mcp: [edit_note, edit_concept, list_edit_reviews]
+was: [project/edits]
 ---
 <!-- ko -->
 - 「수정 검토」는 에이전트가 이 프로젝트의 노트를 고친 것을 노트마다 모읍니다. 노트를 고르면 변경사항이 묶음으로 보입니다. 묶음을 펼치면 변경사항(문단)마다 전 · 후가 보입니다. 바뀐 낱말에는 칠이 되고, 앞뒤 문단을 펼쳐 볼 수 있습니다.

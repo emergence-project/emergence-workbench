@@ -1,8 +1,10 @@
 ---
 id: about-standard
 code:
+  - docs/about/index.yaml
   - docs/about/*/*.md
   - apps/web/src/about/principles/*.md
+  - apps/web/src/about/*.ts
   - apps/web/src/about/*.tsx
   - apps/web/src/AboutPage.tsx
   - apps/web/src/AboutParts.tsx
@@ -10,6 +12,8 @@ code:
   - apps/server/src/routes/about.ts
   - apps/server/src/aboutFiles.ts
   - packages/core/src/about-md.ts
+  - packages/core/src/about-decisions.ts
+  - packages/core/src/contract/aboutIndex.ts
   - apps/web/src/aboutFigures.tsx
 mcp: [about]
 title: { ko: 소개 기준, en: How this About is written }
@@ -29,13 +33,17 @@ summary:
   - **참조** — 찾아보는 표(기호와 의미 · 이름 사전 · 단축키 등).
   - **앞으로** — 아직 없는 것과 답을 기다리는 것. 기능 절이 되기 전의 후보입니다.
 - **정의와 기능 절.** 정의는 목적 · 의도 · 지킬 것 · 결정 · 기능 표, 기능 절은 목적 · 의도 · 목표 · 종결 조건 · 범위 밖 · 중단 조건 · 지킬 것 · 결정과 상태(진행 · 완료 · 중단)를 갖습니다. 둘 다 단계(본체 · 기본 확장 · 선택 확장)를 갖고, 확장인지는 묶음 이름이 아니라 이 단계로 보입니다. 확장 절은 역할(목적) · 붙는 자리 · 단계 · 끄면 달라지는 것을 갖고, 지킬 것 · 결정은 있으면 씁니다. 정의 · 기능 절의 첫 란 위 항목은 「동작」(사용자가 겪는 동작)입니다. 구성요소는 정의의 란이고 따로 절을 두지 않습니다.
-- **절 양식 (12/7).** 절 머리말의 `card`(definition · feature · extension) · `tier` · `id`와, 기능 절의 `status` · `goal` · `definition` · `component`, 확장 절의 `attaches`로 씁니다. 란은 본문의 `###` 제목입니다. 기능 표와 「붙는 확장」은 손으로 쓰지 않고, 앱이 다른 절의 머리말을 모아 그립니다. 형식과 검사는 `packages/core/src/about-md.ts`에 있고, 머리말만 새 양식인 옛 절은 `unmoved: true`로 「바꾸기 전」을 표시합니다. 바꾸기 전 기능 절은 목표를 비워 두고, 바꿀 때 사용자와 정합니다. 절 파일은 목차를 바꿔도 옮기지 않습니다. 주소는 앱이 목차에서 찾습니다.
+- **절 양식 (12/7).** 절 머리말의 `card`(definition · feature · extension) · `tier` · `id`와, 기능 절의 `status` · `goal` · `definition` · `component`, 확장 절의 `attaches`로 씁니다. 란은 본문의 `###` 제목입니다. 기능 표와 「붙는 확장」은 손으로 쓰지 않고, 앱이 다른 절의 머리말을 모아 그립니다. 형식과 검사는 `packages/core/src/about-md.ts`에 있고, 머리말만 새 양식인 옛 절은 `unmoved: true`로 「바꾸기 전」을 표시합니다. 바꾸기 전 기능 절은 목표를 비워 두고, 바꿀 때 사용자와 정합니다. 절 파일은 보이는 쪽의 폴더에 둡니다(12/24).
   - 목표는 다 되면 사용자가 무엇을 할 수 있는지 한 문장입니다. 종결 조건은 사용자가 하는 일로 적은 확인할 수 있는 문장이고, 첫 줄은 늘 「사용자가 실제로 쓴다」입니다.
   - 구성요소(화면 · 파일 · 면)는 따로 절을 두지 않고, 정의 안의 구성요소란에만 둡니다. 기능 절은 머리말에 정의와 구성요소를 적습니다.
   - 왼쪽 목록은 연 기능 쪽의 절을 구성요소마다 묶습니다. 같은 구성요소의 절이 둘 이상이면 접는 소제목 하나(이름과 절 수)로 보이고, 지금 연 절이 든 소제목만 펼칩니다. 하나뿐이면 절 줄이 구성요소 이름을 보이고, 절 제목은 마우스를 올리면 보입니다. 구성요소가 없는 기능 절(확장 아래)은 속한 정의 · 확장의 이름으로 묶습니다.
-  - 확장 절은 그 확장의 정의(역할 · 붙는 자리 · 단계 · 끄면 달라지는 것)이고, 그 안의 일 하나하나는 단계가 확장인 기능 절입니다. 나누는 기준은 [본체와 확장](#/about/building/core-and-extensions)에 있습니다.
+  - 확장 절은 그 확장의 정의(역할 · 붙는 자리 · 단계 · 끄면 달라지는 것)이고, 그 안의 일 하나하나는 단계가 확장인 기능 절입니다. 나누는 기준은 [본체와 확장](#/about/ext/core-and-extensions)에 있습니다.
   - 기능 절 하나는 「이 기능을 왜 만들었더라?」를 따로 물을 만한 일 하나입니다. 다른 절 없이 설명되지 않으면 합칩니다. 수의 상한은 두지 않습니다.
   - 의도는 사용자의 말입니다. 에이전트는 지난 결정과 피드백에서 초안을 만들고, 사용자가 확정합니다. 확정하면 머리말에 `intent: confirmed`를 적습니다. 그 전에는 앱이 정보 패널과 의도란 제목 옆에 「초안」을 보이고, `about` 도구도 초안이라고 밝힙니다.
+- **쪽 목록과 새 글 (12/24).** 쪽의 이름 · 차례 · 한 줄 설명과 절의 차례는 `docs/about/index.yaml` 한 곳에 적습니다. 글 하나의 값(제목 · 요약 · 구현 파일)은 그 글의 머리말에만 적습니다.
+  - 새 글은 `docs/about/<폴더>/`에 `.md` 파일 하나로 넣습니다. 그러면 그 폴더의 쪽 끝에 나타납니다. 자리를 정할 때만 `index.yaml`의 `sections`에 적습니다.
+  - 꼭 적는 것은 제목과 요약이고, 기능 절은 구현 파일(`code`)도 적습니다. 영어는 나중에 넣어도 됩니다. 영어가 없으면 영어 화면은 한국어 글과 「번역 전」을 보입니다.
+  - 파일을 옮기거나 이름을 바꾸면 머리말 `was`에 옛 키를 적습니다. 옛 주소 · 확인 기록 · PR 조각이 새 자리로 이어집니다.
 - **증류.** 기능이 쌓여 공통점이 보이면 그것을 추상화해 정의로 올립니다. 정의는 끝나는 것이 아니라 다듬어지는 것이라 종결 조건이 없습니다.
 - **바꾸기.** 앱 구성 · 확장 · 기능 쪽의 절은 12/7에 모두 새 양식으로 바꿨습니다(사용자 결정 「내용까지 통일」). 에이전트가 초안을 쓰고, 목적과 의도는 사용자가 앱에서 확인합니다. 그 밖의 쪽(원칙 · 절차 · 참조)의 옛 절은 그 절을 다음에 고칠 때 바꿉니다. 앱 구성 · 확장 · 기능 쪽에 새 양식이 아닌 절이 남으면 앱이 「옛 절 · 새 양식으로 바꾸기 전」을 달아, 옛 절을 새 양식의 절처럼 믿지 않게 합니다.
   - 다른 도구가 읽는 절(스킬 · 지침 · 이식 안내서 · MCP)은 자리를 옮겨도 없애지 않습니다. 옮기면 그 도구가 새 자리를 읽게 바꾼 뒤 옛 자리를 지웁니다.
@@ -64,7 +72,7 @@ summary:
 - **새 소개는 V2로 내며 이력과 확인 기록을 처음부터 다시 센다(사용자 결정).** (2026-12-07)
 - **기능 절은 수가 아니라 기준으로 나눈다(사용자 승인).** (2026-12-07)
 - **종류 이름을 바꾼다: 정의 → 앱 구성(「정의」는 앱 구성 쪽 안에서 구성요소마다의 정의로만 쓴다), 약속 → 원칙. 화면과 소개 글에서 「카드」라는 말을 뺀다. 기능 쪽의 모든 절을 같은 양식으로 맞춘다(사용자 결정 「내용까지 통일」).** (2026-12-07)
-- **절 파일은 목차를 바꿔도 옮기지 않고, 바꾸기 전 기능 절의 목표는 비워 두며, 첫 란 위 항목을 「동작」으로 둔다.** (2026-12-07)
+- **(12/24 결정으로 바뀜: 절 파일은 보이는 쪽의 폴더에 두고, 옮기면 `was`로 옛 키를 잇는다) 절 파일은 목차를 바꿔도 옮기지 않고, 바꾸기 전 기능 절의 목표는 비워 두며, 첫 란 위 항목을 「동작」으로 둔다.** (2026-12-07)
   - 까닭: 독립 검토(Fable · Gemini)에서 파일을 옮기면 박힌 절 키 · 보호 경로 · 링크가 조용히 깨지고, 짐작한 목표가 확정된 것처럼 보이고, 동작을 둘 란이 없다고 짚었다.
 - **결정을 번호를 붙인 한 목록으로 모으고, 절은 그 번호로 링크한다. 번호는 날짜 차례로 앱이 센다(앱 소개 개편 8단계).** (2026-12-07)
 - **기능 쪽의 왼쪽 목록은 구성요소마다 접는 소제목으로 묶는다(사용자 결정 「소제목 방식」).** (2026-12-07)
@@ -90,13 +98,17 @@ summary:
   - **Reference** — tables to look things up (symbols and meanings, the glossary, shortcuts, and so on).
   - **Ahead** — what does not exist yet and what waits for an answer. Candidates before they become feature sections.
 - **Definitions and feature sections.** A definition has purpose, intent, what to keep, decisions and a feature table; a feature section has purpose, intent, goal, done conditions, out of scope, stop conditions, what to keep, decisions and a status (active, done, stopped). Both have a tier (core, default extension, optional extension), and whether something is an extension shows in this field, not in a group name. An extension section has a role (purpose), where it attaches, a tier and what changes when it is off, plus what to keep and decisions when there are any. On definition and feature sections, the items above the first field are the behavior (what the user experiences). Components are a field of the definition and get no section of their own.
-- **Section format (12/7).** Sections are written with the section front matter `card` (definition, feature, extension), `tier` and `id`, plus `status`, `goal`, `definition` and `component` on feature sections and `attaches` on extension sections. Fields are `###` headings in the body. The feature table and the extensions line are not written by hand; the app gathers them from other sections' front matter. The format and its checks live in `packages/core/src/about-md.ts`, and an old section whose front matter alone is in the new format is marked "Not converted yet" with `unmoved: true`. A feature section not converted yet leaves its goal empty; the goal is set with the user when the section is converted. Section files stay where they are when the contents change; the app finds each section's address from the contents.
+- **Section format (12/7).** Sections are written with the section front matter `card` (definition, feature, extension), `tier` and `id`, plus `status`, `goal`, `definition` and `component` on feature sections and `attaches` on extension sections. Fields are `###` headings in the body. The feature table and the extensions line are not written by hand; the app gathers them from other sections' front matter. The format and its checks live in `packages/core/src/about-md.ts`, and an old section whose front matter alone is in the new format is marked "Not converted yet" with `unmoved: true`. A feature section not converted yet leaves its goal empty; the goal is set with the user when the section is converted. A section file lives in the folder of the page that shows it (12/24).
   - The goal is one sentence on what the user can do once it is done. Done conditions are checkable sentences written as things the user does, and the first is always "the user actually uses it".
   - Components (screens, files, views) get no sections of their own; they are listed only in the "Components" field of the definition. A feature section names its definition and component in its front matter.
   - The left list groups the open feature page's sections by component. Two or more sections of one component show as one folding subheading (its name and section count), and only the subheading holding the open section is expanded. A component with one section shows that section's row under the component's name, and the section title shows on hover. Feature sections with no component (under an extension) are grouped by the name of their definition or extension.
-  - An extension section is that extension's definition (role, where it attaches, tier, what changes when it is off); each piece of work inside it is a feature section whose tier is an extension. The rule for splitting is in [Core and extensions](#/about/building/core-and-extensions).
+  - An extension section is that extension's definition (role, where it attaches, tier, what changes when it is off); each piece of work inside it is a feature section whose tier is an extension. The rule for splitting is in [Core and extensions](#/about/ext/core-and-extensions).
   - One feature section is one piece of work one could ask "why did we build this?" about on its own. If it cannot be explained without another section, merge them. There is no upper limit on the count.
   - Intent is the user's own words. Agents draft it from past decisions and feedback, and the user confirms it. Once confirmed, the front matter gets `intent: confirmed`. Until then the app shows "Draft" in the info panel and next to the Intent field heading, and the `about` tool says it is a draft.
+- **Page list and new text (12/24).** Page names, order and one-line descriptions, and the order of sections, are written in one place, `docs/about/index.yaml`. The values of a single text (title, summary, implementation files) are written only in its own front matter.
+  - A new text is one `.md` file in `docs/about/<folder>/`. It then appears at the end of that folder's page. List it under `sections` in `index.yaml` only to give it a set position.
+  - The title and summary are required, and a feature section also needs its implementation files (`code`). English can be added later. Without it, the English screen shows the Korean text and "Not translated yet".
+  - When a file is moved or renamed, its old key goes in the front matter as `was`. Old addresses, review records and PR fragments then lead to the new place.
 - **Distillation.** When features pile up and share something, abstract it and lift it into a definition. A definition is refined rather than finished, so it has no done conditions.
 - **Converting.** On 12/7 every section on the app structure, extension and feature pages was converted to the new format (the user's decision, "unify the content too"). An agent writes the draft, and the user checks the purpose and intent in the app. Old sections on the other pages (principles, procedures, reference) are converted the next time they are changed. If a section that is not in the new format stays on the app structure, extension or feature pages, the app marks it "Old section · not converted to the new format yet", so nobody trusts it as a section in the new format.
   - Sections other tools read (skills, guides, porting guides, MCP) are never removed, even when moved. When one moves, the tool is pointed at the new place before the old one is deleted.
@@ -125,7 +137,7 @@ summary:
 - **The new About ships as V2, and history and review records start over (the user's decision).** (2026-12-07)
 - **Feature sections are split by a rule, not a count (the user approved).** (2026-12-07)
 - **Kind names change: Definitions → App structure ("definition" is used only inside App structure, for each component's definition), Commitments → Principles. The word "card" is removed from the screen and the About text. All sections on the feature pages use the same format (the user's decision, "unify the content too").** (2026-12-07)
-- **Section files stay put when the contents change, feature sections not converted yet leave their goal empty, and the items above the first field are the behavior.** (2026-12-07)
+- **(Changed by the 12/24 decision: a section file lives in the folder of the page that shows it, and `was` keeps its old key working) Section files stay put when the contents change, feature sections not converted yet leave their goal empty, and the items above the first field are the behavior.** (2026-12-07)
   - Why: independent reviews (Fable, Gemini) found that moving files silently breaks hard-coded section keys, protected paths and links, that guessed goals would look settled, and that behavior had no field.
 - **Decisions are gathered into one numbered list, and sections link to the numbers. The app counts the numbers in date order (step 8 of the About redesign).** (2026-12-07)
 - **The left list of a feature page groups its sections under folding subheadings, one per component (user decision "subheadings").** (2026-12-07)

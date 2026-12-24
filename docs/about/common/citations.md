@@ -16,6 +16,7 @@ code:
   - apps/web/src/citeKeys.ts
   - apps/server/src/noteBib.ts
   - apps/server/src/libraryBib.ts
+was: [notes/citations]
 ---
 <!-- ko -->
 - Markdown 노트는 `[@키]`로 인용하고, LaTeX 원고와 노트는 `\cite{키}`로 인용합니다. 인용 항목은 `references.bib`에 있습니다. PDF에서 `[@키]`는 `\cite`가 됩니다.

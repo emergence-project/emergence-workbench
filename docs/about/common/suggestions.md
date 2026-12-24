@@ -22,6 +22,7 @@ code:
   - apps/server/src/agentSuggest.ts
   - apps/server/src/agentSuggestChat.ts
   - apps/server/src/agentSuggestRevise.ts
+was: [project/suggestions]
 ---
 <!-- ko -->
 - 에이전트가 앱(MCP · 수정 요청)을 거쳐 노트를 고칠 때, 사용자가 쓴 문단은 바로 바꾸지 않고 제안으로 남깁니다. 사용자가 쓴 문단은 git 기록에서 마지막으로 고친 이가 사용자인 문단이고, 아직 올리지 않은 글도 듭니다. 에이전트가 쓴 문단은 바로 고치고 수정 검토 표에 오릅니다.

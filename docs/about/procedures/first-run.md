@@ -5,6 +5,7 @@ summary:
   ko: 새로 설치한 앱을 처음 켜면 홈 대신 시작하기 쪽이 열려, Claude 로그인 · 폴더 고르기 · 첫 질문의 세 단계를 실제 화면에서 따라가게 합니다. 건너뛸 수 있고 설정 › 앱 기본정보에서 다시 봅니다.
   en: On the first launch of a new install, First steps opens instead of Home and walks through three steps on the real screens: sign in to Claude, choose a folder, ask a first question. The user can skip it and see it again in Settings › About this app.
 code: [apps/web/src/Tutorial.tsx, apps/web/src/tutorialGuide.tsx, apps/web/src/styles/tutorial.css, apps/web/src/styles/parts/guide.css, apps/web/src/api/tutorial.ts, apps/server/src/tutorial.ts, apps/server/src/routes/tutorial.ts, packages/core/src/contract/tutorial.ts]
+was: [home/first-run]
 ---
 <!-- ko -->
 - **언제 열리나**: 새로 설치한 앱(설치할 때 새 설치 표식이 남은 컴퓨터)을 처음 켜면 홈 대신 **시작하기**(`#/start`)가 열립니다. 마치거나 건너뛸 때까지 앱을 켤 때마다 그렇습니다. 원래 쓰던 사람(표식이 없는 설치)과 개발용 예제 모드에는 저절로 열리지 않고, 설정 › 앱 기본정보의 **시작하기 · 다시 보기**로만 엽니다(12/2 사용자 결정).

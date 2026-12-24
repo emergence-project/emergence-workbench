@@ -15,7 +15,7 @@ summary:
 code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server/src/routes/appFolders.ts, apps/server/src/routes/appVersion.ts, apps/server/src/routes/history.ts, apps/web/src/AppInfo.tsx]
 ---
 <!-- ko -->
-- 앱 기본정보는 이름, 지금 버전, GitHub 정본, 앱 폴더 · 작업 폴더, 설정 파일, 시작하기(다시 보기, [처음 켤 때](#/about/home/first-run))를 보입니다.
+- 앱 기본정보는 이름, 지금 버전, GitHub 정본, 앱 폴더 · 작업 폴더, 설정 파일, 시작하기(다시 보기, [처음 켤 때](#/about/procedures/first-run))를 보입니다.
 - 버전은 업데이트 번호(#PR)와 날짜이고, 커밋은 툴팁에 있습니다. 커밋마다 세던 1.n 꼴 번호는 없습니다.
   - 설치 파일로 깐 앱은 「설치 파일로 깐 앱 · 만든 날 · 커밋」입니다. 릴리스로 낸 앱(build.json에 버전이 있음)은 앞에 릴리스 번호를 굵게 두고 날짜 · 커밋을 흐리게 보입니다(「0.4.0 · 설치 파일로 깐 앱 · 2026-12-14 · 2e8a68b」, 12/16). 시험 빌드는 번호가 없어 전과 같습니다.
 - **앱 폴더**는 이 앱이 도는 git 저장소 폴더입니다. 자동 업데이트가 받는 곳이라 고치지 않습니다.
@@ -54,7 +54,7 @@ code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server
   - 출처: #982
 
 <!-- en -->
-- About the app shows the name, the current version, the GitHub source, the app folder and the work folder, the settings file, and Getting started (Show again, [First launch](#/about/home/first-run)).
+- About the app shows the name, the current version, the GitHub source, the app folder and the work folder, the settings file, and Getting started (Show again, [First launch](#/about/procedures/first-run)).
 - The version is the update number (#PR) and its date; the commit is in the tooltip. There is no 1.n number counted per commit.
   - An app installed from an installer shows "Installed from an installer · build date · commit". A release build (build.json has a version) leads with the release number in bold and dims the date and commit ("0.4.0 · Installed from an installer · 2026-12-14 · 2e8a68b", 12/16). A test build has no number and looks as before.
 - The **app folder** is the git repository folder this app runs from. Automatic updates pull into it, so do not edit it.

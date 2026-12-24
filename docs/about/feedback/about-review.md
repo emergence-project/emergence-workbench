@@ -3,7 +3,7 @@ id: about-review
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 title: { ko: 소개 확인과 고치기, en: Reviewing and fixing the About }
 goal:
   ko: 사용자는 소개를 고친 업데이트마다 바뀐 문장을 보고 승인하거나 의견을 보내고, 고칠 글을 모아 피드백으로 보낸다.

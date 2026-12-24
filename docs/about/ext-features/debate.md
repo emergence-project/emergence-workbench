@@ -14,6 +14,7 @@ summary:
 code:
   - apps/server/src/agentDebate.ts
   - apps/web/src/Debate.tsx
+was: [agents/debate]
 ---
 <!-- ko -->
 - **토론 열기**(11/20): 판정 · 검증처럼 틀리면 비싼 물음은 중앙에서 `/토론 물음 @Codex @Gemini`(또는 `/debate`)로 따로 연 토론 대화에서 묻습니다. 부르지 않으면 방장 말고 방 사람 모두가 참가하고, 둘 이상 넷까지입니다. 방장도 MCP `debate_open`으로 엽니다.
@@ -26,7 +27,7 @@ code:
 - **토론 설정**: 서로 비판 회수(0 · 1 · 2, 처음 1) · 같으면 건너뛰기 · 참가자마다 모델과 노력 · 정리 모델을 고르고, 고른 값은 다음 토론에도 쓰입니다. 더 물으면 앞 정리를 맥락으로 1단계부터 다시 돕니다.
 - 중앙에는 「토론 · 물음 · 결과 · 열기 ›」 한 줄만 남습니다.
 - **끝내기와 기록**: 토론을 끝내면 토론 기록에 한 줄(판정 · 비판 회수 · 바꾼 수), 중앙 줄에 결론이 적히고, 방장은 다음 차례에 결론을 받으며, 대화는 지우지 않고 보관함에 들어갑니다. 토론 기록의 「뒤집힘 표시」로 나중에 틀린 것으로 드러난 판정을 세어, 뒤집힌 비율이 보입니다.
-- 단체방과 같은 실험이라 새 설치에서는 꺼져 있고, 켜짐은 같은 `group-room` 한 줄입니다([단체방](#/about/agents/group-room)).
+- 단체방과 같은 실험이라 새 설치에서는 꺼져 있고, 켜짐은 같은 `group-room` 한 줄입니다([단체방](#/about/ext-features/group-room)).
 ### 목적
 - 틀리면 비싼 판정을 한 에이전트의 답으로 정하지 않고, 서로 비판해 근거가 남는 결론을 얻습니다.
 ### 의도
@@ -60,7 +61,7 @@ code:
 - **Debate settings**: choose the critique rounds (0, 1, 2; 1 at first), skip when all agree, the model and effort per participant, and the summarizer; the user's picks carry over to the next debate. Asking more starts again from step 1 with the earlier summary as context.
 - Central keeps one line: "Debate · question · result · Open ›".
 - **Ending and the log**: ending a debate adds a line to the debate log (verdicts, rounds, changes) and writes the conclusion on the Central line; the host gets the conclusion next turn; the conversation is archived, not deleted. "Mark flipped" in the log counts verdicts that later proved wrong and shows the flipped share.
-- Like the group room it is an experiment, off on a new install, and turned on by the same `group-room` line ([Group room](#/about/agents/group-room)).
+- Like the group room it is an experiment, off on a new install, and turned on by the same `group-room` line ([Group room](#/about/ext-features/group-room)).
 ### Purpose
 - Settle verdicts that are costly if wrong through mutual critique with reasons, not by one agent's answer.
 ### Intent

@@ -5,6 +5,7 @@ title: { ko: 화면 요소 이름, en: Names of screen parts }
 summary:
   ko: 레일 · 상단바 · 사이드바 · 패널 · 머리줄처럼 화면 요소를 부르는 이름입니다. 정본은 이름 사전 docs/names.yaml의 화면 요소 이름이고, 이 본문은 pnpm names:about이 그 사전으로 씁니다.
   en: The names for parts of the screen, such as the rail, top bar, sidebars, panes and header rows. The source is the screen names in the name dictionary docs/names.yaml; pnpm names:about writes this body from it.
+was: [design/screen-names]
 ---
 <!-- ko -->
 - **버전 기록**: 노트나 블록 하나를 고친 커밋의 목록. 커밋을 고르면 바뀐 글을 본문에 겹쳐 보입니다. git에서 읽습니다
