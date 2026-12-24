@@ -620,12 +620,7 @@ export const DEFAULT_SCREENS = [
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
 /** @type {[string, string, string, string?][]} */
 export const PHONE_SCREENS = [
-  // 폰에서 앱 문서로 들어가는 길: 설정 › 앱 기본정보의 줄 (명세 133)
-  ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],
-  ['phone-docs', '#/settings/update', '승인할 글', '[data-ui="앱 문서 열기"]'],
-  ['phone-docs-specs', '#/docs/specs', '명세 상자'],
-  ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
-  // 폰으로 #/를 열면 내 차례로 간다 (10/31). 넷째 칸이 있으면 그것을 눌러 연 뒤 찍는다
+  // 폰으로 #/를 처음 열면 내 차례로 간다 (10/31). 그래서 폰 화면의 맨 앞에 둔다. 넷째 칸이 있으면 그것을 눌러 연 뒤 찍는다
   ['phone-turns', '#/', '내 차례'],
   ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"] .kcard-body'],
   ['phone-projects', '#/projects', '폰 프로젝트 카드'],
@@ -653,6 +648,11 @@ export const PHONE_SCREENS = [
   ['phone-note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
   // 권한과 자동화 범위의 권한 단계 표 (12/1): 폰 폭에서는 줄마다 카드로 접히고 칸 이름을 앞에 붙인다
   ['phone-agent-permissions', '#/settings/agents/permissions', '권한 단계'],
+  // 폰에서 앱 문서로 들어가는 길: 설정 › 앱 기본정보의 줄 (명세 133)
+  ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],
+  ['phone-docs', '#/settings/update', '승인할 글', '[data-ui="앱 문서 열기"]'],
+  ['phone-docs-specs', '#/docs/specs', '명세 상자'],
+  ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]
