@@ -5,6 +5,7 @@ tier: core
 status: active
 definition: layout/settings
 component: 앱 문서
+was: [next/direction, next/not-yet, next/long-term, next/waiting]
 title: { ko: 앱 문서, en: App docs }
 goal:
   ko: 사용자는 앱의 목표 · 명세 · 지침 · 기준 · 소개 · 작업 기록을 한 화면에서 찾아 읽고, 어떤 글이 자기 승인을 기다리는지 안다.
@@ -21,11 +22,23 @@ code:
   - apps/server/src/routes/appDocs.ts
   - packages/core/src/contract/appDocs.ts
   - packages/core/src/spec-doc.mjs
+  - packages/core/src/dev-status.mjs
+  - packages/core/src/contract/devStatus.ts
+  - apps/server/src/devStatus.ts
 ---
 <!-- ko -->
 - 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 설정으로 들어갑니다.
-- **왼쪽 목록**은 문서 홈과 두 묶음입니다: 「잠긴 글」(목표 · 결정 기록 · 에이전트 지침)과 「에이전트가 고치는 글」(명세 · 기준 · 앱 소개 · 작업 기록). 글이 늘어도 줄은 늘지 않습니다. 머리줄의 단추로 「모든 파일」을 고르면 main의 파일 전체가 나무로 보입니다.
-- **문서 홈**은 사용자의 차례인 글을 「승인할 글」 · 「확인 항목」 · 「정할 것」으로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 「차례」는 같은 목록(`docTurns`)에서 셉니다.
+- **왼쪽 목록**은 문서 홈 · 개발 현황과 두 묶음입니다: 「잠긴 글」(목표 · 결정 기록 · 에이전트 지침)과 「에이전트가 고치는 글」(명세 · 기준 · 앱 소개 · 작업 기록). 글이 늘어도 줄은 늘지 않습니다. 머리줄의 단추로 「모든 파일」을 고르면 main의 파일 전체가 나무로 보입니다.
+- **문서 홈**은 사용자의 차례를 「승인할 글」 · 「정할 것」 · 「확인 항목」 · 「내가 할 일」로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 「차례」는 같은 목록(`docTurns`)에서 셉니다.
+  - 「정할 것」은 물음마다 한 줄이고, 누르면 배경과 선택지를 한 장으로 보입니다. 답은 에이전트와의 대화에서 합니다.
+  - 「확인 항목」은 명세마다 한 줄이고 수는 항목을 셉니다.
+  - 옆에는 최근 바뀐 글이, 위에는 찾기 칸이 있습니다. 찾기는 제목 · 파일 이름 · 본문을 봅니다.
+- **개발 현황**은 에이전트가 앱 개발을 시작할 때 읽는 글입니다. 앱이 명세 · PR · 대화 · 할 일에서 모아 채웁니다. 손으로 고치지 않습니다.
+  - 차례는 하는 중 · 사용자 차례 · 시작할 수 있는 일 · 기다리는 일 · 최근 합친 것입니다. 갈래마다 다섯 줄과 전체 수를 보이고, 나머지는 펼칩니다.
+  - 화면의 줄과 에이전트가 받는 글(`pnpm agent:dev-status`, 앱 고치기 대화의 도구 `dev_status`)의 줄은 같습니다. 만드는 함수가 하나입니다(`buildDevStatus`). 맨 아래에서 그 글을 그대로 볼 수 있습니다.
+  - 두 일이 같은 파일을 고치면 「겹치는 파일」에 보입니다.
+  - 앱이 꺼져 있으면 에이전트가 받는 글에서 대화에 관한 줄만 빠지고, 맨 위에 그렇게 적힙니다.
+- **할 일**은 개발 현황에서 엽니다. 명세가 없는 일만 `.agents/todo.md`에 손으로 적습니다. 앞의 일이나 답을 기다리는 할 일은 시작할 수 있는 일에 나오지 않습니다. 같은 번호의 명세가 생기면 그 할 일은 보이지 않습니다.
 - **명세와 목표**는 글마다 상자 하나이고, 상태 · 영역으로 거르고 차례를 바꿉니다. 영역은 글마다 하나에서 셋이고, 하나라도 맞으면 나옵니다. 영역의 이름과 뜻은 `docs/about/index.yaml`에 적습니다.
   - 상태는 글에 적힌 승인과 완료 조건에서 셉니다. 근거와 확인이 적힌 조건만 끝난 것으로 셉니다. `pnpm agent:dev-status`와 같은 함수(`readSpecDoc`)를 씁니다.
   - 합치지 않은 초안은 열린 PR과 이 컴퓨터의 작업 폴더에서 찾습니다. 다른 계정이 연 PR은 제목만 보입니다.
@@ -43,10 +56,11 @@ code:
 - 사용자와 에이전트가 같은 글을 봅니다. 화면은 파일을 읽어 보일 뿐, 따로 적는 목록을 두지 않습니다.
 ### 종결 조건
 - 사용자는 앱 문서를 실제로 쓴다.
+- 에이전트는 일을 시작할 때 개발 현황을 읽고, 이미 하는 일을 새로 시작하지 않는다.
 - 사용자는 문서 홈에서 승인을 기다리는 글을 찾아 연다.
 - 사용자는 명세 하나를 열어 남은 완료 조건을 본다.
 ### 범위 밖
-- 이 화면에서 글을 고치거나 승인하는 것. 아직 없음.
+- 이 화면에서 글을 고치거나 승인하거나 물음에 답하는 것. 아직 없음.
 - 연구 프로젝트의 글. 그 글은 프로젝트 화면에서 봅니다.
 ### 중단 조건
 - 사용자가 GitHub이나 편집기에서 읽는 것이 낫다고 판단할 때.
@@ -60,11 +74,24 @@ code:
   - 까닭: 목표 · 명세 · 지침 · 소개가 따로 있어 사용자가 앱이 어디로 가는지 한눈에 볼 수 없었다.
   - 다시 볼 때: 사용자가 이 화면 대신 파일을 바로 여는 일이 더 많을 때.
   - 출처: 명세 133, 사용자 승인
+- **개발 현황은 앱이 채우고, 손으로 적는 것은 할 일 파일 하나로 둔다. 저장소의 `STATUS.md`와 소개의 「앞으로」를 없앤다(명세 133).** (2026-12-24)
+  - 까닭: 손으로 적은 `STATUS.md`에는 끝난 일과 이미 풀린 물음이 남아 있었다. 명세와 PR에 있는 것을 다시 적으면 낡는다.
+  - 다시 볼 때: 앱이 모은 것이 실제와 어긋나는 일이 되풀이될 때.
+  - 출처: 명세 133, 사용자 승인
 
 <!-- en -->
 - App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens through Settings.
-- **The left list** holds Docs home and two groups: Locked (Goals, Decisions, Agent guides) and Agents edit (Specs, Standards, About this app, Work notes). More documents do not add rows. The header button All files shows every file of main as a tree.
-- **Docs home** gathers the documents that wait for the user in three groups: to approve, to check and to decide. The rail, the left list, the notice bell and Your turn on the phone count from the same list (`docTurns`).
+- **The left list** holds Docs home, Development status and two groups: Locked (Goals, Decisions, Agent guides) and Agents edit (Specs, Standards, About this app, Work notes). More documents do not add rows. The header button All files shows every file of main as a tree.
+- **Docs home** gathers what waits for the user in four groups: To approve, To decide, To check and My to-dos. The rail, the left list, the notice bell and Your turn on the phone count from the same list (`docTurns`).
+  - To decide has one row per question. A click shows its background and options on one page. The user answers in a conversation with an agent.
+  - To check has one row per spec, and the number counts the items.
+  - Recently changed documents are beside it, and the search box is above. The search looks at titles, file names and text.
+- **Development status** is the text agents read before they start app work. The app gathers it from specs, pull requests, conversations and to-dos. Nobody edits it by hand.
+  - The order is in progress, the user's turn, ready to start, waiting and recently merged. Each group shows five rows and the total, and the rest unfolds.
+  - The rows on the screen and in the text agents receive (`pnpm agent:dev-status`, and the tool `dev_status` in app repair conversations) are the same. One function makes them (`buildDevStatus`). The bottom of the screen shows that text as it is.
+  - When two pieces of work edit the same file, it shows under Overlapping files.
+  - When the app is off, only the lines about conversations are missing from the text agents receive, and the top of the text says so.
+- **To-dos** opens from Development status. Only work without a spec is written by hand, in `.agents/todo.md`. A to-do that waits for other work or for an answer is not listed as ready to start. When a spec with the same number appears, the to-do no longer shows.
 - **Specs and goals** have one box per document. The user filters them by status and area and changes the order. A document has one to three areas and shows when any of them matches. The names and meanings of the areas are written in `docs/about/index.yaml`.
   - The status is counted from the approval and the done conditions written in the document. Only a condition with evidence and a check counts as done. The same function (`readSpecDoc`) serves `pnpm agent:dev-status`.
   - Unmerged drafts come from open PRs and the work folders on this computer. A PR opened by another account shows its title only.
@@ -82,10 +109,11 @@ code:
 - The user and the agents see the same documents. The screen reads the files and keeps no list of its own.
 ### Done when
 - The user actually uses App docs.
+- An agent reads the development status before it starts and does not start work already in progress.
 - The user finds and opens a document waiting for approval from Docs home.
 - The user opens a spec and sees which done conditions remain.
 ### Out of scope
-- Editing or approving a document on this screen. Not built yet.
+- Editing or approving a document, or answering a question, on this screen. Not built yet.
 - Documents of research projects. Those are on the project screens.
 ### Stop when
 - The user decides it is better to read them on GitHub or in an editor.
@@ -98,4 +126,8 @@ code:
 - **Gather the app's documents on one screen, App docs on the rail, with the About as one place in it (spec 133).** (2026-12-24)
   - Why: goals, specs, guides and the About were apart, so the user could not see at a glance where the app was going.
   - Revisit when: the user opens the files directly more often than this screen.
+  - Source: spec 133, approved by the user
+- **The app fills the development status, and one to-do file is the only thing written by hand. `STATUS.md` of the repository and Ahead in the About are removed (spec 133).** (2026-12-24)
+  - Why: the hand-written `STATUS.md` still held finished work and settled questions. Writing again what specs and PRs already hold goes stale.
+  - Revisit when: what the app gathers differs from the facts again and again.
   - Source: spec 133, approved by the user

@@ -230,8 +230,8 @@ names:
       ko: 받는 지침으로 나눈 에이전트의 종류. 앱 밖 개발 · 앱 안 개발 · 앱 사용 셋이다.
       en: A kind of agent, by the guidance it receives. There are three (developing outside the app, developing inside it, using it).
     avoid:
-      ko: [소개 절의 여섯 갈래(「종류」로 쓴다)]
-      en: [branch for the six kinds of About sections (use "kind")]
+      ko: [소개 절의 갈래(「종류」로 쓴다)]
+      en: [branch for the kinds of About sections (use "kind")]
     code: GuideBranch
     source: docs/about/agents/agent-guides.md 「지금 받는 길」, packages/core/src/guide.ts GUIDE_FILES. 소개 절의 여섯은 「종류」(12/9 사용자 결정, building/about-standard.md)
   - name: 정본

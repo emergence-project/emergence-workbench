@@ -18,20 +18,20 @@ code:
 mcp: [about]
 title: { ko: 소개 쓰는 기준, en: How this About is written }
 summary:
-  ko: 소개는 목적 · 동작 · 지킬 것 · 결정의 정본이고, 화면 배치와 구현은 코드가 정본입니다. 모든 절은 앱 구성 · 기능 · 원칙 · 절차 · 참조 · 앞으로 여섯 종류 중 하나이고, 앱 구성과 기능은 정해진 란을 가진 양식으로 씁니다. 옛 절은 새 양식으로 바꿉니다.
-  en: The About is the source of truth for purpose, behavior, what to keep and decisions; screen layout and implementation belong to the code. Every section falls in one of six kinds (app structure, features, principles, procedures, reference, ahead), and app structure and features are written in a format with fixed fields. Old sections are converted to the new format.
+  ko: 소개는 목적 · 동작 · 지킬 것 · 결정의 정본이고, 화면 배치와 구현은 코드가 정본입니다. 모든 절은 앱 구성 · 기능 · 원칙 · 절차 · 참조 다섯 종류 중 하나이고, 앱 구성과 기능은 정해진 란을 가진 양식으로 씁니다. 옛 절은 새 양식으로 바꿉니다.
+  en: The About is the source of truth for purpose, behavior, what to keep and decisions; screen layout and implementation belong to the code. Every section falls in one of five kinds (app structure, features, principles, procedures, reference), and app structure and features are written in a format with fixed fields. Old sections are converted to the new format.
 ---
 <!-- ko -->
 - **소개와 코드의 역할 (12/5–12/6).** 소개는 기능의 목적, 사용자가 겪는 동작, 지킬 것, 결정과 그 까닭을 적습니다. 화면 배치 · 버튼 자리 · 구현 방식 · 파일 형식의 세부는 코드가 정본이라 소개에 적지 않습니다. 둘은 서로 다른 것의 정본이라 정본이 둘이 되지 않습니다.
   - 독자는 사용자와 에이전트입니다. 사용자는 「이건 왜 이렇지?」를 찾고, 에이전트는 고치기 전에 바꾸면 안 되는 것과 그 까닭을 찾습니다.
-- **화면 배치는 소개에 쓰지 않습니다 (12/7).** 어디에 무슨 단추가 있는지는 앱 안의 첫 실행 · 튜토리얼 안내가 맡습니다(아직 없음, 소개 › 앞으로). 모양은 웹 견본의 「모양 보기 →」 링크로 보입니다. 소개에서 빼는 배치 설명은 버리지 않고 튜토리얼 재료로 모읍니다.
-- **여섯 종류.** 모든 절은 이 가운데 하나입니다. 앱을 이루는 것은 앱 구성과 기능이고, 나머지 넷은 그 둘을 돕습니다.
+- **화면 배치는 소개에 쓰지 않습니다 (12/7).** 어디에 무슨 단추가 있는지는 앱 안의 첫 실행 · 튜토리얼 안내가 맡습니다(아직 없음). 모양은 웹 견본의 「모양 보기 →」 링크로 보입니다. 소개에서 빼는 배치 설명은 버리지 않고 튜토리얼 재료로 모읍니다.
+- **다섯 종류.** 모든 절은 이 가운데 하나입니다. 앱을 이루는 것은 앱 구성과 기능이고, 나머지 셋은 그 둘을 돕습니다.
   - **앱 구성** — 이미 큰 틀에서 정해진 앱의 뼈대. 구성요소마다 그 정의(무엇이고 왜 있는지)를 적습니다. 드물게, 증류가 있을 때만 바뀝니다. 본체 여섯 묶음(라이브러리 · 프로젝트 · 공통 요소 · 네트워크 · 에이전트와 함께 일하기 · 앱 전체)과 따로 모은 확장 묶음입니다.
   - **기능** — 정의 안에서 정돈하고 넓혀 가는 일 하나. 새 기능은 대부분 여기에 들어옵니다.
   - **원칙** — 무엇을 만들든 늘 지키는 것(작업 · 개발 · 디자인 원칙, 안전과 운영, 에이전트 규칙).
   - **절차** — 일하는 순서(PR과 합치기 · 피드백 처리 등).
   - **참조** — 찾아보는 표(기호와 의미 · 이름 사전 · 단축키 등).
-  - **앞으로** — 아직 없는 것과 답을 기다리는 것. 기능 절이 되기 전의 후보입니다.
+  - 아직 없는 기능과 사용자를 기다리는 일은 소개에 적지 않습니다. 앱 문서의 할 일(`.agents/todo.md`)에 둡니다.
 - **정의와 기능 절.** 정의는 목적 · 의도 · 지킬 것 · 결정 · 기능 표, 기능 절은 목적 · 의도 · 목표 · 종결 조건 · 범위 밖 · 중단 조건 · 지킬 것 · 결정과 상태(진행 · 완료 · 중단)를 갖습니다. 둘 다 단계(본체 · 기본 확장 · 선택 확장)를 갖고, 확장인지는 묶음 이름이 아니라 이 단계로 보입니다. 확장 절은 역할(목적) · 붙는 자리 · 단계 · 끄면 달라지는 것을 갖고, 지킬 것 · 결정은 있으면 씁니다. 정의 · 기능 절의 첫 란 위 항목은 「동작」(사용자가 겪는 동작)입니다. 구성요소는 정의의 란이고 따로 절을 두지 않습니다.
 - **절 양식 (12/7).** 절 머리말의 `card`(definition · feature · extension) · `tier` · `id`와, 기능 절의 `status` · `goal` · `definition` · `component`, 확장 절의 `attaches`로 씁니다. 란은 본문의 `###` 제목입니다. 기능 표와 「붙는 확장」은 손으로 쓰지 않고, 앱이 다른 절의 머리말을 모아 그립니다. 형식과 검사는 `packages/core/src/about-md.ts`에 있고, 머리말만 새 양식인 옛 절은 `unmoved: true`로 「바꾸기 전」을 표시합니다. 바꾸기 전 기능 절은 목표를 비워 두고, 바꿀 때 사용자와 정합니다. 절 파일은 보이는 쪽의 폴더에 둡니다(12/24).
   - 목표는 다 되면 사용자가 무엇을 할 수 있는지 한 문장입니다. 종결 조건은 사용자가 하는 일로 적은 확인할 수 있는 문장이고, 첫 줄은 늘 「사용자가 실제로 쓴다」입니다.
@@ -62,7 +62,7 @@ summary:
 - 정의의 기능 표와 본체 정의의 「붙는 확장」 줄은 손으로 쓰지 않습니다. 앱이 기능 절과 확장 절의 머리말에서 모아 그립니다. 본체 정의는 확장을 직접 적지 않습니다(코드에서 본체가 확장을 모르는 것과 같음).
 - 원칙과 절차 종류의 지침 · 스킬 본문은 앱 안 지침의 고정 사본 `app-guide/`에 있고, 소개 절은 `source:`로 그 파일을 보입니다(12/9 「떼어 두기」. 그 전에는 `.agents/`가 정본이었고, 지금 `.agents/`는 앱 밖 개발 지침의 정본입니다). 길면 대화마다 비용이 드니 짧게 씁니다.
 - 탭 구조와 목차는 사용자가 정합니다. 에이전트는 초안만 냅니다.
-- 소개만 보고 구현이 있다고 말하지 않습니다. 아직 없는 것은 「아직 없음」이나 앞으로에 둡니다.
+- 소개만 보고 구현이 있다고 말하지 않습니다. 아직 없는 것은 「아직 없음」이라 적거나 할 일에 둡니다.
 ### 결정
 - **소개를 「앱이 어떻게 생겼나」의 설명서에서 「무엇을 왜 만들었고, 어떤 것을 약속했나」의 기록으로 바꾼다.** (2026-12-06)
   - 까닭: 소개가 길고 장황하며 정의와 기능이 섞여, 코드와 함께 읽는 에이전트에게 서로 어긋나기 쉬웠다(12/5 점검에서 80곳, 노트 쪽 9곳).
@@ -90,14 +90,14 @@ summary:
 <!-- en -->
 - **What the About and the code each own (12/5–12/6).** The About records a feature's purpose, the behavior the user experiences, what to keep, and decisions with their reasons. Screen layout, button placement, implementation and file-format details belong to the code and are not written here. Each is the source of truth for different things, so there are never two sources for one thing.
   - Readers are the user and the agents. The user looks for "why is this like this?"; agents look for what must not change before they edit, and why.
-- **Screen layout is not written in the About (12/7).** Where each button sits is shown by the in-app first-run and tutorial guidance (not built yet, About › Ahead). The look is shown through "See the look →" links to the web samples. Layout text taken out of the About is kept as material for the tutorial.
-- **Six kinds.** Every section belongs to one of these. App structure and features make up the app; the other four support them.
+- **Screen layout is not written in the About (12/7).** Where each button sits is shown by the in-app first-run and tutorial guidance (not built yet). The look is shown through "See the look →" links to the web samples. Layout text taken out of the About is kept as material for the tutorial.
+- **Five kinds.** Every section belongs to one of these. App structure and features make up the app; the other three support them.
   - **App structure** — the frame of the app, already settled. Each component gets its definition (what it is and why it exists). They change rarely, only through distillation. The six core groups (Library, Projects, Shared elements, Network, Working with agents, The whole app) and a separate group of extensions.
   - **Features** — one piece of work that refines and extends a definition. Most new work lands here.
   - **Principles** — what is always kept, whatever is built (work, development and design principles, safety and operations, agent rules).
   - **Procedures** — the order of work (PRs and merging, handling feedback, and so on).
   - **Reference** — tables to look things up (symbols and meanings, the glossary, shortcuts, and so on).
-  - **Ahead** — what does not exist yet and what waits for an answer. Candidates before they become feature sections.
+  - Features that do not exist yet and work that waits for the user are not written in the About. They are in the to-dos of App docs (`.agents/todo.md`).
 - **Definitions and feature sections.** A definition has purpose, intent, what to keep, decisions and a feature table; a feature section has purpose, intent, goal, done conditions, out of scope, stop conditions, what to keep, decisions and a status (active, done, stopped). Both have a tier (core, default extension, optional extension), and whether something is an extension shows in this field, not in a group name. An extension section has a role (purpose), where it attaches, a tier and what changes when it is off, plus what to keep and decisions when there are any. On definition and feature sections, the items above the first field are the behavior (what the user experiences). Components are a field of the definition and get no section of their own.
 - **Section format (12/7).** Sections are written with the section front matter `card` (definition, feature, extension), `tier` and `id`, plus `status`, `goal`, `definition` and `component` on feature sections and `attaches` on extension sections. Fields are `###` headings in the body. The feature table and the extensions line are not written by hand; the app gathers them from other sections' front matter. The format and its checks live in `packages/core/src/about-md.ts`, and an old section whose front matter alone is in the new format is marked "Not converted yet" with `unmoved: true`. A feature section not converted yet leaves its goal empty; the goal is set with the user when the section is converted. A section file lives in the folder of the page that shows it (12/24).
   - The goal is one sentence on what the user can do once it is done. Done conditions are checkable sentences written as things the user does, and the first is always "the user actually uses it".
@@ -128,7 +128,7 @@ summary:
 - The feature table of a definition and the "Extensions attached" line of a core definition are not written by hand. The app gathers them from the front matter of feature sections and extension sections. A core definition does not name its extensions (just as the core does not know its extensions in the code).
 - The text of guides and skills in the Principles and Procedures kinds lives in `app-guide/`, the frozen copy of the in-app guidance, and About sections show those files through `source:` (12/9 "keep them apart"; before that `.agents/` was the source, and now `.agents/` is the source for development outside the app). Long text costs every conversation, so keep them short.
 - The user decides the tab structure and the table of contents. Agents only draft.
-- Do not claim something is implemented from the About alone. What does not exist yet says "not yet" or goes in Ahead.
+- Do not claim something is implemented from the About alone. What does not exist yet says "not yet" or goes in the to-dos.
 ### Decisions
 - **The About changes from a manual of "what the app looks like" into a record of "what was built and why, and what was promised".** (2026-12-06)
   - Why: it was long, mixed definitions with features, and easily contradicted the code for agents reading both (80 mismatches in the 12/5 check, 9 on the notes pages).
