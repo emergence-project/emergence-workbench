@@ -18,9 +18,12 @@
 - **Never changed without permission.** Permission is the user's words telling you to make that change: words in the current conversation, or a work spec the user approved (`.agents/specs/`). A spec's permission covers the text as it stood when approved. A PR that changes these paths records those words in its description on a `허락:` line.
   - Canonical guide (principles, skills, this list) and the About's principles (소개 › 원칙): `.agents/rules/`, `.agents/skills/`, `apps/web/src/about/principles/`
   - Top-level work goals, development reference, the folder table, the forms, spec rules, the decision log and guide files: `.agents/goals/`, `.agents/reference/`, `.agents/README.md`, `.agents/forms/README.md`, `.agents/forms/answer.md`, `.agents/forms/question.md`, `.agents/forms/result-report.md`, `.agents/forms/spec.md`, `.agents/forms/field-names.md`, `.agents/specs/README.md`, `.agents/decisions.md`, `AGENTS.md`, `CLAUDE.md`
+  - The four About pages on how the guide reaches agents and how rules are reviewed: `docs/about/agents/agent-guides.md`, `docs/about/agents/central-rules.md`, `docs/about/rules/registry.md`, `docs/about/rules/review.md`
   - CI and check scripts, the ask rules and the skills link: `.github/`, `scripts/ci/`, `.claude/`
   - This Mac's settings (personal repository, user principles) and the app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
   - The manuscript and note text of a real research repository, and the shared library's format. Even when changing them with permission, send the hash you got when reading as `baseHash`, so changes made elsewhere are not overwritten.
+  - The app shows these texts as locked texts (잠긴 글): an agent changes one only with that permission, and the user can change it directly on the app docs screen (앱 문서).
+  - When the user presses 「승인」 or saves a text on that screen, that also counts as permission, for the text shown at that moment.
 - **How to work.**
   - Before starting work, read the dev status: `pnpm agent:dev-status`, or the tool `dev_status` in a conversation inside the app.
   - Write conversations, documents and PR titles in Korean, and commit bodies and code in English. AGENTS.md and these rule files are in English (12/12).
