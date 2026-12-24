@@ -1,0 +1,85 @@
+/** dev-status.mjs의 타입. 설명은 그 파일에 있다 */
+import type { SpecDoc, SpecQuestion } from './spec-doc.mjs'
+
+export interface Words { ko: string; en: string }
+/** 줄을 누르면 가는 곳 */
+export type StatusTo =
+  | { kind: 'doc'; path: string; /** 초안이면 AppDocSource.id */ from?: string }
+  | { kind: 'pr'; url: string }
+  | { kind: 'todo'; id: string }
+  | { kind: 'ask'; id: string }
+  | { kind: 'feedback' }
+  | { kind: 'chat'; id: string }
+export interface StatusRow { title: string; area: string[]; sub: Words; /** 「겹치는 파일」만 null이다 */ to: StatusTo | null }
+export interface StatusGroup {
+  id: string
+  name: Words
+  note: Words | null
+  /** 전체 수. 확인할 것은 줄(명세)이 아니라 항목을 센다 */
+  count: number
+  /** 줄이 세는 것과 다른 단위일 때 그 이름 */
+  unit: Words | null
+  rows: StatusRow[]
+}
+export interface StatusSection { id: string; name: Words; note: Words | null; count: number; groups: StatusGroup[] }
+export interface StatusTodo { id: string; number: number | null; title: string; /** 마크다운 */ body: string; /** 비어 있으면 시작할 수 있다 */ waits: Words[] }
+export interface StatusAsk { id: string; title: string; background: string | null; options: { name: string; text: string | null }[]; source: Words; to: StatusTo }
+export interface DevStatus {
+  at: string
+  mainAt: string | null
+  version: string | null
+  prs: { at: string | null; error: string | null }
+  /** 대화까지 모았는가 (앱이 만든 것) */
+  chats: boolean
+  sections: StatusSection[]
+  later: number
+  todos: { mine: StatusTodo[]; next: StatusTodo[]; later: StatusTodo[] }
+  questions: StatusAsk[]
+}
+
+export interface TodoItem { id: string; number: number | null; title: string; body: string; waits: string[]; questions: SpecQuestion[] }
+export interface TodoFile { mine: TodoItem[]; next: TodoItem[]; later: TodoItem[] }
+export type PrCi = 'ok' | 'fail' | 'run' | 'cancel' | 'none'
+export interface StatusPr {
+  number: number
+  title: string
+  branch: string
+  files: string[]
+  updatedAt: string
+  url: string
+  trusted: boolean
+  draft?: boolean
+  /** null = 받지 못함 */
+  ci?: PrCi | null
+  auto?: boolean
+}
+export interface StatusChat { id: string; title: string; branch?: string; state: string; /** 지금 일하거나 줄 서 있다 */ live: boolean; /** 사용자에게 묻고 멈춘 글 */ question?: string }
+export interface DevStatusInput {
+  /** main의 명세 · 목표와 믿는 초안. from · where · prs는 초안이 있는 곳 */
+  specs: { spec: SpecDoc; from?: string; where?: Words; prs?: number[] }[]
+  prs: StatusPr[]
+  /** 새것부터 */
+  merged: { number: number; title: string; date: string }[]
+  todo: TodoFile
+  /** 에이전트 차례인 피드백 수. 모르면 null */
+  feedback?: number | null
+  /** 앱 고치기 대화. 앱이 꺼져 있으면 null */
+  chats?: StatusChat[] | null
+  version?: string | null
+  repo?: string | null
+  at: string
+  mainAt?: string | null
+  prsAt?: string | null
+  prsError?: string | null
+}
+
+export const TODO_FILE: string
+export const STATUS_ROWS: number
+export const STALLED_DAYS: number
+export function readTodo(text: string): TodoFile
+export function ciOf(checks: readonly Record<string, unknown>[] | null | undefined): PrCi | null
+export function repoWeb(remote: string | null | undefined): string | null
+export function buildDevStatus(input: DevStatusInput): DevStatus
+export function statusLine(row: StatusRow): string
+export function statusNames(s: DevStatus): string[]
+export function devStatusText(s: DevStatus, only?: string | null): string | null

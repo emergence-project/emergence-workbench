@@ -25,7 +25,7 @@ export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
     total: z.number().int(), done: z.number().int(), unnumbered: z.number().int(), countable: z.boolean(),
   }).strict(),
   brief: z.object({ change: nullable, decide: nullable, risk: nullable, check: nullable }).strict().nullable(),
-  questions: z.array(z.object({ id: nullable, text: z.string(), answer: nullable }).strict()),
+  questions: z.array(z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(z.object({ name: z.string(), text: nullable }).strict()) }).strict()),
   checks: z.array(z.object({ id: z.string(), text: z.string(), rejected: nullable }).strict()),
   paths: z.array(z.string()), prs: z.array(z.number().int()),
   agents: z.array(z.object({ pr: z.number().int(), branch: z.string(), where: z.enum(['app', 'outside']), chat: nullable, name: nullable }).strict()),

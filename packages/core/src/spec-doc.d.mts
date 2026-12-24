@@ -40,6 +40,8 @@ export interface SpecCondition {
   /** 막대에 세는 줄 */
   done: boolean
 }
+/** 사용자가 답할 물음. options의 첫째가 추천이다 */
+export interface SpecQuestion { id: string | null; text: string; answer: string | null; background: string | null; options: { name: string; text: string | null }[] }
 export interface SpecAgent { pr: number; branch: string; where: 'app' | 'outside'; /** 앱 고치기 대화 id의 뒤 8자 */ chat: string | null; name: string | null }
 export interface SpecDoc {
   file: string
@@ -63,7 +65,7 @@ export interface SpecDoc {
   moved: { date: string; left: string[] } | null
   conditions: { list: SpecCondition[]; total: number; done: number; unnumbered: number; countable: boolean }
   brief: { change: string | null; decide: string | null; risk: string | null; check: string | null } | null
-  questions: { id: string | null; text: string; answer: string | null }[]
+  questions: SpecQuestion[]
   checks: { id: string; text: string; rejected: string | null }[]
   paths: string[]
   prs: number[]
@@ -78,6 +80,7 @@ export function specFrontMatter(text: string): { fields: Record<string, string>;
 export function specSection(body: string, name: string): string | null
 export function specApproval(text: string, updated?: string | null): { approved: boolean; date: string | null }
 export function firstHeading(body: string): string | null
+export function questionLines(text: string): SpecQuestion[]
 export function goalId(v: string | null | undefined): string | null
 export function branchAgent(branch: string): Pick<SpecAgent, 'where' | 'chat' | 'name'>
 /** PR 하나가 맡은 명세와 단위 (예: 「PR 4」). 단위를 적지 않은 줄도 읽는다 */

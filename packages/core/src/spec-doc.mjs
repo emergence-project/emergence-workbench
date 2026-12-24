@@ -152,17 +152,28 @@ function readBrief(section) {
 
 const NONE = /^없음(?:[.\s(]|$)/
 
-/** 「정할 것」의 물음: 「정할 것」 칸의 번호 줄(`- Q1. …`)과 그 아래 「답:」 줄. 번호가 없는 줄은 설명이라 물음으로 세지 않는다. 번호 줄이 없으면 「내가 읽을 것」의 그 칸이 물음 하나다 */
-function readQuestions(section, brief) {
+/**
+ * 물음의 줄들: 번호 줄(`- Q1. …`)과 그 아래의 `배경:` · `선택: 이름 — 설명`(첫째가 추천) · `답:` 줄. 번호가 없는 줄은 설명이라 물음으로 세지 않는다.
+ * 명세 · 목표의 「정할 것」과 할 일 파일(dev-status.mjs)이 같은 꼴을 쓴다
+ */
+export function questionLines(text) {
   const out = []
-  for (const l of (section ?? '').split('\n')) {
+  for (const l of text.split('\n')) {
     const item = /^[-*][ \t]+(?:\*\*)?(Q\d+)\.(?:\*\*)?[ \t]*(.*)$/.exec(l)
-    if (item) { out.push({ id: item[1], text: plain(item[2]), answer: null }); continue }
-    const answer = /^\s+(?:[-*][ \t]+)?답:[ \t]*(.*)$/.exec(l)
-    if (answer && out.length) out.at(-1).answer = answer[1].trim() || null
+    if (item) { out.push({ id: item[1], text: plain(item[2]), answer: null, background: null, options: [] }); continue }
+    const sub = /^\s+(?:[-*][ \t]+)?(배경|선택|답):[ \t]*(.*)$/.exec(l), q = out.at(-1), v = sub?.[2].trim()
+    if (!q || !v) continue
+    if (sub[1] === '답') q.answer = v
+    else if (sub[1] === '배경') q.background = v
+    else { const [name, ...rest] = v.split(' — '); q.options.push({ name: plain(name), text: plain(rest.join(' — ')) || null }) }
   }
-  const asked = brief?.decide?.trim()
-  if (!out.length && asked && !NONE.test(asked)) out.push({ id: null, text: plain(asked), answer: null })
+  return out
+}
+
+/** 「정할 것」의 물음. 번호 줄이 없으면 「내가 읽을 것」의 그 칸이 물음 하나다 */
+function readQuestions(section, brief) {
+  const out = questionLines(section ?? ''), asked = brief?.decide?.trim()
+  if (!out.length && asked && !NONE.test(asked)) out.push({ id: null, text: plain(asked), answer: null, background: null, options: [] })
   return out
 }
 
