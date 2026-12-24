@@ -220,7 +220,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         // 되돌릴 수 없는 일이면 사용자가 문장을 쳐서 허락한다 (12/9 할 일 31, critical.ts heavyOf): 묻는 판정은 그대로이고 카드에 대상만 붙인다. 옛 「늘」로도 지나가지 않는다
         const weight = weighCard({ tool: tool.replace(MCP, ''), summary: v.summary, does: v.does, plan: v.plan, cmd: typeof input.command === 'string' ? input.command : undefined, unread: v.key.startsWith('unread:') })
         const { heavy } = weight
-        if (!heavy && c.alwaysKeys?.some((a) => a.key === v.key)) {
+        // 읽지 못한 곳이 있는 실행도 옛 「늘」로 지나가지 않는다: 문장 대신 한 번 누르는 카드가 되었을 뿐이다 (명세 132)
+        if (!heavy && !weight.unread && c.alwaysKeys?.some((a) => a.key === v.key)) {
           ran('always')
           return { allow: true }
         }
@@ -260,7 +261,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (it && it.kind === 'ask' && !it.answer) { it.answer = a; if (abort.signal.aborted) it.expired = true }
         // 계획 카드의 「늘」은 이 차례만 (계획마다 다시 본다)
         // 「늘」: 토글이 있는 일은 그 토글을 켜고(편집은 편집 자동 수락으로), 실행은 프로그램마다 기억한다. 삭제 · 외부는 「늘」이 없다
-        if (a === 'always' && v.plan === undefined && !v.once) {
+        if (a === 'always' && v.plan === undefined && !v.once && !weight.unread) {
           if (v.turnOn) keepOn(c, [v.turnOn]) // 그 대화에서 사용자가 켠 것 (설정을 좁혀도 낮추지 않는다)
           if (v.turnOn === 'edit') { ctx.mode = 'edit'; c.mode = 'edit' }
           else if (v.turnOn) c.auto = { ...autoOf({ write: c.write, mode: ctx.mode, ...(c.auto && { auto: c.auto }) }), [v.turnOn]: true }
