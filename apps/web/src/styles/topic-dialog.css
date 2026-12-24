@@ -23,7 +23,10 @@
 /* 수정 창의 입력란은 초점을 한 단계 진하게 (키보드로 칸을 옮겨 다니는 창이라 1px 테두리만으로는 약하다): 진한 테두리 + 옅은 고리 */
 input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-within { border-color: var(--text); box-shadow: 0 0 0 3px var(--bg-hover); }
 .td-ta { height: auto; min-height: 92px; padding-block: var(--sp-2); resize: vertical; font-size: var(--fs-md); }
-.td-help { font-size: var(--fs-xs); color: var(--text-3); }
+/* 프로젝트 설명 (ProjectEditDialog.tsx, 12/23): 칸은 남는 높이를 채우고, 글이 길면 열두 줄까지 늘어난 뒤 안에서 내린다 */
+.note-link-area { position: relative; display: flex; flex-direction: column; flex: 1; font-weight: var(--fw-normal); }
+.td-f.grow .note-link-area .td-ta { flex: 1 0 auto; min-height: 92px; max-height: calc(12 * 1.5em + 2 * var(--sp-2) + 2px); resize: none; }
+.td-help {font-size: var(--fs-xs); color: var(--text-3); }
 /* 같은 높이 세 줄: 이름 왼쪽 · 입력 오른쪽 */
 .td-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 10px; min-height: var(--input-h-lg); }
 .td-rl { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); white-space: nowrap; }

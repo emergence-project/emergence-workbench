@@ -23,7 +23,7 @@ export function registerOutputTools(server: McpServer, o: {
   const { project, call, write, ro, writeOnce } = o
   server.registerTool('list_outputs', {
     title: 'List outputs',
-    description: 'Outputs of a project (workbench/outputs/<date>-<name>/: files made here other than notes and manuscripts, i.e. results, data, figures, reports, mockups): id, file name, group (file = results a person looks at, data = results reused in computation; set from the extension), format (ext), state (waiting = the user has not looked yet, checked, used = a note or a flow attempt points to it, archived), versions (count), lastBy (who made the latest version: me = the user edited it in the app or the folder), and where it is used. Point to one as evidence by its path workbench/outputs/<id>/<file>.',
+    description: 'Outputs of a project (workbench/outputs/<date>-<name>/: files made here other than notes and manuscripts, i.e. results, data, figures, reports, mockups): id, file name, group (file = results a person looks at, data = results reused in computation; set from the extension), format (ext), state (waiting = the user has not looked yet, checked, used = a note or a flow attempt points to it, archived; an output that a note already used goes back to waiting when you hand over a new version, until the user has looked), versions (count), lastBy (who made the latest version: me = the user edited it in the app or the folder), and where it is used. Point to one as evidence by its path workbench/outputs/<id>/<file>.',
     inputSchema: { project },
     annotations: ro,
   }, async ({ project: rid }) => call(`/api/researches/${enc(rid)}/outputs`, (b: { outputs: (Record<string, unknown> & { versions: unknown[]; uses: { label: string }[] })[] }) => ({

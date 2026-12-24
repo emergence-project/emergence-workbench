@@ -17,11 +17,11 @@ import { StatusDot } from './parts/StatusDot'
 import { monthDay } from './format'
 import { SecHead } from './parts/PageHead'
 
-/** 작업 패널의 한 묶음. rows는 줄을 그리는 함수: "전체"에서는 묶음 이름을 줄 오른쪽 태그로 넘긴다. onMore는 그 묶음의 화면(확인 항목의 「모두 보기」가 묶음 하나일 때 간다) */
+/** 줄 목록 위젯의 한 묶음. rows는 줄을 그리는 함수: "전체"에서는 묶음 이름을 줄 오른쪽 태그로 넘긴다. onMore는 그 묶음의 화면(확인 항목의 「모두 보기」가 묶음 하나일 때 간다) */
 export interface NowGroupSpec { key: string; title: string; short?: string; count: number; turn?: string; ui: string; onMore?(): void; rows: ((tag?: string) => ReactNode)[]; empty?: string }
 
 /**
- * 줄 목록 패널 (첫 화면 작업 패널에서 시작, 12/5 위젯마다 씀): 위에 태그(전체 · 묶음마다 이름과 수)를 두고 고른 것의 목록만 보인다. 전체는 사용자 차례부터
+ * 줄 목록 패널 (첫 화면의 한 위젯에서 시작, 12/5 위젯마다 씀): 위에 태그(전체 · 묶음마다 이름과 수)를 두고 고른 것의 목록만 보인다. 전체는 사용자 차례부터
  * 묶음 순서로 섞고 줄 오른쪽에 묶음 태그. 칸 높이는 위젯 크기로 정해져 들어가는 줄만 보이고, 못 보인 줄은 머리줄 「n개 더 보기 ▾」로 펴
  * 목록만 칸 안에서 내린다 (12/6 사용자 결정 「더 보기로 통일」. 그 전 10/15 결정은 목록 아래 "+n"을 누르면 그 화면으로 가고 칸 안 스크롤은 없었다).
  */
@@ -122,7 +122,7 @@ export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, tit
   )
 }
 
-/** 작업 패널의 한 줄: 표시 · 제목 한 줄 · 설명 한 줄(있으면) · 오른쪽 끝(마감·행동, 전체에서는 묶음 태그). 줄을 누르면 그 항목으로, 전체 글은 툴팁 */
+/** 줄 목록 위젯의 한 줄: 표시 · 제목 한 줄 · 설명 한 줄(있으면) · 오른쪽 끝(마감·행동, 전체에서는 묶음 태그). 줄을 누르면 그 항목으로, 전체 글은 툴팁 */
 export function NowRow({ ui, item, mark, title, sub, end, tag, full, onOpen }: {
   ui: string; item: string; mark?: ReactNode; title: ReactNode; sub?: ReactNode; end?: ReactNode; tag?: string; full: string; onOpen(): void
 }) {

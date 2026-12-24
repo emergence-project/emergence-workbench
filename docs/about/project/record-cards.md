@@ -26,7 +26,7 @@ code:
 - 에이전트가 한 질문도 이름은 「질문」 하나입니다. 누가 물었는지는 쓴 이 · 주황 점 · 본문(가리킨 부분 인용이 앞)으로 갈립니다.
 - 하단줄의 쓴 이는 이렇습니다. 에이전트는 로고와 이름이고, 사용자가 쓴 질문 · 지시는 「나」이고, 메모 · 할 일은 쓴 이를 적지 않습니다. 앱이 저절로 남긴 것은 「앱」이고, 앱이나 MCP를 거치지 않고 파일에 직접 쓴 기록은 빨간 「작성자 없음」입니다.
 - 시각은 오늘 쓴 것이면 시각, 그 전이면 날짜입니다. 상태 글은 「에이전트 대기」와 「답함」입니다.
-- 답은 기록 바로 밑에 달리고, 접으면 「답변 n」 한 줄입니다. 펼친 것은 기록마다 이 브라우저가 기억하고, 오른쪽 기록 패널과 기록 화면이 같이 씁니다.
+- 답은 기록 바로 밑에 달리고, 접으면 「답변 n」 한 줄입니다. 펼치면 「ㄴ」자 선이 첫 답부터 마지막 답까지 이어지고, 답마다 가지가 하나씩 붙습니다. 펼친 것은 기록마다 이 브라우저가 기억하고, 오른쪽 기록 패널과 기록 화면이 같이 씁니다.
 - 닫기 전까지 점: 사용자가 쓴 기록에 에이전트의 답이 달리고 그 뒤로 사용자가 답하지도 닫지도 않았으면 그 답 줄 앞에 주황 점이 붙습니다. 읽음을 따로 적지 않아 펼쳐 보기만 해서는 사라지지 않고, 답하거나 끝내면 사라집니다.
 - 이 기록은 사용자의 차례로 셉니다. 목록 맨 위 「사용자가 답할 것」으로 올라가고(할 일에 딸린 사용자의 질문도 그 할 일 아래에서 빠져 위로 올라감), 「내 차례 n」 · 레일과 사이드바 기록의 주황 수 · 알림 종의 「답할 것」 · 프로젝트 정보의 내 차례 · 폰의 차례에 듭니다. 노트 본문의 그 자리도 주황으로 칠해집니다.
 - 에이전트가 물은 질문은 상단줄의 차례 점만 씁니다. 에이전트가 노트를 쓰다가 확인을 부탁하면 질문(MCP `add_record`)이 남고, 이것은 사용자의 차례라 기록 줄과 노트 본문의 그 자리가 주황입니다. 「답하기」로 답하면 답함이 됩니다.
@@ -71,7 +71,7 @@ code:
 - A question an agent asked is also labelled "Question". Who asked shows in the author, the orange dot and the body (the quoted part comes first).
 - The author on the bottom row works like this. An agent gets its logo and name, the user's own questions and instructions get "Me", and memos and to-dos name no one. Records the app left by itself say "App". A record written straight into the file, not through the app or MCP, shows a red "No author".
 - The time is the time for today and the date before today. The status words are "Waiting for agent" and "Answered".
-- Answers hang right under the record. Folded, they are one line, "N answers". This browser remembers for each record what the user unfolds, and the right Records panel and the Records screen share it.
+- Answers hang right under the record. Folded, they are one line, "N answers". Unfolded, one connector line runs from the first answer to the last, with a branch to each answer. This browser remembers for each record what the user unfolds, and the right Records panel and the Records screen share it.
 - A dot until the user closes it: when a record the user wrote has an agent's answer and after it the user has neither replied nor closed the record, an orange dot sits before that answer line. Nothing records reading, so unfolding alone does not clear it. Replying or finishing clears it.
 - Such a record counts as the user's turn. It rises to "what the user must answer" at the top of the list (the user's question under a to-do leaves that to-do and rises too), and it counts in "Your turn n", the orange numbers on the rail and the sidebar's Records, "To answer" in the bell, Your turn in project info and the phone's turns. Its place in the note is painted orange too.
 - A question an agent asked uses only the turn dot on the top row. When an agent writing a note wants the user to check something, it leaves a question (MCP `add_record`). That is the user's turn, so the record row and its place in the note body are orange. Answer with "Reply" and it becomes answered.

@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CENTRAL_ASK_EN, conceptOfRecord, isCentralAsk } from '@rw/core'
+import { CENTRAL_ASK_EN, conceptOfRecord, isCentralAsk, partlyDone } from '@rw/core'
 import { api, type FeedbackItem } from '../api'
 import { ApproveButton, askOpinion, Compose } from '../FeedbackAnswer'
 import { projectColor } from '../format'
@@ -65,7 +65,7 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
         {TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g)).map((x) => x.kind === 'notice' ? <NoticeCard key={x.key} notice={x.notice} projects={projects} /> : <TurnCard key={x.key} x={x} onOpen={(ask) => { setAsking(!!ask); setOpen(x.key) }} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />)}
         {confirm.map((x) => <ConfirmLine key={x.key} x={x} onOpen={() => { setAsking(false); setOpen(x.key) }} busy={busy === x.key} onApprove={() => act(x.key, () => approve(x))} />)}
       </section>}
-      {!items.length && <Empty className="ph-empty">{loading ? t('불러오는 중…', 'Loading…') : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 지시의 결과, 흐름의 방향 보고가 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, instruction results and flow direction reports show up here.')}</Empty>}
+      {!items.length && <Empty className="ph-empty">{loading ? t('불러오는 중…', 'Loading…') : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 작업의 결과, 흐름의 방향 보고가 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, task results and flow direction reports show up here.')}</Empty>}
       {sheet && <TurnSheet x={sheet} ask={asking} onClose={() => setOpen(null)} onSaved={onSaved} />}
     </main>
   )
@@ -111,7 +111,8 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
   let label: ReactNode, state: ReactNode = null, body: ReactNode, bottom: ReactNode, kind: CardKind | undefined, buttons: ReactNode = null
   if (x.kind === 'feedback') {
     const e = x.item
-    const text = askText(e) ?? feedbackHead(e)
+    const part = partlyDone(e)
+    const text = askText(e) ?? (part ? `${t('일부 반영', 'Partly done')} ${part.met}/${part.total} · ${feedbackHead(e)}` : feedbackHead(e))
     label = <CardLabel icon={Icon.feedback}>{t('피드백', 'Feedback')}</CardLabel>
     state = e.kind && <Tag line>{feedbackKindName(e.kind)}</Tag>
     body = <><div className="kcard-title">{feedbackTitle(e)}</div>{text && <div className="ph-body">{text}</div>}</>
@@ -120,7 +121,8 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
     // 피드백 답의 종류는 지난 결정이라 셋 다 늘 보인다 (12/1 사용자 답, 채우지 않은 모양)
     buttons = <>
       <Button disabled={busy} onClick={() => onOpen(true)}>{REPLY[askOpinion(e)]}</Button>
-      <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단'))}>{REPLY['중단']}</Button>
+      {/* 일부 반영은 이미 결과를 알린 답이라 중단이 없다 (서버도 받지 않는다, 12/23) */}
+      {!partlyDone(e) && <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단'))}>{REPLY['중단']}</Button>}
       <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '진행'))}>{REPLY['진행']}</Button>
     </>
   } else if (x.kind === 'record' || x.kind === 'library') {
@@ -133,7 +135,7 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
     bottom = <>{entry.by && <span className="record-by"><AgentTag by={entry.by} /></span>}<Project rid={x.rid} name={x.project} /></>
   } else if (x.kind === 'task') {
     kind = 'task'
-    label = <CardLabel icon={Icon.send}>{t('지시', 'Instruction')}</CardLabel>
+    label = <CardLabel icon={Icon.send}>{t('작업', 'Task')}</CardLabel>
     state = <Tag>{TASK_STATE_LABEL[x.task.state]}</Tag>
     body = <><div className="kcard-title">{x.task.title}</div>{x.task.conclusion && <div className="ph-body">{x.task.conclusion}</div>}</>
     bottom = <><span className="record-by"><AgentTag by={x.task.agent} /></span><span className="kcard-fill">{taskLine(x.task)}</span><Project rid={x.rid} name={x.project} /></>
@@ -187,7 +189,7 @@ function ConfirmLine({ x, onOpen, busy, onApprove }: { x: TurnItem; onOpen(): vo
     <Card line link className="ph-confirm-row" data-ui="확인만 줄" {...opens(onOpen)}
       top={<>
         <CardTurn pale />
-        <CardLabel icon={x.kind === 'feedback' ? Icon.feedback : Icon.send}>{x.kind === 'feedback' ? t('피드백', 'Feedback') : t('지시', 'Instruction')}</CardLabel>
+        <CardLabel icon={x.kind === 'feedback' ? Icon.feedback : Icon.send}>{x.kind === 'feedback' ? t('피드백', 'Feedback') : t('작업', 'Task')}</CardLabel>
         <span className="kcard-m ph-confirm-title">{title}</span>
         <CardActions><Button data-ui="승인" disabled={busy} onClick={onApprove}>{t('승인', 'Approve')}</Button></CardActions>
       </>} />
@@ -223,7 +225,7 @@ function TurnSheet({ x, ask, onClose, onSaved }: { x: TurnItem; ask?: boolean; o
   } else if (x.kind === 'task') {
     head = x.task.title
     inner = <>
-      <div className="ph-meta"><Project rid={x.rid} name={x.project} />{t('지시', 'Instruction')}</div>
+      <div className="ph-meta"><Project rid={x.rid} name={x.project} />{t('작업', 'Task')}</div>
       <TaskCard rid={x.rid} task={x.task} open onToggle={onClose} onSaved={onSaved} reload={() => undefined}
         onEditProposal={() => go({ page: 'task', rid: x.rid, task: x.task.id })} />
     </>

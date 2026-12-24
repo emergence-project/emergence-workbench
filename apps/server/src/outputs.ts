@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
-import { localDate, stamp } from '@rw/core'
+import { archiveLock, deleteLock, isUsed, localDate, stamp } from '@rw/core'
 import { OUTPUT_KINDS, OUTPUT_TEXT_EDIT, type OutputAddBody, type OutputTextBody, type OutputInbox, type OutputGroup, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
 import { cloneFile, hashOf, isInside, writeAtomic } from './fsutil.js'
 import { tracked } from './writeLog.js'
@@ -51,9 +51,11 @@ export interface RawVersion { n: number; at: string; by: string; title?: string;
 /** output.yaml (모르는 칸은 extra로 남겨 쓸 때 그대로 둔다) */
 export interface RawOutput {
   name: string; description?: string; kind?: OutputKind; chat?: string; state: OutputStored; archived?: string; created: string
+  /** 아직 보지 않은 새 판이 올 때 이 작업물을 쓰던 노트의 본문 파일 (명세 114 「새 판 알림」) */
+  changed?: string[]
   versions: RawVersion[]; extra: Record<string, unknown>
 }
-const KNOWN = new Set(['format', 'name', 'description', 'kind', 'chat', 'state', 'archived', 'created', 'versions'])
+const KNOWN = new Set(['format', 'name', 'description', 'kind', 'chat', 'state', 'archived', 'changed', 'created', 'versions'])
 
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : undefined)
 
@@ -77,15 +79,16 @@ export function parseOutput(text: string): RawOutput | null {
       ...(str(r.title) && { title: str(r.title) }), ...(str(r.agent) && { agent: str(r.agent) }), ...(str(r.note) && { note: str(r.note) }), ...(str(r.sha) && { sha: str(r.sha) }) })
   }
   versions.sort((a, b) => a.n - b.n)
+  const changed = Array.isArray(o.changed) ? o.changed.filter((x): x is string => typeof x === 'string') : []
   const extra = Object.fromEntries(Object.entries(o).filter(([k]) => !KNOWN.has(k)))
   return { name, state, created: str(o.created) ?? versions[0]?.at ?? '', versions, extra,
-    ...(str(o.description) && { description: str(o.description) }), ...(kind && { kind }), ...(str(o.chat) && { chat: str(o.chat) }), ...(str(o.archived) && { archived: str(o.archived) }) }
+    ...(str(o.description) && { description: str(o.description) }), ...(kind && { kind }), ...(str(o.chat) && { chat: str(o.chat) }), ...(str(o.archived) && { archived: str(o.archived) }), ...(changed.length && { changed }) }
 }
 
 export function dumpOutput(o: RawOutput): string {
   const value = {
     format: OUTPUT_FORMAT, name: o.name, ...(o.description && { description: o.description }), ...(o.kind && { kind: o.kind }), ...(o.chat && { chat: o.chat }),
-    state: o.state, ...(o.archived && { archived: o.archived }), created: o.created,
+    state: o.state, ...(o.archived && { archived: o.archived }), ...(o.changed?.length && { changed: o.changed }), created: o.created,
     versions: o.versions.map((v) => ({ n: v.n, at: v.at, by: v.by, ...(v.title && { title: v.title }), ...(v.agent && { agent: v.agent }), ...(v.note && { note: v.note }), size: v.size, ...(v.sha && { sha: v.sha }) })),
     ...o.extra,
   }
@@ -182,6 +185,9 @@ const daysSince = (at: string | undefined, now: Date) => {
   return d && !Number.isNaN(d.getTime()) ? (now.getTime() - d.getTime()) / 86_400_000 : 0
 }
 
+/** 이 프로젝트의 노트가 작업물 파일을 바로 가리킨다. 공용 그림을 거친 것은 사본이라 새 판이 와도 바뀌지 않는다 */
+const inPlace = (u: OutputUse) => u.kind === 'note' && !u.via
+
 function rowOf(wb: Workbench, id: string, dir: string, raw: RawOutput, text: string, uses: OutputUse[]): OutputRow {
   const cur = path.join(dir, raw.name)
   const bytes = size(cur)
@@ -193,10 +199,13 @@ function rowOf(wb: Workbench, id: string, dir: string, raw: RawOutput, text: str
   }))
   let total = bytes ?? 0
   for (const v of raw.versions) total += size(versionFile(dir, v.n, raw.name)) ?? 0
-  const state = uses.length ? 'used' : raw.state
+  // 새 판이 노트까지 바꿨고 아직 보지 않았으면 쓰임보다 기다림이 앞선다 (명세 114). 확인함으로 넘기면 쓰임으로 돌아간다
+  const changed = new Set(raw.state === 'waiting' ? raw.changed : [])
+  const marked = uses.map((u): OutputUse => (inPlace(u) && changed.has(u.ref) ? { ...u, changed: true } : u))
+  const state = isUsed(uses) && !marked.some((u) => u.changed) ? 'used' : raw.state
   return {
     id, folder: `${path.relative(wb.repo, dir).split(path.sep).join('/')}/`, name: raw.name, kind: raw.kind ?? kindOfName(raw.name), group: groupOfExt(ext), ext,
-    state, stored: raw.state, size: bytes ?? raw.versions.at(-1)?.size ?? 0, total, outsideGit: ignored(dir), versions, uses,
+    state, stored: raw.state, size: bytes ?? raw.versions.at(-1)?.size ?? 0, total, outsideGit: ignored(dir), versions, uses: marked,
     created: raw.created, updated: raw.versions.at(-1)?.at ?? raw.created, hash: hashOf(text),
     ...previewOf(ext, cur, bytes),
     ...(bytes === null && { missing: true as const }),
@@ -213,7 +222,8 @@ function folders(wb: Workbench): string[] {
 
 /** 프로젝트의 작업물 (최근 판부터). 읽는 김에 사용자가 폴더에서 고친 것을 판으로 받는다 */
 /** lib: 공용 그림으로 가져와 쓰는 노트도 쓰임으로 센다 (outputUses) */
-export function listOutputs(wb: Workbench, now = new Date(), lib?: OutputLibrary): OutputList {
+/** fresh가 아니면 쓰임을 노트 · 작업의 캐시로 센다 (화면의 목록 · 받은편지함: 알림마다 다시 받는다) */
+export function listOutputs(wb: Workbench, now = new Date(), lib?: OutputLibrary, fresh = true): OutputList {
   const loaded: { id: string; dir: string; raw: RawOutput; text: string }[] = []
   const diagnostics: { id: string; error: string }[] = []
   for (const id of folders(wb)) {
@@ -224,9 +234,9 @@ export function listOutputs(wb: Workbench, now = new Date(), lib?: OutputLibrary
       loaded.push({ id, dir, ...l })
     } catch (e) { diagnostics.push({ id, error: e instanceof Error ? e.message : String(e) }) }
   }
-  const uses = outputUses(wb, new Set(loaded.map((l) => l.id)), lib)
+  const uses = outputUses(wb, new Set(loaded.map((l) => l.id)), lib, fresh)
   const outputs = loaded.map((l) => rowOf(wb, l.id, l.dir, l.raw, l.text, uses.get(l.id) ?? [])).sort((a, b) => b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id))
-  const tidy = outputs.filter((o) => o.state === 'archived' && daysSince(o.archived, now) > TIDY_DAYS)
+  const tidy = outputs.filter((o) => o.state === 'archived' && daysSince(o.archived, now) > TIDY_DAYS && !deleteLock(o.uses))
   return {
     outputs, size: outputs.reduce((n, o) => n + o.total, 0),
     tidy: { ids: tidy.map((o) => o.id), size: tidy.reduce((n, o) => n + o.total, 0), days: TIDY_DAYS },
@@ -243,7 +253,7 @@ export function outputInbox(projects: readonly { rid: string; title: string; wb:
   const places: OutputInbox['places'] = []
   for (const p of projects) {
     let list: OutputList
-    try { list = listOutputs(p.wb(), undefined, registry && { registry, rid: p.rid }) } catch { continue }
+    try { list = listOutputs(p.wb(), undefined, registry && { registry, rid: p.rid }, false) } catch { continue }
     if (!list.outputs.length) continue
     const mine = list.outputs.filter((o) => o.state === 'waiting')
     waiting.push(...mine.map((output) => ({ rid: p.rid, output })))
@@ -277,9 +287,13 @@ export function patchOutput(wb: Workbench, id: string, body: OutputPatchBody, by
   const dir = folderOf(wb, id)
   const { raw, text } = load(dir)
   if (hashOf(text) !== body.baseHash) throw new ConflictError(t('읽은 뒤 작업물이 바뀌었습니다. 다시 읽고 고르세요', 'The output changed after you read it. Read it again'), hashOf(text))
+  // 쓰임은 한 번만 센다 (새로 읽어서): 보관의 잠금과 돌려주는 줄이 함께 쓴다. 상태 · 설명을 바꿔도 쓰임은 그대로다
+  const uses = outputUses(wb, new Set([id]), lib).get(id) ?? []
   if (body.state !== undefined && body.state !== raw.state) {
     if (!byUser) throw new WorkbenchError(403, t('작업물의 상태(확인함 · 보관)는 사용자가 화면에서 바꿉니다', 'The user changes the state of an output (checked, archived) on the screen'))
-    if (body.state === 'archived' && outputUses(wb, new Set([id]), lib).get(id)?.length) throw new WorkbenchError(400, t('근거로 쓰이는 작업물은 보관하지 않습니다. 근거에서 빼면 보관할 수 있습니다', 'An output used as evidence is not archived. Remove it from the evidence first'))
+    const lock = body.state === 'archived' ? archiveLock(uses) : null
+    if (lock === 'used') throw new WorkbenchError(400, t('근거로 쓰이는 작업물은 보관하지 않습니다. 근거에서 빼면 보관할 수 있습니다', 'An output used as evidence is not archived. Remove it from the evidence first'))
+    if (lock) throw new WorkbenchError(400, t('진행 중인 작업이 가리키는 작업물은 보관하지 않습니다. 작업이 끝나거나 작업을 닫으면 보관할 수 있습니다', 'An output that an open task points to is not archived. Finish or close the task first'))
     raw.state = body.state
     if (body.state === 'archived') raw.archived = stamp('t')
     else delete raw.archived
@@ -290,7 +304,7 @@ export function patchOutput(wb: Workbench, id: string, body: OutputPatchBody, by
     else delete raw.description
   }
   const next = save(dir, raw)
-  return rowOf(wb, id, dir, raw, next, outputUses(wb, new Set([id]), lib).get(id) ?? [])
+  return rowOf(wb, id, dir, raw, next, uses)
 }
 
 /**
@@ -332,7 +346,9 @@ export function deleteOutput(wb: Workbench, id: string, baseHash: string, byUser
   const dir = folderOf(wb, id)
   const { text } = load(dir)
   if (hashOf(text) !== baseHash) throw new ConflictError(t('읽은 뒤 작업물이 바뀌었습니다. 다시 읽고 고르세요', 'The output changed after you read it. Read it again'), hashOf(text))
-  if (outputUses(wb, new Set([id]), lib).get(id)?.length) throw new WorkbenchError(400, t('근거로 쓰이는 작업물은 삭제하지 않습니다. 근거에서 빼면 삭제할 수 있습니다', 'An output used as evidence is not deleted. Remove it from the evidence first'))
+  const lock = deleteLock(outputUses(wb, new Set([id]), lib).get(id) ?? [])
+  if (lock === 'used') throw new WorkbenchError(400, t('근거로 쓰이는 작업물은 삭제하지 않습니다. 근거에서 빼면 삭제할 수 있습니다', 'An output used as evidence is not deleted. Remove it from the evidence first'))
+  if (lock) throw new WorkbenchError(400, t('작업이 가리키는 작업물은 삭제하지 않습니다. 그 작업을 버리거나 멈춰 닫으면 삭제할 수 있습니다', 'An output that a task points to is not deleted. Close that task as dropped or paused first'))
   // 폴더가 정말 outputs/ 바로 아래인지 (링크로 다른 곳을 가리키지 않는지) 한 번 더
   const real = fs.realpathSync(dir)
   if (path.dirname(real) !== fs.realpathSync(outputsRoot(wb))) throw new WorkbenchError(403, t('작업물 폴더가 아닙니다', 'Not an output folder'))
@@ -389,7 +405,7 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
   const bytes = st.size
 
   // 같은 대화 · 같은 이름이면 그 작업물의 새 판
-  let id: string | undefined, dir: string, raw: RawOutput
+  let id: string | undefined, dir: string, raw: RawOutput, uses: OutputUse[] | undefined
   for (const f of folders(wb).reverse()) {
     const d = path.join(outputsRoot(wb), f)
     try { const l = load(d); if (l.raw.name === name && (l.raw.chat ?? l.raw.versions[0]?.by) === by) { id = f; break } } catch { /* 못 읽는 폴더는 건너뛴다 */ }
@@ -400,6 +416,11 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
     raw = load(dir).raw
     takeUserEdit(dir, raw)
     const last = raw.versions.at(-1)
+    // 노트는 판 번호 없이 지금 파일을 가리킨다: 이 판으로 함께 바뀌는 노트를 적어 둔다. 앞 판도 아직 보지 않았으면 그때 적은 것에 더한다
+    // 쓰임은 한 번만 센다: 새 판을 받아도 가리키는 곳은 그대로라, 돌려주는 줄도 이것을 쓴다. 공용 그림을 거친 것(via)은 inPlace가 거른다
+    uses = outputUses(wb, new Set([id]), deps.lib).get(id) ?? []
+    const notes = uses.filter(inPlace).map((u) => u.ref)
+    raw.changed = [...new Set([...(raw.state === 'waiting' ? raw.changed ?? [] : []), ...notes])]
     const cur = path.join(dir, name)
     // 지금 판의 사본이 없으면(10MB가 넘는 파일) 덮기 전에 사본 자리로 옮겨 둔다
     if (last && fs.existsSync(cur) && !fs.existsSync(versionFile(dir, last.n, name))) {
@@ -432,5 +453,5 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
   raw.state = 'waiting'
   delete raw.archived
   const text = save(dir, raw)
-  return rowOf(wb, id, dir, raw, text, outputUses(wb, new Set([id]), deps.lib).get(id) ?? [])
+  return rowOf(wb, id, dir, raw, text, uses ?? outputUses(wb, new Set([id]), deps.lib).get(id) ?? [])
 }

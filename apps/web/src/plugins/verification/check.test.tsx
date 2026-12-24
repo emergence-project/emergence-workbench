@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { CheckStatus, VerificationBlock } from '../../api/verification'
-import { CheckSettings, pairText } from './CheckSettings'
+import { CheckSettings, offText, pairText } from './CheckSettings'
 import { LeanFacts } from './LeanProof'
 
 const ready: CheckStatus = { config: 'ready', command: ['sh', 'v/check.sh'], lean: 'v/lean', files: ['v/check.sh', 'v/report.lean'], print: 'p', approval: 'none' }
@@ -45,6 +45,23 @@ describe('검사 설정', () => {
     const off = settings({ approval: 'ok', blocked: '맥에만 있습니다' })
     expect(off).toContain('맥에만 있습니다')
     expect(button(off, '검사하기')).toContain('disabled')
+  })
+  it('꺼진 「검사」 · 「받기」는 까닭 하나를 툴팁에 보이고, 켜진 단추에는 없다', () => {
+    const library = { packages: ['mathlib v4.36.0'], lean: 'leanprover/lean4:v4.36.0', mathlib: true, state: 'missing' as const }
+    // 까닭이 여럿이면 이 컴퓨터 → 허락 → 라이브러리 → 도는 일의 차례로 하나만 고른다
+    expect(button(settings({ blocked: '맥에만 있습니다', library }), '검사하기')).toContain('data-tip="이 컴퓨터에서는 돌릴 수 없습니다"')
+    expect(button(settings({ library }), '검사하기')).toContain('data-tip="먼저 검사 명령을 허락해야 합니다"')
+    expect(button(settings({ library }), '라이브러리 받기')).toContain('data-tip="먼저 검사 명령을 허락해야 합니다"')
+    expect(button(settings({ approval: 'changed', library }), '검사하기')).toContain('다시 허락해야 합니다')
+    const missing = settings({ approval: 'ok', library })
+    expect(button(missing, '검사하기')).toContain('data-tip="먼저 Lean 라이브러리를 받아야 합니다"')
+    expect(button(missing, '라이브러리 받기')).not.toMatch(/data-tip|disabled/)
+    const s = { ...ready, approval: 'ok' as const }
+    expect(offText({ ...s, library: { ...library, state: 'getting' } }, false, 'run')).toBe('Lean 라이브러리를 받는 중입니다')
+    expect(offText({ ...s, library, running: { at: '2026-12-23T00:00:00Z' } }, false, 'library')).toBe('검사가 도는 동안은 받지 못합니다')
+    expect(offText(s, true, 'run')).toBe('앞의 요청을 처리하는 중입니다')
+    expect(offText(s, false, 'run')).toBeUndefined()
+    expect(button(settings({ approval: 'ok' }), '검사하기')).not.toMatch(/data-tip|disabled/)
   })
   it('실패한 검사의 오류와, 앱이 적지 않은 결과 파일을 알린다', () => {
     expect(settings({ last: { at: '2026-12-23T00:00:00Z', seconds: 3, error: 'type mismatch' } })).toContain('type mismatch')

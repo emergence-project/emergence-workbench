@@ -55,8 +55,8 @@ export type Route =
   | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 기능에서 연 기능의 id (상세 화면) */ item?: string; /** 설정 › 에이전트의 하위 쪽 (12/1). 없으면 계정 */ sub?: AgentSub }
   | { page: 'network'; person?: string }
   | { page: 'feedback'; key?: string; proposals?: true; report?: string }
-  /** part 'calendar': 계정 › 구글 › 구글 캘린더 줄로 (한 일 달력의 「구글 캘린더 연결」, 11/30) */
-  | { page: 'account'; part?: 'calendar' }
+  /** part 'calendar': 계정 › 구글 › 구글 캘린더 줄로 (한 일 달력의 「구글 캘린더 연결」, 11/30). 'elsewhere': 다른 컴퓨터의 프로젝트 절로 (알림 종의 소식, 12/23) */
+  | { page: 'account'; part?: 'calendar' | 'elsewhere' }
   /** 에이전트 대화 (10/21). id가 없으면 새 대화. project는 id 'repo'(저장소 쪽, 12/23)가 보일 프로젝트 */
   | { page: 'agent'; id?: string; project?: string }
   | { page: 'turns' }
@@ -183,7 +183,7 @@ export function parseRoute(hash: string): Route {
   // 공통 규칙의 옛 주소 (12/5 전)
   if (parts[0] === 'settings' && parts[1] === 'rules') return { page: 'settings', part: 'agents', sub: 'rules' }
   if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', sub: AGENT_SUBS.find((x) => x === parts[2]) ?? OLD_AGENT_SUB[parts[2] ?? ''] ?? 'accounts' }
-  if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && parts[1] === 'calendar' ? { page: 'account', part: 'calendar' } : { page: 'account' }
+  if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && (parts[1] === 'calendar' || parts[1] === 'elsewhere') ? { page: 'account', part: parts[1] } : { page: 'account' }
   if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }), ...(parts[1] === 'features' && parts[2] && { item: parts[2] }) } : { page: 'settings' }
   if (parts[0] === 'latex') return { page: 'settings', part: 'latex' }
   if (parts[0] === 'network') return parts[1] ? { page: 'network', person: parts[1] } : { page: 'network' }
@@ -379,8 +379,20 @@ export function subscribeRoute(onRoute: (route: Route) => void): () => void {
   return () => { window.removeEventListener('popstate', on); window.removeEventListener('hashchange', on) }
 }
 
+/**
+ * 글 속 링크(<a href="#/…">)가 지금 주소를 가리키면 브라우저는 아무 일도 하지 않는다(hashchange가 없다). go()와 같게 다시 고른 것으로 알린다
+ * (12/23 피드백 「앱 안 링크가 작동을 안 해」: 대화 · PDF 탭이 가린 갈래 화면으로 가는 링크). 새 창으로 여는 누름과 화면이 스스로 처리한 누름은 그대로
+ */
+export function linkAgain(e: MouseEvent): void {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  const a = e.target instanceof Element ? e.target.closest('a[href^="#/"]') : null
+  if (!a || a.getAttribute('target') || a.getAttribute('href') !== location.hash) return
+  window.dispatchEvent(new CustomEvent(ROUTE_AGAIN))
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   useEffect(() => subscribeRoute(setRoute), [])
+  useEffect(() => { document.addEventListener('click', linkAgain); return () => document.removeEventListener('click', linkAgain) }, [])
   return route
 }

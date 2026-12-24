@@ -88,7 +88,7 @@ export function registerTaskTools(server: McpServer, o: {
   // 앱 안 연구 대화는 add_task를 쓰지 않는다 (명세 102 절 5): 다음 일은 보고의 next에 적고, add_task는 앱 밖 에이전트의 인계 용도로만 남는다
   const addTask = server.registerTool('add_task', {
     title: 'Add a task (to-do, handoff, proposal)',
-    description: 'Create a task file workbench/tasks/<date>-<name>.md through the app (one task per file; the user sees it in the task tab). Use it for a to-do, a handoff to a later session or a proposal instead of writing the file. <name> comes from slug, else from the English words of the title; a title with no English words gets task-<short hash>. Leave endCondition empty when it is not settled: the agent who takes the task proposes it first (report_task kind proposal). In a repository with task-format: 2 the task is created in format 2 and what you wrote goes to section 1. Not offered to research conversations inside the app: there the next task goes in next of report_task, and this tool is for handoffs.',
+    description: 'Create a task file workbench/tasks/<date>-<name>.md through the app (one task per file; the user sees it in the task tab). Use it for a to-do, a handoff to a later session or a proposal instead of writing the file. <name> comes from slug, else from the English words of the title; a title with no English words gets task-<short hash>. Leave endCondition empty when it is not settled: in the older format the agent who takes the task proposes it first (report_task kind proposal). In a repository with task-format: 2 the task is created in format 2: what you wrote becomes the proposal in section 1 and the user confirms it (no kind proposal). Not offered to research conversations inside the app: there the next task goes in next of report_task, and this tool is for handoffs.',
     inputSchema: {
       project,
       title: z.string().trim().min(1).describe('Task name, up to 80 characters'),
@@ -105,7 +105,8 @@ export function registerTaskTools(server: McpServer, o: {
     const r = await write(`/api/researches/${enc(rid)}/tasks`, body)
     if (!r.ok) return r.error
     const { task: t } = C.TaskCreated.parse(r.body)
-    return text(`Added task ${t.id} (${t.file}, ${t.state}). Hash: ${t.hash}.`)
+    // A format 2 task made by an agent waits for the user to confirm section 1; its legacy state reads "result", which would say the new task is already reported
+    return text(`Added task ${t.id} (${t.file}, ${t.format === 2 ? 'format 2: the user confirms section 1 first' : t.state}). Hash: ${t.hash}.`)
   })
   if (taskChat) addTask.disable()
 

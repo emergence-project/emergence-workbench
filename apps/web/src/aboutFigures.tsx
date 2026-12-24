@@ -72,7 +72,7 @@ export function ScreenLayoutFigure() {
         </div>
         <div className="sl-body">
           <div className="sl-rail" title={t('왼쪽 레일', 'Left rail')}>
-            <i>{Icon.sparkList}</i><i>{Icon.repo}</i><span className="sl-hr" /><span className="sl-pj">AB</span><span className="sl-pj">CD</span><span className="sl-more">+n</span>
+            <i>{Icon.sparkList}</i><span className="sl-hr" /><span className="sl-pj">AB</span><span className="sl-pj">CD</span><span className="sl-more">+n</span>
             <span className="sl-hr" /><i>{Icon.library}</i><i>{Icon.papers}</i><i>{Icon.figures}</i><i>{Icon.network}</i>
           </div>
           {area(t('왼쪽 사이드바', 'Left sidebar'), t('프로젝트 정보 · 에이전트 · 기록 · 문서(수정 검토 · 원고 · 주제 › 노트) · 자료', 'Project info · Agent · Records · Documents (Edit review · Manuscript · Topic › Note) · Materials'),
@@ -86,7 +86,7 @@ export function ScreenLayoutFigure() {
           </div>
         </div>
       </div>
-      <figcaption className="muted">{t('왼쪽 레일은 에이전트 · 저장소 · 프로젝트 머리글자 · 라이브러리(지식 · 논문 · 그림) · 네트워킹으로 가는 버튼이고(아래쪽에 피드백 · 소개 · 계정 · 설정), 홈은 상단바 왼쪽 끝에 있습니다. 오른쪽 레일은 오른쪽 사이드바의 패널(에이전트 대화 · 정보 · 기록)을 고릅니다. 두 사이드바는 맨 위가 머리줄이고 상단바 양 끝 버튼(⌘\\ · ⌥⌘\\)으로 여닫으며, 옆 패널은 두 패널을 켰을 때만 보입니다', 'The left rail has buttons for Agents, Repositories, project initials, the libraries (Knowledge · Papers · Figures) and Networking (Feedback, About, Account and Settings sit at its bottom); Home is at the left end of the top bar. The right rail picks the right sidebar\'s panel (agent conversation · info · records). Both sidebars start with a header row and open and close with the buttons at both ends of the top bar (⌘\\ · ⌥⌘\\); the side pane shows only with Two panes on')}</figcaption>
+      <figcaption className="muted">{t('왼쪽 레일은 에이전트 · 프로젝트 머리글자 · 라이브러리(지식 · 논문 · 그림) · 네트워킹으로 가는 버튼이고(아래쪽에 피드백 · 소개 · 계정 · 설정), 홈은 상단바 왼쪽 끝에 있습니다. 오른쪽 레일은 오른쪽 사이드바의 패널(에이전트 대화 · 정보 · 기록)을 고릅니다. 두 사이드바는 맨 위가 머리줄이고 상단바 양 끝 버튼(⌘\\ · ⌥⌘\\)으로 여닫으며, 옆 패널은 두 패널을 켰을 때만 보입니다', 'The left rail has buttons for Agents, project initials, the libraries (Knowledge · Papers · Figures) and Networking (Feedback, About, Account and Settings sit at its bottom); Home is at the left end of the top bar. The right rail picks the right sidebar\'s panel (agent conversation · info · records). Both sidebars start with a header row and open and close with the buttons at both ends of the top bar (⌘\\ · ⌥⌘\\); the side pane shows only with Two panes on')}</figcaption>
     </figure>
   )
 }
@@ -98,7 +98,7 @@ export const DOC_KINDS: { name: string; what: string; format: string; where: Rea
   { name: t('개념노트', 'Concept note'), what: t('여러 연구가 다시 쓰는 정의·성질. 개념 하나에 노트 하나', 'Definitions and properties reused across projects. One note per concept'), format: 'Markdown + KaTeX', where: <>shared-library {c('concepts/')}</> },
   { name: t('문헌노트', 'Literature note'), what: t('논문 한 편의 정리', 'Summary of one paper'), format: 'LaTeX', where: <>shared-library {c('papers/')}</> },
   { name: t('흐름 (확장)', 'Flow (extension)'), what: t('예 · 아니오 질문 하나와 그 아래 주장, 주장마다 근거인 시도', 'One yes-or-no question, the claims under it, and the attempts that ground each claim'), format: 'YAML + Markdown', where: c(t('workbench/problems/<흐름>/', 'workbench/problems/<flow>/')) },
-  { name: t('작업', 'Task'), what: t('에이전트가 할 일 하나(끝낼 조건이 있는 지시). 그 파일이 보고서이고 사용자가 판정', 'One piece of work given to an agent (an instruction with an end condition). The file is the report, and you give the verdict'), format: t('Markdown + YAML 머리말', 'Markdown + YAML front matter'), where: c('workbench/tasks/') },
+  { name: t('작업', 'Task'), what: t('에이전트에게 맡기는 일 하나(끝낼 조건이 있음). 그 파일이 보고서이고 사용자가 판정', 'One piece of work given to an agent (with an end condition). The file is the report, and you give the verdict'), format: t('Markdown + YAML 머리말', 'Markdown + YAML front matter'), where: c('workbench/tasks/') },
 ]
 
 export function DocKindsTable() {
@@ -170,11 +170,11 @@ function Flow({ steps, label }: { steps: { title: ReactNode; sub: ReactNode; tur
   )
 }
 
-/** 지시(끝낼 조건이 있는): 맡기기 → 끝낼 조건 → 진행 → 판단 */
+/** 작업: 맡기기 → 끝낼 조건 → 진행 → 판단 */
 export function TaskFlowFigure() {
   return (
     <figure className="about-fig">
-      <Flow label={t('지시가 끝나기까지', 'How an instruction runs')} steps={[
+      <Flow label={t('작업이 끝나기까지', 'How a task runs')} steps={[
         { title: <>＋ {t('맡기기', 'Delegate')}</>, sub: t('작업 내용 · 끝낼 조건 · 참고 자료 · 하지 말 것. 파일 하나가 생김', 'Task description · end condition · reference materials · what not to do. One file is created') },
         { title: <><StatusDot s="blocked" name={t('끝낼 조건 승인 대기', 'Awaiting end-condition approval')} /> {t('끝낼 조건', 'End condition')}</>, sub: t('비워 두면 에이전트가 먼저 제안하고 내가 승인', 'If left empty, the agent proposes first and you approve'), turn: true },
         { title: <><StatusDot s="in-progress" /> {t('진행', 'In progress')}</>, sub: t('컴퓨터의 Claude Code · Codex가 앱 밖에서 일하고 같은 파일에 결과를 채움', 'Claude Code or Codex on the computer works outside the app and fills the result into the same file') },
@@ -324,7 +324,7 @@ const toPart = (id: string) => href({ page: 'about', part: id })
 /** 창의 다섯 영역 (소개 › 앱의 구성 › 전체 그림). 영역을 누르면 그 설명 쪽으로 간다 */
 export function ScreenAreasFigure() {
   return (
-    <div className="about-map" data-ui="화면 구조" role="img" aria-label={t('화면 구조: 위에 상단바, 왼쪽에 레일과 왼쪽 사이드바, 가운데 작업 패널, 오른쪽에 오른쪽 사이드바와 오른쪽 레일', 'Screen layout: top bar on top, rail and left sidebar on the left, work panes in the middle, right sidebar and right rail on the right')}>
+    <div className="about-map" data-ui="화면 구조" role="img" aria-label={t('화면 구조: 위에 상단바, 왼쪽에 레일과 왼쪽 사이드바, 가운데 주 패널 · 옆 패널, 오른쪽에 오른쪽 사이드바와 오른쪽 레일', 'Screen layout: top bar on top, rail and left sidebar on the left, the main pane and side pane in the middle, right sidebar and right rail on the right')}>
       <a className="m-title" data-ui="상단바" href={toPart('project')}><b>{t('상단바', 'Top bar')}</b><span>{t('홈 · 왼쪽 사이드바 여닫기 · 뒤로 · 앞으로 · 위치', 'Home · Toggle left sidebar · Back · Forward · Location')}</span><span className="m-title-actions">{t('검색 · 알림 종 · 피드백 · 오른쪽 사이드바 여닫기', 'Search · Bell · Feedback · Toggle right sidebar')}</span></a>
       <div className="m-rail" data-ui="레일">
         <b>{t('레일', 'Rail')}</b>

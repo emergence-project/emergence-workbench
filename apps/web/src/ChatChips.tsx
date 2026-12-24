@@ -53,11 +53,18 @@ let inboxTick = 0
 const inboxListeners = new Set<() => void>()
 /** 고른 글 · 노트 · 화면 요소(그림과 함께, 피드백 모드의 「열린 대화에 붙이기」 11/30)를 rid의 에이전트 입력란(지금 프로젝트, 프로젝트 밖 화면이면 열린 대화의 것)에 붙이고 패널을 연다 */
 export function sendToAgent(rid: string, a: Attach, im?: ImageIn & { name: string }) {
-  inbox.set(rid, [...(inbox.get(rid) ?? []), { a, ...(im && { im }) }])
-  inboxTick++
-  inboxListeners.forEach((f) => f())
+  post(rid, { a, ...(im && { im }) })
   window.dispatchEvent(new CustomEvent(AGENT_OPEN))
 }
+function post(to: string, x: Inbound) {
+  inbox.set(to, [...(inbox.get(to) ?? []), x])
+  inboxTick++
+  inboxListeners.forEach((f) => f())
+}
+/** 대화 하나의 입력란에 붙인다 (작업 현황의 물어보기, 12/23). 그 대화가 아직 열리지 않았으면 열릴 때 가져간다. 보내지는 않는다 */
+export const sendToChat = (id: string, a: Attach) => post(chatInbox(id), { a })
+/** 대화 하나의 받는 곳 (프로젝트 id와 섞이지 않게) */
+export const chatInbox = (id: string) => `chat:${id}`
 /** rid의 입력란이 받을 것을 가져간다. el(입력란 전체)을 주면 열린 입력란으로 적어 프로젝트 밖 화면의 「열린 대화에 붙이기」가 찾는다 (openChats.ts, 12/2) */
 export function useInbox(rid: string, take: (a: Inbound[]) => void, el?: RefObject<Element | null>) {
   const tick = useSyncExternalStore((f) => { inboxListeners.add(f); return () => { inboxListeners.delete(f) } }, () => inboxTick)

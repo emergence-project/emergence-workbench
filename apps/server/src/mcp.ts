@@ -13,7 +13,9 @@ import { recordRows } from './recordRows.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { registerChatTools } from './mcpChats.js'
+import { registerWorkFor } from './mcpWork.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
+import { registerConceptEdit, type EditArgs } from './mcpConceptEdit.js'
 import { UnsummarizedCites } from '@rw/core/contract/papers'
 import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
@@ -129,7 +131,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return r.ok ? json(shape(r.body as never)) : r.error
   }
   const server = new McpServer({ name: 'emergence-workbench', version: '0.1.0' }, {
-    instructions: instructionsFor(plugins, !!opts.outside, !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, opts.notesOff, !!opts.asked),
+    instructions: instructionsFor(plugins, !!opts.outside, !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, opts.notesOff, !!opts.asked, !!opts.chat && !opts.appChat && !opts.central && !opts.asked, !!opts.chat),
   })
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from list_projects)')
@@ -444,12 +446,12 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   const approved = z.boolean().optional().describe('Only for a note the user has reviewed: true after the user agreed in the conversation')
   const summary = z.string().optional().describe('One line on why you made this whole batch of edits, shown to the user above the review as "Why the agent made these edits". Write it in the language the user reads, as a plain sentence a reader of the screen understands: no session-internal numbering ("note 1", "item 3"). Leave it out when each edit\'s reason already says it.')
   const w = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
-  const write = async (target: unknown, a: { baseHash: string; edits: unknown; approved?: boolean; summary?: string }): Promise<Text> => {
-    const r = await post(base, f, '/api/agent-edits/write', { target, baseHash: a.baseHash, edits: a.edits, approved: a.approved, summary: a.summary, agent: agentOf(server.server.getClientVersion()?.name), chat: opts.chat ?? opts.appChat })
+  const write = async (target: unknown, a: EditArgs): Promise<Text> => {
+    const r = await post(base, f, '/api/agent-edits/write', { target, baseHash: a.baseHash, edits: a.edits, info: a.info, infoReason: a.infoReason, approved: a.approved, summary: a.summary, agent: agentOf(server.server.getClientVersion()?.name), chat: opts.chat ?? opts.appChat })
     if (!r.ok) return r.error
     const b = r.body as { hash: string; changes: number; suggested?: number }
     // 사용자가 쓴 문단은 파일을 바꾸지 않고 제안으로 (11/16 시안 2절 ②)
-    const held = b.suggested ? ` ${b.suggested} edit(s) touched paragraphs the user wrote: those were NOT written to the file but kept as suggestions the user takes or discards in the app. Do not send them again or work around this.` : ''
+    const held = b.suggested ? ` ${b.suggested} edit(s) touched paragraphs or info values the user wrote: those were NOT written to the file but kept as suggestions the user takes or discards in the app. Do not send them again or work around this.` : ''
     return text(`Written. New hash: ${b.hash}. ${b.changes} changed paragraph(s) now await the user's review in the app (approve, revert or edit).${held} Do not undo or redo the user's decisions.`)
   }
 
@@ -475,23 +477,11 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return put.ok ? text(`Created: ${JSON.stringify(made)} in topics ${ids.join(', ')}`) : text(`Created: ${JSON.stringify(made)}, but the topics were not set: ${put.error.content[0]?.text ?? ""}`)
   })
 
-  server.registerTool('edit_concept', {
-    title: 'Edit concept note',
-    description: 'Change the body of a concept note (front matter stays) by exact text replacement, or rename it with title. Read it first with read_concept and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. A note the user has checked (checked: ok) is refused on the first attempt (the user is notified); ask the user in the conversation, then send again with approved: true. Locked notes are never changed.',
-    inputSchema: { id: z.string().describe('Concept note id'), baseHash: z.string().describe('hash from read_concept'), edits: edits.optional(), approved, summary,
-      title: z.string().trim().min(1).optional().describe('New title instead of edits (send it alone). The old title is kept as an alias, so old [[links]] still open this note. Refused when another note already has that name or the note is locked') },
-    annotations: w,
-  }, async ({ id, title, ...a }) => {
-    if (title && a.edits) return text('Send title alone, then send edits with the new hash.')
-    if (title) {
-      const r = await post(base, f, `/api/concepts/${enc(id)}/title`, { title, baseHash: a.baseHash })
-      return r.ok ? text(`Renamed. New hash: ${(r.body as { hash: string }).hash}. The old title is now an alias.`) : r.error
-    }
-    if (!a.edits) return text('Send edits or title.')
-    return write({ kind: 'concept', id }, a)
-  })
+  registerConceptEdit(server, { post: (url, payload) => post(base, f, url, payload), write, edits, approved, summary, w })
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
+  // 작업 설명 work_note (12/24 명세 127 PR 2): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
+  registerWorkFor(server, (url, payload) => post(base, f, url, payload), opts)
   // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다
   hideWrites(server, { research: !!(opts.appChat || opts.central), notes: !!opts.notesOff })
   if (opts.asked) hideForAsked(server, opts.asked)

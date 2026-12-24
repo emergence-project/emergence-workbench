@@ -287,6 +287,18 @@ describe('MCP 입구 (읽기)', () => {
     expect(textOf(refused)).toContain('428')
   })
 
+  it('edit_concept의 info는 칸과 이유를 나눠 보내고, 빈 부름과 title과 함께 온 것은 보내지 않는다', async () => {
+    const sent: { body: object }[] = []
+    const c = await connect((async (_: string | URL, init?: RequestInit) => { sent.push({ body: JSON.parse(String(init?.body)) }); return new Response(JSON.stringify({ ok: true, hash: 'h2', changes: 1 }), { status: 200 }) }) as typeof fetch)
+    const call = (more: object) => c.callTool({ name: 'edit_concept', arguments: { id: 'x', baseHash: 'h1', ...more } })
+    await call({ info: { reason: '이유만' } })
+    await call({ title: 'New', info: { aliases: ['a'], reason: '함께' } })
+    expect((await call({ info: { aliases: ['a'] } })).isError).toBe(true)
+    expect(sent).toEqual([])
+    expect(textOf(await call({ info: { aliases: ['a'], reason: '비어 있음' } }))).toContain('New hash: h2')
+    expect(sent[0]!.body).toMatchObject({ target: { kind: 'concept', id: 'x' }, edits: [], info: { aliases: ['a'] }, infoReason: '비어 있음' })
+  })
+
   it('바꾼 곳마다 reason이 없으면 보내지 않는다', async () => {
     const sent: unknown[] = []
     const c = await connect((async () => { sent.push(1); return new Response('{}') }) as typeof fetch)

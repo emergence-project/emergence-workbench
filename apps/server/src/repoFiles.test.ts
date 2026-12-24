@@ -38,6 +38,15 @@ describe('기록 글 속 저장소 경로', () => {
     expect(r.text).toContain('A1')
   })
 
+  it('앞 폴더를 줄여 적은 경로는 옮긴 것과 가른다 (12/23 피드백 15:20)', async () => {
+    expect((await file('path=reviews/guide.md')).json()).toMatchObject({ path: 'docs/reviews/guide.md', status: 'moved', short: true })
+    // 폴더가 다르면 줄인 것이 아니고, git 이력으로 찾은 것도 아니다
+    const other = (await file('path=other/guide.md')).json()
+    expect(other).toMatchObject({ path: 'docs/reviews/guide.md', status: 'moved' })
+    expect(other.short).toBeUndefined()
+    expect((await file('path=GOVERNMENT/pad/guide.md')).json().short).toBeUndefined()
+  })
+
   it('지운 파일은 지우기 전 마지막 판을 보인다', async () => {
     const r = (await file('path=GOVERNMENT/pad/old-plan.md&body=1')).json()
     expect(r).toMatchObject({ status: 'deleted', path: 'GOVERNMENT/pad/old-plan.md' })

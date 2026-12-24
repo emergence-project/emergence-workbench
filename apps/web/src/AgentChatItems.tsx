@@ -26,7 +26,9 @@ import { ChatBasic } from './AgentChatInfo'
 import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
 import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
 import { ChatMark } from './PlaceMark'
-import { FeedbackCard, FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
+import { ConfirmCard, ConfirmCardSpot, confirmCardPending } from './AgentConfirmCard'
+import { InfoCard, InfoCardSpot, infoCardPending } from './AgentInfoCard'
+import { FeedbackCard,FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
 import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProjectCard'
 import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
 import { TalkHead, TalkNote, TurnsCard, TurnsCardSpot, turnsCardPending } from './AgentTalk'
@@ -149,6 +151,8 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'send': return docked && sendCardPending(it) ? <SendCardSpot it={it} /> : <SendCard chat={chat} it={it} onError={onError} />
     case 'talk': return <TalkNote it={it} />
     case 'turns': return docked && turnsCardPending(it) ? <TurnsCardSpot it={it} /> : <TurnsCard chat={chat} it={it} onError={onError} />
+    case 'confirm': return docked && confirmCardPending(it) ? <ConfirmCardSpot it={it} /> : <ConfirmCard chat={chat} it={it} onError={onError} />
+    case 'info': return docked && infoCardPending(it) ? <InfoCardSpot it={it} /> : <InfoCard chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return <EditLine chat={chat} it={it} onChanges={onChanges} />
     case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>

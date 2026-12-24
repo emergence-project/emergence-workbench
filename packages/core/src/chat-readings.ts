@@ -1,5 +1,5 @@
 /**
- * 한 줄을 여러 가지로 읽기 (명세 126 · 127): 셸마다 다르게 읽는 기호가 있고, 돌려보내기의 받는 이름을 chat-shell.ts 의 redirects 가 끝까지 읽지 못하는 꼴이 있다.
+ * 한 줄을 여러 가지로 읽기 (명세 126 · 127 = .agents/specs/archive/126-shell-reading.md · .agents/specs/archive/127-shell-reading-rest.md): 셸마다 다르게 읽는 기호가 있고, 돌려보내기의 받는 이름을 chat-shell.ts 의 redirects 가 끝까지 읽지 못하는 꼴이 있다.
  * 받는 쪽(chat-bypass.ts · chat-auto.ts)은 원래 글과 여기서 고쳐 쓴 글을 모두 판정해 무거운 쪽을 쓴다: 읽기를 더할 뿐이라 이것으로 가벼워지는 줄은 없다
  */
 import { sureEnd } from './chat-sure.js'

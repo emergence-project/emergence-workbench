@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { PluginSidebarRows, usePluginTurns } from './plugins'
-import { turnParts } from './turnCounts'
+import { turnParts, turnTip } from './turnCounts'
 import { type ManuscriptInfo, type NoteRow, type ProjectKind, type ResearchApi, type Topic } from './api'
 import { Icon } from './icons'
 import { openPart } from './Manuscript'
@@ -86,7 +86,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   // 고침 검토 (10/14): 이 프로젝트에서 검토할 노트 수 + 확인된 노트 고치기 요청 수
   const edits = useAgentEdits(rid).data
   const editCount = edits ? edits.reviews.length + edits.attempts.length : 0
-  // 결정할 흐름 (11/11): 방향 보고가 결정을 기다리는 흐름. 흐름 화면의 결정 대기와 같은 수
+  // 확장이 내는 차례 (plugins/index.tsx useTurns). 흐름이 읽기 전용이 된 뒤(명세 113) 내는 확장이 없어 0이다
   const pluginTurns = usePluginTurns(rid)
   const judgeCount = pluginTurns.reduce((n, x) => n + x.count, 0)
   // 한 가지는 한 줄에서만 센다 (11/26): 기록 줄은 흐름 결정을 더하지 않는다. 줄의 합이 탭 머리의 수와 같다
@@ -157,7 +157,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   return (
     <div className="project-toc" data-ui="프로젝트 목차">
       <SideTabs label={t('프로젝트', 'Project')} turn={turns.total} home={{ icon: Icon.layers, tip: t('프로젝트 홈', 'Project home'), onClick: () => go({ page: 'overview', rid }) }}
-        turnTip={t(`내 차례: 에이전트가 물은 기록 ${askCount} · 지시 결과 ${taskCount}${reviewCount ? ` · 검토할 문서 ${reviewCount}` : ''} · 흐름 결정 ${judgeCount} · 수정 검토 ${editCount}`, `Your turn: ${plural(askCount, 'agent question')}, ${plural(taskCount, 'instruction result')}${reviewCount ? `, ${plural(reviewCount, 'document to review')}` : ''}, ${plural(judgeCount, 'flow decision')}, ${plural(editCount, 'edit review')}`)}
+        turnTip={turnTip({ ask: askCount, task: taskCount, flow: judgeCount, edit: editCount, review: reviewCount })}
         show={!!current || route.page === 'part' || route.page === 'task' || route.page === 'concept' || route.page === 'output'}
         files={<FileTree rid={rid} current={currentFile} onOpen={openFile} />}>
       <div className="project-nav">
@@ -168,9 +168,9 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
             <span className="q-ico" aria-hidden>{Icon.projectInfo}</span><span className="label">{t('프로젝트 정보', 'Project info')}</span><span className="tree-chev" aria-hidden><span>›</span></span></button>
           {infoOpen && <>
           <div className="tree-notes side-sub">
-            <button className={`nav tree-note${route.page === 'status' ? ' on' : ''}`} aria-current={route.page === 'status' ? 'page' : undefined} data-ui="현황 블록" title={t('내 차례 · 지시 · 주제 · 최근 기록 (에이전트가 STATUS.md로 읽는 것과 같은 내용)', 'Your turn, instructions, topics, recent journal (same as what agents read in STATUS.md)')} onClick={() => go({ page: 'status', rid })}>
+            <button className={`nav tree-note${route.page === 'status' ? ' on' : ''}`} aria-current={route.page === 'status' ? 'page' : undefined} data-ui="현황 블록" title={t('내 차례 · 작업 · 주제 · 최근 기록 (에이전트가 STATUS.md로 읽는 것과 같은 내용)', 'Your turn, tasks, topics, recent journal (same as what agents read in STATUS.md)')} onClick={() => go({ page: 'status', rid })}>
               <span className="label">{t('현황', 'Status')}</span></button>
-            <button className={`nav tree-note${route.page === 'changes' ? ' on' : ''}`} aria-current={route.page === 'changes' ? 'page' : undefined} data-ui="변경사항 블록" title={t('내가 마지막으로 본 뒤 바뀐 노트 · 흐름 · 지시 · 기록 · 파일, 에이전트가 본 것', 'Notes, flows, instructions, records and files changed since you last looked, and what agents have seen')} onClick={() => go({ page: 'changes', rid })}>
+            <button className={`nav tree-note${route.page === 'changes' ? ' on' : ''}`} aria-current={route.page === 'changes' ? 'page' : undefined} data-ui="변경사항 블록" title={t('내가 마지막으로 본 뒤 바뀐 노트 · 흐름 · 작업 · 기록 · 파일, 에이전트가 본 것', 'Notes, flows, tasks, records and files changed since you last looked, and what agents have seen')} onClick={() => go({ page: 'changes', rid })}>
               <span className="label">{t('변경사항', 'Changes')}</span></button>
             <button className={`nav tree-note${guideOn ? ' on' : ''}`} aria-current={route.page === 'agents' ? 'page' : undefined} data-ui="AGENTS.md 블록" title={t('에이전트가 이 저장소에서 먼저 읽는 규칙과 그 근거가 된 결정', 'Rules agents read first in this repository, and the decisions behind them')} onClick={() => go({ page: 'agents', rid })}>
               <span className="label">{t('규칙', 'Rules')}</span></button>
@@ -188,7 +188,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
           <button className="nav side-row" aria-expanded={recordsOpen} data-ui="기록 블록" title={t('작업과 메모 · 할 일 · 질문', 'Tasks, and memos, to-dos and questions')}
             onClick={() => { if (recordsSub) setRecordsOpen((v) => !v); else { setRecordsOpen(true); go({ page: lastRecords, rid }) } }}>
             <span className="q-ico" aria-hidden>{Icon.comment}</span><span className="label">{t('기록', 'Records')}</span>
-              {!recordsOpen && (turns.records > 0 ? <span className="rail-count" data-ui="물은 기록 수" title={t(`내 차례 작업 ${turns.tasks}개 · ${memoTip} (결정할 흐름은 흐름 줄에서 셉니다)`, `${plural(turns.tasks, 'task')} on your turn, ${memoTip} (flow decisions are counted on the Flow line)`)}>{turns.records}</span> : confirmBadge)}</button>
+              {!recordsOpen && (turns.records > 0 ? <span className="rail-count" data-ui="물은 기록 수" title={t(`내 차례 작업 ${turns.tasks}개 · ${memoTip}`, `${plural(turns.tasks, 'task')} on your turn, ${memoTip}`)}>{turns.records}</span> : confirmBadge)}</button>
           {recordsOpen && <div className="tree-notes side-sub" data-ui="기록 하위 줄">
             <button className={`nav tree-note${recordsSub === 'tasks' ? ' on' : ''}`} aria-current={recordsSub === 'tasks' ? 'page' : undefined} data-ui="작업 블록" title={t('에이전트에게 맡긴 작업: 내 차례가 맨 위', 'Work given to agents, your turn on top')} onClick={() => go({ page: 'tasks', rid })}>
               <span className="q-ico" aria-hidden>{Icon.block}</span><span className="label">{t('작업', 'Tasks')}</span>

@@ -151,12 +151,6 @@ export function endCheckOf(t: Pick<Task, 'endCheck'>): { text: string; tone: 'ok
     : { text: tr('끝낼 조건 모름', 'End condition unknown'), tone: 'bad' }
 }
 
-/** 답하지 않은 확인 요청 (물음 번호는 1부터) */
-export const openAsks = (t: Pick<Task, 'asks' | 'answers'>): TaskAsk[] => {
-  const answered = new Set(t.answers.map((a) => a.n))
-  return t.asks.filter((_, i) => !answered.has(i + 1))
-}
-
 export function judgeFace(t: Task, now = Date.now()): JudgeFace {
   const since = stampMs(t.resultAt) ?? t.mtime
   const days = Math.max(0, Math.floor((now - since) / DAY))
@@ -206,5 +200,5 @@ export function splitReport(body: string): { summary: string; evidence: string }
  * 작업 파일이 곧 지시서이므로 파일과 규칙 문서만 가리킨다.
  */
 export function agentPrompt(file: string, rules: string): string {
-  return tr(`${file}에 맡긴 일을 해 줘. 먼저 이 파일과 규칙 문서 ${rules}를 읽고, 결과는 같은 파일에 채워. MCP emergence-workbench가 있으면 read_task로 읽고 결과는 report_task로 써.`, `Do the task delegated in ${file}. First read this file and the rules document ${rules}, then fill in the results in the same file. With the emergence-workbench MCP, read it with read_task and write the results with report_task.`)
+  return tr(`${file}에 적힌 작업을 해 줘. 먼저 이 파일과 규칙 문서 ${rules}를 읽고, 결과는 같은 파일에 채워. MCP emergence-workbench가 있으면 read_task로 읽고 결과는 report_task로 써.`, `Do the task delegated in ${file}. First read this file and the rules document ${rules}, then fill in the results in the same file. With the emergence-workbench MCP, read it with read_task and write the results with report_task.`)
 }

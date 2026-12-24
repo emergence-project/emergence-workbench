@@ -18,6 +18,7 @@ code:
   - apps/web/src/RecordList.tsx
   - apps/web/src/RecordBoard.tsx
   - apps/web/src/recordsPanelHelpers.ts
+  - packages/core/src/record-turn.ts
   - apps/web/src/WorkLog.tsx
   - apps/server/src/comments.ts
   - apps/server/src/commentsRead.ts
@@ -44,10 +45,10 @@ mcp: [list_records]
 - 오른쪽 패널의 필터는 종류(메모 · 할 일 · 질문)마다 수와 함께 거릅니다. 패널에는 지시 종류가 없어 옛 지시 기록이 질문에 듭니다.
 - 「보기」에서 곳을 고르면 그곳의 기록만 보이고(검토 문서는 빠짐) 입력란은 그곳에 남깁니다.
 - 오른쪽 패널의 「넓게 보기」는 지금 보던 곳이나 고른 종류를 고른 채로 메모 화면을 엽니다.
-- 오른쪽 패널의 정렬은 최근 것 먼저 · 오래된 것 먼저 · 마감 순입니다. 마감 순은 할 일을 마감이 이른 것부터, 마감이 없으면 먼저 적은 것부터 놓습니다. 이 차례는 첫 화면 작업 패널 · STATUS와 같고, 할 일이 아닌 기록은 그 뒤에 최근 것부터 옵니다.
+- 오른쪽 패널의 정렬은 최근 것 먼저 · 오래된 것 먼저 · 마감 순입니다. 마감 순은 할 일을 마감이 이른 것부터, 마감이 없으면 먼저 적은 것부터 놓습니다. 이 차례는 첫 화면 「할 일」 위젯 · STATUS와 같고, 할 일이 아닌 기록은 그 뒤에 최근 것부터 옵니다.
 - 프로젝트의 기록을 한 목록으로 모아 볼 때는 카드마다 어느 노트인지 적습니다.
 - 「선택」은 여러 기록을 한꺼번에 완료로 넘기고 · 위에 고정하고 · 지웁니다. 답이 달린 기록은 지우지 않고 남깁니다.
-- 할 일은 기록 한 곳이 정본입니다. 기록 화면 · 첫 화면 작업 패널 · 사이드바 수 · 달력 마감 · 에이전트가 읽는 STATUS가 같은 목록을 봅니다. 할 일을 체크하면 작업 일지에 완료로 남습니다.
+- 할 일은 기록 한 곳이 정본입니다. 기록 화면 · 첫 화면 「할 일」 위젯 · 사이드바 수 · 달력 마감 · 에이전트가 읽는 STATUS가 같은 목록을 봅니다. 할 일을 체크하면 작업 일지에 완료로 남습니다.
 - 작업 일지(`workbench/log/`)는 끝낸 할 일 · 상태 변화 · 예전 일지의 메모를 담습니다. 파일은 그대로 쌓이고, 프로젝트 화면에는 일지 영역을 두지 않습니다.
 - `research.yaml`에 프로젝트 작업 목록이 있으면 앱은 그 목록을 읽기만 합니다.
 - 기록 파일과 작업 파일(`workbench/tasks/`)은 그대로입니다. 옛 작업 탭 주소와 옛 작업 일지 주소는 메모 화면을 엽니다.
@@ -100,10 +101,10 @@ mcp: [list_records]
 - The filter in the right panel selects each kind (memo · to-do · question) with its count. The panel has no Instruction kind, so old instruction records count as Question there.
 - When the user selects a place in "Show", only its records show (review documents drop out), and the input saves there.
 - "Open wide" in the right panel opens the memos screen with the place the user was on, or the kind the user selected, already selected.
-- Sort in the right panel is newest first, oldest first or by deadline. By deadline puts to-dos with the earliest deadline first, then to-dos without one in the order written. This order is the same as the work panel on the project home and STATUS. Other records follow, newest first.
+- Sort in the right panel is newest first, oldest first or by deadline. By deadline puts to-dos with the earliest deadline first, then to-dos without one in the order written. This order is the same as the To-do widget on the project home and STATUS. Other records follow, newest first.
 - When project-wide records are shown as one list, each card names its note.
 - "Select" moves several records to done, pins them or deletes them at once. Records with answers are kept, not deleted.
-- Records are the one source of to-dos. The Records screen, the work panel on the project home, the sidebar count, calendar deadlines and the STATUS that agents read show the same list. When the user checks a to-do off, the work journal logs it as done.
+- Records are the one source of to-dos. The Records screen, the To-do widget on the project home, the sidebar count, calendar deadlines and the STATUS that agents read show the same list. When the user checks a to-do off, the work journal logs it as done.
 - The work journal (`workbench/log/`) holds finished to-dos, status changes and memos from the old journal. The files keep growing as before, and the project screens have no journal area.
 - If `research.yaml` has a project task list, the app only reads it.
 - The record files and the task files (`workbench/tasks/`) are unchanged. Old Work tab addresses and the old work journal address open the memos screen.

@@ -72,7 +72,7 @@ const TMPDIR_CHANGERS = /(^|[\s;&|(/])(eval|source|\.|trap|autoload|env|export|d
 /** 맨 바깥 판정 한 번이 끝까지 쓰는 것: 그 줄에서 $TMPDIR 를 믿는지. 안쪽 되부름(조각 · 감싼 글 · 값을 넣은 글)은 바깥 것을 그대로 쓴다 */
 /** rmOk: 임시 폴더 밖 rm -rf · find -delete 를 보지 않는다 (OS 격리가 걸린 대화, neverBypassBoxed) */
 /**
- * never · writes: 이 줄에서 이미 판정한 안쪽 글의 답 (명세 127). 한 줄을 여러 가지로 읽으면 같은 안쪽 글이 되풀이되고, 겹칠 때마다 그 수가 곱해진다.
+ * never · writes: 이 줄에서 이미 판정한 안쪽 글의 답 (명세 127(.agents/specs/archive/127-shell-reading-rest.md)). 한 줄을 여러 가지로 읽으면 같은 안쪽 글이 되풀이되고, 겹칠 때마다 그 수가 곱해진다.
  * 작업 트리를 바꾸는 git 을 찾는 중에도 쓴다: 찾은 것은 더하기만 하므로(chat-tree.ts) 같은 글을 다시 읽어도 더 나오는 것이 없다
  */
 let line: { tmpdir: boolean; rmOk?: boolean; cmd: string; copies?: boolean; never: Map<string, NeverBypass | undefined>; writes: Map<string, boolean>; plain?: boolean } | undefined

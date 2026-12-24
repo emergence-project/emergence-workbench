@@ -17,6 +17,7 @@ import { RELAY_BRIEF, relayTag, speaker } from './agentRelay.js'
 import { uiFileOf } from './agentUiFiles.js'
 import { installedPlugins } from './plugins/index.js'
 import { sandboxBrief } from './agentSandbox.js'
+import { WORK_BRIEF, WORK_TELL_HEAD } from './agentWorkText.js'
 
 // ---------- 안내 (대화를 열 때 한 번, 짧게) ----------
 
@@ -91,6 +92,7 @@ export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMo
     ...(claude ? [OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
       'This conversation stays open between turns: a long command can run in the background (run_in_background) and you continue when it finishes, even after your turn ends. Never sleep to wait.'] : []),
     WAKE_BRIEF,
+    ...(o.screen ? [] : [WORK_BRIEF]),
     // 시안 (11/19): 대화 화면이 mockups/ 경로를 찾아 그림과 새 창 링크로 보인다 (routes/agentMockups.ts, 화면 Mockups.tsx)
     'Put screen mockups in mockups/ of this folder (not committed) as <name>.png, plus <name>.html with its css and pictures inline if you made one, and write their absolute path (…/agent-worktrees/<this folder>/mockups/<name>.png) in your text and report: the app shows the picture under that text and links the html.',
     'Check your own work before submitting: `pnpm type-check`, `pnpm test` (or the one test file you touched, e.g. `pnpm --filter @rw/server exec vitest run src/<file>.test.ts`), and for screen changes `pnpm shots` and look at the pictures in shots/ yourself (SHOTS_PORT is already set for this conversation, and SHOTS_SCALE=1 keeps them half size). Every picture you read stays in this conversation and fills its context: open only the screens your change touches, once each, and do not read the same picture again; to compare many screens, hand it to a subagent that returns what it saw. Fix what fails before submitting.',
@@ -140,6 +142,7 @@ function otherAppBrief(o: { boxed?: boolean; branch: string; write: ChatWrite; m
     ...(claude ? [OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
       'This conversation stays open between turns: a long command can run in the background (run_in_background) and you continue when it finishes, even after your turn ends. Never sleep to wait.'] : []),
     WAKE_BRIEF,
+    WORK_BRIEF,
     `Do not push, open or merge PRs with git or gh yourself and do not touch the running app: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the repository's PR template; the app runs quick checks, commits, pushes this conversation's own branch and opens or updates its pull request. Call ${APP_CHECKS} with wait (minutes) to wait for CI; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, run \`git fetch origin main && git merge origin/main\`, resolve, check again and submit.`,
     `When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main.`,
     'Research projects are read-only here: do not change notes, records, tasks or problems of other repositories.',
@@ -203,6 +206,7 @@ export function briefFor(o: { rid: string; title: string; scope: ChatScope; writ
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live. `)
   if (claude) lines.push(OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`)
   if (o.rid !== CENTRAL_RID && o.rid !== DEBATE_RID) lines.push(WAKE_BRIEF)
+  if (o.rid !== DEBATE_RID) lines.push(WORK_BRIEF) // 작업 설명 (명세 127 PR 2, agentWork.ts)
   if (o.parent) lines.push('The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', REPORT_BRIEF, RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
   // 대화끼리 말하기 (명세 111 C7, agentTalk.ts)
   lines.push(claude ? `${TALK_BRIEF} Collect the claims of your own subagents yourself before you report them.` : TALK_BRIEF)
@@ -266,11 +270,13 @@ function elementLines(a: Attach, files?: boolean): string {
 /** 에이전트에게 넘길 글 (prompt가 없으면 promptOf). 보낸 기기의 지금 화면 한 줄은 그 대화에 마지막으로 붙인 것과 다를 때만 뒤에 붙인다
  *  (여러 기기면 마지막으로 말을 보낸 기기의 화면이 된다) */
 /** carry = 다른 컴퓨터에서 이어 온 대화의 앞 대화 (agentShare.ts): 첫 지시 앞에 한 번 붙인다 */
-export function promptFor(c: { rid?: string; view?: string; carry?: string }, m: { text: string; attach?: Attach[]; view?: string }, prompt?: string): string {
+/** workTell = 작업 설명에서 걸린 것의 짧은 목록 (명세 127 PR 2, agentWorkChats.ts가 걸어 둔다): 이 말 뒤에 한 번 붙인다. 이미 붙은 글에는 다시 붙이지 않는다 */
+export function promptFor(c: { rid?: string; view?: string; carry?: string; workTell?: string }, m: { text: string; attach?: Attach[]; view?: string }, prompt?: string): string {
   let base = prompt ?? promptOf(m.text, m.attach, { files: c.rid === APP_RID || c.rid === CENTRAL_RID })
   if (c.carry && !CC_COMMAND.test(base.trim())) { base = `${c.carry}\n\n${base}`; delete c.carry }
   // 명령은 글 그대로(앞뒤 빈칸 없이, turnOf)
   if (CC_COMMAND.test(base.trim())) return base.trim()
+  if (c.workTell) { if (!base.includes(WORK_TELL_HEAD)) base = `${base}\n\n${c.workTell}`; delete c.workTell }
   if (!m.view || m.view === c.view) return base
   c.view = m.view
   return `${base}\n\nUser's screen now: ${m.view}`

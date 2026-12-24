@@ -22,6 +22,7 @@ import { lastTouched } from './feedbackClaims.js'
 import { feedbackCloudTimezone } from './feedbackCloud.js'
 import { waitingOf, feedbackCardWaiting } from './chatWaiting.js'
 import { endJobs, jobsWire } from './agentJobs.js'
+import { checksOf } from './agentCi.js'
 import { interruptedCommands } from './agentInterrupted.js'
 import { relayPrompt } from './agentRelay.js'
 import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
@@ -184,7 +185,7 @@ export abstract class AgentChatsBase {
     if (c.items.length > MAX_ITEMS) {
       // 답 없는 피드백 · 프로젝트 제안 카드는 잘라 내지 않는다 (12/1 검토: 사용자가 답하기 전에 카드가 사라졌다). 카드는 대화마다 몇 개뿐이다(agentFeedbackCard.ts OPEN_CARDS_MAX)
       const cut = c.items.splice(0, c.items.length - MAX_ITEMS)
-      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns') && !it.answer)
+      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
       if (kept.length) c.items.unshift(...kept)
       if (cut.length > kept.length) c.trimmed = (c.trimmed ?? 0) + cut.length - kept.length
     }
@@ -329,6 +330,7 @@ export abstract class AgentChatsBase {
   }
 
   protected begin(c: Stored, prompt: string, images?: ImageIn[], typed = false): void {
+    expirePermissionCards(c) // 새 말로 차례를 열면 다시 켠 뒤 남은 옛 허락 카드는 닫는다: 일하는 동안에는 답을 받지 못해 허락이 버려진다 (12/23)
     // 다시 시작 기다림을 건너뛰는 차례(typed: 사용자가 입력란에서 보낸 지시)는 기다림에 줄 선 차례 뒤에 서지 않고 자리만 본다
     if (this.holdsBack(c, typed) || (!this.unlimited(c) && (this.deps.holding?.() ? !this.canStart(false) : this.queue.length || !this.canStart()))) {
       c.state = 'queued'
@@ -382,7 +384,8 @@ export abstract class AgentChatsBase {
 
 /** mid = 일하는 중에 보내 그 차례에 섞여 읽힌 지시 (agentInterrupted.ts가 건너뛴다) */
 /** 지시 한 줄의 글: relayed = 중앙이 하위 대화에 보낸 말, typed = 사용자가 입력란에서 보낸 말 (holdsBack). 둘 다 서버(라우트)만 붙인다 (agentRelay.ts) */
-export type SendBody = ChatMessageBody & { relayed?: true; typed?: true }
+/** app = 앱이 쓴 글 (이어 하기 버튼 · 다시 켠 뒤의 카드 답 · 주 대화의 첫 점검): 작업 설명이 내 말로 세지 않는다 (agentWorkChats.ts). 서버 코드만 붙인다 */
+export type SendBody = ChatMessageBody & { relayed?: true; typed?: true; app?: true }
 export const userItem = (m: SendBody, queued?: boolean, point?: string, mid?: boolean): ChatItem => ({
   kind: 'user', at: now(), text: m.text, ...(point && { point }), ...(m.relayed && { relayed: true }),
   ...(m.attach?.length && { attach: m.attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) }),
@@ -423,7 +426,7 @@ export const rowOf = (c: Stored): ChatRow => {
   }
 }
 export const wireOf = (c: Stored): Chat => {
-  const jobs = jobsWire(c.jobs, c.items, !!c.live)
-  return { ...rowOf(c), items: c.items.map((i) => wireItem(i, c.askMeta)), always: (c.alwaysKeys ?? []).map((a) => a.label), todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(jobs && { jobs }) }
+  const jobs = jobsWire(c.jobs, c.items, !!c.live), checks = checksOf(c)
+  return { ...rowOf(c), items: c.items.map((i) => wireItem(i, c.askMeta)), always: (c.alwaysKeys ?? []).map((a) => a.label), todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(jobs && { jobs }), ...(checks && { checks }) }
 }
 

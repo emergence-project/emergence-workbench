@@ -335,6 +335,45 @@ describe('에이전트 고침 API', () => {
     expect((await write({ target: { kind: 'concept', id: 'draft' }, baseHash: 'stale', edits: [{ old: 'First', new: 'b' }] })).statusCode).toBe(409)
   })
 
+  it('목록과 정하기는 기다리는 노트마다 프로젝트의 모든 노트 파일을 다시 읽지 않는다', async () => {
+    const files = ['p1', 'p2', 'p3'].map((n) => `workbench/notes/${n}/note.md`)
+    for (const f of files) {
+      fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true })
+      fs.writeFileSync(path.join(repo, f), '# P\n\nOne.\n\nTwo.\n')
+      expect((await write({ target: { kind: 'note', rid: RID, file: f }, baseHash: hashOfFile(f), edits: [{ old: 'One.', new: 'One!' }] })).statusCode).toBe(200)
+    }
+    const keys = files.map((f) => `note:${RID}:${f}`)
+    // 검토와 상관없는 노트 하나를 읽은 횟수를 센다
+    const other = path.join(repo, 'workbench/notes/solved/note.md')
+    const read = vi.spyOn(fs, 'readFileSync')
+    const reads = () => read.mock.calls.filter(([f]) => f === other).length
+    const list = async () => (await app.inject({ method: 'GET', url: `/api/agent-edits?scope=${RID}` })).json().reviews as { key: string; title: string; changes: number }[]
+    try {
+      const mine = (await list()).filter((r) => keys.includes(r.key))
+      expect(mine.map((r) => [r.key, r.changes])).toEqual(keys.map((k) => [k, 1]))
+      // 예전에는 기다리는 노트 수만큼(여기서는 3번 넘게) 읽었다. 이제 변경 도장이 달라졌을 때 한 번뿐이다
+      expect(reads()).toBeLessThanOrEqual(1)
+      // 바뀐 것이 없으면 다시 읽지 않는다
+      read.mockClear()
+      await list()
+      expect(reads()).toBe(0)
+      // 파일이 바뀌면 다음 목록에 보인다: 본문은 늘 파일에서 읽는다 (바깥에서 되돌린 노트는 목록에서 빠진다)
+      fs.writeFileSync(path.join(repo, files[1]!), '# P\n\nOne.\n\nTwo.\n')
+      expect((await list()).map((r) => r.key)).not.toContain(keys[1])
+      // 노트 이름(note.yaml)은 캐시의 변경 도장이 다시 확인되면(1초 간격) 새 값으로 보인다
+      fs.writeFileSync(path.join(repo, 'workbench/notes/p1/note.yaml'), 'name: Renamed\n')
+      const later = Date.now() + 5000
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(later)
+      try { expect((await list()).find((r) => r.key === keys[0])?.title).toBe('Renamed') } finally { clock.mockRestore() }
+      // 정하기 한 번: 쓰기 전에 한 번, 쓴 뒤에 한 번 (예전에는 다섯 번)
+      const r = await review(keys[2]!)
+      read.mockClear()
+      expect((await decideOn({ key: r.key, hash: r.hash, hunk: r.hunks[0].id, action: 'revert' })).json().review).toBeNull()
+      expect(reads()).toBeLessThanOrEqual(2)
+      expect(fs.readFileSync(path.join(repo, files[2]!), 'utf8')).toBe('# P\n\nOne.\n\nTwo.\n')
+    } finally { read.mockRestore() }
+  })
+
   function hashOfFile(file = noteFile): string { return hashOf(fs.readFileSync(path.join(repo, file), 'utf8')) }
 })
 

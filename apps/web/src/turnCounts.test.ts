@@ -1,5 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { myTurnCount, turnParts } from './turnCounts'
+import { myTurnCount, turnParts, turnTip } from './turnCounts'
+import { readFileSync } from 'node:fs'
+
+// Flows left the user's turn (spec 113) but the tooltip still showed 「흐름 결정 0」 and pointed at a Flow line that counts nothing
+describe('내 차례 툴팁: 흐름은 차례가 아니다', () => {
+  it('확장이 내는 차례가 0이면 「흐름 결정」을 보이지 않고, 있으면 그 수를 보인다', () => {
+    expect(turnTip({ ask: 2, task: 1, flow: 0, edit: 3 })).not.toMatch(/흐름|flow/i)
+    expect(turnTip({ ask: 2, task: 1, flow: 0, edit: 3, review: 4 })).toMatch(/2.*1.*4.*3/)
+    expect(turnTip({ ask: 2, task: 1, flow: 5, edit: 3 })).toMatch(/흐름 결정 5|5 flow decisions/)
+  })
+  it('사이드바 기록 줄의 툴팁은 흐름 줄을 가리키지 않는다', () => {
+    const src = readFileSync(new URL('./Sidebar.tsx', import.meta.url), 'utf8')
+    expect(src).not.toMatch(/흐름 줄에서 셉니다|counted on the Flow line/)
+    expect(src).toContain('turnTip={turnTip(')
+  })
+  // docs/names.yaml: a task file is 「작업」, and 「지시」 is only the record kind
+  it('폰의 내 차례가 읽지 못한 것의 이름: 작업 파일은 「작업」, 수 자료는 「수정 검토」', () => {
+    const src = readFileSync(new URL('./phone/turns.ts', import.meta.url), 'utf8')
+    expect(src).toContain("tasks.some((q) => q.isError) && t('작업', 'tasks')")
+    expect(src).toContain("issues.isError && t('수정 검토', 'edit reviews')")
+  })
+})
 
 describe('프로젝트의 내 차례 수: 한 가지는 한 줄에서만 센다 (11/26)', () => {
   it('기록 줄은 흐름 결정을 더하지 않는다: 흐름은 흐름 줄에서만', () => {

@@ -75,8 +75,8 @@ export function useTurns(): { items: TurnItem[]; /** 답할 것의 수: 알림 �
     list.isError && t('프로젝트 목록', 'the project list'),
     feedback.isError && t('피드백', 'feedback'),
     records.some((q) => q.isError) && t('기록', 'records'),
-    tasks.some((q) => q.isError) && t('지시', 'instructions'),
-    issues.isError && t('수정 검토 · 흐름', 'edit reviews and flows'),
+    tasks.some((q) => q.isError) && t('작업', 'tasks'),
+    issues.isError && t('수정 검토', 'edit reviews'),
     library.isError && t('지식 라이브러리 기록', 'knowledge library records'),
   ].filter((x): x is string => !!x)
   return { items, count: needCount(notices), loading, projects, failed }

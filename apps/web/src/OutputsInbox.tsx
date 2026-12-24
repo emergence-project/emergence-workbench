@@ -8,10 +8,12 @@ import { outputsInboxApi, type OutputInbox, type OutputRow } from './api'
 import { InfoOrAgent } from './AgentSide'
 import { OutputCard } from './OutputsPage'
 import { OutputInfo } from './OutputInfo'
-import { askDelete, OutputDeleteDialog, outputMenu, useAskingDelete, useOutputActions } from './outputActions'
-import { bytes, openOutputTab, pickOutput, useOutputs, usePickedAny, whenShort } from './outputsView'
+import { OutputGroupHead } from './OutputGroup'
+import { handedBy } from './outputGroups'
+import { askDelete, infoHint, OutputDeleteDialog, outputMenu, outputPress, OutputsReadBanner, OutputsReadFailed, useAskingDelete, useOutputActions } from './outputActions'
+import { bytes, keptState, pickOutput, useKeptScroll, useOutputs, usePickedAny, whenShort } from './outputsView'
+import { usePhone } from './phoneLayout'
 import { store } from './store'
-import { openRight } from './noteScreen'
 import { qk } from './queries'
 import { plural, t } from './i18n'
 import { Icon } from './icons'
@@ -53,15 +55,12 @@ export type InboxPlace = OutputInbox['places'][number] & { chats: InboxChat[] }
 export function groupInbox(inbox: OutputInbox): InboxPlace[] {
   const byRid = new Map<string, Map<string, InboxChat>>()
   for (const w of inbox.waiting) {
-    const v = w.output.versions.at(-1)
-    const by = v?.by ?? w.output.chat ?? ''
+    const { by, title, chat } = handedBy(w.output)
     let chats = byRid.get(w.rid)
     if (!chats) byRid.set(w.rid, (chats = new Map()))
     let g = chats.get(by)
     if (!g) {
-      // 대화가 건넨 판에만 대화 이름(title)이 적힌다: 그때 by가 대화 id라 「대화 열기」로 간다
-      const title = v?.title ?? (by === 'me' ? t('나', 'Me') : by || t('이름 없는 대화', 'Untitled conversation'))
-      chats.set(by, (g = { key: `${w.rid}/${by}`, by, title, chat: v?.title && by ? by : null, outputs: [] }))
+      chats.set(by, (g = { key: `${w.rid}/${by}`, by, title, chat, outputs: [] }))
     }
     g.outputs.push(w.output)
   }
@@ -82,11 +81,15 @@ function useFolds(first: { place?: string; chat?: string }) {
 }
 /** 대화 묶음이 처음 보이는 카드 수: 넘치면 「n개 더 보기」 */
 const CHAT_CARDS = 4
+const useAllShown = keptState<boolean>(false)
 
 /** 받은편지함 화면: 머리 「작업물 기다림 n」 · 한 줄 설명 · 프로젝트 묶음(머리에 수 · 크기 · 자료 › 작업물) 안에 대화 묶음 */
 export function OutputsInbox({ rightOpen, onSaved }: { rightOpen: boolean; onSaved(m: string): void }) {
   const q = useOutputInbox()
   const picked = usePickedAny()
+  const phone = usePhone()
+  const retry = () => void q.refetch()
+  const scroll = useKeptScroll('inbox', !!q.data)
   // 이 화면을 떠나면 고름을 푼다 (프로젝트 작업물 화면과 같게)
   useEffect(() => () => { pickOutput('', null); askDelete(null) }, [])
   const titleOf = (rid: string) => q.data?.places.find((p) => p.rid === rid)?.title ?? rid
@@ -97,15 +100,16 @@ export function OutputsInbox({ rightOpen, onSaved }: { rightOpen: boolean; onSav
   return (
     <main className={`stage full ob${rightOpen ? ' with-side' : ''}`} data-ui="작업물 받은편지함">
       <section className="pane">
-        <div className="outputs-page">
+        <div className="outputs-page" {...scroll}>
           <div className="outputs-head" data-ui="작업물 머리줄">
             <h2>{t('작업물', 'Outputs')}</h2>
             {n > 0 && <b className="ob-turn">{t(`기다림 ${n}`, `Waiting ${n}`)}</b>}
           </div>
           <p className="ob-desc">{t('모든 프로젝트에서 확인을 기다리는 작업물입니다. 판 · 근거 · 보관과 정리는 그 프로젝트의 자료 › 작업물에서 합니다.', 'Outputs waiting for you in every project. Versions, evidence, archiving and tidying are in each project\'s Materials › Outputs.')}</p>
-          {q.error ? <Empty>{t('작업물을 읽지 못했습니다.', 'Could not read the outputs.')} {q.error.message}</Empty>
-            : !q.data ? <Empty>{t('불러오는 중…', 'Loading…')}</Empty>
+          {/* 받아 둔 목록이 있으면 다시 받기가 실패해도 그대로 그린다 (오류는 위의 띠로) */}
+          {!q.data ? q.error ? <OutputsReadFailed error={q.error} onRetry={retry} /> : <Empty>{t('불러오는 중…', 'Loading…')}</Empty>
               : <>
+                {q.error && <OutputsReadBanner error={q.error} onRetry={retry} />}
                 {!n && <EmptyBox className="outputs-empty"><p>{t('기다리는 작업물이 없습니다.', 'No outputs are waiting.')}</p></EmptyBox>}
                 {places.map((p) => <PlaceGroup key={p.rid} p={p} folds={folds} picked={picked} />)}
               </>}
@@ -113,7 +117,7 @@ export function OutputsInbox({ rightOpen, onSaved }: { rightOpen: boolean; onSav
       </section>
       {rightOpen && <InfoOrAgent ui="작업물 정보 사이드바" onSaved={onSaved}>
         <div className="rs-scroll">{picked ? <OutputInfo key={`${picked.rid}/${picked.id}`} rid={picked.rid} place={titleOf(picked.rid)} />
-          : <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 근거 사용처가 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></EmptyBox>}</div>
+          : <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{infoHint(phone)}</p></EmptyBox>}</div>
       </InfoOrAgent>}
       {picked && <InboxDialogs rid={picked.rid} />}
     </main>
@@ -148,33 +152,29 @@ function PlaceGroup({ p, folds, picked }: { p: InboxPlace; folds: Folds; picked:
 function ChatGroup({ rid, place, c, folds, picked, onCheckAll }: { rid: string; place: string; c: InboxChat; folds: Folds; picked: Picked; onCheckAll(): void }) {
   const key = `c:${c.key}`
   const open = folds.isOpen(key)
-  const [all, setAll] = useState(false)
+  const [all, setAll] = useAllShown(c.key)
   const shown = all ? c.outputs : c.outputs.slice(0, CHAT_CARDS)
   const last = c.outputs[0]?.updated
   return (
     <div className="ob-chat" data-ui="작업물 대화 묶음" data-ui-item={c.title}>
-      <div className="ob-chat-head">
-        <button className="outputs-fold-head ob-chat-toggle" aria-expanded={open} onClick={() => folds.toggle(key)}>
-          <span className="tree-chev" aria-hidden><span>›</span></span><span className="ob-chat-name" title={c.title}>{c.title}</span>
-          <span className="c">{t(`${c.outputs.length}개`, `${c.outputs.length}`)}{last && <> · {whenShort(last)}</>}</span>
-        </button>
-        <span className="ob-sp" />
+      <OutputGroupHead open={open} onToggle={() => folds.toggle(key)} title={c.title} note={<>{t(`${c.outputs.length}개`, `${c.outputs.length}`)}{last && <> · {whenShort(last)}</>}</>}>
         {c.chat && <TextButton sm data-ui="작업물 대화 열기" onClick={() => go({ page: 'agent', id: c.chat! })}>{t('대화 열기 ›', 'Open conversation ›')}</TextButton>}
         <Button sm data-ui="작업물 대화 모두 확인함" onClick={onCheckAll}>{t('모두 확인함', 'Mark all checked')}</Button>
-      </div>
+      </OutputGroupHead>
       {open && <>
         <CardGrid min="150px" className="outputs-grid">{shown.map((o) => <InboxCard key={o.id} rid={rid} o={o} place={place} on={picked?.rid === rid && picked.id === o.id} />)}</CardGrid>
-        {c.outputs.length > shown.length && <TextButton sm className="ob-more" data-ui="작업물 더 보기" onClick={() => setAll(true)}>{t(`${c.outputs.length - shown.length}개 더 보기`, `Show ${c.outputs.length - shown.length} more`)}</TextButton>}
+        {c.outputs.length > shown.length && <TextButton sm className="ob-more" data-ui="작업물 더 보기" onClick={() => setAll(() => true)}>{t(`${c.outputs.length - shown.length}개 더 보기`, `Show ${c.outputs.length - shown.length} more`)}</TextButton>}
       </>}
     </div>
   )
 }
 
-/** 받은편지함의 카드: 그 프로젝트의 행동(⋯)을 쓰고, 메뉴를 누르면 먼저 그 카드를 고른다(삭제 창이 고른 프로젝트에서 열린다) */
+/** 받은편지함의 카드: 누르면 그 프로젝트의 가운데 탭. ⋯는 그 프로젝트의 행동이고, 누르면 먼저 그 카드를 고른다(삭제 창이 고른 프로젝트에서 열린다) */
 function InboxCard({ rid, o, place, on }: { rid: string; o: OutputRow; place: string; on: boolean }) {
   const a = useOutputActions(rid)
-  const menu = outputMenu(o, a, () => openOutputTab(rid, o.id)).map((it) => ({ ...it, onClick: () => { pickOutput(rid, o.id); it.onClick() } }))
-  return <OutputCard rid={rid} o={o} on={on} menu={menu} place={place} onPick={() => { pickOutput(rid, o.id); openRight('info') }} onOpen={() => openOutputTab(rid, o.id)} />
+  const { press, other } = outputPress(rid, o.id, usePhone())
+  const menu = outputMenu(o, a, other).map((it) => ({ ...it, onClick: () => { pickOutput(rid, o.id); it.onClick() } }))
+  return <OutputCard rid={rid} o={o} on={on} menu={menu} place={place} onPress={(_, at) => press(at)} />
 }
 
 /** 고른 프로젝트의 삭제 확인 창 (프로젝트 작업물 화면과 같은 창) */
@@ -184,6 +184,6 @@ function InboxDialogs({ rid }: { rid: string }) {
   const asking = useAskingDelete()
   if (!all) return null
   return <>
-    {asking && <OutputDeleteDialog list={all.filter((x) => asking.includes(x.id))} onDone={() => askDelete(null)} onDelete={async (ok) => { await a.remove(ok); if (ok.length) pickOutput(rid, null) }} />}
+    {asking && <OutputDeleteDialog list={all.filter((x) => asking.includes(x.id))} onDone={() => askDelete(null)} onDelete={async (ok) => { const { done } = await a.remove(ok); if (done.length) pickOutput(rid, null) }} />}
   </>
 }

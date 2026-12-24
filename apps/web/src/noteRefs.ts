@@ -8,7 +8,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { svgHtml } from './linkMark'
 import { qk } from './queries'
-import { looksLikeRepoPath, movedNote } from './repoPaths'
+import { fileTip, looksLikeRepoPath, movedNote } from './repoPaths'
 
 /** 한 노트에서 찾아볼 경로 · 커밋의 수 (넘는 것은 코드 글씨로 남는다) */
 const MAX = 60
@@ -35,10 +35,9 @@ export function noteRefHtml(code: string, { files, commits }: NoteRefs): string 
     return `<a class="a ext-link" href="${esc(`${commits.web}/commit/${code}`)}" target="_blank" rel="noreferrer noopener" title="${esc(t(`커밋 ${code} · GitHub에서 엽니다`, `Commit ${code} · opens on GitHub`))}">${code}<span class="ico ext-mark" aria-hidden="true">${svgHtml(Icon.external)}</span></a>`
   const path = pathIn(code), f = files.get(path)
   if (!f || f.status === 'missing') return undefined
-  const tip = f.status === 'moved' ? t(`옮긴 파일 · 지금 자리 ${f.path}`, `Moved · now at ${f.path}`)
-    : f.status === 'deleted' ? t('지운 파일 · 삭제 전 판을 엽니다', 'Deleted file · opens the last version') : t('작업 화면 탭으로 엽니다', 'Opens in a workspace tab')
+  const tip = fileTip(f, path, t('작업 화면 탭으로 엽니다', 'Opens in a workspace tab'))
   const note = movedNote(f)
-  return `<span class="ob-file memo-path ${fileChipClass(path)}" role="link" tabindex="0" data-path="${esc(f.asked)}" data-source="${esc(code)}" title="${esc(`${path} · ${tip}`)}">${fileMarkHtml(path)}${esc(fileLabel(path, [...files.keys()]) + splitLine(code).line)}</span>${note ? `<span class="memo-path-note">${esc(note)}</span>` : ''}`
+  return `<span class="ob-file memo-path ${fileChipClass(path)}" role="link" tabindex="0" data-path="${esc(f.asked)}" data-source="${esc(code)}" title="${esc(tip)}">${fileMarkHtml(path)}${esc(fileLabel(path, [...files.keys()]) + splitLine(code).line)}</span>${note ? `<span class="memo-path-note">${esc(note)}</span>` : ''}`
 }
 
 /** 누른 곳(또는 Enter를 누른 곳)의 파일 칩이 가리키는 경로. 칩이 아니면 null */

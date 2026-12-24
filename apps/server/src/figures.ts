@@ -1,4 +1,4 @@
-import { LIBRARY_SCOPE, type FigureBrief, type FigureKind, type FigureList, type FigureRow, type FigureUse } from '@rw/core/contract/figures'
+import { LIBRARY_SCOPE, tikzSvgName, type FigureBrief, type FigureKind, type FigureList, type FigureRow, type FigureUse } from '@rw/core/contract/figures'
 import { execFile } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -48,8 +48,7 @@ interface Folder { scope: string; dir: string; repo: string; skip?: string }
 export const kindOf = (file: string): FigureKind | undefined => KINDS[path.extname(file).toLowerCase() as keyof typeof KINDS]
 export const stemOf = (file: string) => file.slice(0, file.length - path.extname(file).length)
 /** 파일 이름: 글자 · 숫자 · 한글 · 공백 · ._-()만, 점으로 시작하지 않게 */
-/** tikz 원본 옆에 쓰는 SVG 사본의 파일 이름 (x.tikz → x.tikz.svg) */
-export const tikzSvgName = (file: string) => `${stemOf(file)}.tikz.svg`
+export { tikzSvgName }
 const besideOf = (abs: string) => path.join(path.dirname(abs), tikzSvgName(path.basename(abs)))
 /** tikz를 그린 SVG(svg)를 원본(abs) 옆 사본에도 쓴다. 없거나 원본보다 오래되었을 때만 쓰고, 못 써도 그림은 보여 준다 */
 export function writeTikzCopy(abs: string, svg: string): void {

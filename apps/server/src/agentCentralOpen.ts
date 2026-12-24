@@ -3,8 +3,10 @@
  * 그리고 맡길 피드백 목록. 열기 전에 겹침을 보는 판정은 centralOpen.ts, 기다리는 순서 바꾸기는 agentHeld.ts에 있다.
  */
 import { agentTurnReasons, agentTurns, userTurn } from '@rw/core'
-import { APP_RID, CENTRAL_RID, type CentralFeedback, type CentralHeldOrder, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type CentralState } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, type CentralFeedback, type CentralHeldOrder, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened } from '@rw/core/contract/agentChats'
+import type { ChatBoard } from '@rw/core/contract/agentBoard'
 import type { HelpResult } from '@rw/core/contract/agentTalk'
+import { boardOf } from './agentBoard.js'
 import type { OpenForBody } from './centralHelp.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
 import { listAllFeedback } from './feedback.js'
@@ -15,6 +17,7 @@ import { appRoom, APP_LIVE_CAP, APP_LIVE_MIN, FRESH_MS, memLine, readMemory, roo
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { oneLine } from './agentCentralDigest.js'
+import type { UserFeedback } from './centralFresh.js'
 import { moveHeld } from './agentHeld.js'
 import { kidOf } from './agentKid.js'
 
@@ -26,12 +29,12 @@ export abstract class CentralOpenChats extends CentralBaseChats {
   protected checkRequest(_from: string): void { /* agentTalk.ts */ }
   protected helped(_from: string, _what: HelpResult, _kid?: { id: string; title: string }, _note?: string): boolean { return false }
 
-  private fbCache?: { at: number; items: NonNullable<CentralState['feedback']> }
+  private fbCache?: { at: number; items: UserFeedback[] }
   /** 사용자가 답할 피드백 (확인 필요 가운데 물음이 남은 것). 대화가 바뀔 때마다 불리므로 10초 모아 읽는다 */
-  protected userFeedback(): NonNullable<CentralState['feedback']> {
+  protected userFeedback(): UserFeedback[] {
     const fb = this.deps.feedback
     if (!fb || (this.fbCache && Date.now() - this.fbCache.at < 10_000)) return this.fbCache?.items ?? []
-    let items: NonNullable<CentralState['feedback']> = []
+    let items: UserFeedback[] = []
     try {
       items = listAllFeedback(fb.dir).filter((e) => userTurn(e) === 'answer')
         .map((e) => ({ key: e.key, target: e.target, text: oneLine(e.text, 120), at: new Date(lastTouched(e)).toISOString() }))
@@ -39,6 +42,25 @@ export abstract class CentralOpenChats extends CentralBaseChats {
     } catch { /* 피드백 폴더를 못 읽으면 줄 없이 */ }
     this.fbCache = { at: Date.now(), items }
     return items
+  }
+
+  private fbTexts?: { at: number; texts: ReadonlyMap<string, string> }
+  /** 피드백 키마다 본문 (작업 현황의 요청 요약). 화면이 대화가 바뀔 때마다 부르므로 10초 모아 읽는다 */
+  private feedbackTexts(): ReadonlyMap<string, string> {
+    const fb = this.deps.feedback
+    if (!fb) return new Map()
+    if (this.fbTexts && Date.now() - this.fbTexts.at < 10_000) return this.fbTexts.texts
+    let texts: ReadonlyMap<string, string> = new Map()
+    try { texts = new Map(listAllFeedback(fb.dir).map((e) => [e.key, e.text])) } catch { /* 피드백 폴더를 못 읽으면 맡긴 글의 첫 줄로 */ }
+    this.fbTexts = { at: Date.now(), texts }
+    return texts
+  }
+  /** 화면의 작업 현황 「관리하는 대화」 (agentBoard.ts, 12/23 명세 127). 다른 컴퓨터의 대화는 줄이 없다. 중앙이 읽는 kidsOf와 따로 둔다 */
+  board(id: string): ChatBoard {
+    const c = this.chats.get(id)
+    if (c) return boardOf(c, this.chats.values(), this.feedbackTexts())
+    this.getAny(id) // 없는 대화면 404
+    return { kids: [] }
   }
 
   /** 중앙 대화와 그것이 급히 연 앱 고치기는 줄을 서지 않고 동시에 도는 수에도 들지 않는다 (11/19 "중앙대화는 메모리 부족과 관계없이 작업을 할 수 있어야") */

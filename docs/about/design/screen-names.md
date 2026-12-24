@@ -11,11 +11,12 @@ summary:
 - **작업 문서**: 형식 2 작업을 여는 화면. 다섯 절(목표 · 끝낼 조건 · 계획, 결론, 과정, 남은 문제 · 다음 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다
 - **주장 카드**: 작업 문서 2절에서 주장 하나를 보이고 판정하는 카드. 상단줄에 주장 번호와 상태, 본문에 조건 · 근거 · 판정할 것이 있습니다
 - **근거 줄**: 주장 카드에서 근거 하나를 보이는 줄. 실행 칩, 기록에서 계산한 사실, 주의 태그가 차례로 놓입니다
-- **레일**: 맨 왼쪽 아이콘 세로 줄(에이전트 · 저장소 | 프로젝트 | 지식 · 논문 · 그림 · 네트워킹 | 아래쪽에 새 버전 · 피드백 · 소개 · 계정 · 설정). 프로젝트 버튼은 진행 중인 것, 지금 연 것, "레일에 보이기"를 켠 것만 보이고 끌어서 순서를 바꿉니다
+- **레일**: 맨 왼쪽 아이콘 세로 줄(에이전트 | 프로젝트 | 지식 · 논문 · 그림 · 네트워킹 | 아래쪽에 새 버전 · 피드백 · 소개 · 계정 · 설정). 프로젝트 버튼은 진행 중인 것, 지금 연 것, "레일에 보이기"를 켠 것만 보이고 끌어서 순서를 바꿉니다
 - **상단바**: 창 맨 위 한 줄(홈 · 왼쪽 사이드바 여닫기 · 뒤로 · 앞으로 · 위치 | 서버 연결 표시 · 검색 · 알림 종 · 피드백 · 오른쪽 사이드바 여닫기). 두 패널 버튼은 탭 바 오른쪽 끝에 있습니다
 - **왼쪽 사이드바 · 오른쪽 사이드바**: 레일 옆 목록 · 오른쪽의 정보와 기록
 - **패널 (주 패널 · 옆 패널)**: 가운데 작업 영역. 두 패널로 나누면 고른 화면이 주 패널, 함께 볼 PDF가 옆 패널
-- **작업 패널**: 프로젝트 첫 화면 오른쪽의 할 일 · 막힌 것
+- **확인 항목**: 프로젝트 첫 화면의 위젯. 검토를 기다리는 노트 · 에이전트 고침 · 멈춘 것을 보입니다
+- **할 일**: 프로젝트 첫 화면의 위젯. 이 프로젝트의 기록 가운데 할 일을 보입니다
 - **탭 바**: 패널 위 탭 줄. 빈 곳을 끌어 두 패널을 맞바꿉니다
 - **머리줄**: 사이드바 · 패널 · 가운데 화면의 맨 위 한 줄. 사이드바는 왼쪽 이름과 오른쪽 버튼, 가운데 화면은 세 구역(왼쪽 무엇 · 가운데 보기 · 오른쪽 행동)
 - **헤더**: 항목 · 카드 · 창의 맨 위 줄(제목과 항목 행동)
@@ -53,11 +54,12 @@ summary:
 - **Task document**: The screen of a format 2 task. The five sections (goal, end condition and plan; conclusion; process; open issues and next; your comments) and the appendix "Runs and checks" are on one page
 - **Claim card**: The card in section 2 of a task document that shows one claim and takes your verdict. The top line has the claim number and status; the body has the condition, evidence and what to judge
 - **Evidence line**: A line in a claim card that shows one piece of evidence: the run chip, the facts computed from the records, and caution tags
-- **Rail**: The vertical icon strip at the far left (Agents · Repositories | projects | Knowledge · Papers · Figures · Networking | at the bottom, new version · Feedback · About · Account · Settings). Project buttons show only active projects, the open one and those with "Show on rail"; drag to reorder
+- **Rail**: The vertical icon strip at the far left (Agents | projects | Knowledge · Papers · Figures · Networking | at the bottom, new version · Feedback · About · Account · Settings). Project buttons show only active projects, the open one and those with "Show on rail"; drag to reorder
 - **Top bar**: The single line at the top of the window (Home · left sidebar toggle · back · forward · location | server connection · search · notice bell · feedback · right sidebar toggle). The two-pane button is at the right end of the tab bar
 - **Left sidebar · right sidebar**: The list next to the rail · Info and Records on the right
 - **Pane (main pane · side pane)**: The central work area. Split in two, the chosen screen is the main pane and a PDF to read alongside is the side pane
-- **Work panel**: The to-dos and blocked items on the right of the project home screen
+- **To check**: A widget on the project home screen. It shows notes awaiting review, agent edits and blocked items
+- **To-do**: A widget on the project home screen. It shows the to-dos in this project's records
 - **Tab bar**: The row of tabs above a pane. Drag its empty space to swap the two panes
 - **Header row**: The single line at the top of a sidebar, pane or screen. In a sidebar: the name on the left and buttons on the right; in the middle screen: three zones (left what · middle view · right actions)
 - **Header**: The top line of an item, card or dialog (title and item actions)

@@ -3,6 +3,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { KidOpened, RequestClosed, TALK_TURNS, TALK_WAIT_MIN, Talked } from '@rw/core/contract/agentTalk'
 import { ALARM_MAX_MIN, ALARM_MIN_MIN, AlarmSet } from '@rw/core/contract/agentAlarm'
+import { ConfirmAsked } from '@rw/core/contract/agentConfirm'
+import { InfoAsked, InfoPatch } from '@rw/core/contract/projectInfoCard'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -51,7 +53,49 @@ export function registerWakeTool(server: McpServer, post: (url: string, payload:
   })
 }
 
+/** 확정을 묻는 카드 (명세 95, agentConfirmCard.ts): 프로젝트의 주 대화와 하위 대화. 카드만 연다 */
+function registerConfirmTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  server.registerTool('confirm_ask', {
+    title: 'Ask to confirm a branch',
+    description: 'Ask the user to confirm one finished branch of this project\'s repository. It only opens a card in this conversation; nothing is pushed until the user answers. The user picks: confirm (the app pushes the branch, opens the pull request and merges it with a merge commit once the checks are green), pull request only, no, or a note to you. The repository is this project\'s and the target is its default branch on GitHub. Commit everything first: a commit made after the card opens stops it. Title and items become the pull request text, so write them for a reader of the repository and put no private content in them. Do not wait or poll: end your turn, the app wakes this conversation with the result. Calling it again for the same branch replaces the unanswered card.',
+    inputSchema: {
+      branch: z.string().max(200).describe('Local branch that holds the commits; not the default branch'),
+      title: z.string().max(200).describe('Pull request title, one line'),
+      items: z.array(z.object({
+        text: z.string().max(500).describe('One sentence: what changes'),
+        commits: z.array(z.string()).min(1).max(50).describe('Hashes of the commits that make this change (7 to 40 characters)'),
+      })).min(1).max(30).describe('What the branch changes. Cover every commit: the card shows commits without a description separately'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/confirm`, a)
+    if (!r.ok) return r.error
+    const b = ConfirmAsked.parse(r.body)
+    return text(`Card opened${b.replaced ? ', replacing the earlier one for this branch' : ''}: ${b.branch} → ${b.base} in ${b.repo}${b.public ? ' (public: the user must type a sentence)' : ''}. Nothing is pushed yet.${b.loose ? ` ${b.loose} commits have no description; the card shows them as such.` : ''} Tell the user in one line and end your turn.`)
+  })
+}
+
+/** 프로젝트 정보를 바꾸자고 묻는 카드 (12/23 피드백 09:12, agentInfoCard.ts): 프로젝트의 주 대화와 하위 대화. 카드만 연다 */
+function registerInfoTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  server.registerTool('project_info_propose', {
+    title: 'Propose project info',
+    description: 'Propose a change to this project\'s info, for example when its goal, scope or stage no longer matches the description. It only opens a card in this conversation that shows the changed fields; nothing changes until the user presses Change on the card. The user can also edit your values first, or refuse. This is the only way for you to change project info: do not edit workbench/research.yaml for it. The start date and "Show in the rail" cannot be proposed. Read the values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call replaces the unanswered card, so send every field you want changed.',
+    inputSchema: {
+      changes: InfoPatch.describe('Only the fields to change, with their whole new value. title: up to 80 characters. question: the description, the basic intro of the project, up to 600 characters; lines that start with "- " are a list, $…$ is math, [note name](path in the repository) links a note. kind: research or work. fields: all fields, not only the new ones. state: active, paused or done (done archives the main conversation). image: figure:<figure id>, or empty to remove it. color: null is automatic'),
+      why: z.string().max(300).describe('One sentence the user reads on the card: why change it now. In the language of the conversation'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/info`, a)
+    if (!r.ok) return r.error
+    const b = InfoAsked.parse(r.body)
+    return text(`Card opened${b.replaced ? ', replacing the earlier unanswered one' : ''} for "${b.title}": ${b.fields.join(', ')}. Nothing is changed yet. Tell the user in one line and end your turn.`)
+  })
+}
+
 export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean): void {
+  registerConfirmTool(server, post, chat)
+  registerInfoTool(server, post, chat)
   const base = `/api/agent-chats/${encodeURIComponent(chat)}`
   const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
   server.registerTool('chat_message', {

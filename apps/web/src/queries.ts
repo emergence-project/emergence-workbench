@@ -59,7 +59,7 @@ export const qk = {
   guide: (rid: string, path: string) => ['project', rid, 'file', '', 'guide', path] as const,
   /** 프로젝트 정보 › 파일의 목록 (repoFiles 아래라 노트 · sources가 바뀌면 함께 다시 받는다) */
   repoTree: (rid: string) => ['project', rid, 'file', ''] as const,
-  /** 저장소 상태(브랜치 · GitHub와 같은지 · 커밋 안 한 변경): 현황의 동기화 줄과 레일 「저장소」 화면이 함께 읽는다 */
+  /** 저장소 상태(브랜치 · GitHub와 같은지 · 커밋 안 한 변경): 현황의 동기화 줄과 저장소 표가 함께 읽는다 */
   repo: (rid: string) => ['project', rid, 'repo'] as const,
   /** 맡긴 일 (workbench/tasks/*.md) */
   tasks: (rid: string) => ['project', rid, 'tasks'] as const,
@@ -240,7 +240,7 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
     // 프로젝트 bib는 네트워킹의 등록 추천과 사람 페이지(참고 문헌의 논문 · 나오는 곳)가 읽는다
     // 검토 문서가 바뀌면 레일 · 홈의 수(검토할 문서, 12/12)도 다시 센다
     case 'sources': return [qk.manuscripts(rid), qk.materials(rid), qk.info(rid), qk.repoFiles(rid), qk.peopleSuggestions, PERSON_PAGES, qk.researchIssues]
-    case 'tasks': return [qk.tasks(rid), qk.verification(rid), qk.verificationAll, qk.researchIssues, qk.claimLinks(rid)]
+    case 'tasks': return [qk.tasks(rid), qk.outputs(rid), qk.outputsInbox, qk.verification(rid), qk.verificationAll, qk.researchIssues, qk.claimLinks(rid)]
     case 'problems': return [qk.problems(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox]
     // 작업물 폴더: 건넨 판 · 폴더에서 고친 것 (쓰임은 노트 · 시도에서 계산하므로 그쪽 알림에도 다시 받는다)
     case 'outputs': return [qk.outputs(rid), qk.outputsInbox, qk.figureOutputs]
@@ -277,4 +277,29 @@ export function batchInvalidation(client: QueryClient, wait = 400) {
     },
     cancel() { clearTimeout(timer); timer = undefined; pending = [] },
   }
+}
+
+/**
+ * Notices that are not a change of files the watcher reports: a conversation changed, a terminal session's state, new feedback records, the GitHub login.
+ * A changed figure or note file sends its own notice, so these do not ask for the figure list again (App.tsx).
+ */
+const NOT_FILE_NOTICES: ReadonlySet<WorkbenchEvent['type']> = new Set(['agent-chat', 'agent-hooks', 'feedback', 'account'])
+export const fileNotice = (e: WorkbenchEvent): boolean => !NOT_FILE_NOTICES.has(e.type)
+
+/** How often a conversation notice may refresh the screens that read by version (App.tsx) */
+export const CHAT_BUMP_MS = 10_000
+
+/**
+ * Runs `run` at most once per `every` ms, and always once after the last call (the first call runs after `wait`).
+ * A working conversation sends a notice per item. Those notices are not file changes, but they are the only quick sign that the agent committed
+ * (changes inside .git send no file notice), so the screens that read by version still refresh, only rarely.
+ */
+export function rareCall(run: () => void, every = CHAT_BUMP_MS, wait = 400) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let last = -Infinity
+  const call = () => {
+    if (timer !== undefined) return
+    timer = setTimeout(() => { timer = undefined; last = Date.now(); run() }, Math.max(wait, last + every - Date.now()))
+  }
+  return Object.assign(call, { cancel() { clearTimeout(timer); timer = undefined } })
 }

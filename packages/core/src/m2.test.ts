@@ -171,6 +171,16 @@ describe('메모 마크다운', () => {
     expect(blocks[3]!.kind).toBe('para')
     expect(parseMemo('$$ 닫지 않음')).toEqual([{ kind: 'para', lines: [[{ kind: 'text', text: '$$ 닫지 않음' }]] }])
   })
+  it('링크 주소 안의 짝 맞는 괄호는 주소의 것이다 (옛 DOI · 위키 제목)', () => {
+    expect(parseInline('[Heawood](https://doi.org/10.1016/S0021-9800(69)80083-X) 참고')).toEqual([
+      { kind: 'link', text: 'Heawood', href: 'https://doi.org/10.1016/S0021-9800(69)80083-X' }, { kind: 'text', text: ' 참고' },
+    ])
+    expect(parseInline('([위키](https://en.wikipedia.org/wiki/A_(b)))')).toEqual([
+      { kind: 'text', text: '(' }, { kind: 'link', text: '위키', href: 'https://en.wikipedia.org/wiki/A_(b)' }, { kind: 'text', text: ')' },
+    ])
+    // An address without brackets reads as before
+    expect(parseInline('([a](notes/a.md))')[1]).toEqual({ kind: 'link', text: 'a', href: 'notes/a.md' })
+  })
   it('글머리·번호 목록과 들여쓰기, 문단을 나눈다', () => {
     const blocks = parseMemo('확인할 것\n- 첫째 $x$\n  - 하위 **중요**\n- 둘째\n\n1. 번호 하나\n2. 번호 둘\n다음 문단')
     expect(blocks.map((b) => b.kind)).toEqual(['para', 'list', 'list', 'para'])

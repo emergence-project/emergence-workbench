@@ -15,6 +15,7 @@ import { store } from './store'
 import { asksMe, inBackground, isUnseen, myTurn, shownState, useSeen } from './agentSeen'
 import { flash } from './flash'
 import { appInView } from './bannerQueue'
+import { armSound, claimSound, newlyAsks, soundForUser, soundPlan } from './chatSound'
 import { AgentChip } from './AgentPick'
 import { isClaude } from './agentKind'
 import { ChatMark } from './PlaceMark'
@@ -223,16 +224,25 @@ export function notifyWhy(before: ChatState | undefined, c: Pick<ChatRow, 'state
 export function useAgentNotify(): void {
   const list = useChatList().data?.chats
   const last = useRef<Map<string, ChatState> | null>(null)
+  const askedBefore = useRef<Map<string, boolean> | null>(null)
+  useEffect(armSound, [])
   useEffect(() => {
     if (!list) return
     const before = last.current
     last.current = new Map(list.map((c) => [c.id, c.state]))
-    if (!before || !notifyOn() || notifyPermission() !== 'granted' || appInView()) return
-    for (const c of list) {
-      const why = notifyWhy(before.get(c.id), c)
-      if (!why) continue
+    // 소리 (12/18 피드백, 안 가): 답할 대화가 새로 생길 때만. OS 알림이 뜨면 그 기본음에 맡기고, 뜨지 않는 때(창을 보는 중 · 알림을 끔 · 막힘)는 앱의 두 음
+    const asked = askedBefore.current
+    const asks = new Map(countedChats(list).map((c) => [c.id, toAnswer(c)]))
+    askedBefore.current = asks
+    const fresh = new Set(asked ? newlyAsks(asked, asks) : [])
+    const canShow = !!before && notifyOn() && notifyPermission() === 'granted' && !appInView()
+    const news = canShow ? list.flatMap((c) => { const why = notifyWhy(before.get(c.id), c); return why ? [{ c, why }] : [] }) : []
+    const sound = soundPlan(fresh, news.map(({ c }) => c.id))
+    if (sound.chime) void soundForUser()
+    for (const { c, why } of news) {
+      const silent = !(sound.loud.has(c.id) && claimSound())
       const show = (body: string) => {
-        const n = new Notification(c.title, { body, tag: `agent-${c.id}` })
+        const n = new Notification(c.title, { body, tag: `agent-${c.id}`, silent })
         n.onclick = () => { window.focus(); go({ page: 'agent', id: c.id }); n.close() }
       }
       // 답을 마쳤으면 마지막 글 앞부분을 함께

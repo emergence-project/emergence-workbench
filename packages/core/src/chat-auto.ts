@@ -167,7 +167,7 @@ function kindAny(cmd0: string, o: Where, depth: number): ChatKind {
     if (WEIGHT[other] > WEIGHT[kind]) kind = other
   }
   const first = kind
-  // 다르게도 읽어 본다 (chat-readings.ts, 명세 126 · 127). lift 가 아니면 「편집」 · 「삭제」를 실행 · 외부로 올리지 않는다. 「삭제」는 늘 그렇다: 늘 묻는 일이고, 삭제 카드의 이름을 지킨다
+  // 다르게도 읽어 본다 (chat-readings.ts, 명세 126 · 127 = .agents/specs/archive/126-shell-reading.md · .agents/specs/archive/127-shell-reading-rest.md). lift 가 아니면 「편집」 · 「삭제」를 실행 · 외부로 올리지 않는다. 「삭제」는 늘 그렇다: 늘 묻는 일이고, 삭제 카드의 이름을 지킨다
   const consider = (alts: string[], lift: boolean) => {
     for (const alt of alts) {
       const other = kindCore(alt, plain, depth)

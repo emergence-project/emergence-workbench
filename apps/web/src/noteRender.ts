@@ -1,4 +1,5 @@
 import { stripBlockMeta } from '@rw/core'
+import { NOTE_ASSET } from '@rw/core/contract/notes'
 import { numberNote, type NoteFigure } from './noteNumbers'
 import { renderObsidian, withEmbeds, type RenderOptions } from './ObsidianMarkdown'
 import { citeKeys } from './citeKeys'
@@ -14,8 +15,6 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export const noteInline = (s: string, options: RenderOptions) => renderObsidian(s, options).trim().replace(/^<p>([\s\S]*)<\/p>$/, '$1')
 
 /** 읽기와 편집 미리보기에서 같은 그림·각주 표시를 쓴다. PDF는 편집 중 파일 이름으로 간결하게 보인다. */
-/** 노트 폴더에 둘 수 있는 그림 파일 (서버 manuscript.ts NOTE_ASSET과 같게) */
-const NOTE_ASSET = /\.(png|jpe?g|gif|svg|webp|pdf)$/i
 
 /**
  * 그림 문단의 대상: 파일 이름이면 노트 폴더의 그림(없으면 서버가 같은 이름의 라이브러리 그림을 준다),

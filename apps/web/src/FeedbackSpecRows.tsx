@@ -4,11 +4,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { FeedbackItem } from './api'
 import type { ChatRow } from './api/agentChats'
 import { confirmName, sayName, whenOf } from './FeedbackConversation'
+import { SinceReport } from './FeedbackSince'
 import { type EditField, type ReportDraft, type ReportView } from './feedbackSpec'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { LinkText, MemoText } from './memo'
 import { IconButton, TextButton } from './parts/Button'
+import { ListArea } from './parts/ListArea'
 
 /** 보고서 표의 한 줄: 왼쪽 회색 이름 칸. locked = 고치는 동안 흐린 칸 */
 export const Row = ({ name, ui, locked, children }: { name: string; ui?: string; locked?: boolean; children: ReactNode }) =>
@@ -68,6 +70,7 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
   const ed = draft
   const setDone = (done: string[], at = -1) => { if (ed) { setDraft({ ...ed, done }); setFocus(at) } }
   return <>
+    {!ed && <SinceReport e={e} />}
     {(view.done.length > 0 || ed) && (
       <Row name={t('완료 조건', 'Done when')} ui="완료 조건">
         <ol ref={list} className={`fbp-done${ed ? ' editing' : ''}`}>
@@ -121,7 +124,7 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
       <Row name={t('정한 것', 'Decided')} ui="정한 것">
         {said.map((s) => <div key={s.at} className="fbp-said"><span className="muted">{whenOf(s.at)}</span> {t('나', 'Me')} {s.text}</div>)}
         {ed
-          ? <EdField value={ed.decided} label={t('정한 것', 'Decided')} onChange={(v) => setDraft({ ...ed, decided: v })} />
+          ? <ListArea grow className="fbp-ed" rows={1} data-ui="보고서 수정 칸" value={ed.decided} aria-label={t('정한 것', 'Decided')} onText={(v) => setDraft({ ...ed, decided: v })} />
           : view.decided && <div className="fbp-said"><span className="muted">{whenOf(view.decided.at)}</span> <MemoText text={view.decided.text} /></div>}
         {!ed && view.mine.has('decided') && <MineMark />}
         {ed && conflicts?.has('decided') && <Clash />}

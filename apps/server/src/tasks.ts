@@ -7,6 +7,7 @@ import { hashOf, isBackupCopy, localDate, localTime, writeAtomic } from './fsuti
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 import { inspectTask, TASK_ID as ID, type TaskDiagnostic, type TaskInspection } from './taskValidation.js'
 import { t as tl } from './i18n.js'
+import { langFileCache } from './readCache.js'
 import { format2Error, KNOWN_KEYS, KNOWN_KEYS2, taskFromFormat2, writesFormat2 } from './taskFormat2.js'
 import { taskIdFor } from './taskId.js'
 import { closedError, sameBase } from './taskReport2.js'
@@ -198,6 +199,8 @@ export function taskPath(wb: Workbench, id: string): string {
 
 export interface TaskScan { tasks: Task[]; diagnostics: TaskDiagnostic[] }
 
+const scanned = langFileCache((text, p, stat) => parseTask(path.basename(p, '.md'), path.posix.join(path.basename(path.dirname(path.dirname(p))), TASKS_DIR, path.basename(p)), text, stat.mtimeMs), { settle: true, max: 5000 }) // per file, read again only when its stamp changes
+
 /** 잘못되거나 읽지 못한 파일도 파일·줄·이유로 남긴다. 하나의 읽기 실패가 다른 작업을 숨기지 않는다. */
 export function scanTasks(wb: Workbench): TaskScan {
   const dir = tasksDir(wb)
@@ -217,12 +220,11 @@ export function scanTasks(wb: Workbench): TaskScan {
     try {
       const st = fs.lstatSync(p)
       if (!st.isFile()) { out.diagnostics.push({ file, code: 'read', line: 1, message: tl('일반 작업 파일이 아닙니다. 링크·폴더는 읽지 않습니다.', 'Not a regular task file. Links and folders are not read.') }); continue }
-      const content = fs.readFileSync(p, 'utf8')
-      const inspection = inspectTask(file, content)
-      out.diagnostics.push(...inspection.diagnostics)
-      out.tasks.push(taskFromInspection(id, file, content, st.mtimeMs, inspection))
+      const task = structuredClone(scanned(p)) // a copy: every caller shares the remembered task
+      out.diagnostics.push(...(task.readOnly?.errors ?? [])); out.tasks.push(task) // a read-only task carries its diagnostics (readOnlyTask)
     } catch (e) { out.diagnostics.push({ file, code: 'read', line: 1, message: tl(`파일을 읽지 못했습니다: ${(e as Error).message}`, `Could not read the file: ${(e as Error).message}`) }) }
   }
+  const live = new Set(names); scanned.forget((f) => path.dirname(f) !== dir || live.has(path.basename(f))) // deleted files leave the cache
   out.tasks.sort((a, b) => (b.created || b.id).localeCompare(a.created || a.id) || b.id.localeCompare(a.id))
   return out
 }
@@ -232,7 +234,7 @@ export function listTasks(wb: Workbench): Task[] { return scanTasks(wb).tasks.fi
 
 export function readTask(wb: Workbench, id: string): Task {
   const p = taskPath(wb, id)
-  if (!fs.existsSync(p) || !fs.lstatSync(p).isFile()) throw new WorkbenchError(404, tl(`맡긴 일이 없음: ${id}`, `No such delegated task: ${id}`))
+  if (!fs.existsSync(p) || !fs.lstatSync(p).isFile()) throw new WorkbenchError(404, tl(`작업이 없음: ${id}`, `No such task: ${id}`))
   const file = repoRel(wb, id)
   const content = fs.readFileSync(p, 'utf8')
   return taskFromInspection(id, file, content, fs.statSync(p).mtimeMs, inspectTask(file, content))
@@ -259,7 +261,7 @@ type Judge = z.output<typeof C.JudgeBody>
 type Answer = z.output<typeof C.AnswerBody>
 type Next = z.output<typeof C.NextBody>
 
-const BODY_HINT = '<!-- 결과는 머리말(result-at · conclusion · end-check · ask · issues · next · outputs · check)과 아래 두 절에 적는다. 규칙: research-workspace/docs/agent-delegated-work.md -->\n\n## 요약과 결론\n\n## 근거\n'
+export const BODY_HINT = '<!-- 결과는 머리말(result-at · conclusion · end-check · ask · issues · next · outputs · check)과 아래 두 절에 적는다. 규칙: research-workspace/docs/agent-delegated-work.md -->\n\n## 요약과 결론\n\n## 근거\n' // taskConvert.ts leaves out exactly this text
 
 /** 맡기기: 파일을 새로 만든다. 종결 조건이 비면 에이전트가 먼저 제안한다(state는 working, end-condition 없음) */
 export function createTask(wb: Workbench, input: NewTask, now = new Date(), byAgent = false, extra: CreateWith = {}): Task {
@@ -322,8 +324,9 @@ function checkUnchanged(t: Task, p: string): string {
  * 작업 파일을 쓰는 한 길 (명세 105). 읽은 작업 t를 바탕으로 build가 새 내용을 만들고,
  * - 만들기 전과 저장 직전에 형식과 해시를 다시 검사한다: 검사한 뒤 저장하기 전에 파일이 바뀌면(다른 앱이 형식 2로 바꿈 · 에이전트가 고침) 쓰지 않는다.
  * - 옛 형식 파일의 모르는 선택 칸이 새 내용에 그대로 남지 않으면 쓰지 않는다.
+ * - w (conversion only): `moved` = fields build moved into the body on purpose; `beforeWrite` runs after every check passed.
  */
-export function saveTask(wb: Workbench, t: Task, build: (content: string) => string): Task {
+export function saveTask(wb: Workbench, t: Task, build: (c: string) => string, w: { moved?: readonly string[]; beforeWrite?: (c: string) => void } = {}): Task {
   if (t.readOnly) throw readOnlyError(t.readOnly.errors)
   const known = t.format === 2 ? KNOWN_KEYS2 : KNOWN_KEYS
   const p = taskPath(wb, t.id)
@@ -332,10 +335,11 @@ export function saveTask(wb: Workbench, t: Task, build: (content: string) => str
   const before = frontData(content)
   const after = frontData(next)
   for (const key of Object.keys(before)) {
-    if (!known.has(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
+    if (!known.has(key) && !w.moved?.includes(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
       throw new WorkbenchError(409, tl(`머리말의 모르는 칸 ${key}을(를) 그대로 둘 수 없어 쓰지 않았습니다.`, `Did not write: the unknown front matter field ${key} could not be kept as it is.`))
     }
   }
+  w.beforeWrite?.(content)
   checkUnchanged(t, p)
   writeAtomic(p, next)
   return readTask(wb, t.id)
