@@ -714,7 +714,7 @@ try {
     // 앱 개발 대화의 격리 (명세 134): 예제 앱은 서비스가 아니라 켤 수 없으므로 상태를 지어낸 답으로
     if (name.startsWith('settings-app-box')) {
       await page.goto('about:blank')
-      await page.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: name === 'settings-app-box-on' ? 'on' : 'off', chats: 2 } }))
+      await page.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: name === 'settings-app-box-on' ? 'on' : 'off', chats: name === 'settings-app-box-busy' ? 2 : 0 } }))
     }
     // 그림 화면의 TeX 묻는 줄 (12/14 시안): TeX 상태와 그림 목록의 못 그린 tikz 표시를 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
     if (name === 'figures-tex-ask' || name === 'figure-tex-ask') {
@@ -948,7 +948,7 @@ try {
       await page.locator('[data-ui="대화 종류별 설정"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
         .catch(() => problems.push(`${name}: 대화 종류별 설정까지 내리지 못함`))
     }
-    if (name === 'settings-app-box' || name === 'settings-app-box-on') {
+    if (name.startsWith('settings-app-box') && name !== 'settings-app-box-confirm') {
       await page.locator('[data-ui="앱 개발 격리"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
         .catch(() => problems.push(`${name}: 앱 개발 격리 줄까지 내리지 못함`))
     }
