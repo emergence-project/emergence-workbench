@@ -1,8 +1,9 @@
 // 말로 맡긴 고침 · 여파 · 승인하기 전의 견줌 (명세 133 PR 5)
-import { specCompare } from '@rw/core'
+import path from 'node:path'
+import { comparedSum, specCompare } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sha256 } from './appDocs.js'
-import { DAY, fixture, GOAL, SPEC, specText, type Fixture } from './appDocsWrite.fixture.js'
+import { DAY, COMPARED, fixture, GOAL, SPEC, specText, type Fixture } from './appDocsWrite.fixture.js'
 
 vi.setConfig({ testTimeout: 30_000 })
 let f: Fixture, a: ReturnType<Fixture['start']>
@@ -57,6 +58,25 @@ describe('말로 맡긴 고침', () => {
     f.answer(r.chat!, `${block(SPEC, '승인 전.', '2026-12-25 사용자: 「승인」')}${IMPACT}`); await a.checker.collect()
     await expect(a.checker.approve(r.id)).rejects.toThrow('「승인」 단추로만')
   })
+  it.each([
+    ['승인 줄의 커밋', '글 `aaaaaaaaaaaa`', '글 `bbbbbbbbbbbb`'], ['승인 줄 아래의 글', '앞의 말', '바꾼 말'], ['견줌 줄', '· 맞음', '· 맞음 (다시 봄)'],
+    ['고침 줄', '사용자가 앱에서 직접 고침', '사용자가 앱에서 직접 고침\n고침: 2026-12-25 · 목표 · 사용자가 앱에서 직접 고침'], ['승인 앞에 새 승인 칸', '**방법.**', '**승인.** 2026-12-25\n\n**방법.**'],
+  ])('함께 고친 글에서도 승인 칸 · 견줌 줄 · 고침 줄은 바꾸지 못한다: %s', async (_n, find, put) => {
+    f.mainChanged(SPEC, specText('2026-12-24 앱에서 「승인」 단추를 누름 · 글 `aaaaaaaaaaaa`.\n\n앞의 말', { compare: `${COMPARED}\n\n고침: 2026-12-24 · 목표 · 사용자가 앱에서 직접 고침` })); f.g(f.root, 'fetch', '-q', 'origin')
+    const r = await ask()
+    f.answer(r.chat!, `${block('AGENTS.md', '한 줄', '두 줄')}${block(SPEC, find, put)}${IMPACT}`); await a.checker.collect()
+    expect(one()!.state).toBe('done')
+    await expect(a.checker.approve(r.id)).rejects.toThrow('「승인」 단추로만')
+    await settle(); expect(f.st.prs).toHaveLength(0)
+  })
+  it('함께 고친 명세의 다섯 칸을 승인하면 그 저장도 승인으로 센다', async () => {
+    await a.writer.do({ op: 'approve', path: SPEC, hash: await f.hash(a.docs, SPEC) }); await settle()
+    const r = await ask()
+    f.answer(r.chat!, `${block('AGENTS.md', '한 줄', '두 줄')}${block(SPEC, 'C1. 하나', 'C1. 둘')}${IMPACT}`); await a.checker.collect()
+    await a.checker.approve(r.id); await settle(); await settle()
+    expect(f.onMain(SPEC)).toMatch(/^고침: 2026-12-25 · 완료 조건 · 사용자가 말로/m)
+    expect((await a.docs.now(SPEC))!.doc!.spec).toMatchObject({ approved: true, changedSections: [] })
+  })
   it('읽기만인 글과 공개하지 않을 말은 맡기지 않는다', async () => {
     await expect(ask('.agents/notes/a.md')).rejects.toThrow('읽기만')
     await expect(ask('AGENTS.md', '/Users/someone/x를 봐')).rejects.toThrow('공개 저장소')
@@ -85,7 +105,7 @@ describe('승인하기 전의 견줌', () => {
     expect((await spec()).state).toBe('승인 기다림')
     await settle(); await settle()
     const text = f.onMain(SPEC), commit = f.g(f.origin, 'rev-parse', 'main~1').trim()
-    expect(specCompare(text)).toEqual({ date: DAY, commit, ok: true, text: '맞음' })
+    expect(specCompare(text)).toEqual({ date: DAY, commit, sum: comparedSum(text), ok: true, text: '맞음' })
     expect((await spec()).state).toBe('승인 기다림')
     await a.checker.tick(); expect(f.made).toHaveLength(1)
     // 견준 뒤 자세한 글이 바뀌면 다시 견준다
@@ -103,5 +123,47 @@ describe('승인하기 전의 견줌', () => {
     expect((await spec()).gaps).toEqual(['위험'])
     await a.checker.tick(); expect(f.made).toHaveLength(0)
     expect((await a.docs.list()).docs.find((d) => d.path === SPEC)!.risk).toEqual(['AGENTS.md', 'apps/server/src/highRisk.ts'])
+  })
+  const SECOND = '.agents/specs/6-second.md', DONE = 'RESULT: 맞음\nEND OF ANSWER'
+  const rows = () => a.checker.rows().filter((r) => r.kind === 'compare')
+  const wait = (min: number) => { f.st.later += min * 60_000 }
+  it('결과를 적지 못하면 실패로 남기고 다른 명세를 이어서 견준다. 답은 두고 적기만 다시 한다', async () => {
+    f.mainChanged(SECOND, specText()); f.g(f.root, 'fetch', '-q', 'origin')
+    await a.checker.tick()
+    const put = vi.spyOn(a.writer, 'compared').mockRejectedValueOnce(new Error('적을 수 없음'))
+    f.answer('made-1', DONE); await a.checker.tick()
+    expect(rows().find((r) => r.path === SPEC)).toMatchObject({ state: 'failed', error: expect.stringContaining('적을 수 없음') })
+    expect(f.made).toHaveLength(2)
+    f.answer('made-2', DONE); await a.checker.tick(); await settle()
+    wait(11); await a.checker.tick()
+    expect(put).toHaveBeenCalledTimes(3); expect(f.made).toHaveLength(2)
+    expect((await spec()).state).toBe('승인 기다림')
+  })
+  it('답을 받지 못한 견줌은 쉬었다가 두 번까지만 다시 하고, 그 뒤에는 사용자가 누를 때 한다', async () => {
+    const bad = async () => { f.answer(`made-${f.made.length}`, '끝나지 않은 답'); await a.checker.collect() }
+    await a.checker.tick(); await bad(); await a.checker.tick(); expect(f.made).toHaveLength(1)
+    for (const n of [2, 3]) { wait(11); await a.checker.tick(); expect(f.made).toHaveLength(n); await bad() }
+    wait(600); await a.checker.tick(); expect(f.made).toHaveLength(3)
+    expect(rows()).toHaveLength(1); expect(rows()[0]!.state).toBe('failed')
+    await a.checker.start({ kind: 'compare', path: SPEC }); await a.checker.start({ kind: 'compare', path: SPEC })
+    expect(f.made).toHaveLength(4)
+    f.answer('made-4', DONE); await a.checker.collect()
+    expect((await spec()).state).toBe('승인 기다림')
+  })
+  it('견준 커밋을 읽지 못하는 옛 줄은 바뀐 것으로 본다', async () => {
+    f.mainChanged(SPEC, specText('승인 전.', { compare: `견줌: 2026-12-24 · ${'d'.repeat(40)} · 맞음` })); f.g(f.root, 'fetch', '-q', 'origin')
+    expect(await spec()).toMatchObject({ state: '작성 중', compare: { stale: true } })
+    const commit = f.g(f.origin, 'rev-parse', 'main').trim()
+    f.mainChanged(SPEC, specText('승인 전.', { compare: `견줌: 2026-12-24 · ${commit} · 맞음` })); f.g(f.root, 'fetch', '-q', 'origin')
+    expect((await spec()).state).toBe('승인 기다림')
+  })
+  it('초안도 견준 뒤 바뀌면 다시 견준다', async () => {
+    const dir = path.join(f.base, 'c1'), DRAFT = '.agents/specs/7-draft.md'
+    f.g(f.tmp, 'clone', '-q', f.origin, dir); f.put(dir, DRAFT, specText('승인 전.', { compare: COMPARED }))
+    const state = async () => (await a.docs.list()).drafts.find((x) => x.path === DRAFT)!.spec!.state
+    expect(await state()).toBe('승인 기다림')
+    f.put(dir, DRAFT, specText('승인 전.', { compare: COMPARED }).replace('- **위험.** 없음.', '- **위험.** 크다.'))
+    a = f.start()
+    expect(await state()).toBe('작성 중')
   })
 })
