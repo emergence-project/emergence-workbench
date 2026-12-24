@@ -10,7 +10,7 @@ export type StatusTo =
   | { kind: 'ask'; id: string }
   | { kind: 'feedback' }
   | { kind: 'chat'; id: string }
-export interface StatusRow { title: string; area: string[]; sub: Words; /** 「겹치는 파일」만 null이다 */ to: StatusTo | null }
+export interface StatusRow { title: string; area: string[]; sub: Words; /** 「겹치는 파일」과, 올리지 않았고 명세도 모르는 일은 갈 곳이 없어 null이다 */ to: StatusTo | null }
 export interface StatusGroup {
   id: string
   name: Words
@@ -20,7 +20,7 @@ export interface StatusGroup {
   /** 줄이 세는 것과 다른 단위일 때 그 이름 */
   unit: Words | null
   rows: StatusRow[]
-  /** 열린 PR을 받지 못해 줄을 낼 수 없다. 까닭은 note에 있다 */
+  /** 열린 PR이나 작업 폴더를 읽지 못해 줄을 낼 수 없다. 까닭은 note에 있다 */
   unknown?: boolean | undefined
 }
 export interface StatusSection { id: string; name: Words; note: Words | null; count: number; groups: StatusGroup[] }
@@ -52,6 +52,8 @@ export interface StatusPr {
   updatedAt: string
   url: string
   trusted: boolean
+  /** 마지막 커밋 */
+  oid?: string
   draft?: boolean
   /** null = 받지 못함 */
   ci?: PrCi | null
@@ -60,6 +62,37 @@ export interface StatusPr {
   filesMissing?: boolean
 }
 export interface StatusChat { id: string; title: string; branch?: string; state: string; /** 지금 일하거나 줄 서 있다 */ live: boolean; /** 사용자에게 묻고 멈춘 글 */ question?: string }
+/** 하는 일 하나 (명세 135, apps/server/src/devWork.mjs가 찾는다). 경로는 없고 폴더 이름만 있다 */
+export interface GatheredWorkItem {
+  /** `pr:<번호>` · `branch:<이름>` · `folder:<차례>` */
+  key: string
+  /** 브랜치 없는 폴더면 null */
+  branch: string | null
+  /** 이 브랜치의 열린 PR. 없으면 PR 없는 일이다 */
+  pr: number | null
+  pushed: boolean
+  folders: { name: string; /** 앱 고치기 대화의 작업 폴더 */ chat: boolean }[]
+  /** main에 아직 없는 고침. 커밋하지 않은 파일도 든다 */
+  files: string[]
+  /** 커밋 글의 `명세:` 줄, 새것부터 */
+  lines: string[]
+  updated: string | null
+  started: string | null
+  /** main과 부딪히는 파일. 합쳐 보지 못했으면 null */
+  main: string[] | null
+}
+export interface GatheredWork {
+  list: GatheredWorkItem[]
+  /** 서로 부딪히는 일과 그 파일 */
+  pairs: { a: string; b: string; files: string[] }[]
+  /** 합쳐 보지 못한 짝 */
+  failed: [string, string][]
+  /** 서로 합쳐 본 일들 */
+  checked: string[]
+  /** 읽지 못한 작업 폴더 수 */
+  missed: number
+}
+export interface SpecOverlaps { mine: Words[]; rows: { name: Words; files: string[] }[] }
 export interface DevStatusInput {
   /** main의 명세 · 목표와 믿는 초안. from · where · prs는 초안이 있는 곳 */
   specs: { spec: SpecDoc; from?: string; where?: Words; prs?: number[] }[]
@@ -77,6 +110,8 @@ export interface DevStatusInput {
   mainAt?: string | null
   prsAt?: string | null
   prsError?: string | null
+  /** PR 없는 일과 부딪히는 파일. 읽지 못했으면 null, 모으지 않았으면 없음: 그때는 고치는 파일이 같으면 겹친다고 본다 */
+  work?: GatheredWork | null
 }
 
 export const TODO_FILE: string
@@ -89,6 +124,8 @@ export function specAsks(s: SpecDoc): { id: string; q: SpecQuestion }[]
 export function ciOf(checks: readonly Record<string, unknown>[] | null | undefined): PrCi | null
 export function repoWeb(remote: string | null | undefined): string | null
 export function buildDevStatus(input: DevStatusInput): DevStatus
+export function specOverlaps(spec: SpecDoc, o: Pick<DevStatusInput, 'prs' | 'work' | 'chats' | 'at'> & { specs?: DevStatusInput['specs'] }): SpecOverlaps
+export function specOverlapText(spec: SpecDoc, o: SpecOverlaps): string
 export function statusLine(row: StatusRow, short?: boolean): string
 export function unreadNote(s: DevStatus): Words | null
 export function statusNames(s: DevStatus): string[]
