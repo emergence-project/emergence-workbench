@@ -345,6 +345,8 @@ export const DEFAULT_SCREENS = [
   ['docs-offline', '#/docs/specs', '받지 못함'],
   // 관리자 앱이 아니면 앱 소개만 보인다
   ['docs-reader', '#/docs', '앱 소개 묶음'],
+  // 에이전트 지침 탭이 없으니 같은 내용을 설명하는 소개의 글로 간다
+  ['docs-reader-guides', '#/docs/guides', '확인 전'],
   ['about', '#/about', '앱 소개 묶음'],
   // 소개 쪽 하나의 글들 (옛 소개 목록의 절 자리)
   ['about-page', '#/docs/about/f-project', '글 상자'],
