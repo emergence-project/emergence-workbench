@@ -12,6 +12,7 @@ export const STATUS_ROWS = 5
 /** PR이 이만큼 바뀌지 않으면 「멈춘 PR」이다 */
 export const STALLED_DAYS = 3
 const FILES_SHOWN = 3
+const WORKS_SHOWN = 4
 const TODO_PARTS = { '내가 할 일': 'mine', 다음: 'next', 나중에: 'later' }
 const w = (ko, en) => ({ ko, en })
 
@@ -106,14 +107,14 @@ const dayOf = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${
 const WHERE = { app: w('앱 고치기 대화', 'app repair chat'), outside: w('앱 밖', 'outside the app') }
 const CHAT = { running: w('일하는 중', 'working'), waiting: w('답을 기다림', 'waiting for an answer'), queued: w('차례를 기다림', 'queued') }
 
-/** 두 일이 같은 파일을 고치는 자리. 폴더로 적은 일은 그 아래의 파일과 겹친다 */
+/** 두 일이 같은 파일을 고치는 자리. 폴더로 적은 일은 그 아래의 파일과 겹친다 (파일이 먼저, 폴더는 뒤) */
 function clashes(works) {
   const at = new Map(), add = (p, x) => at.set(p, new Set([...(at.get(p) ?? []), x]))
   for (const x of works) for (const p of new Set(x.files)) add(p, x)
   for (const dir of [...at.keys()].filter((p) => p.endsWith('/'))) for (const [p, xs] of [...at]) {
     if (p !== dir && p.startsWith(dir) && [...xs].some((x) => !at.get(dir).has(x))) for (const x of xs) add(dir, x)
   }
-  return [...at].map(([file, xs]) => ({ file, works: [...xs] })).filter((c) => c.works.length > 1).sort((a, b) => b.works.length - a.works.length || (a.file < b.file ? -1 : 1))
+  return [...at].map(([file, xs]) => ({ file, works: [...xs] })).filter((c) => c.works.length > 1).sort((a, b) => Number(a.file.endsWith('/')) - Number(b.file.endsWith('/')) || b.works.length - a.works.length || (a.file < b.file ? -1 : 1))
 }
 
 /**
@@ -144,9 +145,9 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   const prRow = (p) => ({ title: p.title, area: [], sub: join([same(`PR #${p.number}`), still(p), p.draft && w('초안', 'draft'), p.ci ? CI[p.ci] : w('CI 받지 못함', 'CI not received'), p.auto && w('자동 합치기', 'auto-merge'), files(p.files)]), to: { kind: 'pr', url: p.url } })
   const works = [
     ...trusted.map((p) => { const s = live.find((x) => x.spec.agents.some((a) => a.pr === p.number)); return { name: `PR #${p.number}${s ? ` ${called(s.spec)}` : ''}`, files: own(p) } }),
-    ...[...held, ...writing, ...free].filter((s) => !open(s).some((p) => own(p).length)).map((s) => ({ name: called(s.spec), files: s.spec.paths })),
+    ...[...held, ...writing].filter((s) => !open(s).some((p) => own(p).length)).map((s) => ({ name: called(s.spec), files: s.spec.paths })),
   ]
-  const clash = clashes(works).map((c) => ({ title: c.file, area: [], sub: same(c.works.map((x) => x.name).join(' · ')), to: null }))
+  const clash = clashes(works).map((c) => ({ title: c.file, area: [], sub: w(...['외', 'and'].map((more, i) => `${c.works.slice(0, WORKS_SHOWN).map((x) => x.name).join(' · ')}${c.works.length > WORKS_SHOWN ? ` ${more} ${c.works.length - WORKS_SHOWN}${i ? ' more' : '개'}` : ''}`)), to: null }))
 
   // 사용자 차례
   const approve = specs.filter((s) => s.spec.state === '승인 기다림')
