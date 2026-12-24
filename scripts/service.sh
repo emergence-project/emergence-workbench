@@ -66,6 +66,27 @@ wait_up() {
   say "90초 안에 켜지지 않았습니다. 로그: $LOG" "Did not start within 90 seconds. Log: $LOG"; return 1
 }
 
+# 격리 스위치(box)의 파일. 앱이 켜질 때 읽는다
+BOX="${RW_CONFIG_DIR:-$HOME/.config/research-workspace}/app-box"
+# 스위치를 켠 뒤 앱을 다시 켠다. 앱이 열쇠를 요구하며(401) 켜져야 된 것이다. 안 되면 스위치를 지우고 전처럼 켠다 (명세 134)
+box_restart() {
+  local i
+  if ! launchctl kickstart -k "$DOMAIN/$LABEL"; then
+    rm -f "$BOX"
+    say "앱을 다시 시작하지 못해 격리를 켜지 않았습니다" "Could not restart the app, so isolation stays off"
+    return 1
+  fi
+  for i in {1..180}; do
+    [ "$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' "${URL%/}/api/researches" || true)" = 401 ] && return 0
+    sleep 0.5
+  done
+  rm -f "$BOX"
+  say "격리를 켠 앱이 제때 켜지지 않아 전 상태로 되돌립니다. 로그: $LOG" "The app did not start with isolation in time. Turning isolation off again. Log: $LOG"
+  launchctl kickstart -k "$DOMAIN/$LABEL" || true
+  wait_up || true
+  return 1
+}
+
 # 시험(scripts/remote/service.test.mjs)은 이 파일을 source해 위 함수만 가짜 launchctl로 돌린다: 그때는 아래 명령을 하지 않는다
 [[ "$ZSH_EVAL_CONTEXT" == *file* ]] && return 0
 
@@ -114,15 +135,19 @@ PLIST
     wait_up ;;
   box)
     # 스위치는 설정 폴더의 파일 하나다. 앱이 켜질 때 읽으므로 바꾸면 다시 켠다 (빌드는 하지 않는다: 도는 앱이 다른 폴더일 수 있다)
-    BOX="${RW_CONFIG_DIR:-$HOME/.config/research-workspace}/app-box"
     case "${2:-status}" in
       on)
         [ -e "$BOX" ] && { say "이미 켜져 있습니다" "Already on"; exit 0; }
         loaded || { say "등록된 서비스가 없습니다 (install 필요)" "No service is registered (run install)"; exit 1; }
         (umask 077; print -r -- new > "$BOX")
-        launchctl kickstart -k "$DOMAIN/$LABEL"
-        wait_up
+        box_restart
         say "격리를 켰습니다. 앱이 열쇠를 요구합니다: 이 컴퓨터의 브라우저는 pnpm app:open(크롬 앱 창은 pnpm app:open:chrome)으로, 폰은 설정의 QR로 한 번씩 다시 이으세요. 되돌리기: pnpm app:box off" "Isolation is on and the app now requires its key: link this computer's browser again with pnpm app:open (the Chrome app window with pnpm app:open:chrome), and phones with the QR code in Settings. To undo: pnpm app:box off" ;;
+      apply)
+        # 앱의 「격리 켜기」가 스위치를 켠 뒤 부른다 (apps/server/src/appBox.ts startAppBox). 응답이 나간 뒤에 다시 켜고, 이 컴퓨터의 브라우저를 한 번 쓰는 주소로 잇는다
+        [ -e "$BOX" ] || { say "꺼져 있습니다" "It is off"; exit 1; }
+        sleep 1
+        box_restart
+        zsh "$REPO/scripts/open-app.sh" "${3:---browser}" || say "브라우저를 열지 못했습니다. 앱 아이콘이나 pnpm app:open으로 여세요" "Could not open the browser. Use the app icon or pnpm app:open" ;;
       off)
         [ -e "$BOX" ] || { say "꺼져 있습니다" "It is off"; exit 0; }
         rm -f "$BOX"

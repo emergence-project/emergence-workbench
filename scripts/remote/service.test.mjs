@@ -90,6 +90,49 @@ describe('service.sh 등록', { skip: noZsh }, () => {
   })
 })
 
+/** 격리를 켠 뒤의 다시 시작(box_restart)을 임시 설정 폴더에서 돌린다. codes = 앱이 차례로 답하는 상태(마지막 것이 되풀이됨), kick = kickstart의 끝 코드 */
+function runBox({ codes, kick = 0 }) {
+  const root = tmp()
+  const log = path.join(root, 'calls.txt')
+  const script = `
+calls=${JSON.stringify(log)} state=${JSON.stringify(root)}
+echo 0 > "$state/n"
+codes=(${codes.join(' ')})
+launchctl() { echo "launchctl $1 $2" >> "$calls"; return ${kick} }
+sleep() { :; }
+curl() {
+  local n=$(( $(<"$state/n") + 1 )); echo $n > "$state/n"
+  [ $n -gt $#codes ] && n=$#codes
+  print -rn -- "$codes[$n]"
+}
+source ${JSON.stringify(service)}
+print -r -- new > "$BOX"
+set -e
+box_restart
+`
+  const r = spawnSync('/bin/zsh', ['-c', script], { encoding: 'utf8', env: { HOME: root, RW_CONFIG_DIR: root, PATH: '/usr/bin:/bin', LANG: 'ko_KR.UTF-8' } })
+  return { ...r, on: fs.existsSync(path.join(root, 'app-box')), kicks: fs.readFileSync(log, 'utf8').trim().split('\n') }
+}
+
+describe('service.sh 격리 켜기', { skip: noZsh }, () => {
+  it('앱이 열쇠를 요구하며(401) 켜질 때까지 기다린다. 옛 앱의 200은 켜진 것으로 보지 않는다', () => {
+    const r = runBox({ codes: ['200', '000', '401'] })
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.deepEqual([r.on, r.kicks], [true, ['launchctl kickstart -k']])
+  })
+  it('제때 켜지지 않으면 스위치를 지우고 전처럼 다시 켠 뒤 실패로 끝난다', () => {
+    const r = runBox({ codes: ['000'] })
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.deepEqual([r.on, r.kicks.length], [false, 2])
+    assert.match(r.stdout, /전 상태로 되돌립니다/)
+  })
+  it('다시 시작을 걸지 못하면 도는 앱을 그대로 두고 스위치만 지운다', () => {
+    const r = runBox({ codes: ['200'], kick: 3 })
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.deepEqual([r.on, r.kicks.length], [false, 1])
+  })
+})
+
 /**
  * 임시 HOME 안에 가짜 앱 폴더를 만들어 install.sh를 돌린다. service.sh · make-app.sh는 가짜 스크립트이고,
  * pnpm · node · open · sleep · uname은 가짜 함수다. serviceExit는 service.sh의 하위 명령마다 끝 코드
