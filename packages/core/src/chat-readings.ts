@@ -436,7 +436,9 @@ const GAP = /[\s;|&!(`){]+/g
 const HEAD_AFTER = /(?:(?:^|[^<>])[;|&]|[\n(`)]|(?:^|[^$]){|(?:^|[\s;|&(){`])(?:do|then|else|elif|if|while|until|time|!))[\s!]*$/
 const GAP_PROGRAM_LENGTH = 8000
 /** 프로그램을 부르는 글의 처음. 보통 글의 낱말도 명령으로 읽으면 「실행」이라, 하는 일 판정은 이 꼴일 때만 「실행」을 센다 */
-export const GAP_PROGRAM = /^\W*(?:\S*\/)?["'\\]*(?:git|gh|tee|cp|mv|dd|sed|rm|install|rsync|ln|perl|python3?|node|[bdkz]?a?sh|eval|exec|env|command|builtin|sudo|xargs|find|npm|npx|pnpm|yarn|make|ruby|osascript|open|kill|pkill|launchctl|chmod|chown)\b|^\.{0,2}\/\S/
+/** GAP_PROGRAM 의 프로그램 이름. 앞의 기호와 경로는 한 번씩만 훑는다: 둘이 겹치면 기호만 이어진 줄에서 일이 제곱으로 는다 */
+const PROGRAM = String.raw`(?:git|gh|tee|cp|mv|dd|sed|rm|install|rsync|ln|perl|python3?|node|[bdkz]?a?sh|eval|exec|env|command|builtin|sudo|xargs|find|npm|npx|pnpm|yarn|make|ruby|osascript|open|kill|pkill|launchctl|chmod|chown)\b`
+export const GAP_PROGRAM = new RegExp(String.raw`^\W*${PROGRAM}|^(?:\W*\s)?\S*\/["'\\]*${PROGRAM}|^\.{0,2}\/\S`)
 function gapsOf(cmds: string[]): { gaps: string[]; heads: Set<string>; gapsLeft: boolean } {
   const gaps = new Set<string>(), heads = new Set<string>()
   let gapsLeft = false

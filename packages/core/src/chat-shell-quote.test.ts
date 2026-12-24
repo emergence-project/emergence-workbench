@@ -97,6 +97,14 @@ describe('셸마다 같게 읽는 것이 확실하지 않으면 그 뒤를 빈�
     }
     expect(commandKind(put('cargo run'), o)).toBe('run')
   })
+  it('여는 기호만 길게 이어진 줄도 빨리 판정한다', () => {
+    for (const c of ['$('.repeat(20_000), '$(;'.repeat(6_000), `echo "$(f() case a in a) echo "it's";; esac; f)"; ${'(%'.repeat(10_000)}`]) {
+      const from = process.cpuUsage().user
+      neverBypass(c)
+      commandKind(c, o)
+      expect((process.cpuUsage().user - from) / 1e6).toBeLessThan(5)
+    }
+  })
   it('보통 줄은 확실하다', () => {
     for (const c of [`git commit -m "$(cat <<'EOF'\nDon't "x\n\nit's \`a\` $(b\nEOF\n)"`, `x="$(git log --format='%h (%s)' | grep -c "a)" )"; echo "$x \${#x} $((x + 1))"`, `grep -E "^$" a # it's "$(\nls`, `python3 - <<'E'\nprint("it's")\nE\nls`, `echo $'a\\tb' "\${x%.md}"`]) expect(sureEnd(c), c).toBe(c.length)
     for (const c of [`echo "$(cat <<E\n)"`, `echo "\${x:-'"'}"`, `echo "$(case a in a) echo;; esac)"`, `ls \r# it's`, `ls \\ # it's`, `ls *(#q'a')`, `cat <<E\nx`]) expect(sureEnd(c), c).toBeLessThan(c.length)
