@@ -209,7 +209,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (risky) { delete c.riskOk; if (c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed }
         if (v.kind === 'allow') {
           if (v.claim) { claim(v.claim); edited(tool, input, v.claim) }
-          return { allow: true }
+          return { allow: true, ...(v.note && { note: v.note }) }
         }
         if (v.kind === 'deny') {
           this.push(c, { kind: 'blocked', at: now(), tool: tool.replace(MCP, ''), reason: v.reason, ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
@@ -223,18 +223,19 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         // 읽지 못한 곳이 있는 실행도 옛 「늘」로 지나가지 않는다: 문장 대신 한 번 누르는 카드가 되었을 뿐이다 (명세 132)
         if (!heavy && !weight.unread && c.alwaysKeys?.some((a) => a.key === v.key)) {
           ran('always')
-          return { allow: true }
+          return { allow: true, ...(v.note && { note: v.note }) }
         }
         // 앱이 다시 켜지기 전에 물은 카드에 사용자가 허락한 호출: 글자까지 같은 것 하나만 묻지 않고 (11/28). 판정이 막는 일(deny)은 여기 오지 않는다
         const match = matchOf(tool, input)
         // 허락한 뒤 에이전트에게 건넬 말은 물을 때의 보호 목록으로 정한다
         const told = protectedNote(ctx, v.key)
+        const note = [told.note, v.note].filter(Boolean).join('\n') // 다른 대화와 겹친 파일이면 그 말도 (명세 134)
         // 고위험 PR의 합치기는 그 커밋의 카드에 한 답만 쓴다: 다시 켜기 전의 허락으로 넘기지 않고 다시 묻는다
         // 보호 경로도 보호 경로 카드에 한 답만 쓴다 (다시 켜는 사이 목록에 든 파일은 다시 묻는다)
         if (c.preAllowed?.match === match && v.plan === undefined && !risky && (!heavy || c.preAllowed.typed) && (!told.note || c.preAllowed.key === v.key)) {
           delete c.preAllowed
           ran('once'); this.touch(c)
-          return { allow: true, ...told }
+          return { allow: true, ...(note && { note }) }
         }
         const id = crypto.randomBytes(6).toString('hex')
         // 다시 켜져도 카드를 남기려고 물을 때의 상태를 적어 둔다 (agentAskRestore.ts)
@@ -284,7 +285,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         const who = it?.kind === 'ask' && it.by === 'central' ? 'The central conversation' : 'The user'
         const said = got.note ? ` ${who} said: ${got.note}` : ''
         if (a === 'deny' && v.plan !== undefined) return { allow: false, message: `${who} did not approve this plan.${said || ' Ask what to change.'} Revise the plan and call ExitPlanMode again. Change nothing yet.` }
-        return a === 'deny' ? { allow: false, message: got.note ? `${who} declined this and said what to do instead: ${got.note}` : `${who} declined this. Do not try it again in another way; continue without it or ask the user.` } : { allow: true, ...told }
+        return a === 'deny' ? { allow: false, message: got.note ? `${who} declined this and said what to do instead: ${got.note}` : `${who} declined this. Do not try it again in another way; continue without it or ask the user.` } : { allow: true, ...(note && { note }) }
       }
       const askQuestions = async (questions: AskQuestion[], input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
         if (abort.signal.aborted || this.closing) return { allow: false, message: 'The turn was stopped.' }

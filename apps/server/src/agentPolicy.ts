@@ -10,6 +10,7 @@ import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, wr
 import { appTreeGit } from './agentAppTree.js'
 import { judgeLent, lentRead, writePaths, type LentCtx } from './agentLent.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
+import { sharedDeny, withSharedNote } from './appSharedFile.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { outsideRead, placer, writePlace } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
@@ -74,13 +75,14 @@ export interface PolicyCtx extends ProtectedCtx, LentCtx {
 }
 
 export type Verdict =
-  | { kind: 'allow'; claim?: string }
+  /** note = 고친 뒤 에이전트에게 건넬 말 (영어, agentRunner.ts allowedHook) */
+  | { kind: 'allow'; claim?: string; note?: string }
   /**
    * label = 「늘 허락」했을 때 보일 이름, claim = 허락하면 잡을 파일, plan = 계획 승인 카드,
    * does = 명령이 하는 일, once = 「늘」 없이 (삭제 · 외부), turnOn = 「늘」이 켜는 토글(편집은 맡기는 정도),
    * bypass = 중앙 대화가 막힌 명령을 사용자 허락으로 돌리는 우회 (허락하면 대화에 기록한다)
    */
-  | { kind: 'ask'; summary: string; key: string; label: string; claim?: string; plan?: string; does?: ChatKind; once?: boolean; turnOn?: 'read' | 'web' | 'edit'; bypass?: string; critical?: AskCritical }
+  | { kind: 'ask'; summary: string; key: string; label: string; claim?: string; plan?: string; does?: ChatKind; once?: boolean; turnOn?: 'read' | 'web' | 'edit'; bypass?: string; critical?: AskCritical; note?: string }
   /** reason = 사용자에게 보일 말, message = 에이전트에게 돌려줄 말 (영어) */
   | { kind: 'deny'; reason: string; message: string }
 
@@ -234,14 +236,10 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
       return { kind: 'deny', reason: t(`작업 폴더 밖이거나 git 내부라 고치지 않습니다: ${p}`, `Outside the work folder or inside git's own folder: ${p}`), message: `${p} is outside this conversation's work folder (${ctx.repo}) once links are followed, or inside a .git folder. Change files only inside the work folder, and never git's own files.` }
     }
     const rel = at.file, other = at.all.map((f) => ctx.claimedBy(f)).find(Boolean)
-    if (other) {
-      return {
-        kind: 'deny',
-        reason: t(`다른 앱 고치기 대화(「${other}」)가 고친 파일이라 합칠 때 부딪힙니다: ${rel}`, `Another app conversation ("${other}") changed ${rel}; both would collide when merging`),
-        message: `Another app conversation ("${other}") has changed ${rel} and its pull request is not merged yet. Do not change this file now: finish without it, or tell the user that it has to wait until that pull request merges.`,
-      }
-    }
-    return protectedAsk(ctx, at) ?? (ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${rel}`, `Edit file: ${rel}`), key: `edit:${rel}`, label: t(`파일 고치기 · ${rel}`, `Edit file · ${rel}`), claim: rel } : { kind: 'allow', claim: rel })
+    // 격리가 실제로 걸린 대화는 막지 않고 알린다 (12/25 명세 134)
+    if (other && !(ctx.sandboxed?.() && ctx.sandboxUp?.())) return sharedDeny(other, rel)
+    const v: Verdict = protectedAsk(ctx, at) ?? (ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${rel}`, `Edit file: ${rel}`), key: `edit:${rel}`, label: t(`파일 고치기 · ${rel}`, `Edit file · ${rel}`), claim: rel } : { kind: 'allow', claim: rel })
+    return other ? withSharedNote(v, other, rel) : v
   }
   if (tool === 'Bash') {
     const cmd = str(input.command)
