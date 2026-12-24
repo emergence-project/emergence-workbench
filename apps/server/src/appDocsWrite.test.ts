@@ -5,8 +5,8 @@ import { docHunks, specApproval } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { holdCancelled, safeFile } from './appDocsJob.js'
-import { sectionsSum } from './appDocs.js'
-import { DAY, fixture, GOAL, RULES, SPEC, specText, TODO, type Fixture } from './appDocsWrite.fixture.js'
+import { sectionsSum } from './appDocsApproval.js'
+import { COMPARED, DAY, fixture, GOAL, RULES, SPEC, specText, TODO, type Fixture } from './appDocsWrite.fixture.js'
 
 vi.setConfig({ testTimeout: 30_000 })
 let f: Fixture, a: ReturnType<Fixture['start']>
@@ -99,10 +99,23 @@ describe('저장', () => {
     const r = await a.writer.choose({ id: w!.id, act: 'drop' })
     expect(r.changed).toMatchObject({ text: now, before: now.replace('첫 글', '새 글') })
   })
+  it('앞에 저장한 것이 그새 바뀐 main에 얹히지 않으면, 새로 한 일을 거절하고 앞의 글을 돌려준다', async () => {
+    f.st.checks = 'PENDING'
+    await save(GOAL, (t) => t.replace('첫 글', '내 글')); await settle()
+    f.mainChanged(GOAL, f.onMain(GOAL).replace('첫 글', '남의 글')); f.g(f.root, 'fetch', '-q', 'origin')
+    await expect(save(GOAL, (t) => t.replace('마지막 줄', '끝 줄'))).rejects.toMatchObject({ status: 409 })
+    const [w] = (await a.docs.list()).writes
+    expect(w).toMatchObject({ state: 'changed', error: expect.stringContaining('바뀐 main') })
+    f.st.checks = 'SUCCESS'; await settle(); expect(f.st.prs[0]!.state).toBe('open')
+    const r = await a.writer.choose({ id: w!.id, act: 'drop' })
+    expect(r.changed!.mine!.text).toContain('내 글'); expect(r.changed!.text).toContain('남의 글')
+    await save(GOAL, (t) => t.replace('마지막 줄', '끝 줄')); await settle()
+    expect(f.onMain(GOAL)).toContain('남의 글'); expect(f.onMain(GOAL)).toContain('끝 줄')
+  })
   it('잇따라 저장하면 열린 PR 하나에 모은다', async () => {
     f.st.checks = 'PENDING'
     await save(GOAL, (t) => t.replace('첫 글', '새 글')); await a.writer.idle()
-    await a.writer.do({ op: 'idea', path: GOAL, title: '빠르게' }); await a.writer.do({ op: 'idea', path: GOAL, title: '쉽게' }); await a.writer.idle()
+    await a.writer.do({ op: 'idea', path: GOAL, title: '빠르게', line: '1. **빠르게.** 하나' }); await a.writer.do({ op: 'idea', path: GOAL, title: '쉽게', line: '2. **쉽게.** 둘' }); await a.writer.idle()
     expect(opened()).toBe(1)
     expect(inPr(0, GOAL)).toContain('새 글')
     expect(inPr(0, GOAL).match(/\(승인: 2026-12-25\)/g)).toHaveLength(2)
@@ -175,6 +188,30 @@ describe('승인', () => {
     expect(r.write).toBeNull(); expect(r.changed!.text).toContain('거꾸로')
     await settle(); expect(opened()).toBe(0)
   })
+  it('맡은 대화에는 승인이 main에 들어간 뒤에 알린다. 그새 바뀌어 적지 못했으면 알리지 않는다', async () => {
+    f.claims.push(f.claim({ id: 'holder', pr: 7 }))
+    const approve = async () => { await a.writer.do({ op: 'approve', path: SPEC, hash: await f.hash(a.docs, SPEC) }); await settle() }
+    f.mainChanged(SPEC, f.onMain(SPEC).replace('C1. 하나', 'C1. 다른 것')) // 이 컴퓨터는 아직 모른다
+    await approve()
+    const [w] = (await a.docs.list()).writes
+    expect(w!.state).toBe('changed'); await settle(); expect(f.sent).toEqual([])
+    await a.writer.choose({ id: w!.id, act: 'drop' })
+    f.mainChanged(SPEC, specText('승인 전.', { compare: COMPARED })); f.g(f.root, 'fetch', '-q', 'origin')
+    f.st.checks = 'PENDING'; await approve(); expect(f.sent).toEqual([])
+    f.st.checks = 'SUCCESS'; await settle(); await settle()
+    expect(f.sent.map((s) => s.id)).toEqual(['holder'])
+  })
+  it('합치기 전에 승인을 취소하면 승인했다고 알리지 않는다', async () => {
+    f.claims.push(f.claim({ id: 'holder', pr: 7 })); f.st.checks = 'PENDING'
+    for (const op of ['approve', 'cancel'] as const) await a.writer.do({ op, path: SPEC, hash: await f.hash(a.docs, SPEC) })
+    f.st.checks = 'SUCCESS'; await settle(); await settle()
+    expect(f.sent).toHaveLength(1); expect(f.sent[0]!.text).toContain('승인을 취소했습니다')
+  })
+  it('비전에 더할 것은 화면에 보인 줄과 같을 때만 승인한다', async () => {
+    f.mainChanged(GOAL, f.onMain(GOAL).replace('**빠르게.** 하나', '**빠르게.** 전혀 다른 뜻')); f.g(f.root, 'fetch', '-q', 'origin')
+    await expect(a.writer.do({ op: 'idea', path: GOAL, title: '빠르게', line: '1. **빠르게.** 하나' })).rejects.toThrow('그새 바뀌어')
+    await settle(); expect(opened()).toBe(0)
+  })
   it('견주지 않은 명세는 승인하지 않는다', async () => {
     f.mainChanged(SPEC, specText()); f.g(f.root, 'fetch', '-q', 'origin')
     await expect(a.writer.do({ op: 'approve', path: SPEC, hash: await f.hash(a.docs, SPEC) })).rejects.toThrow('승인을 기다리는')
@@ -211,7 +248,9 @@ describe('승인', () => {
     const work = { ...f.work, merge, openPrs: async () => [{ number: 7, title: '', url: '', branch: 'claude/x', draft: true, updated: DAY, files: [], link: { spec: SPEC } }, { number: 8, title: '', url: '', branch: 'claude/y', draft: true, updated: DAY, files: [] }] }
     Object.assign(f.work, { openPrs: work.openPrs })
     const held = holdCancelled(work, a.writer.held)
+    const list = vi.spyOn(a.docs, 'list'), one = vi.spyOn(a.docs, 'now')
     await expect(held.merge('d', 'claude/x', { riskOk: 'sha' })).rejects.toThrow('승인을 취소한')
+    expect([list.mock.calls.length, one.mock.calls.length]).toEqual([1, 0])
     await held.merge('d', 'claude/y')
     expect(merge).toHaveBeenCalledTimes(1)
     await settle()
@@ -315,6 +354,17 @@ describe('대화에 전한 말은 말없이 사라지지 않는다', () => {
     await told(); await settle()
     f.mainChanged(SPEC, (await f.text(a.docs, SPEC)).replace('차례대로', '거꾸로')); f.g(f.root, 'fetch', '-q', 'origin'); await settle()
     expect(await now()).toBeUndefined()
+  })
+})
+
+describe('대화에 전한 고침에 더할 때', () => {
+  it('그 대화가 다른 줄만 바꾸어 앞의 고침이 없으면 새로 한 일을 거절하고, 앞의 고침은 남긴다', async () => {
+    f.claims.push(f.claim({ id: 'holder', pr: 7 }))
+    vi.spyOn(a.docs, 'prsOn').mockResolvedValue([{ number: 7, branch: 'claude/x', title: '' }])
+    await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await settle()
+    f.mainChanged(SPEC, f.onMain(SPEC).replace('차례대로', '거꾸로')); f.g(f.root, 'fetch', '-q', 'origin')
+    await expect(save(SPEC, (t) => t.replace('거꾸로', '함께'))).rejects.toMatchObject({ status: 409 })
+    expect((await a.docs.list()).writes).toMatchObject([{ state: 'told', did: ['answer'] }])
   })
 })
 
@@ -431,7 +481,7 @@ describe('화면의 사용자만', () => {
     try {
       const hash = await f.hash(a.docs, GOAL), text = await f.text(a.docs, GOAL)
       const all = [
-        ...[{ op: 'save', path: GOAL, hash, body: 'x' }, { op: 'front', path: GOAL, hash, fields: {} }, { op: 'approve', path: SPEC, hash }, { op: 'cancel', path: SPEC, hash }, { op: 'idea', path: GOAL, title: '빠르게' },
+        ...[{ op: 'save', path: GOAL, hash, body: 'x' }, { op: 'front', path: GOAL, hash, fields: {} }, { op: 'approve', path: SPEC, hash }, { op: 'cancel', path: SPEC, hash }, { op: 'idea', path: GOAL, title: '빠르게', line: '1. **빠르게.** 하나' },
           { op: 'answer', path: SPEC, id: 'Q1', words: '가' }, { op: 'done', todo: '1' }, { op: 'add', words: '가' }, { op: 'words', id: 'x' }, { op: 'undo', id: 'x' }].map((payload) => ['/api/app-docs/write', payload] as const),
         ...['hand', 'drop', 'retry'].map((act) => ['/api/app-docs/write/act', { id: 'x', act }] as const),
         ['/api/app-docs/check', { kind: 'words', path: SPEC, words: '가' }] as const, ['/api/app-docs/todo/take', { todo: '1' }] as const,

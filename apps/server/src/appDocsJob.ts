@@ -6,13 +6,13 @@ import path from 'node:path'
 import { oneLineWords } from '@rw/core'
 import { z } from 'zod'
 import { writePlace } from './agentPlaces.js'
-import { DOC_PR, savedLine, sha256 } from './appDocs.js'
+import { DOC_PR, savedLine, sha256 } from './appDocsApproval.js'
 import type { AppWork } from './appWorktree.js'
 import { highRiskFiles } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
-export const Note = z.object({ text: z.string(), /** 맡은 대화가 없으면 새 대화를 연다 (답) */ open: z.boolean(), /** 답한 할 일: 그 할 일을 맡은 대화에 보낸다 */ todo: z.object({ id: z.string(), title: z.string() }).optional() })
+export const Note = z.object({ text: z.string(), /** 맡은 대화가 없으면 새 대화를 연다 (답) */ open: z.boolean(), /** 답한 할 일: 그 할 일을 맡은 대화에 보낸다 */ todo: z.object({ id: z.string(), title: z.string() }).optional(), /** main에 합친 뒤에만 전한다 (승인): 합치지 못하면 전하지 않는다 */ merged: z.boolean().optional() })
 export const Job = z.object({
   id: z.string(), path: z.string(), from: z.string().nullable(), title: z.string(), locked: z.boolean(),
   files: z.record(z.string(), z.object({ before: z.string(), after: z.string() })),
@@ -26,7 +26,7 @@ export const Job = z.object({
   error: z.string().nullable(), chat: z.string().nullable(), at: z.string(),
   /** 합친 글을 이 컴퓨터가 받았다: 이제 main의 글을 그대로 보인다 */
   landed: z.boolean().default(false),
-  /** 사용자가 다섯 칸을 고쳐 저장한 글들: PR에 그 칸의 해시를 적는다 (appDocs.ts savedLine) */
+  /** 다섯 칸이 승인한 글에서 사용자의 저장만큼만 달라진 글들: PR에 그 칸의 해시를 적는다 (appDocsApproval.ts savedLine). 다른 것이 섞이면 뺀다 */
   saved: z.array(z.string()).default([]),
   /** PR을 보는 사이를 벌리는 데 쓴다: 이 상태가 된 때 · 마지막으로 본 때 · 이레가 지나 그만 봄 */
   since: z.string().default(''), looked: z.string().default(''), stopped: z.boolean().default(false),

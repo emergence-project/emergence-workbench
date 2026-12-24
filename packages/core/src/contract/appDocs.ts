@@ -67,7 +67,8 @@ export const AppDocWriteBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('front'), ...At, hash: Sha, fields: z.partialRecord(z.enum(FRONT_FIELDS), z.string().max(500)) }).strict(),
   z.object({ op: z.literal('approve'), ...At, hash: Sha }).strict(),
   z.object({ op: z.literal('cancel'), ...At, hash: Sha }).strict(),
-  z.object({ op: z.literal('idea'), ...At, title: z.string().min(1).max(500) }).strict(),
+  /** line = 화면에 보인 그 줄의 원문: 지금 글의 줄과 글자까지 같을 때만 승인한다 */
+  z.object({ op: z.literal('idea'), ...At, title: z.string().min(1).max(500), line: z.string().min(1).max(8000) }).strict(),
   /** id = 물음(Q1, 번호 없는 물음은 Q). 할 일 파일이면 todo에 그 할 일 */
   z.object({ op: z.literal('answer'), ...At, id: z.string().regex(/^Q\d*$/), todo: z.string().min(1).max(500).optional(), words: Said }).strict(),
   z.object({ op: z.literal('done'), todo: z.string().min(1).max(500) }).strict(),

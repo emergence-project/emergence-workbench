@@ -255,11 +255,11 @@ export const addTodo = (text: string, words: string): string | null => edit(text
 
 // ---------- 비전에 더할 생각 ----------
 const IDEA = /^\d+\.\s+\*\*(.+?)\.?\*\*/
-/** 그 줄에 승인한 날짜를 적는다. 이미 승인했거나 없으면 null */
-export const approveIdea = (text: string, title: string, day: string): string | null => edit(text, (seen, raw) => {
+/** 그 줄에 승인한 날짜를 적는다. 이미 승인했거나 없거나, 화면에 보인 줄(line)과 다르면 null */
+export const approveIdea = (text: string, title: string, line: string, day: string): string | null => edit(text, (seen, raw) => {
   const r = rangeOf(seen, '비전에 더할 것')
   const at = r ? seen.findIndex((l, i) => i > r[0] && i < r[1] && IDEA.exec(l)?.[1] === title) : -1
-  if (at < 0 || ideaApproved(raw[at]!)) return false
+  if (at < 0 || ideaApproved(raw[at]!) || raw[at]!.trimEnd() !== line.trimEnd()) return false
   raw[at] = `${raw[at]!.trimEnd()} (승인: ${day})`
   return true
 })
@@ -277,7 +277,7 @@ export function uncheckChanged(before: string, after: string): string {
   })!
 }
 /**
- * 사용자가 승인한 명세 · 목표를 직접 고쳐 저장한 글: 다섯 칸이 바뀌었으면 끝에 `고침:` 줄을 적고(그 저장이 승인이다) 문구가 바뀐 조건의 [x]를 지운다.
+ * 사용자가 승인한 명세 · 목표를 직접 고쳐 저장한 글: 다섯 칸이 바뀌었으면 끝에 `고침:` 줄을 적고(그 저장이 승인인지는 서버가 정한다) 문구가 바뀐 조건의 [x]를 지운다.
  * 방법만 고쳤거나 승인하지 않은 글이면 그대로 둔다
  */
 export function savedByUser(before: string, after: string, day: string, how = '사용자가 앱에서 직접 고침'): { text: string; sections: string[] } {

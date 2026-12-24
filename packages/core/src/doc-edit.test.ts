@@ -144,10 +144,11 @@ describe('물음과 할 일', () => {
   })
   it('비전의 생각 한 줄에 승인한 날짜를 적는다', () => {
     const v = '# 비전\n\n**비전.** 글\n\n## 비전에 더할 것\n\n1. **빠르게.** 글\n   - 사용자의 말: 「빨리」\n2. **쉽게.** 글\n'
-    const out = approveIdea(v, '빠르게', day)!
+    const line = '1. **빠르게.** 글', out = approveIdea(v, '빠르게', line, day)!
+    expect(approveIdea(v, '빠르게', '1. **빠르게.** 다른 글', day)).toBeNull()
     expect(ideaApproved(out.split('\n')[6]!)).toBe(day)
     expect(lines(v, out)).toEqual([[1, 1]])
-    expect(approveIdea(out, '빠르게', day)).toBeNull()
+    expect(approveIdea(out, '빠르게', out.split('\n')[6]!, day)).toBeNull()
   })
 })
 
