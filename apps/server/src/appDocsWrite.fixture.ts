@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { TODO_FILE } from '@rw/core'
+import { comparedSum, TODO_FILE } from '@rw/core'
 import type { NewChatBody } from '@rw/core/contract/agentChats'
 import type { SpecClaim } from '@rw/core/contract/appSpecs'
 import { appDocsReader, sha256, type PendingDocs } from './appDocs.js'
@@ -53,7 +53,7 @@ const TABS = `tabs:
   - { id: specs, folder: .agents/specs }
   - { id: notes, folder: .agents/notes }
 `
-export const COMPARED = `견줌: 2026-12-24 · ${'b'.repeat(40)} · 맞음`
+export const COMPARED = `견줌: 2026-12-24 · ${'b'.repeat(40)} · 글 \`${comparedSum(specText())}\` · 맞음`
 
 interface FakePr { number: number; branch: string; title: string; body: string; state: 'open' | 'merged' | 'closed'; sha?: string }
 export function fixture(files: Record<string, string> = {}) {
@@ -80,7 +80,7 @@ export function fixture(files: Record<string, string> = {}) {
     g(other, 'add', '-A'); g(other, 'commit', '-qm', message); g(other, 'push', '-q', 'origin', 'main')
   }
   const onMain = (f: string) => g(origin, 'show', `main:${f}`)
-  const st: { prs: FakePr[]; checks: string; conflict: boolean; down: boolean; calls: string[][]; failMerge: string } = { prs: [], checks: 'SUCCESS', conflict: false, down: false, calls: [], failMerge: '' }
+  const st: { prs: FakePr[]; checks: string; conflict: boolean; down: boolean; calls: string[][]; failMerge: string; /** 합친 main을 받지 못한다 */ stale: boolean; /** 시험의 시계를 이만큼 앞으로 (ms) */ later: number } = { prs: [], checks: 'SUCCESS', conflict: false, down: false, calls: [], failMerge: '', stale: false, later: 0 }
   const head = (p: FakePr) => g(origin, 'rev-parse', p.branch).trim()
   const changed = (p: FakePr) => g(origin, 'diff', '--name-only', `main...${p.branch}`).split('\n').filter(Boolean)
   const gh = async (_dir: string, args: string[]): Promise<string> => {
@@ -97,7 +97,7 @@ export function fixture(files: Record<string, string> = {}) {
     if (args[1] === 'merge') {
       if (st.failMerge) throw new Error(st.failMerge)
       if (after('--match-head-commit') !== head(p)) throw new Error('head changed')
-      g(other, 'fetch', '-q', 'origin'); g(other, 'checkout', '-q', '-B', 'main', 'origin/main'); g(other, 'merge', '--squash', '-q', `origin/${p.branch}`); g(other, 'commit', '-qm', after('--subject')); g(other, 'push', '-q', 'origin', 'main')
+      g(other, 'fetch', '-q', 'origin'); g(other, 'checkout', '-q', '-B', 'main', 'origin/main'); g(other, 'merge', '--squash', '-q', `origin/${p.branch}`); g(other, 'commit', '-qm', `${after('--subject')}\n\n${g(origin, 'log', '--format=%B', `main..${p.branch}`)}`); g(other, 'push', '-q', 'origin', 'main')
       p.state = 'merged'; p.sha = g(other, 'rev-parse', 'HEAD').trim()
       return ''
     }
@@ -107,23 +107,26 @@ export function fixture(files: Record<string, string> = {}) {
   const work = appWorktrees(root, base, undefined, { ...THIS_APP, checks: [] }, gh)
   // 대화
   const claims: SpecClaim[] = [], sent: { id: string; text: string }[] = [], made: NewChatBody[] = [], rows = new Map<string, DocChat>()
-  const say: { error: string | null } = { error: null }
+  const say: { error: string | null; /** 대화가 말을 받지 못한다 */ deaf: boolean } = { error: null, deaf: false }
   const chats: DocChats = {
     get: (id) => { const c = rows.get(id); if (!c) throw new Error('no chat'); return c },
-    send: (id, m) => { sent.push({ id, text: m.text }) },
+    send: (id, m) => { if (say.deaf) throw new Error('busy'); sent.push({ id, text: m.text }) },
     create: (b, link) => { made.push(b); const c: DocChat = { id: link?.opened?.id ?? `made-${made.length}`, state: 'running', items: [] }; rows.set(c.id, c); return c },
     specClaims: async () => ({ claims, at: null, error: say.error }),
   }
   /** 대화가 글로 답하고 끝났다 */
   const answer = (id: string, text: string) => rows.set(id, { id, state: 'idle', items: [{ kind: 'text', at: DAY, text }] })
-  const claim = (o: { id?: string; pr: number; spec?: string }): SpecClaim => ({ spec: o.spec ?? SPEC, by: 'line', pr: o.pr, url: '', title: '', branch: 'x', draft: true, empty: false, updated: DAY, stalled: false, holder: o.id ? { kind: 'chat', id: o.id, title: '', state: 'idle', live: false } : { kind: 'outside' } })
+  const claim = (o: { id?: string; pr: number; spec?: string }): SpecClaim => {
+    if (o.id && !rows.has(o.id)) rows.set(o.id, { id: o.id, state: 'idle', items: [] })
+    return { spec: o.spec ?? SPEC, by: 'line', pr: o.pr, url: '', title: '', branch: 'x', draft: true, empty: false, updated: DAY, stalled: false, holder: o.id ? { kind: 'chat', id: o.id, title: '', state: 'idle', live: false } : { kind: 'outside' } }
+  }
   /** 이 서버가 다시 켜진 것처럼 새로 만든다 */
   const start = () => {
     let writer: AppDocsWriter | undefined, checker: ReturnType<typeof appDocsChecker> | undefined
-    const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, writes: () => writer?.pending.writes() ?? [], checks: () => checker?.rows() ?? [] }
+    const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, saved: (p, from) => writer?.pending.saved(p, from) ?? null, writes: () => writer?.pending.writes() ?? [], checks: () => checker?.rows() ?? [] }
     const docs = appDocsReader({ root, admin: true, chats: base, pending, now: () => 0 })
-    const now = () => new Date(`${DAY}T12:00:00`)
-    writer = appDocsWriter({ docs, work, configDir: config, chats: () => chats, now, online: async () => !st.down, refresh: async () => { if (st.down) throw new Error('offline'); g(root, 'fetch', '-q', 'origin') }, stopPr: async (n) => { stopped.push(n) } })
+    const now = () => new Date(Date.parse(`${DAY}T12:00:00`) + st.later)
+    writer = appDocsWriter({ docs, work, configDir: config, chats: () => chats, now, online: async () => !st.down, refresh: async () => { if (st.down || st.stale) throw new Error('offline'); g(root, 'fetch', '-q', 'origin') }, stopPr: async (n) => { stopped.push(n) } })
     checker = appDocsChecker({ docs, writer, configDir: config, chats: () => chats, now })
     return { docs, writer, checker }
   }

@@ -53,7 +53,7 @@ describe('고위험 영역 목록', () => {
   })
 
   it('앱 문서의 글을 PR로 만들어 합치는 코드와 그 시험도 관문의 파일이다 (명세 133 PR 5)', () => {
-    for (const f of ['apps/server/src/appDocsWrite.ts', 'apps/server/src/appDocsWrite.test.ts', 'apps/server/src/appDocsCheck.ts', 'apps/server/src/appDocsCheck.test.ts', 'apps/server/src/routes/appDocs.ts', 'packages/core/src/doc-edit.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
+    for (const f of ['apps/server/src/appDocsWrite.ts', 'apps/server/src/appDocsJob.ts', 'apps/server/src/appDocsWrite.test.ts', 'apps/server/src/appDocsCheck.ts', 'apps/server/src/appDocsCheck.test.ts', 'apps/server/src/routes/appDocs.ts', 'packages/core/src/doc-edit.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
   })
 
   it('소개의 목록과 코드의 목록이 같다: 줄 수 · 경로가 어느 쪽에도 빠지지 않는다 (앱이 더 막는 줄은 따로)', () => {

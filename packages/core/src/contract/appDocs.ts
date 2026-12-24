@@ -46,6 +46,8 @@ export const AppDocWrite = z.object({
   state: z.enum(['queued', 'opening', 'waiting', 'briefing', 'blocked', 'changed', 'told', 'merged']),
   did: z.array(z.enum(['save', 'approve', 'cancel', 'answer', 'done', 'add', 'idea', 'front', 'words', 'undo', 'compare'])),
   locked: z.boolean(),
+  /** 고위험 영역의 글이 있다: 검사가 통과해도 합치기 전 브리핑을 기다린다. 잠긴 글이 모두 고위험은 아니다 */
+  highRisk: z.boolean(),
   pr: z.object({ number: z.number().int(), url: z.string() }).strict().nullable(),
   error: nullable,
   /** 맡긴 대화 (막힌 PR · 브리핑) */
@@ -77,7 +79,7 @@ export const AppDocWriteBody = z.discriminatedUnion('op', [
 ])
 export type AppDocWriteBody = z.infer<typeof AppDocWriteBody>
 /** changed = 그새 글이 바뀌어 듣지 않았다: 지금의 글과 그 해시 */
-export const AppDocWritten = z.object({ write: AppDocWrite.nullable(), changed: z.object({ text: z.string(), hash: Sha, before: nullable }).strict().nullable() }).strict()
+export const AppDocWritten = z.object({ write: AppDocWrite.nullable(), changed: z.object({ text: z.string(), hash: Sha, before: nullable, /** 보내지 못한 내 글과 그 앞의 글 (되돌려받을 때) */ mine: z.object({ base: z.string(), text: z.string() }).strict().optional() }).strict().nullable() }).strict()
 export type AppDocWritten = z.infer<typeof AppDocWritten>
 /** 막힌 PR · 브리핑을 에이전트에게 맡기거나(hand), 고친 글을 버리거나(drop), 지금 다시 보낸다(retry) */
 export const AppDocWriteAct = z.object({ id: z.string().min(1).max(100), act: z.enum(['hand', 'drop', 'retry']) }).strict()
@@ -102,6 +104,8 @@ export const AppDocCheck = z.object({
 }).strict()
 export type AppDocCheck = z.infer<typeof AppDocCheck>
 export const AppDocCheckBody = z.discriminatedUnion('kind', [
+  /** 승인하기 전의 견줌을 다시 */
+  z.object({ kind: z.literal('compare'), ...At }).strict(),
   z.object({ kind: z.literal('words'), path: At.path, words: Said }).strict(),
   z.object({ kind: z.literal('impact'), path: At.path, hash: Sha, body: z.string().max(1024 * 1024) }).strict(),
 ])
@@ -125,6 +129,8 @@ export const AppDoc = z.object({
   updated: nullable,
   /** 사용자가 승인해야 바뀌는 글인가 (.agents/rules/development.md의 목록) */
   locked: z.boolean(),
+  /** 고위험 영역의 글인가: 고치면 합치기 전 브리핑을 본다 (서버 highRisk.ts) */
+  highRisk: z.boolean(),
   /** 명세와 목표만 */
   spec: AppDocSpec.nullable(),
   /** 「건드릴 영역」 가운데 고위험 · 잠긴 파일: 앱이 읽어 보인다 */

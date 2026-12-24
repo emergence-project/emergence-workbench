@@ -4,7 +4,8 @@ import path from 'node:path'
 import { docHunks, specApproval } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
-import { holdCancelled, safeFile } from './appDocsWrite.js'
+import { holdCancelled, safeFile } from './appDocsJob.js'
+import { sectionsSum } from './appDocs.js'
 import { DAY, fixture, GOAL, RULES, SPEC, specText, TODO, type Fixture } from './appDocsWrite.fixture.js'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -58,6 +59,17 @@ describe('저장', () => {
     // 맡긴 뒤에는 앱이 합치지 않는다
     f.st.checks = 'SUCCESS'; await settle()
     expect(f.st.prs[0]!.state).toBe('open')
+  })
+  it('맡긴 PR을 버려도 그 대화의 커밋과 PR은 남는다', async () => {
+    f.st.checks = 'FAILURE'
+    await save(GOAL, (t) => t.replace('첫 글', '새 글')); await settle()
+    const [w] = (await a.docs.list()).writes, dir = path.join(f.base, w!.id), { branch } = f.st.prs[0]!
+    await a.writer.choose({ id: w!.id, act: 'hand' })
+    f.put(dir, 'src/a.ts', '2\n'); f.g(dir, 'commit', '-qam', '대화의 커밋'); f.g(dir, 'push', '-q', 'origin', `HEAD:refs/heads/${branch}`)
+    await a.writer.choose({ id: w!.id, act: 'drop' })
+    expect(f.g(f.origin, 'log', '-1', '--format=%s', branch).trim()).toBe('대화의 커밋')
+    expect(fs.existsSync(dir)).toBe(true)
+    expect((await a.docs.list()).writes).toEqual([])
   })
   it('다른 PR과 부딪히면 막힌 PR이고, 버리면 PR이 닫히고 앞의 글이 보인다', async () => {
     f.st.conflict = true
@@ -149,7 +161,7 @@ describe('승인', () => {
     await settle()
     const text = f.onMain(SPEC)
     expect(specApproval(text)).toMatchObject({ approved: true, date: DAY })
-    expect(text).toContain(`${DAY} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\`.`)
+    expect(text).toContain(`${DAY} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\` · 칸 \`${sectionsSum(before).slice(0, 12)}\`.`)
     expect(docHunks(before, text)).toHaveLength(1)
     expect(f.sent.map((s) => s.id)).toEqual(['holder'])
     await settle(); expect(f.sent).toHaveLength(1)
@@ -249,6 +261,11 @@ describe('답과 할 일', () => {
     f.mainChanged(SPEC, await f.text(a.docs, SPEC)); f.g(f.root, 'fetch', '-q', 'origin'); await settle()
     expect((await a.docs.list()).writes).toEqual([])
   })
+  it('할 일을 더하는 같은 요청이 두 번 와도 한 줄이다', async () => {
+    await Promise.all([a.writer.do({ op: 'add', words: '새 일.' }), a.writer.do({ op: 'add', words: '새 일.' })]); await settle(); await settle()
+    await a.writer.do({ op: 'add', words: '새  일' }); await settle()
+    expect(f.onMain(TODO).match(/새 일/g)).toHaveLength(1); expect(opened()).toBe(1)
+  })
   it('할 일: 했음은 줄을 지우고, 더하면 한 줄이 늘고, 맡기면 대화 하나가 열린다', async () => {
     const todo = async () => (await a.docs.list()).todo
     const mine = (await todo()).mine[0]!, ask = (await todo()).asks[0]!
@@ -266,7 +283,81 @@ describe('답과 할 일', () => {
   })
 })
 
+describe('대화에 전한 말은 말없이 사라지지 않는다', () => {
+  const told = async () => {
+    f.claims.push(f.claim({ id: 'holder', pr: 7 }))
+    vi.spyOn(a.docs, 'prsOn').mockResolvedValue([{ number: 7, branch: 'claude/x', title: '' }])
+    return (await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' })).write!
+  }
+  const now = async () => (await a.docs.list()).writes[0]
+  it('보내는 사이 그 명세를 맡은 이가 바뀌어도, 전하기로 한 대화에 보낸다', async () => {
+    f.say.deaf = true
+    expect(await told()).toMatchObject({ state: 'told', chat: 'holder' })
+    await a.writer.idle(); f.claims.splice(0); await settle()
+    expect(f.sent).toHaveLength(0); expect((await now())!.state).toBe('told')
+    f.say.deaf = false; await settle(); await settle()
+    expect(f.sent.map((s) => s.id)).toEqual(['holder'])
+  })
+  it('글이 바뀌었는데 내 줄이 없으면 「그새 바뀜」으로 돌려주고 쓴 글을 준다. 그 PR이 열려 있으면 기다린다', async () => {
+    const { id } = await told(); await settle()
+    f.mainChanged(SPEC, f.onMain(SPEC).replace('차례대로', '거꾸로')); f.g(f.root, 'fetch', '-q', 'origin'); await settle()
+    expect((await now())!.state).toBe('told')
+    vi.spyOn(a.docs, 'prsOn').mockResolvedValue([]); await settle()
+    expect(await now()).toMatchObject({ state: 'changed', error: expect.stringContaining('넣지 않았습니다') })
+    const r = await a.writer.choose({ id, act: 'drop' })
+    expect(r.changed!.text).toContain('거꾸로'); expect(r.changed!.mine!.text).toContain('답: 2026-12-25 · 가')
+  })
+  it('전하지 못한 채 그 대화가 없어졌으면 돌려준다', async () => {
+    f.say.deaf = true; await told(); f.rows.delete('holder'); await settle()
+    expect((await now())!.state).toBe('changed')
+  })
+  it('그 대화가 내 줄과 다른 줄을 함께 넣었으면 끝난 일이다', async () => {
+    await told(); await settle()
+    f.mainChanged(SPEC, (await f.text(a.docs, SPEC)).replace('차례대로', '거꾸로')); f.g(f.root, 'fetch', '-q', 'origin'); await settle()
+    expect(await now()).toBeUndefined()
+  })
+})
+
+describe('PR을 보는 사이', () => {
+  const looks = async () => { const n = f.st.calls.length; await settle(); return f.st.calls.length - n }
+  const later = (hours: number) => { f.st.later += hours * 3_600_000 }
+  it('오래 걸리면 뜸하게 보고, 이레가 지나면 그만 보고 알린다. 다시 시도하면 다시 본다', async () => {
+    f.st.checks = 'PENDING'
+    await save(GOAL, (t) => t.replace('첫 글', '새 글')); await a.writer.idle()
+    expect(await looks()).toBeGreaterThan(0)
+    later(1); expect(await looks()).toBeGreaterThan(0); expect(await looks()).toBe(0)
+    later(48); expect(await looks()).toBeGreaterThan(0); later(0.5); expect(await looks()).toBe(0)
+    later(24 * 6); await settle()
+    const w = (await a.docs.list()).writes[0]!
+    expect(w).toMatchObject({ state: 'blocked', error: expect.stringContaining('더 보지 않습니다') })
+    later(24); expect(await looks()).toBe(0)
+    f.st.checks = 'SUCCESS'
+    await a.writer.choose({ id: w.id, act: 'retry' }); await a.writer.idle()
+    expect(f.st.prs[0]!.state).toBe('merged')
+  })
+  it('막힌 PR도 뜸하게 보고, 다른 곳에서 합쳐진 것은 알아챈다', async () => {
+    f.st.checks = 'FAILURE'
+    await save(GOAL, (t) => t.replace('첫 글', '새 글')); await settle()
+    later(1); await settle(); expect(await looks()).toBe(0)
+    later(24 * 8); await settle()
+    expect((await a.docs.list()).writes[0]!.error).toMatch(/check.*더 보지 않습니다/)
+  })
+})
+
 describe('연결이 없을 때와 다시 켰을 때', () => {
+  it('소개 글을 올린 뒤 PR의 번호를 적기 전에 앱이 멈췄어도 이어서 합친다', async () => {
+    const ABOUT = 'docs/about/home/a.md'
+    f.mainChanged('docs/about/index.yaml', `tabs:\n  - { id: guides, groups: [ { items: [ ${ABOUT} ] } ] }\n`); f.g(f.root, 'fetch', '-q', 'origin')
+    const submit = f.work.submit
+    let up: () => void = () => {}
+    const pushed = new Promise<void>((r) => { up = r })
+    Object.assign(f.work, { submit: async (...x: Parameters<typeof submit>) => { await submit(...x); up(); return new Promise(() => {}) } })
+    await save(ABOUT, (t) => `${t}\n한 줄\n`); await pushed
+    expect(changedIn(0)).toContain('apps/web/src/about/prs/100.json')
+    Object.assign(f.work, { submit }); a = f.start(); await settle(); await settle()
+    expect((await a.docs.list()).writes[0]).toMatchObject({ state: 'merged', error: null })
+    expect(opened()).toBe(1)
+  })
   it('둔 승인은 연결된 뒤 한 번만 보낸다. 앱을 다시 켜도 같다', async () => {
     f.st.down = true
     await a.writer.do({ op: 'approve', path: SPEC, hash: await f.hash(a.docs, SPEC) }); await settle()
@@ -290,6 +381,30 @@ describe('연결이 없을 때와 다시 켰을 때', () => {
 })
 
 describe('되돌리기', () => {
+  it('합쳤지만 이 컴퓨터가 아직 받지 못했을 때 되돌려도 잃지 않는다', async () => {
+    const before = f.onMain(GOAL)
+    f.st.stale = true
+    await save(GOAL, (t) => t.replace('첫 글', '새 글')); await settle()
+    expect(f.onMain(GOAL)).toContain('새 글')
+    f.st.later += 1000
+    await a.writer.do({ op: 'undo', id: (await a.docs.list()).writes[0]!.id })
+    expect(await f.text(a.docs, GOAL)).toBe(before)
+    await settle(); f.st.stale = false; await settle()
+    expect(f.onMain(GOAL)).toBe(before); expect(opened()).toBe(2)
+    expect(await f.text(a.docs, GOAL)).toBe(before)
+  })
+  it('고위험인지를 글마다 알린다: 둘 다 잠긴 글이어도 AGENTS.md는 아니고 development.md는 고위험이다', async () => {
+    const at = (await a.docs.list()).docs, of = (p: string) => at.find((d) => d.path === p)
+    expect(of('AGENTS.md')).toMatchObject({ locked: true, highRisk: false })
+    expect(of(RULES)).toMatchObject({ locked: true, highRisk: true })
+  })
+  it('여러 글을 되돌릴 때 뒤의 글이 잠겨 있으면 허락 줄을 적는다', async () => {
+    const files = await Promise.all(['.agents/decisions.md', 'AGENTS.md'].map(async (path) => { const before = await f.text(a.docs, path); return { path, before, after: `${before}\n더함\n` } }))
+    await a.writer.approveWords('더해 줘', files); await settle()
+    expect((await a.docs.list()).writes[0]).toMatchObject({ state: 'merged', locked: true, highRisk: false })
+    await a.writer.do({ op: 'undo', id: (await a.docs.list()).writes[0]!.id }); await a.writer.idle()
+    expect(f.st.prs[1]!.body).toMatch(/^허락: .*「되돌리기」/m)
+  })
   it('앞의 글과 바이트까지 같게 만든다', async () => {
     const before = f.onMain(GOAL)
     await save(GOAL, (t) => t.replace('첫 글', '새 글')); await settle()
