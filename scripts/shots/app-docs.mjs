@@ -37,6 +37,7 @@ function sample(en) {
     '.agents/notes/2026-12-14-empty-screens.md': `# ${w('빈 화면을 모은 것', 'Every empty screen')} (${w('명세', 'spec')} 11, 2026-12-14)\n`, '.agents/notes/2026-11-28-list-shapes.md': `# ${w('목록 모양을 견준 것', 'List shapes compared')} (2026-11-28)\n`,
     'docs/names.yaml': 'names: []\n', 'docs/file-format.md': `# ${w('파일 형식', 'File formats')}\n`, 'docs/install-macos.md': `# ${w('맥에 설치하기', 'Install on macOS')}\n`,
   }
+  /** @type {import('../../packages/core/src/spec-doc.mjs').SpecPr[]} */
   const prs = [{ number: 41, branch: 'claude/app-1a2b3c4d', state: 'open', files: ['.agents/specs/12-split-list.md', 'apps/web/src/main.tsx'], specs: ['.agents/specs/12-split-list.md'], title: '12', trusted: true }]
   return { files, prs }
 }
@@ -57,13 +58,13 @@ export function appDocsReply(url, { en = false, admin = true } = {}) {
   const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? readSpecDoc(files[p], { file: p, prs, updated: updatedOf(p) }) : null)
   const fm = (p, k) => new RegExp(`^${k}: (.+)$`, 'm').exec(files[p])?.[1]
   const docs = paths.filter((p) => p.endsWith('.md')).map((p) => {
-    const spec = specOf(p), s = spec?.summary ?? fm(p, 'description')
-    return { path: p, title: { ko: spec?.title ?? /^# (.+)$/m.exec(files[p])[1], ...(en && { en: spec?.title ?? /^# (.+)$/m.exec(files[p])[1] }) }, summary: s ? { ko: s, ...(en && { en: s }) } : null, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), spec }
+    const spec = specOf(p), s = spec?.summary ?? fm(p, 'description'), title = spec?.title ?? /^# (.+)$/m.exec(files[p])?.[1] ?? p
+    return { path: p, title: { ko: title, ...(en && { en: title }) }, summary: s ? { ko: s, ...(en && { en: s }) } : null, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), spec }
   })
   if (!admin) return { json: { source: 'bundle', admin, commit: null, fetchedAt: null, locks: null, docs: [], drafts: [], prs: { at: null, error: null } } }
   return { json: {
     source: 'main', admin, commit: 'a'.repeat(40), fetchedAt: AT, locks: LOCKS, docs,
     drafts: [{ path: '.agents/specs/13-outside.md', title: en ? 'A change from another account' : '다른 계정이 연 고침', trusted: false, updated: AT, spec: null, sources: [{ id: 'pr:42', kind: 'pr', name: 'sample/outside', pr: 42, url: 'https://github.com/example/example/pull/42' }] }],
-    prs: { at: AT, error: null },
+    prs: { at: AT, error: /** @type {string | null} */ (null) },
   } }
 }
