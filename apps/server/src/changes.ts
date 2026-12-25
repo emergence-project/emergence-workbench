@@ -158,7 +158,10 @@ function namer(wb: Workbench): { name: (kind: ChangeKind, id: string) => string;
   return { name, main: (id) => noteNames().get(id)?.main }
 }
 
-const actionOf = (ts: Touch[]): ChangeAction => {
+const actionOf = (kind: ChangeKind, all: Touch[]): ChangeAction => {
+  // 작업의 동작은 작업 파일이 정한다: 실행 기록만 생기거나 지워졌으면 작업을 고친 것이다
+  const ts = kind === 'task' ? all.filter((x) => x.file.endsWith('.md')) : all
+  if (!ts.length) return 'edited'
   // 최근 것이 앞 (followRenames의 차례)
   if (ts[0]!.status === 'D') return 'deleted'
   if (ts.at(-1)!.status === 'A') return 'created'
@@ -201,7 +204,7 @@ export async function changesSince(wb: Workbench, since: string, me = machineNam
     const times = ts.map((x) => x.at).sort()
     const authors = [...new Set([...ts].sort((a, b) => b.at.localeCompare(a.at)).map((x) => x.author))]
     return {
-      kind, id, name: name(kind, id), action: kind === 'note' && !file && ts.some((x) => x.file.includes('/.trash/') || x.file.startsWith('.trash/')) ? 'deleted' : actionOf(ts),
+      kind, id, name: name(kind, id), action: kind === 'note' && !file && ts.some((x) => x.file.includes('/.trash/') || x.file.startsWith('.trash/')) ? 'deleted' : actionOf(kind, ts),
       authors, first: times[0]!, last: times.at(-1)!,
       uncommitted: ts.some((x) => x.uncommitted),
       files: [...new Set(ts.map((x) => x.file))].slice(0, 20),

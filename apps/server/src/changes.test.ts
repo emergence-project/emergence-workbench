@@ -134,4 +134,22 @@ describe('변경사항', () => {
     const again = await app.inject({ method: 'POST', url: `${R}/changes/read`, headers: { 'x-rw-agent': 'gemini' }, payload: {} })
     expect(again.json().items.length).toBeGreaterThan(0)
   })
+
+  type Row = { id: string; action: string; uncommitted: boolean }
+  const since = async (ms: number): Promise<Row[]> => (await app.inject({ method: 'GET', url: `${R}/changes?since=${encodeURIComponent(at(ms))}` })).json().items
+
+  it('작업 줄의 동작은 작업 파일이 정한다: 실행 기록이 생기거나 지워져도 「고침」이다', async () => {
+    const file = (n: string) => path.join(repo, 'workbench/tasks', n)
+    fs.writeFileSync(file('runs-a.md'), '---\ntitle: 가\n---\n')
+    fs.writeFileSync(file('runs-b.md'), '---\ntitle: 나\n---\n')
+    fs.writeFileSync(file('runs-b.runs.jsonl'), '{}\n')
+    commit('작업 둘', 'Kim', at(20 * DAY))
+    const rows = async () => (await since(DAY)).filter((i) => i.id.startsWith('runs-')).map((i) => [i.id, i.action]).sort()
+    fs.writeFileSync(file('runs-a.runs.jsonl'), '{}\n')
+    fs.rmSync(file('runs-b.runs.jsonl'))
+    expect(await rows()).toEqual([['runs-a', 'edited'], ['runs-b', 'edited']])
+    fs.appendFileSync(file('runs-a.md'), '글\n')
+    expect(await rows()).toEqual([['runs-a', 'edited'], ['runs-b', 'edited']])
+    commit('실행 기록', 'Kim', at(20 * DAY))
+  })
 })
