@@ -13,6 +13,7 @@ import { editChanges, type EditChange } from './feedbackSpec'
 import { feedbackLabel as label, REPLY } from './feedbackTags'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { OlderToggle } from './OlderToggle'
 
 export const verdictName = (v: string) => REPLY[v] ?? label(v)
 /** 내 답의 태그: 저장 값 「반려」는 화면에서 「재처리」(결과가 틀렸다, 12/2 시안 3절). 이름은 REPLY 한 곳에 있다 */
@@ -146,7 +147,7 @@ export function FeedbackTalk({ e, chatLines: lines = [], chatWaiting }: { e: Fee
   const hidden = all ? 0 : older
   return (
     <ol className="fbt-list" data-ui="주고받은 기록">
-      {older > 0 && <li className="fbt-older"><TextButton type="button" data-ui="이전 주고받음" aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? t(`이전 ${older}개 접기`, `Collapse ${plural(older, 'earlier message')}`) : <>{t(`이전 ${older}개`, plural(older, 'earlier message'))} ›</>}</TextButton></li>}
+      {older > 0 && <OlderToggle n={older} open={all} onToggle={() => setAll((v) => !v)} />}
       {bubbles.slice(hidden).map((b, k) => <Say key={hidden + k} e={e} b={b} locked={!!b.step && b.step.i < locked} undo={!!b.step && b.step.i === lastMine && b.step.i === steps.length - 1} />)}
       {waiting && <li className="fbt-wait muted">{t('에이전트가 다시 처리하기를 기다립니다', 'Waiting for the agent to rework it')}</li>}
     </ol>

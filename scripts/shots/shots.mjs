@@ -420,8 +420,8 @@ try {
         if (!r.ok) problems.push(`${name}: 하위 대화를 열지 못함 (${r.status})`)
         else { const id = (await r.json()).kid.id; await wait(id); if (kid.role === 'app') kidapp = id; else kidplan = id }
       }
-      // 시안 카드 (11/30 「시안 승인은 사용자만」): 앱 고치기 하위 대화가 mockup_ask처럼 시안 둘로 카드를 연다 (예제 실행기가 만든 export-menu · export-menu-b)
-      const mock = await fetch(`${base}api/agent-chats/${kidapp}/mockup`, { method: 'POST', headers: json, body: JSON.stringify({ mockups: ['export-menu', 'export-menu-b'] }) })
+      // 시안 카드 (11/30 「시안 승인은 사용자만」): 앱 고치기 하위 대화가 mockup_ask처럼 시안 셋으로 카드를 연다 (예제 실행기가 만든 export-menu · -b · -c, 12/25: 셋째가 잘리지 않고 다음 줄로 내려가는지)
+      const mock = await fetch(`${base}api/agent-chats/${kidapp}/mockup`, { method: 'POST', headers: json, body: JSON.stringify({ mockups: ['export-menu', 'export-menu-b', 'export-menu-c'] }) })
       if (!mock.ok) problems.push(`${name}: 시안 카드를 열지 못함 (${mock.status})`)
       // 계획 카드 (11/30 「계획 승인은 사용자만」): 프로젝트 작성 하위 대화를 계획 먼저로 두고, 중앙이 전한 말로 계산을 맡긴다
       await fetch(`${base}api/agent-chats/${kidplan}/settings`, { method: 'POST', headers: json, body: JSON.stringify({ mode: 'plan' }) })
