@@ -32,8 +32,7 @@ code:
   - apps/server/src/centralHelp.ts
   - apps/server/src/agentTalk.ts
   - apps/server/src/agentNoteTools.ts
-  - packages/core/src/note-switch.ts
-  - apps/web/src/NoteToolsItem.tsx
+  - apps/server/src/agentFieldTools.ts
   - apps/server/src/talkLedger.ts
   - apps/server/src/mcpTalk.ts
   - packages/core/src/contract/agentTalk.ts
@@ -69,11 +68,11 @@ code:
   - 여는 대화: 격리가 실제로 걸린, 쓰는 프로젝트 대화만. 읽기 전용 대화는 아무것도 쓰지 못하고, 격리 밖의 대화(격리를 띄우지 못하는 컴퓨터 · 격리하지 못한 Codex · Gemini) · 계획 승인 전 · 중앙 · 토론 · 지식 라이브러리 대화는 전처럼 막습니다. 격리된 Codex 대화는 전처럼 제 격리 안에서 제 도구로 고칩니다.
   - 쓴 파일은 노트처럼 잡아, 다른 대화가 같은 파일을 쓰기 도구로 고치지 못합니다. 「묻기」 권한에서는 파일마다 묻습니다. 코드 파일은 대화의 「고친 곳」에 넣지 않습니다: 수정 검토에는 앱 도구로 고친 노트만 있습니다.
   - **덮어쓰기 전의 사본**: 덮어쓸 파일의 글이 마지막 커밋의 글과 다르면(추적하지 않는 파일 · 무시하는 자료 · 커밋하지 않은 고침 · `git add`만 한 글) 쓰기 전에 그 파일을 그대로 남깁니다. 자리는 이 컴퓨터의 앱 설정 폴더(`agent-chats/write-copies/<프로젝트>/`)라 격리된 에이전트가 고치거나 지우지 못하고, 저장소에는 아무것도 남지 않습니다. 30일 둡니다. 30일이 지난 사본은 목록에 보이지 않고 다음 사본을 남길 때 치웁니다. 사본을 남기지 못하면 그 쓰기를 막습니다. `GET /api/researches/:rid/write-copies`가 목록을, `POST …/write-copies/:id/restore`가 되살리기를 합니다. 되살릴 때 지금 글도 사본으로 남깁니다. 화면의 단추는 아직 없습니다. 셸로 덮어쓴 파일은 사본이 없습니다.
-- **노트 쓰기 허용**(12/23 사용자 승인, 명세 112): 프로젝트의 주 대화와 하위 대화는 노트를 쓰는 도구(`edit_note` · `new_note` · `edit_concept` · `new_concept`) 없이 시작합니다. 사용자가 입력란의 권한 메뉴에서 「노트 쓰기 허용」을 켜면 그 대화만 다음 차례부터 이 도구를 받습니다.
-  - 켜지 않은 대화의 결과는 작업의 주장으로 보고되고, 사용자가 승인한 뒤 「노트에 반영」으로 노트에 넣습니다. 노트를 고쳐 달라고 하면 에이전트는 스위치를 켜 달라고 답합니다.
-  - 새 대화와 하위 대화는 꺼진 채 시작합니다. 에이전트는 이 스위치를 켜지 못합니다. 기록의 「고치게 하기」를 누르면 그 대화는 켜집니다.
-  - 켠 대화가 고친 문단도 권한 단계와 수정 검토를 그대로 거칩니다. 읽기 전용에서는 켜지 못합니다.
-  - 중앙 · 토론 · 앱 고치기 · 지식 라이브러리 대화와 앱 밖 에이전트의 도구는 전과 같습니다.
+- **노트 쓰기**(12/26, 명세 136): 프로젝트의 주 대화와 하위 대화는 켜는 스위치 없이 노트를 쓰는 도구(`edit_note` · `new_note`)를 받습니다. 쓴 것은 권한 단계와 수정 검토를 그대로 거칩니다.
+  - 「읽기만」 대화와 앱이 일 하나만 시켜 연 대화(독립 검산 · 뜻 점검 · 증명 검토)는 이 도구를 받지 않습니다.
+  - 개념노트를 쓰는 도구(`edit_concept` · `new_concept`)는 지식 라이브러리 대화가 받습니다. 프로젝트 대화는 개념노트를 읽기만 합니다.
+- **특정 유형 도구**(12/26, 명세 136): 기계 검증 도구(`verification_*`)는 Lean 코드나 검사 설정이 있거나 블록을 맡긴 프로젝트의 대화만 받습니다. 공부 계획을 읽는 `study_chapter`는 라이브러리에 계획이 있을 때 받습니다. 옛 흐름을 읽는 도구는 연구 대화가 받지 않습니다. 흐름은 화면과 앱 밖 에이전트의 도구로 봅니다.
+  - 중앙 · 토론 · 앱 고치기 대화와 앱 밖 에이전트의 도구는 전과 같습니다.
 - **기록으로 남기기**: 직접 연 대화에서 남길 것이 나오면, 에이전트가 대화를 바탕으로 물은 것 한 줄 · 결론 몇 줄 · 고친 곳을 초안으로 씁니다. 사용자가 고친 뒤 「저장」해야 기록이 됩니다.
 - 차례가 끝나도 에이전트는 10분 동안 열려 있어 다음 말을 바로 받습니다. 멈추기는 하던 차례만 끊고 에이전트는 열어 두어, 다음 말이 앞 내용을 처음부터 다시 읽지 않고 이어 갑니다(뒤에서 돌던 명령도 함께 멈춤).
 - **되돌리기**: 사용자의 지시를 되돌리면 그 지시와 그 뒤 대화를 지우고 지시를 입력란에 다시 넣어, 고쳐 보내면 그 앞 컨텍스트에서 이어 갑니다(Claude Code의 rewind). 앱 수정 대화는 작업 폴더의 파일(git이 무시하는 `mockups/`의 시안도, 12/25)과 커밋도 그때로 되돌리고(되돌리기 전의 모습은 작업 폴더의 git `refs/rewound`에 남김), 연구 대화의 노트 고침은 수정 검토에 남습니다.
@@ -148,11 +147,11 @@ code:
   - Which conversations: only a project conversation that writes and whose isolation really started. A read-only conversation writes nothing, and conversations outside the isolation (a computer that cannot start it, a Codex conversation that could not be isolated, Gemini), before the plan is approved, and central, debate and knowledge library conversations stay blocked as before. An isolated Codex conversation edits with its own tool inside its own isolation, as before.
   - A written file is claimed like a note, so another conversation cannot edit it with a write tool. With the Ask level, each file asks. Code files are not added to the conversation's changed files: edit review holds only notes changed through the app tools.
   - **A copy before overwriting**: when the text of the file to overwrite differs from the last commit (an untracked file, ignored data, an uncommitted change, text that was only `git add`ed), the app keeps that file as it is before the write. Copies live in this computer's app settings folder (`agent-chats/write-copies/<project>/`), so an isolated agent cannot change or delete them and nothing is left in the repository. They stay 30 days. A copy older than 30 days is not listed and is removed when the next copy is kept. If the copy cannot be kept, the write is refused. `GET /api/researches/:rid/write-copies` lists them and `POST …/write-copies/:id/restore` restores one; restoring keeps the current text as a copy too. There is no button on a screen yet. A file overwritten through the shell has no copy.
-- **Allow note writing** (approved by the user 12/23, spec 112): a project's main conversation and sub-conversations start without the tools that write notes (`edit_note`, `new_note`, `edit_concept`, `new_concept`). When the user turns on "Allow note writing" in the permission menu of the input box, that conversation alone gets them from its next turn.
-  - Without it, results are reported as claims of the task, and the user approves them and puts them into the note with "Put in a note". Asked to change a note, the agent asks the user to turn the switch on.
-  - New conversations and sub-conversations start with it off. An agent cannot turn it on. Pressing "Have it changed" on a record turns it on for that conversation.
-  - Paragraphs changed with the switch on still go through the permission level and edit review. It cannot be turned on in Read only.
-  - Central, debates, app fixes, knowledge library conversations and agents outside the app keep the tools they had.
+- **Writing notes** (12/26, spec 136): a project's main conversation and sub-conversations get the tools that write notes (`edit_note`, `new_note`) without a switch. What they write still goes through the permission level and edit review.
+  - A Read only conversation, and a conversation the app opened for one job (independent check, meaning check, proof review), does not get them.
+  - Conversations of the knowledge library get the tools that write concept notes (`edit_concept`, `new_concept`). A project conversation only reads concept notes.
+- **Tools for one kind of work** (12/26, spec 136): the machine verification tools (`verification_*`) go only to conversations of a project that has Lean code, check settings or a block handed over for verification. `study_chapter`, which reads study plans, is there when the library has a plan. Research conversations do not get the tools that read old flows; see flows on the screen or with the tools of agents outside the app.
+  - Central, debates, app fixes and agents outside the app keep the tools they had.
 - **Leave as a record**: when a conversation the user opened themselves has something worth keeping, the agent drafts one line on what was asked, a few lines of conclusion and the places edited. It becomes a record only after the user edits it and presses Save.
 - After a turn ends the agent stays open for 10 minutes, so it takes the next message at once. Stop ends only the current turn and keeps the agent open, so the next message carries on without rereading everything (background commands stop too).
 - **Rewind**: rewinding one of the user's messages deletes it and everything after it and puts it back in the input box; send it again, edited, and the conversation continues from the context before it (Claude Code's rewind). An app fix also rewinds the files (including mockups in `mockups/`, which git ignores, 12/25) and commits in its work folder (what was there before stays in the work folder's git under `refs/rewound`); note edits in a research conversation stay in edit review.

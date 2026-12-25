@@ -39,8 +39,8 @@ export function SuggestionsSection({ list, rid }: { list: EditSuggestion[]; rid?
   if (!list.length) return null
   return (
     <section className="ae-sec" data-ui="내 문단 제안">
-      <h2 className="ae-h">{t('내 문단에 대한 제안', 'Suggestions on your paragraphs')} <span className="rail-count">{list.length}</span></h2>
-      <p className="muted ae-hint">{t('내가 쓴 문단이라 에이전트가 파일을 바꾸지 않았습니다. 승인을 눌러야 노트에 씁니다.', 'You wrote these paragraphs, so the agent did not change the file. Approve writes it into the note.')}</p>
+      <h2 className="ae-h">{t('제안', 'Suggestions')} <span className="rail-count">{list.length}</span></h2>
+      <p className="muted ae-hint">{t('내가 쓴 문단이거나 확인한 노트 · 잠긴 노트라 에이전트가 파일을 바꾸지 않았습니다. 승인을 눌러야 노트에 씁니다.', 'You wrote these paragraphs, or the note is reviewed or locked, so the agent did not change the file. Approve writes it into the note.')}</p>
       {list.map((s) => <SuggestionCard key={s.id} s={s} rid={rid ?? LIBRARY_SCOPE} options={options} where wide />)}
     </section>
   )

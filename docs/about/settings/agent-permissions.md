@@ -82,10 +82,10 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
   - 까닭: 두 상한은 같은 뜻이었다. 옮기면서 넓어지는 대화가 없어야 한다.
   - 다시 볼 때: 두 에이전트에 다른 권한이 필요하다는 말이 나올 때.
   - 출처: 사용자 결정(명세 138의 「에이전트 설정을 줄이는 표」)
-- **프로젝트 대화는 노트 쓰기 도구 없이 시작하고, 사용자가 대화마다 「노트 쓰기 허용」을 켠다.** (2026-12-23)
-  - 까닭: 노트에는 사람이 확인한 결과만 넣는다. 길은 주장 승인 뒤의 「노트에 반영」이다. 막는 법은 권한 판정에서 거절하기 대신 도구 목록에서 빼기로 했다. 에이전트가 막힐 시도를 하지 않고, 판정 코드를 고치지 않는다. 자리는 권한 메뉴 안 스위치로 정했다. 버린 안은 대화 제목의 ⋯ 메뉴다(시안 B, 켜진 것이 입력란에서 보이지 않음).
-  - 다시 볼 때: 대화가 이 도구 없이 노트 파일을 직접 고친 일이 한 번이라도 나올 때, 또는 켜 달라는 말이 잦아 일이 끊길 때.
-  - 출처: 12/23 사용자 「권한 메뉴 안 스위치로 승인, 진행」 (명세 112)
+- **대화마다 켜던 「노트 쓰기 허용」을 없앤다. 「읽기만」이 아닌 프로젝트 대화는 모두 노트를 쓴다.** (2026-12-25)
+  - 까닭: 새 대화마다 켜야 해서 일이 끊겼다. 사용자의 글은 수정 검토와 제안이 이미 지킨다. 12/23에는 노트 쓰기 도구를 빼고 시작해 대화마다 켜게 했다(명세 112).
+  - 다시 볼 때: 에이전트가 고친 노트가 많아 수정 검토를 따라가지 못할 때.
+  - 출처: 12/25 사용자 「추천대로 승인」 (명세 136 Q1)
 
 <!-- en -->
 - From the top, this page has Permission of a conversation, Always asks, Agents, [Automatic work](#/about/settings/automatic-work), and Values the app sets ([Conversations started from the app](#/about/agents/agent-conversations)).
@@ -155,7 +155,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
   - Why: the two limits meant the same thing. No conversation may get wider by the move.
   - Revisit when: someone needs different permissions for the two agents.
   - Source: the user's decision (the table of settings to cut in spec 138)
-- **Project conversations start without the note-writing tools, and the user turns on "Allow note writing" per conversation.** (2026-12-23)
-  - Why: only results a person has checked go into notes, through "Put in a note" after approving a claim. The tools are left out of the tool list instead of being refused by the permission check: the agent makes no attempt that will be blocked, and the check itself is unchanged. The switch sits in the permission menu. The dropped option was the ⋯ menu of the conversation title, where the input box would not show that it is on.
-  - Revisit when: a conversation changes a note file directly without these tools even once, or work often stops to ask for the switch.
-  - Source: the user, 12/23, approving the switch in the permission menu (spec 112)
+- **The per-conversation "Allow note writing" switch is gone. Every project conversation that is not Read only writes notes.** (2026-12-25)
+  - Why: turning it on in every new conversation interrupted the work, and edit review and suggestions already protect the user's text. From 12/23, conversations started without the note-writing tools and the user turned them on one by one (spec 112).
+  - Revisit when: agents change so many notes that edit review cannot keep up.
+  - Source: the user, 12/25, "approved as recommended" (spec 136 Q1)
