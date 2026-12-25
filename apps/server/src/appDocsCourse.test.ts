@@ -31,10 +31,10 @@ const course = async (docs: AppDocsReader) => (await docs.list()).docs.find((d) 
 const questions = async (docs: AppDocsReader) => (await devStatus(docs, { chats: [], feedback: null, at: '2026-12-25T00:00:00Z' }))!
 
 describe('진행 (C16)', () => {
-  it('합친 수는 그 명세의 합친 PR 수와 같고, 단위는 합친 커밋의 글과 열린 PR의 `명세:` 줄에서 안다', async () => {
+  it('합친 수는 그 명세의 합친 PR 수와 같고, 단위는 합친 PR의 제목과 열린 PR의 `명세:` 줄에서 안다. 명세를 고치지 않은 PR의 본문에 실린 앞 PR의 줄은 세지 않는다', async () => {
     f = fixture({ [SPEC]: text() })
-    f.mainChanged('src/a.ts', '2\n', '첫 조각을 만듦 (#11)\n\n* A (spec 5, PR 1)')
-    f.mainChanged('src/b.ts', '3\n', '상관없는 일 (#12)\n\n* B (spec 6, PR 1)')
+    f.mainChanged('src/a.ts', '2\n', '첫 조각을 만듦 (명세 5 PR 1) (#11)')
+    f.mainChanged('src/b.ts', '3\n', '상관없는 일 (#12)\n\n* A (spec 5, PR 1)')
     f.g(f.root, 'fetch', '-q', 'origin')
     const calls: string[][] = [], docs = appDocsReader({ root: f.root, admin: true, chats: f.base, now: () => 0, gh: ghOf(() => [{ n: 13, branch: 'codex/two', body: `명세: ${SPEC} · PR 2` }, { n: 14, branch: 'x', body: `명세: ${SPEC} · PR 3`, login: 'them' }], calls) })
     const { units } = await course(docs), spec = (await docs.list()).docs.find((d) => d.path === SPEC)!.spec!
@@ -108,6 +108,11 @@ describe('맡은 브랜치에만 있는 물음과 판단', () => {
     const h = held(text({ ask: '- Q1. 바꾼 물음' }), [SPEC])
     expect((await course(h.docs)).branches).toMatchObject([{ pr: 21, changed: ['정할 것'], judgments: [] }])
   })
+  it('맡은 브랜치가 갈라진 때의 글을 모르면 바뀐 칸을 견주지 못했다고 준다', async () => {
+    const h = held(text(), [SPEC])
+    f.g(h.dir, 'checkout', '-q', '--orphan', 'alone'); f.g(h.dir, 'commit', '-qam', '갈라진 곳이 없음')
+    expect((await course(h.docs)).branches).toMatchObject([{ pr: 21, changed: null, questions: [], judgments: [] }])
+  })
   it('할 일이 없을 때 GitHub를 되풀이해 읽지 않는다', async () => {
     const h = held(text({ ask: `${Q1}\n${Q2}` }))
     for (let i = 0; i < 5; i++) await course(h.docs)
@@ -164,6 +169,33 @@ describe('「다르게 정하기」 (C50)', () => {
     f = fixture({ [SPEC]: text({ judge: JUDGE }) })
     f.mainChanged(SPEC, text({ judge: `${JUDGE}\n  - 바꿈: ${DAY} · 지어낸 말` })); f.g(f.root, 'fetch', '-q', 'origin')
     expect((await course(f.start().docs)).judgments[0]).toMatchObject({ changed: [{ words: '지어낸 말' }], mine: false })
+  })
+  it('말로 맡겨 에이전트가 낸 글은 「바꿈」을 옮기거나 더하거나 지울 수 없고, 다른 줄을 고친 글을 승인해도 이미 있던 「바꿈」이 사용자의 말이 되지 않는다', async () => {
+    const two = (a: string, b: string) => text({ judge: `${JUDGE}${a}\n- J2. 둘째\n  - 판단: 그대로${b}` }), line = `\n  - 바꿈: ${DAY} · 에이전트가 지어낸 말`
+    f = fixture({ [SPEC]: two(line, '') })
+    const a = f.start(), before = await f.text(a.docs, SPEC), send = (after: string) => a.writer.approveWords('정리해 줘', [{ path: SPEC, before, after }])
+    for (const bad of [two('', line), two(line, line), two('', '')]) await expect(send(bad)).rejects.toThrow('바꿈')
+    expect(f.st.prs).toEqual([])
+    await send(before.replace('- PR 1: 첫 조각', '- PR 1: 새 조각'))
+    for (let i = 0; i < 4; i++) await settle(a.writer)
+    expect(f.onMain(SPEC)).toContain('새 조각')
+    expect(f.st.prs[0]!.body).not.toContain('사용자가 바꾼 판단')
+    expect((await course(f.start().docs)).judgments.map((j) => j.mine)).toEqual([false, false])
+  })
+  it('되돌리면 거둔 것으로 적는다: 빠진 말로 알리지 않는다. 에이전트가 지우면 알린다', async () => {
+    f = fixture({ [SPEC]: text({ judge: JUDGE }) })
+    const a = f.start(), merged = async () => { for (let i = 0; i < 4; i++) await settle(a.writer) }
+    await press(a.docs, a.writer, '새 모양을 쓴다'); await merged()
+    const said = f.onMain(SPEC), id = (await a.docs.list()).writes.at(-1)!.id
+    expect((await course(a.docs)).lost).toEqual([])
+    f.mainChanged(SPEC, text({ judge: JUDGE })); f.g(f.root, 'fetch', '-q', 'origin')
+    expect((await course(a.docs)).lost).toEqual(['J1'])
+    f.mainChanged(SPEC, said); f.g(f.root, 'fetch', '-q', 'origin')
+    await a.writer.do({ op: 'undo', id })
+    expect((await course(a.docs))).toMatchObject({ lost: [], judgments: [{ changed: [], mine: false }] })
+    await merged()
+    expect(f.st.prs.at(-1)!.body).toContain(`사용자가 바꾼 판단: \`${SPEC}\` · J1 · 거둠`)
+    expect((await course(f.start().docs)).lost).toEqual([])
   })
   it('화면을 연 뒤 글이 바뀌었으면 적지 않는다: 같은 단추를 두 번 눌러도 한 줄이다', async () => {
     f = fixture({ [SPEC]: text({ judge: JUDGE }) })

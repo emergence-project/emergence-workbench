@@ -9,12 +9,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { addTodo, answerSpec, answerTodo, approvalMarks, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, compareDoc,
-  comparedSum, doneTodo, hasChange, judgedIn, mergeDoc, newPrivate, oneLineWords, readTodo, reviewSpec, sameCompared, sameSpec, savedByUser, TODO_FILE, withBody, type ConditionPick, type Reviewed,
+  comparedSum, doneTodo, hasChange, mergeDoc, newPrivate, oneLineWords, readTodo, reviewSpec, sameChanges, sameCompared, sameSpec, savedByUser, TODO_FILE, withBody, type ConditionPick, type Reviewed,
 } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
-import { alreadyMerged, answerText, approvedAsIs, approvedText, approveTell, bodyOf, byApp, cancelText, canUndo, chatOnBranch, closePr, diffOf, digest, dropText, editable, editedText, front, handText, hasDir, isDue, Job, keepIn, keepOf, mainText, messageOf, mineOf, missing, notFitting, notPublic, notPutYet, nul, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, sinceOf, specOf, stale, STOP, stoppedWhy, Store, taken, tellText, titleOf, todosIn, unstick, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
+import { alreadyMerged, answerText, approvedAsIs, approvedText, approveTell, bodyOf, byApp, cancelText, canUndo, chatOnBranch, closePr, diffOf, digest, dropText, editable, editedText, front, handText, hasDir, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, mainText, messageOf, mineOf, missing, notFitting, notPublic, notPutYet, nul, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, sinceOf, specOf, stale, STOP, stoppedWhy, Store, taken, tellText, titleOf, todosIn, unstick, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, marksOn, markStep, reviewStep } from './appDocsMarks.js'
 import { chatId, LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
@@ -67,7 +67,7 @@ export function appDocsWriter(d: WriteDeps) {
   const dropping = new Set<string>()
 
   const pending: Pick<PendingDocs, 'text' | 'saved' | 'marks' | 'writes'> = {
-    marks: (p) => marksOn(store.jobs, p),
+    marks: (p) => ({ ...marksOn(store.jobs, p), judged: judgedOn(store.jobs, p) }),
     text: (p, text, from) => overlay(store.jobs, p, text, from ?? null),
     saved: (p, from) => store.jobs.filter((j) => !j.landed && j.state !== 'changed' && j.from === (from ?? null) && j.saved.includes(p)).at(-1)?.files[p]?.after ?? null,
     writes: () => store.jobs.map((j) => wireOf(j, store.jobs)),
@@ -110,7 +110,7 @@ export function appDocsWriter(d: WriteDeps) {
   const alive = (id: string): boolean => { try { return !d.chats?.()?.get(id).merged } catch { return false } }
 
   // ---------- 사용자가 한 일 ----------
-  interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string; /** 완료의 확인 (appDocsMarks.ts): 맡은 대화의 브랜치에 더하지 않는다. 에이전트가 올린 커밋으로는 사용자가 눌렀는지 알 수 없다 */ pressed?: Job['pressed']; opened?: string | null }
+  interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string; /** 완료의 확인 (appDocsMarks.ts): 맡은 대화의 브랜치에 더하지 않는다. 에이전트가 올린 커밋으로는 사용자가 눌렀는지 알 수 없다 */ pressed?: Job['pressed']; /** 다르게 정한 판단. 역시 앱의 PR로만 간다 */ judged?: Job['judged'] | false; opened?: string | null }
   const need = async (p: string, from?: string): Promise<DocNow> => {
     const cur = await d.docs.now(p, from)
     if (!cur) throw new WorkbenchError(404, t('앱 문서에 없는 글입니다', 'Not in the app documents'))
@@ -133,12 +133,12 @@ export function appDocsWriter(d: WriteDeps) {
     if (cur.source) {
       told = cur.source.kind === 'chat' ? cur.source.name : await chatOnBranch(d.chats?.(), cur)
       if (!told) throw outsideDraft()
-    } else if (s.pressed) {
+    } else if (s.pressed || s.judged) {
       if (j?.state === 'told') throw notPutYet()
     } else if (!j || j.state === 'told') told = await holdingChat(cur.path, j?.chat ?? null)
     if (!j) {
       const id = chatId(now())
-      j = { id, path: cur.path, from, title: cur.doc ? (typeof cur.doc.title === 'string' ? cur.doc.title : cur.doc.title.ko) : cur.path, locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], dir: path.join(d.configDir, 'agent-worktrees', id), branch: appBranch(id), pushed: null, pr: null, error: null, chat: told, at: now().toISOString(), landed: false, saved: [], pressed: {}, opened: null, since: '', looked: '', stopped: false }
+      j = { id, path: cur.path, from, title: cur.doc ? (typeof cur.doc.title === 'string' ? cur.doc.title : cur.doc.title.ko) : cur.path, locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], dir: path.join(d.configDir, 'agent-worktrees', id), branch: appBranch(id), pushed: null, pr: null, error: null, chat: told, at: now().toISOString(), landed: false, saved: [], pressed: {}, judged: {}, opened: null, since: '', looked: '', stopped: false }
       store.jobs.push(j)
     }
     // 앞에 한 일에 더할 때 그 밑의 글이 바뀌었으면 앞 글도 그 글로 옮긴다: 그대로 두면 남의 고침까지 내 고침으로 보고, 되돌릴 때 함께 지운다.
@@ -152,7 +152,7 @@ export function appDocsWriter(d: WriteDeps) {
     }
     const was = { state: j.state, chat: j.chat }
     j.locked ||= locked
-    j.pressed = { ...j.pressed, ...s.pressed }; j.opened ??= s.opened ?? null
+    j.pressed = { ...j.pressed, ...s.pressed }; j.judged = { ...j.judged, ...(s.judged || {}) }; j.opened ??= s.opened ?? null
     // 승인을 취소했으면 승인했다는 말은 전하지 않는다
     if (s.did === 'cancel') j.notes = j.notes.filter((n) => !n.merged)
     j.since = now().toISOString(); j.at = j.since; j.stopped = false
@@ -213,8 +213,7 @@ export function appDocsWriter(d: WriteDeps) {
     const diff = diffOf(cur.text, r.text).slice(0, 6000), own = r.sections.length > 0 && approvedAsIs(spec)
     return put(cur, r.text, {
       did, line: `${today()} ${did === 'front' ? '속성을 고침' : '글을 직접 고침'}${r.sections.length ? ` (${own ? '승인한 칸' : '바뀐 칸, 승인은 따로 받음'}: ${r.sections.join(' · ')})` : ''}`, permit: `${today()} 사용자가 앱에서 직접 고쳐 저장함`, ...(own && { saved: [cur.path] }),
-      ...(Object.keys(judgedIn(cur.text, r.text)).length > 0 && { pressed: {} }), // 「다르게 정하기」도 확인처럼 앱의 PR로만 간다
-      ...(spec?.kind === 'spec' && { notes: [{ open: false, text: editedText(cur.path, diff) }] }),
+      judged: judgedBy(cur.text, r.text), ...(spec?.kind === 'spec' && { notes: [{ open: false, text: editedText(cur.path, diff) }] }),
     })
   }
 
@@ -293,7 +292,7 @@ export function appDocsWriter(d: WriteDeps) {
     const main = list.find((x) => x.cur.path === j.path)!
     return put(main.cur, main.before, { did: 'undo', line: `${today()} 앞의 글로 되돌림${j.pr ? ` (#${j.pr.number})` : ''}`, permit: `${today()} 사용자가 앱에서 「되돌리기」를 누름`,
       // 함께 한 승인도 되돌리면 앞의 글은 승인한 글이 아닐 수 있다
-      saved: j.did.includes('approve') || j.did.includes('cancel') ? [] : j.saved, also: list.filter((x) => x !== main).map((x) => ({ path: x.cur.path, before: x.after, after: x.before, locked: x.cur.locked })) })
+      saved: j.did.includes('approve') || j.did.includes('cancel') ? [] : j.saved, judged: judgedBy(main.cur.text, main.before, true), also: list.filter((x) => x !== main).map((x) => ({ path: x.cur.path, before: x.after, after: x.before, locked: x.cur.locked })) })
   }
 
   // ---------- GitHub로 보내기 ----------
@@ -527,7 +526,7 @@ export function appDocsWriter(d: WriteDeps) {
       const done = files.map((f, i) => {
         const cur = curs[i]!
         if (!specOf(cur)) return { path: f.path, before: f.before, after: f.after, locked: cur.locked, sections: [] }
-        if (approvalMarks(f.before) !== approvalMarks(f.after)) throw new WorkbenchError(409, t(`「승인」 칸은 「승인」 단추로만 바꿉니다. 견줌 · 고침 줄은 앱만 적습니다: ${f.path}`, `Only the "Approve" button changes the approval section, and only the app writes the comparison and edit lines: ${f.path}`))
+        if (approvalMarks(f.before) !== approvalMarks(f.after) || !sameChanges(f.before, f.after)) throw new WorkbenchError(409, t(`「승인」 칸은 「승인」 단추로만 바꿉니다. 견줌 · 고침 · 바꿈 줄은 앱만 적습니다: ${f.path}`, `Only the "Approve" button changes the approval section, and only the app writes the comparison, edit and "바꿈" lines: ${f.path}`))
         const r = savedByUser(f.before, f.after, today(), '사용자가 말로 맡긴 글을 앱에서 승인함')
         return { path: f.path, before: f.before, after: r.text, locked: cur.locked, sections: approvedAsIs(specOf(cur)) ? r.sections : [] }
       })

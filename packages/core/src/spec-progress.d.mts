@@ -1,5 +1,5 @@
 /** spec-progress.mjs의 타입. 설명은 그 파일에 있다 */
-import type { Pressed, SpecDoc, SpecPr, SpecQuestion } from './spec-doc.mjs'
+import type { Pressed, PressedOn, SpecDoc, SpecPr, SpecQuestion } from './spec-doc.mjs'
 
 export interface ProgressRow {
   /** 단위 (「2b」). PR에 적지 않았으면 비어 있다 */
@@ -29,15 +29,19 @@ export interface SpecJudgment {
 export function writtenUnits(text: string): { id: string; name: string | null; /** 그 줄에 적힌 PR */ prs: number[] }[]
 export function specProgress(text: string, o: { file: string; prs: readonly SpecPr[]; approvedOn?: string | null; left?: boolean }): ProgressRow[]
 export function progressNow(rows: readonly ProgressRow[], o: { waiting: ReadonlySet<number | null>; asks: readonly { text: string; pr: number | null }[] }): ProgressNow[]
-/** 사용자가 앱에서 적은 바꿈: 판단의 번호 → 해시와 날짜 */
-export type JudgedOn = Readonly<Record<string, Pressed>>
+export function asksWhole(rows: readonly { units: string[] }[], asks: readonly { text: string; pr: number | null }[]): boolean
+/** 사용자가 앱에서 적은 바꿈의 기록 모두: 판단의 번호 → 해시와 날짜, 옛것부터. null = 거둠 */
+export type JudgedOn = Readonly<Record<string, readonly (Pressed | null)[]>>
 export function specJudgments(text: string, judged?: JudgedOn): SpecJudgment[]
-export function judgedIn(before: string, after: string): JudgedOn
-export function judgedLines(file: string, judged: JudgedOn): string[]
+export function judgedIn(before: string, after: string): Record<string, Pressed | null>
+export function joinJudged(...all: readonly (PressedOn | JudgedOn)[]): JudgedOn
+export function lostJudgments(text: string, judged: JudgedOn): string[]
+export function sameChanges(a: string, b: string): boolean
+export function judgedLines(file: string, judged: PressedOn): string[]
 export const JUDGED_GREP: string
 export function readJudged(messages: readonly string[]): (file: string) => JudgedOn
 export function changeJudgment(text: string, id: string, day: string, words: string): string | null
-export function branchOnly(branchText: string, baseText: string, mainText: string): { questions: SpecQuestion[]; judgments: SpecJudgment[]; /** 그 브랜치가 바꾼 칸의 이름 */ changed: string[] }
+export function branchOnly(branchText: string, baseText: string | null, mainText: string): { questions: SpecQuestion[]; judgments: SpecJudgment[]; /** 그 브랜치가 바꾼 칸의 이름. null = 견주지 못함 */ changed: string[] | null }
 export function branchAskId(file: string, from: string, id: string | null): string
 /** 맡은 브랜치 하나: source.id를 from에 넣어 그 글을 연다 */
 export interface SpecBranch { source: { id: string }; pr: number; questions: SpecQuestion[] }

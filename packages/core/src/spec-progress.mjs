@@ -48,23 +48,26 @@ export function specProgress(text, { file, prs, approvedOn = null, left = true }
   return [...rows, ...waits].sort((a, b) => at(a) - at(b) || (a.pr ?? Infinity) - (b.pr ?? Infinity))
 }
 
-/** 물음이 가리키는 단위 (「PR 7에서 …」). 없으면 모든 단위의 물음이다 */
+/** 물음이 가리키는 단위 (「PR 7에서 …」) */
 const asksUnit = (q) => [...q.matchAll(/\bPR\s+(\d+[a-z]?)(?![A-Za-z\d])/g)].map((m) => m[1])
+/** 그 물음이 말한, 「진행」의 줄에 있는 단위 */
+const knownUnits = (rows, q) => asksUnit(q.text).filter((x) => rows.some((r) => r.units.includes(x)))
+/** 어느 줄의 것도 아닌 물음이 있는가: main에 적혔고 단위를 말하지 않았다. 줄마다 되풀이하지 않고 「진행」의 머리에 한 번 보인다 */
+export const asksWhole = (rows, asks) => asks.some((q) => q.pr === null && !knownUnits(rows, q).length)
 /**
  * 하는 중인 줄 가운데 사용자의 답을 기다리는 것을 turn으로. waiting = 맡은 대화가 사용자를 기다리는 PR들,
  * asks = 답하지 않은 물음 (pr = 그 물음이 적힌 브랜치의 PR. main의 물음은 null)
  */
 export function progressNow(rows, { waiting, asks }) {
-  const known = new Set(rows.flatMap((r) => r.units))
   // 말한 단위가 어느 줄에도 없으면 물음이 적힌 PR의 것이다
-  const blocks = (r) => asks.some((q) => { const u = asksUnit(q.text).filter((x) => known.has(x)); return u.length ? u.some((x) => r.units.includes(x)) : q.pr === null || q.pr === r.pr })
+  const blocks = (r) => asks.some((q) => { const u = knownUnits(rows, q); return u.length ? u.some((x) => r.units.includes(x)) : q.pr !== null && q.pr === r.pr })
   return rows.map((r) => (r.state === 'open' && (waiting.has(r.pr) || blocks(r)) ? { ...r, state: 'turn' } : r))
 }
 
 // ---------- 판단 ----------
 const JUDGE = /^[-*][ \t]+(?:\*\*)?(J\d+)\.(?:\*\*)?[ \t]*(.*)$/
 /** 「판단」 칸: 번호 줄(`- J1. 무엇이 부딪혔나`)과 그 아래의 `판단:` · `근거:` · `바꿈:`. 바꿈은 사용자가 다르게 정한 말이고 마지막 것이 지금의 판단이다.
- * judged = 이 글에서 사용자가 앱으로 적은 바꿈 (readJudged · judgedIn). mine = 마지막 바꿈이 그것과 맞다: 에이전트도 그 줄을 적을 수 있어, 맞지 않으면 사용자의 말로 보이지 않는다 */
+ * judged = 이 글에서 사용자가 앱으로 적은 바꿈의 기록 모두 (readJudged · joinJudged). mine = 마지막 바꿈이 그 가운데 하나와 맞다: 에이전트도 그 줄을 적을 수 있어, 맞지 않으면 사용자의 말로 보이지 않는다 */
 export function specJudgments(text, judged = {}) {
   const out = []
   for (const l of (specSection(specFrontMatter(text).body, '판단') ?? '').split('\n')) {
@@ -76,29 +79,44 @@ export function specJudgments(text, judged = {}) {
     else if (sub[1] === '근거') j.grounds.push(...[...v.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)].map((m) => ({ name: plain(m[1]), to: m[2] })))
     else { const c = /^(\d{4}-\d{2}-\d{2})[ \t]*·[ \t]*(.+)$/.exec(v); if (c) j.changed.push({ on: c[1], words: c[2] }) }
   }
-  for (const j of out) { const now = judgedOf(j), p = judged[j.id]; j.mine = !!now && p?.sum === now.sum && p.date === now.date }
+  for (const j of out) { const now = judgedOf(j); j.mine = !!now && !!judged[j.id]?.some((p) => same(p, now)) }
   return out
 }
-/** 마지막 바꿈의 날짜와, 판단과 그 말의 해시 */
-const judgedOf = (j) => { const last = j.changed.at(-1); return last ? { sum: sumOf([j.id, j.text, j.decided ?? '', last.words].join('\n')), date: last.on } : null }
-/** before → after로 새로 적힌 바꿈 (판단의 번호 → 해시와 날짜). 앱이 사용자의 저장에서만 부른다. 이미 있던 바꿈은 누가 적었는지 모르므로 넣지 않는다 */
+const same = (a, b) => a?.sum === b?.sum && a?.date === b?.date
+/** 바꿈 한 줄(없으면 마지막 것)의 날짜와, 판단과 그 말의 해시 */
+const judgedOf = (j, line = j.changed.at(-1)) => (line ? { sum: sumOf([j.id, j.text, j.decided ?? '', line.words].join('\n')), date: line.on } : null)
+/** before → after로 사용자가 새로 적은 바꿈 (판단의 번호 → 해시와 날짜). 지웠거나 앞의 말로 되돌렸으면 null(거둠)이다. 앱이 사용자의 저장에서만 부른다. 이미 있던 바꿈은 누가 적었는지 모르므로 넣지 않는다 */
 export function judgedIn(before, after) {
-  const had = specJudgments(before)
-  return Object.fromEntries(specJudgments(after).flatMap((j) => {
-    const now = judgedOf(j), last = j.changed.at(-1)
-    return now && !had.some((o) => o.id === j.id && o.changed.some((c) => c.on === last.on && c.words === last.words)) ? [[j.id, now]] : []
+  const had = specJudgments(before), now = specJudgments(after)
+  return Object.fromEntries([...new Set([...had, ...now].map((j) => j.id))].flatMap((id) => {
+    const a = had.filter((j) => j.id === id).at(-1), b = now.filter((j) => j.id === id).at(-1), was = a ? judgedOf(a) : null, is = b ? judgedOf(b) : null, last = b?.changed.at(-1)
+    if (same(was, is)) return []
+    return last && !a?.changed.some((c) => c.on === last.on && c.words === last.words) ? [[id, is]] : was ? [[id, null]] : []
   }))
 }
+/** 두 글의 판단마다의 바꿈이 같은가: 에이전트가 낸 글은 줄을 더하거나 지우거나 다른 판단 아래로 옮길 수 없다 */
+export const sameChanges = (a, b) => { const of = (t) => JSON.stringify(specJudgments(t).flatMap((j) => (j.changed.length ? [[j.id, j.changed]] : []))); return of(a) === of(b) }
+/** 저장마다의 기록(옛것부터)을 판단마다 모두 모은 것 */
+export function joinJudged(...all) {
+  const out = {}
+  for (const [id, p] of all.flatMap((x) => Object.entries(x))) (out[id] ??= []).push(...(Array.isArray(p) ? p : [p]))
+  return out
+}
+/** 앱에서 마지막으로 정한 말이 글에 없는 판단의 번호: 말을 지웠거나 고쳤거나, 그 판단의 글이 바뀌었거나, 판단을 지웠다. 사용자가 거둔 것은 아니다 */
+export function lostJudgments(text, judged) {
+  const all = specJudgments(text)
+  return Object.entries(judged).flatMap(([id, l]) => { const last = l.at(-1); return last && !all.some((j) => j.id === id && j.changed.some((c) => same(last, judgedOf(j, c)))) ? [id] : [] })
+}
 /** 앱이 여는 PR의 설명에 적는 줄. 누른 「확인함」의 줄(spec-doc.mjs pressedLine)과 같은 방식이다 */
-export const judgedLines = (file, judged) => Object.entries(judged).map(([id, p]) => `사용자가 바꾼 판단: \`${file}\` · ${id} · \`${p.sum}\` · ${p.date}`)
+export const judgedLines = (file, judged) => Object.entries(judged).map(([id, p]) => `사용자가 바꾼 판단: \`${file}\` · ${id} · ${p ? `\`${p.sum}\` · ${p.date}` : '거둠'}`)
 /** git log에서 그 줄이 있는 커밋을 찾는 말 (PRESSED_GREP에 더한다) */
 export const JUDGED_GREP = '--grep=사용자가 바꾼 판단: `'
-/** 커밋의 글들(옛것부터)에서 읽은 바꿈. 앱이 연 PR의 커밋만 본다 */
+/** 커밋의 글들(옛것부터)에서 읽은 바꿈: 판단마다 모두. 앱이 연 PR의 커밋만 본다 */
 export function readJudged(messages) {
   const out = new Map()
   for (const l of messages.filter((m) => m.trimStart().startsWith(DOC_PR)).flatMap((m) => m.split(/\r?\n/))) {
-    const x = /^사용자가 바꾼 판단: `([^`]+)` · (J\d+) · `([0-9a-f]{14})` · (\d{4}-\d{2}-\d{2})$/.exec(l.trim())
-    if (x) out.set(x[1].replace('/archive/', '/'), { ...out.get(x[1].replace('/archive/', '/')), [x[2]]: { sum: x[3], date: x[4] } })
+    const x = /^사용자가 바꾼 판단: `([^`]+)` · (J\d+) · (?:`([0-9a-f]{14})` · (\d{4}-\d{2}-\d{2})|거둠)$/.exec(l.trim()), file = x?.[1].replace('/archive/', '/')
+    if (x) out.set(file, joinJudged(out.get(file) ?? {}, { [x[2]]: x[3] ? { sum: x[3], date: x[4] } : null }))
   }
   return (file) => out.get(file.replace('/archive/', '/')) ?? {}
 }
@@ -121,16 +139,17 @@ export function changeJudgment(text, id, day, words) {
 
 // ---------- 맡은 브랜치에만 있는 것 ----------
 /** 맡은 브랜치의 글에 새로 적힌 물음과 판단. base = 그 브랜치가 갈라진 때의 글, main = 지금 main의 글: 이미 main에 있는 것은 빼서 한 번만 센다.
- * changed = 그 브랜치가 바꾼 승인한 칸과, 이미 있던 물음(답이 없던 것에 단 답은 빼고) · 판단을 바꾸거나 지운 칸. main에서 바뀐 것은 넣지 않는다 */
+ * changed = 그 브랜치가 바꾼 승인한 칸과, 이미 있던 물음(답이 없던 것에 단 답은 빼고) · 판단을 바꾸거나 지운 칸. main에서 바뀐 것은 넣지 않는다.
+ * 갈라진 때의 글을 모르면(null) changed도 null이다: 견주지 못한 것을 바뀌지 않은 것이나 바뀐 것으로 보이지 않는다 */
 export function branchOnly(branchText, baseText, mainText) {
   const asks = (t) => questionLines(specSection(specFrontMatter(t).body, '정할 것') ?? '')
-  const fresh = (read) => { const old = read(baseText), now = read(mainText); return read(branchText).filter((x) => !old.some((o) => o.id === x.id) && !now.some((o) => o.id === x.id && o.text === x.text)) }
+  const fresh = (read) => { const old = read(baseText ?? mainText), now = read(mainText); return read(branchText).filter((x) => !old.some((o) => o.id === x.id) && !now.some((o) => o.id === x.id && o.text === x.text)) }
   const differs = (read, same) => { const main = read(mainText), now = read(branchText); return read(baseText).some((o) => { const at = (l) => l.find((x) => x.id === o.id); return !same(o, at(now)) && !same(at(main), at(now)) }) }
   const json = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const main = changedAfterApproval(mainText, branchText)
   return {
     questions: fresh(asks), judgments: fresh(specJudgments),
-    changed: [...changedAfterApproval(baseText, branchText).filter((n) => main.includes(n)),
+    changed: baseText === null ? null : [...changedAfterApproval(baseText, branchText).filter((n) => main.includes(n)),
       ...(differs(asks, (a, b) => json(a, a && b && !a.answer ? { ...b, answer: null } : b)) ? ['정할 것'] : []), ...(differs(specJudgments, json) ? ['판단'] : [])],
   }
 }

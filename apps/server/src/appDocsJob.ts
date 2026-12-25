@@ -3,7 +3,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { docHunks, docWay, isRecord, judgedIn, judgedLines, mergeDoc, oneLineWords, pressedLine, privateIn, readTodo, replayMarks, setFront, withoutMarks, type SpecDoc } from '@rw/core'
+import { docHunks, docWay, isRecord, joinJudged, judgedIn, judgedLines, mergeDoc, oneLineWords, pressedLine, privateIn, readTodo, replayMarks, setFront, withoutMarks, type JudgedOn, type SpecDoc } from '@rw/core'
 import type { Chat, NewChatBody } from '@rw/core/contract/agentChats'
 import type { AppDocWrite, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { SpecClaims } from '@rw/core/contract/appSpecs'
@@ -37,6 +37,8 @@ export const Job = z.object({
   saved: z.array(z.string()).default([]),
   /** 사용자가 화면에서 누른 「확인함」(조건의 글의 해시와 날짜)과 거둔 것(null): PR에 적어야 확인으로 센다 (core pressedLine) */
   pressed: z.record(z.string(), z.object({ sum: z.string(), date: z.string() }).nullable()).default({}),
+  /** 사용자가 화면에서 글을 저장해 다르게 정한 판단(그 글의 판단 번호 → 말의 해시와 날짜)과 거둔 것(null). 그 저장에서만 적는다: 글에서 짐작하면 에이전트가 낸 글의 줄도 사용자의 말이 된다 (core judgedLines) */
+  judged: z.record(z.string(), z.object({ sum: z.string(), date: z.string() }).nullable()).default({}),
   /** 「다시 열기」로 `archive/`에서 꺼내 옮길 자리 */
   opened: z.string().nullable().default(null),
   /** PR을 보는 사이를 벌리는 데 쓴다: 이 상태가 된 때 · 마지막으로 본 때 · 이레가 지나 그만 봄 */
@@ -206,12 +208,19 @@ export const handText = (j: Job, n: number) => (j.state === 'briefing'
 /** PR 설명의 한 줄에 넣을 사용자의 말: 주석이나 사람을 부르는 말이 되지 않게 */
 export const quoted = (s: string) => oneLineWords(s).replace(/[<>`]/g, '').replace(/@/g, '(at)').slice(0, 1000)
 
-/** 합친 커밋에 남아야 세는 기록의 줄: 누른 확인과 거둔 확인, 저장한 칸의 해시, 다르게 정한 판단 */
+/** 합친 커밋에 남아야 세는 기록의 줄: 누른 확인과 거둔 확인, 저장한 칸의 해시, 다르게 정한 판단. 사용자가 누르거나 저장한 때 일에 적어 둔 것만 낸다 */
 export const recordsOf = (j: Job): string[] => [
   ...Object.entries(j.pressed).map(([id, p]) => pressedLine(j.path, id, p)),
   ...j.saved.flatMap((p) => { const f = j.files[p]; return f ? [savedLine(p, f.after)] : [] }),
-  ...Object.entries(j.files).flatMap(([p, f]) => judgedLines(p, judgedIn(f.before, f.after))),
+  ...judgedLines(j.path, j.judged),
 ]
+/** 사용자의 저장에서 다르게 정한 판단. 없으면 false. undone = 되돌리기: 거둔 것만 적는다. 되살아난 말은 앞의 기록과 견주고, 기록이 없던 말을 사용자의 말로 만들지 않는다 */
+export const judgedBy = (before: string, after: string, undone = false): Job['judged'] | false => {
+  const all = Object.entries(judgedIn(before, after)).filter(([, p]) => !undone || !p)
+  return all.length > 0 && Object.fromEntries(all)
+}
+/** 아직 받지 못한 글에서 사용자가 다르게 정한 판단: 합치기 전에도 화면이 사용자의 말로 보인다 */
+export const judgedOn = (jobs: readonly Job[], p: string): JudgedOn => joinJudged(...jobs.filter((j) => j.path === p && !j.landed && j.state !== 'changed' && j.from === null).map((j) => j.judged))
 /** 앱 문서의 일의 PR을 합칠 때 넘기는 것(appWorktree.ts merge): 맡은 대화가 제목이나 설명을 바꿔도 기록이 합친 커밋에 남게 */
 export interface Keep { title: string; records: string[] }
 /** 합친 커밋에 적을 제목과 글. keep이 있으면 PR의 설명에서 기록의 줄을 빼고 그 일의 기록만 다시 붙인다: 맡은 대화가 지웠거나 바꾼 기록을 믿지 않는다 */

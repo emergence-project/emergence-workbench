@@ -9,6 +9,8 @@ export interface SpecPr {
   state: 'open' | 'merged'
   /** 고친 파일 (저장소 기준) */
   files: string[]
+  /** 새로 더한 파일. 합친 PR은 git 기록에서 (nameStatus), 열린 PR은 main에 없는 명세 파일만 (linkSpecPrs가 채운다) */
+  adds?: string[]
   title?: string
   /** 열린 PR은 설명(`명세:` 줄을 읽는다), 합친 PR은 커밋의 글에서 명세를 말하는 줄 (specLines) */
   body?: string
@@ -113,7 +115,8 @@ export const SPEC_UNIT_MAX: 80
 export function specLinkOf(body: string): SpecLink | undefined
 export function sameSpec(a: string, b: string): boolean
 export function specLines(body: string): string
-export function prUnits(p: Pick<SpecPr, 'title' | 'body' | 'state'>, file: string): string[]
+export function prUnits(p: Pick<SpecPr, 'title' | 'body' | 'state' | 'files'>, file: string): string[]
+export function nameStatus(text: string): { files: string[]; adds: string[] }
 export function unitLine(line: string): { id: string; rest: string; pr: number | null } | null
 export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[], texts?: ReadonlyMap<string, string>): T[]
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]

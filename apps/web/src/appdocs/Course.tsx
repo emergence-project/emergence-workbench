@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { branchAsks, changeJudgment, progressNow, specAsks, splitFront, type ProgressNow, type SpecDoc, type SpecJudgment, type SpecQuestion } from '@rw/core'
+import { asksWhole, branchAsks, changeJudgment, progressNow, specAsks, splitFront, type ProgressNow, type SpecDoc, type SpecJudgment, type SpecQuestion } from '@rw/core'
 import type { AppDocCourse, AppDocSource, SpecClaim } from '../api'
 import { flash } from '../flash'
 import { isoDay, monthDay } from '../format'
@@ -25,10 +25,11 @@ export const courseAsks = (spec: SpecDoc, course: AppDocCourse): { id: string; q
   ...branchAsks(spec, course.branches),
   ...specAsks(spec).map((x) => ({ ...x, pr: null })),
 ]
-/** 「진행」의 줄. 맡은 대화가 사용자를 기다리거나 답하지 않은 물음이 있으면 그 PR은 「내 답을 기다림」 */
+const plainAsks = (asks: ReturnType<typeof courseAsks>) => asks.map((x) => ({ text: x.q.text, pr: x.pr }))
+/** 「진행」의 줄. 맡은 대화가 사용자를 기다리거나 그 단위 · 그 PR의 물음에 답하지 않았으면 「내 답을 기다림」. 명세 전체의 물음은 머리에 한 번 보인다 (asksWhole) */
 export function courseRows(spec: SpecDoc, course: AppDocCourse, held: readonly SpecClaim[]): ProgressNow[] {
   const waiting = new Set(held.flatMap((c) => (c.holder.kind === 'chat' && c.holder.state === 'waiting' ? [c.pr] : [])))
-  return progressNow(course.units, { waiting, asks: courseAsks(spec, course).map((x) => ({ text: x.q.text, pr: x.pr })) })
+  return progressNow(course.units, { waiting, asks: plainAsks(courseAsks(spec, course)) })
 }
 
 const STATE: Record<ProgressNow['state'], { dot: string; name: string }> = {
@@ -40,8 +41,8 @@ const STATE: Record<ProgressNow['state'], { dot: string; name: string }> = {
 
 export function Course({ model, path, spec, course, held, repo, file, onCompare }: { model: DocsModel; path: string; spec: SpecDoc; course: AppDocCourse; held: SpecClaim[]; repo: string | undefined; file: CourseFile; onCompare(c: Compare): void }) {
   const asks = courseAsks(spec, course), rows = courseRows(spec, course, held), merged = rows.filter((r) => r.state === 'merged').length
-  // 단위를 적지 않은 합친 PR이 있으면 기다리는 단위가 이미 끝났을 수 있다. 짐작하지 않고 알린다
-  const unsure = rows.some((r) => r.state === 'merged' && !r.units.length) && rows.some((r) => r.state === 'wait')
+  // 단위를 적지 않은 PR이 있으면 기다리는 단위를 이미 하고 있거나 끝냈을 수 있다. 짐작하지 않고 알린다
+  const unsure = rows.some((r) => r.pr !== null && !r.units.length) && rows.some((r) => r.state === 'wait')
   const judged = [...course.judgments.map((j) => ({ j, source: undefined })), ...course.branches.flatMap((b) => b.judgments.map((j) => ({ j, source: b.source })))]
   const way = model.way(path, spec), can = !!way && way.way !== 'read' && file.text !== null && file.hash !== null
   const chat = held.some((c) => c.holder.kind === 'chat' && !c.holder.machine)
@@ -50,12 +51,15 @@ export function Course({ model, path, spec, course, held, repo, file, onCompare 
       <ul className="info-list ad-lines">{asks.map(({ id, q }) => <li key={id}><button className="info-row" data-ui="명세의 물음" data-ui-item={q.text} onClick={() => go(askRoute(id))}>
         <span className="now-text"><span className="ad-line-title">{q.text}</span></span><span className="muted info-row-meta">{t('답하기 ›', 'Answer ›')}</span></button></li>)}</ul>
     </Sec>}
-    {rows.length > 0 && <section className="info-sec" data-ui="진행"><h2>{t('진행', 'Progress')} <span className="muted" data-ui="합친 수" title={t('합친 PR / 모두', 'Merged pull requests / all')}>{merged}/{rows.length}</span>{course.branches.map((b) => b.changed.length > 0 && <Tag key={b.source.id} caution data-ui="합치기 전에 바뀐 칸" title={t('맡은 브랜치가 승인한 칸이나 이미 있던 물음 · 판단을 바꿨습니다. 아직 합치지 않았습니다.', 'The branch working on this spec changed an approved section, or a question or decision that was already there. It is not merged yet.')}>{`${t('바뀐 칸', 'Changed in')} #${b.pr}: ${b.changed.join(' · ')}`}</Tag>)}</h2>
+    {rows.length > 0 && <section className="info-sec" data-ui="진행"><h2>{t('진행', 'Progress')} <span className="muted" data-ui="합친 수" title={t('합친 PR / 모두', 'Merged pull requests / all')}>{merged}/{rows.length}</span>
+      {asksWhole(course.units, plainAsks(asks)) && <span className="muted" data-ui="진행의 내 답을 기다림" title={t('이 명세 전체의 「정할 것」에 답하지 않았습니다', 'A question about the whole spec has no answer yet')}><span className="turn-dot" aria-hidden /> {STATE.turn.name}</span>}
+      {course.branches.map((b) => b.changed === null ? <Tag key={b.source.id} caution data-ui="견주지 못한 칸" title={t('맡은 브랜치가 갈라진 때의 글을 읽지 못해, 바뀐 칸이 있는지 모릅니다.', 'The text this branch started from could not be read, so it is not known whether a section changed.')}>{`${t('바뀐 칸', 'Changed in')} #${b.pr}: ${t('견주지 못함', 'not compared')}`}</Tag> : b.changed.length > 0 && <Tag key={b.source.id} caution data-ui="합치기 전에 바뀐 칸" title={t('맡은 브랜치가 승인한 칸이나 이미 있던 물음 · 판단을 바꿨습니다. 아직 합치지 않았습니다.', 'The branch working on this spec changed an approved section, or a question or decision that was already there. It is not merged yet.')}>{`${t('바뀐 칸', 'Changed in')} #${b.pr}: ${b.changed.join(' · ')}`}</Tag>)}</h2>
       <ul className="info-list ad-lines">{rows.map((r) => <Unit key={r.pr ?? r.units.join()} r={r} repo={repo} />)}</ul>
-      {unsure && <p className="muted ad-public" data-ui="단위를 모르는 PR">{t('단위를 적지 않은 합친 PR이 있습니다. 「기다림」인 단위가 이미 끝났을 수 있습니다.', 'Some merged pull requests do not name their unit. A unit shown as waiting may already be done.')}</p>}
+      {unsure && <p className="muted ad-public" data-ui="단위를 모르는 PR">{t('단위를 적지 않은 PR이 있습니다. 「기다림」인 단위를 이미 하고 있거나 끝냈을 수 있습니다.', 'Some pull requests do not name their unit. A unit shown as waiting may already be in progress or done.')}</p>}
     </section>}
-    {judged.length > 0 && <Sec ui="에이전트가 정한 것" name={t('에이전트가 정한 것', 'Decided by agents')} n={judged.length}>
+    {(judged.length > 0 || course.lost.length > 0) && <Sec ui="에이전트가 정한 것" name={t('에이전트가 정한 것', 'Decided by agents')} n={judged.length}>
       <ul className="info-list ad-lines">{judged.map(({ j, source }) => <Judged key={`${source?.id ?? ''}#${j.id}`} model={model} path={path} j={j} source={source} file={can && !source ? file : null} chat={chat} onCompare={onCompare} />)}</ul>
+      {course.lost.length > 0 && <p className="muted ad-public" data-ui="빠진 말">{`${t('앱에서 정한 말이 글에서 빠짐', 'What you decided in the app is missing from the doc')}: ${course.lost.join(' · ')}. ${t('말이 지워졌거나 그 판단의 글이 바뀌었습니다.', 'Your words were removed, or the text of that decision changed.')}`}</p>}
     </Sec>}
   </>
 }

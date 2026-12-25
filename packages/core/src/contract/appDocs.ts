@@ -156,8 +156,10 @@ export const AppDocCourse = z.object({
   /** 「진행」의 줄: PR마다 하나, 아직 PR이 없는 단위마다 하나 */
   units: z.array(z.object({ units: z.array(z.string()), name: nullable, title: nullable, pr: z.number().int().nullable(), state: z.enum(['wait', 'open', 'merged']) }).strict()),
   judgments: z.array(Judgment),
-  /** 맡은 브랜치에만 있고 아직 합치지 않은 물음과 판단. 답할 때 source.id를 from에 넣는다. changed = 그 브랜치가 바꾼 승인한 칸과 이미 있던 물음 · 판단의 칸 이름 */
-  branches: z.array(z.object({ source: AppDocSource, pr: z.number().int(), questions: z.array(Question), judgments: z.array(Judgment), changed: z.array(z.string()) }).strict()),
+  /** 사용자가 앱에서 정한 말이 글에서 빠진 판단의 번호 */
+  lost: z.array(z.string()),
+  /** 맡은 브랜치에만 있고 아직 합치지 않은 물음과 판단. 답할 때 source.id를 from에 넣는다. changed = 그 브랜치가 바꾼 승인한 칸과 이미 있던 물음 · 판단의 칸 이름. null = 갈라진 때의 글을 몰라 견주지 못함 */
+  branches: z.array(z.object({ source: AppDocSource, pr: z.number().int(), questions: z.array(Question), judgments: z.array(Judgment), changed: z.array(z.string()).nullable() }).strict()),
 }).strict()
 export type AppDocCourse = z.infer<typeof AppDocCourse>
 
