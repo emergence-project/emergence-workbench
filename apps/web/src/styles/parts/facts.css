@@ -25,6 +25,9 @@
 .ev-row { min-width: 0; line-height: 1.8; overflow-wrap: anywhere; }
 .ev-row > * { margin-right: 6px; }
 .ev-row > .tag { vertical-align: middle; }
+/* 근거의 설명은 맨 위 한 줄, 실행 결과 · 커밋 · 상태는 그 아래 옅게 (12/24) */
+.ev-row > .ev-note { margin: 0; color: var(--text); }
+.ev-row > .ev-note ~ .ev-facts { color: var(--text-2); }
 /* 카드 안의 주장: 문장을 크게, 사실 줄은 줄이지 않는다 */
 .claim-peek { display: flex; flex-direction: column; gap: var(--sp-3); }
 .claim-text { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-medium); line-height: 1.6; overflow-wrap: anywhere; }
