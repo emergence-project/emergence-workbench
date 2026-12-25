@@ -1,0 +1,75 @@
+/**
+ * 환경의 범위를 Codex의 권한 묶음으로 옮긴다 (명세 138 PR 4). 범위는 다시 계산하지 않는다: envFolders.ts의 벽(Wall)과 agentSandbox.ts의 격리 설정(SandboxPlan)이 정한 목록을 Codex의 말로 바꿀 뿐이다.
+ * Codex는 더 안쪽 경로의 값을 따르고, 같은 경로면 deny > read보다 write 순으로 본다. 읽기 · 쓰기에는 무늬(*)를 쓰지 못하고 막기에만 쓴다.
+ * Claude와 다른 것:
+ * - `.git`은 읽기만 한다. 커밋은 앱의 도구가 한다 (codexCommit.ts). 그래서 worktree의 본체도 쓰기로 열지 않는다.
+ * - 작업 폴더 안의 다른 `.git`은 읽지도 못한다. 막기 무늬가 읽기까지 막는다.
+ * - 연구 저장소의 `workbench/`는 읽기만 한다. Claude 대화는 명령 글의 판정이 막던 것이다 (core NEVER workbench-write).
+ * - 작업 폴더를 품은 「읽기와 수정」 폴더는 읽기만 한다. 무늬로는 이 대화의 저장소만 빼고 막을 수 없다.
+ * - 접속을 물을 길이 없다: 「웹 보기」가 켜졌으면 공개 사이트를 열고, 꺼졌으면 모두 막는다. 앱 개발은 이 컴퓨터의 포트만 연다. 함께 열면 내부 네트워크까지 묻지 않고 열린다.
+ */
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { within } from './agentPlaces.js'
+import { gitDirsOf, type SandboxPlan } from './agentSandbox.js'
+import { realAt } from './envFolderParts.js'
+import type { Wall } from './envFolders.js'
+
+type Access = 'read' | 'write' | 'deny'
+export interface CodexProfile { filesystem: Record<string, Access>; network: { enabled: boolean; allow_local_binding?: boolean; domains?: Record<string, 'allow' | 'deny'> } }
+
+const isGlob = (p: string) => /[*?[\]{}]/.test(p)
+const anyCase = (s: string) => s.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`)
+/** Codex가 다음에 열 때 격리 밖에서 읽는 자리: 설정 · 훅(.codex)과 git */
+const KEPT = ['.git', '.codex']
+
+/** 그 자리에 지금 듣는 값: 가장 안쪽 칸을 따른다 */
+export function accessAt(map: Record<string, Access>, p: string): Access {
+  let best = '', got: Access = map[':root'] ?? 'deny'
+  for (const [k, v] of Object.entries(map)) if (path.isAbsolute(k) && !isGlob(k) && k.length > best.length && within(p, k)) { best = k; got = v }
+  return got
+}
+
+/** 옮기지 못하면 undefined (격리하지 않은 것으로 본다). shared = 대화들이 함께 쓰는 Claude Code의 임시 폴더: Codex에는 필요 없어 열지 않는다 */
+export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; readOnly: boolean; app: boolean; web: boolean; shared?: string }): CodexProfile | undefined {
+  const cwd = realAt(o.cwd), map: Record<string, Access> = { ':root': 'read' }
+  const { gitDir, commonDir } = gitDirsOf(cwd), gits = [gitDir, commonDir].filter((d): d is string => !!d).map(realAt)
+  const plain = (l: string[]) => l.filter((p) => !isGlob(p))
+  const denied = plain(plan.filesystem.denyRead), shut = plain(plan.filesystem.denyWrite)
+  for (const p of denied) map[p] = 'deny'
+  const opened = [...plain(wall.opened).filter((p) => p !== o.shared), path.join(realAt(os.tmpdir()), 'xcrun_db')]
+  // 작업 폴더 안의 것은 작업 폴더를 따른다 (고치지 못할 자리는 아래에서 적는다)
+  for (const p of opened) if (p === cwd || !within(p, cwd)) map[p] = 'read'
+  // 쓰지 못할 칸은 그 안까지 막는다 (Codex는 더 안쪽의 쓰기를 따르므로 여기서 뺀다)
+  const holds = (p: string) => p !== cwd && (within(cwd, p) || gits.some((g) => within(g, p)))
+  const writes = [...(o.readOnly ? [] : [cwd]), ...plain(plan.filesystem.allowWrite).map(realAt)]
+    .filter((p) => !gits.some((g) => within(p, g)) && !holds(p) && !shut.some((d) => within(p, d)))
+  for (const p of writes) map[p] = 'write'
+  // 고치지 못할 자리는 지금 읽히는 곳만 「읽기」로 적는다: 닫힌 곳에 적으면 거꾸로 열린다
+  for (const p of [...gits, ...shut]) if (accessAt(map, p) === 'write') map[p] = 'read'
+  const globs: string[] = plan.filesystem.denyWrite.filter((p) => isGlob(p) && !p.includes(anyCase('.git')) && !gits.some((g) => p.startsWith(`${g}/`)))
+  for (const d of writes.filter((w) => w === cwd || wall.write.includes(w))) {
+    for (const name of KEPT) {
+      const at = path.join(d, name)
+      if (fs.lstatSync(at, { throwIfNoEntry: false })) map[at] = 'read'
+      else globs.push(path.join(d, anyCase(name)), `${path.join(d, anyCase(name))}/**`) // 맥의 파일 이름은 대소문자를 가리지 않는다: 없는 이름은 모든 꼴을 막는다
+    }
+    globs.push(`${d}/*/**/${anyCase('.git')}`, `${d}/*/**/${anyCase('.git')}/**`)
+    if (!o.app) map[path.join(d, 'workbench')] = 'read'
+  }
+  // 폴더 이름에 무늬 글자가 있으면 Codex가 다르게 읽는다
+  if ([cwd, ...gits, ...denied, ...writes, ...(plan.filesystem.allowWrite), ...wall.dirs].some(isGlob)) return undefined
+  for (const g of globs) map[g] = 'deny'
+  const hosts = plan.network.deniedDomains.filter((h) => !h.startsWith('['))
+  const network: CodexProfile['network'] = o.app ? { enabled: true, allow_local_binding: true, domains: { localhost: 'allow', '127.0.0.1': 'allow' } }
+    : o.web ? { enabled: true, allow_local_binding: false, domains: { '*': 'allow', ...Object.fromEntries(hosts.map((h) => [h, 'deny' as const])) } } : { enabled: false }
+  return { filesystem: map, network }
+}
+
+/** 명령 줄의 -c 값 (TOML). JSON의 글 · 수 · 참거짓은 TOML과 같고, 표만 꼴이 다르다 */
+export function toml(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(toml).join(', ')}]`
+  if (v && typeof v === 'object') return `{ ${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)} = ${toml(x)}`).join(', ')} }`
+  return JSON.stringify(v)
+}

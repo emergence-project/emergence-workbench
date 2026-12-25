@@ -96,6 +96,8 @@ export interface Session {
   stopTask?: (id: string) => Promise<void>
   /** 환경의 벽(명세 138)을 세운 대화가 연 때의 폴더. 바뀌면 다음 지시 전에 닫고 다시 열고, 폴더를 뺐으면(stale) 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫는다 */
   folders?: ChatFolders & { lent: boolean }; stale?: true
+  /** 격리된 Codex 대화를 열 때의 「웹 보기」 (codexBox.ts). 바뀌면 다음 지시 전에 닫고 다시 연다 */
+  codexWeb?: boolean
   /** 멈춤을 눌러 차례를 끊는 중: 다음 result는 오류가 아니라 멈춤이다 */
   stopping?: boolean
 }

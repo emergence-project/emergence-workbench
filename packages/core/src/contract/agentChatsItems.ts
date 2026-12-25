@@ -325,6 +325,8 @@ export const ChatRow = z.object({
   needsEdit: z.boolean().optional(),
   /** 「노트 쓰기 허용」을 켬 (명세 112): 프로젝트 대화는 켰을 때만 노트 쓰기 도구를 받는다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
   noteTools: z.boolean().optional(),
+  /** 마지막으로 연 에이전트가 OS 격리 안에서 도는가 (명세 138). false면 화면에 「격리 없음」을 보인다. 없으면 아직 열지 않았다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  isolated: z.boolean().optional(),
   /** 앱이 일 하나만 시켜 연 대화 (명세 110, 서버 agentAsked.ts): 무엇을 시켰고 보고를 받았는지. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
   asked: ChatAsked.optional(),
   /** 이 대화가 고친 파일 (수정 검토로 간다) */

@@ -55,6 +55,7 @@ export function ChatBasic({ chat }: { chat: Chat }) {
         {chat.checks && <ChatCi checks={chat.checks} />}
         {chat.rid !== DEBATE_RID && <><dt>{t('받는 지침', 'Guidance')}</dt><dd><TextButton data-ui="대화가 받는 지침" data-tip={t('이 대화가 받는 규칙 · 스킬 · 훅', 'Rules, skills and hooks this conversation receives')} onClick={() => go(guideRoute({ kind: 'env', id: env }))}>{envName(env)} ›</TextButton></dd></>}
         <dt>{t('컴퓨터', 'Computer')}</dt><dd>{chat.machine ?? t('이 컴퓨터', 'This computer')}</dd>
+        {chat.isolated !== undefined && <><dt>{t('격리', 'Isolation')}</dt><dd data-ui="대화 격리" data-tip={chat.isolated ? t('명령은 이 환경의 폴더 안에서 묻지 않고 돕니다. 밖은 막습니다', 'Commands run in the folders of this environment without asking. Anything outside is blocked') : t('이 대화의 명령은 격리되지 않아 권한에 따라 묻습니다', 'Commands of this conversation are not isolated and ask as its permissions say')}>{chat.isolated ? t('격리됨', 'Isolated') : t('격리 없음', 'Not isolated')}</dd></>}
         {account && <><dt>{t('계정', 'Account')}</dt><dd data-ui="대화 계정" title={[account.email, account.plan].filter(Boolean).join(' · ') || undefined}>{account.name}{account.spend && <span className="muted"> · {t('API 사용량 청구', 'API usage billing')}</span>}</dd></>}
         {account?.spend && <><dt>{t('콘솔 지출', 'Console spend')}</dt><dd><SpendBar s={account.spend} /></dd></>}
         <dt>{t('시작', 'Started')}</dt><dd>{when(chat.created)} <span className="muted">· {t('마지막', 'last')} {when(chat.updated)}</span></dd>

@@ -100,6 +100,7 @@ fs.cpSync(path.join(root, 'apps/web/dist'), path.join(app, 'apps/web/dist'), { r
 // 3. 서식과 형식 문서
 step('서식 · 문서')
 fs.cpSync(path.join(root, 'templates'), path.join(app, 'templates'), { recursive: true })
+fs.cpSync(path.join(root, 'apps/server/codexbox'), path.join(app, 'apps/server/codexbox'), { recursive: true }) // 격리된 Codex 대화의 이음쇠 (명세 138, codexBox.ts)
 fs.mkdirSync(path.join(app, 'docs'), { recursive: true })
 // 이름 사전 docs/names.yaml (STATUS 할 일 16): 소개 › 참조 › 이름 사전과 MCP about이 앱 폴더(appFile)에서 읽는다
 for (const f of fs.readdirSync(path.join(root, 'docs'))) if (f.endsWith('.md') || f === 'names.yaml') fs.copyFileSync(path.join(root, 'docs', f), path.join(app, 'docs', f))

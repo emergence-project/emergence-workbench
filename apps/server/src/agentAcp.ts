@@ -19,6 +19,7 @@ import { gitIdentityEnv } from './git.js'
 import { ensureCodexAcp } from './codexAcp.js'
 import { stopChild } from './childStop.js'
 import { codexAppGuideConfig, codexBin } from './codexCli.js'
+import { codexBoxFor, type CodexBox } from './codexBox.js'
 import { HERE, t } from './i18n.js'
 import { mcpToolKinds } from './mcpToolKinds.js'
 
@@ -162,6 +163,9 @@ export function optionFor(options: unknown, allow: boolean): Json {
 /** 거절로 고른 것이 차례를 끝내는 것인가 (계속할 거절이 없을 때) */
 export const endsTurn = (picked: Json): boolean => { const o = rec(picked.outcome); return o.outcome === 'cancelled' || o.optionId === 'cancel' }
 
+/** 격리 안에서 이미 되는 도구: 격리된 대화가 이것을 물으면 격리 밖으로 나가겠다는 것이다 */
+const BOXED_IN = new Set(['Bash', 'Write', 'Edit', 'Read', 'Grep'])
+
 /** 지시 하나를 ACP 내용 조각으로 */
 function blocksOf(text: string, x: Turn, images: boolean): Json[] {
   return [{ type: 'text', text }, ...(images ? (x.images ?? []).map((i) => ({ type: 'image', mimeType: i.type, data: i.data })) : [])]
@@ -172,7 +176,7 @@ function blocksOf(text: string, x: Turn, images: boolean): Json[] {
 /** 대화마다 여는 앱 MCP 입구 (HTTP). 앱 서버가 듣는 중이 아니면(시험) 없음 */
 export type ChatMcp = (o: { appChat?: string; central?: boolean; chat?: string; gate: RunInput['canUseTool'] }) => { url: string; close(): void } | undefined
 
-function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, configDir?: string, appChat = false): ChildProcess {
+function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, configDir?: string, appChat = false, box?: CodexBox): ChildProcess {
   const cmd = acpCommand(spec, configDir)
   if (!cmd) {
     if (spec.id === 'codex' && configDir && codexBin(configDir)) throw new Error(t('Codex 연결부를 받지 못했습니다. 인터넷 연결을 확인하고 다시 보내 주세요', 'Could not download the Codex connector. Check the internet connection and send again'))
@@ -182,7 +186,7 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
   }
   // 앱을 고치는 Codex는 앱 밖과 같이 작업 폴더의 AGENTS.md · .agents/를 스스로 읽는다. 앱 저장소에서 도는 다른 대화(중앙 등)는 개발 지침을 읽지 않는다 (명세 133, codexCli.ts)
   const guide = spec.id === 'codex' && !appChat ? codexAppGuideConfig(cwd) : undefined
-  return spawn(cmd.file, cmd.args, { cwd, env: acpEnv({ ...gitIdentityEnv(), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }) }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true })
+  return spawn(cmd.file, cmd.args, { cwd, env: acpEnv({ ...gitIdentityEnv(), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true })
 }
 
 /** Codex: codex는 있는데 연결부를 아직 받지 않았으면 받고 띄운다 (codexAcp.ts, 시험의 가짜 에이전트는 건너뜀) */
@@ -255,7 +259,11 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
   return Object.assign(async function* run(input: RunInput): AsyncIterable<RunEvent> {
     const out = new Inbox<RunEvent>()
     await ready(spec, configDir)
-    const proc = launch(spec, input.cwd, input.env, configDir, !!input.appChat)
+    // Codex: 환경의 범위로 격리한다 (명세 138, codexBox.ts). 앱이 고정한 연결부일 때만. 확인하지 못하면 전의 길로 열고 격리되었다고 알리지 않는다
+    const cmd = spec.id === 'codex' && configDir ? acpCommand(spec, configDir) : undefined
+    const box = cmd?.bundled && cmd.env?.CODEX_PATH && configDir ? await codexBoxFor(input, configDir, cmd.env.CODEX_PATH, acpEnv({ ...gitIdentityEnv(), ...input.env })) : undefined
+    if (box) input.onSandbox?.(true, true, box.wall)
+    const proc = launch(spec, input.cwd, input.env, configDir, !!input.appChat, box)
     const kill = () => stopChild(proc)
     input.signal.addEventListener('abort', kill, { once: true })
     // 종류 표시가 없는 물음(토론방의 자리 · 검토자)은 글로만 답한다: 앱 도구를 붙이지 않는다 (12/5)
@@ -303,6 +311,8 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
       let ok: ToolDecision = { allow: true }
       for (const c of calls) {
         if (c.mcp || c.free || (c.tool === 'Bash' && !c.input.command && appCalls.has(call))) continue
+        // 격리된 Codex가 묻는 명령 · 고치기는 격리 밖에서 하겠다는 것이다: 판정에 넘기지 않고 거절한다 (이음쇠가 먼저 거절한다)
+        if (box && BOXED_IN.has(c.tool)) { ok = { allow: false, message: 'This conversation is isolated: nothing runs or writes outside its sandbox.' }; break }
         ok = await input.canUseTool(c.tool, c.input, call ? { call } : undefined)
         if (!ok.allow) break
       }
@@ -345,7 +355,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
         const started = Date.now()
         stopping = false
         context = undefined
-        const prompt = first && fresh ? `${input.brief}\n\n---\n\n${x.prompt}` : x.prompt
+        const prompt = first && fresh ? `${input.brief}${box ? `\n${box.brief}` : ''}\n\n---\n\n${x.prompt}` : x.prompt
         blocked = undefined
         let r = rec(await conn.request('session/prompt', { sessionId, prompt: blocksOf(prompt, x, images) }))
         // 앱이 명령 하나를 막았는데 에이전트가 차례를 통째로 취소했으면, 까닭을 알리고 그 명령 없이 이어 가게 한다 (두 번까지)

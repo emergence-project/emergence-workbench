@@ -72,7 +72,7 @@ function NoWalls({ env }: { env: ChatEnv }) {
 export function EnvList({ envs }: { envs: Env[] }) {
   return <section data-ui="환경 목록">
     <SecHead><h2>{t('환경', 'Environments')}</h2></SecHead>
-    <p className="set-desc">{t('격리된 Claude 대화가 묻지 않고 쓰는 폴더입니다. 홈의 다른 폴더와 다른 디스크는 읽지 못합니다.', 'Folders that isolated Claude conversations use without asking. They cannot read other folders in your home or other disks.')}</p>
+    <p className="set-desc">{t('격리된 대화가 묻지 않고 쓰는 폴더입니다. 홈의 다른 폴더와 다른 디스크는 읽지 못합니다.', 'Folders that isolated conversations use without asking. They cannot read other folders in your home or other disks.')}</p>
     <div className="set-rows ap-list env-list">
       {envs.map((e) => <button key={e.env} type="button" className="ap-row" data-ui="환경 줄" data-ui-item={ENVS[e.env].name} onClick={() => go({ page: 'settings', part: 'agents', sub: 'environments', item: e.env })}>
         <span className="ap-main">

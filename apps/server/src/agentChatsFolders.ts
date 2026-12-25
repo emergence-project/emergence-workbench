@@ -1,10 +1,14 @@
 // 대화와 환경의 폴더 (명세 138): 대화가 읽고 쓰는 폴더를 정하고, 폴더가 바뀌면 열어 둔 에이전트를 다시 연다. 벽은 envFolders.ts가 세운다
+import { autoOf } from '@rw/core'
+import { CENTRAL_RID, type CommitFilesBody, type FilesCommitted } from '@rw/core/contract/agentChats'
 import { t } from './i18n.js'
 import { AgentChatsBase, now, type Session, type Stored } from './agentChatsBase.js'
 import { within } from './agentPlaces.js'
 import { defaultConfigDir } from './appKey.js'
 import { personalReadable } from './appWorktree.js'
 import { realAt } from './envFolderParts.js'
+import { commitInBox } from './codexCommit.js'
+import { WorkbenchError } from './workbench.js'
 import { foldersLost, holdsWall, sameAccess, wallBrief, type ChatFolders } from './envFolders.js'
 
 export abstract class AgentChatsFolders extends AgentChatsBase {
@@ -23,6 +27,7 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
   }
   /** 열어 둔 에이전트의 벽이 지금 환경의 폴더와 같은가. 벽을 세우지 않은 에이전트는 늘 같다고 본다. 뒤에서 명령이 돌면 끝난 뒤로 미룬다: 다시 열면 그 계산이 끊긴다 */
   protected sameFolders(c: Stored, s: Session): boolean {
+    if (s.codexWeb !== undefined && s.codexWeb !== autoOf(c).web) return false
     const now = s.folders && this.foldersOf(c)
     return !s.folders || (!!now && sameAccess(s.folders, now) && s.folders.lent === now.lent) || (!!c.live && (c.tasks ?? 0) > 0)
   }
@@ -34,6 +39,12 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
       if (!this.settled(c)) s.stale = true
       else this.close(s)
     }
+  }
+  /** 앱이 대신 커밋하는 대화인가: 격리된 채 열려 있는 Codex 연구 대화 (그때만 commit_files 도구를 준다). 격리가 없으면 전처럼 명령의 판정을 거쳐 스스로 커밋한다 */
+  commits(id: string): boolean { const c = this.chats.get(id); return !!c && !this.workOf(c) && c.rid !== CENTRAL_RID && c.write !== 'read' && this.sessions.get(id)?.codexWeb !== undefined }
+  async commitFiles(id: string, b: CommitFilesBody): Promise<FilesCommitted> {
+    if (!this.commits(id)) throw new WorkbenchError(409, t('이 대화는 앱이 대신 커밋하지 않습니다', 'The app does not commit for this conversation'))
+    return commitInBox(this.cwdOf(this.must(id)), defaultConfigDir(), b.files, b.message)
   }
   /** 지침에 적을 이 대화의 폴더. 앱 설정 폴더 안의 피드백 자리는 Claude Code의 거절 규칙이 막아 알리지 않는다 (readRules) */
   protected wallText(c: Stored, f: ChatFolders): string {

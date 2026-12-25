@@ -24,7 +24,7 @@ code: [apps/web/src/EnvFolders.tsx, apps/server/src/routes/envFolders.ts, apps/s
   - 제거하면 목록에서만 빠지고 폴더는 그대로 있습니다.
 - 추가한 폴더는 열린 대화도 다음 지시부터 씁니다. 뒤에서 도는 명령이 있으면 그 명령이 끝난 뒤의 지시부터입니다. 제거하면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫습니다. 다음 차례부터 막힙니다.
 - 격리가 걸리지 않는 환경은 목록에 「격리 없음」이 보이고, 연 쪽에 폴더 목록이 쓰이지 않는다고 적습니다. 앱 개발은 [대화 기본 설정](#/about/settings/conversation-defaults)에서 격리를 켭니다.
-- 지금은 맥에서 격리된 Claude 대화만 이 목록을 따릅니다.
+- 지금은 맥에서 격리된 Claude · Codex 대화만 이 목록을 따릅니다. 대화마다 격리되었는지는 「이 대화」의 기본정보에 보입니다.
 - 값은 이 컴퓨터의 설정 파일(`config.yaml`)에 있고 다른 컴퓨터와 맞추지 않습니다. 개인 저장소를 정해 두었으면 그 파일의 사본이 이 컴퓨터의 자리에 백업되므로, 폴더 경로도 비공개 개인 저장소에 올라갑니다. 연구 저장소에는 올라가지 않습니다.
 ### 목적
 - 격리한 대화가 어느 폴더를 읽고 수정하는지 사용자가 알고 정할 수 있어야 합니다.
@@ -58,7 +58,7 @@ code: [apps/web/src/EnvFolders.tsx, apps/server/src/routes/envFolders.ts, apps/s
   - Removing takes it off the list only; the folder itself is unchanged.
 - Open conversations use an added folder from the next message, or from the first message after their background commands end. When a folder is removed, a resting conversation closes at once, and a working one closes after its current turn and its background commands end. The folder is blocked from the next turn.
 - An environment without isolation shows "Not isolated" in the list, and its page says the folder list is not used. For App development, isolation is turned on in [Conversation defaults](#/about/settings/conversation-defaults).
-- For now only isolated Claude conversations on a Mac follow this list.
+- For now only isolated Claude and Codex conversations on a Mac follow this list. Basic info in This conversation shows whether a conversation is isolated.
 - The values are in this computer's settings file (`config.yaml`) and are not matched with other computers. If you set a personal repository, a copy of that file is backed up in this computer's place there, so the folder paths go to that private repository too. They are not pushed to a research repository.
 ### Purpose
 - The user must be able to know and decide which folders an isolated conversation reads and edits.

@@ -129,6 +129,12 @@ export type RecordDraft = z.infer<typeof RecordDraft>
 export const RewindBody = z.object({ point: z.string().min(1) }).strict()
 export const Rewound = z.object({ chat: Chat, text: z.string(), attach: z.array(Attach).optional(), files: z.number().optional() }).strict()
 
+// ---------- 격리된 Codex 대화의 커밋 (명세 138, 앱 MCP commit_files) ----------
+export const CommitFilesBody = z.object({ files: z.array(z.string().min(1).max(1000)).min(1).max(200), message: z.string().trim().min(1).max(4000) }).strict()
+export type CommitFilesBody = z.infer<typeof CommitFilesBody>
+export const FilesCommitted = z.object({ commit: z.string() }).strict()
+export type FilesCommitted = z.infer<typeof FilesCommitted>
+
 // ---------- 앱 고치기 대화: 앱이 대신 하는 일 (에이전트는 앱 MCP app_submit · app_checks로 부른다) ----------
 
 /** 바뀐 것을 커밋해 올리고 PR을 연다 (이미 있으면 그 PR에 더한다). title = 한국어 한 줄 */

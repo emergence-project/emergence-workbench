@@ -738,7 +738,7 @@ try {
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
         const items = body?.chat?.items.filter((x) => x.kind !== 'compact').map((x) => (x.kind === 'result' ? { kind: 'result', at: x.at, ok: x.ok, seconds: x.seconds, tokens: x.tokens, ...(x.context && { context: { used: 48_000, window: 272_000 } }) } : x))
-        return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', model: 'default', items } } : body })
+        return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', isolated: true, model: 'default', items } } : body })
       })
     }
     // 설정 › LaTeX 「TeX」 절 · 서식 설정의 묻는 줄 · 계정 › TeX 줄 (명세 84, 12/12 고친 시안): TeX 상태와 설치된 목록은 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)

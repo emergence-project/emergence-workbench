@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { autoOf } from '@rw/core'
 import type { EnvFoldersView } from '@rw/core/contract/envFolders'
 import { AgentChats, type AgentRunner, type RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
@@ -41,6 +42,27 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
   const open = async (rid: string, text = '첫째') => { const c = chats.create({ rid, text }); return c.id }
   const idle = (id: string) => vi.waitFor(() => expect(chats.get(id)!.state).toBe('idle'))
   const texts = (id: string) => chats.get(id)!.items.flatMap((i) => (i.kind === 'text' ? [i.text] : []))
+
+  it('Codex 대화: 격리되었는지 적고, 앱이 대신 커밋하는 것은 격리된 연구 대화뿐이고, 「웹 보기」가 바뀌면 다음 지시 때 다시 연다 (PR 4)', async () => {
+    const mk = () => new AgentChats({ dir, runner: async function* () { throw new Error('claude') }, others: { codex: runner }, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]! })
+    chats = mk()
+    const id = chats.create({ rid: 'p', text: '첫째', mode: 'auto', agent: 'codex' }).id
+    await idle(id)
+    expect([chats.get(id)!.isolated, chats.commits(id), seen.length]).toEqual([true, true, 1])
+    await expect(chats.commitFiles(id, { files: ['workbench/x'], message: 'm' })).rejects.toThrow('workbench/x')
+    const web = seen[0]!.web!
+    chats.settings(id, { auto: { ...autoOf(chats.get(id)!), web: !web } })
+    chats.send(id, { text: '둘째' }); await vi.waitFor(() => expect(texts(id)).toHaveLength(2)); await idle(id)
+    expect(seen.map((x) => x.web)).toEqual([web, !web])
+    const read = chats.create({ rid: 'p', text: '첫째', mode: 'auto', agent: 'codex', write: 'read' }).id, central = chats.create({ rid: '_central', text: '첫째', mode: 'auto', agent: 'codex' }).id
+    await idle(read); await idle(central)
+    expect([chats.commits(read), chats.commits(central)]).toEqual([false, false])
+    walled = false
+    const bare = chats.create({ rid: 'p', text: '첫째', mode: 'auto', agent: 'codex' }).id
+    await idle(bare)
+    expect([chats.get(bare)!.isolated, chats.commits(bare)]).toEqual([false, false])
+    await expect(chats.commitFiles(bare, { files: ['a'], message: 'm' })).rejects.toThrow()
+  })
 
   it('쉬는 대화: 폴더를 빼면 바로 닫고 다음 차례부터 막는다. 다른 환경의 대화는 그대로다', async () => {
     const p = await open('p'), other = await open('_central')

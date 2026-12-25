@@ -161,7 +161,7 @@ export class SharedChats extends MockupChats {
     const out: Record<string, string> = {}
     for (const c of this.chats.values()) {
       // 기다리는 카드(wait · waiting)는 올리지 않는다: 읽는 쪽이 버리는 칸이고, 새 값(시안 mockup)이 옛 버전에서 줄 전체를 못 읽게 한다 (11/30)
-      const { wait: _w, waiting: _wt, noteTools: _n, asked: _a, handedTo: _h, ...row } = rowOf(c)
+      const { wait: _w, waiting: _wt, noteTools: _n, isolated: _i, asked: _a, handedTo: _h, ...row } = rowOf(c)
       // 작업 설명은 row · items 곁의 새 칸(workBoard)으로 올린다: 옛 버전은 row와 items만 읽어 이 칸을 그냥 지나친다 (명세 127 PR 2)
       const workBoard = this.sharedWork(c)
       out[c.id] = JSON.stringify({ row: { ...row, state: LIVE.has(row.state) ? 'idle' : row.state }, items: shareItems(itemsOf(this.deps.dir, c)), ...(workBoard && { workBoard }) })

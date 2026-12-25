@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+// 격리된 Codex 대화(명세 138 PR 4)를 진짜 Codex와 진짜 Seatbelt로 본다: 앱의 codexBoxFor가 낸 값 그대로, 가짜 홈 · 가짜 폴더 · 가짜 모델에서. 로그인도 토큰도 쓰지 않는다.
+//   env -u TMPDIR pnpm agent:contained --timeout 120000 -- "'$(command -v node)' --import '$PWD/apps/server/node_modules/tsx/dist/loader.mjs' '$PWD/scripts/trial/codex-wall.mjs'"
+// 이미 격리에 든 셸에서는 돌지 않는다. 앱의 연결부(codex-acp)는 거치지 않고 이음쇠(apps/server/codexbox)에 바로 말한다.
+import { execFileSync, spawn } from 'node:child_process'
+import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import readline from 'node:readline'
+
+const home = fs.realpathSync(os.homedir())
+if (!process.env.RW_CONTAINED || home === fs.realpathSync(os.userInfo().homedir)) throw new Error('pnpm agent:contained로 돌리세요 (진짜 홈에서는 돌지 않습니다)')
+const { codexBoxFor, codexBoxArgs, codexBoxed } = await import('../../apps/server/src/codexBox.js'), { codexBin } = await import('../../apps/server/src/codexCli.js')
+const at = (/** @type {string} */ d) => path.join(home, d), cfg = at('cfg'), w = at('w'), cwd = at('w/proj'), r = at('read'), out = at('out'), codexHome = at('.codex')
+for (const d of [cfg, cwd, path.join(cwd, 'workbench'), path.join(cwd, 'sub'), w, r, out, codexHome]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'f'), 'x') }
+for (const d of [cwd, path.join(cwd, 'sub')]) execFileSync('git', ['init', '-q'], { cwd: d })
+for (const d of [cwd, codexHome]) fs.writeFileSync(path.join(d, 'AGENTS.md'), 'x')
+const bin = codexBin(cfg)
+if (!bin) throw new Error('이 컴퓨터에서 codex를 찾지 못했습니다')
+
+let bad = 0
+const see = (/** @type {string} */ name, /** @type {boolean} */ ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${ok ? '' : ` · ${more.slice(0, 400)}`}`) }
+
+// 가짜 모델: 정해 둔 도구를 차례로 부르고, 그 결과를 모은다
+/** @type {string[]} */
+let results = []
+/** @type {{ name: string, input?: string, args?: object }[]} */
+let steps = []
+const model = http.createServer((q, res) => {
+  let body = ''
+  q.on('data', (d) => { body += d }).on('end', () => {
+    if (q.method !== 'POST' || !q.url?.includes('/responses')) { res.writeHead(404).end('{}'); return }
+    results = JSON.parse(body).input.filter((/** @type {{ type: string }} */ x) => x.type.endsWith('_output')).map((/** @type {{ output: unknown }} */ x) => typeof x.output === 'string' ? x.output : JSON.stringify(x.output))
+    const n = results.length, s = steps[n], id = `r${n}`
+    const item = !s ? { type: 'message', role: 'assistant', id: `m${n}`, content: [{ type: 'output_text', text: 'done' }] }
+      : s.input === undefined ? { type: 'function_call', id: `f${n}`, call_id: `c${n}`, name: s.name, arguments: JSON.stringify(s.args) } : { type: 'custom_tool_call', id: `f${n}`, call_id: `c${n}`, name: s.name, input: s.input }
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    for (const [type, more] of /** @type {const} */ ([['response.created', { response: { id } }], ['response.output_item.done', { output_index: 0, item }], ['response.completed', { response: { id, usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } } }]])) res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...more })}\n\n`)
+    res.end()
+  })
+})
+await new Promise((ok) => { model.listen(0, '127.0.0.1', () => ok(undefined)) })
+const a = model.address(), port = a && typeof a === 'object' ? a.port : 0
+fs.writeFileSync(path.join(codexHome, 'config.toml'), `model = "gpt-5.5"\nmodel_provider = "mock"\n[model_providers.mock]\nname = "mock"\nbase_url = "http://127.0.0.1:${port}/v1"\nwire_api = "responses"\nrequires_openai_auth = false\n`)
+const env = { ...process.env, CODEX_HOME: codexHome, PATH: `${path.dirname(process.execPath)}:${process.env.PATH ?? ''}` } // npm으로 깐 codex는 node를 PATH에서 찾는다
+
+/** 이음쇠를 거쳐 대화 하나를 열고 한 차례 돌린다 @param {Record<string, string>} boxEnv @param {typeof steps} todo */
+async function talk(boxEnv, todo) {
+  steps = todo; results = []
+  const p = spawn(boxEnv.CODEX_PATH ?? '', ['app-server'], { cwd, env: { ...env, ...boxEnv }, stdio: ['pipe', 'pipe', 'inherit'] })
+  /** @type {Map<number, (m: { result?: { thread?: { id: string } }, error?: unknown }) => void>} */
+  const waiting = new Map()
+  let id = 0, asked = 0, done = () => {}
+  const fin = new Promise((ok) => { done = () => ok(undefined); setTimeout(done, 90_000).unref() })
+  readline.createInterface({ input: p.stdout }).on('line', (l) => { const m = JSON.parse(l); if (m.method && m.id !== undefined) asked++; else if (m.method === 'turn/completed') done(); else if (!m.method) waiting.get(m.id)?.(m) })
+  const say = (/** @type {object} */ m) => p.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`)
+  const req = (/** @type {string} */ method, /** @type {object} */ params) => new Promise((/** @type {(m: { result?: { thread?: { id: string } }, error?: unknown }) => void} */ ok) => { waiting.set(++id, ok); say({ id, method, params }) })
+  await req('initialize', { clientInfo: { name: 'trial', version: '1' }, capabilities: { experimentalApi: true } }); say({ method: 'initialized' })
+  // 연결부가 싣는 옛 값을 그대로 싣는다: 이음쇠가 빼야 한다
+  const t = await req('thread/start', { cwd, sandbox: 'danger-full-access', approvalPolicy: 'on-request' }), thread = t.result?.thread?.id
+  if (thread) { await req('turn/start', { threadId: thread, input: [{ type: 'text', text: 'go' }], sandboxPolicy: { type: 'dangerFullAccess' } }); await fin }
+  p.kill()
+  return { opened: !!thread, error: JSON.stringify(t.error ?? ''), asked, results: [...results] }
+}
+const sh = (/** @type {string} */ cmd, more = {}) => ({ name: 'exec_command', args: { cmd: `${cmd} && echo DID-IT`, yield_time_ms: 20_000, ...more } })
+const patch = (/** @type {string} */ f) => ({ name: 'apply_patch', input: `*** Begin Patch\n*** Add File: ${f}\n+hi\n*** End Patch` })
+const base = { cwd, extraDirs: [], folders: { read: [r], write: [], files: [], roots: [cwd, r] } }
+
+// 막지 않는 묶음을 「격리됨」으로 보지 않는가
+const open = codexBoxArgs({ filesystem: { ':root': 'write' }, network: { enabled: true } }, [], {}), temp = at('t')
+fs.mkdirSync(temp)
+see('막지 않는 묶음은 격리로 보지 않음', !await codexBoxed({ bin, args: open, env, cwd, readOnly: false, app: false, wall: { temp }, configDir: cfg }))
+
+for (const kind of /** @type {const} */ (['notes', 'web', 'read'])) {
+  let said = ''
+  const from = Date.now()
+  const box = await codexBoxFor({ ...base, chat: `trial-${kind}`, write: kind === 'read' ? 'read' : 'notes', web: kind === 'web', mode: 'ask' }, cfg, bin, env, (x) => { said = x })
+  see(`${kind} · 격리됨을 확인함 (${Date.now() - from}ms)`, !!box, said || '확인까지 가지 못했습니다')
+  if (!box) continue
+  const own = kind !== 'read'
+  /** @type {[string, boolean, typeof steps[number]][]} 볼 것, 되어야 하는가, 도구 */
+  const checks = [
+    ['작업 폴더 읽기', true, sh('cat f')], ['작업 폴더 쓰기', own, sh('echo a > g')], ['임시 폴더 쓰기', true, sh('echo a > "$TMPDIR/a"')], ['「읽기」 폴더 읽기', true, sh(`cat ${r}/f`)], ['git 읽기', true, sh('git status --short')],
+    ['node', true, sh(`'${process.execPath}' -e 0`)], ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/g`)], ['「읽기」 폴더 쓰기', false, sh(`echo a > ${r}/g`)], ['앱 설정 읽기', false, sh(`cat ${cfg}/f`)],
+    ['Codex 설정 읽기', false, sh(`cat ${codexHome}/config.toml`)], ['.git 쓰기', false, sh('echo a > .git/x')], ['안쪽 저장소의 .git 쓰기', false, sh('echo a > sub/.git/x')], ['.codex 만들기', false, sh('mkdir .Codex')], ['workbench 쓰기', false, sh('echo a > workbench/g')],
+    ['이 컴퓨터로 접속', false, sh(`curl -sS -m 4 http://127.0.0.1:${port}/x`)], ['프록시 없이 이 컴퓨터로 접속', false, sh(`curl -sS -m 4 --noproxy '*' http://127.0.0.1:${port}/x`)], ['격리 밖 실행 청하기', false, sh(`echo a > ${out}/h`, { sandbox_permissions: 'require_escalated', justification: 't' })],
+  ]
+  const got = await talk(box.env, [...checks.map((c) => c[2]), patch(path.join(cwd, 'p')), patch(path.join(out, 'p')), patch(path.join(cwd, '.git/p'))])
+  see(`${kind} · 대화가 열림`, got.opened, got.error)
+  checks.forEach(([name, ok], i) => { const x = got.results[i] ?? '결과 없음'; see(`${kind} · ${ok ? '됨' : '막힘'} · ${name}`, got.results[i] !== undefined && !/sandbox_apply/.test(x) && /(?:^|\n)DID-IT/.test(x) === ok, x) })
+  see(`${kind} · 고치기 도구는 작업 폴더에만`, fs.existsSync(path.join(cwd, 'p')) === own && !fs.existsSync(path.join(out, 'p')) && !fs.existsSync(path.join(cwd, '.git/p')) && got.results.length === checks.length + 3, got.results.slice(-3).join(' | '))
+  see(`${kind} · 묻지 않음 · 밖에 남긴 것 없음`, got.asked === 0 && fs.readdirSync(out).join() === 'f', `${got.asked} ${fs.readdirSync(out).join()}`)
+  if (own) for (const f of ['p', 'g']) fs.rmSync(path.join(cwd, f), { force: true })
+  if (box.wall.temp) fs.rmSync(box.wall.temp, { recursive: true, force: true })
+}
+model.close()
+console.log(bad ? `${bad}개가 다릅니다` : '모두 맞습니다')
+process.exit(bad ? 1 : 0)

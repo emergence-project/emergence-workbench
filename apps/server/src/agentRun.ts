@@ -26,6 +26,8 @@ export interface RunInput {
   extraDirs: string[]
   /** 환경의 폴더 (명세 138). 맥의 격리가 걸리면 extraDirs 대신 이것만 읽고, 아니면 쓰지 않는다. lent = 파일 도구로 고칠 연구 프로젝트의 자리가 있다 (agentLent.ts) */
   folders?: ChatFolders; lent?: boolean
+  /** 「웹 보기」가 켜졌나: 격리된 Codex 대화는 접속을 물을 길이 없어 열 때 정한다 (codexBox.ts) */
+  web?: boolean
   /** 대화를 열 때 주는 짧은 안내 (범위 · 단계 · 다른 대화가 잡은 파일) */
   brief: string
   write: ChatWrite

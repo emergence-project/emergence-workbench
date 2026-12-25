@@ -29,12 +29,12 @@ const anyCase = (s: string) => s.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase(
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** git이 저절로 하는 일 가운데 작업 폴더의 것을 따라가는 것을 끈다. 서명은 열쇠를 읽어야 해서 하지 않는다 (격리 안의 커밋도 같다) */
-const QUIET = ['core.fsmonitor=false', 'core.hooksPath=/dev/null', 'submodule.recurse=false', 'fetch.recurseSubmodules=false', 'push.recurseSubmodules=no', 'gc.auto=0', 'maintenance.auto=false', 'commit.gpgSign=false']
+export const QUIET = ['core.fsmonitor=false', 'core.hooksPath=/dev/null', 'submodule.recurse=false', 'fetch.recurseSubmodules=false', 'push.recurseSubmodules=no', 'gc.auto=0', 'maintenance.auto=false', 'commit.gpgSign=false']
   .flatMap((c) => ['-c', c])
 
 /** 이 컴퓨터의 git: 맥의 /usr/bin/git은 진짜를 찾아 돌리는 껍데기라 진짜 자리를 쓴다 */
 let found: { git: string; dir: string } | undefined
-function gitHere(): { git: string; dir: string } {
+export function gitHere(): { git: string; dir: string } {
   if (!found) {
     const dir = real(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim())
     found = { dir, git: real(path.join(dir, 'git')) }

@@ -274,9 +274,9 @@ export class WallError extends WorkbenchError {}
  * 실행기가 부르는 것: 격리가 실제로 걸릴 대화에만 벽을 만든다 (도구 폴더 · 이 대화의 임시 폴더 · 더한 폴더의 훅까지).
  * 이 대화의 임시 폴더를 둘 수 없으면 대화를 열지 않고 까닭을 알린다: 함께 쓰는 폴더로 물러서면 다른 대화의 출력이 보인다
  */
-export async function wallForRun(input: Pick<RunInput, 'cwd' | 'folders' | 'appChat' | 'central' | 'write' | 'env'>, configDir: string, session: string, cache?: string): Promise<Wall | undefined> {
+export async function wallForRun(input: Pick<RunInput, 'cwd' | 'folders' | 'appChat' | 'central' | 'write' | 'env'>, configDir: string, session: string, cache?: string, agent: 'claude' | 'codex' = 'claude'): Promise<Wall | undefined> {
   if (!input.folders || !walls(input.cwd, !!input.appChat)) return undefined
-  const old = claudeTooOld()
+  const old = agent === 'claude' ? claudeTooOld() : undefined
   if (old) throw new WallError(409, t(`이 대화를 격리하려면 Claude Code ${WALL_CLAUDE} 이상이 필요합니다. 지금은 ${old}입니다. Claude Code를 업데이트한 뒤 다시 보내세요`, `Isolating this conversation needs Claude Code ${WALL_CLAUDE} or later; this computer has ${old}. Update Claude Code, then send again`))
   const temp = ownTemp(session), account = input.env?.CLAUDE_CONFIG_DIR
   if (!temp) throw new WallError(409, t(`이 대화의 임시 폴더를 만들지 못해 열지 않았습니다. ${ownTemps()} 폴더가 내 것이고 나만 쓸 수 있는지 확인하세요`, `Could not make this conversation's temporary folder, so it was not opened. Check that ${ownTemps()} belongs to you and only you can use it`))
