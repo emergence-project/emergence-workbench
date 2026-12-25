@@ -11,7 +11,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { secondsName } from './WorkLog'
-import { asksMe, inBackground, shownState } from './agentSeen'
+import { asksMe, fixesMe, inBackground, shownState } from './agentSeen'
 import { openChangeFile } from './AgentChanges'
 import { InlineEdits } from './InlineEdits'
 import { ReviewButton, ReviewCard } from './AgentReview'
@@ -233,7 +233,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
   // 상태는 제목 앞 점 하나 (11/30 화면 결정 2a A: 대화 목록 줄과 같은 자리, 이름은 가리키면). 차례가 끝난 대화는 점이 없고 옆의 해결 아이콘이 그 뜻
   const shown = shownState(chat)
   const projects = useProjects()
-  const mark = asksMe(chat) ? <span className="turn-dot" role="img" aria-label={tip} title={tip} />
+  const mark = asksMe(chat) || fixesMe(chat) ? <span className="turn-dot" role="img" aria-label={tip} title={tip} />
     : shown === 'running' || shown === 'waiting' || shown === 'error' ? <ChatStateMark state={shown} name={!compact && inBackground(chat) ? STATE_NAME.running : tip} /> : null
   return (<>
     <div className="ac-head" data-ui="대화 헤더">

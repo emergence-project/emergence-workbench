@@ -3,7 +3,7 @@
  * 여는 것은 맡기기(agentTake.ts takeSpec), 한도에서 잇는 것은 agentNextChats.ts, 검토는 agentCentralReview.ts의 것을 그대로 쓴다. 허락 카드에는 답하지 않는다
  */
 import { pendingAlarm } from './agentAlarm.js'
-import { lastError } from './agentBoard.js'
+import { lastError } from './agentLastError.js'
 import { LIVE, waitCard, type Stored } from './agentChatsBase.js'
 import { ConfirmChats } from './agentConfirmCard.js'
 import { lineOf, pendingWait } from './agentJobs.js'

@@ -12,7 +12,7 @@ import type { TaskListRow } from './taskList'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { store } from './store'
-import { asksMe, inBackground, isUnseen, myTurn, shownState, useSeen } from './agentSeen'
+import { asksMe, fixesMe, inBackground, isUnseen, myTurn, shownState, toAnswer, useSeen } from './agentSeen'
 import { flash } from './flash'
 import { appInView } from './bannerQueue'
 import { armSound, claimSound, newlyAsks, soundForUser, soundPlan } from './chatSound'
@@ -47,7 +47,9 @@ export const waitLine = (w: ChatRow['waiting']) => (w ? `${WAIT_HEAD[w.kind]()}:
 /** 줄 선 대화는 「대기 n번째」 (11/20 시안 1절: 상태 이름 「일하는 중」→「작업 중」 · 「끝남」→「종료」 · 「줄 섬」→「대기」) */
 /** 차례를 마치고 사용자 답을 기다리는 피드백 대화 (12/2 「피드백 하나에 대화 하나 · 쉼」, 서버 core feedbackRests): 자리를 차지하지 않고, 답이 오면 같은 대화가 이어 받는다 */
 export const REST_NAME = () => t('쉼', 'Idle')
-export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback' | 'unopened' | 'handedTo'>>) => (c.unopened ? t('열면 기본 점검 시작', 'Starts its check when opened') : c.wait || asksMe(c) ? USER_WAIT() : c.handedTo ? t('넘김', 'Handed over') :c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
+/** 로그인이 풀려 멈춘 대화: 사용자가 로그인해야 이어 간다 (할 일 104) */
+const LOGIN_NAME = () => t('오류 · 로그인 필요', 'Error · sign-in needed')
+export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback' | 'unopened' | 'handedTo' | 'fix'>>) => (c.unopened ? t('열면 기본 점검 시작', 'Starts its check when opened') : c.wait || asksMe(c) ? USER_WAIT() : fixesMe(c) ? LOGIN_NAME() : c.handedTo ? t('넘김', 'Handed over') : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
 
 /** 대화 상태: 작업 중은 진행 점, 사용자 차례(허락 · 계획)는 주황 점, 오류는 위험 색 글자, 나머지는 옅은 이름 */
 export function ChatStateMark({ state, label, name: given }: { state: ChatState; label?: boolean; name?: string }) {
@@ -100,8 +102,9 @@ export const rank = (c: ChatRow) => (myTurn(c) ? 0 : isLive(c.state) || inBackgr
 
 /** 줄의 상태 점: 사용자 차례 · 열어 보지 않은 끝은 주황 점, 그 밖은 ChatStateMark (작업 중 파랑 · 오류 빨강, 종료 · 대기는 없음) */
 export function ChatLineDot({ c }: { c: ChatRow }) {
-  return asksMe(c) ? <span className="turn-dot" role="img" aria-label={USER_WAIT()} title={t('사용자 대기: 에이전트가 묻고 답을 기다리는 대화', 'Your turn: the agent asked and waits for your answer')} />
-    : isUnseen(c) ? <span className="turn-dot" role="img" aria-label={t('확인하지 않음', 'Not checked')} title={t('끝났는데 아직 열어 보지 않은 대화', 'Finished and not opened yet')} />
+  return fixesMe(c) ? <span className="turn-dot" role="img" aria-label={LOGIN_NAME()} title={t('사용자 대기: 로그인해야 이어 가는 대화', 'Your turn: sign in to continue this conversation')} />
+    : asksMe(c) ? <span className="turn-dot" role="img" aria-label={USER_WAIT()} title={t('사용자 대기: 에이전트가 묻고 답을 기다리는 대화', 'Your turn: the agent asked and waits for your answer')} />
+    : isUnseen(c) && c.state !== 'error' ? <span className="turn-dot" role="img" aria-label={t('확인하지 않음', 'Not checked')} title={t('끝났는데 아직 열어 보지 않은 대화', 'Finished and not opened yet')} />
     : <ChatStateMark state={shownState(c)} name={stateName(c)} />
 }
 
@@ -259,10 +262,8 @@ export function useAgentNotify(): void {
 }
 
 /** 레일 배지 · 사이드바 에이전트 줄이 세는 대화: 보관하지 않은 것, 중앙은 목록에 보이는 하나만 (보이지 않는 옛 중앙 · 이 맥의 중앙은 세지 않는다) */
-type Counted = Pick<ChatRow, 'rid' | 'state' | 'archived'> & Partial<Pick<ChatRow, 'wait' | 'asks' | 'local'>>
+type Counted = Pick<ChatRow, 'rid' | 'state' | 'archived'> & Partial<Pick<ChatRow, 'wait' | 'asks' | 'fix' | 'local'>>
 const countedChats = <T extends Counted>(list?: T[]) => list?.filter((c) => !c.archived && (c.rid !== CENTRAL_RID || !c.local)) ?? []
-/** 답할 대화: 허락 · 계획을 기다리거나 에이전트가 묻고 끝냄 (알림 종과 같은 셈, 11/27 결정) */
-export const toAnswer = (c: Counted) => c.state === 'waiting' || !!c.wait || asksMe(c)
 /** 이 프로젝트에서 답할 대화 수 (사이드바 에이전트 줄, 명세 59): 레일과 같은 셈을 이 프로젝트의 대화로 좁힌다. 함께 보는 대화(scope.also)는 그 프로젝트의 수라 세지 않는다 */
 export const answerCount = (list: Counted[] | undefined, rid: string) => countedChats(list).filter((c) => c.rid === rid && toAnswer(c)).length
 export function useProjectAnswerCount(rid: string): number {
@@ -274,9 +275,9 @@ export function AgentRailCount() {
   const list = useChatList().data?.chats
   useSeen()
   const shown = countedChats(list)
-  // 답할 것만 주황 수, 끝났는데 열어 보지 않은 대화 · 오류는 파랑 점(소식)
+  // 답할 것만 주황 수, 끝났거나 오류로 멈췄는데 열어 보지 않은 대화는 파랑 점(소식)
   const n = shown.filter(toAnswer).length
-  const news = shown.filter((c) => !toAnswer(c) && (c.state === 'error' || isUnseen(c))).length
-  if (n) return <span {...countBadge(n)} title={t(`답할 대화 ${n}개 (허락 · 계획을 기다리거나 에이전트가 물음)`, `${plural(n, 'conversation')} to answer (waiting for approval or a plan, or the agent asked)`)} />
+  const news = shown.filter((c) => !toAnswer(c) && isUnseen(c)).length
+  if (n) return <span {...countBadge(n)} title={t(`답할 대화 ${n}개 (허락 · 계획을 기다리거나 에이전트가 물음, 로그인이 필요함)`, `${plural(n, 'conversation')} to answer (waiting for approval or a plan, the agent asked, or sign-in needed)`)} />
   return news ? <span className="rail-new" role="img" aria-label={t(`새 소식이 있는 대화 ${news}개`, `${plural(news, 'conversation')} with news`)} title={t(`새 소식이 있는 대화 ${news}개 (끝났는데 열어 보지 않음 · 오류)`, `${plural(news, 'conversation')} with news (finished and not opened, or stopped with an error)`)} /> : null
 }

@@ -15,15 +15,19 @@ describe('알림 종의 에이전트 알림', () => {
     const seen: Seen = { since: '2026-11-20T00:00:00Z', ids: { opened: '2026-11-20T11:00:00Z' } }
     const chats = [chat('ask', 'waiting'), chat('broke', 'error'), chat('done', 'idle'), chat('opened', 'idle'), chat('work', 'running'), chat('old', 'idle', { archived: true })]
     const agent = noticesOf({ chats, unseen: (c) => isUnseenIn(seen, c) }, now).filter((n) => n.kind === 'chat')
-    expect(agent.map((n) => n.text).sort()).toEqual(['「ask」 사용자 대기', '「broke」 오류', '「done」 종료 · 아직 열어 보지 않음'])
+    expect(agent.map((n) => n.text).sort()).toEqual(['「ask」 사용자 대기', '「broke」 오류로 멈춤 · 아직 열어 보지 않음', '「done」 종료 · 아직 열어 보지 않음'])
   })
   it('본 기록을 넘기지 않으면 예전처럼 기다림 · 오류만', () => {
     const agent = noticesOf({ chats: [chat('ask', 'waiting'), chat('done', 'idle')] }, now).filter((n) => n.kind === 'chat')
     expect(agent).toHaveLength(1)
   })
   it('기다리는 대화는 답할 것, 오류 · 열어 보지 않은 종료는 소식 (11/23 "오류는 소식")', () => {
-    const list = noticesOf({ chats: [chat('ask', 'waiting'), chat('broke', 'error'), chat('done', 'idle')], unseen: (c) => c.id === 'done' }, now)
+    const list = noticesOf({ chats: [chat('ask', 'waiting'), chat('broke', 'error'), chat('done', 'idle')], unseen: (c) => c.id !== 'ask' }, now)
     expect(list.map((n) => [n.text.slice(1, n.text.indexOf('」')), n.need])).toEqual([['ask', true], ['broke', false], ['done', false]])
+  })
+  it('로그인해야 풀리는 오류는 답할 것, 열어 본 그 밖의 오류는 더 알리지 않는다 (할 일 104)', () => {
+    const list = noticesOf({ chats: [chat('login', 'error', { fix: 'login' }), chat('broke', 'error')], unseen: () => false }, now)
+    expect(list.map((n) => [n.text, n.need])).toEqual([['「login」 오류 · 로그인 필요', true]])
   })
 })
 
@@ -37,7 +41,7 @@ describe('알림 종: 답할 것과 소식 (11/23)', () => {
     const list = noticesOf({
       records: [record('c-20261110-0900-ab'), record('c-20261119-0900-cd', { kind: '지시' as const })],
       issues: { tasks: { p1: 2 }, edits: { p1: 0 }, problems: {} },
-      chats: [chat('new', 'error', { updated: '2026-11-20T11:59:00Z' })],
+      chats: [chat('new', 'error', { updated: '2026-11-20T11:59:00Z' })], unseen: () => true,
     }, now)
     expect(list.map((n) => n.kind)).toEqual(['order', 'question', 'task', 'chat'])
   })

@@ -18,11 +18,11 @@ const MAX = 400
 export type Seen = { since: string; ids: Record<string, string> }
 
 /**
- * 순수 판단: 보관하지 않은 끝난 대화가 마지막으로 본 뒤에 바뀌었는가 (백그라운드 명령이 도는 대화는 아직 끝나지 않은 것).
+ * 순수 판단: 보관하지 않은 끝난 대화(오류로 멈춘 것도, 할 일 104)가 마지막으로 본 뒤에 바뀌었는가 (백그라운드 명령이 도는 대화는 아직 끝나지 않은 것).
  * 열어 보지 않은 주 대화는 끝난 일이 아니라 시작 전이다: 둘러본 프로젝트마다 주황 점이 늘지 않게 뺀다 (12/15)
  */
 export const isUnseenIn = (seen: Seen, c: Pick<ChatRow, 'id' | 'state' | 'archived' | 'updated' | 'tasks'> & Partial<Pick<ChatRow, 'unopened'>>) =>
-  !c.archived && !c.unopened && c.state === 'idle' && !c.tasks && c.updated > (seen.ids[c.id] ?? seen.since)
+  !c.archived && !c.unopened && (c.state === 'idle' || c.state === 'error') && !c.tasks && c.updated > (seen.ids[c.id] ?? seen.since)
 
 /** 순수 기록: 이 대화를 updated 시각까지 봤다 (오래된 것부터 MAX개를 넘으면 버린다) */
 export function seenWith(seen: Seen, id: string, updated: string): Seen {
@@ -53,8 +53,12 @@ if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { i
 export const isUnseen = (c: ChatRow) => isUnseenIn(read(), c)
 /** 에이전트가 묻고 끝낸 대화: 읽기만 해서는 풀리지 않고 답해야 풀린다 (11/24, 서버의 asks) */
 export const asksMe = (c: Partial<Pick<ChatRow, 'asks' | 'archived'>>) => !!c.asks && !c.archived
-/** 사용자 차례: 허락 · 계획을 기다리거나 오류로 멈춘 대화, 에이전트가 묻고 끝낸 대화, 끝났는데 아직 열어 보지 않은 대화 */
-export const myTurn = (c: ChatRow) => c.state === 'waiting' || !!c.wait || (c.state === 'error' && !c.archived) || asksMe(c) || isUnseen(c)
+/** 사용자가 직접 풀어야 하는 오류(로그인)로 멈춘 대화: 풀 때까지 내 차례다. 그 밖의 오류는 끝난 대화처럼 열어 보면 내 차례에서 빠진다 (할 일 104) */
+export const fixesMe = (c: Partial<Pick<ChatRow, 'fix' | 'archived'>>) => !!c.fix && !c.archived
+/** 답할 대화: 허락 · 계획을 기다림, 에이전트가 묻고 끝냄, 사용자가 풀어야 하는 오류. 레일 · 알림 종의 주황 수 (11/27 결정) */
+export const toAnswer = (c: Pick<ChatRow, 'state'> & Partial<Pick<ChatRow, 'wait' | 'asks' | 'fix' | 'archived'>>) => c.state === 'waiting' || !!c.wait || asksMe(c) || fixesMe(c)
+/** 사용자 차례: 답할 대화와, 끝났거나 오류로 멈췄는데 아직 열어 보지 않은 대화 */
+export const myTurn = (c: ChatRow) => toAnswer(c) || isUnseen(c)
 export function markSeen(id: string, updated: string) {
   const next = seenWith(read(), id, updated)
   if (next === current) return
