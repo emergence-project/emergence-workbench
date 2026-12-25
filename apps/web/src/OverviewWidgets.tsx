@@ -1,4 +1,4 @@
-// 프로젝트 첫 화면의 줄 목록 위젯 (결과 판정 · 확인 항목 · 할 일 · 기록 · 수정 검토 · 작업물, 흐름은 흐름 플러그인 plugins/flow). 격자와 배치는 parts/WidgetGrid.tsx, 화면은 OverviewPage.tsx
+// 프로젝트 첫 화면의 줄 목록 위젯 (결과 판정 · 확인할 것 · 할 일 · 기록 · 수정 검토 · 작업물, 흐름은 흐름 플러그인 plugins/flow). 격자와 배치는 parts/WidgetGrid.tsx, 화면은 OverviewPage.tsx
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from './i18n'
 import { go } from './router'
@@ -17,7 +17,7 @@ import { StatusDot } from './parts/StatusDot'
 import { monthDay } from './format'
 import { SecHead } from './parts/PageHead'
 
-/** 줄 목록 위젯의 한 묶음. rows는 줄을 그리는 함수: "전체"에서는 묶음 이름을 줄 오른쪽 태그로 넘긴다. onMore는 그 묶음의 화면(확인 항목의 「모두 보기」가 묶음 하나일 때 간다) */
+/** 줄 목록 위젯의 한 묶음. rows는 줄을 그리는 함수: "전체"에서는 묶음 이름을 줄 오른쪽 태그로 넘긴다. onMore는 그 묶음의 화면(확인할 것의 「모두 보기」가 묶음 하나일 때 간다) */
 export interface NowGroupSpec { key: string; title: string; short?: string; count: number; turn?: string; ui: string; onMore?(): void; rows: ((tag?: string) => ReactNode)[]; empty?: string }
 
 /**
@@ -30,7 +30,7 @@ export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, tit
   /** 「모두 보기 ›」 · 제목 단추의 부위 이름 */
   allUi: string; titleUi?: string
   error?: string | null
-  /** 묶음 고르기 줄 (확인 항목은 묶음이 둘 이상일 때만, 12/6) */
+  /** 묶음 고르기 줄 (확인할 것은 묶음이 둘 이상일 때만, 12/6) */
   filters?: boolean
   /** 제목 옆 옅은 수. onMore가 있으면 내 차례 수라 주황 알약 */
   count?: number

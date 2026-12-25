@@ -130,7 +130,7 @@ it('이 컴퓨터의 경로가 든 결과는 저장소에 적지 않고 실패�
 
 describe('확인 못 함 (명세 137)', () => {
   beforeEach(() => begin())
-  it('이유를 글에 적고 사용자의 확인 항목으로 보낸다. 맡은 대화에는 어긋났다고 알리지 않고, 다시 확인하지도 않는다', async () => {
+  it('이유를 글에 적고 사용자의 확인할 것으로 보낸다. 맡은 대화에는 어긋났다고 알리지 않고, 다시 확인하지도 않는다', async () => {
     f.claims.push(f.claim({ id: 'c1', pr: 50 }))
     await a.checker.tick()
     expect(f.made[0]!.text).toContain('"C1: 확인 못 함 — ')
@@ -182,7 +182,7 @@ describe('확인 못 함 (명세 137)', () => {
     f.answer('made-2', `C2: 맞음${END}`); await a.checker.tick(); await settle(); fetch()
     expect(f.st.prs.at(-1)!.body).toContain(pressedLine(SPEC, heldKey('C2', sum), null)); expect((await spec()).state).toBe('완료')
   })
-  it('조건을 지우면 그 기록이 확인 항목으로 남고, 사용자가 누르면 닫힌다', async () => {
+  it('조건을 지우면 그 기록이 확인할 것으로 남고, 사용자가 누르면 닫힌다', async () => {
     await unsure(); const { sum } = await c2()
     change((x) => x.replace(/- \[x\] C2[\s\S]*?\n\n/, '\n'))
     expect(await c2()).toMatchObject({ gone: true, sum })

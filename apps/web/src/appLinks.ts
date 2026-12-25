@@ -21,7 +21,15 @@ export type AppLinkKnown = {
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const CHAT_RE = /(?<![\w-])(?:(\d{4}-\d{2}-\d{2})-)?([0-9a-f]{8})(?![\w-])/g
-const PR_RE = /(?<![\w&#/])#(\d{1,6})(?!\w)/g
+// A work folder is named after its conversation, so a file path can hold a conversation id: that id is part of the path, not a link (12/26).
+// `#/agent/<id>` is an address in the app, not a file path
+const PATH_RE = /(?<![#\w.~@/-])[\w.~@-]*(?:\/[\w.~@-]+)+/g
+const ID_PIECE = /^(?:\d{4}-\d{2}-\d{2}-)?[0-9a-f]{8}\.*$/
+/** File paths in the text. Conversation ids with only slashes between them (`<id>/<id>`) are a list, not a path */
+const pathSpans = (text: string) => [...text.matchAll(PATH_RE)]
+  .filter((m) => !m[0].split('/').every((s) => !s || ID_PIECE.test(s)))
+  .map((m) => ({ at: m.index, end: m.index + m[0].length }))
+const PR_RE =/(?<![\w&#/])#(\d{1,6})(?!\w)/g
 const WHEN_RE = /(?<!\d)(\d{4}-\d{2}-\d{2} \d{2}:\d{2})(?!\d)/g
 
 type Hit = { at: number; end: number; part: Exclude<AppLinkPart, { kind: 'text' }> }
@@ -48,7 +56,9 @@ export function appLinks(text: string, ix: AppLinkIndex): AppLinkPart[] {
     const key = ix.when.get(m[1]!)
     if (key) add(m.index!, m.index! + m[0].length, { kind: 'feedback', key, text: m[0] })
   }
+  const paths = pathSpans(text)
   for (const m of text.matchAll(CHAT_RE)) {
+    if (paths.some((p) => m.index >= p.at && m.index < p.end)) continue
     const id = m[1] ? m[0] : ix.short.get(m[2]!)
     // 날짜가 붙은 꼴은 대화 id 모양 그대로라 목록(최근 것만)에 없어도 잇는다
     if (id && (m[1] || ix.chats.has(id))) add(m.index!, m.index! + m[0].length, { kind: 'agent', id, text: m[0] })

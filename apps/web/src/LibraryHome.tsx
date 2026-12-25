@@ -111,7 +111,7 @@ export function PapersHome({ info, rightOpen, onSaved, layout, onLayout }: { inf
     find: () => <div className="lh-find"><PaperFind value={q} onChange={setQ} papers={all ?? []} projects={b?.projects ?? []} onSaved={onSaved} /></div>,
     opened: (p) => <OpenedPapers b={b} error={error} period={p.period} amount={p.amount} view={p.view} />,
     recommend: () => <RecommendPapers info={info} onSaved={onSaved} />,
-    check: () => <StatWidget ui="점검" rowUi="점검 줄" turn rows={check} title={t('점검', 'Check')} empty={t('지금 확인 항목이 없습니다.', 'Nothing to review now.')} />,
+    check: () => <StatWidget ui="점검" rowUi="점검 줄" turn rows={check} title={t('점검', 'Check')} empty={t('지금 확인할 것이 없습니다.', 'Nothing to review now.')} />,
     stats: () => <StatWidget ui="통계" rowUi="통계 줄" rows={stats} title={t('통계', 'Stats')} note={b ? t(`${b.total}편`, `${b.total}`) : undefined} />,
     projects: () => <PaperProjectsWidget projects={b?.projects ?? null} />,
   })
@@ -267,7 +267,7 @@ export function FiguresHome({ info, rightOpen, onSaved, layout, onLayout }: { in
   const defs = libraryDefs('figures', {
     find: () => <div className="kh-find"><FigureFind list={false} /></div>,
     recent: (p) => <RecentFigures b={b} period={p.period} amount={p.amount} view={p.view} onSaved={onSaved} />,
-    check: () => <StatWidget ui="점검" rowUi="점검 줄" turn rows={check} title={t('점검', 'Check')} empty={t('지금 확인 항목이 없습니다.', 'Nothing to review now.')} />,
+    check: () => <StatWidget ui="점검" rowUi="점검 줄" turn rows={check} title={t('점검', 'Check')} empty={t('지금 확인할 것이 없습니다.', 'Nothing to review now.')} />,
     stats: () => <StatWidget ui="통계" rowUi="통계 줄" rows={stats} title={t('통계', 'Stats')} note={b ? t(`${b.total}개`, `${b.total}`) : undefined} />,
     unused: () => <UnusedFigures b={b} />,
   })

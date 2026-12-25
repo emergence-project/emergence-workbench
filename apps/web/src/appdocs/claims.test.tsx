@@ -42,7 +42,7 @@ const row = (one: string, p = S(1)) => docsModel({ list: docs({ [p]: one }), ind
 
 describe('앱 문서의 내 차례 (C7)', () => {
   const list = { ...docs({ [S(1)]: text(1, { status: '승인 기다림' }), [S(2)]: text(2, { ok: true, conds: CHECK }), [S(3)]: text(3, { ok: true, ask: '- Q1. 무엇으로 할까?\n- Q2. 언제 할까?\n  - 답: 내일' }), [S(4)]: text(4, { ok: true }) }), todo: { mine: [{ id: '손으로 할 일', title: '손으로 할 일' }], asks: [{ id: '72#Q1', title: '언제 옮길까?', todo: '옮기기' }] } }
-  it('승인할 글 · 정할 것 · 확인 항목 · 내가 할 일을 저마다 세고, 다른 계정의 PR과 설치한 앱은 세지 않는다', () => {
+  it('승인할 글 · 정할 것 · 확인할 것 · 내가 할 일을 저마다 세고, 다른 계정의 PR과 설치한 앱은 세지 않는다', () => {
     expect(docTurns(list).map((x) => [x.kind, x.path, x.n])).toEqual([['approve', S(1), 1], ['ask', S(3), 1], ['ask', TODO_FILE, 1], ['check', S(2), 2], ['mine', TODO_FILE, 1]])
     const theirs = { path: S(9), title: 'PR', trusted: false, updated: null, spec: null, risk: [], sources: [{ id: 'pr:9', kind: 'pr' as const, name: 'x', pr: 9, url: null }] }
     expect(docTurns({ ...list, drafts: [theirs] })).toHaveLength(5)
