@@ -49,6 +49,8 @@
 
   /* 설정 줄: 버튼 묶음이 넓으면 이름 · 설명이 한 글자씩 세로로 끊겼다(설정 › 편집기의 글꼴). 이름 칸이 좁아지면 버튼 묶음을 아래 줄로 (11/27) */
   .set-row { flex-wrap: wrap; }
+  /* 이름 칸을 낱말 하나 폭으로: 좁은 화면에서 값이 반 폭으로 꺾이지 않게 */
+  .app-info .props { grid-template-columns: 64px minmax(0, 1fr); column-gap: var(--sp-3); }
   .set-row > div:first-child { flex: 1 1 160px; min-width: 0; }
   /* 점이 붙은 줄(연결)의 오른쪽 값이 버튼 묶음이면 이름이 한 글자씩 세로로 끊겼다(질문에 답할 AI, 11/29). 그 줄은 값을 이름 아래로 */
   .setup-row:has(> .setup-act .segmented) { grid-template-columns: 12px minmax(0, 1fr); }

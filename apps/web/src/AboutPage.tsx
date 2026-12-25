@@ -269,11 +269,11 @@ function CardBody({ card }: { card: NonNullable<AboutSection['card']> }) {
       {card.features && card.features.length > 0 && (
         <div className="about-card-field" data-ui="기능 표"><h3 data-toc="2">{t('기능', 'Features')}</h3>
           <table className="about-card-table"><thead><tr><th>{t('기능', 'Feature')}</th><th>{t('목표', 'Goal')}</th><th>{t('상태', 'Status')}</th><th>{t('단계', 'Tier')}</th></tr></thead>
-            <tbody>{byToc(card.features).map((f) => <tr key={f.key}><td><a href={href(f.key)}>{f.title}</a></td><td>{f.goal}</td><td>{f.status}</td><td>{f.tier}</td></tr>)}</tbody></table>
+            <tbody>{byToc(card.features).map((f) => <tr key={f.key}><td><TextButton strong href={href(f.key)}>{f.title}</TextButton></td><td>{f.goal}</td><td>{f.status}</td><td>{f.tier}</td></tr>)}</tbody></table>
         </div>
       )}
       {card.extensions && card.extensions.length > 0 && (
-        <p className="about-card-ext" data-ui="붙는 확장"><b>{t('붙는 확장', 'Extensions')}</b> {byToc(card.extensions).map((x, n) => <span key={x.key}>{n > 0 && ' · '}<a href={href(x.key)}>{x.title}</a></span>)}</p>
+        <p className="about-card-ext" data-ui="붙는 확장"><b>{t('붙는 확장', 'Extensions')}</b> {byToc(card.extensions).map((x, n) => <span key={x.key}>{n > 0 && ' · '}<TextButton href={href(x.key)}>{x.title}</TextButton></span>)}</p>
       )}
     </div>
   )
