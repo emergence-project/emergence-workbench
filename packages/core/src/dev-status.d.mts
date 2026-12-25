@@ -16,7 +16,7 @@ export interface StatusGroup {
   id: string
   name: Words
   note: Words | null
-  /** 전체 수. 확인 항목은 줄(명세)이 아니라 항목을 센다 */
+  /** 전체 수. 확인할 것은 줄(명세)이 아니라 항목을 센다 */
   count: number
   /** 줄이 세는 것과 다른 단위일 때 그 이름 */
   unit: Words | null

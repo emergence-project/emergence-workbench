@@ -76,7 +76,7 @@ export const todoRows = (todos: OpenTodo[]) => todos.map((todo) => ({ todo, due:
 
 /**
  * 프로젝트 첫 화면 — 탭이 하나도 선택되지 않았을 때 보이는 현황판 (2026-10-03 12:00 피드백).
- * 12/5부터 위젯 격자(parts/WidgetGrid.tsx): 기본 배치는 projectLayout.ts(4칸: 소개 · 결과 판정 → 할 일 · 확인 항목 → 주제 → 노트, 넓은 화면 5칸: 소개 · 결과 판정 / 주제 · 할 일 · 확인 항목 / 노트).
+ * 12/5부터 위젯 격자(parts/WidgetGrid.tsx): 기본 배치는 projectLayout.ts(4칸: 소개 · 결과 판정 → 할 일 · 확인할 것 → 주제 → 노트, 넓은 화면 5칸: 소개 · 결과 판정 / 주제 · 할 일 · 확인할 것 / 노트).
  * 사용자는 「배치 고치기」로 옮기고 크기를 바꾸고 빼거나 더한다(기록 · 흐름 · 수정 검토 · 작업물).
  * 배치는 설정(config.yaml ui.layouts.project, 5칸은 projectWide) 하나를 모든 프로젝트 첫 화면이 같이 쓴다.
  */
@@ -96,7 +96,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
 
   const blocked = notes.filter((b) => statusOf(b.status) === 'blocked')
   const reviews = project?.reviews.filter((r) => awaitsUserReview(r.status)) ?? []
-  // 에이전트 고침 (10/8): 검토할 노트와 확인된 노트 고치기 요청. 「확인 항목」 위젯에 한 줄씩, 누르면 고침 검토 화면
+  // 에이전트 고침 (10/8): 검토할 노트와 확인된 노트 고치기 요청. 「확인할 것」 위젯에 한 줄씩, 누르면 고침 검토 화면
   const editList = useAgentEdits(rid).data
   const edits = editList ? [
     ...editList.attempts.map((a) => ({ key: a.key, title: a.title, sub: a.summary ? t(`수정 요청 · ${a.summary}`, `Edit request: ${a.summary}`) : t('수정 요청 · 그 대화에서 허락하면 고칩니다', 'Edit request: the agent edits once you agree in that conversation'), attempt: true })),
@@ -118,7 +118,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
   const openInfo = () => go({ page: 'info', rid })
   const onInfoKey = (e: React.KeyboardEvent) => { if (e.key === 'Enter') openInfo() }
 
-  // 확인 항목의 묶음: 사용자 차례부터 (검토 대기 → 에이전트 고침 → 멈춤, 10/15 09:55 피드백). 할 일은 12/6부터 제 위젯
+  // 확인할 것의 묶음: 사용자 차례부터 (검토 대기 → 에이전트 고침 → 멈춤, 10/15 09:55 피드백). 할 일은 12/6부터 제 위젯
   const checkGroups: NowGroupSpec[] = [
     {
       key: 'review', title: t('검토 대기', 'Awaiting review'), short: t('검토', 'Review'), count: reviews.length, turn: t('물리·수학 검토는 사용자만', 'Only you can do the physics and math review'), ui: '검토 대기', onMore: () => go({ page: 'records', rid }),
@@ -149,8 +149,8 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
       }),
     },
   ].filter((g) => g.count > 0)
-  // 확인 항목이 하나도 없으면 빈 글 한 줄
-  const checkShown: NowGroupSpec[] = checkGroups.length ? checkGroups : [{ key: 'none', title: t('확인 항목', 'To check'), count: 0, ui: '확인 항목 없음', rows: [], empty: t('확인 항목이 없습니다.', 'Nothing to check.') }]
+  // 확인할 것이 하나도 없으면 빈 글 한 줄
+  const checkShown: NowGroupSpec[] = checkGroups.length ? checkGroups : [{ key: 'none', title: t('확인할 것', 'To check'), count: 0, ui: '확인 항목 없음', rows: [], empty: t('확인할 것이 없습니다.', 'Nothing to check.') }]
   const checkTotal = checkGroups.reduce((n, g) => n + g.count, 0)
   // 「모두 보기 ›」: 묶음이 하나면 그 묶음의 화면(멈춤만이면 기록), 섞여 있으면 지금까지처럼 기록
   const openCheck = (checkGroups.length === 1 ? checkGroups[0]!.onMore : undefined) ?? (() => go({ page: 'records', rid }))
@@ -197,9 +197,9 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
       </div>
     ),
     judge: () => <JudgeWidget rid={rid} />,
-    // 확인 항목 (12/6): 묶음 고르기 줄은 묶음이 둘 이상일 때만 (셋 이하 선택이면 한 줄 선택 칸, 넷이면 고르기 상자, NowPanel)
-    work: () => <NowPanel title={t('확인 항목', 'To check')} tip={t('검토 대기 · 에이전트 고침 · 멈춤, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked; your turn first')} ui="지금" id="blocked"
-      allUi="확인 항목 모두 보기" groups={checkShown} fitKey={keyOf(checkShown)} onAll={openCheck} filters={checkGroups.length > 1} count={checkTotal} error={error} />,
+    // 확인할 것 (12/6): 묶음 고르기 줄은 묶음이 둘 이상일 때만 (셋 이하 선택이면 한 줄 선택 칸, 넷이면 고르기 상자, NowPanel)
+    work: () => <NowPanel title={t('확인할 것', 'To check')} tip={t('검토 대기 · 에이전트 고침 · 멈춤, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked; your turn first')} ui="지금" id="blocked"
+      allUi="확인할 것 모두 보기" groups={checkShown} fitKey={keyOf(checkShown)} onAll={openCheck} filters={checkGroups.length > 1} count={checkTotal} error={error} />,
     todo: () => <NowPanel title={t('할 일', 'To-do')} ui="할 일 패널" titleUi="할 일 전체 버튼" allUi="할 일 모두 보기"
       groups={[todoGroup]} fitKey={keyOf([todoGroup])} onAll={openTodos} filters={false} count={todos.length} />,
     topics: (place) => <TopicsWidget rid={rid} project={projectName} pc={pc} view={place.view} onChanged={onChanged} onSaved={onSaved} />,
