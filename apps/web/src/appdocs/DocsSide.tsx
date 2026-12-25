@@ -8,7 +8,7 @@ import { sectionAnchor } from '../about/places'
 import { appDocsApi } from '../api'
 import { FileTreeView } from '../FileTree'
 import { Icon } from '../icons'
-import { locale, plural, t } from '../i18n'
+import { plural, t } from '../i18n'
 import { PathMenu } from '../parts/PathMenu'
 import { qk } from '../queries'
 import { useRuleAsks } from '../ResearchTables'
@@ -45,7 +45,7 @@ export function placeOfRoute(model: DocsModel, route: Route): Place | undefined 
 
 /** 앱 문서의 왼쪽 목록 (명세 133): 문서 보기(탭과 하위 줄)와 모든 파일 보기. 소개의 글을 연 동안에도 같은 목록이다 */
 export function DocsSide({ route }: { route: Route }) {
-  const { query, list, model } = useDocs()
+  const { query, model } = useDocs()
   const at = placeOfRoute(model, route)
   const nav = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -70,7 +70,6 @@ export function DocsSide({ route }: { route: Route }) {
           <div className="side-quick">{open.map((x) => row(x.id))}</div>
         </>}
       </nav>
-      {list?.fetchedAt && <p className="ad-received muted" data-ui="받은 때">{t('GitHub에서 받은 때', 'Received from GitHub')} {new Date(list.fetchedAt).toLocaleString(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>}
     </SideTabs>
   )
 }

@@ -6,6 +6,7 @@ import type { AgentSettings, SyncSettings, Author, LatexTemplate, Person, Plugin
 import type { TexDefinitions } from './library.js'
 import type { Engine } from './latex.js'
 import type { EnvFolders } from './envFolderParts.js'
+import type { EnvNets } from './envNet.js'
 import type { ProjectColor, ProjectKind, ProjectState } from '@rw/core/contract/research'
 import { TutorialSaved } from '@rw/core/contract/tutorial'
 
@@ -14,7 +15,7 @@ import { TutorialSaved } from '@rw/core/contract/tutorial'
  * 연구 저장소 경로는 기기마다 다르므로 git 저장소가 아니라 여기에 둔다.
  */
 /** load()가 읽어 AppConfig로 옮기는 키. latex는 예전 서식 하나(latexTemplates로 옮김). 이 밖의 키는 저장할 때 그대로 둔다 */
-export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun', 'multiDevice', 'tutorial', 'librarySync', 'libraryCode', 'envFolders'])
+export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun', 'multiDevice', 'tutorial', 'librarySync', 'libraryCode', 'envFolders', 'envNets'])
 
 export interface AppConfig {
   engine: Engine
@@ -65,6 +66,8 @@ export interface AppConfig {
   workFolder?: string
   /** 환경마다 사용자가 더한 폴더 (명세 138, envFolders.ts). 경로는 컴퓨터마다 달라 서버와 맞추지 않는다 */
   envFolders?: EnvFolders
+  /** 환경마다 정한 네트워크 (명세 138, envNet.ts). 없으면 「모든 사이트」 */
+  envNets?: EnvNets
   /** LaTeX 서식 모음 (article·PRL·beamer …). 서식마다 문서 종류 줄, 공통 줄, 패키지 */
   latexTemplates: LatexTemplate[]
   /** 내보낼 때 쓰는 서식의 id */

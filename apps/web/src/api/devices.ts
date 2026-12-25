@@ -1,6 +1,6 @@
 // ---------- 서버 › 기기 (11/20 시안 1단계): 이 앱을 쓰는 컴퓨터 목록 (서버 routes/devices.ts · devices.ts) ----------
 import type { ChatPlace, ChatPlaceGo, DeviceAccountJob, Devices, MultiDevice } from '@rw/core/contract/devices'
-import { enc, json, req, send } from './http'
+import { enc, json, req, send, BY_USER } from './http'
 
 export type { ChatPlace, MultiDevice, Device, DeviceAccount, DeviceAccountJob, Devices, DeviceServer } from '@rw/core/contract/devices'
 export const devicesApi = {
@@ -24,5 +24,5 @@ export const devicesApi = {
   /** 다른 기기의 계정 하나 빼기 (12/2): 그 컴퓨터가 다음에 서버에 알릴 때 받아 뺀다. 서버 컴퓨터면 바로 */
   /** 다른 기기에 계정 일 (12/2): 더하고 로그인 시작 · 다시 로그인 · 브라우저가 준 코드. 그 컴퓨터가 다음에 서버에 알릴 때 받는다 */
   accountJob: (name: string, job: DeviceAccountJob) => req(`/api/devices/${enc(name)}/account-jobs`, send('POST', job)).then((r) => json<Devices>(r)),
-  removeAccount: (name: string, kind: 'claude' | 'codex', id: string) => req(`/api/devices/${enc(name)}/accounts/${kind}/${enc(id)}`, { method: 'DELETE' }).then((r) => json<Devices>(r)),
+  removeAccount: (name: string, kind: 'claude' | 'codex', id: string) => req(`/api/devices/${enc(name)}/accounts/${kind}/${enc(id)}`, { method: 'DELETE', headers: BY_USER }).then((r) => json<Devices>(r)),
 }

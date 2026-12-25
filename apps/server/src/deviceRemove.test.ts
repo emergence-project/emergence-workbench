@@ -101,8 +101,9 @@ describe('API: 계정 빼기', () => {
       expect((await beat()).json().remove).toBeUndefined()
       const url = '/api/devices/laptop/accounts/claude/lab'
       expect((await app.inject({ method: 'DELETE', url, headers: { 'x-rw-agent': 'claude' } })).statusCode).toBe(403)
-      expect((await app.inject({ method: 'DELETE', url: '/api/devices/laptop/accounts/github/me' })).statusCode).toBe(400)
-      const asked = await app.inject({ method: 'DELETE', url })
+      expect((await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'DELETE', url: '/api/devices/laptop/accounts/github/me' })).statusCode).toBe(400)
+      expect((await app.inject({ method: 'DELETE', url })).statusCode).toBe(403)
+      const asked = await app.inject({ method: 'DELETE', url, headers: { 'x-rw-screen': '1' } })
       expect(asked.statusCode).toBe(200)
       expect(asked.json().devices.find((d: { name: string }) => d.name === 'laptop').removing).toEqual([REF])
       expect((await beat()).json().remove).toEqual([REF])
@@ -133,10 +134,10 @@ describe('API: 계정 빼기', () => {
     setDeviceRemove('claude', { ids: () => ['lab'], remove: (id) => removed.push(id) })
     setDeviceRemove('codex', { ids: () => [], remove: () => {} })
     try {
-      expect((await app.inject({ method: 'DELETE', url: '/api/devices/laptop/accounts/claude/lab' })).statusCode).toBe(200)
+      expect((await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'DELETE', url: '/api/devices/laptop/accounts/claude/lab' })).statusCode).toBe(200)
       expect(calls).toEqual([{ url: 'https://far-server.example/api/devices/remote-remove', key: 's3cret', body: { name: 'laptop', ...REF } }])
       status = 404
-      const old = await app.inject({ method: 'DELETE', url: '/api/devices/laptop/accounts/claude/lab' })
+      const old = await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'DELETE', url: '/api/devices/laptop/accounts/claude/lab' })
       expect(old.statusCode).toBe(502)
       expect(old.json().error).toContain('옛 버전')
       status = 200
@@ -153,7 +154,7 @@ describe('API: 계정 빼기', () => {
       const before = (await app.inject({ method: 'GET', url: '/api/devices' })).json()
       const laptop = before.devices.find((d: { name: string }) => d.name === 'laptop')
       expect(laptop.accounts.filter((a: { kind: string }) => a.kind === 'claude')).toEqual([expect.not.objectContaining({ id: expect.anything() }), expect.objectContaining({ id: 'lab' })])
-      const after = (await app.inject({ method: 'DELETE', url: '/api/devices/laptop/accounts/claude/lab' })).json()
+      const after = (await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'DELETE', url: '/api/devices/laptop/accounts/claude/lab' })).json()
       expect(after.devices.find((d: { name: string }) => d.name === 'laptop').removing).toEqual([REF])
     } finally { await app.close() }
   })

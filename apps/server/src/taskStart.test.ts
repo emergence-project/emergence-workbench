@@ -92,7 +92,7 @@ describe('C5 · 작업을 만들고 새 대화에 맡긴다', () => {
   })
   it('대화를 열지 못하면 작업 파일도 남지 않고, 에이전트는 대화를 열어 맡기지 못한다', async () => {
     const n = await chatCount()
-    expect((await post('/tasks', { title: 'No account', task: 'x', start: { ...START, account: 'no-such-account' } })).statusCode).toBe(404)
+    expect((await post('/tasks', { title: 'No account', task: 'x', start: { ...START, account: 'no-such-account' } }, { 'x-rw-screen': '1' })).statusCode).toBe(404)
     expect((await post('/tasks', { title: 'By agent', task: 'x', start: START }, AGENT)).statusCode).toBe(403)
     expect(files()).toEqual([])
     expect(await chatCount()).toBe(n)

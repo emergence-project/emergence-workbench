@@ -26,8 +26,10 @@ export interface RunInput {
   extraDirs: string[]
   /** 환경의 폴더 (명세 138). 맥의 격리가 걸리면 extraDirs 대신 이것만 읽고, 아니면 쓰지 않는다. lent = 파일 도구로 고칠 연구 프로젝트의 자리가 있다 (agentLent.ts) */
   folders?: ChatFolders; lent?: boolean
-  /** 「웹 보기」가 켜졌나: 격리된 Codex 대화는 접속을 물을 길이 없어 열 때 정한다 (codexBox.ts) */
-  web?: boolean
+  /** 격리된 Codex 대화가 열 접속 (envNet.ts openNet). Claude 대화는 접속마다 판정이 본다 */
+  net?: import('./envNet.js').OpenNet
+  /** 폴더 · 사이트를 청하는 도구(env_request)가 없는 대화 (agentAskedTools.ts) */
+  noAsk?: boolean
   /** 이 세션에 마지막으로 준 격리 안내 (Codex): 다시 이을 때 달라졌으면 실행기가 다음 지시 앞에 알린다 */
   lastBox?: string
   /** 대화를 열 때 주는 짧은 안내 (범위 · 단계 · 다른 대화가 잡은 파일) */
@@ -63,6 +65,8 @@ export interface RunInput {
   /** on = 격리 설정을 넣음, up = 못 띄우면 명령이 실패하게 넘김(failIfUnavailable): 둘 다 참이면 격리 안의 명령을 묻지 않는다 (agentSandbox boxedBash) */
   /** wall = 환경의 폴더로 세운 벽 (명세 138): 파일 도구도 그 안만 읽는다. 세우지 않았으면 없음 */
   onSandbox?: (on: boolean, up?: boolean, wall?: Wall) => void
+  /** 격리가 막은 일 하나 (envBlocked.ts): 프로그램 이름과 자리만 */
+  onBlocked?: (program: string, place: string) => void
   signal: AbortSignal
 }
 

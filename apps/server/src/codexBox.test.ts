@@ -10,7 +10,8 @@ import { sandboxFor } from './agentSandbox.js'
 import { CODEX_PROFILE, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, ownConfig, UNBOXED } from './codexBox.js'
 import { accessAt, codexProfile, toml, type CodexProfile } from './codexProfile.js'
 import { commitable, commitInBox } from './codexCommit.js'
-import { wallFor } from './envFolders.js'
+import { wallBrief, wallFor } from './envFolders.js'
+import type { OpenNet } from './envNet.js'
 import { eachLine } from '../codexbox/lines.mjs'
 import { gitProfile } from './gitBox.js'
 
@@ -27,11 +28,11 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
   })
   afterAll(() => { vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) })
 
-  const profileOf = (o: { codexHome?: string; write?: string[]; readOnly?: boolean; app?: boolean; web?: boolean; cwd?: string } = {}): CodexProfile => {
+  const profileOf = (o: { codexHome?: string; write?: string[]; readOnly?: boolean; app?: boolean; sites?: OpenNet['sites']; cwd?: string } = {}): CodexProfile => {
     const cwd = o.cwd ?? proj, readOnly = !!o.readOnly, temp = mk(home, 'temp')
     const wall = wallFor({ cwd, configDir: cfg, folders: { read: [read], write: o.write ?? [], files: [], roots: [cwd] }, tools: [], readOnly, gits: [], temp, home })!
     const plan = sandboxFor({ cwd, configDir: cfg, readOnly, readable: [], app: false, central: false, home, env: {}, wall })!
-    return codexProfile(plan, wall, { cwd, readOnly, app: !!o.app, web: !!o.web, ...(o.codexHome && { codexHome: o.codexHome }) })!
+    return codexProfile(plan, wall, { cwd, readOnly, app: !!o.app, sites: o.sites ?? [], ...(o.codexHome && { codexHome: o.codexHome }) })!
   }
 
   it('작업 폴더는 쓰고, 읽는 폴더는 읽기만, 홈의 나머지와 앱 설정은 닫는다', () => {
@@ -66,9 +67,17 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
   })
   it('접속: 처음에는 모두 막고, 「웹 보기」면 공개 사이트만, 앱 개발은 이 컴퓨터만', () => {
     expect(profileOf().network).toEqual({ enabled: false })
-    const web = profileOf({ web: true }).network
+    const web = profileOf({ sites: '*' }).network
     expect(web).toMatchObject({ enabled: true, allow_local_binding: false, domains: { '*': 'allow', localhost: 'deny', '[::1]': 'deny', '[::]': 'deny' } })
-    expect(profileOf({ app: true, web: true }).network).toEqual({ enabled: true, allow_local_binding: true, domains: { localhost: 'allow', '127.0.0.1': 'allow' } })
+    const some = profileOf({ sites: ['example.org', '*.example.net'] }).network
+    expect(some).toMatchObject({ enabled: true, allow_local_binding: false, domains: { 'example.org': 'allow', '*.example.net': 'allow', localhost: 'deny' } })
+    expect(some.domains).not.toHaveProperty('*')
+    // 앱 개발: 이 컴퓨터의 포트와 적은 사이트만. 「*」는 내부 네트워크까지 열어 넣지 않는다
+    for (const sites of [['example.org'], '*'] as const) {
+      const n = profileOf({ app: true, sites: sites === '*' ? '*' : [...sites] }).network
+      expect(n).toMatchObject({ enabled: true, allow_local_binding: true, domains: { localhost: 'allow', '127.0.0.1': 'allow', '[::1]': 'deny' } })
+      expect(Object.entries(n.domains!).filter(([, v]) => v === 'allow').map(([k]) => k).sort()).toEqual(sites === '*' ? ['127.0.0.1', 'localhost'] : ['127.0.0.1', 'example.org', 'localhost'])
+    }
   })
   it('이름에 무늬 글자가 있는 폴더는 옮기지 않는다 (격리하지 않은 것으로 본다)', () => {
     expect(profileOf({ cwd: mk(home, 'a[b]') })).toBeUndefined()
@@ -77,8 +86,16 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
   })
   it('명령 줄의 값', () => {
     expect(toml({ 'a b': ['x"y', true, 3] })).toBe('{ "a b" = ["x\\"y", true, 3] }')
-    expect(codexBoxArgs({}, ['TOKEN'], { TMPDIR: '/t' }).filter((x) => x !== '-c')).toEqual([`default_permissions="${CODEX_PROFILE}"`, `permissions={ "${CODEX_PROFILE}" = {  } }`, 'features.network_proxy=true', 'shell_environment_policy={ "inherit" = "all", "exclude" = ["TOKEN"], "set" = { "TMPDIR" = "/t" } }'])
-    expect(codexBoxBrief({ app: false, readOnly: false, web: false, folders: '' })).toContain('commit_files')
+    expect(codexBoxArgs({}, ['TOKEN'], { TMPDIR: '/t' }, true).filter((x) => x !== '-c')).toEqual([`default_permissions="${CODEX_PROFILE}"`, `permissions={ "${CODEX_PROFILE}" = {  } }`, 'features.network_proxy=true', 'shell_environment_policy={ "inherit" = "all", "exclude" = ["TOKEN"], "set" = { "TMPDIR" = "/t" } }'])
+    expect(codexBoxBrief({ app: false, readOnly: false, net: { sites: [], search: false }, ask: true, folders: '' })).toContain('commit_files')
+    const say = (net: OpenNet, ask = true, app = false) => codexBoxBrief({ app, readOnly: false, net, ask, folders: '' })
+    expect(say({ sites: '*', search: true })).toContain('public sites')
+    expect(say({ sites: ['example.org'], search: false })).toMatch(/only these sites: example\.org\. For another site: call env_request.*Web search is off/)
+    expect(say({ sites: ['example.org'], search: false }, true, true)).toContain('only this computer and these sites')
+    for (const sites of [[], ['example.org']]) expect(say({ sites, search: false }, false)).not.toContain('env_request') // 일 하나만 맡은 대화에는 그 도구가 없다
+    const f = { read: [], write: [], files: [] }
+    expect([wallBrief(false, false, f).includes('env_request'), wallBrief(false, false, f, [], false).includes('env_request')]).toEqual([true, false])
+    expect(codexBoxArgs({}, [], {}).join(' ')).toContain('web_search="disabled"'); expect(codexBoxArgs({}, [], {}, true).join(' ')).not.toContain('web_search')
   })
 
   it('작업 폴더 · 저장소 맨 위까지 · 쓰는 폴더에 Codex 설정이 있으면 격리로 열지 않는다. 사용자의 Codex 폴더는 아니다', () => {

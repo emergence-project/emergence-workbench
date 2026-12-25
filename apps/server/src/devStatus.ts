@@ -38,7 +38,7 @@ const workGit: WorkGit = async (dir, args, { env, input }) => {
 /** 같은 때에 여럿이 물어도 한 번만 모은다 */
 const gathering = new Map<string, Promise<GatheredWork | null>>(), memos = new Map<string, Map<string, unknown>>()
 /** 이 저장소의 폴더는 읽기가 주는 할 일 파일의 자리에서 안다. 그 파일이 없는 폴더면 하는 일을 모으지 않는다 */
-async function workOf(docs: AppDocsReader, facts: Promise<AppDocsFacts | null>, at: string): Promise<GatheredWork | null> {
+export async function workOf(docs: AppDocsReader, facts: Promise<AppDocsFacts | null>, at: string): Promise<GatheredWork | null> {
   const file = (await docs.file(TODO_FILE))?.fullPath
   if (!file) return null
   const root = file.slice(0, -TODO_FILE.length - 1)

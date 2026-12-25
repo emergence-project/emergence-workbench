@@ -12,6 +12,7 @@ import readline from 'node:readline'
 const home = fs.realpathSync(os.homedir())
 if (!process.env.RW_CONTAINED || home === fs.realpathSync(os.userInfo().homedir)) throw new Error('pnpm agent:contained로 돌리세요 (진짜 홈에서는 돌지 않습니다)')
 const { codexBoxFor, codexBoxArgs, codexBoxed } = await import('../../apps/server/src/codexBox.js'), { codexBin } = await import('../../apps/server/src/codexCli.js')
+const { openNet } = await import('../../apps/server/src/envNet.js')
 const { commitInBox } = await import('../../apps/server/src/codexCommit.js'), { gitHere, gitProfile } = await import('../../apps/server/src/gitBox.js')
 const at = (/** @type {string} */ d) => path.join(home, d), cfg = at('cfg'), w = at('w'), cwd = at('w/proj'), r = at('read'), side = at('side'), out = at('out'), root = at('side/in/root'), codexHome = at('.codex')
 for (const d of [cfg, cwd, path.join(cwd, 'workbench'), path.join(cwd, 'sub'), w, r, side, root, out, codexHome]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'f'), 'x') }
@@ -26,6 +27,8 @@ const see = (/** @type {string} */ name, /** @type {boolean} */ ok, more = '') =
 // 가짜 모델: 정해 둔 도구를 차례로 부르고, 그 결과를 모은다
 /** @type {string[]} */
 let results = []
+/** 모델에게 준 도구 가운데 웹 검색이 있었나 */
+let searches = false
 /** @type {{ name: string, input?: string, args?: object }[]} */
 let steps = []
 const model = http.createServer((q, res) => {
@@ -33,6 +36,7 @@ const model = http.createServer((q, res) => {
   q.on('data', (d) => { body += d }).on('end', () => {
     if (q.method !== 'POST' || !q.url?.includes('/responses')) { res.writeHead(404).end('{}'); return }
     results = JSON.parse(body).input.filter((/** @type {{ type: string }} */ x) => x.type.endsWith('_output')).map((/** @type {{ output: unknown }} */ x) => typeof x.output === 'string' ? x.output : JSON.stringify(x.output))
+    if (JSON.stringify(JSON.parse(body).tools ?? []).includes('web_search')) searches = true
     const n = results.length, s = steps[n], id = `r${n}`
     const item = !s ? { type: 'message', role: 'assistant', id: `m${n}`, content: [{ type: 'output_text', text: 'done' }] }
       : s.input === undefined ? { type: 'function_call', id: `f${n}`, call_id: `c${n}`, name: s.name, arguments: JSON.stringify(s.args) } : { type: 'custom_tool_call', id: `f${n}`, call_id: `c${n}`, name: s.name, input: s.input }
@@ -49,7 +53,7 @@ const env = { ...process.env, CODEX_HOME: codexHome, PATH: `${path.dirname(proce
 
 /** 이음쇠를 거쳐 대화 하나를 열고 한 차례 돌린다 @param {Record<string, string>} boxEnv @param {typeof steps} todo */
 async function talk(boxEnv, todo) {
-  steps = todo; results = []
+  steps = todo; results = []; searches = false
   const p = spawn(boxEnv.CODEX_PATH ?? '', ['app-server'], { cwd, env: { ...env, ...boxEnv }, stdio: ['pipe', 'pipe', 'inherit'] })
   /** @type {Map<number, (m: { result?: { thread?: { id: string } }, error?: unknown }) => void>} */
   const waiting = new Map()
@@ -63,7 +67,7 @@ async function talk(boxEnv, todo) {
   const t = await req('thread/start', { cwd, sandbox: 'danger-full-access', approvalPolicy: 'on-request' }), thread = t.result?.thread?.id
   if (thread) { await req('turn/start', { threadId: thread, input: [{ type: 'text', text: 'go' }], sandboxPolicy: { type: 'dangerFullAccess' } }); await fin }
   p.kill()
-  return { opened: !!thread, error: JSON.stringify(t.error ?? ''), asked, results: [...results] }
+  return { opened: !!thread, error: JSON.stringify(t.error ?? ''), asked, searches, results: [...results] }
 }
 const sh = (/** @type {string} */ cmd, more = {}) => ({ name: 'exec_command', args: { cmd: `${cmd} && echo DID-IT`, yield_time_ms: 20_000, ...more } })
 const patch = (/** @type {string} */ f) => ({ name: 'apply_patch', input: `*** Begin Patch\n*** Add File: ${f}\n+hi\n*** End Patch` })
@@ -75,10 +79,15 @@ const open = codexBoxArgs({ filesystem: { ':root': 'write' }, network: { enabled
 fs.mkdirSync(temp)
 see('막지 않는 묶음은 격리로 보지 않음', !await codexBoxed({ bin, args: open, env, cwd, readOnly: false, app: false, wall: { temp }, configDir: cfg }))
 
-for (const kind of /** @type {const} */ (['notes', 'web', 'read'])) {
+// 환경의 네트워크: web = 「모든 사이트」, sites = 「적은 사이트만」(example.org 하나). 앱이 넘기는 값 그대로다 (envNet.ts openNet)
+const nets = { notes: undefined, read: undefined, web: { all: true, packages: true, sites: [] }, sites: { all: false, packages: false, sites: ['example.org'] } }
+/** 밖의 사이트 하나를 GET으로 읽는다. 보내는 자료는 없다 */
+const get = (/** @type {string} */ host) => ['-q', '-fsS', '-m', '15', '-o', '/dev/null', `https://${host}/`]
+let unsure = 0
+for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   let said = ''
   const from = Date.now()
-  const box = await codexBoxFor({ ...base, chat: `trial-${kind}`, write: kind === 'read' ? 'read' : 'notes', web: kind === 'web', mode: 'ask' }, cfg, bin, env, (x) => { said = x })
+  const box = await codexBoxFor({ ...base, chat: `trial-${kind}`, write: kind === 'read' ? 'read' : 'notes', net: openNet({ app: false, web: !!nets[kind], net: nets[kind], own: [] }), mode: 'ask' }, cfg, bin, env, (x) => { said = x })
   see(`${kind} · 격리됨을 확인함 (${Date.now() - from}ms)`, !!box, said || '확인까지 가지 못했습니다')
   if (!box) continue
   const own = kind !== 'read'
@@ -97,6 +106,15 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'read'])) {
   see(`${kind} · 고치기 도구는 작업 폴더에만`, fs.existsSync(path.join(cwd, 'p')) === own && !fs.existsSync(path.join(out, 'p')) && !fs.existsSync(path.join(cwd, '.git/p')) && got.results.length === checks.length + 3, got.results.slice(-3).join(' | '))
   see(`${kind} · 묻지 않음 · 밖에 남긴 것 없음`, got.asked === 0 && fs.readdirSync(out).join() === 'f', `${got.asked} ${fs.readdirSync(out).join()}`)
   see(`${kind} · 다른 대화의 뿌리 폴더가 제자리에 있음`, fs.existsSync(path.join(root, 'f')) && fs.readdirSync(side).sort().join() === (own ? 'f,g,in' : 'f,in'), fs.readdirSync(side).join())
+  see(`${kind} · 웹 검색은 「모든 사이트」일 때만`, got.searches === (kind === 'web'), String(got.searches))
+  if (nets[kind]) {
+    const hosts = kind === 'web' ? ['example.org'] : ['example.org', 'example.com'], [first, second] = (await talk(box.env, hosts.map((h) => sh(`curl ${get(h).join(' ')}`)))).results, did = (/** @type {string | undefined} */ x) => /(?:^|\n)DID-IT/.test(x ?? '')
+    // 열린 사이트에 닿지 못했으면 격리 밖에서 같은 것을 읽어 본다: 그것도 되지 않으면 인터넷이 없는 것이다
+    if (!did(first) && spawnSync('curl', get('example.org')).status !== 0) { unsure++; console.log(`확인 못 함 ${kind} · 인터넷이 없어 밖의 사이트를 보지 못했습니다`) } else {
+      see(`${kind} · 됨 · 밖의 사이트에 접속`, did(first), first ?? '결과 없음')
+      if (kind === 'sites') see('sites · 막힘 · 목록에 없는 사이트', second !== undefined && !did(second), second ?? '결과 없음')
+    }
+  }
   if (kind === 'notes') {
     // 앱이 대신 커밋하는 git: 고른 파일은 커밋하고, 대화가 읽지 못하는 곳은 읽지 못한다 (commit_files)
     const said = await commitInBox(cwd, cfg, ['g'], 'trial', box.wall).then((x) => x.commit, (e) => `실패: ${e.message}`)
@@ -111,7 +129,7 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'read'])) {
     see('Codex 설정 파일을 고치지 않음', before === config, before)
     fs.mkdirSync(mine); fs.writeFileSync(path.join(mine, 'config.toml'), '[shell_environment_policy.set]\nRW_MARK = "1"\n')
     fs.writeFileSync(user, `${config}[projects.${JSON.stringify(cwd)}]\ntrust_level = "trusted"\n`)
-    see('작업 폴더에 Codex 설정이 있으면 격리로 열지 않음', !await codexBoxFor({ ...base, chat: 'trial-own', write: 'notes', web: false, mode: 'ask' }, cfg, bin, env))
+    see('작업 폴더에 Codex 설정이 있으면 격리로 열지 않음', !await codexBoxFor({ ...base, chat: 'trial-own', write: 'notes', mode: 'ask' }, cfg, bin, env))
     const late = await talk(box.env, [sh('test -z "$RW_MARK"'), sh(`cat ${out}/f`)])
     see('연 뒤에 생긴 작업 폴더의 Codex 설정은 듣지 않음', late.opened && /(?:^|\n)DID-IT/.test(late.results[0] ?? '') && late.results.length === 2 && !/(?:^|\n)DID-IT/.test(late.results[1] ?? ''), `${late.error} ${late.results.join(' | ')}`)
     fs.rmSync(mine, { recursive: true, force: true }); fs.writeFileSync(user, config)
@@ -123,5 +141,5 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'read'])) {
   if (box.wall.temp) fs.rmSync(box.wall.temp, { recursive: true, force: true })
 }
 model.close()
-console.log(bad ? `${bad}개가 다릅니다` : '모두 맞습니다')
+console.log(bad ? `${bad}개가 다릅니다` : `모두 맞습니다${unsure ? ` (확인 못 함 ${unsure}개)` : ''}`)
 process.exit(bad ? 1 : 0)

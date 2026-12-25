@@ -13,7 +13,7 @@ import { boxedClone } from './appBox.js'
 import { inGitBox } from './gitBox.js'
 import { appEnv } from './appWorktree.js'
 import { protectedNote, readProtectedList } from './protectedList.js'
-import { andAuto, autoOf, reviewersOf, type AgentSettings } from '@rw/core'
+import { andAuto, autoOf, envOf, reviewersOf, type AgentSettings } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -23,11 +23,11 @@ import { Inbox } from './agentInbox.js'
 import { askBase, matchOf } from './agentAskRestore.js'
 import { ownOutputs } from './agentOwnOutput.js'
 import { foldersAt, WallError, walls, type Wall } from './envFolders.js'
-import { AgentChatsFolders } from './agentChatsFolders.js'
+import { AgentChatsFolders, codexEdited, codexSession } from './agentChatsFolders.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { RISK_KEY, type MergeRisk } from './highRisk.js'
 import { unreadShape, weighCard } from './critical.js'
-import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt } from './agentPrompts.js'
+import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt, turnOf } from './agentPrompts.js'
 import { nameByAgent, needsTitle, TITLE_BRIEF } from './agentChatTitle.js'
 import { applyNarrow, keepOn, lowerMode, narrowNote, noteChange } from './agentTrustNarrow.js'
 import { boxedCommand, boxedResult, trimBoxed } from './agentBoxedLog.js'
@@ -174,12 +174,12 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       // 실행기가 OS 격리를 걸었다고 알릴 때까지는 격리 밖으로 본다 (Codex · Gemini 실행기는 알리지 않는다)
       let sandboxed = false, sandboxUp = false, wall: Wall | undefined
       if (this.deps.scanFolders) await this.deps.scanFolders()
-      const asked = this.foldersOf(c), folders = asked && { ...asked, ...foldersAt(asked, p.repo) }
+      const asked = this.foldersOf(c), folders = asked && { ...asked, ...foldersAt(asked, p.repo) }, net = c.agent === 'codex' ? this.openNetOf(c) : undefined
       const reads = folders && (c.agent ?? 'claude-code') === 'claude-code' && walls(p.repo, !!app) ? { folders: this.wallText(c, folders) } : {}
       // write · mode는 연 때의 값과 대화의 지금 값 가운데 좁은 쪽 (12/1 재검토: 차례 사이에 설정을 좁혀 대화 값을 낮췄는데 SDK가 가져간 지시로 같은 세션이 이어 가도
       // 옛 값으로 돌지 않게. 넓히는 것은 다음 세션부터). auto도 대화의 한 벌(write · mode · auto)과 연 때 mode의 한 벌 가운데 좁은 쪽 (agentTrustNarrow.ts)
       let opened = { write: c.write, mode }
-      const ctx: PolicyCtx = { rid: c.rid, get write() { return opened.write === 'read' || c.write === 'read' ? 'read' : 'notes' }, get mode() { return lowerMode(opened.mode, c.mode) }, set mode(v) { opened = { ...opened, mode: v } }, planOk: false, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), /* 벽이 서면 환경의 폴더만 (명세 138) */ get readable() { return wall && folders ? [...folders.read, ...folders.write] : readable }, wall: () => wall, restorable: (cmd) => restorableDelete(cmd, p.repo, app && !app.profile?.id ? readProtectedList() : undefined), sandboxed: () => sandboxed, sandboxUp: () => sandboxUp, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => andAuto(autoOf(c), autoOf({ write: c.write, mode: opened.mode, ...(c.auto && { auto: c.auto }) })), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k), ...(app && !app.profile?.id && { protectedPaths: () => readProtectedList(), /* 격리가 걸린 대화에만: 아니면 셸이 이 권한을 스스로 켤 수 있다 */ lent: () => (sandboxed && sandboxUp ? this.deps.lent?.() ?? [] : []) }) }
+      const ctx: PolicyCtx = { rid: c.rid, get write() { return opened.write === 'read' || c.write === 'read' ? 'read' : 'notes' }, get mode() { return lowerMode(opened.mode, c.mode) }, set mode(v) { opened = { ...opened, mode: v } }, planOk: false, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), /* 벽이 서면 환경의 폴더만 (명세 138) */ get readable() { return wall && folders ? [...folders.read, ...folders.write] : readable }, wall: () => wall, net: () => this.deps.env?.net(envOf(c.rid)), ownSite: (h) => !!c.own?.sites.includes(h), restorable: (cmd) => restorableDelete(cmd, p.repo, app && !app.profile?.id ? readProtectedList() : undefined), sandboxed: () => sandboxed, sandboxUp: () => sandboxUp, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => andAuto(autoOf(c), autoOf({ write: c.write, mode: opened.mode, ...(c.auto && { auto: c.auto }) })), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k), ...(app && !app.profile?.id && { protectedPaths: () => readProtectedList(), /* 격리가 걸린 대화에만: 아니면 셸이 이 권한을 스스로 켤 수 있다 */ lent: () => (sandboxed && sandboxUp ? this.deps.lent?.() ?? [] : []) }) }
       // 제 도구 출력(계정 폴더의 projects/…/<세션>/tool-results)은 비밀로 보지 않는다 (12/2, agentOwnOutput.ts). Claude 대화만, 세션을 안 뒤
       ctx.own = ownOutputs(() => (c.agent === 'claude-code' && c.sessionId ? { configDir: accountEnv(this.deps.accounts, c).CLAUDE_CONFIG_DIR || defaultClaudeDir(), session: c.sessionId } : undefined))
       const claim = (file?: string) => {
@@ -337,7 +337,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         sessionId: c.sessionId,
         cwd: p.repo,
         ...(c.rid !== CENTRAL_RID && c.rid !== DEBATE_RID && { skillsRepo: p.repo }),
-        extraDirs: app ? [] : this.deps.extraDirs(), ...(folders && { folders, lent: folders.lent }), web: autoOf(c).web, ...(c.box && { lastBox: c.box }),
+        extraDirs: app ? [] : this.deps.extraDirs(), ...(folders && { folders, lent: folders.lent }), ...(net && { net, noAsk: !!c.asked, lastBox: c.box }),
         brief: (app
           ? appBriefFor({ branch: c.branch ?? '', boxed: !!c.worktree && boxedClone(c.worktree) && (c.agent ?? 'claude-code') === 'claude-code', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...reads, ...guideOf(c.feedback ? 'feedback' : 'app') })
           : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, asked: !!c.asked, lean: isLeanProject(p.repo) || mentionsLean(prompt), ...reads, ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : 'project', p.repo) }))
@@ -347,7 +347,8 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         // 자동 요약 뒤 과제 · 결정을 다시 붙인다 (12/1 피드백 「하위 대화」). 중앙은 오래 이어 가는 대화라 첫 지시가 과제가 아니어서 뺀다
         ...(c.rid !== CENTRAL_RID && { anchor: () => anchorOf(c.items) }),
         canUseTool,
-        onSandbox: (on, up, w) => { sandboxed = on; sandboxUp = !!up; wall = w; if (c.agent === 'codex') { session.codexWeb = on ? autoOf(c).web : undefined; session.codexWall = w; if (!on) delete session.folders } if (w && asked && folders) { session.folders = asked; this.wallNotes(c, p.repo, folders) } },
+        onSandbox: (on, up, w) => { sandboxed = on; sandboxUp = !!up; wall = w; if (net) codexSession(session, net, on, w); if (w && asked && folders) { session.folders = asked; this.wallNotes(c, p.repo, folders) } },
+        onBlocked: (program, place) => this.deps.env?.blocked(envOf(c.rid), program, place),
         signal: abort.signal,
         inbox,
         ...(c.sessionId && c.resumeAt && { resumeAt: c.resumeAt }),
@@ -355,7 +356,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       }
       for await (const e of this.runnerFor(c)(input)) {
         session.last = Date.now()
-        if (e.type === 'session') { if (c.isolated !== (sandboxed && sandboxUp)) { c.isolated = sandboxed && sandboxUp; this.touch(c) } c.sessionId = e.id; if (e.box) c.box = e.box; else delete c.box; delete c.resumeAt; this.write(c); continue }
+        if (e.type === 'session') { this.sessionOpened(c, e, sandboxed && sandboxUp); continue }
         if (e.type === 'mark') { c.lastMark = e.uuid; continue }
         // 도구 결과: 차례를 새로 열지 않는다 (차례가 끝난 뒤 오는 뒤의 결과도). 끊긴 뒤 다시 켜지면 done이 없는 명령만 「결과 모름」이다
         if (e.type === 'toolDone') { const s = running.get(e.id); if (s) { running.delete(e.id); s.done = true; if (logged.delete(e.id)) { Object.assign(s, boxedResult(e)); trimBoxed(c.items) } this.write(c) } continue }
@@ -388,9 +389,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
           const step: Extract<ChatItem, { kind: 'step' }> = { kind: 'step', at: now(), ...s, tool: s.tool.replace(MCP, ''), ...(e.sub && { sub: true }), ...(e.id && { done: false, call: e.id }) }
           if (e.id) running.set(e.id, step)
           // 격리에 든 대화의 명령은 전체 글과 결과를 남긴다 (명세 134)
-          if (app && e.id && e.tool === 'Bash' && sandboxed && sandboxUp) { logged.add(e.id); Object.assign(step, boxedCommand(step.summary, str(e.input.command))) }
-          // 격리된 Codex의 고치기는 허락을 거치지 않는다: 여기서 고친 파일로 적는다 (앱 고치기는 차례 끝의 git이 찾는다)
-          if (!app && sandboxed && sandboxUp && c.agent === 'codex' && (e.tool === 'Edit' || e.tool === 'Write')) { const rel = posix(path.relative(p.repo, path.resolve(p.repo, pathOf(e.input)))); if (rel && !rel.startsWith('../')) claim(rel) }
+          if (app && e.id && e.tool === 'Bash' && sandboxed && sandboxUp) { logged.add(e.id); Object.assign(step, boxedCommand(step.summary, str(e.input.command))) } else if (net && !app && sandboxed && sandboxUp) claim(codexEdited(p.repo, e.tool, e.input))
           this.push(c, step)
           continue
         }
@@ -457,7 +456,9 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         else delete c.askMeta
       }
       delete c.preAllowed // 다시 켠 뒤 허락한 호출은 이어 간 그 차례에서만 (result 없이 끝나도)
+      const was: string = c.state // 사용자가 멈춘 대화는 닫힌 뒤에 깨우지 않는다
       this.finish(c, ended)
+      if (was !== 'stopped' && ended === 'idle') this.afterClose(c, session)
     }
   }
 
@@ -524,9 +525,20 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
     // 읽지 않은 지시(inbox에 남음 · SDK가 가져갔지만 아직 읽지 않음)가 있으면 같은 세션에서 이어 돌므로 낮추지 않고 대기로 둔다
     if (state === 'idle' && this.settled(c) && !s.inbox.size && !s.unread?.().length) this.fitTrust(c)
     this.touch(c)
+    if (state === 'idle' && this.passPending(c, s)) return
     if ((c.pending ?? []).length || (s.stale && this.settled(c))) { this.close(s); return }
     this.idleLater(c, s)
     this.next()
+  }
+
+  /** 환경이 바뀌어 기다리던 말인데 뒤에서 명령이 돌면, 닫지 않고 이 에이전트가 읽게 한다: 닫으면 그 명령이 끊긴다. 명령이 끝나면 닫는다 (stale) */
+  private passPending(c: Stored, s: Session): boolean {
+    if (!c.pending?.length || !this.jobsRun(c) || s.key !== keyOf(c) || !this.wallMoved(c, s)) return false
+    const { rest, prompt, images, typed } = turnOf(c.pending)
+    if (!this.pushNoted(c, s, { prompt, ...(images.length && { images }), ...(typed && { typed: true }) })) return false
+    Object.assign(c, { pending: rest, state: 'running' }); s.stale = true
+    if (!rest.length) { delete c.pending; for (const it of c.items) if (it.kind === 'user') delete it.queued }
+    this.touch(c); return true
   }
 
   /** 기록 대화의 이번 차례(마지막 내 지시 뒤) 답: 주 에이전트의 마지막 글과 고친 곳 */

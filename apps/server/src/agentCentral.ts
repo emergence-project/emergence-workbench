@@ -19,6 +19,9 @@ import { LIVE, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agent
 import { CC_COMMAND, endSummaryPrompt } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
 import { TalkChats } from './agentTalk.js'
+import { now } from './agentChatsBase.js'
+import { pendingWait } from './agentJobs.js'
+import type { AccountKey } from './nextAccounts.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -312,6 +315,7 @@ export class CentralChats extends TalkChats {
 
   /** 깊은 검토가 끝났다 (agentCentralReview.ts): 확인된 것 · 보류로 거절한 합치기 · 실패만 중앙을 깨운다 */
   protected override reviewed(c: Stored, found: string[], error?: string): void {
+    if (this.takesReview(c, found, error)) return // 맡긴 명세의 조각 (agentEntrust.ts)
     this.note(c.id, { kind: 'review', text: found.join('\n'), ...(error && { log: error }) }, `review:${c.id}:${this.w().seen.size}`)
   }
 
@@ -320,6 +324,17 @@ export class CentralChats extends TalkChats {
     // log = 걸린 파일 없이 목록만 읽지 못함 (다른 글로 알린다, agentCentralWake.ts)
     const unread = unreadOnly(risk)
     this.note(c.id, { kind: 'risk', text: `#${risk.number}${unread ? '' : `: ${riskFilesLine(risk)}`}`, ...(unread && { log: 'unread' }) }, `risk:${c.id}:${unread ? 'unread:' : ''}${risk.head}`)
+  }
+
+  protected override centralKey(): AccountKey | undefined {
+    const c = this.central()
+    return c ? this.accountKey(c) : { kind: 'claude', id: this.deps.accounts?.claude?.forRole('central') ?? DEFAULT_ACCOUNT }
+  }
+  /** 한도에 걸린 대화를 다른 계정으로 옮길 수 있다 (명세 137, agentNextChats.ts): 중앙이 chat_move로 옮긴다. 중앙이 없으면 연다 */
+  protected override askMove(c: Stored, to: readonly (AccountKey & { upTo: number })[], _at: number): void {
+    const text = to.map((a) => `${a.id} · ${this.next_.name(a)} · ${this.next_.used(a) ?? '?'}% used, up to ${a.upTo}%`).join('\n')
+    this.note(c.id, { kind: 'move', text }, `move:${c.id}:${now()}`)
+    if (!this.central()) this.openOnHelp(c, text)
   }
 
   private wakeLater(): void {
@@ -332,7 +347,7 @@ export class CentralChats extends TalkChats {
   /** 모아 둔 깨우기를 중앙에게 보낸다. 중앙이 일하는 중이면 그 차례가 끝난 뒤에 (touch가 다시 부른다). 보냈으면 true */
   flushWakes(): boolean {
     const c = this.central()
-    if (!c || this.closing || LIVE.has(c.state) || !loudWakes(this.w())) return false // closing: stopAll 뒤 늦게 멈춘 대화
+    if (!c || this.closing || LIVE.has(c.state) || pendingWait(c) || !loudWakes(this.w())) return false // 중앙이 한도를 기다리면 이어 간 차례가 끝난 뒤에. closing: stopAll 뒤 늦게 멈춘 대화
     const brief = c.sessionId ? '' : `${centralBrief(sandboxReady().ready, this.groupRoom())}\n\n`
     const woke = this.sendingWakes(() => {
       const woke = this.wakeText()

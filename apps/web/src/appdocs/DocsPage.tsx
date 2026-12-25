@@ -21,7 +21,8 @@ import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, source
 import { claimKey, useSpecClaims } from './claims'
 import { DocView, docLinks, Reading } from './DocView'
 import { DocsHome } from './DocsHome'
-import { AskPage, atTime, StatusPage, TodoPage } from './StatusPages'
+import { atTime } from './docTime'
+import { AskPage, StatusPage, TodoPage } from './StatusPages'
 import { ABOUT_TAB, attachments, GUIDES_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, STATUS_TAB, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
 import { docText, readVision, splitDecisions, type Vision } from './text'
 import { askEdit } from './drafts'
@@ -63,7 +64,9 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
         {list?.prs.error && <div className="file-notice" data-ui="받지 못함"><span title={list.prs.error}>{list.fetchedAt ? t(`GitHub에 닿지 못해 ${atTime(list.fetchedAt)}에 받은 글을 보입니다.`, `GitHub cannot be reached; showing the docs received ${atTime(list.fetchedAt)}.`) : t('GitHub에 닿지 못해 마지막으로 받은 글을 보입니다.', 'GitHub cannot be reached; showing the docs received last.')}{model.editable && ` ${t('승인과 저장은 이 컴퓨터에 두었다가 연결되면 보냅니다.', 'Approvals and saves are kept on this computer and sent when the connection is back.')}`}</span><TextButton data-ui="다시 받기" onClick={() => void query.refetch()}>{t('다시 받기', 'Fetch again')}</TextButton></div>}
         <div className="scroll">
           <article key={`${view}/${route.id ?? ''}`} className="page-body about" data-ui="앱 문서 본문">
-            {!(guides && query.data) && <header><h1 className="h-title">{title}</h1><p className="h-sub">{area ? sub && sub[model.lang] : bundle?.summary ?? page?.summary ?? (waiting ? '' : tab?.summary)}</p></header>}
+            {!(guides && query.data) && <header><h1 className="h-title">{title}</h1><p className="h-sub">{area ? sub && sub[model.lang] : bundle?.summary ?? page?.summary ?? (waiting ? '' : tab?.summary)}
+              {/* 받은 때는 첫 화면인 문서 홈에만 적는다. GitHub에 닿지 못하면 위의 알림이 말한다 */}
+              {view === HOME_TAB && list?.fetchedAt && !list.prs.error && <span className="muted" data-ui="받은 때"> · {t(`GitHub에서 받은 때 ${atTime(list.fetchedAt)}`, `Received from GitHub ${atTime(list.fetchedAt)}`)}</span>}</p></header>}
             {query.isPending ? <Reading />
               : query.isError && view !== ABOUT_TAB ? <EmptyBox data-ui="읽지 못함"><p>{t('글의 목록을 읽지 못했습니다', 'Could not read the list of docs')}: {query.error.message}</p><TextButton onClick={() => void query.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox>
               : guides ? <AgentGuideTab at={guide} locked={model.locked} onOpen={(to) => go(to.kind === 'doc' ? model.routeOf(to.path) : guideRoute(to))} />

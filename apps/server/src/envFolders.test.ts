@@ -4,7 +4,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { envOf } from '@rw/core'
-import { bansOf, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, foldersAt, holdsWall, refusal, sameAccess, scanCopies, toolFolders, wallBrief, wallFor, wallForRun, walls, type ChatFolders } from './envFolders.js'
+import { bansOf, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, foldersAt, holdsWall, refusal, sameAccess, scanCopies, tooWide, toolFolders, wallBrief, wallFor, wallForRun, walls, type ChatFolders } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 import { KEEP } from './agentCache.js'
 import { homeDenied, readRules, sandboxFor, type SandboxInput } from './agentSandbox.js'
@@ -67,7 +67,19 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
       await expect(checkFolder(other, 'write', 'central', bans())).rejects.toThrow()
       expect(await checkFolder(other, 'write', 'app', bans())).toEqual({ path: other, access: 'write' })
     })
-    it('더한 뒤에 그 자리가 링크로 바뀌거나 금지된 폴더가 되면 쓰지 않는다', async () => {
+    it('에이전트가 청할 때만 넓은 개인 폴더를 거절한다: 링크를 푼 자리로 보고, 안쪽 폴더는 된다', async () => {
+    const wide = ['Documents', 'Desktop', 'Downloads', 'work', 'Library/CloudStorage', 'Library/CloudStorage/OneDrive-x', 'Library/CloudStorage/GoogleDrive-x', 'Library/CloudStorage/GoogleDrive-x/My Drive', 'Library/Mobile Documents', 'Library/Mobile Documents/com~apple~CloudDocs', 'Library/Mobile Documents/com~apple~CloudDocs/Documents']
+    for (const p of wide) expect(tooWide(path.join(home, p), [home]), p).toBeTruthy()
+    for (const p of ['Documents/a', 'Library/CloudStorage/OneDrive-x/a', 'Library/CloudStorage/GoogleDrive-x/My Drive/a', 'Library/Mobile Documents/com~apple~CloudDocs/a/b']) expect(tooWide(path.join(home, p), [home]), p).toBeUndefined()
+    expect([tooWide('/Volumes/Data', [home]), tooWide('/Volumes/Data/a', [home])]).toEqual([expect.any(String), undefined])
+    const docs = path.join(home, 'Documents'), link = path.join(home, 'Documents/a/link'); mk(docs, 'a'); fs.symlinkSync(docs, link)
+    for (const p of [docs, link, '~/Documents']) {
+      await expect(checkFolder(p, 'read', 'project', bans(), true), p).rejects.toThrow()
+      expect(await checkFolder(p, 'read', 'project', bans())).toEqual({ path: docs, access: 'read' }) // 사용자가 설정에서 더하는 것
+    }
+    expect((await checkFolder(path.join(docs, 'a'), 'read', 'project', bans(), true)).path).toBe(path.join(docs, 'a'))
+  })
+  it('더한 뒤에 그 자리가 링크로 바뀌거나 금지된 폴더가 되면 쓰지 않는다', async () => {
       const at = mk(home, 'work/swap'), added: AddedFolder[] = [await checkFolder(at, 'write', 'project', bans()), { path: path.join(home, '.ssh'), access: 'read' }, { path: other, access: 'read' }]
       fs.rmdirSync(at); fs.symlinkSync(path.join(home, '.ssh'), at)
       expect(chatFoldersOf({ base: [], added, bans: bans() })).toEqual({ read: [other], write: [], files: [] })

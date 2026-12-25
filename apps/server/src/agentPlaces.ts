@@ -186,7 +186,7 @@ export function writePlace(repo: string, paths: string[]): WritePlace | null {
 /** 환경의 벽 (명세 138) 밖을 파일 도구로 읽으려 할 때의 거절: 묻지 않는다. 폴더는 사용자가 설정에서 더한다 */
 export const wallDenied = (abs: string): { kind: 'deny'; reason: string; message: string } => ({
   kind: 'deny', reason: t(`이 대화의 환경에 없는 폴더라 읽지 않습니다. 설정 › 에이전트 › 환경에서 추가할 수 있습니다: ${abs}`, `Not a folder of this conversation's environment, so it is not read. You can add it in Settings › Agents › Environments: ${abs}`),
-  message: `${abs} is outside the folders this conversation may read (its work folder, the folders of its environment and tool folders). Shell commands cannot read it either. Do not try another way: tell the user which folder you need and why, so they can add it in Settings › Agents › Environments.`,
+  message: `${abs} is outside the folders this conversation may read (its work folder, the folders of its environment and tool folders). Shell commands cannot read it either. Do not try another way. If you need it, call env_request with the folder and the reason, and go on with other work; the user answers on a card.`,
 })
 /** 벽 안에서 찾는 Glob 무늬가 별표 뒤에서 위 폴더로 나가거나 중괄호 안에 다른 뿌리를 적지 않았는가 */
 export const wallGlob = (pattern: string): boolean => { const wild = pattern.search(/[*?[{]/); return wild < 0 || !/(^|\/|[{,])(\.\.|~)(\/|[},]|$)|[{,]\//.test(pattern.slice(wild)) }

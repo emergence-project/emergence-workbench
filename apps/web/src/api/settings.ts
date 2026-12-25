@@ -1,6 +1,6 @@
 // ---------- 화면 설정 (서버 routes/settings.ts) ----------
 import type { AgentSettings, AgentSettingsBody, AiKeyBody, AiKeyView, AiUseBody, CodexStatus, CommonRulesSaved, CommonRulesView, SettingsBody, SettingsView, SyncSettingsBody, SyncSettingsView } from '@rw/core/contract/settings'
-import type { AddFolderBody, EnvFoldersView, RemoveFolderBody } from '@rw/core/contract/envFolders'
+import type { AddFolderBody, EnvFoldersView, EnvNetBody, RemoveFolderBody } from '@rw/core/contract/envFolders'
 import { json, req, send } from './http'
 
 export type { CommonRulesView } from '@rw/core/contract/settings'
@@ -22,6 +22,7 @@ export const settingsCalls = {
   /** 설정 › 에이전트 › 환경의 폴더 (명세 138): 같은 폴더를 다시 추가하면 범위만 바뀐다 */
   envFolders: () => req('/api/settings/env-folders').then((r) => json<EnvFoldersView>(r)),
   addEnvFolder: (b: AddFolderBody) => req('/api/settings/env-folders', send('POST', b)).then((r) => json<EnvFoldersView>(r)),
+  saveEnvNet: (b: EnvNetBody) => req('/api/settings/env-net', send('POST', b)).then((r) => json<EnvFoldersView>(r)),
   removeEnvFolder: (b: RemoveFolderBody) => req('/api/settings/env-folders/remove', send('POST', b)).then((r) => json<EnvFoldersView>(r)),
   /** 설정 › 동기화 (10/19) */
   syncSettings: () => req('/api/settings/sync').then((r) => json<SyncSettingsView>(r)),

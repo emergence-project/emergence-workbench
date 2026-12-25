@@ -1,5 +1,5 @@
 /**
- * 다른 에이전트로 넘기기 (명세 137 PR 1, C13). 언제 어느 계정으로 가는지는 agentNextChats.ts가 정하고, 여기서는 Claude와 Codex 사이에서 일을 옮긴다.
+ * 다른 에이전트로 넘기기 (명세 137 PR 1, C13). 지금은 꺼져 있다: Codex의 격리를 확인하기 전에는 Claude 계정끼리만 넘긴다 (nextAccounts.ts o.codex). 앞서 넘긴 일은 Claude로 돌아온다. 언제 어느 계정으로 가는지는 agentNextChats.ts가 정하고, 여기서는 Claude와 Codex 사이에서 일을 옮긴다.
  * - 대화는 옮길 수 없어 새 대화가 잇는다. 앞에 이 일을 하던 그 에이전트의 대화가 있으면 그 대화로 돌아간다.
  * - 일(작업 폴더 · 브랜치 · PR · 명세나 피드백 · 작업 설명 · 확인 예약)은 늘 한 대화만 갖는다. 넘긴 대화는 놓고, 앱의 말도 다른 대화의 말도 받지 않는다.
  *   사용자가 넘긴 대화에 직접 말하면 일을 되찾는다. 이은 대화가 일하는 중이면 거절한다. 여러 번 넘겼으면 앞 대화들의 handedTo는 모두 지금 주인을 가리키고,
@@ -66,7 +66,7 @@ export interface HandFields {
 /** 작업 폴더 안의 고치기를 묻지 않는 권한 */
 const AUTO_MODES: ReadonlySet<ChatMode> = new Set(['edit', 'auto'])
 /** 일과 함께 옮기는 칸 */
-const WORK = ['worktree', 'branch', 'pr', 'ci', 'ciSince', 'ciFailed', 'ciSeen', 'ciRetries', 'merged', 'shipped', 'feedback', 'bundle', 'handed', 'taken', 'diffSeen', 'snap', 'work', 'stuck', 'boxed'] as const
+const WORK = ['worktree', 'branch', 'pr', 'ci', 'ciSince', 'ciFailed', 'ciSeen', 'ciRetries', 'merged', 'shipped', 'feedback', 'bundle', 'handed', 'taken', 'entrust', 'diffSeen', 'snap', 'work', 'stuck', 'boxed'] as const
 const LEFT_MAX = 20
 const FILES_MAX = 60
 const LAST_MAX = 4000
@@ -96,6 +96,7 @@ export abstract class HandChats extends NextChats {
   private canHand(c: Stored, kind: NextKind): boolean {
     if (!this.entrusted(c) || c.rid !== APP_RID || c.scope.app || !c.worktree || !c.branch || c.merged || c.mode === 'plan') return false
     if (kind === 'codex' && (!this.deps.others?.codex || c.boxed || boxedClone(c.worktree) || codexFolderPaid(c.worktree))) return false
+    if (kind === 'claude' && !c.handedFrom && !this.next_.codex) return false
     const p = this.permsFor(c, AGENT[kind])
     return p.write !== 'read' && p.mode !== 'plan' && !(kind === 'codex' && this.narrow(c))
   }
@@ -177,6 +178,9 @@ export abstract class HandChats extends NextChats {
     const alarm = from.jobs?.find((j) => j.alarm && j.state === 'running')
     if (alarm) { from.jobs = from.jobs!.filter((j) => j !== alarm); to.jobs = putAlarm(to.jobs, alarm) }
     to.handedFrom = from.id; delete to.handedTo
+    // 답하지 않은 폴더 · 사이트 카드는 닫는다: 이은 대화가 필요하면 다시 청한다
+    from.items = from.items.map((it) => it.kind === 'env' && !it.answer ? { ...it, answer: 'withdrawn', answeredAt: now() } : it)
+    if (from.refused) to.refused = [...(to.refused ?? []), ...from.refused] // 거절한 폴더 · 사이트를 이은 대화가 다시 청하지 않게 (agentEnvAsk.ts)
     this.repoint(from.id, to)
     from.handedTo = { id: to.id, agent: agentOf(to), at: now(), ...(folder && { folder }) }; delete from.handedFrom
     for (const c of [from, to]) { delete c.leaveCards; delete c.left; delete c.wrap; delete c.giveBack; delete c.handedStory }
@@ -206,7 +210,7 @@ export abstract class HandChats extends NextChats {
         // 이은 대화에서 사용자가 권한을 낮췄을 수 있다: 돌아갈 때도 좁은 쪽. 「늘 허락」은 이은 대화에 없으므로 함께 지운다
         const p = this.permsFor(c, agent), auto = andAuto(autoOf(back), p.auto)
         if (p.write === 'read') back.write = 'read'
-        back.mode = lowerMode(back.mode, p.mode); back.auto = auto; delete back.alwaysKeys
+        back.mode = lowerMode(back.mode, p.mode); back.auto = auto; delete back.alwaysKeys; delete back.own
       }
       const own = wordsOf(c.items), words = back ? own : [c.brought, own].filter(Boolean).join('\n\n')
       const prompt = this.story(c, agent, words, !!back), images = c.pending?.flatMap((p) => p.images ?? []) ?? [], left = !!c.left?.length, broke = !!c.giveBack, name = AGENT_NAME[AGENT[this.accountKey(c)!.kind]]

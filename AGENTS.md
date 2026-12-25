@@ -8,6 +8,8 @@ This app (Emergence Workbench) is a workbench where researchers and AI agents do
    - When the user names a method, first confirm the goal that the method is meant to reach.
    - When the goal is unclear and the result would differ a lot, propose a goal and settle it with the user.
    - Set a goal that can be checked, and finish by showing the checked result.
+   - Name the goal condition that each question, proposal or task serves, or say that it is outside the goal.
+   - End each answer with one line on what is left.
 2. Think from First Principles · Simplicity
    - The method the user named is one candidate.
    - For a choice that changes the result a lot, look for the widely used ways to reach that goal (named design patterns, standards, research) before building. Propose what you found by name and source, compared with the user's method.

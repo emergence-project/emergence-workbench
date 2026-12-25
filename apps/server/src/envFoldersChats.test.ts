@@ -5,8 +5,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { autoOf } from '@rw/core'
-import type { EnvFoldersView } from '@rw/core/contract/envFolders'
+import type { EnvFoldersView, EnvNet } from '@rw/core/contract/envFolders'
 import { AgentChats, type AgentRunner, type RunInput } from './agentChats.js'
+import { CentralChats } from './agentCentral.js'
 import { buildApp } from './app.js'
 import { WallError, type ChatFolders, type Wall } from './envFolders.js'
 
@@ -51,10 +52,10 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     await idle(id)
     expect([chats.get(id)!.isolated, chats.commits(id), seen.length]).toEqual([true, true, 1])
     await expect(chats.commitFiles(id, { files: ['workbench/x'], message: 'm' })).rejects.toThrow('workbench/x')
-    const web = seen[0]!.web!
+    const web = autoOf(chats.get(id)!).web
     chats.settings(id, { auto: { ...autoOf(chats.get(id)!), web: !web } })
     chats.send(id, { text: '둘째' }); await vi.waitFor(() => expect(texts(id)).toHaveLength(2)); await idle(id)
-    expect(seen.map((x) => x.web)).toEqual([web, !web])
+    expect(seen.map((x) => x.net)).toEqual([web, !web].map((on) => ({ sites: on ? '*' : [], search: on })))
     const read = chats.create({ rid: 'p', text: '첫째', mode: 'auto', agent: 'codex', write: 'read' }).id, central = chats.create({ rid: '_central', text: '첫째', mode: 'auto', agent: 'codex' }).id
     await idle(read); await idle(central)
     expect([chats.commits(read), chats.commits(central)]).toEqual([false, false])
@@ -63,6 +64,33 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     await idle(bare)
     expect([chats.get(bare)!.isolated, chats.commits(bare)]).toEqual([false, false])
     await expect(chats.commitFiles(bare, { files: ['a'], message: 'm' })).rejects.toThrow()
+  })
+  it('격리된 Codex 대화도 카드로 폴더와 사이트를 청한다: 허락한 것이 다시 열 때의 값에 들어가고, 네트워크가 바뀌면 다시 연다 (PR 4)', async () => {
+    let net: EnvNet | undefined = { all: false, packages: false, sites: ['example.org'] }
+    const central = new CentralChats({ dir, runner, others: { codex: runner }, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {},
+      folders: (c, own) => ({ ...sets[c.rid]!, read: [...sets[c.rid]!.read, ...own.mine.map((f) => f.path)] }),
+      env: { net: () => net, check: async (p, access) => ({ path: p, access }), addFolder: () => undefined, addSite: (_e, h) => { net = { ...net!, sites: [...net!.sites, h] } }, blocked: () => undefined } })
+    chats = central
+    const codex = (extra = {}) => chats.create({ rid: 'p', text: '첫째', mode: 'auto', agent: 'codex', ...extra }).id
+    const ask = (id: string, want: 'read' | 'site', place: string) => central.envAsk(id, { want, place, why: 'x' })
+    const answer = async (id: string, want: 'read' | 'site', place: string, a: 'chat' | 'always' | 'denied') => { const n = seen.length, r = await ask(id, want, place); await central.envAnswer(id, { card: r.card!, answer: a }); if (a !== 'denied') await vi.waitFor(() => expect(seen).toHaveLength(n + 1)); await idle(id) }
+    const id = codex(); await idle(id)
+    expect(seen[0]).toMatchObject({ net: { sites: ['example.org'], search: false }, noAsk: false })
+    await answer(id, 'site', 'https://own.org/x', 'chat'); expect(seen.at(-1)!.net!.sites).toEqual(['example.org', 'own.org'])
+    await answer(id, 'site', 'env.org', 'always'); expect(seen.at(-1)!.net!.sites).toEqual(['env.org', 'example.org', 'own.org'])
+    await answer(id, 'read', '/x/new', 'chat'); expect(seen.at(-1)!.folders!.read).toContain('/x/new')
+    await answer(id, 'site', 'no.org', 'denied'); expect((await ask(id, 'site', 'no.org')).say).toContain('already refused')
+    // 다른 대화에는 「이 대화만」 허락한 것이 없다
+    const other = codex(); await idle(other); expect([seen.at(-1)!.net!.sites, seen.at(-1)!.folders!.read.includes('/x/new')]).toEqual([['env.org', 'example.org'], false])
+    // 설정에서 네트워크를 바꾸면 다음 지시 때 다시 연다
+    const n = seen.length; net = undefined
+    chats.send(other, { text: '둘째' }); await vi.waitFor(() => expect(seen).toHaveLength(n + 1)); await idle(other); expect(seen.at(-1)!.net).toEqual({ sites: '*', search: true })
+    // 「웹 보기」가 꺼졌으면 카드 없이 까닭을 알린다
+    const off = codex({ mode: 'ask' }); await idle(off); expect(seen.at(-1)!.net).toEqual({ sites: [], search: false })
+    expect(await ask(off, 'site', 'x.org')).toEqual({ say: expect.stringContaining('Web is off') })
+    // 격리 없는 Codex 대화의 답은 전과 같다
+    walled = false; const bare = codex(); await idle(bare)
+    expect((await ask(bare, 'site', 'x.org')).say).toContain('No need to ask'); expect((await ask(bare, 'read', '/x/new')).say).toContain('no folder list')
   })
   it('commit_files: 다른 대화가 고치는 중인 파일은 거절하고, 이 대화가 고친 기록이 없는 파일은 답에 적는다 (PR 4)', async () => {
     chats = new AgentChats({ dir, runner, others: { codex: runner }, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]! })
@@ -183,7 +211,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 API', () => {
     try {
       // 격리를 끈 컴퓨터에서는 폴더가 쓰이지 않는다고 알린다 (화면이 그 말을 보인다)
       vi.stubEnv('RW_AGENT_SANDBOX', '0')
-      expect((await call(app, 'GET', '')).body.envs).toEqual(['central', 'project', 'app'].map((env) => ({ env, walls: false, folders: [] })))
+      expect((await call(app, 'GET', '')).body.envs).toEqual(['central', 'project', 'app'].map((env) => ({ env, walls: false, folders: [], net: { all: true, packages: true, sites: [] }, blocked: [] })))
       vi.unstubAllEnvs()
       expect((await call(app, 'POST', '', { env: 'project', path: a, access: 'read' })).code).toBe(200)
       const v = (await call(app, 'POST', '', { env: 'app', path: b, access: 'write' })).body

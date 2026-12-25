@@ -20,7 +20,7 @@ import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
 import { endTaskDocs, seedTaskDocs } from './task-docs.mjs'
 import { seedOutputTask, seedTaskList } from './task-list.mjs'
 import { seedVerification } from './verification.mjs'
-import { appDocsReply, specClaimsReply } from './app-docs.mjs'
+import { appDocsReply, entrustReply, specClaimsReply } from './app-docs.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -58,15 +58,19 @@ const sampleBreakdown = (at) => ({
   agents: [{ name: 'Explore', tokens: 300 }],
 })
 
-/** 환경의 폴더 예제 (명세 138): 프로젝트 환경에 읽는 폴더 · 수정하는 폴더 · 쓰이지 않는 폴더 하나씩. walls = 격리가 걸리는지 */
-const envFoldersShot = (en, walls) => ({ envs: [
-  { env: 'central', walls, folders: [] },
+/** 환경의 폴더 예제 (명세 138): 프로젝트 환경에 읽는 폴더 · 수정하는 폴더 · 쓰이지 않는 폴더 하나씩, 적은 사이트 셋과 되풀이해 막힌 일 둘. walls = 격리가 걸리는지 */
+const ALL_SITES = { all: true, packages: true, sites: [] }
+const envFoldersShot = (en, walls) => ({ home: '/Users/me', envs: [
+  { env: 'central', walls, folders: [], net: ALL_SITES, blocked: [] },
   { env: 'project', walls, folders: [
     { path: '/Users/me/data/graph-measurements', access: 'read' },
     { path: '/Users/me/Documents/drafts/list-coloring-figures', access: 'write' },
     { path: '/Volumes/lab/archive-2025', access: 'read', problem: en ? 'This folder does not exist' : '폴더가 없습니다' },
+  ], net: { all: false, packages: true, sites: ['arxiv.org', '*.wikipedia.org', 'oeis.org'] }, blocked: [
+    { program: 'python3', place: '/Users/me/data/raw-tables', count: 6, at: '2026-12-25T00:00:00.000Z' },
+    { program: 'curl', place: 'api.crossref.org', count: 3, at: '2026-12-25T00:00:00.000Z' },
   ] },
-  { env: 'app', walls, folders: [] },
+  { env: 'app', walls, folders: [], net: ALL_SITES, blocked: [] },
 ] })
 
 /** 작업 현황의 「작업 설명」 예제 (명세 127 PR 2): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 하나. central = 중앙이 직접 하는 일 */
@@ -137,7 +141,8 @@ try {
     return page
   }
   /** 앱 문서(명세 133)는 실제 저장소의 글이 아니라 예제 글로 찍는다. 화면마다의 page.unrouteAll에 지워지지 않게 context에 건다. 이름에 -reader가 든 화면은 관리자 앱이 아닌 앱, -offline은 GitHub에 닿지 못한 앱 */
-  const appDocsOn = async (page) => { await claimsOn(page); await docsOn(page) }
+  const appDocsOn = async (page) => { await claimsOn(page); await docsOn(page); await entrustOn(page) }
+  const entrustOn = (page) => page.context().route(/\/api\/entrust(\/unread)?$/, (route) => { const reply = entrustReply({ en: options.lang === 'en', screen: current }); return route.fulfill(route.request().url().endsWith('/unread') ? { json: { at: reply.json.report?.to ?? null, wait: reply.json.run?.hold ? { at: reply.json.run.from, why: reply.json.run.hold } : null } } : reply) })
   const claimsOn = (page) => page.context().route(/\/api\/agent-work\/specs$/, (route) => route.fulfill(specClaimsReply({ en: options.lang === 'en', chat: appchat })))
   const docsOn = (page) => page.context().route(/\/api\/app-docs(\/|\?|$)/, (route) => {
     const reply = appDocsReply(new URL(route.request().url()), { en: options.lang === 'en', admin: !current.includes('-reader'), screen: current })
@@ -251,7 +256,7 @@ try {
       try { await seedVerification(base, researches[0].path) } catch (e) { problems.push(`${name}: 예제 블록과 작업을 넣지 못함 (${e.message})`) }
     }
     // 받아 둔 글의 목록이 앞 화면의 것(관리자 앱)으로 남지 않게 새로 연다
-    if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-.*-(done|stuck|merged)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
+    if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-(.*-(done|stuck|merged)|entrust-.*|status-text)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
@@ -656,6 +661,21 @@ try {
         next: { question: `${was}\n${en ? '- Check every map with $n \\le 12$ regions by computer' : '- 나라가 $n \\le 12$개인 지도를 모두 컴퓨터로 확인'}`, fields: [...listed.fields, en ? 'Graph theory' : '그래프 이론'], state: listed.state === 'paused' ? 'active' : 'paused' },
       }
       const cards = name !== 'agent-info-done' ? [card] : [{ ...card, id: 'shot-info-a', answer: 'changed', edited: true }, { ...card, id: 'shot-info-b', answer: 'dropped' }]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
+      })
+    }
+    if (name.startsWith('agent-env-') && done) {
+      // 폴더 · 사이트를 청하는 카드 (명세 138): 끝난 대화에 카드가 있는 것처럼 대화 응답만 바꾼다 (done = 답한 뒤의 세 줄)
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const folder = { kind: 'env', at, id: 'shot-env-1', want: 'read', place: '/Users/me/data/graph-measurements', why: en ? 'The check in section 2 needs the measured degree tables.' : '2절의 확인 계산에 차수를 잰 표가 필요합니다.' }
+      const site = { ...folder, id: 'shot-env-2', want: 'site', place: 'oeis.org', why: en ? 'To compare the sequence with the published one.' : '구한 수열을 공개된 수열과 맞춰 봅니다.' }
+      const cards = name === 'agent-env-folder' ? [folder] : name === 'agent-env-site' ? [site] : [{ ...folder, answer: 'chat', answeredAt: at }, { ...site, answer: 'always', answeredAt: at }, { ...folder, id: 'shot-env-3', want: 'write', answer: 'denied', answeredAt: at }]
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
@@ -1148,7 +1168,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-env-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
@@ -1188,7 +1208,8 @@ try {
     for (const [name, hash, ui, click] of PHONES) {
       current = name
       // 처음 여는 화면은 앱을 새로 읽을 때만 정해진다: 앞 화면에서 주소만 바꾸면 홈이 열린다
-      if (hash === '#/') await phone.goto('about:blank')
+      // 맡긴 명세의 답은 장면마다 다르다: 주소가 같으면 앞 장면에서 받은 것이 남는다 (뒤 장면에도)
+      if (hash === '#/' || name.startsWith('phone-docs-entrust-') || name === 'phone-docs-todo') await phone.goto('about:blank')
       if (name === 'phone-app-box') await phone.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: 'cannot', chats: 0, why: options.lang === 'en' ? 'Turn it on at the computer the app runs on. This device then disconnects, and only the QR code on that computer links it again' : '앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 그 컴퓨터의 QR로만 다시 이을 수 있습니다' } }))
       if (name === 'phone-env-project') await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: envFoldersShot(options.lang === 'en', true) }))
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)

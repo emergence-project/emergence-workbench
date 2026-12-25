@@ -23,6 +23,9 @@ export const NextAccounts = z.object({
   choices: z.array(NextChoice),
 }).strict()
 export const NextAccountsBody = z.object({ list: z.array(NextAccount).max(20) }).strict()
+/** POST /agent-central/move (chat_move): 중앙이 한도를 기다리는 대화를 다른 계정으로 옮긴다. account = 계정 id, 없으면 사용자가 정한 차례의 첫 계정 */
+export const CentralMoveBody = z.object({ id: z.string(), account: z.string().min(1).max(60).optional() }).strict()
+export const CentralMoved = z.object({ title: z.string(), account: z.string() }).strict()
 
 export type NextAccount = z.infer<typeof NextAccount>
 export type NextRow = z.infer<typeof NextRow>

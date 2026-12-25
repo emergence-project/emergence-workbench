@@ -15,6 +15,7 @@ import { leanDirFor, leanEnv } from './agentCache.js'
 import type { RunInput } from './agentRun.js'
 import { appEnv } from './appWorktree.js'
 import { sandboxForRun } from './agentSandbox.js'
+import type { OpenNet } from './envNet.js'
 import { codexProfile, toml } from './codexProfile.js'
 import { realAt } from './envFolderParts.js'
 import { holdsWall, ownTemp, wallBrief, wallForRun, walls, type Wall } from './envFolders.js'
@@ -28,7 +29,7 @@ export const UNBOXED = 'Codex did not apply the permission profile of this conve
 const SHIM = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'codexbox', 'codex')
 
 export interface CodexBox { /** 연결부에 더할 환경 */ env: Record<string, string>; wall: Wall; /** 새 대화의 안내에 붙일 글 */ brief: string }
-type BoxInput = Pick<RunInput, 'cwd' | 'extraDirs' | 'folders' | 'appChat' | 'central' | 'chat' | 'write' | 'mode' | 'env' | 'web'>
+type BoxInput = Pick<RunInput, 'cwd' | 'extraDirs' | 'folders' | 'appChat' | 'central' | 'chat' | 'write' | 'mode' | 'env' | 'net' | 'noAsk'>
 
 const run = (file: string, args: string[], env: NodeJS.ProcessEnv, cwd: string, timeout: number) => new Promise<string>((ok) => {
   execFile(file, args, { env, cwd, timeout, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 }, (_e, out) => ok(String(out))).stdin?.end()
@@ -45,8 +46,8 @@ export function ownConfig(cwd: string, dirs: string[], codexHome: string): boole
 }
 
 /** 묶음과 그 명령의 환경을 codex에 넘기는 인자 */
-export function codexBoxArgs(profile: unknown, secrets: string[], env: Record<string, string>): string[] {
-  const set = { default_permissions: CODEX_PROFILE, permissions: { [CODEX_PROFILE]: profile }, 'features.network_proxy': true, shell_environment_policy: { inherit: 'all', exclude: secrets, set: env } }
+export function codexBoxArgs(profile: unknown, secrets: string[], env: Record<string, string>, search = false): string[] {
+  const set = { default_permissions: CODEX_PROFILE, permissions: { [CODEX_PROFILE]: profile }, 'features.network_proxy': true, ...(!search && { web_search: 'disabled' }), shell_environment_policy: { inherit: 'all', exclude: secrets, set: env } }
   return Object.entries(set).flatMap(([k, v]) => ['-c', `${k}=${toml(v)}`])
 }
 
@@ -92,6 +93,7 @@ export async function codexBoxFor(input: BoxInput, configDir: string, bin: strin
     if (!(await run(bin, ['--version'], env, input.cwd, 5_000)).trim().startsWith(`codex-cli ${CODEX_TESTED}`)) return undefined
     // Codex 대화의 「계획」은 앱이 「묻기」로 바꿔 연다. 그래도 오면 좁은 쪽(읽기만)으로 연다
     const app = !!input.appChat, readOnly = input.write === 'read' || !!input.central || input.mode === 'plan', cwd = realAt(input.cwd)
+    const net = input.net ?? { sites: [], search: false }
     const lean = app || readOnly ? undefined : leanDirFor(input.cwd, configDir)
     const asked = { ...input, write: readOnly ? 'read' as const : input.write }
     const wall = await wallForRun(asked, configDir, `codex-${input.chat ?? input.appChat ?? 'central'}`, lean, 'codex')
@@ -99,16 +101,21 @@ export async function codexBoxFor(input: BoxInput, configDir: string, bin: strin
     const codexHome = env.CODEX_HOME || path.join(os.homedir(), '.codex')
     if (ownConfig(cwd, wall.write, codexHome)) { say?.('작업 폴더에 Codex 설정이 있음'); return undefined }
     const plan = await sandboxForRun(asked, configDir, undefined, lean, wall)
-    const profile = plan?.failIfUnavailable && codexProfile(plan, wall, { cwd, readOnly, app, web: !!input.web, codexHome, shared: `/private/tmp/claude-${process.getuid?.() ?? 0}` })
+    const profile = plan?.failIfUnavailable && codexProfile(plan, wall, { cwd, readOnly, app, sites: net.sites, codexHome, shared: `/private/tmp/claude-${process.getuid?.() ?? 0}` })
     if (!plan || !profile) return undefined
-    const args = codexBoxArgs(profile, (plan.credentials?.envVars ?? []).map((v) => v.name), { TMPDIR: wall.temp, TMPPREFIX: path.join(wall.temp, 'zsh'), ...(lean && leanEnv(lean)), ...(input.appChat && appEnv(input.appChat, input.cwd)) })
+    const args = codexBoxArgs(profile, (plan.credentials?.envVars ?? []).map((v) => v.name), { TMPDIR: wall.temp, TMPPREFIX: path.join(wall.temp, 'zsh'), ...(lean && leanEnv(lean)), ...(input.appChat && appEnv(input.appChat, input.cwd)) }, net.search)
     if (!await codexBoxed({ bin, args, env, cwd, readOnly, app, wall, configDir: realAt(configDir), ...(say && { say }) })) return undefined
-    return { env: { CODEX_PATH: SHIM, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin, name: CODEX_PROFILE, args }) }, wall: { ...wall, closed: [...wall.closed, realAt(codexHome)] }, brief: codexBoxBrief({ app, readOnly, web: !!input.web, folders: wallBrief(app, readOnly, input.folders) }) }
+    return { env: { CODEX_PATH: SHIM, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin, name: CODEX_PROFILE, args }) }, wall: { ...wall, closed: [...wall.closed, realAt(codexHome)] }, brief: codexBoxBrief({ app, readOnly, net, ask: !input.noAsk, folders: wallBrief(app, readOnly, input.folders, [], !input.noAsk) }) }
   } catch { return undefined }
 }
 
 /** 격리된 대화의 안내: 앞의 안내가 허락을 묻는다고 적은 것을 대신한다 */
-export function codexBoxBrief(o: { app: boolean; readOnly: boolean; web: boolean; folders: string }): string {
+export function codexBoxBrief(o: { app: boolean; readOnly: boolean; net: OpenNet; ask: boolean; folders: string }): string {
+  const { sites, search } = o.net, here = o.app ? 'this computer' : '', shown = sites === '*' ? '' : `${sites.slice(0, 40).join(', ')}${sites.length > 40 ? ` and ${sites.length - 40} more` : ''}`
+  const more = o.ask ? 'call env_request with want "site", the host and the reason' : 'no other site can be opened'
+  const network = sites === '*' ? 'public sites, not this computer or the local network'
+    : sites.length ? `only ${here && `${here} and `}these sites: ${shown}. For another site: ${more}`
+    : `${here ? `only ${here}` : 'off'}. To open a site: ${o.ask ? `if Web is off in this conversation, tell the user to turn it on; otherwise ${more}` : more}`
   const commit = o.app ? 'app_submit commits and opens the pull request' : o.readOnly ? 'this conversation does not commit' : 'commit with the workbench MCP tool commit_files'
-  return `This conversation runs in an OS sandbox, and this replaces what is said above about commands asking the user: commands and file edits inside it run without asking, and anything outside it is refused without asking. ${o.readOnly ? 'Write only to $TMPDIR.' : 'Write to the work folder and $TMPDIR.'} .git is read only: ${commit}.${o.app ? '' : ' workbench/ is read only: use the workbench MCP tools.'} Network from commands: ${o.app ? 'only this computer' : o.web ? 'public sites, not this computer or the local network' : 'off'}. ${o.folders} If something is refused, do not retry it another way: go on without it, or tell the user what is needed.`
+  return `This conversation runs in an OS sandbox, and this replaces what is said above about commands asking the user: commands and file edits inside it run without asking, and anything outside it is refused without asking. ${o.readOnly ? 'Write only to $TMPDIR.' : 'Write to the work folder and $TMPDIR.'} .git is read only: ${commit}.${o.app ? '' : ' workbench/ is read only: use the workbench MCP tools.'} Network from commands: ${network}.${search ? '' : ' Web search is off here.'} ${o.folders} If something is refused, do not retry it another way: go on without it, or tell the user what is needed.`
 }

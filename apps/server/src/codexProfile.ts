@@ -6,7 +6,7 @@
  * - 작업 폴더 안의 다른 `.git`은 읽지도 못한다. 막기 무늬가 읽기까지 막는다.
  * - 연구 저장소의 `workbench/`는 읽기만 한다. Claude 대화는 명령 글의 판정이 막던 것이다 (core NEVER workbench-write).
  * - 작업 폴더를 품은 「읽기와 수정」 폴더는 읽기만 한다. 무늬로는 이 대화의 저장소만 빼고 막을 수 없다.
- * - 접속을 물을 길이 없다: 「웹 보기」가 켜졌으면 공개 사이트를 열고, 꺼졌으면 모두 막는다. 앱 개발은 이 컴퓨터의 포트만 연다. 함께 열면 내부 네트워크까지 묻지 않고 열린다.
+ * - 접속을 물을 길이 없다: 열 곳은 대화를 열 때 정한다 (envNet.ts openNet).
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -14,6 +14,7 @@ import path from 'node:path'
 import { within } from './agentPlaces.js'
 import { gitDirsOf, type SandboxPlan } from './agentSandbox.js'
 import { realAt } from './envFolderParts.js'
+import type { OpenNet } from './envNet.js'
 import type { Wall } from './envFolders.js'
 
 type Access = 'read' | 'write' | 'deny'
@@ -34,7 +35,7 @@ export function accessAt(map: Record<string, Access>, p: string): Access {
 }
 
 /** 옮기지 못하면 undefined (격리하지 않은 것으로 본다). shared = 대화들이 함께 쓰는 Claude Code의 임시 폴더: Codex에는 필요 없어 열지 않는다. codexHome = Codex의 로그인과 기록이 있는 폴더: 홈 밖에 두었어도 닫는다 */
-export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; readOnly: boolean; app: boolean; web: boolean; shared?: string; codexHome?: string }): CodexProfile | undefined {
+export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; readOnly: boolean; app: boolean; sites: OpenNet['sites']; shared?: string; codexHome?: string }): CodexProfile | undefined {
   const cwd = realAt(o.cwd), map: Record<string, Access> = { ':root': 'read' }
   const { gitDir, commonDir } = gitDirsOf(cwd), gits = [gitDir, commonDir].filter((d): d is string => !!d).map(realAt)
   const plain = (l: string[]) => l.filter((p) => !isGlob(p))
@@ -63,9 +64,11 @@ export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; re
   const all = [...plan.filesystem.denyRead, ...plan.filesystem.denyWrite, ...plan.filesystem.allowWrite, ...wall.opened, ...wall.dirs]
   if ([cwd, ...gits, ...writes, ...(o.codexHome ? [realAt(o.codexHome)] : []), ...all.filter((p) => fs.lstatSync(p, { throwIfNoEntry: false }))].some(isGlob)) return undefined
   for (const g of globs) map[g] = 'deny'
-  const hosts = plan.network.deniedDomains
-  const network: CodexProfile['network'] = o.app ? { enabled: true, allow_local_binding: true, domains: { localhost: 'allow', '127.0.0.1': 'allow' } }
-    : o.web ? { enabled: true, allow_local_binding: false, domains: { '*': 'allow', ...Object.fromEntries(hosts.map((h) => [h, 'deny' as const])) } } : { enabled: false }
+  // 이 컴퓨터의 주소는 어느 쪽이든 닫는다. 앱 개발의 루프백만 연다 (시험 · 화면 그림)
+  const loop = ['localhost', '127.0.0.1'], allow = o.sites === '*' ? (o.app ? [] : ['*']) : o.sites
+  const rule = (l: string[], v: 'allow' | 'deny') => Object.fromEntries(l.map((h) => [h, v]))
+  const network: CodexProfile['network'] = !o.app && !allow.length ? { enabled: false }
+    : { enabled: true, allow_local_binding: o.app, domains: { ...rule(allow, 'allow'), ...rule(plan.network.deniedDomains, 'deny'), ...(o.app && rule(loop, 'allow')) } }
   return { filesystem: map, network }
 }
 

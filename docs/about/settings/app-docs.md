@@ -35,6 +35,12 @@ code:
   - packages/core/src/contract/devStatus.ts
   - apps/server/src/devStatus.ts
   - apps/server/src/devWork.mjs
+  - apps/server/src/entrust.ts
+  - apps/server/src/entrustPick.ts
+  - apps/server/src/entrustText.ts
+  - apps/server/src/agentEntrust.ts
+  - apps/server/src/routes/entrust.ts
+  - packages/core/src/contract/entrust.ts
 ---
 <!-- ko -->
 - 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 설정으로 들어갑니다.
@@ -45,7 +51,19 @@ code:
   - 「내가 할 일」은 「했음」을 누르면 할 일 파일에서 빠집니다.
   - 저장하지 않고 나간 글은 「고치다 만 글」에 보이고, 차례의 수에는 넣지 않습니다.
   - 옆에는 최근 바뀐 글이, 위에는 찾기 칸이 있습니다. 찾기는 제목 · 파일 이름 · 본문을 봅니다.
+  - 제목 아래 설명 줄에 글을 GitHub에서 받은 때를 적습니다. 왼쪽 목록에는 적지 않습니다.
 - **개발 현황**은 에이전트가 앱 개발을 시작할 때 읽는 글입니다. 앱이 명세 · PR · 대화 · 할 일에서 모아 채웁니다. 손으로 고치지 않습니다.
+- **맡긴 명세**(12/25, 명세 137)는 개발 현황의 맨 위에 있습니다. 승인한 명세의 머리에서 「끝까지 맡기기」를 누르면 여기에 들어가고, 차례를 바꾸거나 뺄 수 있습니다. 명세마다 남은 조각의 수, 다음 조각이나 맡기지 못하는 이유, 고위험 파일, 다른 명세와 겹치는 파일이 보입니다.
+  - 시작하기 전에 이번에 열릴 조각이 모두 이름으로 보입니다. 끝나는 때도 여기서 고릅니다. 처음 값은 「모두 마치면 끝」입니다. 「시각까지」를 고르면 적은 시각이 지난 뒤에 새 조각을 열지 않고 하던 조각만 마칩니다. 그 전에 모두 마치면 먼저 끝납니다.
+  - 「시작」을 누르면 앱이 한 번에 조각 하나를 새 대화에 맡기고, 합쳐지면 다음 조각을 엽니다. 다음은 위에서부터 보아 맡길 수 있는 첫 명세의 조각입니다. 다음 조각은 「진행」에서 합친 PR도 열린 PR도 없는 첫 조각입니다. 앞 명세가 막히면 같은 파일을 고치지 않는 다음 명세로 갑니다. 시작한 뒤에 더해지거나 이름이 바뀐 조각은 열지 않고, 다시 시작할 때 맡습니다. 에이전트는 고르거나 시작하지 못합니다.
+  - 승인 전 명세, 답이 없는 「정할 것」이 걸린 조각, 하고 있는 일과 파일이 겹치는 조각은 열지 않습니다. GitHub를 읽지 못하거나, main의 검사가 실패했거나, 쓸 수 있는 구독 계정이 없으면 새 조각을 열지 않고 기다립니다. 기다리는 동안에는 5분에서 15분마다 다시 봅니다. 24시간 동안 새 조각을 열지 못하면 보고를 내고 끝납니다.
+  - 합치기의 규칙은 그대로입니다. 고위험 파일을 고친 조각은 독립 검토까지 하고, 합치기는 사용자가 합니다. 검토는 기본 계정으로 돕니다. 그 계정이 쓴 만큼 돈을 낼 수 있거나 확인되지 않으면 검토하지 않고 그 이유와 함께 합치기를 남깁니다.
+  - 한 명세의 조각이 모두 합쳐지면, 조각을 만들지 않은 다른 에이전트가 완료 조건을 하나씩 확인합니다. 앱 문서의 완료 확인을 그대로 씁니다. 못 미친 조건과 근거가 적히지 않은 조건은 고치는 조각 「조건 수정」 하나로 묶어 맡기고, 합치면 다시 확인받습니다. 고치기는 두 번까지입니다. 그래도 남으면 조건마다의 이유와 함께 보고에 남깁니다. 고치는 조각에도 다른 조각과 같은 한도와 합치기 규칙이 걸립니다. 앱은 완료 조건의 글을 고치지 않고, 완료도 대신 누르지 않습니다. 「사용자 확인」 조건은 내 차례에 남습니다.
+  - 확인이 실패하거나 2시간 안에 끝나지 않으면 「확인 못 함」으로 남깁니다. 같은 글을 다시 확인시키지 않습니다. 확인하는 대화의 계정이 돈을 낼 수 있으면 그 차례를 멈추고 이유와 함께 남깁니다.
+  - 새 커밋이나 검사 결과 없이 3번 이어 가거나, 한 조각이 4시간 넘게 일하거나, 사용자의 답이 필요한 카드에서 10분 멈추면 그 조각을 남깁니다. 한 조각에 앱이 20번 말했거나, 연 뒤 24시간이 지나도(한도와 사용자를 기다린 시간은 뺌) 남깁니다. 맡은 대화의 계정이 돈을 낼 수 있게 되면 도는 차례도 멈추고 남깁니다. 그 명세의 승인이 취소되거나 바뀌어도 남깁니다. 조각을 남기면 나머지를 이어서 합니다. 조각 둘이 잇달아 막히면 모두 멈춥니다. 직접 합치거나 답할 것만 남으면 끝내지 않고 멈춰 기다립니다. 이유는 이 칸에, 합칠 PR은 문서 홈의 「기다리는 PR」에 보입니다. 합치거나 답하면 15분 안에 다음 조각을 엽니다. 기다리는 동안에는 에이전트에게 말하지 않고, 그 시간은 24시간에 세지 않습니다. 막힌 조각만 남으면 끝납니다.
+  - 사용자가 맡은 대화에서 말하면 앱은 10분 동안 그 대화에 말하지 않습니다.
+  - 「모두 멈추기」는 조각 맡기기와 이번에 연 대화의 이어 가기를 함께 끕니다. 앱이 다시 켜져도 꺼진 채입니다.
+  - 한 장으로 보고합니다. 첫 줄은 「모두 마침」이나 「n개를 남기고 끝남」과 그 이유입니다. 그 아래는 합친 조각과 되돌리는 법, 남긴 조각과 이유, 에이전트가 정한 것, 멈춘 때, 쓴 한도. 도는 중에는 지금까지의 것이 보입니다. 끝난 보고는 읽을 때까지 문서 홈의 내 차례에 보입니다.
   - 차례는 하는 중 · 사용자 차례 · 시작할 수 있는 일 · 기다리는 일 · 최근 합친 것입니다. 갈래마다 다섯 줄과 전체 수를 보이고, 나머지는 펼칩니다.
   - 화면의 줄과 에이전트가 받는 글(`pnpm agent:dev-status`, 앱 고치기 대화의 도구 `dev_status`)의 줄은 같습니다. 만드는 함수가 하나입니다(`buildDevStatus`). 맨 아래에서 그 글을 그대로 볼 수 있습니다.
   - 「PR 없는 일」은 이 컴퓨터의 작업 폴더와 GitHub에 올린 브랜치에서 저절로 찾습니다. 커밋하지 않은 파일도 셉니다. main에 이미 들어간 일은 브랜치 이름이 아니라 내용으로 가려 뺍니다. 사흘 고치지 않은 일은 「멈춘 일」에 모읍니다. 다른 컴퓨터의 일은 브랜치를 올렸을 때부터 보입니다.
@@ -155,7 +173,19 @@ code:
   - Done on My to-dos removes the row from the to-do file.
   - A document left without saving shows under Unfinished edits and is not counted in the user's turn.
   - Recently changed documents are beside it, and the search box is above. The search looks at titles, file names and text.
+  - The line under the title tells when the documents were received from GitHub. The left list does not show it.
 - **Development status** is the text agents read before they start app work. The app gathers it from specs, pull requests, conversations and to-dos. Nobody edits it by hand.
+- **Entrusted specs** (12/25, spec 137) sits at the top of Development status. "Entrust to the end" at the head of an approved spec adds it here, and the user can reorder or remove it. Each spec shows how many parts are left, the next part or why none can be taken, its high-risk files, and the files it shares with other entrusted specs.
+  - Before the start, every part that will be opened is listed by name. The user also chooses when to end. The default is "End when all is done". With "Until a time", no new part is opened after the time the user enters, and the current one is finished. It ends earlier when everything is finished.
+  - "Start" makes the app give one part at a time to a new conversation, and open the next part when it is merged. Next comes a part of the first spec from the top that can be taken. The next part is the first one under Progress with neither a merged nor an open pull request. When a spec gets stuck, the app goes to the next spec that does not change the same files. A part added or renamed after the start is not opened until the user starts again. Agents cannot choose or start.
+  - The app does not open specs that are not approved, parts with an unanswered question under To decide, or parts whose files overlap with work in progress. When GitHub cannot be read, the checks on main failed, or no subscription account can be used, it waits and opens no new part. While it waits, it looks again every 5 to 15 minutes. When no new part could be opened for 24 hours, it ends with a report.
+  - The rules for merging stay the same. A part that changes high-risk files goes through an independent review, and the user merges it. The review runs on the default account. When that account may be billed by usage, or this cannot be confirmed, the part is not reviewed: the merge is left to the user with the reason.
+  - When all parts of a spec are merged, another agent that did not build them checks its conditions one by one. This is the same completion check that App docs already has. Conditions that fall short, or that have no evidence written, go into one fixing part named "Condition fix", and they are checked again after it is merged. There are at most two fixes. What is still short goes into the report with the reason for each condition. The fixing part has the same limits and merge rules as other parts. The app never changes the text of a condition and never presses Done for the user. Conditions marked for the user stay under Your turn.
+  - When the check fails or does not finish within 2 hours, the conditions are left as "Not checked". The same text is not checked again. When the account of the checking conversation may be billed, that turn is stopped and the reason is reported.
+  - A part is left when it continues 3 times without a new commit or check result, works for more than 4 hours, or stays 10 minutes at a card that needs the user. It is also left after the app has spoken to it 20 times, or 24 hours after it was opened, not counting time spent waiting for a limit or the user. When the account of its conversation may be billed, the running turn is stopped and the part is left. It is left too when the approval of its spec is withdrawn or the spec changes. After a part is left, the rest goes on. When two parts in a row get stuck, everything stops. When only the user's merge or answer is missing, it waits instead of ending. The reason shows here, and the pull request to merge shows under Pull requests waited for on Docs home. After the merge or the answer, the next part opens within 15 minutes. While it waits, it says nothing to agents, and the time does not count toward the 24 hours. When only stuck parts are left, it ends.
+  - After the user speaks in the conversation of a part, the app does not speak there for 10 minutes.
+  - "Stop everything" turns off both giving out parts and continuing the conversations opened in this run. It stays off when the app restarts.
+  - There is one report. Its first line says "All finished" or "Ended with n left", with the reason. Below are merged parts and how to undo them, parts left and why, what agents decided, pauses, and usage. While work runs, it shows the results so far. The finished report stays under your turn on Docs home until it is read.
   - The order is in progress, the user's turn, ready to start, waiting and recently merged. Each group shows five rows and the total, and the rest unfolds.
   - The rows on the screen and in the text agents receive (`pnpm agent:dev-status`, and the tool `dev_status` in app repair conversations) are the same. One function makes them (`buildDevStatus`). The bottom of the screen shows that text as it is.
   - Work without a PR is found by itself in the work folders of this computer and the branches on GitHub. Files not yet committed count too. Work already in main is left out by its content, not by its branch name. Work unchanged for three days goes to Stalled work. Work on another computer shows once its branch is pushed.

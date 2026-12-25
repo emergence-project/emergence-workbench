@@ -27,7 +27,7 @@ import { accountKindOf, convKindOf, kindVia, type KindChat } from '@rw/core'
 import { ACCOUNT_ROLES, DEFAULT_ACCOUNT, KIND_ACCOUNT, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts as State } from '@rw/core/contract/claudeAccounts'
 import { claudeAccount, claudePaid, codexAccount, codexPaid, type Account } from './agentAccounts.js'
 import type { UsageRow } from '@rw/core/contract/agentChats'
-import { claudeExtra, claudeExtraAt, claudeLimits, codexCredits, codexLimits, saveClaudeLimits, type Limits } from './agentLimits.js'
+import { claudeExtra, claudeExtraAt, claudeLimits, codexCredits, codexLimits, GO_FRESH_MS, saveClaudeLimits, type Limits } from './agentLimits.js'
 import { claudeSpend } from './agentSpend.js'
 import { claudeEnv, claudeExecutable, setClaudeBaseDir } from './ask.js'
 import { stopChild } from './childStop.js'
@@ -166,12 +166,12 @@ export class ClaudeAccounts {
     return path.join(this.configDir, this.spec.folder, id)
   }
 
-  /** 쓴 만큼 돈을 낼 수 있어 일을 저절로 넘기지 않는 계정이면 그 이유 (명세 137). 모르는 계정이면 확인하지 못한 것으로. within = 추가 사용량 · 크레딧의 답을 믿는 시간 (agentAccounts.ts claudePaid · codexPaid) */
-  paid(id: string, within?: number): string | undefined {
+  /** 쓴 만큼 돈을 낼 수 있어 일을 저절로 넘기지 않는 계정이면 그 이유 (명세 137). 모르는 계정이면 확인하지 못한 것으로. within = 추가 사용량 · 크레딧의 답을 믿는 시간 (agentAccounts.ts claudePaid · codexPaid). extra = 추가 사용량이 이렇다면 (Claude) */
+  paid(id: string, within?: number, extra?: 'off'): string | undefined {
     const dir = this.dirOf(id)
     if (id !== DEFAULT_ACCOUNT && !dir) return t('없는 계정입니다', 'No such account')
     const home = dir ?? this.spec.defaultDir(this.opts.home)
-    if (this.kind === 'claude') return this.read().accounts.find((a) => a.id === id)?.type === 'console' ? t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage') : claudePaid({ home: this.home, ...(dir && { dir }), extra: claudeExtra(home, within) })
+    if (this.kind === 'claude') return this.read().accounts.find((a) => a.id === id)?.type === 'console' ? t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage') : claudePaid({ home: this.home, ...(dir && { dir }), extra: extra ?? claudeExtra(home, within) })
     return codexPaid(home, { credits: codexCredits(home, within) })
   }
   private homeOf(id: string): string { return this.dirOf(id) ?? this.spec.defaultDir(this.opts.home) }
@@ -239,7 +239,8 @@ export class ClaudeAccounts {
       const isConsole = this.kind === 'claude' && (a.billing === 'console' || (saved?.type === 'console' && a.billing !== 'subscription'))
       const limits = a.email && !isConsole ? this.spec.limits(home) : undefined
       const spend = isConsole ? { ...claudeSpend(home), ...(saved?.limit !== undefined && { limit: saved.limit }) } : undefined
-      return { id, name, ...a, login: !!a.email && !saved?.expired, ...(saved?.type && { type: saved.type }), ...(limits && { limits }), ...(spend && { spend }), ...(s && { signing: { ...(s.url && { url: s.url }), ...(s.userCode && { userCode: s.userCode }), ...(s.error && { error: s.error }) } }) }
+      const cost = a.email || isConsole ? this.paid(id) : undefined
+      return { id, name, ...a, ...(cost && { cost }), login: !!a.email && !saved?.expired, ...(saved?.type && { type: saved.type }), ...(limits && { limits }), ...(spend && { spend }), ...(s && { signing: { ...(s.url && { url: s.url }), ...(s.userCode && { userCode: s.userCode }), ...(s.error && { error: s.error }) } }) }
     }
     return {
       kind: this.kind,
@@ -281,20 +282,21 @@ export class ClaudeAccounts {
   /** 앱을 닫는 중: 뒤에서 채우기를 새로 시작하지 않고, 도는 차례는 다음 계정으로 넘어가지 않는다 (stopAll) */
   private closing = false
   /** 계정마다 다음에 물어도 되는 때와 그때의 기다림 (못 받으면 기다림을 두 배로, 6시간까지) */
-  private nextTry = new Map<string, { at: number; wait: number }>()
+  private nextTry = new Map<string, { at: number; wait: number; /** 잇달아 못 받은 수 */ fails: number }>()
   /**
    * 한도가 비었거나 every보다 오래된 로그인한 계정만 뒤에서 채운다: Claude는 /usage 자료로, Codex는 app-server에 물어(codexUsage.ts, 명세 137) (11/30 피드백 「계정」: 계정 목록이 비어 있었다).
    * 대화 중의 rate_limit_event는 값이 바뀔 때 한 창씩, 비율(utilization)은 한도 가까이에서만 실어 와서, 한도에서 먼 계정은 /usage를 치기 전까지 늘 비었다.
    * 기다리지 않는다. 묻기마다 Claude Code를 잠깐 띄우므로(토큰은 쓰지 않음) 한 차례 안에서도 계정을 하나씩 차례로 묻고, 두 차례가 겹치지 않는다(검토 「한 번에 하나」).
    * read가 던지거나(SDK의 실험판 물음이 없어지거나 이름이 바뀜) 아무것도 돌려주지 않으면 한도는 그대로 두고, 그 계정은 every부터 두 배씩 6시간까지 쉬었다 다시 묻는다.
    * 하나라도 채우면 filled를 부른다 (화면에 알림). true = 물음을 시작함
+   * only = 지금 필요한 계정만 (맡긴 명세, agentEntrust.ts): 다른 곳에서 미뤄 둔 때를 기다리지 않는다. 잇달아 두 번 못 받은 계정은 그대로 쉰다
    */
-  refreshLimits(read: ((env: Record<string, string>) => Promise<Limits | undefined>) | undefined, filled?: () => void, every = 30 * 60_000, now = () => Date.now()): boolean {
+  refreshLimits(read: ((env: Record<string, string>) => Promise<Limits | undefined>) | undefined, filled?: () => void, every = 30 * 60_000, now = () => Date.now(), only?: readonly string[]): boolean {
     if (!read || this.refreshing || this.closing) return false
     const t0 = now()
     // 대화 중의 rate_limit_event는 사용량만 새로 적는다: 추가 사용량의 답도 every보다 오래됐으면 묻는다 (명세 137)
     const old = (at: number | undefined) => at === undefined || t0 - at > every
-    const due = this.state().accounts.filter((a) => a.login && !a.spend && (!a.limits || old(Date.parse(a.limits.at)) || old(claudeExtraAt(this.homeOf(a.id)))) && (this.nextTry.get(a.id)?.at ?? -Infinity) <= t0)
+    const due = this.state().accounts.filter((a) => a.login && !a.spend && (!a.limits || old(Date.parse(a.limits.at)) || old(claudeExtraAt(this.homeOf(a.id)))) && (!only || only.includes(a.id)) && (((x) => !x || x.at <= t0 || !!only && x.fails < 2)(this.nextTry.get(a.id))))
     if (!due.length) return false
     const one = async (id: string): Promise<boolean> => {
       const dir = this.homeOf(id)
@@ -305,9 +307,9 @@ export class ClaudeAccounts {
       if (got) {
         try { saveClaudeLimits(dir, got) } catch { got = undefined }
       }
-      if (got) { this.nextTry.set(id, { at: now() + every, wait: every }); return true }
-      const wait = prev ? Math.min(prev.wait * 2, 6 * 60 * 60_000) : every
-      this.nextTry.set(id, { at: now() + wait, wait })
+      if (got) { this.nextTry.set(id, { at: now() + every, wait: every, fails: 0 }); return true }
+      const wait = prev?.fails ? Math.min(prev.wait * 2, 6 * 60 * 60_000) : every
+      this.nextTry.set(id, { at: now() + wait, wait, fails: (prev?.fails ?? 0) + 1 })
       return false
     }
     this.refreshing = (async () => {
@@ -322,7 +324,7 @@ export class ClaudeAccounts {
   }
 
   /**
-   * 계정을 더하고 로그인을 시작한다. 처음 더한 계정은 중앙 · 피드백 답변에 쓴다 (11/16 사용자 선택).
+   * 계정을 더하고 로그인을 시작한다. 쓸 곳은 저절로 정하지 않는다 (12/25 사용자 「돈 드는 계정은 사용자만 바꾸게하자」): 로그인하기 전에는 구독인지, 추가 사용량이 꺼져 있는지 알 수 없다.
    * type console = 콘솔 계정(Claude만, `claude auth login --console`), limit = 월 한도(달러)
    */
   add(name: string, type: 'subscription' | 'console' = 'subscription', limit?: number, remote = false): State {
@@ -331,7 +333,6 @@ export class ClaudeAccounts {
     const id = `a${crypto.randomBytes(3).toString('hex')}`
     const isConsole = type === 'console' && this.kind === 'claude'
     v.accounts.push({ id, name: name.trim(), ...(isConsole && { type: 'console' as const }), ...(isConsole && limit !== undefined && { limit }) })
-    if (v.accounts.length === 1) { v.roles.central ??= id; v.roles.feedback ??= id }
     this.save(v)
     // Codex: 이 컴퓨터의 설정(모델 · 생각 깊이 등)을 새 계정 폴더에도 (로그인 정보 auth.json은 복사하지 않는다)
     const toml = path.join(this.spec.defaultDir(this.opts.home), 'config.toml')
@@ -450,6 +451,12 @@ const bookFor = (book: AccountBook | undefined, agent: string) => (agent === 'cl
 export function knownAccount(book: AccountBook | undefined, agent: string, id: string | undefined): boolean {
   const accounts = bookFor(book, agent)
   return !accounts || !id || id === DEFAULT_ACCOUNT || !!accounts.dirOf(id)
+}
+
+/** 에이전트가 대화의 계정으로 지정했는데 쓴 만큼 돈을 낼 수 있거나 확인하지 못한 계정이면 그 이유 (12/25 사용자 「돈 드는 계정은 사용자만 바꾸게하자」). 「따름」은 따를 계정으로 본다 */
+export function costlyPick(book: AccountBook | undefined, c: KindChat & { agent: string }, id: string | undefined): string | undefined {
+  const accounts = bookFor(book, c.agent)
+  return accounts && id ? accounts.paid((id === KIND_ACCOUNT ? kindAccount(accounts, c) : id) ?? DEFAULT_ACCOUNT, GO_FRESH_MS) : undefined
 }
 
 /** 대화의 에이전트 프로세스에 더할 환경 (계정 폴더) */
