@@ -43,7 +43,7 @@ export function docTurns(list: AppDocs | undefined, chats?: readonly ChatRow[]):
     ...list.docs.map((d) => ({ path: d.path, title: d.title.ko, spec: d.spec, branches: d.course?.branches ?? [], from: undefined, updated: d.updated })),
     ...list.drafts.filter((d) => d.trusted).map((d) => ({ path: d.path, title: d.title, spec: d.spec, branches: [], from: d.sources[0]?.id, updated: d.updated })),
   ].sort((a, b) => (b.updated ?? '').localeCompare(a.updated ?? '') || a.path.localeCompare(b.path))
-  // 확인 항목의 줄은 남은 첫 조건으로 간다: 그 글에서 그 줄이 펴져 보인다
+  // 확인할 것의 줄은 남은 첫 조건으로 간다: 그 글에서 그 줄이 펴져 보인다
   const of = (kind: 'approve' | 'check', count: (s: SpecDoc) => number): DocTurn[] => docs.flatMap(({ path, title, spec, from, updated }) => {
     const n = spec && !spec.archived && !spec.design && spec.state !== '완료' ? count(spec) : 0, at = kind === 'check' ? spec?.checks[0]?.id : undefined
     return spec && n > 0 ? [{ kind, key: `${kind}:${from ?? ''}:${path}`, path, title, doc: spec.kind, n, updated, to: { page: 'docs', view: 'doc', id: path, ...(from && { from }), ...(at && { at }) }, ...(from && { from }) }] : []
@@ -84,7 +84,7 @@ export const TURN: { kind: DocTurn['kind']; ui: string; name: string; note?: str
   { kind: 'approve', ui: '승인할 글', name: t('승인할 글', 'To approve') },
   { kind: 'stuck', ui: '막힌 PR', name: t('막힌 PR', 'Blocked pull requests'), note: t('저장한 글이 합쳐지지 않았습니다', 'Saved text that was not merged') },
   { kind: 'ask', ui: '정할 것', name: t('정할 것', 'To decide'), note: t('답해야 일이 이어집니다', 'Work waits for your answer') },
-  { kind: 'check', ui: '확인 항목', name: t('확인 항목', 'To check'), note: t('다 만든 것을 써 봅니다', 'Try what has been built') },
+  { kind: 'check', ui: '확인 항목', name: t('확인할 것', 'To check'), note: t('다 만든 것을 써 봅니다', 'Try what has been built') },
   { kind: 'mine', ui: '내가 할 일', name: t('내가 할 일', 'My to-dos'), note: t('에이전트가 대신할 수 없습니다', 'Agents cannot do these for you') },
 ]
 export const turnCount = (turns: readonly DocTurn[]) => turns.reduce((sum, x) => sum + x.n, 0)

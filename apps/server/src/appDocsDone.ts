@@ -16,7 +16,7 @@ export const doneKey = (s: SpecDoc, a: Asked): string => (a.review.length ? revi
 const MAX_LINE = 300, UNSURE = '확인 못 함'
 /**
  * 답의 줄: 「C1: 맞음」 · 「C2: 어긋남 — 이유」 · 「C3: 확인 못 함 — 이유」 · 「TRY C3: 해 볼 것」. 물은 조건의 결과가 하나라도 빠졌으면 null이다: 일부만 읽고 완료로 만들지 않는다.
- * 이유가 없는 「확인 못 함」은 답으로 받지 않는다. 받은 것은 맞음도 어긋남도 아니므로 results가 아니라 tries에 담는다: 맡은 대화에 어긋났다고 알리지 않고, 사용자의 확인 항목이 된다
+ * 이유가 없는 「확인 못 함」은 답으로 받지 않는다. 받은 것은 맞음도 어긋남도 아니므로 results가 아니라 tries에 담는다: 맡은 대화에 어긋났다고 알리지 않고, 사용자의 확인할 것이 된다
  */
 export function readDone(answer: string, asked: Asked): { results: Reviewed[]; tries: Tried[] } | null {
   const said = new Map([...answer.matchAll(/^[ \t*`-]*(C\d+[a-z]?)[*`]*:[ \t*`]*(맞음|어긋남|확인 못 함)(?![가-힣])(.*)$/gm)].map((m) => [m[1]!, { said: m[2]!, text: oneLineWords(m[3]!.replace(/^[\s—–:*`-]+/, '')).slice(0, MAX_LINE) }]))

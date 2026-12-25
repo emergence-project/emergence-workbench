@@ -10,7 +10,7 @@ goal:
   ko: 사용자는 프로젝트를 열자마자 소개 · 확인할 것 · 할 일 · 주제 · 노트를 한 화면에서 보고, 그 배치를 스스로 고친다.
   en: As soon as the user opens a project, they see its intro, what to check, to-dos, topics and notes on one screen, and change that layout themselves.
 summary:
-  ko: 프로젝트를 열면 처음 보이는 현황판입니다. 고정 격자에 위젯(소개 · 결과 판정 · 확인 항목 · 할 일 · 주제 · 노트, 더할 수 있는 기록 · 흐름 · 수정 검토 · 작업물)을 놓고, 사용자가 화면에서 옮기고 크기를 바꿉니다.
+  ko: 프로젝트를 열면 처음 보이는 현황판입니다. 고정 격자에 위젯(소개 · 결과 판정 · 확인할 것 · 할 일 · 주제 · 노트, 더할 수 있는 기록 · 흐름 · 수정 검토 · 작업물)을 놓고, 사용자가 화면에서 옮기고 크기를 바꿉니다.
   en: The board the user sees when the user opens a project. Widgets (intro, results to judge, to check, to-do, topics, notes, plus records, flows, edit review and outputs to add) sit on a fixed grid, and the user moves and resizes them on screen.
 code:
   - apps/web/src/OverviewPage.tsx
@@ -66,9 +66,9 @@ mcp: [project_status, overview]
 ### 결정
 - **프로젝트 현황판을 고칠 수 있는 위젯 격자로 조립한다.** (2026-12-06)
   - 출처: #1061
-- **현황판을 소개 · 확인 항목과 할 일 · 주제 · 노트 차례로 쌓는다.** (2026-12-06)
+- **현황판을 소개 · 확인할 것과 할 일 · 주제 · 노트 차례로 쌓는다.** (2026-12-06)
   - 출처: #1068
-- **소개 오른쪽에 결과 판정을 둔다. 넓은 화면에서는 주제 옆에 할 일과 확인 항목을 쌓는다.** (2026-12-23)
+- **소개 오른쪽에 결과 판정을 둔다. 넓은 화면에서는 주제 옆에 할 일과 확인할 것을 쌓는다.** (2026-12-23)
   - 까닭: 프로젝트를 열자마자 내가 판정할 작업이 보인다.
   - 다시 볼 때: 판정할 작업이 거의 없어 그 자리가 늘 비어 있을 때.
   - 출처: #1499, 사용자 결정(명세 114)

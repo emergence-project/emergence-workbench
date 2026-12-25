@@ -50,14 +50,18 @@ describe.runIf(canBox)('격리에 든 작업 폴더의 git (gitBox)', () => {
   }
   const ran = () => fs.existsSync(mark) || fs.existsSync(path.join(dir, 'ran-inside'))
 
-  it('하위 저장소에 심은 프로그램을 돌리지 않는다 (격리가 없으면 돈다)', async () => {
+  it('하위 저장소에 심은 프로그램을 돌리지 않는다 (앱을 거치지 않은 git이면 돈다)', async () => {
     plant()
     await git(dir, ['status', '--porcelain']).catch(() => '')
     await git(dir, ['add', '-A']).catch(() => '')
     await worktreeSnapshot(dir).catch(() => undefined)
     expect(ran()).toBe(false)
+    // 격리가 없어도 앱의 git은 하위 저장소 안에서 돌지 않는다 (git.ts stayOut)
     useGitBox(undefined)
-    await git(dir, ['status', '--porcelain']).catch(() => '')
+    await git(dir, ['status', '--porcelain'])
+    expect(ran()).toBe(false)
+    // 대조: 심은 프로그램은 보통 git이면 돈다
+    plain(dir, 'status', '--porcelain')
     expect(ran()).toBe(true)
   })
 

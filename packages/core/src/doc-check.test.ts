@@ -144,7 +144,7 @@ describe('확인 못 함: 실제 기기 · 실제 계정 · 사람의 눈이 필
   const said = (text: string, id: string, v: 'ok' | 'no' | string) => (v === 'ok' || v === 'no' ? reviewSpec(text, [{ ...pick(text, id), ok: v === 'ok', text: '다름' }], [], DAY)! : reviewSpec(text, [], [{ ...pick(text, id), text: '', unsure: v }], DAY)!)
   const of = (text: string, p: PressedOn = {}) => { const s = read(text, p); return { state: s.state, checks: s.checks.map((c) => c.id), done: s.conditions.done } }
   const text = said(said(ready, 'C1', 'ok'), 'C2', '휴대폰 · 실제 기기가 없음')
-  it('이유와 함께 적고, 그 조건은 사용자의 확인 항목이 된다. 다시 확인시키지 않는다', () => {
+  it('이유와 함께 적고, 그 조건은 사용자의 확인할 것이 된다. 다시 확인시키지 않는다', () => {
     expect(text).toContain(`- [x] C2. 둘 (그림)\n  - 근거: \`a.png\`\n  - 확인: ${DAY} · 확인 못 함 · 휴대폰 , 실제 기기가 없음 · 앱이 연 확인 대화`)
     expect(of(text)).toEqual({ state: '확인 기다림', checks: ['C2'], done: 1 })
     expect(read(text).conditions.list.map(unsureOf)).toEqual([null, '휴대폰 , 실제 기기가 없음'])
