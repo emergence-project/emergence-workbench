@@ -34,6 +34,9 @@
 .set-fold > summary { display: flex; align-items: center; min-height: 34px; padding: 0 var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); cursor: pointer; }
 @container (max-width: 560px) {
   .set-low:not(.bare) { grid-template: "icon name value act" "icon desc value act" / 18px minmax(0, 1fr) auto var(--set-act); gap: 0 var(--sp-2); padding-block: var(--sp-1); min-height: 46px; }
+  /* 접근을 고르는 줄은 고르기를 아래 줄로 내려, 이름 · 경로 · 까닭이 제거 단추까지의 폭을 다 쓴다 */
+  .set-low:not(.bare):has(.set-low-pick) { grid-template: "icon name act" "icon desc act" "icon value act" / 18px minmax(0, 1fr) var(--set-act); }
+  .set-low:has(.set-low-pick) > .set-low-value { padding-top: var(--sp-1); }
   .set-low:not(.bare) > .fv-ic { grid-area: icon; }
   .set-low:not(.bare) > .set-low-name { grid-area: name; }
   .set-low-desc { grid-area: desc; }

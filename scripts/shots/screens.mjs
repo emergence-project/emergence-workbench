@@ -499,7 +499,9 @@ export const DEFAULT_SCREENS = [
   ['app-link-page', '#/', '앱 연결 안내 쪽'],
   ['app-link-page-installed', '#/', '앱 연결 안내 쪽'],
   // 환경의 폴더 (명세 138): 목록 · 환경 하나 · 추가 메뉴 · 추가 창 · 격리가 없을 때. 폴더와 격리는 shots.mjs가 지어낸 답으로 바꾼다
-  ['settings-env-list', '#/settings/agents/environments', '환경 줄'],
+  ['settings-env-list', '#/settings/agents/environments', '환경 카드'],
+  ['settings-env-list-nowalls', '#/settings/agents/environments', '환경 카드'],
+  ['settings-env-list-long', '#/settings/agents/environments', '환경 카드'],
   ['settings-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
   ['settings-env-central', '#/settings/agents/environments/central', '앱이 정한 폴더 목록'],
   ['settings-env-menu', '#/settings/agents/environments/app', '폴더 추가 항목', ['폴더 추가']],
@@ -729,6 +731,7 @@ export const PHONE_SCREENS = [
   ['phone-app-link-lost', '#/', '앱 연결 끊김 창'],
   ['phone-app-link-page', '#/', '앱 연결 안내 쪽'],
   // 환경의 폴더 (명세 138): 폰 폭에서 긴 경로와 범위 고르기
+  ['phone-env-list', '#/settings/agents/environments', '환경 카드'],
   ['phone-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
   ['phone-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
   ['phone-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', '[data-ui="네트워크 줄"]'],
