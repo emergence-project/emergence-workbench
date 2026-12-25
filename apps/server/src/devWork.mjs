@@ -49,11 +49,37 @@ export function readStatus(out) {
   return r
 }
 
-export async function gatherWork({ root, work, chats, git, prs, since, until = Infinity, memo = new Map() }) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-dev-work-'))
-  const drop = () => { try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }) } catch { /* 늦게 끝난 git이 쓰는 중이다 */ } }
-  process.once('exit', drop)
-  try { return await collect({ root, work, chats, prs, since, memo, tmp, git: limited(git, until) }) } finally { process.off('exit', drop); drop() }
+export async function gatherWork({ root, work, chats, git, prs, since, until = Infinity, memo = new Map(), kept }) {
+  const mine = kept ?? keepWork()
+  try { return await collect({ root, work, chats, prs, since, memo, kept: mine, git: limited(git, until) }) } finally { if (!kept) await mine.drop() }
+}
+
+/** 아직 지우지 않은 임시 폴더. 끝날 때 지운다 */
+const left = new Set()
+const clean = () => { for (const d of left) try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 3 }) } catch { /* 늦게 끝난 git이 쓰는 중이다 */ } }
+/** 외운 답과 임시 폴더를 이만큼만 이어 쓴다: 맥은 며칠 안 쓴 임시 파일을 지운다 */
+const KEEP_MS = 86_400_000
+/**
+ * 앱이 다음에 물을 때까지 들고 있는 임시 폴더와 git의 답 (12/26: 물을 때마다 git을 수백 번 새로 돌려 앱 서버가 2–3초씩 멈췄다).
+ * known에는 커밋 이름만으로 답이 정해지는 것만 담는다. 답 속의 커밋은 임시 폴더에 있으므로 둘을 함께 버린다: main이 옮겨 가거나 하루가 지나면 새로 시작한다
+ */
+export function keepWork() {
+  let dir = '', key = '', at = 0
+  const known = new Map()
+  const drop = async () => {
+    const old = dir
+    dir = ''; known.clear(); left.delete(old)
+    if (old) await fs.promises.rm(old, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+  }
+  return {
+    known, drop,
+    /** 이 main에서 쓸 임시 폴더 */
+    open(main) {
+      if (dir && (key !== main || Date.now() - at > KEEP_MS || !fs.existsSync(path.join(dir, 'objects')))) void drop()
+      if (!dir) { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-dev-work-')); key = main; at = Date.now(); fs.mkdirSync(path.join(dir, 'objects')); if (!left.size) { process.off('exit', clean); process.once('exit', clean) } left.add(dir) }
+      return dir
+    },
+  }
 }
 
 /** 한 번에 PARALLEL개까지. 끝낼 때가 지나면 부르지 않고 실패로 답한다 */
@@ -67,7 +93,7 @@ function limited(git, until) {
   }
 }
 
-async function collect({ root, work, chats, prs, since, memo, tmp, git }) {
+async function collect({ root, work, chats, prs, since, memo, kept, git }) {
   const text = async (dir, ...args) => { const r = await git(dir, args); return r.code === 0 ? r.out.trim() : '' }
   let missed = 0
 
@@ -92,36 +118,43 @@ async function collect({ root, work, chats, prs, since, memo, tmp, git }) {
     return home.origin && await text(d, 'remote', 'get-url', 'origin') === home.origin ? [d] : []
   }))).flat()
   stores.push(...clones.map((d) => path.join(d, '.git', 'objects')))
-  const objects = path.join(tmp, 'objects')
-  fs.mkdirSync(objects)
+  const tmp = kept.open(repos.map((r) => r.main).join(' ')), known = kept.known, objects = path.join(tmp, 'objects')
   // 저장소마다 객체가 따로 있다. 새로 만드는 것은 모두 임시 폴더에 들어간다
   const env = { ...WHO, GIT_OBJECT_DIRECTORY: objects, GIT_ALTERNATE_OBJECT_DIRECTORIES: stores.join(path.delimiter) }
   const g = (args, o = {}) => git(root, args, { ...o, env: { ...env, ...o.env } })
   const line = async (args, o) => { const r = await g(args, o); if (r.code !== 0) throw new Error(`git ${args[0]}`); return r.out.trim() }
-  const isIn = async (a, b) => a === b || (await g(['merge-base', '--is-ancestor', a, b])).code === 0
+  const shallow = text(root, 'rev-parse', '--is-shallow-repository')
+  /** 커밋 이름만으로 답이 정해지는 git: 한 번 받은 답을 다시 쓴다. 실패와, 나중에 더 받으면 답이 바뀌는 얕은 사본의 답은 외우지 않는다 */
+  const sure = async (args) => {
+    const key = args.join(' '), had = known.get(key)
+    if (had) return had
+    const r = await g(args)
+    if ((r.code === 0 || r.code === 1) && await shallow === 'false') known.set(key, r)
+    return r
+  }
+  const isIn = async (a, b) => a === b || (await sure(['merge-base', '--is-ancestor', a, b])).code === 0
 
   // 더 새로 받은 main을 쓴다: 뒤진 main으로 보면 남이 합친 것까지 그 브랜치의 일로 보인다
   const main = repos[1]?.main && await isIn(home.main, repos[1].main) ? repos[1].main : home.main
   const mainTree = await line(['rev-parse', `${main}^{tree}`])
-  const history = g(['log', '--first-parent', '--name-only', '--no-renames', '--format=%x01%H', main]).then((r) => r.out.split('\x01').slice(1).map((b) => { const [id = '', ...names] = b.split('\n'); return { id, files: names.filter(Boolean) } }))
-  const shallow = text(root, 'rev-parse', '--is-shallow-repository')
+  const history = sure(['log', '--first-parent', '--name-only', '--no-renames', '--format=%x01%H', main]).then((r) => r.out.split('\x01').slice(1).map((b) => { const [id = '', ...names] = b.split('\n'); return { id, files: names.filter(Boolean) } }))
 
   // ---------- 합쳐 보기 ----------
   /** 합쳐 본 결과. 합쳐 볼 수 없으면(옛 git, 없는 커밋) null */
   async function merge(a, b) {
-    const r = await g(['merge-tree', '--write-tree', '-z', '--name-only', '--no-messages', a, b])
+    const r = await sure(['merge-tree', '--write-tree', '-z', '--name-only', '--no-messages', a, b])
     if (r.code !== 0 && r.code !== 1) return null
     const [tree = '', ...files] = parts(r.out)
     return { clean: r.code === 0, tree, files: [...new Set(files)] }
   }
-  const names = async (a, b, filter = []) => parts((await g(['diff-tree', '-r', '--no-renames', '--name-only', ...filter, '-z', a, b])).out)
+  const names = async (a, b, filter = []) => parts((await sure(['diff-tree', '-r', '--no-renames', '--name-only', ...filter, '-z', a, b])).out)
   const above = (f) => { const out = []; for (let i = f.lastIndexOf('/'); i > 0; i = f.lastIndexOf('/', i - 1)) out.push(f.slice(0, i)); return out }
   /** 두 일이 부딪힐 수 있는가: 같은 파일을 고쳤거나, 한쪽의 파일이 다른 쪽의 폴더이거나, 한쪽이 파일을 지우거나 옮긴 폴더에 다른 쪽이 손댔다. 나머지는 합쳐 볼 것 없이 합쳐진다 */
   const near = (a, b) => {
     const one = (x, y) => { const at = new Set(y.files.flatMap((f) => [f, ...above(f)])); return x.files.some((f) => at.has(f)) || x.gone.some((f) => above(f).some((d) => at.has(d))) }
     return one(a, b) || one(b, a)
   }
-  const commit = (tree, parent) => line(['commit-tree', tree, '-p', parent, '-m', 'dev-status'])
+  const commit = async (tree, parent) => { const r = await sure(['commit-tree', tree, '-p', parent, '-m', 'dev-status']); if (r.code !== 0) throw new Error('git commit-tree'); return r.out.trim() }
 
   /** 갈라진 뒤에 같은 파일을 가장 많이 고친 main의 커밋들: 이 일을 squash로 합쳤다면 그 가운데 있다. 겹치는 파일이 양쪽의 절반도 안 되면 그 일을 합친 커밋이 아니다 */
   async function picks(from, files) {
@@ -131,7 +164,7 @@ async function collect({ root, work, chats, prs, since, memo, tmp, git }) {
   }
   /** 커밋 하나에서 main에 아직 없는 것. done = 남은 것이 없음, main = main과 부딪히는 파일 (null = 합쳐 보지 못함), tip = 다른 일과 견줄 커밋 */
   async function settle(x) {
-    const from = await g(['merge-base', main, x]), at = from.out.trim()
+    const from = await sure(['merge-base', main, x]), at = from.out.trim()
     // main과 이어지지 않은 브랜치(PR에 넣을 그림만 둔 곳)는 합칠 일이 아니다. 얕은 사본에서는 모두 그렇게 보이므로 숨기지 않는다
     if (from.code === 1 && await shallow === 'false') return { done: true }
     if (from.code !== 0) return { done: false, tip: null, files: [], main: null }
@@ -155,12 +188,13 @@ async function collect({ root, work, chats, prs, since, memo, tmp, git }) {
   const see = (x) => { if (!settled.has(x)) settled.set(x, settle(x).catch(() => ({ done: false, tip: null, files: [], main: null }))); return settled.get(x) }
   /** 그 브랜치에만 있는 커밋의 때와 `명세:` 줄, 새것부터 */
   async function told(x) {
-    const r = await g(['log', '-z', '-n', '200', '--format=%ct%n%B', `${main}..${x}`]), rows = r.code === 0 ? parts(r.out) : [], when = rows.map((c) => Number(c.split('\n')[0]) * 1000)
+    const r = await sure(['log', '-z', '-n', '200', '--format=%ct%n%B', `${main}..${x}`]), rows = r.code === 0 ? parts(r.out) : [], when = rows.map((c) => Number(c.split('\n')[0]) * 1000)
     return { when, lines: rows.flatMap((c) => c.split('\n').filter((l) => /^\s*(?:[-*]\s+)?명세:/.test(l))) }
   }
 
   // ---------- 작업 폴더의 고침 ----------
   let n = 0
+  const run = `${Date.now()}-${Math.random().toString(36).slice(2)}`
   /** 커밋하지 않은 고침까지 담은 커밋을 임시 폴더에 만든다. 크거나 보통 파일이 아닌 것은 빼고 partial로 알린다 */
   async function snapshot(dir, head, dirty) {
     const gone = [], kept = [], times = []
@@ -174,7 +208,7 @@ async function collect({ root, work, chats, prs, since, memo, tmp, git }) {
       } catch { gone.push(f) }
     }
     try {
-      const index = { env: { GIT_INDEX_FILE: path.join(tmp, `index-${n++}`) } }
+      const index = { env: { GIT_INDEX_FILE: path.join(tmp, `index-${run}-${n++}`) } }
       const blobs = kept.length ? (await line(['hash-object', '-w', '--no-filters', '--stdin-paths'], { input: `${kept.map((k) => path.join(dir, k.f)).join('\n')}\n` })).split('\n') : []
       if (blobs.length !== kept.length) throw new Error('hash-object')
       await line(['read-tree', head], index)
