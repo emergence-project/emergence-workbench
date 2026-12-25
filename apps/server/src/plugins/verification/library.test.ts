@@ -145,12 +145,16 @@ describe('Lean 라이브러리', () => {
     for (const w of fs.readdirSync(works)) { expect(fs.existsSync(path.join(works, w, 'lake/packages'))).toBe(false); expect(fs.existsSync(path.join(works, w, 'lake/saw'))).toBe(true) }
   })
   it('받기의 격리는 인터넷을 열되 홈과 앱 설정은 읽지 못하고, 검사의 격리는 인터넷이 없다', () => {
-    const o = { tree: '/t', writable: ['/t/w'], configDir: '/c' }
+    const o = { tree: '/t', writable: ['/t/w'], configDir: '/c', read: ['/elan'] }
     expect(checkProfile(o)).toContain('(deny network*)')
-    const net = checkProfile({ ...o, net: { read: ['/elan'] } })
+    const net = checkProfile({ ...o, net: true })
     expect(net).not.toContain('(deny network*)')
     expect(net).toContain(`(subpath "${fs.realpathSync(process.env.HOME!)}")`)
     expect(net).toContain('"localhost:*"')
+    // https만 연다. localhost를 막는 줄을 따로 두면 https까지 막힌다
+    expect(net.indexOf('(deny network-outbound (remote ip "*:*"))')).toBeLessThan(net.indexOf('(allow network-outbound (require-all (remote tcp "*:443") (require-not (remote ip "localhost:*"))))'))
+    expect(net).not.toContain('(deny network-outbound (remote ip "localhost:*"))')
+    expect(net.lastIndexOf('(deny network-outbound')).toBeLessThan(net.indexOf('(allow network-outbound (require-all')) // 소켓을 막는 줄도 뒤에 오면 https가 막힌다
     expect(net).toContain('(deny network-outbound (remote unix-socket))')
   })
 })
