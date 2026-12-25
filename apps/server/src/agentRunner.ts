@@ -301,7 +301,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         // 앱 고치기 대화 (11/27 실험 about-hook): 읽거나 고친 파일을 구현으로 적은 소개 절의 요약 · 지킬 것을 한 번씩 건넨다
         // 요약 뒤 (12/1): 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다 (agentAnchor.ts)
         // 환경의 폴더 밖이라 막힌 답 (12/25 명세 138): 사용자가 어디에서 폴더를 더하는지 한 줄 덧붙인다 (agentWallNotice.ts)
-        // 카드 없이 지나간 계획 (12/25): 「계획」 권한이 아닌 대화의 ExitPlanMode 뒤에 사용자가 본 계획이 아니라고 덧붙인다 (agentPolicy.ts PLAN_NOT_SHOWN)
+        // 카드 없이 지나간 계획 (12/25): 「계획」 권한이 아닌 대화의 ExitPlanMode 뒤에 사용자가 본 계획이 아니라고 덧붙인다 (planNotice.ts PLAN_NOT_SHOWN)
         hooks: {
           PostToolUse: [
             ...(input.appChat ? [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }] : []),

@@ -17,10 +17,11 @@ export function registerConceptEdit(server: McpServer, o: {
   post: (url: string, payload: unknown) => Promise<Reply>; write: (target: unknown, a: EditArgs) => Promise<Text>
   edits: z.ZodType<Edit[], Edit[]>; approved: z.ZodOptional<z.ZodBoolean>; summary: z.ZodOptional<z.ZodString>
   w: { readonly readOnlyHint: false; readonly destructiveHint: false; readonly idempotentHint: false; readonly openWorldHint: false }
-  /** 쓰는 에이전트와 대화 (수정 검토 · 커밋에 남긴다) */
-  who: () => { agent?: string | undefined; chat?: string | undefined }
+  /** 쓰는 에이전트(클라이언트 이름에서)와 대화 (수정 검토 · 커밋에 남긴다) */
+  agentOf: (clientName: string | undefined) => string; chat?: string | undefined
 }): void {
-  const { post, write, edits, approved, summary, w, who } = o
+  const { post, write, edits, approved, summary, w, agentOf, chat } = o
+  const who = () => ({ agent: agentOf(server.server.getClientVersion()?.name), chat })
   server.registerTool('edit_concept', {
     title: 'Edit concept note',
     description: 'Change a concept note: its body by exact text replacement (edits), its info in the front matter (info: subjects, aliases, related, sources), or its name (title). Never edit the front matter in the file: such a change skips the user\'s review. Read it first with read_concept and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. A note the user has checked (checked: ok) is refused on the first attempt (the user is notified); ask the user in the conversation, then send again with approved: true. Locked notes are never changed.',

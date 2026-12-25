@@ -16,6 +16,7 @@ import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } fro
 import { addComment, commentSourceFile, readComments } from '../comments.js'
 import { assertConceptTitleFree, createConceptMd, noteFile, readConceptMd } from '../conceptNotes.js'
 import { newConceptMdId, slugOf } from '../libraryNotes.js'
+import { nameOwner } from '../conceptNames.js'
 import { projectRules } from '../agentRules.js'
 import { writeStatusFor } from '../agentStatus.js'
 import { t } from '../i18n.js'
@@ -310,7 +311,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const base = conceptFileNameOf(title) || slugOf(title), name = base.normalize('NFKC').toLowerCase()
     if (name.endsWith('.memo') || name === 'readme') throw new WorkbenchError(400, t(`「${title}」은 개념노트 파일 이름으로 쓸 수 없습니다(.memo로 끝나는 이름은 메모 파일, README는 안내 파일). 다른 제목을 쓰세요`,
       `"${title}" cannot be a concept note file name (a name ending in .memo is a memo file, README is a readme). Use another title`))
-    const hit = ctx.conceptIndex()?.nameOwner(title)
+    const index = ctx.conceptIndex(), hit = index && nameOwner(index, title)
     if (hit) throw new WorkbenchError(409, t(`「${title}」은 이미 개념노트 「${hit.title}」(id ${hit.id})의 이름이라 만들지 않았습니다. 그 노트를 read_concept로 읽고 edit_concept로 고치세요`,
       `Not created: "${title}" is already the name of the concept note "${hit.title}" (id ${hit.id}). Read it with read_concept and change it with edit_concept`))
     // 색인에 없는 파일(대소문자만 다른 이름 · 옛 .tex)과 겹치면 newConceptMdId가 「<제목> 2」를 준다: 에이전트에게는 만들지 않고 알린다
