@@ -31,6 +31,9 @@
   --ag-cc: #8a4b14; --ag-cc-bg: #f7ece2;
   --ag-cx: #155e63; --ag-cx-bg: #e2f1f1;
   --ag-gm: #3b4a9e; --ag-gm-bg: #e7eaf8;
+  /* 환경 색 셋 (12/25 사용자 결정 「위아래 카드 + 색」, 색은 상태에만의 예외): 상태가 아니라 어느 환경인지. 설정 › 환경의 이름표 바탕과 기호에만 쓰고, 기호 · 이름을 늘 함께 둔다.
+     세 환경이 개별 공간으로 보이지 않아 더했다. 상태 · 링크 색을 빌리지 않는다. 이름표 위 이름 라이트 16.6 · 다크 8.4:1, 보조 글 8.0 · 5.7:1, 기호(칸 바탕 위) 6.5 · 8.3:1 (모두 가장 낮은 값) */
+  --env-central: #5b34b8; --env-central-bg: #f0ebfb; --env-project: #1f6b3a; --env-project-bg: #e3f2e7; --env-app: #7c4a03; --env-app-bg: #fcefd9;
   /* 에이전트 로고 색 (11/9): Claude 로고의 주황, Gemini 로고의 파랑. OpenAI 로고는 글자 색 */
   --ag-cc-logo: #d97757; --ag-gm-logo: #3186ff;
   /* 다른 대화 링크 칩 (12/12 22:52 사용자 결정 「색과 함께 칩 형태로 강조」, 색은 상태에만의 예외: 글 속 대화 링크에만). 상태 색과 갈리는 보라, 바탕 위 글자 라이트 6.8 · 다크 6.6:1 */
@@ -189,6 +192,7 @@
     --danger: #f28b8b; --danger-bg: #4a2b2a;
     --s-progress: #7aa2f7; --s-blocked: #f08a4b; --s-stopped: #a3abb6; --s-solved: #2dd4bf; --s-caution: #e8c15a; --s-caution-dot: #e8c15a; --s-caution-bg: #4d4226; --s-connected: #4ade80;
     --ag-cc: #f0b47a; --ag-cc-bg: #4a3424; --ag-cx: #7fd1d1; --ag-cx-bg: #213f40; --ag-gm: #aab6f2; --ag-gm-bg: #262d4d; --ag-cc-logo: #e08a6b; --ag-gm-logo: #6aa5ff;
+    --env-central: #cdbcff; --env-central-bg: #443b61; --env-project: #a6dcb6; --env-project-bg: #2f4a38; --env-app: #f0cf94; --env-app-bg: #54431f;
     --chat-chip: #cbb8fb; --chat-chip-bg: #3b3352; --lk-research: #9fe0b0; --lk-research-bg: #23392a; --lk-work: #f3c27a; --lk-work-bg: #45361f; --lk-ext: #8cb8f0; --lk-file-code: #8fd6e6; --lk-file-doc: #9fe0b0; --lk-file-result: #f0a3cf;
     --code-bg: #2f2f2e; --code-cmd: #c9a9ff; --code-math: #74cde2; --code-comment: var(--text-3);
     --math-zone: rgba(255,255,255,.07); --math-dollar: #7aa2f7; --math-paren: #c9a9ff; --math-display: #f08a4b; --math-bracket: #f472b6;
@@ -221,6 +225,7 @@
     --danger: #f28b8b; --danger-bg: #4a2b2a;
     --s-progress: #7aa2f7; --s-blocked: #f08a4b; --s-stopped: #a3abb6; --s-solved: #2dd4bf; --s-caution: #e8c15a; --s-caution-dot: #e8c15a; --s-caution-bg: #4d4226; --s-connected: #4ade80;
     --ag-cc: #f0b47a; --ag-cc-bg: #4a3424; --ag-cx: #7fd1d1; --ag-cx-bg: #213f40; --ag-gm: #aab6f2; --ag-gm-bg: #262d4d; --ag-cc-logo: #e08a6b; --ag-gm-logo: #6aa5ff;
+    --env-central: #cdbcff; --env-central-bg: #443b61; --env-project: #a6dcb6; --env-project-bg: #2f4a38; --env-app: #f0cf94; --env-app-bg: #54431f;
     --chat-chip: #cbb8fb; --chat-chip-bg: #3b3352; --lk-research: #9fe0b0; --lk-research-bg: #23392a; --lk-work: #f3c27a; --lk-work-bg: #45361f; --lk-ext: #8cb8f0; --lk-file-code: #8fd6e6; --lk-file-doc: #9fe0b0; --lk-file-result: #f0a3cf;
     --code-bg: #2f2f2e; --code-cmd: #c9a9ff; --code-math: #74cde2; --code-comment: var(--text-3);
     --math-zone: rgba(255,255,255,.07); --math-dollar: #7aa2f7; --math-paren: #c9a9ff; --math-display: #f08a4b; --math-bracket: #f472b6;

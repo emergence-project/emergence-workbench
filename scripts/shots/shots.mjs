@@ -790,7 +790,7 @@ try {
     // 환경의 폴더 (명세 138): 추가한 폴더와 격리 상태를 지어낸 답으로 (찍는 컴퓨터의 격리와 상관없이 같은 그림)
     if (name.includes('settings-env-')) {
       await page.goto('about:blank')
-      await page.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.includes('-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', name !== 'settings-env-nowalls') }))
+      await page.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: /-env-(list-)?long/.test(name) ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', !name.endsWith('-nowalls')) }))
     }
     // 그림 화면의 TeX 묻는 줄 (12/14 시안): TeX 상태와 그림 목록의 못 그린 tikz 표시를 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
     if (name === 'figures-tex-ask' || name === 'figure-tex-ask') {

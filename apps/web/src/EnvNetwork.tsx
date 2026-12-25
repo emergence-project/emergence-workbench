@@ -17,7 +17,10 @@ import { qk } from './queries'
 export const homeShort = (home: string, p: string): string => p === home ? '~' : p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p
 
 const ALL = t('모든 사이트', 'All sites'), FEW = t('적은 사이트만', 'Listed sites only')
-export const netText = (n: EnvNet): string => n.all ? ALL : [FEW, t(`사이트 ${n.sites.length}`, `Sites ${n.sites.length}`), n.packages ? t('패키지 관리자 켜짐', 'Package managers on') : t('패키지 관리자 꺼짐', 'Package managers off')].join(' · ')
+export const netText = (n: EnvNet): string => n.all ? ALL : netCell(n).join(' · ')
+/** 환경 카드의 네트워크 칸: 값과 그 아래 한 줄 */
+export const netCell = (n: EnvNet): [string, string] => n.all ? [ALL, t('내부 네트워크는 묻습니다', 'The local network asks')]
+  : [`${FEW} · ${t(`사이트 ${n.sites.length}`, `Sites ${n.sites.length}`)}`, n.packages ? t('패키지 관리자 켜짐', 'Package managers on') : t('패키지 관리자 꺼짐', 'Package managers off')]
 
 export function EnvNetwork({ env, net, onSaved }: { env: ChatEnv; net: EnvNet; onSaved(message: string): void }) {
   const [open, setOpen] = useState(false)
