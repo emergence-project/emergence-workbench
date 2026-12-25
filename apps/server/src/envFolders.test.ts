@@ -212,8 +212,12 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     })
     it('Claude Code 자신의 읽기 규칙은 벽 때문에 늘지 않는다', () => {
       const input = { cwd: proj, readable: [], app: false, central: false, readOnly: false, configDir: cfg, home, env: {}, appHosts: [], addresses: [], ready: true }
-      const { plan } = boxed({ folders: { read: [lib], write: [], files: [] } })
-      expect(readRules(cfg, plan, home).filter((r) => !r.includes('/.config/git/')).sort()).toEqual(readRules(cfg, sandboxFor(input)).sort())
+      const { plan, wall } = boxed({ folders: { read: [lib], write: [], files: [] } })
+      // git의 로그인 파일만은 벽이 제 규칙으로 닫는다: 벽은 그 위의 설정 폴더를 연다
+      const rest = (rules: string[]) => rules.filter((r) => !r.includes('/.config/git/')).sort(), plain = readRules(cfg, sandboxFor(input))
+      expect(rest(readRules(cfg, plan, home))).toEqual(rest(plain))
+      const login = `Read(/${path.join(home, '.config/git/credentials')})`
+      expect(plain).toContain(login); expect(wall.rules).toContain(login)
     })
 
     it('파일 도구: 읽는 폴더 밖은 어느 권한에서도 묻지 않고 거절한다. 링크 · 무늬로 나가도 같다', () => {
