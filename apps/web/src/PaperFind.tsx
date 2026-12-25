@@ -8,7 +8,7 @@ import { go } from './router'
 import { useSubjects } from './SubjectPicker'
 import { readPaper } from './PaperRead'
 import { FindBox } from './parts/FindBox'
-import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
 import { Button, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
 
@@ -17,7 +17,8 @@ import { Banner } from './parts/Banner'
  * ① 라이브러리(첫 화면만: 목록에서는 표가 바로 걸러진다) ② 분류 · 프로젝트 ③ PDF 폴더(Google Drive 등)에만 있는 PDF ④ 인터넷(arXiv · Semantic Scholar · Crossref)
  * ③ · ④의 「＋ 추가」는 라이브러리에 더하고 그 논문을 연다. PDF 폴더의 파일은 옮기지 않는다
  * ④는 줄을 누르면 넣지 않고 먼저 읽는다 (PaperRead, 11/5)
- * 칸 모양 (11/8 16:03 제안 진행, 시안 N7ik 1절): 높이 42px · 움푹한 바탕 · 돋보기 · 바로 가는 키 「/」, 찾는 곳은 칸 아래 칩(모두 · 라이브러리 · Google Drive · 인터넷)
+ * 칸 모양 (11/8 16:03 제안 진행, 시안 N7ik 1절): 높이 42px · 움푹한 바탕 · 돋보기 · 바로 가는 키 「/」
+ * 찾는 곳(모두 · 라이브러리 · Google Drive · 인터넷)은 칸 안 왼쪽의 작은 고르기 (12/25 사용자가 고른 시안 papers-find A: 넷이라 고르기, 칸 아래 세그먼트 줄을 없앰)
  */
 
 type Scope = 'all' | 'library' | 'drive' | 'web'
@@ -86,11 +87,11 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
   return (
     <div className="pf" ref={box} data-ui="논문 찾기">
       <FindBox ref={input} value={value} placeholder={t('논문 제목 · 저자 · arXiv 번호', 'Title · author · arXiv number')} aria-label={t('논문 찾기', 'Search papers')}
-        onChange={(e) => { onChange(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); input.current?.blur() } }} />
-      {/* 쓸 때마다 고르는 값이라 넷이어도 펼친 버튼 묶음, 모양은 다른 묶음과 같은 세그먼트 (11/29 사용자 결정) */}
-      <Segmented small className="pf-scopes" role="radiogroup" aria-label={t('찾는 곳', 'Where to search')} data-ui="찾는 곳">
-        {SCOPES.map(([k, name]) => <button key={k} type="button" role="radio" aria-checked={scope === k} className={scope === k ? 'on' : ''} onClick={() => { setScope(k); if (ready) setOpen(true); input.current?.focus() }}>{name}</button>)}
-      </Segmented>
+        onChange={(e) => { onChange(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); input.current?.blur() } }}
+        lead={<Select mini className="pf-scope" aria-label={t('찾는 곳', 'Where to search')} data-ui="찾는 곳" value={scope}
+          onChange={(e) => { const k = SCOPES.find(([x]) => x === e.target.value)?.[0]; if (k) setScope(k); if (ready) setOpen(true); input.current?.focus() }}>
+          {SCOPES.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+        </Select>} />
       {open && ready && (
         <div className="pf-pop" data-ui="찾기 결과">
           {err && <Banner danger className="pf-err">{err}</Banner>}

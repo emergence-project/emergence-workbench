@@ -12,7 +12,7 @@ import { RepoPathContext } from './repoPaths'
 import { qk } from './queries'
 import { href } from './router'
 import { useDismiss } from './useDismiss'
-import { ATTACH_NAME, attachKey, chatInbox, ChipPeek, ImageCard, useInbox } from './ChatChips'
+import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, useInbox } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { captureScreen, cropShot } from './screenCapture'
 import { placeOf, screenLine } from './screenView'
@@ -27,7 +27,6 @@ import { linksIn, pastedText } from './chatPaste'
 import { ROUTE_NAME } from './AppLinkText'
 import { CaretMenu, menuAt, useCaretMenu, type MenuPick } from './parts/CaretMenu'
 import { PopButton } from './parts/PopButton'
-import { Tag } from './parts/Tag'
 import { IconButton } from './parts/Button'
 import type { Trust } from './chatTrust'
 import { NoteToolsItem } from './NoteToolsItem'
@@ -351,25 +350,20 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const trustName = settings.custom ? CUSTOM_NAME : TRUST_NAME[settings.trust]
   const notesOn = !!settings.noteTools && settings.trust !== 'read'
 
-  /** 첨부 칩 하나: 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 글이 길어도 늘 보인다 (11/30 피드백 09:23 「첨부」, 시안 1절 안 B) */
-  const chip = (id: string, kind: string, label: string, title: string, im: { type: string; data: string } | undefined, remove: () => void) => (
-    <Tag key={id} tall className={`ac-chip ${openChip === id ? 'on' : ''}`} data-ui="첨부 칩">
-      <button type="button" className="ac-chip-open" title={title} aria-expanded={openChip === id} onClick={() => setOpenChip(openChip === id ? null : id)}>
-        {im && <img className="ac-chip-thumb" src={`data:${im.type};base64,${im.data}`} alt="" />}<span className="ac-chip-t">{kind} · {label}</span>
-      </button>
-      <button type="button" className="ac-chip-x" aria-label={t('제거', 'Remove')} onClick={remove}>{Icon.x}</button>
-    </Tag>
+  /** 첨부 하나: 그림 카드와 같은 높이의 타일, 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 오른쪽 위 (12/25 시안 attach A. 그 전에는 한 줄 칩, 11/30 시안 1절 안 B) */
+  const tile = (id: string, a: Attach, im: ImageIn | undefined, remove: () => void) => (
+    <AttachTile key={id} kind={a.kind} label={a.label} title={a.text ?? a.ref} im={im} open={openChip === id} onOpen={() => setOpenChip(openChip === id ? null : id)} onRemove={remove} />
   )
   return (
     <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>
       {dropping && <div className="ac-drop-hint" data-ui="그림 놓을 곳" aria-hidden><span className="ac-drop-ico">{Icon.image}</span>{t('놓으면 그림을 붙입니다', 'Drop to attach images')}</div>}
       {(all.length > 0 || images.length > 0) && (
-        <div className="ac-chips" ref={chips}>
-          {auto && !autoOff && chip('auto', ATTACH_NAME[auto.kind], auto.label, auto.ref, undefined, () => setAutoOff(true))}
+        <div className="ac-chips ac-tiles" ref={chips}>
+          {auto && !autoOff && tile('auto', auto, undefined, () => setAutoOff(true))}
           {attach.map((a) => {
             const k = attachKey(a)
             const im = images.find((x) => x.of === k)
-            return chip(`a:${k}`, ATTACH_NAME[a.kind], a.label, a.text ?? a.ref, im, () => { setAttach((xs) => xs.filter((x) => attachKey(x) !== k)); setImages((xs) => xs.filter((x) => x.of !== k)) })
+            return tile(`a:${k}`, a, im, () => { setAttach((xs) => xs.filter((x) => attachKey(x) !== k)); setImages((xs) => xs.filter((x) => x.of !== k)) })
           })}
           {images.map((im, i) => (im.of && attach.some((a) => attachKey(a) === im.of) ? null : <ImageCard key={`i:${i}`} im={im} open={openChip === `i:${i}`} onOpen={() => setOpenChip(openChip === `i:${i}` ? null : `i:${i}`)} onRemove={() => setImages((xs) => xs.filter((_, j) => j !== i))} />))}
           {openChip && <ChipPeek id={openChip} auto={auto} attach={attach} images={images} onDropImage={(of) => setImages((xs) => xs.filter((x) => x.of !== of))}
