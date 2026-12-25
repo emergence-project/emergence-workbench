@@ -174,9 +174,9 @@ function otherAppBrief(o: { boxed?: boolean; folders?: string; branch: string; w
 
 /**
  * 에이전트 제안 (12/2 사용자 결정 「앱의 에이전트도 동작하다가 개선점을 언제든 제시」, plugins/proposals): 앱이 여는 대화가 일하다 본 앱 문제를
- * 근거와 함께 한 번 보고하고 하던 일을 잇게. 설정 › 기능에서 끄면 빠진다. 검수 대화에는 넣지 않는다
+ * 제안 기준에 맞으면 보고하고 하던 일을 잇게. 설정 › 기능에서 끄면 빠진다. 검수 대화에는 넣지 않는다
  */
-export const PROPOSAL_BRIEF = 'Help the app improve itself: when something in the app gets in your way (a bug, token waste, a work-environment or design problem, or a tool or feature you needed) and you have evidence from your own work, send one feedback_report and continue your work; a feature proposal is welcome when it comes from a problem you met. When your report section names a 불편했던 점 in the app, send it with feedback_report too, unless feedback_report_results shows it is already there. When the user asks you to leave feedback, use feedback_add (a card the user files) instead.'
+export const PROPOSAL_BRIEF = 'Help the app improve itself: when something in the app gets in your way (a bug, token waste, a work-environment or design problem, or a tool or feature you needed), send a feedback_report if it meets the five criteria in the description of that tool, and continue your work. When your report section names a 불편했던 점 in the app, send it with feedback_report too, unless feedback_report_results shows it is already there. When the user asks you to leave feedback, use feedback_add (a card the user files) instead.'
 const proposalsOn = () => installedPlugins().some((p) => p.manifest.id === 'proposals')
 
 /** 제 도구 출력은 읽기 도구로 (12/2, agentOwnOutput.ts): 판정은 읽기 도구만 비밀에서 뺀다 */

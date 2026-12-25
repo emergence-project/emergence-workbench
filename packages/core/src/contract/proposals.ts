@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 /**
  * 보고의 분야. 화면 이름 「분야」(12/2: 「유형」과 헷갈리지 않게).
- * 「도구 · 기능 필요」(12/2 사용자 「에이전트를 통한 앱의 자기 개선」): 일하다 실제로 겪은 불편을 근거로 붙인 도구 · 기능 제안. 거르는 일은 검수 기준 ④가 한다
+ * 「도구 · 기능 필요」(12/2 사용자 「에이전트를 통한 앱의 자기 개선」): 일하다 실제로 겪은 불편을 근거로 붙인 도구 · 기능 제안. 거르는 일은 제안 기준 ②로 검수가 한다
  */
 export const REPORT_KINDS = ['버그', '토큰 낭비', '작업 환경', '디자인', '도구 · 기능 필요'] as const
 /** 보고의 유형: 사용자 피드백의 유형과 같은 셋. 받으면 그 유형의 피드백이 된다 (수정 = 고치라는 권고, 제안 = 개선 · 개발 제안, 질문 = 사용자 의도를 묻는 것) */
@@ -64,7 +64,7 @@ export const ScreenItem = z.object({
   verdict: z.enum(SCREEN_VERDICTS),
   /** 판정 근거, 한 줄에 한 사실 (보고서의 「검수」 칸, 번호 목록) */
   reasons: z.array(line(300)).min(1).max(5),
-  /** 거름이면 걸린 기준 번호(1–5) */
+  /** 거름이면 걸린 제안 기준 번호(1–5, PROPOSAL_CRITERIA) */
   criterion: z.number().int().min(1).max(5).optional(),
   /** 합침이면 같은 지적: 보고 id 또는 피드백 키 */
   into: line(200).optional(),
@@ -133,7 +133,7 @@ export const Reports = z.object({
   running: z.string().optional(),
 }).strict()
 export type Reports = z.infer<typeof Reports>
-export const ReportSaved = z.object({ id: z.string(), left: z.number(), /** 한도를 세는 단위: chat = 이 대화, day = 오늘(중앙) */ per: z.enum(['chat', 'day']).optional() }).strict()
+export const ReportSaved = z.object({ id: z.string(), /** 이 대화가 이미 보낸, 글자까지 같은 열린 보고라 새로 쓰지 않았다 (id = 그 보고) */ same: z.literal(true).optional() }).strict()
 export type ReportSaved = z.infer<typeof ReportSaved>
 export const ScreenSaved = z.object({ saved: z.number(), raised: z.number() }).strict()
 export type ScreenSaved = z.infer<typeof ScreenSaved>

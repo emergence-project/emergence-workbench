@@ -3,7 +3,7 @@
 // 기다리는 보고가 없으면 열지 않는다. 비용 · 실패: 하루 3번까지, 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 연 검수는 앞 검수 1시간 뒤부터,
 // 검수가 오류로 끝났으면 1시간 쉰다. 다른 컴퓨터가 서버면 저절로 열지 않는다(「지금 검수」는 된다)
 import { localDate } from '@rw/core'
-import { RAISE_MAX, SCREEN_AT, SCREEN_CRITERIA, SCREEN_WAITING, toScreen, unscreened, levelOf } from '@rw/core/plugins/proposals'
+import { PROPOSAL_CRITERIA, RAISE_MAX, SCREEN_AT, SCREEN_WAITING, toScreen, unscreened, levelOf } from '@rw/core/plugins/proposals'
 import type { Report } from '@rw/core/contract/proposals'
 
 /** 하루에 여는 검수 대화 수 (「지금 검수」 포함) */
@@ -37,6 +37,13 @@ export function screenDue(o: { reports: Report[]; runs: ScreenRun[]; now: Date; 
   return { open: false, why: 'not-due' }
 }
 
+/** 제안 기준(보내는 에이전트가 읽는 것과 같은 글)과, 어긋난 보고에 내릴 판정 */
+const CRITERIA_LINES = [
+  ...PROPOSAL_CRITERIA.map((c) => `${c.n}. ${c.ko}`),
+  '판정: 1 · 4에 어긋나면 거름. 2는 직접 확인한다. 근거가 없으면 거름, 확인하지 못하면 보류. 3에 어긋나면 합침(합칠 곳을 적는다). 5에 어긋나면 중요도를 낮추거나 거름.',
+  '사용자가 정한 것은 결정 기록 · docs/rules/registry.json · 반려한 피드백에서 본다.',
+]
+
 /** 검수 대화의 첫 지시 (앱이 쓴다) */
 export function screenPrompt(n: number): string {
   return [
@@ -49,7 +56,7 @@ export function screenPrompt(n: number): string {
     '4. 끝나면 이 대화에 짧게 적는다: 올린 것, 거른 것과 걸린 기준, 보류한 것과 까닭.',
     '',
     '기준:',
-    ...SCREEN_CRITERIA.map((c) => `${c.n}. ${c.ko}`),
+    ...CRITERIA_LINES,
     '',
     '사용자가 되살린 보고는 사용자가 그 거름에 동의하지 않은 것이다. 비슷한 보고를 같은 까닭으로 거르지 않는다.',
     '중요도 · 긴급은 근거에 맞게 다시 매긴다(importance · urgency). 확신이 없으면 올리지 말고 보류한다.',
@@ -84,12 +91,12 @@ export function queueText(o: { reports: Report[]; feedback: { key: string; text:
     ...(pending.length ? pending.map(one) : ['없음']),
     '',
     '# 기준',
-    ...SCREEN_CRITERIA.map((c) => `${c.n}. ${c.ko}`),
+    ...CRITERIA_LINES,
     '',
     '# 사용자가 되살린 것 (거름에 동의하지 않음: 비슷한 것을 같은 까닭으로 거르지 않는다)',
     ...(restored.length ? restored.map((r) => `- ${r.what} · 거른 까닭: ${r.screen?.reasons.join(' · ') || '-'}`) : ['없음']),
     '',
-    '# 사용자가 거절한 것 (비슷한 것은 기준 3으로 거른다)',
+    '# 사용자가 거절한 것 (비슷한 것은 기준 4로 거른다. 무엇이 달라졌는지 적은 것은 새로 본다)',
     ...(rejected.length ? rejected.map((r) => `- ${r.what}${r.answers?.find((a) => a.answer === '거절')?.note ? ` · ${r.answers.find((a) => a.answer === '거절')!.note}` : ''}`) : ['없음']),
     '',
     '# 사용자의 의견',

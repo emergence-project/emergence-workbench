@@ -57,7 +57,7 @@ export function researchLines(o: Brief, p: SharedParts): BriefLine[] {
     ...p.parent,
     ...L('answer', `Other conversations of this project: chat_list, chat_message. Do not rewrite another conversation's task.${p.claude ? ' Collect the claims of your subagents yourself before you report them.' : ''}`,
       // Claude 대화는 도구 안내(MCP)에서 언제 보고하는지와 어디서 시작하는지(project_status)를 이미 받는다. 다른 에이전트는 그 안내를 받는지 확인하지 않아 여기에 둔다
-      ...(p.proposals && !p.claude ? ['If the app gets in your way and you have evidence from your own work, send one feedback_report and go on.'] : []),
+      ...(p.proposals && !p.claude ? ['If the app gets in your way, send a feedback_report if it meets the criteria in that tool, and go on.'] : []),
       ...(p.proposals && o.parent ? ['Send a 불편했던 점 of your report section too, unless feedback_report_results shows it.'] : [])),
     ...p.busy,
     // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자

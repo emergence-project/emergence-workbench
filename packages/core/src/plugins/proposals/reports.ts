@@ -14,23 +14,24 @@ import { EVIDENCE_KINDS, REPORT_ANSWERS, REPORT_KINDS, REPORT_LEVELS, REPORT_TYP
 export const REPORT_DIR = 'reports'
 export const SCREEN_DIR = 'screening'
 export const ANSWER_DIR = 'report-answers'
-/** 한 대화가 보낼 수 있는 보고 수 */
-export const REPORTS_PER_CHAT = 2
-/** 중앙 대화가 하루에 보낼 수 있는 보고 수 (중앙은 오래 이어지는 대화라 대화당 대신 하루로 센다, 12/2 피드백 「중앙 대화」) */
-export const CENTRAL_REPORTS_PER_DAY = 5
 /** 검수 한 번에 올릴 수 있는 수 */
 export const RAISE_MAX = 5
 /** 정기 검수 시각, 그리고 기다리지 않고 검수하는 대기 수 */
 export const SCREEN_AT = '22:00'
 export const SCREEN_WAITING = 8
-/** 검수 기준 (검수 대화의 첫 지시 · feedback_reports · 소개가 같은 글을 쓴다) */
-export const SCREEN_CRITERIA: readonly { n: number; ko: string; en: string }[] = [
-  { n: 1, ko: '근거를 재현할 수 있나: 직접 확인한다. 확인하지 못하면 보류', en: 'Can the evidence be reproduced: check it yourself. If you cannot, hold' },
-  { n: 2, ko: '이미 있는 피드백 · 보고 · 열린 PR과 겹치나: 겹치면 합침(대상을 적는다)', en: 'Does it overlap an existing feedback item, report or open pull request: if so, merge (name it)' },
-  { n: 3, ko: '사용자가 정한 것(결정 기록 · docs/rules/registry.json · 반려한 피드백)과 어긋나나: 어긋나면 거름', en: 'Does it go against what the user decided (decision log, docs/rules/registry.json, rejected feedback): if so, drop' },
-  { n: 4, ko: '사용자가 겪은 불편의 근거 없이 새 기능 · 화면 · 설정을 늘리나: 늘리면 거름(slop)', en: 'Does it add a feature, screen or setting without evidence of a problem the user had: if so, drop (slop)' },
-  { n: 5, ko: '고칠 크기에 비해 효과가 작나: 작으면 중요도를 낮추거나 거름', en: 'Is the effect small for the size of the fix: if so, lower the importance or drop' },
+/**
+ * 제안 기준의 정본 (12/25 사용자 결정 「한도만 풀고, 단 제안하는 기준만 명확하게 알려주자」). 보내는 쪽(도구 feedback_report의 설명)과
+ * 거르는 쪽(검수 대화의 첫 지시 · feedback_reports)이 이 글을 그대로 읽는다. 다른 글은 이곳을 가리키기만 한다
+ */
+export const PROPOSAL_CRITERIA: readonly { n: number; ko: string; en: string }[] = [
+  { n: 1, ko: '앱의 문제이거나 앱에 필요한 기능이다. 맡은 일 자체의 문제가 아니다.', en: 'It is a problem in the app or a feature that the app needs. It is not a problem of the task itself.' },
+  { n: 2, ko: '직접 겪은 근거가 있다: 재현 차례 · 측정값 · 그림 · 도구 기록 가운데 하나.', en: 'It has evidence from your own work: steps that reproduce it, a measured value, a picture, or a tool record.' },
+  { n: 3, ko: '이미 있는 보고 · 피드백 · 열린 PR과 겹치지 않는다.', en: 'It does not overlap an existing report, feedback item or open pull request.' },
+  { n: 4, ko: '사용자가 정한 것과 어긋나지 않는다. 바꾸자는 제안이면 무엇이 달라졌는지 적는다.', en: 'It does not go against what the user decided. If it proposes to change a decision, it says what is different now.' },
+  { n: 5, ko: '고치는 크기에 견주어 나아지는 것이 분명하다.', en: 'The improvement is clear for the size of the change.' },
 ]
+/** 12/25 전 판정의 기준 번호(파일의 `- 기준:`) → 지금 번호(`- 제안 기준:`). 옛 1 재현 · 2 겹침 · 3 사용자가 정한 것 · 4 근거 없는 기능 · 5 효과 */
+const OLD_CRITERION: Readonly<Record<number, number>> = { 1: 2, 2: 3, 3: 4, 4: 2, 5: 5 }
 
 const HEAD = /^## (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) · ([^·]+?) · (r-[a-z0-9-]+)(?: · [a-z0-9]+)?$/
 const FIELD = /^- ([^:]+): (.*)$/
@@ -107,7 +108,7 @@ export function screenBlock(when: { date: string; time: string }, nonce: string,
     '- 까닭:',
     ...s.reasons.map((x, i) => `  ${i + 1}. ${oneLine(x, 300)}`),
     s.type && `- 유형: ${s.type}`,
-    s.criterion && `- 기준: ${s.criterion}`,
+    s.criterion && `- 제안 기준: ${s.criterion}`,
     s.into && `- 합칠 곳: ${oneLine(s.into, 200)}`,
     s.importance && `- 중요도: ${s.importance}`,
     s.urgency && `- 긴급: ${s.urgency}`,
@@ -163,7 +164,7 @@ export function replayReports(reports: Entry[], screens: Entry[], answers: Entry
       if (ev.kind === 's') {
         const verdict = pick(SCREEN_VERDICTS, ev.e.action)
         if (!verdict || rep.state === '받음') continue
-        const crit = Number(ev.e.fields.get('기준'))
+        const crit = Number(ev.e.fields.get('제안 기준')) || (OLD_CRITERION[Number(ev.e.fields.get('기준'))] ?? 0)
         const imp = pick(REPORT_LEVELS, ev.e.fields.get('중요도')), urg = pick(REPORT_URGENCIES, ev.e.fields.get('긴급')), typ = pick(REPORT_TYPES, ev.e.fields.get('유형'))
         const before = pick(SCREEN_VERDICTS, ev.e.fields.get('다시 판정'))
         rep.screen = {
@@ -193,8 +194,15 @@ export function replayReports(reports: Entry[], screens: Entry[], answers: Entry
 export const unscreened = (list: Report[]) => list.filter((r) => r.state === '대기' && !r.screen)
 /** 검수가 볼 것: 검수 전 + 보류 */
 export const toScreen = (list: Report[]) => list.filter((r) => r.state === '대기')
-/** 한 대화가 보낸 보고 수. day(YYYY-MM-DD)를 주면 그날 보낸 것만 (중앙) */
-export const reportsOf = (list: Report[], chat: string, day?: string) => list.filter((r) => r.chat === chat && (!day || r.at.startsWith(day))).length
+/**
+ * 같은 대화가 글자까지 같은 보고를 이미 보냈고 아직 열려 있으면(대기 · 올림) 그 보고. 도구 부르기를 되풀이하는 고장이 같은 항목을 쌓지 않게 한다.
+ * 보고 수를 세지 않는다. 근거나 그림을 더한 보고, 끝난 보고(받음 · 거름)와 같은 글은 새 보고다
+ */
+export function sameOpenReport(list: Report[], b: ReportBody): Report | undefined {
+  const words = (x: ReportBody) => reportBlock('', { date: '', time: '' }, { ...x, by: undefined, model: undefined, pictures: x.pictures?.length ? ['있음'] : undefined })
+  const mine = words(b)
+  return list.find((r) => (r.state === '대기' || r.state === '올림') && words(r) === mine)
+}
 /** 지금 중요도 · 긴급 (검수가 다시 매겼으면 그 값) */
 export const levelOf = (r: Report): { importance: ReportLevel; urgency: ReportUrgency; type: ReportType } => ({ importance: r.screen?.importance ?? r.importance, urgency: r.screen?.urgency ?? r.urgency, type: r.screen?.type ?? r.type })
 
@@ -218,7 +226,7 @@ export function resultsText(list: Report[], o: { chat?: string; mine?: boolean; 
   const head = o.mine ? `Reports from this conversation: ${rows.length}` : `Reports from every conversation: ${rows.length}${rows.length > max ? ` (newest ${max} shown)` : ''}`
   return [
     head,
-    'Before you send a report, check that the same problem is not here. Learn from the verdicts: 거름 with criterion 4 = a feature or setting without evidence of a problem; criterion 1 = the evidence could not be reproduced; 합침 = already reported or already being fixed.',
+    'Before you send a report, check that the same problem is not here. Learn from the verdicts: a criterion number is the one in the description of feedback_report; 합침 = already reported or already being fixed.',
     ...(rows.length ? rows.slice(0, max).map(one) : ['(none)']),
   ].join('\n')
 }

@@ -1,33 +1,29 @@
 // 에이전트 제안의 MCP 도구 (12/2 사용자 「관련 에이전트 도구도 제작해」). 도구는 앱 서버 API만 부른다.
-// - feedback_report: 모든 대화(앱 안 · 중앙 · 앱 밖)에서. 한 대화 2건까지, 중앙은 하루 5건까지. 필수 칸이 빠지면 서버가 거절한다
+// - feedback_report: 모든 대화(앱 안 · 중앙 · 앱 밖)에서. 보고 수에는 한도가 없고(12/25 사용자 결정) 제안 기준(core PROPOSAL_CRITERIA)을 설명에 넣는다. 필수 칸이 빠지면 서버가 거절한다
 // - feedback_report_results: feedback_report를 가진 대화가 지난 보고의 검수 결과를 읽는다 (12/2 피드백 「에이전트 제안」 #3)
 // - feedback_reports · feedback_screen: 앱이 연 검수 대화에서만
 // 설명은 ASD-STE100 원칙으로 쓴다: 짧은 평서문, 한 문장 한 사실, 정해진 용어
 // 12/2 사용자 「에이전트 입장에서 필요한 기능이나 디자인 또는 개선점을 자유롭게 제시 … 에이전트를 통한 앱의 자기 개선」: 기능 제안도 받는다(분야 「도구 · 기능 필요」).
-// 근거 없는 것을 거르는 일은 검수(기준 ④)만 한다
+// 근거 없는 것을 거르는 일은 검수(제안 기준 ②)만 한다
 import { z } from 'zod'
 import { EVIDENCE_KINDS, REPORT_KINDS, REPORT_LEVELS, REPORT_TYPES, REPORT_URGENCIES, Reports, SCREEN_VERDICTS } from '@rw/core/contract/proposals'
-import { CENTRAL_REPORTS_PER_DAY, REPORTS_PER_CHAT, RAISE_MAX, resultsText } from '@rw/core/plugins/proposals'
+import { PROPOSAL_CRITERIA, RAISE_MAX, resultsText } from '@rw/core/plugins/proposals'
 import type { McpDeps } from '../index.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 
 const text = (s: string) => ({ content: [{ type: 'text' as const, text: s }] })
 
 /** 연결 안내 한 줄 (대화가 정해진 연결) */
-export const PROPOSALS_INSTRUCTIONS = `Help the app improve itself: when something in the app gets in your way while you work (a bug, token waste, a work-environment problem, a design problem, or a tool or feature you needed and did not have) and you have evidence from your own work, send one feedback_report and continue your work. Read feedback_report_results first to see whether it was already reported and what the screening decided. Each conversation can send ${REPORTS_PER_CHAT} reports (the central conversation ${CENTRAL_REPORTS_PER_DAY} a day).`
+export const PROPOSALS_INSTRUCTIONS = 'Help the app improve itself: when something in the app gets in your way, or you need a tool or feature that it does not have, send a feedback_report if the problem meets the five criteria in the description of that tool, and continue your work. Read feedback_report_results first to see whether it was already reported and what the screening decided.'
 
 export const REPORT_DESCRIPTION = [
-  'Report one thing in the app that got in your way while you worked. The goal is that the app improves itself through its agents. The app keeps the report. A screening conversation checks it later. The user sees it only if the screening raises it.',
-  'Send a report only when all of these are true:',
-  '1. It is a bug, token waste, a work-environment problem, a design problem, or a tool or feature you needed (도구 · 기능 필요).',
-  '2. You have evidence from your own work: steps that reproduce it, a measured value, a picture, or a tool record (for a missing tool: what you tried to do, what you used instead, and what happened, for example a blocked command).',
-  '3. It is in the app, not in the task you do.',
-  'A new feature, screen or setting is welcome when it comes from a real problem that you met. Give that problem as evidence. The screening drops a proposal without such evidence (criterion 4).',
-  'Before you send it, read feedback_report_results: do not send a problem that is already there.',
+  'Report one problem in the app, or one tool or feature that you needed, so that the app improves itself through its agents. A screening conversation checks the report later with the same criteria. The user sees it only if the screening raises it.',
+  'Criteria. Send a report only when all five are true. The number of reports has no limit.',
+  ...PROPOSAL_CRITERIA.map((c) => `${c.n}. ${c.en}`),
+  'For criterion 3, read feedback_report_results before you send.',
   'Do not use this tool for feedback that the user asks you to leave. For that, use feedback_add: it opens a card in the conversation and the user files it.',
   'Design problems include: a color, font size, weight or radius that is not a variable in apps/web/src/tokens.css; a value that exists for light but not for dark (or the reverse); a part, symbol, button name or term that does not match .agents/design/design-system.md, or two that conflict (for example two symbols for one action); overlap or clipping. A line that scripts/ci/check-design.mjs reports is a tool record. A problem that the check does not find (for example text that overlaps in dark mode) is the most useful to report; give a picture from pnpm shots when you can.',
-  'Type: 수정 when something is wrong and must be fixed, 제안 when it is an improvement that the user decides on (a new tool or feature is usually 제안), 질문 when you must ask what the user intends.',
-  `Each conversation can send ${REPORTS_PER_CHAT} reports. The central conversation can send ${CENTRAL_REPORTS_PER_DAY} a day: it reports problems that repeat across sub-conversations, and the screening handles them. The app adds the conversation, the agent and the model. After you send it, continue your work. Do not wait for an answer.`,
+  'The app adds the conversation, the agent and the model. After you send it, continue your work. Do not wait for an answer.',
   'Writing rules: Use short sentences. Put one fact in each sentence. Use the names that the app uses on the screen. Give each evidence item as one entry.',
 ].join('\n')
 
@@ -40,9 +36,9 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
     description: REPORT_DESCRIPTION,
     inputSchema: {
       kind: z.enum(REPORT_KINDS).describe('Area (분야): 버그 (bug) · 토큰 낭비 (token waste) · 작업 환경 (work environment) · 디자인 (design) · 도구 · 기능 필요 (a tool or feature you needed)'),
-      type: z.enum(REPORT_TYPES).describe('Type (유형), as in user feedback: 수정 (fix: something is wrong, fix it) · 제안 (suggestion: an improvement the user decides on) · 질문 (question: ask what the user intends)'),
+      type: z.enum(REPORT_TYPES).describe('Type (유형), as in user feedback: 수정 (fix: something is wrong, fix it) · 제안 (suggestion: an improvement the user decides on, usually also a new tool or feature) · 질문 (question: ask what the user intends)'),
       what: z.string().min(1).max(300).describe('What is wrong, in one sentence'),
-      evidence: z.array(z.object({ kind: z.enum(EVIDENCE_KINDS).describe('재현 (steps) · 측정 (measured value) · 그림 (picture path) · 도구 기록 (tool record)'), text: z.string().min(1).max(600) })).min(1).max(8).describe('One entry for each item of evidence'),
+      evidence: z.array(z.object({ kind: z.enum(EVIDENCE_KINDS).describe('재현 (steps) · 측정 (measured value) · 그림 (picture path) · 도구 기록 (tool record)'), text: z.string().min(1).max(600) })).min(1).max(8).describe('One entry for each item of evidence. For a missing tool or feature: what you tried to do, what you used instead, and what happened'),
       importance: z.enum(REPORT_LEVELS).describe('높음 (high) · 중간 (medium) · 낮음 (low)'),
       urgency: z.enum(REPORT_URGENCIES).describe('지금 (now) · 이번 주 (this week) · 언젠가 (some time)'),
       impact: z.string().max(600).optional().describe('Who or what the problem affects, and how much'),
@@ -55,9 +51,10 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
   }, async (a) => {
     const r = await deps.write('/api/proposals/reports', { ...a, chat: conn.id!, by: conn.agent() })
     if (!r.ok) return r.error
-    const b = z.object({ id: z.string(), left: z.number(), per: z.enum(['chat', 'day']).optional() }).parse(r.body)
+    const b = z.object({ id: z.string(), same: z.boolean().optional() }).parse(r.body)
+    if (b.same) return text(`You already sent this same report (${b.id}) and it is still open, so the app did not keep it again. Do not send it again. Continue your work.`)
     // 사용자가 「올렸다」는 보고를 찾지 못했다 (12/14 피드백 14:36): 검수 전에도 「에이전트 제안 › 검수 대기」에 있다. 말할 때는 그 링크로
-    return text(`Report ${b.id} is kept. Until the screening checks it, the user sees it under Feedback › Agent proposals › 검수 대기 (waiting); when you mention it, link it as [보고 ${b.id}](#/feedback/proposals/${b.id}) and say it waits for screening. feedback_report_results shows what the screening decided. You can send ${b.left} more ${b.per === 'day' ? 'today' : 'in this conversation'}. Continue your work.`)
+    return text(`Report ${b.id} is kept. Until the screening checks it, the user sees it under Feedback › Agent proposals › 검수 대기 (waiting); when you mention it, link it as [보고 ${b.id}](#/feedback/proposals/${b.id}) and say it waits for screening. feedback_report_results shows what the screening decided. Continue your work.`)
   })
   // 보고한 쪽(과 다음 대화)이 검수 결과를 본다 (12/2 피드백 「에이전트 제안」 #3). 읽기만
   if (!conn.screen) server.registerTool('feedback_report_results', {
