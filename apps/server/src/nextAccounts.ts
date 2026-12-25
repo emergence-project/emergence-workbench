@@ -21,6 +21,8 @@ const KINDS: readonly NextKind[] = ['claude', 'codex']
 export class NextAccounts {
   private list_: C.NextAccount[] = []
   private full: Record<string, string> = {}
+  /** 풀리는 때를 모르고 막힌 계정과 막힌 때: 그 뒤에 읽은 사용량이 남아 있다고 할 때까지 보내지 않는다 */
+  private blind: Record<string, string> = {}
 
   constructor(private readonly file: string | undefined, private readonly book: AccountBook | undefined, private readonly o: { /** 예제 모드 · 시험: 이 컴퓨터의 실제 계정을 보이지 않는다 */ sample?: boolean } = {}) {
     if (!file) return
@@ -30,8 +32,9 @@ export class NextAccounts {
     const list = 'list' in v && Array.isArray(v.list) ? v.list : []
     this.list_ = list.flatMap((x) => { const r = C.NextAccount.safeParse(x); return r.success ? [r.data] : [] })
     if ('full' in v && v.full && typeof v.full === 'object') for (const [k, at] of Object.entries(v.full)) if (typeof at === 'string' && Date.parse(at) > Date.now()) this.full[k] = at
+    if ('blind' in v && v.blind && typeof v.blind === 'object') for (const [k, at] of Object.entries(v.blind)) if (typeof at === 'string') this.blind[k] = at
   }
-  private save(): void { if (this.file) { fs.mkdirSync(path.dirname(this.file), { recursive: true }); writeAtomic(this.file, `${JSON.stringify({ list: this.list_, full: this.full }, null, 2)}\n`) } }
+  private save(): void { if (this.file) { fs.mkdirSync(path.dirname(this.file), { recursive: true }); writeAtomic(this.file, `${JSON.stringify({ list: this.list_, full: this.full, blind: this.blind }, null, 2)}\n`) } }
 
   list(): readonly C.NextAccount[] { return this.list_ }
   private rows(kind: NextKind): ClaudeAccountRow[] {
@@ -48,8 +51,15 @@ export class NextAccounts {
     if (this.o.sample) return this.metered(a) ? t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage') : undefined
     return this.book?.[a.kind]?.paid(a.id)
   }
+  /** 이 계정에서 한도로 멈춘 대화를 같은 계정으로 저절로 잇지 않는 이유 (종류를 모름 · 추가 사용량이 켜짐) */
+  whyOwn(a: AccountKey): string | undefined {
+    if (this.o.sample || !this.row(a)) return this.why(a)
+    return this.book?.[a.kind]?.paid(a.id, true)
+  }
+  /** 목록과 more 가운데 추가 사용량을 다시 물어야 하는 계정이 있나 */
+  stale(more: readonly AccountKey[] = []): boolean { return !this.o.sample && [...this.list_, ...more].some((a) => a.kind === 'claude' && !!this.book?.claude?.extraStale(a.id)) }
   /** 콘솔처럼 쓴 만큼 돈을 내는 계정으로 확인됨 */
-  metered(a: AccountKey): boolean { const r = this.row(a); return !!r && (r.billing === 'console' || r.type === 'console' && r.billing !== 'subscription') }
+  private metered(a: AccountKey): boolean { const r = this.row(a); return !!r && (r.billing === 'console' || r.type === 'console' && r.billing !== 'subscription') }
 
   /** 5시간 · 이번 주 가운데 높은 쪽 (%). 모르면 undefined */
   used(a: AccountKey): number | undefined {
@@ -64,11 +74,18 @@ export class NextAccounts {
   }
 
   /** 한도 오류로 막혔다: until까지 이 계정에 보내지 않는다 */
-  markFull(a: AccountKey, until: number): void { this.full[keyOfAccount(a)] = new Date(until).toISOString(); this.save() }
+  markFull(a: AccountKey, until: number): void { this.full[keyOfAccount(a)] = new Date(until).toISOString(); delete this.blind[keyOfAccount(a)]; this.save() }
+  /** 한도 오류로 막혔는데 풀리는 때를 모른다 */
+  markBlind(a: AccountKey, at: number): void { this.blind[keyOfAccount(a)] = new Date(at).toISOString(); delete this.full[keyOfAccount(a)]; this.save() }
   private fullUntil(a: AccountKey): number { return Date.parse(this.full[keyOfAccount(a)] ?? '') || 0 }
+  /** 막힌 뒤에 사용량을 새로 읽지 못했나 */
+  private unread(a: AccountKey): boolean {
+    const since = this.blind[keyOfAccount(a)]
+    return since !== undefined && (this.used(a) === undefined || !(Date.parse(this.row(a)?.limits?.at ?? '') > Date.parse(since)))
+  }
 
   /** 지금 upTo%까지 쓸 자리가 있나 */
-  room(a: AccountKey, upTo: number, now = Date.now()): boolean { return this.fullUntil(a) <= now && (this.used(a) ?? 0) < upTo }
+  room(a: AccountKey, upTo: number, now = Date.now()): boolean { return this.fullUntil(a) <= now && !this.unread(a) && (this.used(a) ?? 0) < upTo }
   /** 다시 쓸 수 있게 되는 때. 모르면 undefined */
   freeAt(a: AccountKey, upTo: number): number | undefined { return Math.max(this.fullUntil(a), this.refill(a, upTo) ?? 0) || undefined }
 

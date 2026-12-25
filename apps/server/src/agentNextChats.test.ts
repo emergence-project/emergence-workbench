@@ -8,7 +8,7 @@ import Fastify from 'fastify'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
-import { saveClaudeLimits, setLimitsFile } from './agentLimits.js'
+import { EXTRA_FRESH_MS, saveClaudeLimits, setLimitsFile, type ExtraUsage } from './agentLimits.js'
 import { NEXT_GAP_MS, UNKNOWN_MS } from './agentNextChats.js'
 import type { SendBody } from './agentChatsBase.js'
 import type { StoredJob } from './agentJobs.js'
@@ -44,9 +44,11 @@ describe('한도 뒤에 이어 가기', () => {
     const book = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home })
     return book
   }
-  const add = (book: ClaudeAccounts, name: string, cfg: object = SUB) => { const id = book.add(name).accounts.at(-1)!.id; fs.writeFileSync(path.join(book.dirOf(id)!, '.claude.json'), JSON.stringify(cfg)); return id }
+  /** 추가 사용량을 물어본 답 (agentLimits.ts) */
+  const extra = (at: string, on: ExtraUsage, when = Date.now()) => saveClaudeLimits(at, { at: new Date(when).toISOString(), extra: on })
+  const add = (book: ClaudeAccounts, name: string, cfg: object = SUB) => { const id = book.add(name).accounts.at(-1)!.id, at = book.dirOf(id)!; fs.writeFileSync(path.join(at, '.claude.json'), JSON.stringify(cfg)); extra(at, 'off'); return id }
   const make = (o: { book?: ClaudeAccounts; next?: NextAccounts; app?: AppWork } = {}) => {
-    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => DEFAULT_AGENT_SETTINGS, ...(o.book && { accounts: { claude: o.book } }), ...(o.next && { next: o.next }), ...(o.app && { app: o.app }) })
+    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => DEFAULT_AGENT_SETTINGS, accounts: { claude: o.book ?? accounts() }, ...(o.next && { next: o.next }), ...(o.app && { app: o.app }) })
     made.push(chats)
     return chats
   }
@@ -153,10 +155,124 @@ describe('한도 뒤에 이어 가기', () => {
     expect(new Date(at(b)).toISOString()).toBe(week)
   })
 
+  it('때를 모르면 말을 보내지 않고 남은 한도만 다시 본다. 한도가 남은 것을 새로 읽은 뒤에만 잇는다', async () => {
+    const book = accounts(), next = () => new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next: next() }), home = path.join(dir, 'home/.claude')
+    answer = () => "You've hit your usage limit"
+    const id = open(chats); await state(chats, id, 'error')
+    answer = () => undefined
+    expect(wait(chats, id)!.title).toMatch(/에 남은 한도를 다시 봄$/)
+    for (const h of [1, 5, 30]) chats.tickLimits(Date.now() + h * HOUR)
+    expect(again()).toHaveLength(0)
+    // 앱을 다시 켜도 그대로다
+    chats.stopAll()
+    const two = make({ book, next: next() }); two.resumeRestarted(); two.tickLimits(Date.now() + 31 * HOUR)
+    expect(again()).toHaveLength(0)
+    saveClaudeLimits(home, { five: { used: 100 }, at: new Date(Date.now() + 1000).toISOString() })
+    two.tickLimits(Date.now() + 32 * HOUR)
+    expect(again()).toHaveLength(0)
+    saveClaudeLimits(home, { five: { used: 10 }, at: new Date(Date.now() + 2000).toISOString() })
+    two.tickLimits(Date.now() + 33 * HOUR)
+    await state(two, id, 'idle')
+    expect(again()).toHaveLength(1)
+  })
+
+  describe('진척 없이 다시 걸리기', () => {
+    /** n번째로 이어 준 뒤 다시 한도에 걸리게 한다 */
+    const hit = async (chats: CentralChats, id: string, n: number) => { chats.tickLimits(Date.now() + 3 * HOUR + n * 10 * MIN); await vi.waitFor(() => expect(chats.get(id).state).toBe('error')) }
+    it('잇달아 3번이면 닫고 사용자 차례로 남긴다. 사용자가 말하면 다시 센다', async () => {
+      const chats = make(), id = await limitedChat(chats)
+      answer = () => LIMIT
+      for (const n of [1, 2]) { await hit(chats, id, n); expect(wait(chats, id)!.state).toBe('running') }
+      await hit(chats, id, 3)
+      expect(seen).toHaveLength(4)
+      expect(wait(chats, id)).toMatchObject({ state: 'failed', summary: expect.stringContaining('3번') })
+      expect(chats.get(id).items.at(-1)).toMatchObject({ kind: 'error', text: expect.stringContaining('3번') })
+      chats.tickLimits(Date.now() + 9 * HOUR); chats.stopAll()
+      const two = make(); two.resumeRestarted(); two.tickLimits(Date.now() + 9 * HOUR)
+      expect(seen).toHaveLength(4)
+      two.send(id, { text: '계속', typed: true } as SendBody)
+      await state(two, id, 'error')
+      expect(wait(two, id)!.state).toBe('running')
+    })
+    it('고친 파일이나 새 커밋이 있으면 세지 않는다', async () => {
+      const work = sampleAppWork(path.join(dir, 'work')); let head = 0
+      const chats = make({ app: { ...work, snapshot: async () => ({ tree: 't', head: String(head) }) } })
+      answer = () => LIMIT
+      const id = chats.create({ rid: '_app', text: '일' }).id, c = Reflect.get(chats, 'chats').get(id); await state(chats, id, 'error')
+      answer = () => { head++; return LIMIT }
+      for (const n of [1, 2, 3, 4]) await hit(chats, id, n)
+      expect(wait(chats, id)!.state).toBe('running')
+      answer = () => { c.items.push({ kind: 'edit', at: '', file: 'a.ts', parts: [], added: 1, removed: 0 }); return LIMIT }
+      for (const n of [5, 6, 7, 8]) await hit(chats, id, n)
+      expect(wait(chats, id)!.state).toBe('running')
+      answer = () => LIMIT
+      for (const n of [9, 10, 11]) await hit(chats, id, n)
+      expect(wait(chats, id)!.state).toBe('failed')
+    })
+  })
+
+  it('넘기기 바로 앞에도 추가 사용량을 본다: 답이 오래됐으면 새로 읽은 뒤에, 켜졌으면 넘기지 않는다 (C12)', async () => {
+    const book = accounts(), two = add(book, '둘'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next }), at = book.dirOf(two)!
+    book.setRole('project', 'default')
+    next.set([{ kind: 'claude', id: two, upTo: 80 }])
+    extra(at, 'off', Date.now() - EXTRA_FRESH_MS - MIN)
+    expect(next.state().list[0]!.why).toContain('확인하지 못')
+    answer = (i) => (i.env?.CLAUDE_CONFIG_DIR ? undefined : LIMIT)
+    const id = open(chats); await state(chats, id, 'error')
+    expect(wait(chats, id)!.title).toMatch(/에 남은 한도를 다시 봄$/)
+    extra(at, 'on')
+    chats.tickLimits(Date.now() + 3 * MIN)
+    expect(seen).toHaveLength(1)
+    const id2 = open(chats); extra(at, 'off', Date.now() - EXTRA_FRESH_MS - MIN); await state(chats, id2, 'error')
+    extra(at, 'off')
+    chats.tickLimits(Date.now() + 3 * MIN)
+    await state(chats, id2, 'idle')
+    expect(chats.get(id2).account).toBe(two)
+  })
+
+  it('지금 계정의 종류를 모르거나 추가 사용량이 켜져 있으면 저절로 잇지 않고 그 이유를 보인다 (C12)', async () => {
+    const book = accounts(), home = path.join(dir, 'home')
+    for (const [cfg, on, why] of [[{ oauthAccount: { emailAddress: 'a@example.com' } }, 'off', '구독 계정인지'], [SUB, 'on', '추가 사용량이 켜져']] as const) {
+      const chats = make({ book })
+      fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify(cfg)); extra(path.join(home, '.claude'), on)
+      const id = await limitedChat(chats)
+      expect(wait(chats, id)).toMatchObject({ state: 'failed', summary: expect.stringContaining(why) })
+      chats.tickLimits(Date.now() + 9 * HOUR)
+      expect(again()).toHaveLength(0)
+    }
+  })
+
+  it('옮긴 계정의 로그인이 풀려 있으면 그다음 계정으로 가고, 없으면 앞 계정이 풀릴 때까지 기다린다', async () => {
+    const book = accounts(), out = add(book, '둘'), ok = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
+    book.setRole('project', 'default'); extra(path.join(dir, 'home/.claude'), 'off')
+    let home = LIMIT as string | undefined
+    answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(out) ? 'Not logged in · Please run /login' : i.env?.CLAUDE_CONFIG_DIR ? undefined : home)
+    next.set([{ kind: 'claude', id: out, upTo: 80 }])
+    const a = open(chats)
+    await vi.waitFor(() => expect(seen).toHaveLength(2)); await state(chats, a, 'error')
+    expect(wait(chats, a)!.state).toBe('running')
+    next.set([{ kind: 'claude', id: out, upTo: 80 }, { kind: 'claude', id: ok, upTo: 80 }])
+    const b = open(chats)
+    await vi.waitFor(() => expect(chats.get(b)).toMatchObject({ state: 'idle', account: ok }))
+    // 갈 계정이 없으면 목록에 없어도 앞 계정이 풀릴 때 돌아간다
+    next.set([{ kind: 'claude', id: out, upTo: 80 }])
+    home = undefined
+    chats.tickLimits(Date.now() + 2 * HOUR + MIN)
+    await state(chats, a, 'idle')
+    expect(chats.get(a).account).toBeUndefined() // 이 컴퓨터
+  })
+
+  it('사용자가 보낸 말이 로그인 오류로 멈추면 저절로 옮기지 않는다', async () => {
+    const chats = make()
+    answer = () => 'Not logged in · Please run /login'
+    const id = open(chats); await state(chats, id, 'error')
+    expect(wait(chats, id)).toBeUndefined()
+  })
+
   it('한도에 걸리면 목록의 다음 Claude 계정이 같은 대화를 바로 잇는다. 돈을 내게 된 계정은 건너뛴다 (C12)', async () => {
     const book = accounts(), paid = add(book, '둘'), ok = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
-    book.setRole('project', 'default')
-    next.set([{ kind: 'claude', id: paid, upTo: 80 }, { kind: 'claude', id: ok, upTo: 80 }])
+    book.setRole('project', 'default'); extra(path.join(dir, 'home/.claude'), 'off')
+    next.set([{ kind: 'claude', id: paid, upTo: 80 },{ kind: 'claude', id: ok, upTo: 80 }])
     fs.writeFileSync(path.join(book.dirOf(paid)!, '.claude.json'), JSON.stringify({ oauthAccount: { ...SUB.oauthAccount, hasExtraUsageEnabled: true } }))
     answer = (i) => (i.env?.CLAUDE_CONFIG_DIR ? undefined : LIMIT)
     const id = open(chats)

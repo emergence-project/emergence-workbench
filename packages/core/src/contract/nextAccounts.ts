@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 /** 「여기까지 쓰기」의 처음 값과 범위 (%): 5시간 한도와 이번 주 한도 가운데 높은 쪽으로 본다 */
 export const NEXT_UP_TO = 80
-export const NEXT_MIN = 10
+export const NEXT_MIN = 50
 export const NEXT_MAX = 100
 
 /** Gemini는 넣지 않는다: 구글 계정 로그인으로 다른 프로그램이 쓰는 것을 약관이 막고, 앱의 Gemini 대화는 API 키로 돈다 */
