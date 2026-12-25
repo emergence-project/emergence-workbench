@@ -64,17 +64,19 @@ export function manuscriptKind(wb: Workbench, key = ''): NoteKind {
   return list.find((m, n) => msKeyOf(m, n) === key)?.kind ?? 'paper'
 }
 
-function msOf(wb: Workbench, key = ''): { repo: string; main: string; dir: string; name: string; kind: NoteKind; key: string } {
-  const list = wb.readResearch().sources.manuscripts
-  const i = list.findIndex((m, n) => msKeyOf(m, n) === key)
-  if (i < 0) throw new WorkbenchError(404, key ? t(`이 프로젝트에 그런 메인 노트가 없음: ${key}`, `This project has no such main note: ${key}`) : t('이 프로젝트에는 원고(research.yaml sources.manuscript)가 없음', 'This project has no manuscript (research.yaml sources.manuscript)'))
-  const repo = wb.repo
-  const main = path.join(repo, list[i]!.path)
-  return { repo, main, dir: path.dirname(main), name: list[i]!.name, kind: list[i]!.kind, key }
+const placeOf = (repo: string, m: { path: string; name: string; kind: NoteKind }, key: string) => {
+  const main = path.join(repo, m.path)
+  return { repo, main, dir: path.dirname(main), name: m.name, kind: m.kind, key }
+}
+type MsPlace = ReturnType<typeof placeOf>
+function msOf(wb: Workbench, key = ''): MsPlace {
+  const m = wb.readResearch().sources.manuscripts.find((x, n) => msKeyOf(x, n) === key)
+  if (!m) throw new WorkbenchError(404, key ? t(`이 프로젝트에 그런 메인 노트가 없음: ${key}`, `This project has no such main note: ${key}`) : t('이 프로젝트에는 원고(research.yaml sources.manuscript)가 없음', 'This project has no manuscript (research.yaml sources.manuscript)'))
+  return placeOf(wb.repo, m, key)
 }
 
 export const buildDirOf = (wb: Workbench, key = '') => path.join(wb.root, '.build', key ? `manuscript-${key}` : 'manuscript')
-export const manuscriptPdf = (wb: Workbench, key = '') => path.join(buildDirOf(wb, key), `${path.basename(msOf(wb, key).main).replace(/\.(tex|md)$/, '')}.pdf`)
+export const manuscriptPdf = (wb: Workbench, key = '', main = msOf(wb, key).main) => path.join(buildDirOf(wb, key), `${path.basename(main).replace(/\.(tex|md)$/, '')}.pdf`)
 
 // Keep the last visible result available while latexmk overwrites its output files.
 const heldPdfs = new Map<string, Buffer | null>()
@@ -83,8 +85,8 @@ export function manuscriptPdfBytes(wb: Workbench, key = ''): Buffer | null {
   if (heldPdfs.has(file)) return heldPdfs.get(file) ?? null
   return isCompletePdf(file) ? fs.readFileSync(file) : null
 }
-const hasManuscriptPdf = (wb: Workbench, key = '') => {
-  const file = manuscriptPdf(wb, key)
+const hasManuscriptPdf = (wb: Workbench, key = '', main?: string) => {
+  const file = manuscriptPdf(wb, key, main)
   return heldPdfs.has(file) ? heldPdfs.get(file) !== null : isCompletePdf(file)
 }
 
@@ -148,12 +150,12 @@ export function sectionsOf(text: string, file: string): ManuscriptPart[] {
   return out
 }
 
-export function manuscriptInfo(wb: Workbench, key = ''): ManuscriptInfo {
-  const { repo, main, dir, name, kind } = msOf(wb, key)
+export const manuscriptInfo = (wb: Workbench, key = ''): ManuscriptInfo => infoOf(wb, msOf(wb, key))
+function infoOf(wb: Workbench, { repo, main, dir, name, kind, key }: MsPlace): ManuscriptInfo {
   const text = fs.readFileSync(main, 'utf8')
   if (isMarkdownNote(main)) {
     const rel = path.relative(repo, main)
-    return { key, main: rel, name, kind, format: 'md', parts: markdownSections(text, rel), hasPdf: hasManuscriptPdf(wb, key), ...(kind !== 'paper' && readNoteMeta(main, text)) }
+    return { key, main: rel, name, kind, format: 'md', parts: markdownSections(text, rel), hasPdf: hasManuscriptPdf(wb, key, main), ...(kind !== 'paper' && readNoteMeta(main, text)) }
   }
   const body = text.slice(Math.max(0, text.indexOf('\\begin{document}')))
   const parts: ManuscriptPart[] = []
@@ -170,12 +172,14 @@ export function manuscriptInfo(wb: Workbench, key = ''): ManuscriptInfo {
     parts.push({ id: file, file, title: titleOf(fs.readFileSync(abs, 'utf8'), abs), appendix })
   }
   if (parts.length === 0) parts.push(...sectionsOf(text, path.relative(repo, main)))
-  return { key, main: path.relative(repo, main), name, kind, parts, hasPdf: hasManuscriptPdf(wb, key), ...(kind !== 'paper' && readNoteMeta(main, text, () => { const f = parts[0]?.file; return f && path.join(repo, f) !== main ? fs.readFileSync(path.join(repo, f), 'utf8') : undefined })), ...(kind !== 'paper' && needsBodyOnly(text) && { needsBodyOnly: true }), ...(kind === 'paper' && isBodyOnly(text) && !hasFrontMatter(text) && { addsAuthors: true }), ...(!isBodyOnly(text) && { ownHeader: true }) }
+  return { key, main: path.relative(repo, main), name, kind, parts, hasPdf: hasManuscriptPdf(wb, key, main), ...(kind !== 'paper' && readNoteMeta(main, text, () => { const f = parts[0]?.file; return f && path.join(repo, f) !== main ? fs.readFileSync(path.join(repo, f), 'utf8') : undefined })), ...(kind !== 'paper' && needsBodyOnly(text) && { needsBodyOnly: true }), ...(kind === 'paper' && isBodyOnly(text) && !hasFrontMatter(text) && { addsAuthors: true }), ...(!isBodyOnly(text) && { ownHeader: true }) }
 }
 
-/** 메인 노트 전부. 읽지 못한 것(main .tex가 없어진 것 등)은 뺀다 */
+/** 메인 노트 전부. 읽지 못한 것(main .tex가 없어진 것 등)은 뺀다. 목록은 한 번만 읽는다: 노트마다 다시 읽으면 노트 300개에서 서버가 3초씩 멈췄다 (12/26) */
 export function allManuscripts(wb: Workbench): ManuscriptInfo[] {
-  return manuscriptKeys(wb).flatMap((k) => { try { return [manuscriptInfo(wb, k)] } catch { return [] } })
+  const places = wb.readResearch().sources.manuscripts.map((m, i) => placeOf(wb.repo, m, msKeyOf(m, i)))
+  // 경로에서 만든 key가 겹치면 msOf처럼 앞의 것이다
+  return places.flatMap((p) => { try { return [infoOf(wb, places.find((x) => x.key === p.key) ?? p)] } catch { return [] } })
 }
 
 /**
@@ -306,6 +310,9 @@ export const NO_TITLE_BLOCK = '\\let\\maketitle\\relax\\DeclareDocumentEnvironme
 /** 연구노트 맨 위에 두는 작은 제목 (저자·날짜 없이). title은 latexTitle을 거친 글 */
 const noteHeading = (title: string, date = '') => `{\\centering\\large\\bfseries ${title}\\par}${date ? `{\\centering\\small ${date}\\par}` : ''}\\bigskip`
 
+/** template: 노트를 감싼 서식의 id. 화면이 그 서식의 빠진 패키지를 한 번에 묻는다 */
+type ManuscriptCompiled = CompileResult & PdfState & { template?: string }
+
 /** 원고 전체 컴파일. 같은 원고는 한 번에 하나씩. template: 본문만 있는 노트에 붙일 서식, authors: 그 앞머리의 저자 */
 // pick: 컴파일 설정에서 고른 저자(차례대로)와 날짜 (10/4 20:56 "기본값을 정해두고, 원할 때 변경"). 빼면 원고는 authors 모두·\\today, 노트는 저자·날짜 없이
 export interface ManuscriptCompileOptions {
@@ -353,7 +360,7 @@ function compileInputs(wb: Workbench, key: string, o: ManuscriptCompileOptions) 
       ...(o.pick.date !== undefined && { date: o.pick.date }),
     }),
   }) }))
-  return { files, hash, figures, marks }
+  return { files, hash, figures, marks, wrapped }
 }
 
 export function manuscriptPdfState(wb: Workbench, key = '', options?: ManuscriptCompileOptions): PdfState {
@@ -375,7 +382,7 @@ export function manuscriptPdfState(wb: Workbench, key = '', options?: Manuscript
 const shownPdfOf = (last: LastCompile | null): ShownPdf | undefined =>
   last?.lastPdf ?? (last?.lastSuccess && { ...last.lastSuccess, ok: true })
 
-export function compileManuscript(wb: Workbench, engine: Engine, key = '', template?: LatexTemplate, authors: Author[] = [], shared: string | null = null, pick: { authors?: Author[]; date?: string } = {}, current?: () => ManuscriptCompileOptions): Promise<CompileResult & PdfState> {
+export function compileManuscript(wb: Workbench, engine: Engine, key = '', template?: LatexTemplate, authors: Author[] = [], shared: string | null = null, pick: { authors?: Author[]; date?: string } = {}, current?: () => ManuscriptCompileOptions): Promise<ManuscriptCompiled> {
   msOf(wb, key)
   const q = `${wb.root}\n${key}`
   const readOptions = current ?? (() => ({ engine, template, authors, shared, pick }))
@@ -393,7 +400,7 @@ export function compileManuscript(wb: Workbench, engine: Engine, key = '', templ
   return next
 }
 
-async function doCompile(wb: Workbench, key: string, readOptions: () => ManuscriptCompileOptions): Promise<CompileResult & PdfState> {
+async function doCompile(wb: Workbench, key: string, readOptions: () => ManuscriptCompileOptions): Promise<ManuscriptCompiled> {
   const started = Date.now()
   const options = readOptions()
   const { engine: fallback, template, authors, shared, pick } = options
@@ -525,7 +532,7 @@ async function doCompile(wb: Workbench, key: string, readOptions: () => Manuscri
     if (restoreError) throw restoreError
     heldPdfs.delete(pdfFile)
   }
-  return { ...result, ...manuscriptPdfState(wb, key, readOptions()) }
+  return { ...result, ...manuscriptPdfState(wb, key, readOptions()), ...(explicit.wrapped && template && { template: template.id }) }
 }
 
 export interface LastCompile { at: string; ok: boolean; durationMs: number; problems: { file: string; line: number; message: string }[]; lastSuccess?: SuccessfulInputs; lastPdf?: ShownPdf }

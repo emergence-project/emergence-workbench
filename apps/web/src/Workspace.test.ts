@@ -5,6 +5,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Workspace, closeWorkspaceTab, fileTabDirs, homeShown, leaveHome, moveTab, applyWorkspaceOpenRequest, hasVisibleManuscriptEditor, manuscriptPdfTab, openRoute, pairRoutePdf, retargetNoteTabs, routePdf, showBeside, tabKey, toggleSplit, workspaceVisibility, type Layout, type Tab } from './Workspace'
 import { changeLayout, restoreLayout } from './workspaceLayout'
+import { dropWorkspaceTabs } from './workspaceTabs'
 import type { ManuscriptInfo } from './api'
 
 const layout = (): Layout => ({
@@ -51,6 +52,18 @@ describe('folder names on file tabs with the same name', () => {
 
   it('ignores the same file open in both panes, and tabs that are not files', () => {
     expect(dirs('a/note.md', 'a/note.md', { k: 'part', file: 'b/note.md' })).toEqual({})
+  })
+})
+
+describe('deleting a note', () => {
+  it('closes the note and its PDF, and goes to the next open note', () => {
+    const { layout: l, route } = dropWorkspaceTabs(layout(), ['part:a.tex', 'mspdf'], 'research')
+    expect(l.panes[0]).toEqual({ tabs: [{ k: 'part', file: 'b.tex' }], active: 'part:b.tex' })
+    expect(l.panes[1].tabs).toEqual([{ k: 'mspdf', ms: 'b' }])
+    expect(route).toEqual({ page: 'part', rid: 'research', file: 'b.tex' })
+  })
+  it('stays on the screen when the deleted note was in the background', () => {
+    expect(dropWorkspaceTabs(layout(), ['part:b.tex'], 'research').route).toBeNull()
   })
 })
 

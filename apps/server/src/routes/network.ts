@@ -34,7 +34,8 @@ export const renameTags = (tags: string[] = []): string[] => {
   return out
 }
 
-const norm = (s = '') => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
+/** 글자와 숫자만 남긴다. 한글처럼 a–z가 아닌 글자도 남긴다: 지우면 한글 제목이 모두 빈 글이 되어 서로 같은 논문이 된다 */
+const norm = (s = '') => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 
 export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
   const { registry, opts } = ctx
@@ -94,10 +95,15 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
       } catch { /* 읽지 못한 프로젝트는 건너뛴다 */ }
     }
     const out: PersonPaper[] = []
+    // 칸마다 그 값이 처음 나온 자리: 논문마다 앞의 목록을 다시 훑으면 논문 수의 제곱으로 느려진다 (12/26: 600편에 0.1초)
+    const seen = { doi: new Map<string, number>(), eprint: new Map<string, number>(), title: new Map<string, number>() }
+    const FIELDS = ['doi', 'eprint', 'title'] as const
     for (const { entries, where } of lists) {
       for (const e of entries) {
-        const same = out.find((x) => (e.doi && norm(x.doi) === norm(e.doi)) || (e.eprint && norm(x.eprint) === norm(e.eprint)) || (e.title && norm(x.title) === norm(e.title)))
+        const at = Math.min(...FIELDS.map((f) => (e[f] ? seen[f].get(norm(e[f])) : undefined) ?? Infinity))
+        const same = out[at]
         if (same) { if (!same.where.some((w) => w.rid === where.rid)) same.where.push(where); continue }
+        for (const f of FIELDS) { const k = norm(e[f]); if (k && !seen[f].has(k)) seen[f].set(k, out.length) }
         out.push({ key: e.key, title: e.title, author: e.author, year: e.year, journal: e.journal, eprint: e.eprint, doi: e.doi, where: [where] })
       }
     }

@@ -286,6 +286,7 @@ try {
         for (let i = 1; i <= 8; i++) {
           const dir = path.join(researches[0].path, 'workbench', '.trash', `shots-trash-${i}`)
           fs.mkdirSync(dir, { recursive: true })
+          fs.writeFileSync(path.join(dir, 'note.md'), `# ${options.lang === 'en' ? `Old draft ${i}` : `예전 초안 ${i}`}\n`)  // 본문 없는 기록은 목록에 안 나온다 (noteTrash.ts)
           fs.writeFileSync(path.join(dir, 'trash.yaml'), `name: ${options.lang === 'en' ? `Old draft ${i}` : `예전 초안 ${i}`}\nfrom: workbench/notes/shots-trash-${i}\nat: '${at}'\n`)
         }
       } catch (e) { problems.push(`${name}: 예제 지운 노트를 넣지 못함 (${e.message})`) }

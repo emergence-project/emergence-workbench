@@ -854,6 +854,12 @@ describe('쓰는 중인 글 · 생각 · 곁 질문', () => {
     expect(p).toContain('Changed files: a.ts')
     expect(p.length).toBeLessThan(14_000)
   })
+  it('곁 질문 글의 차례 비용은 그 차례에 쓴 값이다 (cost는 대화의 누적값, 안정성 검토 #12)', () => {
+    const turn = { kind: 'result' as const, at: '', ok: true, cost: 8.5, spent: 0.25 }
+    const p = sidePrompt({ title: 'T', scope: { kind: 'project' }, items: [turn], todos: [], changed: [] }, '뭐 해?')
+    expect(p).toContain('turn cost about $0.25')
+    expect(p).not.toContain('8.50')
+  })
 })
 
 describe('앱이 다시 켜지면', () => {

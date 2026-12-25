@@ -40,6 +40,7 @@ describe('변경사항', () => {
     expect(classify('workbench/problems/q/a1.yaml', 'workbench')).toEqual({ kind: 'problem', id: 'q' })
     // 지운 노트는 그 노트의 줄로
     expect(classify('workbench/.trash/n1-20261120T202527/note.md', 'workbench')).toEqual({ kind: 'note', id: 'n1' })
+    expect(classify('workbench/.trash/n1-20261120T202527-2/note.md', 'workbench')).toEqual({ kind: 'note', id: 'n1' }) // 같은 초에 또 지운 것 (noteTrash.ts trashId)
     expect(classify('workbench/.trash/concept-memos/a.md', 'workbench')).toEqual({ kind: 'file', id: 'workbench/.trash/concept-memos/a.md' })
     expect(classify('workbench/problems/.trash/q/problem.yaml', 'workbench')).toEqual({ kind: 'file', id: 'workbench/problems/.trash/q/problem.yaml' })
     // 예외 기록 폴더는 흐름이 아니다

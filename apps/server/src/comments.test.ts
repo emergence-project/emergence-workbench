@@ -46,6 +46,15 @@ describe('PDF 코멘트 파일', () => {
     expect(readComments(root, 'paper-sample2007')).toMatchObject({ title: '논문 sample2007', source: 'sample2007.pdf' })
   })
 
+  it('기록 파일이 링크면 따라가 저장소 밖 파일에 덧붙이지 않는다 (안정성 검토 #8)', () => {
+    const outside = path.join(repository, 'outside.txt')
+    fs.writeFileSync(outside, '내 파일\n')
+    fs.mkdirSync(path.join(root, 'comments'))
+    fs.symlinkSync(outside, path.join(root, 'comments', 'paper-linked.md'))
+    expect(() => addComment(root, 'paper-linked', { kind: '메모', title: '논문', text: '덧붙이는 글' }, at)).toThrow(/링크/)
+    expect(fs.readFileSync(outside, 'utf8')).toBe('내 파일\n')
+  })
+
   it('덧붙이기만 하므로 그사이 에이전트가 단 답이 남고, 같은 분에 남긴 것은 id가 겹치지 않는다', () => {
     addComment(root, 'manuscript', { kind: '질문', title: '원고', page: 2, text: '첫 질문' }, at)
     fs.appendFileSync(path.join(root, 'comments/manuscript.md'), '\n### 답 · claude · 2026-10-01 16:40\n답입니다.\n- 반영: chapters/a.tex 3행\n- 상태: 답함\n')
