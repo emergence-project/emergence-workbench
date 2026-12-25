@@ -99,6 +99,8 @@ export const FigureMetaBody = z.object({ id: z.string(), name: z.string().option
 export const FigureDeleteBody = z.object({ id: z.string(), baseHash: z.string() })
 /** PUT /figures/source: 그림 원본(tikz · svg)을 앱에서 고친다 (사용자만, 명세 92). baseHash = 읽을 때의 원본 글 hash */
 export const FigureSourceBody = z.object({ id: z.string(), baseHash: z.string(), text: z.string() })
+/** POST /figures/preview: 저장하기 전의 tikz 글을 그린다 (사용자만, 명세 92 PR 4). 답은 작업물 그리기와 같은 OutputDrawing */
+export const FigurePreviewBody = z.object({ text: z.string().max(1024 * 1024) })
 /** reveal: Finder에서 보기 (없으면 맥 기본 앱으로 연다) */
 export const FigureOpenBody = z.object({ id: z.string(), reveal: z.boolean().optional() })
 

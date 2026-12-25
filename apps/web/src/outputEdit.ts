@@ -9,7 +9,7 @@ import { outputsApi, type OutputRow } from './api'
 import { askConfirm } from './askText'
 import { AutosaveContext } from './autosave'
 import { flash } from './flash'
-import { t } from './i18n'
+import { josa, t } from './i18n'
 import { openOutputTab } from './outputsView'
 import { qk } from './queries'
 import { draftMap } from './unsent'
@@ -36,6 +36,8 @@ interface Base { text: string; hash: string }
 interface Draft { base: Base; text: string }
 /** 저장하지 않은 편집. 다른 화면에 다녀와 탭이 다시 그려져도 남는다 (앱의 새로 고침도 미룬다) */
 const drafts = draftMap<Draft>()
+// 창을 닫거나 새로 읽을 때 묻는다. 탭이 그려져 있을 때만 물으면 다른 화면에 가 있는 동안 닫은 편집이 말없이 사라진다 (12/26)
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', (e) => { if (drafts.size > 0) { e.preventDefault(); e.returnValue = '' } })
 
 type Api = Pick<ReturnType<typeof outputsApi>, 'list' | 'text' | 'editText'>
 /** 지금 판의 글과 hash. hash를 먼저 읽는다: 그 사이 바뀌면 저장이 409로 막힌다 */
@@ -111,7 +113,7 @@ export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
       // 저장하는 동안 더 고친 글은 그대로 두고, 그만큼이 저장하지 않은 것으로 남는다
       set({ base: r.base, text: now.current?.text ?? cur.text })
       await Promise.all([client.invalidateQueries({ queryKey: qk.outputs(rid) }), client.invalidateQueries({ queryKey: qk.outputsInbox })])
-      flash(t(`판 ${r.n}으로 저장했습니다`, `Saved as v${r.n}`))
+      flash(t(`판 ${r.n}${josa(String(r.n), '로')} 저장했습니다`, `Saved as v${r.n}`))
     } catch (e) { fail(e) } finally { setBusy(false) }
   }
   const save = () => (saving.current ??= write().finally(() => { saving.current = null }))
@@ -129,12 +131,6 @@ export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
   const latest = useRef(stop)
   latest.current = stop
   useEffect(() => group?.register({ get pending() { return isDirty() || !!saving.current }, flush: () => latest.current() }), [group])
-  useEffect(() => {
-    if (!dirty) return
-    const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
-    window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
-  }, [dirty])
   return {
     on: !!d, text: d?.text ?? '', dirty, busy, stale, round,
     start: () => { if (!d && !busy) void open() },

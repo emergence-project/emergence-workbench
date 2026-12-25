@@ -64,7 +64,7 @@
 /* 맡기기 창 */
 .tk-form { display: flex; flex-direction: column; gap: var(--sp-3); }
 .tk-form .field > span em { font-style: normal; color: var(--text-3); font-size: var(--fs-xs); margin-left: 6px; }
-.tk-form-2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); align-items: end; }
+.tk-form-2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); align-items: start; }
 .tk-form-2 .segmented { align-self: flex-start; }
 .tk-form-note { margin: 0; font-size: var(--fs-sm); }
 .tk-radio { display: flex; flex-direction: column; gap: 2px; }

@@ -66,10 +66,12 @@ export function RepoFileTab({ rid, path }: { rid: string; path: string }) {
   )
 }
 
+/** 마크다운의 숨은 메모(<!-- … -->)는 읽기 화면에 보이지 않는다. 코드 안의 것은 글이라 그대로 둔다 */
+export const hideComments = (text: string) => text.replace(/(^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\2[^\n]*$|`[^`\n]*`)|<!--[\s\S]*?-->/gm, (_, code?: string) => code ?? '')
 /** 저장소의 마크다운 글: 그림은 그 글의 폴더를 기준으로 찾는다 */
 export function RepoMarkdown({ rid, path, text }: { rid: string; path: string; text: string }) {
   const options = useMemo(() => ({ image: (src: string) => repoImageUrl(rid, path, src) }), [rid, path])
-  return <div className="page-body"><ObsidianMarkdown text={stripFrontMatter(text)} options={options} /></div>
+  return <div className="page-body"><ObsidianMarkdown text={hideComments(stripFrontMatter(text))} options={options} /></div>
 }
 
 /** 파일 내용: 글은 읽기 화면, 코드 · 글 파일은 줄 번호와 문법 색, PDF · 그림은 그대로, 웹 쪽은 가둔 틀에 (파일 탭과 프로젝트 정보 › 파일이 같이 쓴다) */

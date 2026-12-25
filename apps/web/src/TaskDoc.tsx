@@ -132,7 +132,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
         <div className="scroll" ref={scroller} onClick={(e) => { if (!followPath(rid, e)) followLink(rid, e) }}>
           <div className="page-body cn-body td-body">
             <header className="td-top" data-ui="작업 머리">
-              <TextButton muted type="button" data-ui="작업 목록으로" onClick={() => go({ page: 'records', rid })}>← {tr('작업', 'Tasks')}</TextButton>
+              <TextButton muted type="button" data-ui="작업 목록으로" onClick={() => go({ page: 'tasks', rid })}>← {tr('작업', 'Tasks')}</TextButton>
               <h1>{t.title}</h1>
               <div className="td-line">
                 <Tag data-ui="작업 상태"><span className={`g ${face.dot}`} aria-hidden />{face.name}</Tag>
