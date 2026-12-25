@@ -13,11 +13,13 @@ export function unlinkedHtml(root, lang, service) {
   return execFileSync(process.execPath, [...serverArgs(root).slice(0, -1), '--input-type=module', '-e', code], { cwd: root, encoding: 'utf8' })
 }
 
-/** 화면이 맥 앱 창에서 열린 것처럼 한다 (desktop/src-tauri/src/main.rs가 넣는 값) */
-export const asMacWindow = (page) => page.route((url) => url.pathname === '/', async (route) => {
-  const res = await route.fetch()
-  return route.fulfill({ response: res, body: (await res.text()).replace('<head>', '<head><script>window.__rwStandalone = false</script>') })
-})
+/**
+ * 맥 앱 창에서 연 것처럼 찍는 장면은 이 주소로 연다. asMacWindow가 이 주소에서만 창의 값(desktop/src-tauri/src/main.rs)을 넣어, 다음 장면에는 남지 않는다.
+ * 문서를 지어내 값을 넣으면 크롬이 그 쪽을 로컬이 아닌 곳에서 온 것으로 보고 실시간 알림의 연결을 막는다
+ */
+export const macWindow = (base) => `${base}?shot-mac`
+/** 창을 만들 때 한 번 건다 */
+export const asMacWindow = (page) => page.addInitScript(() => { if (location.search === '?shot-mac') Reflect.set(window, '__rwStandalone', false) })
 
 /** 찍기 전에 부른다. 열 주소를 돌려준다 */
 export async function seedAppLink(page, name, { base, lang, root }) {
@@ -35,9 +37,8 @@ export async function seedAppLink(page, name, { base, lang, root }) {
       return route.fulfill({ response: await route.fetch({ url: route.request().url().replace(PHONE, base), headers }) })
     })
   }
-  if (name.endsWith('-mac')) await asMacWindow(page)
   await page.route(/\/api\/app-key\/page$/, (route) => route.fulfill({ status: 401, headers: { 'x-rw-unlinked': '1' }, json: { error: '' } }))
-  return phone ? PHONE : base
+  return phone ? PHONE : name.endsWith('-mac') ? macWindow(base) : base
 }
 
 /** 지어낸 거절이 콘솔에 남기는 줄 */
