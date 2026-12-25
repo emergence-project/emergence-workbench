@@ -34,7 +34,7 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
   const profileOf = (o: { codexHome?: string; write?: string[]; readOnly?: boolean; app?: boolean; sites?: OpenNet['sites']; cwd?: string; kept?: string[] } = {}): CodexProfile => onMac(() => {
     const cwd = o.cwd ?? proj, readOnly = !!o.readOnly, temp = mk(home, 'temp')
     const wall = wallFor({ cwd, configDir: cfg, folders: { read: [read], write: o.write ?? [], files: [], roots: [cwd] }, tools: [], readOnly, gits: [], temp, home })!
-    const plan = sandboxFor({ cwd, configDir: cfg, readOnly, readable: [], app: false, central: false, home, env: {}, wall })!
+    const plan = sandboxFor({ cwd, configDir: cfg, readOnly, readable: [], app: false, central: false, home, env: {}, ready: true, wall })!
     return codexProfile(plan, wall, { cwd, readOnly, app: !!o.app, sites: o.sites ?? [], ...(o.codexHome && { codexHome: o.codexHome }), ...(o.kept && { kept: o.kept }) })!
   })
 
