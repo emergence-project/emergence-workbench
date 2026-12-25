@@ -108,7 +108,7 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
         <CardLabel>{label}</CardLabel>
         {where
           ? <span className="kcard-m" title={s.target.kind === 'note' ? s.target.file : undefined}>{s.title}{s.section ? ` › ${s.section}` : ''}</span>
-          : <span className="kcard-m">{info ? t('내가 적은 정보', 'Your info') : t('내 문단', 'Your paragraph')}</span>}
+          : <span className="kcard-m">{info ? t('내가 적은 정보', 'Your info') : t('문단', 'Paragraph')}</span>}
         <CardActions>
           {(place || s.chat) && <CardAct icon={Icon.comment} label={t('의견 보내기', 'Send comment')} data-ui="제안 의견" aria-expanded={opinion !== null} disabled={busy || revising}
             tip={t('의견 보내기: 에이전트가 의견을 받아 다시 제안합니다', 'Send comment: the agent revises the suggestion')} onClick={() => setOpinion(opinion === null ? opinions.get(s.id) ?? '' : null)} />}

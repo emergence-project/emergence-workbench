@@ -8,6 +8,7 @@ import { inPeriod, ListWidget, periodNote, type ListRow } from './LibraryWidgets
 import { qk } from './queries'
 import { routeOfNote } from './RightSidebar'
 import { go } from './router'
+import { openRecordEntry } from './openRecord'
 import { t } from './i18n'
 import { Empty } from './parts/Empty'
 import { recordLine, userTurnRecords } from './workRecords'
@@ -31,7 +32,7 @@ export function AnswersWidget({ projects }: { projects: ResearchListItem[] }) {
     const line = recordLine(rec.entry) || rec.entry.kind
     // 프로젝트에 단 기록은 자리 이름이 프로젝트 이름과 같다: 한 번만
     const where = rec.file.title && rec.file.title !== r.title ? `${r.title} · ${rec.file.title}` : r.title
-    return { key: `${r.id}/${rec.file.target}/${rec.entry.id}`, title: line, item: line, sub: where, tip: `${line}\n${where}`, go: () => go({ page: 'records', rid: r.id }) }
+    return { key: `${r.id}/${rec.file.target}/${rec.entry.id}`, title: line, item: line, sub: where, tip: `${line}\n${where}`, go: () => openRecordEntry(r.id, rec.file, rec.entry.id) }
   }))
   return <ListWidget ui="답할 것" rowUi="답할 것 줄" allUi="답할 것 모두 보기" title={t('답할 것', 'To answer')} note={rows.length ? String(rows.length) : undefined}
     rows={ready ? rows : null} empty={t('답을 기다리는 기록이 없습니다.', 'Nothing is waiting for your answer.')} onAll={() => go({ page: 'turns' })} />

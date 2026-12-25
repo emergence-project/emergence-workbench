@@ -15,6 +15,7 @@ summary:
 code:
   - apps/web/src/Workspace.tsx
   - apps/web/src/workspaceTabs.ts
+  - apps/web/src/workspaceLayout.ts
   - apps/web/src/RightSidebar.tsx
   - apps/web/src/RightRail.tsx
   - apps/web/src/sideWidth.tsx

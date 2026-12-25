@@ -1,6 +1,6 @@
 // 지식 점검의 「영어가 아닌 제목」 (12/25 사용자 결정 「알리기만」): 막거나 이름을 바꾸지 않고 노트만 짚는다.
-// 앱의 기본 개념노트 규칙은 「제목은 영어, 한글 이름은 별칭」이다(templates/shared-library/README.md). 라이브러리 README의 개념노트 절이
-// 제목에 다른 언어를 정했으면 그 규칙을 따르고 점검하지 않는다. README는 사람이 읽는 글이라, 제목 바로 뒤에 적은 언어만 읽는다
+// 제목의 언어는 라이브러리 README의 개념노트 절이 정한다. 앱의 기본 규칙(templates/shared-library/README.md)은 정하지 않는다(명세 136).
+// 그 절이 제목을 영어로 정했을 때만 점검한다. README는 사람이 읽는 글이라, 제목 바로 뒤에 적은 언어만 읽는다
 import type { ConceptBrief } from '@rw/core/contract/concepts'
 import { z } from 'zod'
 import { conceptRules } from './agentRules.js'
@@ -15,13 +15,16 @@ const TITLE_IN = new RegExp(`(?:제목|\\btitles?\\b).*?(${LANG}(?:\\s*(?:이나
 /** 절 제목은 노트의 제목이 아니다 */
 const SECTION_TITLE = /(?:절|소)\s*제목|\b(?:sub)?section titles?\b/gi
 
-/** 개념노트 규칙 글이 제목을 영어로 정했나. 제목의 언어를 정하지 않았으면 앱의 기본 규칙(영어)을 따른다 */
+/** 「(예: …)」는 규칙이 아니라 적는 법의 보기다 */
+const EXAMPLE = /\((?:예\s*:|e\.g\.)[^)]*\)/gi
+
+/** 개념노트 규칙 글이 제목을 영어로 정했나. 제목의 언어를 정하지 않았으면 영어로 정한 것이 아니다. 괄호 안의 보기는 규칙으로 읽지 않는다 */
 export function titlesInEnglish(rules: string): boolean {
-  for (const sentence of rules.replace(SECTION_TITLE, '').split(/\n|[.!?](?=\s)/)) {
+  for (const sentence of rules.replace(EXAMPLE, '').replace(SECTION_TITLE, '').split(/\n|[.!?](?=\s)/)) {
     const named = TITLE_IN.exec(sentence)?.[1]
     if (named) return !new RegExp(OTHER, 'i').test(named)
   }
-  return true
+  return false
 }
 
 /** 영어 제목에 나오지 않는 글자(한글 · 한자 · 가나 · 키릴 등)가 있나. 로마자(é · ö도) · 그리스 문자 · 수학 기호는 영어 제목에도 쓰므로 세지 않는다 */
@@ -29,7 +32,7 @@ export const notEnglish = (title: string): boolean => /[^\P{L}\p{Script=Latin}\p
 
 const TitleRow = z.object({ id: z.string(), title: z.string() })
 
-/** 영어가 아닌 제목의 노트. 라이브러리가 제목에 다른 언어를 정했으면 null */
+/** 영어가 아닌 제목의 노트. 라이브러리가 제목을 영어로 정하지 않았으면 null */
 export function nonEnglishTitles(index: ConceptIndex, lib: string): ConceptBrief['check']['nonEnglishTitles'] {
   if (!titlesInEnglish(conceptRules(lib)?.text ?? '')) return null
   index.refresh()

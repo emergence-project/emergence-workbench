@@ -2,8 +2,7 @@
  * 프로젝트 · 라이브러리 대화를 열 때의 줄 (명세 136): 모든 연구에 맞는 최소한만. 격리가 켜져 있으면 지침까지 합쳐 5,000자를 넘지 않는다 (researchGuide.test.ts).
  * 도구를 쓰는 법은 그 도구의 설명이 정본이라 여기서는 언제 부르는지만 적는다. 뺀 문장이 남은 곳: .agents/notes/2026-12-25-research-guide-cut.md
  */
-import { alwaysAskBrief, hasNoteSwitch, LIBRARY_RID } from '@rw/core'
-import { NOTE_TOOLS_BRIEF } from './agentNoteTools.js'
+import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
 import { isProjectChat } from './agentResearchWrite.js'
 import type { Brief } from './agentPrompts.js'
 import { sandboxBrief } from './agentSandbox.js'
@@ -54,8 +53,6 @@ export function researchLines(o: Brief, p: SharedParts): BriefLine[] {
       : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`),
     // 그 프로젝트의 노트 · 논문 · 개념노트 이름 (명세 87 PR 1, projectContext.ts): 묻지 않아도 무엇이 있는지 안다
     ...L('notes', ...p.context),
-    // 앱이 한 가지만 시켜 연 대화(asked)에는 켤 스위치가 듣지 않는다 (agentNoteTools.ts noteToolsOn)
-    ...(o.write !== 'read' && !o.asked && hasNoteSwitch(o) ? L('scope', NOTE_TOOLS_BRIEF) : []),
     // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
     ...(o.write === 'read' || boxed ? [] : L('scope', alwaysAskBrief())),
     // 격리가 걸린 Claude 대화 (12/2, agentSandbox.ts): 묻지 않고 돈다 · 막히면 다시 하지 말 것 · 절대 금지를 한 줄로

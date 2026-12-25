@@ -30,12 +30,15 @@ export function useTopicList(rid: string) {
   return useQuery({ queryKey: qk.topics(rid), queryFn: () => api.research(rid).topics() })
 }
 
+/** 작업 목록을 읽고 탭 이름표(taskTitles)를 채운다. qk.tasks에 담는 읽기는 모두 이것을 쓴다: 폰의 읽기가 이름표를 채우지 않아 탭에 파일 이름이 남았다 (12/26) */
+export const scanTasks = (rid: string) => tasksApi(rid).scan().then((r) => { for (const x of r.tasks) taskTitles.set(x.id, x.title); return r })
+
 /** 맡긴 일과 그 파일의 진단. 받지 못하면 error (화면은 "맡긴 일이 없습니다" 대신 오류 글을 보인다) */
 export function useTaskScan(rid: string, enabled = true) {
   return useQuery({
     queryKey: qk.tasks(rid),
     enabled,
-    queryFn: () => tasksApi(rid).scan().then((r) => { for (const x of r.tasks) taskTitles.set(x.id, x.title); return r }),
+    queryFn: () => scanTasks(rid),
   })
 }
 

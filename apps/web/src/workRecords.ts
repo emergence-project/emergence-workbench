@@ -1,6 +1,7 @@
 import type { CommentEntry, RecordFile } from './api/comments'
 import { isUserTurnRecord, type RecordAt } from './recordsPanelHelpers'
 import { t } from './i18n'
+import type { Route } from './router'
 import { store, str } from './store'
 import { recordTitleLabel, type RecordFilter } from './recordLabels'
 
@@ -28,6 +29,9 @@ export function chooseRecordPlace(target: string | null) {
 /** 기다리는 곳 (없으면 null = 전체). 렌더 중에 읽기만 하고, 보인 뒤 clearRecordPlace로 지운다 */
 export const peekRecordPlace = (): string | null => pendingPlace ?? null
 export function clearRecordPlace() { pendingPlace = undefined }
+
+/** 일지 한 줄이 여는 곳: 그날의 일지 파일 (프로젝트 화면에 일지 영역이 없다, 명세 108. 기록 화면으로 보내면 그 줄을 찾을 수 없다, 12/26) */
+export const journalRoute = (rid: string, date: string): Route => ({ page: 'file', rid, path: `workbench/log/${date}.md` })
 
 /** 첫 화면 「할 일」 위젯의 할 일을 누르면 작업 탭의 할 일에서 그 항목을 보인다 (10/7 15:31 수정 요청) */
 export const TODO_FOCUS_EVENT = 'rw-work-todo-focus'

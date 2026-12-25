@@ -89,6 +89,6 @@ export function problemStatusSection(wb: Workbench): string[] {
     out.push(`- \`${p.id}\` ${one(p.question, 70)} · 시도 ${p.used}/${p.limit} · 성립 ${c.holds} · 폐기 ${c.dropped}${c.reported ? ` · 판정 대기 ${c.reported}` : ''} · ${now}`)
   }
   if (open.length > STATUS_SHOWN) out.push(`- 그 밖 ${open.length - STATUS_SHOWN}개 (MCP \`problems\`)`)
-  out.push('', '> 흐름은 읽기만 한다 (`problem_brief` · `problem_read`). 새 일은 작업으로 한다: `add_task` · `report_task` · `record_run`.', '')
+  out.push('', '> 흐름은 읽기만 한다 (`problem_brief` · `problem_read`, 연구 대화에는 없는 도구). 새 일은 작업으로 한다: `add_task` · `report_task` · `record_run`.', '')
   return out
 }

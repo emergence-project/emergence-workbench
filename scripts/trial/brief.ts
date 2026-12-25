@@ -6,10 +6,13 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { hasNoteSwitch, LIBRARY_RID, stripFrontMatter } from '../../packages/core/src/index.js'
+import { LIBRARY_RID, stripFrontMatter } from '../../packages/core/src/index.js'
 import { received } from '../../apps/server/src/agentEnvironments.js'
+import { fieldTools } from '../../apps/server/src/agentFieldTools.js'
+import { noteToolsOff } from '../../apps/server/src/agentNoteTools.js'
 import { createMcpServer } from '../../apps/server/src/mcp.js'
 import { registeredTools } from '../../apps/server/src/mcpResearchWrites.js'
+import { Workbench } from '../../apps/server/src/workbench.js'
 
 const of = (o: unknown, key: string): unknown => (o && typeof o === 'object' ? Reflect.get(o, key) : undefined)
 const len = (s: unknown): number => (typeof s === 'string' ? [...s].length : 0)
@@ -26,7 +29,7 @@ function measure(id: string) {
   const open = (boxed: boolean) => received('project', { configDir: empty, boxed, appBoxed: false, devReport: false, project: { id, title: TITLE, repo } })
   const got = open(true)
   const others = got.files.filter((f) => f.layer === 'user' || f.layer === 'repo').reduce((n, f) => n + len(stripFrontMatter(f.file.text).trim()), 0)
-  const server = createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'trial', notesOff: hasNoteSwitch({ rid: id, scope: { kind: 'project' } }) }) // a library conversation always has the note-writing tools
+  const server = createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'trial', ...noteToolsOff({ rid: id, scope: { kind: 'project' }, write: 'notes' }), ...fieldTools([new Workbench(repo)], undefined) })
   const tools = registeredTools(server).filter((t) => t.on).map((t) => of(of(server, '_registeredTools'), t.name))
   return {
     text: own(got.system) - others,

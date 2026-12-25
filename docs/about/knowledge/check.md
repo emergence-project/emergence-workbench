@@ -30,7 +30,7 @@ code:
 - 지식 · 논문 · 작업물 첫 화면에는 **점검**(사용자가 볼 것)과 **통계**가 있습니다. 통계의 줄을 누르면 그 항목들의 목록이 열립니다.
 - 지식의 점검은 연구가 쓰는 노트(프로젝트 노트 · 원고가 링크한 개념노트와 그 전제 한 단계) 가운데 확인 전 · 확인 뒤 변경사항인 노트와, 에이전트가 쓴 초안입니다.
 - 지식의 점검에는 「읽지 않은 파일」 줄도 있습니다. `concepts/` 안의 `.md` 가운데 파일 이름이 규칙(영문 · 숫자로 시작하고 영문 · 숫자 · `.` `_` `-`만 씀)에 맞지 않아 개념노트로 읽지 않은 파일을 셉니다. 누르면 그 자리에서 파일 이름과 규칙을 펼칩니다. 앱은 이름을 바꾸지 않습니다.
-- 지식의 점검에는 「영어가 아닌 제목」 줄도 있습니다. 제목에 한글처럼 영어 제목에 쓰지 않는 글자가 있는 개념노트를 셉니다. 로마자만 쓰는 다른 언어의 제목은 가려내지 못합니다. 누르면 그 노트들의 목록이 열립니다. 앱은 막거나 제목을 바꾸지 않습니다. 라이브러리 README의 `## concepts/` 절이 제목에 다른 언어를 정했으면(예: 「제목은 한국어로 씁니다」) 세지 않습니다.
+- 지식의 점검에는 「영어가 아닌 제목」 줄도 있습니다. 제목에 한글처럼 영어 제목에 쓰지 않는 글자가 있는 개념노트를 셉니다. 로마자만 쓰는 다른 언어의 제목은 가려내지 못합니다. 누르면 그 노트들의 목록이 열립니다. 앱은 막거나 제목을 바꾸지 않습니다. 라이브러리 README의 `## concepts/` 절이 제목을 영어로 정했을 때만(예: 「제목은 영어로 씁니다」) 셉니다. 앱의 기본 규칙은 제목의 언어를 정하지 않습니다(12/26, 명세 136).
 - 에이전트가 개념노트를 고쳤거나 사용자가 쓴 문단에 제안을 남겼으면, 지식의 점검에 「수정 검토」 줄이 그 수(고친 노트 + 승인 · 거절을 기다리는 제안)와 함께 보입니다. 누르면 지식의 수정 검토가 열립니다.
 - 논문의 점검은 PDF 폴더 정하기와 답이 온 질문입니다. 논문의 통계는 분류 없음 · PDF 없음 · arXiv로 받을 수 있음 · 프로젝트에 안 묶임 · 논문 · 책입니다.
 - 작업물 라이브러리의 점검은 그림으로 못 바꾼 tikz입니다.
@@ -70,7 +70,7 @@ code:
 - The Knowledge, Papers and Outputs homes have a **Check** (what the user must look at) and **Stats**. A click on a stats row opens the list of those items.
 - The Knowledge check lists notes the user's research uses (concept notes linked from project notes or manuscripts, plus one level of their prerequisites) that are not reviewed yet or changed since review, and drafts written by an agent.
 - The Knowledge check also has an "Unread files" row. It counts `.md` files in `concepts/` that are not read as concept notes because their names break the rule (start with a letter or digit, use only letters, digits, `.`, `_` and `-`). A click expands the file names and the rule in place. The app does not rename them.
-- The Knowledge check also has a "Titles not in English" row. It counts concept notes whose title has letters that English titles do not use, such as Hangul. It cannot tell a title in another language that uses only Latin letters. A click opens the list of those notes. The app does not block or rename them. The row counts nothing when the `## concepts/` section of the library README sets another language for titles.
+- The Knowledge check also has a "Titles not in English" row. It counts concept notes whose title has letters that English titles do not use, such as Hangul. It cannot tell a title in another language that uses only Latin letters. A click opens the list of those notes. The app does not block or rename them. The row counts only when the `## concepts/` section of the library README sets English for titles. The app's default rules set no language for titles (12/26, spec 136).
 - When an agent has edited concept notes or left suggestions on paragraphs the user wrote, the Knowledge check shows an "Edits to review" row with their count (edited notes plus suggestions that wait for Approve or Reject). A click opens the Knowledge edit review.
 - The Papers check is Choose a PDF folder and Answered questions. The Papers stats are No subject, No PDF, Available on arXiv, Not linked to a project, Papers and Books.
 - The Outputs check is tikz that could not become a figure.

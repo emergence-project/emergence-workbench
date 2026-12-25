@@ -251,7 +251,7 @@ export function recordChatPrompt(f: Omit<CommentFile, 'highlights'>, id: string,
     q.kind === '지시' && f.target.startsWith('concept-')
       ? t('- 개념노트를 고치는 일이면 rules(part: "concepts")를 한 번 읽고 read_concept → edit_concept로 고칩니다(연구자가 수정 검토에서 문단마다 봅니다).', '- To change the concept note, read rules (part: "concepts") once, then read_concept → edit_concept (the researcher reviews each paragraph in change review).')
       : q.kind === '지시'
-      ? t('- 노트를 고치는 일이면 edit_note로 고칩니다(연구자가 수정 검토에서 문단마다 봅니다). edit_note가 도구에 없으면 고칠 내용을 적고, 이 대화의 권한 메뉴에서 「노트 쓰기 허용」을 켜 달라고 적습니다. 완료 조건과 보고가 필요한 큰 일이면 시작하지 말고 맡긴 일로 옮기자고 적습니다.', '- To change a note, use edit_note (the researcher reviews each paragraph in change review). If edit_note is not in your tools, write what you would change and ask for "Allow note writing" to be turned on in the permission menu of this conversation. If it is a large job that needs a done condition and a report, do not start it; suggest making it a delegated task.')
+      ? t('- 노트를 고치는 일이면 edit_note로 고칩니다(연구자가 수정 검토에서 문단마다 봅니다). 완료 조건과 보고가 필요한 큰 일이면 시작하지 말고 맡긴 일로 옮기자고 적습니다.', '- To change a note, use edit_note (the researcher reviews each paragraph in change review). If it is a large job that needs a done condition and a report, do not start it; suggest making it a delegated task.')
       : t('- 질문에는 답만 합니다. 파일과 노트는 고치지 않습니다.', '- Answer only; do not change files or notes.'),
     q.kind === '질문' ? fixMarkRule() : null,
     t('- 모르면 모른다고 하고, 논문 · 노트에 없는 추론은 추론이라고 밝힙니다.', '- If you do not know, say so; mark reasoning that is not in the paper or note as your own inference.'),
