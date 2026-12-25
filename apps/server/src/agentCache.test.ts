@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { agentCacheDir, KEEP, leanDirFor, leanEnv } from './agentCache.js'
+import { agentCacheDir, isLeanProject, KEEP, leanDirFor, leanEnv } from './agentCache.js'
 import { sandboxBrief, sandboxFor, type SandboxInput } from './agentSandbox.js'
 
 // 명세 125 PR 2: 격리된 연구 대화의 Lean 꾸러미 폴더. 저장소가 바뀐 경우는 agentRunnerLean.test.ts 가 실행기를 거쳐 본다
@@ -107,8 +107,15 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
     expect(appS.filesystem.allowWrite).not.toContain(leanDir)
   })
 
-  it('안내: 쓰는 대화에만 링크하는 방법을 알린다', () => {
-    expect(sandboxBrief()).toContain('$RW_LEAN_DIR')
-    for (const o of [{ readOnly: true }, { central: true }]) expect(sandboxBrief(o)).not.toContain('$RW_LEAN_DIR')
+  it('안내: Lean 프로젝트의 쓰는 대화에만 링크하는 방법을 알린다', () => {
+    expect(sandboxBrief({ lean: true })).toContain('$RW_LEAN_DIR')
+    for (const o of [{}, { lean: true, readOnly: true }, { lean: true, central: true }]) expect(sandboxBrief(o)).not.toContain('$RW_LEAN_DIR')
+  })
+
+  it('Lean 프로젝트: 맨 위나 한 단계 아래에 lakefile · lean-toolchain이 있다', () => {
+    const top = mk('lp-top'); fs.writeFileSync(path.join(top, 'lean-toolchain'), 'leanprover/lean4:v4.0.0\n')
+    const sub = mk('lp-sub', 'formal'); fs.writeFileSync(path.join(sub, 'lakefile.toml'), '')
+    const none = mk('lp-none', 'notes')
+    expect([isLeanProject(top), isLeanProject(path.dirname(sub)), isLeanProject(path.dirname(none)), isLeanProject(path.join(tmp, 'missing'))]).toEqual([true, true, false, false])
   })
 })
