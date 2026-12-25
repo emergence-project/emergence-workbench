@@ -35,7 +35,8 @@ export function useRecordPaint(ref: RefObject<HTMLDivElement | null>, html: stri
     const selector = `[data-record-id="${CSS.escape(reveal.id)}"]`
     const remove = root.querySelector(selector) ? undefined : paintRecordMarks(root, records.source, records.contentOffset, [{ id: reveal.id, rects: [], color: 'yellow', ...anchor }])
     const marks = [...root.querySelectorAll<HTMLElement>(selector)]
-    marks[0]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    // 부드럽게 내리지 않는다: 노트를 막 열었으면 탭 막대와 목차가 제 줄을 보이려 내리면서 이 움직임을 끊는다
+    marks[0]?.scrollIntoView({ block: 'center' })
     // 칠이 없던 자리(줄만 아는 옛 기록)는 잠깐 칠하고 테두리를 단다
     if (remove) marks.forEach((mark) => mark.classList.add('on'))
     const timer = remove ? setTimeout(remove, 1600) : undefined
