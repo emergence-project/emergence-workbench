@@ -21,6 +21,11 @@ const MIN = 60_000, HOUR = 60 * MIN
 const LIMIT = "You've hit your 5-hour limit · resets in 2h"
 const SUB = { oauthAccount: { emailAddress: 'a@example.com', organizationType: 'claude_max', billingType: 'stripe_subscription' } }
 
+/** 앱이 계정 옮기기를 물으면 바로 옮기는 중앙 (PR 2: 옮기는 것은 중앙이 정한다. 묻는 길은 agentMove.test.ts) */
+class Agreeing extends CentralChats {
+  protected override askMove(c: { id: string }, _to: unknown, at: number): void { queueMicrotask(() => { try { this.moveChat(c.id, undefined, at) } catch { /* 옮길 수 없으면 기다린다 */ } }) }
+}
+
 describe('한도 뒤에 이어 가기', () => {
   let dir: string, seen: RunInput[], answer: (i: RunInput) => string | undefined, hold: Map<string, () => void>
   const made: CentralChats[] = []
@@ -49,7 +54,7 @@ describe('한도 뒤에 이어 가기', () => {
   const extra = (at: string, on: ExtraUsage, when = Date.now()) => saveClaudeLimits(at, { at: new Date(when).toISOString(), extra: on })
   const add = (book: ClaudeAccounts, name: string, cfg: object = SUB) => { const id = book.add(name).accounts.at(-1)!.id, at = book.dirOf(id)!; fs.writeFileSync(path.join(at, '.claude.json'), JSON.stringify(cfg)); extra(at, 'off'); return id }
   const make = (o: { book?: ClaudeAccounts; next?: NextAccounts; app?: AppWork } = {}) => {
-    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => DEFAULT_AGENT_SETTINGS, accounts: { claude: o.book ?? accounts() }, ...(o.next && { next: o.next }), ...(o.app && { app: o.app }) })
+    const chats = new Agreeing({ dir: path.join(dir, 'chats'), runner, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => DEFAULT_AGENT_SETTINGS, accounts: { claude: o.book ?? accounts() }, ...(o.next && { next: o.next }), ...(o.app && { app: o.app }) })
     made.push(chats)
     return chats
   }
@@ -354,7 +359,7 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('한도에 걸리면 목록의 다음 Claude 계정이 같은 대화를 바로 잇는다. 돈을 내게 된 계정은 건너뛴다 (C12)', async () => {
     const book = accounts(), paid = add(book, '둘'), ok = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
-    book.setRole('project', 'default'); extra(path.join(dir, 'home/.claude'), 'off')
+    book.setRole('project', 'default'); book.setRole('central', 'default'); extra(path.join(dir, 'home/.claude'), 'off')
     next.set([{ kind: 'claude', id: paid, upTo: 80 },{ kind: 'claude', id: ok, upTo: 80 }])
     fs.writeFileSync(path.join(book.dirOf(paid)!, '.claude.json'), JSON.stringify({ oauthAccount: { ...SUB.oauthAccount, hasExtraUsageEnabled: true } }))
     answer = (i) => (i.env?.CLAUDE_CONFIG_DIR ? undefined : LIMIT)

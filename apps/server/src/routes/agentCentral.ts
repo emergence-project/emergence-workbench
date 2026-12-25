@@ -4,6 +4,7 @@ import * as C from '@rw/core/contract/agentChats'
 import * as T from '@rw/core/contract/agentTalk'
 import { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { ConfirmAnswerBody, ConfirmAskBody, ConfirmAsked } from '@rw/core/contract/agentConfirm'
+import { CentralMoveBody, CentralMoved } from '@rw/core/contract/nextAccounts'
 import { InfoAnswerBody, InfoAskBody, InfoAsked } from '@rw/core/contract/projectInfoCard'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
 import { OpenForBody, SendForBody } from '../centralHelp.js'
@@ -132,6 +133,12 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   })
   /** 자리를 기다리는 앱 고치기의 여는 순서 (chat_priority, 11/20) */
   app.post('/api/agent-central/priority', replies(C.CentralHeldOrder), async (req): Promise<C.CentralHeldOrder> => chats.priority(parseBody(C.CentralPriorityBody, req.body)))
+
+  /** 한도에 걸린 대화를 다른 계정으로 옮긴다 (chat_move, 명세 137 PR 2): 돈 · 자리는 서버가 다시 본다 */
+  app.post('/api/agent-central/move', replies(CentralMoved), async (req) => {
+    const b = parseBody(CentralMoveBody, req.body)
+    return chats.moveChat(b.id, b.account)
+  })
 
   /** 검토 역할 (11/23, agentCentralReview.ts): 의도 장부 (decision_add, 더하기만) · 깊은 검토 (chat_review) · 검토 중 보류 (pr_hold) */
   app.get('/api/agent-central/decisions', replies(C.CentralDecisions), async (): Promise<C.CentralDecisions> => chats.decisions())

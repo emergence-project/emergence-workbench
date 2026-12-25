@@ -5,6 +5,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { AgentId, CentralArchived, CentralHeldOrder, DebateOpened, RoomAnswer } from '@rw/core/contract/agentChats'
+import { CentralMoved } from '@rw/core/contract/nextAccounts'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -45,7 +46,7 @@ export function registerRoomTools(server: McpServer, post: (url: string, payload
   })
 }
 
-/** 중앙이 하위 대화가 아닌 대화를 보관한다 (chat_archive, 11/20 사용자 "대화를 여는 권한도 있으니 닫을 권한도"). 꺼내기(chat_unarchive)와 기다리는 앱 고치기 순서(chat_priority)도. 지우기는 사용자 몫 */
+/** 중앙이 하위 대화가 아닌 대화를 보관한다 (chat_archive, 11/20 사용자 "대화를 여는 권한도 있으니 닫을 권한도"). 꺼내기(chat_unarchive)와 기다리는 앱 고치기 순서(chat_priority) · 한도에 걸린 대화의 계정 옮기기(chat_move)도. 지우기는 사용자 몫 */
 export function registerArchiveTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>): void {
   server.registerTool('chat_archive', {
     title: 'Archive a conversation',
@@ -78,5 +79,16 @@ export function registerArchiveTool(server: McpServer, post: (url: string, paylo
     const r = await post('/api/agent-central/priority', a)
     if (!r.ok) return r.error
     return text(`Waiting order: ${CentralHeldOrder.parse(r.body).held.map((t, i) => `${i + 1}. ${t}`).join(' · ')}`)
+  })
+  server.registerTool('chat_move', {
+    title: 'Move a conversation to another account',
+    description: 'Continue a conversation that stopped at a usage limit on another account of the user. Use it when an automatic wake-up lists the accounts with room. The app checks billing, sign-in and room again, moves the same conversation and continues it. It never uses an account billed by usage. Refused when the conversation already continued.',
+    inputSchema: { id: z.string().describe('Conversation id from the wake-up'), account: z.string().min(1).max(60).optional().describe('Account id from the wake-up; default = the first one, in the order the user set') },
+    annotations: write,
+  }, async (a) => {
+    const r = await post('/api/agent-central/move', a)
+    if (!r.ok) return r.error
+    const b = CentralMoved.parse(r.body)
+    return text(`"${b.title}" continues on ${b.account}`)
   })
 }

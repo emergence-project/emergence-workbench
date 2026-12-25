@@ -2,6 +2,8 @@
  * 한도에 걸리거나 정한 만큼 쓰면 다른 계정이 잇고, 없으면 기다렸다 이어 간다 (명세 137 PR 1).
  * - 대화가 구독 한도로 멈추면 그 대화의 백그라운드 일 한 줄(agentJobs.ts limit 칸)로 이어 갈 때를 적는다. 파일에 남아 앱이 다시 켜져도 한 번만 잇는다.
  *   쓸 수 있는 다음 계정(nextAccounts.ts의 차례)이 있으면 그 때는 지금이다: 잇는 길은 tickLimits 하나다.
+ * - 다른 계정으로 옮기는 것은 중앙 대화가 정한다 (PR 2, 12/25 사용자): 앱은 옮길 수 있는 계정을 알리고(askMove), 중앙이 chat_move로 고르면(moveChat) 돈 · 자리를 다시 보고 옮긴다.
+ *   중앙이 한도에 걸렸거나 답하지 않으면 앱이 대신 옮기지 않고, 지금 계정이 풀리는 때에 그 계정으로 잇는다. 중앙 대화 자신은 사용자가 고른 계정에 머문다.
  * - 같은 계정에는 하나를 먼저 보내 본다(Circuit Breaker). 잘 돌면 NEXT_GAP_MS마다 하나씩, 다시 걸리면 나머지는 새로 풀리는 때로 미룬다.
  * - 맡긴 일(앱이 맡긴 명세 · 피드백)은 계정에 정한 값(「여기까지 쓰기」)을 넘으면 하던 차례에서 정리하게 한 뒤 옮긴다. 사용자가 직접 연 대화와 직접 친 말로 연 차례는 한도에 걸렸을 때만.
  * - 진척(새 커밋 · 고친 파일) 없이 잇달아 STUCK_MAX번 다시 걸리면 닫고 사용자 차례로 남긴다. 풀리는 때를 모르면 말을 보내지 않고 남은 한도만 다시 본다.
@@ -11,7 +13,7 @@
  * - 시계는 routes/agentChats.ts가 돌린다 (이 파일에는 타이머가 없다)
  */
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
-import { DEBATE_RID } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { NEXT_MAX, NEXT_UP_TO } from '@rw/core/contract/nextAccounts'
 import { lastError } from './agentBoard.js'
@@ -25,6 +27,7 @@ import { moveAccount } from './claudeAccounts.js'
 import { isLoginExpired, isLoginNotice } from './claudeLogin.js'
 import { t } from './i18n.js'
 import { keyOfAccount, NextAccounts, type AccountKey } from './nextAccounts.js'
+import { WorkbenchError } from './workbench.js'
 
 const MIN = 60_000
 /** 풀리는 때를 모르면 이만큼 뒤에 다시 본다 */
@@ -43,6 +46,8 @@ const ASK_MS = 2 * MIN
 const LOGIN_MS = 6 * 60 * MIN
 /** 진척 없이 잇달아 다시 걸리면 닫는 수 */
 export const STUCK_MAX = 3
+/** 다른 계정으로 옮길지 중앙에 묻는 수 (UNKNOWN_MS마다 하나). 그 뒤에는 지금 계정이 풀리기만 기다린다 */
+export const MOVE_ASKS = 3
 
 /** 로그인이 풀려 멈춘 오류인가: Claude Code의 로그인 오류와 앱이 바꾼 안내 글만. 도구나 다른 서비스의 401은 아니다 */
 const loginError = (error: string): boolean => isLoginExpired(error) || isLoginNotice(error)
@@ -76,12 +81,18 @@ export abstract class NextChats extends TakeChats {
   protected candidates(c: Stored): (AccountKey & { upTo: number })[] {
     const cur = this.accountKey(c), list = this.next_.list()
     if (!cur) return []
-    const more = [...list, ...this.home(c).filter((h) => !list.some((a) => keyOfAccount(a) === keyOfAccount(h))).map((h) => ({ ...h, upTo: this.upToOf(c, h) }))]
+    const more = c.rid === CENTRAL_RID ? [] : [...list, ...this.home(c).filter((h) => !list.some((a) => keyOfAccount(a) === keyOfAccount(h))).map((h) => ({ ...h, upTo: this.upToOf(c, h) }))]
     return [...(this.next_.whyOwn(cur) ? [] : [{ ...cur, upTo: this.upToOf(c, cur) }]), ...more.filter((a) => keyOfAccount(a) !== keyOfAccount(cur) && a.kind === cur.kind && !this.next_.why(a, GO_FRESH_MS))]
   }
   /** 이어 가기 줄에 함께 보일 까닭 (agentHandOver.ts: 남긴 일, 다른 에이전트로 넘기지 못하는 이유) */
   protected waitNote(_c: Stored): string | undefined { return undefined }
   protected choose(c: Stored, at: number): AccountKey | undefined { return this.candidates(c).find((a) => this.next_.room(a, a.upTo, at)) }
+  private same(c: Stored, a: AccountKey): boolean { const cur = this.accountKey(c); return !!cur && keyOfAccount(cur) === keyOfAccount(a) }
+  /** 지금 옮겨 갈 수 있는 다른 계정, 사용자가 정한 차례대로 */
+  protected movable(c: Stored, at: number): (AccountKey & { upTo: number })[] { return this.candidates(c).filter((a) => !this.same(c, a) && this.next_.room(a, a.upTo, at)) }
+  /** 중앙 대화가 쓰는 계정과, 중앙에 묻는 길 (agentCentral.ts) */
+  protected centralKey(): AccountKey | undefined { return undefined }
+  protected askMove(_c: Stored, _to: readonly (AccountKey & { upTo: number })[], _at: number): void { /* 중앙이 있는 층에서 */ }
   /** 이을 수 있는 계정이 처음 생기는 때 */
   protected freeAt(c: Stored, at: number): number {
     const all = this.candidates(c).map((a) => this.next_.freeAt(a, a.upTo) ?? at + UNKNOWN_MS).filter((x) => x > at)
@@ -152,13 +163,13 @@ export abstract class NextChats extends TakeChats {
   }
 
   /** look = 그때 이어 가는 것이 아니라 남은 한도를 다시 본다. asked = 추가 사용량을 새로 읽는 동안 */
-  protected setWait(c: Stored, at: number, more: Partial<StoredJob> & { fails?: number; look?: boolean; asked?: boolean } = {}): void {
-    const { fails, look, asked, ...rest } = more, old = pendingWait(c), soon = at <= Date.now()
+  protected setWait(c: Stored, at: number, more: Partial<StoredJob> & { fails?: number; look?: boolean; asked?: boolean; asks?: number; to?: string } = {}): void {
+    const { fails, look, asked, asks = pendingWait(c)?.limit.asks, to, ...rest } = more, old = pendingWait(c), soon = at <= Date.now()
     const clock = clockOf(new Date(at))
     c.jobs = putWait(c.jobs, {
       id: old?.id ?? `limit-${Date.now().toString(36)}`, kind: 'other', state: 'running', started: old?.started ?? now(),
       title: soon ? t('곧 저절로 이어 감', 'Continues by itself soon') : look ? t(`${clock}에 남은 한도를 다시 봄`, `Checks the remaining limit again at ${clock}`) : t(`${clock}에 저절로 이어 감`, `Continues by itself at ${clock}`), ...rest,
-      limit: { at: new Date(at).toISOString(), ...(fails && { fails }), ...(asked && { asked: true }) },
+      limit: { at: new Date(at).toISOString(), ...(fails && { fails }), ...(asked && { asked: true }), ...(asks && { asks }), ...(to && { to }) },
     })
   }
   protected closeWait(c: Stored, state: 'done' | 'stopped' | 'failed', summary?: string): void {
@@ -208,13 +219,14 @@ export abstract class NextChats extends TakeChats {
   private ring(c: Stored, j: WaitJob, at: number): void {
     if (c.archived || c.merged || c.machine || LIVE.has(c.state) || this.stoppedByUser(c.id)) { this.closeWait(c, 'stopped'); this.touch(c); return }
     if (Date.parse(j.limit.at) > at || waitCard(c)) return
-    const to = this.choose(c, at)
+    const first = this.choose(c, at), sent = first && !this.same(c, first) ? this.movable(c, at).find((a) => keyOfAccount(a) === j.limit.to) : undefined, to = sent ?? first
     if (!to) {
       const asked = !!j.limit.asked || !this.next_.stale(this.around(c))
       if (!asked || !this.refuse(c, at)) this.waitFor(c, at, asked)
       this.touch(c)
       return
     }
+    if (!sent && !this.same(c, to)) { this.askCentral(c, j, at); return }
     if (!this.clear(to, at) || !this.ready(c, to)) return
     const was = this.woke.get(keyOfAccount(to))
     this.woke.set(keyOfAccount(to), { chat: c.id, at })
@@ -223,9 +235,37 @@ export abstract class NextChats extends TakeChats {
       if (was) this.woke.set(keyOfAccount(to), was); else this.woke.delete(keyOfAccount(to))
       const fails = (j.limit.fails ?? 0) + 1, why = lineOf(e instanceof Error ? e.message : String(e), 160) ?? ''
       if (fails >= WAIT_FAILS) this.closeWait(c, 'failed', t(`이어 가지 못해 닫음 (${fails}번 시도): ${why}`, `Could not continue, so this was closed (${fails} tries): ${why}`))
-      else this.setWait(c, Date.parse(j.limit.at), { fails, summary: t(`이어 가지 못해 다시 시도함 (${fails}/${WAIT_FAILS}): ${why}`, `Could not continue, trying again (${fails}/${WAIT_FAILS}): ${why}`) })
+      else this.setWait(c, Date.parse(j.limit.at), { fails, ...(j.limit.to && { to: j.limit.to }), summary: t(`이어 가지 못해 다시 시도함 (${fails}/${WAIT_FAILS}): ${why}`, `Could not continue, trying again (${fails}/${WAIT_FAILS}): ${why}`) })
       this.touch(c)
     }
+  }
+
+  /** 다른 계정으로 옮길 수 있다: 중앙에 알리고, 지금 계정이 풀리는 때(늦어도 UNKNOWN_MS 뒤)에 다시 본다. 돈이 들 수 있는 계정의 중앙은 깨우지 않는다 */
+  private askCentral(c: Stored, j: WaitJob, at: number): void {
+    const key = this.centralKey(), asks = j.limit.asks ?? 0
+    const why = key ? this.next_.whyOwn(key) : t('중앙이 쓰는 계정을 모릅니다', 'the account Central uses is not known')
+    const read = !!key && !!why && !j.limit.asked && this.next_.stale([key]), tell = !why && asks < MOVE_ASKS
+    if (read) this.next_.askSoon([key])
+    const mine = this.candidates(c).find((a) => this.same(c, a)), free = mine && this.next_.freeAt(mine, mine.upTo), later = free && free > at ? free : undefined
+    const else_ = later ? t(` · 아니면 ${clockOf(new Date(later))}에 이어 감`, ` · otherwise continues at ${clockOf(new Date(later))}`) : ''
+    if (tell) this.askMove(c, this.movable(c, at), at)
+    this.setWait(c, read ? at + ASK_MS : Math.min(later ?? Infinity, at + UNKNOWN_MS), {
+      asked: read, look: true, asks: tell ? asks + 1 : asks,
+      ...(tell && { title: t(`중앙이 다른 계정으로 옮기기를 기다림${else_}`, `Waits for Central to move it to another account${else_}`) }),
+      ...(!tell && !read && { summary: why ? t(`중앙에 알리지 못해 옮기지 않음: ${why}`, `Not moved, because Central was not told: ${why}`) : t('중앙이 계정을 옮기지 않아 지금 계정을 기다림', 'Central did not move it, so it waits for this account') }),
+    })
+    this.touch(c)
+  }
+  /** 중앙이 한도를 기다리는 대화를 다른 계정으로 옮긴다 (chat_move). account가 없으면 사용자가 정한 차례의 첫 계정. 옮기는 것은 ring이 하고, 돈 · 자리 · 하나 먼저 보내기를 거기서 다시 본다 */
+  moveChat(id: string, account?: string, at = Date.now()): { title: string; account: string } {
+    const c = this.must(id), j = pendingWait(c)
+    if (!j || LIVE.has(c.state)) throw new WorkbenchError(409, t('한도를 기다리는 대화가 아닙니다. 이미 이어 가고 있을 수 있습니다', 'This conversation is not waiting for a limit. It may already have continued'))
+    const all = this.movable(c, at), to = account ? all.find((a) => keyOfAccount(a) === account || a.id === account) : all[0]
+    if (!to) throw new WorkbenchError(409, t('지금 옮길 수 있는 계정이 아닙니다. 지금 계정의 한도가 풀리면 앱이 이어 갑니다', 'It cannot move to that account now. The app continues it when the limit of its own account resets'))
+    this.setWait(c, at, { to: keyOfAccount(to) })
+    this.touch(c)
+    queueMicrotask(() => this.tickLimits(at))
+    return { title: c.title, account: this.next_.name(to) }
   }
 
   /** 한도로 멈추며 끊긴 명령이 있으면: 먼저 상태를 보라는 안내 */
