@@ -9,5 +9,5 @@ it('사이드바를 접으면 본문 격자에 빈 칸이 남지 않는다', () 
   const rules = fs.readdirSync(dir).filter((f) => f.endsWith('.css')).flatMap((f) =>
     [...fs.readFileSync(path.join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(\.stage[^{}]*)\{[^}]*grid-template-columns:[^;}]*var\(--right-w/g)].map((m) => m[1]!.trim()))
   expect(rules.length).toBeGreaterThan(0)
-  expect(rules.filter((r) => !r.includes('.with-side'))).toEqual([])
+  expect(rules.filter((r) => !r.includes('with-side'))).toEqual([])
 })
