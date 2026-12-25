@@ -27,7 +27,7 @@ import { accountKindOf, convKindOf, kindVia, type KindChat } from '@rw/core'
 import { ACCOUNT_ROLES, DEFAULT_ACCOUNT, KIND_ACCOUNT, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts as State } from '@rw/core/contract/claudeAccounts'
 import { claudeAccount, claudePaid, codexAccount, codexPaid, type Account } from './agentAccounts.js'
 import type { UsageRow } from '@rw/core/contract/agentChats'
-import { claudeExtra, claudeExtraAt, claudeLimits, codexCredits, codexLimits, saveClaudeLimits, type Limits } from './agentLimits.js'
+import { claudeExtra, claudeExtraAt, claudeLimits, codexCredits, codexLimits, GO_FRESH_MS, saveClaudeLimits, type Limits } from './agentLimits.js'
 import { claudeSpend } from './agentSpend.js'
 import { claudeEnv, claudeExecutable, setClaudeBaseDir } from './ask.js'
 import { stopChild } from './childStop.js'
@@ -456,7 +456,7 @@ export function knownAccount(book: AccountBook | undefined, agent: string, id: s
 /** 에이전트가 대화의 계정으로 지정했는데 쓴 만큼 돈을 낼 수 있거나 확인하지 못한 계정이면 그 이유 (12/25 사용자 「돈 드는 계정은 사용자만 바꾸게하자」). 「따름」은 따를 계정으로 본다 */
 export function costlyPick(book: AccountBook | undefined, c: KindChat & { agent: string }, id: string | undefined): string | undefined {
   const accounts = bookFor(book, c.agent)
-  return accounts && id ? accounts.paid((id === KIND_ACCOUNT ? kindAccount(accounts, c) : id) ?? DEFAULT_ACCOUNT) : undefined
+  return accounts && id ? accounts.paid((id === KIND_ACCOUNT ? kindAccount(accounts, c) : id) ?? DEFAULT_ACCOUNT, GO_FRESH_MS) : undefined
 }
 
 /** 대화의 에이전트 프로세스에 더할 환경 (계정 폴더) */

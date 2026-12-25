@@ -69,7 +69,7 @@ export function EntrustSec({ model }: { model: DocsModel }) {
       : v.list.length > 0 && <Button sm primary data-ui="맡긴 명세 시작" disabled={busy || end === '' || !v.list.some((r) => r.state === 'ready' || r.state === 'wait')} onClick={() => act('start', end ? new Date(end).toISOString() : undefined)}>{t('시작', 'Start')}</Button>}>
       <p className="h-sub">{v.run ? <Now run={v.run} /> : [
         t('한 번에 조각 하나를 맡아 합칠 때까지 합니다. 다음은 위에서부터 보아 「맡길 수 있음」인 첫 명세의 조각입니다: 앞 명세가 기다리거나 사용자 차례면 그다음 명세로 갑니다. 시작한 뒤에 더해진 조각은 열지 않습니다.', 'One part is done at a time until it is merged. Next comes a part of the first spec from the top that is "Ready": when a spec above waits or needs you, the one after it is used. Parts added after the start are not opened.'),
-        end === null ? t('고른 것을 모두 마치면 끝납니다. 막힌 조각은 남기고 나머지를 합니다. 남은 것이 사용자를 기다리는 것뿐이어도 끝납니다.', 'It ends when everything chosen is finished. A stuck part is left and the rest is done. It also ends when everything left waits for you.')
+        end === null ? t('고른 것을 모두 마치면 끝납니다. 막힌 조각은 남기고 나머지를 합니다. 직접 합치거나 답할 것만 남으면 멈춰 기다렸다가 이어 갑니다.', 'It ends when everything chosen is finished. A stuck part is left and the rest is done. When only your merge or answer is missing, it waits and then goes on.')
           : t('적은 시각이 지나면 새 조각을 열지 않고, 하던 조각은 마칩니다. 그 전에 모두 마치면 먼저 끝납니다.', 'After the time you enter, no new part is opened and the current one is finished. It ends earlier when everything is finished.'),
         t('고위험 조각은 검토까지 하고 합치기는 직접 합니다.', 'High-risk parts are reviewed, and you merge them.')].filter(Boolean).join(' ')}</p>
       {!v.run && v.list.length > 0 && <div className="set-rows"><SetRow ui="끝나는 때" name={t('끝나는 때', 'When to end')}>
@@ -81,7 +81,7 @@ export function EntrustSec({ model }: { model: DocsModel }) {
       </SetRow></div>}
       {v.list.length ? <ul className="info-list ad-lines">{v.list.map((r, i) => <li key={r.path} className="info-row" data-ui="맡긴 명세 줄" data-ui-item={r.path}>
         <span className="now-text"><TextButton inherit className="ad-line-title" href={href(model.routeOf(r.path))}>{i + 1}. {r.title}</TextButton><span className="ad-line-sub">{rowNote(r)}</span>{r.open.length > 0 && <span className="ad-line-sub" data-ui="이번에 열릴 조각">{t('이번에 열릴 조각', 'Parts to be opened')}: {r.open.map(nameOf).join(', ')}</span>}</span>
-        <span className="muted info-row-meta">{STATE[r.state]}</span>
+        <span className="muted info-row-meta">{r.turn === 'answer' ? STATE.stop : STATE[r.state]}</span>
         <IconButton sm disabled={busy || i === 0} data-tip={t('위로', 'Move up')} aria-label={t(`${r.title} 위로`, `Move ${r.title} up`)} onClick={() => move(r.path, -1)}>{Icon.up}</IconButton>
         <IconButton sm disabled={busy || i === ids.length - 1} data-tip={t('아래로', 'Move down')} aria-label={t(`${r.title} 아래로`, `Move ${r.title} down`)} onClick={() => move(r.path, 1)}>{Icon.down}</IconButton>
         <IconButton sm disabled={busy} data-tip={t('제거', 'Remove')} aria-label={t(`${r.title} 제거`, `Remove ${r.title}`)} onClick={() => save(ids.filter((x) => x !== r.path))}>{Icon.x}</IconButton>
@@ -96,7 +96,7 @@ const Now = ({ run }: { run: NonNullable<EntrustState['run']> }) => <span data-u
   {run.now ? <>{t('하는 중', 'Working on')}: <TextButton href={href({ page: 'agent', id: run.now.chat })}>{nameOf(run.now)} ›</TextButton></> : t('다음 조각을 고르는 중', 'Choosing the next part')}
   {run.hold && ` · ${t('멈춤', 'On hold')}: ${run.hold}`}
   {` · ${t(`합친 조각 ${run.merged.length}개 · 남긴 조각 ${run.left.length}개`, `${run.merged.length} merged · ${run.left.length} left`)}`}
-  {run.until && ` · ${t(`${atTime(run.until)}까지 새 조각을 엶`, `opens new parts until ${atTime(run.until)}`)}`}
+  {` · ${run.until ? t(`${atTime(run.until)}까지 새 조각을 엶`, `opens new parts until ${atTime(run.until)}`) : t('모두 마치면 끝', 'ends when all is done')}`}
 </span>
 
 const SOME = ['merged', 'left', 'judged', 'pauses'] as const

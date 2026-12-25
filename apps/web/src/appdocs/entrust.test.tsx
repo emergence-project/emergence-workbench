@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { readSpecDoc } from '@rw/core'
+import { EntrustState as State } from '@rw/core/contract/entrust'
 import { ABOUT_INDEX } from '../about/pages'
 import type { AppDocs, EntrustRow, EntrustState } from '../api'
 import { qk } from '../queries'
@@ -37,6 +38,23 @@ describe('끝까지 맡기기', () => {
     expect(button(2)).toMatch(/disabled=""[^>]*조각이 적혀 있지 않습니다/)
     expect(button(3)).toBe('')
     expect(button(1, { ...off, list: [row()] })).toContain('맡긴 명세에 있음')
+  })
+})
+
+/** 브라우저 그림의 장면 (scripts/shots): 장면이 주는 답이 계약에 맞고, 장면이 찾는 부품이 그 답으로 그려진다 */
+describe('그림의 장면', () => {
+  it('맡긴 명세의 장면마다 찾는 부품이 그려진다', async () => {
+    const from = (name: string) => import(/* @vite-ignore */ new URL(`../../../../scripts/shots/${name}.mjs`, import.meta.url).href)
+    const { entrustReply } = await from('app-docs') as { entrustReply(o: { en?: boolean; screen: string }): { json: unknown } }
+    const { DEFAULT_SCREENS, PHONE_SCREENS } = await from('screens') as Record<'DEFAULT_SCREENS' | 'PHONE_SCREENS', [string, string, string][]>
+    const scenes = [...DEFAULT_SCREENS, ...PHONE_SCREENS].filter(([name]) => name.includes('-entrust-'))
+    expect(scenes.length).toBeGreaterThan(4)
+    for (const [screen, , ui] of scenes) for (const en of [false, true]) expect(draw(State.parse(entrustReply({ en, screen }).json), <EntrustSec model={model} />), screen).toContain(`data-ui="${ui}"`)
+  })
+  it('맡긴 명세를 읽지 못하면 사라지지 않고 이유를 보인다', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } })
+    await client.prefetchQuery({ queryKey: qk.entrust, queryFn: () => Promise.reject(new Error('서버의 이유')), retry: false })
+    expect(renderToStaticMarkup(<QueryClientProvider client={client}><EntrustSec model={model} /></QueryClientProvider>)).toContain('서버의 이유')
   })
 })
 
@@ -80,6 +98,7 @@ describe('맡긴 명세', () => {
     const html = draw({ ...off, report }, <EntrustSec model={model} />)
     for (const x of ['모두 마침', '#7', 'abcdef12', 'Revert', '도구가 없음', '옛 모양', '한도', '10% → 60%', '읽음']) expect(html).toContain(x)
     expect(docTurns({ ...list, report: report.to }).filter((x) => x.kind === 'report')).toHaveLength(1)
-    expect(docTurns(list).filter((x) => x.kind === 'report')).toEqual([])
+    expect(docTurns(list).filter((x) => x.kind === 'report' || x.kind === 'merge')).toEqual([])
+    expect(docTurns({ ...list, wait: { at: report.to, why: 'PR #7을 기다립니다' } }).filter((x) => x.kind === 'merge')).toMatchObject([{ title: 'PR #7을 기다립니다', n: 1 }])
   })
 })

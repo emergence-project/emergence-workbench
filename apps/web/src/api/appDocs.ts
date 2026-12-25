@@ -4,8 +4,8 @@ import type { DevStatusReply, DocSearch } from '@rw/core/contract/devStatus'
 import { entrustApi } from './entrust'
 import { enc, json, req, send } from './http'
 
-/** 서버의 답에, 맡긴 명세의 읽지 않은 보고가 끝난 때(report)를 얹은 것: 내 차례의 수가 이 목록 하나에서 나온다 */
-export type AppDocs = Served & { report?: string }
+/** 서버의 답에, 맡긴 명세의 읽지 않은 보고가 끝난 때(report)와 PR의 합치기를 기다리며 멈춘 이유(wait)를 얹은 것: 내 차례의 수가 이 목록 하나에서 나온다 */
+export type AppDocs = Served & { report?: string; wait?: { at: string; why: string } }
 
 export type { AppDoc, AppDocFile, AppDocsTree, AppDocSource, AppDocCourse, AppDocWrite, AppDocWriteBody, AppDocWritten, AppDocCheck, AppDraft } from '@rw/core/contract/appDocs'
 
@@ -16,8 +16,8 @@ const screen = (init: RequestInit): RequestInit => { const headers = new Headers
 
 export const appDocsApi = {
   list: async (): Promise<AppDocs> => {
-    const list = await req('/api/app-docs').then((r) => json<Served>(r)), report = list.editable ? await entrustApi.unread() : undefined
-    return { ...list, ...(report && { report }) }
+    const list = await req('/api/app-docs').then((r) => json<Served>(r)), mine = list.editable ? await entrustApi.unread() : undefined
+    return { ...list, ...mine }
   },
   tree: () => req('/api/app-docs/tree').then((r) => json<AppDocsTree>(r)),
   file: (path: string, from?: string) => req(`/api/app-docs/file?path=${enc(path)}${from ? `&from=${enc(from)}` : ''}`).then((r) => json<AppDocFile>(r)),

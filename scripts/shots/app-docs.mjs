@@ -93,6 +93,8 @@ export function entrustReply({ en = false, screen = '' } = {}) {
     left: [{ ...part(one, 'PR 3', w('빈 목록', 'Empty lists')), chat: 'sample-chat', pr: 46, why: w('고위험 파일을 고쳐 합치기는 사용자가 함 · 독립 검토에서 지적 없음', 'It changes high-risk files, so you merge it · the independent review found nothing'), kind: 'merge', at: until }],
     judged: [{ spec: one, id: 'J1', text: w('줄 수를 보일 자리가 명세에 없음', 'The spec does not say where the row count goes'), decided: w('머리줄에 둔다', 'Keep it in the header') }],
     pauses: [{ from: '2026-12-24T17:30:00.000Z', to: '2026-12-24T19:00:00.000Z', why: w('계정의 사용량 한도', 'The usage limit of an account') }] }
+  const hold = w('「목록을 나눠 읽게 함」 · PR 3의 PR #46을 직접 합치기를 기다립니다', '"Read lists in parts" · PR 3 waits for you to merge pull request #46')
+  if (screen.includes('-entrust-wait')) return { json: { list: [{ ...list[0], state: 'stop', turn: 'merge', next: null, why: w('PR 3의 PR #46을 직접 합치기를 기다립니다', 'PR 3 waits for you to merge pull request #46'), open: [list[0].open[1]], left: 1 }, { ...list[1], state: 'stop', turn: 'merge' }], run: { from, merged: run.merged, left: report.left, judged: [], pauses: [{ from: until, why: hold }], usage: run.usage, now: null, hold }, report: null } }
   return { json: screen.includes('-report') ? { list, run: null, report } : screen.includes('-run') ? { list, run: { ...run, now: { ...part(one, 'PR 3', w('빈 목록', 'Empty lists')), chat: 'sample-chat', pr: 46 }, hold: null }, report: null } : { list: screen.includes('-entrust') ? list : [], run: null, report: null } }
 }
 

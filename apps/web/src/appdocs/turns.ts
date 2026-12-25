@@ -10,10 +10,10 @@ import { atTime } from './docTime'
 
 /**
  * 앱 문서에서 내가 할 것 (명세 133 C7): 레일 · 왼쪽 목록 · 문서 홈 · 알림 종 · 폰의 「차례」가 모두 이 목록 하나를 센다.
- * report = 맡긴 명세의 읽지 않은 보고, approve = 승인할 글(합치기 전 브리핑과 에이전트가 고친 글도), stuck = 막힌 PR과 실패한 완료의 확인, ask = 답하지 않은 「정할 것」(명세 · 목표 · 할 일), check = 사용자 확인이 남은 조건, mine = 할 일 파일의 「내가 할 일」. 다른 계정의 PR은 세지 않는다.
+ * report = 맡긴 명세의 읽지 않은 보고, merge = 맡긴 명세가 멈춰 기다리는 PR의 합치기, approve = 승인할 글(합치기 전 브리핑과 에이전트가 고친 글도), stuck = 막힌 PR과 실패한 완료의 확인, ask = 답하지 않은 「정할 것」(명세 · 목표 · 할 일), check = 사용자 확인이 남은 조건, mine = 할 일 파일의 「내가 할 일」. 다른 계정의 PR은 세지 않는다.
  */
 export interface DocTurn {
-  kind: 'report' | 'approve' | 'stuck' | 'ask' | 'check' | 'mine'
+  kind: 'report' | 'merge' | 'approve' | 'stuck' | 'ask' | 'check' | 'mine'
   /** 줄마다 다르다 (물음은 한 글에 여럿일 수 있다) */
   key: string
   path: string
@@ -50,6 +50,7 @@ export function docTurns(list: AppDocs | undefined): DocTurn[] {
   const writes = (state: string[], kind: 'approve' | 'stuck', why: (s: string) => string) => list.writes.filter((w) => state.includes(w.state) && !(w.state === 'blocked' && w.chat)).map((w) => pr(kind, w.id, w.path, why(w.state), w.at))
   return [
     ...(list.report ? [{ kind: 'report' as const, key: `report:${list.report}`, path: '', title: t(`${atTime(list.report)} 보고`, `Report of ${atTime(list.report)}`), doc: 'spec' as const, n: 1, updated: list.report, to: { page: 'docs' as const, view: 'status' } }] : []),
+    ...(list.wait ? [{ kind: 'merge' as const, key: `merge:${list.wait.at}`, path: '', title: list.wait.why, doc: 'spec' as const, n: 1, updated: list.wait.at, to: { page: 'docs' as const, view: 'status' } }] : []),
     ...of('approve', (s) => (s.state === '승인 기다림' ? 1 : 0)),
     ...writes(['briefing'], 'approve', () => t('합치기 전 브리핑', 'Briefing before merging')),
     ...list.checks.filter((c) => c.kind === 'words' && c.state === 'done').map((c) => pr('approve', c.id, c.path, t('에이전트가 고친 글', 'Drafted by an agent'), c.at)),
@@ -70,6 +71,7 @@ export const todoRoute = (id?: string): Route => ({ page: 'docs', view: 'todo', 
 /** 갈래의 이름과 뜻 한 줄 (문서 홈 · 알림) */
 export const TURN: { kind: DocTurn['kind']; ui: string; name: string; note?: string }[] = [
   { kind: 'report', ui: '맡긴 명세의 보고', name: t('맡긴 명세의 보고', 'Report on entrusted specs'), note: t('개발 현황에서 읽습니다', 'Read it in the development status') },
+  { kind: 'merge', ui: '기다리는 PR', name: t('기다리는 PR', 'Pull requests waited for'), note: t('합치면 맡긴 명세가 이어집니다', 'Entrusted specs go on after the merge') },
   { kind: 'approve', ui: '승인할 글', name: t('승인할 글', 'To approve') },
   { kind: 'stuck', ui: '막힌 PR', name: t('막힌 PR', 'Blocked pull requests'), note: t('저장한 글이 합쳐지지 않았습니다', 'Saved text that was not merged') },
   { kind: 'ask', ui: '정할 것', name: t('정할 것', 'To decide'), note: t('답해야 일이 이어집니다', 'Work waits for your answer') },

@@ -60,7 +60,7 @@ export function registerEntrust(app: FastifyInstance, ctx: RouteContext, o: { do
   })
   const user = (req: FastifyRequest) => { if (!fromScreen(req)) throw new WorkbenchError(403, t('명세를 맡기고 멈추는 것은 사용자가 화면에서만 합니다', 'Only you can entrust specs and stop them, on the screen')) }
   app.get('/api/entrust', replies(C.EntrustState), async (): Promise<C.EntrustState> => runner.state())
-  app.get('/api/entrust/unread', replies(C.EntrustUnread), async (): Promise<C.EntrustUnread> => ({ at: runner.unread ?? null }))
+  app.get('/api/entrust/unread', replies(C.EntrustUnread), async (): Promise<C.EntrustUnread> => ({ at: runner.unread ?? null, wait: runner.waiting ?? null }))
   app.put('/api/entrust', replies(C.EntrustState), async (req): Promise<C.EntrustState> => { user(req); return runner.set(parseBody(C.EntrustListBody, req.body).list) })
   app.post('/api/entrust/act', replies(C.EntrustState), async (req): Promise<C.EntrustState> => {
     user(req)

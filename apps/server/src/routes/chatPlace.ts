@@ -46,7 +46,7 @@ const SCREEN_ONLY = /^\/api\/(?:agent-chats\/[^/]+\/(?:feedback|confirm|info)-ca
  * 대화의 계정을 지정할 수 있는 길. 돈이 들 수 있는 계정은 사용자만 고르는데(12/25), 서버의 계정이 그런지는 여기서 모르고 서버는 넘긴 요청의 표시를 보지 못한다:
  * 화면의 요청이 아니면 계정을 지정한 채로 넘기지 않는다
  */
-const PICKS = /^\/api\/(?:agent-chats(?:\/[^/]+\/settings)?|agent-central\/messages)$/
+const PICKS = /^\/api\/(?:agent-chats(?:\/[^/]+\/settings)?|agent-central\/messages|agent-work\/specs\/take)$/
 const picks = (b: unknown): boolean => !!b && typeof b === 'object' && (('account' in b && b.account !== undefined) || ('start' in b && picks(b.start)))
 
 export const isChatPath = (url: string): boolean => {

@@ -12,7 +12,7 @@ interface Spec { units: Record<string, State>; paths?: string[]; asks?: string[]
 interface Look extends Partial<Omit<UnitLook, 'chat'>> { spec: string; unit: string }
 
 let dir: string, at: number, specs: Record<number, Spec>, chats: Map<string, Look>, said: [string, string][], quiet: [string, string | undefined][], reviews: Map<string, { running: boolean; found: string[]; error?: string }>
-let bad: { approved?: boolean; changedSections?: string[] }, github: boolean, main: 'ok' | 'fail' | 'unknown', account: ReturnType<EntrustChats['account']>, risk: 'yes' | 'no' | 'unread', openFails: number, runner: Entrust, used: number, marks: Map<string, string>, paid: Map<string | undefined, { why: string; asking?: true }>, sayFails: number, refreshed: unknown[], released: string[], all: number, reads: number
+let bad: { approved?: boolean; changedSections?: string[]; state?: string }, github: boolean, main: 'ok' | 'fail' | 'unknown', account: ReturnType<EntrustChats['account']>, risk: 'yes' | 'no' | 'unread', openFails: number, runner: Entrust, used: number, marks: Map<string, string>, paid: Map<string | undefined, { why: string; asking?: true }>, sayFails: number, refreshed: unknown[], released: string[], all: number, reads: number
 const opened = () => [...chats.values()].map((c) => `${c.spec.match(/\d+/)![0]} ${c.unit}`)
 const port: EntrustChats = {
   open: async ({ spec, unit }, _text, _account, run) => {
@@ -162,7 +162,7 @@ describe('차례대로 맡기기', () => {
     expect(opened()).toEqual(['1 PR 1', '1 PR 2'])
     merge('c2'); await minutes(1)
     expect(opened()).toEqual(['1 PR 1', '1 PR 2'])
-    expect(await report()).toMatchObject({ why: expect.stringContaining('사용자를 기다림') })
+    expect(await report()).toMatchObject({ why: '1개를 남기고 끝남 · 더 열 수 있는 조각이 없음' })
     // 사용자가 다시 시작하면 맡긴다
     await runner.start(); await minutes(1)
     expect(opened()).toEqual(['1 PR 1', '1 PR 2', '1 PR 9'])
@@ -307,7 +307,7 @@ describe('한도 (C6)', () => {
     expect(await report()).toMatchObject({ why: expect.stringMatching(/24시간 동안.*GitHub/), merged: [], left: [] })
   })
 
-  it('앞의 일이 합쳐지기를 기다리는 동안에도 뜸하게 보고, 차례를 바꾸면 바로 본다. 24시간이 지나면 끝낸다', async () => {
+  it('앞의 일이 합쳐지기를 기다리는 동안에도 뜸하게 보고, 차례를 바꾸면 바로 본다. 그 시간은 24시간에 세지 않는다', async () => {
     specs[1]!.units[1] = 'open'
     await begin(1)
     await minutes(20 * 60)
@@ -315,9 +315,15 @@ describe('한도 (C6)', () => {
     expect((await run()).hold).toContain('합쳐지기를')
     await runner.set([P(1), P(2)]); await minutes(1)
     expect(opened()).toEqual(['2 PR 1'])
-    merge('c1'); await minutes(24 * 60 + 30)
-    expect(await run()).toBeNull()
-    expect((await report()).why).toMatch(/^2개를 남기고 끝남 · 24시간 동안.*합쳐지기를/)
+    merge('c1'); await minutes(50 * 60)
+    expect((await run()).hold).toContain('합쳐지기를')
+    expect(runner.waiting?.why).toContain('#900')
+    // 사용자를 기다린 뒤에 다른 이유로 멈추면 그때부터 24시간을 센다
+    main = 'fail'; specs[1]!.units[1] = 'merged'; await minutes(23 * 60)
+    expect(await run()).not.toBeNull()
+    expect(runner.waiting).toBeUndefined()
+    await minutes(2 * 60)
+    expect((await report()).why).toMatch(/^1개를 남기고 끝남 · 24시간 동안.*main/)
   })
 
   it('쓸 계정이 없어 멈췄으면 GitHub를 다시 읽지 않고 계정만 보다가, 풀리면 바로 연다', async () => {
@@ -408,7 +414,7 @@ describe('한도 (C6)', () => {
     set('c1', { state: 'stuck' }); await minutes(1)
     merge('c2'); await minutes(1)
     // 남긴 PR 1과 그 뒤의 PR 2
-    expect(await report()).toMatchObject({ why: '2개를 남기고 끝남 · 남은 것은 모두 사용자를 기다림', merged: [{ spec: P(2) }], left: [{ spec: P(1), unit: 'PR 1' }] })
+    expect(await report()).toMatchObject({ why: '2개를 남기고 끝남 · 더 열 수 있는 조각이 없음', merged: [{ spec: P(2) }], left: [{ spec: P(1), unit: 'PR 1' }] })
   })
 
   it('말을 보내지 못한 것도 세 번에 센다 (L6)', async () => {
@@ -511,6 +517,51 @@ describe('합치기', () => {
     set('c2', { state: 'idle', ci: 'passed', head: 'a' }); await minutes(1)
     reviews.set('c2', { running: false, found: [], error: '모델 오류' }); await minutes(1)
     expect((await report()).left[1]!.why).toContain('모델 오류')
+  })
+})
+
+describe('사용자를 기다림 (12/25 「지정한 것을 완수하면 끝」)', () => {
+  /** 고위험 조각을 검토까지 하고 합치기만 남긴다 */
+  const left = async (id: string, pr: number) => {
+    risk = 'yes'
+    set(id, { state: 'idle', ci: 'passed', head: 'a', pr }); specs[1]!.units[1] = 'open'; await minutes(1)
+    reviews.set(id, { running: false, found: [] }); await minutes(1)
+  }
+  it('고위험 조각의 합치기만 남으면 끝내지 않고 멈춰 기다리고, 사용자가 합치면 합친 것으로 옮기고 다음 조각을 연다', async () => {
+    await begin(1); await left('c1', 900)
+    const n = said.length, fresh = refreshed.length, read = reads
+    await minutes(3 * 24 * 60)
+    expect(await run()).toMatchObject({ now: null, hold: expect.stringContaining('PR 1의 PR #900을 직접 합치기를'), left: [{ kind: 'merge' }] })
+    expect(runner.waiting?.why).toContain('#900')
+    expect([said.length, refreshed.length, chats.size]).toEqual([n, fresh, 1])
+    expect(reads - read).toBeLessThan(3 * 24 * 4 + 5)
+    specs[1]!.units[1] = 'merged'; await minutes(15)
+    expect(opened()).toEqual(['1 PR 1', '1 PR 2'])
+    expect(await run()).toMatchObject({ left: [], merged: [{ unit: 'PR 1', chat: 'c1', pr: 900 }], hold: null })
+    merge('c2'); await minutes(1)
+    expect(await report()).toMatchObject({ why: '모두 마침', left: [] })
+  })
+
+  it('기다리는 동안 「시각까지」의 시각이 지나면 끝낸다. 합치지 않고 PR을 닫아도 끝낸다', async () => {
+    await runner.set([P(1)]); await runner.start(until(5)); await minutes(1); await left('c1', 900)
+    await minutes(6 * 60)
+    expect(await report()).toMatchObject({ why: '2개를 남기고 끝남 · 정한 시각이 됨', left: [{ kind: 'merge' }] })
+    specs[1] = { units: { 1: 'wait' } }; chats.clear(); reviews.clear(); await begin(1); await left('c1', 900)
+    specs[1]!.units[1] = 'wait'; await minutes(20)
+    expect((await report()).why).toBe('1개를 남기고 끝남 · 더 열 수 있는 조각이 없음')
+  })
+
+  it('답할 「정할 것」만 남아도 기다린다. 그 글이 이미 내 차례에 있어 따로 알리지 않는다', async () => {
+    await begin(1); specs[1]!.asks = ['PR 2에서 무엇을?']; merge('c1'); await minutes(30 * 60)
+    expect((await run()).hold).toContain('정할 것')
+    expect(runner.waiting).toBeUndefined()
+    specs[1]!.asks = []; await minutes(15)
+    expect(opened()).toEqual(['1 PR 1', '1 PR 2'])
+  })
+
+  it('막혀 남긴 조각이 있으면 그 명세의 상태가 바뀌어도 「모두 마침」이 아니다', async () => {
+    await begin(2); set('c1', { state: 'stuck' }); bad = { state: '확인 기다림' }; await minutes(1)
+    expect(await report()).toMatchObject({ why: '1개를 남기고 끝남 · 더 열 수 있는 조각이 없음', left: [{ kind: 'stuck' }] })
   })
 })
 

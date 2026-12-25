@@ -127,6 +127,7 @@ export abstract class EntrustedChats extends ConfirmChats {
     },
     reviewed: (id) => this.unitReviews.get(id),
     release: (id) => { if (this.unitReviews.get(id)?.running && this.held(id)) this.hold(id, false) },
+    // 상태 파일을 잃었을 때만 부른다: 어느 실행이 마지막이었는지 모르므로, 앞서 끝난 실행의 대화도 함께 끈다
     quietAll: () => { for (const c of [...this.chats.values()]) if (c.entrust && !c.typedTurn) this.entrust.quiet(c.id) },
     quiet: (id, stop) => {
       const c = this.chats.get(id)

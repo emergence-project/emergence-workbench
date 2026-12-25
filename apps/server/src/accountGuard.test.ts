@@ -9,6 +9,7 @@ import { buildApp } from './app.js'
 import { machineName } from './backup.js'
 import { readServerConfig, writeServerConfig } from './deviceServer.js'
 import { contractHeader } from './sharedContract.js'
+import { fixture } from './testkit.js'
 
 const USER = { 'x-rw-screen': '1' }, AGENTS: Record<string, string>[] = [{}, { 'x-rw-agent': 'claude-code' }, { ...USER, 'x-rw-agent': 'claude-code' }]
 const runner: AgentRunner = async function* () { yield { type: 'result', ok: true } }
@@ -55,6 +56,23 @@ describe('계정은 사용자만 바꾼다', () => {
     expect((await call('POST', at, AGENTS[1]!, { effort: 'low' })).statusCode).toBe(200)
   })
 
+  it('작업을 새 대화에 맡길 때도 콘솔 계정은 사용자만 지정하고, 이어서 할 계정은 화면에서만 정한다', async () => {
+    open()
+    const id: string = (await call('POST', '/api/claude-accounts', USER, { name: '콘솔', type: 'console' })).json().accounts[1].id
+    const repo = path.join(dir, 'sample-research'); fs.cpSync(fixture, repo, { recursive: true }); fs.mkdirSync(path.join(repo, '.git'), { recursive: true })
+    expect((await call('POST', '/api/researches', USER, { path: repo })).statusCode).toBe(200)
+    const R = '/api/researches/sample-research', start = { account: id }
+    const urls: [string, object][] = [['tasks', { title: '일', task: '계산', start }], ['tasks/x/hand-over', { start }], ['tasks/x/next', { i: 1, action: 'start', edit: { start }, baseHash: 'h' }], ['task-converts', { tasks: ['x'], start }]]
+    for (const h of AGENTS) {
+      for (const [u, body] of urls) expect((await call('POST', `${R}/${u}`, h, body)).statusCode, u).toBe(403)
+      expect((await app.inject({ method: 'PUT', url: '/api/next-accounts', headers: h, payload: { list: [] } })).statusCode).toBe(403)
+    }
+    for (const [u, body] of urls) expect((await call('POST', `${R}/${u}`, USER, body)).statusCode, u).not.toBe(403)
+    expect((await app.inject({ method: 'PUT', url: '/api/next-accounts', headers: USER, payload: { list: [] } })).statusCode).toBe(200)
+    // 계정을 지정하지 않은 에이전트의 작업은 막지 않는다
+    expect((await call('POST', `${R}/tasks`, AGENTS[1]!, { title: '에이전트의 일', task: '계산' })).statusCode).toBe(200)
+  })
+
   it('서버: 다른 컴퓨터의 앱이 맞는 기기 열쇠로 넘긴 것은 받고, 틀린 열쇠는 거절한다', async () => {
     writeServerConfig(backup, { machine: machineName(), url: 'https://studio.example.ts.net' })
     open()
@@ -73,10 +91,11 @@ describe('계정은 사용자만 바꾼다', () => {
     const all = async (h: Record<string, string>) => (await Promise.all([
       call('POST', '/api/claude-accounts/roles', h, { role: 'app', id: 'a1b2c3' }), call('POST', '/api/agent-chats', h, { rid: 'p', text: 'x', account: 'a1b2c3' }),
       call('POST', '/api/agent-chats/c1/settings', h, { account: 'a1b2c3' }), call('POST', '/api/agent-central/messages', h, { text: 'x', start: { account: 'a1b2c3' } }),
+      call('POST', '/api/agent-work/specs/take', h, { spec: '.agents/specs/1-s.md', account: 'a1b2c3' }),
     ])).map((r) => r.statusCode)
-    for (const h of AGENTS) expect(await all(h)).toEqual([403, 403, 403, 403])
+    for (const h of AGENTS) expect(await all(h)).toEqual([403, 403, 403, 403, 403])
     expect(sent).toEqual([])
-    expect(await all(USER)).toEqual([200, 200, 200, 200])
+    expect(await all(USER)).toEqual([200, 200, 200, 200, 200])
     // 계정을 지정하지 않은 것은 그대로 넘긴다
     expect((await call('POST', '/api/agent-chats/c1/settings', AGENTS[1]!, { effort: 'low' })).statusCode).toBe(200)
   })

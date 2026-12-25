@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { nextAccountsApi, type ClaudeAccounts, type NextAccountRow, type NextAccountsView } from './api'
 import { ACCOUNT_NAME, followName, pickLabel, useAccountBooks } from './AgentAccountRoles'
 import { AgentLogo } from './agentLogos'
-import { KIND_ACCOUNT, LimitBar } from './ClaudeAccountsSettings'
+import { DEFAULT_ACCOUNT, KIND_ACCOUNT, LimitBar } from './ClaudeAccountsSettings'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { moveId } from './projectProfile'
@@ -82,11 +82,19 @@ export function centralNote(s: Pick<ClaudeAccounts, 'base' | 'roles' | 'accounts
   return [s.roles.app, s.roles.feedback].some((x) => (x ?? s.base) === id) ? t('맡긴 작업을 하는 계정과 같습니다. 그 계정이 한도에 걸리면 중앙도 멈춰 다른 계정으로 옮기지 못합니다.', 'This is also the account that does the assigned work. When it hits its limit, Central stops too and cannot move the work.') : undefined
 }
 
+/** 기기 기본 로그인이 없으면 중앙 · 피드백 처리가 지금 어느 계정을 쓰는지: 추가한 계정의 쓸 곳은 앱이 정하지 않는다 */
+export function usesNote(s: Pick<ClaudeAccounts, 'base' | 'roles' | 'accounts'>): string | undefined {
+  const own = s.accounts.find((a) => a.id === DEFAULT_ACCOUNT)
+  if (!own || own.login || s.accounts.length < 2) return undefined
+  const name = (id = s.base) => s.accounts.find((a) => a.id === id)?.name ?? id, central = name(s.roles.central), feedback = name(s.roles.feedback)
+  return t(`「${own.name}」에 로그인이 없습니다. 지금 중앙은 「${central}」, 피드백 처리는 「${feedback}」 계정을 씁니다.`, `"${own.name}" is not signed in. Central now uses the account "${central}", and feedback uses "${feedback}".`)
+}
+
 /** 중앙이 쓸 계정 (12/25 사용자): 대화 종류별 설정의 「중앙」 줄과 같은 값이다. 돈이 들 수 있는 계정도 사용자는 고를 수 있다 */
 function CentralAccount() {
   const { books, err, pick } = useAccountBooks(), s = books.claude
   if (!s) return null
-  const on = s.unset?.includes('central') ? KIND_ACCOUNT : s.roles.central ?? s.base, name = t('중앙이 쓸 계정', 'Account for Central'), note = err ?? centralNote(s)
+  const on = s.unset?.includes('central') ? KIND_ACCOUNT : s.roles.central ?? s.base, name = t('중앙이 쓸 계정', 'Account for Central'), note = err ?? ([usesNote(s), centralNote(s)].filter(Boolean).join(' ') || undefined)
   return <div className="set-rows"><SetRow ui="중앙이 쓸 계정" name={name} {...(note && { note: <span className={err ? 'error-text' : 'ag-cell-sub'}>{note}</span> })}>
     <Select className="set-select" aria-label={name} value={on} onChange={(e) => pick('claude', 'central', e.target.value)}>
       <option value={KIND_ACCOUNT}>{followName('central')}</option>

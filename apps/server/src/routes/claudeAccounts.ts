@@ -36,6 +36,11 @@ export function pickOk(req: Pick<FastifyRequest, 'headers'>, why: string | undef
   if (why && !byUser(req, { ...(device && { device }) })) throw new WorkbenchError(403, t(`이 계정은 사용자가 화면에서만 고릅니다: ${why}`, `Only you can pick this account, on the screen: ${why}`))
 }
 
+/** 작업 · 블록을 맡기며 여는 새 대화(core TaskStart)의 계정도 같은 기준으로. 계정을 지정하지 않았으면 보지 않는다 */
+export function startOk(req: Pick<FastifyRequest, 'headers'>, chats: { costlyPick(c: { rid: string; agent?: string | undefined }, id: string | undefined): string | undefined } | undefined, rid: string, start: { agent?: string | undefined; account?: string | undefined } | undefined): void {
+  if (start?.account) pickOk(req, chats?.costlyPick({ rid, agent: start.agent }, start.account))
+}
+
 /** sample: 예제 모드 · 시험이면 이 컴퓨터의 실제 계정을 보이지 않는다 (그림 · CI 산출물에 남지 않게) */
 /** Codex 계정 (11/20 시안 4절)은 같은 모양으로 /api/codex-accounts에 */
 /** usage = 계정마다 Claude Code 사용량 묻기 (agentRunner.ts의 usageOf): 화면이 목록을 읽을 때 비었거나 오래된 한도를 뒤에서 하나씩 채우고, 채우면 화면에 알린다 (refreshLimits) */

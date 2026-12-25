@@ -469,7 +469,7 @@ describe('이어서 할 계정 라우트', () => {
       app.setErrorHandler((e: Error & { status?: number }, _q, r) => r.status(e.status ?? 500).send({ error: e.message }))
       const book = new ClaudeAccounts(dir, { cli: () => '/usr/bin/true', home: dir }), console_ = book.add('콘솔', 'console').accounts.at(-1)!.id
       registerNextAccounts(app, new NextAccounts(path.join(dir, 'next.json'), { claude: book }, { sample: true }), { remote: () => null, fetch })
-      const put = (list: unknown, headers = {}) => app.inject({ method: 'PUT', url: '/api/next-accounts', payload: { list }, headers })
+      const put = (list: unknown, headers: Record<string, string> = { 'x-rw-screen': '1' }) => app.inject({ method: 'PUT', url: '/api/next-accounts', payload: { list }, headers })
       expect((await app.inject('/api/next-accounts')).json()).toMatchObject({ list: [], choices: [{ id: 'default' }, { id: console_, why: expect.stringContaining('콘솔') }] })
       expect((await put([{ kind: 'claude', id: 'default', upTo: 90 }])).json()).toMatchObject({ list: [{ id: 'default', upTo: 90, used: 62 }] })
       expect((await put([{ kind: 'claude', id: console_, upTo: 80 }])).statusCode).toBe(409)

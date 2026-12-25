@@ -33,7 +33,7 @@ describe('화면의 길', () => {
       for (const act of ['start', 'stop', 'read']) expect(await call('POST', '/api/entrust/act', { act }, headers)).toBe(403)
     }
     expect((await app.inject('/api/entrust')).json()).toEqual({ list: [], run: null, report: null })
-    expect((await app.inject('/api/entrust/unread')).json()).toEqual({ at: null })
+    expect((await app.inject('/api/entrust/unread')).json()).toEqual({ at: null, wait: null })
     await app.close()
   })
 
