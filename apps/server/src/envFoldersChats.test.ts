@@ -7,13 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EnvFoldersView } from '@rw/core/contract/envFolders'
 import { AgentChats, type AgentRunner, type RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
-import type { ChatFolders, Wall } from './envFolders.js'
+import { WallError, type ChatFolders, type Wall } from './envFolders.js'
 
 const wallOf = (f: ChatFolders): Wall => ({ closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [...f.read, ...f.write], write: f.write })
 
 describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의 대화 (C4)', () => {
-  let dir = '', sets: Record<string, ChatFolders> = {}, seen: RunInput[] = [], ended = 0, go: (() => void) | undefined, walled = true, tasks = 0
+  let dir = '', sets: Record<string, ChatFolders> = {}, seen: RunInput[] = [], ended = 0, go: (() => void) | undefined, walled = true, tasks = 0, fail: Error | undefined
   const runner: AgentRunner = async function* (input) {
+    if (fail) throw fail
     seen.push(input)
     if (walled) input.onSandbox?.(true, true, wallOf(input.folders!))
     yield { type: 'session', id: `s${seen.length}` }
@@ -32,7 +33,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
   }
   let chats: AgentChats
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-envc-')); seen = []; ended = 0; go = undefined; walled = true; tasks = 0
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-envc-')); seen = []; ended = 0; go = undefined; walled = true; tasks = 0; fail = undefined
     sets = { p: { read: ['/x/a', '/x/b'], write: [], files: [] }, _central: { read: ['/x/a', '/x/b'], write: [], files: [] } }
     chats = new AgentChats({ dir, runner, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => ['/x/b'], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]! })
   })
@@ -89,6 +90,28 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     chats.send(p, { text: '셋째' })
     await vi.waitFor(() => expect(texts(p)).toEqual(['refused', 'refused', 'read']))
     expect(seen.length).toBe(2)
+  })
+  it('스킬 폴더나 다른 환경의 폴더만 바뀌면 다시 열지 않고, 폴더를 추가해도 뒤에서 명령이 돌면 끝난 뒤에 다시 연다', async () => {
+    tasks = 1; sets.p = { read: ['/x/a'], write: [], files: [] }
+    const p = await open('p'); await idle(p)
+    sets.p = { read: ['/x/a'], write: [], files: ['/s'], roots: ['/r'] }
+    chats.foldersChanged(); expect(ended).toBe(0)
+    sets.p = { ...sets.p, read: ['/x/a', '/x/b'] }
+    chats.foldersChanged(); chats.send(p, { text: '둘째' }); await new Promise((r) => setTimeout(r, 20))
+    expect([seen.length, ended]).toEqual([1, 0])
+    tasks = 0; go!()
+    await vi.waitFor(() => expect(texts(p)).toEqual(['refused', 'refused']))
+    await idle(p); chats.send(p, { text: '셋째' })
+    await vi.waitFor(() => expect(texts(p).at(-1)).toBe('read')); expect(seen.length).toBe(2)
+  })
+  it('「읽기」로 낮춘 폴더는 대화에 한 번 알리고, 벽을 세우지 못해 열지 않은 것은 비정상 종료로 세지 않는다', async () => {
+    sets.p = { read: ['/x/b'], write: [], files: [], lowered: [{ path: '/x/b', why: 'WHY' }] }
+    const p = await open('p'); await idle(p); chats.send(p, { text: '둘째' }); await vi.waitFor(() => expect(texts(p)).toHaveLength(2))
+    const errors = (id: string) => chats.get(id)!.items.flatMap((i) => (i.kind === 'error' ? [[i.text, !!i.crash]] : []))
+    expect(errors(p)).toEqual([['/x/b: WHY', false]])
+    fail = new WallError(409, 'OLD'); const q = await open('p'); await vi.waitFor(() => expect(chats.get(q)!.state).toBe('error'))
+    expect(errors(q)).toEqual([['OLD', false]])
+    fail = new Error('X'); const r = await open('p'); await vi.waitFor(() => expect(chats.get(r)!.state).toBe('error')); expect(errors(r)).toEqual([['X', true]])
   })
   it('벽을 세우지 않은 대화는 폴더가 바뀌어도 닫지 않고 전과 같이 판정한다 (C8)', async () => {
     walled = false

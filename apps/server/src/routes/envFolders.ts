@@ -5,7 +5,7 @@ import type { Chat } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/envFolders'
 import { appFile } from '../agentPaths.js'
 import { parseBody, replies } from '../contract.js'
-import { bansOf, chatFoldersOf, checkFolder, folderProblem, wallsHere, type Bans, type ChatFolders } from '../envFolders.js'
+import { bansOf, chatFoldersOf, checkFolder, folderProblem, loweredWhy, scanAdded, wallsHere, type Bans, type ChatFolders } from '../envFolders.js'
 import { appBoxOn } from '../appBox.js'
 import { t } from '../i18n.js'
 import { startRoot } from '../workFolder.js'
@@ -31,9 +31,10 @@ export function envFoldersOf(ctx: RouteContext, c: Pick<Chat, 'rid' | 'scope'>, 
 
 export function registerEnvFolders(app: FastifyInstance, ctx: RouteContext): void {
   const { registry } = ctx
-  const view = (): C.EnvFoldersView => {
+  const view = async (): Promise<C.EnvFoldersView> => {
+    await scanAdded(registry.envFolders)
     const bans = bansHere(ctx)
-    return { envs: CHAT_ENVS.map((env) => ({ env, walls: wallsHere() && (env !== 'app' || appBoxOn()), folders: (registry.envFolders[env] ?? []).map((f) => { const problem = folderProblem(f, bans); return { ...f, ...(problem && { problem }) } }) })) }
+    return { envs: CHAT_ENVS.map((env) => ({ env, walls: wallsHere() && (env !== 'app' || appBoxOn()), folders: (registry.envFolders[env] ?? []).map((f) => { const problem = folderProblem(f, bans), lowered = problem ? undefined : loweredWhy(f); return { ...f, ...(problem && { problem }), ...(lowered && { lowered }) } }) })) }
   }
   const userOnly = (req: FastifyRequest) => {
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('환경의 폴더는 사용자만 추가하고 제거합니다. 에이전트 도구로는 바꾸지 못합니다', 'Only the user adds or removes the folders of an environment. An agent tool cannot change them'))
@@ -41,7 +42,7 @@ export function registerEnvFolders(app: FastifyInstance, ctx: RouteContext): voi
   app.get('/api/settings/env-folders', replies(C.EnvFoldersView), async (): Promise<C.EnvFoldersView> => view())
   app.post('/api/settings/env-folders', replies(C.EnvFoldersView), async (req): Promise<C.EnvFoldersView> => {
     userOnly(req)
-    const b = parseBody(C.AddFolderBody, req.body), f = checkFolder(b.path, b.access, b.env, bansHere(ctx)), now = registry.envFolders
+    const b = parseBody(C.AddFolderBody, req.body), f = await checkFolder(b.path, b.access, b.env, bansHere(ctx)), now = registry.envFolders
     const had = now[b.env] ?? []
     registry.setEnvFolders({ ...now, [b.env]: had.some((x) => x.path === f.path) ? had.map((x) => (x.path === f.path ? f : x)) : [...had, f] })
     ctx.agentChats?.foldersChanged()

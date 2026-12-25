@@ -20,9 +20,9 @@ code: [apps/web/src/EnvFolders.tsx, apps/server/src/routes/envFolders.ts, apps/s
 - **내가 추가한 폴더**는 「추가」로 넣습니다. 다른 환경에 추가한 폴더는 메뉴에서 바로 고르고(「읽기」로 들어감), 새 폴더는 「폴더 고르기…」의 창에서 경로를 적거나 Finder에서 고릅니다.
   - 접근은 「읽기」와 「읽기와 수정」입니다. 줄의 고르기로 바꿉니다. 중앙은 「읽기」만 됩니다.
   - 추가할 수 없는 폴더는 창에 이유가 보입니다. 무엇을 거절하는지는 [명령의 OS 격리](#/about/promises/command-sandbox)에 있습니다.
-  - 추가한 뒤 없어지거나 쓸 수 없게 된 폴더는 「쓰이지 않음」과 이유가 줄에 보입니다.
+  - 추가한 뒤 없어지거나 쓸 수 없게 된 폴더는 「쓰이지 않음」과 이유가 줄에 보입니다. 안에 폴더가 너무 많아져 「읽기」로 낮춘 폴더도 이유가 보이고, 수를 셀 때 읽기 폴더로 셉니다.
   - 제거하면 목록에서만 빠지고 폴더는 그대로 있습니다.
-- 추가한 폴더는 열린 대화도 다음 지시부터 씁니다. 제거하면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫습니다. 다음 차례부터 막힙니다.
+- 추가한 폴더는 열린 대화도 다음 지시부터 씁니다. 뒤에서 도는 명령이 있으면 그 명령이 끝난 뒤의 지시부터입니다. 제거하면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫습니다. 다음 차례부터 막힙니다.
 - 격리가 걸리지 않는 환경은 목록에 「격리 없음」이 보이고, 연 쪽에 폴더 목록이 쓰이지 않는다고 적습니다. 앱 개발은 [대화 기본 설정](#/about/settings/conversation-defaults)에서 격리를 켭니다.
 - 지금은 맥에서 격리된 Claude 대화만 이 목록을 따릅니다.
 - 값은 이 컴퓨터의 설정 파일(`config.yaml`)에 있고 다른 컴퓨터와 맞추지 않습니다. 개인 저장소를 정해 두었으면 그 파일의 사본이 이 컴퓨터의 자리에 백업되므로, 폴더 경로도 비공개 개인 저장소에 올라갑니다. 연구 저장소에는 올라가지 않습니다.
@@ -54,9 +54,9 @@ code: [apps/web/src/EnvFolders.tsx, apps/server/src/routes/envFolders.ts, apps/s
 - **Folders added by you** go in with "Add". A folder already added to another environment can be picked from the menu (it goes in as Read), and "Choose a folder…" opens a dialog where you type a path or choose it in Finder.
   - Access is Read, or Read and edit. The selector in the row changes it. Central takes Read only.
   - A folder that cannot be added shows the reason in the dialog. What is refused is listed in [OS isolation for commands](#/about/promises/command-sandbox).
-  - A folder that later disappears or becomes unusable shows "Not used" and the reason in its row.
+  - A folder that later disappears or becomes unusable shows "Not used" and the reason in its row. A folder lowered to Read because it now has too many folders inside also shows the reason and counts as a folder that is read.
   - Removing takes it off the list only; the folder itself is unchanged.
-- Open conversations use an added folder from the next message. When a folder is removed, a resting conversation closes at once, and a working one closes after its current turn and its background commands end. The folder is blocked from the next turn.
+- Open conversations use an added folder from the next message, or from the first message after their background commands end. When a folder is removed, a resting conversation closes at once, and a working one closes after its current turn and its background commands end. The folder is blocked from the next turn.
 - An environment without isolation shows "Not isolated" in the list, and its page says the folder list is not used. For App development, isolation is turned on in [Conversation defaults](#/about/settings/conversation-defaults).
 - For now only isolated Claude conversations on a Mac follow this list.
 - The values are in this computer's settings file (`config.yaml`) and are not matched with other computers. If you set a personal repository, a copy of that file is backed up in this computer's place there, so the folder paths go to that private repository too. They are not pushed to a research repository.

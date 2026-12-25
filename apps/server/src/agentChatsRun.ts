@@ -10,7 +10,7 @@ import { isLeanProject } from './agentCache.js'
 export { answerQuestions } from './agentQuestions.js'
 import { boxedClone } from './appBox.js'
 import { inGitBox } from './gitBox.js'
-import { appEnv, personalReadable } from './appWorktree.js'
+import { appEnv } from './appWorktree.js'
 import { protectedNote, readProtectedList } from './protectedList.js'
 import { andAuto, autoOf, reviewersOf, type AgentSettings } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
@@ -21,7 +21,8 @@ import type { RunInput, ToolDecision, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
 import { askBase, matchOf } from './agentAskRestore.js'
 import { ownOutputs } from './agentOwnOutput.js'
-import { foldersLost, realAt, wallBrief, walls, type ChatFolders, type Wall } from './envFolders.js'
+import { foldersAt, WallError, walls, type Wall } from './envFolders.js'
+import { AgentChatsFolders } from './agentChatsFolders.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { RISK_KEY, type MergeRisk } from './highRisk.js'
 import { unreadShape, weighCard } from './critical.js'
@@ -32,7 +33,7 @@ import { boxedCommand, boxedResult, trimBoxed } from './agentBoxedLog.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
-import { AgentChatsBase, type Answer, keptPlan, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, rowOf, STALE_MS, wireOf } from './agentChatsBase.js'
+import { type Answer, keptPlan, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, rowOf, STALE_MS, wireOf } from './agentChatsBase.js'
 import { type MessageState, messageStateOf, withdrawFrom } from './agentChatsWithdraw.js'
 import { limitLeft } from './agentMockupAsk.js'
 import { apiLimitNotice } from './agentApiLimit.js'
@@ -43,7 +44,7 @@ import { sandboxReady } from './agentIsolation.js'
 import type { GuideKind } from './agentGuide.js'
 
 /** 차례 하나 돌리기와 끝난 뒤 처리 (agentChats.ts에서 나눔) */
-export abstract class AgentChatsRun extends AgentChatsBase {
+export abstract class AgentChatsRun extends AgentChatsFolders {
   /**
    * 에이전트가 터미널 출력을 읽었다는 기록 (12/14 피드백 19:34 2단계 안 A, routes/terminal.ts): 그 도구 줄(terminal_read)의 요약을
    * 「터미널 출력 n줄 읽음 · 가린 줄 m」으로 바꾼다. 도구 줄이 없으면(앱 밖에서 부름) 새 줄로 남긴다
@@ -167,12 +168,13 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         }
       } else p = this.deps.project(c.rid)
       // 앱 고치기 대화는 작업 폴더만, 피드백을 맡았으면 피드백 폴더(그림)와 개인 저장소의 공개용 자리(personalReadable)도 묻지 않고 읽는다
-      const readable = app ? (c.feedback ? [...(this.deps.feedback ? [this.deps.feedback.dir] : []), ...personalReadable(app.personal)] : []) : this.deps.readable().filter((d) => d !== p.repo)
+      const readable = app ? this.feedbackPlaces(c) : this.deps.readable().filter((d) => d !== p.repo)
       const mode = c.mode
       // 실행기가 OS 격리를 걸었다고 알릴 때까지는 격리 밖으로 본다 (Codex · Gemini 실행기는 알리지 않는다)
       let sandboxed = false, sandboxUp = false, wall: Wall | undefined
-      const folders = this.foldersOf(c)
-      const reads = folders && (c.agent ?? 'claude-code') === 'claude-code' && walls(p.repo, !!app) ? { folders: wallBrief(!!app, c.write === 'read', folders) } : {}
+      if (this.deps.scanFolders) await this.deps.scanFolders()
+      const asked = this.foldersOf(c), folders = asked && { ...asked, ...foldersAt(asked, p.repo) }
+      const reads = folders && (c.agent ?? 'claude-code') === 'claude-code' && walls(p.repo, !!app) ? { folders: this.wallText(c, folders) } : {}
       // write · mode는 연 때의 값과 대화의 지금 값 가운데 좁은 쪽 (12/1 재검토: 차례 사이에 설정을 좁혀 대화 값을 낮췄는데 SDK가 가져간 지시로 같은 세션이 이어 가도
       // 옛 값으로 돌지 않게. 넓히는 것은 다음 세션부터). auto도 대화의 한 벌(write · mode · auto)과 연 때 mode의 한 벌 가운데 좁은 쪽 (agentTrustNarrow.ts)
       let opened = { write: c.write, mode }
@@ -340,7 +342,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         // 자동 요약 뒤 과제 · 결정을 다시 붙인다 (12/1 피드백 「하위 대화」). 중앙은 오래 이어 가는 대화라 첫 지시가 과제가 아니어서 뺀다
         ...(c.rid !== CENTRAL_RID && { anchor: () => anchorOf(c.items) }),
         canUseTool,
-        onSandbox: (on, up, w) => { sandboxed = on; sandboxUp = !!up; wall = w; if (w && folders) session.folders = folders },
+        onSandbox: (on, up, w) => { sandboxed = on; sandboxUp = !!up; wall = w; if (w && asked && folders) { session.folders = asked; this.wallNotes(c, p.repo, folders) } },
         signal: abort.signal,
         inbox,
         ...(c.sessionId && c.resumeAt && { resumeAt: c.resumeAt }),
@@ -410,7 +412,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       else {
         ended = 'error'
         const msg = e instanceof Error ? e.message : String(e)
-        c.items.push({ kind: 'error', at: now(), text: (apiLimitNotice(msg) ?? msg).slice(0, MAX_TEXT), crash: true }) // 프로세스가 비정상으로 끝남: 중앙이 알린다 (agentCrash.ts)
+        c.items.push({ kind: 'error', at: now(), text: (apiLimitNotice(msg) ?? msg).slice(0, MAX_TEXT), ...(!(e instanceof WallError) && { crash: true }) }) // 프로세스가 비정상으로 끝남: 중앙이 알린다 (agentCrash.ts)
       }
     } finally {
       if (limit) clearTimeout(limit)
@@ -465,24 +467,6 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     const s = this.sessions.get(c.id)
     if (s) this.close(s)
     return true
-  }
-  /** 이 대화의 환경이 정한 폴더 (명세 138). 앱 개발 대화가 피드백을 맡았으면 그 그림과 개인 저장소의 공개용 자리도 읽는다. 바깥 자리를 고칠 수 있는지(lent)도 함께 */
-  protected foldersOf(c: Stored): (ChatFolders & { lent: boolean }) | undefined {
-    const f = this.deps.folders?.(c), app = this.workOf(c)
-    if (!f) return undefined
-    const more = app && c.feedback ? [...(this.deps.feedback ? [this.deps.feedback.dir] : []), ...personalReadable(app.personal)] : []
-    return { ...f, read: [...new Set([...f.read, ...more.map(realAt)])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length }
-  }
-  /** 열어 둔 에이전트의 벽이 지금 환경의 폴더와 같은가. 벽을 세우지 않은 에이전트는 늘 같다고 본다 */
-  protected sameFolders(c: Stored, s: Session): boolean { return !s.folders || JSON.stringify(s.folders) === JSON.stringify(this.foldersOf(c)) }
-  /** 환경의 폴더가 바뀐 뒤 (명세 138): 폴더를 잃은 쉬는 에이전트는 바로 닫고, 일하거나 뒤에서 명령이 도는 에이전트는 그것이 끝난 뒤 닫는다. 더하기만 했으면 다음 지시 때 다시 연다 (sameFolders) */
-  foldersChanged(): void {
-    for (const [id, s] of this.sessions) {
-      const c = this.chats.get(id), now = c && s.folders && this.foldersOf(c)
-      if (!c || !s.folders || !now || !foldersLost(s.folders, now)) continue
-      if (!this.settled(c)) s.stale = true
-      else this.close(s)
-    }
   }
   /** 에이전트에게 가는 말 앞에 붙일 권한 안내 (한 번만). 에이전트에게 넘기는 자리(run · pushNoted)에서만 꺼낸다: 보내다 실패해도 사라지지 않게 */
   protected takeTrustNote(c: Stored, prompt: string): string {

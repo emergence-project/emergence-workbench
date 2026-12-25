@@ -9,11 +9,11 @@ const Env = z.enum(CHAT_ENVS)
 export const FolderAccess = z.enum(['read', 'write'])
 
 /**
- * GET /settings/env-folders, 그리고 더하기 · 빼기의 답. problem = 지금 쓰이지 않는 까닭 (없어짐 · 링크로 바뀜 · 더할 수 없는 폴더가 됨).
+ * GET /settings/env-folders, 그리고 더하기 · 빼기의 답. problem = 지금 쓰이지 않는 까닭 (없어짐 · 링크로 바뀜 · 더할 수 없는 폴더가 됨). lowered = 「읽기와 수정」이지만 지금은 「읽기」로만 쓰이는 까닭.
  * walls = 그 환경의 Claude 대화에 격리가 걸려 폴더가 쓰이는가 (맥이 아니거나 격리를 껐으면 거짓)
  */
 export const EnvFoldersView = z.object({
-  envs: z.array(z.object({ env: Env, walls: z.boolean(), folders: z.array(z.object({ path: z.string(), access: FolderAccess, problem: z.string().optional() }).strict()) }).strict()),
+  envs: z.array(z.object({ env: Env, walls: z.boolean(), folders: z.array(z.object({ path: z.string(), access: FolderAccess, problem: z.string().optional(), lowered: z.string().optional() }).strict()) }).strict()),
 }).strict()
 export type EnvFoldersView = z.infer<typeof EnvFoldersView>
 

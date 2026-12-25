@@ -8,7 +8,7 @@ import { devReportOn } from '../agentGuide.js'
 import { sandboxReady } from '../agentIsolation.js'
 import { appBoxOn } from '../appBox.js'
 import { parseBody, replies } from '../contract.js'
-import { wallsHere } from '../envFolders.js'
+import { scanAdded, wallsHere } from '../envFolders.js'
 import { agentLang, t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
@@ -31,12 +31,14 @@ export function registerAgentEnvironments(app: FastifyInstance, ctx: RouteContex
     ...(wallsHere() && { folders: (c) => envFoldersOf(ctx, c, []) }),
   })
   app.get('/api/agent-environments', replies(C.AgentEnvironments), async (): Promise<C.AgentEnvironments> => {
+    await scanAdded(registry.envFolders)
     const o = envOpts()
     const envs = await Promise.all(C.AGENT_ENVS.map((id) => agentEnvironment(id, o)))
     return { envs: envs.map((e) => ({ id: e.id, files: e.files.length, chars: e.chars, tokens: e.tokens })), docs: guideDocs(undefined, o.devReport) }
   })
   app.get('/api/agent-environments/env', replies(C.AgentEnvironment), async (req): Promise<C.AgentEnvironment> => {
     const q = parseBody(C.AgentEnvironmentQuery, req.query)
+    await scanAdded(registry.envFolders)
     return agentEnvironment(q.id, envOpts(q.project))
   })
 }

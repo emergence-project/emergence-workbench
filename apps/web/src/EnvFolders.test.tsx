@@ -22,6 +22,7 @@ describe('환경의 폴더 화면', () => {
     const n = (e: Env) => folderCounts(e).match(/\d+/g)!.map(Number)
     expect(n(env('central'))).toEqual([3])
     expect(n(env('project', [data]))).toEqual([1, 3])
+    expect(n(env('project', [{ ...data, access: 'write', lowered: 'MANY' }]))).toEqual([1, 3]); expect(one(env('project', [{ ...data, access: 'write', lowered: 'MANY' }]))).toContain('MANY')
     expect(n(env('app', [{ ...data, access: 'write' }, { path: '/b', access: 'read', problem: 'x' }]))).toEqual([2, 2])
   })
   it('환경 하나: 앱이 정한 폴더는 바꿀 수 없고, 추가한 폴더만 범위를 고르고 제거한다', () => {

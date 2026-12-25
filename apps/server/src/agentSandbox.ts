@@ -153,6 +153,23 @@ const GIT_KEPT = ['hooks', 'config', 'config.worktree', 'commondir', 'modules', 
 /** 대소문자를 가리지 않는 무늬 (hooks → [hH][oO][oO][kK][sS]) */
 const foldCase = (s: string) => s.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`)
 
+/** 이름을 무늬로: 무늬 앞의 폴더는 격리가 옮기거나 지우지도 못하게 하므로, 곁 폴더가 거기에 걸리지 않게 글자 하나를 [x]로 적는다 */
+const asGlob = (n: string) => { const s = n.replace(/[*?[\]]/g, '?'); return s.includes('?') ? s : s.replace(/[A-Za-z0-9]/, (c) => `[${c}]`) }
+/**
+ * 추가한 「읽기와 수정」 폴더(d) 안의 다른 저장소의 .git을 막는 무늬. 이 대화의 저장소(keep)만 뺀다: 거기서는 커밋이 되어야 하고, 그 훅 · 설정은 위의 칸들이 막는다.
+ * 격리의 무늬에는 「이것만 빼고」가 없어 곁의 폴더를 하나씩 적는다. 대화를 연 뒤에 생긴 곁 폴더의 .git은 훅 · 설정만 막는다
+ */
+function othersGit(d: string, keep: string[], top = true): string[] {
+  const dot = foldCase('.git'), own = top || keep.includes(d) ? [] : [path.join(d, dot)]
+  if (!keep.some((k) => k !== d && isUnder(k, d))) return [...own, `${d}/*/**/${dot}`]
+  let names: string[] = []
+  try { names = fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name.toLowerCase() !== '.git').map((e) => e.name) } catch { /* 없는 폴더 */ }
+  const on = (n: string) => keep.some((k) => isUnder(k, path.join(d, n))), aside = names.filter((n) => !on(n))
+  // 곁의 폴더가 아주 많으면 저장소인 것만 (격리 설정은 명령 줄로 넘어가 길이에 한도가 있다)
+  return [...own, ...names.filter(on).flatMap((n) => othersGit(path.join(d, n), keep, false)), ...(aside.length > 300 ? aside.filter((n) => fs.existsSync(path.join(d, n, '.git'))) : aside).map((n) => `${d}/${asGlob(n)}/**/${dot}`),
+    ...(top ? GIT_KEPT.map((k) => `${d}/*/**/${dot}/${foldCase(k)}`) : [])]
+}
+
 export interface SandboxInput {
   cwd: string
   readable: string[]
@@ -225,10 +242,10 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   const own = o.session && SESSION_ID.test(o.session) ? [...sessionDirs(claudeDir, o.cwd, o.session), path.join(claudeDir, 'session-env', o.session)] : []
   const allowRead = [...(o.app ? [cwd] : []), ...CLAUDE_OPEN.map((d) => path.join(claudeDir, d)), ...own]
   const up = o.ready ?? sandboxReady(env).ready, wall = up ? o.wall : undefined
-  // 추가한 「읽기와 수정」 폴더: 작업 폴더처럼 git의 훅 · 설정은 쓰지 못한다. .git이 폴더가 아니면 그것과 가리키는 git 폴더를 통째로, 하위 저장소의 .git도 막는다
+  // 추가한 「읽기와 수정」 폴더: 작업 폴더처럼 git의 훅 · 설정은 쓰지 못한다. .git이 폴더가 아니면 그것과 가리키는 git 폴더를 통째로, 다른 저장소의 .git도 막는다
   const kept = (wall?.write ?? []).flatMap((d) => {
     const g = gitDirsOf(d)
-    return [`${d}/*/**/${foldCase('.git')}`, ...(!g.commonDir ? [path.join(d, foldCase('.git'))] : gitNotDir(d) ? [path.join(d, '.git'), path.join(d, foldCase('.git')), g.gitDir!, g.commonDir] : GIT_KEPT.flatMap((k) => [path.join(g.commonDir!, k), path.join(g.commonDir!, foldCase(k))]))]
+    return [...othersGit(d, [cwd, ...(worktree ? [path.dirname(commonDir!)] : [])]), ...(!g.commonDir ? [path.join(d, foldCase('.git'))] : gitNotDir(d) ? [path.join(d, '.git'), path.join(d, foldCase('.git')), g.gitDir!, ...(g.commonDir === commonDir ? [] : [g.commonDir])] : GIT_KEPT.flatMap((k) => [path.join(g.commonDir!, k), path.join(g.commonDir!, foldCase(k))]))]
   })
   return {
     enabled: true,

@@ -37,7 +37,7 @@ const ENVS: Record<ChatEnv, { name: string; who: string; fixed: readonly Fixed[]
   app: {
     name: t('앱 개발', 'App development'), who: t('앱 개발 · 피드백 처리 대화가 씁니다.', 'Used by app development and feedback conversations.'),
     fixed: [[t('대화의 작업 폴더', "The conversation's work folder"), t('대화마다 다릅니다', 'Differs per conversation'), 'write'],
-      [t('앱 저장소', 'App repository'), t('앱 코드의 정본', "The original of the app's code"), 'read'], TOOLS],
+      [t('앱 작업 폴더', 'App work folder'), t('설정한 작업 폴더. 없으면 앱 폴더', 'The work folder you set, or the app folder if none is set'), 'read'], TOOLS],
   },
 }
 
@@ -46,7 +46,7 @@ const nameOf = (p: string) => p.split('/').filter(Boolean).pop() ?? p
 
 /** 환경 하나의 폴더 수: 지금 쓰이는 것만 센다 */
 export function folderCounts(e: Env): string {
-  const all: Access[] = [...ENVS[e.env].fixed.map((f) => f[2]), ...e.folders.filter((f) => !f.problem).map((f) => f.access)]
+  const all: Access[] = [...ENVS[e.env].fixed.map((f) => f[2]), ...e.folders.filter((f) => !f.problem).map((f) => f.lowered ? 'read' as const : f.access)]
   const n = (a: Access) => all.filter((x) => x === a).length
   return [...(n('write') ? [t(`수정 폴더 ${n('write')}`, `Folders to edit ${n('write')}`)] : []), t(`읽기 폴더 ${n('read')}`, `Folders to read ${n('read')}`)].join(' · ')
 }
@@ -116,7 +116,7 @@ export function EnvOne({ e, others, onSaved }: { e: Env; others: Env[]; onSaved(
       <div className="set-group-h">{t('내가 추가한 폴더', 'Added by you')}</div>
       <div className="set-group">
         {e.folders.map((f) => <SetRow key={f.path} ui="추가한 폴더" item={nameOf(f.path)} name={nameOf(f.path)} desc={<span className="mono env-path" title={f.path}>{short(f.path)}</span>}
-          note={f.problem && <div className="error-text">{t('쓰이지 않음', 'Not used')}: {f.problem}</div>}>
+          note={(f.problem ?? f.lowered) && <div className="error-text">{f.problem ? `${t('쓰이지 않음', 'Not used')}: ${f.problem}` : f.lowered}</div>}>
           <div className="ag-review-ctl">
             {e.env === 'central' ? <span className="muted ag-always">{ACCESS.read}</span>
               : <Select className="set-select" data-ui="폴더 접근" aria-label={t(`${nameOf(f.path)}의 접근`, `Access to ${nameOf(f.path)}`)} value={f.access} disabled={busy} onChange={(x) => { remove.reset(); add.mutate({ path: f.path, access: x.target.value === 'write' ? 'write' : 'read' }) }}>

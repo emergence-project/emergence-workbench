@@ -151,6 +151,8 @@ export interface AgentChatsDeps extends OtherRunners {
   extraDirs: () => string[]
   /** 대화의 환경이 정한 폴더 (명세 138, routes/agentChats.ts). 없으면(시험) 벽을 세우지 않는다 */
   folders?: (c: Pick<Chat, 'rid' | 'scope'>) => ChatFolders
+  /** 대화를 열기 전에 추가한 폴더를 훑어 둔다 (envFolders.ts scanAdded) */
+  scanFolders?: () => Promise<void>
   /** 대화가 바뀌면 (화면 알림) */
   notify: (chat: ChatRow) => void
   /** 쓰는 중인 글을 화면에 (대화 파일은 쓰지 않는다) */
