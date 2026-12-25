@@ -17,7 +17,7 @@ export function shellCommand(lang: string, text: string): string | null {
 }
 
 /** 클립보드에 쓴다. 안전하지 않은 주소(http로 연 원격 화면)에서는 navigator.clipboard가 없어 고른 글 복사로 */
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   if (navigator.clipboard) return navigator.clipboard.writeText(text).then(() => true, () => false)
   const ta = document.createElement('textarea')
   ta.value = text

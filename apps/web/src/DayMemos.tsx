@@ -36,8 +36,9 @@ export function DayMemos() {
   const [editing, setEditing] = useState<string | null>(null)
   const [editText, setEditText] = useState('')
   const [busy, setBusy] = useState(false)
-  // 칸보다 길면 들어가는 메모만, 나머지는 머리줄 「메모 n개 더 보기」로 편다 (12/6 「더 보기로 통일」). 끝낸 메모 줄은 숨기기만
-  const fit = useClip('.memo-rows > li', '.memo-done > summary')
+  // 칸보다 길면 들어가는 메모만, 나머지는 머리줄 「메모 n개 더 보기」로 편다 (12/6 「더 보기로 통일」). 끝낸 메모 줄은 숨기기만.
+  // 접힌 「끝냄 n」 안의 줄은 칸 밖에 자리가 잡혀도 세지 않는다: 숨긴 메모가 없는데 「1개 더 보기」가 떴다 (12/26)
+  const fit = useClip('.memo-rows:not(.memo-done > ul) > li, .memo-done[open] > .memo-rows > li', '.memo-done > summary')
   const data = q.data
   if (!data?.on) return null
 

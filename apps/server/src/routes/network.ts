@@ -8,7 +8,7 @@ import { parseBody, replies } from '../contract.js'
 import { repeat } from '../scheduler.js'
 import { listMaterials, parseBib, type BibEntry } from '../materials.js'
 import { listRecords } from '../comments.js'
-import { freshCount, markPapers, photoFile, photoStamp, readPeoplePapers, refreshPersonPapers, searchS2Authors } from '../peoplePapers.js'
+import { freshCount, markPapers, movePerson, photoFile, photoStamp, readPeoplePapers, refreshPersonPapers, searchS2Authors } from '../peoplePapers.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
@@ -118,7 +118,17 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
 
   /** 네트워킹에서 더한 사람 목록 전체를 바꾼다 (저자와 소속은 그대로) */
   app.put('/api/network/people', replies(C.PeopleList), async (req): Promise<C.PeopleList> => {
-    registry.setPeople(parseBody(C.SavePeopleBody, req.body).people)
+    const body = parseBody(C.SavePeopleBody, req.body)
+    // 같은 이름이 둘이면 목록을 정리할 때 뒤의 사람이 말없이 사라진다 (12/26: 이름을 다른 사람과 같게 고치면 그 사람을 잃었다)
+    const names = new Map<string, string>()
+    for (const p of body.people) {
+      if (!p.name.trim()) continue
+      const id = personId(p.name), first = names.get(id)
+      if (first) throw new WorkbenchError(409, t(`같은 이름의 사람이 이미 있습니다: ${first}`, `A person with this name already exists: ${first}`))
+      names.set(id, p.name)
+    }
+    registry.setPeople(body.people)
+    if (body.renamed) movePerson(configDir, body.renamed.from, body.renamed.to)
     return { people: people() }
   })
 

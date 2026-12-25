@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ChatRow, FeedbackItem } from './api'
 import { isUnseenIn, type Seen } from './agentSeen'
 import type { RuleRow } from '@rw/core/contract/rules'
 import { emptyBanners, nextBanners } from './bannerQueue'
 import { NEED_FIRST, NEWS_FIRST, needCount, noticesOf, sectionsOf, unread, type Notice } from './NoticeBell'
 import { newSuggestions } from './network/Suggestions'
+
+const opened = vi.hoisted(() => [] as unknown[])
+vi.mock('./openRecord', () => ({ openRecord: (r: unknown) => { opened.push(r) } }))
 
 const now = Date.parse('2026-11-20T12:00:00Z')
 const chat = (id: string, state: ChatRow['state'], o: Partial<ChatRow> = {}) =>
@@ -218,5 +221,13 @@ describe('다시 볼 날이 된 실험 · 규칙 (12/1 사용자 결정 「둘 �
     const first = nextBanners(emptyBanners(), [], { ready: true, inView: true, now })
     const next = nextBanners(first, noticesOf({ reviews }, now), { ready: true, inView: true, now: now + 60_000 })
     expect(next.banners).toEqual([])
+  })
+})
+
+describe('기록 알림 (12/26)', () => {
+  it('누르면 기록 화면의 맨 위가 아니라 그 기록을 연다', () => {
+    const r = { rid: 'p1', target: 'note-a', source: 'a/note.md', title: 'A', id: 'c-20261119-0900-ab', kind: '질문' as const, by: 'claude', body: '물음' }
+    noticesOf({ records: [r] }, now)[0]?.open?.()
+    expect(opened).toEqual([{ rid: 'p1', target: 'note-a', id: 'c-20261119-0900-ab', source: 'a/note.md' }])
   })
 })

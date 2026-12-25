@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import type { BlockStatus } from '@rw/core'
-import { api, commentsApi, notesApi, tasksApi, type NoteRow, type ResearchListItem } from '../api'
+import { api, commentsApi, notesApi, type NoteRow, type ResearchListItem } from '../api'
 import { Card, CardTitle } from '../parts/Card'
 import { CardDescription } from '../parts/cardParts'
 import { projectColor } from '../format'
@@ -20,6 +20,7 @@ import { TaskCard } from '../WorkTasks'
 import { Empty } from '../parts/Empty'
 import { Segmented } from '../parts/Segmented'
 import { TextButton } from '../parts/Button'
+import { scanTasks } from '../projectQueries'
 
 /**
  * 폰의 프로젝트 탭 (10/31 폰 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop, 2단계 "프로젝트와 노트 읽기"):
@@ -184,7 +185,7 @@ function Records({ rid }: { rid: string }) {
 
 /** 맡긴 일: 판단할 것 먼저(맥의 작업 탭과 같은 카드). 누르면 펼쳐 결과와 판단 버튼 */
 function Tasks({ rid, onSaved }: { rid: string; onSaved(m: string): void }) {
-  const query = useQuery({ queryKey: qk.tasks(rid), queryFn: () => tasksApi(rid).scan() })
+  const query = useQuery({ queryKey: qk.tasks(rid), queryFn: () => scanTasks(rid) })
   const [open, setOpen] = useState<string | null>(null)
   const all = query.data?.tasks ?? []
   const judge = judgeOrder(all)
