@@ -5,6 +5,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import type { Attach } from './api'
 import { Button } from './parts/Button'
+import { letterKey } from './letterKey'
 
 /**
  * 화면 부위 고르기: 피드백 모드, 기록의 가리키기, 대화에 화면 요소 붙이기가 함께 쓴다 (한 곳을 고치면 셋 다 바뀌게).
@@ -246,7 +247,7 @@ export function PickSendMenu({ at, first, chat, onChoose, onCancel }: { at: { x:
     box.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ok.current.onCancel() }
-      else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); ok.current.pick('feedback') }
+      else if (letterKey(e, 'f')) { e.preventDefault(); ok.current.pick('feedback') }
     }
     const outside = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) ok.current.onCancel() }
     window.addEventListener('keydown', key, true)
