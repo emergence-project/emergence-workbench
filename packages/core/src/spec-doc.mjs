@@ -10,6 +10,8 @@ export const SPEC_STATES = ['작성 중', '승인 기다림', '승인함', '진�
 export const WRITTEN_STATES = ['작성 중', '승인 기다림']
 /** 승인한 뒤 바뀌면 다시 승인받는 칸 */
 export const APPROVED_SECTIONS = ['내가 읽을 것', '목표', '완료 조건', '하지 않을 것', '건드릴 영역']
+/** 「내가 읽을 것」의 줄 수 */
+const BRIEF_LINES = 10
 export const NO_GOAL = '없음'
 const END_WORDS = ['이룸', '바뀜', '그만둠']
 /** PR 하나가 명세 파일을 이보다 많이 고치면 그 명세들의 일이 아니라 글 전체를 손본 것이다 (머리말을 한 번에 적은 PR 등) */
@@ -40,7 +42,7 @@ function areaNames(v) {
 }
 
 /** 코드 울타리 안의 줄은 빈 줄로: 예시로 적은 「승인」 · 조건이 진짜로 읽히지 않게 */
-function lines(body) {
+export function unfenced(body) {
   let fence = null
   return body.split(/\r?\n/).map((l) => {
     const f = /^\s*(`{3,}|~{3,})/.exec(l)
@@ -54,7 +56,7 @@ const plain = (s) => s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*([
 
 /** 칸 하나의 글: 「**이름.** …」이면 다음 굵은 머리나 제목까지, 「## 이름」이면 같은 수준의 다음 제목까지. 없으면 null */
 export function specSection(body, name) {
-  const all = lines(body)
+  const all = unfenced(body)
   const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const bold = new RegExp(`^\\*\\*${esc}(?:\\s*\\([^)]*\\))?\\.?\\*\\*[ \\t]*(.*)$`)
   const head = new RegExp(`^(#{2,6})[ \\t]+(?:\\d+\\.[ \\t]*)?${esc}(?:\\s*\\([^)]*\\))?\\.?[ \\t]*$`)
@@ -92,12 +94,50 @@ function dateIn(s, updated) {
  * 줄 전체가 괄호인 설명은 건너뛴다(날짜가 있거나 승인 전이라는 말이면 읽는다).
  */
 export function specApproval(text, updated = null) {
-  const body = lines(specFrontMatter(text).body).join('\n')
+  const body = unfenced(specFrontMatter(text).body).join('\n')
   const after = /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)([\s\S]*)/m.exec(body)?.[1] ?? ''
   const first = after.split('\n').map((l) => l.trim())
     .find((l) => l && !/^[-*_(\s]*견줌:/.test(l) && !(/^\([^()]*\)$/.test(l) && !/\d{1,2}\/\d{1,2}|\d{4}-\d{2}|승인 전|미승인|아직/.test(l))) ?? ''
   const ok = /\d{4}-\d{2}-\d{2}|\b\d{1,2}\/\d{1,2}\b/.test(first) && !/^(?:#|\*\*(?!\d)|[-*_(\s]*(?:승인 전|미승인|아직))/.test(first)
   return { approved: ok, date: ok ? dateIn(first, updated) : null }
+}
+
+/** 「승인」 칸의 첫 승인 줄. 승인 전이면 빈 글 */
+export function approvalLine(text) {
+  if (!specApproval(text).approved) return ''
+  const after = /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)([\s\S]*)/m.exec(unfenced(specFrontMatter(text).body).join('\n'))?.[1] ?? ''
+  return after.split('\n').find((l) => /\d/.test(l) && !/^[-*_(\s]*견줌:/.test(l)) ?? ''
+}
+/** 승인한 글의 커밋: 승인 줄에 적은 「글 `커밋`」. 이것이 있어야 승인한 뒤 다섯 칸이 바뀌었는지 견준다. 승인 전이거나 적지 않았으면 null */
+export const approvalCommit = (text) => /글 `([0-9a-f]{7,64})`/.exec(approvalLine(text))?.[1] ?? null
+/** 승인한 때의 다섯 칸의 해시: 승인 줄에 적은 「칸 `해시`」. 초안을 승인한 커밋은 합치며 사라져 이것으로 견준다 */
+export const approvalSum = (text) => /칸 `([0-9a-f]{12,64})`/.exec(approvalLine(text))?.[1] ?? null
+
+const compareLines = (text) => unfenced(specFrontMatter(text).body).filter((l) => /^[-*\s]*견줌:/.test(l))
+/** 다른 에이전트가 「내가 읽을 것」과 자세한 글을 견준 마지막 결과: `견줌: 날짜 · 커밋 · 글 해시 · 결과`(해시가 없는 옛 줄도 읽는다). 「맞음」으로 시작해야 통과다 */
+export function specCompare(text) {
+  const m = compareLines(text).map((l) => /^[-*\s]*견줌:[ \t]*(\d{4}-\d{2}-\d{2})[ \t]*·[ \t]*`?([0-9a-f]{7,64})`?[ \t]*·[ \t]*(?:글[ \t]+`([0-9a-f]{14})`[ \t]*·[ \t]*)?(.+?)[ \t]*$/.exec(l)).filter(Boolean).at(-1)
+  return m ? { date: m[1], commit: m[2], sum: m[3] ?? null, ok: /^맞음(?:[\s.·(]|$)/.test(m[4]), text: m[4] } : null
+}
+/** 견준 글: 「승인」 칸 · 답 · 근거처럼 뒤에 적히는 줄은 뺀다 */
+function comparedPart(text) {
+  const body = specFrontMatter(text).body, cut = body.search(/^(?:\*\*승인\.\*\*|## 승인[ \t]*$)/m)
+  return (cut < 0 ? body : body.slice(0, cut)).split('\n').filter((l) => l.trim() && !/^\s+(?:[-*][ \t]+)?(?:근거|확인|확인함|아님|답):/.test(l)).map((l) => l.replace(/\[[ xX]\][ \t]*/, '').trim()).join('\n')
+}
+export const sameCompared = (a, b) => comparedPart(a) === comparedPart(b)
+/** 견준 글의 해시 (cyrb53). 글이 바뀌었는지만 본다: 이 파일은 아무것도 import하지 않아 암호 해시를 쓰지 않는다 */
+export function comparedSum(text) {
+  let a = 0xdeadbeef, b = 0x41c6ce57
+  for (const c of comparedPart(text)) { const n = c.codePointAt(0); a = Math.imul(a ^ n, 2654435761); b = Math.imul(b ^ n, 1597334677) }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909)
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(16).padStart(14, '0')
+}
+/** 사용자와 앱만 적는 글: 「승인」 칸 전체와 `견줌:` · `고침:` 줄. 에이전트가 낸 글이 이것을 바꾸었는지 본다 */
+export function approvalMarks(text) {
+  const { body } = specFrontMatter(text)
+  const part = /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)([\s\S]*)/m.exec(unfenced(body).join('\n'))?.[1].split(/^(?:\*\*[^*\n]+\.\*\*|#{1,6}[ \t])/m)[0].trim() ?? null
+  return JSON.stringify([approvalLine(text), part, compareLines(text), unfenced(body).filter((l) => /^[-*\s]*고침:/.test(l))])
 }
 
 /** 사용자가 확인하는 조건인가: 괄호 안의 한 칸이 「사용자」나 「사용자 (…) 확인」이다. 「(12/24 사용자)」는 누가 정했는지라 아니다 */
@@ -136,6 +176,8 @@ function readConditions(section, left) {
   return { list, unnumbered: list.length ? 0 : unnumbered }
 }
 
+/** 「내가 읽을 것」의 네 칸 이름 */
+export const BRIEF_PARTS = ['변경', '정할 것', '위험', '확인할 것']
 /** 「내가 읽을 것」의 네 칸 */
 function readBrief(section) {
   if (section === null) return null
@@ -172,8 +214,9 @@ export function questionLines(text) {
 
 /** 「정할 것」의 물음. 번호 줄이 없으면 「내가 읽을 것」의 그 칸이 물음 하나다 */
 function readQuestions(section, brief) {
-  const out = questionLines(section ?? ''), asked = brief?.decide?.trim()
-  if (!out.length && asked && !NONE.test(asked)) out.push({ id: null, text: plain(asked), answer: null, background: null, options: [] })
+  const out = questionLines(section ?? ''), given = /^\s*[-*][ \t]+답:[ \t]*(.+)$/m.exec(brief?.decide ?? '')?.[1].trim() ?? null
+  const asked = brief?.decide?.replace(/^\s*[-*][ \t]+답:.*$/gm, '').trim()
+  if (!out.length && asked && !NONE.test(asked)) out.push({ id: null, text: plain(asked), answer: given, background: null, options: [] })
   return out
 }
 
@@ -186,7 +229,7 @@ function readPaths(section) {
 
 /** 본문의 첫 `#` 제목. 없으면 null */
 export function firstHeading(body) {
-  const h = lines(body).map((l) => /^#[ \t]+(.+?)[ \t]*#*$/.exec(l)?.[1]).find(Boolean)
+  const h = unfenced(body).map((l) => /^#[ \t]+(.+?)[ \t]*#*$/.exec(l)?.[1]).find(Boolean)
   return h ? plain(h) : null
 }
 
@@ -259,22 +302,27 @@ export function specPrs(file, prs, approvedOn = null) {
 
 /** 승인한 뒤 바뀐 칸 이름들. 조건 줄의 [x]와 근거 · 확인 줄은 조건을 바꾼 것이 아니다 */
 export function changedAfterApproval(approvedText, text) {
-  const a = specFrontMatter(approvedText).body, b = specFrontMatter(text).body
-  const norm = (s) => (s ?? '').split('\n').filter((l) => !/^\s+(?:[-*][ \t]+)?(?:근거|확인|확인함|아님|답):/.test(l)).map((l) => l.replace(/^([-*][ \t]+)\[[ xX]\][ \t]*/, '$1').trim()).filter(Boolean).join('\n')
-  return APPROVED_SECTIONS.filter((n) => norm(specSection(a, n)) !== norm(specSection(b, n)))
+  const a = approvedParts(approvedText), b = approvedParts(text)
+  return APPROVED_SECTIONS.filter((_, i) => a[i] !== b[i])
+}
+/** 다섯 칸의 글 (APPROVED_SECTIONS의 차례) */
+export function approvedParts(text) {
+  const { body } = specFrontMatter(text)
+  return APPROVED_SECTIONS.map((n) => (specSection(body, n) ?? '').split('\n').filter((l) => !/^\s+(?:[-*][ \t]+)?(?:근거|확인|확인함|아님|답):/.test(l)).map((l) => l.replace(/^([-*][ \t]+)\[[ xX]\][ \t]*/, '$1').trim()).filter(Boolean).join('\n'))
 }
 
 /**
  * 글 한 장을 읽는다. file은 저장소 기준 경로(.agents/specs/… · .agents/goals/…): 번호 · 종류 · archive를 여기서 안다.
  * prs = 열린 PR과 합친 PR (없으면 PR로 정하는 상태는 나오지 않는다), approvedText = 승인한 때의 글 (있으면 바뀐 칸을 본다),
+ * comparedText = 해시를 적지 않은 옛 견줌 줄에서 견준 때의 글 (없으면 바뀐 것으로 본다: 읽지 못한 것을 통과로 보이지 않는다),
  * updated = 이 글을 마지막으로 고친 날 (「12/24」처럼 해가 없는 승인 날짜를 읽는 데 쓴다)
  */
-export function readSpecDoc(text, { file, prs = [], approvedText = null, updated = null }) {
+export function readSpecDoc(text, { file, prs = [], approvedText = null, comparedText = null, updated = null }) {
   const { fields, body } = specFrontMatter(text)
   const name = file.replace(/^.*\//, '').replace(/\.md$/, '')
   const kind = file.startsWith('.agents/goals/') ? 'goal' : 'spec'
   const archived = file.includes('/archive/')
-  const all = lines(body)
+  const all = unfenced(body)
   const bodyGoal = all.map((l) => /^(?:\*\*)?상위 목표(?:\*\*)?:(?:\*\*)?[ \t]*(.+)$/.exec(l)?.[1]).find(Boolean)
   const linked = bodyGoal && /\]\(([^)\s]+\.md)\)|`([^`]+\.md)`/.exec(bodyGoal)
   const { approved, date } = specApproval(text, updated)
@@ -294,10 +342,18 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, updated
   // 사용자가 「아님」이라 한 조건이나, 다시 열어 [x]를 지운 조건이 있으면 다시 만드는 중이다
   const allBuilt = !conditions.some((c) => c.rejected || (c.confirmed && !c.checked)) && (moved ? true : conditions.length > 0 && !unnumbered && conditions.every((c) => c.built && c.reviewed))
 
+  // 명세는 「내가 읽을 것」의 네 칸이 있고 다른 에이전트가 자세한 글과 견준 뒤에만 「승인 기다림」이 된다. 목표는 견줄 것이 없다
+  const compared = specCompare(text), compare = compared && { date: compared.date, commit: compared.commit, ok: compared.ok, text: compared.text,
+    stale: compared.sum ? compared.sum !== comparedSum(text) : comparedText === null || !sameCompared(comparedText, text) }
+  const briefText = specSection(body, '내가 읽을 것')
+  const gaps = kind === 'goal' ? [] : [...[['변경', brief?.change], ['정할 것', brief?.decide], ['위험', brief?.risk], ['확인할 것', brief?.check]].filter(([, v]) => !v).map(([n]) => n), ...((briefText ?? '').split('\n').filter((l) => l.trim()).length > BRIEF_LINES ? ['long'] : [])]
+  const asks = !approved && !archived && !design && fields.status === '승인 기다림'
+  const ready = kind === 'goal' || (!gaps.length && !!compare?.ok && !compare.stale)
+
   let state
   if (design) state = null
   else if (archived) state = '완료'
-  else if (!approved) state = fields.status === '승인 기다림' ? '승인 기다림' : '작성 중'
+  else if (!approved) state = asks && ready ? '승인 기다림' : '작성 중'
   else if (changed.length) state = '승인 기다림'
   else if (kind === 'goal') state = '승인함'
   else if (allBuilt && waits.length) state = '확인 기다림'
@@ -314,7 +370,7 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, updated
     goal: 'goal' in fields ? goalId(fields.goal) : goalId(linked ? linked[1] ?? linked[2] : null),
     summary: fields.summary || firstSentence(specSection(body, '목표')),
     state, design,
-    approved, approvedOn: date, changedSections: changed, end, moved,
+    approved, approvedOn: date, changedSections: changed, gaps, asks, compare, end, moved,
     // countable: 번호 없는 조건이 있으면 셀 수 없다
     conditions: { list: conditions, total: conditions.length, done: conditions.filter((c) => c.done).length, unnumbered, countable: !unnumbered },
     brief,

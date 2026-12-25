@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process'
 import { linkSpecPrs, readSpecDoc } from '../packages/core/src/spec-doc.mjs'
 import { buildDevStatus, ciOf, readTodo, repoWeb, STALLED_DAYS, TODO_FILE } from '../packages/core/src/dev-status.mjs'
 import { gatherWork } from '../apps/server/src/devWork.mjs'
+import { seenTexts } from '../apps/server/src/approvedText.mjs'
 
 const LIMIT_MS = 5000
 export const MAX_TEXT = 1024 * 1024
@@ -168,10 +169,14 @@ export async function gather({ run, root, chats, feedback, until, at = new Date(
   for (const d of [...fromPrs, ...folders.filter((x) => fresh(x.path))].filter((x) => x.text !== null)) {
     const had = drafts.get(d.path)
     if (had) { if (d.pr) had.prs.push(d.pr); continue }
-    drafts.set(d.path, { spec: readSpecDoc(d.text, { file: d.path, prs: linked, updated: d.updated.slice(0, 10) }), from: d.id, where: d.where, prs: d.pr ? [d.pr] : [] })
+    drafts.set(d.path, { spec: readSpecDoc(d.text, { file: d.path, prs: linked, updated: d.updated.slice(0, 10) }), from: d.id, where: d.where, prs: d.pr ? [d.pr] : [], text: d.text, commit: prs.find((p) => p.number === d.pr)?.oid })
   }
   const last = Math.max(...times)
-  const specs = [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null }) })), ...drafts.values()]
+  // 승인한 뒤 다섯 칸이 바뀌었는지는 앱과 같은 함수로 main의 커밋과 견준다. 읽지 못하면 승인을 기다리는 것으로 본다
+  const seenOf = seenTexts({ main: commit, read: async (a) => { const r = await run('git', a); if (!r.ok) throw new Error(r.why); return r.out }, blobAt: async (c, f) => { const r = await run('git', ['cat-file', 'blob', `${c}:${f}`]); return r.ok ? r.out : null } })
+  const seen = new Map()
+  await Promise.all([...m.texts].filter(([p]) => p !== TODO_FILE && !p.includes('/archive/')).map(async ([p, t]) => { seen.set(p, await seenOf(p, t, m.updated.get(p) ?? null)) }))
+  const specs = [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null, ...seen.get(p) }), text: t, commit })), ...drafts.values()]
   const status = buildDevStatus({
     specs, prs, work, merged: m.merged, todo: readTodo(m.texts.get(TODO_FILE) ?? ''), feedback, chats: null, version: tags.split('\n')[0] || null, repo: repoWeb(remote), at,
     mainAt: main && last ? new Date(last).toISOString() : null, prsAt: open.ok ? at : null, prsError: open.why ?? null,

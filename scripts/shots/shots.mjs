@@ -129,7 +129,7 @@ try {
   const appDocsOn = async (page) => { await claimsOn(page); await docsOn(page) }
   const claimsOn = (page) => page.context().route(/\/api\/agent-work\/specs$/, (route) => route.fulfill(specClaimsReply({ en: options.lang === 'en', chat: appchat })))
   const docsOn = (page) => page.context().route(/\/api\/app-docs(\/|\?|$)/, (route) => {
-    const reply = appDocsReply(new URL(route.request().url()), { en: options.lang === 'en', admin: !current.includes('-reader') })
+    const reply = appDocsReply(new URL(route.request().url()), { en: options.lang === 'en', admin: !current.includes('-reader'), screen: current })
     if (current.includes('-offline') && reply.json.prs) reply.json.prs.error = options.lang === 'en' ? 'no network' : '네트워크 없음'
     return route.fulfill(reply)
   })
@@ -240,7 +240,7 @@ try {
       try { await seedVerification(base, researches[0].path) } catch (e) { problems.push(`${name}: 예제 블록과 작업을 넣지 못함 (${e.message})`) }
     }
     // 받아 둔 글의 목록이 앞 화면의 것(관리자 앱)으로 남지 않게 새로 연다
-    if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || name === 'docs-home' || name === 'about') await page.goto('about:blank')
+    if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-.*-(done|stuck|merged)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게

@@ -7,22 +7,26 @@ import { useUnchecked } from '../AboutPage'
 import { AgentGuideTab } from '../AgentEnvironments'
 import { guidePageName, guidePageOf, guideRoute } from '../agentGuideNames'
 import { appDocsApi, type ChatRow } from '../api'
+import { monthDay } from '../format'
 import { t } from '../i18n'
-import { ObsidianMarkdown } from '../ObsidianMarkdown'
-import { TextButton } from '../parts/Button'
+import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
+import { Button, TextButton } from '../parts/Button'
 import { Empty, EmptyBox } from '../parts/Empty'
 import { FindBox } from '../parts/FindBox'
 import { HeadPick, PaneHead } from '../parts/PageHead'
+import { usePhone } from '../phoneLayout'
 import { qk } from '../queries'
 import { go, href, type Route } from '../router'
 import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, useChats } from './docParts'
 import { claimKey, useSpecClaims } from './claims'
 import { DocView, docLinks, Reading } from './DocView'
 import { DocsHome } from './DocsHome'
-import { AskPage, StatusPage, TodoPage } from './StatusPages'
+import { AskPage, atTime, StatusPage, TodoPage } from './StatusPages'
 import { ABOUT_TAB, attachments, GUIDES_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, STATUS_TAB, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
-import { docText, readVision, splitDecisions } from './text'
+import { docText, readVision, splitDecisions, type Vision } from './text'
+import { askEdit } from './drafts'
 import { useDocs } from './useDocs'
+import { useSend } from './write'
 
 type DocsRoute = Extract<Route, { page: 'docs' }>
 /** 화면이 저마다 다른 탭. 그 밖의 탭은 index.yaml의 모양(묶음 · 글 하나 · 폴더)대로 그린다 */
@@ -30,7 +34,7 @@ const GOALS = 'goals', SPECS = 'specs'
 /** 에이전트가 받는 지침을 설명하는 소개의 글 */
 const GUIDES_ABOUT = 'agents/agent-guides'
 
-/** 앱 문서 (명세 133): 앱 개발의 글을 한자리에서 읽는다. 여기서는 읽기만 한다 */
+/** 앱 문서 (명세 133): 앱 개발의 글을 한자리에서 읽고, 글을 열어 고치고 승인한다 */
 export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; rightOpen: boolean; onSaved(m: string): void }) {
   const { query, list, model } = useDocs()
   const view = route.view ?? (model.admin ? HOME_TAB : ABOUT_TAB)
@@ -56,7 +60,7 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
           <span className="crumb">{area ? route.tab && up(route.tab) : (guide || bundle || page) && up(view)}<b>{title}</b></span>
           {(bundle?.locked || (!route.id && tab?.locked)) && <LockMark />}
         </PaneHead>
-        {list?.prs.error && <div className="file-notice" data-ui="받지 못함"><span>{t('GitHub에 닿지 못해 마지막으로 받은 글을 보입니다', 'GitHub cannot be reached; showing the docs received last')}: {list.prs.error}</span><TextButton onClick={() => void query.refetch()}>{t('다시 시도', 'Try again')}</TextButton></div>}
+        {list?.prs.error && <div className="file-notice" data-ui="받지 못함"><span title={list.prs.error}>{list.fetchedAt ? t(`GitHub에 닿지 못해 ${atTime(list.fetchedAt)}에 받은 글을 보입니다.`, `GitHub cannot be reached; showing the docs received ${atTime(list.fetchedAt)}.`) : t('GitHub에 닿지 못해 마지막으로 받은 글을 보입니다.', 'GitHub cannot be reached; showing the docs received last.')}{model.editable && ` ${t('승인과 저장은 이 컴퓨터에 두었다가 연결되면 보냅니다.', 'Approvals and saves are kept on this computer and sent when the connection is back.')}`}</span><TextButton data-ui="다시 받기" onClick={() => void query.refetch()}>{t('다시 받기', 'Fetch again')}</TextButton></div>}
         <div className="scroll">
           <article key={`${view}/${route.id ?? ''}`} className="page-body about" data-ui="앱 문서 본문">
             {!(guides && query.data) && <header><h1 className="h-title">{title}</h1><p className="h-sub">{area ? sub && sub[model.lang] : bundle?.summary ?? page?.summary ?? (waiting ? '' : tab?.summary)}</p></header>}
@@ -181,10 +185,19 @@ function VisionTop({ model, row }: { model: DocsModel; row: SpecRow }) {
       <ObsidianMarkdown text={v.text} options={opts} />
       {said.length > 0 && <TextButton sm className="muted" aria-expanded={quotes} data-ui="내 말 원문" onClick={() => setQuotes(!quotes)}>{quotes ? t('내 말 원문 접기 ▴', 'Hide my words ▴') : t('내 말 원문 보기 ▾', 'Show my words ▾')}</TextButton>}
       {quotes && <ul className="ad-quotes">{said.map((q) => <li key={q}>{q}</li>)}</ul>}
-      {v.ideas.length > 0 && lines(v.ideas)}
+      {v.ideas.length > 0 && <ul className="info-list ad-lines">{v.ideas.map((x) => <IdeaLine key={x.title} x={x} path={row.path} can={model.editable && !from} opts={opts} />)}</ul>}
     </Sec>
     {v.aims.length > 0 && <Sec ui="공통 목적" name={t('공통 목적', 'Shared purposes')} n={v.aims.length} act={<Fold on={aims} set={setAims} />}>{aims && lines(v.aims)}</Sec>}
   </>
+}
+
+/** 비전에 더할 것 한 줄: 승인하면 그 줄에 날짜를 적는다. 「고치기」는 비전 글의 편집기를 그 줄에서 연다 (폰은 말로) */
+function IdeaLine({ x, path, can, opts }: { x: Vision['ideas'][number]; path: string; can: boolean; opts: RenderOptions }) {
+  const { busy, write } = useSend(), phone = usePhone()
+  const edit = () => { askEdit({ path, how: phone ? 'words' : 'edit', line: x.title }); go({ page: 'docs', view: 'doc', id: path }) }
+  return <li><div className="info-row" data-ui="비전에 더할 것" data-ui-item={x.title}><span className="now-text"><span>{x.title}</span><span className="ad-sum"><ObsidianMarkdown text={x.text} options={opts} /></span></span>
+    {x.approved ? <span className="muted info-row-meta">{t('승인함', 'Approved')} · {monthDay(x.approved)}</span>
+      : can && <span className="ad-acts"><Button sm data-ui="줄 고치기" onClick={edit}>{t('수정', 'Edit')}</Button><Button sm data-ui="줄 승인" disabled={busy} onClick={() => void write({ op: 'idea', path, title: x.title, line: x.line })}>{t('승인', 'Approve')}</Button></span>}</div></li>
 }
 
 /** 영역 하나: 그 영역을 적은 목표와 명세. 어느 탭에서 와도 같은 수다 */

@@ -347,9 +347,20 @@ export const DEFAULT_SCREENS = [
   ['docs-about-chat', '#/about/settings/app-docs', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 오른쪽 칸의 보기는 기억된다: 뒤 화면을 위해 「정보」로 되돌리며 끝낸다
   ['docs-spec-info', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '속성', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
+  // 고치기와 승인 (명세 133 PR 5): 승인할 명세, 직접 고치기, 속성, 말로 먼저, 잠긴 글을 직접
+  ['docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
+  ['docs-edit', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '편집 보기', '[data-ui="고치기"]'],
+  ['docs-front', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '글 저장', '[data-ui="속성 고치기"]'],
+  ['docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', '[data-ui="고치기"]'],
+  ['docs-edit-locked', '#/docs/doc/.agents%2Frules%2Fworking.md', '여파 물어보기', ['[data-ui="고치기"]', '[data-ui="직접 고치기"]']],
   ['docs-files', '#/docs/doc/.agents%2Fdecisions.md', '파일 나무', '[data-ui="모든 파일 보기"]'],
   ['docs-area', '#/docs/area/%EB%85%B8%ED%8A%B8?tab=specs', '영역의 명세', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
   ['dark-docs-specs', '#/docs/specs', '명세 상자'],
+  // 고친 것이 있는 목록은 새로 받아야 해서 다시 연다 (shots.mjs). 바로 뒤의 docs-offline도 다시 열어 목록을 되돌린다
+  ['docs-words-done', '#/docs/doc/AGENTS.md', '바뀌는 곳', '[data-ui="고친 글 보기"]'],
+  ['docs-home-stuck', '#/docs', '막힌 PR'],
+  ['docs-doc-stuck', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '막힌 PR'],
+  ['docs-doc-merged', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '합침'],
   ['docs-offline', '#/docs/specs', '받지 못함'],
   // 관리자 앱이 아니면 앱 소개만 보인다
   ['docs-reader', '#/docs', '앱 소개 묶음'],
@@ -685,6 +696,9 @@ export const PHONE_SCREENS = [
   ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', '[data-ui="글의 대화"]'],
   ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
   ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
+  // 폰에서는 승인과 말로 맡기기까지 한다 (명세 133 PR 5)
+  ['phone-docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
+  ['phone-docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', '[data-ui="고치기"]'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]

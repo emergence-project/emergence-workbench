@@ -90,6 +90,22 @@ test('보호 경로를 고친 PR은 허락: 줄이 있어야 통과한다', () =
   assert.equal(judge({ files: ['goals/a.md'], body: '  ```\n허락: 예시\n  ```\n', paths }).ok, false, '들여 쓴 코드 블록')
 })
 
+// 목록은 저장소의 것 그대로 쓴다 (명세 133 C9). 옮긴 파일은 워크플로가 옛 이름도 넣는다 (.github/workflows/protected.yml의 previous_filename)
+test('잠긴 글을 고치거나 지우거나 옮기거나 목록에서 빼는 PR은 허락: 줄이 없으면 떨어지고, 잠기지 않은 글은 통과한다', () => {
+  const paths = protectedPaths(md), touched = (files, body = '') => judge({ files, body, paths })
+  const locked = ['.agents/goals/2026-12-13-product-identity.md', '.agents/decisions.md', '.agents/rules/working.md', '.agents/skills/rw-pr/SKILL.md', '.agents/specs/README.md', 'AGENTS.md',
+    'docs/about/agents/agent-guides.md', 'docs/about/agents/central-rules.md', 'docs/about/rules/registry.md', 'docs/about/rules/review.md']
+  for (const f of locked) {
+    assert.ok(fs.existsSync(path.join(root, f)), `${f}이 없습니다. 옮겼으면 목록도 고치세요`)
+    assert.deepEqual(touched([f]), { touched: [f], ok: false }, f)
+    assert.equal(touched([f], '허락: 2026-12-25 사용자가 앱에서 「승인」 단추를 누름').ok, true, f)
+  }
+  assert.equal(touched(['docs/new-name.md', 'docs/about/rules/review.md']).ok, false, '옛 이름이 잠긴 글이면 옮긴 것도 걸린다')
+  assert.match(fs.readFileSync(path.join(root, '.github/workflows/protected.yml'), 'utf8'), /previous_filename/)
+  assert.equal(touched([LIST_FILE]).ok, false, '목록에서 빼는 것도 목록 파일을 고치는 것이다')
+  for (const f of ['.agents/specs/133-dev-docs-screen.md', '.agents/todo.md', '.agents/notes/a.md', 'docs/about/settings/app-docs.md', 'docs/about/rules/other.md']) assert.deepEqual(touched([f]), { touched: [], ok: true }, f)
+})
+
 test('check 명령: 바뀐 파일 목록 파일과 PR_BODY로 판정하고 종료 코드로 알린다', () => {
   const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-protected-'))
   try {

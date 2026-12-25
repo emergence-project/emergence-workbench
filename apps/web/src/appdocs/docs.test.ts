@@ -15,6 +15,7 @@ import { href, parseRoute } from '../router'
 import { renderObsidian } from '../ObsidianMarkdown'
 import { conditionItem } from './DocView'
 import { placeOfRoute } from './DocsSide'
+import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { aboutPath, attachments, dateless, docsModel, matches, notesByMonth, sortSpecs, splitSpecs, type DocsModel, type ItemCard, type SpecRow } from './model'
 import { charCount, docText, linkedPath, readVision, splitDecisions, splitOwn, withoutRepeats } from './text'
 
@@ -25,10 +26,10 @@ const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8')
 const locks = protectedPaths(read('.agents/rules/development.md'))
 const isSpec = (p: string) => /^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('/README.md')
 const list: AppDocs = {
-  source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks, drafts: [], prs: { at: null, error: null }, todo: { mine: [], asks: [] },
+  source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks, drafts: [], prs: { at: null, error: null }, todo: { mine: [], asks: [] }, ...CALM,
   docs: files.filter((f) => f.endsWith('.md') && (f === 'AGENTS.md' || /^(\.agents|docs|apps\/web\/src\/about)\//.test(f))).map((p) => {
-    const text = read(p), spec = isSpec(p) ? readSpecDoc(text, { file: p }) : null, { fields, body } = specFrontMatter(text)
-    return { path: p, title: { ko: spec?.title ?? fields.title ?? firstHeading(body) ?? p }, summary: null, updated: null, locked: isProtected(p, locks), spec }
+    const text = read(p), spec = isSpec(p) ? readSpecDoc(text, { file: p, comparedText: text }) : null, { fields, body } = specFrontMatter(text)
+    return { path: p, title: { ko: spec?.title ?? fields.title ?? firstHeading(body) ?? p }, summary: null, updated: null, locked: isProtected(p, locks), spec, highRisk: false, risk: [], chars: text.length }
   }),
 }
 const model = docsModel({ list, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })
@@ -142,6 +143,8 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
   })
   it('C17 자물쇠는 잠긴 글 목록과 같고, 목록이 바뀌면 묶음도 바뀐다', () => {
     for (const f of files) expect(model.locked(f), f).toBe(isProtected(f, locks))
+    // 지침에 관한 글 넷도 목록에 있다 (PR 5)
+    for (const f of ['agents/agent-guides', 'agents/central-rules', 'rules/registry', 'rules/review']) expect(model.locked(`docs/about/${f}.md`), f).toBe(true)
     expect(model.tabs.filter((x) => x.locked).map((x) => x.id)).toEqual(['goals', 'decisions', 'guides'])
     expect(withDocs({ locks: [] }).tabs.some((x) => x.locked)).toBe(false)
     // 목록을 읽지 못하면 모두 잠긴 것으로 보인다
@@ -169,11 +172,11 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
 })
 
 // ---------- 지어낸 글로 ----------
-const doc = (o: { n: number; area?: string; status?: string; ok?: boolean; conds?: string; goal?: string }) => `---\narea: [${o.area ?? '가'}]\n${o.status ? `status: ${o.status}\n` : ''}${o.goal ? `goal: ${o.goal}\n` : ''}---\n# ${o.n} 예제 ${o.n}\n\n**완료 조건.**\n${o.conds ?? '- [ ] C1. 하나 (시험)'}\n\n**승인.** ${o.ok ? '2026-12-01, 사용자' : ''}\n`
+const doc = (o: { n: number; area?: string; status?: string; ok?: boolean; conds?: string; goal?: string }) => `---\narea: [${o.area ?? '가'}]\n${o.status ? `status: ${o.status}\n` : ''}${o.goal ? `goal: ${o.goal}\n` : ''}---\n# ${o.n} 예제 ${o.n}\n\n${o.status ? OWN : ''}**완료 조건.**\n${o.conds ?? '- [ ] C1. 하나 (시험)'}\n\n**승인.** ${o.ok ? '2026-12-01, 사용자' : ''}\n${o.status ? COMPARED : ''}`
 const INDEX: AboutIndex = { ...ABOUT_INDEX, areas: [{ name: { ko: '갈래', en: 'G' }, areas: ['가', '나', '다'].map((ko) => ({ name: { ko, en: `${ko}-en` }, summary: { ko, en: ko } })) }] }
 const made = (texts: Record<string, string>, drafts: AppDraft[] = []) => docsModel({
   index: INDEX, about: ABOUT_PARTS, lang: 'ko',
-  list: { ...list, drafts, docs: Object.entries(texts).map(([p, t]) => ({ path: p, title: { ko: firstHeading(specFrontMatter(t).body) ?? p }, summary: null, updated: '2026-12-01', locked: false, spec: isSpec(p) ? readSpecDoc(t, { file: p }) : null })) },
+  list: { ...list, drafts, docs: Object.entries(texts).map(([p, t]) => ({ path: p, title: { ko: firstHeading(specFrontMatter(t).body) ?? p }, summary: null, updated: '2026-12-01', locked: false, spec: isSpec(p) ? readSpecDoc(t, { file: p, comparedText: t }) : null, ...PLAIN })) },
 })
 const S = (n: number) => `.agents/specs/${n}-x.md`
 
@@ -192,7 +195,7 @@ describe('명세와 목표의 목록', () => {
     expect(matches(many.rows('specs').find((r) => r.area.length === 2)!, { state: '', area: '나' })).toBe(true)
   })
   it('C4 초안도 목록과 「승인할 글」에 나오고, C41 다른 계정의 PR은 제목만 보이고 세지 않는다', () => {
-    const draft = (n: number, trusted: boolean): AppDraft => ({ path: S(n), title: trusted ? `${n} 초안` : 'PR 제목', trusted, updated: null, spec: trusted ? readSpecDoc(doc({ n, status: '승인 기다림' }), { file: S(n) }) : null, sources: [{ id: `pr:${n}`, kind: 'pr', name: 'b', pr: n, url: null }] })
+    const draft = (n: number, trusted: boolean): AppDraft => ({ path: S(n), title: trusted ? `${n} 초안` : 'PR 제목', trusted, updated: null, spec: trusted ? readSpecDoc(doc({ n, status: '승인 기다림' }), { file: S(n), comparedText: doc({ n, status: '승인 기다림' }) }) : null, risk: [], sources: [{ id: `pr:${n}`, kind: 'pr', name: 'b', pr: n, url: null }] })
     const m = made({ [S(1)]: doc({ n: 1, ok: true }) }, [draft(2, true), draft(3, false)])
     expect(m.rows('specs').map((r) => r.path).sort()).toEqual([S(1), S(2), S(3)])
     expect(m.turns.map((x) => [x.kind, x.path])).toEqual([['approve', S(2)]])
@@ -246,6 +249,7 @@ describe('글 한 장', () => {
     expect(v).toMatchObject({ text: '한 줄.', ideas: [{ title: '나', text: '다' }], aims: [{ title: '마', text: '바' }] })
     expect(v.quotes).toHaveLength(1)
     expect(v.ideas[0]?.quotes).toHaveLength(1)
+    expect(v.ideas[0]?.line).toMatch(/^1\. \*\*나\.?\*\* 다/)
   })
   it('글 사이의 링크는 저장소 경로로, 바깥 주소는 그대로', () => {
     expect(linkedPath('.agents/specs/1-x.md', '../goals/a.md#b')).toBe('.agents/goals/a.md')

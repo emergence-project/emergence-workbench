@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { branchAgent, sameSpec } from '@rw/core'
 import { AgentPanel, NewChat } from '../AgentChats'
 import { ChatLineDot, useChatList } from '../AgentChatParts'
-import { APP_RID, appSpecsApi, type ChatRow, type SpecClaim, type SpecClaims } from '../api'
+import { APP_RID, appDocsApi, appSpecsApi, type AppDocWrite, type ChatRow, type SpecClaim, type SpecClaims } from '../api'
 import type { AutoDoc } from '../ChatChips'
 import { relativeTime } from '../format'
 import { t } from '../i18n'
@@ -19,7 +19,14 @@ import type { SpecRow } from './model'
  * 명세를 맡은 에이전트 (명세 133 C38). 누가 맡았는지의 정본은 서버의 맡은 목록(SpecClaims) 하나다: 열린 PR에서 읽어, 앱 안 대화와 앱 밖 에이전트가 같은 목록에 있다.
  */
 export function useSpecClaims(): SpecClaims | undefined {
-  return useQuery({ queryKey: qk.specClaims, queryFn: appSpecsApi.claims, staleTime: 30_000, refetchInterval: 60_000, retry: false }).data
+  const claims = useQuery({ queryKey: qk.specClaims, queryFn: appSpecsApi.claims, staleTime: 30_000, refetchInterval: 60_000, retry: false }).data
+  // 앱이 사용자의 고침으로 연 PR은 맡은 에이전트가 아니다
+  const writes = useQuery({ queryKey: qk.appDocs, queryFn: appDocsApi.list, enabled: false }).data?.writes
+  return useMemo(() => withoutOwn(claims, writes), [claims, writes])
+}
+export const withoutOwn = (claims: SpecClaims | undefined, writes: readonly AppDocWrite[] | undefined): SpecClaims | undefined => {
+  const own = new Set((writes ?? []).flatMap((w) => (w.pr && !w.chat ? [w.pr.number] : [])))
+  return claims && own.size ? { ...claims, claims: claims.claims.filter((c) => !own.has(c.pr)) } : claims
 }
 export const claimsOn = (claims: SpecClaims | undefined, path: string): SpecClaim[] => (claims?.claims ?? []).filter((c) => sameSpec(c.spec, path))
 /** 앱 밖 에이전트의 이름: 브랜치 이름에서 아는 만큼 (codex/… → Codex) */

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { TODO_FILE } from '@rw/core'
 import { appDocsApi } from '../api'
 import { monthDay } from '../format'
 import { t } from '../i18n'
@@ -9,21 +8,18 @@ import { TextButton } from '../parts/Button'
 import { Empty } from '../parts/Empty'
 import { FindBox } from '../parts/FindBox'
 import { qk } from '../queries'
+import { usePhone } from '../phoneLayout'
 import { go } from '../router'
 import { sourceName, Sec } from './docParts'
 import { Reading } from './DocView'
-import { ABOUT_TAB, STATUS_TAB, type DocsModel } from './model'
-import { useDevStatus } from './StatusPages'
+import { kindOf } from './kinds'
+import type { DocsModel } from './model'
+import { askEdit, useDrafts } from './drafts'
+import { DoneButton, useDevStatus } from './StatusPages'
 import { TURN, turnCount, type DocTurn } from './turns'
 
 /** 문서 홈 (명세 133): 내가 답하고 확인하고 승인하는 곳은 여기 하나다. 줄의 수를 더하면 구역의 수이고, 레일 · 왼쪽 목록 · 알림 종의 수와 같다 (turns.ts) */
 const SHORT = 3, RECENT = 10
-
-/** 글의 종류: 경로 대신 이름 아래에 적는다 */
-export function kindOf(model: DocsModel, path: string): string {
-  const tab = path === TODO_FILE ? STATUS_TAB : model.placeOf(path)?.tab ?? ABOUT_TAB
-  return model.tab(tab)?.name ?? ''
-}
 
 export function DocsHome({ model }: { model: DocsModel }) {
   const [find, setFind] = useState('')
@@ -37,7 +33,17 @@ function Turns({ model }: { model: DocsModel }) {
   return <Sec ui="내 차례" name={t('내 차례', 'Your turn')} n={turnCount(model.turns)}>
     {!model.turns.length && <Empty>{t('기다리는 것이 없습니다', 'Nothing is waiting for you')}</Empty>}
     {TURN.map((x) => <TurnGroup key={x.kind} model={model} kind={x} rows={model.turns.filter((r) => r.kind === x.kind)} />)}
+    <Drafts model={model} />
   </Sec>
+}
+/** 저장하지 않은 글: 이 컴퓨터에만 있어 내 차례의 수에 넣지 않는다. 폰에서는 원문을 고치지 않아 보이지 않는다 */
+function Drafts({ model }: { model: DocsModel }) {
+  const drafts = useDrafts(), phone = usePhone()
+  if (phone || !model.editable || !drafts.length) return null
+  return <ul className="now-list" data-ui="고치다 만 글">
+    <li className="side-label">{t('고치다 만 글', 'Unfinished edits')} {drafts.length}<span className="ad-note"> · {t('이 컴퓨터에만 있습니다', 'Only on this computer')}</span></li>
+    {drafts.map((d) => <NowRow key={d.path} ui="고치다 만 글 줄" item={d.title} full={d.title} onOpen={() => { askEdit({ path: d.path, how: 'edit' }); go({ page: 'docs', view: 'doc', id: d.path }) }} title={d.title} sub={[kindOf(model, d.path), t('저장하지 않음', 'Not saved')].join(' · ')} end={<span className="due">{t('이어서 수정 ›', 'Go on editing ›')}</span>} />)}
+  </ul>
 }
 /** 승인할 글과 내가 할 일은 모두, 나머지는 세 줄까지 보이고 펼친다 */
 function TurnGroup({ model, kind: { kind, ui, name, note }, rows }: { model: DocsModel; kind: (typeof TURN)[number]; rows: DocTurn[] }) {
@@ -46,11 +52,11 @@ function TurnGroup({ model, kind: { kind, ui, name, note }, rows }: { model: Doc
   const long = (kind === 'ask' || kind === 'check') && rows.length > SHORT + 1, shown = long && !all ? rows.slice(0, SHORT) : rows
   const sub = (x: DocTurn) => {
     const at = x.kind === 'approve' ? model.row(x.path, x.from)?.sources[0] : undefined, doc = x.doc === 'goal' ? t('목표', 'Goal') : x.doc === 'spec' ? t('명세', 'Spec') : t('할 일', 'To-do')
-    return x.kind === 'mine' ? undefined : [doc, x.of, at && sourceName(at), x.n > 1 && `${name} ${x.n}`].filter(Boolean).join(' · ')
+    return x.kind === 'mine' ? undefined : x.why ? [kindOf(model, x.path), x.why].filter(Boolean).join(' · ') : [doc, x.of, at && sourceName(at), x.n > 1 && `${name} ${x.n}`].filter(Boolean).join(' · ')
   }
   return <ul className="now-list" data-ui={ui}>
     <li className="side-label">{name} {turnCount(rows)}{note && <span className="ad-note"> · {note}</span>}</li>
-    {shown.map((x) => <NowRow key={x.key} ui="내 차례 글 줄" item={x.title} full={x.title} onOpen={() => go(x.to)} mark={<span className="g blocked" role="img" aria-label={t('내 차례', 'Your turn')} />} title={x.title} sub={sub(x)} />)}
+    {shown.map((x) => <NowRow key={x.key} ui="내 차례 글 줄" item={x.title} full={x.title} onOpen={() => go(x.to)} mark={<span className="g blocked" role="img" aria-label={t('내 차례', 'Your turn')} />} title={x.title} sub={sub(x)} end={kind === 'mine' && model.editable && x.to.page === 'docs' && x.to.id ? <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><DoneButton id={x.to.id} /></span> : undefined} />)}
     {long && <li><TextButton sm className="muted ad-more" data-ui="모두 보기" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('세 줄만 보기 ▴', 'Show three ▴') : kind === 'check' ? t(`명세 ${rows.length}개 모두 보기 ▾`, `Show all ${rows.length} specs ▾`) : t(`${rows.length}개 모두 보기 ▾`, `Show all ${rows.length} ▾`)}</TextButton></li>}
   </ul>
 }

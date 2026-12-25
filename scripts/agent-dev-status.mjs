@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { readSpecDoc } from '../packages/core/src/spec-doc.mjs'
 import { devStatusText, specOverlaps, specOverlapText, STATUS_ROWS, statusLine, statusNames } from '../packages/core/src/dev-status.mjs'
+import { sectionsSum } from '../apps/server/src/approvedText.mjs'
 import { gather, MAIN, MAX_TEXT, runner, specLinks } from './dev-status-gather.mjs'
 
 const UNTIL = Date.now() + 13_000
@@ -39,6 +40,10 @@ async function askApp() {
     return typeof got?.text === 'string' ? got : undefined
   } catch { return undefined }
 }
+
+/** 승인 줄에 적을 것 (.agents/specs/README.md): 지금 글의 커밋과 다섯 칸의 해시. 아직 커밋하지 않은 초안이면 해시만 */
+const approvalText = ({ spec, text, commit }) => ['## 승인', ...(spec.changedSections.length ? [`승인한 뒤 바뀐 칸: ${spec.changedSections.join(' · ')}`] : []),
+  `대화의 말로 이 글을 승인받으면 승인 줄 끝에 적습니다: ${commit ? `글 \`${commit.slice(0, 12)}\` · ` : ''}칸 \`${sectionsSum(text).slice(0, 12)}\``].join('\n')
 
 /** 에이전트 차례인 피드백 수: agent:feedback --peek과 같은 계산. 폴더가 없으면 null */
 async function feedbackTurns() {
@@ -94,7 +99,7 @@ if (text === undefined) {
         process.exit(1)
       }
       const live = found.filter((s) => !s.spec.archived), missing = [r.why && `GitHub의 열린 PR을 받지 못함: ${r.why}. 열린 PR과는 견주지 못했습니다.`, !r.work && '작업 폴더와 브랜치를 읽지 못해 PR 없는 일과는 견주지 못했습니다.'].filter(Boolean)
-      console.log([...(live.length ? live : found).map((s) => specOverlapText(s.spec, specOverlaps(s.spec, r))), ...missing].join('\n\n'))
+      console.log([...(live.length ? live : found).map((s) => `${specOverlapText(s.spec, specOverlaps(s.spec, r))}\n\n${approvalText(s)}`), ...missing].join('\n\n'))
       process.exit(0)
     }
     const own = devStatusText(r.status, name || null)

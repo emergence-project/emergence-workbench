@@ -1,8 +1,9 @@
 /**
- * 앱 문서 화면의 읽기 API (명세 133 PR 2a, 서버 appDocs.ts · routes/appDocs.ts). 읽기만 한다.
+ * 앱 문서 화면의 읽기 API (명세 133, 서버 appDocs.ts · routes/appDocs.ts)과, 화면의 사용자가 고치고 승인하는 API (PR 5, appDocsWrite.ts · appDocsCheck.ts).
  * 글은 받아 둔 origin/main에서 읽고, git이 없는 앱(내려받은 앱)은 앱에 든 소개만 준다.
  */
 import { z } from 'zod'
+import { FRONT_FIELDS } from '../doc-edit.js'
 import { SPEC_STATES, type SpecDoc } from '../spec-doc.mjs'
 
 const nullable = z.string().nullable()
@@ -13,7 +14,8 @@ export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
   file: z.string(), kind: z.enum(['spec', 'goal']), archived: z.boolean(), number: z.number().int().nullable(),
   title: z.string(), short: nullable, area: z.array(z.string()), goal: nullable, summary: nullable,
   state: z.enum(SPEC_STATES).nullable(), design: z.boolean(),
-  approved: z.boolean(), approvedOn: nullable, changedSections: z.array(z.string()),
+  approved: z.boolean(), approvedOn: nullable, changedSections: z.array(z.string()), gaps: z.array(z.string()), asks: z.boolean(),
+  compare: z.object({ date: z.string(), commit: z.string(), ok: z.boolean(), text: z.string(), stale: z.boolean() }).strict().nullable(),
   end: z.object({ date: nullable, word: nullable, text: z.string() }).strict().nullable(),
   moved: z.object({ date: z.string(), left: z.array(z.string()) }).strict().nullable(),
   conditions: z.object({
@@ -31,6 +33,95 @@ export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
   agents: z.array(z.object({ pr: z.number().int(), branch: z.string(), where: z.enum(['app', 'outside']), chat: nullable, name: nullable }).strict()),
 }).strict()
 
+/** 사용자가 화면에서 고친 글이 GitHub로 가는 길 (명세 133 PR 5, 서버 appDocsWrite.ts). 글마다 하나다 */
+export const AppDocWrite = z.object({
+  id: z.string(),
+  path: z.string(),
+  /** 함께 고친 글까지 */
+  files: z.array(z.string()),
+  /**
+   * queued = 이 컴퓨터에 두고 연결을 기다림, opening = PR을 여는 중, waiting = 검사를 기다림, briefing = 고위험 영역이라 합치기 전 브리핑을 기다림,
+   * blocked = 검사가 떨어졌거나 부딪힘, changed = 그새 main의 글이 바뀜, told = 그 글을 맡은 대화에 적어 달라고 전함, merged = 합침
+   */
+  state: z.enum(['queued', 'opening', 'waiting', 'briefing', 'blocked', 'changed', 'told', 'merged']),
+  did: z.array(z.enum(['save', 'approve', 'cancel', 'answer', 'done', 'add', 'idea', 'front', 'words', 'undo', 'compare'])),
+  locked: z.boolean(),
+  /** 고위험 영역의 글이 있다: 검사가 통과해도 합치기 전 브리핑을 기다린다. 잠긴 글이 모두 고위험은 아니다 */
+  highRisk: z.boolean(),
+  pr: z.object({ number: z.number().int(), url: z.string() }).strict().nullable(),
+  error: nullable,
+  /** 맡긴 대화 (막힌 PR · 브리핑) */
+  chat: nullable,
+  at: z.string(),
+  /** 초안에 한 일이면 그 초안의 자리 (AppDocSource.id) */
+  from: z.string().optional(),
+  /** 합친 뒤 되돌릴 수 있는가 */
+  undo: z.boolean(),
+}).strict()
+export type AppDocWrite = z.infer<typeof AppDocWrite>
+
+const Sha = z.string().regex(/^[0-9a-f]{64}$/)
+const At = { path: z.string().min(1).max(500), from: z.string().min(1).max(200).optional() }
+const Said = z.string().trim().min(1).max(4000)
+/** 화면의 사용자가 글에 하는 일. hash = 화면에 보인 글(온 글)의 sha256: 파일과 다르면 듣지 않는다 */
+export const AppDocWriteBody = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('save'), ...At, hash: Sha, body: z.string().max(1024 * 1024) }).strict(),
+  z.object({ op: z.literal('front'), ...At, hash: Sha, fields: z.partialRecord(z.enum(FRONT_FIELDS), z.string().max(500)) }).strict(),
+  z.object({ op: z.literal('approve'), ...At, hash: Sha }).strict(),
+  z.object({ op: z.literal('cancel'), ...At, hash: Sha }).strict(),
+  /** line = 화면에 보인 그 줄의 원문: 지금 글의 줄과 글자까지 같을 때만 승인한다 */
+  z.object({ op: z.literal('idea'), ...At, title: z.string().min(1).max(500), line: z.string().min(1).max(8000) }).strict(),
+  /** id = 물음(Q1, 번호 없는 물음은 Q). 할 일 파일이면 todo에 그 할 일 */
+  z.object({ op: z.literal('answer'), ...At, id: z.string().regex(/^Q\d*$/), todo: z.string().min(1).max(500).optional(), words: Said }).strict(),
+  z.object({ op: z.literal('done'), todo: z.string().min(1).max(500) }).strict(),
+  z.object({ op: z.literal('add'), words: Said }).strict(),
+  /** 말로 맡겨 에이전트가 낸 글의 승인. id = AppDocCheck.id */
+  z.object({ op: z.literal('words'), id: z.string().min(1).max(100) }).strict(),
+  /** 합친 글을 앞의 글로. id = AppDocWrite.id */
+  z.object({ op: z.literal('undo'), id: z.string().min(1).max(100) }).strict(),
+])
+export type AppDocWriteBody = z.infer<typeof AppDocWriteBody>
+/** changed = 그새 글이 바뀌어 듣지 않았다: 지금의 글과 그 해시 */
+export const AppDocWritten = z.object({ write: AppDocWrite.nullable(), changed: z.object({ text: z.string(), hash: Sha, before: nullable, /** 보내지 못한 내 글과 그 앞의 글 (되돌려받을 때) */ mine: z.object({ base: z.string(), text: z.string() }).strict().optional() }).strict().nullable() }).strict()
+export type AppDocWritten = z.infer<typeof AppDocWritten>
+/** 막힌 PR · 브리핑을 에이전트에게 맡기거나(hand), 고친 글을 버리거나(drop), 지금 다시 보낸다(retry) */
+export const AppDocWriteAct = z.object({ id: z.string().min(1).max(100), act: z.enum(['hand', 'drop', 'retry']) }).strict()
+export type AppDocWriteAct = z.infer<typeof AppDocWriteAct>
+
+/** chat = 맡긴 대화 */
+export const AppDocActed = AppDocWritten.extend({ chat: nullable })
+export type AppDocActed = z.infer<typeof AppDocActed>
+
+/** 에이전트가 글로만 답하는 일 (서버 appDocsCheck.ts): words = 말로 맡긴 고침, impact = 직접 고친 잠긴 글의 여파, compare = 승인하기 전의 견줌 */
+export const AppDocCheck = z.object({
+  id: z.string(), kind: z.enum(['words', 'impact', 'compare']), path: z.string(), state: z.enum(['running', 'done', 'failed']),
+  chat: nullable, at: z.string(),
+  /** 사용자의 말 (words) */
+  words: nullable,
+  /** 여파를 물은 고친 글의 해시: 글을 또 고치면 다르다 (impact) */
+  hash: nullable,
+  /** 바뀌는 글들 (words) */
+  files: z.array(z.object({ path: z.string(), before: z.string(), after: z.string() }).strict()),
+  /** 여파: 함께 고칠 글과 부딪히는 결정 */
+  impact: nullable, error: nullable,
+}).strict()
+export type AppDocCheck = z.infer<typeof AppDocCheck>
+export const AppDocCheckBody = z.discriminatedUnion('kind', [
+  /** 승인하기 전의 견줌을 다시 */
+  z.object({ kind: z.literal('compare'), ...At }).strict(),
+  z.object({ kind: z.literal('words'), path: At.path, words: Said }).strict(),
+  z.object({ kind: z.literal('impact'), path: At.path, hash: Sha, body: z.string().max(1024 * 1024) }).strict(),
+])
+export type AppDocCheckBody = z.infer<typeof AppDocCheckBody>
+export const AppDocCheckId = z.object({ id: z.string().min(1).max(100) }).strict()
+/** 그 글을 받는 에이전트(없으면 빈 목록)와 그 글을 가리키는 파일의 수 */
+export const AppDocReach = z.object({ agents: z.number().int(), files: z.number().int() }).strict()
+export type AppDocReach = z.infer<typeof AppDocReach>
+/** 할 일을 맡은 대화 */
+export const AppDocTodoTake = z.object({ todo: z.string().min(1).max(500) }).strict()
+export const AppDocChat = z.object({ chat: z.string() }).strict()
+export type AppDocChat = z.infer<typeof AppDocChat>
+
 export const AppDoc = z.object({
   /** 저장소 기준 경로 */
   path: z.string(),
@@ -41,8 +132,14 @@ export const AppDoc = z.object({
   updated: nullable,
   /** 사용자가 승인해야 바뀌는 글인가 (.agents/rules/development.md의 목록) */
   locked: z.boolean(),
+  /** 고위험 영역의 글인가: 고치면 합치기 전 브리핑을 본다 (서버 highRisk.ts) */
+  highRisk: z.boolean(),
   /** 명세와 목표만 */
   spec: AppDocSpec.nullable(),
+  /** 「건드릴 영역」 가운데 고위험 · 잠긴 파일: 앱이 읽어 보인다 */
+  risk: z.array(z.string()),
+  /** 글자 수 (긴 글은 말로 먼저 고친다) */
+  chars: z.number().int(),
 }).strict()
 export type AppDoc = z.infer<typeof AppDoc>
 
@@ -67,6 +164,7 @@ export const AppDraft = z.object({
   /** 고친 때 (ISO) */
   updated: nullable,
   spec: AppDocSpec.nullable(),
+  risk: z.array(z.string()),
   /** 같은 초안이 있는 곳들. 첫째의 글을 읽은 것이다 */
   sources: z.array(AppDocSource).min(1),
 }).strict()
@@ -88,6 +186,10 @@ export const AppDocs = z.object({
   todo: z.object({ mine: z.array(z.object({ id: z.string(), title: z.string() }).strict()), asks: z.array(z.object({ id: z.string(), title: z.string(), todo: z.string() }).strict()) }).strict(),
   /** 열린 PR을 마지막으로 읽은 때와, 지금 읽지 못한 까닭. PR을 읽지 않는 앱은 둘 다 null */
   prs: z.object({ at: nullable, error: nullable }).strict(),
+  /** 이 앱에서 글을 고치고 승인할 수 있는가 */
+  editable: z.boolean(),
+  writes: z.array(AppDocWrite),
+  checks: z.array(AppDocCheck),
 }).strict()
 export type AppDocs = z.infer<typeof AppDocs>
 
@@ -110,6 +212,10 @@ export const AppDocFile = z.object({
   from: nullable,
   /** 글이 아니거나(그림 등) 1MB가 넘거나 링크면 null */
   text: nullable,
+  /** 온 글의 sha256. 고치거나 승인할 때 화면에 보인 글로 돌려준다 */
+  hash: nullable,
+  /** 승인한 뒤 다섯 칸이 바뀐 글이면 승인한 때의 글 (「바뀐 곳」) */
+  approved: nullable,
   size: z.number().int(),
   updated: nullable,
   locked: z.boolean(),

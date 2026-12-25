@@ -8,9 +8,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { ChatRow } from '@rw/core/contract/agentChats'
 import { APP_RID } from '@rw/core/contract/agentChats'
-import { SPEC_STATES, type DevStatus } from '@rw/core'
+import { comparedSum, SPEC_STATES, type DevStatus } from '@rw/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { appDocsReader } from './appDocs.js'
+import { sectionsSum } from './appDocsApproval.js'
 import { devStatus, searchDocs, statusChats } from './devStatus.js'
 import { createMcpServer } from './mcp.js'
 import type { RepoGh } from './repoStatus.js'
@@ -22,7 +23,10 @@ const g = (dir: string, ...a: string[]) => execFileSync('git', ['-C', dir, '-c',
 const write = (dir: string, f: string, text: string) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text) }
 const S = (n: number) => `.agents/specs/${n}-s.md`
 const OK = '2026-01-01 「승인」', BUILT = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n'
-const spec = (n: number, o: { approval?: string; conds?: string; ask?: string; front?: string; paths?: string } = {}) => `---\narea: 가 영역\ngoal: 없음\n${o.front ?? ''}---\n# ${n} 명세 ${n}\n\n**목표.** 가.\n\n${o.ask ? `**정할 것.**\n${o.ask}\n\n` : ''}**완료 조건.**\n${o.conds ?? '- C1. 하나 (시험)'}\n\n**건드릴 영역.** ${o.paths ?? '`apps/z.ts`'}\n\n**승인.** ${o.approval ?? OK}\n`
+/** 승인을 청한 명세(front)에 있어야 하는 것: 네 칸과 견준 결과 */
+const OWN = '**내가 읽을 것.**\n- **변경.** 가.\n- **정할 것.** 없음.\n- **위험.** 없음.\n- **확인할 것.** 없음.\n\n'
+const bare = (n: number, o: { approval?: string; conds?: string; ask?: string; front?: string; paths?: string } = {}) => `---\narea: 가 영역\ngoal: 없음\n${o.front ?? ''}---\n# ${n} 명세 ${n}\n\n${o.front ? OWN : ''}**목표.** 가.\n\n${o.ask ? `**정할 것.**\n${o.ask}\n\n` : ''}**완료 조건.**\n${o.conds ?? '- C1. 하나 (시험)'}\n\n**건드릴 영역.** ${o.paths ?? '`apps/z.ts`'}\n\n**승인.** ${o.approval ?? OK}\n`
+const spec = (...a: Parameters<typeof bare>) => { const text = bare(...a); return a[1]?.front ? `${text}\n견줌: 2026-01-01 · aaaaaaa · 글 \`${comparedSum(text)}\` · 맞음\n` : text }
 const now = new Date().toISOString()
 const pr = (n: number, o: Record<string, unknown>) => ({ number: n, title: `PR ${n}`, headRefName: `claude/p${n}`, headRefOid: String(n).padStart(40, '0'), author: { login: 'me' }, isCrossRepository: false, files: [], updatedAt: now, url: `https://github.com/a/b/pull/${n}`, body: '', isDraft: false, statusCheckRollup: [], autoMergeRequest: null, ...o })
 const PRS = [
@@ -124,6 +128,21 @@ describe('개발 현황', () => {
       expect(group(r.status, 'approved')).toMatchObject({ rows: [], unknown: true })
       expect(r.text.split('## 시작할 수 있는 일')[1]!.split('\n## ')[0]).not.toContain('- 1 명세 1')
     }
+  })
+  it('승인한 뒤 다섯 칸이 바뀐 명세는 앱을 끈 때도 승인을 기다린다. 승인 줄에 적을 커밋과 해시도 준다', async () => {
+    const was = g(root, 'rev-parse', 'HEAD').trim(), on = '2026-12-25, 사용자: 「승인」'
+    try {
+      write(root, S(9), spec(9, { approval: on })); write(root, S(10), spec(10, { approval: on }))
+      g(root, 'add', '-A'); g(root, 'commit', '-qm', '승인 둘 (#2)')
+      write(root, S(9), spec(9, { approval: on, conds: '- C1. 쉬운 하나 (시험)' }))
+      g(root, 'add', '-A'); g(root, 'commit', '-qm', '조건을 바꿈 (#3)'); g(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+      const status = (await ask())!, app = body(status.text), rows = (id: string) => group(status.status, id).rows.map((r) => r.title).join('\n')
+      expect(rows('approved')).toContain('명세 10'); expect(rows('approved')).not.toContain('명세 9')
+      expect(body(await outside(root))).toBe(app)
+      const one = await outside(root, '9'), text = fs.readFileSync(path.join(root, S(9)), 'utf8')
+      expect(one).toContain(`글 \`${g(root, 'rev-parse', 'HEAD').trim().slice(0, 12)}\` · 칸 \`${sectionsSum(text).slice(0, 12)}\``)
+      expect(one).toContain('승인한 뒤 바뀐 칸: 완료 조건')
+    } finally { g(root, 'update-ref', 'refs/remotes/origin/main', was) }
   })
   it('관리자 앱이 아니면 없고, 없는 갈래는 null이다', async () => {
     expect(await devStatus(appDocsReader({ root, admin: false }), { chats: null, feedback: null, at: now })).toBeUndefined()

@@ -61,6 +61,12 @@ export interface SpecDoc {
   approved: boolean
   approvedOn: string | null
   changedSections: string[]
+  /** 에이전트가 승인을 청했다 (머리말 status). 견주기 전이면 state는 아직 「작성 중」이다 */
+  asks: boolean
+  /** 다른 에이전트가 견준 결과. stale = 견준 뒤 글이 바뀌었다 */
+  compare: { date: string; commit: string; ok: boolean; text: string; stale: boolean } | null
+  /** 승인을 청하기 전에 채울 것: 「내가 읽을 것」에 없는 칸, 열 줄이 넘으면 'long' */
+  gaps: string[]
   end: { date: string | null; word: string | null; text: string } | null
   moved: { date: string; left: string[] } | null
   conditions: { list: SpecCondition[]; total: number; done: number; unnumbered: number; countable: boolean }
@@ -79,6 +85,15 @@ export const NO_GOAL: '없음'
 export function specFrontMatter(text: string): { fields: Record<string, string>; body: string }
 export function specSection(body: string, name: string): string | null
 export function specApproval(text: string, updated?: string | null): { approved: boolean; date: string | null }
+export function approvalLine(text: string): string
+export function approvalCommit(text: string): string | null
+export function approvalSum(text: string): string | null
+export function approvalMarks(text: string): string
+export function approvedParts(text: string): string[]
+export function specCompare(text: string): { date: string; commit: string; /** 견준 글의 해시 (comparedSum). 옛 줄에는 없다 */ sum: string | null; ok: boolean; text: string } | null
+export function comparedSum(text: string): string
+export function sameCompared(a: string, b: string): boolean
+export function unfenced(body: string): string[]
 export function firstHeading(body: string): string | null
 export function questionLines(text: string): SpecQuestion[]
 export function goalId(v: string | null | undefined): string | null
@@ -92,4 +107,6 @@ export function sameSpec(a: string, b: string): boolean
 export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[]): T[]
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]
 export function changedAfterApproval(approvedText: string, text: string): string[]
-export function readSpecDoc(text: string, o: { file: string; prs?: readonly SpecPr[]; approvedText?: string | null; updated?: string | null }): SpecDoc
+export function readSpecDoc(text: string, o: { file: string; prs?: readonly SpecPr[]; approvedText?: string | null; comparedText?: string | null; updated?: string | null }): SpecDoc
+/** 「내가 읽을 것」의 네 칸 이름 */
+export declare const BRIEF_PARTS: readonly string[]
