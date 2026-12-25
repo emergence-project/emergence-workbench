@@ -2,16 +2,16 @@
 // 서버가 넣을 수 있는 계정과 넣지 못하는 이유를 준다. 표는 기기별 계정 표(.ag-table)와 같은 부품
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { nextAccountsApi, type NextAccountRow, type NextAccountsView } from './api'
-import { ACCOUNT_NAME } from './AgentAccountRoles'
+import { ACCOUNT_NAME, followName, useAccountBooks } from './AgentAccountRoles'
 import { AgentLogo } from './agentLogos'
-import { TRUST_NAME } from './ChatComposer'
-import { LimitBar } from './ClaudeAccountsSettings'
+import { accountLabel, KIND_ACCOUNT, LimitBar } from './ClaudeAccountsSettings'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { moveId } from './projectProfile'
 import { qk } from './queries'
 import { IconButton } from './parts/Button'
 import { Select } from './parts/Select'
+import { SetRow } from './parts/SetRow'
 
 const LOGO = { claude: 'claude-code', codex: 'codex' } as const
 /** 처음 값 (서버 계약 NEXT_UP_TO와 같다. 화면 번들에 zod를 넣지 않으려고 다시 적는다) */
@@ -30,7 +30,8 @@ export function NextAccounts({ onSaved }: { onSaved(message: string): void }) {
   const v = q.data
   return (<>
     <h3 className="set-h3">{t('이어서 할 계정', 'Accounts to continue on')}</h3>
-    <p className="set-desc">{t('맡긴 작업이 한도에 걸리거나 「여기까지 쓰기」를 넘으면 위에서부터 쓸 수 있는 계정이 잇습니다. 없으면 한도가 풀릴 때 자동으로 이어 갑니다. 직접 연 대화도 한도에 걸려 멈추면, 같은 에이전트의 다른 계정이 잇거나 한도가 풀릴 때 자동으로 이어집니다.', 'When assigned work hits a limit or passes "Use up to", the first usable account from the top continues it. If none is usable, it continues by itself when the limit resets. Conversations you opened also continue after a limit stops them: on another account of the same agent, or when the limit resets.')} {t(`Claude의 작업은 대화의 권한과 설정의 Codex 상한이 모두 「${TRUST_NAME.edit}」 이상일 때만 Codex로 넘어갑니다. Codex 상한의 기본값은 「${TRUST_NAME.ask}」입니다.`, `Work moves from Claude to Codex only when both the conversation's permission and the Codex limit in Settings are "${TRUST_NAME.edit}" or wider. The Codex limit is "${TRUST_NAME.ask}" at first.`)}</p>
+    <p className="set-desc">{t('맡긴 작업이 한도에 걸리거나 「여기까지 쓰기」를 넘으면, 중앙 대화가 아래에서 쓸 수 있는 계정으로 옮깁니다. 중앙이 옮기지 않으면 한도가 풀릴 때 같은 계정으로 자동으로 이어 갑니다. 직접 연 대화도 한도에 걸려 멈추면 같습니다. 끝까지 맡긴 명세의 새 조각은 위에서부터 쓸 수 있는 계정으로 엽니다.', 'When assigned work hits a limit or passes "Use up to", the central conversation moves it to a usable account below. If Central does not move it, it continues by itself on the same account when the limit resets. The same holds for conversations you opened after a limit stops them. New parts of entrusted specs open on the first usable account from the top.')} {t('지금은 Claude 계정끼리만 옮깁니다. Codex 계정은 격리를 확인한 뒤에 씁니다.', 'For now work moves only between Claude accounts. Codex accounts are used after their sandbox is checked.')}</p>
+    <CentralAccount />
     <div className="ag-table-box" data-ui="이어서 할 계정">
       {!v ? <p className="muted setup-row">{q.error?.message ?? t('읽는 중…', 'Reading…')}</p> : <NextTable v={v} busy={save.isPending} save={(list) => save.mutate(list)} />}
       {save.error && <p className="error-text">{save.error.message}</p>}
@@ -72,4 +73,17 @@ function NextTable({ v, busy, save }: { v: NextAccountsView; busy: boolean; save
       </td></tr></tfoot>
     </table>
   )
+}
+
+/** 중앙이 쓸 계정 (12/25 사용자): 대화 종류별 설정의 「중앙」 줄과 같은 값이다. 쓴 만큼 돈을 내는 계정은 고르지 못한다 */
+function CentralAccount() {
+  const { books, err, pick } = useAccountBooks(), s = books.claude
+  if (!s) return null
+  const on = s.unset?.includes('central') ? KIND_ACCOUNT : s.roles.central ?? s.base, name = t('중앙이 쓸 계정', 'Account for Central')
+  return <div className="set-rows"><SetRow ui="중앙이 쓸 계정" name={name} {...(err && { note: <span className="error-text">{err}</span> })}>
+    <Select className="set-select" aria-label={name} value={on} onChange={(e) => pick('claude', 'central', e.target.value)}>
+      <option value={KIND_ACCOUNT}>{followName('central')}</option>
+      {s.accounts.map((a) => { const paid = a.billing === 'console' || (a.type === 'console' && a.billing !== 'subscription'); return <option key={a.id} value={a.id} disabled={paid}>{accountLabel(a)}{paid && t(' (쓴 만큼 돈을 냄)', ' (billed by usage)')}</option> })}
+    </Select>
+  </SetRow></div>
 }

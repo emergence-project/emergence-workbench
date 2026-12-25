@@ -4,7 +4,7 @@ import { SPEC_PATH } from './agentWork.js'
 
 const at = z.string()
 /** 명세의 조각 하나. unit = 명세에 적힌 이름 (PR 4) */
-const Unit = z.object({ spec: z.string(), unit: z.string(), name: z.string().nullable() }).strict()
+export const EntrustUnit = z.object({ spec: z.string(), unit: z.string(), name: z.string().nullable() }).strict()
 
 /** 고른 명세 한 줄. 차례는 목록의 차례다 */
 export const EntrustRow = z.object({
@@ -13,7 +13,7 @@ export const EntrustRow = z.object({
   /** ready = 지금 맡길 수 있음, wait = 앞의 일이 끝나면, stop = 사용자가 할 것이 있어 이 밤에는 맡기지 않음, done = 남은 조각이 없음 */
   state: z.enum(['ready', 'wait', 'stop', 'done']),
   /** 다음 조각. 없으면 null */
-  next: Unit.nullable(),
+  next: EntrustUnit.nullable(),
   /** ready가 아닌 이유 */
   why: z.string().nullable(),
   /** 아직 PR이 없는 조각의 수 */
@@ -27,12 +27,12 @@ export const EntrustRow = z.object({
 }).strict()
 
 /** 남긴 조각. merge = 다 만들었고 합치기만 남음, stuck = 막힘, user = 사용자가 멈춤 */
-export const EntrustLeft = Unit.extend({ chat: z.string().nullable(), pr: z.number().int().nullable(), why: z.string(), kind: z.enum(['merge', 'stuck', 'user']), at }).strict()
+export const EntrustLeft = EntrustUnit.extend({ chat: z.string().nullable(), pr: z.number().int().nullable(), why: z.string(), kind: z.enum(['merge', 'stuck', 'user']), at }).strict()
 export const EntrustRun = z.object({
   from: at,
   /** 새 조각을 열지 않는 때 */
   until: at,
-  merged: z.array(Unit.extend({ chat: z.string(), pr: z.number().int(), sha: z.string(), at }).strict()),
+  merged: z.array(EntrustUnit.extend({ chat: z.string(), pr: z.number().int(), sha: z.string(), at }).strict()),
   left: z.array(EntrustLeft),
   /** 에이전트가 스스로 정한 것 (명세의 「판단」) */
   judged: z.array(z.object({ spec: z.string(), id: z.string(), text: z.string(), decided: z.string().nullable() }).strict()),
@@ -47,7 +47,7 @@ export const EntrustReport = EntrustRun.extend({ to: at, why: z.string(), read: 
 export const EntrustState = z.object({
   list: z.array(EntrustRow),
   /** 도는 중이면 그 밤. now = 하고 있는 조각, hold = 새 조각을 열지 않고 있는 이유 */
-  run: EntrustRun.extend({ now: Unit.extend({ chat: z.string(), pr: z.number().int().nullable() }).strict().nullable(), hold: z.string().nullable() }).strict().nullable(),
+  run: EntrustRun.extend({ now: EntrustUnit.extend({ chat: z.string(), pr: z.number().int().nullable() }).strict().nullable(), hold: z.string().nullable() }).strict().nullable(),
   report: EntrustReport.nullable(),
 }).strict()
 
@@ -56,7 +56,7 @@ export const EntrustListBody = z.object({ list: z.array(z.string().max(300).rege
 /** start = 시작, stop = 모두 멈추기, read = 보고를 읽음 */
 export const EntrustActBody = z.object({ act: z.enum(['start', 'stop', 'read']) }).strict()
 
-export type EntrustUnit = z.infer<typeof Unit>
+export type EntrustUnit = z.infer<typeof EntrustUnit>
 export type EntrustRow = z.infer<typeof EntrustRow>
 export type EntrustLeft = z.infer<typeof EntrustLeft>
 export type EntrustRun = z.infer<typeof EntrustRun>

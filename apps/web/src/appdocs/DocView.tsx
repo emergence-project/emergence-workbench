@@ -11,6 +11,7 @@ import { InfoFacts } from '../DocInfo'
 import { FileIcon } from '../fileIcons'
 import { Icon } from '../icons'
 import { flash } from '../flash'
+import { EntrustButton } from './Entrust'
 import { monthDay } from '../format'
 import { lang, t } from '../i18n'
 import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
@@ -94,7 +95,7 @@ export function DocView({ model, path, from, rightOpen, onSaved }: { model: Docs
             {place.name && place.to && <><TextButton href={href(place.to)}>{place.name}</TextButton> / </>}
           </>}<b title={path}>{known ? title : path}</b></span>
           {locked && <LockMark />}
-          {talks && <span className="ad-acts" data-ui="글에 하는 일"><TakeButton row={row} claims={claims} onTaken={onTaken} />{phone && <DocTalkButton doc={attached} claims={claims} chats={chats} />}</span>}
+          {talks && <span className="ad-acts" data-ui="글에 하는 일"><TakeButton row={row} claims={claims} onTaken={onTaken} /><EntrustButton model={model} row={row} />{phone && <DocTalkButton doc={attached} claims={claims} chats={chats} />}</span>}
           {(approvable || (model.editable && (canEdit || (from && isDoc)))) && <span className={`ad-acts${talks ? ' is-next' : ''}`} data-ui="고치기와 승인">
             {canEdit && row?.trusted !== false && <IconButton data-ui="고치기" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} disabled={text0 === null} onClick={edit}>{Icon.pencil}</IconButton>}
             {approvable && <ApproveButton path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} />}</span>}

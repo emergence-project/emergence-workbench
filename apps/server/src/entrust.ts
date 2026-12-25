@@ -7,7 +7,9 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import type { EntrustLeft, EntrustReport, EntrustRow, EntrustRun, EntrustState, EntrustUnit } from '@rw/core/contract/entrust'
+import { z } from 'zod'
+import * as C from '@rw/core/contract/entrust'
+import type { EntrustLeft, EntrustRow, EntrustState } from '@rw/core/contract/entrust'
 import type { AppDoc } from '@rw/core/contract/appDocs'
 import type { SpecDoc, SpecOverlaps } from '@rw/core'
 import { entrustRows, unitKey } from './entrustPick.js'
@@ -83,27 +85,32 @@ export interface EntrustIO {
   now?: () => number
 }
 
-interface Doing extends EntrustUnit {
-  chat: string; pr: number | null
+// ---------- 상태 파일 ----------
+const num = z.number(), text = z.string()
+const Doing = C.EntrustUnit.extend({
+  chat: text, pr: num.nullable(),
   /** 일한 시간과 마지막으로 본 때 */
-  worked: number; seen: number
+  worked: num, seen: num,
   /** 말해 준 수와, 그때의 커밋 · CI */
-  nudge: { n: number; key: string }
-  /** 기다리기 시작한 때 (카드 · CI) */
-  since?: { state: string; at: number }
-  leaving?: { why: string; at: number }
-  review?: { n: number; head: string; told?: true }
-}
-interface Night extends EntrustRun {
-  doing?: Doing
+  nudge: z.object({ n: num, key: text }),
+  /** 기다리기 시작한 때 (카드 · CI · 검토) */
+  since: z.object({ state: text, at: num }).optional(),
+  leaving: z.object({ why: text, at: num }).optional(),
+  review: z.object({ n: num, head: text, told: z.literal(true).optional() }).optional(),
+})
+const Night = C.EntrustRun.extend({
+  doing: Doing.optional(),
   /** 여는 중: 여는 사이에 앱이 꺼졌으면 그 대화를 찾아 잇는다 */
-  opening?: EntrustUnit & { fails: number }
+  opening: C.EntrustUnit.extend({ fails: num }).optional(),
   /** 잇달아 막힌 조각 */
-  fails: number
+  fails: num,
   /** 명세마다 처음에 있던 판단의 번호 */
-  before: Record<string, string[]>
-}
-interface Kept { list: string[]; run?: Night; report?: EntrustReport }
+  before: z.record(text, z.array(text)),
+})
+const Kept = z.object({ list: z.array(text), run: Night.optional(), report: C.EntrustReport.optional() })
+type Doing = z.infer<typeof Doing>
+type Night = z.infer<typeof Night>
+type Kept = z.infer<typeof Kept>
 
 const iso = (at: number) => new Date(at).toISOString()
 /** 다음 아침 8시 (이 컴퓨터의 시각) */
@@ -122,10 +129,11 @@ export class Entrust {
   private read(): Kept {
     let v: unknown
     try { v = JSON.parse(fs.readFileSync(this.io.file, 'utf8')) } catch { return { list: [] } }
-    // 이 파일은 앱만 쓴다. 꼴이 다르면 버리고 꺼진 채로 둔다
-    if (!v || typeof v !== 'object' || !('list' in v) || !Array.isArray(v.list)) return { list: [] }
-    this.was = JSON.stringify(v)
-    return v as Kept
+    // 꼴이 다르면 버리고 꺼진 채로 둔다
+    const r = Kept.safeParse(v)
+    if (!r.success) return { list: [] }
+    this.was = JSON.stringify(r.data)
+    return r.data
   }
   private save(): void {
     const next = JSON.stringify(this.s)

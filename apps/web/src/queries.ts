@@ -142,6 +142,7 @@ export const qk = {
   /** 앱 문서 (명세 133, 서버 appDocs.ts) */
   appDocs: ['app-docs'] as const,
   appDocsStatus: ['app-docs', 'status'] as const,
+  entrust: ['entrust'] as const,
   appDocsSearch: (q: string) => ['app-docs', 'search', q] as const,
   appDocsTree: ['app-docs', 'tree'] as const,
   appDocReach: (path: string) => ['app-docs', 'reach', path] as const,
