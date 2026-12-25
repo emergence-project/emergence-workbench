@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CENTRAL_ASK_EN, isCentralAsk, userTurn } from '@rw/core'
 import { api, type FeedbackItem } from './api'
-import { notifyPermission } from './AgentChats'
+import { notifyPermission, showOsNotice } from './osNotify'
 import { appInView } from './bannerQueue'
 import { feedbackLabel } from './feedbackTags'
 import { t } from './i18n'
@@ -45,8 +45,7 @@ export function useFeedbackNotify(): void {
     if (!fresh.length || !feedbackNotifyOn() || notifyPermission() !== 'granted' || appInView()) return
     for (const e of fresh) {
       // 소리는 대화가 나를 기다릴 때만 (chatSound.ts)
-      const n = new Notification(t('피드백 확인 필요', 'Feedback needs review'), { body: turnBody(e), tag: `feedback-${e.key}`, silent: true })
-      n.onclick = () => { window.focus(); go({ page: 'feedback' }); n.close() }
+      showOsNotice({ title: t('피드백 확인 필요', 'Feedback needs review'), body: turnBody(e), tag: `feedback-${e.key}`, silent: true, onClick: () => go({ page: 'feedback' }) })
     }
   }, [entries])
 }
