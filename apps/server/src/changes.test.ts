@@ -47,6 +47,8 @@ describe('변경사항', () => {
     // 옛 점 파일(11/11 없앰)은 그냥 파일이다
     expect(classify('workbench/flow/q.yaml', 'workbench')).toEqual({ kind: 'file', id: 'workbench/flow/q.yaml' })
     expect(classify('workbench/tasks/x.md', 'workbench')).toEqual({ kind: 'task', id: 'x' })
+    // 실행 기록(<작업>.runs.jsonl)은 그 작업의 것이다
+    expect(classify('workbench/tasks/x.runs.jsonl', 'workbench')).toEqual({ kind: 'task', id: 'x' })
     expect(classify('workbench/comments/note-b.md', 'workbench')).toEqual({ kind: 'record', id: 'note-b' })
     expect(classify('src/main.py', 'workbench')).toEqual({ kind: 'file', id: 'src/main.py' })
   })
@@ -104,5 +106,32 @@ describe('변경사항', () => {
     const items = (await app.inject({ method: 'GET', url: `${R}/changes?since=${encodeURIComponent(at(DAY))}` })).json().items as { kind: string; id: string; name: string; action: string }[]
     expect(items.filter((i) => i.id.includes('.trash'))).toEqual([])
     expect(items.find((i) => i.kind === 'note' && i.id === id)).toMatchObject({ name: 'Wheel partition', action: 'deleted' })
+  })
+
+  it('만든 뒤 이름을 바꾼 파일은 새 이름 한 줄이다: 없는 옛 이름을 남기지 않는다', async () => {
+    fs.writeFileSync(path.join(repo, '옛 이름.md'), '실험 노트의 글\n')
+    commit('만듦', 'Kim', at(3 * 3_600_000))
+    gitIn(['mv', '옛 이름.md', '새 이름.md'])
+    commit('이름 바꿈', 'Kim', at(2 * 3_600_000))
+    const files = async () => (await app.inject({ method: 'GET', url: `${R}/changes?since=${encodeURIComponent(at(4 * 3_600_000))}` })).json().items.filter((i: { id: string }) => i.id.endsWith('이름.md')).map((i: { id: string; action: string }) => [i.id, i.action])
+    expect(await files()).toEqual([['새 이름.md', 'created']])
+    // 그 뒤 옛 이름으로 다시 만든 파일은 따로 한 줄
+    fs.writeFileSync(path.join(repo, '옛 이름.md'), '다른 글\n')
+    expect((await files()).sort()).toEqual([['새 이름.md', 'created'], ['옛 이름.md', 'created']])
+    fs.rmSync(path.join(repo, '옛 이름.md'))
+  })
+
+  it('git 저장소가 아니면 「변경사항 없음」이 아니라 셀 수 없다고 알린다', async () => {
+    expect((await app.inject({ method: 'GET', url: `${R}/changes` })).json().noGit).toBeUndefined()
+    fs.renameSync(path.join(repo, '.git'), path.join(repo, '.git-away'))
+    try {
+      expect((await app.inject({ method: 'GET', url: `${R}/changes` })).json()).toMatchObject({ noGit: true, items: [] })
+      // 에이전트가 받아도 기준이 옮겨 가지 않는다: 다시 읽을 수 있을 때 그동안의 것을 받게
+      const read = await app.inject({ method: 'POST', url: `${R}/changes/read`, headers: { 'x-rw-agent': 'gemini' }, payload: {} })
+      expect(read.json()).toMatchObject({ noGit: true })
+    }
+    finally { fs.renameSync(path.join(repo, '.git-away'), path.join(repo, '.git')) }
+    const again = await app.inject({ method: 'POST', url: `${R}/changes/read`, headers: { 'x-rw-agent': 'gemini' }, payload: {} })
+    expect(again.json().items.length).toBeGreaterThan(0)
   })
 })

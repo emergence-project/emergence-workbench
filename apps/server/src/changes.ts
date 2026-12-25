@@ -114,7 +114,9 @@ export function classify(file: string, wbRel: string): { kind: ChangeKind; id: s
   if ((top === 'notes' || top === 'calc') && a && p.length >= 3) return { kind: 'note', id: a }
   // 흐름 폴더의 흐름 파일과 시도 파일은 그 흐름 하나로 모은다 (휴지통은 다른 파일로)
   if (top === 'problems' && a && b && p.length === 3 && !/^[._]/.test(a) && /\.ya?ml$/.test(b)) return { kind: 'problem', id: a }
-  if (top === 'tasks' && a && p.length === 2 && a.endsWith('.md')) return { kind: 'task', id: a.slice(0, -3) }
+  // 실행 기록(<작업>.runs.jsonl)은 그 작업의 줄로 모은다
+  const task = top === 'tasks' && a && p.length === 2 ? /^(.+?)(?:\.md|\.runs\.jsonl)$/.exec(a)?.[1] : undefined
+  if (task) return { kind: 'task', id: task }
   if (top === 'comments' && a) return { kind: 'record', id: p.slice(1).join('/').replace(/\.(md|ya?ml)$/, '') }
   return { kind: 'file', id: file }
 }
@@ -157,22 +159,34 @@ function namer(wb: Workbench): { name: (kind: ChangeKind, id: string) => string;
 }
 
 const actionOf = (ts: Touch[]): ChangeAction => {
-  const byTime = [...ts].sort((a, b) => a.at.localeCompare(b.at))
-  if (byTime.at(-1)!.status === 'D') return 'deleted'
-  if (byTime[0]!.status === 'A') return 'created'
-  if (byTime.some((x) => x.status === 'R')) return 'moved'
+  // 최근 것이 앞 (followRenames의 차례)
+  if (ts[0]!.status === 'D') return 'deleted'
+  if (ts.at(-1)!.status === 'A') return 'created'
+  if (ts.some((x) => x.status === 'R')) return 'moved'
   return 'edited'
 }
 
-export interface ChangesResult { machine: string; since: string; items: ChangeItem[] }
+/** 이름을 바꾼 파일의 앞선 변경을 새 이름으로 모은다: 이제 없는 옛 이름이 「새로 만듦」 줄로 남지 않게. 바꾼 뒤 옛 이름으로 다시 만든 파일은 그대로 둔다 */
+function followRenames(touches: Touch[]): Touch[] {
+  const now = new Map<string, string>()
+  // 최근 것부터 본다 (같은 때면 git이 준 차례: 최근 것이 앞)
+  return [...touches].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((x) => {
+    const file = now.get(x.file) ?? x.file
+    if (x.from) { now.delete(x.file); now.set(x.from, file) }
+    return file === x.file ? x : { ...x, file }
+  })
+}
+
+export interface ChangesResult { machine: string; since: string; items: ChangeItem[]; noGit?: true }
 
 /** 기준 뒤 변경사항. 같은 것(노트 하나 · 점 하나 …)은 한 줄로 묶고 마지막에 바뀐 순서로 */
 export async function changesSince(wb: Workbench, since: string, me = machineName()): Promise<ChangesResult> {
   const repo = wb.repo
   const wbRel = path.relative(repo, wb.root).split(path.sep).join('/')
-  let prefix = ''
-  try { prefix = await git(repo, ['rev-parse', '--show-prefix'], { timeout: GIT_TIMEOUT.read }) } catch { /* 저장소가 아니면 아래도 빈 목록 */ }
-  const touches = [...await committed(repo, since, prefix), ...await uncommitted(repo, since, me, prefix)]
+  let prefix: string
+  // 저장소가 아니면 바뀐 것을 알 수 없다: 「변경사항이 없습니다」로 보이지 않게 따로 알린다
+  try { prefix = await git(repo, ['rev-parse', '--show-prefix'], { timeout: GIT_TIMEOUT.read }) } catch { return { machine: me, since, items: [], noGit: true } }
+  const touches = followRenames([...await uncommitted(repo, since, me, prefix), ...await committed(repo, since, prefix)])
   const groups = new Map<string, { kind: ChangeKind; id: string; ts: Touch[] }>()
   for (const x of touches) {
     const c = classify(x.file, wbRel)
