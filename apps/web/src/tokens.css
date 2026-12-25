@@ -92,7 +92,7 @@
   /* 태그 (12/1 사용자 결정 「알약/네모칩을 상황과 의미로」, 부품 .tag · .tag.label, styles/base.css). 가르는 물음: 사용자가 새로 지어 붙일 수 있는 말인가?
      아니요 → 네모 칩(속성: 상태 · 종류 · 성격 · 블록 종류), 예 → 알약(라벨: 분야 · 묶음 · 곳 · 고른 것). 높이 · 글 · 칠 단계는 같고 모서리만 다르다. 색은 쓰지 않는다.
      다른 토큰을 가리키는 이름이라 다크 값은 따로 없다 */
-  --tag-h: 18px; --tag-h-tall: 24px; --tag-fs: var(--fs-2xs); --tag-fw: var(--fw-medium); --tag-gap: var(--sp-1);
+  --tag-h: 18px; --tag-fs: var(--fs-2xs); --tag-fw: var(--fw-medium); --tag-gap: var(--sp-1);
   --tag-r-attr: var(--r-xs); --tag-px-attr: 5px;
   --tag-r-label: var(--r-pill); --tag-px: 7px;
   --tag-fill-bg: var(--bg-sunken); --tag-fill-c: var(--text-2);
@@ -114,11 +114,12 @@
   --card-picker-preview-height: 96px;
   --card-picker-thumb-width: 36px;
   --card-picker-border: 1px;
-  /* 대화 입력란의 그림 첨부 카드 (12/2 피드백 「그림 첨부가 너무 작다」, 12/24 「비율대로 · 최소 크기」): 그림 높이 · 폭의 최소 · 최대 · 오른쪽 위 × 단추 (라이트·다크 공용) */
+  /* 대화 입력란의 그림 첨부 카드 (12/2 피드백 「그림 첨부가 너무 작다」, 12/24 「비율대로 · 최소 크기」): 그림 높이 · 폭의 최소 · 최대 · 오른쪽 위 × 단추. 글 첨부 타일(12/25 시안 attach A)은 같은 높이에 폭 --attach-tile-w (라이트·다크 공용) */
   --attach-thumb: 72px;
   --attach-thumb-min-w: 48px;
   --attach-thumb-max-w: 200px;
   --attach-thumb-x: 18px;
+  --attach-tile-w: 168px;
   /* 에이전트 대화의 답 말풍선 · 중앙이 전한 말의 최대 폭 (12/2 시안 E): 메신저처럼 오른쪽에 빈 자리를 둔다. 좁은 곳(폰 · 오른쪽 사이드바 패널)은 덜 비운다 (라이트·다크 공용) */
   --chat-bubble-max: 85%;
   --chat-bubble-max-narrow: 94%;

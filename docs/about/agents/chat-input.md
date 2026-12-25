@@ -29,7 +29,7 @@ code:
 - 입력란 하나에서 다 합니다. 지금 연 노트는 저절로 붙고 빼도 됩니다. `@`는 노트 · 주제 · 파일을 붙입니다. `/`는 자주 하는 일(계산 · 검토 · 교정 · 기록 · 문헌 · 흐름 · 요약)과 Claude Code 명령(`/곁` 곁 질문 · `/compact` 앞 내용 압축 · `/context` 컨텍스트 보기 · `/usage` 계정별 사용량)입니다. `/usage`는 앱이 카드로 답하고, `/compact` · `/context` · `/usage`는 고르면 바로 보내지며 일하는 중이면 다음 차례로 줄 섭니다(11/20).
 - **스킬과 커넥터**: 맥의 Claude Code에 둔 스킬(`~/.claude/skills`)은 `/` 메뉴에, 커넥터(사용자 범위로 등록한 MCP 서버)는 `@` 메뉴에 함께 보입니다. 스킬을 고르면 그 스킬로 하라는 말로 시작하고, 커넥터를 붙이면 에이전트가 그 커넥터의 도구를 씁니다. 커넥터 도구는 쓸 때마다 허락 카드로 묻습니다. Claude Code의 훅과 허락 규칙은 가져오지 않습니다(허락은 앱이 정합니다). claude.ai에서 붙인 커넥터는 맥의 설정 파일에 없어 보이지 않습니다.
   - 그 대화가 받는 저장소 스킬(그 프로젝트 저장소의 `.claude/skills`)도 `/` 메뉴에 「저장소 스킬」로 보입니다. 이름이 같으면 에이전트가 받는 것과 같이 맥의 스킬만 보입니다. 중앙 · 토론 대화는 저장소 스킬을 받지 않아 보이지 않습니다.
-- **그림**: 그림은 고르거나 붙여넣거나 끌어 놓아 붙입니다(셋 다 같은 그림 카드, 12/2). 노트 · 파일 · 고른 글 · 화면 요소는 이름 칩으로 붙습니다. 끌어 놓을 곳은 입력란만이 아니라 그 대화 패널 전체(연 대화 · 패널 · 새 대화 · 중앙 시작)입니다. 그림이 아닌 파일은 붙지 않고 까닭이 뜨며, 대화 패널 밖에 놓은 파일은 아무 일도 하지 않습니다(창이 그 파일로 넘어가거나 밖에서 열리지 않음, 12/2). 데스크톱 앱에서도 Finder의 파일 · 스크린샷 썸네일을 끌어 놓을 수 있습니다(11/20). 보낸 지시에는 붙인 그림이 파일 이름으로 보입니다. 그림 카드는 그림 비율대로 보이고, 너무 좁거나 넓은 그림은 최소 · 최대 폭 안에 잘리지 않게 담깁니다. 글 없이 그림이나 칩만 붙여도 보낼 수 있습니다(12/24).
+- **그림**: 그림은 고르거나 붙여넣거나 끌어 놓아 붙입니다(셋 다 같은 그림 카드, 12/2). 노트 · 파일 · 고른 글 · 터미널 글 · 화면 요소는 그림 카드와 같은 높이의 타일로 붙습니다: 종류 기호와 이름, 그 아래 이름 두 줄이고 × 는 오른쪽 위입니다. 타일과 그림 카드는 한 줄에 놓이고 넘치면 다음 줄로 갑니다. 누르면 입력란 위에 내용을 펼쳐 봅니다(12/25). 끌어 놓을 곳은 입력란만이 아니라 그 대화 패널 전체(연 대화 · 패널 · 새 대화 · 중앙 시작)입니다. 그림이 아닌 파일은 붙지 않고 까닭이 뜨며, 대화 패널 밖에 놓은 파일은 아무 일도 하지 않습니다(창이 그 파일로 넘어가거나 밖에서 열리지 않음, 12/2). 데스크톱 앱에서도 Finder의 파일 · 스크린샷 썸네일을 끌어 놓을 수 있습니다(11/20). 보낸 지시에는 붙인 그림이 파일 이름으로 보입니다. 그림 카드는 그림 비율대로 보이고, 너무 좁거나 넓은 그림은 최소 · 최대 폭 안에 잘리지 않게 담깁니다. 글 없이 그림이나 칩만 붙여도 보낼 수 있습니다(12/24).
 - **링크 붙여넣기**(12/23): 대화에서 복사한 앱 안 링크를 붙이면 이름만이 아니라 `[이름](#/…)`로 들어가고, 보낸 말에서 다시 링크가 됩니다. 이 앱 화면의 주소를 붙여도 같습니다.
 - **화면 고르기**(11/18): 앱 화면의 한 곳을 골라 붙이면 부위 이름 · 글자 · 둘레 그림이 칩 하나로 붙습니다. 앱 고치기 · 중앙 대화에는 소스 파일:줄도 붙습니다(11/30). `Esc`로 그만둡니다.
 - **답글**(11/19): 대화 줄에서 앞 답 일부를 끌어 고르면 그 글을 「고른 글」로 붙여(여러 개) 보낼 때 인용으로 함께 보냅니다. 노트에서 고른 글은 「코멘트」로 기록 적기 입력란에 붙고, 질문 · 지시로 남기면 에이전트가 답합니다(10/31). 작업 형식 2를 켠 프로젝트에서는 에이전트의 답을 고르면 「주장으로 남기기」도 뜹니다(12/22).
@@ -60,8 +60,6 @@ code:
 - 대화 중에 바꾼 모델 · 노력 · 권한은 도는 차례를 바꾸지 않고 다음 차례부터 먹습니다.
 - 기본 모델을 두지 않습니다.
 ### 결정
-- **입력란 하나에서 / 명령 · @ 붙이기 · 그림을 다룬다.** (2026-10-21)
-  - 출처: #230
 - **/ 메뉴에 맥의 스킬과 그 대화가 받는 저장소 스킬(사용자 결정 12/5)을, @ 메뉴에 커넥터를 보인다.** (2026-12-08)
   - 출처: #286
 - **입력란에서 화면 요소를 골라 붙이고, 피드백 · 가리키기와 같은 고르기를 쓴다.** (2026-11-19)
@@ -78,6 +76,10 @@ code:
 - **그림 파일은 대화 패널 어디에 끌어 놓아도 붙고(#983), 붙인 그림은 그림 카드로 보인다.** (2026-12-02)
   - 까닭: 피드백 「그림 첨부가 너무 작다」.
   - 출처: #987
+- **글 첨부도 그림 카드와 같은 높이의 타일로 한 줄에 놓는다.** (2026-12-25)
+  - 까닭: 사용자가 고른 시안 attach A. 그 전에는 글은 한 줄 칩, 그림은 카드라 높이가 달라 줄이 들쭉날쭉했다.
+  - 다시 볼 때: 첨부가 많아 타일 줄이 입력란을 덮을 때.
+  - 출처: #1630
 - **에이전트 · 모델 · 노력을 알약 하나와 세 단 메뉴에서 한 번에 고르고, 설정이 덜 됐으면 거기서 설정으로 간다(사용자 결정, 시안 B-5).** (2026-12-23)
   - 까닭: 단추가 둘이고 고를 때마다 메뉴가 닫혀, 셋을 고르려면 여러 번 열어야 했다. 에이전트는 더 늘어난다.
   - 다시 볼 때: 에이전트나 모델이 많아져 메뉴가 창 높이를 넘을 때.
@@ -91,7 +93,7 @@ code:
 - One input box does everything. The open note is attached by itself, and the user can remove it. `@` attaches notes, topics and files. `/` offers common tasks (calculate, review, proofread, record, literature, flow, summary) and Claude Code commands (`/곁` side question, `/compact` compacts earlier turns, `/context` shows the context, `/usage` usage per account). The app answers `/usage` with a card, and `/compact`, `/context` and `/usage` are sent as soon as the user picks them; while the agent works they queue for the next turn (11/20).
 - **Skills and connectors**: skills kept in Claude Code on the Mac (`~/.claude/skills`) show in the `/` menu, and connectors (MCP servers registered at user scope) in the `@` menu. Picking a skill starts with a request to use it; attaching a connector lets the agent use its tools. Each use of a connector tool asks with a permission card. Claude Code's hooks and permission rules are not imported (the app decides permissions). Connectors added in claude.ai are not in the Mac's settings file, so they do not show.
   - The repository skills the conversation receives (`.claude/skills` in that project's repository) also show in the `/` menu as "Repository skill". When names clash, only the Mac's skill shows, as the agent receives it. Central and debate conversations receive no repository skills, so none show.
-- **Images**: pick, paste or drop an image (all three make the same image card, 12/2). Notes, files, quoted text and screen elements attach as name chips. The user can drop anywhere in that conversation panel (an open conversation, a panel, a new conversation, the Central start), not only on the input box. A file that is not an image is not attached and the reason shows; a file dropped outside a conversation panel does nothing (the window does not switch to it or open it elsewhere, 12/2). The desktop app also takes files and screenshot thumbnails dragged from Finder (11/20). A sent message shows attached images by file name. An image card keeps the image's proportions; a very narrow or wide image fits inside a minimum and maximum width without cropping. A message can be sent with only images or chips and no text (12/24).
+- **Images**: pick, paste or drop an image (all three make the same image card, 12/2). Notes, files, quoted text, terminal text and screen elements attach as tiles as tall as image cards: the kind icon and name, then two lines of the name below, with × at the top right. Tiles and image cards sit in one row and wrap to the next. Clicking one opens its content above the input (12/25). The user can drop anywhere in that conversation panel (an open conversation, a panel, a new conversation, the Central start), not only on the input box. A file that is not an image is not attached and the reason shows; a file dropped outside a conversation panel does nothing (the window does not switch to it or open it elsewhere, 12/2). The desktop app also takes files and screenshot thumbnails dragged from Finder (11/20). A sent message shows attached images by file name. An image card keeps the image's proportions; a very narrow or wide image fits inside a minimum and maximum width without cropping. A message can be sent with only images or chips and no text (12/24).
 - **Pasting links** (12/23): an in-app link copied from a conversation is pasted as `[name](#/…)`, not just its name, and becomes a link again in the sent message. An address of a page of this app is pasted the same way.
 - **Pick on screen** (11/18): pick one place on the app screen and its name, text and a picture of its surroundings attach as one chip. App fixes and Central also get the source file and line (11/30). `Esc` cancels.
 - **Reply** (11/19): select part of an earlier answer and it attaches as quoted text (several allowed) and goes with the user's message as a quote. Text selected in a note goes to the record input box with "Comment", and the agent answers it when the user leaves it as a question or instruction (10/31). In a project with task format 2, selecting an agent's answer also offers "Keep as a claim" (12/22).
@@ -122,8 +124,6 @@ code:
 - Model, effort or permission changed during a conversation never changes the running turn; it applies from the next turn.
 - There is no default model.
 ### Decisions
-- **One input box handles / commands, @ attachments and images.** (2026-10-21)
-  - Source: #230
 - **The / menu shows the Mac's skills and the repository skills the conversation receives (user decision 12/5), and the @ menu shows connectors.** (2026-12-08)
   - Source: #286
 - **The user picks screen elements from the input box, with the same picker as feedback and pointing.** (2026-11-19)
@@ -140,6 +140,10 @@ code:
 - **An image file attaches wherever it is dropped in the conversation panel (#983), and attached images show as image cards.** (2026-12-02)
   - Why: feedback "image attachments are too small".
   - Source: #987
+- **Text attachments are also tiles as tall as image cards, in one row.** (2026-12-25)
+  - Why: the user picked mockup attach A. Before, text was a one-line chip and images were cards, so the row heights did not match.
+  - Revisit when: so many attachments that the tile rows cover the input.
+  - Source: #1630
 - **One pill and a three-column menu pick the agent, model and effort at once, and lead to settings when something is not set up (user decision, mockup B-5).** (2026-12-23)
   - Why: there were two buttons and the menu closed after each pick, so choosing all three took several openings. More agents are coming.
   - Revisit when: there are so many agents or models that the menu is taller than the window.
