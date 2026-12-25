@@ -71,7 +71,7 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
     }
     return out
   }
-  // 서버를 켤 때 한 번만: 나중에 더한 사람에게 옛 id로 남은 남의 사진이 붙지 않게
+  // 새 판으로 처음 켤 때 한 번만 옮긴다 (moveOldIds가 표시를 남긴다)
   try { moveOldIds(configDir, people()) } catch { /* 사진 자리를 못 옮겨도 앱은 켜진다 */ }
   const viewOf = (id: string): PersonView => {
     const view = people().find((p) => p.id === id)

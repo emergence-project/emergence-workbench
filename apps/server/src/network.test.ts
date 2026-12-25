@@ -64,13 +64,28 @@ describe('네트워킹 (사람과 노트 참고 문헌의 논문)', () => {
   })
 
   it('옛 id로 저장한 사진은 그 id를 쓰던 사람이 하나일 때만 새 id로 옮긴다', () => {
-    const dir = path.join(tmp, 'old-ids'), hong = { id: '홍길동', name: '홍길동' }, li = { id: 'u674eu96f7', name: '李雷' }
-    fs.mkdirSync(path.join(dir, 'people'), { recursive: true }); fs.writeFileSync(photoFile(dir, 'person'), 'jpg')
-    moveOldIds(dir, [hong, li])
-    expect(photoStamp(dir, 'person')).toBeGreaterThan(0)
-    moveOldIds(dir, [hong, { id: 'ada-e-example', name: 'Ada E. Example' }])
-    expect(photoStamp(dir, 'person')).toBeUndefined()
-    expect(photoStamp(dir, hong.id)).toBeGreaterThan(0)
+    const hong = { id: '홍길동', name: '홍길동' }, li = { id: 'u674eu96f7', name: '李雷' }
+    const withPhoto = (name: string) => { const dir = path.join(tmp, name); fs.mkdirSync(path.join(dir, 'people'), { recursive: true }); fs.writeFileSync(photoFile(dir, 'person'), 'jpg'); return dir }
+    const two = withPhoto('old-ids-two'), one = withPhoto('old-ids-one')
+    moveOldIds(two, [hong, li])
+    expect(photoStamp(two, 'person')).toBeGreaterThan(0)
+    moveOldIds(one, [hong, { id: 'ada-e-example', name: 'Ada E. Example' }])
+    expect(photoStamp(one, 'person')).toBeUndefined()
+    expect(photoStamp(one, hong.id)).toBeGreaterThan(0)
+  })
+
+  it('다시 켤 때는 옮기지 않아, 뺀 사람의 사진이 나중에 더한 사람에게 붙지 않는다', async () => {
+    const configDir = path.join(tmp, 'config'), marker = path.join(configDir, 'people', '.ids-moved')
+    expect(fs.existsSync(marker)).toBe(true)
+    fs.writeFileSync(photoFile(configDir, 'a'), 'jpg') // 뺀 사람 "A"의 사진
+    await app.inject({ method: 'PUT', url: '/api/network/people', payload: { people: [{ name: '李 A' }] } })
+    const again = buildApp({ configDir })
+    try {
+      const { people } = (await again.inject({ method: 'GET', url: '/api/network' })).json()
+      const li = people.find((p: { name: string }) => p.name === '李 A')
+      expect(li).toBeTruthy()
+      expect(li.photo).toBeUndefined()
+    } finally { await again.close() }
   })
 
   it('등록 추천은 bib에서 아는 것(편 수, 다른 이름, 최근 논문, 있는 곳)만 주고, 사람 페이지는 함께 쓴 사람을 준다', async () => {
