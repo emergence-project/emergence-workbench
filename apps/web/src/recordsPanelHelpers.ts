@@ -150,3 +150,9 @@ export interface RecordEdit { text: string; original: string; hash: string }
 export function rebaseRecordEdit(edit: RecordEdit, body: string, hash: string): RecordEdit {
   return edit.hash !== hash && edit.original === body ? { ...edit, hash } : edit
 }
+
+/** 할 일의 첫 줄(제목)과 나머지(본문). 빈 줄로 시작하는 본문은 앞 빈 줄을 뗀다 */
+export function todoParts(text: string): { title: string; rest: string } {
+  const body = text.trim(), cut = body.indexOf('\n')
+  return cut < 0 ? { title: body, rest: '' } : { title: body.slice(0, cut).trim(), rest: body.slice(cut + 1).replace(/^\s*\n/, '').trim() }
+}

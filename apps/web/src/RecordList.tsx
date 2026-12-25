@@ -11,7 +11,7 @@ import { Icon } from './icons'
 import { askConfirm } from './askText'
 import { ListArea } from './parts/ListArea'
 import { go } from './router'
-import { filterByStatus, filterRecords, hasNewAnswer, isAgentAskTurn, isTalkKind, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
+import { filterByStatus, filterRecords, hasNewAnswer, isAgentAskTurn, isTalkKind, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoParts, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
 import { kindLabel, recordTitleLabel, stateLabel } from './recordLabels'
 import { SayCard } from './parts/Conversation'
 import { t } from './i18n'
@@ -284,7 +284,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
         <Button sm disabled={busy} onClick={closeEdit}>{t('취소', 'Cancel')}</Button>
         <Button sm disabled={busy || conflict || !edit.text.trim()} onClick={() => void save()}>{Icon.check}{t('저장', 'Save')}</Button>
       </div>
-    </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}><MemoText text={c.body} /></div>}
+    </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}>{kind === '할 일' ? <TodoText text={c.body} /> : <MemoText text={c.body} />}</div>}
     {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 지우기 · 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
     {(talk || c.answers.length > 0) && <RecordThread answers={c.answers} open={open} onOpen={setOpen} fresh={hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
     {talk && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
@@ -345,4 +345,10 @@ function TodoTalk({ records, busy, actions, onSend, onCancel }: { records: Comme
         </div>
       </div>}
   </div>
+}
+
+/** 할 일의 글: 첫 줄이 제목(굵게), 둘째 줄부터 본문 (12/25 사용자 결정 「제목 칸을 따로 두지 않고 첫 줄을 제목으로」) */
+function TodoText({ text }: { text: string }) {
+  const { title, rest } = todoParts(text)
+  return <><span className="record-todo-title">{title}</span>{rest && <span className="record-todo-rest"><MemoText text={rest} /></span>}</>
 }
