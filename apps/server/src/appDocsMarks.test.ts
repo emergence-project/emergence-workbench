@@ -1,7 +1,9 @@
 // 완료의 확인: 「확인함」 · 「아님」 · 「다시 고르기」 · 「다시 열기」 (명세 133 PR 2c). GitHub는 가짜이고 origin은 임시 폴더다 (appDocsWrite.fixture.ts)
+import path from 'node:path'
 import { comparedSum } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appDocsReader } from './appDocs.js'
+import { guardDocs } from './appDocsJob.js'
 import { DAY, fixture, SPEC, specText, type Fixture } from './appDocsWrite.fixture.js'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -88,6 +90,54 @@ describe('「확인함」', () => {
     f.mainChanged(SPEC, ready().replace('차례대로', '거꾸로')); f.st.checks = 'SUCCESS'; await settle()
     expect(f.onMain(SPEC)).toContain('거꾸로')
     expect(await spec()).toMatchObject({ checks: [{ id: 'C3' }], conditions: { done: 2 } })
+  })
+})
+
+describe('막힌 PR과 맡긴 PR의 「확인함」', () => {
+  const blocked = async () => { f.st.checks = 'FAILURE'; await press('confirm', 'C2'); await settle(); return (await a.docs.list()).writes[0]! }
+  const guard = () => guardDocs(f.work, a.writer.held, a.writer.keep)
+  it('막히면 세지 않고, 다시 누르면 다시 시도한다', async () => {
+    expect(await blocked()).toMatchObject({ state: 'blocked' })
+    expect(await spec()).toMatchObject({ checks: [{ id: 'C2' }, { id: 'C3' }], conditions: { done: 1 } })
+    f.st.checks = 'SUCCESS'; await press('confirm', 'C2'); await settle()
+    expect(f.st.prs).toHaveLength(1); expect(await ids()).toEqual(['C3'])
+  })
+  it('맡은 대화가 제목과 설명을 바꿔도 누른 기록이 남고, 그 대화가 더한 기록은 남지 않는다', async () => {
+    const w = await blocked(), pr = f.st.prs[0]!, c3 = (await pick('C3')).sum
+    await a.writer.choose({ id: w.id, act: 'hand' })
+    pr.title = '검사를 고침'; pr.body = `고친 것을 적음\n사용자가 확인한 조건: \`${SPEC}\` · C3 · \`${c3}\` · ${DAY}`; f.st.checks = 'SUCCESS'
+    await guard().merge(path.join(f.base, w.id), pr.branch); fetch()
+    const said = f.g(f.origin, 'log', '-1', '--format=%B', 'main')
+    expect(said).toMatch(/^앱 문서: 「5 보기 명세」 .*\(#100\)\n\n고친 것을 적음\n/); expect(said).not.toContain('· C3 ·')
+    expect(said).toMatch(/^사용자가 확인한 조건: .* · C2 · /m)
+    await settle(); expect(await ids()).toEqual(['C3'])
+  })
+  it('앱만 적는 제목과 기록은 다른 PR에 적지 못한다. 그 일을 맡은 대화는 제 기록과 제목을 쓸 수 있다', async () => {
+    const w = await blocked(), pr = f.st.prs[0]!, submit = vi.spyOn(f.work, 'submit').mockResolvedValue({ number: 1, url: '', created: false }), line = pr.body.split('\n').find((l) => l.startsWith('사용자가 확인한'))!
+    const send = (branch: string, title: string, body = '') => guard().submit(path.join(f.base, w.id), branch, { title, body })
+    for (const [title, body] of [[pr.title, ''], [` ${pr.title}`, ''], ['고침', `가\r\n  ${line}\r\n나`], ['고침', `거둔 확인: \`${SPEC}\` · C2`], ['고침', `사용자가 저장한 칸: \`${SPEC}\` · \`a\``]] as const) await expect(send('claude/x', title, body), title + body).rejects.toThrow('앱만 적는')
+    await expect(send(pr.branch, pr.title, line.replace('C2', 'C3'))).rejects.toThrow('앱만 적는')
+    expect(submit).not.toHaveBeenCalled()
+    await send(pr.branch, pr.title, pr.body); await send(pr.branch, '검사를 고침'); await send('claude/x', '앱 문서 화면을 고침', '「사용자가 확인한 조건」 줄을 설명함')
+    expect(submit).toHaveBeenCalledTimes(3)
+  })
+  it('버리면 고친 글만 돌려주고 함께 누른 확인은 뺀다', async () => {
+    f.st.checks = 'FAILURE'
+    await a.writer.do({ op: 'save', path: SPEC, hash: await f.hash(a.docs, SPEC), body: (await f.text(a.docs, SPEC)).replace(/^---[\s\S]*?\n---\r?\n/, '').replace('차례대로', '거꾸로') })
+    await press('confirm', 'C2'); await settle()
+    const { changed } = await a.writer.choose({ id: (await a.docs.list()).writes[0]!.id, act: 'drop' })
+    for (const text of [changed!.text, changed!.mine!.text]) expect(text).not.toContain('확인함:')
+    expect(changed!.mine!.text).toContain('거꾸로')
+  })
+  it('확인 대화가 어긋남을 찾으면 앞서 누른 「확인함」도 거둔다', async () => {
+    main(ready('- [x] C1. 하나 (시험 · 사용자 확인)\n  - 근거: #8\n  - 확인: 2026-12-24 · 맞음\n- C2. 둘 (사용자 확인)'))
+    await press('confirm', 'C1'); await settle(); expect(await ids()).toEqual(['C2'])
+    const { id, sum } = await pick('C1'), confirmed = f.onMain(SPEC)
+    await a.writer.reviewed(SPEC, () => true, [{ id, sum, ok: false, text: '그림이 옛것' }], []); await settle()
+    expect(f.onMain(SPEC)).not.toContain('확인함:'); expect(f.st.prs[1]!.body).toContain(`거둔 확인: \`${SPEC}\` · C1`)
+    expect((await spec())!.conditions.list[0]).toMatchObject({ confirmed: null, done: false })
+    // 옛 줄을 되살려 적어도 세지 않는다
+    main(confirmed); expect((await spec())!.conditions.list[0]).toMatchObject({ confirmed: null, claimed: DAY })
   })
 })
 

@@ -1,6 +1,6 @@
 // 완료의 확인에서 글을 바꾸는 함수와, 앱에서 누른 확인만 세는 규칙 (명세 133 PR 2c)
 import { describe, expect, it } from 'vitest'
-import { confirmCondition, conditionIn, rejectCondition, reopenedPath, reopenSpec, repickCondition, replayMarks, reviewKey, reviewSpec, toReview, withoutTry } from './doc-check.js'
+import { confirmCondition, conditionIn, rejectCondition, reopenedPath, reopenSpec, repickCondition, replayMarks, reviewKey, reviewSpec, toReview, withdrawn, withoutMarks, withoutTry } from './doc-check.js'
 import { uncheckChanged } from './doc-edit.js'
 import { changedAfterApproval, DOC_PR, pressedLine, readPressed, readSpecDoc, type PressedOn, type SpecPr } from './spec-doc.mjs'
 
@@ -61,6 +61,18 @@ describe('「아님」과 「다시 고르기」', () => {
     expect(rejectCondition(both, pick(both, 'C1'), DAY, '다름')).toContain('- [x] C1.')
     expect(repickCondition(user, pick(user, 'C2'))).toBeNull()
   })
+  it('「아님」을 적으면 앞선 다른 에이전트의 확인도 지운다', () => {
+    const both = doc('- [x] C1. 하나 (시험 · 사용자 확인)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음')
+    expect(rejectCondition(both, pick(both, 'C1'), DAY, '다름')).toBe(both.replace('확인: 2026-12-21 · 맞음', `아님: ${DAY} · 다름`))
+  })
+  it('버린 글에서 표시만 앞의 글로 되돌린다. 사용자가 고친 나머지는 둔다', () => {
+    const own = user.replace('**목표.** 가.', '**목표.** 나.').replace('C3. 셋', 'C3. 다른 셋')
+    expect(withoutMarks(user, press(own, 'C2', 'C3').text).replace(/\[ \] /g, '')).toBe(own)
+    expect(withoutMarks(user, rejectCondition(own, pick(own, 'C2'), DAY, '다름')!).replace(/\[ \] /g, '')).toBe(own)
+    expect(withoutMarks(user, own)).toBe(own)
+    const done = press(user, 'C2').text
+    expect(withoutMarks(done, repickCondition(done, pick(done, 'C2'))!)).toBe(done)
+  })
 })
 
 describe('「다시 열기」 (C23)', () => {
@@ -74,8 +86,8 @@ describe('「다시 열기」 (C23)', () => {
     expect(reopenSpec(done, [{ id: 'C1', sum: '0'.repeat(14) }], DAY)).toBeNull()
   })
   it('PR이 없고 조건이 하나뿐인 명세도 진행 중이 된다. archive에서 꺼낼 자리를 안다', () => {
-    const one = doc('- C1. 하나\n\n옮김: 2026-12-24 · 사용자 확인만 남음 · C1'), { text, pressed } = press(one, 'C1')
-    expect(read(text, pressed).state).toBe('완료')
+    const one = doc('- C1. 하나\n\n옮김: 2026-12-24 · 사용자 확인만 남음 · C1'), text = one.replace('- C1. 하나', `- [x] C1. 하나\n  - 확인함: ${DAY}`), old = '.agents/specs/85-ai-connect.md'
+    expect(read(text, { C1: { sum: pick(one, 'C1').sum, date: DAY } }, [], old).state).toBe('완료')
     const out = reopenSpec(text, [pick(one, 'C1')], DAY)!
     expect(out).not.toContain('옮김:')
     expect(read(out).state).toBe('진행 중')
@@ -104,6 +116,12 @@ describe('확인 대화의 결과 (C22 · C23)', () => {
     expect(read(bad)).toMatchObject({ state: '진행 중', checks: [], conditions: { done: 1 } })
     expect(reviewKey(read(bad))).not.toBe(reviewKey(read(ready)))
     expect(reviewSpec(ready.replace('하나', '하나 더'), [r('C1', true)], [], DAY)).toBeNull()
+  })
+  it('어긋나면 앞선 「확인함」도 거둔다. 맞으면 둔다', () => {
+    const both = doc('- [x] C1. 하나 (시험 · 사용자 확인)\n  - 근거: #8'), done = press(both, 'C1').text, r = (ok: boolean) => [{ ...pick(both, 'C1'), ok, text: '옛것' }]
+    expect(reviewSpec(done, r(false), [], DAY)).toBe(both.replace('[x]', '[ ]').replace('#8', `#8\n  - 확인: ${DAY} · 어긋남 · 옛것 · 앱이 연 확인 대화`))
+    expect([withdrawn(done, r(false)), withdrawn(both, r(false)), withdrawn(done, r(true))]).toEqual([['C1'], [], []])
+    expect(reviewSpec(done, r(true), [], DAY)).toContain('확인함:')
   })
   it('해 보는 방법이 없는 조건에 초안을 적는다. 초안은 승인한 칸을 바꾼 것이 아니고, 승인할 때 적은 방법이 먼저다', () => {
     expect(withoutTry(read(ready)).map((c) => c.id)).toEqual(['C3'])

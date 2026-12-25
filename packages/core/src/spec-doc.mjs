@@ -17,6 +17,12 @@ const END_WORDS = ['이룸', '바뀜', '그만둠']
 /** PR 하나가 명세 파일을 이보다 많이 고치면 그 명세들의 일이 아니라 글 전체를 손본 것이다 (머리말을 한 번에 적은 PR 등) */
 const MANY_SPECS = 5
 
+/** 2026-12-24에 한 번 옮긴 옛 명세 열하나와 사용자 확인으로 남긴 조건 (명세 133). 여기 없는 글의 `옮김:` 줄은 읽지 않는다: 그 줄을 적어 나머지 조건을 건너뛰지 못하게. 더하지 않는다 */
+const MOVED = {
+  '58-app-chat-sandbox': 'C6 C7', '85-ai-connect': 'C1', '91-sync-folder-library': 'C1 C2 C3 C8', '95-confirm-card': 'C11', '110-independent-check': 'C14', '111-chat-two-layers': 'C3',
+  '112-explore-chat-note-tools': 'C3', '113-task-migrate-flow-readonly': 'C8', '114-agent-panel-home-names': 'C2 C10', '123-machine-verification': 'C9 C14 C15 C17', '127-work-status-board': 'C8',
+}
+
 /** 조건이나 물음 아래에 뒤에 적히는 줄: 조건을 바꾼 것이 아니다. 「해 보기 (초안)」은 승인한 뒤 에이전트가 적은 것이고, 승인할 때 적은 「해 보기」는 조건의 글이다 */
 const MARK = /^\s+(?:[-*][ \t]+)?(?:근거|확인|확인함|아님|답|해 보기 \(초안\)):/
 
@@ -150,19 +156,21 @@ const byUser = (s) => [...s.matchAll(/\(([^()]*)\)/g)].some((m) => m[1].split(/\
 /** 앱이 연 PR의 제목 앞 (서버 appDocsJob.ts titleOf) */
 export const DOC_PR = '앱 문서: 「'
 /**
- * 사용자가 화면에서 누른 「확인함」과, 그것을 거둔 일. 앱이 연 PR의 설명에 적어 합친 커밋에 남는다. 글의 `확인함:` 줄은 에이전트도 적을 수 있어, 이 줄이 있는 것만 센다.
+ * 사용자가 화면에서 누른 「확인함」과, 그것을 거둔 일(사용자가 다시 골랐거나, 확인 대화가 어긋남을 찾았다). 앱이 연 PR의 설명에 적어 합친 커밋에 남는다. 글의 `확인함:` 줄은 에이전트도 적을 수 있어, 이 줄이 있는 것만 센다.
  * sum = 확인한 조건의 글의 해시: 조건의 글이 바뀌었으면 그 확인이 아니다
  */
-export const pressedLine = (file, id, p) => (p ? `사용자가 확인한 조건: \`${file}\` · ${id} · \`${p.sum}\` · ${p.date}` : `사용자가 거둔 확인: \`${file}\` · ${id}`)
+export const pressedLine = (file, id, p) => (p ? `사용자가 확인한 조건: \`${file}\` · ${id} · \`${p.sum}\` · ${p.date}` : `거둔 확인: \`${file}\` · ${id}`)
+/** 앱만 적는 기록의 줄: 누른 확인 · 거둔 확인 · 사용자가 저장한 칸(서버 approvedText.mjs savedLine) */
+export const isRecord = (line) => /^(?:사용자가 확인한 조건|거둔 확인|사용자가 저장한 칸): `/.test(line.trim())
 /** git log에서 그 줄이 있는 커밋을 찾는 말 */
-export const PRESSED_GREP = ['--fixed-strings', '--grep=사용자가 확인한 조건: `', '--grep=사용자가 거둔 확인: `']
+export const PRESSED_GREP = ['--fixed-strings', '--grep=사용자가 확인한 조건: `', '--grep=거둔 확인: `']
 /** 커밋의 글들(옛것부터)에서 읽은 확인. 조건마다 마지막 것이 남는다. 앱이 연 PR의 커밋만 본다 */
 export function readPressed(messages) {
   const out = new Map()
   for (const m of messages) {
     if (!m.trimStart().startsWith(DOC_PR)) continue
     for (const l of m.split(/\r?\n/)) {
-      const x = /^사용자가 (?:확인한 조건: `([^`]+)` · (C\d+[a-z]?) · `([0-9a-f]{14})` · (\d{4}-\d{2}-\d{2})|거둔 확인: `([^`]+)` · (C\d+[a-z]?))$/.exec(l.trim())
+      const x = /^(?:사용자가 확인한 조건: `([^`]+)` · (C\d+[a-z]?) · `([0-9a-f]{14})` · (\d{4}-\d{2}-\d{2})|거둔 확인: `([^`]+)` · (C\d+[a-z]?))$/.exec(l.trim())
       if (!x) continue
       const file = (x[1] ?? x[5]).replace('/archive/', '/')
       out.set(file, { ...out.get(file), [x[2] ?? x[6]]: x[1] ? { sum: x[3], date: x[4] } : null })
@@ -372,8 +380,8 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, compare
   const endLine = [...all].reverse().map((l) => /^끝:[ \t]*(.+)$/.exec(l)?.[1]).find(Boolean) ?? null
   const end = endLine && { date: ISO.exec(endLine)?.[0] ?? null, word: END_WORDS.find((w) => new RegExp(`(?:^|·)\\s*${w}(?=\\s|·|$|[(,.])`).test(endLine)) ?? null, text: plain(endLine) }
   // 옛 명세를 한 번 옮긴 줄: 「옮김: 날짜 · 사용자 확인만 남음 · C9 · C14」
-  const movedLine = all.map((l) => /^옮김:[ \t]*(\d{4}-\d{2}-\d{2})[ \t]*·[ \t]*사용자 확인만 남음[ \t]*·[ \t]*(.+)$/.exec(l)).find(Boolean)
-  const moved = movedLine ? { date: movedLine[1], left: movedLine[2].match(/C\d+[a-z]?/g) ?? [] } : null
+  const movedLine = all.map((l) => /^옮김:[ \t]*(2026-12-24)[ \t]*·[ \t]*사용자 확인만 남음[ \t]*·[ \t]*(.+)$/.exec(l)).find(Boolean)
+  const moved = movedLine && kind === 'spec' && Object.hasOwn(MOVED, name) && MOVED[name] === (movedLine[2].match(/C\d+[a-z]?/g) ?? []).join(' ') ? { date: movedLine[1], left: movedLine[2].match(/C\d+[a-z]?/g) ?? [] } : null
   const { list: conditions, unnumbered } = readConditions(specSection(body, '완료 조건'), moved?.left ?? [], pressed)
   const design = kind === 'spec' && /^>?[ \t]*\*\*설계 참고(?:다)?\./m.test(all.join('\n'))
 

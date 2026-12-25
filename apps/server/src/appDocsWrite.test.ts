@@ -4,7 +4,7 @@ import path from 'node:path'
 import { docHunks, specApproval } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
-import { holdCancelled, safeFile } from './appDocsJob.js'
+import { guardDocs, safeFile } from './appDocsJob.js'
 import { sectionsSum } from './appDocsApproval.js'
 import { COMPARED, DAY, fixture, GOAL, RULES, SPEC, specText, TODO, type Fixture } from './appDocsWrite.fixture.js'
 
@@ -247,7 +247,7 @@ describe('승인', () => {
     const merge = vi.fn(async () => ({ number: 7, sha: 'x' }))
     const work = { ...f.work, merge, openPrs: async () => [{ number: 7, title: '', url: '', branch: 'claude/x', draft: true, updated: DAY, files: [], link: { spec: SPEC } }, { number: 8, title: '', url: '', branch: 'claude/y', draft: true, updated: DAY, files: [] }] }
     Object.assign(f.work, { openPrs: work.openPrs })
-    const held = holdCancelled(work, a.writer.held)
+    const held = guardDocs(work, a.writer.held, a.writer.keep)
     const list = vi.spyOn(a.docs, 'list'), one = vi.spyOn(a.docs, 'now')
     await expect(held.merge('d', 'claude/x', { riskOk: 'sha' })).rejects.toThrow('승인을 취소한')
     expect([list.mock.calls.length, one.mock.calls.length]).toEqual([1, 0])

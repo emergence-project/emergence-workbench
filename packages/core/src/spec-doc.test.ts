@@ -79,8 +79,14 @@ describe('상태 여섯', () => {
   })
   it('옮긴 옛 명세는 적힌 조건만 남은 것으로 본다', () => {
     const moved = doc({ conditions: '- C1. 하나 (시험)\n- C2. 둘\n\n옮김: 2026-12-24 · 사용자 확인만 남음 · C2' })
-    expect(readSpecDoc(moved, { file, prs: [pr()] })).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2' }], conditions: { done: 0 } })
-    expect(pressedState(moved.replace('- C2. 둘', '- [x] C2. 둘\n  - 확인함: 2026-12-25'))).toBe('완료')
+    // C2 하나만 남긴 진짜 옛 명세는 없어 C3 하나인 111로 본다
+    const old = '.agents/specs/111-chat-two-layers.md', three = moved.replace('- C2. 둘', '- C2. 둘\n- C3. 셋').replace('남음 · C2', '남음 · C3')
+    expect(readSpecDoc(three, { file: old, prs: [pr({ files: [old, 'a.ts'] })] })).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C3' }], conditions: { done: 0 } })
+    const done = three.replace('- C3. 셋', '- [x] C3. 셋\n  - 확인함: 2026-12-25'), sum = readSpecDoc(done, { file: old }).conditions.list[2]!.sum
+    expect(readSpecDoc(done, { file: old, pressed: { C3: { sum, date: '2026-12-25' } } }).state).toBe('완료')
+    // 다른 글이나 다른 조건에 적은 「옮김:」 줄은 읽지 않는다
+    expect(pressedState(moved.replace('- C2. 둘', '- [x] C2. 둘\n  - 확인함: 2026-12-25'))).toBe('진행 중')
+    for (const [text, f] of [[moved, file], [moved, old], [three.replace('2026-12-24 · 사용자', '2026-12-25 · 사용자'), old], [three, '.agents/specs/constructor.md']] as const) expect(readSpecDoc(text, { file: f }).moved, f).toBeNull()
   })
 })
 

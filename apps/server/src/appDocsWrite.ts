@@ -15,7 +15,7 @@ import {
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
-import { alreadyMerged, answerText, approvedAsIs, approvedText, approveTell, bodyOf, byApp, cancelText, canUndo, chatOnBranch, closePr, diffOf, digest, dropText, editable, editedText, front, handText, hasDir, isDue, Job, mainText, messageOf, missing, notFitting, notPublic, notPutYet, nul, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, sinceOf, specOf, stale, STOP, stoppedWhy, Store, taken, tellText, titleOf, todosIn, unstick, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
+import { alreadyMerged, answerText, approvedAsIs, approvedText, approveTell, bodyOf, byApp, cancelText, canUndo, chatOnBranch, closePr, diffOf, digest, dropText, editable, editedText, front, handText, hasDir, isDue, Job, keepIn, keepOf, mainText, messageOf, mineOf, missing, notFitting, notPublic, notPutYet, nul, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, sinceOf, specOf, stale, STOP, stoppedWhy, Store, taken, tellText, titleOf, todosIn, unstick, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, marksOn, markStep, reviewStep } from './appDocsMarks.js'
 import { chatId, LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
@@ -231,8 +231,8 @@ export function appDocsWriter(d: WriteDeps) {
       return put(cur, text, { did: b.op, line: `${day} ${b.op === 'done' ? '했음' : '할 일을 더함'}: ${quoted(title)}`, permit: `${day} 사용자가 앱에서 누름` })
     }
     if (isMark(b)) {
-      const cur = await need(b.path), { text, step } = markStep(b, cur, day, b.op === 'reject' ? words(b.words) : '')
-      return put(cur, text, step)
+      const cur = await need(b.path), { text, step } = markStep(b, cur, day, b.op === 'reject' ? words(b.words) : ''), j = jobOn(cur.path)
+      return text === cur.text && j?.state === 'blocked' ? choose({ id: j.id, act: 'retry' }) : put(cur, text, step) // 막힌 확인을 다시 누름
     }
     const cur = await need(b.path, b.from), spec = specOf(cur)
     if (b.op === 'answer') {
@@ -365,7 +365,7 @@ export function appDocsWriter(d: WriteDeps) {
     if (await d.work.risk?.(j.dir, j.branch)) { if (j.state !== 'briefing') { j.state = 'briefing'; j.error = null; save() } return }
     if (digest(j) !== j.pushed) return
     merging.add(j.id)
-    try { await d.work.merge(j.dir, j.branch) } catch (e) {
+    try { await d.work.merge(j.dir, j.branch, { keep: keepOf(j) }) } catch (e) {
       if (!await online()) return
       if (await d.work.prMerged?.(j.dir, j.branch, j.pr?.number).catch(() => undefined)) return finish(j)
       return block(j, messageOf(e))
@@ -498,8 +498,8 @@ export function appDocsWriter(d: WriteDeps) {
     // 쓴 글을 돌려준다: 지금 글에 내가 바꾼 곳을 얹어 화면이 편집기에서 이어 쓴다. 확인은 편집기에서 이어 쓰지 않는다: 새 글에서 다시 누른다
     const cur = byApp(j) || onlyMarks(j) ? null : await d.docs.now(j.path, j.from ?? undefined) ?? await d.docs.now(j.path), f = j.files[j.path]
     if (!cur || !f) return { write: null, changed: null }
-    const back = stale(cur, mergeDoc(f.before, f.after, cur.text).text)
-    return { ...back, changed: back.changed && { ...back.changed, mine: { base: f.before, text: f.after } } }
+    const mine = mineOf(j, f), back = stale(cur, mergeDoc(f.before, mine, cur.text).text)
+    return { ...back, changed: back.changed && { ...back.changed, mine: { base: f.before, text: mine } } }
   }
   /** 할 일 하나를 맡은 대화 하나 */
   async function takeTodo(id: string): Promise<{ chat: string }> {
@@ -544,11 +544,12 @@ export function appDocsWriter(d: WriteDeps) {
     reviewed: (p: string, same: (cur: DocNow) => boolean, results: readonly Reviewed[], tries: readonly (ConditionPick & { text: string })[]) => queue(async () => {
       const cur = await need(p), text = same(cur) ? reviewSpec(cur.text, results, tries, today()) : null
       if (text === null) throw missing()
-      return text === cur.text ? { write: null, changed: null } : put(cur, text, reviewStep(cur.path, results, tries, today()))
+      return text === cur.text ? { write: null, changed: null } : put(cur, text, reviewStep(cur.path, cur.text, results, tries, today()))
     }),
     choose: (b: AppDocWriteAct) => queue(() => choose(b)),
     takeTodo: (id: string) => queue(() => takeTodo(id)),
-    /** 합치는 모든 길이 지나는 곳에서 부른다: 승인을 취소한 명세의 PR은 합치지 않는다 (routes/appDocs.ts holdCancelled) */
+    keep: (branch: string) => keepIn(store.jobs, branch),
+    /** 합치는 모든 길이 지나는 곳에서 부른다: 승인을 취소한 명세의 PR은 합치지 않는다 (routes/appDocs.ts guardDocs) */
     async held(branch: string): Promise<string | null> {
       const [list, texts] = await Promise.all([d.docs.list(), d.docs.texts()]), off = list.docs.filter((x) => x.spec?.kind === 'spec' && !x.spec.approved && !x.spec.archived).map((x) => x.path)
       const cancelled = off.filter((p) => /앱에서 승인을 취소함/.test(pending.text(p, texts.get(p) ?? '')))

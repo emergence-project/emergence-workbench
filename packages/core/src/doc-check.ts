@@ -46,6 +46,23 @@ export function replayMarks(before: string, after: string, now: string): string 
   return moved.length && put(before) === after ? put(now) : null
 }
 
+/** 고친 글에서 앱이 적은 조건의 표시([x] · 확인 · 확인함 · 아님)만 앞의 글(before)로 되돌린 글. 사용자가 고친 나머지는 그대로다 */
+export function withoutMarks(before: string, after: string): string {
+  const marks = (block: string[]) => block.filter((l) => /^\s+(?:[-*][ \t]+)?(?:확인|확인함|아님):/.test(l)), box = (l: string) => /^[-*][ \t]+(\[[ xX]\][ \t]*)?/.exec(l)?.[1] ?? ''
+  const ids = new Set(readSpecDoc(after, { file: '.agents/specs/0-x.md' }).conditions.list.map((c) => c.id))
+  return editLines(after, (seen, raw) => {
+    for (const id of ids) {
+      const at = blockOf(seen, raw, id), was = blockText(before, id)?.split('\n') ?? []
+      if (!at) continue
+      const now = raw.slice(at[0], at[1]), old = marks(was), mine = marks(now)
+      if (old.join('\n') === mine.join('\n')) continue
+      const next = [now[0]!.replace(/^([-*][ \t]+)(?:\[[ xX]\][ \t]*)?/, (_, dash: string) => `${dash}${box(was[0] ?? '')}`), ...now.slice(1).filter((l) => !mine.includes(l)), ...old]
+      raw.splice(at[0], at[1] - at[0], ...next); seen.splice(at[0], at[1] - at[0], ...next)
+    }
+    return true
+  }) ?? after
+}
+
 /** 조건 하나의 [x]를 정하고(null이면 그대로), 표시 줄을 빼고, 줄을 더한다 */
 function mark(text: string, pick: Pick, o: { x: boolean | null; drop: Mark[]; add?: string[] }): string | null {
   return conditionIn(text, pick) && editLines(text, (seen, raw) => {
@@ -60,10 +77,10 @@ function mark(text: string, pick: Pick, o: { x: boolean | null; drop: Mark[]; ad
 
 /** 「확인함」: `[x]`와 날짜. 이 줄만으로는 세지 않는다: 누른 기록은 앱이 PR에 적는다 (spec-doc.mjs pressedLine) */
 export const confirmCondition = (text: string, pick: Pick, day: string): string | null => mark(text, pick, { x: true, drop: ['확인함', '아님'], add: [`확인함: ${day} · 앱에서 「확인함」 단추를 누름`] })
-/** 「아님」: 무엇이 다른지. `[x]`는 근거가 있는 조건이면 그대로 두고, 사용자 확인뿐인 조건이면 지운다 */
+/** 「아님」: 무엇이 다른지. 앞선 다른 에이전트의 `확인:`도 지운다: 고친 뒤 다시 확인받게. `[x]`는 근거가 있는 조건이면 그대로 두고, 사용자 확인뿐인 조건이면 지운다 */
 export function rejectCondition(text: string, pick: Pick, day: string, words: string): string | null {
   const c = conditionIn(text, pick)
-  return c && mark(text, pick, { x: c.evidence ? null : false, drop: ['확인함', '아님'], add: [`아님: ${day} · ${oneLineWords(words)}`] })
+  return c && mark(text, pick, { x: c.evidence ? null : false, drop: ['확인', '확인함', '아님'], add: [`아님: ${day} · ${oneLineWords(words)}`] })
 }
 /** 「다시 고르기」: 고르기 전으로 */
 export function repickCondition(text: string, pick: Pick): string | null {
@@ -86,10 +103,12 @@ export const reopenedPath = (path: string) => path.replace(/^(\.agents\/specs\/)
 
 /** 확인 대화가 조건 하나에 낸 결과 */
 export interface Reviewed extends Pick { ok: boolean; text: string }
-/** 결과를 적는다: 맞으면 `확인:` 줄, 어긋나면 `[x]`도 지운다. 해 볼 방법의 초안은 방법이 없는 조건에만 적는다 */
+/** 어긋난 조건 가운데 앞서 「확인함」이 적힌 것: 그 기록도 거둔다 */
+export const withdrawn = (text: string, results: readonly Reviewed[]): string[] => results.filter((r) => { const c = !r.ok && conditionIn(text, r); return c && (c.confirmed || c.claimed) }).map((r) => r.id)
+/** 결과를 적는다: 맞으면 `확인:` 줄, 어긋나면 `[x]`와 앞선 「확인함」도 지운다. 해 볼 방법의 초안은 방법이 없는 조건에만 적는다 */
 export function reviewSpec(text: string, results: readonly Reviewed[], tries: readonly (Pick & { text: string })[], day: string): string | null {
   let out: string | null = text
-  for (const r of results) out = out && mark(out, r, { x: r.ok ? null : false, drop: ['확인'], add: [`확인: ${day} · ${r.ok ? '맞음' : `어긋남 · ${oneLineWords(r.text).replace(/·/g, ',')}`} · 앱이 연 확인 대화`] })
+  for (const r of results) out = out && mark(out, r, { x: r.ok ? null : false, drop: r.ok ? ['확인'] : ['확인', '확인함'], add: [`확인: ${day} · ${r.ok ? '맞음' : `어긋남 · ${oneLineWords(r.text).replace(/·/g, ',')}`} · 앱이 연 확인 대화`] })
   for (const x of tries) if (out && !conditionIn(out, x)?.how) out = mark(out, x, { x: null, drop: [], add: [`해 보기 (초안): ${oneLineWords(x.text)}`] })
   return out
 }

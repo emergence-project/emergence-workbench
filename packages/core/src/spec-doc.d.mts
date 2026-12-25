@@ -118,6 +118,7 @@ export interface Pressed { sum: string; date: string }
 export type PressedOn = Readonly<Record<string, Pressed | null>>
 export const DOC_PR: string
 export const PRESSED_GREP: readonly string[]
+export function isRecord(line: string): boolean
 export function pressedLine(file: string, id: string, p: Pressed | null): string
 export function readPressed(messages: readonly string[]): (file: string) => PressedOn
 export function changedAfterApproval(approvedText: string, text: string): string[]

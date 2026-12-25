@@ -65,6 +65,10 @@ describe('확인 항목 (C25 · C34)', () => {
     const before = text(ASK), after = confirmCondition(before, readSpecDoc(before, { file: SPEC }).conditions.list[1]!, DAY)!, html = view(after)
     expect(turnCount(docTurns(listOf(after)))).toBe(1)
     expect([has(html, '세지 않는 확인'), has(html, '확인함')]).toEqual([true, true])
+    // 사용자가 눌렀는데 PR이 막힌 것이면 막혔다고 알린다
+    const w: AppDocWrite = { id: 'w', path: SPEC, files: [SPEC], state: 'blocked', did: ['confirm'], locked: false, highRisk: false, pr: null, error: null, chat: null, at: new Date().toISOString(), undo: false }
+    const stuck = '아직 세지 않습니다'
+    expect([html.includes(stuck), view(after, listOf(after, { writes: [w] })).includes(stuck)]).toEqual([false, true])
   })
 })
 

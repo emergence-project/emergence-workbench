@@ -98,7 +98,7 @@ export function fixture(files: Record<string, string> = {}) {
     if (args[1] === 'merge') {
       if (st.failMerge) throw new Error(st.failMerge)
       if (after('--match-head-commit') !== head(p)) throw new Error('head changed')
-      g(other, 'fetch', '-q', 'origin'); g(other, 'checkout', '-q', '-B', 'main', 'origin/main'); g(other, 'merge', '--squash', '-q', `origin/${p.branch}`); g(other, 'commit', '-qm', `${after('--subject')}\n\n${g(origin, 'log', '--format=%B', `main..${p.branch}`)}`); g(other, 'push', '-q', 'origin', 'main')
+      g(other, 'fetch', '-q', 'origin'); g(other, 'checkout', '-q', '-B', 'main', 'origin/main'); g(other, 'merge', '--squash', '-q', `origin/${p.branch}`); g(other, 'commit', '-qm', `${after('--subject')}\n\n${args.includes('--body') ? after('--body') : p.body}`); g(other, 'push', '-q', 'origin', 'main')
       p.state = 'merged'; p.sha = g(other, 'rev-parse', 'HEAD').trim()
       return ''
     }

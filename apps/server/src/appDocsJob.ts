@@ -3,7 +3,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { docHunks, docWay, mergeDoc, oneLineWords, pressedLine, privateIn, readTodo, replayMarks, setFront, type SpecDoc } from '@rw/core'
+import { docHunks, docWay, isRecord, mergeDoc, oneLineWords, pressedLine, privateIn, readTodo, replayMarks, setFront, withoutMarks, type SpecDoc } from '@rw/core'
 import type { Chat, NewChatBody } from '@rw/core/contract/agentChats'
 import type { AppDocWrite, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { SpecClaims } from '@rw/core/contract/appSpecs'
@@ -13,6 +13,7 @@ import type { DocNow } from './appDocs.js'
 import { DOC_PR, savedLine, sha256 } from './appDocsApproval.js'
 import type { AppWork } from './appWorktree.js'
 import { gitBuffer, git, GIT_TIMEOUT } from './git.js'
+import type { Gh } from './appWorktreeTidy.js'
 import { writeIn } from './gitBox.js'
 import { highRiskFiles } from './highRisk.js'
 import { t } from './i18n.js'
@@ -69,6 +70,8 @@ export const onto = (j: Job, f: { before: string; after: string }, now: string):
   return m.missed.length ? null : m.text
 }
 export const canUndo = (j: Job) => !j.did.some((x) => MARKS.includes(x))
+/** 버린 일에서 편집기로 돌려줄 글. 함께 적은 확인은 뺀다: 버린 확인의 줄이 편집기의 글에 섞여 다시 저장되지 않게 */
+export const mineOf = (j: Job, f: { before: string; after: string }): string => (canUndo(j) ? f.after : withoutMarks(f.before, f.after))
 
 /** 견준 결과를 적는 PR의 제목 끝 */
 export const COMPARED_TITLE = '견준 결과를 적음'
@@ -203,14 +206,29 @@ export const handText = (j: Job, n: number) => (j.state === 'briefing'
 /** PR 설명의 한 줄에 넣을 사용자의 말: 주석이나 사람을 부르는 말이 되지 않게 */
 export const quoted = (s: string) => oneLineWords(s).replace(/[<>`]/g, '').replace(/@/g, '(at)').slice(0, 1000)
 
+/** 합친 커밋에 남아야 세는 기록의 줄: 누른 확인과 거둔 확인, 저장한 칸의 해시 */
+export const recordsOf = (j: Job): string[] => [
+  ...Object.entries(j.pressed).map(([id, p]) => pressedLine(j.path, id, p)),
+  ...j.saved.flatMap((p) => { const f = j.files[p]; return f ? [savedLine(p, f.after)] : [] }),
+]
+/** 앱 문서의 일의 PR을 합칠 때 넘기는 것(appWorktree.ts merge): 맡은 대화가 제목이나 설명을 바꿔도 기록이 합친 커밋에 남게 */
+export interface Keep { title: string; records: string[] }
+/** 합친 커밋에 적을 제목과 글. keep이 있으면 PR의 설명에서 기록의 줄을 빼고 그 일의 기록만 다시 붙인다: 맡은 대화가 지웠거나 바꾼 기록을 믿지 않는다 */
+export async function keptWords(gh: Gh, root: string, number: number, title: string, keep?: Keep): Promise<{ title: string; body: string[] }> {
+  if (!keep) return { title, body: [] }
+  const { body } = z.object({ body: z.string() }).parse(JSON.parse(await gh(root, ['pr', 'view', String(number), '--json', 'body'])))
+  return { title: title.startsWith(DOC_PR) ? title : keep.title, body: ['--body', [...body.split(/\r?\n/).filter((l) => !isRecord(l)), '', ...keep.records].join('\n').trim()] }
+}
+export const keepOf = (j: Job): Keep => ({ title: titleOf(j), records: recordsOf(j) })
+/** 그 브랜치에서 하는 일이 있으면 그 일의 것 (guardDocs) */
+export const keepIn = (jobs: readonly Job[], branch: string) => { const j = jobs.find((x) => x.branch === branch && x.state !== 'merged'); return j && keepOf(j) }
 /** PR의 설명. 저장한 칸의 해시는 합친 커밋에 남아 그 저장이 사용자의 것임을 보인다 */
 export const bodyOf = (j: Job): string => {
   const files = Object.keys(j.files), risky = highRiskFiles(files), about = files.some((f) => f.startsWith('docs/about/'))
   return [
     j.did.every((x) => x === 'compare') ? '승인하기 전에 다른 에이전트가 견준 결과를 앱이 적은 PR입니다.' : j.did.every((x) => x === 'review') ? '앱이 연 확인 대화의 결과를 앱이 적은 PR입니다.' : '사용자가 앱 문서 화면에서 한 일로 앱이 연 PR입니다.', '',
     ...j.lines.map((l) => `- ${l}`), ...files.map((f) => `- 바꾼 글: \`${f}\``), ...(j.opened ? [`- 옮긴 자리: \`${j.opened}\``] : []), '',
-    ...Object.entries(j.pressed).map(([id, p]) => pressedLine(j.path, id, p)),
-    ...j.saved.flatMap((p) => { const f = j.files[p]; return f ? [savedLine(p, f.after)] : [] }),
+    ...recordsOf(j),
     ...(j.permits.length ? [`허락: ${j.permits.join(' · ')}`] : []),
     ...(about ? [] : ['소개: 그대로 — 앱 문서의 글만 고쳐 앱의 동작은 바뀌지 않음']),
     ...(risky.length ? [`High-risk area: ${risky.join(', ')}`] : []),
@@ -222,11 +240,19 @@ export const titleOf = (j: Job): string => {
   return `${DOC_PR}${quoted(j.title).slice(0, 80)}」 ${what[last]}`
 }
 
-/** 합치기 앞에 승인 취소를 본다. 판정과 합치는 길은 그대로다 */
-export function holdCancelled(work: AppWork, held: (branch: string) => Promise<string | null>): AppWork {
-  return { ...work, async merge(dir, branch, o) {
+/**
+ * 에이전트의 대화가 쓰는 길에 거는 것. 합치기 앞에 승인 취소를 보고, 앱만 적는 제목과 기록을 다른 PR에 적지 못하게 한다: 그것으로 사용자의 확인과 저장을 센다.
+ * keep = 앱 문서의 일이 연 브랜치면 그 일의 제목과 기록. 그 일을 맡은 대화는 제목을 그대로 쓰고 제 기록만 적을 수 있다. 판정과 합치는 길은 그대로다
+ */
+export function guardDocs(work: AppWork, held: (branch: string) => Promise<string | null>, keep: (branch: string) => Keep | undefined): AppWork {
+  return { ...work, async submit(dir, branch, o) {
+    const own = keep(branch), bad = !own && o.title.trimStart().startsWith(DOC_PR) ? o.title.trim() : `${o.title}\n${o.body}`.split(/\r?\n/).map((l) => l.trim()).find((l) => isRecord(l) && !own?.records.includes(l))
+    if (bad) throw new WorkbenchError(400, t(`앱만 적는 제목이나 기록이 있어 올리지 않았습니다: ${bad.slice(0, 200)}\n「앱 문서: 「」로 시작하는 제목과 「사용자가 확인한 조건」 · 「거둔 확인」 · 「사용자가 저장한 칸」 줄은 사용자가 앱에서 누른 것을 적는 자리입니다. 제목과 설명에서 빼고 다시 app_submit 하세요`, `Nothing was pushed, because the title or body has words only the app writes: ${bad.slice(0, 200)}\nA title that starts with "앱 문서: 「" and lines that start with "사용자가 확인한 조건", "거둔 확인" or "사용자가 저장한 칸" record what the user pressed in the app. Remove them and call app_submit again`))
+    return work.submit(dir, branch, o)
+  }, async merge(dir, branch, o) {
     const p = await held(branch)
     if (p) throw new WorkbenchError(409, t(`사용자가 승인을 취소한 명세의 PR이라 합치지 않습니다: ${p}. 다시 승인한 뒤 합치세요`, `The user withdrew the approval of this spec, so its pull request is not merged: ${p}. Merge after it is approved again`))
-    return work.merge(dir, branch, o)
+    const own = keep(branch)
+    return work.merge(dir, branch, own ? { ...o, keep: own } : o)
   } }
 }

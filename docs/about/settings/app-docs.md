@@ -83,7 +83,8 @@ code:
 - **완료의 확인**은 명세의 맨 위 「확인 항목」에서 합니다. 「사용자 확인」을 붙인 조건이 여기와 내 차례에 함께 나옵니다.
   - 줄마다 해 보는 방법과 그 화면을 여는 단추가 있습니다. 명세에는 조건 아래에 `해 보기: 무엇을 하면 어떻게 되는지 · 화면 #/주소`로 적습니다. 방법이 없으면 「초안 받기」로 에이전트가 적고 「초안」이라고 보입니다.
   - 「확인함」을 누르면 그 줄에 `[x]`와 날짜가 적힙니다. 「아님」에는 무엇이 다른지를 꼭 적습니다. 적은 말은 그 줄에 남고 맡은 대화에 전해집니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 글에만 남습니다. 「다시 고르기」로 고르기 전으로 되돌립니다.
-  - 앱에서 누른 확인만 셉니다. 앱이 연 PR의 커밋에 누른 기록이 있어야 하고, 누른 뒤 조건의 글이 바뀌면 다시 확인합니다. 에이전트가 글에 적은 `확인함:`은 세지 않고, 세지 않는다고 그 줄에 알립니다.
+  - 앱에서 누른 확인만 셉니다. 앱이 연 PR의 커밋에 누른 기록이 있어야 하고, 누른 뒤 조건의 글이 바뀌면 다시 확인합니다. 에이전트가 글에 적은 `확인함:`은 세지 않고, 세지 않는다고 그 줄에 알립니다. 누른 확인의 PR이 막히면 풀릴 때까지 세지 않습니다. 확인 대화가 어긋남을 찾으면 앞서 누른 확인도 거둡니다.
+  - 누른 기록은 앱만 적습니다. 다른 PR을 올리는 대화가 그 제목이나 기록 줄을 적으면 `app_submit`이 거절합니다. 막힌 PR을 맡은 대화가 제목이나 설명을 바꿔도, 앱이 합칠 때 그 일의 기록만 다시 붙입니다. 앱 밖에서 여는 PR은 막지 못합니다.
   - 나머지 조건은 만들지 않은 에이전트가 확인합니다. 모든 조건에 근거가 붙고 열린 PR이 없으면 앱이 확인만 하는 대화를 엽니다. 조건 · 근거 · PR이 같으면 한 번만 엽니다. 어긋난 조건은 `[x]`를 지우고 맡은 대화에 알립니다.
   - 그 확인이 실패하면 다시 열지 않고 내 차례의 「막힌 PR」 갈래에 한 번 알립니다. 명세에서 「다시 확인」을 누릅니다.
   - 모든 조건이 확인을 지나고 열린 PR이 없으면 앱이 「완료」로 보입니다. 완료한 명세의 「다시 열기」에서 모자란 조건을 고르면 그 확인을 지우고 「진행 중」으로 돌아옵니다. `archive/`에 있는 글은 꺼냅니다.
@@ -183,7 +184,8 @@ code:
 - **Checking completion** is done under To check at the top of a spec. Conditions marked 「사용자 확인」 (user check) appear there and in the user's turn.
   - Each row shows how to try it and a button that opens that screen. In the spec it is a line under the condition: `해 보기: what to do and what should happen · 화면 #/address`. When it is missing, Get a draft makes an agent write one, marked Draft.
   - Checked writes `[x]` and the date on that line. Not right needs a line on what is different. The words stay on that line and go to the conversation that holds the work. With none, a new conversation opens. When an agent outside the app holds the work, they stay in the document only. Choose again takes the choice back.
-  - Only checks pressed in the app count. The commit of the pull request the app opened must hold the record. When the condition's text changes later, it is checked again. A `확인함:` line written by an agent does not count, and the row says so.
+  - Only checks pressed in the app count. The commit of the pull request the app opened must hold the record. When the condition's text changes later, it is checked again. A `확인함:` line written by an agent does not count, and the row says so. While the pull request of a check is blocked, the check does not count. When the checking conversation finds that a condition does not hold, an earlier check of the user is withdrawn too.
+  - Only the app writes the record of a check. `app_submit` refuses another pull request whose title or body has that title or record. When a conversation that took a blocked pull request changes its title or body, the app puts back only the records of that job as it merges. The app cannot stop pull requests opened outside the app.
   - The other conditions are checked by an agent that did not build them. When every condition has evidence and no pull request is open, the app opens a conversation that only checks. It opens once for the same conditions, evidence and pull requests. A condition that does not hold loses its `[x]`, and the conversation in charge is told.
   - When that check fails, it is not opened again. It shows once in the user's turn, in the Blocked pull requests group. The user presses Check again in the spec.
   - When every condition has passed and no pull request is open, the app shows the spec as Done. Open again on a finished spec asks which conditions fall short, removes their checks and returns it to In progress. A document in `archive/` is taken out.

@@ -47,12 +47,13 @@ export function CheckList({ model, path, spec, from }: { model: DocsModel; path:
 function Line({ model, path, c, can }: { model: DocsModel; path: string; c: SpecCondition; can: boolean }) {
   const [no, setNo] = useState(false), [words, setWords] = useState(''), { busy, mark } = useMark()
   const pick = { path, id: c.id, sum: c.sum }, picked = c.confirmed || c.rejected
+  const stuck = model.writes.some((w) => w.state === 'blocked' && w.path === path && w.did.includes('confirm'))
   const reject = async () => { if (words.trim() && !busy && await mark({ op: 'reject', ...pick, words }, t('「아님」으로 적었습니다', 'Written as not right'))) { setNo(false); setWords('') } }
   return <li className="ad-check" data-ui="확인 항목 줄" data-ui-item={c.id}>
     <div><b>{c.id}</b> {c.text}</div>
     {c.how && <div className="ad-line-sub" data-ui="해 보는 방법">{c.how.draft && <><Tag line dim>{t('초안', 'Draft')}</Tag> </>}{t('해 보기', 'Try')}: {c.how.text}</div>}
     {!c.how && !picked && <NoTry model={model} path={path} can={can} />}
-    {c.claimed && !picked && <div className="ad-line-sub" data-ui="세지 않는 확인">{t('글에 「확인함」이 적혀 있지만 이 앱에서 누른 기록이 없어 세지 않습니다', 'The text says it is checked, but there is no record of the button in this app, so it does not count')}</div>}
+    {c.claimed && !picked && <div className="ad-line-sub" data-ui="세지 않는 확인">{stuck ? t('누른 「확인함」의 PR이 막혀 아직 세지 않습니다. 위에서 막힌 것을 풀거나 다시 누릅니다', 'The pull request with your check is blocked, so it does not count yet. Fix it above or press again') : t('글에 「확인함」이 적혀 있지만 이 앱에서 누른 기록이 없어 세지 않습니다', 'The text says it is checked, but there is no record of the button in this app, so it does not count')}</div>}
     {picked && <div className="ad-line-sub" data-ui="고른 것">{c.confirmed ? `${t('확인함', 'Checked')} · ${c.confirmed}` : `${t('아님', 'Not right')}: ${c.rejected}`}</div>}
     {no && <>
       <ListArea className="cr-edit" data-ui="아님 이유" aria-label={t('무엇이 다른지', 'What is different')} placeholder={t('무엇이 다른지 한 줄', 'What is different, in one line')} rows={2} value={words} onText={setWords} onSend={() => void reject()} autoFocus />

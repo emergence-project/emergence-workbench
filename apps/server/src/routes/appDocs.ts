@@ -6,7 +6,7 @@ import { DevStatusQuery, DevStatusReply, DocSearch, DocSearchQuery } from '@rw/c
 import { outsideApp } from '../adminApp.js'
 import { appDocsReader, type PendingDocs } from '../appDocs.js'
 import { appDocsChecker } from '../appDocsCheck.js'
-import { holdCancelled } from '../appDocsJob.js'
+import { guardDocs } from '../appDocsJob.js'
 import { appDocsWriter } from '../appDocsWrite.js'
 import type { AppWork } from '../appWorktree.js'
 import { appFile } from '../agentPaths.js'
@@ -113,5 +113,5 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
     const g = guideDocs(root), all = [g.agents, ...g.rules, ...g.skills, g.design, ...g.manage, ...g.about].filter((x) => x !== null)
     return { agents: all.find((x) => x.path === p)?.envs.length ?? 0, files: await docs.mentions(p) }
   })
-  return writer && work ? holdCancelled(work, writer.held) : work
+  return writer && work ? guardDocs(work, writer.held, writer.keep) : work
 }
