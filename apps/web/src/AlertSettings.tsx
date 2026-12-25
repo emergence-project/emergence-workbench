@@ -1,22 +1,31 @@
 // 설정 › 알림 (12/25 피드백 12/18 23:22의 코멘트 「알림과 소리는 에이전트가 아니라 설정 다른 페이지에」): 대화 알림 · 피드백 알림 · 소리.
 // 전에는 설정 › 에이전트 › 권한과 자동화 범위 안에 있었다. 값은 그대로 이 브라우저에만 저장. 맥이 막았으면 어디서 풀지 알린다
-import { useState } from 'react'
-import { inDesktopWindow, notifyOn, notifyPermission, setNotifyOn } from './AgentChats'
+import { useEffect, useState } from 'react'
+import { notifyOn, setNotifyOn } from './AgentChats'
+import { askNotifyPermission, inDesktopWindow, notifyPermission, refreshNotifyPermission } from './osNotify'
 import { feedbackNotifyOn, setFeedbackNotifyOn } from './feedbackNotify'
 import { playChime, setSoundOn, soundOn } from './chatSound'
-import { t } from './i18n'
+import { onWindows, t } from './i18n'
 import { useAdmin } from './admin'
 import { SetRow, Switch } from './parts/SetRow'
 
-/** 맥 앱 창 안의 안내 (12/25 피드백 13:45): 맥 알림은 아직 뜨지 않고, 상단바의 알림 종과 소리로 알린다 */
-export const DESKTOP_NOTE = t('맥 앱 창은 아직 맥 알림을 띄우지 못합니다. 알림은 상단바의 알림 종과 레일의 수로 보이고, 아래 소리를 켜면 소리로도 알립니다.', 'The Mac app window cannot show Mac notifications yet. Alerts show in the bell on the top bar and the counts on the rail, and with a sound if you turn on Sound below.')
+/**
+ * 맥 앱 창 안의 안내 (12/25 피드백 13:45, 12/25 결정으로 맥 알림을 띄움). 같은 화면이 새 판 창과 예전 판 창에 모두 뜬다(화면은 서버가, 창은 설치한 앱이 정한다):
+ * - 예전 판 창(알림 플러그인 없음, osNotify.ts 'none'): 맥 알림이 뜨지 않으니 다시 설치하면 뜬다고, 그때까지 알림 종 · 레일의 수 · 소리로 알린다고
+ * - 새 판 창: 플러그인은 맥이 막았는지 알려 주지 않는다(데스크톱에서 늘 허락). 뜨지 않을 때 풀 곳을 알린다
+ */
+export const OLD_APP_NOTE = t('이 맥 앱은 맥 알림을 띄우지 못하는 예전 판입니다. 맥 앱을 새 판으로 다시 설치하면 맥 알림이 뜹니다. 그때까지 알림은 상단바의 알림 종과 레일의 수로 보이고, 아래 소리를 켜면 소리로도 알립니다.', 'This Mac app is an older build that cannot show Mac notifications. Install the new build of the Mac app to get them. Until then, alerts show in the bell on the top bar and the counts on the rail, and with a sound if you turn on Sound below.')
+export const MAC_SETTINGS_NOTE = t('맥 알림이 뜨지 않으면 맥의 시스템 설정 › 알림에서 Emergence Workbench의 알림을 허락하세요.', 'If Mac notifications do not show, allow notifications for Emergence Workbench in System Settings › Notifications on the Mac.')
 
-export function AlertSettings({ desktop = inDesktopWindow() }: { desktop?: boolean } = {}) {
+export function AlertSettings() {
+  const desktop = inDesktopWindow()
   const admin = useAdmin()
   const [on, setOn] = useState(notifyOn)
   const [fb, setFb] = useState(feedbackNotifyOn)
   const [perm, setPerm] = useState(notifyPermission)
-  const ask = (v: boolean) => { if (v && perm === 'default') void Notification.requestPermission().then(setPerm) }
+  // 맥 앱 창은 알림 플러그인이 있는지 확인한 뒤에 안내를 고른다 (확인 전 'default'에는 안내가 없다)
+  useEffect(() => { void refreshNotifyPermission().then(setPerm) }, [])
+  const ask = (v: boolean) => { if (v && perm === 'default') void askNotifyPermission().then(setPerm) }
   const pick = (v: boolean) => { setOn(v); setNotifyOn(v); ask(v) }
   const pickFb = (v: boolean) => { setFb(v); setFeedbackNotifyOn(v); ask(v) }
   const [sound, setSound] = useState(soundOn)
@@ -26,8 +35,8 @@ export function AlertSettings({ desktop = inDesktopWindow() }: { desktop?: boole
     <div className="set-rows" data-ui="알림">
       <SetRow ui="대화 알림" name={t('대화 알림', 'Conversation alerts')} desc={t('에이전트가 답을 마치거나 나를 기다리면 맥 알림을 띄웁니다.', 'A Mac notification when an agent finishes or waits for you.')}
         note={<>
-          {/* 맥 앱 창은 알림 플러그인이 없어 늘 막힘으로 보인다: 브라우저 사이트 설정 안내는 틀리다 (12/25 피드백 13:45) */}
-          {(on || admin && fb) && desktop && perm !== 'granted' && <div className="muted">{DESKTOP_NOTE}</div>}
+          {(on || admin && fb) && desktop && perm === 'none' && <div className="muted">{OLD_APP_NOTE}</div>}
+          {(on || admin && fb) && desktop && !onWindows && (perm === 'granted' || perm === 'denied') && <div className="muted">{MAC_SETTINGS_NOTE}</div>}
           {(on || admin && fb) && !desktop && perm === 'denied' && <div className="error-text">{t('브라우저가 이 앱의 알림을 막았습니다. 주소 입력란 왼쪽의 사이트 설정에서 알림을 허락하세요.', 'The browser blocks notifications for this app. Allow them in the site settings left of the address bar.')}</div>}
           {(on || admin && fb) && !desktop && perm === 'none' && <div className="muted">{t('이 브라우저는 알림을 띄우지 못합니다.', 'This browser cannot show notifications.')}</div>}
         </>}
