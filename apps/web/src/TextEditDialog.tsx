@@ -12,6 +12,7 @@ import { ConflictError } from './api/http'
 import { Dialog } from './parts/Dialog'
 import { Button } from './parts/Button'
 import { changedPart, keepLineBreaks } from './lineBreaks'
+import { flash } from './flash'
 import { t } from './i18n'
 
 export interface TextBase { text: string; hash: string }
@@ -108,7 +109,9 @@ export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hi
   const svg = ext === 'svg'
   return (
     <Dialog wide title={title} ui={ui} onClose={close} footer={<>
-      {stale && <span className="text-edit-stale">{t('다른 곳에서 바뀌었습니다.', 'It changed elsewhere.')} <Button sm data-ui={`${ui} 다시 읽기`} onClick={() => void read()}>{t('다시 읽기', 'Read again')}</Button></span>}
+      {stale && <span className="text-edit-stale">{t('다른 곳에서 바뀌었습니다. 다시 읽으면 고친 글이 새 글로 바뀝니다.', 'It changed elsewhere. Reading again replaces your edits.')}
+        <Button sm onClick={() => void navigator.clipboard.writeText(text).then(() => flash(t('고친 글을 복사했습니다', 'Copied your text')), (x: Error) => flash(x.message, undefined, { error: true }))}>{t('고친 글 복사', 'Copy my text')}</Button>
+        <Button sm data-ui={`${ui} 다시 읽기`} onClick={() => void read()}>{t('다시 읽기', 'Read again')}</Button></span>}
       {err && <span className="err">{err}</span>}
       <Button onClick={close}>{t('닫기', 'Close')}</Button>
       <Button primary disabled={!dirty || busy || stale} onClick={() => void write()}>{busy ? t('저장하는 중…', 'Saving…') : saveLabel}</Button>
