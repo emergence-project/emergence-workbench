@@ -12,7 +12,7 @@ import type { Inbox } from './agentInbox.js'
 import type { StoredJob } from './agentJobs.js'
 import type { GuideKind } from './agentGuide.js'
 import type { Wake } from './agentCentralWake.js'
-import type { ChatFolders } from './envFolders.js'
+import type { ChatFolders, Wall } from './envFolders.js'
 
 export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
@@ -32,6 +32,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   pending?: { prompt: string; images?: ImageIn[]; typed?: true }[]
   /** 이번 차례의 계획을 승인했는지 */
   planOk?: boolean
+  /** 격리된 Codex 대화에 마지막으로 준 격리 안내 (codexBox.ts). 다시 이을 때 달라졌으면 알린다. 격리 없이 열면 지운다 */
+  box?: string
   archived?: boolean
   /** 보관하며 압축해 둔 원문 줄 수 (agentTidy.ts): 열면 다시 푼다 */ packed?: number
   /** 압축해 둔 원문에 도는 확정 카드가 있는가 (packed일 때만 뜻이 있다, 명세 131). 칸이 없으면 모르는 옛 줄: 켤 때 압축 파일을 한 번 읽어 적는다 (agentConfirmCard.ts) */ packedConfirm?: boolean
@@ -98,6 +100,8 @@ export interface Session {
   folders?: ChatFolders & { lent: boolean }; stale?: true
   /** 격리된 Codex 대화를 열 때의 「웹 보기」 (codexBox.ts). 바뀌면 다음 지시 전에 닫고 다시 연다 */
   codexWeb?: boolean
+  /** 그 대화의 벽: 앱이 대신 커밋하는 git도 이만큼만 읽는다 (codexCommit.ts) */
+  codexWall?: Wall
   /** 멈춤을 눌러 차례를 끊는 중: 다음 result는 오류가 아니라 멈춤이다 */
   stopping?: boolean
 }

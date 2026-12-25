@@ -132,7 +132,8 @@ export const Rewound = z.object({ chat: Chat, text: z.string(), attach: z.array(
 // ---------- 격리된 Codex 대화의 커밋 (명세 138, 앱 MCP commit_files) ----------
 export const CommitFilesBody = z.object({ files: z.array(z.string().min(1).max(1000)).min(1).max(200), message: z.string().trim().min(1).max(4000) }).strict()
 export type CommitFilesBody = z.infer<typeof CommitFilesBody>
-export const FilesCommitted = z.object({ commit: z.string() }).strict()
+/** others = 이 대화가 고친 기록이 없는 파일 (셸 명령으로 고친 것도 여기 든다) */
+export const FilesCommitted = z.object({ commit: z.string(), others: z.array(z.string()).optional() }).strict()
 export type FilesCommitted = z.infer<typeof FilesCommitted>
 
 // ---------- 앱 고치기 대화: 앱이 대신 하는 일 (에이전트는 앱 MCP app_submit · app_checks로 부른다) ----------

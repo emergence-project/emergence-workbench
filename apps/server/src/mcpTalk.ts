@@ -58,7 +58,7 @@ export function registerWakeTool(server: McpServer, post: (url: string, payload:
 function registerCommitTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
   server.registerTool('commit_files', {
     title: 'Commit files',
-    description: 'Commit the files you name, as they are now, to the current branch of this conversation\'s work folder. Use it instead of git commit: your sandbox keeps .git read only. Only the named files go in (a deleted file too); nothing is pushed. Hooks of the repository do not run, so run its checks yourself first. Not for workbench/, which the app commits.',
+    description: 'Commit the files you name, as they are now, to the current branch of this conversation\'s work folder. Use it instead of git commit: your sandbox keeps .git read only. Only the named files go in (a deleted file too), not folders, and not files another conversation is editing; nothing is pushed. Hooks of the repository do not run, so run its checks yourself first. Not for workbench/, which the app commits.',
     inputSchema: {
       files: z.array(z.string().min(1).max(1000)).min(1).max(200).describe('Paths from the top of the work folder'),
       message: z.string().min(1).max(4000).describe('Commit message'),
@@ -67,7 +67,8 @@ function registerCommitTool(server: McpServer, post: (url: string, payload: unkn
   }, async (a) => {
     const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/commit`, a)
     if (!r.ok) return r.error
-    return text(`Committed ${FilesCommitted.parse(r.body).commit}. Hooks did not run and nothing was pushed.`)
+    const got = FilesCommitted.parse(r.body)
+    return text(`Committed ${got.commit}. Hooks did not run and nothing was pushed.${got.others ? ` The app has no record that this conversation edited these files (changes made by shell commands are not recorded). If they are not yours, tell the user: ${got.others.join(', ')}` : ''}`)
   })
 }
 

@@ -28,6 +28,8 @@ export interface RunInput {
   folders?: ChatFolders; lent?: boolean
   /** 「웹 보기」가 켜졌나: 격리된 Codex 대화는 접속을 물을 길이 없어 열 때 정한다 (codexBox.ts) */
   web?: boolean
+  /** 이 세션에 마지막으로 준 격리 안내 (Codex): 다시 이을 때 달라졌으면 실행기가 다음 지시 앞에 알린다 */
+  lastBox?: string
   /** 대화를 열 때 주는 짧은 안내 (범위 · 단계 · 다른 대화가 잡은 파일) */
   brief: string
   write: ChatWrite
@@ -65,7 +67,8 @@ export interface RunInput {
 }
 
 export type RunEvent =
-  | { type: 'session'; id: string }
+  /** box = 격리된 Codex 대화에 준 격리 안내 */
+  | { type: 'session'; id: string; box?: string }
   | { type: 'text'; text: string; sub?: boolean }
   /** id = 그 도구 호출의 id (실행기가 주면): 결과가 오면 toolDone이 같은 id로 온다 */
   | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string }

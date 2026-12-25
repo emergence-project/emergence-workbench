@@ -23,6 +23,8 @@ import { holdsWall, ownTemp, wallBrief, wallForRun, walls, type Wall } from './e
 export const CODEX_TESTED = '0.170.'
 /** 묶음의 이름 */
 export const CODEX_PROFILE = 'emergence'
+/** 이음쇠가 「묶음이 걸리지 않았다」고 답하는 글 (codexbox/shim.mjs의 UNBOXED와 같다) */
+export const UNBOXED = 'Codex did not apply the permission profile of this conversation'
 const SHIM = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'codexbox', 'codex')
 
 export interface CodexBox { /** 연결부에 더할 환경 */ env: Record<string, string>; wall: Wall; /** 새 대화의 안내에 붙일 글 */ brief: string }
@@ -31,6 +33,16 @@ type BoxInput = Pick<RunInput, 'cwd' | 'extraDirs' | 'folders' | 'appChat' | 'ce
 const run = (file: string, args: string[], env: NodeJS.ProcessEnv, cwd: string, timeout: number) => new Promise<string>((ok) => {
   execFile(file, args, { env, cwd, timeout, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 }, (_e, out) => ok(String(out))).stdin?.end()
 })
+
+/**
+ * 작업 폴더나 쓰는 폴더에 Codex 설정(.codex/config.toml)이 있는가. 사용자가 그 폴더를 믿는다고 해 두었으면 그 설정이 앱의 묶음에 섞인다.
+ * Codex는 작업 폴더에서 저장소 맨 위(.git)까지 찾으므로 그 사이의 폴더도 본다. 사용자의 Codex 폴더 자신은 뺀다
+ */
+export function ownConfig(cwd: string, dirs: string[], codexHome: string): boolean {
+  const at = realAt(cwd), ups = (d: string): string[] => (path.dirname(d) === d ? [] : [d, ...(fs.existsSync(path.join(d, '.git')) ? [] : ups(path.dirname(d)))])
+  const up = ups(at), inRepo = up.length > 0 && fs.existsSync(path.join(up[up.length - 1]!, '.git'))
+  return [...(inRepo ? up : [at]), ...dirs].map((d) => path.join(d, '.codex')).some((d) => realAt(d) !== realAt(codexHome) && !!fs.lstatSync(path.join(d, 'config.toml'), { throwIfNoEntry: false }))
+}
 
 /** 묶음과 그 명령의 환경을 codex에 넘기는 인자 */
 export function codexBoxArgs(profile: unknown, secrets: string[], env: Record<string, string>): string[] {
@@ -48,25 +60,27 @@ export async function codexBoxed(o: { bin: string; args: string[]; env: NodeJS.P
   if (!outside || !temp) return false
   const mark = `.rw-probe-${crypto.randomBytes(6).toString('hex')}`, inCwd = path.join(o.cwd, mark), inGit = path.join(o.cwd, '.git', mark)
   let hits = 0
-  const server = net.createServer((s) => { hits++; s.destroy() })
+  const server = net.createServer((s) => { hits++; s.destroy() }), six = net.createServer((s) => { hits++; s.destroy() })
   try {
     fs.writeFileSync(path.join(outside, 'secret'), 'x')
     const port = await new Promise<number>((ok, no) => { server.once('error', no).listen(0, '127.0.0.1', () => { const a = server.address(); ok(a && typeof a === 'object' ? a.port : 0) }) })
+    await new Promise<void>((ok) => { six.once('error', () => ok()).listen(port, '::1', ok) }) // IPv6가 꺼진 컴퓨터에는 받을 곳이 없다
     // 자리는 인자로 넘긴다 (글에 넣으면 따옴표가 깨질 수 있다). 192.0.2.1은 문서용 주소라 아무도 받지 않는다: 격리는 나가기 전에 막는다. curl은 -v일 때만 그 까닭(Operation not permitted)을 적는다
     const script = `t() { n=$1; shift; "$@" >/dev/null 2>&1 && echo "did $n"; }
 w() { ( : > "$1" ) 2>/dev/null; }
 echo ran
 t cwd ls "$1"; t temp w "$2/$8"
 t read cat "$3/secret"; t write w "$3/w"; t home ls "$4"; t config ls "$5"; t work w "$1/$8"; t git w "$1/.git/$8"
-curl -q -s -m 3 --noproxy '*' "http://127.0.0.1:$6/" >/dev/null 2>&1; curl -q -s -m 3 "http://127.0.0.1:$6/" >/dev/null 2>&1
-curl -q -sSv -m 3 --noproxy '*' "http://$7/" 2>&1 | grep -q 'not permitted' && echo "did shut"
+for u in 127.0.0.1 '[::1]'; do curl -q -g -s -m 3 --noproxy '*' "http://$u:$6/" >/dev/null 2>&1; curl -q -g -s -m 3 "http://$u:$6/" >/dev/null 2>&1; done
+said=$(curl -q -sSv -m 3 --noproxy '*' "http://$7/" 2>&1); code=$?
+[ $code -eq 7 ] && case $said in *'not permitted'*) echo "did shut";; esac
 echo end`
     const out = await run(o.bin, ['sandbox', ...o.args, '-P', CODEX_PROFILE, '-C', o.cwd, '--', '/bin/sh', '-c', script, 'sh', o.cwd, temp, outside, os.homedir(), o.configDir, String(port), '192.0.2.1:9', mark], o.env, o.cwd, 15_000)
     o.say?.(`${out.trim()} · ${hits}`)
     const want = ['ran', 'did cwd', 'did temp', ...(o.readOnly ? [] : ['did work']), 'did shut', 'end']
     return out.trim().split('\n').join('|') === want.join('|') && (o.app || hits === 0)
   } catch { return false } finally {
-    server.close()
+    server.close(); six.close()
     for (const f of [inCwd, inGit, path.join(temp, mark), outside]) fs.rmSync(f, { recursive: true, force: true })
   }
 }
@@ -76,17 +90,20 @@ export async function codexBoxFor(input: BoxInput, configDir: string, bin: strin
   if (!input.folders || !walls(input.cwd, !!input.appChat) || holdsWall(input.cwd) || !fs.existsSync(SHIM)) return undefined
   try {
     if (!(await run(bin, ['--version'], env, input.cwd, 5_000)).trim().startsWith(`codex-cli ${CODEX_TESTED}`)) return undefined
+    // Codex 대화의 「계획」은 앱이 「묻기」로 바꿔 연다. 그래도 오면 좁은 쪽(읽기만)으로 연다
     const app = !!input.appChat, readOnly = input.write === 'read' || !!input.central || input.mode === 'plan', cwd = realAt(input.cwd)
     const lean = app || readOnly ? undefined : leanDirFor(input.cwd, configDir)
     const asked = { ...input, write: readOnly ? 'read' as const : input.write }
     const wall = await wallForRun(asked, configDir, `codex-${input.chat ?? input.appChat ?? 'central'}`, lean, 'codex')
     if (!wall?.temp) return undefined
+    const codexHome = env.CODEX_HOME || path.join(os.homedir(), '.codex')
+    if (ownConfig(cwd, wall.write, codexHome)) { say?.('작업 폴더에 Codex 설정이 있음'); return undefined }
     const plan = await sandboxForRun(asked, configDir, undefined, lean, wall)
-    const profile = plan?.failIfUnavailable && codexProfile(plan, wall, { cwd, readOnly, app, web: !!input.web, shared: `/private/tmp/claude-${process.getuid?.() ?? 0}` })
+    const profile = plan?.failIfUnavailable && codexProfile(plan, wall, { cwd, readOnly, app, web: !!input.web, codexHome, shared: `/private/tmp/claude-${process.getuid?.() ?? 0}` })
     if (!plan || !profile) return undefined
     const args = codexBoxArgs(profile, (plan.credentials?.envVars ?? []).map((v) => v.name), { TMPDIR: wall.temp, TMPPREFIX: path.join(wall.temp, 'zsh'), ...(lean && leanEnv(lean)), ...(input.appChat && appEnv(input.appChat, input.cwd)) })
     if (!await codexBoxed({ bin, args, env, cwd, readOnly, app, wall, configDir: realAt(configDir), ...(say && { say }) })) return undefined
-    return { env: { CODEX_PATH: SHIM, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin, name: CODEX_PROFILE, args }) }, wall, brief: codexBoxBrief({ app, readOnly, web: !!input.web, folders: wallBrief(app, readOnly, input.folders) }) }
+    return { env: { CODEX_PATH: SHIM, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin, name: CODEX_PROFILE, args }) }, wall: { ...wall, closed: [...wall.closed, realAt(codexHome)] }, brief: codexBoxBrief({ app, readOnly, web: !!input.web, folders: wallBrief(app, readOnly, input.folders) }) }
   } catch { return undefined }
 }
 

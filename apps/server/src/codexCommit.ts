@@ -1,13 +1,16 @@
 /**
  * 격리된 Codex 연구 대화의 커밋 (명세 138 PR 4, MCP commit_files). Codex의 격리는 .git을 읽기만 하게 두어, 고른 파일만 앱이 대신 커밋한다. 올리지 않는다.
  * 작업 폴더는 에이전트가 쓰는 곳이라 git을 좁은 격리(gitBox.ts gitProfile) 안에서 부른다: git 말고 다른 프로그램을 띄우지 못하고, 이 저장소 밖에 쓰지 못한다.
+ * 읽는 곳도 이 대화의 벽과 같다: 고른 파일을 링크로 바꿔 놓아도 대화가 읽지 못하는 것은 커밋에 들어가지 않는다.
  * 그래서 저장소의 훅은 돌지 않는다. 에이전트에게 그렇다고 알린다.
  */
 import { execFile } from 'node:child_process'
+import fs from 'node:fs'
 import path from 'node:path'
 import { agentAuthor } from './agentCommit.js'
 import { gitDirsOf } from './agentSandbox.js'
 import { git, gitIdentityEnv } from './git.js'
+import type { Wall } from './envFolders.js'
 import { gitHere, gitProfile, QUIET } from './gitBox.js'
 import { isInside } from './fsutil.js'
 import { t } from './i18n.js'
@@ -20,16 +23,26 @@ export function commitable(repo: string, file: string): boolean {
   return !path.isAbsolute(file) && rel !== '.' && isInside(repo, path.join(repo, rel)) && !parts.includes('.git') && parts[0] !== 'workbench'
 }
 
-export async function commitInBox(repo: string, configDir: string, files: string[], message: string): Promise<{ commit: string }> {
+/** wall = 이 대화의 벽. held = 그 파일을 지금 고치는 다른 대화의 제목 */
+export async function commitInBox(repo: string, configDir: string, files: string[], message: string, wall: Pick<Wall, 'closed' | 'opened'>, held: (file: string) => string | undefined = () => undefined): Promise<{ commit: string }> {
   const bad = files.filter((f) => !commitable(repo, f))
   if (bad.length) throw new WorkbenchError(400, t(`커밋할 수 없는 경로입니다: ${bad.join(', ')}`, `These paths cannot be committed: ${bad.join(', ')}`))
   if (!files.length) throw new WorkbenchError(400, t('커밋할 파일을 적으세요', 'Name the files to commit'))
   const top = await git(repo, ['rev-parse', '--show-toplevel']).catch(() => '')
   if (!top) throw new WorkbenchError(409, t('git 저장소가 아닙니다', 'This is not a git repository'))
+  const paths = files.map((f) => path.normalize(f)), dirs: string[] = []
+  for (const p of paths) {
+    const st = fs.lstatSync(path.join(repo, p), { throwIfNoEntry: false })
+    // 지운 파일은 이름이 그대로 git에 있어야 한다: 지운 폴더의 이름이면 그 안의 것이 모두 나온다
+    if (p.endsWith(path.sep) || st?.isDirectory() || (!st && (await git(repo, ['ls-files', '-z', '--', `:(literal)${p}`])).split('\0').filter(Boolean).join('\0') !== p)) dirs.push(p)
+  }
+  if (dirs.length) throw new WorkbenchError(400, t(`폴더가 아니라 파일을 하나씩 적으세요 (없는 파일도 받지 않습니다): ${dirs.join(', ')}`, `Name files one by one, not folders (a file that does not exist is not taken either): ${dirs.join(', ')}`))
+  const taken = paths.flatMap((p) => { const by = held(p); return by === undefined ? [] : [`${p} (${by})`] })
+  if (taken.length) throw new WorkbenchError(409, t(`다른 대화가 고치는 중인 파일이라 커밋하지 않았습니다: ${taken.join(', ')}`, `Nothing was committed: another conversation is editing these files: ${taken.join(', ')}`))
   const { commonDir } = gitDirsOf(repo), also = commonDir && !isInside(repo, commonDir) ? commonDir : undefined
   // 이 서버가 이미 격리 안이면(에이전트가 돌리는 시험) 겹쳐 띄울 수 없다. 자식도 그 안이다
-  const wrap = process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1' ? { file: '/usr/bin/sandbox-exec', args: ['-p', gitProfile(repo, configDir, { ...(also && { also }) }), gitHere().git] } : { file: gitHere().git, args: [] }
-  const who = agentAuthor('codex'), paths = files.map((f) => path.normalize(f))
+  const wrap = process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1' ? { file: '/usr/bin/sandbox-exec', args: ['-p', gitProfile(repo, configDir, { wall, ...(also && { also }) }), gitHere().git] } : { file: gitHere().git, args: [] }
+  const who = agentAuthor('codex')
   const run = (args: string[]) => new Promise<void>((ok, no) => {
     execFile(wrap.file, [...wrap.args, ...QUIET, '-C', repo, ...args], { cwd: '/', timeout: 120_000, env: { ...process.env, ...gitIdentityEnv(), GIT_LITERAL_PATHSPECS: '1' } }, (e, _out, err) => (e ? no(new WorkbenchError(409, `${t('커밋하지 못했습니다', 'Could not commit')}: ${(err || e.message).trim().slice(-500)}`)) : ok()))
   })

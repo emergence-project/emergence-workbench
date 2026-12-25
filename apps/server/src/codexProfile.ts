@@ -19,10 +19,12 @@ import type { Wall } from './envFolders.js'
 type Access = 'read' | 'write' | 'deny'
 export interface CodexProfile { filesystem: Record<string, Access>; network: { enabled: boolean; allow_local_binding?: boolean; domains?: Record<string, 'allow' | 'deny'> } }
 
-const isGlob = (p: string) => /[*?[\]{}]/.test(p)
+const isGlob = (p: string) => /[*?[\]{}\\]/.test(p)
 const anyCase = (s: string) => s.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`)
 /** Codex가 다음에 열 때 격리 밖에서 읽는 자리: 설정 · 훅(.codex)과 git */
 const KEPT = ['.git', '.codex']
+/** 폴더 바로 안에서 대소문자를 가리지 않고 그 이름인 것들. 읽지 못하면 없음 */
+const named = (dir: string, name: string): string[] => { try { return fs.readdirSync(dir).filter((n) => n.toLowerCase() === name).map((n) => path.join(dir, n)) } catch { return [] } }
 
 /** 그 자리에 지금 듣는 값: 가장 안쪽 칸을 따른다 */
 export function accessAt(map: Record<string, Access>, p: string): Access {
@@ -31,13 +33,13 @@ export function accessAt(map: Record<string, Access>, p: string): Access {
   return got
 }
 
-/** 옮기지 못하면 undefined (격리하지 않은 것으로 본다). shared = 대화들이 함께 쓰는 Claude Code의 임시 폴더: Codex에는 필요 없어 열지 않는다 */
-export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; readOnly: boolean; app: boolean; web: boolean; shared?: string }): CodexProfile | undefined {
+/** 옮기지 못하면 undefined (격리하지 않은 것으로 본다). shared = 대화들이 함께 쓰는 Claude Code의 임시 폴더: Codex에는 필요 없어 열지 않는다. codexHome = Codex의 로그인과 기록이 있는 폴더: 홈 밖에 두었어도 닫는다 */
+export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; readOnly: boolean; app: boolean; web: boolean; shared?: string; codexHome?: string }): CodexProfile | undefined {
   const cwd = realAt(o.cwd), map: Record<string, Access> = { ':root': 'read' }
   const { gitDir, commonDir } = gitDirsOf(cwd), gits = [gitDir, commonDir].filter((d): d is string => !!d).map(realAt)
   const plain = (l: string[]) => l.filter((p) => !isGlob(p))
   const denied = plain(plan.filesystem.denyRead), shut = plain(plan.filesystem.denyWrite)
-  for (const p of denied) map[p] = 'deny'
+  for (const p of [...denied, ...(o.codexHome ? [realAt(o.codexHome)] : [])]) map[p] = 'deny'
   const opened = [...plain(wall.opened).filter((p) => p !== o.shared), path.join(realAt(os.tmpdir()), 'xcrun_db')]
   // 작업 폴더 안의 것은 작업 폴더를 따른다 (고치지 못할 자리는 아래에서 적는다)
   for (const p of opened) if (p === cwd || !within(p, cwd)) map[p] = 'read'
@@ -50,18 +52,18 @@ export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; re
   for (const p of [...gits, ...shut]) if (accessAt(map, p) === 'write') map[p] = 'read'
   const globs: string[] = plan.filesystem.denyWrite.filter((p) => isGlob(p) && !p.includes(anyCase('.git')) && !gits.some((g) => p.startsWith(`${g}/`)))
   for (const d of writes.filter((w) => w === cwd || wall.write.includes(w))) {
-    for (const name of KEPT) {
-      const at = path.join(d, name)
-      if (fs.lstatSync(at, { throwIfNoEntry: false })) map[at] = 'read'
+    for (const name of [...KEPT, ...(o.app ? [] : ['workbench'])]) {
+      const at = named(d, name)
+      if (at.length) for (const p of at) map[p] = 'read'
       else globs.push(path.join(d, anyCase(name)), `${path.join(d, anyCase(name))}/**`) // 맥의 파일 이름은 대소문자를 가리지 않는다: 없는 이름은 모든 꼴을 막는다
     }
     globs.push(`${d}/*/**/${anyCase('.git')}`, `${d}/*/**/${anyCase('.git')}/**`)
-    if (!o.app) map[path.join(d, 'workbench')] = 'read'
   }
-  // 폴더 이름에 무늬 글자가 있으면 Codex가 다르게 읽는다
-  if ([cwd, ...gits, ...denied, ...writes, ...(plan.filesystem.allowWrite), ...wall.dirs].some(isGlob)) return undefined
+  // 폴더 이름에 무늬 글자가 있으면 Codex가 다르게 읽는다. 무늬로 적은 줄과 가르려고 정말 있는 자리인지 본다
+  const all = [...plan.filesystem.denyRead, ...plan.filesystem.denyWrite, ...plan.filesystem.allowWrite, ...wall.opened, ...wall.dirs]
+  if ([cwd, ...gits, ...writes, ...(o.codexHome ? [realAt(o.codexHome)] : []), ...all.filter((p) => fs.lstatSync(p, { throwIfNoEntry: false }))].some(isGlob)) return undefined
   for (const g of globs) map[g] = 'deny'
-  const hosts = plan.network.deniedDomains.filter((h) => !h.startsWith('['))
+  const hosts = plan.network.deniedDomains
   const network: CodexProfile['network'] = o.app ? { enabled: true, allow_local_binding: true, domains: { localhost: 'allow', '127.0.0.1': 'allow' } }
     : o.web ? { enabled: true, allow_local_binding: false, domains: { '*': 'allow', ...Object.fromEntries(hosts.map((h) => [h, 'deny' as const])) } } : { enabled: false }
   return { filesystem: map, network }

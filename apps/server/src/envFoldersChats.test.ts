@@ -13,7 +13,7 @@ import { WallError, type ChatFolders, type Wall } from './envFolders.js'
 const wallOf = (f: ChatFolders): Wall => ({ closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [...f.read, ...f.write], write: f.write })
 
 describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의 대화 (C4)', () => {
-  let dir = '', sets: Record<string, ChatFolders> = {}, seen: RunInput[] = [], ended = 0, go: (() => void) | undefined, walled = true, tasks = 0, fail: Error | undefined
+  let edits: string[] = [], dir = '', sets: Record<string, ChatFolders> = {}, seen: RunInput[] = [], ended = 0, go: (() => void) | undefined, walled = true, tasks = 0, fail: Error | undefined
   const runner: AgentRunner = async function* (input) {
     if (fail) throw fail
     seen.push(input)
@@ -26,6 +26,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
       const d = await input.canUseTool('Read', { file_path: '/x/b/file' })
       return d.allow ? 'read' : 'refused'
     }
+    for (const f of edits) yield { type: 'tool', tool: 'Edit', input: { file_path: f } }
     yield { type: 'text', text: await turn(input.prompt) }
     yield { type: 'result', ok: true }
     if (held) { await new Promise<void>((r) => { go = r }); yield { type: 'tasks', count: 0 } }
@@ -34,7 +35,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
   }
   let chats: AgentChats
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-envc-')); seen = []; ended = 0; go = undefined; walled = true; tasks = 0; fail = undefined
+    edits = []; dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-envc-')); seen = []; ended = 0; go = undefined; walled = true; tasks = 0; fail = undefined
     sets = { p: { read: ['/x/a', '/x/b'], write: [], files: [] }, _central: { read: ['/x/a', '/x/b'], write: [], files: [] } }
     chats = new AgentChats({ dir, runner, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => ['/x/b'], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]! })
   })
@@ -62,6 +63,22 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     await idle(bare)
     expect([chats.get(bare)!.isolated, chats.commits(bare)]).toEqual([false, false])
     await expect(chats.commitFiles(bare, { files: ['a'], message: 'm' })).rejects.toThrow()
+  })
+  it('commit_files: 다른 대화가 고치는 중인 파일은 거절하고, 이 대화가 고친 기록이 없는 파일은 답에 적는다 (PR 4)', async () => {
+    chats = new AgentChats({ dir, runner, others: { codex: runner }, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]! })
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    for (const f of ['mine', 'shell', 'theirs']) fs.writeFileSync(path.join(dir, f), f)
+    edits = [path.join(dir, 'mine'), path.join(os.tmpdir(), 'outside')]
+    const id = chats.create({ rid: 'p', text: '첫째', mode: 'auto', agent: 'codex' }).id
+    await idle(id)
+    expect(chats.get(id)!.changed).toEqual(['mine'])
+    edits = ['theirs']
+    const busy = chats.create({ rid: 'p', text: 'hold', title: '다른 일', mode: 'auto', agent: 'codex' }).id
+    await vi.waitFor(() => expect(chats.get(busy)!.claims).toEqual(['theirs']))
+    await expect(chats.commitFiles(id, { files: ['mine', 'theirs'], message: 'm' })).rejects.toThrow('theirs (다른 일)')
+    await vi.waitFor(() => expect(go).toBeTruthy()); go!(); await idle(busy)
+    if (process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1') return // 이 시험의 벽은 가짜라 진짜 격리에서는 git이 돌 곳을 모른다 (scripts/trial/codex-wall.mjs가 본다)
+    expect(await chats.commitFiles(id, { files: ['mine', 'shell'], message: 'm' })).toMatchObject({ others: ['shell'] })
   })
 
   it('쉬는 대화: 폴더를 빼면 바로 닫고 다음 차례부터 막는다. 다른 환경의 대화는 그대로다', async () => {

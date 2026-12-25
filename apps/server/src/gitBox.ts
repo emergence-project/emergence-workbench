@@ -53,14 +53,16 @@ export function netError(e: unknown): Error {
   return new Error(`git could not exchange with the remote repository.\n${lines.length ? lines.join('\n') : 'Its output is not shown, because it may quote files outside the work folder.'}`)
 }
 
-/** 격리 규칙 글. net = GitHub와 주고받는 git. shell = 앱 저장소에서 받는 fetch: git이 보내는 쪽 git을 sh로 띄운다. run = git 말고 돌릴 명령 하나. also = 함께 쓸 폴더 */
-export function gitProfile(dir: string, configDir: string, o: { net?: boolean; shell?: boolean; run?: string; also?: string } = {}): string {
+/** 격리 규칙 글. net = GitHub와 주고받는 git. shell = 앱 저장소에서 받는 fetch: git이 보내는 쪽 git을 sh로 띄운다. run = git 말고 돌릴 명령 하나. also = 함께 쓸 폴더. wall = 대화의 벽: 읽기도 그 대화가 읽는 곳만 (codexCommit.ts) */
+export function gitProfile(dir: string, configDir: string, o: { net?: boolean; shell?: boolean; run?: string; also?: string; wall?: { closed: string[]; opened: string[] } } = {}): string {
   const at = real(dir), git = gitHere(), home = os.homedir()
   const login = LOGIN.map((p) => path.join(home, p)), secret = homeDenied().filter((p) => !o.net || !login.includes(p))
   const open = [at, ...(o.also ? [real(o.also)] : [])]
   return ['(version 1)', '(allow default)', '(deny file-write*)',
     `(allow file-write* ${open.map(under).join(' ')} (literal "/dev/null"))`,
     `(deny file-write* (regex ${JSON.stringify(`^${literal(at)}/${anyCase('.git').replace('.', '\\.')}/(${KEPT.map(anyCase).join('|')})(/|$)`).replace(/^"/, '#"').replace(/\\\\/g, '\\')}))`,
+    // 벽: 닫고, 여는 곳을 열고, 그 안의 열쇠 · 앱 설정은 아래 줄이 다시 닫는다. 무늬로 적은 닫는 곳은 통째로 닫는 임시 폴더 안이다
+    ...(o.wall ? [`(deny file-read-data ${o.wall.closed.filter((p) => !p.includes('*')).map(under).join(' ')})`, `(allow file-read-data ${o.wall.opened.map(under).join(' ')})`] : []),
     `(deny file-read-data ${[real(configDir), ...secret].map(under).join(' ')})`,
     `(allow file-read-data ${open.map(under).join(' ')})`,
     ...(o.net ? [] : [

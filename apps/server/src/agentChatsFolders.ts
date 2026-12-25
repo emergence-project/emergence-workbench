@@ -1,6 +1,8 @@
 // 대화와 환경의 폴더 (명세 138): 대화가 읽고 쓰는 폴더를 정하고, 폴더가 바뀌면 열어 둔 에이전트를 다시 연다. 벽은 envFolders.ts가 세운다
-import { autoOf } from '@rw/core'
+import { autoOf, hasPath } from '@rw/core'
 import { CENTRAL_RID, type CommitFilesBody, type FilesCommitted } from '@rw/core/contract/agentChats'
+import path from 'node:path'
+import { posix } from './agentPolicy.js'
 import { t } from './i18n.js'
 import { AgentChatsBase, now, type Session, type Stored } from './agentChatsBase.js'
 import { within } from './agentPlaces.js'
@@ -44,7 +46,11 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
   commits(id: string): boolean { const c = this.chats.get(id); return !!c && !this.workOf(c) && c.rid !== CENTRAL_RID && c.write !== 'read' && this.sessions.get(id)?.codexWeb !== undefined }
   async commitFiles(id: string, b: CommitFilesBody): Promise<FilesCommitted> {
     if (!this.commits(id)) throw new WorkbenchError(409, t('이 대화는 앱이 대신 커밋하지 않습니다', 'The app does not commit for this conversation'))
-    return commitInBox(this.cwdOf(this.must(id)), defaultConfigDir(), b.files, b.message)
+    const c = this.must(id), wall = this.sessions.get(id)?.codexWall
+    if (!wall) throw new WorkbenchError(409, t('이 대화의 벽을 알지 못해 커밋하지 않았습니다', 'Nothing was committed: the folders of this conversation are not known'))
+    const got = await commitInBox(this.cwdOf(c), defaultConfigDir(), b.files, b.message, wall, (f) => this.claimedBy(id, posix(f)))
+    const others = b.files.map((f) => posix(path.normalize(f))).filter((f) => !hasPath(c.changed, f))
+    return { ...got, ...(others.length && { others }) }
   }
   /** 지침에 적을 이 대화의 폴더. 앱 설정 폴더 안의 피드백 자리는 Claude Code의 거절 규칙이 막아 알리지 않는다 (readRules) */
   protected wallText(c: Stored, f: ChatFolders): string {
