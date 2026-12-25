@@ -22,6 +22,14 @@ export function placeKey(md: string): string {
   return out.join(GAP)
 }
 
+/** 원문(LaTeX 편집기)에서 그 문단이 있는 줄. 없으면 null */
+export function linesOf(source: string, before: string): { from: number; to: number } | null {
+  const text = before.trim(), at = text ? source.indexOf(text) : -1
+  if (at < 0) return null
+  const from = source.slice(0, at).split('\n').length
+  return { from, to: from + text.split('\n').length - 1 }
+}
+
 /** 그려진 문단의 글(textContent)에 그 앞부분이 들었는가 (조각이 여럿이면 차례대로) */
 export function shownHas(shown: string, key: string): boolean {
   if (!key) return false

@@ -17,6 +17,7 @@ import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
 import { qk } from './queries'
 import { href } from './router'
+import { showSuggestionSpot } from './suggestionView'
 import { draftMap } from './unsent'
 import { t } from './i18n'
 import { TextButton } from './parts/Button'
@@ -50,9 +51,10 @@ const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.g
  * 이름은 12/1에 「받기 · 버리기」에서 「승인 · 거절」로 바꿨다(보이는 말만. data-ui와 API의 take는 그대로).
  * n이 없으면(수정 검토 화면처럼 본문과 떨어진 곳) 번호 없이 「제안」
  */
-export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }: {
+export function SuggestionCard({ s, rid, options, n, where, wide, on, noSpot, cardRef }: {
   s: EditSuggestion; rid: string; options: RenderOptions
-  n?: number; where?: boolean; wide?: boolean; on?: boolean; cardRef?: (el: HTMLElement | null) => void
+  /** noSpot = 지금 본문에 이 제안의 자리가 없다 (Markdown 노트를 고치는 중) */
+  n?: number; where?: boolean; wide?: boolean; on?: boolean; noSpot?: boolean; cardRef?: (el: HTMLElement | null) => void
 }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
@@ -60,8 +62,11 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
   const [opinion, setOpinion] = useState<string | null>(() => opinions.get(s.id) ?? null)
   /** 의견을 보낸 뒤 목록이 revising을 알려 오기 전까지: 서버가 답한 그 제안 (의견이 간 대화 reviseChat이 여기 있다) */
   const [sent, setSent] = useState<EditSuggestion | null>(null)
-  const beforeHtml = useMemo(() => renderNote(s.before, options), [s.before, options])
-  const afterHtml = useMemo(() => renderNote(s.after, options), [s.after, options])
+  // LaTeX 노트는 수정 검토의 다른 곳처럼 원문 그대로 보인다: 마크다운으로 그리면 명령이 깨진다
+  const tex = s.target.kind === 'note' && s.target.file.endsWith('.tex')
+  const text = (md: string) => (tex ? <pre className="ae-text">{md}</pre> : <div className="ob-md ns-text" dangerouslySetInnerHTML={{ __html: renderNote(md, options) }} />)
+  const before = useMemo(() => text(s.before), [s.before, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- text는 이 셋만 쓴다
+  const after = useMemo(() => text(s.after), [s.after, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- 위와 같다
   /** 개념노트의 정보 한 칸을 바꾸자는 제안 (12/23) */
   const info = isInfo(s.before)
   const place = useMemo(() => recordPlace(s), [s])
@@ -110,6 +115,8 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
           ? <span className="kcard-m" title={s.target.kind === 'note' ? s.target.file : undefined}>{s.title}{s.section ? ` › ${s.section}` : ''}</span>
           : <span className="kcard-m">{info ? t('내가 적은 정보', 'Your info') : t('내 문단', 'Your paragraph')}</span>}
         <CardActions>
+          {/* 정보의 제안은 본문에 자리가 없다 */}
+          {!info && !noSpot && <CardAct icon={Icon.gotoSpot} label={t('노트에서 이 자리로', 'Go to this spot in the note')} data-ui="노트에서 이 자리로" onClick={() => showSuggestionSpot(s.id, s.target)} />}
           {(place || s.chat) && <CardAct icon={Icon.comment} label={t('의견 보내기', 'Send comment')} data-ui="제안 의견" aria-expanded={opinion !== null} disabled={busy || revising}
             tip={t('의견 보내기: 에이전트가 의견을 받아 다시 제안합니다', 'Send comment: the agent revises the suggestion')} onClick={() => setOpinion(opinion === null ? opinions.get(s.id) ?? '' : null)} />}
           <CardAct icon={Icon.approve} label={t('승인', 'Approve')} data-ui="제안 받기" disabled={busy || revising} tip={t('승인: 이 글을 파일에 씁니다', 'Approve: writes this text into the file')} onClick={() => void decide(true)} />
@@ -126,9 +133,9 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, cardRef }:
           <div className="kcard-diff-del"><span className="kcard-diff-sign" role="img" aria-label={t('바꿀 글', 'Text to replace')}>−</span><InfoText text={s.before} other={s.after} side="del" /></div>
           <div className="kcard-diff-add"><span className="kcard-diff-sign" role="img" aria-label={t('새 글', 'New text')}>+</span><InfoText text={s.after} other={s.before} side="add" /></div>
         </> : <>
-        {s.before && <div className="kcard-diff-del"><span className="kcard-diff-sign" role="img" aria-label={t('바꿀 글', 'Text to replace')}>−</span><div className="ob-md ns-text" dangerouslySetInnerHTML={{ __html: beforeHtml }} /></div>}
+        {s.before && <div className="kcard-diff-del"><span className="kcard-diff-sign" role="img" aria-label={t('바꿀 글', 'Text to replace')}>−</span>{before}</div>}
         {s.after
-          ? <div className="kcard-diff-add"><span className="kcard-diff-sign" role="img" aria-label={t('새 글', 'New text')}>+</span><div className="ob-md ns-text" dangerouslySetInnerHTML={{ __html: afterHtml }} /></div>
+          ? <div className="kcard-diff-add"><span className="kcard-diff-sign" role="img" aria-label={t('새 글', 'New text')}>+</span>{after}</div>
           : <p className="muted ns-none">{t('이 문단을 지우자는 제안', 'Suggests removing this paragraph')}</p>}
         </>}
       </div>
