@@ -15,7 +15,7 @@ const jwt = (claims: object) => `x.${Buffer.from(JSON.stringify(claims)).toStrin
 
 describe('claudePaid', () => {
   const SUB = { organizationType: 'claude_max', billingType: 'stripe_subscription' }
-  const paid = (acct: object, o: { extra?: 'on' | 'off' | 'none'; own?: boolean; env?: NodeJS.ProcessEnv } = {}) => { put('.claude.json', { oauthAccount: acct }); return claudePaid({ dir, env: {}, ...o }) }
+  const paid = (acct: object, o: { extra?: 'on' | 'off' | 'none'; env?: NodeJS.ProcessEnv } = {}) => { put('.claude.json', { oauthAccount: acct }); return claudePaid({ dir, env: {}, ...o }) }
 
   it('물어본 답이 「꺼짐」이면 넣을 수 있다. 그 칸이 없는 답이면 계정 파일도 꺼짐이어야 한다', () => {
     expect(paid(SUB, { extra: 'off' })).toBeUndefined()
@@ -40,11 +40,6 @@ describe('claudePaid', () => {
     expect(paid(SUB, { extra: 'off' })).toContain('API')
     put('settings.json', { env: { ANTHROPIC_AUTH_TOKEN: 'x' } })
     expect(paid(SUB, { extra: 'off' })).toContain('API')
-  })
-  it('지금 쓰는 계정으로 이어 갈 때: 종류를 모르거나 켜져 있으면 막고, 추가 사용량을 모르는 것만 봐준다 (한도에서 멈춘 계정이다)', () => {
-    expect(paid(SUB, { own: true })).toBeUndefined()
-    expect(paid({}, { own: true })).toContain('구독 계정인지')
-    expect(paid(SUB, { own: true, extra: 'on' })).toContain('추가 사용량이 켜져')
   })
 })
 
@@ -89,13 +84,11 @@ describe('codexCredits', () => {
 
 describe('codexPaid', () => {
   const auth = (plan: string | undefined, more: object = {}) => put('auth.json', { auth_mode: 'chatgpt', tokens: { id_token: jwt({ 'https://api.openai.com/auth': { chatgpt_plan_type: plan } }) }, ...more })
-  const paid = (credits: boolean | undefined = false, o: { env?: NodeJS.ProcessEnv; own?: boolean } = {}) => codexPaid(dir, { env: {}, credits, ...o })
+  const paid = (credits: boolean | undefined = false, o: { env?: NodeJS.ProcessEnv } = {}) => codexPaid(dir, { env: {}, credits, ...o })
   it('크레딧이 없음을 확인한 구독 요금제만', () => {
     for (const p of ['free', 'go', 'plus', 'pro', 'team']) { auth(p); expect(paid(), p).toBeUndefined() }
     expect(codexPaid(dir, { env: {} })).toContain('크레딧이 없는지 확인하지 못')
-    expect(codexPaid(dir, { env: {}, own: true })).toBeUndefined()
     expect(paid(true)).toContain('크레딧이 남아')
-    expect(paid(true, { own: true })).toContain('크레딧이 남아')
   })
   it('API 키 · 다른 제공자 · 모르는 요금제', () => {
     auth('plus')

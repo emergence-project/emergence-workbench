@@ -42,6 +42,7 @@ describe('한도 뒤에 이어 가기', () => {
   const accounts = () => {
     const home = path.join(dir, 'home'); fs.mkdirSync(home, { recursive: true }); fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify(SUB))
     const book = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home })
+    extra(path.join(home, '.claude'), 'off')
     return book
   }
   /** 추가 사용량을 물어본 답 (agentLimits.ts) */
@@ -240,6 +241,55 @@ describe('한도 뒤에 이어 가기', () => {
       chats.tickLimits(Date.now() + 9 * HOUR)
       expect(again()).toHaveLength(0)
     }
+  })
+
+  describe('지금 계정의 추가 사용량을 모를 때 (C12)', () => {
+    const OLD = () => Date.now() - EXTRA_FRESH_MS - MIN
+    /** 답을 모르는 채로 한도에 걸린 대화 */
+    const unsure = async () => { const book = accounts(), home = path.join(dir, 'home/.claude'); extra(home, 'off', OLD()); const chats = make({ book }), id = await limitedChat(chats); return { chats, id, home, book } }
+    it('바로 닫지 않고 사용량을 한 번 새로 읽는다. 꺼져 있으면 풀릴 때 잇는다', async () => {
+      const { chats, id, home } = await unsure()
+      expect(wait(chats, id)).toMatchObject({ state: 'running', title: expect.stringMatching(/에 남은 한도를 다시 봄$/) })
+      extra(home, 'off')
+      chats.tickLimits(Date.now() + 3 * MIN)
+      expect(wait(chats, id)).toMatchObject({ state: 'running', title: expect.stringMatching(/에 저절로 이어 감$/) })
+      expect(again()).toHaveLength(0)
+      chats.tickLimits(Date.now() + 2 * HOUR + MIN)
+      await state(chats, id, 'idle')
+      expect(again()).toHaveLength(1)
+    })
+    it('새로 읽어도 모르거나 켜져 있으면 멈추고 이유를 보인다. 사용자가 보낸 말은 간다', async () => {
+      for (const on of [undefined, 'on', 'none'] as const) {
+        const { chats, id, home } = await unsure()
+        if (on) extra(home, on)
+        chats.tickLimits(Date.now() + 3 * MIN)
+        expect(wait(chats, id)).toMatchObject({ state: 'failed', summary: expect.stringContaining('추가 사용량') })
+        chats.tickLimits(Date.now() + 9 * HOUR)
+        expect(again()).toHaveLength(0)
+        chats.send(id, { text: '계속', typed: true } as SendBody)
+        await state(chats, id, 'idle')
+        saveClaudeLimits(home, { at: new Date().toISOString(), extra: 'off' })
+      }
+    })
+    it('기다리는 사이 답이 오래됐으면 이어 가기 앞에 다시 읽고, 그래도 모르면 멈춘다', async () => {
+      const chats = make(), id = await limitedChat(chats), home = path.join(dir, 'home/.claude'), t = Date.now() + 2 * HOUR + MIN
+      extra(home, 'off', OLD())
+      chats.tickLimits(t)
+      expect(wait(chats, id)!.state).toBe('running')
+      chats.tickLimits(t + 3 * MIN)
+      expect(wait(chats, id)!.state).toBe('failed')
+      expect(again()).toHaveLength(0)
+    })
+    it('앞에 읽지 못해 미뤄 둔 계정도 곧바로 한 번 읽는다', async () => {
+      const book = accounts(), home = path.join(dir, 'home/.claude'), read = vi.fn(async () => undefined)
+      extra(home, 'off', OLD())
+      vi.spyOn(book, 'state').mockReturnValue({ ...book.state(), accounts: book.state().accounts.map((a) => ({ ...a, login: true })) })
+      book.refreshLimits(read); await vi.waitFor(() => expect(Reflect.get(book, 'refreshing')).toBeUndefined())
+      book.refreshLimits(read); expect(read).toHaveBeenCalledTimes(1)
+      const chats = make({ book }); await limitedChat(chats)
+      book.refreshLimits(read)
+      expect(read).toHaveBeenCalledTimes(2)
+    })
   })
 
   it('옮긴 계정의 로그인이 풀려 있으면 그다음 계정으로 가고, 없으면 앞 계정이 풀릴 때까지 기다린다', async () => {

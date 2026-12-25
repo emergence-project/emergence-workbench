@@ -91,6 +91,10 @@ export abstract class HandChats extends NextChats {
     return p.write !== 'read' && p.mode !== 'plan'
   }
 
+  protected override around(c: Stored): AccountKey[] {
+    const before = c.handedFrom ? this.chats.get(c.handedFrom) : undefined, home = before && this.accountKey(before)
+    return [...super.around(c), ...(home ? [home] : [])]
+  }
   /** 같은 에이전트의 계정에 다른 에이전트의 계정을 사용자가 정한 차례대로 더한다. 앞 대화의 계정은 목록에 없어도 맨 뒤에 (돌아갈 곳). 남긴 일이 있으면 돌아갈 계정만 */
   protected override candidates(c: Stored): (AccountKey & { upTo: number })[] {
     const own = super.candidates(c), cur = this.accountKey(c)
@@ -295,7 +299,7 @@ export abstract class HandChats extends NextChats {
   /** 남긴 일이 있는 차례가 끝나면 앞 에이전트의 한도가 풀릴 때 돌려준다 */
   protected override turnEnd(c: Stored, s: Session, state: 'idle' | 'stopped' = 'idle'): void {
     super.turnEnd(c, s, state)
-    if (c.state !== 'idle' || !c.leaveCards || !c.left?.length || c.tasks || c.wrap || c.pending?.length || s.inbox.size || pendingWait(c) || !this.candidates(c).length) return
+    if (c.state !== 'idle' || !c.leaveCards || !c.left?.length || c.tasks || c.wrap || c.pending?.length || s.inbox.size || pendingWait(c) || !this.candidates(c).length && !this.next_.stale(this.around(c))) return
     if (this.stuckNow(c)) { this.touch(c); return } // Claude와 Codex가 주고받기만 하는 것도 같은 수에 센다
     const n = c.left.length
     this.waitFor(c, Date.now(), { summary: t(`허락이 필요한 일 ${n}개를 남김`, `Left ${n} step${n > 1 ? 's' : ''} that need approval`) })

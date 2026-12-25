@@ -36,7 +36,7 @@ export interface StoredJob {
   /** 확인 예약 (agentAlarm.ts): at = 앱이 대화를 깨울 시각, check = 확인할 것, row = 사용자의 말 없이 이어 깨운 수, fails = 깨우는 글을 보내지 못한 수. 에이전트 프로세스와 상관없이 산다 */
   alarm?: { at: string; check: string; row: number; fails?: number }
   /** 한도 뒤에 이어 가기 (명세 137, agentNextChats.ts): at = 앱이 저절로 이어 갈 시각, fails = 잇는 글을 보내지 못한 수. 확인 예약과 따로 하나 */
-  limit?: { at: string; fails?: number }
+  limit?: { at: string; fails?: number; /** 추가 사용량을 새로 읽는 동안 기다린다: 이때도 모르면 닫는다 */ asked?: true }
 }
 
 /** 사건 하나가 바꿀 것. seen = 살아 있다는 신호만(background_tasks_changed): 모르는 일이면 더하고, 아는 일은 바꾸지 않는다 */

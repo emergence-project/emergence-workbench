@@ -166,14 +166,16 @@ export class ClaudeAccounts {
     return path.join(this.configDir, this.spec.folder, id)
   }
 
-  /** 쓴 만큼 돈을 낼 수 있어 일을 저절로 넘기지 않는 계정이면 그 이유 (명세 137). 모르는 계정이면 확인하지 못한 것으로. own = 이 계정에서 멈춘 대화를 그대로 이을 때 (agentAccounts.ts claudePaid) */
-  paid(id: string, own = false): string | undefined {
+  /** 쓴 만큼 돈을 낼 수 있어 일을 저절로 넘기지 않는 계정이면 그 이유 (명세 137). 모르는 계정이면 확인하지 못한 것으로. (agentAccounts.ts claudePaid) */
+  paid(id: string): string | undefined {
     const dir = this.dirOf(id)
     if (id !== DEFAULT_ACCOUNT && !dir) return t('없는 계정입니다', 'No such account')
     const home = dir ?? this.spec.defaultDir(this.opts.home)
-    if (this.kind === 'claude') return this.read().accounts.find((a) => a.id === id)?.type === 'console' ? t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage') : claudePaid({ home: this.home, ...(dir && { dir }), extra: claudeExtra(home), own })
-    return codexPaid(home, { credits: codexCredits(home), own })
+    if (this.kind === 'claude') return this.read().accounts.find((a) => a.id === id)?.type === 'console' ? t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage') : claudePaid({ home: this.home, ...(dir && { dir }), extra: claudeExtra(home) })
+    return codexPaid(home, { credits: codexCredits(home) })
   }
+  /** 앞에 읽지 못해 미뤄 두었어도 다음 refreshLimits에서 바로 읽는다 */
+  askSoon(id: string): void { this.nextTry.delete(id) }
   /** 추가 사용량을 물어본 지 오래됐거나 묻지 않았나 (Claude만) */
   extraStale(id: string): boolean { return this.kind === 'claude' && claudeExtra(this.dirOf(id) ?? this.spec.defaultDir(this.opts.home)) === undefined }
 

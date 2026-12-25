@@ -51,13 +51,16 @@ export class NextAccounts {
     if (this.o.sample) return this.metered(a) ? t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage') : undefined
     return this.book?.[a.kind]?.paid(a.id)
   }
-  /** 이 계정에서 한도로 멈춘 대화를 같은 계정으로 저절로 잇지 않는 이유 (종류를 모름 · 추가 사용량이 켜짐) */
+  /** 이 계정에서 한도로 멈춘 대화를 같은 계정으로 저절로 잇지 않는 이유 (종류나 추가 사용량을 모름 · 켜짐). 로그인은 보지 않는다 */
   whyOwn(a: AccountKey): string | undefined {
     if (this.o.sample || !this.row(a)) return this.why(a)
-    return this.book?.[a.kind]?.paid(a.id, true)
+    return this.book?.[a.kind]?.paid(a.id)
   }
-  /** 목록과 more 가운데 추가 사용량을 다시 물어야 하는 계정이 있나 */
-  stale(more: readonly AccountKey[] = []): boolean { return !this.o.sample && [...this.list_, ...more].some((a) => a.kind === 'claude' && !!this.book?.claude?.extraStale(a.id)) }
+  /** 목록과 more 가운데 추가 사용량을 다시 물어야 하는 계정 */
+  private stales(more: readonly AccountKey[]): AccountKey[] { return this.o.sample ? [] : [...this.list_, ...more].filter((a) => a.kind === 'claude' && !!this.book?.claude?.extraStale(a.id)) }
+  stale(more: readonly AccountKey[]): boolean { return this.stales(more).length > 0 }
+  /** 그 계정들을 다음 refreshLimits에서 바로 읽게 한다 */
+  askSoon(more: readonly AccountKey[]): void { for (const a of this.stales(more)) this.book?.claude?.askSoon(a.id) }
   /** 콘솔처럼 쓴 만큼 돈을 내는 계정으로 확인됨 */
   private metered(a: AccountKey): boolean { const r = this.row(a); return !!r && (r.billing === 'console' || r.type === 'console' && r.billing !== 'subscription') }
 

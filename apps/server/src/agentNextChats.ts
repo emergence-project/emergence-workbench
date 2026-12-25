@@ -7,7 +7,7 @@
  * - 진척(새 커밋 · 고친 파일) 없이 잇달아 STUCK_MAX번 다시 걸리면 닫고 사용자 차례로 남긴다. 풀리는 때를 모르면 말을 보내지 않고 남은 한도만 다시 본다.
  * - 저절로 이은 차례가 로그인 오류로 멈추면 그 계정을 막아 두고 다른 계정을 찾는다.
  * - 잇지 않는 대화: 사용자가 멈춘 것 · 보관한 것 · 합친 것 · 카드의 답을 기다리는 것 · 그사이 새 말을 받은 것.
- *   콘솔 지출 한도 · 크레딧처럼 돈의 한도도 잇지 않는다 (agentLimitTime.ts waitsForReset). 돈이 들 수 있는 계정 · 종류를 모르는 계정으로는 지금 계정이라도 잇지 않는다.
+ *   콘솔 지출 한도 · 크레딧처럼 돈의 한도도 잇지 않는다 (agentLimitTime.ts waitsForReset). 돈이 들 수 있는 계정 · 종류를 모르는 계정으로는 지금 계정이라도 잇지 않는다. 추가 사용량을 모르면 한 번 새로 읽어 보고, 그래도 모르면 닫는다. 사용자가 보내는 말은 막지 않는다.
  * - 시계는 routes/agentChats.ts가 돌린다 (이 파일에는 타이머가 없다)
  */
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
@@ -69,6 +69,8 @@ export abstract class NextChats extends TakeChats {
     const cur = this.accountKey(c)
     return cur && c.movedFrom?.to === cur.id ? [{ kind: cur.kind, id: c.movedFrom.id }] : []
   }
+  /** 목록 말고 이 대화가 갈 수 있는 계정: 지금 계정과 옮기기 전의 계정 */
+  protected around(c: Stored): AccountKey[] { const cur = this.accountKey(c); return cur ? [cur, ...this.home(c)] : [] }
   /** 이 대화를 이을 수 있는 계정의 차례: 지금 계정, 그다음 목록, 옮기기 전의 계정. 다른 에이전트의 계정은 agentHandOver.ts가 더한다 */
   protected candidates(c: Stored): (AccountKey & { upTo: number })[] {
     const cur = this.accountKey(c), list = this.next_.list()
@@ -97,15 +99,23 @@ export abstract class NextChats extends TakeChats {
     if (known) this.next_.markFull(a, known > at ? known : at + PASSED_MS); else this.next_.markBlind(a, at)
     delete c.wrap
     if (this.stuckNow(c)) return
-    const why = this.candidates(c).length || this.next_.stale(this.home(c)) ? undefined : this.next_.whyOwn(a)
-    if (why) { this.setWait(c, at); this.closeWait(c, 'failed', t(`저절로 이어 가지 않음: ${why}`, `Not continued by itself: ${why}`)) } else this.waitFor(c, at)
+    if (this.next_.stale(this.around(c)) || !this.refuse(c, at)) this.waitFor(c, at)
+  }
+  /** 갈 수 있는 계정이 없고 지금 계정도 돈이 들 수 있으면 이유를 보이고 닫는다 (true) */
+  private refuse(c: Stored, at: number): boolean {
+    const a = this.accountKey(c), why = a && !this.candidates(c).length ? this.next_.whyOwn(a) : undefined
+    if (!why) return false
+    if (!pendingWait(c)) this.setWait(c, at)
+    this.closeWait(c, 'failed', t(`저절로 이어 가지 않음: ${why}`, `Not continued by itself: ${why}`))
+    return true
   }
 
-  /** 이어 갈 수 있는 계정이 있으면 지금, 없으면 생길 때로 */
-  protected waitFor(c: Stored, at: number, more: Partial<StoredJob> = {}): void {
+  /** 이어 갈 수 있는 계정이 있으면 지금, 없으면 생길 때로. 추가 사용량을 모르는 계정이 있으면 먼저 한 번 새로 읽는다 (asked = 이미 읽어 봤다) */
+  protected waitFor(c: Stored, at: number, more: Partial<StoredJob> = {}, asked = false): void {
     if (this.choose(c, at)) { this.setWait(c, at, more); return }
-    const free = this.freeAt(c, at), ask = this.next_.stale(this.home(c)) ? at + ASK_MS : Infinity
-    this.setWait(c, Math.min(free, ask), { ...more, look: ask < free || !this.candidates(c).some((a) => this.next_.freeAt(a, a.upTo)) })
+    const free = this.freeAt(c, at), ask = !asked && at + ASK_MS < free && this.next_.stale(this.around(c))
+    if (ask) this.next_.askSoon(this.around(c))
+    this.setWait(c, ask ? at + ASK_MS : free, { ...more, asked: ask, look: ask || !this.candidates(c).some((a) => this.next_.freeAt(a, a.upTo)) })
   }
 
   /** 마지막 말이 앱이 이어 준 말인가 */
@@ -127,14 +137,14 @@ export abstract class NextChats extends TakeChats {
     return true
   }
 
-  /** look = 그때 이어 가는 것이 아니라 남은 한도를 다시 본다 */
-  protected setWait(c: Stored, at: number, more: Partial<StoredJob> & { fails?: number; look?: boolean } = {}): void {
-    const { fails, look, ...rest } = more, old = pendingWait(c), soon = at <= Date.now()
+  /** look = 그때 이어 가는 것이 아니라 남은 한도를 다시 본다. asked = 추가 사용량을 새로 읽는 동안 */
+  protected setWait(c: Stored, at: number, more: Partial<StoredJob> & { fails?: number; look?: boolean; asked?: boolean } = {}): void {
+    const { fails, look, asked, ...rest } = more, old = pendingWait(c), soon = at <= Date.now()
     const clock = clockOf(new Date(at))
     c.jobs = putWait(c.jobs, {
       id: old?.id ?? `limit-${Date.now().toString(36)}`, kind: 'other', state: 'running', started: old?.started ?? now(),
       title: soon ? t('곧 저절로 이어 감', 'Continues by itself soon') : look ? t(`${clock}에 남은 한도를 다시 봄`, `Checks the remaining limit again at ${clock}`) : t(`${clock}에 저절로 이어 감`, `Continues by itself at ${clock}`), ...rest,
-      limit: { at: new Date(at).toISOString(), ...(fails && { fails }) },
+      limit: { at: new Date(at).toISOString(), ...(fails && { fails }), ...(asked && { asked: true }) },
     })
   }
   protected closeWait(c: Stored, state: 'done' | 'stopped' | 'failed', summary?: string): void {
@@ -182,7 +192,12 @@ export abstract class NextChats extends TakeChats {
     if (c.archived || c.merged || c.machine || LIVE.has(c.state) || this.stoppedByUser(c.id)) { this.closeWait(c, 'stopped'); this.touch(c); return }
     if (Date.parse(j.limit.at) > at || waitCard(c)) return
     const to = this.choose(c, at)
-    if (!to) { const free = this.freeAt(c, at); this.setWait(c, free, { look: free === at + UNKNOWN_MS, ...(j.summary && { summary: j.summary }) }); this.touch(c); return }
+    if (!to) {
+      const asked = !!j.limit.asked || !this.next_.stale(this.around(c))
+      if (!asked || !this.refuse(c, at)) this.waitFor(c, at, j.summary ? { summary: j.summary } : {}, asked)
+      this.touch(c)
+      return
+    }
     if (!this.clear(to, at) || !this.ready(c, to)) return
     const was = this.woke.get(keyOfAccount(to))
     this.woke.set(keyOfAccount(to), { chat: c.id, at })
