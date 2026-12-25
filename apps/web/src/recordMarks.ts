@@ -1,6 +1,7 @@
 import type { PaintedRecord } from './recordHelpers'
 import type { RecordSelection } from './RecordContext'
 import { findRecordRange, renderedRangeFromSource, selectionAnchor, sourceRangeFromRendered } from './recordAnchors'
+import { scrollParent } from './pageToc'
 import { t } from './i18n'
 
 /** A text-node span, or a whole rendered formula (node = the .katex element) that stands for its TeX source. */
@@ -67,6 +68,36 @@ export function readRecordSelection(root: HTMLElement, selection: Selection, sou
   const container = range.commonAncestorContainer
   const figure = (container instanceof Element ? container : container.parentElement)?.closest<HTMLElement>('figure.md-fig[data-file]')
   return { ...anchor, x: rect.left, y: rect.bottom, ...(figure && root.contains(figure) && { part: FIGURE_PART, partText: figure.dataset.file }) }
+}
+
+/** 읽기 화면(root)을 실제로 스크롤하는 칸: scroller나 그 안의 칸 (root 자신일 수도 있다) */
+export const readingBox = (scroller: HTMLElement | null, root: HTMLElement | null): HTMLElement | null =>
+  scroller && root && scrollParent(root.firstElementChild instanceof HTMLElement ? root.firstElementChild : root, scroller)
+
+/**
+ * 읽던 자리: 읽기 화면(root)의 맨 위에 보이는 글이 든 원문 줄의 처음. contentOffset 뒤의 본문에서 센다.
+ * 고치기를 누르면 편집기를 그 줄에서 연다 (개념노트 · 프로젝트 노트). 맨 위를 읽는 중이거나 찾지 못하면 0
+ */
+export function readingAt(scroller: HTMLElement | null, root: HTMLElement | null, source: string, contentOffset = 0): number {
+  const box = readingBox(scroller, root)
+  if (!root || !box || box.scrollTop < 8) return 0
+  const top = box.getBoundingClientRect().top + 8
+  const visible = visibleText(root)
+  let seen: Node | null = null, tries = 0
+  for (let i = 0; i < visible.points.length && tries < 12; i++) {
+    const node = visible.points[i]?.node
+    if (!node || node === seen) continue
+    seen = node
+    const box = (node instanceof Element ? node : node.parentElement)?.getBoundingClientRect()
+    if (!box?.height || box.bottom <= top) continue
+    let to = i + 1
+    while (to < visible.points.length && to - i < 40 && visible.points[to]?.node === node) to++
+    if (to - i < 3) continue
+    tries++
+    const at = sourceRangeFromRendered(source, visible.text, { from: i, to }, contentOffset)
+    if (at) return Math.max(0, source.lastIndexOf('\n', at.from - 1) + 1 - contentOffset)
+  }
+  return 0
 }
 
 /** 그림 캡션에 단 기록의 가리킨 곳 이름 (data-ui 이름표의 「그림」) */

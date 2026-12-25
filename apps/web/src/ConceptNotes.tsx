@@ -1,6 +1,6 @@
 import { SUBJECTS_CHANGED } from './SubjectPicker'
 import { subjectsApi, type SubjectCount } from './api/subjects'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { conceptsApi, knowledgeApi, topicKey, type ConceptMd, type ConceptRow, type ConceptSources, type KnowledgeInfo, type KnowledgeTopic, type LibraryInfo } from './api'
 import { ConceptEditor } from './ConceptEditor'
 import { useStudyBooks } from './Study'
@@ -46,6 +46,7 @@ import { TextButton } from './parts/Button'
 import { ConceptTitle, afterConceptRename } from './ConceptTitle'
 import { scrollToSection, sectionOf } from './conceptSection'
 import { useConceptRender } from './conceptRender'
+import { readingAt, readingBox } from './recordMarks'
 
 /**
  * 개념노트 (2026-10-04 재설계, shared-library/concepts/*.md).
@@ -222,8 +223,8 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const [error, setError] = useState<string | null>(null)
   const phone = usePhone()
   const [busy, setBusy] = useState(false)
-  /** 고치기를 연 때의 본문 (편집기의 처음 글) */
-  const [initial, setInitial] = useState('')
+  /** 고치기를 연 때의 본문 (편집기의 처음 글)과 읽던 자리 (편집기를 열 자리) */
+  const [initial, setInitial] = useState(''), [at, setAt] = useState(0)
   /** 저장이 끝날 때마다 하나씩: 저장 전에 시작한 읽기는 바깥 변경으로 보지 않는다 */
   const writes = useRef(0)
   const edit = useNoteEdit(`concept/${id}`, {
@@ -313,8 +314,16 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const tools = useDocTools({ rid: LIBRARY_RID, doc: note ? id : null, stamp: note?.hash, onSaved,
     onChanged: () => { onChanged(); void reload() },
     onGone: rid ? undefined : () => go({ page: 'library' }) })
+  // 고치기를 마치면 읽던 스크롤 자리로 (정보 칸을 연 배치는 스크롤하던 본문 칸이 새로 그려진다)
+  const readTop = useRef(0)
+  useLayoutEffect(() => {
+    const box = !editing && readTop.current ? readingBox(scroller.current, bodyEl.current) : null
+    if (box) box.scrollTop = readTop.current
+  }, [editing])
   const startEdit = async () => {
     if (!note || busy || tools.busy) return
+    readTop.current = readingBox(scroller.current, bodyEl.current)?.scrollTop ?? 0
+    const place = readingAt(scroller.current, bodyEl.current, note.body, note.body.length - dropNoteTitle(note.body, note.meta.title).length)
     // 잠긴 노트는 고치는 동안만 푼다. 풀면 파일이 바뀌므로 다시 읽은 글로 시작한다
     if (!await tools.beginEdit()) return
     const n = note.meta.locked ? await conceptsApi.read(id).catch((e: Error) => { onSaved(e.message); return null }) : note
@@ -322,6 +331,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     if (n !== note) adopt(n)
     saver.load(n.body, n.hash)
     setInitial(n.body)
+    setAt(place && place + n.body.length - dropNoteTitle(n.body, n.meta.title).length)
     edit.start(n.meta.title, true)
   }
   /** 이름 바꾸기는 머리줄 제목과 도구줄 이름 칸이 한 길(docs/head)로. 바꿨으면 옛 이름은 별칭이라 알리고 옛 링크 바꾸기를 둔다 (명세 58 · 70) */
@@ -357,6 +367,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     if (busy || tools.busy || !await tools.beginEdit()) return
     saver.restore(d)
     setInitial(d.text)
+    setAt(0)
     edit.start(note?.meta.title ?? '', true)
   }
   // 다른 노트로 가면 고치기를 끝낸다 (고치던 것은 저장기가 내려가며 저장한다)
@@ -413,7 +424,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
         <div className={`cn-layout${side === 'inline' && rightOpen ? ' with-side' : ''}`}>
         {/* 고른 글 하이라이트 · 기록은 읽기와 고치기 모두에서 (기록은 라이브러리 .workbench/comments/concept-<id>.md, 10/18) */}
         {!editing && pickedFor(history, `${LIBRARY_RID}/${conceptFile(id)}`).length ? <div className="page-body cn-body"><NoteHistoryBody rid={LIBRARY_RID} file={conceptFile(id)} options={options} asset={conceptsApi.assetUrl} ownTitle={m.title} /></div>
-          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={readOptions} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} editView={edit.view}
+          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={readOptions} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} at={at} editView={edit.view}
             onChange={(body) => saver.edit(body)} onSave={(body) => { saver.edit(body); void edit.saveNow() }} onCancel={() => void finish()} /></ConceptRecords> : <div ref={bodyEl} className="page-body cn-body">
           <header className="cn-head">
           <ConceptTitle note={note} disabled={busy || tools.busy} rename={renameTo} />

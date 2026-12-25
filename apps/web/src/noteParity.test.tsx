@@ -161,6 +161,23 @@ describe('concept and project notes have the same tools (spec 70 ④)', () => {
   })
 })
 
+describe('the reading place carries into the editor and the outline', () => {
+  it('opens the editor where the user was reading, in both notes', () => {
+    expect(fn(CONCEPT, 'ConceptNoteView')).toMatch(/readingAt\([\s\S]*<ConceptEditor [^>]*\bat=\{at\}/)
+    expect(read('MarkdownNote.tsx')).toMatch(/readingAt\([\s\S]*<ConceptEditor [^>]*\bat=\{at\}/)
+    expect(MANUSCRIPT).toMatch(/reading\.current\(\)[\s\S]*reading=\{reading\} at=\{at\}/)
+  })
+  // 정보 칸을 열면 개념노트는 바깥 .scroll이 아니라 본문 칸이 스크롤한다: 목차가 바깥 칸만 재면 눌러도 움직이지 않는다
+  it('measures the box that really scrolls', () => {
+    const sections = fn(read('MarkdownNote.tsx'), 'useNoteSections')
+    expect(sections).toContain('scrollParent(')
+    expect(sections).not.toMatch(/\bel\.(scrollTo|scrollTop|clientHeight)\b/)
+  })
+  it('gives the outline of the knowledge sidebar a height', () => {
+    expect(read('styles/concepts.css')).toMatch(/^\.cn-side \{[^}]*min-height: 100%/m)
+  })
+})
+
 describe('the shared review parts draw the same for both kinds', () => {
   // 개념노트의 확인(checked: none · ok · changed)과 노트 문서의 review(+ todo)를 같은 예제로 그린다
   const cases: DocReview[] = ['none', 'todo', 'ok', 'changed']

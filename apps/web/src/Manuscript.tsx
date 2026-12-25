@@ -208,7 +208,13 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   const onDraft = useCallback((full: string) => saver.edit(full), [saver])
   // 잠금 · 이름 · Finder · 지우기는 개념노트와 같은 문서 도구 (명세 70)
   const tools = useDocTools({ rid, doc: row?.file === file ? file : null, stamp: row?.hash, onSaved, onChanged })
-  const startEdit = async () => { if (await tools.beginEdit()) edit.start(row?.title ?? info?.name ?? '') }
+  const reading = useRef(() => 0), [at, setAt] = useState(0)
+  const startEdit = async () => {
+    const place = reading.current()
+    if (!await tools.beginEdit()) return
+    setAt(place)
+    edit.start(row?.title ?? info?.name ?? '')
+  }
   /** 고치기를 마친 뒤 (편집 완료, 고치던 채로 떠남): 고친 이름을 저장하고, 잠시 푼 잠금을 다시 건다 */
   const afterEdit = async (draft: string | null) => {
     await tools.rename(draft)
@@ -220,6 +226,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     if (!(await tools.beginEdit())) return
     saver.restore(d)
     setText(d.text)
+    setAt(0)
     edit.start(row?.title ?? info?.name ?? '')
   }
   const compile = async () => {
@@ -259,7 +266,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
           </div>
         )}
         {text !== null && <MarkdownNoteBody rid={rid} text={text} rapi={rapi} kind="note" file={file} target={noteTarget(file, info?.name)} editing={editing}
-          view={view} onDraft={onDraft} onBlock={tools.doc && !tools.doc.locked && !conflict && !phone ? onBlock : undefined} tocOwner={tocOwner} found={found}
+          view={view} onDraft={onDraft} onBlock={tools.doc && !tools.doc.locked && !conflict && !phone ? onBlock : undefined} tocOwner={tocOwner} found={found} reading={reading} at={at}
           head={!editing && <NoteHead title={title} editing={false} />}
           cites={(root, active) => <NoteCitedPapers rid={rid} rapi={rapi} text={text} library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} root={root} active={active} />}
           onSave={(t) => { onDraft(t); void saveNow() }} onCancel={() => void finish()} />}
