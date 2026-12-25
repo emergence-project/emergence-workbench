@@ -344,7 +344,7 @@ export const DEFAULT_SCREENS = [
   ['agent-guide-rules', '#/docs/guides/rules', '지침 묶음'],
   ['agent-guide-rule', '#/docs/doc/.agents%2Frules%2Fworking.md', '지침의 결정'],
   ['agent-guide-forms', '#/docs/guides/forms', '지침 묶음'],
-  ['agent-guide-form', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '파일'],
+  ['agent-guide-form', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '잠금 스위치'],
   ['agent-guide-about', '#/about/agents/agent-guides', '결정'],
   ['agent-guide-locks', '#/docs/guides/locks', '보호 경로 더하기', '[data-ui="보호 경로 고치기"]'],
   ['agent-guide-old-settings', '#/settings/agents/guides', '환경 app'],
@@ -382,6 +382,9 @@ export const DEFAULT_SCREENS = [
   ['docs-home-stuck', '#/docs', '막힌 PR'],
   ['docs-doc-stuck', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '막힌 PR'],
   ['docs-doc-merged', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '합침'],
+  // 「잠금」 스위치: GitHub에서 합치기를 기다리는 풀기, 막힌 풀기 (켜고 끌 수 있는 글은 agent-guide-form)
+  ['docs-lock-wait-stuck', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '잠금 PR'],
+  ['docs-lock-stuck', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '다시 보내기'],
   ['docs-offline', '#/docs/specs', '받지 못함'],
   // 관리자 앱이 아니면 앱 소개만 보인다
   ['docs-reader', '#/docs', '앱 소개 묶음'],

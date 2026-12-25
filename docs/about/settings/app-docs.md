@@ -93,7 +93,7 @@ code:
   - 읽기만: 완료한 명세 · 앱 소개 · 작업 기록과 앱이 모아 만드는 글입니다. 연필이 없습니다.
   - 잠긴 글을 직접 고치면 저장하기 전에 「여파 물어보기」를 권합니다. 묻지 않고도 저장됩니다.
   - 폰에서는 원문을 고치지 않고 모두 말로 맡깁니다.
-- **저장**하면 앱이 그 글만 바꾼 PR을 엽니다. 검사가 통과하면 저절로 합칩니다. 고위험 영역의 글은 저절로 합치지 않고 「합치기 전 브리핑」으로 사용자의 차례가 됩니다.
+- **저장**하면 앱이 그 글만 바꾼 PR을 엽니다. 검사가 통과하면 저절로 합칩니다. 고위험 영역의 글은 저절로 합치지 않고 「합치기 전 브리핑」으로 사용자의 차례가 됩니다. 「잠금」 스위치로 잠그는 PR만 예외입니다.
   - 그새 main의 글이 바뀌었으면 PR을 열지 않습니다. 새 글 위에 내가 바꾼 곳을 얹어 보입니다.
   - 검사가 떨어지거나 다른 PR과 부딪히면 「막힌 PR」로 보이고, 에이전트에게 맡기거나 다시 시도하거나 버립니다. 합치기 전에는 어느 때나 「버리기」가 있고, 버리면 쓴 글을 돌려줍니다. 속성까지 고친 글은 편집기 대신 「변경사항」으로 보입니다. 앱은 이레까지 PR을 살피고, 그래도 끝나지 않으면 그만 보고 알립니다.
   - 그 글을 고치고 있는 대화가 있으면 PR을 따로 열지 않고 그 대화에 전합니다. 대화가 글에 넣지 않으면 쓴 글을 돌려줍니다.
@@ -128,6 +128,12 @@ code:
   - 맡은 이가 없는 승인한 명세에는 「에이전트에게 맡기기」가 있고, 사흘 멈춘 명세에만 「이어받기」가 있습니다. 누가 맡았는지 모르면(GitHub에 닿지 않을 때) 둘 다 보이지 않습니다.
   - 글 옆의 「에이전트 대화」는 맡은 대화를 엽니다. 맡은 대화가 없으면 이 글을 붙인 새 대화의 입력란을 엽니다. 앱 밖이 맡았으면 그렇다고 알리고 PR로 잇습니다. 폰에서는 글 머리의 「대화」가 같은 일을 합니다.
 - **자물쇠**는 에이전트가 사용자의 승인을 받아야 고칠 수 있는 글입니다. 잠긴 글 목록(`.agents/rules/development.md`)에서 읽고, 목록을 읽지 못하면 모두 잠긴 것으로 보입니다.
+- **「잠금」 스위치**는 글의 「정보」에 있고, 글 하나를 잠그거나 풉니다. 앱 소개의 글에도 있습니다.
+  - 누르면 앱이 잠긴 글 목록에 그 글을 넣거나 빼는 PR을 엽니다. 목록은 한 줄만 바뀝니다. 목록에서 만드는 Claude Code 설정(`.claude/settings.json`)도 함께 맞춥니다.
+  - 잠그는 PR은 검사가 통과하면 자동으로 합쳐집니다. 푸는 PR은 앱이 합치지 않습니다. 사용자가 GitHub에서 직접 합칩니다.
+  - 합쳐질 때까지 스위치는 그대로이고 「바뀌는 중」이 보입니다. 막히면 이유와 「다시 시도」가 보입니다. 다시 시도하면 앞의 PR을 닫고 지금의 목록에서 새로 엽니다.
+  - 앱의 코드에 고정된 글과 폴더째 잠긴 글은 누를 수 없고, 이유가 옆에 있습니다.
+  - 화면의 사용자만 누를 수 있습니다. 에이전트의 요청은 서버가 거절합니다.
 - GitHub에 닿지 않으면 마지막으로 받은 글을 보이고, 까닭과 받은 때와 「다시 시도」를 함께 보입니다.
 ### 목적
 - 앱을 만드는 글이 폴더마다 흩어져 있어, 사용자는 무엇이 승인됐고 무엇이 자기를 기다리는지 파일을 열어야 알았습니다.
@@ -152,6 +158,10 @@ code:
 - PR 하나는 고친 글만 바꿉니다. 고치지 않은 줄과 머리말은 그대로 둡니다.
 - 저장소에 대화의 링크와 이 컴퓨터의 경로를 적지 않습니다.
 ### 결정
+- **글마다 「잠금」 스위치를 둔다. 잠그는 PR은 앱이 자동으로 합치고, 푸는 PR은 사용자가 GitHub에서 합친다(명세 133).** (2026-12-25)
+  - 까닭: 글 하나를 잠그거나 풀려면 목록 화면에서 경로를 적어야 했다. 잠그기는 보호를 늘리기만 해 자동으로 합쳐도 되고, 풀기는 화면을 흉내 낸 스크립트가 보호를 풀지 못하게 사용자가 직접 합친다.
+  - 다시 볼 때: 잠그는 PR이 자주 막히거나, 누르지 않은 잠금이 합쳐질 때.
+  - 출처: 명세 133, 사용자 결정
 - **완료는 앱이 정한다. 사용자 확인은 앱에서 누른 것만 세고, 나머지 조건은 만들지 않은 에이전트가 확인한다(명세 133).** (2026-12-25)
   - 까닭: 만든 에이전트가 스스로 완료라고 적으면 빠진 것을 사용자가 뒤늦게 찾는다. 글에 적힌 확인은 누가 적었는지 알 수 없다.
   - 다시 볼 때: 확인하는 대화가 어긋남을 자주 놓치거나, 토큰이 지나치게 들 때.
@@ -220,7 +230,7 @@ code:
   - Read only: finished specs, the About, work notes and texts the app gathers. They have no pencil.
   - When the user edits a locked document directly, the app suggests Ask about impact before saving. Saving without asking also works.
   - On the phone the raw text is not edited. Every change is given in words.
-- **Saving** opens a pull request that changes only that document. It is merged by itself when the checks pass. A document in a high-risk area is not merged by itself. It becomes the user's turn as a briefing before merging.
+- **Saving** opens a pull request that changes only that document. It is merged by itself when the checks pass. A document in a high-risk area is not merged by itself. It becomes the user's turn as a briefing before merging. Only a pull request that locks with the Lock switch is an exception.
   - When the text on main changed meanwhile, no pull request opens. The user's changes are shown on top of the new text.
   - When a check fails or another pull request conflicts, it shows as a stuck pull request. The user gives it to an agent, tries again or discards it. Until it is merged, Discard is always there, and it gives the text back. A change that includes properties is shown as Changes instead of opening the editor. The app watches a pull request for up to seven days, then stops and says so.
   - When a conversation is already editing the document, the app opens no other pull request and passes the change to that conversation. If the conversation does not put it in, the user gets the text back.
@@ -255,6 +265,12 @@ code:
   - An approved spec that nobody holds has "Give to an agent". Only a spec stalled for three days has "Take over". When the app does not know who holds it (GitHub cannot be reached), neither shows.
   - "Agent conversation" beside a document opens the conversation that holds it. With none, it opens the input of a new conversation with the document attached. When an agent outside the app holds it, the panel says so and links to the PR. On the phone, Chat in the document header does the same.
 - **A lock** marks a document an agent may edit only with the user's approval. It is read from the locked list (`.agents/rules/development.md`). If the list cannot be read, everything shows as locked.
+- **The Lock switch** is in the Info of a document and locks or unlocks that one document. Documents of About this app have it too.
+  - Pressing it opens a pull request that adds the document to the locked list or removes it. One line of the list changes. The Claude Code settings made from the list (`.claude/settings.json`) are updated with it.
+  - A pull request that locks is merged by itself when the checks pass. The app does not merge a pull request that unlocks. The user merges it on GitHub.
+  - Until the merge the switch stays as it is and shows Changing. When it is blocked, the reason and Try again are shown. Try again closes the earlier pull request and opens a new one from the list as it is now.
+  - Documents fixed in the code of the app and documents in a locked folder cannot be switched, and the reason is next to the switch.
+  - Only the user can press it, on the screen. The server refuses requests from agents.
 - When GitHub cannot be reached, the screen shows the documents received last, with the reason, the time they were received and Try again.
 ### Purpose
 - The documents the app is built from were spread over folders, so the user had to open files to learn what was approved and what was waiting.
@@ -279,6 +295,10 @@ code:
 - One pull request changes only the edited document. Other lines and the front matter stay as they are.
 - Conversation links and paths of this computer are not written to the repository.
 ### Decisions
+- **Each document has a Lock switch. The app merges a pull request that locks by itself, and the user merges one that unlocks on GitHub (spec 133).** (2026-12-25)
+  - Why: to lock or unlock one document, the user had to type its path on the list screen. Locking only adds protection, so it can merge by itself. The user merges an unlock so that a script that imitates the screen cannot remove protection.
+  - Revisit when: pull requests that lock are often blocked, or a lock the user did not press is merged.
+  - Source: spec 133, decided by the user
 - **The app decides when a spec is done. Only user checks pressed in the app count, and an agent that did not build it checks the other conditions (spec 133).** (2026-12-25)
   - Why: when the agent that built it also writes that it is done, the user finds what is missing later. A check written in the text does not show who wrote it.
   - Revisit when: the checking conversation often misses problems, or costs too many tokens.

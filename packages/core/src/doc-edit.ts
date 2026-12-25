@@ -4,6 +4,8 @@
  */
 import { APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, unfenced, type SpecDoc } from './spec-doc.mjs'
 import { readTodo, TODO_FILE } from './dev-status.mjs'
+import { foldPath, protectedPaths } from './chat-protected.js'
+import { askRulesFor, denyWritePaths, FIXED_PROTECTED, okProtectedPath, protectedGroups } from './protected-edit.js'
 
 // ---------- 고치는 방식 ----------
 /** 직접 고치는 글의 길이 한도. 넘으면 말로 먼저 고친다 */
@@ -324,4 +326,61 @@ export function applyPatches(text: string, patches: readonly { find: string; put
     out = out.slice(0, at) + put + out.slice(at + find.length)
   }
   return crlf ? out.replace(/\n/g, '\r\n') : out
+}
+
+// ---------- 글마다의 잠금 ----------
+/** 앱 문서의 「잠금」 스위치로 하나씩 잠근 글이 모이는 묶음의 설명 (.agents/rules/development.md는 영어다) */
+export const LOCKED_ONE_BY_ONE = 'Texts the user locked one by one on the app docs screen'
+/** 누를 수 없는 까닭: 목록을 읽지 못함 · 코드에 고정된 글 · 폴더째 잠긴 글(folder) */
+export interface DocLock { on: boolean; why?: 'unread' | 'fixed' | 'folder'; folder?: string }
+/** 글 하나의 잠금과, 스위치를 누를 수 있는가. locks = 잠긴 글 목록의 경로 (읽지 못했으면 null이고 잠긴 것으로 본다) */
+export function lockOf(path: string, locks: readonly string[] | null): DocLock {
+  if (!locks) return { on: true, why: 'unread' }
+  const at = foldPath(path), folder = locks.find((x) => x.endsWith('/') && at.startsWith(foldPath(x)))
+  if (folder) return { on: true, why: 'folder', folder }
+  const on = locks.some((x) => foldPath(x) === at)
+  return FIXED_PROTECTED.some((x) => foldPath(x) === at) ? { on, why: 'fixed' } : { on }
+}
+const lockRow = (g: { ko: string; paths: readonly string[] }) => `  - ${g.ko}: ${g.paths.map((x) => `\`${x}\``).join(', ')}`
+/** 목록에 글 하나를 넣거나 뺀 글. 한 줄만 바뀌고 다른 줄은 바이트까지 그대로다. 이미 그러면 받은 글 그대로다. 목록의 꼴이 이상하거나 스위치로 바꿀 수 없는 글이면 던진다 */
+export function setLocked(md: string, path: string, on: boolean): string {
+  const groups = protectedGroups(md), was = groups.flatMap((g) => g.paths), now = lockOf(path, was)
+  if (now.why) throw new Error(`스위치로 바꿀 수 없는 글입니다: ${now.folder ?? path}`)
+  if (now.on === on) return md
+  if (on && !okProtectedPath(path)) throw new Error(`목록에 적을 수 없는 경로입니다: ${path}`)
+  const at = on ? groups.findIndex((g) => g.ko === LOCKED_ONE_BY_ONE) : groups.findIndex((g) => g.paths.some((x) => foldPath(x) === foldPath(path)))
+  const lines = md.split('\n'), old = groups[at] ?? groups.at(-1)!, i = lines.indexOf(lockRow(old))
+  if (i < 0 || lines.lastIndexOf(lockRow(old)) !== i) throw new Error('잠긴 글 목록에서 고칠 줄을 찾지 못했습니다')
+  const paths = on ? [...(at < 0 ? [] : old.paths), path] : old.paths.filter((x) => foldPath(x) !== foldPath(path))
+  const row = paths.length ? [lockRow({ ko: at < 0 ? LOCKED_ONE_BY_ONE : old.ko, paths })] : []
+  if (at < 0) lines.splice(i + 1, 0, ...row); else lines.splice(i, 1, ...row)
+  const out = lines.join('\n'), want = on ? [...was, path] : was.filter((x) => foldPath(x) !== foldPath(path)), got = protectedGroups(out).flatMap((g) => g.paths)
+  if (got.length !== want.length || !want.every((x) => got.includes(x))) throw new Error('고친 목록을 다시 읽지 못했습니다')
+  return out
+}
+
+/** JSON 글에서 한 줄에 하나씩 적은 목록 하나를 바꾼다. 같은 값의 줄은 그대로다 */
+function jsonList(json: string, key: string, next: readonly string[]): string {
+  const lines = json.split('\n'), heads = lines.flatMap((l, i) => (l.trim() === `"${key}": [` ? [i] : [])), from = heads[0] ?? -1
+  const to = lines.findIndex((l, i) => i > from && /^\s*\],?$/.test(l))
+  if (heads.length !== 1 || to < 0) throw new Error(`.claude/settings.json의 ${key} 줄을 읽지 못했습니다`)
+  const pad = `${/^\s*/.exec(lines[from]!)![0]}  `
+  return [...lines.slice(0, from + 1), ...next.map((x, i) => `${pad}${JSON.stringify(x)}${i < next.length - 1 ? ',' : ''}`), ...lines.slice(to)].join('\n')
+}
+const under = (o: unknown, key: string): unknown => (o && typeof o === 'object' ? Reflect.get(o, key) : undefined)
+/** 고친 목록에 맞춘 .claude/settings.json: 묻기 규칙(permissions.ask)과 셸 쓰기 막기(sandbox.filesystem.denyWrite). CI가 목록과 견준다. 그 밖의 줄은 그대로다 */
+export function lockSettings(json: string, was: string, now: string): string {
+  const before = protectedPaths(was), after = protectedPaths(now), all: unknown = JSON.parse(json)
+  const put = (text: string, parent: unknown, key: string, made: (now: readonly string[], was: readonly string[], current: readonly string[]) => string[]): string => {
+    const list = under(parent, key)
+    if (!parent || typeof parent !== 'object' || !Array.isArray(list) || !list.every((x) => typeof x === 'string')) throw new Error(`.claude/settings.json의 ${key} 값을 읽지 못했습니다`)
+    const next = made(after, before, list)
+    Reflect.set(parent, key, next)
+    return jsonList(text, key, next)
+  }
+  let out = put(json, under(all, 'permissions'), 'ask', askRulesFor)
+  // 샌드박스를 쓰지 않는 설정에는 만들지 않는다
+  if (under(all, 'sandbox') !== undefined) out = put(out, under(under(all, 'sandbox'), 'filesystem'), 'denyWrite', denyWritePaths)
+  if (JSON.stringify(JSON.parse(out)) !== JSON.stringify(all)) throw new Error('.claude/settings.json을 고친 뒤 다시 읽지 못했습니다')
+  return out
 }

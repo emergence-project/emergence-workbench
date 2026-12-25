@@ -1,9 +1,11 @@
 // 고친 글이 어느 상태에서도 멈추지 않는다: 상태마다 나가는 길이 있다 (명세 133 PR 5). GitHub는 가짜이고 origin은 임시 폴더다 (appDocsWrite.fixture.ts)
 import fs from 'node:fs'
 import path from 'node:path'
+import { askRules, denyWritePaths, FIXED_PROTECTED, protectedPaths } from '@rw/core'
 import { AppDocWrite } from '@rw/core/contract/appDocs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DAY, fixture, GOAL, SPEC, type Fixture } from './appDocsWrite.fixture.js'
+import { guardDocs } from './appDocsJob.js'
+import { DAY, fixture, GOAL, RULES, SPEC, type Fixture } from './appDocsWrite.fixture.js'
 
 vi.setConfig({ testTimeout: 60_000 })
 let f: Fixture, a: ReturnType<Fixture['start']>
@@ -198,4 +200,121 @@ describe('어느 상태로 적혀 있어도, 앱을 다시 켠 뒤 나갈 수 �
       await settle(); await settle(); expect(f.onMain(GOAL), at).toContain('끝 줄')
     }
   }, 200_000)
+})
+
+describe('글마다의 「잠금」 스위치 (12/25)', () => {
+  const NOTE = '.agents/notes/a.md', TODAY = 'docs/about/home/a.md', FORM = '.agents/forms/answer.md', JSON_FILE = '.claude/settings.json'
+  const list = `# Rules\n\n- **Never changed without permission.** x\n  - guides: ${[...FIXED_PROTECTED, FORM].map((p) => `\`${p}\``).join(', ')}\n  - other words\n\nkeep this line\n`
+  const settings = (paths: string[]) => `${JSON.stringify({ permissions: { ask: askRules(paths) }, sandbox: { enabled: true, filesystem: { denyWrite: denyWritePaths(paths, [], []) } } }, null, 2)}\n`
+  const ROW = '  - Texts the user locked one by one on the app docs screen: '
+  beforeEach(() => { f.clean(); f = fixture({ [RULES]: list, [JSON_FILE]: settings(protectedPaths(list)), [FORM]: '# 답\n' }); a = f.start() })
+  const press = (p: string, on: boolean) => a.writer.do({ op: 'lock', path: p, on })
+  const locks = async () => (await a.docs.list()).locks!
+  const diff = (branch: string, file: string) => f.g(f.origin, 'diff', '-U0', `main...${branch}`, '--', file).split('\n').filter((l) => /^[-+](?![-+]{2})/.test(l))
+  const matches = () => expect(JSON.parse(f.onMain(JSON_FILE)).permissions.ask).toEqual(askRules(protectedPaths(f.onMain(RULES))))
+
+  it('잠그면 목록에 한 줄만 더한 PR을 열고, 검사가 통과하면 저절로 합친다. 그때까지 목록은 그대로다', async () => {
+    f.st.checks = 'PENDING'
+    expect((await press(NOTE, true)).write).toMatchObject({ path: RULES, did: ['lock'], state: 'opening', lock: { on: true, paths: [NOTE], landed: false }, undo: false })
+    await settle()
+    const pr = f.st.prs[0]!
+    expect(pr.title).toBe('앱 문서: 「기록」 잠금')
+    expect(pr.body).toMatch(new RegExp(`^허락: ${DAY} 사용자가 앱에서 「잠금」 스위치를 켬: \`${NOTE}\`$`, 'm'))
+    expect(pr.body).toMatch(/^High-risk area: \.agents\/rules\/development\.md$/m)
+    expect(f.g(f.origin, 'diff', '--name-only', `main...${pr.branch}`).trim().split('\n').sort()).toEqual([RULES, JSON_FILE])
+    expect(diff(pr.branch, RULES)).toEqual([`+${ROW}\`${NOTE}\``])
+    expect(await locks()).not.toContain(NOTE)
+    expect((await writes())[0]).toMatchObject({ state: 'waiting', lock: { landed: false } })
+    f.st.checks = 'SUCCESS'; await settle()
+    expect(pr.state).toBe('merged'); matches()
+    expect(f.onMain(RULES)).toBe(list.replace('  - other words', `${ROW}\`${NOTE}\`\n  - other words`))
+    expect(await locks()).toContain(NOTE)
+    expect((await writes())[0]).toMatchObject({ state: 'merged', undo: false, lock: { landed: true } })
+    await expect(press(NOTE, true)).rejects.toThrow('이미 잠긴')
+  })
+  it('푸는 PR은 한 줄만 바꾸고, 어느 길로도 앱이 합치지 않는다. 사용자가 GitHub에서 합치면 끝난다', async () => {
+    const w = (await press(FORM, false)).write!
+    await settle(); await settle()
+    const pr = f.st.prs[0]!
+    expect(diff(pr.branch, RULES)).toEqual([expect.stringMatching(/^-.*answer\.md`$/), expect.not.stringContaining('answer.md')])
+    expect((await writes())[0]).toMatchObject({ state: 'briefing', did: ['unlock'] })
+    expect(f.st.calls.filter((c) => c.includes('merge') || c.includes('--auto'))).toEqual([])
+    const guard = guardDocs(f.work, a.writer.held, a.writer.keep), dir = `${f.base}/${w.id}`
+    await expect(guard.merge(dir, pr.branch, { riskOk: f.g(f.origin, 'rev-parse', pr.branch).trim() })).rejects.toThrow('GitHub에서 합칩니다')
+    await expect(a.writer.choose({ id: w.id, act: 'hand' })).rejects.toThrow('맡길 PR이 없습니다')
+    expect(pr.state).toBe('open'); expect(await locks()).toContain(FORM)
+    // 사용자가 GitHub에서 합쳤다
+    f.g(f.root, 'fetch', '-q', 'origin')
+    await f.work.merge(dir, pr.branch, { riskOk: f.g(f.origin, 'rev-parse', pr.branch).trim() })
+    await settle()
+    expect(await locks()).not.toContain(FORM); matches()
+    expect((await writes())[0]).toMatchObject({ state: 'merged', lock: { landed: true } })
+  })
+  it('고정된 글 · 폴더째 잠긴 글 · 꼴이 이상한 목록은 까닭과 함께 거절하고 PR을 열지 않는다', async () => {
+    for (const on of [true, false]) {
+      await expect(press('AGENTS.md', on)).rejects.toThrow('코드에 고정된')
+      await expect(press(GOAL, on)).rejects.toThrow('.agents/goals/ 폴더째')
+    }
+    await expect(press(NOTE, false)).rejects.toThrow('이미 잠기지 않은')
+    await expect(press('docs/none.md', true)).rejects.toThrow('없는 글')
+    f.mainChanged(RULES, list.replace('- **Never', '- **Not')); fetch()
+    await expect(press(NOTE, true)).rejects.toThrow('목록')
+    expect(await writes()).toEqual([]); expect(f.st.prs).toEqual([])
+  })
+  it('누른 뒤 main의 목록이 바뀌었으면 새 목록에 넣고, 이미 그렇게 바뀌었으면 PR을 열지 않는다', async () => {
+    const other = list.replace('guides:', 'guide texts:').replace('keep this line', 'changed line')
+    f.mainChanged(RULES, other)
+    await press(NOTE, true); await settle()
+    expect(f.onMain(RULES)).toBe(other.replace('  - other words', `${ROW}\`${NOTE}\`\n  - other words`)); matches()
+    f.mainChanged(RULES, f.onMain(RULES).replace(`\`${NOTE}\``, `\`${NOTE}\`, \`${TODAY}\``))
+    await press(TODAY, true); await settle()
+    expect(await writes()).toHaveLength(1); expect(f.st.prs).toHaveLength(1)
+  })
+  it('같은 쪽은 한 PR에 더하고, 다른 쪽과 목록의 글을 고치는 일은 끝날 때까지 거절한다', async () => {
+    f.st.checks = 'PENDING'
+    await press(NOTE, true); await settle(); await press(TODAY, true); await settle()
+    expect(f.st.prs).toHaveLength(1)
+    expect(diff(f.st.prs[0]!.branch, RULES)).toEqual([`+${ROW}\`${NOTE}\`, \`${TODAY}\``])
+    expect((await press(NOTE, true)).write).toMatchObject({ lock: { paths: [NOTE, TODAY] } })
+    await expect(press(NOTE, false)).rejects.toThrow('아직 바뀌는 중')
+    await expect(press(FORM, false)).rejects.toThrow('아직 바뀌는 중')
+    await expect(save(RULES, 'keep this line', 'x')).rejects.toThrow('끝나지 않았습니다')
+    f.st.checks = 'SUCCESS'; await settle(); matches()
+    expect(await locks()).toEqual(expect.arrayContaining([NOTE, TODAY]))
+    // 거꾸로도: 목록의 글을 고치는 PR이 열려 있으면 잠금을 바꾸지 않는다
+    f.st.checks = 'PENDING'; await save(RULES, 'keep this line', 'x')
+    await expect(press(FORM, false)).rejects.toThrow('끝나지 않았습니다')
+  })
+  it('막히면 까닭이 남고, 다시 시도하면 앞의 PR을 닫고 지금 목록에서 새로 연다. 버리면 닫는다', async () => {
+    f.st.conflict = true
+    const w = (await press(NOTE, true)).write!
+    await settle()
+    expect((await writes())[0]).toMatchObject({ state: 'blocked', error: expect.stringContaining('부딪혀') })
+    f.st.conflict = false; f.mainChanged(RULES, list.replace('keep this line', 'changed line'))
+    expect((await a.writer.choose({ id: w.id, act: 'retry' })).write).toMatchObject({ state: 'opening', lock: { on: true, paths: [NOTE] } })
+    await settle()
+    expect(f.st.prs.map((p) => p.state)).toEqual(['closed', 'merged']); expect(f.onMain(RULES)).toContain('changed line'); matches()
+    f.st.checks = 'FAILURE'
+    const off = (await press(FORM, false)).write!
+    await settle(); expect((await writes()).find((x) => x.id === off.id)).toMatchObject({ state: 'blocked', error: expect.stringContaining('check') })
+    expect(await a.writer.choose({ id: off.id, act: 'drop' })).toEqual({ write: null, changed: null })
+    f.st.checks = 'SUCCESS'; await settle()
+    expect(f.onMain(RULES)).toContain(FORM)
+  })
+  it('설정 파일을 읽지 못하면 올리지 않고 막힘으로 알리며, 앱을 다시 켜도 이어 한다', async () => {
+    f.mainChanged(JSON_FILE, '{}\n')
+    await press(NOTE, true); await settle()
+    expect((await writes())[0]).toMatchObject({ state: 'blocked', error: expect.stringContaining('settings.json') }); expect(f.st.prs).toEqual([])
+    f.mainChanged(JSON_FILE, settings(protectedPaths(list)))
+    await restart(); await a.writer.choose({ id: (await writes())[0]!.id, act: 'retry' }); await settle()
+    expect(await locks()).toContain(NOTE)
+  })
+  it('앱이 만든 두 글이 아닌 것이 그 PR에 있으면 잠그는 PR도 저절로 합치지 않는다', async () => {
+    f.st.checks = 'PENDING'
+    const w = (await press(NOTE, true)).write!, dir = `${f.base}/${w.id}`
+    await settle()
+    f.put(dir, RULES, list.replace(`, \`${FORM}\``, '')); f.g(dir, 'commit', '-qam', 'x'); f.g(dir, 'push', '-q', 'origin', `HEAD:${f.st.prs[0]!.branch}`)
+    f.st.checks = 'SUCCESS'; await settle()
+    expect((await writes())[0]!.state).toBe('briefing'); expect(f.st.prs[0]!.state).toBe('open')
+  })
 })
