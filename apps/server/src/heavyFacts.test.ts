@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { heavyChanged, heavyFacts, heavyShown } from './heavyFacts'
+import { heavyChanged, heavyFacts, heavyShown, toldOf } from './heavyFacts'
 
 describe('heavyFacts: 무거운 카드가 지울 것을 사실로 (12/25 할 일 99)', () => {
   let repo = ''
@@ -54,5 +54,16 @@ describe('heavyFacts: 무거운 카드가 지울 것을 사실로 (12/25 할 일
     expect(heavyShown('Bash', { command: `rm ${repo}/x.py`, description: ' Remove the old script ' }, repo)).toEqual({ targets: [{ path: 'x.py' }], told: 'Remove the old script' })
     expect(heavyShown('Bash', { command: 'rm $X' }, repo)).toEqual({})
     expect(heavyShown('mcp__x__send', { command: `rm ${repo}/x.py` }, repo)).toEqual({})
+    expect(heavyShown('mcp__x__send', { description: 'Body of the issue' }, repo)).toEqual({})
+  })
+  it('에이전트의 설명은 무겁지 않은 카드에도 (12/23 시안 permit-one-press): Bash 의 description 만, 400자까지', () => {
+    expect(toldOf('Bash', { command: 'ls', description: ' List the files ' })).toEqual({ told: 'List the files' })
+    expect(toldOf('Bash', { command: 'ls' })).toEqual({})
+    expect(toldOf('Bash', { command: 'ls', description: '   ' })).toEqual({})
+    expect(toldOf('Bash', { command: 'ls', description: 'x'.repeat(500) }).told).toHaveLength(400)
+    expect(toldOf('mcp__github__create_issue', { description: 'Body of the issue' })).toEqual({})
+    // 보이지 않는 글자만 있는 설명은 없는 것으로, 섞인 제어 · 방향 글자는 지운다 (12/25 검토 4)
+    for (const blank of ['\u200B\u200C\u200D', '\u202E\u2066\u2069', '\u3000\u3000', '\uFEFF \t\n', '\u3164\u115F']) expect(toldOf('Bash', { command: 'ls', description: blank }), JSON.stringify(blank)).toEqual({})
+    expect(toldOf('Bash', { command: 'ls', description: '노트\u202E 목록\u200B 보기\n\u0007끝' })).toEqual({ told: '노트 목록 보기 끝' })
   })
 })

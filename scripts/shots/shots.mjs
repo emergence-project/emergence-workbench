@@ -567,7 +567,8 @@ try {
       const at = new Date().toISOString()
       const heredoc = ["python3 -I - <<'EOF'", 'import json, urllib.request', 'text = open("notes/kempe.md").read()', 'rows = [l for l in text.splitlines() if l.startswith("|")]', 'print(json.dumps(rows[:5], ensure_ascii=False))', 'EOF'].join('\n')
       const asks = [
-        { kind: 'ask', at, id: 'shot-ask-1', tool: 'Bash', summary: heredoc, does: 'outside', once: true },
+        // 에이전트의 설명(told)이 있는 카드: 설명 · 묻는 까닭 아래 명령이 접힌다 (12/23 시안 permit-one-press)
+        { kind: 'ask', at, id: 'shot-ask-1', tool: 'Bash', summary: heredoc, does: 'outside', once: true, told: options.lang === 'en' ? 'Print the first five table rows of the Kempe note' : '켐페 노트의 표 앞 다섯 줄을 뽑아 봅니다' },
         { kind: 'ask', at, id: 'shot-ask-2', tool: 'Bash', summary: 'python3 code/check_kempe.py --max-degree 5', does: 'run' },
         { kind: 'ask', at, id: 'shot-ask-3', tool: 'Edit', summary: 'notes/kempe-recoloring/note.md', does: 'edit' },
       ]
