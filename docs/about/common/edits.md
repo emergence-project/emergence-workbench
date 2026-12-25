@@ -37,6 +37,7 @@ was: [project/edits]
 - 오른쪽 사이드바의 「수정 검토」 · 기록 · 에이전트 대화도 같은 묶음을 보입니다. 한 곳에서 승인하면 다른 곳에서도 사라집니다.
 - 노트 이름은 그 노트를 엽니다. 변경사항에서 노트를 열면 그 문단으로 갑니다.
 - 변경사항마다 「승인」(받아들임, 파일은 그대로) · 「묻기」(왜 바꿨는지 묻거나 다시 고쳐 달라고 함, 에이전트의 답이 그 자리에 붙음) · 「수정」 · 「되돌리기」(이 부분만 수정 전 글로)를 합니다.
+- 「수정」과 「묻기」에 적던 글은 다른 변경사항을 승인하거나 다른 화면에 다녀와도 남습니다(「묻기」는 다시 열면 보입니다). 적는 사이 에이전트가 그 문단을 다시 바꾸면 그렇다는 말과 지금 글을 함께 보입니다. 앱을 새로 열면 남지 않습니다.
 - 에이전트가 적은 고친 이유 한 줄은 그 변경사항에 붙습니다. 묶음 머리의 「에이전트가 적은 고친 까닭」은 그 묶음 전체를 왜 했는지이고, 변경사항의 이유와 같은 말은 빼고 보입니다.
 - 개념노트의 고침은 라이브러리 쪽 수정 검토(지식 첫 화면 점검의 「수정 검토」)에 있습니다.
 - 에이전트가 개념노트의 정보(분류 · 다른 이름 · 관련 개념 · 출처)를 고치면 「정보」 변경사항 하나로 나옵니다. 바뀐 칸마다 전 · 후를 보이고, 「되돌리기」는 정보만 되돌립니다. 분류 나무에 없는 분류는 앱이 받지 않습니다. 이미 있던 값을 지우거나 바꾸는 칸은 파일에 쓰지 않고 제안으로 남깁니다.
@@ -86,6 +87,7 @@ was: [project/edits]
 - "Edit review" in the right sidebar, the records and the agent conversations show the same groups. Approving a group in one place removes it from the others.
 - A note name opens that note. Opening the note from a change goes to that paragraph.
 - For each change, the user chooses "Approve" (accept; the file stays as it is), "Ask" (ask why it changed or ask for another change; the agent's answer appears there), "Edit" or "Revert" (only this part goes back to the text before the change).
+- Text being written in "Edit" and "Ask" stays when the user approves another change or visits another screen (open "Ask" again to see it). If an agent changes that paragraph again meanwhile, the app says so and shows the current text. The text does not stay after the app is reopened.
 - The one-line reason an agent wrote stays with that change. "Why the agent changed it" in the group header says why the whole group was made, without the words already in the reasons of the changes.
 - Changes to concept notes are in the edit review of the library ("Edit review" in the check of the knowledge home).
 - When an agent changes the info of a concept note (subjects, other names, related concepts, sources), it appears as one "Info" change. Each changed field shows its before and after, and "Revert" returns only the info. The app refuses a subject that is not in the subject tree. A field that removes or replaces values already there is not written to the file and stays as a suggestion.
