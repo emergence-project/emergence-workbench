@@ -9,6 +9,7 @@ import { MemoText } from './memo'
 import { RepoPathContext } from './repoPaths'
 import { Icon } from './icons'
 import { askConfirm } from './askText'
+import { Clamp } from './parts/Clamp'
 import { ListArea } from './parts/ListArea'
 import { go } from './router'
 import { filterByStatus, filterRecords, hasNewAnswer, isAgentAskTurn, isTalkKind, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoParts, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
@@ -253,7 +254,6 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {c.lost && <span>{t('자리를 잃음', 'Position lost')}</span>}
     {journal && <span>{t('일지', 'Journal')}</span>}{c.split && <Tag>{t('나눔', 'Split')}</Tag>}
     {talk && !turn && (work || c.state) && <span>{work ? stateLabel(c.state ?? (c.answers.length ? '답함' : '대기')) : c.state === '대기' ? t('에이전트 대기', 'Waiting for agent') : stateLabel(c.state!)}</span>}
-    {inTodoList && <TextButton onClick={openTodo}>{t('할 일 목록', 'To-do list')} ›</TextButton>}
     {!!todoTalk?.lifted && <span data-ui="위로 올린 질문">{t(`내 차례 ${todoTalk.lifted} · 위에서 답하기`, `${todoTalk.lifted} for you · answer above`)}</span>}
     {todoTalk && (todoTalk.records.length > 0 ? <span>{talkSummary(todoTalk.records)}</span>
       : <TextButton data-ui="에이전트에게" aria-expanded={talkOpen} onClick={() => setTalkOpen((v) => !v)}>{t('에이전트에게', 'Ask the agent')} ›</TextButton>)}
@@ -350,5 +350,5 @@ function TodoTalk({ records, busy, actions, onSend, onCancel }: { records: Comme
 /** 할 일의 글: 첫 줄이 제목(굵게), 둘째 줄부터 본문 (12/25 사용자 결정 「제목 칸을 따로 두지 않고 첫 줄을 제목으로」) */
 function TodoText({ text }: { text: string }) {
   const { title, rest } = todoParts(text)
-  return <><span className="record-todo-title">{title}</span>{rest && <span className="record-todo-rest"><MemoText text={rest} /></span>}</>
+  return <Clamp lines={5} ui="할 일 더 보기"><span className="record-todo-title">{title}</span>{rest && <span className="record-todo-rest"><MemoText text={rest} /></span>}</Clamp>
 }
