@@ -14,6 +14,7 @@ summary:
   en: In the Records panel of the right sidebar the user leaves memos, to-dos and questions. The screen the user sees decides where a record goes, and it attaches to selected text, a figure caption, or a part of the screen the user points to. Instructions to edit the note go in the Agent panel.
 code:
   - apps/web/src/RecordsPanel.tsx
+  - apps/web/src/recordDrafts.ts
   - apps/web/src/RecordPointer.tsx
   - apps/web/src/RecordContext.tsx
   - apps/web/src/recordAnchors.ts
@@ -26,6 +27,7 @@ code:
 - 노트를 고치게 하려면 에이전트 패널의 입력란에서 지시합니다(11/21).
 - 기록이 남는 곳은 사용자가 보는 화면이 정합니다. 노트를 열지 않았으면 기록은 프로젝트에 남고, 주제 화면에서는 그 주제에 남습니다. 입력란 아래의 「남길 곳」이 그곳을 보입니다. 노트를 열지 않았으면 기록 패널은 프로젝트의 노트 기록도 함께 보입니다.
 - 「가리키기」를 누르고 화면 한 곳을 누르면 앱이 그 부위의 이름과 글을 기록에 붙입니다. Esc는 취소합니다.
+- 저장하지 않은 기록은 적은 글과 고른 자리가 함께 이 브라우저에 남습니다. 창을 새로 고쳐도 그 노트의 입력란에 그대로 있습니다(12/26).
 - 그림에 기록을 남기려면 그림의 캡션을 고릅니다(11/14). 「그림 1.」까지 함께 골라도 됩니다. 하이라이트와 코멘트는 그 그림 줄에 붙습니다. 코멘트는 「그림」과 파일 이름을 함께 남겨, 에이전트도 그 그림의 기록으로 읽습니다. 그림 안의 한 곳은 아직 가리키지 못합니다.
 ### 목적
 - 노트를 읽다 떠오른 것을 그 자리에 남기고, 에이전트에게 물을 것은 같은 곳에서 묻고 싶습니다.
@@ -52,6 +54,7 @@ code:
 - To make an agent edit the note, give the instruction in the input of the Agent panel (11/21).
 - The screen the user sees decides where a record goes. If no note is open, the record goes to the project; on a topic screen, it goes to that topic. "Saved to" below the input shows that place. If no note is open, the Records panel also shows the note records of the project.
 - When the user clicks "Point" and then clicks a place on the screen, the app attaches the name and the text of that part to the record. Esc cancels.
+- A record that is not saved stays in this browser with its text and the selected place. After a reload it is still in the input of that note (12/26).
 - To leave a record on a figure, select its caption (11/14). The user can also select "Figure 1." with it. Highlights and comments attach to that figure line. A comment keeps "Figure" and the file name, so agents also read it as a record of that figure. The user cannot point to one place inside a figure yet.
 ### Purpose
 - The user wants to leave what comes to mind while reading a note right at that place, and ask agents in the same place.
